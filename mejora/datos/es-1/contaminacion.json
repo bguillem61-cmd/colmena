@@ -1,0 +1,46 @@
+{
+ "examenes": {
+  "belebele-es": 1800,
+  "gsm8k-test": 1319,
+  "m-ifeval-es": 115,
+  "massive-es": 5007,
+  "mgsm-es": 250,
+  "mmmlu-es": 14042,
+  "xquad-es": 1430
+ },
+ "prueba_de_fugas": {
+  "bien": true,
+  "iguales": {
+   "cazadas": 50,
+   "plantadas": 50
+  },
+  "minimos": {
+   "iguales": 1.0,
+   "reescritas": 0.9,
+   "traducidas": 0.9
+  },
+  "otros_numeros": {
+   "cazadas": 49,
+   "plantadas": 50
+  },
+  "reescritas": {
+   "cazadas": 50,
+   "plantadas": 50
+  },
+  "traducidas": {
+   "cazadas": 98,
+   "plantadas": 100
+  }
+ },
+ "quitados": {
+  "10 palabras seguidas de un examen": 7,
+  "apartado": 3049,
+  "familia agotada": 3,
+  "frase corta casi igual que un examen": 610,
+  "grupos de 8 palabras de un examen": 49,
+  "igual que un examen": 25,
+  "mismas palabras que un examen": 20,
+  "mismos números y respuesta que un examen": 4,
+  "repetido": 2681
+ }
+}

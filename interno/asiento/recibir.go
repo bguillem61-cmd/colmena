@@ -1,0 +1,592 @@
+package asiento
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math/big"
+	"net/http"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"colmena/interno/azar"
+	"colmena/interno/libro"
+	"colmena/interno/puerta/enlace"
+	"colmena/interno/sobre"
+	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+const (
+	adelanto      = libro.Adelanto // ms que puede ir adelantado el reloj de otro
+	maxAltasNodo  = 24             // altas futuras de un mismo ordenador
+	maxRepasoNodo = 400            // repasos de un mismo ordenador en un turno
+)
+
+// estadoDe traduce el código de un mensaje mal hecho a un código HTTP.
+func estadoDe(codigo string) int {
+	switch codigo {
+	case "grande":
+		return http.StatusRequestEntityTooLarge
+	case "mensaje", "forma", "tipo", "version", "turno":
+		return http.StatusBadRequest
+	case "otra_red":
+		return http.StatusConflict
+	case "firma_cuenta", "firmante", "arbitro", "cuenta", "puesto":
+		return http.StatusForbidden
+	}
+	return http.StatusUnprocessableEntity
+}
+
+func (a *Asiento) leer(s tipos.Sobre) (*libro.Objeto, error) {
+	o, err := a.r.Leer(s)
+	if err != nil {
+		var e *libro.Error
+		if errors.As(err, &e) {
+			return nil, no(estadoDe(e.Codigo), e.Codigo, "%s", e.Texto)
+		}
+		return nil, no(http.StatusBadRequest, "mensaje", "El mensaje no se entiende.")
+	}
+	return o, nil
+}
+
+// Recibir guarda un objeto firmado y devuelve el acuse. llegada es cuándo terminó de llegar, aunque se
+// atienda un poco después.
+func (a *Asiento) Recibir(ctx context.Context, s tipos.Sobre, llegada time.Time) (tipos.Sobre, error) {
+	var r tipos.Sobre
+	err := a.cuar.con(huellaDe(s), a.reg, func() (err error) {
+		r, err = a.recibir(ctx, s, llegada)
+		return err
+	})
+	return r, err
+}
+
+func (a *Asiento) recibir(ctx context.Context, s tipos.Sobre, llegada time.Time) (tipos.Sobre, error) {
+	var nada tipos.Sobre
+	o, err := a.leer(s)
+	if err != nil {
+		return nada, err
+	}
+	// Repetir un envío siempre da el mismo acuse, también fuera de plazo.
+	if g, err := a.alm.registro(o.ID); err == nil {
+		if v := g.de(a.yo); v != nil && a.alm.cuenta(g.O, *v) {
+			return a.alm.acuse(g.O, *v), nil
+		}
+	} else if !errors.Is(err, errNoEsta) {
+		return nada, a.averiado(err)
+	}
+	ms := llegada.UnixMilli()
+	if err := a.puedeFirmar(ms); err != nil {
+		return nada, err
+	}
+	if limite, hay := a.r.Plazo(o); hay && ms > limite {
+		return nada, no(http.StatusConflict, "tarde", "Ha llegado %s tarde: ya no cuenta para ese turno.", (time.Duration(ms-limite) * time.Millisecond).Round(100*time.Millisecond))
+	}
+	if a.alm.ocupada(o.Clave, o.ID) {
+		return nada, errOtro
+	}
+	if o.Tipo == tipos.TVale { // hasta que quede guardado: si no, muchos a la vez pasarían todos la misma comprobación
+		defer a.pagando.tomar(o.Quien)()
+	}
+	epoca, err := a.admisible(ctx, o, ms, len(s.C)/4*3)
+	if err != nil {
+		return nada, err
+	}
+	if err := a.hayDisco(false); err != nil {
+		return nada, err
+	}
+	nuevo, err := a.acusar(o, ms)
+	if err != nil {
+		return nada, a.averiado(err)
+	}
+	vale, primera, err := a.alm.guardarMio(o, s, nuevo, epoca, a.ahora().UnixMilli())
+	switch {
+	case errors.Is(err, errRepetido):
+		return nada, errOtro
+	case errors.Is(err, errNoCuenta) && ms < a.r.Comienzo(o):
+		return nada, no(http.StatusConflict, "pronto", "Eso todavía no puede existir: mira el reloj de tu ordenador.")
+	case errors.Is(err, errNoCuenta): // se acaba de saber que el puesto es de otro
+		return nada, no(http.StatusConflict, "silla", "Este puesto lo ocupa ahora otra cuenta.")
+	case err != nil:
+		return nada, a.averiado(err)
+	}
+	if o.Tipo == tipos.TRecibo {
+		a.repasos.tocar(o.Turno)
+	}
+	if primera {
+		a.nuevoFinal(o)
+	}
+	return a.alm.acuse(o, vale), nil
+}
+
+var errOtro = no(http.StatusConflict, "repetido", "Ya se ha dado acuse a otro mensaje distinto para lo mismo: solo cuenta el primero.")
+
+func (a *Asiento) averiado(err error) error {
+	a.problema("disco", "fallo al leer o escribir los datos del puesto", err)
+	return no(http.StatusServiceUnavailable, "disco", "Este puesto tiene un problema con su disco.").en(30 * time.Second)
+}
+
+// acusar firma «lo guardo y llegó a esta hora».
+func (a *Asiento) acusar(o *libro.Objeto, ms int64) (acuseG, error) {
+	s, err := sobre.Cerrar(a.c.Clave, tipos.TAcuse, tipos.Acuse{V: 1, Red: a.r.TextoRed(), T: o.Tipo, ID: o.ID, Ms: ms})
+	if err != nil {
+		return acuseG{}, err
+	}
+	return a.alm.guardable(libro.Acuse{Puesto: a.yo, Quien: a.dir, Ms: ms, S: s})
+}
+
+func (a *Asiento) nuevoFinal(o *libro.Objeto) {
+	if o.Tipo == tipos.TArbitraje && a.arb != nil {
+		a.arb.oir(o)
+	}
+	if o.Tipo == tipos.TNodo {
+		a.altasMu.Lock()
+		a.altas.Poner(o)
+		a.altasMu.Unlock()
+		a.altasV.Add(1)
+	}
+}
+
+// conocido dice si un ordenador tiene alguna alta final aquí.
+func (a *Asiento) conocido(n common.Address) bool {
+	a.altasMu.RLock()
+	defer a.altasMu.RUnlock()
+	return a.altas.Conoce(n)
+}
+
+// cuotas cuenta mensajes o bytes por turno para que nadie llene el disco con identidades inventadas.
+type cuotas struct {
+	mu    sync.Mutex
+	turno uint64
+	n     map[string]int64
+}
+
+func (c *cuotas) deja(turno uint64, clave string, n, max int64) bool {
+	if max <= 0 {
+		return true
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.turno != turno || c.n == nil {
+		c.turno, c.n = turno, map[string]int64{}
+	}
+	if c.n[clave]+n > max {
+		return false
+	}
+	c.n[clave] += n
+	return true
+}
+
+// conHistoria dice si esa cuenta ya tiene trabajo pagado y contado para la época de un turno. sabe es false si
+// este puesto todavía no lo puede saber.
+func (a *Asiento) conHistoria(cuenta common.Address, turno uint64) (si, sabe bool) {
+	e, _ := a.r.EpocaDeTurno(turno)
+	h, sabe := a.historiaSabida(e)
+	return sabe && h.Tiene(cuenta), sabe
+}
+
+// yaTrabaja dice si hay que hacerle sitio: tiene trabajo pagado según la historia de esa época o, si aún no se sabe, según
+// cualquier otra que conozca este puesto. Quién repasa lo decide solo la de su época.
+func (a *Asiento) yaTrabaja(cuenta common.Address, turno uint64) bool {
+	if si, sabe := a.conHistoria(cuenta, turno); sabe {
+		return si
+	}
+	a.historias.mu.Lock()
+	defer a.historias.mu.Unlock()
+	for _, x := range a.historias.m {
+		if x.h.Tiene(cuenta) {
+			return true
+		}
+	}
+	return false
+}
+
+// cuentaDe un ordenador en un turno, según las altas que conoce este puesto.
+func (a *Asiento) cuentaDe(nodo common.Address, turno uint64) (c common.Address, hay bool) {
+	a.altasMu.RLock()
+	defer a.altasMu.RUnlock()
+	if o := a.altas.En(nodo, turno); o != nil {
+		return o.Alta.Cuenta, true
+	}
+	return c, false
+}
+
+// admisible decide si se guarda algo que está bien firmado y a tiempo. Solo dice que no cuando es
+// seguro que no valdrá, o cuando alguien pide demasiado. Lo dudoso se guarda: deciden las cuentas.
+func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, bytes int) (uint32, error) {
+	actual := a.r.TurnoEn(ms / 1000)
+	epoca, empezada := a.r.EpocaDeTurno(o.Turno)
+	switch o.Tipo {
+	case tipos.TNodo:
+		if !a.c.Red.Admite(texto(o.Alta.Cuenta)) {
+			return 0, no(http.StatusForbidden, "cerrada", "Esta es una prueba cerrada del proyecto: solo entran unas pocas cuentas nuestras.")
+		}
+		if o.Turno > actual+a.r.AntelacionAlta() {
+			return 0, no(http.StatusUnprocessableEntity, "lejos", "El alta empieza dentro de demasiado tiempo.")
+		}
+		futuras := 0
+		a.altasMu.RLock()
+		conocido := a.altas.Conoce(o.Quien)
+		for _, x := range a.altas.De(o.Quien) {
+			if x.Turno > actual {
+				futuras++
+			}
+		}
+		a.altasMu.RUnlock()
+		if futuras >= maxAltasNodo {
+			return 0, no(http.StatusTooManyRequests, "muchas", "Ese ordenador ha pedido demasiados cambios seguidos.").en(time.Minute)
+		}
+		if !conocido && !a.yaTrabaja(o.Alta.Cuenta, o.Turno) {
+			if err := a.hayDisco(true); err != nil {
+				return 0, err
+			}
+			if !a.cuotas.deja(actual, "altas", 1, int64(a.l.AltasTurno)) {
+				return 0, no(http.StatusTooManyRequests, "lleno", "Se están dando de alta demasiados ordenadores a la vez. Prueba dentro de un rato.").en(5 * time.Minute)
+			}
+		}
+		return epoca, nil
+
+	case tipos.TRecibo:
+		if ms < a.r.InicioTurno(o.Turno)*1000-adelanto {
+			return 0, no(http.StatusConflict, "pronto", "Ese turno todavía no ha empezado.")
+		}
+		if !empezada {
+			return 0, no(http.StatusConflict, "sin_empezar", "La red todavía no ha empezado a contar trabajo.")
+		}
+		if o.Recibo.Malo != "" {
+			return 0, no(http.StatusUnprocessableEntity, "no_vale", "El recibo no vale: %s.", o.Recibo.Malo)
+		}
+		if !a.conocido(o.Quien) && !a.cuotas.deja(actual, "desconocidos", 1, int64(a.l.Desconocido)) {
+			return 0, no(http.StatusTooManyRequests, "sin_alta", "Este puesto no conoce el alta de ese ordenador.").en(time.Minute)
+		}
+		c, fin := context.WithTimeout(ctx, 1500*time.Millisecond)
+		defer fin()
+		if az, err := a.azarDe(c, a.r.RondaTareas(o.Turno)); err == nil {
+			for j, t := range o.Recibo.Tareas {
+				if _, id := a.r.Ejercicio(o.Turno, az, o.Quien, j); id != t.E {
+					return 0, no(http.StatusUnprocessableEntity, "ejercicio", "La tarea %d no es la que le tocaba.", j+1)
+				}
+			}
+		}
+		// Lo último, para que lo que no vale no gaste sitio: quien aún no tiene trabajo pagado comparte un tope.
+		if cuenta, _ := a.cuentaDe(o.Quien, o.Turno); !a.yaTrabaja(cuenta, o.Turno) {
+			if err := a.hayDisco(true); err != nil {
+				return 0, err
+			}
+			if !a.cuotas.deja(actual, "sin historia", int64(bytes), a.l.SinHistoria) {
+				return 0, no(http.StatusTooManyRequests, "lleno", "En este turno han entregado trabajo demasiados ordenadores nuevos a la vez.").en(time.Minute)
+			}
+		}
+		return epoca, nil
+
+	case tipos.TDictamen:
+		if ms < azar.Instante(a.r.RondaRepaso(o.Turno))*1000-adelanto {
+			return 0, no(http.StatusConflict, "pronto", "Todavía no se ha sorteado quién repasa ese turno.")
+		}
+		if !empezada {
+			return 0, no(http.StatusConflict, "sin_empezar", "La red todavía no ha empezado a contar trabajo.")
+		}
+		if !a.conocido(o.Quien) && !a.cuotas.deja(actual, "desconocidos", 1, int64(a.l.Desconocido)) {
+			return 0, no(http.StatusTooManyRequests, "sin_alta", "Este puesto no conoce el alta de ese ordenador.").en(time.Minute)
+		}
+		if cuenta, hay := a.cuentaDe(o.Quien, o.Turno+1); hay {
+			if si, sabe := a.conHistoria(cuenta, o.Turno); sabe && !si {
+				return 0, no(http.StatusForbidden, "sin_historia", "Repasa quien ya tiene trabajo pagado de épocas anteriores: a ese ordenador no le tocaba.")
+			}
+		}
+		if !a.cuotas.deja(actual, "repasos"+string(o.Quien[:]), 1, maxRepasoNodo) {
+			return 0, no(http.StatusTooManyRequests, "muchos", "Ese ordenador ha entregado demasiados repasos en este turno.").en(time.Minute)
+		}
+		if g, err := a.alm.registro(o.Dictamen.Recibo); err == nil {
+			if r := g.O; r.Tipo != tipos.TRecibo || r.Turno != o.Turno || r.Quien == o.Quien {
+				return 0, no(http.StatusUnprocessableEntity, "recibo", "El repaso no cuadra con el recibo del que habla.")
+			}
+		}
+		return epoca, nil
+
+	case tipos.TArbitraje:
+		if !empezada {
+			return 0, no(http.StatusConflict, "sin_empezar", "La red todavía no ha empezado a contar trabajo.")
+		}
+		return epoca, nil
+
+	case tipos.TVale:
+		if ms < a.r.InicioTurno(o.Turno)*1000-adelanto {
+			return 0, no(http.StatusConflict, "pronto", "Ese turno todavía no ha empezado.")
+		}
+		if !empezada {
+			return 0, no(http.StatusConflict, "sin_empezar", "La red todavía no ha empezado.")
+		}
+		return epoca, a.conCredito(ctx, o)
+	}
+	return 0, no(http.StatusBadRequest, "tipo", "Los puestos no guardan mensajes de este tipo.")
+}
+
+// conCredito comprueba que quien firma un vale tiene recargado bastante para pagarlo, contando los
+// vales que este puesto ya le ha aceptado.
+func (a *Asiento) conCredito(ctx context.Context, o *libro.Objeto) error {
+	if a.c.Cadena == nil {
+		return no(http.StatusServiceUnavailable, "sin_cadena", "Este puesto no puede comprobar tu saldo ahora.")
+	}
+	c, fin := context.WithTimeout(ctx, a.t.Peticion)
+	defer fin()
+	cargado, err := a.c.Cadena.Cargado(c, o.Quien)
+	if err != nil {
+		return no(http.StatusServiceUnavailable, "sin_cadena", "Este puesto no puede comprobar tu saldo ahora.").en(10 * time.Second)
+	}
+	debe := new(big.Int).Add(a.alm.usadoAntes(o.Quien, 1<<32-1), a.alm.valesPendientes(o.Quien))
+	debe.Add(debe, new(big.Int).Mul(big.NewInt(o.Vale.Fichas), libro.WeiPorFicha))
+	if debe.Cmp(cargado) > 0 {
+		return no(http.StatusPaymentRequired, "sin_saldo", "Esa cuenta no tiene recargado bastante para pagar esa respuesta.")
+	}
+	// Se recuerda lo leído y cuándo: quien proponga las cuentas no podrá decir que había recargado menos.
+	if err := a.alm.verCargado(o.Quien, a.ahora().UnixMilli(), cargado); err != nil {
+		return a.averiado(err)
+	}
+	return nil
+}
+
+// GuardarFinal guarda un objeto con los acuses de otros puestos. deFuera es false cuando se copia de
+// otro puesto: eso se puede hacer también fuera del plazo de entrega.
+func (a *Asiento) GuardarFinal(ctx context.Context, f tipos.Final, deFuera bool) (acuses int, err error) {
+	return a.guardarCompleto(ctx, enlace.FinalCompleto{Final: f}, deFuera)
+}
+
+// guardarCompleto es lo mismo cuando puede venir también el objeto. Sirve de todos modos para que un puesto
+// nuevo tenga lo que nadie más le puede enseñar.
+func (a *Asiento) guardarCompleto(ctx context.Context, f enlace.FinalCompleto, deFuera bool) (acuses int, err error) {
+	if !libro.EsID(f.ID) || letraTipo[f.T] == 0 {
+		return 0, no(http.StatusBadRequest, "id", "Ese final no dice bien de qué objeto habla.")
+	}
+	if len(f.Acuses) > 2*tipos.NumPuestos {
+		return 0, no(http.StatusBadRequest, "acuses", "Trae demasiados acuses.")
+	}
+	err = a.cuar.con(f.ID, a.reg, func() (err error) {
+		acuses, err = a.guardarFinal(ctx, f.Final, f.Sobre, deFuera)
+		return err
+	})
+	return acuses, err
+}
+
+// guardarPieza es lo mismo cuando el objeto viene junto a sus acuses.
+func (a *Asiento) guardarPieza(ctx context.Context, p libro.Pieza) (acuses int, err error) {
+	if !libro.EsID(p.Final.ID) || letraTipo[p.Final.T] == 0 || len(p.Final.Acuses) > 2*tipos.NumPuestos {
+		return 0, no(http.StatusBadRequest, "id", "Esa pieza no está bien hecha.")
+	}
+	err = a.cuar.con(p.Final.ID, a.reg, func() (err error) {
+		acuses, err = a.guardarFinal(ctx, p.Final, &p.Sobre, false)
+		return err
+	})
+	return acuses, err
+}
+
+func (a *Asiento) guardarFinal(ctx context.Context, f tipos.Final, trae *tipos.Sobre, deFuera bool) (int, error) {
+	g, err := a.alm.registro(f.ID)
+	if err != nil && !errors.Is(err, errNoEsta) {
+		return 0, a.averiado(err)
+	}
+	if g != nil && g.O.Tipo != f.T {
+		return 0, no(http.StatusBadRequest, "tipo", "Ese objeto es de otro tipo.")
+	}
+	sabidos := map[string]bool{}
+	if g != nil {
+		for _, s := range a.alm.final(g).Acuses {
+			sabidos[s.C+s.F] = true
+		}
+	}
+	var nuevos []acuseG
+	var firman []int
+	for _, s := range f.Acuses {
+		if sabidos[s.C+s.F] {
+			continue
+		}
+		// Uno malo no estropea los demás: quien entrega puede no saber aún que un puesto ha cambiado de manos.
+		x, err := a.r.LeerAcuse(s)
+		if err != nil || x.ID != f.ID || x.Tipo != f.T {
+			continue
+		}
+		p, err := a.alm.guardable(x)
+		if err != nil {
+			continue
+		}
+		nuevos, firman = append(nuevos, p), append(firman, x.Puesto)
+	}
+	if g != nil && len(nuevos) == 0 {
+		if !g.Final {
+			return len(g.Acuses), errPocos
+		}
+		return len(g.Acuses), nil
+	}
+	var o *libro.Objeto
+	var s tipos.Sobre
+	if g != nil {
+		o = g.O
+	} else {
+		if len(nuevos) < tipos.Quorum {
+			return 0, errPocos
+		}
+		if trae != nil {
+			s = *trae
+			if o, err = a.leer(s); err == nil && (o.ID != f.ID || o.Tipo != f.T) {
+				err = errors.New("el objeto no es el de los acuses")
+			}
+		} else {
+			s, o, err = a.traer(ctx, f.ID, f.T, firman)
+		}
+		if err != nil {
+			return 0, no(http.StatusConflict, "sin_objeto", "Este puesto no tiene ese objeto y no consigue copiarlo de otro.").en(5 * time.Second)
+		}
+	}
+	if deFuera {
+		ms := a.ahora().UnixMilli()
+		e, ok := a.r.EpocaDe(o)
+		if ok && ms > a.r.EntregaHasta(e)*1000 {
+			return 0, no(http.StatusConflict, "tarde", "Ya no se admiten entregas de esa época.")
+		}
+		// Tras un cambio de manos se admite todo otra vez, pero de lo ya pagado solo hace falta lo que no esté aquí.
+		if ok && o.Tipo != tipos.TNodo && a.sobra(e) {
+			return 0, no(http.StatusConflict, "tarde", "Esa época ya está pagada y aquí está todo lo suyo: no hace falta.")
+		}
+	}
+	// Se comprueba antes de escribir: no se guardan objetos ajenos que no llegan a ser finales.
+	if g == nil {
+		x := registro{O: o}
+		a.alm.poner(&x, nuevos)
+		if _, ok := a.r.MsFinal(o, a.alm.acuses(&x)); !ok {
+			return 0, errPocos
+		}
+	}
+	if g != nil {
+		o = nil // ya está guardado
+	} else if o.Tipo == tipos.TVale { // lo aceptaron seis: se guarda aunque pase del crédito, y cuenta para los siguientes
+		defer a.pagando.tomar(o.Quien)()
+	}
+	r, primera, err := a.alm.juntar(f.ID, o, s, nuevos, a.ahora().UnixMilli())
+	if err != nil {
+		return 0, a.averiado(err)
+	}
+	if primera {
+		a.nuevoFinal(r.O)
+	}
+	if !r.Final {
+		return len(r.Acuses), errPocos
+	}
+	a.compararRelojes(r)
+	return len(r.Acuses), nil
+}
+
+// desfases compara a qué hora llegó lo mismo aquí y a los demás puestos.
+type desfases struct {
+	mu sync.Mutex
+	l  []int64
+}
+
+// compararRelojes usa los acuses de un mismo objeto para saber si este reloj va desviado. Solo avisa:
+// el reloj lo corrige el sistema, nunca los mensajes de otros.
+func (a *Asiento) compararRelojes(g *registro) {
+	var otros []int64
+	var mio int64
+	for _, x := range g.Acuses {
+		if x.P == a.yo {
+			mio = x.Ms
+		} else {
+			otros = append(otros, x.Ms)
+		}
+	}
+	if mio == 0 || len(otros) < tipos.Quorum-1 {
+		return
+	}
+	slices.Sort(otros)
+	a.relojes.mu.Lock()
+	defer a.relojes.mu.Unlock()
+	if a.relojes.l = append(a.relojes.l, mio-otros[len(otros)/2]); len(a.relojes.l) < 31 {
+		return
+	}
+	l := a.relojes.l
+	a.relojes.l = nil
+	slices.Sort(l)
+	switch d := l[len(l)/2]; {
+	case d > 1500:
+		a.problema("reloj", fmt.Sprintf("el reloj de este servidor va unos %.1f s adelantado respecto a los demás puestos", float64(d)/1000), nil)
+	case d < -1500:
+		a.problema("reloj", fmt.Sprintf("el reloj de este servidor va unos %.1f s atrasado respecto a los demás puestos", float64(-d)/1000), nil)
+	default:
+		a.resuelto("reloj")
+	}
+}
+
+var errPocos = no(http.StatusUnprocessableEntity, "acuses", "Faltan acuses: hacen falta los de 6 puestos distintos y a tiempo.")
+
+// traer copia un objeto de otro puesto y lo comprueba entero.
+func (a *Asiento) traer(ctx context.Context, id, tipo string, primero []int) (tipos.Sobre, *libro.Objeto, error) {
+	orden := make([]int, 0, tipos.NumPuestos)
+	visto := [tipos.NumPuestos]bool{}
+	for _, l := range [][]int{primero, {0, 1, 2, 3, 4, 5, 6, 7, 8}} {
+		for _, i := range l {
+			if i != a.yo && !visto[i] {
+				visto[i] = true
+				orden = append(orden, i)
+			}
+		}
+	}
+	err := errors.New("ningún puesto lo tiene")
+	for _, i := range orden {
+		if ctx.Err() != nil {
+			return tipos.Sobre{}, nil, ctx.Err()
+		}
+		var s tipos.Sobre
+		c, fin := context.WithTimeout(ctx, a.t.Peticion)
+		e := a.pedir(c, i, http.MethodGet, "/v1/objetos/"+id, nil, &s, maxSobre)
+		fin()
+		if e != nil {
+			err = e
+			continue
+		}
+		o, e := a.leer(s)
+		if e != nil || o.ID != id || o.Tipo != tipo {
+			err = fmt.Errorf("el puesto %d dio otro objeto", i+1)
+			continue
+		}
+		return s, o, nil
+	}
+	return tipos.Sobre{}, nil, err
+}
+
+// --- Disco ---
+
+type discoVisto struct {
+	cuando atomic.Int64
+	poco   atomic.Bool // para todos
+	justo  atomic.Bool // para quien no tiene trabajo pagado
+}
+
+// hayDisco: el último sitio que queda se guarda para quien ya trabaja; nuevos dice que esto no es suyo.
+func (a *Asiento) hayDisco(nuevos bool) error {
+	if a.l.MinLibre == 0 {
+		return nil
+	}
+	ahora := time.Now().UnixNano()
+	if v := a.disco.cuando.Load(); ahora-v > int64(5*time.Second) && a.disco.cuando.CompareAndSwap(v, ahora) {
+		if n, err := bytesLibres(a.c.Datos); err == nil {
+			a.disco.poco.Store(n < a.l.MinLibre)
+			a.disco.justo.Store(n < a.l.MinNuevos)
+		}
+	}
+	if nuevos {
+		if !a.disco.justo.Load() {
+			a.resuelto("disco_justo")
+			return nil
+		}
+		a.problema("disco_justo", "queda poco disco: no se guarda nada de ordenadores nuevos", nil)
+		return no(http.StatusTooManyRequests, "lleno", "Este puesto guarda el sitio que le queda para quien ya trabajaba. Prueba más tarde.").en(5 * time.Minute)
+	}
+	if a.disco.poco.Load() {
+		a.problema("disco_lleno", "queda poco disco: no se guarda nada nuevo", nil)
+		return no(http.StatusServiceUnavailable, "lleno", "Este puesto no tiene sitio para guardar más.").en(time.Minute)
+	}
+	a.resuelto("disco_lleno")
+	return nil
+}

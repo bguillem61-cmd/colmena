@@ -1,0 +1,614 @@
+// Programa diferencial: inventa épocas con todo tipo de casos raros, hace las cuentas con el paquete
+// libro y escribe la entrada y el resultado en JSON. pruebas/diferencial.py las rehace con el segundo
+// calculador y compara. Todo es de mentira: ni red, ni cadena, ni modelo.
+package main
+
+import (
+	"crypto/ecdsa"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"math/big"
+	"math/rand/v2"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+
+	"colmena/interno/libro"
+	"colmena/interno/libro/redfalsa"
+	"colmena/interno/perfil"
+	"colmena/interno/sobre"
+	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+type objeto struct {
+	T      string        `json:"t"`
+	S      tipos.Sobre   `json:"s"`
+	Acuses []tipos.Sobre `json:"acuses"`
+}
+
+type caso struct {
+	Semilla     string            `json:"semilla"`
+	Red         perfil.Red        `json:"red"`
+	Manifiesto  json.RawMessage   `json:"manifiesto"`
+	Campana     json.RawMessage   `json:"campana"`
+	Banco       []string          `json:"banco"`
+	Epoca       uint32            `json:"epoca"`
+	UAnterior   int64             `json:"u_anterior"`
+	Presupuesto string            `json:"presupuesto"`
+	Cargado     map[string]string `json:"cargado"` // lo que dice la propuesta
+	Gastado     map[string]string `json:"gastado"` // en épocas pagadas anteriores
+	Objetos     []objeto          `json:"objetos"`
+	Sillas      []cambio          `json:"sillas"`   // quién ha ocupado cada puesto y desde cuándo
+	NoValen     int               `json:"no_valen"` // acuses de quien no ocupaba ese puesto a esa hora
+	Azar        map[string]string `json:"azar"`     // ronda → valor
+	Historia    trabajado         `json:"historia"`
+	Resumen     string            `json:"resumen"`
+	Raiz        string            `json:"raiz"`
+	Motivo      string            `json:"motivo"`
+}
+
+// trabajado es de donde sale quién repasa: los puntos con los que cobró cada cuenta en la época ref; null = ninguna.
+type trabajado struct {
+	Ref    *uint32          `json:"ref"`
+	Puntos map[string]int64 `json:"puntos"`
+}
+
+type cambio struct {
+	Silla int    `json:"silla"`
+	Desde int64  `json:"desde"`
+	Quien string `json:"quien"`
+}
+
+// titular de un puesto durante un tiempo.
+type titular struct {
+	k            *ecdsa.PrivateKey
+	desde, hasta int64
+}
+
+// sentar inventa una historia de los puestos: en muchas redes, varios cambian de manos durante la época. A
+// veces vuelve, a otro puesto, quien ya había dejado el suyo.
+func sentar(z *rand.Rand, r *redfalsa.Red, e uint32) ([9][]titular, []libro.CambioSilla) {
+	var s [9][]titular
+	var l []libro.CambioSilla
+	nace := r.Reglas.InicioEpoca(0) - 100
+	poner := func(i int, k *ecdsa.PrivateKey, t int64) {
+		if n := len(s[i]); n > 0 {
+			s[i][n-1].hasta = t
+		}
+		s[i] = append(s[i], titular{k, t, libro.SinFin})
+		l = append(l, libro.CambioSilla{Silla: i, Desde: t, Quien: redfalsa.Dir(k)})
+	}
+	for i, k := range r.Puestos {
+		poner(i, k, nace)
+	}
+	if z.IntN(4) == 0 {
+		return s, l
+	}
+	var fuera []*ecdsa.PrivateKey
+	t := r.Reglas.InicioEpoca(e) - 40
+	for j := range 1 + z.IntN(12) {
+		t += int64(z.IntN(14))
+		k := redfalsa.Clave(fmt.Sprintf("%s/silla/%d", r.Semilla, j))
+		if len(fuera) > 0 && z.IntN(3) == 0 {
+			m := z.IntN(len(fuera))
+			k = fuera[m]
+			fuera = append(fuera[:m], fuera[m+1:]...)
+		}
+		i := z.IntN(9)
+		fuera = append(fuera, s[i][len(s[i])-1].k)
+		poner(i, k, t)
+	}
+	return s, l
+}
+
+func main() {
+	n, _ := strconv.Atoi(os.Args[1])
+	base, _ := strconv.Atoi(os.Args[2])
+	w := json.NewEncoder(os.Stdout)
+	for i := range n {
+		c, _ := uno(base + i)
+		if err := w.Encode(c); err != nil {
+			panic(err)
+		}
+	}
+}
+
+// Cómo trabaja un ordenador inventado.
+const (
+	honrado    = iota // declara lo que hay
+	hincha            // declara más evidencia de la que se mide
+	inventa           // sus respuestas no salen de la IA
+	desigual          // unas veces una cosa y otras otra, siempre cerca de algún límite
+	repetitivo        // todos sus trabajos cobran lo mismo y casi nadie los mira: llega justo a nueve veces
+)
+
+// Cómo repasa.
+const (
+	serio      = iota
+	vago       // siempre «bien» y probabilidad 1 en todas las fichas
+	mentiroso  // dice lo contrario de lo que hay, con números que lo sostienen
+	justo      // se aparta del árbitro lo que se perdona, o una milésima más
+	callado    // no repasa
+	exagerado  // dice un veredicto peor que el de sus números: solo vale si alguien pone mal el límite
+	estropeado // sus dictámenes no valen por algún detalle
+)
+
+func uno(num int) (caso, *libro.Cuentas) {
+	z := rand.New(rand.NewPCG(uint64(num), 7))
+	una := func(l ...int64) int64 { return l[z.IntN(len(l))] }
+	pf := perfil.Perfiles["local"]
+	pf.MinNodosPago = 1 + z.IntN(4)
+	pf.MetaFichas = int64(z.IntN(4000))
+	largo := z.IntN(6) == 0
+	if largo {
+		pf.Dia = 12 // catorce turnos por época en vez de tres o cuatro
+	}
+	op := redfalsa.Opciones{Semilla: fmt.Sprintf("dif-%d", num), Perfil: &pf, Intentos: 1 + z.IntN(3), MaxFichas: 50 + z.IntN(80),
+		TMil: int(una(1000, 1000, 700, 1200)), Examen: z.IntN(6) == 0, MinW: una(10000, 4000, 1), Arbitros: 1 + z.IntN(3)}
+	if z.IntN(2) == 0 {
+		op.Fin = 1 << 40
+	}
+	r := redfalsa.Nueva(op)
+	rg := r.Reglas
+	e := uint32(z.IntN(3))
+	if z.IntN(5) > 0 {
+		e = uint32(libro.EpocasHistoria + z.IntN(6))
+	}
+	desde, hasta := rg.Turnos(e)
+	c := caso{Semilla: op.Semilla, Red: r.Red, Manifiesto: r.FManifiesto, Campana: r.FCampana, Epoca: e, Cargado: map[string]string{}, Gastado: map[string]string{}}
+	for _, x := range r.Ejercicios {
+		c.Banco = append(c.Banco, x.ID)
+	}
+	c.Azar = map[string]string{}
+	for t := desde - 2; t <= hasta+3; t++ {
+		for _, ro := range []uint64{rg.RondaTareas(t), rg.RondaRepaso(t)} {
+			a, _ := r.Azar(ro)
+			c.Azar[fmt.Sprint(ro)] = hex.EncodeToString(a[:])
+		}
+	}
+	sillas, historia := sentar(z, r, e)
+	h, err := libro.NuevasSillas(historia, rg.Madura(e))
+	if err != nil {
+		panic(err)
+	}
+	rg.PonerSillas(h)
+	for _, x := range historia {
+		c.Sillas = append(c.Sillas, cambio{x.Silla, x.Desde, sobre.Dir(x.Quien)})
+	}
+	c.UAnterior = int64(z.IntN(6000))
+	pres := new(big.Int).Mul(big.NewInt(int64(z.IntN(1<<30))), big.NewInt(int64(z.IntN(1<<30))))
+	c.Presupuesto = pres.String()
+	cargado, gastado := map[common.Address]*big.Int{}, map[common.Address]*big.Int{}
+	var finales []libro.Cerrado
+	poner := func(s tipos.Sobre, ms int64) *libro.Objeto {
+		o, malo := rg.Leer(s)
+		if malo != nil {
+			if !strings.Contains(malo.Error(), "un árbitro no repasa") {
+				return nil // ningún puesto le habría dado acuse
+			}
+			b, _ := sobre.B64.DecodeString(s.C) // a este tampoco, pero así se ve que el segundo calculador no lo cuenta
+			o = &libro.Objeto{ID: sobre.ID(b), Tipo: s.T}
+		}
+		cuantos := 6 + z.IntN(4)
+		if z.IntN(12) == 0 {
+			cuantos = 3 + z.IntN(3) // no llega a 6: no es final
+		}
+		puestos := z.Perm(9)[:cuantos]
+		ob := objeto{T: s.T, S: s}
+		for _, p := range puestos {
+			tarde := int64(z.IntN(3000)) - 1000
+			if z.IntN(20) == 0 {
+				tarde += 9000 // fuera de plazo: ese acuse no cuenta
+			}
+			firmar := func(k *ecdsa.PrivateKey, ac tipos.Acuse) {
+				a := redfalsa.Cerrar(k, tipos.TAcuse, ac)
+				ob.Acuses = append(ob.Acuses, a)
+				if _, err := rg.LeerAcuse(a); err != nil {
+					c.NoValen++ // quien firma no ocupaba ningún puesto a esa hora, o está mal hecho
+				}
+			}
+			acusar := func(k *ecdsa.PrivateKey, ms int64) {
+				firmar(k, tipos.Acuse{V: 1, Red: r.Red.Contratos.Liquidador, T: s.T, ID: o.ID, Ms: ms})
+			}
+			l := sillas[p]
+			k := l[0].k
+			for _, x := range l { // quien lo ocupaba entonces
+				if x.desde <= (ms+tarde)/1000 {
+					k = x.k
+				}
+			}
+			x := l[z.IntN(len(l))] // y otro que lo ocupó antes o lo ocupará después
+			switch z.IntN(16) {
+			case 3: // basura de quien sí lo ocupa: no cuenta y tampoco debe estorbar
+				b := tipos.Acuse{V: 1, Red: r.Red.Contratos.Liquidador, T: s.T, ID: o.ID, Ms: ms + tarde}
+				switch z.IntN(5) {
+				case 0:
+					b.T = tipos.TAcuse
+				case 1:
+					b.ID = fmt.Sprintf("%064x", z.Uint64())
+				case 2:
+					b.V = 2
+				case 3:
+					b.Ms = -b.Ms
+				case 4:
+					b.Red = sobre.Dir(common.Address{1})
+				}
+				firmar(k, b)
+			case 4: // el mismo texto escrito de otra manera, o una firma estropeada
+				raro, err := sobre.CerrarBytes(k, tipos.TAcuse, fmt.Appendf(nil, `{"v":1, "red":%q,"t":%q,"id":%q,"ms":%d}`, r.Red.Contratos.Liquidador, s.T, o.ID, ms+tarde))
+				if err != nil {
+					panic(err)
+				}
+				if z.IntN(2) == 0 {
+					raro.F = "0x" + strings.Repeat("7", 130)
+				}
+				ob.Acuses = append(ob.Acuses, raro)
+				c.NoValen++
+			case 0: // firma fuera de su tiempo
+				k = x.k
+			case 1: // pone una hora de cuando lo ocupaba, aunque el objeto no existiera
+				acusar(x.k, max(x.desde, rg.InicioEpoca(0)-100)*1000+int64(z.IntN(5000)))
+			case 2: // firman los dos: es un solo puesto
+				acusar(x.k, ms+tarde+int64(z.IntN(4000))-2000)
+			}
+			acusar(k, ms+tarde)
+		}
+		z.Shuffle(len(ob.Acuses), func(i, j int) { ob.Acuses[i], ob.Acuses[j] = ob.Acuses[j], ob.Acuses[i] })
+		c.Objetos = append(c.Objetos, ob)
+		if f, err := rg.Comprobar(libro.Pieza{Final: tipos.Final{ID: o.ID, T: o.Tipo, Acuses: ob.Acuses}, Sobre: s}); err == nil {
+			finales = append(finales, f)
+		}
+		if malo != nil {
+			return nil
+		}
+		return o
+	}
+	cuantos := 4 + z.IntN(9)
+	if largo {
+		cuantos = 3 + z.IntN(3)
+	}
+	var nodos []*redfalsa.Nodo
+	trabaja, repasa := map[common.Address]int{}, map[common.Address]int{}
+	for i := range cuantos {
+		x := r.Nodo(fmt.Sprint(i))
+		if i == 2 && z.IntN(4) == 0 { // un árbitro que además trabaja y quiere repasar como uno más
+			x.K = r.Arbitro
+		}
+		switch {
+		case i == 1: // un ordenador de la empresa
+			x.Cuenta = r.Empresa
+		case i == 3 || i > 4 && z.IntN(4) == 0: // varios ordenadores de la misma persona
+			x.Cuenta = nodos[2*z.IntN(2)].Cuenta
+		}
+		nodos = append(nodos, x)
+		trabaja[x.Dir()], repasa[x.Dir()] = int(una(honrado, honrado, honrado, hincha, inventa, desigual, desigual, repetitivo)), int(una(serio, serio, serio, serio, vago, mentiroso, justo, callado, exagerado, estropeado))
+		if largo && i == 0 {
+			trabaja[x.Dir()] = repetitivo
+		}
+		poner(x.Alta(desde-5, 2+z.IntN(3)), (rg.InicioTurno(desde-5)-20)*1000)
+		if largo && i == 0 {
+			continue
+		}
+		for range z.IntN(3) { // cambios y bajas en cualquier momento, a veces también de cuenta
+			t, y := desde-3+uint64(z.IntN(int(hasta-desde)+5)), *x
+			if z.IntN(4) == 0 {
+				y.Cuenta = nodos[z.IntN(len(nodos))].Cuenta
+			}
+			poner(y.Alta(t, z.IntN(5)), (rg.InicioTurno(t)-20)*1000)
+		}
+	}
+	altas := libro.NuevasAltas()
+	for _, f := range finales {
+		altas.Poner(f.O)
+	}
+	c.Historia = trabajado{Puntos: map[string]int64{}}
+	var ref *libro.Referencia
+	if e >= libro.EpocasHistoria && z.IntN(10) > 0 {
+		ref = &libro.Referencia{Epoca: uint32(z.IntN(int(e) - libro.EpocasHistoria + 1)), Puntos: map[common.Address]int64{}}
+		c.Historia.Ref = &ref.Epoca
+		candidatas := []common.Address{redfalsa.Dir(r.Nodo("ya no está").Cuenta)}
+		for _, x := range nodos { // también la de la empresa, por si antes no lo era: repasa, pero no cobra
+			if x.Cuenta != r.Empresa || z.IntN(3) == 0 {
+				candidatas = append(candidatas, x.DirCuenta())
+			}
+		}
+		z.Shuffle(len(candidatas), func(i, j int) { candidatas[i], candidatas[j] = candidatas[j], candidatas[i] })
+		hay := []int{0, 1, 2, len(candidatas), len(candidatas), len(candidatas), len(candidatas), len(candidatas)}[z.IntN(8)]
+		peso := una(1, 1, 50, 1000, 1<<40)
+		for _, d := range candidatas[:min(hay, len(candidatas))] {
+			ref.Puntos[d] = 1 + z.Int64N(peso)
+			c.Historia.Puntos[sobre.Dir(d)] = ref.Puntos[d]
+		}
+	}
+	pesos := ref.Historia()
+	mirones := []int{0, 0, 1, 2, 9}[z.IntN(5)] // cuánto miran los árbitros: con poco casi nada se comprueba, y a veces no hay ninguno
+
+	// Evidencia que se declara por una respuesta de n fichas: casi siempre cerca de algún límite de las reglas.
+	declara := func(n int) int64 {
+		tope := tipos.MaxEvidencia(n)
+		w := una(tope, tope, tope, tope, 0, 2000, 6000+una(-1, 0, 1, 124, 125, 126, 249, 250), tope-1, tope-125, z.Int64N(tope+1))
+		return max(0, min(w, tope))
+	}
+	lpDe := func(v tipos.Revision) []byte { b, _ := sobre.B64.DecodeString(v.Lp); return b }
+	sale := func(v tipos.Revision, w int64) string {
+		return rg.Veredicto(&libro.Dictamen{N: v.N, SumaM: v.SumaM, SumaW: v.SumaW, SumaE: v.SumaE, MaxD: v.MaxD, Marca: v.Marca}, w)
+	}
+	// alBorde busca el primer valor en el que el veredicto empeora, y se queda en él o justo antes: es donde dos
+	// calculadores que redondean distinto dejan de decir lo mismo.
+	alBorde := func(v tipos.Revision, w int64, pon func(*tipos.Revision, int64)) tipos.Revision {
+		mal := z.IntN(2) == 0
+		n := sort.Search(1<<20, func(x int) bool {
+			y := v
+			pon(&y, int64(x))
+			s := sale(y, w)
+			return s == libro.Mal || !mal && s == libro.Duda
+		})
+		pon(&v, int64(max(0, n-z.IntN(2))))
+		return v
+	}
+	// Lo que mide de verdad quien repasa una respuesta que declara w.
+	mide := func(estilo, n int, w int64) tipos.Revision {
+		v := redfalsa.Medida(n, w, libro.Bien)
+		if z.IntN(3) == 0 { // la evidencia entera puede ser desde la misma hasta ocho veces la de los tramos
+			v.SumaW = w + z.Int64N(7*w+1)
+		}
+		if estilo == desigual {
+			estilo = int(una(honrado, hincha, inventa, desigual, desigual))
+		}
+		switch estilo {
+		case hincha:
+			if z.IntN(4) == 0 {
+				v.SumaE = una(0, w/2)
+			} else {
+				v = alBorde(v, w, func(v *tipos.Revision, x int64) { v.SumaE = max(0, w-x) })
+			}
+			if z.IntN(4) == 0 {
+				v.SumaW = max(0, v.SumaE-z.Int64N(3)) // el redondeo deja que sea una milésima menos; dos, no
+			}
+		case inventa:
+			v = redfalsa.Medida(n, w, libro.Mal)
+		case desigual:
+			switch z.IntN(4) {
+			case 0:
+				v = alBorde(v, w, func(v *tipos.Revision, x int64) { v.MaxD = x })
+			case 1, 2:
+				v = alBorde(v, w, func(v *tipos.Revision, x int64) { v.SumaM = x })
+			case 3:
+				v.Marca = []string{"fin", "salto", "prohibida"}[z.IntN(3)]
+			}
+		}
+		return v
+	}
+	peor := func(v string) string {
+		if v == libro.Bien {
+			return libro.Duda
+		}
+		return libro.Mal
+	}
+	alReves := func(v tipos.Revision, w int64) (string, tipos.Revision) {
+		o := libro.Mal
+		if sale(v, w) == libro.Mal {
+			o = libro.Bien
+		}
+		m := redfalsa.Medida(v.N, w, o)
+		m.Lp, m.SumaW = v.Lp, max(v.SumaW, m.SumaE)
+		return o, m
+	}
+	for t := desde - 1; t <= hasta; t++ {
+		activos := altas.PorCuenta(t + 1)
+		for _, x := range nodos {
+			estilo := trabaja[x.Dir()]
+			for range 1 + z.IntN(9)/8 { // de vez en cuando, dos recibos del mismo turno
+				if estilo != repetitivo && z.IntN(5) == 0 {
+					continue
+				}
+				huecos := 1 + z.IntN(4)
+				if estilo == repetitivo {
+					huecos = 1
+				}
+				b := x.Trabajo(t, huecos, func(_ tipos.Ejercicio, j, a int) tipos.Intento {
+					n, fin := r.Largo(x.Dir(), t, j, a), "eog"
+					switch {
+					case estilo == repetitivo:
+						n = redfalsa.FichasPara(2)
+					case z.IntN(8) == 0: // el modelo contestó vacío
+						if z.IntN(2) == 0 {
+							return tipos.Intento{F: []int32{}, X: "eog", W: una(0, 125, 70)}
+						}
+						return tipos.Intento{X: "eog", W: una(0, 125, 70)} // en JSON, null
+					case n == r.Campana.MaxFichas:
+						fin = []string{"largo", "eog"}[z.IntN(2)]
+					case z.IntN(10) == 0:
+						fin = "bucle"
+					}
+					f := make([]int32, n)
+					for i := range f {
+						f[i] = int32(2 + (i*7+j*13+a*31+int(t%97))%900)
+					}
+					if estilo == repetitivo {
+						return tipos.Intento{F: f, X: fin, W: redfalsa.Evidencia(n)}
+					}
+					return tipos.Intento{F: f, X: fin, W: declara(n)}
+				})
+				raro := z.IntN(40)
+				if estilo == repetitivo {
+					raro = 99
+				}
+				switch ult := &b.Tareas[len(b.Tareas)-1]; raro {
+				case 0:
+					b.Tareas[0].E = "ej-001"
+				case 1:
+					b.Tareas[0].R = b.Tareas[0].R[1:]
+				case 2:
+					b.Campana = b.Manifiesto
+				case 3:
+					ult.J = 63
+				case 4, 5:
+					b.Clase = "otra" // mismo trabajo, otro identificador
+				case 6:
+					b.Campana = strings.ToUpper(b.Campana)
+				case 7:
+					b.Manifiesto = strings.ToUpper(b.Manifiesto)
+				case 8: // un salto en las tareas, con el ejercicio que tocaba
+					az, _ := r.Azar(rg.RondaTareas(t))
+					ult.J++
+					_, ult.E = rg.Ejercicio(t, az, x.Dir(), ult.J)
+				case 9:
+					b.Tareas[0], *ult = *ult, b.Tareas[0]
+				case 10:
+					ult.R[0].W = tipos.MaxEvidencia(len(ult.R[0].F)) + 1
+				case 11:
+					ult.R[0].W = -1
+				case 12:
+					ult.R[0] = tipos.Intento{F: []int32{}, X: []string{"bucle", "largo"}[z.IntN(2)]}
+				case 13:
+					ult.R[0].X = "largo"
+				}
+				o := poner(redfalsa.Cerrar(x.K, tipos.TRecibo, b), (rg.InicioTurno(t+1)-1)*1000)
+				if o == nil || o.Recibo.Malo != "" {
+					continue
+				}
+				az, _ := r.Azar(rg.RondaRepaso(t))
+				var cuenta common.Address
+				if a := altas.En(x.Dir(), t); a != nil {
+					cuenta = a.Alta.Cuenta
+				}
+				q, hay := rg.Toca(az, o, cuenta)
+				if !hay { // no cobra: nadie debería repasarlo, pero alguno lo hace
+					q = libro.Tocado{J: z.IntN(len(o.Recibo.Tareas)), A: z.IntN(r.Campana.Intentos)}
+				}
+				otro := libro.Tocado{J: z.IntN(len(o.Recibo.Tareas)), A: z.IntN(r.Campana.Intentos)}
+				medidas := map[libro.Tocado]tipos.Revision{} // cada intento es como es, lo mire quien lo mire
+				mira := func(q libro.Tocado) (tipos.Revision, int64) {
+					q.Puntos = 0
+					i := o.Recibo.Tareas[q.J]
+					v, ya := medidas[q]
+					if !ya {
+						v = mide(estilo, int(i.N[q.A]), i.W[q.A])
+						medidas[q] = v
+					}
+					return v, i.W[q.A]
+				}
+				solo := estilo == repetitivo && t > desde && z.IntN(20) > 0 // a este no lo mira casi nadie
+				quien := rg.Repasan(az, o, cuenta, pesos, activos)
+				if z.IntN(4) == 0 {
+					quien = append(quien, nodos[z.IntN(len(nodos))].Dir()) // y otro al que quizá no le tocaba, o el mismo otra vez
+				}
+				for _, d := range quien {
+					if solo || z.IntN(6) == 0 {
+						continue
+					}
+					for _, y := range nodos {
+						if y.Dir() != d {
+							continue
+						}
+						v, w := mira(q)
+						donde, dice := q, sale(v, w)
+						lp := lpDe(v)
+						switch repasa[d] {
+						case callado:
+							continue
+						case vago:
+							for i := range lp {
+								lp[i] = 255
+							}
+							v = redfalsa.Medida(v.N, w, libro.Bien)
+							v.Lp, dice = sobre.B64.EncodeToString(lp), sale(v, w)
+						case mentiroso:
+							dice, v = alReves(v, w)
+						case exagerado:
+							dice = peor(dice)
+						case justo:
+							falta := 15*len(lp) + 255 + z.IntN(2)
+							for i := range lp {
+								k := min(falta, int(lp[i]))
+								lp[i], falta = lp[i]-byte(k), falta-k
+							}
+							v.Lp = sobre.B64.EncodeToString(lp)
+						case estropeado:
+							switch z.IntN(7) {
+							case 6: // la evidencia entera, por debajo de la de los tramos
+								v.SumaW = max(0, v.SumaE-2)
+							case 0:
+								donde = otro
+							case 1:
+								dice = libro.SinDatos
+							case 2:
+								dice = []string{libro.Bien, libro.Duda, libro.Mal}[z.IntN(3)]
+							case 3:
+								v.N, v.Lp = v.N+1, sobre.B64.EncodeToString(append(lp, 200))
+							case 4:
+								v.SumaE = v.SumaE * 3 / 5
+							case 5:
+								for i := range lp {
+									lp[i] = byte(z.IntN(256))
+								}
+								v.Lp = sobre.B64.EncodeToString(lp)
+							}
+						default: // dos ordenadores honrados no miden exactamente lo mismo
+							for i := range lp {
+								lp[i] += byte(z.IntN(5))
+							}
+							v.Lp = sobre.B64.EncodeToString(lp)
+						}
+						poner(r.Repasar(y.K, tipos.TDictamen, o, donde.J, donde.A, dice, v), rg.InicioTurno(t+2)*1000)
+					}
+				}
+				for i, k := range r.Arbitros {
+					if solo || z.IntN(6) < 2+i+mirones {
+						continue
+					}
+					for _, donde := range [][]libro.Tocado{{q}, {q}, {q}, {q}, {otro}, {q, otro}, {q, q}}[z.IntN(7)] {
+						v, w := mira(donde)
+						dice := sale(v, w)
+						switch z.IntN(12) {
+						case 0, 1:
+							dice, v = alReves(v, w)
+						case 2:
+							dice = []string{libro.Bien, libro.Duda, libro.Mal, libro.SinDatos}[z.IntN(4)]
+						case 3:
+							v.SumaM += int64(z.IntN(3))
+						case 4, 5, 6:
+							dice = peor(dice)
+						}
+						poner(r.Repasar(k, tipos.TArbitraje, o, donde.J, donde.A, dice, v), rg.InicioTurno(t+3)*1000)
+					}
+				}
+			}
+		}
+		// Preguntas pagadas.
+		if z.IntN(2) == 0 {
+			x, y := nodos[z.IntN(len(nodos))], nodos[z.IntN(len(nodos))]
+			d := x.DirCuenta()
+			if cargado[d] == nil {
+				cargado[d], gastado[d] = new(big.Int).Mul(big.NewInt(int64(z.IntN(3000))), big.NewInt(1e14)), new(big.Int)
+				if z.IntN(3) == 0 { // a veces ya había gastado parte; alguna vez, más de lo que dice la propuesta
+					gastado[d].Mul(cargado[d], big.NewInt(int64(z.IntN(130)))).Quo(gastado[d], big.NewInt(100))
+				}
+				c.Cargado[sobre.Dir(d)], c.Gastado[sobre.Dir(d)] = cargado[d].String(), gastado[d].String()
+			}
+			var q [32]byte
+			q[0] = byte(z.IntN(3))
+			poner(redfalsa.Cerrar(x.Cuenta, tipos.TVale, tipos.Vale{V: 1, Red: r.Red.Contratos.Liquidador, Turno: t, Cuenta: sobre.Dir(d), Nodo: sobre.Dir(y.Dir()),
+				Pregunta: hex.EncodeToString(q[:]), Fichas: int64(1 + z.IntN(900))}), (rg.InicioTurno(t+uint64(z.IntN(4)))+int64(z.IntN(3)))*1000)
+		}
+	}
+	z.Shuffle(len(finales), func(i, j int) { finales[i], finales[j] = finales[j], finales[i] })
+	k, err := rg.Cerrar(libro.Entrada{Epoca: e, Finales: finales, Azar: r.Azar, Referencia: ref, UAnterior: c.UAnterior, Presupuesto: pres,
+		Cargado: func(d common.Address) *big.Int { return cargado[d] },
+		Credito: func(d common.Address) *big.Int {
+			if cargado[d] == nil {
+				return nil
+			}
+			return new(big.Int).Sub(cargado[d], gastado[d])
+		}})
+	if err != nil {
+		panic(err)
+	}
+	c.Resumen, c.Raiz, c.Motivo = string(k.Resumen), "0x"+hex.EncodeToString(k.Raiz[:]), k.Motivo
+	return c, k
+}

@@ -1,0 +1,22 @@
+@NOMBRE@ @VERSION@ para Linux
+=============================
+
+Trae una IA privada: lo que le preguntes no sale de tu ordenador. Si quieres, además ayuda a una red
+de voluntarios cuando no estás usando el ordenador. Es una versión de prueba y puede fallar.
+
+ABRIR
+  Abre una terminal en esta carpeta y escribe:  ./red app
+  Se abre una página en tu navegador. La primera vez hay que bajar la IA: 2,6 GB.
+
+QUÉ NECESITA
+  Un ordenador de 64 bits con 8 GB de memoria, 4 GB libres en el disco y un Linux de 2022 o posterior
+  (Ubuntu 22.04, Debian 12, Fedora 36…). En ordenadores ARM, de 2023 o posterior (Ubuntu 24.04).
+  Si falta alguna biblioteca:  sudo apt install libgomp1 libssl3
+
+CERRAR Y BORRAR
+  Cerrar del todo:  ./red cerrar
+  Para borrarlo, borra esta carpeta. Tus datos están aparte, en ~/.local/share/red: la IA bajada, los
+  ajustes y tu cartera. Antes de borrarlos apunta tus 12 palabras: nadie puede recuperarlas.
+  Si activaste «Empezar al encender el ordenador», borra también ~/.config/autostart/red.desktop
+
+Licencia Apache 2.0. Las licencias de lo que lleva dentro están en LICENCIAS.txt.

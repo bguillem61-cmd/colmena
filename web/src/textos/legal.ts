@@ -1,0 +1,269 @@
+// BORRADORES legales. No los ha revisado ningún abogado. Lo que va entre corchetes falta y la página
+// lo enseña resaltado. No quitar el aviso de borrador hasta que un abogado los apruebe por escrito.
+
+export interface Documento {
+  revisado: string; // fecha ISO
+  secciones: [titulo: string, parrafos: string[]][];
+}
+
+const REVISADO = "2026-12-29";
+
+/** Lo que falta por rellenar, sin repetir. Con algo aquí no se publica (construir.mjs --publicar). */
+export const huecos = (): string[] => [...new Set(JSON.stringify(legal).match(/\[[^[\]{}"]+\]/g) ?? [])];
+
+export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condiciones", Documento>> = {
+  es: {
+    privacidad: {
+      revisado: REVISADO,
+      secciones: [
+        [
+          "Quién es responsable",
+          [
+            "De esta página y de los ordenadores que contestan preguntas responde [EMPRESA], con NIF [NIF] y domicilio en [DIRECCIÓN].",
+            "Escríbenos a [CORREO DE PRIVACIDAD]. Delegado de protección de datos: [SI LO HAY].",
+            "Cualquiera puede montar otro servidor de entrada con sus propias normas. En ese caso responde quien lo lleva, y la página te lo dice antes de tu primera pregunta.",
+            "Un servidor tramposo podría quitar ese aviso y leer lo que escribes. Entra solo por las direcciones del proyecto.",
+          ],
+        ],
+        [
+          "Qué datos usamos y para qué",
+          [
+            "Tu pregunta y la conversación: para contestarte. Viajan cifradas hasta el ordenador que contesta. Quien lo administra podría leerlas. También podría quien lleva el servidor que te enseña esta página, si la cambiara.",
+            "Tu dirección de internet: para darte servicio y frenar abusos.",
+            "Si ayudas con tu ordenador: la dirección de tu monedero, tus horas de trabajo y tus monedas de ensayo. Sirven para hacer las cuentas y son públicas.",
+            "Si nos escribes: tu correo y lo que nos cuentes, para responderte.",
+          ],
+        ],
+        ["Por qué podemos hacerlo", ["Base jurídica de cada uso: [PENDIENTE DE ABOGADO]."]],
+        [
+          "Cuánto tiempo los guardamos",
+          [
+            "Las preguntas y las respuestas solo están en la memoria, como mucho hasta que llega la siguiente pregunta. La respuesta cifrada se borra a los 5 minutos.",
+            "Los registros de conexión se borran a los 7 días como mucho.",
+            "Los datos públicos de quien ayuda no se pueden borrar: quedan en una red pública para siempre.",
+          ],
+        ],
+        [
+          "No entrenamos con tus preguntas",
+          ["Ni tus preguntas ni las respuestas se usan para entrenar o examinar la IA. Para eso solo usamos ejercicios públicos."],
+        ],
+        [
+          "Quién más los recibe",
+          [
+            "Las empresas que nos alquilan los servidores: [PROVEEDORES Y PAÍSES]. Trabajan para nosotros con un contrato de datos: [PENDIENTE].",
+            "La página «Moneda» y el programa hablan también con servicios públicos que no son nuestros, como la red Arbitrum One. Ven tu dirección de internet, nunca tus preguntas.",
+          ],
+        ],
+        [
+          "Tus derechos",
+          [
+            "Puedes pedir ver, corregir o borrar tus datos. También puedes oponerte a su uso, limitarlo o llevártelos. Escribe a [CORREO DE PRIVACIDAD].",
+            "No guardamos las preguntas. Por eso no podemos buscarlas ni enseñártelas después.",
+            "Si crees que no lo hacemos bien, puedes reclamar ante la Agencia Española de Protección de Datos.",
+          ],
+        ],
+        [
+          "Lo que se queda en tu dispositivo",
+          [
+            "En la web no usamos cookies ni programas de seguimiento. Se guarda en tu dispositivo el idioma, que aceptaste el aviso y la lista de servidores.",
+            "El programa usa una sola cookie. Sirve para que nadie más de ese ordenador pueda abrir tu ventana.",
+          ],
+        ],
+      ],
+    },
+    aviso: {
+      revisado: REVISADO,
+      secciones: [
+        [
+          "Quién está detrás",
+          [
+            "Titular: [EMPRESA]. NIF: [NIF]. Domicilio: [DIRECCIÓN].",
+            "Correo: [CORREO]. Teléfono: [TELÉFONO, SI LO HAY]. Datos del registro: [REGISTRO].",
+          ],
+        ],
+        [
+          "Qué es esta página",
+          [
+            "Es la entrada a un proyecto de código abierto en pruebas. Nadie de fuera lo ha revisado todavía.",
+            "Las respuestas las escribe una inteligencia artificial y pueden tener errores.",
+          ],
+        ],
+        [
+          "La moneda de ensayo",
+          [
+            "La moneda que aparece aquí es un ensayo técnico sin valor. No se vende ni se puede enviar, y dejará de funcionar.",
+            "Nada de esta página es una oferta. Nada de lo que hagas aquí te da derecho a recibir otra cosa.",
+          ],
+        ],
+        [
+          "De quién es cada cosa",
+          [
+            "El programa y esta página son libres, con licencia Apache 2.0.",
+            "El modelo de IA lo hizo otra entidad. Su nombre, su autor y su licencia aparecen debajo de cada respuesta.",
+          ],
+        ],
+        [
+          "Avisar de un fallo",
+          ["Fallos de seguridad: [CORREO DE SEGURIDAD]. Contenido ilegal o dañino: usa «Avisar de un problema» o escribe a [CORREO]."],
+        ],
+      ],
+    },
+    condiciones: {
+      revisado: REVISADO,
+      secciones: [
+        [
+          "Para preguntar",
+          [
+            "Debes ser mayor de 18 años.",
+            "No escribas datos personales, ni tuyos ni de otras personas.",
+            "No la uses para hacer daño, engañar o romper la ley.",
+            "La IA se equivoca. No tomes con ella decisiones de salud, legales o de dinero.",
+            "Si publicas un texto suyo, di que lo escribió una IA.",
+          ],
+        ],
+        [
+          "Para ayudar con tu ordenador",
+          [
+            "Debes ser mayor de 18 años y poder decidir sobre ese ordenador. No lo instales en el trabajo sin permiso.",
+            "Gasta luz e internet por tu cuenta. Puedes parar y quitarlo cuando quieras.",
+            "Recibes monedas de ensayo por el trabajo que se puede demostrar, después de comprobar una parte. No valen dinero y no prometemos cambiarlas por nada.",
+            "El trabajo que nadie llegue a comprobar puede quedarse sin pagar. Al principio será normal.",
+            "Un trabajo falso no se paga. El resto de tu trabajo de ese periodo solo se paga si lo comprueban nuestros servidores.",
+          ],
+        ],
+        [
+          "Lo que no prometemos",
+          [
+            "Es una versión en pruebas y puede fallar, pararse o cambiar.",
+            "Esto no quita los derechos que la ley te da como persona consumidora. Límites de responsabilidad: [PENDIENTE DE ABOGADO].",
+          ],
+        ],
+        ["Cambios y ley", ["Avisaremos aquí de los cambios. Ley y tribunales: [PENDIENTE DE ABOGADO]."]],
+      ],
+    },
+  },
+  en: {
+    privacidad: {
+      revisado: REVISADO,
+      secciones: [
+        [
+          "Who is responsible",
+          [
+            "[COMPANY], tax number [TAX NUMBER], based at [ADDRESS], is responsible for this page and for the computers that answer questions.",
+            "Write to us at [PRIVACY E-MAIL]. Data protection officer: [IF ANY].",
+            "Anyone can run another entry server with its own rules. In that case its operator is responsible, and the page tells you before your first question.",
+            "A dishonest server could remove that notice and read what you write. Only come in through the project's addresses.",
+          ],
+        ],
+        [
+          "What data we use and why",
+          [
+            "Your question and the conversation: to answer you. They travel encrypted to the computer that answers. Whoever runs it could read them. So could whoever runs the server that shows you this page, by changing it.",
+            "Your internet address: to serve you and to stop abuse.",
+            "If you help with your computer: your purse address, your working hours and your trial coins. They are used for the accounts and they are public.",
+            "If you write to us: your e-mail and what you tell us, so we can reply.",
+          ],
+        ],
+        ["Why we may do it", ["Legal basis for each use: [WAITING FOR A LAWYER]."]],
+        [
+          "How long we keep it",
+          [
+            "Questions and answers are only kept in memory, at most until the next question arrives. The encrypted answer is deleted after 5 minutes.",
+            "Connection records are deleted after 7 days at most.",
+            "The public data of people who help cannot be deleted: it stays on a public network for ever.",
+          ],
+        ],
+        [
+          "We do not train on your questions",
+          ["Neither your questions nor the answers are used to train or examine the AI. We only use public exercises for that."],
+        ],
+        [
+          "Who else receives it",
+          [
+            "The companies that rent us the servers: [PROVIDERS AND COUNTRIES]. They work for us under a data contract: [PENDING].",
+            "The “Coin” page and the program also talk to public services that are not ours, such as the Arbitrum One network. They see your internet address, never your questions.",
+          ],
+        ],
+        [
+          "Your rights",
+          [
+            "You can ask to see, correct or delete your data. You can also object to its use, limit it or take it with you. Write to [PRIVACY E-MAIL].",
+            "We do not keep questions. That is why we cannot look them up or show them to you later.",
+            "If you think we are doing it wrong, you can complain to the Spanish Data Protection Agency.",
+          ],
+        ],
+        [
+          "What stays on your device",
+          [
+            "On the web we use no cookies and no tracking. Your device stores the language, that you accepted the notice and the list of servers.",
+            "The program uses a single cookie. It stops anyone else on that computer from opening your window.",
+          ],
+        ],
+      ],
+    },
+    aviso: {
+      revisado: REVISADO,
+      secciones: [
+        [
+          "Who is behind this",
+          ["Owner: [COMPANY]. Tax number: [TAX NUMBER]. Address: [ADDRESS].", "E-mail: [E-MAIL]. Phone: [PHONE, IF ANY]. Registry details: [REGISTRY]."],
+        ],
+        [
+          "What this page is",
+          [
+            "It is the way in to an open-source project that is still being tested. Nobody from outside has reviewed it yet.",
+            "An artificial intelligence writes the answers, and they can contain mistakes.",
+          ],
+        ],
+        [
+          "The trial coin",
+          [
+            "The coin shown here is a technical trial with no value. It is not sold, it cannot be sent, and it will stop working.",
+            "Nothing on this page is an offer. Nothing you do here gives you the right to receive anything else.",
+          ],
+        ],
+        [
+          "Who owns what",
+          [
+            "The program and this page are free software under the Apache 2.0 licence.",
+            "The AI model was made by someone else. Its name, author and licence appear under every answer.",
+          ],
+        ],
+        ["Report a fault", ["Security faults: [SECURITY E-MAIL]. Illegal or harmful content: use “Report a problem” or write to [E-MAIL]."]],
+      ],
+    },
+    condiciones: {
+      revisado: REVISADO,
+      secciones: [
+        [
+          "To ask questions",
+          [
+            "You must be over 18.",
+            "Do not write personal data, yours or anyone else's.",
+            "Do not use it to cause harm, deceive or break the law.",
+            "The AI makes mistakes. Do not use it to make health, legal or money decisions.",
+            "If you publish a text it wrote, say that an AI wrote it.",
+          ],
+        ],
+        [
+          "To help with your computer",
+          [
+            "You must be over 18 and be allowed to decide about that computer. Do not install it at work without permission.",
+            "It uses your electricity and your internet. You can stop it and remove it whenever you want.",
+            "You receive trial coins for the work that can be proved, after part of it has been checked. They are worth no money and we do not promise to exchange them for anything.",
+            "Work that nobody gets to check may stay unpaid. At first this will be normal.",
+            "False work is not paid. The rest of your work in that period is only paid if our own servers check it.",
+          ],
+        ],
+        [
+          "What we do not promise",
+          [
+            "This is a test version. It can fail, stop or change.",
+            "This does not remove the rights the law gives you as a consumer. Limits of liability: [WAITING FOR A LAWYER].",
+          ],
+        ],
+        ["Changes and law", ["We will announce changes here. Law and courts: [WAITING FOR A LAWYER]."]],
+      ],
+    },
+  },
+};

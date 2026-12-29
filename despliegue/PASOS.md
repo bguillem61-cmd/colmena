@@ -1,0 +1,292 @@
+# Poner en marcha la red
+
+Lista ordenada para quien despliega. Cada paso dice cómo saber que ha salido bien; si no sale, no se pasa al siguiente. Nada de esto usa
+contraseñas de servidores: se encienden por la API de cada empresa y obedecen órdenes públicas firmadas.
+
+Todos los guiones se pueden repetir sin daño. Lo privado vive fuera del repositorio, en la carpeta que diga `RED_SECRETOS`, que hay que
+guardar: sin ella no se puede volver a dar órdenes ni pagar comisiones. `RED` es la ruta del programa `red`, hecho con esta misma carpeta.
+
+```bash
+export RED_SECRETOS=/ruta/fuera/del/repositorio RED=/ruta/a/red
+go build -o "$RED" ./cmd/red
+```
+
+## 1. Lo que solo puede dar la dueña
+
+- [ ] Quién responde: nombre legal, NIF, domicilio y correos. Van en `web/src/textos/legal.ts` (todos los huecos entre corchetes) y, los
+  dos primeros datos que ve quien pregunta, en `responsable` y `contacto` de `despliegue/servidores.json`. Sin esto no se puede crear
+  la red pública, ni publicar la página, ni hacer una versión pública: los guiones se niegan.
+- [ ] El repositorio de GitHub, público, y esta carpeta apuntando a él (`git remote -v`). Los servidores leen de ahí sus órdenes sin
+  contraseña, y esa dirección queda fija al crear cada máquina.
+- [ ] En los ajustes del repositorio en GitHub: en «Pages», publicar con «GitHub Actions»; en «Environments», `github-pages`, permitir también
+  las etiquetas `v*`. Si solo admite la rama principal, la página no se pone al día al publicar una versión.
+- [ ] Una cartera nueva que pague, en `$RED_SECRETOS/desplegador`, con ETH en Arbitrum One. Cuánto: los pasos 6 y 8 lo dicen antes de gastar.
+- [ ] Tres sitios distintos donde guardar claves (por ejemplo dos memorias USB en dos casas y este ordenador).
+- [ ] Su código de copia, en `codigo_copia` de `despliegue/servidores.json`. Con él cierra cada servidor la copia de las llaves de sus puestos, y
+  solo la abren sus 12 palabras. No es secreto, pero tiene que estar antes de crear la primera máquina (paso 4): sin él no se crean, y no
+  se puede añadir ni cambiar después. Cómo sacarlo, en su ordenador y con el programa de la candidata (paso 3):
+  1. Mejor una cartera solo para esto, con contraseña, que no tenga monedas ni se use para nada más: `red cartera crear --datos copia`.
+  2. Apuntar en papel las 12 palabras: `red cartera exportar --datos copia`. Dos papeles, en dos sitios.
+  3. El código: `red cartera codigo-copia --datos copia`. Se manda tal cual.
+  4. Cuando la copia esté probada (paso 5), borrar la carpeta `copia`: las palabras quedan solo en papel.
+- [ ] Si hay dominio propio, ver «Dominio propio» al final. No hace falta para empezar.
+
+Y lo que tiene que estar en el repositorio: las campañas y los bancos de ejercicios que nombra `servidores.json` (`campanas` y `bancos`). Sin ellos no
+se crean los contratos.
+
+## 2. Las seis claves
+
+Tres para dar órdenes a los servidores (K1, K2, K3). Una máquina nace con las tres y ya no se pueden cambiar, así que van antes que nada:
+
+```bash
+python3 despliegue/ensayo.py claves
+```
+
+Tres para avisar de versiones nuevas (V1, V2, V3). Van dentro del programa que instala la gente y tampoco se pueden cambiar después:
+
+```bash
+mkdir -m 700 -p "$RED_SECRETOS/version"
+go run ./herramientas/firmar crear "$RED_SECRETOS/version/v1.hex"
+go run ./herramientas/firmar crear "$RED_SECRETOS/version/v2.hex"
+go run ./herramientas/firmar crear "$RED_SECRETOS/version/v3.hex"
+```
+
+Cada orden escribe solo la parte pública (64 cifras). Las tres se copian en `claves` de `herramientas/versiones.json`. En `fuentes` va la
+dirección de los avisos, `https://raw.githubusercontent.com/CUENTA/REPOSITORIO/ordenes/version-firmada.json`, y en `contacto` un correo.
+Los ficheros `.hex` son las partes privadas: nunca entran en el repositorio.
+
+## 3. Una versión candidata para los servidores
+
+La página que enseñan los servidores va dentro de su programa. Por eso los textos legales tienen que estar ya completos y guardados: si no, el
+paso 8 se niega y hay que hacer otra candidata.
+
+```bash
+git tag v0.1.0-rc1 && git push origin v0.1.0-rc1
+```
+
+GitHub la construye y publica `SHA256SUMS`. Al llevar guion, la página no la ofrece a nadie. Cuando termine:
+
+```bash
+python3 despliegue/ensayo.py version v0.1.0-rc1
+```
+
+Bien si escribe el resumen del programa y `servidores.json` tiene `programa`, `ordenes` y tres claves en `llaves`.
+
+## 4. Encender los servidores
+
+```bash
+python3 despliegue/ensayo.py encender
+```
+
+Crea los que falten (se niega con menos de tres claves distintas o sin código de copia) y espera a que los tres contesten con el sello de su
+código de un solo uso. Las claves privadas de cada máquina nacen en ella y no salen, salvo la copia cerrada de las de sus puestos. Bien si escribe
+tres veces «contesta».
+
+Si una máquina sale mal aquí o en el paso 5, se borra y se repiten los dos pasos: `python3 despliegue/nube.py borrar b`. Los guiones se olvidan de
+las claves de la borrada. Una vez creados los contratos ya no se hace así: ver «Si se pierde un servidor».
+
+## 5. Reiniciar cada uno y mirar desde fuera
+
+```bash
+python3 despliegue/ensayo.py reiniciar
+```
+
+Los apaga del todo, los enciende y comprueba desde fuera que vuelven. Aquí se descubre un cortafuegos o un servicio mal puestos: al
+encender por primera vez no se notan. La red pública no se puede crear sin este paso.
+
+### La copia de las llaves de los puestos
+
+Hasta el primer pago, unos 40 días, nadie de fuera puede ocupar un puesto que calla. Si en ese tiempo se perdieran dos servidores sin tener copia,
+quedarían tres llaves de las seis que hacen falta y no se pagaría nunca.
+
+```bash
+python3 despliegue/ensayo.py copia-llaves
+```
+
+Junta en un fichero, `copia-llaves-FECHA.json`, las llaves de los nueve puestos cerradas para el código de la dueña. No lo guarda si falta un
+puesto, si alguno se repite, si no son las direcciones que enseñan los servidores o si es para otro código. No es para publicar: quien
+tuviera las 12 palabras solo necesitaría ese fichero. Se le manda a la dueña y ella, en su ordenador:
+
+```bash
+red silla copia ver copia-llaves-FECHA.json       # los nueve puestos y su propio código
+red silla copia probar copia-llaves-FECHA.json    # pide las 12 palabras del papel, que no se ven al escribirlas
+```
+
+- [ ] `probar` dice que sus palabras abren las nueve llaves. **Sin esto no se crean los contratos**: que la copia se abre de verdad solo lo puede
+  saber ella. Los guiones solo comprueban que existe y que es la de los nueve puestos.
+- [ ] La huella que ve ella (ocho letras y números) es la misma que escribe `ensayo.py contratos` antes de crear nada.
+- [ ] El fichero está guardado en dos sitios distintos, y las palabras, en papel, en otro.
+
+Si después se vuelve a hacer una máquina antes de crear los contratos, esa copia ya no sirve: se repite esto. `contratos` se niega con una vieja.
+
+## 6. Prueba cerrada, solo con nuestras carteras
+
+Crea en la cadena de verdad la moneda «PRUEBA CERRADA SIN VALOR» (PRUEBA). Nace cerrada, como la definitiva, para probar el candado y, una vez
+abierta, envíos reales entre carteras nuestras. Se queda ahí para siempre. Antes, poner en `cuentas_admitidas` de `servidores.json` las cuentas de cobro que van a entrar: las
+demás no podrán apuntarse.
+
+```bash
+python3 despliegue/ensayo.py comisiones ensayo-cerrado        # dice cuánto; con --si, lo reparte
+python3 despliegue/ensayo.py contratos ensayo-cerrado         # dice cuánto; con --si, los crea
+python3 despliegue/ensayo.py orden
+python3 despliegue/ensayo.py mirar
+```
+
+`orden` la da primero a un servidor. Solo si ese contesta bien desde fuera, a los otros dos. Tarda unos minutos. `mirar` termina con «todo bien» o con la lista
+de avisos.
+
+- [ ] Dos carteras nuestras ayudan y cobran. `red cartera enviar` se niega y dice desde cuándo se podrá.
+- [ ] La cuenta de la empresa adelanta la apertura con `red moneda abrir`. Un segundo antes de su fecha (aquí el aviso dura 84 segundos) sigue
+  sin poderse enviar; después, `red cartera enviar` funciona. Repetir `red moneda abrir` no cambia nada.
+- [ ] `red comprobar --epoca 0 --red …/red-ensayo-cerrado.json` en otra máquina da lo mismo que la cadena, y `pruebas/contable2.py` también.
+- [ ] Averías a propósito (más abajo): la red las aguanta y terminan solas.
+- [ ] No dejarla en marcha más de lo necesario: publica pagos cada minuto y medio y gasta comisión. `comisiones` calcula solo para algo más de una
+  hora; si hace falta más, se repite la orden.
+
+Su `red.json` no entra en ningún programa ni en la página: `construir.sh` y `fijar-red.mjs` se niegan. Pero no es secreto: los servidores lo leen
+de la rama pública `ordenes`, con la lista de cuentas admitidas.
+
+## 7. Comprobar las claves y separarlas, antes de tres días
+
+Los tres primeros días basta una firma. Después hacen falta siempre dos de las tres.
+
+```bash
+python3 despliegue/ensayo.py orden --firman K2,K3
+```
+
+- [ ] Los servidores la han aplicado: K2 y K3 mandan sin K1.
+- [ ] `k2.hex` y `k3.hex` se guardan cada una en un sitio distinto y se borran de `RED_SECRETOS`. Lo mismo con `v2.hex` y `v3.hex`.
+
+Para dar una orden pasados los tres días se trae una de las dos, se da la orden y se vuelve a guardar.
+
+## 8. La red pública
+
+```bash
+python3 despliegue/ensayo.py comisiones ensayo-publico --cuentas 10        # dice cuánto; con --si, lo reparte
+python3 despliegue/ensayo.py contratos ensayo-publico                      # dice cuánto; con --si, los crea
+python3 despliegue/ensayo.py orden
+python3 despliegue/ensayo.py mirar
+```
+
+`comisiones` calcula lo que hace falta para los 180 días: publicar y pagar cada periodo y, además, entregar lo suyo a tantas personas como se
+diga. Lo primero está siempre reservado. Si después viene más gente, `mirar` avisa y se repite la orden.
+
+- [ ] `mirar` dice «todo bien».
+- [ ] La página de los tres servidores se abre desde un móvil, también con la dirección numérica.
+- [ ] Pasado el primer pago (unas 20 horas después de crear los contratos): `red comprobar --epoca 0` da lo mismo que la cadena.
+
+El perfil `definitivo` no se puede usar aquí: necesita el permiso expreso de la dueña del proyecto y las revisiones previas.
+
+## 9. El programa y la página, para todo el mundo
+
+```bash
+cp "$RED_SECRETOS/despliegue/red-ensayo-publico.json" cmd/red/red.json
+herramientas/construir.sh --version 0.1.0 --comprobar
+```
+
+Si dice «se puede hacer», se guarda el cambio y se publica la versión:
+
+```bash
+git add cmd/red/red.json herramientas/versiones.json despliegue/servidores.json web/src/textos/legal.ts
+git commit -m "Red pública de ensayo" && git push origin main
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+GitHub construye, publica y pone la página al día. Después se firma el aviso de versión con dos claves; quien ya tenga el programa lo verá:
+
+```bash
+gh release download v0.1.0 --pattern version.json --dir aviso
+go run ./herramientas/firmar poner "$RED_SECRETOS/version/v1.hex" V1 aviso/version.json aviso/una.json
+go run ./herramientas/firmar poner "$RED_SECRETOS/version/v2.hex" V2 aviso/una.json aviso/version-firmada.json
+go run ./herramientas/firmar comprobar PÚBLICA1,PÚBLICA2,PÚBLICA3 aviso/version-firmada.json
+R="$RED_SECRETOS/despliegue/rama"
+cp aviso/version-firmada.json "$R/" && git -C "$R" add version-firmada.json && git -C "$R" commit -m "Aviso de la versión 0.1.0" && git -C "$R" push
+```
+
+El aviso vale 90 días: antes de que caduque se firma otro, aunque no haya versión nueva.
+
+- [ ] La página ofrece la 0.1.0 y ninguna candidata.
+- [ ] En un ordenador limpio: instalar, abrir, preguntar y ver la página Estado con las tres entradas y los nueve puestos.
+
+## Cada día
+
+`python3 despliegue/ensayo.py mirar`. Avisa si algo no contesta desde fuera, si un servidor no ha aplicado la última orden, si a un puesto le
+pasa algo, si el dinero de las comisiones no llega hasta el final o ya casi no queda para entregar pagos y recargas, y si la orden vigente está a
+punto de caducar (90 días).
+
+## Volver atrás
+
+Cada orden tiene un número que solo sube. Para volver a una versión anterior se repite `version` con su etiqueta y se da otra `orden`. Un servidor
+baja y comprueba todo antes de tocar nada. Si la versión no arranca, vuelve solo a la anterior con todos sus ficheros y no repite esa orden. Si se
+apaga a mitad, al encenderse deshace lo que quedó a medias y vuelve a empezar.
+
+El cuidador, que es quien obedece las órdenes, no se cambia con ellas: un fallo suyo solo se arregla creando la máquina de nuevo, como si se
+hubiera perdido.
+
+## Si se pierde un servidor
+
+Con dos servidores la red sigue funcionando y pagando, pero sin margen: tienen justo las seis llaves que hacen falta. Con uno solo, los pagos esperan y
+lo que se trabaje mientras tanto no cuenta; lo de antes no se pierde, porque lo guardan también los ordenadores que ayudan. Si falta uno, se arregla en
+unos días. Si faltan dos, cuanto antes. Hasta entonces no se toca ningún otro servidor.
+
+En el ejemplo se ha perdido `b`, que lleva los puestos 2, 5 y 8 (`a`: 1, 4 y 7; `c`: 3, 6 y 9). Si son dos, el paso 4 se hace para cada uno y los
+demás, una vez.
+
+Hacen falta dos personas. **Quien ayuda** maneja los guiones. **La dueña** tiene el fichero de la copia y las 12 palabras, y las escribe solo en su
+ordenador: ni en un chat, ni en un servidor, ni en el ordenador de quien ayuda. Quien las pida para «ayudar» quiere robarlas.
+
+1. **Quien ayuda** comprueba que está perdido de verdad: `ensayo.py mirar` y la página de la empresa que lo alquila. Si solo está apagado, `nube.py
+   encender b` y se acabó.
+2. **Quien ayuda** borra lo que quede de él: `nube.py borrar b`. Dos servidores con la misma llave a la vez se estorban y pueden firmar cosas
+   distintas: el viejo no puede volver. Entre que dejó de contestar y el paso 5 tiene que pasar una hora: el nuevo no recuerda lo último que firmó
+   el viejo, y en ese tiempo caduca.
+3. **Quien ayuda** crea el nuevo, sin llaves: `ensayo.py encender --recuperar`. Al final escribe un código para `b`. Se lo da a la dueña de un modo en
+   el que se reconozcan, por ejemplo hablando: quien consiguiera poner ahí su código se quedaría con las tres llaves. Si es `a`, tarda unos minutos
+   más en contestar: primero intenta entrar en la red como el de antes, no puede y vuelve solo a la espera.
+4. **La dueña**, en su ordenador, con el programa instalado:
+
+   ```bash
+   red silla recuperar --copia copia-llaves-FECHA.json --puestos 2,5,8 --para CÓDIGO-DE-B
+   ```
+
+   Mira si el viejo contesta todavía y, si contesta, se niega. Pide las 12 palabras, que no se ven. Deja un fichero, `llaves-2-5-8.json`, que solo puede
+   abrir el servidor nuevo: se manda a quien ayuda por donde sea.
+5. **Quien ayuda** lo guarda como `$RED_SECRETOS/despliegue/llaves-b.json`, cambia la dirección de `b` donde se compró el dominio, si lo hay, y:
+
+   ```bash
+   python3 despliegue/ensayo.py comisiones PERFIL --si   # la cartera de comisiones del servidor nuevo está vacía
+   python3 despliegue/ensayo.py contratos PERFIL         # ya existen: no crea nada, escribe la red con la dirección nueva
+   python3 despliegue/ensayo.py orden                    # las llaves viajan aquí, cerradas
+   python3 despliegue/ensayo.py mirar
+   ```
+
+- [ ] `mirar` dice «todo bien»: los puestos 2, 5 y 8 contestan en el servidor nuevo.
+- [ ] La copia de siempre sigue valiendo: las llaves son las mismas. Se vuelve a guardar en sus dos sitios.
+
+Lo demás de ese servidor no está en la copia y nace nuevo: su cartera de comisiones (lo que quedara dentro se pierde, es poco), su puerta, el equipo que
+contesta y el árbitro. Si era `a`, el paso 5 pone los nuevos en la red, pero los programas ya instalados no los conocen hasta la versión siguiente: hay que
+publicar una.
+
+Si el servidor nuevo es un ordenador que se tiene delante, en lugar de `--para` se pone `--datos CARPETA`, la carpeta de datos de ese servidor, y se
+vuelve a arrancar. Las palabras se escriben entonces en él: solo si es de la dueña y nadie más lo usa.
+
+**Si se pierde el fichero**, los servidores siguen funcionando igual. Se vuelve a hacer con `ensayo.py copia-llaves` mientras estén los tres.
+
+**Si se pierden las palabras, o alguien las ha visto**, avisar enseguida a quien ayuda. Sin ellas no hay copia; y quien las tenga junto con el fichero
+podría aprobar pagos falsos. La copia no se puede volver a cerrar para otras palabras y la llave de un puesto no se cambia: hay que pasar los puestos a
+otras cuentas. El contrato lo permite con seis firmas y siete días de aviso (`nombrar`), pero el programa todavía no trae una orden para hacerlo.
+
+## Averías a propósito
+
+```bash
+python3 despliegue/ensayo.py orden --simulacro b=parar:300
+```
+
+Tipos: `parar`, `sin-azar`, `azar-falso`, `azar-viejo`, `sin-cadena` y `cadena-mentirosa`, de hasta una hora. Empiezan a los tres minutos y terminan
+solas, también si la máquina se reinicia a mitad: la hora de fin está escrita en su disco.
+
+## Dominio propio
+
+Un solo ajuste. En la empresa del dominio se crean `a.DOMINIO`, `b.DOMINIO` y `c.DOMINIO`, cada uno hacia la dirección de su servidor
+(`python3 despliegue/nube.py estado`). Después se pone `"dominio": "DOMINIO"` en `servidores.json` y se repiten `contratos PERFIL` (no crea nada nuevo:
+vuelve a escribir la red) y `orden`. Los nombres y las direcciones de antes siguen funcionando, así que los programas ya instalados no se quedan fuera.

@@ -1,0 +1,12 @@
+{
+ "gemma-4-e2b": {"archivo": "gemma-4-E2B-it-q4_0-exact.gguf", "bytes": 2620370912,
+  "sha256": "419db9a6bf3bc15d770c85ccf9216827aa88c64fe8f3d72fbe5674f48efe2dc8", "licencia": "Apache-2.0",
+  "origen": "google/gemma-4-E2B-it-qat-q4_0-unquantized, conversión Q4_0 exacta",
+  "url": "https://huggingface.co/xbill9/gemma-4-E2B-it-qat-q4_0-exact-gguf/resolve/main/gemma-4-E2B-it-q4_0-exact.gguf"},
+ "ministral-3-3b": {"archivo": "ministral-3-3b-q4_k_m.gguf", "bytes": 2146497824,
+  "sha256": "fd46fc371ff0509bfa8657ac956b7de8534d7d9baaa4947975c0648c3aa397f4", "licencia": "Apache-2.0",
+  "origen": "mistralai/Ministral-3-3B-Instruct-2512, Q4_K_M", "docker": "ai/ministral-3"},
+ "qwen3.5-4b": {"archivo": "qwen3.5-4b-q4_k_m.gguf", "bytes": 2740937888,
+  "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", "licencia": "Apache-2.0",
+  "origen": "Qwen/Qwen3.5-4B, Q4_K_M", "docker": "ai/qwen3.5"}
+}

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Prueba de humo de un paquete ya instalado: dice su versión, se abre, contesta una pregunta con un
+# modelo pequeño y se cierra. No ayuda a la red ni gana monedas.
+#   herramientas/humo.sh PROGRAMA VERSIÓN CARPETA_DE_DATOS
+set -euo pipefail
+programa=$1 version=$2 datos=$3
+manifiesto=$(cd "$(dirname "$0")/.." && pwd)/spec/manifiestos/prueba-qwen3-0.6b.json
+if command -v cygpath >/dev/null; then manifiesto=$(cygpath -m "$manifiesto"); fi
+
+dicho=$("$programa" version)
+echo "$dicho"
+case "$dicho" in "red $version "*) ;; *) echo "humo: se esperaba la versión $version" >&2; exit 1 ;; esac
+
+"$programa" ayuda | grep -q "puente"
+codigo=0
+"$programa" orden-que-no-existe >/dev/null 2>&1 || codigo=$?
+if [ "$codigo" -ne 2 ]; then echo "humo: una orden desconocida debe salir con 2 y sale con $codigo" >&2; exit 1; fi
+
+# Un fallo de la descarga no dice nada del programa: se repite dos veces.
+for intento in 1 2 3; do
+  if "$programa" app --prueba --datos "$datos" --manifiesto "$manifiesto" | tee salida-humo.txt; then
+    grep -q "PRUEBA BIEN" salida-humo.txt
+    rm -f salida-humo.txt
+    echo "humo: bien"
+    exit 0
+  fi
+  echo "humo: intento $intento fallido" >&2
+  sleep $((intento * 10))
+done
+exit 1

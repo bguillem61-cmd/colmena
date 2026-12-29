@@ -1,0 +1,477 @@
+{
+ "claude_se_publico": "2023-03-14",
+ "frases": {
+  "dm/antes": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/measurement.py"
+  },
+  "dm/ascendente": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/comparison.py"
+  },
+  "dm/base": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/numbers.py"
+  },
+  "dm/cercano": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/comparison.py"
+  },
+  "dm/derivada": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/calculus.py"
+  },
+  "dm/derivada2": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/calculus.py"
+  },
+  "dm/descendente": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/comparison.py"
+  },
+  "dm/despues": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/measurement.py"
+  },
+  "dm/division": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/arithmetic.py"
+  },
+  "dm/ecuacion": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/algebra.py"
+  },
+  "dm/entre": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/measurement.py"
+  },
+  "dm/expandir": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/polynomials.py"
+  },
+  "dm/expresion": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/arithmetic.py"
+  },
+  "dm/mayor": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/comparison.py"
+  },
+  "dm/mcd": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/numbers.py"
+  },
+  "dm/mcm": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/numbers.py"
+  },
+  "dm/menor": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/comparison.py"
+  },
+  "dm/primos": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/numbers.py"
+  },
+  "dm/producto": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/arithmetic.py"
+  },
+  "dm/raiz2": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/arithmetic.py"
+  },
+  "dm/raiz3": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/arithmetic.py"
+  },
+  "dm/redondeo": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/numbers.py"
+  },
+  "dm/resta": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/arithmetic.py"
+  },
+  "dm/resto": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/numbers.py"
+  },
+  "dm/sea": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/algebra.py"
+  },
+  "dm/segundo": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/comparison.py"
+  },
+  "dm/siguiente": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/algebra.py"
+  },
+  "dm/sistema": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/algebra.py"
+  },
+  "dm/suma": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/arithmetic.py"
+  },
+  "dm/tercero": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/comparison.py"
+  },
+  "dm/unidades": {
+   "antes_de": "2019-04-03",
+   "copia": "https://pypi.org/project/mathematics_dataset/1.0.1/ · mathematics_dataset/modules/measurement.py"
+  },
+  "oasst2/alfabetico": {
+   "antes_de": "2023-02-15",
+   "copia": "https://huggingface.co/datasets/OpenAssistant/oasst2"
+  },
+  "oasst2/corrige": {
+   "antes_de": "2023-02-14",
+   "copia": "https://huggingface.co/datasets/OpenAssistant/oasst2"
+  },
+  "oasst2/faltas": {
+   "antes_de": "2023-02-09",
+   "copia": "https://huggingface.co/datasets/OpenAssistant/oasst2"
+  },
+  "p3/intencion": {
+   "antes_de": "2022-04-18",
+   "copia": "https://pypi.org/project/promptsource/0.2.3/ · promptsource/templates/snips_built_in_intents/templates.yaml"
+  },
+  "sni/063": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task063_first_i_elements_train.jsonl"
+  },
+  "sni/064": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task064_all_elements_except_first_i_train.jsonl"
+  },
+  "sni/078": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task078_all_elements_except_last_i_train.jsonl"
+  },
+  "sni/079": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task079_conala_concat_strings_train.jsonl"
+  },
+  "sni/088": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task088_identify_typo_verification_train.jsonl"
+  },
+  "sni/089": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task089_swap_words_verification_train.jsonl"
+  },
+  "sni/091": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task091_all_elements_from_index_i_to_j_train.jsonl"
+  },
+  "sni/093": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task093_conala_normalize_lists_train.jsonl"
+  },
+  "sni/094": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task094_conala_calculate_mean_train.jsonl"
+  },
+  "sni/095": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task095_conala_max_absolute_value_train.jsonl"
+  },
+  "sni/096": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task096_conala_list_index_subtraction_train.jsonl"
+  },
+  "sni/098": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task098_conala_list_intersection_train.jsonl"
+  },
+  "sni/099": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task099_reverse_elements_between_index_i_and_j_train.jsonl"
+  },
+  "sni/100": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task100_concatenate_all_elements_from_index_i_to_j_train.jsonl"
+  },
+  "sni/101": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task101_reverse_and_concatenate_all_elements_from_index_i_to_j_train.jsonl"
+  },
+  "sni/1087": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1087_two_number_sum_train.jsonl"
+  },
+  "sni/1088": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1088_array_of_products_train.jsonl"
+  },
+  "sni/113": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task113_count_frequency_of_letter_train.jsonl"
+  },
+  "sni/1148": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1148_maximum_ascii_value_train.jsonl"
+  },
+  "sni/1150": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1150_delete_max_min_train.jsonl"
+  },
+  "sni/1151": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1151_swap_max_min_train.jsonl"
+  },
+  "sni/1188": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1188_count_max_freq_char_train.jsonl"
+  },
+  "sni/1190": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1190_add_integer_to_list_train.jsonl"
+  },
+  "sni/1194": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1194_kth_largest_element_train.jsonl"
+  },
+  "sni/1219": {
+   "antes_de": "2022-04-12",
+   "copia": "https://raw.githubusercontent.com/allenai/natural-instructions/33c4d6e87d103349b7984c9d44d1eee8fea96943/tasks/task1219_ted_translation_en_es.json"
+  },
+  "sni/122": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task122_conala_list_index_addition_train.jsonl"
+  },
+  "sni/124": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task124_conala_pair_averages_train.jsonl"
+  },
+  "sni/125": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task125_conala_pair_differences_train.jsonl"
+  },
+  "sni/1315": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1315_find_range_array_train.jsonl"
+  },
+  "sni/1331": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1331_reverse_array_train.jsonl"
+  },
+  "sni/1404": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1404_date_conversion_train.jsonl"
+  },
+  "sni/1405": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1405_find_median_train.jsonl"
+  },
+  "sni/1406": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1406_kth_smallest_element_train.jsonl"
+  },
+  "sni/1444": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1444_round_power_of_two_train.jsonl"
+  },
+  "sni/1445": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1445_closest_integers_train.jsonl"
+  },
+  "sni/1446": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1446_farthest_integers_train.jsonl"
+  },
+  "sni/1542": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1542_every_ith_element_from_starting_train.jsonl"
+  },
+  "sni/1551": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task1551_every_ith_element_from_kth_element_train.jsonl"
+  },
+  "sni/158": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task158_count_frequency_of_words_train.jsonl"
+  },
+  "sni/160": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task160_replace_letter_in_a_sentence_train.jsonl"
+  },
+  "sni/161": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task161_count_words_containing_letter_train.jsonl"
+  },
+  "sni/162": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task162_count_words_starting_with_letter_train.jsonl"
+  },
+  "sni/163": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task163_count_words_ending_with_letter_train.jsonl"
+  },
+  "sni/205": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task205_remove_even_elements_train.jsonl"
+  },
+  "sni/206": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task206_collatz_conjecture_train.jsonl"
+  },
+  "sni/207": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task207_max_element_lists_train.jsonl"
+  },
+  "sni/208": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task208_combinations_of_list_train.jsonl"
+  },
+  "sni/243": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task243_count_elements_in_set_intersection_train.jsonl"
+  },
+  "sni/244": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task244_count_elements_in_set_union_train.jsonl"
+  },
+  "sni/267": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task267_concatenate_and_reverse_all_elements_from_index_i_to_j_train.jsonl"
+  },
+  "sni/365": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task365_synthetic_remove_vowels_train.jsonl"
+  },
+  "sni/366": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task366_synthetic_return_primes_train.jsonl"
+  },
+  "sni/367": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task367_synthetic_remove_floats_train.jsonl"
+  },
+  "sni/368": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task368_synthetic_even_or_odd_calculation_train.jsonl"
+  },
+  "sni/369": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task369_synthetic_remove_odds_train.jsonl"
+  },
+  "sni/370": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task370_synthetic_remove_divisible_by_3_train.jsonl"
+  },
+  "sni/371": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task371_synthetic_product_of_list_train.jsonl"
+  },
+  "sni/372": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task372_synthetic_palindrome_numbers_train.jsonl"
+  },
+  "sni/373": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task373_synthetic_round_tens_place_train.jsonl"
+  },
+  "sni/374": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task374_synthetic_pos_or_neg_calculation_train.jsonl"
+  },
+  "sni/376": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task376_reverse_order_of_words_train.jsonl"
+  },
+  "sni/377": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task377_remove_words_of_given_length_train.jsonl"
+  },
+  "sni/378": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task378_reverse_words_of_given_length_train.jsonl"
+  },
+  "sni/488": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task488_extract_all_alphabetical_elements_from_list_in_order_train.jsonl"
+  },
+  "sni/497": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task497_extract_all_numbers_from_list_in_order_train.jsonl"
+  },
+  "sni/499": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task499_extract_and_add_all_numbers_from_list_train.jsonl"
+  },
+  "sni/504": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task504_count_all_alphabetical_elements_in_list_train.jsonl"
+  },
+  "sni/505": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task505_count_all_numerical_elements_in_list_train.jsonl"
+  },
+  "sni/506": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task506_position_of_all_alphabetical_elements_in_list_train.jsonl"
+  },
+  "sni/507": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task507_position_of_all_numerical_elements_in_list_train.jsonl"
+  },
+  "sni/509": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task509_collate_of_all_alphabetical_and_numerical_elements_in_list_separately_train.jsonl"
+  },
+  "sni/600": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task600_find_the_longest_common_substring_in_two_strings_train.jsonl"
+  },
+  "sni/605": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task605_find_the_longest_common_subsequence_in_two_lists_train.jsonl"
+  },
+  "sni/606": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task606_sum_of_all_numbers_in_list_between_positions_i_and_j_train.jsonl"
+  },
+  "sni/622": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task622_replace_alphabets_in_a_list_by_their_position_in_english_alphabet_train.jsonl"
+  },
+  "sni/636": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task636_extract_and_sort_unique_alphabets_in_a_list_train.jsonl"
+  },
+  "sni/637": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task637_extract_and_sort_unique_digits_in_a_list_train.jsonl"
+  },
+  "sni/756": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task756_find_longert_substring_and_return_all_unique_alphabets_in_it_train.jsonl"
+  },
+  "sni/758": {
+   "antes_de": "2022-04-12",
+   "copia": "https://raw.githubusercontent.com/allenai/natural-instructions/33c4d6e87d103349b7984c9d44d1eee8fea96943/tasks/task758_msr_sqa_question_answer_generation.json"
+  },
+  "sni/850": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task850_synthetic_longest_palindrome_train.jsonl"
+  },
+  "sni/851": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task851_synthetic_multiply_evens_train.jsonl"
+  },
+  "sni/852": {
+   "antes_de": "2022-12-23",
+   "copia": "https://huggingface.co/datasets/Muennighoff/natural-instructions/resolve/a29a9757125f4bb1c26445ad0d2ef7d9b2cc9c4c/train/task852_synthetic_multiply_odds_train.jsonl"
+  },
+  "sni/rellenar": {
+   "antes_de": "2022-04-12",
+   "copia": "https://raw.githubusercontent.com/allenai/natural-instructions/33c4d6e87d103349b7984c9d44d1eee8fea96943/tasks/task1597_nyc_slot_filling.json"
+  }
+ }
+}

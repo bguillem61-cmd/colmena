@@ -1,0 +1,35 @@
+/* Los colores y las letras son los de web/src/estilo.css: lo vigila letrero_test.go. */
+@font-face { font-family: "Eudoxus Sans"; src: url("/letras/eudoxus-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("/letras/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --fondo: #eff3fa; --panel: #ffffff; --tinta: #1a2740; --tinta2: #44546f; --enlace: #7a2bc4; --acento: #9238e0;
+  --l1: rgb(26 39 64 / 8%); --l2: rgb(26 39 64 / 11%); --l3: rgb(26 39 64 / 18%); --escuadra: #5a6b8c; --arco: rgb(26 39 64 / 9%);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #010513; --panel: #0a0f22; --tinta: #e5effe; --tinta2: #b4c1d9; --enlace: #c08af5; --acento: #a747eb;
+    --l1: rgb(212 232 255 / 7%); --l2: rgb(212 232 255 / 11%); --l3: rgb(212 232 255 / 17%); --escuadra: #8b93ab; --arco: rgb(212 232 255 / 8%);
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  position: relative; display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 1.5rem 1rem; background: var(--fondo); color: var(--tinta);
+  font: 400 1rem/1.55 "Geist", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+}
+svg { position: fixed; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--arco); stroke-width: 1; pointer-events: none; }
+main { position: relative; width: 100%; max-width: 31rem; padding: 2rem 1.25rem 1.5rem; background: var(--panel); border: 1px solid var(--l2); text-align: center; }
+main::before {
+  content: ""; position: absolute; inset: -1px; pointer-events: none; --e: linear-gradient(var(--escuadra), var(--escuadra));
+  background: var(--e) 0 0 / 11px 1px, var(--e) 0 0 / 1px 11px, var(--e) 100% 0 / 11px 1px, var(--e) 100% 0 / 1px 11px,
+    var(--e) 0 100% / 11px 1px, var(--e) 0 100% / 1px 11px, var(--e) 100% 100% / 11px 1px, var(--e) 100% 100% / 1px 11px;
+  background-repeat: no-repeat;
+}
+h1 { margin: 1rem 0 .6rem; font: 500 1.75rem/1.22 "Eudoxus Sans", "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: -.025em; text-wrap: balance; }
+main > p { max-width: 25rem; margin-inline: auto; color: var(--tinta2); text-wrap: pretty; }
+a { display: inline-block; padding: .7rem .5rem; color: var(--enlace); font-weight: 500; text-decoration: underline; text-decoration-color: var(--l3); text-underline-offset: .22em; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+ul { margin-top: 1.5rem; list-style: none; border-top: 1px solid var(--l1); text-align: left; font-size: .875rem; color: var(--tinta2); }
+li { padding-top: .9rem; }
+@media (min-width: 40rem) { main { padding: 2.5rem 2.25rem 2rem; } }

@@ -1,0 +1,9 @@
+{
+ "aviso": "Textos copiados de proyectos públicos de evaluación. Solo se usan en exámenes, nunca para entrenar.",
+ "opcion": {"texto": "Pregunta: {text}\n\nResponda la pregunta anterior usando solo {labels_str}, y nada más.",
+  "fuente": "EuroEval, prompt_templates/multiple_choice.py, SPANISH", "licencia": "MIT",
+  "url": "https://raw.githubusercontent.com/EuroEval/EuroEval/efdfe9b7398e1960bb529b7f2c562a32d029b5de/src/euroeval/prompt_templates/multiple_choice.py"},
+ "problema": {"texto": "Resuelve este problema matemático. Proporciona los pasos de razonamiento antes de dar la respuesta final en la última línea por sí misma en el formato de \"Respuesta:\". No añadas nada más que la respuesta entera después de \"Respuesta:\".\n\n{input}",
+  "fuente": "OpenAI simple-evals, mgsm_eval.py, es", "licencia": "MIT",
+  "url": "https://raw.githubusercontent.com/openai/simple-evals/652c89d0ca9df547706735883097e9537d40dc47/mgsm_eval.py"}
+}

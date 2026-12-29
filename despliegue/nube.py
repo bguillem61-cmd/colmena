@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Crea, apaga, enciende y borra los servidores del proyecto en tres empresas distintas.
+
+No usa claves: el entorno las añade a cada petición. El estado (con los códigos de un solo uso)
+se guarda fuera del repositorio.
+
+  nube.py texto   ID                 enseña el primer arranque de un servidor, sin crearlo
+  nube.py crear   ID [--sin-llaves]  con --sin-llaves nace sin las de sus puestos: se le mandan las recuperadas de la copia
+  nube.py estado  [ID]
+  nube.py alta    ID                 lee y comprueba las direcciones públicas del servidor
+  nube.py copia   ID                 lee la copia cerrada de las llaves de sus puestos
+  nube.py apagar | encender | borrar ID
+  nube.py reiniciar ID               lo apaga del todo, lo enciende y mira desde fuera que vuelve a contestar
+"""
+import base64, hashlib, hmac, json, os, pathlib, re, secrets, ssl, sys, time, urllib.error, urllib.request
+
+AQUI = pathlib.Path(__file__).resolve().parent
+ESTADO = pathlib.Path(os.environ.get("RED_ESTADO", "/root/herr/secretos/servidores.json"))
+CONF = json.loads(pathlib.Path(os.environ.get("RED_CONF", AQUI / "servidores.json")).read_text())
+
+
+def leer():
+    return json.loads(ESTADO.read_text()) if ESTADO.exists() else {}
+
+
+def guardar(e):
+    ESTADO.parent.mkdir(parents=True, exist_ok=True)
+    t = ESTADO.with_suffix(".tmp")
+    t.touch(mode=0o600)
+    t.write_text(json.dumps(e, indent=1))
+    t.replace(ESTADO)
+
+
+def pedir(metodo, url, cuerpo=None, plazo=60):
+    d = None if cuerpo is None else json.dumps(cuerpo).encode()
+    r = urllib.request.Request(url, data=d, method=metodo, headers={"Content-Type": "application/json", "User-Agent": "despliegue/1"})
+    try:
+        with urllib.request.urlopen(r, timeout=plazo) as x:
+            b = x.read()
+            return json.loads(b) if b else {}
+    except urllib.error.HTTPError as e:
+        sys.exit(f"{metodo} {url}: {e.code} {e.read()[:600].decode(errors='replace')}")
+
+
+class Vultr:
+    base = "https://api.vultr.com/v2/instances"
+
+    def crear(s, c, texto, et):
+        r = pedir("POST", s.base, {"region": c["region"], "plan": c["plan"], "os_id": c["imagen"], "label": et, "hostname": et,
+                                   "tags": ["red"], "backups": "disabled", "enable_ipv6": False, "activation_email": False,
+                                   "user_data": base64.b64encode(texto.encode()).decode()})
+        return r["instance"]["id"]
+
+    def ver(s, i):
+        x = pedir("GET", f"{s.base}/{i}")["instance"]
+        return (x["main_ip"] if x["main_ip"] != "0.0.0.0" else ""), x["power_status"]
+
+    def apagar(s, i): pedir("POST", f"{s.base}/halt", {"instance_ids": [i]})
+    def encender(s, i): pedir("POST", f"{s.base}/{i}/start")
+    def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
+
+
+class Linode:
+    base = "https://api.linode.com/v4/linode/instances"
+
+    def crear(s, c, texto, et):
+        # La contraseña es obligatoria en su API. Se tira: la entrada remota queda cerrada en el primer arranque.
+        return pedir("POST", s.base, {"region": c["region"], "type": c["plan"], "image": c["imagen"], "label": et, "tags": ["red"],
+                                      "root_pass": secrets.token_urlsafe(40), "booted": True,
+                                      "metadata": {"user_data": base64.b64encode(texto.encode()).decode()}})["id"]
+
+    def ver(s, i):
+        x = pedir("GET", f"{s.base}/{i}")
+        return (x["ipv4"] or [""])[0], x["status"]
+
+    def apagar(s, i): pedir("POST", f"{s.base}/{i}/shutdown", {})
+    def encender(s, i): pedir("POST", f"{s.base}/{i}/boot", {})
+    def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
+
+
+class DigitalOcean:
+    base = "https://api.digitalocean.com/v2/droplets"
+
+    def crear(s, c, texto, et):
+        return pedir("POST", s.base, {"name": et, "region": c["region"], "size": c["plan"], "image": c["imagen"], "tags": ["red"],
+                                      "ipv6": False, "monitoring": False, "with_droplet_agent": False, "user_data": texto})["droplet"]["id"]
+
+    def ver(s, i):
+        x = pedir("GET", f"{s.base}/{i}")["droplet"]
+        return next((n["ip_address"] for n in x["networks"]["v4"] if n["type"] == "public"), ""), x["status"]
+
+    def apagar(s, i): pedir("POST", f"{s.base}/{i}/actions", {"type": "power_off"})
+    def encender(s, i): pedir("POST", f"{s.base}/{i}/actions", {"type": "power_on"})
+    def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
+
+
+EMPRESAS = {"vultr": Vultr(), "linode": Linode(), "digitalocean": DigitalOcean()}
+ENCENDIDO, APAGADO = ("running", "active"), ("stopped", "offline", "off")  # así lo dice cada empresa
+
+
+def llaves():
+    """Las claves que obedecerá una máquina no se pueden cambiar después: si faltan, no se crea."""
+    ll = CONF["llaves"]
+    buenas = {v.lower() for v in ll["publicas"].values() if re.fullmatch(r"[0-9a-fA-F]{64}", v)}
+    if len(buenas) < 3 or len(buenas) != len(ll["publicas"]):
+        sys.exit("servidores.json necesita tres claves públicas distintas para dar órdenes (K1, K2 y K3): con menos, si una se pierde "
+                 "nadie podría volver a arreglar los servidores. Créalas con: ensayo.py claves")
+    if ll["solo_hasta"] > time.time() + 3 * 86400 + 600:
+        sys.exit("«solo_hasta» deja pasar órdenes con una sola firma más de tres días")
+    return ll
+
+
+LETRAS, BASE32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ", "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+
+
+def codigo_de(clave):
+    """Una clave pública escrita para copiarla a mano, igual que el programa (interno/copia)."""
+    s = base64.b32encode(clave + hashlib.sha256(b"rv1/copia|" + clave).digest()[:3]).decode().translate(str.maketrans(BASE32, LETRAS))
+    return "-".join(s[i:i + 4] for i in range(0, 56, 4))
+
+
+def codigo_copia():
+    """Para quién cerrará cada máquina la copia de las llaves de sus puestos. Tampoco se puede cambiar después: sin él, no se crea."""
+    s = re.sub(r"[\s-]", "", CONF.get("codigo_copia", "")).upper().translate(str.maketrans("OIL", "011"))
+    clave = base64.b32decode(s.translate(str.maketrans(LETRAS, BASE32)))[:32] if re.fullmatch(f"[{LETRAS}]{{56}}", s) else b""
+    if codigo_de(clave).replace("-", "") != s:
+        sys.exit("«codigo_copia» falta en servidores.json o está mal copiado. Lo da la dueña con: red cartera codigo-copia. Sin él, si se pierde "
+                 "esa máquina se pierden sus llaves, y no se puede añadir después")
+    return codigo_de(clave)
+
+
+def nombres(ip):
+    """Nombres con los que se llega a una dirección, de más a menos preferido. Los dos servicios son gratuitos y ajenos."""
+    return [ip.replace(".", "-") + x for x in (".sslip.io", ".nip.io")]
+
+
+def texto(i, codigo, sin_llaves=False):
+    c = CONF["servidores"][i]
+    for k in ("url", "sha256"):
+        if not CONF["programa"].get(k):
+            sys.exit("falta «programa» en servidores.json: primero hay que publicar una versión")
+    cui = {"id": i, "dir": "/opt/red", "datos": "/var/lib/red", "ordenes": CONF["ordenes"], "llaves": llaves(),
+           "servicio": "red.service", "salud": "http://127.0.0.1:8088/v1/salud", "cada": 60}
+    t = (AQUI / "nube.sh.tmpl").read_text()
+    for k, v in {"ID": i, "PUESTOS": "" if sin_llaves else ",".join(map(str, c["puestos"])), "COPIA": codigo_copia(), "URL": CONF["programa"]["url"], "SHA": CONF["programa"]["sha256"],
+                 "CODIGO": codigo, "CUIDADOR": json.dumps(cui, indent=1)}.items():
+        t = t.replace("{{" + k + "}}", v)
+    if "{{" in t:
+        sys.exit("quedan huecos sin rellenar en la plantilla")
+    return t
+
+
+def sello(codigo, b): return hmac.new(codigo.encode(), b, hashlib.sha256).hexdigest()
+
+
+def traer(i, ruta, que):
+    fallo = None
+    for nombre in nombres(leer()[i]["ip"]):  # si un servicio de nombres no va, sirve el otro
+        try:
+            with urllib.request.urlopen(f"https://{nombre}{ruta}", timeout=20) as r:
+                b = r.read()
+                return nombre, b, json.loads(b), r.headers
+        except (OSError, ValueError) as e:
+            fallo = e
+    sys.exit(f"{i} todavía no enseña {que}: {fallo}")
+
+
+def copia(i):
+    """Solo la da a quien creó la máquina, y sellada: si alguien la cambia por el camino, se nota."""
+    c, ms = leer()[i]["codigo"], int(time.time() * 1000)
+    _, b, j, cab = traer(i, f"/copia-llaves.json?ms={ms}&sello=" + sello(c, b"pide la copia|%d" % ms), "la copia de sus llaves")
+    if not hmac.compare_digest(sello(c, b"da la copia|" + b), cab.get("X-Sello", "")):
+        sys.exit(f"el sello de la copia de las llaves de {i} no cuadra: no se usa")
+    return j
+
+
+def alta(i):
+    s = leer()[i]
+    nombre, _, a, _ = traer(i, "/v1/alta", "sus direcciones")
+    # Mismo texto que firma el servidor: json compacto de {p, ms} con los campos en su orden.
+    b = json.dumps({"p": a["publicas"], "ms": a["ms"]}, separators=(",", ":"), ensure_ascii=False).encode()
+    if not hmac.compare_digest(sello(s["codigo"], b), a["sello"]):
+        sys.exit("el sello del alta no cuadra: no se usa")
+    if abs(time.time() * 1000 - a["ms"]) > 120000:
+        sys.exit("el alta tiene una hora rara: no se usa")
+    return nombre, a["publicas"]
+
+
+def esperar(que, plazo, f):
+    fin = time.time() + plazo
+    while time.time() < fin:
+        if f():
+            return
+        time.sleep(5)
+    sys.exit("se acabó la espera: " + que)
+
+
+def contesta(u):
+    try:
+        with urllib.request.urlopen(u + "/v1/salud", timeout=10) as r:
+            return r.read(10) == b"ok"
+    except OSError:
+        return False
+
+
+def reiniciar(i, s):
+    """Apaga del todo y enciende, que es lo que haría un corte de verdad: el cortafuegos y los servicios se cargan de cero."""
+    emp = EMPRESAS[s["empresa"]]
+    if emp.ver(s["id"])[1] in ENCENDIDO:  # si la vez anterior se quedó a medias, ya está apagado
+        emp.apagar(s["id"])
+    # Mientras se está apagando ninguna empresa deja encenderlo: hay que esperar a que lo esté del todo.
+    esperar(f"{i} no se apaga", 300, lambda: emp.ver(s["id"])[1] in APAGADO)
+    emp.encender(s["id"])
+    esperar(f"{i} no contesta desde fuera tras reiniciarse", 600, lambda: any(contesta("https://" + n) for n in nombres(s["ip"])))
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] not in ("texto", "crear", "estado", "alta", "copia", "apagar", "encender", "reiniciar", "borrar"):
+        sys.exit(__doc__)
+    orden, ids = sys.argv[1], [x for x in sys.argv[2:] if x != "--sin-llaves"]
+    e = leer()
+    if orden == "estado":
+        for i in ids or [i for i in e if i in CONF["servidores"]]:  # las borradas ya no existen en su empresa
+            ip, st = EMPRESAS[e[i]["empresa"]].ver(e[i]["id"])
+            if ip and e[i].get("ip") != ip:
+                e[i]["ip"] = ip
+                guardar(e)
+            print(i, e[i]["empresa"], ip or "sin dirección todavía", st)
+        return
+    if len(ids) != 1 or ids[0] not in CONF["servidores"]:
+        sys.exit("di qué servidor: " + ", ".join(CONF["servidores"]))
+    i = ids[0]
+    if orden == "texto":
+        print(texto(i, "CODIGO-DE-PRUEBA"))
+        return
+    c = CONF["servidores"][i]
+    emp = EMPRESAS[c["empresa"]]
+    if orden == "crear":
+        if i in e:
+            sys.exit(f"{i} ya existe")
+        codigo = secrets.token_urlsafe(32)
+        e[i] = {"empresa": c["empresa"], "codigo": codigo, "ip": "", "id": emp.crear(c, texto(i, codigo, "--sin-llaves" in sys.argv), "red-" + i), "creado": int(time.time())}
+        guardar(e)
+        print("creado", i, e[i]["id"])
+    elif orden == "alta":
+        n, p = alta(i)
+        print(json.dumps({"nombre": n, "ip": e[i]["ip"], "publicas": p}, indent=1))
+    elif orden == "copia":
+        print(json.dumps(copia(i)))
+    elif orden == "reiniciar":
+        reiniciar(i, e[i])
+        print(i, "se ha apagado, se ha encendido y contesta desde fuera")
+    else:
+        getattr(emp, orden)(e[i]["id"])
+        if orden == "borrar":
+            e["borrado-%s-%d" % (i, time.time())] = e.pop(i)
+            guardar(e)
+        print(orden, i, "pedido")
+
+
+if __name__ == "__main__":
+    main()

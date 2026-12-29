@@ -1,0 +1,61 @@
+# Al subir una etiqueta v1.2.3: prueba, construye y crea la publicación con todos los ficheros.
+name: publicar
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  construir:
+    uses: ./.github/workflows/construir.yml
+    with:
+      version: ${{ github.ref_name }}
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ETIQUETA: ${{ github.ref_name }}
+      REPO: ${{ github.repository }}
+      SERVIDOR: ${{ github.server_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: paquetes-*
+          merge-multiple: true
+          path: dist
+      - name: Resúmenes, descargas.json y version.json
+        run: |
+          go run ./herramientas/paquete publicar \
+            -url "$SERVIDOR/$REPO/releases/download/$ETIQUETA" \
+            -codigo "$SERVIDOR/$REPO/tree/$ETIQUETA" dist
+          cd dist && sha256sum -c SHA256SUMS && ls -l
+      - name: Crear la publicación
+        run: |
+          previa=()
+          case "$ETIQUETA" in *-*) previa=(--prerelease) ;; esac
+          gh release create "$ETIQUETA" --repo "$REPO" --verify-tag "${previa[@]}" \
+            --title "$ETIQUETA" --notes-file instaladores/PUBLICACION.md \
+            dist/red-* dist/SHA256SUMS dist/descargas.json dist/version.json
+
+  # Lo creado con el permiso automático de GitHub no despierta a otros flujos: hay que llamarlo aquí. Una candidata
+  # (v1.2.3-rc1) no cambia la página.
+  pagina:
+    needs: publicar
+    if: ${{ !contains(github.ref_name, '-') }}
+    uses: ./.github/workflows/paginas.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

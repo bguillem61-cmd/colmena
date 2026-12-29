@@ -1,0 +1,82 @@
+# Lo que la web lee de las puertas
+
+La página se sirve desde cualquier puerta (o desde un alojamiento estático) y pregunta a **todas** las puertas de
+`red.puertas` desde el navegador. Todo lo público necesita CORS abierto: `Access-Control-Allow-Origin: *` y respuesta a
+`OPTIONS` con `Access-Control-Allow-Headers: content-type` y `Access-Control-Allow-Methods: GET, POST, OPTIONS`. Las
+respuestas llevan `Access-Control-Expose-Headers: Retry-After`: sin eso el navegador no deja leer cuánto hay que esperar.
+
+La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es mejor no mandar un campo que mandar 0.
+
+## `GET /v1/estado`
+
+```json
+{
+  "v": 1,
+  "version": "0.1.0",
+  "ahora_ms": 1767024000000,
+  "turno": 123456,
+  "epoca": 12,
+  "puerta": {"dir": "0x…", "responsable": "…", "pais": "ES", "desde_ms": 1767000000000},
+  "ordenadores": {"nuestros": 2, "otros": 3},
+  "hoy": {"tareas": 120, "repasos": 30, "fichas": 402110, "preguntas": 14},
+  "contestadores": [{"nodo": "0x…", "en_linea": true, "espera_s": null}],
+  "puestos": [{"silla": 0, "dir": "0x…", "en_linea": true, "visto_ms": 1767023990000, "empresa": true,
+               "desde_ms": 1767000000000, "caduca_ms": 1798536000000, "merito": false, "callado_desde_ms": 1767000000000}],
+  "epocas": [{"epoca": 12, "estado": "pagada", "u": "…", "cuentas": 3, "tareas": 120, "ms": 1767023000000}],
+  "control": {"puestos_ajenos": 0, "puestos": 9, "para_publicar": 6, "para_frenar": 3, "aviso": "…"},
+  "incidencias": [{"ms": 1767010000000, "fin_ms": null, "texto": "El puesto 3 …"}]
+}
+```
+
+- `ordenadores`: con alta activa en el turno actual; `nuestros` = su cuenta está en `cuentas_empresa`.
+- `hoy`: desde las 00:00 UTC. `preguntas`: solo el número, nunca el contenido.
+- `epocas`: las últimas 20 como mucho. `estado`: `abierta`, `espera` (los días de espera), `ventana` (publicada, aún se
+  puede frenar), `pagada`, `sin_informe` (menos ordenadores que el mínimo).
+- `puerta.responsable`: si la dirección que sirve la página no está en `red.puertas`, la web lo dice antes de la primera
+  pregunta, entre comillas. Vacío: «no dice quién lo lleva». Solo cuenta la dirección: `dir` es pública y un intermediario la copia.
+- `puerta.dir`: dos direcciones de `red.puertas` con la misma son un solo servidor, y en la página Estado cuentan una vez.
+- `puestos`: los nueve, con quien los ocupa **ahora**: cambian de manos. `silla` va de 0 a 8 (en la página, del 1 al 9), `dir` es la
+  cuenta que lo ocupa y `empresa` dice si es de la empresa: de `cuentas_empresa` o de los nueve primeros de `red.puestos`.
+  `desde_ms` y `caduca_ms`: desde y hasta cuándo. `merito`: lo pidió con su trabajo. `callado_desde_ms`: su última señal en la
+  cadena; pasados 60 días de la red (`perfil.dia`), la web dice que ya se puede pedir. Menos `dir`, todo puede faltar: lo que falte
+  no se dice, y sin `dir` sale «sin datos». Si una puerta antigua no manda `silla`, se busca por `dir` en `red.puestos`. Si dos
+  puertas no dicen lo mismo, se enseña la que lo da por nuestro: solo es «de otra persona» si `empresa` es `false` y la dirección no
+  es de las nuestras.
+- `control.aviso`: la puerta no puede leer la cadena y cuenta lo último que supo. La web no enseña su texto: manda lo que digan las
+  puertas que no lo llevan y, si lo llevan todas, avisa con su propia frase.
+- `control.puestos_ajenos`: cuántos puestos no son de la empresa, de 0 a 9. La web enseña el número más bajo de los que contestan:
+  con 0 dice «Los 9 son nuestros»; si nadie lo manda, «sin datos».
+- `incidencias`: la web no enseña `texto`, que podría ser cualquier cosa. Si empieza por «El puesto N» escribe su propia frase
+  con ese número; si no, solo que hubo una avería. La misma, contada por varias puertas con menos de 5 minutos de diferencia, sale una
+  vez. Los simulacros salen de `hechos.json`, no de las puertas.
+- Las puertas ven datos parecidos pero no iguales: para «ordenadores» y «hoy» la web enseña el número más alto de las
+  que contestan y dice cuántas han contestado. No los suma: un ordenador puede hablar con varias puertas.
+
+## Lo demás
+
+| Ruta | Para qué |
+|---|---|
+| `GET /v1/red` | `red.json`, hora y turno. Si la página ya lleva la red dentro, solo se compara: con otro Liquidador, u otra `clave_x` para un equipo conocido, la web no deja preguntar |
+| `GET /v1/ficheros/{red.manifiesto}` | origen del modelo; la web comprueba el sha256 |
+| `POST /v1/preguntas`, `GET /v1/preguntas/{id}/flujo?desde=n` | chat |
+| `GET /v1/sillas` | `sillas[].url`: dónde contesta hoy cada puesto, para pedirle los resúmenes. Si una puerta no lo dice, quedan las direcciones de `red.puestos` |
+| `{puesto.url}/v1/epocas/{e}/resumen` | cuentas con monedas (líneas `p`) para la lista de la página Moneda |
+| `/config.json` | solo si la página no la sirve una puerta ni lleva la red dentro: `{"puertas":["https://…"]}` |
+| `/descargas.json` | instaladores publicados. Debe salir del disco y no del programa: contiene los sha256 de los propios programas |
+| `/hechos.json` | quién controla cada parte, qué pasaría sin la empresa (`sin_empresa`), simulacros e incidencias escritas a mano, con fecha. También lo lee «Cómo funciona»: de ahí sale lo que falta por hacer. `datos.claves_version`: cuántas claves firman las versiones nuevas; lo pone la construcción a partir de `herramientas/versiones.json` |
+
+De los errores de una puerta (`{"error","detalle"}` o el evento `error`) la web solo mira el código y el tiempo de espera. Un
+código que no conoce significa «prueba otra puerta»; el `detalle` no se enseña nunca.
+
+La página pide además a los puntos `red.rpc` (JSON‑RPC de la cadena, en la página Moneda). A nadie más.
+
+## Cabeceras para servir la página
+
+```
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+```
+
+`/index.html`, `/sw.js`, `/descargas.json`, `/hechos.json` y `/config.json`: `Cache-Control: no-cache`.
+`/assets/*` lleva el resumen del contenido en el nombre: `Cache-Control: public, max-age=31536000, immutable`.

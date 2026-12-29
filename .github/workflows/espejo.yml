@@ -1,0 +1,48 @@
+# Copia el modelo a una publicación propia, en partes, por si su origen deja de estar. A mano.
+# Con esto el manifiesto puede llevar una segunda fuente: "url-parte-00|url-parte-01".
+name: espejo-del-modelo
+
+on:
+  workflow_dispatch:
+    inputs:
+      manifiesto:
+        description: fichero del manifiesto
+        default: spec/manifiestos/qwen3.5-4b.json
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  copiar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SERVIDOR: ${{ github.server_url }}
+      MANIFIESTO: ${{ inputs.manifiesto }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Bajar, comprobar, partir y publicar
+        run: |
+          leer() { jq -r "$1" "$MANIFIESTO"; }
+          archivo=$(leer .modelo.archivo); sha=$(leer .modelo.sha256); licencia=$(leer .modelo.licencia); origen=$(leer .modelo.origen)
+          cd "$RUNNER_TEMP"
+          bajado=no
+          while read -r u; do
+            if curl -fSL --retry 5 -o "$archivo" "$u" && echo "$sha  $archivo" | sha256sum -c -; then bajado=si; break; fi
+          done < <(jq -r '.modelo.fuentes[] | select(contains("|") | not) | select(contains("registry") | not)' "$GITHUB_WORKSPACE/$MANIFIESTO")
+          test "$bajado" = si
+          # GitHub no admite ficheros de 2 GiB o más.
+          split -b 1900M -d "$archivo" "$archivo.parte-"
+          rm "$archivo"
+          t="modelo-${sha::12}"
+          gh release view "$t" --repo "$REPO" >/dev/null 2>&1 || gh release create "$t" --repo "$REPO" --latest=false \
+            --title "Copia del modelo $archivo" \
+            --notes "Copia exacta y sin cambios. Origen: $origen. Licencia: $licencia. sha256 del fichero entero: $sha"
+          gh release upload "$t" "$archivo".parte-* --repo "$REPO" --clobber
+          echo "Fuente para el manifiesto:"
+          for p in "$archivo".parte-*; do printf '%s/%s/releases/download/%s/%s\n' "$SERVIDOR" "$REPO" "$t" "$p"; done | paste -sd'|' | tee -a "$GITHUB_STEP_SUMMARY"

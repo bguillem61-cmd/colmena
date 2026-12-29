@@ -1,0 +1,14 @@
+/bin/
+/dist/
+/datos/
+node_modules/
+contratos/out/
+contratos/cache/
+contratos/broadcast/
+*.gguf
+*.key
+*.pem
+.env*
+__pycache__/
+.venv/
+*.log

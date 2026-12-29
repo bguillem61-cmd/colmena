@@ -1,0 +1,134 @@
+// Formas de los datos públicos (interno/perfil, interno/tipos). Todo lo que llega de fuera es dudoso:
+// se comprueba al leerlo y lo que falte se queda en undefined.
+
+export interface Contestador {
+  nodo: string;
+  clave_x: string;
+  responsable: string;
+  contacto: string;
+  pais: string;
+}
+
+export interface Red {
+  perfil: { nombre: string; dia: number; rondas_turno: number; aviso: string; min_nodos_pago: number };
+  cadena_id: number;
+  rpc: string[];
+  contratos: {
+    liquidador: string;
+    moneda: string;
+    caja: string;
+    boveda: string;
+    fondo: string;
+    registro: string;
+    genesis: number;
+    fin: number; // 0 = sin fecha; si no, segundos unix en que el ensayo deja de funcionar
+  };
+  puestos: { dir: string; url: string }[];
+  puertas: string[];
+  contestadores: Contestador[];
+  cuentas_empresa: string[];
+  manifiesto: string;
+  campana: string;
+  azar: string;
+}
+
+export interface Mensaje {
+  rol: "sistema" | "usuario" | "asistente";
+  texto: string;
+}
+
+export interface Modelo {
+  nombre: string;
+  origen: string;
+  licencia: string;
+  parche: { nombre: string; etiqueta: string } | null;
+  t_mil?: number;
+  /** Lo que ocupa el fichero que baja cada ordenador. */
+  bytes?: number;
+}
+
+const texto = (v: unknown): string => (typeof v === "string" ? v : "");
+const numero = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const lista = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const objeto = (v: unknown): Record<string, any> => (typeof v === "object" && v !== null ? (v as any) : {});
+
+/** Solo https, o este mismo ordenador para las pruebas. Quita la barra final. */
+export function direccionBuena(v: unknown): string | null {
+  try {
+    const u = new URL(texto(v));
+    const local = u.hostname === "127.0.0.1" || u.hostname === "localhost";
+    if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return null;
+    if (u.username || u.password) return null;
+    return (u.origin + u.pathname).replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+export function leerRed(v: unknown): Red {
+  const r = objeto(v);
+  const p = objeto(r.perfil);
+  const c = objeto(r.contratos);
+  const buenas = (l: unknown) => lista(l).map(direccionBuena).filter((x): x is string => x !== null);
+  const dir = (x: unknown) => (/^0x[0-9a-fA-F]{40}$/.test(texto(x)) ? texto(x).toLowerCase() : "");
+  if (!numero(p.dia) || !numero(p.rondas_turno)) throw new Error("red.json incompleto");
+  return {
+    perfil: {
+      nombre: texto(p.nombre),
+      dia: numero(p.dia),
+      rondas_turno: numero(p.rondas_turno),
+      aviso: texto(p.aviso),
+      min_nodos_pago: numero(p.min_nodos_pago),
+    },
+    cadena_id: numero(r.cadena_id),
+    rpc: buenas(r.rpc),
+    contratos: {
+      liquidador: dir(c.liquidador),
+      moneda: dir(c.moneda),
+      caja: dir(c.caja),
+      boveda: dir(c.boveda),
+      fondo: dir(c.fondo),
+      registro: dir(c.registro),
+      genesis: numero(c.genesis),
+      fin: numero(c.fin),
+    },
+    puestos: lista(r.puestos).flatMap((x) => {
+      const url = direccionBuena(objeto(x).url);
+      return url ? [{ dir: dir(objeto(x).dir), url }] : [];
+    }),
+    puertas: [...new Set(buenas(r.puertas))],
+    contestadores: lista(r.contestadores).flatMap((x) => {
+      const o = objeto(x);
+      return texto(o.nodo) && texto(o.clave_x)
+        ? [
+            {
+              nodo: texto(o.nodo),
+              clave_x: texto(o.clave_x),
+              responsable: texto(o.responsable),
+              contacto: texto(o.contacto),
+              pais: texto(o.pais),
+            },
+          ]
+        : [];
+    }),
+    cuentas_empresa: lista(r.cuentas_empresa).map(dir).filter(Boolean),
+    manifiesto: texto(r.manifiesto),
+    campana: texto(r.campana),
+    azar: texto(r.azar),
+  };
+}
+
+/** De un manifiesto (tipos.Manifiesto) solo interesa de dónde sale el modelo. */
+export function leerModelo(v: unknown): Modelo {
+  const m = objeto(objeto(v).modelo);
+  const p = objeto(v).parche;
+  if (!texto(m.nombre)) throw new Error("manifiesto sin modelo");
+  return {
+    nombre: texto(m.nombre),
+    origen: texto(m.creador) || texto(m.origen),
+    licencia: texto(m.licencia),
+    parche: p ? { nombre: texto(objeto(p).nombre) || texto(objeto(p).archivo), etiqueta: texto(objeto(p).etiqueta) } : null,
+    t_mil: numero(objeto(objeto(v).muestreo).t_mil) || undefined,
+    bytes: numero(m.bytes) || undefined,
+  };
+}

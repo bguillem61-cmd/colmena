@@ -1,0 +1,41 @@
+# Examen de modelos base repartido entre ordenadores de GitHub. Copiar a .github/workflows/examen-base.yml
+# (de esa carpeta se ocupa otra pieza). Solo prueba el modelo que publica este repositorio: aquí no se
+# generan datos, no se entrena y no se ganan monedas.
+name: examen-base
+on:
+  workflow_dispatch:
+    inputs:
+      tamano: {description: "muestra, rapido o JSON con preguntas por bloque", default: rapido}
+permissions:
+  contents: read
+concurrency: {group: examen-base, cancel-in-progress: true}
+jobs:
+  examinar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        modelo: [gemma-4-e2b, ministral-3-3b, qwen3.5-4b]
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4            # al copiarlo, fijar cada acción por su commit completo
+        with: {persist-credentials: false}
+      - name: Examinar
+        env: {TAMANO: "${{ inputs.tamano }}", MODELO: "${{ matrix.modelo }}", PARTE: "${{ matrix.parte }}"}
+        run: bash mejora/examen_base/maquina.sh "$MODELO" "$PARTE/4" "$TAMANO" "$RUNNER_TEMP/r/$MODELO-$PARTE.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r-${{ matrix.modelo }}-${{ matrix.parte }}", path: "${{ runner.temp }}/r/*.jsonl", retention-days: 30}
+  comparar:
+    needs: examinar
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "r-*", merge-multiple: true, path: r}
+      - run: cd mejora && python3 -m examen_base.comparar ../r/*.jsonl --informe ../informe.md --json ../informe.json && cat ../informe.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: informe, path: "informe.*"}

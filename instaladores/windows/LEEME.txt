@@ -1,0 +1,25 @@
+@NOMBRE@ @VERSION@ para Windows
+===============================
+
+Trae una IA privada: lo que le preguntes no sale de tu ordenador. Si quieres, además ayuda a una red
+de voluntarios cuando no estás usando el ordenador. Es una versión de prueba y puede fallar.
+
+ABRIR
+  Haz doble clic en @NOMBRE@.exe. Se abre una página en tu navegador y un icono junto al reloj.
+  La primera vez hay que bajar la IA: 2,6 GB.
+
+  Windows avisará de que no conoce el programa: aún no está firmado. No quites nunca la protección de
+  tu ordenador por nosotros. Si no te deja abrirlo, espera a la versión firmada y usa la página web.
+
+QUÉ NECESITA
+  Windows 10 u 11 de 64 bits, 8 GB de memoria y 4 GB libres en el disco.
+
+CERRAR Y BORRAR
+  Para cerrarlo del todo: icono junto al reloj > «Cerrar el programa».
+  Si lo instalaste, bórralo en Configuración > Aplicaciones. Si es la versión en carpeta, borra la carpeta.
+  Tus datos están aparte, en %LocalAppData%\Red: la IA bajada, los ajustes y tu cartera. Antes de
+  borrarlos apunta tus 12 palabras: nadie puede recuperarlas.
+
+  red.exe es el mismo programa para usarlo desde una ventana de órdenes. Escribe: red ayuda
+
+Licencia Apache 2.0. Las licencias de lo que lleva dentro están en LICENCIAS.txt.

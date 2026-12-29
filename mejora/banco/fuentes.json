@@ -1,0 +1,150 @@
+{
+ "sni": {
+  "nombre": "Super-NaturalInstructions (definiciones de tareas)",
+  "autores": "Wang et al., Allen Institute for AI y colaboradores",
+  "url": "https://github.com/allenai/natural-instructions",
+  "base": "https://raw.githubusercontent.com/allenai/natural-instructions/55a365637381ce7f3748fa2eac7aef1a113bbb82/",
+  "revision": "55a365637381ce7f3748fa2eac7aef1a113bbb82",
+  "licencia": "Apache-2.0",
+  "escrito": "2021-2022",
+  "quien": "personas",
+  "uso": "frases"
+ },
+ "dm": {
+  "nombre": "mathematics_dataset (plantillas de preguntas)",
+  "autores": "Saxton, Grefenstette, Hill y Kohli, DeepMind",
+  "url": "https://github.com/google-deepmind/mathematics_dataset",
+  "base": "https://raw.githubusercontent.com/google-deepmind/mathematics_dataset/427f45075f84b8b9774950196ad63867ca20ffb3/",
+  "revision": "427f45075f84b8b9774950196ad63867ca20ffb3",
+  "licencia": "Apache-2.0",
+  "escrito": "2019",
+  "quien": "personas",
+  "uso": "frases"
+ },
+ "p3": {
+  "nombre": "PromptSource (plantillas)",
+  "autores": "BigScience Workshop",
+  "url": "https://github.com/bigscience-workshop/promptsource",
+  "base": "https://raw.githubusercontent.com/bigscience-workshop/promptsource/7dab96a3eeb3717cea633705135ebc488885d709/",
+  "revision": "7dab96a3eeb3717cea633705135ebc488885d709",
+  "licencia": "Apache-2.0",
+  "escrito": "2021-2022",
+  "quien": "personas",
+  "uso": "frases"
+ },
+ "oasst2": {
+  "nombre": "OpenAssistant Conversations 2 (preguntas iniciales en español)",
+  "autores": "OpenAssistant y sus voluntarios",
+  "url": "https://huggingface.co/datasets/OpenAssistant/oasst2",
+  "base": "https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/179dd21fc55192153d94adb0e0ce8f69e222bf75/",
+  "revision": "179dd21fc55192153d94adb0e0ce8f69e222bf75",
+  "ficheros": {
+   "2023-11-05_oasst2_ready.messages.jsonl.gz": "a9f240c4c77aa1378364f70d37e753c07ba284e247b019d700e1947a0e5da751"
+  },
+  "licencia": "Apache-2.0",
+  "escrito": "antes de 2023-04",
+  "quien": "personas",
+  "uso": "frases"
+ },
+ "cv": {
+  "nombre": "Common Voice, frases en español tomadas de Wikipedia",
+  "autores": "Mozilla y la comunidad de Common Voice",
+  "url": "https://github.com/common-voice/common-voice",
+  "base": "https://raw.githubusercontent.com/common-voice/common-voice/12b7bd6df9ee52b594464b0d6664742619d91df1/",
+  "revision": "12b7bd6df9ee52b594464b0d6664742619d91df1",
+  "ficheros": {
+   "server/data/es/wiki.es.txt": "26dfe9d9993cf7279ebf7cdffb2b086b4995982200415110903ba5530d1fc47d"
+  },
+  "licencia": "CC0-1.0",
+  "escrito": "antes de 2021",
+  "quien": "personas",
+  "uso": "entrenar"
+ },
+ "wikidata": {
+  "nombre": "Wikidata, lexemas del español y nombres de rasgos gramaticales",
+  "autores": "Comunidad de Wikidata",
+  "url": "https://www.wikidata.org/wiki/Wikidata:Lexicographical_data",
+  "base": "https://www.wikidata.org/wiki/",
+  "revision": "volcado de lexemas del 2026-12-23 (sha1 38d3ad3f349e7af4f5a6f4e1b1e0918967fdee76)",
+  "licencia": "CC0-1.0",
+  "escrito": "2018-2026",
+  "quien": "personas",
+  "uso": "entrenar"
+ },
+ "boe": {
+  "nombre": "Boletín Oficial del Estado, datos abiertos de legislación consolidada",
+  "autores": "Agencia Estatal Boletín Oficial del Estado",
+  "url": "https://www.boe.es/datosabiertos/",
+  "base": "https://www.boe.es/buscar/act.php?id=",
+  "revision": "consulta del 2026-12-29",
+  "licencia": "BOE-reutilizacion",
+  "escrito": "textos oficiales",
+  "quien": "oficial",
+  "uso": "entrenar",
+  "condiciones": "https://www.boe.es/informacion/aviso_legal/index.php"
+ },
+ "massive": {
+  "nombre": "MASSIVE 1.1, parte de entrenamiento en español de España",
+  "autores": "FitzGerald et al., Amazon",
+  "url": "https://github.com/alexa/massive",
+  "base": "https://amazon-massive-nlu-dataset.s3.amazonaws.com/",
+  "revision": "1.1",
+  "ficheros": {
+   "amazon-massive-dataset-1.1.tar.gz": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577"
+  },
+  "licencia": "CC-BY-4.0",
+  "escrito": "2022",
+  "quien": "personas",
+  "uso": "entrenar"
+ },
+ "gsm8k": {
+  "nombre": "GSM8K, mitad de entrenamiento",
+  "autores": "Cobbe et al., OpenAI",
+  "url": "https://github.com/openai/grade-school-math",
+  "base": "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/",
+  "revision": "3101c7d5072418e28b9008a6636bde82a006892c",
+  "ficheros": {
+   "grade_school_math/data/train.jsonl": "17f347dc51477c50d4efb83959dbb7c56297aba886e5544ee2aaed3024813465"
+  },
+  "licencia": "MIT",
+  "escrito": "2021",
+  "quien": "personas (algunas ideas de partida, de GPT-3, publicadas por OpenAI)",
+  "uso": "entrenar"
+ },
+ "modelo": {
+  "nombre": "El propio modelo abierto de la red (traducciones). El sha256 de cada traducción dice cuál y se busca en «modelos»",
+  "autores": "ver «modelos»",
+  "url": "https://huggingface.co/Qwen/Qwen3.5-4B",
+  "base": "",
+  "revision": "ver modelo_sha256 de cada traducción",
+  "licencia": "Apache-2.0",
+  "escrito": "2026",
+  "quien": "modelo",
+  "uso": "frases",
+  "modelos": {
+   "419db9a6bf3bc15d770c85ccf9216827aa88c64fe8f3d72fbe5674f48efe2dc8": {
+    "nombre": "Gemma 4 E2B, traducciones hechas por el propio modelo de la red",
+    "autores": "Google DeepMind; conversión Q4_0 exacta de xbill9",
+    "url": "https://huggingface.co/xbill9/gemma-4-E2B-it-qat-q4_0-exact-gguf",
+    "licencia": "Apache-2.0"
+   },
+   "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4": {
+    "nombre": "Qwen 3.5 4B, traducciones hechas por el propio modelo de la red",
+    "autores": "Equipo Qwen, Alibaba Cloud; conversión Q4_K_M de Unsloth",
+    "url": "https://huggingface.co/Qwen/Qwen3.5-4B",
+    "licencia": "Apache-2.0"
+   }
+  }
+ },
+ "programa": {
+  "nombre": "Números, listas y signos calculados por el programa de esta carpeta (mejora/banco)",
+  "autores": "Este proyecto",
+  "url": "",
+  "base": "",
+  "revision": "ver codigo_sha256 de cada ejercicio",
+  "licencia": "Apache-2.0",
+  "escrito": "2026",
+  "quien": "programa",
+  "uso": "entrenar"
+ }
+}

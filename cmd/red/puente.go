@@ -1,0 +1,295 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"colmena/interno/cadena"
+	"colmena/interno/cartera"
+	"colmena/interno/cliente"
+	"colmena/interno/perfil"
+	"colmena/interno/puente"
+	"colmena/interno/sobre"
+	"colmena/interno/tipos"
+)
+
+const puertoPuente = 7789
+
+func init() {
+	ordenes["puente"] = orden{"deja usar la IA desde otros programas con el formato de OpenAI", correrPuente}
+}
+
+func correrPuente(ctx context.Context, args []string) error {
+	op := opciones("puente")
+	rutaRed := op.String("red", "", "fichero red.json distinto del que trae el programa")
+	datos := op.String("datos", "", "carpeta de datos")
+	local := op.Bool("local", false, "contesta la IA de este ordenador: nada sale de él")
+	man := op.String("manifiesto", "", "otro modelo: fichero de manifiesto (solo con --local)")
+	puerto := op.Int("puerto", puertoPuente, "puerto en 127.0.0.1")
+	cola := op.Int("cola", 8, "peticiones que pueden esperar turno; las demás reciben «prueba más tarde»")
+	otra := op.Bool("clave-nueva", false, "cambia la clave; la anterior deja de valer (para otro puente que esté abierto, cuando se cierre)")
+	pagar := op.Bool("pagar", false, "gasta tus monedas recargadas para que tus preguntas pasen antes en la cola")
+	if err := leer(op, args); err != nil {
+		return err
+	}
+	if op.NArg() > 0 {
+		return malUso("sobra «%s»", op.Arg(0))
+	}
+	if *cola < 0 || *cola > 1000 {
+		return malUso("--cola debe estar entre 0 y 1000")
+	}
+	if *man != "" && !*local {
+		return malUso("--manifiesto solo vale con --local")
+	}
+	if *pagar && *local {
+		return malUso("con --local contesta tu ordenador: no hay cola que adelantar")
+	}
+	dir, err := carpetaDatos(*datos)
+	if err != nil {
+		return err
+	}
+	red, _, err := abrirRedCruda(*rutaRed)
+	if err != nil {
+		return err
+	}
+	// Primero el puerto: si está ocupado se sabe antes de arrancar la IA y sin haber cambiado la clave. Otro puente
+	// en marcha seguiría aceptando la vieja, y quien la cambia porque se le ha escapado creería que ya no vale.
+	l, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", *puerto))
+	if err != nil {
+		if *otra {
+			return fmt.Errorf("la clave no se ha cambiado: el puerto %d está ocupado. Si es otro puente, ciérralo antes: %w", *puerto, err)
+		}
+		return fmt.Errorf("el puerto %d está ocupado; elige otro con --puerto: %w", *puerto, err)
+	}
+	defer l.Close()
+	clave, err := clavePuente(dir, *otra)
+	if err != nil {
+		return err
+	}
+
+	var quien puente.Contestador
+	var pagador *cliente.Pagador
+	aLaVez := 1
+	if *local {
+		q, cerrar, err := contestadorLocal(ctx, dir, *man, red)
+		if err != nil {
+			return err
+		}
+		defer cerrar()
+		quien = q
+	} else {
+		if red == nil {
+			return fmt.Errorf("%w. Para usar la IA de este ordenador escribe «red puente --local»", errSinRed)
+		}
+		if *pagar {
+			if pagador, err = pagadorDe(dir, *red); err != nil {
+				return err
+			}
+			pagador.Avisar = func(s string) { log.Print(s) }
+			defer pagador.Esperar(20 * time.Second) // que no se quede sin entregar el último vale
+		}
+		if quien, aLaVez, err = contestadorRed(ctx, dir, *red, pagador); err != nil {
+			return err
+		}
+	}
+	p, err := puente.Nuevo(puente.Config{Clave: clave, Quien: quien, ALaVez: aLaVez, Cola: *cola, Apuntar: func(s string) { log.Print(s) }})
+	if err != nil {
+		return err
+	}
+	m, err := quien.Modelo(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Puente listo. Cambia esto en tu programa:\n  base_url = http://127.0.0.1:%d/v1\n  api_key  = %s\n  model    = %s\n", *puerto, clave, m.ID)
+	if *local {
+		fmt.Println("Contesta la IA de este ordenador: lo que preguntes no sale de él.")
+	} else {
+		fmt.Println("Tus preguntas salen de este ordenador y las lee el equipo que contesta. No envíes datos personales de tus clientes. Es gratis y sin garantía.")
+	}
+	if pagador != nil {
+		contarPago(ctx, pagador)
+	}
+	fmt.Println("Hay conversación y respuesta en directo. Todavía no: herramientas, JSON obligatorio ni imágenes.")
+	s := &http.Server{Handler: p, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute,
+		BaseContext: func(net.Listener) context.Context { return ctx }}
+	fin := make(chan struct{})
+	go func() {
+		defer close(fin)
+		<-ctx.Done()
+		c, soltar := context.WithTimeout(context.Background(), 5*time.Second)
+		defer soltar()
+		_ = s.Shutdown(c)
+		_ = s.Close()
+	}()
+	if err := s.Serve(l); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	<-fin
+	return nil
+}
+
+var reClavePuente = regexp.MustCompile(`^red-[0-9a-f]{48}$`)
+
+// clavePuente se guarda para que siga valiendo al reiniciar. Solo la puede leer quien usa el programa.
+func clavePuente(dir string, otra bool) (string, error) {
+	ruta := filepath.Join(dir, "puente.clave")
+	if !otra {
+		b, err := os.ReadFile(ruta)
+		if s := strings.TrimSpace(string(b)); err == nil && reClavePuente.MatchString(s) {
+			return s, nil
+		}
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+	}
+	c := puente.ClaveNueva()
+	tmp := ruta + ".nueva"
+	if err := os.WriteFile(tmp, []byte(c+"\n"), 0o600); err != nil {
+		return "", fmt.Errorf("no puedo guardar la clave del puente: %w", err)
+	}
+	return c, os.Rename(tmp, ruta)
+}
+
+// nombreCorto del modelo para la opción "model": minúsculas, números y guiones.
+func nombreCorto(man tipos.Manifiesto) string {
+	n, _, _ := strings.Cut(man.Modelo.Nombre, "(")
+	var b strings.Builder
+	guion := false
+	for _, c := range strings.ToLower(strings.TrimSpace(n)) {
+		if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '.' {
+			if guion && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			guion = false
+			b.WriteRune(c)
+		} else {
+			guion = true
+		}
+	}
+	return b.String()
+}
+
+func contestadorLocal(ctx context.Context, dir, man string, red *perfil.Red) (puente.Contestador, func(), error) {
+	ia, err := iaLocal(dir, man, red, func(s string) { fmt.Println(s) })
+	if err != nil {
+		return nil, nil, err
+	}
+	m, b, err := ia.Manifiesto(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !ia.Listo() {
+		visto := int64(-1)
+		err := ia.Bajar(ctx, func(motivo string, hechos, total int64) {
+			if total <= 0 {
+				return
+			}
+			if p := hechos * 100 / total; motivo == "bajando" && p != visto && p%5 == 0 {
+				visto = p
+				fmt.Printf("Bajando la IA: %d %%\n", p)
+			}
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	e, err := ia.Abrir(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	q := &puente.Local{M: e, Man: m, ID: nombreCorto(m), Manifiesto: sobre.ID(b)}
+	return q, func() { _ = e.Cerrar() }, nil
+}
+
+// pagadorDe usa la cartera de la carpeta de datos. No crea ninguna: una vacía no serviría para pagar.
+func pagadorDe(dir string, red perfil.Red) (*cliente.Pagador, error) {
+	k, err := cartera.Abrir(filepath.Join(dir, cartera.Fichero), os.Getenv("RED_CONTRASENA"))
+	if err != nil {
+		return nil, fmt.Errorf("para pagar hace falta tu cartera: %w", err)
+	}
+	return cliente.NuevoPagador(red, k.ClaveCuenta())
+}
+
+func contarPago(ctx context.Context, p *cliente.Pagador) {
+	c, fin := context.WithTimeout(ctx, 20*time.Second)
+	defer fin()
+	cuanto := "no lo sé ahora mismo"
+	if n, err := p.Credito(c); err == nil {
+		cuanto = cadena.Unidades(n, 4)
+	}
+	fmt.Printf("Tus preguntas pasan antes que las que no pagan. Se gasta una moneda por cada 2.000 fichas de respuesta.\nPaga la cuenta %s. Crédito: %s. Para recargar: red cartera recargar CANTIDAD\n", p.Cuenta(), cuanto)
+}
+
+// enRed pregunta a los equipos identificados de la red a través de interno/cliente.
+type enRed struct {
+	c     *cliente.Cliente
+	m     puente.Modelo
+	ec    string           // responsable aceptado: el primero de red.json
+	pagar *cliente.Pagador // nil = sin pagar
+}
+
+func (e *enRed) Ruta() string                                  { return "red" }
+func (e *enRed) Modelo(context.Context) (puente.Modelo, error) { return e.m, nil }
+
+func (e *enRed) Responder(ctx context.Context, p puente.Peticion, cada func(string)) (puente.Resultado, error) {
+	porque := ""
+	r, err := e.c.Preguntar(ctx, p.Mensajes, cliente.Opciones{MaxFichas: p.MaxFichas, TMil: p.TMil, Responsable: e.ec, Pagar: e.pagar, Avisar: func(s cliente.Estado) {
+		if s.Paso == "sin_pagar" {
+			porque = s.Detalle
+			log.Print("esta pregunta va sin pagar: " + s.Detalle)
+		}
+	}}, cada)
+	x := puente.Resultado{Fin: r.Fin, FichasEntrada: -1, Fichas: r.Fichas, Nodo: r.Nodo, Responsable: r.Responsable, Paga: e.pagar != nil, Pagadas: r.Pagadas, SinPagar: porque}
+	if err == nil && r.Modelo != "" && r.Modelo != e.m.Manifiesto {
+		// Quien ha contestado dice haber usado otro modelo que el anunciado: no se da por buena.
+		return x, errors.New("el equipo que ha contestado usa otro modelo distinto del acordado")
+	}
+	var f *cliente.Fallo
+	if errors.As(err, &f) {
+		espera := int((f.Espera + time.Second - 1) / time.Second)
+		if espera == 0 {
+			espera = 10
+		}
+		switch {
+		case errors.Is(err, cliente.ErrLimite):
+			return x, &puente.ErrLimite{Segundos: espera, Texto: f.Detalle}
+		case errors.Is(err, cliente.ErrSinEquipos), errors.Is(err, cliente.ErrSinConexion):
+			return x, &puente.ErrOcupado{Segundos: espera, Texto: f.Detalle}
+		}
+		return x, errors.New(f.Detalle)
+	}
+	return x, err
+}
+
+// preguntasALaVez: pocas, para no acaparar los equipos que contestan a todo el mundo.
+const preguntasALaVez = 2
+
+// contestadorRed devuelve también cuántas preguntas se hacen a la vez.
+func contestadorRed(ctx context.Context, dir string, red perfil.Red, pagar *cliente.Pagador) (puente.Contestador, int, error) {
+	c, err := cliente.Nuevo(red)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(red.Contestadores) == 0 {
+		return nil, 0, errors.New("esta red todavía no tiene equipos que contesten a personas; prueba «red puente --local»")
+	}
+	ia, err := iaLocal(dir, "", &red, nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	man, b, err := ia.Manifiesto(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	return &enRed{c: c, pagar: pagar, ec: red.Contestadores[0].Responsable, m: puente.Modelo{ID: nombreCorto(man), Nombre: man.Modelo.Nombre,
+		Origen: man.Modelo.Origen, Manifiesto: sobre.ID(b), Motor: man.Motor}}, preguntasALaVez, nil
+}

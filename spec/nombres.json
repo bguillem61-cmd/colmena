@@ -1,0 +1,7 @@
+{
+  "aviso": "Unico sitio con nombres visibles. El protocolo usa siempre el prefijo neutro rv1/.",
+  "red": "Colmena",
+  "provisional": true,
+  "moneda_ensayo": {"nombre": "ENSAYO SIN VALOR", "simbolo": "ENSAYO"},
+  "moneda_definitiva": {"nombre": "", "simbolo": ""}
+}

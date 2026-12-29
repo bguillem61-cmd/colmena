@@ -1,0 +1,13 @@
+@NOMBRE@ @VERSION@ para Mac
+===========================
+
+Trae una IA privada: lo que le preguntes no sale de tu ordenador. Si quieres, además ayuda a una red
+de voluntarios cuando no estás usando el ordenador. Es una versión de prueba y puede fallar.
+
+Se abre una página en tu navegador. En Mac no hay icono junto al reloj: para volver a ver la página,
+abre otra vez el programa. Para cerrarlo del todo, usa el botón de esa página.
+
+Tus datos están en ~/Library/Application Support/Red: la IA bajada, los ajustes y tu cartera. Antes de
+borrarlos apunta tus 12 palabras: nadie puede recuperarlas.
+
+Licencia Apache 2.0. Las licencias de lo que lleva dentro están en LICENCIAS.txt.

@@ -1,0 +1,224 @@
+{
+  "v": 1,
+  "revisado": "2026-12-29",
+  "nota": "Escrito a mano. Solo hechos comprobados y con fecha. simulacros e incidencias: {fecha, texto:{es,en}, resultado:{es,en}}. Si algo no se ha hecho, no se pone. «si» dice qué dato hace falta para afirmar algo: «red» (hay una red abierta), «puestos» (los servidores dicen que los 9 son nuestros) o «claves» (hay 3 claves de firma; lo pone construir.mjs en «datos»). Sin ese dato se enseña «no» o «todavía no hay ninguna red abierta». sin_empresa: qué seguiría y qué se pararía si faltáramos, y cómo lo sabemos.",
+  "clases": [
+    {
+      "clase": "real",
+      "puntos": [
+        {
+          "es": "Tus preguntas viajan cifradas hasta el ordenador que contesta.",
+          "en": "Your questions travel encrypted to the computer that answers.",
+          "si": "red"
+        },
+        {
+          "es": "El reparto sale de un sorteo público que no controlamos.",
+          "en": "The work is handed out by a public draw that we do not control.",
+          "si": "red"
+        },
+        {
+          "es": "Cualquiera puede repetir las cuentas y el trabajo de otro ordenador.",
+          "en": "Anyone can repeat the accounts and another computer's work.",
+          "si": "red"
+        }
+      ]
+    },
+    {
+      "clase": "ensayo",
+      "puntos": [
+        {
+          "es": "La moneda: no vale dinero, no se puede enviar y dejará de funcionar.",
+          "en": "The coin: it is worth no money, it cannot be sent and it will stop working."
+        },
+        {
+          "es": "El programa: es la primera versión, sin firma y sin revisar por nadie de fuera.",
+          "en": "The program: it is the first version, unsigned and not reviewed by anyone outside."
+        },
+        {
+          "es": "La revisión del trabajo: aún medimos sus márgenes. Un trabajo dudoso no se paga, pero no quita monedas de otros periodos.",
+          "en": "The checking of work: we are still measuring its margins. Doubtful work is not paid, but it takes no coins from other periods."
+        }
+      ]
+    },
+    {
+      "clase": "simulado",
+      "puntos": [
+        {
+          "es": "El funcionamiento con miles de ordenadores: solo se ha calculado con ordenadores inventados.",
+          "en": "Running with thousands of computers: it has only been worked out with made-up computers."
+        }
+      ]
+    },
+    {
+      "clase": "falta",
+      "puntos": [
+        {
+          "es": "Que alguien de fuera revise los contratos y el programa.",
+          "en": "An outside review of the contracts and the program."
+        },
+        {
+          "es": "Que un abogado revise los textos legales.",
+          "en": "A lawyer's review of the legal texts."
+        },
+        {
+          "es": "Que la red funcione entera sin nosotros. Los pagos podrían seguir. Repasar los casos dudosos y contestar preguntas, no.",
+          "en": "A whole network that works without us. Payments could go on. Checking the doubtful cases and answering questions could not."
+        }
+      ]
+    }
+  ],
+  "control": [
+    {
+      "parte": {
+        "es": "Los 9 puestos que aprueban las cuentas",
+        "en": "The 9 seats that approve the accounts"
+      },
+      "hoy": {
+        "es": "Los 9 son nuestros.",
+        "en": "All 9 are ours."
+      },
+      "si": "puestos",
+      "fin": {
+        "es": "personas de fuera ocupen los puestos que van caducando. Con 7 de fuera ya no podremos ni aprobar ni frenar solos.",
+        "en": "outside people take the seats as they expire. With 7 outside, we can no longer approve or stop anything alone."
+      }
+    },
+    {
+      "parte": {
+        "es": "El fondo común",
+        "en": "The common fund"
+      },
+      "hoy": {
+        "es": "Lo deciden los mismos 9 puestos. Cada uso se anuncia antes. En este ensayo no puede pagar nada: la moneda no se puede enviar.",
+        "en": "The same 9 seats decide. Each use is announced first. In this trial it cannot pay anything: the coin cannot be sent."
+      },
+      "si": "red",
+      "fin": {
+        "es": "la mayoría de los puestos sea de fuera.",
+        "en": "most of the seats belong to outsiders."
+      }
+    },
+    {
+      "parte": {
+        "es": "Los servidores de entrada",
+        "en": "The entry servers"
+      },
+      "hoy": {
+        "es": "Los que ves arriba son nuestros. Cualquiera puede montar otro. El que te enseña esta página podría cambiarla y leer tus preguntas.",
+        "en": "The ones you see above are ours. Anyone can run another. The one that shows you this page could change it and read your questions."
+      },
+      "si": "red",
+      "fin": {
+        "es": "5 servidores de fuera pasen las pruebas durante 30 días y los nuestros lleven menos de un tercio.",
+        "en": "5 outside servers pass the tests for 30 days and ours carry less than a third."
+      }
+    },
+    {
+      "parte": {
+        "es": "Los ordenadores que contestan en esta página",
+        "en": "The computers that answer on this page"
+      },
+      "hoy": {
+        "es": "Solo nuestros. Antes de tu primera pregunta te decimos de quién son y en qué país están.",
+        "en": "Only ours. Before your first question we tell you whose they are and in which country."
+      },
+      "si": "red",
+      "fin": null,
+      "sin_fin": {
+        "es": "La ley nos hace responsables de esta página. Otras páginas pueden tener los suyos.",
+        "en": "The law makes us responsible for this page. Other pages can have their own."
+      }
+    },
+    {
+      "parte": {
+        "es": "Las versiones nuevas del programa",
+        "en": "New versions of the program"
+      },
+      "hoy": {
+        "es": "Hacen falta 2 de 3 firmas y las 3 son nuestras. Nada se instala sin tu clic.",
+        "en": "It takes 2 of 3 signatures and all 3 are ours. Nothing is installed without your click."
+      },
+      "si": "claves",
+      "no": {
+        "es": "Todavía no hay claves para firmarlas. El programa no avisa de versiones nuevas: mira de vez en cuando esta página.",
+        "en": "There are no keys to sign them yet. The program does not tell you about new versions: check this page from time to time."
+      },
+      "fin": {
+        "es": "haya 3 firmas y gente de fuera tenga 2 de ellas.",
+        "en": "there are 3 signatures and outsiders hold 2 of them."
+      }
+    },
+    {
+      "parte": {
+        "es": "Esta página, el código y las descargas",
+        "en": "This page, the code and the downloads"
+      },
+      "hoy": {
+        "es": "Están en cuentas nuestras. El código es libre y se puede copiar.",
+        "en": "They are in our accounts. The code is free software and can be copied."
+      },
+      "fin": null,
+      "sin_fin": {
+        "es": "El programa lleva dentro una copia de la página para depender menos de ella.",
+        "en": "The program carries a copy of the page so it depends on it less."
+      }
+    },
+    {
+      "parte": {
+        "es": "El máximo y el reparto de las monedas",
+        "en": "The maximum and the sharing of the coins"
+      },
+      "hoy": {
+        "es": "Nadie los puede cambiar. Están escritos en el contrato.",
+        "en": "Nobody can change them. They are written into the contract."
+      },
+      "si": "red",
+      "fin": null,
+      "sin_fin": null
+    }
+  ],
+  "sin_empresa": {
+    "frase": {
+      "es": "La red puede seguir pagando, pero no puede hacer todo lo de hoy.",
+      "en": "The network can go on paying, but it cannot do everything it does today."
+    },
+    "nota": {
+      "es": "Lo hemos probado en una simulación, en una sola máquina. En una red de verdad, todavía no.",
+      "en": "We have tested it in a simulation, on a single machine. Not yet on a real network."
+    },
+    "sigue": [
+      {
+        "es": "Los pagos. Pasado un tiempo sin señales nuestras, seis personas que ya hayan cobrado pueden ocupar los puestos. Pagan también lo que quedó pendiente.",
+        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. They also pay what was left pending."
+      },
+      {
+        "es": "La IA de cada ordenador. Quien tenga el programa puede seguir usándola.",
+        "en": "The AI on each computer. Anyone who has the program can go on using it."
+      }
+    ],
+    "para": [
+      {
+        "es": "Repasar los casos dudosos. Hoy nadie más lo hace.",
+        "en": "Checking the doubtful cases. Today nobody else does it."
+      },
+      {
+        "es": "Contestar preguntas de otras personas. Hoy nadie más lo hace.",
+        "en": "Answering other people's questions. Today nobody else does it."
+      }
+    ]
+  },
+  "simulacros": [
+    {
+      "fecha": "2026-12-29",
+      "texto": {
+        "es": "Simulación en una sola máquina, con una IA de mentira. Apagamos todos los servidores de la empresa y borramos sus datos.",
+        "en": "Simulation on a single machine, with a fake AI. We switched off all the company's servers and deleted their data."
+      },
+      "resultado": {
+        "es": "Siete programas que hacían de voluntarios ocuparon siete puestos. Pagaron lo pendiente y siguieron cobrando.",
+        "en": "Seven programs acting as volunteers took seven seats. They paid what was pending and kept being paid."
+      }
+    }
+  ],
+  "incidencias": []
+}

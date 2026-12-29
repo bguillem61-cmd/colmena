@@ -1,0 +1,11 @@
+{
+ "breve": {
+  "texto": "Respuesta en el menor número de palabras posible (solo la respuesta):",
+  "de": "EuroEval, prompt_templates/reading_comprehension.py, plantilla española, sin los huecos",
+  "url": "https://raw.githubusercontent.com/EuroEval/EuroEval/efdfe9b7398e1960bb529b7f2c562a32d029b5de/src/euroeval/prompt_templates/reading_comprehension.py",
+  "sha256": "58e80f7af238e089b440fede919a63c4cf88621a04480b848507c42ec9494cac", "licencia": "MIT", "autores": "Saattrup Smart y colaboradores, EuroEval"
+ },
+ "otras_frases": {
+  "de": "las mismas instrucciones humanas del banco, traducidas por otro modelo abierto (Gemma 4 E2B, Apache-2.0); mejora/banco/frases_es.jsonl en la versión dc0649a de este repositorio"
+ }
+}

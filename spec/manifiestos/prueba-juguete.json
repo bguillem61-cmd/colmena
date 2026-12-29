@@ -1,0 +1,39 @@
+{
+  "v": 1,
+  "modelo": {
+    "nombre": "Modelo de juguete (solo para pruebas del programa, no sabe hablar)",
+    "origen": "https://huggingface.co/karpathy/tinyllamas",
+    "licencia": "MIT",
+    "archivo": "stories260K.gguf",
+    "bytes": 1185376,
+    "sha256": "270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d",
+    "fuentes": [
+      "https://huggingface.co/ggml-org/test-model-stories260K/resolve/479896ec924af6d40fd419ab8f4d1eb2101de00d/stories260K-f32.gguf",
+      "https://huggingface.co/ggml-org/models-moved/resolve/main/tinyllamas/stories260K.gguf"
+    ]
+  },
+  "plantilla": {
+    "inicio": [],
+    "abre_turno": [1],
+    "cierra_turno": [2],
+    "sistema": "",
+    "usuario": "",
+    "asistente": "",
+    "entre": ""
+  },
+  "prohibidas": [0,1],
+  "fin": [2],
+  "muestreo": {
+    "t_mil": 1000,
+    "min_p_mil": 100,
+    "k": 64
+  },
+  "motor": "b13368",
+  "umbrales": {
+    "r_bien": 50,
+    "r_mal": 200,
+    "min_w": 10000,
+    "salto_d": 1000,
+    "castigos": false
+  }
+}

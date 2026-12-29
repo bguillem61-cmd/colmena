@@ -1,0 +1,355 @@
+// Pruebas de los guiones de despliegue: aquí solo hay guiones, así que se ejecutan tal cual con python3, bash y jq.
+package despliegue
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"colmena/interno/cuidador"
+	"colmena/interno/perfil"
+)
+
+func programa(t *testing.T, nombre string) {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		t.Skip("los guiones de despliegue se usan en Linux")
+	}
+	if _, err := exec.LookPath(nombre); err != nil {
+		t.Skipf("no hay %s", nombre)
+	}
+}
+
+func lanzar(dir string, entorno []string, args ...string) (string, error) {
+	c := exec.Command(args[0], args[1:]...)
+	c.Dir, c.Env = dir, append(os.Environ(), append(entorno, "PYTHONDONTWRITEBYTECODE=1")...)
+	b, err := c.CombinedOutput()
+	return string(b), err
+}
+
+func escribir(t *testing.T, ruta string, v any) string {
+	t.Helper()
+	b, es := v.([]byte)
+	if !es {
+		var err error
+		if b, err = json.Marshal(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(ruta), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ruta, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return ruta
+}
+
+func leerJSON(t *testing.T, ruta string) map[string]any {
+	t.Helper()
+	b, err := os.ReadFile(ruta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]any
+	if err := json.Unmarshal(b, &v); err != nil {
+		t.Fatal(ruta, err)
+	}
+	return v
+}
+
+func TestGuiones(t *testing.T) {
+	programa(t, "python3")
+	if s, err := lanzar(".", nil, "python3", "prueba_ensayo.py"); err != nil {
+		t.Fatalf("%v\n%s", err, s)
+	}
+}
+
+// El de unas palabras públicas de ejemplo (interno/copia).
+const codigoCopia = "BBFK-HH91-MB78-3VTF-2XZW-VV22-3A2Z-ENJS-E3C8-5YYY-19V2-4XGZ-D051-CY89"
+
+// arranque da el primer arranque que recibiría el servidor «a» con esas claves.
+func arranque(t *testing.T, publicas map[string]string, soloHasta int64) (string, error) {
+	t.Helper()
+	c := leerJSON(t, "servidores.json")
+	c["programa"] = map[string]string{"url": "https://ejemplo.invalid/red", "sha256": strings.Repeat("a", 64)}
+	c["ordenes"] = []string{"https://ejemplo.invalid/orden.json"}
+	c["llaves"] = map[string]any{"publicas": publicas, "solo_hasta": soloHasta}
+	c["codigo_copia"] = codigoCopia
+	d := t.TempDir()
+	return lanzar(".", []string{"RED_CONF=" + escribir(t, filepath.Join(d, "conf.json"), c), "RED_ESTADO=" + filepath.Join(d, "estado.json")}, "python3", "nube.py", "texto", "a")
+}
+
+// Una máquina nace con las claves que obedecerá siempre. Con menos de tres no se crea; y con las tres, una orden
+// firmada por K2 y K3 vale aunque K1 ya no exista, también cuando ya no basta una firma.
+func TestCadaServidorNaceConTresClaves(t *testing.T) {
+	programa(t, "python3")
+	pub, priv := map[string]string{}, map[string]ed25519.PrivateKey{}
+	for _, n := range []string{"K1", "K2", "K3"} {
+		p, k, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pub[n], priv[n] = hex.EncodeToString(p), k
+	}
+	dias3 := time.Now().Unix() + 3*86400
+	for caso, x := range map[string]map[string]string{
+		"ninguna": {}, "una": {"K1": pub["K1"]}, "dos": {"K1": pub["K1"], "K2": pub["K2"]},
+		"una repetida": {"K1": pub["K1"], "K2": pub["K2"], "K3": pub["K2"]}, "una mal escrita": {"K1": pub["K1"], "K2": pub["K2"], "K3": "x"},
+	} {
+		if s, err := arranque(t, x, dias3); err == nil || !strings.Contains(s, "tres claves") {
+			t.Errorf("con %s no se debía crear: %v %.200s", caso, err, s)
+		}
+	}
+	if s, err := arranque(t, pub, dias3+86400); err == nil || !strings.Contains(s, "más de tres días") {
+		t.Errorf("una sola firma no puede valer cuatro días: %v %.200s", err, s)
+	}
+	s, err := arranque(t, pub, dias3)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, s)
+	}
+	m := regexp.MustCompile(`(?s)> /etc/red/cuidador\.json <<'J'\n(.*?)\nJ\n`).FindStringSubmatch(s)
+	if m == nil {
+		t.Fatal("no encuentro cuidador.json en el primer arranque")
+	}
+	var c cuidador.Config
+	if err := json.Unmarshal([]byte(m[1]), &c); err != nil {
+		t.Fatal(err)
+	}
+	cuerpo, _ := json.Marshal(cuidador.Orden{V: 1, Num: 1, Caduca: dias3 + 90*86400})
+	despues := time.Unix(dias3+3600, 0)
+	firmada := func(quienes ...string) []byte {
+		var o cuidador.OrdenFirmada
+		for _, n := range quienes {
+			o = cuidador.Firmar(n, priv[n], o, cuerpo)
+		}
+		b, _ := json.Marshal(o)
+		return b
+	}
+	if _, err := cuidador.Comprobar(firmada("K2", "K3"), c.Llaves, 0, despues); err != nil {
+		t.Fatal("K2 y K3 debían bastar sin K1:", err)
+	}
+	for _, n := range []string{"K1", "K2", "K3"} {
+		if _, err := cuidador.Comprobar(firmada(n), c.Llaves, 0, despues); err == nil {
+			t.Error("pasados tres días no basta una sola firma:", n)
+		}
+	}
+}
+
+// El primer arranque quita el cortafuegos que traen algunas empresas antes de poner el nuestro: si no, al reiniciar se
+// cargaría después y cerraría el servidor al mundo. Y ninguna conversación puede acabar en el disco.
+func TestPrimerArranque(t *testing.T) {
+	programa(t, "python3")
+	pub := map[string]string{"K1": strings.Repeat("1", 64), "K2": strings.Repeat("2", 64), "K3": strings.Repeat("3", 64)}
+	s, err := arranque(t, pub, 0)
+	if err != nil {
+		t.Fatal(s)
+	}
+	antes := -1
+	for _, x := range []string{"apt-get install", "ufw --force disable", "systemctl disable --now ufw.service", "systemctl mask ufw.service", "systemctl enable --now nftables; nft -f /etc/nftables.conf"} {
+		i := strings.Index(s, x)
+		if i < 0 || i < antes {
+			t.Fatalf("falta «%s» o no va en su sitio", x)
+		}
+		antes = i
+	}
+	servicio := regexp.MustCompile(`(?s)> /etc/systemd/system/red\.service <<'J'\n(.*?)\nJ\n`).FindString(s)
+	for _, x := range []string{"LimitCORE=0", "MemorySwapMax=0"} {
+		if i := strings.Index(servicio, "\n"+x+"\n"); i < strings.Index(servicio, "[Service]") {
+			t.Errorf("falta %s en el servicio", x)
+		}
+	}
+	// En espera y en una red, siempre arranca sabiendo quién es y para quién cierra la copia de sus llaves.
+	if !strings.Contains(s, "COPIA='"+codigoCopia+"'") || !strings.Contains(s, `printf '%s' "$COPIA" > /etc/red/codigo-copia`) {
+		t.Error("la máquina no guarda para quién es la copia de sus llaves")
+	}
+	lanza := regexp.MustCompile(`(?s)> /opt/red/lanzar\.sh <<'J'\n(.*?)\nJ\n`).FindString(s)
+	if n := strings.Count(lanza, `"${M[@]}"`); n != 2 || !strings.Contains(lanza, `M=(--id "$(cat /etc/red/id)" --codigo /etc/red/codigo --codigo-copia "$(cat /etc/red/codigo-copia)")`) {
+		t.Error("el servidor no recibe al arrancar para quién es la copia de sus llaves:", n)
+	}
+	if m, err := lanzar(".", nil, "bash", "-n", escribir(t, filepath.Join(t.TempDir(), "x.sh"), []byte(s))); err != nil {
+		t.Error("el guion no se entiende:", m)
+	}
+}
+
+func componer(t *testing.T, nombre string, mas ...string) (perfil.Red, string, error) {
+	t.Helper()
+	d := t.TempDir()
+	red := perfil.Red{V: 1, Perfil: perfil.Perfiles[nombre], CadenaID: 42161, RPC: []string{"https://ejemplo.invalid"}, Azar: "drand"}
+	altas := map[string]any{}
+	for n, i := range []string{"a", "b", "c"} {
+		puestos := map[string]string{}
+		for k := n; k < 9; k += 3 {
+			puestos[fmt.Sprint(k)] = fmt.Sprintf("0x%040d", k+1)
+		}
+		altas[i] = map[string]any{"url": fmt.Sprintf("https://192-0-2-%d.sslip.io", n+1), "ip": fmt.Sprintf("192.0.2.%d", n+1), "pais": "ES", "publicas": map[string]any{
+			"servicio": fmt.Sprintf("0x%040d", 100+n), "nodo": fmt.Sprintf("0x%040d", 200+n), "puerta": fmt.Sprintf("0x%040d", 300+n), "arbitro": fmt.Sprintf("0x%040d", 400+n), "clave_x": "x", "puestos": puestos}}
+	}
+	salida := filepath.Join(d, "red.json")
+	s, err := lanzar(".", nil, append([]string{"python3", "componer.py", "--contratos", escribir(t, filepath.Join(d, "c.json"), red), "--servidores", escribir(t, filepath.Join(d, "a.json"), altas),
+		"--manifiesto", "servidores.json", "--campana", "servidores.json", "--contestan", "a", "--arbitros", "a", "--salida", salida}, mas...)...)
+	if err != nil {
+		if _, e := os.Stat(salida); e == nil {
+			t.Error("si se niega no debe dejar ningún red.json")
+		}
+		return red, s, err
+	}
+	red, e := perfil.Leer(salida)
+	if e != nil {
+		t.Fatal("el programa no entiende el red.json:", e)
+	}
+	return red, s, nil
+}
+
+// Una red pública no sale sin decir quién responde. Una prueba cerrada no sale sin la lista de quién entra.
+func TestComponerSeNiega(t *testing.T) {
+	programa(t, "python3")
+	quien, correo, cuenta := []string{"--responsable", "Empresa de Prueba SL"}, []string{"--contacto", "hola@ejemplo.invalid"}, "0xAbCd000000000000000000000000000000000002"
+	todo := append(append([]string{}, quien...), correo...)
+	for _, x := range []struct {
+		perfil, dice string
+		mas          []string
+	}{
+		{"ensayo-publico", "responsable", nil},
+		{"ensayo-publico", "responsable", quien},
+		{"ensayo-publico", "responsable", correo},
+		{"ensayo-publico", "responsable", append([]string{"--responsable", "  "}, correo...)},
+		{"ensayo-publico", "corchetes", append([]string{"--responsable", "[EMPRESA]"}, correo...)},
+		{"definitivo", "responsable", nil},
+		{"ensayo-publico", "entra cualquiera", append([]string{"--admitidas", cuenta}, todo...)},
+		{"ensayo-cerrado", "lista de cuentas", todo},
+		{"ensayo-cerrado", "no es una cuenta", []string{"--admitidas", "0x12"}},
+	} {
+		if _, s, err := componer(t, x.perfil, x.mas...); err == nil || !strings.Contains(s, x.dice) {
+			t.Errorf("%s %v: debía negarse por «%s»: %v %s", x.perfil, x.mas, x.dice, err, s)
+		}
+	}
+	red, s, err := componer(t, "ensayo-publico", todo...)
+	if err != nil {
+		t.Fatal(s)
+	}
+	// Cada puerta, con su nombre y con su dirección numérica: si falla el servicio de nombres se llega igual.
+	if x := strings.Join(red.Puertas, " "); x != "https://192-0-2-1.sslip.io https://192-0-2-2.sslip.io https://192-0-2-3.sslip.io https://192.0.2.1 https://192.0.2.2 https://192.0.2.3" {
+		t.Error("puertas:", x)
+	}
+	if red.Contestadores[0].Responsable != "Empresa de Prueba SL" || len(red.CuentasAdmitidas) != 0 {
+		t.Errorf("%+v", red)
+	}
+	if red, s, err = componer(t, "ensayo-cerrado", "--admitidas", cuenta+", "+cuenta); err != nil {
+		t.Fatal(s)
+	}
+	if len(red.CuentasAdmitidas) != 1 || !red.Admite(strings.ToLower(cuenta)) || red.Admite("0x0000000000000000000000000000000000000009") {
+		t.Errorf("admitidas: %v", red.CuentasAdmitidas)
+	}
+	// Un dominio propio es un solo ajuste.
+	if red, s, err = componer(t, "ensayo-publico", append([]string{"--dominio", "ejemplo.org"}, todo...)...); err != nil {
+		t.Fatal(s)
+	}
+	if red.Puertas[0] != "https://a.ejemplo.org" || red.Puestos[1].URL != "https://b.ejemplo.org/a2" || red.Puertas[3] != "https://192.0.2.1" {
+		t.Errorf("%v %v", red.Puertas, red.Puestos)
+	}
+}
+
+// construir.sh se niega a hacer una versión que no se podría arreglar después en los ordenadores de la gente.
+func TestConstruirSeNiega(t *testing.T) {
+	programa(t, "python3")
+	programa(t, "bash")
+	d := t.TempDir()
+	guion, err := os.ReadFile("../herramientas/construir.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	escribir(t, filepath.Join(d, "herramientas/construir.sh"), guion)
+	clave := func(c string) string { return strings.Repeat(c, 64) }
+	type caja = map[string]any
+	red := func(nombre string) caja {
+		return caja{"perfil": caja{"nombre": nombre}, "contestadores": []caja{{"responsable": "Empresa de Prueba SL", "contacto": "hola@ejemplo.invalid"}}}
+	}
+	bien := func() (caja, caja, string, string) {
+		return caja{"claves": []string{clave("1"), clave("2"), clave("3")}, "fuentes": []string{"https://ejemplo.invalid/v.json"}, "contacto": "hola@ejemplo.invalid"}, red("ensayo-publico"), "Titular: Empresa de Prueba SL.", "app"
+	}
+	probar := func(version string, v, r caja, legal, pagina string) (string, error) {
+		escribir(t, filepath.Join(d, "herramientas/versiones.json"), v)
+		escribir(t, filepath.Join(d, "cmd/red/red.json"), r)
+		escribir(t, filepath.Join(d, "web/src/textos/legal.ts"), []byte(legal))
+		escribir(t, filepath.Join(d, "web/dist/assets/app-1.js"), []byte(pagina))
+		return lanzar(d, nil, "bash", "herramientas/construir.sh", "--version", version, "--comprobar")
+	}
+	v, r, legal, pagina := bien()
+	if s, err := probar("1.2.3", v, r, legal, pagina); err != nil {
+		t.Fatalf("con todo en su sitio debía poderse: %s", s)
+	}
+	vacia := caja{"claves": []string{}, "fuentes": []string{}, "contacto": ""}
+	if s, err := probar("1.2.3-rc1", vacia, caja{"sin_red": true}, "[EMPRESA]", "[EMPRESA]"); err != nil {
+		t.Fatalf("una candidata se puede hacer antes de que haya red: %s", s)
+	}
+	for caso, x := range map[string]struct {
+		dice    string
+		cambiar func(v, r *caja, legal, pagina *string)
+	}{
+		"sin claves":          {"tres claves", func(v, _ *caja, _, _ *string) { (*v)["claves"] = []string{} }},
+		"dos claves":          {"tres claves", func(v, _ *caja, _, _ *string) { (*v)["claves"] = []string{clave("1"), clave("2")} }},
+		"una clave repetida":  {"tres claves", func(v, _ *caja, _, _ *string) { (*v)["claves"] = []string{clave("a"), clave("2"), clave("A")} }},
+		"sin avisos":          {"fuentes", func(v, _ *caja, _, _ *string) { (*v)["fuentes"] = []string{} }},
+		"sin correo":          {"contacto", func(v, _ *caja, _, _ *string) { (*v)["contacto"] = "" }},
+		"sin red":             {"todavía no hay red", func(_, r *caja, _, _ *string) { *r = caja{"sin_red": true} }},
+		"red cerrada":         {"prueba nuestra", func(_, r *caja, _, _ *string) { *r = red("ensayo-cerrado") }},
+		"red local":           {"prueba nuestra", func(_, r *caja, _, _ *string) { *r = red("local") }},
+		"solo unas cuentas":   {"prueba nuestra", func(_, r *caja, _, _ *string) { (*r)["cuentas_admitidas"] = []string{"0x1"} }},
+		"sin responsable":     {"quién responde", func(_, r *caja, _, _ *string) { (*r)["contestadores"] = []caja{{"responsable": "", "contacto": ""}} }},
+		"textos sin rellenar": {"[EMPRESA], [NIF]", func(_, _ *caja, l, _ *string) { *l = "Titular: [EMPRESA]. NIF: [NIF]." }},
+		"un hueco en inglés":  {"[PRIVACY E-MAIL]", func(_, _ *caja, l, _ *string) { *l = "Write to [PRIVACY E-MAIL]." }},
+		"página vieja":        {"web/dist", func(_, _ *caja, _, p *string) { *p = `"Titular: [EMPRESA]"` }},
+	} {
+		v, r, legal, pagina := bien()
+		x.cambiar(&v, &r, &legal, &pagina)
+		if s, err := probar("1.2.3", v, r, legal, pagina); err == nil || !strings.Contains(s, x.dice) {
+			t.Errorf("%s: debía negarse por «%s»: %v %s", caso, x.dice, err, s)
+		}
+	}
+	// La red de la prueba cerrada no va dentro de ningún programa, tampoco de una candidata.
+	v, _, legal, pagina = bien()
+	if s, err := probar("1.2.3-rc1", v, red("ensayo-cerrado"), legal, pagina); err == nil {
+		t.Errorf("una candidata con la red cerrada: %s", s)
+	}
+}
+
+// La página solo ofrece versiones terminadas: ni candidatas ni las copias del modelo.
+func TestLaPaginaSoloOfreceVersionesTerminadas(t *testing.T) {
+	programa(t, "jq")
+	b, err := os.ReadFile("../.github/workflows/paginas.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`--jq '([^']+)'`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("no encuentro el filtro en paginas.yml")
+	}
+	for lista, espera := range map[string]string{
+		`[{"tagName":"modelo-0123","isPrerelease":false},{"tagName":"v0.2.0-rc1","isPrerelease":true},{"tagName":"v0.1.0","isPrerelease":false},{"tagName":"v0.0.9","isPrerelease":false}]`: "v0.1.0",
+		`[{"tagName":"v0.1.0-rc1","isPrerelease":false},{"tagName":"modelo-0123","isPrerelease":false}]`:                                                                                    "",
+		`[{"tagName":"v0.3.0","isPrerelease":true},{"tagName":"v0.2.0","isPrerelease":false}]`:                                                                                              "v0.2.0",
+		`[]`: "",
+	} {
+		s, err := lanzar(".", nil, "sh", "-c", `printf %s "$1" | jq -r "$2"`, "sh", lista, string(m[1]))
+		if err != nil || strings.TrimSpace(s) != espera {
+			t.Errorf("de %s sale %q y debía salir %q (%v)", lista, s, espera, err)
+		}
+	}
+	if b, err = os.ReadFile("../.github/workflows/publicar.yml"); err != nil {
+		t.Fatal(err)
+	}
+	if i := strings.Index(string(b), "\n  pagina:\n"); i < 0 || !strings.Contains(string(b[i:]), "if: ${{ !contains(github.ref_name, '-') }}") {
+		t.Error("una candidata no debe cambiar la página")
+	}
+}

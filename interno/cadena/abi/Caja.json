@@ -1,0 +1,21 @@
+[
+  {"type":"constructor","inputs":[{"name":"liquidador","type":"address","internalType":"address"}],"stateMutability":"nonpayable"},
+  {"type":"function","name":"LIQUIDADOR","inputs":[],"outputs":[{"name":"","type":"address","internalType":"address"}],"stateMutability":"view"},
+  {"type":"function","name":"abrirEpoca","inputs":[{"name":"e","type":"uint32","internalType":"uint32"},{"name":"raiz","type":"bytes32","internalType":"bytes32"},{"name":"nuevas","type":"uint256","internalType":"uint256"},{"name":"uso","type":"uint256","internalType":"uint256"}],"outputs":[],"stateMutability":"nonpayable"},
+  {"type":"function","name":"cobrada","inputs":[{"name":"epoca","type":"uint32","internalType":"uint32"},{"name":"cuenta","type":"address","internalType":"address"}],"outputs":[{"name":"","type":"bool","internalType":"bool"}],"stateMutability":"view"},
+  {"type":"function","name":"cobrar","inputs":[{"name":"c","type":"tuple[]","internalType":"struct Caja.Cobro[]","components":[{"name":"epoca","type":"uint32","internalType":"uint32"},{"name":"cuenta","type":"address","internalType":"address"},{"name":"nuevas","type":"uint256","internalType":"uint256"},{"name":"uso","type":"uint256","internalType":"uint256"},{"name":"prueba","type":"bytes32[]","internalType":"bytes32[]"}]}],"outputs":[],"stateMutability":"nonpayable"},
+  {"type":"function","name":"comprometido","inputs":[],"outputs":[{"name":"","type":"uint256","internalType":"uint256"}],"stateMutability":"view"},
+  {"type":"function","name":"disponible","inputs":[],"outputs":[{"name":"","type":"uint256","internalType":"uint256"}],"stateMutability":"view"},
+  {"type":"function","name":"epocas","inputs":[{"name":"epoca","type":"uint32","internalType":"uint32"}],"outputs":[{"name":"raiz","type":"bytes32","internalType":"bytes32"},{"name":"resto","type":"uint256","internalType":"uint256"}],"stateMutability":"view"},
+  {"type":"function","name":"ganado","inputs":[{"name":"cuenta","type":"address","internalType":"address"}],"outputs":[{"name":"","type":"uint256","internalType":"uint256"}],"stateMutability":"view"},
+  {"type":"function","name":"merito","inputs":[{"name":"cuenta","type":"address","internalType":"address"}],"outputs":[{"name":"","type":"uint256","internalType":"uint256"}],"stateMutability":"view"},
+  {"type":"function","name":"quemaDe","inputs":[{"name":"e","type":"uint32","internalType":"uint32"},{"name":"uso","type":"uint256","internalType":"uint256"}],"outputs":[{"name":"","type":"uint256","internalType":"uint256"}],"stateMutability":"view"},
+  {"type":"function","name":"semanas","inputs":[{"name":"cuenta","type":"address","internalType":"address"}],"outputs":[{"name":"","type":"uint32","internalType":"uint32"}],"stateMutability":"view"},
+  {"type":"event","name":"Cobrado","inputs":[{"name":"epoca","type":"uint32","indexed":true,"internalType":"uint32"},{"name":"cuenta","type":"address","indexed":true,"internalType":"address"},{"name":"nuevas","type":"uint256","indexed":false,"internalType":"uint256"},{"name":"uso","type":"uint256","indexed":false,"internalType":"uint256"}],"anonymous":false},
+  {"type":"event","name":"EpocaAbierta","inputs":[{"name":"epoca","type":"uint32","indexed":true,"internalType":"uint32"},{"name":"raiz","type":"bytes32","indexed":false,"internalType":"bytes32"},{"name":"nuevas","type":"uint256","indexed":false,"internalType":"uint256"},{"name":"uso","type":"uint256","indexed":false,"internalType":"uint256"},{"name":"quemado","type":"uint256","indexed":false,"internalType":"uint256"}],"anonymous":false},
+  {"type":"error","name":"EpocaRepetida","inputs":[]},
+  {"type":"error","name":"FondosInsuficientes","inputs":[]},
+  {"type":"error","name":"NoAutorizado","inputs":[]},
+  {"type":"error","name":"PruebaInvalida","inputs":[{"name":"posicion","type":"uint256","internalType":"uint256"}]},
+  {"type":"error","name":"RaizVacia","inputs":[]}
+]

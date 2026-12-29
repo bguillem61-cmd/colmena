@@ -1,0 +1,4 @@
+{
+  "nota": "Solo hace falta si la página no la sirve una puerta ni lleva la red dentro (fijar-red.mjs). puertas: direcciones https a las que preguntar.",
+  "puertas": []
+}

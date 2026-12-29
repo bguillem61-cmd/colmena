@@ -1,0 +1,9 @@
+{
+  "name": "contratos",
+  "private": true,
+  "description": "Unica dependencia de los contratos, con la version exacta",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@openzeppelin/contracts": "5.6.1"
+  }
+}

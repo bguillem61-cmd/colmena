@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Compara los dos calculadores con épocas inventadas llenas de casos raros. Deben dar el mismo texto.
+
+  diferencial.py [cuántas] [primera semilla]
+"""
+import json, pathlib, subprocess, sys
+
+RAIZ = pathlib.Path(__file__).resolve().parent.parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(RAIZ / "pruebas"))
+import contable2 as c2  # noqa: E402
+
+
+try:  # solo para ir más rápido: el segundo calculador no necesita nada de esto
+    import coincurve
+    from Crypto.Hash import keccak as _k
+
+    lento = c2.quien
+    c2.keccak = lambda b: _k.new(digest_bits=256, data=bytes(b)).digest()
+
+    def quien(texto, firma):
+        b = bytes.fromhex(firma[2:])
+        m = texto.encode()
+        h = c2.keccak(b"\x19Ethereum Signed Message:\n" + str(len(m)).encode() + m)
+        r = coincurve.PublicKey.from_signature_and_message(b[:64] + bytes([b[64] - 27]), h, hasher=None).format(compressed=False)
+        return "0x" + c2.keccak(r[1:])[12:].hex()
+
+    c2.quien = quien
+except ImportError:
+    pass
+
+
+def main():
+    n, base = int(sys.argv[1]) if len(sys.argv) > 1 else 200, int(sys.argv[2]) if len(sys.argv) > 2 else 1
+    p = subprocess.Popen(["go", "run", "./pruebas/diferencial", str(n), str(base)], cwd=RAIZ, stdout=subprocess.PIPE)
+    mal, con, filas, repasos, ceros, usos, pagan, cambian, ajenos, historias, estados = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {}
+    for l in p.stdout:
+        k = json.loads(l)
+        cu = c2.Cuentas(k["red"], k["manifiesto"], k["campana"], k["banco"], lambda ro, a=k["azar"]: bytes.fromhex(a[str(ro)]), [(o["t"], o["s"], o["acuses"]) for o in k["objetos"]],
+                        [(x["silla"], x["desde"], x["quien"]) for x in k["sillas"]])
+        cambian += len(k["sillas"]) - 9
+        ajenos += k["no_valen"]
+        r = cu.informe(k["epoca"], int(k["presupuesto"]), k["u_anterior"], *({c: int(v) for c, v in k[x].items()} for x in ("cargado", "gastado")), k["historia"])
+        historias += bool(k["historia"]["puntos"])
+        for x, v in cu.cuantos.items():
+            estados[x] = estados.get(x, 0) + v
+        t = k["resumen"].splitlines()
+        filas += sum(x[:2] == "r " for x in t)
+        ceros += sum(x[:2] == "r " and x.endswith(" 0") for x in t)
+        repasos += sum(x[0] == "d" for x in t)
+        con += not k["motivo"]
+        usos += " uso=0 " not in t[0]
+        pagan += sum(x[0] == "c" for x in t)
+        if r["texto"] != k["resumen"] or r["raiz"] != k["raiz"]:
+            mal += 1
+            if mal <= 3:
+                print("DISTINTO", k["semilla"])
+                for a, b in zip(k["resumen"].splitlines() + ["-"] * 9, r["texto"].splitlines() + ["-"] * 9):
+                    if a != b:
+                        print("  programa :", a, "\n  segundo  :", b, *(f"\n             para el segundo, {x[:8]}… está {cu.estados[x]}" for x in {*a.split()[1:2], *b.split()[1:2]} if x in cu.estados))
+                        break
+    if p.wait():
+        sys.exit("el generador ha fallado")
+    print(f"{n - mal} de {n} épocas idénticas. Con pago: {con}. Recibos: {filas} ({ceros} valen 0): {c2.contar(estados)}. "
+          f"Épocas con repasadores: {historias}. Repasos pagados: {repasos}. Con gasto: {usos}. Cuentas que pagan: {pagan}. "
+          f"Puestos que cambian de manos: {cambian}. Acuses de quien no lo ocupaba a esa hora: {ajenos}.")
+    sys.exit(1 if mal else 0)
+
+
+main()

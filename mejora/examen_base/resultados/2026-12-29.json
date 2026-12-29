@@ -1,0 +1,666 @@
+{
+ "bloques": {
+  "conocimiento": 300,
+  "instrucciones": 115,
+  "intenciones": 100,
+  "problemas": 100
+ },
+ "decision": {
+  "ministral-3-3b": {
+   "cambiar": false,
+   "condiciones": {
+    "cada acierto cuesta como mucho un 15 % más": false,
+    "gana 3 puntos o más": false,
+    "ningún bloque puede perder más de 3 puntos": false,
+    "no es suerte (p de una cola < 0,01)": false,
+    "usa como mucho un 15 % más de memoria": false
+   },
+   "coste_relativo": 2.8006575264159785,
+   "peor_por_bloque": {
+    "conocimiento": -0.04666666666666667,
+    "instrucciones": -0.25217391304347825,
+    "intenciones": -0.06,
+    "problemas": -0.03
+   }
+  },
+  "qwen3.5-4b": {
+   "cambiar": false,
+   "condiciones": {
+    "cada acierto cuesta como mucho un 15 % más": false,
+    "gana 3 puntos o más": true,
+    "ningún bloque puede perder más de 3 puntos": true,
+    "no es suerte (p de una cola < 0,01)": true,
+    "usa como mucho un 15 % más de memoria": true
+   },
+   "coste_relativo": 1.2533852621019634,
+   "peor_por_bloque": {
+    "conocimiento": 0.10333333333333333,
+    "instrucciones": -0.008695652173913044,
+    "intenciones": -0.03,
+    "problemas": 0.02
+   }
+  }
+ },
+ "mismo_procesador": {
+  "AMD EPYC 7763 64-Core Processor": {
+   "gemma-4-e2b": {
+    "escribe": 9.44477999739843,
+    "lee": 65.20949158191489,
+    "segundos_por_acierto": 27.58860718109695
+   },
+   "qwen3.5-4b": {
+    "escribe": 5.513384894008163,
+    "lee": 12.953250011373903,
+    "segundos_por_acierto": 35.124693826452834
+   }
+  },
+  "AMD EPYC 9V74 80-Core Processor": {
+   "ministral-3-3b": {
+    "escribe": 7.672129160583902,
+    "lee": 25.36366887126678,
+    "segundos_por_acierto": 73.48984333531772
+   },
+   "qwen3.5-4b": {
+    "escribe": 6.870711628433193,
+    "lee": 21.785868668884678,
+    "segundos_por_acierto": 25.514429031892465
+   }
+  },
+  "INTEL(R) XEON(R) PLATINUM 8573C": {
+   "gemma-4-e2b": {
+    "escribe": 7.791219337372267,
+    "lee": 89.69665860697995,
+    "segundos_por_acierto": 32.032098708489606
+   },
+   "ministral-3-3b": {
+    "escribe": 3.9566438502702947,
+    "lee": 40.87945676326219,
+    "segundos_por_acierto": 89.71093833483096
+   },
+   "qwen3.5-4b": {
+    "escribe": 3.9470529583051968,
+    "lee": 19.81218956172532,
+    "segundos_por_acierto": 39.515154156495484
+   }
+  }
+ },
+ "modelos": {
+  "gemma-4-e2b": {
+   "aciertos": 402,
+   "carga": [
+    0.9,
+    3.8,
+    3.9,
+    3.8,
+    3.4
+   ],
+   "compuesta": 0.7057544757033248,
+   "cortadas": {
+    "instrucciones": [
+     19,
+     13
+    ],
+    "problemas": [
+     12,
+     2
+    ]
+   },
+   "estricta": 328,
+   "fichas_por_acierto": 233.08955223880596,
+   "fichas_por_segundo": 8.892636211363795,
+   "julios_por_acierto_estimados": 113.69965995024876,
+   "lectura_por_segundo": 70.21639960043639,
+   "memoria_maxima": 4161777664,
+   "modelo_sha256": "419db9a6bf3bc15d770c85ccf9216827aa88c64fe8f3d72fbe5674f48efe2dc8",
+   "por_bloque": {
+    "conocimiento": {
+     "aciertos": 156,
+     "de": 300,
+     "intervalo": [
+      0.4635710815722857,
+      0.5759231995708551
+     ]
+    },
+    "instrucciones": {
+     "aciertos": 91,
+     "de": 115,
+     "intervalo": [
+      0.7082217094264598,
+      0.8555546076155796
+     ]
+    },
+    "intenciones": {
+     "aciertos": 81,
+     "de": 100,
+     "intervalo": [
+      0.7222115454423077,
+      0.8748524853209148
+     ]
+    },
+    "problemas": {
+     "aciertos": 74,
+     "de": 100,
+     "intervalo": [
+      0.6462901047218015,
+      0.8159530158690804
+     ]
+    }
+   },
+   "procesadores": [
+    "AMD EPYC 7763 64-Core Processor",
+    "INTEL(R) XEON(R) PLATINUM 8573C"
+   ],
+   "segundos_cpu_por_acierto": 55.598855721393036,
+   "segundos_por_acierto": 28.801616915422887
+  },
+  "ministral-3-3b": {
+   "aciertos": 395,
+   "carga": [
+    1.9,
+    3.8,
+    2.8,
+    2.5,
+    2.5
+   ],
+   "compuesta": 0.6667860187553282,
+   "cortadas": {
+    "instrucciones": [
+     51,
+     33
+    ],
+    "problemas": [
+     8,
+     1
+    ]
+   },
+   "estricta": 315,
+   "fichas_por_acierto": 256.673417721519,
+   "fichas_por_segundo": 5.749276681496508,
+   "julios_por_acierto_estimados": 282.6830939240506,
+   "lectura_por_segundo": 38.26183445640878,
+   "memoria_maxima": 4934815744,
+   "modelo_sha256": "fd46fc371ff0509bfa8657ac956b7de8534d7d9baaa4947975c0648c3aa397f4",
+   "por_bloque": {
+    "conocimiento": {
+     "aciertos": 160,
+     "de": 300,
+     "intervalo": [
+      0.4768149071419254,
+      0.5890088947633094
+     ]
+    },
+    "instrucciones": {
+     "aciertos": 73,
+     "de": 115,
+     "intervalo": [
+      0.5437493055999443,
+      0.7171024231807008
+     ]
+    },
+    "intenciones": {
+     "aciertos": 82,
+     "de": 100,
+     "intervalo": [
+      0.7333264153744679,
+      0.8829977454133746
+     ]
+    },
+    "problemas": {
+     "aciertos": 80,
+     "de": 100,
+     "intervalo": [
+      0.7111708336357507,
+      0.8666330671028517
+     ]
+    }
+   },
+   "procesadores": [
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "INTEL(R) XEON(R) PLATINUM 8573C",
+    "Intel(R) Xeon(R) 6975P-C"
+   ],
+   "segundos_cpu_por_acierto": 138.2313417721519,
+   "segundos_por_acierto": 71.0113417721519
+  },
+  "qwen3.5-4b": {
+   "aciertos": 471,
+   "carga": [
+    2.4,
+    3.5,
+    2.6,
+    2.4,
+    3.2
+   ],
+   "compuesta": 0.7982182438192669,
+   "cortadas": {
+    "instrucciones": [
+     6,
+     4
+    ],
+    "problemas": [
+     3,
+     0
+    ]
+   },
+   "estricta": 387,
+   "fichas_por_acierto": 122.80679405520169,
+   "fichas_por_segundo": 4.764550832806357,
+   "julios_por_acierto_estimados": 138.88076942675158,
+   "lectura_por_segundo": 17.808140455347793,
+   "memoria_maxima": 4499693568,
+   "modelo_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+   "por_bloque": {
+    "conocimiento": {
+     "aciertos": 205,
+     "de": 300,
+     "intervalo": [
+      0.6286592607920752,
+      0.7333716496867168
+     ]
+    },
+    "instrucciones": {
+     "aciertos": 98,
+     "de": 115,
+     "intervalo": [
+      0.7759705077099688,
+      0.9056098158781682
+     ]
+    },
+    "intenciones": {
+     "aciertos": 84,
+     "de": 100,
+     "intervalo": [
+      0.7557973053553682,
+      0.8990471154817143
+     ]
+    },
+    "problemas": {
+     "aciertos": 84,
+     "de": 100,
+     "intervalo": [
+      0.7557973053553682,
+      0.8990471154817143
+     ]
+    }
+   },
+   "procesadores": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "INTEL(R) XEON(R) PLATINUM 8573C"
+   ],
+   "segundos_cpu_por_acierto": 67.9123566878981,
+   "segundos_por_acierto": 34.94649681528662
+  }
+ },
+ "parejas": [
+  {
+   "a": "gemma-4-e2b",
+   "b": "qwen3.5-4b",
+   "diferencia_compuesta": 0.09246376811594202,
+   "intervalo": [
+    0.0560613810741688,
+    0.12943734015345268
+   ],
+   "p": 6.635322356886861e-09,
+   "p_holm": 1.476541158892945e-08,
+   "por_bloque": {
+    "conocimiento": [
+     0.16333333333333333,
+     0.10333333333333333,
+     0.22333333333333333
+    ],
+    "instrucciones": [
+     0.060869565217391314,
+     -0.008695652173913044,
+     0.1391304347826087
+    ],
+    "intenciones": [
+     0.03,
+     -0.03,
+     0.09
+    ],
+    "problemas": [
+     0.1,
+     0.02,
+     0.19
+    ]
+   },
+   "solo_a": 37,
+   "solo_b": 106
+  },
+  {
+   "a": "gemma-4-e2b",
+   "b": "ministral-3-3b",
+   "diferencia_compuesta": -0.03896845694799659,
+   "intervalo": [
+    -0.0815686274509804,
+    0.007016197783461208
+   ],
+   "p": 0.6405622342031336,
+   "p_holm": 0.6405622342031336,
+   "por_bloque": {
+    "conocimiento": [
+     0.013333333333333334,
+     -0.04666666666666667,
+     0.07333333333333333
+    ],
+    "instrucciones": [
+     -0.15652173913043477,
+     -0.25217391304347825,
+     -0.06086956521739131
+    ],
+    "intenciones": [
+     0.01,
+     -0.06,
+     0.08
+    ],
+    "problemas": [
+     0.06,
+     -0.03,
+     0.16
+    ]
+   },
+   "solo_a": 86,
+   "solo_b": 79
+  },
+  {
+   "a": "qwen3.5-4b",
+   "b": "ministral-3-3b",
+   "diferencia_compuesta": -0.13143222506393862,
+   "intervalo": [
+    -0.17388746803069055,
+    -0.08839727195225916
+   ],
+   "p": 4.921803862976483e-09,
+   "p_holm": 1.476541158892945e-08,
+   "por_bloque": {
+    "conocimiento": [
+     -0.15,
+     -0.21333333333333335,
+     -0.09
+    ],
+    "instrucciones": [
+     -0.21739130434782608,
+     -0.3130434782608696,
+     -0.12173913043478261
+    ],
+    "intenciones": [
+     -0.02,
+     -0.1,
+     0.06
+    ],
+    "problemas": [
+     -0.04,
+     -0.13,
+     0.05
+    ]
+   },
+   "solo_a": 123,
+   "solo_b": 47
+  }
+ ],
+ "preguntas": 615,
+ "provisional": "Una sola pasada por modelo y nadie de fuera la ha repetido.",
+ "si_cortadas_fallan": {
+  "decision": {
+   "ministral-3-3b": {
+    "cambiar": false,
+    "condiciones": {
+     "cada acierto cuesta como mucho un 15 % más": false,
+     "gana 3 puntos o más": false,
+     "ningún bloque puede perder más de 3 puntos": false,
+     "no es suerte (p de una cola < 0,01)": false,
+     "usa como mucho un 15 % más de memoria": false
+    },
+    "coste_relativo": 2.950086911533597,
+    "peor_por_bloque": {
+     "conocimiento": -0.04666666666666667,
+     "instrucciones": -0.43478260869565216,
+     "intenciones": -0.06,
+     "problemas": -0.03
+    }
+   },
+   "qwen3.5-4b": {
+    "cambiar": false,
+    "condiciones": {
+     "cada acierto cuesta como mucho un 15 % más": false,
+     "gana 3 puntos o más": true,
+     "ningún bloque puede perder más de 3 puntos": true,
+     "no es suerte (p de una cola < 0,01)": true,
+     "usa como mucho un 15 % más de memoria": true
+    },
+    "coste_relativo": 1.2169522058879032,
+    "peor_por_bloque": {
+     "conocimiento": 0.10333333333333333,
+     "instrucciones": 0.05217391304347826,
+     "intenciones": -0.03,
+     "problemas": 0.04
+    }
+   }
+  },
+  "modelos": {
+   "gemma-4-e2b": {
+    "aciertos": 387,
+    "compuesta": 0.6623273657289002,
+    "por_bloque": {
+     "conocimiento": {
+      "aciertos": 156,
+      "de": 300,
+      "intervalo": [
+       0.4635710815722857,
+       0.5759231995708551
+      ]
+     },
+     "instrucciones": {
+      "aciertos": 78,
+      "de": 115,
+      "intervalo": [
+       0.588313836826586,
+       0.7566836109155574
+      ]
+     },
+     "intenciones": {
+      "aciertos": 81,
+      "de": 100,
+      "intervalo": [
+       0.7222115454423077,
+       0.8748524853209148
+      ]
+     },
+     "problemas": {
+      "aciertos": 72,
+      "de": 100,
+      "intervalo": [
+       0.6251197121124493,
+       0.7986031484291923
+      ]
+     }
+    }
+   },
+   "ministral-3-3b": {
+    "aciertos": 361,
+    "compuesta": 0.5637425404944586,
+    "por_bloque": {
+     "conocimiento": {
+      "aciertos": 160,
+      "de": 300,
+      "intervalo": [
+       0.4768149071419254,
+       0.5890088947633094
+      ]
+     },
+     "instrucciones": {
+      "aciertos": 40,
+      "de": 115,
+      "intervalo": [
+       0.2669736410634272,
+       0.4385163425713285
+      ]
+     },
+     "intenciones": {
+      "aciertos": 82,
+      "de": 100,
+      "intervalo": [
+       0.7333264153744679,
+       0.8829977454133746
+      ]
+     },
+     "problemas": {
+      "aciertos": 79,
+      "de": 100,
+      "intervalo": [
+       0.7002003108844285,
+       0.8583434598295537
+      ]
+     }
+    }
+   },
+   "qwen3.5-4b": {
+    "aciertos": 467,
+    "compuesta": 0.7859420289855074,
+    "por_bloque": {
+     "conocimiento": {
+      "aciertos": 205,
+      "de": 300,
+      "intervalo": [
+       0.6286592607920752,
+       0.7333716496867168
+      ]
+     },
+     "instrucciones": {
+      "aciertos": 94,
+      "de": 115,
+      "intervalo": [
+       0.7369174883688351,
+       0.8773462600501033
+      ]
+     },
+     "intenciones": {
+      "aciertos": 84,
+      "de": 100,
+      "intervalo": [
+       0.7557973053553682,
+       0.8990471154817143
+      ]
+     },
+     "problemas": {
+      "aciertos": 84,
+      "de": 100,
+      "intervalo": [
+       0.7557973053553682,
+       0.8990471154817143
+      ]
+     }
+    }
+   }
+  },
+  "parejas": [
+   {
+    "a": "gemma-4-e2b",
+    "b": "qwen3.5-4b",
+    "diferencia_compuesta": 0.12361466325660699,
+    "intervalo": [
+     0.08402387041773232,
+     0.1651662404092072
+    ],
+    "p": 5.2218359404348235e-11,
+    "p_holm": 1.0443671880869647e-10,
+    "por_bloque": {
+     "conocimiento": [
+      0.16333333333333333,
+      0.10333333333333333,
+      0.22333333333333333
+     ],
+     "instrucciones": [
+      0.1391304347826087,
+      0.05217391304347826,
+      0.22608695652173913
+     ],
+     "intenciones": [
+      0.03,
+      -0.03,
+      0.09
+     ],
+     "problemas": [
+      0.12,
+      0.04,
+      0.21
+     ]
+    },
+    "solo_a": 36,
+    "solo_b": 116
+   },
+   {
+    "a": "gemma-4-e2b",
+    "b": "ministral-3-3b",
+    "diferencia_compuesta": -0.0985848252344416,
+    "intervalo": [
+     -0.14521739130434785,
+     -0.04921568627450981
+    ],
+    "p": 0.06356796412214216,
+    "p_holm": 0.06356796412214216,
+    "por_bloque": {
+     "conocimiento": [
+      0.013333333333333334,
+      -0.04666666666666667,
+      0.07333333333333333
+     ],
+     "instrucciones": [
+      -0.3304347826086957,
+      -0.43478260869565216,
+      -0.21739130434782608
+     ],
+     "intenciones": [
+      0.01,
+      -0.06,
+      0.08
+     ],
+     "problemas": [
+      0.07,
+      -0.03,
+      0.17
+     ]
+    },
+    "solo_a": 104,
+    "solo_b": 78
+   },
+   {
+    "a": "qwen3.5-4b",
+    "b": "ministral-3-3b",
+    "diferencia_compuesta": -0.2221994884910486,
+    "intervalo": [
+     -0.2668883205456096,
+     -0.17504688832054563
+    ],
+    "p": 1.9451583979632798e-14,
+    "p_holm": 5.83547519388984e-14,
+    "por_bloque": {
+     "conocimiento": [
+      -0.15,
+      -0.21333333333333335,
+      -0.09
+     ],
+     "instrucciones": [
+      -0.46956521739130436,
+      -0.5739130434782609,
+      -0.3652173913043478
+     ],
+     "intenciones": [
+      -0.02,
+      -0.1,
+      0.06
+     ],
+     "problemas": [
+      -0.05,
+      -0.14,
+      0.04
+     ]
+    },
+    "solo_a": 152,
+    "solo_b": 46
+   }
+  ]
+ }
+}

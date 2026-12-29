@@ -1,0 +1,72 @@
+# Pruebas largas en ordenadores limpios de GitHub. Nunca gana monedas ni toca la red de verdad.
+name: laboratorio
+on:
+  push:
+    branches: ["laboratorio*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prueba:
+    strategy:
+      fail-fast: false
+      matrix:
+        que: [contratos, cuentas, recorrido, recorrido-real, recorrido-copia, servidor]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Herramientas
+        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido')
+        run: |
+          curl -fsSL -o f.tgz https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz
+          echo "efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99  f.tgz" | sha256sum -c
+          mkdir -p "$HOME/f" && tar -xzf f.tgz -C "$HOME/f"
+          echo "$HOME/f" >> "$GITHUB_PATH"
+      - name: Contratos
+        if: matrix.que == 'contratos'
+        working-directory: contratos
+        env:
+          FOUNDRY_INVARIANT_RUNS: 3000
+          FOUNDRY_FUZZ_RUNS: 20000
+        run: |
+          npm ci --ignore-scripts
+          forge test
+      - name: Dos calculadores
+        if: matrix.que == 'cuentas'
+        run: |
+          python3 -m pip install --user --break-system-packages coincurve pycryptodome
+          python3 pruebas/diferencial.py 6000 100000
+      - name: Recorrido completo
+        if: matrix.que == 'recorrido'
+        env:
+          ANVIL: anvil
+        run: ./pruebas/humo.sh --conservar --dir "$RUNNER_TEMP/recorrido"
+      - name: Recorrido con una IA de verdad (pequeña) y el azar público
+        if: matrix.que == 'recorrido-real'
+        env:
+          ANVIL: anvil
+        run: >
+          ./pruebas/humo.sh --conservar --dir "$RUNNER_TEMP/recorrido" --reloj ensayo-cerrado
+          --modelo spec/manifiestos/prueba-qwen3-0.6b.json --nodos 2 --huecos 1 --intentos 1 --fichas 24
+      - name: Perder dos servidores antes del primer pago y recuperar sus llaves
+        if: matrix.que == 'recorrido-copia'
+        env:
+          ANVIL: anvil
+        run: |
+          python3 pruebas/copia_llaves.py --conservar --dir "$RUNNER_TEMP/recorrido"
+          python3 pruebas/copia_llaves.py --pierden ab
+      - name: Un servidor de verdad, encendido y actualizado con órdenes firmadas
+        if: matrix.que == 'servidor'
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/red" ./cmd/red
+          sudo DESECHABLE=si pruebas/servidor_real.sh "$RUNNER_TEMP/red"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.que }}
+          path: ${{ runner.temp }}/recorrido/*.log
+          if-no-files-found: ignore

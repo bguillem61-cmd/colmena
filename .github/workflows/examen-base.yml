@@ -1,0 +1,42 @@
+# Examen de modelos base repartido entre ordenadores de GitHub. Solo prueba el modelo que publica este repositorio:
+# aquí no se generan datos, no se entrena y no se ganan monedas. Mismo contenido que mejora/examen_base/flujo.yml.ejemplo.
+name: examen-base
+on:
+  push:
+    branches: [examen]
+  workflow_dispatch:
+    inputs:
+      tamano: {description: "muestra, rapido o JSON con preguntas por bloque", default: rapido}
+permissions:
+  contents: read
+concurrency: {group: examen-base, cancel-in-progress: true}
+jobs:
+  examinar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        modelo: [gemma-4-e2b, ministral-3-3b, qwen3.5-4b]
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Examinar
+        env: {TAMANO: "${{ inputs.tamano || 'rapido' }}", MODELO: "${{ matrix.modelo }}", PARTE: "${{ matrix.parte }}"}
+        run: bash mejora/examen_base/maquina.sh "$MODELO" "$PARTE/4" "$TAMANO" "$RUNNER_TEMP/r/$MODELO-$PARTE.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: {name: "r-${{ matrix.modelo }}-${{ matrix.parte }}", path: "${{ runner.temp }}/r/*.jsonl", retention-days: 30}
+  comparar:
+    needs: examinar
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {pattern: "r-*", merge-multiple: true, path: r}
+      - run: cd mejora && python3 -m examen_base.comparar ../r/*.jsonl --informe ../informe.md --json ../informe.json && cat ../informe.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: informe, path: "informe.*"}

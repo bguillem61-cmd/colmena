@@ -1,0 +1,687 @@
+#!/usr/bin/env python3
+"""Casos pequeños escritos a mano a partir de spec/PROTOCOLO.md (secciones 4 y 5) y spec/MOTOR.md (sección 6).
+
+  prueba_contable2.py            (solo la biblioteca de Python, unos segundos)
+"""
+import base64, contextlib, hashlib, http.server, io, json, os, pathlib, sys, tempfile, threading, unittest
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import contable2 as c2  # noqa: E402
+
+U = {"r_bien": 50, "r_mal": 200, "min_w": 10000, "salto_d": 1000, "castigos": False}
+LIQ = "0x" + "11" * 20
+
+
+def dirn(k): return "0x%040x" % k
+def idn(k): return "%064x" % k
+
+
+class Epoca:
+    """Una época inventada de 23 turnos (del 100 al 123), con los objetos ya abiertos: aquí no se prueban las firmas."""
+
+    def __init__(s, historia=None, ref=None, empresa=(), arbitros=(0xa1,), intentos=2, minimo=1, tipo="intentos"):
+        red = {"contratos": {"liquidador": LIQ, "genesis": c2.instante(1000), "fin": 0}, "puestos": [{"dir": dirn(0x9000 + i)} for i in range(9)],
+               "perfil": {"rondas_turno": 10, "dia": 100, "meta_fichas": 1, "min_nodos_pago": minimo}, "manifiesto": "ab", "campana": "cd",
+               "cuentas_empresa": [dirn(x) for x in empresa], "arbitros": [dirn(x) for x in arbitros]}
+        s.c = c2.Cuentas(red, {"muestreo": {"t_mil": 1000}, "umbrales": U}, {"tipo": tipo, "intentos": intentos, "max_fichas": 100}, ["ej"],
+                         lambda r: c2.res(b"azar", c2.u64(r)), [])
+        s.h, s.k = {"ref": ref, "puntos": {dirn(c): p for c, p in (historia or {}).items()}}, 5000
+
+    def alta(s, nodo, cuenta, desde=0, huecos=8):
+        s.k += 1
+        s.c.altas.setdefault(dirn(nodo), []).append((desde, idn(s.k), {"cuenta": dirn(cuenta), "desde": desde, "huecos": huecos}))
+        return s
+
+    def recibo(s, k, nodo, turno, *tareas, **cambios):
+        """tareas: una lista de (fichas, evidencia en milésimas) por hueco."""
+        c = {"turno": turno, "manifiesto": "ab", "campana": "cd", **cambios,
+             "tareas": [{"j": j, "e": "ej", "r": [{"f": [7] * n, "x": "largo" if n == 100 else "eog", "w": w} for n, w in x]} for j, x in enumerate(tareas)]}
+        s.c._recibo(idn(k), dirn(nodo), c)
+        return s
+
+    def toca(s, k):
+        """Intento que se repasa de un recibo y sus fichas y evidencia."""
+        c = s.c.recibos[idn(k)][1]
+        l = [(x["j"], a, len(r["f"]), r["w"]) for x in c["tareas"] for a, r in enumerate(x["r"])]
+        return l[c2.que(s.c.az((c["turno"] + 1) * 10 + 2), idn(k), [c2.puntos(n, w) for *_, n, w in l])]
+
+    def tres(s, k):
+        """Nodos que pueden repasar un recibo, en orden."""
+        nodo, c = s.c.recibos[idn(k)]
+        t = c["turno"]
+        return [int(n, 16) for n, _ in c2.elegidos(s.c.az((t + 1) * 10 + 2), idn(k), s.c.alta(nodo, t)["cuenta"], c2.acumular(s.h["puntos"]), lambda x: s.c.nodos(t + 1).get(x, []))]
+
+    def repaso(s, autor, k, dice, arbitro=False, id=None, ja=None, lp=100, entera=None, tramos=None, texto=None, fichas=None, turno=None):
+        """Un repaso del intento que toca (o de ja) que sale bien, duda o mal por sus números. Si no se dice otra cosa, por
+        tramos mide lo declarado y en la respuesta entera el doble, que es lo normal en un texto libre."""
+        c = s.c.recibos[idn(k)][1]
+        j, a, n, w = s.toca(k)
+        if ja:
+            j, a = ja
+            n, w = len(c["tareas"][j]["r"][a]["f"]), c["tareas"][j]["r"][a]["w"]
+        n = n if fichas is None else fichas
+        s.k += 1
+        r = {"n": n, "suma_m": 0, "suma_w": 2 * w if entera is None else entera, "suma_e": w if tramos is None else tramos, "max_d": {"bien": 0, "duda": 1001, "mal": 8001}[dice], "marca": "",
+             "lp": base64.urlsafe_b64encode(bytes([lp] * n)).decode().rstrip("=")}
+        d = {"turno": turno or c["turno"], "recibo": idn(k), "j": j, "a": a, "revision": r, "veredicto": texto or dice}
+        if arbitro:
+            s.c._arbitraje(idn(id or s.k), dirn(autor), d)
+        else:
+            s.c._dictamen(idn(id or s.k), dirn(autor), d)
+        return s
+
+    def cuentas(s, presupuesto=10**9):
+        r = s.c.informe(0, presupuesto, 0, historia=s.h)
+        s.texto = r["texto"].splitlines()
+        s.r = {int(x.split()[1], 16): int(x.split()[5]) for x in s.texto if x[0] == "r" and x[1] == " "}
+        s.d = {}
+        for x in s.texto:
+            if x[0] == "d":
+                s.d.setdefault(int(x.split()[2], 16), []).append(int(x.split()[5]))
+        return s
+
+
+# Seis personas con historia: 21 a 26, cada una con el nodo 1021 a 1026. Quien trabaja es la cuenta 1 con el nodo 101.
+def con_historia(**k):
+    e = Epoca({c: 1000 for c in range(21, 27)}, 3, **k).alta(101, 1)
+    for c in range(21, 27):
+        e.alta(1000 + c, c)
+    return e
+
+
+class Reglas(unittest.TestCase):
+    def test_puntos(s):
+        """Los primeros 6000 de evidencia no se pagan; después, un punto por cada 125 y nunca más de uno por ficha."""
+        for n, w, p in ((50, 0, 0), (50, 5999, 0), (50, 6000, 0), (50, 6001, 0), (50, 6124, 0), (50, 6125, 1), (97, 12249, 49), (97, 12250, 50), (512, 64125, 465),
+                        (50, 12249, 49), (50, 12250, 50), (50, 99999, 50), (0, 9000, 0)):
+            s.assertEqual(c2.puntos(n, w), p, (n, w))
+
+    def test_veredicto(s):
+        v = lambda m, w, d=0, marca="", dicha=None, t=1000: c2.veredicto(m, w, w, d, marca, w if dicha is None else dicha, t, U)
+        for caso, sale in (
+                ((300, 20000, 530), "bien"),  # dos ordenadores honrados
+                ((0, 20000, 1000), "bien"), ((0, 20000, 1001), "duda"), ((0, 20000, 8000), "duda"), ((0, 20000, 8001), "mal"),
+                ((509, 10000), "bien"), ((510, 10000), "duda"), ((2009, 10000), "duda"), ((2010, 10000), "mal"),  # R = 50, 51, 200, 201
+                ((900, 5000), "bien"), ((901, 5000), "duda"), ((3000, 5000), "duda"), ((3001, 5000), "mal"),  # poca evidencia: cuenta m'
+                ((500, 0), "bien"), ((501, 0), "duda"), ((2000, 0), "duda"), ((2001, 0), "mal"),
+                ((0, 20000, 0, "fin"), "duda"),
+                ((0, 10000, 0, "", 10800), "bien"), ((0, 10000, 0, "", 10801), "duda"), ((0, 10000, 0, "", 13000), "duda"), ((0, 10000, 0, "", 13001), "mal"),
+                ((0, 0, 0, "", 300), "bien"), ((0, 0, 0, "", 301), "duda"), ((0, 0, 0, "", 500), "duda"), ((0, 0, 0, "", 501), "mal"),
+                ((0, 0, 0, "", -1), "bien")):  # una conversación: nadie declara nada
+            s.assertEqual(v(*caso), sale, caso)
+        # Con otra temperatura, cada división corta los decimales y en ese orden: 248 → 223 → 200. De una vez saldría 201.
+        s.assertEqual(v(2489, 10000, t=900), "duda")
+        s.assertEqual(v(0, 20000, 32003, t=250), "duda")  # 8000,75 se queda en 8000
+        s.assertEqual(v(0, 20000, 32004, t=250), "mal")
+
+    def test_lo_declarado_se_compara_con_los_tramos(s):
+        """Hay 40000 de evidencia en total, pero amontonada: por tramos solo cuentan 10000, y declarar más es mentir."""
+        v = lambda dicha, m=0, w=40000, e=10000: c2.veredicto(m, w, e, 0, "", dicha, 1000, U)
+        s.assertEqual([v(x) for x in (0, 10000, 10800, 10801, 13000, 13001, 40000)], ["bien", "bien", "bien", "duda", "duda", "mal", "mal"])
+        s.assertEqual([v(x, e=0) for x in (300, 301, 500, 501)], ["bien", "duda", "duda", "mal"])
+        s.assertEqual([v(x, e=9999) for x in (10798, 10799, 12998, 12999)], ["bien", "duda", "duda", "mal"])  # 10498,95 y 12498,75 pierden los decimales
+        # Lo demás sigue saliendo de la evidencia entera. Con los 5000 de los tramos en su lugar saldría «duda», «bien» y «duda».
+        s.assertEqual([v(5000, m, w, 5000) for m, w in ((950, 20000), (510, 10000), (2010, 10000))], ["bien", "duda", "mal"])
+
+    def test_suma_e(s):
+        """La evidencia por tramos es obligatoria, entera, y no puede pasar de la entera más que por el redondeo."""
+        def repaso(**k):
+            r = {"n": 2, "suma_m": 0, "suma_w": 200, "suma_e": 200, "max_d": 0, "marca": "", "lp": "AAA", **k}
+            return {"turno": 1, "j": 0, "a": 0, "veredicto": "bien", "revision": {x: v for x, v in r.items() if v is not None}}
+        c = Epoca().c
+        for x in (0, 199, 200, 201):
+            s.assertEqual(c.medido(repaso(suma_e=x))["revision"]["suma_e"], x)
+        s.assertEqual(c.medido(repaso(suma_w=0, suma_e=1))["revision"]["suma_e"], 1)
+        for x in (None, -1, 202, 40000, 200.0, "200", True):
+            with s.assertRaises((ValueError, KeyError), msg=x):
+                c.medido(repaso(suma_e=x))
+
+    def test_vectores_de_historia(s):
+        """Los mismos valores fijos que interno/sorteo/historia_test.go."""
+        d = lambda i: "0x" + bytes([i >> 8, i & 255, 7]).hex().rjust(40, "0")
+        az, i = bytes([5]) + bytes(31), "%064x" % 77
+        nodos = lambda c: [c] if c == d(1) else [c, "0x" + (b"\1" + bytes.fromhex(c[36:])).hex().rjust(40, "0")]
+        r = c2.elegidos(az, i, d(2), c2.acumular({d(1): 7, d(2): 11, d(3): 13, d(4): 17}), nodos)
+        s.assertEqual(c2.que(az, i, [3, 0, 250, 41]), 2)
+        s.assertEqual([n for n, _ in r], ["0x0000000000000000000000000000000001000307", "0x0000000000000000000000000000000000000107", "0x0000000000000000000000000000000001000407"])
+        s.assertEqual(c2.elegidos(az, i, d(2), c2.acumular({}), nodos), [])
+        s.assertEqual(c2.elegidos(az, i, d(2), c2.acumular({d(1): 0}), nodos), [])
+        s.assertEqual(len(c2.elegidos(az, i, d(2), c2.acumular({d(1): 7, d(2): 11, d(3): 1}), nodos)), 2)
+
+    def test_que_se_repasa(s):
+        """Cada intento pesa 8 más sus puntos: es como sacar una papeleta de una bolsa con ese número de papeletas."""
+        p, az = [0, 5, 0, 40], bytes(32)
+        bolsa = [i for i, v in enumerate(p) for _ in range(8 + v)]
+        for k in range(200):
+            s.assertEqual(c2.que(az, idn(k), p), bolsa[int(hashlib.sha256(b"rv1/que" + az + idn(k).encode()).hexdigest()[:16], 16) % 77])
+
+    def test_quien_cobra(s):
+        x = lambda *l, senalado=False: sorted(c2.los_que_cobran([(chr(97 + i), p, e) for i, (p, e) in enumerate(l)], senalado))
+        # 10 confirmados dejan pasar 90 sin comprobar: entra 50, no cabe 45 y sí cabe 40.
+        s.assertEqual(x((50, "sin comprobar"), (10, "confirmado"), (45, "sin comprobar"), (40, "sin comprobar"), (1, "sin comprobar")), ["a", "b", "d"])
+        s.assertEqual(x((90, "sin comprobar"), (10, "avalado")), ["a", "b"])
+        s.assertEqual(x((91, "sin comprobar"), (10, "avalado")), ["b"])
+        s.assertEqual(x((5, "sin comprobar"), (5, "en duda")), [])
+        s.assertEqual(x((5, "en duda"), (5, "confirmado")), ["b"])
+        # Con uno anulado, solo lo que avala el árbitro.
+        s.assertEqual(x((5, "anulado"), (5, "confirmado"), (5, "avalado"), (5, "sin comprobar")), ["c"])
+        # Con el nodo señalado, lo mismo aunque no tenga ninguno anulado.
+        s.assertEqual(x((5, "sin comprobar"), (5, "confirmado"), (5, "avalado"), (5, "sin comprobar"), senalado=True), ["c"])
+
+
+class EnUnaEpoca(unittest.TestCase):
+    DOS = [(97, 12250), (97, 12250)]  # toda la evidencia que cabe en 97 fichas y el final: 6250 por encima de 6000 son 50 puntos por intento
+
+    def test_solo_el_arbitro(s):
+        """Sin historia no hay repasadores. Un recibo avalado deja cobrar hasta nueve veces lo suyo."""
+        e = Epoca().alta(101, 1)
+        for k in range(1, 13):
+            e.recibo(k, 101, 99 + k, s.DOS)
+        e.repaso(0xa1, 5, "bien", arbitro=True).cuentas()
+        s.assertEqual(e.texto[0].split()[-1], "ref=-")
+        s.assertEqual(e.r, {k: 100 if k <= 10 else 0 for k in range(1, 13)})  # el 5 y los nueve primeros de los demás
+        s.assertEqual(e.c.cuantos, {"anulado": 0, "en duda": 0, "avalado": 1, "confirmado": 0, "sin comprobar": 11, "sin cobrar": 2, "señalados": 0})
+        s.assertEqual(e.tres(5), [])
+
+    def test_nadie_ha_mirado(s):
+        e = Epoca().alta(101, 1).recibo(1, 101, 100, s.DOS).cuentas()
+        s.assertEqual((e.r, e.texto[0].split()[2]), ({1: 0}, "red=" + LIQ))
+        s.assertIn(" u=0 ", e.texto[0])
+
+    def test_anulado(s):
+        """Un «mal» del árbitro en cualquier intento: los demás recibos de ese nodo solo cobran si están avalados."""
+        e = con_historia()
+        for k in range(1, 5):
+            e.recibo(k, 101, 99 + k, s.DOS)
+        j, a, _, _ = e.toca(1)
+        e.repaso(0xa1, 1, "mal", arbitro=True, ja=(j, 1 - a)).repaso(0xa1, 2, "bien", arbitro=True)
+        for n in e.tres(3):
+            e.repaso(n, 3, "bien")
+        e.cuentas()
+        s.assertEqual(e.r, {1: 0, 2: 100, 3: 0, 4: 0})
+        s.assertEqual(e.d, {})  # el 3 está confirmado, pero no cobra: sus repasos tampoco
+
+    def test_votos(s):
+        """bien, bien y mal: confirmado. Cobran los dos «bien»; el «mal» no, porque el recibo no está anulado."""
+        e = con_historia().recibo(1, 101, 100, s.DOS)
+        a, b, c = e.tres(1)
+        e.repaso(a, 1, "bien").repaso(b, 1, "mal").repaso(c, 1, "bien").cuentas()
+        s.assertEqual((e.r, e.d), ({1: 100}, {a: [50], c: [50]}))
+        s.assertTrue(e.texto[0].endswith(" ref=3"))
+        s.assertEqual({x.split()[1]: int(x.split()[2]) for x in e.texto if x[0] == "p"}, {dirn(1): 100, dirn(a - 1000): 50, dirn(c - 1000): 50})
+
+    def test_en_duda(s):
+        for dicen in (["mal"], ["duda"], ["bien", "mal"], ["duda", "duda", "duda"]):
+            e = con_historia().recibo(1, 101, 100, s.DOS)
+            for n, v in zip(e.tres(1), dicen):
+                e.repaso(n, 1, v)
+            e.cuentas()
+            s.assertEqual((e.r, e.d, e.c.cuantos["en duda"]), ({1: 0}, {}, 1), dicen)
+        # El árbitro lo aclara: con su «bien» cobran el recibo y quien dijo «bien».
+        e = con_historia().recibo(1, 101, 100, s.DOS)
+        a, b, c = e.tres(1)
+        e.repaso(a, 1, "duda").repaso(b, 1, "duda").repaso(c, 1, "bien").repaso(0xa1, 1, "bien", arbitro=True).cuentas()
+        s.assertEqual((e.r, e.d), ({1: 100}, {c: [50]}))
+        # Un voto desmentido no cuenta: quien dijo «bien» sin mirar no salva el recibo.
+        e = con_historia().recibo(1, 101, 100, s.DOS)
+        e.repaso(e.tres(1)[0], 1, "bien", lp=255).repaso(0xa1, 1, "duda", arbitro=True).cuentas()
+        s.assertEqual((e.r, e.d, e.c.cuantos["en duda"]), ({1: 0}, {}, 1))
+        # Dos repasos del mismo autor: cuenta el de menor id.
+        e = con_historia().recibo(1, 101, 100, s.DOS)
+        a = e.tres(1)[0]
+        s.assertEqual(e.repaso(a, 1, "bien", id=8).repaso(a, 1, "duda", id=7).cuentas().r, {1: 0})
+        s.assertEqual(e.repaso(a, 1, "bien", id=6).cuentas().d, {a: [50]})
+        # Un árbitro que duda no lo da por bueno: no es un recibo que nadie haya mirado.
+        e = Epoca().alta(101, 1).recibo(1, 101, 100, s.DOS).recibo(2, 101, 101, s.DOS)
+        e.repaso(0xa1, 1, "bien", arbitro=True).repaso(0xa1, 2, "duda", arbitro=True).cuentas()
+        s.assertEqual(e.r, {1: 100, 2: 0})
+
+    def test_descubrir_una_trampa_se_paga(s):
+        e = con_historia().recibo(1, 101, 100, s.DOS)
+        a, b, c = e.tres(1)
+        e.repaso(a, 1, "mal").repaso(b, 1, "bien").repaso(c, 1, "duda").repaso(0xa1, 1, "mal", arbitro=True).cuentas()
+        s.assertEqual((e.r, e.d), ({1: 0}, {a: [50]}))
+
+    def test_desmentido(s):
+        """Quien da por bueno sin mirar pierde todos sus repasos de la época. Aquí los votos de los demás bastan para que cobre el trabajo."""
+        e = con_historia()
+        for k in range(1, 9):
+            e.recibo(k, 101, 99 + k, s.DOS)
+        perezoso = e.tres(1)[0]
+        otros = [k for k in range(2, 9) if perezoso in e.tres(k)]
+        s.assertTrue(otros)
+        for k in range(1, 9):
+            for n in e.tres(k):
+                e.repaso(n, k, "bien", lp=255 if n == perezoso else 100)
+        e.repaso(0xa1, 1, "bien", arbitro=True).cuentas()
+        s.assertNotIn(perezoso, e.d)
+        s.assertEqual(sum(map(len, e.d.values())), 24 - 1 - len(otros))
+        s.assertEqual(set(e.r.values()), {100})
+
+    def test_veredictos_contrarios(s):
+        """Acusar en falso cuesta todos los repasos de la época. Dudar no."""
+        for dice, cobra in (("mal", False), ("duda", True)):
+            e = con_historia()
+            for k in range(1, 9):
+                e.recibo(k, 101, 99 + k, s.DOS)
+            a = e.tres(1)[0]
+            otro = next(k for k in range(2, 9) if a in e.tres(k))
+            e.repaso(a, 1, dice).repaso(0xa1, 1, "bien", arbitro=True).repaso(a, otro, "bien").cuentas()
+            s.assertEqual((a in e.d, e.r[1]), (cobra, 100), dice)
+
+    def senalado(s, miente=True, k=1, dice="bien"):
+        """La persona 1021 repasa el recibo k, que el árbitro da por bueno. Si miente, sus probabilidades no cuadran y queda señalada."""
+        e = con_historia().alta(102, 2)
+        while True:  # un número de recibo en el que le toque repasar
+            e.recibo(k, 101, 100, s.DOS)
+            if 1021 in e.tres(k):
+                return e.repaso(1021, k, dice, lp=255 if miente else 100).repaso(0xa1, k, "bien", arbitro=True), k
+            e.c.recibos.pop(idn(k))
+            k += 1
+
+    def le_toca(s, e, k, nodo, turno):
+        """Un recibo de nodo con número k o el primero de después en el que tenga que repasar 1021."""
+        while 1021 not in e.recibo(k, nodo, turno, s.DOS).tres(k):
+            e.c.recibos.pop(idn(k))
+            k += 1
+        return k
+
+    def test_senalado_era_el_unico_voto(s):
+        """Un repaso bueno de quien mintió en otro no confirma nada. Da igual cuál de los dos vaya antes."""
+        for miente, k, x in ((False, 100, 500), (True, 100, 500), (True, 900, 500)):
+            e, k = s.senalado(miente, k)
+            x = s.le_toca(e, x, 102, 101)
+            e.repaso(1021, x, "bien").cuentas()
+            s.assertEqual((e.r[k], e.r[x], e.c.estados[idn(x)]), (100, 0, "sin comprobar") if miente else (100, 100, "confirmado"), (miente, k))
+            s.assertEqual((e.d, e.c.cuantos["señalados"]), ({}, 1) if miente else ({1021: [50, 50]}, 0))
+
+    def test_senalado_no_pone_en_duda(s):
+        """Un «duda» o un «mal» suyo no estorba: el recibo queda como si nadie lo hubiera mirado y entra en las nueve veces de lo avalado."""
+        for dice in ("duda", "mal"):
+            for miente in (False, True):
+                e, k = s.senalado(miente)
+                x = s.le_toca(e, 500, 101, 101)
+                e.repaso(1021, x, dice).cuentas()
+                s.assertEqual((e.r[k], e.r[x], e.c.cuantos["en duda"]), (100, 100, 0) if miente else (100, 0, 1), (dice, miente))
+
+    def test_senalado_y_los_votos(s):
+        """Dos «bien» y un «mal» confirman; si uno de los «bien» es de un señalado queda uno contra uno, y eso es una duda."""
+        for miente in (False, True):
+            e, k = s.senalado(miente)
+            x = s.le_toca(e, 500, 102, 101)
+            otros = [n for n in e.tres(x) if n != 1021]
+            e.repaso(1021, x, "bien").repaso(otros[0], x, "bien").repaso(otros[1], x, "mal").cuentas()
+            s.assertEqual((e.r[x], e.c.estados[idn(x)]), (0, "en duda") if miente else (100, "confirmado"))
+
+    def test_recibos_de_un_senalado(s):
+        """De los suyos solo cobra el que avala el árbitro: ni el que confirman otros ni el que nadie ha mirado. Otro nodo de la misma cuenta cobra igual."""
+        for miente in (False, True):
+            e, k = s.senalado(miente)
+            e.alta(2021, 21, desde=102)  # el otro nodo llega después, para no cambiar el sorteo del recibo k
+            e.recibo(901, 1021, 101, s.DOS).recibo(902, 1021, 102, s.DOS).recibo(903, 1021, 103, s.DOS).recibo(904, 2021, 103, s.DOS)
+            e.repaso(0xa1, 901, "bien", arbitro=True).repaso(0xa1, 904, "bien", arbitro=True)
+            uno = e.tres(902)[0]
+            e.repaso(uno, 902, "bien").cuentas()
+            s.assertEqual([e.c.estados[idn(x)] for x in range(901, 905)], ["avalado", "confirmado", "sin comprobar", "avalado"])
+            s.assertEqual([e.r[x] for x in range(901, 905)], [100, 0, 0, 100] if miente else [100, 100, 100, 100])
+            s.assertEqual(e.d, {} if miente else {1021: [50], uno: [50]})  # quien repasó el 902 cobra si el recibo cobra
+
+    def test_senalado_solo_en_esa_epoca(s):
+        """Mentir en la época siguiente (turno 130) no quita nada de lo de esta."""
+        e = con_historia().alta(102, 2)
+        k = s.le_toca(e, 100, 101, 130)
+        x = s.le_toca(e, 500, 102, 101)
+        e.repaso(1021, k, "bien", lp=255).repaso(0xa1, k, "bien", arbitro=True).repaso(1021, x, "bien").cuentas()
+        s.assertEqual((e.r, e.d, e.c.cuantos["señalados"]), ({x: 100}, {1021: [50]}, 0))
+
+    def test_probabilidades(s):
+        """Con 97 fichas se admiten 15·97 + 255 = 1710 de diferencia: 17 por ficha son 1649 y valen; 18 son 1746 y no."""
+        for lp, cobra in ((117, True), (118, False), (83, True), (82, False)):
+            e = con_historia().recibo(1, 101, 100, s.DOS)
+            a = e.tres(1)[0]
+            e.repaso(a, 1, "bien", lp=lp).repaso(0xa1, 1, "bien", arbitro=True).cuentas()
+            s.assertEqual(a in e.d, cobra, lp)
+
+    def test_repasos_que_no_cuentan(s):
+        """De quien no salió en el sorteo, de otro intento, con otras fichas o que no dice lo que dicen sus números."""
+        def caso(**k):
+            e = con_historia().recibo(1, 101, 100, s.DOS)
+            return e.repaso(k.pop("autor", None) or e.tres(1)[0], 1, k.pop("dice", "bien"), **k).cuentas()
+        s.assertEqual(caso().r, {1: 100})
+        e = con_historia().recibo(1, 101, 100, s.DOS)
+        fuera = next(n for n in range(1021, 1027) if n not in e.tres(1))
+        j, a, _, _ = e.toca(1)
+        for k in ({"autor": fuera}, {"autor": 101}, {"ja": (j, 1 - a)}, {"fichas": 96}, {"texto": "bien", "dice": "mal"}, {"tramos": 10000}, {"texto": "sin_datos"}, {"turno": 101}):
+            r = caso(**k)
+            s.assertEqual((r.r, r.d), ({1: 0}, {}), k)
+        with s.assertRaises(ValueError):  # una probabilidad por ficha, ni una menos
+            e.c.medido({"turno": 1, "j": 0, "a": 0, "veredicto": "bien", "revision": {"n": 2, "suma_m": 0, "suma_w": 0, "suma_e": 0, "max_d": 0, "marca": "", "lp": "AA"}})
+        # Quien repasa tiene que estar en el turno siguiente al del trabajo, aunque en ese todavía no estuviera.
+        e = Epoca({22: 5}, 0).alta(101, 1).alta(1022, 22, desde=101).recibo(1, 101, 100, s.DOS).repaso(1022, 1, "bien").cuentas()
+        s.assertEqual((e.r, e.d), ({1: 100}, {1022: [50]}))
+        # Un intento que no demuestra nada también se repasa, pero no da puntos ni sale en el resumen.
+        k = next(k for k in range(1, 99) if con_historia().recibo(k, 101, 100, [(97, 12250), (3, 400)]).toca(k)[1])
+        e = con_historia().recibo(k, 101, 100, [(97, 12250), (3, 400)])
+        e.repaso(e.tres(k)[0], k, "bien").cuentas()
+        s.assertEqual((e.r, e.d), ({k: 50}, {}))
+        # El «bien» del árbitro solo avala si es del intento que toca.
+        e = Epoca().alta(101, 1).recibo(1, 101, 100, s.DOS)
+        j, a, _, _ = e.toca(1)
+        s.assertEqual(e.repaso(0xa1, 1, "bien", arbitro=True, ja=(j, 1 - a)).cuentas().r, {1: 0})
+        # Lo mismo vale para el árbitro: un «mal» que no sale de sus números no anula nada.
+        e = Epoca().alta(101, 1).recibo(1, 101, 100, s.DOS).recibo(2, 101, 101, s.DOS)
+        e.repaso(0xa1, 1, "bien", arbitro=True, texto="mal").repaso(0xa1, 2, "bien", arbitro=True).repaso(0xb2, 1, "mal", arbitro=True).cuentas()
+        s.assertEqual(e.r, {1: 100, 2: 100})
+
+    def test_declarar_de_mas(s):
+        """Se declara el doble de lo que hay en los tramos: sale «mal» aunque las fichas sean buenas y en la respuesta entera haya de sobra."""
+        e = Epoca().alta(101, 1).recibo(1, 101, 100, s.DOS)
+        e.repaso(0xa1, 1, "bien", arbitro=True, entera=30000, tramos=6125, texto="mal").cuentas()
+        s.assertEqual((e.r, e.c.cuantos["anulado"]), ({1: 0}, 1))
+        # Lo mismo, visto por un voluntario y sin árbitro: queda en duda.
+        e = con_historia().recibo(1, 101, 100, s.DOS)
+        e.repaso(e.tres(1)[0], 1, "bien", entera=30000, tramos=6125, texto="mal").cuentas()
+        s.assertEqual((e.r, e.c.cuantos["en duda"]), ({1: 0}, 1))
+
+    def test_evidencia_que_no_se_paga(s):
+        """En 48 fichas y el final caben 6125 de evidencia, que son 1 punto. Con algo menos el recibo no vale nada y ni se repasa."""
+        for w, p in ((6000, 0), (6001, 0), (6124, 0), (6125, 1)):
+            e = Epoca(intentos=1).alta(101, 1).recibo(1, 101, 100, [(48, w)]).repaso(0xa1, 1, "bien", arbitro=True).cuentas()
+            s.assertEqual((e.r, e.c.cuantos["avalado"]), ({1: p}, p), w)
+
+    def test_varios_arbitros(s):
+        tres = {"arbitros": (0xa1, 0xa2, 0xa3)}
+
+        def caso(*dicen, voluntario=None):
+            e = con_historia(**tres).recibo(1, 101, 100, s.DOS)
+            if voluntario:
+                e.repaso(e.tres(1)[0], 1, voluntario)
+            for q, v in zip((0xa1, 0xa2, 0xa3), dicen):
+                e.repaso(q, 1, v, arbitro=True)
+            e.cuentas()
+            return next(x for x in ("anulado", "en duda", "avalado", "confirmado", "sin comprobar") if e.c.cuantos[x]), e.r[1], len(e.d)
+        s.assertEqual(caso("mal", "bien", "mal"), ("anulado", 0, 0))
+        s.assertEqual(caso("bien", "bien", "mal"), ("avalado", 100, 0))
+        s.assertEqual(caso("bien", "mal"), ("en duda", 0, 0))
+        s.assertEqual(caso("bien", "mal", voluntario="bien"), ("confirmado", 100, 1))  # uno de dos no es mayoría: no lo desmiente
+        s.assertEqual(caso("bien", "bien", "mal", voluntario="mal"), ("avalado", 100, 0))
+        s.assertEqual(caso("mal", "mal", "bien", voluntario="mal"), ("anulado", 0, 1))
+
+    def test_un_arbitro_que_firma_dos_cosas(s):
+        """De un mismo árbitro e intento cuenta lo de menor identificador, de lo que vale; no lo peor ni las dos."""
+        for primero, segundo, cobra in (("bien", "mal", 100), ("mal", "bien", 0), ("bien", "duda", 100), ("duda", "bien", 0)):
+            e = con_historia().recibo(1, 101, 100, s.DOS)
+            e.repaso(0xa1, 1, segundo, arbitro=True, id=9).repaso(0xa1, 1, primero, arbitro=True, id=8)
+            s.assertEqual(e.cuentas().r[1], cobra, (primero, segundo))
+            e.repaso(0xa1, 1, primero, arbitro=True, id=7, texto="sin_datos")  # uno que no vale ni cuenta ni estorba
+            s.assertEqual(e.cuentas().r[1], cobra, (primero, segundo))
+        # Dos veces lo mismo es una sola voz: aquí hay un «bien» y un «mal», y nadie manda. No se desmiente a nadie.
+        e = con_historia(arbitros=(0xa1, 0xa2)).recibo(1, 101, 100, s.DOS)
+        e.repaso(e.tres(1)[0], 1, "bien").repaso(0xa1, 1, "bien", arbitro=True).repaso(0xa2, 1, "mal", arbitro=True).repaso(0xa2, 1, "mal", arbitro=True, lp=99)
+        s.assertEqual(e.cuentas().r[1], 100)
+        s.assertEqual((e.c.senalados, e.c.estados[idn(1)]), (set(), "confirmado"))
+
+    def test_un_arbitro_no_repasa_como_voluntario(s):
+        """Ya tiene su voz. Además, su dictamen y su arbitraje con los mismos números tendrían el mismo identificador."""
+        e = con_historia(arbitros=(1021,)).recibo(1, 101, 100, s.DOS)  # el nodo 1021 es de alguien con historia
+        with s.assertRaises(ValueError):
+            e.repaso(1021, 1, "bien", id=5)
+        e.repaso(1021, 1, "bien", arbitro=True, id=5)
+        s.assertEqual((e.cuentas().r[1], e.d, e.c.cuantos["avalado"]), (100, {}, 1))
+
+    def test_empresa_y_lo_que_no_cuenta(s):
+        """La empresa no cobra ni trabajando ni repasando. Lo que nadie puede demostrar vale cero y no se repasa."""
+        e = con_historia(empresa=(1,)).recibo(1, 101, 100, s.DOS).repaso(0xa1, 1, "bien", arbitro=True).cuentas()
+        s.assertEqual(e.r, {1: 0})
+        e = con_historia(empresa=(21, 22, 23, 24, 25, 26)).recibo(1, 101, 100, s.DOS)
+        e.repaso(e.tres(1)[0], 1, "bien").cuentas()
+        s.assertEqual((e.r, e.d), ({1: 100}, {}))
+        e = con_historia().recibo(1, 101, 100, [(3, 500), (0, 125)]).cuentas()
+        s.assertEqual((e.r, e.c.cuantos["sin comprobar"]), ({1: 0}, 0))
+
+    def test_recibos_no_validos(s):
+        bueno = {"turno": 100, "manifiesto": "ab", "campana": "cd", "tareas": [{"j": j, "e": "ej", "r": [{"f": [7] * 50, "x": "eog", "w": 6000}] * 2} for j in range(2)]}
+
+        def motivo(cambia):
+            c = json.loads(json.dumps(bueno))
+            cambia(c)
+            e = Epoca().alta(101, 1, huecos=2)
+            e.c._recibo(idn(1), dirn(101), c)
+            return e.c.fallo(dirn(101), e.c.recibos[idn(1)][1])
+        intento = lambda **k: (lambda c: c["tareas"][1]["r"][1].update(k))
+        s.assertIsNone(motivo(lambda c: None))
+        s.assertIsNone(motivo(intento(f=[], w=125)))
+        s.assertIsNone(motivo(intento(w=6375)))  # 125 por cada una de las 50 fichas y el final
+        s.assertIsNone(motivo(intento(f=None, w=0)))  # una lista vacía escrita como null
+        s.assertIsNone(motivo(intento(f=[7] * 100, x="largo", w=12625)))
+        s.assertIsNone(motivo(intento(f=[7] * 100, x="eog")))
+        for k in (intento(f=[], x="bucle", w=0), intento(f=[], x="largo", w=0), intento(f=[7] * 99, x="largo"), intento(f=[7] * 101), intento(w=-1), intento(x="fin"), intento(f=[-1] * 50),
+                  intento(w=6376), intento(f=[], w=126), intento(f=[7] * 100, x="largo", w=12626)):
+            s.assertEqual(motivo(k), "intento mal formado")
+        s.assertEqual(motivo(lambda c: c["tareas"].pop(0)), "huecos salteados o de más")
+        s.assertEqual(motivo(lambda c: c["tareas"][1].update(j=0)), "huecos salteados o de más")
+        s.assertEqual(motivo(lambda c: c["tareas"].append({**c["tareas"][0], "j": 2})), "huecos salteados o de más")
+        s.assertEqual(motivo(lambda c: c["tareas"][1]["r"].pop()), "faltan intentos")
+        s.assertEqual(motivo(lambda c: c["tareas"][1].update(e="otro")), "ejercicio que no tocaba")
+        for k in ("campana", "manifiesto"):
+            s.assertEqual(motivo(lambda c: c.update({k: c[k].upper()})), "otra campaña o modelo")
+        s.assertEqual(motivo(lambda c: c.update(tareas=None)), "vacío")
+        for k in (intento(w=6000.0), intento(w=True), intento(f=[1.5]), lambda c: c["tareas"][0].update(j="0"), lambda c: c.pop("campana"), lambda c: c["tareas"][0]["r"][0].pop("w")):
+            with s.assertRaises((ValueError, KeyError, TypeError)):
+                motivo(k)
+        # Dos recibos buenos del mismo turno: cuenta el de menor id. Uno que no vale no le quita el sitio.
+        e = Epoca().alta(101, 1).recibo(1, 101, 100, s.DOS, campana="CD").recibo(2, 101, 100, s.DOS).recibo(3, 101, 100, s.DOS)
+        s.assertEqual(e.repaso(0xa1, 2, "bien", arbitro=True).repaso(0xa1, 3, "bien", arbitro=True).cuentas().r, {1: 0, 2: 100, 3: 0})
+
+    def test_quien_repasa(s):
+        """Ni la cuenta del recibo, ni quien no está en el turno siguiente, ni dos veces la misma cuenta."""
+        e = Epoca({1: 50, 21: 5, 22: 5, 23: 5}, 0).alta(101, 1).alta(102, 1).alta(1021, 21).alta(2021, 21).alta(1022, 22).alta(1022, 22, desde=101, huecos=0).alta(1023, 23)
+        e.recibo(1, 101, 100, s.DOS)
+        s.assertEqual({n % 1000 for n in e.tres(1)}, {21, 23})
+        s.assertTrue(e.repaso(e.tres(1)[0], 1, "bien").cuentas().texto[0].endswith(" ref=0"))  # la época 0 también es una referencia
+
+
+def firmar(clave, texto):
+    """personal_sign con una clave de prueba. Lento y sin protección: solo para estas pruebas."""
+    m = texto.encode()
+    z = int.from_bytes(c2.keccak(b"\x19Ethereum Signed Message:\n" + str(len(m)).encode() + m), "big")
+    k = int.from_bytes(hashlib.sha256(clave.to_bytes(32, "big") + m).digest(), "big") % c2.N
+    x, y = c2.dos_por(k, c2.G, 0, c2.G)
+    r = x % c2.N
+    s = pow(k, -1, c2.N) * (z + r * clave) % c2.N
+    v = y & 1
+    if s > c2.N // 2:
+        s, v = c2.N - s, v ^ 1
+    return "0x" + (r.to_bytes(32, "big") + s.to_bytes(32, "big") + bytes([27 + v])).hex()
+
+
+def direccion(clave):
+    x, y = c2.dos_por(clave, c2.G, 0, c2.G)
+    return "0x" + c2.keccak(x.to_bytes(32, "big") + y.to_bytes(32, "big"))[12:].hex()
+
+
+def sobre(tipo, clave, cuerpo):
+    b = json.dumps(cuerpo, separators=(",", ":")).encode()
+    return {"t": tipo, "c": base64.urlsafe_b64encode(b).decode().rstrip("="), "f": firmar(clave, f"rv1/{tipo}\n{hashlib.sha256(b).hexdigest()}")}, hashlib.sha256(b).hexdigest()
+
+
+class Firmado(unittest.TestCase):
+    def test_de_punta_a_punta(s):
+        """Objetos firmados de verdad con seis acuses: trabajo, repaso y arbitraje. Un recibo que dice otro nodo no entra."""
+        sillas, nodo, otro, cuenta, repasa, suya, arbitro = [100 + i for i in range(9)], 1, 2, 3, 4, 5, 6
+        gen = c2.instante(1000)
+        red = {"contratos": {"liquidador": LIQ, "genesis": gen, "fin": 0}, "puestos": [{"dir": direccion(x)} for x in sillas], "arbitros": [direccion(arbitro)], "cuentas_empresa": [],
+               "perfil": {"rondas_turno": 10, "dia": 100, "meta_fichas": 1000, "min_nodos_pago": 1}, "manifiesto": "ab", "campana": "cd"}
+        azar, objetos = lambda r: c2.res(b"azar", c2.u64(r)), []
+
+        def final(tipo, clave, cuerpo, ms):
+            so, i = sobre(tipo, clave, {"v": 1, "red": LIQ, **cuerpo})
+            objetos.append((tipo, so, [sobre("acuse", x, {"v": 1, "red": LIQ, "t": tipo, "id": i, "ms": ms})[0] for x in sillas[:6]]))
+            return i
+        for n, c in ((nodo, cuenta), (otro, cuenta), (repasa, suya)):
+            final("nodo", n, {"cuenta": direccion(c), "firma_cuenta": firmar(c, "rv1/cuenta\n" + direccion(n)), "huecos": 4, "desde": 90}, c2.instante(890) * 1000)
+        recibo = lambda dice, motor="uno": {"nodo": direccion(dice), "turno": 100, "manifiesto": "ab", "campana": "cd", "motor": motor,
+                               "tareas": [{"j": 0, "e": "ej", "r": [{"f": [9] * 87, "x": "eog", "w": 11000}, {"f": None, "x": "eog", "w": 30}]}]}
+        r = final("recibo", nodo, recibo(nodo), c2.instante(1005) * 1000)
+        ajeno = final("recibo", otro, recibo(nodo, "otro"), c2.instante(1005) * 1000)
+        c = c2.Cuentas(red, {"muestreo": {"t_mil": 1000}, "umbrales": U}, {"tipo": "intentos", "intentos": 2, "max_fichas": 100}, ["ej"], azar, objetos)
+        s.assertEqual(c.avisos, ["recibo: lo firma otro"])
+        a = c2.que(azar(1012), r, [40, 0])
+        s.assertEqual(a, 0, "el caso está pensado para que toque el intento con fichas")
+        n = (87, 0)[a]
+        dic = lambda quien: {"nodo": direccion(quien), "turno": 100, "recibo": r, "j": 0, "a": a, "veredicto": "bien", "revision": {
+            "n": n, "suma_m": 100, "suma_w": (25000, 40)[a], "suma_e": (11000, 30)[a], "max_d": 90, "lp": base64.urlsafe_b64encode(bytes([200] * n)).decode().rstrip("="), "marca": ""}}
+        d = final("dictamen", repasa, dic(repasa), c2.instante(1014) * 1000)
+        final("dictamen", repasa, {**dic(repasa), "nodo": direccion(otro)}, c2.instante(1014) * 1000)
+        final("arbitraje", arbitro, dic(arbitro), c2.instante(1030) * 1000)
+        for tipo, clave, ms in (("dictamen", repasa, 1015), ("arbitraje", arbitro, 1031)):  # sin la evidencia por tramos no entran
+            sin = dic(clave)
+            sin["revision"].pop("suma_e")
+            final(tipo, clave, {**sin, "veredicto": "mal"}, c2.instante(ms) * 1000)
+        c = c2.Cuentas(red, {"muestreo": {"t_mil": 1000}, "umbrales": U}, {"tipo": "intentos", "intentos": 2, "max_fichas": 100}, ["ej"], azar, objetos)
+        s.assertEqual(c.avisos, ["recibo: lo firma otro", "dictamen: lo firma otro", "dictamen: 'suma_e'", "arbitraje: 'suma_e'"])
+        x = c.informe(0, 1000, 0, historia={"ref": 2, "puntos": {direccion(suya).upper().replace("0X", "0x"): 9}})
+        s.assertNotIn(ajeno, x["texto"])
+        s.assertEqual(x["texto"].splitlines()[1:3], [f"r {r} {direccion(nodo)} {direccion(cuenta)} 100 40", f"d {d} {direccion(repasa)} {direccion(suya)} 100 40"])
+
+
+class EnLinea(unittest.TestCase):
+    """Un puesto y una cadena de mentira: solo se prueba de dónde sale la historia y que se compruebe."""
+
+    def setUp(s):
+        s.bajar = c2.bajar
+        s.pag = {k: f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nr {idn(1)} {dirn(7)} {dirn(8)} 3 40\np {dirn(8)} {40 + k} 85 0\np {dirn(9)} 0 0 7\n" for k in (0, 2, 5)}
+        c2.bajar = lambda u: s.pag[int(u.split("/")[-2])].encode()
+
+        class Cad(c2.Cadena):
+            def leer(c, donde, firma, *a):
+                return int(a[0] in s.pag)
+
+            def pedir(c, metodo, *p):
+                s.assertEqual(metodo, "eth_getLogs")
+                return s.avisos
+        s.cad = Cad({"rpc": ["x"], "contratos": {"liquidador": LIQ}})
+        pub, fin = ("0x" + c2.keccak(x).hex() for x in (b"Publicado(bytes32,uint32,(uint32,uint256,uint256,bytes32,bytes32,bool),uint40)", b"Finalizado(bytes32,uint32)"))
+
+        def publicado(ident, k, sha):  # epoca, u, uso, raiz, datos, firme, finVentana
+            return {"topics": [pub, "0x" + idn(ident), "0x" + idn(k)], "data": "0x" + "".join((idn(k), idn(5), idn(0), "ee" * 32, sha, idn(0), idn(99)))}
+        s.avisos = []
+        for k, t in s.pag.items():
+            s.avisos += [publicado(100 + k, k, "dd" * 32),  # vetado: no cuenta
+                         publicado(200 + k, k, hashlib.sha256(t.encode()).hexdigest()), {"topics": [fin, "0x" + idn(200 + k), "0x" + idn(k)], "data": "0x"}]
+
+    def tearDown(s):
+        c2.bajar = s.bajar
+
+    def test_referencia(s):
+        for e, ref in ((0, None), (6, None), (7, 0), (8, 0), (9, 2), (11, 2), (12, 5), (40, 5)):
+            h = c2.historia_para(s.cad, "http://puesto", e)
+            s.assertEqual(h["ref"], ref, e)
+            s.assertEqual(h["puntos"], {} if ref is None else {dirn(8): 40 + ref, dirn(9): 0})
+
+    def test_un_puesto_que_miente(s):
+        s.pag[2] = s.pag[2].replace(f"{dirn(8)} 42", f"{dirn(8)} 43")
+        s.assertEqual(c2.historia_para(s.cad, "http://puesto", 8)["ref"], 0)
+        with s.assertRaises(SystemExit) as x:
+            c2.historia_para(s.cad, "http://puesto", 9)
+        s.assertIn("NO COINCIDE", str(x.exception))
+        s.cad.sellos, s.avisos = None, []
+        with s.assertRaises(SystemExit) as x:
+            c2.historia_para(s.cad, "http://puesto", 8)
+        s.assertIn("ningún acceso", str(x.exception))
+
+
+class ProgramaEntero(unittest.TestCase):
+    def test_contra_un_puesto(s):
+        """Todo el programa contra un puesto, una puerta y una cadena de mentira que contestan por HTTP. La época 8 no está pagada; la 1, sí."""
+        sillas, nodo, cuenta, repasa, suya = [100 + i for i in range(9)], 1, 3, 4, 5
+        d = {k: direccion(k) for k in (*sillas, nodo, cuenta, repasa, suya)}
+        h = lambda b: hashlib.sha256(b).hexdigest()
+        banco = b'{"id":"ej"}\n'
+        man = json.dumps({"muestreo": {"t_mil": 1000}, "umbrales": U}).encode()
+        camp = json.dumps({"tipo": "intentos", "intentos": 1, "max_fichas": 100, "banco": h(banco)}).encode()
+        ficheros, objetos, finales, T = {h(x): x for x in (banco, man, camp)}, {}, {}, 290
+
+        def final(tipo, clave, cuerpo, ms):
+            so, i = sobre(tipo, clave, {"v": 1, "red": LIQ, **cuerpo})
+            objetos[i] = so
+            finales[i] = {"id": i, "t": tipo, "acuses": [sobre("acuse", x, {"v": 1, "red": LIQ, "t": tipo, "id": i, "ms": ms})[0] for x in sillas[:6]]}
+            return i
+        for n, c in ((nodo, cuenta), (repasa, suya)):
+            final("nodo", n, {"cuenta": d[c], "firma_cuenta": firmar(c, "rv1/cuenta\n" + d[n]), "huecos": 4, "desde": 270}, c2.instante(2690) * 1000)
+        r = final("recibo", nodo, {"nodo": d[nodo], "turno": T, "manifiesto": h(man), "campana": h(camp),
+                                   "tareas": [{"j": 0, "e": "ej", "r": [{"f": [9] * 87, "x": "eog", "w": 11000}]}]}, c2.instante(T * 10 + 5) * 1000)
+        o = final("dictamen", repasa, {"nodo": d[repasa], "turno": T, "recibo": r, "j": 0, "a": 0, "veredicto": "bien", "revision": {
+            "n": 87, "suma_m": 100, "suma_w": 25000, "suma_e": 11000, "max_d": 90, "lp": base64.urlsafe_b64encode(bytes([200] * 87)).decode().rstrip("="), "marca": ""}}, c2.instante(T * 10 + 14) * 1000)
+        # Hechas a mano: 40 puntos del recibo y 40 del repaso; u = 1000·80/1000 = 80 y se reparten 17·80 = 1360, la mitad a cada una.
+        resumen = {1: f"rv1/resumen e=1 red={LIQ} u=5 uso=0 meta=9 ref=-\np {d[suya]} 9 85 0\n",
+                   8: "\n".join([f"rv1/resumen e=8 red={LIQ} u=80 uso=0 meta=1000 ref=1", f"r {r} {d[nodo]} {d[cuenta]} {T} 40", f"d {o} {d[repasa]} {d[suya]} {T} 40",
+                                 *(f"p {x} 40 680 0" for x in sorted((d[cuenta], d[suya])))]) + "\n"}
+        pub, fin = ("0x" + c2.keccak(x).hex() for x in (b"Publicado(bytes32,uint32,(uint32,uint256,uint256,bytes32,bytes32,bool),uint40)", b"Finalizado(bytes32,uint32)"))
+        avisos = [{"topics": [pub, "0x" + idn(7), "0x" + idn(1)], "data": "0x" + "".join((idn(1), idn(5), idn(0), "ee" * 32, h(resumen[1].encode()), idn(0), idn(9)))},
+                  {"topics": [fin, "0x" + idn(7), "0x" + idn(1)], "data": "0x"}]
+        sel = lambda x: "0x" + c2.keccak(x.encode())[:4].hex()
+        cambios = idn(64) + idn(9) + idn(9) + "".join(idn(i) + idn(0) + d[x][2:].rjust(64, "0") for i, x in enumerate(sillas))
+
+        class Servidor(http.server.BaseHTTPRequestHandler):
+            def log_message(*_): pass
+
+            def contesta(q, b):
+                q.send_response(200)
+                q.end_headers()
+                q.wfile.write(b if isinstance(b, bytes) else json.dumps(b).encode())
+
+            def do_GET(q):
+                x = q.path.split("/")
+                if x[2] == "ficheros":
+                    q.contesta(ficheros[x[3]])
+                elif q.path == "/v1/finales?epoca=8":
+                    q.contesta({"ids": sorted(finales)})
+                elif x[2] == "epocas":
+                    q.contesta(resumen[int(x[3])].encode())
+                else:
+                    q.contesta((finales if x[2] == "finales" else objetos)[x[3]])
+
+            def do_POST(q):
+                j = json.loads(q.rfile.read(int(q.headers["Content-Length"])))
+                if j["method"] == "eth_getLogs":
+                    return q.contesta({"result": avisos})
+                x = j["params"][0]["data"]
+                q.contesta({"result": "0x" + {sel("cambios(uint256,uint256)"): lambda: cambios, sel("epocas(uint32)"): lambda: idn(int(x[10:], 16) == 1) + idn(0),
+                                             sel("proximaEpoca()"): lambda: idn(2), sel("presupuesto(uint256)"): lambda: idn(1000)}[x[:10]]()})
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Servidor)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        u = f"http://127.0.0.1:{srv.server_port}"
+        red = {"rpc": ["http://127.0.0.1:9", u], "puertas": [u], "azar": "falso:x", "contratos": {"liquidador": LIQ, "moneda": LIQ, "caja": LIQ, "genesis": c2.instante(1000), "fin": 0},
+               "puestos": [{"dir": d[x]} for x in sillas], "arbitros": [], "cuentas_empresa": [], "manifiesto": h(man), "campana": h(camp),
+               "perfil": {"rondas_turno": 10, "dia": 100, "meta_fichas": 1000, "min_nodos_pago": 2}}
+
+        def corre():
+            argv, sys.argv, fuera = sys.argv, ["contable2.py", "--red", f.name, "--puesto", u, "--epoca", "8"], io.StringIO()
+            try:
+                with contextlib.redirect_stdout(fuera), s.assertRaises(SystemExit) as x:
+                    c2.main()
+            finally:
+                sys.argv = argv
+            return x.exception.code, fuera.getvalue()
+        antes = {k: os.environ.get(k) for k in ("NO_PROXY", "no_proxy")}
+        os.environ.update(dict.fromkeys(antes, "127.0.0.1"))
+        try:
+            with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+                json.dump(red, f)
+                f.flush()
+                codigo, dice = corre()
+                s.assertEqual(codigo, 0, dice)
+                s.assertIn("confirmados 1", dice)
+                resumen[1] = resumen[1].replace(" 9 85 ", " 8 85 ")  # el puesto cambia la historia de quien repasa
+                s.assertIn("NO COINCIDE", corre()[0])
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            for k, v in antes.items():
+                os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,35 @@
+{
+  "name": "Colmena",
+  "short_name": "Colmena",
+  "description": "Una IA abierta que funciona con los ordenadores de quienes quieren ayudar",
+  "lang": "es",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eff3fa",
+  "theme_color": "#eff3fa",
+  "icons": [
+    {
+      "src": "icono.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
+      "src": "icono-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "icono-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    },
+    {
+      "src": "icono-512-lleno.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ]
+}

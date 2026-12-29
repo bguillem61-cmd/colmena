@@ -1,0 +1,153 @@
+// Paquete perfil: los mismos programas y contratos con distintos relojes.
+package perfil
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+)
+
+type Perfil struct {
+	Nombre       string `json:"nombre"`
+	Dia          int64  `json:"dia"`           // segundos de un "día" del contrato
+	RondasTurno  uint64 `json:"rondas_turno"`  // rondas de drand (3 s) por turno
+	DuracionDias int64  `json:"duracion_dias"` // días de calendario hasta que la moneda deja de funcionar; 0 = sin fin
+	CerradaDia   int64  `json:"cerrada_dia"`   // DIA del contrato, desde el comienzo, hasta que la moneda se abre sola; 0 = no nace cerrada
+	Aviso        string `json:"aviso"`
+	MetaFichas   int64  `json:"meta_fichas"`    // fichas por época para gastar todo el presupuesto
+	MinNodosPago int    `json:"min_nodos_pago"` // con menos ordenadores no se crean monedas
+}
+
+// Época = 7 DIA. Espera = 30 DIA. Ventana de veto = 3 DIA. Bloqueo de la empresa = 365 DIA.
+func (p Perfil) Epoca() int64 { return 7 * p.Dia }
+
+// AperturaMaxima es cuándo se abre sola una moneda que nace cerrada y empieza en genesis. 0 si no nace cerrada.
+func (p Perfil) AperturaMaxima(genesis int64) int64 {
+	if p.CerradaDia == 0 {
+		return 0
+	}
+	return genesis + p.CerradaDia*p.Dia
+}
+
+// Publico dice si es una red en la que entra cualquiera. Las demás son pruebas nuestras y no se publican.
+func (p Perfil) Publico() bool { return p.Nombre == "ensayo-publico" || p.Nombre == "definitivo" }
+
+// Moneda dice cómo se llama la moneda de una prueba, que no se elige. Vacío en el definitivo. La de la prueba cerrada
+// tiene otro nombre porque llega a poderse enviar y no caduca: nadie debe tomarla por la de ensayo.
+func (p Perfil) Moneda() (nombre, simbolo string) {
+	switch p.Nombre {
+	case "definitivo":
+		return "", ""
+	case "ensayo-cerrado":
+		return "PRUEBA CERRADA SIN VALOR", "PRUEBA"
+	}
+	return "ENSAYO SIN VALOR", "ENSAYO"
+}
+
+var Perfiles = map[string]Perfil{
+	"local":          {Nombre: "local", Dia: 3, RondasTurno: 2, DuracionDias: 0, Aviso: "SIMULACIÓN en una sola máquina", MetaFichas: 2000, MinNodosPago: 2},
+	"ensayo-cerrado": {Nombre: "ensayo-cerrado", Dia: 12, RondasTurno: 14, DuracionDias: 0, CerradaDia: 365, Aviso: "PRUEBA CERRADA SIN VALOR, solo con carteras del proyecto", MetaFichas: 2000, MinNodosPago: 2},
+	"ensayo-publico": {Nombre: "ensayo-publico", Dia: 1800, RondasTurno: 200, DuracionDias: 180, Aviso: "ENSAYO SIN VALOR: no se puede enviar y deja de funcionar en una fecha fija", MetaFichas: 2_000_000, MinNodosPago: 3},
+	"definitivo":     {Nombre: "definitivo", Dia: 86400, RondasTurno: 200, DuracionDias: 0, CerradaDia: 365, Aviso: "No desplegado", MetaFichas: 6_500_000_000, MinNodosPago: 10},
+}
+
+// Contestador: equipo identificado que responde a personas. Hoy son de la empresa.
+type Contestador struct {
+	Nodo        string `json:"nodo"`
+	ClaveX      string `json:"clave_x"`
+	Responsable string `json:"responsable"`
+	Contacto    string `json:"contacto"`
+	Pais        string `json:"pais"`
+}
+
+type Puesto struct {
+	Dir string `json:"dir"`
+	URL string `json:"url"` // base, p. ej. https://p1.ejemplo/a1
+}
+
+type Contratos struct {
+	Liquidador string `json:"liquidador"`
+	Moneda     string `json:"moneda"`
+	Caja       string `json:"caja"`
+	Boveda     string `json:"boveda"`
+	Fondo      string `json:"fondo"`
+	Registro   string `json:"registro"`
+	Genesis    int64  `json:"genesis"`
+	Fin        int64  `json:"fin"` // 0 = moneda normal; si no, fecha unix en que el ensayo deja de funcionar
+	// AperturaMaxima es cuándo se puede empezar a enviar entre personas aunque la empresa no haga nada. La empresa puede
+	// adelantarlo: la fecha que vale en cada momento la dice el contrato. 0 = nació abierta, o es un ensayo, que no se abre nunca.
+	AperturaMaxima int64 `json:"apertura_maxima"`
+}
+
+// Red es el fichero red.json: todo lo que un programa necesita para unirse. Va dentro del
+// programa publicado y cualquiera puede usar otro distinto con --red.
+type Red struct {
+	V              int           `json:"v"`
+	Perfil         Perfil        `json:"perfil"`
+	CadenaID       int64         `json:"cadena_id"`
+	RPC            []string      `json:"rpc"`
+	Contratos      Contratos     `json:"contratos"`
+	Puestos        []Puesto      `json:"puestos"`
+	Puertas        []string      `json:"puertas"`
+	Contestadores  []Contestador `json:"contestadores"`
+	CuentasEmpresa []string      `json:"cuentas_empresa"` // no ganan nada del 85 %
+	Arbitros       []string      `json:"arbitros"`
+	Manifiesto     string        `json:"manifiesto"` // sha256
+	Campana        string        `json:"campana"`    // sha256
+	Azar           string        `json:"azar"`       // "drand" o, solo en pruebas, "falso:<semilla>"
+	// CuentasAdmitidas son las únicas cuentas de cobro que pueden apuntar ordenadores en una prueba cerrada. Vacío =
+	// cualquiera. En una red pública no se admite.
+	CuentasAdmitidas []string `json:"cuentas_admitidas,omitempty"`
+}
+
+// Admite dice si una cuenta de cobro puede apuntar ordenadores en esta red. Las del proyecto, siempre.
+func (r Red) Admite(cuenta string) bool {
+	es := func(x string) bool { return strings.EqualFold(x, cuenta) }
+	return len(r.CuentasAdmitidas) == 0 || slices.ContainsFunc(r.CuentasAdmitidas, es) || slices.ContainsFunc(r.CuentasEmpresa, es)
+}
+
+func Leer(ruta string) (Red, error) {
+	b, err := os.ReadFile(ruta)
+	if err != nil {
+		return Red{}, err
+	}
+	return Interpretar(b)
+}
+
+func Interpretar(b []byte) (Red, error) {
+	var r Red
+	if err := json.Unmarshal(b, &r); err != nil {
+		return r, fmt.Errorf("red.json: %w", err)
+	}
+	if r.Perfil.Dia <= 0 || r.Perfil.RondasTurno == 0 {
+		return r, errors.New("red.json: perfil incompleto")
+	}
+	if len(r.Puestos) != 9 {
+		return r, errors.New("red.json: deben ser 9 puestos")
+	}
+	vistos := map[string]bool{}
+	for i := range r.Puestos {
+		r.Puestos[i].Dir = strings.ToLower(r.Puestos[i].Dir)
+		if vistos[r.Puestos[i].Dir] {
+			return r, errors.New("red.json: puesto repetido")
+		}
+		vistos[r.Puestos[i].Dir] = true
+	}
+	if len(r.CuentasAdmitidas) > 0 && r.Perfil.Publico() {
+		return r, errors.New("red.json: en una red pública entra cualquiera: «cuentas_admitidas» solo vale en una prueba cerrada")
+	}
+	for i, x := range r.CuentasAdmitidas {
+		x = strings.ToLower(strings.TrimSpace(x))
+		if len(x) != 42 || x[:2] != "0x" || strings.Trim(x[2:], "0123456789abcdef") != "" {
+			return r, fmt.Errorf("red.json: en «cuentas_admitidas» hay algo que no es una cuenta: %q", x)
+		}
+		r.CuentasAdmitidas[i] = x
+	}
+	if strings.HasPrefix(r.Azar, "falso") && r.Perfil.Nombre != "local" {
+		return r, errors.New("red.json: el azar falso solo se admite en pruebas locales")
+	}
+	return r, nil
+}

@@ -1,0 +1,9 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: @NOMBRE@
+Comment: Código propio con licencia Apache 2.0. Debajo, las licencias de lo que lleva dentro.
+
+Files: *
+Copyright: Las personas que han escrito el código de la red abierta de IA
+License: Apache-2.0
+ En Debian y Ubuntu, el texto completo está en /usr/share/common-licenses/Apache-2.0
+ .

@@ -1,0 +1,33 @@
+# Prueba los ejercicios y los correctores con respuestas nuevas del modelo de verdad, y mide lo difícil que es cada tipo.
+# Tarda alrededor de una hora en 8 ordenadores de GitHub. No genera datos de entrenamiento ni gana monedas. Copiar a .github/workflows/.
+# Las traducciones de las instrucciones se hacen aparte, en .github/workflows/frases.yml.
+name: ejercicios
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: {parte: [1, 2, 3, 4, 5, 6, 7, 8]}
+    env:
+      MODELO_RED: qwen3.5-4b  # el modelo que usa la red (nombres en examen_base/modelos.json)
+      PARTE: "${{ matrix.parte }}"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Probar
+        working-directory: mejora
+        run: |
+          export COLMENA_DATOS="$HOME/t/datos"; mkdir -p "$COLMENA_DATOS"
+          LLAMA_DIR=$(python3 -m examen_base.preparar motor "$HOME/t/motor"); export LLAMA_DIR
+          m=$(python3 -m examen_base.preparar modelo "$MODELO_RED" "$HOME/t/modelos")
+          python3 -m banco.probar --modelo "$m" --hilos "$(nproc)" --parte "$PARTE/8" --todas --max-fichas 1024 --segundos 4200 --salida "r/prueba-$PARTE.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: {name: "prueba-${{ matrix.parte }}", path: mejora/r}
+# Después, con todos los trozos juntos:  python -m banco.probar --resumen r/prueba-*.jsonl
+# y leer los que ponga MAL aunque la respuesta sea buena: ahí es donde fallan los correctores.

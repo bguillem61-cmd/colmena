@@ -1,0 +1,63 @@
+{
+ "segundos": 177,
+ "simulado": [
+  "cadena local",
+  "azar de prueba"
+ ],
+ "pruebas": [
+  {
+   "prueba": "contratos creados y enlazados",
+   "bien": true,
+   "esperado": "0x10c6e9530f1c1af873a391030a1d9e8ed0630d26",
+   "obtenido": "0x10c6e9530f1c1af873a391030a1d9e8ed0630d26"
+  },
+  {
+   "prueba": "la respuesta termina aunque la puerta b se apague a mitad",
+   "bien": true,
+   "esperado": "respuesta entera",
+   "obtenido": "7 trozos, hueco 0.8 s, None"
+  },
+  {
+   "prueba": "la respuesta termina aunque la puerta c se apague a mitad",
+   "bien": true,
+   "esperado": "respuesta entera",
+   "obtenido": "20 trozos, hueco 2.5 s, None"
+  },
+  {
+   "prueba": "reparto 85/10/5 exacto",
+   "bien": true,
+   "esperado": "23999999999999999999998 y 11999999999999999999999",
+   "obtenido": "23999999999999999999998 y 11999999999999999999999"
+  },
+  {
+   "prueba": "la empresa no ha cobrado nada todavía",
+   "bien": true,
+   "esperado": "0",
+   "obtenido": "0"
+  },
+  {
+   "prueba": "los voluntarios cobran sin hacer nada",
+   "bien": true,
+   "esperado": "al menos 2 cuentas",
+   "obtenido": "[50999999999999999999995, 44199999999999999999997, 57799999999999999999995, 50999999999999999999996]"
+  },
+  {
+   "prueba": "cobrar dos veces no paga dos veces",
+   "bien": true,
+   "esperado": "saldo sin duplicar",
+   "obtenido": "No tienes nada pendiente de cobrar.\n"
+  },
+  {
+   "prueba": "red comprobar da lo mismo que la cadena",
+   "bien": true,
+   "esperado": "0",
+   "obtenido": "es firmados: 64. Firmas comprobadas una a una: 635\n  Sorteos repetidos con el azar público y cuentas rehechas: 12 recibos, 12 repasos pagados, 4 cuentas, 1440 fichas\n  Monedas nuevas: 239999,9999 ENSAYO. Para quienes trabajaron, 203999,9999; el resto, para la empresa (10 %) y el fondo común (5 %).\n\nCOINCIDE. Las cuentas pagadas en la época 0 son exactamente las que salen de los trabajos firmados.\n"
+  },
+  {
+   "prueba": "el segundo calculador da lo mismo",
+   "bien": true,
+   "esperado": "0",
+   "obtenido": "puntos 1440 u propio 11999999999999999999999 u del puesto 11999999999999999999999\n"
+  }
+ ]
+}

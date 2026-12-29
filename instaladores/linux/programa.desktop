@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=@NOMBRE@
+Comment=Una IA abierta en tu ordenador
+Comment[en]=An open AI on your computer
+Exec=/usr/lib/@CORTO@/red app
+TryExec=/usr/lib/@CORTO@/red
+Icon=@CORTO@
+Terminal=false
+Categories=Utility;
+Keywords=IA;inteligencia artificial;chat;
+Keywords[en]=AI;artificial intelligence;chat;
+StartupNotify=false
+X-GNOME-UsesNotifications=true

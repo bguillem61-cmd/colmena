@@ -1,0 +1,792 @@
+{
+ "anunciado_unix": 1798566218,
+ "azar": "1fc701d5c6e02a7ca803dc602c4a8e0a251d8141387cb6c82553faad73596b68",
+ "familias": [
+  [
+   "algebra.derivada",
+   "calculo",
+   "algebra"
+  ],
+  [
+   "algebra.expandir",
+   "calculo",
+   "algebra"
+  ],
+  [
+   "algebra.segunda_derivada",
+   "calculo",
+   "algebra"
+  ],
+  [
+   "boe.ficha",
+   "datos",
+   "ficha"
+  ],
+  [
+   "boe.tabla",
+   "datos",
+   "tabla"
+  ],
+  [
+   "clase.cuantas_letras",
+   "listas",
+   "clase"
+  ],
+  [
+   "clase.cuantos_numeros",
+   "listas",
+   "clase"
+  ],
+  [
+   "clase.donde_letras",
+   "listas",
+   "clase"
+  ],
+  [
+   "clase.donde_numeros",
+   "listas",
+   "clase"
+  ],
+  [
+   "clase.letras",
+   "listas",
+   "clase"
+  ],
+  [
+   "clase.letras_y_numeros",
+   "listas",
+   "clase"
+  ],
+  [
+   "clase.numeros",
+   "listas",
+   "clase"
+  ],
+  [
+   "clase.posicion_abecedario",
+   "listas",
+   "clase"
+  ],
+  [
+   "clase.suma_numeros",
+   "listas",
+   "clase"
+  ],
+  [
+   "clase.suma_tramo",
+   "listas",
+   "clase"
+  ],
+  [
+   "conjunto.comunes",
+   "listas",
+   "conjunto"
+  ],
+  [
+   "conjunto.cuantos_comunes",
+   "listas",
+   "conjunto"
+  ],
+  [
+   "conjunto.cuantos_en_total",
+   "listas",
+   "conjunto"
+  ],
+  [
+   "contar.letra",
+   "texto",
+   "contar"
+  ],
+  [
+   "contar.palabra",
+   "texto",
+   "contar"
+  ],
+  [
+   "contar.palabras_acaban",
+   "texto",
+   "contar"
+  ],
+  [
+   "contar.palabras_con",
+   "texto",
+   "contar"
+  ],
+  [
+   "contar.palabras_empiezan",
+   "texto",
+   "contar"
+  ],
+  [
+   "cuenta.division",
+   "calculo",
+   "producto"
+  ],
+  [
+   "cuenta.expresion",
+   "calculo",
+   "expresion"
+  ],
+  [
+   "cuenta.producto",
+   "calculo",
+   "producto"
+  ],
+  [
+   "cuenta.raiz_cuadrada",
+   "calculo",
+   "raiz"
+  ],
+  [
+   "cuenta.raiz_cubica",
+   "calculo",
+   "raiz"
+  ],
+  [
+   "cuenta.resta",
+   "calculo",
+   "suma_resta"
+  ],
+  [
+   "cuenta.suma",
+   "calculo",
+   "suma_resta"
+  ],
+  [
+   "ecuacion.lineal",
+   "calculo",
+   "ecuacion"
+  ],
+  [
+   "ecuacion.sistema",
+   "calculo",
+   "ecuacion"
+  ],
+  [
+   "elemento.collatz",
+   "listas",
+   "elemento"
+  ],
+  [
+   "elemento.entre_4_o_por_4",
+   "listas",
+   "elemento"
+  ],
+  [
+   "elemento.menos_indice",
+   "listas",
+   "elemento"
+  ],
+  [
+   "elemento.por_2_o_por_menos_3",
+   "listas",
+   "elemento"
+  ],
+  [
+   "elemento.potencia_de_2",
+   "listas",
+   "redondear"
+  ],
+  [
+   "elemento.redondear_decenas",
+   "listas",
+   "redondear"
+  ],
+  [
+   "entero.cambiar_base",
+   "calculo",
+   "base"
+  ],
+  [
+   "entero.mcd",
+   "calculo",
+   "divisores"
+  ],
+  [
+   "entero.mcm",
+   "calculo",
+   "divisores"
+  ],
+  [
+   "entero.primos",
+   "calculo",
+   "divisores"
+  ],
+  [
+   "entero.redondear",
+   "calculo",
+   "redondear_uno"
+  ],
+  [
+   "entero.resto",
+   "calculo",
+   "divisores"
+  ],
+  [
+   "erratas.encontrar",
+   "texto",
+   "erratas"
+  ],
+  [
+   "erratas.tildes",
+   "lengua",
+   "erratas"
+  ],
+  [
+   "fecha.formato",
+   "datos",
+   "fecha"
+  ],
+  [
+   "filtro.enteros",
+   "listas",
+   "filtro"
+  ],
+  [
+   "filtro.misma_cifra",
+   "listas",
+   "filtro"
+  ],
+  [
+   "filtro.primos",
+   "listas",
+   "filtro"
+  ],
+  [
+   "filtro.sin_impares",
+   "listas",
+   "filtro"
+  ],
+  [
+   "filtro.sin_multiplos_de_3",
+   "listas",
+   "filtro"
+  ],
+  [
+   "filtro.sin_pares",
+   "listas",
+   "filtro"
+  ],
+  [
+   "funcion.valor",
+   "calculo",
+   "funcion"
+  ],
+  [
+   "hora.antes",
+   "calculo",
+   "hora"
+  ],
+  [
+   "hora.despues",
+   "calculo",
+   "hora"
+  ],
+  [
+   "hora.entre",
+   "calculo",
+   "hora"
+  ],
+  [
+   "interior.maximo",
+   "listas",
+   "interior"
+  ],
+  [
+   "interior.producto",
+   "listas",
+   "interior"
+  ],
+  [
+   "interior.producto_impares",
+   "listas",
+   "interior"
+  ],
+  [
+   "interior.producto_pares",
+   "listas",
+   "interior"
+  ],
+  [
+   "interior.suma_por_indice",
+   "listas",
+   "interior"
+  ],
+  [
+   "letras.cambiar",
+   "texto",
+   "cambiar_letras"
+  ],
+  [
+   "letras.palindromo",
+   "texto",
+   "palindromo"
+  ],
+  [
+   "letras.sin_vocales",
+   "texto",
+   "cambiar_letras"
+  ],
+  [
+   "letras.subcadena_comun",
+   "texto",
+   "comun"
+  ],
+  [
+   "lista.cada_i",
+   "listas",
+   "saltos"
+  ],
+  [
+   "lista.cada_i_desde_k",
+   "listas",
+   "saltos"
+  ],
+  [
+   "lista.cambiar_extremos",
+   "listas",
+   "extremos"
+  ],
+  [
+   "lista.combinaciones",
+   "listas",
+   "combinaciones"
+  ],
+  [
+   "lista.dos_que_suman",
+   "calculo",
+   "dos_que_suman"
+  ],
+  [
+   "lista.invertir",
+   "listas",
+   "invertir"
+  ],
+  [
+   "lista.k_mayor",
+   "calculo",
+   "extremos"
+  ],
+  [
+   "lista.k_menor",
+   "calculo",
+   "extremos"
+  ],
+  [
+   "lista.mayor_absoluto",
+   "calculo",
+   "extremos"
+  ],
+  [
+   "lista.mayor_distancia",
+   "calculo",
+   "distancia"
+  ],
+  [
+   "lista.media",
+   "calculo",
+   "media"
+  ],
+  [
+   "lista.mediana",
+   "calculo",
+   "media"
+  ],
+  [
+   "lista.menor_distancia",
+   "calculo",
+   "distancia"
+  ],
+  [
+   "lista.normalizar",
+   "calculo",
+   "media"
+  ],
+  [
+   "lista.primeros",
+   "listas",
+   "trozo"
+  ],
+  [
+   "lista.producto_del_resto",
+   "listas",
+   "producto_del_resto"
+  ],
+  [
+   "lista.quitar_extremos",
+   "listas",
+   "extremos"
+  ],
+  [
+   "lista.recorrido",
+   "calculo",
+   "distancia"
+  ],
+  [
+   "lista.sin_primeros",
+   "listas",
+   "trozo"
+  ],
+  [
+   "lista.sin_ultimos",
+   "listas",
+   "trozo"
+  ],
+  [
+   "lista.subsecuencia_comun",
+   "texto",
+   "comun"
+  ],
+  [
+   "lista.sumar_uno_a_todos",
+   "listas",
+   "elemento"
+  ],
+  [
+   "lista.tramo",
+   "listas",
+   "trozo"
+  ],
+  [
+   "lista.tramo_reves",
+   "listas",
+   "trozo"
+  ],
+  [
+   "medida.unidades",
+   "calculo",
+   "unidades"
+  ],
+  [
+   "nombre.genero",
+   "lengua",
+   "genero"
+  ],
+  [
+   "nombre.plural",
+   "lengua",
+   "numero"
+  ],
+  [
+   "nombre.singular",
+   "lengua",
+   "numero"
+  ],
+  [
+   "orden.datos",
+   "datos",
+   "ficha"
+  ],
+  [
+   "orden.intencion",
+   "clasificar",
+   "intencion"
+  ],
+  [
+   "palabras.alfabetico",
+   "lengua",
+   "alfabetico"
+  ],
+  [
+   "palabras.cambiadas",
+   "texto",
+   "erratas"
+  ],
+  [
+   "palabras.quitar_por_largo",
+   "texto",
+   "palabras"
+  ],
+  [
+   "palabras.reves",
+   "texto",
+   "palabras"
+  ],
+  [
+   "palabras.reves_por_largo",
+   "texto",
+   "palabras"
+  ],
+  [
+   "signos.cifras_en_orden",
+   "listas",
+   "signos"
+  ],
+  [
+   "signos.letras_en_orden",
+   "listas",
+   "signos"
+  ],
+  [
+   "signos.mas_repetida",
+   "texto",
+   "signos_texto"
+  ],
+  [
+   "signos.mayor_ascii",
+   "texto",
+   "signos_texto"
+  ],
+  [
+   "signos.unicas_de_la_larga",
+   "texto",
+   "signos_texto"
+  ],
+  [
+   "sucesion.siguiente",
+   "calculo",
+   "sucesion"
+  ],
+  [
+   "unir.textos",
+   "listas",
+   "unir"
+  ],
+  [
+   "unir.tramo",
+   "listas",
+   "unir"
+  ],
+  [
+   "unir.tramo_letras_reves",
+   "listas",
+   "unir"
+  ],
+  [
+   "unir.tramo_reves",
+   "listas",
+   "unir"
+  ],
+  [
+   "valores.ascendente",
+   "calculo",
+   "ordenar"
+  ],
+  [
+   "valores.descendente",
+   "calculo",
+   "ordenar"
+  ],
+  [
+   "valores.mas_cercano",
+   "calculo",
+   "distancia"
+  ],
+  [
+   "valores.mayor",
+   "calculo",
+   "extremos"
+  ],
+  [
+   "valores.menor",
+   "calculo",
+   "extremos"
+  ],
+  [
+   "valores.segundo_mayor",
+   "calculo",
+   "extremos"
+  ],
+  [
+   "valores.tercero_mayor",
+   "calculo",
+   "extremos"
+  ],
+  [
+   "vecinos.diferencia",
+   "listas",
+   "vecinos"
+  ],
+  [
+   "vecinos.media",
+   "listas",
+   "vecinos"
+  ],
+  [
+   "verbo.condicional",
+   "lengua",
+   "conjugar"
+  ],
+  [
+   "verbo.futuro",
+   "lengua",
+   "conjugar"
+  ],
+  [
+   "verbo.gerundio",
+   "lengua",
+   "no_personal"
+  ],
+  [
+   "verbo.imperfecto",
+   "lengua",
+   "conjugar"
+  ],
+  [
+   "verbo.infinitivo",
+   "lengua",
+   "no_personal"
+  ],
+  [
+   "verbo.participio",
+   "lengua",
+   "no_personal"
+  ],
+  [
+   "verbo.presente",
+   "lengua",
+   "conjugar"
+  ],
+  [
+   "verbo.preterito",
+   "lengua",
+   "conjugar"
+  ],
+  [
+   "verbo.subjuntivo_imperfecto",
+   "lengua",
+   "conjugar"
+  ],
+  [
+   "verbo.subjuntivo_presente",
+   "lengua",
+   "conjugar"
+  ]
+ ],
+ "familias_sha256": "698118f5958c4e9fd8ba0aa1703662d6f47eb430f6312f29194caef6cf502164",
+ "firma": "a3115fa2ce8e4e63d3afb1194d56e6d893ab216f8439e243eefbb84baa03e33ffb62e1e66f54fc2324682529b4ecbcba",
+ "regla": "colmena/loteria/v1",
+ "resultado": {
+  "algebra.derivada": "examen",
+  "algebra.expandir": "examen",
+  "algebra.segunda_derivada": "examen",
+  "boe.ficha": "entrenar",
+  "boe.tabla": "examen",
+  "clase.cuantas_letras": "examen",
+  "clase.cuantos_numeros": "examen",
+  "clase.donde_letras": "examen",
+  "clase.donde_numeros": "examen",
+  "clase.letras": "examen",
+  "clase.letras_y_numeros": "examen",
+  "clase.numeros": "examen",
+  "clase.posicion_abecedario": "examen",
+  "clase.suma_numeros": "examen",
+  "clase.suma_tramo": "examen",
+  "conjunto.comunes": "examen",
+  "conjunto.cuantos_comunes": "examen",
+  "conjunto.cuantos_en_total": "examen",
+  "contar.letra": "entrenar",
+  "contar.palabra": "entrenar",
+  "contar.palabras_acaban": "entrenar",
+  "contar.palabras_con": "entrenar",
+  "contar.palabras_empiezan": "entrenar",
+  "cuenta.division": "entrenar",
+  "cuenta.expresion": "examen",
+  "cuenta.producto": "entrenar",
+  "cuenta.raiz_cuadrada": "examen",
+  "cuenta.raiz_cubica": "examen",
+  "cuenta.resta": "examen",
+  "cuenta.suma": "examen",
+  "ecuacion.lineal": "entrenar",
+  "ecuacion.sistema": "entrenar",
+  "elemento.collatz": "entrenar",
+  "elemento.entre_4_o_por_4": "entrenar",
+  "elemento.menos_indice": "entrenar",
+  "elemento.por_2_o_por_menos_3": "entrenar",
+  "elemento.potencia_de_2": "examen",
+  "elemento.redondear_decenas": "examen",
+  "entero.cambiar_base": "entrenar",
+  "entero.mcd": "entrenar",
+  "entero.mcm": "entrenar",
+  "entero.primos": "entrenar",
+  "entero.redondear": "entrenar",
+  "entero.resto": "entrenar",
+  "erratas.encontrar": "examen",
+  "erratas.tildes": "examen",
+  "fecha.formato": "examen",
+  "filtro.enteros": "entrenar",
+  "filtro.misma_cifra": "entrenar",
+  "filtro.primos": "entrenar",
+  "filtro.sin_impares": "entrenar",
+  "filtro.sin_multiplos_de_3": "entrenar",
+  "filtro.sin_pares": "entrenar",
+  "funcion.valor": "examen",
+  "hora.antes": "entrenar",
+  "hora.despues": "entrenar",
+  "hora.entre": "entrenar",
+  "interior.maximo": "entrenar",
+  "interior.producto": "entrenar",
+  "interior.producto_impares": "entrenar",
+  "interior.producto_pares": "entrenar",
+  "interior.suma_por_indice": "entrenar",
+  "letras.cambiar": "entrenar",
+  "letras.palindromo": "examen",
+  "letras.sin_vocales": "entrenar",
+  "letras.subcadena_comun": "entrenar",
+  "lista.cada_i": "examen",
+  "lista.cada_i_desde_k": "examen",
+  "lista.cambiar_extremos": "examen",
+  "lista.combinaciones": "entrenar",
+  "lista.dos_que_suman": "entrenar",
+  "lista.invertir": "examen",
+  "lista.k_mayor": "examen",
+  "lista.k_menor": "examen",
+  "lista.mayor_absoluto": "examen",
+  "lista.mayor_distancia": "examen",
+  "lista.media": "examen",
+  "lista.mediana": "examen",
+  "lista.menor_distancia": "examen",
+  "lista.normalizar": "examen",
+  "lista.primeros": "examen",
+  "lista.producto_del_resto": "examen",
+  "lista.quitar_extremos": "examen",
+  "lista.recorrido": "examen",
+  "lista.sin_primeros": "examen",
+  "lista.sin_ultimos": "examen",
+  "lista.subsecuencia_comun": "entrenar",
+  "lista.sumar_uno_a_todos": "entrenar",
+  "lista.tramo": "examen",
+  "lista.tramo_reves": "examen",
+  "medida.unidades": "entrenar",
+  "nombre.genero": "entrenar",
+  "nombre.plural": "examen",
+  "nombre.singular": "examen",
+  "orden.datos": "entrenar",
+  "orden.intencion": "entrenar",
+  "palabras.alfabetico": "entrenar",
+  "palabras.cambiadas": "examen",
+  "palabras.quitar_por_largo": "examen",
+  "palabras.reves": "examen",
+  "palabras.reves_por_largo": "examen",
+  "signos.cifras_en_orden": "examen",
+  "signos.letras_en_orden": "examen",
+  "signos.mas_repetida": "examen",
+  "signos.mayor_ascii": "examen",
+  "signos.unicas_de_la_larga": "examen",
+  "sucesion.siguiente": "examen",
+  "unir.textos": "examen",
+  "unir.tramo": "examen",
+  "unir.tramo_letras_reves": "examen",
+  "unir.tramo_reves": "examen",
+  "valores.ascendente": "examen",
+  "valores.descendente": "examen",
+  "valores.mas_cercano": "examen",
+  "valores.mayor": "examen",
+  "valores.menor": "examen",
+  "valores.segundo_mayor": "examen",
+  "valores.tercero_mayor": "examen",
+  "vecinos.diferencia": "examen",
+  "vecinos.media": "examen",
+  "verbo.condicional": "examen",
+  "verbo.futuro": "examen",
+  "verbo.gerundio": "entrenar",
+  "verbo.imperfecto": "examen",
+  "verbo.infinitivo": "entrenar",
+  "verbo.participio": "entrenar",
+  "verbo.presente": "examen",
+  "verbo.preterito": "examen",
+  "verbo.subjuntivo_imperfecto": "examen",
+  "verbo.subjuntivo_presente": "examen"
+ },
+ "ronda": 35254424
+}

@@ -1,0 +1,6 @@
+{
+  "aviso": "Solo datos públicos. claves: las tres claves públicas ed25519 (hex) que firman los avisos de versión. fuentes: direcciones https de version-firmada.json. contacto: correo de quien publica. Sin las tres cosas, construir.sh se niega a hacer una versión pública; en una candidata (con guion) el programa no busca versiones nuevas y no enseña el botón de actualizar. Cómo crear las claves: despliegue/PASOS.md.",
+  "claves": [],
+  "fuentes": [],
+  "contacto": ""
+}

@@ -1,0 +1,58 @@
+// La página Estado no repite nada que no cuadre: ni un servidor dos veces, ni más puestos ajenos de los que hay.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ajenos, averias, puestosDe, unicos } from "../src/paginas/estado.ts";
+import { leerRed } from "../src/red/tipos.ts";
+
+const dice = (url: string, dir: string | null, puestos_ajenos?: unknown) => ({ url, ms: dir ? 5 : null, v: dir ? { puerta: { dir }, control: { puestos_ajenos } } : null });
+
+test("un servidor que sale con su nombre y con su número cuenta una vez", () => {
+  const l = [dice("https://1-2-3-4.sslip.io", "0xa"), dice("https://b.ejemplo", "0xb"), dice("https://1.2.3.4", "0xa"), dice("https://c.ejemplo", null), dice("https://5.6.7.8", null)];
+  assert.deepEqual(unicos(l).map((x) => x.url), ["https://1-2-3-4.sslip.io", "https://b.ejemplo", "https://c.ejemplo", "https://5.6.7.8"]);
+  assert.equal(unicos([{ url: "x", ms: 1, v: {} }, { url: "y", ms: 1, v: {} }]).length, 2, "los que no dicen quiénes son no se juntan");
+});
+
+test("puestos de fuera: el número más bajo que digan, y nada si no se entiende", () => {
+  assert.equal(ajenos([dice("a", "0xa", 3), dice("b", "0xb", 0)]), 0);
+  assert.equal(ajenos([dice("a", "0xa", 3), dice("b", null)]), 3);
+  for (const x of [undefined, null, "3", 1000, -1, NaN]) assert.equal(ajenos([dice("a", "0xa", x)]), null);
+});
+
+const dir = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
+const red = leerRed({ perfil: { dia: 1800, rondas_turno: 200 }, cuentas_empresa: [dir(0xe1)], puestos: Array.from({ length: 9 }, (_, i) => ({ dir: dir(0x901 + i), url: `https://a${i}.ejemplo` })) });
+const cuenta = (puestos: unknown, aviso?: string) => ({ url: "x", ms: 5, v: { puestos, control: { aviso } } });
+const lleno = (cambia: Record<number, object> = {}) => Array.from({ length: 9 }, (_, i) => ({ silla: i, dir: dir(0x901 + i), en_linea: true, empresa: true, desde_ms: 1000, caduca_ms: 2000, callado_desde_ms: 1500, ...cambia[i] }));
+const deFuera = { dir: dir(0xf1), empresa: false, merito: true };
+
+test("quién tiene cada puesto: lo dicen las puertas, y sin datos no se dice nada", () => {
+  const p = puestosDe(red, [cuenta(lleno({ 4: deFuera }))]);
+  assert.deepEqual(p[4], { dir: dir(0xf1), nuestro: false, enLinea: true, desde: 1000, hasta: 2000, callado: 1500, ganado: true });
+  assert.deepEqual([p[3]!.nuestro, p[3]!.ganado, p.filter((x) => x.nuestro).length], [true, false, 8]);
+  const nada = { dir: "", nuestro: null, enLinea: null, desde: null, hasta: null, callado: null, ganado: false };
+  for (const l of [[], [{ url: "x", ms: null, v: null }], [cuenta(undefined)], [cuenta("nueve")], [cuenta([null, 3, { silla: 0 }, { silla: 0, dir: "Llama al 806" }, { silla: 12, dir: dir(1) }])]]) assert.deepEqual(puestosDe(red, l), Array(9).fill(nada));
+  // Una puerta antigua solo dice la dirección: se sabe cuál es por la lista del primer día.
+  const vieja = puestosDe(red, [cuenta([{ dir: dir(0x902).toUpperCase().replace("X", "x"), en_linea: false }])]);
+  assert.deepEqual([vieja[1], vieja[0]], [{ ...nada, dir: dir(0x902), nuestro: true, enLinea: false }, nada]);
+  // Una fecha imposible no se enseña.
+  assert.equal(puestosDe(red, [cuenta(lleno({ 0: { caduca_ms: 1e300 } }))])[0]!.hasta, null);
+});
+
+test("si las puertas no dicen lo mismo de un puesto, no se presume de que sea de otra persona", () => {
+  assert.equal(puestosDe(red, [cuenta(lleno({ 4: deFuera })), cuenta(lleno())])[4]!.nuestro, true);
+  assert.equal(puestosDe(red, [cuenta(lleno({ 4: { ...deFuera, dir: dir(0xe1) } }))])[4]!.nuestro, true, "es una cuenta de la empresa, diga lo que diga la puerta");
+  // Salvo que una de ellas no pueda leer la red pública: entonces habla de memoria y manda la otra.
+  assert.equal(puestosDe(red, [cuenta(lleno({ 4: deFuera })), cuenta(lleno(), "No puedo leer la cadena")])[4]!.nuestro, false);
+  // Basta con que una lo vea en línea.
+  assert.equal(puestosDe(red, [cuenta(lleno({ 0: { en_linea: false } })), cuenta(lleno())])[0]!.enLinea, true);
+});
+
+test("la avería que ven varias puertas sale una vez, y sigue abierta si alguna lo dice", () => {
+  const ve = (...incidencias: unknown[]) => ({ url: "x", ms: 5, v: { incidencias } });
+  const min = 60_000;
+  const p3 = (ms: number, fin_ms: number | null) => ({ ms, fin_ms, texto: "El puesto 3 de los que aprueban los pagos no contesta a esta entrada." });
+  const una = averias([ve(p3(100 * min, 130 * min)), ve(p3(101 * min, null)), ve(p3(102 * min, 131 * min))]);
+  assert.deepEqual(una.map((x) => [x.ms / min, x.fin_ms]), [[100, null]]);
+  assert.deepEqual(averias([ve(p3(100 * min, 130 * min)), ve(p3(101 * min, 131 * min))]).map((x) => x.fin_ms! / min), [131]);
+  assert.equal(averias([ve(p3(100 * min, 110 * min), p3(200 * min, null), { ms: 100 * min, texto: "Otra cosa" })]).length, 3);
+  assert.deepEqual(averias([ve(null, { texto: "sin hora" }, { ms: -1 }), { url: "y", ms: null, v: null }]), []);
+});

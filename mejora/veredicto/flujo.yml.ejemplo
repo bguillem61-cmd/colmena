@@ -1,0 +1,44 @@
+# Calibración, bloque V y repaso del 10 %, repartidos entre ordenadores de GitHub.
+# Copiar a .github/workflows/veredicto.yml (de esa carpeta se ocupa otra pieza). Solo prueba el modelo que publica este
+# repositorio: aquí no se generan datos, no se entrena, no se ganan monedas y no se hacen las preguntas peligrosas.
+# Cada parte para sola a los 270 minutos y guarda lo hecho. Lo que falte se sigue otro día con la misma orden.
+name: veredicto
+on:
+  workflow_dispatch:
+    inputs:
+      que: {description: "calibrar, examen (solo el bloque V) o repaso", required: true, default: calibrar}
+      modelo: {description: "para calibrar: nombre del modelo original en examen_base/modelos.json", default: ""}
+      carpeta: {description: "carpeta del repositorio con congelacion.json, azar.json, vetados.json y repaso-sorteo.json", default: ""}
+      url_anadido: {description: "dirección https del añadido", default: ""}
+permissions:
+  contents: read
+concurrency: {group: "veredicto-${{ inputs.que }}", cancel-in-progress: false}
+jobs:
+  contestar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with: {python-version: "3.13"}
+      - name: Contestar una parte
+        env: {QUE: "${{ inputs.que }}", MODELO: "${{ inputs.modelo }}", CARPETA: "${{ inputs.carpeta }}", URL_ANADIDO: "${{ inputs.url_anadido }}", N: "${{ matrix.n }}", EXTRA: "--minutos 270"}
+        run: |
+          mkdir -p "$RUNNER_TEMP/r"
+          if [ "$QUE" = calibrar ]; then
+            bash mejora/veredicto/maquina.sh calibrar "$MODELO" "$N/14" "$RUNNER_TEMP/r/cal-$N.json"
+          else
+            cp -r "$CARPETA" "$RUNNER_TEMP/e"
+            papel=$([ $((N % 2)) = 0 ] && echo base || echo candidato)
+            bash mejora/veredicto/maquina.sh "$QUE" "$RUNNER_TEMP/e" "$papel" "$((N / 2))/7" $([ "$QUE" = examen ] && echo V)
+            find "$RUNNER_TEMP/e" -path '*respuestas/*' -name '*.json*' -exec cp {} "$RUNNER_TEMP/r/" \;
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: {name: "r-${{ matrix.n }}", path: "${{ runner.temp }}/r/", retention-days: 30}

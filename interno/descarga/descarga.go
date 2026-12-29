@@ -1,0 +1,706 @@
+// Paquete descarga: baja ficheros grandes de varias fuentes y solo acepta el contenido exacto.
+//
+// Un fichero nunca se da por bueno por su nombre: siempre se comprueban su tamaño y su sha256.
+// Las descargas a medias se guardan aparte y se continúan; el nombre final aparece de una vez,
+// cuando el contenido ya está comprobado.
+package descarga
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"hash"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"colmena/interno/tipos"
+)
+
+// Errores que quien llama puede querer distinguir.
+var (
+	ErrContenido = errors.New("el contenido no es el esperado")
+	ErrEspacio   = errors.New("no hay espacio suficiente en el disco")
+)
+
+const margenDisco = 200 << 20 // se deja siempre algo libre
+
+// Plazos. Son variables para poder probar los fallos sin esperar minutos.
+var (
+	sinDatos    = 45 * time.Second // corte de una conexión que no avanza
+	esperaCorta = 2 * time.Second  // primera espera entre reintentos
+	reintentos  = 4                // seguidos y sin avanzar nada, por fuente
+)
+
+var reSha = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// CarpetaMotor y CarpetaModelos: dónde guarda cada cosa el programa dentro de su carpeta de datos.
+func CarpetaMotor(datos string) string   { return filepath.Join(datos, "motor") }
+func CarpetaModelos(datos string) string { return filepath.Join(datos, "modelos") }
+
+// Modelo baja el modelo del manifiesto, si no está ya, y devuelve su ruta comprobada.
+func Modelo(ctx context.Context, datos string, man tipos.Manifiesto, avance func(hechos, total int64)) (string, error) {
+	x := man.Modelo
+	return Fichero(ctx, CarpetaModelos(datos), x.Archivo, x.Sha256, x.Bytes, x.Fuentes, avance)
+}
+
+// Parche baja la mejora del manifiesto. Devuelve "" si el modelo no lleva ninguna.
+func Parche(ctx context.Context, datos string, man tipos.Manifiesto, avance func(hechos, total int64)) (string, error) {
+	x := man.Parche
+	if x == nil {
+		return "", nil
+	}
+	return Fichero(ctx, CarpetaModelos(datos), x.Archivo, x.Sha256, x.Bytes, x.Fuentes, avance)
+}
+
+type visto struct {
+	bytes int64
+	fecha time.Time
+	sha   string
+}
+
+var (
+	vistosMu sync.Mutex
+	vistos   = map[string]visto{} // comprobados en esta ejecución, con su tamaño y fecha
+)
+
+// Comprobar verifica tamaño y sha256 de un fichero. Dentro de una misma ejecución no repite el
+// cálculo si el fichero no ha cambiado.
+func Comprobar(ctx context.Context, ruta, sha string, bytes int64) error {
+	sha = strings.ToLower(sha)
+	if !reSha.MatchString(sha) {
+		return errors.New("falta el sha256 con el que comparar")
+	}
+	f, err := os.Open(ruta)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("no está el fichero %s", ruta)
+		}
+		return err
+	}
+	defer f.Close()
+	i, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if !i.Mode().IsRegular() {
+		return fmt.Errorf("%s no es un fichero normal", ruta)
+	}
+	if bytes > 0 && i.Size() != bytes {
+		return fmt.Errorf("%w: %s ocupa %d bytes y debería ocupar %d", ErrContenido, filepath.Base(ruta), i.Size(), bytes)
+	}
+	vistosMu.Lock()
+	v, ok := vistos[ruta]
+	vistosMu.Unlock()
+	if !ok || v.bytes != i.Size() || !v.fecha.Equal(i.ModTime()) {
+		h := sha256.New()
+		if _, err := io.CopyBuffer(h, lectorCtx{ctx, f}, make([]byte, 1<<20)); err != nil {
+			return err
+		}
+		v = visto{i.Size(), i.ModTime(), hex.EncodeToString(h.Sum(nil))}
+		vistosMu.Lock()
+		vistos[ruta] = v
+		vistosMu.Unlock()
+	}
+	if v.sha != sha {
+		return fmt.Errorf("%w: el sha256 de %s es %s y debería ser %s", ErrContenido, filepath.Base(ruta), v.sha, sha)
+	}
+	return nil
+}
+
+type lectorCtx struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (l lectorCtx) Read(b []byte) (int, error) {
+	if err := l.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return l.r.Read(b)
+}
+
+// NombreValido: un nombre simple, sin carpetas ni caracteres problemáticos en ningún sistema.
+func NombreValido(n string) bool {
+	if n == "" || len(n) > 200 || strings.HasPrefix(n, ".") || strings.HasSuffix(n, ".") || strings.HasSuffix(n, " ") {
+		return false
+	}
+	for _, c := range n {
+		if c < 32 || c == 127 || strings.ContainsRune(`/\:*?"<>|`, c) {
+			return false
+		}
+	}
+	b, _, _ := strings.Cut(strings.ToUpper(n), ".")
+	switch b {
+	case "CON", "PRN", "AUX", "NUL":
+		return false
+	}
+	return len(b) != 4 || !(strings.HasPrefix(b, "COM") || strings.HasPrefix(b, "LPT")) || b[3] < '0' || b[3] > '9'
+}
+
+// Fichero deja en dir un fichero con ese nombre y exactamente ese contenido, y devuelve su ruta.
+//
+// Cada fuente es una dirección https. Si acaba en varias partes, se escriben seguidas y separadas
+// por "|". También valen los registros de imágenes (Docker Hub, GitHub) que dan un pase anónimo.
+// avance puede ser nil; se llama como mucho unas cinco veces por segundo.
+func Fichero(ctx context.Context, dir, nombre, sha string, bytes int64, fuentes []string, avance func(hechos, total int64)) (string, error) {
+	sha = strings.ToLower(sha)
+	switch {
+	case !NombreValido(nombre):
+		return "", fmt.Errorf("nombre de fichero no permitido: %q", nombre)
+	case !reSha.MatchString(sha):
+		return "", fmt.Errorf("no se puede bajar %s sin saber su sha256", nombre)
+	case bytes <= 0:
+		return "", fmt.Errorf("no se puede bajar %s sin saber su tamaño", nombre)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	ruta, err := filepath.Abs(filepath.Join(dir, nombre))
+	if err != nil {
+		return "", err
+	}
+	if Comprobar(ctx, ruta, sha, bytes) == nil {
+		if avance != nil {
+			avance(bytes, bytes)
+		}
+		return ruta, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	d := &bajada{ruta: ruta, sha: sha, bytes: bytes, avance: avance}
+	d.parcial = parcialDe(ruta, sha)
+	if err := d.abrir(ctx); err != nil {
+		return "", err
+	}
+	defer d.dejar()
+	// Otro programa pudo terminar la misma descarga mientras se esperaba el turno.
+	if Comprobar(ctx, ruta, sha, bytes) == nil {
+		d.borrar()
+		return ruta, nil
+	}
+	if len(fuentes) == 0 {
+		return "", fmt.Errorf("no hay ninguna dirección de donde bajar %s", nombre)
+	}
+	if libre, err := espacioLibre(dir); err == nil && libre < uint64(bytes-d.hechos+margenDisco) {
+		return "", fmt.Errorf("%w: faltan por bajar %s y solo quedan %s libres en %s", ErrEspacio, Tamano(bytes-d.hechos), Tamano(int64(libre)), dir)
+	}
+	if err := d.traer(ctx, fuentes); err != nil {
+		return "", err
+	}
+	return ruta, nil
+}
+
+func parcialDe(ruta, sha string) string { return ruta + "." + sha[:12] + ".parcial" }
+
+// AMedias dice cuántos bytes del modelo ya ocupan sitio en el disco, de una bajada que se cortó.
+func AMedias(datos string, man tipos.Manifiesto) int64 {
+	sha := strings.ToLower(man.Modelo.Sha256)
+	if !reSha.MatchString(sha) {
+		return 0
+	}
+	i, err := os.Stat(parcialDe(filepath.Join(CarpetaModelos(datos), man.Modelo.Archivo), sha))
+	if err != nil {
+		return 0
+	}
+	return min(i.Size(), man.Modelo.Bytes)
+}
+
+// Tamano escribe una cantidad de bytes para una persona.
+func Tamano(b int64) string {
+	switch {
+	case b >= 1e9:
+		return strings.Replace(fmt.Sprintf("%.1f GB", float64(b)/1e9), ".", ",", 1)
+	case b >= 1e6:
+		return fmt.Sprintf("%d MB", b/1e6)
+	}
+	return fmt.Sprintf("%d KB", (b+999)/1000)
+}
+
+type bajada struct {
+	ruta, parcial, sha string
+	bytes, hechos      int64
+	avance             func(int64, int64)
+	ultimo             time.Time
+	f                  *os.File
+	h                  hash.Hash
+}
+
+// abrir toma el fichero a medias, solo para este programa, y repasa lo que ya tenía.
+func (d *bajada) abrir(ctx context.Context) error {
+	f, err := os.OpenFile(d.parcial, os.O_RDWR|os.O_CREATE, 0o644)
+	if err != nil {
+		return err
+	}
+	for {
+		ok, err := bloquear(f)
+		if err != nil {
+			f.Close()
+			return err
+		}
+		if ok {
+			break
+		}
+		if err := dormir(ctx, time.Second); err != nil { // otro programa lo está bajando
+			f.Close()
+			return err
+		}
+	}
+	d.f, d.h = f, sha256.New()
+	n, err := io.CopyBuffer(d.h, lectorCtx{ctx, f}, make([]byte, 1<<20))
+	if err != nil {
+		f.Close()
+		return err
+	}
+	d.hechos = n
+	if n > d.bytes {
+		if err := d.vaciar(); err != nil {
+			f.Close()
+			return err
+		}
+	}
+	d.contar(true)
+	return nil
+}
+
+func (d *bajada) vaciar() error {
+	if err := d.f.Truncate(0); err != nil {
+		return err
+	}
+	if _, err := d.f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	d.h.Reset()
+	d.hechos = 0
+	return nil
+}
+
+func (d *bajada) dejar() {
+	if d.f != nil {
+		d.f.Close()
+		d.f = nil
+	}
+}
+
+func (d *bajada) borrar() {
+	d.dejar()
+	_ = os.Remove(d.parcial)
+}
+
+func (d *bajada) contar(ya bool) {
+	if d.avance != nil && (ya || time.Since(d.ultimo) > 200*time.Millisecond) {
+		d.ultimo = time.Now()
+		d.avance(d.hechos, d.bytes)
+	}
+}
+
+func dormir(ctx context.Context, t time.Duration) error {
+	r := time.NewTimer(t)
+	defer r.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-r.C:
+		return nil
+	}
+}
+
+// errorFuente: esta fuente no sirve para este fichero; insistir no lo arregla.
+type errorFuente struct{ error }
+
+func (d *bajada) completo() bool {
+	return d.hechos == d.bytes && hex.EncodeToString(d.h.Sum(nil)) == d.sha
+}
+
+// traer prueba las fuentes por orden, dos vueltas. Cada una sigue donde se quedó la anterior.
+func (d *bajada) traer(ctx context.Context, fuentes []string) error {
+	var fallos []string
+	malas := map[int]bool{}
+	for vuelta := 0; vuelta < 2 && len(malas) < len(fuentes); vuelta++ {
+		for i, u := range fuentes {
+			for !malas[i] {
+				desde := d.hechos
+				err := d.fuente(ctx, u)
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				var ed errorDisco
+				if errors.Is(err, ErrEspacio) || errors.As(err, &ed) {
+					return err
+				}
+				if err != nil {
+					var ef errorFuente
+					malas[i] = errors.As(err, &ef)
+					fallos = append(fallos, fmt.Sprintf("%s: %v", servidor(u), err))
+					break // la siguiente fuente continúa
+				}
+				if d.completo() {
+					return d.terminar(ctx)
+				}
+				// El contenido no coincide. Si todo venía de esta fuente, es ella la que está mal. Si
+				// había trozos de otra, no se sabe: se empieza de cero solo con esta.
+				if err := d.vaciar(); err != nil {
+					return err
+				}
+				fallos = append(fallos, fmt.Sprintf("%s: %v", servidor(u), ErrContenido))
+				malas[i] = desde == 0
+			}
+		}
+	}
+	return fmt.Errorf("no se ha podido bajar %s. Comprueba la conexión a internet y vuelve a intentarlo: lo ya bajado se aprovecha. Detalle: %s", filepath.Base(d.ruta), strings.Join(fallos, "; "))
+}
+
+// terminar asegura los datos en el disco y pone el nombre final de una sola vez.
+func (d *bajada) terminar(ctx context.Context) error {
+	if err := d.f.Sync(); err != nil {
+		return err
+	}
+	d.dejar()
+	// En Windows no se puede poner el nombre mientras otro programa tiene abierto el fichero, por ejemplo
+	// porque está comprobando el mismo que acaba de bajar él. Suele durar muy poco: se insiste un rato.
+	for fin := time.Now().Add(10 * time.Second); ; {
+		err := os.Rename(d.parcial, d.ruta)
+		if err == nil {
+			break
+		}
+		if Comprobar(ctx, d.ruta, d.sha, d.bytes) == nil {
+			os.Remove(d.parcial)
+			return nil // otro programa llegó antes con lo mismo
+		}
+		if ctx.Err() != nil || time.Now().After(fin) {
+			return fmt.Errorf("el fichero se ha bajado bien pero no se ha podido guardar con su nombre (¿lo está usando otro programa?): %w", err)
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	if i, err := os.Stat(d.ruta); err == nil {
+		vistosMu.Lock()
+		vistos[d.ruta] = visto{i.Size(), i.ModTime(), d.sha}
+		vistosMu.Unlock()
+	}
+	d.contar(true)
+	return nil
+}
+
+// mover cambia un nombre de una vez. En Windows el antivirus retiene unos segundos lo recién escrito,
+// sobre todo si son programas: se insiste un poco antes de darse por vencido.
+func mover(de, a string) error {
+	for i := 0; ; i++ {
+		err := os.Rename(de, a)
+		var n syscall.Errno
+		retenido := runtime.GOOS == "windows" && errors.As(err, &n) && (n == 5 || n == 32) // acceso denegado, en uso
+		if err == nil || !retenido || i >= 20 {
+			return err
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+}
+
+func servidor(u string) string {
+	if p, err := url.Parse(strings.Split(u, "|")[0]); err == nil && p.Host != "" {
+		return p.Host
+	}
+	return u
+}
+
+// fuente sigue bajando de una fuente hasta completar el tamaño, con reintentos.
+func (d *bajada) fuente(ctx context.Context, u string) error {
+	partes := strings.Split(u, "|")
+	for i := range partes {
+		partes[i] = strings.TrimSpace(partes[i])
+		if err := direccionValida(partes[i]); err != nil {
+			return errorFuente{err}
+		}
+	}
+	c := &cliente{http: nuevoHTTP()}
+	defer c.http.CloseIdleConnections()
+	var tam []int64
+	seguidos := 0
+	for d.hechos < d.bytes {
+		antes := d.hechos
+		err := func() error {
+			if tam == nil {
+				t, err := c.tamanos(ctx, partes, d.bytes)
+				if err != nil {
+					return err
+				}
+				tam = t
+			}
+			return d.tramo(ctx, c, partes, tam)
+		}()
+		if err == nil {
+			continue
+		}
+		var ef errorFuente
+		var ed errorDisco
+		if ctx.Err() != nil || errors.As(err, &ef) || errors.As(err, &ed) || errors.Is(err, ErrEspacio) {
+			return err
+		}
+		if d.hechos > antes {
+			seguidos = 0
+		}
+		if seguidos++; seguidos > reintentos {
+			return err
+		}
+		if err := dormir(ctx, esperaCorta<<(seguidos-1)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// tramo baja lo que falta de la parte en la que se quedó.
+func (d *bajada) tramo(ctx context.Context, c *cliente, partes []string, tam []int64) error {
+	i, ini := 0, int64(0)
+	for i < len(tam)-1 && d.hechos >= ini+tam[i] {
+		ini += tam[i]
+		i++
+	}
+	en, quedan := d.hechos-ini, tam[i]-(d.hechos-ini)
+	ctx, cortar := context.WithCancel(ctx)
+	defer cortar()
+	vigia := time.AfterFunc(sinDatos, cortar)
+	defer vigia.Stop()
+	r, err := c.abrir(ctx, partes[i], en, tam[i])
+	if err != nil {
+		return err
+	}
+	defer r.Body.Close()
+	if r.StatusCode == http.StatusOK && en > 0 {
+		// La fuente no sabe continuar: se saltan los bytes que ya se tienen.
+		for salto := en; salto > 0; {
+			vigia.Reset(sinDatos)
+			n, err := io.CopyN(io.Discard, r.Body, min(salto, 1<<20))
+			if err != nil {
+				return fmt.Errorf("conexión cortada: %w", err)
+			}
+			salto -= n
+		}
+	}
+	b := make([]byte, 256<<10)
+	for quedan > 0 {
+		vigia.Reset(sinDatos)
+		n, err := r.Body.Read(b[:min(int64(len(b)), quedan)])
+		if n > 0 {
+			if _, e := d.f.Write(b[:n]); e != nil {
+				if libre, x := espacioLibre(filepath.Dir(d.ruta)); x == nil && libre < 16<<20 {
+					return fmt.Errorf("%w: %v", ErrEspacio, e)
+				}
+				return errorDisco{e}
+			}
+			d.h.Write(b[:n])
+			d.hechos += int64(n)
+			quedan -= int64(n)
+			d.contar(false)
+		}
+		if err != nil && quedan > 0 {
+			if errors.Is(err, io.EOF) {
+				err = io.ErrUnexpectedEOF
+			}
+			return fmt.Errorf("conexión cortada: %w", err)
+		}
+	}
+	return nil
+}
+
+type errorDisco struct{ error }
+
+func direccionValida(u string) error {
+	p, err := url.Parse(u)
+	if err != nil || p.Host == "" {
+		return fmt.Errorf("dirección no válida: %q", u)
+	}
+	if p.Scheme == "https" {
+		return nil
+	}
+	ip := net.ParseIP(p.Hostname())
+	if p.Scheme == "http" && (p.Hostname() == "localhost" || ip != nil && ip.IsLoopback()) {
+		return nil // pruebas en el mismo ordenador
+	}
+	return fmt.Errorf("solo se admiten direcciones https: %q", u)
+}
+
+// --- peticiones ---
+
+type cliente struct {
+	http  *http.Client
+	pases map[string]string // pase anónimo por servidor
+}
+
+func nuevoHTTP() *http.Client {
+	t := &http.Transport{Proxy: http.ProxyFromEnvironment, ForceAttemptHTTP2: true, TLSHandshakeTimeout: 20 * time.Second,
+		ResponseHeaderTimeout: time.Minute, IdleConnTimeout: 30 * time.Second, DisableCompression: true,
+		DialContext: (&net.Dialer{Timeout: 20 * time.Second, KeepAlive: 30 * time.Second}).DialContext}
+	return &http.Client{Transport: t, CheckRedirect: func(r *http.Request, via []*http.Request) error {
+		if len(via) > 10 {
+			return errors.New("demasiados saltos de una dirección a otra")
+		}
+		return direccionValida(r.URL.String())
+	}}
+}
+
+func (c *cliente) hacer(ctx context.Context, u, rango string) (*http.Response, error) {
+	for vez := 0; ; vez++ {
+		q, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return nil, errorFuente{err}
+		}
+		q.Header.Set("User-Agent", "descarga/1")
+		q.Header.Set("Range", rango)
+		if p := c.pases[q.URL.Host]; p != "" {
+			q.Header.Set("Authorization", "Bearer "+p)
+		}
+		r, err := c.http.Do(q)
+		if err != nil {
+			return nil, err
+		}
+		if r.StatusCode == http.StatusUnauthorized && vez == 0 {
+			reto := r.Header.Get("WWW-Authenticate")
+			r.Body.Close()
+			if err := c.pase(ctx, q.URL.Host, reto); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		return r, nil
+	}
+}
+
+var reReto = regexp.MustCompile(`(\w+)="([^"]*)"`)
+
+// pase pide el permiso anónimo de los registros de imágenes (norma OCI).
+func (c *cliente) pase(ctx context.Context, host, reto string) error {
+	if !strings.HasPrefix(strings.ToLower(reto), "bearer ") {
+		return errorFuente{errors.New("la fuente pide identificarse")}
+	}
+	v, realm := url.Values{}, ""
+	for _, x := range reReto.FindAllStringSubmatch(reto, -1) {
+		if x[1] == "realm" {
+			realm = x[2]
+		} else if x[1] == "service" || x[1] == "scope" {
+			v.Set(x[1], x[2])
+		}
+	}
+	if err := direccionValida(realm); err != nil {
+		return errorFuente{err}
+	}
+	q, err := http.NewRequestWithContext(ctx, http.MethodGet, realm+"?"+v.Encode(), nil)
+	if err != nil {
+		return errorFuente{err}
+	}
+	r, err := c.http.Do(q)
+	if err != nil {
+		return err
+	}
+	defer r.Body.Close()
+	var t struct {
+		Token  string `json:"token"`
+		Token2 string `json:"access_token"`
+	}
+	if r.StatusCode != http.StatusOK {
+		return estado(r)
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&t); err != nil {
+		return err
+	}
+	if t.Token == "" {
+		t.Token = t.Token2
+	}
+	if t.Token == "" {
+		return errorFuente{errors.New("la fuente no ha dado un pase")}
+	}
+	if c.pases == nil {
+		c.pases = map[string]string{}
+	}
+	c.pases[host] = t.Token
+	return nil
+}
+
+func estado(r *http.Response) error {
+	err := fmt.Errorf("la fuente ha contestado %d", r.StatusCode)
+	switch r.StatusCode {
+	case http.StatusRequestTimeout, http.StatusTooManyRequests:
+		return err
+	}
+	if r.StatusCode >= 500 {
+		return err
+	}
+	return errorFuente{err}
+}
+
+// total lee el tamaño completo que anuncia una respuesta, o -1.
+func total(r *http.Response) int64 {
+	if r.StatusCode == http.StatusPartialContent {
+		_, t, ok := strings.Cut(r.Header.Get("Content-Range"), "/")
+		if n, err := strconv.ParseInt(t, 10, 64); ok && err == nil {
+			return n
+		}
+		return -1
+	}
+	return r.ContentLength
+}
+
+// tamanos averigua cuánto ocupa cada parte y comprueba que suman lo esperado antes de bajar nada.
+func (c *cliente) tamanos(ctx context.Context, partes []string, bytes int64) ([]int64, error) {
+	if len(partes) == 1 {
+		return []int64{bytes}, nil // se comprueba al abrir
+	}
+	t, suma := make([]int64, len(partes)), int64(0)
+	for i, u := range partes {
+		ctx, fin := context.WithTimeout(ctx, 2*time.Minute)
+		r, err := c.hacer(ctx, u, "bytes=0-0")
+		if err != nil {
+			fin()
+			return nil, err
+		}
+		n := total(r)
+		r.Body.Close()
+		fin()
+		if r.StatusCode != http.StatusOK && r.StatusCode != http.StatusPartialContent {
+			return nil, estado(r)
+		}
+		if n <= 0 {
+			return nil, errorFuente{errors.New("la fuente no dice cuánto ocupa el fichero")}
+		}
+		t[i] = n
+		suma += n
+	}
+	if suma != bytes {
+		return nil, errorFuente{fmt.Errorf("las partes suman %d bytes y deberían sumar %d", suma, bytes)}
+	}
+	return t, nil
+}
+
+// abrir pide un fichero desde un punto. Si la fuente anuncia otro tamaño, no se baja nada de ella.
+func (c *cliente) abrir(ctx context.Context, u string, desde, bytes int64) (*http.Response, error) {
+	r, err := c.hacer(ctx, u, fmt.Sprintf("bytes=%d-", desde))
+	if err != nil {
+		return nil, err
+	}
+	malo := func(err error) (*http.Response, error) { r.Body.Close(); return nil, err }
+	switch r.StatusCode {
+	case http.StatusOK, http.StatusPartialContent:
+	default:
+		return malo(estado(r))
+	}
+	if n := total(r); n >= 0 && n != bytes {
+		return malo(errorFuente{fmt.Errorf("la fuente tiene un fichero de %d bytes y se esperaban %d", n, bytes)})
+	}
+	if r.StatusCode == http.StatusPartialContent && !strings.HasPrefix(r.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", desde)) {
+		return malo(errorFuente{errors.New("la fuente no ha dado el trozo que se le pidió")})
+	}
+	return r, nil
+}

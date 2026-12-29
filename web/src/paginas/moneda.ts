@@ -1,0 +1,158 @@
+// Página «Moneda»: todo se lee de la red pública. La lista de quién tiene monedas sale de los
+// resúmenes que publican los puestos, y cada saldo, del contrato.
+import { h, vaciar } from "../dom.ts";
+import { guardar, leer } from "../guardar.ts";
+import { dibujo3d, icono } from "../iconos.ts";
+import { duracion, fecha, hora, monedas, numero, t } from "../idioma.ts";
+import { cabecera, corta, dato, fuera, panel } from "../piezas.ts";
+import { type Cuentas, explorador, leerMoneda, saldos, tenedores } from "../red/cadena.ts";
+import { directorio } from "../red/directorio.ts";
+import type { Red } from "../red/tipos.ts";
+
+const porcentaje = (a: bigint, b: bigint): string => {
+  if (b === 0n) return "0\u00a0%";
+  const p = Number((a * 1_000_000n) / b) / 10_000;
+  const n = p.toLocaleString(t.local, { maximumFractionDigits: p < 1 ? 3 : 1 });
+  return p > 0 && p < 0.001 ? `<0${(0.001).toLocaleString(t.local).slice(1)}\u00a0%` : `${n}\u00a0%`;
+};
+
+/** Una línea que se llena según a / b. Es adorno: el número va siempre escrito al lado. */
+function medidor(a: bigint, b: bigint): Node {
+  const i = h("i");
+  i.style.width = `${b && a ? Math.max(Number((a * 10_000n) / b) / 100, 0.5) : 0}%`;
+  return h("span", { clase: "medidor", "aria-hidden": "true" }, i);
+}
+
+const PARTES = [85, 10, 5]; // cada una tiene su color (.p1, .p2, .p3), el mismo en toda la página
+const clave = () => h("i", { clase: "clave", "aria-hidden": "true" });
+
+/** ahora: el sitio donde después se pone lo que hay hoy de cada parte. */
+function reparto(ahora: HTMLElement[]): Node {
+  const m = t.moneda;
+  return panel(m.repartoTitulo, { clase: "reparto", justo: true, extra: h("p", { clase: "tenue" }, m.repartoNota) },
+    h("div", { clase: "barra", role: "img", "aria-label": m.reparto.map(([n], i) => `${n}: ${PARTES[i]} %`).join(". ") },
+      PARTES.map((p, i) => h("span", { clase: `parte p${i + 1}`, title: `${m.reparto[i]![0]}: ${p}\u00a0%` }, p))),
+    h("ul", { clase: "zonas leyenda" }, m.reparto.map(([n, d], i) => h("li", { clase: `p${i + 1}` },
+      h("div", null, h("h3", null, clave(), `${PARTES[i]} · ${n}`), h("p", null, d)), ahora[i]))),
+    h("p", { clase: "remate" }, icono("info"), m.ritmo));
+}
+
+function contratos(red: Red): Node {
+  const m = t.moneda;
+  const c = red.contratos;
+  const l: [string, string, "token" | "address"][] = [
+    [m.nombres.moneda, c.moneda, "token"], [m.nombres.liquidador, c.liquidador, "address"], [m.nombres.caja, c.caja, "address"],
+    [m.nombres.boveda, c.boveda, "address"], [m.nombres.fondo, c.fondo, "address"],
+  ];
+  const ex = explorador(red, "token", c.moneda);
+  return panel(m.contratos, { clase: "contratos" },
+    h("ul", { clase: "filas" }, l.map(([n, d, tipo]) => {
+      const u = explorador(red, tipo, d);
+      return h("li", null, h("span", { clase: "crece" }, n), u ? fuera(u, corta(d), "mono") : h("code", { title: d }, corta(d)));
+    })),
+    ex ? fuera(ex, m.explorador, "boton") : h("p", { clase: "tenue" }, m.sinExplorador));
+}
+
+async function lista(red: Red, k: Cuentas, caja: HTMLElement): Promise<void> {
+  const m = t.moneda;
+  const claveLista = `tenedores.${red.contratos.liquidador}`;
+  const g = leer<{ hasta: number; cuentas: string[] }>(claveLista);
+  const x = k.ultima === null ? { hasta: -1, cuentas: [] as string[], faltan: 0 } : await tenedores(red, k.ultima, g);
+  if (k.ultima !== null && x.faltan === 0) guardar(claveLista, { hasta: x.hasta, cuentas: x.cuentas.slice(0, 5000) });
+  const papel = new Map<string, [nombre: string, parte: number]>([
+    [red.contratos.boveda, [m.papeles.boveda, 2]], [red.contratos.fondo, [m.papeles.fondo, 3]], [red.contratos.caja, [m.papeles.caja, 1]],
+    ...[k.empresa, ...red.cuentas_empresa].flatMap((c): [string, [string, number]][] => (c ? [[c, [m.papeles.empresa, 2]]] : [])),
+  ]);
+  const dirs = [...new Set([...papel.keys(), ...x.cuentas])].filter(Boolean);
+  const s = await saldos(red, dirs);
+  const filas = [...s].filter(([, v]) => v > 0n).sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0));
+  const suma = filas.reduce((a, [, v]) => a + v, 0n);
+  // Entre leer el total y leer los saldos puede haber cambiado algo: un desajuste mínimo se ve y se dice.
+  const falta = k.existen > suma ? k.existen - suma : 0n;
+  const ver = 100;
+  vaciar(caja,
+    h("table", { clase: "tenedores" },
+      h("thead", null, h("tr", null, h("th", { scope: "col" }, `${m.quien} · ${m.direccion}`), h("th", { scope: "col", clase: "cifra" }, m.saldo), h("th", { scope: "col", clase: "cifra parte" }, m.parte))),
+      h("tbody", null, filas.slice(0, ver).map(([d, v]) => {
+        const u = explorador(red, "address", d);
+        const [nombre, parte] = papel.get(d) ?? [m.papeles.ayuda, 1];
+        const quien = [clave(), h("span", null, nombre, h("small", { clase: "mono", title: d }, corta(d)))];
+        return h("tr", { clase: `p${parte}` },
+          h("th", { scope: "row" }, u ? fuera(u, quien, "quien") : h("span", { clase: "quien" }, quien)),
+          h("td", { clase: "cifra" }, monedas(v), h("small", null, porcentaje(v, k.existen))), // en el móvil la parte va debajo
+          h("td", { clase: "cifra parte" }, h("div", null, medidor(v, k.existen), porcentaje(v, k.existen))));
+      }))),
+    h("p", { clase: `remate ${falta ? "mal" : ""}` }, icono(falta ? "aviso" : "bien"),
+      falta ? m.faltan(monedas(falta)) : m.completa, filas.length > ver && ` ${m.otras(numero(filas.length - ver))}`));
+}
+
+export function paginaMoneda(raiz: HTMLElement): () => void {
+  const m = t.moneda;
+  const cartelFin = h("p", null, m.cartelSinFecha);
+  const cartel = h("div", { clase: "nota con-icono", role: "note" }, icono("aviso"), h("div", null, h("p", null, h("strong", null, m.cartel)), cartelFin, h("p", null, m.engano)));
+  const cifras = h("div", { clase: "recuento" });
+  const ahora = PARTES.map(() => h("div"));
+  const quien = h("div");
+  const enQuien = (texto: string) => vaciar(quien, h("p", { clase: "sin-nada", role: "status" }, texto));
+  enQuien(t.cargando);
+  const abajo = h("div", { clase: "rejilla con-lado" }, panel(m.tenedores, { clase: "quien-tiene", justo: true }, h("p", { clase: "bajo-titulo" }, m.tenedoresNota), quien));
+  raiz.append(
+    h("section", { clase: "panel destaca esq portada" },
+      h("div", { clase: "cuerpo" }, dibujo3d("moneda"), cabecera(m.titulo, m.entrada), cartel), cifras),
+    reparto(ahora), abajo);
+  let sigue = true;
+  let red: Red | undefined;
+
+  /** Las cifras o, mientras llegan, sus huecos: así nada se mueve de sitio. */
+  function contar(k?: Cuentas): void {
+    const v = (x: bigint | undefined) => (x === undefined ? "…" : monedas(x));
+    vaciar(cifras,
+      h("dl", null,
+        dato(m.existen, v(k?.existen)), dato(m.creadas, v(k?.creadas)), dato(m.destruidas, v(k && k.creadas - k.existen)), dato(m.maximo, v(k?.tope), m.maximoDetalle)),
+      h("div", { clase: "medida" }, medidor(k?.creadas ?? 0n, k?.tope ?? 0n),
+        k ? [h("p", null, m.delMaximo(porcentaje(k.creadas, k.tope))), h("p", null, m.leido(hora(Date.now()), k.punto))] : h("p", { role: "status" }, t.cargando)));
+  }
+  contar();
+  /** Lo que se dice en su lugar cuando no las hay. */
+  const sinCifras = (titulo: string, texto: Node | string) => vaciar(cifras, h("div", { clase: "sin-recuento" }, h("p", { clase: "frase" }, titulo), texto));
+  const cuando = (f: number) => f && cartelFin.replaceChildren(m.cartelFin(fecha(f * 1000)));
+
+  async function leerTodo(): Promise<void> {
+    let k: Cuentas;
+    try {
+      k = await leerMoneda(red!);
+    } catch {
+      if (!sigue) return;
+      sinCifras(m.sinCadena, h("button", { type: "button", clase: "boton", onclick: () => (contar(), void leerTodo()) }, icono("nueva"), t.reintentar));
+      return enQuien(t.sinDatos);
+    }
+    if (!sigue) return;
+    cuando(k.fin);
+    contar(k);
+    const v = (x: bigint | null) => (x === null ? null : monedas(x));
+    [
+      dato(m.cajaTitulo, v(k.caja), m.cajaDetalle),
+      dato(m.empresaTitulo, v(k.bloqueadas !== null && !k.fin ? k.bloqueadas - (k.liberables ?? 0n) : k.bloqueadas),
+        k.fin ? m.empresaNunca : [m.empresaCada(duracion(365 * red!.perfil.dia)), k.liberables !== null && m.empresaLibres(monedas(k.liberables))].filter(Boolean).join(" ")),
+      dato(m.fondoTitulo, v(k.fondo), k.fin ? m.fondoNunca : null),
+    ].forEach((x, i) => vaciar(ahora[i]!, h("dl", null, x)));
+    if (k.existen === 0n) return enQuien(m.sinTenedores);
+    await lista(red!, k, quien).catch(() => enQuien(m.sinCadena));
+  }
+
+  void directorio().then((d) => {
+    if (!sigue) return;
+    red = d?.red;
+    if (!red?.contratos.moneda || !red.rpc.length) {
+      sinCifras(m.noDesplegada, h("p", null, m.noDesplegadaTexto));
+      return enQuien(m.sinTenedores);
+    }
+    cuando(red.contratos.fin);
+    if (red.perfil.nombre === "local") cartel.after(h("p", { clase: "nota mal" }, t.estado.simulacion));
+    abajo.append(contratos(red));
+    void leerTodo();
+  });
+  return () => {
+    sigue = false;
+  };
+}

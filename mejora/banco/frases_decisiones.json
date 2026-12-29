@@ -1,0 +1,29 @@
+{
+ "sni/064": {
+  "decision": "descartada",
+  "fecha": "2026-12-29",
+  "motivo": "cambia el sentido del original",
+  "quien": "programa constructor (IA): descarta, nunca escribe",
+  "textos_descartados": [
+   "d22c86d3ee048a58878a3b88ae225f630d90efa58c7964878a9b24791076d7f9"
+  ]
+ },
+ "sni/1551": {
+  "decision": "descartada",
+  "fecha": "2026-12-29",
+  "motivo": "cambia el sentido del original",
+  "quien": "programa constructor (IA): descarta, nunca escribe",
+  "textos_descartados": [
+   "cb23010392c719215972c8f6e48ff272300ff3680b3c29be6e42222da3235d90"
+  ]
+ },
+ "sni/373": {
+  "decision": "descartada",
+  "fecha": "2026-12-29",
+  "motivo": "cambia el sentido del original",
+  "quien": "programa constructor (IA): descarta, nunca escribe",
+  "textos_descartados": [
+   "9a9a1c4eb5d5044376358da74bc0da6cd93d0796e7deaf4aff754b973b4a176d"
+  ]
+ }
+}

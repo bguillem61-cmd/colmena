@@ -1,0 +1,71 @@
+// Cómo se hizo valores_go.json. Para repetirlo: copiar este fichero como interno/semillas_tmp/x_test.go,
+//   SALIDA=/tmp/valores_go.json go test ./interno/semillas_tmp/
+// y borrar la carpeta. Todos los datos son inventados: solo para pruebas.
+package semillas
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"testing"
+
+	"colmena/interno/sobre"
+	"colmena/interno/sorteo"
+	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
+)
+
+func TestEscribe(t *testing.T) {
+	type c struct {
+		E string `json:"e"`
+		M string `json:"m"`
+		T uint64 `json:"t"`
+		Z string `json:"z"`
+		N string `json:"n"`
+		J int    `json:"j"`
+		A int    `json:"a"`
+		S int64  `json:"s"`
+	}
+	ms := []string{"0a6157050dd6dcbae63dffda746e19464076af2f44709aed033ba4cf36bda5a0", "00000000000000000000000000000000000000000000000000000000000000ff"}
+	ns := []common.Address{{}, common.HexToAddress("0x2222222222222222222222222222222222222222")}
+	var r []c
+	for i, m := range ms {
+		for _, e := range []string{"e1", "es1-0123456789abcdef0123", "ñ/é/€"} {
+			for _, x := range []uint64{0, 5, 1 << 40} {
+				az := sha256.Sum256([]byte{'x'})
+				for _, q := range [][2]int{{0, 0}, {3, 0}, {63, 7}} {
+					s, err := sorteo.SemillaIntento(e, m, x, az, ns[i], q[0], q[1])
+					if err != nil {
+						t.Fatal(err)
+					}
+					r = append(r, c{e, m, x, hex.EncodeToString(az[:]), sobre.Dir(ns[i]), q[0], q[1], s})
+				}
+			}
+		}
+	}
+	type f struct {
+		Sobre tipos.Sobre `json:"sobre"`
+		Quien string      `json:"quien"`
+	}
+	var fs []f
+	for i := 0; i < 4; i++ {
+		h := sha256.Sum256([]byte{'k', byte(i)})
+		k, err := crypto.ToECDSA(h[:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := sobre.Cerrar(k, tipos.TRecibo, tipos.Recibo{V: 1, Turno: uint64(5 + i), Manifiesto: ms[0], Tareas: []tipos.Tarea{
+			{J: i, E: "e1", R: []tipos.Intento{{F: []int32{9, 8, 7}, X: "eog"}, {F: []int32{5}, X: "largo"}}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fs = append(fs, f{s, sobre.Dir(crypto.PubkeyToAddress(k.PublicKey))})
+	}
+	b, _ := json.Marshal(map[string]any{"semillas": r, "sobres": fs})
+	if err := os.WriteFile(os.Getenv("SALIDA"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

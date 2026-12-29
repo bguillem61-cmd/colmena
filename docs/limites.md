@@ -1,0 +1,93 @@
+# Lo que todavía no es verdad
+
+Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
+
+## Control
+
+- El primer día la empresa del proyecto lleva los 9 puestos que aprueban los pagos, las puertas de entrada, los
+  equipos que contestan a personas, la web, la cuenta desde la que se publica el programa y las claves que dan órdenes a
+  sus servidores. Los 9 puestos protegen de averías, no de la propia empresa.
+- Están en 3 servidores, con 3 puestos cada uno. Quien robara un servidor entero no podría crear pagos falsos, pero sí
+  frenar los verdaderos. La red puede salir de ese bloqueo sola, y tardaría meses. Con 5 servidores no pasaría.
+- De las llaves de los 9 puestos hay una copia, por si se pierden servidores antes de que otras personas puedan ocuparlos.
+  Está cerrada y solo la abren 12 palabras que guarda una persona de la empresa. Quien consiguiera las dos cosas sí podría
+  crear pagos falsos, dentro del mismo límite que la empresa.
+- La empresa podría firmar unas cuentas falsas, siempre dentro del límite semanal y con el reparto 85/10/5. Cualquiera
+  puede descubrirlo con `red comprobar`, pero hoy nadie de fuera puede impedirlo.
+- La empresa paga las comisiones de la cadena. Se aparta lo necesario para publicar los pagos hasta el final del ensayo. Si
+  ese dinero se acabara, no se crearían más monedas hasta que alguien lo repusiera.
+- Si la empresa desapareciera, el chat público pararía. Las monedas volverían a crearse cuando al menos 6 personas
+  distintas que ya hayan cobrado ocupen los puestos callados. La IA de cada ordenador seguiría funcionando.
+- El servidor que te enseña la página podría cambiarla y leer tus preguntas. La página publicada lleva dentro la lista de
+  quién contesta, así que no basta con cambiar un dato, pero sí con cambiar la página entera. Entra solo por las
+  direcciones del proyecto, o usa el programa.
+- Todavía no hay claves para firmar las versiones nuevas. Hasta que las haya, el programa no puede avisarte de una
+  versión nueva, tampoco si se descubre un fallo de seguridad.
+
+## La IA
+
+- Es un modelo pequeño. Se equivoca, y mucho más que los grandes servicios comerciales.
+- Más ordenadores no la hacen más rápida para quien pregunta. Permiten más ejercicios y más exámenes a la vez.
+- Una mejora solo se anuncia si gana un examen con preguntas nuevas. Si no gana, se publica igual y se queda la base.
+- El entrenamiento se hace en una tarjeta gráfica alquilada, no en los ordenadores de voluntarios.
+- La marca que llevan los textos es una pista, no una prueba. Falla en textos cortos o reescritos.
+
+## Comprobaciones
+
+- Repasar una respuesta cuesta hoy casi tanto como escribirla.
+- Al principio solo comprueba el trabajo un ordenador de la empresa, al que llamamos árbitro. Los voluntarios empiezan a
+  repasarse entre ellos cuando ya tienen trabajo pagado de siete periodos antes. Un periodo dura tres horas y media en el
+  ensayo.
+- Solo se paga lo que se puede demostrar. Si en un periodo nadie llega a comprobar ningún trabajo de tu ordenador, no
+  cobras nada de ese periodo, aunque hayas trabajado bien. El primer día le pasará a más de uno.
+- Las respuestas muy cortas no dan monedas aunque estén bien, porque cualquiera podría tenerlas preparadas.
+- Si a quien repasa no le sale lo mismo y nadie confirma tu trabajo, ese trabajo no se paga. Entre dos ordenadores honrados
+  de tipos distintos pasó en 1 de 98 respuestas de verdad. Con tarjetas gráficas no lo hemos medido.
+- Si el árbitro se equivoca, puede dejar sin pagar un trabajo bueno y castigar durante ese periodo a quien lo repasó bien.
+  Antes de decir que algo está mal repite la cuenta entera, pero hoy hay un solo árbitro y es de la empresa.
+- Hay trampas que todavía salen mejor que trabajar bien. Lo hemos visto en simulaciones, no en la red:
+  - Cambiar unas pocas palabras para que la IA escriba textos muy repetitivos, que se adivinan casi sin calcular. Podría
+    dar entre dos y tres veces más monedas por el mismo trabajo. No sabemos cómo evitarlo del todo.
+  - Apuntarse con muchas identidades y hacer solo los ejercicios que más dan: alrededor de un tercio más. Se arregla con
+    ejercicios más parecidos entre sí.
+  - Inventar una parte, si el árbitro solo puede mirar 2 de cada 100 trabajos. Con 10 de cada 100 ya no compensa.
+- Quien lleva una puerta de entrada ve pasar los repasos y podría copiar uno en vez de hacer el suyo.
+- Una avalancha de ordenadores nuevos puede dejar sin sitio, durante un rato, a otros nuevos. A quien ya tiene trabajo
+  pagado se le guarda el suyo.
+- Una persona con paciencia y varias identidades puede llegar a ocupar varios puestos. Es la consecuencia de no elegir
+  nosotros quién entra. En el ensayo, que va mucho más deprisa, podría bastarle poco más de una semana.
+
+## La moneda
+
+- Hoy solo hay una moneda de ensayo, sin valor. No se puede enviar entre personas y deja de funcionar en una fecha fija.
+- La creación de monedas empieza al 10 % de su ritmo normal y sube en cada uno de los 52 primeros periodos.
+- En el ensayo, lo que se gasta se destruye y el fondo común no puede pagar nada, porque la moneda no se puede enviar.
+- No prometemos cambiarla por nada. Si alguien te ofrece una moneda en nombre del proyecto, es un engaño.
+- Las monedas llegan solas a quien trabaja al menos un poco en cada periodo (200 fichas, más o menos una respuesta). Lo ganado con
+  menos se queda apuntado a tu nombre: puedes cobrarlo tú, pagando la comisión de la cadena. Si hubiera muchísima gente a la vez,
+  también podría tocarte cobrar así.
+- Tu dirección, tus horas de trabajo y tus monedas de ensayo quedan públicas para siempre.
+- Los contratos los ha escrito y revisado una IA. No ha habido auditoría externa ni revisión de un abogado.
+- Para probar los envíos entre personas usamos otra moneda aparte, «PRUEBA CERRADA SIN VALOR» (PRUEBA), solo con carteras del
+  proyecto: sus puestos no admiten otras. Se queda en la cadena para siempre porque nadie puede borrarla. No es la de ensayo
+  ni la futura, y no debe usarla nadie.
+
+## Tamaño
+
+- Millones de ordenadores solo se han simulado. Con los discos y repasos de hoy el límite real está entre cientos y
+  unos pocos miles.
+- Los nueve puestos usan el mismo programa: un fallo suyo afectaría a todos a la vez.
+
+## Instalación
+
+- Windows y Mac avisan de que el programa no está firmado. Algunos equipos con Windows lo bloquean.
+- Hacen falta 8 GB de memoria. No funciona en móviles ni en Mac con procesador Intel.
+
+## De qué depende
+
+Arbitrum (un consejo elegido puede intervenir en emergencias), drand, Let's Encrypt, GitHub, las empresas de
+servidores y quien publicó el modelo base.
+
+También de sslip.io, un servicio gratuito de otra gente que da nombre a nuestros servidores mientras no tengan uno propio. Si
+falla, el programa llega igual y la página prueba con las direcciones numéricas, pero esos nombres se quedan sin renovar su
+certificado. Quien lleva ese servicio podría hacerse pasar por una de nuestras entradas ante quien abra la página con ese nombre.

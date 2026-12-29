@@ -1,0 +1,483 @@
+// «Mi ordenador»: solo dentro del programa de escritorio. Enseña lo que dice /local/estado cada 2 s. Arriba manda una sola
+// pieza: en qué está, qué hace ahora y el botón grande. Lo demás va debajo y solo se vuelve a pintar si ha cambiado.
+import { dialogo } from "../dialogo.ts";
+import { h, ponTexto, s, vaciar } from "../dom.ts";
+import { dibujo3d, icono } from "../iconos.ts";
+import { duracion, fecha, fechaHora, idioma, monedas, numero, t, tamano } from "../idioma.ts";
+import { type AjustesLocal, type CarteraLocal, type EstadoLocal, pedirLocal, verLocal } from "../local.ts";
+import { dato, ficha, orden, panel } from "../piezas.ts";
+import { directorio } from "../red/directorio.ts";
+import { dormir, Fallo } from "../red/pedir.ts";
+import { ir } from "../ruta.ts";
+import { es } from "../textos/es.ts";
+
+const VERSION_ANTES = "2026-12-29";
+const ICONOS_ANTES = ["enchufe", "ordenador", "libro", "moneda", "bien", "ojo", "info"]; // en el orden de t.mio.antes.puntos
+
+type Hijos = Parameters<typeof vaciar>[1];
+type Orden = "empezar" | "parar" | "otraVez" | "seguirYa" | "actualizar" | "recuperar" | "preguntar";
+
+/** Lo que manda en la pantalla. */
+export interface Vista {
+  /** En qué está: una de t.mio.fases. */
+  fase: string;
+  titular: string;
+  /** La razón que da el programa, en español. */
+  detalle: string;
+  /** Qué pasa después o qué puede hacer la persona. */
+  texto: string[];
+  boton: Orden | null;
+  otro: Orden | null;
+}
+
+export const frase = (x: unknown, defecto: string) => (x instanceof Fallo && x.message && x.message !== x.codigo ? x.message : defecto);
+
+const aceptado = (a: AjustesLocal | null) => a?.aviso_aceptado === VERSION_ANTES;
+
+/** Lo que añade el programa. A veces empieza con la misma frase que ya manda en la pantalla: no se dice dos veces. */
+function resto(detalle: string, titular: string): string {
+  const base = titular.replace(/\.$/, "");
+  const r = detalle.startsWith(base) ? /^[.:;]\s*(.*)$/.exec(detalle.slice(base.length))?.[1] ?? "" : detalle;
+  return r.charAt(0).toUpperCase() + r.slice(1);
+}
+
+/** Qué se dice y qué se puede pulsar en cada momento. Solo se nombra un botón si está. */
+export function vista(e: EstadoLocal, a: AjustesLocal | null): Vista {
+  const m = t.mio;
+  const tiene = (f: string) => e.funciones?.includes(f) === true;
+  const di = (titular: string, texto: string[], boton: Orden | null, otro: Orden | null = null, detalle = "", fase = e.fase ?? ""): Vista =>
+    ({ fase, titular, detalle, texto: texto.filter(Boolean), boton, otro });
+  const puede = tiene("trabajar");
+  const motivo = e.motivo ?? "";
+  if (e.fase === "parado") {
+    const mala = e.avisos?.find((x) => x.codigo === "cartera");
+    if (puede && !aceptado(a)) return di(m.primera.titular, [m.primera.texto], "empezar");
+    if (puede) return di(m.frases.parado!, [m.cuando(a?.pausa_en_uso !== false, a?.solo_enchufado !== false)], "empezar");
+    if (e.red === null) return di(m.sinRed, [m.sinRedTexto], "preguntar");
+    return mala ? di(m.sinCartera, [], tiene("recuperar") ? "recuperar" : null, null, mala.texto, "error") : di(m.noPuede, [], null);
+  }
+  const hayNueva = tiene("actualizar") && ["disponible", "error"].includes(e.actualizacion?.estado ?? "");
+  const boton: Orden | null = !puede ? (e.fase === "error" ? "preguntar" : null)
+    : !e.encendido ? "empezar"
+    : e.fase !== "error" || (motivo === "version" && !hayNueva) ? "parar"
+    : motivo === "version" ? "actualizar" : motivo === "memoria" ? "preguntar" : "otraVez";
+  const otro = !puede || !e.encendido ? null : boton !== "parar" ? "parar" : motivo === "en_uso" ? "seguirYa" : null;
+  const titular = m.frases[motivo];
+  if (!titular) return di(e.detalle || m.fases[e.fase ?? ""] || t.sinDatos, [], boton, otro);
+  // Lo que cuenta el programa está en español: en inglés solo se enseña si es la razón de un problema.
+  const suyo = resto(e.detalle ?? "", es.mio.frases[motivo]!);
+  const detalle = suyo !== es.mio.despues[motivo] && (idioma === "es" || e.fase === "error") ? suyo : "";
+  const p = e.progreso;
+  return di(titular, [
+    motivo === "bajando" && p?.total ? `${m.bajado(tamano(p.hechos), tamano(p.total))}. ${p.quedan_s ? m.faltan(duracion(p.quedan_s)) : ""}`.trim() : "",
+    e.sigue_en_s ? m.sigueEn(duracion(e.sigue_en_s)) : motivo === "en_uso" ? m.cuandoLibre(a?.minutos_libre ?? 3) : "",
+    /vuelvo a intentar/.test(detalle) || (motivo === "chat" && e.sigue_en_s) ? "" : m.despues[motivo] ?? "",
+  ], boton, otro, detalle);
+}
+
+/** Una parte de la pantalla. Solo se vuelve a pintar si cambia lo que enseña y nadie la está usando: nada se mueve bajo el dedo. */
+function zona(clase = "") {
+  const caja = h("div", { clase });
+  let antes = "";
+  return {
+    caja,
+    pinta(datos: unknown, hijos: () => Hijos, obliga = false) {
+      const ahora = JSON.stringify(datos) ?? "";
+      if (ahora === antes || (!obliga && caja.contains(document.activeElement))) return;
+      antes = ahora;
+      vaciar(caja, hijos());
+    },
+  };
+}
+
+/** El ordenador y, detrás, las celdas de línea fina. Mientras trabaja, la luz las recorre despacio. */
+const escena = () => h("div", { clase: "mando-escena", "aria-hidden": "true" },
+  s("svg", { viewBox: "-420 -420 840 840", focusable: "false" }, [150, 215, 280, 345, 410].map((r) => {
+    const x = Math.round(r * 0.866);
+    return s("path", { d: `M0-${r}L${x}-${r / 2}V${r / 2}L0 ${r}L-${x} ${r / 2}V-${r / 2}z` });
+  })),
+  dibujo3d("ordenador"));
+
+const botonDe = (nombre: string, ic: string, al: (e: Event) => unknown) =>
+  h("button", { type: "button", clase: "boton", onclick: al }, icono(ic), h("span", null, nombre));
+
+export function paginaOrdenador(raiz: HTMLElement): () => void {
+  const m = t.mio;
+  let vivo = true;
+  let reloj = 0;
+  let ultimo: EstadoLocal | null = null;
+  let ajustes: AjustesLocal | null = null;
+  let cartera: CarteraLocal | null = null;
+  let finMoneda = 0;
+  let mudo = 0; // veces seguidas que el programa no ha contestado
+  const tiene = (f: string) => ultimo?.funciones?.includes(f) === true;
+
+  // --- La pieza que manda ---
+
+  const fase = h("span", { clase: "sello esq mando-fase", hidden: true });
+  const titular = h("p", { clase: "mando-frase" }, t.cargando);
+  const explica = zona("mando-texto");
+  const avance = zona();
+  const boton = h("button", { type: "button", clase: "boton gordo", hidden: true });
+  const otro = h("button", { type: "button", clase: "boton gordo", hidden: true });
+  const fallo = h("p", { clase: "nota mal", role: "alert", hidden: true });
+  const pie = zona("tenue");
+  const mando = h("section", { clase: "panel destaca esq mando" }, escena(),
+    h("div", { clase: "mando-cuerpo" }, h("div", { role: "status" }, fase, titular), explica.caja, avance.caja, h("div", { clase: "botones" }, boton, otro), fallo, pie.caja));
+
+  function falla(texto = "") {
+    fallo.hidden = !texto;
+    ponTexto(fallo, texto);
+  }
+
+  async function hacer(f: () => Promise<unknown>) {
+    const pulsado = document.activeElement;
+    boton.disabled = otro.disabled = true;
+    falla();
+    // Un poco apagado siempre: el segundo toque de un doble clic no puede caer en «Parar».
+    const [r] = await Promise.allSettled([f(), dormir(500)]);
+    if (r.status === "rejected") falla(frase(r.reason, m.sinRespuesta));
+    await vuelta();
+    boton.disabled = otro.disabled = false;
+    // Un botón apagado suelta el foco: se le devuelve si nadie lo ha llevado a otro sitio.
+    if ((pulsado === boton || pulsado === otro) && [document.body, null].includes(document.activeElement as HTMLElement)) (otro.hidden ? boton : pulsado as HTMLElement).focus();
+  }
+
+  async function empezar() {
+    ajustes ??= await verLocal<AjustesLocal>("ajustes").catch(() => null);
+    const primera = !aceptado(ajustes);
+    if (primera) {
+      const a = m.antes;
+      const ok = await dialogo<boolean>(a.titulo, () => [h("ul", { clase: "puntos" }, a.puntos.map((x, i) => h("li", null, icono(ICONOS_ANTES[i]!), h("span", null, x))))], [
+        { texto: a.no, valor: false },
+        { texto: a.si, valor: true, clase: "principal" },
+      ]);
+      if (!ok) return;
+    }
+    await hacer(async () => {
+      await pedirLocal("empezar", primera ? { acepta: VERSION_ANTES } : {});
+      ajustes = await verLocal<AjustesLocal>("ajustes").catch(() => ajustes);
+    });
+    if (!primera || !ajustes || !aceptado(ajustes) || ajustes.arranque || ajustes.no_disponibles.includes("arranque")) return;
+    const si = await dialogo<boolean>(m.arranque.pregunta, () => [h("p", null, m.arranque.texto)], [
+      { texto: m.arranque.no, valor: false },
+      { texto: m.arranque.si, valor: true, clase: "principal" },
+    ]);
+    if (si) await cambiar({ arranque: true });
+  }
+
+  const ordenes: Record<Orden, [texto: string, icono: string, al: () => unknown]> = {
+    empezar: [m.empezar, "seguir", empezar],
+    parar: [m.parar, "parar", () => hacer(() => pedirLocal("parar"))],
+    otraVez: [m.otraVez, "nueva", () => hacer(async () => {
+      await pedirLocal("parar"); // si no, esperaría a que le tocara volver a intentarlo
+      await pedirLocal("empezar");
+    })],
+    seguirYa: [m.seguirYa, "seguir", () => hacer(() => pedirLocal("empezar", { ya: true }))],
+    actualizar: [m.actualizacion.boton, "bajar", () => hacer(() => pedirLocal("actualizar"))],
+    recuperar: [m.recuperarla, "llave", () => ir("recuperar")],
+    preguntar: [m.preguntar, "preguntar", () => ir("preguntar")],
+  };
+  for (const b of [boton, otro]) b.addEventListener("click", () => void ordenes[b.dataset.orden as Orden][2]());
+
+  function ponBoton(b: HTMLButtonElement, o: Orden | null) {
+    b.hidden = !o;
+    if (!o || b.dataset.orden === o) return;
+    b.dataset.orden = o;
+    b.classList.toggle("principal", o !== "parar" && o !== "seguirYa"); // el morado es para lo que conviene pulsar
+    vaciar(b, icono(ordenes[o][1]), h("span", null, ordenes[o][0]));
+  }
+
+  /** Los tres pasos de la primera vez. Salen de lo que ya está hecho: valen también si se cerró a medias. */
+  function pasos(e: EstadoLocal, hechos: boolean[]): Node {
+    const p = e.progreso;
+    const toca = hechos.indexOf(false);
+    return h("ol", { clase: "mando-pasos" }, m.primera.pasos.map(([nombre, nota], i) => {
+      // Lo que lleva hecho. Sin valor, la barra dice que está en ello y no se sabe cuánto falta.
+      const lleva = hechos[i] ? 100 : i !== toca || e.fase !== "preparando" ? 0 : p?.total ? (100 * p.hechos) / p.total : null;
+      return h("li", { "aria-current": i === toca ? "step" : null },
+        h("progress", { max: 100, value: lleva === null ? null : String(lleva), "aria-label": nombre }),
+        h("strong", null, nombre), h("small", null, hechos[i] ? m.primera.hecho : i === 1 && e.modelo?.bytes ? tamano(e.modelo.bytes) : nota));
+    }));
+  }
+
+  function pintarMando(e: EstadoLocal, v: Vista) {
+    const p = e.progreso;
+    const hechos = [aceptado(ajustes), e.modelo?.listo === true, typeof e.equipo?.fichas_s_mil === "number"];
+    // Volver a bajar la IA no es empezar de cero, y bajarla para usarla en privado tampoco.
+    const primera = tiene("trabajar") && ajustes !== null && !(hechos[0] && hechos[2]) && (e.encendido === true || e.fase === "parado");
+    mando.dataset.fase = v.fase;
+    fase.hidden = false;
+    ponTexto(fase, m.fases[v.fase] ?? "");
+    ponTexto(titular, v.titular);
+    explica.pinta([v.detalle, v.texto], () => [v.detalle && h("p", { lang: "es" }, v.detalle), v.texto.map((x) => h("p", null, x))]);
+    avance.pinta([primera && hechos, p, e.fase, e.modelo?.bytes], () =>
+      primera ? pasos(e, hechos) : p?.total ? h("progress", { max: 100, value: String((100 * p.hechos) / p.total), "aria-label": v.titular }) : null);
+    const tenia = document.activeElement === otro;
+    ponBoton(boton, v.boton);
+    ponBoton(otro, v.otro);
+    if (tenia && otro.hidden) boton.focus(); // el foco no se pierde con el botón que se va
+    const sinIcono = e.avisos?.some((x) => x.codigo === "sin_icono");
+    const invita = v.boton === "empezar" && !hechos[0] && tiene("recuperar");
+    pie.pinta([invita, e.encendido && [e.despierto, sinIcono]], () =>
+      invita ? [m.primera.otra, " ", h("a", { href: "#/recuperar" }, m.primera.otraBoton)]
+      : e.encendido ? [e.despierto && `${m.despierto} `, sinIcono ? m.cierraSinIcono : m.cierra] : null);
+  }
+
+  /** El programa no contesta: se dice, y se quita de la pantalla lo que ya no se sabe si es verdad. */
+  function pintarFuera(x: unknown) {
+    const [que, texto] = ultimo?.actualizacion?.estado === "lista" ? [m.reinicia, m.reiniciaTexto]
+      : x instanceof Fallo && x.estado === 401 ? [m.sinPermiso, m.sinPermisoTexto] : [m.sinRespuesta, m.sinRespuestaTexto];
+    mando.dataset.fase = "fuera";
+    fase.hidden = false;
+    ponTexto(fase, m.fases.fuera!);
+    ponTexto(titular, que);
+    explica.pinta(texto, () => h("p", null, texto));
+    for (const z of [avance, pie]) z.pinta("fuera", () => null, true);
+    boton.hidden = otro.hidden = fallo.hidden = debajo.hidden = true;
+  }
+
+  // --- Avisos y versión nueva ---
+
+  const avisos = zona("pila");
+  function pintarAvisos(e: EstadoLocal, v: Vista) {
+    const act = e.actualizacion;
+    const a = m.actualizacion;
+    const lista = (e.avisos ?? []).filter((x) => v.detalle !== x.texto); // el que ya manda arriba no se repite
+    avisos.pinta([act, lista, v.boton, e.funciones], () => [
+      act && h("section", { clase: "panel novedad" }, icono("bajar"),
+        h("div", null, h("h2", null, a.titulo(act.version)),
+          act.estado === "bajando" || act.estado === "lista"
+            ? h("p", { role: "status" }, act.estado === "lista" ? a.lista : a.bajando)
+            : [act.notas && h("p", null, act.notas), act.estado === "error" && h("p", { clase: "senal mal" }, icono("mal", "icono pequeno"), a.error), act.detalle && h("p", null, act.detalle), h("small", null, a.nota)]),
+        tiene("actualizar") && v.boton !== "actualizar" && ["disponible", "error"].includes(act.estado) &&
+          botonDe(a.boton, "bajar", (ev) => ((ev.currentTarget as HTMLElement).blur(), ordenes.actualizar[2]()))),
+      lista.map((x) => h("p", { clase: "nota" }, h("span", { lang: "es" }, x.texto),
+        x.codigo.startsWith("cartera") && tiene("recuperar") && [" ", h("a", { href: "#/recuperar" }, m.recuperarla)])),
+    ]);
+  }
+
+  // --- Monedas, hoy y este ordenador ---
+
+  const zMonedas = zona();
+  function pintarMonedas(e: EstadoLocal) {
+    const mo = e.monedas;
+    const c = cartera;
+    const mira = Boolean(mo || ajustes?.aviso_aceptado || ajustes?.usar_monedas); // antes de eso el programa no pregunta por la cartera
+    const v = (x: string | null | undefined) => (x === null || x === undefined ? null : monedas(x));
+    zMonedas.pinta([mo, c, mira, finMoneda], () => {
+      const abierto = zMonedas.caja.querySelector("details")?.open;
+      return panel(m.monedas, { justo: true },
+        mira && h("dl", { clase: "marcador mayor" }, dato(m.enEspera, v(mo?.pendientes)), dato(m.tuyas, v(mo?.recibidas)),
+          c?.credito && c.credito !== "0" && dato(m.credito, v(c.credito))),
+        h("div", { clase: "cuerpo" },
+          mira
+            ? [mo?.proximo_pago_ms && h("p", { clase: "llegan" }, icono("reloj"), m.llegan(fechaHora(mo.proximo_pago_ms))), h("p", { clase: "tenue" }, m.porQueEspera)]
+            : [h("p", null, m.sinMonedas), h("p", { clase: "tenue" }, m.sinMonedasPorque)],
+          h("p", { clase: "tenue" }, m.monedasNota, finMoneda > 0 && ` ${m.monedaFin(fecha(finMoneda * 1000))}`),
+          c && h("div", { clase: "mi-direccion" }, h("p", { clase: "tenue" }, m.direccion), orden(c.cuenta))),
+        c && mira && h("details", { clase: "pie-panel", open: abierto }, h("summary", null, m.pagos),
+          c.pagos.length
+            ? h("ul", { clase: "filas" }, c.pagos.slice(0, 20).map((x) => h("li", null,
+                h("span", { clase: "crece" }, `${t.estado.periodo} ${numero(x.epoca)}`, h("small", null, m.estadosPago[x.estado] ?? x.estado, x.ms ? ` · ${fechaHora(x.ms)}` : "")),
+                h("strong", null, monedas(x.cantidad)))))
+            : h("p", { clase: "tenue" }, m.sinPagos)));
+    });
+  }
+
+  const zEquipo = zona("pila");
+  function pintarEquipo(e: EstadoLocal) {
+    const eq = e.equipo;
+    const mod = e.modelo;
+    const red = e.red;
+    const deberia = e.motivo === "sin_red" || e.fase === "trabajando"; // parado o preparándose aún no se conecta: eso no es un fallo
+    const hoy = e.hoy;
+    const empezo = red && cartera && Boolean(ajustes?.aviso_aceptado); // antes de empezar no hay nada que contar
+    zEquipo.pinta([hoy, Boolean(empezo), eq, mod, red?.conectado, deberia], () => [
+      empezo && panel(m.hoy, { justo: true }, h("dl", { clase: "marcador" },
+        dato(m.tareas, hoy ? numero(hoy.tareas) : null), dato(m.repasos, hoy ? numero(hoy.repasos) : null), dato(m.tiempo, hoy ? duracion(hoy.segundos) : null))),
+      panel(m.modelo, {}, ficha([
+        [t.preguntar.lado.modelo, mod?.nombre], [t.preguntar.lado.creado, mod?.origen], [m.enDisco, mod && (mod.listo ? tamano(mod.bytes) : m.modeloNo)],
+        [m.velocidad, eq?.fichas_s_mil ? m.velocidadUnidad(numero(eq.fichas_s_mil / 1000, 1)) : m.velocidadNo], [m.aLaVez, eq && (eq.huecos_max > 1 ? m.aLaVezN(eq.huecos, eq.huecos_max) : eq.huecos)],
+        red && [m.red, h("span", { clase: `vivo ${red.conectado ? "bien" : deberia ? "mal" : ""}` }, red.conectado ? m.conectado : deberia ? m.desconectado : m.alTrabajar)],
+      ])),
+    ]);
+  }
+
+  // --- Comprobar pagos y las 12 palabras ---
+
+  function cuentas(): HTMLElement {
+    const c = m.cuentas;
+    const salida = h("div", { role: "status" });
+    const b = botonDe(c.boton, "nueva", async () => {
+      b.disabled = true;
+      vaciar(salida, h("p", { clase: "tenue" }, c.haciendo));
+      try {
+        const r = await pedirLocal<{ coincide: boolean; detalle: string }>("comprobar", {}, 6 * 60_000);
+        vaciar(salida, h("p", { clase: `nota ${r.coincide ? "bien" : "mal"}` }, h("strong", null, r.coincide ? c.bien : c.mal), " ", r.detalle));
+      } catch (x) {
+        vaciar(salida, h("p", { clase: "nota mal" }, frase(x, m.sinRespuesta)));
+      }
+      b.disabled = false;
+    });
+    return panel(c.titulo, {}, h("p", null, c.texto), b, salida);
+  }
+  const zCuentas = cuentas();
+
+  let esconder = () => {}; // quita de la pantalla las 12 palabras
+  async function ensenarPalabras() {
+    const p = m.palabras;
+    const ok = await dialogo<boolean>(p.titulo, () => [h("p", null, p.confirmar)], [
+      { texto: t.cancelar, valor: false },
+      { texto: p.si, valor: true, clase: "principal" },
+    ]);
+    if (!ok || !vivo) return;
+    let l: string[];
+    try {
+      l = (await pedirLocal<{ palabras: string[] }>("cartera/palabras", { confirmo: true })).palabras;
+    } catch (x) {
+      return falla(frase(x, m.sinRespuesta));
+    }
+    if (!vivo) return;
+    let solas = 0;
+    const apuntadas = await dialogo<boolean>(p.titulo, (cerrar) => {
+      esconder = () => cerrar(null);
+      solas = window.setTimeout(esconder, 120_000);
+      return [h("p", null, p.texto), h("ol", { clase: "palabras", translate: "no" }, l.map((w) => h("li", null, w))), h("p", { clase: "tenue" }, p.seBorran)];
+    }, [{ texto: p.ocultar, valor: false }, { texto: p.apuntadas, valor: true, clase: "principal" }]);
+    clearTimeout(solas);
+    esconder = () => {};
+    if (!apuntadas) return;
+    await pedirLocal("cartera/apuntadas").catch((x) => falla(frase(x, m.sinRespuesta)));
+    cartera = await verLocal<CarteraLocal>("cartera").catch(() => cartera);
+    pintarPalabras(true);
+    zPalabras.caja.querySelector("button")?.focus();
+  }
+
+  const zPalabras = zona("llena");
+  function pintarPalabras(obliga = false) {
+    const p = m.palabras;
+    const ya = cartera?.palabras_apuntadas === true;
+    zPalabras.pinta([cartera !== null, ya, tiene("recuperar")], () => cartera && panel(p.titulo, {}, h("p", null, p.texto),
+      h("p", { clase: `senal ${ya ? "bien" : "ojo"}` }, icono(ya ? "bien" : "aviso", "icono pequeno"), ya ? p.apuntado : p.faltan),
+      h("div", { clase: "botones" }, botonDe(p.ver, "candado", ensenarPalabras), tiene("recuperar") && h("a", { href: "#/recuperar", clase: "boton enlace" }, p.otras))), obliga);
+  }
+
+  // --- Ajustes ---
+
+  async function cambiar(c: Partial<AjustesLocal>) {
+    let error = "";
+    try {
+      ajustes = await pedirLocal<AjustesLocal>("ajustes", c);
+    } catch (x) {
+      error = frase(x, m.ajustes.noGuardado);
+    }
+    pintarAjustes(error, true);
+    if (ultimo) pintarMando(ultimo, vista(ultimo, ajustes));
+  }
+
+  const zAjustes = zona();
+  let cambios = 0;
+  function pintarAjustes(error = "", obliga = false) {
+    const a = ajustes;
+    const x = m.ajustes;
+    const foco = document.activeElement?.id;
+    if (obliga) cambios++; // si no se ha guardado, el interruptor tiene que volver a su sitio
+    zAjustes.pinta([a, cambios, tiene("salir")], () => {
+      if (!a) return null;
+      const no = (k: string) => a.no_disponibles.includes(k);
+      const fila = (k: keyof typeof x.notas, control: Node) =>
+        h("li", null, h("label", null, h("span", null, x[k], h("small", null, no(k) ? x.noDisponible : x.notas[k])), control));
+      const si = (k: "arranque" | "solo_enchufado" | "pausa_en_uso" | "despierto") => fila(k, h("span", { clase: "interruptor" },
+        h("input", { type: "checkbox", role: "switch", id: `aj-${k}`, marcado: a[k], disabled: no(k), onchange: (e: Event) => void cambiar({ [k]: (e.target as HTMLInputElement).checked }) }),
+        h("span", { clase: "riel", "aria-hidden": "true" })));
+      const cuantos = (k: "minutos_libre" | "huecos", l: number[], apagado = false) => fila(k,
+        h("select", { id: `aj-${k}`, disabled: no(k) || apagado || l.length < 2, onchange: (e: Event) => void cambiar({ [k]: Number((e.target as HTMLSelectElement).value) }) },
+          l.map((n) => h("option", { value: n, selected: n === a[k] }, n))));
+      const minutos = [...new Set([1, 3, 5, 10, 15, 30, a.minutos_libre])].sort((p, q) => p - q);
+      return panel(x.titulo, { justo: true },
+        error && h("p", { clase: "nota mal", role: "alert" }, error),
+        h("ul", { clase: "ajustes" }, si("solo_enchufado"), si("arranque"), si("pausa_en_uso"), cuantos("minutos_libre", minutos, !a.pausa_en_uso), si("despierto"),
+          cuantos("huecos", Array.from({ length: Math.max(1, a.huecos_max) }, (_, i) => i + 1))),
+        tiene("salir") && h("div", { clase: "pie-panel salir" }, h("p", null, m.salir.titulo, h("small", null, m.salir.texto)),
+          h("button", { type: "button", clase: "boton", "aria-label": m.salir.titulo, onclick: () => void salir() }, t.cerrar)));
+    }, obliga);
+    if (foco?.startsWith("aj-") && document.activeElement?.id !== foco) document.getElementById(foco)?.focus();
+  }
+
+  async function salir() {
+    await pedirLocal("salir").catch(() => null);
+    parar();
+    const fin = h("p", { clase: "mando-frase", tabindex: "-1" }, m.salir.hecho);
+    vaciar(raiz, titulo, h("div", { clase: "pila" }, h("section", { clase: "panel destaca esq mando", "data-fase": "fuera" }, escena(), h("div", { clase: "mando-cuerpo" }, fin, h("p", { clase: "mando-texto" }, m.salir.hechoTexto)))));
+    fin.focus();
+  }
+
+  // --- Vueltas ---
+
+  const titulo = h("h1", { tabindex: "-1", clase: "solo-lector" }, m.titulo);
+  const reparto = zona("pila");
+  const debajo = h("div", { clase: "pila", hidden: true }, avisos.caja, reparto.caja, zAjustes.caja);
+  raiz.append(titulo, h("div", { clase: "pila" }, mando, debajo));
+
+  /** Qué paneles hay y cómo se colocan, para que ninguno quede suelto. */
+  function repartir(e: EstadoLocal) {
+    const pagos = tiene("comprobar") && zCuentas;
+    const palabras = cartera !== null && zPalabras.caja;
+    const monedas = Boolean(e.red && palabras);
+    reparto.pinta([monedas, Boolean(pagos), Boolean(palabras)], () => {
+      const pareja = (...l: (HTMLElement | false)[]) => h("div", { clase: l.every(Boolean) ? "dos" : "pila" }, l);
+      return monedas
+        ? [h("div", { clase: "rejilla con-lado tablero" }, zMonedas.caja, zEquipo.caja), pareja(pagos, palabras)]
+        : pareja(zEquipo.caja, pagos || palabras);
+    }, true);
+  }
+
+  let vueltas = 0;
+  let turno = 0;
+  async function vuelta() {
+    clearTimeout(reloj);
+    const yo = ++turno; // si se pide otra mientras esta espera, sigue solo la última
+    const sigo = () => vivo && yo === turno;
+    try {
+      const e = await verLocal<EstadoLocal>("estado");
+      if (!sigo()) return;
+      const f = e.funciones ?? [];
+      if (vueltas++ % 10 === 0 || (f.includes("cartera") && !cartera)) {
+        // La prueba de velocidad y el sistema cambian los ajustes sin que nadie los toque.
+        const [a, c] = await Promise.all([
+          f.includes("ajustes") ? verLocal<AjustesLocal>("ajustes").catch(() => ajustes) : null,
+          f.includes("cartera") ? verLocal<CarteraLocal>("cartera").catch(() => cartera) : null,
+        ]);
+        if (!sigo()) return;
+        ajustes = a;
+        cartera = c;
+      }
+      mudo = 0;
+      ultimo = e;
+      debajo.hidden = false;
+      if (fallo.textContent === m.sinRespuesta) falla(); // ya contesta
+      const v = vista(e, ajustes);
+      pintarMando(e, v);
+      pintarAvisos(e, v);
+      repartir(e);
+      if (e.red && cartera) pintarMonedas(e);
+      pintarEquipo(e);
+      pintarPalabras();
+      pintarAjustes();
+    } catch (x) {
+      if (!sigo()) return;
+      if (++mudo > 1 || !ultimo) pintarFuera(x); // una vez suelta es que el ordenador va cargado
+    }
+    reloj = window.setTimeout(siguiente, 2000);
+  }
+  const siguiente = () => (document.hidden ? (reloj = window.setTimeout(siguiente, 1500)) : void vuelta());
+  function parar() {
+    vivo = false;
+    clearTimeout(reloj);
+    esconder();
+  }
+  void directorio().then((d) => (finMoneda = d?.red.contratos.fin ?? 0));
+  void vuelta();
+  return parar;
+}

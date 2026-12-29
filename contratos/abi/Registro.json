@@ -1,0 +1,16 @@
+[
+  {"type":"constructor","inputs":[{"name":"fondo","type":"address","internalType":"address"}],"stateMutability":"nonpayable"},
+  {"type":"function","name":"FONDO","inputs":[],"outputs":[{"name":"","type":"address","internalType":"address"}],"stateMutability":"view"},
+  {"type":"function","name":"anunciar","inputs":[{"name":"clave","type":"bytes32","internalType":"bytes32"},{"name":"dominio","type":"string","internalType":"string"}],"outputs":[],"stateMutability":"nonpayable"},
+  {"type":"function","name":"aprobado","inputs":[{"name":"que","type":"bytes32","internalType":"bytes32"}],"outputs":[{"name":"sha256_","type":"bytes32","internalType":"bytes32"},{"name":"cuando","type":"uint40","internalType":"uint40"},{"name":"uri","type":"string","internalType":"string"}],"stateMutability":"view"},
+  {"type":"function","name":"aprobar","inputs":[{"name":"que","type":"bytes32","internalType":"bytes32"},{"name":"sha256_","type":"bytes32","internalType":"bytes32"},{"name":"uri","type":"string","internalType":"string"}],"outputs":[],"stateMutability":"nonpayable"},
+  {"type":"function","name":"pagina","inputs":[{"name":"desde","type":"uint256","internalType":"uint256"},{"name":"n","type":"uint256","internalType":"uint256"}],"outputs":[{"name":"lista","type":"tuple[]","internalType":"struct Registro.Anuncio[]","components":[{"name":"quien","type":"address","internalType":"address"},{"name":"caduca","type":"uint40","internalType":"uint40"},{"name":"clave","type":"bytes32","internalType":"bytes32"},{"name":"dominio","type":"string","internalType":"string"}]},{"name":"total","type":"uint256","internalType":"uint256"}],"stateMutability":"view"},
+  {"type":"function","name":"retirar","inputs":[],"outputs":[],"stateMutability":"nonpayable"},
+  {"type":"event","name":"Anunciado","inputs":[{"name":"quien","type":"address","indexed":true,"internalType":"address"},{"name":"clave","type":"bytes32","indexed":false,"internalType":"bytes32"},{"name":"dominio","type":"string","indexed":false,"internalType":"string"},{"name":"caduca","type":"uint40","indexed":false,"internalType":"uint40"}],"anonymous":false},
+  {"type":"event","name":"Aprobado","inputs":[{"name":"que","type":"bytes32","indexed":true,"internalType":"bytes32"},{"name":"sha256_","type":"bytes32","indexed":false,"internalType":"bytes32"},{"name":"uri","type":"string","indexed":false,"internalType":"string"}],"anonymous":false},
+  {"type":"event","name":"Retirado","inputs":[{"name":"quien","type":"address","indexed":true,"internalType":"address"}],"anonymous":false},
+  {"type":"error","name":"ClaveVacia","inputs":[]},
+  {"type":"error","name":"DominioInvalido","inputs":[]},
+  {"type":"error","name":"NoAutorizado","inputs":[]},
+  {"type":"error","name":"SinAnuncio","inputs":[]}
+]

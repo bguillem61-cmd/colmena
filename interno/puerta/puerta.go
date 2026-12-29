@@ -1,0 +1,311 @@
+// Paquete puerta: servidor de entrada de la red. Cualquiera puede montar uno.
+//
+// Una puerta reparte objetos firmados a los nueve puestos, pasa preguntas cerradas al equipo que las
+// contesta y sirve la página. No puede leer preguntas ni falsificar nada: todo va firmado o cifrado de
+// extremo a extremo. No guarda nada en disco: si se apaga, los demás programas siguen por otra.
+package puerta
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"colmena/interno/azar"
+	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
+	"colmena/interno/sillas"
+	"colmena/interno/sobre"
+	"colmena/interno/sorteo"
+	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/crypto"
+)
+
+// Config de una puerta. Solo Red y Clave son obligatorios.
+type Config struct {
+	Red      perfil.Red
+	Clave    *ecdsa.PrivateKey
+	Version  string
+	Ficheros []string // carpetas o ficheros con el manifiesto, la campaña y el banco
+
+	Web      http.FileSystem // página incluida en el programa
+	WebDisco http.FileSystem // lo que haya aquí manda sobre lo incluido (descargas.json, hechos.json)
+
+	// Sillas dice quién ocupa cada puesto y dónde está. Lo pone al día quien lo crea. nil = los de red.json, fijos.
+	Sillas  *sillas.Seguidor
+	Puestos map[int]http.Handler // puestos 0..8 que viven en este mismo proceso: no se sale a la red
+	HTTP    *http.Client         // si es nil, uno que nunca visita direcciones internas
+	Limites *Limites             // si es nil, los normales del perfil
+
+	Registro        *slog.Logger
+	Diario          func() []string // últimas líneas del registro, para el diagnóstico firmado
+	Administradores []string        // direcciones que pueden pedir el diagnóstico
+	Responsable     string          // quién lleva esta puerta, para la página Estado
+	Pais            string
+
+	// Cuentas contesta GET /v1/cuentas/{dir}. Si es nil se pregunta a los puestos.
+	Cuentas func(ctx context.Context, dir string) (any, error)
+	// Recargas entrega en la cadena las recargas firmadas y paga su comisión. nil = aquí no se admiten.
+	Recargas *ConfigRecargas
+	// Epocas da la lista de épocas de la página Estado. Si es nil, el campo no se envía.
+	Epocas func(ctx context.Context) (any, error)
+
+	Ahora func() time.Time // solo para pruebas
+}
+
+// Limites de una puerta. Los tiempos se pueden acortar en las pruebas.
+type Limites struct {
+	Peticiones      float64 // por segundo y red de origen (/24 o /48)
+	Rafaga          int
+	Preguntas       float64 // por minuto y red de origen
+	RafagaPreguntas int
+	Datos           int // bytes de cuerpos, ya abiertos, por segundo y red de origen; 0 = no se limita por origen
+	RafagaDatos     int
+
+	MaxSondeos     int // conexiones en espera de todos
+	MaxSinProbar   int // de esas, cuántas pueden ser de equipos que aún no han demostrado nada
+	SondeosPorRed  int // por red de origen, solo para equipos sin probar
+	MaxFlujos      int // respuestas en directo a la vez
+	FlujosPorRed   int
+	ColaPorEquipo  int   // preguntas esperando a un mismo equipo
+	ColaPorRed     int   // de esas, las de una misma red de origen
+	MaxMemoria     int64 // bytes de preguntas y respuestas cifradas
+	Cuerpos        int64 // bytes de los cuerpos que llegan o se están abriendo
+	EsperaSondeo   time.Duration
+	Calma          time.Duration // lo que se guarda la pregunta de quien ya ha tenido su turno; 0 = nada
+	EnLinea        time.Duration // sin sondeos durante este tiempo, el equipo se da por ausente
+	CaducaEnCola   time.Duration
+	PlazoAcepta    time.Duration // entregada y sin noticias: se entrega otra vez
+	SinNoticias    time.Duration // aceptada y sin noticias: se avisa de que el equipo se ha perdido
+	Callado        time.Duration // lo mismo, si además quien pregunta la entrega otra vez
+	EsperaExtrana  time.Duration // cuánto se espera a una pregunta que esta puerta no conoce
+	Arranque       time.Duration // recién arrancada: cuánto se espera a que vuelva el equipo pedido
+	Puestos        time.Duration // tiempo total para preguntar a los puestos
+	Gracia         time.Duration // con 6 acuses, cuánto más se espera a los demás
+	LecturaCuerpo  time.Duration // para que un cuerpo empiece a llegar; después crece con lo que va llegando
+	EscrituraLenta time.Duration // un cliente que no lee en este tiempo pierde la conexión
+
+	CreditoFresco time.Duration // cuánto sirve el crédito ya leído de una cuenta
+	EsperaVale    time.Duration // desde que acaba una respuesta pagada hasta que se echa en falta su vale
+	Castigo       time.Duration // sin vale, cuánto tiempo no se dejan pagar más preguntas
+}
+
+// LimitesNormales para un perfil, pensados para un servidor de 2 GB y un núcleo. Un ordenador entrega un trabajo
+// cada diez minutos: diez de los más grandes seguidos y uno cada cinco segundos bastan para muchos que compartan
+// dirección. En «local» no se limita por origen: todo viene de la misma máquina.
+func LimitesNormales(p perfil.Perfil) Limites {
+	l := Limites{
+		Peticiones: 40, Rafaga: 150, Preguntas: 10, RafagaPreguntas: 5, Datos: enlace.MaxSobre / 5, RafagaDatos: 10 * enlace.MaxSobre,
+		MaxSondeos: 12000, MaxSinProbar: 2000, SondeosPorRed: 64, MaxFlujos: 2000, FlujosPorRed: 20,
+		ColaPorEquipo: 16, ColaPorRed: 2, MaxMemoria: 256 << 20, Cuerpos: 64 << 20,
+		EsperaSondeo: enlace.EsperaSondeo, Calma: time.Second, EnLinea: 45 * time.Second, CaducaEnCola: 3 * time.Minute,
+		PlazoAcepta: 10 * time.Second, SinNoticias: 17 * time.Second, Callado: 7 * time.Second, EsperaExtrana: 4 * time.Second, Arranque: 5 * time.Second,
+		Puestos: 5 * time.Second, Gracia: 300 * time.Millisecond,
+		LecturaCuerpo: plazoCuerpo, EscrituraLenta: 10 * time.Second,
+		CreditoFresco: 30 * time.Second, EsperaVale: 2 * time.Minute, Castigo: time.Hour,
+	}
+	if p.Nombre == "local" {
+		l.Peticiones, l.Rafaga, l.Preguntas, l.RafagaPreguntas, l.Datos = 1e6, 1e6, 1e6, 1e6, 0
+		l.SondeosPorRed, l.FlujosPorRed, l.ColaPorRed, l.Calma = l.MaxSondeos, l.MaxFlujos, l.ColaPorEquipo, 0
+		// Un turno local dura 6 s: no se puede esperar 5 s a un puesto apagado, y un vale ya no entra
+		// pasados tres turnos.
+		l.Puestos = 2 * time.Second
+		l.EsperaVale, l.Castigo = 25*time.Second, 2*time.Minute
+	}
+	return l
+}
+
+type Puerta struct {
+	c       Config
+	l       Limites
+	red     string // dirección del contrato, en minúsculas
+	dir     string
+	sil     *sillas.Seguidor
+	puestos enlace.Titulares // el mismo sil: con él se comprueban los acuses
+	desde   time.Time
+	nacida  time.Time // con el reloj de esta máquina
+
+	http     *http.Client
+	reg      *slog.Logger
+	fich     *ficheros
+	pagina   *pagina
+	redes    *redes
+	entrada  *enlace.Entrada
+	casa     *enlace.Servidores // los servidores de red.json; nil en la red de pruebas de una sola máquina
+	correo   *correo
+	sillas   [tipos.NumPuestos]silla
+	objetos  *memoria[*enlace.Acuses]
+	probados *memoria[time.Time]
+	vistos   *memoria[struct{}] // sondeos ya usados
+	repasos  *memoria[*repasosVistos]
+	sinPagar *memoria[struct{}] // preguntas a las que se acaba de negar el pago
+	pagos    *pagos
+	recargas *recargas // nil = esta puerta no entrega recargas
+	hoy      hoy
+	sucesos  sucesos
+	estado   estadoGuardado
+
+	flujos, sinProbar, sondeos atomic.Int64
+
+	cerrarUna sync.Once
+	cerrada   chan struct{}
+}
+
+func Nuevo(c Config) (*Puerta, error) {
+	if c.Clave == nil {
+		return nil, errors.New("la puerta necesita una clave")
+	}
+	if len(c.Red.Puestos) != tipos.NumPuestos {
+		return nil, errors.New("la red debe tener 9 puestos")
+	}
+	red := strings.ToLower(c.Red.Contratos.Liquidador)
+	if !enlace.EsDir(red) {
+		return nil, errors.New("red.json no dice cuál es el contrato Liquidador")
+	}
+	p := &Puerta{c: c, red: red, dir: sobre.Dir(crypto.PubkeyToAddress(c.Clave.PublicKey)), sil: c.Sillas, cerrada: make(chan struct{})}
+	if p.sil == nil {
+		var err error
+		if p.sil, err = sillas.Fijas(c.Red); err != nil {
+			return nil, err
+		}
+	}
+	p.puestos = p.sil
+	if c.Limites != nil {
+		p.l = *c.Limites
+	} else {
+		p.l = LimitesNormales(c.Red.Perfil)
+	}
+	if p.c.Ahora == nil {
+		p.c.Ahora = time.Now
+	}
+	p.desde, p.nacida = p.c.Ahora(), time.Now()
+	if p.reg = c.Registro; p.reg == nil {
+		p.reg = slog.New(slog.DiscardHandler)
+	}
+	if p.http = c.HTTP; p.http == nil {
+		p.http = enlace.NuevoHTTP(c.Red.Perfil.Nombre == "local")
+	}
+	var err error
+	if p.fich, err = abrirFicheros(c.Red.Manifiesto, c.Red.Campana, c.Ficheros); err != nil {
+		return nil, err
+	}
+	p.pagina = &pagina{incluida: c.Web, disco: c.WebDisco, max: 64 << 20}
+	p.redes = nuevasRedes(p.l)
+	p.entrada = nuevaEntrada(p.l)
+	if c.Red.Perfil.Nombre != "local" {
+		p.casa = enlace.NuevosServidores(func() []string { return c.Red.Puertas })
+	}
+	p.correo = nuevoCorreo(p)
+	p.objetos = nuevaMemoria[*enlace.Acuses](5000, 10*time.Minute)
+	p.probados = nuevaMemoria[time.Time](50000, 7*24*time.Hour)
+	p.vistos = nuevaMemoria[struct{}](200000, 4*time.Minute)
+	p.sinPagar = nuevaMemoria[struct{}](20000, time.Minute)
+	p.pagos = nuevosPagos(p)
+	if c.Recargas != nil {
+		p.recargas = nuevasRecargas(p, *c.Recargas)
+	}
+	// Unos segundos bastan para no preguntar lo mismo muchas veces; en turnos muy cortos, menos.
+	turno := time.Duration(c.Red.Perfil.RondasTurno) * azar.Periodo * time.Second
+	p.repasos = nuevaMemoria[*repasosVistos](500, min(3*time.Second, turno/20))
+	for i := range p.sillas {
+		p.sillas[i].propia = c.Puestos[i]
+	}
+	return p, nil
+}
+
+// Dir es la dirección con la que firma esta puerta.
+func (p *Puerta) Dir() string { return p.dir }
+
+func (p *Puerta) ahora() time.Time { return p.c.Ahora() }
+
+func (p *Puerta) turno() uint64 {
+	return sorteo.TurnoDe(rondaDe(p.ahora()), p.c.Red.Perfil.RondasTurno)
+}
+
+// Rutas de la puerta. La página estática atiende todo lo que no empieza por /v1/.
+func (p *Puerta) Rutas() http.Handler {
+	m := http.NewServeMux()
+	m.HandleFunc("GET /v1/hola", p.getHola)
+	m.HandleFunc("GET /v1/red", p.getRed)
+	m.HandleFunc("GET /v1/ficheros/{sha}", p.getFichero)
+	m.HandleFunc("POST /v1/objetos", p.postObjetos)
+	m.HandleFunc("POST /v1/finales", p.postFinales)
+	m.HandleFunc("GET /v1/repasos/{turno}/{nodo}", p.getRepasos)
+	m.HandleFunc("POST /v1/sondeo", p.postSondeo)
+	m.HandleFunc("POST /v1/preguntas", p.postPreguntas)
+	m.HandleFunc("GET /v1/preguntas/{id}/flujo", p.getFlujo)
+	m.HandleFunc("POST /v1/preguntas/{id}/trozos", p.postTrozos)
+	m.HandleFunc("GET /v1/cuentas/{dir}", p.getCuentas)
+	m.HandleFunc("POST /v1/recargas", p.postRecargas)
+	m.HandleFunc("GET /v1/sillas", p.getSillas)
+	m.HandleFunc("POST /v1/sillas", p.postSillas)
+	m.HandleFunc("GET /v1/estado", p.getEstado)
+	m.HandleFunc("GET /v1/salud", p.getSalud)
+	m.HandleFunc("POST /v1/diag", p.postDiag)
+	m.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
+		p.falla(w, r, http.StatusNotFound, "ruta", "Esa dirección no existe en esta puerta.")
+	})
+	m.Handle("/", p.pagina)
+	return p.defender(m)
+}
+
+// Correr hace las tareas de fondo hasta que se cancela el contexto. Al terminar despide con orden a
+// quien esté esperando, para que siga por otra puerta.
+func (p *Puerta) Correr(ctx context.Context) error {
+	defer p.Cerrar()
+	seg := time.NewTicker(time.Second)
+	defer seg.Stop()
+	vuelta := 0
+	go p.vigilarPuestos(ctx)
+	go p.traerFicheros(ctx)
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-seg.C:
+			p.correo.limpiar()
+			p.pagos.limpiar(ctx)
+			p.redes.limpiar(p.ahora())
+			p.hoy.cambiarDeDia(p.ahora())
+			p.repasos.limpiar(p.ahora()) // pesan: llevan recibos enteros
+			if vuelta++; vuelta%60 == 0 {
+				p.objetos.limpiar(p.ahora())
+				p.vistos.limpiar(p.ahora())
+				p.probados.limpiar(p.ahora())
+				p.sinPagar.limpiar(p.ahora())
+				p.pagos.creditos.limpiar(p.ahora())
+				if p.recargas != nil {
+					p.recargas.limpiar(p.ahora())
+				}
+			}
+		}
+	}
+}
+
+// Cerrar despide a los que esperan. Se puede llamar varias veces.
+func (p *Puerta) Cerrar() { p.cerrarUna.Do(func() { close(p.cerrada) }) }
+
+// Servidor devuelve un http.Server con los plazos adecuados para esperas largas y visitas lentas, y un tope de
+// conexiones por dirección.
+func Servidor(h http.Handler, reg *slog.Logger) *http.Server {
+	s := &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       75 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+		ConnState:         nuevasConexiones(conexionesPorDireccion, conexionesTotal).cambia,
+		// Los bytes que nadie ha leído todavía también ocupan memoria: 256 KB por conexión, no 1 MB.
+		HTTP2: &http.HTTP2Config{MaxConcurrentStreams: 128, SendPingTimeout: 30 * time.Second, PingTimeout: 15 * time.Second,
+			MaxReceiveBufferPerConnection: 256 << 10, MaxReceiveBufferPerStream: 256 << 10},
+	}
+	if reg != nil {
+		s.ErrorLog = slog.NewLogLogger(sinDirecciones{reg.Handler()}, slog.LevelDebug)
+	}
+	return s
+}

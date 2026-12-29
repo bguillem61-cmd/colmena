@@ -1,0 +1,66 @@
+{
+ "programa": {
+  "url": "",
+  "sha256": ""
+ },
+ "ordenes": [],
+ "llaves": {
+  "publicas": {},
+  "solo_hasta": 0
+ },
+ "codigo_copia": "",
+ "servidores": {
+  "a": {
+   "empresa": "vultr",
+   "region": "mad",
+   "plan": "vc2-4c-8gb",
+   "imagen": 2284,
+   "puestos": [
+    0,
+    3,
+    6
+   ],
+   "contesta": true,
+   "arbitro": true,
+   "pais": "ES"
+  },
+  "b": {
+   "empresa": "linode",
+   "region": "se-sto",
+   "plan": "g6-standard-1",
+   "imagen": "linode/ubuntu24.04",
+   "puestos": [
+    1,
+    4,
+    7
+   ],
+   "pais": "SE"
+  },
+  "c": {
+   "empresa": "digitalocean",
+   "region": "ams3",
+   "plan": "s-1vcpu-2gb",
+   "imagen": "ubuntu-24-04-x64",
+   "puestos": [
+    2,
+    5,
+    8
+   ],
+   "pais": "NL"
+  }
+ },
+ "responsable": "",
+ "contacto": "",
+ "dominio": "",
+ "cuentas_admitidas": [],
+ "manifiesto": "spec/manifiestos/qwen3.5-4b.json",
+ "campanas": {
+  "ensayo-cerrado": "despliegue/campanas/ensayo-cerrado.json",
+  "ensayo-publico": "despliegue/campanas/ensayo-publico.json"
+ },
+ "bancos": {
+  "ensayo-cerrado": "despliegue/campanas/banco-ensayo-cerrado.jsonl",
+  "ensayo-publico": "mejora/datos/es-1/banco.jsonl"
+ },
+ "cuenta_empresa": "0x42b6908cb30a7e88e70738ee2eb46fc4c134bc48"
+}
