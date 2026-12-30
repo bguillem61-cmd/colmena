@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798654593,
-   "modo": "luego",
-   "orden": "true; [ -f /w/r/cruce/mesa.json ] || python3 -m enjambre.mesa crear --carpeta /w/r/cruce --config /w/pesos/config.json --manifiesto datos/grande/manifiesto.json --banco datos/grande/practica.jsonl --azar 856cc5dce241745a4cdf76e56400da09a19397ed84d597e3f357802fa0d4a13d --nombre cruce --minutos 9 --lr 0.0001 --max-fichas 2048 --equipos-al-empezar 2 --espera-equipos 14 --cambiadas-max 0.05 --coseno-min 0.97 --guardar si --objetivo escrita --imitar no --apartar 0 --filtrar no --repasar-cada 5 --repasar-cada 1 --coseno-min 0.9 --cambiadas-max 0.08 || exit 1; setsid bash -c 'while :; do python3 -m enjambre.mesa servir --carpeta /w/r/cruce --puerto 8090; echo la mesa se ha caído y vuelve; sleep 1; done' & m=$!; for i in 1 2 3 4 5; do python3 -m enjambre.equipo --mesa http://127.0.0.1:8090 --nombre g1 --solo-en cruce --base /w/pesos --trabajo /w/r/../trabajo-g1 --corrector banco.gimnasio:corregir --vllm '{\"memoria_gb\": 15}' --paciencia 2400 --lote 6 --maximo 24; c=$?; [ $c = 0 ] || [ $c = 3 ] && break; pkill -9 -f '[V]LLM::'; sleep 10; done; sleep 45; kill -- -$m; exit $c",
-   "paquete": "mandos/g1-1798654593.tgz",
-   "sha": "02ba1641f36fcc11259e55ac336972a7d3b7b97276ce47f6ad4f59db585580c4",
-   "firma": "335d11daf63888738d3f4195a632201039986cd365a27afd3ccdb533fbd2115c"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798654855,
    "modo": "ya",
    "orden": "tr -d \"\\n\" < /w/r/dos/puerta1.json | cut -c1-2500",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5c0dc2f870b98960753575b3f5601347bad9ffd6a53819334c65199a2f582224"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798655258,
+   "modo": "ya",
+   "orden": "python3 - <<'P'\nimport json\nprint('PASO claves', open('/w/r/cruce/repasos.jsonl').readline()[:420])\nfor l in open('/w/r/cruce/repasos.jsonl'):\n    x=json.loads(l); print('PASO', {k:x.get(k) for k in ('paso','equipo','de','quien','repasa','por','coseno','cambiadas','notas_iguales','bien','cuadra','vale') if k in x})\nP\ntail -4 /w/r/cruce/diario.jsonl | cut -c1-200",
+   "paquete": "",
+   "sha": "",
+   "firma": "2290514fdc479f011e79d82dad2c546651a0b9c65111bb72416d7733ef1d537e"
   }
  ]
 }
