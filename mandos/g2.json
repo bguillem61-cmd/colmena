@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g2",
-   "numero": 1798654693,
-   "modo": "ya",
-   "orden": "cut -c1-220 /w/r/perfil3.txt | tail -12; ps aux | grep -c perfil3; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader",
-   "paquete": "",
-   "sha": "",
-   "firma": "38970110b3380744f98a0afc132ee789bfadc3c300b128ae69551cca8db42b92"
-  },
-  {
-   "nombre": "g2",
    "numero": 1798654746,
    "modo": "ya",
    "orden": "cut -c1-220 /w/r/perfil3.txt | tail -6; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5e4bdfea6ed28e7616631f18a3bd0ce5d1355d495f508363e4972eb3ce0f65fa"
+  },
+  {
+   "nombre": "g2",
+   "numero": 1798655365,
+   "modo": "ya",
+   "orden": "grep -aE \"se aprende con|aprender |no cabe|sin compilar|OOM|repaso|paso [0-9]\" /w/r/registros/mando-1798654798.txt | tail -14 | cut -c1-260",
+   "paquete": "",
+   "sha": "",
+   "firma": "9d0357548b36b0a2a630f6e8a337b7f1bc84e5c4149d99d8a0be2baac383f4c3"
   }
  ]
 }
