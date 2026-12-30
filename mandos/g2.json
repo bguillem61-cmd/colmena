@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g2",
-   "numero": 1798654798,
-   "modo": "ya",
-   "orden": "echo H4sICDZLNWsCA2VzY3JpYmUyLnB5AG1U32/bNhB+z19xEFCUchVKdrNhdeACfViBAR1WDAX64BkCLZ8cthTJkpRnw8j+9h1JO3GS6kGQ7ud3d9+dHKxxAfzBVxDkgBV880ZXMIwqSOtMh95LvQXhYbBXZMatCHdcao8usKaKnly47W45XZVXG+xh1IL9GLGcXwE9vTMDiLUkawMyJ0PfObmWrt0pNcTIuHthy89GZ6fPGGQnjX60RB0cauG4VUIHqZQ4236U3R06U8Hns6YChejaQWjZS/TBvAxzdu6NG0QwPgLrs90Ai8s6b4HiVNCS9FlUNsAbKOpN9K+3TugN1o9aHltblLfQk+cJIyvqf2uL3viosIo0D6BZStPznkyFLxOUvY9ZpQ+sNzxlj0HVzxJbJzrqmUhpVVHmAIOIEaKIKyM2Ps2KIEmVFKTm1lhWJEFRwfTdjNQDDpdK+o2qX0ijL+WapMkx5wqki6Ti8cXIGEmAO/57nG0w7qL4Kvc0OS/SO0r2ba59MWtufqMZ0gDM4qZ592sVERknRbtdL+izgsmEUFCKMH2aFK4hJDA2lrc804hZxePkxUawvV9KeAU3TQMTmDWrkkpr6OcNSFoKY5FSNmUkBkiQGqi9W2S6XKW4+EBVZv1ynhtZ13Czimied+AQUTxxIaF/CfkWvkfSjQNTqNlhWfTFKkM4RAiHU4etk5qoUPz9x5c//4IjzfJ+Dh21ScAxTOe86e/B38Lx+z3kThLd4ejnfBoVFSmgBp/tskEdpan8CeGq4xBOEF73r59ByGEGD7Q4sBtRBREJoEZ/t/jiiFdXsoe21WLAlrZlAUVLyyJ12xb5OpA6xj7vVgnvYTZPF+Rh3WarXCkqj9kpOZ7O1rg+3agHTcT3I+Jjx/uqfPSIj0stPbtwN2q2jIlwj90YxFrR+Suuv1INhdxq45C+WqKgIvhPLl2+knwzDpYWqKT/TtgwOmzNGOwYUvXEHdyHUyMuYewjEVVCqhKfuA8bcuTeKhmU1OiJBNSbPNYi2ii6OnnYE7YH8lyeZv7xw6dPH6Agsj6BRP8sxUXn6Pucolxev22a+Yo7pKvZISv+iTtb/FeUkfYe7SJLLof4P0sPwnIkBgAA | base64 -d | gunzip > /w/escribe2.py; timeout 170 python3 -W ignore /w/escribe2.py $PWD; for i in $(seq 200); do python3 -m enjambre.equipo --mesa http://122.176.107.97:40454 --nombre g2 --solo-en cruce --base /w/pesos --trabajo /w/r/../trabajo-g2 --corrector banco.gimnasio:corregir --vllm '{\"memoria_gb\": 15}' --paciencia 2400 --lote 6 --maximo 24; c=$?; [ $c = 0 ] && break; sleep 6; done; exit $c",
-   "paquete": "mandos/g2-1798654798.tgz",
-   "sha": "9625bb229055208c520406c12e4dc06b846b1a9c4cf7c9033499ba62cf9cff93",
-   "firma": "3beb1b685faa0dad22b5145f5377ef419d8f72bde058c588e652a298732d597f"
-  },
-  {
-   "nombre": "g2",
    "numero": 1798654923,
    "modo": "ya",
    "orden": "grep -aE \"RITMO\" /w/r/registros/mando-1798654798.txt | cut -c1-300; tail -3 /w/r/registros/mando-1798654798.txt | cut -c1-200",
@@ -44,6 +35,15 @@
    "paquete": "mandos/g2-1798656002.tgz",
    "sha": "69ad361e784e7d6bb6fd41c57d3b6ddcbe1194f5ed029139d8f6d35391e81c6a",
    "firma": "05572051bf45c752d7891d80632af9a5d3b8cf6d22ef9b52ca6eecc62f9303a7"
+  },
+  {
+   "nombre": "g2",
+   "numero": 1798656215,
+   "modo": "ya",
+   "orden": "python3 -u -W ignore ../diag3.py $PWD ../cruce 1.5,1 2>&1 | grep -aE --line-buffered 'RITMO|rror|line ' | cut -c1-300",
+   "paquete": "",
+   "sha": "",
+   "firma": "b25885eacc9261df8991e40152bc08dbd4f0fc24fd9fd34069e65d302c596a7c"
   }
  ]
 }
