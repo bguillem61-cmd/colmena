@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798670831,
-   "modo": "ya",
-   "orden": "export PIDE=98670830634; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza opciones -- python3 opciones.py '{\"cmoe\": [\"-ngl\", \"all\", \"-cmoe\"], \"cmoe sin llevar cuentas\": [\"-ngl\", \"all\", \"-cmoe\", \"--no-op-offload\"], \"cache\": [\"-ngl\", \"all\", \"-cmoe\", \"-lm\", \"none\", \"--moe-cache-mib\", \"7000\"], \"solo procesador\": [\"--device\", \"none\", \"--no-op-offload\"]}'; python3 -c 'print(\"hecho 98670830634\")'",
-   "paquete": "mandos/s1-1798670831.tgz",
-   "sha": "6c30b09c00dfdc212fba617d9565588d1e56b47fb1cd80d1df89e884cd4586b6",
-   "firma": "888d8e3b7b0e77eded09f8fc0e3fa34a101261d4ab0ba8459469e2c09e23b64c"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670856,
    "modo": "ya",
    "orden": "export PIDE=98670855339; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -la /w/resultados/motor /w/r/motor 2>&1 | head; tail -c 1500 $(ls -t /w/resultados/registros/*1798669834* | head -1); cat /w/r/verdad/opciones.log | tail -5' 20; python3 -c 'print(\"hecho 98670855339\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "67bd7c506af05c7cb6cd1d2ba709ef194988d335ba297abec31a770028772cf7"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670968,
+   "modo": "ya",
+   "orden": "export PIDE=98670967152; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cut -c1-200 /w/r/verdad/opciones.log | tail -4; tail -3 /w/r/verdad/refs.log | cut -c1-300' 20; python3 -c 'print(\"hecho 98670967152\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "32322de6e2d8cfa39e0b22d468de98bdb7eb3201664dc4f1012b67182b769ffa"
   }
  ]
 }
