@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798654392,
-   "modo": "ya",
-   "orden": "python3 - <<P\nimport glob,json,struct\nfor f in sorted(glob.glob(\"/w/r/dos/e/respuestas/*\"))[:2]: print(f)\nfrom collections import defaultdict\nimport sys; sys.path.insert(0,\"/w/mejora\")\nr=[]\nfor f in sorted(glob.glob(\"/w/r/dos/e/respuestas/*.json*\")):\n    b=open(f,\"rb\").read()\n    print(f.split(\"/\")[-1], len(b), b[:60])\n    break\nP\nls /w/r/dos/e /w/r/dos/e/respuestas | head -30; grep -aE \"kl|KL\" /w/r/registros/mando-1798652084.txt | tail -3 | cut -c1-300",
-   "paquete": "",
-   "sha": "",
-   "firma": "19ead33f4044118c9fa8dc9b9ca36c6567d797eb22ec66d69d6dad12b9462875"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798654532,
    "modo": "ya",
    "orden": "echo H4sICENKNWsCA3BvcnF1ZS5weQBdUtuK2zAQffdXqAMFKxF2LpSCt+57WUqh7Jsxi2NJjtaOZSy5ZJvm3zsjk9sqEI+OzhzNHI05DHb07M3ZXjSd3Qn37iI92gOrbdep2hvbO2ZmllS6mjovTe0j7XKHmJIxpSX0F2NuUo3Nn2JdLiEdlRsm5Xzl0kVCFwDnT2yXn44FGAlldmTajuzITM8O1RATJelsJZ2wg+o/qO2qvrZBpkOdc+Stz+/qibvqsJNVVqxE+JV41XNuen+T2ZScGc26O2n+fcNU5xTbRlSKplK0yyKGq86vBcWhHk3lD3ldwFA5C2VgUVpDaQjfGsbmwiktn++KpgAFZZk0ysfgzWCBM0z8eAD8mkW676In5b9miJE3Qinw00PJb+K0ZI5eFLEXQ5o+8/KJyWJVLvM1BWhd3lOwwYA6fy9AA5kjiy1CuD1C+SkHZRsIqsNIpsHvHy8/f7HQqBgEtB2Ieq4SQy6gRrsRKkJgKkk9I4oTMaMYXMCdUX0AQ4BAGnZ7Ve9ngjYhEqOdehnjkXL1aIKN6R2RC91Nbp+/jJPiUXudv1Mb3HoVLbmFXpx5eE1P2wvHB44Xr1dO9tAqCJ90b5Pz8eYrF4tYwz92Wq9WC/IwJUezbbLS58/sRGbOyBdC9IW3feDVrD+F7betPAMNXiwzeqngIr5Wyzmfhw+vgiUwWGzWocrQR+se+/0PnmLc5qkDAAA= | base64 -d | gunzip > /w/porque.py; python3 /w/porque.py /w/r/dos/e",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b9d22720eb44ecd1e8b552a8b7fc5f996e98f9e4851f6cbfdfa1a7c3c93ce78b"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798655191,
+   "modo": "ya",
+   "orden": "echo /Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4AKpActdADSbSme4UjxzyvJlul3o+PswFnDW1vCf61sZYivRuGESa6AOQlyPHxdvLKQVvyyUY1B5rKVFMoyS+jurbePdn9aHduT4QtCQ4Lew2BsOjGKBGaj5zv/ESJFCrSrf/B3xT9UtcPbh/93J6UqJa/srgBgAi+2W7jmJ7Lueo5RK2hN+RmY3Vt5eLKVixuuoI/ueq2SVUOsiEEsEC8DK/EGyFO8Y5xpP4mrZuXeURMWFUIP/8HboNH1yR0ozEMtPrC8UxlOz43kUGtB/aRwtKoMAhcKTy9ma8sX0ExXZ5BAKNjjQmZB+tB4RQ/Tg92LEym6P8CKZ0cSiN283nRIGJ+pEYj/AGRiMIh/XFzAuc2r1bAwtKBePvBuLYsAAJSPjOjqYvWRlhrLYjXyg3+PrdxJyxkoQI/LmGCcCf2RBKpNxgUtTT3My5JcJwN+bcJfD5Scb2YAOEjJ6pJLvHX1B4p8N4rY7Ol4iPJL8Em0Ix5pVS82crkYu8D3vKNNkQoWLLIe/ZYe/odU46ndRWQRzNOd4hPfih3QzLmDq0WkRAiVPuXdyyrUia4FGZxb6BO1CpQbmc/ZClP1wX3ZjhZiKf6XCF7xiCt57aaLPo3C1AAAAHmqmO3RlPxoAAecDqgUAAL2+qauxxGf7AgAAAAAEWVo= | python3 -c 'import base64,lzma,sys;sys.stdout.write(lzma.decompress(base64.b64decode(sys.stdin.read())).decode())' > /w/por.py; python3 /w/por.py m1798655191 dos/puerta1.json dos/medida.json dos/e/diario.jsonl dos/e/mesa.json dos/e/sucesos.jsonl",
+   "paquete": "",
+   "sha": "",
+   "firma": "454d1bd600c3812789eb6c22177752ac4cc967cccc1af79439a155fcce28ad04"
   }
  ]
 }
