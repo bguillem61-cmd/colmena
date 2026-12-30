@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798672073,
-   "modo": "ya",
-   "orden": "export PIDE=98672073033; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; ps aux --sort=-%cpu | head -5 | cut -c1-150; ls -la /tmp/torchinductor_root 2>/dev/null | head; du -sh /w/pc/compilado /tmp/torchinductor* ~/.triton 2>/dev/null' 30; python3 -c 'print(\"hecho 98672073033\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "086956aa4d4a284153a93d5f5eb8bee648ac24fb2ecdb1093155c15acf408846"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798672129,
    "modo": "ya",
    "orden": "export PIDE=98672128664; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672128664\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798672261.tgz",
    "sha": "8f4d6b9689c4e4d0577d196dbdc64c77e494b0d548b62b9a40b8384e70d359cb",
    "firma": "727f2631f2de5d4fdb32668e5f3355fb0bb7c4290f06ca881617aed283e8167f"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798672300,
+   "modo": "ya",
+   "orden": "export UNSLOTH_BLOCK_COMPILE=0 LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n/w/pc/uv/bin/uv pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\n/w/pc/venv/bin/python -W ignore -c \"import banco.gimnasio; print('corrector: bien')\" || exit 1\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 > /w/resultados/p2-a.txt 2>&1; tail -c 1500 /w/resultados/p2-a.txt",
+   "paquete": "mandos/p2-1798672300.tgz",
+   "sha": "3a6a4212c7fcdfbf16f8f97285421977264037d8147db023401e1e7a4f82d575",
+   "firma": "96b748e73af8c1c32cbea6c9dbf1ef33047e1e758b3bdaa8efd037ce9004335f"
   }
  ]
 }
