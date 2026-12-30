@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "g1",
+   "numero": 1798650286,
+   "modo": "ya",
+   "orden": "nvidia-smi --query-gpu=name,memory.used --format=csv,noheader; df -h /w /dev/shm; python3 --version; nproc; cat /sys/fs/cgroup/cpu.max",
+   "paquete": "",
+   "sha": "",
+   "firma": "1352eae50cb072d4c7ba78cb002799044bb2f8eba2be9ca703b7cae87b449814"
+  }
+ ]
+}
