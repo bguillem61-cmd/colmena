@@ -35,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9bce89c2e4d3e53f4591c29d452ccbb2139dc61db6a3ac8c5a97295b4ba08976"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798666592,
+   "modo": "luego",
+   "orden": "true; export LLAMA_DIR=/app; python3 -m abierto.estudiar_qwen4 --cuaderno datos/grande/estudio/cuaderno.jsonl --preguntas datos/grande/estudio/preguntas.jsonl --salida $SALIDA/estudia --trabajo /w/q4 --minutos 20",
+   "paquete": "mandos/q4-1798666592.tgz",
+   "sha": "6b0503d015f077bc756b6ee6b4a700147f975e05d4fe18800033c2099f2b7940",
+   "firma": "bc05aa7fc693b41d4a0ec3f536e2cc75d4a312ed121966e54d88fd0f1c623b6b"
   }
  ]
 }
