@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798651145,
-   "modo": "ya",
-   "orden": "ls -la /w/r /w/r/calibrar-r 2>/dev/null | tail -12; ps aux --sort=-%cpu | head -5 | cut -c1-150; tail -c 600 /w/r/registros/*mando-1798650709*",
-   "paquete": "",
-   "sha": "",
-   "firma": "a15e3da1aee848b62deca09ea2b72840e5fef0dbd60507655be292576dbb26b1"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798651510,
    "modo": "ya",
    "orden": "grep -aE \"aprender|GRANDE|redondeo|pieza|velocidad\" /w/r/registros/*mando-1798650709* | grep -v contestar | tail -9 | cut -c1-430",
@@ -44,6 +35,15 @@
    "paquete": "mandos/g1-1798652027.tgz",
    "sha": "ffdd9254126c5d2f6525862a6af92ab2c2aed12c4825f17b03698a2edd53c702",
    "firma": "f98db1844e65ab62f432f457a0b58c81fa2b1fc3692f152d822efa907218671d"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798652084,
+   "modo": "cortar",
+   "orden": "rm -rf /w/r/dos; mkdir -p /w/r/dos && cp -r /w/r/calibrar.jsonl /w/r/calibrar-r /w/r/dos/ && python3 -m enjambre.puerta1 --base /w/pesos --manifiesto datos/grande/manifiesto.json --salida /w/r/dos --medir redondeo,velocidad,aporte",
+   "paquete": "mandos/g1-1798652084.tgz",
+   "sha": "79e422777d979a7599ce20e9bb0e748f7a2c98bee2cfa5c34ab6e46b6f5475d2",
+   "firma": "cbd25ef4403c44cc6f796b6aa72a1f561147439b1b2190bee1f42f1ab02b3aca"
   }
  ]
 }
