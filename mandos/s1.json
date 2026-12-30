@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674272,
-   "modo": "ya",
-   "orden": "export PIDE=98674271551; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'chmod 600 paga; python3 crear_red.py arbol --red red --rpc http://127.0.0.1:8103 --publico http://136-36-139-116.sslip.io:50536 --paga paga --altas altas.json --manifiesto ficheros/manifiesto.json --campana ficheros/campana.json --banco ficheros/banco.jsonl --dia 48 --salida /w/red --mesa http://136-36-139-116.sslip.io:50497 --ajuste ensenar='\"'\"'{\"parte\":700,\"meta\":200000,\"vocabulario\":\"5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42\"}'\"'\"' && cp -r ficheros /w/red/ && red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a 0xd2fe6f16bc83d6621da7a4bfc03f670267157fd4,0xc4d1d30eff9c9da6f2cf255d28aafb4008318a45 --red /w/red/red.json --cuentas 20 --si' 200; python3 maquina.py lee /w/red/red.json; python3 -c 'print(\"hecho 98674271551\")'",
-   "paquete": "mandos/s1-1798674272.tgz",
-   "sha": "d474028376e775c125da60cfd19d09422f99043b141e5805fb4d3e992b2807c1",
-   "firma": "becfcf490fd3dc2e951889ff6d5d55b1aecc4972ea219e638775933a30bc2168"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674299,
    "modo": "ya",
    "orden": "export PIDE=98674298783; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/serv/a /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/serv/*/modelos'; python3 -c 'print(\"hecho 98674298783\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9e8cf3de5b683c6b991efdc1891f390cbbd5243b0b5503cc17ff179aed21b9b8"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674382,
+   "modo": "ya",
+   "orden": "export PIDE=98674381718; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-a serv-b; python3 -c 'print(\"hecho 98674381718\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "69cdbf99883734f3d17bf4f5c210921d0fcadc47dd5eef2887a6bed3a1a02192"
   }
  ]
 }
