@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798671634,
-   "modo": "ya",
-   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n/w/pc/uv/bin/uv pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\n/w/pc/venv/bin/python -W ignore -c \"import banco.gimnasio; print('corrector: bien')\" || exit 1\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 > /w/resultados/p2-a.txt 2>&1; tail -c 1500 /w/resultados/p2-a.txt",
-   "paquete": "mandos/p2-1798671634.tgz",
-   "sha": "3a6a4212c7fcdfbf16f8f97285421977264037d8147db023401e1e7a4f82d575",
-   "firma": "8c923442225e07b2458ba3573cdd1929d92892b435c3cbee491bde7b79554d58"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798671735,
    "modo": "ya",
    "orden": "export PIDE=98671734594; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3500 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\\|it/s\\|Syntax\\|memoize\" | tail -22 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; free -g | sed -n 2p' 30; python3 -c 'print(\"hecho 98671734594\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2d568959b39b1f6438dd7cffc5409f1a5a645cc8a9728898e7cfa0016da2d4bf"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798671970,
+   "modo": "ya",
+   "orden": "export PIDE=98671969966; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98671969966\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "77eede38ef1989b44decfdea8a78c2fde55f84ca699aa37a9add8a79a6d8503d"
   }
  ]
 }
