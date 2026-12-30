@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798651510,
-   "modo": "ya",
-   "orden": "grep -aE \"aprender|GRANDE|redondeo|pieza|velocidad\" /w/r/registros/*mando-1798650709* | grep -v contestar | tail -9 | cut -c1-430",
-   "paquete": "",
-   "sha": "",
-   "firma": "c89bd988f88b9d6b1fe68fa7ed6b339e40af61b4d9f62e524a2fb9b77e1057f8"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798651609,
    "modo": "ya",
    "orden": "pip install -q --no-deps --target /w/fla 'fla-core==0.6.2' 2>&1 | tail -1; echo H4sICNk+NWsCA3JpdG1vLnB5AI1W227bOBB911cM/ERmFUZ2LnVd+KVAdrEP2wKLvBmGQEmUzY1EqiSV2A3y7ztDyZc07WIFWJY0w8O5nDmSbjvrAvi9TyHoVuHZunKbgu+LztlSeZ+gUXQybFeLbA1LWE2unq9aaSrrr6YfPs7vbrMP2cerVv1jnZykQOa6kZN1UjvbgjLBKSMd6GGrRhslmxTUrlMuWJ/EDUUhy0dlKi/KvpKilaHtGyGbxj7nob6e4b4PrldJhRcTcpkklaqh1ZViJoU6hSeFwS6v+SIBPGrGPw2pDIB+b8qts0Z/V9GCMJSuoBPjwxLrIAdtwEmzUSzi8QUhRfOvwTqnTWD15O8/H/76Ci/mdQEv0yzL4ALY2SZwCYHD1RDoQkzrV2g91qtuer9dUnY8+ZzCA4Y2T+FDliUbijJu+4cyykm8ZhXH4pheNrlXqmIZTwx6NbItKgkXfjEuwBwqwy6wq5V60qVaVilsDiDLDU++pfCIRcO1htGuKUzv8Debc1HUjZVhesd4+v+M17N3xmQjUygUwl8OARkj6t6UQVsjG+FtHTrMm50gOBdxNRbqAsR0JKLwetNaXf3UMVKgtIbVY9d3RM8gysYaLLhw6luvnfL5xskqR2BqcaAWszF9LEqMk6/jesLbshGMDpsiJZbIgYtdCr1X+bfHvJkZ69pcm/xROaOaoXWfgNmzBJ658H2LMRCvn6WrRhbR4YYoKahTRLv10X56ht0c3JbwBVM6IajQO0PRueTsfps8n/Xz0JVE4kOq0jB5WJVNI/PaSU9RxwmqJ6ZXPjishUYa7eGpV03Au5fPmMvDK9S63Eoiq+RJcPtxxmi8cdKF7bzYyKCqvKJluesbdRj3ctubx/ydVXooNxGlGKMrN4doJoj5NhDcuBjqxyyanETyMVvgVcFxuSQyFjSK5WkWsGF7nN7YkXF2rccK5F63upFOhz3bHTqG/zIEZQho/7OHGR/2H2Z9HHUEVMZSWcoYly3Qc+VsbypWMgoA7+8G2tEd9fS77hjVGSNfo1ZWuo4SQBsixpFBlwh2uOFCFp7R3O/w5uB9cn5nPumJ2pWqC3Af/3D0qO5q8TYLzBJqVFqqslOdY4qvFjdZtn4LdT//lc4QVoZcy/BEghP2nVoO5h5t85MG8aRFkIPyi/vxgt3P2eyWFCab3aQwy27mUV3iszmJz5gjknGqLtHlsIBcU7idzk7+pFQ3P/pjy4N0y99lg6RPvmAQkdiJi/PyBYFu75A+brVIAXNfw29LmIpb1HbliYq7oxKTclGlXQqXUy6C7R7ZPF4nuyMYJXAmhu+EKOKiN57/yy0h4ug2ClYMPY0vwVGfWjFkhTi6PcoXvq4W0BL5MOqUdjjK5TtF+gS7g7xQJD8qzSgNyneq1LLRPkj/o0CMhX3R7SvxGBscJ1gWTjvojYRSdkSsgTiLU++jB2ujbuR9J560eh7nNIY7z9VNe10bbOzRKVe+lI3kh10Cki+q0jv0fDCxWAPq7fE1PZL+uHTFGpzwsMrWuFNYTdfCb2Wn8OLsdfFr3DVP3uC2qrVOU8Zn3wvIlzwa9jl90ZQkhow+BabqI0/+BX2DHtSDCQAA | base64 -d | gunzip > /w/ritmo.py; python3 -W ignore /w/ritmo.py 2>&1 | grep -aE 'RITMO|Error|error' | cut -c1-430",
@@ -44,6 +35,15 @@
    "paquete": "mandos/g1-1798652084.tgz",
    "sha": "79e422777d979a7599ce20e9bb0e748f7a2c98bee2cfa5c34ab6e46b6f5475d2",
    "firma": "cbd25ef4403c44cc6f796b6aa72a1f561147439b1b2190bee1f42f1ab02b3aca"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798652362,
+   "modo": "ya",
+   "orden": "ls -la /w/r/dos /w/r/dos/calibrar2-r 2>/dev/null | cut -c1-120; wc -l /w/r/dos/calibrar2-r/*.jsonl /w/r/dos/*.jsonl 2>/dev/null | tail -8; tail -c 600 /w/r/registros/mando-1798652084.txt",
+   "paquete": "",
+   "sha": "",
+   "firma": "3c03e086ddf86bcee50dc316b50b1092c872343614a719e8326f4d445f78f4fe"
   }
  ]
 }
