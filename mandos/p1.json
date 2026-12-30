@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798674141,
-   "modo": "ya",
-   "orden": "export PIDE=98674140620; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '/w/pc/uv/bin/uv pip install -q --target /w/pc/spy py-spy 2>&1 | tail -1; P=$(pgrep -f enjambre.motor_llama | head -1); /w/pc/spy/bin/py-spy record -p $P -d 8 -r 200 -f raw -o /tmp/s.txt --native 2>&1 | tail -2; awk '\"'\"'{n=$NF; $NF=\"\"; k=split($0,a,\";\"); s=a[k-1]\";\"a[k]; c[s]+=n; t+=n} END{for(i in c) printf \"%5.1f%% %s\\n\", 100*c[i]/t, i}'\"'\"' /tmp/s.txt | sort -rn | head -30 | cut -c1-200' 60; python3 -c 'print(\"hecho 98674140620\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "03247a1b1d1b472852b96fbb80cc64bfc5d736c4b1c425f745bcc645aa6d3cbd"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798674215,
    "modo": "ya",
    "orden": "export PIDE=98674209350; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 9000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | grep -a \"GRANDE\\|coseno\\|Error\" | tail -6 | cut -c1-420' 20; python3 -c 'print(\"hecho 98674209350\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p1-1798674334.tgz",
    "sha": "89a40f36160b6f65376aa17094386bd59df06c4d507c098ab7713ed649feabf4",
    "firma": "1d7a5212c92e41ded7ebd27137d35b7562444c5496672246f3da9d7cd41c3901"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798674390,
+   "modo": "ya",
+   "orden": "export PIDE=98674390081; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -3 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98674390081\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "97ae446ee37d7fe084b0bde96e2f42593f135deb70c62446bfdf5ab817e0a160"
   }
  ]
 }
