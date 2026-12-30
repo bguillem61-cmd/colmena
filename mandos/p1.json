@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798674113,
-   "modo": "ya",
-   "orden": "export PIDE=98674113390; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98674113390\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b94f8c36b0d57bb846cbea9914b4940ef42fb888bbd8ace57a9004de2ed1a47b"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798674141,
    "modo": "ya",
    "orden": "export PIDE=98674140620; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '/w/pc/uv/bin/uv pip install -q --target /w/pc/spy py-spy 2>&1 | tail -1; P=$(pgrep -f enjambre.motor_llama | head -1); /w/pc/spy/bin/py-spy record -p $P -d 8 -r 200 -f raw -o /tmp/s.txt --native 2>&1 | tail -2; awk '\"'\"'{n=$NF; $NF=\"\"; k=split($0,a,\";\"); s=a[k-1]\";\"a[k]; c[s]+=n; t+=n} END{for(i in c) printf \"%5.1f%% %s\\n\", 100*c[i]/t, i}'\"'\"' /tmp/s.txt | sort -rn | head -30 | cut -c1-200' 60; python3 -c 'print(\"hecho 98674140620\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "3445db4310c2d8b194f21e06b8de34f66810ecf98bf4d02950761795317aa410"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798674334,
+   "modo": "ya",
+   "orden": "for d in /w/mandos/*/mejora/enjambre; do [ -f $d/motor_llama.py ] && cp enjambre/motor_llama.py $d/; done; pkill -9 -f \"[e]njambre.motor_llama\"; sleep 45; tail -c 600 /w/resultados/p?.txt",
+   "paquete": "mandos/p1-1798674334.tgz",
+   "sha": "89a40f36160b6f65376aa17094386bd59df06c4d507c098ab7713ed649feabf4",
+   "firma": "1d7a5212c92e41ded7ebd27137d35b7562444c5496672246f3da9d7cd41c3901"
   }
  ]
 }
