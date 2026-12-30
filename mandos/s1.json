@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798672916,
-   "modo": "ya",
-   "orden": "export PIDE=98672916029; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-a; python3 maquina.py lanza cruce2 -- bash cruce.sh repasa qwen3.6-35b-a3b-red-1 automatico /w/datos; python3 -c 'print(\"hecho 98672916029\")'",
-   "paquete": "mandos/s1-1798672916.tgz",
-   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
-   "firma": "8c72106a84f9d0144b4660487d42ad26bcee52a93d9d19be1ea3f6056f49b777"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798672969,
    "modo": "ya",
    "orden": "export PIDE=98672969169; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -22 /w/r/verdad/cruce2.log | cut -c1-200' 20; python3 -c 'print(\"hecho 98672969169\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798673132.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "648498be32cef9f852b1a396f2b0240bb4bf15ee19efac6b9886113527d70511"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798673193,
+   "modo": "ya",
+   "orden": "export PIDE=98673193191; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/cruce3.log | cut -c1-200' 20; python3 -c 'print(\"hecho 98673193191\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "13e27f00064ac602db4c0c0938c7f9dc566f920475e0faf9d440bce5e27107a8"
   }
  ]
 }
