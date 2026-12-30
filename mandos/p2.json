@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798672205,
-   "modo": "ya",
-   "orden": "export PIDE=98672204175; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672204175\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "3fceba52e95ff96eda8f23fe393f4b8b2346989f34f4a833563519f92a28f490"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798672256,
    "modo": "ya",
    "orden": "export PIDE=98672255999; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 4500 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\\|it/s\" | tail -32 | cut -c1-330' 30; python3 -c 'print(\"hecho 98672255999\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798672310.tgz",
    "sha": "551bfeac858980f06408511d5d2f3ef3ec6cfe4f73a17158997f5a2367fac8b5",
    "firma": "eba013e165b2f85f7b11083683fdd1175e3cdffb56c03ac4661cf009d18a8a6d"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798672385,
+   "modo": "ya",
+   "orden": "export PIDE=98672384464; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672384464\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "d5baa75daf4aab7149031803b743221f4436b85245163c6ee3f57a99cc2fdfd8"
   }
  ]
 }
