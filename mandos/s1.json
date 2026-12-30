@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674832,
-   "modo": "ya",
-   "orden": "export PIDE=98674820660; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a serv-b mesa --lineas 14; python3 -c 'print(\"hecho 98674820660\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ed4326836af32dc8ecbe480d6a0faa8b05d872872dc02ec3f19dba119d36c48d"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674855,
    "modo": "ya",
    "orden": "export PIDE=98674855265; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json,time\nr=json.load(open(\\\"/w/red/red.json\\\")); p=r[\\\"perfil\\\"]; c=r[\\\"contratos\\\"]\nprint(json.dumps(p)); print(c); print(r.get(\\\"mesas\\\"), r.get(\\\"cuentas_admitidas\\\"), r[\\\"cuentas_empresa\\\"], r[\\\"puertas\\\"], r[\\\"manifiesto\\\"][:12], r[\\\"rpc\\\"])\nprint(\\\"ahora\\\", time.time(), \\\"genesis\\\", c[\\\"genesis\\\"], \\\"semana\\\", (time.time()-c[\\\"genesis\\\"])/(7*p[\\\"dia\\\"]))\n\"; ls -la /w/serv/a /w/serv/b /w/mesa /w/mesa/mesas/propia 2>&1 | head -60; red --version' 40; python3 -c 'print(\"hecho 98674855265\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a1d5ec31a5a03ccf800d76616db8425c4683dd867ad98d3ce8409b3c08266b2f"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798675001,
+   "modo": "ya",
+   "orden": "export PIDE=98675001082; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira mesa --lineas 3; python3 -c 'print(\"hecho 98675001082\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "a050ea9400e8e6c8cb020ed4403ef952949503c2202c057312ba11023e4128d2"
   }
  ]
 }
