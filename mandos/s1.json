@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798671993,
-   "modo": "ya",
-   "orden": "export PIDE=98671992409; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata serv-a serv-b anvil; python3 maquina.py sh 'rm -rf /w/red /w/r/verdad/anvil.json; ls /w/serv'; python3 -c 'print(\"hecho 98671992409\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e50fdf8ee4c83845635e8e6db9c348488a020f1f1a462ab19c19d60a06121cd9"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798672020,
    "modo": "ya",
    "orden": "export PIDE=98672002222; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 136-36-139-116.sslip.io 50527=8101 50539=8102 50536=8103 50497=8090; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4 b=5,6,7,8; python3 -c 'print(\"hecho 98672002222\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1d12d0c3be4ad547c2f170bcccdfbff3a746a7d5dc8b3e8cc7f1b04eba16623c"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798672099,
+   "modo": "ya",
+   "orden": "export PIDE=98672099419; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8102 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US; python3 -c 'print(\"hecho 98672099419\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "a2bd55c200e1a771dcfebf97717f2348038e5f831a98594db4f9e83117d20a3b"
   }
  ]
 }
