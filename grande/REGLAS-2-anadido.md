@@ -12,3 +12,4 @@ decide: sirve para no contar la mejora mejor de lo que es.
 4. **Las cuatro pruebas públicas, también por separado.** La suma de la regla 8 podría tapar una bajada en una de ellas.
 5. **El rival breve olvida a menudo las etiquetas** en las que hay que poner la respuesta. Se dirá también cuánto saca contando las que están bien fuera de su sitio.
 6. **Un «no» puede esconder una mejora pequeña.** Si el margen queda entero por encima de cero pero no llega a 5 puntos, se dirá así: «mejora, pero menos de 5».
+7. **Lo mismo con Qwen4** (añadido a las 21:17 UTC, antes de que existan sus preguntas). Sin estudiar nada, contestará también sus 600 preguntas con esa frase al final. Tampoco decide.
