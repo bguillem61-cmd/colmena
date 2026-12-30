@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g2",
-   "numero": 1798654942,
-   "modo": "ya",
-   "orden": "grep -aE \"Using configuration|default MoE\" /w/r/registros/mando-1798654798.txt | cut -c60-330 | sort | uniq -c",
-   "paquete": "",
-   "sha": "",
-   "firma": "5e4bdfea6ed28e7616631f18a3bd0ce5d1355d495f508363e4972eb3ce0f65fa"
-  },
-  {
-   "nombre": "g2",
    "numero": 1798655365,
    "modo": "ya",
    "orden": "grep -aE \"se aprende con|aprender |no cabe|sin compilar|OOM|repaso|paso [0-9]\" /w/r/registros/mando-1798654798.txt | tail -14 | cut -c1-260",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "42f762a366bf9ae4030ebda18f6130aa74ead5a5cc8ce18d33162ce22bbd82aa"
+  },
+  {
+   "nombre": "g2",
+   "numero": 1798656308,
+   "modo": "cortar",
+   "orden": "cp -f /w/r/cruce/banco.jsonl ../cruce/banco.jsonl 2>/dev/null || cp /w/trabajo-g2/banco.jsonl ../cruce/banco.jsonl; python3 -u -W ignore ../diag4.py $PWD ../cruce 3,0 2>&1 | grep -aE --line-buffered \"RITMO|rror|line \" | cut -c1-300",
+   "paquete": "mandos/g2-1798656308.tgz",
+   "sha": "335e32bb8900d410a71cdd74e64801c3b52ae9f7f095798752d531a33480be55",
+   "firma": "2d930444a5ef28c958e86367b22d4b7d425c49fab3bbb06751f1bcb38c292fa4"
   }
  ]
 }
