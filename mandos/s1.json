@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674546,
-   "modo": "ya",
-   "orden": "export PIDE=98674545920; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza mesa -- bash mesa.sh; python3 -c 'print(\"hecho 98674545920\")'",
-   "paquete": "mandos/s1-1798674546.tgz",
-   "sha": "d3a357ecf98348e05230d271624197f3131f7f083f65b2d67766d5924a4e2a18",
-   "firma": "92d9dee9488dfae391ffd02ea58245b70a8fe9768e4e0fbb293c87b646010418"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674591,
    "modo": "ya",
    "orden": "export PIDE=98674590500; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira mesa --lineas 7; python3 -c 'print(\"hecho 98674590500\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798674760.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "56bee9d5db9595d7b04e9c01a30a5b6bbe060f9220f87751c14439ed897e95a0"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674769,
+   "modo": "ya",
+   "orden": "export PIDE=98674768745; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --arbitro --contesta; python3 -c 'print(\"hecho 98674768745\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "b0ba6c6c8ffede89e4747e140831e777926e7aaedcdf61c02905763831927d9f"
   }
  ]
 }
