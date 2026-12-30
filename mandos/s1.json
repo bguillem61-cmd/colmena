@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798669834,
-   "modo": "luego",
-   "orden": "true; bash motor.sh; python3 -c \"import sys\" ",
-   "paquete": "mandos/s1-1798669834.tgz",
-   "sha": "dab4706d913f493c5c803de5ac4a43b896217a72784ac5a43e867d5280b1df10",
-   "firma": "68caeb179abceff624f3c9dad9a9726f5a87eb4e5e9f674015d1d70b9e699b99"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670100,
    "modo": "ya",
    "orden": "export PIDE=98670100371; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira; python3 -c 'print(\"hecho 98670100371\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ba8835d2a925907ec3c69a88dd36f476930028e7713d888356ab5e53c396f7b2"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670293,
+   "modo": "ya",
+   "orden": "export PIDE=98670293277; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'apt-get install -y -qq --no-install-recommends libxext6 libx11-6 >/dev/null 2>&1; vulkaninfo --summary 2>&1 | grep -i \"deviceName\\|driverInfo\\|ERROR\" | head -4' 40; python3 -c 'print(\"hecho 98670293277\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "6fe0554335515fbb15cc40d01c53ba685789dcd31f3c632336b8e8fd535c7b20"
   }
  ]
 }
