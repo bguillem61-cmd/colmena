@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798671791,
-   "modo": "ya",
-   "orden": "export PIDE=98671790651; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\\|it/s\\|Syntax\\|memoize\\|kernels._int\" | tail -16 | cut -c1-700; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; free -g | sed -n 2p' 30; python3 -c 'print(\"hecho 98671790651\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "d4b8a062822a0aaa3d42d728efca3f40adc8fb0c90f79b7140888ea287487aed"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798671820,
    "modo": "ya",
    "orden": "export PIDE=98671819989; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 2000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\" | tail -16 | cut -c1-700; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98671819989\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b0c84fde88e4bbffe1c1e275bccde0d4d7d91c57393e247f51b14feaa6a70dd3"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798672073,
+   "modo": "ya",
+   "orden": "export PIDE=98672073033; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; ps aux --sort=-%cpu | head -5 | cut -c1-150; ls -la /tmp/torchinductor_root 2>/dev/null | head; du -sh /w/pc/compilado /tmp/torchinductor* ~/.triton 2>/dev/null' 30; python3 -c 'print(\"hecho 98672073033\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "086956aa4d4a284153a93d5f5eb8bee648ac24fb2ecdb1093155c15acf408846"
   }
  ]
 }
