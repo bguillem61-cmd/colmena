@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798654532,
-   "modo": "ya",
-   "orden": "echo H4sICENKNWsCA3BvcnF1ZS5weQBdUtuK2zAQffdXqAMFKxF2LpSCt+57WUqh7Jsxi2NJjtaOZSy5ZJvm3zsjk9sqEI+OzhzNHI05DHb07M3ZXjSd3Qn37iI92gOrbdep2hvbO2ZmllS6mjovTe0j7XKHmJIxpSX0F2NuUo3Nn2JdLiEdlRsm5Xzl0kVCFwDnT2yXn44FGAlldmTajuzITM8O1RATJelsJZ2wg+o/qO2qvrZBpkOdc+Stz+/qibvqsJNVVqxE+JV41XNuen+T2ZScGc26O2n+fcNU5xTbRlSKplK0yyKGq86vBcWhHk3lD3ldwFA5C2VgUVpDaQjfGsbmwiktn++KpgAFZZk0ysfgzWCBM0z8eAD8mkW676In5b9miJE3Qinw00PJb+K0ZI5eFLEXQ5o+8/KJyWJVLvM1BWhd3lOwwYA6fy9AA5kjiy1CuD1C+SkHZRsIqsNIpsHvHy8/f7HQqBgEtB2Ieq4SQy6gRrsRKkJgKkk9I4oTMaMYXMCdUX0AQ4BAGnZ7Ve9ngjYhEqOdehnjkXL1aIKN6R2RC91Nbp+/jJPiUXudv1Mb3HoVLbmFXpx5eE1P2wvHB44Xr1dO9tAqCJ90b5Pz8eYrF4tYwz92Wq9WC/IwJUezbbLS58/sRGbOyBdC9IW3feDVrD+F7betPAMNXiwzeqngIr5Wyzmfhw+vgiUwWGzWocrQR+se+/0PnmLc5qkDAAA= | base64 -d | gunzip > /w/porque.py; python3 /w/porque.py /w/r/dos/e",
-   "paquete": "",
-   "sha": "",
-   "firma": "ad168e6562e06991f08530e2f7f7d891086d7b6fb3d8f5aeeb5a631a2e13c1c7"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798654593,
    "modo": "luego",
    "orden": "true; [ -f /w/r/cruce/mesa.json ] || python3 -m enjambre.mesa crear --carpeta /w/r/cruce --config /w/pesos/config.json --manifiesto datos/grande/manifiesto.json --banco datos/grande/practica.jsonl --azar 856cc5dce241745a4cdf76e56400da09a19397ed84d597e3f357802fa0d4a13d --nombre cruce --minutos 9 --lr 0.0001 --max-fichas 2048 --equipos-al-empezar 2 --espera-equipos 14 --cambiadas-max 0.05 --coseno-min 0.97 --guardar si --objetivo escrita --imitar no --apartar 0 --filtrar no --repasar-cada 5 --repasar-cada 1 --coseno-min 0.9 --cambiadas-max 0.08 || exit 1; setsid bash -c 'while :; do python3 -m enjambre.mesa servir --carpeta /w/r/cruce --puerto 8090; echo la mesa se ha caído y vuelve; sleep 1; done' & m=$!; for i in 1 2 3 4 5; do python3 -m enjambre.equipo --mesa http://127.0.0.1:8090 --nombre g1 --solo-en cruce --base /w/pesos --trabajo /w/r/../trabajo-g1 --corrector banco.gimnasio:corregir --vllm '{\"memoria_gb\": 15}' --paciencia 2400 --lote 6 --maximo 24; c=$?; [ $c = 0 ] || [ $c = 3 ] && break; pkill -9 -f '[V]LLM::'; sleep 10; done; sleep 45; kill -- -$m; exit $c",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "454d1bd600c3812789eb6c22177752ac4cc967cccc1af79439a155fcce28ad04"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798655215,
+   "modo": "ya",
+   "orden": "echo /Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4AKpActdADSbSme4UjxzyvJlul3o+PswFnDW1vCf61sZYivRuGESa6AOQlyPHxdvLKQVvyyUY1B5rKVFMoyS+jurbePdn9aHduT4QtCQ4Lew2BsOjGKBGaj5zv/ESJFCrSrf/B3xT9UtcPbh/93J6UqJa/srgBgAi+2W7jmJ7Lueo5RK2hN+RmY3Vt5eLKVixuuoI/ueq2SVUOsiEEsEC8DK/EGyFO8Y5xpP4mrZuXeURMWFUIP/8HboNH1yR0ozEMtPrC8UxlOz43kUGtB/aRwtKoMAhcKTy9ma8sX0ExXZ5BAKNjjQmZB+tB4RQ/Tg92LEym6P8CKZ0cSiN283nRIGJ+pEYj/AGRiMIh/XFzAuc2r1bAwtKBePvBuLYsAAJSPjOjqYvWRlhrLYjXyg3+PrdxJyxkoQI/LmGCcCf2RBKpNxgUtTT3My5JcJwN+bcJfD5Scb2YAOEjJ6pJLvHX1B4p8N4rY7Ol4iPJL8Em0Ix5pVS82crkYu8D3vKNNkQoWLLIe/ZYe/odU46ndRWQRzNOd4hPfih3QzLmDq0WkRAiVPuXdyyrUia4FGZxb6BO1CpQbmc/ZClP1wX3ZjhZiKf6XCF7xiCt57aaLPo3C1AAAAHmqmO3RlPxoAAecDqgUAAL2+qauxxGf7AgAAAAAEWVo= | python3 -c 'import base64,lzma,sys;sys.stdout.write(lzma.decompress(base64.b64decode(sys.stdin.read())).decode())' > /w/por.py; python3 /w/por.py m1798655214 dos/e/respuestas dos/control.jsonl dos/control-base dos/control-final dos/control-breve dos/e/historia.jsonl dos/e/estado.json dos/calibrar-r dos/calibrar2.jsonl registros",
+   "paquete": "",
+   "sha": "",
+   "firma": "5c0dc2f870b98960753575b3f5601347bad9ffd6a53819334c65199a2f582224"
   }
  ]
 }
