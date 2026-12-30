@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674210,
-   "modo": "ya",
-   "orden": "export PIDE=98674209277; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para; python3 maquina.py sh 'mkdir -p /w/pesos; for f in $(find /w/datos /w/serv /w/ensena /w/pc -name '\"'\"'*.gguf'\"'\"' -size +30M 2>/dev/null); do n=$(basename $f | tr A-Z a-z); n=${n/qwen3.6-35b-a3b-ud-/qwen3.6-35b-a3b-}; [ -f /w/pesos/$n ] || ln $f /w/pesos/$n; done; rm -rf /w/serv /w/red /w/mesa /w/ensena /w/r/verdad/anvil.json /w/r/verdad/*.log /w/r/verdad/*.pid; ls -la /w/pesos'; python3 -c 'print(\"hecho 98674209277\")'",
-   "paquete": "mandos/s1-1798674210.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "e8dabe46375a3b0fd9887d818462326865a8734667c96bde5d92a76137631881"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674236,
    "modo": "ya",
    "orden": "export PIDE=98674226644; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 136-36-139-116.sslip.io 50527=8101 50539=8102 50536=8103 50497=8090; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4 b=5,6,7,8; python3 -c 'print(\"hecho 98674226644\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "75b61552b61ceec3649da06a3ffaa7e88f3919d562309ab884907a4c6ef185fd"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674324,
+   "modo": "ya",
+   "orden": "export PIDE=98674323805; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8102 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US; python3 -c 'print(\"hecho 98674323805\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "dbebe780b2407129aae8e73014ae5fff86e9cb8fd0f1f89d4328d7577fc86aa2"
   }
  ]
 }
