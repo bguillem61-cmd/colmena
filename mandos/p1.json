@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798673266,
-   "modo": "ya",
-   "orden": "export PIDE=98673265895; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJvcmRlbiI6InQuZXNjLmZpamFzLnBvcChcImJhY2tlbmRfc2FtcGxpbmdcIiwwKTsgcj0xIiwicmVoYWNlciI6WyJodHRwOi8vODguNS44MC4yNDM6NTgxMzMvZmljaGVybz9ydXRhPXBjL2NydWNlL3AyLTkxLnNvYnJlIiwiaHR0cDovLzg4LjUuODAuMjQzOjU4MTMzL2ZpY2hlcm8/cnV0YT1wYy9jcnVjZS9wMi05Mi5zb2JyZSJdLCJhcG9ydGVzIjoibWIiLCJkZXNkZSI6MjAsImVqZXJjaWNpb3MiOjZ9 | base64 -d > /w/pc/buzon/a2.tmp; mv /w/pc/buzon/a2.tmp /w/pc/buzon/a2.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98673265895\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "8d9c87e20b33b0a2d689b8ec8d13e0be52346537eada6cac426752977550a7d5"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798673336,
    "modo": "ya",
    "orden": "export PIDE=98673335871; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673335871\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5780f42c736aa15903cfbd5bf8f1176c285a542ac03ec0bfbb54555b6c95d540"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798673602,
+   "modo": "ya",
+   "orden": "echo eyJvcmRlbiI6InQuZXNjLnJhcGlkbz1UcnVlOyB0LmVzYy5maWxhcz02NDsgdC5hX2xhX3Zlej0xMTIwMDsgdC5lc2MuZmlqYXNbXCJzYW1wbGVyc1wiXT1bXCJ0ZW1wZXJhdHVyZVwiLFwibWluX3BcIl07IHI9MSIsImFwb3J0ZXMiOiJuIiwiZGVzZGUiOjEyLCJlamVyY2ljaW9zIjoxNn0= | base64 -d | python3 -c \"import json,sys,os; d=json.load(sys.stdin); d['codigo']=os.getcwd(); open('/w/pc/buzon/b1.tmp','w').write(json.dumps(d))\"; mv /w/pc/buzon/b1.tmp /w/pc/buzon/b1.json",
+   "paquete": "mandos/p1-1798673602.tgz",
+   "sha": "01f8c43622a899ed40418fc1f1819077418f9393713cc8330b6624b4b497079d",
+   "firma": "e85dc7a45dfb0e373650bd581aa9f3426cff2fcf03268aebb8ae3916fdcacbc8"
   }
  ]
 }
