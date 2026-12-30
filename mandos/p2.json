@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798672300,
-   "modo": "ya",
-   "orden": "export UNSLOTH_BLOCK_COMPILE=0 LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n/w/pc/uv/bin/uv pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\n/w/pc/venv/bin/python -W ignore -c \"import banco.gimnasio; print('corrector: bien')\" || exit 1\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 > /w/resultados/p2-a.txt 2>&1; tail -c 1500 /w/resultados/p2-a.txt",
-   "paquete": "mandos/p2-1798672300.tgz",
-   "sha": "3a6a4212c7fcdfbf16f8f97285421977264037d8147db023401e1e7a4f82d575",
-   "firma": "96b748e73af8c1c32cbea6c9dbf1ef33047e1e758b3bdaa8efd037ce9004335f"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798672310,
    "modo": "ya",
    "orden": "export PIDE=98672309935; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 pregunta.py /w/red/red.json '\"'\"'¿Cuánto es 0.797/(1.638*4.471) con seis decimales? Razona paso a paso.'\"'\"' 700' 110; python3 -c 'print(\"hecho 98672309935\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "73a4bd5c77c0031750e4e5cf5831799836a83743194967b3115c8ae0133b22de"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798672485,
+   "modo": "ya",
+   "orden": "export PIDE=98672484320; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr \"\\r\" \"\\n\" < /w/resultados/p2-a.txt | grep \"^GRANDE\\|^PC:\\|^aprender\\|Error\\|LISTO\\|HECHO\" | grep -v NumPy | tail -14 | cut -c1-900; tr \"\\r\" \"\\n\" < /w/resultados/p2-a.txt | tail -3 | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672484320\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "9d7721086a76a71554b0eaed119b8823ff5af6715cf9e08bd4d5a20c77ee5fa9"
   }
  ]
 }
