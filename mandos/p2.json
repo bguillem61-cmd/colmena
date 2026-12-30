@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798670642,
-   "modo": "ya",
-   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n/w/pc/uv/bin/uv pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\nwhile pgrep -f enjambre.recoger >/dev/null; do sleep 1; done; ls -la /w/pc/a1/cuatro/copias/paso-00029/anadido\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida $SALIDA --nombre p2 --anadido /w/pc/a1/cuatro/copias/paso-00029/anadido/adapter_model.safetensors --aportes n --ejercicios 3 --desde 90 2>&1 | tee $SALIDA/primera-p2-a.txt | grep -v \"it/s\"",
-   "paquete": "mandos/p2-1798670642.tgz",
-   "sha": "058b9b2ee380018364f4232f03cc7753177af0da3272066346842816e695d0fc",
-   "firma": "74b62dac69ac8b52ce2c7dc5e15b0294e35d6ee2d9a532c7dedfbefd87160b45"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798670740,
    "modo": "ya",
    "orden": "ls -la /w/pc/a1/cuatro/copias/paso-00029/anadido; sleep 5; ls -la /w/pc/a1/cuatro/copias/paso-00029/anadido; pgrep -af recoger; curl -s -m 20 -o /dev/null -w \"%{speed_download} %{http_code}\\n\" \"http://217.138.76.94:30856/fichero?ruta=cuatro/mesa.json\"",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9b58d9ac7e34ac55f61e884c1a3ed5448f4002882fff0d11925e8816dd2e6766"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798671006,
+   "modo": "ya",
+   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n[ -s /w/pc/red-grande-1.safetensors ] || python3 -c \"import urllib.request as u; open('/w/pc/red-grande-1.safetensors','wb').write(u.urlopen('https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors',timeout=120).read())\"; sha256sum /w/pc/red-grande-1.safetensors\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 > /w/resultados/p2-a.txt 2>&1; tail -c 1500 /w/resultados/p2-a.txt",
+   "paquete": "mandos/p2-1798671006.tgz",
+   "sha": "62219680149c7c90b38bd61c7d14d34faccb03f89d2cc657146d141abc320c3f",
+   "firma": "cf4c9cd8ec8e28b5a91c202e5993345a0db0e5703ff8bec3b6d44cf1c61cd047"
   }
  ]
 }
