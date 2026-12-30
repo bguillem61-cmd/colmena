@@ -160,6 +160,40 @@ func TestAcusesTrasCambiarDeManos(t *testing.T) {
 	}
 }
 
+// Un relevo por mayoría cambia varias sillas en el mismo segundo: dos se cruzan, una se renueva y otra cambia de persona. En ningún
+// momento tiene nadie dos, ni ninguna.
+func TestRelevoPorMayoria(t *testing.T) {
+	r := redfalsa.Nueva(redfalsa.Opciones{Semilla: "mayoría"})
+	t0 := r.Reglas.InicioEpoca(5)
+	antes := historia(t, r, t0)
+	quien := func(i int) common.Address { return antes.Titular(i).Quien }
+	nueva := common.Address{0xaa}
+	h := historia(t, r, t0+100, libro.CambioSilla{Silla: 0, Desde: t0, Quien: quien(8)}, libro.CambioSilla{Silla: 3, Desde: t0, Quien: quien(3)},
+		libro.CambioSilla{Silla: 5, Desde: t0, Quien: nueva}, libro.CambioSilla{Silla: 8, Desde: t0, Quien: quien(0)})
+	for _, x := range []struct {
+		quien        common.Address
+		antes, ahora int // -1 = ninguna
+	}{{quien(0), 0, 8}, {quien(8), 8, 0}, {quien(3), 3, 3}, {quien(5), 5, -1}, {nueva, -1, 5}, {quien(1), 1, 1}} {
+		for _, y := range []struct {
+			unix  int64
+			debia int
+		}{{t0 - 1, x.antes}, {t0, x.ahora}, {t0 + 100, x.ahora}} {
+			i, si := h.De(x.quien, y.unix)
+			if si != (y.debia >= 0) || si && i != y.debia {
+				t.Fatalf("%s en %d: silla %d (%v), debía ser la %d", x.quien.Hex(), y.unix-t0, i, si, y.debia)
+			}
+		}
+	}
+	// Renovar cuenta como cambiar de manos: con seis en la propuesta, aunque sigan los mismos, se deja tiempo para volver a entregar.
+	var mismos []libro.CambioSilla
+	for i := range 6 {
+		mismos = append(mismos, libro.CambioSilla{Silla: i, Desde: t0, Quien: quien(i)})
+	}
+	if desde, si := historia(t, r, t0+100, mismos...).CambioDeManos(t0 - 1); !si || desde != t0 {
+		t.Fatalf("%d %v", desde, si)
+	}
+}
+
 func TestCambioDeManos(t *testing.T) {
 	r := redfalsa.Nueva(redfalsa.Opciones{Semilla: "relevo"})
 	g := r.Reglas

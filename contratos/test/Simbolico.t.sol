@@ -12,6 +12,7 @@ interface SVM {
     function enableSymbolicStorage(address) external;
     function createCalldata(string memory) external pure returns (bytes memory);
     function createBytes32(string memory) external pure returns (bytes32);
+    function createBytes(uint256 largo, string memory) external pure returns (bytes memory);
 }
 
 // Dónde guarda la Moneda su fecha de apertura. Si cambia de sitio, `_cualquierFecha` lo nota.
@@ -24,7 +25,7 @@ contract SoloEmpresa {
 
 /// @dev Demostraciones, no pruebas al azar: valen para cualquier llamante, función, dato, saldo y hora. `forge test` no
 /// las ejecuta. Hace falta Halmos 0.3.3:
-///   FOUNDRY_PROFILE=simbolico halmos --match-contract Simbolico --loop 10
+///   FOUNDRY_PROFILE=simbolico halmos --match-contract Simbolico --loop 40
 contract SimbolicoTest is Test {
     SVM constant svm = SVM(address(uint160(uint256(keccak256("svm cheat code")))));
     address constant LIQ = address(0x1111);
@@ -339,5 +340,81 @@ contract SimbolicoRedTest is Test {
             (bool bien,) = address(liq).call(abi.encodeCall(liq.nombrar, (z, actual, nuevo)));
             assert(!bien);
         }
+    }
+
+    // ------------------------------------------------------------ el relevo por mayoría
+
+    /// Pone lo que `quien` lleva sumado de un relevo. Los huecos salen de `forge inspect Liquidador storage-layout`.
+    function _llevaSumado(bytes32 resumen, address quien, uint256 suma, address ultima) private {
+        bytes32 hueco = keccak256(abi.encode(quien, keccak256(abi.encode(resumen, uint256(35)))));
+        vm.store(address(liq), hueco, bytes32(suma));
+        vm.store(address(liq), bytes32(uint256(hueco) + 1), bytes32(uint256(uint160(ultima))));
+        (uint256 leida, address leido) = liq.apoyos(resumen, quien);
+        assert(leida == suma && leido == ultima);
+    }
+
+    /// Sin más de la mitad de lo ganado, antes del DIA 365 o fuera de plazo no cambia nada, sea quien sea y proponga a quien
+    /// proponga. Y si cambia, se sientan las propuestas, las demás siguen igual y ninguna queda en dos.
+    function check_sin_mayoria_no_cambia_nada(address quien, address cero, address ocho, uint40 caduca) public {
+        uint256 ahora = uint256(svm.createBytes32("ahora"));
+        uint256 suma = uint256(svm.createBytes32("suma"));
+        uint256 creado = uint256(svm.createBytes32("creado"));
+        vm.assume(ahora >= 1_800_000_000 && ahora < 2 ** 39 && suma < 2 ** 100 && creado < 2 ** 100);
+        vm.warp(ahora);
+        Liquidador.Relevo memory r;
+        (r.nuevos[0], r.nuevos[8], r.caduca) = (cero, ocho, caduca);
+        _llevaSumado(liq.resumenRelevo(r), quien, suma, address(0));
+        vm.store(address(liq.MONEDA()), bytes32(uint256(8)), bytes32(creado));
+        assert(liq.MONEDA().acunado() == creado);
+        vm.prank(quien);
+        address(liq).call(abi.encodeCall(liq.relevar, (r, new address[](0), new bytes[](0))));
+        bool cambia = liq.relevos() != 0;
+        if (cambia) {
+            assert(suma * 40 > creado * 17);
+            assert(ahora >= 1_800_000_000 + 365 * 86400 && ahora <= caduca && caduca <= ahora + 60 * 86400);
+            assert(cero != ocho || cero == address(0));
+        }
+        for (uint256 i; i < 9; ++i) {
+            _comprobarSilla(
+                i, cambia ? r.nuevos[i] : address(0), cambia ? cero : address(0), cambia ? ocho : address(0)
+            );
+        }
+    }
+
+    function _comprobarSilla(uint256 i, address propuesta, address cero, address ocho) private view {
+        (address quien, uint40 hasta,, bool merito) = liq.asiento(i);
+        bool nueva = propuesta != address(0);
+        assert(quien == (nueva ? propuesta : address(uint160(0x9000 + i))));
+        assert(merito == nueva);
+        assert(!nueva || hasta == block.timestamp + 365 * 86400);
+        if (i != 0 && i != 8) assert(quien != cero && quien != ocho);
+    }
+
+    /// Una firma suma justo lo que ha ganado esa cuenta, y solo si su dirección es mayor que la última contada.
+    function check_cada_cuenta_suma_una_vez_lo_que_ha_ganado(
+        address quien,
+        address cuenta,
+        address ultima,
+        uint256 suma,
+        uint256 ganado
+    ) public {
+        vm.assume(suma < 2 ** 90 && ganado < 2 ** 90);
+        vm.assume(cuenta.code.length == 0);
+        vm.warp(1_800_000_000 + 400 * 86400);
+        Liquidador.Relevo memory r;
+        r.caduca = uint40(block.timestamp);
+        bytes32 resumen = liq.resumenRelevo(r);
+        _llevaSumado(resumen, quien, suma, ultima);
+        vm.store(address(liq.MONEDA()), bytes32(uint256(8)), bytes32(uint256(1e27)));
+        vm.store(address(caja), keccak256(abi.encode(cuenta, uint256(2))), bytes32(ganado));
+        assert(caja.ganado(cuenta) == ganado);
+        address[] memory cuentas = new address[](1);
+        bytes[] memory f = new bytes[](1);
+        (cuentas[0], f[0]) = (cuenta, svm.createBytes(65, "firma"));
+        vm.prank(quien);
+        (bool bien,) = address(liq).call(abi.encodeCall(liq.relevar, (r, cuentas, f)));
+        (uint256 despues, address ahoraUltima) = liq.apoyos(resumen, quien);
+        if (bien) assert(cuenta > ultima && despues == suma + ganado && ahoraUltima == cuenta);
+        else assert(despues == suma && ahoraUltima == ultima);
     }
 }

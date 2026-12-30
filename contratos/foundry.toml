@@ -50,7 +50,7 @@ fail_on_revert = true
 check_interval = 4
 show_metrics = false
 
-# Demostraciones con Halmos 0.3.3: FOUNDRY_PROFILE=simbolico halmos --match-contract Simbolico --loop 10
+# Demostraciones con Halmos 0.3.3: FOUNDRY_PROFILE=simbolico halmos --match-contract Simbolico --loop 40
 [profile.simbolico]
 ast = true
 dynamic_test_linking = false

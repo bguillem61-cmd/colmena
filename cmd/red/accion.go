@@ -73,7 +73,11 @@ type decisor struct {
 }
 
 func opcionesAccion(nombre string, manda bool) opCartera {
-	fs := opciones("silla accion " + nombre)
+	return opcionesDecisor("silla accion "+nombre, manda)
+}
+
+func opcionesDecisor(nombre string, manda bool) opCartera {
+	fs := opciones(nombre)
 	o := opCartera{fs: fs, red: fs.String("red", "", "otra red.json"), datos: fs.String("datos", "", "carpeta de datos, con tu cartera"), paga: new(string)}
 	if manda {
 		o.paga = fs.String("paga", "", "fichero con la clave de otra cartera que paga la comisión (normal: tu cuenta)")

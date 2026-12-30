@@ -654,6 +654,7 @@ cadena. Los días son los de la red: en un ensayo duran menos.
   copia ver|probar       mira o prueba la copia cerrada de las llaves de los puestos (de quien lleva los servidores)
   recuperar              saca de esa copia las llaves de un servidor perdido, para otro nuevo
   accion …               lo demás que deciden los nueve: el modelo, quién ocupa un puesto y en qué se gasta el fondo común
+  rescate …              desde el día 365: cambiar los nueve si firma la gente que suma más de la mitad del trabajo
 
 Quien ocupa un puesto debe llevarlo: red servidor --cartera CARPETA. Con --pedir-sillas lo hace todo solo.
 Cada una tiene su ayuda: red silla ver --help
@@ -668,9 +669,9 @@ func correrSilla(ctx context.Context, args []string) error {
 		return nil
 	}
 	f, ok := map[string]func(context.Context, []string) error{"ver": sillaVer, "pedir": sillaPedir, "ocupar": sillaOcupar, "aceptar": sillaAceptar,
-		"copia": sillaCopia, "recuperar": sillaRecuperar, "accion": sillaAccion, "acción": sillaAccion}[args[0]]
+		"copia": sillaCopia, "recuperar": sillaRecuperar, "accion": sillaAccion, "acción": sillaAccion, "rescate": sillaRescate}[args[0]]
 	if !ok {
-		return malUso("no conozco «silla %s»: puede ser ver, pedir, ocupar, aceptar, copia, recuperar o accion", args[0])
+		return malUso("no conozco «silla %s»: puede ser ver, pedir, ocupar, aceptar, copia, recuperar, accion o rescate", args[0])
 	}
 	return f(ctx, args[1:])
 }

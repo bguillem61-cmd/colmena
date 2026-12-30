@@ -124,3 +124,59 @@ contract GasTest is Base {
         _apuntar("aceptar un nombramiento", 70_000);
     }
 }
+
+/// @dev Lo que cuesta entregar las firmas de un relevo por mayoría, contado como una transacción entera.
+/// forge-config: default.isolate = true
+contract MayoriaGasTest is Base {
+    // Lo más que admite una transacción en Arbitrum One.
+    uint256 constant TOPE_GAS = 32_000_000;
+    uint256 constant TOPE_BYTES = 95_000;
+
+    /// Personas con llave, de menor a mayor dirección.
+    function _gente(uint256 n) private returns (address[] memory a) {
+        uint256[] memory x = new uint256[](n);
+        for (uint256 i; i < n; ++i) {
+            address quien = vm.addr(i + 1);
+            claveDe[quien] = i + 1;
+            x[i] = uint160(quien);
+        }
+        x = vm.sort(x);
+        a = new address[](n);
+        for (uint256 i; i < n; ++i) {
+            a[i] = address(uint160(x[i]));
+        }
+    }
+
+    /// Cuántas firmas caben en una transacción: manda el tamaño, no el gas. Ganan todas lo mismo: hace falta la mitad más una.
+    function test_gas_entregar_un_relevo() public {
+        _desplegar(86400, 0);
+        uint256[5] memory n = [uint256(1), 490, 1000, 2600, 4000];
+        address[] memory a = _gente(4000);
+        _pagarEpoca(0, 4e21, 0, _iguales(a, 4e21));
+        vm.warp(GENESIS + 365 * DIA);
+        Liquidador.Relevo memory r;
+        r.caduca = uint40(block.timestamp + 60 * DIA);
+        for (uint256 i; i < 9; ++i) {
+            r.nuevos[i] = a[i];
+        }
+        bytes32 resumen = liq.resumenRelevo(r);
+        uint256 foto = vm.snapshotState();
+        for (uint256 k; k < 5; ++k) {
+            address[] memory cuentas = new address[](n[k]);
+            bytes[] memory f = new bytes[](n[k]);
+            for (uint256 i; i < n[k]; ++i) {
+                (cuentas[i], f[i]) = (a[i], _firma(a[i], resumen));
+            }
+            liq.relevar{gas: 200_000_000}(r, cuentas, f);
+            uint256 gas = vm.lastFrameGas().gasTotalUsed;
+            emit log_named_uint(string.concat("entregar ", vm.toString(n[k]), " firmas"), gas);
+            uint256 largo = abi.encodeCall(liq.relevar, (r, cuentas, f)).length;
+            emit log_named_uint("   bytes", largo);
+            assertEq(gas < TOPE_GAS, n[k] <= 2600);
+            assertEq(largo < TOPE_BYTES, n[k] <= 490);
+            (address quien,,,) = liq.asiento(0);
+            assertEq(quien == a[0], n[k] > 2000, "mas de la mitad");
+            vm.revertToState(foto);
+        }
+    }
+}

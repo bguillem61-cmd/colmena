@@ -68,9 +68,9 @@ La primera semana se crea como mucho 1/3000 de lo que falta hasta el tope. El l�
 semana 52. Sube con el calendario, aunque no trabaje nadie: si el primer año estuviera vacío, la primera semana pagada podría
 crear diez veces más.
 
-Lo que una semana pagada deja sin crear no se puede crear de golpe después: vuelve a lo que falta hasta el tope y sube un poco el
-límite de las semanas siguientes. Una semana sin pagar sí se puede pagar más tarde, y van una cada 3
-DIA: tras un año parada, lo de 52 semanas se crearía en 156 DIA.
+Lo que una semana pagada deja sin crear no se crea luego de golpe: vuelve a lo que falta hasta el tope y sube un poco el límite
+de las siguientes. Una semana sin pagar sí se puede pagar entera más tarde, y van una cada 3 DIA: tras un año parada, lo de 52
+semanas se crearía en 156 DIA.
 
 ## Qué trabajos puede pagar esto
 
@@ -127,6 +127,16 @@ su titular cobra lo que tenía pendiente, vuelve a tener más mérito y da seña
 
 El Fondo puede cambiar a un titular que no ganó su silla trabajando, una vez cada 7 DIA y solo por alguien que lo haya aceptado.
 
+**Desde el DIA 365, la mayoría del trabajo puede cambiar las sillas que quiera.** Basta con que firmen cuentas que suman más de la
+mitad de todo lo ganado trabajando desde el principio, esté cobrado o no. Se cumple en el momento, por 365 DIA, y nadie lo puede
+vetar. Es la salida cuando unas pocas sillas lo bloquean todo o se quedan con la red. Firmar no cuesta nada; quien entrega las
+firmas paga la comisión, y puede hacerlo en varias veces. Se hace con `red silla rescate`:
+
+- Las firmas valen 60 DIA como mucho. Cuando se cumple un relevo, dejan de valer todas las que hubiera de antes.
+- Hay que proponer las nueve sillas, también las que se quedan como están. Si se deja alguna fuera, cualquiera de las personas
+  propuestas puede sentarse antes en ella y hacer que falle todo: nadie puede tener dos.
+- El contrato no pregunta a las personas propuestas si quieren. La orden avisa de quién no ha dicho que sí.
+
 Los contratos guardan dos listas que solo crecen: `cambios`, quién ha tenido cada silla y desde cuándo, y `acciones`, todo lo que
 se ha anunciado para el Fondo. Quien no pudo mirar los avisos a tiempo lo encuentra ahí.
 
@@ -160,7 +170,8 @@ Ni la empresa, ni las nueve sillas juntas, ni quien los desplegó:
 - Usar el Fondo sin avisar 7 DIA antes, anunciar una acción con firmas caducadas, guardarse una ya anunciada más de 28 DIA o dar
   permiso sobre sus monedas.
 - Cambiar o borrar lo que ya está aprobado en el Registro, o lo que cuentan `cambios` y `acciones`.
-- Echar con un nombramiento a quien ganó su silla trabajando, o sentar a alguien sin su consentimiento.
+- Echar con un nombramiento a quien ganó su silla trabajando, o nombrar a alguien sin su consentimiento.
+- Parar un relevo que han firmado cuentas con más de la mitad de lo ganado, o hacer uno con la mitad justa o menos.
 - Dejar una silla vacía o dar dos a la misma cuenta.
 
 ## Lo que sí puede pasar
@@ -173,26 +184,45 @@ Ni la empresa, ni las nueve sillas juntas, ni quien los desplegó:
   pueden llevar; solo destruirlos.
 - **Al principio las nueve sillas son de la empresa.** Cuatro caducan a los 365 DIA, tres a los 548 y dos a los 731. Solo
   cambian de manos si las pide alguien que haya trabajado bastante.
-- **Tres sillas hostiles pueden parar los pagos, y puede ser para siempre. Las otras seis no pueden echarlas.** El bloqueo se acaba
-  cuando les caduca la primera, un año o más, si la pide alguien que haya ganado más que ellas. Si sus tres cuentas han ganado más que
-  cualquier otra, aunque sea un 0,1 %, no se acaba nunca. Mientras tanto no se llevan nada. Pero si caducan otras sillas y sus cuentas
-  son las de más mérito, o nadie más las pide, pueden acabar mandando y llevárselo todo.
-  Por eso ningún ordenador debe llevar más de dos sillas, y tiene que haber al menos siete personas de confianza que cobren
-  desde el principio, con sus llaves fuera de los servidores. Tienen que ser las que más ganan: si no, no pueden quitarle la silla a nadie.
+- **Tres sillas hostiles paran los pagos, y las otras seis no pueden echarlas.** Mientras tanto no se llevan nada. El primer año
+  pueden ser tres llaves robadas: no hay salida hasta el DIA 365. Por eso ningún ordenador debe llevar más de dos sillas. Después
+  bastan tres cuentas que hayan ganado cada una un poco más que cualquier otra: con 40 personas que trabajan lo mismo, un 7 %
+  del trabajo; con 100, un 3 %. Con la red parada nadie gana mérito, así que nadie se las quita. **La salida es la mayoría**, y no
+  hay prisa: mientras dure el bloqueo, lo que suma cada cual no cambia.
 - **Las semanas vacías pueden tapar esa salida.** Cada una cuenta como pagada: sube hasta 26 las semanas que hay que haber cobrado y
   retrasa los 240 DIA. Tres sillas que veten todas las semanas con trabajo y dejen pasar las vacías seguirían ahí años después, aunque
   no hayan ganado nada. El contrato no lo impide. Lo impiden los programas: mientras haya una semana con trabajo sin pagar porque otras
   sillas no dejan, no cierran ninguna vacía posterior sin que lo decida una persona.
+- **Siete sillas hostiles se quedan con la red, y ahí sí hay prisa.** Con siete cuentas como esas (un 15 % del trabajo con 40
+  personas, un 7 % con 100) tienen cuatro a los 372 DIA y siete a los 555. Desde entonces se pagan a sí mismas, hasta unos 2,8
+  millones de monedas por semana, y todo eso cuenta como ganado. Cuando suma más que lo de la gente, la mayoría es suya para
+  siempre:
+
+  | Lo que se había creado hasta entonces, de lo que se podía | Semanas falsas que les bastan |
+  |---|---|
+  | 1 % | 1 |
+  | 5 % | 3 |
+  | 10 % | 6 |
+  | 50 % | 28 |
+  | 100 % | 61 |
+
+  **Qué hacer:** reunir las firmas dentro de los 3 DIA que tarda en pagarse la primera semana falsa. En cuanto se cumple el
+  relevo, tres de las sillas nuevas la vetan a mano con `red silla rescate vetar`. Mejor aún, no esperar a que tengan siete.
+- **Quien tenga más de la mitad del trabajo manda desde el DIA 365**, en las nueve sillas, sin aviso y sin veto. Las cuentas de la
+  empresa no suman ahí: por trabajar no ganan nada. Esa regla está en las cuentas de cada semana, que cualquiera puede rehacer;
+  el contrato no la conoce, ni sabe si alguien usa otras cuentas.
+- **Para la mayoría cuenta todo lo ganado, también lo de quien ya se fue.** Si más de la mitad es de gente que no aparece, no hay
+  relevo posible. Y con la moneda abierta, quien firma unas cuentas falsas puede apuntar además como trabajo el 70 % de lo que las
+  personas habían recargado: es otro motivo para llegar antes de que se pague la primera.
+- **Lo que se hubiera confirmado en firme, con ocho sillas, no lo para nadie**, tampoco las sillas nuevas. Lo demás que dejaran
+  a medias las de antes sí se puede vetar.
 - **Un parón de 240 DIA entrega la red.** Si nadie publica cuentas en ese tiempo, cualquiera que cobrara una sola semana puede
   pedir las sillas caducadas. Las de la empresa nacen sin ningún mérito, y dar señales no las salva. Se cuenta desde que
   empezó la siguiente semana sin pagar: son 207 DIA desde el último pago, y también le pasa a una red que vuelve hasta que
-  se pone al día. Se evita publicando todas las semanas, aunque no haya trabajo: basta con crear 20 wei. Salvo en el caso de arriba,
-  en el que es la única salida.
-- **Mandan las siete cuentas que más ganan.** Si son de la misma persona, puede tener cuatro sillas a los 372 DIA y siete a los 555.
-  Quien llega a siete decide quién cobra, así que ya no sale. No hace falta más potencia que todos los demás: basta con que cada una de
-  esas cuentas gane un poco más que la mayor de las otras. Con 60 personas iguales, siete cuentas algo mayores son el 10 % del trabajo;
-  con 600, el 1,2 % (calculado).
-- **Quien ganó su silla trabajando no puede cambiar de llave.** Si se la roban, el ladrón firma con ella hasta que caduque.
+  se pone al día. Se evita publicando todas las semanas, aunque no haya trabajo: basta con crear 20 wei. Salvo durante un
+  bloqueo, como se dice arriba.
+- **Quien ganó su silla trabajando no puede cambiar de llave.** Si se la roban, el ladrón firma con ella hasta que caduque, o
+  hasta que la mayoría la cambie.
 - **Si la moneda se crea antes de que empiece la primera semana**, las sillas cuentan su silencio desde que se crea. Con 60 DIA de
   adelanto, las que no firmen el primer informe ya estarían calladas.
 
@@ -207,7 +237,8 @@ Ni la empresa, ni las nueve sillas juntas, ni quien los desplegó:
 
 La última fila es el momento más delicado. Hasta el primer cobro hay que tener una copia cifrada y sin conexión de las nueve
 llaves. Si se rompe un ordenador, los sustitutos se anuncian el mismo día: rehacer tres sillas lleva 21 DIA. **Si la empresa
-desaparece** con las nueve, hacen falta esas seis cuentas; con menos, los pagos no vuelven.
+desaparece** con las nueve, hacen falta esas seis cuentas; con menos, los pagos no vuelven. Desde el DIA 365 la mayoría del
+trabajo puede, además, poner nueve nuevas de una vez.
 
 ### Con lo que se debe
 
@@ -250,7 +281,7 @@ forge test --match-contract GasTest -vv     # cuánto cuesta cada cosa
 
 Foundry baja el compilador (solc 0.8.39). Si ya lo tienes: `FOUNDRY_SOLC=/ruta/a/solc-0.8.39 forge test`.
 
-Para saber si las pruebas valen algo, `mutar.py` rompe los contratos a propósito de 818 formas pequeñas y mira si alguna
+Para saber si las pruebas valen algo, `mutar.py` rompe los contratos a propósito de 886 formas pequeñas y mira si alguna
 se queja. Los cambios que no cambian nada están explicados uno por uno en el propio fichero. La última pasada entera es de
 antes del candado; desde entonces se ha repetido con cada línea cambiada, y las pruebas las han notado todas. Tarda horas en un
 ordenador, así que se puede repartir. En la primera de seis máquinas:
@@ -273,8 +304,9 @@ contrato, ejecuta `./exportar.sh`: los programas usan los ficheros de `abi/` y u
 | `revision/` | Los ataques de tres revisores antes de crear la moneda. Los que funcionaban ya no; los `test_limite_` enseñan lo que sigue siendo posible. También cinco años de vida, cien de números y lo que cuesta en Arbitrum |
 | `Permisos.t.sol` | Cada función, llamada por todo el que no debe. Falla si aparece una función sin clasificar |
 | `Liquidador.t.sol`, `Sillas.t.sol` | Firmas, vetos, plazos al segundo, méritos y relevos |
+| `Mayoria.t.sol` | El relevo por mayoría: los dos ataques de los que saca, la mitad justa, firmas malas y lo que queda a medias |
 | `Ataques.t.sol` | Trampas de sillas compinchadas y límites conocidos |
-| `Simbolico.t.sol` | 20 demostraciones que valen para cualquier dato posible, no solo para los probados (hace falta Halmos) |
+| `Simbolico.t.sol` | 22 demostraciones que valen para cualquier dato posible, no solo para los probados (hace falta Halmos) |
 | `Vectores.t.sol` | Que los contratos, los programas en Go y otros dos cálculos dan lo mismo |
 | `Moneda`, `Caja`, `Boveda`, `Fondo`, `Registro` | Las reglas de cada contrato |
 
@@ -284,10 +316,13 @@ La red admite 24.576 bytes por contrato y 49.152 para crearlo.
 
 | Contrato | Bytes | | Operación | Gas |
 |---|---|---|---|---|
-| `Liquidador` | 15.110 (40.206 al crearlo) | | Desplegar los cinco | 8.343.032 |
-| `Moneda` | 6.801 | | Publicar con 9 firmas | 319.411 |
-| `Fondo` | 6.242 | | Finalizar | 258.811 |
-| `Registro` | 4.503 | | Cobrar una cuenta | 100.917 |
-| `Caja` | 3.631 | | Cobrar 50 cuentas | 2.888.824 |
+| `Liquidador` | 17.320 (42.458 al crearlo) | | Desplegar los cinco | 8.819.681 |
+| `Moneda` | 6.801 | | Publicar con 9 firmas | 319.455 |
+| `Fondo` | 6.242 | | Finalizar | 258.877 |
+| `Registro` | 4.503 | | Cobrar una cuenta | 100.939 |
+| `Caja` | 3.631 | | Cobrar 50 cuentas | 2.888.846 |
 | `Boveda` | 2.404 | | Recargar con firma | 108.018 |
-| | | | Anunciar un pago del Fondo con 6 firmas | 399.962 |
+| | | | Anunciar un pago del Fondo con 6 firmas | 399.973 |
+| | | | Entregar 490 firmas de un relevo | 6.018.267 |
+
+En una transacción caben unas 490 firmas de un relevo: la red no admite más de 95.000 bytes. Por gas cabrían unas 2.600.

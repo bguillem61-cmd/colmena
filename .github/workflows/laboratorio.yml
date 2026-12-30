@@ -23,6 +23,7 @@ jobs:
           - recorrido-decisiones
           - recorrido-gastar
           - recorrido-contesta
+          - recorrido-prueba-cerrada
           - servidor
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -106,6 +107,13 @@ jobs:
         env:
           ANVIL: anvil
         run: python3 pruebas/contesta.py --dir "$RUNNER_TEMP/recorrido"
+      - name: La prueba cerrada entera, simulada, con el rescate por mayoría al final
+        if: matrix.que == 'recorrido-prueba-cerrada'
+        env:
+          ANVIL: anvil
+        run: |
+          (cd contratos && npm ci --ignore-scripts)
+          python3 pruebas/ensayo_real.py --simulacion --rescate --si --dir "$RUNNER_TEMP/recorrido"
       - name: Un servidor de verdad, encendido y actualizado con órdenes firmadas
         if: matrix.que == 'servidor'
         run: |

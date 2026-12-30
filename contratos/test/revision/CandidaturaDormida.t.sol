@@ -226,6 +226,53 @@ contract CandidaturaDormidaTest is Base {
         liq.ocupar(0);
         assertEq(_titular(0), ladron);
     }
+
+    /// Pedir otra silla borra la petición dormida que se tuviera, también dentro de los 14 DIA y sin señales del dueño: nadie
+    /// espera dos sillas a la vez.
+    function test_pedir_otra_silla_borra_la_dormida_dentro_de_los_14_dia() public {
+        address ana = _persona("ana");
+        address dueno = _titular(0);
+        Caja.Cobro[][] memory c = new Caja.Cobro[][](60);
+        uint32 e;
+        for (; block.timestamp <= GENESIS + 365 * DIA; ++e) {
+            Pago[] memory p = new Pago[](2);
+            p[0] = Pago(dueno, 10e18, 0);
+            p[1] = Pago(ana, 10e18, 0);
+            bytes32 raiz;
+            (c[e], raiz) = _cobros(e, p);
+            _madurar(e);
+            _publicar(_informe(e, 1e21, 0, raiz), TODAS);
+            _finalizar();
+        }
+        // Al dueño le faltan dos semanas por cobrar y a ana, una.
+        Caja.Cobro[] memory una = new Caja.Cobro[](1);
+        for (uint32 k; k < e - 1; ++k) {
+            una[0] = c[k][1];
+            caja.cobrar(una);
+            una[0] = c[k][0];
+            if (k < e - 2) caja.cobrar(una);
+        }
+        vm.prank(ana);
+        liq.aspirar(0);
+        una[0] = c[e - 2][0];
+        caja.cobrar(una); // empatan: la petición se duerme, y el dueño no da señales
+        (address quien,) = liq.aspirante(0);
+        assertEq(quien, address(0));
+        vm.warp(block.timestamp + DIA);
+        vm.prank(ana);
+        liq.aspirar(1);
+        una[0] = c[e - 1][1];
+        caja.cobrar(una); // y ahora ana vuelve a ir por delante
+        assertGt(liq.meritoDe(ana), liq.meritoDe(dueno));
+        (quien,) = liq.aspirante(0);
+        assertEq(quien, address(0), "una sola peticion por cuenta");
+        vm.warp(block.timestamp + 6 * DIA);
+        vm.expectRevert(Liquidador.SinAspirante.selector);
+        liq.ocupar(0);
+        vm.warp(block.timestamp + DIA);
+        liq.ocupar(1);
+        assertEq(_titular(1), ana);
+    }
 }
 
 /// @dev Antes las candidaturas dormidas se podían juntar: con tres llaves robadas que nadie sabía que lo estaban y cuatro

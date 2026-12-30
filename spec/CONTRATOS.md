@@ -56,6 +56,7 @@ interface ILiquidador {
   struct Informe { uint32 epoca; uint256 u; uint256 uso; bytes32 raiz; bytes32 datos; bool firme; } // datos: huella de las cuentas enteras
   struct Accion { address destino; uint256 valor; bytes datos; bytes32 sal; bool firme; uint40 caduca; } // caduca: último segundo en que se puede programar
   struct Cambio { uint8 silla; uint40 desde; address quien; }
+  struct Relevo { address[9] nuevos; uint40 caduca; } // nuevos: quién ocupa cada silla, 0 en las que no cambian; caduca: último segundo en que se cuentan firmas
   function publicar(Informe calldata r, bytes[] calldata f) external;   // f.length == 9, vacía si falta
   function vetar(bytes[] calldata f) external;
   function finalizar() external;
@@ -63,9 +64,13 @@ interface ILiquidador {
   function vetarAccion(bytes32 id, bytes[] calldata f) external;
   function nombrar(uint256 i, address actual, address nuevo) external;  // solo FONDO
   function presente() external; function aspirar(uint256 i) external; function ocupar(uint256 i) external;
+  function relevar(Relevo calldata r, address[] calldata cuentas, bytes[] calldata f) external; // cuentas en orden creciente, cada una con su firma
+  function relevos() external view returns (uint32);           // relevos por mayoría que ha habido
+  function apoyos(bytes32 resumen, address quien) external view returns (uint256 suma, address ultima); // lo que lleva contado quien entrega
   function resumenInforme(Informe calldata r) external view returns (bytes32);  // EIP-712("Liquidador","1"); el texto firmado añade uint32 intento = vetos[epoca]
   function resumenVeto() external view returns (bytes32);
   function resumenAccion(Accion calldata a) external view returns (bytes32);
+  function resumenRelevo(Relevo calldata r) external view returns (bytes32);    // el texto firmado añade uint32 numero = relevos()
   function asiento(uint256 i) external view returns (address quien, uint40 hasta, uint40 vivo, bool merito);
   function aspirante(uint256 i) external view returns (address quien, uint40 desde); // candidatura viva, o ceros
   function meritoDe(address cuenta) external view returns (uint256); // min(semanas, tope) * 2**128 + ganado; tope = 3/5 de las épocas pagadas, como mucho 26
@@ -157,6 +162,33 @@ Reglas:
   ya hayan cobrado alguna época; antes del primer cobro, perder cuatro no tiene salida.
 - EMPRESA no cambia nunca: tiene que ser una cartera de contrato. `red desplegar --perfil definitivo` se niega si en su dirección no
   hay código, o si es una cuenta normal con código prestado (empieza por `0xef0100`, EIP-7702).
+- `relevar` (relevo por mayoría): desde `GENESIS + 365 DIA`, si firman cuentas que suman más de la mitad de todo lo ganado
+  trabajando, se sientan en ese momento las cuentas de `nuevos`, con plazo de 365 DIA y `merito = true`, como en `ocupar`. No hay
+  aviso ni veto. Se mide con `40 · sum(CAJA.ganado(cuenta)) > 17 · MONEDA.acunado()`: 17/20 de lo creado es para quien trabaja,
+  esté cobrado o no, y la mitad justa no basta. Lo que una cuenta tenga sin cobrar no suma hasta que se cobra.
+  - `now <= caduca <= now + 60 DIA` en cada entrega. Una firma mala, repetida o desordenada hace fallar la entrega entera.
+  - Las firmas se pueden entregar en varias transacciones de la misma cuenta, que lleva su propia suma. Si la suma fuera común, a
+    cualquiera le bastaría con entregar primero la firma de una cuenta con una dirección muy alta para que no cupiera ninguna más.
+    Caben unas 490 por transacción: Arbitrum One no admite más de 95.000 bytes; por gas (32 millones) cabrían unas 2.600.
+  - `numero` va firmado: al cumplirse un relevo dejan de valer las firmas de todos los demás, y ninguno se repite. Un relevo sin
+    ninguna silla sirve solo para eso.
+  - Tras el relevo las nueve sillas tienen que ser distintas; si no, falla. Por eso se proponen siempre las nueve: si se deja alguna
+    como está, una persona propuesta puede sentarse antes en ella y estropearlo. No comprueba que las propuestas hayan aceptado.
+  - Lo que dejaron a medias las sillas de antes sigue ahí: el informe pendiente y las acciones anunciadas los pueden vetar las nuevas,
+    salvo lo confirmado en firme (ocho firmas), que no lo para nadie. Las firmas de las de antes ya no valen. Un nombramiento
+    anunciado no puede deshacer una silla relevada. Una candidatura a una silla que cambia se borra.
+- Límites del relevo:
+  - Tres cuentas que hayan ganado cada una algo más que cualquier otra (un 7 % del trabajo con 40 personas iguales, un 3 % con 100)
+    bloquean la red para siempre si nadie usa el relevo. No hay prisa: parada, nadie gana nada y la mayoría no cambia.
+  - Siete así (15 % y 7 %) tienen siete sillas en el DIA 555 y se pagan a sí mismas hasta 1/300 de lo que falta por semana, unos 2,8
+    millones para quien trabaja. En cuanto eso pasa de todo lo ganado antes, la mayoría es suya: les basta una semana falsa si la red
+    había creado un 1 % de lo que podía, 3 con el 5 %, 6 con el 10 % y 61 con el 100 %. Hay que cumplir el relevo dentro de los 3 DIA
+    de ventana de la primera; las sillas nuevas la vetan.
+  - Con la moneda abierta, unas cuentas falsas pueden apuntar además en `nuevas` lo que correspondía a `uso` (el 70 %), así que la suma
+    de `ganado` puede pasar de 17/20 de lo creado y puede haber dos mayorías a la vez. Cerrada no: el bote son justo `17u`.
+  - Quien tenga más de la mitad ocupa las nueve sillas desde el DIA 365. Las cuentas de `cuentas_empresa` no suman: por trabajar tienen
+    0 puntos. Es una regla de las cuentas (PROTOCOLO.md), no del contrato.
+  - Cuenta lo ganado desde el principio, también lo de quien ya se fue. Si más de la mitad no aparece, no hay relevo.
 - `Registro(fondo)`: aparte y sustituible, sin monedas. `anunciar(bytes32 clave, string dominio)` propia (dominio opcional, nunca una
   dirección de internet), caduca a 90 DIA; `retirar`; `aprobar(bytes32 que, bytes32 sha256, string uri)` solo FONDO; `pagina(desde, n)`.
   `aprobado(que)` guarda además la hora del bloque en que se aprobó. El aviso `Aprobado` no la lleva: es la de su bloque.

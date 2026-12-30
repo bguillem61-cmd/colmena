@@ -137,6 +137,23 @@ contract PlazosTest is Base {
         liq.nombrar(6, seis, otra);
     }
 
+    /// Y con los plazos del nacimiento: hasta cuándo se puede retrasar el comienzo, lo más tarde que se abre y las sillas.
+    function test_los_plazos_del_nacimiento_van_en_dia() public {
+        uint256 dia = 1800;
+        address[9] memory a = _nueve();
+        vm.warp(AHORA);
+        uint256 g = block.timestamp + 60 * dia;
+        vm.expectRevert(Liquidador.GenesisInvalido.selector);
+        new Liquidador("X", "X", empresa, a, g + 1, dia, 0, 0);
+        vm.expectRevert(Liquidador.AperturaInvalida.selector);
+        new Liquidador("X", "X", empresa, a, g, dia, 0, g + 365 * dia + 1);
+        Liquidador l = new Liquidador("X", "X", empresa, a, g, dia, 0, g + 365 * dia);
+        for (uint256 i; i < 9; ++i) {
+            (, uint40 hasta,,) = l.asiento(i);
+            assertEq(hasta, g + (i < 4 ? 365 : i < 7 ? 548 : 731) * dia);
+        }
+    }
+
     /// Lo mismo con la salida de un bloqueo: 240 DIA de media hora, al segundo.
     function test_la_salida_de_un_bloqueo_va_en_dia() public {
         _desplegar(1800, 0, 365);

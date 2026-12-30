@@ -297,6 +297,7 @@ def main():
     ap.add_argument("--servidores", type=pathlib.Path, help="red.json de una prueba cerrada ya creada en servidores de verdad (ensayo.py contratos ensayo-cerrado)")
     ap.add_argument("--empresa", type=pathlib.Path, help="con --servidores: fichero con la clave de la cuenta de la empresa en esa prueba")
     ap.add_argument("--voluntarios", type=int, default=3, help="con --servidores: cuántos se ponen aquí")
+    ap.add_argument("--rescate", action="store_true", help="al final, con todo apagado, espera al DIA 365 y cambia los nueve puestos con las firmas de la mayoría")
     ap.add_argument("--modelos", type=pathlib.Path, help="con --servidores: carpeta con la IA ya bajada")
     a = ap.parse_args()
     if a.simulacion == a.de_verdad:
@@ -350,6 +351,38 @@ def devolver(x, paga):
         if queda > 0:
             y = subprocess.run([cast, "send", paga, "--value", str(queda), "--private-key", "0x" + k, "--rpc-url", r.RPC, "--json"], capture_output=True, text=True, timeout=120)
             print(f"  devueltos {eth(queda)}" if y.returncode == 0 else "  no se ha podido devolver lo que sobraba: " + y.stderr.replace(k, "…")[-200:], flush=True)
+
+
+def rescate(x, l, k, honradas, cuando):
+    """Desde el DIA 365, quienes han hecho más de la mitad del trabajo cambian los nueve puestos de una vez. Cada uno firma en su ordenador, sin pagar."""
+    if l.hecho("la mayoría del trabajo cambia los nueve puestos de una vez"):
+        return
+    comun = ("--red", x.fred)
+    nuevos = l.dato("nuevos", lambda: ["0x" + secrets.token_hex(20) for _ in range(9)])
+    quienes = lambda: [("0x" + k.crudo("liquidador", "asiento(uint256)", i)[2 + 24:2 + 64]).lower() for i in range(9)]
+    hora = lambda: int(r.rpc("eth_getBlockByNumber", "latest", False)["timestamp"], 16)
+    if x.a.simulacion and hora() <= cuando:
+        r.rpc("evm_increaseTime", cuando + 1 - hora())
+        r.rpc("evm_mine")
+    if hora() <= cuando:
+        print(f"  espero al DIA 365: {time.strftime('%H:%M:%S', time.gmtime(cuando))} UTC", flush=True)
+        r.espera("llega el DIA 365", lambda: hora() > cuando, cuando - time.time() + 120, 5)
+
+    def propone():
+        y = x.ordena("silla", "rescate", "redactar", *[z for i, q in enumerate(nuevos) for z in ("--puesto", f"{i + 1}={q}")], *comun)
+        return re.search(r"rescate1\.\S+", y.stdout + y.stderr)[0]
+    texto = l.dato("propuesta", propone)
+    lineas = [x.ordena("silla", "rescate", "firmar", texto, "--si", "--datos", dn, *comun).stdout.strip().splitlines()[-1] for dn, y in zip(x.nodos, x.cuentas) if y in honradas]
+    ganado = [k.leer("caja", "ganado(address)", y) for y in honradas]
+    pocas, todas = x.d / "firmas-pocas.txt", x.d / "firmas.txt"
+    pocas.write_text(lineas[ganado.index(min(ganado))] + "\n")
+    todas.write_text("\n".join(lineas) + "\n")
+    antes = quienes()
+    paga = x.a.paga or x.d / "clave-despliegue"
+    y = x.ordena("silla", "rescate", "enviar", texto, pocas, "--paga", paga, "--si", *comun, mal=True)
+    l.paso("con menos de la mitad del trabajo no se cambia a nadie", y.returncode != 0 and quienes() == antes and k.leer("liquidador", "relevos()") == 0, "se niega", (y.stdout + y.stderr)[-300:])
+    y = x.ordena("silla", "rescate", "enviar", texto, todas, "--paga", paga, "--si", *comun, mal=True)
+    l.paso("la mayoría del trabajo cambia los nueve puestos de una vez", quienes() == nuevos and k.leer("liquidador", "relevos()") == 1, nuevos, {"quedan": quienes(), "dice": (y.stdout + y.stderr)[-300:]})
 
 
 def camino(x, g, t0):
@@ -468,6 +501,9 @@ def camino(x, g, t0):
     pagadas = epocas_pagadas()
     if getattr(x, "sobras", None):
         devolver(x, g.cuenta)
+    if a.rescate:
+        rescate(x, l, k, honradas, gen + 365 * dia)
+        g.mira()
     acabar(d, l, a, g, R, k, l.v["datos"]["bloque_inicial"], x.empresa, pagadas)
 
 

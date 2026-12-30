@@ -240,7 +240,7 @@ contract PermisosTest is Base {
         e[1] = "liberar"; // cualquiera; paga solo a la empresa
         _comparar("Boveda", e);
 
-        e = new string[](9);
+        e = new string[](10);
         e[0] = "aspirar"; // con mérito
         e[1] = "finalizar"; // pasada la ventana
         e[2] = "nombrar"; // solo Fondo
@@ -248,8 +248,9 @@ contract PermisosTest is Base {
         e[4] = "presente"; // lo propio: señal de vida, o aceptar un nombramiento
         e[5] = "programar"; // con firmas
         e[6] = "publicar"; // con firmas
-        e[7] = "vetar"; // con firmas
-        e[8] = "vetarAccion"; // con firmas
+        e[7] = "relevar"; // con las firmas de la mayoría del trabajo
+        e[8] = "vetar"; // con firmas
+        e[9] = "vetarAccion"; // con firmas
         _comparar("Liquidador", e);
 
         e = new string[](3);

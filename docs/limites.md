@@ -7,12 +7,17 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - El primer día la empresa del proyecto lleva los 9 puestos que aprueban los pagos, las puertas de entrada, los
   equipos que contestan a personas, la web, las claves con las que se publica el programa y las que dan órdenes a sus
   servidores. Los 9 puestos protegen de averías, no de la propia empresa.
-- Están en 3 servidores, con 3 puestos cada uno. Quien robara un servidor entero podría frenar los pagos, y los otros 6 puestos no
-  podrían echarlo. Solo se acabaría cuando caducaran sus puestos, al año o más, y si alguien que haya cobrado los pide. Mientras no
-  caduquen otros puestos no podría crear pagos falsos. Cuando caducan, son para quien más ha trabajado de quienes los pidan: si solo
-  los pide él, acabaría mandando. La moneda definitiva no debe crearse con más de 2 puestos en un mismo servidor.
-- Quien ganara 3 puestos trabajando podría frenar los pagos para siempre. Para quitárselos, alguien tiene que haber ganado más que
-  esas cuentas, y les basta con ganar un poco más que cualquier otra.
+- Están en 3 servidores, con 3 puestos cada uno. Quien robara un servidor entero podría frenar los pagos durante un año o más, y
+  los otros 6 puestos no podrían echarlo. Mientras no caduquen otros puestos no podría crear pagos falsos. Cuando caducan, son
+  para quien más ha trabajado de quienes los pidan: si solo los pide él, acabaría mandando. Por eso, antes del
+  primer pago se reparten en 5 servidores, 2 como mucho en cada uno.
+- Desde el día 365, unas pocas personas que hayan trabajado cada una un poco más que las demás pueden frenar los pagos con tres
+  puestos o quedarse con la red con siete. La salida es la mayoría: si firman cuentas que suman más de la mitad de todo lo ganado
+  trabajando, cambian los nueve puestos en el momento (`red silla rescate`). Contra un freno no hay prisa. Contra quien se quede con
+  siete puestos, sí: tiene que ser antes de que se pague su primera semana de cuentas falsas, porque luego la mayoría puede ser suya.
+  Cuenta también lo que ganó quien ya se fue: si más de la mitad no aparece, no se puede.
+- Quien tenga más de la mitad de todo lo ganado manda en los nueve puestos desde el día 365. Las cuentas de la empresa no suman ahí,
+  porque por trabajar no ganan monedas.
 - Si nadie publicara las cuentas durante unos 240 días, bastaría con haber cobrado una semana para pedir los puestos caducados,
   aunque la empresa siguiera dando señales. Por eso los puestos publican solos las de todas las semanas, también las que no tienen
   trabajo. Para llegar a eso tendrían que estar parados cuatro puestos, o frenarlo todo tres, durante todo ese tiempo.
@@ -80,7 +85,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   pagado se le guarda el suyo.
 - Una persona con paciencia y varias identidades puede llegar a ocupar varios puestos. No necesita trabajar más que todos los demás
   juntos: basta con que cada una de sus cuentas gane un poco más que la mayor de las otras. Con 60 personas iguales, siete cuentas algo
-  mayores son el 10 % del trabajo. Con 600, el 1,2 % (calculado). Con siete puestos decidiría quién cobra, y ya nadie la sacaría. Es la consecuencia de no elegir nosotros quién entra.
+  mayores son el 10 % del trabajo. Con 600, el 1,2 % (calculado). Con siete puestos decidiría quién cobra, y solo la podría sacar una
+  mayoría que firmara a tiempo. Es la consecuencia de no elegir nosotros quién entra.
 
 ## La moneda
 

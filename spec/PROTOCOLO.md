@@ -345,7 +345,7 @@ registro.
 según opciones), `red puente` (formato OpenAI en 127.0.0.1:7789/v1; con `--pagar`, sus preguntas gastan monedas), `red comprobar --epoca N`,
 `red arbitro` (repite trabajos en un ordenador sin puesto ni puerta), `red cuentas` (guarda las cuentas de todas las épocas pagadas; `red nodo` y `red app` ya lo hacen),
 `red cartera crear|ver|exportar|cobrar|recargar|enviar`, `red moneda ver|abrir` (abrir: solo la empresa), `red desplegar --perfil P`, `red detectar FICHERO`,
-`red silla ver|pedir|ocupar|aceptar` (los nueve puestos), `red silla accion redactar|firmar|enviar|ver|vetar|ejecutar` (sección 10), `red puertas ver|añadir|quitar` (puertas a mano),
+`red silla ver|pedir|ocupar|aceptar` (los nueve puestos), `red silla accion redactar|firmar|enviar|ver|vetar|ejecutar` y `red silla rescate redactar|firmar|ver|enviar|vetar` (sección 10), `red puertas ver|añadir|quitar` (puertas a mano),
 `red simular`. Opciones comunes: `--red red.json`, `--datos DIR`. Salida: 0 bien, 1 fallo, 2 uso.
 `red cartera recargar` usa una puerta si la cartera no tiene ETH. `red servidor --sin-recargas` deja de pagar esa comisión.
 
@@ -447,6 +447,31 @@ sea sobre esa acción y de quien ocupa ahora ese puesto, y con 6 la anuncia. Una
 
 **Cambiar un puesto.** El contrato deja un cambio cada 7 DIA entre los nueve. Pasar tres puestos a otro servidor tarda 21 DIA desde que
 se anuncian, aunque se anuncien juntos. La llave de quien sale deja de valer en el mismo segundo.
+
+**Rescate.** Desde el DIA 365, cuentas que suman más de la mitad de todo lo ganado trabajando pueden cambiar los nueve puestos con
+`Liquidador.relevar` (CONTRATOS.md): inmediato y sin veto. No pasa por ningún servidor de la empresa, porque hace falta justo cuando los puestos fallan.
+
+1. `red silla rescate redactar --puesto N=0xCUENTA …` propone los nueve: los que no se dicen siguen con quien los tiene, dentro de la
+   propuesta. Si alguno quedara fuera (`--solo-esos`), una persona propuesta podría sentarse antes en él y hacer que fallara todo.
+   Avisa de quién no ha dicho que sí (`red silla aceptar`), porque el contrato no lo comprueba. Escribe un texto de unas 270 letras:
+   `rescate1.` + base64url sin relleno de `nuevos (9×20 bytes) ‖ caduca (u64) ‖ numero (u32) ‖ suma`, con `suma = SHA-256(liquidador ‖ lo
+   anterior)[0:6]`, que nota si está cortado o es de otra red. `numero` es `Liquidador.relevos()`.
+2. Ese texto se reparte por donde sea. Cada persona hace `red silla rescate firmar TEXTO` en su ordenador: explica la propuesta, pregunta
+   y escribe una línea, `cuenta firma`. No envía nada ni cuesta nada.
+3. Alguien junta las líneas en un fichero. `ver TEXTO FICHERO` aparta las que no valen y dice cuánto suman.
+4. `enviar TEXTO FICHERO` solo entrega si suman la mitad, por orden de dirección y en tandas de 400 firmas. Si se corta, al repetirla sigue
+   donde se quedó. Si una cuenta es una cartera de contrato, pregunta a los
+   contratos si su firma vale, sin enviar nada.
+
+5. Si hay cuentas falsas publicadas y sin pagar, tres de los que acaban de entrar hacen `red silla rescate vetar`, que escribe una línea
+   con su veto, y alguien las entrega con `red silla rescate vetar FICHERO`. Se hace a mano porque el servidor de un puesto recién ocupado
+   no firma nada hasta haber copiado los datos de otros cinco.
+
+Contra tres puestos que frenan los pagos no hay prisa. Contra siete que firman cuentas falsas, los cinco pasos tienen que acabar en los
+3 DIA que tarda en pagarse la primera semana falsa: conviene tener escrito de antes a quién se propondría y por dónde se repartiría.
+
+Las cuentas leen un relevo como cualquier otro cambio de puestos. Como se proponen los nueve, para ellas la red ha cambiado de manos aunque
+casi todos sigan: vuelven a abrir 10 DIA la entrega de los trabajos y esperan hasta 12 DIA para cerrar las semanas que ya tocaban.
 
 **Vigencias.** `{"v":1,"red":"…","n":1,"desde":T,"trabajos":[{"tipo":"intentos","campana":"<sha256>","manifiesto":"<sha256>","factor_mil":1000}]}`, sin
 espacios ni campos de más. La 0 es la de `red.json`; las demás van sin huecos y se buscan en el Registro por su número. Vale la que se aprobó

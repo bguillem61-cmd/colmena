@@ -76,6 +76,11 @@ contract Manejador is Base {
         bool abierta;
     }
 
+    struct Entrega {
+        uint256 suma;
+        address ultima;
+    }
+
     uint256 constant NUNCA = type(uint256).max;
 
     bool public ensayo;
@@ -114,6 +119,9 @@ contract Manejador is Base {
     Llegada[] llegadas;
     Vista[] vistas; // respuestas de la Moneda que ya no pueden cambiar
     uint256 sales;
+    Liquidador.Relevo[] relevosPropuestos;
+    uint32 public relevosM;
+    mapping(bytes32 => mapping(address => Entrega)) entregas; // firmas ya contadas, por relevo y por quien las entregó
 
     /// Cuántas veces ha salido bien cada cosa, para saber que la prueba no está vacía.
     mapping(string => uint256) public veces;
@@ -778,6 +786,107 @@ contract Manejador is Base {
         _sentar(i, c.quien, block.timestamp + 365 * DIA, true);
     }
 
+    // ------------------------------------------------------------ la mayoría
+
+    /// Alguien propone cambiar unas cuantas sillas; a veces repite a alguien o pone a quien ya tiene otra.
+    function _proponer(uint256 azar) private {
+        Liquidador.Relevo memory r;
+        for (uint256 i; i < 9; ++i) {
+            uint256 x = azar >> (12 * i);
+            if (x % 3 == 0) r.nuevos[i] = (x >> 4) % 6 == 0 ? sillas[(x >> 8) % 9].quien : _alguien(x >> 7);
+        }
+        uint256 plazo = (azar >> 108) % 12;
+        r.caduca = uint40(
+            plazo == 0
+                ? block.timestamp - 1
+                : plazo == 1 ? block.timestamp + 60 * DIA + 1 : block.timestamp + (azar >> 116) % (60 * DIA)
+        );
+        relevosPropuestos.push(r);
+    }
+
+    /// Una parte de la gente firma un relevo y alguien entrega sus firmas; a veces por trozos, en días distintos y con alguna
+    /// mala. Solo cambia algo si suman más de la mitad de lo ganado.
+    function relevar(uint256 azar) external {
+        if (azar % 8 == 0 && block.timestamp < GENESIS + 365 * DIA) {
+            vm.warp(GENESIS + 365 * DIA - (azar >> 8) % 2);
+        }
+        if (relevosPropuestos.length == 0 || (azar >> 16) % 2 == 0) _proponer(uint256(keccak256(abi.encode(azar))));
+        uint256 n = relevosPropuestos.length;
+        Liquidador.Relevo memory r = relevosPropuestos[n - 1 - (azar >> 24) % n % 3];
+        address entrega = (azar >> 32) % 3 == 0 ? empresa : cualquiera;
+        (address[] memory cuentas, bytes[] memory f, bool mala) = _apoyos(r, azar >> 40);
+
+        Entrega memory y = entregas[keccak256(abi.encode(r, relevosM))][entrega];
+        bool esperado = !mala && block.timestamp >= GENESIS + 365 * DIA && block.timestamp <= r.caduca
+            && r.caduca <= block.timestamp + 60 * DIA;
+        for (uint256 i; i < cuentas.length; ++i) {
+            esperado = esperado && cuentas[i] > y.ultima;
+            y.ultima = cuentas[i];
+            y.suma += ganadoM[cuentas[i]];
+        }
+        bool mayoria = y.suma * 2 > creado * 85 / 100;
+        if (esperado && mayoria) esperado = _distintas(r);
+        _llamar(entrega, address(liq), abi.encodeCall(liq.relevar, (r, cuentas, f)), esperado, "entregar un relevo");
+        if (!esperado) return;
+        if (!mayoria) {
+            entregas[keccak256(abi.encode(r, relevosM))][entrega] = y;
+            if (cuentas.length != 0) ++veces["relevo sin mayoria"];
+            return;
+        }
+        ++relevosM;
+        ++veces["relevo cumplido"];
+        for (uint256 i; i < 9; ++i) {
+            if (r.nuevos[i] == address(0)) continue;
+            _anotarCambio(i, r.nuevos[i]);
+            sillas[i] = Silla(r.nuevos[i], block.timestamp + 365 * DIA, block.timestamp, true);
+            delete candidatas[i];
+        }
+    }
+
+    /// Si tras el relevo quedan nueve personas distintas.
+    function _distintas(Liquidador.Relevo memory r) private view returns (bool) {
+        for (uint256 i; i < 9; ++i) {
+            address a = r.nuevos[i] == address(0) ? sillas[i].quien : r.nuevos[i];
+            for (uint256 j; j < i; ++j) {
+                if (a == (r.nuevos[j] == address(0) ? sillas[j].quien : r.nuevos[j])) return false;
+            }
+        }
+        return true;
+    }
+
+    /// Cuentas al azar, de menor a mayor, y sus firmas. Una de cada diez veces hay algo mal.
+    function _apoyos(Liquidador.Relevo memory r, uint256 azar)
+        private
+        view
+        returns (address[] memory cuentas, bytes[] memory f, bool mala)
+    {
+        cuentas = new address[](gente.length);
+        uint256 n;
+        for (uint256 i; i < gente.length; ++i) {
+            if ((azar >> i) & 1 == 0 && (azar >> 20) % 2 == 0) continue;
+            uint256 j = n++;
+            for (; j > 0 && cuentas[j - 1] > gente[i]; --j) {
+                cuentas[j] = cuentas[j - 1];
+            }
+            cuentas[j] = gente[i];
+        }
+        // A veces solo un trozo: las de más arriba se quedan para otro día.
+        if ((azar >> 24) % 3 == 0) n = n / 2;
+        assembly {
+            mstore(cuentas, n)
+        }
+        bytes32 resumen = liq.resumenRelevo(r);
+        f = new bytes[](n);
+        for (uint256 i; i < n; ++i) {
+            f[i] = _firma(cuentas[i], resumen);
+        }
+        if (n < 2 || (azar >> 32) % 10 != 0) return (cuentas, f, false);
+        uint256 k = (azar >> 40) % (n - 1);
+        if ((azar >> 48) % 2 == 0) f[k] = f[k + 1]; // de otra persona
+        else (cuentas[k], cuentas[k + 1], f[k], f[k + 1]) = (cuentas[k + 1], cuentas[k], f[k + 1], f[k]);
+        return (cuentas, f, true);
+    }
+
     /// Quien tiene silla da señales de vida; quien no, acepta que lo nombren.
     function presente(uint256 azar) external {
         _estar(azar % 3 == 0 ? _alguien(azar >> 8) : sillas[(azar >> 8) % 9].quien);
@@ -955,6 +1064,7 @@ contract Manejador is Base {
     }
 
     function _comprobarPendiente() private view {
+        assertEq(liq.relevos(), relevosM, "relevos por mayoria");
         (Liquidador.Informe memory r, bytes32 id, uint40 finVentana) = liq.pendiente();
         assertEq(finVentana, pend.fin, "ventana");
         assertEq(abi.encode(r), abi.encode(pend.r), "informe pendiente");

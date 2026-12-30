@@ -93,6 +93,11 @@ interface ILiquidador {
         uint40 caduca;
     }
 
+    struct Relevo {
+        address[9] nuevos;
+        uint40 caduca;
+    }
+
     function publicar(Informe calldata r, bytes[] calldata f) external;
     function vetar(bytes[] calldata f) external;
     function finalizar() external;
@@ -108,6 +113,10 @@ interface ILiquidador {
     function asiento(uint256 i) external view returns (address quien, uint40 hasta, uint40 vivo, bool merito);
     function aspirante(uint256 i) external view returns (address quien, uint40 desde);
     function meritoDe(address cuenta) external view returns (uint256);
+    function relevar(Relevo calldata r, address[] calldata cuentas, bytes[] calldata f) external;
+    function relevos() external view returns (uint32);
+    function resumenRelevo(Relevo calldata r) external view returns (bytes32);
+    function apoyos(bytes32 resumen, address quien) external view returns (uint256 suma, address ultima);
     function cambios(uint256 desde, uint256 n) external view returns (Cambio[] memory lista, uint256 total);
     function acciones(uint256 desde, uint256 n) external view returns (Accion[] memory lista, uint256 total);
     function pendiente() external view returns (Informe memory r, bytes32 id, uint40 finVentana);
@@ -283,5 +292,26 @@ contract InterfazTest is Base {
         assertEq(k[1].silla, 1);
         assertEq(k[1].quien, ana);
         assertEq(k[1].desde, block.timestamp);
+        _mayoria();
+    }
+
+    /// Ana ha ganado todo lo que hay: ella sola es la mayoría.
+    function _mayoria() private {
+        vm.warp(m.GENESIS() + 365 * m.DIA());
+        ILiquidador.Relevo memory r;
+        (r.nuevos[1], r.nuevos[2], r.caduca) = (cualquiera, ana, uint40(block.timestamp + 60 * m.DIA()));
+        bytes32 resumen = l.resumenRelevo(r);
+        address[] memory cuentas = new address[](1);
+        bytes[] memory f = new bytes[](1);
+        l.relevar(r, new address[](0), f);
+        (cuentas[0], f[0]) = (ana, _firma(ana, resumen));
+        l.relevar(r, cuentas, f);
+        (uint256 suma, address ultima) = l.apoyos(resumen, address(this));
+        assertEq(suma, c.ganado(ana));
+        assertEq(ultima, ana);
+        assertEq(l.relevos(), 1);
+        (address quien,,, bool merito) = l.asiento(2);
+        assertEq(quien, ana);
+        assertTrue(merito);
     }
 }
