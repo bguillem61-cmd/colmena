@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798671248,
-   "modo": "ya",
-   "orden": "export PIDE=98671247999; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3500 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\" | tail -25 | cut -c1-400; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; free -g | sed -n 2p' 30; python3 -c 'print(\"hecho 98671247999\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b8c400cebc185aadf05cbdda5719f7ff7b12f26cd704bead9f04da09961b7d9e"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798671274,
    "modo": "ya",
    "orden": "export PIDE=98671274104; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'head -c 300 /w/resultados/p2-a.txt; tail -c 3500 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\" | tail -12 | cut -c1-400; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; free -g | sed -n 2p; pgrep -af \"uv|primera\" | cut -c1-150 | head -5; ls /w/mandos | tail -4' 30; python3 -c 'print(\"hecho 98671274104\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "dab2c334feae8c50c5247c0149b2922f2e190f2096775ad119b1e748223c87d4"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798671634,
+   "modo": "ya",
+   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n/w/pc/uv/bin/uv pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\n/w/pc/venv/bin/python -W ignore -c \"import banco.gimnasio; print('corrector: bien')\" || exit 1\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 > /w/resultados/p2-a.txt 2>&1; tail -c 1500 /w/resultados/p2-a.txt",
+   "paquete": "mandos/p2-1798671634.tgz",
+   "sha": "3a6a4212c7fcdfbf16f8f97285421977264037d8147db023401e1e7a4f82d575",
+   "firma": "8c923442225e07b2458ba3573cdd1929d92892b435c3cbee491bde7b79554d58"
   }
  ]
 }
