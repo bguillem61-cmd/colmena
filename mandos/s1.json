@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798672099,
-   "modo": "ya",
-   "orden": "export PIDE=98672099419; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8102 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US; python3 -c 'print(\"hecho 98672099419\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "a2bd55c200e1a771dcfebf97717f2348038e5f831a98594db4f9e83117d20a3b"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798672105,
    "modo": "ya",
    "orden": "export PIDE=98672104526; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/serv/a; ls -la modelos motor 2>/dev/null | head -12; df -h /w | tail -1'; python3 -c 'print(\"hecho 98672104526\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798672494.tgz",
    "sha": "bf32fd169959c4ffd4d59acffafe3cedfb7ab87d89aca0125f664a26901acdef",
    "firma": "6ce274883f263456908826786492053dfe3fa9e039b173c611b3831f097e202a"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798672534,
+   "modo": "ya",
+   "orden": "export PIDE=98672533774; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/cruce.log | cut -c1-300' 20; python3 -c 'print(\"hecho 98672533774\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "1a930e6fcb2af74bc42ab6e69e2e284fc57f9510ccbbff63b238f69503784126"
   }
  ]
 }
