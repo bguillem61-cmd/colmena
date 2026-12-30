@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c1",
-   "numero": 1798674841,
-   "modo": "ya",
-   "orden": "export PIDE=98674840779; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 6; python3 -c 'print(\"hecho 98674840779\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "cd2b3942c8f1a0c59720fee4d483ad78369382a5cbf8b5974a387e7a4b376798"
-  },
-  {
-   "nombre": "c1",
    "numero": 1798674870,
    "modo": "ya",
    "orden": "export PIDE=98674869292; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -30 /w/ensena/ensenar/registro.txt | cut -c1-300; python3 - <<P\nimport json,urllib.request as u\nb=\"http://136-36-139-116.sslip.io:50497\"\nfor r in (\"/mesa.json\",\"/estado\",\"/estado.json\",\"/mesas\"):\n    try: x=u.urlopen(b+r,timeout=8).read(); print(r,len(x),x[:900])\n    except Exception as e: print(r,e)\nP' 30; python3 -c 'print(\"hecho 98674869292\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a221809b72bd8fd02e484d991ca12f963b09154b4816fb1f89dbf53bbf26473e"
+  },
+  {
+   "nombre": "c1",
+   "numero": 1798675113,
+   "modo": "ya",
+   "orden": "export PIDE=98675109524; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 6; python3 -c 'print(\"hecho 98675109524\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "532c39f49cb966a1088af101a010f735a5e2c47dc36aefd066b70ce9700c51c8"
   }
  ]
 }
