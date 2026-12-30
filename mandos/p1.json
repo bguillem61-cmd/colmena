@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798673561,
-   "modo": "ya",
-   "orden": "export PIDE=98673561257; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673561257\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "5780f42c736aa15903cfbd5bf8f1176c285a542ac03ec0bfbb54555b6c95d540"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798673602,
    "modo": "ya",
    "orden": "echo eyJvcmRlbiI6InQuZXNjLnJhcGlkbz1UcnVlOyB0LmVzYy5maWxhcz02NDsgdC5hX2xhX3Zlej0xMTIwMDsgdC5lc2MuZmlqYXNbXCJzYW1wbGVyc1wiXT1bXCJ0ZW1wZXJhdHVyZVwiLFwibWluX3BcIl07IHI9MSIsImFwb3J0ZXMiOiJuIiwiZGVzZGUiOjEyLCJlamVyY2ljaW9zIjoxNn0= | base64 -d | python3 -c \"import json,sys,os; d=json.load(sys.stdin); d['codigo']=os.getcwd(); open('/w/pc/buzon/b1.tmp','w').write(json.dumps(d))\"; mv /w/pc/buzon/b1.tmp /w/pc/buzon/b1.json",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "f3ce8976dd04bc15f9cf271e902b9a708b2a98af6ec573bcf10947759cb5a472"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798673720,
+   "modo": "ya",
+   "orden": "export PIDE=98673719844; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -3 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673719844\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "42e4e83131d8a7250093cd5c9cb58b752e2d9bc2b097bbcf8111930ec16dc157"
   }
  ]
 }
