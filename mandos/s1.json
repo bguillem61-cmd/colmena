@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798670293,
-   "modo": "ya",
-   "orden": "export PIDE=98670293277; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'apt-get install -y -qq --no-install-recommends libxext6 libx11-6 >/dev/null 2>&1; vulkaninfo --summary 2>&1 | grep -i \"deviceName\\|driverInfo\\|ERROR\" | head -4' 40; python3 -c 'print(\"hecho 98670293277\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "6fe0554335515fbb15cc40d01c53ba685789dcd31f3c632336b8e8fd535c7b20"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670327,
    "modo": "ya",
    "orden": "export PIDE=98670326323; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'apt-get install -y -qq --no-install-recommends libegl1 libgl1 libglvnd0 libxcb1 >/dev/null 2>&1; echo {\"file_format_version\":\"1.0.0\",\"ICD\":{\"library_path\":\"libEGL_nvidia.so.0\",\"api_version\":\"1.4\"}} | sed \"s/\\([a-zA-Z_]\\+\\):/\\1:/g\" > /dev/null; python3 -c \"import json; json.dump({\\\"file_format_version\\\":\\\"1.0.0\\\",\\\"ICD\\\":{\\\"library_path\\\":\\\"libEGL_nvidia.so.0\\\",\\\"api_version\\\":\\\"1.4\\\"}}, open(\\\"/w/egl.json\\\",\\\"w\\\"))\"; VK_ICD_FILENAMES=/w/egl.json vulkaninfo --summary 2>&1 | grep -i \"deviceName\\|driverInfo\\|ERROR\" | head -4; ls /usr/lib/x86_64-linux-gnu | grep -i \"nvidia\" | head -40 | tr \"\\n\" \" \"' 50; python3 -c 'print(\"hecho 98670326323\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798670462.tgz",
    "sha": "9f31187d0f8edcce850c20920300124cb67c190dbdc6fceaeae914a9627d8c2c",
    "firma": "6539a8319e01bca2da81918860d19c397161bfed5c37aa065b5a5744f2e658b4"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670579,
+   "modo": "ya",
+   "orden": "export PIDE=98670578402; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 opciones.py \"{\\\"cmoe\\\":[\\\"-ngl\\\",\\\"all\\\",\\\"-cmoe\\\"],\\\"cmoe sin llevar cuentas\\\":[\\\"-ngl\\\",\\\"all\\\",\\\"-cmoe\\\",\\\"--no-op-offload\\\"],\\\"cache\\\":[\\\"-ngl\\\",\\\"all\\\",\\\"-cmoe\\\",\\\"-lm\\\",\\\"none\\\",\\\"--moe-cache-mib\\\",\\\"7000\\\"]}\"' 105; python3 -c 'print(\"hecho 98670578402\")'",
+   "paquete": "mandos/s1-1798670579.tgz",
+   "sha": "26240c6de6b742467c83074a8373e585869142bf8643e3d6fa7f943ab7bbe145",
+   "firma": "7344e265cf477d9b9e15671bc45f6f39f4bafd9db76409a72424255cee2dd892"
   }
  ]
 }
