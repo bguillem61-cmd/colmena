@@ -11,4 +11,4 @@ nunca la protección de tu ordenador por nosotros: si no te deja abrirlo, espera
 
 **Comprueba el fichero**: su resumen SHA-256 debe ser el que sale en `SHA256SUMS`.
 
-La primera vez hay que bajar la IA (2,6 GB). La moneda de ensayo no vale nada y dejará de existir en una fecha fija.
+La primera vez hay que bajar la IA (2,7 GB). Si la red todavía no está abierta, el programa lo dice: puedes hablar con la IA en tu ordenador, pero no ganar monedas.

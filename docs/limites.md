@@ -28,10 +28,10 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   crear pagos falsos, dentro del mismo límite que la empresa.
 - La empresa podría firmar unas cuentas falsas, siempre dentro del límite semanal y con el reparto 85/10/5. Cualquiera
   puede descubrirlo con `red comprobar`, pero hoy nadie de fuera puede impedirlo.
-- La empresa paga las comisiones de la cadena. Se aparta lo necesario para publicar los pagos hasta el final del ensayo. Si
+- La empresa paga las comisiones de la cadena. Se aparta lo necesario para publicar los pagos de un año. Si
   ese dinero se acabara, no se crearían más monedas hasta que alguien lo repusiera.
 - Si la empresa desapareciera, el chat público pararía y durante un tiempo no se crearían monedas. Los puestos callados se
-  pueden ocupar a los 67 días (en el ensayo, un día y medio). Con seis ocupados la red volvería a pagar, también lo que quedó
+  pueden ocupar a los 67 días. Con seis ocupados la red volvería a pagar, también lo que quedó
   pendiente. Lo hemos probado en una sola máquina, con programas nuestros haciendo de otras personas. La IA de cada ordenador
   seguiría funcionando todo ese tiempo.
 - Para eso hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos. Al principio nadie
@@ -57,14 +57,13 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 
 - Repasar una respuesta cuesta hoy casi tanto como escribirla.
 - Al principio solo comprueba el trabajo un ordenador de la empresa, al que llamamos árbitro. Los voluntarios empiezan a
-  repasarse entre ellos cuando ya tienen trabajo pagado de siete periodos antes. Un periodo dura tres horas y media en el
-  ensayo.
-- Solo se paga lo que se puede demostrar. Si en un periodo nadie llega a comprobar ningún trabajo de tu ordenador, no
-  cobras nada de ese periodo, aunque hayas trabajado bien. El primer día le pasará a más de uno.
+  repasarse entre ellos cuando ya tienen trabajo pagado de siete semanas antes.
+- Solo se paga lo que se puede demostrar. Si en una semana nadie llega a comprobar ningún trabajo de tu ordenador, no
+  cobras nada de esa semana, aunque hayas trabajado bien. Al principio le pasará a más de uno.
 - Las respuestas muy cortas no dan monedas aunque estén bien, porque cualquiera podría tenerlas preparadas.
 - Si a quien repasa no le sale lo mismo y nadie confirma tu trabajo, ese trabajo no se paga. Entre dos ordenadores honrados
   de tipos distintos pasó en 1 de 98 respuestas de verdad. Con tarjetas gráficas no lo hemos medido.
-- Si el árbitro se equivoca, puede dejar sin pagar un trabajo bueno y castigar durante ese periodo a quien lo repasó bien.
+- Si el árbitro se equivoca, puede dejar sin pagar un trabajo bueno y castigar durante esa semana a quien lo repasó bien.
   Antes de decir que algo está mal repite la cuenta entera, pero hoy hay un solo árbitro y es de la empresa.
 - Puede haber más árbitros, con sus propios ordenadores. Se reparten los trabajos, así que casi siempre mira cada uno solo uno:
   un árbitro que mintiera podría dar por bueno trabajo inventado. Por eso solo lo será gente de confianza, y la lista va escrita
@@ -81,16 +80,20 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   pagado se le guarda el suyo.
 - Una persona con paciencia y varias identidades puede llegar a ocupar varios puestos. No necesita trabajar más que todos los demás
   juntos: basta con que cada una de sus cuentas gane un poco más que la mayor de las otras. Con 60 personas iguales, siete cuentas algo
-  mayores son el 10 % del trabajo. Con 600, el 1,2 % (calculado). Con siete puestos decidiría quién cobra, y ya nadie la sacaría. Es la consecuencia de no elegir nosotros quién entra. En el ensayo, que va mucho
-  más deprisa, podría bastarle poco más de una semana.
+  mayores son el 10 % del trabajo. Con 600, el 1,2 % (calculado). Con siete puestos decidiría quién cobra, y ya nadie la sacaría. Es la consecuencia de no elegir nosotros quién entra.
 
 ## La moneda
 
-- Hoy solo hay una moneda de ensayo, sin valor. No se puede enviar entre personas y deja de funcionar en una fecha fija.
-- La creación de monedas empieza al 10 % de su ritmo normal y sube en cada uno de los 52 primeros periodos.
-- En el ensayo, lo que se gasta se destruye y el fondo común no puede pagar nada, porque la moneda no se puede enviar.
+- Mientras la página «Estado» no enseñe sus contratos, la moneda todavía no existe. Lo que sigue es cómo será.
+- Nace cerrada: se gana, se guarda y se gasta en la IA, pero no se puede enviar a nadie. Se abre sola al año, o antes si la empresa
+  lo anuncia con 7 días. Una vez abierta no se puede volver a cerrar.
+- Las primeras monedas llegan unos 40 días después de empezar: una semana de trabajo, 30 días para comprobarlo y 3 por si hay que
+  pararlo.
+- La creación de monedas empieza al 10 % de su ritmo normal y sube en cada una de las 52 primeras semanas.
+- Mientras está cerrada, todo lo que se gasta se destruye y el fondo común no puede pagar nada, porque no se puede enviar.
+- Un contrato no se puede corregir después de crearlo. Si tuviera un fallo, solo quedaría empezar con otra moneda.
 - No prometemos cambiarla por nada. Si alguien te ofrece una moneda en nombre del proyecto, es un engaño.
-- Las monedas llegan solas a quien trabaja al menos un poco en cada periodo (200 fichas, más o menos una respuesta). Lo ganado con
+- Las monedas llegan solas a quien trabaja al menos un poco cada semana (200 fichas, más o menos una respuesta). Lo ganado con
   menos se queda apuntado a tu nombre: puedes cobrarlo tú, pagando la comisión de la cadena. Si hubiera muchísima gente a la vez,
   también podría tocarte cobrar así.
 - Si una semana hay menos de tres cuentas con trabajo comprobado, no cobra nadie por esa semana, ni entonces ni después.
@@ -101,11 +104,11 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   guardarlas cualquiera con `red cuentas`: ocupan muy poco.
 - Para pedir un puesto, un trabajo de muchas semanas cuenta como una sola si se paga de golpe, y lo que se cobra de lo que pagan
   las personas no cuenta. Quien llega tarde tiene que superar todo lo que ganó quien lo tenía.
-- Tu dirección, tus horas de trabajo y tus monedas de ensayo quedan públicas para siempre.
+- Tu dirección, tus horas de trabajo y tus monedas quedan públicas para siempre.
 - Los contratos los ha escrito y revisado una IA. No ha habido auditoría externa ni revisión de un abogado.
 - Para probar los envíos entre personas usamos otra moneda aparte, «PRUEBA CERRADA SIN VALOR» (PRUEBA), solo con carteras del
-  proyecto: sus puestos no admiten otras. Se queda en la cadena para siempre porque nadie puede borrarla. No es la de ensayo
-  ni la futura, y no debe usarla nadie.
+  proyecto: sus puestos no admiten otras. Se queda en la cadena para siempre porque nadie puede borrarla. No es la
+  de verdad y no debe usarla nadie.
 
 ## Tamaño
 

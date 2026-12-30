@@ -14,6 +14,7 @@ jobs:
         que:
           - contratos
           - cuentas
+          - pantallas
           - recorrido
           - recorrido-real
           - recorrido-copia
@@ -49,6 +50,17 @@ jobs:
         run: |
           npm ci --ignore-scripts
           forge test
+      - name: Todas las pantallas en un navegador de verdad
+        if: matrix.que == 'pantallas'
+        working-directory: web
+        env:
+          FOTOS: ${{ runner.temp }}/recorrido
+        run: |
+          npm ci
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          npm run build
+          npm run test:pagina
       - name: Dos calculadores
         if: matrix.que == 'cuentas'
         run: |
@@ -103,5 +115,7 @@ jobs:
         if: always()
         with:
           name: ${{ matrix.que }}
-          path: ${{ runner.temp }}/recorrido/*.log
+          path: |
+            ${{ runner.temp }}/recorrido/*.log
+            ${{ runner.temp }}/recorrido/*.png
           if-no-files-found: ignore

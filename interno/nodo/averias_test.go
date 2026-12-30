@@ -503,7 +503,8 @@ func TestTresPuertasQueRotan(t *testing.T) {
 	usadas := map[string]bool{}
 	fija := map[string]int{}
 	muestras := 0
-	for fin := time.Now().Add(14 * time.Second); time.Now().Before(fin); time.Sleep(100 * time.Millisecond) {
+	// La que cambia sale al azar: con siete cambios, alguna vez una puerta no ha salido todavía.
+	for fin := time.Now().Add(time.Minute); time.Now().Before(fin) && (muestras < 80 || len(usadas) < 5); time.Sleep(100 * time.Millisecond) {
 		l := v.n.puertas.lista()
 		if len(l) > 3 {
 			t.Fatal("usa más de tres", l)

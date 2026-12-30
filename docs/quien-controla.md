@@ -19,4 +19,4 @@
 | Nombre de los servidores | sslip.io, un servicio gratuito de otra gente | Cuando tengan un dominio propio |
 | Azar de las tareas | drand, un servicio público | Nadie del proyecto lo controla |
 
-Los plazos están en días del reloj definitivo. En el ensayo público un «día» dura 30 minutos.
+Los plazos están en días de calendario.

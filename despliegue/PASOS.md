@@ -70,11 +70,8 @@ go run ./herramientas/caja abrir caja-FECHA.json claves        # pide las 12 pal
 La página que enseñan los servidores va dentro de su programa. Por eso los textos legales tienen que estar ya completos y guardados: si no, el
 paso 8 se niega y hay que hacer otra candidata.
 
-```bash
-git tag v0.1.0-rc1 && git push origin v0.1.0-rc1
-```
-
-GitHub la construye y publica `SHA256SUMS`. Al llevar guion, la página no la ofrece a nadie. Cuando termine:
+En la página del repositorio: «Releases», «Draft a new release», en «Choose a tag» escribir `v0.1.0-rc1` y pulsar «Create new tag», marcar «Set as a pre-release» y
+«Publish release». También vale `git tag v0.1.0-rc1 && git push origin v0.1.0-rc1`. GitHub la construye en unos 40 minutos, añade los ficheros y publica `SHA256SUMS`. Al llevar guion, la página no la ofrece a nadie. Cuando termine:
 
 ```bash
 python3 despliegue/ensayo.py version v0.1.0-rc1

@@ -72,7 +72,7 @@ async function abrir(opciones, url = `${puertas[0]}/`, permitidos = puertas) {
   p.peticiones = [];
   p.on("console", (m) => {
     // Un servidor apagado a propósito sale en la consola: eso no es un fallo de la página.
-    if (m.type() === "error" && !/ERR_CONNECTION|ERR_EMPTY|ERR_FAILED|ERR_INTERNET|status of (402|404|409|429|503)/.test(m.text())) problemas.push(`consola: ${m.text()}`);
+    if (m.type() === "error" && !/ERR_CONNECTION|ERR_EMPTY|ERR_FAILED|ERR_INTERNET|status of (402|404|409|429|503)/.test(m.text()) && !(/status of 400/.test(m.text()) && m.location().url.includes("/local/copia"))) problemas.push(`consola: ${m.text()} ${m.location().url}`); // un fichero que no es una copia es un 400 a propósito
   });
   p.on("pageerror", (e) => problemas.push(`fallo: ${e.stack}`));
   c.on("request", (r) => {
@@ -570,9 +570,10 @@ test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () =
   assert.match(t, /Un servidor de entrada no podía hablar con el puesto 3\./);
   assert.match(t, /Un servidor de entrada avisó de una avería\./);
   assert.doesNotMatch(t, /806/);
-  // Hoy no hay claves de firma: no se dice que las haya.
-  assert.match(t, /Todavía no hay claves para firmarlas/);
-  assert.doesNotMatch(t, /2 de 3 firmas/);
+  // Se dice que hay claves de firma solo si las hay (herramientas/versiones.json).
+  const hayClaves = JSON.parse(readFileSync(join(dist, "hechos.json"), "utf8")).datos?.claves_version === 3;
+  assert.match(t, hayClaves ? /Hacen falta 2 de 3 firmas y las 3 son nuestras/ : /Todavía no hay claves para firmarlas/);
+  assert.doesNotMatch(t, hayClaves ? /Todavía no hay claves/ : /2 de 3 firmas/);
   await p.cerrar();
   // Lo que depende de un dato se afirma cuando el dato está. Sin red, casi nada.
   for (const [conRed, claves, si, no] of [
@@ -723,6 +724,7 @@ test("moneda: en cada momento dice qué se puede hacer, y una de prueba no se co
 test("descargas: vacío lo dice; con archivos enseña código y pasos", async () => {
   const p = await abrir(MESA, `${puertas[0]}/#/ayudar`);
   await p.getByText("Todavía no publicado").waitFor();
+  await p.getByText(/unos 2,6\sGB\./).waitFor(); // mientras no contesta la red enseña lo que ocupa la de verdad
   const sin = await p.locator("main").innerText();
   assert.match(sin, /No apagues nunca el antivirus/);
   assert.match(sin, /unos 2,6\sGB\.[\s\S]*8\sGB de memoria y 4\sGB libres/);
@@ -837,6 +839,7 @@ test("programa: empezar, parar, razón de la pausa, 12 palabras, ajustes y chat 
   assert.match(await p.locator("main").innerText(), /Pendientes de comprobar\s+3,2\s+En tu cartera\s+0[\s\S]*Llegan el \d+ de [a-z]+ de \d{4}, como pronto/);
   // Mientras trabaja hay algo vivo; a quien pide menos movimiento no se le mueve nada.
   const seMueve = () => p.locator(".mando-escena path").first().evaluate((e) => e.getAnimations().some((a) => a.playState === "running"));
+  for (let i = 0; i < 30 && !(await seMueve()); i++) await p.waitForTimeout(100); // un ordenador cargado tarda en empezar a moverlo
   assert.equal(await seMueve(), true);
   await p.emulateMedia({ reducedMotion: "reduce" });
   await p.waitForTimeout(100);
