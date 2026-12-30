@@ -26,6 +26,15 @@
    "paquete": "mandos/p2-1798670642.tgz",
    "sha": "058b9b2ee380018364f4232f03cc7753177af0da3272066346842816e695d0fc",
    "firma": "74b62dac69ac8b52ce2c7dc5e15b0294e35d6ee2d9a532c7dedfbefd87160b45"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798670740,
+   "modo": "ya",
+   "orden": "ls -la /w/pc/a1/cuatro/copias/paso-00029/anadido; sleep 5; ls -la /w/pc/a1/cuatro/copias/paso-00029/anadido; pgrep -af recoger; curl -s -m 20 -o /dev/null -w \"%{speed_download} %{http_code}\\n\" \"http://217.138.76.94:30856/fichero?ruta=cuatro/mesa.json\"",
+   "paquete": "",
+   "sha": "",
+   "firma": "eb872a3512ed67041789ab5256c835a1dfa9e5af5474b81f18ce755d29ccd7c3"
   }
  ]
 }
