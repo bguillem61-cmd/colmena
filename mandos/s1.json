@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798672062,
-   "modo": "ya",
-   "orden": "export PIDE=98672061975; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a serv-b --lineas 4; python3 -c 'print(\"hecho 98672061975\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ada92af016d0df0542456301062a4bba3c33a98e9e35e67b606d94841ece8069"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798672084,
    "modo": "ya",
    "orden": "export PIDE=98672083946; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --arbitro --contesta; python3 -c 'print(\"hecho 98672083946\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1456e4f87a2e61a3e654edc8fbb57754ae89944816c86bea2792a02b331ee210"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798672235,
+   "modo": "ya",
+   "orden": "export PIDE=98672234787; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a --lineas 9; python3 -c 'print(\"hecho 98672234787\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "7d896e3494c33b09bb9005fe1273ad041bfbb3ff7095e263a9ce9f95a4c8abe7"
   }
  ]
 }
