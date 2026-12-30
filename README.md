@@ -1,10 +1,9 @@
 # Una IA abierta que mejora con los ordenadores de todos
 
-Descargas un programa, pulsas «Empezar» y tu ordenador ayuda a mejorar una IA de código abierto. A cambio ganas una moneda propia del proyecto,
-que sirve para usar esa misma IA. Solo se paga el trabajo útil y comprobado.
+Descargas un programa, pulsas «Empezar» y tu ordenador ayuda a mejorar una IA de código abierto. Solo cuenta el trabajo útil y comprobado.
 
-**Estado: en construcción.** La red todavía no está abierta y la moneda no existe. No ha habido auditoría externa. Esto no es una oferta ni un
-libro blanco, y nadie promete que la moneda vaya a valer nada.
+**Estado: en construcción.** La red todavía no está abierta y hoy no se gana nada por participar: la moneda con la que se quiere reconocer ese trabajo no existe,
+y solo se prueba en simulación. No ha habido auditoría externa. Esto no es una oferta ni un libro blanco, y nadie promete que la moneda vaya a valer nada.
 
 ## Lo que hay aquí
 
@@ -46,6 +45,6 @@ Licencia: Apache 2.0.
 
 ---
 
-**In English.** An open AI that improves with everyone's computers. The program runs an open model on your machine, does checkable work for the network and earns the
-project's own coin, which pays for using that same AI. The network is not open yet, the coin does not exist yet and there has been no external audit. Documentation is in
-Spanish for now; the program and the website are in Spanish and English.
+**In English.** An open AI that improves with everyone's computers. The program runs an open model on your machine and does checkable work for the network. The network is
+not open yet and nobody earns anything today: the coin meant to reward that work does not exist and is only tested in simulation. There has been no external audit.
+Documentation is in Spanish for now; the program and the website are in Spanish and English.
