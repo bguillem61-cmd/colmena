@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "p2",
+   "numero": 1798669764,
+   "modo": "ya",
+   "orden": "mkdir -p /w/pc/registro-prep/registros; python3 -c \"\nfrom abierto import estudiar_qwen4 as eq\na=eq.argumentos().parse_args(['--salida','/w/pc/registro-prep','--trabajo','/w/pc'])\nprint('GRANDE: python en', eq.poner_programas(a), flush=True)\n\"; free -g | head -2; nproc; grep -m1 'model name' /proc/cpuinfo; nvidia-smi --query-gpu=name,driver_version,pcie.link.gen.max,pcie.link.width.current,memory.total --format=csv,noheader",
+   "paquete": "mandos/p2-1798669764.tgz",
+   "sha": "9b09ed3268a0c017c91d15eb974db73778130933def1e585675f7e808ab82cd7",
+   "firma": "f854e8946924f0b4062a8016e4d344c3b1aec6bafb7b8ef64d268ce593d7f0d1"
+  }
+ ]
+}
