@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798670867,
-   "modo": "cortar",
-   "orden": "pkill -f enjambre.recoger; export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\npython3 -c \"import urllib.request as u; open('/w/pc/red-grande-1.safetensors','wb').write(u.urlopen('https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors',timeout=120).read())\"; sha256sum /w/pc/red-grande-1.safetensors\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida $SALIDA --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 2>&1 | tee $SALIDA/primera-p2-a.txt | grep -v \"it/s\"",
-   "paquete": "mandos/p2-1798670867.tgz",
-   "sha": "62219680149c7c90b38bd61c7d14d34faccb03f89d2cc657146d141abc320c3f",
-   "firma": "8ac0ad07ff2674906c69ab6d94441519a241898a170f810875cbf008680ac549"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798670884,
    "modo": "ya",
    "orden": "export PIDE=98670884255; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 1500 /w/r/primera-p2-a.txt | tr \"\\r\" \"\\n\" | tail -15; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; free -g | sed -n 2p; ls /w /w/r | head -30' 30; python3 -c 'print(\"hecho 98670884255\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ed0ac45758899b43f383dad90e87f8742b574792e7341156188cb186069b37f0"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798671170,
+   "modo": "ya",
+   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n/w/pc/uv/bin/uv pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\n/w/pc/venv/bin/python -W ignore -c \"import banco.gimnasio; print('corrector: bien')\" || exit 1\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 > /w/resultados/p2-a.txt 2>&1; tail -c 1500 /w/resultados/p2-a.txt",
+   "paquete": "mandos/p2-1798671170.tgz",
+   "sha": "80f8677c3ef9a3a2e05599a99bdcf4d60e7ed33a05c29f3323928f241acd14d0",
+   "firma": "25f2ff6f17d213290fc61f402c8126069040ad9948e15834252e958ce435678a"
   }
  ]
 }
