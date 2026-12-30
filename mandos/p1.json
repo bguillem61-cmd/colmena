@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798672683,
-   "modo": "ya",
-   "orden": "export PIDE=98672682704; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr \"\\r\" \"\\n\" < /w/resultados/p1-a.txt | grep \"^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO\" | grep -v NumPy | tail -3 | cut -c1-1200; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; ls -la /w/resultados/pc/cruce' 30; python3 -c 'print(\"hecho 98672682704\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ef7f8852df121d0aac08c5f047bd74c31715a0d16f8f3bdf033ac545b56a675f"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798672688,
    "modo": "ya",
    "orden": "export PIDE=98672688070; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 6000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | grep -a \"GRANDE\\|coseno\\|Error\\|fichas/s\" | tail -5 | cut -c1-420; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 20; python3 -c 'print(\"hecho 98672688070\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "6ec9d6b9ee71a4653dea6e7e935e616cec6e5fdf0cbe08f45ccb542d95f51e62"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798672859,
+   "modo": "ya",
+   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado PYTHONWARNINGS=ignore; mkdir -p /w/pc/buzon; rm -f /w/pc/buzon/*\n/w/pc/venv/bin/python -m enjambre._taller_abierto --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p1 --anadido /w/pc/red-grande-1.safetensors --aportes \"\" --rehacer \"http://88.5.80.243:58133/fichero?ruta=pc/cruce/p2-90.sobre\" > /w/resultados/p1.txt 2>&1; tail -c 1500 /w/resultados/p1.txt",
+   "paquete": "mandos/p1-1798672859.tgz",
+   "sha": "5ec6bf7a65621e36dc8baec92957e154dafad46f70e5ddf22d0b52c4534c6bee",
+   "firma": "19c1c2380c0687e8a43ba811de4b7e602a30c4e4938c1cfa758221afc6ee5010"
   }
  ]
 }
