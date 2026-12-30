@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798673336,
-   "modo": "ya",
-   "orden": "export PIDE=98673335871; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673335871\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "cf611928034de2570026e0d954b5fd5daa786067f0971975e5e88b148d42ab06"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798673345,
    "modo": "ya",
    "orden": "export PIDE=98673344515; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 9000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | grep -a \"GRANDE\\|coseno\\|Error\" | tail -6 | cut -c1-420; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 20; python3 -c 'print(\"hecho 98673344515\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p1-1798673602.tgz",
    "sha": "01f8c43622a899ed40418fc1f1819077418f9393713cc8330b6624b4b497079d",
    "firma": "e85dc7a45dfb0e373650bd581aa9f3426cff2fcf03268aebb8ae3916fdcacbc8"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798673609,
+   "modo": "ya",
+   "orden": "export PIDE=98673609051; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nd=json.load(open('\"'\"'/w/resultados/pc/pc-p1.json'\"'\"'))\nfor k,x in d['\"'\"'aportes'\"'\"'].items(): print('\"'\"'p1'\"'\"',k,x.get('\"'\"'clase'\"'\"'),'\"'\"'grupos'\"'\"',x.get('\"'\"'grupos'\"'\"'),'\"'\"'bien'\"'\"',x.get('\"'\"'bien'\"'\"'),'\"'\"'/'\"'\"',x.get('\"'\"'hechas'\"'\"'),'\"'\"'cort'\"'\"',x.get('\"'\"'cortadas'\"'\"'),'\"'\"'escribe'\"'\"',x.get('\"'\"'escribe'\"'\"'),'\"'\"'aprende'\"'\"',x.get('\"'\"'aprende'\"'\"'),'\"'\"'camb'\"'\"',x.get('\"'\"'cambiadas'\"'\"'),'\"'\"'seg'\"'\"',x.get('\"'\"'segundos'\"'\"'),x.get('\"'\"'motor'\"'\"'),x.get('\"'\"'fallo'\"'\"','\"'\"''\"'\"'))\nfor k,x in d['\"'\"'rehechos'\"'\"'].items(): print('\"'\"'  p1 rehace'\"'\"',k,x)\n\"' 40; python3 -c 'print(\"hecho 98673609051\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "78bd178ddc1969e5445f9f610d4b46ef57099bd7c9a1a1c5c608998c3474a2e1"
   }
  ]
 }
