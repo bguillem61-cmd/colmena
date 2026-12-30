@@ -1,0 +1,207 @@
+// Paquete guarda: conserva en un ordenador cualquiera las cuentas de todas las épocas pagadas. De ellas sale quién repasa y
+// lo que ha gastado cada cuenta: si los nueve puestos las pierden, basta con que una persona las tenga para que la red siga.
+// De cada época se guarda solo el final del resumen (libro.Cola), que se comprueba contra la raíz de la cadena.
+package guarda
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"colmena/interno/libro"
+	"colmena/interno/puerta/enlace"
+	"colmena/interno/tipos"
+)
+
+// Cadena es lo que hace falta leer de los contratos.
+type Cadena interface {
+	ProximaEpoca(ctx context.Context) (uint32, error)
+	Raiz(ctx context.Context, e uint32) ([32]byte, error)
+}
+
+type Guarda struct {
+	Dir     string // un fichero por época; vacío = pasó sin informe
+	Red     string // el contrato Liquidador, como lo escribe el resumen
+	Cadena  Cadena
+	HTTP    *http.Client
+	Puertas func() []string
+
+	raices map[uint32][32]byte
+	dadas  map[uint32]time.Time // cuándo se entregó cada una, para no repetirlo en cada vuelta
+	sanas  bool                 // ya se ha mirado si alguna se había estropeado en el disco
+}
+
+// Vuelta es lo que ha pasado en una vuelta.
+type Vuelta struct {
+	Guardadas int   // épocas pagadas cuyas cuentas están aquí
+	Bytes     int64 // lo que ocupan en el disco
+	Nuevas    int   // guardadas en esta vuelta
+	Devueltas int   // entregadas a los puestos, que no las tenían
+	Faltan    int   // no las enseña ninguna puerta, o las que enseñan no son las de la cadena
+}
+
+// Carpeta donde se guardan las de una red, dentro de la carpeta de datos de este ordenador.
+func Carpeta(datos, liquidador string) string {
+	d := strings.ToLower(strings.TrimPrefix(liquidador, "0x"))
+	return filepath.Join(datos, "cuentas", d[:min(10, len(d))])
+}
+
+// Cada es el tiempo que se deja entre una vuelta y la siguiente.
+func Cada(dia int64) time.Duration {
+	return min(max(time.Duration(dia)*time.Second, 2*time.Second), 6*time.Hour)
+}
+
+func (g *Guarda) ruta(e uint32) string {
+	return filepath.Join(g.Dir, strconv.FormatUint(uint64(e), 10)+".gz")
+}
+
+// Leer da las cuentas guardadas de una época; nil si aquí no están.
+func (g *Guarda) Leer(e uint32) ([]byte, error) {
+	b, err := os.ReadFile(g.ruta(e))
+	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
+		return nil, nil
+	}
+	if err == nil {
+		b, err = enlace.Descomprimir(bytes.NewReader(b), enlace.MaxCola)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("no puedo leer las cuentas guardadas de la época %d: %w", e, err)
+	}
+	return b, nil
+}
+
+func (g *Guarda) raiz(ctx context.Context, e uint32) ([32]byte, error) {
+	if r, hay := g.raices[e]; hay {
+		return r, nil
+	}
+	r, err := g.Cadena.Raiz(ctx, e)
+	if err == nil {
+		if g.raices == nil {
+			g.raices = map[uint32][32]byte{}
+		}
+		g.raices[e] = r
+	}
+	return r, err
+}
+
+func (g *Guarda) vale(t []byte, e uint32, raiz [32]byte) bool {
+	r, err := libro.LeerResumen(t)
+	return err == nil && r.Epoca == e && r.Red == g.Red && r.Raiz() == raiz
+}
+
+// Dar una vuelta: guarda las cuentas que falten aquí y devuelve las que falten en los puestos.
+func (g *Guarda) Dar(ctx context.Context) (v Vuelta, err error) {
+	if err := os.MkdirAll(g.Dir, 0o700); err != nil {
+		return v, err
+	}
+	c, fin := context.WithTimeout(ctx, 20*time.Second)
+	proxima, err := g.Cadena.ProximaEpoca(c)
+	fin()
+	if err != nil {
+		return v, fmt.Errorf("no puedo leer la cadena: %w", err)
+	}
+	var fallos []error
+	for e := range proxima {
+		if ctx.Err() != nil {
+			return v, ctx.Err()
+		}
+		if !g.sanas {
+			if _, err := g.Leer(e); err != nil {
+				os.Remove(g.ruta(e)) // se vuelve a pedir ahora que quizá la tenga alguien
+			}
+		}
+		i, err := os.Stat(g.ruta(e))
+		if err != nil {
+			if err := g.traer(ctx, e, &v); err != nil {
+				fallos = append(fallos, err)
+				continue
+			}
+			i, err = os.Stat(g.ruta(e))
+		}
+		if err == nil && i.Size() > 0 {
+			v.Guardadas++
+			v.Bytes += i.Size()
+		}
+	}
+	g.sanas = true
+	return v, errors.Join(append(fallos, g.devolver(ctx, proxima, &v))...)
+}
+
+// traer pide unas cuentas a las puertas. Da igual quién las enseñe: o dan la raíz de la cadena o no son esas.
+func (g *Guarda) traer(ctx context.Context, e uint32, v *Vuelta) error {
+	c, fin := context.WithTimeout(ctx, 20*time.Second)
+	raiz, err := g.raiz(c, e)
+	fin()
+	if err != nil {
+		return fmt.Errorf("no puedo leer la cadena: %w", err)
+	}
+	if raiz == ([32]byte{}) { // pasó sin informe
+		return os.WriteFile(g.ruta(e), nil, 0o600)
+	}
+	for _, u := range g.Puertas() {
+		var x enlace.ConCola
+		c, fin := context.WithTimeout(ctx, time.Minute)
+		_, err := enlace.Pedir(c, g.HTTP, http.MethodGet, fmt.Sprintf("%s/v1/epocas/%d/cola", strings.TrimRight(u, "/"), e), nil, &x, enlace.MaxCola)
+		fin()
+		if err != nil || !g.vale([]byte(x.Cola), e, raiz) {
+			continue
+		}
+		t := g.ruta(e) + ".nuevo"
+		if err := os.WriteFile(t, enlace.Comprimir([]byte(x.Cola)), 0o600); err != nil {
+			return err
+		}
+		v.Nuevas++
+		return os.Rename(t, g.ruta(e))
+	}
+	v.Faltan++
+	return nil
+}
+
+// devolver entrega a los puestos las cuentas que tengan menos de seis.
+func (g *Guarda) devolver(ctx context.Context, proxima uint32, v *Vuelta) error {
+	if g.dadas == nil {
+		g.dadas = map[uint32]time.Time{}
+	}
+	var fallos []error
+	for _, u := range g.Puertas() {
+		u = strings.TrimRight(u, "/")
+		var x enlace.ColasDeTodos
+		c, fin := context.WithTimeout(ctx, 30*time.Second)
+		_, err := enlace.Pedir(c, g.HTTP, http.MethodGet, u+"/v1/colas", nil, &x, enlace.MaxSobre)
+		fin()
+		if err != nil {
+			continue
+		}
+		for e := range proxima {
+			if x.Epocas[e] >= min(tipos.Quorum, x.Puestos) || time.Since(g.dadas[e]) < 10*time.Second {
+				continue
+			}
+			t, err := g.Leer(e)
+			if err != nil {
+				fallos = append(fallos, err)
+				continue
+			}
+			if t == nil {
+				continue
+			}
+			c, fin := context.WithTimeout(ctx, time.Minute)
+			_, err = enlace.Pedir(c, g.HTTP, http.MethodPost, fmt.Sprintf("%s/v1/epocas/%d/cola", u, e), enlace.ConCola{Cola: string(t)}, nil, enlace.MaxCuerpo)
+			fin()
+			if err != nil {
+				fallos = append(fallos, fmt.Errorf("no puedo devolver a los puestos las cuentas de la época %d: %w", e, err))
+				continue
+			}
+			g.dadas[e] = time.Now()
+			v.Devueltas++
+		}
+		break // con una puerta basta: habla con los nueve
+	}
+	return errors.Join(fallos...)
+}

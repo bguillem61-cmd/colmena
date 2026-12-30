@@ -2,18 +2,20 @@
 """¿Qué pasa si la empresa desaparece? Se demuestra en una sola máquina, con procesos de verdad.
 
  1. La empresa arranca la red: 3 servidores con los 9 puestos. 7 voluntarios con 7 cuentas trabajan y cobran 2 épocas.
- 2. Se matan de golpe TODOS los procesos de la empresa y se borran sus datos. No vuelven.
+ 2. Se matan de golpe TODOS los procesos de la empresa, también el único árbitro de red.json, y se borran sus datos. No
+    vuelven. Las cuentas de las épocas ya pagadas solo las conserva UNO de los voluntarios. Con --sin-cuentas, nadie: ni
+    las cuentas ni los trabajos de los que salen.
  3. Dos ordenadores de fuera, que no existían, arrancan una puerta cada uno con las carteras de los voluntarios.
  4. A los 60 DIA de silencio piden los puestos, 7 DIA después los ocupan, y la red vuelve a pagar: primero lo que quedó
-    pendiente, con las pruebas que guarda cada voluntario, y después trabajo nuevo.
- 5. Cualquiera rehace todas las cuentas desde cero, con dos programas distintos.
+    pendiente, con las pruebas que guarda cada voluntario, y después trabajo nuevo, que arbitran los puestos.
+ 5. Cualquiera rehace todas las cuentas desde cero, con dos programas distintos, mientras los puestos conservan los trabajos.
 
 Un DIA dura 3 segundos. Todo ocurre de verdad menos esto, que se avisa: la cadena es una copia local (anvil), el azar es
 de prueba, la IA es de mentira y las «personas de fuera» son procesos nuestros en la misma máquina.
 
-  sin_empresa.py [--red PROGRAMA] [--puertos 8501] [--conservar] [--dir CARPETA]
+  sin_empresa.py [--sin-cuentas] [--red PROGRAMA] [--puertos 8501] [--conservar] [--dir CARPETA]
 """
-import argparse, hashlib, json, pathlib, shutil, signal, subprocess, sys, time, urllib.error, urllib.request
+import argparse, hashlib, json, pathlib, shutil, signal, subprocess, sys, threading, time, urllib.error, urllib.request
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "pruebas"))
@@ -36,6 +38,7 @@ def main():
     ap.add_argument("--puertos", type=int, default=8501)
     ap.add_argument("--dir", default="")
     ap.add_argument("--conservar", action="store_true")
+    ap.add_argument("--sin-cuentas", action="store_true", help="además, nadie conserva las cuentas de las épocas ya pagadas ni sus trabajos")
     a = ap.parse_args()
     base = a.puertos
     r.BASE, r.RPC = base, f"http://127.0.0.1:{base + 44}"
@@ -60,9 +63,11 @@ def main():
     huella = hashlib.sha256(fred.read_bytes()).hexdigest()
     k = c2.Cadena(R)
     empresa = [r.lanza("empresa-" + s, [red, "servidor", "--red", fred, "--datos", d / "empresa" / s, "--escucha", v["url"].split("//")[1],
-                                        "--ficheros", d / "ficheros", *(["--arbitro"] if s == "a" else [])], d) for s, v in serv.items()]
+                                        "--ficheros", d / "ficheros"], d) for s, v in serv.items()]
     for s, v in serv.items():
         r.espera(f"servidor {s}", lambda: r.get(v["url"] + "/v1/salud") == b"ok", 90)
+    # El único árbitro de red.json es un ordenador aparte, sin puesto ni puerta.
+    empresa.append(r.lanza("empresa-arbitro", [red, "arbitro", "--red", fred, "--datos", d / "empresa/arbitro", "--estado", "20s"], d))
     cuentas, nodos = [], []
     for i in range(VOLUNTARIOS):
         dn = d / f"voluntario{i + 1}"
@@ -86,11 +91,22 @@ def main():
         p.adrede = True
         r.para(p, signal.SIGKILL)
     shutil.rmtree(d / "empresa")
+    guardan = [sorted(x.name for x in (d / f"voluntario{i + 1}/cuentas").rglob("*.gz") if x.stat().st_size) for i in range(VOLUNTARIOS)]
+    ocupan = sum(x.stat().st_size for x in (d / "voluntario3/cuentas").rglob("*.gz"))
+    r.paso("cada voluntario guardaba las cuentas de todas las épocas pagadas", all(g == guardan[0] and len(g) >= 2 for g in guardan), "2 o más, iguales en todos", guardan)
+    for i in range(VOLUNTARIOS):
+        if a.sin_cuentas or i != 2:
+            shutil.rmtree(d / f"voluntario{i + 1}/cuentas")
+        if a.sin_cuentas:
+            for e in antes:
+                shutil.rmtree(d / f"voluntario{i + 1}/nodo/pruebas/{e}")
     muerte = time.time()
     fin_empresa, sillas0 = epoca(muerte), titulares(k)
     senal = [int(k.crudo("liquidador", "asiento(uint256)", i)[2 + 128:2 + 192], 16) for i in range(9)]  # última señal de vida de cada puesto
     pendientes = [e for e in range(proxima(), fin_empresa) if e not in antes]
     hora(f"TODA la empresa apagada y sus datos borrados. Quedan sin pagar las épocas {pendientes} y la mitad de la {fin_empresa}", t0)
+    hora("las cuentas de las épocas pagadas ya no las tiene nadie" if a.sin_cuentas else
+         f"las cuentas de las épocas {antes} solo las conserva el voluntario 3: {ocupan} bytes", t0)
     r.paso("con la empresa apagada no contesta ninguna puerta ni ningún puesto de red.json",
            all(not vive(u) for u in R["puertas"] + [p["url"] for p in R["puestos"]]), "ninguno", "alguno contesta")
 
@@ -104,12 +120,25 @@ def main():
     urls = [x["url"] for x in fuera.values()]
     for s, x in fuera.items():
         x["proceso"] = r.lanza(s, [red, "servidor", "--red", fred, "--datos", d / s, "--escucha", x["url"].split("//")[1], "--cartera", x["carteras"],
-                                   "--pedir-sillas", "--otras-puertas", ",".join(u for u in urls if u != x["url"]), "--responsable", "gente de fuera"], d)
+                                   "--arbitro", "--pedir-sillas", "--otras-puertas", ",".join(u for u in urls if u != x["url"]), "--responsable", "gente de fuera"], d)
     for s, x in fuera.items():
         r.espera(s, lambda: r.get(x["url"] + "/v1/salud") == b"ok", 90)
     for i in range(VOLUNTARIOS):  # lo único que se hace a mano: decir a cada voluntario una puerta nueva. red.json no se toca
         r.corre([red, "puertas", "añadir", urls[i % 2], "--datos", d / f"voluntario{i + 1}", "--red", fred])
     hora("dos ordenadores de fuera abren una puerta cada uno y se lo dicen a los voluntarios", t0)
+
+    # Alguien ajeno rehace cada época en cuanto se paga: los puestos solo guardan los trabajos 30 DIA más.
+    rehechas, acabado = {}, threading.Event()
+
+    def rehacer():
+        while not acabado.wait(1):
+            l = [x["url"] for x in json.loads(r.get(urls[0] + "/v1/sillas"))["sillas"] if x["sobre"]]
+            for e in pagadas() if len(l) >= 6 else []:
+                if rehechas.get(e) != "bien" and not (a.sin_cuentas and e in antes):
+                    x = r.corre([red, "comprobar", "--red", fred, "--puerta", ",".join(urls), "--epoca", e], mal=True, plazo=300)
+                    y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puerta", urls[0], "--puesto", l[0], "--epoca", e], mal=True, plazo=900)
+                    rehechas[e] = "bien" if x.returncode == y.returncode == 0 else [(q, z.stdout[-300:] + z.stderr[-300:]) for q, z in (("red comprobar", x), ("contable2", y)) if z.returncode]
+    threading.Thread(target=rehacer, daemon=True).start()
 
     # --- 4. Los puestos cambian de manos ---
     vistos = {}
@@ -156,20 +185,18 @@ def main():
     x = json.loads(r.corre([red, "silla", "ver", "--red", fred, "--datos", d / "voluntario1", "--json"]).stdout)
     r.paso("«red silla ver» dice lo mismo", x["ajenas"] == len(vistos), len(vistos), x["ajenas"])
 
-    # --- 8. Rehacer todo desde cero, sin ningún servidor de la empresa ---
-    todas = pagadas()
-    malas, malas2 = [], []
-    puesto = next(y["url"] for y in l if y["sobre"])
-    for e in todas:
-        x = r.corre([red, "comprobar", "--red", fred, "--puerta", ",".join(urls), "--epoca", e], mal=True, plazo=300)
-        if x.returncode:
-            malas.append((e, x.stdout[-300:] + x.stderr[-300:]))
-        x = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puerta", urls[0], "--puesto", puesto, "--epoca", e,
-                     "--antes", puntos_de(puesto, e - 1)], mal=True, plazo=900)
-        if x.returncode:
-            malas2.append((e, x.stdout[-300:] + x.stderr[-300:]))
-    r.paso("red comprobar, desde cero, da lo mismo que la cadena en todas las épocas pagadas", not malas, todas, malas)
-    r.paso("el segundo calculador da lo mismo en todas", not malas2, todas, malas2)
+    # --- 8. Todo rehecho desde cero, sin ningún servidor de la empresa ---
+    todas = [e for e in range(nueva + 1) if not (a.sin_cuentas and e in antes)]
+    fin = time.time() + 120
+    while any(rehechas.get(e) != "bien" for e in todas) and time.time() < fin:
+        time.sleep(1)
+    acabado.set()
+    r.paso("red comprobar y el segundo calculador, desde cero, dan lo mismo que la cadena en todas las épocas", all(rehechas.get(e) == "bien" for e in todas),
+           todas, {e: rehechas.get(e) for e in todas if rehechas.get(e) != "bien"})
+    linea1 = lambda e: r.get(f"{firmadas[0]['url']}/v1/epocas/{e}/resumen").decode().split("\n", 1)[0]
+    ciegas = [e for e in todas if "ref=-" in linea1(e) and linea1(e)[-1].isdigit()]
+    r.paso("las épocas que dependían de las cuentas perdidas lo dicen, y son solo esas" if a.sin_cuentas else "ninguna época se ha cerrado sin saber quién podía repasar",
+           ciegas == [e for e in todas if a.sin_cuentas and e - 7 in antes], [e for e in todas if a.sin_cuentas and e - 7 in antes], ciegas)
     print("\nTiempos (un DIA = 3 s):")
     for t, que in marcas:
         print(f"  {t:5d} s  {que}")
@@ -191,23 +218,13 @@ def titulares(k):
     return [t[i] for i in range(9)]
 
 
-def puntos_de(puesto, e):
-    """Puntos de una época según el resumen que enseña un puesto; 0 si no tiene."""
-    if e < 0:
-        return 0
-    try:
-        t = r.get(f"{puesto}/v1/epocas/{e}/resumen").decode()
-    except urllib.error.HTTPError:
-        return 0
-    return sum(int(x.split()[5]) for x in t.splitlines() if x[:2] in ("r ", "d "))
-
-
 def red_de_empresa(d, red, serv):
     """Contratos, campaña de prueba y red.json, igual que en recorrido.py."""
     cuenta = "0x" + r.secrets.token_hex(20)
     (d / "clave-despliegue").write_text(r.CLAVE_ANVIL)
     (d / "clave-despliegue").chmod(0o600)
     (d / "altas.json").write_text(json.dumps(serv))
+    arbitro = json.loads(r.corre([red, "claves", "--id", "arbitro", "--datos", d / "empresa/arbitro"]).stdout)["arbitro"]
     sillas = [None] * 9
     for s in serv.values():
         for n, x in s["publicas"]["puestos"].items():
@@ -227,7 +244,7 @@ def red_de_empresa(d, red, serv):
                                                 "manifiesto": h(man), "desde": 0}))
     r.corre([sys.executable, "-B", RAIZ / "despliegue/componer.py", "--contratos", d / "contratos.json", "--servidores", d / "altas.json",
              "--manifiesto", f / "manifiesto.json", "--campana", f / "campana.json", "--rpc", r.RPC, "--azar", "falso:sin-empresa", "--empresa", cuenta,
-             "--responsable", "Prueba local", "--contacto", "prueba@localhost", "--contestan", "a", "--arbitros", "a", "--salida", d / "red.json"])
+             "--responsable", "Prueba local", "--contacto", "prueba@localhost", "--contestan", "a", "--arbitros", arbitro, "--salida", d / "red.json"])
     return json.loads((d / "red.json").read_text()), d / "red.json"
 
 

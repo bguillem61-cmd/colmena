@@ -12,7 +12,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   para quien más ha trabajado de quienes los pidan: si solo los pide él, acabaría mandando. La moneda definitiva no debe
   crearse con más de 2 puestos en un mismo servidor.
 - Si nadie publicara las cuentas durante unos 240 días, bastaría con haber cobrado una semana para pedir los puestos caducados,
-  aunque la empresa siguiera dando señales. Hay que publicarlas todas las semanas, aunque no haya trabajo.
+  aunque la empresa siguiera dando señales. Por eso los puestos publican solos las de todas las semanas, también las que no tienen
+  trabajo. Para llegar a eso tendrían que estar parados cuatro puestos, o frenarlo todo tres, durante todo ese tiempo.
 - Si se perdieran 4 de las 9 llaves de los puestos antes del primer cobro, esa moneda no podría seguir y habría que crear otra.
   Después, por cada llave perdida a partir de la tercera hace falta otra persona que ya haya cobrado.
 - La dirección de la empresa en la moneda no se puede cambiar. Quien robara su llave se llevaría su 10 % para siempre. En la
@@ -24,9 +25,15 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   puede descubrirlo con `red comprobar`, pero hoy nadie de fuera puede impedirlo.
 - La empresa paga las comisiones de la cadena. Se aparta lo necesario para publicar los pagos hasta el final del ensayo. Si
   ese dinero se acabara, no se crearían más monedas hasta que alguien lo repusiera.
-- Si la empresa desapareciera, el chat público pararía y hoy no se crearían más monedas. Otras personas podrían ocupar los
-  puestos callados, pero nadie comprobaría el trabajo: el único árbitro es de la empresa, y con sus servidores se perdería la
-  lista de quién puede repasar. Lo hemos probado y falta arreglarlo. La IA de cada ordenador seguiría funcionando.
+- Si la empresa desapareciera, el chat público pararía y durante un tiempo no se crearían monedas. Los puestos callados se
+  pueden ocupar a los 67 días (en el ensayo, un día y medio). Con seis ocupados la red volvería a pagar, también lo que quedó
+  pendiente. Lo hemos probado en una sola máquina, con programas nuestros haciendo de otras personas. La IA de cada ordenador
+  seguiría funcionando todo ese tiempo.
+- Para eso hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos. Al principio nadie
+  más puede comprobarlos, y sin comprobar no cobra nadie.
+- Cada ordenador que ayuda guarda las cuentas de todas las semanas pagadas, y basta con que las conserve uno. Si no las tuviera
+  nadie, la red seguiría, pero durante unas semanas solo comprobarían los puestos, y lo que alguien hubiera gastado en esas
+  semanas volvería a contar como no gastado.
 - El servidor que te enseña la página podría cambiarla y leer tus preguntas. La página publicada lleva dentro la lista de
   quién contesta, así que no basta con cambiar un dato, pero sí con cambiar la página entera. Entra solo por las
   direcciones del proyecto, o usa el programa.
@@ -54,6 +61,10 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   de tipos distintos pasó en 1 de 98 respuestas de verdad. Con tarjetas gráficas no lo hemos medido.
 - Si el árbitro se equivoca, puede dejar sin pagar un trabajo bueno y castigar durante ese periodo a quien lo repasó bien.
   Antes de decir que algo está mal repite la cuenta entera, pero hoy hay un solo árbitro y es de la empresa.
+- Puede haber más árbitros, con sus propios ordenadores. Se reparten los trabajos, así que casi siempre mira cada uno solo uno:
+  un árbitro que mintiera podría dar por bueno trabajo inventado. Por eso solo lo será gente de confianza, y la lista va escrita
+  en el programa: cambiarla pide que los nueve puestos cambien de versión a la vez.
+- Seis puestos de acuerdo mandan más que los árbitros. No es un poder nuevo: seis puestos ya pueden pagar a quien quieran.
 - Hay trampas que todavía salen mejor que trabajar bien. Lo hemos visto en simulaciones, no en la red:
   - Cambiar unas pocas palabras para que la IA escriba textos muy repetitivos, que se adivinan casi sin calcular. Podría
     dar entre dos y tres veces más monedas por el mismo trabajo. No sabemos cómo evitarlo del todo.
@@ -76,8 +87,12 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - Las monedas llegan solas a quien trabaja al menos un poco en cada periodo (200 fichas, más o menos una respuesta). Lo ganado con
   menos se queda apuntado a tu nombre: puedes cobrarlo tú, pagando la comisión de la cadena. Si hubiera muchísima gente a la vez,
   también podría tocarte cobrar así.
+- Si una semana hay menos de tres cuentas con trabajo comprobado, no cobra nadie por esa semana, ni entonces ni después.
+- Los trabajos firmados se borran 30 días después de cerrar cada semana. Hasta entonces, cualquiera puede rehacer sus cuentas desde el
+  principio. Después queda el resumen: quién hizo qué, los puntos y los pagos.
 - Lo que hay en tu cartera está en la cadena. Lo que aún no has cobrado y lo recargado sin gastar dependen de que alguien
-  conserve las cuentas de cada semana. Hoy las guardan nuestros servidores.
+  conserve las cuentas de cada semana. Las guardan nuestros servidores y todos los ordenadores que ayudan. También puede
+  guardarlas cualquiera con `red cuentas`: ocupan muy poco.
 - Para pedir un puesto, un trabajo de muchas semanas cuenta como una sola si se paga de golpe, y lo que se cobra de lo que pagan
   las personas no cuenta. Quien llega tarde tiene que superar todo lo que ganó quien lo tenía.
 - Tu dirección, tus horas de trabajo y tus monedas de ensayo quedan públicas para siempre.

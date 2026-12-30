@@ -14,7 +14,7 @@ const (
 	TNodo      = "nodo"      // alta o cambio de un ordenador que ayuda
 	TRecibo    = "recibo"    // trabajo hecho en un turno
 	TDictamen  = "dictamen"  // repaso de un trabajo ajeno, hecho por un voluntario
-	TArbitraje = "arbitraje" // repaso repetido por el motor de los puestos
+	TArbitraje = "arbitraje" // repaso repetido por un árbitro o por quien ocupa un puesto
 	TVale      = "vale"      // uso de la IA pagado con monedas, firmado por quien pregunta
 	TAcuse     = "acuse"     // un puesto declara que guarda un objeto y cuándo llegó
 	THola      = "hola"      // una puerta demuestra quién es
@@ -128,6 +128,8 @@ type Dictamen struct {
 	A         int      `json:"a"`
 	Revision  Revision `json:"revision"`
 	Veredicto string   `json:"veredicto"` // bien, duda, mal, sin_datos
+	// Puesto, solo en un arbitraje: el que ocupa quien firma, de 1 a 9. Sin él, firma un árbitro de red.json.
+	Puesto int `json:"puesto,omitempty"`
 }
 
 // Vale: la cuenta que paga reconoce las fichas de una respuesta. Turno es aquel en el que se hizo la

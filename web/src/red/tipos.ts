@@ -21,7 +21,8 @@ export interface Red {
     fondo: string;
     registro: string;
     genesis: number;
-    fin: number; // 0 = sin fecha; si no, segundos unix en que el ensayo deja de funcionar
+    fin: number; // 0 = la moneda no caduca; si no, segundos unix en que una de prueba deja de funcionar
+    apertura_maxima: number; // cuándo se abre como muy tarde. La fecha de hoy la dice el contrato: solo puede bajar
   };
   puestos: { dir: string; url: string }[];
   puertas: string[];
@@ -43,8 +44,9 @@ export interface Modelo {
   licencia: string;
   parche: { nombre: string; etiqueta: string } | null;
   t_mil?: number;
-  /** Lo que ocupa el fichero que baja cada ordenador. */
+  /** Lo que ocupa el fichero que baja cada ordenador y la memoria que usa en marcha. */
   bytes?: number;
+  memoria?: number;
 }
 
 const texto = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -91,6 +93,7 @@ export function leerRed(v: unknown): Red {
       registro: dir(c.registro),
       genesis: numero(c.genesis),
       fin: numero(c.fin),
+      apertura_maxima: numero(c.apertura_maxima),
     },
     puestos: lista(r.puestos).flatMap((x) => {
       const url = direccionBuena(objeto(x).url);
@@ -130,5 +133,6 @@ export function leerModelo(v: unknown): Modelo {
     parche: p ? { nombre: texto(objeto(p).nombre) || texto(objeto(p).archivo), etiqueta: texto(objeto(p).etiqueta) } : null,
     t_mil: numero(objeto(objeto(v).muestreo).t_mil) || undefined,
     bytes: numero(m.bytes) || undefined,
+    memoria: numero(m.memoria) || undefined,
   };
 }

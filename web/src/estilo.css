@@ -124,6 +124,7 @@ hr { border: 0; border-top: 1px solid var(--l2); margin: 1.25rem 0; }
 .sello.esq::before { inset: 0; background-size: 5px 1px, 1px 5px, 5px 1px, 1px 5px, 5px 1px, 1px 5px, 5px 1px, 1px 5px; }
 .cinta, .etiqueta { display: inline-block; border-radius: 2px; background: var(--lila); color: var(--enlace); white-space: nowrap; }
 .cinta { padding: .22rem .4rem; font-size: .625rem; line-height: .75rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.cinta.prueba { background: var(--aviso-suave); color: var(--aviso); }
 .etiqueta { padding: .05rem .4rem; font-size: .75rem; line-height: 1.15rem; font-weight: 500; vertical-align: .1em; }
 h2 > .etiqueta, h3 > .etiqueta { margin-left: .5rem; }
 
@@ -152,7 +153,7 @@ h2 > .etiqueta, h3 > .etiqueta { margin-left: .5rem; }
 .idioma { gap: .35rem; font-size: .8125rem; font-weight: 500; }
 .cabeza .descargar { display: none; }
 @media (max-width: 65.99rem) { .cabeza nav + .a-la-derecha { gap: 0; } .idioma span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-@media (max-width: 22rem) { .cabeza > div, .logo { gap: .4rem; } .a-la-derecha { gap: 0; } .cabeza .cinta { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-inline: .25rem; letter-spacing: 0; } }
+@media (max-width: 22rem) { .cabeza > div, .logo { gap: .4rem; } .a-la-derecha { gap: 0; } .cabeza .cinta { padding: .1rem .25rem; white-space: normal; letter-spacing: 0; } }
 
 .barra-movil { position: fixed; inset: auto 0 0; z-index: 10; background: var(--panel); border-top: 1px solid var(--l2); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .barra-movil ul { display: flex; list-style: none; }
@@ -329,6 +330,17 @@ details li + li { margin-top: .4rem; }
 .ficha > div { display: flex; justify-content: space-between; gap: 1rem; padding: .42rem 0; font-size: .8125rem; line-height: 1.4; }
 .ficha dt { color: var(--tinta3); }
 .ficha dd { font-weight: 500; text-align: right; }
+
+/* Tres pasos seguidos, cada uno con su barra: los de la primera vez y los de un pago */
+.tres-pasos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; list-style: none; text-align: left; }
+.tres-pasos progress { margin: 0 0 .5rem; }
+.tres-pasos strong { display: block; font-size: .8125rem; line-height: 1.35; font-weight: 500; color: var(--tinta3); }
+.tres-pasos [aria-current] strong { color: var(--tinta); }
+.tres-pasos small { font-size: .75rem; }
+.tres-pasos p { margin-top: .35rem; font-size: .8125rem; line-height: 1.5; color: var(--tinta2); text-wrap: pretty; }
+.proximo-pago > * + * { margin-top: .9rem; }
+.llegan { display: flex; gap: .5rem; }
+.llegan .icono { width: 1.125rem; height: 1.125rem; margin-top: .2rem; color: var(--tinta3); }
 
 .aparte { display: flex; gap: .55rem; padding-top: .8rem; border-top: 1px solid var(--l1); font-size: .8125rem; line-height: 1.5; color: var(--tinta2); }
 .aparte .icono { width: 1rem; height: 1rem; margin-top: .12rem; color: var(--tinta3); }
@@ -541,6 +553,9 @@ main.charla { max-width: 85rem; padding-top: 0; padding-bottom: calc(var(--alto-
 .zonas > * { padding: 1rem; }
 .zonas > * + * { border-top: 1px solid var(--l1); }
 .zonas p { color: var(--tinta2); font-size: .875rem; }
+.con-iconos li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: .15rem .85rem; }
+.con-iconos li > * { grid-column: 2; }
+.con-iconos .icono { grid-column: 1; grid-row: 1 / span 2; color: var(--enlace); }
 .remate, .bajo-titulo { padding: .8rem 1rem; font-size: .8125rem; line-height: 1.5; color: var(--tinta2); }
 .bajo-titulo { border-bottom: 1px solid var(--l1); }
 .remate { display: flex; gap: .55rem; border-top: 1px solid var(--l1); }
@@ -567,9 +582,6 @@ main.charla { max-width: 85rem; padding-top: 0; padding-bottom: calc(var(--alto-
 .sin-instalador p + p { color: var(--tinta2); font-size: .875rem; }
 .portada > .cuerpo > .letra-pequena { max-width: 34rem; font-size: .8125rem; line-height: 1.5; color: var(--tinta2); }
 .hace > h2 { padding: 1.1rem 1rem .1rem; }
-.hace li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: .15rem .85rem; }
-.hace li > * { grid-column: 2; }
-.hace .icono { grid-column: 1; grid-row: 1 / span 2; color: var(--enlace); }
 
 .enfrentados > div { padding: 1.1rem 1rem; }
 .enfrentados > div + div { border-top: 1px solid var(--l2); }
@@ -663,7 +675,7 @@ main.charla { max-width: 85rem; padding-top: 0; padding-bottom: calc(var(--alto-
 .clases { display: grid; }
 .clase { padding: 1rem 1rem 1.15rem; border-top: 2px solid var(--l4); }
 .clase.real { border-top-color: var(--bien); }
-.clase.ensayo { border-top-color: var(--morado); }
+.clase.pruebas { border-top-color: var(--morado); }
 .clase.simulado { border-top-style: dashed; }
 .frases { list-style: none; margin-top: .5rem; font-size: .875rem; line-height: 1.5; color: var(--tinta2); text-wrap: pretty; }
 .frases li + li { margin-top: .55rem; padding-top: .55rem; border-top: 1px solid var(--l1); }
@@ -673,7 +685,7 @@ main.charla { max-width: 85rem; padding-top: 0; padding-bottom: calc(var(--alto-
 .control th, .control td { vertical-align: top; line-height: 1.5; text-wrap: pretty; }
 .control td { color: var(--tinta2); }
 .control td strong { color: var(--tinta); }
-/* En el móvil cada fila es un bloque, con el nombre de la columna delante. Los periodos, solo si es muy estrecho. */
+/* En el móvil cada fila es un bloque, con el nombre de la columna delante. Las semanas, solo si es muy estrecho. */
 @media (max-width: 45.99rem) {
   .control thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .control tr { display: block; padding: .9rem 1rem; border-top: 1px solid var(--l1); }
@@ -683,19 +695,19 @@ main.charla { max-width: 85rem; padding-top: 0; padding-bottom: calc(var(--alto-
   .control td[data-nombre]::before { content: attr(data-nombre); font-weight: 600; color: var(--tinta); }
 }
 @media (min-width: 23.01rem) and (max-width: 45.99rem) {
-  .periodos { font-size: .8125rem; }
-  .periodos th, .periodos td { padding-inline: .5rem; }
-  .periodos tr > :first-child { padding-left: 1rem; }
-  .periodos tr > :last-child { padding-right: 1rem; }
+  .semanas { font-size: .8125rem; }
+  .semanas th, .semanas td { padding-inline: .5rem; }
+  .semanas tr > :first-child { padding-left: 1rem; }
+  .semanas tr > :last-child { padding-right: 1rem; }
 }
 @media (max-width: 23rem) {
-  .periodos thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .periodos tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .1rem .5rem; padding: .8rem 1rem; border-top: 1px solid var(--l1); }
-  .periodos tbody tr:first-child { border-top: 0; }
-  .periodos tbody > tr > * { padding: 0; border: 0; text-align: left; white-space: normal; }
-  .periodos .cifra, .periodos .tenue { font-size: .8125rem; }
-  .periodos th, .periodos td:nth-child(2) { grid-column: 1 / -1; }
-  .periodos [data-nombre]::before { content: attr(data-nombre); }
+  .semanas thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .semanas tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .1rem .5rem; padding: .8rem 1rem; border-top: 1px solid var(--l1); }
+  .semanas tbody tr:first-child { border-top: 0; }
+  .semanas tbody > tr > * { padding: 0; border: 0; text-align: left; white-space: normal; }
+  .semanas .cifra, .semanas .tenue { font-size: .8125rem; }
+  .semanas th, .semanas td:nth-child(2) { grid-column: 1 / -1; }
+  .semanas [data-nombre]::before { content: attr(data-nombre); }
 }
 .aun-no .puntos + h3 { margin-top: 1.4rem; }
 .aun-no h3 + .puntos { margin-top: .8rem; }
@@ -797,12 +809,12 @@ main.charla { max-width: 85rem; padding-top: 0; padding-bottom: calc(var(--alto-
 /* En mesa, una sola línea; en el móvil, dos. Debajo, si hace falta, el aviso y la explicación. */
 .gastar { display: flex; flex-wrap: wrap; align-items: center; margin-top: .6rem; border: 1px solid var(--l2); background: var(--panel); font-size: .8125rem; line-height: 1.45; }
 .gastar .interruptor { flex: 1 1 auto; padding: 0 .85rem; }
-.monedero { flex: 1 1 100%; display: flex; align-items: center; gap: .5rem; padding: .4rem .85rem; border-top: 1px solid var(--l1); }
-.monedero dl { flex: 1; display: flex; gap: 1.25rem; margin-right: .5rem; }
-.monedero dl > div { line-height: 1.25; }
-.monedero dt { color: var(--tinta3); }
-.monedero .boton { min-width: 2.75rem; }
-.monedero dd { font: 500 1.0625rem/1.3 var(--titulo); letter-spacing: -.01em; }
+.mi-cartera { flex: 1 1 100%; display: flex; align-items: center; gap: .5rem; padding: .4rem .85rem; border-top: 1px solid var(--l1); }
+.mi-cartera dl { flex: 1; display: flex; gap: 1.25rem; margin-right: .5rem; }
+.mi-cartera dl > div { line-height: 1.25; }
+.mi-cartera dt { color: var(--tinta3); }
+.mi-cartera .boton { min-width: 2.75rem; }
+.mi-cartera dd { font: 500 1.0625rem/1.3 var(--titulo); letter-spacing: -.01em; }
 .gastar > .nota { flex: 1 1 100%; max-width: none; padding: .5rem .85rem; }
 .explica { flex: 1 1 100%; padding: .6rem .85rem .75rem; border-top: 1px solid var(--l1); color: var(--tinta2); }
 .explica p + p { margin-top: .35rem; }
@@ -816,8 +828,8 @@ main.charla { max-width: 85rem; padding-top: 0; padding-bottom: calc(var(--alto-
 .segmentos input:focus-visible + span { outline: 2px solid var(--acento); outline-offset: 2px; }
 .segmentos input:disabled + span { opacity: .45; }
 @media (min-width: 46rem) {
-  .monedero { flex: none; border-top: 0; }
-  .monedero dl > div { display: flex; align-items: baseline; gap: .4rem; }
+  .mi-cartera { flex: none; border-top: 0; }
+  .mi-cartera dl > div { display: flex; align-items: baseline; gap: .4rem; }
 }
 
 /* --- Cómo funciona y lectura --- */
@@ -996,11 +1008,7 @@ progress::-webkit-progress-value { background: var(--morado); }
 progress::-moz-progress-bar { background: var(--morado); }
 progress:indeterminate::-webkit-progress-bar { background: var(--morado); opacity: .45; animation: late 2.4s infinite ease-in-out; }
 progress:indeterminate::-moz-progress-bar { width: 100%; opacity: .45; animation: late 2.4s infinite ease-in-out; }
-.mando-pasos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: 1.35rem; list-style: none; text-align: left; }
-.mando-pasos progress { margin: 0 0 .5rem; }
-.mando-pasos strong { display: block; font-size: .8125rem; line-height: 1.35; font-weight: 500; color: var(--tinta3); }
-.mando-pasos [aria-current] strong { color: var(--tinta); }
-.mando-pasos small { font-size: .75rem; }
+.mando-cuerpo .tres-pasos { margin-top: 1.35rem; }
 /* Trabajando: la luz sale del ordenador y va de celda en celda, sin prisa */
 [data-fase="trabajando"] .mando-escena path { stroke: var(--acento); opacity: .2; animation: mando-onda 5s infinite ease-in-out; }
 [data-fase="trabajando"] .mando-escena path:nth-child(2) { animation-delay: .45s; }
@@ -1032,8 +1040,6 @@ progress:indeterminate::-moz-progress-bar { width: 100%; opacity: .45; animation
 .marcador.mayor { display: flex; flex-wrap: wrap; gap: 1px; background: var(--l1); }
 .marcador.mayor .dato { flex: 1 1 8rem; border: 0; background: var(--panel); }
 .marcador.mayor dd:not(.sin) { font-size: clamp(1.625rem, 8vw, 2.125rem); line-height: 1.25; letter-spacing: -.03em; }
-.llegan { display: flex; align-items: center; gap: .5rem; font-weight: 500; }
-.llegan .icono { width: 1.125rem; height: 1.125rem; color: var(--tinta3); }
 .mi-direccion .orden { margin-top: .35rem; }
 /* una dirección se lee entera, en las líneas que hagan falta, con su botón al lado */
 .mi-direccion .orden, .recuperar .orden { flex-wrap: nowrap; align-items: center; }
@@ -1069,7 +1075,7 @@ progress:indeterminate::-moz-progress-bar { width: 100%; opacity: .45; animation
   .mando-escena svg { width: 46rem; height: 46rem; stroke-width: 1.5; }
   .mando-cuerpo { grid-column: 1; grid-row: 1; align-self: center; padding: 2.25rem 0 2.25rem 2.5rem; }
   .mando-cuerpo .botones { justify-content: flex-start; }
-  .mando-texto, .mando-cuerpo progress, .mando-pasos, .mando-cuerpo .nota, .mando-cuerpo .tenue { max-width: 36rem; }
+  .mando-texto, .mando-cuerpo progress, .mando-cuerpo .tres-pasos, .mando-cuerpo .nota, .mando-cuerpo .tenue { max-width: 36rem; }
 }
 
 /* --- Recuperar la cartera --- */
@@ -1083,6 +1089,9 @@ progress:indeterminate::-moz-progress-bar { width: 100%; opacity: .45; animation
 .casillas input { width: 100%; padding-left: 2.25rem; font-size: 1rem; }
 .casillas input[aria-invalid] { border-color: var(--mal); background: var(--mal-suave); }
 @media (max-width: 45.99rem) { .recuperar .botones .boton { flex: 1 1 auto; } }
+.recuperar .ficha { max-width: 30rem; }
+.recuperar .huella pre { font-size: 1.5rem; letter-spacing: .08em; }
+.boton:has(input[type="file"]:focus-visible) { outline: 2px solid var(--foco, currentColor); outline-offset: 2px; }
 @media (min-width: 46rem) {
   .casillas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .recuperar > .cuerpo { padding: 1rem 2rem 2rem; }

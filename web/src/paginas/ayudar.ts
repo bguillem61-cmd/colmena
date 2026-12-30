@@ -1,10 +1,13 @@
 // Página «Ayudar»: qué hace el programa, qué cuesta, qué hace falta y la descarga.
 import { h, ponTexto, vaciar } from "../dom.ts";
 import { dibujo3d, icono } from "../iconos.ts";
-import { fecha, fechaIso, tamano, t } from "../idioma.ts";
-import { cabecera, cargando, fuera, orden, panel, sello } from "../piezas.ts";
-import { directorio, modeloDe } from "../red/directorio.ts";
+import { fechaIso, tamano, t } from "../idioma.ts";
+import { modeloDeHoy, modeloNormal, pide } from "../modelo.ts";
+import { leerSituacion, semanaDe } from "../moneda.ts";
+import { cabecera, cargando, fuera, llegaLoDeHoy, orden, panel, seEnvia, sello } from "../piezas.ts";
+import { directorio } from "../red/directorio.ts";
 import { json } from "../red/pedir.ts";
+import type { Modelo } from "../red/tipos.ts";
 
 type Sistema = "windows" | "mac" | "linux";
 
@@ -91,14 +94,6 @@ function bloque(s: Sistema, l: Archivo[], mio: boolean): HTMLElement {
         h("details", null, h("summary", null, a.sha), orden(x.sha256), h("p", null, a.shaPara), orden(ordenSha[s](x.nombre))))))));
 }
 
-const BYTES_HOY = 2_620_370_912; // lo que ocupa el modelo de hoy: vale mientras la red no diga otra cosa
-/** Las cuentas del programa antes de bajar la IA (interno/app/trabajo.go e interno/motor/equipo.go), en gigas enteros. */
-const pide = (bytes: number) => ({
-  baja: junto(tamano(bytes)),
-  libres: Math.ceil((bytes + 2 ** 30) / 1e9),
-  memoria: [8, 16, 32].find((g) => g * 1e9 >= bytes + 1.9e9) ?? 64,
-});
-
 export function paginaAyudar(raiz: HTMLElement): () => void {
   const a = t.ayudar;
   const iconos = ["casa", "ayudar", "bien"];
@@ -107,19 +102,20 @@ export function paginaAyudar(raiz: HTMLElement): () => void {
   const internet = h("p");
   const sitio = h("p");
   const equipo = h("li");
-  const fin = h("p", null, a.recibesSinFecha);
+  const enviar = h("p", null, t.cargando);
+  const espera = h("p", null, t.cargando);
   /** Una mitad de «lo que cuesta y lo que recibes»: la cifra que manda y sus razones. */
   const mitad = (titulo: string, [cifra, nota]: string[], l: (string | Node)[][]) =>
     h("div", null, h("h2", null, titulo), h("p", { clase: "cifra-grande" }, h("strong", null, cifra), " ", nota),
       h("dl", null, l.map(([n, x]) => h("div", null, h("dt", null, n), h("dd", null, x)))));
   const asunto = (ic: string, titulo: string, ...x: Node[]) => h("div", null, h("h3", null, icono(ic), titulo), h("div", null, x));
-  const medidas = (bytes: number) => {
-    const p = pide(bytes);
-    ponTexto(internet, a.internet(p.baja));
+  const medidas = (x: Modelo) => {
+    const p = pide(x);
+    ponTexto(internet, a.internet(junto(p.baja)));
     ponTexto(sitio, a.sitio(p.libres));
     ponTexto(equipo, a.equipo(p.memoria, p.libres));
   };
-  medidas(BYTES_HOY);
+  medidas(modeloNormal());
   const [luz, ...resto] = a.cuesta;
   raiz.append(
     h("section", { clase: "panel esq portada" },
@@ -127,10 +123,10 @@ export function paginaAyudar(raiz: HTMLElement): () => void {
         dibujo3d("ordenador"), h("p", null, sello(Object.values(a.sistemas).join(" · "))), cabecera(a.titulo, a.entrada), caja,
         h("p", { clase: "letra-pequena" }, a.primera, " ", h("strong", null, a.protecciones))),
       h("div", { clase: "hace" }, h("h2", null, a.haceTitulo),
-        h("ul", { clase: "zonas" }, a.hace.map(([titulo, texto], i) => h("li", null, icono(iconos[i]!), h("h3", null, titulo), h("p", null, texto)))))),
+        h("ul", { clase: "zonas con-iconos" }, a.hace.map(([titulo, texto], i) => h("li", null, icono(iconos[i]!), h("h3", null, titulo), h("p", null, texto)))))),
     h("section", { clase: "panel enfrentados" },
       mitad(a.cuestaTitulo, a.cuestaCifra, [luz!, [a.internetTitulo, internet], [a.sitioTitulo, sitio], ...resto]),
-      mitad(a.recibesTitulo, a.recibesCifra, [...a.recibes, [a.finTitulo, fin]])),
+      mitad(a.recibesTitulo, a.recibesCifra, [...a.recibes, [a.enviarTitulo, enviar], [a.esperaTitulo, espera]])),
     h("section", { clase: "panel" }, h("h2", null, a.antesTitulo),
       h("div", { clase: "asuntos" },
         asunto("reloj", a.paraTitulo, h("p", null, a.para)),
@@ -141,11 +137,12 @@ export function paginaAyudar(raiz: HTMLElement): () => void {
     descargar,
   );
 
-  void directorio().then(async (d) => {
-    const f = d?.red.contratos.fin;
-    if (f) ponTexto(fin, a.recibesFin(fecha(f * 1000)));
-    const m = d && (await modeloDe(d.red.manifiesto, d.puertas));
-    if (m?.bytes) medidas(m.bytes);
+  void directorio().then((d) => {
+    void modeloDeHoy(d).then((m) => m?.bytes && medidas(m));
+    const red = d?.red.contratos.moneda ? d.red : null;
+    const { cuenta, alPrincipio } = t.moneda.pagos;
+    ponTexto(espera, `${llegaLoDeHoy(red, red ? semanaDe(red) : 0)} ${cuenta} ${alPrincipio}`);
+    void leerSituacion(red).then((s) => ponTexto(enviar, seEnvia(red, s)));
   });
 
   const aviso = (titulo: string, texto: string) => vaciar(caja, h("div", { clase: "sin-instalador" }, icono("reloj"), h("div", null, h("p", null, h("strong", null, titulo)), h("p", null, texto))));

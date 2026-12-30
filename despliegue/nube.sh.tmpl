@@ -22,6 +22,8 @@ cat > /opt/red/lanzar.sh <<'J'
 #!/bin/bash
 # Con red.json entra en la red; sin él, espera y enseña sus direcciones.
 D=/var/lib/red
+# Con poca memoria, Go recoge antes lo que ya no usa. Se deja sitio al sistema; si el modelo vive aquí, sobra de otra forma.
+export GOMEMLIMIT="$(awk '/MemTotal/{m=int($2/1024); print (m<3000 ? m-350 : 1400)}' /proc/meminfo)MiB"
 M=(--id "$(cat /etc/red/id)" --codigo /etc/red/codigo --codigo-copia "$(cat /etc/red/codigo-copia)")
 if [ -s $D/red.json ]; then
   mapfile -t A < <(cat $D/args 2>/dev/null || true)

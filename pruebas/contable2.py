@@ -3,8 +3,8 @@
 
 Descarga de un puesto todos los objetos de una época, comprueba cada firma y rehace las cuentas
 siguiendo spec/PROTOCOLO.md. Si su resultado no coincide con el del programa principal, uno de los dos
-está mal. No comparte código con él. De las épocas ya pagadas, el puesto tiene que enseñar justo el resumen que se
-firmó en la cadena: de ahí sale también quién podía repasar.
+está mal. No comparte código con él. De las épocas ya pagadas, el puesto tiene que enseñar justo el resumen que da la
+raíz de la cadena: de ahí salen quién podía repasar, lo ya gastado y el divisor de la siguiente.
 
   contable2.py --red red.json --puesto http://127.0.0.1:8101/a1 --epoca 3
 """
@@ -203,15 +203,25 @@ def desmiente(arb, d):
     return {arb["veredicto"], d["veredicto"]} == {"bien", "mal"} or sum(abs(x - y) for x, y in zip(a["lp"], b["lp"])) > 15 * b["n"] + 255
 
 
+def decide(dicen):
+    """Qué resulta de lo que dicen los árbitros, {quién: 1 o -1}. Manda lo que digan seis puestos, que van por su número; si no, la
+    mayoría de los de red.json, que van por su dirección. En un empate, nadie: 0."""
+    for x in (1, -1):
+        if sum(v == x for q, v in dicen.items() if type(q) is int) >= 6:
+            return x
+    t = sum(v for q, v in dicen.items() if type(q) is str)
+    return (t > 0) - (t < 0)
+
+
 def balance(arbitrajes):
-    """Árbitros que dicen «bien» menos los que dicen «mal». El que dice las dos cosas de un recibo dice «mal»."""
+    """Lo que resulta de los que dicen «bien» y los que dicen «mal». El que dice las dos cosas de un recibo dice «mal»."""
     v = {}
     for q, d in arbitrajes:
         if d["veredicto"] == "mal":
             v[q] = -1
         elif d["veredicto"] == "bien":
             v.setdefault(q, 1)
-    return sum(v.values())
+    return decide(v)
 
 
 def estado(P, arb, arb_q, dicen):
@@ -224,8 +234,8 @@ def estado(P, arb, arb_q, dicen):
         return "avalado"
     if dicen.count("bien") > dicen.count("mal"):
         return "confirmado"
-    # Un «mal» o un «duda» lo deja en duda, lo diga un voluntario o un árbitro.
-    return "en duda" if dicen or any(d["veredicto"] != "bien" for _, d in arb) else "sin comprobar"
+    # Un «mal» o un «duda» lo deja en duda, lo diga un voluntario, un árbitro o seis puestos.
+    return "en duda" if dicen or decide({q: 1 for q, d in arb if d["veredicto"] != "bien"}) > 0 else "sin comprobar"
 
 
 def los_que_cobran(recibos, senalado):
@@ -286,6 +296,46 @@ def raiz(hojas):
     return "0x" + t[0].hex()
 
 
+def huella(texto):
+    """sha256 de un resumen entero. De los antiguos puede quedar solo la cola: se sigue la cuenta desde donde dice su primera línea."""
+    if not texto.startswith("rv1/cola "):
+        return hashlib.sha256(texto.encode()).digest()
+    cab, resto = texto.split("\n", 1)
+    x = dict(y.split("=") for y in cab.split()[1:])
+    return sha256_desde(bytes.fromhex(x["estado"]), int(x["antes"]), resto.encode())
+
+
+def sha256_desde(estado, antes, b):
+    """Termina un sha256 del que ya se han comido «antes» bytes (múltiplo de 64). Escrito a partir de la norma."""
+    total = antes + len(b)
+    b += b"\x80" + bytes(-(total + 9) % 64) + (8 * total).to_bytes(8, "big")
+    m, giro = 2**32 - 1, lambda x, n: x >> n | x << 32 - n & 2**32 - 1
+    ks = [int(p ** (1 / 3) % 1 * 2**32) for p in range(2, 312) if all(p % q for q in range(2, p))]
+    h = [int.from_bytes(estado[i:i + 4], "big") for i in range(0, 32, 4)]
+    for p in range(0, len(b), 64):
+        w = [int.from_bytes(b[p + i:p + i + 4], "big") for i in range(0, 64, 4)]
+        for i in range(16, 64):
+            x, y = w[i - 15], w[i - 2]
+            w.append(w[i - 16] + (giro(x, 7) ^ giro(x, 18) ^ x >> 3) + w[i - 7] + (giro(y, 17) ^ giro(y, 19) ^ y >> 10) & m)
+        A, B, C, D, E, F, G, H = h
+        for i in range(64):
+            t = H + (giro(E, 6) ^ giro(E, 11) ^ giro(E, 25)) + (E & F ^ ~E & G) + ks[i] + w[i]
+            u = (giro(A, 2) ^ giro(A, 13) ^ giro(A, 22)) + (A & B ^ A & C ^ B & C)
+            A, B, C, D, E, F, G, H = t + u & m, A, B, C, D + t & m, E, F, G
+        h = [x + y & m for x, y in zip(h, (A, B, C, D, E, F, G, H))]
+    return b"".join(x.to_bytes(4, "big") for x in h)
+
+
+assert sha256_desde(bytes.fromhex("6a09e667bb67ae853c6ef372a54ff53a510e527f9b05688c1f83d9ab5be0cd19"), 0, b"abc" * 40) == hashlib.sha256(b"abc" * 40).digest()
+
+
+def raiz_de(texto):
+    """Raíz de los pagos de un resumen. Una hoja más, el sello, la ata al texto entero: no paga nada y su dirección no es de nadie."""
+    l = [x.split() for x in texto.splitlines()]
+    e, sello = int(l[0][1][2:]), res(b"rv1/sello", huella(texto))[12:]
+    return raiz([hoja(e, x[1], int(x[3]), int(x[4])) for x in l if x[0] == "p"] + [hoja(e, "0x" + sello.hex(), 0, 0)])
+
+
 def reparto(total, pesos):
     """Parte entera para cada uno y lo que sobra de uno en uno, por orden de dirección."""
     s = sum(pesos.values())
@@ -302,7 +352,7 @@ assert keccak(b"abc").hex() == "4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036
 # ---------- cadena, solo lectura ----------
 class Cadena:
     def __init__(s, red):
-        s.urls, s.c, s.sellos = red["rpc"], red["contratos"], None
+        s.urls, s.c = red["rpc"], red["contratos"]
 
     def leer(s, donde, firma, *args):
         return int(s.crudo(donde, firma, *args), 16)
@@ -319,15 +369,10 @@ class Cadena:
             r += [(w[p + 1 + 3 * k], w[p + 2 + 3 * k], "0x%040x" % w[p + 3 + 3 * k]) for k in range(w[p])]
         return r
 
-    def sello(s, e):
-        """sha256 del resumen con el que se pagó una época, o None. El contrato no lo guarda: queda en sus avisos «Publicado»."""
-        if s.sellos is None:
-            pub, fin = ("0x" + keccak(x).hex() for x in (b"Publicado(bytes32,uint32,(uint32,uint256,uint256,bytes32,bytes32,bool),uint40)", b"Finalizado(bytes32,uint32)"))
-            l = s.pedir("eth_getLogs", {"address": s.c["liquidador"], "fromBlock": "0x0", "toBlock": "latest", "topics": [[pub, fin]]})
-            datos = {x["topics"][1]: x["data"][2 + 4 * 64:2 + 5 * 64] for x in l if x["topics"][0] == pub}
-            # Tras un veto hay varios informes publicados de la misma época, y solo uno se paga.
-            s.sellos = {int(x["topics"][2], 16): datos.get(x["topics"][1]) for x in l if x["topics"][0] == fin}
-        return s.sellos.get(e)
+    def raiz(s, e):
+        """Raíz con la que se pagó una época, o None si no se pagó."""
+        r = s.crudo("caja", "epocas(uint32)", e)[:66]
+        return r if int(r, 16) else None
 
     def crudo(s, donde, firma, *args):
         d = "0x" + keccak(firma.encode())[:4].hex() + "".join((dir_(a).rjust(32, b"\0") if isinstance(a, str) else a.to_bytes(32, "big")).hex() for a in args)
@@ -378,7 +423,9 @@ class Cuentas:
                     except (ValueError, KeyError, TypeError):
                         continue  # uno que no vale ni cuenta ni estorba
                     n = s.silla(p, ms // 1000)  # un voto por puesto, no por cuenta
-                    if n is not None and max(1, antes) <= ms <= limite:
+                    if tipo == "arbitraje" and c.get("puesto") and s.silla(q, ms // 1000) != c["puesto"] - 1:
+                        continue  # a esa hora quien firma no ocupaba el puesto por el que habla
+                    if n is not None and max(1, antes) <= ms and (ms <= limite or tipo == "arbitraje" and s.otra_vez(c, ms)):
                         hay[n] = min(ms, hay.get(n, ms))
                 if len(hay) < 6:
                     raise ValueError("tiene %d acuses a tiempo" % len(hay))
@@ -395,6 +442,13 @@ class Cuentas:
         for i, l in por.items():
             for k, (t, q) in enumerate(l):
                 s.sillas.setdefault(q, []).append((i, t, l[k + 1][0] if k + 1 < len(l) else float("inf")))
+
+    def otra_vez(s, c, ms):
+        """¿Se puede arbitrar otra vez a esa hora, fuera de plazo? Los 10 DIA que siguen a un cambio de manos: desde que se sentó el sexto de
+        los titulares de esa hora que llegaron después de empezar la época."""
+        ini = s.gen + s.epoca(c["turno"]) * 7 * s.dia
+        t = sorted(d for l in s.sillas.values() for _, d, h in l if ini < d <= ms // 1000 < h)
+        return len(t) >= 6 and ms <= (t[5] + 10 * s.dia) * 1000
 
     def silla(s, quien, seg):
         """Puesto que ocupaba una cuenta en un segundo, o None."""
@@ -442,7 +496,7 @@ class Cuentas:
         s.recibos[i] = (q, {"turno": c["turno"], "campana": c["campana"], "manifiesto": c["manifiesto"], "tareas": tareas})
 
     def _dictamen(s, i, q, c):
-        if q in s.arbitros:  # ya tiene su voz como árbitro
+        if q in s.arbitros or "puesto" in c:  # ya tiene su voz como árbitro
             raise ValueError("un árbitro no repasa como voluntario")
         s.dict.setdefault(c["recibo"], []).append((i, q, s.medido(c)))
 
@@ -453,8 +507,11 @@ class Cuentas:
         s.vales[i] = (q, c)
 
     def _arbitraje(s, i, q, c):
-        if q in s.arbitros:
-            s.arb.setdefault(c["recibo"], []).append((i, q, s.medido(c)))
+        p = c.get("puesto")
+        if p is not None and not (type(p) is int and 1 <= p <= 9):
+            raise ValueError("puesto que no existe")
+        if p or q in s.arbitros:  # quien ocupa un puesto habla por él; de si lo ocupaba ya han decidido los acuses
+            s.arb.setdefault(c["recibo"], []).append((i, p or q, s.medido(c)))
 
     def medido(s, c):
         """Un repaso con sus números revisados y las probabilidades ya en bytes: una por ficha."""
@@ -540,7 +597,7 @@ class Cuentas:
             suyos = [(k, d) for k, q, d in s.dict.get(i, []) if q == nodo and (d["j"], d["a"]) == toca and sirve(d)]
             if suyos:  # de un mismo autor cuenta uno, el de menor identificador
                 k, d = min(suyos, key=lambda x: x[0])
-                repasos.append((k, nodo, cu, d["veredicto"], inten[toca][2], 2 * sum(desmiente(a, d) for _, a in arb_q) > len(arb_q)))
+                repasos.append((k, nodo, cu, d["veredicto"], inten[toca][2], decide({q: 1 if desmiente(a, d) else -1 for q, a in arb_q}) > 0))
         return P, arb, arb_q, repasos
 
     def de_la_epoca(s, e, historia):
@@ -583,19 +640,20 @@ class Cuentas:
         """Cuentas con vales en la época. La propuesta dice lo que cada una había recargado."""
         return sorted({q for q, c in s.vales.values() if s.epoca(c["turno"]) == e})
 
-    def usos(s, e, cargado, gastado):
+    def usos(s, e, cargado, gastado, abierta):
         """Lo gastado en preguntas: (total, lo de cada cuenta, parte destruida, pagos a quien contestó).
 
-        cargado: lo recargado por cada cuenta según la propuesta. gastado: lo que ya usó en épocas pagadas."""
-        ensayo, vistas, gana = s.red["contratos"].get("fin", 0) != 0, set(), {}
+        cargado: lo recargado por cada cuenta según la propuesta. gastado: lo que ya usó en épocas pagadas.
+        abierta: si la moneda ya estaba abierta al terminar la época. Si no, se destruye todo y no cobra nadie."""
+        vistas, gana = set(), {}
         gasta = {q: 0 for q in s.pagan(e)}
         queda = {q: max(0, cargado.get(q, 0) - gastado.get(q, 0)) for q in gasta}
         for i in sorted(s.vales):
             q, c = s.vales[i]
             if s.epoca(c["turno"]) != e or (q, c["pregunta"]) in vistas:
                 continue
-            al = None if ensayo else s.alta(c["nodo"], c["turno"])
-            if not ensayo and al is None:
+            al = s.alta(c["nodo"], c["turno"]) if abierta else None
+            if abierta and al is None:
                 continue
             vistas.add((q, c["pregunta"]))
             x = min(c["fichas"] * 10**18 // 2000, queda[q] - gasta[q])
@@ -603,13 +661,14 @@ class Cuentas:
             if al:
                 gana[al["cuenta"]] = gana.get(al["cuenta"], 0) + x
         total = sum(gasta.values())
-        quema = total if ensayo else total * 30 // 100
+        quema = total * 30 // 100 if abierta else total
         gana = {c: v for c, v in gana.items() if v}
         return total, gasta, quema, reparto(total - quema, gana) if gana and total > quema else {}
 
-    def informe(s, e, presupuesto, u_antes, cargado=None, gastado=None, historia=None):
-        """historia: {"ref": época de referencia o None, "puntos": {cuenta: puntos pagados en ella}}."""
+    def informe(s, e, presupuesto, u_antes, cargado=None, gastado=None, historia=None, abierta=False):
+        """historia: {"ref": época de referencia o None, "puntos": {cuenta: puntos pagados en ella}, "perdida": nadie enseña sus cuentas}."""
         historia = historia or {"ref": None, "puntos": {}}
+        ref = "-" if historia["ref"] is None else f"{'-' * historia.get('perdida', False)}{historia['ref']}"
         vale, rep = s.de_la_epoca(e, {c.lower(): p for c, p in historia["puntos"].items()})
         puntos = {}
         for x in list(vale.values()) + list(rep.values()):
@@ -618,24 +677,22 @@ class Cuentas:
         U = sum(puntos.values())
         D = max(U, u_antes, s.red["perfil"]["meta_fichas"], 1)
         u = presupuesto * U // D
-        if len(puntos) < max(1, s.red["perfil"]["min_nodos_pago"]):
-            u = 0
-        uso, gasta, pagado, nuevas = 0, {}, {}, {}
-        if u:
+        uso, gasta, pagado, nuevas, quema = 0, {}, {}, {}, 0
+        if u and len(puntos) >= max(1, s.red["perfil"]["min_nodos_pago"]):
             nuevas = reparto(17 * u, puntos)
-            uso, gasta, _, pagado = s.usos(e, cargado or {}, gastado or {})
+            uso, gasta, quema, pagado = s.usos(e, cargado or {}, gastado or {}, abierta)
+        elif presupuesto:  # no cobra nadie, pero la época se cierra igual
+            u, nuevas = 1, {s.red["contratos"]["fondo"].lower(): 17}
+        else:
+            u = 0
         cobran = sorted(c for c in {*nuevas, *pagado} if nuevas.get(c) or pagado.get(c))
-        lin = [f"rv1/resumen e={e} red={s.liq} u={u} uso={uso} meta={D} ref={'-' if historia['ref'] is None else historia['ref']}"]
+        lin = [f"rv1/resumen e={e} red={s.liq} u={u} uso={uso} meta={D} ref={ref}"]
         lin += [f"r {i} {n} {c} {t} {p}" for i, (n, c, t, p) in sorted(vale.items())]
         lin += [f"d {i} {n} {c} {t} {p}" for i, (n, c, t, p) in sorted(rep.items())]
         lin += [f"c {c} {(cargado or {}).get(c, 0)} {v}" for c, v in sorted(gasta.items())]
         lin += [f"p {c} {puntos.get(c, 0)} {nuevas.get(c, 0)} {pagado.get(c, 0)}" for c in cobran]
         txt = "\n".join(lin) + "\n"
-        datos = hashlib.sha256(txt.encode()).digest()
-        # Una hoja más, el sello, ata la raíz al texto entero. No paga nada y su dirección no es de nadie.
-        sello = "0x" + hashlib.sha256(b"rv1/sello" + datos).digest()[12:].hex()
-        return {"u": u, "uso": uso, "raiz": raiz([hoja(e, c, nuevas.get(c, 0), pagado.get(c, 0)) for c in cobran] + [hoja(e, sello, 0, 0)]) if cobran else "0x" + "0" * 64,
-                "datos": datos.hex(), "texto": txt, "U": U, "gasta": gasta}
+        return {"u": u, "uso": uso, "quema": quema, "raiz": raiz_de(txt) if cobran else "0x" + "0" * 64, "texto": txt, "U": U, "gasta": gasta}
 
 
 def contar(n):
@@ -644,49 +701,56 @@ def contar(n):
            f"sin comprobar {n['sin comprobar']} ({n['sin cobrar']} se quedan sin cobrar); nodos señalados por el árbitro: {n['señalados']}"
 
 
-def declarado(texto):
-    """Lo recargado por cada cuenta que paga, según las líneas «c» de unas cuentas publicadas."""
-    return {x[1]: int(x[2]) for x in (y.split() for y in texto.splitlines()) if x[0] == "c"}
+def columna(texto, letra, n):
+    """De las líneas «c» o «p» de un resumen, el número de esa columna para cada cuenta."""
+    return {x[1]: int(x[n]) for x in (y.split() for y in texto.splitlines()) if x[0] == letra}
 
 
 def resumen_pagado(cad, base, e):
-    """Resumen de una época ya pagada, según un puesto. Solo sirve si es el mismo que se firmó en la cadena."""
-    b, sello = bajar(f"{base}/v1/epocas/{e}/resumen"), cad.sello(e)
-    if not sello:
-        sys.exit(f"ningún acceso a la cadena enseña con qué cuentas se pagó la época {e}")
-    if hashlib.sha256(b).hexdigest() != sello:
+    """Resumen de una época ya pagada, o al menos su cola, según un puesto. None si no se pagó o si no lo tiene nadie. Solo sirve
+    si da la raíz que está en la cadena."""
+    r = cad.raiz(e)
+    if not r:
+        return None
+    try:
+        t = bajar(f"{base}/v1/epocas/{e}/resumen").decode()
+    except urllib.error.HTTPError as x:
+        if x.code != 404:
+            raise
+        print(f"aviso: el puesto no tiene las cuentas de la época {e}")
+        return None
+    if raiz_de(t) != r:
         sys.exit(f"NO COINCIDE: lo que enseña el puesto de la época {e} no es lo que se pagó")
-    return b.decode()
+    return t
 
 
 def historia_para(cad, base, e):
-    """Quién puede repasar en la época e: los puntos de la última pagada con número e - 7 o menor."""
+    """Quién puede repasar en la época e: los puntos de la última que pagó a alguien, de número e - 7 o menor. En las que se
+    cerraron con un informe mínimo solo sale el Fondo, sin puntos."""
     for k in range(e - 7, -1, -1):
-        if cad.leer("caja", "epocas(uint32)", k):
-            return {"ref": k, "puntos": {x[1]: int(x[2]) for x in (y.split() for y in resumen_pagado(cad, base, k).splitlines()) if x[0] == "p"}}
+        t = resumen_pagado(cad, base, k)
+        if not t and cad.raiz(k):
+            return {"ref": k, "puntos": {}, "perdida": True}
+        p = columna(t or "", "p", 2)
+        if any(p.values()):
+            return {"ref": k, "puntos": p}
     return {"ref": None, "puntos": {}}
 
 
-def bajar_objetos(base, e, tipos=None):
-    """Objetos finales de una época con sus acuses. Con tipos, solo esos."""
+def bajar_objetos(base, e):
+    """Objetos finales de una época con sus acuses."""
     r = []
     for i in pedir(f"{base}/v1/finales?epoca={e}")["ids"]:
         f = pedir(f"{base}/v1/finales/{i}")
-        if not tipos or f["t"] in tipos:
-            r.append((f["t"], pedir(f"{base}/v1/objetos/{i}"), f["acuses"]))
+        r.append((f["t"], pedir(f"{base}/v1/objetos/{i}"), f["acuses"]))
     return r
 
 
-def gastado_antes(cad, base, e, hacer):
-    """Lo que gastó cada cuenta en las épocas pagadas anteriores, rehecho con sus vales."""
+def gastado_antes(cad, base, e):
+    """Lo que gastó cada cuenta en las épocas pagadas anteriores, según sus resúmenes."""
     suma = {}
     for k in range(e):
-        if not cad.leer("caja", "epocas(uint32)", k):
-            continue  # pasó sin informe: no se cobró nada
-        dice = declarado(resumen_pagado(cad, base, k))
-        if not dice:
-            continue
-        for c, v in hacer(bajar_objetos(base, k, ("nodo", "vale"))).usos(k, dice, suma)[1].items():
+        for c, v in columna(resumen_pagado(cad, base, k) or "", "c", 3).items():
             suma[c] = suma.get(c, 0) + v
     return suma
 
@@ -697,7 +761,6 @@ def main():
     p.add_argument("--puesto", required=True)
     p.add_argument("--epoca", type=int, required=True)
     p.add_argument("--guardar")
-    p.add_argument("--antes", default="0", help="puntos de la época anterior, si los hubo")
     p.add_argument("--puerta", default="", help="de dónde bajar el modelo y los ejercicios, si no es la primera de red.json")
     a = p.parse_args()
     with open(a.red, encoding="utf-8") as f:
@@ -714,13 +777,8 @@ def main():
     banco = [json.loads(x)["id"] for x in fijado(camp["banco"]).splitlines() if x.strip()]
     azar = Azar(red["azar"], None)
     cad = Cadena(red)
-    cambios = cad.cambios()
-    hacer = lambda objs: Cuentas(red, man, camp, banco, azar, objs, cambios)
-    cu = hacer(bajar_objetos(base, a.epoca))
-    if cad.leer("caja", "epocas(uint32)", a.epoca):
-        texto = resumen_pagado(cad, base, a.epoca)
-    else:
-        texto = bajar(f"{base}/v1/epocas/{a.epoca}/resumen").decode()
+    cu = Cuentas(red, man, camp, banco, azar, bajar_objetos(base, a.epoca), cad.cambios())
+    texto = resumen_pagado(cad, base, a.epoca) or bajar(f"{base}/v1/epocas/{a.epoca}/resumen").decode()
     # Presupuesto y meta dependen de cuándo se propuso: se leen de la primera línea y se comprueban aparte.
     cab = dict(x.split("=") for x in texto.split("\n")[0].split()[1:])
     if cad.leer("moneda", "proximaEpoca()") > a.epoca:  # ya pagada: se rehace con lo creado hasta entonces
@@ -728,27 +786,32 @@ def main():
     else:
         pres = cad.leer("moneda", "presupuesto(uint256)", a.epoca)
     # Lo recargado también cambia: vale el número de la propuesta si la cadena no dice que es imposible.
-    cargado, gastado = declarado(texto), {}
-    if cu.pagan(a.epoca):
-        gastado = gastado_antes(cad, base, a.epoca, hacer)
-        if sorted(cargado) != cu.pagan(a.epoca) and cab.get("u") != "0":
-            sys.exit("NO COINCIDE: las cuentas publicadas no nombran a todas las que pagan")
+    cargado, gastado = columna(texto, "c", 2), {}
+    if cargado:
+        gastado = gastado_antes(cad, base, a.epoca)
         for c, v in cargado.items():
             if v > cad.leer("moneda", "cargado(address)", c):
                 sys.exit(f"NO COINCIDE: {c} no ha recargado {v}")
-    r = cu.informe(a.epoca, pres, int(a.antes), cargado, gastado, historia_para(cad, base, a.epoca))
+    antes = sum(columna(resumen_pagado(cad, base, a.epoca - 1) or "", "p", 2).values()) if a.epoca else 0
+    abierta = cad.leer("moneda", "abiertaEn(uint256)", red["contratos"]["genesis"] + (a.epoca + 1) * 7 * red["perfil"]["dia"]) == 1
+    historia = historia_para(cad, base, a.epoca)
+    if cab.get("ref") == f"-{historia['ref']}":  # se cerró sin ellas, aunque después hayan aparecido
+        print(f"aviso: esta época se cerró sin las cuentas de la {historia['ref']}: solo cuenta lo que dijeron los árbitros")
+        historia = {"ref": historia["ref"], "puntos": {}, "perdida": True}
+    r = cu.informe(a.epoca, pres, antes, cargado, gastado, historia, abierta)
+    if r["quema"] != cad.leer("caja", "quemaDe(uint32,uint256)", a.epoca, r["uso"]):
+        sys.exit("NO COINCIDE: la Caja no destruiría lo mismo de lo gastado")
     for x in cu.avisos:
         print("aviso:", x)
     if r["gasta"]:
-        print("gastado en preguntas", r["uso"], "por", len(r["gasta"]), "cuentas")
+        print("gastado en preguntas", r["uso"], "por", len(r["gasta"]), "cuentas; se destruye", r["quema"])
     print("recibos:", contar(cu.cuantos))
     print("puntos", r and r["U"], "u propio", r and r["u"], "u del puesto", cab.get("u"))
     if a.guardar and r:
         open(a.guardar, "w").write(r["texto"])
-    pagada = cad.crudo("caja", "epocas(uint32)", a.epoca)[:66]
-    if int(pagada, 16) and r["raiz"] != pagada:
+    if cad.raiz(a.epoca) not in (None, r["raiz"]):
         sys.exit("NO COINCIDE con la raíz que está en la cadena")
-    sys.exit(0 if r and r["texto"] == texto else "NO COINCIDE con el puesto")
+    sys.exit(0 if r and (raiz_de(r["texto"]) == raiz_de(texto) if texto.startswith("rv1/cola ") else r["texto"] == texto) else "NO COINCIDE con el puesto")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """Se lleva los resultados de una mesa y comprueba que han llegado enteros. Solo biblioteca estándar: sirve en cualquier ordenador.
 También le sube el código y los datos a una máquina nueva que los está esperando.
 
-    python -m enjambre.recoger --mesa http://IP:PUERTO --salida resultados/a1 [--sin respuestas]        leer es libre; no hace falta la invitación
+    python -m enjambre.recoger --mesa http://IP:PUERTO --salida resultados/a1 [--sin banco.jsonl]       leer es libre; no hace falta la invitación
     ENJAMBRE_INVITACION=… python -m enjambre.recoger --mesa http://IP:PUERTO --subir enjambre.tgz --subir datos.tgz
     ENJAMBRE_INVITACION=… python -m enjambre.recoger --mesa http://IP:PUERTO --salida resultados/a1 --acabar     y la máquina se borra
 """
@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import json
 import os
+import tarfile
 import time
 import urllib.error
 import urllib.parse
@@ -67,14 +68,29 @@ def subir(mesa: str, fichero, invitacion: str, espera=600) -> str:
             time.sleep(3)
 
 
-def recoger(mesa: str, salida, invitacion="", sin=(), acabar=False) -> dict:
+def empaquetar(salida: Path, redes) -> list[str]:
+    """Cada método cerrado, en un .tgz con su nombre, para que otra máquina lo baje y lo examine (examinar.py). De una carrera, su última copia."""
+    cerrados = {}
+    for f in sorted(salida.rglob("metodo.json")):
+        copia = f.parent.parent.name == "copias"
+        cerrados[(f.parents[2] if copia else f.parent).name] = f.parent
+    Path(redes).mkdir(parents=True, exist_ok=True)
+    for n, d in cerrados.items():
+        with tarfile.open(Path(redes) / f"{n}.tgz", "w:gz", compresslevel=1) as t:
+            for x in json.loads((d / "metodo.json").read_text(encoding="utf-8"))["ficheros"]:
+                t.add(d / x, x)
+            t.add(d / "metodo.json", "metodo.json")
+    return sorted(cerrados)
+
+
+def recoger(mesa: str, salida, invitacion="", sin=(), acabar=False, redes=None) -> dict:
     salida, r = Path(salida).resolve(), {"ficheros": 0, "bytes": 0, "ya_estaban": 0}
     lista = json.loads(pedir(mesa, "/ficheros", invitacion))
     for x in lista["ficheros"]:
         d = (salida / x["ruta"]).resolve()
         if not d.is_relative_to(salida):
             raise SystemExit(f"ruta no permitida: {x['ruta']}")
-        if x["ruta"].split("/")[0] in sin:
+        if set(x["ruta"].split("/")) & set(sin):
             continue
         if d.exists() and hashlib.sha256(d.read_bytes()).hexdigest() == x["sha256"]:
             r["ya_estaban"] += 1
@@ -83,6 +99,8 @@ def recoger(mesa: str, salida, invitacion="", sin=(), acabar=False) -> dict:
             raise SystemExit(f"{x['ruta']}: no ha llegado bien ({h})")
         r["ficheros"], r["bytes"] = r["ficheros"] + 1, r["bytes"] + x["bytes"]
     (salida / "recogido.json").write_text(json.dumps(lista, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if redes:
+        r["redes"] = empaquetar(salida, redes)
     if acabar:
         pedir(mesa, "/recogido", invitacion)  # la máquina que los guardaba ya se puede borrar
     return r | {k: lista[k] for k in ("fin", "paso", "huella") if k in lista}
@@ -93,7 +111,8 @@ def main() -> None:
     p.add_argument("--mesa", required=True)
     p.add_argument("--salida", help="carpeta donde se dejan")
     p.add_argument("--subir", action="append", default=[], metavar="FICHERO")
-    p.add_argument("--sin", default="", help="carpetas que no hacen falta, separadas por comas")
+    p.add_argument("--sin", default="", help="carpetas o ficheros que no hacen falta, separados por comas: por ejemplo, banco.jsonl,respuestas")
+    p.add_argument("--redes", metavar="CARPETA", help="además, deja ahí un NOMBRE.tgz con cada método cerrado, para la máquina que examina")
     p.add_argument("--acabar", action="store_true", help="con todo recogido y comprobado, decir a esa máquina que ya se puede borrar")
     a = p.parse_args()
     invitacion = os.environ.get("ENJAMBRE_INVITACION") or ""
@@ -102,7 +121,7 @@ def main() -> None:
     for f in a.subir:
         print("subido", f, subir(a.mesa, f, invitacion), flush=True)
     if a.salida:
-        print(json.dumps(recoger(a.mesa, a.salida, invitacion, set(a.sin.split(",")), a.acabar), ensure_ascii=False))
+        print(json.dumps(recoger(a.mesa, a.salida, invitacion, set(filter(None, a.sin.split(","))), a.acabar, a.redes), ensure_ascii=False))
 
 
 if __name__ == "__main__":

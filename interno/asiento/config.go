@@ -49,8 +49,13 @@ type Config struct {
 	// servicio. Si es nil se usa Cadena.Presente.
 	Presente func(ctx context.Context) (string, error)
 
-	Motor        motor.Motor       // opcional: con él, este puesto hace de árbitro
-	ClaveArbitro *ecdsa.PrivateKey // debe estar en red.arbitros; si es nil, la de la silla
+	Motor        motor.Motor       // opcional: con él, arbitra
+	ClaveArbitro *ecdsa.PrivateKey // la de un árbitro de red.json; nil = solo como quien ocupa un puesto, si callan los de red.json
+	// Puestos da las claves de los puestos que lleva este programa: una sola cuenta sirve para que firmen todos. nil = Clave.
+	Puestos func() []*ecdsa.PrivateKey
+	// SoloArbitro: no lleva ningún puesto. Copia los trabajos que tienen los nueve, arbitra con ClaveArbitro o, si no la
+	// hay, por el puesto que ocupe Clave, y no da acuses ni firma cuentas.
+	SoloArbitro bool
 
 	// Sillas sigue en la cadena quién ocupa cada puesto y sabe en qué dirección está. Lo pone al día quien lo
 	// crea. Si es nil, este puesto lleva uno propio.
@@ -100,8 +105,8 @@ type Tiempos struct {
 	Gracia   time.Duration // un final conocido hace menos que esto no es motivo para negarse a firmar
 	Peticion time.Duration // a otro puesto o a la cadena
 	Firmar   time.Duration // esperar a que otro puesto rehaga las cuentas y firme
-	Retener  int64         // DIA que se guardan los mensajes de una época tras cerrarla
-	Saltar   int64         // DIA que se insiste en una época antes de darla por perdida. Largo: si faltan puestos, saltar no arregla nada
+	Retener  int64         // DIA que se guardan los mensajes de una época tras cerrarla. El resumen, siempre
+	Saltar   int64         // DIA que insiste un puesto en una época antes de darla por perdida. Largo: si faltan puestos, saltar no arregla nada
 }
 
 func entre(x, a, b time.Duration) time.Duration { return min(max(x, a), b) }
@@ -112,15 +117,18 @@ func TiemposNormales(p perfil.Perfil) Tiempos {
 		Paso: entre(d/6, 400*time.Millisecond, 10*time.Second), Copiar: entre(d/3, time.Second, 30*time.Second),
 		Cuentas: entre(d/2, 2*time.Second, time.Minute), Intento: entre(d*2, 6*time.Second, 10*time.Minute),
 		Gracia: entre(d*2, 5*time.Second, 5*time.Minute), Peticion: entre(d*2, 4*time.Second, 20*time.Second),
-		Firmar: entre(d*2, 5*time.Second, 9*time.Minute), Retener: 90, Saltar: 60,
+		Firmar: entre(d*2, 5*time.Second, 9*time.Minute), Retener: 30, Saltar: 60,
 	}
 }
+
+// SinPuesto es el número de quien solo arbitra.
+const SinPuesto = -1
 
 // Asiento es un puesto en marcha.
 type Asiento struct {
 	c    Config
 	r    *libro.Reglas
-	yo   int // mi número, 0..8
+	yo   int // mi número, 0..8, o SinPuesto
 	dir  common.Address
 	reg  *slog.Logger
 	alm  *almacen
@@ -163,9 +171,14 @@ type Asiento struct {
 
 	firmaMu sync.Mutex // una sola propuesta ajena a la vez
 
-	evalMu      sync.Mutex
-	evaluada    map[uint32]bool // épocas maduras que tienen algo que publicar
-	propuse     [3]uint32       // última época (+1), intento y veces que he propuesto en él
+	evalMu   sync.Mutex
+	evaluada map[uint32]bool // épocas maduras que ya se pueden publicar
+	sinDatos struct {        // la que espera a que contesten los demás, y hasta cuándo no se vuelve a mirar
+		epoca uint32
+		err   error
+		hasta time.Time
+	}
+	propuse     [3]uint32 // última época (+1), intento y veces que he propuesto en él
 	vistoMu     sync.Mutex
 	visto       veredicto // lo último que pensé del informe pendiente
 	mensajesMu  sync.Mutex
@@ -176,6 +189,9 @@ type Asiento struct {
 	falloSilla  error
 	completas   completas // épocas pagadas de las que está aquí todo
 	buscado     time.Time // última vez que preguntó por unas cuentas perdidas
+	completar   time.Time // cuándo volver a intentar rehacer enteras las que solo están a medias
+	devueltas   devueltas // cuentas que entrega cualquiera
+	colas       sync.Map  // sha256 de unas cuentas → su cola, para no recortarla cada vez que alguien la pide
 	podado      int64
 	dinero      dinero
 	mirados     mirados
@@ -228,12 +244,14 @@ func Nuevo(c Config) (*Asiento, error) {
 	if err := a.seguirSillas(); err != nil {
 		return nil, err
 	}
-	yo, ok := a.r.Puesto(a.dir)
-	if !ok {
-		return nil, fmt.Errorf("la clave de este puesto (%s) no ocupa ninguno de los nueve", a.dir.Hex())
+	a.yo, a.reg = SinPuesto, c.Registro
+	if !c.SoloArbitro {
+		yo, ok := a.r.Puesto(a.dir)
+		if !ok {
+			return nil, fmt.Errorf("la clave de este puesto (%s) no ocupa ninguno de los nueve", a.dir.Hex())
+		}
+		a.yo, a.reg = yo, c.Registro.With("puesto", yo+1)
 	}
-	a.yo = yo
-	a.reg = c.Registro.With("puesto", yo+1)
 	for i, h := range c.Vecinos {
 		a.vecinos[i] = h
 	}

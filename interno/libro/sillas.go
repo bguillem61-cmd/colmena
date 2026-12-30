@@ -158,10 +158,17 @@ func (s *Sillas) Empieza(otra *Sillas) bool {
 // ahora quedan menos de cuatro de entonces, puede que nadie de los que firman hoy viera los trabajos de
 // antes (un trabajo final lo guardan seis). desde es cuándo se sentó el sexto titular nuevo.
 func (s *Sillas) CambioDeManos(despuesDe int64) (desde int64, si bool) {
+	return s.cambioDeManos(despuesDe, SinFin-1)
+}
+
+// cambioDeManos es lo mismo con los titulares que había en un instante.
+func (s *Sillas) cambioDeManos(despuesDe, unix int64) (desde int64, si bool) {
 	var l []int64
-	for i := range s.por {
-		if p := s.Titular(i); !p.Primero && p.Desde > despuesDe {
-			l = append(l, p.Desde)
+	for _, h := range s.por {
+		for _, p := range h {
+			if p.vale(unix) && !p.Primero && p.Desde > despuesDe {
+				l = append(l, p.Desde)
+			}
 		}
 	}
 	if len(l) < tipos.Quorum {

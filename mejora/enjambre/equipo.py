@@ -14,6 +14,7 @@ import http.client
 import json
 import os
 import queue
+import shlex
 import signal
 import sys
 import threading
@@ -30,6 +31,9 @@ from . import firmas
 from . import paquetes as pq
 
 
+OTRA = 4  # código con el que acaba cuando en la misma dirección viene otra carrera
+
+
 class Rechazado(Exception):
     def __init__(self, codigo: int, texto: str):
         super().__init__(f"{codigo}: {texto}")
@@ -42,10 +46,11 @@ class Linea:
     def __init__(self, mesa: str, nombre: str, invitacion: str, paciencia=900.0):
         u = urlsplit(mesa)
         self.conexion = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection, u.hostname, u.port, u.path.rstrip("/"))
-        self.nombre, self.invitacion, self.paciencia = nombre, invitacion, paciencia
+        self.nombre, self.invitacion, self.paciencia, self.carrera = nombre, invitacion, paciencia, ""
 
     def pedir(self, metodo: str, ruta: str, cuerpo: bytes = b"", espera=60.0) -> bytes:
         tipo, sitio, puerto, antes = self.conexion
+        ruta += f"{'&' if '?' in ruta else '?'}c={self.carrera}" if self.carrera else ""  # si en esa dirección ya hay otra carrera, la mesa lo dice
         fin, pausa = time.monotonic() + self.paciencia, 0.5
         while True:
             c = tipo(sitio, puerto, timeout=espera)
@@ -204,6 +209,8 @@ class Equipo:
                 s0 = self.subidor.segundos
                 self.subidor.cola.put(pq.sobre(cab, carga))
             except Rechazado as e:
+                if e.codigo == 410:
+                    break
                 self.avisar(f"la mesa dice que no: {e}")
                 if e.codigo in (401, 403):
                     self.subidor.fuera = str(e)
@@ -240,12 +247,25 @@ class Equipo:
             self.avisar(f"repaso que ya no hace falta: {e}")
 
 
-def apagon(minuto, cuando: float) -> None:
-    """Como si se fuera la luz: el proceso muere sin poder hacer nada más."""
-    while minuto() < cuando:
+def hasta_el_minuto(linea: Linea, minuto: float) -> bool:
+    """Espera a que la carrera llegue a ese minuto. Falso si ha acabado antes."""
+    while not (e := linea.json("GET", "/estado"))["fin"] and e["usados"] < 60 * minuto:
         time.sleep(0.5)
-    print("SE VA LA LUZ", flush=True)
-    os.kill(os.getpid(), signal.SIGKILL)
+    return not e["fin"]
+
+
+def apagon(linea: Linea, minuto: float) -> None:
+    """Como si se fuera la luz: el proceso muere sin poder hacer nada más."""
+    if hasta_el_minuto(linea, minuto):
+        print("SE VA LA LUZ", flush=True)
+        os.kill(os.getpid(), signal.SIGKILL)
+
+
+def de_prueba(p: argparse.ArgumentParser) -> None:
+    """Lo que hace falta para probar la red a propósito. También lo puede pedir la mesa para una carrera (`extras`)."""
+    p.add_argument("--entrar-a", type=float, default=0.0, metavar="MINUTO", help="solo para pruebas: no pide trabajo hasta ese minuto de la carrera")
+    p.add_argument("--salir-a", type=float, default=0.0, metavar="MINUTO", help="solo para pruebas: se apaga de golpe, sin despedirse, en ese minuto de la carrera")
+    p.add_argument("--mentir", action="store_true", help="solo para la prueba de quien miente (mentiroso.py)")
 
 
 def main() -> int:
@@ -261,17 +281,34 @@ def main() -> int:
     p.add_argument("--tipo", default="bf16")
     p.add_argument("--corrector", default="comun.correctores:corregir")
     p.add_argument("--cpu", action="store_true", help="sin tarjeta: solo para pruebas")
-    p.add_argument("--entrar-a", type=float, default=0.0, metavar="MINUTO", help="solo para pruebas: no pide trabajo hasta ese minuto de la carrera")
-    p.add_argument("--salir-a", type=float, default=0.0, metavar="MINUTO", help="solo para pruebas: se apaga de golpe, sin despedirse, en ese minuto de la carrera")
-    p.add_argument("--mentir", action="store_true", help="solo para la prueba de quien miente (mentiroso.py)")
+    p.add_argument("--paciencia", type=float, default=900.0, help="segundos que se insiste al principio si la mesa no contesta: puede estar preparándose")
+    de_prueba(p)
     a = p.parse_args()
     ini, dice = time.time(), lambda t: print(f"[{time.time() - ini:6.0f} s] {t}", flush=True)
     invitacion = os.environ.get("ENJAMBRE_INVITACION") or ""
     if not invitacion:
         raise SystemExit("falta ENJAMBRE_INVITACION")
-    linea, trabajo = Linea(a.mesa, a.nombre, invitacion), Path(a.trabajo)
-    conf = linea.json("GET", "/config")
-    dice(f"mesa encontrada: {conf['ejercicios']} ejercicios")
+    linea, trabajo = Linea(a.mesa, a.nombre, invitacion, a.paciencia), Path(a.trabajo)
+    while True:
+        try:
+            conf = linea.json("GET", "/config")
+        except Rechazado:  # contesta, pero ya no es una mesa: solo enseña los resultados
+            dice("no hay más carreras")
+            return 0
+        linea.paciencia = min(linea.paciencia, 300.0)  # si ha contestado y luego calla cinco minutos, es que se ha ido
+        q = argparse.ArgumentParser()
+        de_prueba(q)
+        x = vars(q.parse_args(shlex.split(conf.get("extras", {}).get(a.nombre, ""))))  # lo que esta carrera pide a este equipo
+        entrar_a, salir_a, miente = (x[n] or getattr(a, n) for n in ("entrar_a", "salir_a", "mentir"))
+        e = linea.json("GET", "/estado")
+        if e["fin"] and not conf.get("quedan"):
+            dice("no hay más carreras")
+            return 0
+        if not e["fin"] and not (salir_a and e["usados"] >= 60 * salir_a) and not e["equipos"].get(a.nombre, {}).get("fuera"):
+            break
+        time.sleep(3)  # esta ya ha acabado, aquí ya se nos fue la luz o nos han echado: a por la siguiente
+    linea.carrera = conf["id"]
+    dice(f"mesa encontrada: {conf.get('nombre')}, {conf['ejercicios']} ejercicios")
     for n in ("manifiesto.json", "banco.jsonl"):
         trabajo.mkdir(parents=True, exist_ok=True)
         (trabajo / n).write_bytes(linea.pedir("GET", "/" + n))
@@ -288,7 +325,7 @@ def main() -> int:
     dice("cargando el modelo")
     from . import aprender
     clase = aprender.Taller
-    if a.mentir:
+    if miente:
         from .mentiroso import mentir
         clase = mentir(clase)
         dice("ESTE EQUIPO MIENTE: es una prueba")
@@ -300,14 +337,13 @@ def main() -> int:
     for s in (signal.SIGTERM, signal.SIGINT):
         signal.signal(s, lambda *_: e.parar.set())  # termina lo que tiene entre manos, lo entrega y se despide
     dice(f"listo: lotes de {e.lote} ejercicios")
-    minuto = lambda: linea.json("GET", "/estado")["usados"] / 60
-    if a.salir_a:
-        threading.Thread(target=apagon, args=(minuto, a.salir_a), daemon=True).start()
-    while a.entrar_a and minuto() < a.entrar_a:
-        time.sleep(1)
+    if salir_a:
+        threading.Thread(target=apagon, args=(linea, salir_a), daemon=True).start()
+    if entrar_a:
+        hasta_el_minuto(linea, entrar_a)
     r = e.trabajar()
     dice("fin: " + json.dumps(r, ensure_ascii=False))
-    return 1 if r["fuera"] else 0
+    return OTRA if conf.get("quedan") else 1 if r["fuera"] else 0
 
 
 if __name__ == "__main__":

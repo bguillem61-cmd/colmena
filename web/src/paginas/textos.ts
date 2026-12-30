@@ -3,8 +3,9 @@ import { h, ponTexto, s, vaciar } from "../dom.ts";
 import { dibujo3d, icono } from "../iconos.ts";
 import { deIdioma, fechaIso, idioma, numero, pais, ponIdioma, t } from "../idioma.ts";
 import { local, pedirLocal, verLocal, type EstadoLocal } from "../local.ts";
+import { esquiva, modeloDeHoy } from "../modelo.ts";
 import { cabecera, flecha, orden, panel, sello } from "../piezas.ts";
-import { type Directorio, directorio, modeloDe } from "../red/directorio.ts";
+import { directorio } from "../red/directorio.ts";
 import { Fallo, json } from "../red/pedir.ts";
 import type { Modelo } from "../red/tipos.ts";
 import { legal } from "../textos/legal.ts";
@@ -30,8 +31,6 @@ function fraseModelo(m: Modelo | null): string {
   const o = t.preguntar.origen;
   return m ? `${o.base(m.nombre, m.origen, m.licencia)}; ${m.parche ? o.conParche([m.parche.nombre, m.parche.etiqueta].filter(Boolean).join(" ")) : o.sinCambios}.` : o.desconocido;
 }
-
-const modeloDeHoy = async (d: Directorio | null) => d && (await modeloDe(d.red.manifiesto, d.puertas));
 
 // --- Cómo funciona ---
 
@@ -80,7 +79,7 @@ export function paginaComo(raiz: HTMLElement): () => void {
       h("div", null, h("h2", null, c.faltaTitulo), h("p", { clase: "gran-frase" }, c.faltaFrase), h("p", null, c.falta), flecha("#/estado", c.verEstado)),
       pendiente)),
   );
-  void directorio().then(modeloDeHoy).then((m) => ponTexto(modelo, fraseModelo(m)));
+  void directorio().then(modeloDeHoy).then((m) => ponTexto(modelo, `${fraseModelo(m)} ${esquiva(m)}`.trim()));
   // Lo que falta por hacer se escribe una sola vez, en hechos.json, y es lo mismo que enseña «Estado».
   void json("hechos.json").then((v) => {
     const l = v.clases.find((x: any) => x.clase === "falta").puntos.map(deIdioma);

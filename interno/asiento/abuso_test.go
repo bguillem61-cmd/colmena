@@ -223,8 +223,8 @@ func TestPropuestaConMuchosTrabajos(t *testing.T) {
 // Quien ofrece un recibo para repasar demuestra con su acuse que lo tiene.
 func TestRepasosConSuAcuse(t *testing.T) {
 	b := nuevoBanco(t)
-	nodos := b.nodos(3)
-	desde, _ := b.r.Reglas.Turnos(0)
+	nodos, e := b.conHistoria(3)
+	desde, _ := b.r.Reglas.Turnos(e)
 	b.turno(desde, nodos, 1)
 	b.reloj.en(azar.Instante(b.r.Reglas.RondaRepaso(desde))+2, 0)
 	red, vistos := b.r.Red.Contratos.Liquidador, 0

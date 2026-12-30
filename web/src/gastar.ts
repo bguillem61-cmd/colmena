@@ -1,4 +1,4 @@
-// Gastar monedas de ensayo para que una pregunta pase antes en la cola. Solo existe dentro del programa:
+// Gastar monedas para que una pregunta pase antes en la cola. Solo existe dentro del programa:
 // la página no ve ninguna clave, pide cada firma al programa (API_LOCAL.md, apartado 6). Aquí no se dibuja nada.
 import { type AjustesLocal, type CarteraLocal, type EstadoLocal, local, pedirLocal, verLocal } from "./local.ts";
 import type { Pagador } from "./red/preguntar.ts";

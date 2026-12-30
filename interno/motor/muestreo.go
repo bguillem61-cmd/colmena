@@ -172,19 +172,20 @@ func evidencia(cs []candidato) (w, total float64) {
 
 // tramos suma la evidencia que cuenta para cobrar: por tramos, con un tope por posición en cada uno.
 type tramos struct {
-	cerrados, abierto float64
-	n                 int // posiciones del tramo abierto
+	Cerrados float64 `json:"cerrados"`
+	Abierto  float64 `json:"abierto"`
+	N        int     `json:"n"` // posiciones del tramo abierto
 }
 
 func (t *tramos) pon(w float64) {
-	t.abierto += w
-	if t.n++; t.n == tipos.PosicionesTramo {
-		*t = tramos{cerrados: t.total()}
+	t.Abierto += w
+	if t.N++; t.N == tipos.PosicionesTramo {
+		*t = tramos{Cerrados: t.total()}
 	}
 }
 
 func (t *tramos) total() float64 {
-	return t.cerrados + math.Min(t.abierto, float64(t.n*tipos.TopePorPosicion)/1000)
+	return t.Cerrados + math.Min(t.Abierto, float64(t.N*tipos.TopePorPosicion)/1000)
 }
 
 // elegir da la siguiente ficha entre los candidatos, que vienen de más a menos probable.
@@ -298,7 +299,27 @@ func hueco(mejor, suya float64) float64 {
 	return math.Max(0, mejor-suya)
 }
 
-// Revisar repite la cuenta de cada ficha con el modelo propio y mide cuánto se aleja.
+// Avance es un repaso a medias: por dónde va y lo que lleva sumado. Con él se sigue otro rato, u otro día, y sale
+// lo mismo que de una vez. Solo sirve para la misma petición y la misma respuesta.
+type Avance struct {
+	Hechas  int     `json:"hechas"` // posiciones ya miradas
+	SumaM   float64 `json:"suma_m"`
+	SumaW   float64 `json:"suma_w"`
+	MaxD    float64 `json:"max_d"`
+	Tramos  tramos  `json:"tramos"`
+	Lp      []byte  `json:"lp,omitempty"`
+	Marca   string  `json:"marca,omitempty"`
+	Guardar func()  `json:"-"` // se llama cada PosicionesTramo posiciones; puede ser nil
+}
+
+func (v *Avance) hecha() {
+	if v.Hechas++; v.Hechas%tipos.PosicionesTramo == 0 && v.Guardar != nil {
+		v.Guardar()
+	}
+}
+
+// Revisar repite la cuenta de cada ficha con el modelo propio y mide cuánto se aleja. Si la respuesta trae un avance,
+// sigue desde ahí y lo va poniendo al día: aunque se corte, lo hecho queda en él.
 func (b Base) Revisar(ctx context.Context, p Peticion, resp Respuesta) (tipos.Revision, error) {
 	m := p.Muestreo
 	temp := float64(escalaMil(m.TMil)) / 1000
@@ -310,11 +331,18 @@ func (b Base) Revisar(ctx context.Context, p Peticion, resp Respuesta) (tipos.Re
 	if resp.Fin == "eog" {
 		pasos++ // también se comprueba que tocaba terminar
 	}
-	var sm, sw, md float64
-	var ev tramos
-	lp := make([]byte, 0, len(fichas))
-	marca := ""
-	for t := 0; t < pasos; t++ {
+	v := resp.Avance
+	if v == nil {
+		v = &Avance{}
+	}
+	if v.Hechas < 0 || v.Hechas > pasos || len(v.Lp) != min(v.Hechas, len(fichas)) { // no es de esta respuesta
+		*v = Avance{Guardar: v.Guardar}
+	}
+	for _, f := range fichas[:min(v.Hechas, len(fichas))] {
+		r.pon(f)
+	}
+	for ; v.Hechas < pasos; v.hecha() {
+		t := v.Hechas
 		ops, err := b.Ops.Siguientes(ctx, todas[:ini+t])
 		if err != nil {
 			return tipos.Revision{}, err
@@ -327,8 +355,8 @@ func (b Base) Revisar(ctx context.Context, p Peticion, resp Respuesta) (tipos.Re
 			g, _ = r.fuente()
 		}
 		w, suma := evidencia(cs)
-		sw += w
-		ev.pon(w)
+		v.SumaW += w
+		v.Tramos.pon(w)
 		mejor := math.Inf(-1)                  // de las que están algo dentro
 		clara, cual := math.Inf(-1), int32(-1) // de las que están claramente dentro
 		for i, c := range cs {
@@ -351,10 +379,10 @@ func (b Base) Revisar(ctx context.Context, p Peticion, resp Respuesta) (tipos.Re
 			}
 			salto := hueco(clara, suya)
 			if salto > 1 {
-				marca = "fin"
+				v.Marca = "fin"
 			}
-			sm += math.Min(1, hueco(mejor, suya))
-			md = math.Max(md, math.Min(salto, 1000))
+			v.SumaM += math.Min(1, hueco(mejor, suya))
+			v.MaxD = math.Max(v.MaxD, math.Min(salto, 1000))
 			continue
 		}
 		a := fichas[t]
@@ -371,25 +399,27 @@ func (b Base) Revisar(ctx context.Context, p Peticion, resp Respuesta) (tipos.Re
 		if b.Prohibidas[a] || za < corte-holguraSalto {
 			mm = 1
 			if b.Prohibidas[a] {
-				marca = "prohibida"
+				v.Marca = "prohibida"
 			}
 		}
-		if b.Fin[cual] && salto > 1 && marca == "" {
-			marca = "fin" // debía terminar y siguió
+		if b.Fin[cual] && salto > 1 && v.Marca == "" {
+			v.Marca = "fin" // debía terminar y siguió
 		}
-		sm += mm
-		md = math.Max(md, math.Min(salto, 1000))
+		v.SumaM += mm
+		v.MaxD = math.Max(v.MaxD, math.Min(salto, 1000))
 		pr := 0.0
 		if suma > 0 {
 			pr = math.Min(1, math.Exp(za-cs[0].z)/suma)
 		}
-		lp = append(lp, byte(math.Round(255*pr)))
+		v.Lp = append(v.Lp, byte(math.Round(255*pr)))
 		r.pon(a)
 	}
-	if marca == "" && md > 3 {
+	marca := v.Marca
+	if marca == "" && v.MaxD > 3 {
 		marca = "salto"
 	}
-	return tipos.Revision{N: len(fichas), SumaM: mil(sm), SumaW: mil(sw), SumaE: mil(ev.total()), MaxD: mil(md), Lp: base64.RawURLEncoding.EncodeToString(lp), Marca: marca, Dicha: resp.W}, nil
+	return tipos.Revision{N: len(fichas), SumaM: mil(v.SumaM), SumaW: mil(v.SumaW), SumaE: mil(v.Tramos.total()), MaxD: mil(v.MaxD),
+		Lp: base64.RawURLEncoding.EncodeToString(v.Lp), Marca: marca, Dicha: resp.W}, nil
 }
 
 // saltoImposible, en milésimas: quien elige entre sus propias opciones no se aleja tanto de las de otro

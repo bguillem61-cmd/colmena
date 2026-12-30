@@ -39,6 +39,7 @@ type caso struct {
 	Epoca       uint32            `json:"epoca"`
 	UAnterior   int64             `json:"u_anterior"`
 	Presupuesto string            `json:"presupuesto"`
+	Abierta     bool              `json:"abierta"` // si la moneda ya estaba abierta al terminar la época
 	Cargado     map[string]string `json:"cargado"` // lo que dice la propuesta
 	Gastado     map[string]string `json:"gastado"` // en épocas pagadas anteriores
 	Objetos     []objeto          `json:"objetos"`
@@ -53,8 +54,9 @@ type caso struct {
 
 // trabajado es de donde sale quién repasa: los puntos con los que cobró cada cuenta en la época ref; null = ninguna.
 type trabajado struct {
-	Ref    *uint32          `json:"ref"`
-	Puntos map[string]int64 `json:"puntos"`
+	Ref     *uint32          `json:"ref"`
+	Puntos  map[string]int64 `json:"puntos"`
+	Perdida bool             `json:"perdida"` // nadie enseña las cuentas de esa época
 }
 
 type cambio struct {
@@ -110,7 +112,7 @@ func main() {
 	base, _ := strconv.Atoi(os.Args[2])
 	w := json.NewEncoder(os.Stdout)
 	for i := range n {
-		c, _ := uno(base + i)
+		c, _, _ := uno(base + i)
 		if err := w.Encode(c); err != nil {
 			panic(err)
 		}
@@ -137,7 +139,7 @@ const (
 	estropeado // sus dictámenes no valen por algún detalle
 )
 
-func uno(num int) (caso, *libro.Cuentas) {
+func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 	z := rand.New(rand.NewPCG(uint64(num), 7))
 	una := func(l ...int64) int64 { return l[z.IntN(len(l))] }
 	pf := perfil.Perfiles["local"]
@@ -152,6 +154,10 @@ func uno(num int) (caso, *libro.Cuentas) {
 	if z.IntN(2) == 0 {
 		op.Fin = 1 << 40
 	}
+	// Lo demás sale de otro azar: así las épocas de cada semilla siguen siendo las de siempre.
+	z2 := rand.New(rand.NewPCG(uint64(num), 8))
+	abierta := op.Fin == 0 && z2.IntN(3) > 0 // un ensayo no se abre nunca
+	vacia := z2.IntN(12) == 0                // nadie trabaja, aunque alguien pregunte
 	r := redfalsa.Nueva(op)
 	rg := r.Reglas
 	e := uint32(z.IntN(3))
@@ -159,7 +165,7 @@ func uno(num int) (caso, *libro.Cuentas) {
 		e = uint32(libro.EpocasHistoria + z.IntN(6))
 	}
 	desde, hasta := rg.Turnos(e)
-	c := caso{Semilla: op.Semilla, Red: r.Red, Manifiesto: r.FManifiesto, Campana: r.FCampana, Epoca: e, Cargado: map[string]string{}, Gastado: map[string]string{}}
+	c := caso{Semilla: op.Semilla, Red: r.Red, Manifiesto: r.FManifiesto, Campana: r.FCampana, Epoca: e, Abierta: abierta, Cargado: map[string]string{}, Gastado: map[string]string{}}
 	for _, x := range r.Ejercicios {
 		c.Banco = append(c.Banco, x.ID)
 	}
@@ -181,6 +187,12 @@ func uno(num int) (caso, *libro.Cuentas) {
 	}
 	c.UAnterior = int64(z.IntN(6000))
 	pres := new(big.Int).Mul(big.NewInt(int64(z.IntN(1<<30))), big.NewInt(int64(z.IntN(1<<30))))
+	switch z2.IntN(20) {
+	case 0, 1: // no llega para una unidad por punto, o no llega para nada
+		pres.SetInt64(1 + z2.Int64N([]int64{2, 40, 4000}[z2.IntN(3)]))
+	case 2: // ya no queda nada por crear
+		pres.SetInt64(0)
+	}
 	c.Presupuesto = pres.String()
 	cargado, gastado := map[common.Address]*big.Int{}, map[common.Address]*big.Int{}
 	var finales []libro.Cerrado
@@ -323,9 +335,18 @@ func uno(num int) (caso, *libro.Cuentas) {
 			ref.Puntos[d] = 1 + z.Int64N(peso)
 			c.Historia.Puntos[sobre.Dir(d)] = ref.Puntos[d]
 		}
+		if z.IntN(8) == 0 {
+			ref.Perdida, ref.Puntos = true, nil
+			c.Historia.Perdida, c.Historia.Puntos = true, map[string]int64{}
+		}
 	}
 	pesos := ref.Historia()
 	mirones := []int{0, 0, 1, 2, 9}[z.IntN(5)] // cuánto miran los árbitros: con poco casi nada se comprueba, y a veces no hay ninguno
+	hablan := []int{0, 0, 6, 7, 9}[z.IntN(5)]  // cuántos puestos arbitran; seis es lo justo para mandar
+	despues := rg.InicioEpoca(e) + 45*pf.Dia   // y a veces, mucho después: solo vale si la red acaba de cambiar de manos
+	if t6, si := h.CambioDeManos(rg.InicioEpoca(e)); si {
+		despues = max(t6+una(0, 2, 5*pf.Dia, 10*pf.Dia-1, 10*pf.Dia, 10*pf.Dia+1), rg.CierreEntrega(e)-3)
+	}
 
 	// Evidencia que se declara por una respuesta de n fichas: casi siempre cerca de algún límite de las reglas.
 	declara := func(n int) int64 {
@@ -403,7 +424,7 @@ func uno(num int) (caso, *libro.Cuentas) {
 		for _, x := range nodos {
 			estilo := trabaja[x.Dir()]
 			for range 1 + z.IntN(9)/8 { // de vez en cuando, dos recibos del mismo turno
-				if estilo != repetitivo && z.IntN(5) == 0 {
+				if vacia || estilo != repetitivo && z.IntN(5) == 0 {
 					continue
 				}
 				huecos := 1 + z.IntN(4)
@@ -578,6 +599,46 @@ func uno(num int) (caso, *libro.Cuentas) {
 						poner(r.Repasar(k, tipos.TArbitraje, o, donde.J, donde.A, dice, v), rg.InicioTurno(t+3)*1000)
 					}
 				}
+				// Los puestos: casi siempre dicen lo mismo, y alguno no. Firma quien lo ocupaba a esa hora, el de antes o el de después.
+				if solo || z.IntN(4) == 0 {
+					continue
+				}
+				donde := []libro.Tocado{q, q, q, otro}[z.IntN(4)]
+				v, w := mira(donde)
+				dice := sale(v, w)
+				if z.IntN(4) == 0 {
+					dice, v = alReves(v, w)
+				}
+				ms := rg.InicioTurno(t+3) * 1000
+				if z.IntN(3) == 0 {
+					ms = despues * 1000
+				}
+				for _, p := range z.Perm(9)[:hablan] {
+					d, u := dice, v
+					switch z.IntN(24) {
+					case 0:
+						d, u = alReves(v, w)
+					case 1:
+						d = peor(dice)
+					case 2:
+						u.SumaM += int64(z.IntN(3))
+					}
+					l := sillas[p]
+					k := l[0].k
+					for _, x := range l {
+						if x.desde <= ms/1000 {
+							k = x.k
+						}
+					}
+					if z.IntN(12) == 0 {
+						k = l[z.IntN(len(l))].k
+					}
+					n := p + 1
+					if z.IntN(30) == 0 {
+						n = 1 + z.IntN(9)
+					}
+					poner(r.ArbitrarDe(k, n, o, donde.J, donde.A, d, u), ms)
+				}
 			}
 		}
 		// Preguntas pagadas.
@@ -598,7 +659,7 @@ func uno(num int) (caso, *libro.Cuentas) {
 		}
 	}
 	z.Shuffle(len(finales), func(i, j int) { finales[i], finales[j] = finales[j], finales[i] })
-	k, err := rg.Cerrar(libro.Entrada{Epoca: e, Finales: finales, Azar: r.Azar, Referencia: ref, UAnterior: c.UAnterior, Presupuesto: pres,
+	k, err := rg.Cerrar(libro.Entrada{Epoca: e, Finales: finales, Azar: r.Azar, Referencia: ref, UAnterior: c.UAnterior, Presupuesto: pres, Abierta: abierta,
 		Cargado: func(d common.Address) *big.Int { return cargado[d] },
 		Credito: func(d common.Address) *big.Int {
 			if cargado[d] == nil {
@@ -610,5 +671,5 @@ func uno(num int) (caso, *libro.Cuentas) {
 		panic(err)
 	}
 	c.Resumen, c.Raiz, c.Motivo = string(k.Resumen), "0x"+hex.EncodeToString(k.Raiz[:]), k.Motivo
-	return c, k
+	return c, k, finales
 }

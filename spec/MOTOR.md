@@ -72,6 +72,9 @@ With 3000 it paid to force one word so that the AI wrote whatever pays most.
   T=0: 6 % 'duda' with Qwen, and 41 'mal': these limits do not serve for exams yet.
 [S] at the default settings: honest answers p99.9 = 0.047 (0.118 if real noise is 4 times larger); 8 honest answers p99.99 = 0.017 (0.054). Median R: smaller model 0.54, 2-bit-like 0.23, Q3-like 0.14, another Q4_0 conversion 0.075. The first three are caught within 8 answers, the last in about 95% of cases.
 Two reviews of the same answer agree if sum |lp - lp'| <= 15*n + 255 (lp in 0..255 per token).
+RESUMING. A check cut by a person's question, a restart or a power cut goes on from where it was. Keep the positions done, sum m, sum w, the sum of each span, max d, lp and the mark, and
+save them every 32 positions. Later, read the prompt and the answer up to that point in one go, without scoring them again, and go on with the next position. The sums are added in the same
+order, so every integer comes out the same (TestRepasoReanudado cuts at every position). A check that is not finished says nothing: the work stays unconfirmed, never 'bien'.
 Audit cost [E]: 3-10% of generation on NVIDIA; 25-40% on CPU, because answer tokens need all 35 layers and prompt tokens only 15.
 
 === 7. PUBLIC MARK DETECTOR ===

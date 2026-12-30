@@ -16,6 +16,7 @@ import (
 	"colmena/interno/libro"
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
+	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/sorteo"
 	"colmena/interno/tipos"
@@ -24,26 +25,27 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
-// El árbitro repite con su propio motor el intento sorteado de los trabajos. Alterna dos listas: los que algún
-// voluntario puso en duda y todos los demás. Las dos van por un orden que sale del azar público y pesa según lo que
-// el trabajo puede cobrar: cualquiera puede ver si evita alguno. A propósito, no adelanta a quien aún no tiene nada
+// Arbitrar es repetir con motor propio el intento sorteado de los trabajos. Lo hace un árbitro de red.json. Si callan todos,
+// lo hacen quienes ocupan los puestos, y entonces solo cuenta lo que digan seis. Se alternan dos listas: los trabajos que
+// algún voluntario puso en duda y todos los demás. Las dos van por un orden que sale del azar público y pesa según lo que
+// el trabajo puede cobrar: cualquiera puede ver si se evita alguno. A propósito, no adelanta a quien aún no tiene nada
 // comprobado: bastaría con trabajar bien una vez. Para el final quedan los trabajos de quien ya está pillado en la
 // misma época: no cobra lo que no le avalen, y el tiempo hace falta para los demás.
 type arbitro struct {
-	a   *Asiento
-	k   *ecdsa.PrivateKey
-	dir common.Address
-	m   motor.Motor
-	ej  []tipos.Ejercicio
+	a  *Asiento
+	m  motor.Motor
+	ej []tipos.Ejercicio
 
-	mu     sync.Mutex
-	colas  [3][]*trabajoArbitro // 0: en duda; 1: los demás; 2: para el final
-	sigue  int                  // de cuál de las dos primeras se saca el siguiente
-	en     map[string]bool      // en alguna cola
-	hasta  uint64               // primer turno todavía sin mirar
-	otra   map[uint64]bool      // turnos con arbitrajes nuevos, de este árbitro o de otro
-	epocas map[uint32]*pillados
-	contar EstadoArbitro
+	mu      sync.Mutex
+	colas   [3][]*trabajoArbitro // 0: en duda; 1: los demás; 2: para el final
+	sigue   int                  // de cuál de las dos primeras se saca el siguiente
+	en      map[string]bool      // en alguna cola
+	hasta   uint64               // primer turno todavía sin mirar
+	otra    map[uint64]bool      // turnos ya mirados en los que hay algo nuevo
+	epocas  map[uint32]*pillados
+	oidoRed int64     // ms del último arbitraje de un árbitro de red.json
+	reparto time.Time // no volver antes a intentar lo que no se dejó entregar
+	contar  EstadoArbitro
 }
 
 // pillados en una época: quien tiene algún trabajo anulado y a quien se ha desmentido algún repaso.
@@ -60,10 +62,14 @@ type trabajoArbitro struct {
 
 // tareaArbitro es lo que queda en el disco de cada recibo mirado.
 type tareaArbitro struct {
-	Estado string       `json:"estado"` // firmado, entregado, imposible
-	Fallos int          `json:"fallos,omitempty"`
-	Sobre  *tipos.Sobre `json:"sobre,omitempty"`
-	Turno  uint64       `json:"turno"`
+	Estado string          `json:"estado"` // vacío = a medias; firmado, entregado, imposible
+	Fallos int             `json:"fallos,omitempty"`
+	Avance *motor.Avance   `json:"avance,omitempty"` // por dónde va la cuenta
+	Otra   bool            `json:"otra,omitempty"`   // salió «mal» y se está repitiendo entera
+	Dice   *tipos.Dictamen `json:"dice,omitempty"`   // lo que ha salido, sin decir quién lo firma
+	Firman []int           `json:"firman,omitempty"` // puestos que ya lo han firmado; 0 = el árbitro de red.json
+	Sobres []tipos.Sobre   `json:"sobres,omitempty"` // firmados que aún no tienen seis acuses
+	Turno  uint64          `json:"turno"`
 }
 
 const (
@@ -76,6 +82,8 @@ const (
 
 // EstadoArbitro son cuentas desde que arrancó.
 type EstadoArbitro struct {
+	Puestos    int    `json:"puestos,omitempty"` // por cuántos puestos habla; 0 = es un árbitro de red.json
+	Espera     bool   `json:"espera,omitempty"`  // no hace nada: trabajan los de red.json
 	Cola       int    `json:"cola"`
 	Marcados   int    `json:"marcados"` // en la cola porque alguien los puso en duda
 	Bien       int    `json:"bien"`
@@ -87,30 +95,61 @@ type EstadoArbitro struct {
 }
 
 func nuevoArbitro(a *Asiento) (*arbitro, error) {
-	k := a.c.ClaveArbitro
-	if k == nil {
-		k = a.c.Clave
+	if k := a.c.ClaveArbitro; k != nil && !a.r.EsArbitro(direccion(k)) {
+		return nil, fmt.Errorf("la clave del árbitro (%s) no está en la lista de árbitros de red.json", direccion(k).Hex())
 	}
-	x := &arbitro{a: a, k: k, dir: direccion(k), m: a.c.Motor, ej: a.c.Ejercicios, en: map[string]bool{}, otra: map[uint64]bool{}, epocas: map[uint32]*pillados{}}
-	if !a.r.EsArbitro(x.dir) {
-		return nil, fmt.Errorf("la clave del árbitro (%s) no está en la lista de árbitros de red.json", x.dir.Hex())
-	}
-	if len(x.ej) != a.r.Campana.N {
+	if len(a.c.Ejercicios) != a.r.Campana.N {
 		return nil, errors.New("el árbitro necesita el banco de ejercicios completo")
 	}
-	return x, nil
+	return &arbitro{a: a, m: a.c.Motor, ej: a.c.Ejercicios, en: map[string]bool{}, otra: map[uint64]bool{}, epocas: map[uint32]*pillados{}}, nil
+}
+
+// firmante es alguien con cuya clave arbitra este programa: un árbitro de red.json (puesto 0) o quien ocupa un puesto, de 1 a 9.
+type firmante struct {
+	k      *ecdsa.PrivateKey
+	quien  common.Address
+	puesto int
+}
+
+// firmantes con los que se puede arbitrar ahora. Un árbitro de red.json se basta solo.
+func (x *arbitro) firmantes() (l []firmante) {
+	a := x.a
+	if k := a.c.ClaveArbitro; k != nil {
+		return []firmante{{k, direccion(k), 0}}
+	}
+	claves := []*ecdsa.PrivateKey{a.c.Clave}
+	if a.c.Puestos != nil {
+		claves = a.c.Puestos()
+	}
+	for _, k := range claves {
+		if i, ok := a.r.Sillas().Silla(direccion(k)); ok {
+			l = append(l, firmante{k, direccion(k), i + 1})
+		}
+	}
+	return l
+}
+
+// callan dice si hace 1 DIA que no se sabe nada de ningún árbitro de red.json. Hasta entonces los puestos no gastan cálculo.
+func (x *arbitro) callan(ahora int64) bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return ahora-max(x.oidoRed/1000, x.a.r.InicioEpoca(0)) > x.a.c.Red.Perfil.Dia
 }
 
 func (x *arbitro) estado() EstadoArbitro {
+	f, calla := x.firmantes(), x.callan(x.a.ahora().Unix())
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	e := x.contar
 	e.Marcados = len(x.colas[0])
 	e.Cola = e.Marcados + len(x.colas[1]) + len(x.colas[2])
+	if len(f) == 0 || f[0].puesto > 0 {
+		e.Puestos, e.Espera = len(f), !calla
+	}
 	return e
 }
 
-// oir avisa de un arbitraje final nuevo: puede cambiar a quién se mira antes.
+// oir avisa de un objeto final nuevo que puede cambiar a quién se mira: un arbitraje, o un trabajo que llega tarde.
 func (x *arbitro) oir(o *libro.Objeto) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -148,7 +187,7 @@ func (m *almacen) firmados(max int) (ids []string, l []tareaArbitro) {
 	m.db.View(func(tx *bolt.Tx) error {
 		return tx.Bucket(bArbitro).ForEach(func(k, v []byte) error {
 			var t tareaArbitro
-			if len(l) < max && json.Unmarshal(v, &t) == nil && t.Estado == arFirmado && t.Sobre != nil {
+			if len(l) < max && json.Unmarshal(v, &t) == nil && t.Estado == arFirmado {
 				ids, l = append(ids, fmt.Sprintf("%x", k)), append(l, t)
 			}
 			return nil
@@ -159,15 +198,13 @@ func (m *almacen) firmados(max int) (ids []string, l []tareaArbitro) {
 
 // uno hace como mucho un trabajo. Devuelve false si no hay nada que hacer.
 func (x *arbitro) uno(ctx context.Context) (bool, error) {
-	if err := x.entregarPendientes(ctx); err != nil {
-		return false, err
-	}
-	if err := x.mirar(ctx); err != nil {
+	noEntra := x.entregarPendientes(ctx) // si no se dejan entregar se guardan, y mientras tanto se sigue
+	if err := errors.Join(x.mirar(ctx), ctx.Err()); err != nil {
 		return false, err
 	}
 	t := x.sacar()
 	if t == nil {
-		return false, nil
+		return false, noEntra
 	}
 	ini := time.Now()
 	v, err := x.repetir(ctx, t)
@@ -196,24 +233,46 @@ func (x *arbitro) uno(ctx context.Context) (bool, error) {
 	default:
 		x.contar.Imposibles++
 	}
-	return true, nil
+	return true, noEntra
 }
 
+// sacar da el siguiente trabajo que le toca a este árbitro, o nil.
 func (x *arbitro) sacar() *trabajoArbitro {
+	firman, ahora := x.firmantes(), x.a.ahora().Unix()
+	if len(firman) == 0 || firman[0].puesto > 0 && !x.callan(ahora) {
+		return nil
+	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	for _, i := range []int{x.sigue, 1 - x.sigue, 2} {
-		if c := &x.colas[i]; len(*c) > 0 {
-			if i < 2 {
-				x.sigue = 1 - i
-			}
-			t := (*c)[0]
-			*c = (*c)[1:]
-			delete(x.en, t.id)
-			return t
+		c := &x.colas[i]
+		n := slices.IndexFunc(*c, func(t *trabajoArbitro) bool { return x.leToca(t, firman[0], ahora) })
+		if n < 0 {
+			continue
 		}
+		if i < 2 {
+			x.sigue = 1 - i
+		}
+		t := (*c)[n]
+		*c = slices.Delete(*c, n, n+1)
+		delete(x.en, t.id)
+		return t
 	}
 	return nil
+}
+
+// leToca dice si ese trabajo es ya de este árbitro. Los de red.json se los reparten por el resumen del recibo, para no hacer
+// dos veces lo mismo. Si a su árbitro no le ha dado tiempo en 1 DIA lo puede coger el siguiente de la lista, y así hasta
+// dar la vuelta: si uno se cae, los demás hacen lo suyo. Los puestos miran todos lo mismo: hacen falta seis.
+func (x *arbitro) leToca(t *trabajoArbitro, f firmante, ahora int64) bool {
+	red := x.a.c.Red
+	yo := slices.IndexFunc(red.Arbitros, func(d string) bool { return common.HexToAddress(d) == f.quien })
+	if f.puesto > 0 || yo < 0 {
+		return true
+	}
+	n := len(red.Arbitros)
+	detras := (yo - sorteo.Reparto(t.id, n) + n) % n
+	return ahora >= x.a.r.LimiteDictamen(t.turno)+int64(detras)*red.Perfil.Dia
 }
 
 func (x *arbitro) devolver(t *trabajoArbitro) {
@@ -227,12 +286,11 @@ func (x *arbitro) devolver(t *trabajoArbitro) {
 }
 
 // mirar añade a las colas los recibos de los turnos cuyo plazo de repaso ya ha terminado, y quita los que
-// ya no llegarían a tiempo. Los turnos con arbitrajes nuevos se vuelven a mirar por si hay alguien más pillado.
+// ya no llegarían a tiempo. Los turnos en los que hay algo nuevo se vuelven a mirar.
 func (x *arbitro) mirar(ctx context.Context) error {
 	a := x.a
 	ahora := a.ahora().Unix()
-	actual, ok := a.r.EpocaEn(ahora)
-	if !ok {
+	if _, ok := a.r.EpocaEn(ahora); !ok {
 		return nil
 	}
 	margen := int64((2 * a.t.Copiar).Seconds()) + 1 // da tiempo a que los finales se repartan
@@ -246,12 +304,12 @@ func (x *arbitro) mirar(ctx context.Context) error {
 	}
 	clear(x.otra)
 	x.mu.Unlock()
-	if t == 0 {
-		e := actual
-		for e > 0 && a.r.CierreEntrega(e-1) > ahora {
-			e--
+	if t == 0 { // desde la época más antigua sin cerrar en la que se puede arbitrar
+		for _, e := range a.abiertas() {
+			if a.r.EntregaHasta(e) > ahora {
+				t, _ = a.r.Turnos(e)
+			}
 		}
-		t, _ = a.r.Turnos(e)
 	}
 	for ; a.r.LimiteDictamen(t)+margen < ahora; t++ {
 		turnos = append(turnos, t)
@@ -273,6 +331,14 @@ func (x *arbitro) mirar(ctx context.Context) error {
 		nuevos = append(nuevos, l...)
 		x.mu.Lock()
 		x.hasta = max(x.hasta, t+1)
+		for i := range x.colas { // la lista nueva es la buena: quizá otro ya ha hablado de alguno
+			x.colas[i] = slices.DeleteFunc(x.colas[i], func(y *trabajoArbitro) bool {
+				if y.turno == t {
+					delete(x.en, y.id)
+				}
+				return y.turno == t
+			})
+		}
 		x.mu.Unlock()
 	}
 	x.encolar(nuevos, ahora)
@@ -296,26 +362,29 @@ func (x *arbitro) encolar(nuevos []*trabajoArbitro, ahora int64) {
 	clear(x.colas[:])
 	for _, t := range todos {
 		// Fuera de plazo ya no cuenta. Y la memoria tiene un tope: lo del final se deja.
-		if c := &x.colas[x.colaDe(t)]; x.a.r.CierreEntrega(t.epoca) > ahora && len(*c) < 100000 {
+		if c := &x.colas[x.colaDe(t)]; x.a.r.EntregaHasta(t.epoca) > ahora && len(*c) < 100000 {
 			*c = append(*c, t)
 		} else {
 			delete(x.en, t.id)
 		}
 	}
 	for e := range x.epocas {
-		if x.a.r.CierreEntrega(e) <= ahora {
+		if x.a.r.EntregaHasta(e) <= ahora {
 			delete(x.epocas, e)
 		}
 	}
 }
 
-// delTurno da los recibos finales de un turno que pueden cobrar algo y ningún árbitro ha mirado, y apunta a quién
-// han pillado los árbitros en los demás.
+// delTurno da los recibos finales de un turno que pueden cobrar algo y sobre los que falta que hable este árbitro, y apunta
+// a quién han pillado los árbitros en los demás.
 func (x *arbitro) delTurno(ctx context.Context, t uint64) ([]*trabajoArbitro, error) {
 	a := x.a
 	e, ok := a.r.EpocaDeTurno(t)
 	if !ok {
 		return nil, nil
+	}
+	if s, _, err := a.alm.epoca(e); err != nil || s.Estado != "" && s.Estado != ePublicada {
+		return nil, err // ya cerrada
 	}
 	recibos, err := a.finalesDelTurno(t, tipos.TRecibo)
 	if err != nil || len(recibos) == 0 {
@@ -325,7 +394,11 @@ func (x *arbitro) delTurno(ctx context.Context, t uint64) ([]*trabajoArbitro, er
 		l, err := a.finalesDelTurno(t, tipo)
 		m := map[string][]*libro.Objeto{}
 		for _, g := range l {
-			m[g.O.Dictamen.Recibo] = append(m[g.O.Dictamen.Recibo], g.O)
+			if m[g.O.Dictamen.Recibo] = append(m[g.O.Dictamen.Recibo], g.O); tipo == tipos.TArbitraje && g.O.Dictamen.Puesto == 0 {
+				x.mu.Lock()
+				x.oidoRed = max(x.oidoRed, g.Ms)
+				x.mu.Unlock()
+			}
 		}
 		return m, err
 	}
@@ -349,7 +422,7 @@ func (x *arbitro) delTurno(ctx context.Context, t uint64) ([]*trabajoArbitro, er
 	if err != nil && !errors.Is(err, errSinHistoria) { // si aún no se sabe quién repasa, nadie ha puesto nada en duda
 		return nil, err
 	}
-	h := ref.Historia()
+	h, firman := ref.Historia(), x.firmantes()
 	a.altasMu.RLock()
 	defer a.altasMu.RUnlock()
 	activos := a.altas.PorCuenta(t + 1)
@@ -365,20 +438,37 @@ func (x *arbitro) delTurno(ctx context.Context, t uint64) ([]*trabajoArbitro, er
 		j := a.r.Juzgar(o, alta.Alta.Cuenta, azR, h, activos, dict[o.ID], arb[o.ID])
 		if len(arb[o.ID]) > 0 {
 			x.apuntar(e, o.Quien, &j)
-			continue
+		}
+		if j.Puntos == 0 || dicho(arb[o.ID], firman) {
+			continue // ni la empresa ni lo que cualquiera adivina cobran: no hay nada que comprobar
 		}
 		if h, hay, err := a.alm.tareaArbitro(o.ID); err != nil {
 			return nil, err
-		} else if hay && (h.Estado != "" || h.Fallos >= maxFallosAr) {
+		} else if hay && (h.Estado == arImposible || h.Dice != nil && !slices.ContainsFunc(firman, func(f firmante) bool { return !slices.Contains(h.Firman, f.puesto) })) {
 			continue
-		}
-		if j.Puntos == 0 {
-			continue // ni la empresa ni lo que cualquiera adivina cobran: no hay nada que comprobar
 		}
 		j.Contar(nil)
 		l = append(l, &trabajoArbitro{id: o.ID, nodo: o.Quien, turno: t, epoca: e, juicio: j, orden: sorteo.OrdenArbitro(azR, o.ID, j.Puntos)})
 	}
 	return l, nil
+}
+
+// dicho dice si sobre un recibo ya no hace falta que hablen estos: lo ha hecho un árbitro de red.json, ellos mismos o seis puestos.
+func dicho(arb []*libro.Objeto, firman []firmante) bool {
+	hablan, iguales := map[int]bool{}, map[string]int{}
+	for _, o := range arb {
+		d := o.Dictamen
+		if d.Puesto == 0 {
+			return true
+		}
+		if !hablan[d.Puesto] {
+			iguales[d.Veredicto]++
+		}
+		if hablan[d.Puesto] = true; iguales[d.Veredicto] >= tipos.Quorum {
+			return len(firman) == 0 || firman[0].puesto > 0
+		}
+	}
+	return !slices.ContainsFunc(firman, func(f firmante) bool { return !hablan[f.puesto] })
 }
 
 // apuntar guarda a quién deja pillado un recibo que ya ha mirado algún árbitro.
@@ -414,71 +504,106 @@ func (a *Asiento) finalesDelTurno(t uint64, tipo string) ([]*registro, error) {
 	return l, nil
 }
 
-// repetir vuelve a calcular el intento sorteado de un recibo y firma lo que sale.
+// repetir vuelve a calcular el intento sorteado de un recibo, si hace falta, y firma lo que sale.
 func (x *arbitro) repetir(ctx context.Context, t *trabajoArbitro) (string, error) {
+	a := x.a
+	h, _, err := a.alm.tareaArbitro(t.id)
+	if err != nil {
+		return "", err
+	}
+	if h.Turno = t.turno; h.Dice == nil {
+		if err := x.calcular(ctx, t, &h); err != nil || h.Dice == nil {
+			return "", err
+		}
+	}
+	for _, f := range x.firmantes() {
+		if slices.Contains(h.Firman, f.puesto) {
+			continue
+		}
+		d := *h.Dice
+		d.Nodo, d.Puesto = texto(f.quien), f.puesto
+		s, err := sobre.Cerrar(f.k, tipos.TArbitraje, d)
+		if err != nil {
+			return "", err
+		}
+		h.Firman, h.Sobres = append(h.Firman, f.puesto), append(h.Sobres, s)
+	}
+	h.Estado = arFirmado
+	if err := a.alm.ponerTareaArbitro(t.id, h); err != nil {
+		return "", err
+	}
+	return h.Dice.Veredicto, x.entregar(ctx, t.id, h)
+}
+
+// calcular repite el intento sorteado y deja en h lo que sale. Si se corta, lo hecho queda en el disco y otro rato, u otro
+// día, sigue por donde iba. Lo que no se termina no dice nada de nadie: ni bien ni mal.
+func (x *arbitro) calcular(ctx context.Context, t *trabajoArbitro, h *tareaArbitro) error {
 	a := x.a
 	c, fin := context.WithTimeout(ctx, plazoAr)
 	defer fin()
 	s, err := a.alm.sobre(t.id)
 	if err != nil {
-		return "", err
+		return err
 	}
 	var rec tipos.Recibo
 	ab, err := sobre.AbrirEn(s, tipos.TRecibo, &rec)
 	if err != nil {
-		return "", err
+		return err
 	}
 	azT, err := a.azarDe(c, a.r.RondaTareas(t.turno))
 	if err != nil {
-		return "", err
+		return err
 	}
 	q := t.juicio.Toca
 	ta := rec.Tareas[q.J]
 	n, id := a.r.Ejercicio(t.turno, azT, ab.Quien, q.J)
 	if id != ta.E || x.ej[n].ID != id {
-		return "", errors.New("el banco de ejercicios no coincide con el recibo")
+		return errors.New("el banco de ejercicios no coincide con el recibo")
 	}
-	rev, veredicto, err := x.medir(c, x.ej[n], ta.R[q.A], t.turno, azT, ab.Quien, q.J, q.A)
-	if err == nil && veredicto == libro.Mal {
-		// Antes de quitarle nada a nadie se repite entero, y vale lo que salga la segunda vez: un cálculo averiado
-		// puede dar «mal» a un trabajo bueno, pero no «bien» a uno inventado.
-		rev, veredicto, err = x.medir(c, x.ej[n], ta.R[q.A], t.turno, azT, ab.Quien, q.J, q.A)
-	}
-	if ctx.Err() != nil {
-		return "", ctx.Err()
-	}
-	if err != nil {
-		h, _, e := a.alm.tareaArbitro(t.id)
-		if e != nil {
-			return "", e
+	guardar := func() {
+		if err := a.alm.ponerTareaArbitro(t.id, *h); err != nil {
+			a.problema("disco", "no puedo guardar por dónde va un repaso", err)
 		}
-		h.Turno, h.Fallos = t.turno, h.Fallos+1
+	}
+	for {
+		if h.Avance == nil {
+			h.Avance = &motor.Avance{}
+		}
+		h.Avance.Guardar = guardar
+		antes := h.Avance.Hechas
+		rev, veredicto, err := x.medir(c, x.ej[n], ta.R[q.A], h.Avance, t.turno, azT, ab.Quien, q.J, q.A)
+		if err == nil && veredicto == libro.Mal && !h.Otra {
+			// Antes de quitarle nada a nadie se repite entero, y vale lo que salga la segunda vez: un cálculo averiado
+			// puede dar «mal» a un trabajo bueno, pero no «bien» a uno inventado.
+			h.Otra, h.Avance = true, nil
+			continue
+		}
+		if err == nil {
+			if veredicto != libro.Bien {
+				a.reg.Info("un trabajo repetido no sale igual", "recibo", t.id, "veredicto", veredicto, "suma_m", rev.SumaM, "suma_w", rev.SumaW, "max_d", rev.MaxD)
+			}
+			h.Avance = nil
+			h.Dice = &tipos.Dictamen{V: 1, Red: a.r.TextoRed(), Turno: t.turno, Recibo: t.id, J: q.J, A: q.A, Revision: rev, Veredicto: veredicto}
+			return nil
+		}
+		if ctx.Err() == nil && h.Avance.Hechas == antes { // ni ha avanzado
+			h.Fallos++
+		}
 		if h.Fallos >= maxFallosAr {
-			h.Estado = arImposible // sin poder repetirlo no se acusa a nadie
+			h.Estado, h.Avance = arImposible, nil // sin poder repetirlo no se acusa a nadie, ni se avala
 			a.reg.Warn("no consigo repetir un trabajo; lo dejo sin comprobar", "recibo", t.id, "error", err)
-			return "", a.alm.ponerTareaArbitro(t.id, h)
+			return a.alm.ponerTareaArbitro(t.id, *h)
 		}
-		if e := a.alm.ponerTareaArbitro(t.id, h); e != nil {
-			return "", e
+		guardar()
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
 		x.devolver(t)
-		return "", fmt.Errorf("no he podido repetir un trabajo: %w", err)
+		return fmt.Errorf("no he podido terminar de repetir un trabajo: %w", err)
 	}
-	f, err := sobre.Cerrar(x.k, tipos.TArbitraje, tipos.Dictamen{V: 1, Red: a.r.TextoRed(), Nodo: texto(x.dir), Turno: t.turno, Recibo: t.id, J: q.J, A: q.A, Revision: rev, Veredicto: veredicto})
-	if err != nil {
-		return "", err
-	}
-	if veredicto != libro.Bien {
-		a.reg.Info("un trabajo repetido no sale igual", "recibo", t.id, "veredicto", veredicto, "suma_m", rev.SumaM, "suma_w", rev.SumaW, "max_d", rev.MaxD)
-	}
-	h := tareaArbitro{Estado: arFirmado, Sobre: &f, Turno: t.turno}
-	if err := a.alm.ponerTareaArbitro(t.id, h); err != nil {
-		return "", err
-	}
-	return veredicto, x.entregar(ctx, t.id, h)
 }
 
-func (x *arbitro) medir(ctx context.Context, ej tipos.Ejercicio, r tipos.Intento, turno uint64, azT [32]byte, autor common.Address, j, intento int) (tipos.Revision, string, error) {
+func (x *arbitro) medir(ctx context.Context, ej tipos.Ejercicio, r tipos.Intento, v *motor.Avance, turno uint64, azT [32]byte, autor common.Address, j, intento int) (tipos.Revision, string, error) {
 	a := x.a
 	entrada, err := motor.Entrada(ctx, x.m, a.r.Manifiesto, nodo.MensajesDe(ej))
 	if err != nil {
@@ -488,49 +613,85 @@ func (x *arbitro) medir(ctx context.Context, ej tipos.Ejercicio, r tipos.Intento
 	if err != nil {
 		return tipos.Revision{}, "", err
 	}
-	v, err := x.m.Revisar(ctx, p, motor.Respuesta{Fichas: r.F, Fin: r.X})
+	rev, err := x.m.Revisar(ctx, p, motor.Respuesta{Fichas: r.F, Fin: r.X, Avance: v})
 	if err != nil {
-		return v, "", err
+		return rev, "", err
 	}
-	v.Dicha = r.W
-	return v, motor.Veredicto(v, a.r.TMil(), a.r.Manifiesto.Umbrales), nil
+	rev.Dicha = r.W
+	return rev, motor.Veredicto(rev, a.r.TMil(), a.r.Manifiesto.Umbrales), nil
 }
 
+// entregarPendientes vuelve a intentar lo que no llegó a seis acuses. Si sigue sin poder, lo deja para dentro de un rato.
 func (x *arbitro) entregarPendientes(ctx context.Context) error {
+	if x.a.ahora().Before(x.reparto) {
+		return nil
+	}
 	ids, l := x.a.alm.firmados(50)
+	var fallos error
 	for i := range l {
 		if err := x.entregar(ctx, ids[i], l[i]); err != nil {
-			return err
+			fallos = err
 		}
 	}
-	return nil
+	if fallos != nil {
+		x.reparto = x.a.ahora().Add(x.a.t.Copiar)
+	}
+	return fallos
 }
 
 type cuerpoAcuse struct {
 	Acuse tipos.Sobre `json:"acuse"`
 }
 
-// entregar reparte un arbitraje a los nueve puestos y, con seis acuses, su prueba de final.
+// entregar reparte lo que se ha firmado sobre un recibo. Lo que no llega a seis acuses se queda para otra vez.
 func (x *arbitro) entregar(ctx context.Context, id string, t tareaArbitro) error {
 	a := x.a
-	b, err := sobre.B64.DecodeString(t.Sobre.C)
+	e, ok := a.r.EpocaDeTurno(t.Turno)
+	s, _, err := a.alm.epoca(e)
 	if err != nil {
 		return err
 	}
-	if e, ok := a.r.EpocaDeTurno(t.Turno); !ok || a.ahora().Unix() > a.r.CierreEntrega(e) {
-		t.Estado = arEntregado // fuera de plazo: ya no cuenta para nadie
+	if !ok || a.ahora().Unix() > a.r.EntregaHasta(e) || s.Estado != "" && s.Estado != ePublicada {
+		t.Estado, t.Sobres = arEntregado, nil // fuera de plazo: ya no cuenta para nadie
 		return a.alm.ponerTareaArbitro(id, t)
 	}
-	f := tipos.Final{ID: sobre.ID(b), T: tipos.TArbitraje}
-	mio, err := a.Recibir(ctx, *t.Sobre, a.ahora())
-	if err != nil {
-		return fmt.Errorf("no he podido guardar un arbitraje propio: %w", err)
+	fallos := make([]error, len(t.Sobres))
+	for i := range fallos {
+		fallos[i] = errors.New("sin entregar")
 	}
+	enParalelo(ctx, len(fallos), len(fallos), func(i int) error { fallos[i] = x.repartir(ctx, t.Sobres[i]); return nil })
+	var quedan []tipos.Sobre
+	var fallo error
+	for i, err := range fallos {
+		if err != nil {
+			quedan, fallo = append(quedan, t.Sobres[i]), err
+		}
+	}
+	if t.Sobres = quedan; len(quedan) == 0 {
+		t.Estado = arEntregado // los puestos ya lo tienen
+	}
+	return errors.Join(fallo, a.alm.ponerTareaArbitro(id, t))
+}
+
+// repartir lleva un arbitraje a los nueve puestos y, con seis acuses, su prueba de final.
+func (x *arbitro) repartir(ctx context.Context, s tipos.Sobre) error {
+	a := x.a
+	b, err := sobre.B64.DecodeString(s.C)
+	if err != nil {
+		return err
+	}
+	f := enlace.FinalCompleto{Final: tipos.Final{ID: sobre.ID(b), T: tipos.TArbitraje}, Sobre: &s}
 	var acuses [tipos.NumPuestos]*tipos.Sobre
-	acuses[a.yo] = &mio
+	if a.yo != SinPuesto {
+		mio, err := a.Recibir(ctx, s, a.ahora())
+		if err != nil {
+			return fmt.Errorf("no he podido guardar un arbitraje propio: %w", err)
+		}
+		acuses[a.yo] = &mio
+	}
 	a.aTodos(ctx, 3*a.t.Peticion, func(ctx context.Context, i int) error {
 		var r cuerpoAcuse
-		if err := a.pedir(ctx, i, http.MethodPost, "/v1/objetos", cuerpoSobre{*t.Sobre}, &r, 64<<10); err != nil {
+		if err := a.pedir(ctx, i, http.MethodPost, "/v1/objetos", cuerpoSobre{s}, &r, 64<<10); err != nil {
 			return err
 		}
 		y, err := a.r.LeerAcuse(r.Acuse)
@@ -548,12 +709,11 @@ func (x *arbitro) entregar(ctx context.Context, id string, t tareaArbitro) error
 	if len(f.Acuses) < tipos.Quorum {
 		return fmt.Errorf("un arbitraje solo tiene %d acuses; se volverá a intentar", len(f.Acuses))
 	}
-	if _, err := a.GuardarFinal(ctx, f, false); err != nil {
+	if _, err := a.guardarCompleto(ctx, f, false); err != nil {
 		return err
 	}
 	a.aTodos(ctx, 3*a.t.Peticion, func(ctx context.Context, i int) error {
-		return a.pedir(ctx, i, http.MethodPost, "/v1/finales", f, nil, 64<<10)
+		return a.pedir(ctx, i, http.MethodPost, "/v1/finales", f.Final, nil, 64<<10)
 	})
-	t.Estado, t.Sobre = arEntregado, nil // los puestos ya lo tienen
-	return a.alm.ponerTareaArbitro(id, t)
+	return nil
 }

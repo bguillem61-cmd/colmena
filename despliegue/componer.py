@@ -16,7 +16,7 @@ p.add_argument("--empresa", action="append", default=[], help="cuentas de la emp
 p.add_argument("--responsable", default="")
 p.add_argument("--contacto", default="")
 p.add_argument("--contestan", default="", help="servidores que contestan a personas, separados por comas")
-p.add_argument("--arbitros", default="", help="servidores con motor para repetir trabajos, separados por comas")
+p.add_argument("--arbitros", default="", help="servidores con motor para repetir trabajos, o direcciones 0x… de otros árbitros («red arbitro»), separados por comas")
 p.add_argument("--admitidas", default="", help="prueba cerrada: únicas cuentas que pueden apuntar ordenadores, separadas por comas")
 p.add_argument("--dominio", default="", help="dominio propio: el servidor «a» pasa a llamarse a.<dominio>")
 a = p.parse_args()
@@ -45,19 +45,23 @@ if a.dominio:
     for i, s in serv.items():
         s["url"] = f"https://{i}.{a.dominio}"
 
-puestos = [None] * 9
+# Aquí van los nueve primeros titulares, que son para siempre los del contrato. Un servidor puede llevar una silla con otra llave, porque
+# ya la ha relevado o porque la va a relevar: los programas lo saben por la cadena, y dónde está lo anuncia él.
+antes = [x["dir"].lower() for x in red.get("puestos") or [] if x]
+puestos, nuevas = [None] * 9, set()
 for i, s in serv.items():
     for n, d in s["publicas"]["puestos"].items():
         n = int(n)
-        if puestos[n]:
+        if antes and d.lower() != antes[n]:
+            nuevas.add((n, d.lower()))
+        elif puestos[n]:
             raise SystemExit(f"la silla {n} está en dos servidores")
-        puestos[n] = {"dir": d.lower(), "url": f"{s['url'].rstrip('/')}/a{n + 1}"}
+        else:
+            puestos[n] = {"dir": d.lower(), "url": f"{s['url'].rstrip('/')}/a{n + 1}"}
+for n, _ in nuevas:
+    puestos[n] = puestos[n] or {"dir": antes[n], "url": ""}
 if None in puestos:
     raise SystemExit("faltan sillas: " + ", ".join(str(i) for i, x in enumerate(puestos) if not x))
-# Las sillas del contrato y las de los servidores deben ser las mismas y en el mismo orden.
-antes = [x["dir"].lower() for x in red.get("puestos") or [] if x]
-if antes and antes != [x["dir"] for x in puestos]:
-    raise SystemExit("las sillas del contrato no son las de los servidores")
 
 red.update({
     "v": 1,
@@ -67,8 +71,9 @@ red.update({
     "puertas": [s["url"].rstrip("/") for s in serv.values()] + [f"https://{s['ip']}" for s in serv.values() if s.get("ip")],
     "contestadores": [{"nodo": serv[i]["publicas"]["nodo"].lower(), "clave_x": serv[i]["publicas"]["clave_x"], "responsable": a.responsable,
                        "contacto": a.contacto, "pais": serv[i].get("pais", "")} for i in lista(a.contestan)],
-    "arbitros": [serv[i]["publicas"]["arbitro"].lower() for i in lista(a.arbitros)],
-    "cuentas_empresa": sorted({x.lower() for x in a.empresa} | {s["publicas"][k].lower() for s in serv.values() for k in ("servicio", "nodo", "puerta", "arbitro")}),
+    "arbitros": [(i if i.startswith("0x") else serv[i]["publicas"]["arbitro"]).lower() for i in lista(a.arbitros)],
+    # Con las llaves nuevas de sus puestos: si faltaran, la página diría que los ocupa otra gente.
+    "cuentas_empresa": sorted({x.lower() for x in a.empresa} | {s["publicas"][k].lower() for s in serv.values() for k in ("servicio", "nodo", "puerta", "arbitro")} | {d for _, d in nuevas}),
     "manifiesto": sha(a.manifiesto),
     "campana": sha(a.campana),
     "azar": a.azar,

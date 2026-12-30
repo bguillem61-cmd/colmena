@@ -245,6 +245,19 @@ misma que ya había, no cambia nada y no hay `apartada`.
   disco solo queda la cartera. La web las escribe en casillas sin corrector, traductor ni sugerencias, y las olvida al salir de la pantalla.
 - Se guarda con la contraseña de `RED_CONTRASENA`, si la hay: es con la que se abrirá la próxima vez.
 
+### Comprobar la copia de las llaves (función `copia`)
+
+Para quien lleva los servidores del proyecto. `POST /local/copia/probar` `{"fichero":"contenido de copia-llaves-….json","palabras":["…", … 12]}` dice qué copia es y
+si esas palabras la abren. Sin `palabras`, solo lo primero. No guarda nada y no devuelve ninguna llave:
+
+```json
+{"creada": "2026-12-30T15:04:05Z", "huella": "0a1b2c3d", "entera": true, "mia": true, "malas": [], "ninguna": false, "otra": false, "abre": true}
+```
+
+- `huella`: ocho letras y números para saber que dos personas hablan del mismo fichero. `entera`: tiene llave de los nueve puestos. `mia`: es para la cartera de este ordenador.
+- `malas` y `ninguna`: como en `recuperar`. `otra`: las palabras son de una cartera, pero no de la que abre esta copia. `abre`: la abren entera y es `entera`.
+- 400 `copia`: ese fichero no es una copia, o está estropeado. Las palabras se tratan igual que en `recuperar`.
+
 ### Gastar monedas (función `pagar`)
 
 Con `usar_monedas` encendido, las preguntas a la red pasan antes en la cola. La web nunca ve la clave: pide aquí cada firma.

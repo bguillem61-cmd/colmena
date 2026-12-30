@@ -86,7 +86,7 @@ func (a *Asiento) recibir(ctx context.Context, s tipos.Sobre, llegada time.Time)
 	if err := a.puedeFirmar(ms); err != nil {
 		return nada, err
 	}
-	if limite, hay := a.r.Plazo(o); hay && ms > limite {
+	if limite, _ := a.r.Plazo(o); !a.r.ATiempo(o, ms) {
 		return nada, no(http.StatusConflict, "tarde", "Ha llegado %s tarde: ya no cuenta para ese turno.", (time.Duration(ms-limite) * time.Millisecond).Round(100*time.Millisecond))
 	}
 	if a.alm.ocupada(o.Clave, o.ID) {
@@ -143,7 +143,7 @@ func (a *Asiento) acusar(o *libro.Objeto, ms int64) (acuseG, error) {
 }
 
 func (a *Asiento) nuevoFinal(o *libro.Objeto) {
-	if o.Tipo == tipos.TArbitraje && a.arb != nil {
+	if (o.Tipo == tipos.TArbitraje || o.Tipo == tipos.TRecibo) && a.arb != nil {
 		a.arb.oir(o)
 	}
 	if o.Tipo == tipos.TNodo {
@@ -318,6 +318,17 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 	case tipos.TArbitraje:
 		if !empezada {
 			return 0, no(http.StatusConflict, "sin_empezar", "La red todavía no ha empezado a contar trabajo.")
+		}
+		if o.Dictamen.Puesto > 0 { // un puesto lo puede llegar a ocupar cualquiera: que no llene el disco
+			if !a.r.Arbitra(o, ms/1000) {
+				return 0, no(http.StatusForbidden, "arbitro", "Quien firma ese arbitraje no ocupa el puesto %d.", o.Dictamen.Puesto)
+			}
+			if g, err := a.alm.registro(o.Dictamen.Recibo); err != nil || !g.Final || g.O.Tipo != tipos.TRecibo || g.O.Turno != o.Turno {
+				return 0, no(http.StatusConflict, "sin_recibo", "Este puesto no tiene todavía el trabajo del que habla.").en(5 * time.Second)
+			}
+			if !a.cuotas.deja(actual, "arbitra"+string(o.Quien[:]), 1, maxRepasoNodo) {
+				return 0, no(http.StatusTooManyRequests, "muchos", "Ese puesto ha entregado demasiados arbitrajes en este turno.").en(time.Minute)
+			}
 		}
 		return epoca, nil
 

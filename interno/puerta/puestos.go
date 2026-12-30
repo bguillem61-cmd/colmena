@@ -306,6 +306,7 @@ func (p *Puerta) postFinales(w http.ResponseWriter, r *http.Request) {
 	}
 	switch f.T {
 	case tipos.TNodo, tipos.TRecibo, tipos.TDictamen, tipos.TVale:
+	case tipos.TArbitraje: // lo entrega otra vez quien hizo el trabajo, si los puestos han cambiado de manos
 	default:
 		p.falla(w, r, http.StatusBadRequest, "tipo", "Ese tipo de objeto no se entrega aquí.")
 		return

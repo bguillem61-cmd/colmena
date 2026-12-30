@@ -19,6 +19,7 @@ import (
 const (
 	MaxCuerpo     = 64 << 10         // cuerpo normal
 	MaxSobre      = 3 << 20          // un recibo de 2 MB en base64 y su envoltorio, ya descomprimido
+	MaxCola       = 8 << 20          // las cuentas de una época que hay que conservar: unas 100.000 cuentas que cobran
 	EsperaSondeo  = 25 * time.Second // una puerta retiene el sondeo como mucho este tiempo
 	GuardaTrozos  = 5 * time.Minute  // los trozos cifrados se borran a los 5 minutos
 	MaxTrozos     = 8192             // trozos por respuesta
@@ -89,6 +90,27 @@ func (f FinalCompleto) Ruta() string {
 
 // TraeObjeto dice si una entrega avisa de que trae el objeto entero.
 func TraeObjeto(u *url.URL) bool { return u.Query().Get("con") == "objeto" }
+
+// ConCola lleva el final de las cuentas de una época pagada: lo que hay que guardar de ellas (libro.Cola).
+type ConCola struct {
+	Cola string `json:"cola"`
+}
+
+// Colas dice de qué épocas pagadas se tienen las cuentas.
+type Colas struct {
+	Epocas []uint32 `json:"epocas"`
+}
+
+// ColasDeTodos dice cuántos puestos contestan y cuántos tienen las cuentas de cada época pagada.
+type ColasDeTodos struct {
+	Puestos int            `json:"puestos"`
+	Epocas  map[uint32]int `json:"epocas"`
+}
+
+// Piezas son objetos finales enteros, con sus acuses.
+type Piezas struct {
+	Piezas []FinalCompleto `json:"piezas"`
+}
 
 type RespuestaObjeto struct {
 	ID       string        `json:"id"`

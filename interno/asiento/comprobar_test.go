@@ -58,11 +58,9 @@ func TestComprobarDesdeFuera(t *testing.T) {
 			t.Fatal("el texto rehecho debe ser igual letra por letra al de los puestos")
 		}
 	}
-	// Una época que pasó sin que nadie trabajara.
-	if e > 1 {
-		if r, err = b.comprobador().Epoca(ctx, 1); err != nil || !r.Coincide || r.Estado != CompSinInforme {
-			t.Fatalf("%v %+v", err, r)
-		}
+	// Una época en la que nadie trabajó: se cerró igual, sin pagar a nadie.
+	if r, err = b.comprobador().Epoca(ctx, 1); err != nil || !r.Coincide || r.Estado != CompPagada || !strings.Contains(r.Detalle, "no cobró nadie y así debía ser") {
+		t.Fatalf("%v %+v", err, r)
 	}
 	// Un puesto que esconde la mitad: solo con él no coincide; con los demás se nota lo que falta.
 	h := *b.mano[0].Load()

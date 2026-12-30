@@ -14,12 +14,14 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/cadena"
 	"colmena/interno/cartera"
 	"colmena/interno/claves"
 	"colmena/interno/copia"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	vivas "colmena/interno/sillas"
+	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 )
 
@@ -125,29 +127,29 @@ func sillaCopia(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	puestos, bien := f.Puestos(), ""
+	bien := ""
 	if args[0] == "probar" {
-		w, err := pedirPalabras(f.Codigo)
+		k, err := pedirPalabras(f.Codigo)
 		if err != nil {
 			return err
 		}
-		if _, err := f.Abrir(w, slices.Collect(maps.Keys(puestos))); err != nil {
+		if err := f.Probar(k); err != nil {
 			return err
 		}
 		bien = "  bien"
 	}
 	fmt.Printf("Copia del %s. Huella: %s\nSolo la abre la cartera con el código %s\n\n", f.Creada, f.Huella, f.Codigo)
-	servidor := map[int]string{}
-	for _, p := range f.Paquetes {
-		for n := range p.Puestos {
-			servidor[n] = p.Servidor
-		}
-	}
+	llaves := 0
 	var faltan []string
 	for n := range tipos.NumPuestos {
-		if d := puestos[n]; d != "" {
-			fmt.Printf("  puesto %d  servidor %s  %s%s\n", n+1, servidor[n], d, bien)
-		} else {
+		antes := llaves
+		for _, p := range f.Paquetes {
+			if d := p.Puestos[n]; d != "" {
+				fmt.Printf("  puesto %d  servidor %s  %s%s\n", n+1, p.Servidor, d, bien)
+				llaves++
+			}
+		}
+		if llaves == antes {
 			faltan = append(faltan, fmt.Sprint(n+1))
 		}
 	}
@@ -155,10 +157,13 @@ func sillaCopia(_ context.Context, args []string) error {
 	if len(faltan) > 0 {
 		return fmt.Errorf("esta copia no vale: le faltan los puestos %s", strings.Join(faltan, ", "))
 	}
+	if llaves > tipos.NumPuestos {
+		fmt.Println("Hay puestos con dos llaves: están pasando de un servidor a otro, y vale la de quien lo ocupe en cada momento.")
+	}
 	if bien == "" {
 		fmt.Println("Tiene los nueve puestos. Que se abra solo lo saben tus 12 palabras: red silla copia probar FICHERO")
 	} else {
-		fmt.Println("Tus 12 palabras abren las nueve llaves y cada una es la de su puesto. No se han enseñado ni guardado.")
+		fmt.Println("Tus 12 palabras abren las llaves de los nueve puestos y cada una es la de su dirección. No se han enseñado ni guardado.")
 	}
 	return nil
 }
@@ -202,13 +207,27 @@ func sillaRecuperar(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	// Las llaves que hacen falta son las de quien ocupa ahora cada puesto: puede haber relevado al que dice red.json.
+	conf := vivas.Config{Red: red}
+	if c, err := cadena.Abrir(ctx, red, nil); err == nil {
+		conf.Cadena = c
+	}
+	seg, err := vivas.Nuevo(conf)
+	if err != nil {
+		return err
+	}
+	if seg.Refrescar(ctx) != nil {
+		fmt.Fprintln(os.Stderr, seg.Aviso())
+	}
+	quienes := map[int]string{}
 	for _, n := range ns {
-		if d := f.Puestos()[n]; d != red.Puestos[n].Dir {
-			return fmt.Errorf("esta copia no es de esta red: la llave del puesto %d no es la que está en el contrato", n+1)
+		quienes[n] = sobre.Dir(seg.Historia().Titular(n).Quien)
+		if !slices.Contains(f.Puestos()[n], quienes[n]) {
+			return fmt.Errorf("esta copia no es de esta red o es de antes de un relevo: no guarda la llave de quien ocupa el puesto %d, %s", n+1, quienes[n])
 		}
 	}
 	if *confirmo != fraseViejoApagado {
-		if err := viejoApagado(ctx, red, ns); err != nil {
+		if err := viejoApagado(ctx, seg, red, quienes); err != nil {
 			return err
 		}
 	}
@@ -216,7 +235,7 @@ func sillaRecuperar(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	llaves, err := f.Abrir(k, ns)
+	llaves, err := f.Abrir(k, quienes)
 	if err != nil {
 		return err
 	}
@@ -277,24 +296,23 @@ func pedirPalabras(codigo string) (*ecdh.PrivateKey, error) {
 const fraseViejoApagado = "el servidor viejo esta apagado y no volvera"
 
 // viejoApagado se niega si alguno de esos puestos contesta todavía, donde dice red.json o donde se haya anunciado después.
-func viejoApagado(ctx context.Context, red perfil.Red, ns []int) error {
-	seg, err := vivas.Fijas(red)
-	if err != nil {
-		return err
-	}
+func viejoApagado(ctx context.Context, seg *vivas.Seguidor, red perfil.Red, quienes map[int]string) error {
 	fmt.Fprintln(os.Stderr, "Miro si el servidor viejo contesta todavía…")
 	contestan := seg.Copiar(ctx)
 	h := enlace.NuevoHTTP(red.Perfil.Nombre == "local")
 	h.Timeout = 10 * time.Second
 	var vivos []string
-	for _, n := range ns {
+	for _, n := range slices.Sorted(maps.Keys(quienes)) {
 		for _, u := range slices.Compact([]string{red.Puestos[n].URL, seg.URL(n)}) {
+			if u == "" {
+				continue
+			}
 			var e struct {
 				Dir string `json:"dir"`
 			}
 			estado, err := enlace.Pedir(ctx, h, http.MethodGet, u+"/v1/estado", nil, &e, enlace.MaxCuerpo)
 			var no *enlace.Fallo
-			otro := err == nil && !strings.EqualFold(e.Dir, red.Puestos[n].Dir) || errors.As(err, &no) && no.Codigo == "no_aqui"
+			otro := err == nil && !strings.EqualFold(e.Dir, quienes[n]) || errors.As(err, &no) && no.Codigo == "no_aqui"
 			if estado != 0 && !otro { // ante la duda, está vivo
 				vivos = append(vivos, fmt.Sprintf("el puesto %d contesta en %s", n+1, u))
 			}

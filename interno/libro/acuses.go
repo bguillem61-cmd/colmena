@@ -123,16 +123,39 @@ func (r *Reglas) AntelacionAlta() uint64 {
 	return max(1000, hasta-desde)
 }
 
-// Cuenta dice si un acuse vale para un objeto: es suyo, a una hora posible y de quien ocupaba entonces ese puesto.
+// Cuenta dice si un acuse vale para un objeto: es suyo, a una hora posible y de quien ocupaba entonces ese puesto. Si es
+// el arbitraje de un puesto, a esa hora también debía ocuparlo quien lo firma.
 func (r *Reglas) Cuenta(o *Objeto, a *Acuse) bool {
-	if a == nil || a.ID != o.ID || a.Tipo != o.Tipo || a.Ms < r.Comienzo(o) {
-		return false
-	}
-	if limite, hay := r.Plazo(o); hay && a.Ms > limite {
+	if a == nil || a.ID != o.ID || a.Tipo != o.Tipo || a.Ms < r.Comienzo(o) || !r.ATiempo(o, a.Ms) {
 		return false
 	}
 	p, ok := r.Sillas().De(a.Quien, a.Ms/1000)
-	return ok && p == a.Puesto
+	return ok && p == a.Puesto && (o.Tipo != tipos.TArbitraje || r.Arbitra(o, a.Ms/1000))
+}
+
+// Arbitra dice si quien firma un arbitraje podía hacerlo en un instante: es de red.json u ocupaba el puesto que dice.
+func (r *Reglas) Arbitra(o *Objeto, unix int64) bool {
+	if o.Dictamen.Puesto == 0 {
+		return r.arbitros[o.Quien]
+	}
+	i, ok := r.Sillas().De(o.Quien, unix)
+	return ok && i == o.Dictamen.Puesto-1
+}
+
+// ATiempo dice si un acuse de esa hora llega dentro del plazo de su objeto. Si la red acaba de cambiar de manos se puede
+// volver a arbitrar lo que quedó sin pagar, los mismos 10 DIA que se admiten otra vez los trabajos. Se mira quién ocupaba
+// los puestos a la hora del acuse: los cambios posteriores no lo alteran.
+func (r *Reglas) ATiempo(o *Objeto, ms int64) bool {
+	limite, hay := r.Plazo(o)
+	if !hay || ms <= limite {
+		return true
+	}
+	e, ok := r.EpocaDe(o)
+	if !ok || o.Tipo != tipos.TArbitraje {
+		return false
+	}
+	t, si := r.Sillas().cambioDeManos(r.InicioEpoca(e), ms/1000)
+	return si && ms <= (t+DiasEntrega*r.Red.Perfil.Dia)*1000
 }
 
 // MsFinal dice cuándo se hizo final un objeto: la hora del sexto acuse más temprano de los que cuentan,

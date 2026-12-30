@@ -102,7 +102,7 @@ func (a *Asiento) abiertas() []uint32 {
 	l := []uint32{actual + 1, actual}
 	for e := int64(actual) - 1; e >= 0; e-- {
 		s, _, err := a.alm.epoca(uint32(e))
-		if err != nil || s.Estado != "" && s.Estado != ePublicada {
+		if err != nil || s.Estado != "" && s.Estado != ePublicada || a.yo == SinPuesto && a.r.EntregaHasta(uint32(e)) < a.ahora().Unix() {
 			break
 		}
 		l = append(l, uint32(e))

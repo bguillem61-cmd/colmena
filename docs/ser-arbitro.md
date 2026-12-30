@@ -1,0 +1,45 @@
+# Comprobar el trabajo de otros con tu ordenador
+
+Un árbitro repite trabajos ya hechos para ver si sale lo mismo. Vale un ordenador normal. Con tarjeta gráfica va mucho más
+deprisa. No hace falta abrir puertos ni tener una dirección fija.
+
+## Si el proyecto te ha pedido que lo seas
+
+1. Descarga el programa y ejecuta esta orden:
+
+   ```bash
+   red arbitro
+   ```
+
+   La primera vez crea su clave y te enseña su dirección pública. Envía solo esa dirección. La clave se queda en tu ordenador.
+2. Tu dirección tiene que estar en la lista de árbitros que lleva el programa (`arbitros`, en `red.json`). Cuando salga la
+   versión que la trae, ejecuta otra vez `red arbitro` y déjalo en marcha.
+
+Si lo apagas a mitad de un trabajo, al volver sigue por donde iba. Los árbitros se reparten los trabajos. Si uno lleva un día sin
+mirar los suyos, los hacen los demás.
+
+## Si ocupas uno de los nueve puestos
+
+Los puestos también pueden comprobar trabajos. Esperan mientras hable algún árbitro de la lista, y empiezan solos cuando llevan un
+día callados. Solo cuenta lo que digan igual seis puestos.
+
+- Si tu servidor puede con la IA, arráncalo con `--arbitro`: `red servidor --cartera CARPETA --arbitro`.
+- Si es pequeño, hazlo desde tu ordenador con la misma cartera: `red arbitro --cartera CARPETA`.
+
+## Qué ves y qué no
+
+- Ves lo que ya puede ver cualquiera: los trabajos firmados, los ejercicios y la dirección de la cartera de quien los hizo.
+- No ves preguntas de personas ni sus respuestas, ni desde dónde se conecta nadie.
+- Lo que firmas es público para siempre y lleva la dirección de tu árbitro.
+- No da monedas.
+
+## Guardar las cuentas
+
+Esto lo puede hacer cualquiera, sin permiso, sin cartera y sin la IA:
+
+```bash
+red cuentas
+```
+
+Guarda en tu ordenador las cuentas de todas las semanas pagadas y comprueba cada una con la cadena. Si los nueve puestos las
+perdieran, se las devuelve. Basta con que las conserve una persona. Los ordenadores que ayudan a la red ya lo hacen solos.

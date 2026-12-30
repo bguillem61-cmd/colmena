@@ -68,6 +68,7 @@ func (n *Nodo) Correr(ctx context.Context) error {
 		n.podarPruebas()
 		go n.repasarPendientes(ctx)
 		go n.reentregar(ctx)
+		go n.guardarLoDeTodos(ctx)
 		go n.mantenerAlta(ctx)
 		go n.turnos(ctx)
 		go n.buscarRepasos(ctx)

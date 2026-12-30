@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -181,18 +182,15 @@ func TestFicheroEntero(t *testing.T) {
 	if len(x.Puestos()) != 9 || len(x.Huella) != 8 {
 		t.Fatal(x.Puestos(), x.Huella)
 	}
-	l, err := x.Abrir(k, []int{1, 5})
-	if err != nil || len(l) != 2 || direccion(l[1]) != x.Puestos()[1] || direccion(l[5]) != x.Puestos()[5] {
+	l, err := x.Abrir(k, map[int]string{1: x.Puestos()[1][0], 5: x.Puestos()[5][0]})
+	if err != nil || len(l) != 2 || direccion(l[1]) != x.Puestos()[1][0] || direccion(l[5]) != x.Puestos()[5][0] {
 		t.Fatal("se piden dos y salen esas dos:", len(l), err)
 	}
 	ajeno, _ := cifrado.NuevaClave()
 	otro, err := Cerrar(Codigo(ajeno.PublicKey()), "c", nuevas(t, 2, 5, 8))
 	debe(t, err)
-	repetido, err := Cerrar(codigo, "c", nuevas(t, 0, 5, 8))
-	debe(t, err)
 	for que, y := range map[string]any{
 		"otro código":      Fichero{V: 1, Codigo: codigo, Paquetes: []Paquete{f.Paquetes[0], f.Paquetes[1], otro}},
-		"puesto repetido":  Fichero{V: 1, Codigo: codigo, Paquetes: []Paquete{f.Paquetes[0], f.Paquetes[1], repetido}},
 		"paquete repetido": Fichero{V: 1, Codigo: codigo, Paquetes: []Paquete{f.Paquetes[0], f.Paquetes[0]}},
 		"vacío":            Fichero{V: 1, Codigo: codigo},
 		"otra versión":     Fichero{V: 2, Codigo: codigo, Paquetes: f.Paquetes},
@@ -202,12 +200,32 @@ func TestFicheroEntero(t *testing.T) {
 			t.Errorf("%s: parece una copia buena", que)
 		}
 	}
+	// Un servidor nuevo trae otra llave para un puesto que ya tiene: están las dos y sale la que se pide.
+	relevo := nuevas(t, 6, 7)
+	d, err := Cerrar(codigo, "d", relevo)
+	debe(t, err)
+	x, err = Leer(guardar(t, Fichero{V: 1, Codigo: codigo, Paquetes: append(slices.Clone(f.Paquetes), d)}))
+	debe(t, err)
+	if len(x.Puestos()) != 9 || len(x.Puestos()[6]) != 2 || len(x.Puestos()[5]) != 1 {
+		t.Fatal(x.Puestos())
+	}
+	for _, quien := range x.Puestos()[6] {
+		if l, err := x.Abrir(k, map[int]string{6: quien}); err != nil || len(l) != 1 || direccion(l[6]) != quien {
+			t.Fatal(l, err)
+		}
+	}
+	if x.Puestos()[6][1] != direccion(relevo[6]) {
+		t.Fatal(x.Puestos()[6])
+	}
+
 	f.Paquetes = f.Paquetes[:2]
 	if x, err = Leer(guardar(t, f)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := x.Abrir(k, []int{2}); err == nil {
-		t.Error("esa llave no está en la copia")
+	for _, q := range []map[int]string{{2: direccion(relevo[6])}, {1: x.Puestos()[4][0]}} {
+		if _, err := x.Abrir(k, q); err == nil {
+			t.Error("esa llave no está en la copia, o es de otro puesto")
+		}
 	}
 }
 

@@ -35,7 +35,7 @@ def hechos(carpeta, mentiroso="", marca=()) -> dict:
     for x in s:
         if x["que"] == "listo":
             listos.setdefault(x["equipo"], x)
-    empieza = min((x["hora"] for x in listos.values()), default=0.0) if len(listos) < ajustes["equipos_al_empezar"] else sorted(x["hora"] for x in listos.values())[ajustes["equipos_al_empezar"] - 1]
+    empieza = next((x["hora"] for x in s if x["que"] == "empieza"), 0.0)
     horas = [empieza, *(x["hora"] for x in aportes)]
     mitad = {n: x for n, x in listos.items() if x["hora"] > empieza + 60}
     primero = {n: next((y["hora"] for y in aportes if y["equipo"] == n and y["hora"] >= x["hora"]), None) for n, x in mitad.items()}
@@ -53,6 +53,9 @@ def hechos(carpeta, mentiroso="", marca=()) -> dict:
         "caidos": sorted(caidos), "trozos_perdidos": sum(dados[n] - hechas[n] for n in caidos), "mismo_sha256": bool(finales) and all(h == ultima for h in finales.values()),
         "acaban_con": finales, "cobran": {n: {"aportes": 0, "ejercicios": 0, "escritas": 0} if n in echados else q for n, q in suyas.items()}, "pagado_igual_que_aceptado": suyas == apuntadas,
         "echados": {n: estado["equipos"][n]["fuera"] for n in sorted(echados)}, "tarde": sum(x["que"] == "tarde" for x in s), "repasos": len(leer(c / "repasos.jsonl"))}
+    if mitad and caidos:  # como lo pide abierto.decidir
+        r["entrar_salir"] = {k: r[k] for k in ("paro_max_minutos", "trozos_perdidos", "mismo_sha256", "pagado_igual_que_aceptado")} | {
+            "aporta_en_minutos": max((x["aporta_en_minutos"] if x["aporta_en_minutos"] is not None else 999.0) for x in r["entran_a_mitad"].values())}
     if mentiroso:
         r["mentiroso"] = {"repaso": ajustes["repasar"], "pagado_falso": r["cobran"].get(mentiroso, {}).get("escritas", 0), "trozos_falsos": suyas.get(mentiroso, {}).get("aportes", 0),
                           "honrados_acusados": len(echados - {mentiroso})}

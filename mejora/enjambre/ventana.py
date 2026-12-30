@@ -35,7 +35,7 @@ class No(Exception):
 def publico(carpeta: Path, ruta: str) -> bool:
     """Lo que cualquiera puede leer: los resultados, y no el estado interno ni los gradientes. Los secretos no están en la carpeta."""
     f = carpeta / ruta
-    fuera = ruta == "recogido" or ruta.startswith("aportes/") or any(x.startswith(".") for x in Path(ruta).parts) or f.suffix in (".npy", ".parte")
+    fuera = ruta == "recogido" or "aportes" in Path(ruta).parts or any(x.startswith(".") for x in Path(ruta).parts) or f.suffix in (".npy", ".parte")
     return not fuera and not f.is_symlink() and f.resolve().is_relative_to(carpeta.resolve()) and f.is_file()
 
 
@@ -79,17 +79,17 @@ class Ritmo:
 class Carpeta:
     """Unos resultados, para que se puedan recoger. Lo que se puede hacer además lo añade cada cual en `leer` y `escribir`."""
 
-    def __init__(self, carpeta, invitacion: str):
-        self.dir, self.invitacion = Path(carpeta), invitacion
+    def __init__(self, carpeta, invitacion: str, publica=None):
+        self.dir, self.invitacion, self.publica = Path(carpeta), invitacion, Path(publica or carpeta)
 
     def ficheros(self) -> dict:
-        return listar(self.dir)
+        return listar(self.publica)
 
     def leer(self, ruta: str, q: dict):
         """Lo que se contesta a una lectura: un diccionario, unos bytes o la ruta de un fichero."""
         raise No(404, "no existe")
 
-    def escribir(self, ruta: str, nombre: str, cuerpo: bytes) -> dict:
+    def escribir(self, ruta: str, q: dict, nombre: str, cuerpo: bytes) -> dict:
         """Lo que se contesta a una petición ya comprobada del equipo `nombre`."""
         raise No(404, "no existe")
 
@@ -132,6 +132,8 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
                 self.responder(e.codigo, {"error": str(e)})
             except (KeyError, ValueError, TypeError, AttributeError) as e:
                 self.responder(400, {"error": f"petición mal hecha: {type(e).__name__}"})
+            except FileNotFoundError:  # estaba hace un momento y ya no; sin contestar, quien pregunta insistiría un buen rato
+                self.responder(404, {"error": "ya no está"})
             except OSError:  # se ha ido a mitad
                 self.close_connection = True
 
@@ -146,21 +148,24 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
         def do_POST(self):
             self.atender(self.escribir)
 
-        def leer(self):
+        def partes(self) -> tuple[str, dict]:
             u = urlsplit(self.path)
-            q = {k: v[0] for k, v in parse_qs(u.query).items()}
-            if u.path in ("/ficheros", "/fichero"):
+            return u.path, {k: v[0] for k, v in parse_qs(u.query).items()}
+
+        def leer(self):
+            ruta, q = self.partes()
+            if ruta in ("/ficheros", "/fichero"):
                 if not lectura.deja(self.client_address[0]):
                     raise No(429, "demasiadas peticiones seguidas: espera un poco")
-                if u.path == "/fichero" and not publico(casa.dir, q["ruta"]):
+                if ruta == "/fichero" and not publico(casa.publica, q["ruta"]):
                     raise No(404, "no existe")
-                self.responder(200, casa.ficheros() if u.path == "/ficheros" else casa.dir / q["ruta"])
-            elif u.path == "/recogido":
+                self.responder(200, casa.ficheros() if ruta == "/ficheros" else casa.publica / q["ruta"])
+            elif ruta == "/recogido":
                 self.con_firma()
-                (casa.dir / "recogido").write_text("si\n")
+                (casa.publica / "recogido").write_text("si\n")
                 self.responder(200, {})
             else:
-                self.responder(200, casa.leer(u.path, q))
+                self.responder(200, casa.leer(ruta, q))
 
         def escribir(self):
             largo = int(self.headers.get("Content-Length") or 0)
@@ -171,7 +176,7 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
             if len(cuerpo) != largo:
                 raise OSError("cortado")
             self.con_firma(cuerpo)
-            self.responder(200, casa.escribir(self.path, self.headers.get("X-Equipo") or "", cuerpo))
+            self.responder(200, casa.escribir(*self.partes(), self.headers.get("X-Equipo") or "", cuerpo))
 
     class Servidor(ThreadingHTTPServer):
         daemon_threads, request_queue_size, allow_reuse_address = True, 64, True

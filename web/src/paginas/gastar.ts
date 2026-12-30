@@ -1,4 +1,4 @@
-// El trozo de «Preguntar» para gastar monedas de ensayo. Solo se enseña dentro del programa y cuando la
+// El trozo de «Preguntar» para gastar monedas. Solo se enseña dentro del programa y cuando la
 // pregunta va a salir a la red. Vive bajo el campo de escribir, así que ocupa poco: el interruptor, lo que hay y
 // una ventana para recargar. La explicación se abre sola al encenderlo y se recoge al preguntar.
 import type { Turno } from "../charla.ts";
@@ -7,7 +7,9 @@ import { h, ponTexto } from "../dom.ts";
 import { leerMonedas, type Monedas, monedasYa, recargar, usarMonedas } from "../gastar.ts";
 import { icono } from "../iconos.ts";
 import { monedas, t } from "../idioma.ts";
+import { gasto, leerSituacion } from "../moneda.ts";
 import { ficha } from "../piezas.ts";
+import { directorio } from "../red/directorio.ts";
 import { Fallo } from "../red/pedir.ts";
 
 const CANTIDADES = [1, 5, 20];
@@ -56,8 +58,10 @@ export function zonaMonedas(): ZonaMonedas {
   const tuyas = h("dd");
   const boton = h("button", { type: "button", clase: "boton menudo", onclick: () => void pedirRecarga() }, m.recargar);
   const info = h("button", { type: "button", clase: "boton menudo", title: m.quePasa, "aria-label": m.quePasa, "aria-expanded": "false", "aria-controls": "explica-monedas", onclick: () => explicar(explica.hidden !== false) }, icono("info"));
-  const explica = h("div", { id: "explica-monedas", clase: "explica", hidden: true }, h("p", null, m.explica, " ", m.cuanto), h("p", null, m.publico));
-  const cuerpo = h("div", { clase: "monedero" },
+  const destino = h("p", null, t.moneda.gasto.no_se);
+  const explica = h("div", { id: "explica-monedas", clase: "explica", hidden: true }, h("p", null, m.explica, " ", m.cuanto), destino, h("p", null, m.publico));
+  void directorio().then(async (d) => d && ponTexto(destino, t.moneda.gasto[gasto(d.red, await leerSituacion(d.red))]));
+  const cuerpo = h("div", { clase: "mi-cartera" },
     h("dl", null, h("div", null, h("dt", null, m.credito), credito), h("div", null, h("dt", null, m.tuyas), tuyas)), info, boton);
   const aviso = h("p", { clase: "nota", role: "status", hidden: true });
   const nodo = h("div", { clase: "gastar", hidden: true },
@@ -86,7 +90,7 @@ export function zonaMonedas(): ZonaMonedas {
           type: "radio", name: "cantidad", value: c, marcado: c === n, disabled: BigInt(x.saldo ?? 0) < BigInt(c) * UNA,
           onchange: () => ponTexto(confirma, m.confirmar((n = c))),
         }), h("span", null, c))))),
-      h("p", { clase: "tenue" }, m.cuanto),
+      h("p", { clase: "tenue" }, m.cuanto, " ", destino.textContent),
       h("div", { clase: "nota con-icono" }, icono("aviso"), confirma),
     ], [
       { texto: t.cancelar, valor: false },

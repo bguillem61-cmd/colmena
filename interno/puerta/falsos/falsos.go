@@ -118,7 +118,7 @@ func NuevaRedCon(manifiesto []byte, fuente azar.Fuente, veces float64, rondasTur
 	p := perfil.Perfiles["local"]
 	p.RondasTurno = rondasTurno
 	red := perfil.Red{V: 1, Perfil: p, CadenaID: 42161, Manifiesto: sobre.ID(bm), Campana: sobre.ID(bc), Azar: "falso:prueba"}
-	red.Contratos.Liquidador = Dir(Clave())
+	red.Contratos.Liquidador, red.Contratos.Fondo = Dir(Clave()), Dir(Clave())
 	red.Contratos.Genesis = r.Reloj.Ahora().Unix() - 60
 	red.Contestadores = []perfil.Contestador{{Nodo: Dir(r.Contestador), ClaveX: sobre.B64.EncodeToString(r.X.PublicKey().Bytes()), Responsable: "Pruebas, S.L.", Contacto: "pruebas@example.org", Pais: "ES"}}
 	r.Azar = &enlace.Falso{Semilla: "prueba", Ahora: r.Reloj.Ahora, Espera: r.Reloj.Espera}

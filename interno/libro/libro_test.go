@@ -13,6 +13,7 @@ import (
 
 	"colmena/interno/libro"
 	"colmena/interno/libro/redfalsa"
+	"colmena/interno/merkle"
 	"colmena/interno/perfil"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
@@ -122,7 +123,11 @@ func comprobar(t testing.TB, r *redfalsa.Red, k *libro.Cuentas) {
 	if err != nil {
 		t.Fatalf("resumen ilegible: %v\n%s", err, k.Resumen)
 	}
-	if l.Datos != k.Datos || l.Raiz() != k.Raiz || l.Puntos != k.Puntos || l.Unidades.Cmp(k.Unidades) != 0 || l.Divisor != k.Divisor {
+	var cobran int64
+	for _, p := range k.Pagos {
+		cobran += p.Puntos
+	}
+	if l.Datos != k.Datos || l.Raiz() != k.Raiz || l.Puntos != cobran || k.Motivo == "" && cobran != k.Puntos || l.Unidades.Cmp(k.Unidades) != 0 || l.Divisor != k.Divisor {
 		t.Fatalf("el resumen leído no dice lo mismo que las cuentas")
 	}
 	for _, f := range k.Filas {
@@ -147,8 +152,11 @@ func comprobar(t testing.TB, r *redfalsa.Red, k *libro.Cuentas) {
 	if uso.Cmp(new(big.Int).Sub(k.Uso, k.Quema)) != 0 {
 		t.Fatalf("el uso repartido (%s) no es lo usado menos lo destruido", uso)
 	}
-	if k.HayInforme() != (k.Unidades.Sign() > 0) {
-		t.Fatal("hay informe si y solo si hay algo que repartir")
+	if k.HayInforme() != (k.Presupuesto.Sign() > 0) {
+		t.Fatal("toda época se cierra con un informe mientras quede algo por crear")
+	}
+	if minimo := k.HayInforme() && k.Motivo != ""; minimo != (k.HayInforme() && l.Minimo()) || minimo && k.Unidades.Cmp(big.NewInt(1)) != 0 {
+		t.Fatalf("informe mínimo: %v, %q, u=%s", l.Minimo(), k.Motivo, k.Unidades)
 	}
 }
 
@@ -206,8 +214,8 @@ func TestEpocaNormal(t *testing.T) {
 		}
 	}
 	k := e.cerrar()
-	if !k.HayInforme() || k.Nodos != 5 || k.Puntos != total {
-		t.Fatalf("informe=%v (%s) nodos=%d puntos=%d, esperados %d", k.HayInforme(), k.Motivo, k.Nodos, k.Puntos, total)
+	if k.Motivo != "" || k.Nodos != 5 || k.Puntos != total {
+		t.Fatalf("%q: nodos=%d puntos=%d, esperados %d", k.Motivo, k.Nodos, k.Puntos, total)
 	}
 	if n := strings.Count(string(k.Resumen), "\nr "); n != 35 {
 		t.Fatalf("%d recibos en el resumen", n)
@@ -238,7 +246,7 @@ func TestEpocaNormal(t *testing.T) {
 	}
 	// Sin época de referencia nadie repasa: esos mismos dictámenes no valen y no se paga nada sin el árbitro.
 	en.Referencia = nil
-	if k2, err = r.Cerrar(en); err != nil || k2.HayInforme() || !strings.Contains(string(k2.Resumen), " ref=-\n") {
+	if k2, err = r.Cerrar(en); err != nil || k2.Motivo == "" || !strings.Contains(string(k2.Resumen), " ref=-\n") {
 		t.Fatalf("%v %s", err, k2.Resumen)
 	}
 	// Y una época no puede decidir quién repasa en otra que empezó antes de que se pagara.
@@ -414,18 +422,65 @@ func TestEmpresaCero(t *testing.T) {
 	}
 }
 
-func TestPocosOrdenadores(t *testing.T) {
-	e := &escena{t: t, r: nueva(t)}
-	desde, _ := e.r.Reglas.Turnos(0)
-	for _, x := range e.nodos(3)[:2] {
-		e.bueno(x.Recibo(desde, 2))
+// Una semana en la que no se puede pagar a nadie se cierra igual, con un informe mínimo: 17 unidades para el Fondo. Da igual
+// que falte gente, que no haya nadie o que el trabajo no llegue para crear nada. Lo hecho queda escrito y sus vales no se cobran.
+func TestInformeMinimo(t *testing.T) {
+	r := nueva(t)
+	desde, _ := r.Reglas.Turnos(0)
+	fondo := r.Red.Contratos.Fondo
+	pocos := &escena{t: t, r: r}
+	n := pocos.nodos(3)
+	for _, x := range n[:2] {
+		pocos.bueno(x.Recibo(desde, 2))
 	}
-	k := e.cerrar()
-	if k.HayInforme() || k.Nodos != 2 || k.Puntos == 0 || k.Raiz != ([32]byte{}) || len(k.Pagos) != 0 {
-		t.Fatalf("con dos ordenadores no debe haber informe: %+v", k.Motivo)
+	pocos.pon(redfalsa.Cerrar(n[2].Cuenta, tipos.TVale, tipos.Vale{V: 1, Red: r.Red.Contratos.Liquidador, Turno: desde, Cuenta: sobre.Dir(n[2].DirCuenta()),
+		Nodo: sobre.Dir(n[0].Dir()), Pregunta: strings.Repeat("a1", 32), Fichas: 1000}))
+	bastantes := &escena{t: t, r: r, fin: slices.Clone(pocos.fin)}
+	bastantes.bueno(n[2].Recibo(desde, 1))
+	for _, x := range []struct {
+		nombre, motivo string
+		e              *escena
+		presupuesto    int64
+		filas          int
+	}{
+		{"nadie", "solo 0 cuentas", &escena{t: t, r: r}, 1e18, 0},
+		{"menos del mínimo", "solo 2 cuentas", pocos, 1e18, 2},
+		{"no llega para crear nada", "nada que repartir", bastantes, 1, 3},
+	} {
+		for _, abierta := range []bool{false, true} {
+			en := x.e.entrada()
+			en.Presupuesto, en.Abierta, en.UAnterior = big.NewInt(x.presupuesto), abierta, 1_000_000
+			en.Credito = func(common.Address) *big.Int { return big.NewInt(1e18) }
+			k, err := r.Reglas.Cerrar(en)
+			if err != nil {
+				t.Fatal(err)
+			}
+			comprobar(t, r, k)
+			s := string(k.Resumen)
+			if !strings.Contains(k.Motivo, x.motivo) || !strings.HasPrefix(s, "rv1/resumen e=0 ") || !strings.Contains(s, " u=1 uso=0 meta=1000000 ref=-\n") ||
+				!strings.HasSuffix(s, "\np "+fondo+" 0 17 0\n") || strings.Count(s, "\np ") != 1 || strings.Contains(s, "\nc ") || strings.Count(s, "\nr ") != x.filas {
+				t.Fatalf("%s: %q\n%s", x.nombre, k.Motivo, s)
+			}
+			l, _ := libro.LeerResumen(k.Resumen)
+			p, prueba, hay := l.Prueba(common.HexToAddress(fondo))
+			if !hay || !l.Minimo() || l.Puntos != 0 || len(l.Referencia().Puntos) != 0 || !merkle.Comprobar(k.Raiz, p, prueba) || (k.Puntos > 0) != (x.filas > 0) {
+				t.Fatalf("%s: %+v", x.nombre, l)
+			}
+		}
 	}
-	if !strings.HasPrefix(string(k.Resumen), "rv1/resumen e=0 ") || !strings.Contains(string(k.Resumen), " u=0 uso=0 meta=1000 ref=-\n") {
-		t.Fatal("el resumen debe decir que no se crea nada")
+	// Con todo creado no hay nada que publicar. No es una semana más: es el final de la moneda.
+	en := pocos.entrada()
+	en.Presupuesto = new(big.Int)
+	k, err := r.Reglas.Cerrar(en)
+	if err != nil || k.HayInforme() || k.Raiz != ([32]byte{}) || len(k.Pagos) != 0 || !strings.Contains(string(k.Resumen), " u=0 uso=0 ") {
+		t.Fatalf("%v %s", err, k.Resumen)
+	}
+	comprobar(t, r, k)
+	// Una red que no dice cuál es su Fondo no podría cerrar esas semanas: no se admite.
+	red := r.Red
+	red.Contratos.Fondo = ""
+	if _, err := libro.NuevasReglas(red, r.Campana, r.Manifiesto, nil); err == nil || !strings.Contains(err.Error(), "Fondo") {
+		t.Fatal(err)
 	}
 }
 
@@ -661,7 +716,7 @@ func TestDeclararDeMas(t *testing.T) {
 	for _, x := range []struct {
 		medido int64
 		v      string
-	}{{w, libro.Bien}, {(w-150)*10/11 + 1, libro.Bien}, {(w-151)*10/11 - 1, libro.Duda}, {(w-500)*4/5 + 1, libro.Duda}, {(w-501)*4/5 - 1, libro.Mal}, {0, libro.Mal}} {
+	}{{w, libro.Bien}, {(w-300)*20/21 + 1, libro.Bien}, {(w-301)*20/21 - 1, libro.Duda}, {(w-500)*4/5 + 1, libro.Duda}, {(w-501)*4/5 - 1, libro.Mal}, {0, libro.Mal}} {
 		v := redfalsa.Medida(n, x.medido, libro.Bien)
 		if s := c.r.Reglas.Veredicto(&libro.Dictamen{N: n, SumaM: v.SumaM, SumaW: v.SumaW, SumaE: v.SumaE, MaxD: v.MaxD}, w); s != x.v {
 			t.Errorf("declara %d y se miden %d: %s, debía ser %s", w, x.medido, s, x.v)
@@ -1063,14 +1118,16 @@ func TestVales(t *testing.T) {
 	e.pon(vale(cliente, n[1].Dir(), "a2", 500))
 	e.pon(vale(cliente, n[1].Dir(), "a3", 1024)) // pasa del crédito
 	e.pon(vale(pobre, n[1].Dir(), "a4", 1000))   // sin crédito
+	fichas := func(n int64) *big.Int { return new(big.Int).Mul(big.NewInt(n), libro.WeiPorFicha) }
+	tiene := int64(2000)
 	credito := func(c common.Address) *big.Int {
 		if c == cliente.DirCuenta() {
-			return new(big.Int).Mul(big.NewInt(2000), libro.WeiPorFicha)
+			return fichas(tiene)
 		}
 		return nil
 	}
 	en := e.entrada()
-	en.Credito = credito
+	en.Credito, en.Abierta = credito, true
 	k, err := e.r.Reglas.Cerrar(en)
 	if err != nil {
 		t.Fatal(err)
@@ -1080,22 +1137,30 @@ func TestVales(t *testing.T) {
 	if k.Uso.Cmp(una) != 0 || k.Quema.Cmp(big.NewInt(3e17)) != 0 || len(k.Usados) != 2 || k.Usados[0].Uso.Sign()+k.Usados[1].Uso.Sign() != 1 {
 		t.Fatalf("uso %s, quema %s, %v", k.Uso, k.Quema, k.Usados)
 	}
-	// En un ensayo todo lo usado se destruye y nadie lo cobra.
-	r2 := redfalsa.Nueva(redfalsa.Opciones{Semilla: "libro", Perfil: perfilPrueba(), Fin: e.r.Reglas.InicioEpoca(500)})
-	k, err = r2.Reglas.Cerrar(en)
+	// Quien contestó sin estar de alta no cobra, y ese vale tampoco.
+	ultimas := func(k *libro.Cuentas) string { s := string(k.Resumen); return s[strings.Index(s, "\nc "):] }
+	e.pon(vale(cliente, e.r.Nodo("sin alta").Dir(), "00", 1))
+	en.Finales = e.fin
+	if k2, err := e.r.Reglas.Cerrar(en); err != nil || ultimas(k2) != ultimas(k) {
+		t.Fatal("se cobra un vale de quien no está de alta:", err)
+	}
+	// Con la moneda cerrada al terminar la época, todo lo usado se destruye y no lo cobra nadie: las hojas suman solo lo nuevo. Y
+	// como no hay a quién pagar, da igual que quien contestó no esté de alta.
+	en.Abierta, tiene = false, 3000
+	k, err = e.r.Reglas.Cerrar(en)
 	if err != nil {
 		t.Fatal(err)
 	}
-	comprobar(t, r2, k)
-	if k.Uso.Cmp(una) != 0 || k.Quema.Cmp(una) != 0 {
-		t.Fatalf("uso %s, quema %s", k.Uso, k.Quema)
+	comprobar(t, e.r, k)
+	if k.Uso.Cmp(fichas(1000+500+1024+1)) != 0 || k.Quema.Cmp(k.Uso) != 0 || slices.ContainsFunc(k.Pagos, func(p libro.Pago) bool { return p.Uso.Sign() != 0 }) {
+		t.Fatalf("uso %s, quema %s, %+v", k.Uso, k.Quema, k.Pagos)
 	}
 	// Un vale cuenta en la época de su turno, llegue cuando llegue su último acuse.
 	turnoVale = hasta
 	e.pon(vale(cliente, n[1].Dir(), "a5", 100))
 	en.Finales = e.fin
-	k3, err := r2.Reglas.Cerrar(en)
-	if err != nil || k3.Uso.Cmp(una) != 0 || !bytes.Equal(k3.Resumen, k.Resumen) {
+	k3, err := e.r.Reglas.Cerrar(en)
+	if err != nil || !bytes.Equal(k3.Resumen, k.Resumen) {
 		t.Fatal("un vale de la época siguiente no cuenta en esta")
 	}
 	if l := e.r.Reglas.Pagadores(0, e.fin); len(l) != 2 {
@@ -1240,6 +1305,7 @@ func azaroso(t testing.TB, r *redfalsa.Red, semilla int64) *escena {
 func desordenado(t testing.TB, r *redfalsa.Red, semilla int64) {
 	e := azaroso(t, r, semilla)
 	en := e.entrada()
+	en.Abierta = semilla%2 == 0
 	en.Credito = func(c common.Address) *big.Int {
 		return new(big.Int).Mul(big.NewInt(int64(c[3])*20), libro.WeiPorFicha)
 	}

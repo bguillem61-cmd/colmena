@@ -19,6 +19,7 @@ import (
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
 	"colmena/interno/cliente"
+	"colmena/interno/copia"
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
 	"colmena/interno/perfil"
@@ -99,6 +100,39 @@ func recuperarCartera(datos string, palabras []string, confirma bool) (r app.Rec
 	return r, k, nil
 }
 
+// probarCopia mira una copia de las llaves de los puestos. Con palabras, dice si la abren. No guarda ni enseña ninguna llave.
+func probarCopia(b []byte, palabras []string) (r app.CopiaLlaves, err error) {
+	f, err := copia.Interpretar(b)
+	if err != nil {
+		return r, err
+	}
+	r = app.CopiaLlaves{Creada: f.Creada, Huella: f.Huella, Codigo: f.Codigo, Puestos: len(f.Puestos())}
+	if len(palabras) == 0 {
+		return r, nil
+	}
+	r.Malas = cartera.NoExisten(palabras)
+	w, err := cartera.DePalabras(strings.Join(palabras, " "))
+	if errors.Is(err, cartera.ErrPalabras) {
+		r.Ninguna = len(r.Malas) == 0
+		return r, nil
+	}
+	if err != nil {
+		return r, err
+	}
+	k, err := w.ClaveCopia()
+	if err != nil {
+		return r, err
+	}
+	if r.Otra = copia.Codigo(k.PublicKey()) != f.Codigo; r.Otra {
+		return r, nil
+	}
+	if err := f.Probar(k); err != nil {
+		return r, fmt.Errorf("las palabras son las de esta copia, pero está estropeada: %w", err)
+	}
+	r.Abre = true
+	return r, nil
+}
+
 // miOrden es lo que hay que escribir en una ventana de órdenes para llamar a este programa.
 func miOrden() string {
 	if app.LeerClase() == "deb" {
@@ -132,6 +166,7 @@ func conectar(c *app.Config) {
 		cual.Store(k)
 		return carteraApp{k}, nil
 	}
+	c.ProbarCopia = probarCopia
 	c.Recuperar = func(palabras []string, confirma bool) (app.Recuperacion, error) {
 		r, k, err := recuperarCartera(c.Dir, palabras, confirma)
 		if confirma && k != nil {

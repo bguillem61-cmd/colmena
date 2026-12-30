@@ -60,9 +60,9 @@ def corre(orden, plazo=120, mal=False):
     return r
 
 
-def rpc(m, *p):
+def rpc(m, *p, url=""):
     q = json.dumps({"jsonrpc": "2.0", "id": 1, "method": m, "params": list(p)}).encode()
-    with urllib.request.urlopen(urllib.request.Request(RPC, data=q, headers={"Content-Type": "application/json"}), timeout=20) as r:
+    with urllib.request.urlopen(urllib.request.Request(url or RPC, data=q, headers={"Content-Type": "application/json"}), timeout=20) as r:
         j = json.loads(r.read())
     if "error" in j:
         raise RuntimeError(j["error"])

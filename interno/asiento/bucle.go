@@ -100,7 +100,9 @@ func (a *Asiento) pasoMensajes(ctx context.Context) {
 	}
 	a.seguro("azar", func() error { return a.adelantarAzar(ctx) })
 	a.seguro("copia", func() error { a.copiar(ctx); return nil })
-	a.seguro("provisionales", func() error { return a.rehacerVivas(ctx) })
+	if a.yo != SinPuesto {
+		a.seguro("provisionales", func() error { return a.rehacerVivas(ctx) })
+	}
 	a.seguro("limpieza", func() error { return a.podar(ctx) })
 }
 
@@ -120,11 +122,6 @@ func (a *Asiento) pasoCadena(ctx context.Context) {
 	if !bien {
 		return
 	}
-	if f.pend.Hay { // solo se ve mientras se puede vetar: después la cadena ya no dice con qué cuentas se pagó
-		a.seguro("dicho", func() error {
-			return a.alm.ponerDicho(f.pend.Informe.Epoca, f.pend.Informe.Raiz, f.pend.Informe.Datos)
-		})
-	}
 	if a.silMio { // antes de juzgar o cerrar nada: quién ocupa cada puesto
 		a.seguro("sillas_cadena", func() error { return a.sil.AlMenos(ctx, f.ahora) })
 	}
@@ -140,10 +137,15 @@ func (a *Asiento) pasoCadena(ctx context.Context) {
 	} else {
 		a.resuelto("reloj_cadena")
 	}
+	if a.yo == SinPuesto { // le basta con saber qué está pagado y quién repasa
+		a.seguro("pagadas", func() error { return a.pagadas(ctx, f) })
+		return
+	}
 	a.seguro("vigilancia", func() error { return a.vigilar(ctx, f) })
 	a.seguro("finalizar", func() error { return a.finalizar(ctx, f) })
 	a.seguro("pagadas", func() error { return a.pagadas(ctx, f) })
 	a.seguro("historia", func() error { return a.adelantarHistoria(ctx, f) })
+	a.seguro("completar", func() error { return a.completarTextos(ctx, f) })
 	a.seguro("propuesta", func() error { return a.cerrar(ctx, f) })
 	a.seguro("cobros", func() error { return a.cobrar(ctx, f) })
 	a.seguro("silla_viva", func() error { return a.presente(ctx, f) })

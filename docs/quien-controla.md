@@ -3,9 +3,11 @@
 | Parte | Hoy | Qué hace que deje de ser así |
 |---|---|---|
 | Aprobar los pagos semanales | Empresa: 9 puestos de 9 | Hacen falta 6 puestos para pagar y bastan 3 para frenar. Con 4 puestos ajenos no puede pagar sola; con 7 no puede ni frenar. Los puestos iniciales caducan a los 365, 548 y 731 días, y puede pedirlos quien más haya trabajado. Un puesto que calla 60 días se puede pedir antes |
+| Dónde están esos puestos | En 3 servidores de la empresa, 3 puestos en cada uno. Quien robara un servidor podría frenar los pagos | Antes del primer pago, hacia el día 40, la empresa los reparte en 5 servidores, 2 como mucho en cada uno |
 | Copia de las llaves de esos puestos | Una persona de la empresa. Está cerrada y solo la abren sus 12 palabras; quien las tuviera junto con la copia podría aprobar pagos sin los servidores | Cuando los puestos los ocupe otra gente: de sus llaves no hay copia |
-| Fondo del 5 % | Los mismos 9 puestos, con 7 días de aviso público | Lo mismo |
-| Qué modelo se usa | Los mismos 9 puestos | Lo mismo |
+| Comprobar el trabajo | Empresa: un árbitro suyo, que va escrito en el programa. También los voluntarios que ya tienen trabajo pagado | Cuando haya árbitros de otra gente. Si callan todos, comprueban los nueve puestos: cuenta lo que digan igual seis |
+| Fondo del 5 % | Los mismos 9 puestos: 6 para gastar algo, con 7 días de aviso público en los que 3 pueden pararlo | Lo mismo |
+| Qué modelo se usa y quién ocupa un puesto | Igual que el fondo. Se ve con `red silla accion ver`: qué hay anunciado, quién lo firma y por qué | Lo mismo |
 | Tope, reparto 85/10/5 y bloqueo de un año | Nadie: están fijos en el contrato | Ya no lo controla nadie |
 | Desde cuándo se puede enviar la moneda a otra persona | Empresa: puede adelantarlo una vez, con 7 días de aviso. No puede retrasarlo ni volver a cerrar la moneda | Se abre sola al año, haga lo que haga la empresa. Desde entonces ya no lo controla nadie |
 | Puertas de entrada | Empresa | Cuando otras lleven dos tercios del tráfico durante 30 días. Cualquiera puede montar una hoy |

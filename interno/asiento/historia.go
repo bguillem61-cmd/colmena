@@ -1,8 +1,10 @@
 package asiento
 
 import (
-	"bytes"
 	"context"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,10 +17,9 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
-// Quién repasa sale de los puntos con los que se pagó una época anterior (sección 4 del protocolo). Los nueve
-// puestos tienen que usar los mismos. La cadena guarda para siempre la raíz de los pagos, que no dice los puntos;
-// el sha256 de las cuentas solo lo enseña mientras se pueden vetar. Quien lo vio entonces lo recuerda; quien llega
-// después, o ha perdido su disco, se fía de lo que enseñen más puestos.
+// Quién repasa sale de los puntos con los que se pagó una época anterior (sección 4 del protocolo). Los nueve puestos
+// tienen que usar los mismos. La cadena guarda para siempre la raíz de los pagos, y esa raíz ata el texto entero de las
+// cuentas: quien llega después, o ha perdido su disco, las acepta de cualquiera y las comprueba contra ella.
 
 // errSinHistoria: una época de la que depende quién repasa todavía se puede pagar.
 var errSinHistoria = errors.New("está sin cerrar una época de la que depende quién repasa")
@@ -73,8 +74,8 @@ func (a *Asiento) historia(ctx context.Context, e uint32) (*libro.Referencia, er
 		x.h = antes.h
 	default:
 		r, err := a.cuentasPagadas(ctx, k)
-		if errors.Is(err, errPerdidas) { // vale lo mismo para todos: como si aún no hubiera trabajado nadie
-			x.h, x.perdida = &libro.Referencia{Epoca: k}, a.ahora()
+		if errors.Is(err, errPerdidas) { // como si aún no hubiera trabajado nadie: solo cuenta lo que digan los árbitros
+			x.h, x.perdida = &libro.Referencia{Epoca: k, Perdida: true}, a.ahora()
 		} else if err != nil {
 			return nil, fmt.Errorf("no consigo las cuentas de la época %d, de las que sale quién repasa en la %d: %w", k, e, err)
 		} else {
@@ -120,8 +121,8 @@ func (a *Asiento) adelantarHistoria(ctx context.Context, f foto) error {
 	return nil
 }
 
-// referencia busca la última época pagada de las que ya lo estaban, por fecha, antes de empezar esta. firme es false
-// si alguna de las que se saltan aún se podría pagar aunque este puesto no vea en ella nada que pagar.
+// referencia busca la última época que pagó a alguien de las que ya estaban pagadas, por fecha, antes de empezar esta. firme
+// es false si alguna de las que se saltan aún se podría pagar aunque este puesto no vea en ella nada que pagar.
 func (a *Asiento) referencia(ctx context.Context, e uint32) (k uint32, hay, firme bool, err error) {
 	mirado, err := a.alm.contador("pagadas")
 	if err != nil {
@@ -135,11 +136,11 @@ func (a *Asiento) referencia(ctx context.Context, e uint32) (k uint32, hay, firm
 		if err != nil {
 			return 0, false, false, err
 		}
-		if s.Estado == ePagada {
+		if s.Estado == ePagada && !s.Minimo {
 			return k, true, firme, nil
 		}
-		if uint64(k) < mirado {
-			continue // la cadena ya pasó de largo por ella
+		if uint64(k) < mirado || s.Estado == ePagada {
+			continue // la cadena ya pasó de largo por ella, o se cerró sin pagar a nadie
 		}
 		if a.c.Cadena == nil {
 			return 0, false, false, errSinHistoria
@@ -165,18 +166,22 @@ func (a *Asiento) referencia(ctx context.Context, e uint32) (k uint32, hay, firm
 		}
 		if s, _, err = a.alm.epoca(k); err != nil {
 			return 0, false, false, err
-		} else if s.Estado == ePagada {
+		} else if s.Estado == ePagada && !s.Minimo {
 			return k, true, firme, nil
 		}
 	}
 	return 0, false, firme, nil
 }
 
-// errPerdidas: la red cambió de manos y ya nadie conserva las cuentas de una época pagada.
-var errPerdidas = errors.New("esas cuentas se perdieron cuando la red cambió de manos")
+var (
+	// errNoAparecen: ningún puesto enseña unas cuentas ya pagadas. Mientras se buscan no se sabe quién repasa.
+	errNoAparecen = fmt.Errorf("ningún puesto enseña esas cuentas: %w", errSinHistoria)
+	// errPerdidas: hace 12 DIA que se buscan y siguen sin aparecer.
+	errPerdidas = errors.New("esas cuentas no las conserva nadie")
+)
 
-// cuentasPagadas da el texto con el que se pagó una época, comprobado: las cuentas que este puesto rehízo, las que
-// vio publicadas en la cadena o, si no, las que enseñan más puestos.
+// cuentasPagadas da las cuentas con las que se pagó una época, o al menos su cola: las que están aquí o las que enseñe
+// quien sea. La raíz de la cadena ata el texto entero: o la da, o no son esas.
 func (a *Asiento) cuentasPagadas(ctx context.Context, e uint32) (*libro.Resumen, error) {
 	if a.c.Cadena == nil {
 		return nil, errSinHistoria
@@ -191,103 +196,117 @@ func (a *Asiento) cuentasPagadas(ctx context.Context, e uint32) (*libro.Resumen,
 	if err != nil {
 		return nil, err
 	}
-	dicho, hay := a.alm.dicho(e, raiz)
-	if hay {
-		s.Datos = fmt.Sprintf("%x", dicho)
-	}
-	if _, mias := a.alm.propuesta(e, idBytes(s.Datos)); hay || mias {
-		if r, err := a.resumenPagado(e, s.Datos); !errors.Is(err, errNoEsta) {
-			return r, err
+	if s.Estado == ePagada && s.Datos != "" {
+		if r, err := a.resumenPagado(e, s.Datos); err == nil && r.Raiz() == raiz {
+			return r, nil
 		}
 	}
-	return a.preguntarCuentas(ctx, e, raiz, dicho, hay)
-}
-
-// preguntarCuentas pide a los demás el texto de unas cuentas pagadas. Si se sabe su sha256 vale solo ese; si no, gana
-// el que enseñen más puestos. Un empate no decide nada: se volverá a preguntar.
-func (a *Asiento) preguntarCuentas(ctx context.Context, e uint32, raiz, dicho [32]byte, sabido bool) (*libro.Resumen, error) {
-	var mu sync.Mutex
-	contestan, votos := 0, map[[32]byte]int{}
-	leidas, textos := map[[32]byte]*libro.Resumen{}, map[[32]byte][]byte{}
-	ruta := fmt.Sprintf("/v1/epocas/%d/resumen", e)
-	if sabido {
-		ruta += fmt.Sprintf("?datos=%x", dicho)
-	}
-	// De tres en tres: cada texto puede ocupar muchos megas.
-	if err := enParalelo(ctx, 3, tipos.NumPuestos, func(i int) error {
-		if i == a.yo {
-			return nil
-		}
-		var t []byte
-		c, fin := context.WithTimeout(ctx, a.t.Peticion)
-		err := a.pedir(c, i, http.MethodGet, ruta, nil, &t, maxLista)
-		fin()
-		var z *Rechazo
-		if err != nil && !(errors.As(err, &z) && z.Estado == http.StatusNotFound) {
-			return nil
-		}
-		r, malo := libro.LeerResumen(t)
-		mu.Lock()
-		defer mu.Unlock()
-		contestan++
-		if err != nil || malo != nil || r.Epoca != e || r.Red != a.r.TextoRed() || r.Raiz() != raiz || sabido && r.Datos != dicho {
-			return nil
-		}
-		if votos[r.Datos]++; votos[r.Datos] == 1 {
-			leidas[r.Datos], textos[r.Datos] = r, t
-		}
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	if contestan+1 < tipos.Quorum && !(sabido && len(votos) > 0) {
-		return nil, fmt.Errorf("solo contestan %d de los otros puestos", contestan)
-	}
-	var mejor [32]byte
-	empate := false
-	for d, n := range votos {
-		if m := votos[mejor]; n > m {
-			mejor, empate = d, false
-		} else if n == m {
-			empate = true
-		}
-	}
+	datos, contestan, err := a.textoConRaiz(ctx, e, raiz)
 	switch {
-	case len(votos) == 0 && a.perdidasPara(e, a.ahora().Unix()):
+	case errors.Is(err, errNoAparecen) && a.yaNoAparecen(e) && contestan+1 >= tipos.Quorum:
 		return nil, errPerdidas
-	case len(votos) == 0:
-		return nil, errors.New("ningún puesto las enseña")
-	case empate:
-		return nil, errors.New("los demás puestos enseñan cuentas distintas y ninguna gana")
-	}
-	if err := errors.Join(a.alm.ponerTexto(e, mejor, textos[mejor]), a.alm.ponerDicho(e, raiz, mejor)); err != nil {
+	case err != nil:
 		return nil, err
 	}
-	return leidas[mejor], a.guardarPagada(ctx, e, mejor[:])
-}
-
-// --- Lo que dijo la cadena de cada época: raíz de los pagos y sha256 de sus cuentas ---
-
-func claveDicho(e uint32) []byte { return junta([]byte("dicho|"), n32(e)) }
-
-func (m *almacen) ponerDicho(e uint32, raiz, datos [32]byte) error {
-	v := junta(raiz[:], datos[:])
-	igual := false
-	m.db.View(func(tx *bolt.Tx) error { igual = bytes.Equal(tx.Bucket(bMeta).Get(claveDicho(e)), v); return nil })
-	if igual {
-		return nil
+	if err := a.guardarPagada(ctx, e, datos); err != nil {
+		return nil, err
 	}
-	return m.db.Update(func(tx *bolt.Tx) error { return tx.Bucket(bMeta).Put(claveDicho(e), v) })
+	return a.resumenPagado(e, hex.EncodeToString(datos))
 }
 
-// dicho da el sha256 de las cuentas que tienen esa raíz. false si no se sabe, o si lo que se vio fue otro informe.
-func (m *almacen) dicho(e uint32, raiz [32]byte) (datos [32]byte, hay bool) {
-	m.db.View(func(tx *bolt.Tx) error {
-		if v := tx.Bucket(bMeta).Get(claveDicho(e)); len(v) == 64 && bytes.Equal(v[:32], raiz[:]) {
-			copy(datos[:], v[32:])
-			hay = true
+// yaNoAparecen dice si unas cuentas pagadas se pueden dar por perdidas: hace 12 DIA que este puesto las busca. Es lo que se
+// deja a quien las guarda para que las vuelva a entregar. La primera vez apunta cuándo empezó.
+func (a *Asiento) yaNoAparecen(e uint32) bool {
+	clave, ahora := fmt.Sprintf("busca|%d", e), a.ahora().Unix()
+	desde, err := a.alm.contador(clave)
+	if err == nil && desde == 0 {
+		desde = uint64(ahora)
+		err = a.alm.ponerContador(clave, desde)
+	}
+	return err == nil && ahora >= int64(desde)+(libro.DiasEntrega+libro.DiasReunir)*a.c.Red.Perfil.Dia
+}
+
+// GuardarCola acepta de cualquiera las cuentas de una época pagada que aquí faltan. Dice si hacían falta.
+func (a *Asiento) GuardarCola(ctx context.Context, e uint32, t []byte) (bool, error) {
+	s, _, err := a.alm.epoca(e)
+	if err != nil {
+		return false, a.averiado(err)
+	}
+	if s.Estado == ePagada && s.Datos != "" {
+		return false, nil
+	}
+	r, err := libro.LeerResumen(t)
+	if actual, ok := a.r.EpocaEn(a.ahora().Unix()); err != nil || r.Epoca != e || r.Red != a.r.TextoRed() || !ok || e >= actual {
+		return false, no(http.StatusUnprocessableEntity, "cuentas", "Eso no son las cuentas de esa época.")
+	}
+	if a.c.Cadena == nil {
+		return false, no(http.StatusServiceUnavailable, "sin_cadena", "Este puesto no tiene conexión con la cadena.")
+	}
+	a.devueltas.mu.Lock() // de una en una: si no, dos iguales a la vez harían el trabajo dos veces
+	defer a.devueltas.mu.Unlock()
+	if _, hay := a.alm.texto(e, r.Datos[:]); hay {
+		return false, nil
+	}
+	raiz, err := a.devueltas.raiz(ctx, a, e)
+	switch {
+	case err != nil:
+		return false, no(http.StatusServiceUnavailable, "sin_cadena", "Este puesto no consigue leer la cadena.")
+	case raiz == ([32]byte{}) || r.Raiz() != raiz:
+		return false, no(http.StatusUnprocessableEntity, "raiz", "Esas no son las cuentas con las que se pagó esa época: no dan la raíz que está en la cadena.")
+	}
+	if err := a.alm.ponerTexto(e, r.Datos, t); err != nil {
+		return false, a.averiado(err)
+	}
+	if s.Estado == ePagada { // ya se habían dado por perdidas; si no, la siguiente vuelta las encuentra y las apunta
+		if err := a.guardarPagada(ctx, e, r.Datos[:]); err != nil {
+			return false, a.averiado(err)
 		}
-		return nil
+	}
+	a.reg.Info("alguien guardaba las cuentas de una época pagada que aquí faltaban", "epoca", e)
+	return true, nil
+}
+
+// devueltas recuerda un rato la raíz de cada época: si no, cualquiera que mande cuentas falsas gastaría las lecturas de la cadena.
+type devueltas struct {
+	mu sync.Mutex
+	m  map[uint32]raizVista
+}
+
+type raizVista struct {
+	raiz  [32]byte
+	hasta time.Time
+}
+
+func (d *devueltas) raiz(ctx context.Context, a *Asiento, e uint32) ([32]byte, error) {
+	if x, hay := d.m[e]; hay && a.ahora().Before(x.hasta) {
+		return x.raiz, nil
+	}
+	c, fin := context.WithTimeout(ctx, a.t.Peticion)
+	defer fin()
+	r, err := a.c.Cadena.Raiz(c, e)
+	if err == nil {
+		if d.m == nil {
+			d.m = map[uint32]raizVista{}
+		}
+		d.m[e] = raizVista{r, a.ahora().Add(a.t.Copiar)}
+	}
+	return r, err
+}
+
+// ConCuentas da las épocas pagadas cuyas cuentas enseña este puesto.
+func (a *Asiento) ConCuentas() ([]uint32, error) {
+	l := []uint32{}
+	err := a.alm.db.View(func(tx *bolt.Tx) error {
+		return tx.Bucket(bEpocas).ForEach(func(k, v []byte) error {
+			var s estadoEpoca
+			if err := json.Unmarshal(v, &s); err != nil {
+				return err
+			}
+			if s.Estado == ePagada && s.Datos != "" {
+				l = append(l, binary.BigEndian.Uint32(k))
+			}
+			return nil
+		})
 	})
-	return datos, hay
+	return l, err
 }

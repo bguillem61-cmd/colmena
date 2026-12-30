@@ -34,6 +34,8 @@ type Respuesta struct {
 	// W es la evidencia en milésimas (tipos.Intento.W). Generar da la suya; al repasar es la que declaró
 	// quien la hizo, o tipos.SinDicha si nadie declaró nada.
 	W int64
+	// Avance, solo al repasar: por dónde va. Si el repaso se corta, con el mismo se sigue desde ahí. Puede ser nil.
+	Avance *Avance
 }
 
 type Info struct {
@@ -53,7 +55,8 @@ type Motor interface {
 	Texto(ctx context.Context, fichas []int32) (string, error)
 	// Generar llama a cada con cada ficha y el texto nuevo completo en UTF-8 (puede ser "").
 	Generar(ctx context.Context, p Peticion, cada func(ficha int32, texto string)) (Respuesta, error)
-	// Revisar repite la cuenta sobre una respuesta ajena. La evidencia que declara r pasa a Revision.Dicha.
+	// Revisar repite la cuenta sobre una respuesta ajena. La evidencia que declara r pasa a Revision.Dicha. Si r trae
+	// un avance, sigue desde ahí y lo va poniendo al día.
 	Revisar(ctx context.Context, p Peticion, r Respuesta) (tipos.Revision, error)
 	Cerrar() error
 }

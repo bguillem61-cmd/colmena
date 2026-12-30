@@ -9,7 +9,7 @@ Los tipos exactos están en `interno/tipos`, los relojes en `interno/perfil`, lo
 - **Nodo**: ordenador que ayuda. Solo abre conexiones de salida por HTTPS.
 - **Puerta**: servidor de entrada. Cualquiera puede montar una. No firma pagos ni guarda preguntas.
 - **Puesto** (9): guarda recibos, da acuses, rehace las cuentas y firma el informe de cada época.
-- **Árbitro**: motor de los puestos; repite trabajos, alternando los que alguien pone en duda y todos los demás.
+- **Árbitro**: repite trabajos con su propio motor, alternando los que alguien pone en duda y todos los demás. Los que dice `red.json` y, si callan, los nueve puestos.
 - **Contestador**: equipo identificado que responde a personas. Hoy, solo de la empresa, y no gana monedas.
 
 Dos flujos separados: las **tareas** del azar público crean monedas; las **preguntas** de personas nunca.
@@ -25,7 +25,7 @@ Dos flujos separados: las **tareas** del azar público crean monedas; las **preg
 | nodo | clave del nodo | `tipos.Nodo` (con `firma_cuenta` de la cuenta de cobro) |
 | recibo | nodo | `tipos.Recibo` |
 | dictamen | nodo que repasa | `tipos.Dictamen` |
-| arbitraje | árbitro | `tipos.Dictamen` |
+| arbitraje | árbitro de `red.json`, o quien ocupa un puesto | `tipos.Dictamen`; si habla por un puesto, con `puesto` (1 a 9) |
 | vale | cuenta que paga | `tipos.Vale` (con el turno en que se hizo la pregunta) |
 | acuse | puesto | `tipos.Acuse` |
 | propuesta / firma | puesto | `tipos.Propuesta` / firma EIP‑712 del informe |
@@ -85,14 +85,17 @@ intento, pesa `8 + p`. `x = u64(SHA-256("rv1/que" ‖ azar ‖ id)[0:8]) mod sum
 una parte del recibo se descubre con la misma probabilidad que lo que se pretende cobrar de más.
 
 **Quién repasa.** Personas con trabajo ya pagado, y con más peso quien más ha hecho: crear mil identidades no da ni un repaso.
-`H(e)`, la historia para la época `e`, son los `puntos` de las líneas `p` del resumen de la época de referencia: la última con informe pagado de número `<= e − 7`.
-Si no hay ninguna, `H` está vacía y repasa solo el árbitro; también si las cuentas de esa época se perdieron al cambiar la red de manos. Con `S` = suma de `H` y las cuentas en orden de dirección, para `i = 0..255` y hasta tener tres:
+`H(e)`, la historia para la época `e`, son los `puntos` de las líneas `p` del resumen de la época de referencia: la última pagada de número `<= e − 7` que no se cerrara con un
+informe mínimo (sección 5). Así, unas semanas sin gente no borran la historia de quien ya trabajó. Si no hay ninguna, o si sus cuentas se han perdido, `H` está vacía y repasa solo el árbitro. Con `S` = suma de `H` y las cuentas en orden de dirección, para `i = 0..255` y hasta tener tres:
 `h = SHA-256("rv1/repaso" ‖ azar ‖ id ‖ u16(i))`; sale la primera cuenta cuya suma acumulada pasa de `u64(h[0:8]) mod S`. Se salta si es la cuenta del recibo
 (la de su alta en T), si ya salió o si no tiene nodos de alta en T+1 con huecos > 0. De esos nodos, en orden de dirección, toca el número `u64(h[8:16]) mod cuántos`.
 
-La cadena guarda la raíz de los pagos, que no dice los puntos. Un puesto apunta el sha256 de las cuentas mientras el informe está pendiente; si no estaba, toma el texto con esa
-raíz que enseñen más puestos, con cinco contestando al menos. ABIERTO: si la empresa desaparece con los datos de sus puestos, no quedan ni esas cuentas ni un árbitro; nada se
-confirma y la red no vuelve a pagar, aunque otros ocupen los puestos. Mientras una época `<= e − 7` aún se pueda pagar no se sabe `H(e)`: no se ofrecen repasos ni se cierra `e`.
+La cadena no dice los puntos, pero guarda la raíz de los pagos, que ata el texto entero (sección 5, punto 5): da igual quién enseñe unas cuentas, o dan esa raíz o no son esas. Un
+puesto al que le falten las pide a los demás y las acepta de cualquiera. Las guardan todos los nodos (sección 9): basta con que las conserve una persona. Mientras una época `<= e − 7`
+aún se pueda pagar, o no aparezcan las cuentas de la de referencia, no se sabe `H(e)`: no se ofrecen repasos ni se cierra `e`.
+**Cuentas perdidas.** Un puesto que lleva 12 DIA buscando unas cuentas, con otros cinco al menos contestando y sin que las enseñe ninguno, las da por perdidas: `H(e)` queda vacía, el
+resumen de `e` dice `ref=-<k>` y en esa época solo cuenta lo que digan los árbitros. Lo decide cada puesto por sí mismo y hacen falta seis en el mismo caso: con que las enseñe uno, no
+pasa. No da historia ni puntos a nadie, y quien arbitra entonces ya podía pagar lo que quisiera. Si aparecen más tarde, valen para las épocas aún sin cerrar.
 
 Los tres pueden repasar, y los tres cobran. `GET /v1/repasos/{T}/{nodo}` devuelve lo que le toca a un nodo; la puerta une las respuestas de los 9.
 Nadie pierde nada por no repasar. Un nodo dedica a repasar como mucho una cuarta parte de su tiempo.
@@ -106,11 +109,19 @@ de fichas. Un arbitraje vale igual, pero de cualquier intento. Lo que no vale no
 - `lp` lleva un byte por ficha. Las cuatro medidas (`suma_m`, `suma_w`, `suma_e`, `max_d`) son enteros obligatorios de 0 a 2^40, y `suma_e` no pasa de `suma_w + 1`. Si no, no vale.
 - Un recibo no válido, o que no cuenta por haber otro del mismo turno, ni se repasa ni se anula. Uno válido con `P(r) = 0` no se repasa, pero se puede anular.
 
-Lo que dicen los árbitros de un recibo. Cada árbitro tiene una sola voz: `mal` si lo dice de algún intento; si no, `bien` si lo dice de alguno. En un empate no manda nadie.
-- El árbitro **anula** un recibo si dice `mal` de cualquiera de sus intentos. Con varios árbitros, si son más los que dicen `mal` que los que dicen `bien`.
-- El árbitro **avala** un recibo no anulado si dice `bien` de `q(r)`. Con varios árbitros, si son más los `bien` que los `mal` de ese intento.
+**Quién arbitra.** Las claves de `arbitros` de `red.json` y los nueve puestos. El arbitraje de un puesto lleva su número en `puesto` y sus acuses solo cuentan si quien lo firma lo
+ocupaba a esa hora. Hay una voz por clave de `red.json` y una por puesto, aunque cambie de manos.
+- **Mandan seis puestos.** Lo que digan igual seis puestos distintos está por encima de todo. Menos de seis no cuentan para nada: ni avalan, ni anulan, ni desmienten. Seis puestos ya
+  pueden pagar lo que quieran y menos no: así, arbitrar no da a nadie un poder que no tuviera. Si no hay seis iguales, deciden los de `red.json`.
+- El programa de un puesto no gasta cálculo en esto mientras hable alguno de `red.json`. Empieza cuando callan 1 DIA. No es una regla de las cuentas.
+- Si en `red.json` hay varios, se reparten el trabajo: el recibo `id` es del número `u64(SHA-256("rv1/reparto" ‖ id)[0:8]) mod n` de la lista. Por cada DIA que pase sin que nadie
+  lo mire, lo puede coger también el siguiente. Los puestos no se reparten nada: miran todos lo mismo y en el mismo orden, porque hacen falta seis.
+
+Lo que dicen los árbitros de un recibo. Cada voz dice una sola cosa: `mal` si lo dice de algún intento; si no, `bien` si lo dice de alguno. En un empate no manda nadie.
+- El árbitro **anula** un recibo si dice `mal` de cualquiera de sus intentos. Con varios en `red.json`, si son más los que dicen `mal` que los que dicen `bien`.
+- El árbitro **avala** un recibo no anulado si dice `bien` de `q(r)`. Con varios en `red.json`, si son más los `bien` que los `mal` de ese intento.
 - El árbitro **desmiente** un dictamen del mismo intento si los veredictos son contrarios (`bien` y `mal`) o si las probabilidades por ficha no cuadran:
-  `Σ|lp − lp'| > 15·n + 255`. Con varios árbitros, manda la mayoría de los que miraron ese intento.
+  `Σ|lp − lp'| > 15·n + 255`. Con varios en `red.json`, manda la mayoría de los que miraron ese intento.
 
 **Repasadores señalados.** Un nodo queda señalado en una época si el árbitro desmiente alguno de sus dictámenes de esa época. No cuenta ninguno de sus dictámenes de esa época:
 ni vota, ni confirma, ni pone en duda, ni cobra. Se señala el nodo, no la cuenta. No hay vueltas: primero se mira lo que dice el árbitro en toda la época, después se quitan los
@@ -138,7 +149,7 @@ cobra por repasar: su dictamen cuenta como los demás. Los de cero puntos no sal
 **El árbitro** repite `q(r)` alternando dos listas: los recibos en duda, y todos los demás por un orden que sale del azar público y pesa según `P(r)`
 (de menor a mayor `u64(SHA-256("rv1/arbitro" ‖ azar ‖ id)[0:8]) / P(r)`). Deja para el final los de los nodos que ya tienen uno anulado o están señalados en la época. No da
 preferencia a quien aún no tiene nada confirmado: si lo hiciera, bastaría con trabajar bien una vez. Un `mal` se repite entero antes de firmarlo, y se firma lo que salga la segunda
-vez. Castigos mayores (perder lo pendiente de otras épocas) apagados mientras `umbrales.castigos = false`.
+vez. Si se corta, sigue por donde iba (MOTOR, sección 6); lo que no llega a terminar no dice nada de nadie: el trabajo queda sin avalar, nunca «bueno». Castigos mayores (perder lo pendiente de otras épocas) apagados mientras `umbrales.castigos = false`.
 
 **Entrada.** Todo el mundo puede darse de alta, pero lo que ocupa quien no tiene historia tiene un tope por turno en cada puesto (altas nuevas y bytes de recibos), para que
 una avalancha de identidades nuevas no deje sin sitio a quien ya trabaja. Va con lo que dura el turno: en uno de 10 minutos, 500 altas nuevas, 2.000 cambios de alta y 64 MB de recibos sin comprimir. Cuando
@@ -157,36 +168,70 @@ mira de uno en uno. Un vale con seis acuses se guarda siempre: la última palabr
 ## 5. Cuentas de una época
 
 Se cierran cuando la época está madura: `ahora >= inicioDeEpoca(e+1) + 30 DIA` (algo después si la red acaba de cambiar de
-manos: sección 9).
+manos: sección 9). Se cierran **todas**, también las que no tienen nada que pagar, y siempre en orden, la más antigua primero.
 
 1. El puesto `(e + intento) mod 9` propone. Antes pide a los demás su lista de finales de la época y la une.
 2. Resumen canónico, texto UTF‑8 con líneas terminadas en `\n`:
-   - línea 1: `rv1/resumen e=<e> red=<liquidador> u=<u> uso=<uso> meta=<D> ref=<k>`, con `k` = época de referencia de la historia, o `-`
+   - línea 1: `rv1/resumen e=<e> red=<liquidador> u=<u> uso=<uso> meta=<D> ref=<k>`, con `k` = época de referencia de la historia; `-` si no hay, `-<k>` si sus cuentas se han perdido
    - una línea por recibo final, en orden de id: `r <id> <nodo> <cuenta> <turno> <puntos>`
    - una línea por dictamen que cobra, en orden de id: `d <id> <nodo> <cuenta> <turno> <puntos>`
    - una línea por cuenta con vales finales, en orden de dirección: `c <cuenta> <cargado> <gastado>`
    - una línea por cuenta con pago, en orden de dirección: `p <cuenta> <puntos> <nuevas> <uso_pagado>`
-   `datos = sha256(resumen)`. El de una época pagada se lee en la cadena: está en el aviso `Publicado` que tiene el mismo `id` que su `Finalizado`.
+   `datos = sha256(resumen)`. El de una época pagada está también en el aviso `Publicado` que tiene el mismo `id` que su `Finalizado`.
    Salen todos los recibos finales de la época, también los que valen 0. Sin alta en ese turno, la cuenta es `-`.
-3. `U` = suma de puntos de recibos y dictámenes. Todo cuenta en la época del turno T del recibo. `nodos` = cuentas distintas con puntos. Si `nodos < min_nodos_pago`, no hay informe.
-   `D = max(U, U_epoca_anterior, meta_fichas)`. `L = Moneda.presupuesto(e)` leído en cadena sin ningún informe pendiente; de una época ya pagada se rehace
-   con `acunadoAntes(e)`.
-   `u = floor(L · U / D)`. Si `u = 0`, no hay informe.
-4. Reparto de `17·u`: `nuevas_i = floor(17u · puntos_i / U)`; lo que sobra se da de uno en uno, por orden de
-   dirección. `uso` = fichas de vales finales · 1e18 / 2000, sin pasar del crédito de cada cuenta (`cargado` menos lo ya usado),
-   aunque haya vales finales de más. Una época que pasa sin informe no cobra sus vales.
-   En el ensayo (`FIN != 0`) lo usado se destruye entero; en una moneda normal, 30 % destruido y 70 % para quien contestó.
+3. `U` = suma de puntos de recibos y dictámenes. Todo cuenta en la época del turno T del recibo. `nodos` = cuentas distintas con puntos.
+   `D = max(U, U_epoca_anterior, meta_fichas, 1)`. `U_epoca_anterior` es la suma de los puntos de las líneas `p` del resumen con el que se pagó la época `e − 1`: 0 si no se
+   pagó o si se cerró con un informe mínimo.
+   `L = Moneda.presupuesto(e)` leído en cadena sin ningún informe pendiente; de una época ya pagada se rehace con `acunadoAntes(e)`.
+   `u = floor(L · U / D)`.
+   **Informe mínimo.** Si `nodos < max(1, min_nodos_pago)` o sale `u = 0`, no se paga a nadie y la época se cierra con `u = 1`, `uso = 0`, ninguna línea `c` y una sola
+   línea `p`: `p <fondo> 0 17 0`, donde `<fondo>` es el contrato Fondo (`contratos.fondo` de `red.json`, en minúsculas). Las líneas `r` y `d`, `meta` y `ref` salen
+   como siempre. Solo si `L = 0`, cuando ya no quede nada por crear, no hay informe: `u = 0`, sin líneas `c` ni `p`.
+4. Reparto de `17·u`: `nuevas_i = floor(17u · puntos_i / U)`; lo que sobra se da de uno en uno, por orden de dirección.
+   **Lo gastado en preguntas.** Los vales finales de la época se cobran en orden de id, a `fichas · 1e18 / 2000` cada uno; de cada cuenta y pregunta, solo uno. Ninguna cuenta
+   gasta más que su crédito, `cargado` menos lo que ya gastó según las líneas `c` de las épocas pagadas anteriores: del vale que no cabe entero se cobra lo que quede.
+   `uso` es la suma.
+   **Qué se destruye** lo dice la cadena: `abierta = Moneda.abiertaEn(inicioDeEpoca(e+1))`. Se lee al hacer las cuentas; han pasado al menos 30 DIA y ya no puede cambiar.
+   - Si es falso (la moneda estaba cerrada al terminar la época; en un ensayo, siempre), se destruye todo lo gastado y `uso_pagado` es 0 en todas las hojas.
+   - Si es verdadero, se destruye `floor(uso · 30 / 100)`. Lo demás es para las cuentas de quienes contestaron, en proporción a lo que se cobró de sus vales y con el mismo
+     redondeo que las nuevas. La cuenta de quien contestó es la de su alta en ese turno, aunque sea con 0 huecos; si no tiene ninguna, ese vale no se cobra.
+
+   Es lo mismo que hace la Caja (`quemaDe`), y tiene que serlo: si las hojas sumaran más que el bote, los últimos no cobrarían nunca.
+   Los vales de una época que se cierra con el informe mínimo, o que no se paga, no se cobran nunca: ese saldo sigue siendo de quien los firmó.
    `cargado` es el que declara la propuesta en `cargados`: una entrada por cuenta con vales finales, en orden de dirección y ninguna más.
    Se acepta cualquier `cargado` entre lo que el puesto ya sabía antes de madurar la época y lo que dice hoy la cadena: vetar pide la prueba de un número falso, nunca una lectura posterior.
 5. Hojas `(e, cuenta, nuevas, uso_pagado)` en `interno/merkle`, y una más, el sello: `(e, sello, 0, 0)`, con `sello` = últimos 20
    bytes de `SHA-256("rv1/sello" ‖ datos)` y `datos` en sus 32 bytes. No paga nada ni lo cobra nadie: ata la raíz, que es lo que
    queda en la cadena, al texto entero (puntos, recargas y gastos). Un resumen es el auténtico si y solo si la raíz que sale de
    él es la de la cadena. Firma EIP‑712 `Informe`.
+   **La cola.** Para demostrar lo pagado y seguir haciendo cuentas basta el final del resumen, desde su última línea `r` o `d`: las líneas `c` y `p`. La cola es
+   `rv1/cola e=<e> red=<liquidador> antes=<n> estado=<64 hex>\n` y los bytes que van detrás de los `n` primeros, con `n` múltiplo de 64 y `estado` lo que lleva el SHA‑256 tras
+   ellos. Siguiendo esa cuenta sale `datos` y, con las líneas `p`, la raíz: se comprueba igual que el texto entero. Ocupa unos 80 bytes por cuenta que cobra (40 comprimida), y no
+   170 por trabajo: con 1.000 cuentas, unos 2 MB al año.
 6. Un puesto firma solo si tiene todos los objetos (si le falta alguno lo pide por id), si su propia lista
    de finales está incluida en la propuesta y si su resumen es idéntico byte a byte.
 7. Con 6 firmas cualquiera llama a `publicar`; tras 3 DIA cualquiera llama a `finalizar`; cualquiera cobra
-   en nombre de cualquiera con `cobrar`. Un vigilante en cada servidor rehace las cuentas de lo publicado y,
-   si no coincide, reúne 3 firmas de veto.
+   en nombre de cualquiera con `cobrar`. Un vigilante en cada servidor rehace las cuentas de lo publicado y, en cuanto ve que no
+   coincide, reúne firmas de veto y lo manda con las tres primeras, sin esperar al final del plazo. Si el contrato lo rechaza porque un
+   puesto acaba de cambiar de manos, vuelve a reunirlas con los titulares de ese momento.
+
+**Por qué se cierran también las semanas sin gente.** Una época sin informe deja dos puertas abiertas. Si la primera sin pagar empezó hace más de 240 DIA, el
+contrato deja pedir un puesto caducado a quien haya cobrado una sola semana en su vida. Y las que se quedaron atrás se pueden crear enteras más tarde, una cada 3 DIA:
+es lo que se llevaría quien ocupara entonces los puestos. El informe mínimo crea 20 unidades (una moneda son 10^18) y cierra la semana para siempre.
+
+**Lo que se pierde.** El trabajo de una semana que no llega al mínimo de cuentas no se cobra, ni entonces ni después, aunque estuviera bien hecho. Queda escrito en
+el resumen, con sus puntos. Y cada informe mínimo cuenta como semana pagada cuando alguien pide un puesto caducado (hay que haber cobrado 3 de cada 5): tras muchas semanas sin
+gente cuesta más llegar.
+
+**En orden.** Nadie propone ni firma una época mientras otra madura anterior esté sin pagar, y publicarla es motivo de veto. Con una excepción, para que una sola época no
+pare la red: el puesto que lleva 60 DIA intentando cerrar una sin que se junten seis firmas la da por perdida y pasa a la siguiente. Cuenta desde que pudo intentarlo, no
+el tiempo que estuvo apagado. Quien vigila admite ese salto cuando hace más de 60 DIA que esa época se podía cerrar.
+
+**Nunca por falta de datos.** Antes de proponer o firmar un informe mínimo, cada puesto compara su lista de finales con la de los demás. Un trabajo final lo guardan
+seis, así que entre seis que contesten está todo salvo que varios hayan perdido el disco. Como no corre prisa, si alguno no contesta se le espera 7 DIA más; después bastan
+otros cinco. Con menos no se cierra nada.
+
+Los mensajes de una época se guardan hasta 30 DIA después de cerrarla. El resumen, la propuesta, las altas y los vales, siempre.
 
 Cualquiera repite todo con `red comprobar --epoca e`, que descarga los objetos de cualquier puesto.
 
@@ -250,6 +295,9 @@ registro.
 - `POST /v1/objetos` `{"sobre":Sobre}` (nodo, recibo, dictamen, vale) → la puerta lo reparte a los 9 puestos →
   `{"id","acuses":[Sobre…]}` (puede traer menos de 6; el nodo reintenta por otra puerta).
 - `POST /v1/finales` `Final` → `{"guardado_en":n}`; con `?con=objeto` lleva además `"sobre"`, el objeto entero (sección 9).
+- `GET /v1/colas` → `{"puestos":n,"epocas":{"<e>":m}}`: cuántos puestos contestan y cuántos tienen las cuentas de cada época pagada.
+  `GET /v1/epocas/{e}/cola` → `{"cola"}`; `POST /v1/epocas/{e}/cola {"cola"}` (hasta 8 MB) → `{"guardado_en":n}`. Quien la recibe comprueba la raíz en la cadena.
+- `GET /v1/arbitrajes/{e}/{nodo}?desde=<ms>` → `{"piezas":[Final con "sobre"]}`: lo que dicen los árbitros de los trabajos de ese nodo, con sus acuses.
 - `GET /v1/sillas` → `{"sillas":[{"silla","quien","desde","url","sobre"}]}`; `POST /v1/sillas {"sobre"}` → `{"nuevo"}` (sección 9).
 - `GET /v1/repasos/{turno}/{nodo}` → `{"repasos":[{"recibo":Sobre,"j","a","acuses":[Sobre…],"puestos":n}]}` (recibos de `turno` que le tocan).
   `acuses` lleva el de cada puesto que ofrece ese recibo, comprobado por la puerta; `puestos` es cuántos son. Con menos de 3 no se ofrece. Quien
@@ -273,14 +321,18 @@ registro.
   `GET /v1/repasos/{turno}/{nodo}` → como el de la puerta, con un solo acuse por recibo: el suyo;
   `POST /v1/propuestas {"sobre"}` → `{"firma":"0x…"}` o 409 con el motivo;
   `POST /v1/vetos {"id"}` → `{"firma"}`; `GET /v1/epocas/{e}/resumen` → texto; `GET /v1/altas?turno=T`;
-  `GET /v1/creditos/{dir}` → `{"credito"}`; `GET /v1/vales/{cuenta}/{pregunta}` → `{"id","final","turno","fichas"}` o 404.
+  `GET /v1/creditos/{dir}` → `{"credito"}`; `GET /v1/vales/{cuenta}/{pregunta}` → `{"id","final","turno","fichas"}` o 404;
+  `GET /v1/acciones` → `{"acciones":[{"id","accion","firma","veto","por_que"}]}` (sección 10).
+  `GET /v1/colas` → `{"epocas":[…]}`; `GET` y `POST /v1/epocas/{e}/cola` y `GET /v1/arbitrajes/{e}/{nodo}`, como la puerta.
+  Un arbitraje con `puesto` solo entra si quien lo firma lo ocupa y el recibo del que habla ya es final aquí: 403 `arbitro`, 409 `sin_recibo`.
 
 ## 8. Orden de programas
 
 `red app` (interfaz local 127.0.0.1:7788), `red nodo`, `red servidor` (puerta + puestos + árbitro + contestador
 según opciones), `red puente` (formato OpenAI en 127.0.0.1:7789/v1; con `--pagar`, sus preguntas gastan monedas), `red comprobar --epoca N`,
+`red arbitro` (repite trabajos en un ordenador sin puesto ni puerta), `red cuentas` (guarda las cuentas de todas las épocas pagadas; `red nodo` y `red app` ya lo hacen),
 `red cartera crear|ver|exportar|cobrar|recargar|enviar`, `red moneda ver|abrir` (abrir: solo la empresa), `red desplegar --perfil P`, `red detectar FICHERO`,
-`red silla ver|pedir|ocupar|aceptar` (los nueve puestos), `red puertas ver|añadir|quitar` (puertas a mano),
+`red silla ver|pedir|ocupar|aceptar` (los nueve puestos), `red silla accion redactar|firmar|enviar|ver|vetar|ejecutar` (sección 10), `red puertas ver|añadir|quitar` (puertas a mano),
 `red simular`. Opciones comunes: `--red red.json`, `--datos DIR`. Salida: 0 bien, 1 fallo, 2 uso.
 `red cartera recargar` usa una puerta si la cartera no tiene ETH. `red servidor --sin-recargas` deja de pagar esa comisión.
 
@@ -296,7 +348,8 @@ siguiente del mismo puesto, sin incluir. Los nueve primeros cuentan desde siempr
 
 **Qué acuses cuentan.** Un acuse con hora `ms` cuenta si se cumple todo esto:
 1. quien lo firma ocupaba un puesto en el segundo `floor(ms / 1000)`: es el voto de ese puesto;
-2. no pasa del plazo de su objeto (sección 3; los arbitrajes, hasta `inicioDeEpoca(e+1) + 10 DIA`);
+2. no pasa del plazo de su objeto (sección 3). Los arbitrajes, hasta `inicioDeEpoca(e+1) + 10 DIA`; si la época se vuelve a abrir porque han cambiado seis puestos, hasta
+   `t6 + 10 DIA`, contando solo los cambios anteriores a esa hora;
 3. a esa hora el objeto podía existir. Recibos y vales de T: desde `instante(T·N) − 2 s`. Dictámenes y arbitrajes sobre un recibo
    de T: desde `instante((T+1)·N + 2) − 2 s`. Altas: desde `instante((desde − n)·N)`, con `n` = 1.000 turnos, o los de la época 0
    si son más. Así quien ya dejó su puesto no puede dar por bueno el trabajo de hoy poniendo una hora vieja.
@@ -323,16 +376,20 @@ cierra el puesto y lo dice. Informes y vetos solo llevan firmas de los titulares
 sus trabajos. Sea `t6` cuándo se sentó el sexto:
 - la entrega de `e` vuelve a estar abierta hasta `t6 + 10 DIA`, y sus cuentas se cierran desde `t6 + 12 DIA` si es más tarde que
   su maduración. La hora de los acuses sigue mandando: solo cuentan los de quienes ocupaban los puestos entonces;
-- cada nodo guarda sus altas y las pruebas de las 10 últimas épocas en las que trabajó, y las entrega otra vez, repartidas en la
+- cada nodo guarda sus altas, las pruebas de las 10 últimas épocas en las que trabajó y lo que dijeron los árbitros de sus trabajos, y lo entrega otra vez, repartido en la
   primera cuarta parte del plazo. Prueba solo con los acuses y, si a los puestos les falta el objeto (`sin_objeto`), lo manda
   entero: `POST /v1/finales?con=objeto`, un `Final` con `"sobre"`. De una época ya pagada cuyas cuentas tienen, contestan 409
   `tarde`: no hace falta más;
-- las cuentas de una época ya pagada que nadie enseñe se rehacen con esos trabajos, y solo valen si dan la raíz que está en la
-  cadena. Si pasado el plazo no se consigue, se dan por perdidas y para la época siguiente `U_epoca_anterior = 0`.
+- cada nodo guarda también la cola de las cuentas de **todas** las épocas pagadas. Mira cada 6 horas si las tienen al menos seis puestos y, si no, se las da. Lo mismo hace `red cuentas`,
+  que cualquiera puede dejar en marcha sin ayudar con la IA y sin cartera;
+- las que aun así no enseñe nadie se rehacen con los trabajos vueltos a entregar, si dan la raíz que está en la cadena. Si a los 12 DIA tampoco, se dan por perdidas (sección 4) y para la
+  época siguiente `U_epoca_anterior = 0`;
+- arbitran los puestos nuevos, si callan los árbitros de `red.json`: también lo pendiente, dentro del mismo plazo. Hacen falta seis puestos con una IA detrás. Un servidor que lleva
+  varios calcula una vez y firma por todos (`red servidor --arbitro`); quien tenga el puesto en un servidor pequeño puede arbitrar desde su ordenador (`red arbitro --cartera DIR`).
 
 **Ocupar un puesto.** Se puede pedir (`aspirar`) si su titular lleva 60 DIA sin dar señales o si se le acabó el plazo, con los méritos
 que pide el contrato, y ocupar 7 DIA después. Una cuenta, un puesto. `red servidor --cartera DIR` lleva los puestos de esas
-carteras y, con `--pedir-sillas`, los pide y los ocupa solo. Las puertas que no están en `red.json` se apuntan a mano
+carteras y, con `--pedir-sillas`, pide uno en cuanto queda libre y lo ocupa en cuanto se cumplen los 7 DIA. Las puertas que no están en `red.json` se apuntan a mano
 (`red puertas añadir URL`) o se leen del contrato `Registro`, donde `red servidor --anunciar NOMBRE` tiene al día la suya; estar
 ahí no las hace de fiar. Los datos de un puesto van en `DIR/<10 primeros dígitos del Liquidador>/`: cada red, los suyos.
 
@@ -340,3 +397,48 @@ ahí no las hace de fiar. Los datos de un puesto van en `DIR/<10 primeros dígit
 cuentas. `GET /v1/estado` y `red silla ver` enseñan cuántos no son de la empresa: con 4 no puede pagar sola; con 7, ni frenar.
 Tampoco que seis titulares de antes, de acuerdo, firmen con fecha de entonces trabajos falsos de su propio periodo mientras siga
 abierta la entrega: es el mismo poder que tenían cuando ocupaban los puestos, y no alcanza a nada posterior.
+
+## 10. Decisiones de los nueve puestos
+
+Además de los pagos, los puestos deciden tres cosas y ninguna más: qué trabajos se hacen y con qué modelo (una *vigencia*), quién
+ocupa un puesto y en qué se gasta el fondo común. El contrato pide 6 firmas para anunciar una acción (`programar`), la enseña 7 DIA y
+después cualquiera la hace durante 28 DIA. Hasta que se haga, 3 puestos la paran (`vetarAccion`). Con 8 firmas se confirma una que
+se vetó, y esa ya no se puede parar.
+
+**El fichero.** Una sola forma de escribirlo; dan igual los espacios y nada más:
+
+    {"v":1,"red":"<Liquidador, en minúsculas>",
+     "vigencia":{"numero":1,"sha256":"…","direccion":"https://…"}      uno
+     "puesto":{"numero":1..9,"sale":"0x…","entra":"0x…"}               de los
+     "pago":{"a":"0x…","monedas":"1200,5"}                             tres
+     "motivo":"en una línea, hasta 300 letras","tras_veto":true,"caduca":"2027-02-01T10:00:00Z"}
+
+`tras_veto` solo aparece si es cierto. De ahí sale siempre la misma acción del contrato: `Registro.aprobar(keccak256("rv1/vigencia/<n>"),
+sha256, direccion)`, `Liquidador.nombrar(numero−1, sale, entra)` o el envío de la Moneda desde el Fondo. `sal = SHA-256("rv1/accion\n" ‖
+fichero sin espacios)`: quien firma, firma también el motivo. Se firma el resumen EIP-712 que da `Liquidador.resumenAccion`; el
+identificador es el de la operación en el Fondo.
+
+**Firmar.** Cada puesto comprueba por su cuenta, con la cadena y las puertas, y no firma si: la acción es de otra red o caduca más allá de
+14 DIA; el contrato la rechazaría ahora mismo; ya firmó otra sobre el mismo asunto que todavía se puede anunciar, o hay otra
+anunciada y en pie; quien entra no lo ha aceptado (`presente`, vale 60 DIA); no hay tantas monedas en el fondo, o la moneda seguirá
+cerrada cuando toque pagar. Guarda la firma en su disco antes de enseñarla. Si lo guardado está dañado, no firma nada más.
+
+**Quién decide.** Los puestos de un servidor firman solo lo que lleva `decisiones` en la última orden firmada por su dueño:
+`{"permitidas":[<fichero>…],"vetar":["0x<id>"…]}`. El cuidador lo deja en `decisiones.json` y el servidor lo lee sin reiniciarse.
+Con `--vetar-lo-que-no-conozca`, sus puestos vetan cualquier acción que no esté ahí un DIA después de verla por primera vez, o antes si a su
+aviso le queda menos. Un servidor hace solo las acciones que conoce cuando acaba su aviso, y si una de sus llaves es la que entra en
+un puesto, lo acepta. Quien tiene su propio puesto firma con `red silla accion firmar FICHERO`.
+
+**Anunciar y parar.** Lo paga cualquier cartera: `red silla accion enviar` pide `GET /v1/acciones` a los nueve puestos, descarta la firma que no
+sea sobre esa acción y de quien ocupa ahora ese puesto, y con 6 la anuncia. Una mala haría fallar el envío entero.
+
+**Cambiar un puesto.** El contrato deja un cambio cada 7 DIA entre los nueve. Pasar tres puestos a otro servidor tarda 21 DIA desde que
+se anuncian, aunque se anuncien juntos. La llave de quien sale deja de valer en el mismo segundo.
+
+**Vigencias.** `{"v":1,"red":"…","n":1,"desde":T,"trabajos":[{"tipo":"intentos","campana":"<sha256>","manifiesto":"<sha256>","factor_mil":1000}]}`, sin
+espacios ni campos de más. La 0 es la de `red.json`; las demás van sin huecos y se buscan en el Registro por su número. Vale la que se aprobó
+al menos 1 DIA antes de su primer turno, es de esta red y empieza después de la anterior; las demás se saltan, igual para todos. El
+trabajo de un turno se hace y se juzga con la última que empieza en ese turno o antes. Antes de firmarla, un puesto mira que su número
+sea el siguiente, que empiece entre 9 y 60 DIA después de caducar las firmas, que el modelo tenga licencia Apache-2.0 o MIT y una plantilla
+conocida, y que la campaña, el manifiesto y el banco se bajen de las puertas y cuadren entre sí. Todavía ningún puesto firma una fuera de la
+cadena local (`vigencias.EnUso`): las cuentas y los nodos aún no las usan, y lo aprobado no se puede borrar.

@@ -104,18 +104,23 @@ def test_un_equipo_hace_lo_mismo_que_grpo(base, tmp_path):
 
 def test_tres_equipos_como_uno(base, tmp_path):
     """Los mismos huecos repartidos entre tres dan el mismo paso que con uno solo; con 8 bits, el gradiente juntado es casi igual."""
-    r = {}
+    z = {}
     for n, bits in ((1, 32), (3, 32), (3, 8)):
         d = tmp_path / f"{n}-{bits}"
         d.mkdir()
-        p = mesa(base, d, huecos=6, ejercicios_base=6, pasos_max=1, repasar=0.0, se_sale=0.0, bits_subida=bits, bits_bajada=bits, equipos_al_empezar=n)
-        rs = equipos(base, p, "abc"[:n], 6 // n)
+        p = mesa(base, d, huecos=6, ejercicios_base=6, pasos_max=1, repasar=0.0, se_sale=0.0, bits_subida=bits, bits_bajada=bits)
+        dado = {q: p.linea(q).json("POST", "/huecos", {"cuantos": 6 // n}) for q in "abc"[:n]}  # por turnos, para que ninguno se lleve lo de otro
+        for q, r in dado.items():
+            t = taller(base, p.mesa.conf)
+            t.poner(eq.Anadido(p.linea(q), p.mesa.conf).de(0, r["huella"]))
+            cab, g = t.resolver(0, r["huecos"])
+            p.linea(q).pedir("POST", "/aporte", pq.sobre(cab, pq.empaquetar(g, bits) if g is not None else b""))
         p.apagar()
         x, = fo.leer_jsonl(p.mesa.dir / "diario.jsonl")
-        assert sum(q["ejercicios"] for q in rs.values()) == 6 == x["ejercicios"] and len(x["equipos"]) >= min(n, 2)  # el más rápido puede coger dos veces
-        r[n, bits] = p.mesa.opt.m.astype(np.float64), p.mesa.pub - pq.plano_inicial(p.mesa.formas, bytes.fromhex(AZAR)), (x["posiciones"], x["aciertos"])
+        assert x["ejercicios"] == 6 and set(x["equipos"]) == set("abc"[:n])
+        z[n, bits] = p.mesa.opt.m.astype(np.float64), p.mesa.pub - pq.plano_inicial(p.mesa.formas, bytes.fromhex(AZAR)), (x["posiciones"], x["aciertos"])
     parecido = lambda a, b: float(a @ b / np.linalg.norm(a) / np.linalg.norm(b))
-    (g, c, d), (g3, c3, d3), (g8, _, d8) = r.values()
+    (g, c, d), (g3, c3, d3), (g8, _, d8) = z.values()
     print("coseno de los gradientes", parecido(g, g3), parecido(g, g8), "del cambio", parecido(c, c3))
     assert d == d3 == d8 and parecido(g, g3) > 0.99999 and parecido(c, c3) > 0.999 and parecido(g, g8) > 0.999
 
@@ -170,10 +175,10 @@ def test_varios_equipos_aprenden(base, tmp_path):
 # --- Procesos de verdad ---
 
 
-def con_vocabulario(b: Path) -> None:
+def con_vocabulario(b: Path, salto=0) -> None:
     """Un vocabulario de una letra por ficha, para que el programa entero pueda leer y escribir sin el de un modelo de verdad."""
     from tokenizers import Regex, Tokenizer, decoders, models, pre_tokenizers
-    t = Tokenizer(models.WordLevel({"\n" if i == 10 else chr(i) if 32 <= i < 127 else chr(0xE000 + i): i for i in range(di.VOCAB)}, "\n"))
+    t = Tokenizer(models.WordLevel({"\n" if i == 10 else chr(i - salto) if 32 <= i - salto < 127 else chr(0xE000 + i): i for i in range(di.VOCAB)}, "\n"))
     t.pre_tokenizer, t.decoder = pre_tokenizers.Split(Regex(r"[\s\S]"), "isolated"), decoders.Fuse()
     t.save(str(b / "tokenizer.json"))
 

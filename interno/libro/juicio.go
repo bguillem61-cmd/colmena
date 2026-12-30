@@ -1,6 +1,8 @@
 package libro
 
 import (
+	"cmp"
+	"fmt"
 	"slices"
 
 	"colmena/interno/motor"
@@ -24,6 +26,19 @@ const (
 type Referencia struct {
 	Epoca  uint32
 	Puntos map[common.Address]int64
+	// Perdida: nadie enseña las cuentas de esa época. Entonces no lleva puntos y solo cuenta lo que digan los árbitros.
+	Perdida bool
+}
+
+// texto es como sale en la primera línea del resumen.
+func (h *Referencia) texto() string {
+	switch {
+	case h == nil:
+		return "-"
+	case h.Perdida:
+		return fmt.Sprintf("-%d", h.Epoca)
+	}
+	return fmt.Sprint(h.Epoca)
 }
 
 // Historia para sortear quién repasa. Sin época de referencia está vacía: solo repasa el árbitro.
@@ -121,7 +136,7 @@ type Juicio struct {
 	Anulado bool // el árbitro dice que está mal
 	Avalado bool // el árbitro dice que el intento sorteado está bien
 	EnDuda  bool // a alguien no le cuadra y nadie lo ha confirmado
-	pega    bool // un árbitro lo miró y no lo dio por bueno
+	pega    bool // un árbitro, o seis puestos, lo miraron y no lo dieron por bueno
 	votos   int  // dictámenes «bien» menos «mal»
 	valen   []voto
 }
@@ -134,12 +149,16 @@ func (j *Juicio) Confirmado() bool { return !j.Anulado && (j.Avalado || j.votos 
 func (r *Reglas) Juzgar(o *Objeto, cuenta common.Address, az [32]byte, h *sorteo.Historia, activos map[common.Address][]common.Address, dict, arb []*Objeto) Juicio {
 	j := Juicio{Puntos: r.Posibles(o, cuenta)}
 	var oidos []*Objeto
+	pegas := map[voz]int{}
 	for _, x := range arb {
-		if r.cuadra(o, x) && !slices.ContainsFunc(oidos, func(y *Objeto) bool { return y.Quien == x.Quien && mismoIntento(y, x) }) {
+		if r.cuadra(o, x) && !slices.ContainsFunc(oidos, func(y *Objeto) bool { return vozDe(y) == vozDe(x) && mismoIntento(y, x) }) {
 			oidos = append(oidos, x)
-			j.pega = j.pega || x.Dictamen.Veredicto != Bien
+			if x.Dictamen.Veredicto != Bien {
+				pegas[vozDe(x)] = 1
+			}
 		}
 	}
+	j.pega = decide(pegas) > 0
 	j.Anulado = balance(oidos) < 0
 	var hay bool
 	if j.Toca, hay = r.Toca(az, o, cuenta); !hay {
@@ -161,23 +180,53 @@ func (r *Reglas) Juzgar(o *Objeto, cuenta common.Address, az [32]byte, h *sorteo
 	return j
 }
 
-// balance: árbitros que dicen «bien» menos los que dicen «mal». Cada uno tiene una sola voz: «mal» si lo dice de
-// cualquiera de los intentos que miró.
-func balance(arb []*Objeto) (n int) {
-	voz := map[common.Address]string{}
-	for _, x := range arb {
-		if v := x.Dictamen.Veredicto; v == Mal || v == Bien && voz[x.Quien] == "" {
-			voz[x.Quien] = v
-		}
+// voz de quien arbitra: un árbitro de red.json o un puesto, lo ocupe quien lo ocupe.
+type voz struct {
+	quien  common.Address
+	puesto int
+}
+
+func vozDe(x *Objeto) voz {
+	if p := x.Dictamen.Puesto; p > 0 {
+		return voz{puesto: p}
 	}
-	for _, v := range voz {
-		if v == Mal {
-			n--
+	return voz{quien: x.Quien}
+}
+
+// decide qué resulta de lo que dicen los árbitros, cada uno 1 o −1: gana el sí (1), el no (−1) o nadie (0). Lo que digan
+// seis puestos manda. Son los que hacen falta para pagar, así que arbitrar no les da nada que no pudieran hacer ya; y
+// menos de seis no cuentan: con uno bastaría para avalarse trabajos inventados. Si no, la mayoría de los de red.json.
+func decide(dicen map[voz]int) int {
+	red, puestos := 0, map[int]int{}
+	for v, x := range dicen {
+		if v.puesto == 0 {
+			red += x
 		} else {
-			n++
+			puestos[x]++
 		}
 	}
-	return n
+	switch {
+	case puestos[1] >= tipos.Quorum:
+		return 1
+	case puestos[-1] >= tipos.Quorum:
+		return -1
+	}
+	return cmp.Compare(red, 0)
+}
+
+// balance de los árbitros que dicen «bien» y los que dicen «mal». Cada uno tiene una sola voz: «mal» si lo dice de
+// cualquiera de los intentos que miró.
+func balance(arb []*Objeto) int {
+	dicen := map[voz]int{}
+	for _, x := range arb {
+		switch v := vozDe(x); {
+		case x.Dictamen.Veredicto == Mal:
+			dicen[v] = -1
+		case x.Dictamen.Veredicto == Bien && dicen[v] == 0:
+			dicen[v] = 1
+		}
+	}
+	return decide(dicen)
 }
 
 // Desmentidos son los ordenadores a los que el árbitro desmiente su repaso de este recibo. Quedan señalados en la época.
@@ -212,17 +261,15 @@ func mismoIntento(a, b *Objeto) bool {
 	return a.Dictamen.J == b.Dictamen.J && a.Dictamen.A == b.Dictamen.A
 }
 
-// desmentido: son más los árbitros que lo contradicen que los que no, de los que miraron ese mismo intento.
+// desmentido: ganan los árbitros que lo contradicen, de los que miraron ese mismo intento.
 func desmentido(arb []*Objeto, d *Dictamen) bool {
-	n := 0
+	dicen := map[voz]int{}
 	for _, x := range arb {
-		if contradice(x.Dictamen, d) {
-			n++
-		} else {
-			n--
+		if dicen[vozDe(x)] = -1; contradice(x.Dictamen, d) {
+			dicen[vozDe(x)] = 1
 		}
 	}
-	return n > 0
+	return decide(dicen) > 0
 }
 
 // contradice: dicen lo contrario, o sus probabilidades por ficha no pueden salir del mismo modelo (MOTOR, sección 6).
@@ -290,6 +337,12 @@ func (c *cierre) cobrar(l []*contado, senalados map[common.Address]bool) {
 	for _, x := range l {
 		f, n := &c.filas[x.fila], por[x.o.Quien]
 		sinMirar := !x.Confirmado()
+		if !c.r.empresa[f.Cuenta] {
+			c.posibles += x.Puntos
+			if x.Anulado || x.EnDuda || !sinMirar {
+				c.mirados += x.Puntos
+			}
+		}
 		switch {
 		case x.Anulado:
 			f.PorQueCero = porAnulado

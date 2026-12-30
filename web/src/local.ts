@@ -84,6 +84,7 @@ export interface CarteraLocal {
   proximo_pago_ms: number | null;
   pagos: { epoca: number; cantidad: string; estado: string; ms: number | null }[];
   palabras_apuntadas: boolean;
+  codigo_copia?: string;
 }
 
 /** Qué cartera sale de unas palabras (API_LOCAL.md, apartado 6). */
@@ -99,6 +100,21 @@ export interface RecuperacionLocal {
 /** Sin confirmar solo dice cuál es. Al confirmar la cambia, que con el trabajo en marcha tarda unos segundos. */
 export const recuperarLocal = (palabras: string[], confirmo = false) =>
   pedirLocal<RecuperacionLocal>("cartera/recuperar", confirmo ? { palabras, confirmo } : { palabras }, 60_000);
+
+/** Una copia de las llaves de los puestos y, si se dan las 12 palabras, si la abren (API_LOCAL.md, apartado 6). */
+export interface CopiaLocal {
+  creada: string;
+  huella: string;
+  entera: boolean;
+  /** La abre la cartera de este ordenador. */
+  mia: boolean;
+  malas: number[];
+  ninguna: boolean;
+  otra: boolean;
+  abre: boolean;
+}
+
+export const probarCopiaLocal = (fichero: string, palabras: string[] = []) => pedirLocal<CopiaLocal>("copia/probar", { fichero, palabras });
 
 export interface FinLocal {
   fin: string;

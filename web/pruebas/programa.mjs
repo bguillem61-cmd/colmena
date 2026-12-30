@@ -16,19 +16,20 @@ export function programa(dist, red = null) {
     pedidos: [],
     estado: {
       v: 1, version: "0.1.0", sistema: "linux",
-      funciones: ["trabajar", "cartera", "recuperar", "pagar", "chat", "ajustes", "detectar", "comprobar", "actualizar", "salir"],
+      funciones: ["trabajar", "cartera", "recuperar", "copia", "pagar", "chat", "ajustes", "detectar", "comprobar", "actualizar", "salir"],
       encendido: false, fase: "parado", motivo: null, detalle: null, desde_ms: Date.now(), sigue_en_s: null, despierto: false, progreso: null,
       modelo: { nombre: "Modelo de prueba E2B", origen: "Creador de prueba", licencia: "Apache 2.0", parche: null, bytes: 2620370912, listo: true },
       equipo: { clase: "cpu-x64", motor: "b13368", fichas_s_mil: 11200, memoria_bytes: 16e9, huecos: 2, huecos_max: 4 },
       hoy: { tareas: 12, repasos: 3, fichas: 40211, segundos: 5400 },
-      monedas: { simbolo: "ENSAYO", pendientes: "3200000000000000000", recibidas: "0", proximo_pago_ms: Date.now() + 86400e3 },
-      red: red && { perfil: "ensayo-publico", aviso: "ENSAYO", conectado: true, puerta: red.puertas[0], turno: 5 },
+      monedas: { simbolo: "", pendientes: "3200000000000000000", recibidas: "0", proximo_pago_ms: null },
+      red: red && { perfil: red.perfil.nombre, aviso: "", conectado: true, puerta: red.puertas[0], turno: 5 },
       actualizacion: null, avisos: [],
     },
     ajustes: { arranque: false, solo_enchufado: true, pausa_en_uso: true, minutos_libre: 3, despierto: true, huecos: 2, huecos_max: 4, aviso_aceptado: null, usar_monedas: false, no_disponibles: [] },
     cartera: {
-      cuenta: `0x${"ab".repeat(20)}`, nodo: `0x${"cd".repeat(20)}`, simbolo: "ENSAYO", saldo: "0", credito: "0", pendientes: "3200000000000000000",
-      proximo_pago_ms: Date.now() + 86400e3, pagos: [{ epoca: 12, cantidad: "1000000000000000000", estado: "pendiente", ms: Date.now() + 86400e3 }], palabras_apuntadas: false,
+      cuenta: `0x${"ab".repeat(20)}`, nodo: `0x${"cd".repeat(20)}`, simbolo: "", saldo: "0", credito: "0", pendientes: "3200000000000000000",
+      proximo_pago_ms: null, pagos: [{ epoca: 12, cantidad: "1000000000000000000", estado: "pendiente", ms: Date.now() + 86400e3 }], palabras_apuntadas: false,
+      codigo_copia: "BBFK-HH91-MB78-3VTF-2XZW-VV22-3A2Z-ENJS-E3C8-5YYY-19V2-4XGZ-D051-CY89",
     },
     // Las palabras de la cartera de ahora y las de otra, la que se recupera. Con las mismas en otro orden no sale ninguna.
     palabras: "casa mesa luna río pan sol nube flor mar tren gato voz".split(" "),
@@ -90,12 +91,19 @@ export function programa(dist, red = null) {
         p.estado.avisos = p.estado.avisos.filter((x) => !x.codigo.startsWith("cartera"));
         return da(200, { ...v, apartada: "cartera-apartada-1.json" });
       }
+      if (o === "POST copia/probar") {
+        if (!j.fichero.includes("paquetes")) return da(400, { error: "copia", detalle: "Ese fichero no es una copia de las llaves, o está estropeado." });
+        const malas = j.palabras.flatMap((w, i) => (w && !p.palabras.includes(w) ? [i + 1] : []));
+        const es = (l) => l.join() === j.palabras.join();
+        const abre = es(p.palabras), otra = es(p.otra.palabras);
+        return da(200, { creada: "2026-12-30T15:04:05Z", huella: "0a1b2c3d", entera: true, mia: true, malas, ninguna: j.palabras.length > 0 && !malas.length && !abre && !otra, otra, abre });
+      }
       if (o === "POST cartera/apuntadas") {
         p.cartera.palabras_apuntadas = true;
         return da(200, { ok: true });
       }
       if (o === "POST detectar") return da(200, { fichas: j.texto.length > 100 ? 412 : 20, p_mil_millonesimas: 130, resultado: j.texto.length > 100 ? "lleva_marca" : "no_sabemos" });
-      if (o === "POST comprobar") return da(200, { epoca: 12, coincide: true, recibos: 3120, cuentas: 14, detalle: "He repasado 3120 trabajos de 14 monederos." });
+      if (o === "POST comprobar") return da(200, { epoca: 12, coincide: true, recibos: 3120, cuentas: 14, detalle: "He repasado 3120 trabajos de 14 carteras." });
       if (o === "POST chat") {
         if (p.error) return da(409, p.error);
         r.writeHead(200, { "Content-Type": "text/event-stream" });

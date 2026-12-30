@@ -1,0 +1,629 @@
+package acciones
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"colmena/interno/cadena"
+	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
+	"colmena/interno/sobre"
+	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
+)
+
+// DiasParaFirmar es lo más que puede quedarle a una acción, en DIA, para que un puesto la firme. Unas firmas que valieran meses
+// se podrían guardar para el peor momento.
+const DiasParaFirmar = 14
+
+// Cadena es lo que un puesto necesita leer de los contratos. La cumple *cadena.Cliente.
+type Cadena interface {
+	vigencias.Registro
+	Asientos(ctx context.Context) ([9]cadena.Asiento, error)
+	Moneda(ctx context.Context) (cadena.Moneda, error)
+	Acciones(ctx context.Context, desde int) ([]cadena.Anuncio, error)
+	ResumenAccion(ctx context.Context, a cadena.Accion) ([32]byte, error)
+	SePuedeAnunciar(ctx context.Context, a cadena.Accion) error
+	ProbarAccion(ctx context.Context, a cadena.Accion) error
+}
+
+// Config de la mesa de un puesto.
+type Config struct {
+	Red    perfil.Red
+	Clave  *ecdsa.PrivateKey
+	Dir    string // carpeta donde guarda lo que ha firmado; solo de este puesto
+	Cadena Cadena
+	Traer  vigencias.Traer // de las puertas: lo que un puesto comprueba es que lo puede bajar cualquiera
+}
+
+// Apunte es lo que un puesto guarda y enseña de una acción.
+type Apunte struct {
+	ID     string  `json:"id"` // el del Fondo, en hexadecimal con 0x
+	Accion *Accion `json:"accion,omitempty"`
+	Firma  string  `json:"firma,omitempty"`
+	Veto   string  `json:"veto,omitempty"`
+	PorQue string  `json:"por_que,omitempty"` // por qué no la firma
+}
+
+// Respuesta de GET /v1/acciones de un puesto.
+type Respuesta struct {
+	Acciones []Apunte `json:"acciones"`
+}
+
+// Decisiones es lo que una orden firmada permite a los puestos de un servidor.
+type Decisiones struct {
+	Permitidas []json.RawMessage `json:"permitidas,omitempty"` // ficheros de acciones que pueden firmar
+	Vetar      []string          `json:"vetar,omitempty"`      // identificadores de las que deben vetar
+}
+
+func (d Decisiones) veta(id string) bool {
+	return slices.ContainsFunc(d.Vetar, func(s string) bool { return strings.EqualFold(s, id) })
+}
+
+// Mesa lleva las decisiones de un puesto: comprueba cada acción por su cuenta, la firma, guarda lo firmado y lo enseña.
+type Mesa struct {
+	c    Config
+	yo   common.Address
+	liq  common.Address
+	obra sync.Mutex // una firma cada vez
+
+	mu         sync.Mutex
+	apuntes    map[string]*Apunte // lo firmado y lo vetado, que está en el disco, y por qué no se firma lo demás
+	reintent   map[string]intento
+	terminadas []cadena.Anuncio // las primeras de la cadena, hasta la que sigue en pie: ya no cambian
+	vistas     map[string]int64 // desconocidas, y cuándo aparecieron aquí, en hora de la cadena
+}
+
+type intento struct {
+	otra   time.Time
+	espera time.Duration
+}
+
+// NuevaMesa lee lo que ese puesto ya había firmado.
+func NuevaMesa(c Config) (*Mesa, error) {
+	m := &Mesa{c: c, yo: crypto.PubkeyToAddress(c.Clave.PublicKey), liq: common.HexToAddress(c.Red.Contratos.Liquidador),
+		apuntes: map[string]*Apunte{}, reintent: map[string]intento{}, vistas: map[string]int64{}}
+	return m, m.Recordar()
+}
+
+// Recordar vuelve a leer del disco lo firmado: otro programa de la misma persona puede haber añadido algo.
+func (m *Mesa) Recordar() error {
+	l, err := LeerCarpeta(m.c.Dir)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, a := range l {
+		m.apuntes[a.ID] = &a
+	}
+	return nil
+}
+
+// LeerCarpeta da lo que hay firmado en la de un puesto. Si algo está dañado, no se puede saber qué firmó: es un fallo.
+func LeerCarpeta(dir string) ([]Apunte, error) {
+	l, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var r []Apunte
+	for _, x := range l {
+		id, es := strings.CutSuffix(x.Name(), ".json")
+		if !es || strings.HasPrefix(id, ".") {
+			continue
+		}
+		var a Apunte
+		b, err := os.ReadFile(filepath.Join(dir, x.Name()))
+		if err != nil {
+			return nil, err
+		}
+		if json.Unmarshal(b, &a) != nil || a.ID != id {
+			return nil, fmt.Errorf("%s está dañado. Ahí está lo que ha firmado un puesto: sin saberlo no debe firmar nada más", filepath.Join(dir, x.Name()))
+		}
+		r = append(r, a)
+	}
+	return r, nil
+}
+
+// guardar deja lo firmado en el disco antes de que nadie lo vea.
+func (m *Mesa) guardar(a Apunte) error {
+	b, err := json.MarshalIndent(a, "", " ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(m.c.Dir, 0o700); err != nil {
+		return err
+	}
+	t, err := os.CreateTemp(m.c.Dir, ".firma-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(t.Name())
+	_, err = t.Write(b)
+	if err = errors.Join(err, t.Sync(), t.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(t.Name(), filepath.Join(m.c.Dir, a.ID+".json")); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.apuntes[a.ID] = &a
+	m.mu.Unlock()
+	return nil
+}
+
+// Texto es como se escribe el identificador de una acción.
+func Texto(id [32]byte) string { return "0x" + hex.EncodeToString(id[:]) }
+
+func (m *Mesa) apunte(id string) Apunte {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if a := m.apuntes[id]; a != nil {
+		return *a
+	}
+	return Apunte{ID: id}
+}
+
+// Apuntes es lo que enseña este puesto, siempre en el mismo orden.
+func (m *Mesa) Apuntes() []Apunte {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l := make([]Apunte, 0, len(m.apuntes))
+	for _, a := range m.apuntes {
+		l = append(l, *a)
+	}
+	slices.SortFunc(l, func(a, b Apunte) int { return strings.Compare(a.ID, b.ID) })
+	return l
+}
+
+// ServeHTTP contesta GET /v1/acciones. Todo lo que enseña un puesto es público.
+func (m *Mesa) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	json.NewEncoder(w).Encode(Respuesta{m.Apuntes()})
+}
+
+// Firmar comprueba una acción sin fiarse de quien la trae y, si está bien, la firma. Repetirlo da la misma firma.
+func (m *Mesa) Firmar(ctx context.Context, a Accion) (string, error) {
+	m.obra.Lock()
+	defer m.obra.Unlock()
+	c, id, err := a.ParaElContrato(m.c.Red)
+	if err != nil {
+		return "", err
+	}
+	x := m.apunte(Texto(id))
+	switch {
+	case x.Veto != "":
+		return "", errors.New("este puesto ya la ha vetado")
+	case x.Firma != "":
+		return x.Firma, nil
+	}
+	if err := m.puedeFirmar(ctx, a, c, id); err != nil {
+		return "", err
+	}
+	r, err := m.c.Cadena.ResumenAccion(ctx, c)
+	if err != nil {
+		return "", err
+	}
+	f, err := cadena.FirmarResumen(m.c.Clave, r)
+	if err != nil {
+		return "", err
+	}
+	x.Accion, x.Firma, x.PorQue = &a, "0x"+hex.EncodeToString(f), ""
+	return x.Firma, m.guardar(x)
+}
+
+// anunciadas lee lo que hay en la cadena y qué hora es allí. Lo que ha terminado no cambia: solo se vuelve a leer desde la primera
+// que sigue en pie.
+func (m *Mesa) anunciadas(ctx context.Context) (l []cadena.Anuncio, ahora int64, err error) {
+	if ahora, err = m.c.Cadena.Ahora(ctx); err != nil {
+		return nil, 0, err
+	}
+	m.mu.Lock()
+	l = m.terminadas
+	m.mu.Unlock()
+	n := len(l)
+	nuevas, err := m.c.Cadena.Acciones(ctx, n)
+	if err != nil {
+		return nil, 0, err
+	}
+	l = append(slices.Clip(l), nuevas...)
+	for n < len(l) && !l[n].EnPie(ahora, m.c.Red.Perfil.Dia) {
+		n++
+	}
+	m.mu.Lock()
+	m.terminadas = l[:n]
+	m.mu.Unlock()
+	return l, ahora, nil
+}
+
+// puedeFirmar mira lo que solo sabe este puesto (si lo es, y qué ha firmado antes) y lo que sabe cualquiera.
+func (m *Mesa) puedeFirmar(ctx context.Context, a Accion, c cadena.Accion, id [32]byte) error {
+	if err := m.ocupa(ctx); err != nil {
+		return err
+	}
+	l, ahora, err := m.anunciadas(ctx)
+	if err != nil {
+		return err
+	}
+	como := map[string]string{}
+	for _, x := range l {
+		como[Texto(x.ID)] = x.Estado(ahora, m.c.Red.Perfil.Dia)
+		if x.EnPie(ahora, m.c.Red.Perfil.Dia) && mismoTema(x.Accion, c) && x.ID != id {
+			return fmt.Errorf("ya hay anunciada otra decisión sobre lo mismo (%s) y se pisarían: antes hay que vetarla o esperar a que termine", Texto(x.ID))
+		}
+	}
+	// Nunca dos cosas contrarias: lo que firmó antes puede anunciarlo cualquiera mientras no caduque.
+	for _, x := range m.Apuntes() {
+		if x.Firma == "" || x.Accion == nil || x.ID == Texto(id) {
+			continue
+		}
+		y, _, err := x.Accion.ParaElContrato(m.c.Red)
+		if err != nil || !mismoTema(y, c) {
+			continue
+		}
+		if como[x.ID] == "" && ahora <= y.Caduca {
+			return fmt.Errorf("este puesto ya ha firmado otra decisión sobre lo mismo (%s) y todavía se puede anunciar, hasta el %s", x.ID, Fecha(y.Caduca))
+		}
+		if a.Pago != nil && como[x.ID] == cadena.AccionHecha && strings.EqualFold(x.Accion.Motivo, a.Motivo) {
+			return fmt.Errorf("ese pago ya se hizo por el mismo motivo (%s)", x.ID)
+		}
+	}
+	return Revisar(ctx, m.c.Red, m.c.Cadena, m.c.Traer, a)
+}
+
+// ocupa dice si la cuenta de esta mesa ocupa ahora uno de los nueve puestos: si no, su firma no vale.
+func (m *Mesa) ocupa(ctx context.Context) error {
+	l, err := m.c.Cadena.Asientos(ctx)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(l[:], func(s cadena.Asiento) bool { return s.Quien == m.yo }) {
+		return fmt.Errorf("la cuenta %s no ocupa ninguno de los nueve puestos: su firma no vale", sobre.Dir(m.yo))
+	}
+	return nil
+}
+
+// Revisar mira si una acción se podría anunciar ahora y si iría bien. Es lo mismo para todos los puestos. Sin traer no se miran los
+// ficheros de una vigencia.
+func Revisar(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Traer, a Accion) error {
+	c, _, err := a.ParaElContrato(red)
+	if err != nil {
+		return err
+	}
+	ahora, err := k.Ahora(ctx)
+	if err != nil {
+		return err
+	}
+	if c.Caduca > ahora+DiasParaFirmar*red.Perfil.Dia {
+		return fmt.Errorf("caduca demasiado tarde: una firma no debe valer más de %s", Dias(red.Perfil, DiasParaFirmar))
+	}
+	if err := k.SePuedeAnunciar(ctx, c); err != nil {
+		return err
+	}
+	switch {
+	case a.Vigencia != nil:
+		return revisarVigencia(ctx, red, k, traer, *a.Vigencia, c.Caduca)
+	case a.Pago != nil:
+		return revisarPago(ctx, red, k, a, c, ahora)
+	}
+	err = k.ProbarAccion(ctx, c)
+	if r, si := cadena.EsRechazo(err); si && r.Nombre == "DemasiadoPronto" {
+		return nil // entre dos cambios deben pasar 7 DIA, y el aviso de este ya dura eso
+	}
+	return err
+}
+
+func revisarVigencia(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Traer, a Vigencia, caduca int64) error {
+	l, err := vigencias.Cargar(ctx, red, k, traer)
+	if err != nil {
+		return err
+	}
+	// La dirección se queda para siempre en la cadena: si algún día no hay puertas, será el único sitio donde buscarlo.
+	b, err := vigencias.Pedir(ctx, traer, a.Sha256, a.Direccion)
+	if err != nil {
+		return fmt.Errorf("el fichero de la vigencia no se puede bajar de su dirección: %w", err)
+	}
+	if _, err := vigencias.Pedir(ctx, traer, a.Sha256, ""); err != nil {
+		return fmt.Errorf("el fichero de la vigencia no se puede bajar de las puertas: %w", err)
+	}
+	v, err := vigencias.Leer(b)
+	if err != nil {
+		return err
+	}
+	if v.N != a.Numero {
+		return fmt.Errorf("el fichero es de la vigencia %d y la acción aprueba la %d", v.N, a.Numero)
+	}
+	_, err = l.Revisar(ctx, v, caduca, traer)
+	return err
+}
+
+func revisarPago(ctx context.Context, red perfil.Red, k Cadena, a Accion, c cadena.Accion, ahora int64) error {
+	x, err := k.Moneda(ctx)
+	switch {
+	case err != nil:
+		return err
+	case x.Fin != 0:
+		return cadena.ErrEnsayoSinEnvios
+	case x.Fondo.Cmp(a.Pago.cantidad()) < 0:
+		return fmt.Errorf("en el fondo común solo hay %s monedas", cadena.Unidades(x.Fondo, 4))
+	case !x.Abierta && x.Apertura > ahora+(cadena.DiasAviso+cadena.DiasHacerla)*red.Perfil.Dia:
+		return fmt.Errorf("la moneda seguirá cerrada hasta el %s y el pago dejaría de valer antes", Fecha(x.Apertura))
+	case !x.Abierta:
+		return nil // se podrá hacer en cuanto se abra
+	}
+	return k.ProbarAccion(ctx, c)
+}
+
+// Vetar firma el veto de una acción anunciada.
+func (m *Mesa) Vetar(ctx context.Context, id [32]byte) (string, error) {
+	m.obra.Lock()
+	defer m.obra.Unlock()
+	x := m.apunte(Texto(id))
+	if x.Veto != "" {
+		return x.Veto, nil
+	}
+	if err := m.ocupa(ctx); err != nil {
+		return "", err
+	}
+	l, ahora, err := m.anunciadas(ctx)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(l, func(a cadena.Anuncio) bool { return a.ID == id })
+	switch {
+	case i < 0:
+		return "", errors.New("esa acción no está anunciada")
+	case !l[i].EnPie(ahora, m.c.Red.Perfil.Dia):
+		return "", fmt.Errorf("esa acción ya no se puede parar: está %s", l[i].Estado(ahora, m.c.Red.Perfil.Dia))
+	case l[i].Firme:
+		return "", errors.New("esa acción lleva 8 firmas después de un veto: ya no se puede parar")
+	}
+	f, err := cadena.FirmarResumen(m.c.Clave, cadena.ResumenDeVeto(m.c.Red.CadenaID, m.liq, id))
+	if err != nil {
+		return "", err
+	}
+	x.Veto, x.PorQue = "0x"+hex.EncodeToString(f), ""
+	return x.Veto, m.guardar(x)
+}
+
+// Repaso es lo que sale de una vuelta.
+type Repaso struct {
+	Avisos  []string        // lo que tiene que saber su dueño
+	Vetadas [][32]byte      // las que ha vetado este puesto y siguen en pie: faltan los vetos de otros
+	Listas  []cadena.Accion // las que conoce este puesto y ya se pueden hacer
+}
+
+// Vuelta firma lo que permite su dueño, veta lo que manda y mira lo que hay anunciado. Con vetar, veta también lo que siga sin
+// conocer pasado un DIA.
+func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, err error) {
+	if err := m.Recordar(); err != nil {
+		return r, err
+	}
+	anunciadas, ahora, err := m.anunciadas(ctx)
+	if err != nil {
+		return r, err
+	}
+	conocidas := map[string]bool{}
+	for _, b := range d.Permitidas {
+		a, c, id, err := m.entender(b)
+		if err != nil {
+			r.Avisos = append(r.Avisos, "mi dueño permite una acción que no entiendo: "+err.Error())
+			vetar = false // la que no conozco podría ser esa
+			continue
+		}
+		k := Texto(id)
+		conocidas[k] = true
+		if ahora > c.Caduca || d.veta(k) || slices.ContainsFunc(anunciadas, func(x cadena.Anuncio) bool { return x.ID == id }) || !m.toca(k) {
+			continue // ya no hace falta mi firma, o acabo de probar
+		}
+		_, err = m.Firmar(ctx, a)
+		m.apuntarIntento(k, a, err)
+	}
+	for _, a := range anunciadas {
+		if !a.EnPie(ahora, m.c.Red.Perfil.Dia) {
+			continue
+		}
+		k := Texto(a.ID)
+		x := m.apunte(k)
+		if x.Veto == "" && !d.veta(k) && (conocidas[k] || x.Firma != "") {
+			if a.Estado(ahora, m.c.Red.Perfil.Dia) == cadena.AccionLista {
+				r.Listas = append(r.Listas, a.Accion)
+			}
+			continue
+		}
+		espera := m.esperaVeto(a, ahora)
+		if x.Veto == "" && (d.veta(k) || vetar && !a.Firme && ahora >= espera) {
+			if x.Veto, err = m.Vetar(ctx, a.ID); err != nil {
+				r.Avisos = append(r.Avisos, fmt.Sprintf("no puedo vetar la acción %s: %v", k, err))
+				continue
+			}
+		}
+		t := fmt.Sprintf("%s Se podrá hacer desde el %s. Su identificador es %s", Describir(m.c.Red, a.Accion), Fecha(a.Cuando), k)
+		switch {
+		case x.Veto != "":
+			r.Vetadas = append(r.Vetadas, a.ID)
+			t = fmt.Sprintf("este puesto ha vetado una acción del Fondo, que se para cuando lo hagan %d. %s", tipos.Veto, t)
+		case a.Firme:
+			t = "hay anunciada una acción que no conozco y que ya no se puede parar: lleva 8 firmas después de un veto. " + t
+		case vetar:
+			t = fmt.Sprintf("hay anunciada una acción que no conozco. Este puesto la vetará desde el %s. %s", Fecha(espera), t)
+		default:
+			t = "hay anunciada una acción que no conozco. Si nadie la reconoce, hay que pararla antes de que se haga (red silla accion vetar). " + t
+		}
+		r.Avisos = append(r.Avisos, t)
+	}
+	return r, nil
+}
+
+func (m *Mesa) entender(b []byte) (a Accion, c cadena.Accion, id [32]byte, err error) {
+	if a, err = Leer(b); err == nil {
+		c, id, err = a.ParaElContrato(m.c.Red)
+	}
+	return a, c, id, err
+}
+
+// esperaVeto dice desde cuándo se veta una acción que este puesto no conoce: un DIA después de verla aquí por primera vez, y no
+// después de anunciarse. Un servidor que vuelve de estar apagado puede no haber leído todavía la orden que la permite, y sus puestos
+// bastarían para pararla. Si no queda tanto, espera al último DIA de aviso, y como poco la parte 24 de uno.
+func (m *Mesa) esperaVeto(a cadena.Anuncio, ahora int64) int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := Texto(a.ID)
+	if _, ya := m.vistas[k]; !ya {
+		m.vistas[k] = ahora
+	}
+	dia := m.c.Red.Perfil.Dia
+	return min(m.vistas[k]+dia, max(a.Cuando-dia, m.vistas[k]+dia/24))
+}
+
+// toca dice si hay que volver a intentar firmar algo que antes no se pudo. Cada vez se espera el doble, hasta 10 minutos.
+func (m *Mesa) toca(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a := m.apuntes[id]
+	return (a == nil || a.Firma == "" && a.Veto == "") && !time.Now().Before(m.reintent[id].otra)
+}
+
+func (m *Mesa) apuntarIntento(id string, a Accion, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err == nil {
+		delete(m.reintent, id)
+		return
+	}
+	m.apuntes[id] = &Apunte{ID: id, Accion: &a, PorQue: err.Error()}
+	e := min(max(2*m.reintent[id].espera, 2*time.Second), 10*time.Minute)
+	m.reintent[id] = intento{time.Now().Add(e), e}
+}
+
+// --- Las firmas de los demás ---
+
+// Firmas son las que de verdad hizo quien ocupa cada puesto y, de los demás, por qué no están.
+type Firmas struct {
+	De     [tipos.NumPuestos][]byte
+	PorQue [tipos.NumPuestos]string
+}
+
+// Cuantas hay.
+func (f Firmas) Cuantas() (n int) {
+	for _, x := range f.De {
+		if len(x) > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+// Puestos que han firmado, de 1 a 9.
+func (f Firmas) Puestos() (l []int) {
+	for i, x := range f.De {
+		if len(x) > 0 {
+			l = append(l, i+1)
+		}
+	}
+	return l
+}
+
+// Buscar saca las firmas de una acción, o sus vetos, de lo que enseñan los nueve puestos y de lo que hay aquí. Cada una se comprueba:
+// tiene que ser sobre ese resumen y de quien ocupa ahora ese puesto. Una sola mala haría fallar el envío entero.
+func Buscar(vistos [tipos.NumPuestos]Visto, aqui []Apunte, titulares [9]cadena.Asiento, id, resumen [32]byte, veto bool) Firmas {
+	// de da la firma que lleva un apunte y quién la hizo.
+	de := func(a Apunte) (f []byte, q common.Address, err error) {
+		s := a.Firma
+		if veto {
+			s = a.Veto
+		}
+		if s == "" {
+			return nil, q, nil
+		}
+		if f, err = hex.DecodeString(strings.TrimPrefix(s, "0x")); err == nil {
+			q, err = cadena.QuienFirmo(resumen, f)
+		}
+		return f, q, err
+	}
+	es := func(a Apunte) bool { return strings.EqualFold(a.ID, Texto(id)) }
+	var r Firmas
+	for i, v := range vistos {
+		k := slices.IndexFunc(v.Acciones, es)
+		switch {
+		case v.Err != nil:
+			r.PorQue[i] = "no contesta: " + unaLinea(v.Err.Error())
+			continue
+		case k < 0:
+			r.PorQue[i] = "no sabe nada de ella"
+			continue
+		}
+		f, q, err := de(v.Acciones[k])
+		switch {
+		case err != nil || f != nil && q != titulares[i].Quien:
+			r.PorQue[i] = "enseña una firma que no es de quien ocupa ese puesto, o que es de otra cosa"
+		case f != nil:
+			r.De[i] = f
+		case veto:
+			r.PorQue[i] = "no la ha vetado"
+		case v.Acciones[k].PorQue != "":
+			r.PorQue[i] = "no la firma: " + unaLinea(v.Acciones[k].PorQue)
+		default:
+			r.PorQue[i] = "no la ha firmado"
+		}
+	}
+	for _, a := range aqui {
+		if !es(a) {
+			continue
+		}
+		if f, q, err := de(a); err == nil && f != nil {
+			if i := slices.IndexFunc(titulares[:], func(t cadena.Asiento) bool { return t.Quien == q }); i >= 0 {
+				r.De[i], r.PorQue[i] = f, ""
+			}
+		}
+	}
+	return r
+}
+
+// Visto es lo que enseña un puesto, o por qué no se sabe.
+type Visto struct {
+	Respuesta
+	Err error
+}
+
+// maxRespuesta de un puesto. Con esto caben cientos de decisiones.
+const maxRespuesta = 1 << 20
+
+// Preguntar pide a los nueve puestos a la vez lo que tienen firmado. donde da la dirección de cada uno; vacía si no se sabe.
+func Preguntar(ctx context.Context, h *http.Client, donde func(i int) string) [tipos.NumPuestos]Visto {
+	var r [tipos.NumPuestos]Visto
+	var g sync.WaitGroup
+	for i := range r {
+		g.Go(func() {
+			c, fin := context.WithTimeout(ctx, 15*time.Second)
+			defer fin()
+			u := donde(i)
+			if u == "" {
+				r[i].Err = errors.New("no ha dicho en qué dirección está")
+				return
+			}
+			_, r[i].Err = enlace.Pedir(c, h, http.MethodGet, u+"/v1/acciones", nil, &r[i].Respuesta, maxRespuesta)
+		})
+	}
+	g.Wait()
+	return r
+}

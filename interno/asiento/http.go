@@ -44,6 +44,10 @@ func (a *Asiento) Rutas() http.Handler {
 	m.HandleFunc("POST /v1/vetos", a.postVetos)
 	m.HandleFunc("GET /v1/epocas", a.getEpocas)
 	m.HandleFunc("GET /v1/epocas/{e}/resumen", a.getResumen)
+	m.HandleFunc("GET /v1/epocas/{e}/cola", a.getCola)
+	m.HandleFunc("POST /v1/epocas/{e}/cola", a.postCola)
+	m.HandleFunc("GET /v1/colas", a.getColas)
+	m.HandleFunc("GET /v1/arbitrajes/{e}/{nodo}", a.getArbitrajes)
 	m.HandleFunc("GET /v1/epocas/{e}/propuesta", a.getPropuesta)
 	m.HandleFunc("GET /v1/epocas/{e}/paquete", a.getPaquete)
 	m.HandleFunc("GET /v1/cuentas/{dir}", a.getCuenta)
@@ -437,6 +441,91 @@ func (a *Asiento) getResumen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	escribirBytes(w, r, http.StatusOK, "text/plain; charset=utf-8", t)
+}
+
+// getCola da lo que hace falta guardar de las cuentas de una época pagada: con esto cualquiera puede devolvérselas a los
+// puestos si las pierden.
+func (a *Asiento) getCola(w http.ResponseWriter, r *http.Request) {
+	e, ok := a.deEpoca(w, r)
+	if !ok {
+		return
+	}
+	s, _, err := a.alm.epoca(e)
+	if err == nil && (s.Estado != ePagada || s.Datos == "") {
+		err = no(http.StatusNotFound, "sin_cuentas", "Este puesto no tiene las cuentas de esa época, o todavía no está pagada.")
+	}
+	if err != nil {
+		a.negar(w, r, err)
+		return
+	}
+	t, hay := a.colas.Load(s.Datos)
+	if !hay {
+		b, err := a.Resumen(e, s.Datos)
+		if err != nil {
+			a.negar(w, r, err)
+			return
+		}
+		t = libro.Cola(b)
+		a.colas.Store(s.Datos, t) // ocupan muy poco y recortar unas grandes cuesta
+	}
+	escribir(w, r, http.StatusOK, enlace.ConCola{Cola: string(t.([]byte))})
+}
+
+func (a *Asiento) postCola(w http.ResponseWriter, r *http.Request) {
+	e, ok := a.deEpoca(w, r)
+	if !ok {
+		return
+	}
+	var c enlace.ConCola
+	_, soltar, ok := a.cuerpo(w, r, enlace.MaxCola, &c)
+	if !ok {
+		return
+	}
+	defer soltar()
+	nuevo, err := a.GuardarCola(r.Context(), e, []byte(c.Cola))
+	if err != nil {
+		a.negar(w, r, err)
+		return
+	}
+	escribir(w, r, http.StatusOK, map[string]bool{"nuevo": nuevo})
+}
+
+func (a *Asiento) getColas(w http.ResponseWriter, r *http.Request) {
+	l, err := a.ConCuentas()
+	if err != nil {
+		a.negar(w, r, a.averiado(err))
+		return
+	}
+	escribir(w, r, http.StatusOK, enlace.Colas{Epocas: l})
+}
+
+// maxArbitrajes de un ordenador en una época que se enseñan de una vez.
+const maxArbitrajes = 2000
+
+// getArbitrajes da lo que dicen los árbitros de los trabajos de un ordenador en una época, con sus acuses; con «desde», solo
+// lo que ha llegado aquí a partir de esa hora (ms). Quien hizo el trabajo lo guarda: si los puestos cambian de manos,
+// vuelve a entregarlo.
+func (a *Asiento) getArbitrajes(w http.ResponseWriter, r *http.Request) {
+	e, ok := a.deEpoca(w, r)
+	if !ok {
+		return
+	}
+	if !common.IsHexAddress(r.PathValue("nodo")) {
+		a.negar(w, r, no(http.StatusBadRequest, "direccion", "Esa dirección no es válida."))
+		return
+	}
+	desde, _ := strconv.ParseInt(r.URL.Query().Get("desde"), 10, 64)
+	l := enlace.Piezas{Piezas: []enlace.FinalCompleto{}}
+	for _, id := range a.alm.arbitrajesDe(e, common.HexToAddress(r.PathValue("nodo")), desde, maxArbitrajes) {
+		g, err := a.alm.registro(id)
+		if err != nil || !g.Final {
+			continue
+		}
+		if s, err := a.alm.sobre(id); err == nil {
+			l.Piezas = append(l.Piezas, enlace.FinalCompleto{Final: a.alm.final(g), Sobre: &s})
+		}
+	}
+	escribir(w, r, http.StatusOK, l)
 }
 
 func (a *Asiento) getPropuesta(w http.ResponseWriter, r *http.Request) {

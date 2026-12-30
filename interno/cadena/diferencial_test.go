@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"colmena/interno/libro"
 	"colmena/interno/merkle"
 	"colmena/interno/perfil"
 
@@ -225,12 +226,15 @@ func (d *duelo) compararApertura() {
 	}
 	e := uint32(max(0, k.Apertura-d.m.c.genesis) / (7 * dia)) // la época en la que se abre
 	for _, e := range []uint32{max(e, 1) - 1, e, e + 1} {
-		a, err := d.m.c.QuemaDe(ctx, e, big.NewInt(1000))
+		uso := new(big.Int).Mul(big.NewInt(d.r.Int64()), big.NewInt(d.r.Int64N(1e9)))
+		a, err := d.m.c.QuemaDe(ctx, e, uso)
 		debe(d.t, err)
-		b, err := d.mem.QuemaDe(ctx, e, big.NewInt(1000))
+		b, err := d.mem.QuemaDe(ctx, e, uso)
 		debe(d.t, err)
-		if a.Cmp(b) != 0 {
-			d.fallo("QuemaDe(%d): contrato %s, Memoria %s", e, a, b)
+		// Lo que calculan las cuentas, que solo preguntan si estaba abierta al terminar la época.
+		c := libro.QuemaDe(uso, los(d.m.c, d.m.c.genesis+int64(e+1)*7*dia))
+		if a.Cmp(b) != 0 || a.Cmp(c) != 0 {
+			d.fallo("de %s, en la época %d se destruyen: contrato %s, Memoria %s, cuentas %s", uso, e, a, b, c)
 		}
 	}
 }
@@ -794,6 +798,13 @@ func TestCandado(t *testing.T) {
 			for _, c := range []Cadena{d.m.c, d.mem} {
 				if q, err := c.QuemaDe(ctx, e, big.NewInt(1000)); err != nil || q.Int64() != debia {
 					d.fallo("QuemaDe(%d) = %s, debía ser %d (%v)", e, q, debia, err)
+				}
+				si, err := c.AbiertaEn(ctx, d.m.c.genesis+int64(e+1)*7*dia)
+				debe(t, err)
+				for _, uso := range []int64{0, 1, 3, 4, 10, 33, 1000, 999_999_999_999_999_999} {
+					if q, err := c.QuemaDe(ctx, e, big.NewInt(uso)); err != nil || q.Cmp(libro.QuemaDe(big.NewInt(uso), si)) != 0 {
+						d.fallo("época %d, gastado %d: la Caja destruye %s y las cuentas %s (%v)", e, uso, q, libro.QuemaDe(big.NewInt(uso), si), err)
+					}
 				}
 			}
 		}

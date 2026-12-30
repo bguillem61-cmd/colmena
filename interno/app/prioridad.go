@@ -13,7 +13,7 @@ import (
 // Reparto comparte un solo motor entre la persona, que va siempre primero, y las tareas de la red.
 //
 //   - Cuando la persona pregunta, la tarea en marcha se corta y se repite después entera: las tareas
-//     son deterministas, así que sale lo mismo y nadie nota la diferencia.
+//     son deterministas, así que sale lo mismo y nadie nota la diferencia. Un repaso sigue por donde iba.
 //   - En pausa, la tarea se queda quieta entre una ficha y la siguiente, sin gastar procesador.
 //   - «Despacio» descansa tanto como trabaja.
 type Reparto struct {
@@ -113,7 +113,7 @@ func (r *Reparto) esperar(ctx context.Context) error {
 	}
 }
 
-// conMotor toma el motor para una tarea y la repite entera si una persona la interrumpe.
+// conMotor toma el motor para una tarea y la repite si una persona la interrumpe.
 func (r *Reparto) conMotor(ctx context.Context, hacer func(context.Context) error) error {
 	for {
 		if err := r.esperar(ctx); err != nil {
@@ -272,8 +272,11 @@ func (r *Reparto) respirar(ctx context.Context, trabajado time.Duration) {
 }
 
 func (t motorDeTareas) Revisar(ctx context.Context, p motor.Peticion, resp motor.Respuesta) (v tipos.Revision, err error) {
+	if resp.Avance == nil {
+		resp.Avance = &motor.Avance{} // si se corta, después sigue por donde iba
+	}
 	err = t.r.conMotor(ctx, func(c context.Context) error {
-		// El repaso no avisa ficha a ficha: si llega una pausa se corta y se repite después.
+		// El repaso no avisa ficha a ficha: si llega una pausa se corta y sigue después.
 		c2, cortar := context.WithCancel(c)
 		defer cortar()
 		pausado := make(chan bool, 1)

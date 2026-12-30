@@ -1,7 +1,8 @@
 // La página Estado no repite nada que no cuadre: ni un servidor dos veces, ni más puestos ajenos de los que hay.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ajenos, averias, puestosDe, unicos } from "../src/paginas/estado.ts";
+import { ajenos, averias, puestosDe } from "../src/paginas/estado.ts";
+import { unicos } from "../src/red/puertas.ts";
 import { leerRed } from "../src/red/tipos.ts";
 
 const dice = (url: string, dir: string | null, puestos_ajenos?: unknown) => ({ url, ms: dir ? 5 : null, v: dir ? { puerta: { dir }, control: { puestos_ajenos } } : null });
@@ -9,7 +10,12 @@ const dice = (url: string, dir: string | null, puestos_ajenos?: unknown) => ({ u
 test("un servidor que sale con su nombre y con su número cuenta una vez", () => {
   const l = [dice("https://1-2-3-4.sslip.io", "0xa"), dice("https://b.ejemplo", "0xb"), dice("https://1.2.3.4", "0xa"), dice("https://c.ejemplo", null), dice("https://5.6.7.8", null)];
   assert.deepEqual(unicos(l).map((x) => x.url), ["https://1-2-3-4.sslip.io", "https://b.ejemplo", "https://c.ejemplo", "https://5.6.7.8"]);
-  assert.equal(unicos([{ url: "x", ms: 1, v: {} }, { url: "y", ms: 1, v: {} }]).length, 2, "los que no dicen quiénes son no se juntan");
+  assert.equal(unicos([{ url: "https://x.ejemplo", ms: 1, v: {} }, { url: "https://y.ejemplo", ms: 1, v: {} }]).length, 2, "los que no dicen quiénes son no se juntan");
+  // Apagado del todo también es uno, no dos; y si falla solo el nombre, sale la dirección que sí contesta.
+  const nombre = dice("https://1-2-3-4.sslip.io", null), numero = dice("https://1.2.3.4", null);
+  assert.deepEqual(unicos([nombre, dice("https://b.ejemplo", "0xb"), numero]).map((x) => x.url), ["https://1-2-3-4.sslip.io", "https://b.ejemplo"]);
+  assert.deepEqual(unicos([nombre, dice("https://1.2.3.4", "0xa")]).map((x) => [x.url, x.ms]), [["https://1.2.3.4", 5]]);
+  assert.equal(unicos([dice("http://127.0.0.1:1", "0xa"), dice("http://127.0.0.1:2", "0xb")]).length, 2, "dos servidores en una misma máquina son dos");
 });
 
 test("puestos de fuera: el número más bajo que digan, y nada si no se entiende", () => {

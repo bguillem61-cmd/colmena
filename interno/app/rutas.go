@@ -52,6 +52,7 @@ func (s *servidor) ponerRutas() {
 	m.HandleFunc("POST /local/cartera/palabras", s.palabras)
 	m.HandleFunc("POST /local/cartera/apuntadas", s.apuntadas)
 	m.HandleFunc("POST /local/cartera/recuperar", s.recuperar)
+	m.HandleFunc("POST /local/copia/probar", s.probarCopia)
 	m.HandleFunc("POST /local/cartera/recargar", s.recargar)
 	m.HandleFunc("POST /local/cartera/paga", s.paga)
 	m.HandleFunc("POST /local/cartera/vale", s.vale)

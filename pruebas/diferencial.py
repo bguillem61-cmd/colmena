@@ -33,14 +33,14 @@ except ImportError:
 def main():
     n, base = int(sys.argv[1]) if len(sys.argv) > 1 else 200, int(sys.argv[2]) if len(sys.argv) > 2 else 1
     p = subprocess.Popen(["go", "run", "./pruebas/diferencial", str(n), str(base)], cwd=RAIZ, stdout=subprocess.PIPE)
-    mal, con, filas, repasos, ceros, usos, pagan, cambian, ajenos, historias, estados = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {}
+    mal, filas, repasos, ceros, pagan, cambian, ajenos, historias, estados, clases = 0, 0, 0, 0, 0, 0, 0, 0, {}, {}
     for l in p.stdout:
         k = json.loads(l)
         cu = c2.Cuentas(k["red"], k["manifiesto"], k["campana"], k["banco"], lambda ro, a=k["azar"]: bytes.fromhex(a[str(ro)]), [(o["t"], o["s"], o["acuses"]) for o in k["objetos"]],
                         [(x["silla"], x["desde"], x["quien"]) for x in k["sillas"]])
         cambian += len(k["sillas"]) - 9
         ajenos += k["no_valen"]
-        r = cu.informe(k["epoca"], int(k["presupuesto"]), k["u_anterior"], *({c: int(v) for c, v in k[x].items()} for x in ("cargado", "gastado")), k["historia"])
+        r = cu.informe(k["epoca"], int(k["presupuesto"]), k["u_anterior"], *({c: int(v) for c, v in k[x].items()} for x in ("cargado", "gastado")), k["historia"], k["abierta"])
         historias += bool(k["historia"]["puntos"])
         for x, v in cu.cuantos.items():
             estados[x] = estados.get(x, 0) + v
@@ -48,8 +48,10 @@ def main():
         filas += sum(x[:2] == "r " for x in t)
         ceros += sum(x[:2] == "r " and x.endswith(" 0") for x in t)
         repasos += sum(x[0] == "d" for x in t)
-        con += not k["motivo"]
-        usos += " uso=0 " not in t[0]
+        vales = any(o["t"] == "vale" for o in k["objetos"])
+        clase = ("ya no queda nada por crear" if k["presupuesto"] == "0" else "nadie trabajó" if not any(x[:2] == "r " for x in t)
+                 else "no cobra nadie" + ", con vales" * vales if k["motivo"] else ("abierta" if k["abierta"] else "cerrada") + (" y con gasto" if " uso=0 " not in t[0] else ""))
+        clases[clase] = clases.get(clase, 0) + 1
         pagan += sum(x[0] == "c" for x in t)
         if r["texto"] != k["resumen"] or r["raiz"] != k["raiz"]:
             mal += 1
@@ -61,8 +63,8 @@ def main():
                         break
     if p.wait():
         sys.exit("el generador ha fallado")
-    print(f"{n - mal} de {n} épocas idénticas. Con pago: {con}. Recibos: {filas} ({ceros} valen 0): {c2.contar(estados)}. "
-          f"Épocas con repasadores: {historias}. Repasos pagados: {repasos}. Con gasto: {usos}. Cuentas que pagan: {pagan}. "
+    print(f"{n - mal} de {n} épocas idénticas ({'; '.join(f'{k}: {v}' for k, v in sorted(clases.items()))}). "
+          f"Recibos: {filas} ({ceros} valen 0): {c2.contar(estados)}. Épocas con repasadores: {historias}. Repasos pagados: {repasos}. Cuentas que pagan: {pagan}. "
           f"Puestos que cambian de manos: {cambian}. Acuses de quien no lo ocupaba a esa hora: {ajenos}.")
     sys.exit(1 if mal else 0)
 

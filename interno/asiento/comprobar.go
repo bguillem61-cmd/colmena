@@ -40,7 +40,7 @@ type Comprobador struct {
 const (
 	CompPagada     = "pagada"
 	CompPendiente  = "pendiente"   // publicada, todavía se puede frenar
-	CompSinInforme = "sin_informe" // la cadena pasó de largo o aún no hay nada que pagar
+	CompSinInforme = "sin_informe" // la cadena pasó de largo
 	CompAbierta    = "abierta"     // todavía no está cerrada
 )
 
@@ -350,7 +350,7 @@ func (c *Comprobador) publicadoEn(ctx context.Context, puesto string, e uint32, 
 	return nil
 }
 
-// historia busca de dónde sale quién repasa en una época: las cuentas de la última pagada, siete o más antes. La
+// historia busca de dónde sale quién repasa en una época: las cuentas de la última que pagó a alguien, siete o más antes. La
 // cadena fija la raíz de sus pagos, pero no los puntos. Si los puestos enseñan versiones distintas con esa misma raíz
 // salen todas, primero la que enseñan más.
 func (c *Comprobador) historia(ctx context.Context, e uint32, res *Comprobacion) ([]*libro.Referencia, error) {
@@ -365,10 +365,14 @@ func (c *Comprobador) historia(ctx context.Context, e uint32, res *Comprobacion)
 		}
 		votos := map[*libro.Referencia]int{}
 		var l []*libro.Referencia
+		minimo := false
 		for _, u := range c.Puestos {
 			r := c.publicadoEn(ctx, u, k, raiz)
 			if r == nil {
 				continue
+			}
+			if minimo = r.Minimo(); minimo {
+				break
 			}
 			h := r.Referencia()
 			i := slices.IndexFunc(l, func(x *libro.Referencia) bool { return maps.Equal(x.Puntos, h.Puntos) })
@@ -377,32 +381,28 @@ func (c *Comprobador) historia(ctx context.Context, e uint32, res *Comprobacion)
 			}
 			votos[l[i]]++
 		}
-		if _, si := c.Reglas.Reabierta(k); si && len(l) == 0 {
-			res.Avisos = append(res.Avisos, fmt.Sprintf("las cuentas de la época %d se perdieron cuando la red cambió de manos: en la %d no repasa ningún voluntario", k, e))
-			return []*libro.Referencia{{Epoca: k}}, nil
+		if minimo {
+			continue // se cerró sin pagar a nadie
 		}
 		if len(l) == 0 {
-			return nil, fmt.Errorf("ningún puesto enseña las cuentas de la época %d, de las que sale quién repasa en la %d", k, e)
+			res.Avisos = append(res.Avisos, fmt.Sprintf("nadie enseña las cuentas de la época %d, de las que sale quién repasa en la %d: solo cuenta lo que dijeran los árbitros", k, e))
 		}
-		slices.SortStableFunc(l, func(a, b *libro.Referencia) int { return votos[b] - votos[a] })
-		if len(l) > 1 {
-			res.Avisos = append(res.Avisos, fmt.Sprintf("los puestos enseñan %d versiones de las cuentas de la época %d, de las que sale quién repasa en la %d", len(l), k, e))
-		}
-		return l, nil
+		// Puede que aparecieran después de cerrar esta época: entonces se pagó sin ellas, y sus cuentas lo dicen.
+		return append(l, &libro.Referencia{Epoca: k, Perdida: true}), nil
 	}
 	return []*libro.Referencia{nil}, nil // todavía no repasa ningún voluntario, solo el árbitro
 }
 
-// recargas rehace lo que cada cuenta que firmó vales tenía recargado y lo que ya había gastado al empezar
-// la época. Lo recargado cambia: vale el número escrito en las cuentas publicadas, siempre que la cadena no
-// diga que es imposible. Lo gastado se rehace época a época con los vales.
+// recargas da lo que cada cuenta que firmó vales tenía recargado y lo que ya había gastado al empezar la época.
+// Lo recargado cambia: vale el número escrito en las cuentas publicadas, siempre que la cadena no diga que es
+// imposible. Lo gastado es lo que dicen las cuentas de cada época pagada: la raíz de la cadena las ata enteras.
 func (c *Comprobador) recargas(ctx context.Context, e uint32, raiz [32]byte, l []libro.Cerrado, res *Comprobacion) (cargado, credito func(common.Address) *big.Int, err error) {
 	nadie := func(common.Address) *big.Int { return nil }
 	quien := c.Reglas.Pagadores(e, l)
 	if len(quien) == 0 {
 		return nadie, nadie, nil
 	}
-	c.di("Hay preguntas pagadas: rehago lo gastado en épocas anteriores")
+	c.di("Hay preguntas pagadas: sumo lo gastado en épocas anteriores")
 	dice := map[common.Address]*big.Int{}
 	if r := c.publicado(ctx, e, raiz); r != nil {
 		for _, u := range r.Usados {
@@ -435,24 +435,10 @@ func (c *Comprobador) recargas(ctx context.Context, e uint32, raiz [32]byte, l [
 		}
 		r := c.publicado(ctx, k, x)
 		if r == nil {
-			return nil, nil, fmt.Errorf("ningún puesto enseña las cuentas de la época %d", k)
-		}
-		if len(r.Usados) == 0 {
+			res.Avisos = append(res.Avisos, fmt.Sprintf("nadie enseña las cuentas de la época %d: lo que se gastara en ella no se puede restar", k))
 			continue
 		}
-		b, err := c.sueltos(ctx, k)
-		if err != nil {
-			return nil, nil, err
-		}
-		queda := map[common.Address]*big.Int{}
 		for _, u := range r.Usados {
-			queda[u.Cuenta] = new(big.Int).Set(u.Cargado)
-			if g := gastado[u.Cuenta]; g != nil {
-				queda[u.Cuenta].Sub(queda[u.Cuenta], g)
-			}
-		}
-		_, g := c.Reglas.Gastos(k, b, func(d common.Address) *big.Int { return queda[d] })
-		for _, u := range g {
 			if gastado[u.Cuenta] == nil {
 				gastado[u.Cuenta] = new(big.Int)
 			}
@@ -467,41 +453,8 @@ func (c *Comprobador) recargas(ctx context.Context, e uint32, raiz [32]byte, l [
 	}, nil
 }
 
-// sueltos baja uno a uno los mensajes que aún se conservan de una época antigua: altas y vales.
-func (c *Comprobador) sueltos(ctx context.Context, e uint32) ([]libro.Cerrado, error) {
-	por := map[string]libro.Cerrado{}
-	for _, u := range c.Puestos {
-		var ids listaIDs
-		if c.json(ctx, u, fmt.Sprintf("/v1/finales?epoca=%d", e), &ids) != nil {
-			continue
-		}
-		var l []libro.Pieza
-		for _, id := range ids.IDs {
-			if _, ya := por[id]; ya {
-				continue
-			}
-			if p, err := c.pieza(ctx, u, id); err == nil {
-				l = append(l, p)
-			}
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
-		}
-		buenas, _ := c.Reglas.ComprobarTodas(l)
-		for _, x := range buenas {
-			por[x.O.ID] = x
-		}
-	}
-	r := make([]libro.Cerrado, 0, len(por))
-	for _, x := range por {
-		r = append(r, x)
-	}
-	return r, nil
-}
-
-// puntosAntes da los puntos de la época anterior: deciden el divisor de esta. Si se pagó, valen los de sus
-// cuentas publicadas, aunque después hayan aparecido más trabajos.
-func (c *Comprobador) puntosAntes(ctx context.Context, e uint32, az *rondas, res *Comprobacion) (int64, error) {
+// puntosAntes da los puntos con los que se pagó la época anterior: deciden el divisor de esta. 0 si no se pagó.
+func (c *Comprobador) puntosAntes(ctx context.Context, e uint32, res *Comprobacion) (int64, error) {
 	if e == 0 {
 		return 0, nil
 	}
@@ -509,42 +462,14 @@ func (c *Comprobador) puntosAntes(ctx context.Context, e uint32, az *rondas, res
 	if err != nil {
 		return 0, fmt.Errorf("no puedo leer la cadena: %w", err)
 	}
-	pagada := raiz != [32]byte{}
-	b, err := c.bajar(ctx, e-1)
-	if err != nil {
-		return 0, fmt.Errorf("época %d: %w", e-1, err)
-	}
-	if !b.borrada {
-		pres := new(big.Int)
-		if pagada { // con el mismo presupuesto debe salir la misma raíz
-			if pres, err = c.Cadena.Presupuesto(ctx, e-1); err != nil {
-				return 0, fmt.Errorf("no puedo leer la cadena: %w", err)
-			}
-		}
-		h, err := c.historia(ctx, e-1, res)
-		if err != nil {
-			return 0, err
-		}
-		k, err := c.cerrar(ctx, libro.Entrada{Epoca: e - 1, Finales: b.lista(), Referencia: h[0], Presupuesto: pres}, az)
-		if err != nil {
-			return 0, err
-		}
-		if !pagada {
-			return k.Puntos, nil
-		}
-		if r := c.publicado(ctx, e-1, raiz); r != nil && r.Puntos == k.Puntos {
-			return k.Puntos, nil
-		}
-	}
-	if r := c.publicado(ctx, e-1, raiz); r != nil {
-		res.Avisos = append(res.Avisos, fmt.Sprintf("para los puntos de la época %d uso el resumen que enseñan los puestos: sus pagos son los de la cadena, pero ya no tienen todos sus mensajes o han aparecido más", e-1))
-		return r.Puntos, nil
-	}
-	if _, si := c.Reglas.Reabierta(e - 1); pagada && si {
-		res.Avisos = append(res.Avisos, fmt.Sprintf("las cuentas de la época %d se perdieron cuando la red cambió de manos: sus puntos cuentan como 0", e-1))
+	if raiz == ([32]byte{}) {
 		return 0, nil
 	}
-	return 0, fmt.Errorf("los puestos ya no tienen los mensajes de la época %d y ninguno enseña un resumen válido", e-1)
+	if r := c.publicado(ctx, e-1, raiz); r != nil {
+		return r.Puntos, nil
+	}
+	res.Avisos = append(res.Avisos, fmt.Sprintf("nadie enseña las cuentas de la época %d: sus puntos cuentan como 0", e-1))
+	return 0, nil
 }
 
 // sillas lee en la cadena quién ha ocupado cada puesto: de eso depende qué acuses valen. Hace falta una
@@ -611,11 +536,15 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 	r.Avisos = append(r.Avisos, b.avisos...)
 	c.di("Mensajes firmados: %d. Firmas comprobadas una a una: %d", len(b.por), b.firmas)
 	az := &rondas{m: map[uint64][32]byte{}}
-	antes, err := c.puntosAntes(ctx, e, az, r)
+	antes, err := c.puntosAntes(ctx, e, r)
 	if err != nil {
 		return nil, err
 	}
 	pres, err := c.Cadena.Presupuesto(ctx, e)
+	if err != nil {
+		return nil, fmt.Errorf("no puedo leer la cadena: %w", err)
+	}
+	abierta, err := c.Cadena.AbiertaEn(ctx, c.Reglas.FinEpoca(e))
 	if err != nil {
 		return nil, fmt.Errorf("no puedo leer la cadena: %w", err)
 	}
@@ -633,27 +562,34 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 	if err != nil {
 		return nil, err
 	}
-	en := libro.Entrada{Epoca: e, Finales: b.lista(), UAnterior: antes, Presupuesto: pres, Credito: credito, Cargado: cargado}
+	en := libro.Entrada{Epoca: e, Finales: b.lista(), UAnterior: antes, Presupuesto: pres, Abierta: abierta, Credito: credito, Cargado: cargado}
 	var k *libro.Cuentas
-	for i, h := range hs { // casi siempre hay una sola
-		en.Referencia = h
-		x, err := c.cerrar(ctx, en, az)
-		if err != nil {
-			return nil, err
+	ref := hs[0]
+	for _, h := range hs {
+		// Unas cuentas que no enseñaba nadie pueden haber aparecido después de cerrar esta época. Se cerró sin ellas.
+		for _, u := range slices.Compact([]int64{antes, 0}) {
+			en.Referencia, en.UAnterior = h, u
+			x, err := c.cerrar(ctx, en, az)
+			if err != nil {
+				return nil, err
+			}
+			if k == nil || igual(x) {
+				k, ref = x, h
+			}
+			if igual(x) {
+				if h != nil && h.Perdida && len(hs) > 1 || u != antes {
+					r.Avisos = append(r.Avisos, "esta época se cerró cuando nadie enseñaba las cuentas de otra anterior; han aparecido después")
+				}
+				break
+			}
 		}
-		if i == 0 || igual(x) {
-			k = x
-		}
-		if igual(x) {
+		if igual(k) {
 			break
 		}
 	}
-	if !igual(k) {
-		en.Referencia = hs[0]
-	}
 	r.poner(k)
-	if h := en.Referencia; h != nil {
-		c.di("Quién repasaba sale de lo que cobró cada cuenta en la época %d", h.Epoca)
+	if ref != nil && !ref.Perdida {
+		c.di("Quién repasaba sale de lo que cobró cada cuenta en la época %d", ref.Epoca)
 	}
 	c.di("Sorteos repetidos con el azar público y cuentas rehechas: %d recibos, %d repasos pagados, %d cuentas, %d puntos", r.Recibos, r.Repasos, k.Nodos, k.Puntos)
 
@@ -663,10 +599,10 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 		r.Detalle = fmt.Sprintf("La época %d todavía no está publicada en la cadena: no hay con qué comparar. Se cierra a partir del %s (hora UTC).", e, cuando)
 		return r, nil
 	case CompSinInforme:
-		if r.Coincide = !k.HayInforme(); r.Coincide {
-			r.Detalle = fmt.Sprintf("La época %d no se pagó y así debía ser: %s.", e, k.Motivo)
+		if r.Coincide = k.Nodos < c.Reglas.MinCuentas(); r.Coincide {
+			r.Detalle = fmt.Sprintf("La época %d pasó sin cerrarse y no se perdió ningún pago: %s.", e, k.Motivo)
 		} else {
-			r.Detalle = fmt.Sprintf("La época %d se cerró sin pagar nada, pero de los trabajos firmados salen pagos para %d cuentas.", e, len(k.Pagos))
+			r.Detalle = fmt.Sprintf("La época %d pasó sin cerrarse y ya no se puede pagar, pero %d cuentas tenían trabajo comprobado.", e, k.Nodos)
 		}
 		return r, nil
 	}
@@ -710,6 +646,8 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 		}
 	}
 	switch {
+	case r.Coincide && r.Estado == CompPagada && r.Cuentas.Motivo != "":
+		r.Detalle = fmt.Sprintf("En la época %d no cobró nadie y así debía ser: %s.", e, r.Cuentas.Motivo)
 	case r.Coincide && r.Estado == CompPagada:
 		r.Detalle = fmt.Sprintf("Las cuentas pagadas en la época %d son exactamente las que salen de los trabajos firmados.", e)
 	case r.Coincide:

@@ -9,10 +9,11 @@ import { dibujo3d, icono } from "../iconos.ts";
 import { fechaHora, fraseDe, pais, t } from "../idioma.ts";
 import { chatLocal, type EstadoLocal, local, pedirLocal, verLocal } from "../local.ts";
 import { pintar } from "../marcado.ts";
+import { modeloDeHoy, modeloNormal, pide } from "../modelo.ts";
 import { ficha, fichaModelo, flecha, panel, sello } from "../piezas.ts";
 import { sePuedeCifrar } from "../red/cifrado.ts";
 import { type Directorio, directorio, modeloDe } from "../red/directorio.ts";
-import { Fallo, json } from "../red/pedir.ts";
+import { dormir, Fallo, json } from "../red/pedir.ts";
 import { type Estado, NoContesta, preguntar } from "../red/preguntar.ts";
 import type { Contestador, Modelo } from "../red/tipos.ts";
 import { ir } from "../ruta.ts";
@@ -503,7 +504,8 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
     : h("button", {
         type: "button", clase: "boton enlace",
         onclick: async () => {
-          const r = await dialogo<"ver">(p.solo.titulo, () => [h("p", null, p.solo.texto), h("p", { clase: "tenue" }, p.solo.necesita)], [
+          const m = await Promise.race([directorio().then(modeloDeHoy), dormir(1000)]);
+          const r = await dialogo<"ver">(p.solo.titulo, () => [h("p", null, p.solo.texto), h("p", { clase: "tenue" }, p.solo.necesita(pide(m || modeloNormal()).memoria))], [
             { texto: p.solo.ver, valor: "ver", clase: "principal" },
             { texto: t.cerrar, valor: null as never },
           ]);

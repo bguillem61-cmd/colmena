@@ -2,7 +2,7 @@
 // página no se pierde la conversación.
 
 export type Pagina =
-  | "ordenador" | "recuperar" | "preguntar" | "ayudar" | "estado" | "moneda" | "mas" | "como" | "empresas" | "comprobar"
+  | "ordenador" | "recuperar" | "copia" | "preguntar" | "ayudar" | "estado" | "moneda" | "mas" | "como" | "empresas" | "comprobar"
   | "privacidad" | "aviso" | "condiciones" | "no_existe";
 
 export const paginaActual = (): string => location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] ?? "";

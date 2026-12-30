@@ -22,7 +22,7 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
   "contestadores": [{"nodo": "0x…", "en_linea": true, "espera_s": null}],
   "puestos": [{"silla": 0, "dir": "0x…", "en_linea": true, "visto_ms": 1767023990000, "empresa": true,
                "desde_ms": 1767000000000, "caduca_ms": 1798536000000, "merito": false, "callado_desde_ms": 1767000000000}],
-  "epocas": [{"epoca": 12, "estado": "pagada", "u": "…", "cuentas": 3, "tareas": 120, "ms": 1767023000000}],
+  "epocas": [{"epoca": 12, "estado": "pagada", "u": "…", "cuentas": 3, "tareas": 120, "comprobado": 37, "ms": 1767023000000}],
   "control": {"puestos_ajenos": 0, "puestos": 9, "para_publicar": 6, "para_frenar": 3, "aviso": "…"},
   "incidencias": [{"ms": 1767010000000, "fin_ms": null, "texto": "El puesto 3 …"}]
 }
@@ -31,7 +31,9 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
 - `ordenadores`: con alta activa en el turno actual; `nuestros` = su cuenta está en `cuentas_empresa`.
 - `hoy`: desde las 00:00 UTC. `preguntas`: solo el número, nunca el contenido.
 - `epocas`: las últimas 20 como mucho. `estado`: `abierta`, `espera` (los días de espera), `ventana` (publicada, aún se
-  puede frenar), `pagada`, `sin_informe` (menos ordenadores que el mínimo).
+  puede frenar), `pagada`, `sin_informe` (no cobró nadie: menos cuentas con trabajo comprobado que el mínimo. La semana se
+  cierra igual, y lo de esa semana ya no se paga). `comprobado`: de cada 100 puntos que se podían cobrar en ese periodo, cuántos
+  son de trabajos que un árbitro u otro ordenador ha repetido. Falta si no se sabe o si no hubo trabajo. En los que siguen abiertos aún puede subir.
 - `puerta.responsable`: si la dirección que sirve la página no está en `red.puertas`, la web lo dice antes de la primera
   pregunta, entre comillas. Vacío: «no dice quién lo lleva». Solo cuenta la dirección: `dir` es pública y un intermediario la copia.
 - `puerta.dir`: dos direcciones de `red.puertas` con la misma son un solo servidor, y en la página Estado cuentan una vez.

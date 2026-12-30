@@ -1,10 +1,11 @@
-// Página «Moneda»: todo se lee de la red pública. La lista de quién tiene monedas sale de los
-// resúmenes que publican los puestos, y cada saldo, del contrato.
+// Página «Moneda»: en qué estado está, cuándo llegan las que se ganan y cuántas hay. Todo se lee de la red pública. La
+// lista de quién las tiene sale de los resúmenes que publican los puestos, y cada saldo, del contrato.
 import { h, vaciar } from "../dom.ts";
 import { guardar, leer } from "../guardar.ts";
 import { dibujo3d, icono } from "../iconos.ts";
-import { duracion, fecha, hora, monedas, numero, t } from "../idioma.ts";
-import { cabecera, corta, dato, fuera, panel } from "../piezas.ts";
+import { hora, monedas, numero, t } from "../idioma.ts";
+import { esPrueba, gasto, PLAZOS, proxima, type Situacion, situacion } from "../moneda.ts";
+import { cabecera, corta, cuandoCambia, dato, fuera, llegaLoDeHoy, panel, proximoPago, puntos, rato, sello, tresPasos } from "../piezas.ts";
 import { type Cuentas, explorador, leerMoneda, saldos, tenedores } from "../red/cadena.ts";
 import { directorio } from "../red/directorio.ts";
 import type { Red } from "../red/tipos.ts";
@@ -57,8 +58,8 @@ async function lista(red: Red, k: Cuentas, caja: HTMLElement): Promise<void> {
   const m = t.moneda;
   const claveLista = `tenedores.${red.contratos.liquidador}`;
   const g = leer<{ hasta: number; cuentas: string[] }>(claveLista);
-  const x = k.ultima === null ? { hasta: -1, cuentas: [] as string[], faltan: 0 } : await tenedores(red, k.ultima, g);
-  if (k.ultima !== null && x.faltan === 0) guardar(claveLista, { hasta: x.hasta, cuentas: x.cuentas.slice(0, 5000) });
+  const x = k.ultima == null ? { hasta: -1, cuentas: [] as string[], faltan: 0 } : await tenedores(red, k.ultima, g);
+  if (k.ultima != null && x.faltan === 0) guardar(claveLista, { hasta: x.hasta, cuentas: x.cuentas.slice(0, 5000) });
   const papel = new Map<string, [nombre: string, parte: number]>([
     [red.contratos.boveda, [m.papeles.boveda, 2]], [red.contratos.fondo, [m.papeles.fondo, 3]], [red.contratos.caja, [m.papeles.caja, 1]],
     ...[k.empresa, ...red.cuentas_empresa].flatMap((c): [string, [string, number]][] => (c ? [[c, [m.papeles.empresa, 2]]] : [])),
@@ -86,11 +87,32 @@ async function lista(red: Red, k: Cuentas, caja: HTMLElement): Promise<void> {
       falta ? m.faltan(monedas(falta)) : m.completa, filas.length > ver && ` ${m.otras(numero(filas.length - ver))}`));
 }
 
+/** Qué se puede hacer hoy, qué no y cuándo cambia. */
+const deHoy = (red: Red | undefined, s: Situacion, leyendo: boolean): Node => {
+  const m = t.moneda;
+  const e = m.estados[s.estado];
+  const zona = (ic: string, titulo: string, texto: string) => h("li", null, icono(ic), h("h3", null, titulo), h("p", null, texto));
+  return panel(m.hoyTitulo, { justo: true },
+    h("ul", { clase: "zonas con-iconos" }, zona("bien", m.hoySi, e.si), zona("mal", m.hoyNo, leyendo ? t.cargando : e.no), zona("reloj", m.cambia, cuandoCambia(red, s))),
+    h("p", { clase: "remate" }, icono("moneda"), m.gasto[red ? gasto(red, s) : "no_se"]));
+};
+
+/** Cuándo llegan y por qué se tarda. Sin red todavía no hay fecha: solo los plazos. */
+const dePagos = (red: Red | undefined, ultima: Cuentas["ultima"]): Node => {
+  const p = t.moneda.pagos;
+  return panel(red && proxima(red, ultima) > 0 ? p.siguiente : p.primeras, {},
+    red ? proximoPago(red, ultima, true) : [h("p", { clase: "llegan" }, icono("reloj"), llegaLoDeHoy(red, 0)), tresPasos(p.plazos.map(([a, b], i) => [a!, 0, rato(red, PLAZOS[i]!), b!]))],
+    puntos([`${p.cuenta} ${p.alPrincipio}`, p.solas, red ? p.retrasos(numero(red.perfil.min_nodos_pago)) : ""].filter(Boolean)));
+};
+
 export function paginaMoneda(raiz: HTMLElement): () => void {
   const m = t.moneda;
-  const cartelFin = h("p", null, m.cartelSinFecha);
-  const cartel = h("div", { clase: "nota con-icono", role: "note" }, icono("aviso"), h("div", null, h("p", null, h("strong", null, m.cartel)), cartelFin, h("p", null, m.engano)));
+  const estado = h("p", null, sello(t.cargando));
+  const avisa = h("strong", null, m.sinValor);
+  const cartel = h("div", { clase: "nota con-icono", role: "note" }, icono("aviso"), h("div", null, h("p", null, avisa), h("p", null, m.promesas), h("p", null, m.contratosSinRevisar)));
   const cifras = h("div", { clase: "recuento" });
+  const hoy = h("div");
+  const pagos = h("div");
   const ahora = PARTES.map(() => h("div"));
   const quien = h("div");
   const enQuien = (texto: string) => vaciar(quien, h("p", { clase: "sin-nada", role: "status" }, texto));
@@ -98,10 +120,16 @@ export function paginaMoneda(raiz: HTMLElement): () => void {
   const abajo = h("div", { clase: "rejilla con-lado" }, panel(m.tenedores, { clase: "quien-tiene", justo: true }, h("p", { clase: "bajo-titulo" }, m.tenedoresNota), quien));
   raiz.append(
     h("section", { clase: "panel destaca esq portada" },
-      h("div", { clase: "cuerpo" }, dibujo3d("moneda"), cabecera(m.titulo, m.entrada), cartel), cifras),
-    reparto(ahora), abajo);
+      h("div", { clase: "cuerpo" }, dibujo3d("moneda"), estado, cabecera(m.titulo, m.entrada), cartel), cifras),
+    hoy, pagos, reparto(ahora), abajo);
   let sigue = true;
   let red: Red | undefined;
+
+  function pintarEstado(s: Situacion, ultima?: Cuentas["ultima"], leyendo = false): void {
+    vaciar(estado, sello(leyendo ? t.cargando : m.estados[s.estado].nombre));
+    vaciar(hoy, deHoy(red, s, leyendo));
+    vaciar(pagos, dePagos(red, ultima));
+  }
 
   /** Las cifras o, mientras llegan, sus huecos: así nada se mueve de sitio. */
   function contar(k?: Cuentas): void {
@@ -115,7 +143,6 @@ export function paginaMoneda(raiz: HTMLElement): () => void {
   contar();
   /** Lo que se dice en su lugar cuando no las hay. */
   const sinCifras = (titulo: string, texto: Node | string) => vaciar(cifras, h("div", { clase: "sin-recuento" }, h("p", { clase: "frase" }, titulo), texto));
-  const cuando = (f: number) => f && cartelFin.replaceChildren(m.cartelFin(fecha(f * 1000)));
 
   async function leerTodo(): Promise<void> {
     let k: Cuentas;
@@ -123,18 +150,20 @@ export function paginaMoneda(raiz: HTMLElement): () => void {
       k = await leerMoneda(red!);
     } catch {
       if (!sigue) return;
+      pintarEstado(situacion(red, null));
       sinCifras(m.sinCadena, h("button", { type: "button", clase: "boton", onclick: () => (contar(), void leerTodo()) }, icono("nueva"), t.reintentar));
       return enQuien(t.sinDatos);
     }
     if (!sigue) return;
-    cuando(k.fin);
+    const s = situacion(red, k.apertura);
+    pintarEstado(s, k.ultima);
     contar(k);
     const v = (x: bigint | null) => (x === null ? null : monedas(x));
     [
       dato(m.cajaTitulo, v(k.caja), m.cajaDetalle),
       dato(m.empresaTitulo, v(k.bloqueadas !== null && !k.fin ? k.bloqueadas - (k.liberables ?? 0n) : k.bloqueadas),
-        k.fin ? m.empresaNunca : [m.empresaCada(duracion(365 * red!.perfil.dia)), k.liberables !== null && m.empresaLibres(monedas(k.liberables))].filter(Boolean).join(" ")),
-      dato(m.fondoTitulo, v(k.fondo), k.fin ? m.fondoNunca : null),
+        k.fin ? m.empresaNunca : [m.empresaCada(rato(red, 365)), k.liberables !== null && m.empresaLibres(monedas(k.liberables))].filter(Boolean).join(" ")),
+      dato(m.fondoTitulo, v(k.fondo), k.fin ? m.fondoNunca : s.estado === "abierta" ? null : m.fondoCerrado),
     ].forEach((x, i) => vaciar(ahora[i]!, h("dl", null, x)));
     if (k.existen === 0n) return enQuien(m.sinTenedores);
     await lista(red!, k, quien).catch(() => enQuien(m.sinCadena));
@@ -142,13 +171,17 @@ export function paginaMoneda(raiz: HTMLElement): () => void {
 
   void directorio().then((d) => {
     if (!sigue) return;
-    red = d?.red;
-    if (!red?.contratos.moneda || !red.rpc.length) {
+    red = d?.red.contratos.moneda ? d.red : undefined;
+    const s = situacion(red, null);
+    pintarEstado(s, undefined, s.estado === "sin_leer");
+    if (!red?.rpc.length) {
       sinCifras(m.noDesplegada, h("p", null, m.noDesplegadaTexto));
       return enQuien(m.sinTenedores);
     }
-    cuando(red.contratos.fin);
-    if (red.perfil.nombre === "local") cartel.after(h("p", { clase: "nota mal" }, t.estado.simulacion));
+    if (esPrueba(red)) {
+      cartel.classList.add("mal");
+      avisa.textContent = `${t.prueba}.`;
+    }
     abajo.append(contratos(red));
     void leerTodo();
   });

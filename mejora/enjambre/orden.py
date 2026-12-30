@@ -132,6 +132,14 @@ def bajar_modelo(destino: Path, man: dict) -> None:
     raise SystemExit("ninguna fuente da el modelo")
 
 
+def fichero(a) -> str:
+    """El JSON que se le da a quien alquila: la orden (onstart) y las variables (env)."""
+    o = orden()
+    if len(o) > MAXIMO:
+        raise SystemExit("la orden es demasiado larga")
+    return json.dumps({"onstart": o, "env": variables(a) | {"-p 8080:8080": "1"}}, ensure_ascii=False, indent=1) + "\n"
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--papel", choices=["mesa", "equipo", "orden"])
@@ -158,14 +166,10 @@ def main() -> None:
         p.error("faltan datos")
     if not a.nombre.isalnum():
         p.error("el nombre, solo con letras y cifras")
-    o = orden()
-    if len(o) > MAXIMO:
-        raise SystemExit("la orden es demasiado larga")
-    t = json.dumps({"onstart": o, "env": variables(a) | {"-p 8080:8080": "1"}}, ensure_ascii=False, indent=1)
     if a.salida:
-        a.salida.write_text(t + "\n", encoding="utf-8")
+        a.salida.write_text(fichero(a), encoding="utf-8")
     else:
-        print(t)
+        print(fichero(a), end="")
     print("Falta poner en las variables ENJAMBRE_INVITACION: la misma en todas las máquinas de la carrera, y secreta.", file=sys.stderr)
 
 

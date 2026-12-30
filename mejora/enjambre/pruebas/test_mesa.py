@@ -286,8 +286,8 @@ def test_nadie_pesa_mas_de_la_mitad(puesta):
     assert d["posiciones"] == 120  # 60 de b y c, y 60 de las 240 de a
 
 
-def repasar(l, ident, g, **mas):
-    return l.pedir("POST", "/repaso", pq.sobre({"id": ident, "cambiadas": 0.01, "notas_iguales": 1.0} | mas, pq.empaquetar(g, 8)))
+def repasar(l, ident, g, bits=8, **mas):
+    return l.pedir("POST", "/repaso", pq.sobre({"id": ident, "cambiadas": 0.01, "notas_iguales": 1.0} | mas, pq.empaquetar(g, bits)))
 
 
 def test_repasos_y_desempate(puesta):
@@ -321,6 +321,30 @@ def test_repasos_y_desempate(puesta):
     repasar(ls["b"], ls["b"].json("POST", "/huecos", {"cuantos": 0})["repaso"]["id"], buena, cambiadas=0.4)
     assert [x["bien"] for x in fo.leer_jsonl(p.mesa.dir / "repasos.jsonl")] == [False, False, False, True, False]
     assert json.loads((p.mesa.dir / "estado.json").read_text())["equipos"]["a"]["fuera"]
+
+
+def test_lo_de_quien_miente_se_deshace(puesta):
+    """Al echar a un equipo, el añadido queda como si nunca hubiera aportado nada, y los demás llegan a él con el siguiente cambio."""
+    p = puesta(huecos=3, ejercicios_base=2, bits_subida=32, bits_bajada=32, repasar=1.0, se_sale=0.0, recorte=0.5)
+    ls, n, limpio = {q: p.linea(q) for q in "abm"}, p.mesa.n, pq.Adam(p.mesa.n)
+    x, g = pq.plano_inicial(p.mesa.formas, bytes.fromhex("ab" * 32)), {}
+    for paso in range(3):
+        for q, l in ls.items():
+            r = l.json("POST", "/huecos", {"cuantos": 1})
+            g[q] = np.random.default_rng([paso, ord(q)]).normal(5.0 if q == "m" else 0.0, 1, n).astype(np.float32)
+            aporte(l, r, n, g[q], bits=32)
+        d = (g["a"] + g["b"]) / np.float32(60)
+        x = limpio.paso(x, d * np.float32(min(1, 0.5 / np.linalg.norm(d.astype(np.float64)))), pq.ritmo(paso, 0, p.mesa.a), 1.0)
+    sucio = p.mesa.x.copy()
+    malo = next(r for r in p.mesa.repasos if r["equipo"] == "m")
+    for q in "ab":
+        malo["dado"][q] = time.monotonic()
+        repasar(ls[q], malo["id"], g["a"], 32)
+    assert p.mesa.equipos["m"]["fuera"] and np.linalg.norm(sucio - x) > 0.1 * np.linalg.norm(x - pq.plano_inicial(p.mesa.formas, bytes.fromhex("ab" * 32)))
+    assert np.abs(p.mesa.x - x).max() < 1e-6
+    for q in "ab":  # el siguiente paso, ya sin él: los demás acaban en el limpio
+        aporte(ls[q], ls[q].json("POST", "/huecos", {"cuantos": 2 if q == "b" else 1}), n, np.zeros(n, np.float32) + 1e-6, bits=32)
+    assert p.mesa.paso == 4 and np.abs(eq.Anadido(ls["a"], p.mesa.conf).de(4) - p.mesa.x).max() == 0 and np.linalg.norm(p.mesa.pub - sucio) > 0.1 * np.linalg.norm(sucio - x)
 
 
 def test_recoger(puesta, tmp_path):
@@ -377,6 +401,25 @@ def test_resumen_en_el_registro(tmp_path):
     assert x["copias/x/examen-e/lote-0.jsonl"][3] == ["p3", 0, 1, 0, "eog", 3] and "respuestas/r.jsonl" not in x
     with pytest.raises(SystemExit, match="entero"):
         rs.leer("\n".join(ls[:-1]) if len(ls) > 1 else "")
+
+
+def test_al_acabar_no_se_queda_nadie_repasando(puesta):
+    """Si la carrera acaba mientras un equipo repasa a otro, la mesa contesta enseguida que ya no hace falta."""
+    p = puesta(huecos=2, repasar=1.0, pasos_max=2)
+    a, b = p.linea("a"), p.linea("b")
+    for _ in range(2):
+        for l in (a, b):
+            r = l.json("POST", "/huecos", {"cuantos": 1})
+            if r["repaso"]:
+                pendiente = r["repaso"]["id"]
+            aporte(l, r, p.mesa.n)
+    assert p.mesa.fin
+    t = time.monotonic()
+    with pytest.raises(eq.Rechazado, match="404"):
+        a.json("GET", f"/respuestas?id={pendiente}")
+    with pytest.raises(eq.Rechazado, match="409"):
+        a.pedir("POST", "/repaso", pq.sobre({"id": pendiente, "cambiadas": 0.0, "notas_iguales": 1.0}, b""))
+    assert time.monotonic() - t < 2
 
 
 def test_se_acaba_el_tiempo(puesta):

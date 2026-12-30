@@ -32,6 +32,9 @@ type Orden struct {
 	Args      map[string][]string  `json:"args,omitempty"` // opciones por servidor
 	Solo      []string             `json:"solo,omitempty"` // si no está vacío, solo la aplican estos servidores
 	Simulacro map[string]Simulacro `json:"simulacro,omitempty"`
+	// Decisiones es lo que pueden firmar los puestos de los servidores (interno/acciones). El cuidador no lo mira: lo deja en
+	// FicheroDecisiones tal como viene.
+	Decisiones json.RawMessage `json:"decisiones,omitempty"`
 }
 
 // Simulacro provoca una avería real y reversible para demostrar que la red la aguanta.

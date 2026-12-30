@@ -4,6 +4,7 @@
 No usa claves: el entorno las añade a cada petición. El estado (con los códigos de un solo uso)
 se guarda fuera del repositorio.
 
+  nube.py precio                     lo que cuestan todos al mes, leído ahora de cada empresa; si pasa de «tope_mes», no se crean
   nube.py texto   ID                 enseña el primer arranque de un servidor, sin crearlo
   nube.py crear   ID [--sin-llaves]  con --sin-llaves nace sin las de sus puestos: se le mandan las recuperadas de la copia
   nube.py estado  [ID]
@@ -55,6 +56,7 @@ class Vultr:
         x = pedir("GET", f"{s.base}/{i}")["instance"]
         return (x["main_ip"] if x["main_ip"] != "0.0.0.0" else ""), x["power_status"]
 
+    def precios(s): return {x["id"]: x["monthly_cost"] for x in pedir("GET", "https://api.vultr.com/v2/plans?per_page=500")["plans"]}
     def apagar(s, i): pedir("POST", f"{s.base}/halt", {"instance_ids": [i]})
     def encender(s, i): pedir("POST", f"{s.base}/{i}/start")
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
@@ -73,6 +75,7 @@ class Linode:
         x = pedir("GET", f"{s.base}/{i}")
         return (x["ipv4"] or [""])[0], x["status"]
 
+    def precios(s): return {x["id"]: x["price"]["monthly"] for x in pedir("GET", "https://api.linode.com/v4/linode/types?page_size=200")["data"]}
     def apagar(s, i): pedir("POST", f"{s.base}/{i}/shutdown", {})
     def encender(s, i): pedir("POST", f"{s.base}/{i}/boot", {})
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
@@ -89,6 +92,7 @@ class DigitalOcean:
         x = pedir("GET", f"{s.base}/{i}")["droplet"]
         return next((n["ip_address"] for n in x["networks"]["v4"] if n["type"] == "public"), ""), x["status"]
 
+    def precios(s): return {x["slug"]: x["price_monthly"] for x in pedir("GET", "https://api.digitalocean.com/v2/sizes?per_page=200")["sizes"]}
     def apagar(s, i): pedir("POST", f"{s.base}/{i}/actions", {"type": "power_off"})
     def encender(s, i): pedir("POST", f"{s.base}/{i}/actions", {"type": "power_on"})
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
@@ -214,11 +218,28 @@ def reiniciar(i, s):
     esperar(f"{i} no contesta desde fuera tras reiniciarse", 600, lambda: any(contesta("https://" + n) for n in nombres(s["ip"])))
 
 
+def precio():
+    """Lo que cuestan al mes todos los servidores, leído ahora de cada empresa. Sin impuestos. Si pasa del tope que aceptó la dueña,
+    no se crea ninguno."""
+    total, tablas = 0, {}
+    for i, c in CONF["servidores"].items():
+        tablas[c["empresa"]] = tablas.get(c["empresa"]) or EMPRESAS[c["empresa"]].precios()
+        if c["plan"] not in tablas[c["empresa"]]:
+            sys.exit(f"{c['empresa']} ya no ofrece {c['plan']}: elige otro para {i} en servidores.json")
+        total += tablas[c["empresa"]][c["plan"]]
+        print(f"{i}: {c['empresa']} {c['plan']}, {tablas[c['empresa']][c['plan']]:.2f} $ al mes")
+    print(f"total: {total:.2f} $ al mes, sin impuestos. Tope: {CONF['tope_mes']} $")
+    if total > CONF["tope_mes"]:
+        sys.exit("pasa del tope que aceptó la dueña («tope_mes» en servidores.json): no se crea nada")
+
+
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("texto", "crear", "estado", "alta", "copia", "apagar", "encender", "reiniciar", "borrar"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("precio", "texto", "crear", "estado", "alta", "copia", "apagar", "encender", "reiniciar", "borrar"):
         sys.exit(__doc__)
     orden, ids = sys.argv[1], [x for x in sys.argv[2:] if x != "--sin-llaves"]
     e = leer()
+    if orden == "precio":
+        return precio()
     if orden == "estado":
         for i in ids or [i for i in e if i in CONF["servidores"]]:  # las borradas ya no existen en su empresa
             ip, st = EMPRESAS[e[i]["empresa"]].ver(e[i]["id"])
@@ -238,6 +259,7 @@ def main():
     if orden == "crear":
         if i in e:
             sys.exit(f"{i} ya existe")
+        precio()
         codigo = secrets.token_urlsafe(32)
         e[i] = {"empresa": c["empresa"], "codigo": codigo, "ip": "", "id": emp.crear(c, texto(i, codigo, "--sin-llaves" in sys.argv), "red-" + i), "creado": int(time.time())}
         guardar(e)

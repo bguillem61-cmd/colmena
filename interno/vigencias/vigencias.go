@@ -1,0 +1,213 @@
+// Paquete vigencias: qué trabajos hace la red, con qué modelo y qué ejercicios, y desde qué turno.
+//
+// La vigencia 0 es la de red.json. Las demás (1, 2, 3…, sin huecos) las aprueban los puestos en el contrato Registro, con 7 DIA
+// de aviso. Cada una es un fichero público fijado por su sha256. El trabajo de un turno se hace y se juzga siempre con la última
+// que empieza en ese turno o antes: cambiar de modelo no toca nada de lo ya hecho.
+package vigencias
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+
+	"colmena/interno/cadena"
+	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
+	"colmena/interno/sobre"
+	"colmena/interno/sorteo"
+)
+
+const (
+	// Antelacion, en DIA: una vigencia vale si se aprobó al menos este tiempo antes de su primer turno.
+	Antelacion = 1
+
+	maxTurno    = 1 << 40
+	maxTrabajos = 16
+	maxFactor   = 1_000_000
+)
+
+// EnUso dice si las cuentas y los ordenadores que ayudan trabajan ya con LaDe. Mientras no, solo se firman en una cadena local: aprobar
+// una no cambiaría nada, y como no se puede borrar, algún día se juzgaría con otro modelo el trabajo hecho desde su fecha.
+var EnUso = false
+
+// Trabajo es una de las cosas que hacen a la vez los ordenadores que ayudan. Cada tipo tiene sus reglas.
+type Trabajo struct {
+	Tipo       string `json:"tipo"`
+	Campana    string `json:"campana"`    // sha256
+	Manifiesto string `json:"manifiesto"` // sha256
+	FactorMil  int64  `json:"factor_mil"` // pone los puntos de todos los tipos en la misma escala; 1000 = tal cual
+}
+
+// Intentos es el único tipo que hay hoy: resolver ejercicios varias veces cada uno.
+const Intentos = "intentos"
+
+// Vigencia dice qué se hace desde un turno hasta que empiece la siguiente.
+type Vigencia struct {
+	V        int       `json:"v"`
+	Red      string    `json:"red"` // contrato Liquidador, en minúsculas
+	N        int       `json:"n"`
+	Desde    uint64    `json:"desde"` // su primer turno
+	Trabajos []Trabajo `json:"trabajos"`
+}
+
+// Fichero son los bytes exactos que se aprueban y se publican.
+func (v Vigencia) Fichero() []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err) // solo lleva textos y números
+	}
+	return b
+}
+
+var reTipo = regexp.MustCompile(`^[a-z][a-z_]{0,31}$`)
+
+// Leer entiende el fichero de una vigencia. Solo hay una forma de escribir cada una, sin espacios ni campos de más: así todos los
+// programas, en el lenguaje que sea, admiten exactamente los mismos ficheros.
+func Leer(b []byte) (Vigencia, error) {
+	var v Vigencia
+	if err := json.Unmarshal(b, &v); err != nil || !bytes.Equal(v.Fichero(), b) {
+		return Vigencia{}, errors.New("la vigencia no está escrita en la forma acordada")
+	}
+	if v.V != 1 || !enlace.EsDir(v.Red) || v.N < 1 || v.Desde < 1 || v.Desde > maxTurno || len(v.Trabajos) < 1 || len(v.Trabajos) > maxTrabajos {
+		return Vigencia{}, errors.New("a la vigencia le falta algo o lleva un número imposible")
+	}
+	vistas := map[string]bool{}
+	for i, t := range v.Trabajos {
+		if !reTipo.MatchString(t.Tipo) || !enlace.EsID(t.Campana) || !enlace.EsID(t.Manifiesto) || t.FactorMil < 1 || t.FactorMil > maxFactor {
+			return Vigencia{}, fmt.Errorf("el trabajo %d de la vigencia está mal escrito", i+1)
+		}
+		if vistas[t.Campana] {
+			return Vigencia{}, fmt.Errorf("el trabajo %d de la vigencia está repetido", i+1)
+		}
+		vistas[t.Campana] = true
+	}
+	return v, nil
+}
+
+// Clave es el nombre con el que se aprueba en el Registro la vigencia n.
+func Clave(n int) [32]byte { return cadena.Version("rv1/vigencia", n) }
+
+// deRed es la vigencia 0.
+func deRed(red perfil.Red) Vigencia {
+	return Vigencia{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), Trabajos: []Trabajo{
+		{Tipo: Intentos, Campana: strings.ToLower(red.Campana), Manifiesto: strings.ToLower(red.Manifiesto), FactorMil: 1000}}}
+}
+
+// Registro es lo que hace falta leer de la cadena.
+type Registro interface {
+	Ahora(ctx context.Context) (int64, error)
+	Aprobado(ctx context.Context, que [32]byte) (cadena.Aprobacion, error)
+}
+
+// Traer consigue un fichero público por su sha256: de las puertas de la red o, si se dice donde, de esa dirección.
+type Traer func(ctx context.Context, sha, donde string) ([]byte, error)
+
+const maxFichero = 256 << 20
+
+// DePuertas es la forma normal de traer. Da igual quién dé un fichero: solo vale el contenido exacto.
+func DePuertas(h *http.Client, puertas func() []string) Traer {
+	return func(ctx context.Context, sha, donde string) (b []byte, err error) {
+		l := []string{donde}
+		if donde == "" {
+			l = nil
+			for _, p := range puertas() {
+				l = append(l, strings.TrimRight(p, "/")+"/v1/ficheros/"+sha)
+			}
+		}
+		err = errors.New("no conozco ninguna puerta a la que pedírselo")
+		for _, u := range l {
+			c, fin := context.WithTimeout(ctx, 2*time.Minute)
+			_, err = enlace.Pedir(c, h, http.MethodGet, u, nil, &b, maxFichero)
+			fin()
+			if err == nil && sobre.ID(b) != sha {
+				err = errOtro
+			}
+			if err == nil {
+				return b, nil
+			}
+		}
+		return nil, err
+	}
+}
+
+var errOtro = errors.New("lo que se recibe no es ese fichero: su sha256 es otro")
+
+// Pedir trae un fichero y comprueba que es ese.
+func Pedir(ctx context.Context, traer Traer, sha, donde string) ([]byte, error) {
+	b, err := traer(ctx, sha, donde)
+	if err == nil && sobre.ID(b) != sha {
+		err = errOtro
+	}
+	return b, err
+}
+
+// Lista son las vigencias que valen, tal como estaba el Registro en un momento.
+type Lista struct {
+	red       perfil.Red
+	valen     []Vigencia // por orden; la primera es la de red.json
+	aprobadas int        // número de la última aprobada, valga o no
+	leida     int64      // hora de la cadena
+}
+
+// Cargar lee del Registro todas las aprobadas y descarta las que no valen: las que llegaron tarde, las que no empiezan después
+// de la anterior y las que no son una vigencia de esta red. Eso depende solo de lo que hay en la cadena y del propio fichero,
+// así que a todos los programas les sale la misma lista. Si no se consigue el fichero de alguna, no hay lista: quien la pide
+// debe seguir con la que tenía.
+func Cargar(ctx context.Context, red perfil.Red, reg Registro, traer Traer) (Lista, error) {
+	al, err := reg.Ahora(ctx) // primero la hora: así es seguro que hasta entonces no falta ninguna
+	if err != nil {
+		return Lista{}, err
+	}
+	l := Lista{red: red, valen: []Vigencia{deRed(red)}, leida: al}
+	for n := 1; ; n++ {
+		a, err := reg.Aprobado(ctx, Clave(n))
+		if err != nil {
+			return Lista{}, err
+		}
+		if a.Cuando == 0 {
+			return l, nil
+		}
+		sha := hex.EncodeToString(a.SHA256[:])
+		b, err := Pedir(ctx, traer, sha, "")
+		if err != nil && a.URI != "" {
+			b, err = Pedir(ctx, traer, sha, a.URI)
+		}
+		if err != nil {
+			return Lista{}, fmt.Errorf("la vigencia %d está aprobada y no consigo su fichero: %w", n, err)
+		}
+		l.aprobadas = n
+		if v, err := Leer(b); err == nil && v.Red == l.valen[0].Red && v.N == n && v.Desde > l.Ultima().Desde && a.Cuando+Antelacion*red.Perfil.Dia <= l.Inicio(v.Desde) {
+			l.valen = append(l.valen, v)
+		}
+	}
+}
+
+// Inicio es la hora a la que empieza un turno.
+func (l Lista) Inicio(turno uint64) int64 { return sorteo.InicioTurno(turno, l.red.Perfil.RondasTurno) }
+
+// LaDe da la vigencia con la que se hace y se juzga el trabajo de un turno. segura es falso si todavía se podría aprobar otra
+// que lo cambie: antes de decidir nada que no tenga vuelta atrás hay que volver a cargar la lista.
+func (l Lista) LaDe(turno uint64) (v Vigencia, segura bool) {
+	for _, x := range l.valen {
+		if x.Desde <= turno {
+			v = x
+		}
+	}
+	return v, l.Inicio(turno) < l.leida+Antelacion*l.red.Perfil.Dia
+}
+
+// Ultima es la que valdrá cuando hayan empezado todas.
+func (l Lista) Ultima() Vigencia { return l.valen[len(l.valen)-1] }
+
+// Siguiente es el número de la próxima que se puede aprobar.
+func (l Lista) Siguiente() int { return l.aprobadas + 1 }
+
+// Valen son todas las que valen, por orden, desde la de red.json.
+func (l Lista) Valen() []Vigencia { return append([]Vigencia(nil), l.valen...) }

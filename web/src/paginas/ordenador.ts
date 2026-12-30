@@ -3,11 +3,14 @@
 import { dialogo } from "../dialogo.ts";
 import { h, ponTexto, s, vaciar } from "../dom.ts";
 import { dibujo3d, icono } from "../iconos.ts";
-import { duracion, fecha, fechaHora, idioma, monedas, numero, t, tamano } from "../idioma.ts";
+import { duracion, fechaHora, idioma, monedas, numero, t, tamano } from "../idioma.ts";
 import { type AjustesLocal, type CarteraLocal, type EstadoLocal, pedirLocal, verLocal } from "../local.ts";
-import { dato, ficha, orden, panel } from "../piezas.ts";
+import { esquiva, modeloNormal } from "../modelo.ts";
+import { type Lectura, leerSituacion, PLAZOS } from "../moneda.ts";
+import { aparte, dato, ficha, orden, panel, proximoPago, rato, seEnvia, tresPasos } from "../piezas.ts";
 import { directorio } from "../red/directorio.ts";
 import { dormir, Fallo } from "../red/pedir.ts";
+import type { Red } from "../red/tipos.ts";
 import { ir } from "../ruta.ts";
 import { es } from "../textos/es.ts";
 
@@ -108,7 +111,8 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
   let ultimo: EstadoLocal | null = null;
   let ajustes: AjustesLocal | null = null;
   let cartera: CarteraLocal | null = null;
-  let finMoneda = 0;
+  let red: Red | null = null;
+  let moneda: Lectura | null = null;
   let mudo = 0; // veces seguidas que el programa no ha contestado
   const tiene = (f: string) => ultimo?.funciones?.includes(f) === true;
 
@@ -148,7 +152,8 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
     const primera = !aceptado(ajustes);
     if (primera) {
       const a = m.antes;
-      const ok = await dialogo<boolean>(a.titulo, () => [h("ul", { clase: "puntos" }, a.puntos.map((x, i) => h("li", null, icono(ICONOS_ANTES[i]!), h("span", null, x))))], [
+      const puntos = a.puntos(tamano(ultimo?.modelo?.bytes ?? modeloNormal().bytes!), moneda ? seEnvia(red, moneda) : "", rato(red, PLAZOS.reduce((x, y) => x + y)));
+      const ok = await dialogo<boolean>(a.titulo, () => [h("ul", { clase: "puntos" }, puntos.map((x, i) => h("li", null, icono(ICONOS_ANTES[i]!), h("span", null, x))))], [
         { texto: a.no, valor: false },
         { texto: a.si, valor: true, clase: "principal" },
       ]);
@@ -192,13 +197,11 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
   function pasos(e: EstadoLocal, hechos: boolean[]): Node {
     const p = e.progreso;
     const toca = hechos.indexOf(false);
-    return h("ol", { clase: "mando-pasos" }, m.primera.pasos.map(([nombre, nota], i) => {
-      // Lo que lleva hecho. Sin valor, la barra dice que está en ello y no se sabe cuánto falta.
-      const lleva = hechos[i] ? 100 : i !== toca || e.fase !== "preparando" ? 0 : p?.total ? (100 * p.hechos) / p.total : null;
-      return h("li", { "aria-current": i === toca ? "step" : null },
-        h("progress", { max: 100, value: lleva === null ? null : String(lleva), "aria-label": nombre }),
-        h("strong", null, nombre), h("small", null, hechos[i] ? m.primera.hecho : i === 1 && e.modelo?.bytes ? tamano(e.modelo.bytes) : nota));
-    }));
+    return tresPasos(m.primera.pasos.map(([nombre, nota], i) => [
+      nombre!,
+      hechos[i] ? 100 : i !== toca || e.fase !== "preparando" ? 0 : p?.total ? (100 * p.hechos) / p.total : null,
+      hechos[i] ? m.primera.hecho : i === 1 && e.modelo?.bytes ? tamano(e.modelo.bytes) : nota!,
+    ]));
   }
 
   function pintarMando(e: EstadoLocal, v: Vista) {
@@ -265,21 +268,22 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
     const c = cartera;
     const mira = Boolean(mo || ajustes?.aviso_aceptado || ajustes?.usar_monedas); // antes de eso el programa no pregunta por la cartera
     const v = (x: string | null | undefined) => (x === null || x === undefined ? null : monedas(x));
-    zMonedas.pinta([mo, c, mira, finMoneda], () => {
+    const p = t.moneda.pagos;
+    zMonedas.pinta([mo, c, mira, moneda, red && Math.floor(Date.now() / 1000 / Math.min(3600, red.perfil.dia))], () => {
       const abierto = zMonedas.caja.querySelector("details")?.open;
       return panel(m.monedas, { justo: true },
         mira && h("dl", { clase: "marcador mayor" }, dato(m.enEspera, v(mo?.pendientes)), dato(m.tuyas, v(mo?.recibidas)),
           c?.credito && c.credito !== "0" && dato(m.credito, v(c.credito))),
         h("div", { clase: "cuerpo" },
-          mira
-            ? [mo?.proximo_pago_ms && h("p", { clase: "llegan" }, icono("reloj"), m.llegan(fechaHora(mo.proximo_pago_ms))), h("p", { clase: "tenue" }, m.porQueEspera)]
-            : [h("p", null, m.sinMonedas), h("p", { clase: "tenue" }, m.sinMonedasPorque)],
-          h("p", { clase: "tenue" }, m.monedasNota, finMoneda > 0 && ` ${m.monedaFin(fecha(finMoneda * 1000))}`),
+          !mira && [h("p", null, m.sinMonedas), h("p", { clase: "tenue" }, m.sinMonedasPorque)],
+          red && proximoPago(red, moneda?.ultima),
+          h("p", { clase: "tenue" }, mira && [h("strong", null, p.cuenta), " "], m.porQueEspera, " ", p.alPrincipio),
+          h("p", { clase: "tenue" }, moneda && `${seEnvia(red, moneda)} `, t.moneda.sinValor),
           c && h("div", { clase: "mi-direccion" }, h("p", { clase: "tenue" }, m.direccion), orden(c.cuenta))),
-        c && mira && h("details", { clase: "pie-panel", open: abierto }, h("summary", null, m.pagos),
+        c && mira && h("details", { clase: "pie-panel", open: abierto }, h("summary", null, m.pagos), h("p", { clase: "tenue" }, p.solas),
           c.pagos.length
             ? h("ul", { clase: "filas" }, c.pagos.slice(0, 20).map((x) => h("li", null,
-                h("span", { clase: "crece" }, `${t.estado.periodo} ${numero(x.epoca)}`, h("small", null, m.estadosPago[x.estado] ?? x.estado, x.ms ? ` · ${fechaHora(x.ms)}` : "")),
+                h("span", { clase: "crece" }, `${t.estado.semana} ${numero(x.epoca)}`, h("small", null, m.estadosPago[x.estado] ?? x.estado, x.ms ? ` · ${fechaHora(x.ms)}` : "")),
                 h("strong", null, monedas(x.cantidad)))))
             : h("p", { clase: "tenue" }, m.sinPagos)));
     });
@@ -300,7 +304,7 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
         [t.preguntar.lado.modelo, mod?.nombre], [t.preguntar.lado.creado, mod?.origen], [m.enDisco, mod && (mod.listo ? tamano(mod.bytes) : m.modeloNo)],
         [m.velocidad, eq?.fichas_s_mil ? m.velocidadUnidad(numero(eq.fichas_s_mil / 1000, 1)) : m.velocidadNo], [m.aLaVez, eq && (eq.huecos_max > 1 ? m.aLaVezN(eq.huecos, eq.huecos_max) : eq.huecos)],
         red && [m.red, h("span", { clase: `vivo ${red.conectado ? "bien" : deberia ? "mal" : ""}` }, red.conectado ? m.conectado : deberia ? m.desconectado : m.alTrabajar)],
-      ])),
+      ]), esquiva(mod) && aparte(esquiva(mod))),
     ]);
   }
 
@@ -358,9 +362,13 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
   function pintarPalabras(obliga = false) {
     const p = m.palabras;
     const ya = cartera?.palabras_apuntadas === true;
-    zPalabras.pinta([cartera !== null, ya, tiene("recuperar")], () => cartera && panel(p.titulo, {}, h("p", null, p.texto),
+    const c = tiene("copia") && cartera?.codigo_copia;
+    const abierto = zPalabras.caja.querySelector("details")?.open;
+    zPalabras.pinta([cartera !== null, ya, tiene("recuperar"), c], () => cartera && panel(p.titulo, {}, h("p", null, p.texto),
       h("p", { clase: `senal ${ya ? "bien" : "ojo"}` }, icono(ya ? "bien" : "aviso", "icono pequeno"), ya ? p.apuntado : p.faltan),
-      h("div", { clase: "botones" }, botonDe(p.ver, "candado", ensenarPalabras), tiene("recuperar") && h("a", { href: "#/recuperar", clase: "boton enlace" }, p.otras))), obliga);
+      h("div", { clase: "botones" }, botonDe(p.ver, "candado", ensenarPalabras), tiene("recuperar") && h("a", { href: "#/recuperar", clase: "boton enlace" }, p.otras)),
+      c && h("details", { clase: "pie-panel", open: abierto }, h("summary", null, m.copia.llevo), h("p", null, m.copia.codigo), h("p", { clase: "tenue" }, ya ? m.copia.publico : m.copia.antes), orden(c),
+        h("p", null, h("a", { href: "#/copia" }, m.copia.ir)))), obliga);
   }
 
   // --- Ajustes ---
@@ -455,6 +463,7 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
       }
       mudo = 0;
       ultimo = e;
+      if (red) void leerSituacion(red).then((s) => (moneda = s)); // se guarda cinco minutos: no se pregunta cada vez
       debajo.hidden = false;
       if (fallo.textContent === m.sinRespuesta) falla(); // ya contesta
       const v = vista(e, ajustes);
@@ -477,7 +486,7 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
     clearTimeout(reloj);
     esconder();
   }
-  void directorio().then((d) => (finMoneda = d?.red.contratos.fin ?? 0));
+  void directorio().then((d) => (red = d?.red.contratos.moneda ? d.red : null));
   void vuelta();
   return parar;
 }

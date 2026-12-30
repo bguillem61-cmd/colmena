@@ -10,7 +10,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import contable2 as c2  # noqa: E402
 
 U = {"r_bien": 50, "r_mal": 200, "min_w": 10000, "salto_d": 1000, "castigos": False}
-LIQ = "0x" + "11" * 20
+LIQ, FONDO = "0x" + "11" * 20, "0x" + "fd" * 20
 
 
 def dirn(k): return "0x%040x" % k
@@ -21,7 +21,7 @@ class Epoca:
     """Una época inventada de 23 turnos (del 100 al 123), con los objetos ya abiertos: aquí no se prueban las firmas."""
 
     def __init__(s, historia=None, ref=None, empresa=(), arbitros=(0xa1,), intentos=2, minimo=1, tipo="intentos"):
-        red = {"contratos": {"liquidador": LIQ, "genesis": c2.instante(1000), "fin": 0}, "puestos": [{"dir": dirn(0x9000 + i)} for i in range(9)],
+        red = {"contratos": {"liquidador": LIQ, "fondo": FONDO, "genesis": c2.instante(1000), "fin": 0}, "puestos": [{"dir": dirn(0x9000 + i)} for i in range(9)],
                "perfil": {"rondas_turno": 10, "dia": 100, "meta_fichas": 1, "min_nodos_pago": minimo}, "manifiesto": "ab", "campana": "cd",
                "cuentas_empresa": [dirn(x) for x in empresa], "arbitros": [dirn(x) for x in arbitros]}
         s.c = c2.Cuentas(red, {"muestreo": {"t_mil": 1000}, "umbrales": U}, {"tipo": tipo, "intentos": intentos, "max_fichas": 100}, ["ej"],
@@ -71,8 +71,13 @@ class Epoca:
             s.c._dictamen(idn(id or s.k), dirn(autor), d)
         return s
 
-    def cuentas(s, presupuesto=10**9):
-        r = s.c.informe(0, presupuesto, 0, historia=s.h)
+    def vale(s, k, cuenta, pregunta, fichas, turno, nodo):
+        """La cuenta paga unas fichas a quien contestó con ese nodo."""
+        s.c._vale(idn(k), dirn(cuenta), {"cuenta": dirn(cuenta), "pregunta": idn(pregunta), "fichas": fichas, "turno": turno, "nodo": dirn(nodo)})
+        return s
+
+    def cuentas(s, presupuesto=10**9, antes=0, **k):
+        s.i = r = s.c.informe(0, presupuesto, antes, historia=s.h, **k)
         s.texto = r["texto"].splitlines()
         s.r = {int(x.split()[1], 16): int(x.split()[5]) for x in s.texto if x[0] == "r" and x[1] == " "}
         s.d = {}
@@ -187,7 +192,7 @@ class EnUnaEpoca(unittest.TestCase):
     def test_nadie_ha_mirado(s):
         e = Epoca().alta(101, 1).recibo(1, 101, 100, s.DOS).cuentas()
         s.assertEqual((e.r, e.texto[0].split()[2]), ({1: 0}, "red=" + LIQ))
-        s.assertIn(" u=0 ", e.texto[0])
+        s.assertIn(" u=1 ", e.texto[0])
 
     def test_anulado(s):
         """Un «mal» del árbitro en cualquier intento: los demás recibos de ese nodo solo cobran si están avalados."""
@@ -482,6 +487,68 @@ class EnUnaEpoca(unittest.TestCase):
         s.assertTrue(e.repaso(e.tres(1)[0], 1, "bien").cuentas().texto[0].endswith(" ref=0"))  # la época 0 también es una referencia
 
 
+UNA = 10**18  # una moneda: 2.000 fichas
+
+
+class Dinero(unittest.TestCase):
+    """Lo gastado en preguntas y las semanas en las que no cobra nadie. Todos los números están hechos a mano."""
+
+    def epoca(s, **k):
+        """Las cuentas 1 y 2 trabajan lo mismo (100 puntos cada una) y contestan preguntas de la 7, la 8 y la 9."""
+        e = Epoca(**k).alta(101, 1).alta(102, 2).alta(103, 3, huecos=0).recibo(1, 101, 100, EnUnaEpoca.DOS).recibo(2, 102, 100, EnUnaEpoca.DOS)
+        e.repaso(0xa1, 1, "bien", arbitro=True).repaso(0xa1, 2, "bien", arbitro=True)
+        # La 7 recargó 0,4 monedas: el primer vale pide media y se queda en 0,4; para el segundo ya no queda nada.
+        e.vale(11, 7, 1, 1000, 100, 101).vale(12, 7, 2, 100, 100, 102)
+        # La 8 paga dos veces la misma pregunta: vale el de menor id. Y 101 fichas a quien está de alta sin huecos.
+        e.vale(13, 8, 1, 1000, 100, 102).vale(14, 8, 1, 1024, 100, 101).vale(15, 8, 2, 101, 105, 103)
+        # La 9 tiene de sobra, pero a quien contestó no se le conoce ningún alta.
+        return e.vale(16, 9, 1, 1000, 100, 999)
+    CARGADO = {dirn(7): 4 * UNA // 10, dirn(8): 3 * UNA, dirn(9): UNA}
+
+    def test_abierta(s):
+        """0,4 + 0,5 + 0,0505 gastadas; se destruye el 30 % y el resto va a quien contestó, según lo cobrado de cada uno."""
+        e = s.epoca().cuentas(cargado=s.CARGADO, gastado={dirn(8): UNA}, abierta=True)
+        uso = 4 * UNA // 10 + UNA // 2 + 505 * 10**14
+        s.assertEqual((e.i["u"], e.i["uso"], e.i["quema"]), (10**9, uso, uso * 30 // 100))
+        s.assertEqual([x for x in e.texto if x[0] in "cp"], [
+            f"c {dirn(7)} {4 * UNA // 10} {4 * UNA // 10}", f"c {dirn(8)} {3 * UNA} {UNA // 2 + 505 * 10**14}", f"c {dirn(9)} {UNA} 0",
+            f"p {dirn(1)} 100 8500000000 280000000000000000", f"p {dirn(2)} 100 8500000000 350000000000000000", f"p {dirn(3)} 0 0 35350000000000000"])
+        s.assertEqual(sum(int(x.split()[4]) for x in e.texto if x[0] == "p"), uso - e.i["quema"])
+
+    def test_cerrada(s):
+        """Todo lo gastado se destruye y nadie lo cobra: las hojas suman solo las monedas nuevas. Se cobra también el vale de la 9."""
+        e = s.epoca().cuentas(cargado=s.CARGADO, gastado={dirn(8): UNA}, abierta=False)
+        s.assertEqual(e.i["quema"], e.i["uso"])
+        s.assertEqual(e.i["uso"], 4 * UNA // 10 + UNA // 2 + 505 * 10**14 + UNA // 2)
+        s.assertEqual([x for x in e.texto if x[0] == "p"], [f"p {dirn(1)} 100 8500000000 0", f"p {dirn(2)} 100 8500000000 0"])
+        s.assertEqual(e.cuentas(cargado=s.CARGADO, gastado={dirn(8): UNA}).texto, s.epoca().cuentas(cargado=s.CARGADO, gastado={dirn(8): UNA}, abierta=False).texto)
+
+    def test_sin_credito(s):
+        """Lo gastado en épocas pagadas se resta, y nunca se cobra de menos que nada."""
+        for abierta in (False, True):
+            e = s.epoca().cuentas(cargado=s.CARGADO, gastado={dirn(7): UNA, dirn(8): 3 * UNA, dirn(9): UNA - 7}, abierta=abierta)
+            s.assertEqual(e.i["uso"], 0 if abierta else 7)
+            s.assertEqual(sum(x[0] == "c" for x in e.texto), 3)
+
+    def test_informe_minimo(s):
+        """Con menos cuentas del mínimo, sin nadie o si no sale ni una unidad: 17 para el Fondo, nada de vales y lo hecho queda escrito."""
+        fondo = f"p {FONDO} 0 17 0"
+        for e, k, recibos in ((s.epoca(minimo=3), {}, 2), (Epoca().vale(16, 9, 1, 1000, 100, 101), {}, 0), (Epoca(), {}, 0), (s.epoca(), {"presupuesto": 9, "antes": 2000}, 2)):
+            for abierta in (False, True):
+                e.cuentas(cargado=s.CARGADO, abierta=abierta, **k)
+                s.assertEqual(e.texto[0].split()[3:5], ["u=1", "uso=0"])
+                s.assertEqual([x for x in e.texto if x[0] in "cp"], [fondo])
+                s.assertEqual(sum(x[:2] == "r " for x in e.texto), recibos)
+                t = e.i["texto"].encode()
+                sello = "0x" + hashlib.sha256(b"rv1/sello" + hashlib.sha256(t).digest()).digest()[12:].hex()
+                s.assertEqual(e.i["raiz"], c2.raiz([c2.hoja(0, FONDO, 17, 0), c2.hoja(0, sello, 0, 0)]))
+        s.assertEqual(s.epoca().cuentas(presupuesto=10, antes=2000).i["u"], 1)  # 10 · 200 / 2000: llega justo, y eso sí se reparte
+        s.assertEqual(sum(x[0] == "p" for x in s.epoca().cuentas(presupuesto=10, antes=2000).texto), 2)
+        # Cuando ya no quede nada por crear no habrá nada que publicar.
+        e = s.epoca().cuentas(presupuesto=0)
+        s.assertEqual((e.i["u"], e.i["raiz"], [x for x in e.texto if x[0] in "cp"]), (0, "0x" + "0" * 64, []))
+
+
 def firmar(clave, texto):
     """personal_sign con una clave de prueba. Lento y sin protección: solo para estas pruebas."""
     m = texto.encode()
@@ -511,7 +578,7 @@ class Firmado(unittest.TestCase):
         """Objetos firmados de verdad con seis acuses: trabajo, repaso y arbitraje. Un recibo que dice otro nodo no entra."""
         sillas, nodo, otro, cuenta, repasa, suya, arbitro = [100 + i for i in range(9)], 1, 2, 3, 4, 5, 6
         gen = c2.instante(1000)
-        red = {"contratos": {"liquidador": LIQ, "genesis": gen, "fin": 0}, "puestos": [{"dir": direccion(x)} for x in sillas], "arbitros": [direccion(arbitro)], "cuentas_empresa": [],
+        red = {"contratos": {"liquidador": LIQ, "fondo": FONDO, "genesis": gen, "fin": 0}, "puestos": [{"dir": direccion(x)} for x in sillas], "arbitros": [direccion(arbitro)], "cuentas_empresa": [],
                "perfil": {"rondas_turno": 10, "dia": 100, "meta_fichas": 1000, "min_nodos_pago": 1}, "manifiesto": "ab", "campana": "cd"}
         azar, objetos = lambda r: c2.res(b"azar", c2.u64(r)), []
 
@@ -547,49 +614,47 @@ class Firmado(unittest.TestCase):
 
 
 class EnLinea(unittest.TestCase):
-    """Un puesto y una cadena de mentira: solo se prueba de dónde sale la historia y que se compruebe."""
+    """Un puesto y una cadena de mentira: solo se prueba qué se saca de las épocas pagadas y que se compruebe."""
 
     def setUp(s):
         s.bajar = c2.bajar
-        s.pag = {k: f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nr {idn(1)} {dirn(7)} {dirn(8)} 3 40\np {dirn(8)} {40 + k} 85 0\np {dirn(9)} 0 0 7\n" for k in (0, 2, 5)}
+        s.pag = {k: f"rv1/resumen e={k} red={LIQ} u=5 uso=9 meta=9 ref=-\nr {idn(1)} {dirn(7)} {dirn(8)} 3 40\nc {dirn(6)} 100 {k + 1}\nc {dirn(7)} 100 0\n"
+                    f"p {dirn(8)} {40 + k} 85 0\np {dirn(9)} 0 0 7\n" for k in (0, 2, 5)}
+        s.pag |= {k: f"rv1/resumen e={k} red={LIQ} u=1 uso=0 meta=9 ref=-\nr {idn(1)} {dirn(7)} {dirn(8)} 3 40\np {FONDO} 0 17 0\n" for k in (1, 3, 6)}
+        raices = {k: c2.raiz_de(t) for k, t in s.pag.items()}
         c2.bajar = lambda u: s.pag[int(u.split("/")[-2])].encode()
 
         class Cad(c2.Cadena):
-            def leer(c, donde, firma, *a):
-                return int(a[0] in s.pag)
-
-            def pedir(c, metodo, *p):
-                s.assertEqual(metodo, "eth_getLogs")
-                return s.avisos
+            def crudo(c, donde, firma, *a):
+                s.assertEqual((donde, firma), ("caja", "epocas(uint32)"))
+                return raices.get(a[0], "0x" + "0" * 64) + "0" * 64
         s.cad = Cad({"rpc": ["x"], "contratos": {"liquidador": LIQ}})
-        pub, fin = ("0x" + c2.keccak(x).hex() for x in (b"Publicado(bytes32,uint32,(uint32,uint256,uint256,bytes32,bytes32,bool),uint40)", b"Finalizado(bytes32,uint32)"))
-
-        def publicado(ident, k, sha):  # epoca, u, uso, raiz, datos, firme, finVentana
-            return {"topics": [pub, "0x" + idn(ident), "0x" + idn(k)], "data": "0x" + "".join((idn(k), idn(5), idn(0), "ee" * 32, sha, idn(0), idn(99)))}
-        s.avisos = []
-        for k, t in s.pag.items():
-            s.avisos += [publicado(100 + k, k, "dd" * 32),  # vetado: no cuenta
-                         publicado(200 + k, k, hashlib.sha256(t.encode()).hexdigest()), {"topics": [fin, "0x" + idn(200 + k), "0x" + idn(k)], "data": "0x"}]
 
     def tearDown(s):
         c2.bajar = s.bajar
 
     def test_referencia(s):
-        for e, ref in ((0, None), (6, None), (7, 0), (8, 0), (9, 2), (11, 2), (12, 5), (40, 5)):
+        """La última que pagó a alguien: ni la 4, que no se cerró, ni la 1, la 3 y la 6, que se cerraron sin pagar."""
+        for e, ref in ((0, None), (6, None), (7, 0), (8, 0), (9, 2), (10, 2), (11, 2), (12, 5), (13, 5), (40, 5)):
             h = c2.historia_para(s.cad, "http://puesto", e)
             s.assertEqual(h["ref"], ref, e)
             s.assertEqual(h["puntos"], {} if ref is None else {dirn(8): 40 + ref, dirn(9): 0})
 
+    def test_gastado(s):
+        for e, v in ((0, {}), (1, {dirn(6): 1, dirn(7): 0}), (3, {dirn(6): 4, dirn(7): 0}), (9, {dirn(6): 10, dirn(7): 0})):
+            s.assertEqual(c2.gastado_antes(s.cad, "http://puesto", e), v)
+
     def test_un_puesto_que_miente(s):
-        s.pag[2] = s.pag[2].replace(f"{dirn(8)} 42", f"{dirn(8)} 43")
-        s.assertEqual(c2.historia_para(s.cad, "http://puesto", 8)["ref"], 0)
-        with s.assertRaises(SystemExit) as x:
-            c2.historia_para(s.cad, "http://puesto", 9)
-        s.assertIn("NO COINCIDE", str(x.exception))
-        s.cad.sellos, s.avisos = None, []
-        with s.assertRaises(SystemExit) as x:
-            c2.historia_para(s.cad, "http://puesto", 8)
-        s.assertIn("ningún acceso", str(x.exception))
+        """Cambiar los puntos o lo gastado no cambia ningún pago, pero sí la raíz."""
+        bueno = s.pag[2]
+        for a, b in ((f"{dirn(8)} 42", f"{dirn(8)} 43"), (f"{dirn(6)} 100 3", f"{dirn(6)} 100 2"), (" 3 40\n", " 3 41\n")):
+            s.pag[2] = bueno.replace(a, b)
+            s.assertNotEqual(s.pag[2], bueno)
+            s.assertEqual(c2.historia_para(s.cad, "http://puesto", 8)["ref"], 0)
+            for f, e in ((c2.historia_para, 9), (c2.gastado_antes, 3)):
+                with s.assertRaises(SystemExit) as x:
+                    f(s.cad, "http://puesto", e)
+                s.assertIn("NO COINCIDE", str(x.exception))
 
 
 class ProgramaEntero(unittest.TestCase):
@@ -614,13 +679,13 @@ class ProgramaEntero(unittest.TestCase):
                                    "tareas": [{"j": 0, "e": "ej", "r": [{"f": [9] * 87, "x": "eog", "w": 11000}]}]}, c2.instante(T * 10 + 5) * 1000)
         o = final("dictamen", repasa, {"nodo": d[repasa], "turno": T, "recibo": r, "j": 0, "a": 0, "veredicto": "bien", "revision": {
             "n": 87, "suma_m": 100, "suma_w": 25000, "suma_e": 11000, "max_d": 90, "lp": base64.urlsafe_b64encode(bytes([200] * 87)).decode().rstrip("="), "marca": ""}}, c2.instante(T * 10 + 14) * 1000)
-        # Hechas a mano: 40 puntos del recibo y 40 del repaso; u = 1000·80/1000 = 80 y se reparten 17·80 = 1360, la mitad a cada una.
+        # Hechas a mano: 40 puntos del recibo y 40 del repaso; la meta es lo que se hizo en la 7, 1600: u = 2000·80/1600 = 100 y se
+        # reparten 17·100 = 1700, la mitad a cada una.
         resumen = {1: f"rv1/resumen e=1 red={LIQ} u=5 uso=0 meta=9 ref=-\np {d[suya]} 9 85 0\n",
-                   8: "\n".join([f"rv1/resumen e=8 red={LIQ} u=80 uso=0 meta=1000 ref=1", f"r {r} {d[nodo]} {d[cuenta]} {T} 40", f"d {o} {d[repasa]} {d[suya]} {T} 40",
-                                 *(f"p {x} 40 680 0" for x in sorted((d[cuenta], d[suya])))]) + "\n"}
-        pub, fin = ("0x" + c2.keccak(x).hex() for x in (b"Publicado(bytes32,uint32,(uint32,uint256,uint256,bytes32,bytes32,bool),uint40)", b"Finalizado(bytes32,uint32)"))
-        avisos = [{"topics": [pub, "0x" + idn(7), "0x" + idn(1)], "data": "0x" + "".join((idn(1), idn(5), idn(0), "ee" * 32, h(resumen[1].encode()), idn(0), idn(9)))},
-                  {"topics": [fin, "0x" + idn(7), "0x" + idn(1)], "data": "0x"}]
+                   7: f"rv1/resumen e=7 red={LIQ} u=5 uso=0 meta=9 ref=-\np {d[cuenta]} 1500 80 0\np {FONDO} 100 5 0\n",
+                   8: "\n".join([f"rv1/resumen e=8 red={LIQ} u=100 uso=0 meta=1600 ref=1", f"r {r} {d[nodo]} {d[cuenta]} {T} 40", f"d {o} {d[repasa]} {d[suya]} {T} 40",
+                                 *(f"p {x} 40 850 0" for x in sorted((d[cuenta], d[suya])))]) + "\n"}
+        raices, quema = {k: c2.raiz_de(resumen[k])[2:] for k in (1, 7)}, [0]
         sel = lambda x: "0x" + c2.keccak(x.encode())[:4].hex()
         cambios = idn(64) + idn(9) + idn(9) + "".join(idn(i) + idn(0) + d[x][2:].rjust(64, "0") for i, x in enumerate(sillas))
 
@@ -644,16 +709,14 @@ class ProgramaEntero(unittest.TestCase):
                     q.contesta((finales if x[2] == "finales" else objetos)[x[3]])
 
             def do_POST(q):
-                j = json.loads(q.rfile.read(int(q.headers["Content-Length"])))
-                if j["method"] == "eth_getLogs":
-                    return q.contesta({"result": avisos})
-                x = j["params"][0]["data"]
-                q.contesta({"result": "0x" + {sel("cambios(uint256,uint256)"): lambda: cambios, sel("epocas(uint32)"): lambda: idn(int(x[10:], 16) == 1) + idn(0),
-                                             sel("proximaEpoca()"): lambda: idn(2), sel("presupuesto(uint256)"): lambda: idn(1000)}[x[:10]]()})
+                x = json.loads(q.rfile.read(int(q.headers["Content-Length"])))["params"][0]["data"]
+                q.contesta({"result": "0x" + {sel("cambios(uint256,uint256)"): lambda: cambios, sel("epocas(uint32)"): lambda: raices.get(int(x[10:], 16), idn(0)) + idn(0),
+                                             sel("proximaEpoca()"): lambda: idn(8), sel("presupuesto(uint256)"): lambda: idn(2000),
+                                             sel("abiertaEn(uint256)"): lambda: idn(int(x[10:], 16) == c2.instante(1000) + 9 * 700), sel("quemaDe(uint32,uint256)"): lambda: idn(quema[0])}[x[:10]]()})
         srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Servidor)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         u = f"http://127.0.0.1:{srv.server_port}"
-        red = {"rpc": ["http://127.0.0.1:9", u], "puertas": [u], "azar": "falso:x", "contratos": {"liquidador": LIQ, "moneda": LIQ, "caja": LIQ, "genesis": c2.instante(1000), "fin": 0},
+        red = {"rpc": ["http://127.0.0.1:9", u], "puertas": [u], "azar": "falso:x", "contratos": {"liquidador": LIQ, "moneda": LIQ, "caja": LIQ, "fondo": FONDO, "genesis": c2.instante(1000), "fin": 0},
                "puestos": [{"dir": d[x]} for x in sillas], "arbitros": [], "cuentas_empresa": [], "manifiesto": h(man), "campana": h(camp),
                "perfil": {"rondas_turno": 10, "dia": 100, "meta_fichas": 1000, "min_nodos_pago": 2}}
 
@@ -674,6 +737,9 @@ class ProgramaEntero(unittest.TestCase):
                 codigo, dice = corre()
                 s.assertEqual(codigo, 0, dice)
                 s.assertIn("confirmados 1", dice)
+                quema[0] = 1  # si el contrato destruyera otra cosa, los pagos no sumarían su bote
+                s.assertIn("la Caja no destruiría lo mismo", corre()[0])
+                quema[0] = 0
                 resumen[1] = resumen[1].replace(" 9 85 ", " 8 85 ")  # el puesto cambia la historia de quien repasa
                 s.assertIn("NO COINCIDE", corre()[0])
         finally:

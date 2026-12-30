@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/acciones"
 	"colmena/interno/asiento"
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
@@ -49,6 +50,7 @@ type llaveSilla struct {
 type sillaAbierta struct {
 	quien   common.Address
 	p       piezaPuesto
+	mesa    *acciones.Mesa // sus decisiones; nil si no se puede leer lo que ya había firmado
 	rutas   http.Handler
 	parar   context.CancelFunc
 	hecho   chan struct{} // cerrado cuando ha dejado de correr
@@ -79,8 +81,9 @@ type gestorSillas struct {
 
 	reglas     *libro.Reglas
 	ejercicios []tipos.Ejercicio
+	ofrecidos  map[string]bool // vigencias cuyos ficheros ya da esta puerta
 	avisado    map[string]string
-	pedidoEn   time.Time
+	pedirEn    time.Time // cuándo toca volver a mirar si hay puestos libres, o si ya se puede ocupar el pedido
 	vueltas    int
 }
 
@@ -96,6 +99,9 @@ func nuevoGestor(s *servidor) (*gestorSillas, error) {
 			return nil, fmt.Errorf("no puedo abrir la cartera de %s: %w", dir, err)
 		}
 		g.llaves[k.Cuenta()] = llaveSilla{clave: k.ClaveCuenta(), numero: -1, cartera: dir}
+	}
+	if s.o.pedirSillas && len(s.o.carteras) == 0 {
+		s.reg.Warn("no puedo pedir ningún puesto libre: hace falta la cartera de alguien que haya cobrado trabajando, con --cartera o dentro de la carpeta «carteras» de los datos")
 	}
 	return g, nil
 }
@@ -138,6 +144,18 @@ func (g *gestorSillas) uno() piezaPuesto {
 		}
 	}
 	return nil
+}
+
+// claves de los puestos que lleva ahora este servidor: con una sola cuenta arbitran todos.
+func (g *gestorSillas) claves() (l []*ecdsa.PrivateKey) {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	for _, a := range g.abiertas {
+		if a != nil {
+			l = append(l, g.llaves[a.quien].clave)
+		}
+	}
+	return l
 }
 
 func (g *gestorSillas) cuantas() (n int) {
@@ -240,14 +258,15 @@ func (g *gestorSillas) abrir(ctx context.Context, i int, quien common.Address, k
 		return s.conCuenta(ctx, k.clave, func(c cadena.Cadena) (string, error) { return c.Presente(ctx) })
 	}
 	if s.o.arbitro && s.ia != nil && g.arbitro < 0 {
-		if !contieneDir(s.o.red.Arbitros, s.claves.Arbitro) {
-			g.decir("arbitro", "la clave de árbitro de este servidor no está en red.json: no repetirá trabajos")
-		} else {
-			g.arbitro = i
-		}
+		g.arbitro = i
 	}
 	if g.arbitro == i {
-		cf.motor, cf.arbitro = s.ia.tareas(), s.claves.Arbitro
+		cf.motor, cf.puestos = s.ia.tareas(), g.claves
+		if contieneDir(s.o.red.Arbitros, s.claves.Arbitro) {
+			cf.arbitro = s.claves.Arbitro
+		} else {
+			g.decir("arbitro", "la clave de árbitro de este servidor no está en red.json: solo repetirá trabajos, en nombre de sus puestos, si callan los árbitros que sí están")
+		}
 	}
 	g.mu.RLock()
 	for m, a := range g.abiertas {
@@ -264,7 +283,8 @@ func (g *gestorSillas) abrir(ctx context.Context, i int, quien common.Address, k
 		return err
 	}
 	vida, parar := context.WithCancel(ctx)
-	a := &sillaAbierta{quien: quien, p: p, rutas: p.Rutas(), parar: parar, hecho: make(chan struct{})}
+	mesa := g.nuevaMesa(i, k, datos)
+	a := &sillaAbierta{quien: quien, p: p, mesa: mesa, rutas: conMesa(p.Rutas(), mesa), parar: parar, hecho: make(chan struct{})}
 	_, a.anuncio = s.sil.Anunciado(i)
 	g.mu.Lock()
 	for _, otra := range g.abiertas {
@@ -448,7 +468,11 @@ func (g *gestorSillas) correr(ctx context.Context) error {
 				g.decir("pedir", "")
 			}
 		}
-		t := time.NewTimer(cada)
+		espera := cada
+		if g.s.o.pedirSillas {
+			espera = min(espera, max(time.Until(g.pedirEn), 0))
+		}
+		t := time.NewTimer(espera)
 		select {
 		case <-ctx.Done():
 		case <-t.C:
@@ -464,13 +488,11 @@ func (g *gestorSillas) correr(ctx context.Context) error {
 // pedir hace, para cada cartera de este servidor que no tenga puesto, lo que toque: pedir uno libre u
 // ocupar el que pidió hace 7 DIA. Una cuenta, un puesto: lo exige el contrato.
 func (g *gestorSillas) pedir(ctx context.Context) error {
-	dia := g.s.o.red.Perfil.Dia
-	cada := time.Duration(dia) * time.Second / 200
-	cada = min(max(cada, 2*time.Second), 10*time.Minute)
-	if time.Since(g.pedidoEn) < cada {
+	if time.Now().Before(g.pedirEn) {
 		return nil
 	}
-	g.pedidoEn = time.Now()
+	dia := g.s.o.red.Perfil.Dia
+	g.pedirEn = time.Now().Add(min(max(time.Duration(dia)*time.Second/200, 2*time.Second), 10*time.Minute))
 	h := g.s.sil.Historia()
 	var cuentas []common.Address
 	for d, k := range g.llaves {
@@ -527,8 +549,11 @@ func (g *gestorSillas) pedirPara(ctx context.Context, d common.Address, libres [
 		if x.Quien != d {
 			continue
 		}
-		if ahora < x.Desde+diasEspera*dia {
-			return nil // ya está pedido: falta el plazo
+		if falta := x.Desde + diasEspera*dia - ahora; falta > 0 { // ya está pedido: se ocupa en el segundo en que se cumple el plazo
+			if t := time.Now().Add(time.Duration(falta) * time.Second); t.Before(g.pedirEn) {
+				g.pedirEn = t
+			}
+			return nil
 		}
 		tx, err := c.Ocupar(ctx, i)
 		if err != nil {
@@ -628,6 +653,7 @@ cadena. Los días son los de la red: en un ensayo duran menos.
   aceptar                dice que tu cuenta acepta que la nombren para un puesto en los próximos 60 días
   copia ver|probar       mira o prueba la copia cerrada de las llaves de los puestos (de quien lleva los servidores)
   recuperar              saca de esa copia las llaves de un servidor perdido, para otro nuevo
+  accion …               lo demás que deciden los nueve: el modelo, quién ocupa un puesto y en qué se gasta el fondo común
 
 Quien ocupa un puesto debe llevarlo: red servidor --cartera CARPETA. Con --pedir-sillas lo hace todo solo.
 Cada una tiene su ayuda: red silla ver --help
@@ -642,9 +668,9 @@ func correrSilla(ctx context.Context, args []string) error {
 		return nil
 	}
 	f, ok := map[string]func(context.Context, []string) error{"ver": sillaVer, "pedir": sillaPedir, "ocupar": sillaOcupar, "aceptar": sillaAceptar,
-		"copia": sillaCopia, "recuperar": sillaRecuperar}[args[0]]
+		"copia": sillaCopia, "recuperar": sillaRecuperar, "accion": sillaAccion, "acción": sillaAccion}[args[0]]
 	if !ok {
-		return malUso("no conozco «silla %s»: puede ser ver, pedir, ocupar, aceptar, copia o recuperar", args[0])
+		return malUso("no conozco «silla %s»: puede ser ver, pedir, ocupar, aceptar, copia, recuperar o accion", args[0])
 	}
 	return f(ctx, args[1:])
 }
@@ -1070,8 +1096,10 @@ func correrPuertas(ctx context.Context, args []string) error {
 // leerSillas comprueba las opciones que tienen que ver con llevar puestos ajenos a claves.json.
 func (o *opcionesServidor) leerSillas(carteras, otras []string) error {
 	local := o.red.Perfil.Nombre == "local"
-	if o.pedirSillas && len(carteras) == 0 {
-		return malUso("--pedir-sillas necesita --cartera: los puestos los ocupa la cuenta de una cartera")
+	// Las que estén en la carpeta «carteras» de los datos no hay que nombrarlas: así añadir una no cambia ninguna orden.
+	propias, _ := filepath.Glob(filepath.Join(o.datos, "carteras", "*", cartera.Fichero))
+	for _, f := range propias {
+		carteras = append(carteras, filepath.Dir(f))
 	}
 	for _, d := range carteras {
 		d, err := filepath.Abs(d)

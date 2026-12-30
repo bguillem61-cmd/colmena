@@ -78,6 +78,7 @@ type banco struct {
 	apagado [9]atomic.Bool
 	desfase [9]time.Duration
 	dir     string
+	cerrada int64 // DIA hasta que la moneda se abre sola; 0 = nace abierta
 	conf    func(i int, c *Config)
 	reg     *slog.Logger
 	diario  *bytes.Buffer
@@ -137,6 +138,9 @@ func nuevoBanco(t testing.TB, ops ...opcion) *banco {
 	b.reloj.en(b.r.Reglas.InicioEpoca(0)-60, 0)
 	c := cadena.ConfigMemoria{CadenaID: b.r.Red.CadenaID, Nombre: "ENSAYO SIN VALOR", Simbolo: "ENSAYO", Empresa: common.HexToAddress("0xe0"), Genesis: b.r.Red.Contratos.Genesis,
 		Dia: b.r.Red.Perfil.Dia, Fin: b.r.Red.Contratos.Fin, Contratos: b.r.Red.Contratos, Reloj: func() int64 { return b.reloj.ahora().Unix() }}
+	if b.cerrada > 0 {
+		c.AperturaMaxima = c.Genesis + b.cerrada*c.Dia
+	}
 	for i, k := range b.r.Puestos {
 		c.Asientos[i] = redfalsa.Dir(k)
 	}
@@ -359,7 +363,10 @@ func (b *banco) epoca(e uint32, nodos []*redfalsa.Nodo) {
 	}
 }
 
-func (b *banco) madurar(e uint32) { b.reloj.en(b.r.Reglas.Madura(e)+1, 0) }
+// madurar adelanta el reloj hasta que se puede cerrar una época. Nunca lo atrasa.
+func (b *banco) madurar(e uint32) {
+	b.reloj.en(max(b.r.Reglas.Madura(e)+1, b.reloj.ahora().Unix()), 0)
+}
 
 func (b *banco) creadas() *big.Int {
 	m, err := b.mem.Moneda(context.Background())
@@ -387,6 +394,18 @@ func (b *banco) hastaPagada(e uint32, max int) {
 		}
 	}
 	b.t.Fatalf("la época %d no se ha pagado", e)
+}
+
+// alDia cierra las semanas que falten antes de una época. Con pasos largos, porque en ellas no trabajó nadie.
+func (b *banco) alDia(e uint32) {
+	b.t.Helper()
+	for range 600 {
+		if p, _ := b.mem.ProximaEpoca(context.Background()); p >= e {
+			return
+		}
+		b.pasos(1, 6*time.Second)
+	}
+	b.t.Fatalf("no se cierran las semanas anteriores a la %d", e)
 }
 
 // iguales comprueba que todos los puestos encendidos tienen el mismo resumen y que es el de la cadena.

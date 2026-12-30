@@ -34,6 +34,9 @@ export const hora = (ms: number) => new Date(ms).toLocaleTimeString(t.local, { h
 export const fechaHora = (ms: number) =>
   new Date(ms).toLocaleString(t.local, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
+/** Un plazo cercano se dice con su hora; uno lejano, con su año. */
+export const fechaPlazo = (ms: number) => (Math.abs(ms - Date.now()) > 45 * 86_400_000 ? fecha(ms) : fechaHora(ms));
+
 export const fechaIso = (f: string) => {
   const ms = Date.parse(f.length === 10 ? `${f}T12:00:00Z` : f);
   return Number.isFinite(ms) ? fecha(ms) : f;

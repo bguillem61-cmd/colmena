@@ -96,7 +96,7 @@ func prepararSimulacion(nodos, cuentas, turnos, huecos, intentos int) (*simulaci
 		s.historia.Puntos[dirInventada("cuenta", i)] = int64(1000 + i*37%9000)
 	}
 	red := perfil.Red{V: 1, Perfil: p, Azar: "drand", Manifiesto: idInventado("manifiesto", 0, 0),
-		Contratos: perfil.Contratos{Liquidador: dirInventada("contrato", 0).Hex(), Genesis: sorteo.InicioTurno(t0, p.RondasTurno)}}
+		Contratos: perfil.Contratos{Liquidador: dirInventada("contrato", 0).Hex(), Fondo: dirInventada("contrato", 1).Hex(), Genesis: sorteo.InicioTurno(t0, p.RondasTurno)}}
 	for i := range tipos.NumPuestos {
 		red.Puestos = append(red.Puestos, perfil.Puesto{Dir: dirInventada("puesto", i).Hex()})
 	}
@@ -154,8 +154,8 @@ func (s *simulacion) correr(ctx context.Context) error {
 		}
 	}
 	fmt.Printf("  Texto del resumen:              %.1f MB, %d cuentas con pago por %d trabajos y %d repasos\n", float64(len(c.Resumen))/1e6, len(c.Pagos), cobran, repasos)
-	if !c.HayInforme() {
-		return fmt.Errorf("la simulación no ha dado informe: %s", c.Motivo)
+	if c.Motivo != "" {
+		return fmt.Errorf("en la simulación no cobra nadie: %s", c.Motivo)
 	}
 	// Las mismas cuentas en otro orden deben dar los mismos bytes.
 	for i, j := 0, len(finales)-1; i < j; i, j = i+1, j-1 {

@@ -2,6 +2,7 @@ package asiento
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"errors"
 	"strings"
 	"sync/atomic"
@@ -275,7 +276,7 @@ func TestArbitroAveriado(t *testing.T) {
 			b.madurar(0)
 			b.pasos(3, time.Second)
 			k, _, _, err := b.as[3].calcularMias(context.Background(), 0)
-			if err != nil || k.HayInforme() != (c.bien > 0) {
+			if err != nil || (k.Motivo == "") != (c.bien > 0) {
 				t.Fatalf("%v %s", err, k.Motivo)
 			}
 			for _, f := range k.Filas {
@@ -435,11 +436,11 @@ func TestLosPilladosAlFinal(t *testing.T) {
 	}
 }
 
-// La clave del árbitro debe estar en red.json; si no, el puesto no arranca en vez de callárselo.
+// La clave de un árbitro debe estar en red.json; si no, el puesto no arranca en vez de callárselo.
 func TestArbitroSinPermiso(t *testing.T) {
 	b := nuevoBanco(t)
 	b.cerrar(3)
-	_, err := Nuevo(Config{Clave: b.r.Puestos[3], Reglas: b.r.Reglas, Datos: t.TempDir(), Azar: b.azar, Cadena: b.mem, Motor: nuevoModelo(0), Registro: b.reg, Ahora: b.reloj.ahora})
+	_, err := Nuevo(Config{Clave: b.r.Puestos[3], Reglas: b.r.Reglas, Datos: t.TempDir(), Azar: b.azar, Cadena: b.mem, Motor: nuevoModelo(0), ClaveArbitro: b.r.Puestos[3], Registro: b.reg, Ahora: b.reloj.ahora})
 	if err == nil || !strings.Contains(err.Error(), "árbitro") {
 		t.Fatal(err)
 	}
@@ -451,5 +452,400 @@ func TestArbitroSinPermiso(t *testing.T) {
 	_, err = Nuevo(Config{Clave: b.r.Puestos[3], Reglas: b.r.Reglas, Datos: b.as[4].c.Datos, Azar: b.azar, Registro: b.reg})
 	if err == nil {
 		t.Fatal("dos puestos con los mismos datos")
+	}
+}
+
+// conPuestosQueArbitran da motor a los primeros n puestos, sin clave de árbitro de red.json: hablan por el suyo.
+func conPuestosQueArbitran(l ...*modelo) opcion {
+	return func(_ *redfalsa.Opciones, b *banco) {
+		b.conf = func(i int, c *Config) {
+			if i < len(l) {
+				c.Motor = l[i]
+			}
+		}
+	}
+}
+
+func modelos(n int) (l []*modelo) {
+	for range n {
+		l = append(l, nuevoModelo(0))
+	}
+	return l
+}
+
+// Si no queda ningún árbitro de red.json, arbitran los puestos: con seis que digan lo mismo se cobra y se descubre a quien
+// inventa. Con cinco, nada: ni aunque otro diga lo contrario.
+func TestArbitranLosPuestos(t *testing.T) {
+	averiado := nuevoModelo(0)
+	averiado.cambia = func(int64) int { return 1 } // todo le sale mal
+	for _, c := range []struct {
+		nombre string
+		l      []*modelo
+		paga   bool
+	}{
+		{"cinco", modelos(5), false},
+		{"cinco y uno averiado", append(modelos(5), averiado), false},
+		{"seis y uno averiado", append(modelos(6), averiado), true},
+	} {
+		t.Run(c.nombre, func(t *testing.T) {
+			b := nuevoBanco(t, conPuestosQueArbitran(c.l...))
+			bueno, otro := nuevoModelo(0), nuevoModelo(1)
+			nodos := b.nodos(5)
+			g := b.r.Reglas
+			desde, _ := g.Turnos(0)
+			b.reloj.en(g.InicioTurno(desde+1)-1, 0)
+			recibos := map[string]int{}
+			for i, n := range nodos {
+				m := bueno
+				if i == 4 {
+					m = otro
+				}
+				recibos[b.entregar(b.deVerdad(n, m, desde, 1)).ID] = i
+			}
+			b.reloj.en(g.LimiteDictamen(desde)+15, 0)
+			b.pasos(2, 0)
+			for range 3 {
+				b.arbitrar()
+			}
+			b.madurar(0)
+			b.pasos(3, time.Second)
+			k, _, _, err := b.as[8].calcularMias(context.Background(), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range k.Filas {
+				i := recibos[f.ID]
+				if cobra := f.Puntos > 0; cobra != (c.paga && i < 4) {
+					t.Errorf("el ordenador %d: %d puntos, %q", i, f.Puntos, f.PorQueCero)
+				}
+				if c.paga && i == 4 && !strings.Contains(f.PorQueCero, "el árbitro repitió") {
+					t.Errorf("quien usa otro modelo: %q", f.PorQueCero)
+				}
+			}
+			if e := b.as[0].arb.estado(); e.Puestos != 1 || e.Espera || e.Cola != 0 || e.Bien != 4 || e.Mal != 1 {
+				t.Errorf("%+v", e)
+			}
+		})
+	}
+}
+
+// Mientras hable algún árbitro de red.json, los puestos no gastan cálculo. Si se calla un DIA, empiezan.
+func TestLosPuestosEsperanAlArbitro(t *testing.T) {
+	l := modelos(7)
+	b := nuevoBanco(t, conPuestosQueArbitran(l...))
+	nodos := b.nodos(3)
+	g := b.r.Reglas
+	desde, _ := g.Turnos(0)
+	b.reloj.en(g.InicioTurno(desde+1)-1, 0)
+	var s []tipos.Sobre
+	for _, n := range nodos {
+		s = append(s, b.deVerdad(n, nuevoModelo(0), desde, 1))
+		b.entregar(s[len(s)-1])
+	}
+	b.reloj.en(g.LimiteDictamen(desde)+15, 0)
+	b.confirmar(s[0])
+	b.pasos(1, 0)
+	if n := b.arbitrar(); n != 0 || !b.as[3].arb.estado().Espera || b.as[3].arb.estado().Cola != 2 {
+		t.Fatalf("han mirado %d trabajos: %+v", n, b.as[3].arb.estado())
+	}
+	b.reloj.mas(time.Duration(b.r.Red.Perfil.Dia+1) * time.Second)
+	b.pasos(1, 0)
+	if n := b.arbitrar(); n < 2*6 || b.as[3].arb.estado().Espera {
+		t.Fatalf("han mirado %d trabajos: %+v", n, b.as[3].arb.estado())
+	}
+}
+
+// Un programa que lleva varios puestos calcula una vez y firma por todos. Si más tarde lleva otro, firma también por él.
+func TestUnaCuentaParaVariosPuestos(t *testing.T) {
+	m := nuevoModelo(0)
+	var claves []*ecdsa.PrivateKey
+	b := nuevoBanco(t, func(_ *redfalsa.Opciones, b *banco) {
+		b.conf = func(i int, c *Config) {
+			if i == 2 {
+				c.Motor, c.Puestos = m, func() []*ecdsa.PrivateKey { return claves }
+			}
+		}
+	})
+	claves = b.r.Puestos[:5]
+	nodos := b.nodos(3)
+	g := b.r.Reglas
+	desde, _ := g.Turnos(0)
+	b.reloj.en(g.InicioTurno(desde+1)-1, 0)
+	for _, n := range nodos {
+		b.entregar(b.deVerdad(n, nuevoModelo(0), desde, 1))
+	}
+	b.reloj.en(g.LimiteDictamen(desde)+15, 0)
+	confirmados := func() (n int) {
+		b.pasos(2, 0)
+		b.arbitrar()
+		b.pasos(1, 0)
+		k, _, _, err := b.as[7].calcularMias(context.Background(), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range k.Filas {
+			if f.Puntos > 0 {
+				n++
+			}
+		}
+		return n
+	}
+	if n := confirmados(); n != 0 || m.usos.Load() != 3 {
+		t.Fatalf("con cinco puestos: %d confirmados tras %d cálculos", n, m.usos.Load())
+	}
+	claves = b.r.Puestos[:6]
+	b.as[2].arb.hasta = desde // como cuando llega algo nuevo de ese turno
+	if n := confirmados(); n != 3 || m.usos.Load() != 3 {
+		t.Fatalf("con seis: %d confirmados tras %d cálculos", n, m.usos.Load())
+	}
+}
+
+// aRatos deja de contestar cada cierto número de fichas, como cuando una persona pregunta o se apaga el servidor.
+type aRatos struct {
+	*modelo
+	cada, quedan int
+	pasos        int
+}
+
+func (m *aRatos) Siguientes(ctx context.Context, f []int32) ([]motor.Paso, error) {
+	if m.quedan == 0 {
+		m.quedan = m.cada
+		return nil, errors.New("corte (simulado)")
+	}
+	m.quedan--
+	m.pasos++
+	return m.modelo.Siguientes(ctx, f)
+}
+
+func (m *aRatos) Revisar(ctx context.Context, p motor.Peticion, r motor.Respuesta) (tipos.Revision, error) {
+	return motor.NuevaBase(m, []int32{1}, []int32{0}).Revisar(ctx, p, r)
+}
+
+// Un repaso cortado muchas veces, también apagando el programa, sigue por donde iba y dice lo mismo que hecho de una vez. Lo
+// que no se ha terminado no avala nada.
+func TestRepasoCortado(t *testing.T) {
+	for _, variante := range []int{0, 1} { // uno bueno y otro hecho con otro modelo, que se repite entero antes de firmarlo
+		m := &aRatos{modelo: nuevoModelo(0), cada: 7, quedan: 7}
+		b := nuevoBanco(t, func(_ *redfalsa.Opciones, b *banco) {
+			b.conf = func(i int, c *Config) {
+				if i == 0 {
+					c.Motor, c.ClaveArbitro = m, b.r.Arbitro
+				}
+			}
+		})
+		n := b.nodos(1)[0]
+		g := b.r.Reglas
+		desde, _ := g.Turnos(0)
+		b.reloj.en(g.InicioTurno(desde+1)-1, 0)
+		s := b.deVerdad(n, nuevoModelo(variante), desde, 1)
+		o := b.r.Leer(s)
+		b.entregar(s)
+		b.reloj.en(g.LimiteDictamen(desde)+15, 0)
+		b.pasos(1, 0)
+		q := b.r.Sorteado(o)
+		fichas := int(o.Recibo.Tareas[q.J].N[q.A])
+		veces := 0
+		for {
+			if veces++; veces > 60 {
+				t.Fatal("no termina nunca")
+			}
+			hubo, err := b.as[0].arb.uno(context.Background())
+			finales := b.as[3].alm.delTurno(desde, tipos.TArbitraje, true)
+			if err == nil && hubo {
+				if len(finales) != 1 {
+					t.Fatalf("%d arbitrajes", len(finales))
+				}
+				break
+			}
+			if len(finales) != 0 {
+				t.Fatal("ha firmado algo sin terminar")
+			}
+			if veces%3 == 0 { // y a veces se apaga y se vuelve a encender
+				b.cerrar(0)
+				b.abrir(0)
+				b.pasos(1, 0)
+			}
+		}
+		x, _ := b.as[3].alm.registro(b.as[3].alm.delTurno(desde, tipos.TArbitraje, true)[0])
+		dice, v := b.repasoDeVerdad(nuevoModelo(0), o, q.J, q.A)
+		if d := x.O.Dictamen; d.Veredicto != dice || d.SumaM != v.SumaM || d.SumaW != v.SumaW || d.SumaE != v.SumaE || d.MaxD != v.MaxD || sobre.B64.EncodeToString(d.Lp) != v.Lp || (dice == libro.Mal) != (variante == 1) {
+			t.Fatalf("%+v\n%s %+v", d, dice, v)
+		}
+		if vueltas := 1 + variante; m.pasos > vueltas*(fichas+1) || m.pasos < vueltas*fichas || veces < fichas/7 {
+			t.Fatalf("%d pasos para %d fichas, en %d ratos", m.pasos, fichas, veces)
+		}
+	}
+}
+
+// Los árbitros de red.json se reparten los recibos por su resumen. Nadie mira dos veces lo mismo y, si uno se cae, pasado
+// un DIA los demás hacen lo suyo.
+func TestLosArbitrosSeReparten(t *testing.T) {
+	l := modelos(3)
+	b := nuevoBanco(t, func(o *redfalsa.Opciones, b *banco) {
+		o.Arbitros = 3
+		b.conf = func(i int, c *Config) {
+			if i < 3 {
+				c.Motor, c.ClaveArbitro = l[i], b.r.Arbitros[i]
+			}
+		}
+	})
+	nodos := b.nodos(12)
+	g := b.r.Reglas
+	desde, _ := g.Turnos(0)
+	b.reloj.en(g.InicioTurno(desde+1)-1, 0)
+	toca := map[int]int64{}
+	for _, n := range nodos {
+		toca[sorteo.Reparto(b.entregar(b.deVerdad(n, nuevoModelo(0), desde, 1)).ID, 3)]++
+	}
+	if len(toca) != 3 {
+		t.Fatal("la prueba no sirve:", toca)
+	}
+	b.apagado[1].Store(true) // el segundo se cae
+	apagado := b.as[1].arb
+	b.as[1].arb = nil
+	b.reloj.en(g.LimiteDictamen(desde)+int64(b.as[0].t.Copiar.Seconds()*2)+2, 0)
+	b.pasos(1, 0)
+	b.arbitrar()
+	if l[0].usos.Load() != toca[0] || l[2].usos.Load() != toca[2] {
+		t.Fatalf("miran %d y %d, y les tocan %v", l[0].usos.Load(), l[2].usos.Load(), toca)
+	}
+	b.reloj.mas(time.Duration(b.r.Red.Perfil.Dia) * time.Second)
+	b.pasos(1, 0)
+	b.arbitrar()
+	if n := l[0].usos.Load() + l[2].usos.Load(); n != 12 || l[2].usos.Load() != toca[2]+toca[1] {
+		t.Fatalf("en total miran %d de 12; el tercero, %d: %v", n, l[2].usos.Load(), toca)
+	}
+	// Al volver, el segundo no repite lo que ya está mirado.
+	b.apagado[1].Store(false)
+	b.as[1].arb = apagado
+	b.pasos(3, 2*time.Second)
+	b.arbitrar()
+	if l[1].usos.Load() != 0 {
+		t.Fatalf("el segundo repite %d", l[1].usos.Load())
+	}
+}
+
+// solo abre un programa que no lleva ningún puesto y solo arbitra.
+func (b *banco) solo(m *modelo, k, arbitro *ecdsa.PrivateKey) *Asiento {
+	b.t.Helper()
+	ti := TiemposNormales(b.r.Red.Perfil)
+	ti.Copiar = 0
+	a, err := Nuevo(Config{SoloArbitro: true, Clave: k, ClaveArbitro: arbitro, Reglas: b.reglasNuevas(), Datos: b.t.TempDir(), Azar: b.azar, Cadena: b.mem,
+		Motor: m, Tiempos: &ti, Registro: b.reg, Ahora: b.reloj.ahora})
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	b.t.Cleanup(func() { a.Cerrar() })
+	return a
+}
+
+// Un ordenador que no lleva ningún puesto copia los trabajos, arbitra con su clave y no firma nada más.
+func TestSoloArbitro(t *testing.T) {
+	b := nuevoBanco(t)
+	nodos := b.nodos(3)
+	g := b.r.Reglas
+	ctx := context.Background()
+	desde, _ := g.Turnos(0)
+	m, otro := nuevoModelo(0), nuevoModelo(0)
+	a, silla := b.solo(m, b.r.Arbitro, b.r.Arbitro), b.solo(otro, b.r.Puestos[4], nil)
+	turno := func(t uint64) {
+		b.reloj.en(g.InicioTurno(t+1)-1, 0)
+		for _, n := range nodos {
+			b.entregar(b.deVerdad(n, nuevoModelo(0), t, 1))
+		}
+		b.reloj.en(g.LimiteDictamen(t)+15, 0)
+	}
+	arbitrar := func(a *Asiento) (n int) {
+		a.Paso(ctx)
+		for {
+			hubo, err := a.arb.uno(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !hubo {
+				return n
+			}
+			n++
+		}
+	}
+	turno(desde)
+	if n := arbitrar(a); n != 3 || m.usos.Load() != 3 {
+		t.Fatalf("ha mirado %d trabajos: %+v", n, a.arb.estado())
+	}
+	if l := b.as[6].alm.delTurno(desde, tipos.TArbitraje, true); len(l) != 3 {
+		t.Fatalf("los puestos tienen %d arbitrajes", len(l))
+	}
+	// El de un puesto espera mientras hable el de red.json, y después dice lo de su puesto y nada más.
+	if n := arbitrar(silla); n != 0 || !silla.arb.estado().Espera || silla.arb.estado().Puestos != 1 {
+		t.Fatalf("no ha esperado: %d %+v", n, silla.arb.estado())
+	}
+	b.reloj.mas(time.Duration(b.r.Red.Perfil.Dia+1) * time.Second)
+	turno(desde + 3)
+	if n := arbitrar(silla); n != 3 || otro.usos.Load() != 3 {
+		t.Fatalf("ha mirado %d trabajos: %+v", n, silla.arb.estado())
+	}
+	for _, id := range b.as[6].alm.delTurno(desde+3, tipos.TArbitraje, true) {
+		if x, _ := b.as[6].alm.registro(id); x.O.Dictamen.Puesto != 5 || x.O.Quien != redfalsa.Dir(b.r.Puestos[4]) {
+			t.Fatalf("%+v", x.O.Dictamen)
+		}
+	}
+	// Pasado el plazo suelta lo que copió, y ni una vuelta entera de la red le hace firmar cuentas.
+	b.madurar(0)
+	b.hastaPagada(0, 200)
+	b.pasos(3, time.Duration(b.r.Red.Perfil.Dia)*time.Second)
+	a.Paso(ctx)
+	a.podado = 0
+	a.Paso(ctx)
+	if s, _, err := a.alm.epoca(0); err != nil || s.Estado != ePagada || !s.Borrada {
+		t.Fatalf("%v %+v; %+v", err, s, a.Estado().Problemas)
+	}
+}
+
+// Un puesto lo puede llegar a ocupar cualquiera: lo que diga como árbitro solo entra si lo ocupa, si habla de un trabajo que
+// existe y sin llenar el disco.
+func TestArbitrajeDeUnPuesto(t *testing.T) {
+	b := nuevoBanco(t, reglasPropias)
+	nodos := b.nodos(2)
+	g := b.r.Reglas
+	desde, _ := g.Turnos(0)
+	b.reloj.en(g.InicioTurno(desde+1)-1, 0)
+	s := nodos[0].Recibo(desde, 2)
+	b.entregar(s)
+	o, nadie := b.r.Leer(s), b.r.Leer(nodos[1].Recibo(desde, 2))
+	b.sorteado(desde)
+	q := b.r.Sorteado(o)
+	de := func(k *ecdsa.PrivateKey, puesto int, o *libro.Objeto, tarea, a int) (int, string) {
+		c, z := b.post(6, "/v1/objetos", cuerpoSobre{b.r.ArbitrarDe(k, puesto, o, tarea, a, libro.Bien, redfalsa.Medida(int(o.Recibo.Tareas[tarea].N[a]), o.Recibo.Tareas[tarea].W[a], libro.Bien))}, nil)
+		return c, z.Error
+	}
+	for _, x := range []struct {
+		que    string
+		k      *ecdsa.PrivateKey
+		puesto int
+		o      *libro.Objeto
+		codigo int
+		error  string
+	}{
+		{"quien no ocupa nada", redfalsa.Clave("cualquiera"), 3, o, 403, "arbitro"},
+		{"quien ocupa otro", b.r.Puestos[1], 3, o, 403, "arbitro"},
+		{"de un trabajo que no existe", b.r.Puestos[2], 3, nadie, 409, "sin_recibo"},
+		{"bueno", b.r.Puestos[2], 3, o, 200, ""},
+	} {
+		if c, e := de(x.k, x.puesto, x.o, q.J, q.A); c != x.codigo || e != x.error {
+			t.Errorf("%s: %d %s", x.que, c, e)
+		}
+	}
+	antes := b.ocupar(2, "nueva")
+	b.pasos(1, 2*time.Second)
+	if c, e := de(antes, 3, o, q.J, 1-q.A); c != 403 || e != "arbitro" {
+		t.Errorf("quien ya no lo ocupa: %d %s", c, e)
+	}
+	quien := redfalsa.Dir(b.r.Puestos[4])
+	b.as[6].cuotas.deja(g.TurnoEn(b.reloj.ahora().Unix()), "arbitra"+string(quien[:]), maxRepasoNodo-1, maxRepasoNodo)
+	if c, e := de(b.r.Puestos[4], 5, o, q.J, q.A); c != 200 {
+		t.Errorf("el último que le cabe: %d %s", c, e)
+	}
+	if c, e := de(b.r.Puestos[4], 5, o, q.J, 1-q.A); c != 429 || e != "muchos" {
+		t.Errorf("uno de más: %d %s", c, e)
 	}
 }

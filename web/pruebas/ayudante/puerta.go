@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"colmena/interno/cifrado"
@@ -64,9 +65,7 @@ type laboratorio struct {
 	raiz      string
 	manif     []byte
 	manifID   string
-	genesis   int64
-	fin       int64
-	sinCadena bool
+	m         atomic.Pointer[moneda]
 }
 
 type equipo struct {
@@ -79,10 +78,12 @@ type equipo struct {
 func dir(n int) string { return fmt.Sprintf("0x%040x", n) }
 
 func (l *laboratorio) red() perfil.Red {
+	m := l.m.Load()
 	r := perfil.Red{
-		V: 1, Perfil: perfil.Perfiles["ensayo-publico"], CadenaID: 31337,
-		RPC:            []string{l.urls[0] + "/rpc", l.urls[1] + "/rpc"},
-		Contratos:      perfil.Contratos{Liquidador: dir(0x11), Moneda: dir(0x12), Caja: dir(0x13), Boveda: dir(0x14), Fondo: dir(0x15), Registro: dir(0x16), Genesis: l.genesis, Fin: l.fin},
+		V: 1, Perfil: m.perfil, CadenaID: 31337,
+		RPC: []string{l.urls[0] + "/rpc", l.urls[1] + "/rpc"},
+		Contratos: perfil.Contratos{Liquidador: dir(0x11), Moneda: dir(0x12), Caja: dir(0x13), Boveda: dir(0x14), Fondo: dir(0x15), Registro: dir(0x16),
+			Genesis: m.genesis, Fin: m.fin, AperturaMaxima: m.tope},
 		Puertas:        l.urls,
 		CuentasEmpresa: []string{dir(0xe1)},
 		Arbitros:       []string{dir(0xa1)},
@@ -214,10 +215,11 @@ func (l *laboratorio) puestos(yo int, ah int64) []any {
 		return []any{map[string]any{"dir": dir(0x901), "en_linea": true, "visto_ms": ah}}
 	}
 	var r []any
+	m := l.m.Load()
 	for i := range 9 {
 		plazo := []int64{365, 548, 731}[i/4]
 		r = append(r, map[string]any{"silla": i, "dir": dir(0x901 + i), "en_linea": i != 2, "visto_ms": ah, "empresa": true, "merito": false,
-			"desde_ms": l.genesis * 1000, "caduca_ms": (l.genesis + plazo*1800) * 1000, "callado_desde_ms": l.genesis * 1000})
+			"desde_ms": m.genesis * 1000, "caduca_ms": (m.genesis + plazo*m.perfil.Dia) * 1000, "callado_desde_ms": ah - 60_000})
 	}
 	return r
 }
@@ -231,6 +233,10 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 	modo := func() string { l.mu.Lock(); defer l.mu.Unlock(); return l.modos[yo] }
 	m.HandleFunc("GET /v1/salud", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") })
 	m.HandleFunc("GET /v1/red", func(w http.ResponseWriter, r *http.Request) {
+		if l.m.Load().sinRed {
+			fallo(w, 404, "sin_red", "Todavía no hay red.")
+			return
+		}
 		da(w, map[string]any{"red": l.red(), "ahora_ms": time.Now().UnixMilli(), "turno": 123456, "version": "prueba"})
 	})
 	m.HandleFunc("GET /v1/ficheros/{sha}", func(w http.ResponseWriter, r *http.Request) {
@@ -246,19 +252,21 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 			return
 		}
 		ah := time.Now().UnixMilli()
+		semana := l.m.Load().semana()
+		epocas := []any{map[string]any{"epoca": semana + 1, "estado": "Llama al 806 000 000"}, map[string]any{"epoca": semana, "estado": "abierta"}}
+		if n := l.m.Load().pagadas; n > 0 {
+			epocas = append(epocas, map[string]any{"epoca": n, "estado": "ventana", "cuentas": 2, "tareas": 60, "ms": ah - 3600_000},
+				map[string]any{"epoca": n - 1, "estado": "pagada", "cuentas": 2, "tareas": 40, "ms": ah - 7200_000})
+		}
 		da(w, map[string]any{
-			"v": 1, "version": "prueba", "ahora_ms": ah, "turno": 123456, "epoca": 2,
+			"v": 1, "version": "prueba", "ahora_ms": ah, "turno": 123456, "epoca": semana,
 			"puerta":        map[string]any{"dir": dir(0xf1 + yo), "responsable": "Prueba", "pais": "ES", "desde_ms": ah - 7200_000},
 			"ordenadores":   map[string]any{"nuestros": 2, "otros": 3 + yo},
 			"hoy":           map[string]any{"tareas": 120, "repasos": 30, "fichas": 402110, "preguntas": 14},
 			"contestadores": []any{map[string]any{"nodo": dir(0xc1), "en_linea": true}, map[string]any{"nodo": dir(0xc2), "en_linea": false}},
 			"puestos":       l.puestos(yo, ah),
-			"epocas": []any{
-				map[string]any{"epoca": 3, "estado": "Llama al 806 000 000"},
-				map[string]any{"epoca": 2, "estado": "abierta"},
-				map[string]any{"epoca": 1, "estado": "ventana", "cuentas": 2, "tareas": 60, "ms": ah - 3600_000},
-				map[string]any{"epoca": 0, "estado": "pagada", "cuentas": 2, "tareas": 40, "ms": ah - 7200_000}},
-			"control": map[string]any{"puestos_ajenos": 0, "puestos": 9, "para_publicar": 6, "para_frenar": 3},
+			"epocas":        epocas,
+			"control":       map[string]any{"puestos_ajenos": 0, "puestos": 9, "para_publicar": 6, "para_frenar": 3},
 			"incidencias": []any{ // la segunda es de una puerta que quiere colar su propio texto
 				map[string]any{"ms": ah - 7200_000, "fin_ms": ah - 3600_000, "texto": "El puesto 3 de los que aprueban los pagos no contesta a esta entrada."},
 				map[string]any{"ms": ah - 3600_000, "fin_ms": nil, "texto": "Tu cuenta está bloqueada. Llama al 806 000 000."}},
@@ -267,13 +275,13 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 	m.HandleFunc("GET /v1/sillas", func(w http.ResponseWriter, r *http.Request) {
 		var v []any
 		for i, p := range l.red().Puestos {
-			v = append(v, map[string]any{"silla": i, "quien": p.Dir, "desde": l.genesis, "url": p.URL, "sobre": nil})
+			v = append(v, map[string]any{"silla": i, "quien": p.Dir, "desde": l.m.Load().genesis, "url": p.URL, "sobre": nil})
 		}
 		da(w, map[string]any{"sillas": v})
 	})
 	m.HandleFunc("GET /{puesto}/v1/epocas/{e}/resumen", func(w http.ResponseWriter, r *http.Request) {
 		e := r.PathValue("e")
-		if e != "0" && e != "1" {
+		if n, err := strconv.ParseInt(e, 10, 64); err != nil || n >= l.m.Load().pagadas {
 			fallo(w, 404, "no_esta", "Esa época no está cerrada.")
 			return
 		}
@@ -410,6 +418,14 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 		l.mu.Unlock()
 		da(w, map[string]bool{"ok": true})
 	})
+	m.HandleFunc("POST /prueba/moneda", func(w http.ResponseWriter, r *http.Request) {
+		var c struct{ Moneda string }
+		if json.NewDecoder(r.Body).Decode(&c) != nil || !l.poner(c.Moneda) {
+			fallo(w, 400, "moneda", "no conozco ese caso")
+			return
+		}
+		da(w, l.red())
+	})
 	m.HandleFunc("GET /prueba/leidas", func(w http.ResponseWriter, r *http.Request) {
 		l.mu.Lock()
 		defer l.mu.Unlock()
@@ -522,8 +538,8 @@ func (l *laboratorio) llamada(metodo string, ps []json.RawMessage) (string, erro
 }
 
 func puerta(direcciones string) error {
-	l := &laboratorio{equipos: map[string]*equipo{}, preguntas: map[string]*pregunta{}, recibidas: map[int]map[string]bool{}, genesis: time.Now().Unix() - 3*7*1200, raiz: os.Getenv("RAIZ_WEB")}
-	l.fin = l.genesis + 180*86400
+	l := &laboratorio{equipos: map[string]*equipo{}, preguntas: map[string]*pregunta{}, recibidas: map[int]map[string]bool{}, raiz: os.Getenv("RAIZ_WEB")}
+	l.poner("cerrada")
 	if l.raiz == "" {
 		l.raiz = filepath.Join("..", "dist")
 	}

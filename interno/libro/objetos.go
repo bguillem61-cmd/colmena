@@ -62,7 +62,8 @@ type Dictamen struct {
 	SumaE     int64  `json:"suma_e"`
 	MaxD      int64  `json:"max_d"`
 	Marca     string `json:"marca,omitempty"`
-	Lp        []byte `json:"lp,omitempty"` // un byte por ficha
+	Lp        []byte `json:"lp,omitempty"`     // un byte por ficha
+	Puesto    int    `json:"puesto,omitempty"` // arbitraje de quien ocupa ese puesto, de 1 a 9; 0 = de un árbitro de red.json
 }
 
 type Vale struct {
@@ -351,6 +352,9 @@ func (r *Reglas) leerDictamen(s tipos.Sobre) (*Objeto, error) {
 	if d.J < 0 || d.J >= tipos.MaxHuecos || d.A < 0 || d.A >= r.Campana.Intentos {
 		return nil, fallo("intento", "no dice bien qué intento repasa")
 	}
+	if d.Puesto < 0 || d.Puesto > tipos.NumPuestos || d.Puesto > 0 && s.T != tipos.TArbitraje {
+		return nil, fallo("puesto", "solo el arbitraje de quien ocupa un puesto dice cuál es, de 1 a %d", tipos.NumPuestos)
+	}
 	v := d.Revision
 	switch d.Veredicto {
 	case Bien, Duda, Mal, SinDatos:
@@ -376,14 +380,14 @@ func (r *Reglas) leerDictamen(s tipos.Sobre) (*Objeto, error) {
 		return nil, fallo("arbitro", "un árbitro no repasa además como voluntario")
 	}
 	if s.T == tipos.TArbitraje {
-		if !r.arbitros[a.Quien] {
+		if d.Puesto == 0 && !r.arbitros[a.Quien] { // si ocupa el puesto que dice lo deciden los acuses: ver Cuenta
 			return nil, fallo("arbitro", "quien firma no es un árbitro de esta red")
 		}
-		clave = fmt.Sprintf("arbitraje|%s|%s|%d|%d", textoDir(a.Quien), d.Recibo, d.J, d.A)
+		clave = fmt.Sprintf("arbitraje|%s|%s|%d|%d|%d", textoDir(a.Quien), d.Recibo, d.J, d.A, d.Puesto)
 	}
 	return &Objeto{ID: a.ID, Tipo: s.T, Quien: a.Quien, Turno: d.Turno, Clave: clave,
 		Dictamen: &Dictamen{Recibo: d.Recibo, J: d.J, A: d.A, Veredicto: d.Veredicto, N: v.N,
-			SumaM: v.SumaM, SumaW: v.SumaW, SumaE: v.SumaE, MaxD: v.MaxD, Marca: v.Marca, Lp: lp}}, nil
+			SumaM: v.SumaM, SumaW: v.SumaW, SumaE: v.SumaE, MaxD: v.MaxD, Marca: v.Marca, Lp: lp, Puesto: d.Puesto}}, nil
 }
 
 func (r *Reglas) leerVale(s tipos.Sobre) (*Objeto, error) {

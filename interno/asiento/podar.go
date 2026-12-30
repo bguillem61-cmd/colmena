@@ -23,7 +23,11 @@ func (a *Asiento) podar(ctx context.Context) error {
 	a.podado = ahora
 	retener := a.t.Retener * a.c.Red.Perfil.Dia
 	for e := uint32(0); e < actual; e++ {
-		if ahora < a.r.Madura(e)+retener {
+		limite, solo := a.r.Madura(e)+retener, a.yo == SinPuesto
+		if solo { // a quien solo arbitra no le sirve lo que ya está fuera de plazo
+			limite = a.r.EntregaHasta(e) + a.c.Red.Perfil.Dia
+		}
+		if ahora < limite {
 			return nil
 		}
 		s, _, err := a.alm.epoca(e)
@@ -34,12 +38,12 @@ func (a *Asiento) podar(ctx context.Context) error {
 			continue
 		}
 		// Para cobrar basta el resumen, que no se borra: si falta dinero para las entregas, no se espera siempre.
-		if s.Estado == "" || s.Estado == ePublicada || s.Estado == ePagada && !s.entregada() && e+60 > actual {
+		if !solo && (s.Estado == "" || s.Estado == ePublicada || s.Estado == ePagada && !s.entregada() && e+60 > actual) {
 			return nil // todavía hacen falta
 		}
 		// El plazo cuenta desde que se cerró de verdad. Puede ser mucho después si la red estuvo parada o ha
 		// cambiado de manos, y también entonces cualquiera debe poder rehacer las cuentas.
-		if ahora < max(a.r.CuentasDesde(e), s.Ms/1000)+retener {
+		if !solo && ahora < max(a.r.CuentasDesde(e), s.Ms/1000)+retener {
 			return nil
 		}
 		n := 0
@@ -103,6 +107,13 @@ func (m *almacen) podarParte(e uint32, max int) (n int, err error) {
 					return err
 				}
 			}
+		}
+		c := tx.Bucket(bDeNodo).Cursor()
+		for k, _ := c.Seek(p); bytes.HasPrefix(k, p) && n < max; k, _ = c.Seek(p) {
+			if err := c.Delete(); err != nil {
+				return err
+			}
+			n++
 		}
 		return nil
 	})

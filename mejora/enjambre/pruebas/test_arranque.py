@@ -112,24 +112,25 @@ def test_maquinas_nuevas_de_principio_a_fin(tmp_path):
         hasta("a1", f"MESA {aqui}")
         nace("equipo", "a2", mesa=aqui, datos_sha="")  # esta se baja el código de la mesa
         o = hasta("a1", "todavía no: examen.jsonl")  # la red ya está cerrada y las preguntas aún no existen
-        cerrado, antes = o.split("CERRADO ")[1][:64], resumen.leer(o)
+        cerrado, antes = o.split("cerrada con ")[1][:64], resumen.leer(o)
         fo.guardar_jsonl(d / "examen.jsonl", [di.ejercicio(i) for i in range(500, 506)])
         o = hasta("a1", "LISTO")
         x = resumen.leer(o)
-        r = rc.recoger(aqui, d / "r", INV, acabar=True)
+        rc.recoger(aqui, d / "r", INV, acabar=True)
         hasta("a1", "adiós")
-        assert r["fin"] and r["paso"] == 6 and "adiós" in hasta("a2", "adiós")
+        assert "adiós" in hasta("a2", "adiós")
     finally:
         for p in ps.values():
             os.killpg(p.pid, signal.SIGKILL)
     print(o[-1500:])
-    assert len(x["diario.jsonl"]) == 6 and x["copias/paso-00006/metodo.json"]["metodo"] == "aprender" and any("examen" in n for n in x) and INV not in o
-    assert not any("examen" in n for n in antes) and antes["hechos.json"]["mismo_sha256"] and fo.sha_fichero(d / "r" / "copias" / "paso-00006" / "metodo.json") == cerrado
+    assert len(x["a1/diario.jsonl"]) == 6 and x["a1/copias/paso-00006/metodo.json"]["metodo"] == "aprender" and any("examen" in n for n in x) and INV not in o
+    assert not any("examen" in n for n in antes) and antes["a1/hechos.json"]["mismo_sha256"] and fo.sha_fichero(d / "r" / "a1" / "copias" / "paso-00006" / "metodo.json") == cerrado
     assert "PAQUETE" in (d / "a2.txt").read_text() and "ESPERO" not in (d / "a2.txt").read_text()
-    ds = list(fo.leer_jsonl(d / "r" / "diario.jsonl"))
+    ds = list(fo.leer_jsonl(d / "r" / "a1" / "diario.jsonl"))
     assert set.union(*(set(x["equipos"]) for x in ds)) <= {"a1", "a2"} and "a1" in ds[0]["equipos"]
-    assert (d / "r" / "copias" / "paso-00006" / "anadido.gguf").exists() and json.loads((d / "r" / "copias" / "paso-00006" / "conversion.json").read_text())["tensores"]
-    e = [x for f in (d / "r" / "copias" / "paso-00006").glob("examen*/**/*.jsonl") for x in fo.leer_jsonl(f)]
+    fin = d / "r" / "a1" / "copias" / "paso-00006"
+    assert (fin / "anadido.gguf").exists() and json.loads((fin / "conversion.json").read_text())["tensores"]
+    e = [x for f in fin.glob("examen*/**/*.jsonl") for x in fo.leer_jsonl(f)]
     assert len(e) >= 6 and {x["q"] for x in e} == {di.ejercicio(i)["id"] for i in range(500, 506)}
 
 

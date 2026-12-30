@@ -18,12 +18,12 @@ func deTodo(t *testing.T) *libro.Cuentas {
 	r := nueva(t)
 	for semilla := int64(1); semilla < 300; semilla++ {
 		en := azaroso(t, r, semilla).entrada()
-		en.Credito = func(common.Address) *big.Int { return new(big.Int).Mul(big.NewInt(3000), libro.WeiPorFicha) }
+		en.Abierta, en.Credito = true, func(common.Address) *big.Int { return new(big.Int).Mul(big.NewInt(3000), libro.WeiPorFicha) }
 		k, err := r.Reglas.Cerrar(en)
 		if err != nil {
 			t.Fatal(err)
 		}
-		todas := k.HayInforme()
+		todas := k.Motivo == ""
 		for _, l := range []string{"\nr ", "\nd ", "\nc ", "\np "} {
 			todas = todas && strings.Contains(string(k.Resumen), l)
 		}

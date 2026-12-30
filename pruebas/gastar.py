@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Gastar monedas de punta a punta en una sola máquina: ganar, recargar sin comisión, preguntar pagando, vale y cuentas.
 
-Se hace dos veces: con una moneda de ENSAYO (lo gastado se destruye entero) y con una moneda normal (30 % destruido y
-70 % para la cuenta del equipo que contestó). Es una SIMULACIÓN: la cadena es una copia local (anvil), el azar es de
+Se hace tres veces: con una moneda de ENSAYO y con una que nace cerrada (lo gastado se destruye entero), y con una moneda abierta
+(30 % destruido y 70 % para la cuenta del equipo que contestó). Es una SIMULACIÓN: la cadena es una copia local (anvil), el azar es de
 prueba y la IA es de mentira. Los contratos, los puestos, las puertas, las firmas y las cuentas son los de verdad.
 
-  gastar.py [--moneda ensayo|normal|las-dos] [--conservar] [--puertos 9101] [--red PROGRAMA]
+  gastar.py [--moneda ensayo|cerrada|normal|todas] [--conservar] [--puertos 9101] [--red PROGRAMA]
 """
 import argparse, hashlib, json, pathlib, secrets, shutil, subprocess, sys, threading, time, urllib.error, urllib.request
 
@@ -68,7 +68,7 @@ class Puente:
         return x
 
 
-def montar(a, d, ensayo):
+def montar(a, d, m):
     """Cadena local, contratos, tres servidores con los nueve puestos y cuatro voluntarios."""
     red = pathlib.Path(a.red or d.parent / "red")
     if not red.exists():
@@ -88,7 +88,7 @@ def montar(a, d, ensayo):
     empresa = "0x" + secrets.token_hex(20)
     (d / "clave-despliegue").write_text(rc.CLAVE_ANVIL)
     corre([red, "desplegar", "--perfil", "local", "--rpc", rc.RPC, "--clave-fichero", d / "clave-despliegue", "--asientos", ",".join(sillas),
-           "--empresa", empresa, "--salida", d / "contratos.json", "--si", *(["--dura-dias", "2"] if ensayo else [])], 180)
+           "--empresa", empresa, "--salida", d / "contratos.json", "--si", *{"ensayo": ["--dura-dias", "2"], "cerrada": ["--cerrada-dias", "365"], "normal": []}[m]], 180)
     ficheros = d / "ficheros"
     ficheros.mkdir()
     banco = "".join(json.dumps({"id": f"prueba-{i:04d}", "familia": "prueba", "idioma": "es", "enunciado": f"{i} + {i + 3}", "corrector": "numero",
@@ -116,14 +116,6 @@ def montar(a, d, ensayo):
         cuentas.append(json.loads(corre([red, "cartera", "ver", "--datos", dn, "--json", "--red", d / "red.json"]).stdout)["cuenta"].lower())
         lanza(f"nodo{i}", [red, "nodo", "--red", d / "red.json", "--datos", dn, "--huecos", 2], d)
     return red, serv, R, cuentas
-
-
-def puntos_de(base, e):
-    """Puntos de una época según su resumen: deciden el divisor de la siguiente."""
-    if e < 0:
-        return 0
-    t = get(f"{base}/v1/epocas/{e}/resumen").decode()
-    return sum(int(x.split()[5]) for x in t.splitlines()[1:] if x[0] in "rd")
 
 
 def camino(hojas, h):
@@ -173,15 +165,15 @@ def cobrar_sello(que, R, k, texto, e):
     print(f"  presentarlo gasta {int(r['gasUsed'], 16)} de gas de quien lo presenta, apunta el sello como cobrado y deja {len(r['logs'])} avisos con cantidad 0", flush=True)
 
 
-def una(a, d, ensayo):
+def una(a, d, m):
     t0 = time.time()
-    que = "moneda de ENSAYO" if ensayo else "moneda normal"
+    ensayo, abierta, que = m == "ensayo", m == "normal", {"ensayo": "moneda de ENSAYO", "cerrada": "moneda cerrada", "normal": "moneda abierta"}[m]
     print(f"\n== {que}. SIMULACIÓN en una sola máquina: cadena local, azar de prueba e IA de mentira ==", flush=True)
     d.mkdir(parents=True)
-    red, serv, R, cuentas = montar(a, d, ensayo)
+    red, serv, R, cuentas = montar(a, d, m)
     k = c2.Cadena(R)
-    fin = k.leer("moneda", "FIN()")
-    paso(f"[{que}] la moneda es la que toca", (fin != 0) == ensayo and R["contratos"]["fin"] == fin, "FIN " + ("distinto de 0" if ensayo else "0"), fin)
+    fin, ya = k.leer("moneda", "FIN()"), k.leer("moneda", "abiertaEn(uint256)", int(time.time()))
+    paso(f"[{que}] la moneda es la que toca", ((fin != 0), ya) == (ensayo, abierta) and R["contratos"]["fin"] == fin, (ensayo, abierta), (fin, ya))
     contesta = serv["a"]["publicas"]["nodo"].lower()
     puerta, puestos = serv["b"]["url"], [p["url"] for p in R["puestos"]]
     yo, mia = cuentas[0], d / "nodo0"
@@ -284,16 +276,16 @@ def una(a, d, ensayo):
     print(f"  época {epoca} pagada a los {time.time() - t0:.0f} s, con {buenas} recargas de una moneda durante el cierre", flush=True)
     paso(f"[{que}] unas recargas en pleno cierre no bloquean las cuentas", buenas >= 2 and cargado() == (5 + buenas) * MONEDA, "al menos 2 recargas y la época pagada", (hechas, cargado()))
 
-    # 5. Lo gastado: destruido entero en el ensayo; 30 % destruido y 70 % para quien contestó en una moneda normal.
+    # 5. Lo gastado: 30 % destruido y 70 % para quien contestó si la moneda está abierta; si no, destruido entero.
     texto = espera("el resumen", lambda: get(f"{base}/v1/epocas/{epoca}/resumen").decode(), 60)
     lineas = [x.split() for x in texto.splitlines()]
     linea_c = [x for x in lineas if x[0] == "c"]
     paso(f"[{que}] el resumen dice lo recargado y lo gastado por la cuenta", len(linea_c) == 1 and linea_c[0][1] == yo and int(linea_c[0][3]) == gasto and int(linea_c[0][2]) >= 5 * MONEDA
          and f" uso={gasto} " in texto.split("\n")[0], f"c {yo} … {gasto}", linea_c)
     creadas, quedan = k.leer("moneda", "acunado()"), k.leer("moneda", "totalSupply()")
-    quema = gasto if ensayo else gasto * 30 // 100
-    paso(f"[{que}] se destruye {'todo lo gastado' if ensayo else 'el 30 %'}", creadas - quedan == quema, quema, creadas - quedan)
-    if ensayo:
+    quema = gasto * 30 // 100 if abierta else gasto
+    paso(f"[{que}] se destruye {'el 30 %' if abierta else 'todo lo gastado'}", creadas - quedan == quema, quema, creadas - quedan)
+    if not abierta:
         paso(f"[{que}] nadie recibe lo gastado", saldo(contesta) == 0 and all(x[4] == "0" for x in lineas if x[0] == "p"), 0, saldo(contesta))
     else:
         v = espera("cobra quien contestó", lambda: saldo(contesta) or None, 90)
@@ -303,7 +295,7 @@ def una(a, d, ensayo):
     r = corre([red, "comprobar", "--red", d / "red.json", "--epoca", epoca], 300, mal=True)
     paso(f"[{que}] red comprobar da lo mismo que la cadena", r.returncode == 0 and "Gastado en preguntas" in r.stdout, 0, r.stdout[-500:] + r.stderr[-500:])
     for u in (puestos[1], puestos[5]):
-        r = corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", d / "red.json", "--puesto", u, "--epoca", epoca, "--antes", puntos_de(u, epoca - 1)], 600, mal=True)
+        r = corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", d / "red.json", "--puesto", u, "--epoca", epoca], 600, mal=True)
         paso(f"[{que}] el segundo calculador da lo mismo ({u[-2:]})", r.returncode == 0 and "gastado en preguntas" in r.stdout, 0, r.stdout[-500:] + r.stderr[-500:])
     cobrar_sello(que, R, k, texto, epoca)
     v = espera("crédito tras el cierre", lambda: credito() if credito() == cargado() - gasto else None, 60)
@@ -317,7 +309,7 @@ def ahora_epoca(R):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--moneda", default="las-dos", choices=["ensayo", "normal", "las-dos"])
+    ap.add_argument("--moneda", default="todas", choices=["ensayo", "cerrada", "normal", "todas"])
     ap.add_argument("--conservar", action="store_true")
     ap.add_argument("--dir", default="")
     ap.add_argument("--red", default="", help="programa ya construido con -tags pruebas")
@@ -326,10 +318,10 @@ def main():
     t0 = time.time()
     d = pathlib.Path(a.dir or f"/tmp/gastar-{int(t0)}")
     d.mkdir(parents=True, exist_ok=True)
-    for i, m in enumerate(["ensayo", "normal"] if a.moneda == "las-dos" else [a.moneda]):
+    for i, m in enumerate(["ensayo", "cerrada", "normal"] if a.moneda == "todas" else [a.moneda]):
         rc.BASE = a.puertos + i * 20
         rc.RPC = f"http://127.0.0.1:{rc.BASE + 444}"
-        una(a, d / m, m == "ensayo")
+        una(a, d / m, m)
         for p in reversed(rc.vivos):
             rc.para(p)
         rc.vivos.clear()

@@ -32,6 +32,7 @@ class Aqui:
     def __init__(s, d, red, puerto): s.d, s.red, s.puerto, s.vivas, s.hechas = d, red, puerto, {}, 0
 
     def ip(s, n): return f"127.0.1.{n}"
+    def precios(s): return {x["plan"]: 0 for x in json.loads((s.d / "conf.json").read_text())["servidores"].values()}  # no cuestan nada
 
     def crear(s, c, texto, et):
         n = s.hechas = s.hechas + 1
@@ -54,17 +55,24 @@ class Aqui:
         cui = json.loads(re.search(r"(?s)> /etc/red/cuidador\.json <<'J'\n(.*?)\nJ\n", texto)[1])
         cui |= {"dir": str(m / "opt"), "datos": str(m / "datos"), "salud": f"http://{dir}/v1/salud", "cada": 1}
         (m / "etc/cuidador.json").write_text(json.dumps(cui))
+        s.encender(n)
+        return n
+
+    def encender(s, n):
+        m = s.d / f"maquina-{n}"
         env = {"PATH": f"{m}/bin:{os.environ['PATH']}", "RED_FALSO_MS": "15"}
         s.vivas[n] = [r.lanza(f"maquina-{n}", ["bash", m / "bucle.sh"], s.d, **env),
                       r.lanza(f"cuidador-{n}", [s.red, "cuidador", "--config", m / "etc/cuidador.json"], s.d, **env)]
-        return n
+
+    def apagar(s, n):
+        for p in s.vivas.pop(n):
+            p.adrede = True
+            r.para(p, signal.SIGKILL)
 
     def ver(s, n): return s.ip(n), "running"
 
     def borrar(s, n):
-        for p in s.vivas.pop(n):
-            p.adrede = True
-            r.para(p, signal.SIGKILL)
+        s.apagar(n)
         shutil.rmtree(s.d / f"maquina-{n}/datos")
         shutil.rmtree(s.d / f"maquina-{n}/etc")
 
@@ -75,34 +83,19 @@ def duena(red, d, *orden, palabras="buenas"):
     return x.returncode, x.stdout + x.stderr
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--red", default="", help="programa ya construido con -tags pruebas")
-    ap.add_argument("--pierden", default="bc", choices=["bc", "ab", "ac"], help="los dos servidores que se pierden; «a» es el que contesta y arbitra")
-    ap.add_argument("--puertos", type=int, default=8701)
-    ap.add_argument("--dir", default="")
-    ap.add_argument("--conservar", action="store_true")
-    a = ap.parse_args()
-    t0 = time.time()
-    d = pathlib.Path(a.dir or f"/tmp/copia-llaves-{int(t0)}")
-    d.mkdir(parents=True)
-    r.BASE, r.RPC = a.puertos, f"http://127.0.0.1:{a.puertos + 44}"
-    red = pathlib.Path(a.red or d / "red").resolve()
-    print(__doc__.split("\n\n")[2].replace("\n", " "), flush=True)
-    if not a.red:
-        r.corre(["go", "build", "-C", RAIZ, "-trimpath", "-tags", "pruebas", "-o", red, "./cmd/red"], 900)
-    hora = lambda que: print(f"  {time.time() - t0:5.0f} s  {que}", flush=True)
-
+def montar(d, red, puertos):
+    """Los guiones de despliegue, listos para trabajar dentro de esta máquina. Devuelve ensayo, nube y la empresa de mentira."""
     # Los sitios que en la red de verdad están fuera: la rama pública de órdenes y las carpetas de quien despliega y de la dueña.
     web = d / "web"
     web.mkdir()
-    s = http.server.ThreadingHTTPServer(("127.0.0.1", a.puertos + 45), functools.partial(type("Mudo", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *_: None}), directory=web))
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", puertos + 45), functools.partial(type("Mudo", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *_: None}), directory=web))
     threading.Thread(target=s.serve_forever, daemon=True).start()
-    publico = f"http://127.0.0.1:{a.puertos + 45}/"
+    publico = f"http://127.0.0.1:{puertos + 45}/"
     r.corre([red, "cartera", "crear", "--datos", d / "duena", "--sin-contrasena"])
     PALABRAS["buenas"] = " ".join(x.split()[1] for x in r.corre([red, "cartera", "exportar", "--si", "--datos", d / "duena"]).stdout.splitlines())
     PALABRAS["otras"] = "test test test test test test test test test test test junk"
     c = json.loads((RAIZ / "despliegue/servidores.json").read_text())
+    c["llaves"] = {"publicas": {}, "solo_hasta": 0}  # las de verdad no están aquí: esta prueba crea las suyas
     c["codigo_copia"] = r.corre([red, "cartera", "codigo-copia", "--datos", d / "duena"]).stdout.strip().lower()
     c["programa"], c["ordenes"], c["responsable"] = {"url": publico + "programa-red", "sha256": hashlib.sha256(red.read_bytes()).hexdigest()}, [publico + "orden.json"], "Prueba local"
     shutil.copy(red, web / "programa-red")
@@ -110,9 +103,9 @@ def main():
     (d / "conf.json").write_text(json.dumps(c))
     os.environ |= {"RED_SECRETOS": str(d / "secretos"), "RED_ESTADO": str(d / "secretos/servidores.json"), "RED_CONF": str(d / "conf.json"), "RED": str(red)}
     import ensayo, nube
-    empresa = Aqui(d, red, a.puertos)
+    empresa = Aqui(d, red, puertos)
     nube.EMPRESAS = dict.fromkeys(nube.EMPRESAS, empresa)
-    nube.nombres = lambda ip: [f"{ip}:{a.puertos}"]
+    nube.nombres = lambda ip: [f"{ip}:{puertos}"]
     ensayo.crudo = lambda ruta: publico + ruta
 
     def publicar(ficheros, _):
@@ -143,6 +136,28 @@ def main():
                 cod, mal = 1, str(e)
         return subprocess.CompletedProcess(o, cod, sal.getvalue(), mal)
     subprocess.run = correr
+    return ensayo, nube, empresa
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--red", default="", help="programa ya construido con -tags pruebas")
+    ap.add_argument("--pierden", default="bc", choices=["bc", "ab", "ac"], help="los dos servidores que se pierden; «a» es el que contesta y arbitra")
+    ap.add_argument("--puertos", type=int, default=8701)
+    ap.add_argument("--dir", default="")
+    ap.add_argument("--conservar", action="store_true")
+    a = ap.parse_args()
+    t0 = time.time()
+    d = pathlib.Path(a.dir or f"/tmp/copia-llaves-{int(t0)}")
+    d.mkdir(parents=True)
+    r.BASE, r.RPC = a.puertos, f"http://127.0.0.1:{a.puertos + 44}"
+    red = pathlib.Path(a.red or d / "red").resolve()
+    print(__doc__.split("\n\n")[2].replace("\n", " "), flush=True)
+    if not a.red:
+        r.corre(["go", "build", "-C", RAIZ, "-trimpath", "-tags", "pruebas", "-o", red, "./cmd/red"], 900)
+    hora = lambda que: print(f"  {time.time() - t0:5.0f} s  {que}", flush=True)
+
+    ensayo, nube, _ = montar(d, red, a.puertos)
 
     # --- 1. Nacen, y se guarda la copia ---
     ensayo.claves()
@@ -232,7 +247,7 @@ def main():
 
     # Nada de lo publicado ni de los registros lleva una llave de puesto ni una palabra.
     secretas = [x for m in d.glob("maquina-*/datos/claves.json") for x in json.loads(m.read_text())["puestos"].values()] + [PALABRAS["buenas"]]
-    fuera = [p for p in [*web.rglob("*"), *d.glob("*.log"), *ensayo.S.rglob("*")] if p.is_file() and p != web / "programa-red"]
+    fuera = [p for p in [*(d / "web").rglob("*"), *d.glob("*.log"), *ensayo.S.rglob("*")] if p.is_file() and p != d / "web/programa-red"]
     vistas = [p.name for p in fuera if any(x.encode() in p.read_bytes() for x in secretas)]
     r.paso("ninguna llave ni las palabras en lo publicado, en los registros ni en la carpeta de quien despliega", len(secretas) == 10 and not vistas, "ninguna", (len(secretas), vistas))
     r.fin(d, a.conservar, t0, ["cadena local", "azar de prueba", "IA de mentira", "máquinas sin systemd ni certificados"])

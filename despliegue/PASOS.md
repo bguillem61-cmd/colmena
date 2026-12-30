@@ -55,6 +55,16 @@ Cada orden escribe solo la parte pública (64 cifras). Las tres se copian en `cl
 dirección de los avisos, `https://raw.githubusercontent.com/CUENTA/REPOSITORIO/ordenes/version-firmada.json`, y en `contacto` un correo.
 Los ficheros `.hex` son las partes privadas: nunca entran en el repositorio.
 
+### Una caja con las claves, para que no se pierdan
+
+Las claves viven en un solo ordenador, y puede perderse. Con el código de la dueña se cierran en una caja que solo abren sus 12 palabras. Se le manda y se guarda además
+en otro sitio. Se repite cada vez que cambie algo de `RED_SECRETOS`, y siempre justo después de crear la red:
+
+```bash
+go run ./herramientas/caja cerrar "$(python3 -c 'import json;print(json.load(open("despliegue/servidores.json"))["codigo_copia"])')" caja-FECHA.json "$RED_SECRETOS"/*.hex "$RED_SECRETOS"/version/*.hex "$RED_SECRETOS"/desplegador
+go run ./herramientas/caja abrir caja-FECHA.json claves        # pide las 12 palabras y deja los ficheros en la carpeta nueva «claves»
+```
+
 ## 3. Una versión candidata para los servidores
 
 La página que enseñan los servidores va dentro de su programa. Por eso los textos legales tienen que estar ya completos y guardados: si no, el
@@ -119,10 +129,19 @@ red silla copia probar copia-llaves-FECHA.json    # pide las 12 palabras del pap
 
 Si después se vuelve a hacer una máquina antes de crear los contratos, esa copia ya no sirve: se repite esto. `contratos` se niega con una vieja.
 
+### Más árbitros, si los hay
+
+Un ordenador con tarjeta gráfica de alguien de confianza puede comprobar trabajos sin ser un servidor ([ser-arbitro.md](../docs/ser-arbitro.md)). Esa persona
+ejecuta `red arbitro`, que le enseña su dirección pública, y se pone en `arbitros_de_fuera` de `servidores.json` **antes** de crear la red. Va en `red.json`, y los
+nueve puestos tienen que llevar la misma lista: añadir a alguien más tarde pide cambiar de versión a los nueve a la vez.
+
 ## 6. Prueba cerrada, solo con nuestras carteras
 
+Primero, sin servidores: `pruebas/ensayo_real.py` hace todo el camino de la moneda en la cadena de verdad con procesos de un ordenador (PASOS, apartado 8).
+Aquí se repite con los servidores y con la IA de verdad.
+
 Crea en la cadena de verdad la moneda «PRUEBA CERRADA SIN VALOR» (PRUEBA). Nace cerrada, como la definitiva, para probar el candado y, una vez
-abierta, envíos reales entre carteras nuestras. Se queda ahí para siempre. Antes, poner en `cuentas_admitidas` de `servidores.json` las cuentas de cobro que van a entrar: las
+abierta, envíos reales entre carteras nuestras. Un día del contrato dura un minuto (`dia_prueba_cerrada` en `servidores.json`): se cobra a los 40. Se queda ahí para siempre. Antes, poner en `cuentas_admitidas` de `servidores.json` las cuentas de cobro que van a entrar: las
 demás no podrán apuntarse.
 
 ```bash
@@ -136,12 +155,12 @@ python3 despliegue/ensayo.py mirar
 de avisos.
 
 - [ ] Dos carteras nuestras ayudan y cobran. `red cartera enviar` se niega y dice desde cuándo se podrá.
-- [ ] La cuenta de la empresa adelanta la apertura con `red moneda abrir`. Un segundo antes de su fecha (aquí el aviso dura 84 segundos) sigue
+- [ ] La cuenta de la empresa adelanta la apertura con `red moneda abrir`. Un segundo antes de su fecha (aquí el aviso dura siete minutos) sigue
   sin poderse enviar; después, `red cartera enviar` funciona. Repetir `red moneda abrir` no cambia nada.
 - [ ] `red comprobar --epoca 0 --red …/red-ensayo-cerrado.json` en otra máquina da lo mismo que la cadena, y `pruebas/contable2.py` también.
 - [ ] Averías a propósito (más abajo): la red las aguanta y terminan solas.
-- [ ] No dejarla en marcha más de lo necesario: publica pagos cada minuto y medio y gasta comisión. `comisiones` calcula solo para algo más de una
-  hora; si hace falta más, se repite la orden.
+- [ ] No dejarla en marcha más de lo necesario: publica pagos cada siete minutos y gasta comisión. `comisiones` calcula para unas
+  seis horas; si hace falta más, se repite la orden.
 
 Su `red.json` no entra en ningún programa ni en la página: `construir.sh` y `fijar-red.mjs` se niegan. Pero no es secreto: los servidores lo leen
 de la rama pública `ordenes`, con la lista de cuentas admitidas.
@@ -159,28 +178,39 @@ python3 despliegue/ensayo.py orden --firman K2,K3
 
 Para dar una orden pasados los tres días se trae una de las dos, se da la orden y se vuelve a guardar.
 
-## 8. La red pública
+## 8. La moneda definitiva
+
+**No se puede corregir, parar ni borrar después.** Hace falta el permiso expreso de la dueña, dado ese mismo día y con el resumen delante. Nace cerrada: se gana, se
+guarda y se gasta en la IA, pero no se envía. Se abre sola al año, o antes si la empresa lo anuncia con 7 días.
+
+En `servidores.json`: `moneda` (nombre y símbolo), `cuenta_empresa`, `campanas.definitivo` y `bancos.definitivo`.
+
+- [ ] `cuenta_empresa` es una **cartera de varias firmas** en Arbitrum One, por ejemplo Safe con 2 de 3. Se queda para siempre con el 10 % de la empresa. Con una
+  llave normal, `red desplegar` se niega: si se robara o se perdiera, no habría forma de cambiarla.
+- [ ] La prueba cerrada (paso 6) ha salido entera en la cadena de verdad y con estos mismos contratos: `pruebas/resultados/ensayo-real.json`.
+- [ ] La dueña ha probado la copia de las llaves con sus 12 palabras y dice qué huella le sale.
+- [ ] Con tres servidores hay tres puestos en cada uno: quien robara uno podría frenar los pagos. Antes del primer pago, hacia el día 40, hay que pasar a cinco
+  (más abajo, «De tres servidores a cinco»).
 
 ```bash
-python3 despliegue/ensayo.py comisiones ensayo-publico --cuentas 10        # dice cuánto; con --si, lo reparte
-python3 despliegue/ensayo.py contratos ensayo-publico                      # dice cuánto; con --si, los crea
+python3 despliegue/ensayo.py contratos definitivo                          # dice lo que falta y lo que costaría
+python3 despliegue/ensayo.py comisiones definitivo --cuentas 10            # lo de un año; con --si, lo reparte
+python3 despliegue/ensayo.py contratos definitivo --huella 0a1b2c3d --frase "la que pide el paso anterior" --si
 python3 despliegue/ensayo.py orden
 python3 despliegue/ensayo.py mirar
 ```
 
-`comisiones` calcula lo que hace falta para los 180 días: publicar y pagar cada periodo y, además, entregar lo suyo a tantas personas como se
-diga. Lo primero está siempre reservado. Si después viene más gente, `mirar` avisa y se repite la orden.
-
-- [ ] `mirar` dice «todo bien».
+- [ ] `mirar` dice «todo bien», y el código de los seis contratos se puede leer en Sourcify y en un explorador público.
 - [ ] La página de los tres servidores se abre desde un móvil, también con la dirección numérica.
-- [ ] Pasado el primer pago (unas 20 horas después de crear los contratos): `red comprobar --epoca 0` da lo mismo que la cadena.
+- [ ] Apuntado en un calendario: primer pago, hacia el día 40 (7 de trabajo, 30 de espera y 3 para frenarlo); ese día, `red comprobar --epoca 0`.
 
-El perfil `definitivo` no se puede usar aquí: necesita el permiso expreso de la dueña del proyecto y las revisiones previas.
+Un servidor pequeño, de 1 GB, aguanta tres puestos con unos 20 ordenadores trabajando todo el día, o unos 60 a ocho horas: usa 600 MB de memoria y guarda 41 MB por ordenador
+y semana, durante unas diez semanas: 8 GB con esos 20. `mirar` avisa antes de que se llene. Para ampliarlo se cambia el plan en la página de la empresa que lo alquila: no se pierde nada.
 
 ## 9. El programa y la página, para todo el mundo
 
 ```bash
-cp "$RED_SECRETOS/despliegue/red-ensayo-publico.json" cmd/red/red.json
+cp "$RED_SECRETOS/despliegue/red-definitivo.json" cmd/red/red.json
 herramientas/construir.sh --version 0.1.0 --comprobar
 ```
 
@@ -188,7 +218,7 @@ Si dice «se puede hacer», se guarda el cambio y se publica la versión:
 
 ```bash
 git add cmd/red/red.json herramientas/versiones.json despliegue/servidores.json web/src/textos/legal.ts
-git commit -m "Red pública de ensayo" && git push origin main
+git commit -m "La red" && git push origin main
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
@@ -274,7 +304,62 @@ vuelve a arrancar. Las palabras se escriben entonces en él: solo si es de la du
 
 **Si se pierden las palabras, o alguien las ha visto**, avisar enseguida a quien ayuda. Sin ellas no hay copia; y quien las tenga junto con el fichero
 podría aprobar pagos falsos. La copia no se puede volver a cerrar para otras palabras y la llave de un puesto no se cambia: hay que pasar los puestos a
-otras cuentas. El contrato lo permite con seis firmas y siete días de aviso (`nombrar`), pero el programa todavía no trae una orden para hacerlo.
+servidores nuevos, que nacen con otras llaves y con el código de otra cartera. Se hace como en «De tres servidores a cinco», y tarda: siete días por puesto.
+
+## Decisiones de los nueve puestos
+
+Cambiar de modelo, cambiar quién ocupa un puesto y gastar del fondo común. Hacen falta seis puestos, se ve siete días antes y, en ese tiempo, tres pueden
+pararlo. Los servidores firman solo lo que permite una orden, y **vetan solos, al día de verla, cualquier otra cosa**: así, quien robara las llaves de dos
+servidores no podría cambiar nada mientras el tercero funcione.
+
+1. Se escribe la decisión. No envía nada y explica lo que hará:
+
+   ```bash
+   red silla accion redactar puesto --red RED --numero 9 --entra 0x… --motivo "…" --dias 7 --salida puesto-9.json
+   red silla accion redactar pago --red RED --a 0x… --monedas 1200,5 --motivo "…"
+   red silla accion redactar vigencia --red RED --campana C --manifiesto M --banco B --motivo "…" \
+       --direccion https://raw.githubusercontent.com/CUENTA/REPOSITORIO/ordenes/vigencias/1
+   ```
+
+   `RED` es `$RED_SECRETOS/despliegue/red-PERFIL.json`. Con esa `--direccion`, los ficheros de la vigencia los publica la propia orden. **Cambiar de modelo todavía no se puede**: los
+   puestos no firman ninguna vigencia hasta la versión en la que las cuentas sepan usarla.
+2. **La dueña lee la explicación y dice que sí.**
+3. `ensayo.py orden --permitir puesto-9.json` (se puede repetir la opción). Sus puestos la comprueban y la firman en unos minutos.
+4. `red silla accion ver puesto-9.json --red RED` dice quién ha firmado y, si alguno no, por qué.
+5. Con seis firmas, `red silla accion enviar puesto-9.json --red RED --paga "$RED_SECRETOS/desplegador"`. Desde ahí cuentan los siete días.
+6. Pasado el aviso, los servidores la hacen solos. Si no, `red silla accion ejecutar`.
+
+Para parar una ya anunciada: `ensayo.py orden --vetar 0x…`. Si `mirar` avisa de «una acción que no conozco» y nadie la ha pedido, alguien tiene llaves de seis
+puestos: hay que dejar que la veten y cambiar las llaves de los servidores robados.
+
+Lo permitido va en todas las órdenes siguientes hasta que ya no se puede hacer. Está en `$RED_SECRETOS/despliegue/decisiones.json`: si se pierde ese fichero con una decisión
+en marcha, hay que volver a permitirla antes de dar otra orden, o los servidores la vetarán.
+
+## De tres servidores a cinco
+
+Con tres puestos por servidor, quien robe uno puede frenar los pagos y nadie podría echarlo. Con dos como mucho, no. Se hace antes del primer pago, sin parar la red y con
+**llaves nuevas**: las viejas dejan de valer, también para quien las hubiera copiado.
+
+**Hay que empezar antes del día 15.** El contrato deja un solo cambio cada siete días: el primero, siete días después de anunciarlo, y los otros, a los 14 y a los 21. El primer pago
+se firma hacia el día 37.
+
+1. En `servidores.json` se añaden `d` y `e`, cada uno en una empresa distinta, con sus puestos: `a` 1 y 4, `b` 2 y 5, `c` 3 y 6, `d` 7 y 8, `e` 9 (en el fichero se cuentan desde 0). Se
+   sube `tope_mes`.
+2. `ensayo.py encender`, `reiniciar`, `comisiones PERFIL --si` y `copia-llaves`. La dueña prueba la copia nueva: trae doce llaves, porque los puestos 7, 8 y 9 tienen la vieja y la nueva.
+3. `ensayo.py contratos PERFIL`. No crea nada: escribe la red con las puertas nuevas y apunta las llaves nuevas como de la empresa. Sin esto, la página diría que esos puestos los ocupa otra gente.
+4. Una decisión `puesto` para el 7, otra para el 8 y otra para el 9, como arriba. La cuenta que entra es la que dice `nube.py alta d` en `puestos`. Se permiten las tres en la misma orden y
+   se envían el mismo día: el servidor nuevo acepta sus puestos él solo.
+5. A los 21 días, `ensayo.py mirar`: los nueve contestan, cada uno en su servidor. No se borra ningún servidor viejo antes de que haya entregado todos sus puestos.
+6. Se publica una versión con la red nueva (paso 9). Hasta entonces, `red silla ver` en los programas ya instalados dirá que esos tres puestos no son de la empresa.
+
+## Los puestos que queden libres
+
+Un puesto queda libre si calla 60 días o si se le acaba el plazo (el primero, al año). Entonces lo puede pedir cualquiera que haya cobrado trabajando, y se lo
+queda quien más haya trabajado de quienes lo pidan. Cada servidor los pide solo (`--pedir-sillas`), con las carteras que haya en la carpeta `carteras` de sus datos.
+
+- [ ] Falta decidir qué cartera va ahí y cómo se lleva. Tiene que ser la de alguien del proyecto que ayude con su propio ordenador: las cuentas de los servidores no
+  ganan nada y el contrato no les da ningún puesto. Y a un servidor no se puede entrar desde fuera a copiarla. Mientras no haya ninguna, el servidor lo dice al
+  arrancar y no pide nada. Esa persona también puede hacerlo desde un servidor suyo: `red servidor --cartera CARPETA --pedir-sillas`.
 
 ## Averías a propósito
 

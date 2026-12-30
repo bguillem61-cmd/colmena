@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -184,13 +185,28 @@ func TestPrimerArranque(t *testing.T) {
 
 func componer(t *testing.T, nombre string, mas ...string) (perfil.Red, string, error) {
 	t.Helper()
+	return componerCon(t, nombre, []string{"a", "b", "c"}, func(i string, n, k int) string {
+		if k%3 != n {
+			return ""
+		}
+		return llavePrueba(k)
+	}, nil, mas...)
+}
+
+func llavePrueba(k int) string { return fmt.Sprintf("0x%040d", k+1) }
+
+// componerCon escribe el red.json de esos servidores. llave da la que tiene el servidor n para el puesto k; vacía si no tiene.
+func componerCon(t *testing.T, nombre string, ids []string, llave func(i string, n, k int) string, delContrato []perfil.Puesto, mas ...string) (perfil.Red, string, error) {
+	t.Helper()
 	d := t.TempDir()
-	red := perfil.Red{V: 1, Perfil: perfil.Perfiles[nombre], CadenaID: 42161, RPC: []string{"https://ejemplo.invalid"}, Azar: "drand"}
+	red := perfil.Red{V: 1, Perfil: perfil.Perfiles[nombre], CadenaID: 42161, RPC: []string{"https://ejemplo.invalid"}, Azar: "drand", Puestos: delContrato}
 	altas := map[string]any{}
-	for n, i := range []string{"a", "b", "c"} {
+	for n, i := range ids {
 		puestos := map[string]string{}
-		for k := n; k < 9; k += 3 {
-			puestos[fmt.Sprint(k)] = fmt.Sprintf("0x%040d", k+1)
+		for k := range 9 {
+			if x := llave(i, n, k); x != "" {
+				puestos[fmt.Sprint(k)] = x
+			}
 		}
 		altas[i] = map[string]any{"url": fmt.Sprintf("https://192-0-2-%d.sslip.io", n+1), "ip": fmt.Sprintf("192.0.2.%d", n+1), "pais": "ES", "publicas": map[string]any{
 			"servicio": fmt.Sprintf("0x%040d", 100+n), "nodo": fmt.Sprintf("0x%040d", 200+n), "puerta": fmt.Sprintf("0x%040d", 300+n), "arbitro": fmt.Sprintf("0x%040d", 400+n), "clave_x": "x", "puestos": puestos}}
@@ -257,6 +273,73 @@ func TestComponerSeNiega(t *testing.T) {
 	}
 	if red.Puertas[0] != "https://a.ejemplo.org" || red.Puestos[1].URL != "https://b.ejemplo.org/a2" || red.Puertas[3] != "https://192.0.2.1" {
 		t.Errorf("%v %v", red.Puertas, red.Puestos)
+	}
+}
+
+// Un servidor nuevo releva los tres puestos de otro con llaves nuevas: red.json sigue llevando los titulares del contrato, porque los de
+// ahora los da la cadena, y la dirección del viejo desaparece con él.
+func TestComponerConRelevos(t *testing.T) {
+	programa(t, "python3")
+	var contrato []perfil.Puesto
+	for k := range 9 {
+		contrato = append(contrato, perfil.Puesto{Dir: llavePrueba(k)})
+	}
+	llave := func(i string, _, k int) string {
+		switch {
+		case i == "d" && k%3 == 2:
+			return llavePrueba(k + 50)
+		case i != "d" && k%3 == int(i[0]-'a'):
+			return llavePrueba(k)
+		}
+		return ""
+	}
+	for _, x := range []struct {
+		ids  string
+		dice string
+		url  string // la del puesto 3
+	}{
+		{"abc", "", "https://192-0-2-3.sslip.io/a3"},
+		{"abcd", "", "https://192-0-2-3.sslip.io/a3"},
+		{"abd", "", ""},
+		{"ab", "faltan sillas: 2, 5, 8", ""},
+	} {
+		red, s, err := componerCon(t, "ensayo-cerrado", strings.Split(x.ids, ""), llave, contrato, "--admitidas", llavePrueba(1))
+		if (err != nil) != (x.dice != "") || !strings.Contains(s, x.dice) {
+			t.Errorf("%s: %v %s", x.ids, err, s)
+		}
+		if err != nil {
+			continue
+		}
+		for k, p := range red.Puestos {
+			if p.Dir != llavePrueba(k) {
+				t.Errorf("%s: el puesto %d no es el del contrato: %s", x.ids, k+1, p.Dir)
+			}
+		}
+		// Las llaves nuevas son de la empresa y hay que decirlo: la página cuenta los puestos que no son suyos.
+		for _, k := range []int{2, 5, 8} {
+			if slices.Contains(red.CuentasEmpresa, llavePrueba(k+50)) != strings.Contains(x.ids, "d") {
+				t.Errorf("%s: la llave nueva del puesto %d, entre las de la empresa: %v", x.ids, k+1, red.CuentasEmpresa)
+			}
+		}
+		if red.Puestos[2].URL != x.url || red.Puestos[1].URL != "https://192-0-2-2.sslip.io/a2" || len(red.Puertas) != 2*len(x.ids) {
+			t.Errorf("%s: %+v %v", x.ids, red.Puestos, red.Puertas)
+		}
+	}
+	// Los nueve pueden acabar con otras llaves, por ejemplo si alguien ha visto las palabras de la copia.
+	todas := func(_ string, n, k int) string {
+		if k%3 != n {
+			return ""
+		}
+		return llavePrueba(k + 50)
+	}
+	red, s, err := componerCon(t, "ensayo-cerrado", []string{"d", "e", "f"}, todas, contrato, "--contestan", "d", "--arbitros", "d", "--admitidas", llavePrueba(1))
+	if err != nil {
+		t.Fatal(s)
+	}
+	for k, p := range red.Puestos {
+		if p.Dir != llavePrueba(k) || p.URL != "" || !slices.Contains(red.CuentasEmpresa, llavePrueba(k+50)) {
+			t.Errorf("puesto %d: %+v %v", k+1, p, red.CuentasEmpresa)
+		}
 	}
 }
 

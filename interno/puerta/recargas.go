@@ -35,8 +35,9 @@ var (
 	moneda18      = big.NewInt(1e18)
 	recargaMinima = moneda18
 	recargaMaxima = new(big.Int).Mul(big.NewInt(1000), moneda18)
-	// sueloComision: con menos, la cartera de servicio se guarda lo que queda para publicar las cuentas.
-	sueloComision = big.NewInt(2e14) // 0,0002 ETH
+	// sueloComision: lo que tiene que sobrarle a la cartera de servicio, una vez apartado lo de publicar las cuentas, para entregar otra
+	// recarga. Son unas diez entregas.
+	sueloComision = big.NewInt(3e13) // 0,00003 ETH
 )
 
 // CadenaRecargas es lo que se usa de la cadena. TransferirConFirma ensaya antes la operación (también si
@@ -52,7 +53,7 @@ type ConfigRecargas struct {
 	Cadena CadenaRecargas
 	// Moneda dice con qué nombre y contrato se firma, y cuál es la Caja. Se lee de la cadena la primera vez.
 	Moneda func(ctx context.Context) (m cartera.Moneda, caja common.Address, err error)
-	// Comision es lo que le queda a la cartera de servicio, en wei.
+	// Comision es lo que le sobra a la cartera de servicio tras apartar lo de publicar las cuentas, en wei.
 	Comision func(ctx context.Context) (*big.Int, error)
 }
 
@@ -287,7 +288,7 @@ func (g *recargas) enviar(ctx context.Context, e cartera.Envio) (r enlace.Respue
 		return r, errSinCadena, true
 	}
 	if queda.Cmp(sueloComision) < 0 {
-		g.p.reg.Warn("la cartera de servicio está por debajo de lo que se guarda para publicar las cuentas: no se entregan recargas")
+		g.p.reg.Warn("a la cartera de servicio solo le queda lo que se guarda para publicar las cuentas: no se entregan recargas")
 		return r, sinComision, true
 	}
 	tx, err := g.c.Cadena.TransferirConFirma(ctx, e.De, e.A, e.Valor, e.Desde, e.Hasta, e.Numero, e.Firma)

@@ -376,7 +376,7 @@ func TestRelevoConCuentasPerdidas(t *testing.T) {
 	c := b.comprobador(b.srv[2].URL)
 	c.Reglas = b.reglasNuevas()
 	x, err := c.Epoca(ctx, 1)
-	if err != nil || !x.Coincide || len(x.Avisos) == 0 || !strings.Contains(strings.Join(x.Avisos, " "), "se perdieron") {
+	if err != nil || !x.Coincide || len(x.Avisos) == 0 || !strings.Contains(strings.Join(x.Avisos, " "), "nadie enseña") {
 		t.Fatalf("%v %+v", err, x)
 	}
 	if _, si := g.Reabierta(1); si {
@@ -471,7 +471,18 @@ func TestRelevoEntero(t *testing.T) {
 	}
 	b.reloj.mas(time.Minute)
 	sobra(1, http.StatusConflict)
+	desdeCero := func(x uint32) {
+		t.Helper()
+		c := b.comprobador(b.srv[0].URL, b.srv[3].URL)
+		c.Reglas = b.reglasNuevas()
+		if r, err := c.Epoca(ctx, x); err != nil || !r.Coincide {
+			t.Fatalf("época %d: %v %+v", x, err, r)
+		}
+	}
+	b.iguales(0)
+	desdeCero(0) // ahora: 30 DIA después de rehacerlas, sus trabajos se vuelven a borrar
 	b.reloj.en(ab.CuentasDesde(e)+1, 0)
+	b.alDia(e)
 	b.hastaPagada(e, 200)
 	r := b.iguales(e)
 	if r.Recibos != 28 || len(r.Pagos) != 4 {
@@ -484,13 +495,7 @@ func TestRelevoEntero(t *testing.T) {
 		t.Fatalf("las cuentas de la época 0 no se han rehecho: %d %s", c, d)
 	}
 	b.iguales(0)
-	for _, x := range []uint32{0, e} {
-		c := b.comprobador(b.srv[0].URL, b.srv[3].URL)
-		c.Reglas = b.reglasNuevas()
-		if r, err := c.Epoca(ctx, x); err != nil || !r.Coincide {
-			t.Fatalf("época %d: %v %+v", x, err, r)
-		}
-	}
+	desdeCero(e)
 	// Y la red sigue: trabajo nuevo con los puestos nuevos.
 	x := b.proxima()
 	if a, _ := g.EpocaEn(b.reloj.ahora().Unix()); a >= x {
@@ -498,7 +503,8 @@ func TestRelevoEntero(t *testing.T) {
 	}
 	b.epoca(x, nodos)
 	b.madurar(x)
-	b.hastaPagada(x, 400)
+	b.alDia(x)
+	b.hastaPagada(x, 200)
 	if r := b.iguales(x); r.Recibos != 28 {
 		t.Fatalf("recibos %d", r.Recibos)
 	}

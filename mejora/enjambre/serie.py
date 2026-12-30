@@ -18,36 +18,20 @@ import os
 import shlex
 import socket
 import subprocess
-import sys
 import time
 from pathlib import Path
 
+from . import turnos
 from .hechos import leer
+from .turnos import correr
 
 RAIZ = Path(__file__).resolve().parents[2]
 
 
-def correr(*orden, **mas) -> None:
-    print("$", shlex.join(map(str, orden)), flush=True)
-    subprocess.run([sys.executable, "-m", *map(str, orden)], check=True, **mas)
-
-
-def carrera(e: Path, a, ajustes: list[str]) -> Path:
-    """Una red de un equipo, de principio a fin. Devuelve la carpeta del añadido cerrado."""
-    if not (e / "mesa.json").exists():
-        correr("enjambre.mesa", "crear", "--carpeta", e, "--config", Path(a.base) / "config.json", "--manifiesto", a.manifiesto, "--banco", a.bolsa, *ajustes)
+def puerto_libre() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
-        puerto = s.getsockname()[1]
-    m = subprocess.Popen([sys.executable, "-m", "enjambre.mesa", "servir", "--carpeta", str(e), "--puerto", str(puerto)])
-    try:
-        correr("enjambre.equipo", "--mesa", f"http://127.0.0.1:{puerto}", "--nombre", "a1", "--base", a.base, "--trabajo", e.with_name(e.name + "-equipo"), *shlex.split(a.equipo))
-    finally:
-        m.terminate()
-        m.wait()
-    correr("enjambre.final", "--carpeta", e, "--base", a.base, "--llama", a.llama)
-    correr("enjambre.hechos", e, stdout=subprocess.DEVNULL)
-    return sorted((e / "copias").glob("paso-*"))[-1]
+        return s.getsockname()[1]
 
 
 def notas(d: Path) -> dict[str, dict]:
@@ -87,7 +71,7 @@ def main() -> None:
     p.add_argument("--salida", type=Path, default=os.environ.get("SALIDA"))
     a = p.parse_args()
     nombre, valores = a.cambia.split("=")
-    por, filas, hechas, t0 = {}, {}, {}, time.monotonic()
+    por, filas, t0 = {}, {}, time.monotonic()
 
     def examinar(d: Path, apartados: Path) -> dict:
         correr("abierto.examen", d, "--preguntas", apartados, "--nombre", "apartados", "--base", a.base, "--manifiesto", a.manifiesto, *shlex.split(a.examen))
@@ -98,14 +82,25 @@ def main() -> None:
     a.salida = Path(a.salida)
     a.salida.mkdir(parents=True, exist_ok=True)
     for v in map(float, valores.split(",")):
-        e = a.salida / f"{nombre}-{v:g}"
-        hechas[v] = carrera(e, a, [*shlex.split(a.ajustes), "--" + nombre.replace("_", "-"), f"{v:g}"])
-        por[v] = examinar(hechas[v], e / "apartados.jsonl")
-        d = leer(e / "diario.jsonl")
-        tercio = max(1, len(d) // 3)
-        filas[f"{v:g}"] = resumen(por[v]) | {"pasos": len(d), "k_media": round(sum(x["k"] for x in d) / len(d), 2), "ejercicios": sum(x["ejercicios"] for x in d),
-                                             "aciertos_practicando": [round(100 * sum(x["aciertos"] for x in z) / len(z), 1) for z in (d[:tercio], d[-tercio:])]}
+        e, x = a.salida / f"{nombre}-{v:g}", {}
+        filas[f"{v:g}"] = x
+        try:  # si algo falla, lo demás se hace igual: el rato de tarjeta ya está gastado
+            turnos.crear(e, a.base, a.manifiesto, a.bolsa, [*shlex.split(a.ajustes), "--" + nombre.replace("_", "-"), f"{v:g}"])
+            turnos.carrera(e, a.base, puerto_libre(), a.salida, "a1", shlex.split(a.equipo))
+            turnos.cerrar(e, a.base, a.llama)
+            d = leer(e / "diario.jsonl")
+            tercio = max(1, len(d) // 3)
+            x |= {"pasos": len(d), "k_media": round(sum(y["k"] for y in d) / len(d), 2), "ejercicios": sum(y["ejercicios"] for y in d),
+                  "aciertos_practicando": [round(100 * sum(y["aciertos"] for y in z) / len(z), 1) for z in (d[:tercio], d[-tercio:])]}
+            guardar()
+            por[v] = examinar(turnos.copia(e), e / "apartados.jsonl")
+            x |= resumen(por[v])
+        except (subprocess.CalledProcessError, RuntimeError, LookupError, ValueError, OSError) as f:
+            x["falla"] = f"{type(f).__name__}: {f}"[:400]
+            print("FALLA", nombre, v, x["falla"], flush=True)
         guardar()
+    if not por:
+        raise SystemExit("ninguna carrera ha llegado al final")
     base = a.salida / "base"
     if not (base / "metodo.json").exists():
         correr("abierto.carrera", "base", "--semilla", 1, "--salida", base, "--base", a.base, "--manifiesto", a.manifiesto)

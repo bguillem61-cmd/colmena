@@ -176,6 +176,12 @@ func OrdenArbitro(az [32]byte, recibo string, puntos int64) float64 {
 	return float64(binary.BigEndian.Uint64(r[:8])) / float64(max(puntos, 1))
 }
 
+// Reparto dice a cuál de los n árbitros de red.json le toca mirar un recibo.
+func Reparto(recibo string, n int) int {
+	r := resumen([]byte("rv1/reparto"), []byte(recibo))
+	return int(binary.BigEndian.Uint64(r[:8]) % uint64(n))
+}
+
 // --- Conversación ---
 
 // SemillaChat mezcla azar público, pregunta y nodo, para que quien responde no pueda elegirla.

@@ -8,6 +8,7 @@ export const SELECTOR = {
   "acunado()": "8b107ac1",
   "totalSupply()": "18160ddd",
   "FIN()": "4eac9d86",
+  "apertura()": "ce184b21",
   "balanceOf(address)": "70a08231",
   "liberable()": "540376c3",
   "EMPRESA()": "b8b79ad5",
@@ -62,12 +63,13 @@ export interface Cuentas {
   creadas: bigint;
   existen: bigint;
   fin: number;
+  apertura: number | null; // desde cuándo se puede enviar entre personas; null si no contesta
   empresa: string | null;
   bloqueadas: bigint | null;
   liberables: bigint | null;
   fondo: bigint | null;
   caja: bigint | null;
-  ultima: number | null; // último periodo pagado; null si aún no hay ninguno
+  ultima: number | null | undefined; // última semana pagada; null si aún no hay ninguna y undefined si no contesta
   punto: string;
 }
 
@@ -84,6 +86,7 @@ export async function leerMoneda(red: Red): Promise<Cuentas> {
     { a: c.moneda, f: "balanceOf(address)", dir: c.fondo },
     { a: c.moneda, f: "balanceOf(address)", dir: c.caja },
     { a: c.liquidador, f: "ultimaFinalizada()" },
+    { a: c.moneda, f: "apertura()" },
   ]);
   const n = (i: number) => r[i]?.[0] ?? null;
   const [tope, creadas, existen] = [n(0), n(1), n(2)];
@@ -91,11 +94,20 @@ export async function leerMoneda(red: Red): Promise<Cuentas> {
   return {
     tope, creadas, existen,
     fin: Number(n(3) ?? BigInt(c.fin)),
+    apertura: n(10) === null ? null : Number(n(10)),
     empresa: n(4) === null ? null : direccion(n(4)!),
     bloqueadas: n(5), liberables: n(6), fondo: n(7), caja: n(8),
-    ultima: r[9]?.[0] ? Number(r[9][1] ?? 0n) : null,
+    ultima: ultimaDe(r[9]),
     punto,
   };
+}
+
+const ultimaDe = (r: bigint[] | null | undefined) => (r ? (r[0] ? Number(r[1] ?? 0n) : null) : undefined);
+
+/** Solo lo que hace falta para saber en qué estado está la moneda y cuándo es el próximo pago. */
+export async function leerApertura(red: Red): Promise<Pick<Cuentas, "apertura" | "ultima">> {
+  const { r } = await llamar(red, [{ a: red.contratos.moneda, f: "apertura()" }, { a: red.contratos.liquidador, f: "ultimaFinalizada()" }]);
+  return { apertura: r[0] ? Number(r[0][0]) : null, ultima: ultimaDe(r[1]) };
 }
 
 export async function saldos(red: Red, dirs: string[]): Promise<Map<string, bigint>> {

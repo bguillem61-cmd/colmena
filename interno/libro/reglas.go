@@ -48,6 +48,7 @@ type Reglas struct {
 	Campana    tipos.Campana
 	Manifiesto tipos.Manifiesto
 	Liquidador common.Address
+	fondo      common.Address // contrato que recibe el informe mínimo de una época en la que no cobra nadie
 
 	redTexto string                           // dirección del Liquidador en minúsculas: campo "red" de todos los mensajes
 	banco    []string                         // id de cada ejercicio, en el orden del fichero
@@ -75,6 +76,9 @@ func NuevasReglas(red perfil.Red, c tipos.Campana, man tipos.Manifiesto, banco [
 		return nil, err
 	}
 	r.redTexto = sobre.Dir(r.Liquidador)
+	if r.fondo, err = direccion(red.Contratos.Fondo, "contrato Fondo"); err != nil {
+		return nil, err
+	}
 	if red.Perfil.Dia <= 0 || red.Perfil.RondasTurno == 0 {
 		return nil, errors.New("el perfil de la red está incompleto")
 	}
@@ -196,6 +200,9 @@ func (r *Reglas) LimiteVale(t uint64) int64       { return r.InicioTurno(t+1+Tur
 func (r *Reglas) TextoRed() string                { return r.redTexto }
 func (r *Reglas) EsEmpresa(c common.Address) bool { return r.empresa[c] }
 func (r *Reglas) EsArbitro(a common.Address) bool { return r.arbitros[a] }
+
+// MinCuentas son las cuentas con trabajo comprobado que hacen falta para que una época pague.
+func (r *Reglas) MinCuentas() int { return max(r.Red.Perfil.MinNodosPago, 1) }
 
 // Sillas es la historia de los puestos con la que se juzgan ahora los acuses.
 func (r *Reglas) Sillas() *Sillas { return r.sillas.Load() }

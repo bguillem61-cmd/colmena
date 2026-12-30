@@ -5,10 +5,15 @@
  },
  "ordenes": [],
  "llaves": {
-  "publicas": {},
-  "solo_hasta": 0
+  "publicas": {
+   "K1": "a42d14a7e04ac57f6b025ce6e51a0525f365e27f96a4b9fe84d46cc9f513da6d",
+   "K2": "4ef295025437fce139e391114fb4f425e464027e9a04ca9a8211ed2df945ec6c",
+   "K3": "ee7a052dd76b4503498dc45fdbfe440b5582d25940aa17efc2cb55e18efbd73b"
+  },
+  "solo_hasta": 1798881693
  },
  "codigo_copia": "",
+ "tope_mes": 56,
  "servidores": {
   "a": {
    "empresa": "vultr",
@@ -27,7 +32,7 @@
   "b": {
    "empresa": "linode",
    "region": "se-sto",
-   "plan": "g6-standard-1",
+   "plan": "g6-nanode-1",
    "imagen": "linode/ubuntu24.04",
    "puestos": [
     1,
@@ -39,7 +44,7 @@
   "c": {
    "empresa": "digitalocean",
    "region": "ams3",
-   "plan": "s-1vcpu-2gb",
+   "plan": "s-1vcpu-1gb",
    "imagen": "ubuntu-24-04-x64",
    "puestos": [
     2,
@@ -53,14 +58,22 @@
  "contacto": "",
  "dominio": "",
  "cuentas_admitidas": [],
+ "dia_prueba_cerrada": 60,
+ "arbitros_de_fuera": [],
  "manifiesto": "spec/manifiestos/qwen3.5-4b.json",
  "campanas": {
   "ensayo-cerrado": "despliegue/campanas/ensayo-cerrado.json",
-  "ensayo-publico": "despliegue/campanas/ensayo-publico.json"
+  "ensayo-publico": "despliegue/campanas/ensayo-publico.json",
+  "definitivo": "despliegue/campanas/definitiva.json"
  },
  "bancos": {
   "ensayo-cerrado": "despliegue/campanas/banco-ensayo-cerrado.jsonl",
-  "ensayo-publico": "mejora/datos/es-1/banco.jsonl"
+  "ensayo-publico": "mejora/datos/es-1/banco.jsonl",
+  "definitivo": "despliegue/campanas/banco-definitivo.jsonl"
  },
- "cuenta_empresa": "0x42b6908cb30a7e88e70738ee2eb46fc4c134bc48"
+ "cuenta_empresa": "0x42b6908cb30a7e88e70738ee2eb46fc4c134bc48",
+ "moneda": {
+  "nombre": "",
+  "simbolo": ""
+ }
 }

@@ -144,6 +144,7 @@ type Puerta struct {
 	probados *memoria[time.Time]
 	vistos   *memoria[struct{}] // sondeos ya usados
 	repasos  *memoria[*repasosVistos]
+	colas    colasVistas
 	sinPagar *memoria[struct{}] // preguntas a las que se acaba de negar el pago
 	pagos    *pagos
 	recargas *recargas // nil = esta puerta no entrega recargas
@@ -237,6 +238,10 @@ func (p *Puerta) Rutas() http.Handler {
 	m.HandleFunc("POST /v1/objetos", p.postObjetos)
 	m.HandleFunc("POST /v1/finales", p.postFinales)
 	m.HandleFunc("GET /v1/repasos/{turno}/{nodo}", p.getRepasos)
+	m.HandleFunc("GET /v1/colas", p.getColas)
+	m.HandleFunc("GET /v1/epocas/{e}/cola", p.getCola)
+	m.HandleFunc("POST /v1/epocas/{e}/cola", p.postCola)
+	m.HandleFunc("GET /v1/arbitrajes/{e}/{nodo}", p.getArbitrajes)
 	m.HandleFunc("POST /v1/sondeo", p.postSondeo)
 	m.HandleFunc("POST /v1/preguntas", p.postPreguntas)
 	m.HandleFunc("GET /v1/preguntas/{id}/flujo", p.getFlujo)

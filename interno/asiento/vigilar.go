@@ -1,7 +1,6 @@
 package asiento
 
 import (
-	"bytes"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -35,7 +34,8 @@ type veredicto struct {
 // que ahora no se puede saber: nadie veta por no poder leer algo.
 func (a *Asiento) juzgar(ctx context.Context, p cadena.Pendiente) (bien bool, motivo string, err error) {
 	inf := p.Informe
-	// 0. Nadie puede saltarse una época anterior que todavía tiene algo que pagar.
+	// 0. Nadie puede saltarse una época anterior sin pagar, salvo que lleve más de 60 DIA pudiéndose cerrar: a eso se llega
+	// si los demás han insistido en ella y la dan por perdida.
 	c, fin := context.WithTimeout(ctx, a.t.Peticion)
 	f := foto{pend: p}
 	f.proxima, err = a.c.Cadena.ProximaEpoca(c)
@@ -46,11 +46,11 @@ func (a *Asiento) juzgar(ctx context.Context, p cadena.Pendiente) (bien bool, mo
 	if err != nil {
 		return false, "", err
 	}
-	if inf.Epoca > f.proxima {
+	if inf.Epoca > f.proxima && f.ahora <= a.r.CuentasDesde(inf.Epoca-1)+a.t.Saltar*a.c.Red.Perfil.Dia {
 		if d, hay, err := a.siguiente(ctx, f); err != nil {
 			return false, "", err
 		} else if hay && d < inf.Epoca {
-			return false, fmt.Sprintf("se salta la época %d, que todavía tiene pagos pendientes", d), nil
+			return false, fmt.Sprintf("se salta la época %d, que todavía no está cerrada", d), nil
 		}
 	}
 	// 1. Son las cuentas que ya rehíce para firmar o proponer.
@@ -111,9 +111,6 @@ func (a *Asiento) juzgar(ctx context.Context, p cadena.Pendiente) (bien bool, mo
 	}
 	if contestan+1 < tipos.Veto {
 		return false, "", fmt.Errorf("el informe no coincide con mis cuentas, pero solo contestan %d puestos y puede que me falten datos", contestan+1)
-	}
-	if !k.HayInforme() {
-		return false, fmt.Sprintf("para mí la época %d no tiene informe: %s", inf.Epoca, k.Motivo), nil
 	}
 	return false, fmt.Sprintf("el informe dice u=%s y raíz %x; rehaciendo las cuentas sale u=%s y raíz %x", inf.U, inf.Raiz[:6], k.Unidades, k.Raiz[:6]), nil
 }
@@ -209,58 +206,84 @@ func (a *Asiento) resumenVeto(ctx context.Context, id [32]byte) ([32]byte, error
 	return r, nil
 }
 
+// vetar reúne tres vetos y los manda. Si el contrato no los quiere porque un puesto acaba de cambiar de manos, los reúne otra
+// vez enseguida, con los titulares de ese momento.
 func (a *Asiento) vetar(ctx context.Context, p cadena.Pendiente) error {
 	r, err := a.resumenVeto(ctx, p.ID)
 	if err != nil {
 		return err
 	}
+	for quedan := 4; ; quedan-- {
+		firmas, err := a.reunirVetos(ctx, p.ID, r)
+		if err != nil {
+			return err
+		}
+		c, fin := context.WithTimeout(ctx, max(a.t.Peticion, 90*time.Second))
+		tx, err := a.c.Cadena.Vetar(c, firmas)
+		fin()
+		if z, si := cadena.EsRechazo(err); si && z.Nombre == "FirmaInvalida" && quedan > 0 {
+			a.reg.Warn("un puesto ha cambiado de manos mientras se vetaba: reúno las firmas otra vez", "epoca", p.Informe.Epoca)
+			continue
+		}
+		if err != nil && !errors.Is(err, cadena.ErrNadaPendiente) { // si no hay nada pendiente, otro lo ha vetado antes
+			return fmt.Errorf("no se ha podido enviar el veto: %w", err)
+		}
+		a.reg.Warn("informe falso frenado", "epoca", p.Informe.Epoca, "tx", tx)
+		a.resuelto("informe_falso")
+		return nil
+	}
+}
+
+// reunirVetos vuelve en cuanto hay tres: no espera a quien tarde en contestar.
+func (a *Asiento) reunirVetos(ctx context.Context, id, resumen [32]byte) (firmas [9][]byte, err error) {
 	titulares, err := a.titulares(ctx)
 	if err != nil {
-		return err
+		return firmas, err
 	}
 	if err := a.puedeFirmar(0); err != nil {
-		return err
+		return firmas, err
 	}
-	var firmas [9][]byte
-	if firmas[a.yo], err = cadena.FirmarResumen(a.c.Clave, r); err != nil {
-		return err
+	if firmas[a.yo], err = cadena.FirmarResumen(a.c.Clave, resumen); err != nil {
+		return firmas, err
 	}
-	var otras [tipos.NumPuestos][]byte
-	errs := a.aTodos(ctx, a.t.Firmar, func(ctx context.Context, i int) error {
+	var mu sync.Mutex
+	c, basta := context.WithCancel(ctx)
+	defer basta()
+	errs := a.aTodos(c, a.t.Firmar, func(ctx context.Context, i int) error {
 		var x cuerpoFirma
-		if err := a.pedir(ctx, i, http.MethodPost, "/v1/vetos", cuerpoVeto{hex.EncodeToString(p.ID[:])}, &x, 64<<10); err != nil {
+		if err := a.pedir(ctx, i, http.MethodPost, "/v1/vetos", cuerpoVeto{hex.EncodeToString(id[:])}, &x, 64<<10); err != nil {
+			if c.Err() != nil {
+				return nil // ya había bastantes
+			}
 			return err
 		}
 		f, err := deHex(x.Firma)
 		if err != nil {
 			return err
 		}
-		if q, err := cadena.QuienFirmo(r, f); err != nil || q != titulares[i] {
+		if q, err := cadena.QuienFirmo(resumen, f); err != nil || q != titulares[i] {
 			return errors.New("el veto no lo firma quien ocupa ese puesto")
 		}
-		otras[i] = f
+		mu.Lock()
+		defer mu.Unlock()
+		if cuantas(firmas) < tipos.Veto {
+			firmas[i] = f
+		}
+		if cuantas(firmas) == tipos.Veto {
+			basta()
+		}
 		return nil
 	})
-	var porque []string
-	for i, e := range errs {
-		if e != nil {
-			porque = append(porque, fmt.Sprintf("puesto %d: %v", i+1, e))
-		} else if i != a.yo {
-			firmas[i] = otras[i]
-		}
-	}
 	if n := cuantas(firmas); n < tipos.Veto {
-		return fmt.Errorf("solo hay %d vetos y hacen falta %d: %s", n, tipos.Veto, unir(porque))
+		var porque []string
+		for i, e := range errs {
+			if e != nil {
+				porque = append(porque, fmt.Sprintf("puesto %d: %v", i+1, e))
+			}
+		}
+		return firmas, fmt.Errorf("solo hay %d vetos y hacen falta %d: %s", n, tipos.Veto, unir(porque))
 	}
-	c, fin := context.WithTimeout(ctx, max(a.t.Peticion, 90*time.Second))
-	defer fin()
-	tx, err := a.c.Cadena.Vetar(c, firmas)
-	if err != nil {
-		return fmt.Errorf("no se ha podido enviar el veto: %w", err)
-	}
-	a.reg.Warn("informe falso frenado", "epoca", p.Informe.Epoca, "vetos", cuantas(firmas), "tx", tx)
-	a.resuelto("informe_falso")
-	return nil
+	return firmas, nil
 }
 
 // FirmarVeto firma un veto solo si este puesto ha rehecho las cuentas y no coinciden.
@@ -314,6 +337,9 @@ func (a *Asiento) apuntarTexto(e uint32, datos []byte, estado string) error {
 			s.Ms = a.ahora().UnixMilli()
 		}
 		s.Estado, s.Puntos, s.Datos, s.U, s.Cuentas, s.Motivo = estado, r.Puntos, hex.EncodeToString(datos), r.Unidades.String(), len(r.Pagos), ""
+		if s.Minimo = r.Minimo(); s.Minimo {
+			s.Cuentas, s.Motivo = 0, "no llegó a haber bastantes cuentas con trabajo comprobado"
+		}
 		if s.Tareas == 0 {
 			s.Tareas = r.Recibos
 		}
@@ -385,18 +411,14 @@ func (a *Asiento) apuntarPagada(ctx context.Context, e uint32) error {
 		if s.Estado == eSinInforme || s.Estado == eSaltada {
 			return nil
 		}
-		u, err := a.puntosDe(ctx, int64(e))
-		if err != nil {
-			return err
-		}
 		return a.alm.cambiarEpoca(e, func(s *estadoEpoca) {
-			s.Estado, s.Puntos, s.Ms, s.Motivo = eSaltada, u, a.ahora().UnixMilli(), "la cadena siguió sin informe de esta época"
+			s.Estado, s.Ms, s.Motivo = eSaltada, a.ahora().UnixMilli(), "la cadena siguió sin informe de esta época"
 		})
 	}
-	datos, err := a.textoConRaiz(ctx, e, raiz)
+	datos, contestan, err := a.textoConRaiz(ctx, e, raiz)
 	if err != nil { // nadie las enseña: quizá se puedan rehacer con los trabajos, que también tienen sus autores
 		var e2 error
-		ultima, contestan := a.perdidasPara(e, a.ahora().Unix()), 0
+		ultima := errors.Is(err, errNoAparecen) && a.yaNoAparecen(e)
 		if ultima { // antes de darlas por perdidas se compara todo con los demás: con lo mismo sale lo mismo
 			contestan = a.copiarEpoca(ctx, e)
 		}
@@ -404,9 +426,9 @@ func (a *Asiento) apuntarPagada(ctx context.Context, e uint32) error {
 			if !ultima || contestan+1 < tipos.Quorum {
 				return fmt.Errorf("no encuentro las cuentas de la época %d, que está pagada: %w; tampoco salen de los trabajos que tengo: %w", e, err, e2)
 			}
-			a.reg.Warn("las cuentas de una época pagada se perdieron con los puestos anteriores; sigo sin ellas", "epoca", e, "motivo", e2)
+			a.reg.Warn("las cuentas de una época pagada no las conserva nadie; sigo sin ellas", "epoca", e, "motivo", e2)
 			return a.alm.cambiarEpoca(e, func(s *estadoEpoca) {
-				s.Estado, s.Puntos, s.Cobrada, s.Ms, s.Motivo = ePagada, 0, true, a.ahora().UnixMilli(), "sus cuentas se perdieron cuando la red cambió de manos"
+				s.Estado, s.Puntos, s.Cobrada, s.Ms, s.Motivo = ePagada, 0, true, a.ahora().UnixMilli(), "sus cuentas no las conserva nadie"
 			})
 		}
 	}
@@ -427,7 +449,7 @@ func (a *Asiento) buscarPerdida(ctx context.Context, e uint32) error {
 	if err != nil {
 		return err
 	}
-	datos, err := a.textoConRaiz(ctx, e, raiz)
+	datos, _, err := a.textoConRaiz(ctx, e, raiz)
 	if err != nil {
 		return nil // siguen sin aparecer
 	}
@@ -436,32 +458,28 @@ func (a *Asiento) buscarPerdida(ctx context.Context, e uint32) error {
 }
 
 // guardarPagada apunta todo lo que dicen las cuentas con las que se pagó una época.
-func (a *Asiento) guardarPagada(ctx context.Context, e uint32, datos []byte) error {
-	if err := a.guardarUsos(ctx, e, datos); err != nil {
-		return err
-	}
+func (a *Asiento) guardarPagada(_ context.Context, e uint32, datos []byte) error {
 	r, err := a.resumenPagado(e, hex.EncodeToString(datos))
 	if err != nil {
 		return err
 	}
-	if err := a.alm.ponerPagos(e, r.Pagos); err != nil {
+	if err := errors.Join(a.alm.ponerUsos(e, r.Usados), a.alm.ponerPagos(e, r.Pagos)); err != nil {
 		return err
 	}
 	return a.apuntarTexto(e, datos, ePagada)
 }
 
-// textoConRaiz busca el resumen cuyo árbol es el que está en la cadena: primero aquí, luego en los demás. Con la misma
-// raíz puede haber otros que mienten con los puntos: si ya se sabe cuál es el bueno, no vale ninguno más.
-func (a *Asiento) textoConRaiz(ctx context.Context, e uint32, raiz [32]byte) ([]byte, error) {
-	dicho, sabido := a.alm.dicho(e, raiz)
+// textoConRaiz busca las cuentas cuya raíz es la que está en la cadena: primero aquí y luego en los demás. Pueden venir
+// enteras o solo su cola. Dice también cuántos puestos han contestado.
+func (a *Asiento) textoConRaiz(ctx context.Context, e uint32, raiz [32]byte) (datos []byte, contestan int, err error) {
 	for _, d := range a.alm.datosDe(e) {
-		if t, hay := a.alm.texto(e, d); hay && !(sabido && !bytes.Equal(d, dicho[:])) {
+		if t, hay := a.alm.texto(e, d); hay {
 			if r, err := libro.LeerResumen(t); err == nil && r.Raiz() == raiz {
-				return d, nil
+				return d, 0, nil
 			}
 		}
 	}
-	err := errors.New("ningún puesto las enseña")
+	err = errNoAparecen
 	for _, i := range ordenDesde((a.yo + 1) % tipos.NumPuestos) {
 		if i == a.yo {
 			continue
@@ -470,48 +488,21 @@ func (a *Asiento) textoConRaiz(ctx context.Context, e uint32, raiz [32]byte) ([]
 		c, fin := context.WithTimeout(ctx, a.t.Peticion)
 		e2 := a.pedir(c, i, http.MethodGet, fmt.Sprintf("/v1/epocas/%d/resumen", e), nil, &t, maxLista)
 		fin()
+		var z *Rechazo
+		if e2 == nil || errors.As(e2, &z) && z.Estado == http.StatusNotFound {
+			contestan++
+		}
 		if e2 != nil {
-			err = e2
 			continue
 		}
 		r, e2 := libro.LeerResumen(t)
-		if e2 != nil || r.Epoca != e || r.Red != a.r.TextoRed() || r.Raiz() != raiz || sabido && r.Datos != dicho {
-			err = fmt.Errorf("el puesto %d enseña otras cuentas", i+1)
+		if e2 != nil || r.Epoca != e || r.Red != a.r.TextoRed() || r.Raiz() != raiz {
+			a.reg.Warn("un puesto enseña unas cuentas que no son las de la cadena", "de", i+1, "epoca", e)
 			continue
 		}
-		return r.Datos[:], a.alm.ponerTexto(e, r.Datos, t)
+		return r.Datos[:], contestan, a.alm.ponerTexto(e, r.Datos, t)
 	}
-	return nil, err
-}
-
-// guardarUsos apunta lo que cada cuenta gastó en una época pagada. Solo hace falta si hubo vales.
-func (a *Asiento) guardarUsos(ctx context.Context, e uint32, datos []byte) error {
-	t, _ := a.alm.texto(e, datos)
-	r, err := libro.LeerResumen(t)
-	if err != nil || r.Uso.Sign() == 0 {
-		return err
-	}
-	if g, hay := a.alm.gastos(e, datos); hay {
-		return a.alm.ponerUsos(e, g) // los mismos que salieron al revisar estas cuentas
-	}
-	l, _, err := a.misCerrados(e)
-	if err != nil {
-		return err
-	}
-	// Lo recargado que se usó en aquellas cuentas está escrito en ellas.
-	var g []tipos.Cargado
-	for _, u := range r.Usados {
-		g = append(g, tipos.Cargado{Cuenta: texto(u.Cuenta), Cargado: u.Cargado.String()})
-	}
-	_, credito, err := a.creditos(e, g)
-	if err != nil {
-		return err
-	}
-	uso, gastos := a.r.Gastos(e, l, credito)
-	if uso.Cmp(r.Uso) != 0 {
-		a.problema("usos", fmt.Sprintf("en la época %d me sale un gasto de %s y se publicó %s", e, uso, r.Uso), nil)
-	}
-	return a.alm.ponerUsos(e, gastos)
+	return nil, contestan, err
 }
 
 // cobrar entrega lo suyo a las cuentas de las épocas pagadas. Basta con que lo haga un puesto. La comisión la paga

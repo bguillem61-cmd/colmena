@@ -1,7 +1,7 @@
 {
   "v": 1,
   "revisado": "2026-12-29",
-  "nota": "Escrito a mano. Solo hechos comprobados y con fecha. simulacros e incidencias: {fecha, texto:{es,en}, resultado:{es,en}}. Si algo no se ha hecho, no se pone. «si» dice qué dato hace falta para afirmar algo: «red» (hay una red abierta), «puestos» (los servidores dicen que los 9 son nuestros) o «claves» (hay 3 claves de firma; lo pone construir.mjs en «datos»). Sin ese dato se enseña «no» o «todavía no hay ninguna red abierta». sin_empresa: qué seguiría y qué se pararía si faltáramos, y cómo lo sabemos.",
+  "nota": "Escrito a mano. Solo hechos comprobados y con fecha. simulacros e incidencias: {fecha, texto:{es,en}, resultado:{es,en}}. Si algo no se ha hecho, no se pone. «si» dice qué dato hace falta para afirmar algo: «red» (hay una red abierta), «definitiva» (y no es una prueba), «puestos» (los servidores dicen que los 9 son nuestros), «cerrada» (el contrato dice que la moneda aún no se puede enviar y nadie ha anunciado cuándo), «sin_pagos» (dice que aún no se ha pagado ninguna semana) o «claves» (hay 3 claves de firma; lo pone construir.mjs en «datos»). Si ese dato dice que no, se enseña «no»; si no se sabe, «sin datos» o «todavía no hay ninguna red abierta». sin_empresa: qué seguiría y qué se pararía si faltáramos, y cómo lo sabemos.",
   "clases": [
     {
       "clase": "real",
@@ -20,23 +20,28 @@
           "es": "Cualquiera puede repetir las cuentas y el trabajo de otro ordenador.",
           "en": "Anyone can repeat the accounts and another computer's work.",
           "si": "red"
+        },
+        {
+          "es": "La moneda es la definitiva. No caduca y nadie puede cambiar sus reglas.",
+          "en": "The coin is the final one. It does not expire and nobody can change its rules.",
+          "si": "definitiva"
         }
       ]
     },
     {
-      "clase": "ensayo",
+      "clase": "pruebas",
       "puntos": [
-        {
-          "es": "La moneda: no vale dinero, no se puede enviar y dejará de funcionar.",
-          "en": "The coin: it is worth no money, it cannot be sent and it will stop working."
-        },
         {
           "es": "El programa: es la primera versión, sin firma y sin revisar por nadie de fuera.",
           "en": "The program: it is the first version, unsigned and not reviewed by anyone outside."
         },
         {
-          "es": "La revisión del trabajo: aún medimos sus márgenes. Un trabajo dudoso no se paga, pero no quita monedas de otros periodos.",
-          "en": "The checking of work: we are still measuring its margins. Doubtful work is not paid, but it takes no coins from other periods."
+          "es": "Los contratos de la moneda: nadie de fuera los ha revisado. Si tienen un fallo, no se puede deshacer.",
+          "en": "The coin's contracts: nobody from outside has reviewed them. If they have a fault, it cannot be undone."
+        },
+        {
+          "es": "La revisión del trabajo: aún medimos sus márgenes. Un trabajo dudoso no se paga, pero no quita monedas de otras semanas.",
+          "en": "The checking of work: we are still measuring its margins. Doubtful work is not paid, but it takes no coins from other weeks."
         }
       ]
     },
@@ -85,12 +90,62 @@
     },
     {
       "parte": {
+        "es": "La copia de las llaves de esos puestos",
+        "en": "The copy of the keys to those seats"
+      },
+      "hoy": {
+        "es": "Existe una, cifrada, por si se pierden servidores. La guarda una persona de la empresa y solo la abren sus 12 palabras.",
+        "en": "There is one, encrypted, in case servers are lost. A person at the company keeps it, and only their 12 words open it."
+      },
+      "si": "definitiva",
+      "fin": {
+        "es": "los puestos los ocupe otra gente. De las llaves de otras personas no hay copia.",
+        "en": "other people take the seats. There is no copy of other people's keys."
+      }
+    },
+    {
+      "parte": {
+        "es": "El árbitro, que decide los trabajos dudosos",
+        "en": "The referee, who decides on doubtful work"
+      },
+      "hoy": {
+        "es": "Es un ordenador nuestro. Repite una parte del trabajo y lo que alguien pone en duda. Lo que da por falso no se paga.",
+        "en": "It is one of our computers. It repeats part of the work and whatever someone questions. What it finds false is not paid."
+      },
+      "si": "red",
+      "fin": null,
+      "sin_fin": {
+        "es": "Que lo haga también otra gente está sin programar.",
+        "en": "Letting other people do it too has not been programmed yet."
+      }
+    },
+    {
+      "parte": {
+        "es": "Desde cuándo se puede enviar la moneda",
+        "en": "From when the coin can be sent"
+      },
+      "hoy": {
+        "es": "La empresa puede adelantar la fecha una sola vez, avisando 7 días antes. No puede retrasarla ni volver a cerrar la moneda.",
+        "en": "The company can bring the date forward only once, with 7 days of notice. It cannot delay it or close the coin again."
+      },
+      "si": "cerrada",
+      "no": {
+        "es": "Nadie. La fecha ya no se puede cambiar y la moneda no se puede volver a cerrar.",
+        "en": "Nobody. The date can no longer change and the coin cannot be closed again."
+      },
+      "fin": {
+        "es": "se abra la moneda. Si la empresa no hace nada, se abre sola un año después de empezar.",
+        "en": "the coin opens. If the company does nothing, it opens on its own one year after the start."
+      }
+    },
+    {
+      "parte": {
         "es": "El fondo común",
         "en": "The common fund"
       },
       "hoy": {
-        "es": "Lo deciden los mismos 9 puestos. Cada uso se anuncia antes. En este ensayo no puede pagar nada: la moneda no se puede enviar.",
-        "en": "The same 9 seats decide. Each use is announced first. In this trial it cannot pay anything: the coin cannot be sent."
+        "es": "Lo deciden los mismos 9 puestos. Cada uso se anuncia 7 días antes. Mientras la moneda esté cerrada, no puede pagar a nadie.",
+        "en": "The same 9 seats decide. Each use is announced 7 days before. While the coin is closed, it cannot pay anyone."
       },
       "si": "red",
       "fin": {
@@ -194,9 +249,19 @@
       {
         "es": "La IA de cada ordenador. Quien tenga el programa puede seguir usándola.",
         "en": "The AI on each computer. Anyone who has the program can go on using it."
+      },
+      {
+        "es": "La fecha de la moneda. Se abre sola, aunque no quede nadie de la empresa.",
+        "en": "The coin's date. It opens on its own, even if nobody from the company is left.",
+        "si": "cerrada"
       }
     ],
     "para": [
+      {
+        "es": "Los pagos, si faltáramos antes del primero. Hasta entonces nadie más puede ocupar los puestos.",
+        "en": "Payments, if we were gone before the first one. Until then nobody else can take the seats.",
+        "si": "sin_pagos"
+      },
       {
         "es": "Repasar los casos dudosos. Hoy nadie más lo hace.",
         "en": "Checking the doubtful cases. Today nobody else does it."

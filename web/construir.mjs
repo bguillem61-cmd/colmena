@@ -14,7 +14,10 @@ import { faltas, fijar } from "./fijar-red.mjs";
 const raiz = fileURLToPath(new URL(".", import.meta.url));
 const destino = join(raiz, "dist");
 const dist = join(raiz, `.dist-${process.pid}`); // se hace aparte y se cambia de golpe al final
-const nombres = JSON.parse(readFileSync(join(raiz, "../spec/nombres.json"), "utf8"));
+const lee = (ruta) => JSON.parse(readFileSync(join(raiz, ruta), "utf8"));
+const nombres = lee("../spec/nombres.json");
+// El modelo de siempre es el que se despliega. De él salen los tamaños que dice la página cuando todavía no hay red.
+const { nombre, creador, origen, licencia, bytes, memoria } = lee(`../${lee("../despliegue/servidores.json").manifiesto}`).modelo;
 const { es } = await import("./src/textos/es.ts");
 
 const [publicar, rutaRed = join(raiz, "../cmd/red/red.json")] = process.argv.slice(2);
@@ -57,7 +60,7 @@ const r = await build({
   charset: "utf8",
   legalComments: "none",
   target: ["chrome90", "edge90", "firefox90", "safari15"],
-  define: { NOMBRE: JSON.stringify(nombres.red) },
+  define: { NOMBRE: JSON.stringify(nombres.red), MODELO: JSON.stringify({ modelo: { nombre, creador, origen, licencia, bytes, memoria } }) },
   entryNames: "[name]",
   outdir: dist,
   metafile: true,
@@ -70,8 +73,8 @@ cpSync(join(raiz, "publico"), dist, { recursive: true });
 cpSync(join(raiz, "descargas.json"), join(dist, "descargas.json"));
 // Cuántas claves firman las versiones nuevas sale del fichero con el que se construye el programa: si está
 // vacío, la página dice «todavía no». Nada que no exista se afirma a mano.
-const versiones = JSON.parse(readFileSync(join(raiz, "../herramientas/versiones.json"), "utf8"));
-const hechos = JSON.parse(readFileSync(join(raiz, "publico/hechos.json"), "utf8"));
+const versiones = lee("../herramientas/versiones.json");
+const hechos = lee("publico/hechos.json");
 hechos.datos = { claves_version: versiones.fuentes.length ? versiones.claves.length : 0 };
 writeFileSync(join(dist, "hechos.json"), `${JSON.stringify(hechos, null, 2)}\n`);
 const salida = {};

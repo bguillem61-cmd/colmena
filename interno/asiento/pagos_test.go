@@ -253,7 +253,7 @@ func TestRecargarDuranteLaVentana(t *testing.T) {
 				t.Fatal(len(f.Acuses))
 			}
 			b.epoca(e, nodos)
-			b.pasos(2, time.Second)
+			b.alDia(e)
 			b.madurar(e)
 			uno, otros := []int{0, 3, 6}, []int{1, 2, 4, 5, 7, 8}
 			poner := func(l []int, apagado bool) {
@@ -313,7 +313,7 @@ func TestFirmarSinHaberApuntadoLoGastado(t *testing.T) {
 		enParalelo(ctx, 9, 9, func(i int) error { b.post(i, "/v1/finales", f, nil); return nil })
 		b.epoca(e, nodos)
 	}
-	b.pasos(3, time.Second)
+	b.alDia(es[0])
 	b.madurar(es[1])
 	// El puesto 5 contesta, pero no da ninguna vuelta por su cuenta: nunca llega a mirar qué se ha pagado.
 	for i := 0; ; i++ {
@@ -375,7 +375,7 @@ func TestProponenteMiente(t *testing.T) {
 	}
 	b.apagado[victima].Store(false)
 	b.epoca(e, nodos)
-	b.pasos(3, 2*time.Second)
+	b.alDia(e)
 	b.madurar(e)
 	b.pasos(1, 0)
 	k := b.as[victima].intento(e, b.reloj.ahora().Unix())

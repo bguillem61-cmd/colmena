@@ -71,6 +71,26 @@ func (p *Perezosa) Puertas(ctx context.Context, max int) ([]cadena.AnuncioPuerta
 	return puertasDe(ctx, c, max)
 }
 
+// ProximaEpoca y Raiz: con ellas cualquiera comprueba las cuentas de una época pagada.
+func (p *Perezosa) ProximaEpoca(ctx context.Context) (uint32, error) {
+	c, err := p.abrir(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return c.ProximaEpoca(ctx)
+}
+
+func (p *Perezosa) Raiz(ctx context.Context, e uint32) ([32]byte, error) {
+	c, err := p.abrir(ctx)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	return c.Raiz(ctx, e)
+}
+
+// Cadena de la que se lee; nil si red.json no trae ningún punto de acceso.
+func (s *Seguidor) Cadena() Lector { return s.c.Cadena }
+
 // conPuertas lo cumple la cadena de verdad; la de memoria no tiene Registro.
 type conPuertas interface {
 	Puertas(ctx context.Context, max int) ([]cadena.AnuncioPuerta, error)

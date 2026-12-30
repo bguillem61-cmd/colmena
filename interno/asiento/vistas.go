@@ -24,6 +24,7 @@ type viva struct {
 	puntos   map[common.Address]int64
 	estimado map[common.Address]*big.Int
 	tareas   int
+	mirado   *int
 	total    int64
 	cuentas  int
 }
@@ -98,7 +99,7 @@ func (a *Asiento) rehacerViva(ctx context.Context, e uint32) error {
 	if err != nil {
 		return err
 	}
-	v = &viva{huella: h, puntos: map[common.Address]int64{}, estimado: map[common.Address]*big.Int{}, total: k.Puntos, cuentas: k.Nodos}
+	v = &viva{huella: h, puntos: map[common.Address]int64{}, estimado: map[common.Address]*big.Int{}, total: k.Puntos, cuentas: k.Nodos, mirado: k.Comprobado}
 	for _, f := range k.Filas {
 		if f.Puntos > 0 {
 			v.puntos[f.Cuenta] += f.Puntos
@@ -324,6 +325,8 @@ type EpocaVista struct {
 	Ms      int64  `json:"ms"`
 	Motivo  string `json:"motivo,omitempty"`
 	Datos   string `json:"datos,omitempty"`
+	// Comprobado: de cada 100 puntos que se podían cobrar, cuántos son de trabajos que alguien repitió. Falta si no se sabe.
+	Comprobado *int `json:"comprobado,omitempty"`
 }
 
 // Epocas da las últimas veinte, de la más nueva a la más vieja. Tiene la forma de puerta.Config.Epocas.
@@ -340,21 +343,21 @@ func (a *Asiento) Epocas(context.Context) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		v := EpocaVista{Epoca: uint32(e), U: s.U, Cuentas: s.Cuentas, Tareas: s.Tareas, Ms: s.Ms, Motivo: s.Motivo, Datos: s.Datos}
-		switch s.Estado {
-		case ePagada:
-			v.Estado = "pagada"
-		case ePublicada:
-			v.Estado = "ventana"
-		case eSinInforme, eSaltada:
+		v := EpocaVista{Epoca: uint32(e), U: s.U, Cuentas: s.Cuentas, Tareas: s.Tareas, Ms: s.Ms, Motivo: s.Motivo, Datos: s.Datos, Comprobado: s.Comprobado}
+		switch {
+		case s.Minimo || s.Estado == eSinInforme || s.Estado == eSaltada: // no cobra nadie
 			v.Estado, v.U = "sin_informe", ""
+		case s.Estado == ePagada:
+			v.Estado = "pagada"
+		case s.Estado == ePublicada:
+			v.Estado = "ventana"
 		default:
 			v.Estado, v.Ms = "espera", a.r.InicioEpoca(uint32(e))*1000
 			if e == int64(actual) {
 				v.Estado = "abierta"
 			}
 			if x := a.vivas.m[uint32(e)]; x != nil {
-				v.Cuentas, v.Tareas = x.cuentas, x.tareas
+				v.Cuentas, v.Tareas, v.Comprobado = x.cuentas, x.tareas, x.mirado
 			}
 		}
 		l = append(l, v)

@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -202,15 +201,21 @@ func Leer(ruta string) (Fichero, error) {
 	if err != nil {
 		return f, fmt.Errorf("no puedo leer la copia: %w", err)
 	}
+	return Interpretar(b)
+}
+
+// Interpretar es Leer con el contenido ya en la mano.
+func Interpretar(b []byte) (Fichero, error) {
+	var f Fichero
 	if json.Unmarshal(b, &f) != nil || len(f.Paquetes) == 0 {
-		return f, fmt.Errorf("%s no es una copia de las llaves, o está estropeada", ruta)
+		return f, errors.New("ese fichero no es una copia de las llaves, o está estropeado")
 	}
 	if f.V != 1 {
 		return f, fmt.Errorf("esta copia es de otra versión del programa (versión %d)", f.V)
 	}
 	h := sha256.Sum256(b)
 	f.Huella = hex.EncodeToString(h[:4])
-	puestos, dirs := map[int]bool{}, map[string]bool{}
+	dirs := map[string]bool{}
 	for _, p := range f.Paquetes {
 		if err := p.Comprobar(); err != nil {
 			return f, err
@@ -219,10 +224,10 @@ func Leer(ruta string) (Fichero, error) {
 			return f, errors.New("la copia mezcla llaves cerradas para códigos distintos")
 		}
 		for n, d := range p.Puestos {
-			if puestos[n] || dirs[d] {
-				return f, fmt.Errorf("la copia tiene repetido el puesto %d", n+1)
+			if dirs[d] {
+				return f, fmt.Errorf("la copia tiene repetida la llave del puesto %d", n+1)
 			}
-			puestos[n], dirs[d] = true, true
+			dirs[d] = true
 		}
 	}
 	return f, nil
@@ -241,33 +246,44 @@ func leerPoco(ruta string) ([]byte, error) {
 	return b, err
 }
 
-// Puestos que guarda, con su dirección.
-func (f Fichero) Puestos() map[int]string {
-	r := map[int]string{}
+// Puestos que guarda, con las direcciones de sus llaves. Lo normal es una; mientras un puesto pasa de un servidor a otro son dos, y
+// vale la de quien lo ocupe en cada momento.
+func (f Fichero) Puestos() map[int][]string {
+	r := map[int][]string{}
 	for _, p := range f.Paquetes {
-		maps.Copy(r, p.Puestos)
+		for n, d := range p.Puestos {
+			r[n] = append(r[n], d)
+		}
 	}
 	return r
 }
 
-// Abrir da las llaves de esos puestos y no abre lo que no hace falta.
-func (f Fichero) Abrir(k *ecdh.PrivateKey, puestos []int) (map[int]*ecdsa.PrivateKey, error) {
-	r := map[int]*ecdsa.PrivateKey{}
+// Probar abre todas las llaves, comprueba que cada una es la de su dirección y no enseña ni guarda ninguna.
+func (f Fichero) Probar(k *ecdh.PrivateKey) error {
 	for _, p := range f.Paquetes {
-		if !slices.ContainsFunc(puestos, func(n int) bool { return p.Puestos[n] != "" }) {
-			continue
-		}
-		l, err := p.Abrir(k)
-		if err != nil {
-			return nil, err
-		}
-		for _, n := range puestos {
-			if l[n] != nil {
-				r[n] = l[n]
-			}
+		if _, err := p.Abrir(k); err != nil {
+			return err
 		}
 	}
-	for _, n := range puestos {
+	return nil
+}
+
+// Abrir da la llave de cada puesto pedido, por su dirección, y no abre lo que no hace falta.
+func (f Fichero) Abrir(k *ecdh.PrivateKey, quienes map[int]string) (map[int]*ecdsa.PrivateKey, error) {
+	r := map[int]*ecdsa.PrivateKey{}
+	for _, p := range f.Paquetes {
+		for n, d := range quienes {
+			if p.Puestos[n] != d {
+				continue
+			}
+			l, err := p.Abrir(k)
+			if err != nil {
+				return nil, err
+			}
+			r[n] = l[n]
+		}
+	}
+	for n := range quienes {
 		if r[n] == nil {
 			return nil, fmt.Errorf("la copia no guarda la llave del puesto %d", n+1)
 		}

@@ -102,6 +102,10 @@ func (a *Asiento) calcular(ctx context.Context, e uint32, l []libro.Cerrado, car
 	if err != nil {
 		return nil, fmt.Errorf("no puedo leer el presupuesto de la época: %w", err)
 	}
+	abierta, err := a.c.Cadena.AbiertaEn(c, a.r.FinEpoca(e))
+	if err != nil {
+		return nil, fmt.Errorf("no puedo leer si la moneda estaba abierta al terminar la época: %w", err)
+	}
 	antes, err := a.puntosDe(ctx, int64(e)-1)
 	if err != nil {
 		return nil, err
@@ -114,7 +118,31 @@ func (a *Asiento) calcular(ctx context.Context, e uint32, l []libro.Cerrado, car
 	if err != nil {
 		return nil, err
 	}
-	return a.cuentas(ctx, libro.Entrada{Epoca: e, Finales: l, Referencia: h, UAnterior: antes, Presupuesto: pres, Credito: credito, Cargado: cargado})
+	k, err := a.cuentas(ctx, libro.Entrada{Epoca: e, Finales: l, Referencia: h, UAnterior: antes, Presupuesto: pres, Abierta: abierta, Credito: credito, Cargado: cargado})
+	if err != nil {
+		return nil, err
+	}
+	return k, a.cuadra(ctx, k)
+}
+
+// cuadra comprueba que los pagos suman justo lo que va a apartar la Caja, que no puede saberlo: si sumaran más, los
+// últimos no cobrarían nunca.
+func (a *Asiento) cuadra(ctx context.Context, k *libro.Cuentas) error {
+	c, fin := context.WithTimeout(ctx, a.t.Peticion)
+	defer fin()
+	quema, err := a.c.Cadena.QuemaDe(c, k.Epoca, k.Uso)
+	if err != nil {
+		return fmt.Errorf("no puedo leer cuánto se destruye de lo gastado: %w", err)
+	}
+	bote := new(big.Int).Mul(k.Unidades, big.NewInt(17))
+	bote.Add(bote, k.Uso).Sub(bote, quema)
+	for _, p := range k.Pagos {
+		bote.Sub(bote, p.Nuevas).Sub(bote, p.Uso)
+	}
+	if bote.Sign() != 0 {
+		return fmt.Errorf("los pagos de la época %d no suman lo que apartaría la Caja: sobran %s", k.Epoca, bote)
+	}
+	return nil
 }
 
 // calcularMias son las cuentas tal como saldrían ahora mismo en este puesto.
@@ -207,54 +235,33 @@ func (a *Asiento) cuentas(ctx context.Context, en libro.Entrada) (k *libro.Cuent
 	return k, err
 }
 
-// puntosDe da los puntos totales de una época: los apuntados al cerrarla o, si no la cerré yo, los que
-// salen de sus mensajes.
+// puntosDe da los puntos con los que se pagó una época, que deciden el divisor de la siguiente. 0 si no se pagó.
 func (a *Asiento) puntosDe(ctx context.Context, e int64) (int64, error) {
 	if e < 0 {
 		return 0, nil
 	}
-	s, hay, err := a.alm.epoca(uint32(e))
+	c, fin := context.WithTimeout(ctx, a.t.Peticion)
+	raiz, err := a.c.Cadena.Raiz(c, uint32(e))
+	fin()
+	if err != nil || raiz == ([32]byte{}) {
+		return 0, err
+	}
+	s, _, err := a.alm.epoca(uint32(e))
 	if err != nil {
 		return 0, err
 	}
-	if hay && s.Estado != "" && s.Estado != ePagada {
-		return s.Puntos, nil
-	}
-	if a.c.Cadena != nil {
-		c, fin := context.WithTimeout(ctx, a.t.Peticion)
-		raiz, err := a.c.Cadena.Raiz(c, uint32(e))
-		fin()
-		if err != nil {
+	if s.Estado != ePagada { // también lo que se gastó en ella cuenta para la siguiente
+		if err := a.apuntarPagada(ctx, uint32(e)); err != nil {
 			return 0, err
 		}
-		if raiz != ([32]byte{}) { // ya está pagada: valen los puntos con los que se pagó, no los que salgan ahora
-			if s.Estado != ePagada {
-				if err := a.apuntarPagada(ctx, uint32(e)); err != nil {
-					return 0, err
-				}
-			}
-			r, err := a.cuentasPagadas(ctx, uint32(e)) // la raíz no dice los puntos: no basta con que un puesto los enseñe
-			if errors.Is(err, errPerdidas) {
-				return 0, nil
-			} else if err != nil {
-				return 0, fmt.Errorf("no consigo las cuentas de la época %d: %w", e, err)
-			}
-			return r.Puntos, nil
-		}
 	}
-	l, _, err := a.misCerrados(uint32(e))
-	if err != nil {
-		return 0, err
+	r, err := a.cuentasPagadas(ctx, uint32(e))
+	if errors.Is(err, errPerdidas) {
+		return 0, nil
+	} else if err != nil {
+		return 0, fmt.Errorf("no consigo las cuentas de la época %d: %w", e, err)
 	}
-	h, err := a.historia(ctx, uint32(e))
-	if err != nil {
-		return 0, err
-	}
-	k, err := a.cuentas(ctx, libro.Entrada{Epoca: uint32(e), Finales: l, Referencia: h, Presupuesto: new(big.Int)})
-	if err != nil {
-		return 0, err
-	}
-	return k.Puntos, nil
+	return r.Puntos, nil
 }
 
 func informeDe(k *libro.Cuentas, firme bool) cadena.Informe {
@@ -296,39 +303,63 @@ func (a *Asiento) intento(e uint32, ahora int64) uint32 {
 
 func proponente(e, intento uint32) int { return int((uint64(e) + uint64(intento)) % tipos.NumPuestos) }
 
-// siguiente busca la primera época que se puede cerrar y todavía tiene algo que publicar. Apunta por el
-// camino las que no tienen informe y las que se dan por perdidas.
+// siguiente busca la primera época que se puede cerrar. Apunta por el camino las que se dan por perdidas. Con un error, dice
+// también en cuál se ha quedado.
 func (a *Asiento) siguiente(ctx context.Context, f foto) (uint32, bool, error) {
-	llegue := a.r.Sillas().Titular(a.yo).Desde
 	for e := f.proxima; f.ahora >= a.r.CuentasDesde(e); e++ {
 		s, _, err := a.alm.epoca(e)
 		if err != nil {
-			return 0, false, err
+			return e, false, err
 		}
 		if s.Estado == eSinInforme || s.Estado == eSaltada {
 			continue
 		}
-		if s.Estado == "" {
-			hay, err := a.evaluar(ctx, e)
-			if err != nil {
-				return 0, false, err
-			}
-			if !hay {
-				continue
-			}
-		}
-		if f.ahora > max(a.r.CuentasDesde(e), llegue)+a.t.Saltar*a.c.Red.Perfil.Dia && f.ahora >= a.r.CuentasDesde(e+1) {
+		// Cuentan los intentos de este puesto y no el calendario: tras un apagón largo, o con muchas en cola, no se
+		// salta ninguna sin haber insistido.
+		if time.Duration(s.Intentos)*a.t.Intento > a.dias(a.t.Saltar) && f.ahora >= a.r.CuentasDesde(e+1) {
 			a.reg.Error("una época se da por perdida: no se han reunido 6 firmas a tiempo", "epoca", e)
 			if err := a.alm.cambiarEpoca(e, func(s *estadoEpoca) {
 				s.Estado, s.Ms, s.Motivo = eSaltada, a.ahora().UnixMilli(), "no se reunieron 6 firmas a tiempo"
 			}); err != nil {
-				return 0, false, err
+				return e, false, err
 			}
 			continue
+		}
+		if s.Estado == "" {
+			if hay, err := a.evaluar(ctx, e); err != nil {
+				return e, false, err
+			} else if !hay {
+				continue
+			}
 		}
 		return e, true, nil
 	}
 	return 0, false, nil
+}
+
+func (a *Asiento) dias(n int64) time.Duration {
+	return time.Duration(n*a.c.Red.Perfil.Dia) * time.Second
+}
+
+// diasDatos: DIA que se espera a que contesten los nueve puestos antes de cerrar una época sin pagar a nadie. Después
+// bastan seis.
+const diasDatos = 7
+
+// nadieCobra dice si ya se puede asegurar que en una época no cobra nadie. Cerrarla así es para siempre: hace falta haber
+// comparado lo de aquí con lo que guardan los demás, y que no se acabe de saber que la red ha cambiado de manos, porque
+// entonces sus trabajos se están volviendo a entregar. contestan son los otros puestos con los que se ha comparado.
+func (a *Asiento) nadieCobra(e uint32, contestan int) error {
+	pasados, hacenFalta := time.Duration(a.ahora().Unix()-a.r.CuentasDesde(e))*time.Second, tipos.NumPuestos
+	if pasados >= a.dias(diasDatos) {
+		hacenFalta = tipos.Quorum
+	}
+	switch {
+	case pasados < 0:
+		return fmt.Errorf("la red acaba de cambiar de manos: la época %d espera a que se vuelvan a entregar sus trabajos", e)
+	case contestan+1 < hacenFalta:
+		return fmt.Errorf("en la época %d parece que no cobra nadie, pero solo contestan %d puestos y puede que falten datos", e, contestan+1)
+	}
+	return nil
 }
 
 // evaluar hace por primera vez las cuentas de una época madura, tras copiar lo que tengan los demás, y
@@ -336,24 +367,25 @@ func (a *Asiento) siguiente(ctx context.Context, f foto) (uint32, bool, error) {
 func (a *Asiento) evaluar(ctx context.Context, e uint32) (bool, error) {
 	a.evalMu.Lock()
 	defer a.evalMu.Unlock()
-	if v, ya := a.evaluada[e]; ya {
-		return v, nil
+	if a.evaluada[e] {
+		return true, nil
+	}
+	if a.sinDatos.err != nil && a.sinDatos.epoca == e && a.ahora().Before(a.sinDatos.hasta) {
+		return false, a.sinDatos.err
 	}
 	contestan := a.copiarEpoca(ctx, e)
 	k, _, _, err := a.calcularMias(ctx, e)
 	if err != nil {
 		return false, err
 	}
+	if k.Motivo != "" {
+		if err := a.nadieCobra(e, contestan); err != nil { // puede durar días: no se repite en cada vuelta
+			a.sinDatos.epoca, a.sinDatos.err, a.sinDatos.hasta = e, err, a.ahora().Add(a.t.Intento)
+			return false, err
+		}
+		a.reg.Info("época en la que no cobra nadie", "epoca", e, "motivo", k.Motivo, "puntos", k.Puntos)
+	}
 	if !k.HayInforme() {
-		// Decir «no hay nada» exige haber podido mirar lo que tienen los demás, y que no se acabe de saber que
-		// la red ha cambiado de manos: entonces sus trabajos se están volviendo a entregar.
-		if contestan+1 < tipos.Quorum {
-			return false, fmt.Errorf("la época %d parece no tener informe, pero solo contestan %d puestos", e, contestan+1)
-		}
-		if a.ahora().Unix() < a.r.CuentasDesde(e) {
-			return false, fmt.Errorf("la red acaba de cambiar de manos: la época %d espera a que se vuelvan a entregar sus trabajos", e)
-		}
-		a.reg.Info("época sin informe", "epoca", e, "motivo", k.Motivo, "puntos", k.Puntos)
 		return false, a.apuntar(k, eSinInforme)
 	}
 	if a.evaluada == nil {
@@ -378,7 +410,7 @@ func (a *Asiento) apuntar(k *libro.Cuentas, estado string) error {
 		if s.Estado != estado {
 			s.Ms = a.ahora().UnixMilli()
 		}
-		s.Estado, s.Puntos, s.Motivo, s.Tareas = estado, k.Puntos, k.Motivo, tareas
+		s.Estado, s.Puntos, s.Motivo, s.Tareas, s.Comprobado = estado, k.Puntos, k.Motivo, tareas, k.Comprobado
 		s.Datos, s.U, s.Cuentas = hex.EncodeToString(k.Datos[:]), k.Unidades.String(), len(k.Pagos)
 	})
 }
@@ -392,18 +424,18 @@ func (a *Asiento) cerrar(ctx context.Context, f foto) error {
 		return nil
 	}
 	e, hay, err := a.siguiente(ctx, f)
-	if err != nil || !hay {
-		return err
-	}
-	k := a.intento(e, f.ahora)
-	if proponente(e, k) != a.yo {
+	if err == nil && !hay {
 		return nil
 	}
-	if a.propuse[0] != e+1 || a.propuse[1] != k {
+	k := a.intento(e, f.ahora)
+	if a.propuse[0] != e+1 || a.propuse[1] != k { // uno más, aunque ni siquiera se puedan hacer sus cuentas
 		a.propuse = [3]uint32{e + 1, k, 0}
+		if err := a.alm.cambiarEpoca(e, func(s *estadoEpoca) { s.Intentos++ }); err != nil {
+			return err
+		}
 	}
-	if a.propuse[2] >= 3 {
-		return nil // en este intento ya he hecho lo que podía
+	if err != nil || proponente(e, k) != a.yo || a.propuse[2] >= 3 {
+		return err // no me toca, o en este intento ya he hecho lo que podía
 	}
 	a.propuse[2]++
 	return a.proponer(ctx, e, k)
@@ -417,7 +449,7 @@ func (a *Asiento) acabado(ahora int64) bool {
 
 func (a *Asiento) proponer(ctx context.Context, e, k uint32) error {
 	a.reg.Info("me toca proponer las cuentas", "epoca", e, "intento", k)
-	a.copiarEpoca(ctx, e)
+	contestan := a.copiarEpoca(ctx, e)
 	vetos, err := a.c.Cadena.Vetos(ctx, e)
 	if err != nil {
 		return err
@@ -427,6 +459,11 @@ func (a *Asiento) proponer(ctx context.Context, e, k uint32) error {
 		c, ids, cargados, err := a.calcularMias(ctx, e)
 		if err != nil {
 			return err
+		}
+		if c.Motivo != "" {
+			if err := a.nadieCobra(e, contestan); err != nil {
+				return err
+			}
 		}
 		if !c.HayInforme() {
 			return a.apuntar(c, eSinInforme)
@@ -501,9 +538,6 @@ func cuantas(f [9][]byte) (n int) {
 
 func (a *Asiento) recordarPropuesta(k *libro.Cuentas, s tipos.Sobre) error {
 	if err := a.alm.ponerTexto(k.Epoca, k.Datos, k.Resumen); err != nil {
-		return err
-	}
-	if err := a.alm.ponerGastos(k.Epoca, k.Datos, k.Usados); err != nil {
 		return err
 	}
 	return a.alm.ponerPropuesta(k.Epoca, k.Datos, s)
@@ -659,6 +693,11 @@ func (a *Asiento) FirmarPropuesta(ctx context.Context, s tipos.Sobre, firme bool
 	if err != nil {
 		return nil, err
 	}
+	if k.Motivo != "" {
+		if err := a.seguroQueNadie(ctx, p); err != nil {
+			return nil, err
+		}
+	}
 	if err := a.recordarPropuesta(k, s); err != nil {
 		return nil, a.averiado(err)
 	}
@@ -678,6 +717,29 @@ func (a *Asiento) FirmarPropuesta(ctx context.Context, s tipos.Sobre, firme bool
 	}
 	a.reg.Info("firmo unas cuentas que coinciden con las mías", "epoca", p.Epoca, "propone", quien+1, "intento", p.Intento)
 	return fi, nil
+}
+
+// seguroQueNadie se mira antes de firmar que en una época no cobra nadie: este puesto compara otra vez lo suyo con lo de los
+// demás y, si con eso sí hay a quien pagar, se niega y dice qué falta en la propuesta.
+func (a *Asiento) seguroQueNadie(ctx context.Context, p tipos.Propuesta) error {
+	contestan := a.copiarEpoca(ctx, p.Epoca)
+	k, ids, _, err := a.calcularMias(ctx, p.Epoca)
+	if err == nil && k.Motivo != "" {
+		err = a.nadieCobra(p.Epoca, contestan)
+	}
+	if err != nil {
+		return no(http.StatusServiceUnavailable, "cuentas", "Este puesto no puede asegurar que en esa época no cobre nadie: %v.", err)
+	}
+	if k.Motivo == "" {
+		z := no(http.StatusConflict, "faltan_finales", "La propuesta no paga a nadie, y con lo que hay aquí cobran %d cuentas.", k.Nodos)
+		for _, id := range ids {
+			if _, esta := slices.BinarySearch(p.Finales, id); !esta && len(z.IDs) < 2000 {
+				z.IDs = append(z.IDs, id)
+			}
+		}
+		return z
+	}
+	return nil
 }
 
 // revisar comprueba el contenido de una propuesta, la firme quien la firme. cuando es el momento en que se

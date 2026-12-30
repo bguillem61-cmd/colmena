@@ -41,22 +41,26 @@ equipo saca de él su clave y firma. Hace falta para pedir trabajo, aportar y ap
 
 ```sh
 cd mejora
-python -m enjambre.mesa crear --carpeta E --config BASE/config.json --manifiesto M --banco bolsa.jsonl --lista lista.jsonl --azar <64 hex> --minutos 45
+python -m enjambre.mesa crear --carpeta E --config BASE/config.json --manifiesto M --banco bolsa.jsonl --azar <64 hex> --minutos 45
 python -m enjambre.mesa servir --carpeta E --puerto 8080
 python -m enjambre.equipo --mesa http://IP:8080 --nombre a1 --modelo fichero.gguf        # en cada equipo; solo cambia el nombre
 python -m enjambre.recoger --mesa http://IP:8080 --salida resultados                      # desde cualquier sitio; solo Python, sin secreto
 ```
 
-`lista.jsonl` lleva los ejercicios con los que se practica, un `{"e": id}` por línea. Sin permiso (`--repetir si`) ninguno se practica dos
-veces. Todos los ajustes de `mesa crear` están en `mesa.py`, con su valor normal.
+Se practica con toda la bolsa menos los últimos 800 ejercicios, que quedan aparte (`apartados.jsonl`) para mirar cómo va sin gastar ningún
+examen; con `--lista` se dicen uno a uno. Sin permiso (`--repetir si`) ninguno se practica dos veces. Todos los ajustes de `mesa crear` están
+en `mesa.py`, con su valor normal.
+
+Al acabar, `python -m enjambre.hechos E` cuenta lo que pasó a partir de los ficheros: si se paró, quién entró y salió, qué se perdió, si todos
+acabaron con el mismo añadido y si lo apuntado a cada equipo coincide con lo que entregó.
 
 ### En máquinas alquiladas que solo aceptan una orden de arranque
 
 ```sh
-python -m enjambre.paquete --manifiesto M --llama LLAMA_SRC --salida enjambre.tgz
-python -m enjambre.paquete --solo-datos --meter bolsa.jsonl=B --meter lista.jsonl=L --meter examen.jsonl=X --salida datos.tgz
+python -m enjambre.paquete --manifiesto M --llama LLAMA_SRC --salida enjambre.tgz          # se niega si el manifiesto no es el fijado
+python -m enjambre.paquete --solo-datos --meter bolsa.jsonl=B --salida datos.tgz
 python -m enjambre.orden --papel mesa   --nombre a1 --paquete URL --sha SHA --datos URL --datos-sha SHA --hasta 2026-12-30T03:00 \
-    --ajustes "--azar <64 hex> --minutos 45 --equipos-al-empezar 2" --examen '--preguntas $DATOS/examen.jsonl --max-fichas 1024'
+    --ajustes "--azar <64 hex> --minutos 45 --equipos-al-empezar 2" --despues 'python3 -m abierto.examen $COPIA --preguntas …'
 python -m enjambre.orden --papel equipo --nombre a2 --paquete URL --sha SHA --hasta 2026-12-30T03:00 --mesa http://IP:PUERTO
 python -m enjambre.orden --papel orden  --nombre t1 --paquete URL --sha SHA --datos … --hasta … --ajustes 'python3 -m abierto.carrera … --salida $SALIDA/x'
 ```
@@ -65,6 +69,10 @@ Cada una escribe la orden de arranque y las variables (con `--salida`, en un fic
 que hace la máquina es poner en marcha el reloj que **la borra a la hora de `--hasta`**, pase lo que pase. Si algo falla, lo dice y se
 borra a los dos minutos. Un equipo se borra al acabar. Una mesa espera a que se recojan los resultados: se borra al llegar la hora, o
 antes si se recogen con `--acabar`, que sí necesita la invitación.
+
+Las órdenes de la comparación entera las hace `enjambre.plan`; están contadas en `PLAN.md`. En vez de los ajustes de una carrera se le puede
+dar a la mesa una lista, y las mismas máquinas las hacen una detrás de otra (`turnos.py`). Los equipos pasan solos a la siguiente. Con
+`--sin-modelo`, una orden cualquiera corre en cualquier imagen que traiga bash y Python 3.12, sin bajar el modelo ni instalar nada.
 
 Sin `--paquete` o sin `--datos`, la máquina abre su puerto y espera a que se los suban con `enjambre.recoger --subir`, también con la
 invitación. Un equipo que se une a una mesa se baja el código de ella. En todos los casos se comprueba el sha256.
@@ -91,5 +99,6 @@ python -m pytest enjambre/pruebas
 ```
 
 Comprueban que un equipo solo hace lo mismo que `grpo.py`; que tres dan el mismo paso que uno; que se puede entrar a mitad, apagar un
-equipo y la mesa de golpe y seguir; que quien inventa respuestas o manda de más queda fuera; y que la orden de arranque, tal cual,
-monta la mesa, une otra máquina, examina y deja recoger los resultados.
+equipo y la mesa de golpe y seguir; que quien inventa respuestas o manda de más queda fuera; que la orden de arranque, tal cual, monta la
+mesa, une otra máquina, examina y deja recoger los resultados; que dos carreras seguidas en las mismas máquinas no se mezclan; y que cada
+orden del plan la entiende el programa al que llama.

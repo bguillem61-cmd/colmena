@@ -3,6 +3,7 @@ package asiento
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,8 +16,11 @@ import (
 	"colmena/interno/libro"
 	"colmena/interno/libro/redfalsa"
 	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+
+	bolt "go.etcd.io/bbolt"
 )
 
 // sinArbitro es un turno entero en el que solo repasan los voluntarios con historia.
@@ -67,11 +71,11 @@ func TestRepasanLosQueTienenHistoria(t *testing.T) {
 	}
 }
 
-// falsear hace que un puesto enseñe otras cuentas de una época pagada: la misma raíz, pero con los puntos cambiados.
+// falsear hace que un puesto enseñe otras cuentas de una época pagada, con los puntos cambiados.
 func (b *banco) falsear(i int, e uint32) {
 	h := b.as[i].Rutas()
 	k := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != fmt.Sprintf("/v1/epocas/%d/resumen", e) || r.URL.Query().Get("datos") != "" {
+		if r.URL.Path != fmt.Sprintf("/v1/epocas/%d/resumen", e) {
 			h.ServeHTTP(w, r)
 			return
 		}
@@ -84,7 +88,7 @@ func (b *banco) falsear(i int, e uint32) {
 	b.mano[i].Store(&k)
 }
 
-// porDiez multiplica por diez todos los puntos de unas cuentas. Los pagos y la raíz salen iguales.
+// porDiez multiplica por diez todos los puntos de unas cuentas. Los pagos salen iguales.
 func porDiez(t []byte) []byte {
 	l := strings.Split(string(t), "\n")
 	for i := range l {
@@ -101,7 +105,7 @@ func porDiez(t []byte) []byte {
 }
 
 // Un puesto que ha perdido el disco, u otro que acaba de ocupar el sitio, no tiene las cuentas de las que sale quién
-// repasa. Las pide, y uno que mienta con los puntos no lo engaña aunque la raíz de sus pagos sea la buena.
+// repasa. Le basta con que las enseñe uno, aunque los demás mientan: solo valen si dan la raíz que está en la cadena.
 func TestHistoriaDesdeCero(t *testing.T) {
 	b := nuevoBanco(t, reglasPropias)
 	nodos, e := b.conHistoria(5)
@@ -109,11 +113,15 @@ func TestHistoriaDesdeCero(t *testing.T) {
 	if err != nil || buena == nil || buena.Epoca != 0 || len(buena.Puntos) != 5 {
 		t.Fatalf("%+v %v", buena, err)
 	}
-	b.falsear(3, 0) // el primero al que preguntaría el puesto 3
+	for i := range 9 {
+		if i != 7 {
+			b.falsear(i, 0)
+		}
+	}
 	_, falsas := b.get(3, "/v1/epocas/0/resumen")
 	raiz, _ := b.mem.Raiz(context.Background(), 0)
 	bien, _, _ := b.as[7].alm.epoca(0)
-	if r, err := libro.LeerResumen(falsas); err != nil || r.Raiz() != raiz || r.Puntos != 10*bien.Puntos {
+	if r, err := libro.LeerResumen(falsas); err != nil || r.Raiz() == raiz || r.Puntos != 10*bien.Puntos {
 		t.Fatalf("la trampa de la prueba no funciona: %v", err)
 	}
 	mirar := func(i int, porque string) {
@@ -151,83 +159,189 @@ func TestHistoriaDesdeCero(t *testing.T) {
 	if r := b.iguales(e); r.Recibos != 35 || len(r.Pagos) != 5 || r.Repasos < 60 {
 		t.Fatalf("recibos %d, cobran %d, repasos %d", r.Recibos, len(r.Pagos), r.Repasos)
 	}
-	// Desde fuera tampoco engaña: se avisa de que hay dos versiones y vale la que cuadra con la cadena, se pregunte a quien se pregunte.
-	c := b.comprobador(b.srv[3].URL, b.srv[4].URL)
+	// Desde fuera tampoco engañan: basta con preguntar a uno que diga la verdad.
+	c := b.comprobador(b.srv[3].URL, b.srv[4].URL, b.srv[2].URL)
 	c.Reglas = b.reglasNuevas()
-	if v, err := c.Epoca(context.Background(), e); err != nil || !v.Coincide || len(v.Avisos) != 1 || !strings.Contains(v.Avisos[0], "2 versiones") {
+	if v, err := c.Epoca(context.Background(), e); err != nil || !v.Coincide || len(v.Avisos) != 0 {
 		t.Fatalf("%v %+v", err, v)
 	}
 }
 
-// Con la misma raíz caben muchas versiones con los puntos cambiados. Si el puesto ya sabe cuál es la buena, haber
-// guardado antes otra no lo confunde.
-func TestVersionesConLaMismaRaiz(t *testing.T) {
-	b := nuevoBanco(t)
-	b.conHistoria(3)
-	ctx, a := context.Background(), b.as[2]
-	raiz, _ := b.mem.Raiz(ctx, 0)
-	dicho, hay := a.alm.dicho(0, raiz)
-	texto, esta := a.alm.texto(0, dicho[:])
-	bien, _, _ := a.alm.epoca(0)
-	if !hay || !esta || bien.Puntos == 0 {
-		t.Fatal("el puesto debía saber cuál es la buena")
-	}
-	delante := 0
-	for range 12 {
-		texto = porDiez(texto)
-		r, err := libro.LeerResumen(texto)
-		if err != nil || r.Raiz() != raiz {
-			t.Fatalf("la trampa de la prueba no funciona: %v", err)
+// vaciar quita a un puesto las cuentas de una época pagada y sus trabajos, como si nunca los hubiera visto.
+func (b *banco) vaciar(e uint32, puestos ...int) {
+	b.t.Helper()
+	for _, i := range puestos {
+		a := b.as[i]
+		if _, err := a.alm.podarParte(e, 1<<20); err != nil {
+			b.t.Fatal(err)
 		}
-		if err := a.alm.ponerTexto(0, r.Datos, texto); err != nil {
-			t.Fatal(err)
+		for _, d := range a.alm.datosDe(e) {
+			if err := a.alm.db.Update(func(tx *bolt.Tx) error { return tx.Bucket(bTextos).Delete(junta(n32(e), d)) }); err != nil {
+				b.t.Fatal(err)
+			}
 		}
-		delante += max(0, bytes.Compare(dicho[:], r.Datos[:]))
-	}
-	if delante == 0 {
-		t.Fatal("la prueba no sirve: ninguna versión falsa va por delante de la buena")
-	}
-	if err := a.apuntarPagada(ctx, 0); err != nil {
-		t.Fatal(err)
-	}
-	if s, _, _ := a.alm.epoca(0); s.Puntos != bien.Puntos {
-		t.Fatalf("enseña %d puntos y son %d", s.Puntos, bien.Puntos)
+		if err := errors.Join(a.alm.cambiarEpoca(e, func(s *estadoEpoca) { *s = estadoEpoca{} }), a.alm.ponerContador("pagadas", uint64(e))); err != nil {
+			b.t.Fatal(err)
+		}
+		a.historias, a.leidos.l = historias{}, nil
 	}
 }
 
-// Si contestan pocos no se decide nada, y con un empate tampoco: mejor no saberlo que equivocarse.
+// Si nadie tiene las cuentas de las que sale quién repasa, basta con que una persona las devuelva: se comprueban con la
+// cadena, y las que no son no entran.
+func TestCualquieraDevuelveLasCuentas(t *testing.T) {
+	b := nuevoBanco(t)
+	nodos, e := b.conHistoria(4)
+	_, c := b.get(5, "/v1/epocas/0/cola")
+	var cola enlace.ConCola
+	if err := json.Unmarshal(c, &cola); err != nil || !strings.HasPrefix(cola.Cola, "rv1/cola ") {
+		t.Fatalf("%v %s", err, c)
+	}
+	b.vaciar(0, todos()...)
+	a := b.as[4]
+	if h, err := a.historia(context.Background(), e); !errors.Is(err, errSinHistoria) {
+		t.Fatalf("sin las cuentas no se sabe quién repasa: %+v %v", h, err)
+	}
+	if n, err := a.puntosDe(context.Background(), 0); err == nil {
+		t.Fatalf("ni con qué puntos se pagó, y dice %d", n)
+	}
+	if s, _, err := a.alm.epoca(0); err != nil || s.Estado != "" {
+		t.Fatalf("ha dejado de buscarlas: %+v %v", s, err)
+	}
+	if h, err := a.historiaEstimada(context.Background(), e); err != nil || h != nil {
+		t.Fatalf("%+v %v", h, err)
+	}
+	for nombre, x := range map[string]string{"otros puntos": string(porDiez([]byte(cola.Cola))), "basura": "hola\n", "nada": ""} {
+		if c, z := b.post(4, "/v1/epocas/0/cola", enlace.ConCola{Cola: x}, nil); c != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d %+v", nombre, c, z)
+		}
+	}
+	if c, z := b.post(4, "/v1/epocas/1/cola", cola, nil); c != http.StatusUnprocessableEntity {
+		t.Errorf("de otra época: %d %+v", c, z)
+	}
+	if c, z := b.post(4, "/v1/epocas/0/cola", cola, nil); c != 200 {
+		t.Fatalf("%d %+v", c, z)
+	}
+	// Con que la tenga uno la tienen todos, y con ella se repasa, se cierra la época siguiente y se cobra.
+	b.pasos(3, 2*time.Second)
+	b.turnoRepasado(e, nodos)
+	b.madurar(e)
+	b.hastaPagada(e, 200)
+	r := b.iguales(e)
+	if r.Ref != 0 || r.Perdida || r.Repasos == 0 || len(r.Pagos) != 4 {
+		t.Fatalf("%+v", r)
+	}
+	for i := range 9 {
+		if _, d := b.get(i, "/v1/colas"); !strings.Contains(string(d), "[0,") {
+			t.Errorf("el puesto %d enseña %s", i+1, d)
+		}
+	}
+	var otra map[string]bool
+	if c, _ := b.post(4, "/v1/epocas/0/cola", cola, &otra); c != 200 || otra["nuevo"] {
+		t.Fatalf("la segunda vez no hace falta: %d %v", c, otra)
+	}
+}
+
+// Si a los 12 DIA no las ha devuelto nadie, la red sigue sin ellas y lo dice: no repasa nadie y solo cuenta lo que digan los
+// árbitros. Si aparecen más tarde, valen desde entonces.
+func TestCuentasPerdidasParaSiempre(t *testing.T) {
+	b := nuevoBanco(t)
+	nodos, e := b.conHistoria(4)
+	_, c := b.get(5, "/v1/epocas/0/cola")
+	b.vaciar(0, todos()...)
+	desde, hasta := b.r.Reglas.Turnos(e)
+	for x := desde; x < hasta; x++ {
+		b.reloj.en(b.r.Reglas.InicioTurno(x+1)-1, 0)
+		for _, n := range nodos {
+			b.entregar(n.Recibo(x, 1))
+		}
+		b.sorteado(x)
+		for _, n := range nodos[1:] { // del primero no dice nada ningún árbitro
+			b.confirmar(n.Recibo(x, 1))
+		}
+	}
+	b.madurar(e)
+	b.hastaPagada(e, 200)
+	r := b.iguales(e)
+	if r.Ref != 0 || !r.Perdida || r.Repasos != 0 || len(r.Pagos) != 3 {
+		t.Fatalf("ref %d, perdida %v, repasos %d, cobran %d", r.Ref, r.Perdida, r.Repasos, len(r.Pagos))
+	}
+	v, err := b.comprobador().Epoca(context.Background(), e)
+	if err != nil || !v.Coincide {
+		t.Fatalf("%v %+v", err, v)
+	}
+	// Alguien vuelve de vacaciones con ellas. Lo pagado no cambia, y desde fuera sigue saliendo lo mismo.
+	var cola enlace.ConCola
+	json.Unmarshal(c, &cola)
+	if c, z := b.post(6, "/v1/epocas/0/cola", cola, nil); c != 200 {
+		t.Fatalf("%d %+v", c, z)
+	}
+	if _, d := b.get(6, "/v1/colas"); !strings.Contains(string(d), "[0,") {
+		t.Fatalf("no las ha apuntado: %s", d)
+	}
+	b.pasos(3, time.Minute)
+	if h, err := b.as[2].historia(context.Background(), e+1); err != nil || h == nil || h.Perdida || len(h.Puntos) != 4 {
+		t.Fatalf("%v %+v", err, h)
+	}
+	if v, err := b.comprobador().Epoca(context.Background(), e); err != nil || !v.Coincide {
+		t.Fatalf("%v %+v", err, v)
+	}
+}
+
+// No se dan por perdidas de golpe ni sin preguntar a bastantes, tampoco si a todos se les ha estropeado el disco a la vez.
+func TestNoSePierdenDeGolpe(t *testing.T) {
+	b := nuevoBanco(t)
+	b.conHistoria(3)
+	b.vaciar(0, todos()...)
+	for _, a := range b.as {
+		a.alm.cambiarEpoca(0, func(s *estadoEpoca) { s.Estado, s.Datos = ePagada, strings.Repeat("ab", 32) })
+	}
+	a, ctx, dia := b.as[2], context.Background(), time.Duration(b.r.Red.Perfil.Dia)*time.Second
+	mirar := func(cuando string, quiero error) {
+		t.Helper()
+		if _, err := a.cuentasPagadas(ctx, 0); !errors.Is(err, quiero) {
+			t.Fatalf("%s: %v", cuando, err)
+		}
+	}
+	mirar("al momento", errSinHistoria)
+	b.reloj.mas(11 * dia)
+	mirar("a los 11 DIA", errSinHistoria)
+	b.reloj.mas(2 * dia)
+	for i := 4; i < 9; i++ {
+		b.apagado[i].Store(true)
+	}
+	mirar("a los 13 DIA, con pocos", errSinHistoria)
+	b.apagado[4].Store(false)
+	b.apagado[5].Store(false)
+	mirar("a los 13 DIA, con seis", errPerdidas)
+}
+
+// Si contestan pocos no se decide nada: mejor no saberlo que equivocarse.
 func TestHistoriaSinBastantesPuestos(t *testing.T) {
 	b := nuevoBanco(t)
 	_, e := b.conHistoria(3)
 	ctx := context.Background()
-	b.cerrar(2)
-	if err := os.RemoveAll(b.as[2].c.Datos); err != nil {
-		t.Fatal(err)
-	}
-	b.abrir(2)
+	b.vaciar(0, 2)
 	for i := 4; i < 9; i++ {
 		b.apagado[i].Store(true)
 	}
-	if h, err := b.as[2].historia(ctx, e); err == nil {
-		t.Fatalf("con tres puestos no se puede saber: %+v", h)
+	for _, i := range []int{0, 1, 3} {
+		b.vaciar(0, i)
+	}
+	b.as[2].historia(ctx, e)
+	b.reloj.mas(13 * time.Duration(b.r.Red.Perfil.Dia) * time.Second)
+	if h, err := b.as[2].historia(ctx, e); !errors.Is(err, errSinHistoria) {
+		t.Fatalf("con cuatro puestos no se pueden dar por perdidas: %+v %v", h, err)
+	}
+	if s, _, err := b.as[2].alm.epoca(0); err != nil || s.Estado != "" {
+		t.Fatalf("con cuatro puestos ha dejado de buscarlas: %+v %v", s, err)
 	}
 	if c, d := b.get(2, fmt.Sprintf("/v1/repasos/%d/0x%040x", func() uint64 { d, _ := b.r.Reglas.Turnos(e); return d }(), 1)); c == 200 {
 		t.Fatalf("sin saberlo no se ofrece ningún repaso: %d %s", c, d)
 	}
-	for i := 4; i < 9; i++ {
-		b.apagado[i].Store(i == 8)
-		if i%2 == 0 {
-			b.falsear(i, 0)
-		}
-	}
-	b.falsear(0, 0) // mienten el 1, el 5 y el 7; dicen la verdad el 2, el 4, el 6 y el 8
-	b.apagado[1].Store(true)
-	if h, err := b.as[2].historia(ctx, e); err == nil {
-		t.Fatalf("tres contra tres no decide nada: %+v", h)
-	}
-	b.apagado[1].Store(false)
-	if h, err := b.as[2].historia(ctx, e); err != nil || len(h.Puntos) != 3 {
-		t.Fatalf("cuatro contra tres: %v", err)
+	b.apagado[4].Store(false)
+	if h, err := b.as[2].historia(ctx, e); err != nil || h.Perdida || len(h.Puntos) != 3 {
+		t.Fatalf("basta con que las enseñe uno: %+v %v", h, err)
 	}
 }
 
@@ -259,13 +373,15 @@ func TestHistoriaSinCerrar(t *testing.T) {
 	}
 }
 
-// Las épocas en las que nadie trabajó no cambian nada: vale la última pagada, aunque la cadena siga esperando por ellas.
+// Las épocas en las que nadie trabajó se cierran, pero no cambian la historia: vale la última que pagó a alguien.
 func TestHistoriaTrasUnParon(t *testing.T) {
 	b := nuevoBanco(t)
 	nodos := b.conMonedas(3)
 	e := uint32(12)
-	b.madurar(e - 6)
-	b.pasos(20, 2*time.Second)
+	for k := uint32(1); k <= e-libro.EpocasHistoria; k++ {
+		b.madurar(k)
+		b.alDia(k + 1)
+	}
 	b.reloj.en(b.r.Reglas.InicioEpoca(e)-5, 0)
 	b.pasos(2, 2*time.Second)
 	for i, a := range b.as {

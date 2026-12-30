@@ -4,18 +4,48 @@
 
 Esperar sirve para el examen: sus preguntas no se fabrican hasta que todo lo que se va a examinar está cerrado, así que la máquina que ha
 acabado de aprender aguarda a que se publiquen. Un .tgz se abre dentro de DESTINO, que entonces es una carpeta.
+
+    ENJAMBRE_INVITACION=… python3 -m enjambre.bajar --cifrar FICHERO FICHERO.cif
+
+Un .cif se puede dejar en un sitio público, pero solo lo leen las máquinas que llevan la misma invitación. Es para las preguntas que han escrito
+otros y no debemos publicar. Se descifra solo al bajarlo.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import io
+import os
 import tarfile
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+from . import firmas, ventana
+
+
+def _mezclar(b: bytes, invitacion: str, unico: bytes) -> bytes:
+    k = hashlib.shake_256(firmas.clave_de(invitacion, "cifrar") + unico).digest(len(b))
+    return (int.from_bytes(b, "little") ^ int.from_bytes(k, "little")).to_bytes(len(b), "little")
+
+
+def _sello(b: bytes, invitacion: str) -> bytes:
+    return hmac.new(firmas.clave_de(invitacion, "sellar"), b, "sha256").digest()
+
+
+def cifrar(b: bytes, invitacion: str) -> bytes:
+    unico = os.urandom(16)
+    c = unico + _mezclar(b, invitacion, unico)
+    return _sello(c, invitacion) + c
+
+
+def descifrar(b: bytes, invitacion: str) -> bytes:
+    if not hmac.compare_digest(b[:32], _sello(b[32:], invitacion)):
+        raise SystemExit("no se puede descifrar: la invitación no es la misma, o el fichero ha cambiado")
+    return _mezclar(b[48:], invitacion, b[32:48])
 
 
 def bajar(url: str, destino, sha="", espera=0.0, cada=20.0) -> str:
@@ -40,6 +70,8 @@ def bajar(url: str, destino, sha="", espera=0.0, cada=20.0) -> str:
             print(f"todavía no: {url.rsplit('/', 1)[-1]} ({fallo}); queda por esperar {max(0.0, fin - time.monotonic()) / 60:.0f} min", flush=True)
             dicho = time.monotonic()
         time.sleep(cada if espera else 2 * i)
+    if url.split("?")[0].endswith(".cif"):
+        b = descifrar(b, os.environ.get("ENJAMBRE_INVITACION") or "")
     if url.split("?")[0].endswith((".tgz", ".tar.gz")):
         destino.mkdir(parents=True, exist_ok=True)
         with tarfile.open(fileobj=io.BytesIO(b)) as t:
@@ -53,11 +85,16 @@ def bajar(url: str, destino, sha="", espera=0.0, cada=20.0) -> str:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("url")
+    p.add_argument("url", help="o, con --cifrar, un fichero de aquí")
     p.add_argument("destino")
     p.add_argument("--sha", default="")
     p.add_argument("--espera", type=float, default=0.0, metavar="MINUTOS")
+    p.add_argument("--cifrar", action="store_true")
     a = p.parse_args()
+    if a.cifrar:
+        b = cifrar(Path(a.url).read_bytes(), ventana.invitacion())
+        Path(a.destino).write_bytes(b)
+        return print(f"{a.destino}: {len(b)} bytes, sha256 {hashlib.sha256(b).hexdigest()}")
     bajar(a.url, a.destino, a.sha, a.espera)
 
 

@@ -83,9 +83,12 @@ func conBolsa(b *banco, saldo *big.Int) (lotes *[]int) {
 	return l
 }
 
-// trabajo de un ordenador que solo hace n intentos de una ficha: lo mínimo para tener puntos.
+// trabajo de un ordenador que solo gana un punto por intento: lo mínimo para cobrar algo.
 func polvo(n *redfalsa.Nodo, turno uint64) tipos.Sobre {
-	return redfalsa.Cerrar(n.K, tipos.TRecibo, n.Trabajo(turno, 1, func(tipos.Ejercicio, int, int) tipos.Intento { return tipos.Intento{F: []int32{7}, X: "eog"} }))
+	return redfalsa.Cerrar(n.K, tipos.TRecibo, n.Trabajo(turno, 1, func(tipos.Ejercicio, int, int) tipos.Intento {
+		f := make([]int32, redfalsa.FichasPara(1))
+		return tipos.Intento{F: f, X: "eog", W: redfalsa.Evidencia(len(f))}
+	}))
 }
 
 // Quien crea muchas cuentas con casi nada de trabajo no gasta la comisión de todos: a esas no se les entrega. Su parte
@@ -103,13 +106,16 @@ func TestElPolvoNoGastaComision(t *testing.T) {
 		b.entregar(m.Alta(desde+1, 1))
 	}
 	for x := desde; x < hasta; x++ {
+		var l []tipos.Sobre
 		if x == desde+1 {
 			b.reloj.en(b.r.Reglas.InicioTurno(x+1)-1, 0)
 			for _, m := range motas {
-				b.entregar(polvo(m, x))
+				l = append(l, polvo(m, x))
+				b.entregar(l[len(l)-1])
 			}
 		}
 		b.turno(x, nodos, 1)
+		b.confirmar(l...)
 	}
 	b.madurar(0)
 	b.hastaPagada(0, 60)

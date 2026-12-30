@@ -1,8 +1,10 @@
 // Piezas que comparten varias páginas.
 import { alPortapapeles, h, ponTexto } from "./dom.ts";
 import { icono } from "./iconos.ts";
-import { t } from "./idioma.ts";
-import type { Modelo } from "./red/tipos.ts";
+import { duracion, fecha, fechaHora, fechaPlazo, t } from "./idioma.ts";
+import { esquiva } from "./modelo.ts";
+import { avance, AVISO, pagoDe, PLAZOS, proxima, type Situacion } from "./moneda.ts";
+import type { Modelo, Red } from "./red/tipos.ts";
 
 type Contenido = Parameters<typeof h>[2];
 
@@ -29,10 +31,49 @@ export const flecha = (href: string, texto: string, mas: Record<string, unknown>
 export const ficha = (l: ([string, Contenido] | false | null | undefined)[]) =>
   h("dl", { clase: "ficha" }, l.map((x) => x && h("div", null, h("dt", null, x[0]), h("dd", null, x[1] ?? t.sinDatos))));
 
+export const aparte = (texto: Contenido, ic = "info", clase = "") => h("p", { clase: `aparte ${clase}`.trim() }, icono(ic), h("span", null, texto));
+
 /** De dónde sale la IA que contesta. */
-export function fichaModelo(m: Pick<Modelo, "nombre" | "origen" | "licencia" | "parche"> | null | undefined): HTMLElement {
+export function fichaModelo(m: Pick<Modelo, "nombre" | "origen" | "licencia" | "parche"> | null | undefined): Contenido {
   const l = t.preguntar.lado;
-  return ficha([[l.modelo, m?.nombre], [l.creado, m?.origen], [l.licencia, m?.licencia], [l.cambios, m && (m.parche ? [m.parche.nombre, m.parche.etiqueta].filter(Boolean).join(" ") : l.ninguno)]]);
+  return [ficha([[l.modelo, m?.nombre], [l.creado, m?.origen], [l.licencia, m?.licencia], [l.cambios, m && (m.parche ? [m.parche.nombre, m.parche.etiqueta].filter(Boolean).join(" ") : l.ninguno)]]),
+    esquiva(m) && aparte(esquiva(m))];
+}
+
+// --- La moneda, igual en todas las páginas ---
+
+/** Un rato de la red, en DIA, escrito: «30 días». En una prueba son segundos. */
+export const rato = (red: Red | null | undefined, dias: number) => duracion(dias * (red?.perfil.dia ?? 86_400));
+
+/** Un día de la red. En una prueba dura segundos, y entonces hace falta la hora. */
+const eldia = (red: Red, seg: number) => (red.perfil.dia < 86_400 ? fechaHora : fecha)(seg * 1000);
+
+/** Cuándo cambia lo que se puede hacer con la moneda. */
+export const cuandoCambia = (red: Red | null | undefined, s: Situacion) => t.moneda.estados[s.estado].cuando(s.fecha ? fechaPlazo(s.fecha * 1000) : "", rato(red, AVISO));
+
+/** Si se puede enviar hoy y cuándo cambia, en dos o tres frases. */
+export const seEnvia = (red: Red | null | undefined, s: Situacion) => `${t.moneda.estados[s.estado].frase} ${cuandoCambia(red, s)}`;
+
+/** Cuándo llega, como pronto, lo que se haga esta semana. Sin red, cuánto se tarda desde que se abra. */
+export const llegaLoDeHoy = (red: Red | null | undefined, semana: number) =>
+  red ? t.moneda.pagos.esta(eldia(red, pagoDe(red, semana))) : t.moneda.pagos.sinFecha(rato(red, PLAZOS.reduce((a, d) => a + d)));
+
+/** El próximo pago: su fecha, lo que falta y por dónde va cada plazo. explica: con las razones de cada espera. */
+export function proximoPago(red: Red, ultima: number | null | undefined, explica = false): Node {
+  const p = t.moneda.pagos;
+  const semana = proxima(red, ultima);
+  const falta = pagoDe(red, semana) - Date.now() / 1000;
+  return h("div", { clase: "proximo-pago" },
+    h("p", { clase: "llegan" }, icono("reloj"), h("span", null, falta > 0 ? [p.llegan(eldia(red, pagoDe(red, semana))), " ", h("strong", null, p.quedan(duracion(falta)))] : p.yaPueden)),
+    tresPasos(avance(red, semana).map((x, i) => [p.plazos[i]![0]!, 100 * x, rato(red, PLAZOS[i]!), explica && p.plazos[i]![1]!])));
+}
+
+/** Tres pasos seguidos y lo que lleva hecho cada uno, de 0 a 100. null: está en ello y no se sabe cuánto falta. */
+export function tresPasos(l: [nombre: string, lleva: number | null, nota: string, mas?: string | false][]): HTMLElement {
+  const toca = l.findIndex((x) => x[1] === null || x[1] < 100);
+  return h("ol", { clase: "tres-pasos" }, l.map(([nombre, lleva, nota, mas], i) => h("li", { "aria-current": i === toca ? "step" : null },
+    h("progress", { max: 100, value: lleva === null ? null : lleva.toFixed(1), "aria-label": nombre }),
+    h("strong", null, nombre), h("small", null, nota), mas && h("p", null, mas))));
 }
 
 export const puntos = (l: string[], clase = "lista") => h("ul", { clase }, l.map((x) => h("li", null, x)));

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/libro"
 	"colmena/interno/sillas"
 	"colmena/interno/tipos"
 
@@ -65,7 +66,7 @@ func (a *Asiento) ocupa(quien common.Address, i int) bool {
 }
 
 // perdida dice si este puesto ya es de otra cuenta.
-func (a *Asiento) perdida() bool { return !a.ocupa(a.dir, a.yo) }
+func (a *Asiento) perdida() bool { return a.yo != SinPuesto && !a.ocupa(a.dir, a.yo) }
 
 // puedeFirmar se mira antes de firmar cualquier cosa. ms es la hora que llevará la firma, o 0 si no lleva.
 func (a *Asiento) puedeFirmar(ms int64) error {
@@ -92,7 +93,7 @@ func (a *Asiento) leerPreparada() error {
 	if err != nil {
 		return err
 	}
-	a.lista.Store(n > 0 || a.r.Sillas().Titular(a.yo).Primero)
+	a.lista.Store(n > 0 || a.yo == SinPuesto || a.r.Sillas().Titular(a.yo).Primero)
 	return nil
 }
 
@@ -249,13 +250,6 @@ func (a *Asiento) postSillas(w http.ResponseWriter, r *http.Request) {
 
 // --- Épocas pagadas cuyas cuentas nadie enseña ---
 
-// perdidasPara dice si ya no merece la pena seguir buscando las cuentas de una época pagada: la red cambió
-// de manos y ha pasado el plazo para volver a reunir sus trabajos.
-func (a *Asiento) perdidasPara(e uint32, ahora int64) bool {
-	_, si := a.r.Reabierta(e)
-	return si && ahora >= a.r.CuentasDesde(e)
-}
-
 // rehacerPagada intenta rehacer las cuentas de una época ya pagada con los trabajos que han vuelto a
 // entregar sus autores. Solo valen si dan exactamente la raíz que está en la cadena.
 func (a *Asiento) rehacerPagada(ctx context.Context, e uint32, raiz [32]byte) ([]byte, error) {
@@ -271,17 +265,45 @@ func (a *Asiento) rehacerPagada(ctx context.Context, e uint32, raiz [32]byte) ([
 	if !k.HayInforme() || k.Raiz != raiz {
 		return nil, fmt.Errorf("con los trabajos que hay salen otras cuentas (%d recibos y repasos)", len(k.Filas))
 	}
-	if err := errors.Join(a.alm.ponerTexto(e, k.Datos, k.Resumen), a.alm.ponerGastos(e, k.Datos, k.Usados)); err != nil {
+	if err := a.alm.ponerTexto(e, k.Datos, k.Resumen); err != nil {
 		return nil, err
-	}
-	// Si este puesto vio en la cadena con qué cuentas se pagaba, vale aquello: lo recargado pudo leerse en otro momento.
-	if _, hay := a.alm.dicho(e, raiz); !hay {
-		if err := a.alm.ponerDicho(e, raiz, k.Datos); err != nil {
-			return nil, err
-		}
 	}
 	a.reg.Info("cuentas de una época pagada rehechas con los trabajos de sus autores: dan lo mismo que la cadena", "epoca", e)
 	return k.Datos[:], nil
+}
+
+// completarTextos rehace enteras las cuentas de las que solo está la cola, si sus autores han vuelto a entregar los
+// trabajos. Para pagar no hace falta; sirve para que cualquiera pueda repetirlas desde cero.
+func (a *Asiento) completarTextos(ctx context.Context, f foto) error {
+	if a.ahora().Before(a.completar) {
+		return nil
+	}
+	ini := time.Now()
+	defer func() { a.completar = a.ahora().Add(max(a.t.Copiar, 20*time.Since(ini))) }()
+	for e := range f.proxima {
+		if _, si := a.r.Reabierta(e); !si || f.ahora > a.r.CuentasDesde(e) {
+			continue
+		}
+		s, _, err := a.alm.epoca(e)
+		if err != nil {
+			return err
+		}
+		datos, err := hex.DecodeString(s.Datos)
+		if t, hay := a.alm.texto(e, datos); err != nil || !hay || !libro.EsCola(t) {
+			continue
+		}
+		c, fin := context.WithTimeout(ctx, a.t.Peticion)
+		raiz, err := a.c.Cadena.Raiz(c, e)
+		fin()
+		if err != nil {
+			return err
+		}
+		a.copiarEpoca(ctx, e)
+		if _, err := a.rehacerPagada(ctx, e, raiz); err != nil {
+			a.reg.Debug("todavía no se pueden rehacer enteras unas cuentas pagadas", "epoca", e, "motivo", err)
+		}
+	}
+	return nil
 }
 
 // completas recuerda de qué épocas pagadas está aquí todo lo que nombran sus cuentas. Contarlo cuesta: mientras
@@ -314,7 +336,7 @@ func (a *Asiento) sobra(e uint32) bool {
 	ini := time.Now()
 	datos, err := hex.DecodeString(s.Datos)
 	t, hay := a.alm.texto(e, datos)
-	if err != nil || !hay {
+	if err != nil || !hay || libro.EsCola(t) { // con la cola se sabe lo que se pagó, pero no de qué trabajos sale: ver completarTextos
 		return false
 	}
 	var ids []string

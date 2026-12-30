@@ -2,14 +2,17 @@ package main
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,6 +22,7 @@ import (
 	"colmena/interno/cartera"
 	"colmena/interno/claves"
 	"colmena/interno/libro/redfalsa"
+	"colmena/interno/merkle"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
@@ -32,14 +36,20 @@ type redDePrueba struct {
 	red      perfil.Red
 	mem      *cadena.Memoria
 	ficheros string
+	puestos  [9]*ecdsa.PrivateKey
+	adelanto atomic.Int64 // segundos que va la cadena por delante del reloj de verdad
 }
 
-func nuevaRedDePrueba(t *testing.T, semilla string, puesto0 *claves.Claves) *redDePrueba {
+func nuevaRedDePrueba(t *testing.T, semilla string, puesto0 *claves.Claves, cambia ...func(*perfil.Perfil)) *redDePrueba {
 	t.Helper()
-	n := uint64(perfil.Perfiles["local"].RondasTurno)
+	p := perfil.Perfiles["local"]
+	for _, f := range cambia {
+		f(&p)
+	}
+	n := uint64(p.RondasTurno)
 	g := azar.Instante(azar.Ronda(time.Now().Unix()) / n * n)
-	r := redfalsa.Nueva(redfalsa.Opciones{Semilla: semilla, Genesis: g, URL: func(int) string { return "http://127.0.0.1:9/a0" }})
-	x := &redDePrueba{t: t, red: r.Red, ficheros: t.TempDir()}
+	r := redfalsa.Nueva(redfalsa.Opciones{Semilla: semilla, Perfil: &p, Genesis: g, URL: func(int) string { return "http://127.0.0.1:9/a0" }})
+	x := &redDePrueba{t: t, red: r.Red, ficheros: t.TempDir(), puestos: r.Puestos}
 	x.red.Azar = "" // nadie llega a pedirlo
 	if puesto0 != nil {
 		d, _ := puesto0.DireccionPuesto(0)
@@ -51,7 +61,7 @@ func nuevaRedDePrueba(t *testing.T, semilla string, puesto0 *claves.Claves) *red
 		}
 	}
 	c := cadena.ConfigMemoria{CadenaID: x.red.CadenaID, Nombre: "ENSAYO SIN VALOR", Simbolo: "ENSAYO", Empresa: redfalsa.Dir(r.Empresa), Genesis: g, Dia: x.red.Perfil.Dia,
-		Contratos: x.red.Contratos, Reloj: func() int64 { return time.Now().Unix() }}
+		Contratos: x.red.Contratos, Reloj: func() int64 { return time.Now().Unix() + x.adelanto.Load() }}
 	for i, p := range x.red.Puestos {
 		c.Asientos[i] = common.HexToAddress(p.Dir)
 	}
@@ -170,6 +180,77 @@ func TestPuestoSeAbreYSeCierraSolo(t *testing.T) {
 	if c, _ := pedir(); s.lleva(5) || c != 503 || !dijo(s, "otra cuenta ocupa ahora este puesto") {
 		t.Fatal("ya no es suyo y sigue abierto, o no lo ha dicho")
 	}
+}
+
+// cobra hace que una cuenta haya cobrado una semana: sin eso no se puede pedir ningún puesto.
+func (x *redDePrueba) cobra(cuenta common.Address) {
+	x.t.Helper()
+	ctx, dia := context.Background(), x.red.Perfil.Dia
+	no := func(err error) {
+		if err != nil {
+			x.t.Helper()
+			x.t.Fatal(err)
+		}
+	}
+	x.adelanto.Add(37*dia + 1)
+	p := merkle.Pago{Cuenta: cuenta, Nuevas: big.NewInt(17), Uso: new(big.Int)}
+	a, err := merkle.Nuevo([]merkle.Pago{p})
+	no(err)
+	inf := cadena.Informe{U: big.NewInt(1), Uso: new(big.Int), Raiz: a.Raiz()}
+	res, err := x.mem.ResumenInforme(ctx, inf)
+	no(err)
+	var f [9][]byte
+	for i := range 6 {
+		f[i], err = cadena.FirmarResumen(x.puestos[i], res)
+		no(err)
+	}
+	_, err = x.mem.Publicar(ctx, inf, f)
+	no(err)
+	x.adelanto.Add(3*dia + 1)
+	_, err = x.mem.Finalizar(ctx)
+	no(err)
+	h, err := a.Prueba(cuenta)
+	no(err)
+	_, err = x.mem.Cobrar(ctx, []cadena.Cobro{{Pago: p, Prueba: h}})
+	no(err)
+}
+
+// La cartera de quien ha trabajado está en la carpeta «carteras» del servidor. En cuanto se cumplen los 7 DIA de su petición, se
+// sienta: con días de verdad se mira cada varios minutos, y ese rato de más lo aprovecharía quien tiene la silla para vetar.
+func TestOcupaEnCuantoSeCumpleElPlazo(t *testing.T) {
+	x := nuevaRedDePrueba(t, "ocupa", nil, func(p *perfil.Perfil) { p.Dia, p.RondasTurno = 86400, 200 })
+	dia, datos := x.red.Perfil.Dia, t.TempDir()
+	ctx, fin := context.WithTimeout(context.Background(), 30*time.Second)
+	defer fin()
+	dir := filepath.Join(datos, "carteras", "ana")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	w, err := cartera.Crear(filepath.Join(dir, cartera.Fichero), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.cobra(w.Cuenta())
+	x.adelanto.Add(61 * dia) // nadie ha dado señales
+	if _, err := x.mem.Como(w.Cuenta()).Aspirar(ctx, 7); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := x.servidor(datos, nil)
+	s.o.pedirSillas = true
+	x.adelanto.Add(7*dia - 4)
+	fuera := make(chan error, 1)
+	go func() { fuera <- s.gestor.correr(ctx) }()
+	for ini := time.Now(); ; time.Sleep(100 * time.Millisecond) {
+		l, err := x.mem.Asientos(ctx)
+		if err != nil || time.Since(ini) > 15*time.Second {
+			t.Fatal("no se ha sentado al cumplirse el plazo", err)
+		}
+		if l[7].Quien == w.Cuenta() {
+			break
+		}
+	}
+	fin()
+	<-fuera
 }
 
 // Dos servidores con la misma cartera: darían acuses distintos por el mismo puesto. Se queda el que lo ha

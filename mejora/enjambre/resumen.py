@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 
 LINEAS, LETRAS = 200, 4000
-SIN = ("banco.jsonl", "manifiesto.json", "estado.json", "repartos.jsonl", "lista.jsonl", "apartados.jsonl")  # ya se conocen o no dicen nada
+SIN = ("banco.jsonl", "manifiesto.json", "estado.json", "repartos.jsonl", "lista.jsonl", "apartados.jsonl", "historia.jsonl")  # ya se conocen o no dicen nada
 
 
 def _corto(f: Path):

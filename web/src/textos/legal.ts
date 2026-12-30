@@ -29,8 +29,10 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
           "Qué datos usamos y para qué",
           [
             "Tu pregunta y la conversación: para contestarte. Viajan cifradas hasta el ordenador que contesta. Quien lo administra podría leerlas. También podría quien lleva el servidor que te enseña esta página, si la cambiara.",
+            "El tamaño y la hora de tus preguntas: los servidores de entrada las llevan cerradas. Aun así ven cuánto ocupan, más o menos, y cada cuánto preguntas.",
             "Tu dirección de internet: para darte servicio y frenar abusos.",
-            "Si ayudas con tu ordenador: la dirección de tu monedero, tus horas de trabajo y tus monedas de ensayo. Sirven para hacer las cuentas y son públicas.",
+            "Si ayudas con tu ordenador: la dirección de tu cartera, tus horas de trabajo y tus monedas. Sirven para hacer las cuentas y son públicas.",
+            "Desde que aceptas ayudar o usas monedas: el programa pregunta cada minuto a los servidores por tu cartera. Así saben su dirección y la tuya de internet.",
             "Si nos escribes: tu correo y lo que nos cuentes, para responderte.",
           ],
         ],
@@ -51,7 +53,9 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
           "Quién más los recibe",
           [
             "Las empresas que nos alquilan los servidores: [PROVEEDORES Y PAÍSES]. Trabajan para nosotros con un contrato de datos: [PENDIENTE].",
-            "La página «Moneda» y el programa hablan también con servicios públicos que no son nuestros, como la red Arbitrum One. Ven tu dirección de internet, nunca tus preguntas.",
+            "La página y el programa leen la moneda en la red pública Arbitrum One. El programa habla además con el sorteo público y con el sitio de donde baja la IA.",
+            "El programa mira cada 6 horas si hay una versión nueva, en el sitio público donde se avisa de ellas.",
+            "Esos servicios no son nuestros. Ven tu dirección de internet, nunca tus preguntas.",
           ],
         ],
         [
@@ -65,7 +69,7 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
         [
           "Lo que se queda en tu dispositivo",
           [
-            "En la web no usamos cookies ni programas de seguimiento. Se guarda en tu dispositivo el idioma, que aceptaste el aviso y la lista de servidores.",
+            "En la web no usamos cookies ni programas de seguimiento. Se guardan en tu dispositivo el idioma, los colores, que aceptaste el aviso y listas públicas, como la de servidores.",
             "El programa usa una sola cookie. Sirve para que nadie más de ese ordenador pueda abrir tu ventana.",
           ],
         ],
@@ -84,15 +88,20 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
         [
           "Qué es esta página",
           [
-            "Es la entrada a un proyecto de código abierto en pruebas. Nadie de fuera lo ha revisado todavía.",
+            "Es la entrada a un proyecto de código abierto. Es su primera versión y nadie de fuera la ha revisado todavía.",
             "Las respuestas las escribe una inteligencia artificial y pueden tener errores.",
           ],
         ],
         [
-          "La moneda de ensayo",
+          "La moneda",
           [
-            "La moneda que aparece aquí es un ensayo técnico sin valor. No se vende ni se puede enviar, y dejará de funcionar.",
-            "Nada de esta página es una oferta. Nada de lo que hagas aquí te da derecho a recibir otra cosa.",
+            "Las monedas se crean para pagar trabajo comprobado. De cada 100, 85 son para quien trabaja, 10 para la empresa y 5 para un fondo común. Las de la empresa quedan bloqueadas un año.",
+            "La moneda nace cerrada: se gana, se guarda y se gasta en la IA, pero no se puede enviar a otra persona. Se abre una sola vez y para siempre.",
+            "La empresa puede adelantar esa fecha avisando 7 días antes. Si no hace nada, se abre sola un año después de empezar. La página «Moneda» dice cómo está hoy.",
+            "Puede que nunca valga nada. No prometemos cambiarla por dinero ni por otra cosa.",
+            "Nadie de fuera ha revisado sus contratos. Si tienen un fallo, no se puede deshacer.",
+            "Hoy la empresa controla los nueve puestos que aprueban los pagos. La página «Estado» dice qué más controla y cuándo dejará de hacerlo.",
+            "Cómo trata la ley esta moneda y dónde está su documento informativo: [PENDIENTE DE ABOGADO].",
           ],
         ],
         [
@@ -126,15 +135,25 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
           [
             "Debes ser mayor de 18 años y poder decidir sobre ese ordenador. No lo instales en el trabajo sin permiso.",
             "Gasta luz e internet por tu cuenta. Puedes parar y quitarlo cuando quieras.",
-            "Recibes monedas de ensayo por el trabajo que se puede demostrar, después de comprobar una parte. No valen dinero y no prometemos cambiarlas por nada.",
-            "El trabajo que nadie llegue a comprobar puede quedarse sin pagar. Al principio será normal.",
-            "Un trabajo falso no se paga. El resto de tu trabajo de ese periodo solo se paga si lo comprueban nuestros servidores.",
+            "Recibes monedas por el trabajo que se puede demostrar, después de comprobar una parte. Las de una semana llegan, como pronto, 33 días después de que acabe.",
+            "El trabajo que nadie llegue a comprobar puede quedarse sin pagar. Las primeras semanas será normal.",
+            "Un trabajo falso no se paga. El resto de tu trabajo de esa semana solo se paga si lo comprueban nuestros servidores.",
+          ],
+        ],
+        [
+          "Sobre las monedas",
+          [
+            "Puede que nunca valgan nada. No prometemos cambiarlas por dinero ni por otra cosa. Cómo funcionan está en el aviso legal.",
+            "Dependen de 12 palabras que solo tienes tú. Si las pierdes, nadie puede devolverte las monedas.",
+            "Gastarlas solo hace que tus preguntas pasen antes. Lo gastado no se devuelve.",
+            "Un pago ya hecho no se puede deshacer, tampoco si hubo un error.",
+            "Si puedes echarte atrás y en qué plazo, y qué impuestos tocan: [PENDIENTE DE ABOGADO].",
           ],
         ],
         [
           "Lo que no prometemos",
           [
-            "Es una versión en pruebas y puede fallar, pararse o cambiar.",
+            "Es la primera versión y puede fallar, pararse o cambiar. Nadie de fuera ha revisado el programa.",
             "Esto no quita los derechos que la ley te da como persona consumidora. Límites de responsabilidad: [PENDIENTE DE ABOGADO].",
           ],
         ],
@@ -159,8 +178,10 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
           "What data we use and why",
           [
             "Your question and the conversation: to answer you. They travel encrypted to the computer that answers. Whoever runs it could read them. So could whoever runs the server that shows you this page, by changing it.",
+            "The size and the time of your questions: the entry servers carry them closed. Even so, they see roughly how big they are and how often you ask.",
             "Your internet address: to serve you and to stop abuse.",
-            "If you help with your computer: your purse address, your working hours and your trial coins. They are used for the accounts and they are public.",
+            "If you help with your computer: your purse address, your working hours and your coins. They are used for the accounts and they are public.",
+            "Once you agree to help or use coins: the program asks the servers about your purse every minute. That tells them its address and your internet address.",
             "If you write to us: your e-mail and what you tell us, so we can reply.",
           ],
         ],
@@ -181,7 +202,9 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
           "Who else receives it",
           [
             "The companies that rent us the servers: [PROVIDERS AND COUNTRIES]. They work for us under a data contract: [PENDING].",
-            "The “Coin” page and the program also talk to public services that are not ours, such as the Arbitrum One network. They see your internet address, never your questions.",
+            "This page and the program read the coin from the public network Arbitrum One. The program also talks to the public draw and to the site it downloads the AI from.",
+            "The program checks every 6 hours whether there is a new version, on the public site where they are announced.",
+            "Those services are not ours. They see your internet address, never your questions.",
           ],
         ],
         [
@@ -195,7 +218,7 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
         [
           "What stays on your device",
           [
-            "On the web we use no cookies and no tracking. Your device stores the language, that you accepted the notice and the list of servers.",
+            "On the web we use no cookies and no tracking. Your device stores the language, the colours, that you accepted the notice and public lists, such as the list of servers.",
             "The program uses a single cookie. It stops anyone else on that computer from opening your window.",
           ],
         ],
@@ -211,15 +234,20 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
         [
           "What this page is",
           [
-            "It is the way in to an open-source project that is still being tested. Nobody from outside has reviewed it yet.",
+            "It is the way in to an open-source project. This is its first version and nobody from outside has reviewed it yet.",
             "An artificial intelligence writes the answers, and they can contain mistakes.",
           ],
         ],
         [
-          "The trial coin",
+          "The coin",
           [
-            "The coin shown here is a technical trial with no value. It is not sold, it cannot be sent, and it will stop working.",
-            "Nothing on this page is an offer. Nothing you do here gives you the right to receive anything else.",
+            "Coins are created to pay for checked work. Of every 100, 85 go to whoever works, 10 to the company and 5 to a common fund. The company's stay locked for a year.",
+            "The coin starts closed: you can get it, keep it and spend it on the AI, but it cannot be sent to another person. It opens only once and for ever.",
+            "The company can bring that date forward with 7 days of notice. If it does nothing, the coin opens on its own one year after the start. The “Coin” page says how it is today.",
+            "It may never be worth anything. We do not promise to exchange it for anything, money included.",
+            "Nobody from outside has reviewed its contracts. If they have a fault, it cannot be undone.",
+            "Today the company controls the nine seats that approve the payments. The “Status” page says what else it controls and when it will stop.",
+            "How the law treats this coin and where its information document is: [WAITING FOR A LAWYER].",
           ],
         ],
         [
@@ -250,15 +278,25 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
           [
             "You must be over 18 and be allowed to decide about that computer. Do not install it at work without permission.",
             "It uses your electricity and your internet. You can stop it and remove it whenever you want.",
-            "You receive trial coins for the work that can be proved, after part of it has been checked. They are worth no money and we do not promise to exchange them for anything.",
-            "Work that nobody gets to check may stay unpaid. At first this will be normal.",
-            "False work is not paid. The rest of your work in that period is only paid if our own servers check it.",
+            "You receive coins for the work that can be proved, after part of it has been checked. Those of one week arrive, at the earliest, 33 days after it ends.",
+            "Work that nobody gets to check may stay unpaid. In the first weeks this will be normal.",
+            "False work is not paid. The rest of your work in that week is only paid if our own servers check it.",
+          ],
+        ],
+        [
+          "About the coins",
+          [
+            "They may never be worth anything. We do not promise to exchange them for anything, money included. The legal notice says how they work.",
+            "They depend on 12 words that only you have. If you lose them, nobody can give you the coins back.",
+            "Spending them only makes your questions go first. What is spent is not given back.",
+            "A payment that has been made cannot be undone, not even if there was a mistake.",
+            "Whether you can change your mind and for how long, and which taxes apply: [WAITING FOR A LAWYER].",
           ],
         ],
         [
           "What we do not promise",
           [
-            "This is a test version. It can fail, stop or change.",
+            "This is the first version. It can fail, stop or change. Nobody from outside has reviewed the program.",
             "This does not remove the rights the law gives you as a consumer. Limits of liability: [WAITING FOR A LAWYER].",
           ],
         ],

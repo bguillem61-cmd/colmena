@@ -8,16 +8,18 @@ El orden y cómo saber que cada uno ha salido bien están en PASOS.md.
                                         llaves de sus puestos, para mandarles las de uno perdido
   ensayo.py reiniciar                   apaga y enciende cada servidor y mira desde fuera que vuelve a contestar
   ensayo.py copia-llaves                junta en un fichero la copia cerrada de las llaves de los nueve puestos
-  ensayo.py comisiones PERFIL [--cuentas N] [--si]    reparte el dinero de las comisiones para todo el ensayo
+  ensayo.py comisiones PERFIL [--cuentas N] [--si]    reparte el dinero de las comisiones: para todo el ensayo, o para un año
   ensayo.py contratos PERFIL [--si]     crea los contratos y junta la red
-  ensayo.py orden [--simulacro S=TIPO:SEGUNDOS] [--firman K2,K3] [--primero S]
-                                        firma la orden, la da a un servidor y, si contesta bien, a los demás
+  ensayo.py contratos definitivo [--huella H --frase "…" --si]    la moneda de verdad: sin --si dice lo que falta y lo que costaría
+  ensayo.py orden [--simulacro S=TIPO:SEGUNDOS] [--firman K2,K3] [--primero S] [--permitir ACCION.json] [--vetar 0x…]
+                                        firma la orden, la da a un servidor y, si contesta bien, a los demás. Con --permitir sus puestos
+                                        pueden firmar esa decisión, y con --vetar la paran (red silla accion)
   ensayo.py mirar                       salud, orden, puestos, pagos y si llega el dinero de las comisiones
 
 Lo privado (claves de las órdenes, cartera que paga, códigos) vive fuera del repositorio, en RED_SECRETOS.
-El perfil «definitivo» no se puede usar aquí: necesita el permiso expreso de la dueña del proyecto.
+El perfil «definitivo» solo se crea con el permiso expreso de la dueña del proyecto: nadie podrá cambiarlo después.
 """
-import argparse, base64, hashlib, json, os, pathlib, re, socket, subprocess, sys, time, urllib.request
+import argparse, base64, datetime, hashlib, json, os, pathlib, re, socket, subprocess, sys, time, urllib.request
 import nube
 
 AQUI = pathlib.Path(__file__).resolve().parent
@@ -250,17 +252,19 @@ LEE_ESTO = [
 ]
 
 
-def previstos(hay): return sorted((int(n), d) for a in hay.values() for n, d in a["publicas"]["puestos"].items())
+def previstos(hay):
+    """La llave de cada puesto según el reparto de servidores.json. Un servidor puede tener alguna más: la de un puesto que ha pasado a otro."""
+    return {(n, hay[i]["publicas"]["puestos"].get(str(n))) for i, s in conf()["servidores"].items() if i in hay for n in s["puestos"]}
 
 
 def no_cuadra(f, hay):
     """Por qué una copia no sirve para las llaves que tienen ahora los servidores. Vacío = sirve."""
-    van, son = sorted((int(n), d) for p in f["paquetes"] for n, d in p["puestos"].items()), previstos(hay)
+    van = [(int(n), d) for p in f["paquetes"] for n, d in p["puestos"].items()]
     if {f["codigo"], *(p["codigo"] for p in f["paquetes"])} != {nube.codigo_copia()}:
         return "está cerrada para otro código, no para el «codigo_copia» de servidores.json"
-    if len({p["ct"] for p in f["paquetes"]}) != len(f["paquetes"]) or len({d for _, d in van}) != 9:
-        return "no tiene los nueve puestos, cada uno una vez"
-    return "" if van == son else "no es la de los puestos que tienen ahora los servidores"
+    if len({p["ct"] for p in f["paquetes"]}) != len(f["paquetes"]) or len({d for _, d in van}) != len(van) or len({n for n, _ in van}) != 9:
+        return "no tiene los nueve puestos, cada llave una vez"
+    return "" if previstos(hay) <= set(van) else "no es la de los puestos que tienen ahora los servidores"
 
 
 def copia_buena(hay):
@@ -319,14 +323,37 @@ def textos_sin_rellenar():
     return sorted({x for x in map(bytes.decode, re.findall(rb"\[(?:[A-Z ,-]|\xc3[\x80-\xbf])+]", b)) if any(h in x for h in HUECOS)})
 
 
-def contratos(perfil, si):
-    if perfil not in ("ensayo-cerrado", "ensayo-publico"):
-        sys.exit("aquí solo se crean ensayos")
+def huella(copia): return re.search(r"Huella: ([0-9a-f]{8})", corre(RED, "silla", "copia", "ver", copia))[1]
+
+
+def falta_para_la_definitiva(c, hay, suya):
+    """Lo que tiene que estar antes de crear una moneda que nadie podrá corregir. Que la cuenta de la empresa sea una cartera de
+    varias firmas lo mira en la cadena «red desplegar»."""
+    f, copia = [], copia_buena(hay)
+    if not all(c["moneda"][x].strip() for x in ("nombre", "simbolo")):
+        f.append("el nombre y el símbolo, en «moneda» de servidores.json")
+    if copia and suya != huella(copia):
+        f.append("que la dueña haya probado la copia de las llaves con sus 12 palabras: --huella, con las ocho letras y números que le salen a ella")
+    # La prueba cerrada tiene que haberse hecho en la cadena de verdad y con estos mismos contratos.
+    p = RAIZ / "pruebas/resultados/ensayo-real.json"
+    r = json.loads(p.read_text()) if p.exists() else {}
+    if r.get("simulacion") is not False or r.get("bien") is not True:
+        f.append(f"la prueba cerrada en la cadena de verdad, entera y bien ({p.relative_to(RAIZ)})")
+    elif r.get("contratos") != {x.stem: sha(x.read_bytes()) for x in sorted((RAIZ / "contratos/abi").glob("*.bin"))}:
+        f.append("repetir la prueba cerrada: se hizo con otros contratos")
+    return f
+
+
+def contratos(perfil, si, suya="", frase=""):
+    if perfil not in ("ensayo-cerrado", "ensayo-publico", "definitivo"):
+        sys.exit(f"no conozco el perfil «{perfil}»: ensayo-cerrado, ensayo-publico o definitivo")
     hay, c = altas(), conf()
     if set(hay) != set(c["servidores"]):
         sys.exit("primero tienen que contestar todos los servidores: ensayo.py encender")
+    if sorted(n for s in c["servidores"].values() for n in s["puestos"]) != list(range(9)):
+        sys.exit("en servidores.json cada uno de los nueve puestos, del 0 al 8, tiene que estar en un solo servidor")
     # Antes de gastar nada, lo que haría inservible la red que se va a crear.
-    if perfil == "ensayo-publico":
+    if perfil != "ensayo-cerrado":
         if not c["responsable"].strip() or not c["contacto"].strip() or "[" in c["responsable"] + c["contacto"]:
             sys.exit("faltan «responsable» y «contacto» en servidores.json: una red pública no se abre sin decir quién responde")
         if h := textos_sin_rellenar():
@@ -335,6 +362,10 @@ def contratos(perfil, si):
         sin = [i for i in c["servidores"] if leer("reiniciados.json", {}).get(i) != maquinas()[i]["id"]]
         if sin:
             sys.exit("faltan por reiniciar y mirar desde fuera: " + ", ".join(sin) + " (ensayo.py reiniciar)")
+        if perfil == "definitivo" and (f := falta_para_la_definitiva(c, hay, suya)):
+            print("Antes de crear la moneda definitiva falta:\n  - " + "\n  - ".join(f))
+            if si:
+                sys.exit("no se ha creado nada")
     elif not c["cuentas_admitidas"]:
         sys.exit("falta «cuentas_admitidas» en servidores.json: en la prueba cerrada solo entran nuestras carteras")
     man, camp, banco = (RAIZ / x for x in (c["manifiesto"], c["campanas"][perfil], c["bancos"][perfil]))
@@ -348,9 +379,9 @@ def contratos(perfil, si):
         if c["dominio"] and adonde_apunta(f"{i}.{c['dominio']}") != a["ip"]:
             sys.exit(f"{i}.{c['dominio']} todavía no apunta a {a['ip']}: cámbialo donde se compró el dominio")
     sillas = [None] * 9
-    for a in hay.values():
-        for n, d in a["publicas"]["puestos"].items():
-            sillas[int(n)] = d
+    for i, a in hay.items():
+        for n in c["servidores"][i]["puestos"]:
+            sillas[n] = a["publicas"]["puestos"].get(str(n))
     f = D / f"contratos-{perfil}.json"
     if not f.exists():
         # Hasta el primer pago nadie puede relevar a un puesto: sin copia, perder dos servidores dejaría la red sin pagos para siempre.
@@ -358,21 +389,50 @@ def contratos(perfil, si):
         if not copia:
             sys.exit("no hay copia de las llaves de esos nueve puestos: ensayo.py copia-llaves, y que la dueña la pruebe antes de seguir (PASOS.md, paso 5)")
         print(corre(RED, "silla", "copia", "ver", copia))
+        if perfil == "definitivo":
+            de_verdad = ["--nombre", c["moneda"]["nombre"], "--simbolo", c["moneda"]["simbolo"], "--confirmo-definitivo", frase]
         print(corre(RED, "desplegar", "--perfil", perfil, "--rpc", ",".join(RPC), "--clave-fichero", S / "desplegador", "--asientos", ",".join(sillas), "--copia", copia,
-                    "--empresa", c["cuenta_empresa"], "--salida", f, "--si" if si else "--solo-estimar"))
+                    "--empresa", c["cuenta_empresa"], *(de_verdad if perfil == "definitivo" else ["--dia", str(c["dia_prueba_cerrada"])] if perfil == "ensayo-cerrado" else []), "--salida", f, "--si" if si else "--solo-estimar"))
     if not f.exists():
         return
     guardar("altas.json", hay)  # con los puestos que tendrá una máquina recuperada
     lista = lambda k: ",".join(i for i, s in c["servidores"].items() if s.get(k))
     corre(sys.executable, "-B", AQUI / "componer.py", "--contratos", f, "--servidores", D / "altas.json", "--manifiesto", man, "--campana", camp,
-          "--empresa", c["cuenta_empresa"], "--responsable", c["responsable"], "--contacto", c["contacto"], "--contestan", lista("contesta"), "--arbitros", lista("arbitro"),
+          "--empresa", c["cuenta_empresa"], "--responsable", c["responsable"], "--contacto", c["contacto"], "--contestan", lista("contesta"), "--arbitros", ",".join(filter(None, [lista("arbitro"), *c.get("arbitros_de_fuera", [])])),
           "--dominio", c["dominio"], "--admitidas", ",".join(c["cuentas_admitidas"]) if perfil == "ensayo-cerrado" else "",
           *[x for r in RPC for x in ("--rpc", r)], "--salida", D / f"red-{perfil}.json")
+    if not any(suyos(i, perfil) for i in hay):
+        sys.exit("ninguno de los nueve puestos de esa red lo ocupa una llave de estos servidores: o son los de otra red, o se han hecho de nuevo y les faltan las suyas")
     guardar("vigente.json", {"perfil": perfil})
     print("red lista:", D / f"red-{perfil}.json")
+    if perfil == "definitivo":
+        print(corre(RED, "desplegar", "--publicar-fuente", RAIZ / "contratos", "--contratos", f))
 
 
 # --- Las órdenes ---
+
+def decidir(permitir, vetar):
+    """Apunta lo que la dueña permite firmar, o manda parar, a los puestos de sus servidores. Va en todas las órdenes desde entonces, hasta
+    que ya no puede quedar nada por hacer. Devuelve los ficheros que hay que publicar con la orden."""
+    d, fich = leer("decisiones.json", {"permitidas": [], "vetar": []}), {}
+    red = D / f"red-{leer('vigente.json', {}).get('perfil')}.json"
+    if (permitir or vetar) and not red.exists():
+        sys.exit("todavía no hay red: sus puestos no pueden decidir nada")
+    for f in map(pathlib.Path, permitir):
+        print(corre(RED, "silla", "accion", "ver", f, "--red", red, "--datos", D))  # quien da la orden ve lo que permite
+        a = json.loads(f.read_text())
+        if a not in d["permitidas"]:
+            d["permitidas"].append(a)
+        donde = a.get("vigencia", {}).get("direccion", "")
+        if donde.startswith(crudo("vigencias/")):  # se publica aquí mismo, al lado de las órdenes
+            fich |= {donde.removeprefix(crudo("")).rsplit("/", 1)[0] + "/" + x.name: x.read_bytes() for x in (f.parent / "publicar").iterdir()}
+    d["vetar"] += [x for x in vetar if x not in d["vetar"]]
+    if d["permitidas"]:  # como mucho, 14 días para firmarla, 7 de aviso y 28 para hacerla; esto cuenta desde que caducan las firmas
+        dia = json.loads(red.read_text())["perfil"]["dia"]
+        d["permitidas"] = [a for a in d["permitidas"] if datetime.datetime.fromisoformat(a["caduca"]).timestamp() + 40 * dia > time.time()]
+    guardar("decisiones.json", d)
+    return fich
+
 
 def base_orden():
     """Todo lo que lleva la orden menos su número, para quién es y las averías."""
@@ -388,13 +448,17 @@ def base_orden():
             fich[f"ficheros/{sha(b)[:16]}-{n}"] = b
             o["extras"][n] = {"url": crudo(f"ficheros/{sha(b)[:16]}-{n}"), "sha256": sha(b)}
         for i, s in c["servidores"].items():
-            o["args"][i] = [*(["--arbitro"] if s.get("arbitro") else []), *(["--contesta"] if s.get("contesta") else []), "--responsable", c["responsable"], "--pais", s.get("pais", ""),
+            o["args"][i] = [*(["--arbitro"] if s.get("arbitro") else []), *(["--contesta"] if s.get("contesta") else []), "--vetar-lo-que-no-conozca", "--responsable", c["responsable"], "--pais", s.get("pais", ""),
                             *(["--nombres", ",".join([f"{i}.{c['dominio']}", *nombres(hay[i]["ip"])])] if c["dominio"] else [])]
+            # Cada servidor pide solo los puestos que queden libres, con las carteras que haya en la carpeta «carteras» de sus datos.
+            o["args"][i].append("--pedir-sillas")
     for i, a in hay.items():
         if b := recuperadas(i, a):
             n = f"{sha(b)[:16]}-llaves-{i}.json"
             fich["ficheros/" + n] = b
             o["extras"][f"llaves-{i}.json"] = {"url": crudo("ficheros/" + n), "sha256": sha(b)}
+    if any((d := leer("decisiones.json", {})).values()):
+        o["decisiones"] = d
     return o, fich
 
 
@@ -436,6 +500,16 @@ def no_contesta(u):
         return f"{u} no contesta: {str(e)[:100]}"
 
 
+def suyos(i, perfil):
+    """Los puestos que ocupa ahora un servidor. Lo dice la cadena: uno nuevo tiene ya sus llaves, y sus puestos no son suyos hasta que se
+    aprueba el relevo. Si no se puede leer, los de servidores.json."""
+    llaves = altas()[i]["publicas"]["puestos"]
+    r = subprocess.run([RED, "silla", "ver", "--json", "--red", str(D / f"red-{perfil}.json"), "--datos", str(D)], capture_output=True, text=True)
+    if r.returncode:
+        return conf()["servidores"][i]["puestos"]
+    return [n for n, x in enumerate(json.loads(r.stdout)["sillas"]) if llaves.get(str(n)) == x["titular"]]
+
+
 def fallos_fuera(i, perfil):
     """Lo que no está bien en un servidor visto desde fuera. Vacío = todo bien."""
     u = direcciones(i)[0]
@@ -448,7 +522,7 @@ def fallos_fuera(i, perfil):
             return [f"{u} no enseña en qué red está: {str(e)[:100]}"]
         if suya.lower() != red["contratos"]["liquidador"].lower():
             malos.append(f"{i} está en otra red")
-        for n in conf()["servidores"][i]["puestos"]:
+        for n in suyos(i, perfil):
             try:
                 bajar(f"{u}/a{n + 1}/v1/salud", 15)
             except OSError as e:
@@ -466,7 +540,7 @@ def esperar_bien(i, num, perfil):
     return "; ".join(malos)
 
 
-def orden(simulacros, firman, primero):
+def orden(simulacros, firman, primero, permitir=(), vetar=()):
     """Primero a un solo servidor. Solo si ese contesta bien desde fuera, a los demás."""
     c, perfil = conf(), leer("vigente.json", {}).get("perfil")
     if set(altas()) != set(c["servidores"]):
@@ -480,8 +554,9 @@ def orden(simulacros, firman, primero):
         averias[m[1]] = (m[2], int(m[3]))
     # Se empieza por uno que no conteste a personas: si algo va mal, nadie se queda a medias.
     primero = primero or next((i for i, s in c["servidores"].items() if not s.get("contesta")), next(iter(c["servidores"])))
+    mas = decidir(permitir, vetar)
     o, fich = base_orden()
-    num = dar(o, fich, [primero], {}, firman)
+    num = dar(o, fich | mas, [primero], {}, firman)
     if por := esperar_bien(primero, num, perfil):
         sys.exit(f"la orden {num} no ha ido bien en {primero}: {por}.\nNo se ha dado a los demás, que siguen como estaban.")
     print(primero, "va bien con la orden", num)
@@ -512,13 +587,17 @@ def mirar():
               "épocas", [(x["epoca"], x["estado"]) for x in (e.get("epocas") or [])[:4]])
         if q.get("num", 0) < o.get("num", 0):
             avisos.append(f"{i}: va por la orden {q.get('num')} y la última es la {o['num']}" + (", que ahí no arranca" if q.get("mala") == o["num"] else ""))
-        for n in conf()["servidores"][i]["puestos"]:
+        lleva = suyos(i, perfil) if perfil else []
+        if perfil and i in conf()["servidores"]:
+            avisos += [f"el puesto {n + 1} todavía no es de {i}: la cadena dice que lo ocupa otra llave. O falta aprobar el relevo, o a {i} le faltan las suyas"
+                       for n in conf()["servidores"][i]["puestos"] if n not in lleva]
+        for n in lleva:
             try:
                 avisos += [f"puesto {n + 1}: {p['texto']}" for p in json.loads(bajar(f"{u}/a{n + 1}/v1/estado", 15)).get("problemas", [])]
             except (OSError, ValueError):
                 pass  # ya está dicho arriba que no contesta
     if perfil and hay:
-        # Lo mismo que calculan los puestos, para cada cartera y hasta el final del ensayo. En la prueba cerrada solo cobramos nosotros.
+        # Lo mismo que calculan los puestos, para cada cartera y hasta el final del ensayo, o para un año. En la prueba cerrada solo cobramos nosotros.
         r = subprocess.run([RED, "repartir-comision", "--mirar", "--rpc", ",".join(RPC), "--red", str(D / f"red-{perfil}.json"),
                             "--cuentas", "2" if perfil == "ensayo-cerrado" else "10",
                             "--a", ",".join(a["publicas"]["servicio"] for a in hay.values())], capture_output=True, text=True)
@@ -542,12 +621,16 @@ def main():
     p.add_argument("--simulacro", action="append", default=[])
     p.add_argument("--firman", default="", help="claves que firman, separadas por comas; sin esto, todas las que haya aquí")
     p.add_argument("--primero", default="", help="servidor que recibe la orden antes que los demás")
+    p.add_argument("--permitir", action="append", default=[], help="con orden: fichero de una decisión que pueden firmar los puestos de los servidores")
+    p.add_argument("--vetar", action="append", default=[], help="con orden: identificador de una decisión anunciada que deben parar")
+    p.add_argument("--huella", default="", help="con «contratos definitivo»: la que ve la dueña al probar la copia de las llaves")
+    p.add_argument("--frase", default="", help="con «contratos definitivo»: la que pide «red desplegar», exacta")
     a = p.parse_args()
     if a.paso in ("version", "comisiones", "contratos") and not a.que:
         p.error(f"{a.paso}: falta decir cuál")
     {"claves": claves, "version": lambda: version(a.que), "encender": lambda: encender(a.recuperar), "reiniciar": reiniciar, "copia-llaves": copia_llaves,
-     "comisiones": lambda: comisiones(a.que, a.cuentas, a.si), "contratos": lambda: contratos(a.que, a.si),
-     "orden": lambda: orden(a.simulacro, [x for x in a.firman.split(",") if x], a.primero), "mirar": mirar}[a.paso]()
+     "comisiones": lambda: comisiones(a.que, a.cuentas, a.si), "contratos": lambda: contratos(a.que, a.si, a.huella, a.frase),
+     "orden": lambda: orden(a.simulacro, [x for x in a.firman.split(",") if x], a.primero, a.permitir, a.vetar), "mirar": mirar}[a.paso]()
 
 
 if __name__ == "__main__":

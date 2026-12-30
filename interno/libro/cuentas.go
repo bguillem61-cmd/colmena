@@ -33,8 +33,9 @@ type Entrada struct {
 	Finales     []Cerrado                            // en cualquier orden; lo que no es de la época no cuenta
 	Azar        func(ronda uint64) ([32]byte, bool)  // azar público ya comprobado
 	Referencia  *Referencia                          // de dónde sale quién repasa; nil = aún no hay ninguna época pagada 7 antes
-	UAnterior   int64                                // puntos de la época anterior
+	UAnterior   int64                                // puntos con los que se pagó la época anterior (Resumen.Puntos); 0 si no pagó a nadie
 	Presupuesto *big.Int                             // Moneda.presupuesto(epoca), leído en la cadena
+	Abierta     bool                                 // Moneda.abiertaEn(FinEpoca(epoca)): si no, lo gastado se destruye entero
 	Credito     func(cuenta common.Address) *big.Int // lo recargado menos lo usado en épocas anteriores; nil = nadie tiene
 	Cargado     func(cuenta common.Address) *big.Int // lo recargado, según la propuesta: sale en la línea «c» del resumen
 }
@@ -73,11 +74,12 @@ type Cuentas struct {
 	Puntos      int64    // U: puntos de todos
 	Divisor     int64    // D
 	Presupuesto *big.Int // L
-	Unidades    *big.Int // u, en unidades de 20 wei; 0 si no hay informe
+	Unidades    *big.Int // u, en unidades de 20 wei; 0 solo si ya no queda nada por crear
 	Uso         *big.Int // gastado en preguntas
 	Quema       *big.Int // parte del uso que se destruye
 	Nodos       int      // cuentas distintas con puntos
-	Motivo      string   // por qué no hay informe; vacío si lo hay
+	Comprobado  *int     // de cada 100 puntos que se podían cobrar, cuántos son de trabajos que alguien repitió; nil si no había ninguno
+	Motivo      string   // por qué no se paga a nadie; vacío si alguien cobra
 	Resumen     []byte
 	Datos       [32]byte
 	Raiz        [32]byte
@@ -87,8 +89,8 @@ type Cuentas struct {
 	Arbol       *merkle.Arbol
 }
 
-// HayInforme dice si esta época tiene algo que publicar.
-func (c *Cuentas) HayInforme() bool { return c.Motivo == "" }
+// HayInforme dice si hay algo que publicar. También lo hay si no se paga a nadie: el informe mínimo, que cierra la época.
+func (c *Cuentas) HayInforme() bool { return c.Unidades.Sign() > 0 }
 
 // Valido dice por qué un recibo final no vale en su turno, o "" si vale. alta es la que vale para su
 // nodo en ese turno (nil si no hay).
@@ -174,6 +176,8 @@ type cierre struct {
 	activos map[uint64]map[common.Address][]common.Address // por turno y cuenta
 	filas   []Fila
 	puntos  map[common.Address]int64
+
+	posibles, mirados int64 // puntos que se podían cobrar, y cuántos de ellos ha repetido alguien
 }
 
 func (c *cierre) pedirAzar(ronda uint64) ([32]byte, error) {
@@ -297,6 +301,9 @@ func (c *cierre) trabajo() error {
 func (c *cierre) repartir() (*Cuentas, error) {
 	r := c.r
 	k := &Cuentas{Epoca: c.en.Epoca, Presupuesto: new(big.Int).Set(c.en.Presupuesto), Unidades: new(big.Int), Uso: new(big.Int), Quema: new(big.Int), Filas: c.filas}
+	if c.posibles > 0 {
+		k.Comprobado = new(int(100 * c.mirados / c.posibles))
+	}
 	cuentas := make([]common.Address, 0, len(c.puntos))
 	for d, p := range c.puntos {
 		if p > 0 {
@@ -310,19 +317,16 @@ func (c *cierre) repartir() (*Cuentas, error) {
 	u := new(big.Int).Mul(k.Presupuesto, big.NewInt(k.Puntos))
 	u.Quo(u, big.NewInt(k.Divisor))
 	switch {
-	case k.Nodos < max(r.Red.Perfil.MinNodosPago, 1):
-		k.Motivo = fmt.Sprintf("solo %d cuentas hicieron trabajo comprobado y hacen falta %d", k.Nodos, max(r.Red.Perfil.MinNodosPago, 1))
+	case k.Nodos < r.MinCuentas():
+		k.Motivo = fmt.Sprintf("solo %d cuentas hicieron trabajo comprobado y hacen falta %d", k.Nodos, r.MinCuentas())
 	case u.Sign() == 0:
 		k.Motivo = "no hay nada que repartir"
-	default:
+	}
+	ref := c.en.Referencia.texto()
+	por := map[common.Address]*Pago{}
+	switch {
+	case k.Motivo == "":
 		k.Unidades = u
-	}
-	ref := "-"
-	if c.en.Referencia != nil {
-		ref = fmt.Sprint(c.en.Referencia.Epoca)
-	}
-	if k.HayInforme() {
-		por := map[common.Address]*Pago{}
 		for _, d := range cuentas {
 			por[d] = &Pago{Cuenta: d, Puntos: c.puntos[d], Nuevas: new(big.Int), Uso: new(big.Int)}
 		}
@@ -332,27 +336,31 @@ func (c *cierre) repartir() (*Cuentas, error) {
 			por[d].Nuevas = partes[i]
 		}
 		c.usos(k, por)
-		todas := make([]common.Address, 0, len(por))
-		for d := range por {
-			todas = append(todas, d)
+	case k.Presupuesto.Sign() > 0: // el informe mínimo: cierra la época sin pagar a nadie
+		k.Unidades = big.NewInt(1)
+		por[r.fondo] = &Pago{Cuenta: r.fondo, Nuevas: big.NewInt(17), Uso: new(big.Int)}
+	}
+	todas := make([]common.Address, 0, len(por))
+	for d := range por {
+		todas = append(todas, d)
+	}
+	ordenarDirs(todas)
+	var hojas []merkle.Pago
+	for _, d := range todas {
+		if p := por[d]; p.Nuevas.Sign() > 0 || p.Uso.Sign() > 0 {
+			k.Pagos = append(k.Pagos, *p)
+			hojas = append(hojas, merkle.Pago{Epoca: k.Epoca, Cuenta: d, Nuevas: p.Nuevas, Uso: p.Uso})
 		}
-		ordenarDirs(todas)
-		var hojas []merkle.Pago
-		for _, d := range todas {
-			if p := por[d]; p.Nuevas.Sign() > 0 || p.Uso.Sign() > 0 {
-				k.Pagos = append(k.Pagos, *p)
-				hojas = append(hojas, merkle.Pago{Epoca: k.Epoca, Cuenta: d, Nuevas: p.Nuevas, Uso: p.Uso})
-			}
-		}
-		k.escribir(r.redTexto, ref) // antes que el árbol, que lleva el sello del texto
-		var err error
-		if k.Arbol, err = merkle.Nuevo(append(hojas, sello(k.Epoca, k.Datos))); err != nil {
-			return nil, err
-		}
-		k.Raiz = k.Arbol.Raiz()
+	}
+	k.escribir(r.redTexto, ref) // antes que el árbol, que lleva el sello del texto
+	if !k.HayInforme() {
 		return k, nil
 	}
-	k.escribir(r.redTexto, ref)
+	var err error
+	if k.Arbol, err = merkle.Nuevo(append(hojas, sello(k.Epoca, k.Datos))); err != nil {
+		return nil, err
+	}
+	k.Raiz = k.Arbol.Raiz()
 	return k, nil
 }
 
@@ -396,8 +404,6 @@ func cantidad(f func(common.Address) *big.Int, cuenta common.Address) *big.Int {
 // usos cobra los vales hasta el crédito de cada cuenta y reparte la parte que no se destruye entre
 // quienes contestaron.
 func (c *cierre) usos(k *Cuentas, por map[common.Address]*Pago) {
-	r := c.r
-	ensayo := r.Red.Contratos.Fin != 0
 	credito := map[common.Address]*big.Int{}
 	gastado := map[common.Address]*big.Int{}
 	ganado := map[common.Address]*big.Int{}
@@ -411,7 +417,7 @@ func (c *cierre) usos(k *Cuentas, por map[common.Address]*Pago) {
 			continue
 		}
 		var cobra *Objeto
-		if !ensayo { // en una moneda normal hace falta saber a quién se paga
+		if c.en.Abierta { // hace falta saber a quién se paga
 			if cobra = c.s.altas.En(v.O.Vale.Nodo, v.O.Turno); cobra == nil {
 				continue
 			}
@@ -444,7 +450,7 @@ func (c *cierre) usos(k *Cuentas, por map[common.Address]*Pago) {
 	for _, d := range pagan {
 		k.Usados = append(k.Usados, Usado{Cuenta: d, Uso: gastado[d], Cargado: cantidad(cargado, d)})
 	}
-	k.Quema = r.QuemaDe(k.Uso)
+	k.Quema = QuemaDe(k.Uso, c.en.Abierta)
 	cobran := make([]common.Address, 0, len(ganado))
 	for d := range ganado {
 		cobran = append(cobran, d)
@@ -480,18 +486,10 @@ func (r *Reglas) Pagadores(e uint32, finales []Cerrado) []common.Address {
 	return l
 }
 
-// Gastos calcula solo lo que gastó cada cuenta en preguntas durante una época que se pagó. Le bastan
-// los vales y las altas: sirve también cuando los trabajos de esa época ya se han borrado.
-func (r *Reglas) Gastos(e uint32, finales []Cerrado, credito func(common.Address) *big.Int) (*big.Int, []Usado) {
-	c := &cierre{r: r, en: Entrada{Epoca: e, Credito: credito}, s: r.separar(e, finales)}
-	k := &Cuentas{Uso: new(big.Int)}
-	c.usos(k, map[common.Address]*Pago{})
-	return k.Uso, k.Usados
-}
-
-// QuemaDe: en un ensayo se destruye todo lo usado; en una moneda normal, el 30 %. Igual que la Caja.
-func (r *Reglas) QuemaDe(uso *big.Int) *big.Int {
-	if r.Red.Contratos.Fin != 0 {
+// QuemaDe es lo que se destruye de lo gastado en una época, igual que la Caja: todo si la moneda estaba cerrada al terminar
+// la época; si no, el 30 %.
+func QuemaDe(uso *big.Int, abierta bool) *big.Int {
+	if !abierta {
 		return new(big.Int).Set(uso)
 	}
 	q := new(big.Int).Mul(uso, big.NewInt(30))

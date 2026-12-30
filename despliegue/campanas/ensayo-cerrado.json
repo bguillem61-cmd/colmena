@@ -1,0 +1,11 @@
+{
+ "v": 1,
+ "nombre": "prueba cerrada",
+ "tipo": "intentos",
+ "banco": "53806a8914b066da820dd2b6577ebdf1407b11825d47a19e066f4b71ab79cbcc",
+ "n": 320,
+ "intentos": 2,
+ "max_fichas": 384,
+ "manifiesto": "d255e88c6405c023043dcf276177f3db09a51e9aab85f1fdbecd8b9f608d1d6c",
+ "desde": 0
+}

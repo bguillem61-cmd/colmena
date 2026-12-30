@@ -114,8 +114,25 @@ func (q *Cuidador) guardarEstado(e estado) error {
 	return nil
 }
 
-// FicheroOrden lo enseña el servidor en /orden.json: la última orden aplicada y la última que no arrancó.
-const FicheroOrden = "orden.json"
+const (
+	// FicheroOrden lo enseña el servidor en /orden.json: la última orden aplicada y la última que no arrancó.
+	FicheroOrden = "orden.json"
+	// FicheroDecisiones es donde lee el servidor qué permite firmar su dueño a sus puestos, sin tener que reiniciarse.
+	FicheroDecisiones = "decisiones.json"
+)
+
+// dejarDecisiones pone las de la orden vigente. Si no trae ninguna, no queda ninguna.
+func (q *Cuidador) dejarDecisiones(b []byte) error {
+	ruta := filepath.Join(q.C.Datos, FicheroDecisiones)
+	ya, err := os.ReadFile(ruta)
+	switch {
+	case err == nil && len(b) == 0:
+		return os.Remove(ruta)
+	case len(b) == 0 || err == nil && bytes.Equal(ya, b):
+		return nil
+	}
+	return escribirAtomico(ruta, b, 0o644)
+}
 
 func (q *Cuidador) bajar(ctx context.Context, u string, max int64) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -183,6 +200,9 @@ func (q *Cuidador) Mirar(ctx context.Context) (string, error) {
 	q.simulacro(o)
 	if len(o.Solo) > 0 && !contiene(o.Solo, q.C.ID) {
 		return "no es para este servidor", nil
+	}
+	if err := q.dejarDecisiones(o.Decisiones); err != nil {
+		log.Printf("cuidador: no puedo dejar las decisiones de los puestos: %v; lo vuelvo a intentar", err)
 	}
 	if o.Num == e.Num {
 		return "al día", nil

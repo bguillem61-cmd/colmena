@@ -43,14 +43,14 @@ var (
 	bPropuestas = []byte("propuestas") // época|datos → propuesta firmada
 	bUsos       = []byte("usos")       // cuenta|época → lo gastado en preguntas en una época pagada
 	bPagos      = []byte("pagos")      // cuenta|época → lo que le tocó en una época pagada
-	bGastos     = []byte("gastos")     // época|datos → lo gastado según unas cuentas revisadas
 	bCargados   = []byte("cargados")   // cuenta + ms → lo que se vio recargado a esa hora
 	bVales      = []byte("vales")      // cuenta|id → época|fichas: vales que conozco
 	bArbitro    = []byte("arbitro")    // id de recibo → tareaArbitro
 	bCuarentena = []byte("cuarentena") // id → caídas
+	bDeNodo     = []byte("denodo")     // época|nodo|id de un arbitraje final sobre un trabajo suyo → cuándo (ms)
 )
 
-var cajones = [][]byte{bMeta, bSobres, bFichas, bClaves, bMios, bFinales, bTurnos, bAltas, bAzar, bEpocas, bTextos, bPropuestas, bUsos, bPagos, bGastos, bCargados, bVales, bArbitro, bCuarentena}
+var cajones = [][]byte{bMeta, bSobres, bFichas, bClaves, bMios, bFinales, bTurnos, bAltas, bAzar, bEpocas, bTextos, bPropuestas, bUsos, bPagos, bCargados, bVales, bArbitro, bCuarentena, bDeNodo}
 
 var letraTipo = map[string]byte{tipos.TNodo: 1, tipos.TRecibo: 2, tipos.TDictamen: 3, tipos.TArbitraje: 4, tipos.TVale: 5}
 var tipoLetra = [...]string{"", tipos.TNodo, tipos.TRecibo, tipos.TDictamen, tipos.TArbitraje, tipos.TVale}
@@ -387,6 +387,16 @@ func (m *almacen) asentar(tx *bolt.Tx, g *registro, ahora int64) (bool, error) {
 			return false, err
 		}
 	}
+	if primera && g.O.Tipo == tipos.TArbitraje {
+		var rec registro
+		if hay, err := leerJSON(tx, bFichas, idBytes(g.O.Dictamen.Recibo), &rec); err != nil {
+			return false, err
+		} else if hay {
+			if err := tx.Bucket(bDeNodo).Put(junta(n32(e), rec.O.Quien[:], idBytes(g.O.ID)), n64(uint64(ahora))); err != nil {
+				return false, err
+			}
+		}
+	}
 	if primera {
 		g.Visto = ahora
 		if g.O.Tipo == tipos.TNodo {
@@ -518,6 +528,20 @@ func (m *almacen) juntar(id string, o *libro.Objeto, s tipos.Sobre, nuevos []acu
 	return &g, primera, nil
 }
 
+// arbitrajesDe da los arbitrajes finales de una época sobre los trabajos de un ordenador, desde una hora (ms).
+func (m *almacen) arbitrajesDe(e uint32, nodo common.Address, desde int64, max int) (ids []string) {
+	m.db.View(func(tx *bolt.Tx) error {
+		c, p := tx.Bucket(bDeNodo).Cursor(), junta(n32(e), nodo[:])
+		for k, v := c.Seek(p); bytes.HasPrefix(k, p) && len(ids) < max; k, v = c.Next() {
+			if int64(binary.BigEndian.Uint64(v)) >= desde {
+				ids = append(ids, hex.EncodeToString(k[len(p):]))
+			}
+		}
+		return nil
+	})
+	return ids
+}
+
 func (m *almacen) ocupada(clave, id string) bool {
 	var otra bool
 	m.db.View(func(tx *bolt.Tx) error {
@@ -646,6 +670,10 @@ type estadoEpoca struct {
 	Borrada bool   `json:"borrada,omitempty"` // sus mensajes ya no están aquí
 	// Entregada: los puestos ya han hecho su parte, aunque quede quien tiene que cobrar por su cuenta
 	Entregada bool `json:"entregada,omitempty"`
+	Minimo    bool `json:"minimo,omitempty"` // se cerró sin pagar a nadie
+	// Comprobado: de cada 100 puntos que se podían cobrar, cuántos son de trabajos que alguien repitió
+	Comprobado *int `json:"comprobado,omitempty"`
+	Intentos   int  `json:"intentos,omitempty"` // intentos en los que este puesto ha querido cerrarla y no se ha cerrado
 }
 
 func (s estadoEpoca) entregada() bool { return s.Entregada || s.Cobrada }
@@ -671,7 +699,13 @@ func (m *almacen) cambiarEpoca(e uint32, f func(*estadoEpoca)) error {
 
 func (m *almacen) ponerTexto(e uint32, datos [32]byte, texto []byte) error {
 	b := comprimir(nil, texto)
-	return m.db.Update(func(tx *bolt.Tx) error { return tx.Bucket(bTextos).Put(junta(n32(e), datos[:]), b) })
+	return m.db.Update(func(tx *bolt.Tx) error {
+		k := junta(n32(e), datos[:])
+		if libro.EsCola(texto) && tx.Bucket(bTextos).Get(k) != nil {
+			return nil // ya están, y quizá enteras
+		}
+		return tx.Bucket(bTextos).Put(k, b)
+	})
 }
 
 func (m *almacen) texto(e uint32, datos []byte) ([]byte, bool) {
@@ -766,21 +800,6 @@ func (m *almacen) datosDe(e uint32) (l [][]byte) {
 		return nil
 	})
 	return l
-}
-
-func (m *almacen) ponerGastos(e uint32, datos [32]byte, l []libro.Usado) error {
-	if len(l) == 0 {
-		return nil
-	}
-	return m.db.Update(func(tx *bolt.Tx) error { return ponerJSON(tx, bGastos, junta(n32(e), datos[:]), l) })
-}
-
-func (m *almacen) gastos(e uint32, datos []byte) (l []libro.Usado, hay bool) {
-	m.db.View(func(tx *bolt.Tx) (err error) {
-		hay, err = leerJSON(tx, bGastos, junta(n32(e), datos), &l)
-		return err
-	})
-	return l, hay
 }
 
 func (m *almacen) contador(que string) (n uint64, err error) {

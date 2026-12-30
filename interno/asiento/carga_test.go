@@ -191,7 +191,7 @@ func TestSaltarseUnaEpoca(t *testing.T) {
 	ctx := context.Background()
 	a := b.as[8]
 	k, _, _, err := a.calcularMias(ctx, 1)
-	if err != nil || !k.HayInforme() {
+	if err != nil || k.Motivo != "" {
 		t.Fatal(err)
 	}
 	inf := informeDe(k, false)

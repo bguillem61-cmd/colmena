@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { ponIdioma } from "../src/idioma.ts";
 import type { AjustesLocal, EstadoLocal } from "../src/local.ts";
 import { type Vista, vista } from "../src/paginas/ordenador.ts";
-import { trozos } from "../src/paginas/recuperar.ts";
+import { trozos } from "../src/doce.ts";
 import { en } from "../src/textos/en.ts";
 import { es } from "../src/textos/es.ts";
 

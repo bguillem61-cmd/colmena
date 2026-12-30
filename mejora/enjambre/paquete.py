@@ -42,11 +42,24 @@ def codigo(manifiesto, llama, fijo=FIJO) -> dict[str, bytes]:
     return fs | {"manifiesto.json": Path(manifiesto).read_bytes()}
 
 
+def comprobar_cerrado(fs: dict[str, bytes], carpetas) -> int:
+    """Los ficheros que se cerraron con fecha (SHA256SUMS) y van en el paquete tienen que ser exactamente esos."""
+    n = 0
+    for l in (l for c in carpetas for l in (Path(c) / "SHA256SUMS").read_text(encoding="utf-8").splitlines()):
+        h, ruta = l.split(None, 1)
+        if (b := fs.get(f"mejora/{ruta.strip()}")) is not None:
+            n += 1
+            if hashlib.sha256(b).hexdigest() != h:
+                raise SystemExit(f"{ruta.strip()} ha cambiado desde que se cerró")
+    return n
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--manifiesto")
     p.add_argument("--fijo", default=FIJO, metavar="SHA256", help="el que tiene que ser el manifiesto; solo cambia para otra comparación")
     p.add_argument("--llama")
+    p.add_argument("--cerrado", action="append", default=[], metavar="CARPETA", help="con un SHA256SUMS dentro: lo que se cerró antes de empezar no puede haber cambiado")
     p.add_argument("--solo-datos", action="store_true")
     p.add_argument("--meter", action="append", default=[], metavar="NOMBRE=RUTA", help="se pone en datos/NOMBRE")
     p.add_argument("--salida", required=True)
@@ -56,6 +69,8 @@ def main() -> None:
         n, r = x.split("=", 1)
         r = Path(r)
         fs |= {f"datos/{n}/{f.relative_to(r).as_posix()}": f.read_bytes() for f in sorted(r.rglob("*")) if f.is_file()} if r.is_dir() else {f"datos/{n}": r.read_bytes()}
+    if a.cerrado:
+        print(f"{comprobar_cerrado(fs, a.cerrado)} ficheros siguen como se cerraron")
     s = empaquetar(fs, a.salida)
     print(f"{a.salida}: {len(fs)} ficheros, {Path(a.salida).stat().st_size / 1e6:.2f} MB, sha256 {s}")
 

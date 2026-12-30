@@ -4,9 +4,12 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/sha256"
+	"encoding"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,9 +28,11 @@ type Resumen struct {
 	Uso      *big.Int
 	Divisor  int64
 	Ref      int64 // época de la que salió quién repasaba; -1 = ninguna
+	Perdida  bool  // las cuentas de esa época no aparecían en ningún sitio
 	Recibos  int
 	Repasos  int
-	Puntos   int64 // suma de los puntos de recibos y repasos
+	Puntos   int64 // suma de los puntos con los que se cobró: de ahí sale el divisor de la época siguiente
+	Cola     bool  // solo se ha leído el final (ver Cola): no se saben Divisor, Ref, Recibos ni Repasos
 	Datos    [32]byte
 	Usados   []Usado // cuentas con vales: lo recargado y lo gastado según estas cuentas
 	Pagos    []Pago
@@ -46,19 +51,91 @@ func entero(s string) (*big.Int, bool) {
 	return new(big.Int).SetString(s, 10)
 }
 
-// LeerResumen interpreta el texto canónico y rechaza cualquier desviación del formato.
+const cabezaCola = tipos.VersionProtocolo + "cola"
+
+// EsCola dice si de unas cuentas solo está el final.
+func EsCola(texto []byte) bool { return bytes.HasPrefix(texto, []byte(cabezaCola+" ")) }
+
+// Cola es el final de unas cuentas: desde su última línea de trabajo, que es lo único que hace falta después de pagar (quién
+// cobró, con qué puntos y lo que gastó cada cuenta). Delante dice cómo iba el sha256 tras lo que se ha quitado: así
+// cualquiera termina de calcular el del texto entero, y de él la raíz que está en la cadena. Ocupa unos 80 bytes por
+// cuenta, en vez de unos 170 por trabajo: cada voluntario puede guardar las de todas las semanas.
+func Cola(texto []byte) []byte {
+	i := len(texto)
+	for i > 0 {
+		j := bytes.LastIndexByte(texto[:i-1], '\n') + 1
+		if i = j; texto[j] != 'c' && texto[j] != 'p' {
+			break
+		}
+	}
+	i -= i % sha256.BlockSize
+	if i == 0 || EsCola(texto) {
+		return texto
+	}
+	h := sha256.New()
+	h.Write(texto[:i])
+	m, err := h.(encoding.BinaryMarshaler).MarshalBinary()
+	c := strings.SplitN(string(texto[:min(len(texto), 200)]), " ", 4)
+	if err != nil || len(c) < 4 {
+		return texto
+	}
+	return append(fmt.Appendf(nil, "%s %s %s antes=%d estado=%x\n", cabezaCola, c[1], c[2], i, m[4:4+sha256.Size]), texto[i:]...)
+}
+
+// abrirCola da el sha256 del texto entero, su época, su red y las líneas que trae la cola. La primera puede ser un trozo de
+// otra. Después tiene que venir una de trabajo entera: si no, podrían faltar cuentas y no se notaría.
+func abrirCola(b []byte) (datos [32]byte, e uint32, red string, lineas []byte, err error) {
+	mal := errors.New("ese final de unas cuentas no tiene la forma acordada")
+	cabeza, resto, _ := bytes.Cut(b, []byte{'\n'})
+	var antes uint64
+	var estado []byte
+	if n, x := fmt.Sscanf(string(cabeza), cabezaCola+" e=%d red=%s antes=%d estado=%x", &e, &red, &antes, &estado); x != nil || n != 4 || len(estado) != sha256.Size ||
+		antes == 0 || antes%sha256.BlockSize != 0 || string(cabeza) != fmt.Sprintf("%s e=%d red=%s antes=%d estado=%x", cabezaCola, e, red, antes, estado) {
+		return datos, 0, "", nil, mal
+	}
+	h := sha256.New()
+	m := append(append([]byte("sha\x03"), estado...), make([]byte, sha256.BlockSize)...)
+	if err := h.(encoding.BinaryUnmarshaler).UnmarshalBinary(binary.BigEndian.AppendUint64(m, antes)); err != nil {
+		return datos, 0, "", nil, err
+	}
+	h.Write(resto)
+	h.Sum(datos[:0])
+	entera := func(l []byte) bool {
+		c := bytes.Split(l, []byte{' '})
+		return len(c) == 6 && (string(c[0]) == "r" || string(c[0]) == "d") && EsID(string(c[1]))
+	}
+	if l, sigue, _ := bytes.Cut(resto, []byte{'\n'}); !entera(l) {
+		if l, _, _ := bytes.Cut(sigue, []byte{'\n'}); !entera(l) {
+			return datos, 0, "", nil, mal
+		}
+		resto = sigue
+	}
+	return datos, e, red, resto, nil
+}
+
+// LeerResumen interpreta el texto canónico, o su cola, y rechaza cualquier desviación del formato.
 func LeerResumen(b []byte) (*Resumen, error) {
 	malo := func(n int) error { return fmt.Errorf("resumen de cuentas: la línea %d no tiene la forma acordada", n) }
 	if len(b) == 0 || b[len(b)-1] != '\n' {
 		return nil, errors.New("resumen de cuentas incompleto")
 	}
-	r := &Resumen{Datos: sha256.Sum256(b)}
+	r := &Resumen{Ref: -1, Unidades: new(big.Int), Uso: new(big.Int)}
+	n := 1
+	if r.Cola = EsCola(b); r.Cola {
+		var err error
+		if r.Datos, r.Epoca, r.Red, b, err = abrirCola(b); err != nil {
+			return nil, err
+		}
+		n = 2 // la primera, la que lo resume todo, no está
+	} else {
+		r.Datos = sha256.Sum256(b)
+	}
 	s := bufio.NewScanner(bytes.NewReader(b))
 	s.Buffer(make([]byte, 0, 4096), 4096)
 	var hojas []merkle.Pago
-	gastado := new(big.Int)
+	gastado, nuevas := new(big.Int), new(big.Int)
 	ultimo, fase := "", 0
-	for n := 1; s.Scan(); n++ {
+	for ; s.Scan(); n++ {
 		c := strings.Split(s.Text(), " ")
 		if n == 1 {
 			if len(c) != 7 || c[0] != tipos.VersionProtocolo+"resumen" {
@@ -79,13 +156,14 @@ func LeerResumen(b []byte) (*Resumen, error) {
 			if err != nil || err2 != nil || !esdir || !ok || !ok2 || m < 0 {
 				return nil, malo(n)
 			}
-			r.Epoca, r.Red, r.Unidades, r.Uso, r.Divisor, r.Ref = uint32(e), v[1], u, x, m, -1
+			r.Epoca, r.Red, r.Unidades, r.Uso, r.Divisor = uint32(e), v[1], u, x, m
 			if v[5] != "-" {
-				k, err := strconv.ParseUint(v[5], 10, 32)
+				ref, perdida := strings.CutPrefix(v[5], "-")
+				k, err := strconv.ParseUint(ref, 10, 32)
 				if err != nil || k+EpocasHistoria > e {
 					return nil, malo(n)
 				}
-				r.Ref = int64(k)
+				r.Ref, r.Perdida = int64(k), perdida
 			}
 			continue
 		}
@@ -111,7 +189,6 @@ func LeerResumen(b []byte) (*Resumen, error) {
 			if !a || !d && c[3] != "-" || err != nil || err2 != nil || p < 0 {
 				return nil, malo(n)
 			}
-			r.Puntos += p
 			if f == 0 {
 				r.Recibos++
 			} else {
@@ -143,11 +220,17 @@ func LeerResumen(b []byte) (*Resumen, error) {
 		if !a || err != nil || p < 0 || !ok || !ok2 {
 			return nil, malo(n)
 		}
+		r.Puntos += p
+		nuevas.Add(nuevas, x)
 		r.Pagos = append(r.Pagos, Pago{Cuenta: d, Puntos: p, Nuevas: x, Uso: y})
 		hojas = append(hojas, merkle.Pago{Epoca: r.Epoca, Cuenta: d, Nuevas: x, Uso: y})
 	}
 	if err := s.Err(); err != nil {
 		return nil, err
+	}
+	if r.Cola {
+		r.Recibos, r.Repasos, r.Uso = 0, 0, gastado
+		r.Unidades.Quo(nuevas, big.NewInt(17))
 	}
 	if gastado.Cmp(r.Uso) != 0 {
 		return nil, errors.New("resumen de cuentas: lo gastado por cada cuenta no suma el uso total")
@@ -185,6 +268,11 @@ func (r *Resumen) Prueba(c common.Address) (merkle.Pago, [][32]byte, bool) {
 		}
 	}
 	return merkle.Pago{}, nil, false
+}
+
+// Minimo dice si la época se cerró sin pagar a nadie: todo pago por trabajo lleva puntos, y el del Fondo no.
+func (r *Resumen) Minimo() bool {
+	return !slices.ContainsFunc(r.Pagos, func(p Pago) bool { return p.Puntos > 0 })
 }
 
 // Referencia convierte unas cuentas pagadas en la historia que usan las épocas siguientes: los puntos de sus

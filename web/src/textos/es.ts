@@ -1,8 +1,27 @@
 // Todos los textos visibles, en español. Este es el original; en.ts lleva la traducción y el
 // compilador falla si falta alguno. Reglas: frases cortas, palabras corrientes, nada de precios ni
 // promesas. pruebas/palabras.test.ts lo comprueba.
+import type { Estado } from "../moneda.ts";
 
 const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
+
+/** Lo que se dice de la moneda en cada estado, en toda la página. */
+export interface TextoEstado {
+  nombre: string;
+  /** Si se puede enviar o no. */
+  frase: string;
+  /** Qué se puede hacer hoy y qué no. */
+  si: string;
+  no: string;
+  /** Cuándo cambia. f: la fecha que cuenta en ese estado, escrita, o "" si no la hay. aviso: con cuánto se avisa. */
+  cuando: (f: string, aviso: string) => string;
+}
+const CERRADA = {
+  frase: "La moneda todavía no se puede enviar a otra persona.",
+  si: "Ganarla ayudando con tu ordenador, guardarla y gastarla en la IA.",
+  no: "Enviarla a otra persona. Tampoco cambiarla por dinero.",
+};
+const comoMuyTarde = (f: string) => `Se podrá enviar desde el ${f}, como muy tarde.`;
 
 export const es = {
   codigo: "es",
@@ -14,7 +33,13 @@ export const es = {
   descargarPrograma: "Descargar el programa",
 
   lema: "Una IA abierta que funciona con los ordenadores de quienes quieren ayudar",
-  enPruebas: "En pruebas",
+  version: "Primera versión",
+  prueba: "Prueba sin valor", // cuando la red no es la de verdad: arriba del todo, en cada página
+  porQuePrueba: {
+    local: "Es una simulación en una sola máquina. Nada de lo que ves aquí es una red real.",
+    nuestra: "Esta red es una prueba nuestra. Sus monedas no son las definitivas y no valen nada.",
+    caduca: (f: string) => `Dejarán de funcionar el ${f}.`,
+  },
   saltar: "Ir al contenido",
   menu: "Páginas",
   sinDatos: "sin datos",
@@ -40,12 +65,9 @@ export const es = {
     sinCola: "Sin cola",
     sinDatosCola: "Nadie contesta ahora",
     cola: (s: number) => `Cola de unos ${s} segundos`,
-    sinMoneda: "Todavía no hay moneda",
-    ensayo: "Moneda de ensayo, sin valor",
-    moneda: "Moneda en marcha",
     avisar: "Avisar de un problema",
   },
-  pie: { usar: "La red", saber: "Para saber más", legal: "Legal", nota: "Proyecto de código abierto, en pruebas. La IA puede equivocarse: comprueba lo importante." },
+  pie: { usar: "La red", saber: "Para saber más", legal: "Legal", nota: "Proyecto de código abierto. Es la primera versión y nadie de fuera la ha revisado. La IA puede equivocarse: comprueba lo importante." },
   ordenDeb: (o: string) => `Si lo instalaste con el paquete .deb (Debian o Ubuntu), escribe «${o}» en lugar de «red».`,
 
   paginas: {
@@ -59,6 +81,7 @@ export const es = {
     empresas: "Empresas",
     comprobar: "Comprobar un texto",
     recuperar: "Recuperar mi cartera",
+    copia: "Comprobar una copia de llaves",
     privacidad: "Privacidad",
     aviso: "Aviso legal",
     condiciones: "Condiciones",
@@ -130,22 +153,22 @@ export const es = {
     soloAquiEncendido: "Lo que preguntes no sale de este ordenador.",
     soloAquiApagado: "Tu pregunta irá a un ordenador del proyecto.",
     monedas: {
-      usar: "Usar mis monedas de ensayo para pasar antes",
+      usar: "Usar mis monedas para pasar antes",
       titulo: "Recargar crédito",
-      explica: "Tu pregunta se pone delante de las que no gastan monedas. La respuesta es la misma. Lo que gastes se destruye. No puede ir a nadie: esta moneda no se puede enviar.",
+      explica: "Tu pregunta se pone delante de las que no gastan monedas. La respuesta es la misma.",
       cuanto: "Cada moneda da para 2.000 trozos de palabra de respuesta.",
       credito: "Crédito",
       tuyas: "Tus monedas",
       recargar: "Recargar",
       quePasa: "Qué pasa con tus monedas",
       cuantas: "Monedas que pasas a tu crédito",
-      confirmar: (n: number) => `Vas a pasar ${n} ${plural(n, "moneda", "monedas")} de ensayo a tu crédito. Solo sirve para hacer preguntas y no se puede deshacer.`,
+      confirmar: (n: number) => `Vas a pasar ${n} ${plural(n, "moneda", "monedas")} a tu crédito. Solo sirve para hacer preguntas y no se puede deshacer.`,
       si: "Sí, recargar",
       recargando: "Recargando. Puede tardar un minuto…",
       recargada: "Recarga hecha. El crédito tarda unos segundos en verse.",
       noRecarga: "No se ha podido recargar.",
       publico: "Quedarán a la vista, junto a tu dirección, la hora y lo larga que fue la respuesta. Lo que preguntas, no.",
-      gasto: (x: string) => `Has gastado ${x} de tus monedas de ensayo.`,
+      gasto: (x: string) => `Has gastado ${x} de tus monedas.`,
       sinGastar: "Esta pregunta ha ido sin gastar monedas.",
       razones: {
         sin_credito: "No te queda crédito bastante.",
@@ -240,7 +263,7 @@ export const es = {
     solo: {
       titulo: "Solo en mi ordenador",
       texto: "En la web, tu pregunta siempre sale de tu dispositivo. Con el programa puedes usar la misma IA dentro de tu ordenador. Así tu pregunta no sale de él.",
-      necesita: "Necesitas un ordenador con 8 GB de memoria. En el móvil no se puede.",
+      necesita: (memoria: number) => `Necesitas un ordenador con ${memoria}\u00a0GB de memoria. En el móvil no se puede.`,
       ver: "Ver el programa",
     },
 
@@ -283,16 +306,14 @@ export const es = {
     sitioTitulo: "Sitio en el disco",
     sitio: (libres: number) => `Deja ${libres}\u00a0GB libres.`,
     recibesTitulo: "Lo que recibes",
-    recibesCifra: ["0\u00a0€", "en dinero: recibes una IA para ti y monedas de ENSAYO"],
+    recibesCifra: ["0\u00a0€", "en dinero: recibes una IA para ti y monedas que puede que nunca valgan nada"],
     recibes: [
       ["Una IA para ti", "Gratis, sin cuenta y dentro de tu ordenador."],
-      ["Monedas de ENSAYO", "Por el trabajo que se puede demostrar, después de comprobar una parte."],
-      ["Sin valor", "No valen dinero, no se venden y no se pueden enviar. No prometemos cambiarlas por nada."],
-      ["Con espera", "Verás «pendiente de comprobar»: es normal. Al principio habrá pocos ordenadores para comprobar. El primer día, parte del trabajo puede quedarse sin pagar."],
+      ["Monedas", "Por el trabajo que se puede demostrar, después de comprobar una parte. Sirven para que tus preguntas pasen antes."],
+      ["Sin promesas", "No prometemos cambiarlas por dinero ni por otra cosa. Nadie puede prometerlo por nosotros."],
     ],
-    finTitulo: "Con fecha de fin",
-    recibesFin: (f: string) => `Las monedas dejarán de funcionar el ${f}.`,
-    recibesSinFecha: "Las monedas dejarán de funcionar en una fecha fija.",
+    enviarTitulo: "Enviarlas",
+    esperaTitulo: "Con espera",
     antesTitulo: "Antes de instalarlo",
     paraTitulo: "Cuándo se para",
     para: "Se para si usas el ordenador o si va con batería. Tú también puedes pararlo o quitarlo cuando quieras.",
@@ -301,11 +322,11 @@ export const es = {
     equipo: (memoria: number, libres: number) => `${memoria}\u00a0GB de memoria y ${libres}\u00a0GB libres.`,
     necesitasNo: "No funciona en móviles ni en Mac con procesador Intel.",
     publicoTitulo: "Lo que quedará a la vista",
-    publico: "La dirección de tu monedero, tus horas de trabajo y tus monedas serán públicas para siempre. No llevan tu nombre. Los servidores a los que te conectas ven tu dirección de internet.",
+    publico: "La dirección de tu cartera, tus horas de trabajo y tus monedas serán públicas para siempre. No llevan tu nombre. Los servidores a los que te conectas ven tu dirección de internet.",
     quitarTitulo: "Cómo quitarlo",
-    quitar: "Desinstálalo como cualquier otro programa. Antes, apunta tus 12 palabras si quieres guardar tus monedas de ensayo.",
+    quitar: "Desinstálalo como cualquier otro programa. Antes, apunta tus 12 palabras: sin ellas puedes perder tus monedas.",
     descargarTitulo: "Descargar",
-    primera: "Es la primera versión, en pruebas. Nadie de fuera la ha revisado todavía y puede fallar.",
+    primera: "Es la primera versión. Nadie de fuera la ha revisado todavía y puede fallar.",
     noPublicado: "Todavía no publicado",
     noPublicadoTexto: "Cuando haya un instalador, aparecerá aquí con su código SHA-256.",
     noSeSabe: "No puedo leer la lista de descargas ahora mismo",
@@ -351,7 +372,7 @@ export const es = {
     ordenadores: "Ordenadores ayudando ahora",
     ordenadoresDetalle: (n: string, o: string) => `${n} nuestros y ${o} de otras personas`,
     contestan: "Ordenadores que contestan preguntas",
-    contestanDetalle: "Son del proyecto y no reciben monedas",
+    contestanDetalle: "Son del proyecto. Contestar no crea monedas.",
     tareas: "Ejercicios resueltos hoy",
     repasos: "Repasos hechos hoy",
     preguntas: "Preguntas contestadas hoy",
@@ -375,11 +396,13 @@ export const es = {
     caduco: (f: string) => `Caducó el ${f}: ya se puede pedir`,
     callado: (f: string) => `Callado desde el ${f}: ya se puede pedir`,
     puestoN: (n: number) => `Puesto ${n}`,
-    periodos: "Periodos de cuentas",
-    periodosNota: (d: string) => `Cada periodo dura ${d}. Después hay un tiempo de espera para poder frenar errores.`,
-    periodo: "Periodo",
+    semanas: "Las cuentas de cada semana",
+    semanasNota: (semana: string, espera: string, freno: string) =>
+      `Cada semana dura ${semana} y la primera es la 0. Al acabar se espera ${espera} para comprobarla. Después quedan ${freno} para frenar errores.`,
+    semana: "Semana",
+    verMoneda: "Ver la moneda",
     situacion: "Situación",
-    cuentas: "Monederos",
+    cuentas: "Carteras",
     ejercicios: "Ejercicios",
     situaciones: {
       abierta: "En marcha",
@@ -389,10 +412,10 @@ export const es = {
       sin_informe: "Sin pago: faltaban ordenadores",
       frenada: "Frenado, se repite",
     } as Record<string, string>,
-    sinPeriodos: "Todavía no hay ningún periodo cerrado.",
-    realTitulo: "Qué es real, qué es ensayo y qué es simulado",
+    sinSemanas: "Todavía no se ha cerrado ninguna semana.",
+    realTitulo: "Qué es real, qué está en pruebas y qué es simulado",
     revisado: (f: string) => `Escrito a mano y revisado el ${f}.`,
-    clases: { real: "Real", ensayo: "Ensayo", simulado: "Simulado", falta: "No hecho" },
+    clases: { real: "Real", pruebas: "En pruebas", simulado: "Simulado", falta: "No hecho" },
     controlTitulo: "Quién controla cada parte",
     controlEntrada: "Hoy mandamos nosotros en casi todo. Esta es la lista y la condición que lo termina.",
     parte: "Parte",
@@ -410,19 +433,87 @@ export const es = {
     incidencias: "Averías",
     sinIncidencias: "No hay ninguna anotada.",
     sigue: "sigue abierta",
-    simulacion: "Esto es una simulación en una sola máquina. Nada de lo que ves aquí es una red real.",
     puestosAjenos: (n: number) => (n === 0 ? "Los 9 son nuestros." : plural(n, "1 de los 9 ya no es nuestro.", `${n} de los 9 ya no son nuestros.`)),
     averiaPuesto: (n: number) => `Un servidor de entrada no podía hablar con el puesto ${n}.`,
     averiaOtra: "Un servidor de entrada avisó de una avería.",
   },
 
   moneda: {
-    titulo: "La moneda de ensayo",
-    cartel: "ENSAYO SIN VALOR: no se vende y no se puede enviar.",
-    cartelFin: (f: string) => `Dejará de funcionar el ${f}.`,
-    cartelSinFecha: "Dejará de funcionar en una fecha fija.",
-    entrada: "Sirve para probar las cuentas a la vista de todos. No vale dinero y no prometemos cambiarla por nada.",
-    engano: "Si alguien te ofrece una moneda en nuestro nombre, es un engaño.",
+    titulo: "La moneda",
+    entrada: "Se gana con trabajo comprobado y se gasta en la IA, para que tus preguntas pasen antes.",
+    // Lo que se dice siempre, esté como esté la moneda.
+    sinValor: "Puede que nunca valga nada.",
+    promesas: "No prometemos cambiarla por dinero ni por otra cosa. Si alguien te la ofrece en nuestro nombre, es un engaño.",
+    contratosSinRevisar: "Nadie de fuera ha revisado sus contratos. Si tienen un fallo, no se puede deshacer.",
+    hoyTitulo: "Qué puedes hacer hoy",
+    hoySi: "Hoy puedes",
+    hoyNo: "Hoy no puedes",
+    cambia: "Cuándo cambia",
+    estados: {
+      sin_crear: {
+        nombre: "Moneda sin crear",
+        frase: "Todavía no existe ninguna moneda.",
+        si: "Usar la IA. No hace falta ninguna moneda.",
+        no: "Ganar, guardar o enviar monedas. No existe ninguna, tampoco nuestra.",
+        cuando: () => "Se creará cuando abramos la red. Se dirá aquí.",
+      },
+      cerrada: {
+        ...CERRADA,
+        nombre: "Moneda cerrada",
+        cuando: (f, aviso) => `${comoMuyTarde(f)} La empresa puede adelantarlo una sola vez, avisando ${aviso} antes. Nadie puede retrasarlo.`,
+      },
+      anunciada: {
+        ...CERRADA,
+        nombre: "Apertura anunciada",
+        cuando: (f) => `Se podrá enviar desde el ${f}. La empresa ya lo ha anunciado y nadie puede cambiar esa fecha.`,
+      },
+      abierta: {
+        nombre: "Moneda abierta",
+        frase: "La moneda ya se puede enviar a otra persona.",
+        si: "Ganarla, guardarla, gastarla en la IA y enviarla a otra persona.",
+        no: "Deshacer un envío: nadie puede, tampoco nosotros. Y nadie promete que valga algo.",
+        cuando: (f) => (f ? `Está abierta desde el ${f}. Nadie puede volver a cerrarla.` : "Nació abierta. Nadie puede cerrarla."),
+      },
+      // Solo en una prueba: el contrato lleva fecha de fin.
+      caduca: {
+        nombre: "Moneda de prueba",
+        frase: "Esta moneda de prueba no se puede enviar a otra persona.",
+        si: "Ganarla, guardarla y gastarla en la IA, para probar las cuentas.",
+        no: "Enviarla a otra persona. No se podrá nunca.",
+        cuando: (f) => `Dejará de funcionar el ${f}.`,
+      },
+      sin_leer: {
+        ...CERRADA,
+        nombre: "Moneda: sin datos",
+        frase: "Ahora no puedo leer si la moneda ya se puede enviar.",
+        no: "Quizá enviarla a otra persona. Eso lo dice la red pública, que ahora no contesta.",
+        cuando: comoMuyTarde,
+      },
+    } as Record<Estado, TextoEstado>,
+    gasto: {
+      todo: "Lo que se gasta en la IA se destruye entero: no va a nadie.",
+      parte: "De lo que se gasta en la IA se destruye el 30\u00a0%. El 70\u00a0% es de quien contesta: hoy, nosotros.",
+      no_se: "Con la moneda cerrada, lo que se gasta en la IA se destruye entero. Abierta, el 30\u00a0%.",
+    },
+    // Cuándo llegan: src/moneda.ts hace las cuentas. Los plazos llegan escritos: «7 días».
+    pagos: {
+      primeras: "Las primeras monedas",
+      siguiente: "El próximo pago",
+      llegan: (f: string) => `Llegan el ${f}, como pronto.`,
+      quedan: (cuanto: string) => `Faltan ${cuanto}.`,
+      yaPueden: "Pueden llegar en cualquier momento.",
+      sinFecha: (cuanto: string) => `Llegan ${cuanto} después de abrir la red, como pronto.`,
+      esta: (f: string) => `Lo que se haga esta semana llega el ${f}, como pronto.`,
+      cuenta: "Tu trabajo se cuenta desde el primer día, aunque veas 0.",
+      alPrincipio: "Las primeras semanas solo comprueban nuestros servidores. Si una semana no llegan a comprobar nada tuyo, esa semana puede quedarse sin pagar.",
+      plazos: [
+        ["Trabajo", "Se junta lo hecho en una semana."],
+        ["Comprobar", "Se repasa una parte. Cualquiera puede repetir las cuentas."],
+        ["Frenar errores", "Las cuentas están a la vista. Tres de los nueve puestos bastan para frenar un pago malo."],
+      ],
+      solas: "Llegan solas a tu cartera. Si una semana haces muy poco, menos de una respuesta o así (200 trozos de palabra), quedan a tu nombre. Entonces las cobras tú y pagas la comisión.",
+      retrasos: (n: string) => `Puede tardar más si hay que repetir las cuentas. Si una semana ayudan menos de ${n} carteras, no se crea ninguna.`,
+    },
     noDesplegada: "Todavía no hay ninguna moneda creada.",
     noDesplegadaTexto: "Cuando la haya, aquí verás cuántas existen y quién las tiene, leído de la red pública.",
     sinCadena: "No puedo leer la red pública ahora mismo. Prueba dentro de un rato.",
@@ -437,18 +528,19 @@ export const es = {
     reparto: [
       ["Para quienes ayudan", "Según el trabajo comprobado de cada uno."],
       ["Para la empresa", "Quedan bloqueadas y no dan votos."],
-      ["Para el fondo común", "Son para gastos de la red. En este ensayo no puede pagar nada: la moneda no se puede enviar."],
+      ["Para el fondo común", "Son para gastos de la red. Cada uso se anuncia antes."],
     ],
     repartoNota: "El reparto está escrito en el contrato. Nadie puede cambiarlo.",
-    ritmo: "La creación de monedas empieza al 10\u00a0% de su ritmo normal. Sube un poco en cada uno de los 52 primeros periodos.",
+    ritmo: "La creación de monedas empieza al 10\u00a0% de su ritmo normal. Sube un poco en cada una de las 52 primeras semanas.",
     empresaTitulo: "Monedas de la empresa",
-    empresaNunca: "Bloqueadas. En este ensayo no salen nunca: la moneda no se puede enviar.",
+    empresaNunca: "Bloqueadas. En esta prueba no salen nunca: la moneda no se puede enviar.",
     empresaCada: (plazo: string) => `Bloqueadas. Cada moneda sale ${plazo} después de llegar.`,
     empresaLibres: (n: string) => `Ya se pueden retirar otras ${n}.`,
     fondoTitulo: "Fondo común",
-    fondoNunca: "Quietas. En este ensayo no se pueden gastar.",
+    fondoNunca: "Quietas. En esta prueba no pueden pagar a nadie.",
+    fondoCerrado: "Quietas. Hasta que la moneda se abra no pueden pagar a nadie.",
     cajaTitulo: "Caja de pagos",
-    cajaDetalle: "Esperan a que cada monedero cobre lo suyo.",
+    cajaDetalle: "Lo que falta por entregar a cada cartera y lo recargado para usar la IA.",
     tenedores: "Quién las tiene",
     tenedoresNota: "Son direcciones, no nombres. La lista sale de las cuentas publicadas y el saldo, de la red pública.",
     direccion: "Dirección",
@@ -497,6 +589,7 @@ export const es = {
       ["Sus textos largos llevan una marca que no se ve", "Sirve para saber que los escribió esta IA."],
     ],
     modeloHoy: "El modelo de hoy",
+    esquiva: "Puede esquivar algunos temas políticos, sobre todo los de China, el país de quien hizo el modelo base.",
     mejoraTitulo: "Cómo mejora",
     mejora: "Los ejercicios públicos sirven para medir la IA y preparar mejoras. Una versión nueva solo entra si gana en un examen que no ha visto antes.",
     masTitulo: "Más ordenadores",
@@ -556,8 +649,8 @@ export const es = {
     servidorNombre: "Quien entre por él verá ese nombre antes de su primera pregunta.",
     tuNombre: "TU-NOMBRE",
     cuentasTitulo: "Repite las cuentas",
-    cuentas: "Esta orden baja los datos públicos de un periodo, repite todas las cuentas y dice si coinciden.",
-    cuentasUltimo: "Sin «--epoca» repite las del último periodo pagado.",
+    cuentas: "Esta orden baja los datos públicos de una semana, repite todas las cuentas y dice si coinciden.",
+    cuentasUltimo: "La primera semana es la 0. Sin «--epoca» repite las de la última pagada.",
   },
 
   comprobar: {
@@ -693,16 +786,13 @@ export const es = {
     velocidadNo: "Se mide al empezar",
     aLaVez: "Tareas a la vez",
     aLaVezN: (n: number, m: number) => `${n} de ${m} posibles`,
-    monedas: "Monedas de ensayo",
+    monedas: "Tus monedas",
     enEspera: "Pendientes de comprobar",
-    tuyas: "Tuyas",
+    tuyas: "En tu cartera",
     credito: "Crédito para preguntas",
     sinMonedas: "Aquí verás tus monedas cuando empieces a ayudar.",
     sinMonedasPorque: "Hasta entonces no pregunto por ellas, porque preguntar enseña la dirección de tu cartera.",
-    llegan: (f: string) => `Llegan sobre el ${f}.`,
-    porQueEspera: "Es normal tener monedas pendientes. Primero se comprueba una parte del trabajo y después se espera, para poder frenar errores. El primer día habrá pocos ordenadores para comprobar y parte puede quedarse sin pagar.",
-    monedasNota: "No valen dinero y no se pueden enviar.",
-    monedaFin: (f: string) => `Dejarán de funcionar el ${f}.`,
+    porQueEspera: "Tarda a propósito: así se puede comprobar el trabajo y frenar errores.",
     pagos: "Pagos",
     estadosPago: { pendiente: "pendiente de comprobar", listo: "listo para cobrar", cobrado: "cobrado" } as Record<string, string>,
     sinPagos: "Todavía no hay pagos.",
@@ -716,12 +806,13 @@ export const es = {
     alTrabajar: "Se conecta al trabajar",
     antes: {
       titulo: "Antes de empezar",
-      puntos: [
-        "Tu ordenador trabajará para la red. Gasta luz e internet y ocupa unos 4 GB.",
+      // sitio: lo que ocupa la IA. enviar: si hoy se puede enviar la moneda. espera: lo que tarda un pago.
+      puntos: (sitio: string, enviar: string, espera: string) => [
+        `Tu ordenador trabajará para la red. Gasta luz e internet. La IA ocupa ${sitio} en el disco.`,
         "Se para si lo usas o si va con batería.",
         "Solo recibe ejercicios públicos, nunca preguntas de personas.",
-        "Recibirás monedas de ENSAYO. No valen dinero y no se pueden enviar ni vender. No prometemos cambiarlas por nada.",
-        "Se paga el trabajo que se puede demostrar, después de comprobar una parte. El primer día, parte puede quedarse sin pagar.",
+        `Recibirás monedas. Puede que nunca valgan nada. No prometemos cambiarlas por dinero ni por otra cosa. ${enviar}`,
+        `Se paga el trabajo que se puede demostrar, después de comprobar una parte. Los pagos tardan unos ${espera}.`,
         "La dirección de tu cartera, tus horas de trabajo y tus monedas serán públicas para siempre.",
         "Para mayores de 18 años. Puedes parar cuando quieras.",
       ],
@@ -768,6 +859,32 @@ export const es = {
       verMonedas: "Verás tus monedas cuando empieces a ayudar.",
       volver: "Volver a Mi ordenador",
     },
+    copia: { // solo para quien lleva los servidores del proyecto
+      llevo: "Llevo los servidores del proyecto",
+      codigo: "Con este código, los servidores cierran para ti una copia de sus llaves. Solo la abren tus 12 palabras.",
+      publico: "El código no es secreto: se puede mandar por mensaje.",
+      antes: "Antes de darlo, apunta tus 12 palabras en papel. Sin ellas, esa copia no la abre nadie.",
+      ir: "Comprobar una copia de llaves",
+      entrada: "Mira si tus 12 palabras abren la copia que te hemos mandado. Es un fichero que empieza por «copia-llaves».",
+      elegir: "Elegir el fichero",
+      noEs: "Ese fichero no es una copia de las llaves.",
+      creada: "Hecha",
+      puestos: "Puestos",
+      nueve: "Los 9",
+      faltanPuestos: "Falta alguno",
+      para: "La abre",
+      esta: "La cartera de este ordenador",
+      noEsta: "Otra cartera, no la de este ordenador",
+      noVale: "A esta copia le faltan puestos. No sirve: pide otra.",
+      escribe: "Escribe tus 12 palabras desde el papel, no desde la pantalla. Así compruebas también que están bien apuntadas.",
+      comprobar: "Comprobar",
+      otroFichero: "Elegir otro fichero",
+      otra: "Esas palabras son de otra cartera. Esta copia no se abre con ellas.",
+      abre: "Tus palabras abren las llaves de los nueve puestos",
+      nadaFuera: "No se han enseñado ni guardado.",
+      huella: "Mándanos esta huella. Sirve para saber que hablamos de la misma copia:",
+      guarda: ["Guarda el fichero en dos sitios, por ejemplo un lápiz de memoria y otro ordenador.", "Guarda el papel con las palabras en otro lugar, nunca junto al fichero.", "Quien tenga las dos cosas podría aprobar pagos en nombre de los nueve puestos."],
+    },
     ajustes: {
       titulo: "Ajustes",
       arranque: "Abrir al encender el ordenador",
@@ -797,7 +914,7 @@ export const es = {
     },
     cuentas: {
       titulo: "Comprobar los pagos",
-      texto: "Tu ordenador repite todas las cuentas del último periodo con los datos públicos.",
+      texto: "Tu ordenador repite todas las cuentas de la última semana pagada con los datos públicos.",
       boton: "Repetir las cuentas",
       haciendo: "Repitiendo las cuentas. Puede tardar unos minutos…",
       bien: "Correcto. He repetido las cuentas y coinciden.",

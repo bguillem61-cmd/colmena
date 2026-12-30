@@ -3,16 +3,20 @@ import "./estilo.css";
 import "./antiguos.ts";
 import { h, vaciar } from "./dom.ts";
 import { icono, marca, rotulo } from "./iconos.ts";
-import { idioma, t } from "./idioma.ts";
+import { fecha, idioma, t } from "./idioma.ts";
 import { empezarLinea, repintarLinea } from "./linea.ts";
 import { local } from "./local.ts";
+import { esPrueba } from "./moneda.ts";
 import { paginaAyudar } from "./paginas/ayudar.ts";
 import { paginaEstado } from "./paginas/estado.ts";
 import { paginaMoneda } from "./paginas/moneda.ts";
 import { paginaOrdenador } from "./paginas/ordenador.ts";
 import { paginaPreguntar } from "./paginas/preguntar.ts";
+import { paginaCopia } from "./paginas/copia.ts";
 import { paginaRecuperar } from "./paginas/recuperar.ts";
 import { cambiarIdioma, paginaComo, paginaComprobar, paginaEmpresas, paginaLegal, paginaMas, paginaNoExiste } from "./paginas/textos.ts";
+import { directorio } from "./red/directorio.ts";
+import type { Red } from "./red/tipos.ts";
 import { type Pagina, paginaActual } from "./ruta.ts";
 import { elegirTema, temaActual } from "./tema.ts";
 
@@ -30,7 +34,7 @@ const paginas: Partial<Record<Pagina, (raiz: HTMLElement) => () => void>> = {
   aviso: paginaLegal("aviso"),
   condiciones: paginaLegal("condiciones"),
   mas: paginaMas,
-  ...(local ? { ordenador: paginaOrdenador, recuperar: paginaRecuperar } : {}),
+  ...(local ? { ordenador: paginaOrdenador, recuperar: paginaRecuperar, copia: paginaCopia } : {}),
 };
 const inicial: Pagina = local ? "ordenador" : "preguntar";
 type Nombre = keyof typeof t.paginas;
@@ -46,9 +50,10 @@ const main = document.getElementById("contenido")!;
 let salir: (() => void) | null = null;
 let actual = "";
 let hayNueva = false;
+let prueba: Red | null = null; // la red, si no es la de verdad: se avisa en todas las páginas
 
 function enlace(p: Nombre, clase = "", conIcono = false): Node {
-  const esta = p === actual || (p === "ordenador" && actual === "recuperar") || (p === "mas" && conIcono && [...segundas, ...legales].includes(actual as Nombre));
+  const esta = p === actual || (p === "ordenador" && (actual === "recuperar" || actual === "copia")) || (p === "mas" && conIcono && [...segundas, ...legales].includes(actual as Nombre));
   return h("li", null, h("a", { href: `#/${p}`, clase, "aria-current": esta ? "page" : null }, conIcono && icono(p), h("span", null, t.paginas[p])));
 }
 
@@ -69,7 +74,7 @@ function pintarMarco(): void {
   document.documentElement.lang = t.codigo;
   vaciar(cabeza, h("div", null,
     logo(),
-    h("span", { clase: "cinta" }, t.enPruebas),
+    h("span", { clase: `cinta ${prueba ? "prueba" : ""}` }, prueba ? t.prueba : t.version),
     h("nav", { "aria-label": t.menu }, h("ul", null, principales.map((p) => enlace(p)), segundas.map((p) => enlace(p)))),
     h("div", { clase: "a-la-derecha" },
       !local && h("a", { href: "#/ayudar", clase: "boton menudo principal descargar" }, t.descargarPrograma),
@@ -89,8 +94,11 @@ function pintarMarco(): void {
 
 function pintarFranja(): void {
   const sin = navigator.onLine === false && !local;
-  franja.hidden = !sin && !hayNueva;
-  vaciar(franja, sin ? t.sinConexion : hayNueva && [t.versionNueva, h("button", { type: "button", clase: "boton menudo", onclick: () => location.reload() }, t.actualizarPagina)]);
+  const p = t.porQuePrueba;
+  franja.hidden = !sin && !hayNueva && !prueba;
+  vaciar(franja,
+    prueba && h("p", null, h("strong", null, `${t.prueba}.`), " ", prueba.perfil.nombre === "local" ? p.local : p.nuestra, prueba.contratos.fin > 0 && ` ${p.caduca(fecha(prueba.contratos.fin * 1000))}`),
+    sin ? t.sinConexion : hayNueva && [t.versionNueva, h("button", { type: "button", clase: "boton menudo", onclick: () => location.reload() }, t.actualizarPagina)]);
 }
 
 function cambiar(foco: boolean): void {
@@ -136,6 +144,14 @@ addEventListener("focusout", () => {
 
 cambiar(false);
 empezarLinea();
+void directorio().then((d) => {
+  if (!d || !esPrueba(d.red)) return;
+  prueba = d.red;
+  const cinta = cabeza.querySelector(".cinta")!;
+  cinta.className = "cinta prueba"; // sin rehacer la cabecera, que quizá alguien esté usando
+  cinta.textContent = t.prueba;
+  pintarFranja();
+});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", pintarMarco);
 
 // Sin conexión la página se abre igual. Dentro del programa no hace falta, y guardaría un token viejo.

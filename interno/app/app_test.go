@@ -628,6 +628,7 @@ func TestPausaDeTareas(t *testing.T) {
 	if x := <-g; fmt.Sprint(x) != fmt.Sprint(quiero) {
 		t.Fatal("la pausa ha cambiado el resultado")
 	}
+	antes := m.fichas.Load()
 	go func() { x, _ := r.Tareas().Revisar(context.Background(), peticionLarga(60), quiero); v <- x }()
 	time.Sleep(20 * time.Millisecond)
 	r.Pausar(true, false)
@@ -640,6 +641,9 @@ func TestPausaDeTareas(t *testing.T) {
 	r.Pausar(false, false)
 	if x := <-v; fmt.Sprint(x) != fmt.Sprint(rev) {
 		t.Fatal("el repaso pausado no da lo mismo")
+	}
+	if n := int(m.fichas.Load() - antes); n > len(quiero.Fichas)+3 {
+		t.Fatalf("el repaso pausado ha vuelto a empezar: %d pasos para %d fichas", n, len(quiero.Fichas))
 	}
 	// Cancelar durante una pausa vuelve enseguida.
 	r.Pausar(true, false)

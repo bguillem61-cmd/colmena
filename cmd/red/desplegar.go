@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -73,6 +74,7 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	simbolo := fs.String("simbolo", "", "símbolo de la moneda, solo para --perfil definitivo")
 	dura := fs.Int64("dura-dias", 0, "solo con --perfil local: simula una moneda de ensayo que termina a los tantos días")
 	cerrada := fs.Int64("cerrada-dias", 0, "solo con --perfil local: la moneda nace cerrada y se abre sola a los tantos días del contrato, como mucho 365")
+	dia := fs.Int64("dia", 0, "solo con --perfil ensayo-cerrado: cuántos segundos dura un día del contrato, de 12 (normal) a 600 y múltiplo de 6")
 	rutaCopia := fs.String("copia", "", "copia de las llaves de los nueve puestos (ensayo.py copia-llaves); obligatoria para el definitivo")
 	si := fs.Bool("si", false, "no preguntar antes de gastar")
 	estimar := fs.Bool("solo-estimar", false, "dice lo que costaría y no envía nada")
@@ -107,6 +109,12 @@ func correrDesplegar(ctx context.Context, args []string) error {
 			return malUso("--cerrada-dias solo se usa con --perfil local, va de 1 a 365 y no vale con --dura-dias")
 		}
 		p.CerradaDia = *cerrada
+	}
+	if *dia != 0 {
+		if p.Nombre != "ensayo-cerrado" || *dia < 12 || *dia > 600 || *dia%6 != 0 {
+			return malUso("--dia solo se usa con --perfil ensayo-cerrado, va de 12 a 600 y es múltiplo de 6")
+		}
+		p.Dia, p.RondasTurno = *dia, uint64(7**dia/6) // dos turnos por semana, como siempre: con la IA de verdad, 42 segundos no dan para nada
 	}
 	switch {
 	case definitivo && *confirmo != fraseDefinitivo:
@@ -410,11 +418,15 @@ func escribirJSON(ruta string, v any) error {
 	if err != nil {
 		return err
 	}
+	return escribirBytes(ruta, append(b, '\n'))
+}
+
+func escribirBytes(ruta string, b []byte) error {
 	t, err := os.CreateTemp(filepath.Dir(ruta), ".red-*")
 	if err != nil {
 		return err
 	}
-	_, err = t.Write(append(b, '\n'))
+	_, err = t.Write(b)
 	if err = errors.Join(err, t.Chmod(0o644), t.Sync(), t.Close()); err == nil {
 		err = os.Rename(t.Name(), ruta)
 	}
@@ -434,7 +446,7 @@ func copiaDe(ruta string, puestos []perfil.Puesto) error {
 		return err
 	}
 	for i, p := range puestos {
-		if !strings.EqualFold(f.Puestos()[i], p.Dir) {
+		if !slices.Contains(f.Puestos()[i], strings.ToLower(p.Dir)) {
 			return fmt.Errorf("la copia de las llaves no es la de estos puestos: no guarda la del %d", i+1)
 		}
 	}

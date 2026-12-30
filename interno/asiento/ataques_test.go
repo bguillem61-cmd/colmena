@@ -77,6 +77,7 @@ func TestTresPuestosCaidos(t *testing.T) {
 	// Con un cuarto puesto caído no hay seis firmas: no se paga nada, y al volver se cierra solo.
 	e := b.proxima()
 	b.epoca(e, nodos)
+	b.alDia(e)
 	for _, i := range []int{1, 2, 3, 5} {
 		b.apagado[i].Store(true)
 	}
@@ -310,27 +311,29 @@ func TestRecibosRechazadosEnLaPuerta(t *testing.T) {
 	}
 }
 
+// Con menos cuentas del mínimo no cobra nadie, aunque su trabajo queda escrito. Esa semana tampoco cuenta para el divisor de la
+// siguiente, que sí mira la anterior si se pagó: así, trabajar menos una semana no hace que cada punto valga más.
 func TestPocosOrdenadores(t *testing.T) {
-	b := nuevoBanco(t)
+	b := nuevoBanco(t, func(o *redfalsa.Opciones, _ *banco) { o.Perfil.MetaFichas = 1 })
 	nodos := b.nodos(2)
 	tres := append(nodos, b.conAlta("tercero", 1))
 	b.epoca(0, nodos)
-	b.epoca(1, tres)
-	b.madurar(0)
-	b.pasos(12, 2*time.Second)
-	if b.creadas().Sign() != 0 {
-		t.Fatal("con dos ordenadores no se crea nada")
-	}
-	for i := range b.as {
-		s, _, _ := b.as[i].alm.epoca(0)
-		if s.Estado != eSinInforme || s.Puntos == 0 {
-			t.Fatalf("puesto %d: %+v", i+1, s)
+	for i, turnos := range []uint64{3, 1} {
+		desde, _ := b.r.Reglas.Turnos(uint32(i) + 1)
+		for x := range turnos {
+			b.turno(desde+x, tres, 1)
 		}
 	}
-	b.madurar(1)
-	b.hastaPagada(1, 60)
-	if r := b.iguales(1); len(r.Pagos) != 3 {
-		t.Fatal(len(r.Pagos))
+	b.madurar(0)
+	b.hastaPagada(0, 60)
+	if r := b.iguales(0); !r.Minimo() || r.Recibos != 14 || b.creadas().Cmp(big.NewInt(20)) != 0 {
+		t.Fatalf("con dos ordenadores no cobra nadie, y su trabajo queda escrito: %+v; creadas %s", r, b.creadas())
+	}
+	b.madurar(2)
+	b.hastaPagada(2, 200)
+	uno, dos := b.iguales(1), b.iguales(2)
+	if len(uno.Pagos) != 3 || len(dos.Pagos) != 3 || uno.Puntos <= dos.Puntos || uno.Divisor != uno.Puntos || dos.Divisor != uno.Puntos {
+		t.Fatalf("puntos %d y %d, divisores %d y %d", uno.Puntos, dos.Puntos, uno.Divisor, dos.Divisor)
 	}
 }
 
@@ -812,6 +815,7 @@ func TestVales(t *testing.T) {
 		}
 	}
 	b.epoca(e, nodos)
+	b.alDia(e)
 	b.madurar(e)
 	b.pasos(1, 0)
 	// Quien propone no puede inventarse lo recargado, ni olvidarse de una cuenta.

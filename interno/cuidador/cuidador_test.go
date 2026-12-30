@@ -380,6 +380,38 @@ func TestOrdenIgualNoReinicia(t *testing.T) {
 	}
 }
 
+// Lo que pueden firmar los puestos llega con la orden y se queda en el disco sin reiniciar nada. Solo lo que diga la última que sea para
+// este servidor.
+func TestLasDecisionesNoReinician(t *testing.T) {
+	soloLinux(t)
+	b := nuevoBanco(t)
+	ctx, p := context.Background(), b.pon("r1", "uno")
+	va := func(n int64, decisiones, queda string, solo ...string) {
+		t.Helper()
+		b.publica(Orden{Num: n, Programa: p, Solo: solo, Decisiones: json.RawMessage(decisiones)}, "K1")
+		if _, err := b.q.Mirar(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if x := b.dato(FicheroDecisiones); x != queda || len(b.ordenes) != 1 {
+			t.Fatalf("orden %d: queda %s y se esperaba %s. Reinicios: %d", n, x, queda, len(b.ordenes))
+		}
+	}
+	va(1, "", "(no está)")
+	va(2, `{"permitidas":[{"v":1}]}`, `{"permitidas":[{"v":1}]}`)
+	va(3, `{"vetar":["0x1"]}`, `{"permitidas":[{"v":1}]}`, "p2") // es para otro
+	va(3, `{"vetar":["0x1"]}`, `{"vetar":["0x1"]}`, "p1")
+	ok := os.Remove(filepath.Join(b.q.C.Datos, FicheroDecisiones))
+	if ok != nil {
+		t.Fatal(ok)
+	}
+	va(3, `{"vetar":["0x1"]}`, `{"vetar":["0x1"]}`, "p1") // si se borra, vuelve con la misma orden
+	va(4, "", "(no está)")
+	b.publica(Orden{Num: 5, Programa: p, Decisiones: json.RawMessage(`{"vetar":["0x2"]}`)})
+	if _, err := b.q.Mirar(ctx); err == nil || b.dato(FicheroDecisiones) != "(no está)" {
+		t.Fatal("una orden sin firmar ha dejado decisiones", err)
+	}
+}
+
 // El plazo de una avería está en el disco: si el cuidador se para a mitad, al volver la termina.
 func TestLaAveriaTerminaTrasUnReinicio(t *testing.T) {
 	soloLinux(t)

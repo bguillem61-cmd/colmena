@@ -244,7 +244,7 @@ func ficheroLocal(carpeta, que, sha string) ([]byte, error) {
 
 func contarCuentas(ctx context.Context, l cadena.Lector, r *asiento.Comprobacion) {
 	k := r.Cuentas
-	if !k.HayInforme() {
+	if k.Motivo != "" { // no cobró nadie: lo dice el resultado
 		return
 	}
 	simbolo := ""

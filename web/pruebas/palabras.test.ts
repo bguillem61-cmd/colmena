@@ -90,14 +90,27 @@ test("no se promete lo que no es verdad", () => {
   // El navegador y el programa hablan también con la red pública y con el sorteo: alguien más ve la dirección de internet.
   no("es", /^legal\.privacidad.*Nadie más\./);
   no("en", /^legal\.privacidad.*Nobody else\./);
-  // La moneda deja de funcionar en una fecha; no se borra. Y en un ensayo el fondo no puede pagar.
-  no("es", /se borrar[áa]\b|paga gastos/i);
-  no("en", /will be erased|it pays network/i);
+  // La moneda es la definitiva: nada la llama de otra forma, y que caduca solo lo dicen las frases de una prueba. Nadie la borra.
+  no("es", /ensayo|monedero|se borrar[áa]\b|paga gastos/i);
+  no("en", /\btrial\b|wallet|will be erased|it pays network/i);
+  for (const [i, caduca] of [["es", /dejar[áa]n? de funcionar/i], ["en", /will stop working(?! until)/i]] as const) {
+    assert.deepEqual([...new Set(todas[i].filter(([, x]) => caduca.test(x)).map(([r]) => r))], ["porQuePrueba.caduca", "moneda.estados.caduca.cuando"]);
+  }
+  // Lo que se puede hacer en cada estado no se mezcla: solo abierta se puede enviar, y solo cerrada puede la empresa cambiar la fecha.
+  for (const [t, envia, adelanta] of [[es, /enviarla/i, /empresa puede/i], [en, /\bsend\b/i, /company can/i]] as const) {
+    const e = Object.entries(t.moneda.estados);
+    assert.deepEqual(e.filter(([, x]) => envia.test(x.si)).map(([k]) => k), ["abierta"]);
+    assert.deepEqual(e.filter(([, x]) => adelanta.test(x.cuando("A", "B"))).map(([k]) => k), ["cerrada"]);
+  }
+  // Y lo que hay que saber antes de contar con ella se dice donde se decide: en Moneda, en Ayudar, antes de empezar y en los textos legales.
+  for (const x of [es.moneda.sinValor + es.moneda.promesas, es.ayudar.recibesCifra.join(" ") + es.ayudar.recibes.flat().join(" "), es.mio.antes.puntos("A", "B", "C").join(" "),
+    JSON.stringify(legal.es.aviso), JSON.stringify(legal.es.condiciones)]) assert.match(x, /nunca valgan? nada[\s\S]*No prometemos cambiarlas? por dinero/);
+  for (const x of [es.moneda.contratosSinRevisar, JSON.stringify(legal.es.aviso)]) assert.match(x, /Nadie de fuera ha revisado sus contratos\. Si tienen un fallo, no se puede deshacer\./);
   // Lo que puede no existir todavía solo se afirma con su dato: hechos.json, «si».
   for (const c of hechos.control) if (/firmas/.test(c.hoy.es)) assert.deepEqual([c.si, /^Todavía no/.test(c.no.es)], ["claves", true]);
   assert.equal(hechos.datos, undefined, "«datos» lo pone la construcción, no una persona");
   // Y se dice dónde de verdad importa: antes de la primera pregunta, en «Cómo funciona» y en los textos legales.
   for (const x of [es.preguntar.aviso.sale("A", "B"), es.preguntar.aviso.ajena(""), es.como.preguntas.join(" "), JSON.stringify(legal.es.privacidad)]) assert.match(x, /(si la cambiara|podría cambiarla)/i);
   assert.match(es.moneda.ritmo, /empieza al 10\s% de su ritmo normal/);
-  for (const x of [es.ayudar.recibes.flat().join(" "), es.mio.porQueEspera, es.mio.antes.puntos.join(" ")]) assert.match(x, /primer día.* sin pagar/i);
+  assert.match(es.moneda.pagos.alPrincipio, /primeras semanas.* sin pagar/i);
 });

@@ -111,6 +111,7 @@ type opcionesServidor struct {
 	sinRecargas     bool
 	carteras        []string // carpetas de carteras cuya cuenta puede ocupar un puesto
 	pedirSillas     bool
+	vetar           bool     // vetar las acciones del Fondo que no conozca
 	url             string   // con qué dirección se llega a este servidor desde fuera
 	otras           []string // otras puertas conocidas, además de las de red.json
 	anunciarse      string   // nombre con el que se apunta en el contrato Registro
@@ -136,8 +137,9 @@ func correrServidor(ctx context.Context, args []string) error {
 	op.BoolVar(&o.arbitro, "arbitro", false, "arrancar la IA para repetir trabajos como árbitro")
 	op.BoolVar(&o.contesta, "contesta", false, "arrancar la IA para contestar a personas")
 	op.BoolVar(&o.sinRecargas, "sin-recargas", false, "no entregar recargas de otras personas; sin esto, la cartera de servicio paga su comisión, con límites")
-	carteras := op.String("cartera", "", "carpetas de carteras, separadas por comas: si su cuenta ocupa uno de los nueve puestos, este servidor lo lleva")
-	op.BoolVar(&o.pedirSillas, "pedir-sillas", false, "con --cartera: pide y ocupa sin preguntar un puesto que haya quedado libre, uno por cuenta")
+	carteras := op.String("cartera", "", "carpetas de carteras, separadas por comas, además de las que haya en la carpeta «carteras» de los datos: si su cuenta ocupa uno de los nueve puestos, este servidor lo lleva")
+	op.BoolVar(&o.pedirSillas, "pedir-sillas", false, "pide y ocupa sin preguntar un puesto que haya quedado libre, uno por cartera: las de --cartera y las que haya en la carpeta «carteras» de los datos")
+	op.BoolVar(&o.vetar, "vetar-lo-que-no-conozca", false, "los puestos de este servidor vetan, un día después de verla, cualquier acción del Fondo que su dueño no haya permitido")
 	op.StringVar(&o.url, "url", "", "dirección con la que otros llegan a este servidor, si no es la de su certificado; p. ej. https://red.ejemplo")
 	otras := op.String("otras-puertas", "", "otras puertas de la red, separadas por comas, además de las de red.json")
 	op.StringVar(&o.anunciarse, "anunciar", "", "nombre de internet de esta puerta: lo apunta en el contrato Registro para que cualquiera la encuentre, y lo renueva")
@@ -220,6 +222,7 @@ type piezaPuesto interface {
 	Cuentas(ctx context.Context, dir string) (any, error)
 	Epocas(ctx context.Context) (any, error)
 	Vecino(i int, h http.Handler)
+	Avisar(asunto, texto string)
 	Cerrar() error
 }
 
@@ -234,8 +237,9 @@ type confPuesto struct {
 	azar       azar.Fuente
 	cadena     cadena.Cadena
 	presente   func(ctx context.Context) (string, error)
-	motor      motor.Motor       // solo en un puesto del servidor: hace de árbitro
-	arbitro    *ecdsa.PrivateKey // su clave
+	motor      motor.Motor                // solo en un puesto del servidor: hace de árbitro
+	arbitro    *ecdsa.PrivateKey          // su clave, si está en red.json
+	puestos    func() []*ecdsa.PrivateKey // las de los puestos de este servidor
 	sillas     *vivas.Seguidor
 	vecinos    map[int]http.Handler
 	registro   *slog.Logger
@@ -397,6 +401,7 @@ func (s *servidor) correr(ctx context.Context) error {
 	close(s.enMarcha)
 	lanzar("sillas", s.sil.Correr)
 	lanzar("puestos", s.gestor.correr)
+	lanzar("decisiones", s.gestor.decidir)
 	if s.o.anunciarse != "" {
 		lanzar("anuncio", s.mantenerAnuncio)
 	}
@@ -848,6 +853,35 @@ func (p *cadenaPerezosa) Ocupar(ctx context.Context, silla int) (string, error) 
 	return pedirCadena(p, ctx, func(c cadena.Cadena) (string, error) { return c.Ocupar(ctx, silla) })
 }
 
+// conAcciones es lo que solo tiene la cadena de verdad: ver interno/acciones.
+func conAcciones[T any](p *cadenaPerezosa, ctx context.Context, f func(*cadena.Cliente) (T, error)) (T, error) {
+	return pedirCadena(p, ctx, func(c cadena.Cadena) (T, error) {
+		if x, ok := c.(*cadena.Cliente); ok {
+			return f(x)
+		}
+		var cero T
+		return cero, errors.New("conexión a la cadena desconocida")
+	})
+}
+
+func (p *cadenaPerezosa) ResumenAccion(ctx context.Context, a cadena.Accion) ([32]byte, error) {
+	return conAcciones(p, ctx, func(c *cadena.Cliente) ([32]byte, error) { return c.ResumenAccion(ctx, a) })
+}
+func (p *cadenaPerezosa) SePuedeAnunciar(ctx context.Context, a cadena.Accion) error {
+	_, err := conAcciones(p, ctx, func(c *cadena.Cliente) (any, error) { return nil, c.SePuedeAnunciar(ctx, a) })
+	return err
+}
+func (p *cadenaPerezosa) ProbarAccion(ctx context.Context, a cadena.Accion) error {
+	_, err := conAcciones(p, ctx, func(c *cadena.Cliente) (any, error) { return nil, c.ProbarAccion(ctx, a) })
+	return err
+}
+func (p *cadenaPerezosa) VetarAccion(ctx context.Context, id [32]byte, f [9][]byte) (string, error) {
+	return conAcciones(p, ctx, func(c *cadena.Cliente) (string, error) { return c.VetarAccion(ctx, id, f) })
+}
+func (p *cadenaPerezosa) HacerAccion(ctx context.Context, a cadena.Accion) (string, error) {
+	return conAcciones(p, ctx, func(c *cadena.Cliente) (string, error) { return c.HacerAccion(ctx, a) })
+}
+
 func leerCampanaDe(b []byte) (c tipos.Campana, err error) {
 	if err = json.Unmarshal(b, &c); err != nil {
 		err = fmt.Errorf("la campaña no se entiende: %w", err)
@@ -865,7 +899,7 @@ func leerManifiestoDe(b []byte) (m tipos.Manifiesto, err error) {
 // abrirPuesto une la pieza de los puestos (interno/asiento) con el servidor.
 func abrirPuesto(c confPuesto) (piezaPuesto, error) {
 	a, err := asiento.Nuevo(asiento.Config{Clave: c.clave, Red: c.red, Datos: c.datos, Reglas: c.reglas, Ejercicios: c.ejercicios, Campana: c.reglas.Campana, Manifiesto: c.reglas.Manifiesto,
-		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Vecinos: c.vecinos, Registro: c.registro})
+		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, Registro: c.registro})
 	if err != nil {
 		return nil, err // un *Asiento nulo dentro de la interfaz parecería un puesto que funciona
 	}

@@ -139,11 +139,11 @@ func TestPerderUnServidorYRecuperarSusLlaves(t *testing.T) {
 	// Ver y probar, sin que salga ninguna llave.
 	todo := ""
 	n, s, mal := ordenar(t, "silla", "copia", "ver", r("copia.json"))
-	if todo += s; n != 0 || !strings.Contains(s, "los nueve puestos") || !strings.Contains(s, codigo) || !strings.Contains(s, "puesto 5  servidor b  "+f.Puestos()[4]) {
+	if todo += s; n != 0 || !strings.Contains(s, "los nueve puestos") || !strings.Contains(s, codigo) || !strings.Contains(s, "puesto 5  servidor b  "+f.Puestos()[4][0]) {
 		t.Fatal(n, s, mal)
 	}
 	n, s = escribiendo(t, palabrasDuena, "silla", "copia", "probar", r("copia.json"))
-	if todo += s; n != 0 || strings.Count(s, "  bien\n") != 9 || !strings.Contains(s, "abren las nueve") {
+	if todo += s; n != 0 || strings.Count(s, "  bien\n") != 9 || !strings.Contains(s, "abren las llaves de los nueve puestos") {
 		t.Fatal(n, s)
 	}
 	if n, s = escribiendo(t, palabrasOtra, "silla", "copia", "probar", r("copia.json")); n != 1 || !strings.Contains(s, "son de otra cartera") {
@@ -175,14 +175,18 @@ func TestPerderUnServidorYRecuperarSusLlaves(t *testing.T) {
 		case "/v1/sillas":
 			io.WriteString(w, `{"sillas":[]}`)
 		case viejo:
-			io.WriteString(w, `{"dir":"`+f.Puestos()[4]+`"}`)
+			io.WriteString(w, `{"dir":"`+f.Puestos()[4][0]+`"}`)
 		default:
 			w.WriteHeader(http.StatusServiceUnavailable)
 			io.WriteString(w, `{"error":"no_aqui"}`)
 		}
 	}))
 	defer red.Close()
-	fred := redDe(t, f.Puestos(), red.URL)
+	de := map[int]string{}
+	for n, l := range f.Puestos() {
+		de[n] = l[0]
+	}
+	fred := redDe(t, de, red.URL)
 	recuperar := func(palabras string, mas ...string) (int, string) {
 		n, s := escribiendo(t, palabras, append([]string{"silla", "recuperar", "--red", fred, "--copia", r("copia.json"), "--puestos", "2,5,8"}, mas...)...)
 		todo += s
@@ -224,7 +228,7 @@ func TestPerderUnServidorYRecuperarSusLlaves(t *testing.T) {
 			}
 			pub, err := crypto.SigToPub(resumen[:], x)
 			ok(t, err)
-			if dir := crypto.PubkeyToAddress(*pub); !strings.EqualFold(dir.Hex(), f.Puestos()[n]) || !k.Puestos[n].Equal(antes["b"].Puestos[n]) {
+			if dir := crypto.PubkeyToAddress(*pub); !strings.EqualFold(dir.Hex(), de[n]) || !k.Puestos[n].Equal(antes["b"].Puestos[n]) {
 				t.Errorf("el puesto %d firma con otra dirección", n+1)
 			}
 		}
@@ -260,12 +264,12 @@ func TestPerderUnServidorYRecuperarSusLlaves(t *testing.T) {
 	url, _ = enEspera(t, "b", r("b2"), "", codigo)
 	leerAlta()
 	for _, n := range []int{1, 4, 7} {
-		if alta.Publicas.Puestos[n] != f.Puestos()[n] {
+		if alta.Publicas.Puestos[n] != de[n] {
 			t.Errorf("el puesto %d no ha vuelto con su dirección", n+1)
 		}
 	}
 	firma(r("b2"))
-	if p := copiaDeServidor(t, url, "b"); p.Puestos[4] != f.Puestos()[4] {
+	if p := copiaDeServidor(t, url, "b"); p.Puestos[4] != de[4] {
 		t.Error("la copia que da ahora no es la de las llaves que tiene")
 	}
 	// Nada de lo escrito por pantalla ni de lo que viaja lleva una llave.
@@ -279,6 +283,51 @@ func TestPerderUnServidorYRecuperarSusLlaves(t *testing.T) {
 	}
 	if strings.Contains(todo, "winner") {
 		t.Fatal("se han visto las palabras")
+	}
+}
+
+// La página del programa dice qué copia es y si las 12 palabras la abren. De las llaves y de las palabras no sale nada.
+func TestProbarLaCopiaDesdeLaPagina(t *testing.T) {
+	w, err := cartera.DePalabras(palabrasDuena)
+	ok(t, err)
+	codigo, err := codigoDe(w)
+	ok(t, err)
+	k, err := claves.AbrirOCrear(filepath.Join(t.TempDir(), "a"), []int{0, 1, 2, 3, 4, 5, 6, 7, 8})
+	ok(t, err)
+	p, err := copia.Cerrar(codigo, "a", k.Puestos)
+	ok(t, err)
+	hacer := func(p copia.Paquete) []byte {
+		b, err := json.Marshal(copia.Fichero{V: 1, Creada: "2026-12-30T15:04:05Z", Codigo: codigo, Paquetes: []copia.Paquete{p}})
+		ok(t, err)
+		return b
+	}
+	b, buenas := hacer(p), strings.Fields(palabrasDuena)
+	if r, err := probarCopia(b, nil); err != nil || r.Puestos != 9 || len(r.Huella) != 8 || r.Codigo != codigo || r.Creada == "" || r.Abre || r.Ninguna || r.Otra {
+		t.Fatalf("sin palabras: %+v %v", r, err)
+	}
+	if r, err := probarCopia(b, buenas); err != nil || !r.Abre || r.Otra || r.Ninguna || len(r.Malas) != 0 {
+		t.Fatalf("con las buenas: %+v %v", r, err)
+	}
+	if r, err := probarCopia(b, strings.Fields(palabrasOtra)); err != nil || r.Abre || !r.Otra {
+		t.Fatalf("las de otra cartera: %+v %v", r, err)
+	}
+	mal := append([]string{"zzz"}, buenas[1:]...)
+	if r, err := probarCopia(b, mal); err != nil || r.Abre || r.Ninguna || len(r.Malas) != 1 || r.Malas[0] != 1 {
+		t.Fatalf("una que no existe: %+v %v", r, err)
+	}
+	mal[0] = buenas[1] // existen, pero juntas no son de nadie
+	if r, err := probarCopia(b, mal); err != nil || r.Abre || !r.Ninguna {
+		t.Fatalf("en otro orden: %+v %v", r, err)
+	}
+	rota := p
+	rota.Ct = p.Ct[:len(p.Ct)-8] + "AAAAAAAA"
+	if r, err := probarCopia(hacer(rota), buenas); err == nil || r.Abre {
+		t.Fatalf("una estropeada parece buena: %+v", r)
+	}
+	for _, x := range []string{"", "{}", "hola", `{"v":1,"paquetes":[]}`} {
+		if _, err := probarCopia([]byte(x), nil); err == nil {
+			t.Errorf("«%s» parece una copia", x)
+		}
 	}
 }
 

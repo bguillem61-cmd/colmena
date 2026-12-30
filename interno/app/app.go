@@ -108,7 +108,9 @@ type Config struct {
 	Cartera func() (Cartera, error) // la abre o, la primera vez, la crea
 	// Recuperar dice qué cartera sale de unas palabras y, si confirma, la pone en el sitio de la que hay (recuperar.go).
 	Recuperar func(palabras []string, confirma bool) (Recuperacion, error)
-	NuevoNodo func(ctx context.Context, m motor.Motor, huecos int) (Nodo, error)
+	// ProbarCopia mira una copia de las llaves de los puestos y, si hay palabras, si la abren (copia.go).
+	ProbarCopia func(fichero []byte, palabras []string) (CopiaLlaves, error)
+	NuevoNodo   func(ctx context.Context, m motor.Motor, huecos int) (Nodo, error)
 	// Huecos dice cuántas tareas por turno puede prometer un equipo de esa velocidad (milésimas de ficha
 	// por segundo). 0 = va demasiado justo.
 	Huecos    func(ctx context.Context, velocidadMil int64) (int, error)
@@ -392,6 +394,9 @@ func (a *App) funciones() []string {
 	}
 	if a.cfg.Recuperar != nil {
 		f = append(f, "recuperar")
+	}
+	if a.cfg.ProbarCopia != nil {
+		f = append(f, "copia")
 	}
 	if a.puedePagar() {
 		f = append(f, "pagar")

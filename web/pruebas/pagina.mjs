@@ -61,6 +61,7 @@ after(async () => {
   rmSync(carpeta, { recursive: true, force: true });
 });
 
+const pon = async (caso) => assert.equal((await fetch(`${puertas[0]}/prueba/moneda`, { method: "POST", body: JSON.stringify({ Moneda: caso }) })).status, 200, caso);
 const modos = async (...m) => assert.equal((await fetch(`${puertas[0]}/prueba/modo`, { method: "POST", body: JSON.stringify({ Modos: m }) })).status, 200);
 const leidas = async () => (await (await fetch(`${puertas[0]}/prueba/leidas`)).json()).leidas;
 
@@ -555,13 +556,14 @@ test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () =
   const t = await p.locator("main").innerText();
   assert.match(t, /Ordenadores ayudando ahora\s+6\s+2 nuestros y 4 de otras personas/);
   assert.match(t, /Ejercicios resueltos hoy\s+120/);
-  for (const x of ["Real", "Ensayo", "Simulado", "No hecho", "Los 9 son nuestros.", "Termina cuando", "No termina"]) assert.ok(t.includes(x), x);
+  for (const x of ["Real", "En pruebas", "Simulado", "No hecho", "Los 9 son nuestros.", "Termina cuando", "No termina"]) assert.ok(t.includes(x), x);
+  assert.match(t, /todavía no se puede enviar a otra persona\. Se podrá enviar desde el \d+ de [a-z]+ de \d{4}, como muy tarde/);
   // Quién tiene cada puesto y hasta cuándo. La segunda puerta es antigua y no lo dice: no estorba.
   const puestos = p.locator(".puestos li");
   assert.equal(await puestos.count(), 9);
-  for (const x of await puestos.allInnerTexts()) assert.match(x, /Nuestro\s+(En línea|No contesta)\s+0x000000…00090\d\s+Hasta el \d+ de [a-z]+/);
+  for (const x of await puestos.allInnerTexts()) assert.match(x, /Nuestro\s+(En línea|No contesta)\s+0x000000…00090\d\s+Hasta el \d+ de [a-z]+ de \d{4}/);
   assert.match(await puestos.nth(2).innerText(), /No contesta/);
-  assert.match(t, /Si la empresa desaparece\s+La red puede seguir pagando[\s\S]*Se pararía\s+Repasar los casos dudosos[\s\S]*Contestar preguntas de otras personas/);
+  assert.match(t, /Si la empresa desaparece\s+La red puede seguir pagando[\s\S]*Seguiría[\s\S]*Se pararía[\s\S]*Contestar preguntas de otras personas/);
   // La misma avería la ven las dos puertas, cada una a su hora: sale una vez.
   assert.equal(t.match(/Un servidor de entrada avisó de una avería/g).length, 1);
   // Lo que cuenta una puerta se dice con frases nuestras, nunca con las suyas.
@@ -617,12 +619,12 @@ test("moneda: cartel, cuentas que cuadran y lista completa", async () => {
   const p = await abrir(MESA, `${puertas[0]}/#/moneda`);
   await p.getByText("La lista suma todas las monedas que existen.").waitFor();
   const t = await p.locator("main").innerText();
-  assert.match(t, /ENSAYO SIN VALOR: no se vende y no se puede enviar\.\s+Dejará de funcionar el \d+ de \w+ de \d{4}\./);
+  assert.match(t, /Puede que nunca valga nada\.[\s\S]*es un engaño[\s\S]*Nadie de fuera ha revisado sus contratos/);
   assert.match(t, /empieza al 10\s% de su ritmo normal/);
   assert.match(t, /Existen ahora\s+19\.990/);
   assert.match(t, /Destruidas\s+10/);
   assert.match(t, /1\.000\.000\.000/);
-  assert.match(t, /En este ensayo no salen nunca/);
+  assert.match(t, /Bloqueadas\. Cada moneda sale 365 días después de llegar/);
   assert.equal(await p.locator("tbody tr").count(), 5);
   assert.match(t, /No tiene explorador público/);
   await p.cerrar();
@@ -658,7 +660,7 @@ test("moneda: cartel, cuentas que cuadran y lista completa", async () => {
   await s.route("**/v1/red", (r) => r.fulfill({ status: 404, json: { error: "sin_red" } }));
   await s.goto(`${puertas[0]}/#/moneda`);
   await s.getByText("Todavía no hay ninguna moneda creada.").waitFor();
-  assert.match(await s.locator("main").innerText(), /ENSAYO SIN VALOR[\s\S]*85 · Para quienes ayudan[\s\S]*Todavía nadie tiene monedas/);
+  assert.match(await s.locator("main").innerText(), /Puede que nunca valga nada[\s\S]*85 · Para quienes ayudan[\s\S]*Todavía nadie tiene monedas/);
   await n.close();
   // Con las cifras más largas que puede haber y en el móvil más estrecho, ninguna se parte y nada se sale.
   const e = await nav.newContext({ ...MOVIL, viewport: { width: 320, height: 700 }, serviceWorkers: "block" });
@@ -687,13 +689,44 @@ test("moneda: cartel, cuentas que cuadran y lista completa", async () => {
   await e.close();
 });
 
+test("moneda: en cada momento dice qué se puede hacer, y una de prueba no se confunde con la de verdad", async () => {
+  const cierta = /Prueba sin valor/i; // el cartel de arriba, solo en las que no son la definitiva
+  const casos = {
+    cerrada: [/Moneda cerrada/i, /Hoy no puedes\s+Enviarla a otra persona\.[\s\S]*como muy tarde\. La empresa puede adelantarlo una sola vez, avisando 7 días antes\. Nadie puede retrasarlo\.[\s\S]*se destruye entero/],
+    anunciada: [/Apertura anunciada/i, /Hoy no puedes\s+Enviarla a otra persona\.[\s\S]*ya lo ha anunciado y nadie puede cambiar esa fecha\.[\s\S]*se destruye entero/],
+    abierta: [/Moneda abierta/i, /enviarla a otra persona\.\s+Hoy no puedes\s+Deshacer un envío[\s\S]*Nadie puede volver a cerrarla\.[\s\S]*se destruye el 30\s%/],
+    sin_pagos: [/Moneda cerrada/i, /Todavía nadie tiene monedas/],
+    sin_crear: [/Todavía no hay ninguna moneda creada\./],
+    sin_leer: [/No puedo leer la red pública ahora mismo/],
+    simulacion: [cierta, /Es una simulación en una sola máquina/],
+    prueba: [cierta, /Esta red es una prueba nuestra\. Sus monedas no son las definitivas y no valen nada\./],
+    caduca: [cierta, /Dejarán de funcionar el \d+ de [a-z]+ de \d{4}\./],
+  };
+  try {
+    for (const [caso, frases] of Object.entries(casos)) {
+      await pon(caso);
+      const p = await abrir({ ...MOVIL, serviceWorkers: "block" }, `${puertas[0]}/#/moneda`);
+      await p.waitForFunction((f) => new RegExp(f, "i").test(document.body.innerText), frases.at(-1).source, { timeout: 15000 }).catch(() => {});
+      const t = await p.locator("body").innerText();
+      for (const f of frases) assert.match(t, f, caso);
+      if (!frases.includes(cierta)) assert.doesNotMatch(t, cierta, `${caso}: es la de verdad`);
+      assert.deepEqual(prohibidas(t, "es"), [], caso);
+      assert.ok((await p.evaluate(() => document.documentElement.scrollWidth)) <= 390, `${caso}: se sale a lo ancho`);
+      await p.foto(`moneda-${caso}-movil`, { fullPage: true });
+      await p.cerrar();
+    }
+  } finally {
+    await pon("cerrada");
+  }
+});
+
 test("descargas: vacío lo dice; con archivos enseña código y pasos", async () => {
   const p = await abrir(MESA, `${puertas[0]}/#/ayudar`);
   await p.getByText("Todavía no publicado").waitFor();
   const sin = await p.locator("main").innerText();
   assert.match(sin, /No apagues nunca el antivirus/);
   assert.match(sin, /unos 2,6\sGB\.[\s\S]*8\sGB de memoria y 4\sGB libres/);
-  assert.match(sin, /No valen dinero, no se venden y no se pueden enviar[\s\S]*dejarán de funcionar el \d+ de \w+ de \d{4}/);
+  assert.match(sin, /0\s€\s+en dinero[\s\S]*No prometemos cambiarlas por dinero[\s\S]*todavía no se puede enviar a otra persona[\s\S]*esa semana puede quedarse sin pagar/);
   await p.cerrar();
   const c = await nav.newContext({ ...MESA, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36", serviceWorkers: "block" });
   const q = await c.newPage();
@@ -790,7 +823,7 @@ test("programa: empezar, parar, razón de la pausa, 12 palabras, ajustes y chat 
   await p.foto("programa-primera-mesa", { fullPage: true });
   await p.getByRole("button", { name: "Empezar" }).click();
   await p.locator("dialog").waitFor();
-  assert.match(await p.locator("dialog").innerText(), /Gasta luz e internet[\s\S]*nunca preguntas de personas[\s\S]*No valen dinero[\s\S]*puede quedarse sin pagar[\s\S]*públicas para siempre[\s\S]*mayores de 18/);
+  assert.match(await p.locator("dialog").innerText(), /Gasta luz e internet[\s\S]*nunca preguntas de personas[\s\S]*Puede que nunca valgan nada\. No prometemos cambiarlas por dinero[\s\S]*todavía no se puede enviar a otra persona[\s\S]*Los pagos tardan unos 40 días[\s\S]*públicas para siempre[\s\S]*mayores de 18/);
   await p.getByRole("button", { name: "Ahora no" }).click();
   assert.ok(!prog.pedidos.some(([, r]) => r === "/local/empezar"), "ha empezado sin aceptar");
   await p.getByRole("button", { name: "Empezar" }).click();
@@ -801,7 +834,7 @@ test("programa: empezar, parar, razón de la pausa, 12 palabras, ajustes y chat 
   await dice(p, /^Trabajando\s+Examino a la IA con ejercicios públicos\.\s+Parar\s+Mantengo el ordenador despierto/);
   assert.equal(prog.ajustes.arranque, true);
   assert.equal(prog.ajustes.aviso_aceptado, "2026-12-29");
-  assert.match(await p.locator("main").innerText(), /Pendientes de comprobar\s+3,2\s+Tuyas\s+0/);
+  assert.match(await p.locator("main").innerText(), /Pendientes de comprobar\s+3,2\s+En tu cartera\s+0[\s\S]*Llegan el \d+ de [a-z]+ de \d{4}, como pronto/);
   // Mientras trabaja hay algo vivo; a quien pide menos movimiento no se le mueve nada.
   const seMueve = () => p.locator(".mando-escena path").first().evaluate((e) => e.getAnimations().some((a) => a.playState === "running"));
   assert.equal(await seMueve(), true);
@@ -1041,7 +1074,57 @@ test("programa: recuperar la cartera con las 12 palabras, con teclado, pegando y
   await w.cerrar();
 });
 
-test("programa: gastar monedas de ensayo para pasar antes, solo si se enciende; en internet no sale", async () => {
+test("programa: comprobar que las 12 palabras abren la copia de las llaves, sin dejar rastro", async () => {
+  const red = (await (await fetch(`${puertas[0]}/v1/red`)).json()).red;
+  for (const [n, o] of [["mesa", MESA], ["movil", MOVIL]]) {
+    const prog = await nuevoPrograma(dist, red);
+    const p = await abrir(o, `${prog.url}/`, [prog.url, ...puertas]);
+    const elegir = (nombre, texto) => p.locator("#fichero-copia").setInputFiles({ name: nombre, mimeType: "application/json", buffer: Buffer.from(texto) });
+    const pegar = (l) => p.getByLabel("Palabra 1", { exact: true }).evaluate((e, x) => {
+      const d = new DataTransfer();
+      d.setData("text", x);
+      e.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }));
+    }, l.join(" "));
+    // Está recogido: a casi nadie le hace falta. El código se puede copiar entero.
+    await p.getByText("Llevo los servidores del proyecto").click();
+    assert.match(await p.locator("main").innerText(), /Antes de darlo, apunta tus 12 palabras en papel\.[\s\S]*BBFK-HH91-[\s\S]*-CY89/);
+    await p.foto(`programa-copia-codigo-${n}`, { fullPage: true });
+    await p.getByRole("link", { name: "Comprobar una copia de llaves" }).click();
+    await p.getByRole("heading", { name: "Comprobar una copia de llaves" }).waitFor();
+    await elegir("foto.json", "{}");
+    await p.getByText("Ese fichero no es una copia de las llaves, o está estropeado.").waitFor();
+    await elegir("grande.json", " ".repeat(70_000));
+    await p.getByText("Ese fichero no es una copia de las llaves.", { exact: true }).waitFor();
+    await elegir("copia-llaves-2026-12-30.json", '{"paquetes":[1]}');
+    await p.getByText("La cartera de este ordenador").waitFor();
+    await p.foto(`programa-copia-palabras-${n}`, { fullPage: true });
+    await p.getByRole("button", { name: "Comprobar", exact: true }).click();
+    await p.getByText("Faltan 12 palabras.").waitFor();
+    await pegar(prog.otra.palabras);
+    await p.getByRole("button", { name: "Comprobar", exact: true }).click();
+    await p.getByText("Esas palabras son de otra cartera. Esta copia no se abre con ellas.").waitFor();
+    await pegar(prog.palabras);
+    await p.getByRole("button", { name: "Comprobar", exact: true }).click();
+    await p.getByRole("heading", { name: "Tus palabras abren las llaves de los nueve puestos" }).waitFor();
+    const t = await p.locator("main").innerText();
+    assert.match(t, /Mándanos esta huella\.[\s\S]*0a1b2c3d[\s\S]*nunca junto al fichero/);
+    assert.doesNotMatch(t, /luna|gato/, "las palabras siguen a la vista");
+    assert.equal(await p.locator(".casillas").count(), 0);
+    assert.deepEqual(prohibidas(t, "es"), []);
+    assert.deepEqual(await p.evaluate(revisar), []);
+    assert.ok((await p.evaluate(() => document.documentElement.scrollWidth)) <= o.viewport.width);
+    await p.foto(`programa-copia-bien-${n}`, { fullPage: true });
+    // Al entrar otra vez se empieza de cero.
+    await p.getByRole("button", { name: "Volver a Mi ordenador" }).click();
+    await p.getByRole("button", { name: "Empezar" }).waitFor();
+    await p.ir("copia");
+    await p.getByRole("button", { name: "Cancelar" }).waitFor();
+    assert.equal(await p.locator(".casillas").count(), 0);
+    await p.cerrar();
+  }
+});
+
+test("programa: gastar monedas para pasar antes, solo si se enciende; en internet no sale", async () => {
   const red = (await (await fetch(`${puertas[0]}/v1/red`)).json()).red;
   const w = await abrir(MESA);
   await campo(w).waitFor();
@@ -1052,10 +1135,10 @@ test("programa: gastar monedas de ensayo para pasar antes, solo si se enciende; 
     const prog = await nuevoPrograma(dist, red);
     prog.cartera.saldo = "7000000000000000000";
     const p = await abrir(opciones, `${prog.url}/#/preguntar`, [prog.url, ...puertas]);
-    const usar = p.getByRole("switch", { name: "Usar mis monedas de ensayo para pasar antes" });
+    const usar = p.getByRole("switch", { name: "Usar mis monedas para pasar antes" });
     const recargar = p.getByRole("button", { name: "Recargar", exact: true });
     const cuantas = (n) => p.getByRole("radio", { name: String(n), exact: true });
-    const explica = p.getByText("Lo que gastes se destruye.");
+    const explica = p.getByText("Lo que se gasta en la IA se destruye entero: no va a nadie.");
     const pedidos = (r) => prog.pedidos.filter(([, x]) => x === `/local/cartera/${r}`).map((x) => x[2]);
     // Con «Solo en mi ordenador» no hay ninguna cola que adelantar.
     const solo = p.getByRole("switch", { name: "Solo en mi ordenador" });
@@ -1084,10 +1167,10 @@ test("programa: gastar monedas de ensayo para pasar antes, solo si se enciende; 
     await p.keyboard.press("Enter");
     await p.locator("dialog").waitFor();
     assert.equal(await cuantas(20).isDisabled(), true, "no se ofrece lo que no hay");
-    assert.match(await p.locator("dialog").innerText(), /1 moneda de ensayo/);
+    assert.match(await p.locator("dialog").innerText(), /Vas a pasar 1 moneda a tu crédito/);
     await cuantas(5).check();
     const ventana = await p.locator("dialog").innerText();
-    assert.match(ventana, /5 monedas de ensayo[\s\S]*no se puede deshacer/);
+    assert.match(ventana, /5 monedas a tu crédito[\s\S]*no se puede deshacer/);
     assert.deepEqual(prohibidas(ventana, "es"), []);
     await p.foto(`programa-gastar-ventana-${nombre}`);
     await p.getByRole("button", { name: "Cancelar" }).click();
@@ -1107,7 +1190,7 @@ test("programa: gastar monedas de ensayo para pasar antes, solo si se enciende; 
     await campo(p).fill("esta pasa antes");
     await enviar(p);
     await aceptar(p);
-    await p.getByText("Has gastado 0,04 de tus monedas de ensayo.").waitFor({ timeout: 20000 });
+    await p.getByText("Has gastado 0,04 de tus monedas.").waitFor({ timeout: 20000 });
     // Al preguntar se recoge la explicación, para dejar sitio a la respuesta, y se puede volver a abrir.
     assert.equal(await explica.isVisible(), false);
     await p.foto(`programa-gastar-charla-${nombre}`);

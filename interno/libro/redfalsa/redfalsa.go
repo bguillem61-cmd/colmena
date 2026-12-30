@@ -114,6 +114,7 @@ func Nueva(o Opciones) *Red {
 	r.FCampana = js(c)
 	red := perfil.Red{V: 1, Perfil: p, CadenaID: 31337, Manifiesto: sobre.ID(r.FManifiesto), Campana: sobre.ID(r.FCampana), Azar: "falso:" + o.Semilla}
 	red.Contratos.Liquidador = sobre.Dir(Dir(Clave(o.Semilla + "/liquidador")))
+	red.Contratos.Fondo = sobre.Dir(Dir(Clave(o.Semilla + "/fondo")))
 	red.Contratos.Genesis, red.Contratos.Fin = o.Genesis, o.Fin
 	red.CuentasEmpresa = []string{sobre.Dir(Dir(r.Empresa))}
 	for _, k := range r.Arbitros {
@@ -264,6 +265,12 @@ func (r *Red) Arbitrar(o *libro.Objeto, veredicto string) tipos.Sobre {
 func (r *Red) Repasar(k *ecdsa.PrivateKey, tipo string, o *libro.Objeto, tarea, a int, veredicto string, v tipos.Revision) tipos.Sobre {
 	return Cerrar(k, tipo, tipos.Dictamen{V: 1, Red: r.Red.Contratos.Liquidador, Nodo: sobre.Dir(Dir(k)), Turno: o.Turno, Recibo: o.ID,
 		J: tarea, A: a, Revision: v, Veredicto: veredicto})
+}
+
+// ArbitrarDe firma el arbitraje de quien ocupa un puesto, de 1 a 9.
+func (r *Red) ArbitrarDe(k *ecdsa.PrivateKey, puesto int, o *libro.Objeto, tarea, a int, veredicto string, v tipos.Revision) tipos.Sobre {
+	return Cerrar(k, tipos.TArbitraje, tipos.Dictamen{V: 1, Red: r.Red.Contratos.Liquidador, Nodo: sobre.Dir(Dir(k)), Turno: o.Turno, Recibo: o.ID,
+		J: tarea, A: a, Revision: v, Veredicto: veredicto, Puesto: puesto})
 }
 
 func (r *Red) Leer(s tipos.Sobre) *libro.Objeto {

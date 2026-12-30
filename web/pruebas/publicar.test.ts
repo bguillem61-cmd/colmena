@@ -12,14 +12,14 @@ import { huecos } from "../src/textos/legal.ts";
 const web = fileURLToPath(new URL("..", import.meta.url));
 let copia = ""; // una copia del proyecto, para poder rellenar los huecos sin tocar nada
 const red = {
-  v: 1, perfil: { nombre: "ensayo-publico", dia: 1800, rondas_turno: 200, aviso: "ENSAYO", min_nodos_pago: 3 }, cadena_id: 42161, rpc: ["https://rpc.ejemplo"],
+  v: 1, perfil: { nombre: "definitivo", dia: 86400, rondas_turno: 200, aviso: "", min_nodos_pago: 3 }, cadena_id: 42161, rpc: ["https://rpc.ejemplo"],
   contratos: { liquidador: `0x${"22".repeat(20)}` }, puestos: [], puertas: ["https://a.ejemplo", "https://b.ejemplo"],
   contestadores: [{ nodo: `0x${"11".repeat(20)}`, clave_x: "A".repeat(43), responsable: "Empresa </script> de prueba", contacto: "hola@a.ejemplo", pais: "ES" }],
 };
 
 before(() => {
   copia = mkdtempSync(join(tmpdir(), "web-publicar-"));
-  for (const x of ["spec/nombres.json", "herramientas/versiones.json"]) cpSync(join(web, "..", x), join(copia, x));
+  for (const x of ["spec/nombres.json", "spec/manifiestos", "herramientas/versiones.json", "despliegue/servidores.json"]) cpSync(join(web, "..", x), join(copia, x), { recursive: true });
   for (const x of ["src", "publico", "construir.mjs", "fijar-red.mjs", "descargas.json", "package.json", "tsconfig.json"]) cpSync(join(web, x), join(copia, "web", x), { recursive: true });
   symlinkSync(join(web, "node_modules"), join(copia, "web/node_modules"));
   mkdirSync(join(copia, "cmd/red"), { recursive: true });
