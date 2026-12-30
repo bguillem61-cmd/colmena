@@ -35,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "3d947691c3b5fd7925480a1a07cf4532ddf8a6da8bcfefa3d2c325f8f9f52517"
+  },
+  {
+   "nombre": "a1",
+   "numero": 1798662823,
+   "modo": "ya",
+   "orden": "python3 - <<'P'\nimport json,os\nc='/w/r/trampas'\ndef lee(n):\n    f=f'{c}/{n}.jsonl'\n    return [json.loads(l) for l in open(f)] if os.path.exists(f) else []\nd,r,s=lee('diario'),lee('repasos'),lee('sucesos')\nfor x in d[-9:]:\n    print('V paso',x['paso'],'ej',x['ejercicios'],'util',x['grupos'],'bien',round(100*x['aciertos'],1),'cort',round(100*x['cortadas'],1),'norma',round(x['norma'],4),'k',x['k'],'seg',round(x['segundos']),{n:(e['ejercicios'],e['atraso']) for n,e in x['equipos'].items()},'rec',len(x['recortados']),'apart',len(x['apartados']))\nprint('V TOTAL',len(d),'pasos',sum(x['ejercicios'] for x in d),'ejercicios; bien 3 primeros',round(100*sum(x['aciertos'] for x in d[:3])/max(1,len(d[:3])),1),'3 ultimos',round(100*sum(x['aciertos'] for x in d[-3:])/max(1,len(d[-3:])),1),'minuto',round(d[-1]['usados']/60,1) if d else 0)\nfor x in r[-14:]: print('V repaso de',x['de'],'por',x['por'],'bien' if x['bien'] else 'NO','cos',round(x['coseno'],3),'razon',x['razon'],'camb',round(x['cambiadas'],4),'notas',x['notas_iguales'],'FUERA '+x['fuera'] if x['fuera'] else '')\nprint('V SUCESOS',[(x['equipo'],x['que'],round(x['reloj']/60,1)) for x in s if x['que']!='aporte'][-14:], 'aportes',{q:sum(x['que']=='aporte' and x['equipo']==q for x in s) for q in sorted({x['equipo'] for x in s})})\nP",
+   "paquete": "",
+   "sha": "",
+   "firma": "826c42f3383ec804cb2e8d135d25bc82f028c6f69a1c417248b5756337ffa340"
   }
  ]
 }
