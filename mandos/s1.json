@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798670797,
-   "modo": "ya",
-   "orden": "export PIDE=98670797066; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira opciones --lineas 8; python3 -c 'print(\"hecho 98670797066\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "8e536d32b787a9cfb7f0da3afb2f7e40bd7e1f29fba6698e3cf2a7912abd1130"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670831,
    "modo": "ya",
    "orden": "export PIDE=98670830634; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza opciones -- python3 opciones.py '{\"cmoe\": [\"-ngl\", \"all\", \"-cmoe\"], \"cmoe sin llevar cuentas\": [\"-ngl\", \"all\", \"-cmoe\", \"--no-op-offload\"], \"cache\": [\"-ngl\", \"all\", \"-cmoe\", \"-lm\", \"none\", \"--moe-cache-mib\", \"7000\"], \"solo procesador\": [\"--device\", \"none\", \"--no-op-offload\"]}'; python3 -c 'print(\"hecho 98670830634\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798670907.tgz",
    "sha": "55093780c3548bf19fe10bf15fe1090231748478f1eb532315888b4677d2ceb0",
    "firma": "ca1d349ce27403a62f4ca0c1d6e5d6d95afda455e94332ca1c5dd5e56691f4aa"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670934,
+   "modo": "ya",
+   "orden": "export PIDE=98670933631; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cut -c1-200 /w/r/verdad/opciones.log | tail -5; ps aux | grep -c llama-server' 20; python3 -c 'print(\"hecho 98670933631\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "67bd7c506af05c7cb6cd1d2ba709ef194988d335ba297abec31a770028772cf7"
   }
  ]
 }
