@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798672129,
-   "modo": "ya",
-   "orden": "export PIDE=98672128664; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672128664\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "5e2bf808b1af5fa711dc88b1e55ea221b8ca1e9d55c050dd18736f16f14ecd3e"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798672205,
    "modo": "ya",
    "orden": "export PIDE=98672204175; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672204175\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798672300.tgz",
    "sha": "3a6a4212c7fcdfbf16f8f97285421977264037d8147db023401e1e7a4f82d575",
    "firma": "96b748e73af8c1c32cbea6c9dbf1ef33047e1e758b3bdaa8efd037ce9004335f"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798672310,
+   "modo": "ya",
+   "orden": "export PIDE=98672309935; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 pregunta.py /w/red/red.json '\"'\"'¿Cuánto es 0.797/(1.638*4.471) con seis decimales? Razona paso a paso.'\"'\"' 700' 110; python3 -c 'print(\"hecho 98672309935\")'",
+   "paquete": "mandos/p2-1798672310.tgz",
+   "sha": "551bfeac858980f06408511d5d2f3ef3ec6cfe4f73a17158997f5a2367fac8b5",
+   "firma": "eba013e165b2f85f7b11083683fdd1175e3cdffb56c03ac4661cf009d18a8a6d"
   }
  ]
 }
