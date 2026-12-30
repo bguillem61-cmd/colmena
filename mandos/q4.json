@@ -26,6 +26,15 @@
    "paquete": "mandos/q4-1798662687.tgz",
    "sha": "c6a5860686e16af9efccf6728ed31e41ee2e38cb58ab1b90f6302411c8e402d2",
    "firma": "93eda8317f915e24439951624b27f19a02400f7c940559e9f94a637d0a23a7a4"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798663621,
+   "modo": "ya",
+   "orden": "true; ls -la $SALIDA/ensayo; python3 -m enjambre.al_registro q4ens $SALIDA ensayo/antes.jsonl ensayo/despues.jsonl ensayo/resumen.json ensayo/estudio.json ensayo/antes.json ensayo/despues.json",
+   "paquete": "",
+   "sha": "",
+   "firma": "9bce89c2e4d3e53f4591c29d452ccbb2139dc61db6a3ac8c5a97295b4ba08976"
   }
  ]
 }
