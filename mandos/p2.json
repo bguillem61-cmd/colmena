@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798672256,
-   "modo": "ya",
-   "orden": "export PIDE=98672255999; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 4500 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\\|it/s\" | tail -32 | cut -c1-330' 30; python3 -c 'print(\"hecho 98672255999\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e1cb75d982d4c1fd1bad5aca7ceed79e2c72ffb477877ae5472d3590da4becb8"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798672261,
    "modo": "ya",
    "orden": "export PIDE=98672257113; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -5' 60; python3 -c 'print(\"hecho 98672257113\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "d5baa75daf4aab7149031803b743221f4436b85245163c6ee3f57a99cc2fdfd8"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798672413,
+   "modo": "ya",
+   "orden": "export PIDE=98672412499; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -t /w/resultados/*.txt | head -3; tail -c 6000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | grep -a \"GRANDE\\|PC:\\|coseno\\|Error\\|fichas/s\" | tail -9 | cut -c1-420; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 20; python3 -c 'print(\"hecho 98672412499\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "91758c71e4a8b1343944c6e5fb001166b0fb42653fe38256adb3b88e345eaef6"
   }
  ]
 }
