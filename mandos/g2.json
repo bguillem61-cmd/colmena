@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g2",
-   "numero": 1798654064,
-   "modo": "ya",
-   "orden": "echo H4sICG9INWsCA2VzY3JpYmUucHkAbVTfjxo3EH6/v2Jkqcou2fMuhFYJJyrloSdVStuoitQHilYGZjk3XtuxvQSE6N/esQ133F15QOv5+c3MNyN7a1wAf/AVBNljBf94oyvoBxWkdWaN3ku9BeGhtzdkxq0ID1xqjy4UTRU9uXDb3WK8LG822MGgRfFtwHJ2A/TrnOlBrCRZG5A5Gfq1kyvp2p1SfYyMu1e2/GJ0cfqMQa6l0U+WqINDLRy3SugglRIX23u5fkBnKvh80VSgEF3bCy07iT6Y12Euzp1xvQjGR2Bdtuthfl3nHVCcClqSvoha9PAWWL2J/vXWCb3B+knLY2tZeQcdeZ4xFqz+Xlv0xkeFVaR5BF2kNB3vyFT4MkHZ+5hV+lB0hqfsMaj6v8TWiTX1TKS0ipU5QC9ihCjiyoiNT7MiSFIlBam5NbZgScAqGH+YkLrH/lpJz6j6kTT6Wq5JmhxzrkC6SCoe/woyRhLgjv8SZxuMuyq+yj1NzvP0HyX7Ntc+nzTT9zRDGoCZT5sPP1URkXFStNvVnD4rGI0IBaUI4+dJ4RZCAmNjeYsLjQqreJy82Ihi7xcSfoBp08AIJs2ypNIaerwFSUthLFLKpozEAAlSA7V3i4UulykuPlK1sH4xy42sa5guI5qXHThEFM9cSOhfQ76Dr5F0Q18o1MVhwTq2zBAOEcLh3GHrpCYqsD9//fLbH3CkWZ5msKY2CTiG8Yw33Qn8HRy/niB3kugORz/j46ioSAE1+GyXDeooTeWPCFcdh3CG8KZ78wJCDtN7oMWB3YAqiEgANfiH+RdHvLqRHbStFj22tC1zYC0ti9Rty/J1IHWMfdmtEn6GySxdkMd1myxzpag8ZqfkeD5bw+p8ox41Ed+3iK84nqgSpsxWBt+ezYzzbAaLZVLR1q8Utso4QcJ7QRkqYPHZBsqNoe3NZlAYXX43GpNT3osZvHs/JeO4CPQ9OZVP2OLPpeFdwHE36GIRS8I9rocQ05Lz7V/ULSa32jikr5bITnDaZzc132O+GXpLq1rSey1sGBy2Zgh2CKnPxFLch3PLr2HsI+VV6olKzOU+bMiRe6tkUFKjJ7rRFDKBWLRRdN8yrUbFHshzcWbX/cdPnz4Co7V4BoneRYqLztH3JUW5uH3XNLMld0j3eY0F+zteB/YvK+OCebTzLLmmy39JWfzFjgYAAA== | base64 -d | gunzip > /w/escribe.py; python3 -W ignore /w/escribe.py $PWD",
-   "paquete": "",
-   "sha": "",
-   "firma": "1ed0e2390a31183a7c54255fbf01d341d47386822fa4a7340c6ecac20f5e0c1d"
-  },
-  {
-   "nombre": "g2",
    "numero": 1798654584,
    "modo": "ya",
    "orden": "echo H4sICHdKNWsCA3BlcmZpbDMucHkAdVbbbtw2EH3fryAEFKAMlXup6yQy/NAWTtAAqYPEfVosBFqidulIpEJynd24+zF97Hfkx3qG0l5sJIaxosiZM5zDM0MlSXJt2Of1t/+YV+xBMtWwoFXbWSYbJjunTKVcxkprWGM965THbwVT5SpZsS3z2jDlS6eDdTlbe8luZdMo98ZJuIqig6GuJAvAK9ey6bGc8t1a+SBPwESSJCON0C4wv/UZNtKqjN17azDeIjQe1pWrvZFZt92WAcJ0o9rZlnUyrBp9x4b193gdAUnQvNDGKxf4JCNwId3yYT5dpL2jMgGZSrf3bG2lGkvQrc2GN0RfxpwypjbIKtBMo42inGrrWokZcqntU1DRNdIE3TRyD/9alyvlgPx+vwIkpVzRSqNrDV4OEPeyvXNq73g8kP2o6PdEceUyAwOf1yqouI/u8+hOemy3VffsiiXjL+N4fEkWmeFPaEBkELOSMHy2E+6D4wQxZklFOY77kOOjiaAzStIU8UxpAfG4mSe6ShY52xA1+IVKGu0Dr62I+OTRfBe2c7IMupQRtAHqPL84X+xGtQbwwBynxNJR2Ujv2WvZeJuPGP5qjRmYTV/N4nulalYUSxVkCK4oOE7MpDnUF9YOGwK3UOYZ2D87+5Szv6xRA+Ytl0txKuQ0PwKWYE067lVTZ6ynOOgOxxnDZ6wYjOmPCCVDIS/7J2qF8qA98/RgFpdaLLRWdNiGK6SRqBvLe1bEEPM0WvSpsoilUkhinti7exX0A854MazLr9LFJUdTM3Y2jNNhOx5lGaN+lA3KlPcbSU+StSZIV8TU4ir4i0bgxlB2s/PLPaFE+3d12yovR0CqSRuJvF97aDTJ47z47e3fH2+vP7J/sLRPAGtJ31Uk5JroFgNHk8bSO3YT3OlEKzfYYrmShDqbnL/cYZJyJxN5lyDvX2a7UVkv+2yjBmlDernXEl7mSaxjsEf7NPkg2TRqGPVRk4yHbiCCMt6ij6HD1YEDGRGDrWg704tU6KBaz9PdKACLOpmgHw7eAzF+OxwlhUWFDtVHckIFwahz2iB08uHP23c3LJ5+ZcErezzBYj+zkItJvWNU1HWz9qurW7dGNkFtAhVirUVPC09YIu6tNhylqczalBqASPRQnjGyeJAN+jJPUcx0/I0NivcIaFHYhb16MZkM+iYu54u+8ICiCQVqXe492Hjc+5zUw4bYaAT1RllJP8dYV36u2U/oO4b3r+liMc9nk8niEhcM7CmZOdc4xFcvXqQw5dGWpomDIQZ84ohmsLxJF4eoSyG7Dv2SPyYKivhBUDpArNIVgTb1x/WHm4zplISEWTJ+ifEG4w2eWzy3UYoGo1iDGXWyKkqQVrxqqbWTL94ekLK8pzcx3fX1NVTNMjLd6kpxqAAyelCl8lezgTWqmX23Hw6zgOnyWKNrg1ZypBjXUYH/nuj9/Qv7S9aIO1l++iJdddJ66Og6OjpYd/4ggJx1Ar2nAkzsi2QaA132l7Ao15UUfmvKlbNGf+2l/VTrB2kUR2nE5IAesaLBj+GolfNnek9xYUSM6Pu0TB7NLmePKIdBf1QuPhczKpAMC3D1fb30BmPMtt/+3ejWoq6O26Bu0qrWum2BK8CWMigwBu+pepWLKfzf/P604A4tEGmNQCS+igq5ss5REU5GxIFTJVw8McE5OWWM/3oxgdim01l8XLxEaUFvfFATn83OsYBa7A8XuACx+FZyQMXwwG9sTLU/auAkGXzMhS3uLFyczw4PzUsFCER+2meLD7LgT7QR3DbvlVkn+9BXjxjtiGZQ0PeH9OihNqXqwhDlZh1u6ncR+hpU4PuwP6/huIxFY7tTgOm5ecYoqdfbBo0fOxq5Xs8kSY1SUjyGjgylh345AB+M6BsMnwsUAV85z1pkIySKF+jDd8Dm6fbgtHnikY7+By9Fd54uCwAA | base64 -d | gunzip > /w/perfil3.py; python3 -W ignore /w/perfil3.py $PWD > /w/r/perfil3.txt 2>&1; grep -aE 'RITMO|Error|error|line |sin compilar' /w/r/perfil3.txt | cut -c1-250",
@@ -44,6 +35,15 @@
    "paquete": "mandos/g2-1798654798.tgz",
    "sha": "9625bb229055208c520406c12e4dc06b846b1a9c4cf7c9033499ba62cf9cff93",
    "firma": "3beb1b685faa0dad22b5145f5377ef419d8f72bde058c588e652a298732d597f"
+  },
+  {
+   "nombre": "g2",
+   "numero": 1798654923,
+   "modo": "ya",
+   "orden": "grep -aE \"RITMO\" /w/r/registros/mando-1798654798.txt | cut -c1-300; tail -3 /w/r/registros/mando-1798654798.txt | cut -c1-200",
+   "paquete": "",
+   "sha": "",
+   "firma": "efca2c3f790e2d7d174047666f36e1927f4e4bd18be1ebb9f03bd4f28dd9503e"
   }
  ]
 }
