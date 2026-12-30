@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798655109,
-   "modo": "ya",
-   "orden": "python3 - <<'P'\nimport json\nprint('PASO claves', open('/w/r/cruce/repasos.jsonl').readline()[:420])\nfor l in open('/w/r/cruce/repasos.jsonl'):\n    x=json.loads(l); print('PASO', {k:x.get(k) for k in ('paso','equipo','de','quien','repasa','por','coseno','cambiadas','notas_iguales','bien','cuadra','vale') if k in x})\nP\ntail -4 /w/r/cruce/diario.jsonl | cut -c1-200",
-   "paquete": "",
-   "sha": "",
-   "firma": "b9d22720eb44ecd1e8b552a8b7fc5f996e98f9e4851f6cbfdfa1a7c3c93ce78b"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798655191,
    "modo": "ya",
    "orden": "echo /Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4AKpActdADSbSme4UjxzyvJlul3o+PswFnDW1vCf61sZYivRuGESa6AOQlyPHxdvLKQVvyyUY1B5rKVFMoyS+jurbePdn9aHduT4QtCQ4Lew2BsOjGKBGaj5zv/ESJFCrSrf/B3xT9UtcPbh/93J6UqJa/srgBgAi+2W7jmJ7Lueo5RK2hN+RmY3Vt5eLKVixuuoI/ueq2SVUOsiEEsEC8DK/EGyFO8Y5xpP4mrZuXeURMWFUIP/8HboNH1yR0ozEMtPrC8UxlOz43kUGtB/aRwtKoMAhcKTy9ma8sX0ExXZ5BAKNjjQmZB+tB4RQ/Tg92LEym6P8CKZ0cSiN283nRIGJ+pEYj/AGRiMIh/XFzAuc2r1bAwtKBePvBuLYsAAJSPjOjqYvWRlhrLYjXyg3+PrdxJyxkoQI/LmGCcCf2RBKpNxgUtTT3My5JcJwN+bcJfD5Scb2YAOEjJ6pJLvHX1B4p8N4rY7Ol4iPJL8Em0Ix5pVS82crkYu8D3vKNNkQoWLLIe/ZYe/odU46ndRWQRzNOd4hPfih3QzLmDq0WkRAiVPuXdyyrUia4FGZxb6BO1CpQbmc/ZClP1wX3ZjhZiKf6XCF7xiCt57aaLPo3C1AAAAHmqmO3RlPxoAAecDqgUAAL2+qauxxGf7AgAAAAAEWVo= | python3 -c 'import base64,lzma,sys;sys.stdout.write(lzma.decompress(base64.b64decode(sys.stdin.read())).decode())' > /w/por.py; python3 /w/por.py m1798655191 dos/puerta1.json dos/medida.json dos/e/diario.jsonl dos/e/mesa.json dos/e/sucesos.jsonl",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "27e57fbfee1445e07ef19d5d5b2fe9e8f2845efd9b8556c5f4c19d620d2a1ead"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798655431,
+   "modo": "ya",
+   "orden": "cut -c1-330 /w/r/cruce/repasos.jsonl | sed 's/^/PASO /'; ls /w/r/cruce/copias /w/r/cruce/aportes | tr '\\n' ' ' | cut -c1-900 | sed 's/^/PASO /'; grep -aE 'se aprende con|no cabe|sin compilar|OOM' /w/r/registros/*mando-1798654593* | tail -5 | cut -c1-260 | sed 's/^/PASO /'",
+   "paquete": "",
+   "sha": "",
+   "firma": "3f5010abac52577a7d5b1d31f192e0c91979ad2b5c43dda87a252e6153d8ed4a"
   }
  ]
 }
