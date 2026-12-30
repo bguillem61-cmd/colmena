@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798674297,
-   "modo": "ya",
-   "orden": "export PIDE=98674296516; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -3 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98674296516\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "3445db4310c2d8b194f21e06b8de34f66810ecf98bf4d02950761795317aa410"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798674334,
    "modo": "ya",
    "orden": "for d in /w/mandos/*/mejora/enjambre; do [ -f $d/motor_llama.py ] && cp enjambre/motor_llama.py $d/; done; pkill -9 -f \"[e]njambre.motor_llama\"; sleep 45; tail -c 600 /w/resultados/p?.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "50dcf4fcdf68ed9ec86b2010f0569884cf5effade3c0c08a9c129ea4b548de13"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798674571,
+   "modo": "ya",
+   "orden": "export PIDE=98674565678; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98674565678\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "6b10d1e23568ce846d84e49fd77375b114b1409d2e1d20ff04ec0c7b66fb0eea"
   }
  ]
 }
