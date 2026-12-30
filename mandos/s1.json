@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674734,
-   "modo": "ya",
-   "orden": "export PIDE=98674733564; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98674733564\")'",
-   "paquete": "mandos/s1-1798674734.tgz",
-   "sha": "aab1610d8984aa8dc8aee9fb32b03e09b190cadb2c9e083815206f0bf33422cc",
-   "firma": "7983e21dcda821136dda16a6c1667d897f48f16c616703b6864aaa7ef7237249"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674760,
    "modo": "ya",
    "orden": "export PIDE=98674759576; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/serv/a /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/serv/*/modelos'; python3 -c 'print(\"hecho 98674759576\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "3db8e59d8ebb1c2c5cc8e40beedc84d626797a8b0b65065699148cf324cd4230"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674832,
+   "modo": "ya",
+   "orden": "export PIDE=98674820660; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a serv-b mesa --lineas 14; python3 -c 'print(\"hecho 98674820660\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ed4326836af32dc8ecbe480d6a0faa8b05d872872dc02ec3f19dba119d36c48d"
   }
  ]
 }
