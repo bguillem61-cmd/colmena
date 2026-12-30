@@ -17,6 +17,15 @@
    "paquete": "mandos/s1-1798670100.tgz",
    "sha": "4b09f00bdfcba2ae75d096563a7b8cd50b64f6ae2f08de93bc45ec0aa3aab7c7",
    "firma": "b1fa40aef8978ba5365e5845ff110e772b3da4aec63e7648a13cd816ee4c98ff"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670124,
+   "modo": "ya",
+   "orden": "export PIDE=98670124065; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -la /w/datos/* | tail -20; ps aux --sort=-%cpu | head -8 | cut -c1-200; nvidia-smi | tail -12; cat /proc/loadavg' 30; python3 -c 'print(\"hecho 98670124065\")'",
+   "paquete": "mandos/s1-1798670124.tgz",
+   "sha": "ab3404338f329e50c647923e1ad008d3c1abb1f27d2ae8162e3605743e003334",
+   "firma": "2a5918dead0bb8b12617c03509a4ab79606c24302e07a39eb3dfb716dc2e3066"
   }
  ]
 }
