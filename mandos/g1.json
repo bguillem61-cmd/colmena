@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798655886,
-   "modo": "ya",
-   "orden": "grep -aE \"RITMO|Error|error\" /w/r/diag2.txt | cut -c1-300",
-   "paquete": "",
-   "sha": "",
-   "firma": "22a404418a1932a295f8282dfacf88b272be45dcb8a5a44b0cc93dfba83de496"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798655965,
    "modo": "ya",
    "orden": "echo /Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4AKpActdADSbSme4UjxzyvJlul3o+PswFnDW1vCf61sZYivRuGESa6AOQlyPHxdvLKQVvyyUY1B5rKVFMoyS+jurbePdn9aHduT4QtCQ4Lew2BsOjGKBGaj5zv/ESJFCrSrf/B3xT9UtcPbh/93J6UqJa/srgBgAi+2W7jmJ7Lueo5RK2hN+RmY3Vt5eLKVixuuoI/ueq2SVUOsiEEsEC8DK/EGyFO8Y5xpP4mrZuXeURMWFUIP/8HboNH1yR0ozEMtPrC8UxlOz43kUGtB/aRwtKoMAhcKTy9ma8sX0ExXZ5BAKNjjQmZB+tB4RQ/Tg92LEym6P8CKZ0cSiN283nRIGJ+pEYj/AGRiMIh/XFzAuc2r1bAwtKBePvBuLYsAAJSPjOjqYvWRlhrLYjXyg3+PrdxJyxkoQI/LmGCcCf2RBKpNxgUtTT3My5JcJwN+bcJfD5Scb2YAOEjJ6pJLvHX1B4p8N4rY7Ol4iPJL8Em0Ix5pVS82crkYu8D3vKNNkQoWLLIe/ZYe/odU46ndRWQRzNOd4hPfih3QzLmDq0WkRAiVPuXdyyrUia4FGZxb6BO1CpQbmc/ZClP1wX3ZjhZiKf6XCF7xiCt57aaLPo3C1AAAAHmqmO3RlPxoAAecDqgUAAL2+qauxxGf7AgAAAAAEWVo= | python3 -c 'import base64,lzma,sys;sys.stdout.write(lzma.decompress(base64.b64decode(sys.stdin.read())).decode())' > /w/por.py; python3 /w/por.py m1798655965 cruce/respuestas cruce/mesa.json cruce/repasos.jsonl cruce/diario.jsonl cruce/historia.jsonl cruce/estado.json cruce/sucesos.jsonl",
@@ -44,6 +35,15 @@
    "paquete": "mandos/g1-1798656212.tgz",
    "sha": "69ad361e784e7d6bb6fd41c57d3b6ddcbe1194f5ed029139d8f6d35391e81c6a",
    "firma": "004e73f8ad1638b2deefe661976c099f58e78ef2866e1c499fbeb969e3956a57"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798656317,
+   "modo": "cortar",
+   "orden": "cp -f /w/r/cruce/banco.jsonl ../cruce/banco.jsonl 2>/dev/null || cp /w/trabajo-g2/banco.jsonl ../cruce/banco.jsonl; python3 -u -W ignore ../diag4.py $PWD ../cruce 3,0 2>&1 | grep -aE --line-buffered \"RITMO|rror|line \" | cut -c1-300",
+   "paquete": "mandos/g1-1798656317.tgz",
+   "sha": "335e32bb8900d410a71cdd74e64801c3b52ae9f7f095798752d531a33480be55",
+   "firma": "d2bc5e728e8842bd7d3abe2dfdf9a2994afc56eef5714ad8e49055e1b66d23b5"
   }
  ]
 }
