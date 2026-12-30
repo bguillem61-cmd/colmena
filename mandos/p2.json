@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798670740,
-   "modo": "ya",
-   "orden": "ls -la /w/pc/a1/cuatro/copias/paso-00029/anadido; sleep 5; ls -la /w/pc/a1/cuatro/copias/paso-00029/anadido; pgrep -af recoger; curl -s -m 20 -o /dev/null -w \"%{speed_download} %{http_code}\\n\" \"http://217.138.76.94:30856/fichero?ruta=cuatro/mesa.json\"",
-   "paquete": "",
-   "sha": "",
-   "firma": "eb872a3512ed67041789ab5256c835a1dfa9e5af5474b81f18ce755d29ccd7c3"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798670867,
    "modo": "cortar",
    "orden": "pkill -f enjambre.recoger; export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\npython3 -c \"import urllib.request as u; open('/w/pc/red-grande-1.safetensors','wb').write(u.urlopen('https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors',timeout=120).read())\"; sha256sum /w/pc/red-grande-1.safetensors\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida $SALIDA --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 2>&1 | tee $SALIDA/primera-p2-a.txt | grep -v \"it/s\"",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798671006.tgz",
    "sha": "62219680149c7c90b38bd61c7d14d34faccb03f89d2cc657146d141abc320c3f",
    "firma": "cf4c9cd8ec8e28b5a91c202e5993345a0db0e5703ff8bec3b6d44cf1c61cd047"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798671104,
+   "modo": "ya",
+   "orden": "export PIDE=98671104030; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3500 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\" | tail -30; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; free -g | sed -n 2p' 30; python3 -c 'print(\"hecho 98671104030\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ed0ac45758899b43f383dad90e87f8742b574792e7341156188cb186069b37f0"
   }
  ]
 }
