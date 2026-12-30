@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798650417,
-   "modo": "cortar",
-   "orden": "python3 -m enjambre.puerta1 --base /w/pesos --manifiesto datos/grande/manifiesto.json --salida /w/r",
-   "paquete": "mandos/g1-1798650417.tgz",
-   "sha": "7595e9cf3e85d80d09c0a580b02c61ccb79538ee682dc0318a2014a868e5e9bc",
-   "firma": "651d7569d77b25899ba9ab38ac4d0fe942bbce9ba74aa82aebe2d375f81329de"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798650709,
    "modo": "cortar",
    "orden": "python3 -m enjambre.puerta1 --base /w/pesos --manifiesto datos/grande/manifiesto.json --salida /w/r",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "91d50f8e5dab6dd45ed7f80ec9e6be9f50e2ed211920314a89417103584f1539"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798651926,
+   "modo": "ya",
+   "orden": "cat /w/r/medida.json | tr -d \"\\n \" | cut -c1-3000; tail -2 /w/r/e/diario.jsonl | cut -c1-300",
+   "paquete": "",
+   "sha": "",
+   "firma": "0969a4f3c237af956a05345e9c059a874f07789bb580c3ae679e55244505be5a"
   }
  ]
 }
