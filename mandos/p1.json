@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798674601,
-   "modo": "ya",
-   "orden": "export PIDE=98674600721; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98674600721\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "7b88a7edae358cd9fe63d2cc4ff2be7f2d54f13a2ff50305e5dc948858f1a17e"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798674630,
    "modo": "ya",
    "orden": "curl -sSL -o /w/pc/pesos/Qwen3.5-4B-Q4_K_M.gguf https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf; sha256sum /w/pc/pesos/Qwen3.5-4B-Q4_K_M.gguf",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "962412a1f0cfd51829cd75d4f9853a1664ee69ff95fdc77114d5271acd78a292"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798674746,
+   "modo": "ya",
+   "orden": "export PIDE=98674742106; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nd=json.load(open('\"'\"'/w/resultados/pc/pc-p1.json'\"'\"'))\nfor k,x in d['\"'\"'aportes'\"'\"'].items(): print('\"'\"'p1'\"'\"',k,x.get('\"'\"'clase'\"'\"'),'\"'\"'grupos'\"'\"',x.get('\"'\"'grupos'\"'\"'),'\"'\"'bien'\"'\"',x.get('\"'\"'bien'\"'\"'),'\"'\"'/'\"'\"',x.get('\"'\"'hechas'\"'\"'),'\"'\"'cort'\"'\"',x.get('\"'\"'cortadas'\"'\"'),'\"'\"'escribe'\"'\"',x.get('\"'\"'escribe'\"'\"'),'\"'\"'aprende'\"'\"',x.get('\"'\"'aprende'\"'\"'),'\"'\"'camb'\"'\"',x.get('\"'\"'cambiadas'\"'\"'),'\"'\"'seg'\"'\"',x.get('\"'\"'segundos'\"'\"'),x.get('\"'\"'motor'\"'\"'),x.get('\"'\"'fallo'\"'\"','\"'\"''\"'\"'))\nfor k,x in d['\"'\"'rehechos'\"'\"'].items(): print('\"'\"'  p1 rehace'\"'\"',k,x)\n\"' 40; python3 -c 'print(\"hecho 98674742106\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "f97a4522becf1c42d5c18f3c9ff77515ef25c911ea95d14acf7db420841026bf"
   }
  ]
 }
