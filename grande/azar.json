@@ -1,0 +1,7 @@
+{
+ "para": "la prueba del modelo grande",
+ "publicado": "2026-12-30T20:12:05Z",
+ "ronda": 35286070,
+ "sale": "2026-12-30T20:12:54Z",
+ "como": "azar de «cuatro» = el de esa ronda; azar de «trampas» = sha256(azar + «trampas»)"
+}
