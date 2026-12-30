@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798672059,
-   "modo": "ya",
-   "orden": "export PIDE=98672058610; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'chmod 600 paga; python3 crear_red.py arbol --red red --rpc http://127.0.0.1:8103 --publico http://136-36-139-116.sslip.io:50536 --paga paga --altas altas.json --manifiesto ficheros/manifiesto.json --campana ficheros/campana.json --banco ficheros/banco.jsonl --dia 30 --salida /w/red --mesa http://136-36-139-116.sslip.io:50497 && cp -r ficheros /w/red/ && red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a 0x3560f7098fe83d627c3fb92c52cdcaf05c453acd,0x05c39b602f9055d1b6c5e0672fd9cb852a738698 --red /w/red/red.json --cuentas 20 --si' 200; python3 maquina.py lee /w/red/red.json; python3 -c 'print(\"hecho 98672058610\")'",
-   "paquete": "mandos/s1-1798672059.tgz",
-   "sha": "392b829bc3e3fe6663b71fba083aeaad39aa668c1f461cc56db2f1e663845fcc",
-   "firma": "22f48b2bc5372b0f20c2f91cb732630bc0a2f5fa6f3876797686e79bbe0186df"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798672062,
    "modo": "ya",
    "orden": "export PIDE=98672061975; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a serv-b --lineas 4; python3 -c 'print(\"hecho 98672061975\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5602174484f1b25770b7fd165b6ac0e01c0fc74bb24c236954a8a64af45b896b"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798672150,
+   "modo": "ya",
+   "orden": "export PIDE=98672146222; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a serv-b --lineas 6; python3 -c 'print(\"hecho 98672146222\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "1456e4f87a2e61a3e654edc8fbb57754ae89944816c86bea2792a02b331ee210"
   }
  ]
 }
