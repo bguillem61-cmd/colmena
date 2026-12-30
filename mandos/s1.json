@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798672084,
-   "modo": "ya",
-   "orden": "export PIDE=98672083946; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --arbitro --contesta; python3 -c 'print(\"hecho 98672083946\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "1d12d0c3be4ad547c2f170bcccdfbff3a746a7d5dc8b3e8cc7f1b04eba16623c"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798672099,
    "modo": "ya",
    "orden": "export PIDE=98672099419; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8102 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US; python3 -c 'print(\"hecho 98672099419\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "7d896e3494c33b09bb9005fe1273ad041bfbb3ff7095e263a9ce9f95a4c8abe7"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798672494,
+   "modo": "ya",
+   "orden": "export PIDE=98672493533; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza cruce -- bash cruce.sh escribe qwen3.6-35b-a3b-red-1 procesador /w/datos; python3 -c 'print(\"hecho 98672493533\")'",
+   "paquete": "mandos/s1-1798672494.tgz",
+   "sha": "bf32fd169959c4ffd4d59acffafe3cedfb7ab87d89aca0125f664a26901acdef",
+   "firma": "6ce274883f263456908826786492053dfe3fa9e039b173c611b3831f097e202a"
   }
  ]
 }
