@@ -1,0 +1,540 @@
+// Paquete ensenar: que el ordenador de cualquiera enseñe a la IA de la red, y que cualquiera pueda llevar una mesa.
+//
+// El trabajo lo hace el Python de mejora/enjambre, que viaja dentro del programa (codigo.go). Aquí está lo de alrededor: si el ordenador puede
+// (puede.go), bajar lo que hace falta (entorno.go), encontrar una carrera (mesas.go), firmar sin enseñar la clave (firma.go), arrancar el proceso,
+// vigilarlo y pararlo sin dejar nada vivo (proceso.go), y contar cómo va (estado.go).
+package ensenar
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"colmena/interno/cerrojo"
+	"colmena/interno/motor"
+	"colmena/interno/tipos"
+)
+
+const ficheroCerrojo = "cerrojo"
+
+// ErrYaEnsena: otra copia del programa ya está enseñando con esta carpeta de datos.
+var ErrYaEnsena = errors.New("este ordenador ya está enseñando en otra ventana del programa")
+
+// Config de quien enseña.
+type Config struct {
+	Datos    string
+	Firmante Firmante // la cartera de la persona
+	Buscador *Buscador
+	Modelo   tipos.Manifiesto // el que se baja mientras no se sabe de ninguna carrera
+	Registro *log.Logger      // lo que pasa, en pocas líneas. Lo que dice el proceso va aparte, a registro.txt
+	Descanso int              // segundos entre lote y lote; 0 = sin parar
+	Una      bool             // al acabar una carrera, no esperar a la siguiente
+
+	// Antes de poner la tarjeta a trabajar: cerrar la IA de contestar. nil = no hay nada que cerrar.
+	Antes func(context.Context) error
+
+	// Solo para pruebas en un ordenador sin tarjeta.
+	Prueba *Prueba
+}
+
+// Prueba cambia lo que no se puede tener sin tarjeta: el Python y el modelo, que es uno minúsculo.
+type Prueba struct {
+	Python string   // el ejecutable
+	Codigo string   // vacío = el que viaja en el programa
+	Args   []string // más opciones para el equipo
+	Env    []string
+}
+
+// Ensenador es quien enseña con este ordenador. Uno por carpeta de datos.
+type Ensenador struct {
+	cfg    Config
+	equipo Equipo // lo mira Correr al empezar
+
+	mu      sync.Mutex
+	e       Estado
+	muestra []muestra // para calcular lo que falta de una bajada
+	hechas  map[string]Suma
+	oyen    []func(Estado)
+	pausado bool
+	cambio  chan struct{} // se cierra al pausar o seguir
+	proc    *proceso
+}
+
+type muestra struct {
+	t time.Time
+	n int64
+}
+
+// Nuevo prepara al que enseña. No arranca nada.
+func Nuevo(cfg Config) (*Ensenador, error) {
+	if cfg.Firmante == nil || cfg.Buscador == nil || cfg.Datos == "" {
+		return nil, errors.New("faltan la cartera, dónde buscar una mesa o la carpeta de datos")
+	}
+	if cfg.Registro == nil {
+		cfg.Registro = log.New(io.Discard, "", 0)
+	}
+	x := &Ensenador{cfg: cfg, hechas: map[string]Suma{}, cambio: make(chan struct{})}
+	x.e = Estado{Fase: Parado, Desde: time.Now()}
+	if b, err := os.ReadFile(x.ficheroHechas()); err == nil {
+		_ = json.Unmarshal(b, &x.hechas) // es solo para enseñarlo: si está estropeado, se empieza a contar otra vez
+	}
+	if x.hechas == nil {
+		x.hechas = map[string]Suma{}
+	}
+	x.e.Total = x.suma()
+	return x, nil
+}
+
+// ficheroHechas: lo que consta en cada carrera de esta cuenta. Con otra cartera se cuenta aparte.
+func (x *Ensenador) ficheroHechas() string {
+	return filepath.Join(Carpeta(x.cfg.Datos), "hecho-"+x.cfg.Firmante.Cuenta()+".json")
+}
+
+// marca de todo lo que abre quien enseña con esta carpeta de datos. Con el cerrojo tomado, lo que la lleve y no sea de ahora se quedó de otra vez.
+func (x *Ensenador) marca() string { return "RED_ENSENA_EN=" + Carpeta(x.cfg.Datos) }
+
+func (x *Ensenador) suma() (s Suma) {
+	for _, h := range x.hechas {
+		s.Carreras++
+		s.Dentro += h.Dentro
+		s.Repasos += h.Repasos
+		s.Fichas += h.Fichas
+	}
+	return s
+}
+
+// Estado de ahora mismo.
+func (x *Ensenador) Estado() Estado {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.copia()
+}
+
+func (x *Ensenador) copia() Estado {
+	e := x.e
+	if e.Progreso != nil {
+		p := *e.Progreso
+		e.Progreso = &p
+	}
+	if e.Carrera != nil {
+		c := *e.Carrera
+		e.Carrera = &c
+	}
+	e.DesdeMs = e.Desde.UnixMilli()
+	return e
+}
+
+// Oir llama a f cada vez que cambia el estado. Tiene que volver enseguida.
+func (x *Ensenador) Oir(f func(Estado)) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.oyen = append(x.oyen, f)
+}
+
+func (x *Ensenador) cambiar(f func(e *Estado)) {
+	x.mu.Lock()
+	antes := x.e.Fase
+	f(&x.e)
+	if x.e.Fase != antes {
+		x.e.Desde = time.Now()
+	}
+	if x.e.Fase != Bajando && x.e.Fase != Comprobando {
+		x.e.Progreso, x.muestra = nil, nil
+	}
+	e, l := x.copia(), x.oyen
+	x.mu.Unlock()
+	for _, o := range l {
+		o(e)
+	}
+}
+
+func (x *Ensenador) fase(f, detalle string) {
+	x.cambiar(func(e *Estado) { e.Fase, e.Detalle = f, detalle })
+}
+
+// avance de las bajadas, con lo que falta según los últimos 20 segundos.
+func (x *Ensenador) avance(hechos, total int64) {
+	x.cambiar(func(e *Estado) {
+		ahora := time.Now()
+		if n := len(x.muestra); n == 0 || ahora.Sub(x.muestra[n-1].t) >= time.Second {
+			x.muestra = append(x.muestra, muestra{ahora, hechos})
+		}
+		for len(x.muestra) > 2 && ahora.Sub(x.muestra[0].t) > 20*time.Second {
+			x.muestra = x.muestra[1:]
+		}
+		p := &Progreso{Hechos: hechos, Total: total}
+		if v := x.muestra[0]; ahora.Sub(v.t) >= 3*time.Second && hechos > v.n {
+			s := int64(float64(total-hechos) / (float64(hechos-v.n) / ahora.Sub(v.t).Seconds()))
+			p.QuedanS = &s
+		}
+		if e.Fase != Preparando || hechos < total { // mientras se instala un entorno, otra bajada puede seguir
+			e.Fase, e.Progreso = Bajando, p
+		}
+	})
+}
+
+// Pausar para el proceso, que entrega lo que tenga, y no lo vuelve a arrancar hasta Seguir. Lo bajado se queda.
+func (x *Ensenador) Pausar() { x.pausa(true) }
+
+// Seguir después de Pausar.
+func (x *Ensenador) Seguir() { x.pausa(false) }
+
+func (x *Ensenador) pausa(si bool) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.pausado != si {
+		x.pausado = si
+		close(x.cambio)
+		x.cambio = make(chan struct{})
+	}
+}
+
+func (x *Ensenador) mirarPausa() (bool, <-chan struct{}) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.pausado, x.cambio
+}
+
+// esperas entre un fallo y el siguiente intento. Variable para poder probarlo.
+var esperas = []time.Duration{10 * time.Second, 30 * time.Second, time.Minute, 5 * time.Minute}
+
+// cadaBusqueda es cada cuánto se mira si ya hay una carrera. Variable para poder probarlo.
+var cadaBusqueda = time.Minute
+
+// Correr enseña hasta que se cancele ctx o haya algo que no se arregla insistiendo. Al volver no queda ningún proceso vivo.
+func (x *Ensenador) Correr(ctx context.Context) (err error) {
+	if err := os.MkdirAll(Carpeta(x.cfg.Datos), 0o700); err != nil {
+		return err
+	}
+	soltar, ocupado, err := cerrojo.Tomar(filepath.Join(Carpeta(x.cfg.Datos), ficheroCerrojo))
+	if ocupado {
+		return ErrYaEnsena
+	}
+	if err != nil {
+		return err
+	}
+	defer soltar()
+	matarMarcados(x.marca())
+	defer func() {
+		x.cambiar(func(e *Estado) {
+			e.Fase, e.Detalle = Parado, ""
+			var a *Averia
+			if errors.As(err, &a) && ctx.Err() == nil {
+				e.Fase, e.Error = ConFallo, a.Texto
+			}
+		})
+	}()
+	x.cambiar(func(e *Estado) { e.Fase, e.Detalle, e.Error = Mirando, "", "" })
+	if x.cfg.Prueba == nil {
+		x.equipo = esteEquipo(x.cfg.Datos)
+		if r := x.equipo.Puede(); !r.Puede {
+			return &Averia{Texto: r.Motivo + " " + r.Otra, Fija: true}
+		}
+	}
+	fallos := 0
+	for ctx.Err() == nil {
+		if si, cambio := x.mirarPausa(); si {
+			x.fase(Pausado, "")
+			select {
+			case <-cambio:
+			case <-ctx.Done():
+			}
+			continue
+		}
+		empezo := time.Now()
+		err := x.unaVuelta(ctx)
+		if ctx.Err() != nil {
+			break
+		}
+		espera := time.Duration(0)
+		var a *Averia
+		switch {
+		case err == nil: // la carrera ha acabado, o se ha pausado
+			fallos = 0
+			if si, _ := x.mirarPausa(); x.cfg.Una && !si {
+				return nil
+			}
+		case errors.Is(err, ErrNinguna):
+			x.cambiar(func(e *Estado) {
+				e.Fase, e.Detalle, e.Error = Esperando, "Ahora no hay ninguna carrera en marcha. Empiezo en cuanto salga una.", ""
+			})
+			espera = cadaBusqueda
+		case errors.As(err, &a) && a.Fija:
+			x.cfg.Registro.Printf("no se puede enseñar: %v", err)
+			return err
+		default:
+			if time.Since(empezo) > 10*time.Minute {
+				fallos = 0
+			}
+			espera = esperas[min(fallos, len(esperas)-1)]
+			fallos++
+			t := "Algo ha fallado. Lo vuelvo a intentar solo."
+			if a != nil {
+				t = a.Texto
+			}
+			x.cfg.Registro.Printf("fallo: %v; se vuelve a intentar en %s", err, espera)
+			x.cambiar(func(e *Estado) { e.Fase, e.Detalle, e.Error = ConFallo, "", t })
+		}
+		if espera > 0 {
+			_, cambio := x.mirarPausa()
+			select {
+			case <-time.After(espera):
+			case <-cambio:
+			case <-ctx.Done():
+			}
+		}
+	}
+	return ctx.Err()
+}
+
+// unaVuelta: preparar, buscar una carrera y enseñar en ella hasta que acabe. nil si acaba bien.
+func (x *Ensenador) unaVuelta(ctx context.Context) error {
+	x.cambiar(func(e *Estado) {
+		if e.Fase != Esperando { // si se espera a que salga una, se sigue diciendo eso
+			e.Fase, e.Detalle = Buscando, "Busco una carrera."
+		}
+	})
+	mesas, man, err := x.cfg.Buscador.Buscar(ctx)
+	hay := err == nil
+	if errors.Is(err, ErrNinguna) {
+		man, err = x.cfg.Modelo, nil // mientras sale una, se va bajando lo que hará falta
+	}
+	if err != nil {
+		return err
+	}
+	pre, err := x.preparar(ctx, man)
+	if err != nil {
+		return x.traducir(ctx, err)
+	}
+	if !hay {
+		return ErrNinguna
+	}
+	if x.cfg.Antes != nil {
+		if err := x.cfg.Antes(ctx); err != nil {
+			return err
+		}
+	}
+	if x.cfg.Prueba == nil {
+		if err := sitioEnLaTarjeta(x.equipo, libreEn(ctx, x.equipo.Cual)); err != nil {
+			return err
+		}
+	}
+	// Bajar puede haber tardado una hora: se mira otra vez quién contesta.
+	x.fase(Buscando, "Busco una carrera.")
+	if mesas, _, err = x.cfg.Buscador.Buscar(ctx); err != nil {
+		return err
+	}
+	return x.ensenar(ctx, pre, mesas)
+}
+
+func (x *Ensenador) preparar(ctx context.Context, man tipos.Manifiesto) (r Preparado, err error) {
+	if t := x.cfg.Prueba; t != nil {
+		r = Preparado{Python: t.Python, Codigo: t.Codigo}
+		if r.Codigo == "" {
+			r.Codigo, err = ponerCodigo(x.cfg.Datos)
+		}
+		return r, err
+	}
+	return nuevoPreparador(x.cfg.Datos, x.avance, func(fase, detalle string) { x.fase(fase, detalle) }).todo(ctx, man)
+}
+
+// traducir un fallo al preparar a una frase.
+func (x *Ensenador) traducir(ctx context.Context, err error) error {
+	var a *Averia
+	if ctx.Err() != nil || errors.As(err, &a) {
+		return err
+	}
+	return &Averia{Texto: mayuscula(err.Error()), Causa: err}
+}
+
+func mayuscula(s string) string {
+	for i, c := range s {
+		if i == 0 {
+			s = strings.ToUpper(string(c)) + s[len(string(c)):]
+		}
+		break
+	}
+	if s != "" && !strings.ContainsAny(s[len(s)-1:], ".!?»)") {
+		s += "."
+	}
+	return s
+}
+
+const maxRegistro = 8 << 20
+
+// ensenar lanza el proceso y espera a que acabe.
+func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) error {
+	trabajo := filepath.Join(Carpeta(x.cfg.Datos), "trabajo")
+	if err := os.MkdirAll(trabajo, 0o700); err != nil {
+		return err
+	}
+	reg, err := abrirRegistroEn(filepath.Join(Carpeta(x.cfg.Datos), "registro.txt"))
+	if err != nil {
+		return err
+	}
+	defer reg.Close()
+	fmt.Fprintf(reg, "\n=== %s: carrera %s, %d mesas\n", time.Now().UTC().Format(time.RFC3339), mesas[0].Carrera, len(mesas))
+	var urls []string
+	for _, m := range mesas {
+		urls = append(urls, m.URL)
+	}
+	a := []string{"-m", "enjambre.equipo", "--mesa", strings.Join(urls, ","), "--firma-por", descriptorFirma, "--estado-por", descriptorEstado, "--trabajo", trabajo}
+	if pre.Modelo != "" {
+		a = append(a, "--modelo", pre.Modelo)
+	}
+	if pre.Motor != "" {
+		a = append(a, "--motor", pre.Motor)
+	}
+	if x.cfg.Descanso > 0 {
+		a = append(a, "--descanso", strconv.Itoa(x.cfg.Descanso))
+	}
+	env := x.entorno(pre)
+	if t := x.cfg.Prueba; t != nil {
+		a, env = append(a, t.Args...), append(env, t.Env...)
+	}
+	x.cambiar(func(e *Estado) {
+		e.Fase, e.Detalle, e.Error = Preparando, "", ""
+		e.Carrera = &Carrera{ID: mesas[0].Carrera}
+	})
+	x.cfg.Registro.Printf("entro en la carrera %s «%s», por %d mesas", mesas[0].Carrera[:12], mesas[0].Nombre, len(mesas))
+	var fuera, grave string
+	p, err := lanzar(orden{Python: pre.Python, Carpeta: pre.Codigo, Args: a, Entorno: env, Marca: x.marca(), Salida: reg, Firmante: x.cfg.Firmante, Suceso: func(s suceso) {
+		switch s.T {
+		case "fuera":
+			fuera = s.Motivo
+		case "error":
+			if s.Grave {
+				grave = s.Texto
+			}
+		}
+		x.oirSuceso(s)
+	}})
+	if err != nil {
+		return fmt.Errorf("no arranca el Python que enseña: %w", err)
+	}
+	defer p.matar()
+	_, cambio := x.mirarPausa()
+	parado := false
+	select {
+	case <-p.fin:
+	case <-ctx.Done():
+		parado = true
+	case <-cambio:
+		parado = true
+	}
+	if parado {
+		x.fase(Parando, "Entrego lo que tengo hecho y paro.")
+		p.parar()
+	}
+	x.guardarHechas()
+	x.cambiar(func(e *Estado) { e.Fase, e.Detalle, e.Carrera = Buscando, "", nil })
+	x.cfg.Registro.Printf("el proceso que enseña ha salido con %d", p.codigo)
+	if parado {
+		return nil
+	}
+	switch p.codigo {
+	case saleBien:
+		return nil
+	case saleSinFirma:
+		return errors.New("el proceso que enseña se ha quedado sin quien firme")
+	case saleNoPuede:
+		if grave == "" {
+			grave = "Este ordenador no puede enseñar."
+		}
+		return &Averia{Texto: grave + " " + otraCosa, Fija: true}
+	case saleFuera:
+		if fuera == "" {
+			fuera = "un repaso no cuadra"
+		}
+		return &Averia{Texto: "La carrera ha dejado fuera a este ordenador: " + fuera + ". Puede ser un fallo de la tarjeta. No sigo, para no gastar luz para nada.", Fija: true}
+	}
+	if grave != "" {
+		return &Averia{Texto: grave, Causa: p.err}
+	}
+	return fmt.Errorf("el proceso que enseña se ha cerrado (%v)", p.err)
+}
+
+// entorno del proceso: lo justo del ordenador, sus temporales en nuestra carpeta y nada que llame a otros sitios. Las variables del taller salen de
+// su ficha; las que hablan de carpetas o de este ordenador se ponen aquí.
+func (x *Ensenador) entorno(pre Preparado) []string {
+	d := Carpeta(x.cfg.Datos)
+	tmp := filepath.Join(d, "tmp")
+	_ = os.RemoveAll(tmp)
+	_ = os.MkdirAll(tmp, 0o700)
+	v := map[string]string{"PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "PYTHONUTF8": "1", "TMPDIR": tmp, "MPLCONFIGDIR": tmp}
+	for n, s := range ficha().Entorno {
+		if v[n] = s; esCarpeta(n) { // en la ficha solo se explica para qué es. Se conserva: preparar las cuentas para la tarjeta tarda minutos
+			v[n] = filepath.Join(d, "cache", strings.ToLower(n))
+		}
+	}
+	if _, ya := os.LookupEnv("CUDA_VISIBLE_DEVICES"); !ya && x.equipo.Tarjeta.Total > 0 { // con varias tarjetas, la de más memoria y solo esa
+		v["CUDA_DEVICE_ORDER"], v["CUDA_VISIBLE_DEVICES"] = "PCI_BUS_ID", strconv.Itoa(x.equipo.Cual)
+	}
+	v["OMP_NUM_THREADS"] = strconv.Itoa(min(8, motor.NucleosFisicos()))
+	if v["LLAMA_DIR"] = pre.Motor; pre.Motor == "" {
+		delete(v, "LLAMA_DIR")
+	}
+	var l []string
+	for _, n := range slices.Sorted(maps.Keys(v)) {
+		l = append(l, n+"="+v[n])
+	}
+	return entornoLimpio(l)
+}
+
+func esCarpeta(variable string) bool {
+	return strings.HasSuffix(variable, "_DIR") || strings.HasSuffix(variable, "_HOME") || strings.HasSuffix(variable, "_LOCATION")
+}
+
+func (x *Ensenador) oirSuceso(s suceso) {
+	switch s.T {
+	case "fase":
+		if f := delProceso[s.Fase]; f != "" {
+			x.cambiar(func(e *Estado) {
+				if e.Fase != Parando { // mientras se para, se dice eso
+					e.Fase, e.Detalle, e.Error = f, s.Detalle, ""
+				}
+			})
+		}
+	case "cuenta":
+		x.cambiar(func(e *Estado) {
+			c := Carrera{ID: s.Carrera, Paso: s.Paso, Aportes: s.Aportes, Dentro: s.Dentro, Repasos: s.Repasos, Fichas: s.Fichas, Huella: s.Huella}
+			if e.Carrera == nil || !reCarrera.MatchString(c.ID) {
+				return
+			}
+			e.Carrera = &c
+			x.hechas[c.ID] = Suma{Carreras: 1, Dentro: c.Dentro, Repasos: c.Repasos, Fichas: c.Fichas}
+			e.Total = x.suma()
+		})
+	case "error":
+		x.cfg.Registro.Printf("dice el que enseña: %s", s.Texto)
+		if s.Texto != "" {
+			x.cambiar(func(e *Estado) { e.Error = s.Texto })
+		}
+	case "fuera":
+		x.cfg.Registro.Printf("fuera de la carrera: %s", s.Motivo)
+	}
+}
+
+func (x *Ensenador) guardarHechas() {
+	x.mu.Lock()
+	b, err := json.Marshal(x.hechas)
+	x.mu.Unlock()
+	if err != nil {
+		return
+	}
+	f := x.ficheroHechas()
+	if os.WriteFile(f+".nuevo", b, 0o600) == nil {
+		_ = os.Rename(f+".nuevo", f)
+	}
+}

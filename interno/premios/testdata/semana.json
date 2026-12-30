@@ -1,0 +1,8 @@
+{
+ "epoca": 3,
+ "liquidador": "0x1111111111111111111111111111111111111111",
+ "fondo": "0xffffffffffffffffffffffffffffffffffffffff",
+ "presupuesto": "1000000",
+ "meta": 1000,
+ "mejora_milesimas": 5300
+}

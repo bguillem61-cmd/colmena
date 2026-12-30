@@ -1,9 +1,10 @@
 // Paquete cliente: hace una pregunta a la red. La cierra aquí para un equipo identificado, la entrega
 // por cualquier puerta y, si esa puerta falla o engaña, sigue por otra desde el último trozo leído.
 //
-//   - Las claves de los equipos que contestan salen de red.json, nunca de lo que diga una puerta.
+//   - Las claves de los equipos que contestan salen de red.json o de un anuncio firmado por el propio equipo, nunca de lo que diga una puerta.
 //   - Un trozo que no se puede descifrar nunca se enseña.
-//   - La pregunta solo se cierra para equipos del mismo responsable que la persona ha aceptado.
+//   - La pregunta solo se cierra para equipos del mismo responsable que la persona ha aceptado. Si no contestan, se dice: pasar a otro lo
+//     decide ella.
 package cliente
 
 import (
@@ -13,17 +14,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math/rand/v2"
+	"maps"
+	"net"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	crand "crypto/rand"
 	"encoding/hex"
 
 	"colmena/interno/cifrado"
+	"colmena/interno/contestadores"
 	"colmena/interno/motor"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
@@ -40,6 +44,15 @@ var (
 	ErrCambiada    = errors.New("el equipo ha empezado otra respuesta distinta")
 	ErrRechazada   = errors.New("el equipo no puede contestar a esto")
 	ErrLimite      = errors.New("demasiadas preguntas seguidas")
+	// ErrElegir es un ErrSinEquipos que no se arregla esperando: la persona tiene que decir quién quiere que conteste.
+	ErrElegir = fmt.Errorf("hay que elegir quién contesta: %w", ErrSinEquipos)
+	// errOtroNumero: alguien ha ocupado el número de la pregunta con otra cosa, quizá una puerta por la que ha pasado. Con otro número se arregla.
+	errOtroNumero = errors.New("el número de la pregunta está ocupado")
+)
+
+const (
+	maxNumeros = 6         // que se prueban con un mismo equipo: uno más que las puertas de otra gente en las que espera
+	sospecha   = time.Hour // lo que va la última una puerta que ha visto pasar un número que luego ha salido mal
 )
 
 // Fallo explica por qué no hay respuesta (entera).
@@ -48,6 +61,7 @@ type Fallo struct {
 	Detalle string        // frase en español lista para enseñar
 	Espera  time.Duration // cuándo tiene sentido probar otra vez; 0 = no se sabe
 	Parcial string        // lo que se llegó a leer
+	Otros   int           // si no contesta el responsable elegido: cuántos otros hay conectados. Nunca se les pregunta sin permiso
 }
 
 func (f *Fallo) Error() string { return f.Detalle }
@@ -64,7 +78,7 @@ type Estado struct {
 type Opciones struct {
 	MaxFichas   int    // 0 = el máximo
 	TMil        int    // temperatura en milésimas; 0 = la normal del modelo
-	Responsable string // vacío = el del primer equipo de red.json
+	Responsable string // contestadores.Responsable.ID; vacío = el que eligió la persona o, si no ha elegido, el primero de red.json
 	Avisar      func(Estado)
 	// Pagar, si no es nil, paga la pregunta para ir antes en la cola. Si la puerta no lo admite, la misma
 	// pregunta sigue sin pagar.
@@ -106,43 +120,74 @@ var tiemposNormales = Tiempos{Entregar: 12 * time.Second, Silencio: 4 * time.Sec
 
 type Cliente struct {
 	red     perfil.Red
-	puertas []string
+	g       *contestadores.Guia
 	http    *http.Client
 	Tiempos Tiempos
+
+	mu    sync.Mutex
+	malas map[string]time.Time // puertas sospechosas, y desde cuándo
 }
 
-// Nuevo prepara un cliente para una red.
+// Nuevo prepara un cliente que solo parte de red.json y no recuerda nada.
 func Nuevo(red perfil.Red) (*Cliente, error) {
-	c := &Cliente{red: red, http: enlace.NuevoHTTP(red.Perfil.Nombre == "local"), Tiempos: tiemposNormales}
-	for _, u := range red.Puertas {
-		if u = strings.TrimRight(strings.TrimSpace(u), "/"); u != "" && !slices.Contains(c.puertas, u) {
-			c.puertas = append(c.puertas, u)
-		}
-	}
-	if len(c.puertas) == 0 {
-		return nil, errors.New("red.json no trae ninguna puerta")
-	}
-	if len(red.Contestadores) == 0 {
-		return nil, errors.New("en esta red todavía no hay equipos que contesten a personas")
+	return Con(red, contestadores.NuevaGuia(contestadores.ConfigGuia{Red: red}))
+}
+
+// Con prepara un cliente con lo que ya se sabe de por dónde se entra y quién contesta.
+func Con(red perfil.Red, g *contestadores.Guia) (*Cliente, error) {
+	c := &Cliente{red: red, g: g, http: g.HTTP(), Tiempos: tiemposNormales}
+	if len(g.Puertas()) == 0 && !g.Busca() {
+		return nil, errors.New("red.json no trae ninguna puerta y no hay otra apuntada")
 	}
 	return c, nil
 }
 
-// ConHTTP cambia el cliente HTTP.
-func (c *Cliente) ConHTTP(h *http.Client) *Cliente { c.http = h; return c }
+// Guia con la que busca este cliente.
+func (c *Cliente) Guia() *contestadores.Guia { return c.g }
 
-// Equipos de un responsable. Con el texto vacío, los del primero de red.json.
-func (c *Cliente) Equipos(responsable string) []perfil.Contestador {
-	if responsable == "" {
-		responsable = c.red.Contestadores[0].Responsable
+// ConHTTP cambia el cliente HTTP.
+func (c *Cliente) ConHTTP(h *http.Client) *Cliente { c.http = h; c.g.ConHTTP(h); return c }
+
+// quien dice a qué responsable se pregunta: el que se pide, el que eligió la persona o, si no ha elegido, el primero de red.json.
+func (c *Cliente) quien(ctx context.Context, id string) (r contestadores.Responsable, err error) {
+	mal := c.g.AlDia(ctx)
+	if ctx.Err() != nil {
+		return r, ctx.Err()
 	}
-	var r []perfil.Contestador
-	for _, x := range c.red.Contestadores {
-		if x.Responsable == responsable {
-			r = append(r, x)
+	elige := func(s string, a ...any) error {
+		f := &Fallo{Motivo: ErrElegir, Detalle: fmt.Sprintf(s, a...), Otros: c.otros("")}
+		if mal != nil && f.Otros == 0 {
+			f.Motivo, f.Detalle = ErrSinConexion, "No se llega a la red. Mira si hay conexión a internet."
+		}
+		return f
+	}
+	e := c.g.HaElegido()
+	switch {
+	case id != "":
+		if r, ok := c.g.Buscar(id); ok {
+			return r, nil
+		}
+		return r, elige("Ese responsable no tiene ahora ningún ordenador en esta red.")
+	case e != nil:
+		if r, ok := c.g.Elegido(); ok {
+			return r, nil
+		}
+		return r, elige("«%s», a quien elegiste, ya no se anuncia en esta red con ese nombre y ese contacto. Elige quién quieres que conteste.", e.Nombre)
+	case len(c.red.Contestadores) == 0:
+		return r, elige("Todavía no has elegido quién quieres que conteste. Quien contesta puede leer la pregunta.")
+	}
+	r, _ = c.g.Buscar(c.red.Contestadores[0].Responsable)
+	return r, nil
+}
+
+// otros cuenta los responsables conectados, sin contar uno.
+func (c *Cliente) otros(menos string) (n int) {
+	for _, r := range c.g.Responsables() {
+		if r.EnLinea && r.ID != menos {
+			n++
 		}
 	}
-	return r
+	return n
 }
 
 // Preguntar hace una pregunta y llama a cada con el texto nuevo según llega. Si falla devuelve *Fallo,
@@ -166,10 +211,6 @@ func (c *Cliente) Preguntar(ctx context.Context, mensajes []motor.Mensaje, o Opc
 	if claro = enlace.Rellenar(claro, enlace.RellenoPregunta); len(claro) > enlace.MaxPregunta {
 		return res, &Fallo{Motivo: motor.ErrLarga, Detalle: "La conversación es demasiado larga. Empieza una nueva o acorta el texto."}
 	}
-	equipos := c.Equipos(o.Responsable)
-	if len(equipos) == 0 {
-		return res, &Fallo{Motivo: ErrSinEquipos, Detalle: "Ese responsable no tiene ningún ordenador en esta red."}
-	}
 	avisar := o.Avisar
 	if avisar == nil {
 		avisar = func(Estado) {}
@@ -177,25 +218,32 @@ func (c *Cliente) Preguntar(ctx context.Context, mensajes []motor.Mensaje, o Opc
 	avisar(Estado{Paso: "buscando"})
 	ctx, fin := context.WithTimeout(ctx, c.Tiempos.Total)
 	defer fin()
-	c.ordenar(ctx, equipos)
+	quien, err := c.quien(ctx, o.Responsable)
+	if err != nil {
+		return res, err
+	}
 	var ultimo *Fallo
-	for i, e := range equipos {
+	for i, e := range c.g.Suyos(quien) {
 		if i > 0 {
 			avisar(Estado{Paso: "otro_equipo"})
 		}
-		p := &pregunta{c: c, e: e, o: o, avisar: avisar, cada: cada, puertas: map[string]bool{}}
-		if err := p.cerrar(claro); err != nil {
-			ultimo = &Fallo{Motivo: ErrSinEquipos, Detalle: "La clave de ese ordenador en red.json no es válida."}
-			continue
-		}
-		err := p.preparar(ctx)
-		if err == nil {
-			err = p.correr(ctx)
+		p := &pregunta{c: c, e: e, o: o, avisar: avisar, cada: cada, por: c.g.PuertasDe(e.Nodo), puertas: map[string]bool{}, atras: c.sospechosas()}
+		var err error
+		for p.numeros = 1; ; p.numeros++ {
+			if err = p.cerrar(claro); err != nil {
+				err = &Fallo{Motivo: ErrSinEquipos, Detalle: "La clave de ese ordenador no es válida."}
+			} else if err = p.preparar(ctx); err == nil {
+				err = p.correr(ctx)
+			}
+			if !errors.Is(err, errOtroNumero) {
+				break
+			}
 		}
 		res.Pagadas += p.pagar() // también si se corta: se paga lo leído
 		if p.entregada {
 			res.Equipos++
 		}
+		c.g.Sirvieron(slices.Collect(maps.Keys(p.puertas)))
 		res.Nodo, res.Responsable, res.Contacto, res.Pais, res.ID, res.Puertas = strings.ToLower(e.Nodo), e.Responsable, e.Contacto, e.Pais, p.id, len(p.puertas)
 		if err == nil {
 			res.Fin, res.Modelo, res.Fichas = p.fin.Fin, p.fin.Modelo, p.fin.Fichas
@@ -223,47 +271,12 @@ func (c *Cliente) Preguntar(ctx context.Context, mensajes []motor.Mensaje, o Opc
 			ultimo = f
 		}
 	}
+	if errors.Is(ultimo, ErrSinEquipos) || errors.Is(ultimo, ErrSinConexion) {
+		if ultimo.Otros = c.otros(quien.ID); ultimo.Otros > 0 {
+			ultimo.Detalle += fmt.Sprintf(" «%s» no contesta ahora, y hay otros que sí: puedes esperar o elegir a otro.", quien.Nombre)
+		}
+	}
 	return res, ultimo
-}
-
-// ordenar pone primero los equipos con menos cola. Es solo una pista: no cambia de quién son las claves.
-func (c *Cliente) ordenar(ctx context.Context, e []perfil.Contestador) {
-	rand.Shuffle(len(e), func(i, j int) { e[i], e[j] = e[j], e[i] })
-	if len(e) < 2 {
-		return
-	}
-	ctx, fin := context.WithTimeout(ctx, 1500*time.Millisecond)
-	defer fin()
-	var s struct {
-		C []struct {
-			Nodo    string `json:"nodo"`
-			EnLinea bool   `json:"en_linea"`
-			Espera  *int   `json:"espera_s"`
-		} `json:"contestadores"`
-	}
-	u := c.puertas[rand.IntN(len(c.puertas))]
-	if _, err := enlace.Pedir(ctx, c.http, http.MethodGet, u+"/v1/estado", nil, &s, 1<<20); err != nil {
-		return
-	}
-	peso := map[string]int{}
-	for _, x := range s.C {
-		if x.EnLinea {
-			peso[strings.ToLower(x.Nodo)] = 1
-			if x.Espera != nil {
-				peso[strings.ToLower(x.Nodo)] += max(0, *x.Espera)
-			}
-		}
-	}
-	slices.SortStableFunc(e, func(a, b perfil.Contestador) int {
-		x, y := peso[strings.ToLower(a.Nodo)], peso[strings.ToLower(b.Nodo)]
-		if x == 0 {
-			x = 1 << 30
-		}
-		if y == 0 {
-			y = 1 << 30
-		}
-		return x - y
-	})
 }
 
 // pregunta cerrada para un equipo concreto.
@@ -271,6 +284,7 @@ type pregunta struct {
 	c      *Cliente
 	e      perfil.Contestador
 	o      Opciones
+	por    []string // puertas por las que se le busca
 	avisar func(Estado)
 	cada   func(string)
 
@@ -292,6 +306,9 @@ type pregunta struct {
 	turno     uint64          // en el que se firmó que se paga
 	pagada    bool            // alguna puerta la ha aceptado pagada
 	fichas    int             // las que el equipo dice llevar escritas
+	numeros   int             // cuántos números lleva
+	primera   string          // la primera puerta que ha visto este
+	atras     []string        // las que vieron antes los que salieron mal: van las últimas
 }
 
 func (p *pregunta) cerrar(claro []byte) error {
@@ -299,7 +316,7 @@ func (p *pregunta) cerrar(claro []byte) error {
 	if _, err := crand.Read(b[:]); err != nil {
 		return err
 	}
-	p.id = hex.EncodeToString(b[:])
+	p.id, p.primera, p.pagada, p.aceptada = hex.EncodeToString(b[:]), "", false, false
 	pub, err := sobre.B64.DecodeString(p.e.ClaveX)
 	if err != nil {
 		return err
@@ -357,9 +374,40 @@ const (
 	rota               // ha dado algo que no se puede descifrar
 )
 
+// otroNumero dice si merece la pena cerrar la pregunta con otro número: no se ha leído nada y quedan intentos. La primera puerta que vio este es
+// la única que ha podido estropearlo para las demás, así que la próxima vez va la última.
+func (p *pregunta) otroNumero() bool {
+	if p.sig > 0 || p.texto.Len() > 0 || p.numeros >= maxNumeros {
+		return false
+	}
+	if p.primera != "" {
+		p.c.sospechar(p.primera)
+	}
+	p.atras = p.c.sospechosas()
+	return true
+}
+
+func (c *Cliente) sospechar(u string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.malas == nil {
+		c.malas = map[string]time.Time{}
+	}
+	c.malas[u] = time.Now()
+}
+
+// sospechosas son las que van las últimas, primero la que lo es desde hace más tiempo. Puede haber alguna buena entre ellas: se siguen usando.
+func (c *Cliente) sospechosas() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	maps.DeleteFunc(c.malas, func(_ string, t time.Time) bool { return time.Since(t) > sospecha })
+	return slices.SortedFunc(maps.Keys(c.malas), func(a, b string) int { return c.malas[a].Compare(c.malas[b]) })
+}
+
 // correr prueba puertas, en el orden que toca a esta pregunta, hasta tener la respuesta entera.
 func (p *pregunta) correr(ctx context.Context) error {
-	orden := enlace.Orden(p.id, p.c.puertas)
+	orden := enlace.Orden(p.id, p.por)
+	slices.SortStableFunc(orden, func(a, b string) int { return slices.Index(p.atras, a) - slices.Index(p.atras, b) }) // -1 si no está
 	n := len(orden)
 	avance, llenasDesde := time.Now(), time.Time{}
 	ult := map[string]salida{} // lo último que ha pasado con cada puerta desde el último avance
@@ -389,6 +437,13 @@ func (p *pregunta) correr(ctx context.Context) error {
 			switch {
 			case f.Estado == http.StatusTooManyRequests || f.Codigo == "llena":
 				s, espera = llena, max(f.Espera, time.Second)
+			case f.Estado == http.StatusConflict: // tiene ese número con otra cosa dentro
+				if p.otroNumero() {
+					return errOtroNumero
+				}
+				if s, err = p.escuchar(ctx, u); err != nil { // si el equipo ya le ha dado la respuesta, se lee igual
+					return err
+				}
 			case f.Estado == http.StatusServiceUnavailable || f.Estado == http.StatusNotFound:
 				s = sinEquipo
 			case f.Estado == http.StatusRequestEntityTooLarge:
@@ -430,6 +485,9 @@ func (p *pregunta) correr(ctx context.Context) error {
 		case !vuelve && (cuenta[sinEquipo] == n || pasos >= 2*n && cuenta[sinEquipo] > 0 && cuenta[muda]+cuenta[llena] == 0):
 			return &Fallo{Motivo: ErrSinEquipos, Detalle: "Ahora no hay ordenadores libres para contestar. Prueba en un momento.", Espera: 15 * time.Second}
 		case cuenta[rota] == n || pasos >= 2*n && cuenta[rota] > 0 && cuenta[muda]+cuenta[llena] == 0:
+			if p.otroNumero() { // al equipo ha podido llegarle antes otra pregunta con este
+				return errOtroNumero
+			}
 			return &Fallo{Motivo: ErrRota, Detalle: "La respuesta llega alterada por el camino y no se puede enseñar."}
 		case !hubo && pasos >= 2*n:
 			return &Fallo{Motivo: ErrSinConexion, Detalle: "No se llega a la red. Mira si hay conexión a internet."}
@@ -480,8 +538,9 @@ func (p *pregunta) entregar(ctx context.Context, u string) error {
 	if err == nil && p.cuerpo.Paga != nil {
 		p.pagada = true
 	}
-	if errors.As(err, &f) && f.Estado == http.StatusConflict {
-		return nil // ya la tenía
+	var marca *net.OpError
+	if p.primera == "" && !(errors.As(err, &marca) && marca.Op == "dial") { // si no se ha llegado a conectar, no lo ha visto
+		p.primera = u
 	}
 	if err == nil && r.Puesto > 1 {
 		p.avisar(Estado{Paso: "cola", Segundos: r.Segundos, Puesto: r.Puesto})
@@ -496,7 +555,7 @@ func (p *pregunta) escuchar(ctx context.Context, u string) (salida, error) {
 	perro := time.AfterFunc(p.c.Tiempos.Silencio+2*time.Second, cortar)
 	defer perro.Stop()
 	desde := p.sig
-	r, err := http.NewRequestWithContext(c, http.MethodGet, u+"/v1/preguntas/"+p.id+"/flujo?desde="+strconv.Itoa(desde), nil)
+	r, err := http.NewRequestWithContext(c, http.MethodGet, u+"/v1/preguntas/"+p.id+"/flujo?nodo="+p.cuerpo.Nodo+"&desde="+strconv.Itoa(desde), nil)
 	if err != nil {
 		return caida, nil
 	}
@@ -538,7 +597,7 @@ func (p *pregunta) escuchar(ctx context.Context, u string) (salida, error) {
 				}
 			}
 			// La puerta vive, pero puede estar escondiendo trozos: se mira también en las demás.
-			if time.Since(trozo) > p.c.Tiempos.SinTrozo && len(p.c.puertas) > 1 || time.Since(trozo) > p.c.Tiempos.SinAvance {
+			if time.Since(trozo) > p.c.Tiempos.SinTrozo && len(p.por) > 1 || time.Since(trozo) > p.c.Tiempos.SinAvance {
 				return muda, nil
 			}
 			continue

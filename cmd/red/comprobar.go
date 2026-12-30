@@ -15,6 +15,8 @@ import (
 	"colmena/interno/app"
 	"colmena/interno/asiento"
 	"colmena/interno/cadena"
+	"colmena/interno/carreras"
+	"colmena/interno/ensenar"
 	"colmena/interno/libro"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
@@ -99,7 +101,7 @@ func correrComprobar(ctx context.Context, args []string) error {
 		b, err := json.Marshal(map[string]any{"epoca": r.Epoca, "estado": r.Estado, "coincide": r.Coincide, "recibos": r.Recibos, "repasos": r.Repasos,
 			"cuentas": r.Cuentas.Nodos, "fichas": r.Cuentas.Puntos, "u": r.Cuentas.Unidades.String(), "uso": r.Cuentas.Uso.String(),
 			"raiz": "0x" + hex.EncodeToString(r.Cuentas.Raiz[:]), "datos": hex.EncodeToString(r.Cuentas.Datos[:]), "en_cadena": "0x" + hex.EncodeToString(r.EnCadena[:]),
-			"olvidados": len(r.Olvidados), "avisos": r.Avisos, "detalle": r.Detalle})
+			"olvidados": len(r.Olvidados), "avisos": r.Avisos, "detalle": r.Detalle, "ensenado": loEnsenado(r.Cuentas), "sin_mirar": r.SinMirar})
 		if err != nil {
 			return err
 		}
@@ -118,6 +120,8 @@ func correrComprobar(ctx context.Context, args []string) error {
 			fmt.Println("COINCIDE. " + r.Detalle)
 		case r.Estado == asiento.CompAbierta:
 			fmt.Println("SIN COMPARAR. " + r.Detalle)
+		case r.SinMirar != "" && r.Cuentas.Raiz == r.EnCadena:
+			fmt.Println("COINCIDE EN PARTE. " + r.Detalle)
 		default:
 			fmt.Println("NO COINCIDE. " + r.Detalle)
 		}
@@ -127,6 +131,8 @@ func correrComprobar(ctx context.Context, args []string) error {
 		return nil
 	case r.Estado == asiento.CompAbierta:
 		return fmt.Errorf("la época %d todavía no está publicada", e)
+	case r.SinMirar != "" && r.Cuentas.Raiz == r.EnCadena:
+		return fmt.Errorf("época %d: falta por comprobar lo que se pagó por enseñar", e)
 	}
 	return fmt.Errorf("época %d: %w", e, errNoCoincide)
 }
@@ -155,11 +161,11 @@ func nuevoComprobador(ctx context.Context, red perfil.Red, carpeta string, otras
 			return false
 		}
 		buscadas = true
+		di("Las puertas que conozco no bastan: busco otras en el contrato Registro")
 		l, err := sil.PuertasAnunciadas(ctx)
 		if err != nil || len(l) == 0 {
 			return false
 		}
-		di(fmt.Sprintf("Las puertas que conozco no bastan: pruebo las %d que se anuncian en el contrato Registro", len(l)))
 		otras = append(otras, l...)
 		return true
 	}
@@ -218,7 +224,7 @@ func nuevoComprobador(ctx context.Context, red perfil.Red, carpeta string, otras
 		if err := sil.Refrescar(ctx); err != nil {
 			return nil, nil, fmt.Errorf("no puedo leer quién ocupa cada puesto: %w", err)
 		}
-		for mirar := true; mirar && len(puestos) == 0; mirar = buscarMas() {
+		for mirar := true; mirar; mirar = len(puestos) == 0 && buscarMas() {
 			sil.Copiar(ctx)
 			for i := range tipos.NumPuestos {
 				if u := sil.URL(i); u != "" {
@@ -230,7 +236,26 @@ func nuevoComprobador(ctx context.Context, red perfil.Red, carpeta string, otras
 			return nil, nil, errors.New("no sé en qué dirección está ningún puesto: indica con --puerta una puerta de la red que funcione")
 		}
 	}
-	return &asiento.Comprobador{Reglas: reglas, Vigencias: vig, Cadena: k, Azar: az, Puestos: puestos, HTTP: h, Aviso: di}, k, nil
+	pedir := func(ctx context.Context, sha, donde string) ([]byte, error) {
+		if donde != "" {
+			return vigencias.DePuertas(h, nil)(ctx, sha, donde)
+		}
+		return traer("un fichero de la red", sha)
+	}
+	entorno := func(ctx context.Context) (carreras.Entorno, error) {
+		datos, err := carpetaDatos("")
+		if err != nil {
+			return carreras.Entorno{}, err
+		}
+		if l, _ := filepath.Glob(filepath.Join(ensenar.Carpeta(datos), "python-ligero-*")); len(l) == 0 && os.Getenv("RED_PYTHON") == "" {
+			di("Para volver a corregir las respuestas bajo unos 120 MB. Solo pasa la primera vez")
+		}
+		return entornoPython(ctx, red, datos, pedir)
+	}
+	return &asiento.Comprobador{Reglas: reglas, Vigencias: vig, Cadena: k, Azar: az, Puestos: puestos, HTTP: h, Aviso: di, Traer: pedir, Carreras: func(d string) (*carreras.Guarda, error) {
+		return carreras.Nueva(carreras.Config{Dir: d, Local: red.Perfil.Nombre == "local", HTTP: h, Interesa: asiento.Interesa(reglas), Cobra: asiento.Cobra(reglas),
+			Comprobar: carreras.ConPython(entorno), Mejor: carreras.MejorConPython(entorno)})
+	}}, k, nil
 }
 
 // ficheroLocal busca en una carpeta el fichero con ese resumen, se llame como se llame.
@@ -262,9 +287,31 @@ func contarCuentas(ctx context.Context, l cadena.Lector, r *asiento.Comprobacion
 	total := new(big.Int).Mul(k.Unidades, big.NewInt(20))
 	fmt.Printf("  Monedas nuevas: %s%s. Para quienes trabajaron, %s; el resto, para la empresa (10 %%) y el fondo común (5 %%).\n",
 		enMonedas(total), simbolo, enMonedas(new(big.Int).Mul(k.Unidades, big.NewInt(17))))
+	if x := k.Ensenado; x != nil && x.U.Sign() > 0 {
+		por := "Sin nota aprobada esa semana, se crea la cuarta parte"
+		if x.Nota != "" {
+			por = fmt.Sprintf("Según la nota de esa semana, el modelo ha mejorado %s puntos", milesimas(x.Mejora))
+		}
+		fmt.Printf("  De ellas, por enseñar al modelo: %s%s, para %d cuentas que escribieron %d fichas que cuentan. %s.\n",
+			enMonedas(new(big.Int).Mul(x.U, big.NewInt(17))), simbolo, len(x.Cuentas), x.T, por)
+	}
 	if k.Uso.Sign() > 0 {
 		fmt.Printf("  Gastado en preguntas: %s%s, de lo que se destruye %s.\n", enMonedas(k.Uso), simbolo, enMonedas(k.Quema))
 	}
+}
+
+// loEnsenado es la parte de enseñar para quien lo lee con otro programa. nil si en esa red no la hay.
+func loEnsenado(k *libro.Cuentas) any {
+	x := k.Ensenado
+	if x == nil {
+		return nil
+	}
+	return map[string]any{"carrera": x.Carrera, "ultimo": x.Ultimo, "nota": x.Nota, "mejora": x.Mejora, "fichas": x.T, "cuentas": len(x.Cuentas), "u": x.U.String()}
+}
+
+// milesimas escribe 4210 como 4,21.
+func milesimas(n int64) string {
+	return strings.TrimSuffix(strings.TrimRight(fmt.Sprintf("%d,%03d", n/1000, n%1000), "0"), ",")
 }
 
 // enMonedas escribe una cantidad de 18 decimales con cuatro como mucho.
@@ -301,9 +348,17 @@ func contarTrabajos(k *libro.Cuentas, todos bool, quien common.Address) {
 		if n == 0 {
 			fmt.Println("  Esa cuenta no tiene trabajos con seis acuses en esta época.")
 		}
+		ensena := ""
+		if k.Ensenado != nil {
+			for _, x := range k.Ensenado.Cuentas {
+				if x.Cuenta == quien {
+					ensena = fmt.Sprintf(" y por %d fichas con las que enseñó al modelo", x.Unidades)
+				}
+			}
+		}
 		for _, p := range k.Pagos {
 			if p.Cuenta == quien {
-				fmt.Printf("  A esa cuenta le tocan %s por %d puntos.\n", enMonedas(new(big.Int).Add(p.Nuevas, p.Uso)), p.Puntos)
+				fmt.Printf("  A esa cuenta le tocan %s por %d puntos%s.\n", enMonedas(new(big.Int).Add(p.Nuevas, p.Uso)), p.Puntos, ensena)
 			}
 		}
 	}
@@ -331,6 +386,9 @@ func comprobarCuentas(ctx context.Context, red perfil.Red, epoca *uint32) (app.R
 	r, err := c.Epoca(ctx, e)
 	if err != nil {
 		return app.ResultadoCuentas{}, err
+	}
+	if r.SinMirar != "" && r.Cuentas.Raiz == r.EnCadena { // no es que no coincida: es que aquí no se puede saber
+		return app.ResultadoCuentas{}, errors.New(r.Detalle)
 	}
 	return app.ResultadoCuentas{Epoca: e, Coincide: r.Coincide, Recibos: r.Recibos, Cuentas: r.Cuentas.Nodos, Detalle: r.Detalle}, nil
 }

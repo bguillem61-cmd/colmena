@@ -1,0 +1,249 @@
+{
+ "ajustes": {
+  "apartar": 800,
+  "atraso": 3,
+  "bits_bajada": 8,
+  "bits_subida": 8,
+  "cambiadas_max": 0.35,
+  "copia_cada": 15,
+  "coseno_min": 0.95,
+  "deshacer": "si",
+  "ejercicios_base": 6,
+  "equipos_al_empezar": 3,
+  "espera_equipos": 12.0,
+  "filtrar": "si",
+  "huecos": 6,
+  "k_max": 16.0,
+  "kl": 0.04,
+  "kl_cada": 2,
+  "lr": 0.003,
+  "max_fichas": 20,
+  "minutos": 0.0,
+  "objetivo": "escrita",
+  "objetivos": "todo",
+  "pasos": 0,
+  "pasos_max": 5,
+  "plazo": 300.0,
+  "r": 16,
+  "recorte": 1.0,
+  "repasar": 1.0,
+  "repetir": "si",
+  "respuestas": 8,
+  "se_sale": 3.0,
+  "segundos": 0.0,
+  "silencio": 30.0,
+  "subida": 2,
+  "vuelta": 1.6
+ },
+ "azar": "abababababababababababababababababababababababababababababababab",
+ "banco": "2308b80dc9fc54c979329c780443b7340133880dfd879f5fd5e6e94d9a9feed6",
+ "carreras": [],
+ "ejercicios": 6,
+ "extras": {},
+ "formas": {
+  "base_model.model.model.layers.0.linear_attn.in_proj_qkv.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.0.linear_attn.in_proj_qkv.lora_B.weight": [
+   384,
+   16
+  ],
+  "base_model.model.model.layers.0.linear_attn.in_proj_z.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.0.linear_attn.in_proj_z.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.0.linear_attn.out_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.0.linear_attn.out_proj.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.0.mlp.shared_expert.down_proj.lora_A.weight": [
+   16,
+   128
+  ],
+  "base_model.model.model.layers.0.mlp.shared_expert.down_proj.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.0.mlp.shared_expert.gate_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.0.mlp.shared_expert.gate_proj.lora_B.weight": [
+   128,
+   16
+  ],
+  "base_model.model.model.layers.0.mlp.shared_expert.up_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.0.mlp.shared_expert.up_proj.lora_B.weight": [
+   128,
+   16
+  ],
+  "base_model.model.model.layers.1.linear_attn.in_proj_qkv.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.1.linear_attn.in_proj_qkv.lora_B.weight": [
+   384,
+   16
+  ],
+  "base_model.model.model.layers.1.linear_attn.in_proj_z.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.1.linear_attn.in_proj_z.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.1.linear_attn.out_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.1.linear_attn.out_proj.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.1.mlp.shared_expert.down_proj.lora_A.weight": [
+   16,
+   128
+  ],
+  "base_model.model.model.layers.1.mlp.shared_expert.down_proj.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.1.mlp.shared_expert.gate_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.1.mlp.shared_expert.gate_proj.lora_B.weight": [
+   128,
+   16
+  ],
+  "base_model.model.model.layers.1.mlp.shared_expert.up_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.1.mlp.shared_expert.up_proj.lora_B.weight": [
+   128,
+   16
+  ],
+  "base_model.model.model.layers.2.linear_attn.in_proj_qkv.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.2.linear_attn.in_proj_qkv.lora_B.weight": [
+   384,
+   16
+  ],
+  "base_model.model.model.layers.2.linear_attn.in_proj_z.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.2.linear_attn.in_proj_z.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.2.linear_attn.out_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.2.linear_attn.out_proj.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.2.mlp.shared_expert.down_proj.lora_A.weight": [
+   16,
+   128
+  ],
+  "base_model.model.model.layers.2.mlp.shared_expert.down_proj.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.2.mlp.shared_expert.gate_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.2.mlp.shared_expert.gate_proj.lora_B.weight": [
+   128,
+   16
+  ],
+  "base_model.model.model.layers.2.mlp.shared_expert.up_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.2.mlp.shared_expert.up_proj.lora_B.weight": [
+   128,
+   16
+  ],
+  "base_model.model.model.layers.3.mlp.shared_expert.down_proj.lora_A.weight": [
+   16,
+   128
+  ],
+  "base_model.model.model.layers.3.mlp.shared_expert.down_proj.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.3.mlp.shared_expert.gate_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.3.mlp.shared_expert.gate_proj.lora_B.weight": [
+   128,
+   16
+  ],
+  "base_model.model.model.layers.3.mlp.shared_expert.up_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.3.mlp.shared_expert.up_proj.lora_B.weight": [
+   128,
+   16
+  ],
+  "base_model.model.model.layers.3.self_attn.k_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.3.self_attn.k_proj.lora_B.weight": [
+   128,
+   16
+  ],
+  "base_model.model.model.layers.3.self_attn.o_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.3.self_attn.o_proj.lora_B.weight": [
+   256,
+   16
+  ],
+  "base_model.model.model.layers.3.self_attn.q_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.3.self_attn.q_proj.lora_B.weight": [
+   512,
+   16
+  ],
+  "base_model.model.model.layers.3.self_attn.v_proj.lora_A.weight": [
+   16,
+   256
+  ],
+  "base_model.model.model.layers.3.self_attn.v_proj.lora_B.weight": [
+   128,
+   16
+  ]
+ },
+ "id": "f745a4a0d819",
+ "manifiesto": "5191c045bb0cbba3fb02560430d94acd9a7240e5cb099670cdf85b3afd098932",
+ "nombre": "",
+ "origen": "solo-pruebas"
+}

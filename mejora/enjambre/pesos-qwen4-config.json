@@ -1,0 +1,81 @@
+{
+ "repo": "Qwen/Qwen4-35B-A3B",
+ "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+ "ficheros": [
+  {
+   "nombre": "LICENSE",
+   "bytes": 11544,
+   "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
+  },
+  {
+   "nombre": "config.json",
+   "bytes": 3831,
+   "sha256": "14f1a7430d1af641c545ad54bff3c0541994dc5a8061cd58245ff6f484a0b1ba"
+  },
+  {
+   "nombre": "configuration.json",
+   "bytes": 29,
+   "sha256": "8fa209ef18ac53dea0c47cf8d6f4e92c907565a4971bee413c1772e314a251fa"
+  },
+  {
+   "nombre": "generation_config.json",
+   "bytes": 201,
+   "sha256": "fd7aeda4b1c5c23c80381ab32a06bde66a1da9a0266a3ae75eff7395c83a09fc"
+  },
+  {
+   "nombre": "model.safetensors.index.json",
+   "bytes": 150088,
+   "sha256": "0e83dee470bca51ebfd44394ac57cd7136e3ce497660af7c47c171348242e947"
+  },
+  {
+   "nombre": "preprocessor_config.json",
+   "bytes": 476,
+   "sha256": "87f21cf5bc2c54d3932ae6f9c1a7a7bae4fa08f622a78b92242ff291f1aaad3b"
+  },
+  {
+   "nombre": "processor_config.json",
+   "bytes": 132,
+   "sha256": "7d9a7834fe6f1b1510142f99002d51cef1654761976925642f08997b4dc276af"
+  },
+  {
+   "nombre": "tiktoken.model",
+   "bytes": 4827458,
+   "sha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315"
+  },
+  {
+   "nombre": "tokenizer-compat/chat_template.jinja",
+   "bytes": 11897,
+   "sha256": "33d8fe1cbc49b3320af4afe54b00b9cb14dbf26745e2284fa601bbf46eb958e0"
+  },
+  {
+   "nombre": "tokenizer-compat/merges.txt",
+   "bytes": 3600846,
+   "sha256": "c816d8f77053cf52c4e3f7eca130460b3f6cc72c1eac31bb0251db38a86a75dd"
+  },
+  {
+   "nombre": "tokenizer-compat/tokenizer.json",
+   "bytes": 13305274,
+   "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
+  },
+  {
+   "nombre": "tokenizer-compat/tokenizer_config.json",
+   "bytes": 8645,
+   "sha256": "316eca8075beddb07a7b31357de252d0a208b9e550d44ec723459e46c8dafda9"
+  },
+  {
+   "nombre": "tokenizer-compat/vocab.json",
+   "bytes": 6970804,
+   "sha256": "af00aa80af1c7596b813f6f4123ffc70791aeafcf903f66dc5506cf8d93b7b42"
+  },
+  {
+   "nombre": "tokenizer_config.json",
+   "bytes": 7334,
+   "sha256": "905ca410d792e6ac350c8b3047f49ea51ab5e9a2e83f054226a68cf458112d15"
+  },
+  {
+   "nombre": "video_preprocessor_config.json",
+   "bytes": 471,
+   "sha256": "c84e9c5e79d3d05b7cdd19362a03d9b41cc1cc1af4c41b7ddabe399c1628a85a"
+  }
+ ]
+}

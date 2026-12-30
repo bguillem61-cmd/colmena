@@ -18,6 +18,7 @@ import (
 
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
+	"colmena/interno/carreras"
 	"colmena/interno/libro"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
@@ -36,6 +37,9 @@ type Comprobador struct {
 	Puestos   []string // direcciones base; se baja todo del primero que conteste y se completa con los demás
 	HTTP      *http.Client
 	Aviso     func(string) // cómo va; puede ser nil
+	// Para la parte de enseñar: con qué se guardan, en esa carpeta, y se comprueban los registros de una carrera, y de dónde sale la nota de una semana.
+	Carreras func(carpeta string) (*carreras.Guarda, error)
+	Traer    vigencias.Traer
 }
 
 // Estados de lo comprobado en la cadena.
@@ -61,6 +65,7 @@ type Comprobacion struct {
 	Recibos   int
 	Repasos   int
 	Olvidados []string // finales válidos que no entraron en las cuentas publicadas
+	SinMirar  string   // por qué no se ha podido comprobar aquí lo que se pagó por enseñar; vacío si se ha comprobado o no lo hubo
 }
 
 func (c *Comprobador) di(f string, a ...any) {
@@ -373,7 +378,7 @@ func (c *Comprobador) historia(ctx context.Context, e uint32, res *Comprobacion)
 			if r == nil {
 				continue
 			}
-			if minimo = r.Minimo(); minimo {
+			if minimo = r.SinPuntos(); minimo { // no cobró nadie, o solo quien enseña: de ahí no sale quién repasa
 				break
 			}
 			h := r.Referencia()
@@ -571,7 +576,11 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 	if err != nil {
 		return nil, err
 	}
-	en := libro.Entrada{Epoca: e, Finales: b.lista(), UAnterior: antes, Presupuesto: pres, Abierta: abierta, Credito: credito, Cargado: cargado}
+	var ensenanza *libro.Ensenanza
+	if ensenanza, r.SinMirar, err = c.ensenado(ctx, e, c.publicado(ctx, e, r.EnCadena), r); err != nil {
+		return nil, err
+	}
+	en := libro.Entrada{Epoca: e, Finales: b.lista(), UAnterior: antes, Presupuesto: pres, Abierta: abierta, Credito: credito, Cargado: cargado, Ensenanza: ensenanza}
 	var k *libro.Cuentas
 	ref := hs[0]
 	for _, h := range hs {
@@ -608,10 +617,14 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 		r.Detalle = fmt.Sprintf("La época %d todavía no está publicada en la cadena: no hay con qué comparar. Se cierra a partir del %s (hora UTC).", e, cuando)
 		return r, nil
 	case CompSinInforme:
-		if r.Coincide = k.Nodos < c.Reglas.MinCuentas(); r.Coincide {
+		ensenan := 0
+		if k.Ensenado != nil {
+			ensenan = len(k.Ensenado.Cuentas)
+		}
+		if r.Coincide = max(k.Nodos, ensenan) < c.Reglas.MinCuentas(); r.Coincide {
 			r.Detalle = fmt.Sprintf("La época %d pasó sin cerrarse y no se perdió ningún pago: %s.", e, k.Motivo)
 		} else {
-			r.Detalle = fmt.Sprintf("La época %d pasó sin cerrarse y ya no se puede pagar, pero %d cuentas tenían trabajo comprobado.", e, k.Nodos)
+			r.Detalle = fmt.Sprintf("La época %d pasó sin cerrarse y ya no se puede pagar, pero %d cuentas tenían trabajo comprobado.", e, max(k.Nodos, ensenan))
 		}
 		return r, nil
 	}
@@ -655,6 +668,9 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 		}
 	}
 	switch {
+	case r.Coincide && r.SinMirar != "": // las líneas de enseñar son las que dicen sus cuentas: que lo demás encaje no las hace buenas
+		r.Coincide = false
+		r.Detalle = fmt.Sprintf("Lo que se pagó por contestar, resolver y repasar en la época %d es exactamente lo que sale de los trabajos firmados. Lo que se pagó por enseñar no se ha podido comprobar aquí: %s.", e, r.SinMirar)
 	case r.Coincide && r.Estado == CompPagada && r.Cuentas.Motivo != "":
 		r.Detalle = fmt.Sprintf("En la época %d no cobró nadie y así debía ser: %s.", e, r.Cuentas.Motivo)
 	case r.Coincide && r.Estado == CompPagada:

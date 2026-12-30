@@ -1,0 +1,227 @@
+"""Lo que enseñó cada cuenta en una semana, sacado de la cadena de apuntes de una carrera abierta (enjambre/cadena.py). Las reglas, en LEEME.md, «La semana».
+
+El otro calculador está en Go (interno/premios/registros.go) y se escribió aparte. Los dos parten de los mismos ficheros: mesa.json, apuntes.jsonl y respuestas/. Dicho
+cuál es el último apunte que entra, no queda nada que elegir: cada apunte lleva el sha256 del anterior y el de lo que escribió cada equipo.
+
+    python3 -m premios.semana CARPETA ÚLTIMO DESDE HASTA [malas.json]      desde mejora/; DESDE y HASTA, en milésimas. Escribe {cuenta: unidades}
+    python3 -m premios.semana receta mesa.json                             el sha256 que va en red.json, para decir qué carreras se pagan
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+from .reparto import NADIE, c2, contar, ejercicios, leer, unidades
+
+SHA, CUENTA = re.compile("[0-9a-f]{64}"), re.compile("0x[0-9a-f]{40}")
+APORTE = re.compile(r"[0-9]{6,9}-(0x[0-9a-f]{40})-([0-9]{18})\.sobre")
+# Lo que cambia de una carrera a otra sin que cambie cómo se enseña.
+APARTE = {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "carreras", "extras"}
+APARTE_AJUSTES, APARTE_RELEVO = {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos"}, {"primera", "desde"}
+
+
+class NoVale(ValueError):
+    """Unos registros que no se pueden usar para pagar."""
+
+
+def pide(bien, que: str) -> None:
+    if not bien:
+        raise NoVale(que)
+
+
+def huella(o) -> str:
+    return hashlib.sha256(json.dumps(o, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def es_sha(x) -> bool:
+    return type(x) is str and bool(SHA.fullmatch(x))
+
+
+def sin(d: dict, quitar: set) -> dict:
+    return {k: v for k, v in d.items() if k not in quitar}
+
+
+def ajustes(b: bytes) -> dict:
+    """Los de una carrera, con su `receta`. Su identificador es el sha256 de todos: con otros ajustes sería otra carrera."""
+    c = leer(b)
+    pide(type(c) is dict and c.get("id") == huella(sin(c, {"id"})), "el identificador de la carrera no sale de sus ajustes")
+    pide(type(c.get("ajustes")) is dict and type(c.get("relevo")) is dict, "no es una carrera de las abiertas")
+    a = c["ajustes"]
+    pide(all(type(a.get(k)) is int and 0 < a[k] < 2**31 for k in ("respuestas", "max_fichas")), "los ajustes no dicen el tamaño de un ejercicio")
+    pide(es_sha(c.get("manifiesto")) and es_sha(c.get("banco")) and (not c.get("parte_de") or es_sha(c["parte_de"])), "falta un sha256 en los ajustes")
+    igual = sin(c, APARTE) | {"ajustes": sin(a, APARTE_AJUSTES), "relevo": sin(c["relevo"], APARTE_RELEVO)}
+    return c | {"receta": huella(igual)}
+
+
+def eslabon(linea: bytes) -> dict:
+    """Un apunte con su firma comprobada y lo que hace falta de él."""
+    s = leer(linea)
+    pide(type(s) is dict and s.get("t") in ("enjambre/paso", "enjambre/relevo") and type(s.get("c")) is type(s.get("f")) is str, "un apunte no se entiende")
+    try:
+        i, quien, _ = c2.abrir(s, s["t"])
+        c = leer(c2.b64(s["c"]))
+        r = {"id": i, "quien": quien, "paso": s["t"] == "enjambre/paso", "ms": c["ms"], "anterior": c["anterior"], "fin": False, "aportes": [], "esperan": [], "repasos": [], "fuera": []}
+        pide(type(c["ms"]) is int and 0 <= c["ms"] < 2**63 and es_sha(c["anterior"]), "un apunte no se entiende")
+        if not r["paso"]:
+            return r
+        r["fin"] = c.get("fin") is True
+        for de, a in (("aportes", "aportes"), ("espera", "esperan")):
+            pide(type(c[de]) is list, "un apunte no se entiende")
+            for x in c[de]:
+                m = APORTE.fullmatch(x["nombre"])
+                pide(m and m[1] == x["cuenta"] and es_sha(x["id"]) and es_sha(x["resp"]), "lo que dice de un aporte no se entiende")
+                w = [x["peso"], x["factor"]] if de == "aportes" else [0, 0]
+                pide(all(type(y) in (int, float) and abs(y) <= sys.float_info.max for y in w), "un peso no se entiende")
+                r[a].append({"id": x["id"], "nombre": x["nombre"], "cuenta": m[1], "llega": int(m[2]), "resp": x["resp"], "pesa": min(w) > 0})
+        pide(type(c["repasos"]) is type(c["fuera"]) is list, "un apunte no se entiende")
+        for x in c["repasos"]:
+            pide(es_sha(x["de"]) and cuenta_buena(x["por"]), "un repaso no se entiende")
+            n = x.get("notas_iguales")
+            r["repasos"].append((x["de"], x["por"].lower(), x.get("bien") is True, type(n) in (int, float) and n == 1))
+        pide(all(map(cuenta_buena, c["fuera"])), "un expulsado no se entiende")
+        r["fuera"] = [x.lower() for x in c["fuera"]]
+        return r
+    except (KeyError, TypeError, AttributeError) as e:
+        raise NoVale(f"un apunte no se entiende: {type(e).__name__}") from None
+
+
+def cuenta_buena(x) -> bool:
+    return type(x) is str and bool(CUENTA.fullmatch(x.lower())) and x[:2] == "0x" and x.lower() != NADIE
+
+
+def cadena(carpeta, ultimo: str) -> tuple[dict, list[dict]]:
+    """(ajustes, apuntes hasta `ultimo`, comprobados uno a uno)."""
+    d = Path(carpeta)
+    conf, es = ajustes((d / "mesa.json").read_bytes()), []
+    antes = conf["id"]
+    if ultimo == antes:
+        return conf, es
+    for l in filter(bytes.strip, (d / "apuntes.jsonl").read_bytes().split(b"\n")):
+        e = eslabon(l)
+        pide(e["anterior"] == antes and (not es or es[-1]["ms"] <= e["ms"] and not es[-1]["fin"]), "la cadena está rota")
+        es.append(e)
+        antes = e["id"]
+        if antes == ultimo:
+            return conf, es
+    raise NoVale("en esa cadena no está el último apunte de las cuentas")
+
+
+def ensenado(carpeta, ultimo: str, desde: int, hasta: int, malas=(), no_cobra=lambda c: False) -> dict[str, int]:
+    """{cuenta: unidades} de los pasos con desde <= ms < hasta. `malas`: nombres de los aportes con una nota que no es la del corrector."""
+    conf, es = cadena(carpeta, ultimo)
+    semana = [e for e in es if desde <= e["ms"] < hasta]
+    fuera = {c for e in es for c in e["fuera"]} | {x["cuenta"] for e in semana for x in e["aportes"] + e["esperan"] if x["nombre"] in set(malas)}
+    votos: dict[str, list] = {}
+    for de, por, bien, iguales in (r for e in es for r in e["repasos"]):
+        votos.setdefault(de, []).append((por, bien, iguales))
+    aportes, ya, huecos, vistas = [], set(), set(), set()
+    for x in sorted((x for e in semana for x in e["aportes"] if x["pesa"]), key=lambda x: (x["llega"], x["nombre"])):
+        if x["resp"] in ya:
+            continue
+        ya.add(x["resp"])
+        dicen = [(bien, iguales) for por, bien, iguales in votos.get(x["id"], []) if por != x["cuenta"] and por not in fuera]
+        if x["cuenta"] in fuera or no_cobra(x["cuenta"]) or not all(b for b, _ in dicen):
+            continue
+        f = Path(carpeta) / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json")
+        pide(f.exists(), f"falta lo que escribió {x['nombre']}")
+        b = f.read_bytes()
+        pide(hashlib.sha256(b).hexdigest() == x["resp"], f"lo que escribió {x['nombre']} no es lo que dice la cadena")
+        try:
+            hechos = ejercicios(leer(b), x["cuenta"], conf["ajustes"]["respuestas"], conf["ajustes"]["max_fichas"])
+        except ValueError:
+            continue
+        aportes.append({"cuenta": x["cuenta"], "estado": "bueno" if any(i for _, i in dicen) else "sin repasar"} | contar(hechos, huecos, vistas))
+    return {c: n for c, n in sorted(unidades(aportes).items()) if n}
+
+
+# --- Desde la puerta de un puesto ---
+
+
+def bajar(base: str, conf_id: str, ultimo: str, desde: int, hasta: int, d: Path) -> tuple[dict, list[dict]]:
+    """Los registros de una carrera que hacen falta para una semana, tal como los enseña un puesto. Nada se cree: todo va atado por su sha256 al identificador y al último apunte."""
+    raiz = f"{base}/v1/carrera/{conf_id}"
+    (d / "respuestas").mkdir(parents=True, exist_ok=True)
+    for n in ("mesa.json", "manifiesto.json", "banco.jsonl", "apuntes.jsonl"):
+        (d / n).write_bytes(c2.bajar(f"{raiz}/{n}"))
+    # La cadena se deja justo hasta donde llegan las cuentas: lo de después no es de esta semana.
+    ls = [l for l in (d / "apuntes.jsonl").read_bytes().split(b"\n") if l.strip()]
+    conf, es = cadena(d, ultimo)
+    pide(conf["id"] == conf_id, "el puesto enseña otra carrera")
+    (d / "apuntes.jsonl").write_bytes(b"".join(l + b"\n" for l in ls[:len(es)]))
+    for n in ("manifiesto", "banco"):
+        pide(hashlib.sha256((d / f"{n}.{'json' if n == 'manifiesto' else 'jsonl'}").read_bytes()).hexdigest() == conf[n], f"el {n} no es el de la carrera")
+    for x in {x["nombre"]: x for e in es if desde <= e["ms"] < hasta for x in e["aportes"] + e["esperan"]}.values():
+        f = x["nombre"].removesuffix(".sobre") + ".json"
+        b = c2.bajar(f"{raiz}/respuestas/{f}")
+        pide(hashlib.sha256(b).hexdigest() == x["resp"], f"lo que escribió {x['nombre']} no es lo que dice la cadena")
+        (d / "respuestas" / f).write_bytes(b)
+    return conf, es
+
+
+def parten(manifiestos: list[dict]) -> set[str]:
+    """De dónde puede partir una carrera: de lo aprendido que llevan esos modelos, tal como salió de entrenar. El motor abre otro fichero con los mismos números, y la ficha dice los dos. «» es de cero."""
+    return {(p.get("aprendido") or p.get("sha256") or "").lower() for p in (m.get("parche") or {} for m in manifiestos)}
+
+
+def de_un_puesto(red: dict, cad, base: str, fichero, e: int, carrera: str, ultimo: str, nota: str | None, parches: set, sentado) -> dict:
+    """Lo que hay que pagar por enseñar en una época, para contable2: comprueba que esa carrera se podía pagar y vuelve a poner todas las notas.
+    `fichero`: da un fichero de la red por su sha256. `sentado`: qué puesto ocupaba una cuenta en un segundo, o None."""
+    import tempfile
+    from os import environ
+
+    from enjambre import registros
+    p, dia, ini = red["perfil"]["ensenar"], red["perfil"]["dia"], red["contratos"]["genesis"] + e * 7 * red["perfil"]["dia"]
+    desde, hasta, corte = 1000 * ini, 1000 * (ini + 7 * dia), 1000 * (ini + 17 * dia)
+    aprobada = nota_de(red, cad, fichero, e)
+    pide((aprobada or {}).get("sha256") == nota, "la nota de esa semana no es la que está aprobada en el Registro")
+    with tempfile.TemporaryDirectory(prefix="carrera-") as t:
+        d = Path(t)
+        conf, es = bajar(base, carrera, ultimo, desde, hasta, d)
+        pide(es and es[-1]["ms"] < corte, "el último apunte es de después del cierre de esa semana")
+        pide(not p.get("receta") or conf["receta"] == p["receta"], "esa carrera no sigue la receta de la red")
+        pide((conf.get("parte_de") or "") in parches, "esa carrera no parte de lo aprendido que se usaba esa semana")
+        if aprobada:
+            pide(aprobada["carrera"] == carrera and aprobada["apunte"] in {x["id"] for x in es}, "la nota es de otra carrera")
+        else:
+            pide(es[0]["paso"] and sentado(es[0]["quien"], es[0]["ms"] // 1000) is not None, "sin nota, solo se paga una carrera que abriera uno de los nueve puestos")
+        voc = ""
+        if p.get("vocabulario"):
+            (d / "tokenizer.json").write_bytes(fichero(p["vocabulario"]))
+            voc = d
+        local = red["perfil"]["nombre"] == "local"
+        if local:
+            sys.path.extend(x for x in environ.get("RED_PYTHONPATH", "").split(":") if x)
+        dice = registros.comprobar(d, carrera, desde, hasta, vocabulario=voc, corrector=local and environ.get("RED_CORRECTOR") or registros.CORRECTOR)
+        pide(dice["ultimo"] == ultimo, "la cadena no acaba donde dicen las cuentas")
+        empresa, admitidas = {x.lower() for x in red["cuentas_empresa"]}, {x.lower() for x in red.get("cuentas_admitidas") or ()}
+        u = ensenado(d, ultimo, desde, hasta, [x["nombre"] for x in dice["malas"]], lambda c: c in empresa or bool(admitidas) and c not in admitidas)
+    return {"carrera": carrera, "ultimo": ultimo, "nota": nota, "mejora": aprobada["mejora"] if aprobada else 0, "unidades": u, "malas": dice["malas"]}
+
+
+def nota_de(red: dict, cad, fichero, e: int) -> dict | None:
+    """La nota aprobada de una semana, o None. Una aprobada cuando ya se podían cerrar las cuentas no cuenta, ni un fichero que no sea la nota de esa semana."""
+    from .nota import leer as leer_nota
+    c, p = red["contratos"], red["perfil"]
+    a = c.get("registro") and cad.aprobado(f"rv1/nota/{e}")
+    if not a or a[1] >= c["genesis"] + (7 * (e + 1) + 30) * p["dia"]:
+        return None
+    n = leer_nota(fichero(a[0], a[2]))
+    return n | {"sha256": a[0]} if n and n["red"] == c["liquidador"].lower() and n["semana"] == e else None
+
+
+def main() -> None:
+    a = sys.argv[1:]
+    if len(a) == 2 and a[0] == "receta":
+        return print(ajustes(Path(a[1]).read_bytes())["receta"])
+    if len(a) not in (4, 5):
+        raise SystemExit(__doc__)
+    malas = [x["nombre"] for x in leer(Path(a[4]).read_bytes())["malas"]] if len(a) == 5 else ()
+    print(json.dumps(ensenado(a[0], a[1], int(a[2]), int(a[3]), malas)))
+
+
+if __name__ == "__main__":
+    main()

@@ -96,11 +96,11 @@ func TestTresPuestosCaidos(t *testing.T) {
 func (b *banco) propuestaFalsa(quien int, e, intento uint32, cambiar func(p *tipos.Propuesta)) tipos.Sobre {
 	b.t.Helper()
 	a := b.as[(quien+3)%9]
-	k, ids, g, err := a.calcularMias(context.Background(), e)
+	k, err := a.calcularMias(context.Background(), e)
 	if err != nil {
 		b.t.Fatal(err)
 	}
-	p := tipos.Propuesta{V: 1, Red: b.r.Red.Contratos.Liquidador, Epoca: e, Intento: intento, Finales: ids, Cargados: g, U: k.Unidades.String(), Uso: k.Uso.String(),
+	p := tipos.Propuesta{V: 1, Red: b.r.Red.Contratos.Liquidador, Epoca: e, Intento: intento, Finales: k.ids, Cargados: k.cargados, Ensenado: k.ensenado, U: k.Unidades.String(), Uso: k.Uso.String(),
 		Raiz: hex.EncodeToString(k.Raiz[:]), Datos: hex.EncodeToString(k.Datos[:])}
 	cambiar(&p)
 	return redfalsa.Cerrar(b.r.Puestos[quien], tipos.TPropuesta, p)

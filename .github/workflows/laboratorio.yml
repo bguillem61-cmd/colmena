@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-prueba-cerrada", "servidor"]') }}
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "servidor"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -94,7 +94,9 @@ jobs:
         if: matrix.que == 'recorrido-decisiones'
         env:
           ANVIL: anvil
-        run: python3 pruebas/decisiones.py --conservar --dir "$RUNNER_TEMP/recorrido"
+        run: |
+          python3 pruebas/decisiones.py --conservar --dir "$RUNNER_TEMP/recorrido"
+          python3 pruebas/version_sin_nosotros.py
       - name: Cambiar de modelo tres veces sin parar la red
         if: matrix.que == 'recorrido-cambio-modelo'
         env:
@@ -110,6 +112,11 @@ jobs:
         env:
           ANVIL: anvil
         run: python3 pruebas/contesta.py --dir "$RUNNER_TEMP/recorrido"
+      - name: Cualquiera contesta sin permiso, también cuando no queda nada de la empresa
+        if: matrix.que == 'recorrido-contestar-abierto'
+        env:
+          ANVIL: anvil
+        run: python3 pruebas/contestar_abierto.py --conservar --dir "$RUNNER_TEMP/recorrido"
       - name: La prueba cerrada entera, simulada, con el rescate por mayoría al final
         if: matrix.que == 'recorrido-prueba-cerrada'
         env:

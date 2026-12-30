@@ -62,8 +62,11 @@ type Config struct {
 	Vigencias *vigencias.Seguidor // con qué modelo y qué ejercicios se trabaja en cada turno; nil = siempre los de red.json
 
 	Contesta     bool             // equipo identificado: contesta preguntas de personas
+	Responde     Responde         // quién responde de él, para anunciarlo; vacío = lo que diga red.json
 	SoloContesta bool             // no hace tareas (servidores de la empresa). Con Cuenta se da de alta con 0 huecos: así se sabe a quién se paga lo que gastan por sus respuestas
 	ClaveX       *ecdh.PrivateKey // con la que se cifran las preguntas; si es nil se crea y se guarda
+
+	OtrasPuertas []string // apuntadas por la persona, además de las de red.json y las de puertas.json de Datos
 
 	Azar     azar.Fuente  // nil = el que diga red.json
 	HTTP     *http.Client // nil = uno que nunca visita direcciones internas
@@ -142,6 +145,7 @@ type Nodo struct {
 	taller  *taller
 	disco   *disco
 	resp    *respuestas
+	anuncia *anunciante // nil = no hay quien responda de este equipo: no se anuncia
 
 	hay chan struct{} // hay trabajo nuevo
 
@@ -182,7 +186,7 @@ func Nuevo(c Config) (*Nodo, error) {
 		return nil, errors.New("falta el motor de IA")
 	case c.Datos == "":
 		return nil, errors.New("falta la carpeta de datos")
-	case len(c.Red.Puertas) == 0:
+	case len(c.Red.Puertas)+len(c.OtrasPuertas)+len(c.Red.RPC) == 0: // con la cadena se encuentran otras
 		return nil, errors.New("red.json no trae ninguna puerta")
 	case !enlace.EsDir(strings.ToLower(c.Red.Contratos.Liquidador)):
 		return nil, errors.New("red.json no dice cuál es el contrato Liquidador")
@@ -234,6 +238,11 @@ func Nuevo(c Config) (*Nodo, error) {
 	n.puertas = nuevasPuertas(n)
 	n.taller = nuevoTaller()
 	n.resp = nuevasRespuestas(n)
+	if n.c.Contesta {
+		if n.anuncia, err = nuevoAnunciante(n); err != nil {
+			return nil, err
+		}
+	}
 	n.estado = Estado{Motivo: MPreparando, Detalle: "Me preparo para ayudar.", Nodo: n.yo, Cuenta: n.c.Cuenta, Hoy: n.disco.cuentaDelDia(n.dia())}
 	return n, nil
 }

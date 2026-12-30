@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 
 from . import turnos
-from .hechos import leer
+from .hechos import juntar, leer
 from .turnos import correr
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -39,6 +39,7 @@ def puerto_libre() -> int:
 
 
 def notas(d: Path) -> dict[str, dict]:
+    juntar(d / "examen-apartados")
     f, = d.glob("examen-apartados/respuestas.jsonl")
     return {x["q"]: x for x in leer(f)}
 
@@ -98,7 +99,8 @@ def main() -> None:
         filas[f"{v:g}"] = x
         try:  # si algo falla, lo demás se hace igual: el rato de tarjeta ya está gastado
             turnos.crear(e, a.base, a.manifiesto, a.bolsa, [*shlex.split(a.ajustes), "--" + nombre.replace("_", "-"), f"{v:g}"])
-            turnos.carrera(e, a.base, puerto_libre(), a.salida, "a1", shlex.split(a.equipo))
+            if not turnos.acabada(e):  # si la máquina se ha apagado y ha vuelto, lo hecho no se repite
+                turnos.carrera(e, a.base, puerto_libre(), a.salida, "a1", shlex.split(a.equipo))
             turnos.cerrar(e, a.base, a.llama)
             d = leer(e / "diario.jsonl")
             tercio = max(1, len(d) // 3)

@@ -88,6 +88,12 @@ export class NoContesta extends Error {
 const MAX_FICHAS = 1024;
 const MARGEN_FICHAS = 4;
 
+/** Números que se prueban con un mismo equipo si alguien ocupa el de la pregunta: uno más que las puertas de otra gente en las que espera. */
+const MAX_NUMEROS = 6;
+/** Puertas que han visto pasar un número que luego ha salido mal, y cuándo. Durante una hora van las últimas; se siguen usando. */
+export const sospechosas = new Map<string, number>();
+const SOSPECHA = 3600_000;
+
 /** El cifrado no esconde el largo: con espacios al final solo se ve de cuántos bloques es la pregunta. */
 const RELLENO = 512;
 
@@ -107,6 +113,7 @@ interface Curso {
   enCola: number; // última noticia creíble de que sigue en la cola
   colas: Map<string, number>; // tiempo ya dado a cada puerta que dice que hay cola: la que engaña no gasta el de las demás
   tope: number; // la hora a la que se deja de esperar, pase lo que pase
+  primera: string; // la primera puerta que ha visto su número
   fin: { fin: string; modelo: string; fichas: number } | null;
 }
 
@@ -119,6 +126,7 @@ type Salida =
   | "llena" // pide esperar
   | "misma_puerta" // hay que volver a pedir desde otro número
   | "sin_equipo" // la puerta dice que el equipo no está
+  | "ocupada" // tiene ese número con otra cosa dentro
   | "rota"; // ha dado algo que no se puede descifrar
 
 type Entrega = { s: Salida | "dentro"; espera: number };
@@ -162,6 +170,7 @@ async function preparar(p: Peticion, equipo: Contestador, tope: number, avisos: 
     enCola: 0,
     colas: new Map(),
     tope,
+    primera: "",
     fin: null,
   };
 }
@@ -172,6 +181,7 @@ async function preparar(p: Peticion, equipo: Contestador, tope: number, avisos: 
  */
 async function entregar(puerta: string, c: Curso, avisos: Avisos, para: AbortSignal): Promise<Entrega> {
   const l = limite(tiempos.enviar, para);
+  c.primera ||= puerta;
   try {
     const r = await fetch(`${puerta}/v1/preguntas`, {
       method: "POST",
@@ -181,9 +191,9 @@ async function entregar(puerta: string, c: Curso, avisos: Avisos, para: AbortSig
       cache: "no-store",
       signal: l.signal,
     });
-    if (r.ok || r.status === 409) { // 409: ya la tenía
+    if (r.ok) {
       r.body?.cancel().catch(() => {});
-      c.pagada ||= r.ok && c.gratis !== null;
+      c.pagada ||= c.gratis !== null;
       return { s: "dentro", espera: 0 };
     }
     const f = await comoFallo(r);
@@ -193,7 +203,7 @@ async function entregar(puerta: string, c: Curso, avisos: Avisos, para: AbortSig
       avisos.sinPagar?.(f.codigo);
       return await entregar(puerta, c, avisos, para);
     }
-    const s = r.status === 429 || f.codigo === "llena" ? "llena" : codigosSinEquipo.has(f.codigo) ? "sin_equipo" : "caida";
+    const s = r.status === 409 ? "ocupada" : r.status === 429 || f.codigo === "llena" ? "llena" : codigosSinEquipo.has(f.codigo) ? "sin_equipo" : "caida";
     return { s, espera: Math.min(Math.max(f.segundos ?? 5, 1), 60) * 1000 };
   } catch (e) {
     if (para.aborted) throw e;
@@ -216,7 +226,7 @@ async function escuchar(puerta: string, c: Curso, varias: boolean, avisos: Aviso
   let sal = deCero ? "" : c.sal;
   const desde = flujo?.siguiente ?? 0;
   try {
-    const r = await fetch(`${puerta}/v1/preguntas/${c.id}/flujo?desde=${desde}`, {
+    const r = await fetch(`${puerta}/v1/preguntas/${c.id}/flujo?nodo=${c.equipo.nodo.toLowerCase()}&desde=${desde}`, {
       headers: { Accept: "text/event-stream" },
       credentials: "omit",
       cache: "no-store",
@@ -332,19 +342,31 @@ export async function preguntar(
   for (const [k, equipo] of equipos.entries()) {
     if (Date.now() > tope) break;
     if (k > 0) avisos.estado({ tipo: "otro_equipo" });
-    const c = await preparar(p, equipo, tope, avisos, pagador);
-    try {
-      const r = await intentar(c);
-      if (r) return r;
-    } finally {
-      liquidar(c, avisos, pagador); // también si se corta o se para: se paga lo leído
+    // Si alguien ocupa el número de la pregunta con otra cosa, se cierra con otro. La primera puerta que vio el que ha salido mal es la única que
+    // ha podido estropearlo para las demás: la próxima vez va la última.
+    for (let numeros = 1; ; numeros++) {
+      const c = await preparar(p, equipo, tope, avisos, pagador);
+      try {
+        const r = await intentar(c, numeros < MAX_NUMEROS);
+        if (r === "otro_numero") {
+          sospechosas.delete(c.primera); // y se apunta otra vez al final
+          sospechosas.set(c.primera, Date.now());
+          continue;
+        }
+        if (r) return r;
+        break;
+      } finally {
+        liquidar(c, avisos, pagador); // también si se corta o se para: se paga lo leído
+      }
     }
   }
   throw new NoContesta(huboPuerta ? "sin_equipos" : "sin_conexion");
 
-  /** Una pregunta a un equipo, por todas las puertas. null = ese equipo no contesta. */
-  async function intentar(c: Curso): Promise<Resultado | null> {
-    const orden = await ordenar(c.id, puertas);
+  /** Una pregunta a un equipo, por todas las puertas. null = ese equipo no contesta. otro: si hace falta, se puede cambiar de número. */
+  async function intentar(c: Curso, otro: boolean): Promise<Resultado | "otro_numero" | null> {
+    const atras = [...sospechosas].filter(([, ms]) => Date.now() - ms < SOSPECHA).map(([u]) => u);
+    const orden = (await ordenar(c.id, puertas)).sort((a, b) => atras.indexOf(a) - atras.indexOf(b)); // -1 si no está
+    const cambia = () => otro && !c.texto && !c.flujo; // no se ha leído nada
     const n = orden.length;
     const ult = new Map<string, { s: Salida; espera: number }>(); // lo último de cada puerta desde el último avance
     let avance = Date.now();
@@ -362,7 +384,9 @@ export async function preguntar(
       const antes = `${c.sal} ${c.flujo?.siguiente ?? 0}`;
       const e: Entrega = enFila ? { s: "dentro", espera: 0 } : await entregar(puerta, c, avisos, para);
       if (e.s === "dentro" && !c.flujo && !enFila) avisos.estado({ tipo: "buscando" });
-      let s: Salida = e.s === "dentro" ? await escuchar(puerta, c, n > 1, avisos, para) : e.s;
+      if (e.s === "ocupada" && cambia()) return "otro_numero";
+      // Ocupada y con parte ya leída: si el equipo le ha dado la respuesta, se lee igual.
+      let s: Salida = e.s === "dentro" || e.s === "ocupada" ? await escuchar(puerta, c, n > 1, avisos, para) : e.s;
       huboPuerta ||= s !== "caida";
       if (s === "terminada") return { ...c.fin!, id: c.id, equipo: c.equipo };
       const nuevo = `${c.sal} ${c.flujo?.siguiente ?? 0}` !== antes;
@@ -401,7 +425,10 @@ export async function preguntar(
       // puertas que quedan, sobre todo si alguna acaba de arrancar.
       const vuelve = (c.flujo?.siguiente ?? 0) > 0 && parado < tiempos.reencuentro;
       if (todas("sin_equipo") && !vuelve) break;
-      if (todas("rota")) throw new NoContesta("respuesta_rota", c.texto);
+      if (todas("rota")) {
+        if (cambia()) return "otro_numero"; // al equipo ha podido llegarle antes otra pregunta con este
+        throw new NoContesta("respuesta_rota", c.texto);
+      }
       if (pasos >= 2 * n && cuantas("caida") === n && !vuelve) break;
       if (cuantas("llena") > 0 && cuantas("llena", "caida", "sin_equipo") === n) { // se espera lo que pidan, con un límite
         const espera = Math.min(...[...ult.values()].filter((v) => v.s === "llena").map((v) => v.espera));

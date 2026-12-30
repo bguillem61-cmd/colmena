@@ -144,7 +144,10 @@ jobs:
         run: |
           v=${PEDIDA#v}
           echo "version=${v:-0.0.0-${GITHUB_SHA::8}}" >>"$GITHUB_OUTPUT"
-      - run: herramientas/construir.sh --version "$VERSION" --salida "$PWD/dist"
+      - name: Construir
+        run: |
+          git add web/dist # si la página de ahí arriba trae ficheros nuevos, son del programa: solo se construye y se publica lo que git conoce
+          herramientas/construir.sh --version "$VERSION" --salida "$PWD/dist"
         env:
           VERSION: ${{ steps.v.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

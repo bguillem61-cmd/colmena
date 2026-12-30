@@ -257,6 +257,16 @@ func TestPuertaQueMiente(t *testing.T) {
 	if u := de(esconde, inventa, buena).URL(6); u != "http://127.0.0.1:1/a7" {
 		t.Fatalf("con una sola puerta honrada basta: %q", u)
 	}
+	// Y sabe cuáles contestan ahora y cuáles ya no.
+	s1 := de("http://127.0.0.1:9", buena)
+	if l := s1.Contestan(); len(l) != 1 || l[0] != buena {
+		t.Fatal(l)
+	}
+	m.ahora = m.ahora.Add(time.Hour)
+	if l := s1.Contestan(); len(l) != 0 {
+		t.Fatal("hace una hora que no contesta:", l)
+	}
+	m.ahora = m.ahora.Add(-time.Hour)
 	// Y el titular lo reparte él mismo: no hace falta que nadie se lo pida.
 	s := m.seguidor(func(c *Config) { c.Red.Puertas = []string{buena} })
 	s.Refrescar(context.Background())

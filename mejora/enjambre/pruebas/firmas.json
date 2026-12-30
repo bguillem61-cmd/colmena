@@ -1,0 +1,56 @@
+[
+ {
+  "clave": "d85f0665387efb87ef021ed62c9842e9b1471013fec03dd1ecaf608db1764612",
+  "cuenta": "0x63117b6fab7b0b71c6267b41aae5f151ac70b2d4",
+  "sobre": {
+   "t": "enjambre/paso",
+   "c": "eyJ2IjoxfQ",
+   "f": "0xe63bc9d87c8cd06a70f895cfa52a0b625e9bdece33dfa90633953c383c6baf876ed777d0bae968d145175fc34dfe97b8944d2e40d06e35913e0048f0412aa78b1b"
+  }
+ },
+ {
+  "clave": "807c5fff000afc135371c82b31ddd235cebf90f0fa415ec128e83000ed19af22",
+  "cuenta": "0xad9bc465cff6f5e9014319f6451306dd072108bc",
+  "sobre": {
+   "t": "enjambre/voto",
+   "c": "eyJ2IjoxfQ",
+   "f": "0xe614fabcba19c83bf735bab8aac9563efb43cb8c25178ab63e11e6561336c03e0e520dd0aad1d7e66e79a71a8d819aa53e6f45f9a93baf615b182b5dc5d137fa1c"
+  }
+ },
+ {
+  "clave": "5500f490b162035cfad9eb0fc0353041bf6a18399a3f7f490ba3d836d824bed6",
+  "cuenta": "0x8b3596677607ae741a041e96b3682d4889515c42",
+  "sobre": {
+   "t": "enjambre/paso",
+   "c": "eyJjYXJyZXJhIjoiMDEyMzQ1Njc4OWFiIiwibWFuZGF0byI6MiwibWVzYSI6IsOxIOKAlCDCq3BydWViYcK7IiwibXMiOjE3OTg2NTAwMDAwMDB9",
+   "f": "0x5083a68c758c672e8b0d7799d8413d65ce95d46a0677fd901074e78b8924d353250365ef68fef4d364507903d9bc6dc9fa75498f521ba161fef6d08f054aaba21c"
+  }
+ },
+ {
+  "clave": "e2e13835cb7a6ba1495ccac73a0ad9b8a061e3da907285c48272358179117c6c",
+  "cuenta": "0xe49235c5ffc992a35b7566a3c2d7bbb628936105",
+  "sobre": {
+   "t": "enjambre/voto",
+   "c": "eyJjYXJyZXJhIjoiMDEyMzQ1Njc4OWFiIiwibWFuZGF0byI6MiwibWVzYSI6IsOxIOKAlCDCq3BydWViYcK7IiwibXMiOjE3OTg2NTAwMDAwMDB9",
+   "f": "0xf9ccf5d0ca7111060c5ac7a7567fe7e06cb9e218f010c99ee7154394e5cb812618abcb4b62aacb5ae495a620debc4e172e3f1eb143db33d643b0f17f6102e5291b"
+  }
+ },
+ {
+  "clave": "bf4e53d10f0bc25a76576ee3b93c285b9ca0744f8c356eac199ffa91fa16cfff",
+  "cuenta": "0xee88cd3ebab608e39c2787b706059f2101356cfe",
+  "sobre": {
+   "t": "enjambre/paso",
+   "c": "eyJ2IjoxLCJqcyI6WzAsMSwyLDNdLCJsciI6Mi41ZS0wNX0",
+   "f": "0x2d3e8efd273d2f94909088ef0de847fe10f93323ce895fb7086df72de5dd609f0d32dddc0e66505960f48f8c60dfd296cd83164b4794bd4944c7af19f7f9669e1b"
+  }
+ },
+ {
+  "clave": "fe5b5ae2573d3c4a17a9ee395f58620e33c54f0ad37f9b21f709e4c6a17cc2e7",
+  "cuenta": "0x81904fd21a38610cc96730d9b78a74c0701d46b3",
+  "sobre": {
+   "t": "enjambre/voto",
+   "c": "eyJ2IjoxLCJqcyI6WzAsMSwyLDNdLCJsciI6Mi41ZS0wNX0",
+   "f": "0x9fd1a8f9608aa2ea30b8c86e8252e883f6e0923066a80fb709a3e92e5b7a6f7a79a6ed57d2276eff7d79ef96a05b2b7bf56ce44cc94aad6e6aaeeccc1d568f671b"
+  }
+ }
+]

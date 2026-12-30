@@ -1,0 +1,77 @@
+{
+ "azar": "c8b461fbfd8c75db552716ad239862db3098338edc2ab0935f1fa094cc513cf1",
+ "campana_sha256": "a7fc3e1f3201d632a1f143b7702c0ae54d3158b5f21d79376b72cdc52e29ecb4",
+ "clases": [
+  [
+   "contar.palabras_con",
+   1
+  ],
+  [
+   "ecuacion.sistema",
+   1
+  ],
+  [
+   "ecuacion.sistema",
+   2
+  ],
+  [
+   "ecuacion.sistema",
+   3
+  ],
+  [
+   "entero.cambiar_base",
+   1
+  ],
+  [
+   "entero.mcm",
+   1
+  ],
+  [
+   "entero.mcm",
+   2
+  ],
+  [
+   "filtro.misma_cifra",
+   1
+  ],
+  [
+   "filtro.primos",
+   1
+  ],
+  [
+   "interior.producto_pares",
+   1
+  ],
+  [
+   "lista.dos_que_suman",
+   2
+  ]
+ ],
+ "codigo": "17a6f2fbb0245f971e6554deda0bb59317f94cff978beb0756cda349656c6a05",
+ "cuantos": 20000,
+ "ejercicios": 19934,
+ "firma": "ab6065d0f3dd753c6049958f9f2f10b47762ad918afc12e96c04710d10814dfc7e47eca24f8721e0c20b420bcfa4fa7b",
+ "por_clase": {
+  "contar.palabras_con/1": 1819,
+  "ecuacion.sistema/1": 1819,
+  "ecuacion.sistema/2": 1818,
+  "ecuacion.sistema/3": 1818,
+  "entero.cambiar_base/1": 1818,
+  "entero.mcm/1": 1818,
+  "entero.mcm/2": 1752,
+  "filtro.misma_cifra/1": 1818,
+  "filtro.primos/1": 1818,
+  "interior.producto_pares/1": 1818,
+  "lista.dos_que_suman/2": 1818
+ },
+ "rechazados": {
+  "apartado para examen": 7142,
+  "repetido": 1634,
+  "repetido entre niveles": 66,
+  "se parece a una prueba pública": 90
+ },
+ "ronda": 35274538,
+ "sha256": "a1bc7711277f07208bfa5d38ea870dd1b41d4b0beeeb4a0f4b671cd6b46165d8",
+ "tipos_sha256": "3361c4942646dc395f7653dbbe177cd6e82e34e72b4335a14e95e09565a6e411",
+ "v": 1
+}

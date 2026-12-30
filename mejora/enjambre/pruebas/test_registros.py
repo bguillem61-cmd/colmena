@@ -1,0 +1,123 @@
+"""Comprobar una carrera abierta con solo sus registros: lo que se lee de un vocabulario, el orden de los ejercicios, y que se ve lo que alguien haya tocado."""
+
+import json
+import random
+import shutil
+import struct
+import subprocess
+import sys
+
+import pytest
+
+import relevistas as rv
+from conftest import AQUI, MEJORA
+from enjambre import cuentas as cu
+from enjambre import registros as rg
+from entrenar import formatos as fo
+from relevistas import hasta
+from test_relevo import sitio  # noqa: F401
+
+
+def test_el_vocabulario_se_lee_igual_que_con_la_biblioteca(tmp_path):
+    tk = pytest.importorskip("tokenizers")
+    from tokenizers import decoders, models, pre_tokenizers
+    letras = sorted(pre_tokenizers.ByteLevel.alphabet())
+    assert {c: b for c, b in rg._bytes_de_letra().items()}.keys() == set(letras)
+    fichas = letras + [a + b for a in letras[:40] for b in letras[100:140]]
+    t = tk.Tokenizer(models.BPE(vocab={x: i for i, x in enumerate(fichas)}, merges=[]))
+    t.decoder = decoders.ByteLevel()
+    t.add_special_tokens(["<|fin|>", "<|ñandú 你|>"])
+    t.save(str(tmp_path / "tokenizer.json"))
+    v, azar = rg.Vocabulario(tmp_path), random.Random(1)
+    for n in range(300):
+        ids = [azar.randrange(len(fichas) + 2) for _ in range(n % 30)]
+        assert v.texto(ids) == t.decode(ids, skip_special_tokens=False), ids
+    # Y lo mismo desde el propio modelo.
+    s = lambda x: struct.pack("<Q", len(x.encode())) + x.encode()
+    kv = [s("general.architecture") + struct.pack("<I", 8) + s("x"), s("un.numero") + struct.pack("<If", 6, 1.5), s("unos.numeros") + struct.pack("<IIQ3i", 9, 5, 3, 1, 2, 3), s("tokenizer.ggml.model") + struct.pack("<I", 8) + s("gpt2"),
+          s("tokenizer.ggml.tokens") + struct.pack("<IIQ", 9, 8, len(fichas)) + b"".join(map(s, fichas))]
+    (tmp_path / "m.gguf").write_bytes(struct.pack("<4sIQQ", b"GGUF", 3, 0, len(kv)) + b"".join(kv) + b"\0" * 100)
+    assert rg.Vocabulario(tmp_path / "m.gguf").b == {i: b for i, b in v.b.items() if i < len(fichas)}
+    (tmp_path / "m.gguf").write_bytes(b"GGUF" + b"\1" * 40)
+    with pytest.raises(SystemExit):
+        rg.Vocabulario(tmp_path / "m.gguf")
+
+
+def test_el_mismo_orden_de_ejercicios_que_al_entrenar():
+    grpo = pytest.importorskip("entrenar.grpo")
+    ids, azar = [f"e{i}" for i in range(7)], bytes(range(32))
+    assert [x for v in range(4) for x in rg.orden(sorted(ids), azar, v)] == grpo.orden_ejercicios(ids, azar, 28)
+
+
+def test_cada_ejercicio_con_su_corrector():
+    """Sin decirle cuál, vuelve a poner las notas con el que pide cada ejercicio. Los de Reasoning Gym no los conoce el nuestro: si se usara ese, ninguna carrera de verdad cuadraría."""
+    pytest.importorskip("reasoning_gym")
+    from banco import gimnasio
+    from comun import correctores
+    e = next(json.loads(l) for l in open(MEJORA / "datos/grande/practica.jsonl", encoding="utf-8"))
+    assert e["corrector"].startswith("gimnasio/")
+    bien, mal = f"Pienso.\n{gimnasio.canonica(e)}", "<answer>no lo sé</answer>"
+    assert [bool(rg.corregir(e, t).robusta) for t in (bien, mal)] == [True, False] and rg.corregir(e, bien) == gimnasio.corregir(e, bien)
+    n = {"corrector": "numero/1", "parametros": {"respuesta": "12"}}
+    try:
+        quiero = correctores.corregir(n, "12")
+    except Exception as x:  # noqa: BLE001  (da igual qué pida ese corrector: tiene que ser él)
+        with pytest.raises(type(x)):
+            rg.corregir(n, "12")
+    else:
+        assert rg.corregir(n, "12") == quiero
+    with pytest.raises(ValueError, match="desconocido"):
+        rg.corregir({"corrector": "otro/1"}, "x")
+
+
+def test_se_comprueba_sin_gradientes(sitio, tmp_path):  # noqa: F811
+    a = sitio.crear(pasos_max=8, repasar=0.3)
+    es = [*sitio.equipos(a, 2), *sitio.equipos(a, 1, notas_falsas=True)]
+    for e in es:
+        e.join(60)
+    hasta(lambda: a.mesa.fin, "el final")
+    malo, puesto = es[2].cuenta.dir, tmp_path / "puesto"
+    puesto.mkdir()
+    for n in ("mesa.json", "manifiesto.json", "banco.jsonl", "apuntes.jsonl"):  # lo que guarda un puesto
+        shutil.copy(a.mesa.dir / n, puesto)
+    shutil.copytree(a.mesa.dir / "respuestas", puesto / "respuestas")
+    rv.vocabulario(tmp_path / "v.json")
+    mira = lambda d, **k: rg.comprobar(d, vocabulario=tmp_path / "v.json", corrector="relevistas:corregir", **k)
+    r, cad = mira(puesto, carrera=a.mesa.conf["id"]), a.mesa.cad
+    suyos = {x["nombre"] for e in cad.es for x in e.c["aportes"] + e.c["espera"] if x["cuenta"] == malo}
+    assert suyos and {x["nombre"] for x in r["malas"]} == suyos and {x["cuenta"] for x in r["malas"]} == {malo}
+    assert (r["carrera"], r["apuntes"], r["ultimo"], r["fin"]) == (a.mesa.conf["id"], 8, cad.ultimo, True) and r["aportes"] == len(cad.ids) and r["notas"]
+    assert mira(a.mesa.dir) == r, "con la carpeta entera, lo mismo"
+    # La orden, tal como la usa el programa de cada semana.
+    orden = [sys.executable, "-m", "enjambre.cadena", "comprobar", str(puesto), "--vocabulario", str(tmp_path / "v.json"), "--corrector", "relevistas:corregir"]
+    corre = lambda *mas: subprocess.run([*orden, *mas], cwd=MEJORA, env=rv.amb(AQUI), capture_output=True, text=True, timeout=60)
+    p = corre()
+    assert p.returncode == 0 and json.loads(p.stdout) == r, p.stderr
+    # De unas horas nada más: las respuestas de fuera de ellas no hacen falta; la cadena, sí.
+    corte = cad.es[4].c["ms"]
+    dentro = {x["nombre"] for e in cad.es[4:] for x in e.c["aportes"] + e.c["espera"]}
+    for f in (puesto / "respuestas").glob("*.json"):
+        if f.name.replace(".json", ".sobre") not in dentro:
+            f.unlink()
+    p = corre("--desde", str(corte))
+    assert p.returncode == 0 and {x["nombre"] for x in json.loads(p.stdout)["malas"]} == suyos & dentro and mira(puesto, hasta=cad.es[0].c["ms"])["notas"] == 0
+    assert corre().returncode == 1 and "falta" in corre().stderr
+    # Y se ve lo que alguien toque.
+    f = next(f for f in (puesto / "respuestas").glob("*.json"))
+    antes = f.read_bytes()
+    f.write_bytes(antes.replace(b'"n":[1,0]', b'"n":[1,1]').replace(b'"n":[0,1]', b'"n":[1,1]'))
+    with pytest.raises(cu.Falsa, match="no es lo que se entregó"):
+        mira(puesto, desde=corte)
+    f.write_bytes(antes)
+    ls = (puesto / "apuntes.jsonl").read_text().splitlines()
+    for otras, pega in ((ls[:3] + ls[4:], "no sigue a lo último"), (ls[:-1] + [ls[-1].replace('"f":"0x', '"f":"0y')], "firma")):
+        (puesto / "apuntes.jsonl").write_text("".join(l + "\n" for l in otras))
+        with pytest.raises(cu.Falsa, match=pega):
+            mira(puesto, desde=corte)
+    (puesto / "apuntes.jsonl").write_text("".join(l + "\n" for l in ls) + ls[0][:50])  # copiada mientras crecía
+    mira(puesto, desde=corte)
+    (puesto / "historia.jsonl").write_text(fo.linea({"lr": 1.0, "aportes": []}) + "\n")
+    with pytest.raises(cu.Falsa, match="historia"):
+        mira(puesto, desde=corte)
+    with pytest.raises(cu.Falsa, match="otra carrera"):
+        mira(puesto, carrera="0" * 64)

@@ -35,7 +35,7 @@ type Pagador struct {
 	liq     string
 	clave   *ecdsa.PrivateKey
 	cuenta  string
-	puertas []string
+	puertas func() []string  // las que se conocen ahora, por el orden en que conviene probarlas
 	sil     *sillas.Seguidor // quién ocupa cada puesto: con él se comprueban los acuses de los vales
 	http    *http.Client
 	Ahora   func() time.Time // reloj de este ordenador
@@ -47,19 +47,23 @@ type Pagador struct {
 	envios  sync.WaitGroup
 }
 
+// NuevoPagador parte solo de las puertas de red.json. ConPuertas le da otras.
 func NuevoPagador(red perfil.Red, clave *ecdsa.PrivateKey) (*Pagador, error) {
 	if clave == nil {
 		return nil, errors.New("falta la clave de la cuenta que paga")
 	}
 	p := &Pagador{red: red, liq: strings.ToLower(red.Contratos.Liquidador), clave: clave, cuenta: sobre.Dir(crypto.PubkeyToAddress(clave.PublicKey)),
 		http: enlace.NuevoHTTP(red.Perfil.Nombre == "local"), Ahora: time.Now}
+	var l []string
 	for _, u := range red.Puertas {
-		if u = strings.TrimRight(strings.TrimSpace(u), "/"); u != "" && !slices.Contains(p.puertas, u) {
-			p.puertas = append(p.puertas, u)
+		if u = strings.TrimRight(strings.TrimSpace(u), "/"); u != "" && !slices.Contains(l, u) {
+			l = append(l, u)
 		}
 	}
-	if len(p.puertas) == 0 {
-		return nil, errors.New("red.json no trae ninguna puerta")
+	p.puertas = func() []string {
+		r := slices.Clone(l)
+		rand.Shuffle(len(r), func(i, j int) { r[i], r[j] = r[j], r[i] })
+		return r
 	}
 	var err error
 	if p.sil, err = sillas.Nuevo(sillas.Config{Red: red, Cadena: sillas.AbrirPerezosa(red), SoloHistoria: true}); err != nil {
@@ -67,6 +71,9 @@ func NuevoPagador(red perfil.Red, clave *ecdsa.PrivateKey) (*Pagador, error) {
 	}
 	return p, nil
 }
+
+// ConPuertas dice de dónde salen las puertas: contestadores.Guia.Puertas sigue sabiendo alguna aunque falten las de red.json.
+func (p *Pagador) ConPuertas(f func() []string) *Pagador { p.puertas = f; return p }
 
 // ConHTTP cambia el cliente HTTP.
 func (p *Pagador) ConHTTP(h *http.Client) *Pagador { p.http = h; return p }
@@ -86,7 +93,8 @@ func (p *Pagador) hora(ctx context.Context) time.Time {
 		var mu sync.Mutex
 		var g sync.WaitGroup
 		var l []time.Duration
-		for _, u := range p.alAzar()[:min(3, len(p.puertas))] {
+		us := p.unas()
+		for _, u := range us[:min(3, len(us))] {
 			g.Go(func() {
 				if s, err := enlace.Hola(ctx, p.http, u, p.liq, p.Ahora); err == nil {
 					mu.Lock()
@@ -112,10 +120,10 @@ func (p *Pagador) hora(ctx context.Context) time.Time {
 	return p.Ahora().Add(p.desfase)
 }
 
-func (p *Pagador) alAzar() []string {
-	l := slices.Clone(p.puertas)
-	rand.Shuffle(len(l), func(i, j int) { l[i], l[j] = l[j], l[i] })
-	return l
+// unas pocas puertas: con cientos conocidas, insistir por todas no llegaría a tiempo de nada.
+func (p *Pagador) unas() []string {
+	l := p.puertas()
+	return l[:min(len(l), 12)]
 }
 
 // Firmar acepta pagar una pregunta. Devuelve también el turno en el que se hace: irá en su vale.
@@ -153,8 +161,11 @@ func (p *Pagador) Entregar(ctx context.Context, s tipos.Sobre) error {
 	p.sil.Reciente(ctx, time.Minute)
 	ac := &enlace.Acuses{Red: p.liq, T: tipos.TVale, ID: a.ID, Puestos: p.sil}
 	limite := time.Unix(sorteo.InicioTurno(v.Turno+1+libro.TurnosVale, p.red.Perfil.RondasTurno)+libro.MargenEntrega, 0)
-	puertas := p.alAzar()
+	puertas := p.unas()
 	ultimo := errors.New("ninguna puerta contesta")
+	if len(puertas) == 0 {
+		return ultimo
+	}
 	pausa := 300 * time.Millisecond
 	for i := 0; ; i++ {
 		u := puertas[i%len(puertas)]
@@ -230,7 +241,7 @@ func (p *Pagador) Esperar(d time.Duration) {
 
 // Credito es lo que la red reconoce que aún se puede gastar, en unidades mínimas.
 func (p *Pagador) Credito(ctx context.Context) (*big.Int, error) {
-	return CreditoDe(ctx, p.http, p.alAzar(), p.cuenta)
+	return CreditoDe(ctx, p.http, p.unas(), p.cuenta)
 }
 
 // CreditoDe pregunta el crédito de una cuenta a la primera puerta que lo sepa.

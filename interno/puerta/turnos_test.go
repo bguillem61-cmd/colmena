@@ -143,7 +143,7 @@ func TestUnoSoloEnTresPuertas(t *testing.T) {
 			contestadas[tiene[0].origen != insistente]++
 			for _, x := range xs {
 				con(x, func(c *correo, _ *buzon) {
-					if q := tiene[0]; c.preguntas[q.id] == q {
+					if q := tiene[0]; c.preguntas[q.cual()] == q {
 						q.situacion, q.borrar = terminada, ahora().Add(enlace.GuardaTrozos)
 					}
 				})

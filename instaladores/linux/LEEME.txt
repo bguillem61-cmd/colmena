@@ -13,6 +13,11 @@ QUÉ NECESITA
   (Ubuntu 22.04, Debian 12, Fedora 36…). En ordenadores ARM, de 2023 o posterior (Ubuntu 24.04).
   Si falta alguna biblioteca:  sudo apt install libgomp1 libssl3
 
+ENSEÑAR A LA IA
+  Con una tarjeta de NVIDIA de 24 GB (o de 12 GB y 60 GB de memoria), tu ordenador puede enseñar a la IA de
+  la red: botón «Enseñar» en «Mi ordenador», o  ./red ensena  sin ventana. La primera vez baja 27 GB.
+  Para saber si puede:  ./red ensena --puede
+
 CERRAR Y BORRAR
   Cerrar del todo:  ./red cerrar
   Para borrarlo, borra esta carpeta. Tus datos están aparte, en ~/.local/share/red: la IA bajada, los

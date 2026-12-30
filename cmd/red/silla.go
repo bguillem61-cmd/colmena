@@ -21,6 +21,7 @@ import (
 	"colmena/interno/acciones"
 	"colmena/interno/asiento"
 	"colmena/interno/cadena"
+	"colmena/interno/carreras"
 	"colmena/interno/cartera"
 	"colmena/interno/libro"
 	"colmena/interno/motor"
@@ -81,7 +82,8 @@ type gestorSillas struct {
 	bases    []string                // cómo se llega a este servidor desde fuera
 
 	reglas    *libro.Reglas
-	ofrecidos map[string]bool // vigencias cuyos ficheros ya da esta puerta
+	carreras  *carreras.Guarda // la comparten los puestos de este servidor
+	ofrecidos map[string]bool  // vigencias cuyos ficheros ya da esta puerta
 	avisado   map[string]string
 	pedirEn   time.Time // cuándo toca volver a mirar si hay puestos libres, o si ya se puede ocupar el pedido
 	vueltas   int
@@ -132,6 +134,13 @@ func (g *gestorSillas) rutas(i int) http.Handler {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		io.WriteString(w, `{"error":"no_aqui","detalle":"Este servidor no lleva ese puesto ahora."}`)
 	})
+}
+
+// lleva dice si este servidor lleva ahora un puesto.
+func (g *gestorSillas) lleva(i int) bool {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.abiertas[i] != nil
 }
 
 // uno da un puesto abierto en este servidor, para leer cuentas y épocas sin salir a la red.
@@ -234,6 +243,9 @@ func (g *gestorSillas) preparar() error {
 	}
 	s.sil.AlCambiar(reglas.PonerSillas)
 	s.vig.Seguir(reglas)
+	if g.carreras, err = s.abrirCarreras(reglas); err != nil {
+		return err
+	}
 	g.reglas = reglas
 	return nil
 }
@@ -253,7 +265,7 @@ func (g *gestorSillas) abrir(ctx context.Context, i int, quien common.Address, k
 		return err
 	}
 	cf := confPuesto{numero: i, clave: k.clave, red: s.o.red, datos: datos, reglas: g.reglas, vigencias: s.vig,
-		azar: s.azar, cadena: s.cadena, sillas: s.sil, vecinos: map[int]http.Handler{}, vacias: s.o.cerrarVacias, registro: s.reg}
+		azar: s.azar, cadena: s.cadena, sillas: s.sil, vecinos: map[int]http.Handler{}, vacias: s.o.cerrarVacias, carreras: g.carreras, traer: s.traer, registro: s.reg}
 	// La señal de vida de una silla la firma la propia silla.
 	cf.presente = func(ctx context.Context) (string, error) {
 		return s.conCuenta(ctx, k.clave, func(c cadena.Cadena) (string, error) { return c.Presente(ctx) })
@@ -1138,7 +1150,7 @@ func esCarpeta(r string) bool { i, err := os.Stat(r); return err == nil && i.IsD
 
 // seguirSillas prepara quién ocupa cada puesto: lo que se sabía, y lo que diga ahora la cadena si contesta.
 func (s *servidor) seguirSillas(ctx context.Context) (err error) {
-	s.sil, err = vivas.Nuevo(vivas.Config{Red: s.o.red, Cadena: s.cadena, Ruta: filepath.Join(s.carpetaRed(), "sillas.json"), Puertas: s.otrasPuertas, Plazos: true, Registro: s.reg})
+	s.sil, err = vivas.Nuevo(vivas.Config{Red: s.o.red, Cadena: s.cadena, Ruta: filepath.Join(s.carpetaRed(), "sillas.json"), Mudas: ficheroMudas(s.carpetaRed()), Bastan: 40, Puertas: s.otrasPuertas, Plazos: true, Registro: s.reg})
 	if err != nil {
 		return err
 	}
@@ -1150,24 +1162,25 @@ func (s *servidor) seguirSillas(ctx context.Context) (err error) {
 	return nil
 }
 
-// otrasPuertas: las de la línea de órdenes, las apuntadas a mano y las del contrato Registro.
+// otrasPuertas: las de la línea de órdenes, las apuntadas a mano, las que ya han contestado otras veces y las del contrato Registro.
 func (s *servidor) otrasPuertas() []string {
+	local := s.o.red.Perfil.Nombre == "local"
 	l, err := enlace.LeerPuertas(s.o.datos)
 	if err != nil {
 		s.reg.Warn("no puedo leer las puertas apuntadas a mano", "error", err)
 	}
-	l = slices.Concat(s.o.otras, l)
+	l = slices.Concat(s.o.otras, l, enlace.PuertasVistas(s.o.datos, local))
 	s.registradas.mu.Lock()
 	defer s.registradas.mu.Unlock()
 	r := &s.registradas
 	cada := time.Hour
-	if s.o.red.Perfil.Nombre == "local" {
+	if local {
 		cada = 30 * time.Second
 	}
 	if s.sil != nil && !r.leyendo && time.Since(r.cuando) > cada { // sin esperar: la lista nueva vale para la próxima vez
 		r.leyendo = true
 		go func() {
-			c, fin := context.WithTimeout(context.Background(), 20*time.Second)
+			c, fin := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer fin()
 			n, err := s.sil.PuertasAnunciadas(c)
 			r.mu.Lock()
@@ -1178,6 +1191,11 @@ func (s *servidor) otrasPuertas() []string {
 				return
 			}
 			r.l = n
+		}()
+		go func() { // y se recuerdan las que contestan ahora: si un día no se encuentran otras, quedan esas
+			if err := enlace.ApuntarVistas(s.o.datos, time.Now().Unix(), s.sil.Contestan()...); err != nil {
+				s.reg.Debug("no puedo recordar las puertas que contestan", "error", err)
+			}
 		}()
 	}
 	return append(l, r.l...)
@@ -1222,7 +1240,7 @@ func (s *servidor) mantenerAnuncio(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		l, err := k.Puertas(c, 10000)
+		l, err := k.Puertas(c, 100000)
 		if err != nil {
 			return err
 		}

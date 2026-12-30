@@ -1,10 +1,11 @@
 // Palabras que no pueden salir en ninguna pantalla. Lista de la revisión legal y la de palabras
 // técnicas que una persona corriente no entiende.
 
-// Únicas frases en las que se admite una palabra de la lista: dicen justo lo contrario.
+// Únicas frases en las que se admite una palabra de la lista: dicen justo lo contrario, la ley pide decir quién recibe datos, o hay que saber qué
+// tarjeta hace falta para enseñar, que solo funciona con las de esa marca, y de quién son las piezas que se bajan.
 const permitidas = {
-  es: [/no se venden?\b/gi, /no se pueden enviar ni vender/gi, /alquilan los servidores: OVH [^.]*\./gi], // la ley pide decir quién recibe datos
-  en: [/(?:it is|they are) not sold\b/gi, /cannot be sent or sold/gi, /rent us the servers: OVH [^.]*\./gi],
+  es: [/no se venden?\b/gi, /no se pueden enviar ni vender/gi, /alquilan los servidores: OVH [^.]*\./gi, /\b(?:tarjeta(?: gráfica)?|piezas) de NVIDIA\b/gi],
+  en: [/(?:it is|they are) not sold\b/gi, /cannot be sent or sold/gi, /rent us the servers: OVH [^.]*\./gi, /\bNVIDIA (?:graphics card|card|pieces)\b/gi],
 };
 
 const comunes = [

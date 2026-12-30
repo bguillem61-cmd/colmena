@@ -1,6 +1,6 @@
 """Lo importante de unos resultados, en unas pocas líneas del registro: así se puede decidir aunque falle la recogida. Solo biblioteca estándar.
 
-    python -m enjambre.resumen escribir CARPETA                     RESUMEN i/n <base64>, 200 líneas de 4.000 letras como mucho
+    python -m enjambre.resumen escribir CARPETA                     RESUMEN i/n <base64>, 2.000 líneas como mucho
     python -m enjambre.resumen leer registro.txt [--salida R.json]  lo contrario
 
 Va un JSON con un apartado por fichero, por orden de importancia: los .json pequeños, el diario de pasos y los repasos, y los exámenes. De
@@ -17,7 +17,8 @@ import lzma
 import re
 from pathlib import Path
 
-LINEAS, LETRAS = 200, 4000
+# El registro de Vast corta cada línea a 500 letras (medido el 30-12-2026): con «RESUMEN i/n » delante, ninguna pasa de 450.
+LINEAS, LETRAS = 2000, 430
 SIN = ("banco.jsonl", "manifiesto.json", "estado.json", "repartos.jsonl", "lista.jsonl", "apartados.jsonl", "historia.jsonl")  # ya se conocen o no dicen nada
 
 
@@ -71,15 +72,28 @@ def lineas(x: dict) -> list[str]:
 
 
 def leer(texto: str) -> dict:
-    """El último resumen entero que haya en un registro, aunque cada línea lleve algo delante."""
-    ts, n = {}, 0
+    """El último resumen que se pueda leer de un registro, aunque cada línea lleve algo delante. Si no hay ninguno, dice por qué."""
+    todos, ts, n = [], {}, 0
     for i, k, y in re.findall(r"RESUMEN (\d+)/(\d+) ([A-Za-z0-9+/=]+)", texto):
         if i == "1":
             ts, n = {}, int(k)
+            todos.append((ts, n))
         ts[int(i)] = y
-    if not n or set(ts) != set(range(1, n + 1)):
-        raise SystemExit(f"el resumen no está entero: {len(ts)} líneas de {n}")
-    return json.loads(lzma.decompress(base64.b64decode("".join(ts[i] for i in range(1, n + 1)))))
+    if not todos:
+        raise SystemExit("en este registro no hay ningún resumen, o le falta el principio: pide más líneas")
+    porque = ""
+    for ts, n in reversed(todos):
+        cortas = [i for i, y in ts.items() if i < n and len(y) not in (LETRAS, 4000)]
+        if cortas:
+            porque = porque or f"el registro ha cortado las líneas: la {cortas[0]} trae {len(ts[cortas[0]])} letras y tenía {LETRAS} o 4.000. No se puede leer: hay que recoger los ficheros"
+        elif set(ts) != set(range(1, n + 1)):
+            porque = porque or f"el resumen no está entero: {len(ts)} líneas de {n}"
+        else:
+            try:
+                return json.loads(lzma.decompress(base64.b64decode("".join(ts[i] for i in range(1, n + 1)))))
+            except (lzma.LZMAError, ValueError) as e:
+                porque = porque or f"el resumen está entero pero no se entiende ({e}): puede que el registro haya cortado la última línea"
+    raise SystemExit(porque)
 
 
 def main() -> None:

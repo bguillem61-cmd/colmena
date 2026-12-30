@@ -2,8 +2,9 @@
 """Compara los dos calculadores con épocas inventadas llenas de casos raros. Deben dar el mismo texto.
 
   diferencial.py [cuántas] [primera semilla]
+  diferencial.py carreras [cuántas] [primera semilla]     lo que enseñó cada cuenta, contado desde los registros de carreras inventadas
 """
-import json, pathlib, subprocess, sys
+import json, pathlib, shutil, subprocess, sys, tempfile
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True
@@ -30,10 +31,48 @@ except ImportError:
     pass
 
 
+def carreras(n, base):
+    """De cada carrera inventada, las mismas unidades, la misma receta y los mismos ficheros necesarios; o se niegan los dos."""
+    sys.path.insert(0, str(RAIZ / "mejora"))
+    from premios import semana as s
+    s.c2.quien, s.c2.keccak = c2.quien, c2.keccak
+    d = pathlib.Path(tempfile.mkdtemp(prefix="carreras-"))
+    p = subprocess.Popen(["go", "run", "./pruebas/diferencial", str(n), str(base), str(d)], cwd=RAIZ, stdout=subprocess.PIPE)
+    mal, pasan, cobran, fichas, niegan = 0, {}, 0, 0, 0
+    for l in p.stdout:
+        k = json.loads(l)
+        c = pathlib.Path(k["carpeta"])
+        try:
+            conf, es = s.cadena(c, k["ultimo"])
+            suyos = {x["nombre"].removesuffix(".sobre") + ".json" for e in es if k["desde"] <= e["ms"] < k["hasta"] for x in e["aportes"] + e["esperan"]}
+            r = {"receta": conf["receta"], "abrio": es[0]["quien"] if es and es[0]["paso"] else "", "escritos": sorted(suyos),
+                 "unidades": s.ensenado(c, k["ultimo"], k["desde"], k["hasta"], k["malas"], lambda x: x in k["no_cobran"])}
+        except (ValueError, OSError) as e:
+            r = {"error": str(e)}
+        igual = bool(k["error"]) if "error" in r else not k["error"] and all(r[x] == k[x] for x in r)
+        for x in k["pasa"]:
+            pasan[x] = pasan.get(x, 0) + 1
+        cobran, fichas, niegan = cobran + len(k["unidades"]), fichas + sum(k["unidades"].values()), niegan + bool(k["error"])
+        if not igual:
+            mal += 1
+            if mal <= 3:
+                print("DISTINTO", k["carpeta"], "\n  programa:", {x: k[x] for x in ("error", "unidades", "receta", "abrio")}, "\n  segundo :", r)
+        else:
+            shutil.rmtree(c, ignore_errors=True)
+    if p.wait():
+        sys.exit("el generador ha fallado")
+    if not mal:
+        shutil.rmtree(d, ignore_errors=True)
+    print(f"{n - mal} de {n} carreras idénticas: {cobran} cuentas cobran {fichas} unidades; en {niegan} se niegan los dos. Pasan por: {'; '.join(f'{k}, {v}' for k, v in sorted(pasan.items()))}.")
+    sys.exit(1 if mal else 0)
+
+
 def main():
+    if sys.argv[1:2] == ["carreras"]:
+        return carreras(*(int(x) for x in [*sys.argv[2:4], *["200", "1"][len(sys.argv) - 2:]]))
     n, base = int(sys.argv[1]) if len(sys.argv) > 1 else 200, int(sys.argv[2]) if len(sys.argv) > 2 else 1
     p = subprocess.Popen(["go", "run", "./pruebas/diferencial", str(n), str(base)], cwd=RAIZ, stdout=subprocess.PIPE)
-    mal, filas, repasos, ceros, pagan, cambian, ajenos, historias, dobles, estados, clases, cambios = 0, 0, 0, 0, 0, 0, 0, 0, 0, {}, {}, {}
+    mal, filas, repasos, ceros, pagan, cambian, ajenos, historias, dobles, estados, clases, cambios, aulas, ambas = 0, 0, 0, 0, 0, 0, 0, 0, 0, {}, {}, {}, {}, 0
     for l in p.stdout:
         k = json.loads(l)
         cu = c2.Cuentas(k["red"], k["manifiesto"], k["campana"], k["banco"], lambda ro, a=k["azar"]: bytes.fromhex(a[str(ro)]), [(o["t"], o["s"], o["acuses"]) for o in k["objetos"]],
@@ -48,7 +87,7 @@ def main():
         dobles += any(len(x) > 1 for x in con.values())
         cambian += len(k["sillas"]) - 9
         ajenos += k["no_valen"]
-        r = cu.informe(k["epoca"], int(k["presupuesto"]), k["u_anterior"], *({c: int(v) for c, v in k[x].items()} for x in ("cargado", "gastado")), k["historia"], k["abierta"])
+        r = cu.informe(k["epoca"], int(k["presupuesto"]), k["u_anterior"], *({c: int(v) for c, v in k[x].items()} for x in ("cargado", "gastado")), k["historia"], k["abierta"], k["ensenanza"])
         historias += bool(k["historia"]["puntos"])
         for x, v in cu.cuantos.items():
             estados[x] = estados.get(x, 0) + v
@@ -60,6 +99,11 @@ def main():
         clase = ("ya no queda nada por crear" if k["presupuesto"] == "0" else "nadie trabajó" if not any(x[:2] == "r " for x in t)
                  else "no cobra nadie" + ", con vales" * vales if k["motivo"] else ("abierta" if k["abierta"] else "cerrada") + (" y con gasto" if " uso=0 " not in t[0] else ""))
         clases[clase] = clases.get(clase, 0) + 1
+        aula = next((x.split() for x in t if x[:2] == "n "), None)
+        como = ("sin parte de enseñar" if not aula else "sin carrera" if aula[1] == "-" else "enseñar no paga" if aula[6] == "0" else
+                "enseñar paga" + (" y lo demás no" if not any(x[:2] == "p " and x.split()[2] != "0" for x in t) else " junto a lo demás"))
+        aulas[como] = aulas.get(como, 0) + 1
+        ambas += sum(x[:2] == "p " and x.split()[2] != "0" and f"\ne {x.split()[1]} " in k["resumen"] for x in t) if como.startswith("enseñar paga") else 0
         pagan += sum(x[0] == "c" for x in t)
         if r["texto"] != k["resumen"] or r["raiz"] != k["raiz"]:
             mal += 1
@@ -75,7 +119,7 @@ def main():
           f"Recibos: {filas} ({ceros} valen 0): {c2.contar(estados)}. Épocas con repasadores: {historias}. Repasos pagados: {repasos}. Cuentas que pagan: {pagan}. "
           f"Puestos que cambian de manos: {cambian}. Acuses de quien no lo ocupaba a esa hora: {ajenos}. "
           f"Épocas que cobran por lo hecho con un solo modelo: {cambios.get(1, 0)}; con dos: {cambios.get(2, 0)}; con tres o más: {sum(v for x, v in cambios.items() if x > 2)}; "
-          f"con dos trabajos a la vez: {dobles}.")
+          f"con dos trabajos a la vez: {dobles}. Lo de enseñar: {'; '.join(f'{k}: {v}' for k, v in sorted(aulas.items()))}; cuentas que cobran por las dos cosas: {ambas}.")
     sys.exit(1 if mal else 0)
 
 

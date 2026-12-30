@@ -136,7 +136,7 @@ func (a *Asiento) referencia(ctx context.Context, e uint32) (k uint32, hay, firm
 		if err != nil {
 			return 0, false, false, err
 		}
-		if s.Estado == ePagada && !s.Minimo {
+		if s.daHistoria() {
 			return k, true, firme, nil
 		}
 		if uint64(k) < mirado || s.Estado == ePagada {
@@ -166,12 +166,15 @@ func (a *Asiento) referencia(ctx context.Context, e uint32) (k uint32, hay, firm
 		}
 		if s, _, err = a.alm.epoca(k); err != nil {
 			return 0, false, false, err
-		} else if s.Estado == ePagada && !s.Minimo {
+		} else if s.daHistoria() {
 			return k, true, firme, nil
 		}
 	}
 	return 0, false, firme, nil
 }
+
+// daHistoria dice si de una época sale quién repasa después: si en ella cobró alguien por algo que no fuera enseñar.
+func (s estadoEpoca) daHistoria() bool { return s.Estado == ePagada && !s.Minimo && !s.SinPuntos }
 
 var (
 	// errNoAparecen: ningún puesto enseña unas cuentas ya pagadas. Mientras se buscan no se sabe quién repasa.

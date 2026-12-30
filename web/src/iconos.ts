@@ -14,6 +14,7 @@ const trazos: Record<string, string> = {
   flecha: "M3.5 10h13M11.25 4.75L16.5 10l-5.25 5.25",
   punta: "M7.5 4.5L13 10l-5.5 5.5",
   parar: "M6 6h8v8H6z",
+  pausa: "M7.25 5v10M12.75 5v10",
   copiar: "M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7",
   aviso: "M10 3.25l7.5 13.25h-15zM10 8.25v4M10 14.25v.25",
   info: `${circulo}M10 9.25V14M10 6.25v.25`,

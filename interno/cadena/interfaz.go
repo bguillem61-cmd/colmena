@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"math/big"
+	"math/rand/v2"
 	"strconv"
+	"sync"
 
 	"colmena/interno/merkle"
 
@@ -238,7 +240,14 @@ type AnuncioPuerta struct {
 	Dominio string   // nombre de internet, sin https://
 }
 
-// Puertas devuelve los anuncios vigentes del Registro, como mucho los max primeros.
+const (
+	puertasPorPagina = 200
+	paginasALaVez    = 4
+)
+
+// Puertas devuelve los anuncios vigentes del Registro. Si hay apuntadas más de max, una muestra: las últimas y páginas enteras al azar, cada vez
+// otras. Apuntarse cuesta céntimos, y si se leyeran siempre las primeras bastaría con llenarlas para tapar a todas las demás. Si falla alguna
+// página da el error y lo que haya podido leer.
 func (c *Cliente) Puertas(ctx context.Context, max int) ([]AnuncioPuerta, error) {
 	if c.dirs[cRegistro] == (common.Address{}) {
 		return nil, nil // esta red no tiene Registro
@@ -247,31 +256,59 @@ func (c *Cliente) Puertas(ctx context.Context, max int) ([]AnuncioPuerta, error)
 	if err != nil {
 		return nil, err
 	}
+	l, total, err := c.paginaPuertas(ctx, b, 0)
+	if err != nil {
+		return nil, err
+	}
+	var g sync.WaitGroup
+	var mu sync.Mutex
+	turno := make(chan struct{}, paginasALaVez)
+	for _, i := range paginasQueLeer(total, max) {
+		g.Go(func() {
+			turno <- struct{}{}
+			defer func() { <-turno }()
+			x, _, e := c.paginaPuertas(ctx, b, i)
+			mu.Lock()
+			defer mu.Unlock()
+			l, err = append(l, x...), errors.Join(err, e)
+		})
+	}
+	g.Wait()
+	return l, err
+}
+
+// paginasQueLeer dice cuáles, además de la primera.
+func paginasQueLeer(total, max int) (r []int) {
+	hay := (total + puertasPorPagina - 1) / puertasPorPagina
+	if hay < 2 {
+		return nil
+	}
+	r = append(r, hay-1)
+	for _, i := range rand.Perm(hay - 2) {
+		r = append(r, i+1)
+	}
+	return r[:min(len(r), (max+puertasPorPagina-1)/puertasPorPagina)]
+}
+
+func (c *Cliente) paginaPuertas(ctx context.Context, b bloque, i int) (l []AnuncioPuerta, total int, err error) {
+	r, err := c.verTodo(ctx, b, cRegistro, "pagina", big.NewInt(int64(i)*puertasPorPagina), big.NewInt(puertasPorPagina))
+	if err != nil {
+		return nil, 0, err
+	}
+	t, ok := r[1].(*big.Int)
+	if !ok || !t.IsInt64() || t.Int64() > 1<<31-1 {
+		return nil, 0, errors.New("respuesta que no entiendo de Registro.pagina")
+	}
 	type anuncio struct {
 		Quien   common.Address
 		Caduca  *big.Int
 		Clave   [32]byte
 		Dominio string
 	}
-	const pagina = 100
-	var l []AnuncioPuerta
-	for desde, total := 0, 1; desde < total && len(l) < max; desde += pagina {
-		r, err := c.verTodo(ctx, b, cRegistro, "pagina", big.NewInt(int64(desde)), big.NewInt(pagina))
-		if err != nil {
-			return nil, err
-		}
-		t, ok := r[1].(*big.Int)
-		if !ok || !t.IsInt64() || t.Int64() > 1<<31-1 {
-			return nil, errors.New("respuesta que no entiendo de Registro.pagina")
-		}
-		total = int(t.Int64())
-		for _, x := range *abi.ConvertType(r[0], new([]anuncio)).(*[]anuncio) {
-			if len(l) < max {
-				l = append(l, AnuncioPuerta{x.Quien, x.Caduca.Int64(), x.Clave, x.Dominio})
-			}
-		}
+	for _, x := range *abi.ConvertType(r[0], new([]anuncio)).(*[]anuncio) {
+		l = append(l, AnuncioPuerta{x.Quien, x.Caduca.Int64(), x.Clave, x.Dominio})
 	}
-	return l, nil
+	return l, int(t.Int64()), nil
 }
 
 // errSinRegistro: sin Registro no se puede saber si algo está aprobado, y eso no es lo mismo que no estarlo.

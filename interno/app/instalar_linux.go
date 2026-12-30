@@ -43,7 +43,7 @@ func instalar(ctx context.Context, ruta, clase string, reabrir []string) error {
 		}
 		return lanzar("/usr/bin/"+OrdenLinux, reabrir...)
 	}
-	return errors.New("esta copia del programa no se puede actualizar sola: baja la versión nueva de la página oficial")
+	return errors.New("esta copia del programa no se puede actualizar sola: baja la versión nueva en la página de cualquier entrada a la red")
 }
 
 // OrdenLinux es el nombre de la orden que instala el .deb. No puede ser «red»: en Debian y Ubuntu

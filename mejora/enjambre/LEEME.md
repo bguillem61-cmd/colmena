@@ -72,6 +72,22 @@ que hace la máquina es poner en marcha el reloj que **la borra a la hora de `--
 borra a los dos minutos. Un equipo se borra al acabar. Una mesa espera a que se recojan los resultados: se borra al llegar la hora, o
 antes si se recogen con `--acabar`, que sí necesita la invitación.
 
+**Máquinas grandes** (`--papel grande`, con la imagen oficial de vLLM y una tarjeta de 96 GB). En vez de los ajustes de una carrera llevan una lista de órdenes:
+
+```sh
+python -m enjambre.paquete --solo-codigo --salida grande.tgz
+python -m enjambre.orden --papel grande --nombre g1 --paquete URL --sha grande.tgz --hasta +120 --mandos DUEÑO/REPOSITORIO --salida g1.json \
+    --ajustes '[{"nombre": "puerta1", "orden": "python3 -m enjambre.puerta1 --base /w/pesos --salida /w/r", "minutos": 110}]'
+```
+
+Antes de escribir la orden se mira que bash entienda la lista y que todo lo que pide vaya en el paquete. En la máquina, `arranque_grande.sh` abre lo primero la ventana (puerto 8080) y
+después, a la vez, prueba la tarjeta, instala `requisitos-grande.txt` sin tocar nada de la imagen y baja los pesos (`pesos.py`, con las listas `pesos-*.json`). Si la tarjeta no
+responde o la red va a menos de 150 Mb/s, lo dice y se borra a los tres minutos. La lista la lleva `capataz.py`: una orden detrás de otra, aunque alguna falle, cada una con su salida
+en `/w/r/registros`. En el registro de la máquina escribe cada 25 segundos cómo va; todo empieza por `GRANDE:`. Al acabar, la ventana sigue abierta hasta la hora de borrarse.
+
+A una máquina encendida se le puede mandar otra orden, y código nuevo, sin alquilar otra: mira cada 15 segundos la rama `mandos` de ese repositorio y solo hace lo que va firmado con la
+invitación de la carrera (`mandos.py` cuenta cómo). Los registros y la rama son públicos: ninguna orden debe escribir la invitación, y por eso no hay que usar `env` a secas.
+
 Las órdenes de la comparación entera las hace `enjambre.plan`; están contadas en `PLAN.md`. En vez de los ajustes de una carrera se le puede
 dar a la máquina una lista (`turnos.py`): carreras suyas, carreras de otra en las que ayuda, exámenes y cualquier otro trabajo, uno detrás de
 otro. Así se prepara una sola vez y no se queda parada. Con
@@ -88,17 +104,104 @@ La primera máquina conviene que solo mida: `--papel orden --ajustes 'python3 -m
 En unos diez minutos de tarjeta dice cuánto tarda en estar lista, las fichas por segundo escribiendo (con 64, 128 y 256 filas) y
 aprendiendo, la memoria que usa, cómo va una carrera corta y si el añadido cambia lo que contesta el modelo.
 
+## Carreras abiertas: cualquiera entra y cualquiera releva a la mesa
+
+Lo de arriba tiene dueño: quien da la invitación y quien lleva la mesa. Una carrera abierta no. Nadie da permiso para entrar, cualquiera puede poner una mesa que la siga, y si la que manda
+se apaga o hace trampas los equipos eligen a otra y continúan. Una mesa nuestra puede empezarla; después no hace más falta que cualquier otra.
+
+```sh
+python -m enjambre.cuentas mia.clave                                       # crea una clave y dice la cuenta; en ella se cobra. No se da a nadie
+python -m enjambre.mesa crear  --cuenta mia.clave --relevo '{"azar": "drand"}' --carpeta E --config … --manifiesto M --banco … --azar <64 hex> --minutos 45
+python -m enjambre.mesa servir --cuenta mia.clave --carpeta E --puerto 8080 --url http://MI-IP:8080
+
+python -m enjambre.mesa seguir --de http://UNA-MESA:8080 --carpeta E --cuenta otra.clave --puerto 8080 --url http://MI-IP:8080     # cualquiera
+python -m enjambre.equipo --cuenta otra.clave --mesa http://CUALQUIER-MESA:8080 --modelo fichero.gguf                              # cualquiera
+
+python -m enjambre.cadena comprobar E --vocabulario MODELO.gguf            # cualquiera: con solo los registros, la cadena entera y todas las notas
+
+python -m enjambre.ensayo_relevo                                           # el apagón entero, con procesos de verdad, en minuto y medio
+python -m enjambre.ensayo_relevo --partida                                 # la red se parte en dos y se vuelve a unir
+```
+
+Quien tenga equipo y mesa conviene que use la misma cuenta en los dos: su mesa va delante a la hora de relevar, y de ella no tiene que comprobar nada. Una mesa que sigue no necesita tarjeta:
+Python, numpy y sitio para los aportes.
+
+- **Sin `--cuenta`**, la clave de una mesa nace en `~/.colmena/claves`, nunca junto a los resultados. Con `--firma-por N` no hay clave: las firmas se le piden por un socket al programa que la guarda, y
+  si se cierra se acaba (código 3). Con `--estado-por N` va contando cómo va, una línea JSON por suceso (`cuentas.CuentaPor` y `estado.py`). Con SIGTERM, un equipo entrega lo hecho y sale con 0.
+  `--descanso S` lo para S segundos entre lotes. De los `extras` de la mesa no hace caso: con ellos podría hacerle parecer un tramposo.
+- **`mesa crear --anadido F.safetensors`**: la carrera sigue desde lo ya aprendido, y no de cero. Su sha256 queda en `mesa.json`, en `parte_de`.
+
+**En máquinas alquiladas** (`--papel grande`), como una orden más de la lista. La mesa va en el puerto 8090 y saca sola su dirección de fuera; la clave, fuera de `/w/r`, que se publica (si no, no arranca):
+
+```sh
+python3 -m enjambre.mesa crear  --cuenta /w/mia.clave --relevo '{}' --carpeta /w/r/e …los ajustes de siempre…  &&  python3 -m enjambre.mesa servir --cuenta /w/mia.clave --carpeta /w/r/e --puerto 8090
+python3 -m enjambre.mesa seguir --de http://IP:PUERTO --cuenta /w/mia.clave --carpeta /w/r/e --puerto 8090        # en otra máquina
+python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base /w/pesos …las opciones de siempre…  # en todas
+```
+
+**Cómo funciona**
+
+- **La cadena de pasos** (`cadena.py`, en `apuntes.jsonl`). Cada paso cerrado es un apunte firmado por la mesa que manda: qué aportes entran y con cuánto peso, qué dijeron los repasos, el
+  resumen del cambio y la huella. Lleva el sha256 del anterior: no se puede quitar ni cambiar ninguno sin que se note. De cada aporte dice cuántos ejercicios enseñan algo (`utiles`) y el resumen de
+  sus respuestas (`resp`): por eso basta con los registros para comprobar una carrera (`registros.py`).
+- **Las mesas que siguen** (`relevo.py`) copian cada apunte con los aportes, tal como los firmó cada equipo, y **rehacen el paso**. El cambio publicado se aplica exacto, y por eso la huella es la
+  misma en todas. Lo rehecho no se pide igual bit a bit, porque cada procesador redondea a su manera; el margen, y por qué no cuela una trampa, está al principio de `relevo.py`.
+- **El relevo** (`equipo_cuenta.py`). Si la que manda calla (`calla`, 30 s), cada equipo vota a otra con su firma. El orden sale del azar público, posterior al último paso, y van delante las
+  mesas de cuentas con trabajo comprobado. El voto pesa los ejercicios de los últimos 30 pasos que enseñan algo, y como mucho diez veces lo que otros le han comprobado a esa cuenta. Con más de la mitad,
+  toma el mando. Si con el apagón se ha ido más de la mitad, tras la espera larga (`espera_larga`, 5 minutos) valen los que quedan; y si no queda nadie con trabajo comprobado, al doble de esa espera,
+  quien haya hecho algo. Ese silencio no lo dice quien vota: es el que hay en la cadena, por las horas firmadas, y quien siga oyendo a la que manda no sigue un relevo así.
+- **Nada se pierde.** Cada equipo guarda sus aportes hasta verlos en la cadena, y los manda otra vez a la mesa nueva; cada uno cuenta una vez, por su sha256. Los huecos los firma la mesa que los
+  reparte, así que valen también para la siguiente. Y la que manda no reparte trabajo de un paso nuevo hasta que otra mesa tiene el anterior. Cada aporte dice con qué añadido se hizo (`con`): si la
+  mesa nueva rehízo ese paso, no se admite. Se pierde ese lote, y no se echa a nadie porque al repasarlo no cuadre.
+- **Dos ramas** (la red se partió, o vuelve una mesa vieja): gana la que votó más de la mitad del trabajo que había al separarse; si ninguna, aquella donde ese trabajo ha seguido más tiempo. No
+  cuentan ni el número de mandatos ni las cuentas nuevas, que cualquiera puede inventarse. La otra se pasa sola. Lo que hizo a solas la mitad pequeña se pierde, y se dice.
+- **Los repasos los sortea el azar que sale después** de cerrar el paso (15 s después, `margen`), y también quién los hace: la mesa no elige ni los ofrece, cada equipo mira en la cadena los suyos. Vale el
+  del primero del sorteo; a los dos pasos, también el del segundo. Si uno no cuadra, quién desempata sale de otro sorteo, y nadie queda fuera con un solo voto en contra. Uno como mínimo por cuenta, y nunca
+  más de nueve aportes seguidos sin repasar.
+- **Recién llegados.** Lo primero que hace una cuenta sin historia lo rehace otro equipo antes de que pese. Hay topes de cuentas nuevas por paso y por red: es una cola, no una puerta cerrada. Quien en tres
+  pasos no entrega nada pierde el sitio y vuelve detrás de los demás, y de ejercicios a medias solo puede tener unos pocos: pedir no cuesta, pero tampoco da nada.
+- **La mesa que hace trampas.** Lo que ha firmado es prueba por sí solo: dos apuntes para el mismo paso, o el recibo de un aporte que no apunta. Si lo que pasa es que un paso no cuadra, las que siguen se
+  paran ahí y lo dicen, y cada equipo rehace la carrera hasta ese paso con una mesa propia antes de votar: no se cuentan quejas, que inventarse cuentas es gratis. Y si no admite algo de alguien, ese se
+  lo deja a tres mesas, que se lo llevan ellas; si la cadena no da un motivo para el «no», lo han visto ellas mismas. A quien tiene historia le tocan además 32 ejercicios suyos por paso, sin que se los dé nadie.
+- **De nadie se cree lo que no firma.** Cada mesa firma por dónde va, con un número que pone quien pregunta. Cada petición lleva la cuenta de la mesa a la que va, y vale una vez. Lo que contesta la que
+  manda se compara con la cadena; lo que no cuadra es como si no contestara. Y toda respuesta tiene un plazo para llegar entera.
+
+En la carpeta de cualquier mesa quedan los registros de siempre (`diario`, `historia`, `repasos`, `respuestas`, `sucesos`, `estado`), iguales en todas: con los de cualquiera se calculan los premios. Los
+equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con su porqué, están en `cadena.py`.
+
+**Lo que no resuelve**
+
+- Hace falta **al menos una mesa ajena siguiendo** cuando la nuestra se apague. Sin ninguna, los equipos esperan un cuarto de hora y lo dejan.
+- El azar de los sorteos es el de drand, de terceros. Si falla no hay repasos nuevos ni entra a pesar gente nueva; el resto sigue.
+- Una mesa que se une rehace la carrera desde el principio: tiene que bajarse todos los aportes (unos 20 MB cada uno con el modelo grande). Y todas se los piden a la que manda: con muchas
+  siguiéndola, lo que frena es su línea de subida.
+- Quien tuviera la mayoría del trabajo al principio podría enseñar una carrera distinta a alguien que llega de nuevas y solo le pregunta a él. Las mesas que ya estaban no le siguen: ninguna deja sola más de 30 pasos suyos.
+- **Dos amigos aún se avalan cuando les toca por sorteo.** Los aportes son públicos, así que quien repasa puede copiar en vez de rehacer: con N equipos parecidos, uno de cada N repasos. Con cuatro honrados
+  una cuenta que inventa todo suele caer; con dos o tres puede durar. Haría falta repasar también una parte de los repasos buenos. Y dos de acuerdo pueden echar a un honrado, si el sorteo los junta.
+- **Comprobar un paso discutido es caro.** Quien no lleve mesa propia tiene que bajarse todos los aportes hasta ese paso (unos 20 MB cada uno con el modelo grande): una queja falsa, de una cuenta sin nada
+  que perder, le cuesta eso a cada equipo una vez. Mientras lo comprueba sigue trabajando, y si la queja era cierta lo hecho desde ese paso se pierde. Haría falta poder rehacer solo el paso discutido.
+- **Una trampa en los últimos pasos** se dice, pero ya no se releva a nadie: si la carrera acaba antes de que un equipo haya podido comprobarla, se va con el resultado malo. Las mesas honradas se quedan
+  paradas en el último paso bueno, con su queja firmada: por eso hay que comparar los registros de dos mesas o más antes de dar una carrera por buena.
+- **Quien manda puede hacer esperar a cuentas sin historia** sin que quede prueba, porque a ellas se les puede decir «espera tu turno». Y quien tenga cuentas en cientos de redes puede retrasar a los nuevos.
+- Una mesa puede tener abiertas muchas conexiones de quien mande a gotas: hay plazo para lo que se pregunta, pero no un tope de conexiones a la vez.
+- El azar que publica la que manda lo comprueban las mesas que siguen, contra drand. `cadena comprobar`, que trabaja sin red, no: dice cuántos lleva.
+- La clave de cobro está en la máquina que trabaja. En una alquilada, mejor una cuenta solo para eso.
+- Las direcciones van por http: nadie puede falsificar nada, porque todo va firmado, pero sí ver lo que pasa, que es público, o cortarlo.
+
 ## Qué no está demostrado
 
 - **Nada de esto ha corrido todavía en una tarjeta gráfica.** Las pruebas usan un modelo minúsculo con pesos al azar.
-- La invitación compartida vale para una carrera nuestra, no para una red abierta: ahí cada equipo firmará con su cuenta.
-- Quien monta la mesa podría apuntar cosas que no han pasado. Para descubrirlo están las respuestas y los cambios, que son públicos:
-  cualquiera puede volver a sumar.
+- La invitación compartida vale para una carrera nuestra, no para una red abierta: para eso están las carreras abiertas, de más arriba.
+- Con invitación, quien monta la mesa podría apuntar cosas que no han pasado. Para descubrirlo están las respuestas y los cambios, que son públicos: cualquiera puede volver a sumar. En una
+  carrera abierta lo hacen las demás mesas en cada paso.
+- El relevo se ha probado en una sola máquina, con el modelo minúsculo: no entre países ni con tarjetas.
 
 ## Pruebas
 
 ```sh
-python -m pytest enjambre/pruebas
+python -m pytest enjambre/pruebas            # y pruebas/test_maquinas.py, lo de las máquinas grandes
+python -m pytest enjambre/pruebas/test_{cuentas,cuenta_por,registros,relevo,relevo_ataques}.py      # las carreras abiertas; con el taller grande, test_relevo_grande.py
+go test ./interno/claves -run Enjambre       # desde la raíz: Go abre y repite las mismas firmas
 ```
 
 Comprueban que un equipo solo hace lo mismo que `grpo.py`; que tres dan el mismo paso que uno; que se puede entrar a mitad, apagar un

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 
 	"colmena/interno/cifrado"
 	"colmena/interno/motor"
+	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/sorteo"
@@ -62,6 +64,7 @@ type respuestas struct {
 	m      map[string]*respuesta
 	cola   chan *respuesta
 	en     int           // en marcha o en cola
+	de     string        // la puerta de la que salió la última pregunta
 	ultima bool          // va a cerrar: no coge más
 	muda   chan struct{} // se cierra cuando cambia el número de sitios libres
 	ctx    context.Context
@@ -198,16 +201,77 @@ func (r *respuestas) limpiar() {
 	}
 }
 
+const (
+	cadaEntregaAnuncio = 10 * time.Minute // se repite por si la puerta lo ha olvidado; a ella no le cuesta nada
+	turnoDeOtras       = time.Second      // lo que espera la puerta de la última pregunta para que otras puedan dar una
+)
+
+// presentarse deja en una puerta el anuncio de este equipo. dado es el último que se le dio, y cuándo. Devuelve false si esa puerta no lo
+// quiere: entonces no sirve de nada esperar preguntas en ella.
+func (r *respuestas) presentarse(ctx context.Context, u string, dado *tipos.Sobre, cuando *time.Time) bool {
+	n := r.n
+	if n.anuncia == nil {
+		return true
+	}
+	s, err := n.anuncia.anuncio()
+	if err != nil {
+		n.anotarError("no puedo firmar el anuncio de este equipo", err)
+		if n.enRed() {
+			return true // le basta con estar en red.json
+		}
+		n.dormir(ctx, 10*time.Second)
+		return false
+	}
+	if s == *dado && time.Since(*cuando) < cadaEntregaAnuncio {
+		return true
+	}
+	c, fin := context.WithTimeout(ctx, 10*time.Second)
+	defer fin()
+	_, err = enlace.Pedir(c, n.http, http.MethodPost, u+"/v1/contestadores", enlace.ConSobre{Sobre: s}, nil, enlace.MaxCuerpo)
+	var f *enlace.Fallo
+	n.anuncia.admite(u, err == nil || errors.As(err, &f) && n.enRed())
+	switch {
+	case err == nil:
+		*dado, *cuando = s, time.Now()
+		return true
+	case errors.As(err, &f) && n.enRed():
+		*dado, *cuando = s, time.Now() // está en red.json: esa puerta le deja contestar igual, aunque no entienda de anuncios
+		return true
+	case ctx.Err() != nil:
+	case errors.As(err, &f):
+		n.anotarError("una puerta no admite a este equipo", err)
+		n.dormir(ctx, max(f.Espera, 20*time.Second))
+	default:
+		n.puertas.mal(u)
+		n.dormir(ctx, 500*time.Millisecond)
+	}
+	return false
+}
+
+// enRed dice si este equipo está escrito en red.json.
+func (n *Nodo) enRed() bool {
+	return slices.ContainsFunc(n.c.Red.Contestadores, func(c perfil.Contestador) bool { return strings.EqualFold(c.Nodo, n.yo) })
+}
+
 // sondear espera preguntas en una puerta. La petición va firmada y dice para qué puerta es: nadie más puede
 // recogerlas, tampoco otra puerta que la repita.
 func (r *respuestas) sondear(ctx context.Context, u string) {
 	n, nombre := r.n, enlace.NombreDe(u)
+	var dado tipos.Sobre
+	var cuando time.Time
 	for ctx.Err() == nil {
 		if p, _ := n.taller.enPausa(); p {
 			n.dormir(ctx, time.Second)
 			continue
 		}
+		if !r.presentarse(ctx, u, &dado, &cuando) {
+			continue
+		}
 		libres, muda := r.libres()
+		if libres > 0 && r.repite(u) { // que una sola puerta no se quede con todo el tiempo de este equipo
+			n.dormir(ctx, turnoDeOtras)
+			libres, muda = r.libres()
+		}
 		s, err := sobre.Cerrar(n.c.Clave, tipos.TSondeo, enlace.CuerpoSondeo{V: 1, Red: n.red, Puerta: nombre, Ms: n.ahora().UnixMilli(), Libres: libres})
 		if err != nil {
 			n.anotarError("no puedo firmar", err)
@@ -230,8 +294,10 @@ func (r *respuestas) sondear(ctx context.Context, u string) {
 		switch {
 		case ctx.Err() != nil:
 			return
+		case err == nil && q.Pregunta != nil && libres < 1: // se le ha dicho que aquí no hay sitio
+			n.puertas.mal(u)
 		case err == nil && q.Pregunta != nil:
-			n.puertas.bien(u)
+			n.puertas.sirve(u)
 			r.recibir(u, *q.Pregunta)
 		case err == nil:
 			n.puertas.bien(u)
@@ -243,10 +309,20 @@ func (r *respuestas) sondear(ctx context.Context, u string) {
 			n.anotarError("una puerta no me deja esperar preguntas", err)
 			n.dormir(ctx, max(f.Espera, 2*time.Second))
 		default:
+			cuando = time.Time{} // si ha vuelto a arrancar, ya no tiene el anuncio
 			n.puertas.mal(u)
 			n.dormir(ctx, 500*time.Millisecond)
 		}
 	}
+}
+
+// repite dice si la última pregunta salió de esa puerta y hay otras que podrían tener alguna esperando. A las de red.json y a las que ha
+// apuntado la persona no se les hace esperar.
+func (r *respuestas) repite(u string) bool {
+	r.mu.Lock()
+	de := r.de
+	r.mu.Unlock()
+	return de == u && !r.n.puertas.fija(u) && len(r.n.puertas.lista()) > 1
 }
 
 // recibir abre una pregunta y la pone en marcha. La misma pregunta puede llegar por varias puertas.
@@ -271,16 +347,15 @@ func (r *respuestas) recibir(u string, q enlace.Pregunta) {
 		}
 	}
 	if err != nil {
-		// No se puede ni leer ni contestar: la puerta avisará a quien pregunta de que nadie responde.
-		x.fin, x.borrar = true, time.Now().Add(enlace.GuardaTrozos)
-		r.m[q.ID] = x
+		// No se puede ni leer ni contestar: la puerta avisará a quien pregunta de que nadie responde. No se apunta su número: puede ser el de una
+		// buena, que otra puerta ha visto pasar y manda aquí con basura.
 		r.mu.Unlock()
 		r.n.reg.Info("ha llegado una pregunta que no está cerrada para este equipo")
 		return
 	}
 	x.conv, x.fallo = leerConversacion(claro)
 	clear(claro)
-	r.m[q.ID] = x
+	r.m[q.ID], r.de = x, u
 	r.mu.Unlock()
 	r.sumar(1)
 	r.reenviar(x, u)

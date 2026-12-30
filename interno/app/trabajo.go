@@ -58,21 +58,55 @@ func (a *App) ponerAveria(err error) {
 // ponerAlDia cambia de IA si la red usa ya otra. Las charlas a medias terminan con la de antes. Si este ordenador no puede con la
 // nueva, se queda la que hay, para usarla en privado, y no se trabaja.
 func (a *App) ponerAlDia(ctx context.Context) (no *Averia, err error) {
-	if a.cfg.Vigente == nil {
+	sha := a.cfg.Oficial
+	if a.cfg.Vigente != nil {
+		if sha, no, err = a.cfg.Vigente(ctx); no != nil || err != nil {
+			return no, err
+		}
+	}
+	if sha == "" {
 		return nil, nil
 	}
-	sha, no, err := a.cfg.Vigente(ctx)
-	if no != nil || err != nil {
-		return no, err
+	a.mu.Lock()
+	a.oficial = sha
+	a.mu.Unlock()
+	return nil, a.cambiarIA(ctx, func() string { return sha })
+}
+
+// ponerLaElegida abre, mientras no se ayuda, la IA que la persona quiere para sus preguntas: la de siempre o la mejorada.
+func (a *App) ponerLaElegida(ctx context.Context) {
+	if a.cfg.Mejora == "" {
+		return
 	}
+	_ = a.cambiarIA(ctx, func() string {
+		switch {
+		case a.g.Encendido:
+			return "" // la elige la red
+		case a.g.Ajustes.Mejora:
+			return a.cfg.Mejora
+		}
+		return a.oficial
+	})
+}
+
+// verFaltan apunta cuánto queda por bajar, para decirlo antes de que la persona acepte. Se llama con mu tomado.
+func (a *App) verFaltan() {
+	if x, sabe := a.cfg.IA.(interface{ Faltan() int64 }); sabe {
+		a.faltan = x.Faltan()
+	}
+}
+
+// cambiarIA pasa a la IA de otro manifiesto cuando nadie usa la que hay. cual se pregunta en cada intento, con mu tomado: vacío = dejarlo.
+func (a *App) cambiarIA(ctx context.Context, cual func() string) error {
 	for ctx.Err() == nil {
 		select {
 		case <-a.abrirIA:
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return ctx.Err()
 		}
 		a.mu.Lock()
-		igual, usos, r := a.manifB != nil && sobre.ID(a.manifB) == sha, a.usosIA, a.reparto
+		sha := cual()
+		igual, usos, r := sha == "" || a.manifB != nil && sobre.ID(a.manifB) == sha, a.usosIA, a.reparto
 		if !igual && usos == 0 {
 			a.reparto = nil
 		}
@@ -85,6 +119,7 @@ func (a *App) ponerAlDia(ctx context.Context) (no *Averia, err error) {
 			a.leerManifiesto(ctx)
 			a.mu.Lock()
 			a.infoIA, a.listo = nil, a.cfg.IA.Listo()
+			a.verFaltan()
 			a.mu.Unlock()
 		}
 		a.abrirIA <- struct{}{}
@@ -93,7 +128,7 @@ func (a *App) ponerAlDia(ctx context.Context) (no *Averia, err error) {
 		}
 		_ = esperarUnPoco(ctx)
 	}
-	return nil, ctx.Err()
+	return ctx.Err()
 }
 
 // soloEntregar mantiene un nodo sin IA: no trabaja, pero entrega lo que quedara por entregar de antes.
@@ -390,12 +425,18 @@ func (a *App) avance(p *preparando, motivo string, hechos, total int64) {
 
 // usarIA da el motor en marcha, arrancándolo si hace falta. soltar avisa de que ya no se usa.
 func (a *App) usarIA(ctx context.Context) (*Reparto, func(), error) {
+	if a.tarjetaEns.Load() {
+		return nil, nil, errTarjeta()
+	}
 	select {
 	case <-a.abrirIA:
 	case <-ctx.Done():
 		return nil, nil, ctx.Err()
 	}
 	defer func() { a.abrirIA <- struct{}{} }()
+	if a.tarjetaEns.Load() { // mientras esperaba, la tarjeta ha pasado a quien enseña
+		return nil, nil, errTarjeta()
+	}
 	a.mu.Lock()
 	r := a.reparto
 	if r == nil {
@@ -432,6 +473,10 @@ func (a *App) usarIA(ctx context.Context) (*Reparto, func(), error) {
 		a.usoIA = a.cfg.Ahora()
 		a.mu.Unlock()
 	}, nil
+}
+
+func errTarjeta() error {
+	return &Averia{Motivo: "ensenando", Detalle: "Este ordenador está enseñando y su tarjeta no se comparte. Pausa «Enseñar» para usar aquí la IA, o pregunta a la red."}
 }
 
 // soltarIA apaga el motor si nadie lo usa desde hace rato.
@@ -514,7 +559,8 @@ func (a *App) mirar(ctx context.Context) {
 		d = Decision{}
 	}
 	a.senales, a.decision = s, d
-	quiereDespierto := encendido && !a.vieja && a.g.Ajustes.Despierto && a.averia == nil && s.Energia != ConBateria && !s.MuyCalor
+	quiereDespierto := encendido && !a.vieja && a.g.Ajustes.Despierto && a.averia == nil && s.Energia != ConBateria && !s.MuyCalor ||
+		a.ens != nil && !a.g.EnsenarPausado && a.g.Ajustes.Despierto
 	a.mu.Unlock()
 
 	if r != nil {

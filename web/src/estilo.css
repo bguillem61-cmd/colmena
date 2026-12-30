@@ -242,6 +242,10 @@ select:focus, .campo-texto:focus, .formulario textarea:focus { outline: 0; borde
 .formulario .boton { justify-self: start; }
 .opcion { display: flex; align-items: center; gap: .65rem; min-height: 2.75rem; cursor: pointer; }
 .opcion input { width: 1.125rem; height: 1.125rem; accent-color: var(--acento); flex: none; margin: 0; }
+.opcion.quien { align-items: flex-start; padding: .55rem 0; border-top: 1px solid var(--l1); }
+.opcion.quien input { margin-top: .2rem; }
+.opcion.quien small { display: block; color: var(--tinta2); overflow-wrap: anywhere; }
+.opcion.quien small.mal { color: var(--mal); }
 
 .interruptor { display: inline-flex; align-items: center; gap: .65rem; min-height: 2.75rem; position: relative; cursor: pointer; }
 .interruptor input { position: absolute; z-index: 1; opacity: 0; width: 2.75rem; height: 2.75rem; margin: 0; cursor: pointer; }
@@ -462,7 +466,7 @@ main.charla { max-width: 85rem; padding-top: 0; padding-bottom: calc(var(--alto-
 .pie-pregunta { display: flex; align-items: flex-start; gap: .45rem; color: var(--tinta2); }
 .pie-pregunta .icono { width: 1rem; height: 1rem; margin-top: .08rem; color: var(--tinta3); }
 .privado { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; }
-.privado .boton { min-height: 2.4rem; padding: .2rem 0; font-size: .8125rem; }
+.privado .boton, .bajo-caja > .boton { min-height: 2.4rem; padding: .2rem 0; font-size: .8125rem; }
 
 .vacia .redactor { width: 100%; max-width: 44.5rem; margin: 0 auto; }
 .vacia .caja { flex-direction: column; }
@@ -1040,6 +1044,9 @@ progress:indeterminate::-moz-progress-bar { width: 100%; opacity: .45; animation
 .marcador.mayor { display: flex; flex-wrap: wrap; gap: 1px; background: var(--l1); }
 .marcador.mayor .dato { flex: 1 1 8rem; border: 0; background: var(--panel); }
 .marcador.mayor dd:not(.sin) { font-size: clamp(1.625rem, 8vw, 2.125rem); line-height: 1.25; letter-spacing: -.03em; }
+/* cuatro cifras: en fila o de dos en dos, nunca una suelta */
+.marcador.partes { display: flex; flex-wrap: wrap; gap: 1px; border-top: 1px solid var(--l1); background: var(--l1); }
+.marcador.partes .dato { flex: 1 1 9rem; border: 0; background: var(--panel); }
 .mi-direccion .orden { margin-top: .35rem; }
 /* una dirección se lee entera, en las líneas que hagan falta, con su botón al lado */
 .mi-direccion .orden, .recuperar .orden { flex-wrap: nowrap; align-items: center; }

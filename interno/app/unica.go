@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"colmena/interno/cerrojo"
 )
 
 // Un solo programa abierto por carpeta de datos. El segundo pide al primero que enseñe su página.
@@ -113,7 +115,7 @@ func CerrarAbierto(ctx context.Context, dir string) (habia bool, err error) {
 	}
 	pedido := false
 	for ctx.Err() == nil {
-		soltar, ocupado, err := cerrojo(ruta)
+		soltar, ocupado, err := cerrojo.Tomar(ruta)
 		if err == nil {
 			soltar()
 			return pedido, nil

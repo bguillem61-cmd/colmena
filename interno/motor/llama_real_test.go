@@ -67,13 +67,19 @@ func real(t testing.TB) (CfgLlama, string) {
 	}
 	man := leerManifiesto(t, n)
 	if os.Getenv("MOTOR_BAJAR") == "1" {
-		return bajado(t, man), n
+		c := bajado(t, man)
+		c.Dispositivo = os.Getenv("MOTOR_DISPOSITIVO")
+		return c, n
 	}
 	c, mod := os.Getenv("MOTOR_CARPETA"), os.Getenv("MOTOR_MODELOS")
 	if c == "" || mod == "" {
 		t.Skip("sin motor real: faltan MOTOR_CARPETA y MOTOR_MODELOS")
 	}
-	return CfgLlama{Manifiesto: man, Carpeta: c, Modelo: filepath.Join(mod, man.Modelo.Archivo)}, n
+	r := CfgLlama{Manifiesto: man, Carpeta: c, Modelo: filepath.Join(mod, man.Modelo.Archivo), Dispositivo: os.Getenv("MOTOR_DISPOSITIVO")}
+	if man.Parche != nil {
+		r.Parche = filepath.Join(mod, man.Parche.Archivo)
+	}
+	return r, n
 }
 
 func abrirReal(t testing.TB) (*Llama, CfgLlama) {

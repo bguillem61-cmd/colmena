@@ -1,0 +1,126 @@
+package asiento
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+
+	"colmena/interno/carreras"
+	"colmena/interno/libro"
+	"colmena/interno/notas"
+	"colmena/interno/premios"
+	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+// ensenado rehace la parte de enseñar de una época. De las cuentas publicadas solo toma qué carrera dicen que se paga, hasta qué apunte y con qué nota: mira si
+// era la que tocaba, baja sus registros de los puestos, comprueba la cadena, vuelve a poner todas las notas y cuenta. Si las cuentas no se conocen, lo que tocaría
+// pagar con lo que enseñan hoy los puestos.
+//
+// sinMirar dice por qué no se ha podido comprobar aquí, y entonces devuelve lo que dicen las cuentas: así se puede comprobar todo lo demás, sin dar esto por bueno.
+func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resumen, res *Comprobacion) (x *libro.Ensenanza, sinMirar string, err error) {
+	if c.Reglas.Red.Perfil.Ensenar.Parte == 0 {
+		return nil, "", nil
+	}
+	aviso := func(f string, v ...any) { res.Avisos = append(res.Avisos, fmt.Sprintf(f, v...)) }
+	publicado := dicen != nil && dicen.Ensenado != nil
+	var suyo *libro.Ensenanza
+	if publicado && dicen.Ensenado.Carrera != "" {
+		y := dicen.Ensenado
+		suyo = &libro.Ensenanza{Carrera: y.Carrera, Ultimo: y.Ultimo, Nota: y.Nota, Mejora: y.Mejora, Unidades: map[common.Address]int64{}}
+		for _, z := range y.Cuentas {
+			suyo.Unidades[z.Cuenta] = z.Unidades
+		}
+	}
+	noPuedo := func(err error) (*libro.Ensenanza, string, error) {
+		if ctx.Err() != nil {
+			return nil, "", ctx.Err()
+		}
+		if !publicado {
+			aviso("no puedo saber cuánto tocaría por enseñar en la época %d: %v", e, err)
+			return nil, "", nil
+		}
+		return suyo, err.Error(), nil
+	}
+	if c.Carreras == nil || c.Traer == nil {
+		return noPuedo(errors.New("este programa no sabe comprobar los registros de una carrera"))
+	}
+	nota, _, err := notas.DeLaSemana(ctx, c.Reglas.Red, c.Cadena, c.Traer, e, c.Reglas.Madura(e))
+	if err != nil {
+		return noPuedo(err)
+	}
+	if publicado && suyo == nil && nota == nil {
+		c.di("En la época %d no se pagó a nadie por enseñar: miro si hay alguna carrera que tocara pagar", e)
+	} else if suyo != nil {
+		c.di("La época %d paga por enseñar en la carrera %.12s…: bajo sus registros y vuelvo a poner todas las notas", e, suyo.Carrera)
+	}
+	d, err := os.MkdirTemp("", "comprobar-")
+	if err != nil {
+		return nil, "", err
+	}
+	defer os.RemoveAll(d)
+	g, err := c.Carreras(d)
+	if err != nil {
+		return nil, "", err
+	}
+	desde, hasta, corte := tramoDe(c.Reglas, e)
+	defer g.Necesita(func(ms int64) bool { return desde <= ms && ms < hasta })()
+	for _, u := range c.Puestos { // de todos: alguno puede tener una carrera, o un trozo, que los demás no
+		if err := g.DePuesto(ctx, u, ""); err != nil && ctx.Err() == nil {
+			c.di("%s no da los registros enteros: %v", u, err)
+		}
+	}
+	hoy := elegir(ctx, g, c.Reglas, e, nota)
+	if suyo == nil {
+		switch {
+		case hoy.x != nil && publicado:
+			aviso("esta época se cerró sin pagar a nadie por enseñar, y los puestos enseñan hoy los registros de la carrera %.12s…: o llegaron tarde o los dejaron fuera", hoy.x.Carrera)
+		case hoy.x != nil:
+			return hoy.ensenanza(), "", nil
+		case hoy.falta != nil:
+			aviso("de una carrera de esta época faltan registros: %v", hoy.falta)
+		}
+		return nil, "", nil
+	}
+	if suyo.Nota != nota.Huella() {
+		aviso("la nota de esa semana que dicen las cuentas no es la que está aprobada en el Registro")
+		return nil, "", nil
+	}
+	var r *premios.Registros
+	u, ok := g.La(suyo.Carrera)
+	if ok {
+		r, ok = u.Registros.Hasta(suyo.Ultimo)
+	}
+	if !ok {
+		return noPuedo(fmt.Errorf("ningún puesto enseña la carrera %.12s… hasta el apunte que dicen las cuentas", suyo.Carrera))
+	}
+	if r.Cadena[len(r.Cadena)-1].Ms >= corte {
+		aviso("las cuentas llegan hasta un apunte de después del cierre de la semana")
+		return nil, "", nil
+	}
+	if por := pagable(c.Reglas, r, e, nota); por != "" {
+		aviso("esa carrera no se podía pagar: %s", por)
+		return nil, "", nil
+	}
+	s, err := g.Semana(ctx, suyo.Carrera, suyo.Ultimo, desde, hasta)
+	if errors.Is(err, carreras.ErrNoCuadra) {
+		aviso("esa carrera no se podía pagar: %v", err)
+		return nil, "", nil
+	} else if err != nil {
+		return noPuedo(err)
+	}
+	if n := len(u.Registros.Antes(corte).Cadena) - len(r.Cadena); n > 0 {
+		aviso("se pagó sin los últimos %d apuntes de la carrera: o llegaron tarde o los dejaron fuera", n)
+	}
+	if hoy.x != nil && hoy.x.Carrera != suyo.Carrera && mejorQue(hoy.s, s) {
+		aviso("los puestos enseñan hoy otra carrera en la que se enseñó más esa semana, la %.12s…: o llegó tarde o la dejaron fuera", hoy.x.Carrera)
+	}
+	l := eleccion{x: &tipos.Ensenado{Carrera: suyo.Carrera, Ultimo: suyo.Ultimo, Nota: suyo.Nota}, s: s}
+	if nota != nil {
+		l.m = nota.Mejora
+	}
+	c.di("Registros de la carrera comprobados: %d apuntes, %d cuentas que enseñaron, %d fichas que cuentan y %d aportes con alguna nota falsa", len(r.Cadena), len(s.Unidades), s.T, len(s.Malas))
+	return l.ensenanza(), "", nil
+}

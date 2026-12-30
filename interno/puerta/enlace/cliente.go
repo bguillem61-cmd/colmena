@@ -200,6 +200,24 @@ func ComprobarURL(u *url.URL) error {
 	return nil
 }
 
+type alLlegar struct{}
+
+// AlLlegar hace que, al leer una respuesta pedida con ese contexto, se llame a f con los bytes que van llegando.
+func AlLlegar(ctx context.Context, f func(n int)) context.Context {
+	return context.WithValue(ctx, alLlegar{}, f)
+}
+
+type contado struct {
+	io.Reader
+	f func(int)
+}
+
+func (c contado) Read(b []byte) (int, error) {
+	n, err := c.Reader.Read(b)
+	c.f(n)
+	return n, err
+}
+
 // Pedir envía una petición JSON y lee la respuesta. Los errores del servidor llegan como *Fallo.
 func Pedir(ctx context.Context, c *http.Client, metodo, dir string, cuerpo, destino any, max int64) (int, error) {
 	var datos []byte
@@ -237,7 +255,11 @@ func PedirBytes(ctx context.Context, c *http.Client, metodo, dir string, datos [
 		return 0, err
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
+	cuerpo := io.Reader(resp.Body)
+	if f, si := ctx.Value(alLlegar{}).(func(int)); si {
+		cuerpo = contado{cuerpo, f}
+	}
+	b, err := io.ReadAll(io.LimitReader(cuerpo, max+1))
 	if err != nil {
 		return resp.StatusCode, err
 	}

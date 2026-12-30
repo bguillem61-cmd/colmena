@@ -31,10 +31,14 @@ from . import paquetes as pq
 
 
 class Taller:
+    recordar = False  # con el modelo grande, si cabe (aprender_grande.py)
+
     def __init__(self, base, conf: dict, man: dict, sha: str, banco: dict, *, tipo="bf16", aparato="cuda", corrector=grpo.CORRECTOR, texto=None, fichas=None, filas=0,
                  acelerar=True):
         a = conf["ajustes"]
         self.a, self.d, self.man, self.sha, self.banco, self.azar = a, aparato, man, sha, banco, bytes.fromhex(conf["azar"])
+        # De qué se aprende. «propia»: de la ficha que habría salido aquí; vale cuando escribe el mismo programa que aprende. «escrita»: de la que está escrita.
+        self.escrita = a.get("objetivo") == "escrita"
         if texto is None:
             f = Fichero(base)
             texto, fichas = f.texto, f.fichas
@@ -44,11 +48,7 @@ class Taller:
         self.comunes = filtro.palabras_comunes(x["enunciado"] for x in banco.values())
         if aparato == "cuda":
             torch.backends.cuda.matmul.allow_tf32 = True
-        self.m = mo.poner_anadido(mo.cargar_base(base, tipo, aparato), a["objetivos"], self.azar, a["r"], 2 * a["r"])
-        self.esc = Escritor(self.m, man, filas, a["max_fichas"])
-        self.sal = self.esc.sal
-        if acelerar:
-            lineal.acelerar(self.esc)
+        self._cargar(base, tipo, filas, acelerar)
         self.ps = mo.parametros(self.m)
         self.formas = {n: tuple(p.shape) for n, p in self.ps.items()}
         if self.formas != {n: tuple(f) for n, f in conf["formas"].items()}:
@@ -56,6 +56,16 @@ class Taller:
         self.prohibidas = man.get("prohibidas") or []
         self.proh = torch.tensor(sorted(self.prohibidas), dtype=torch.int64, device=aparato)
         self.a_la_vez, self.sin_ahorro, self._orden = modelos.familia(mo.leer_config(base)).a_la_vez, 0, {}
+        self._contar_filas()
+
+    def _cargar(self, base, tipo: str, filas: int, acelerar: bool) -> None:
+        """El modelo con su añadido, quien escribe y la última cuenta. El modelo grande lo hace de otra forma (aprender_grande.py)."""
+        a = self.a
+        self.m = mo.poner_anadido(mo.cargar_base(base, tipo, self.d), a["objetivos"], self.azar, a["r"], 2 * a["r"])
+        self.esc = Escritor(self.m, self.man, filas, a["max_fichas"])
+        self.sal = self.esc.sal
+        if acelerar:
+            lineal.acelerar(self.esc)
 
     # --- El añadido ---
 
@@ -101,16 +111,22 @@ class Taller:
             e = g["e"]
             if 0 < sum(g["n"]) < len(g["n"]):
                 for a, (y, s, v) in enumerate(zip(g["r"], self.semillas(paso, h["j"], e), grpo.ventajas(g["n"]))):
-                    if not filtro.dato_personal(self.texto(y["f"]), self.comunes):
+                    if self.a.get("filtrar") == "no" or not filtro.dato_personal(self.texto(y["f"]), self.comunes):
                         filas.append({"e": e, "t": (paso, fo.CERO, h["j"]), "a": a, "x": self.entradas[e], "y": y["f"], "fin": y["x"] == "eog", "semilla": s,
                                       "ventaja": v, "g": g})
+                        if self.escrita:  # se aprende de lo que está escrito, también de la ficha con la que terminó
+                            filas[-1]["dadas"] = [*y["f"], *([y.get("z", self.man["fin"][0])] if y["x"] == "eog" else [])]
         return filas
+
+    def _escribir(self, ps: list[Peticion]) -> list[dict]:
+        r = self.esc.escribir(ps)
+        self._soltar()
+        return r
 
     def resolver(self, paso: int, huecos: list[dict]) -> tuple[dict, np.ndarray | None]:
         """Escribe, corrige y calcula. Devuelve lo que se cuenta a la mesa y la suma de gradientes, si la hay."""
         t0, es = time.time(), [self.ejercicio(h["i"]) for h in huecos]
-        ys, por = self.esc.escribir([Peticion(self.entradas[e], s) for h, e in zip(huecos, es) for s in self.semillas(paso, h["j"], e)]), self.a["respuestas"]
-        self._soltar()
+        ys, por = self._escribir([Peticion(self.entradas[e], s) for h, e in zip(huecos, es) for s in self.semillas(paso, h["j"], e)]), self.a["respuestas"]
         t1, cuenta, grupos = time.time(), Counter(), []
         for k, e in enumerate(es):
             y = ys[k * por:(k + 1) * por]
@@ -120,7 +136,7 @@ class Taller:
         filas = self._filas(paso, huecos, grupos)
         g, z = self.gradiente(filas)
         self._soltar()
-        for f in filas:
+        for f in filas if not self.escrita else ():
             f["g"].setdefault("o", {})[str(f["a"])] = f["o"]
         cab = {"paso": paso, "huecos": huecos, "grupos": len({f["e"] for f in filas}), "posiciones": z["posiciones"], "leidas": sum(len(f["x"]) + len(f["y"]) for f in filas), "escritas": cuenta["escritas"],
                "hechas": len(es) * self.a["respuestas"], "bien": sum(sum(x["n"]) for x in grupos), "cortadas": cuenta["largo"] + cuenta["bucle"],
@@ -138,7 +154,8 @@ class Taller:
         iguales = sum(a == b for x, g in zip(mias, grupos) for a, b in zip(x, g["n"])) / (len(es) * self.a["respuestas"])
         filas = self._filas(cab["paso"], huecos, [g | {"n": n} for g, n in zip(grupos, mias)])
         for f in filas:
-            f["dadas"] = (f["g"].get("o") or {}).get(str(f["a"])) or []
+            if not self.escrita:
+                f["dadas"] = (f["g"].get("o") or {}).get(str(f["a"])) or []
             if len(f["dadas"]) != en.posiciones(f):
                 return {"cambiadas": 1.0, "notas_iguales": iguales}, None
         g, z = self.gradiente(filas)
@@ -152,17 +169,22 @@ class Taller:
     # --- Aprender ---
 
     def _ocultos(self, g: list[dict]):
-        with torch.enable_grad(), mo.ahorrando_memoria(self.m) if fichas_de(g) > self.sin_ahorro else contextlib.nullcontext():
+        if not (ahorra := fichas_de(g) > self.sin_ahorro):
+            mo.olvidar(self.m)
+        with torch.enable_grad(), mo.ahorrando_memoria(self.m, self.recordar) if ahorra else contextlib.nullcontext():
             largo = max(len(f["x"]) + len(f["y"]) for f in g)
             ids = torch.tensor([f["x"] + f["y"] + [0] * (largo - len(f["x"]) - len(f["y"])) for f in g], device=self.d)
             h = mo.oculto(self.m, ids, use_cache=False).last_hidden_state
         return torch.cat([h[k, len(f["x"]) - 1:len(f["x"]) - 1 + en.posiciones(f)] for k, f in enumerate(g)])
 
+    def _sorteo(self, g: list[dict], h):
+        """(opciones que entraban, cuáles valen, lugar de la que sale, la que sale) en cada posición, con el azar público y las cuentas de aquí."""
+        return en.sorteo_propio(self.sal, h, *en.donde(g, self.d), self.mu, self.proh)
+
     def _perdida(self, g: list[dict]) -> tuple:
         """Como `grpo.perdida`. Con `dadas`, el objetivo de cada posición es el que apuntó el equipo que se repasa."""
-        pos, sem = en.donde(g, self.d)
         h = self._ocultos(g)
-        ids, dentro, lugar, o = en.sorteo_propio(self.sal, h, pos, sem, self.mu, self.proh)
+        ids, dentro, lugar, o = self._sorteo(g, h)
         y = torch.tensor([t for f in g for t in [*f["y"], *([-1] if en.posiciones(f) > len(f["y"]) else [])]], device=self.d)
         otras, vale = (o != y) & (y >= 0), torch.ones(len(o), device=self.d)
         if "dadas" in g[0]:
@@ -208,10 +230,16 @@ class Taller:
             for p in self.ps.values():  # fuera del «except»: hasta aquí el error sujeta la memoria
                 p.grad = None
             self.sin_ahorro, self.a_la_vez = (self.sin_ahorro * 2 // 3, self.sin_ahorro * 2 // 3) if self.sin_ahorro > 600 else (0, 2048 if self.sin_ahorro else self.a_la_vez // 2)
-            torch.cuda.empty_cache()
+            self._soltar()
             print(f"no cabe en la memoria: aprendo con {self.a_la_vez} fichas a la vez", flush=True)
 
     # --- Cuánto cabe ---
+
+    def _contar_filas(self) -> int:
+        """Las respuestas que se escriben a la vez y los ejercicios que hacen falta para que la tarjeta empiece llena."""
+        filas = self.esc.caben(max(map(len, self.entradas.values())) + self.a["max_fichas"])
+        self.llena = max(1, -(-filas // self.a["respuestas"]))
+        return filas
 
     def afinar(self, avisar=print) -> None:
         """Mide cuánto ocupa aprender una ficha y elige cuántas caben sin volver a calcular. Las respuestas a la vez las elige el escritor."""
@@ -229,9 +257,9 @@ class Taller:
         caben = int(torch.cuda.mem_get_info()[0] * 0.8 / por_ficha)
         # Sin volver a calcular va un tercio más deprisa, pero con menos de 600 fichas a la vez la tarjeta espera al procesador.
         self.sin_ahorro, self.a_la_vez = (caben, caben) if caben >= 600 else (0, self.a_la_vez)
-        largo = max(map(len, self.entradas.values())) + self.a["max_fichas"]
+        filas = self._contar_filas()
         avisar(f"al aprender, {por_ficha / 1e6:.1f} MB por ficha: {self.a_la_vez} a la vez{'' if self.sin_ahorro else ' ahorrando memoria'}; "
-               f"al escribir, {self.esc.caben(largo)} respuestas a la vez")
+               f"al escribir, {filas} respuestas a la vez")
 
 
 def fichas_de(g: list[dict]) -> int:

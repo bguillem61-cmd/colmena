@@ -84,6 +84,12 @@ func (a *App) cambiarCartera(palabras []string) (Recuperacion, error) {
 	if a.debeVales() || a.cfg.Pagos != nil && a.cfg.Pagos.AMedias() {
 		return Recuperacion{}, errAMedias
 	}
+	a.apagarEnsenar() // firma con la de antes: entrega lo suyo y, si hay que seguir, empieza otro con la nueva
+	defer func() {
+		if a.cfg.Ensenar != nil && a.miCartera() != nil && a.ctx != nil && a.ctx.Err() == nil {
+			_ = a.encenderEnsenar()
+		}
+	}()
 	v, err := a.cfg.Recuperar(palabras, true)
 	if err != nil {
 		return v, err

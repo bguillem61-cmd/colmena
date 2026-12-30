@@ -304,6 +304,8 @@ func (d *duelo) paso() {
 		h := d.hora()
 		p, err := d.mem.Pendiente(ctx)
 		debe(d.t, err)
+		_, err = d.m.c.Pendiente(ctx) // Finalizar recuerda el último que se vio: tienen que haber visto los dos lo mismo
+		debe(d.t, err)
 		prox, err := d.mem.ProximaEpoca(ctx)
 		debe(d.t, err)
 		s, err := d.mem.Asientos(ctx)

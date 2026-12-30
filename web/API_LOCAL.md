@@ -58,7 +58,7 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
   "v": 1,
   "version": "0.1.0",
   "sistema": "windows",
-  "funciones": ["trabajar", "cartera", "recuperar", "pagar", "chat", "ajustes", "detectar", "comprobar", "actualizar", "salir"],
+  "funciones": ["trabajar", "cartera", "recuperar", "pagar", "chat", "ajustes", "detectar", "comprobar", "responsables", "actualizar", "salir", "ensenar"],
   "encendido": true,
   "fase": "trabajando",
   "motivo": "examinando",
@@ -73,6 +73,8 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
   "monedas": {"simbolo": "ENSAYO", "pendientes": "3200000000000000000", "recibidas": "0", "proximo_pago_ms": 1767110400000},
   "red": {"perfil": "ensayo-publico", "aviso": "ENSAYO SIN VALOR: no se puede enviar y deja de funcionar en una fecha fija", "conectado": true, "puerta": "https://…", "turno": 123456},
   "actualizacion": null,
+  "otra_version": null,
+  "ensenar": null,
   "avisos": []
 }
 ```
@@ -82,7 +84,8 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
 - `funciones`: lo que este programa sabe hacer de verdad ahora mismo. Posibles: `trabajar` (empezar/parar), `cartera`,
   `recuperar` (volver a una cartera con sus 12 palabras; también cuando no hay ninguna que se pueda abrir), `pagar`
   (gastar monedas para pasar antes; solo si hay cartera y la red tiene ordenadores que contesten), `chat`,
-  `ajustes`, `detectar`, `comprobar`, `actualizar`, `salir`.
+  `ajustes`, `mejora` (hay una IA mejorada para probarla en privado), `detectar`, `comprobar`, `responsables` (ver y elegir quién
+  contesta en la red), `actualizar`, `salir`, `ensenar` (apartado 12: esta red tiene dónde enseñar; que el ordenador pueda es otra cosa).
 - `modelo`: `null` si aún no se sabe. `parche`: `null` o `{"nombre":"…","etiqueta":"L1"}`. `origen` = `modelo.creador` del manifiesto o, si no lo trae, `modelo.origen`.
 - `equipo.fichas_s_mil`: velocidad medida, en milésimas de ficha por segundo; `null` si no se ha medido.
 - `monedas`: `null` si no hay red, si no se puede leer o si la persona no ha aceptado el aviso ni gasta monedas: hasta entonces el
@@ -91,12 +94,16 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
   cadena. `proximo_pago_ms`: `null` si no se sabe.
 - `red`: `null` si el programa no trae ninguna red (`{"sin_red":true}`). El chat local funciona igual. `conectado` es del trabajo para la
   red: parado es `false` y no es un fallo (la web dice «Se conecta al trabajar»).
-- `actualizacion`: `null` o `{"version":"0.1.1","bytes":31000000,"notas":"…","estado":"disponible"}`;
-  `estado`: `disponible`, `bajando`, `lista`, `error`.
+- `actualizacion`: `null` o `{"version":"0.1.1","bytes":31000000,"notas":"…","estado":"disponible","aprueban":["puestos"],"sha256":"64 hex"}`;
+  `estado`: `disponible`, `bajando`, `lista`, `error`. `aprueban` dice quién responde de ella, y la web lo enseña siempre: `puestos` (los nueve, en la
+  cadena), `claves` (dos de las tres que lleva el programa) o los dos. `de_casa`: cuántos de los nueve eran entonces los de `red.json`, que puso quien hizo el
+  programa (con nueve, los dos caminos son el mismo); no está si no se sabe. `sha256` es el del paquete para este ordenador.
+- `otra_version`: lo mismo, cuando los puestos y las claves responden de dos distintas. La de los puestos va siempre en `actualizacion`. Se enseñan
+  las dos, cada una con su botón: ninguna tapa a la otra.
 - `avisos`: `[{"codigo":"poca_memoria","texto":"frase en español"}]`. Se enseñan tal cual. Dos son de la cartera, y llevan al lado el
   enlace para recuperarla: `cartera` (no se puede abrir: entonces faltan `trabajar` y `cartera` en `funciones` aunque haya red) y
   `cartera_cambiada` (no es la de antes; no sale si la ha cambiado la persona con `recuperar`). Con `sin_icono` la web no dice que el
-  programa sigue junto al reloj.
+  programa sigue junto al reloj. `version_antigua`: las claves del programa piden una versión más alta; se avisa y se sigue trabajando.
 
 ### `fase` y `motivo`
 
@@ -150,7 +157,7 @@ Que la ventana esté abierta no cambia nada: la bajada y el trabajo siguen aunqu
 | `POST /local/empezar` | `{}` o `{"ya": true}` | `202 {"ok":true}` |
 | `POST /local/parar` | `{}` | `202 {"ok":true}` |
 | `POST /local/salir` | `{}` | `202 {"ok":true}` y el programa se cierra del todo |
-| `POST /local/actualizar` | `{}` | `202 {"ok":true}`: baja, comprueba las firmas y reinicia. Nunca sin este clic |
+| `POST /local/actualizar` | `{"sha256":"64 hex"}` | `202 {"ok":true}`: baja justo ese paquete, comprueba su sha256 y reinicia. Nunca sin este clic. `{}` es la de `actualizacion`; una que no se había enseñado, 409 `sin_version` |
 
 - La primera vez, `empezar` baja la IA si falta y hace la prueba de 2 minutos aunque la persona esté usando el ordenador.
 - `{"ya": true}` es el botón «Seguir ahora, más despacio»: trabaja aunque el ordenador esté en uso, hasta que se pare
@@ -173,6 +180,7 @@ Que la ventana esté abierta no cambia nada: la bajada y el trabajo siguen aunqu
   "huecos_max": 4,
   "aviso_aceptado": null,
   "usar_monedas": false,
+  "mejora": false,
   "no_disponibles": []
 }
 ```
@@ -185,6 +193,8 @@ Que la ventana esté abierta no cambia nada: la bajada y el trabajo siguen aunqu
 - `huecos`: tareas a la vez, `1..huecos_max`.
 - `aviso_aceptado`: `null` o la versión del aviso que la persona aceptó antes de «Empezar».
 - `usar_monedas`: gastar monedas en las preguntas a la red para pasar antes. De fábrica `false`: solo lo enciende la persona.
+- `mejora`: contestar las preguntas de este ordenador con la IA mejorada, que es experimental. De fábrica `false`. Mientras se ayuda (`encendido`) se usa
+  siempre la de la red. Al cambiarlo, `modelo` cambia cuando acaba la charla que hubiera; si falta bajar algo, `modelo.listo` es `false` y `modelo.bytes`, lo que falta.
 - `no_disponibles`: nombres de ajustes que este sistema no permite (p. ej. `["arranque"]`). Se enseñan apagados y con su razón.
 
 ## 6. Cartera
@@ -307,6 +317,20 @@ Con el interruptor «Solo en mi ordenador» apagado, la web habla directamente c
 `spec/PROTOCOLO.md`, secciones 6 y 7), igual que en internet y con el mismo aviso. El programa solo interviene para firmar
 si se gastan monedas (sección 6).
 
+**Quién contesta.** Puede ser cualquiera que se anuncie con su firma, esté o no en `red.json`. Con `responsables` en `funciones`, el programa
+lo mira y lo comprueba (`interno/contestadores`), y encuentra otras puertas si no queda ninguna de `red.json`:
+
+- `GET /local/responsables` → `{"responsables":[…],"elegido":{"id","nombre","contacto","pais","ms"}|null,"puertas":["https://…"]}`. Cada uno:
+  `{"id","nombre","contacto","pais","de_red","desde_ms","en_linea","espera_s","parecido","elegido","n_equipos","codigo","equipos":[{"nodo","clave_x","puertas"}]}`.
+  `de_red`: viene escrito en `red.json`. `desde_ms`: desde cuándo lo conocen más de la mitad de las puertas que han contestado; no está firmado, y 0 es que no se sabe.
+  `parecido`: hay otro con un nombre que se confunde con el suyo, y la página lo avisa; nunca en los de `red.json` ni en el elegido. `codigo`: el principio y el
+  final de su dirección, veinte cifras: lo único que no puede copiar otro. `puertas`:
+  por dónde buscarlo. Puede tardar unos segundos si hay puertas apagadas.
+- `POST /local/responsable {"id"}` → lo mismo. Es siempre un clic de la persona. Con `""` vuelve a valer el primero de `red.json`. 409 `no_esta`.
+
+`elegido` puede no estar en la lista: ya no contesta, o ha cambiado de nombre o de contacto. Entonces la página pide elegir otra vez: nunca pasa una
+pregunta a otro por su cuenta. Tampoco le cuenta a uno lo que se habló con otro.
+
 ## 8. Lo público que también sirve el programa
 
 La misma web pide estas rutas a su propio origen. No llevan token (son datos públicos):
@@ -349,5 +373,42 @@ propios programas y no puede ir dentro de ellos.
 ```
 
 - `sistema`: `windows`, `mac`, `linux`. `arquitectura`: `x64`, `arm64`. `tipo`: `instalador`, `zip`, `deb`, `tar`.
+- `aprueban`: `["puestos"]` si la han aprobado los nueve puestos. Lo escribe la propia puerta cuando su dueño no pone otro fichero, con la última
+  aprobada; cada `url` es entonces `v1/ficheros/<sha256>`, de esa misma puerta. La página lo dice. Lleva además `numero` y `ficha`, con los que la
+  puerta sabe al arrancar cuál daba: la página no los usa.
 - `url` puede ser relativa a la página. `firmado`: si es `false`, la web explica los avisos de Windows y Mac.
 - Un archivo sin `url` o con un `sha256` que no tenga 64 letras hexadecimales no se enseña.
+
+## 12. Enseñar a la IA (función `ensenar`)
+
+El ordenador entrena a la IA de la red con su tarjeta gráfica (`interno/ensenar`). La tarjeta no se comparte: al empezar, el programa deja de
+ayudar de la otra forma y cierra su IA de contestar. Mientras tanto `empezar` y `chat` dan 409 `ensenando`. Todo va en `ensenar` de
+`/local/estado`; `null` si este programa no enseña o si aún no se ha mirado si el ordenador puede (tarda un segundo al abrir).
+
+```json
+{
+  "puede": true, "motivo": "Este ordenador puede enseñar con su tarjeta NVIDIA GeForce RTX 4090.", "otra": "", "con_memoria": false,
+  "encendido": true, "pausado": false, "aviso_aceptado": "2026-12-30", "bajado": 31400000000,
+  "fase": "aprendiendo", "detalle": "", "desde_ms": 1767024000000, "progreso": null,
+  "carrera": {"id": "64 hex", "paso": 41, "aportes": 12, "dentro": 11, "repasos": 3, "fichas": 90210, "huella": "64 hex"},
+  "total": {"carreras": 2, "dentro": 54, "repasos": 9, "fichas": 1290210},
+  "error": ""
+}
+```
+
+- `puede`: si no, `motivo` dice en una frase qué le falta y `otra`, qué otra cosa puede hacer. En Windows y Mac la web dice con sus palabras que
+  todavía es solo para Linux con tarjeta NVIDIA. `con_memoria`: parte de la IA se queda en la memoria del ordenador y va más despacio.
+- `encendido`: pulsó «Enseñar» y no «Parar». Se recuerda: al volver a abrir el programa, sigue, o sigue en pausa.
+- `fase`: `parado`, `mirando`, `bajando` (con `progreso`), `comprobando`, `preparando`, `buscando`, `al_dia`, `escribiendo`, `aprendiendo`,
+  `repasando`, `entregando`, `esperando` (sin `carrera`: no hay ninguna en marcha), `parando`, `pausado`, `error`. La web pone la frase de cada
+  una; `pruebas/ensenar.test.ts` mira que no falte ninguna. `error` es una frase en español ya lista.
+- `carrera` es en la que está ahora y `total`, todas las de esta cartera. Los números salen del registro público de cada carrera, no de lo que uno cree
+  haber hecho: `aportes` entregados, `dentro` los que ya cuentan, `repasos` hechos a otros, `fichas` de los aportes que cuentan.
+- `bajado`: bytes que ocupa lo bajado para enseñar, contando el modelo grande.
+
+| Orden | Cuerpo | Respuesta |
+|---|---|---|
+| `POST /local/ensenar/empezar` | `{"acepta":"2026-12-30"}` la primera vez; después `{}` | `202`. 409 `aviso`, `no_puede` (con la razón) o `parando` (aún entrega lo de antes) |
+| `POST /local/ensenar/pausar`, `/seguir` | `{}` | `202`. En pausa la tarjeta queda libre y lo bajado se queda |
+| `POST /local/ensenar/parar` | `{}` | `202` enseguida. Entrega lo hecho: puede tardar minuto y medio, con `fase` `parando` y `encendido` `false` |
+| `POST /local/ensenar/borrar` | `{}` | `{"libres": 9000000000}`. 409 `ensenando` si no se ha parado. El modelo grande se queda si es también el de contestar |

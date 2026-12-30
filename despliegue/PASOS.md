@@ -258,6 +258,16 @@ cp aviso/version-firmada.json "$R/" && git -C "$R" add version-firmada.json && g
 
 El aviso vale 90 días: antes de que caduque se firma otro, aunque no haya versión nueva.
 
+Esa misma ficha se propone también a los nueve puestos. Así la versión queda aprobada en la cadena, no caduca y la dan todas las puertas, también cuando
+GitHub o nuestras claves falten ([los pasos para cualquiera](../docs/publicar-una-version.md)). Tarda 7 días y no estorba a lo anterior:
+
+```bash
+red silla accion redactar version --ficha aviso/version.json --motivo "Versión 0.1.0" \
+  --direccion https://github.com/CUENTA/REPOSITORIO/releases/download/v0.1.0/version.json
+python3 despliegue/ensayo.py orden --permitir accion-version.json
+red silla accion enviar accion-version.json     # cuando «red silla accion ver» diga que la firman seis
+```
+
 - [ ] La página ofrece la 0.1.0 y ninguna candidata.
 - [ ] En un ordenador limpio: instalar, abrir, preguntar y ver la página Estado con las tres entradas y los nueve puestos.
 

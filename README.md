@@ -19,9 +19,12 @@ y solo se prueba en simulación. No ha habido auditoría externa. Esto no es una
 ## Para entenderlo
 
 - [Lo que todavía no es verdad](docs/limites.md). Léelo antes que nada.
-- [Quién controla cada parte](docs/quien-controla.md) y qué tiene que pasar para que deje de controlarla.
+- [Quién controla cada parte](docs/quien-controla.md) y qué tiene que pasar para que deje de controlarla. También
+  [cómo publicar una versión del programa sin nosotros](docs/publicar-una-version.md).
 - [Cómo comprobar tú las cuentas](docs/comprobar.md), con dos programas distintos.
-- [Cómo montar tu propia entrada a la red](docs/montar-una-puerta.md) y [cómo comprobar el trabajo de otros](docs/ser-arbitro.md).
+- [Cómo enseñar a la IA con tu tarjeta gráfica, o llevar una mesa](docs/ensenar.md), [cómo contestar preguntas con tu ordenador](docs/contestar.md),
+  [cómo montar tu propia entrada a la red](docs/montar-una-puerta.md) y [cómo comprobar el trabajo de otros](docs/ser-arbitro.md). Ni enseñar, ni
+  contestar, ni montar una mesa o una entrada necesita nuestro permiso.
 - [El problema de fondo](docs/problema-abierto.md): cómo sacar la mejor IA posible de muchos ordenadores distintos, y lo que hemos medido.
 
 Por dentro: [protocolo](spec/PROTOCOLO.md), [contratos](spec/CONTRATOS.md) y [cómo se comprueba que una respuesta salió de la IA acordada](spec/MOTOR.md).

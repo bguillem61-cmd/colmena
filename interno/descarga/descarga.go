@@ -6,6 +6,7 @@
 package descarga
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -21,9 +23,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -43,6 +47,14 @@ var (
 	sinDatos    = 45 * time.Second // corte de una conexión que no avanza
 	esperaCorta = 2 * time.Second  // primera espera entre reintentos
 	reintentos  = 4                // seguidos y sin avanzar nada, por fuente
+	ventana     = 10 * time.Second // cada cuánto se mira si una fuente da lo bastante
+)
+
+// Bytes por segundo. Con menos del primero, el mismo que exige una puerta a quien baja de ella, una fuente pierde el turno si queda otra por
+// probar. Con menos del segundo no se espera a ninguna: a ese paso no acabaría nunca.
+const (
+	ritmoMinimo = 32 << 10
+	goteo       = 1 << 10
 )
 
 var reSha = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -170,6 +182,12 @@ func NombreValido(n string) bool {
 // por "|". También valen los registros de imágenes (Docker Hub, GitHub) que dan un pase anónimo.
 // avance puede ser nil; se llama como mucho unas cinco veces por segundo.
 func Fichero(ctx context.Context, dir, nombre, sha string, bytes int64, fuentes []string, avance func(hechos, total int64)) (string, error) {
+	return FicheroDe(ctx, nuevoHTTP(), dir, nombre, sha, bytes, fuentes, avance)
+}
+
+// FicheroDe es como Fichero con otro cliente HTTP. Si las fuentes las puede poner cualquiera, tiene que ser uno que no visite direcciones
+// internas, tampoco tras una redirección (enlace.NuevoHTTP).
+func FicheroDe(ctx context.Context, h *http.Client, dir, nombre, sha string, bytes int64, fuentes []string, avance func(hechos, total int64)) (string, error) {
 	sha = strings.ToLower(sha)
 	switch {
 	case !NombreValido(nombre):
@@ -195,7 +213,7 @@ func Fichero(ctx context.Context, dir, nombre, sha string, bytes int64, fuentes 
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	d := &bajada{ruta: ruta, sha: sha, bytes: bytes, avance: avance}
+	d := &bajada{http: h, ruta: ruta, sha: sha, bytes: bytes, avance: avance}
 	d.parcial = parcialDe(ruta, sha)
 	if err := d.abrir(ctx); err != nil {
 		return "", err
@@ -233,6 +251,20 @@ func AMedias(datos string, man tipos.Manifiesto) int64 {
 	return min(i.Size(), man.Modelo.Bytes)
 }
 
+// EspacioLibre dice cuántos bytes quedan en el disco donde está, o estará, una carpeta. 0 si no se sabe.
+func EspacioLibre(dir string) uint64 {
+	for {
+		if n, err := espacioLibre(dir); err == nil {
+			return n
+		}
+		arriba := filepath.Dir(dir)
+		if arriba == dir {
+			return 0
+		}
+		dir = arriba
+	}
+}
+
 // Tamano escribe una cantidad de bytes para una persona.
 func Tamano(b int64) string {
 	switch {
@@ -245,8 +277,11 @@ func Tamano(b int64) string {
 }
 
 type bajada struct {
+	http               *http.Client
 	ruta, parcial, sha string
 	bytes, hechos      int64
+	llega              atomic.Int64 // todo lo recibido, para medir a cada fuente
+	conecta            bool         // ha contestado alguna, aunque sea que no: lo que falla no es la conexión de aquí
 	avance             func(int64, int64)
 	ultimo             time.Time
 	f                  *os.File
@@ -339,40 +374,123 @@ func (d *bajada) completo() bool {
 	return d.hechos == d.bytes && hex.EncodeToString(d.h.Sum(nil)) == d.sha
 }
 
-// traer prueba las fuentes por orden, dos vueltas. Cada una sigue donde se quedó la anterior.
+// marca es un punto al que se puede volver.
+type marca struct {
+	hechos int64
+	h      hash.Hash
+}
+
+func (d *bajada) marcar() marca {
+	if c, sabe := d.h.(hash.Cloner); sabe {
+		if h, err := c.Clone(); err == nil {
+			return marca{d.hechos, h}
+		}
+	}
+	return marca{}
+}
+
+// volver tira lo que se ha recibido desde un punto.
+func (d *bajada) volver(m marca) error {
+	if m.h == nil || d.hechos == m.hechos {
+		return nil
+	}
+	if err := d.f.Truncate(m.hechos); err != nil {
+		return err
+	}
+	if _, err := d.f.Seek(m.hechos, io.SeekStart); err != nil {
+		return err
+	}
+	d.hechos, d.h = m.hechos, m.h
+	return nil
+}
+
+// traer prueba las fuentes por orden, dos vueltas. Cada una sigue donde se quedó la anterior. Cualquiera puede apuntar en el Registro puertas
+// que dicen que lo tienen y después gotean: la que da muy poco pierde el turno, y no se vuelve a ella mientras quede otra.
 func (d *bajada) traer(ctx context.Context, fuentes []string) error {
 	var fallos []string
-	malas := map[int]bool{}
-	for vuelta := 0; vuelta < 2 && len(malas) < len(fuentes); vuelta++ {
-		for i, u := range fuentes {
-			for !malas[i] {
-				desde := d.hechos
-				err := d.fuente(ctx, u)
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-				var ed errorDisco
-				if errors.Is(err, ErrEspacio) || errors.As(err, &ed) {
-					return err
-				}
-				if err != nil {
-					var ef errorFuente
-					malas[i] = errors.As(err, &ef)
-					fallos = append(fallos, fmt.Sprintf("%s: %v", servidor(u), err))
-					break // la siguiente fuente continúa
-				}
-				if d.completo() {
-					return d.terminar(ctx)
-				}
-				// El contenido no coincide. Si todo venía de esta fuente, es ella la que está mal. Si
-				// había trozos de otra, no se sabe: se empieza de cero solo con esta.
-				if err := d.vaciar(); err != nil {
-					return err
-				}
-				fallos = append(fallos, fmt.Sprintf("%s: %v", servidor(u), ErrContenido))
-				malas[i] = desde == 0
+	malas, lentas := map[int]bool{}, map[int]float64{} // las que no sirven para este fichero, y las que van despacio, con su ritmo
+	dieron := map[int]bool{}
+	quedan := func(menos int) bool {
+		for i := range fuentes {
+			if _, lenta := lentas[i]; i != menos && !malas[i] && !lenta {
+				return true
 			}
 		}
+		return false
+	}
+	// una sigue con una fuente. err: no se puede seguir con ninguna.
+	una := func(i int, minimo float64, cada time.Duration, veces int) (hecho bool, err error) {
+		for !malas[i] {
+			antes := d.marcar()
+			desde, llega := d.hechos, d.llega.Load()
+			err := d.fuente(ctx, fuentes[i], minimo, cada, veces)
+			dieron[i] = dieron[i] || d.llega.Load() > llega
+			if ctx.Err() != nil {
+				return false, ctx.Err()
+			}
+			var ed errorDisco
+			if errors.Is(err, ErrEspacio) || errors.As(err, &ed) {
+				return false, err
+			}
+			if err != nil {
+				fallos = append(fallos, fmt.Sprintf("%s: %v", servidor(fuentes[i]), err))
+				var ef errorFuente
+				var l errLenta
+				malas[i] = errors.As(err, &ef)
+				if errors.As(err, &l) {
+					lentas[i] = float64(l)
+				}
+				if l > 0 && l < goteo && d.hechos-desde < 1<<20 { // lo que da una así puede no ser bueno, y no se pierde nada por tirarlo
+					return false, d.volver(antes)
+				}
+				return false, nil // la siguiente fuente continúa
+			}
+			if d.completo() {
+				return true, d.terminar(ctx)
+			}
+			// El contenido no coincide. Si todo venía de esta fuente, es ella la que está mal. Si
+			// había trozos de otra, no se sabe: se empieza de cero solo con esta.
+			if err := d.vaciar(); err != nil {
+				return false, err
+			}
+			fallos = append(fallos, fmt.Sprintf("%s: %v", servidor(fuentes[i]), ErrContenido))
+			malas[i] = desde == 0
+		}
+		return false, nil
+	}
+	for vuelta := range 2 {
+		for i := range fuentes {
+			if _, lenta := lentas[i]; malas[i] || lenta {
+				continue
+			}
+			minimo, cada, veces := float64(ritmoMinimo), ventana, 1
+			if !quedan(i) { // es la última: basta con que no vaya mucho peor que la mejor de las lentas
+				minimo, cada = goteo, 6*ventana
+				for _, r := range lentas {
+					minimo = max(minimo, r/2)
+				}
+			}
+			// Con una que no contesta se insiste solo si es la única, si antes sí daba o si no contesta nadie, que será cosa de esta conexión.
+			if len(fuentes) == 1 || dieron[i] && !quedan(i) || vuelta > 0 && !d.conecta {
+				veces = reintentos
+			}
+			if len(fuentes) == 1 { // no hay donde elegir: se aguanta un corte de varios minutos
+				cada = 30 * ventana
+			}
+			if hecho, err := una(i, minimo, cada, veces); hecho || err != nil {
+				return err
+			}
+		}
+	}
+	// Quizá lo lento sea la conexión de aquí: se sigue con las que más daban y con más paciencia.
+	mejores := slices.SortedFunc(maps.Keys(lentas), func(i, j int) int { return cmp.Compare(lentas[j], lentas[i]) })
+	for _, i := range mejores[:min(len(mejores), 3)] {
+		if hecho, err := una(i, max(goteo, lentas[i]/2), 6*ventana, reintentos); hecho || err != nil {
+			return err
+		}
+	}
+	if n := len(fallos); n > 8 {
+		fallos = append(fallos[:8:8], fmt.Sprintf("y %d fallos más", n-8))
 	}
 	return fmt.Errorf("no se ha podido bajar %s. Comprueba la conexión a internet y vuelve a intentarlo: lo ya bajado se aprovecha. Detalle: %s", filepath.Base(d.ruta), strings.Join(fallos, "; "))
 }
@@ -429,8 +547,35 @@ func servidor(u string) string {
 	return u
 }
 
+// errLenta: da tantos bytes por segundo, y son muy pocos.
+type errLenta float64
+
+func (e errLenta) Error() string {
+	return fmt.Sprintf("va demasiado despacio, a %s por segundo", Tamano(int64(e)))
+}
+
+// vigilar corta una fuente si en alguna ventana da menos de esos bytes por segundo. Cuenta todo su tiempo, también las esperas entre
+// reintentos: si no, bastaría con dar un byte y cortar, una y otra vez.
+func (d *bajada) vigilar(ctx context.Context, cortar context.CancelCauseFunc, minimo float64, cada time.Duration) {
+	t := time.NewTicker(cada)
+	defer t.Stop()
+	for antes := d.llega.Load(); ; {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			ya := d.llega.Load()
+			if r := float64(ya-antes) / cada.Seconds(); r < minimo {
+				cortar(errLenta(r))
+				return
+			}
+			antes = ya
+		}
+	}
+}
+
 // fuente sigue bajando de una fuente hasta completar el tamaño, con reintentos.
-func (d *bajada) fuente(ctx context.Context, u string) error {
+func (d *bajada) fuente(ctx context.Context, u string, minimo float64, cada time.Duration, reintentos int) (err error) {
 	partes := strings.Split(u, "|")
 	for i := range partes {
 		partes[i] = strings.TrimSpace(partes[i])
@@ -438,7 +583,19 @@ func (d *bajada) fuente(ctx context.Context, u string) error {
 			return errorFuente{err}
 		}
 	}
-	c := &cliente{http: nuevoHTTP()}
+	ctx, cortar := context.WithCancelCause(ctx)
+	defer cortar(nil)
+	var ultimo error
+	defer func() {
+		var l errLenta
+		if err != nil && errors.As(context.Cause(ctx), &l) {
+			if err = l; l == 0 && ultimo != nil { // no es que vaya despacio: es que no contesta
+				err = ultimo
+			}
+		}
+	}()
+	go d.vigilar(ctx, cortar, minimo, cada)
+	c := &cliente{http: d.http, contesta: &d.conecta}
 	defer c.http.CloseIdleConnections()
 	var tam []int64
 	seguidos := 0
@@ -462,6 +619,7 @@ func (d *bajada) fuente(ctx context.Context, u string) error {
 		if ctx.Err() != nil || errors.As(err, &ef) || errors.As(err, &ed) || errors.Is(err, ErrEspacio) {
 			return err
 		}
+		ultimo = err
 		if d.hechos > antes {
 			seguidos = 0
 		}
@@ -497,6 +655,7 @@ func (d *bajada) tramo(ctx context.Context, c *cliente, partes []string, tam []i
 		for salto := en; salto > 0; {
 			vigia.Reset(sinDatos)
 			n, err := io.CopyN(io.Discard, r.Body, min(salto, 1<<20))
+			d.llega.Add(n)
 			if err != nil {
 				return fmt.Errorf("conexión cortada: %w", err)
 			}
@@ -515,6 +674,7 @@ func (d *bajada) tramo(ctx context.Context, c *cliente, partes []string, tam []i
 				return errorDisco{e}
 			}
 			d.h.Write(b[:n])
+			d.llega.Add(int64(n))
 			d.hechos += int64(n)
 			quedan -= int64(n)
 			d.contar(false)
@@ -549,8 +709,9 @@ func direccionValida(u string) error {
 // --- peticiones ---
 
 type cliente struct {
-	http  *http.Client
-	pases map[string]string // pase anónimo por servidor
+	http     *http.Client
+	contesta *bool             // se pone en cuanto llega una respuesta
+	pases    map[string]string // pase anónimo por servidor
 }
 
 func nuevoHTTP() *http.Client {
@@ -580,6 +741,7 @@ func (c *cliente) hacer(ctx context.Context, u, rango string) (*http.Response, e
 		if err != nil {
 			return nil, err
 		}
+		*c.contesta = true
 		if r.StatusCode == http.StatusUnauthorized && vez == 0 {
 			reto := r.Header.Get("WWW-Authenticate")
 			r.Body.Close()

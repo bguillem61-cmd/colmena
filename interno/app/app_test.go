@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,6 +24,7 @@ import (
 
 	"colmena/interno/motor"
 	"colmena/interno/sobre"
+	"colmena/interno/tipos"
 	"colmena/web"
 )
 
@@ -685,7 +687,7 @@ func TestEstadoTieneTodosLosCampos(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, k := range []string{"v", "version", "sistema", "funciones", "encendido", "fase", "motivo", "detalle", "desde_ms", "sigue_en_s", "despierto", "progreso",
-		"modelo", "equipo", "hoy", "monedas", "red", "actualizacion", "avisos"} {
+		"modelo", "equipo", "hoy", "monedas", "red", "actualizacion", "ensenar", "avisos"} {
 		if _, hay := v[k]; !hay {
 			t.Errorf("falta %s", k)
 		}
@@ -934,6 +936,60 @@ func TestCambiaDeIASola(t *testing.T) {
 	if r, err := m.pag.preguntar(context.Background(), "hola"); err != nil || r.Modelo != sobre.ID(jsonDe(dos)) {
 		t.Fatal("en privado sigue sirviendo la que hay:", r, err)
 	}
+}
+
+// La IA mejorada es solo para las preguntas de la persona. Al empezar a ayudar vuelve la de la red, al parar vuelve la mejorada, y se recuerda
+// al abrir el programa otro día.
+func TestIAMejorada(t *testing.T) {
+	red, mejor := manifiestoDePrueba(), manifiestoDePrueba()
+	mejor.Parche = &tipos.Parche{Tipo: "lora", Archivo: "mejora.gguf", Bytes: 7, Sha256: strings.Repeat("c", 64), Etiqueta: "experimental"}
+	var ayuda atomic.Bool
+	poner := func(c *Config, m *montaje) {
+		c.Oficial, c.Mejora = sobre.ID(jsonDe(red)), sobre.ID(jsonDe(mejor))
+		m.ia.cambia = func(sha string) {
+			m.ia.manifiest = map[string]tipos.Manifiesto{c.Oficial: red, c.Mejora: mejor}[sha]
+		}
+		c.NuevoNodo = func(_ context.Context, mo motor.Motor, _ int) (Nodo, error) {
+			if x, _, _ := m.ia.Manifiesto(context.Background()); x.Parche != nil {
+				t.Error("ayuda con la mejorada: los demás darían su trabajo por malo")
+			}
+			ayuda.Store(true)
+			return &nodoDePrueba{m: mo}, nil
+		}
+	}
+	dir := t.TempDir()
+	m := montar(t, dir, poner)
+	con := func(mejorada bool) func(Estado) bool {
+		return func(e Estado) bool { return e.Modelo != nil && (e.Modelo.Parche != nil) == mejorada }
+	}
+	pregunta := func(quiero tipos.Manifiesto) {
+		t.Helper()
+		m.manda("/local/modelo/bajar", "{}")
+		m.hasta("está bajada", func(e Estado) bool { return e.Modelo != nil && e.Modelo.Listo })
+		if r, err := m.pag.preguntar(context.Background(), "hola"); err != nil || r.Modelo != sobre.ID(jsonDe(quiero)) {
+			t.Fatal(r, err)
+		}
+	}
+	if e := m.hasta("empieza con la de siempre", con(false)); !slices.Contains(e.Funciones, "mejora") {
+		t.Fatal("la página no sabe que hay una mejorada", e.Funciones)
+	}
+	pregunta(red)
+	m.manda("/local/ajustes", `{"mejora":true}`)
+	m.hasta("pasa a la mejorada", con(true))
+	pregunta(mejor)
+	m.manda("/local/empezar", `{"acepta":"1"}`)
+	m.hasta("ayuda con la de la red", func(e Estado) bool { return ayuda.Load() && con(false)(e) }) // tras una charla descansa un rato, pero ya está
+	m.manda("/local/parar", "{}")
+	m.hasta("al parar vuelve la mejorada", con(true))
+	pregunta(mejor)
+	m.cerrar()
+
+	m = montar(t, dir, poner)
+	m.hasta("se recuerda", con(true))
+	pregunta(mejor)
+	m.manda("/local/ajustes", `{"mejora":false}`)
+	m.hasta("vuelve la de siempre", con(false))
+	pregunta(red)
 }
 
 // nodoQueCambia trabaja hasta que la red pasa a otra IA.

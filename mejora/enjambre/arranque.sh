@@ -1,6 +1,6 @@
 #!/bin/bash
 # Pone a trabajar una máquina alquilada recién nacida. La llama la orden que escribe `orden.py`; todo viene en variables:
-#   PAPEL    mesa (guarda el añadido y además aprende), equipo (se une a una mesa) u orden (cualquier otra cosa de mejora/)
+#   PAPEL    mesa (guarda el añadido y además aprende), equipo (se une a una mesa), orden (cualquier otra cosa de mejora/) o grande (arranque_grande.sh)
 #   NOMBRE   letras y cifras, distinto en cada máquina
 #   MESA     http://IP:PUERTO, para PAPEL=equipo
 #   AJUSTES  los de la mesa, o una lista de carreras seguidas (turnos.py); con PAPEL=orden, la orden entera. En ella $BASE, $MANIFIESTO, $DATOS y $SALIDA dicen dónde está cada cosa,
@@ -10,6 +10,7 @@
 #   HASTA    segundo (hora unix) en el que la máquina se borra sola pase lo que pase
 # Lo que se escribe aquí es lo único que se ve desde fuera, así que cada fase dice qué hace y cuánto lleva.
 set -uo pipefail
+[ "${PAPEL:-}" = grande ] && exec bash "$(dirname "$0")/arranque_grande.sh"
 raiz=$(cd "$(dirname "$0")/../.." && pwd)
 t0=$(date +%s)
 di() { echo "[$(($(date +%s) - t0)) s] $*"; }
@@ -18,6 +19,9 @@ borrar() { [ -n "${CONTAINER_ID:-}" ] && python3 -m enjambre.orden --borrar; }
 falla() { di "FALLA: $*. Se borra en dos minutos"; sleep "${ESPERA_FALLO:-120}"; borrar; exit 1; }
 cd "$raiz/mejora" || exit 1
 export PYTHONPATH="$raiz/llama/gguf-py${PYTHONPATH:+:$PYTHONPATH}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+# En una máquina de 256 procesadores solo nos tocan unos cuantos, pero los programas abrirían un hilo por cada uno y se estorbarían hasta casi pararse.
+h=${OMP_NUM_THREADS:-$(($(nproc) < 8 ? $(nproc) : 8))}
+export OMP_NUM_THREADS=$h MKL_NUM_THREADS=$h OPENBLAS_NUM_THREADS=$h RAYON_NUM_THREADS=$h GOMP_SPINCOUNT=${GOMP_SPINCOUNT:-1000}
 puerto=${PUERTO:-8080} man="$raiz/manifiesto.json" datos="$raiz/datos" base="${BASE:-$raiz/base}" AJUSTES=${AJUSTES:-}
 export BASE="$base" MANIFIESTO="$man" DATOS="$datos" SALIDA="$raiz/resultados"
 fuera="http://${PUBLIC_IPADDR:-127.0.0.1}:$(printenv "VAST_TCP_PORT_$puerto" || echo "$puerto")"
@@ -49,6 +53,7 @@ mesa)
   preparar
   mkdir -p "$SALIDA"
   python3 -m enjambre.turnos --carreras "$AJUSTES" --despues "${DESPUES:-}" || di "algo ha fallado: está dicho arriba"
+  [ -n "$(ls -A "$SALIDA")" ] || { di "solo ha ayudado a otras: aquí no hay nada que recoger. Adiós"; borrar; exit 0; }
   python3 -m enjambre.ventana --carpeta "$SALIDA" --puerto "$puerto" &
   esperar_recogida "$SALIDA"
   ;;

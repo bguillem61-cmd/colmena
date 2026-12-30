@@ -46,14 +46,15 @@ export function limite(ms: number, ...otras: (AbortSignal | undefined)[]) {
   };
 }
 
-/** El cuerpo de una respuesta, con un tope: una puerta mala podría no acabarlo nunca. */
-export async function leerCuerpo(r: Response, max: number): Promise<Bytes> {
+/** El cuerpo de una respuesta, con un tope: una puerta mala podría no acabarlo nunca. A llega se le dice cuánto se lleva recibido. */
+export async function leerCuerpo(r: Response, max: number, llega?: (bytes: number) => void): Promise<Bytes> {
   const trozos: Bytes[] = [];
   let n = 0;
   const l = r.body?.getReader();
   for (let x = await l?.read(); x && !x.done; x = await l!.read()) {
     trozos.push(x.value);
     n += x.value.length;
+    llega?.(n);
     if (n > max) {
       l!.cancel().catch(() => {});
       throw new Error("respuesta demasiado grande");
@@ -62,7 +63,7 @@ export async function leerCuerpo(r: Response, max: number): Promise<Bytes> {
   return new Uint8Array(await new Blob(trozos).arrayBuffer());
 }
 
-const leerJson = async (r: Response, max: number): Promise<any> => JSON.parse(new TextDecoder().decode(await leerCuerpo(r, max)));
+const leerJson = async (r: Response, max: number, llega?: (bytes: number) => void): Promise<any> => JSON.parse(new TextDecoder().decode(await leerCuerpo(r, max, llega)));
 
 export async function comoFallo(r: Response): Promise<Fallo> {
   let codigo = `http_${r.status}`;
@@ -85,6 +86,25 @@ export async function json(url: string, ms = 8000, opciones: RequestInit = {}, p
     const r = await fetch(url, { credentials: "omit", cache: "no-store", ...opciones, signal: l.signal });
     if (!r.ok) throw await comoFallo(r);
     return await leerJson(r, 4 * 1024 * 1024);
+  } finally {
+    l.soltar();
+  }
+}
+
+/**
+ * Como json, para una respuesta que puede ser larga: ms es lo que se espera a que empiece y a que siga llegando, si llega deprisa; total, a que
+ * acabe. Con una conexión lenta tarda; a quien la da con cuentagotas no se le espera.
+ */
+export async function jsonLargo(url: string, ms: number, total: number): Promise<any> {
+  const ini = Date.now();
+  const l = limite(ms);
+  try {
+    const r = await fetch(url, { credentials: "omit", cache: "no-store", signal: l.signal });
+    if (!r.ok) throw await comoFallo(r);
+    return await leerJson(r, 2 * 1024 * 1024, (n) => {
+      const van = Date.now() - ini;
+      if (n > 16 * (van - 1000)) l.otraVez(Math.max(0, Math.min(ms, total - van))); // 16 KB por segundo
+    });
   } finally {
     l.soltar();
   }

@@ -41,9 +41,8 @@ func nuevoSeguidorDe(red perfil.Red, datos string, reg *slog.Logger) *vigencias.
 	if c := vivas.AbrirPerezosa(red); c != nil {
 		lee = c.(vigencias.Registro)
 	}
-	puertas := func() []string {
-		l, _ := enlace.LeerPuertas(datos)
-		return append(l, red.Puertas...)
+	puertas := func() []string { // también las que ya se conocían de otro día
+		return slices.Concat(guiaDe(red, datos, reg).Puertas(), red.Puertas)
 	}
 	return vigencias.NuevoSeguidor(red, lee, vigencias.DePuertas(enlace.NuevoHTTP(red.Perfil.Nombre == "local"), puertas), carpetaVigencias(datos, red), reg)
 }

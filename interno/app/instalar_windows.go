@@ -13,7 +13,7 @@ func puedeInstalar(clase string) bool { return clase == "instalador" }
 // con las opciones normales (las de una instalación hecha con el instalador).
 func instalar(_ context.Context, ruta, clase string, _ []string) error {
 	if clase != "instalador" {
-		return errors.New("esta copia del programa no se puede actualizar sola: baja la versión nueva de la página oficial")
+		return errors.New("esta copia del programa no se puede actualizar sola: baja la versión nueva en la página de cualquier entrada a la red")
 	}
 	return lanzar(ruta, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ACTUALIZAR=1")
 }

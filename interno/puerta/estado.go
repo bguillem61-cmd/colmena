@@ -145,6 +145,9 @@ func (p *Puerta) getRed(w http.ResponseWriter, r *http.Request) {
 func (p *Puerta) getFichero(w http.ResponseWriter, r *http.Request) {
 	sha := strings.ToLower(r.PathValue("sha"))
 	f, ok := p.fich.leer(sha)
+	if !ok && p.darDeDisco(w, r, sha) {
+		return
+	}
 	if !ok {
 		p.falla(w, r, http.StatusNotFound, "fichero", "Esta puerta no tiene ese fichero.")
 		return
@@ -258,6 +261,8 @@ func (p *Puerta) hacerEstado(ctx context.Context, ahora time.Time) map[string]an
 
 	ps, ajenos := p.estadoPuestos()
 	e["puestos"], e["control"] = ps, controlDe(ajenos, p.sil.Aviso())
+	otras := p.sil.Contestan()
+	e["puertas"] = noNula(otras[:min(len(otras), 50)])
 
 	cs := []map[string]any{}
 	c := p.correo

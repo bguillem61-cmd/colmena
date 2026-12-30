@@ -1,0 +1,113 @@
+"""La semana, contada desde la cadena de una carrera de verdad en un solo proceso; las dos ramas de una carrera partida; y la nota. El otro calculador se compara en pruebas/diferencial.py."""
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+MEJORA = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(MEJORA), str(MEJORA / "enjambre" / "pruebas")]
+pytest.importorskip("numpy")
+from premios import nota, ramas, reparto, semana  # noqa: E402
+from relevistas import hasta  # noqa: E402
+from test_relevo import sitio  # noqa: E402, F401
+
+
+@pytest.fixture
+def carrera(sitio):  # noqa: F811
+    a = sitio.crear(pasos_max=8, repasar=0.5)
+    for e in sitio.equipos(a, 3):
+        e.join(60)
+    hasta(lambda: a.mesa.fin, "el final")
+    return a.mesa.dir
+
+
+def test_la_carrera_entera_da_lo_mismo_por_los_dos_caminos(carrera):
+    """Con los registros de siempre (historia, repasos y estado) y con la cadena sola salen las mismas unidades, y partiendo el tiempo en dos no se pierde ni se inventa ningún aporte."""
+    ls = [l for l in (carrera / "apuntes.jsonl").read_bytes().split(b"\n") if l]
+    es = [semana.eslabon(l) for l in ls]
+    ultimo, fin = es[-1]["id"], es[-1]["ms"] + 1
+    u = semana.ensenado(carrera, ultimo, 0, fin)
+    antes = reparto.calcular(carrera, {}, {"epoca": 1, "liquidador": "0x" + "1" * 40, "fondo": "0x" + "2" * 40, "presupuesto": 10**20, "meta": 10**6, "mejora_milesimas": 0})
+    assert u and u == antes["unidades"]
+    medio = es[4]["ms"]
+    dentro = lambda a, b: {x["nombre"] for e in es if a <= e["ms"] < b for x in e["aportes"]}
+    assert dentro(0, medio) | dentro(medio, fin) == dentro(0, fin) and not dentro(0, medio) & dentro(medio, fin)
+    # Quien pone una nota falsa pierde todo lo de esa semana, y nada de la otra.
+    malo = next(x for e in es if e["ms"] < medio for x in e["aportes"])
+    assert malo["cuenta"] not in semana.ensenado(carrera, ultimo, 0, medio, [malo["nombre"]])
+    assert semana.ensenado(carrera, ultimo, medio, fin, [malo["nombre"]]) == semana.ensenado(carrera, ultimo, medio, fin)
+    assert not set(u) & set(semana.ensenado(carrera, ultimo, 0, fin, no_cobra=lambda c: True))
+    # Sin un fichero, o con otro, no hay cuentas.
+    f = next((carrera / "respuestas").glob("*.json"))
+    b = f.read_bytes()
+    for x in (b + b" ", None):
+        f.unlink() if x is None else f.write_bytes(x)
+        with pytest.raises(semana.NoVale):
+            semana.ensenado(carrera, ultimo, 0, fin)
+    f.write_bytes(b)
+    with pytest.raises(semana.NoVale, match="no está el último"):
+        semana.ensenado(carrera, "a" * 64, 0, fin)
+
+
+def test_la_receta_no_cambia_con_lo_de_cada_semana(carrera):
+    c = json.loads((carrera / "mesa.json").read_text())
+    def con(**k):
+        x = {n: v for n, v in c.items() if n != "id"} | k
+        return semana.ajustes(json.dumps(x | {"id": semana.huella(x)}, indent=1).encode())["receta"]
+    igual = con()
+    assert igual == con(nombre="otra", azar="ab" * 32, banco="b" * 64, ejercicios=9, parte_de="c" * 64, ajustes=c["ajustes"] | {"minutos": 7.5}, relevo=c["relevo"] | {"primera": "0x" + "9" * 40, "desde": 5})
+    assert igual != con(ajustes=c["ajustes"] | {"coseno_min": 0.1}) and igual != con(manifiesto="d" * 64) and igual != con(relevo=c["relevo"] | {"ventana": 1})
+    with pytest.raises(semana.NoVale):
+        semana.ajustes(json.dumps(c | {"nombre": "cambiado"}).encode())
+
+
+def test_de_donde_parte_una_carrera():
+    """La ficha del modelo mejorado de la red dice de qué fichero sigue una carrera, que no es el que abre el motor."""
+    red1 = json.loads((MEJORA.parent / "spec/manifiestos/qwen3.6-35b-a3b-red-1.json").read_text())
+    p = red1["parche"]
+    assert p["aprendido"] != p["sha256"] and semana.parten([red1]) == {p["aprendido"]}
+    assert semana.parten([{}, {"parche": None}, {"parche": {"sha256": "AB"}}]) == {"", "ab"}
+
+
+def test_dos_ramas(carrera, tmp_path):
+    """Gana la que tiene detrás a quien ya trabajaba; una que no cumple las reglas pierde siempre, y da igual cuál se conociera antes."""
+    ls = (carrera / "apuntes.jsonl").read_bytes().splitlines(keepends=True)
+    conf = json.loads((carrera / "mesa.json").read_text())
+    (tmp_path / "entera").write_bytes(b"".join(ls))
+    (tmp_path / "corta").write_bytes(b"".join(ls[:5]))
+    (tmp_path / "rota").write_bytes(b"".join(ls[:3] + ls[4:]))
+    e = lambda a, b: ramas.elegir(conf, tmp_path / a, tmp_path / b)["mejor"]
+    assert [e(*x) for x in (("entera", "corta"), ("corta", "entera"), ("entera", "rota"), ("rota", "corta"), ("rota", "rota"))] == ["una", "otra", "una", "otra", "una"]
+
+
+def test_la_nota(tmp_path):
+    pytest.importorskip("reasoning_gym")
+    import hashlib
+    import subprocess
+    d, azar = tmp_path / "examen", hashlib.sha256(b"azar").hexdigest()
+    subprocess.run([sys.executable, str(MEJORA.parent / "pruebas" / "examen_de_mentira.py"), str(d), "100", azar], check=True, timeout=120)
+    c = nota.cuenta(d, 100, azar, ensayo=True)
+    assert c["preguntas"] == 200 and c["antes"] == 50 and c["despues"] == 62.5 and 7000 < c["mejora"] < 9000
+    for mal, ronda, a, ensayo in (("de verdad", 100, azar, False), ("otra ronda", 101, azar, True), ("otro azar", 100, "0" * 64, True)):
+        with pytest.raises(nota.NoSale):
+            nota.cuenta(d, ronda, a, ensayo)
+            raise AssertionError(mal)
+    # Cambiar una pregunta, o quitar una respuesta, se ve. Si falta una, cuenta en contra.
+    f = d / "respuestas/ensenado/respuestas.jsonl"
+    ls = f.read_text().splitlines(keepends=True)
+    f.write_text("".join(ls[1:]))
+    assert nota.cuenta(d, 100, azar, True)["mejora"] < c["mejora"]
+    f.write_text("".join(ls))
+    p = d / "examen-grande.jsonl"
+    b = p.read_text()
+    p.write_text(b.replace('"n":1', '"n":2', 1) if '"n":1' in b else b.replace('"n":2', '"n":1', 1))
+    m = json.loads((d / "examen-grande.meta.json").read_text())
+    (d / "examen-grande.meta.json").write_text(json.dumps(m | {"sha256": hashlib.sha256(p.read_bytes()).hexdigest()}))
+    with pytest.raises(nota.NoSale, match="las preguntas no son"):
+        nota.cuenta(d, 100, azar, True)
+    p.write_text(b)
+    # El paquete sale siempre igual, y se abre con lo mismo.
+    assert nota.empaquetar(d) == nota.empaquetar(shutil.copytree(d, tmp_path / "copia"))

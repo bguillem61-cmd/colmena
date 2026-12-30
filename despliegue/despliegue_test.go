@@ -4,6 +4,7 @@ package despliegue
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -355,6 +356,112 @@ func TestComponerConRelevos(t *testing.T) {
 			t.Errorf("puesto %d: %+v %v", k+1, p, red.CuentasEmpresa)
 		}
 	}
+}
+
+// El código que viaja con una versión lo copian todas las puertas: no puede llevar una llave que alguien tuviera en esa carpeta. Y tiene que
+// salir igual desde el repositorio que desde el propio código, aunque se hayan corrido pruebas en medio.
+func TestElCodigoNoLlevaLlaves(t *testing.T) {
+	programa(t, "bash")
+	programa(t, "git")
+	repo := t.TempDir()
+	guion, err := os.ReadFile("../herramientas/codigo.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ignora, err := os.ReadFile("../.gitignore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for n, b := range map[string]string{"herramientas/codigo.sh": string(guion), ".gitignore": string(ignora), "go.mod": "module x\n", "cmd/red/main.go": "package main\n", "web/dist/página con espacios.html": "<p>", "pruebas/a.py": "1\n"} {
+		escribir(t, filepath.Join(repo, n), []byte(b))
+	}
+	orden := func(dir string, o ...string) string {
+		t.Helper()
+		s, err := lanzar(dir, nil, o...)
+		if err != nil {
+			t.Fatal(o, err, s)
+		}
+		return s
+	}
+	orden(repo, "git", "init", "-q")
+	orden(repo, "git", "add", "-A")
+	n := 0
+	copiar := func(dir, dice string) string { // la copia o, si tiene que negarse, por qué
+		t.Helper()
+		n++
+		copia := filepath.Join(t.TempDir(), fmt.Sprint("copia", n))
+		s, err := lanzar(dir, nil, "bash", "herramientas/codigo.sh", copia)
+		if (dice != "") != (err != nil) || !strings.Contains(s, dice) {
+			t.Fatalf("se esperaba «%s»: %v %s", dice, err, s)
+		}
+		return copia
+	}
+	lista := func(dir string) string {
+		t.Helper()
+		var l []string
+		err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				b, e := os.ReadFile(p)
+				r, _ := filepath.Rel(dir, p)
+				l, err = append(l, fmt.Sprintf("%s %x", filepath.ToSlash(r), sha256.Sum256(b))), e
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(l, "\n")
+	}
+
+	// Desde el repositorio: lo que git no quiere no va, y lo que no conoce para todo.
+	escribir(t, filepath.Join(repo, "v1.hex"), []byte("secreta"))
+	escribir(t, filepath.Join(repo, "claves/paga"), []byte("secreta"))
+	uno := copiar(repo, "")
+	sale := lista(uno)
+	if strings.Count(sale, "\n") != 6 || strings.Contains(sale, "v1.hex") || strings.Contains(sale, "claves") || !strings.Contains(sale, "FICHEROS.txt") || !strings.Contains(sale, "página con espacios.html") {
+		t.Fatal(sale)
+	}
+	escribir(t, filepath.Join(repo, "notas-de-casa.txt"), []byte("privado"))
+	copiar(repo, "notas-de-casa.txt")
+
+	// Desde el propio código, sin git, que es como lo tiene quien sigue sin nosotros.
+	if dos := lista(copiar(uno, "")); dos != sale {
+		t.Fatalf("no sale igual:\n%s\n%s", sale, dos)
+	}
+	for _, x := range []string{"pruebas/__pycache__/a.cpython-313.pyc", "dist/red-1.0.0-linux-x64.tar.gz", "web/node_modules/x/y.js", "contratos/out/x.json", "prueba.log"} {
+		escribir(t, filepath.Join(uno, x), []byte("lo dejan las herramientas"))
+	}
+	if dos := lista(copiar(uno, "")); dos != sale {
+		t.Fatalf("haber corrido una prueba cambia el código:\n%s", dos)
+	}
+	for _, x := range []string{"v1.hex", ".env", "claves/paga", "datos/cartera.json", "cmd/red/otra.go"} {
+		escribir(t, filepath.Join(uno, x), []byte("secreta"))
+		copiar(uno, x)
+		if err := os.Remove(filepath.Join(uno, x)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Quien lo cambia apunta lo suyo, y lo que quita deja de ir.
+	escribir(t, filepath.Join(uno, "cmd/red/otra.go"), []byte("package main\n"))
+	f, err := os.ReadFile(filepath.Join(uno, "FICHEROS.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	escribir(t, filepath.Join(uno, "FICHEROS.txt"), append(f, "cmd/red/otra.go\n"...))
+	if err := os.Remove(filepath.Join(uno, "pruebas/a.py")); err != nil {
+		t.Fatal(err)
+	}
+	tres := copiar(uno, "")
+	if s := lista(tres); !strings.Contains(s, "cmd/red/otra.go") || strings.Contains(s, "pruebas/a.py") {
+		t.Fatal(s)
+	}
+	if dos := lista(copiar(tres, "")); dos != lista(tres) {
+		t.Fatal("el código cambiado tampoco sale igual la segunda vez")
+	}
+	if err := os.Remove(filepath.Join(tres, "FICHEROS.txt")); err != nil {
+		t.Fatal(err)
+	}
+	copiar(tres, "sin una lista no sé")
 }
 
 // construir.sh se niega a hacer una versión que no se podría arreglar después en los ordenadores de la gente.

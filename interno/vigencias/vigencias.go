@@ -114,7 +114,16 @@ const maxFichero = 256 << 20
 
 // DePuertas es la forma normal de traer. Da igual quién dé un fichero: solo vale el contenido exacto.
 func DePuertas(h *http.Client, puertas func() []string) Traer {
-	return func(ctx context.Context, sha, donde string) (b []byte, err error) {
+	return DePuertasCon(h, puertas, maxFichero, 2*time.Minute, 4)
+}
+
+// impaciencia es lo que se espera a una puerta antes de pedírselo también a la siguiente. Es variable para probarlo sin esperar.
+var impaciencia = 3 * time.Second
+
+// DePuertasCon pide a cada puerta un fichero de hasta max bytes durante un plazo. Si una tarda empieza también con la siguiente, y así hasta
+// aLaVez: cualquiera puede apuntar en el Registro cientos de puertas que no contestan, y una detrás de otra no se acabaría nunca.
+func DePuertasCon(h *http.Client, puertas func() []string, max int64, plazo time.Duration, aLaVez int) Traer {
+	return func(ctx context.Context, sha, donde string) ([]byte, error) {
 		l := []string{donde}
 		if donde == "" {
 			l = nil
@@ -122,16 +131,44 @@ func DePuertas(h *http.Client, puertas func() []string) Traer {
 				l = append(l, strings.TrimRight(p, "/")+"/v1/ficheros/"+sha)
 			}
 		}
-		err = errors.New("no conozco ninguna puerta a la que pedírselo")
-		for _, u := range l {
-			c, fin := context.WithTimeout(ctx, 2*time.Minute)
-			_, err = enlace.Pedir(c, h, http.MethodGet, u, nil, &b, maxFichero)
-			fin()
-			if err == nil && sobre.ID(b) != sha {
-				err = errOtro
+		ctx, fin := context.WithCancel(ctx)
+		defer fin()
+		type dado struct {
+			b   []byte
+			err error
+		}
+		llega, van := make(chan dado), 0
+		err := errors.New("no conozco ninguna puerta a la que pedírselo")
+		for len(l) > 0 || van > 0 {
+			var otra <-chan time.Time
+			if van == 0 {
+				otra = time.After(0)
+			} else if len(l) > 0 && van < aLaVez {
+				otra = time.After(impaciencia)
 			}
-			if err == nil {
-				return b, nil
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case x := <-llega:
+				if x.err == nil {
+					return x.b, nil
+				}
+				van, err = van-1, x.err
+			case <-otra:
+				u := l[0]
+				l, van = l[1:], van+1
+				go func() {
+					c, fin := context.WithTimeout(ctx, plazo)
+					defer fin()
+					var x dado
+					if _, x.err = enlace.Pedir(c, h, http.MethodGet, u, nil, &x.b, max); x.err == nil && sobre.ID(x.b) != sha {
+						x.err = errOtro
+					}
+					select {
+					case llega <- x:
+					case <-ctx.Done():
+					}
+				}()
 			}
 		}
 		return nil, err

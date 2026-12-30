@@ -8,23 +8,30 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"colmena/interno/descarga"
+	"colmena/interno/perfil"
+	"colmena/interno/versiones"
 )
 
 const cadaCuantoVersion = 6 * time.Hour
 
-// avisosVersion: de dónde salen los avisos y quién puede firmarlos. Se copia al crear el programa.
+// avisosVersion: de dónde salen los avisos que firman las claves del programa. Se copia al crearlo.
 type avisosVersion struct {
 	claves, fuentes string
 	plazo           time.Duration // para bajar una versión nueva
+	local           bool          // se puede bajar de este mismo ordenador: solo en las pruebas
 }
 
-func avisosNormales() avisosVersion {
-	return avisosVersion{ClavesVersion, FuentesVersion, 30 * time.Minute}
+func avisosNormales(red *perfil.Red) avisosVersion {
+	return avisosVersion{ClavesVersion, FuentesVersion, 30 * time.Minute, enPruebas(red)}
 }
+
+// enPruebas dice si es la red de pruebas de una sola máquina: solo ahí hay sitios en direcciones internas.
+func enPruebas(r *perfil.Red) bool { return r != nil && r.Perfil.Nombre == "local" }
 
 func clienteVersiones() *http.Client {
 	t := http.DefaultTransport.(*http.Transport).Clone() // conserva el proxy del sistema
@@ -50,145 +57,244 @@ func traerCorto(ctx context.Context, c *http.Client, u string) ([]byte, error) {
 // buscarVersiones mira de vez en cuando si hay una versión nueva. Solo avisa: nunca instala.
 func (a *App) buscarVersiones(ctx context.Context) {
 	a.mu.Lock()
-	sin := a.avisos.claves == "" || a.avisos.fuentes == ""
+	sin := (a.avisos.claves == "" || a.avisos.fuentes == "") && a.cfg.VersionDePuestos == nil
 	a.mu.Unlock()
 	if sin {
 		return
 	}
-	espera := 20 * time.Second // que arranque primero lo importante
+	espera, cada, dicho := 20*time.Second, cadaCuantoVersion, "" // que arranque primero lo importante
+	if enPruebas(a.cfg.Red) {                                    // allí siete días son unos segundos
+		espera, cada = 2*time.Second, 5*time.Second
+	}
 	for {
 		select {
 		case <-time.After(espera):
 		case <-ctx.Done():
 			return
 		}
-		espera = cadaCuantoVersion
-		if err := a.mirarVersion(ctx); err != nil && ctx.Err() == nil {
-			a.cfg.Registro.Printf("aviso: no he podido mirar si hay versión nueva: %v", err)
-			espera = time.Hour
+		err := a.mirarVersion(ctx)
+		if err == nil || ctx.Err() != nil {
+			espera, dicho = cada, ""
+			continue
+		}
+		espera = min(max(2*espera, time.Hour), cada) // si uno de los dos caminos ya no existe, no se insiste cada hora
+		if err.Error() != dicho {
+			dicho = err.Error()
+			a.cfg.Registro.Printf("aviso: no he podido mirar del todo si hay versión nueva: %v", err)
 		}
 	}
 }
 
+// VersionAprobada es una que han aprobado los nueve puestos.
+type VersionAprobada struct {
+	versiones.Aprobada
+	Ficha versiones.Ficha
+	// DeCasa son los puestos que, cuando la firmaron, tenían todavía quienes puso quien hizo el programa (red.json). Con nueve de nueve, los
+	// dos caminos son el mismo, y hay que decirlo. -1 = no se sabe.
+	DeCasa int
+}
+
+// hallada es la última versión de la que responde alguien, sea o no más nueva que esta.
+type hallada struct {
+	versiones.Ficha
+	direccion string // donde se publicó su ficha, si la han aprobado los puestos
+	deCasa    *int   // VersionAprobada.DeCasa
+}
+
+// oferta es una versión más alta que esta, con el paquete de este ordenador y lo que ve la persona.
+type oferta struct {
+	hallada
+	fich versiones.Fichero // vacío si no hay ninguno para este ordenador
+	est  EstadoVersion
+}
+
+// aprobadaVista es la última versión aprobada por los nueve puestos que se ha visto en esa red: de ahí nunca se baja.
+type aprobadaVista struct {
+	Registro string `json:"registro"` // el contrato
+	N        int    `json:"n"`
+	Version  string `json:"version"`
+}
+
+// mirarVersion pregunta por los dos caminos. Cada uno lleva su cuenta de lo más alto que ha visto: quien robara las claves del programa
+// podría anunciar la 99999, y eso no debe tapar lo que aprueben los puestos.
 func (a *App) mirarVersion(ctx context.Context) error {
 	a.mu.Lock()
-	vista, de := a.g.VersionVista, a.avisos
+	vista, de, sabida := a.g.VersionVista, a.avisos, a.g.Aprobada
 	a.mu.Unlock()
-	claves, err := LeerClaves(de.claves)
+	var fallos []error
+	if de.claves != "" && de.fuentes != "" {
+		f, err := DeClaves(ctx, de.claves, de.fuentes, vista, a.cfg.Ahora())
+		if err == nil {
+			err = a.hallar(versiones.Claves, hallada{Ficha: f}, func(g *guardado) { g.VersionVista = f.Version })
+		}
+		fallos = append(fallos, err)
+	}
+	if a.cfg.VersionDePuestos != nil {
+		registro := ""
+		if a.cfg.Red != nil {
+			registro = strings.ToLower(a.cfg.Red.Contratos.Registro)
+		}
+		if sabida == nil || sabida.Registro != registro {
+			sabida = &aprobadaVista{Registro: registro} // de otra red: no cuenta
+		}
+		u, err := a.cfg.VersionDePuestos(ctx, sabida.N)
+		f := u.Ficha
+		switch {
+		case err != nil:
+		case u.N < sabida.N:
+			err = fmt.Errorf("la cadena dice que los puestos han aprobado %d versiones y ya eran %d: ese punto de acceso va atrasado", u.N, sabida.N)
+		case u.N == 0: // todavía no han aprobado ninguna
+		case sabida.Version != "" && versiones.MasAlta(sabida.Version, f.Version):
+			err = fmt.Errorf("los puestos han aprobado la versión %s, más vieja que la %s que ya habían aprobado", f.Version, sabida.Version)
+		default:
+			h := hallada{Ficha: f, direccion: u.Direccion}
+			if u.DeCasa >= 0 {
+				h.deCasa = &u.DeCasa
+			}
+			err = a.hallar(versiones.Puestos, h, func(g *guardado) { g.Aprobada = &aprobadaVista{registro, u.N, f.Version} })
+		}
+		fallos = append(fallos, err)
+	}
+	return errors.Join(fallos...)
+}
+
+// DeClaves da la versión más alta que firman las claves. Se miran todas las fuentes: una parada en una versión vieja no tapa a las demás.
+func DeClaves(ctx context.Context, claves, fuentes, vista string, ahora time.Time) (mejor versiones.Ficha, err error) {
+	k, err := LeerClaves(claves)
 	if err != nil {
-		return err
+		return mejor, err
 	}
 	c := clienteVersiones()
 	defer c.CloseIdleConnections()
 	var fallos []error
-	var mejor *VersionNueva
-	// Se miran todas las fuentes: una parada en una versión vieja no tapa a las demás.
-	for _, u := range strings.Split(de.fuentes, ",") {
+	for _, u := range strings.Split(fuentes, ",") {
 		b, err := traerCorto(ctx, c, strings.TrimSpace(u))
 		if err != nil {
 			fallos = append(fallos, err)
 			continue
 		}
-		v, err := ComprobarVersion(b, claves, vista, a.cfg.Ahora())
+		v, err := ComprobarVersion(b, k, vista, ahora)
 		if err != nil {
 			fallos = append(fallos, fmt.Errorf("%s: %w", u, err))
 			continue
 		}
-		if mejor != nil {
-			if n, _ := CompararVersiones(v.Version, mejor.Version); n <= 0 {
-				continue
-			}
+		if mejor.V == 0 || versiones.MasAlta(v.Version, mejor.Version) {
+			mejor = v
 		}
-		mejor = &v
 	}
-	if mejor == nil {
-		return errors.Join(fallos...)
+	if mejor.V == 0 {
+		return mejor, errors.Join(fallos...)
 	}
-	return a.ofrecer(*mejor)
+	return mejor, nil
 }
 
-// ofrecer enseña una versión ya comprobada, si es más alta que esta.
-func (a *App) ofrecer(v VersionNueva) error {
-	n, err := CompararVersiones(v.Version, a.cfg.Version)
-	if err != nil {
-		return err
-	}
+// hallar apunta una versión ya comprobada y pone al día lo que se ofrece. apuntar deja escrito hasta dónde se ha llegado.
+func (a *App) hallar(quien string, h hallada, apuntar func(*guardado)) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if v.Minima != "" {
-		m, err := CompararVersiones(a.cfg.Version, v.Minima)
-		a.vieja = err == nil && m < 0
+	if err := a.guardar(apuntar); err != nil {
+		return err
 	}
-	if a.g.VersionVista != v.Version {
-		a.g.VersionVista = v.Version
-		if err := a.g.escribir(a.cfg.Dir); err != nil {
-			return err
-		}
+	if a.halladas == nil {
+		a.halladas = map[string]hallada{}
 	}
-	if n <= 0 {
-		return nil // ya se tiene
+	a.halladas[quien] = h
+	if quien == versiones.Puestos {
+		// Solo los puestos, que son quienes pagan el trabajo, pueden decir que una versión ya no sirve para trabajar. Si bastaran las claves de
+		// quien hizo el programa, con ellas se podría parar a todo el mundo.
+		a.vieja = versiones.MasAlta(h.Minima, a.cfg.Version)
 	}
-	if a.estVer != nil && a.estVer.Version == v.Version && a.estVer.Estado != "error" {
-		return nil // ya está ofrecida o bajándose
-	}
-	f, hay := v.Para(sistemaPaquete(), a.cfg.Clase)
-	a.version, a.fichVer = &v, f
-	a.estVer = &EstadoVersion{Version: v.Version, Bytes: f.Bytes, Notas: v.Notas, Estado: "disponible"}
-	if !hay {
-		a.estVer.Detalle = "Bájala de la página oficial."
-	}
+	a.ofrecer()
 	return nil
+}
+
+// ofrecer prepara lo que se enseña: las versiones más altas que esta, y quién responde de cada una. Van primero las de los puestos, que
+// se anuncian 7 días antes a la vista de todos. Si los dos caminos dan el mismo paquete, es una sola. Se llama con mu tomado.
+func (a *App) ofrecer() {
+	if slices.ContainsFunc(a.ofertas, func(o *oferta) bool { return o.est.Estado == "bajando" || o.est.Estado == "lista" }) {
+		return // mientras se instala una no cambia nada
+	}
+	var l []*oferta
+	for _, quien := range []string{versiones.Puestos, versiones.Claves} {
+		h, hay := a.halladas[quien]
+		if !hay || !versiones.MasAlta(h.Version, a.cfg.Version) {
+			continue // ya se tiene
+		}
+		f, mia := h.Para(sistemaPaquete(), a.cfg.Clase)
+		if len(l) == 1 && l[0].Version == h.Version && mia && l[0].fich.Sha256 == f.Sha256 {
+			l[0].est.Aprueban = append(l[0].est.Aprueban, quien)
+			continue
+		}
+		o := &oferta{h, f, EstadoVersion{Version: h.Version, Bytes: f.Bytes, Notas: h.Notas, Estado: "disponible", Aprueban: []string{quien}, DeCasa: h.deCasa, Sha256: f.Sha256}}
+		switch {
+		case mia:
+		case slices.ContainsFunc(h.Ficheros, func(x versiones.Fichero) bool { return x.Sistema == sistemaPaquete() }):
+			o.est.Detalle = "Esta copia no se puede actualizar sola. Bájala en «Ayudar», en la página de cualquier entrada a la red."
+		default:
+			o.est.Detalle = "Esta versión no trae ningún paquete para un ordenador como este: hace falta que alguien lo haga."
+		}
+		l = append(l, o)
+	}
+	a.ofertas = l
+}
+
+// ofrecida da lo que se enseña de la oferta i, o nada. Se llama con mu tomado.
+func (a *App) ofrecida(i int) *EstadoVersion {
+	if i >= len(a.ofertas) {
+		return nil
+	}
+	e := a.ofertas[i].est
+	return &e
 }
 
 var errSinVersion = errors.New("no hay ninguna versión nueva que instalar")
 
-// Actualizar baja, comprueba e instala la versión ofrecida. Solo se llama cuando la persona pulsa.
-func (a *App) Actualizar() error {
+// Actualizar baja, comprueba e instala una versión ofrecida: la del paquete con ese sha256 o, sin él, la primera. Solo se llama cuando la
+// persona pulsa, y se instala justo lo que tenía delante.
+func (a *App) Actualizar(sha string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.version == nil || a.fichVer.Nombre == "" || !puedeInstalar(a.cfg.Clase) {
+	i := slices.IndexFunc(a.ofertas, func(o *oferta) bool { return o.fich.Nombre != "" && (sha == "" || o.fich.Sha256 == sha) })
+	if i < 0 || !puedeInstalar(a.cfg.Clase) {
 		return errSinVersion
 	}
-	if a.estVer.Estado == "bajando" || a.estVer.Estado == "lista" {
+	if slices.ContainsFunc(a.ofertas, func(o *oferta) bool { return o.est.Estado == "bajando" || o.est.Estado == "lista" }) {
 		return nil
 	}
-	e := *a.estVer
-	e.Estado, e.Detalle = "bajando", ""
-	a.estVer = &e
-	v, f := *a.version, a.fichVer
+	o := a.ofertas[i]
+	o.est.Estado, o.est.Detalle = "bajando", ""
 	go func() {
-		if err := a.instalarVersion(v, f); err != nil {
+		if err := a.instalarVersion(o); err != nil {
 			a.cfg.Registro.Printf("fallo al actualizar: %v", err)
 			a.mu.Lock()
-			e := *a.estVer
-			e.Estado, e.Detalle = "error", mayuscula(err.Error())
-			a.estVer = &e
+			o.est.Estado, o.est.Detalle = "error", mayuscula(err.Error())
 			a.mu.Unlock()
 		}
 	}()
 	return nil
 }
 
-func (a *App) instalarVersion(v VersionNueva, f FicheroVersion) error {
+func (a *App) instalarVersion(o *oferta) error {
 	dir := filepath.Join(a.cfg.Dir, carpetaVersiones)
 	a.mu.Lock()
-	plazo := a.avisos.plazo
+	plazo, local, aprueban := a.avisos.plazo, a.avisos.local, slices.Clone(o.est.Aprueban)
 	a.mu.Unlock()
 	ctx, fin := context.WithTimeout(a.ctx, plazo)
 	defer fin()
-	// descarga.Fichero solo acepta el contenido exacto del SHA-256 firmado.
-	ruta, err := descarga.Fichero(ctx, dir, f.Nombre, f.Sha256, f.Bytes, f.Fuentes, nil)
+	var puertas []string
+	if a.cfg.Puertas != nil {
+		puertas = a.cfg.Puertas(ctx)
+	}
+	ruta, err := o.fich.Bajar(ctx, dir, o.fich.Nombre, o.direccion, puertas, local) // nadie puede hacer que se visite la red de la persona
 	if err != nil {
 		return fmt.Errorf("no puedo bajar la versión nueva: %w", err)
 	}
-	// Entre el clic y ahora puede haber caducado: se vuelve a mirar la fecha.
-	if v.Caduca <= a.cfg.Ahora().Unix() {
+	// Entre el clic y ahora puede haber caducado: se vuelve a mirar la fecha. Lo que aprueban los puestos no caduca.
+	if !slices.Contains(aprueban, versiones.Puestos) && o.Caduca <= a.cfg.Ahora().Unix() {
 		return errors.New("el aviso de versión ha caducado mientras se bajaba")
 	}
 	a.mu.Lock()
-	e := *a.estVer
-	e.Estado = "lista"
-	a.estVer = &e
+	o.est.Estado = "lista"
 	a.mu.Unlock()
 	if a.cfg.OtroDir {
 		// El instalador de Windows abre la versión nueva sin opciones: con la carpeta de siempre se vería otra cartera.

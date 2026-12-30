@@ -45,7 +45,11 @@ func (a *Asiento) conLoSabido(ctx context.Context, e uint32) (*libro.Cuentas, er
 			g[i].Cargado = n.String()
 		}
 	}
-	return a.calcular(ctx, e, l, g)
+	x, err := a.miEnsenado(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	return a.calcular(ctx, e, l, g, x.ensenanza())
 }
 
 // porCuenta deja pasar de una en una las cosas de una misma cuenta. Las demás cuentas no esperan nunca: con

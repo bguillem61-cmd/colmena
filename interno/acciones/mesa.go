@@ -16,10 +16,12 @@ import (
 	"time"
 
 	"colmena/interno/cadena"
+	"colmena/interno/notas"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/versiones"
 	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -29,6 +31,9 @@ import (
 // DiasParaFirmar es lo más que puede quedarle a una acción, en DIA, para que un puesto la firme. Unas firmas que valieran meses
 // se podrían guardar para el peor momento.
 const DiasParaFirmar = 14
+
+// diasMadurez son los DIA que pasan desde que acaba una semana hasta que se pueden cerrar sus cuentas, como en el paquete libro y en el contrato.
+const diasMadurez = 30
 
 // Cadena es lo que un puesto necesita leer de los contratos. La cumple *cadena.Cliente.
 type Cadena interface {
@@ -48,6 +53,11 @@ type Config struct {
 	Dir    string // carpeta donde guarda lo que ha firmado; solo de este puesto
 	Cadena Cadena
 	Traer  vigencias.Traer // de las puertas: lo que un puesto comprueba es que lo puede bajar cualquiera
+	Hay    versiones.Hay   // que se pueda bajar un paquete de una versión del programa y sea el que dice; nil = no se mira
+	// Nota vuelve a hacer la cuenta de una nota, desde las preguntas y las respuestas publicadas. nil = este programa no puede, y entonces no la firma.
+	Nota func(ctx context.Context, n notas.Nota) error
+	// SinAnterior firma una versión aunque no se pueda comprobar que va después de la última aprobada. Lo pide una persona.
+	SinAnterior bool
 }
 
 // Apunte es lo que un puesto guarda y enseña de una acción.
@@ -287,7 +297,7 @@ func (m *Mesa) puedeFirmar(ctx context.Context, a Accion, c cadena.Accion, id [3
 			return fmt.Errorf("ese pago ya se hizo por el mismo motivo (%s)", x.ID)
 		}
 	}
-	return Revisar(ctx, m.c.Red, m.c.Cadena, m.c.Traer, a)
+	return revisar(ctx, m.c, a)
 }
 
 // ocupa dice si la cuenta de esta mesa ocupa ahora uno de los nueve puestos: si no, su firma no vale.
@@ -304,7 +314,15 @@ func (m *Mesa) ocupa(ctx context.Context) error {
 
 // Revisar mira si una acción se podría anunciar ahora y si iría bien. Es lo mismo para todos los puestos. Sin traer no se miran los
 // ficheros de una vigencia.
-func Revisar(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Traer, a Accion) error {
+func Revisar(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Traer, hay versiones.Hay, a Accion) error {
+	return revisar(ctx, Config{Red: red, Cadena: k, Traer: traer, Hay: hay}, a)
+}
+
+// RevisarCon es lo mismo con todo lo que puede tener a mano un puesto. No hace falta clave.
+func RevisarCon(ctx context.Context, c Config, a Accion) error { return revisar(ctx, c, a) }
+
+func revisar(ctx context.Context, con Config, a Accion) error {
+	red, k, traer := con.Red, con.Cadena, con.Traer
 	c, _, err := a.ParaElContrato(red)
 	if err != nil {
 		return err
@@ -322,8 +340,13 @@ func Revisar(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Trae
 	switch {
 	case a.Vigencia != nil:
 		return revisarVigencia(ctx, red, k, traer, *a.Vigencia, c.Caduca)
+	case a.Version != nil:
+		_, err := versiones.Examen{Registro: k, Traer: traer, Hay: con.Hay, SinAnterior: con.SinAnterior}.Revisar(ctx, a.Version.Aprobada())
+		return err
 	case a.Pago != nil:
 		return revisarPago(ctx, red, k, a, c, ahora)
+	case a.Nota != nil:
+		return revisarNota(ctx, con, *a.Nota, c.Caduca, ahora)
 	}
 	err = k.ProbarAccion(ctx, c)
 	if r, si := cadena.EsRechazo(err); si && r.Nombre == "DemasiadoPronto" {
@@ -354,6 +377,44 @@ func revisarVigencia(ctx context.Context, red perfil.Red, k Cadena, traer vigenc
 	}
 	_, err = l.Revisar(ctx, v, caduca, traer)
 	return err
+}
+
+// revisarNota mira que la nota sea de una semana que ya ha acabado, que llegue a tiempo de contar y que la cuenta salga igual al repetirla.
+func revisarNota(ctx context.Context, con Config, a Nota, caduca, ahora int64) error {
+	red := con.Red
+	fin := red.Contratos.Genesis + (int64(a.Semana)+1)*red.Perfil.Epoca()
+	madura := fin + diasMadurez*red.Perfil.Dia
+	switch {
+	case red.Perfil.Ensenar.Parte == 0:
+		return errors.New("en esta red no se paga por enseñar: no hay notas que aprobar")
+	case ahora < fin:
+		return fmt.Errorf("la semana %d no ha acabado: su nota se aprueba después, desde el %s", a.Semana, Fecha(fin))
+	case caduca+(cadena.DiasAviso+1)*red.Perfil.Dia > madura:
+		return fmt.Errorf("llega tarde: para contar tiene que estar aprobada antes del %s, y desde que se anuncia pasan %s", Fecha(madura), Dias(red.Perfil, cadena.DiasAviso))
+	}
+	if x, err := con.Cadena.Aprobado(ctx, notas.Clave(a.Semana)); err != nil {
+		return err
+	} else if x.Cuando != 0 {
+		return fmt.Errorf("la semana %d ya tiene nota, y solo puede haber una", a.Semana)
+	}
+	// La dirección se queda para siempre en la cadena. Y los puestos la pedirán a las puertas al cerrar las cuentas.
+	b, err := vigencias.Pedir(ctx, con.Traer, a.Sha256, a.Direccion)
+	if err != nil {
+		return fmt.Errorf("la nota no se puede bajar de su dirección: %w", err)
+	}
+	n, err := notas.Leer(b)
+	switch {
+	case err != nil:
+		return err
+	case n.Red != strings.ToLower(red.Contratos.Liquidador) || n.Semana != a.Semana:
+		return errors.New("esa nota es de otra red o de otra semana")
+	case con.Nota == nil:
+		return errors.New("este programa no puede repetir la cuenta de una nota: para eso hace falta el de un servidor con puestos")
+	}
+	if err := con.Nota(ctx, n); err != nil {
+		return fmt.Errorf("la nota no sale al repetir la cuenta: %w", err)
+	}
+	return nil
 }
 
 func revisarPago(ctx context.Context, red perfil.Red, k Cadena, a Accion, c cadena.Accion, ahora int64) error {

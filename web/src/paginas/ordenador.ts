@@ -4,7 +4,7 @@ import { dialogo } from "../dialogo.ts";
 import { h, ponTexto, s, vaciar } from "../dom.ts";
 import { dibujo3d, icono } from "../iconos.ts";
 import { duracion, fechaHora, idioma, monedas, numero, t, tamano } from "../idioma.ts";
-import { type AjustesLocal, type CarteraLocal, type EstadoLocal, pedirLocal, verLocal } from "../local.ts";
+import { type AjustesLocal, type CarteraLocal, type EstadoLocal, pedirLocal, type VersionLocal, verLocal } from "../local.ts";
 import { esquiva, modeloNormal } from "../modelo.ts";
 import { type Lectura, leerSituacion, PLAZOS } from "../moneda.ts";
 import { aparte, dato, ficha, orden, panel, proximoPago, rato, seEnvia, tresPasos } from "../piezas.ts";
@@ -13,6 +13,7 @@ import { dormir, Fallo } from "../red/pedir.ts";
 import type { Red } from "../red/tipos.ts";
 import { ir } from "../ruta.ts";
 import { es } from "../textos/es.ts";
+import { AVISO_ENSENAR, avisoEnsenar, montarEnsenar, type OrdenEnsenar } from "./ensenar.ts";
 
 const VERSION_ANTES = "2026-12-29";
 const ICONOS_ANTES = ["enchufe", "ordenador", "libro", "moneda", "bien", "ojo", "info"]; // en el orden de t.mio.antes.puntos
@@ -52,6 +53,7 @@ export function vista(e: EstadoLocal, a: AjustesLocal | null): Vista {
     ({ fase, titular, detalle, texto: texto.filter(Boolean), boton, otro });
   const puede = tiene("trabajar");
   const motivo = e.motivo ?? "";
+  if (e.ensenar?.encendido) return di(m.ensenar.mando, [m.ensenar.mandoTexto], null, null, "", "ensenando"); // la tarjeta no se comparte
   if (e.fase === "parado") {
     const mala = e.avisos?.find((x) => x.codigo === "cartera");
     if (puede && !aceptado(a)) return di(m.primera.titular, [m.primera.texto], "empezar");
@@ -171,6 +173,8 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
     if (si) await cambiar({ arranque: true });
   }
 
+  /** Se pide por su código: se instala justo la que se tenía delante. */
+  const instalar = (x: VersionLocal | null | undefined) => hacer(() => pedirLocal("actualizar", x?.sha256 ? { sha256: x.sha256 } : {}));
   const ordenes: Record<Orden, [texto: string, icono: string, al: () => unknown]> = {
     empezar: [m.empezar, "seguir", empezar],
     parar: [m.parar, "parar", () => hacer(() => pedirLocal("parar"))],
@@ -179,7 +183,7 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
       await pedirLocal("empezar");
     })],
     seguirYa: [m.seguirYa, "seguir", () => hacer(() => pedirLocal("empezar", { ya: true }))],
-    actualizar: [m.actualizacion.boton, "bajar", () => hacer(() => pedirLocal("actualizar"))],
+    actualizar: [m.actualizacion.boton, "bajar", () => instalar(ultimo?.actualizacion)],
     recuperar: [m.recuperarla, "llave", () => ir("recuperar")],
     preguntar: [m.preguntar, "preguntar", () => ir("preguntar")],
   };
@@ -208,7 +212,8 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
     const p = e.progreso;
     const hechos = [aceptado(ajustes), e.modelo?.listo === true, typeof e.equipo?.fichas_s_mil === "number"];
     // Volver a bajar la IA no es empezar de cero, y bajarla para usarla en privado tampoco.
-    const primera = tiene("trabajar") && ajustes !== null && !(hechos[0] && hechos[2]) && (e.encendido === true || e.fase === "parado");
+    const ensena = e.ensenar?.encendido === true;
+    const primera = tiene("trabajar") && ajustes !== null && !(hechos[0] && hechos[2]) && !ensena && (e.encendido === true || e.fase === "parado");
     mando.dataset.fase = v.fase;
     fase.hidden = false;
     ponTexto(fase, m.fases[v.fase] ?? "");
@@ -222,9 +227,10 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
     if (tenia && otro.hidden) boton.focus(); // el foco no se pierde con el botón que se va
     const sinIcono = e.avisos?.some((x) => x.codigo === "sin_icono");
     const invita = v.boton === "empezar" && !hechos[0] && tiene("recuperar");
-    pie.pinta([invita, e.encendido && [e.despierto, sinIcono]], () =>
+    const sigue = e.encendido || ensena;
+    pie.pinta([invita, sigue && [e.despierto, sinIcono]], () =>
       invita ? [m.primera.otra, " ", h("a", { href: "#/recuperar" }, m.primera.otraBoton)]
-      : e.encendido ? [e.despierto && `${m.despierto} `, sinIcono ? m.cierraSinIcono : m.cierra] : null);
+      : sigue ? [e.despierto && `${m.despierto} `, sinIcono ? m.cierraSinIcono : m.cierra] : null);
   }
 
   /** El programa no contesta: se dice, y se quita de la pantalla lo que ya no se sabe si es verdad. */
@@ -240,21 +246,53 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
     boton.hidden = otro.hidden = fallo.hidden = debajo.hidden = true;
   }
 
+  // --- Enseñar ---
+
+  const ensenar = montarEnsenar((o) => void ordenEnsenar(o));
+  let ensenando = false; // haciendo lo que se ha pulsado
+  let falloEnsenar = "";
+  const pintarEnsenar = (e: EstadoLocal) => ensenar.pinta(e, ensenando, falloEnsenar);
+
+  async function ordenEnsenar(o: OrdenEnsenar) {
+    if (ensenando || !ultimo) return;
+    const primera = ultimo.ensenar?.aviso_aceptado !== AVISO_ENSENAR;
+    if (o === "empezar" && primera && !(await avisoEnsenar())) return;
+    const b = m.ensenar.borrando;
+    if (o === "borrar" && !(await dialogo<boolean>(b.titulo, () => [h("p", null, b.texto)], [{ texto: b.no, valor: false }, { texto: b.si, valor: true, clase: "principal" }]))) return;
+    if (!vivo) return;
+    const pulsado = document.activeElement;
+    ensenando = true;
+    falloEnsenar = "";
+    pintarEnsenar(ultimo);
+    const [r] = await Promise.allSettled([pedirLocal(`ensenar/${o}`, o === "empezar" && primera ? { acepta: AVISO_ENSENAR } : {}, 60_000), dormir(500)]);
+    if (r.status === "rejected") falloEnsenar = frase(r.reason, m.sinRespuesta);
+    await vuelta();
+    ensenando = false;
+    if (!vivo || !ultimo) return;
+    pintarEnsenar(ultimo);
+    // Un botón apagado suelta el foco: se devuelve al que se pulsó o, si ya no está, al primero.
+    if (ensenar.caja.contains(pulsado) && [document.body, null].includes(document.activeElement as HTMLElement)) {
+      (pulsado instanceof HTMLButtonElement && !pulsado.hidden ? pulsado : ensenar.caja.querySelector<HTMLElement>("button:not([hidden])"))?.focus({ preventScroll: true });
+    }
+  }
+
   // --- Avisos y versión nueva ---
 
   const avisos = zona("pila");
   function pintarAvisos(e: EstadoLocal, v: Vista) {
-    const act = e.actualizacion;
     const a = m.actualizacion;
+    const nuevas = [e.actualizacion, e.otra_version].filter((x): x is VersionLocal => Boolean(x));
+    const quien = (x: VersionLocal) => (!x.aprueban?.includes("puestos") ? a.quien.claves
+      : `${x.aprueban.includes("claves") ? a.quien.dos : a.quien.puestos}${typeof x.de_casa === "number" ? ` ${a.deCasa(String(x.de_casa))}` : ""}`);
     const lista = (e.avisos ?? []).filter((x) => v.detalle !== x.texto); // el que ya manda arriba no se repite
-    avisos.pinta([act, lista, v.boton, e.funciones], () => [
-      act && h("section", { clase: "panel novedad" }, icono("bajar"),
-        h("div", null, h("h2", null, a.titulo(act.version)),
+    avisos.pinta([nuevas, lista, v.boton, e.funciones], () => [
+      nuevas.map((act, i) => h("section", { clase: "panel novedad" }, icono("bajar"),
+        h("div", null, h("h2", null, a.titulo(act.version)), h("p", null, quien(act)),
           act.estado === "bajando" || act.estado === "lista"
             ? h("p", { role: "status" }, act.estado === "lista" ? a.lista : a.bajando)
             : [act.notas && h("p", null, act.notas), act.estado === "error" && h("p", { clase: "senal mal" }, icono("mal", "icono pequeno"), a.error), act.detalle && h("p", null, act.detalle), h("small", null, a.nota)]),
-        tiene("actualizar") && v.boton !== "actualizar" && ["disponible", "error"].includes(act.estado) &&
-          botonDe(a.boton, "bajar", (ev) => ((ev.currentTarget as HTMLElement).blur(), ordenes.actualizar[2]()))),
+        tiene("actualizar") && (i > 0 || v.boton !== "actualizar") && ["disponible", "error"].includes(act.estado) &&
+          botonDe(a.boton, "bajar", (ev) => ((ev.currentTarget as HTMLElement).blur(), instalar(act))))),
       lista.map((x) => h("p", { clase: "nota" }, h("span", { lang: "es" }, x.texto),
         x.codigo.startsWith("cartera") && tiene("recuperar") && [" ", h("a", { href: "#/recuperar" }, m.recuperarla)])),
     ]);
@@ -391,12 +429,12 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
     const x = m.ajustes;
     const foco = document.activeElement?.id;
     if (obliga) cambios++; // si no se ha guardado, el interruptor tiene que volver a su sitio
-    zAjustes.pinta([a, cambios, tiene("salir")], () => {
+    zAjustes.pinta([a, cambios, tiene("salir"), tiene("mejora")], () => {
       if (!a) return null;
       const no = (k: string) => a.no_disponibles.includes(k);
       const fila = (k: keyof typeof x.notas, control: Node) =>
         h("li", null, h("label", null, h("span", null, x[k], h("small", null, no(k) ? x.noDisponible : x.notas[k])), control));
-      const si = (k: "arranque" | "solo_enchufado" | "pausa_en_uso" | "despierto") => fila(k, h("span", { clase: "interruptor" },
+      const si = (k: "arranque" | "solo_enchufado" | "pausa_en_uso" | "despierto" | "mejora") => fila(k, h("span", { clase: "interruptor" },
         h("input", { type: "checkbox", role: "switch", id: `aj-${k}`, marcado: a[k], disabled: no(k), onchange: (e: Event) => void cambiar({ [k]: (e.target as HTMLInputElement).checked }) }),
         h("span", { clase: "riel", "aria-hidden": "true" })));
       const cuantos = (k: "minutos_libre" | "huecos", l: number[], apagado = false) => fila(k,
@@ -406,7 +444,7 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
       return panel(x.titulo, { justo: true },
         error && h("p", { clase: "nota mal", role: "alert" }, error),
         h("ul", { clase: "ajustes" }, si("solo_enchufado"), si("arranque"), si("pausa_en_uso"), cuantos("minutos_libre", minutos, !a.pausa_en_uso), si("despierto"),
-          cuantos("huecos", Array.from({ length: Math.max(1, a.huecos_max) }, (_, i) => i + 1))),
+          cuantos("huecos", Array.from({ length: Math.max(1, a.huecos_max) }, (_, i) => i + 1)), tiene("mejora") && si("mejora")),
         tiene("salir") && h("div", { clase: "pie-panel salir" }, h("p", null, m.salir.titulo, h("small", null, m.salir.texto)),
           h("button", { type: "button", clase: "boton", "aria-label": m.salir.titulo, onclick: () => void salir() }, t.cerrar)));
     }, obliga);
@@ -425,7 +463,7 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
 
   const titulo = h("h1", { tabindex: "-1", clase: "solo-lector" }, m.titulo);
   const reparto = zona("pila");
-  const debajo = h("div", { clase: "pila", hidden: true }, avisos.caja, reparto.caja, zAjustes.caja);
+  const debajo = h("div", { clase: "pila", hidden: true }, avisos.caja, ensenar.caja, reparto.caja, zAjustes.caja);
   raiz.append(titulo, h("div", { clase: "pila" }, mando, debajo));
 
   /** Qué paneles hay y cómo se colocan, para que ninguno quede suelto. */
@@ -469,6 +507,7 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
       const v = vista(e, ajustes);
       pintarMando(e, v);
       pintarAvisos(e, v);
+      pintarEnsenar(e);
       repartir(e);
       if (e.red && cartera) pintarMonedas(e);
       pintarEquipo(e);

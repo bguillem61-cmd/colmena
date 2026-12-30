@@ -1,0 +1,658 @@
+"""La cadena de pasos: qué pasó en una carrera y quién mandaba, en apuntes firmados y enlazados que cualquiera puede comprobar.
+
+Cada paso cerrado es un apunte de la mesa que manda: qué aportes entran y con cuánto peso, qué dijeron los repasos, el resumen del cambio y la huella. Cada
+relevo es otro apunte, con los votos que lo hacen bueno. Todos llevan el sha256 del anterior, así que no se puede quitar ni cambiar ninguno sin que se note.
+
+Lo que hay que decidir sale de aquí, y por eso sale igual en todas partes: quién tiene trabajo comprobado, quién está fuera, qué aportes toca repasar y
+quién puede hacerlo, cuánto vale cada voto y, si hay dos ramas, cuál es la buena. Son unos pocos KB por paso: también la lleva cada equipo. Los números del
+añadido no están aquí; esos los rehace cada mesa (relevo.py). Solo biblioteca estándar.
+
+Nada de esto se fía de lo que cada cual diga de sí mismo. El silencio de una mesa se mide con las horas de los apuntes, no con la palabra de quien vota; el trabajo, con lo que enseña y lo
+que otros han rehecho; la hora de un aporte no puede ser posterior a la del apunte que lo lleva. Y lo que llega de fuera se mira entero, forma y tipos, antes de guardarlo: `leer_apunte`,
+`leer_voto` y `leer_queja`.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import re
+import threading
+import time
+from dataclasses import dataclass, field
+
+from . import cuentas as cu
+from .cuentas import Falsa
+
+AJUSTES = {
+    # La cuenta de la mesa que empieza. Solo es la primera: en cuanto calle, los equipos eligen otra. Y cuándo se creó la carrera, en milésimas: su silencio se cuenta desde ahí.
+    "primera": "", "desde": 0,
+    # El azar de los sorteos: «drand», como en el resto de la red, o «falso:semilla:segundos» para las pruebas.
+    "azar": "drand",
+    # Segundos sin noticias de la que manda para votar a otra, lo que se espera a la votada antes de votar otra vez, y lo que hay que esperar para que, si con
+    # el apagón se ha ido más de la mitad del trabajo, valga la mayoría de los que siguen.
+    "calla": 30.0, "turno": 10.0, "espera_larga": 300.0,
+    # Al cerrar un paso, lo que espera la que manda a que otra mesa lo tenga antes de repartir trabajo del siguiente y de cerrarlo. Así, si se apaga justo
+    # entonces, lo que están haciendo los equipos le sirve a la que venga. Si nadie la sigue, no espera.
+    "copia": 10.0,
+    # El voto pesa lo enseñado en estos últimos pasos.
+    "ventana": 30,
+    # Recién llegados: cuentas nuevas que pueden empezar en un paso, y a la vez desde una misma red; aportes suyos que esperan a que se compruebe el primero;
+    # y ejercicios por aporte hasta entonces (repasar uno grande le cuesta más a quien lo repasa).
+    "nuevas": 8, "por_red": 2, "esperando": 3, "de_prueba": 32,
+    # Cada repaso es de quien sale primero en el sorteo. Si pasan estos pasos sin él, vale también el del segundo, y así. Pasos de más, después del atraso normal, en los que todavía
+    # se puede repasar un aporte: si no lo ha rehecho nadie, quien lo hizo vuelve a estar a prueba.
+    "turno_repaso": 2, "repaso_plazo": 8,
+    # Segundos entre la hora de un apunte y el azar que sortea los repasos de lo que lleva. Quien recibe el apunte antes de que salga ese azar sabe que la mesa no lo conocía al cerrar;
+    # si le llega siempre después, desconfía y vota a otra. 0: no se mira (en las pruebas, con pasos de medio segundo).
+    "margen": 15.0,
+    # Direcciones de esta misma máquina o red (127.x, 10.x…): solo en las pruebas. Fuera de ellas nadie puede mandar a una mesa a mirar ahí.
+    "local": "no",
+}
+VOTO_VALE = 3  # apuntes que pueden añadirse entre lo que conocía quien vota y el relevo: la que manda puede seguir cerrando pasos mientras se la releva
+SEGUIDOS = 9  # como mucho, aportes seguidos de una cuenta sin repasar: es lo que admite el reparto de premios (nueve veces lo repasado)
+RELOJ = 5.0  # segundos que puede ir por delante la hora de un relevo votado por menos de la mitad: el silencio que alega tiene que haber pasado de verdad
+PROPIOS, SUYOS = 1 << 15, 32  # desde qué número de hueco van los que se coge cada cual, y cuántos le tocan en cada paso
+GENESIS = 1692803367  # de drand; el azar de mentira cuenta igual
+
+
+NOMBRE = re.compile(r"([0-9]{6,9})-(0x[0-9a-f]{40})-([0-9]{13})[0-9]{5}\.sobre")  # paso en que llegó, cuenta, a qué hora y las últimas cifras (nombre_de)
+SHA = re.compile("[0-9a-f]{64}")
+
+
+class Hora(Falsa):
+    """La hora de un apunte no casa con la de este ordenador: puede ser él quien va mal, y por eso no se acusa a nadie."""
+
+
+def pide(bien, que: str) -> None:
+    if not bien:
+        raise Falsa(que)
+
+
+def entero(x, desde=0, hasta=1 << 53) -> bool:
+    """Un entero de verdad: ni 3.0 ni True, que en Python valen lo mismo que 3 y 1 al comparar pero no al escribirlos."""
+    return type(x) is int and desde <= x <= hasta
+
+
+def numero(x) -> bool:
+    return type(x) in (int, float) and abs(x) < 1e18
+
+
+def nombre_de(paso: int, cuenta: str, llega: int, ident: str) -> str:
+    """El nombre del fichero de un aporte. La mesa solo pone la hora a la que llegó; el final sale del propio aporte, así que no puede darles a dos el mismo y que uno pise al otro."""
+    return f"{paso:06d}-{cuenta}-{llega:013d}{int(ident[:8], 16) % 100000:05d}.sobre"
+
+
+def propios(carrera: str, cuenta: str, paso: int) -> range:
+    """Los huecos que le tocan en un paso a quien tiene historia, sin que se los dé nadie. Son para cuando la que manda no le da trabajo, o no llega a ella: no puede dejar a nadie parado."""
+    n = PROPIOS + SUYOS * (int(suerte(carrera, "propio", cuenta, str(paso))[:13], 16) % (PROPIOS // SUYOS))
+    return range(n, n + SUYOS)
+
+
+# --- El azar público ---
+
+
+class Azar:
+    """Rondas numeradas que nadie conoce antes de su hora. `valor` contesta None mientras no se sepa: entonces no hay sorteo, nunca uno más débil."""
+
+    def __init__(self, que: str):
+        self.que, self.memo, self.pidiendo = que, {}, {}
+        partes = que.split(":")
+        if partes[0] not in ("drand", "falso"):
+            raise SystemExit(f"no sé sacar azar de {que!r}")
+        self.periodo = float(partes[2]) if len(partes) > 2 else 3.0
+
+    def tras(self, ms: int) -> int:
+        """La primera ronda que sale cuando ya ha pasado un segundo de ese momento."""
+        return int((ms / 1000 + 1 - GENESIS) // self.periodo) + 2
+
+    def instante(self, ronda: int) -> float:
+        return GENESIS + (ronda - 1) * self.periodo
+
+    def valor(self, ronda: int) -> str | None:
+        if ronda in self.memo or time.time() < self.instante(ronda):
+            return self.memo.get(ronda)
+        if self.que != "drand":
+            self.memo[ronda] = hashlib.sha256(f"rv1/azar-falso\n{self.que}\n{ronda}".encode()).hexdigest()
+        elif self.pidiendo.get(ronda, 0.0) < time.monotonic() and sum(t == float("inf") for t in list(self.pidiendo.values())) < 3:  # por detrás: comprobar su firma tarda
+            self.pidiendo[ronda] = float("inf")
+            threading.Thread(target=self._drand, args=(ronda,), daemon=True).start()
+        return self.memo.get(ronda)
+
+    def _drand(self, ronda: int) -> None:
+        import json
+
+        from comun import azar_publico as ap
+        from comun.red import pedir
+        try:
+            try:
+                self.memo[ronda] = ap.pedir_ronda(ronda)[0].hex()
+            except ImportError:  # sin py_ecc no se puede comprobar la firma: hacen falta dos sitios independientes que digan lo mismo
+                vs = {json.loads(pedir(f"{f}{ap.CADENA}/public/{ronda}", espera=15, intentos=2))["signature"] for f in ap.FUENTES[:2]}
+                if len(vs) == 1:
+                    self.memo[ronda] = hashlib.sha256(bytes.fromhex(vs.pop())).hexdigest()
+        except Exception as e:  # noqa: BLE001  sin red no hay azar; se volverá a pedir
+            print(f"sin azar público para la ronda {ronda}: {type(e).__name__}", flush=True)
+        self.pidiendo[ronda] = time.monotonic() + 10
+
+
+def suerte(azar: str, *que: str) -> str:
+    """El número, en hexadecimal, que le sale a algo en un sorteo público. Cada cual saca el suyo: que alguien entre o salga no cambia el de los demás."""
+    return hashlib.sha256(("rv1/enjambre/suerte\n" + azar + "\n" + "\n".join(que)).encode()).hexdigest()
+
+
+# --- La cadena ---
+
+
+@dataclass
+class Apunte:
+    id: str
+    quien: str
+    tipo: str  # paso o relevo
+    c: dict
+    s: dict
+    votos: list = field(default_factory=list)  # en un relevo: [(quién, cuerpo del voto)]
+    pocos: bool = False  # un relevo votado por menos de la mitad del trabajo: quien haya oído a la que mandaba no tiene por qué seguirlo
+
+
+def leer_apunte(s: dict) -> Apunte:
+    """Un apunte con su firma y su forma comprobadas. Si encaja o no en una cadena se mira al añadirlo."""
+    t = s.get("t") if type(s) is dict else None
+    pide(t in ("enjambre/paso", "enjambre/relevo"), "no es un apunte")
+    i, q, c = cu.abrir(s, t)
+    e = Apunte(i, q, t[9:], c, s)
+    try:
+        pide(all(entero(c[k]) for k in ("v", "mandato", "paso", "ms")) and SHA.fullmatch(c["carrera"]) and SHA.fullmatch(c["anterior"]), "apunte mal hecho: un número o un resumen no puede ser")
+        if e.tipo == "relevo":
+            pide(type(c["votos"]) is list and len(c["votos"]) <= 1000, "apunte mal hecho: votos")
+            e.votos = [leer_voto(v) for v in c["votos"]]
+            return e
+        for x in c["aportes"] + c["espera"]:
+            leer_entrada(x)
+        pide(all(numero(x[k]) and x[k] >= 0 for x in c["aportes"] for k in ("peso", "factor")), "un peso no puede ser")
+        pide(all(entero(c[k]) for k in ("ronda", "base", "repartidos")) and all(numero(c[k]) for k in ("segundos", "usados", "lr", "k", "norma")) and type(c["fin"]) is bool and type(c["fuera"]) is list,
+             "apunte mal hecho: un número no puede ser")
+        pide(all(SHA.fullmatch(y) for y in [c["cambio"], c["huella"], *(r[k] for r in c["repasos"] for k in ("id", "de"))]), "un resumen no puede ser")
+        pide(all(cu.DIRECCION.fullmatch(r["por"]) and type(r["f"]) is str and type(r["bien"]) is bool and all(numero(r[k]) for k in ("coseno", "cambiadas", "notas_iguales")) and (r["razon"] is None or numero(r["razon"]))
+                 for r in c["repasos"]), "apunte mal hecho: un repaso no puede ser")
+        pide(all(type(y) is list and len(y) == 2 and entero(y[0]) and SHA.fullmatch(y[1]) for y in c["azar"]), "apunte mal hecho: un azar no puede ser")
+    except (KeyError, TypeError, AttributeError) as x:
+        raise Falsa(f"apunte mal hecho: {type(x).__name__}") from None
+    return e
+
+
+def leer_entrada(x: dict) -> None:
+    """Lo que dice un apunte de un aporte. Con su nombre se escriben ficheros: aquí no pasa nada raro."""
+    m = NOMBRE.fullmatch(x["nombre"])
+    pide(m and m[2] == x["cuenta"] and SHA.fullmatch(x["id"]) and SHA.fullmatch(x["resp"]), "el nombre de un aporte no puede ser")
+    js = x["js"]
+    pide(type(js) is list and js and all(entero(j, 0, 65535) for j in js) and len(set(js)) == len(js) and type(x["f"]) is str and entero(x["mv"], -1)
+         and all(entero(x[k]) for k in ("paso", "posiciones", "utiles", "ms")) and x["utiles"] <= len(js), "lo que dice de un aporte no puede ser")
+
+
+def leer_voto(s: dict) -> tuple[str, dict]:
+    """(quién, qué) de un voto, con su firma y su forma comprobadas."""
+    _, q, v = cu.abrir(s, "enjambre/voto")
+    try:
+        pide(SHA.fullmatch(v["carrera"]) and SHA.fullmatch(v["anterior"]) and cu.DIRECCION.fullmatch(v["mesa"]) and entero(v["mandato"]) and entero(v["ms"])
+             and type(v.get("motivo", "")) is str and type(v.get("vales", [])) is list, "voto mal hecho")
+    except (KeyError, TypeError) as e:
+        raise Falsa(f"voto mal hecho: {type(e).__name__}") from None
+    return q, v
+
+
+DE_QUEJA = ("acuse", "dos", "apunte", "niega")  # en qué se basa: el recibo de algo que no apuntó; dos apuntes para el mismo sitio; un paso que no cuadra; un aporte o un repaso que no admite
+
+
+def leer_queja(s: dict) -> tuple[str, str, dict]:
+    """(identificador, quién, qué) de una queja, con su firma y su forma comprobadas. Si lleva una prueba, la firmó la mesa de la que se queja; si prueba algo o no, `probada`."""
+    i, q, c = cu.abrir(s, "enjambre/queja")
+    try:
+        pide(SHA.fullmatch(c["carrera"]) and cu.DIRECCION.fullmatch(c["contra"]) and entero(c["mandato"]) and type(c["motivo"]) is str and len(c["motivo"]) <= 300, "queja mal hecha")
+        en = [k for k in DE_QUEJA if k in c]
+        pide(len(en) == 1, "queja mal hecha: no dice en qué se basa")
+        x = c[en[0]]
+        if en == ["acuse"]:
+            pide(cu.abrir(x, "enjambre/acuse")[1] == c["contra"], "ese recibo no es de la mesa de la que se queja")
+        elif en == ["dos"]:
+            pide(type(x) is list and len(x) == 2 and all(leer_apunte(y).quien == c["contra"] for y in x), "esos apuntes no son de la mesa de la que se queja")
+        else:
+            pide(SHA.fullmatch(x), "queja mal hecha")
+    except (KeyError, TypeError) as e:
+        raise Falsa(f"queja mal hecha: {type(e).__name__}") from None
+    return i, q, c
+
+
+class Cadena:
+    def __init__(self, conf: dict):
+        self.conf, self.a, self.r, self.carrera, self.azar = conf, conf["ajustes"], AJUSTES | conf["relevo"], conf["id"], Azar(conf["relevo"]["azar"])
+        self.es: list[Apunte] = []
+        self.mandato, self.manda, self.mandaron = 0, self.r["primera"], {0: self.r["primera"]}
+        self.paso, self.base, self.ms, self.usados, self.fin, self.huella = 0, 0, self.r["desde"], 0.0, False, ""
+        self.cuentas: dict[str, dict] = {}
+        self.ids: dict[str, int] = {}  # cada aporte cuenta una sola vez: en qué paso se apuntó
+        self.nombres, self.repasados = set(), set()  # ficheros de aportes; repasos que ya constan
+        self.gastados: set[tuple] = set()  # (mandato del reparto, paso, hueco)
+        self.hechos = 0  # ejercicios que han llegado hechos
+        self.esperan: dict[str, dict] = {}  # lo de los recién llegados, hasta que otro rehaga lo primero que hicieron
+        self.sin_sortear: list[list] = []  # [ronda, aporte, raro]: lo que se sabrá si toca repasar cuando salga esa ronda; o [ronda, {"desempate": aporte}, …]: quién desempata
+        self.juicios: dict[str, dict] = {}  # los repasos que tocan y no están resueltos
+        self.bases, self.relevada = {0: 0}, {}  # por qué ejercicio empezaba cada paso; hasta qué paso repartió cada mandato que ya no manda
+        self.sitios = {conf["id"]: 0}  # cuántos apuntes hay hasta cada uno, contándolo
+        self.relevos = 0  # hasta el último relevo
+        self.huellas: dict[int, str] = {}  # la del añadido con el que empieza cada paso; la del primero sale del sorteo de la carrera
+
+    @property
+    def ultimo(self) -> str:
+        return self.es[-1].id if self.es else self.carrera
+
+    def copia(self) -> Cadena:
+        c = copy.copy(self)
+        for n in ("es", "mandaron", "ids", "nombres", "repasados", "gastados", "esperan", "sin_sortear", "bases", "relevada", "huellas", "sitios"):
+            setattr(c, n, copy.copy(getattr(self, n)))
+        c.cuentas = {k: q | {"hizo": list(q["hizo"])} for k, q in self.cuentas.items()}
+        c.juicios = {k: j | {"votos": dict(j["votos"])} for k, j in self.juicios.items()}
+        return c
+
+    def hasta(self, n: int) -> Cadena:
+        """La cadena como estaba con sus n primeros apuntes."""
+        c = Cadena(self.conf)
+        for e in self.es[:n]:
+            c.sumar(e)
+        return c
+
+    def al_dia(self) -> tuple[Cadena, list]:
+        """La cadena con los sorteos de repasos que ya han salido aunque no estén en ningún apunte, y sus azares. Cada equipo mira aquí lo que le ha tocado."""
+        azar = []
+        for ronda in dict.fromkeys(x[0] for x in self.sin_sortear):
+            if (v := self.azar.valor(ronda)) is None:
+                break
+            azar.append([ronda, v])
+        d = self.copia()
+        d.sortear(azar)
+        return d, azar
+
+    # --- Quién es quién ---
+
+    def _cuenta(self, q: str) -> dict:
+        """`buenos`: aportes suyos que otro ha rehecho y estaban bien; `bien`: los ejercicios que enseñaban algo en ellos. `debe`: un repaso suyo que nadie llegó a hacer."""
+        return self.cuentas.setdefault(q, {"buenos": 0, "bien": 0, "debe": False, "fuera": "", "hizo": [], "ultimo": self.paso, "sin": 0, "repasos": 0, "aportes": 0, "huecos": 0, "mayor": 0})
+
+    def fuera(self, q: str) -> str:
+        return self.cuentas.get(q, {}).get("fuera", "")
+
+    def veteranas(self) -> set[str]:
+        """Las que tienen algún aporte rehecho por otro equipo y bueno."""
+        return {c for c, q in self.cuentas.items() if q["buenos"] and not q["fuera"]}
+
+    def presentes(self) -> set[str]:
+        """Las que han aportado hace poco."""
+        return {c for c, q in self.cuentas.items() if not q["fuera"] and q["ultimo"] >= self.paso - self.a["atraso"] - 2}
+
+    def a_prueba(self, q: str) -> bool:
+        """Una cuenta sin historia, o con un repaso que se quedó sin hacer, mientras haya otras dos con historia para comprobar lo suyo. Al empezar nadie la tiene, y tras un apagón pueden
+        haberse ido: entonces valen todas."""
+        x = self.cuentas.get(q, {})
+        return bool(self.repasa) and (not x.get("buenos") or x["debe"]) and len((self.veteranas() & self.presentes()) - {q}) >= 2
+
+    @property
+    def repasa(self) -> float:
+        return 1 / self.a["repasar_cada"] if self.a.get("repasar_cada") else self.a["repasar"]
+
+    def pesos(self) -> dict[str, int]:
+        """Lo que vale el voto de cada cuenta: los ejercicios suyos de los últimos pasos que enseñan algo, y como mucho diez veces lo que otros le han rehecho y estaba bien. Es la regla de
+        los premios: ni los huecos que uno dice, ni lo que nadie ha comprobado, dan el mando."""
+        vivas = {c: q for c, q in self.cuentas.items() if not q["fuera"]}
+        hizo = {c: sum(n for _, n in q["hizo"]) for c, q in vivas.items()}
+        v = {c: min(n, (1 + SEGUIDOS) * vivas[c]["bien"]) for c, n in hizo.items()}
+        if not any(v.values()):  # muy al principio no tiene nadie nada comprobado: cuenta lo hecho, pero poco
+            v = {c: min(n, self.r["de_prueba"]) for c, n in hizo.items()}
+        return {c: n for c, n in v.items() if n}
+
+    # --- Los repasos: los decide el azar que sale después de cerrar el paso, no la mesa ---
+
+    def sortear(self, valores: list) -> None:
+        """Con el azar que ha salido, qué aportes hay que repasar y quién. `valores`: [[ronda, azar], …], por orden."""
+        for ronda, azar in valores:
+            pide(self.sin_sortear and self.sin_sortear[0][0] == ronda and len(azar) == 64, "ese azar no es el que toca")
+            while self.sin_sortear and self.sin_sortear[0][0] == ronda:
+                _, x, raro = self.sin_sortear.pop(0)
+                if i := x.get("desempate"):
+                    if j := self.juicios.get(i):
+                        j |= {"n": self.paso, "orden": self._quienes(azar, f"{i} {len(j['votos'])}", {j["cuenta"], *j["votos"]})}
+                    continue
+                q = self.cuentas[x["cuenta"]]
+                if q["fuera"] or x["id"] in self.juicios:
+                    continue
+                primero = (not q["buenos"] or q["debe"]) and not any(j["cuenta"] == x["cuenta"] for j in self.juicios.values())
+                toca = raro or primero or q["sin"] >= SEGUIDOS or int(suerte(azar, "repaso", x["id"])[:13], 16) < self.repasa * 16**13
+                q["sin"] = 0 if toca else q["sin"] + 1
+                if toca:
+                    self.juicios[x["id"]] = {"cuenta": x["cuenta"], "nombre": x["nombre"], "paso": x["paso"], "utiles": x["utiles"], "n": self.paso, "votos": {},
+                                             "orden": self._quienes(azar, x["id"], {x["cuenta"]})}
+
+    def _quienes(self, azar: str, que: str, menos: set) -> list[str]:
+        """Quién puede repasar algo, por orden de sorteo. Cada cual tiene tantas papeletas como trabajo suyo hay: repartirse en diez cuentas no da más suerte. Si hay dos con historia,
+        solo las que la tienen: unas recién llegadas no se avalan entre sí. Todo con enteros, para que salga igual en cualquier ordenador."""
+        hay = self.presentes() - menos
+        if len(v := hay & self.veteranas()) >= (2 if len(menos) < 2 else 1):
+            hay = v
+        p, r = {c: n for c, n in self.pesos().items() if c in hay}, []
+        bolsa = {c: max(1, p.get(c, 0)) for c in sorted(hay)}
+        while bolsa and len(r) < 12:
+            n = int(suerte(azar, "quién", que, str(len(r))), 16) % sum(bolsa.values())
+            for c, x in bolsa.items():
+                if (n := n - x) < 0:
+                    break
+            r.append(c)
+            del bolsa[c]
+        return r
+
+    def puede_repasar(self, ident: str, quien: str) -> bool:
+        """El primero del sorteo; si se le pasa el turno, también el segundo, y así. Agotada la lista, cualquiera."""
+        j = self.juicios.get(ident)
+        if not j or j["orden"] is None or quien == j["cuenta"] or quien in j["votos"] or self.fuera(quien):
+            return False
+        pasados = (self.paso - j["n"]) // self.r["turno_repaso"]
+        return quien in j["orden"][:pasados + 1] or pasados >= len(j["orden"]) and not self.a_prueba(quien)
+
+    def votar_repaso(self, r: dict, ronda: int | None = None) -> list[str]:
+        """Apunta lo que dice un repaso. Si no cuadra hace falta otro, y quién lo hace sale de otro sorteo, el de `ronda`, que aún no se conoce: no lo escoge nadie, ni vale que se ofrezca un amigo.
+        Queda fuera quien tenga a dos en contra, nunca a uno solo. Devuelve quién."""
+        pide(self.puede_repasar(r["de"], r["por"]), "ese repaso no le tocaba a quien lo firma")
+        j = self.juicios[r["de"]]
+        j["votos"][r["por"]] = bool(r["bien"])
+        self._cuenta(r["por"])["repasos"] += 1
+        si, no = ([q for q, v in j["votos"].items() if v is w] for w in (True, False))
+        if no and len(si) < 2 and len(no) < 2:
+            j["orden"] = None
+            if ronda is not None:
+                self.sin_sortear.append([ronda, {"desempate": r["de"]}, False])
+            return []
+        del self.juicios[r["de"]]
+        if len(no) < 2:
+            q = self.cuentas[j["cuenta"]]
+            q["buenos"], q["bien"], q["debe"] = q["buenos"] + 1, q["bien"] + j["utiles"], False
+        echados = [j["cuenta"], *si] if len(no) == 2 else no
+        for q in echados:
+            self.cuentas[q]["fuera"] = f"un repaso no cuadra ({j['nombre']})"
+        if echados:
+            self.juicios = {k: x for k, x in self.juicios.items() if x["cuenta"] not in echados}
+            self.esperan = {k: x for k, x in self.esperan.items() if x["cuenta"] not in echados}
+        return echados
+
+    # --- Añadir ---
+
+    def comprobar(self, e: Apunte, ahora: float | None = None) -> None:
+        """Que ese apunte puede ir detrás de lo que hay. Lanza Falsa si no."""
+        c, ahora = e.c, ahora or time.time()
+        try:
+            pide(c["v"] == 1 and c["carrera"] == self.carrera, "es de otra carrera")
+            pide(c["anterior"] == self.ultimo and c["paso"] == self.paso, "no sigue a lo último")
+            pide(not self.fin, "la carrera ya había acabado")
+            pide(self.ms <= c["ms"], "es de antes que el anterior")
+            if c["ms"] > 1000 * (ahora + cu.HOLGURA):
+                raise Hora("es de dentro de un rato: ¿va bien la hora de este ordenador?")
+            self._relevo(e, ahora) if e.tipo == "relevo" else self._paso(e)
+        except (KeyError, TypeError, AttributeError, IndexError) as x:
+            raise Falsa(f"apunte mal hecho: {type(x).__name__} {x}") from None
+
+    def huecos_de(self, x: dict) -> set[tuple]:
+        """Los que gasta un aporte. Los que se coge uno solo son suyos: que dos coincidan no le quita nada a nadie."""
+        return {(x["mv"] if x["mv"] >= 0 else x["cuenta"], x["paso"], j) for j in x["js"]}
+
+    def _paso(self, e: Apunte) -> None:
+        c, d, a = e.c, self.copia(), self.a
+        pide(c["mandato"] == self.mandato and e.quien == self.manda, "no lo firma la mesa que manda")
+        pide(c["ronda"] == self.azar.tras(c["ms"] + int(1000 * self.r["margen"])), "el sorteo de los repasos no es con el azar que toca")
+        d.sortear(c["azar"])
+        fuera = [q for r in c["repasos"] for q in d.votar_repaso(r, c["ronda"])]
+        pide(fuera == c["fuera"], "no echa a quien toca")
+        pide(c["base"] == self.base and c["repartidos"] <= a["huecos"], "no reparte los ejercicios que tocan")
+        pide(c["segundos"] >= 0 and abs(c["usados"] - self.usados - c["segundos"]) < 0.01, "el reloj no cuadra")
+        pide(not self.ms or c["segundos"] <= (c["ms"] - self.ms) / 1000 + 2, "dice que ha pasado más tiempo del que ha pasado")
+        nuevas, vistos, hechos, de_ahora = set(), set(), 0, 0
+        for x, dentro in [(x, True) for x in c["aportes"]] + [(x, False) for x in c["espera"]]:
+            q = x["cuenta"]
+            pide(x["id"] not in vistos and not d.fuera(q), "hay un aporte repetido o de alguien que está fuera")
+            vistos.add(x["id"])
+            if ya := self.esperan.get(x["id"]):
+                pide(dentro and not d.a_prueba(q) and ya == {k: v for k, v in x.items() if k not in ("peso", "factor")}, "deja entrar a quien sigue a prueba")
+                continue
+            pide(x["id"] not in self.ids, "un aporte ya había contado")
+            pide(dentro != d.a_prueba(q), "no trata como toca a quien no tiene historia")
+            pide(self.paso - a["atraso"] <= x["paso"] <= self.paso, "un aporte es demasiado viejo")
+            if x["mv"] < 0:
+                pide(d.cuentas.get(q, {}).get("buenos") and set(x["js"]) <= set(propios(self.carrera, q, x["paso"])), "un aporte es de unos huecos que no eran suyos")
+            else:
+                pide(x["mv"] in self.mandaron and x["paso"] <= self.relevada.get(x["mv"], x["paso"]), "un aporte es de un reparto que no existe")
+                hay = c["repartidos"] if x["paso"] == self.paso else self.bases[x["paso"] + 1] - self.bases[x["paso"]]
+                pide(max(x["js"]) < hay, "un aporte es de más ejercicios de los que se repartieron en su paso")
+                de_ahora += len(x["js"]) if x["paso"] == self.paso else 0
+            pide(x["ms"] <= c["ms"], "un aporte está firmado después que el apunte que lo lleva: el azar de su repaso podía conocerse ya")
+            llega = int(NOMBRE.fullmatch(x["nombre"])[3])
+            pide(x["nombre"] == nombre_de(self.paso, q, llega, x["id"]) and x["nombre"] not in d.nombres and self.ms <= llega <= c["ms"], "el nombre de un aporte no es el que le toca")
+            d.nombres.add(x["nombre"])
+            hs = self.huecos_de(x)
+            pide(len(hs) == len(x["js"]) and not hs & d.gastados, "hay huecos que cuentan dos veces")
+            d.gastados |= hs
+            nuevas |= {q} - set(self.cuentas)
+            hechos += len(x["js"])
+        pide(len(nuevas) <= self.tope_nuevas(), "deja entrar a demasiadas cuentas nuevas a la vez")
+        # Repartir no acaba nada, que decirlo es gratis: para cerrar antes de hora tienen que estar hechos, y para que se acabe la carrera por falta de ejercicios, la mitad.
+        reloj, pasos = a["minutos"] and c["usados"] >= 60 * a["minutos"], a["pasos_max"] and self.paso + 1 >= a["pasos_max"]
+        agotados = a["repetir"] != "si" and self.base + c["repartidos"] >= self.conf["ejercicios"] and self.bastantes(hechos)
+        pide(bool(reloj or pasos) <= c["fin"] <= bool(reloj or pasos or agotados), "acaba la carrera cuando no toca")
+        pide(a["segundos"] and c["segundos"] >= a["segundos"] - 0.01 or c["fin"] or de_ahora >= a["huecos"], "cierra el paso antes de tiempo")  # con prisas, lo de los demás llegaría tarde
+
+    def bastantes(self, mas=0) -> bool:
+        """¿Se han hecho de verdad al menos la mitad de los ejercicios? Si no, aunque se hayan repartido todos, se da otra vuelta."""
+        return 2 * (self.hechos + mas) >= self.conf["ejercicios"]
+
+    def tope_nuevas(self) -> int:
+        return max(self.r["nuevas"], len(self.veteranas()) // 2)
+
+    def recuento(self, votos: list, mesa: str, mandato: int) -> tuple[int, int]:
+        """(peso de esos votos, peso de todas las cuentas) para dar el mando a una mesa sobre lo último que hay aquí."""
+        p, suyos = self.pesos(), set()
+        for q, v in votos:
+            pide(v["carrera"] == self.carrera and v["mandato"] == mandato and v["mesa"] == mesa and q not in suyos, "un voto es para otra cosa, o está repetido")
+            pide(self.vale_voto(v), "un voto es de otra rama, o de hace mucho")
+            suyos.add(q)
+        return sum(p.get(q, 0) for q in suyos), sum(p.values())
+
+    def vale_voto(self, v: dict) -> bool:
+        """El que vota dice cuál es el último apunte que conoce: tiene que estar aquí, y ser reciente. Un voto guardado no sirve para otro día, y el que se echó contra la mesa de antes no quita a
+        la que acaba de entrar."""
+        n = self.sitios.get(v["anterior"], -9)
+        return n >= self.relevos and len(self.es) - n <= VOTO_VALE
+
+    def callada(self, ms: float) -> float:
+        """Segundos que lleva la cadena sin un solo apunte en ese momento. Una mesa que cierra pasos no ha callado, diga lo que diga quien vota."""
+        return max(0.0, (ms - self.ms) / 1000)
+
+    def puede_votar(self, q: str, callada: float) -> bool:
+        """Quien tiene trabajo comprobado. Si no queda nadie así, pasado el doble de la espera larga, quien haya hecho algo; y si nadie había hecho nada, cualquiera."""
+        return q in self.pesos() or callada >= 2 * self.r["espera_larga"] and (q in self.cuentas and not self.fuera(q) or not self.cuentas)
+
+    def basta(self, votos: list, mesa: str, mandato: int, ms: int) -> str:
+        """¿Vale ese relevo? «muchos», con más de la mitad del trabajo. «pocos», con menos, si la cadena llevaba toda la espera larga sin un apunte cuando votaron: con el apagón se ha ido
+        el resto. El silencio sale de las horas firmadas, no de lo que diga nadie; y quien siga oyendo a la que manda no tiene por qué creérselo (relevo.py y equipo_cuenta.py)."""
+        peso, todo = self.recuento(votos, mesa, mandato)
+        if 2 * peso > todo:
+            return "muchos"
+        callada, larga = min([self.callada(ms), *(self.callada(v["ms"]) for _, v in votos)]) if votos else 0.0, self.r["espera_larga"]
+        return "pocos" if callada >= larga and (peso or callada >= 2 * larga and any(self.puede_votar(q, callada) for q, _ in votos)) else ""
+
+    def _relevo(self, e: Apunte, ahora: float) -> None:
+        c = e.c
+        pide(c["mandato"] > self.mandato and cu.DIRECCION.fullmatch(e.quien), "ese mandato ya ha pasado")
+        pide(all(v["ms"] <= c["ms"] for _, v in e.votos), "un voto está firmado después que el relevo que lo lleva")
+        pide(vale := self.basta(e.votos, e.quien, c["mandato"], c["ms"]), "le faltan votos")
+        e.pocos = vale == "pocos"
+        if e.pocos and c["ms"] > 1000 * (ahora + RELOJ):
+            raise Hora("dice que ha pasado un rato que aún no ha pasado")
+
+    def sumar(self, e: Apunte) -> None:
+        """Añade un apunte ya comprobado."""
+        c = e.c
+        self.es.append(e)
+        self.ms, self.sitios[e.id] = c["ms"], len(self.es)
+        if e.tipo == "relevo":
+            self.relevada[self.mandato], self.relevos = self.paso, len(self.es)
+            self.mandato, self.manda = c["mandato"], e.quien
+            self.mandaron[self.mandato] = e.quien
+            return
+        self.sortear(c["azar"])
+        for r in c["repasos"]:
+            self.votar_repaso(r, c["ronda"])
+            self.repasados.add(r["id"])
+        for x in c["aportes"]:
+            raro = x["factor"] < x["peso"] or not x["peso"]
+            if not self.esperan.pop(x["id"], None):
+                self._apuntar(x, c["ronda"], raro)
+            elif raro:
+                self.sin_sortear.append([c["ronda"], x, True])
+            if x["peso"] and x["utiles"]:
+                self.cuentas[x["cuenta"]]["hizo"].append([self.paso, x["utiles"]])
+        for x in c["espera"]:
+            self._apuntar(x, c["ronda"], False)
+            if x["utiles"]:  # lo que no enseña nada no tiene qué esperar
+                self.esperan[x["id"]] = x
+        self.paso, self.base, self.usados, self.fin, self.huella = self.paso + 1, self.base + c["repartidos"], c["usados"], c["fin"], c["huella"]
+        self.bases[self.paso], self.huellas[self.paso] = self.base, self.huella
+        viejo = self.paso - self.a["atraso"]
+        self.gastados = {h for h in self.gastados if h[1] >= viejo}
+        for k, j in list(self.juicios.items()):
+            if j["paso"] < viejo - self.r["repaso_plazo"]:  # le tocaba un repaso y nadie lo ha hecho a tiempo: hasta que otro rehaga algo suyo, vuelve a estar a prueba
+                self.cuentas[j["cuenta"]]["debe"] = True
+                del self.juicios[k]
+        self.esperan = {k: x for k, x in self.esperan.items() if x["paso"] >= self.paso - self.vida_espera}
+        for q in self.cuentas.values():
+            q["hizo"] = [h for h in q["hizo"] if h[0] >= self.paso - self.r["ventana"]]
+
+    @property
+    def vida_espera(self) -> int:
+        """Pasos que aguanta lo de un recién llegado: que lo suyo entre tarde es por el repaso, no por él."""
+        return self.a["atraso"] + self.r["repaso_plazo"]
+
+    def _apuntar(self, x: dict, ronda: int, raro: bool) -> None:
+        q = self._cuenta(x["cuenta"])
+        q["aportes"], q["huecos"], q["ultimo"] = q["aportes"] + 1, q["huecos"] + len(x["js"]), self.paso
+        self.ids[x["id"]] = self.paso
+        self.nombres.add(x["nombre"])
+        self.hechos += len(x["js"])
+        self.gastados |= self.huecos_de(x)
+        if x["utiles"]:  # de lo que no enseña nada no hay nada que comprobar: ni da historia, ni pesa
+            q["mayor"] = max(q["mayor"], len(x["js"]))
+            if self.repasa:
+                self.sin_sortear.append([ronda, x, raro])
+
+
+# --- Lo que queda de un apunte en los registros de siempre ---
+
+
+def linea_historia(c: dict) -> dict:
+    """Con qué aportes se dio un paso, y con cuánto peso."""
+    orden = sorted((x for x in c["aportes"] if x["peso"]), key=lambda x: (bool(x["posiciones"]), x["nombre"] if x["posiciones"] else ""))
+    return {"lr": c["lr"], "aportes": [[x["nombre"], x["peso"], x["factor"]] for x in orden]}
+
+
+def lineas_repasos(antes: Cadena, c: dict) -> list[tuple[dict, list[str]]]:
+    """De cada repaso de un paso, su línea y a quién echa. `antes`: la cadena sin ese apunte."""
+    d, r = antes.copia(), []
+    d.sortear(c["azar"])
+    for x in c["repasos"]:
+        j, echados = d.juicios[x["de"]], d.votar_repaso(x, c["ronda"])
+        r.append(({"id": j["nombre"], "de": j["cuenta"], "por": x["por"], "fuera": echados[0] if echados else ""} | {k: x[k] for k in ("bien", "coseno", "razon", "cambiadas", "notas_iguales")}, echados))
+    return r
+
+
+# --- Dos ramas ---
+
+
+def comun(a: Cadena, b: Cadena) -> int:
+    """Cuántos apuntes tienen en común, desde el principio."""
+    n = 0
+    for x, y in zip(a.es, b.es):
+        if x.id != y.id:
+            break
+        n += 1
+    return n
+
+
+def _actos(es: list[Apunte], ahora: int) -> dict[str, int]:
+    """El último momento en el que cada cuenta firmó algo en una rama: un aporte o un voto. La hora la pone cada cual, pero no puede ser posterior a la del apunte que lo lleva (comprobar)
+    ni a esta de ahora: un año inventado no cuenta más que el rato que ha pasado."""
+    r: dict[str, int] = {}
+    for e in es:
+        for q, ms in [(q, v["ms"]) for q, v in e.votos] if e.tipo == "relevo" else [(x["cuenta"], x["ms"]) for x in e.c["aportes"] + e.c["espera"]]:
+            r[q] = max(min(ms, e.c["ms"], ahora), r.get(q, 0))
+    return r
+
+
+def apoyos(a: Cadena, b: Cadena, ahora: float | None = None) -> tuple[int, tuple, tuple]:
+    """(apuntes en común, apoyo de cada rama). Primero, si más de la mitad del trabajo que había al separarse votó un relevo en ella, sin contar a quien después haya seguido en la otra.
+    Después, lo que pesaba entonces cada cuenta por el tiempo que ha seguido firmando; cada una cuenta solo en la rama donde firmó lo último. Así no se puede inventar: quien se haga una
+    rama a solas con cien cuentas nuevas no suma nada, porque antes de separarse no habían hecho nada, y el tiempo no se fabrica."""
+    k, ms = comun(a, b), int(1000 * (ahora or time.time()))
+    tronco = a.hasta(k)
+    p, xs, ys, r = tronco.pesos(), _actos(a.es[k:], ms), _actos(b.es[k:], ms), []
+    for es, suyos, otros in ((a.es[k:], xs, ys), (b.es[k:], ys, xs)):
+        fuerte = any(2 * sum(p.get(q, 0) for q, _ in e.votos if suyos[q] >= otros.get(q, 0)) > sum(p.values()) for e in es if e.tipo == "relevo")
+        r.append((fuerte, sum(n * max(0, suyos[q] - tronco.ms) for q, n in p.items() if suyos.get(q, 0) > otros.get(q, 0))))
+    return k, *r
+
+
+def mejor(a: Cadena, b: Cadena) -> bool:
+    """¿Hay que dejar la rama a por la b? Las dos, comprobadas. Con el mismo par sale lo mismo en cualquier sitio, y nunca las dos a la vez."""
+    k, x, y = apoyos(a, b)
+    if k in (len(a.es), len(b.es)):  # una es la otra con más apuntes
+        return len(b.es) > len(a.es)
+    return (y, b.mandato, b.paso, b.ultimo) > (x, a.mandato, a.paso, a.ultimo)
+
+
+# --- Pruebas de que una mesa hace trampas, que valen aunque no se fíe uno de quien las trae ---
+
+
+def esconde(cad: Cadena, acuse: dict) -> bool:
+    """La mesa firmó que tenía un aporte, o un repaso, en un paso, y su apunte de ese paso no lo trae."""
+    try:
+        _, q, c = cu.abrir(acuse, "enjambre/acuse")
+        e = next((e for e in cad.es if e.tipo == "paso" and e.c["paso"] == c["paso"]), None)
+        if not e or c["carrera"] != cad.carrera or q != e.quien or e.c["mandato"] != c["mandato"]:
+            return False
+        if "repasa" not in c:
+            return c["id"] not in cad.ids and not cad.fuera(c["cuenta"])
+        if any(r["id"] == c["id"] for r in e.c["repasos"]):
+            return False
+        antes = cad.hasta(cad.sitios[e.id] - 1)
+        antes.sortear(e.c["azar"])
+        for r in e.c["repasos"]:
+            antes.votar_repaso(r, e.c["ronda"])
+        return antes.puede_repasar(c["repasa"], c["cuenta"])  # con los que sí apuntó, este seguía haciendo falta
+    except (Falsa, KeyError, TypeError):
+        return False
+
+
+def doble(cad: Cadena, uno: dict, otro: dict) -> bool:
+    """La mesa firmó dos apuntes distintos para el mismo sitio de la cadena."""
+    try:
+        a, b = leer_apunte(uno), leer_apunte(otro)
+        return a.id != b.id and a.quien == b.quien and all(a.c[k] == b.c[k] for k in ("carrera", "mandato", "paso", "anterior")) and a.tipo == b.tipo == "paso" and a.c["carrera"] == cad.carrera
+    except (Falsa, KeyError, TypeError):
+        return False
+
+
+def probada(cad: Cadena, c: dict) -> str:
+    """Lo que prueba una queja por sí sola, sin fiarse de quien la trae. Vacío si nada: entonces hay que mirarlo."""
+    if "acuse" in c and esconde(cad, c["acuse"]):
+        return "esconde lo que recibe"
+    return "firma dos apuntes para el mismo paso" if "dos" in c and doble(cad, *c["dos"]) else ""
+
+
+if __name__ == "__main__":
+    import sys
+
+    from . import registros
+    sys.exit(registros.main())

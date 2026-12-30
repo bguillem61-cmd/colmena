@@ -119,7 +119,7 @@ def main() -> None:
     p.add_argument("--filas", type=int, nargs="+", default=[64, 128, 256])
     p.add_argument("--ajustes", default='{"segundos": 30, "minutos": 3.5, "lr": 1e-4, "subida": 2, "repasar": 0}', help="de la carrera corta, en JSON")
     p.add_argument("--max-fichas", type=int, default=1024)
-    p.add_argument("--lote", type=int, default=12)
+    p.add_argument("--lote", type=int, default=0)
     p.add_argument("--corrector", default="comun.correctores:corregir")
     p.add_argument("--tipo", default="bf16")
     p.add_argument("--cpu", action="store_true")

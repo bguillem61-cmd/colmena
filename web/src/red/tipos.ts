@@ -67,6 +67,35 @@ export function direccionBuena(v: unknown): string | null {
   }
 }
 
+/** La dirección de una puerta. Sin carpetas: con ellas, un solo servidor serían todas las que quisiera. */
+export function puertaBuena(v: unknown): string | null {
+  const d = direccionBuena(v);
+  return d !== null && new URL(d).pathname === "/" ? d : null;
+}
+
+/** El número que lleva dentro un nombre prestado: «1-2-3-4.sslip.io» es 1.2.3.4. */
+const numeroDe = (h: string) => /(?:^|[.-])(\d{1,3})[.-](\d{1,3})[.-](\d{1,3})[.-](\d{1,3})\.(?:sslip|nip)\.io$/.exec(h)?.slice(1, 5) ?? (/^\d+(\.\d+){3}$/.test(h) ? h.split(".") : null);
+
+/**
+ * De quién es una puerta, para contar servidores y no direcciones: con uno solo se tienen todos los nombres y puertos que se quiera. Aquí solo se
+ * ve el nombre: su red, si la dice, o las dos últimas partes. En la red de pruebas de una sola máquina, cada puerto hace de servidor.
+ */
+export function servidorDe(puerta: string): string {
+  const u = new URL(puerta);
+  if (u.hostname === "127.0.0.1" || u.hostname === "localhost") return u.host;
+  return numeroDe(u.hostname)?.slice(0, 3).join(".") ?? (u.hostname.startsWith("[") ? u.hostname.split(":").slice(0, 3).join(":") : u.hostname.split(".").slice(-2).join("."));
+}
+
+/** Al azar, pero primero una de cada servidor, después otra de cada uno, y así: por muchas que tenga uno, no va delante de las de los demás. */
+export function variadas(l: string[]): string[] {
+  const van = new Map<string, number>();
+  return l.map((u) => ({ u, k: Math.random() })).sort((a, b) => a.k - b.k).map(({ u }) => {
+    const s = servidorDe(u);
+    van.set(s, (van.get(s) ?? 0) + 1);
+    return { u, vez: van.get(s)! };
+  }).sort((a, b) => a.vez - b.vez).map((x) => x.u);
+}
+
 export function leerRed(v: unknown): Red {
   const r = objeto(v);
   const p = objeto(r.perfil);

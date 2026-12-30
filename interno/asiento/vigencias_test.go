@@ -196,7 +196,7 @@ func TestCambioDeModeloEnMediaEpoca(t *testing.T) {
 		t.Fatal("el factor")
 	}
 	// El que no consigue los ficheros lo dice y no firma. Y si vuelve a tenerlos, hace las mismas cuentas que los demás.
-	if _, err := b.as[8].calcular(t.Context(), e, nil, nil); err == nil || !strings.Contains(err.Error(), "no sé con qué modelo tocaba trabajar") {
+	if _, err := b.as[8].calcular(t.Context(), e, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "no sé con qué modelo tocaba trabajar") {
 		t.Fatal(err)
 	}
 	// Desde fuera, igual.

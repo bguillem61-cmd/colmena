@@ -1,0 +1,577 @@
+{
+ "red4-1": {
+  "minutos": 30.0,
+  "hechos": 2049,
+  "aceptados": 1939,
+  "por_minuto": 64.7,
+  "equipos": {
+   "a1": {
+    "vueltas": 18,
+    "ejercicios": 685,
+    "escritas": 2873524,
+    "aprendidas": 1925807,
+    "segundos_escribiendo": 933,
+    "segundos_aprendiendo": 813,
+    "segundos_esperando_lo_que_baja": 3.8,
+    "segundos_subiendo": 3.8,
+    "repasos": 1,
+    "perdidos": {},
+    "por_minuto_calculando": 23.5
+   },
+   "a2": {
+    "vueltas": 16,
+    "ejercicios": 432,
+    "escritas": 1762705,
+    "aprendidas": 1171342,
+    "segundos_escribiendo": 934,
+    "segundos_aprendiendo": 749,
+    "segundos_esperando_lo_que_baja": 86.9,
+    "segundos_subiendo": 57.0,
+    "repasos": 0,
+    "perdidos": {
+     "llegó estropeado": {
+      "aportes": 3,
+      "ejercicios": 85
+     }
+    },
+    "por_minuto_calculando": 15.4
+   },
+   "a3": {
+    "vueltas": 14,
+    "ejercicios": 356,
+    "escritas": 1453582,
+    "aprendidas": 905428,
+    "segundos_escribiendo": 832,
+    "segundos_aprendiendo": 651,
+    "segundos_esperando_lo_que_baja": 237.0,
+    "segundos_subiendo": 58.6,
+    "repasos": 1,
+    "perdidos": {
+     "llegó tarde": {
+      "aportes": 1,
+      "ejercicios": 25
+     }
+    },
+    "por_minuto_calculando": 14.4
+   },
+   "a4": {
+    "vueltas": 16,
+    "ejercicios": 576,
+    "escritas": 2481768,
+    "aprendidas": 1529676,
+    "segundos_escribiendo": 789,
+    "segundos_aprendiendo": 584,
+    "segundos_esperando_lo_que_baja": 235.6,
+    "segundos_subiendo": 56.1,
+    "repasos": 4,
+    "perdidos": {},
+    "por_minuto_calculando": 25.2
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 2480,
+   "por las máquinas": -125,
+   "por esperar lo que baja": -180,
+   "por aportes perdidos": -110,
+   "por lo demás": -126,
+   "aceptados": 1939
+  }
+ },
+ "red4-2": {
+  "minutos": 30.0,
+  "hechos": 2147,
+  "aceptados": 2055,
+  "por_minuto": 68.5,
+  "equipos": {
+   "a1": {
+    "vueltas": 17,
+    "ejercicios": 725,
+    "escritas": 3078543,
+    "aprendidas": 1653416,
+    "segundos_escribiendo": 999,
+    "segundos_aprendiendo": 694,
+    "segundos_esperando_lo_que_baja": 3.3,
+    "segundos_subiendo": 3.7,
+    "repasos": 1,
+    "perdidos": {},
+    "por_minuto_calculando": 25.7
+   },
+   "a2": {
+    "vueltas": 17,
+    "ejercicios": 477,
+    "escritas": 1991523,
+    "aprendidas": 1182736,
+    "segundos_escribiendo": 1004,
+    "segundos_aprendiendo": 760,
+    "segundos_esperando_lo_que_baja": 38.5,
+    "segundos_subiendo": 20.4,
+    "repasos": 0,
+    "perdidos": {
+     "llegó estropeado": {
+      "aportes": 1,
+      "ejercicios": 25
+     }
+    },
+    "por_minuto_calculando": 16.2
+   },
+   "a3": {
+    "vueltas": 16,
+    "ejercicios": 414,
+    "escritas": 1764484,
+    "aprendidas": 1035092,
+    "segundos_escribiendo": 967,
+    "segundos_aprendiendo": 755,
+    "segundos_esperando_lo_que_baja": 55.4,
+    "segundos_subiendo": 25.5,
+    "repasos": 1,
+    "perdidos": {
+     "llegó tarde": {
+      "aportes": 1,
+      "ejercicios": 14
+     }
+    },
+    "por_minuto_calculando": 14.4
+   },
+   "a4": {
+    "vueltas": 16,
+    "ejercicios": 531,
+    "escritas": 2271786,
+    "aprendidas": 1217332,
+    "segundos_escribiendo": 711,
+    "segundos_aprendiendo": 464,
+    "segundos_esperando_lo_que_baja": 635.0,
+    "segundos_subiendo": 73.7,
+    "repasos": 0,
+    "perdidos": {
+     "llegó tarde": {
+      "aportes": 1,
+      "ejercicios": 53
+     }
+    },
+    "por_minuto_calculando": 27.1
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 2480,
+   "por las máquinas": 22,
+   "por esperar lo que baja": -312,
+   "por aportes perdidos": -92,
+   "por lo demás": -43,
+   "aceptados": 2055
+  }
+ },
+ "red4-3": {
+  "minutos": 30.0,
+  "hechos": 2149,
+  "aceptados": 2063,
+  "por_minuto": 68.8,
+  "equipos": {
+   "a1": {
+    "vueltas": 18,
+    "ejercicios": 791,
+    "escritas": 3268337,
+    "aprendidas": 1837524,
+    "segundos_escribiendo": 1050,
+    "segundos_aprendiendo": 760,
+    "segundos_esperando_lo_que_baja": 3.9,
+    "segundos_subiendo": 3.2,
+    "repasos": 0,
+    "perdidos": {},
+    "por_minuto_calculando": 26.2
+   },
+   "a2": {
+    "vueltas": 16,
+    "ejercicios": 458,
+    "escritas": 1781993,
+    "aprendidas": 991831,
+    "segundos_escribiendo": 952,
+    "segundos_aprendiendo": 635,
+    "segundos_esperando_lo_que_baja": 113.2,
+    "segundos_subiendo": 19.1,
+    "repasos": 1,
+    "perdidos": {
+     "llegó estropeado": {
+      "aportes": 1,
+      "ejercicios": 26
+     }
+    },
+    "por_minuto_calculando": 17.3
+   },
+   "a3": {
+    "vueltas": 14,
+    "ejercicios": 381,
+    "escritas": 1539910,
+    "aprendidas": 938215,
+    "segundos_escribiendo": 852,
+    "segundos_aprendiendo": 660,
+    "segundos_esperando_lo_que_baja": 47.0,
+    "segundos_subiendo": 23.1,
+    "repasos": 4,
+    "perdidos": {
+     "llegó tarde": {
+      "aportes": 2,
+      "ejercicios": 60
+     }
+    },
+    "por_minuto_calculando": 15.1
+   },
+   "a4": {
+    "vueltas": 12,
+    "ejercicios": 519,
+    "escritas": 2061455,
+    "aprendidas": 1049592,
+    "segundos_escribiendo": 680,
+    "segundos_aprendiendo": 439,
+    "segundos_esperando_lo_que_baja": 15.6,
+    "segundos_subiendo": 11.6,
+    "repasos": 0,
+    "perdidos": {},
+    "por_minuto_calculando": 27.8
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 2480,
+   "por las máquinas": 112,
+   "por esperar lo que baja": -53,
+   "por aportes perdidos": -86,
+   "por lo demás": -390,
+   "aceptados": 2063
+  }
+ },
+ "red2-1": {
+  "minutos": 29.8,
+  "hechos": 1099,
+  "aceptados": 1037,
+  "por_minuto": 34.8,
+  "equipos": {
+   "a1": {
+    "vueltas": 18,
+    "ejercicios": 710,
+    "escritas": 2960737,
+    "aprendidas": 1941941,
+    "segundos_escribiendo": 974,
+    "segundos_aprendiendo": 806,
+    "segundos_esperando_lo_que_baja": 3.4,
+    "segundos_subiendo": 5.5,
+    "repasos": 2,
+    "perdidos": {
+     "llegó tarde": {
+      "aportes": 1,
+      "ejercicios": 62
+     }
+    },
+    "por_minuto_calculando": 23.9
+   },
+   "a2": {
+    "vueltas": 14,
+    "ejercicios": 389,
+    "escritas": 1618612,
+    "aprendidas": 1111111,
+    "segundos_escribiendo": 836,
+    "segundos_aprendiendo": 718,
+    "segundos_esperando_lo_que_baja": 104.3,
+    "segundos_subiendo": 37.8,
+    "repasos": 2,
+    "perdidos": {},
+    "por_minuto_calculando": 15.0
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 1232,
+   "por las máquinas": -73,
+   "por esperar lo que baja": -27,
+   "por aportes perdidos": -62,
+   "por lo demás": -33,
+   "aceptados": 1037
+  }
+ },
+ "cambios": {
+  "minutos": 22.0,
+  "hechos": 1108,
+  "aceptados": 1135,
+  "por_minuto": 51.6,
+  "equipos": {
+   "a1": {
+    "vueltas": 20,
+    "ejercicios": 518,
+    "escritas": 2177845,
+    "aprendidas": 1298790,
+    "segundos_escribiendo": 762,
+    "segundos_aprendiendo": 544,
+    "segundos_esperando_lo_que_baja": 2.8,
+    "segundos_subiendo": 4.0,
+    "repasos": 1,
+    "perdidos": {},
+    "por_minuto_calculando": 23.8
+   },
+   "a2": {
+    "vueltas": 6,
+    "ejercicios": 163,
+    "escritas": 688086,
+    "aprendidas": 521165,
+    "segundos_escribiendo": 343,
+    "segundos_aprendiendo": 341,
+    "segundos_esperando_lo_que_baja": 18.7,
+    "segundos_subiendo": 7.0,
+    "repasos": null,
+    "perdidos": {},
+    "por_minuto_calculando": 14.3
+   },
+   "a3": {
+    "vueltas": 11,
+    "ejercicios": 288,
+    "escritas": 1256326,
+    "aprendidas": 758114,
+    "segundos_escribiendo": 643,
+    "segundos_aprendiendo": 552,
+    "segundos_esperando_lo_que_baja": 60.9,
+    "segundos_subiendo": 18.3,
+    "repasos": 1,
+    "perdidos": {},
+    "por_minuto_calculando": 14.5
+   },
+   "a4": {
+    "vueltas": 5,
+    "ejercicios": 139,
+    "escritas": 593387,
+    "aprendidas": 315815,
+    "segundos_escribiendo": 210,
+    "segundos_aprendiendo": 136,
+    "segundos_esperando_lo_que_baja": 2.4,
+    "segundos_subiendo": 4.0,
+    "repasos": null,
+    "perdidos": {},
+    "por_minuto_calculando": 24.1
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 1819,
+   "por las máquinas": -131,
+   "por esperar lo que baja": -21,
+   "por aportes perdidos": 0,
+   "por lo demás": -531,
+   "aceptados": 1135
+  }
+ },
+ "red2-2": {
+  "minutos": 29.6,
+  "hechos": 1172,
+  "aceptados": 1113,
+  "por_minuto": 37.6,
+  "equipos": {
+   "a3": {
+    "vueltas": 16,
+    "ejercicios": 423,
+    "escritas": 1752356,
+    "aprendidas": 1058502,
+    "segundos_escribiendo": 978,
+    "segundos_aprendiendo": 761,
+    "segundos_esperando_lo_que_baja": 7.6,
+    "segundos_subiendo": 7.9,
+    "repasos": 1,
+    "perdidos": {},
+    "por_minuto_calculando": 14.6
+   },
+   "a4": {
+    "vueltas": 18,
+    "ejercicios": 749,
+    "escritas": 3026874,
+    "aprendidas": 1892386,
+    "segundos_escribiendo": 995,
+    "segundos_aprendiendo": 815,
+    "segundos_esperando_lo_que_baja": 2.4,
+    "segundos_subiendo": 27.7,
+    "repasos": 1,
+    "perdidos": {
+     "llegó tarde": {
+      "aportes": 1,
+      "ejercicios": 59
+     }
+    },
+    "por_minuto_calculando": 24.8
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 1223,
+   "por las máquinas": -57,
+   "por esperar lo que baja": -3,
+   "por aportes perdidos": -59,
+   "por lo demás": 9,
+   "aceptados": 1113
+  }
+ },
+ "red1-1": {
+  "minutos": 29.7,
+  "hechos": 634,
+  "aceptados": 634,
+  "por_minuto": 21.4,
+  "equipos": {
+   "s1": {
+    "vueltas": 18,
+    "ejercicios": 634,
+    "escritas": 2536386,
+    "aprendidas": 1756997,
+    "segundos_escribiendo": 978,
+    "segundos_aprendiendo": 807,
+    "segundos_esperando_lo_que_baja": 3.6,
+    "segundos_subiendo": 16.6,
+    "repasos": 0,
+    "perdidos": {},
+    "por_minuto_calculando": 21.3
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 614,
+   "por las máquinas": 19,
+   "por esperar lo que baja": -1,
+   "por aportes perdidos": 0,
+   "por lo demás": 3,
+   "aceptados": 634
+  }
+ },
+ "sola-1": {
+  "minutos": 119.7,
+  "hechos": 3012,
+  "aceptados": 3012,
+  "por_minuto": 25.2,
+  "equipos": {
+   "s1": {
+    "vueltas": 74,
+    "ejercicios": 3012,
+    "escritas": 12055436,
+    "aprendidas": 6308806,
+    "segundos_escribiendo": 4426,
+    "segundos_aprendiendo": 2790,
+    "segundos_esperando_lo_que_baja": 15.7,
+    "segundos_subiendo": 95.8,
+    "repasos": 0,
+    "perdidos": {},
+    "por_minuto_calculando": 25.0
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 2474,
+   "por las máquinas": 519,
+   "por esperar lo que baja": -7,
+   "por aportes perdidos": 0,
+   "por lo demás": 26,
+   "aceptados": 3012
+  }
+ },
+ "red1-2": {
+  "minutos": 29.8,
+  "hechos": 600,
+  "aceptados": 600,
+  "por_minuto": 20.2,
+  "equipos": {
+   "s2": {
+    "vueltas": 18,
+    "ejercicios": 600,
+    "escritas": 2556049,
+    "aprendidas": 1808279,
+    "segundos_escribiendo": 976,
+    "segundos_aprendiendo": 828,
+    "segundos_esperando_lo_que_baja": 6.3,
+    "segundos_subiendo": 46.0,
+    "repasos": 0,
+    "perdidos": {},
+    "por_minuto_calculando": 20.0
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 616,
+   "por las máquinas": -20,
+   "por esperar lo que baja": -2,
+   "por aportes perdidos": 0,
+   "por lo demás": 6,
+   "aceptados": 600
+  }
+ },
+ "sola-2": {
+  "minutos": 120.0,
+  "hechos": 2956,
+  "aceptados": 2956,
+  "por_minuto": 24.6,
+  "equipos": {
+   "s2": {
+    "vueltas": 74,
+    "ejercicios": 2956,
+    "escritas": 12109145,
+    "aprendidas": 6229047,
+    "segundos_escribiendo": 4413,
+    "segundos_aprendiendo": 2814,
+    "segundos_esperando_lo_que_baja": 15.2,
+    "segundos_subiendo": 77.1,
+    "repasos": 0,
+    "perdidos": {},
+    "por_minuto_calculando": 24.5
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 2480,
+   "por las máquinas": 460,
+   "por esperar lo que baja": -6,
+   "por aportes perdidos": 0,
+   "por lo demás": 22,
+   "aceptados": 2956
+  }
+ },
+ "red1-3": {
+  "minutos": 29.9,
+  "hechos": 622,
+  "aceptados": 622,
+  "por_minuto": 20.8,
+  "equipos": {
+   "s3": {
+    "vueltas": 18,
+    "ejercicios": 622,
+    "escritas": 2651652,
+    "aprendidas": 1745180,
+    "segundos_escribiendo": 986,
+    "segundos_aprendiendo": 820,
+    "segundos_esperando_lo_que_baja": 3.9,
+    "segundos_subiendo": 28.2,
+    "repasos": 0,
+    "perdidos": {},
+    "por_minuto_calculando": 20.7
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 618,
+   "por las máquinas": 1,
+   "por esperar lo que baja": -1,
+   "por aportes perdidos": 0,
+   "por lo demás": 4,
+   "aceptados": 622
+  }
+ },
+ "sola-3": {
+  "minutos": 119.9,
+  "hechos": 2949,
+  "aceptados": 2949,
+  "por_minuto": 24.6,
+  "equipos": {
+   "s3": {
+    "vueltas": 74,
+    "ejercicios": 2949,
+    "escritas": 12049417,
+    "aprendidas": 6051688,
+    "segundos_escribiendo": 4470,
+    "segundos_aprendiendo": 2741,
+    "segundos_esperando_lo_que_baja": 16.9,
+    "segundos_subiendo": 85.0,
+    "repasos": 0,
+    "perdidos": {},
+    "por_minuto_calculando": 24.5
+   }
+  },
+  "reparto": {
+   "si fuera N veces una sola": 2478,
+   "por las máquinas": 460,
+   "por esperar lo que baja": -7,
+   "por aportes perdidos": 0,
+   "por lo demás": 18,
+   "aceptados": 2949
+  }
+ }
+}

@@ -5,6 +5,9 @@
         --ajustes "--azar <64 hex> --minutos 45"                                         escribe un JSON con la orden y las variables
     python -m enjambre.orden --papel equipo --nombre a2 --mesa http://IP:PUERTO …         otra máquina que se une: baja el código de la mesa
     python -m enjambre.orden --papel orden --nombre t1 … --ajustes 'python3 -m abierto.carrera base --semilla 1 --salida $SALIDA/base'
+    python -m enjambre.orden --papel grande --nombre g1 --paquete URL --sha SHA|FICHERO --hasta +120 --mandos DUEÑO/REPOSITORIO --ajustes @lista.json --salida g1.json
+                                                                                         una con el modelo grande, en la imagen de vLLM (arranque_grande.sh). La lista:
+                                                                                         [{"nombre": "puerta1", "orden": "python3 -m enjambre.puerta1 …", "minutos": 90}, …]
 
 Lo primero que hace la máquina, antes que nada, es poner en marcha el reloj que la borra a la hora fijada. Después consigue el
 código y los datos, comprueba su sha256 y llama a `arranque.sh`. Sin `--paquete` o sin `--datos`, espera a que se los suban.
@@ -19,7 +22,9 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
+import tarfile
 import time
 import urllib.request
 import zlib
@@ -27,6 +32,7 @@ from pathlib import Path
 
 VAST = "https://console.vast.ai/api/v0/instances/"
 MAXIMO = 4000  # letras que admite la orden de arranque
+IMAGEN_GRANDE = "vllm/vllm-openai:v0.35.0-x86_64"  # 10,0 GB comprimida, Python 3.14 y CUDA 13.2: pide un controlador 595 o más nuevo. Con «-zstd» detrás son 7,9 GB
 
 # Va entero dentro de la orden: la máquina todavía no tiene nada. Consigue cada .tgz, comprueba su sha256 y lo abre en /w. Si no se dice de
 # dónde bajarlo, abre su puerto y espera a que se lo suban (`recoger.py --subir`), firmado con la invitación de la carrera.
@@ -101,6 +107,7 @@ def variables(a) -> dict:
     v = {"PAPEL": a.papel, "PAQUETE_SHA": a.sha, "AJUSTES": a.ajustes,
          "PAQUETE": a.paquete or (a.mesa.rstrip("/") + "/PAQUETE.tgz" if a.mesa else ""), "DATOS_SHA": a.datos_sha, "DATOS": a.datos, "MESA": a.mesa,
          "DESPUES": a.despues, "EXTRA": a.extra, "SIN_MODELO": "1" if a.sin_modelo else ""}
+    v |= {x.upper(): getattr(a, x, "") for x in ("pesos_de", "requisitos", "mandos", "red_minima")}  # solo para las grandes
     conf = base64.urlsafe_b64encode(zlib.compress(json.dumps({k: x for k, x in v.items() if x}).encode(), 9)).decode().rstrip("=")
     return {"NOMBRE": a.nombre, "HASTA": str(cuando(a.hasta)), "CONF": conf}
 
@@ -133,24 +140,51 @@ def bajar_modelo(destino: Path, man: dict) -> None:
     raise SystemExit("ninguna fuente da el modelo")
 
 
+def repasar(ajustes: str, paquete="") -> None:
+    """La lista de una máquina grande, antes de pagarla: que se entienda, que bash la lea y que cada programa y cada fichero de los nuestros vaya en el paquete."""
+    if paquete:
+        with tarfile.open(paquete) as t:
+            hay = set(t.getnames())
+    else:
+        from .paquete import solo_codigo
+        hay = set(solo_codigo())
+    l = json.loads(ajustes)
+    if not l or len({x["nombre"] for x in l}) != len(l) or not all(re.fullmatch(r"[A-Za-z0-9_.-]+", x["nombre"]) for x in l):
+        raise SystemExit("cada orden de la lista necesita un nombre distinto, de letras y cifras")
+    for x in l:
+        if (r := subprocess.run(["bash", "-n"], input=x["orden"], text=True, capture_output=True)).returncode:
+            raise SystemExit(f"{x['nombre']}: bash no la entiende: {r.stderr.strip()}")
+        nuestros = {n.split("/")[1] for n in hay if n.count("/") > 1}
+        piden = ["mejora/" + m.replace(".", "/") + ".py" for m in re.findall(r"python3? (?:-[a-zA-Z]+ )*-m ([\w.]+)", x["orden"]) if m.split(".")[0] in nuestros]
+        if faltan := [f for f in piden + re.findall(r"/w/(mejora/[\w./-]+)", x["orden"]) if f not in hay and not any(h.startswith(f.rstrip("/") + "/") for h in hay)]:
+            raise SystemExit(f"{x['nombre']}: en el paquete no está {', '.join(faltan)}")
+
+
 def fichero(a) -> str:
-    """El JSON que se le da a quien alquila: la orden (onstart) y las variables (env)."""
+    """El JSON que se le da a quien alquila: la orden (onstart), las variables (env) y, si no es la de siempre, la imagen. La 8080 es la ventana; la 8090, la mesa de una grande."""
     o = orden()
     if len(o) > MAXIMO:
         raise SystemExit("la orden es demasiado larga")
-    return json.dumps({"onstart": o, "env": variables(a) | {"-p 8080:8080": "1"}}, ensure_ascii=False, indent=1) + "\n"
+    imagen = getattr(a, "imagen", "") or (IMAGEN_GRANDE if a.papel == "grande" else "")
+    return json.dumps({"onstart": o, "env": variables(a) | {f"-p {p}:{p}": "1" for p in ((8080, 8090) if a.papel == "grande" else (8080,))}} | ({"imagen": imagen} if imagen else {}),
+                      ensure_ascii=False, indent=1) + "\n"
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--papel", choices=["mesa", "equipo", "orden"])
-    for x, h in (("--nombre", "solo letras y cifras"), ("--sha", "sha256 del paquete"), ("--paquete", "de dónde bajarlo; si falta, de la mesa, o se espera a que lo suban"),
+    p.add_argument("--papel", choices=["mesa", "equipo", "orden", "grande"])
+    for x, h in (("--nombre", "solo letras y cifras"), ("--sha", "sha256 del paquete, o el propio fichero, para sacarlo de él"), ("--paquete", "de dónde bajarlo; si falta, de la mesa, o se espera a que lo suban"),
                  ("--datos-sha", "sha256 de los datos"), ("--datos", "de dónde bajarlos; si falta, se espera a que los suban"), ("--hasta", "hora UTC, o +minutos"), ("--mesa", "")):
         p.add_argument(x, default="", help=h)
-    p.add_argument("--ajustes", default="")
+    p.add_argument("--ajustes", default="", help="con --papel grande, una lista en JSON; @FICHERO la lee de ahí")
     p.add_argument("--despues", default="", help="con --papel mesa, otra orden para cuando el añadido está cerrado; $COPIA es su carpeta, $CARRERA la de la mesa y $DATOS la de los datos")
     p.add_argument("--extra", default="", help="opciones para el equipo, por ejemplo --filas 96")
     p.add_argument("--sin-modelo", action="store_true", help="con --papel orden: no baja el modelo ni instala nada; vale para otras imágenes")
+    p.add_argument("--imagen", default="", help=f"con --papel grande, si no se dice, {IMAGEN_GRANDE}")
+    p.add_argument("--pesos-de", default="", help="con --papel grande: listas de enjambre/pesos-NOMBRE.json, separadas por comas; si no se dice, qwen36-fp8")
+    p.add_argument("--requisitos", default="", help="con --papel grande: otro fichero para pip, o «ninguno»")
+    p.add_argument("--red-minima", default="", help="con --papel grande: Mb/s al bajar los pesos; si no se dice, 150")
+    p.add_argument("--mandos", default="", metavar="DUEÑO/REPOSITORIO", help="con --papel grande: dónde mira si tiene un mando (mandos.py)")
     p.add_argument("--salida", type=Path, help="fichero JSON con la orden (onstart) y las variables (env)")
     p.add_argument("--ver", action="store_true", help="enseña el guion de arranque")
     p.add_argument("--borrar", action="store_true", help="dentro de una máquina alquilada: que se borre a sí misma")
@@ -163,10 +197,18 @@ def main() -> None:
         return borrar()
     if a.bajar_modelo:
         return bajar_modelo(a.bajar_modelo, json.loads(Path(a.manifiesto).read_text(encoding="utf-8")))
+    a.ajustes = Path(a.ajustes[1:]).read_text(encoding="utf-8") if a.ajustes.startswith("@") else a.ajustes
+    local, a.sha = (a.sha, hashlib.sha256(Path(a.sha).read_bytes()).hexdigest()) if Path(a.sha).is_file() else ("", a.sha)
     if not (a.papel and a.nombre and a.sha and a.hasta) or (a.papel == "equipo") != bool(a.mesa) or a.datos and not a.datos_sha:
         p.error("faltan datos")
     if not a.nombre.isalnum():
         p.error("el nombre, solo con letras y cifras")
+    if a.papel == "grande":
+        repasar(a.ajustes, local)
+        if faltan := [x for x in filter(None, a.pesos_de.split(",")) if x != "ninguno" and not Path(__file__).with_name(f"pesos-{x}.json").exists()]:
+            p.error(f"no hay lista de pesos para {', '.join(faltan)}")
+        if not a.mandos:
+            print("Sin --mandos no se le podrá mandar nada cuando esté encendida.", file=sys.stderr)
     if a.salida:
         a.salida.write_text(fichero(a), encoding="utf-8")
     else:

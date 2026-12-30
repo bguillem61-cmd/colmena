@@ -20,6 +20,7 @@ import (
 	"colmena/interno/sobre"
 	"colmena/interno/sorteo"
 	"colmena/interno/tipos"
+	"colmena/interno/versiones"
 )
 
 func (s *servidor) ponerRutas() {
@@ -57,9 +58,14 @@ func (s *servidor) ponerRutas() {
 	m.HandleFunc("POST /local/cartera/paga", s.paga)
 	m.HandleFunc("POST /local/cartera/vale", s.vale)
 
+	m.HandleFunc("GET /local/responsables", s.responsables)
+	m.HandleFunc("POST /local/responsable", s.elegir)
+
 	m.HandleFunc("POST /local/chat", s.chat)
 	m.HandleFunc("POST /local/detectar", s.detectar)
 	m.HandleFunc("POST /local/comprobar", s.comprobar)
+
+	s.rutasEnsenar(m)
 
 	m.HandleFunc("GET "+s.camino+"v1/red", s.red)
 	m.HandleFunc("GET "+s.camino+"v1/ficheros/{sha}", s.fichero)
@@ -117,6 +123,8 @@ func (s *servidor) empezar(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.a.Empezar(c.Ya, c.Acepta); errors.Is(err, errSinAviso) {
 		fallo(w, http.StatusConflict, "aviso", "Antes de empezar hay que leer y aceptar el aviso.")
+	} else if errors.Is(err, errEnsenando) {
+		fallo(w, http.StatusConflict, "ensenando", mayuscula(err.Error()))
 	} else {
 		hecho(w, err)
 	}
@@ -333,6 +341,10 @@ func (s *servidor) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := s.a
+	if a.tarjetaEns.Load() {
+		fallo(w, http.StatusConflict, "ensenando", detalleDe(errTarjeta()))
+		return
+	}
 	a.mu.Lock()
 	man, listo, averia := a.manif, a.listo, a.averia
 	arrancado := a.reparto != nil
@@ -542,9 +554,9 @@ func (a *App) Estado() Estado {
 	defer a.mu.Unlock()
 	e := Estado{V: 1, Version: a.cfg.Version, Sistema: nombreSistema(), Funciones: f, Encendido: a.g.Encendido,
 		Despierto: a.despierto != nil && !slices.Contains(a.g.Ajustes.NoDisponibles, "despierto"),
-		Avisos:    []Aviso{}, Actualizacion: a.estVer}
+		Avisos:    []Aviso{}, Actualizacion: a.ofrecida(0), OtraVersion: a.ofrecida(1)}
 	if m := a.manif; m != nil {
-		e.Modelo = &EstadoModelo{Nombre: m.Modelo.Nombre, Origen: cmp.Or(m.Modelo.Creador, m.Modelo.Origen), Licencia: m.Modelo.Licencia, Bytes: m.Modelo.Bytes, Listo: a.listo}
+		e.Modelo = &EstadoModelo{Nombre: m.Modelo.Nombre, Origen: cmp.Or(m.Modelo.Creador, m.Modelo.Origen), Licencia: m.Modelo.Licencia, Bytes: cmp.Or(a.faltan, m.Modelo.Bytes), Listo: a.listo}
 		if p := m.Parche; p != nil {
 			e.Modelo.Parche = &EstadoParche{Nombre: p.Archivo, Etiqueta: p.Etiqueta}
 		}
@@ -593,9 +605,13 @@ func (a *App) Estado() Estado {
 			"¿No has sido tú? Guarda bien las 12 palabras de antes: con ellas se recupera la otra. Este aviso se quita cuando apuntes las de ahora.",
 			corta(a.g.Cartera), corta(k.Cuenta()))})
 	}
+	if h := a.halladas[versiones.Claves]; !a.vieja && versiones.MasAlta(h.Minima, a.cfg.Version) {
+		e.Avisos = append(e.Avisos, Aviso{"version_antigua", fmt.Sprintf("Quien hizo este programa avisa: puede que la red deje de pagar lo que se haga con versiones anteriores a la %s. Tú decides cuándo actualizarlo.", h.Minima)})
+	}
 	if a.sinIcono {
 		e.Avisos = append(e.Avisos, Aviso{"sin_icono", "En este ordenador no hay icono junto al reloj. Para volver aquí, abre otra vez el programa. Para cerrarlo del todo, usa el botón de esta página."})
 	}
+	e.Ensenar = a.estadoEnsenar()
 	e.Fase, e.Motivo, e.Detalle, e.SigueEnS, e.Progreso = a.fase(en)
 	clave := e.Fase
 	if e.Motivo != nil {
@@ -674,8 +690,14 @@ func sistemaPaquete() string { return runtime.GOOS + "-" + runtime.GOARCH }
 // copiaJSON se usa para no enseñar punteros compartidos fuera del cerrojo.
 func copiaJSON(b json.RawMessage) json.RawMessage { return slices.Clone(b) }
 
-func (s *servidor) actualizar(w http.ResponseWriter, _ *http.Request) {
-	if err := s.a.Actualizar(); errors.Is(err, errSinVersion) {
+func (s *servidor) actualizar(w http.ResponseWriter, r *http.Request) {
+	var c struct {
+		Sha256 string `json:"sha256"`
+	}
+	if !leerCuerpo(w, r, &c) {
+		return
+	}
+	if err := s.a.Actualizar(c.Sha256); errors.Is(err, errSinVersion) {
 		fallo(w, http.StatusConflict, "sin_version", "No hay ninguna versión nueva que se pueda instalar sola en este ordenador.")
 	} else {
 		hecho(w, err)

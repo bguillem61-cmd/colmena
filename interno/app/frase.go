@@ -5,10 +5,15 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"colmena/interno/ensenar"
 )
 
 // Frase es la línea de estado en español, la misma que enseña la página, para el icono y la terminal.
 func Frase(e Estado) string {
+	if x := e.Ensenar; x != nil && x.Encendido {
+		return ensenar.Frase(x.Estado)
+	}
 	m, d := "", ""
 	if e.Motivo != nil {
 		m = *e.Motivo

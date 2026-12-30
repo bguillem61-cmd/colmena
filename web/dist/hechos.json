@@ -173,14 +173,14 @@
         "en": "The computers that answer on this page"
       },
       "hoy": {
-        "es": "Solo nuestros. Antes de tu primera pregunta te decimos de quién son y en qué país están.",
-        "en": "Only ours. Before your first question we tell you whose they are and in which country."
+        "es": "Los que trae la página son nuestros. Cualquiera puede ofrecer el suyo sin pedirnos permiso, y eliges tú. Antes de tu primera pregunta a cada uno te decimos quién responde de él y en qué país está.",
+        "en": "The ones that come with the page are ours. Anyone can offer theirs without asking us, and you choose. Before your first question to each one we tell you who answers for it and in which country it is."
       },
       "si": "red",
       "fin": null,
       "sin_fin": {
-        "es": "La ley nos hace responsables de esta página. Otras páginas pueden tener los suyos.",
-        "en": "The law makes us responsible for this page. Other pages can have their own."
+        "es": "La ley nos hace responsables de esta página. Cada ordenador que contesta dice quién responde de él.",
+        "en": "The law makes us responsible for this page. Each computer that answers says who answers for it."
       }
     },
     {
@@ -189,17 +189,17 @@
         "en": "New versions of the program"
       },
       "hoy": {
-        "es": "Hacen falta 2 de 3 firmas y las 3 son nuestras. Nada se instala sin tu clic.",
-        "en": "It takes 2 of 3 signatures and all 3 are ours. Nothing is installed without your click."
+        "es": "Hay dos caminos: 2 de 3 firmas nuestras, o 6 de los 9 puestos con 7 días de aviso. El programa te dice cuál. Nada se instala sin tu clic.",
+        "en": "There are two ways: 2 of our 3 signatures, or 6 of the 9 seats with 7 days of notice. The program tells you which. Nothing is installed without your click."
       },
       "si": "claves",
       "no": {
-        "es": "Todavía no hay claves para firmarlas. El programa no avisa de versiones nuevas: mira de vez en cuando esta página.",
-        "en": "There are no keys to sign them yet. The program does not tell you about new versions: check this page from time to time."
+        "es": "Todavía no hay claves para firmarlas. Con la red abierta, también pueden aprobarlas 6 de los 9 puestos. Nada se instala sin tu clic.",
+        "en": "There are no keys to sign them yet. Once the network is open, 6 of the 9 seats can approve them too. Nothing is installed without your click."
       },
       "fin": {
-        "es": "haya 3 firmas y gente de fuera tenga 2 de ellas.",
-        "en": "there are 3 signatures and outsiders hold 2 of them."
+        "es": "7 de los 9 puestos sean de gente de fuera. Entonces publican versiones sin nosotros y no podemos pararlas.",
+        "en": "7 of the 9 seats belong to outsiders. Then they publish versions without us and we cannot stop them."
       }
     },
     {
@@ -213,8 +213,8 @@
       },
       "fin": null,
       "sin_fin": {
-        "es": "El programa lleva dentro una copia de la página para depender menos de ella.",
-        "en": "The program carries a copy of the page so it depends on it less."
+        "es": "El programa lleva dentro la página, y cualquier servidor de entrada la enseña entera. También da la última versión que aprueben los puestos.",
+        "en": "The program carries the page inside, and any entry server can show all of it. It also hands out the latest version the seats approve."
       }
     },
     {
@@ -254,6 +254,10 @@
         "en": "The AI on each computer. Anyone who has the program can go on using it."
       },
       {
+        "es": "Las versiones nuevas del programa. Las aprueban los puestos, sean de quien sean, y las da cualquier servidor de entrada.",
+        "en": "New versions of the program. The seats approve them, whoever holds them, and any entry server hands them out."
+      },
+      {
         "es": "La fecha de la moneda. Se abre sola, aunque no quede nadie de la empresa.",
         "en": "The coin's date. It opens on its own, even if nobody from the company is left.",
         "si": "cerrada"
@@ -266,8 +270,8 @@
         "si": "sin_pagos"
       },
       {
-        "es": "Contestar preguntas de otras personas. Hoy nadie más lo hace.",
-        "en": "Answering other people's questions. Today nobody else does it."
+        "es": "Contestar preguntas de otras personas, si nadie más se ha ofrecido. Cualquiera puede hacerlo sin nosotros, pero hoy nadie más lo hace.",
+        "en": "Answering other people's questions, if nobody else has offered to. Anyone can do it without us, but today nobody else does."
       }
     ]
   },

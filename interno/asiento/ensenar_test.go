@@ -1,0 +1,388 @@
+package asiento
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"errors"
+	"fmt"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"colmena/interno/carreras"
+	"colmena/interno/libro"
+	"colmena/interno/libro/redfalsa"
+	"colmena/interno/perfil"
+	"colmena/interno/premios"
+	"colmena/interno/premios/falsa"
+	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+// aula es un banco de pruebas en una red que paga por enseñar. Cada puesto guarda los registros por su cuenta y pregunta a las mesas que se le digan.
+type aula struct {
+	*banco
+	mesas [9][]string
+	g     [9]*carreras.Guarda
+	malas map[string]bool // aportes con una nota falsa, para quien comprueba
+	no    error           // lo que dice quien comprueba de todas las carreras
+}
+
+func nuevaAula(t *testing.T, cambiar func(*perfil.Perfil), ops ...opcion) *aula {
+	t.Helper()
+	x := &aula{malas: map[string]bool{}}
+	p := perfilPrueba()
+	p.MinNodosPago, p.Ensenar = 2, perfil.Ensenar{Parte: 700, Meta: 1000}
+	if cambiar != nil {
+		cambiar(p)
+	}
+	x.banco = nuevoBanco(t, append([]opcion{func(o *redfalsa.Opciones, b *banco) {
+		o.Perfil = p
+		b.conf = func(i int, c *Config) {
+			g, err := carreras.Nueva(carreras.Config{Dir: filepath.Join(b.dir, fmt.Sprintf("carreras%d", i)), Local: true, Interesa: Interesa(c.Reglas), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora,
+				Mesas: func(context.Context) []string { return x.mesas[i] }, Comprobar: x.comprobar, Registro: b.reg,
+				Puestos: func() (l []string) {
+					for j := range b.srv {
+						if j != i {
+							l = append(l, b.srv[j].URL)
+						}
+					}
+					return l
+				}})
+			if err != nil {
+				b.t.Fatal(err)
+			}
+			x.g[i], c.Carreras = g, g
+		}
+	}}, ops...)...)
+	return x
+}
+
+func (x *aula) comprobar(_ context.Context, carpeta string, desde, hasta int64) (r carreras.Comprobada, err error) {
+	if x.no != nil {
+		return r, x.no
+	}
+	y, err := premios.Abrir(carpeta, "")
+	if err != nil {
+		return r, fmt.Errorf("%w: %w", carreras.ErrNoCuadra, err)
+	}
+	r = carreras.Comprobada{Carrera: y.Conf.ID, Ultimo: y.Ultimo()}
+	for _, z := range y.Escritos(desde, hasta) {
+		if x.malas[z.Aporte] {
+			r.Malas = append(r.Malas, carreras.Mala{Nombre: z.Aporte})
+		}
+	}
+	return r, nil
+}
+
+func (x *aula) alumno(n string) *ecdsa.PrivateKey { return redfalsa.Clave("aula/" + n) }
+
+func (x *aula) dir(n string) common.Address { return redfalsa.Dir(x.alumno(n)) }
+
+// ms de un momento de una época: 0 es su comienzo y 1, el final.
+func (x *aula) ms(e uint32, f float64) int64 {
+	ini, fin := x.r.Reglas.InicioEpoca(e)*1000, x.r.Reglas.FinEpoca(e)*1000
+	return ini + int64(f*float64(fin-ini))
+}
+
+// carrera con dos pasos en una época: «a» y «b» enseñan y se repasan. La abre quien se diga.
+func (x *aula) carrera(nombre string, abre *ecdsa.PrivateKey, e uint32, fichas int) (*falsa.Carrera, string) {
+	a, b := x.alumno("a"), x.alumno("b")
+	c := falsa.Nueva(x.t.TempDir(), nombre, abre, "")
+	c.Paso(x.ms(e, 0.2), false, []falsa.Aporte{{Quien: a, Fichas: 2 * fichas, Por: b}, {Quien: b, Fichas: fichas, Por: a}})
+	c.Paso(x.ms(e, 0.7), false, []falsa.Aporte{{Quien: a, Fichas: fichas, Por: b}})
+	s := httptest.NewServer(c)
+	x.t.Cleanup(s.Close)
+	return c, s.URL
+}
+
+func (x *aula) todas(us ...string) {
+	for i := range x.mesas {
+		x.mesas[i] = us
+	}
+}
+
+// Una semana con trabajo de siempre y una carrera: los nueve llegan a lo mismo, aunque solo dos puestos conozcan una mesa, y cada cual cobra la suma de sus dos partes.
+func TestUnaSemanaPagaTambienPorEnsenar(t *testing.T) {
+	x := nuevaAula(t, nil)
+	c, u := x.carrera("una", x.r.Puestos[2], 0, 100)
+	x.mesas[4], x.mesas[7] = []string{u}, []string{u}
+	nodos := x.nodos(3)
+	x.epoca(0, nodos)
+	x.alCorte(0)
+	x.madurar(0)
+	x.hastaPagada(0, 60)
+	r := x.iguales(0)
+	y := r.Ensenado
+	if y == nil || y.Carrera != c.ID || y.Ultimo != c.Ultimo() || y.Nota != "" || y.Mejora != 0 || y.T != 400 || len(y.Cuentas) != 2 {
+		t.Fatalf("%+v", y)
+	}
+	pres := new(big.Int).Div(new(big.Int).Mul(cadenaPresupuesto(x.banco, 0), big.NewInt(700)), big.NewInt(1000))
+	if v := libro.PorEnsenar(pres, 400, 1000, 0); y.U.Cmp(v) != 0 || y.U.Sign() == 0 {
+		t.Errorf("por enseñar se crean %s y tocan %s", y.U, v)
+	}
+	ctx, suma := context.Background(), new(big.Int)
+	for _, p := range r.Pagos {
+		v, err := x.mem.Saldo(ctx, p.Cuenta)
+		if err != nil || v.Cmp(p.Nuevas) != 0 {
+			t.Errorf("%s tiene %s y le tocan %s (%v)", p.Cuenta, v, p.Nuevas, err)
+		}
+		suma.Add(suma, p.Nuevas)
+	}
+	if suma.Cmp(new(big.Int).Mul(r.Unidades, big.NewInt(17))) != 0 {
+		t.Error("los pagos no suman lo que se crea")
+	}
+	if a, _ := x.mem.Saldo(ctx, x.dir("a")); a.Sign() == 0 || r.Puntos == 0 {
+		t.Error("quien enseña no ha cobrado, o los demás no")
+	}
+	// De lo enseñado no salen puntos: no da el poder de repasar.
+	if h := r.Referencia(); h.Puntos[x.dir("a")] != 0 || len(h.Puntos) != 3 {
+		t.Errorf("puntos: %v", h.Puntos)
+	}
+	x.desdeFuera(c.ID)
+}
+
+// fuera es quien rehace las cuentas sin ser de la red. no: por qué no puede volver a poner las notas; nil si puede.
+func (x *aula) fuera(no error, puestos ...string) *Comprobador {
+	c := x.comprobador(puestos...)
+	c.Traer = func(context.Context, string, string) ([]byte, error) { return nil, errors.New("no está") }
+	c.Carreras = func(d string) (*carreras.Guarda, error) {
+		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Interesa: Interesa(c.Reglas), Cobra: Cobra(c.Reglas), Comprobar: func(ctx context.Context, d string, desde, hasta int64) (carreras.Comprobada, error) {
+			if no != nil {
+				return carreras.Comprobada{}, no
+			}
+			return x.comprobar(ctx, d, desde, hasta)
+		}})
+	}
+	return c
+}
+
+// Cualquiera rehace también lo que se pagó por enseñar, con los registros que enseñan los puestos. Y si no puede, lo dice: nunca da por bueno lo que no ha mirado.
+func (x *aula) desdeFuera(carrera string) {
+	t, ctx := x.t, context.Background()
+	mira := func(c *Comprobador) *Comprobacion {
+		t.Helper()
+		r, err := c.Epoca(ctx, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	_, texto := x.get(3, "/v1/epocas/0/resumen")
+	r := mira(x.fuera(nil))
+	if !r.Coincide || r.SinMirar != "" || len(r.Avisos) != 0 || string(texto) != string(r.Cuentas.Resumen) || r.Cuentas.Ensenado.Carrera != carrera {
+		t.Fatalf("no sale lo mismo desde fuera: %+v", r)
+	}
+	for que, c := range map[string]*Comprobador{"sin Python": x.fuera(errors.New("aquí no hay Python")), "sin saber de carreras": x.comprobador()} {
+		if r := mira(c); r.Coincide || r.SinMirar == "" || !strings.Contains(r.Detalle, "por enseñar no se ha podido comprobar aquí") {
+			t.Errorf("%s: %+v", que, r)
+		}
+	}
+	// Un puesto que ha perdido los registros: con los demás basta. Si nadie los enseña, no se puede decir que coincida.
+	mudo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		if strings.HasPrefix(q.URL.Path, "/v1/carrera") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		(*x.mano[1].Load()).ServeHTTP(w, q)
+	}))
+	defer mudo.Close()
+	if r := mira(x.fuera(nil, mudo.URL, x.srv[4].URL)); !r.Coincide {
+		t.Errorf("%+v", r)
+	}
+	if r := mira(x.fuera(nil, mudo.URL)); r.Coincide || !strings.Contains(r.SinMirar, "ningún puesto enseña la carrera") {
+		t.Errorf("%+v", r)
+	}
+	// Los puestos dieron por bueno un aporte con una nota falsa: se nota.
+	l, _ := x.g[4].La(carrera)
+	n := l.Registros.Escritos(0, 1<<60)[0].Aporte
+	x.malas[n] = true
+	if r := mira(x.fuera(nil)); r.Coincide || r.SinMirar != "" || !strings.Contains(r.Detalle, "NO sale") {
+		t.Errorf("no ve una nota falsa que se pagó: %+v", r)
+	}
+	delete(x.malas, n)
+	// O pagaron una carrera que no cumple las reglas.
+	if r := mira(x.fuera(fmt.Errorf("%w: un relevo sin votos", carreras.ErrNoCuadra))); r.Coincide || len(r.Avisos) == 0 {
+		t.Errorf("no ve una carrera que no cuadra: %+v", r)
+	}
+}
+
+// alCorte da unas vueltas en cuanto se cierra la entrega de una semana: los puestos tienen después 20 DIA para ponerse de acuerdo.
+func (x *aula) alCorte(e uint32) {
+	x.reloj.en(max(x.r.Reglas.CierreEntrega(e)+1, x.reloj.ahora().Unix()), 0)
+	x.pasos(3, 2*time.Second)
+}
+
+func cadenaPresupuesto(b *banco, e uint32) *big.Int {
+	m, err := b.mem.Presupuesto(context.Background(), e)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if p, _ := b.mem.ProximaEpoca(context.Background()); p > e { // ya pagada: lo que había antes
+		m = new(big.Int).Div(new(big.Int).Mul(new(big.Int).Exp(big.NewInt(10), big.NewInt(27), nil), big.NewInt(int64(52+9*min(e, 52)))), big.NewInt(3_120_000))
+	}
+	return m
+}
+
+// Lo que se comprueba de una propuesta: que sea esa la carrera, que no le falte el final y que nadie se la calle.
+func TestQueCarreraSePaga(t *testing.T) {
+	x := nuevaAula(t, nil)
+	ctx := context.Background()
+	c, u := x.carrera("una", x.r.Puestos[0], 0, 100)
+	pequena, u2 := x.carrera("pequeña", x.r.Puestos[1], 0, 10)
+	deNadie, u3 := x.carrera("de nadie", x.alumno("listo"), 0, 100_000)
+	x.todas(u, u2, u3)
+	x.epoca(0, x.nodos(3))
+	corto := c.Ultimo()
+	c.Paso(x.ms(0, 0.9), false, []falsa.Aporte{{Quien: x.alumno("b"), Fichas: 50, Por: x.alumno("a")}})
+	x.madurar(0)
+	for i := range x.as {
+		x.as[i].Paso(ctx)
+	}
+	x.reloj.mas(2 * x.as[0].t.Gracia)
+	firma := func(i int, y *tipos.Ensenado) (int, string) {
+		k, err := x.as[4].calcularMias(ctx, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if k.ensenado == nil || k.ensenado.Carrera != c.ID || k.ensenado.Ultimo != c.Ultimo() {
+			t.Fatalf("un puesto elige %+v", k.ensenado)
+		}
+		intento := x.as[0].intento(0, x.reloj.ahora().Unix())
+		s := x.propuestaFalsa(proponente(0, intento), 0, intento, func(p *tipos.Propuesta) { p.Ensenado = y })
+		n, e := x.post(i, "/v1/propuestas", cuerpoSobre{s}, nil)
+		return n, e.Error
+	}
+	buena := &tipos.Ensenado{Carrera: c.ID, Ultimo: c.Ultimo()}
+	for _, y := range []struct {
+		que  string
+		e    *tipos.Ensenado
+		n    int
+		dice string
+	}{
+		{"la buena", buena, 200, ""},
+		{"ninguna", nil, 409, codRegistros},
+		{"sin el último paso", &tipos.Ensenado{Carrera: c.ID, Ultimo: corto}, 409, codRegistros},
+		{"otra más pequeña", &tipos.Ensenado{Carrera: pequena.ID, Ultimo: pequena.Ultimo()}, 409, codRegistros},
+		{"una que no abrió ningún puesto", &tipos.Ensenado{Carrera: deNadie.ID, Ultimo: deNadie.Ultimo()}, 409, "ensenado"},
+		{"una que no enseña nadie", &tipos.Ensenado{Carrera: strings.Repeat("a", 64), Ultimo: c.Ultimo()}, 503, "registros"},
+		{"con una nota que no existe", &tipos.Ensenado{Carrera: c.ID, Ultimo: c.Ultimo(), Nota: strings.Repeat("a", 64)}, 409, "nota"},
+		{"mal escrita", &tipos.Ensenado{Carrera: "../..", Ultimo: c.Ultimo()}, 400, "ensenado"},
+	} {
+		if n, dice := firma(7, y.e); n != y.n || dice != y.dice {
+			t.Errorf("%s: contesta %d %s, y se esperaba %d %s", y.que, n, dice, y.n, y.dice)
+		}
+	}
+}
+
+// A quien propone le falta el final de la carrera, o la carrera entera: los demás se lo dicen, se lo pide a ellos y la semana se cierra bien.
+func TestQuienProponeSePoneAlDia(t *testing.T) {
+	x := nuevaAula(t, nil)
+	c, u := x.carrera("una", x.r.Puestos[0], 0, 100)
+	x.todas(u)
+	x.epoca(0, x.nodos(3))
+	// El que propone acaba de volver: no ha preguntado a nadie, y la mesa ya no está cuando le toca.
+	x.quieto[0].Store(true)
+	x.alCorte(0)
+	x.todas()
+	x.madurar(0)
+	ctx := context.Background()
+	if _, err := x.as[0].calcularMias(ctx, 0); err == nil || !strings.Contains(err.Error(), "acabo de arrancar") {
+		t.Fatal("dice que no hubo carrera sin haber preguntado:", err)
+	}
+	x.as[0].lista.Store(true)
+	x.reloj.mas(time.Duration(diasRegistros*x.r.Red.Perfil.Dia) * time.Second) // ni aunque se canse de esperar
+	intento := x.as[0].intento(0, x.reloj.ahora().Unix())
+	for proponente(0, intento) != 0 {
+		x.reloj.mas(x.as[0].t.Intento)
+		intento = x.as[0].intento(0, x.reloj.ahora().Unix())
+	}
+	if _, ok := x.g[0].La(c.ID); ok {
+		t.Fatal("ya la tenía")
+	}
+	if err := x.as[0].proponer(ctx, 0, intento); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := x.g[0].La(c.ID); !ok {
+		t.Fatal("no se la ha pedido a los demás")
+	}
+	x.quieto[0].Store(false)
+	x.hastaPagada(0, 60)
+	if y := x.iguales(0).Ensenado; y == nil || y.Carrera != c.ID {
+		t.Fatalf("%+v", y)
+	}
+}
+
+// Si faltan registros se espera un poco y después se cierra igual, con esa parte a cero. Quien pone una nota falsa no cobra nada.
+func TestSiFaltanRegistrosSeCierraIgual(t *testing.T) {
+	x := nuevaAula(t, nil)
+	c, u := x.carrera("una", x.r.Puestos[0], 0, 100)
+	l, _ := filepath.Glob(filepath.Join(c.Dir, premios.DRespuestas, "*"))
+	os.Remove(l[0])
+	x.todas(u)
+	x.epoca(0, x.nodos(3))
+	x.madurar(0)
+	x.pasos(3, 2*time.Second)
+	if _, err := x.as[3].calcularMias(context.Background(), 0); !errors.Is(err, premios.ErrFaltan) {
+		t.Fatal("no espera a los registros que faltan:", err)
+	}
+	x.hastaPagada(0, 120)
+	if r := x.iguales(0); r.Ensenado == nil || r.Ensenado.Carrera != "" || r.Ensenado.U.Sign() != 0 || r.Minimo() {
+		t.Fatalf("%+v", r.Ensenado)
+	}
+	if n := x.reloj.ahora().Unix(); n < x.r.Reglas.Madura(0)+diasRegistros*x.r.Red.Perfil.Dia {
+		t.Error("se ha cerrado sin esperar")
+	}
+}
+
+// Una semana en la que solo se enseña también paga, y no deja sin nadie que repase a las que vienen después. Las cuentas de la empresa y quien puso notas falsas, nada.
+func TestSoloEnsenar(t *testing.T) {
+	x := nuevaAula(t, func(p *perfil.Perfil) { p.Ensenar.Meta = 100 })
+	c := falsa.Nueva(t.TempDir(), "una", x.r.Puestos[5], "")
+	a, b, d := x.alumno("a"), x.alumno("b"), x.alumno("d")
+	_, n := c.Paso(x.ms(0, 0.5), true, []falsa.Aporte{{Quien: a, Fichas: 100, Por: b}, {Quien: b, Fichas: 60, Por: a}, {Quien: d, Fichas: 500, Por: a}, {Quien: x.r.Empresa, Fichas: 900, Por: b}})
+	x.malas[n[2]] = true
+	s := httptest.NewServer(c)
+	defer s.Close()
+	x.todas(s.URL)
+	x.madurar(0)
+	x.hastaPagada(0, 60)
+	r := x.iguales(0)
+	if y := r.Ensenado; y == nil || y.T != 160 || len(y.Cuentas) != 2 || r.Minimo() || !r.SinPuntos() || len(r.Pagos) != 2 {
+		t.Fatalf("%+v, %d pagos", y, len(r.Pagos))
+	}
+	e, _, err := x.as[2].alm.epoca(0)
+	if err != nil || e.Minimo || !e.SinPuntos || e.daHistoria() {
+		t.Errorf("%+v %v", e, err)
+	}
+}
+
+// Unos registros que no cumplen las reglas de la carrera no se pagan, y no hace falta esperar a nada.
+func TestUnaCarreraQueNoCuadraNoSePaga(t *testing.T) {
+	x := nuevaAula(t, nil)
+	_, u := x.carrera("una", x.r.Puestos[0], 0, 100)
+	x.no = fmt.Errorf("%w: un relevo sin votos", carreras.ErrNoCuadra)
+	x.todas(u)
+	x.epoca(0, x.nodos(3))
+	x.madurar(0)
+	x.hastaPagada(0, 60)
+	if y := x.iguales(0).Ensenado; y == nil || y.Carrera != "" {
+		t.Fatalf("%+v", y)
+	}
+	for _, no := range []error{x.no, nil} { // si a quien mira desde fuera le cuadra, las cuentas son esas y se avisa de lo que dejaron sin pagar
+		x.no = no
+		r, err := x.fuera(nil).Epoca(context.Background(), 0)
+		if avisa := err == nil && strings.Contains(strings.Join(r.Avisos, " "), "los puestos enseñan hoy los registros"); err != nil || !r.Coincide || avisa != (no == nil) {
+			t.Errorf("con %v: %v %+v", no, err, r)
+		}
+	}
+	if n := x.reloj.ahora().Unix(); n > x.r.Reglas.Madura(0)+15*x.r.Red.Perfil.Dia {
+		t.Error("ha esperado sin motivo")
+	}
+}

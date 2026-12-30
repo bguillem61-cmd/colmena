@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"colmena/interno/azar"
@@ -148,6 +149,24 @@ func (r *Reglas) Trabajo(turno uint64, campana string) *Trabajo {
 		}
 	}
 	return nil
+}
+
+// Parches son los sha256 de lo aprendido que se usaba en algún turno de una época: de ahí tiene que partir una carrera para que esa semana se
+// pague. «» quiere decir el modelo tal como salió de quien lo hizo.
+func (r *Reglas) Parches(e uint32) (l []string) {
+	desde, hasta := r.Turnos(e)
+	vs := r.Vigencias()
+	for i, v := range vs {
+		if v.Desde >= hasta || i+1 < len(vs) && vs[i+1].Desde <= desde {
+			continue
+		}
+		for _, t := range v.Trabajos {
+			if sha := t.Manifiesto.Parche.Sigue(); !slices.Contains(l, sha) {
+				l = append(l, sha)
+			}
+		}
+	}
+	return l
 }
 
 // UltimoTurno que ya ha empezado de una época.

@@ -103,7 +103,7 @@ func TestNoFirmaLoQueNoSumaElBote(t *testing.T) {
 	b.madurar(0)
 	s := b.propuestaFalsa(0, 0, 0, func(*tipos.Propuesta) {})
 	b.as[1].c.Cadena = otraCaja{b.as[1].c.Cadena}
-	if _, _, _, err := b.as[1].calcularMias(context.Background(), 0); err == nil || !strings.Contains(err.Error(), "no suman lo que apartaría la Caja") {
+	if _, err := b.as[1].calcularMias(context.Background(), 0); err == nil || !strings.Contains(err.Error(), "no suman lo que apartaría la Caja") {
 		t.Fatal(err)
 	}
 	if c, x := b.post(1, "/v1/propuestas", cuerpoSobre{s}, nil); c != 503 || !strings.Contains(x.Detalle, "no suman") {
@@ -247,11 +247,11 @@ func TestNoFirmaUnCierreSinPagosSinMirar(t *testing.T) {
 	if _, err := a.alm.podarParte(0, 1<<20); err != nil {
 		t.Fatal(err)
 	}
-	k, ids, _, err := a.calcularMias(ctx, 0)
+	k, err := a.calcularMias(ctx, 0)
 	if err != nil || k.Motivo == "" {
 		t.Fatal(err, k)
 	}
-	s := redfalsa.Cerrar(b.r.Puestos[0], tipos.TPropuesta, tipos.Propuesta{V: 1, Red: b.r.Red.Contratos.Liquidador, Finales: ids, U: k.Unidades.String(), Uso: "0",
+	s := redfalsa.Cerrar(b.r.Puestos[0], tipos.TPropuesta, tipos.Propuesta{V: 1, Red: b.r.Red.Contratos.Liquidador, Finales: k.ids, U: k.Unidades.String(), Uso: "0",
 		Raiz: hex.EncodeToString(k.Raiz[:]), Datos: hex.EncodeToString(k.Datos[:])})
 	if c, x := b.post(4, "/v1/propuestas", cuerpoSobre{s}, nil); c != 409 || x.Error != "faltan_finales" || len(x.IDs) == 0 || !strings.Contains(x.Detalle, "cobran 3 cuentas") {
 		t.Fatal(c, x)

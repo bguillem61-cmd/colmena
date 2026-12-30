@@ -14,15 +14,23 @@ import (
 )
 
 // Cada nodo mantiene tres puertas: la que mejor ha funcionado, otra al azar y una tercera que cambia
-// cada media hora. Un equipo que contesta usa todas, porque una pregunta puede entrar por cualquiera.
+// cada media hora. Un equipo que contesta usa más, porque una pregunta puede entrar por cualquiera.
+//
+// Cualquiera puede anunciar cientos de puertas. Para que no ocupen todos los sitios de un equipo que contesta, las de red.json y las que
+// apunta la persona tienen los suyos, y las demás unos pocos más: ahí se queda la que trae preguntas y las otras van rotando. Si las de
+// siempre desaparecen, su sitio pasa a las demás.
 const (
-	puertasNormales = 3
-	puertasMaximas  = 8
-	cadaCambio      = 30 * time.Minute
-	cadaSaludo      = 5 * time.Minute
+	puertasNormales  = 3
+	puertasMaximas   = 8 // de un equipo que contesta: las fijas, o las demás si faltan
+	puertasDeOtros   = 4 // las que siempre quedan para las demás
+	candidatasALaVez = 30
+	cadaCambio       = 30 * time.Minute
+	cadaSaludo       = 5 * time.Minute
 )
 
 type vistaPuerta struct {
+	fija     bool      // de red.json o apuntada por la persona
+	sirvio   time.Time // última pregunta que trajo
 	url      string
 	dir      string // quién firma sus saludos
 	activa   bool
@@ -46,6 +54,8 @@ type puertas struct {
 	fecha   bool // los certificados de las puertas parecen caducados: lo normal es que la fecha de aquí esté mal
 	// última vez que se miró el Registro
 	anunciadas time.Time
+	probadas   bool // ya se ha intentado con las que se sabían al empezar
+	buscando   bool
 	avisar     chan struct{}
 }
 
@@ -55,14 +65,71 @@ func nuevasPuertas(n *Nodo) *puertas {
 		p.max = puertasMaximas
 	}
 	vistas := map[string]bool{}
-	for _, u := range n.c.Red.Puertas {
+	for _, u := range slices.Concat(n.c.Red.Puertas, n.c.OtrasPuertas) {
 		u = strings.TrimRight(strings.TrimSpace(u), "/")
 		if u != "" && !vistas[u] {
 			vistas[u] = true
-			p.v = append(p.v, &vistaPuerta{url: u})
+			p.v = append(p.v, &vistaPuerta{url: u, fija: true})
+		}
+	}
+	if !n.c.Contesta {
+		for _, u := range enlace.PuertasVistas(n.c.Datos, n.c.Red.Perfil.Nombre == "local") { // las que ya le contestaron otro día
+			if !vistas[u] {
+				vistas[u] = true
+				p.v = append(p.v, &vistaPuerta{url: u})
+			}
 		}
 	}
 	return p
+}
+
+// fija dice si una puerta es de red.json o la ha apuntado la persona.
+func (p *puertas) fija(url string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	x := p.de(url)
+	return x != nil && x.fija
+}
+
+// sirve apunta que una puerta ha traído una pregunta: mientras las traiga, conserva su sitio.
+func (p *puertas) sirve(url string) {
+	p.bien(url)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if x := p.de(url); x != nil {
+		x.sirvio = p.n.rel.Ahora()
+	}
+}
+
+// sitios que quedan para las fijas y para las demás en un equipo que contesta. Si las demás tienen de más, porque ha vuelto alguna fija, se
+// sueltan las que menos sirven. Con mu tomado.
+func (p *puertas) sitios(ahora time.Time) (fijas, otras int) {
+	f, o := 0, 0
+	for _, x := range p.v {
+		if x.activa && x.fija {
+			f++
+		} else if x.activa {
+			o++
+		}
+	}
+	tope := max(puertasDeOtros, puertasMaximas-f)
+	for ; o > tope; o-- {
+		p.soltarPeor(ahora)
+	}
+	return puertasMaximas - f, tope - o
+}
+
+// soltarPeor deja descansar, de las que no son fijas, la que hace más que no trae preguntas; entre las que nunca han traído, la más vieja.
+func (p *puertas) soltarPeor(ahora time.Time) {
+	var peor *vistaPuerta
+	for _, x := range p.v {
+		if x.activa && !x.fija && (peor == nil || x.sirvio.Before(peor.sirvio) || x.sirvio.Equal(peor.sirvio) && x.desde.Before(peor.desde)) {
+			peor = x
+		}
+	}
+	if peor != nil {
+		peor.activa, peor.descansa = false, ahora.Add(cadaCambio)
+	}
 }
 
 func (p *puertas) desfase() time.Duration { p.mu.Lock(); defer p.mu.Unlock(); return p.mediana }
@@ -211,8 +278,22 @@ func (p *puertas) revisar(ctx context.Context) {
 			}
 		}
 	}
+	contesta := p.n.c.Contesta
+	falta := map[bool]int{} // por clase de puerta; quien no contesta a personas no distingue
+	clase := func(x *vistaPuerta) bool { return !contesta || x.fija }
+	if contesta {
+		falta[true], falta[false] = p.sitios(ahora)
+		esperan := slices.ContainsFunc(p.v, func(x *vistaPuerta) bool { return !x.activa && !x.fija && ahora.After(x.descansa) })
+		if falta[false] <= 0 && esperan && ahora.Sub(p.cambio) > cadaCambio {
+			if !p.cambio.IsZero() {
+				p.soltarPeor(ahora)
+				falta[false]++
+			}
+			p.cambio = ahora
+		}
+	}
 	// La tercera cambia cada media hora si hay de sobra.
-	if activas >= p.max && len(p.v) > p.max && ahora.Sub(p.cambio) > cadaCambio {
+	if !contesta && activas >= p.max && len(p.v) > p.max && ahora.Sub(p.cambio) > cadaCambio {
 		if !p.cambio.IsZero() {
 			ult := (*vistaPuerta)(nil)
 			for _, x := range p.v {
@@ -225,17 +306,28 @@ func (p *puertas) revisar(ctx context.Context) {
 		}
 		p.cambio = ahora
 	}
+	if !contesta {
+		falta[true] = p.max - activas
+	}
 	var candidatas []*vistaPuerta
-	if activas < p.max {
-		for _, i := range rand.Perm(len(p.v)) {
-			if x := p.v[i]; !x.activa && ahora.After(x.descansa) {
-				candidatas = append(candidatas, x)
-			}
-		}
-		if activas == 0 && len(candidatas) == 0 { // sin nadie más, se insiste con todas
-			candidatas = append(candidatas, p.v...)
+	for _, i := range rand.Perm(len(p.v)) {
+		if x := p.v[i]; !x.activa && ahora.After(x.descansa) && falta[clase(x)] > 0 {
+			candidatas = append(candidatas, x)
 		}
 	}
+	if activas == 0 && len(candidatas) == 0 { // sin nadie más, se insiste con todas
+		candidatas = append(candidatas, p.v...)
+	}
+	slices.SortStableFunc(candidatas, func(a, b *vistaPuerta) int {
+		switch {
+		case a.fija == b.fija:
+			return a.fallos - b.fallos // antes las que no se han probado: las que no contestan vuelven a estar disponibles enseguida
+		case a.fija:
+			return -1
+		}
+		return 1
+	})
+	candidatas = candidatas[:min(len(candidatas), candidatasALaVez)]
 	p.mu.Unlock()
 
 	type res struct {
@@ -253,14 +345,17 @@ func (p *puertas) revisar(ctx context.Context) {
 		}
 		c <- res{x, s, err}
 	}
-	falta := p.max - activas
 	juntas := append(slices.Clone(saludar), candidatas...)
 	for _, x := range juntas {
 		go uno(x)
 	}
+	var bien []string
 	for range juntas {
 		r := <-c
 		ahora = p.n.rel.Ahora()
+		if r.err == nil {
+			bien = append(bien, r.x.url)
+		}
 		p.mu.Lock()
 		if r.err != nil {
 			var c x509.CertificateInvalidError
@@ -279,14 +374,17 @@ func (p *puertas) revisar(ctx context.Context) {
 		r.x.saludada, r.x.desfase, r.x.conHora, r.x.fallos, r.x.dir = ahora.Round(0), r.s.Desfase, true, 0, r.s.Dir
 		switch {
 		case r.x.activa:
-		case falta > 0 && !dirs[r.s.Dir]: // dos direcciones de la misma puerta cuentan como una
+		case falta[clase(r.x)] > 0 && !dirs[r.s.Dir]: // dos direcciones de la misma puerta cuentan como una
 			r.x.activa, r.x.desde = true, ahora
 			dirs[r.s.Dir] = true
-			falta--
+			falta[clase(r.x)]--
 		default: // funciona, pero no hace falta ahora
 			r.x.descansa = ahora.Add(cadaSaludo)
 		}
 		p.mu.Unlock()
+	}
+	if err := enlace.ApuntarVistas(p.n.c.Datos, ahora.Unix(), bien...); err != nil {
+		p.n.reg.Debug("no puedo recordar las puertas que contestan", "error", err)
 	}
 	p.ponerHora()
 }

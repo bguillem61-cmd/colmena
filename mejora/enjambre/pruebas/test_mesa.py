@@ -1,13 +1,16 @@
 """La mesa y la red, con equipos de mentira que mandan números al azar: sin modelo y sin PyTorch. Solo para pruebas."""
 
+import hashlib
 import json
 import threading
 import time
+import urllib.request
 
 import numpy as np
 import pytest
 
 from enjambre import equipo as eq
+from enjambre import final, firmas
 from enjambre import mesa as ms
 from enjambre import paquetes as pq
 from enjambre import recoger as rc
@@ -55,6 +58,15 @@ def puesta(tmp_path):
     yield f
     for p in ps:
         p.apagar()
+
+
+def trabajo(l, cuantos, vistos=None) -> dict:
+    """Pide trabajo. Mientras le den algo que repasar, no se lo dan: lo aparta y vuelve a pedir."""
+    while (r := l.json("POST", "/huecos", {"cuantos": cuantos}))["repaso"]:
+        assert not r["huecos"]
+        if vistos is not None:
+            vistos.append(r["repaso"]["id"])
+    return r
 
 
 def aporte(l, r, n, g=None, posiciones=30, bits=8, semilla=0):
@@ -151,10 +163,10 @@ def test_reloj_retraso_y_tarde(puesta):
     aporte(b, s, p.mesa.n)
     with pytest.raises(eq.Rechazado, match="ya están hechos"):
         aporte(b, s, p.mesa.n)
-    x = b.json("POST", "/huecos", {"cuantos": 1})
+    x = trabajo(b, 1)
     a.json("GET", "/paso?desde=1&espera=3")
     assert p.mesa.paso == 2 and fo.linea(list(fo.leer_jsonl(p.mesa.dir / "diario.jsonl"))[1]["equipos"]).count('"atraso":1') == 1
-    aporte(a, a.json("POST", "/huecos", {"cuantos": 1}), p.mesa.n)
+    aporte(a, trabajo(a, 1), p.mesa.n)
     a.json("GET", "/paso?desde=2&espera=3")
     with pytest.raises(eq.Rechazado, match="tarde"):
         aporte(b, x, p.mesa.n)
@@ -234,6 +246,8 @@ def test_tasa_por_reloj():
     r = [pq.ritmo(p, 60.0 * p, a) for p in range(46)]
     assert r[:3] == pytest.approx([2e-5 / 3, 4e-5 / 3, 2e-5]) and r[3] == pytest.approx(2e-5) and r[24] == pytest.approx(1e-5) and r[45] < 1e-12
     assert all(x >= y for x, y in zip(r[3:], r[4:])) and pq.ritmo(99, 1e9, a) < 1e-12
+    # Un equipo solo cierra pasos de 96 s: a la misma hora de reloj, la misma tasa que si los pasos fueran de 60.
+    assert pq.ritmo(1, 120.0, a) == pq.ritmo(2, 120.0, a) and pq.ritmo(10, 960.0, a) == pq.ritmo(16, 960.0, a) and pq.ritmo(0, 0.0, a) == r[0]
 
 
 # --- Tramposos ---
@@ -301,7 +315,9 @@ def test_repasos_y_desempate(puesta):
     # 1. «a» miente: «b» lo ve, «c» lo confirma.
     aporte(ls["a"], ls["a"].json("POST", "/huecos", {"cuantos": 1}), p.mesa.n, mentira)
     assert ls["a"].json("POST", "/huecos", {"cuantos": 0})["repaso"] is None  # nadie se repasa a sí mismo
-    r = ls["b"].json("POST", "/huecos", {"cuantos": 0})["repaso"]
+    r = ls["b"].json("POST", "/huecos", {"cuantos": 3})
+    assert not r["huecos"]  # primero repasa: el trabajo lo pide después, con el añadido de entonces
+    r = r["repaso"]
     assert r["paso"] == 0 and ls["c"].json("POST", "/huecos", {"cuantos": 0})["repaso"] is None  # uno cada vez
     repasar(ls["b"], r["id"], buena)
     assert ls["a"].json("POST", "/latido", {}) and ls["c"].json("POST", "/huecos", {"cuantos": 0})["repaso"] == r
@@ -330,7 +346,7 @@ def test_lo_de_quien_miente_se_deshace(puesta):
     x, g = pq.plano_inicial(p.mesa.formas, bytes.fromhex("ab" * 32)), {}
     for paso in range(3):
         for q, l in ls.items():
-            r = l.json("POST", "/huecos", {"cuantos": 1})
+            r = trabajo(l, 1)
             g[q] = np.random.default_rng([paso, ord(q)]).normal(5.0 if q == "m" else 0.0, 1, n).astype(np.float32)
             aporte(l, r, n, g[q], bits=32)
         d = (g["a"] + g["b"]) / np.float32(60)
@@ -343,7 +359,7 @@ def test_lo_de_quien_miente_se_deshace(puesta):
     assert p.mesa.equipos["m"]["fuera"] and np.linalg.norm(sucio - x) > 0.1 * np.linalg.norm(x - pq.plano_inicial(p.mesa.formas, bytes.fromhex("ab" * 32)))
     assert np.abs(p.mesa.x - x).max() < 1e-6
     for q in "ab":  # el siguiente paso, ya sin él: los demás acaban en el limpio
-        aporte(ls[q], ls[q].json("POST", "/huecos", {"cuantos": 2 if q == "b" else 1}), n, np.zeros(n, np.float32) + 1e-6, bits=32)
+        aporte(ls[q], trabajo(ls[q], 2 if q == "b" else 1), n, np.zeros(n, np.float32) + 1e-6, bits=32)
     assert p.mesa.paso == 4 and np.abs(eq.Anadido(ls["a"], p.mesa.conf).de(4) - p.mesa.x).max() == 0 and np.linalg.norm(p.mesa.pub - sucio) > 0.1 * np.linalg.norm(sucio - x)
 
 
@@ -395,24 +411,30 @@ def test_resumen_en_el_registro(tmp_path):
     fo.guardar_jsonl(tmp_path / "respuestas" / "r.jsonl", [{"no": "va"}])
     (tmp_path / "enorme.jsonl").write_text("".join(json.dumps({"n": np.random.default_rng(i).bytes(60000).hex()}) + "\n" for i in range(12)))
     ls = rs.lineas(rs.juntar(tmp_path))
-    assert len(ls) <= rs.LINEAS and max(map(len, ls)) <= rs.LETRAS + 20
+    assert len(ls) <= rs.LINEAS and max(map(len, ls)) <= 450 and len(f"RESUMEN {rs.LINEAS}/{rs.LINEAS} ") + rs.LETRAS <= 450
     x = rs.leer("arranca\nRESUMEN 1/2 viejo\n" + "\n".join(f"2026-12-29 {l}\n[3 s] otra cosa" for l in ls))
     assert x["primera.json"]["escribir"]["fichas_por_segundo"] == 2100 and len(x["diario.jsonl"]) == 45 and x["no_cabe"] == ["enorme.jsonl"]
     assert x["copias/x/examen-e/lote-0.jsonl"][3] == ["p3", 0, 1, 0, "eog", 3] and "respuestas/r.jsonl" not in x
     with pytest.raises(SystemExit, match="entero"):
-        rs.leer("\n".join(ls[:-1]) if len(ls) > 1 else "")
+        rs.leer("\n".join(ls[:-1]))
+    # Lo que pasó de verdad: líneas de 4.000 letras que el registro cortó a 500. Se dice, y si antes hubo uno bueno se usa ese.
+    t = "".join(l.split(" ", 2)[2] for l in ls)
+    viejas = [f"RESUMEN {i // 4000 + 1}/{-(-len(t) // 4000)} {t[i:i + 4000]}"[:500] for i in range(0, len(t), 4000)]
+    with pytest.raises(SystemExit, match="ha cortado las líneas: la 1 trae 48"):
+        rs.leer("\n".join(viejas))
+    assert rs.leer("\n".join([*ls, *viejas])) == x
+    with pytest.raises(SystemExit, match="ningún resumen"):
+        rs.leer("nada")
 
 
 def test_al_acabar_no_se_queda_nadie_repasando(puesta):
     """Si la carrera acaba mientras un equipo repasa a otro, la mesa contesta enseguida que ya no hace falta."""
     p = puesta(huecos=2, repasar=1.0, pasos_max=2)
-    a, b = p.linea("a"), p.linea("b")
+    a, b, repasos = p.linea("a"), p.linea("b"), []
     for _ in range(2):
         for l in (a, b):
-            r = l.json("POST", "/huecos", {"cuantos": 1})
-            if r["repaso"]:
-                pendiente = r["repaso"]["id"]
-            aporte(l, r, p.mesa.n)
+            aporte(l, trabajo(l, 1, repasos), p.mesa.n)
+    pendiente = repasos[-1]
     assert p.mesa.fin
     t = time.monotonic()
     with pytest.raises(eq.Rechazado, match="404"):
@@ -420,6 +442,47 @@ def test_al_acabar_no_se_queda_nadie_repasando(puesta):
     with pytest.raises(eq.Rechazado, match="409"):
         a.pedir("POST", "/repaso", pq.sobre({"id": pendiente, "cambiadas": 0.0, "notas_iguales": 1.0}, b""))
     assert time.monotonic() - t < 2
+
+
+def test_un_aporte_que_llega_cambiado_se_manda_otra_vez(puesta, monkeypatch):
+    """Lo que pasó el 30-12-2026: 30 MB que cruzaron medio continente llegaron con algo cambiado, y se perdió el trabajo de una vuelta."""
+    p = puesta(segundos=60, huecos=100)
+    l, bien, veces = p.linea(), firmas.vale, []
+    r = l.json("POST", "/huecos", {"cuantos": 2})
+
+    def vale(*a):
+        veces.append(a[3])
+        return bien(*a) and veces.count(a[3]) > 1
+    monkeypatch.setattr(firmas, "vale", vale)
+    aporte(l, r, p.mesa.n)
+    assert len(p.mesa.aportes) == 1 and len(veces) == 2
+    monkeypatch.setattr(firmas, "vale", lambda *_: False)
+    t = time.monotonic()
+    with pytest.raises(eq.Rechazado, match="401"):  # si nunca vale, no se insiste
+        l.json("POST", "/huecos", {"cuantos": 1})
+    assert time.monotonic() - t < 4
+
+
+def test_lo_grande_llega_aunque_la_linea_sea_lenta(puesta, monkeypatch):
+    """Lo que pasó el 30-12-2026: por una línea de 0,7 MB/s, los 122 MB del añadido no cabían en los dos minutos que la mesa daba a cada envío, y el equipo se fue."""
+    p, grande = puesta(), bytes(40 << 20)
+    monkeypatch.setattr(p.web.RequestHandlerClass, "timeout", 0.6)
+    monkeypatch.setattr(p.mesa, "leer", lambda *_: grande)
+    with urllib.request.urlopen(f"http://127.0.0.1:{p.puerto}/anadido", timeout=20) as r:
+        n = 0
+        while b := r.read(1 << 20):
+            n += len(b)
+            time.sleep(0.04)
+    assert n == len(grande)
+
+
+def test_el_de_partida_no_se_baja(puesta):
+    p = puesta(huecos=2)
+    l = p.linea()
+    a, r = eq.Anadido(l, p.mesa.conf), l.json("POST", "/huecos", {"cuantos": 2})
+    assert np.array_equal(a.de(0, r["huella"]), p.mesa.pub) and not a.bajados
+    aporte(l, r, p.mesa.n)
+    assert np.array_equal(a.de(1), p.mesa.pub) and 0 < a.bajados < 1.5 * p.mesa.n + 500  # solo el cambio, a un byte por número
 
 
 def test_se_acaba_el_tiempo(puesta):
@@ -430,4 +493,73 @@ def test_se_acaba_el_tiempo(puesta):
         aporte(l, r, p.mesa.n)
         time.sleep(0.05)
         assert time.monotonic() - t < 5
-    assert 0.5 < p.mesa.usados < 1.5 and (p.mesa.dir / "copias").iterdir() and l.json("GET", "/paso?desde=99&espera=9")["fin"]
+    assert 0.5 < p.mesa.usados < 1.5 and list((p.mesa.dir / "copias").iterdir()) and l.json("GET", "/paso?desde=99&espera=9")["fin"]
+
+
+def test_se_acaba_el_tiempo_con_la_ultima_vuelta_a_medias(puesta):
+    """Lo que pasó el 30-12-2026: el reloj llegó al final sin nada por sumar, y la carrera acabó sin dejar su añadido."""
+    p = puesta(segundos=0.2, huecos=100, minutos=0.02)
+    l = p.linea()
+    aporte(l, l.json("POST", "/huecos", {"cuantos": 2}), p.mesa.n)
+    t = time.monotonic()
+    while not l.json("POST", "/huecos", {"cuantos": 1})["fin"]:  # sigue escribiendo, y nunca llega a tiempo
+        time.sleep(0.05)
+        assert time.monotonic() - t < 5
+    m, (copia,) = p.mesa, (p.mesa.dir / "copias").iterdir()
+    igual = pq.guardar_copia(m.pub, m.formas, m.dir / "otra", m.conf["origen"], m.a["r"], 2 * m.a["r"])
+    assert m.paso == 1 and copia.name == "paso-00001" and hashlib.sha256((copia / "anadido" / "adapter_model.safetensors").read_bytes()).hexdigest() == igual
+    assert len(list((m.dir / "respuestas").glob("*.json"))) == 1 and not list((m.dir / "aportes").glob("*.sobre")) and json.loads((m.dir / "estado.json").read_text())["fin"]
+    # Y si aun así faltara, se saca del estado. Una de un paso anterior no vale.
+    (m.dir / "copias" / "paso-00001").rename(m.dir / "copias" / "paso-00000")
+    x = final.ultima(m.dir)
+    assert x.name == "paso-00001" and hashlib.sha256((x / "anadido" / "adapter_model.safetensors").read_bytes()).hexdigest() == igual
+
+
+def test_uno_de_cada_tantos_de_cada_equipo_y_sin_decir_cual(puesta):
+    """Con `repasar_cada`, a nadie le toca de menos por mala suerte, y desde fuera no se sabe qué aporte se va a mirar."""
+    p = puesta(huecos=1, repasar=0.0, repasar_cada=5)
+    m, g = p.mesa, np.ones(p.mesa.n, np.float32)
+    for q in "ab":
+        m._equipo(q)
+    cuales = []
+    for i in range(50):
+        antes = len(m.repasos)
+        m._quiza_repasar({"cab": {"equipo": "a", "paso": 0}, "g": g, "raro": False, "archivo": f"x{i}"})
+        cuales.append(len(m.repasos) > antes)
+    assert all(sum(cuales[i:i + 5]) == 1 for i in range(0, 50, 5)) and len({tuple(cuales[i:i + 5]) for i in range(0, 50, 5)}) > 1
+    assert not {"van", "toca", "sorteos"} & set(json.dumps(m.estado()).replace('"', " ").split())
+    p.apagar()
+
+
+def test_no_se_admite_decir_mas_de_lo_que_cabe(puesta):
+    """Un número enorme en la cabecera dejaba a la mesa sin poder guardar su estado."""
+    p = puesta(huecos=2, repasar=0.0)
+    l = p.linea("a")
+    r = l.json("POST", "/huecos", {"cuantos": 2})
+    g = pq.empaquetar(np.ones(p.mesa.n, np.float32), 8)
+    base = {"paso": 0, "huecos": r["huecos"], "posiciones": 10, "escritas": 10, "grupos": 1, "bien": 1, "hechas": 16, "cortadas": 0}
+    for mal in ({"escritas": 10**4000}, {"escritas": 10**9}, {"grupos": 3}, {"bien": 17}, {"hechas": -1}, {"posiciones": True}):
+        with pytest.raises(eq.Rechazado) as e:
+            l.pedir("POST", "/aporte", pq.sobre(base | mal, g))
+        assert e.value.codigo == 400, mal
+    l.pedir("POST", "/aporte", pq.sobre(base, g))
+    p.apagar()
+
+
+def test_al_echar_al_segundo_no_vuelve_lo_del_primero(puesta):
+    """Con dos tramposos echados en momentos distintos, lo de los dos queda fuera. Antes, deshacer al segundo devolvía lo del primero."""
+    p = puesta(huecos=4, ejercicios_base=2, bits_subida=32, bits_bajada=32, repasar=0.0, se_sale=0.0, recorte=0.5)
+    ls, n, limpio = {q: p.linea(q) for q in "abmz"}, p.mesa.n, pq.Adam(p.mesa.n)
+    x = pq.plano_inicial(p.mesa.formas, bytes.fromhex("ab" * 32))
+    for paso in range(3):
+        g = {}
+        for q, l in ls.items():
+            r = trabajo(l, 1)
+            g[q] = np.random.default_rng([paso, ord(q)]).normal(5.0 if q in "mz" else 0.0, 1, n).astype(np.float32)
+            aporte(l, r, n, g[q], bits=32)
+        d = (g["a"] + g["b"]) / np.float32(60)
+        x = limpio.paso(x, d * np.float32(min(1, 0.5 / np.linalg.norm(d.astype(np.float64)))), pq.ritmo(paso, 0, p.mesa.a), 1.0)
+    for q in "mz":
+        p.mesa.equipos[q]["fuera"] = "prueba"
+        p.mesa._deshacer(q)
+    assert np.abs(p.mesa.x - x).max() < 1e-6

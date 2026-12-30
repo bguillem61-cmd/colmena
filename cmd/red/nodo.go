@@ -68,6 +68,7 @@ func correrNodo(ctx context.Context, args []string) error {
 	reg := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: nivel}))
 	fmt.Printf("Este ordenador: %s\nCuenta donde se cobra: %s\n%s\n", sobre.Dir(k.Nodo()), sobre.Dir(k.Cuenta()), red.Perfil.Aviso)
 
+	red = conMasPuertas(ctx, red, guiaDe(red, dir, reg)) // aunque no quede ninguna de red.json
 	c := nodo.Config{Red: red, Datos: dir, Clave: k.ClaveNodo(), Cuenta: sobre.Dir(k.Cuenta()), FirmaCuenta: firma, ClaveX: x, Registro: reg,
 		Vigencias: seguirModelos(ctx, red, dir, reg)}
 	go adelantar(ctx, c.Vigencias, red, dir, 0, nil, reg)

@@ -7,7 +7,7 @@ import { esPrueba, leerSituacion, type Lectura, PLAZOS } from "../moneda.ts";
 import { aparte, cabecera, cargando, corta, dato, fichaModelo, panel, rato, seccion, seEnvia } from "../piezas.ts";
 import { type Directorio, directorio } from "../red/directorio.ts";
 import { json } from "../red/pedir.ts";
-import { type Leido, leerPuertas } from "../red/puertas.ts";
+import { type Leido, leerServidores } from "../red/puertas.ts";
 import type { Red } from "../red/tipos.ts";
 
 type Contenido = Parameters<typeof h>[2];
@@ -280,7 +280,7 @@ export function paginaEstado(raiz: HTMLElement): () => void {
     if (!d) vaciar(vivoCaja, h("div", { clase: "vacio" }, h("strong", null, e.sinRed), h("p", null, e.sinRedNota)));
     else {
       const lee = leerSituacion(d.red); // la red pública puede tardar más que los servidores: no se espera por ella
-      const l = await leerPuertas(d.red.puertas.length ? d.red.puertas : d.puertas);
+      const l = await leerServidores(d);
       if (!vivo) return;
       pintar(d, l);
       const [m, s] = await Promise.all([modeloDeHoy(d), lee]);

@@ -10,12 +10,14 @@
 | Qué modelo se usa y quién ocupa un puesto | Igual que el fondo. Se ve con `red silla accion ver`: qué hay anunciado, quién lo firma y por qué | Lo mismo |
 | Tope, reparto 85/10/5 y bloqueo de un año | Nadie: están fijos en el contrato | Ya no lo controla nadie |
 | Desde cuándo se puede enviar la moneda a otra persona | Empresa: puede adelantarlo una vez, con 7 días de aviso. No puede retrasarlo ni volver a cerrar la moneda | Se abre sola al año, haga lo que haga la empresa. Desde entonces ya no lo controla nadie |
-| Puertas de entrada | Empresa | Cuando otras lleven dos tercios del tráfico durante 30 días. Cualquiera puede montar una hoy |
-| Equipos que contestan a personas | Empresa | En esta web, nunca: la ley pide un responsable. Otras webs pueden tener los suyos |
+| Puertas de entrada | Empresa | Cuando otras lleven dos tercios del tráfico durante 30 días. Cualquiera puede montar una hoy: se presenta sola a las demás. Quien pregunta y quien contesta encuentran las que haya aunque no quede ninguna de la empresa |
+| Equipos que contestan a personas | Los que trae el programa, la empresa. Cualquiera puede poner el suyo sin permiso, y elige quien pregunta ([contestar.md](contestar.md)) | Cuando la gente elija a otros. Nadie decide por quien pregunta: si el suyo no contesta, se le dice y no se pasa a otro |
+| Quién sale en la lista de los que contestan | Nadie: cada uno se anuncia con su firma y las puertas se lo copian. Una puerta puede callarse a alguien, no inventarlo | Ya no lo controla nadie. La web propone primero los que trae escritos |
 | Entrenar el parche de la IA | Empresa, con una tarjeta alquilada | Cuando 3 personas ajenas repitan el mismo resultado |
-| Publicar versiones | Empresa. Nunca se instalan sin tu clic | Cuando 2 de las 3 claves las tenga gente de fuera |
+| Publicar versiones | Empresa, por dos caminos: 2 de sus 3 claves, o 6 de los nueve puestos con 7 días de aviso en los que 3 pueden pararla. El programa dice cuál, cuántos puestos eran de la empresa, y nunca instala nada sin tu clic. Que una versión antigua deje de poder trabajar solo lo deciden los puestos | El segundo camino no necesita a la empresa ([cómo se hace](publicar-una-version.md)): con 6 puestos ajenos la aprueban sin ella, y con 7 no puede ni pararla. Para quien instale una versión sin nuestras claves dentro, dejan de valer |
+| Dónde se bajan | GitHub, en una cuenta de la empresa. La última que aprueben los puestos la guarda y la da también cualquier puerta | Con la primera versión que aprueben los puestos |
 | Órdenes a los servidores de la empresa | Empresa: 2 de 3 claves suyas (los tres primeros días basta 1) | Nunca: son sus servidores. No sirven para el ordenador de nadie más |
-| Web y código en GitHub | Empresa | No termina del todo. Cualquiera puede copiarlos |
+| Web y código en GitHub | Empresa. La página la lleva dentro el programa y la enseña entera cualquier puerta: con ella sola funciona. A las de la empresa solo les pregunta mientras contesten | Con la primera versión que aprueben los puestos: su código viaja con ella y lo da cualquier puerta. La cuenta de GitHub seguirá siendo de la empresa |
 | Nombre de los servidores | sslip.io, un servicio gratuito de otra gente | Cuando tengan un dominio propio |
 | Azar de las tareas | drand, un servicio público | Nadie del proyecto lo controla |
 

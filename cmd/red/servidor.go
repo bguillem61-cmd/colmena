@@ -23,6 +23,7 @@ import (
 	"colmena/interno/asiento"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
+	"colmena/interno/carreras"
 	"colmena/interno/cartera"
 	"colmena/interno/claves"
 	"colmena/interno/cuidador"
@@ -36,6 +37,7 @@ import (
 	"colmena/interno/simulacro"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/versiones"
 	"colmena/interno/vigencias"
 	"colmena/web"
 
@@ -113,11 +115,13 @@ type opcionesServidor struct {
 	pedirSillas     bool
 	vetar           bool     // vetar las acciones del Fondo que no conozca
 	cerrarVacias    bool     // ver asiento.Config
+	mesas           []string // dónde preguntar por carreras, además de las mesas de red.json
 	url             string   // con qué dirección se llega a este servidor desde fuera
 	otras           []string // otras puertas conocidas, además de las de red.json
 	anunciarse      string   // nombre con el que se apunta en el contrato Registro
 	administradores []string
 	responsable     string
+	contacto        string // con --contesta y sin estar en red.json: a quién escribir
 	pais            string
 	detalle         bool
 }
@@ -136,17 +140,19 @@ func correrServidor(ctx context.Context, args []string) error {
 	op.StringVar(&o.web, "web", "", "carpeta con ficheros que mandan sobre la página incluida")
 	op.StringVar(&o.manifiesto, "manifiesto", "", "fichero con el manifiesto del modelo, si no está en --ficheros")
 	op.BoolVar(&o.arbitro, "arbitro", false, "arrancar la IA para repetir trabajos como árbitro")
-	op.BoolVar(&o.contesta, "contesta", false, "arrancar la IA para contestar a personas")
+	op.BoolVar(&o.contesta, "contesta", false, "arrancar la IA para contestar a personas; si este servidor no está en red.json, hacen falta también --responsable, --contacto y --pais")
 	op.BoolVar(&o.sinRecargas, "sin-recargas", false, "no entregar recargas de otras personas; sin esto, la cartera de servicio paga su comisión, con límites")
 	carteras := op.String("cartera", "", "carpetas de carteras, separadas por comas, además de las que haya en la carpeta «carteras» de los datos: si su cuenta ocupa uno de los nueve puestos, este servidor lo lleva")
 	op.BoolVar(&o.pedirSillas, "pedir-sillas", false, "pide y ocupa sin preguntar un puesto que haya quedado libre, uno por cartera: las de --cartera y las que haya en la carpeta «carteras» de los datos")
 	op.BoolVar(&o.vetar, "vetar-lo-que-no-conozca", false, "los puestos de este servidor vetan, un día después de verla, cualquier acción del Fondo que su dueño no haya permitido")
 	op.BoolVar(&o.cerrarVacias, "cerrar-vacias", false, "cerrar las semanas sin trabajo aunque otros puestos no dejen pagar una anterior que sí lo tiene. Esas ya no se pagarían nunca y, mientras se haga, solo la mayoría del trabajo podrá cambiar a quien lo impide, y puede que ni ella si es gente que lleva pocas semanas. Lo decide una persona")
+	mesas := op.String("mesas", "", "direcciones de mesas en las que se enseña al modelo, separadas por comas, además de las de red.json: los puestos de este servidor copian y comprueban sus registros")
 	op.StringVar(&o.url, "url", "", "dirección con la que otros llegan a este servidor, si no es la de su certificado; p. ej. https://red.ejemplo")
 	otras := op.String("otras-puertas", "", "otras puertas de la red, separadas por comas, además de las de red.json")
 	op.StringVar(&o.anunciarse, "anunciar", "", "nombre de internet de esta puerta: lo apunta en el contrato Registro para que cualquiera la encuentre, y lo renueva")
 	admin := op.String("administradores", "", "direcciones que pueden pedir el diagnóstico firmado, separadas por comas")
 	op.StringVar(&o.responsable, "responsable", "", "quién lleva este servidor, para la página Estado")
+	op.StringVar(&o.contacto, "contacto", "", "con --contesta: cómo escribir a quien responde de lo que contesta, un correo o una página")
 	op.StringVar(&o.pais, "pais", "", "país donde está, dos letras")
 	op.BoolVar(&o.detalle, "detalle", false, "escribir también los detalles técnicos")
 	o.maquina.opciones(op)
@@ -163,7 +169,7 @@ func correrServidor(ctx context.Context, args []string) error {
 	if o.datos, err = carpetaDatos(*datos); err != nil {
 		return err
 	}
-	o.nombres, o.administradores = porComas(*nombres), porComas(*admin)
+	o.nombres, o.administradores, o.mesas = porComas(*nombres), porComas(*admin), porComas(*mesas)
 	if o.ficheros = porComas(*ficheros); len(o.ficheros) == 0 {
 		o.ficheros = []string{o.datos}
 	}
@@ -209,11 +215,15 @@ type servidor struct {
 	puerta *puerta.Puerta
 	sil    *vivas.Seguidor // quién ocupa cada puesto y dónde está
 	gestor *gestorSillas   // los puestos de este servidor
+	// las versiones del programa que da la puerta; nil si la red no tiene Registro
+	custodia *versiones.Custodia
 	// puertas apuntadas en el contrato Registro
 	registradas puertasRegistradas
 	enMarcha    chan struct{} // cerrado cuando los puertos están abiertos
 	vig         *vigencias.Seguidor
+	traer       vigencias.Traer // un fichero de la red por su sha256, de esta puerta o de las demás
 	ia          *iaDeTodos
+	notas       carreras.Memoria // las notas que ya ha mirado algún puesto de este servidor
 	mux         *http.ServeMux
 	limites     *puerta.Defensa
 }
@@ -245,7 +255,9 @@ type confPuesto struct {
 	puestos   func() []*ecdsa.PrivateKey       // las de los puestos de este servidor
 	sillas    *vivas.Seguidor
 	vecinos   map[int]http.Handler
-	vacias    bool // cerrar las semanas sin trabajo pase lo que pase
+	vacias    bool             // cerrar las semanas sin trabajo pase lo que pase
+	carreras  *carreras.Guarda // los registros de las que enseñan al modelo; nil si en esta red no se paga por eso
+	traer     vigencias.Traer
 	registro  *slog.Logger
 }
 
@@ -288,22 +300,25 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if o.web != "" {
 		disco = http.Dir(o.web)
 	}
+	// Si su dueño no dice qué se puede bajar, la última versión aprobada por los puestos, de esta misma puerta.
+	disco = enOrden{disco, soloEstos{s.carpetaVersiones(), []string{"/" + versiones.Descargas}}}
 	if err := s.seguirSillas(ctx); err != nil {
 		return nil, err
 	}
-	s.vig = vigencias.NuevoSeguidor(o.red, s.cadena, func(ctx context.Context, sha, donde string) ([]byte, error) {
+	s.traer = func(ctx context.Context, sha, donde string) ([]byte, error) {
 		if s.puerta != nil && donde == "" {
 			if b, hay := s.puerta.Fichero(sha); hay {
 				return b, nil
 			}
 		}
 		return vigencias.DePuertas(enlace.NuevoHTTP(local), s.sil.Puertas)(ctx, sha, donde)
-	}, carpetaVigencias(o.datos, o.red), s.reg)
+	}
+	s.vig = vigencias.NuevoSeguidor(o.red, s.cadena, s.traer, carpetaVigencias(o.datos, o.red), s.reg)
 	if s.gestor, err = nuevoGestor(s); err != nil {
 		return nil, err
 	}
 	cp := puerta.Config{Modelo: func() string { return modeloDeAhora(s.vig) }, Red: o.red, Clave: s.claves.Puerta, Version: version, Ficheros: o.ficheros, Web: http.FS(dist), WebDisco: disco,
-		Sillas: s.sil, Registro: s.reg, Diario: s.diario.lineas, Administradores: o.administradores, Responsable: o.responsable, Pais: o.pais}
+		Semanas: s.cadena.Semanas, Sillas: s.sil, Registro: s.reg, Diario: s.diario.lineas, Administradores: o.administradores, Responsable: o.responsable, Pais: o.pais}
 	if !o.sinRecargas {
 		cp.Recargas = &puerta.ConfigRecargas{Cadena: s.cadena, Moneda: s.cadena.paraRecargar, Comision: s.comisionLibre}
 	}
@@ -324,6 +339,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.abrirCustodia()
 	if f := s.puerta.FaltanFicheros(); len(f) > 0 {
 		s.reg.Warn("a esta puerta le faltan ficheros de la red; los demás los pedirán a otra", "faltan", strings.Join(f, ", "))
 	}
@@ -414,6 +430,9 @@ func (s *servidor) correr(ctx context.Context) error {
 	}
 	lanzar("puerta", s.puerta.Correr)
 	s.gestor.ponerBases(s.bases(dir))
+	if b := s.bases(dir); len(b) > 0 {
+		s.puerta.Soy(b[0])
+	}
 	close(s.enMarcha)
 	lanzar("sillas", s.sil.Correr)
 	lanzar("puestos", s.gestor.correr)
@@ -422,6 +441,7 @@ func (s *servidor) correr(ctx context.Context) error {
 		lanzar("anuncio", s.mantenerAnuncio)
 	}
 	lanzar("vigencias", s.vig.Correr)
+	lanzar("versiones", s.guardarVersiones)
 	if s.ia != nil {
 		guarda := time.Duration(0)
 		if s.o.arbitro {
@@ -433,7 +453,7 @@ func (s *servidor) correr(ctx context.Context) error {
 		g.Go(func() { s.ia.abrirYa(ctx, s.ia.tareas(modeloDeAhora(s.vig))) })
 	}
 	if s.o.contesta {
-		if err := s.contestar(ctx, &g); err != nil {
+		if err := s.contestar(ctx, dir, &g); err != nil {
 			return err
 		}
 	}
@@ -493,18 +513,23 @@ func (s *servidor) abrirPuertos(ctx context.Context) (net.Listener, string, erro
 	return l, "https://" + strings.Join(c.Nombres, ", https://"), err
 }
 
-// contestar pone en marcha el equipo identificado que responde a personas.
-func (s *servidor) contestar(ctx context.Context, g *sync.WaitGroup) error {
+// contestar pone en marcha el equipo identificado que responde a personas. dir es la dirección de esta misma puerta: también espera en ella.
+func (s *servidor) contestar(ctx context.Context, dir string, g *sync.WaitGroup) error {
 	yo := sobre.Dir(crypto.PubkeyToAddress(s.claves.Nodo.PublicKey))
 	i := slices.IndexFunc(s.o.red.Contestadores, func(c perfil.Contestador) bool { return strings.EqualFold(c.Nodo, yo) })
-	if i < 0 {
-		return errors.New("este servidor no está en la lista de equipos que contestan de red.json")
-	}
-	if x := sobre.B64.EncodeToString(s.claves.X.PublicKey().Bytes()); s.o.red.Contestadores[i].ClaveX != x {
+	if x := sobre.B64.EncodeToString(s.claves.X.PublicKey().Bytes()); i >= 0 && s.o.red.Contestadores[i].ClaveX != x {
 		return errors.New("la clave de cifrado de este servidor no es la que dice red.json: nadie podría preguntarle")
 	}
-	c := nodo.Config{Red: s.o.red, Datos: filepath.Join(s.o.datos, "contesta"), Clave: s.claves.Nodo, ClaveX: s.claves.X, SoloContesta: true,
-		Vigencias: s.vig, Azar: s.azar, Registro: s.reg.With("pieza", "contesta")}
+	r, err := opcionesResponde{s.o.responsable, s.o.contacto, s.o.pais}.quien(i >= 0)
+	if err != nil {
+		return err
+	}
+	mano, err := enlace.LeerPuertas(s.o.datos)
+	if err != nil {
+		return err
+	}
+	c := nodo.Config{Red: s.o.red, Datos: filepath.Join(s.o.datos, "contesta"), Clave: s.claves.Nodo, ClaveX: s.claves.X, SoloContesta: true, Responde: r,
+		OtrasPuertas: slices.Concat(s.bases(dir), s.o.otras, mano), Vigencias: s.vig, Azar: s.azar, Registro: s.reg.With("pieza", "contesta")}
 	if s.o.red.Contratos.Fin == 0 {
 		// En una moneda normal, el 70 % de lo que se gasta en sus respuestas va a la cuenta de este equipo. Se
 		// apunta con un alta sin huecos. En un ensayo no hace falta: lo gastado se destruye entero.
@@ -785,7 +810,7 @@ func leerCampanaDe(b []byte) (c tipos.Campana, err error) {
 // abrirPuesto une la pieza de los puestos (interno/asiento) con el servidor.
 func abrirPuesto(c confPuesto) (piezaPuesto, error) {
 	a, err := asiento.Nuevo(asiento.Config{Clave: c.clave, Red: c.red, Datos: c.datos, Reglas: c.reglas, Vigencias: c.vigencias,
-		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, CerrarVacias: c.vacias, Registro: c.registro})
+		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, CerrarVacias: c.vacias, Carreras: c.carreras, Traer: c.traer, Registro: c.registro})
 	if err != nil {
 		return nil, err // un *Asiento nulo dentro de la interfaz parecería un puesto que funciona
 	}

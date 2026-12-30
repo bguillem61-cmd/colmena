@@ -13,8 +13,12 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"colmena/interno/cerrojo"
+	"colmena/interno/contestadores"
+	"colmena/interno/ensenar"
 	"colmena/interno/motor"
 	"colmena/interno/perfil"
 	"colmena/interno/tipos"
@@ -109,7 +113,12 @@ type Config struct {
 	RedCruda json.RawMessage // red.json tal cual
 	Simbolo  string          // de la moneda; vacío si no se sabe
 
+	// Guia sabe por dónde se entra en la red y quién contesta a personas, también si no queda nada de lo que dice red.json. nil = solo eso.
+	Guia *contestadores.Guia
+
 	IA      Preparacion
+	Oficial string                  // sha256 del manifiesto de la IA de siempre: la de la red o, sin red, la que trae el programa
+	Mejora  string                  // y el de la mejorada, que solo se usa en privado y si la persona quiere. Vacío = no hay
 	Cartera func() (Cartera, error) // la abre o, la primera vez, la crea
 	// Recuperar dice qué cartera sale de unas palabras y, si confirma, la pone en el sitio de la que hay (recuperar.go).
 	Recuperar func(palabras []string, confirma bool) (Recuperacion, error)
@@ -128,6 +137,12 @@ type Config struct {
 	Pagos     Pagos
 	Detectar  func(ctx context.Context, m motor.Motor, texto string) (ResultadoMarca, error)
 	Comprobar func(ctx context.Context, epoca *uint32) (ResultadoCuentas, error)
+	// VersionDePuestos busca la última versión de este programa que han aprobado los nueve puestos, desde una que ya se conoce. N = 0:
+	// ninguna. nil = esta red no tiene dónde mirarlo.
+	VersionDePuestos func(ctx context.Context, desde int) (VersionAprobada, error)
+	Ensenar          *Ensenanza // nil = esta red no tiene dónde enseñar
+	// Puertas conocidas ahora: cualquiera puede dar los paquetes de una versión.
+	Puertas func(ctx context.Context) []string
 
 	Registro *log.Logger
 
@@ -187,10 +202,9 @@ type App struct {
 	dinero    *Dinero
 	cuentaYa  chan struct{}       // pide leer las monedas sin esperar
 	firmadas  map[string]*firmada // preguntas que se ha aceptado pagar, por su número
-	version   *VersionNueva
-	fichVer   FicheroVersion
-	estVer    *EstadoVersion
-	vieja     bool // la red ya no admite esta versión
+	halladas  map[string]hallada  // la última versión de la que responde cada uno: versiones.Puestos y versiones.Claves
+	ofertas   []*oferta           // las más altas que esta
+	vieja     bool                // la red ya no admite esta versión
 	avisos    avisosVersion
 	parar     context.CancelFunc
 	vuelta    sync.WaitGroup // trabajo en marcha
@@ -199,7 +213,16 @@ type App struct {
 	vista     time.Time // última vez que la página preguntó algo
 	avisoFin  bool      // ya se ha dicho «Sigo trabajando»
 	sinIcono  bool
+	oficial   string        // manifiesto de la IA que usa ahora la red
+	faltan    int64         // bytes de la IA por bajar; 0 = ninguno o no se sabe
 	abrirIA   chan struct{} // un solo arranque del motor a la vez
+
+	ens        *ensenando         // enseñando ahora; nil = no
+	puedeEns   *ensenar.Respuesta // si este ordenador puede; nil = aún no se ha mirado
+	puedeYa    chan struct{}      // pide mirarlo sin esperar
+	bajadoEns  int64
+	falloEns   string      // por qué se ha dejado de enseñar; vacío si lo paró la persona
+	tarjetaEns atomic.Bool // la tarjeta es de quien enseña: la IA de contestar no se abre
 }
 
 // preparando es una bajada en marcha; todos los que la necesitan esperan a la misma.
@@ -233,7 +256,7 @@ func Nueva(cfg Config) (*App, error) {
 	if cfg.IA == nil {
 		return nil, errors.New("falta la preparación de la IA")
 	}
-	a := &App{cfg: cfg, inicio: cfg.Ahora(), desde: cfg.Ahora(), abrirIA: make(chan struct{}, 1), cuentaYa: make(chan struct{}, 1), avisos: avisosNormales()}
+	a := &App{cfg: cfg, inicio: cfg.Ahora(), desde: cfg.Ahora(), abrirIA: make(chan struct{}, 1), cuentaYa: make(chan struct{}, 1), puedeYa: make(chan struct{}, 1), avisos: avisosNormales(cfg.Red)}
 	a.abrirIA <- struct{}{}
 	var err error
 	if a.g, err = leerGuardado(cfg.Dir); err != nil {
@@ -283,7 +306,12 @@ func (a *App) Correr(ctx context.Context) error {
 		}
 	}
 	a.mu.Lock()
+	a.oficial = a.cfg.Oficial
+	if a.cfg.Mejora != "" && a.g.Ajustes.Mejora && !a.g.Encendido {
+		a.cfg.IA.Cambiar(a.cfg.Mejora)
+	}
 	a.listo = a.cfg.IA.Listo()
+	a.verFaltan()
 	seguir := a.g.Encendido // antes de abrir la página: desde ella también se puede empezar
 	a.mu.Unlock()
 
@@ -293,12 +321,17 @@ func (a *App) Correr(ctx context.Context) error {
 	go func() { fallo <- h.Serve(l) }()
 
 	var fondo sync.WaitGroup
-	for _, f := range []func(context.Context){a.leerManifiesto, a.vigilar, a.contar, a.buscarVersiones} {
+	for _, f := range []func(context.Context){a.leerManifiesto, a.vigilar, a.contar, a.buscarVersiones, a.mirarEnsenar} {
 		fondo.Go(func() { f(a.ctx) })
 	}
 
 	a.cfg.Registro.Printf("%s %s: abierto en el puerto %d de este ordenador", Nombre, a.cfg.Version, a.srv.puerto)
-	if seguir && a.puedeTrabajar() {
+	switch {
+	case a.g.Ensenando && a.cfg.Ensenar != nil && a.miCartera() != nil:
+		if err := a.encenderEnsenar(); err != nil {
+			a.cfg.Registro.Printf("aviso: no sigo enseñando: %v", err)
+		}
+	case seguir && a.puedeTrabajar():
 		a.encender()
 	}
 	if !a.cfg.Oculto && !a.cfg.Mudo {
@@ -317,6 +350,7 @@ func (a *App) Correr(ctx context.Context) error {
 	quitar()
 	a.salir()
 	a.apagar()
+	a.apagarEnsenar() // entrega lo que tenga; como mucho, minuto y medio
 	c, fin := context.WithTimeout(context.Background(), 2*time.Second)
 	defer fin()
 	_ = h.Shutdown(c)
@@ -333,7 +367,7 @@ func (a *App) Correr(ctx context.Context) error {
 func (a *App) unico(ctx context.Context) (func(), error) {
 	ruta := filepath.Join(a.cfg.Dir, ficheroCerrojo)
 	for limite := time.Now().Add(30 * time.Second); ; {
-		soltar, ocupado, err := cerrojo(ruta)
+		soltar, ocupado, err := cerrojo.Tomar(ruta)
 		switch {
 		case err == nil:
 			return soltar, nil
@@ -401,6 +435,9 @@ func (a *App) funciones() []string {
 	}
 	if a.miCartera() != nil {
 		f = append(f, "cartera")
+		if a.cfg.Ensenar != nil {
+			f = append(f, "ensenar")
+		}
 	}
 	if a.cfg.Recuperar != nil {
 		f = append(f, "recuperar")
@@ -417,10 +454,16 @@ func (a *App) funciones() []string {
 	if a.cfg.Red != nil && a.cfg.Comprobar != nil {
 		f = append(f, "comprobar")
 	}
+	if a.cfg.Guia != nil {
+		f = append(f, "responsables")
+	}
 	a.mu.Lock()
 	avisos := a.avisos.claves != ""
 	a.mu.Unlock()
-	if avisos && puedeInstalar(a.cfg.Clase) {
+	if a.cfg.Mejora != "" {
+		f = append(f, "mejora")
+	}
+	if (avisos || a.cfg.VersionDePuestos != nil) && puedeInstalar(a.cfg.Clase) {
 		f = append(f, "actualizar")
 	}
 	return f
@@ -444,6 +487,10 @@ func (a *App) Empezar(ya bool, acepta string) error {
 		return errors.New("versión del aviso no válida")
 	}
 	a.mu.Lock()
+	if a.g.Ensenando {
+		a.mu.Unlock()
+		return errEnsenando
+	}
 	if acepta == "" && a.g.Ajustes.AvisoAceptado == nil {
 		a.mu.Unlock()
 		return errSinAviso
@@ -492,6 +539,7 @@ func (a *App) Parar() error {
 	err := a.g.escribir(a.cfg.Dir)
 	a.mu.Unlock()
 	a.apagar()
+	go a.ponerLaElegida(a.ctx)
 	return err
 }
 
@@ -536,6 +584,9 @@ func (a *App) Ajustar(cuerpo []byte) (Ajustes, error) {
 	}
 	reiniciar := nuevos.Huecos != viejos.Huecos && a.parar != nil
 	a.mu.Unlock()
+	if nuevos.Mejora != viejos.Mejora && a.ctx != nil {
+		go a.ponerLaElegida(a.ctx) // puede esperar a que acabe una charla
+	}
 	a.recontar() // puede que ahora sí toque leer las monedas
 	if reiniciar {
 		a.apagar()

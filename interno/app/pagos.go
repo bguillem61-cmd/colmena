@@ -58,7 +58,7 @@ var (
 )
 
 func (a *App) puedePagar() bool {
-	return a.cfg.Red != nil && a.cfg.Pagos != nil && a.miCartera() != nil && len(a.cfg.Red.Contestadores) > 0
+	return a.cfg.Red != nil && a.cfg.Pagos != nil && a.miCartera() != nil && (a.cfg.Guia != nil || len(a.cfg.Red.Contestadores) > 0)
 }
 
 func (s *servidor) hayPagos(w http.ResponseWriter) bool {
@@ -79,14 +79,62 @@ func (s *servidor) encendido(w http.ResponseWriter) bool {
 	return si
 }
 
-// contesta dice si un equipo es de los que contestan preguntas en esta red.
-func (a *App) contesta(nodo string) bool {
+// contesta dice si un equipo es de los que contestan preguntas en esta red: está en red.json o se ha anunciado con su firma.
+func (a *App) contesta(ctx context.Context, nodo string) bool {
 	for _, c := range a.cfg.Red.Contestadores {
 		if strings.EqualFold(c.Nodo, nodo) {
 			return true
 		}
 	}
-	return false
+	g := a.cfg.Guia
+	if g == nil {
+		return false
+	}
+	if !g.Contesta(nodo) { // puede que se haya anunciado hace un momento
+		c, fin := context.WithTimeout(ctx, 8*time.Second)
+		defer fin()
+		_ = g.AlDia(c)
+	}
+	return g.Contesta(nodo)
+}
+
+// responsables dice quién contesta a personas en la red y a quién ha elegido esta.
+func (s *servidor) responsables(w http.ResponseWriter, r *http.Request) {
+	g := s.a.cfg.Guia
+	if g == nil {
+		fallo(w, http.StatusNotFound, "sin_red", "Este programa todavía no trae ninguna red.")
+		return
+	}
+	c, fin := context.WithTimeout(r.Context(), 12*time.Second)
+	defer fin()
+	_ = g.AlDia(c) // si no contesta ninguna puerta, vale lo último que se supo
+	responder(w, 200, g.Vista())
+}
+
+// elegir guarda a quién acepta la persona que lea sus preguntas. Es siempre un clic suyo.
+func (s *servidor) elegir(w http.ResponseWriter, r *http.Request) {
+	g := s.a.cfg.Guia
+	if g == nil {
+		fallo(w, http.StatusNotFound, "sin_red", "Este programa todavía no trae ninguna red.")
+		return
+	}
+	var c struct {
+		ID string `json:"id"`
+	}
+	if !leerCuerpo(w, r, &c) {
+		return
+	}
+	if c.ID != "" {
+		if _, hay := g.Buscar(c.ID); !hay {
+			fallo(w, http.StatusConflict, "no_esta", "Ese responsable ya no contesta en esta red.")
+			return
+		}
+	}
+	if _, err := g.Elegir(c.ID); err != nil {
+		hecho(w, err)
+		return
+	}
+	responder(w, 200, g.Vista())
 }
 
 // recargar pasa monedas al uso de la IA. Siempre es un clic de la persona.
@@ -142,7 +190,7 @@ func (s *servidor) paga(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := s.a
-	if c.Nodo = strings.ToLower(c.Nodo); !reIDPregunta.MatchString(c.ID) || !reDireccion.MatchString(c.Nodo) || !a.contesta(c.Nodo) {
+	if c.Nodo = strings.ToLower(c.Nodo); !reIDPregunta.MatchString(c.ID) || !reDireccion.MatchString(c.Nodo) || !a.contesta(r.Context(), c.Nodo) {
 		fallo(w, http.StatusBadRequest, "pregunta", "Esa pregunta no es para ningún ordenador de esta red.")
 		return
 	}

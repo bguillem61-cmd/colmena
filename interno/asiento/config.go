@@ -20,6 +20,7 @@ import (
 
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
+	"colmena/interno/carreras"
 	"colmena/interno/libro"
 	"colmena/interno/motor"
 	"colmena/interno/perfil"
@@ -59,6 +60,12 @@ type Config struct {
 	// CerrarVacias cierra las épocas sin trabajo aunque otros impidan pagar una anterior que sí lo tiene. Lo decide una persona:
 	// cada una cuenta como pagada, y mientras se cierren no se puede cambiar a quien lo impide. Ver cola.tapa.
 	CerrarVacias bool
+
+	// Carreras guarda y comprueba los registros de las carreras en las que se enseña al modelo; los puestos de un mismo servidor comparten la misma.
+	// nil = este puesto no puede comprobarlos: en una red que paga por enseñar no firma ninguna semana.
+	Carreras *carreras.Guarda
+	// Traer consigue un fichero de la red por su sha256: las notas de cada semana. nil = como si no hubiera ninguna.
+	Traer vigencias.Traer
 
 	// Sillas sigue en la cadena quién ocupa cada puesto y sabe en qué dirección está. Lo pone al día quien lo
 	// crea. Si es nil, este puesto lleva uno propio.
@@ -200,6 +207,9 @@ type Asiento struct {
 	mirados     mirados
 	arb         *arbitro
 	cerrado     atomic.Bool
+
+	notas          notasVistas
+	sueltaCarreras func() // deja de necesitar los registros de las carreras; nil si no los usa
 }
 
 func direccion(k *ecdsa.PrivateKey) common.Address { return crypto.PubkeyToAddress(k.PublicKey) }
@@ -275,6 +285,9 @@ func Nuevo(c Config) (*Asiento, error) {
 		a.alm.cerrar()
 		return nil, err
 	}
+	if c.Carreras != nil && a.yo != SinPuesto {
+		a.sueltaCarreras = c.Carreras.Necesita(a.viva)
+	}
 	return a, nil
 }
 
@@ -301,6 +314,9 @@ func (a *Asiento) ahora() time.Time { return a.c.Ahora() }
 func (a *Asiento) Cerrar() error {
 	if a.cerrado.Swap(true) {
 		return nil
+	}
+	if a.sueltaCarreras != nil {
+		a.sueltaCarreras()
 	}
 	return a.alm.cerrar()
 }

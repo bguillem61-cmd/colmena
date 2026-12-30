@@ -16,6 +16,20 @@ codigo=0
 "$programa" orden-que-no-existe >/dev/null 2>&1 || codigo=$?
 if [ "$codigo" -ne 2 ]; then echo "humo: una orden desconocida debe salir con 2 y sale con $codigo" >&2; exit 1; fi
 
+# Enseñar: donde no se puede (aquí no hay tarjeta) tiene que decir por qué en una frase, y no fallar de otra forma.
+codigo=0
+dicho=$("$programa" ensena --puede --datos "$datos" 2>/dev/null) || codigo=$?
+echo "$dicho"
+case "$codigo/$dicho" in 0/*" puede enseñar "*|1/*"tarjeta"*"Sí puedes ayudar"*|1/*"solo para ordenadores con"*) ;; *) echo "humo: «ensena --puede» no dice bien si este ordenador puede (sale $codigo)" >&2; exit 1 ;; esac
+# En Linux x64, además, que arranque el Python que baja el programa: tiene que valer en un ordenador que no tenga ninguno.
+if [ "$(uname -sm)" = "Linux x86_64" ]; then
+  for intento in 1 2 3; do
+    if "$programa" ensena --probar --datos "$datos"; then break; fi
+    if [ "$intento" = 3 ]; then echo "humo: el Python de enseñar no arranca aquí" >&2; exit 1; fi
+    sleep $((intento * 10))
+  done
+fi
+
 # Un fallo de la descarga no dice nada del programa: se repite dos veces.
 for intento in 1 2 3; do
   if "$programa" app --prueba --datos "$datos" --manifiesto "$manifiesto" | tee salida-humo.txt; then

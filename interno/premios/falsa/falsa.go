@@ -1,0 +1,192 @@
+// Paquete falsa: carreras de mentira, con sus registros bien hechos y firmados, y una mesa que los enseña. Solo para las pruebas.
+package falsa
+
+import (
+	"bytes"
+	"crypto/ecdsa"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+
+	"colmena/interno/premios"
+	"colmena/interno/sobre"
+
+	"github.com/ethereum/go-ethereum/crypto"
+)
+
+type mapa = map[string]any
+
+// Carrera que va creciendo en una carpeta, como la de una mesa.
+type Carrera struct {
+	ID   string
+	Dir  string
+	Conf []byte
+
+	mu     sync.Mutex
+	manda  *ecdsa.PrivateKey
+	ids    []string
+	paso   int
+	numero int
+	ficha  int
+	lineas [][]byte
+}
+
+// Aporte es lo que entrega un equipo en un paso: un ejercicio con dos respuestas, una bien y otra mal, de Fichas entre las dos.
+type Aporte struct {
+	Quien  *ecdsa.PrivateKey
+	Fichas int
+	Por    *ecdsa.PrivateKey // quién lo repasa en el mismo apunte, y le cuadra; nil = nadie
+}
+
+func debe[T any](x T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return x
+}
+
+// Linea escribe como el programa de la carrera.
+func Linea(x any) []byte {
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	if err := e.Encode(x); err != nil {
+		panic(err)
+	}
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n"))
+}
+
+func dir(k *ecdsa.PrivateKey) string { return sobre.Dir(crypto.PubkeyToAddress(k.PublicKey)) }
+
+// Nueva crea una carrera que abre la mesa de esa clave. parteDe es el sha256 de lo ya aprendido; vacío, desde cero.
+func Nueva(donde, nombre string, abre *ecdsa.PrivateKey, parteDe string) *Carrera {
+	man, banco := []byte(`{"modelo":{}}`), []byte(`{"id":"ej-1"}`+"\n")
+	conf := mapa{"nombre": nombre, "azar": strings.Repeat("ab", 32), "banco": sobre.ID(banco), "manifiesto": sobre.ID(man), "ejercicios": 1, "origen": "pruebas", "carreras": []string{}, "extras": mapa{}, "formas": mapa{"a": []int{1}},
+		"ajustes": mapa{"respuestas": 2, "max_fichas": 1 << 20, "minutos": 5}, "relevo": mapa{"primera": dir(abre), "desde": 1}}
+	if parteDe != "" {
+		conf["parte_de"] = parteDe
+	}
+	id := sobre.ID(Linea(conf))
+	conf["id"] = id
+	c := &Carrera{ID: id, Dir: filepath.Join(donde, id), Conf: Linea(conf), manda: abre}
+	if err := os.MkdirAll(filepath.Join(c.Dir, premios.DRespuestas), 0o755); err != nil {
+		panic(err)
+	}
+	for n, b := range map[string][]byte{premios.FAjustes: c.Conf, premios.FManifiesto: man, premios.FBanco: banco} {
+		if err := os.WriteFile(filepath.Join(c.Dir, n), b, 0o644); err != nil {
+			panic(err)
+		}
+	}
+	return c
+}
+
+// Rama es una copia que a partir de aquí sigue por su cuenta: como si la red se partiera en dos.
+func (c *Carrera) Rama(donde string) *Carrera {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r := &Carrera{ID: c.ID, Dir: filepath.Join(donde, c.ID), Conf: c.Conf, manda: c.manda, ids: slices.Clone(c.ids), paso: c.paso, numero: c.numero + 1000, ficha: c.ficha + 1_000_000, lineas: slices.Clone(c.lineas)}
+	if err := os.CopyFS(r.Dir, os.DirFS(c.Dir)); err != nil {
+		panic(err)
+	}
+	return r
+}
+
+// Ultimo apunte de la cadena, o el identificador de la carrera si no hay ninguno.
+func (c *Carrera) Ultimo() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.ultimo()
+}
+
+func (c *Carrera) ultimo() string {
+	if n := len(c.ids); n > 0 {
+		return c.ids[n-1]
+	}
+	return c.ID
+}
+
+func (c *Carrera) apuntar(tipo string, k *ecdsa.PrivateKey, cuerpo mapa) string {
+	b := Linea(cuerpo)
+	l := append(Linea(debe(sobre.CerrarBytes(k, tipo, b))), '\n')
+	f := debe(os.OpenFile(filepath.Join(c.Dir, premios.FApuntes), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644))
+	defer f.Close()
+	debe(f.Write(l))
+	c.lineas, c.ids = append(c.lineas, bytes.TrimSpace(l)), append(c.ids, sobre.ID(b))
+	return sobre.ID(b)
+}
+
+// Relevo da el mando a otra mesa.
+func (c *Carrera) Relevo(ms int64, a *ecdsa.PrivateKey) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.manda = a
+	c.apuntar("enjambre/relevo", a, mapa{"v": 1, "carrera": c.ID, "mandato": 1, "paso": c.paso, "anterior": c.ultimo(), "votos": []any{}, "ms": ms})
+}
+
+// Paso cierra uno a esa hora, en milésimas, con esos aportes. echa: a quién deja fuera. Devuelve el apunte y los nombres de los aportes.
+func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.PrivateKey) (string, []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	xs, rs, fs, nombres := []any{}, []any{}, []any{}, []string{}
+	for _, a := range aportes {
+		c.numero++
+		q := dir(a.Quien)
+		f := func(n int) []int {
+			l := make([]int, n)
+			for i := range l {
+				c.ficha++
+				l[i] = c.ficha
+			}
+			return l
+		}
+		b := append(Linea(mapa{"equipo": q, "paso": c.paso, "huecos": []any{mapa{"i": c.numero, "j": c.numero}},
+			"respuestas": []any{mapa{"e": "ej-1", "n": []int{1, 0}, "r": []any{mapa{"f": f(a.Fichas - a.Fichas/2), "x": "eog"}, mapa{"f": f(a.Fichas / 2), "x": "eog"}}}}}), '\n')
+		id, n := sobre.ID(fmt.Appendf(nil, "%s/%d", c.ID, c.numero)), fmt.Sprintf("%06d-%s-%013d%05d", c.paso, q, ms, c.numero)
+		if err := os.WriteFile(filepath.Join(c.Dir, premios.DRespuestas, n+".json"), b, 0o644); err != nil {
+			panic(err)
+		}
+		xs = append(xs, mapa{"id": id, "cuenta": q, "nombre": n + ".sobre", "f": "0x", "paso": c.paso, "js": []int{c.numero}, "mv": 0, "posiciones": 1, "utiles": 1, "ms": ms, "resp": sobre.ID(b), "peso": 1, "factor": 1})
+		if a.Por != nil {
+			rs = append(rs, mapa{"de": id, "id": sobre.ID([]byte("repaso de " + id)), "por": dir(a.Por), "f": "0x", "bien": true, "coseno": 1, "razon": 1, "cambiadas": 0, "notas_iguales": 1})
+		}
+		nombres = append(nombres, n+".sobre")
+	}
+	for _, k := range echa {
+		fs = append(fs, dir(k))
+	}
+	c.paso++
+	return c.apuntar("enjambre/paso", c.manda, mapa{"v": 1, "carrera": c.ID, "mandato": 0, "paso": c.paso - 1, "anterior": c.ultimo(), "ms": ms, "repasos": rs, "fuera": fs, "aportes": xs, "espera": []any{}, "fin": fin}), nombres
+}
+
+// ServeHTTP contesta como una mesa a quien solo lee.
+func (c *Carrera) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch r.URL.Path {
+	case "/config":
+		w.Write(c.Conf)
+	case "/manifiesto.json", "/banco.jsonl":
+		http.ServeFile(w, r, filepath.Join(c.Dir, r.URL.Path))
+	case "/fichero":
+		http.ServeFile(w, r, filepath.Join(c.Dir, filepath.Clean("/"+r.URL.Query().Get("ruta"))))
+	case "/apuntes":
+		desde, _ := strconv.Atoi(r.URL.Query().Get("desde"))
+		if r.URL.Query().Get("solo") == "ids" {
+			w.Write(Linea(mapa{"ids": append([]string{}, c.ids[min(desde, len(c.ids)):]...)}))
+			return
+		}
+		l := []json.RawMessage{}
+		for _, x := range c.lineas[min(desde, len(c.lineas)):] {
+			l = append(l, x)
+		}
+		w.Write(Linea(mapa{"apuntes": l[:min(len(l), 200)]}))
+	default:
+		http.NotFound(w, r)
+	}
+}

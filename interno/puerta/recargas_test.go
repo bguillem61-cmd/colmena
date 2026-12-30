@@ -366,8 +366,7 @@ func (i *inagotable) TransferirConFirma(_ context.Context, de, _ common.Address,
 // Una avalancha de recargas buenas, de muchas cuentas y muchas redes, choca con los tres topes.
 func TestAvalanchaDeRecargas(t *testing.T) {
 	red := falsos.NuevaRed(1, 200, 2, 20)
-	x := montar(t, red, nil)
-	x.p.c.Red.Perfil.Nombre = "ensayo-publico" // en local no se cuenta por red de origen
+	x := montar(t, red, func(c *Config) { c.Red.Perfil.Nombre = "ensayo-publico" }) // en local no se cuenta por red de origen
 	cad := &inagotable{hubo: map[common.Address]int{}}
 	g := nuevasRecargas(x.p, ConfigRecargas{Cadena: cad, Comision: func(context.Context) (*big.Int, error) { return big.NewInt(1e18), nil }})
 	lanzar := func(cuenta, numero int, red netip.Prefix) *enlace.Fallo {

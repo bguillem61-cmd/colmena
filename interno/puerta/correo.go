@@ -1,6 +1,7 @@
 package puerta
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,6 +33,7 @@ const (
 type pregunta struct {
 	id, nodo  string
 	enc, ct   string
+	huella    [32]byte // de enc y ct, para reconocerla cuando ya se han tirado; cero = la pregunta no entró por aquí
 	situacion int
 	codigo    string // si ha fallado
 	entregas  int
@@ -49,8 +51,20 @@ type pregunta struct {
 	vuelta    int           // en cuál sale (pagos.go)
 	repite    bool          // a su red de origen ya le ha tocado hace poco, o tiene otra delante
 	vuelve    bool          // el equipo no llegó a recibirla: sale la primera
+	deCasa    bool          // es para un equipo de red.json
+	deFiar    bool          // o para uno con trabajo pagado
+	extrana   bool          // entró por otra puerta: aquí solo se guarda la respuesta
+	dueno     netip.Prefix  // conexión del equipo que la contesta: a su cuenta va lo que ocupa (sitio.go)
 	cambio    chan struct{} // se cierra con cada novedad
 }
+
+// cual es una pregunta en esta puerta: su número y el equipo al que va. Con el número solo no basta: quien lo viera pasar por otra puerta podría
+// ocuparlo aquí con una respuesta o una pregunta suyas, y la de verdad no entraría.
+type cual struct{ id, nodo string }
+
+func (q *pregunta) cual() cual { return cual{q.id, q.nodo} }
+
+func huellaDe(q enlace.Pregunta) [32]byte { return sha256.Sum256([]byte(q.Enc + "|" + q.Ct)) }
 
 func (q *pregunta) avisar() { close(q.cambio); q.cambio = make(chan struct{}) }
 
@@ -81,26 +95,26 @@ type buzon struct {
 	seguidas int         // pagadas que han salido seguidas
 	vuelta   [2]int      // por cuál va, sin pagar y pagadas
 	en       *espera
+	origen   netip.Prefix // la conexión desde la que espera
 	visto    time.Time
 	media    time.Duration // cuánto tarda de media en contestar
 }
 
+// correo de las preguntas. Con mu tomado no se llama a Puerta.quienes: su lista pregunta aquí quién está en línea.
 type correo struct {
-	p          *Puerta
-	mu         sync.Mutex
-	preguntas  map[string]*pregunta
-	buzones    map[string]*buzon
-	bytes      int64
-	directorio map[string]bool // equipos identificados de red.json
-	extranas   int             // esperas de preguntas que esta puerta no conoce
+	p         *Puerta
+	mu        sync.Mutex
+	preguntas map[cual]*pregunta
+	numeros   map[string][]*pregunta // las mismas, por su número: casi siempre una
+	buzones   map[string]*buzon
+	bytes     int64
+	deFuera   peso                  // de esos, los de equipos que no están en red.json
+	porRed    map[netip.Prefix]peso // y de quién son
+	extranas  int                   // esperas de preguntas que esta puerta no conoce
 }
 
 func nuevoCorreo(p *Puerta) *correo {
-	c := &correo{p: p, preguntas: map[string]*pregunta{}, buzones: map[string]*buzon{}, directorio: map[string]bool{}}
-	for _, x := range p.c.Red.Contestadores {
-		c.directorio[strings.ToLower(x.Nodo)] = true
-	}
-	return c
+	return &correo{p: p, preguntas: map[cual]*pregunta{}, numeros: map[string][]*pregunta{}, buzones: map[string]*buzon{}, porRed: map[netip.Prefix]peso{}}
 }
 
 func (c *correo) buzon(nodo string) *buzon {
@@ -151,7 +165,7 @@ func (c *correo) fallar(q *pregunta, codigo string, ahora time.Time) {
 	c.sacar(q)
 	c.p.pagos.soltar(q.paga, q.id) // sin respuesta no se debe nada
 	q.situacion, q.codigo, q.borrar = fallida, codigo, ahora.Add(enlace.GuardaTrozos)
-	c.bytes -= int64(len(q.enc) + len(q.ct))
+	c.pesa(q, -int64(len(q.enc)+len(q.ct)))
 	q.enc, q.ct = "", ""
 	q.avisar()
 }
@@ -169,10 +183,20 @@ func (c *correo) sacar(q *pregunta) {
 	}
 }
 
+func (c *correo) meter(q *pregunta) {
+	c.preguntas[q.cual()] = q
+	c.numeros[q.id] = append(c.numeros[q.id], q)
+}
+
 func (c *correo) olvidar(q *pregunta) {
 	c.sacar(q)
-	c.bytes -= int64(len(q.enc)+len(q.ct)) + q.bytes
-	delete(c.preguntas, q.id)
+	c.pesa(q, -q.ocupa())
+	delete(c.preguntas, q.cual())
+	if l := slices.DeleteFunc(c.numeros[q.id], func(x *pregunta) bool { return x == q }); len(l) > 0 {
+		c.numeros[q.id] = l
+	} else {
+		delete(c.numeros, q.id)
+	}
 }
 
 // limpiar aplica los plazos. Se llama cada segundo.
@@ -279,8 +303,8 @@ func (p *Puerta) postSondeo(w http.ResponseWriter, r *http.Request) {
 		p.falla(w, r, http.StatusConflict, "repetido", "Ese sondeo ya se ha usado.")
 		return
 	}
-	directorio := p.correo.directorio[nodo]
-	probado := directorio
+	deFiar := p.quienes.DeFiar(nodo)
+	probado := deFiar
 	if !probado {
 		_, probado = p.probados.leer(nodo, ahora)
 	}
@@ -289,7 +313,7 @@ func (p *Puerta) postSondeo(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", strconv.Itoa(20+rand.IntN(40)))
 		p.falla(w, r, http.StatusTooManyRequests, "espera", "Esta puerta está llena. Prueba con otra o espera un momento.")
 	}
-	if n := p.sondeos.Add(1); n > int64(p.l.MaxSondeos) && !directorio {
+	if n := p.sondeos.Add(1); n > int64(p.l.MaxSondeos) && !deFiar {
 		p.sondeos.Add(-1)
 		lleno()
 		return
@@ -317,7 +341,7 @@ func (p *Puerta) postSondeo(w http.ResponseWriter, r *http.Request) {
 	if b.en != nil { // la conexión anterior del mismo equipo ya no sirve
 		close(b.en.da)
 	}
-	b.en, b.visto = e, ahora
+	b.en, b.visto, b.origen = e, ahora, enlace.Origen(r)
 	c.reparte(b, ahora)
 	c.mu.Unlock()
 
@@ -384,7 +408,7 @@ func miNombre(r *http.Request) string {
 	return ""
 }
 
-// postPreguntas acepta una pregunta cerrada para un equipo identificado.
+// postPreguntas acepta una pregunta cerrada para un equipo que contesta: uno de red.json o cualquiera con un anuncio vigente.
 func (p *Puerta) postPreguntas(w http.ResponseWriter, r *http.Request) {
 	var q enlace.Pregunta
 	// El límite es del texto cifrado; base64 y las comillas ocupan algo más.
@@ -401,19 +425,19 @@ func (p *Puerta) postPreguntas(w http.ResponseWriter, r *http.Request) {
 	case len(ct) > enlace.MaxCuerpo:
 		p.falla(w, r, http.StatusRequestEntityTooLarge, "tamano", "La conversación es demasiado larga.")
 		return
-	case !p.correo.directorio[q.Nodo]:
-		// Las preguntas de personas solo van a equipos identificados por quien lleva esta red.
-		p.falla(w, r, http.StatusNotFound, "equipo_desconocido", "Ese ordenador no está en la lista de los que contestan.")
+	case !p.quienes.Esta(q.Nodo):
+		// Solo a quien ha dicho con su firma quién responde de él.
+		p.falla(w, r, http.StatusNotFound, "equipo_desconocido", "Ese ordenador no se ha anunciado aquí para contestar.")
 		return
 	}
-	ahora, de := p.ahora(), enlace.Origen(r)
-	c := p.correo
+	ahora, de, deCasa, deFiar := p.ahora(), enlace.Origen(r), p.quienes.DeRed(q.Nodo), p.quienes.DeFiar(q.Nodo)
+	c, esta := p.correo, cual{q.ID, q.Nodo}
 	c.mu.Lock()
-	if v, ya := c.preguntas[q.ID]; ya && v.nodo == q.Nodo && v.situacion == contestando && ahora.Sub(v.ultima) > p.l.Callado {
+	if v := c.preguntas[esta]; v != nil && v.situacion == contestando && ahora.Sub(v.ultima) > p.l.Callado {
 		c.fallar(v, "equipo_caido", ahora) // quien pregunta insiste y el equipo calla: se le vuelve a dar
 	}
-	if v, ya := c.preguntas[q.ID]; ya && !(v.situacion == fallida && v.nodo == q.Nodo) { // repetida: no cuesta nada
-		igual := v.nodo == q.Nodo && (v.enc == "" || v.enc == q.Enc && v.ct == q.Ct)
+	if v := c.preguntas[esta]; v != nil && v.situacion != fallida { // repetida: no cuesta nada
+		igual := v.huella == ([32]byte{}) || v.huella == huellaDe(q)
 		lugar, seg := 0, 0
 		if v.situacion == enCola {
 			lugar, seg = c.lugar(v, ahora)
@@ -481,29 +505,31 @@ func (p *Puerta) postPreguntas(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", strconv.Itoa(min(max(seg, 5), 120)))
 		p.falla(w, r, http.StatusTooManyRequests, "espera", "Hay mucha cola. Prueba dentro de un momento.")
 		return
-	case c.bytes+tam > p.l.MaxMemoria:
+	case !c.cabe(&pregunta{deCasa: deCasa, deFiar: deFiar, dueno: b.origen}, tam):
 		c.mu.Unlock()
 		w.Header().Set("Retry-After", "30")
 		p.falla(w, r, http.StatusServiceUnavailable, "llena", "Esta puerta está llena. Prueba con otra.")
 		return
 	}
-	n, ya := c.preguntas[q.ID]
+	n := c.preguntas[esta]
 	switch {
-	case !ya:
-		n = &pregunta{id: q.ID, nodo: q.Nodo, cambio: make(chan struct{})}
-		c.preguntas[q.ID] = n
+	case n == nil:
+		n = &pregunta{id: q.ID, nodo: q.Nodo, deCasa: deCasa, deFiar: deFiar, dueno: b.origen, cambio: make(chan struct{})}
+		c.meter(n)
 	case n.situacion != fallida: // dos iguales a la vez
 		dentro = true
 		c.mu.Unlock()
 		escribirJSON(w, r, http.StatusAccepted, map[string]any{"id": q.ID})
 		return
 	default: // había fallado y se intenta otra vez; lo que hubiera de respuesta sigue valiendo
-		n.situacion, n.codigo, n.entregas = enCola, "", 0
+		c.pesa(n, -n.ocupa())
+		n.situacion, n.codigo, n.entregas, n.extrana = enCola, "", 0, false
+		c.pesa(n, n.ocupa())
 		n.avisar()
 	}
 	dentro = true
-	n.enc, n.ct, n.creada, n.ultima, n.paga, n.vuelve, n.origen = q.Enc, q.Ct, ahora, ahora, paga, false, de
-	c.bytes += tam
+	n.enc, n.ct, n.huella, n.creada, n.ultima, n.paga, n.vuelve, n.origen = q.Enc, q.Ct, huellaDe(q), ahora, ahora, paga, false, de
+	c.pesa(n, tam)
 	b.apuntar(n, c.lePaso(n))
 	lugar, seg := c.lugar(n, ahora)
 	c.reparte(b, ahora)
@@ -557,11 +583,12 @@ func (p *Puerta) postTrozos(w http.ResponseWriter, r *http.Request) {
 	case cu.ID != r.PathValue("id"), !enlace.EsID(cu.ID), len(cu.Sal) != 32, cu.Desde < 0, cu.Desde+len(cu.Trozos) > enlace.MaxTrozos:
 		p.falla(w, r, http.StatusBadRequest, "trozos", "Trozos mal formados.")
 		return
-	case !p.correo.directorio[nodo]:
-		p.falla(w, r, http.StatusForbidden, "equipo_desconocido", "Ese ordenador no está en la lista de los que contestan.")
+	case !p.quienes.Esta(nodo):
+		p.falla(w, r, http.StatusForbidden, "equipo_desconocido", "Ese ordenador no se ha anunciado aquí para contestar.")
 		return
 	}
-	tengo, oyentes, err := p.correo.sumaTrozos(nodo, cu, p.ahora())
+	de := pregunta{id: cu.ID, nodo: nodo, deCasa: p.quienes.DeRed(nodo), deFiar: p.quienes.DeFiar(nodo), dueno: enlace.Origen(r)}
+	tengo, oyentes, err := p.correo.sumaTrozos(de, cu, p.ahora())
 	var f *enlace.Fallo
 	if errors.As(err, &f) {
 		escribirJSON(w, r, f.Estado, map[string]any{"error": f.Codigo, "detalle": f.Detalle, "tengo": tengo, "peticion": idPeticion(r)})
@@ -570,37 +597,36 @@ func (p *Puerta) postTrozos(w http.ResponseWriter, r *http.Request) {
 	escribirJSON(w, r, http.StatusOK, enlace.RespuestaTrozos{Tengo: tengo, Oyentes: oyentes})
 }
 
-func (c *correo) sumaTrozos(nodo string, cu enlace.CuerpoTrozos, ahora time.Time) (tengo, oyentes int, err error) {
+// sumaTrozos los guarda. de dice qué equipo los manda.
+func (c *correo) sumaTrozos(de pregunta, cu enlace.CuerpoTrozos, ahora time.Time) (tengo, oyentes int, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	tengo, err = c.sumar(nodo, cu, ahora)
-	if q := c.preguntas[cu.ID]; q != nil {
+	tengo, err = c.sumar(de, cu, ahora)
+	if q := c.preguntas[de.cual()]; q != nil {
 		oyentes = q.oyentes
 	}
 	return tengo, oyentes, err
 }
 
 // oir apunta que alguien empieza (o deja) de leer una respuesta.
-func (c *correo) oir(id string, n int) {
+func (c *correo) oir(esta cual, n int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if q := c.preguntas[id]; q != nil {
+	if q := c.preguntas[esta]; q != nil {
 		q.oyentes = max(0, q.oyentes+n)
 	}
 }
 
-func (c *correo) sumar(nodo string, cu enlace.CuerpoTrozos, ahora time.Time) (int, error) {
-	q, ya := c.preguntas[cu.ID]
-	if !ya {
+func (c *correo) sumar(de pregunta, cu enlace.CuerpoTrozos, ahora time.Time) (int, error) {
+	nodo, q := de.nodo, c.preguntas[de.cual()]
+	if q == nil {
 		// La pregunta entró por otra puerta: se guardan los trozos por si aquella se cae.
-		if c.bytes > c.p.l.MaxMemoria {
-			return 0, &enlace.Fallo{Estado: http.StatusServiceUnavailable, Codigo: "llena", Detalle: "Esta puerta está llena."}
+		q = &de
+		q.extrana, q.creada, q.recogida, q.cambio = true, ahora, ahora, make(chan struct{})
+		if !c.admiteSuelta(q) || !c.cabe(q, 0) {
+			return 0, sinSitio()
 		}
-		q = &pregunta{id: cu.ID, nodo: nodo, creada: ahora, recogida: ahora, cambio: make(chan struct{})}
-		c.preguntas[cu.ID] = q
-	}
-	if q.nodo != nodo {
-		return 0, &enlace.Fallo{Estado: http.StatusForbidden, Codigo: "ajena", Detalle: "Esa pregunta es de otro ordenador."}
+		c.meter(q)
 	}
 	if q.sal != cu.Sal {
 		if q.viejas[cu.Sal] {
@@ -619,7 +645,7 @@ func (c *correo) sumar(nodo string, cu enlace.CuerpoTrozos, ahora time.Time) (in
 			q.viejas[q.sal] = true
 		}
 		q.sal, q.trozos = cu.Sal, nil
-		c.bytes -= q.bytes
+		c.pesa(q, -q.bytes)
 		q.bytes = 0
 	}
 	if q.situacion != terminada {
@@ -630,7 +656,7 @@ func (c *correo) sumar(nodo string, cu enlace.CuerpoTrozos, ahora time.Time) (in
 		if q.situacion != contestando {
 			q.situacion, q.codigo = contestando, ""
 			// El texto cifrado ya no hace falta: el equipo lo tiene.
-			c.bytes -= int64(len(q.enc) + len(q.ct))
+			c.pesa(q, -int64(len(q.enc)+len(q.ct)))
 			q.enc, q.ct = "", ""
 		}
 		q.ultima = ahora
@@ -650,12 +676,17 @@ func (c *correo) sumar(nodo string, cu enlace.CuerpoTrozos, ahora time.Time) (in
 		if q.situacion == terminada {
 			break
 		}
-		q.bytes += int64(len(t.Ct))
-		c.bytes += int64(len(t.Ct))
-		if len(t.Ct) > enlace.MaxCuerpo || q.bytes > enlace.MaxBytesFlujo || c.bytes > c.p.l.MaxMemoria+enlace.MaxBytesFlujo {
+		tam := int64(len(t.Ct))
+		if tam > enlace.MaxCuerpo || q.bytes+tam > enlace.MaxBytesFlujo {
 			c.fallar(q, "demasiado_larga", ahora)
 			return len(q.trozos), &enlace.Fallo{Estado: http.StatusRequestEntityTooLarge, Codigo: "tamano", Detalle: "La respuesta es demasiado larga."}
 		}
+		if !c.cabe(q, tam) {
+			c.fallar(q, "demasiado_larga", ahora)
+			return len(q.trozos), sinSitio()
+		}
+		q.bytes += tam
+		c.pesa(q, tam)
 		q.trozos = append(q.trozos, t)
 		if t.Fin {
 			q.situacion, q.borrar = terminada, ahora.Add(enlace.GuardaTrozos)
@@ -684,11 +715,11 @@ type vista struct {
 	cambio    chan struct{}
 }
 
-func (c *correo) mirar(id string, desde int, ahora time.Time) vista {
+func (c *correo) mirar(esta cual, desde int, ahora time.Time) vista {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	q, ok := c.preguntas[id]
-	if !ok {
+	q := c.preguntas[esta]
+	if q == nil {
 		return vista{}
 	}
 	v := vista{hay: true, situacion: q.situacion, codigo: q.codigo, sal: q.sal, total: len(q.trozos), paga: q.paga, cambio: q.cambio}
@@ -720,14 +751,30 @@ var detalles = map[string]string{
 	"no_encontrada":   "Esta puerta no tiene esa pregunta.",
 }
 
+// buscar una pregunta por su número. Quien la hizo sabe a qué equipo; si no lo dice, vale la que entró por aquí y, si no, la primera que llegó.
+func (c *correo) buscar(id, nodo string) (esta cual, hay bool) {
+	if nodo != "" {
+		esta = cual{id, nodo}
+		return esta, c.preguntas[esta] != nil
+	}
+	var va *pregunta
+	for _, q := range c.numeros[id] {
+		if va == nil || va.extrana && !q.extrana || va.extrana == q.extrana && q.creada.Before(va.creada) {
+			esta, va = q.cual(), q
+		}
+	}
+	return esta, va != nil
+}
+
 // esperarPregunta da unos segundos a que aparezca una pregunta que entró por otra puerta: el equipo que
 // contesta reparte sus trozos a varias. Si no aparece, quien pregunta tendrá que entregarla aquí.
-func (p *Puerta) esperarPregunta(r *http.Request, id string) bool {
+func (p *Puerta) esperarPregunta(r *http.Request, id, nodo string) (esta cual, ok bool) {
 	c := p.correo
 	hay := func(sumar int) (bool, bool) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		_, ok := c.preguntas[id]
+		var ok bool
+		esta, ok = c.buscar(id, nodo)
 		cabe := sumar <= 0 || c.extranas < 500
 		if cabe {
 			c.extranas += sumar
@@ -745,16 +792,16 @@ func (p *Puerta) esperarPregunta(r *http.Request, id string) bool {
 	for !ok && cabe {
 		select {
 		case <-r.Context().Done():
-			return false
+			return esta, false
 		case <-p.cerrada:
-			return false
+			return esta, false
 		case <-fin.C:
-			return false
+			return esta, false
 		case <-mira.C:
 			ok, _ = hay(0)
 		}
 	}
-	return ok
+	return esta, ok
 }
 
 // getFlujo envía la respuesta en directo desde el trozo pedido.
@@ -773,7 +820,8 @@ func (p *Puerta) getFlujo(w http.ResponseWriter, r *http.Request) {
 			n = x + 1
 		}
 	}
-	if !enlace.EsID(id) {
+	nodo := strings.ToLower(r.URL.Query().Get("nodo"))
+	if !enlace.EsID(id) || nodo != "" && !enlace.EsDir(nodo) {
 		p.falla(w, r, http.StatusBadRequest, "pregunta", "Ese identificador no es válido.")
 		return
 	}
@@ -794,7 +842,8 @@ func (p *Puerta) getFlujo(w http.ResponseWriter, r *http.Request) {
 	}
 	defer soltar()
 
-	if !p.esperarPregunta(r, id) {
+	esta, hay := p.esperarPregunta(r, id, nodo)
+	if !hay {
 		p.falla(w, r, http.StatusNotFound, "no_encontrada", detalles["no_encontrada"])
 		return
 	}
@@ -824,15 +873,15 @@ func (p *Puerta) getFlujo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p.correo.oir(id, 1)
-	defer p.correo.oir(id, -1)
+	p.correo.oir(esta, 1)
+	defer p.correo.oir(esta, -1)
 	latido := time.NewTicker(time.Second)
 	defer latido.Stop()
 	sal, puesto, segundos, leida := "", -1, -1, false
 	ultimaEspera := time.Time{}
 	for {
 		ahora := p.ahora()
-		v := p.correo.mirar(id, n, ahora)
+		v := p.correo.mirar(esta, n, ahora)
 		if !v.hay {
 			evento("error", -1, enlace.EventoError{Codigo: "caducada", Detalle: "Esa respuesta ya se ha borrado."})
 			return
@@ -840,7 +889,7 @@ func (p *Puerta) getFlujo(w http.ResponseWriter, r *http.Request) {
 		if v.sal != "" && v.sal != sal {
 			if sal != "" { // intento nuevo desde el principio
 				n = 0
-				v = p.correo.mirar(id, n, ahora)
+				v = p.correo.mirar(esta, n, ahora)
 			}
 			sal = v.sal
 			if !evento("sal", -1, enlace.EventoSal{Sal: sal}) {

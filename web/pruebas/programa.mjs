@@ -16,7 +16,7 @@ export function programa(dist, red = null) {
     pedidos: [],
     estado: {
       v: 1, version: "0.1.0", sistema: "linux",
-      funciones: ["trabajar", "cartera", "recuperar", "copia", "pagar", "chat", "ajustes", "detectar", "comprobar", "actualizar", "salir"],
+      funciones: ["trabajar", "cartera", "recuperar", "copia", "pagar", "chat", "ajustes", "mejora", "detectar", "comprobar", "responsables", "actualizar", "salir", "ensenar"],
       encendido: false, fase: "parado", motivo: null, detalle: null, desde_ms: Date.now(), sigue_en_s: null, despierto: false, progreso: null,
       modelo: { nombre: "Modelo de prueba E2B", origen: "Creador de prueba", licencia: "Apache 2.0", parche: null, bytes: 2620370912, listo: true },
       equipo: { clase: "cpu-x64", motor: "b13368", fichas_s_mil: 11200, memoria_bytes: 16e9, huecos: 2, huecos_max: 4 },
@@ -24,8 +24,12 @@ export function programa(dist, red = null) {
       monedas: { simbolo: "", pendientes: "3200000000000000000", recibidas: "0", proximo_pago_ms: null },
       red: red && { perfil: red.perfil.nombre, aviso: "", conectado: true, puerta: red.puertas[0], turno: 5 },
       actualizacion: null, avisos: [],
+      ensenar: {
+        puede: true, motivo: "Este ordenador puede enseñar con su tarjeta NVIDIA GeForce RTX 4090.", otra: "", con_memoria: false, encendido: false, pausado: false, aviso_aceptado: null, bajado: 0,
+        fase: "parado", detalle: "", desde_ms: 0, progreso: null, carrera: null, total: { carreras: 0, dentro: 0, repasos: 0, fichas: 0 }, error: "",
+      },
     },
-    ajustes: { arranque: false, solo_enchufado: true, pausa_en_uso: true, minutos_libre: 3, despierto: true, huecos: 2, huecos_max: 4, aviso_aceptado: null, usar_monedas: false, no_disponibles: [] },
+    ajustes: { arranque: false, solo_enchufado: true, pausa_en_uso: true, minutos_libre: 3, despierto: true, huecos: 2, huecos_max: 4, aviso_aceptado: null, usar_monedas: false, mejora: false, no_disponibles: [] },
     cartera: {
       cuenta: `0x${"ab".repeat(20)}`, nodo: `0x${"cd".repeat(20)}`, simbolo: "", saldo: "0", credito: "0", pendientes: "3200000000000000000",
       proximo_pago_ms: null, pagos: [{ epoca: 12, cantidad: "1000000000000000000", estado: "pendiente", ms: Date.now() + 86400e3 }], palabras_apuntadas: false,
@@ -34,6 +38,15 @@ export function programa(dist, red = null) {
     // Las palabras de la cartera de ahora y las de otra, la que se recupera. Con las mismas en otro orden no sale ninguna.
     palabras: "casa mesa luna río pan sol nube flor mar tren gato voz".split(" "),
     otra: { palabras: "voz gato tren mar flor nube sol pan río luna mesa casa".split(" "), cuenta: `0x${"12ef".repeat(10)}` },
+    // Lo que sabe el programa de quién contesta: los de red.json y uno de fuera.
+    guia: {
+      elegido: null, puertas: red?.puertas ?? [],
+      responsables: [...new Set((red?.contestadores ?? []).map((c) => c.responsable))].map((nombre) => {
+        const suyos = red.contestadores.filter((c) => c.responsable === nombre);
+        return { id: nombre, nombre, contacto: suyos[0].contacto, pais: suyos[0].pais, de_red: true, desde_ms: 0, en_linea: true, espera_s: 0, parecido: false, elegido: false, codigo: "",
+          equipos: suyos.map(({ nodo, clave_x }) => ({ nodo, clave_x, puertas: red.puertas })) };
+      }),
+    },
     respuesta: "Hola. Esto lo ha escrito **este ordenador**.\n\n- Uno\n- Dos",
     error: null,
   };
@@ -62,6 +75,19 @@ export function programa(dist, red = null) {
         Object.assign(p.estado, { encendido: false, fase: "parado", motivo: null, despierto: false });
         return da(202, { ok: true });
       }
+      const en = p.estado.ensenar;
+      if (o === "POST ensenar/empezar") {
+        if (p.noEnsena) return da(409, p.noEnsena);
+        if (!j.acepta && !en.aviso_aceptado) return da(409, { error: "aviso", detalle: "Antes de empezar hay que leer y aceptar el aviso." });
+        en.aviso_aceptado = j.acepta ?? en.aviso_aceptado;
+        Object.assign(en, { encendido: true, pausado: false, error: "", fase: "bajando", bajado: 12e9, progreso: { hechos: 12e9, total: 26.7e9, quedan_s: 720 } });
+        Object.assign(p.estado, { encendido: false, fase: "parado", motivo: null, despierto: true });
+        return da(202, { ok: true });
+      }
+      if (o === "POST ensenar/pausar") return Object.assign(en, { pausado: true, fase: "pausado", carrera: null, progreso: null }), da(202, { ok: true });
+      if (o === "POST ensenar/seguir") return Object.assign(en, { pausado: false, fase: "preparando" }), da(202, { ok: true });
+      if (o === "POST ensenar/parar") return Object.assign(en, { encendido: false, pausado: false, fase: "parando", progreso: null }), da(202, { ok: true });
+      if (o === "POST ensenar/borrar") return (en.bajado = 0), da(200, { libres: 31e9 });
       if (o === "POST ajustes") {
         Object.assign(p.ajustes, j);
         return da(200, p.ajustes);
@@ -101,6 +127,11 @@ export function programa(dist, red = null) {
       if (o === "POST cartera/apuntadas") {
         p.cartera.palabras_apuntadas = true;
         return da(200, { ok: true });
+      }
+      if (o === "GET responsables") return da(200, p.guia);
+      if (o === "POST responsable") {
+        p.guia.elegido = p.guia.responsables.find((r) => r.id === j.id) ?? null;
+        return p.guia.elegido ? da(200, p.guia) : da(409, { error: "no_esta", detalle: "Ese responsable ya no contesta en esta red." });
       }
       if (o === "POST detectar") return da(200, { fichas: j.texto.length > 100 ? 412 : 20, p_mil_millonesimas: 130, resultado: j.texto.length > 100 ? "lleva_marca" : "no_sabemos" });
       if (o === "POST comprobar") return da(200, { epoca: 12, coincide: true, recibos: 3120, cuentas: 14, detalle: "He repasado 3120 trabajos de 14 carteras." });

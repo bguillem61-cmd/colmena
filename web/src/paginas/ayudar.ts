@@ -26,6 +26,8 @@ interface Descargas {
   version: string;
   fecha: string;
   codigo: string | null;
+  /** La han aprobado los nueve puestos: la lista la hace la puerta que enseña la página, y los ficheros los da ella. */
+  aprobada: boolean;
   archivos: Archivo[];
 }
 
@@ -45,6 +47,7 @@ export function leerDescargas(v: any): Descargas {
     version: typeof v?.version === "string" ? v.version : "",
     fecha: typeof v?.fecha === "string" ? v.fecha : "",
     codigo: v?.codigo ? urlBuena(v.codigo) : null,
+    aprobada: Array.isArray(v?.aprueban) && v.aprueban.includes("puestos"),
     archivos: l.flatMap((a) => {
       const url = a?.url ? urlBuena(a.url) : null;
       if (!url || !["windows", "mac", "linux"].includes(a.sistema) || !/^[0-9a-f]{64}$/.test(a.sha256)) return [];
@@ -167,7 +170,7 @@ export function paginaAyudar(raiz: HTMLElement): () => void {
       principal && h("p", { clase: "tenue" }, h("span", null, detalle(principal)), h("button", { type: "button", clase: "boton enlace", onclick: () => ver(mio!) }, a.pasosTitulo(a.sistemas[mio!]))));
     vaciar(descargar, panel(a.descargarTitulo, {
       id: "descargar", justo: true,
-      extra: h("p", { clase: "tenue" }, d.version && a.version(d.version, d.fecha && fechaIso(d.fecha)), d.codigo && [" · ", fuera(d.codigo, a.codigo)]),
+      extra: h("p", { clase: "tenue" }, d.version && a.version(d.version, d.fecha && fechaIso(d.fecha)), d.aprobada && ` · ${a.aprobada}`, d.codigo && [" · ", fuera(d.codigo, a.codigo)]),
     }, hay.map((s) => bloque(s, deSistema(d, s), s === mio))));
   }, () => aviso(a.noSeSabe, a.noSeSabeTexto));
   return () => {};

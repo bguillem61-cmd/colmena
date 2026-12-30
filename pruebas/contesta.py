@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Más manos para la web sin tocar la red: un ordenador de reserva, que ya estaba en la lista, se enciende y contesta en lugar del servidor.
+Que conteste alguien que no está en ninguna lista se prueba en contestar_abierto.py.
 
 Todo en un ordenador, con la IA de mentira: contesta.py [--red PROGRAMA] [--dir D]. Un minuto, más o menos.
 """
@@ -61,9 +62,9 @@ def main():
     rc.espera("vuelve", lambda: enlinea().get(suya["nodo"]) is True, 60)
     x = pregunta()
     rc.paso("vuelve a encenderse y contesta otra vez", x["trozos"] > 0, "una respuesta", x)
-    # Quien no está en la lista no contesta.
-    x = rc.corre([red, "contesta", "--red", d / "red.json", "--datos", d / "intruso"], 30, mal=True)
-    rc.paso("un ordenador que no está en la lista no puede contestar", x.returncode != 0 and "no está en la lista" in x.stdout + x.stderr, "se niega", (x.stdout + x.stderr)[-300:])
+    # Quien no está en la lista puede contestar, pero tiene que decir quién responde.
+    x = rc.corre([red, "contesta", "--red", d / "red.json", "--datos", d / "otro"], 30, mal=True)
+    rc.paso("un ordenador que no está en la lista tiene que decir quién responde de él", x.returncode == 2 and "--responsable" in x.stderr, "se niega y dice qué falta", (x.stdout + x.stderr)[-300:])
     mal = [y for y in rc.resultados if not y["bien"]]
     print(f"\n{len(rc.resultados) - len(mal)} de {len(rc.resultados)} bien")
     sys.exit(1 if mal else 0)

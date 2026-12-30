@@ -17,6 +17,7 @@ import (
 	"colmena/interno/app"
 	"colmena/interno/motor"
 	"colmena/interno/perfil"
+	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 	"colmena/web"
 )
@@ -79,6 +80,40 @@ func iaLocal(datos, fichero string, red *perfil.Red, aviso func(string)) (*app.I
 		i.Puertas = red.Puertas
 	}
 	return i, nil
+}
+
+// noCabe dice por qué la IA elegida no puede abrirse en este ordenador, o nil si puede. No pregunta a nadie: si no se sabe cuál es, lo dirá
+// quien la abra.
+func noCabe(i *app.IALocal) error {
+	ctx, fin := context.WithCancel(context.Background())
+	fin()
+	m, _, err := i.Manifiesto(ctx)
+	if err != nil {
+		return nil
+	}
+	e := motor.EsteEquipo()
+	e.Libre = 0 // la de ahora no importa: aún no se va a abrir
+	return e.Apto(m)
+}
+
+// deSiempreYMejorada da los resúmenes del manifiesto que se usa y, si el programa trae una mejora de ese mismo modelo, del suyo.
+func deSiempreYMejorada(i *app.IALocal) (oficial, mejora string) {
+	oficial = strings.ToLower(i.Sha)
+	if oficial == "" {
+		oficial = sobre.ID(i.Dentro[0])
+	}
+	var suyo string
+	for _, b := range i.Dentro {
+		if m, err := app.LeerManifiesto(b); err == nil && sobre.ID(b) == oficial && m.Parche == nil {
+			suyo = m.Modelo.Sha256
+		}
+	}
+	for _, b := range i.Dentro {
+		if m, err := app.LeerManifiesto(b); err == nil && m.Parche != nil && suyo != "" && m.Modelo.Sha256 == suyo {
+			mejora = sobre.ID(b)
+		}
+	}
+	return oficial, mejora
 }
 
 // abrirRedCruda devuelve además los bytes exactos, que la página necesita tal cual. nil = sin red.
@@ -161,6 +196,12 @@ func correrApp(ctx context.Context, args []string) error {
 				return motor.Velocidad{Escribe: 1000, Lee: 1000}, nil // no hay nada que medir
 			}
 		}
+	}
+	if *man == "" {
+		if r != nil && noCabe(ia) != nil {
+			ia.Cambiar("") // la de la red no cabe: aquí, la de siempre para hablar en privado. La grande se usa igual por la red
+		}
+		c.Oficial, c.Mejora = deSiempreYMejorada(ia)
 	}
 	conectar(&c)
 	a, err := app.Nueva(c)

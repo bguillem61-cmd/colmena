@@ -253,10 +253,11 @@ func (a *Asiento) postSillas(w http.ResponseWriter, r *http.Request) {
 // rehacerPagada intenta rehacer las cuentas de una época ya pagada con los trabajos que han vuelto a
 // entregar sus autores. Solo valen si dan exactamente la raíz que está en la cadena.
 func (a *Asiento) rehacerPagada(ctx context.Context, e uint32, raiz [32]byte) ([]byte, error) {
-	k, _, _, err := a.calcularMias(ctx, e)
+	m, err := a.calcularMias(ctx, e)
 	if err != nil {
 		return nil, err
 	}
+	k := m.Cuentas
 	if k.Raiz != raiz && len(k.Usados) > 0 { // quizá alguien ha recargado desde entonces
 		if k, err = a.conLoSabido(ctx, e); err != nil {
 			return nil, err

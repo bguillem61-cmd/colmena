@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+	"time"
 
 	"colmena/interno/motor"
 	"colmena/interno/perfil"
@@ -253,7 +254,10 @@ func correr(nombre string, o orden, args []string) int {
 	go func() {
 		<-sen
 		parar()
-		<-sen
+		// Quien lo lanza a veces manda la misma señal dos veces seguidas (la orden timeout, o una terminal a todo el grupo): esa no cuenta.
+		for t := time.Now(); time.Since(t) < time.Second; {
+			<-sen
+		}
 		fmt.Fprintln(os.Stderr, "red: cierre forzado.")
 		os.Exit(salidaFallo)
 	}()

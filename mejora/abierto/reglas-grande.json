@@ -1,0 +1,9 @@
+{
+ "preguntas": {"P": 1500, "R": 600, "E": 360, "N": 2291},
+ "preguntas_qwen4": {"P": 600, "R": 0, "E": 0, "N": 0},
+ "tope_fichas": 2048,
+ "confianza": "0.95",
+ "mejora": {"puntos_min": "5", "extremo_bajo_mayor_que": "0"},
+ "publicas": {"baja_max": "2"},
+ "versiones": {"base": "de partida", "base-breve": "de partida, con frase breve", "ensenado": "enseñado"}
+}

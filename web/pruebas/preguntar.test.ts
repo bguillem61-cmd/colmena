@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { type Estado, NoContesta, ordenar, type Pagador, preguntar, tiempos } from "../src/red/preguntar.ts";
+import { type Estado, NoContesta, ordenar, type Pagador, preguntar, sospechosas, tiempos } from "../src/red/preguntar.ts";
 import { Fallo } from "../src/red/pedir.ts";
 import { LectorSSE } from "../src/red/sse.ts";
 import { leerRed, type Red } from "../src/red/tipos.ts";
@@ -106,6 +106,27 @@ test("todas las averías de una puerta acaban igual: la respuesta entera", async
       tiempos.silencio = 700;
     }
   }
+});
+
+test("si una puerta ocupa el número de la pregunta en las demás, se cierra con otro y no se le vuelve a dar la primera", async () => {
+  const ocupadas = async () => (await (await fetch(`${puertas[0]}/prueba/leidas`)).json()).ocupadas as number;
+  for (const m of ["ocupa", "estropea"]) {
+    await modos(m, "normal");
+    sospechosas.clear();
+    const antes = await ocupadas();
+    let despues = 0;
+    for (let k = 0; despues < 4; k++) { // hasta que una haya pasado antes por ella, y cuatro más
+      assert.ok(k < 40);
+      const { final, r } = await hacer(`${m} ${k}`);
+      assert.match(final, ENTERA, m);
+      assert.equal(r.fin, "eog");
+      if (sospechosas.size) despues++;
+    }
+    assert.equal(await ocupadas(), antes + 1, "desde entonces va la última");
+    assert.deepEqual([...sospechosas.keys()], [puertas[0]]);
+  }
+  sospechosas.clear();
+  await modos("normal", "normal");
 });
 
 test("si el equipo empieza de nuevo por otra puerta, no se mezclan dos respuestas", async () => {

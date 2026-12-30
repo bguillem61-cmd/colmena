@@ -48,9 +48,48 @@ type caso struct {
 	NoValen     int               `json:"no_valen"` // acuses de quien no ocupaba ese puesto a esa hora
 	Azar        map[string]string `json:"azar"`     // ronda → valor
 	Historia    trabajado         `json:"historia"`
+	Ensenanza   *ensenanza        `json:"ensenanza"` // lo que se enseñó al modelo; null = nada que pagar
 	Resumen     string            `json:"resumen"`
 	Raiz        string            `json:"raiz"`
 	Motivo      string            `json:"motivo"`
+}
+
+type ensenanza struct {
+	Carrera  string           `json:"carrera"`
+	Ultimo   string           `json:"ultimo"`
+	Nota     *string          `json:"nota"`
+	Mejora   int64            `json:"mejora"`
+	Unidades map[string]int64 `json:"unidades"`
+}
+
+// ensenar inventa lo que se enseñó al modelo: unas veces nada, otras lo hacen los mismos que trabajan, otras gente distinta, y a veces no llegan.
+func ensenar(z *rand.Rand, nodos []*redfalsa.Nodo, semilla string) (*ensenanza, *libro.Ensenanza) {
+	if z.IntN(6) == 0 {
+		return nil, nil
+	}
+	una := func(l ...int64) int64 { return l[z.IntN(len(l))] }
+	x := &ensenanza{Carrera: sobre.ID([]byte(semilla)), Ultimo: sobre.ID([]byte(semilla + "/último")), Unidades: map[string]int64{}}
+	k := &libro.Ensenanza{Carrera: x.Carrera, Ultimo: x.Ultimo, Unidades: map[common.Address]int64{}}
+	if z.IntN(3) > 0 {
+		nota := sobre.ID([]byte(semilla + "/nota"))
+		x.Nota, k.Nota = &nota, nota
+		x.Mejora = una(-3000, 0, 1, 3333, 4210, 9999, 10_000, 10_001, 40_000, z.Int64N(10_001))
+		k.Mejora = x.Mejora
+	}
+	tope := una(1, 3, 50, 5000, 5000, 1<<40)
+	poner := func(d common.Address) {
+		n := z.Int64N(tope + 1) // alguna, cero: es como si no hubiera enseñado
+		x.Unidades[sobre.Dir(d)], k.Unidades[d] = n, n
+	}
+	for _, n := range nodos {
+		if n.Cuenta != nil && z.IntN(2) == 0 {
+			poner(n.DirCuenta())
+		}
+	}
+	for i := range z.IntN(5) {
+		poner(redfalsa.Dir(redfalsa.Clave(fmt.Sprintf("%s/enseña/%d", semilla, i))))
+	}
+	return x, k
 }
 
 type vigencia struct {
@@ -153,6 +192,14 @@ func main() {
 	n, _ := strconv.Atoi(os.Args[1])
 	base, _ := strconv.Atoi(os.Args[2])
 	w := json.NewEncoder(os.Stdout)
+	if len(os.Args) > 3 { // carreras en vez de épocas, en esa carpeta
+		for i := range n {
+			if err := w.Encode(carrera(base+i, os.Args[3])); err != nil {
+				panic(err)
+			}
+		}
+		return
+	}
 	for i := range n {
 		c, _, _ := uno(base + i)
 		if err := w.Encode(c); err != nil {
@@ -181,6 +228,9 @@ const (
 	estropeado // sus dictámenes no valen por algún detalle
 )
 
+// comoAntes quita la parte de enseñar, para la prueba que mira que sin ella no cambia ni un byte.
+var comoAntes bool
+
 func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 	z := rand.New(rand.NewPCG(uint64(num), 7))
 	una := func(l ...int64) int64 { return l[z.IntN(len(l))] }
@@ -190,6 +240,11 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 	largo := z.IntN(6) == 0
 	if largo {
 		pf.Dia = 12 // catorce turnos por época en vez de tres o cuatro
+	}
+	// Lo de enseñar, de un azar aparte: una de cada tres épocas es como las de antes de que se pagara.
+	z3 := rand.New(rand.NewPCG(uint64(num), 9))
+	if z3.IntN(3) > 0 && !comoAntes {
+		pf.Ensenar = perfil.Ensenar{Parte: []int64{700, 700, 700, 1, 333, 999, 1000}[z3.IntN(7)], Meta: []int64{1, 7, 1000, 1000, 20_000, 1 << 50}[z3.IntN(6)]}
 	}
 	op := redfalsa.Opciones{Semilla: fmt.Sprintf("dif-%d", num), Perfil: &pf, Intentos: 1 + z.IntN(3), MaxFichas: 50 + z.IntN(80),
 		TMil: int(una(1000, 1000, 700, 1200)), Examen: z.IntN(6) == 0, MinW: una(10000, 4000, 1), Arbitros: 1 + z.IntN(3)}
@@ -712,7 +767,11 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 		}
 	}
 	z.Shuffle(len(finales), func(i, j int) { finales[i], finales[j] = finales[j], finales[i] })
-	k, err := rg.Cerrar(libro.Entrada{Epoca: e, Finales: finales, Azar: r.Azar, Referencia: ref, UAnterior: c.UAnterior, Presupuesto: pres, Abierta: abierta,
+	var ensena *libro.Ensenanza
+	if c.Ensenanza, ensena = ensenar(z3, nodos, op.Semilla); pf.Ensenar.Parte == 0 && z3.IntN(2) == 0 {
+		c.Ensenanza, ensena = nil, nil // y si esa parte no existe, da igual que haya carrera
+	}
+	k, err := rg.Cerrar(libro.Entrada{Ensenanza: ensena, Epoca: e, Finales: finales, Azar: r.Azar, Referencia: ref, UAnterior: c.UAnterior, Presupuesto: pres, Abierta: abierta,
 		Cargado: func(d common.Address) *big.Int { return cargado[d] },
 		Credito: func(d common.Address) *big.Int {
 			if cargado[d] == nil {

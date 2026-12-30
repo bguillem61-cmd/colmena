@@ -12,11 +12,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
 	"colmena/interno/cliente"
+	"colmena/interno/contestadores"
 	"colmena/interno/perfil"
 	"colmena/interno/puente"
 	"colmena/interno/sobre"
@@ -40,6 +42,8 @@ func correrPuente(ctx context.Context, args []string) error {
 	cola := op.Int("cola", 8, "peticiones que pueden esperar turno; las demás reciben «prueba más tarde»")
 	otra := op.Bool("clave-nueva", false, "cambia la clave; la anterior deja de valer (para otro puente que esté abierto, cuando se cierre)")
 	pagar := op.Bool("pagar", false, "gasta tus monedas recargadas para que tus preguntas pasen antes en la cola")
+	responsable := op.String("responsable", "", "quién contesta siempre en este puente: su código, como sale en «red responsables», o el nombre que viene en el programa. Vacío = el que tengas elegido en cada momento o, si no has elegido, el del programa")
+	otraPuerta := op.String("puerta", "", "otra puerta de la red (o varias separadas por comas)")
 	if err := leer(op, args); err != nil {
 		return err
 	}
@@ -54,6 +58,9 @@ func correrPuente(ctx context.Context, args []string) error {
 	}
 	if *pagar && *local {
 		return malUso("con --local contesta tu ordenador: no hay cola que adelantar")
+	}
+	if *local && *responsable+*otraPuerta != "" {
+		return malUso("con --local contesta tu ordenador: --responsable y --puerta no valen")
 	}
 	dir, err := carpetaDatos(*datos)
 	if err != nil {
@@ -99,7 +106,7 @@ func correrPuente(ctx context.Context, args []string) error {
 			pagador.Avisar = func(s string) { log.Print(s) }
 			defer pagador.Esperar(20 * time.Second) // que no se quede sin entregar el último vale
 		}
-		if quien, aLaVez, err = contestadorRed(ctx, dir, *red, pagador); err != nil {
+		if quien, aLaVez, err = contestadorRed(ctx, dir, *red, *responsable, porComas(*otraPuerta), pagador); err != nil {
 			return err
 		}
 	}
@@ -115,7 +122,10 @@ func correrPuente(ctx context.Context, args []string) error {
 	if *local {
 		fmt.Println("Contesta la IA de este ordenador: lo que preguntes no sale de él.")
 	} else {
-		fmt.Println("Tus preguntas salen de este ordenador y las lee el equipo que contesta. No envíes datos personales de tus clientes. Es gratis y sin garantía.")
+		fmt.Printf("Tus preguntas salen de este ordenador y las lee quien contesta: %s. No envíes datos personales de tus clientes. Es gratis y sin garantía.\n", quien.(*enRed).lee)
+		if *responsable == "" {
+			fmt.Println("Si eliges a otro con «red responsables elegir» o en el programa, este puente también cambia.")
+		}
 	}
 	if pagador != nil {
 		contarPago(ctx, pagador)
@@ -237,8 +247,32 @@ type enRed struct {
 	red   perfil.Red
 	dir   string
 	vig   *vigencias.Seguidor
-	ec    string           // responsable aceptado: el primero de red.json
+	ec    string           // el que se pidió con --responsable; vacío = el que tenga elegido la persona al hacer cada pregunta
+	lee   string           // quién es, para decirlo
 	pagar *cliente.Pagador // nil = sin pagar
+
+	mu    sync.Mutex
+	ahora string // a quién se pregunta desde la última vez que se dijo
+}
+
+// dice avisa si la persona ha elegido a otro mientras el puente está abierto: desde ese momento contesta él.
+func (e *enRed) dice() {
+	h := e.c.Guia().HaElegido()
+	switch {
+	case e.ec != "":
+		return
+	case h == nil && len(e.red.Contestadores) == 0:
+		return
+	case h == nil:
+		c := e.red.Contestadores[0]
+		h = &contestadores.Elegido{ID: c.Responsable, Nombre: c.Responsable, Contacto: c.Contacto, Pais: c.Pais}
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.ahora != h.ID {
+		e.ahora = h.ID
+		log.Printf("has elegido a otro: desde ahora leen tus preguntas y las contestan %s (%s, %s)", h.Nombre, h.Contacto, h.Pais)
+	}
 }
 
 func (e *enRed) Ruta() string { return "red" }
@@ -281,6 +315,7 @@ func (e *enRed) acordado(manifiesto string) bool {
 
 func (e *enRed) Responder(ctx context.Context, p puente.Peticion, cada func(string)) (puente.Resultado, error) {
 	porque := ""
+	e.dice()
 	r, err := e.c.Preguntar(ctx, p.Mensajes, cliente.Opciones{MaxFichas: p.MaxFichas, TMil: p.TMil, Responsable: e.ec, Pagar: e.pagar, Avisar: func(s cliente.Estado) {
 		if s.Paso == "sin_pagar" {
 			porque = s.Detalle
@@ -312,16 +347,39 @@ func (e *enRed) Responder(ctx context.Context, p puente.Peticion, cada func(stri
 // preguntasALaVez: pocas, para no acaparar los equipos que contestan a todo el mundo.
 const preguntasALaVez = 2
 
-// contestadorRed devuelve también cuántas preguntas se hacen a la vez.
-func contestadorRed(ctx context.Context, dir string, red perfil.Red, pagar *cliente.Pagador) (puente.Contestador, int, error) {
-	c, err := cliente.Nuevo(red)
+// contestadorRed devuelve también cuántas preguntas se hacen a la vez. quien es a quién se pregunta; vacío, el que haya elegido la persona o,
+// si no ha elegido, el que viene en red.json.
+func contestadorRed(ctx context.Context, dir string, red perfil.Red, quien string, puertas []string, pagar *cliente.Pagador) (puente.Contestador, int, error) {
+	g := guiaDe(red, dir, slog.Default())
+	g.Apuntar(puertas)
+	amplia := conMasPuertas(ctx, red, g)
+	c, err := cliente.Con(red, g)
 	if err != nil {
 		return nil, 0, err
 	}
-	if len(red.Contestadores) == 0 {
-		return nil, 0, errors.New("esta red todavía no tiene equipos que contesten a personas; prueba «red puente --local»")
+	l := g.Responsables()
+	var r contestadores.Responsable
+	hay := false
+	switch {
+	case quien != "":
+		r, err = cualEs(l, quien, false)
+		if hay = err == nil; !hay {
+			return nil, 0, err
+		}
+		quien = r.ID
+	case g.HaElegido() != nil:
+		r, hay = g.Elegido()
+	case len(red.Contestadores) > 0:
+		r, hay = g.Buscar(red.Contestadores[0].Responsable)
 	}
-	e := &enRed{c: c, red: red, dir: dir, vig: seguirModelos(ctx, red, dir, slog.Default()), pagar: pagar, ec: red.Contestadores[0].Responsable}
+	if !hay {
+		contarResponsables(l, false)
+		return nil, 0, errors.New("di quién quieres que conteste, con --responsable CÓDIGO o con «red responsables elegir»; o prueba «red puente --local»")
+	}
+	if pagar != nil {
+		pagar.ConPuertas(g.Puertas)
+	}
+	e := &enRed{c: c, red: amplia, dir: dir, vig: seguirModelos(ctx, amplia, dir, slog.Default()), pagar: pagar, ec: quien, ahora: r.ID, lee: fmt.Sprintf("%s (%s, %s)", r.Nombre, r.Contacto, r.Pais)}
 	_, err = e.Modelo(ctx)
 	return e, preguntasALaVez, err
 }

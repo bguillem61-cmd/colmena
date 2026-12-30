@@ -1,0 +1,11 @@
+{
+ "v": 1,
+ "nombre": "primera campaña",
+ "tipo": "intentos",
+ "banco": "92cc768f44c41fb4d7d5c918372ed29475cc16fae767e84a9328ab801e7ab5d5",
+ "n": 12000,
+ "intentos": 4,
+ "max_fichas": 1024,
+ "manifiesto": "d255e88c6405c023043dcf276177f3db09a51e9aab85f1fdbecd8b9f608d1d6c",
+ "desde": 0
+}

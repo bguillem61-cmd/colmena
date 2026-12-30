@@ -1,7 +1,8 @@
 # Lo que la web lee de las puertas
 
-La página se sirve desde cualquier puerta (o desde un alojamiento estático) y pregunta a **todas** las puertas de
-`red.puertas` desde el navegador. Todo lo público necesita CORS abierto: `Access-Control-Allow-Origin: *` y respuesta a
+La página se sirve desde cualquier puerta (o desde un alojamiento estático) y pregunta desde el navegador a **todas** las puertas de
+`red.puertas`. Si la enseña una puerta que no está ahí, pregunta primero a ella, y a las demás solo mientras ella diga que contestan (`puertas`):
+las de `red.json` son de quien empezó la red y pueden no existir ya. Todo lo público necesita CORS abierto: `Access-Control-Allow-Origin: *` y respuesta a
 `OPTIONS` con `Access-Control-Allow-Headers: content-type` y `Access-Control-Allow-Methods: GET, POST, OPTIONS`. Las
 respuestas llevan `Access-Control-Expose-Headers: Retry-After`: sin eso el navegador no deja leer cuánto hay que esperar.
 
@@ -20,6 +21,7 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
   "ordenadores": {"nuestros": 2, "otros": 3},
   "hoy": {"tareas": 120, "repasos": 30, "fichas": 402110, "preguntas": 14},
   "contestadores": [{"nodo": "0x…", "en_linea": true, "espera_s": null}],
+  "puertas": ["https://…"],
   "puestos": [{"silla": 0, "dir": "0x…", "en_linea": true, "visto_ms": 1767023990000, "empresa": true,
                "desde_ms": 1767000000000, "caduca_ms": 1798536000000, "merito": false, "callado_desde_ms": 1767000000000}],
   "epocas": [{"epoca": 12, "estado": "pagada", "u": "…", "cuentas": 3, "tareas": 120, "comprobado": 37, "ms": 1767023000000}],
@@ -36,6 +38,8 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
   son de trabajos que un árbitro u otro ordenador ha repetido. Falta si no se sabe o si no hubo trabajo. En los que siguen abiertos aún puede subir.
 - `puerta.responsable`: si la dirección que sirve la página no está en `red.puertas`, la web lo dice antes de la primera
   pregunta, entre comillas. Vacío: «no dice quién lo lleva». Solo cuenta la dirección: `dir` es pública y un intermediario la copia.
+- `puertas`: las demás puertas que le han contestado a esta en los últimos minutos, 50 como mucho. Si falta (un programa anterior), se pregunta a
+  todas las de `red.puertas`.
 - `puerta.dir`: dos direcciones de `red.puertas` con la misma son un solo servidor, y en la página Estado cuentan una vez.
 - `puestos`: los nueve, con quien los ocupa **ahora**: cambian de manos. `silla` va de 0 a 8 (en la página, del 1 al 9), `dir` es la
   cuenta que lo ocupa y `empresa` dice si es de la empresa: de `cuentas_empresa` o de los nueve primeros de `red.puestos`.
@@ -60,11 +64,13 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
 |---|---|
 | `GET /v1/red` | `red.json`, hora, turno y `modelo`: el sha256 del manifiesto con el que se contesta ahora, que puede no ser ya el de `red.json`. Si la página ya lleva la red dentro, solo se compara: con otro Liquidador, u otra `clave_x` para un equipo conocido, la web no deja preguntar |
 | `GET /v1/ficheros/{red.manifiesto}` | origen del modelo; la web comprueba el sha256 |
-| `POST /v1/preguntas`, `GET /v1/preguntas/{id}/flujo?desde=n` | chat |
+| `POST /v1/preguntas`, `GET /v1/preguntas/{id}/flujo?nodo=…&desde=n` | chat |
+| `GET /v1/contestadores` | quién contesta a personas, también quien no está en `red.json`, con su anuncio firmado, si está en línea y desde cuándo lo conoce la puerta; y `puertas`, otras entradas. La web comprueba cada firma (`src/red/contestadores.ts`) y no se fía de lo demás. Una puerta antigua contesta 404: valen los de `red.json` y `/v1/estado` |
+| `GET /v1/mesas` | dónde hay mesas de carreras abiertas. Lo usa el programa para enseñar, no la página |
 | `GET /v1/sillas` | `sillas[].url`: dónde contesta hoy cada puesto, para pedirle los resúmenes. Si una puerta no lo dice, quedan las direcciones de `red.puestos` |
 | `{puesto.url}/v1/epocas/{e}/resumen` | cuentas con monedas (líneas `p`) para la lista de la página Moneda |
 | `/config.json` | solo si la página no la sirve una puerta ni lleva la red dentro: `{"puertas":["https://…"]}` |
-| `/descargas.json` | instaladores publicados. Debe salir del disco y no del programa: contiene los sha256 de los propios programas |
+| `/descargas.json` | instaladores publicados. Debe salir del disco y no del programa: contiene los sha256 de los propios programas. Si el dueño de la puerta no lo pone, ella da la última versión que han aprobado los puestos |
 | `/hechos.json` | quién controla cada parte, qué pasaría sin la empresa (`sin_empresa`), simulacros e incidencias escritas a mano, con fecha. También lo lee «Cómo funciona»: de ahí sale lo que falta por hacer. `datos.claves_version`: cuántas claves firman las versiones nuevas; lo pone la construcción a partir de `herramientas/versiones.json` |
 
 De los errores de una puerta (`{"error","detalle"}` o el evento `error`) la web solo mira el código y el tiempo de espera. Un

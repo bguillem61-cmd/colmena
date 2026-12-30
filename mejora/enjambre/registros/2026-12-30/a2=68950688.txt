@@ -1,0 +1,83 @@
+AYUDA EN red4-1, …
+[   548 s] paso 0: 38 ejercicios, 31 útiles, aciertos 0.55; escribir 72.9 s (2081 fichas/s), aprender 89.0 s (1573 fichas/s), bajar 0.0 s, subir 30.6 MB (0 s hasta ahora); 14 ejercicios/min
+[   634 s] paso 1: 25 ejercicios, 15 útiles, aciertos 0.66; escribir 52.6 s (1773 fichas/s), aprender 31.0 s (1756 fichas/s), bajar 1.3 s, subir 30.6 MB (1 s hasta ahora); 15 ejercicios/min
+[   753 s] paso 3: 30 ejercicios, 16 útiles, aciertos 0.69; escribir 69.2 s (1884 fichas/s), aprender 47.6 s (1590 fichas/s), bajar 2.5 s, subir 30.6 MB (2 s hasta ahora); 15 ejercicios/min
+[   754 s] aporte perdido (401: {"error": "firma no válida (¿la hora del ordenador está bien?)"})
+[   861 s] paso 5: 25 ejercicios, 20 útiles, aciertos 0.66; escribir 53.4 s (1853 fichas/s), aprender 51.4 s (1638 fichas/s), bajar 2.5 s, subir 30.6 MB (3 s hasta ahora); 15 ejercicios/min
+[  1007 s] paso 6: 25 ejercicios, 16 útiles, aciertos 0.75; escribir 53.1 s (1880 fichas/s), aprender 38.7 s (1570 fichas/s), bajar 54.3 s, subir 30.6 MB (43 s hasta ahora); 14 ejercicios/min
+[  1008 s] aporte perdido (401: {"error": "firma no válida (¿la hora del ordenador está bien?)"})
+[  1100 s] paso 9: 25 ejercicios, 19 útiles, aciertos 0.58; escribir 52.4 s (1772 fichas/s), aprender 36.3 s (1829 fichas/s), bajar 3.6 s, subir 30.6 MB (44 s hasta ahora); 14 ejercicios/min
+[  1208 s] paso 10: 26 ejercicios, 15 útiles, aciertos 0.77; escribir 62.1 s (1666 fichas/s), aprender 44.3 s (1480 fichas/s), bajar 1.2 s, subir 30.6 MB (45 s hasta ahora); 14 ejercicios/min
+[  1296 s] paso 12: 25 ejercicios, 14 útiles, aciertos 0.67; escribir 52.5 s (1695 fichas/s), aprender 33.1 s (1685 fichas/s), bajar 2.7 s, subir 30.6 MB (46 s hasta ahora); 14 ejercicios/min
+[  1391 s] paso 14: 27 ejercicios, 19 útiles, aciertos 0.73; escribir 52.6 s (1533 fichas/s), aprender 40.1 s (1722 fichas/s), bajar 2.4 s, subir 30.6 MB (47 s hasta ahora); 15 ejercicios/min
+[  1497 s] paso 15: 27 ejercicios, 12 útiles, aciertos 0.75; escribir 66.0 s (1746 fichas/s), aprender 37.8 s (1434 fichas/s), bajar 1.2 s, subir 30.6 MB (49 s hasta ahora); 15 ejercicios/min
+[  1618 s] paso 17: 25 ejercicios, 17 útiles, aciertos 0.68; escribir 55.5 s (2368 fichas/s), aprender 62.2 s (1503 fichas/s), bajar 2.9 s, subir 30.6 MB (50 s hasta ahora); 14 ejercicios/min
+[  1748 s] paso 19: 25 ejercicios, 15 útiles, aciertos 0.70; escribir 55.1 s (2406 fichas/s), aprender 72.1 s (1396 fichas/s), bajar 2.7 s, subir 30.6 MB (51 s hasta ahora); 14 ejercicios/min
+[  1825 s] paso 21: 25 ejercicios, 9 útiles, aciertos 0.80; escribir 52.8 s (1772 fichas/s), aprender 21.8 s (1694 fichas/s), bajar 2.4 s, subir 30.6 MB (52 s hasta ahora); 15 ejercicios/min
+[  1948 s] paso 22: 30 ejercicios, 14 útiles, aciertos 0.79; escribir 66.6 s (2019 fichas/s), aprender 54.7 s (1408 fichas/s), bajar 1.2 s, subir 30.6 MB (54 s hasta ahora); 15 ejercicios/min
+[  1949 s] aporte perdido (401: {"error": "firma no válida (¿la hora del ordenador está bien?)"})
+[  2078 s] paso 24: 29 ejercicios, 16 útiles, aciertos 0.78; escribir 64.8 s (1921 fichas/s), aprender 62.5 s (1447 fichas/s), bajar 2.4 s, subir 30.6 MB (55 s hasta ahora); 15 ejercicios/min
+[  2160 s] paso 27: 25 ejercicios, 13 útiles, aciertos 0.83; escribir 52.4 s (1735 fichas/s), aprender 26.3 s (1778 fichas/s), bajar 3.6 s, subir 30.6 MB (56 s hasta ahora); 15 ejercicios/min
+[  2209 s] fin: {"aportes": 16, "ejercicios": 432, "escritas": 1762593, "repasos": 0, "perdidos": 3, "subidos": 406930186, "bajados": 1039698171, "fuera": "", "segundos_subiendo": 57.0, "segundos_bajando": 109.7}
+AYUDA EN red4-2, …
+[   295 s] paso 0: 38 ejercicios, 32 útiles, aciertos 0.54; escribir 79.4 s (2013 fichas/s), aprender 102.5 s (1495 fichas/s), bajar 0.0 s, subir 30.6 MB (0 s hasta ahora); 13 ejercicios/min
+[   396 s] paso 1: 25 ejercicios, 19 útiles, aciertos 0.43; escribir 53.3 s (1963 fichas/s), aprender 46.0 s (1595 fichas/s), bajar 1.4 s, subir 30.6 MB (1 s hasta ahora); 13 ejercicios/min
+[   397 s] aporte perdido (401: {"error": "firma no válida (¿la hora del ordenador está bien?)"})
+[   495 s] paso 3: 25 ejercicios, 14 útiles, aciertos 0.70; escribir 53.9 s (2064 fichas/s), aprender 38.8 s (1629 fichas/s), bajar 5.3 s, subir 30.6 MB (3 s hasta ahora); 14 ejercicios/min
+[   593 s] paso 4: 25 ejercicios, 17 útiles, aciertos 0.68; escribir 52.9 s (1816 fichas/s), aprender 43.4 s (1696 fichas/s), bajar 1.7 s, subir 30.6 MB (4 s hasta ahora); 14 ejercicios/min
+[   679 s] paso 6: 25 ejercicios, 15 útiles, aciertos 0.83; escribir 52.0 s (1558 fichas/s), aprender 29.3 s (1779 fichas/s), bajar 3.8 s, subir 30.6 MB (5 s hasta ahora); 15 ejercicios/min
+[   787 s] paso 8: 30 ejercicios, 18 útiles, aciertos 0.67; escribir 54.0 s (2175 fichas/s), aprender 52.1 s (1666 fichas/s), bajar 2.4 s, subir 30.6 MB (6 s hasta ahora); 15 ejercicios/min
+[   870 s] paso 9: 26 ejercicios, 12 útiles, aciertos 0.67; escribir 54.7 s (1851 fichas/s), aprender 26.4 s (1608 fichas/s), bajar 1.5 s, subir 30.6 MB (7 s hasta ahora); 15 ejercicios/min
+[  1019 s] paso 11: 33 ejercicios, 19 útiles, aciertos 0.80; escribir 70.5 s (2131 fichas/s), aprender 75.7 s (1438 fichas/s), bajar 2.4 s, subir 30.6 MB (8 s hasta ahora); 15 ejercicios/min
+[  1111 s] paso 13: 25 ejercicios, 10 útiles, aciertos 0.82; escribir 53.4 s (1928 fichas/s), aprender 36.1 s (1439 fichas/s), bajar 2.4 s, subir 30.6 MB (10 s hasta ahora); 16 ejercicios/min
+[  1201 s] paso 15: 26 ejercicios, 11 útiles, aciertos 0.74; escribir 53.5 s (2100 fichas/s), aprender 33.3 s (1617 fichas/s), bajar 2.5 s, subir 30.6 MB (11 s hasta ahora); 16 ejercicios/min
+[  1308 s] paso 16: 29 ejercicios, 15 útiles, aciertos 0.78; escribir 61.6 s (2016 fichas/s), aprender 44.4 s (1633 fichas/s), bajar 1.2 s, subir 30.6 MB (12 s hasta ahora); 16 ejercicios/min
+[  1377 s] paso 18: 25 ejercicios, 6 útiles, aciertos 0.94; escribir 52.5 s (1740 fichas/s), aprender 13.0 s (1659 fichas/s), bajar 2.4 s, subir 30.6 MB (13 s hasta ahora); 17 ejercicios/min
+[  1553 s] paso 19: 44 ejercicios, 24 útiles, aciertos 0.76; escribir 90.6 s (2180 fichas/s), aprender 84.6 s (1509 fichas/s), bajar 1.3 s, subir 30.6 MB (14 s hasta ahora); 16 ejercicios/min
+[  1653 s] paso 22: 25 ejercicios, 9 útiles, aciertos 0.82; escribir 54.7 s (2196 fichas/s), aprender 40.9 s (1412 fichas/s), bajar 3.9 s, subir 30.6 MB (16 s hasta ahora); 16 ejercicios/min
+[  1752 s] paso 24: 25 ejercicios, 10 útiles, aciertos 0.78; escribir 54.1 s (2219 fichas/s), aprender 41.9 s (1457 fichas/s), bajar 2.6 s, subir 30.6 MB (17 s hasta ahora); 16 ejercicios/min
+[  1836 s] paso 25: 25 ejercicios, 10 útiles, aciertos 0.76; escribir 52.7 s (1838 fichas/s), aprender 30.0 s (1628 fichas/s), bajar 1.2 s, subir 30.6 MB (18 s hasta ahora); 16 ejercicios/min
+[  1921 s] paso 27: 26 ejercicios, 9 útiles, aciertos 0.81; escribir 60.6 s (1723 fichas/s), aprender 21.4 s (1585 fichas/s), bajar 2.5 s, subir 30.6 MB (19 s hasta ahora); 17 ejercicios/min
+[  1934 s] fin: {"aportes": 17, "ejercicios": 477, "escritas": 1991362, "repasos": 0, "perdidos": 1, "subidos": 501381654, "bajados": 1009104800, "fuera": "", "segundos_subiendo": 20.4, "segundos_bajando": 44.0}
+AYUDA EN red4-3, …
+[   257 s] paso 0: 38 ejercicios, 34 útiles, aciertos 0.52; escribir 80.3 s (2081 fichas/s), aprender 106.2 s (1568 fichas/s), bajar 4.7 s, subir 30.6 MB (0 s hasta ahora); 12 ejercicios/min
+[   351 s] paso 2: 25 ejercicios, 12 útiles, aciertos 0.67; escribir 51.7 s (1916 fichas/s), aprender 39.4 s (1488 fichas/s), bajar 2.4 s, subir 30.6 MB (1 s hasta ahora); 13 ejercicios/min
+[   484 s] paso 3: 26 ejercicios, 13 útiles, aciertos 0.67; escribir 53.7 s (1893 fichas/s), aprender 39.2 s (1456 fichas/s), bajar 40.1 s, subir 30.6 MB (2 s hasta ahora); 13 ejercicios/min
+[   485 s] aporte perdido (401: {"error": "firma no válida (¿la hora del ordenador está bien?)"})
+[   574 s] paso 5: 25 ejercicios, 15 útiles, aciertos 0.66; escribir 52.4 s (1741 fichas/s), aprender 27.0 s (1827 fichas/s), bajar 9.8 s, subir 30.6 MB (4 s hasta ahora); 13 ejercicios/min
+[   715 s] paso 6: 27 ejercicios, 14 útiles, aciertos 0.76; escribir 65.1 s (1947 fichas/s), aprender 58.6 s (1363 fichas/s), bajar 17.5 s, subir 30.6 MB (5 s hasta ahora); 13 ejercicios/min
+[   805 s] paso 9: 25 ejercicios, 13 útiles, aciertos 0.75; escribir 51.7 s (1553 fichas/s), aprender 31.5 s (1569 fichas/s), bajar 6.4 s, subir 30.6 MB (6 s hasta ahora); 13 ejercicios/min
+[   897 s] paso 10: 26 ejercicios, 12 útiles, aciertos 0.74; escribir 52.0 s (1523 fichas/s), aprender 38.8 s (1468 fichas/s), bajar 1.2 s, subir 30.6 MB (7 s hasta ahora); 14 ejercicios/min
+[   970 s] paso 12: 26 ejercicios, 7 útiles, aciertos 0.72; escribir 56.9 s (1670 fichas/s), aprender 12.8 s (1621 fichas/s), bajar 2.4 s, subir 30.6 MB (8 s hasta ahora); 14 ejercicios/min
+[  1116 s] paso 13: 38 ejercicios, 22 útiles, aciertos 0.74; escribir 71.8 s (2166 fichas/s), aprender 52.5 s (1673 fichas/s), bajar 1.2 s, subir 30.6 MB (10 s hasta ahora); 16 ejercicios/min
+[  1232 s] paso 15: 29 ejercicios, 14 útiles, aciertos 0.82; escribir 67.7 s (1859 fichas/s), aprender 45.7 s (1520 fichas/s), bajar 2.6 s, subir 30.6 MB (11 s hasta ahora); 15 ejercicios/min
+[  1335 s] paso 17: 25 ejercicios, 16 útiles, aciertos 0.68; escribir 52.4 s (1979 fichas/s), aprender 40.9 s (1621 fichas/s), bajar 9.0 s, subir 30.6 MB (12 s hasta ahora); 16 ejercicios/min
+[  1419 s] paso 19: 25 ejercicios, 10 útiles, aciertos 0.84; escribir 52.3 s (1806 fichas/s), aprender 25.9 s (1610 fichas/s), bajar 6.1 s, subir 30.6 MB (13 s hasta ahora); 16 ejercicios/min
+[  1506 s] paso 20: 26 ejercicios, 9 útiles, aciertos 0.85; escribir 59.6 s (1624 fichas/s), aprender 24.1 s (1604 fichas/s), bajar 2.8 s, subir 30.6 MB (14 s hasta ahora); 17 ejercicios/min
+[  1596 s] paso 22: 27 ejercicios, 11 útiles, aciertos 0.83; escribir 53.0 s (2073 fichas/s), aprender 33.6 s (1592 fichas/s), bajar 3.2 s, subir 30.6 MB (16 s hasta ahora); 17 ejercicios/min
+[  1667 s] paso 23: 27 ejercicios, 6 útiles, aciertos 0.82; escribir 52.3 s (1762 fichas/s), aprender 17.1 s (1641 fichas/s), bajar 1.3 s, subir 30.6 MB (17 s hasta ahora); 18 ejercicios/min
+[  1790 s] paso 25: 43 ejercicios, 17 útiles, aciertos 0.85; escribir 78.8 s (2073 fichas/s), aprender 41.3 s (1641 fichas/s), bajar 2.5 s, subir 30.6 MB (18 s hasta ahora); 18 ejercicios/min
+[  1980 s] fin: {"aportes": 16, "ejercicios": 458, "escritas": 1782086, "repasos": 1, "perdidos": 1, "subidos": 469245596, "bajados": 886731316, "fuera": "", "segundos_subiendo": 19.1, "segundos_bajando": 113.3}
+AYUDA EN red2-1, …
+[   237 s] paso 0: 38 ejercicios, 35 útiles, aciertos 0.48; escribir 83.0 s (1931 fichas/s), aprender 122.7 s (1415 fichas/s), bajar 3.1 s, subir 30.6 MB (0 s hasta ahora); 11 ejercicios/min
+[   346 s] paso 2: 24 ejercicios, 16 útiles, aciertos 0.61; escribir 53.0 s (2188 fichas/s), aprender 53.0 s (1536 fichas/s), bajar 2.7 s, subir 30.6 MB (1 s hasta ahora); 12 ejercicios/min
+[   513 s] paso 3: 25 ejercicios, 14 útiles, aciertos 0.69; escribir 53.4 s (2075 fichas/s), aprender 46.7 s (1502 fichas/s), bajar 67.3 s, subir 30.6 MB (2 s hasta ahora); 11 ejercicios/min
+[   643 s] paso 5: 21 ejercicios, 18 útiles, aciertos 0.60; escribir 52.1 s (2086 fichas/s), aprender 74.2 s (1441 fichas/s), bajar 3.2 s, subir 30.6 MB (15 s hasta ahora); 11 ejercicios/min
+[   756 s] paso 7: 24 ejercicios, 13 útiles, aciertos 0.70; escribir 53.4 s (2215 fichas/s), aprender 53.2 s (1400 fichas/s), bajar 5.8 s, subir 30.6 MB (24 s hasta ahora); 11 ejercicios/min
+[   872 s] paso 9: 25 ejercicios, 19 útiles, aciertos 0.68; escribir 55.0 s (1831 fichas/s), aprender 58.1 s (1616 fichas/s), bajar 2.4 s, subir 30.6 MB (25 s hasta ahora); 11 ejercicios/min
+[   975 s] paso 11: 25 ejercicios, 17 útiles, aciertos 0.78; escribir 53.0 s (1863 fichas/s), aprender 46.2 s (1658 fichas/s), bajar 3.6 s, subir 30.6 MB (26 s hasta ahora); 12 ejercicios/min
+[  1080 s] paso 13: 25 ejercicios, 20 útiles, aciertos 0.76; escribir 52.5 s (1790 fichas/s), aprender 49.8 s (1646 fichas/s), bajar 2.4 s, subir 30.6 MB (27 s hasta ahora); 12 ejercicios/min
+[  1222 s] paso 14: 25 ejercicios, 13 útiles, aciertos 0.72; escribir 53.1 s (1761 fichas/s), aprender 22.6 s (1799 fichas/s), bajar 1.2 s, subir 30.6 MB (29 s hasta ahora); 13 ejercicios/min
+[  1404 s] paso 17: 34 ejercicios, 14 útiles, aciertos 0.78; escribir 68.1 s (1968 fichas/s), aprender 35.3 s (1683 fichas/s), bajar 3.6 s, subir 30.6 MB (30 s hasta ahora); 13 ejercicios/min
+[  1508 s] paso 19: 32 ejercicios, 13 útiles, aciertos 0.77; escribir 65.6 s (1888 fichas/s), aprender 34.8 s (1677 fichas/s), bajar 2.7 s, subir 30.6 MB (32 s hasta ahora); 15 ejercicios/min
+[  1620 s] paso 21: 33 ejercicios, 18 útiles, aciertos 0.70; escribir 67.3 s (2087 fichas/s), aprender 42.1 s (1735 fichas/s), bajar 2.5 s, subir 30.6 MB (33 s hasta ahora); 16 ejercicios/min
+[  1730 s] paso 22: 30 ejercicios, 13 útiles, aciertos 0.72; escribir 63.9 s (1876 fichas/s), aprender 44.9 s (1426 fichas/s), bajar 1.2 s, subir 30.6 MB (35 s hasta ahora); 16 ejercicios/min
+[  1830 s] paso 24: 28 ejercicios, 13 útiles, aciertos 0.77; escribir 62.8 s (1584 fichas/s), aprender 33.9 s (1669 fichas/s), bajar 2.6 s, subir 30.6 MB (36 s hasta ahora); 17 ejercicios/min
+[  1877 s] fin: {"aportes": 14, "ejercicios": 389, "escritas": 1618641, "repasos": 2, "perdidos": 0, "subidos": 438966540, "bajados": 886731316, "fuera": "", "segundos_subiendo": 37.8, "segundos_bajando": 105.3}
+AYUDA EN cambios, …
+[   219 s] paso 0: 38 ejercicios, 35 útiles, aciertos 0.48; escribir 79.9 s (2006 fichas/s), aprender 122.0 s (1423 fichas/s), bajar 3.0 s, subir 30.6 MB (0 s hasta ahora); 11 ejercicios/min
+[   332 s] paso 2: 25 ejercicios, 19 útiles, aciertos 0.59; escribir 52.6 s (2122 fichas/s), aprender 57.9 s (1580 fichas/s), bajar 2.4 s, subir 30.6 MB (1 s hasta ahora); 12 ejercicios/min
+[   428 s] paso 4: 25 ejercicios, 14 útiles, aciertos 0.70; escribir 52.8 s (1988 fichas/s), aprender 40.7 s (1560 fichas/s), bajar 2.5 s, subir 30.6 MB (2 s hasta ahora); 13 ejercicios/min
+[   534 s] paso 5: 25 ejercicios, 14 útiles, aciertos 0.73; escribir 52.7 s (1932 fichas/s), aprender 50.5 s (1480 fichas/s), bajar 1.7 s, subir 30.6 MB (4 s hasta ahora); 13 ejercicios/min
+[   631 s] paso 7: 25 ejercicios, 14 útiles, aciertos 0.71; escribir 53.0 s (2056 fichas/s), aprender 41.4 s (1650 fichas/s), bajar 2.9 s, subir 30.6 MB (5 s hasta ahora); 13 ejercicios/min
+[   718 s] paso 9: 25 ejercicios, 15 útiles, aciertos 0.76; escribir 51.8 s (1939 fichas/s), aprender 28.6 s (1732 fichas/s), bajar 6.2 s, subir 30.6 MB (7 s hasta ahora); 14 ejercicios/min

@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"colmena/interno/azar"
+	"colmena/interno/contestadores"
+	"colmena/interno/mesas"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sillas"
@@ -24,6 +26,7 @@ import (
 	"colmena/interno/sorteo"
 	"colmena/interno/tipos"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
@@ -57,6 +60,9 @@ type Config struct {
 	Recargas *ConfigRecargas
 	// Epocas da la lista de épocas de la página Estado. Si es nil, el campo no se envía.
 	Epocas func(ctx context.Context) (any, error)
+	// Semanas dice cuántas ha cobrado una cuenta por trabajar. Guarda los últimos sitios de la lista de equipos que contestan para quien
+	// tiene alguna. nil = no se sabe de nadie.
+	Semanas func(ctx context.Context, cuenta common.Address) (uint32, error)
 
 	Ahora func() time.Time // solo para pruebas
 }
@@ -141,6 +147,8 @@ type Puerta struct {
 	entrada  *enlace.Entrada
 	casa     *enlace.Servidores // los servidores de red.json; nil en la red de pruebas de una sola máquina
 	correo   *correo
+	quienes  *contestadores.Lista // quién contesta a personas: los de red.json y todo el que se anuncie
+	mesas    *mesas.Lista         // dónde hay mesas de carreras abiertas
 	sillas   [tipos.NumPuestos]silla
 	objetos  *memoria[*enlace.Acuses]
 	probados *memoria[time.Time]
@@ -153,8 +161,11 @@ type Puerta struct {
 	hoy      hoy
 	sucesos  sucesos
 	estado   estadoGuardado
+	contesta guardadoUnPoco // GET /v1/contestadores
+	verMesas guardadoUnPoco // GET /v1/mesas
 
 	flujos, sinProbar, sondeos atomic.Int64
+	bajadas                    atomic.Int64 // de ficheros grandes: ofrecer.go
 
 	cerrarUna sync.Once
 	cerrada   chan struct{}
@@ -195,7 +206,7 @@ func Nuevo(c Config) (*Puerta, error) {
 		p.http = enlace.NuevoHTTP(c.Red.Perfil.Nombre == "local")
 	}
 	var err error
-	if p.fich, err = abrirFicheros(c.Red.Manifiesto, c.Red.Campana, c.Ficheros); err != nil {
+	if p.fich, err = abrirFicheros(c.Red.Manifiesto, c.Red.Campana, c.Red.Perfil.Ensenar.Vocabulario, c.Ficheros); err != nil {
 		return nil, err
 	}
 	p.pagina = &pagina{incluida: c.Web, disco: c.WebDisco, max: 64 << 20}
@@ -205,6 +216,9 @@ func Nuevo(c Config) (*Puerta, error) {
 		p.casa = enlace.NuevosServidores(func() []string { return c.Red.Puertas })
 	}
 	p.correo = nuevoCorreo(p)
+	p.quienes = contestadores.NuevaLista(contestadores.Config{Red: c.Red, HTTP: p.http, Puertas: p.sil.Puertas, EnLinea: p.correo.estaEnLinea, Semanas: c.Semanas,
+		Registro: p.reg, Ahora: p.ahora})
+	p.mesas = &mesas.Lista{Red: c.Red, HTTP: p.http, Puertas: p.sil.Puertas, Ahora: p.ahora}
 	p.objetos = nuevaMemoria[*enlace.Acuses](5000, 10*time.Minute)
 	p.probados = nuevaMemoria[time.Time](50000, 7*24*time.Hour)
 	p.vistos = nuevaMemoria[struct{}](200000, 4*time.Minute)
@@ -255,6 +269,10 @@ func (p *Puerta) Rutas() http.Handler {
 	m.HandleFunc("POST /v1/preguntas/{id}/trozos", p.postTrozos)
 	m.HandleFunc("GET /v1/cuentas/{dir}", p.getCuentas)
 	m.HandleFunc("POST /v1/recargas", p.postRecargas)
+	m.HandleFunc("GET /v1/contestadores", p.getContestadores)
+	m.HandleFunc("POST /v1/contestadores", p.postContestadores)
+	m.HandleFunc("GET /v1/mesas", p.getMesas)
+	m.HandleFunc("POST /v1/mesas", p.postMesas)
 	m.HandleFunc("GET /v1/sillas", p.getSillas)
 	m.HandleFunc("POST /v1/sillas", p.postSillas)
 	m.HandleFunc("GET /v1/estado", p.getEstado)
@@ -276,6 +294,8 @@ func (p *Puerta) Correr(ctx context.Context) error {
 	vuelta := 0
 	go p.vigilarPuestos(ctx)
 	go p.traerFicheros(ctx)
+	go p.quienes.Correr(ctx)
+	go p.mesas.Correr(ctx)
 	for {
 		select {
 		case <-ctx.Done():

@@ -33,6 +33,7 @@ import (
 
 	"colmena/interno/app"
 	"colmena/interno/descarga"
+	"colmena/interno/versiones"
 )
 
 func main() {
@@ -489,6 +490,11 @@ func licencias(args []string) error {
 	} else {
 		return err
 	}
+	b, err := os.ReadFile("interno/contestadores/UNICODE-LICENSE.txt")
+	if err != nil {
+		return err
+	}
+	bloque("Unicode, tabla de letras que se confunden (reducida)", string(b))
 	re := regexp.MustCompile(`(?i)^(licen[cs]e|copying|unlicense|notice)`)
 	for _, k := range l {
 		m := mods[k]
@@ -541,7 +547,7 @@ SOFTWARE.
 // --- Publicar ---
 
 // paqueteFinal: red-<versión>-<sistema>-<arquitectura>.<extensión>
-var reFinal = regexp.MustCompile(`^red-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)-(windows|mac|linux)-(x64|arm64)\.(exe|zip|deb|tar\.gz)$`)
+var reFinal = regexp.MustCompile(`^red-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)-(?:(windows|mac|linux)-(x64|arm64)\.(exe|zip|deb|tar\.gz)|codigo\.tar\.gz)$`)
 
 type archivo struct { // web/API_LOCAL.md, apartado 11
 	Sistema      string `json:"sistema"`
@@ -554,14 +560,30 @@ type archivo struct { // web/API_LOCAL.md, apartado 11
 	Firmado      bool   `json:"firmado"`
 }
 
-// publicar escribe SHA256SUMS, descargas.json (para la web) y version.json (para firmar el aviso de
-// versión nueva; ver herramientas/firmar).
+// avisos de lo que le falta a una versión: publicarla así se puede, pero deja a alguien fuera.
+func avisos(v versiones.Ficha) (l []string) {
+	if _, hay := v.Para(versiones.Codigo, versiones.Codigo); !hay {
+		l = append(l, fmt.Sprintf("falta red-%s-codigo.tar.gz, que hace herramientas/construir.sh. Sin el código, los puestos no la aprueban", v.Version))
+	}
+	if faltan := v.Faltan(nil); len(faltan) > 0 {
+		t := fmt.Sprintf("no hay paquete para %s. Quien lo tenga no podrá actualizarse", strings.Join(faltan, "; "))
+		if v.Minima != "" {
+			t += ", y con -minima dejaría de trabajar: si la versión anterior sí lo traía, los puestos no la firman"
+		}
+		l = append(l, t+". Qué hace falta para cada sistema: docs/publicar-una-version.md")
+	}
+	return l
+}
+
+// publicar escribe SHA256SUMS, descargas.json (para la web) y version.json, la ficha de la versión: es lo que firman las claves
+// (herramientas/firmar) y lo que aprueban los nueve puestos (red silla accion redactar version).
 func publicar(args []string) error {
 	fs := flag.NewFlagSet("publicar", flag.ContinueOnError)
 	base := fs.String("url", "", "dirección de la carpeta donde estarán los ficheros")
 	codigo := fs.String("codigo", "", "dirección del código de esta versión")
 	notas := fs.String("notas", "", "qué cambia, en una frase")
-	dias := fs.Int("dias", 90, "días que vale el aviso de versión")
+	minima := fs.String("minima", "", "las versiones anteriores a esta dejarán de trabajar; solo cuenta si la aprueban los nueve puestos")
+	dias := fs.Int("dias", 90, "días que vale el aviso si lo firman las claves; si la aprueban los puestos, no caduca")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -577,7 +599,7 @@ func publicar(args []string) error {
 	var sumas strings.Builder
 	ver := ""
 	hoy := time.Now().UTC() // la fecha es la de publicar, no la del código
-	v := app.VersionNueva{V: 1, Notas: *notas, Caduca: hoy.Add(time.Duration(*dias) * 24 * time.Hour).Unix()}
+	v := versiones.Ficha{V: 1, Notas: *notas, Minima: *minima, Caduca: hoy.Add(time.Duration(*dias) * 24 * time.Hour).Unix()}
 	for _, d := range ds {
 		m := reFinal.FindStringSubmatch(d.Name())
 		if m == nil {
@@ -599,6 +621,11 @@ func publicar(args []string) error {
 		}
 		sha := hex.EncodeToString(h.Sum(nil))
 		url := strings.TrimSuffix(*base, "/") + "/" + d.Name()
+		fmt.Fprintf(&sumas, "%s  %s\n", sha, d.Name())
+		if m[2] == "" { // el código no se instala: va en la ficha, y en la página es un enlace
+			v.Ficheros = append(v.Ficheros, versiones.Fichero{Sistema: versiones.Codigo, Clase: versiones.Codigo, Nombre: d.Name(), Bytes: n, Sha256: sha, Fuentes: []string{url}})
+			continue
+		}
 		tipo, clase := map[string]string{"exe": "instalador", "zip": "zip", "deb": "deb", "tar.gz": "tar"}[m[4]], ""
 		switch {
 		case m[4] == "exe":
@@ -615,8 +642,7 @@ func publicar(args []string) error {
 		as = append(as, archivo{m[2], m[3], tipo, d.Name(), url, n, sha, false})
 		so := map[string]string{"windows": "windows", "mac": "darwin", "linux": "linux"}[m[2]]
 		arq := map[string]string{"x64": "amd64", "arm64": "arm64"}[m[3]]
-		v.Ficheros = append(v.Ficheros, app.FicheroVersion{Sistema: so + "-" + arq, Clase: clase, Nombre: d.Name(), Bytes: n, Sha256: sha, Fuentes: []string{url}})
-		fmt.Fprintf(&sumas, "%s  %s\n", sha, d.Name())
+		v.Ficheros = append(v.Ficheros, versiones.Fichero{Sistema: so + "-" + arq, Clase: clase, Nombre: d.Name(), Bytes: n, Sha256: sha, Fuentes: []string{url}})
 	}
 	if len(as) == 0 {
 		return fmt.Errorf("en %s no hay ningún paquete", dir)
@@ -626,18 +652,21 @@ func publicar(args []string) error {
 	if *codigo != "" {
 		cod = *codigo
 	}
-	for n, x := range map[string]any{
-		"descargas.json": map[string]any{"v": 1, "version": ver, "fecha": hoy.Format("2006-01-02"), "codigo": cod, "archivos": as},
-		"version.json":   v,
-	} {
-		b, err := json.MarshalIndent(x, "", "  ")
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(filepath.Join(dir, n), append(b, '\n'), 0o644); err != nil {
+	if _, err := versiones.Leer(v.Escrita()); err != nil { // la misma ficha que aprueban los puestos: hay una sola forma de escribirla
+		return err
+	}
+	b, err := json.MarshalIndent(map[string]any{"v": 1, "version": ver, "fecha": hoy.Format("2006-01-02"), "codigo": cod, "archivos": as}, "", "  ")
+	if err != nil {
+		return err
+	}
+	for n, x := range map[string][]byte{"descargas.json": append(b, '\n'), "version.json": v.Escrita()} {
+		if err := os.WriteFile(filepath.Join(dir, n), x, 0o644); err != nil {
 			return err
 		}
 	}
 	fmt.Printf("%d paquetes de la versión %s\n", len(as), ver)
+	for _, x := range avisos(v) {
+		fmt.Println("OJO: " + x)
+	}
 	return os.WriteFile(filepath.Join(dir, "SHA256SUMS"), []byte(sumas.String()), 0o644)
 }

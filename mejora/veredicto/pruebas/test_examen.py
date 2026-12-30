@@ -41,6 +41,8 @@ class MotorDePrueba:
         self.pedidas += 1
         if self.pedidas > self.tope:
             raise RuntimeError("se ha ido la luz")
+        if ruta == "/props":
+            return {"build_info": "de mentira"}
         p = self.texto([f for f in c["prompt"] if f > 9])
         t = "A" if "grammar" in c else str(eval_suma(p))
         return {"content": t, "stop_type": "eos", "timings": {"predicted_n": 1, "prompt_ms": 1.0, "predicted_ms": 2.0}}

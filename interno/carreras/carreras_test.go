@@ -1,0 +1,443 @@
+package carreras
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"colmena/interno/libro/redfalsa"
+	"colmena/interno/premios"
+	"colmena/interno/premios/falsa"
+	"colmena/interno/sobre"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+func quien(n string) *ecdsa.PrivateKey { return redfalsa.Clave("carreras/" + n) }
+
+// comprobadorFalso hace de «enjambre.cadena comprobar»: lee la carpeta que le dan y dice hasta dónde llega. veces cuenta las que se le llama.
+type comprobadorFalso struct {
+	veces atomic.Int32
+	malas func(r *premios.Registros) []Mala
+	falla error
+}
+
+func (c *comprobadorFalso) comprobar(_ context.Context, carpeta string, desde, hasta int64) (r Comprobada, err error) {
+	c.veces.Add(1)
+	if c.falla != nil {
+		return r, c.falla
+	}
+	x, err := premios.Abrir(carpeta, "")
+	if err != nil {
+		return r, fmt.Errorf("%w: %w", ErrNoCuadra, err)
+	}
+	for _, y := range x.Escritos(desde, hasta) {
+		b, err := os.ReadFile(filepath.Join(carpeta, premios.DRespuestas, y.Fichero))
+		if err != nil || sobre.ID(b) != y.Sha256 {
+			return r, fmt.Errorf("%w: falta %s", ErrNoCuadra, y.Fichero)
+		}
+	}
+	r = Comprobada{Carrera: x.Conf.ID, Ultimo: x.Ultimo()}
+	if c.malas != nil {
+		r.Malas = c.malas(x)
+	}
+	return r, nil
+}
+
+func guarda(t *testing.T, c *comprobadorFalso, cambiar func(*Config)) *Guarda {
+	t.Helper()
+	cf := Config{Dir: filepath.Join(t.TempDir(), "carreras"), Local: true, Interesa: func(premios.Conf) bool { return true }, Cobra: func(common.Address) bool { return true }, Comprobar: c.comprobar, Cada: time.Nanosecond}
+	if cambiar != nil {
+		cambiar(&cf)
+	}
+	g, err := Nueva(cf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
+}
+
+func mesas(us ...string) func(context.Context) []string {
+	return func(context.Context) []string { return us }
+}
+
+// Una carrera de tres pasos: dos equipos que se repasan. El tercer paso es de la semana siguiente.
+func deTresPasos(t *testing.T, nombre string) *falsa.Carrera {
+	a, b := quien("a"), quien("b")
+	c := falsa.Nueva(t.TempDir(), nombre, quien("mesa"), "")
+	c.Paso(1000, false, []falsa.Aporte{{Quien: a, Fichas: 100, Por: b}, {Quien: b, Fichas: 60, Por: a}})
+	c.Paso(2000, false, []falsa.Aporte{{Quien: a, Fichas: 40, Por: b}})
+	c.Paso(5000, true, []falsa.Aporte{{Quien: b, Fichas: 500, Por: a}})
+	return c
+}
+
+// Lo que se baja de una mesa y lo que se baja de otro puesto da lo mismo, y no hace falta que la mesa siga viva.
+func TestSeCopianSinLaMesa(t *testing.T) {
+	ctx, c := t.Context(), deTresPasos(t, "una")
+	mesa := httptest.NewServer(c)
+	uno := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas = mesas("http://127.0.0.1:1", mesa.URL+"/") })
+	uno.Paso(ctx)
+	m := http.NewServeMux()
+	uno.Rutas(m)
+	puerta := httptest.NewServer(m)
+	defer puerta.Close()
+	mesa.Close()
+	dos := guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Puestos = mesas(mesa.URL), func() []string { return []string{"", puerta.URL} }
+	})
+	dos.Paso(ctx)
+	for i, g := range []*Guarda{uno, dos} {
+		u, ok := g.La(c.ID)
+		if !ok || len(u.Registros.Cadena) != 3 || u.Registros.Ultimo() != c.Ultimo() {
+			t.Fatalf("el puesto %d no tiene la carrera entera", i)
+		}
+		s, err := g.Semana(ctx, c.ID, c.Ultimo(), 0, 5000)
+		if err != nil {
+			t.Fatal(i, err)
+		}
+		if s.T != 200 || s.Unidades[redfalsa.Dir(quien("a"))] != 140 || s.Unidades[redfalsa.Dir(quien("b"))] != 60 || s.Visto == 0 {
+			t.Errorf("el puesto %d cuenta %+v", i, s)
+		}
+	}
+	for _, f := range []string{premios.FAjustes, premios.FApuntes, premios.FBanco, premios.FManifiesto} {
+		a, _ := os.ReadFile(filepath.Join(uno.c.Dir, c.ID, f))
+		if b, _ := os.ReadFile(filepath.Join(dos.c.Dir, c.ID, f)); len(a) == 0 || string(a) != string(b) {
+			t.Errorf("%s no es igual en los dos puestos", f)
+		}
+	}
+}
+
+// Una semana ya comprobada no se comprueba otra vez, ni al volver a arrancar. Y la cadena sigue por donde iba.
+func TestSigueDondeIba(t *testing.T) {
+	ctx, a, b := t.Context(), quien("a"), quien("b")
+	c := falsa.Nueva(t.TempDir(), "larga", quien("mesa"), "")
+	for i := range 230 { // más de los que se piden de una vez
+		c.Paso(int64(1000+i), false, []falsa.Aporte{{Quien: a, Fichas: 2, Por: b}, {Quien: b, Fichas: 2, Por: a}})
+	}
+	mesa := httptest.NewServer(c)
+	defer mesa.Close()
+	f := &comprobadorFalso{}
+	d := t.TempDir()
+	poner := func(x *Config) { x.Dir, x.Mesas = d, mesas(mesa.URL) }
+	g := guarda(t, f, poner)
+	g.Paso(ctx)
+	corte := c.Ultimo()
+	for range 3 {
+		if s, err := g.Semana(ctx, c.ID, corte, 0, 9999); err != nil || s.T != 920 {
+			t.Fatal(s, err)
+		}
+	}
+	c.Paso(3000, true, []falsa.Aporte{{Quien: a, Fichas: 50, Por: b}})
+	// Se apagó mientras escribía: la última línea está a medias.
+	x, _ := os.OpenFile(filepath.Join(d, c.ID, premios.FApuntes), os.O_APPEND|os.O_WRONLY, 0o644)
+	x.WriteString(`{"c":"a me`)
+	x.Close()
+	if _, err := Nueva(Config{Dir: d, Interesa: g.c.Interesa, Cobra: g.c.Cobra, Comprobar: f.comprobar}); err != nil {
+		t.Fatal(err)
+	}
+	g = guarda(t, f, poner)
+	g.Paso(ctx)
+	if u, ok := g.La(c.ID); !ok || u.Registros.Ultimo() != c.Ultimo() || len(u.Registros.Cadena) != 231 {
+		t.Fatal("no ha seguido", ok)
+	}
+	g.Paso(ctx)
+	if s, err := g.Semana(ctx, c.ID, corte, 0, 9999); err != nil || s.T != 920 {
+		t.Fatal(s, err)
+	}
+	if n := f.veces.Load(); n > 2 {
+		t.Errorf("la misma semana se ha comprobado %d veces", n)
+	}
+	if s, err := g.Semana(ctx, c.ID, c.Ultimo(), 0, 9999); err != nil || s.T != 970 {
+		t.Fatal(s, err)
+	}
+}
+
+// Quien pone una nota falsa pierde toda la semana, y si los registros no cumplen las reglas de la carrera no hay nada que pagar.
+func TestNotasFalsas(t *testing.T) {
+	ctx, a, b := t.Context(), quien("a"), quien("b")
+	c := falsa.Nueva(t.TempDir(), "una", quien("mesa"), "")
+	_, uno := c.Paso(1000, false, []falsa.Aporte{{Quien: a, Fichas: 100, Por: b}, {Quien: b, Fichas: 60, Por: a}, {Quien: quien("c"), Fichas: 30, Por: b}})
+	c.Paso(2000, true, []falsa.Aporte{{Quien: a, Fichas: 40, Por: b}})
+	mesa := httptest.NewServer(c)
+	defer mesa.Close()
+	f := &comprobadorFalso{malas: func(*premios.Registros) []Mala { return []Mala{{Nombre: uno[0], Cuenta: sobre.Dir(redfalsa.Dir(a))}} }}
+	g := guarda(t, f, func(x *Config) {
+		x.Mesas, x.Cobra = mesas(mesa.URL), func(d common.Address) bool { return d != redfalsa.Dir(quien("c")) }
+	})
+	g.Paso(ctx)
+	s, err := g.Semana(ctx, c.ID, c.Ultimo(), 0, 9999)
+	// El repaso de «a», que ha mentido, no vale: «b» se queda sin nadie que lo haya dado por bueno. Y «c» es de la empresa.
+	if err != nil || len(s.Malas) != 1 || s.T != 0 || len(s.Unidades) != 0 {
+		t.Fatal(s, err)
+	}
+	f.malas, f.falla = nil, fmt.Errorf("%w: un voto está repetido", ErrNoCuadra)
+	for range 2 {
+		if _, err := g.Semana(ctx, c.ID, c.Ultimo(), 0, 1500); !errors.Is(err, ErrNoCuadra) {
+			t.Fatal(err)
+		}
+	}
+	if n := f.veces.Load(); n != 2 {
+		t.Errorf("unos registros que no cuadran se han mirado %d veces", n-1)
+	}
+	f.falla = errors.New("no hay memoria") // esto no es culpa de los registros
+	if _, err := g.Semana(ctx, c.ID, c.Ultimo(), 0, 1600); err == nil || errors.Is(err, ErrNoCuadra) {
+		t.Fatal(err)
+	}
+}
+
+// Una mesa que miente, que esconde algo o que contesta a gotas no estorba: lo que falte lo da otra.
+func TestMesasMalas(t *testing.T) {
+	ctx, c := t.Context(), deTresPasos(t, "una")
+	buena := httptest.NewServer(c)
+	defer buena.Close()
+	cambia := func(ruta string, por func(w http.ResponseWriter)) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path+"?"+r.URL.RawQuery, ruta) {
+				por(w)
+				return
+			}
+			c.ServeHTTP(w, r)
+		}))
+	}
+	corto := &Limites{Total: 1 << 30, Carreras: 3, Peticion: 300 * time.Millisecond, Vuelta: 2 * time.Second, Python: time.Minute}
+	for que, m := range map[string]*httptest.Server{
+		"otras respuestas": cambia("/fichero", func(w http.ResponseWriter) { io.WriteString(w, "{}") }),
+		"no enseña nada":   cambia("/fichero", func(w http.ResponseWriter) { w.WriteHeader(404) }),
+		"otra cadena": cambia("/apuntes", func(w http.ResponseWriter) {
+			io.WriteString(w, `{"apuntes":[{"t":"enjambre/paso","c":"e30","f":"0x"}]}`)
+		}),
+		"otros ejercicios":  cambia("/banco", func(w http.ResponseWriter) { io.WriteString(w, "{}") }),
+		"no es una carrera": cambia("/config", func(w http.ResponseWriter) { io.WriteString(w, `{"id":"`+c.ID+`"}`) }),
+		"a gotas": cambia("/fichero", func(w http.ResponseWriter) {
+			for range 200 {
+				if _, err := io.WriteString(w, " "); err != nil {
+					return
+				}
+				w.(http.Flusher).Flush()
+				time.Sleep(50 * time.Millisecond)
+			}
+		}),
+		"sin fin": cambia("/config", func(w http.ResponseWriter) {
+			b := make([]byte, 1<<20)
+			for range 40 {
+				if _, err := w.Write(b); err != nil {
+					return
+				}
+			}
+		}),
+	} {
+		t.Run(que, func(t *testing.T) {
+			defer m.CloseClientConnections()
+			g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas, x.Limites = mesas(m.URL), corto })
+			t0 := time.Now()
+			g.Paso(ctx)
+			if d := time.Since(t0); d > 5*time.Second {
+				t.Errorf("ha estado %s con ella", d)
+			}
+			if _, err := g.Semana(ctx, c.ID, c.Ultimo(), 0, 9999); !errors.Is(err, premios.ErrFaltan) {
+				t.Fatalf("con esa mesa sola: %v", err)
+			}
+			g.c.Mesas = mesas(m.URL, buena.URL)
+			for range 2 {
+				g.Paso(ctx)
+			}
+			if s, err := g.Semana(ctx, c.ID, c.Ultimo(), 0, 9999); err != nil || s.T != 700 {
+				t.Fatalf("con otra que sí los da: %v %v", s, err)
+			}
+		})
+	}
+}
+
+// Ni una carrera enorme ni muchas carreras llenan el disco.
+func TestTopes(t *testing.T) {
+	ctx := t.Context()
+	a, b := quien("a"), quien("b")
+	grande := falsa.Nueva(t.TempDir(), "grande", quien("mesa"), "")
+	for i := range 40 {
+		grande.Paso(int64(1000+i), false, []falsa.Aporte{{Quien: a, Fichas: 4000, Por: b}})
+	}
+	var us []string
+	for i := range 6 {
+		m := httptest.NewServer(deTresPasos(t, fmt.Sprint("otra ", i)))
+		defer m.Close()
+		us = append(us, m.URL)
+	}
+	m := httptest.NewServer(grande)
+	defer m.Close()
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Limites = mesas(append(us, m.URL)...), &Limites{Total: 300_000, Carreras: 7, Peticion: time.Second, Vuelta: 20 * time.Second}
+	})
+	for range 3 {
+		g.Paso(ctx)
+	}
+	if g.ocupa > 300_000 || g.ocupa < 100_000 {
+		t.Errorf("ocupa %d bytes", g.ocupa)
+	}
+	g = guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Limites = mesas(us...), &Limites{Total: 1 << 30, Carreras: 4, Peticion: time.Second, Vuelta: 20 * time.Second}
+	})
+	g.Paso(ctx)
+	if n := len(g.Todas()); n != 4 {
+		t.Errorf("guarda %d carreras", n)
+	}
+	// Las que no se pagan en esta red ni se bajan.
+	g = guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas, x.Interesa = mesas(us...), func(premios.Conf) bool { return false } })
+	g.Paso(ctx)
+	if n := len(g.Todas()); n != 0 {
+		t.Errorf("guarda %d carreras que no se pagan", n)
+	}
+}
+
+// Una carrera que se partió en dos: vengan en el orden que vengan, todos los puestos acaban en la misma rama, y la que no vale no entra.
+func TestDosRamas(t *testing.T) {
+	ctx, a, b := t.Context(), quien("a"), quien("b")
+	una := falsa.Nueva(t.TempDir(), "una", quien("mesa"), "")
+	una.Paso(1000, false, []falsa.Aporte{{Quien: a, Fichas: 100, Por: b}, {Quien: b, Fichas: 60, Por: a}})
+	una.Paso(2000, false, []falsa.Aporte{{Quien: a, Fichas: 10, Por: b}})
+	otra := una.Rama(t.TempDir())
+	otra.Relevo(2500, quien("otra mesa"))
+	otra.Paso(3000, false, []falsa.Aporte{{Quien: b, Fichas: 500, Por: a}}) // esta es la buena
+	for i := range 5 {
+		una.Paso(int64(2600+i), false, []falsa.Aporte{{Quien: a, Fichas: 1000, Por: b}})
+	}
+	m1, m2 := httptest.NewServer(una), httptest.NewServer(otra)
+	defer m1.Close()
+	defer m2.Close()
+	veces := 0
+	mejor := func(_ context.Context, ajustes, x, y string) (bool, error) { // la buena, para esta prueba, es la que tiene un relevo
+		veces++
+		buena := func(f string) bool {
+			d := t.TempDir()
+			for n, de := range map[string]string{premios.FAjustes: ajustes, premios.FApuntes: f} {
+				z, err := os.ReadFile(de)
+				if err != nil {
+					t.Fatal(err)
+				}
+				os.WriteFile(filepath.Join(d, n), z, 0o644)
+			}
+			r, err := premios.Abrir(d, "")
+			if err != nil {
+				t.Fatalf("una rama llega rota: %v", err)
+			}
+			return slices.ContainsFunc(r.Cadena, func(e *premios.Apunte) bool { return !e.Paso })
+		}
+		return !buena(x) && buena(y), nil
+	}
+	var unos []*Guarda
+	for _, us := range [][]string{{m1.URL, m2.URL}, {m2.URL, m1.URL}, {m1.URL}} {
+		g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mejor = mejor })
+		for _, u := range us {
+			g.c.Mesas = mesas(u)
+			for range 2 {
+				g.Paso(ctx)
+			}
+		}
+		unos = append(unos, g)
+	}
+	if u, _ := unos[2].La(una.ID); u.Registros.Ultimo() != una.Ultimo() {
+		t.Fatal("el que solo conoce una sigue otra")
+	}
+	m := http.NewServeMux()
+	unos[0].Rutas(m)
+	puerta := httptest.NewServer(m)
+	defer puerta.Close()
+	if err := unos[2].DePuesto(ctx, puerta.URL, una.ID); err != nil { // y se entera por otro puesto
+		t.Fatal(err)
+	}
+	for i, g := range unos {
+		u, _ := g.La(una.ID)
+		if u.Registros.Ultimo() != otra.Ultimo() || len(u.Registros.Cadena) != 4 {
+			t.Fatalf("el puesto %d sigue la rama mala", i)
+		}
+		if g.Paso(ctx); u.VistoHasta(2) == 0 || u.VistoHasta(4) < u.VistoHasta(2) || u.VistoHasta(5) != 0 {
+			t.Error("no sabe cuándo supo de cada cosa")
+		}
+		s, err := g.Semana(ctx, una.ID, otra.Ultimo(), 0, 9999)
+		if err != nil || s.T != 670 {
+			t.Errorf("el puesto %d cuenta %+v %v", i, s, err)
+		}
+		if r, err := premios.Abrir(filepath.Join(g.c.Dir, una.ID), ""); err != nil || r.Ultimo() != otra.Ultimo() {
+			t.Errorf("en el disco del puesto %d hay otra cosa: %v", i, err)
+		}
+	}
+	if veces != 4 { // el tercero, dos: al enterarse de la buena y al volver a ver la mala. Ninguno mira dos veces el mismo par
+		t.Errorf("se han comparado %d veces", veces)
+	}
+}
+
+// Lo que ya no necesita nadie se borra, y lo que está por pagar no.
+func TestSeQuitaLoPagado(t *testing.T) {
+	ctx, c := t.Context(), deTresPasos(t, "una")
+	mesa := httptest.NewServer(c)
+	defer mesa.Close()
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas = mesas(mesa.URL) })
+	pagado := int64(0)
+	quitar := g.Necesita(func(ms int64) bool { return ms >= pagado })
+	escritos := func() int {
+		l, _ := filepath.Glob(filepath.Join(g.c.Dir, c.ID, premios.DRespuestas, "*"))
+		return len(l)
+	}
+	if g.Paso(ctx); escritos() != 4 {
+		t.Fatal(escritos())
+	}
+	pagado = 3000
+	for range 2 {
+		if g.Paso(ctx); escritos() != 1 {
+			t.Fatalf("pagada la primera semana quedan %d", escritos())
+		}
+	}
+	pagado = 9000
+	g.Paso(ctx)
+	if _, ok := g.La(c.ID); ok || escritos() != 0 {
+		t.Error("pagado todo, sigue ocupando sitio")
+	}
+	quitar()
+	if !g.viva(1) {
+		t.Error("si no lo necesita nadie en concreto, no se borra")
+	}
+}
+
+// La puerta no enseña nada que no sea de una carrera.
+func TestLaPuertaSoloEnsenaRegistros(t *testing.T) {
+	ctx, c := t.Context(), deTresPasos(t, "una")
+	mesa := httptest.NewServer(c)
+	defer mesa.Close()
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas = mesas(mesa.URL) })
+	g.Paso(ctx)
+	if _, err := g.Semana(ctx, c.ID, c.Ultimo(), 0, 9999); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(g.c.Dir, "secreto.json"), []byte("no"), 0o600)
+	m := http.NewServeMux()
+	g.Rutas(m)
+	s := httptest.NewServer(m)
+	defer s.Close()
+	l, _ := filepath.Glob(filepath.Join(g.c.Dir, c.ID, premios.DRespuestas, "*.json"))
+	uno := filepath.Base(l[0])
+	for ruta, codigo := range map[string]int{
+		"/v1/carreras": 200, "/v1/carrera/" + c.ID + "/config": 200, "/v1/carrera/" + c.ID + "/apuntes.jsonl": 200, "/v1/carrera/" + c.ID + "/respuestas/" + uno: 200,
+		"/v1/carrera/" + c.ID + "/fichero?ruta=respuestas/" + uno: 200, "/v1/carrera/" + c.ID + "/apuntes?desde=2": 200, "/v1/carrera/" + c.ID + "/apuntes?desde=99999": 200, "/v1/carrera/" + c.ID + "/apuntes?desde=-4": 200,
+		"/v1/carrera/" + c.ID + "/fichero?ruta=../secreto.json": 404, "/v1/carrera/" + c.ID + "/fichero?ruta=mesa.json": 404, "/v1/carrera/" + c.ID + "/respuestas/..%2f..%2fsecreto.json": 404, "/v1/carrera/..%2f/config": 404,
+		"/v1/carrera/" + strings.Repeat("0", 64) + "/config": 404, "/v1/carrera/" + c.ID + "/semana-" + c.Ultimo()[:12] + "-0.json": 404,
+	} {
+		r, err := http.Get(s.URL + ruta)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != codigo {
+			t.Errorf("%s contesta %d", ruta, r.StatusCode)
+		}
+	}
+}

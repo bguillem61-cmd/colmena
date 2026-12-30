@@ -52,10 +52,15 @@ if perfil and (perfil not in ("ensayo-publico", "definitivo") or red.get("cuenta
 if "-" not in version:  # las que llevan guion (0.1.0-rc1, 0.0.0-<revisión>) son candidatas y no se ofrecen a nadie
     v = json.loads(pathlib.Path("herramientas/versiones.json").read_text())
     claves = [x.lower() for x in v["claves"]]
-    if len(set(claves)) != 3 or len(claves) != 3 or not all(re.fullmatch(r"[0-9a-f]{64}", x) for x in claves):
-        malos.append("herramientas/versiones.json necesita las tres claves públicas de versión, distintas. Sin ellas, quien instale "
-                     "esta versión no recibiría nunca un aviso de seguridad. Cómo crearlas: despliegue/PASOS.md")
-    if not v["fuentes"] or not all(x.startswith("https://") for x in v["fuentes"]):
+    # Quien siga con esto sin nosotros puede quitar las tres claves y las fuentes: entonces el programa solo hace caso a los nueve puestos,
+    # y para eso la red tiene que tener un contrato Registro. Lo que no vale es dejarlo a medias.
+    solo_puestos = not claves and not v["fuentes"]
+    if solo_puestos and not (perfil and red["contratos"].get("registro")):
+        malos.append("herramientas/versiones.json no lleva claves y cmd/red/red.json no tiene un contrato Registro donde los puestos aprueben "
+                     "versiones: quien instale esta no recibiría nunca un aviso de seguridad. Cómo crear las claves: despliegue/PASOS.md")
+    if not solo_puestos and (len(set(claves)) != 3 or len(claves) != 3 or not all(re.fullmatch(r"[0-9a-f]{64}", x) for x in claves)):
+        malos.append("herramientas/versiones.json necesita las tres claves públicas de versión, distintas, o ninguna. Cómo crearlas: despliegue/PASOS.md")
+    if not solo_puestos and (not v["fuentes"] or not all(x.startswith("https://") for x in v["fuentes"])):
         malos.append("herramientas/versiones.json necesita en «fuentes» la dirección https donde se publicarán los avisos de versión")
     if "@" not in v["contacto"]:
         malos.append("herramientas/versiones.json necesita en «contacto» un correo al que escribir")
@@ -73,7 +78,10 @@ if malos:
 REVISAR
 if [ -n "$comprobar" ]; then echo "La versión $version se puede hacer."; exit 0; fi
 
-export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 1767225600)}
+# La fecha va dentro del programa: es la del último cambio o, si se construye desde red-VERSIÓN-codigo.tar.gz, la que llevan sus ficheros. Así
+# sale lo mismo, byte a byte, sin tener el repositorio.
+if [ -e .git ]; then epoca=$(git log -1 --format=%ct); else epoca=$(stat -c %Y go.mod 2>/dev/null || stat -f %m go.mod); fi
+export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$epoca}
 fecha=$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%d 2>/dev/null || date -u -r "$SOURCE_DATE_EPOCH" +%Y-%m-%d)
 
 json() { python3 -I -c 'import json,sys; v=json.load(open(sys.argv[1]))[sys.argv[2]]; print(",".join(v) if isinstance(v,list) else v)' "$1" "$2"; }
@@ -91,9 +99,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 trap 'echo "construir: ha fallado en la línea $LINENO" >&2' ERR
 
-# Se compila una copia: así los recursos de Windows no ensucian el código y la ruta no influye.
-mkdir "$tmp/arbol"
-tar -cf - go.mod go.sum cmd interno herramientas web/embed.go web/dist | tar -xf - -C "$tmp/arbol"
+# Se compila una copia de lo mismo que se publica como código: así no puede ir dentro del programa nada que no se vea, los recursos de Windows
+# no ensucian el código y la ruta no influye.
+codigo="$tmp/red-$version-codigo"
+herramientas/codigo.sh "$codigo"
+cp -Rp "$codigo" "$tmp/arbol"
 cd "$tmp/arbol"
 
 export CGO_ENABLED=0 GOFLAGS="-trimpath -buildvcs=false -mod=readonly"
@@ -107,10 +117,10 @@ ld+=" -X colmena/interno/app.ClavesVersion=$claves -X colmena/interno/app.Fuente
 # comun CARPETA CLASE: lo que llevan todos los paquetes
 comun() {
   echo "$2" >"$1/paquete.txt"
-  cp "$raiz/LICENSE" "$1/LICENSE.txt"
+  cp "$codigo/LICENSE" "$1/LICENSE.txt"
   cp "$tmp/LICENCIAS.txt" "$1/LICENCIAS.txt"
 }
-leeme() { sed -e "s/@NOMBRE@/$nombre/g" -e "s/@VERSION@/$version/g" -e "s/@CORTO@/$corto/g" "$raiz/instaladores/$1" >"$2"; }
+leeme() { sed -e "s/@NOMBRE@/$nombre/g" -e "s/@VERSION@/$version/g" -e "s/@CORTO@/$corto/g" "$codigo/instaladores/$1" >"$2"; }
 
 linux() {
   local arq=$1 x=$2 d="$tmp/red-$version-linux-$2"
@@ -153,8 +163,8 @@ Version: ${version/-/\~}
 Architecture: $arq
 Maintainer: Red abierta de IA <${contacto:-sin-contacto@example.invalid}>
 Installed-Size: $(du -k -s --apparent-size "$r/usr" | cut -f1)
-Depends: libc6 (>= $glibc), libstdc++6 (>= $gcc), libgcc-s1, libgomp1, libssl3 | libssl3t64
-Recommends: xdg-utils, polkitd | policykit-1
+Depends: libc6 (>= $glibc), libstdc++6 (>= $gcc), libgcc-s1, libgomp1, libssl3 | libssl3t64, ca-certificates
+Recommends: xdg-utils, polkitd | policykit-1, libvulkan1, libxext6, libegl1
 Section: science
 Priority: optional
 Description: IA abierta que funciona con los ordenadores de quienes quieren ayudar
@@ -177,7 +187,7 @@ windows() {
   v=${version%%-*}
   mkdir -p "$tmp/winres"
   for t in 16 20 24 32 40 48 64 256; do cp "$tmp/iconos/icono-$t.png" "$tmp/winres/"; done
-  sed -e "s/@NOMBRE@/$nombre/g" -e "s/@VERSION4@/$v.0/g" -e "s/@VERSION@/$version/g" "$raiz/instaladores/windows/winres.json" >"$tmp/winres/winres.json"
+  sed -e "s/@NOMBRE@/$nombre/g" -e "s/@VERSION4@/$v.0/g" -e "s/@VERSION@/$version/g" "$codigo/instaladores/windows/winres.json" >"$tmp/winres/winres.json"
   (cd "$tmp" && GOFLAGS=-mod=mod go run github.com/tc-hib/go-winres@v0.3.3 make --in "$tmp/winres/winres.json" --arch amd64 --out "$tmp/arbol/cmd/red/rsrc")
   GOOS=windows GOARCH=amd64 go build -ldflags "$ld" -o "$d/red.exe" ./cmd/red
   GOOS=windows GOARCH=amd64 go build -ldflags "$ld -H=windowsgui" -o "$d/$nombre.exe" ./cmd/red
@@ -247,6 +257,10 @@ for s in "${sistemas[@]}"; do
     darwin-arm64) mac ;;
   esac
 done
+# El código con el que se hace viaja con la versión, y las puertas lo dan igual que los paquetes: quien quiera comprobarla, o hacer la
+# siguiente sin nosotros, no depende de que siga abierta ninguna cuenta.
+echo "== Código"
+"$tmp/paquete" comprimir "$codigo" "$salida/red-$version-codigo.tar.gz"
 cp "$tmp/paquete" "$salida/.paquete"
 echo "== Hecho: versión $version en $salida"
 (cd "$salida" && find . -maxdepth 1 -name "red-$version-*" -type f -exec ls -l {} + | awk '{print $5, $9}')

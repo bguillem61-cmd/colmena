@@ -21,6 +21,7 @@ import (
 	"colmena/interno/cuidador"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/tipos"
+	"colmena/interno/versiones"
 	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -55,7 +56,11 @@ func conMesa(h http.Handler, m *acciones.Mesa) http.Handler {
 
 // nuevaMesa prepara la de un puesto. Si lo que firmó no se puede leer, el puesto sigue con los pagos pero no firma nada más.
 func (g *gestorSillas) nuevaMesa(i int, k llaveSilla, datos string) *acciones.Mesa {
-	m, err := acciones.NuevaMesa(acciones.Config{Red: g.s.o.red, Clave: k.clave, Dir: g.carpetaDecisiones(k, datos), Cadena: g.s.cadena, Traer: g.traer()})
+	c := acciones.Config{Red: g.s.o.red, Clave: k.clave, Dir: g.carpetaDecisiones(k, datos), Cadena: g.s.cadena, Traer: g.traer(), Nota: g.s.repetirNota}
+	if q := g.s.custodia; q != nil { // de una versión, lo que ha conseguido su propia puerta: así no se baja todo otra vez por cada puesto
+		c.Traer, c.Hay = q.Traer(c.Traer), q.Hay
+	}
+	m, err := acciones.NuevaMesa(c)
 	if err != nil {
 		g.s.reg.Error("este puesto no firmará decisiones: no puedo leer lo que ya había firmado", "puesto", i+1, "error", err)
 		return nil
@@ -130,12 +135,17 @@ func (g *gestorSillas) vueltaDecisiones(ctx context.Context) error {
 			fallos = append(fallos, err)
 			r.Avisos = []string{"no puedo repasar las decisiones de los puestos: " + err.Error()}
 		}
+		for _, x := range r.Listas {
+			if t := g.nadieLaTiene(x); t != "" {
+				r.Avisos = append(r.Avisos, t)
+				fallos = append(fallos, errors.New(t))
+				continue
+			}
+			listas[x.Sal] = x
+		}
 		a.p.Avisar("acciones", strings.Join(r.Avisos, ". "))
 		for _, id := range r.Vetadas {
 			vetadas[id] = true
-		}
-		for _, x := range r.Listas {
-			listas[x.Sal] = x
 		}
 	}
 	for id := range vetadas {
@@ -145,6 +155,18 @@ func (g *gestorSillas) vueltaDecisiones(ctx context.Context) error {
 		fallos = append(fallos, g.hacer(ctx, a))
 	}
 	return errors.Join(fallos...)
+}
+
+// nadieLaTiene dice por qué no se hace la aprobación de una versión del programa que ya está lista: en los 7 DIA de su aviso esta puerta no ha
+// conseguido todos sus paquetes. Si se aprobara, dejaría de ofrecerse la anterior y nadie podría instalar la nueva.
+func (g *gestorSillas) nadieLaTiene(a cadena.Accion) string {
+	v, es := versiones.DeAccion(g.s.o.red, a)
+	if !es || g.s.custodia == nil || g.s.custodia.Entera(v.Sha256) {
+		return ""
+	}
+	id, _ := cadena.IDDeAccion(a)
+	return fmt.Sprintf("no hago la aprobación de la versión nº %d del programa, que ya está lista: mi puerta no ha conseguido todos sus paquetes y puede que nadie pueda instalarla. "+
+		"Si es así, hay que pararla antes de que la haga otro: red silla accion vetar %s", v.N, acciones.Texto(id))
 }
 
 // aceptarPuestos dice al contrato que sí cuando su dueño permite sentar a una llave de este servidor: a quien no lo dice no se le puede
