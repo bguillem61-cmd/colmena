@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674097,
-   "modo": "ya",
-   "orden": "export PIDE=98674097342; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para; python3 maquina.py sh 'mkdir -p /w/pesos; for f in $(find /w/datos /w/serv /w/ensena /w/pc -name '\"'\"'*.gguf'\"'\"' -size +30M 2>/dev/null); do n=$(basename $f | tr A-Z a-z); n=${n/qwen3.6-35b-a3b-ud-/qwen3.6-35b-a3b-}; [ -f /w/pesos/$n ] || ln $f /w/pesos/$n; done; rm -rf /w/serv /w/red /w/mesa /w/ensena /w/r/verdad/anvil.json /w/r/verdad/*.log /w/r/verdad/*.pid; ls -la /w/pesos'; python3 -c 'print(\"hecho 98674097342\")'",
-   "paquete": "mandos/s1-1798674097.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "055579cbffdf212c74c1d40182bc874da4590779caa2b269adb2a100b607b805"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674120,
    "modo": "ya",
    "orden": "export PIDE=98674120283; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 136-36-139-116.sslip.io 50527=8101 50539=8102 50536=8103 50497=8090; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4 b=5,6,7,8; python3 -c 'print(\"hecho 98674120283\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798674236.tgz",
    "sha": "ea6bf889db7ee50b9f273e0032c1ca7ff37168506f79a5fc76417753234109f5",
    "firma": "95a22f1735d2174cae1929a50e31d43773b0be5ef0ced93d2238fc7e81b59170"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674272,
+   "modo": "ya",
+   "orden": "export PIDE=98674271551; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'chmod 600 paga; python3 crear_red.py arbol --red red --rpc http://127.0.0.1:8103 --publico http://136-36-139-116.sslip.io:50536 --paga paga --altas altas.json --manifiesto ficheros/manifiesto.json --campana ficheros/campana.json --banco ficheros/banco.jsonl --dia 48 --salida /w/red --mesa http://136-36-139-116.sslip.io:50497 --ajuste ensenar='\"'\"'{\"parte\":700,\"meta\":200000,\"vocabulario\":\"5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42\"}'\"'\"' && cp -r ficheros /w/red/ && red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a 0xd2fe6f16bc83d6621da7a4bfc03f670267157fd4,0xc4d1d30eff9c9da6f2cf255d28aafb4008318a45 --red /w/red/red.json --cuentas 20 --si' 200; python3 maquina.py lee /w/red/red.json; python3 -c 'print(\"hecho 98674271551\")'",
+   "paquete": "mandos/s1-1798674272.tgz",
+   "sha": "d474028376e775c125da60cfd19d09422f99043b141e5805fb4d3e992b2807c1",
+   "firma": "becfcf490fd3dc2e951889ff6d5d55b1aecc4972ea219e638775933a30bc2168"
   }
  ]
 }
