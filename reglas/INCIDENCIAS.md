@@ -57,3 +57,10 @@ otro día y en otras máquinas, porque el proyecto sigue desde otra sesión. No 
 | `sola-2` | `68b7ef3b884b13f61b0f00d553b44a5d1a074668f3a0c87dd353edb8cef1d3f3` |
 | `sola-3` | `cb7bd7514836f4687464533af45b6e7c99293eab42fe0bb1b496e7137a24313b` |
 | `cambios` | `8cc05f7c4da8324dcc7d64ec1d3368a05e814ddb8e1f01a1172987c4e6a79b2c` |
+
+## Decidido el 30 de diciembre a las 17:30 (hora de España), antes de ver ninguna nota
+
+- **La prueba pequeña se corrige ahora** y el examen final se hará en las horas siguientes, con las mismas huellas y las mismas reglas.
+- **No habrá cuarta repetición.** Las reglas la permitían si sobraban 3,5 dólares. Lo que sobre queda de reserva para máquinas que fallen.
+- **Lo único que se ha visto** de las respuestas de la prueba pequeña, al calcular tiempos, es cuántas se cortaron en cada tanda. Ninguna nota.
+- **Se abre otra prueba, aparte,** con un modelo unas ocho veces mayor. Tendrá sus propias reglas, publicadas antes de entrenar, y no cambia nada de esta.
