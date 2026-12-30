@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798674820,
-   "modo": "ya",
-   "orden": "export PIDE=98674819770; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98674819770\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "d0ce806bf6c208faa8001ea12eafaa41f21adfb7709d517054cf0532559fa195"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798674863,
    "modo": "ya",
    "orden": "export PIDE=98674850960; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nfor k,x in json.load(open('\"'\"'/w/resultados/pc/lejos-p1.json'\"'\"')).items(): print(k,x)\n\"; env | grep -c ENJAMBRE_INVITACION; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE'\"'\"' | tail -1 | cut -c1-300' 30; python3 -c 'print(\"hecho 98674850960\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "e8043f4eb798f71a7b4bf56fd483d3728f23f7e3c9956e6182fc3cea33f8b81e"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798675045,
+   "modo": "ya",
+   "orden": "export PIDE=98675045098; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 9000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | grep -a \"GRANDE\\|coseno\\|Error\" | tail -4 | cut -c1-420' 20; python3 -c 'print(\"hecho 98675045098\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ac25c552af8ad7303588d9b5d04d753fd47dc684e9fda9f4ac54d9f1fe17e0d7"
   }
  ]
 }
