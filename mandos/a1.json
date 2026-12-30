@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "a1",
-   "numero": 1798666458,
-   "modo": "ya",
-   "orden": "true; C=/w/r/cuatro; echo \"X FIN $(python3 -c \"import json;e=json.load(open('$C/estado.json'));print(e['fin'],e['paso'],e['huella'],{n:q['fuera'] for n,q in e['equipos'].items()})\")\"; F=$(ls -d $C/copias/paso-* | tail -1); echo \"X ANADIDO $F $(sha256sum $F/anadido/adapter_model.safetensors | cut -d' ' -f1)\"; grep adios $C/sucesos.jsonl | sed 's/^/X /'; tail -2 $C/diario.jsonl | cut -c1-400 | sed 's/^/X /'",
-   "paquete": "",
-   "sha": "",
-   "firma": "72221c534ed28cb5f7ce45e423fb0500c9b3743d3fed1f9a0ab795abcedd81aa"
-  },
-  {
-   "nombre": "a1",
    "numero": 1798666485,
    "modo": "ya",
    "orden": "true; C=/w/r/cuatro; echo \"X FIN $(python3 -c \"import json;e=json.load(open('$C/estado.json'));print(e['fin'],e['paso'],e['huella'],{n:q['fuera'] for n,q in e['equipos'].items()})\")\"; F=$(ls -d $C/copias/paso-* | tail -1); echo \"X ANADIDO $F $(sha256sum $F/anadido/adapter_model.safetensors | cut -d' ' -f1)\"; grep adios $C/sucesos.jsonl | sed 's/^/X /'; tail -2 $C/diario.jsonl | cut -c1-400 | sed 's/^/X /'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "57a7d36bd243191089dcb6f7a78c568f76fe8b7e7ea078d305412cc7c3bdff11"
+  },
+  {
+   "nombre": "a1",
+   "numero": 1798667822,
+   "modo": "luego",
+   "orden": "python3 -m abierto.contestar_grande --base /w/pesos --manifiesto datos/grande/manifiesto.json --examen datos/grande/examen --anadido /w/r/cuatro/copias/paso-00029/anadido --salida /w/r/examen --memoria-gb 40; echo '[{\"nombre\": \"base-pasos\", \"preguntas\": [\"datos/grande/examen/examen-grande.pasos.jsonl\"], \"tope\": 2048}]' > /w/r/examen/pasos.json; python3 -m abierto.contestar_grande --base /w/pesos --manifiesto datos/grande/manifiesto.json --trabajos /w/r/examen/pasos.json --salida /w/r/examen --memoria-gb 40",
+   "paquete": "mandos/a1-1798667822.tgz",
+   "sha": "4888ff87b7d4c1a9b1aa5e7c60ee040686a6c09985ccd61b1f4b868342b4c146",
+   "firma": "b563f628646cbc83124be94818004aae420507f7e02dd301fd6a38467e7c80e1"
   }
  ]
 }
