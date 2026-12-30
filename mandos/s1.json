@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798673232,
-   "modo": "ya",
-   "orden": "export PIDE=98673232324; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a CRUCE /w/r/verdad/cruce3.log | tail -18 | cut -c1-200' 20; python3 -c 'print(\"hecho 98673232324\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "5d1c2744fb29848021ce148ffac189fc735e2a93229afd4827a51259f650c85a"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798673271,
    "modo": "ya",
    "orden": "export PIDE=98673266798; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"CRUCE\\|FAIL\" /w/r/verdad/cruce3.log | tail -18 | cut -c1-160' 20; python3 -c 'print(\"hecho 98673266798\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798673783.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "37254e2f2dbc4e3b9df55f8fbd3dad6261d493857f93a47da1eb674f538b2384"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798673857,
+   "modo": "ya",
+   "orden": "export PIDE=98673857281; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 136-36-139-116.sslip.io 50527=8101 50539=8102 50536=8103 50497=8090; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4 b=5,6,7,8; python3 -c 'print(\"hecho 98673857281\")'",
+   "paquete": "mandos/s1-1798673857.tgz",
+   "sha": "03fa6dfd2dbb78bcc65e9f4745c9b010d2de7b2f329e5ab073998c08545563c1",
+   "firma": "d703a2a13a8fb45e0fe6209b67448c5851512572d7833427cd7538601c2bafb6"
   }
  ]
 }
