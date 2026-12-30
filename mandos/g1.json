@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798654129,
-   "modo": "ya",
-   "orden": "python3 - <<'P'\nimport json,sys\nd=[json.loads(l) for l in open('/w/r/dos/e/diario.jsonl')]\nfor x in d[-12:]:\n    print('PASO',x['paso'],'ej',x['ejercicios'],'util',x.get('grupos'),'bien',round(100*x['aciertos'],1),'cort',round(100*x['cortadas'],1),'norma',round(x['norma'],4),'k',x['k'],'lr',round(x['lr'],7),'seg',x.get('segundos'),{n:(e.get('ejercicios'),e.get('atraso')) for n,e in x['equipos'].items()},'fuera',x.get('recortados'),x.get('apartados'))\nprint('TOTAL',len(d),'pasos',sum(x['ejercicios'] for x in d),'ejercicios; media bien primeros 4',round(100*sum(x['aciertos'] for x in d[:4])/max(1,len(d[:4])),1),'ultimos 4',round(100*sum(x['aciertos'] for x in d[-4:])/max(1,len(d[-4:])),1))\nP\nls /w/r/dos/e; ls /w/r/dos/e/aportes | wc -l",
-   "paquete": "",
-   "sha": "",
-   "firma": "f31c6e65d749bfbfb1a9b999569addaf01a2e25622aec32c8eedbd73881098fd"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798654392,
    "modo": "ya",
    "orden": "python3 - <<P\nimport glob,json,struct\nfor f in sorted(glob.glob(\"/w/r/dos/e/respuestas/*\"))[:2]: print(f)\nfrom collections import defaultdict\nimport sys; sys.path.insert(0,\"/w/mejora\")\nr=[]\nfor f in sorted(glob.glob(\"/w/r/dos/e/respuestas/*.json*\")):\n    b=open(f,\"rb\").read()\n    print(f.split(\"/\")[-1], len(b), b[:60])\n    break\nP\nls /w/r/dos/e /w/r/dos/e/respuestas | head -30; grep -aE \"kl|KL\" /w/r/registros/mando-1798652084.txt | tail -3 | cut -c1-300",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "febc597a7e6b5449ff81f3813466f778eb58bc038b6533893e9762a532c27edd"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798655109,
+   "modo": "ya",
+   "orden": "python3 - <<'P'\nimport json\nprint('PASO claves', open('/w/r/cruce/repasos.jsonl').readline()[:420])\nfor l in open('/w/r/cruce/repasos.jsonl'):\n    x=json.loads(l); print('PASO', {k:x.get(k) for k in ('paso','equipo','de','quien','repasa','por','coseno','cambiadas','notas_iguales','bien','cuadra','vale') if k in x})\nP\ntail -4 /w/r/cruce/diario.jsonl | cut -c1-200",
+   "paquete": "",
+   "sha": "",
+   "firma": "b9d22720eb44ecd1e8b552a8b7fc5f996e98f9e4851f6cbfdfa1a7c3c93ce78b"
   }
  ]
 }
