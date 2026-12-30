@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798674630,
-   "modo": "ya",
-   "orden": "curl -sSL -o /w/pc/pesos/Qwen3.5-4B-Q4_K_M.gguf https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf; sha256sum /w/pc/pesos/Qwen3.5-4B-Q4_K_M.gguf",
-   "paquete": "mandos/p1-1798674630.tgz",
-   "sha": "c6f3d33a36a81e4adef53a111b15a7503befb064c5ff1801ec3ff50a2ba37ef6",
-   "firma": "465490e3c89808d7889425b2f640d1ebb52dd3df92b3dc9f7f2b0c6c9d20060c"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798674637,
    "modo": "ya",
    "orden": "export PIDE=98674636691; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJhcG9ydGVzIjogImN0IiwgImRlc2RlIjogMjIsICJlamVyY2ljaW9zIjogOCwgIm9yZGVuIjogImltcG9ydCBpbXBvcnRsaWIsIHN5cywgZ2xvYlxuYz1tYXgoZ2xvYi5nbG9iKCcvdy9tYW5kb3MvKi9tZWpvcmEnKSxrZXk9bGFtYmRhIHA6aW50KHAuc3BsaXQoJy8nKVszXSkpXG5mb3IgayBpbiAoXCJlbmphbWJyZVwiLFwiZW50cmVuYXJcIixcImNvbXVuXCIsXCJhYmllcnRvXCIsXCJiYW5jb1wiKTpcbiAgICBpZiBrIGluIHN5cy5tb2R1bGVzOiBzeXMubW9kdWxlc1trXS5fX3BhdGhfX1s6XT1bYytcIi9cIitrXVxuZm9yIG0gaW4gKFwibW90b3JfbGxhbWFcIixcImFwcmVuZGVyXCIsXCJhcHJlbmRlcl9wY1wiLFwibWVudGlyb3NvXCIsXCJwcmltZXJhX3BjXCIpOlxuICAgIG49XCJlbmphbWJyZS5cIittOyBpbXBvcnRsaWIucmVsb2FkKHN5cy5tb2R1bGVzW25dKSBpZiBuIGluIHN5cy5tb2R1bGVzIGVsc2UgaW1wb3J0bGliLmltcG9ydF9tb2R1bGUobilcbkE9c3lzLm1vZHVsZXNbXCJlbmphbWJyZS5hcHJlbmRlcl9wY1wiXTsgdC5fX2NsYXNzX189QS5UYWxsZXJQQzsgdC5lc2MuX19jbGFzc19fPUEuRXNjcml0b3JMbGFtYTsgdC5zYWwuX19jbGFzc19fPUEuU2FsaWRhUTQ7IHQubXVkYW56YS5fX2NsYXNzX189QS5NdWRhbnphXG5pbXBvcnQgdHlwZXNcbnNyYz1vcGVuKGMrXCIvZW5qYW1icmUvX3RhbGxlcl9hYmllcnRvLnB5XCIpLnJlYWQoKTsgc3JjPXNyY1tzcmMuaW5kZXgoXCJkZWYgbGVqb3MoXCIpOnNyYy5pbmRleChcInByaW1lcmFfcGMubWFpbihcIildXG5mcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGg7IGZyb20gZW5qYW1icmUucHJpbWVyYV9wYyBpbXBvcnQgYmFqYXJcbmc9e1wicHFcIjpwcSxcIlBhdGhcIjpQYXRoLFwiYmFqYXJcIjpiYWphcn07IGV4ZWMoc3JjLGcpOyBzeXMubW9kdWxlc1tcImVuamFtYnJlXCJdLmxlam9zPWdbXCJsZWpvc1wiXVxudC5lc2MucmFwaWRvPVRydWU7IHQuZXNjLmZpamFzW1wic2FtcGxlcnNcIl09W1widGVtcGVyYXR1cmVcIixcIm1pbl9wXCJdOyByPWMrXCIgXCIrc3RyKGhhc2F0dHIoQSxcImxlamFuaWFcIikpXG4ifQ== | base64 -d > /w/pc/buzon/e1.tmp; mv /w/pc/buzon/e1.tmp /w/pc/buzon/e1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98674636691\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "f97a4522becf1c42d5c18f3c9ff77515ef25c911ea95d14acf7db420841026bf"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798674772,
+   "modo": "ya",
+   "orden": "export PIDE=98674772078; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJvcmRlbiI6ICJpbXBvcnQgc3lzXG5EPVwiL3cvcmVzdWx0YWRvcy9wYy9jcnVjZS9cIjsgVT1cImh0dHA6Ly84OC41LjgwLjI0Mzo1ODEzMy9maWNoZXJvP3J1dGE9cGMvY3J1Y2UvXCJcbnI9c3lzLm1vZHVsZXNbXCJlbmphbWJyZVwiXS5sZWpvcyh0LHgsW0QrZlwicDEte2t9LnNvYnJlXCIgZm9yIGsgaW4gKDEwLDExLDEyLDEzLDE0LDIwLDIxLDIyLDIzKV0rW1UrZlwicDIte2t9LnNvYnJlXCIgZm9yIGsgaW4gKDkwLDkxLDkyLDkzLDk0LDk1LDk2LDk3KV0pXG5qc29uLmR1bXAocixvcGVuKFwiL3cvcmVzdWx0YWRvcy9wYy9sZWpvcy1wMS5qc29uXCIsXCJ3XCIpKVxuIn0= | base64 -d > /w/pc/buzon/f1.tmp; mv /w/pc/buzon/f1.tmp /w/pc/buzon/f1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98674772078\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "a9cfa2b7aa93e06fb9771a211b06d518d16a7598b1e6cb428db30ed5533f4586"
   }
  ]
 }
