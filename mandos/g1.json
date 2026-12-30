@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798652084,
-   "modo": "cortar",
-   "orden": "rm -rf /w/r/dos; mkdir -p /w/r/dos && cp -r /w/r/calibrar.jsonl /w/r/calibrar-r /w/r/dos/ && python3 -m enjambre.puerta1 --base /w/pesos --manifiesto datos/grande/manifiesto.json --salida /w/r/dos --medir redondeo,velocidad,aporte",
-   "paquete": "mandos/g1-1798652084.tgz",
-   "sha": "79e422777d979a7599ce20e9bb0e748f7a2c98bee2cfa5c34ab6e46b6f5475d2",
-   "firma": "cbd25ef4403c44cc6f796b6aa72a1f561147439b1b2190bee1f42f1ab02b3aca"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798652362,
    "modo": "ya",
    "orden": "ls -la /w/r/dos /w/r/dos/calibrar2-r 2>/dev/null | cut -c1-120; wc -l /w/r/dos/calibrar2-r/*.jsonl /w/r/dos/*.jsonl 2>/dev/null | tail -8; tail -c 600 /w/r/registros/mando-1798652084.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "392727fa394c98db8f67dced17ac0671cf9db088a506f59a2f8b0dc4683ba927"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798653199,
+   "modo": "ya",
+   "orden": "python3 - <<'P'\nimport json,sys\nd=[json.loads(l) for l in open('/w/r/dos/e/diario.jsonl')]\nfor x in d[-12:]:\n    print('PASO',x['paso'],'ej',x['ejercicios'],'util',x.get('grupos'),'bien',round(100*x['aciertos'],1),'cort',round(100*x['cortadas'],1),'norma',round(x['norma'],4),'k',x['k'],'lr',round(x['lr'],7),'seg',x.get('segundos'),{n:(e.get('ejercicios'),e.get('atraso')) for n,e in x['equipos'].items()},'fuera',x.get('recortados'),x.get('apartados'))\nprint('TOTAL',len(d),'pasos',sum(x['ejercicios'] for x in d),'ejercicios; media bien primeros 4',round(100*sum(x['aciertos'] for x in d[:4])/max(1,len(d[:4])),1),'ultimos 4',round(100*sum(x['aciertos'] for x in d[-4:])/max(1,len(d[-4:])),1))\nP\nls /w/r/dos/e; ls /w/r/dos/e/aportes | wc -l",
+   "paquete": "",
+   "sha": "",
+   "firma": "258fef12cc565220744ff0a6777bae378eac1a0b9682bb2816a310e62aaf04e2"
   }
  ]
 }
