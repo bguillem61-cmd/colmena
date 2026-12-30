@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798656212,
-   "modo": "cortar",
-   "orden": "cmp datos/grande/practica.jsonl /w/r/cruce/banco.jsonl && cp /w/r/cruce/banco.jsonl ../cruce/banco.jsonl; python3 -u -W ignore ../diag3.py $PWD ../cruce 3,1.5,10 2>&1 | grep -aE --line-buffered 'RITMO|rror|line ' | cut -c1-300",
-   "paquete": "mandos/g1-1798656212.tgz",
-   "sha": "69ad361e784e7d6bb6fd41c57d3b6ddcbe1194f5ed029139d8f6d35391e81c6a",
-   "firma": "004e73f8ad1638b2deefe661976c099f58e78ef2866e1c499fbeb969e3956a57"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798656317,
    "modo": "cortar",
    "orden": "cp -f /w/r/cruce/banco.jsonl ../cruce/banco.jsonl 2>/dev/null || cp /w/trabajo-g2/banco.jsonl ../cruce/banco.jsonl; python3 -u -W ignore ../diag4.py $PWD ../cruce 3,0 2>&1 | grep -aE --line-buffered \"RITMO|rror|line \" | cut -c1-300",
@@ -44,6 +35,15 @@
    "paquete": "mandos/g1-1798656654.tgz",
    "sha": "89569fedfcf351447c7836bc0da33fd20f61f668662aadf4ab59f96c8f187069",
    "firma": "fb76d7fc4e40e8555e450e9bd762bc6efffca2227cee11645f3a14884822ca33"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798656726,
+   "modo": "ya",
+   "orden": "head -c 1800 /w/r/registros/*mando-1798656654.txt | tail -c 1100; echo; echo ======; tail -c 700 /w/r/registros/*mando-1798656654.txt; ls /dev/shm | head; df -h /dev/shm / | tail -2",
+   "paquete": "",
+   "sha": "",
+   "firma": "7c9d52ad197b3afdc0d7ebb9ccf49e558aab56785a0c1e660e2c9549e3cd4744"
   }
  ]
 }
