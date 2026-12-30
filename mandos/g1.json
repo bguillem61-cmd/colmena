@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798655342,
-   "modo": "ya",
-   "orden": "cut -c1-330 /w/r/cruce/repasos.jsonl | sed 's/^/PASO /'; ls /w/r/cruce/copias /w/r/cruce/aportes | tr '\\n' ' ' | cut -c1-900 | sed 's/^/PASO /'; grep -aE 'se aprende con|no cabe|sin compilar|OOM' /w/r/registros/*mando-1798654593* | tail -5 | cut -c1-260 | sed 's/^/PASO /'",
-   "paquete": "",
-   "sha": "",
-   "firma": "27e57fbfee1445e07ef19d5d5b2fe9e8f2845efd9b8556c5f4c19d620d2a1ead"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798655431,
    "modo": "ya",
    "orden": "cut -c1-330 /w/r/cruce/repasos.jsonl | sed 's/^/PASO /'; ls /w/r/cruce/copias /w/r/cruce/aportes | tr '\\n' ' ' | cut -c1-900 | sed 's/^/PASO /'; grep -aE 'se aprende con|no cabe|sin compilar|OOM' /w/r/registros/*mando-1798654593* | tail -5 | cut -c1-260 | sed 's/^/PASO /'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a487227fb4913250060ac4ec84d63533b43bfb28e39dcfbf0e5419f50eb4d521"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798655886,
+   "modo": "ya",
+   "orden": "grep -aE \"RITMO|Error|error\" /w/r/diag2.txt | cut -c1-300",
+   "paquete": "",
+   "sha": "",
+   "firma": "22a404418a1932a295f8282dfacf88b272be45dcb8a5a44b0cc93dfba83de496"
   }
  ]
 }
