@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798655862,
-   "modo": "ya",
-   "orden": "echo H4sICHVPNWsCA2RpYWcyLnB5AI1W3W7bNhS+91McaChAZgoj2cu2KPCwi7VAL7YBQ+8Mw2AkSuYqkQpJtTaMPNUeYS+2j5Jip0U2jIBk6Yjn//sOnSTJL3//ZSpFXlGlfS+dJNVS42SllQkqpSN5TaU1NBgKtlfUW0e1LveSvGwVtZY67TtLMDIYSbV1nYQWXm1wUiRJstAdlAL5o08p6A5W//TW4Nm6cp+SGbr+SNKT6RfqoEoGN4YlN59vKi0b0R+TlJQpbaVNs06GUF//mHDhlKwYF75vdWBJ7WlNHl5UxRK+ybZ8UcpeRmlnhddmp8wn28KjtiyIjovOVqoVrTwq5xdlK72nD3DMxqCEHIKNVRDvBlMGbQ0vFoT1sw8y6LJTYW+rUVKpOib9WbqKleGQEjJqeUF4Fi3ct/fkVBicob34pNXnnfRsz//D2IMsP16sNbPjuA4wN4XXaiPbRnxSJd53BjVnjahbKwPjKTrZra9zTq+vb2hTa+SbTm3027N9XT9HjbDRgrGCnK4pv8QQ114eEcmBfqLsnt4K6Zx+kOfY/KMLjB3oig5oz9CxGMpNVHp+Eyh317NOm3XO+aZI6Tdr1BdxvBWdBoQ0QGHD+LmYZUL2gEfF2BhqSvB0cw7ipWV1vco4fPVDrMlUnJdh8SlSjvWl5wjzghok1GA3mwR4Omd6Q4fXHE0SeVjnIuMbIcScF/TRnSoce3XxNGOimfbMAHxb0LmYUXw/UW4d6zzWYxIvgDdC6iVpA2YMnXIyqLldQB640WgflNvNwNztrf3IEN9DJalLSadkgdJ1W4yYjyVtjyyKeCzB1Eftd0EZcIpZTtJUZGH3cdBO+V2kBgYFpoblixphGXVAdRVKk8hIduVB0aa1DyzJxnXd5NdXwtsHpxLO76le/j+t5QuthYt83sThIdDOys+6iKgfFMjkE7yyg0DuHX1LiYhboTgOC2RziO2ObAV4UTpWAxdLvl3MaIPtLQptK8s+uAFj6p1EiilNL3l+l2WIPMAaCi0dc34cNHEirun09NwWh5G2i/Yns0UcmcKrAHLLoQ0MWzZbfsbxuB3JjdpjWKu7lFa3uPKUlj/gWsE7ZPltjCIliCDJ5sngzswrgfDNATFhFMiA5rEXySKITbvdIoGo4DYu0hfpPp7VHwdpgm4Vc5tJ4ND1XmG2xGHgIlOXY1e223l2ixkgG4HIxF28ptvddiZV77QJrE7+eP/h198pIpRObbF8KsiMB8UpMvGwybd0dUXLr6PlUSpuizwTq+bp/nL2oG8unk8kZ8IU4EcAJk+PSL8Qy/oppbuM3kRBfhbcTYLlRZDOohVEeRS1IIg8ws/JCXCZ8UJkdXSNjpt4quVZQac8y+JoiDXMM/48eUWnpIkaq/qJ3iRx6Ax+v47w4ReMnRk8cjv2O0M/ceXZ2Ndc3M6dnSfPetw59W0zTcmo/jGdSnUZAM6/OCwaf9n+rNKN7v4d3Jimr3xbfnc7fftCOt2/Bxw4Zs5ImqsO6Gr8M7IvRDlwNOHF7Ltg3w74mcpn+udjbTrPRnJx+C2tn95wGvpo6GvR8oUoP4teReBY0FO8A4JsxGCK3jpV6sqilMEpwuWn/zE+NryUbTm00p3/6nBqcsAD3oGXZhkf8+3TV+3+B/cNU8VbCQAA | base64 -d | gunzip > /w/diag2.py; python3 -u -W ignore /w/diag2.py $PWD /w/r/cruce > /w/r/diag2.txt 2>&1; grep -aE 'RITMO|Error|error|line ' /w/r/diag2.txt | cut -c1-420",
-   "paquete": "",
-   "sha": "",
-   "firma": "a487227fb4913250060ac4ec84d63533b43bfb28e39dcfbf0e5419f50eb4d521"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798655886,
    "modo": "ya",
    "orden": "grep -aE \"RITMO|Error|error\" /w/r/diag2.txt | cut -c1-300",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "14e927e6fdb3e8ed5d9c9cc772fb371e676334ee74d0877eb7a2c7f417534e81"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798656212,
+   "modo": "cortar",
+   "orden": "cmp datos/grande/practica.jsonl /w/r/cruce/banco.jsonl && cp /w/r/cruce/banco.jsonl ../cruce/banco.jsonl; python3 -u -W ignore ../diag3.py $PWD ../cruce 3,1.5,10 2>&1 | grep -aE --line-buffered 'RITMO|rror|line ' | cut -c1-300",
+   "paquete": "mandos/g1-1798656212.tgz",
+   "sha": "69ad361e784e7d6bb6fd41c57d3b6ddcbe1194f5ed029139d8f6d35391e81c6a",
+   "firma": "004e73f8ad1638b2deefe661976c099f58e78ef2866e1c499fbeb969e3956a57"
   }
  ]
 }
