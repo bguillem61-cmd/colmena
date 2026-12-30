@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798672150,
-   "modo": "ya",
-   "orden": "export PIDE=98672146222; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a serv-b --lineas 6; python3 -c 'print(\"hecho 98672146222\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "1456e4f87a2e61a3e654edc8fbb57754ae89944816c86bea2792a02b331ee210"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798672235,
    "modo": "ya",
    "orden": "export PIDE=98672234787; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a --lineas 9; python3 -c 'print(\"hecho 98672234787\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9d545371ba547c82232361f263532ba644781bb9578035392b09018b542ae1f8"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798672852,
+   "modo": "ya",
+   "orden": "export PIDE=98672851748; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/cruce.log | cut -c1-300' 20; python3 -c 'print(\"hecho 98672851748\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "9549a79c614a26758634badc916733c2badbcb5617b53c3cc7a353b1c0dbb2c3"
   }
  ]
 }
