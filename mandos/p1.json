@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798669529,
-   "modo": "luego",
-   "orden": "true; export LLAMA_DIR=/app; mkdir -p $SALIDA/gente; for i in 1 2 3 4 5; do python3 -c \"import urllib.request as u; open(\\\"/w/red-grande-1.gguf\\\",\\\"wb\\\").write(u.urlopen(\\\"https://raw.githubusercontent.com/bguillem61-cmd/colmena/94c4b6735ebdbaebfedfa885705561860c33b81a/grande/red-grande-1.gguf\\\",timeout=120).read())\" && break; sleep 5; done; python3 -m abierto.examen_gente --preguntas datos/grande/gente/preguntas.jsonl --lora /w/red-grande-1.gguf --lora-sha 87144b68878c9d88f035ec5d46fef261ef4da6be4207dcedadac5bb68561c9ee --salida $SALIDA/gente --trabajo /w/pc; python3 -m enjambre.al_registro p1gente $SALIDA gente/base.jsonl gente/ensenado.jsonl gente/base.json gente/ensenado.json gente/resumen.json gente/servidor.json",
-   "paquete": "mandos/p1-1798669529.tgz",
-   "sha": "792f19d81736fcf0d204ebcf7f1b82720da5d76f80aa7e5602edb6b300e57eef",
-   "firma": "25dd154aa05fb840788fc38900542462b8352b19b4ffbc537ae71b9c823016ac"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798669767,
    "modo": "ya",
    "orden": "mkdir -p /w/pc/registro-prep/registros; python3 -c \"\nfrom abierto import estudiar_qwen4 as eq\na=eq.argumentos().parse_args(['--salida','/w/pc/registro-prep','--trabajo','/w/pc'])\nprint('GRANDE: python en', eq.poner_programas(a), flush=True)\n\"; free -g | head -2; nproc; grep -m1 'model name' /proc/cpuinfo; nvidia-smi --query-gpu=name,driver_version,pcie.link.gen.max,pcie.link.width.current,memory.total --format=csv,noheader",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p1-1798671952.tgz",
    "sha": "1228967c9e2d5f283b459955b8ffd7e586d86ee6368a875d02592a0feba35bdd",
    "firma": "6add089fe358d16ec5b4a64b0697b6cf1e6451f37188e6f9a180d6adcd7f5968"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798672012,
+   "modo": "ya",
+   "orden": "export PIDE=98672011789; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p1-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672011789\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "f364df0d154991a135da80fc8a4f983ba576a14bb4017e1d12601cee16db4b61"
   }
  ]
 }
