@@ -26,6 +26,15 @@
    "paquete": "mandos/p1-1798669906.tgz",
    "sha": "792f19d81736fcf0d204ebcf7f1b82720da5d76f80aa7e5602edb6b300e57eef",
    "firma": "f0d3989115009a61a15bd4869616f6811e2bf649aee384d1efc1eb4f6a74a23f"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798671817,
+   "modo": "ya",
+   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n[ -s /w/pc/red-grande-1.safetensors ] || python3 -c \"import urllib.request as u; open('/w/pc/red-grande-1.safetensors','wb').write(u.urlopen('https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors',timeout=120).read())\"\n/w/pc/uv/bin/uv pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\n/w/pc/venv/bin/python -W ignore -c \"import banco.gimnasio; print('corrector: bien')\" || exit 1\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p1 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 6 --desde 10 > /w/resultados/p1-a.txt 2>&1; tail -c 1500 /w/resultados/p1-a.txt",
+   "paquete": "mandos/p1-1798671817.tgz",
+   "sha": "3a6a4212c7fcdfbf16f8f97285421977264037d8147db023401e1e7a4f82d575",
+   "firma": "ba20c3a2e95613a052fce79509b47b8a33d6f03ef4a23d66c08d1c914c19e90d"
   }
  ]
 }
