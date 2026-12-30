@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798672688,
-   "modo": "ya",
-   "orden": "export PIDE=98672688070; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 6000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | grep -a \"GRANDE\\|coseno\\|Error\\|fichas/s\" | tail -5 | cut -c1-420; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 20; python3 -c 'print(\"hecho 98672688070\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "23d0f2ead0cba963df107d209c0cc6019bf85c75c80c147a27554e19b9b1cf69"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798672732,
    "modo": "ya",
    "orden": "export PIDE=98672731958; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr \"\\r\" \"\\n\" < /w/resultados/p1-a.txt | grep \"^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO\" | grep -v NumPy | tail -3 | cut -c1-1200; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; ls -la /w/resultados/pc/cruce; curl -s -m 20 -o /dev/null -w \"%{http_code} %{size_download} %{speed_download}\\n\" \"http://88.5.80.243:58133/fichero?ruta=pc/cruce/p2-90.sobre\"' 40; python3 -c 'print(\"hecho 98672731958\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p1-1798672859.tgz",
    "sha": "5ec6bf7a65621e36dc8baec92957e154dafad46f70e5ddf22d0b52c4534c6bee",
    "firma": "19c1c2380c0687e8a43ba811de4b7e602a30c4e4938c1cfa758221afc6ee5010"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798672930,
+   "modo": "ya",
+   "orden": "export PIDE=98672929296; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr \"\\r\" \"\\n\" < /w/resultados/p1.txt | grep \"^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO\" | grep -v NumPy | tail -8 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98672929296\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "865be228bc664058e23b60b432266f5b30ef46df719c05a4797f97dce3272ac5"
   }
  ]
 }
