@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798670890,
-   "modo": "ya",
-   "orden": "export PIDE=98670885350; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira opciones --lineas 6; python3 -c 'print(\"hecho 98670885350\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "4b36873495ef424dd4470d78ff8f1b3045888e25c0e435940b435c2196b6474d"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670907,
    "modo": "ya",
    "orden": "export PIDE=98670906472; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza refs -- bash refs.sh; python3 -c 'print(\"hecho 98670906472\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b32cf728e14e0b24e522342c05384eb58f2985c5a9cfd0b6c577ba0917b754de"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798671165,
+   "modo": "ya",
+   "orden": "export PIDE=98671164452; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -5 /w/r/verdad/refs.log | cut -c1-500' 20; python3 -c 'print(\"hecho 98671164452\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "8050c55d995c3e35fa40e8ef4dedb334e69c9f46267350b93a442b0f563ab466"
   }
  ]
 }
