@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674164,
-   "modo": "ya",
-   "orden": "export PIDE=98674163603; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'chmod 600 paga; python3 crear_red.py arbol --red red --rpc http://127.0.0.1:8103 --publico http://136-36-139-116.sslip.io:50536 --paga paga --altas altas.json --manifiesto ficheros/manifiesto.json --campana ficheros/campana.json --banco ficheros/banco.jsonl --dia 45 --salida /w/red --mesa http://136-36-139-116.sslip.io:50497 --ajuste ensenar='\"'\"'{\"parte\":700,\"meta\":200000,\"vocabulario\":\"5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42\"}'\"'\"' && cp -r ficheros /w/red/ && red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a 0x8e0ff90a745561e44a2aec4bb28302680ec0c5a6,0x83e0e8c8c918d85410a90be2eda748eefce2eea5 --red /w/red/red.json --cuentas 20 --si' 200; python3 maquina.py lee /w/red/red.json; python3 -c 'print(\"hecho 98674163603\")'",
-   "paquete": "mandos/s1-1798674164.tgz",
-   "sha": "53587b55689a8b531d3fb8219ee9f3dc6e412932fa2fac2fa58d7b917929144c",
-   "firma": "bde2e8ba4c93f267db816d1234085d4d3d31de02ec527c316d348fbf4c00be93"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674210,
    "modo": "ya",
    "orden": "export PIDE=98674209277; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para; python3 maquina.py sh 'mkdir -p /w/pesos; for f in $(find /w/datos /w/serv /w/ensena /w/pc -name '\"'\"'*.gguf'\"'\"' -size +30M 2>/dev/null); do n=$(basename $f | tr A-Z a-z); n=${n/qwen3.6-35b-a3b-ud-/qwen3.6-35b-a3b-}; [ -f /w/pesos/$n ] || ln $f /w/pesos/$n; done; rm -rf /w/serv /w/red /w/mesa /w/ensena /w/r/verdad/anvil.json /w/r/verdad/*.log /w/r/verdad/*.pid; ls -la /w/pesos'; python3 -c 'print(\"hecho 98674209277\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798674299.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "8cf263b7e0b4ae0ca7ec97599f5f29019c1db82410b84ed26c8db324b32b9a7e"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674308,
+   "modo": "ya",
+   "orden": "export PIDE=98674307972; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --arbitro --contesta; python3 -c 'print(\"hecho 98674307972\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "75b61552b61ceec3649da06a3ffaa7e88f3919d562309ab884907a4c6ef185fd"
   }
  ]
 }
