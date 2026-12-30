@@ -62,7 +62,7 @@ en otro sitio. Se repite cada vez que cambie algo de `RED_SECRETOS`, y siempre j
 
 ```bash
 go run ./herramientas/caja cerrar "$(python3 -c 'import json;print(json.load(open("despliegue/servidores.json"))["codigo_copia"])')" caja-FECHA.json "$RED_SECRETOS"/*.hex "$RED_SECRETOS"/version/*.hex "$RED_SECRETOS"/desplegador
-go run ./herramientas/caja abrir caja-FECHA.json claves        # pide las 12 palabras y deja los ficheros en la carpeta nueva «claves»
+go run ./herramientas/caja abrir caja-FECHA.json ~/claves      # pide las 12 palabras y deja los ficheros en esa carpeta nueva; nunca dentro del repositorio
 ```
 
 ## 3. Una versión candidata para los servidores
@@ -130,7 +130,7 @@ red silla copia probar copia-llaves-FECHA.json    # pide las 12 palabras del pap
 
 - [ ] `probar` dice que sus palabras abren las nueve llaves. **Sin esto no se crean los contratos**: que la copia se abre de verdad solo lo puede
   saber ella. Los guiones solo comprueban que existe y que es la de los nueve puestos.
-- [ ] La huella que ve ella (ocho letras y números) es la misma que escribe `ensayo.py contratos` antes de crear nada.
+- [ ] La huella que ve ella (dieciséis letras y números) es la misma que escribe `ensayo.py contratos` antes de crear nada.
 - [ ] El fichero está guardado en dos sitios distintos, y las palabras, en papel, en otro.
 
 Si después se vuelve a hacer una máquina antes de crear los contratos, esa copia ya no sirve: se repite esto. `contratos` se niega con una vieja.
@@ -344,13 +344,22 @@ servidores no podría cambiar nada mientras el tercero funcione.
        --direccion https://raw.githubusercontent.com/CUENTA/REPOSITORIO/ordenes/vigencias/1
    ```
 
-   `RED` es `$RED_SECRETOS/despliegue/red-PERFIL.json`. Con esa `--direccion`, los ficheros de la vigencia los publica la propia orden. **Cambiar de modelo todavía no se puede**: los
-   puestos no firman ninguna vigencia hasta la versión en la que las cuentas sepan usarla.
+   `RED` es `$RED_SECRETOS/despliegue/red-PERFIL.json`. Con esa `--direccion`, los ficheros de la vigencia los publica la propia orden. Para hacer dos trabajos a la vez con el mismo modelo:
+   `--campana C1,C2 --banco B1,B2 --factor 1000,500`. Con ese `--factor`, los puntos del segundo valen la mitad. Lo aprobado no se puede borrar ni corregir: se arregla con otra vigencia.
 2. **La dueña lee la explicación y dice que sí.**
 3. `ensayo.py orden --permitir puesto-9.json` (se puede repetir la opción). Sus puestos la comprueban y la firman en unos minutos.
 4. `red silla accion ver puesto-9.json --red RED` dice quién ha firmado y, si alguno no, por qué.
 5. Con seis firmas, `red silla accion enviar puesto-9.json --red RED --paga "$RED_SECRETOS/desplegador"`. Desde ahí cuentan los siete días.
 6. Pasado el aviso, los servidores la hacen solos. Si no, `red silla accion ejecutar`.
+
+**Cambiar de modelo.** Nadie tiene que hacer nada el día del cambio: servidores, árbitros y voluntarios bajan el modelo nuevo en cuanto se aprueba y cambian solos. Antes de permitirla:
+
+- Que el modelo quepa en los servidores que contestan y arbitran, y que en su disco haya sitio para los dos. El árbitro guarda el viejo 40 días.
+- Que todos los servidores lleven ya una versión que sabe cambiar de modelo. Un voluntario con un programa anterior seguiría con el de antes y desde ese día no cobraría: hay que publicar la versión nueva con tiempo.
+- Probar el modelo de verdad: que un portátil lo mueva y que dos ordenadores distintos saquen las mismas cuentas con los umbrales de su manifiesto (`spec/MOTOR.md`).
+
+En el registro de cada servidor sale «la red va a usar otra IA: la bajo ya». Entonces la abre un momento, comprueba que calcula bien y vuelve a la de ahora. El día del cambio sale «la red usa ya otra IA». Si antes
+sale «no funciona en este servidor», «no cabe aquí» o «un trabajo que este programa no conoce», ese servidor no podrá contestar, o sus puestos no firmarán: hay que arreglarlo antes de esa fecha.
 
 Para parar una ya anunciada: `ensayo.py orden --vetar 0x…`. Si `mirar` avisa de «una acción que no conozco» y nadie la ha pedido, alguien tiene llaves de seis
 puestos: hay que dejar que la veten y cambiar las llaves de los servidores robados.
@@ -366,11 +375,12 @@ Con tres puestos por servidor, quien robe uno puede frenar los pagos y nadie pod
 **Hay que empezar antes del día 15.** El contrato deja un solo cambio cada siete días: el primero, siete días después de anunciarlo, y los otros, a los 14 y a los 21. El primer pago
 se firma hacia el día 37.
 
-1. En `servidores.json` se añaden `d` y `e`, cada uno en una empresa distinta, con sus puestos: `a` 1 y 4, `b` 2 y 5, `c` 3 y 6, `d` 7 y 8, `e` 9 (en el fichero se cuentan desde 0). Se
-   sube `tope_mes`.
-2. `ensayo.py encender`, `reiniciar`, `comisiones PERFIL --si` y `copia-llaves`. La dueña prueba la copia nueva: trae doce llaves, porque los puestos 7, 8 y 9 tienen la vieja y la nueva.
+1. En `servidores.json` se añaden `d` y `e`, cada uno en una empresa distinta, con sus puestos: `a` 1 y 7, `b` 2 y 5, `c` 3 y 6, `d` 4 y 8, `e` 9 (en el fichero se cuentan desde 0). Se
+   sube `tope_mes`. Así cada servidor lleva uno solo de los puestos que caducan más tarde (del 5 al 9): quien quisiera frenar la red más allá del año tendría que robar tres
+   servidores, y no dos.
+2. `ensayo.py encender`, `reiniciar`, `comisiones PERFIL --si` y `copia-llaves`. La dueña prueba la copia nueva: trae doce llaves, porque los puestos 4, 8 y 9 tienen la vieja y la nueva.
 3. `ensayo.py contratos PERFIL`. No crea nada: escribe la red con las puertas nuevas y apunta las llaves nuevas como de la empresa. Sin esto, la página diría que esos puestos los ocupa otra gente.
-4. Una decisión `puesto` para el 7, otra para el 8 y otra para el 9, como arriba. La cuenta que entra es la que dice `nube.py alta d` en `puestos`. Se permiten las tres en la misma orden y
+4. Una decisión `puesto` para el 4, otra para el 8 y otra para el 9, como arriba. La cuenta que entra es la que dice `nube.py alta d` en `puestos`. Se permiten las tres en la misma orden y
    se envían el mismo día: el servidor nuevo acepta sus puestos él solo.
 5. A los 21 días, `ensayo.py mirar`: los nueve contestan, cada uno en su servidor. No se borra ningún servidor viejo antes de que haya entregado todos sus puestos.
 6. Se publica una versión con la red nueva (paso 9). Hasta entonces, `red silla ver` en los programas ya instalados dirá que esos tres puestos no son de la empresa.
@@ -378,7 +388,7 @@ se firma hacia el día 37.
 ## Si `mirar` dice que una semana tiene trabajo y no se consigue pagar
 
 Tres puestos la vetan, o no se juntan seis firmas. Los demás siguen intentándolo y guardan los trabajos. Mientras dure no cierran ninguna semana vacía posterior:
-contarían como pagadas y nadie podría quitar nunca el puesto a quien lo frena.
+contarían como pagadas y solo la mayoría del trabajo podría quitar el puesto a quien lo frena (`red silla rescate`, desde el día 548).
 
 1. Mirar quién la veta: `red silla ver` y el registro de cada servidor. Si es un servidor nuestro averiado o con un programa viejo, se arregla y se paga sola.
 2. Si es otra persona a propósito, se espera a que caduquen sus puestos y los pide quien haya ganado más. No hay que tocar nada.

@@ -14,6 +14,8 @@ import (
 	"colmena/interno/asiento"
 	"colmena/interno/cartera"
 	"colmena/interno/claves"
+	"colmena/interno/libro"
+	"colmena/interno/motor"
 	"colmena/interno/perfil"
 	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
@@ -80,18 +82,21 @@ func correrArbitro(ctx context.Context, args []string) error {
 		return err
 	}
 	c.Datos = filepath.Join(dir, "arbitro-"+strings.ToLower(red.Contratos.Liquidador)[2:12])
-	m, _, err := abrirMotorDeRed(ctx, dir, *modelo, red, aviso, nil)
-	if err != nil {
-		return err
+	mirarModelos(ctx, c.Vigencias, c.Registro)
+	ia := nuevaIADeTodos(red, dir, *modelo, func(string) [][]byte { return nil }, c.Registro)
+	defer ia.Cerrar()
+	c.Motor = func(w *libro.Trabajo) motor.Motor { return ia.tareas(w.SHAManifiesto) }
+	if err := ia.abrirYa(ctx, ia.tareas(modeloDeAhora(c.Vigencias))); err != nil {
+		return nil // lo han parado antes de empezar
 	}
-	defer m.Cerrar()
-	c.Motor = m
 	a, err := asiento.Nuevo(c)
 	if err != nil {
 		return err
 	}
 	defer a.Cerrar()
 	go c.Sillas.Correr(ctx)
+	go c.Vigencias.Correr(ctx)
+	go adelantar(ctx, c.Vigencias, red, dir, guardaArbitro(red), ia.ensayar, c.Registro)
 	if *cada > 0 {
 		go func() {
 			t := time.NewTicker(*cada)
@@ -117,7 +122,7 @@ func prepararArbitro(ctx context.Context, c *asiento.Config, red perfil.Red, fic
 	for espera := 5 * time.Second; ; espera = min(2*espera, 5*time.Minute) {
 		x, k, err := nuevoComprobador(ctx, red, ficheros, otras, nil, aviso)
 		if err == nil {
-			c.Reglas, c.Azar, c.Cadena = x.Reglas, x.Azar, k
+			c.Reglas, c.Vigencias, c.Azar, c.Cadena = x.Reglas, x.Vigencias, x.Azar, k
 			if c.Sillas, err = vivas.Nuevo(vivas.Config{Red: red, Cadena: k, Puertas: func() []string { return otras }, Registro: c.Registro}); err == nil {
 				err = c.Sillas.Refrescar(ctx)
 			}

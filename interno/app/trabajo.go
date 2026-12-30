@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,17 +9,24 @@ import (
 
 	"colmena/interno/descarga"
 	"colmena/interno/motor"
+	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 )
 
 // trabajar intenta ayudar hasta que la persona pare. Los fallos se enseñan y se reintenta.
 func (a *App) trabajar(ctx context.Context) {
+	if a.cfg.Seguir != nil {
+		go a.cfg.Seguir(ctx)
+	}
 	espera := 10 * time.Second
 	for {
 		empezo := time.Now()
 		err := a.unaVuelta(ctx)
 		if ctx.Err() != nil {
 			return
+		}
+		if errors.Is(err, ErrOtroModelo) {
+			continue
 		}
 		a.ponerAveria(err)
 		if time.Since(empezo) > 5*time.Minute {
@@ -47,7 +55,63 @@ func (a *App) ponerAveria(err error) {
 	a.mu.Unlock()
 }
 
+// ponerAlDia cambia de IA si la red usa ya otra. Las charlas a medias terminan con la de antes. Si este ordenador no puede con la
+// nueva, se queda la que hay, para usarla en privado, y no se trabaja.
+func (a *App) ponerAlDia(ctx context.Context) (no *Averia, err error) {
+	if a.cfg.Vigente == nil {
+		return nil, nil
+	}
+	sha, no, err := a.cfg.Vigente(ctx)
+	if no != nil || err != nil {
+		return no, err
+	}
+	for ctx.Err() == nil {
+		select {
+		case <-a.abrirIA:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		a.mu.Lock()
+		igual, usos, r := a.manifB != nil && sobre.ID(a.manifB) == sha, a.usosIA, a.reparto
+		if !igual && usos == 0 {
+			a.reparto = nil
+		}
+		a.mu.Unlock()
+		if !igual && usos == 0 {
+			if r != nil {
+				_ = r.Cerrar()
+			}
+			a.cfg.IA.Cambiar(sha)
+			a.leerManifiesto(ctx)
+			a.mu.Lock()
+			a.infoIA, a.listo = nil, a.cfg.IA.Listo()
+			a.mu.Unlock()
+		}
+		a.abrirIA <- struct{}{}
+		if igual || usos == 0 {
+			break
+		}
+		_ = esperarUnPoco(ctx)
+	}
+	return nil, ctx.Err()
+}
+
+// soloEntregar mantiene un nodo sin IA: no trabaja, pero entrega lo que quedara por entregar de antes.
+func (a *App) soloEntregar(ctx context.Context, no *Averia) error {
+	a.ponerAveria(no)
+	n, err := a.cfg.NuevoNodo(ctx, nil, 1)
+	if err != nil {
+		return err
+	}
+	return cmp.Or(n.Correr(ctx), ctx.Err())
+}
+
 func (a *App) unaVuelta(ctx context.Context) error {
+	if no, err := a.ponerAlDia(ctx); err != nil {
+		return err
+	} else if no != nil {
+		return a.soloEntregar(ctx, no)
+	}
 	if err := a.bajar(ctx); err != nil {
 		return err
 	}

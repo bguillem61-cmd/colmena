@@ -53,8 +53,6 @@ func js(v any) []byte { b, _ := json.Marshal(v); return b }
 func (m *mundo) poner(b []byte) string { m.puertas[sobre.ID(b)] = b; return sobre.ID(b) }
 
 func nuevoMundo(t *testing.T) *mundo {
-	EnUso = true
-	t.Cleanup(func() { EnUso = false })
 	m := &mundo{t: t, aprobadas: map[[32]byte]cadena.Aprobacion{}, puertas: map[string][]byte{}, fuera: map[string][]byte{}}
 	m.red = perfil.Red{V: 1, Perfil: perfil.Perfiles["definitivo"]}
 	k := func(x string) string { return "0x" + strings.Repeat(x, 20) }
@@ -65,7 +63,7 @@ func nuevoMundo(t *testing.T) *mundo {
 	m.ahora = m.red.Contratos.Genesis + 1000
 	m.man = tipos.Manifiesto{V: 1, Fin: []int32{1, 106}, Prohibidas: []int32{0, 2, 105}, Motor: descarga.VersionMotor,
 		Plantilla: tipos.Plantilla{Inicio: []int32{2}, AbreTurno: []int32{105}, CierraTurno: []int32{106}, Sistema: "system\n", Usuario: "user\n", Asistente: "model\n", Entre: "\n"}}
-	m.man.Modelo.Licencia, m.man.Modelo.Sha256, m.man.Modelo.Fuentes = "MIT", strings.Repeat("0", 64), []string{"https://ejemplo.invalid/m.gguf"}
+	m.man.Modelo.Licencia, m.man.Modelo.Sha256, m.man.Modelo.Fuentes, m.man.Modelo.Archivo = "MIT", strings.Repeat("0", 64), []string{"https://ejemplo.invalid/m.gguf"}, "m.gguf"
 	c, man := m.campana(m.man, "la primera", nil)
 	m.red.Campana, m.red.Manifiesto = c, man
 	return m
@@ -349,6 +347,13 @@ func TestRevisarAntesDeFirmar(t *testing.T) {
 		"banco que nadie tiene":   {"no consigo el fichero", campana(func(c *tipos.Campana) { c.Banco = strings.Repeat("8", 64) })},
 		"campaña que nadie tiene": {"no consigo el fichero", func(v *Vigencia) { v.Trabajos[0].Campana = strings.Repeat("7", 64) }},
 		"manifiesto que cambian":  {"su sha256 es otro", func(v *Vigencia) { m.puertas[v.Trabajos[0].Manifiesto] = []byte("{}") }},
+		"mismo nombre que ahora":  {"se llama igual que el de ahora, «m.gguf»", modelo(func(m *tipos.Manifiesto) { m.Modelo.Archivo, m.Modelo.Sha256 = "m.gguf", strings.Repeat("1", 64) })},
+		"dos modelos a la vez": {"tienen que usar el mismo modelo", func(v *Vigencia) {
+			otro := m.man
+			otro.Modelo.Sha256 = strings.Repeat("2", 64)
+			c, man := m.campana(otro, "a la vez", nil)
+			v.Trabajos = append(v.Trabajos, Trabajo{Intentos, c, man, 1000})
+		}},
 	} {
 		v := m.vigencia(2, bueno)
 		c.cambia(&v)

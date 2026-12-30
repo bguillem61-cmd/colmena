@@ -343,13 +343,14 @@ func TestUnPuestoCompruebaLaVigencia(t *testing.T) {
 		Plantilla: tipos.Plantilla{Inicio: []int32{2}, AbreTurno: []int32{105}, CierraTurno: []int32{106}, Sistema: "system\n", Usuario: "user\n", Asistente: "model\n", Entre: "\n"}}
 	man.Modelo.Licencia, man.Modelo.Sha256, man.Modelo.Fuentes = "MIT", strings.Repeat("0", 64), []string{"https://ejemplo.invalid/m.gguf"}
 	idMan := poner(man)
+	m.red.Manifiesto = idMan // solo cambian los ejercicios
 	camp := poner(tipos.Campana{V: 1, Nombre: "otra", Tipo: "intentos", N: 1, Intentos: 4, MaxFichas: 512, Manifiesto: idMan, Banco: poner([]byte(`{"id":"a","enunciado":"1+1"}` + "\n"))})
 	caduca := m.ahora() + 3*m.red.Perfil.Dia
 	l, err := vigencias.Cargar(ctx, m.red, m, nil)
 	ok(t, err)
 	buena := vigencias.Vigencia{V: 1, Red: m.red.Contratos.Liquidador, N: 1, Desde: l.PrimerTurno(caduca), Trabajos: []vigencias.Trabajo{{Tipo: vigencias.Intentos, Campana: camp, Manifiesto: idMan, FactorMil: 1000}}}
 	const url = "https://red.ejemplo.org/vigencias/1/vigencia-1.json"
-	t.Cleanup(func() { vigencias.EnUso = false })
+	t.Cleanup(func() { vigencias.EnUso = true })
 	for i, x := range []struct {
 		dice   string
 		cambia func(v *vigencias.Vigencia)
@@ -594,6 +595,20 @@ func TestVetarLoQueNadiePermitio(t *testing.T) {
 			t.Fatalf("%+v %v", r, err)
 		}
 		ok(t, m.Avanzar(2*dia))
+	}
+
+	// Pero un permiso que se quedó de una red anterior no puede ser nada de lo anunciado en esta: no apaga el veto.
+	vieja := m.puesto(8, 0x62, 3)
+	vieja.Red = dir(0xb1)
+	idOtra := m.anunciar(m.puesto(9, 0x61, 3))
+	s := m.mesa(5, t.TempDir())
+	for dias := range 2 {
+		r, err := s.Vuelta(ctx, Decisiones{Permitidas: crudas(vieja)}, true)
+		ok(t, err)
+		if veta := s.apunte(Texto(idOtra)).Veto != ""; veta != (dias == 1) || !strings.Contains(strings.Join(r.Avisos, " "), "otra red") {
+			t.Fatalf("a los %d días: %v %+v", dias, veta, r)
+		}
+		ok(t, m.Avanzar(dia))
 	}
 }
 

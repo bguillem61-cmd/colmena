@@ -32,9 +32,7 @@ import (
 // comprobado: bastaría con trabajar bien una vez. Para el final quedan los trabajos de quien ya está pillado en la
 // misma época: no cobra lo que no le avalen, y el tiempo hace falta para los demás.
 type arbitro struct {
-	a  *Asiento
-	m  motor.Motor
-	ej []tipos.Ejercicio
+	a *Asiento
 
 	mu      sync.Mutex
 	colas   [3][]*trabajoArbitro // 0: en duda; 1: los demás; 2: para el final
@@ -44,6 +42,8 @@ type arbitro struct {
 	otra    map[uint64]bool      // turnos ya mirados en los que hay algo nuevo
 	epocas  map[uint32]*pillados
 	oidoRed int64     // ms del último arbitraje de un árbitro de red.json
+	modelo  string    // con cuál se está arbitrando
+	cambia  int64     // hasta cuándo se sigue con él, si queda algo suyo
 	reparto time.Time // no volver antes a intentar lo que no se dejó entregar
 	contar  EstadoArbitro
 }
@@ -98,10 +98,10 @@ func nuevoArbitro(a *Asiento) (*arbitro, error) {
 	if k := a.c.ClaveArbitro; k != nil && !a.r.EsArbitro(direccion(k)) {
 		return nil, fmt.Errorf("la clave del árbitro (%s) no está en la lista de árbitros de red.json", direccion(k).Hex())
 	}
-	if len(a.c.Ejercicios) != a.r.Campana.N {
+	if a.r.Vigencias()[0].Trabajos[0].Ejercicios() == nil {
 		return nil, errors.New("el árbitro necesita el banco de ejercicios completo")
 	}
-	return &arbitro{a: a, m: a.c.Motor, ej: a.c.Ejercicios, en: map[string]bool{}, otra: map[uint64]bool{}, epocas: map[uint32]*pillados{}}, nil
+	return &arbitro{a: a, en: map[string]bool{}, otra: map[uint64]bool{}, epocas: map[uint32]*pillados{}}, nil
 }
 
 // firmante es alguien con cuya clave arbitra este programa: un árbitro de red.json (puesto 0) o quien ocupa un puesto, de 1 a 9.
@@ -244,9 +244,22 @@ func (x *arbitro) sacar() *trabajoArbitro {
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
+	modelo := func(t *trabajoArbitro) string {
+		if l := x.a.r.Vigencia(t.turno).Trabajos; len(l) > 0 {
+			return l[0].SHAManifiesto
+		}
+		return ""
+	}
+	toca := func(t *trabajoArbitro) bool { return x.leToca(t, firman[0], ahora) }
+	vale := toca
+	// Cambiar de IA tarda: mientras quede algo del mismo modelo se sigue con él una hora, y entonces se vuelve a mirar qué va antes.
+	mismo := func(t *trabajoArbitro) bool { return modelo(t) == x.modelo && toca(t) }
+	if ahora < x.cambia && slices.ContainsFunc(x.colas[:], func(c []*trabajoArbitro) bool { return slices.ContainsFunc(c, mismo) }) {
+		vale = mismo
+	}
 	for _, i := range []int{x.sigue, 1 - x.sigue, 2} {
 		c := &x.colas[i]
-		n := slices.IndexFunc(*c, func(t *trabajoArbitro) bool { return x.leToca(t, firman[0], ahora) })
+		n := slices.IndexFunc(*c, vale)
 		if n < 0 {
 			continue
 		}
@@ -254,6 +267,9 @@ func (x *arbitro) sacar() *trabajoArbitro {
 			x.sigue = 1 - i
 		}
 		t := (*c)[n]
+		if m := modelo(t); m != x.modelo || ahora >= x.cambia {
+			x.modelo, x.cambia = m, ahora+max(x.a.c.Red.Perfil.Dia/24, 1)
+		}
 		*c = slices.Delete(*c, n, n+1)
 		delete(x.en, t.id)
 		return t
@@ -556,8 +572,12 @@ func (x *arbitro) calcular(ctx context.Context, t *trabajoArbitro, h *tareaArbit
 	}
 	q := t.juicio.Toca
 	ta := rec.Tareas[q.J]
-	n, id := a.r.Ejercicio(t.turno, azT, ab.Quien, q.J)
-	if id != ta.E || x.ej[n].ID != id {
+	w := a.r.Trabajo(t.turno, rec.Campana)
+	if w == nil || w.Ejercicios() == nil {
+		return errors.New("no tengo los ejercicios con los que se hizo ese recibo")
+	}
+	n, id := w.Ejercicio(a.r.Liquidador, t.turno, azT, ab.Quien, q.J)
+	if id != ta.E {
 		return errors.New("el banco de ejercicios no coincide con el recibo")
 	}
 	guardar := func() {
@@ -571,7 +591,7 @@ func (x *arbitro) calcular(ctx context.Context, t *trabajoArbitro, h *tareaArbit
 		}
 		h.Avance.Guardar = guardar
 		antes := h.Avance.Hechas
-		rev, veredicto, err := x.medir(c, x.ej[n], ta.R[q.A], h.Avance, t.turno, azT, ab.Quien, q.J, q.A)
+		rev, veredicto, err := x.medir(c, w, w.Ejercicios()[n], ta.R[q.A], h.Avance, t.turno, azT, ab.Quien, q.J, q.A)
 		if err == nil && veredicto == libro.Mal && !h.Otra {
 			// Antes de quitarle nada a nadie se repite entero, y vale lo que salga la segunda vez: un cálculo averiado
 			// puede dar «mal» a un trabajo bueno, pero no «bien» a uno inventado.
@@ -603,22 +623,22 @@ func (x *arbitro) calcular(ctx context.Context, t *trabajoArbitro, h *tareaArbit
 	}
 }
 
-func (x *arbitro) medir(ctx context.Context, ej tipos.Ejercicio, r tipos.Intento, v *motor.Avance, turno uint64, azT [32]byte, autor common.Address, j, intento int) (tipos.Revision, string, error) {
-	a := x.a
-	entrada, err := motor.Entrada(ctx, x.m, a.r.Manifiesto, nodo.MensajesDe(ej))
+func (x *arbitro) medir(ctx context.Context, w *libro.Trabajo, ej tipos.Ejercicio, r tipos.Intento, v *motor.Avance, turno uint64, azT [32]byte, autor common.Address, j, intento int) (tipos.Revision, string, error) {
+	m := x.a.c.Motor(w)
+	entrada, err := motor.Entrada(ctx, m, w.Manifiesto, nodo.MensajesDe(ej))
 	if err != nil {
 		return tipos.Revision{}, "", err
 	}
-	p, err := nodo.PeticionDe(entrada, a.r.Manifiesto, a.r.Campana, ej.ID, a.c.Red.Manifiesto, turno, azT, autor, j, intento)
+	p, err := nodo.PeticionDe(entrada, w.Manifiesto, w.Campana, ej.ID, w.SHAManifiesto, turno, azT, autor, j, intento)
 	if err != nil {
 		return tipos.Revision{}, "", err
 	}
-	rev, err := x.m.Revisar(ctx, p, motor.Respuesta{Fichas: r.F, Fin: r.X, Avance: v})
+	rev, err := m.Revisar(ctx, p, motor.Respuesta{Fichas: r.F, Fin: r.X, Avance: v})
 	if err != nil {
 		return rev, "", err
 	}
 	rev.Dicha = r.W
-	return rev, motor.Veredicto(rev, a.r.TMil(), a.r.Manifiesto.Umbrales), nil
+	return rev, motor.Veredicto(rev, w.TMil(), w.Manifiesto.Umbrales), nil
 }
 
 // entregarPendientes vuelve a intentar lo que no llegó a seis acuses. Si sigue sin poder, lo deja para dentro de un rato.

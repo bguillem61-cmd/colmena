@@ -303,7 +303,7 @@ func TestProbarLaCopiaDesdeLaPagina(t *testing.T) {
 		return b
 	}
 	b, buenas := hacer(p), strings.Fields(palabrasDuena)
-	if r, err := probarCopia(b, nil); err != nil || r.Puestos != 9 || len(r.Huella) != 8 || r.Codigo != codigo || r.Creada == "" || r.Abre || r.Ninguna || r.Otra {
+	if r, err := probarCopia(b, nil); err != nil || r.Puestos != 9 || len(r.Huella) != 16 || r.Codigo != codigo || r.Creada == "" || r.Abre || r.Ninguna || r.Otra {
 		t.Fatalf("sin palabras: %+v %v", r, err)
 	}
 	if r, err := probarCopia(b, buenas); err != nil || !r.Abre || r.Otra || r.Ninguna || len(r.Malas) != 0 {

@@ -33,9 +33,9 @@ const (
 	maxFactor   = 1_000_000
 )
 
-// EnUso dice si las cuentas y los ordenadores que ayudan trabajan ya con LaDe. Mientras no, solo se firman en una cadena local: aprobar
-// una no cambiaría nada, y como no se puede borrar, algún día se juzgaría con otro modelo el trabajo hecho desde su fecha.
-var EnUso = false
+// EnUso dice si los puestos firman vigencias. Si se apaga, solo en una cadena local: una aprobada no se puede borrar, así que no debe
+// aprobarse ninguna con programas que no sepan usarla.
+var EnUso = true
 
 // Trabajo es una de las cosas que hacen a la vez los ordenadores que ayudan. Cada tipo tiene sus reglas.
 type Trabajo struct {
@@ -151,9 +151,9 @@ func Pedir(ctx context.Context, traer Traer, sha, donde string) ([]byte, error) 
 // Lista son las vigencias que valen, tal como estaba el Registro en un momento.
 type Lista struct {
 	red       perfil.Red
-	valen     []Vigencia // por orden; la primera es la de red.json
-	aprobadas int        // número de la última aprobada, valga o no
-	leida     int64      // hora de la cadena
+	valen     []Vigencia          // por orden; la primera es la de red.json
+	aprobadas []cadena.Aprobacion // todas, valgan o no
+	leida     int64               // hora de la cadena
 }
 
 // Cargar lee del Registro todas las aprobadas y descarta las que no valen: las que llegaron tarde, las que no empiezan después
@@ -161,12 +161,20 @@ type Lista struct {
 // así que a todos los programas les sale la misma lista. Si no se consigue el fichero de alguna, no hay lista: quien la pide
 // debe seguir con la que tenía.
 func Cargar(ctx context.Context, red perfil.Red, reg Registro, traer Traer) (Lista, error) {
+	return cargar(ctx, red, reg, traer, nil)
+}
+
+// cargar sigue desde lo que ya se sabía: lo aprobado no cambia nunca.
+func cargar(ctx context.Context, red perfil.Red, reg Registro, traer Traer, antes *Lista) (Lista, error) {
 	al, err := reg.Ahora(ctx) // primero la hora: así es seguro que hasta entonces no falta ninguna
 	if err != nil {
 		return Lista{}, err
 	}
 	l := Lista{red: red, valen: []Vigencia{deRed(red)}, leida: al}
-	for n := 1; ; n++ {
+	if antes != nil {
+		l.valen, l.aprobadas, l.leida = antes.Valen(), antes.aprobadas, max(al, antes.leida)
+	}
+	for n := l.Siguiente(); ; n++ {
 		a, err := reg.Aprobado(ctx, Clave(n))
 		if err != nil {
 			return Lista{}, err
@@ -182,7 +190,7 @@ func Cargar(ctx context.Context, red perfil.Red, reg Registro, traer Traer) (Lis
 		if err != nil {
 			return Lista{}, fmt.Errorf("la vigencia %d está aprobada y no consigo su fichero: %w", n, err)
 		}
-		l.aprobadas = n
+		l.aprobadas = append(l.aprobadas[:n-1:n-1], a)
 		if v, err := Leer(b); err == nil && v.Red == l.valen[0].Red && v.N == n && v.Desde > l.Ultima().Desde && a.Cuando+Antelacion*red.Perfil.Dia <= l.Inicio(v.Desde) {
 			l.valen = append(l.valen, v)
 		}
@@ -207,7 +215,7 @@ func (l Lista) LaDe(turno uint64) (v Vigencia, segura bool) {
 func (l Lista) Ultima() Vigencia { return l.valen[len(l.valen)-1] }
 
 // Siguiente es el número de la próxima que se puede aprobar.
-func (l Lista) Siguiente() int { return l.aprobadas + 1 }
+func (l Lista) Siguiente() int { return len(l.aprobadas) + 1 }
 
 // Valen son todas las que valen, por orden, desde la de red.json.
 func (l Lista) Valen() []Vigencia { return append([]Vigencia(nil), l.valen...) }

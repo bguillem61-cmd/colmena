@@ -93,9 +93,15 @@ func (a *Asiento) calcular(ctx context.Context, e uint32, l []libro.Cerrado, car
 	defer fin()
 	// Qué acuses valen depende de quién ocupaba cada puesto: todos usan una historia que llega al menos al
 	// final de la espera de esta época. Antes de esa hora las cuentas son solo una estimación.
-	if ahora, err := a.c.Cadena.Ahora(c); err != nil {
+	ahora, err := a.c.Cadena.Ahora(c)
+	if err != nil {
 		return nil, fmt.Errorf("no puedo leer la hora de la cadena: %w", err)
-	} else if err := a.sil.AlMenos(c, min(ahora, a.r.Madura(e))); err != nil {
+	}
+	if err := a.sil.AlMenos(c, min(ahora, a.r.Madura(e))); err != nil {
+		return nil, err
+	}
+	// Lo mismo con qué modelo tocaba en cada turno: con uno sin saber, las cuentas saldrían mal y parecerían buenas.
+	if err := a.c.Vigencias.AlMenos(ctx, a.r.UltimoTurno(e, ahora)); err != nil {
 		return nil, err
 	}
 	pres, err := a.c.Cadena.Presupuesto(c, e)
@@ -316,7 +322,7 @@ func (q cola) antes(e uint32) bool { return q.hay && q.e < e && int64(q.e) != q.
 
 // tapa dice si cerrar esa época sin pagar a nadie taparía un bloqueo. Tres puestos podrían vetar todas las que tienen trabajo y
 // dejar pasar las vacías. Cada una cuenta como pagada: retrasa los 240 DIA y sube las semanas que hay que haber cobrado para
-// pedir un puesto caducado, así que nadie podría echarlos nunca.
+// pedir un puesto caducado, así que solo podría echarlos la mayoría del trabajo, desde el DIA 548.
 func (q cola) tapa(e uint32) bool { return q.atascada >= 0 && q.atascada < int64(e) }
 
 // siguiente busca la primera época que toca cerrar. Tras insistir 60 DIA en una, pasa a la siguiente. Si no salen sus cuentas, o no
@@ -401,13 +407,13 @@ func (a *Asiento) avisarAtasco(q cola) error {
 	if err != nil {
 		return err
 	}
-	por, sigue := "no se juntan seis firmas", "No cierro ninguna semana posterior sin trabajo: contaría como pagada, y así no se podría cambiar nunca a quien lo impide. "+
-		"Cuando se le acabe el plazo, su puesto lo podrá pedir otra persona. Si no es a propósito y hay que seguir, lo decide una persona con --cerrar-vacias"
+	por, sigue := "no se juntan seis firmas", "No cierro ninguna semana posterior sin trabajo: contaría como pagada, y así no se podría ocupar el puesto de quien lo impide cuando caduque. "+
+		"Desde el DIA 548 también puede cambiarlo la mayoría del trabajo: red silla rescate. Si no es a propósito y hay que seguir, lo decide una persona con --cerrar-vacias"
 	if s.Vetos > 0 {
 		por = fmt.Sprintf("la han vetado %d veces", s.Vetos)
 	}
 	if a.c.CerrarVacias {
-		sigue = "Aun así cierro las semanas sin trabajo, porque se ha arrancado con --cerrar-vacias: mientras se haga, no se podrá cambiar a quien lo impide"
+		sigue = "Aun así cierro las semanas sin trabajo, porque se ha arrancado con --cerrar-vacias: mientras se haga, solo la mayoría del trabajo podrá cambiar a quien lo impide (red silla rescate)"
 	}
 	a.problema("atasco", fmt.Sprintf("la época %d tiene trabajo y no se consigue pagar: %s. %s", q.atascada, por, sigue), nil)
 	return nil

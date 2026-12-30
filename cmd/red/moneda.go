@@ -149,7 +149,7 @@ func monedaAbrir(ctx context.Context, args []string) error {
 	case desde >= m.Apertura:
 		return fmt.Errorf("%w.\n%s", cadena.ErrNoSePuedeAbrir, cuandoSeEnvia(red, m))
 	case k != nil && crypto.PubkeyToAddress(k.PublicKey) != c.Empresa():
-		return fmt.Errorf("esa clave es de la cuenta %s, y la moneda solo la puede abrir la de la empresa: %s", crypto.PubkeyToAddress(k.PublicKey).Hex(), c.Empresa().Hex())
+		return fmt.Errorf("esa clave es de la cuenta %s, y la moneda solo la puede abrir la de la empresa: %s. Si esa es una cartera de varias firmas, repite la orden sin --clave-fichero: te dirá qué hay que enviar desde ella", crypto.PubkeyToAddress(k.PublicKey).Hex(), c.Empresa().Hex())
 	}
 	fmt.Printf(`Vas a adelantar la apertura de %s (%s).
 

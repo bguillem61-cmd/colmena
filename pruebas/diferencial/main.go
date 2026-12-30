@@ -43,6 +43,7 @@ type caso struct {
 	Cargado     map[string]string `json:"cargado"` // lo que dice la propuesta
 	Gastado     map[string]string `json:"gastado"` // en épocas pagadas anteriores
 	Objetos     []objeto          `json:"objetos"`
+	Siguen      []vigencia        `json:"siguen"`   // con qué se trabaja después de lo de red.json
 	Sillas      []cambio          `json:"sillas"`   // quién ha ocupado cada puesto y desde cuándo
 	NoValen     int               `json:"no_valen"` // acuses de quien no ocupaba ese puesto a esa hora
 	Azar        map[string]string `json:"azar"`     // ronda → valor
@@ -50,6 +51,47 @@ type caso struct {
 	Resumen     string            `json:"resumen"`
 	Raiz        string            `json:"raiz"`
 	Motivo      string            `json:"motivo"`
+}
+
+type vigencia struct {
+	Desde    uint64    `json:"desde"`
+	Trabajos []trabajo `json:"trabajos"`
+}
+
+type trabajo struct {
+	SHACampana    string          `json:"sha_campana"`
+	SHAManifiesto string          `json:"sha_manifiesto"`
+	Factor        int64           `json:"factor_mil"`
+	Campana       json.RawMessage `json:"campana"`
+	Manifiesto    json.RawMessage `json:"manifiesto"`
+	Banco         []string        `json:"banco"`
+}
+
+// cambiar inventa cambios de modelo, de ejercicios y de límites en mitad de la época. A veces se hacen dos trabajos a la vez.
+func cambiar(z *rand.Rand, r *redfalsa.Red, desde, hasta uint64) (l []vigencia) {
+	var siguen []libro.Vigencia
+	t := desde - 3
+	for i := range z.IntN(4) {
+		t += 1 + uint64(z.IntN(int(hasta-desde)/2+3))
+		v, x := libro.Vigencia{Desde: t}, vigencia{Desde: t}
+		for j := range 1 + z.IntN(2) {
+			c, m := r.Campana, r.Manifiesto
+			c.N, c.Intentos, c.MaxFichas, c.Tipo = 1+z.IntN(60), 1+z.IntN(3), 50+z.IntN(80), []string{"intentos", "intentos", "intentos", "examen"}[z.IntN(4)]
+			m.Modelo.Nombre, m.Modelo.Sha256 = fmt.Sprint("otro ", i), sobre.ID([]byte{byte(i)})
+			m.Muestreo.TMil, m.Umbrales.MinW = []int{1000, 700, 1200}[z.IntN(3)], []int64{10000, 4000, 1}[z.IntN(3)]
+			m.Umbrales.RBien, m.Umbrales.RMal, m.Umbrales.SaltoD = 60+z.Int64N(40), 150+z.Int64N(100), 2000+z.Int64N(2000)
+			w := redfalsa.HacerTrabajo(fmt.Sprintf("ej%d%d", i, j), []int64{1000, 1, 333, 500, 999, 1001, 2500, 1_000_000}[z.IntN(8)], c, m)
+			v.Trabajos = append(v.Trabajos, w.Trabajo)
+			y := trabajo{SHACampana: w.SHACampana, SHAManifiesto: w.SHAManifiesto, Factor: w.Factor, Campana: w.FCampana, Manifiesto: w.FManifiesto}
+			for _, e := range w.Ejercicios() {
+				y.Banco = append(y.Banco, e.ID)
+			}
+			x.Trabajos = append(x.Trabajos, y)
+		}
+		siguen, l = append(siguen, v), append(l, x)
+	}
+	r.Reglas.PonerVigencias(siguen)
+	return l
 }
 
 // trabajado es de donde sale quién repasa: los puntos con los que cobró cada cuenta en la época ref; null = ninguna.
@@ -182,6 +224,7 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 		panic(err)
 	}
 	rg.PonerSillas(h)
+	c.Siguen = cambiar(z2, r, desde, hasta)
 	for _, x := range historia {
 		c.Sillas = append(c.Sillas, cambio{x.Silla, x.Desde, sobre.Dir(x.Quien)})
 	}
@@ -355,8 +398,9 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 		return max(0, min(w, tope))
 	}
 	lpDe := func(v tipos.Revision) []byte { b, _ := sobre.B64.DecodeString(v.Lp); return b }
+	var hace *libro.Trabajo // el del recibo que se mira
 	sale := func(v tipos.Revision, w int64) string {
-		return rg.Veredicto(&libro.Dictamen{N: v.N, SumaM: v.SumaM, SumaW: v.SumaW, SumaE: v.SumaE, MaxD: v.MaxD, Marca: v.Marca}, w)
+		return hace.Veredicto(&libro.Dictamen{N: v.N, SumaM: v.SumaM, SumaW: v.SumaW, SumaE: v.SumaE, MaxD: v.MaxD, Marca: v.Marca}, w)
 	}
 	// alBorde busca el primer valor en el que el veredicto empeora, y se queda en él o justo antes: es donde dos
 	// calculadores que redondean distinto dejan de decir lo mismo.
@@ -431,8 +475,10 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 				if estilo == repetitivo {
 					huecos = 1
 				}
+				x.Cual = z2.IntN(2)
+				hace = x.Hace(t)
 				b := x.Trabajo(t, huecos, func(_ tipos.Ejercicio, j, a int) tipos.Intento {
-					n, fin := r.Largo(x.Dir(), t, j, a), "eog"
+					n, fin := min(r.Largo(x.Dir(), t, j, a), hace.Campana.MaxFichas), "eog"
 					switch {
 					case estilo == repetitivo:
 						n = redfalsa.FichasPara(2)
@@ -441,7 +487,7 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 							return tipos.Intento{F: []int32{}, X: "eog", W: una(0, 125, 70)}
 						}
 						return tipos.Intento{X: "eog", W: una(0, 125, 70)} // en JSON, null
-					case n == r.Campana.MaxFichas:
+					case n == hace.Campana.MaxFichas:
 						fin = []string{"largo", "eog"}[z.IntN(2)]
 					case z.IntN(10) == 0:
 						fin = "bucle"
@@ -477,7 +523,7 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 				case 8: // un salto en las tareas, con el ejercicio que tocaba
 					az, _ := r.Azar(rg.RondaTareas(t))
 					ult.J++
-					_, ult.E = rg.Ejercicio(t, az, x.Dir(), ult.J)
+					_, ult.E = hace.Ejercicio(rg.Liquidador, t, az, x.Dir(), ult.J)
 				case 9:
 					b.Tareas[0], *ult = *ult, b.Tareas[0]
 				case 10:
@@ -489,10 +535,17 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 				case 13:
 					ult.R[0].X = "largo"
 				}
+				if l := rg.Vigencias(); z2.IntN(12) == 0 { // lo de otra vigencia, entero o a medias
+					w := l[z2.IntN(len(l))].Trabajos[0]
+					if b.Campana = w.SHACampana; z2.IntN(2) == 0 {
+						b.Manifiesto = w.SHAManifiesto
+					}
+				}
 				o := poner(redfalsa.Cerrar(x.K, tipos.TRecibo, b), (rg.InicioTurno(t+1)-1)*1000)
-				if o == nil || o.Recibo.Malo != "" {
+				if o == nil || rg.Defecto(o) != "" {
 					continue
 				}
+				hace = rg.Trabajo(t, b.Campana)
 				az, _ := r.Azar(rg.RondaRepaso(t))
 				var cuenta common.Address
 				if a := altas.En(x.Dir(), t); a != nil {
@@ -500,9 +553,9 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 				}
 				q, hay := rg.Toca(az, o, cuenta)
 				if !hay { // no cobra: nadie debería repasarlo, pero alguno lo hace
-					q = libro.Tocado{J: z.IntN(len(o.Recibo.Tareas)), A: z.IntN(r.Campana.Intentos)}
+					q = libro.Tocado{J: z.IntN(len(o.Recibo.Tareas)), A: z.IntN(hace.Campana.Intentos)}
 				}
-				otro := libro.Tocado{J: z.IntN(len(o.Recibo.Tareas)), A: z.IntN(r.Campana.Intentos)}
+				otro := libro.Tocado{J: z.IntN(len(o.Recibo.Tareas)), A: z.IntN(hace.Campana.Intentos)}
 				medidas := map[libro.Tocado]tipos.Revision{} // cada intento es como es, lo mire quien lo mire
 				mira := func(q libro.Tocado) (tipos.Revision, int64) {
 					q.Puntos = 0

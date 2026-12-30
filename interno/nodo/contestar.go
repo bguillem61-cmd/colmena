@@ -57,13 +57,14 @@ type destino struct {
 }
 
 type respuestas struct {
-	n    *Nodo
-	mu   sync.Mutex
-	m    map[string]*respuesta
-	cola chan *respuesta
-	en   int           // en marcha o en cola
-	muda chan struct{} // se cierra cuando cambia el número de sitios libres
-	ctx  context.Context
+	n      *Nodo
+	mu     sync.Mutex
+	m      map[string]*respuesta
+	cola   chan *respuesta
+	en     int           // en marcha o en cola
+	ultima bool          // va a cerrar: no coge más
+	muda   chan struct{} // se cierra cuando cambia el número de sitios libres
+	ctx    context.Context
 }
 
 func nuevasRespuestas(n *Nodo) *respuestas {
@@ -81,7 +82,53 @@ func (r *respuestas) sumar(d int) {
 func (r *respuestas) libres() (int, <-chan struct{}) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.ultima {
+		return 0, r.muda
+	}
 	return max(0, 1-r.en), r.muda
+}
+
+// terminar no coge más preguntas y espera a acabar las que ya tiene, también a que las puertas tengan enteras las respuestas.
+func (r *respuestas) terminar(ctx context.Context) {
+	r.mu.Lock()
+	r.ultima = true
+	r.mu.Unlock()
+	r.sumar(0)
+	c, fin := context.WithTimeout(ctx, maxRespuesta)
+	defer fin()
+	for {
+		r.mu.Lock()
+		quedan, muda := r.en, r.muda
+		r.mu.Unlock()
+		if quedan == 0 {
+			break
+		}
+		select {
+		case <-muda:
+		case <-c.Done():
+			return
+		}
+	}
+	for t := time.Now(); time.Since(t) < 10*time.Second && r.enviando() && c.Err() == nil; { // una puerta apagada no lo para
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func (r *respuestas) enviando() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, x := range r.m {
+		x.mu.Lock()
+		vivo := false
+		for _, d := range x.destinos {
+			vivo = vivo || d.vivo
+		}
+		x.mu.Unlock()
+		if vivo {
+			return true
+		}
+	}
+	return false
 }
 
 // correr sondea todas las puertas y contesta de una en una.
@@ -296,7 +343,7 @@ func (r *respuestas) contestar(ctx context.Context, x *respuesta) {
 	defer fin()
 	fichas := 0
 	acabar := func(final enlace.TrozoClaro) {
-		final.Modelo, final.Fichas = n.c.Red.Manifiesto, fichas
+		final.Modelo, final.Fichas = n.abierto, fichas
 		b, _ := json.Marshal(final)
 		x.poner(b, true, fichas == 0)
 	}

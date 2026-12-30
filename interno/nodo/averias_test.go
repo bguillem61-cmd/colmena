@@ -138,7 +138,7 @@ func (c *campo) evidencia() {
 			az, _ := c.red.Azar.Pedir(ctx, c.red.Reglas.RondaTareas(r.Turno))
 			autor := common.HexToAddress(r.Nodo)
 			for _, ta := range r.Tareas {
-				i, _ := c.red.Reglas.Ejercicio(r.Turno, az.Azar, autor, ta.J)
+				i, _ := c.red.Ejercicio(r.Turno, az.Azar, autor, ta.J)
 				e, err := motor.Entrada(ctx, m, c.red.Manifiesto, MensajesDe(c.red.Ejercicios[i]))
 				if err != nil {
 					c.t.Fatal(err)

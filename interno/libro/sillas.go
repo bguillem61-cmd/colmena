@@ -60,6 +60,9 @@ func NuevasSillas(l []CambioSilla, al int64) (*Sillas, error) {
 		}
 		p := s.por[c.Silla]
 		if n := len(p); n > 0 {
+			if p[n-1].Quien == c.Quien {
+				continue // un relevo por mayoría la renueva: sigue la misma persona, no ha cambiado de manos
+			}
 			p[n-1].Hasta = c.Desde
 		}
 		s.por[c.Silla] = append(p, Periodo{Silla: c.Silla, Quien: c.Quien, Desde: c.Desde, Hasta: SinFin, Primero: k < tipos.NumPuestos})

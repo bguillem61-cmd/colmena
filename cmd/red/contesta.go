@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"colmena/interno/cartera"
 	"colmena/interno/claves"
@@ -71,32 +70,16 @@ func correrContesta(ctx context.Context, args []string) error {
 	}
 	reg := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: nivel}))
 	fmt.Printf("Contesta: %s, en nombre de %s\n%s\n", yo.Nodo, red.Contestadores[i].Responsable, red.Perfil.Aviso)
-	m, _, err := abrirMotorDeRed(ctx, dir, *modelo, red, func(s string) { reg.Info(s) }, nil)
-	if err != nil {
-		return err
-	}
-	defer m.Cerrar()
-	c := nodo.Config{Red: red, Datos: filepath.Join(dir, "contesta"), Clave: k.Nodo, ClaveX: k.X, SoloContesta: true, Motor: m, Registro: reg}
+	ia := nuevaIADeTodos(red, dir, *modelo, func(string) [][]byte { return nil }, reg)
+	defer ia.Cerrar()
+	c := nodo.Config{Red: red, Datos: filepath.Join(dir, "contesta"), Clave: k.Nodo, ClaveX: k.X, SoloContesta: true, Vigencias: seguirModelos(ctx, red, dir, reg), Registro: reg}
 	if red.Contratos.Fin == 0 { // con la moneda abierta, el 70 % de lo que se gasta en sus respuestas es de esta cuenta
 		if c.FirmaCuenta, err = cartera.FirmarCuenta(k.Nodo, crypto.PubkeyToAddress(k.Nodo.PublicKey)); err != nil {
 			return err
 		}
 		c.Cuenta = yo.Nodo
 	}
-	for ctx.Err() == nil {
-		n, err := nodo.Nuevo(c)
-		if err == nil {
-			reg.Info("contesto preguntas de personas", "equipo", yo.Nodo)
-			err = n.Correr(ctx)
-		}
-		if ctx.Err() != nil {
-			break
-		}
-		reg.Error("me he parado; vuelvo a empezar", "error", err)
-		select {
-		case <-ctx.Done():
-		case <-time.After(10 * time.Second):
-		}
-	}
+	go adelantar(ctx, c.Vigencias, red, dir, 0, ia.ensayar, reg)
+	contestarSiempre(ctx, c, ia, reg)
 	return nil
 }

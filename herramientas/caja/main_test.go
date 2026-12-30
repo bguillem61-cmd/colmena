@@ -58,6 +58,21 @@ func TestSoloLaAbrenSusPalabras(t *testing.T) {
 	if abrir(caja, sal, palabras) == nil {
 		t.Fatal("ha pisado una carpeta")
 	}
+	// Dentro de un repositorio, aunque se llegue por un enlace, las claves se podrían publicar sin querer.
+	if err := os.MkdirAll(filepath.Join(d, "codigo/.git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(d, "codigo"), filepath.Join(d, "enlace")); err != nil {
+		t.Skip("aquí no hay enlaces")
+	}
+	for _, r := range []string{"codigo/claves", "enlace/claves"} {
+		if err := abrir(caja, filepath.Join(d, r), palabras); err == nil || !strings.Contains(err.Error(), "repositorio") {
+			t.Fatal(r, err)
+		}
+		if _, err := os.Stat(filepath.Join(d, r)); err == nil {
+			t.Fatal("ha creado", r)
+		}
+	}
 	// Cambiar lo que se lee por fuera también se nota.
 	c, err := leer(caja)
 	if err != nil {

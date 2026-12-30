@@ -64,6 +64,8 @@ type Pago struct {
 
 const maxMotivo = 300
 
+var errOtraRed = errors.New("esa acción es de otra red")
+
 // justa es la única forma de escribir una acción, sin espacios. De ella sale la sal.
 func (a Accion) justa() []byte {
 	var b bytes.Buffer
@@ -145,7 +147,7 @@ func (a Accion) ParaElContrato(red perfil.Red) (r cadena.Accion, id [32]byte, er
 		return r, id, err
 	}
 	if !strings.EqualFold(a.Red, red.Contratos.Liquidador) {
-		return r, id, errors.New("esa acción es de otra red")
+		return r, id, errOtraRed
 	}
 	r = cadena.Accion{Valor: new(big.Int), Firme: a.TrasVeto, Caduca: a.Caduca.Unix(), Sal: sha256.Sum256(append([]byte("rv1/accion\n"), a.justa()...))}
 	if r.Destino, r.Datos, err = a.llamada(red); err != nil {

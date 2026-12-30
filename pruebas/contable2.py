@@ -374,6 +374,12 @@ class Cadena:
         r = s.crudo("caja", "epocas(uint32)", e)[:66]
         return r if int(r, 16) else None
 
+    def aprobado(s, nombre):
+        """Lo que hay en el Registro con un nombre: (sha256, hora en que se aprobó, dirección). None si no hay nada."""
+        b = bytes.fromhex(s.crudo("registro", "aprobado(bytes32)", int.from_bytes(keccak(nombre.encode()), "big"))[2:])
+        cuando, p = (int.from_bytes(b[i:i + 32], "big") for i in (32, 64))
+        return (b[:32].hex(), cuando, b[p + 32:p + 32 + int.from_bytes(b[p:p + 32], "big")].decode()) if cuando else None
+
     def crudo(s, donde, firma, *args):
         d = "0x" + keccak(firma.encode())[:4].hex() + "".join((dir_(a).rjust(32, b"\0") if isinstance(a, str) else a.to_bytes(32, "big")).hex() for a in args)
         return s.pedir("eth_call", {"to": s.c[donde], "data": d}, "latest")
@@ -394,12 +400,62 @@ class Cadena:
                     raise
 
 
+# ---------- vigencias (PROTOCOLO, «Vigencias») ----------
+class Trabajo:
+    """Una de las cosas que se hacen en un turno: con qué modelo, con qué ejercicios y qué factor llevan sus puntos."""
+    def __init__(s, man, camp, banco, factor, campana, manifiesto):
+        s.man, s.camp, s.banco, s.factor, s.campana, s.manifiesto = man, camp, banco, factor, campana.lower(), manifiesto.lower()
+
+    def puntos(s, n, w):
+        return puntos(n, w) * s.factor // 1000
+
+
+def traer_trabajo(fijado, campana, manifiesto, factor):
+    """Un trabajo con sus ficheros, o None si no se entienden o no cuadran entre sí."""
+    try:
+        man, camp = json.loads(fijado(manifiesto)), json.loads(fijado(campana))
+        banco = [json.loads(x)["id"] for x in fijado(camp["banco"]).splitlines() if x.strip()]
+        return Trabajo(man, camp, banco, factor, campana, manifiesto) if camp["manifiesto"].lower() == manifiesto.lower() and camp["n"] == len(banco) else None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def leer_vigencia(b, liq):
+    """La vigencia que hay en un fichero, o None si no es una de esta red escrita en la única forma que vale."""
+    try:
+        v = json.loads(b)
+        trabajos = [{k: t[k] for k in ("tipo", "campana", "manifiesto", "factor_mil")} for t in v["trabajos"]]
+        enteros(v["n"], v["desde"], *(t["factor_mil"] for t in trabajos))
+        bien = json.dumps({"v": 1, "red": liq, "n": v["n"], "desde": v["desde"], "trabajos": trabajos}, separators=(",", ":")).encode() == b
+        bien = bien and v["desde"] <= 1 << 40 and 1 <= len(trabajos) <= 16 and len({t["campana"] for t in trabajos}) == len(trabajos)
+        return v if bien and all(re.fullmatch(r"[a-z][a-z_]{0,31}", t["tipo"]) and 1 <= t["factor_mil"] <= 10**6 and
+                                 all(re.fullmatch(r"[0-9a-f]{64}", t[k]) for k in ("campana", "manifiesto")) for t in trabajos) else None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def vigencias(cad, red, fijado):
+    """[(primer turno, trabajos)] en orden. La primera es la de red.json; las demás, las que se aprobaron a tiempo. En una con un trabajo
+    que no se conoce o que no se entiende, trabajos es None."""
+    r, n = [(0, [traer_trabajo(fijado, red["campana"], red["manifiesto"], 1000) or sys.exit("no entiendo los ficheros de red.json")])], 1
+    while red["contratos"].get("registro") and (a := cad.aprobado(f"rv1/vigencia/{n}")):
+        sha, cuando, uri = a
+        v = leer_vigencia(fijado(sha, uri), red["contratos"]["liquidador"].lower())
+        if v and v["n"] == n and v["desde"] > r[-1][0] and cuando + red["perfil"]["dia"] <= instante(v["desde"] * red["perfil"]["rondas_turno"]):
+            l = [t["tipo"] == "intentos" and traer_trabajo(fijado, t["campana"], t["manifiesto"], t["factor_mil"]) for t in v["trabajos"]]
+            r.append((v["desde"], l if all(l) else None))
+        n += 1
+    return r
+
+
 # ---------- cuentas ----------
 class Cuentas:
-    def __init__(s, red, man, camp, banco, azar, objetos, cambios=None):
+    def __init__(s, red, man, camp, banco, azar, objetos, cambios=None, siguen=()):
         """objetos: lista de (tipo, sobre, acuses). Solo cuentan los que tienen 6 acuses de puestos distintos.
-        cambios: quién ha ocupado cada puesto, como Cadena.cambios(). Sin ellos, los nueve de red.json para siempre."""
-        s.red, s.man, s.camp, s.banco, s.az = red, man, camp, banco, azar
+        cambios: quién ha ocupado cada puesto, como Cadena.cambios(). Sin ellos, los nueve de red.json para siempre.
+        man, camp, banco: los de red.json. siguen: las vigencias que vienen después, como las da vigencias()."""
+        s.red, s.az = red, azar
+        s.vig = [(0, [Trabajo(man, camp, banco, 1000, red.get("campana", ""), red.get("manifiesto", ""))]), *siguen]
         s.liq = red["contratos"]["liquidador"].lower()
         s.n, s.dia, s.gen = red["perfil"]["rondas_turno"], red["perfil"]["dia"], red["contratos"]["genesis"]
         s.titulares(cambios or [(i, 0, p["dir"]) for i, p in enumerate(red["puestos"])])
@@ -438,7 +494,9 @@ class Cuentas:
         """De la lista de cambios a periodos por cuenta: [(puesto, desde, hasta)]. Los nueve primeros, desde siempre."""
         por, s.sillas = {}, {}
         for k, (i, t, q) in enumerate(cambios):
-            por.setdefault(i, []).append((float("-inf") if k < 9 else t, q.lower()))
+            l = por.setdefault(i, [])
+            if not l or l[-1][1] != q.lower():  # si un relevo renueva a la misma persona, la silla no ha cambiado de manos
+                l.append((float("-inf") if k < 9 else t, q.lower()))
         for i, l in por.items():
             for k, (t, q) in enumerate(l):
                 s.sillas.setdefault(q, []).append((i, t, l[k + 1][0] if k + 1 < len(l) else float("inf")))
@@ -523,6 +581,14 @@ class Cuentas:
             raise ValueError("repaso con números imposibles")
         return c
 
+    def trabajos(s, t):
+        """Los de la última vigencia que empieza en ese turno o antes."""
+        return next(l for d, l in reversed(s.vig) if d <= t)
+
+    def trabajo(s, c):
+        """El que se hizo en un recibo, o None si en su turno no lo había."""
+        return next((w for w in s.trabajos(c["turno"]) if (w.campana, w.manifiesto) == (c["campana"], c["manifiesto"])), None)
+
     def alta(s, nodo, t):
         """La última alta con desde <= t; a igualdad de turno, la de menor identificador."""
         x = [(d, i, c) for d, i, c in s.altas.get(nodo, []) if d <= t]
@@ -547,21 +613,21 @@ class Cuentas:
 
     def fallo(s, nodo, c):
         """Motivo por el que un recibo no vale, o None."""
-        t, al, mx = c["turno"], s.alta(nodo, c["turno"]), s.camp["max_fichas"]
+        t, al, w = c["turno"], s.alta(nodo, c["turno"]), s.trabajo(c)
         if not al or al["huecos"] == 0:
             return "sin alta"
-        if c["manifiesto"] != s.red["manifiesto"].lower() or c["campana"] != s.red["campana"].lower():
+        if not w:
             return "otra campaña o modelo"
         if not c["tareas"]:
             return "vacío"
-        az = s.az(t * s.n)
+        az, mx = s.az(t * s.n), w.camp["max_fichas"]
         for i, x in enumerate(c["tareas"]):
             if x["j"] != i or i >= al["huecos"]:
                 return "huecos salteados o de más"
             sem = res(b"rv1/tarea", dir_(s.liq), u64(t), az, dir_(nodo), u16(i))
-            if s.banco[int.from_bytes(sem[:8], "big") % len(s.banco)] != x["e"]:
+            if w.banco[int.from_bytes(sem[:8], "big") % len(w.banco)] != x["e"]:
                 return "ejercicio que no tocaba"
-            if len(x["r"]) != s.camp["intentos"]:
+            if len(x["r"]) != w.camp["intentos"]:
                 return "faltan intentos"
             for r in x["r"]:
                 n, fin = len(r["f"]), r["x"]
@@ -572,9 +638,9 @@ class Cuentas:
     def mirar(s, i, c, cuenta, historia):
         """Lo que hay sobre un recibo válido: (puntos posibles, arbitrajes que valen, los del intento que toca,
         repasos que valen [(id, nodo, cuenta, veredicto, puntos, desmentido)])."""
-        t, u = c["turno"], s.man["umbrales"]
-        tm = 0 if s.camp["tipo"] == "examen" else s.man["muestreo"]["t_mil"]
-        inten = {(x["j"], a): (len(r["f"]), r["w"], puntos(len(r["f"]), r["w"])) for x in c["tareas"] for a, r in enumerate(x["r"])}
+        t, w = c["turno"], s.trabajo(c)
+        u, tm = w.man["umbrales"], 0 if w.camp["tipo"] == "examen" else w.man["muestreo"]["t_mil"]
+        inten = {(x["j"], a): (len(r["f"]), r["w"], w.puntos(len(r["f"]), r["w"])) for x in c["tareas"] for a, r in enumerate(x["r"])}
 
         def sirve(d):
             """Un repaso cuenta si habla de un intento de este recibo, con las mismas fichas, y dice lo que dicen sus números."""
@@ -602,6 +668,9 @@ class Cuentas:
 
     def de_la_epoca(s, e, historia):
         """Lo que cobra cada recibo y cada repaso de la época, cuántos recibos acaban en cada estado y qué nodos quedan señalados."""
+        ini, fin = (s.primer_turno(s.gen + k * 7 * s.dia) for k in (e, e + 1))
+        if any(l is None and d < fin and (k + 1 == len(s.vig) or s.vig[k + 1][0] > ini) for k, (d, l) in enumerate(s.vig)):
+            sys.exit("en esta época hay un trabajo que no conozco: no puedo hacer sus cuentas")
         s.empresa, H = {x.lower() for x in s.red["cuentas_empresa"]}, acumular(historia)
         por, vale, visto = {}, {}, {}
         for i in sorted(s.recibos):
@@ -768,16 +837,21 @@ def main():
     base = a.puesto.rstrip("/")
     puerta = (a.puerta or red["puertas"][0]).rstrip("/")
 
-    def fijado(h):
-        b = bajar(f"{puerta}/v1/ficheros/{h}")
-        if hashlib.sha256(b).hexdigest() != h:
+    def fijado(h, donde=""):
+        """Un fichero por su sha256: de la puerta o, si no lo tiene, de donde se publicó."""
+        try:
+            b = bajar(f"{puerta}/v1/ficheros/{h.lower()}")
+        except urllib.error.HTTPError:
+            if not donde:
+                raise
+            b = bajar(donde)
+        if hashlib.sha256(b).hexdigest() != h.lower():
             sys.exit("un fichero no coincide con su resumen")
         return b
-    man, camp = json.loads(fijado(red["manifiesto"])), json.loads(fijado(red["campana"]))
-    banco = [json.loads(x)["id"] for x in fijado(camp["banco"]).splitlines() if x.strip()]
-    azar = Azar(red["azar"], None)
     cad = Cadena(red)
-    cu = Cuentas(red, man, camp, banco, azar, bajar_objetos(base, a.epoca), cad.cambios())
+    vig = vigencias(cad, red, fijado)
+    w = vig[0][1][0]
+    cu = Cuentas(red, w.man, w.camp, w.banco, Azar(red["azar"], None), bajar_objetos(base, a.epoca), cad.cambios(), vig[1:])
     texto = resumen_pagado(cad, base, a.epoca) or bajar(f"{base}/v1/epocas/{a.epoca}/resumen").decode()
     if not cu.recibos and "\nr " in texto:
         sys.exit(f"los puestos ya han borrado los trabajos de la época {a.epoca}: solo conservan el resumen")
@@ -809,6 +883,8 @@ def main():
         print("gastado en preguntas", r["uso"], "por", len(r["gasta"]), "cuentas; se destruye", r["quema"])
     print("recibos:", contar(cu.cuantos))
     print("puntos", r and r["U"], "u propio", r and r["u"], "u del puesto", cab.get("u"))
+    con = [sorted({w.man["modelo"]["nombre"] for w in l}) for _, l in cu.vig if any(cu.trabajos(c["turno"]) is l for _, c in cu.recibos.values())]
+    print("hecho con", " y después con ".join(" y ".join(x) for x in con) or "ningún modelo")
     if a.guardar and r:
         open(a.guardar, "w").write(r["texto"])
     if cad.raiz(a.epoca) not in (None, r["raiz"]):

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"colmena/interno/motor"
 	"colmena/interno/sorteo"
 	"colmena/interno/tipos"
 
@@ -52,11 +51,15 @@ func (h *Referencia) Historia() *sorteo.Historia {
 // Tiene dice si una cuenta tiene trabajo pagado en la época de referencia.
 func (h *Referencia) Tiene(c common.Address) bool { return h != nil && h.Puntos[c] > 0 }
 
-// Puntos que puede cobrar cada intento, por orden de tarea y de intento, y su suma.
-func (x *Recibo) Puntos() (p []int64, suma int64) {
-	for _, t := range x.Tareas {
+// Puntos que puede cobrar cada intento de un recibo, por orden de tarea y de intento, y su suma.
+func (r *Reglas) Puntos(o *Objeto) (p []int64, suma int64) {
+	w := r.Trabajo(o.Turno, o.Recibo.Campana)
+	if w == nil {
+		return nil, 0
+	}
+	for _, t := range o.Recibo.Tareas {
 		for a := range t.N {
-			n := tipos.PuntosIntento(int(t.N[a]), t.W[a])
+			n := w.Puntos(int(t.N[a]), t.W[a])
 			p, suma = append(p, n), suma+n
 		}
 	}
@@ -68,7 +71,7 @@ func (r *Reglas) Posibles(o *Objeto, cuenta common.Address) int64 {
 	if r.empresa[cuenta] {
 		return 0
 	}
-	_, suma := o.Recibo.Puntos()
+	_, suma := r.Puntos(o)
 	return suma
 }
 
@@ -81,11 +84,11 @@ type Tocado struct {
 // Toca sortea qué intento se repasa de un recibo válido. false si no puede cobrar nada: entonces no se repasa.
 // az es el azar de RondaRepaso(turno del recibo) y cuenta, la de su alta en ese turno.
 func (r *Reglas) Toca(az [32]byte, o *Objeto, cuenta common.Address) (Tocado, bool) {
-	p, suma := o.Recibo.Puntos()
+	p, suma := r.Puntos(o)
 	if suma == 0 || r.empresa[cuenta] {
 		return Tocado{}, false
 	}
-	q, n := sorteo.Que(az, o.ID, p), r.Campana.Intentos
+	q, n := sorteo.Que(az, o.ID, p), len(o.Recibo.Tareas[0].N)
 	return Tocado{q / n, q % n, p[q]}, true
 }
 
@@ -93,20 +96,6 @@ func (r *Reglas) Toca(az [32]byte, o *Objeto, cuenta common.Address) (Tocado, bo
 // su época y activos, los ordenadores de cada cuenta en el turno siguiente (Altas.PorCuenta).
 func (r *Reglas) Repasan(az [32]byte, o *Objeto, cuenta common.Address, h *sorteo.Historia, activos map[common.Address][]common.Address) []common.Address {
 	return sorteo.Elegidos(az, o.ID, cuenta, h, func(c common.Address) []common.Address { return activos[c] })
-}
-
-// TMil es la temperatura con la que se hacen las tareas de la campaña, en milésimas.
-func (r *Reglas) TMil() int {
-	if r.Campana.Tipo == "examen" {
-		return 0
-	}
-	return r.Manifiesto.Muestreo.TMil
-}
-
-// Veredicto que sale de los números de un repaso y de la evidencia que declaró el recibo para ese intento.
-func (r *Reglas) Veredicto(d *Dictamen, declarada int64) string {
-	return motor.Veredicto(tipos.Revision{N: d.N, SumaM: d.SumaM, SumaW: d.SumaW, SumaE: d.SumaE, MaxD: d.MaxD, Marca: d.Marca, Dicha: declarada},
-		r.TMil(), r.Manifiesto.Umbrales)
 }
 
 // cuadra dice si un repaso (o un arbitraje) habla de verdad de un intento del recibo y dice lo mismo que sus propios
@@ -117,7 +106,8 @@ func (r *Reglas) cuadra(o, d *Objeto) bool {
 		return false
 	}
 	t := &o.Recibo.Tareas[x.J]
-	return x.A < len(t.N) && int(t.N[x.A]) == x.N && x.Veredicto == r.Veredicto(x, t.W[x.A])
+	w := r.Trabajo(o.Turno, o.Recibo.Campana)
+	return w != nil && x.A < len(t.N) && int(t.N[x.A]) == x.N && x.Veredicto == w.Veredicto(x, t.W[x.A])
 }
 
 // voto es un dictamen que vale.

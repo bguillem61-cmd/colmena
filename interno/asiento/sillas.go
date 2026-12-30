@@ -204,7 +204,7 @@ func (m *almacen) revisarEpoca(e uint32, ahora int64) (n int, err error) {
 	for _, id := range malos {
 		err := m.db.Update(func(tx *bolt.Tx) error {
 			var g registro
-			hay, err := leerJSON(tx, bFichas, idBytes(id), &g)
+			hay, err := m.leerFicha(tx, idBytes(id), &g)
 			if err != nil || !hay || !m.sanear(&g) {
 				return err
 			}

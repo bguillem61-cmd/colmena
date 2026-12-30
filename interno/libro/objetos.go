@@ -40,15 +40,18 @@ type Alta struct {
 }
 
 type Recibo struct {
-	Tareas []Tarea `json:"tareas,omitempty"` // la primera es la del hueco 0, y así seguidas
-	Clase  string  `json:"clase,omitempty"`
-	Malo   string  `json:"malo,omitempty"` // por qué no vale por sí mismo; vacío = de momento bien
+	Campana    string  `json:"campana,omitempty"`
+	Manifiesto string  `json:"manifiesto,omitempty"`
+	Tareas     []Tarea `json:"tareas,omitempty"` // la primera es la del hueco 0, y así seguidas
+	Clase      string  `json:"clase,omitempty"`
+	Malo       string  `json:"malo,omitempty"` // por qué no vale nunca, sea cual sea el trabajo de su turno; ver Reglas.Defecto
 }
 
 type Tarea struct {
 	E string  `json:"e"`
-	N []int32 `json:"n"` // fichas de cada intento
-	W []int64 `json:"w"` // evidencia que declara cada uno, en milésimas
+	N []int32 `json:"n"`           // fichas de cada intento
+	W []int64 `json:"w"`           // evidencia que declara cada uno, en milésimas
+	L []int   `json:"l,omitempty"` // los intentos que dicen que se cortaron por largo
 }
 
 type Dictamen struct {
@@ -267,27 +270,63 @@ func (r *Reglas) leerRecibo(s tipos.Sobre) (*Objeto, error) {
 		return nil, fallo("texto", "la descripción del ordenador lleva letras no admitidas")
 	}
 	o := &Objeto{ID: a.ID, Tipo: s.T, Quien: a.Quien, Turno: c.Turno, Clave: fmt.Sprintf("recibo|%s|%d", textoDir(a.Quien), c.Turno),
-		Recibo: &Recibo{Clase: c.Clase, Malo: r.defecto(c)}}
-	if o.Recibo.Malo == "" {
-		o.Recibo.Tareas = make([]Tarea, len(c.Tareas))
-		for i, t := range c.Tareas {
-			n, w := make([]int32, len(t.R)), make([]int64, len(t.R))
-			for k, x := range t.R {
-				n[k], w[k] = int32(len(x.F)), x.W
+		Recibo: &Recibo{Campana: c.Campana, Manifiesto: c.Manifiesto, Clase: c.Clase, Malo: defecto(c)}}
+	if o.Recibo.Malo != "" { // no se guarda de más lo que nadie va a mirar
+		o.Recibo.Campana, o.Recibo.Manifiesto = "", ""
+		return o, nil
+	}
+	o.Recibo.Tareas = make([]Tarea, len(c.Tareas))
+	for i, t := range c.Tareas {
+		y := Tarea{E: t.E, N: make([]int32, len(t.R)), W: make([]int64, len(t.R))}
+		for k, x := range t.R {
+			y.N[k], y.W[k] = int32(len(x.F)), x.W
+			if x.X == "largo" {
+				y.L = append(y.L, k)
 			}
-			o.Recibo.Tareas[i] = Tarea{E: t.E, N: n, W: w}
 		}
+		o.Recibo.Tareas[i] = y
 	}
 	return o, nil
 }
 
-// defecto dice por qué un recibo no vale por sí mismo, o "" si está bien formado.
-func (r *Reglas) defecto(c tipos.Recibo) string {
-	switch { // los resúmenes, letra por letra: escritos de otra manera nadie los reconocería para repasarlos
-	case c.Campana != r.Red.Campana:
+const maxIntentos = 1024 // de cada tarea
+
+// Defecto dice por qué un recibo no vale en su turno, sin mirar todavía de quién es ni qué ejercicios le tocaban. Lo que depende del
+// trabajo de ese turno se mira cada vez: puede que al llegar aquí el recibo aún no se supiera que había cambiado.
+func (r *Reglas) Defecto(o *Objeto) string {
+	if o.Recibo.Malo != "" {
+		return o.Recibo.Malo
+	}
+	t := r.Trabajo(o.Turno, o.Recibo.Campana) // los resúmenes, letra por letra: escritos de otra manera nadie los reconocería para repasarlos
+	if t == nil {
 		return "se hizo con otra lista de ejercicios"
-	case c.Manifiesto != r.Red.Manifiesto:
+	}
+	if o.Recibo.Manifiesto != t.SHAManifiesto {
 		return "se hizo con otro modelo de IA"
+	}
+	for _, x := range o.Recibo.Tareas {
+		if len(x.N) != t.Campana.Intentos {
+			return fmt.Sprintf("debía traer %d respuestas por tarea", t.Campana.Intentos)
+		}
+		for _, n := range x.N {
+			if int(n) > t.Campana.MaxFichas {
+				return fmt.Sprintf("tiene una respuesta de más de %d fichas", t.Campana.MaxFichas)
+			}
+		}
+		for _, k := range x.L {
+			if int(x.N[k]) != t.Campana.MaxFichas {
+				return "dice que se cortó por largo sin llegar al máximo"
+			}
+		}
+	}
+	return ""
+}
+
+// defecto dice por qué un recibo no vale nunca, o "" si está bien formado.
+func defecto(c tipos.Recibo) string {
+	switch {
+	case len(c.Campana) > 64 || len(c.Manifiesto) > 64:
+		return "no dice con qué se hizo"
 	case len(c.Tareas) == 0:
 		return "no trae ninguna tarea"
 	case len(c.Tareas) > tipos.MaxHuecos:
@@ -300,13 +339,10 @@ func (r *Reglas) defecto(c tipos.Recibo) string {
 		if t.E == "" || len(t.E) > 200 {
 			return "tiene un ejercicio sin nombre válido"
 		}
-		if len(t.R) != r.Campana.Intentos {
-			return fmt.Sprintf("debía traer %d respuestas por tarea", r.Campana.Intentos)
+		if len(t.R) == 0 || len(t.R) > maxIntentos || len(t.R) != len(c.Tareas[0].R) {
+			return "debía traer las mismas respuestas por tarea"
 		}
 		for _, x := range t.R {
-			if len(x.F) > r.Campana.MaxFichas {
-				return fmt.Sprintf("tiene una respuesta de más de %d fichas", r.Campana.MaxFichas)
-			}
 			for _, f := range x.F {
 				if f < 0 {
 					return "tiene fichas que no existen"
@@ -320,9 +356,6 @@ func (r *Reglas) defecto(c tipos.Recibo) string {
 			case "bucle", "largo":
 				if len(x.F) == 0 {
 					return "tiene una respuesta vacía que no termina como debe"
-				}
-				if x.X == "largo" && len(x.F) != r.Campana.MaxFichas {
-					return "dice que se cortó por largo sin llegar al máximo"
 				}
 			default:
 				return "tiene un final desconocido"
@@ -349,7 +382,7 @@ func (r *Reglas) leerDictamen(s tipos.Sobre) (*Objeto, error) {
 	if !EsID(d.Recibo) {
 		return nil, fallo("recibo", "no dice bien qué recibo repasa")
 	}
-	if d.J < 0 || d.J >= tipos.MaxHuecos || d.A < 0 || d.A >= r.Campana.Intentos {
+	if d.J < 0 || d.J >= tipos.MaxHuecos || d.A < 0 || d.A >= maxIntentos {
 		return nil, fallo("intento", "no dice bien qué intento repasa")
 	}
 	if d.Puesto < 0 || d.Puesto > tipos.NumPuestos || d.Puesto > 0 && s.T != tipos.TArbitraje {

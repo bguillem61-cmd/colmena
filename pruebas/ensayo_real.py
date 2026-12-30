@@ -297,6 +297,8 @@ def main():
     ap.add_argument("--servidores", type=pathlib.Path, help="red.json de una prueba cerrada ya creada en servidores de verdad (ensayo.py contratos ensayo-cerrado)")
     ap.add_argument("--empresa", type=pathlib.Path, help="con --servidores: fichero con la clave de la cuenta de la empresa en esa prueba")
     ap.add_argument("--voluntarios", type=int, default=3, help="con --servidores: cuántos se ponen aquí")
+    ap.add_argument("--averias", action="store_true", help="con los servidores aquí: accesos a la cadena que mienten o no contestan y azar falsificado, viejo o caído, uno detrás de otro")
+    ap.add_argument("--rescate", action="store_true", help="al final, con todo apagado, espera al DIA 548 y cambia los nueve puestos con las firmas de la mayoría")
     ap.add_argument("--modelos", type=pathlib.Path, help="con --servidores: carpeta con la IA ya bajada")
     a = ap.parse_args()
     if a.simulacion == a.de_verdad:
@@ -341,6 +343,7 @@ def devolver(x, paga):
     """Con todo apagado, lo que quedaba en las carteras de los servidores vuelve a la que pagó."""
     for p in list(reversed(r.vivos)):
         if p.nombre != "anvil":
+            p.adrede = True
             r.para(p, signal.SIGKILL)
     cast = str(pathlib.Path(r.ANVIL).with_name("cast"))
     for f in x.sobras:
@@ -350,6 +353,69 @@ def devolver(x, paga):
         if queda > 0:
             y = subprocess.run([cast, "send", paga, "--value", str(queda), "--private-key", "0x" + k, "--rpc-url", r.RPC, "--json"], capture_output=True, text=True, timeout=120)
             print(f"  devueltos {eth(queda)}" if y.returncode == 0 else "  no se ha podido devolver lo que sobraba: " + y.stderr.replace(k, "…")[-200:], flush=True)
+
+
+def mayoria(k, cuentas, piden):
+    """Lo ganado por las que suman en un relevo (han cobrado las semanas que se piden), y si entre varias pasan de la mitad."""
+    suman = {}
+    for y in cuentas:
+        if k.leer("caja", "semanas(address)", y) >= piden and (v := k.leer("caja", "ganado(address)", y)):
+            suman[y] = v
+    return suman, len(suman) > 1 and sum(suman.values()) * 40 > k.leer("moneda", "acunado()") * 17
+
+
+# Averías a propósito (interno/simulacro): a qué servidores, cuál y cuántos DIA. Con una sola máquina mal se tiene que seguir pagando mientras dura.
+AVERIAS = [("b", "cadena-mentirosa", 14, "un acceso a la cadena miente a un servidor"), ("c", "sin-cadena", 14, "un servidor se queda sin acceso a la cadena"),
+           ("b", "azar-falso", 14, "un servidor recibe un azar falsificado"), ("c", "azar-viejo", 14, "un servidor recibe un azar repetido"),
+           ("abc", "cadena-mentirosa", 14, "el mismo acceso a la cadena miente a los tres servidores"), ("abc", "sin-azar", 5, "los tres servidores se quedan sin azar un rato")]
+
+
+def averias(x, l, dia, epocas_pagadas, contesta):
+    for donde, tipo, dura, texto in AVERIAS:
+        que = f"{texto}, y se sigue pagando"
+        if l.hecho(que):
+            continue
+        ultima, fin = max(epocas_pagadas()), int(time.time()) + dura * dia
+        for s in donde:
+            (x.d / s / "simulacro").write_text(f"{tipo} {fin}\n")
+        print(f"  avería: {texto}, hasta las {time.strftime('%H:%M:%S', time.gmtime(fin))} UTC", flush=True)
+        r.espera("dos pagos más", lambda: max(epocas_pagadas()) >= ultima + 2, 900 + 28 * dia, 2)
+        cuando = time.time() - fin
+        r.espera("acaba la avería y contestan los tres", lambda: time.time() > fin and all(contesta(u) for u in x.puertas), max(0, fin - time.time()) + 120, 2)
+        for s in donde:
+            (x.d / s / "simulacro").unlink(missing_ok=True)
+        l.paso(que, max(epocas_pagadas()) >= ultima + 2, f"épocas {ultima + 1} y {ultima + 2}", {"pagadas": epocas_pagadas()[-3:], "segundos tras acabar la avería": round(cuando)})
+
+
+def rescate(x, l, k, honradas, cuando):
+    """Desde el DIA 548, quienes han hecho más de la mitad del trabajo cambian los nueve puestos de una vez. Cada uno firma en su ordenador, sin pagar."""
+    que = "la mayoría del trabajo cambia los nueve puestos de una vez"
+    if l.hecho(que):
+        return
+    comun = ("--red", x.fred)
+    nuevos = l.dato("nuevos", lambda: ["0x" + secrets.token_hex(20) for _ in range(9)])  # sin llave: aquí se mira que cambian, no que sigan pagando
+    quienes = lambda: [("0x" + k.crudo("liquidador", "asiento(uint256)", i)[2 + 24:2 + 64]).lower() for i in range(9)]
+    hora = lambda: int(r.rpc("eth_getBlockByNumber", "latest", False)["timestamp"], 16)
+    if quienes() == nuevos:  # se cortó justo después
+        return l.paso(que, k.leer("liquidador", "relevos()") == 1, 1, k.leer("liquidador", "relevos()"))
+    if x.a.simulacion and hora() <= cuando:
+        r.rpc("evm_increaseTime", cuando + 1 - hora())
+        r.rpc("evm_mine")
+    if hora() <= cuando:
+        print(f"  espero al DIA 548: {time.strftime('%H:%M:%S', time.gmtime(cuando))} UTC", flush=True)
+        r.espera("llega el DIA 548", lambda: hora() > cuando, cuando - time.time() + 120, 5)
+    y = x.ordena("silla", "rescate", "redactar", *[z for i, q in enumerate(nuevos) for z in ("--puesto", f"{i + 1}={q}")], "--dias", "60", *comun)
+    texto = re.search(r"rescate1\.\S+", y.stdout + y.stderr)[0]
+    ganado, _ = mayoria(k, honradas, k.leer("liquidador", "semanasPedidas()"))
+    firma = {y: x.ordena("silla", "rescate", "firmar", texto, "--si", "--datos", dn, *comun).stdout.strip().splitlines()[-1] for dn, y in zip(x.nodos, x.cuentas) if y in ganado}
+    pocas, todas = x.d / "firmas-pocas.txt", x.d / "firmas.txt"
+    pocas.write_text(firma[min(firma, key=ganado.get)] + "\n")
+    todas.write_text("\n".join(firma.values()) + "\n")
+    antes = quienes()
+    y = x.ordena("silla", "rescate", "enviar", texto, pocas, "--paga", x.a.paga, "--si", *comun, mal=True)
+    l.paso("con las firmas de menos de la mitad del trabajo, la orden de rescate se niega y no gasta nada", y.returncode != 0 and quienes() == antes and k.leer("liquidador", "relevos()") == 0, "se niega", (y.stdout + y.stderr)[-300:])
+    y = x.ordena("silla", "rescate", "enviar", texto, todas, "--paga", x.a.paga, "--si", *comun, mal=True)
+    l.paso(que, quienes() == nuevos and k.leer("liquidador", "relevos()") == 1, nuevos, {"quedan": quienes(), "dice": (y.stdout + y.stderr)[-300:]})
 
 
 def camino(x, g, t0):
@@ -446,6 +512,8 @@ def camino(x, g, t0):
         x.encender()
         r.espera("vuelve el servidor", lambda: contesta(x.puertas[2]), 600, 2)
         l.paso("el servidor vuelve solo al encenderlo", contesta(x.puertas[2]), "contesta", x.puertas[2])
+    if a.averias:
+        averias(x, l, dia, epocas_pagadas, contesta)
     g.mira()
 
     # Lo gastado con la moneda cerrada se destruye, y quien inventa no cobra.
@@ -465,9 +533,18 @@ def camino(x, g, t0):
 
     for e in sorted({gasto["epoca"], epocas_pagadas()[-1]}):
         rehacer(e)
+    if a.rescate and not l.hecho("entre las cuentas honradas suman más de la mitad del trabajo"):
+        # Mejor saberlo ahora, con todo encendido y pagando, que tras esperar al DIA 548. Entonces la red llevará parada más de 240 DIA y a
+        # cada cuenta le bastará con haber cobrado una semana.
+        r.espera("las cuentas honradas suman más de la mitad", lambda: mayoria(k, honradas, 1)[1], 200 * dia, 5)
+        suman, bien = mayoria(k, honradas, 1)
+        l.paso("entre las cuentas honradas suman más de la mitad del trabajo", bien, "más de la mitad", f"suman {len(suman)} de {len(honradas)}")
     pagadas = epocas_pagadas()
     if getattr(x, "sobras", None):
         devolver(x, g.cuenta)
+    if a.rescate:
+        rescate(x, l, k, honradas, gen + 548 * dia)
+        g.mira()
     acabar(d, l, a, g, R, k, l.v["datos"]["bloque_inicial"], x.empresa, pagadas)
 
 
@@ -482,6 +559,8 @@ def acabar(d, l, a, g, R, k, bloque0, empresa, pagadas):
            "pruebas": r.resultados, "transacciones": txs,
            "no_es_de_verdad": ["los voluntarios son procesos de un mismo ordenador, nuestro"] if a.servidores else
            ["la IA es de mentira", "los servidores y los voluntarios son procesos de un mismo ordenador", *(["la cadena es de este ordenador"] if a.simulacion else [])]}
+    if a.rescate:
+        res["no_es_de_verdad"].append("quienes ocupan los puestos tras el rescate son direcciones inventadas: se ve que cambian, no que sigan pagando")
     (d / "RESULTADO.json").write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n")
     enlace = (lambda x, _: f"`{x}`") if a.simulacion else (lambda x, t: f"[`{x[:10]}…`]({EXPLORADOR}/{t}/{x})")
     t = [f"# Prueba cerrada {'(SIMULACIÓN en un ordenador)' if a.simulacion else 'en Arbitrum One'}", "",

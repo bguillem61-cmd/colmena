@@ -11,6 +11,8 @@ import { direccionBuena, leerModelo, leerRed, type Modelo, type Red } from "./ti
 
 export interface Directorio {
   red: Red;
+  /** sha256 del manifiesto con el que contesta hoy la red, según una puerta: puede no ser ya el de red.json. */
+  modelo: string;
   /** Puertas en el orden en que se prueban. La primera es la que sirve esta página, si lo es. */
   puertas: string[];
   /** Falso si la lista es una copia guardada porque nadie contesta. */
@@ -52,7 +54,20 @@ function redDentro(): Red | null {
   return v && leerRed(v);
 }
 
-const redDe = (puerta: string, ms: number): Promise<Red> => json(`${puerta}/v1/red`, ms).then((v) => leerRed(v?.red ?? v));
+const redDe = (puerta: string, ms: number): Promise<Pick<Directorio, "red" | "modelo">> =>
+  json(`${puerta}/v1/red`, ms).then((v) => {
+    const red = leerRed(v?.red ?? v);
+    return { red, modelo: /^[0-9a-f]{64}$/.test(v?.modelo) ? v.modelo : red.manifiesto };
+  });
+
+/** Lo pregunta a un par de puertas, si la página no la da una. */
+async function modeloSegun(puertas: string[]): Promise<string | undefined> {
+  for (const p of puertas.slice(0, 2)) {
+    const v = await redDe(p, 3000).catch(() => null);
+    if (v) return v.modelo;
+  }
+  return undefined;
+}
 
 /** Otra red, u otra clave para un equipo que la página ya conoce: miente, o una de las dos listas es vieja. */
 function noCasan(dentro: Red, dicha: Red): boolean {
@@ -81,12 +96,14 @@ async function buscar(): Promise<Directorio | null> {
   if (dentro) {
     const mia = dentro.puertas.includes(propia);
     const dicha = await redDe(propia, 4000).catch(() => null); // null: no es una puerta, sino un alojamiento corriente
+    const puertas = [...(mia ? [propia] : []), ...barajar(dentro.puertas.filter((x) => x !== propia))];
     return {
       red: dentro,
-      puertas: [...(mia ? [propia] : []), ...barajar(dentro.puertas.filter((x) => x !== propia))],
+      modelo: (dicha ? dicha.modelo : await modeloSegun(puertas)) ?? dentro.manifiesto,
+      puertas,
       reciente: true,
       ajena: dicha && !mia ? await quienLleva(propia) : null,
-      contradice: dicha !== null && noCasan(dentro, dicha),
+      contradice: dicha !== null && noCasan(dentro, dicha.red),
     };
   }
   const config: any = await json("config.json", 5000).catch(() => null);
@@ -95,12 +112,13 @@ async function buscar(): Promise<Directorio | null> {
     .filter((x: string | null): x is string => x !== null);
   for (const p of [propia, ...fijas]) {
     try {
-      const red = await redDe(p, 6000);
+      const { red, modelo } = await redDe(p, 6000);
       guardar("red", red);
       const mia = p === propia && (red.puertas.includes(propia) || !red.puertas.length);
       const otras = barajar([...new Set([...red.puertas, ...fijas])].filter((x) => x !== propia));
       return {
         red,
+        modelo,
         puertas: mia ? [propia, ...otras] : otras,
         reciente: true,
         ajena: p === propia && !mia && !local ? await quienLleva(propia) : null,
@@ -114,7 +132,7 @@ async function buscar(): Promise<Directorio | null> {
   if (!vieja) return null;
   try {
     const red = leerRed(vieja);
-    return { red, puertas: barajar(red.puertas), reciente: false, ajena: null, contradice: false };
+    return { red, modelo: red.manifiesto, puertas: barajar(red.puertas), reciente: false, ajena: null, contradice: false };
   } catch {
     return null;
   }

@@ -80,17 +80,20 @@ func (m *modelo) Revisar(ctx context.Context, p motor.Peticion, r motor.Respuest
 }
 func (m *modelo) Cerrar() error { return nil }
 
+func (m *modelo) para(*libro.Trabajo) motor.Motor { return m }
+
 // deVerdad hace un recibo con respuestas calculadas por un modelo, como un ordenador real.
 func (b *banco) deVerdad(n *redfalsa.Nodo, m *modelo, t uint64, huecos int) tipos.Sobre {
 	b.t.Helper()
 	ctx := context.Background()
 	az, _ := b.r.Azar(b.r.Reglas.RondaTareas(t))
+	w := n.Hace(t)
 	c := n.Trabajo(t, huecos, func(ej tipos.Ejercicio, j, a int) tipos.Intento {
-		e, err := motor.Entrada(ctx, m, b.r.Manifiesto, nodo.MensajesDe(ej))
+		e, err := motor.Entrada(ctx, m, w.Manifiesto, nodo.MensajesDe(ej))
 		if err != nil {
 			b.t.Fatal(err)
 		}
-		p, err := nodo.PeticionDe(e, b.r.Manifiesto, b.r.Campana, ej.ID, b.r.Red.Manifiesto, t, az, n.Dir(), j, a)
+		p, err := nodo.PeticionDe(e, w.Manifiesto, w.Campana, ej.ID, w.SHAManifiesto, t, az, n.Dir(), j, a)
 		if err != nil {
 			b.t.Fatal(err)
 		}
@@ -117,7 +120,7 @@ func (b *banco) repasoDeVerdad(m *modelo, o *libro.Objeto, tarea, a int) (string
 	}
 	az, _ := b.r.Azar(b.r.Reglas.RondaTareas(o.Turno))
 	ta := r.Tareas[tarea]
-	i, _ := b.r.Reglas.Ejercicio(o.Turno, az, o.Quien, tarea)
+	i, _ := b.r.Ejercicio(o.Turno, az, o.Quien, tarea)
 	ej := b.r.Ejercicios[i]
 	e, err := motor.Entrada(ctx, m, b.r.Manifiesto, nodo.MensajesDe(ej))
 	if err != nil {
@@ -132,7 +135,7 @@ func (b *banco) repasoDeVerdad(m *modelo, o *libro.Objeto, tarea, a int) (string
 		b.t.Fatal(err)
 	}
 	v.Dicha = ta.R[a].W
-	return motor.Veredicto(v, b.r.Reglas.TMil(), b.r.Manifiesto.Umbrales), v
+	return motor.Veredicto(v, b.r.Reglas.Vigencias()[0].Trabajos[0].TMil(), b.r.Manifiesto.Umbrales), v
 }
 
 func (b *banco) arbitrar() (n int) {
@@ -156,7 +159,7 @@ func conArbitro(m *modelo) opcion {
 	return func(_ *redfalsa.Opciones, b *banco) {
 		b.conf = func(i int, c *Config) {
 			if i == 0 {
-				c.Motor, c.ClaveArbitro = m, b.r.Arbitro
+				c.Motor, c.ClaveArbitro = m.para, b.r.Arbitro
 			}
 		}
 	}
@@ -303,7 +306,7 @@ func TestOrdenDelArbitro(t *testing.T) {
 	for i, n := range nodos {
 		s := n.Recibo(desde, 1+i%3)
 		b.entregar(s)
-		puntos[b.r.Leer(s).ID] = posibles(b.r.Leer(s))
+		puntos[b.r.Leer(s).ID] = b.posibles(b.r.Leer(s))
 	}
 	b.entregar(gratis.Recibo(desde, 4)) // no cobra nada: no se comprueba
 	b.sorteado(desde)
@@ -440,7 +443,7 @@ func TestLosPilladosAlFinal(t *testing.T) {
 func TestArbitroSinPermiso(t *testing.T) {
 	b := nuevoBanco(t)
 	b.cerrar(3)
-	_, err := Nuevo(Config{Clave: b.r.Puestos[3], Reglas: b.r.Reglas, Datos: t.TempDir(), Azar: b.azar, Cadena: b.mem, Motor: nuevoModelo(0), ClaveArbitro: b.r.Puestos[3], Registro: b.reg, Ahora: b.reloj.ahora})
+	_, err := Nuevo(Config{Clave: b.r.Puestos[3], Reglas: b.r.Reglas, Datos: t.TempDir(), Azar: b.azar, Cadena: b.mem, Motor: nuevoModelo(0).para, ClaveArbitro: b.r.Puestos[3], Registro: b.reg, Ahora: b.reloj.ahora})
 	if err == nil || !strings.Contains(err.Error(), "árbitro") {
 		t.Fatal(err)
 	}
@@ -460,7 +463,7 @@ func conPuestosQueArbitran(l ...*modelo) opcion {
 	return func(_ *redfalsa.Opciones, b *banco) {
 		b.conf = func(i int, c *Config) {
 			if i < len(l) {
-				c.Motor = l[i]
+				c.Motor = l[i].para
 			}
 		}
 	}
@@ -562,7 +565,7 @@ func TestUnaCuentaParaVariosPuestos(t *testing.T) {
 	b := nuevoBanco(t, func(_ *redfalsa.Opciones, b *banco) {
 		b.conf = func(i int, c *Config) {
 			if i == 2 {
-				c.Motor, c.Puestos = m, func() []*ecdsa.PrivateKey { return claves }
+				c.Motor, c.Puestos = m.para, func() []*ecdsa.PrivateKey { return claves }
 			}
 		}
 	})
@@ -617,6 +620,8 @@ func (m *aRatos) Siguientes(ctx context.Context, f []int32) ([]motor.Paso, error
 	return m.modelo.Siguientes(ctx, f)
 }
 
+func (m *aRatos) para(*libro.Trabajo) motor.Motor { return m }
+
 func (m *aRatos) Revisar(ctx context.Context, p motor.Peticion, r motor.Respuesta) (tipos.Revision, error) {
 	return motor.NuevaBase(m, []int32{1}, []int32{0}).Revisar(ctx, p, r)
 }
@@ -629,7 +634,7 @@ func TestRepasoCortado(t *testing.T) {
 		b := nuevoBanco(t, func(_ *redfalsa.Opciones, b *banco) {
 			b.conf = func(i int, c *Config) {
 				if i == 0 {
-					c.Motor, c.ClaveArbitro = m, b.r.Arbitro
+					c.Motor, c.ClaveArbitro = m.para, b.r.Arbitro
 				}
 			}
 		})
@@ -685,7 +690,7 @@ func TestLosArbitrosSeReparten(t *testing.T) {
 		o.Arbitros = 3
 		b.conf = func(i int, c *Config) {
 			if i < 3 {
-				c.Motor, c.ClaveArbitro = l[i], b.r.Arbitros[i]
+				c.Motor, c.ClaveArbitro = l[i].para, b.r.Arbitros[i]
 			}
 		}
 	})
@@ -731,7 +736,7 @@ func (b *banco) solo(m *modelo, k, arbitro *ecdsa.PrivateKey) *Asiento {
 	ti := TiemposNormales(b.r.Red.Perfil)
 	ti.Copiar = 0
 	a, err := Nuevo(Config{SoloArbitro: true, Clave: k, ClaveArbitro: arbitro, Reglas: b.reglasNuevas(), Datos: b.t.TempDir(), Azar: b.azar, Cadena: b.mem,
-		Motor: m, Tiempos: &ti, Registro: b.reg, Ahora: b.reloj.ahora})
+		Motor: m.para, Tiempos: &ti, Registro: b.reg, Ahora: b.reloj.ahora})
 	if err != nil {
 		b.t.Fatal(err)
 	}

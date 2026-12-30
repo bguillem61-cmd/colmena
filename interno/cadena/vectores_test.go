@@ -59,6 +59,12 @@ func TestVectores(t *testing.T) {
 			ID      common.Hash    `json:"id"`
 			firmado
 		} `json:"acciones"`
+		Relevos []struct {
+			Nuevos [9]common.Address `json:"nuevos"`
+			Caduca int64             `json:"caduca,string"`
+			Numero uint32            `json:"numero"`
+			firmado
+		} `json:"relevos"`
 		Envios []struct {
 			De     common.Address `json:"from"`
 			A      common.Address `json:"to"`
@@ -70,7 +76,7 @@ func TestVectores(t *testing.T) {
 		} `json:"envios"`
 	}
 	debe(t, json.Unmarshal(b, &v))
-	if len(v.Informes) == 0 || len(v.Vetos) == 0 || len(v.Envios) == 0 || len(v.Acciones) == 0 {
+	if len(v.Informes) == 0 || len(v.Vetos) == 0 || len(v.Envios) == 0 || len(v.Acciones) == 0 || len(v.Relevos) == 0 {
 		t.Fatal("faltan casos en el fichero")
 	}
 	k, err := crypto.ToECDSA(v.Clave[:])
@@ -115,6 +121,11 @@ func TestVectores(t *testing.T) {
 		if id, err := IDDeAccion(a); err != nil || id != x.ID {
 			t.Errorf("identificador %x, debía ser %x (%v)", id, x.ID, err)
 		}
+	}
+	for _, x := range v.Relevos {
+		r, err := ResumenDeRelevo(v.CadenaID, v.Liquidador, Relevo{x.Nuevos, x.Caduca, x.Numero})
+		debe(t, err)
+		ver("relevo", r, x.firmado)
 	}
 	for _, x := range v.Envios {
 		r, err := ResumenDeAutorizacion(v.CadenaID, v.Moneda, v.NombreMoneda, Autorizacion{x.De, x.A, num(x.Valor), x.Desde, x.Hasta, x.Numero})

@@ -7,18 +7,35 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - El primer día la empresa del proyecto lleva los 9 puestos que aprueban los pagos, las puertas de entrada, los
   equipos que contestan a personas, la web, las claves con las que se publica el programa y las que dan órdenes a sus
   servidores. Los 9 puestos protegen de averías, no de la propia empresa.
-- Están en 3 servidores, con 3 puestos cada uno. Quien robara un servidor entero podría frenar los pagos, y los otros 6 puestos no
-  podrían echarlo. Solo se acabaría cuando caducaran sus puestos, al año o más, y si alguien que haya cobrado los pide. Mientras no
-  caduquen otros puestos no podría crear pagos falsos. Cuando caducan, son para quien más ha trabajado de quienes los pidan: si solo
-  los pide él, acabaría mandando. La moneda definitiva no debe crearse con más de 2 puestos en un mismo servidor.
-- Quien ganara 3 puestos trabajando podría frenar los pagos para siempre. Para quitárselos, alguien tiene que haber ganado más que
-  esas cuentas, y les basta con ganar un poco más que cualquier otra.
+- Están en 3 servidores, con 3 puestos cada uno. Quien robara un servidor entero podría frenar los pagos durante un año o más, y
+  los otros 6 puestos no podrían echarlo. Mientras no caduquen otros puestos no podría crear pagos falsos. Cuando caducan, son
+  para quien más ha trabajado de quienes los pidan: si solo los pide él, acabaría mandando. Por eso, antes del
+  primer pago se reparten en 5 servidores, 2 como mucho en cada uno.
+- Desde el día 372, tres personas que hayan trabajado cada una un poco más que las demás pueden frenar los pagos, y desde el 555, siete
+  pueden quedarse con la red. La salida es la mayoría, y solo desde el día 548: si firman cuentas que suman más de la mitad de todo lo
+  ganado trabajando, cambian los nueve puestos en el momento (`red silla rescate`).
+  - Un freno que empiece el día 372 dura entonces casi seis meses, o siete si más de la mitad de lo ganado es de gente que lleva poco.
+    No se pierde nada: después se pagan todas las semanas.
+  - Contra quien tenga siete puestos hay prisa. Tiene que ser antes de que se pague su primera semana de cuentas falsas, porque luego
+    la mayoría puede ser suya.
+  - Solo suma quien ha cobrado 3 de cada 5 semanas, 26 como mucho, y solo lo que ya ha cobrado. Si los pagos llevan 240 días parados,
+    basta una. En el total cuenta lo de todos, también lo de quien ya se fue o acaba de llegar. Si más de la mitad es de gente así, no
+    se puede. Le pasaría a una red pequeña que doblara su tamaño cada dos meses y medio y siguiera pagando.
+  - Un año después caducan los nueve puestos a la vez. Si las personas echadas siguen ahí, hay que repetirlo.
+- Quien tenga más de la mitad de todo lo ganado manda en los nueve puestos desde el día 548. Mientras la red sea pequeña no es tan
+  difícil: basta con poner el doble de potencia que todos los demás juntos durante medio año, o más de doce veces durante un mes si antes
+  se ha trabajado un poco cada semana. También se puede pagar a la gente para que firme. Las cuentas de la empresa no suman ahí, porque
+  por trabajar no ganan monedas.
+- Quien robara tres llaves de los puestos y, además, hubiera puesto durante un mes mucha más potencia que todos los demás juntos se
+  quedaría con la red el día 548. Con las llaves la para 240 días, y con lo ganado ese mes tiene la mayoría. Con una sola de las dos
+  cosas, no.
 - Si nadie publicara las cuentas durante unos 240 días, bastaría con haber cobrado una semana para pedir los puestos caducados,
   aunque la empresa siguiera dando señales. Por eso los puestos publican solos las de todas las semanas, también las que no tienen
   trabajo. Para llegar a eso tendrían que estar parados cuatro puestos, o frenarlo todo tres, durante todo ese tiempo.
 - Si algunos puestos no dejan pagar una semana con trabajo, los demás tampoco cierran las semanas vacías que vienen detrás, aunque
-  así se acerquen esos 240 días. Es a propósito: cerrarlas impediría cambiar nunca a quien lo frena. Los trabajos se guardan y, si se
-  va, se paga todo desde la semana más antigua. Solo una persona puede decidir otra cosa, y entonces esas semanas se pierden.
+  así se acerquen esos 240 días. Es a propósito: cerrarlas impediría ocupar su puesto cuando caduque, y solo quedaría la mayoría. Los
+  trabajos se guardan y, si se va, se paga todo desde la semana más antigua. Solo una persona puede decidir otra cosa, y entonces esas
+  semanas se pierden.
 - Si se perdieran 4 de las 9 llaves de los puestos antes del primer cobro, esa moneda no podría seguir y habría que crear otra.
   Después, por cada llave perdida a partir de la tercera hace falta otra persona que ya haya cobrado.
 - La dirección de la empresa en la moneda no se puede cambiar. Quien robara su llave se llevaría su 10 % para siempre. En la
@@ -52,6 +69,13 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - Una mejora solo se anuncia si gana un examen con preguntas nuevas. Si no gana, se publica igual y se queda la base.
 - El entrenamiento se hace en una tarjeta gráfica alquilada, no en los ordenadores de voluntarios.
 - La marca que llevan los textos es una pista, no una prueba. Falla en textos cortos o reescritos.
+- Los nueve puestos pueden cambiar el modelo, con siete días de aviso. Los programas cambian solos y lo ya ganado no se toca. Lo hemos
+  probado en una sola máquina con modelos de mentira. Con dos de verdad solo hemos probado que un servidor pasa de uno a otro.
+- Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: durante unos días hacen falta unos gigas más de disco. Si no
+  caben los dos, o el nuevo pide más memoria de la que tienes, el programa te lo dice y deja de trabajar.
+- El día del cambio, la web puede estar un rato sin contestar: los equipos cierran un modelo y abren el otro, y lo hacen todos a la vez.
+- La red puede hacer dos trabajos a la vez y los puestos deciden cuánto vale cada uno. Si se equivocan, uno saldría mejor que el otro. El
+  programa los hace por turnos, pero alguien podría cambiarlo para hacer solo el que más da.
 
 ## Comprobaciones
 
@@ -80,7 +104,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   pagado se le guarda el suyo.
 - Una persona con paciencia y varias identidades puede llegar a ocupar varios puestos. No necesita trabajar más que todos los demás
   juntos: basta con que cada una de sus cuentas gane un poco más que la mayor de las otras. Con 60 personas iguales, siete cuentas algo
-  mayores son el 10 % del trabajo. Con 600, el 1,2 % (calculado). Con siete puestos decidiría quién cobra, y ya nadie la sacaría. Es la consecuencia de no elegir nosotros quién entra.
+  mayores son el 10 % del trabajo. Con 600, el 1,2 % (calculado). Con siete puestos decidiría quién cobra, y solo la podría sacar una
+  mayoría que firmara a tiempo. Es la consecuencia de no elegir nosotros quién entra.
 
 ## La moneda
 

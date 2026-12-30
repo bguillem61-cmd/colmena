@@ -23,6 +23,7 @@ import (
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
 	"colmena/interno/libro"
+	"colmena/interno/motor"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	vivas "colmena/interno/sillas"
@@ -79,12 +80,11 @@ type gestorSillas struct {
 	cedidas  map[common.Address]bool // las lleva ahora otro servidor con la misma clave
 	bases    []string                // cómo se llega a este servidor desde fuera
 
-	reglas     *libro.Reglas
-	ejercicios []tipos.Ejercicio
-	ofrecidos  map[string]bool // vigencias cuyos ficheros ya da esta puerta
-	avisado    map[string]string
-	pedirEn    time.Time // cuándo toca volver a mirar si hay puestos libres, o si ya se puede ocupar el pedido
-	vueltas    int
+	reglas    *libro.Reglas
+	ofrecidos map[string]bool // vigencias cuyos ficheros ya da esta puerta
+	avisado   map[string]string
+	pedirEn   time.Time // cuándo toca volver a mirar si hay puestos libres, o si ya se puede ocupar el pedido
+	vueltas   int
 }
 
 func nuevoGestor(s *servidor) (*gestorSillas, error) {
@@ -228,12 +228,13 @@ func (g *gestorSillas) preparar() error {
 	if !hay {
 		return errors.New("para llevar puestos hace falta el banco de ejercicios (--ficheros)")
 	}
-	reglas, ejercicios, err := libro.Cargar(s.o.red, campana, man, banco)
+	reglas, _, err := libro.Cargar(s.o.red, campana, man, banco)
 	if err != nil {
 		return err
 	}
 	s.sil.AlCambiar(reglas.PonerSillas)
-	g.reglas, g.ejercicios = reglas, ejercicios
+	s.vig.Seguir(reglas)
+	g.reglas = reglas
 	return nil
 }
 
@@ -251,7 +252,7 @@ func (g *gestorSillas) abrir(ctx context.Context, i int, quien common.Address, k
 	if err != nil {
 		return err
 	}
-	cf := confPuesto{numero: i, clave: k.clave, red: s.o.red, datos: datos, reglas: g.reglas, ejercicios: g.ejercicios,
+	cf := confPuesto{numero: i, clave: k.clave, red: s.o.red, datos: datos, reglas: g.reglas, vigencias: s.vig,
 		azar: s.azar, cadena: s.cadena, sillas: s.sil, vecinos: map[int]http.Handler{}, vacias: s.o.cerrarVacias, registro: s.reg}
 	// La señal de vida de una silla la firma la propia silla.
 	cf.presente = func(ctx context.Context) (string, error) {
@@ -261,7 +262,7 @@ func (g *gestorSillas) abrir(ctx context.Context, i int, quien common.Address, k
 		g.arbitro = i
 	}
 	if g.arbitro == i {
-		cf.motor, cf.puestos = s.ia.tareas(), g.claves
+		cf.motor, cf.puestos = func(w *libro.Trabajo) motor.Motor { return s.ia.tareas(w.SHAManifiesto) }, g.claves
 		if contieneDir(s.o.red.Arbitros, s.claves.Arbitro) {
 			cf.arbitro = s.claves.Arbitro
 		} else {
@@ -654,6 +655,7 @@ cadena. Los días son los de la red: en un ensayo duran menos.
   copia ver|probar       mira o prueba la copia cerrada de las llaves de los puestos (de quien lleva los servidores)
   recuperar              saca de esa copia las llaves de un servidor perdido, para otro nuevo
   accion …               lo demás que deciden los nueve: el modelo, quién ocupa un puesto y en qué se gasta el fondo común
+  rescate …              desde el día 548: cambiar los nueve si firma la gente que suma más de la mitad del trabajo
 
 Quien ocupa un puesto debe llevarlo: red servidor --cartera CARPETA. Con --pedir-sillas lo hace todo solo.
 Cada una tiene su ayuda: red silla ver --help
@@ -668,9 +670,9 @@ func correrSilla(ctx context.Context, args []string) error {
 		return nil
 	}
 	f, ok := map[string]func(context.Context, []string) error{"ver": sillaVer, "pedir": sillaPedir, "ocupar": sillaOcupar, "aceptar": sillaAceptar,
-		"copia": sillaCopia, "recuperar": sillaRecuperar, "accion": sillaAccion, "acción": sillaAccion}[args[0]]
+		"copia": sillaCopia, "recuperar": sillaRecuperar, "accion": sillaAccion, "acción": sillaAccion, "rescate": sillaRescate}[args[0]]
 	if !ok {
-		return malUso("no conozco «silla %s»: puede ser ver, pedir, ocupar, aceptar, copia, recuperar o accion", args[0])
+		return malUso("no conozco «silla %s»: puede ser ver, pedir, ocupar, aceptar, copia, recuperar, accion o rescate", args[0])
 	}
 	return f(ctx, args[1:])
 }

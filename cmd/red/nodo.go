@@ -68,28 +68,52 @@ func correrNodo(ctx context.Context, args []string) error {
 	reg := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: nivel}))
 	fmt.Printf("Este ordenador: %s\nCuenta donde se cobra: %s\n%s\n", sobre.Dir(k.Nodo()), sobre.Dir(k.Cuenta()), red.Perfil.Aviso)
 
-	m, man, err := abrirMotorDeRed(ctx, dir, *modelo, red, func(s string) { reg.Info(s) }, nil)
-	if err != nil {
-		return err
-	}
-	defer m.Cerrar()
-	h := *huecos
-	if h == 0 {
-		if h, err = huecosPosibles(ctx, dir, red, m, man); err != nil {
+	c := nodo.Config{Red: red, Datos: dir, Clave: k.ClaveNodo(), Cuenta: sobre.Dir(k.Cuenta()), FirmaCuenta: firma, ClaveX: x, Registro: reg,
+		Vigencias: seguirModelos(ctx, red, dir, reg)}
+	go adelantar(ctx, c.Vigencias, red, dir, 0, nil, reg)
+	for {
+		if err := unModelo(ctx, c, *modelo, *huecos, *cada); !errors.Is(err, nodo.ErrOtroModelo) {
 			return err
 		}
-		if h == 0 {
-			return errors.New("este ordenador va demasiado justo para terminar una tarea dentro de su turno; puedes forzarlo con --huecos 1")
-		}
-		reg.Info("tareas por turno según la velocidad medida", "huecos", h)
+		reg.Info("la red usa ya otra IA: la abro y sigo")
 	}
-	n, err := nodo.Nuevo(nodo.Config{Red: red, Datos: dir, Clave: k.ClaveNodo(), Cuenta: sobre.Dir(k.Cuenta()), FirmaCuenta: firma,
-		Huecos: h, Motor: m, ClaveX: x, Registro: reg})
+}
+
+// unModelo ayuda a la red con la IA que usa ahora, hasta que pase a usar otra.
+func unModelo(ctx context.Context, c nodo.Config, modelo string, huecos int, cada time.Duration) error {
+	v := c.Vigencias.DeAhora()
+	red := redCon(c.Red, v)
+	c.Huecos = max(huecos, 1)
+	var err error
+	if c.SinIA, err = noPuede(ctx, c.Vigencias, v, c.Red, c.Datos); err != nil {
+		return err
+	}
+	if c.SinIA == "" {
+		m, man, err := abrirMotorDeRed(ctx, c.Datos, modelo, red, func(s string) { c.Registro.Info(s) }, nil)
+		if err != nil {
+			return err
+		}
+		defer m.Cerrar()
+		if c.Motor = m; huecos == 0 {
+			if c.Huecos, err = huecosPosibles(ctx, c.Datos, red, m, man); err != nil {
+				return err
+			}
+			if c.Huecos == 0 {
+				return errors.New("este ordenador va demasiado justo para terminar una tarea dentro de su turno; puedes forzarlo con --huecos 1")
+			}
+			c.Registro.Info("tareas por turno según la velocidad medida", "huecos", c.Huecos)
+		}
+	} else {
+		c.Registro.Warn(c.SinIA)
+	}
+	n, err := nodo.Nuevo(c)
 	if err != nil {
 		return err
 	}
-	if *cada > 0 {
-		go contarEstado(ctx, n, *cada)
+	if cada > 0 {
+		ctx, fin := context.WithCancel(ctx)
+		defer fin()
+		go contarEstado(ctx, n, cada)
 	}
 	return n.Correr(ctx)
 }
@@ -117,30 +141,38 @@ func lineaDeEstado(e nodo.Estado) string {
 		s, e.Hoy.Tareas, e.Hoy.Repasos, e.Hoy.Fichas, e.Pendientes)
 }
 
-// abrirMotorDeRed baja lo que falte y arranca la IA que pide la red. dentro son manifiestos que ya se
-// tienen. El modelo de mentira solo existe en los programas compilados para pruebas.
 func abrirMotorDeRed(ctx context.Context, dir, manifiesto string, red perfil.Red, aviso func(string), dentro [][]byte) (motor.Motor, tipos.Manifiesto, error) {
+	abrir, man, err := prepararIA(ctx, dir, manifiesto, red, aviso, dentro)
+	if err != nil {
+		return nil, man, err
+	}
+	m, err := abrir(ctx)
+	return m, man, err
+}
+
+// prepararIA baja lo que falte de la IA que pide la red y da la forma de abrirla. dentro son manifiestos que ya se tienen. El modelo
+// de mentira solo existe en los programas compilados para pruebas.
+func prepararIA(ctx context.Context, dir, manifiesto string, red perfil.Red, aviso func(string), dentro [][]byte) (func(context.Context) (motor.Motor, error), tipos.Manifiesto, error) {
 	ia, err := iaLocal(dir, manifiesto, &red, aviso)
 	if err != nil {
 		return nil, tipos.Manifiesto{}, err
 	}
 	ia.Dentro = append(ia.Dentro, dentro...)
 	if manifiesto != "" {
-		ia.Sha, ia.Puertas = red.Manifiesto, red.Puertas // aunque se dé un fichero, solo vale el de la red
+		ia.Sha = red.Manifiesto // aunque se dé un fichero, solo vale el de la red
 	}
 	if red.Perfil.Nombre == "local" { // solo en la red de pruebas puede haber un modelo de mentira
-		if m, man, e := motorFalso(ctx, dir, red, dentro); e == nil {
+		if man, e := manifiestoCrudo(ctx, dir, red, dentro); e == nil && man.Motor == "falso" { // no trae ni nombre ni tamaño
 			aviso("AVISO: modelo de mentira, solo para pruebas.")
-			return m, man, nil
+			return func(context.Context) (motor.Motor, error) { return motor.FalsoDe(man.Modelo.Sha256) }, man, nil
 		}
 	}
 	man, _, err := ia.Manifiesto(ctx)
 	if err != nil {
 		return nil, man, err
 	}
-	if man.Motor == "falso" { // solo existe en los programas compilados para pruebas
-		aviso("AVISO: modelo de mentira, solo para pruebas.")
-		return motorFalso(ctx, dir, red, dentro)
+	if man.Motor == "falso" {
+		return nil, man, errors.New("el modelo de mentira solo vale en la red de pruebas")
 	}
 	ultimo := time.Time{}
 	err = ia.Bajar(ctx, func(que string, hechos, total int64) {
@@ -152,15 +184,17 @@ func abrirMotorDeRed(ctx context.Context, dir, manifiesto string, red perfil.Red
 	if err != nil {
 		return nil, man, err
 	}
-	m, err := ia.Abrir(ctx)
-	if err != nil {
-		return nil, man, err
-	}
-	if err := autoprueba(ctx, dir, m, man, aviso); err != nil {
-		m.Cerrar()
-		return nil, man, err
-	}
-	return m, man, nil
+	return func(ctx context.Context) (motor.Motor, error) {
+		m, err := ia.Abrir(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := autoprueba(ctx, dir, m, man, aviso); err != nil {
+			m.Cerrar()
+			return nil, err
+		}
+		return m, nil
+	}, man, nil
 }
 
 // pruebaPasada recuerda que este ordenador ya demostró calcular bien con este motor y este modelo. Se
@@ -176,7 +210,7 @@ func autoprueba(ctx context.Context, dir string, m motor.Motor, man tipos.Manifi
 	}
 	i := m.Info()
 	hoy := pruebaPasada{i.Motor, i.Modelo, i.Parche, i.Clase, time.Now().Unix()}
-	ruta := filepath.Join(dir, "autoprueba.json")
+	ruta := filepath.Join(dir, "autoprueba-"+i.Modelo[:min(12, len(i.Modelo))]+".json") // una por modelo: un árbitro puede ir cambiando
 	var v pruebaPasada
 	if b, err := os.ReadFile(ruta); err == nil && json.Unmarshal(b, &v) == nil {
 		edad := hoy.Unix - v.Unix
@@ -197,19 +231,6 @@ func autoprueba(ctx context.Context, dir string, m motor.Motor, man tipos.Manifi
 		_ = os.WriteFile(ruta, b, 0o600) // si no se puede guardar, solo se repetirá la próxima vez
 	}
 	return nil
-}
-
-func motorFalso(ctx context.Context, dir string, red perfil.Red, dentro [][]byte) (motor.Motor, tipos.Manifiesto, error) {
-	man, err := manifiestoCrudo(ctx, dir, red, dentro)
-	if err != nil {
-		return nil, man, err
-	}
-	if man.Motor != "falso" || red.Perfil.Nombre != "local" {
-		return nil, man, errors.New("la red usa un modelo de verdad")
-	}
-	var m motor.Motor
-	m, err = motor.NuevoFalso(0)
-	return m, man, err
 }
 
 func manifiestoCrudo(ctx context.Context, dir string, red perfil.Red, dentro [][]byte) (man tipos.Manifiesto, err error) {

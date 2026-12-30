@@ -9,7 +9,7 @@ declare const MODELO: unknown;
 export const modeloNormal = (): Modelo => leerModelo(MODELO);
 
 /** null: hay red, pero ahora no se puede leer su manifiesto. */
-export const modeloDeHoy = async (d: Directorio | null): Promise<Modelo | null> => (d ? modeloDe(d.red.manifiesto, d.puertas) : modeloNormal());
+export const modeloDeHoy = async (d: Directorio | null): Promise<Modelo | null> => (d ? modeloDe(d.modelo, d.puertas) : modeloNormal());
 
 /** Las cuentas del programa antes de bajar la IA (interno/app/trabajo.go e interno/motor/equipo.go), en gigas enteros. */
 export function pide(m: Modelo) {

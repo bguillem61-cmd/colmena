@@ -20,7 +20,6 @@ import (
 	"sync"
 	"time"
 
-	"colmena/interno/app"
 	"colmena/interno/asiento"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
@@ -37,6 +36,7 @@ import (
 	"colmena/interno/simulacro"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 	"colmena/web"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -141,7 +141,7 @@ func correrServidor(ctx context.Context, args []string) error {
 	carteras := op.String("cartera", "", "carpetas de carteras, separadas por comas, además de las que haya en la carpeta «carteras» de los datos: si su cuenta ocupa uno de los nueve puestos, este servidor lo lleva")
 	op.BoolVar(&o.pedirSillas, "pedir-sillas", false, "pide y ocupa sin preguntar un puesto que haya quedado libre, uno por cartera: las de --cartera y las que haya en la carpeta «carteras» de los datos")
 	op.BoolVar(&o.vetar, "vetar-lo-que-no-conozca", false, "los puestos de este servidor vetan, un día después de verla, cualquier acción del Fondo que su dueño no haya permitido")
-	op.BoolVar(&o.cerrarVacias, "cerrar-vacias", false, "cerrar las semanas sin trabajo aunque otros puestos no dejen pagar una anterior que sí lo tiene. Esas ya no se pagarían nunca y, mientras se haga, no se podrá cambiar a quien lo impide. Lo decide una persona")
+	op.BoolVar(&o.cerrarVacias, "cerrar-vacias", false, "cerrar las semanas sin trabajo aunque otros puestos no dejen pagar una anterior que sí lo tiene. Esas ya no se pagarían nunca y, mientras se haga, solo la mayoría del trabajo podrá cambiar a quien lo impide. Lo decide una persona")
 	op.StringVar(&o.url, "url", "", "dirección con la que otros llegan a este servidor, si no es la de su certificado; p. ej. https://red.ejemplo")
 	otras := op.String("otras-puertas", "", "otras puertas de la red, separadas por comas, además de las de red.json")
 	op.StringVar(&o.anunciarse, "anunciar", "", "nombre de internet de esta puerta: lo apunta en el contrato Registro para que cualquiera la encuentre, y lo renueva")
@@ -212,7 +212,8 @@ type servidor struct {
 	// puertas apuntadas en el contrato Registro
 	registradas puertasRegistradas
 	enMarcha    chan struct{} // cerrado cuando los puertos están abiertos
-	ia          *motorFuturo
+	vig         *vigencias.Seguidor
+	ia          *iaDeTodos
 	mux         *http.ServeMux
 	limites     *puerta.Defensa
 }
@@ -230,22 +231,22 @@ type piezaPuesto interface {
 
 // confPuesto es lo que un puesto recibe del servidor.
 type confPuesto struct {
-	numero     int
-	clave      *ecdsa.PrivateKey
-	red        perfil.Red
-	datos      string
-	reglas     *libro.Reglas
-	ejercicios []tipos.Ejercicio
-	azar       azar.Fuente
-	cadena     cadena.Cadena
-	presente   func(ctx context.Context) (string, error)
-	motor      motor.Motor                // solo en un puesto del servidor: hace de árbitro
-	arbitro    *ecdsa.PrivateKey          // su clave, si está en red.json
-	puestos    func() []*ecdsa.PrivateKey // las de los puestos de este servidor
-	sillas     *vivas.Seguidor
-	vecinos    map[int]http.Handler
-	vacias     bool // cerrar las semanas sin trabajo pase lo que pase
-	registro   *slog.Logger
+	numero    int
+	clave     *ecdsa.PrivateKey
+	red       perfil.Red
+	datos     string
+	reglas    *libro.Reglas
+	vigencias *vigencias.Seguidor
+	azar      azar.Fuente
+	cadena    cadena.Cadena
+	presente  func(ctx context.Context) (string, error)
+	motor     func(*libro.Trabajo) motor.Motor // solo en un puesto del servidor: hace de árbitro
+	arbitro   *ecdsa.PrivateKey                // su clave, si está en red.json
+	puestos   func() []*ecdsa.PrivateKey       // las de los puestos de este servidor
+	sillas    *vivas.Seguidor
+	vecinos   map[int]http.Handler
+	vacias    bool // cerrar las semanas sin trabajo pase lo que pase
+	registro  *slog.Logger
 }
 
 func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
@@ -290,10 +291,18 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if err := s.seguirSillas(ctx); err != nil {
 		return nil, err
 	}
+	s.vig = vigencias.NuevoSeguidor(o.red, s.cadena, func(ctx context.Context, sha, donde string) ([]byte, error) {
+		if s.puerta != nil && donde == "" {
+			if b, hay := s.puerta.Fichero(sha); hay {
+				return b, nil
+			}
+		}
+		return vigencias.DePuertas(enlace.NuevoHTTP(local), s.sil.Puertas)(ctx, sha, donde)
+	}, carpetaVigencias(o.datos, o.red), s.reg)
 	if s.gestor, err = nuevoGestor(s); err != nil {
 		return nil, err
 	}
-	cp := puerta.Config{Red: o.red, Clave: s.claves.Puerta, Version: version, Ficheros: o.ficheros, Web: http.FS(dist), WebDisco: disco,
+	cp := puerta.Config{Modelo: func() string { return modeloDeAhora(s.vig) }, Red: o.red, Clave: s.claves.Puerta, Version: version, Ficheros: o.ficheros, Web: http.FS(dist), WebDisco: disco,
 		Sillas: s.sil, Registro: s.reg, Diario: s.diario.lineas, Administradores: o.administradores, Responsable: o.responsable, Pais: o.pais}
 	if !o.sinRecargas {
 		cp.Recargas = &puerta.ConfigRecargas{Cadena: s.cadena, Moneda: s.cadena.paraRecargar, Comision: s.comisionLibre}
@@ -318,12 +327,16 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if f := s.puerta.FaltanFicheros(); len(f) > 0 {
 		s.reg.Warn("a esta puerta le faltan ficheros de la red; los demás los pedirán a otra", "faltan", strings.Join(f, ", "))
 	}
-	if man, hay := s.puerta.Fichero(o.red.Manifiesto); hay && (o.arbitro || o.contesta) {
-		m, err := leerManifiestoDe(man)
-		if err != nil {
-			return nil, err
-		}
-		s.ia = nuevoMotorFuturo(m)
+	mirarModelos(ctx, s.vig, s.reg)
+	s.ofrecerVigencias()
+	s.vig.AlCambiar(s.ofrecerVigencias)
+	if o.arbitro || o.contesta {
+		s.ia = nuevaIADeTodos(o.red, o.datos, o.manifiesto, func(sha string) (l [][]byte) {
+			if b, hay := s.puerta.Fichero(sha); hay {
+				l = append(l, b)
+			}
+			return l
+		}, s.reg)
 	}
 	if err := s.gestor.revisar(ctx); err != nil {
 		if len(o.carteras) == 0 {
@@ -408,19 +421,16 @@ func (s *servidor) correr(ctx context.Context) error {
 	if s.o.anunciarse != "" {
 		lanzar("anuncio", s.mantenerAnuncio)
 	}
-	if s.o.contesta && s.ia == nil {
-		man, hay := s.puerta.Fichero(s.o.red.Manifiesto)
-		if !hay {
-			return errors.New("para contestar hace falta el manifiesto del modelo (--ficheros)")
-		}
-		m, err := leerManifiestoDe(man)
-		if err != nil {
-			return err
-		}
-		s.ia = nuevoMotorFuturo(m)
-	}
+	lanzar("vigencias", s.vig.Correr)
 	if s.ia != nil {
-		g.Go(func() { s.arrancarIA(ctx) })
+		guarda := time.Duration(0)
+		if s.o.arbitro {
+			guarda = guardaArbitro(s.o.red)
+		}
+		g.Go(func() { adelantar(ctx, s.vig, s.o.red, s.o.datos, guarda, s.ia.ensayar, s.reg) })
+	}
+	if s.ia != nil && !s.o.contesta {
+		g.Go(func() { s.ia.abrirYa(ctx, s.ia.tareas(modeloDeAhora(s.vig))) })
 	}
 	if s.o.contesta {
 		if err := s.contestar(ctx, &g); err != nil {
@@ -483,31 +493,6 @@ func (s *servidor) abrirPuertos(ctx context.Context) (net.Listener, string, erro
 	return l, "https://" + strings.Join(c.Nombres, ", https://"), err
 }
 
-// arrancarIA baja lo que falte y abre el motor sin parar lo demás. Si falla, lo vuelve a intentar.
-func (s *servidor) arrancarIA(ctx context.Context) {
-	var dentro [][]byte
-	if b, hay := s.puerta.Fichero(s.o.red.Manifiesto); hay {
-		dentro = append(dentro, b)
-	}
-	for espera := 10 * time.Second; ; espera = min(2*espera, 10*time.Minute) {
-		m, _, err := abrirMotorDeRed(ctx, s.o.datos, s.o.manifiesto, s.o.red, func(t string) { s.reg.Info(t) }, dentro)
-		if err == nil {
-			s.reg.Info("la IA está en marcha", "motor", m.Info().Motor, "clase", m.Info().Clase)
-			s.ia.poner(m)
-			return
-		}
-		if ctx.Err() != nil {
-			return
-		}
-		s.reg.Error("la IA no arranca; el resto del servidor sigue funcionando", "error", err, "reintento", espera.String())
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(espera):
-		}
-	}
-}
-
 // contestar pone en marcha el equipo identificado que responde a personas.
 func (s *servidor) contestar(ctx context.Context, g *sync.WaitGroup) error {
 	yo := sobre.Dir(crypto.PubkeyToAddress(s.claves.Nodo.PublicKey))
@@ -519,7 +504,7 @@ func (s *servidor) contestar(ctx context.Context, g *sync.WaitGroup) error {
 		return errors.New("la clave de cifrado de este servidor no es la que dice red.json: nadie podría preguntarle")
 	}
 	c := nodo.Config{Red: s.o.red, Datos: filepath.Join(s.o.datos, "contesta"), Clave: s.claves.Nodo, ClaveX: s.claves.X, SoloContesta: true,
-		Motor: s.ia.personas(), Azar: s.azar, Registro: s.reg.With("pieza", "contesta")}
+		Vigencias: s.vig, Azar: s.azar, Registro: s.reg.With("pieza", "contesta")}
 	if s.o.red.Contratos.Fin == 0 {
 		// En una moneda normal, el 70 % de lo que se gasta en sus respuestas va a la cuenta de este equipo. Se
 		// apunta con un alta sin huecos. En un ensayo no hace falta: lo gastado se destruye entero.
@@ -529,27 +514,21 @@ func (s *servidor) contestar(ctx context.Context, g *sync.WaitGroup) error {
 		}
 		c.Cuenta, c.FirmaCuenta = yo, f
 	}
-	g.Go(func() {
-		if !s.ia.esperar(ctx) {
-			return
-		}
-		for ctx.Err() == nil {
-			n, err := nodo.Nuevo(c)
-			if err == nil {
-				s.reg.Info("contesto preguntas de personas", "equipo", yo)
-				err = n.Correr(ctx)
-			}
-			if ctx.Err() != nil {
-				return
-			}
-			s.reg.Error("el equipo que contesta se ha parado; lo vuelvo a poner en marcha", "error", err)
-			select {
-			case <-ctx.Done():
-			case <-time.After(10 * time.Second):
-			}
-		}
-	})
+	g.Go(func() { contestarSiempre(ctx, c, s.ia, s.reg) })
 	return nil
+}
+
+// ofrecerVigencias hace que esta puerta dé también los ficheros con los que se trabaja después de los de red.json.
+func (s *servidor) ofrecerVigencias() { ofrecerCarpeta(s.puerta, carpetaVigencias(s.o.datos, s.o.red)) }
+
+// ofrecerCarpeta da los ficheros de una carpeta que se llaman como su sha256.
+func ofrecerCarpeta(p *puerta.Puerta, dir string) {
+	l, _ := os.ReadDir(dir)
+	for _, x := range l {
+		if b, err := os.ReadFile(filepath.Join(dir, x.Name())); err == nil && sobre.ID(b) == x.Name() {
+			p.Ofrecer(b)
+		}
+	}
 }
 
 // --- Piezas pequeñas ---
@@ -588,95 +567,6 @@ func (s soloEstos) Open(n string) (http.File, error) {
 	}
 	return os.Open(filepath.Join(s.dir, filepath.Base(n)))
 }
-
-// motorFuturo es el motor de IA de un servidor: tarda en arrancar y lo comparten el árbitro y quien
-// contesta. Las personas van primero.
-type motorFuturo struct {
-	listo chan struct{}
-	info  motor.Info
-	mu    sync.Mutex
-	r     *app.Reparto
-	fin   bool
-}
-
-func nuevoMotorFuturo(man tipos.Manifiesto) *motorFuturo {
-	i := motor.Info{Motor: man.Motor, Modelo: strings.ToLower(man.Modelo.Sha256), Clase: motor.EsteEquipo().Clase, MaxCtx: 4096}
-	if man.Parche != nil {
-		i.Parche = strings.ToLower(man.Parche.Sha256)
-	}
-	return &motorFuturo{listo: make(chan struct{}), info: i}
-}
-
-func (m *motorFuturo) poner(x motor.Motor) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.fin {
-		x.Cerrar()
-		return
-	}
-	m.r, m.info = app.NuevoReparto(x), x.Info()
-	close(m.listo)
-}
-
-func (m *motorFuturo) esperar(ctx context.Context) bool {
-	select {
-	case <-m.listo:
-		return true
-	case <-ctx.Done():
-		return false
-	}
-}
-
-func (m *motorFuturo) Cerrar() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.r != nil && !m.fin {
-		m.r.Cerrar()
-	}
-	m.fin = true
-}
-
-func (m *motorFuturo) tareas() motor.Motor   { return motorPrestado{m, false} }
-func (m *motorFuturo) personas() motor.Motor { return motorPrestado{m, true} }
-
-type motorPrestado struct {
-	f       *motorFuturo
-	persona bool
-}
-
-func (m motorPrestado) con(ctx context.Context, f func(motor.Motor) error) error {
-	if !m.f.esperar(ctx) {
-		return ctx.Err()
-	}
-	if !m.persona {
-		return f(m.f.r.Tareas())
-	}
-	x, soltar, err := m.f.r.Persona(ctx)
-	if err != nil {
-		return err
-	}
-	defer soltar()
-	return f(x)
-}
-
-func (m motorPrestado) Info() motor.Info { m.f.mu.Lock(); defer m.f.mu.Unlock(); return m.f.info }
-func (m motorPrestado) Fichas(ctx context.Context, t string) (r []int32, err error) {
-	err = m.con(ctx, func(x motor.Motor) error { r, err = x.Fichas(ctx, t); return err })
-	return r, err
-}
-func (m motorPrestado) Texto(ctx context.Context, f []int32) (r string, err error) {
-	err = m.con(ctx, func(x motor.Motor) error { r, err = x.Texto(ctx, f); return err })
-	return r, err
-}
-func (m motorPrestado) Generar(ctx context.Context, p motor.Peticion, cada func(int32, string)) (r motor.Respuesta, err error) {
-	err = m.con(ctx, func(x motor.Motor) error { r, err = x.Generar(ctx, p, cada); return err })
-	return r, err
-}
-func (m motorPrestado) Revisar(ctx context.Context, p motor.Peticion, q motor.Respuesta) (r tipos.Revision, err error) {
-	err = m.con(ctx, func(x motor.Motor) error { r, err = x.Revisar(ctx, p, q); return err })
-	return r, err
-}
-func (motorPrestado) Cerrar() error { return nil } // lo cierra el servidor
 
 // cadenaPerezosa abre la conexión con los contratos la primera vez que hace falta y la reintenta: un
 // servidor arranca, da acuses y atiende preguntas aunque la cadena no conteste.
@@ -892,16 +782,9 @@ func leerCampanaDe(b []byte) (c tipos.Campana, err error) {
 	return c, err
 }
 
-func leerManifiestoDe(b []byte) (m tipos.Manifiesto, err error) {
-	if err = json.Unmarshal(b, &m); err != nil {
-		err = fmt.Errorf("el manifiesto del modelo no se entiende: %w", err)
-	}
-	return m, err
-}
-
 // abrirPuesto une la pieza de los puestos (interno/asiento) con el servidor.
 func abrirPuesto(c confPuesto) (piezaPuesto, error) {
-	a, err := asiento.Nuevo(asiento.Config{Clave: c.clave, Red: c.red, Datos: c.datos, Reglas: c.reglas, Ejercicios: c.ejercicios, Campana: c.reglas.Campana, Manifiesto: c.reglas.Manifiesto,
+	a, err := asiento.Nuevo(asiento.Config{Clave: c.clave, Red: c.red, Datos: c.datos, Reglas: c.reglas, Vigencias: c.vigencias,
 		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, CerrarVacias: c.vacias, Registro: c.registro})
 	if err != nil {
 		return nil, err // un *Asiento nulo dentro de la interfaz parecería un puesto que funciona

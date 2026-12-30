@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/azar"
 	"colmena/interno/libro"
 	"colmena/interno/motor"
 	"colmena/interno/puerta/enlace"
@@ -55,27 +56,37 @@ func (n *Nodo) Correr(ctx context.Context) error {
 		if n.c.Cuenta != "" {
 			go n.mantenerAlta(ctx)
 		}
+		go n.vigilarModelo(ctx)
 		n.trabajar(ctx) // solo mantiene el estado al día
 		<-ctx.Done()
 	} else {
-		if err := n.medir(ctx); err != nil && ctx.Err() == nil {
+		if n.c.Motor == nil {
+			n.poner(MSinTrabajo, n.c.SinIA, time.Time{})
+		} else if err := n.medir(ctx); err != nil && ctx.Err() == nil {
 			return fmt.Errorf("la IA no responde bien en este ordenador: %w", err)
 		}
 		if !n.esperarHora(ctx) { // desde aquí todo depende de la hora: altas, turnos, plazos y qué pruebas sobran
-			n.despedirse()
+			n.despedirse(false)
 			return n.causa(ctx)
 		}
 		n.podarPruebas()
 		go n.repasarPendientes(ctx)
 		go n.reentregar(ctx)
 		go n.guardarLoDeTodos(ctx)
-		go n.mantenerAlta(ctx)
-		go n.turnos(ctx)
-		go n.buscarRepasos(ctx)
-		n.trabajar(ctx)
+		go n.vigilarModelo(ctx)
+		if n.c.Motor == nil {
+			if err := n.darseDeAlta(ctx, 0, time.Time{}); err != nil && ctx.Err() == nil {
+				n.anotarError("no puedo darme de baja", err)
+			}
+		} else {
+			go n.mantenerAlta(ctx)
+			go n.turnos(ctx)
+			go n.buscarRepasos(ctx)
+			n.trabajar(ctx)
+		}
 		<-ctx.Done()
 	}
-	n.despedirse()
+	n.despedirse(errors.Is(n.causa(ctx), ErrOtroModelo))
 	return n.causa(ctx)
 }
 
@@ -107,7 +118,7 @@ func (n *Nodo) contextoEnvio(ctx context.Context) context.Context {
 }
 
 // despedirse entrega lo terminado y se da de baja, sin tardar más de unos segundos.
-func (n *Nodo) despedirse() {
+func (n *Nodo) despedirse(otro bool) {
 	n.mu.Lock()
 	x, a, ctx := n.tanda, n.alta, n.ctxEnvios
 	n.mu.Unlock()
@@ -116,7 +127,8 @@ func (n *Nodo) despedirse() {
 	if x != nil && n.ahora().Before(n.limiteRecibo(x.turno)) {
 		n.cerrarTanda(c, x)
 	}
-	if !n.c.SoloContesta && a != nil && n.puertas.sabeHora() {
+	// Si solo cambia el modelo, no hay baja: enseguida sigue otro nodo con la misma alta.
+	if !n.c.SoloContesta && a != nil && n.puertas.sabeHora() && !otro {
 		n.envios.Add(1)
 		go func() {
 			defer n.envios.Done()
@@ -133,29 +145,100 @@ func (n *Nodo) despedirse() {
 	}
 }
 
-// preparar consigue el manifiesto, la campaña y el banco, y comprueba que el modelo es el acordado.
-func (n *Nodo) preparar(ctx context.Context) error {
-	man, err := n.fichero(ctx, n.c.Red.Manifiesto, "el manifiesto del modelo")
-	if err != nil {
-		return err
+var errDistinto = errors.New("el modelo de este ordenador no es el que usa la red; hay que actualizar el programa o volver a bajar la IA")
+
+// esLaMia dice si la IA abierta es la de un manifiesto.
+func (n *Nodo) esLaMia(m tipos.Manifiesto) bool {
+	if n.c.Motor == nil {
+		return false
 	}
-	var m tipos.Manifiesto
-	if err := json.Unmarshal(man, &m); err != nil {
-		return fmt.Errorf("el manifiesto del modelo no se entiende: %w", err)
-	}
-	i := n.c.Motor.Info()
-	parche := ""
+	i, parche := n.c.Motor.Info(), ""
 	if m.Parche != nil {
 		parche = m.Parche.Sha256
 	}
-	if !strings.EqualFold(i.Modelo, m.Modelo.Sha256) || !strings.EqualFold(i.Parche, parche) {
-		return errors.New("el modelo de este ordenador no es el que usa la red; hay que actualizar el programa o volver a bajar la IA")
+	return strings.EqualFold(i.Modelo, m.Modelo.Sha256) && strings.EqualFold(i.Parche, parche)
+}
+
+// modeloDe da el sha256 del manifiesto que se usa en un turno.
+func (n *Nodo) modeloDe(t uint64) string {
+	if n.c.Vigencias == nil {
+		return strings.ToLower(n.c.Red.Manifiesto)
 	}
-	n.mu.Lock()
-	n.man = m
-	n.mu.Unlock()
-	if n.c.SoloContesta {
+	v, _ := n.c.Vigencias.Lista().LaDe(t)
+	return v.Trabajos[0].Manifiesto
+}
+
+// trabajoDe da lo que hace este ordenador en un turno, o nil si no puede. Si la red hace varios trabajos a la vez, cada ordenador hace
+// uno en cada turno y se van cambiando.
+func (n *Nodo) trabajoDe(t uint64) *libro.Trabajo {
+	l := n.reglas.Vigencia(t).Trabajos
+	if len(l) == 0 || n.c.Motor == nil {
 		return nil
+	}
+	if w := l[(t+uint64(n.dir[len(n.dir)-1]))%uint64(len(l))]; n.esLaMia(w.Manifiesto) {
+		return w
+	}
+	return nil
+}
+
+// vigilarModelo para este nodo cuando la red pasa a otro modelo. Antes se termina lo que solo se puede hacer con el de ahora: los
+// repasos del último turno, que tienen como siempre un cuarto del siguiente, y las respuestas a medias.
+func (n *Nodo) vigilarModelo(ctx context.Context) {
+	if n.c.Vigencias == nil {
+		return
+	}
+	var desde uint64
+	if n.reglas != nil {
+		desde = n.reglas.Vigencia(n.turno()).Desde
+	}
+	for ctx.Err() == nil {
+		t := n.turno()
+		otro := false
+		switch {
+		case n.c.SoloContesta:
+			otro = n.modeloDe(t) != n.abierto
+		case n.c.Motor == nil:
+			otro = n.reglas.Vigencia(t).Desde != desde
+		default:
+			otro = n.trabajoDe(t) == nil
+		}
+		if otro {
+			if n.c.Motor != nil && !n.c.SoloContesta && t > 0 && n.trabajoDe(t-1) != nil {
+				n.reg.Info("la red cambia de modelo: termino los repasos que quedan del de antes")
+				n.dormirHasta(ctx, time.Unix(azar.Instante(n.reglas.RondaRepaso(t-1)), 0).Add(n.duracionTurno()/parteRepasos))
+			}
+			n.resp.terminar(ctx)
+			n.c.Vigencias.PonerHora(n.puertas.desfase())
+			n.romper(ErrOtroModelo)
+			return
+		}
+		n.dormirHasta(ctx, n.inicioTurno(t+1).Add(30*time.Millisecond))
+	}
+}
+
+// preparar consigue los ficheros de la red y comprueba que la IA abierta es una de las suyas.
+func (n *Nodo) preparar(ctx context.Context) error {
+	if n.c.SoloContesta {
+		sha := n.modeloDe(n.turno())
+		b, err := n.fichero(ctx, sha, "el manifiesto del modelo")
+		if err != nil {
+			return err
+		}
+		var m tipos.Manifiesto
+		if err := json.Unmarshal(b, &m); err != nil {
+			return fmt.Errorf("el manifiesto del modelo no se entiende: %w", err)
+		}
+		if !n.esLaMia(m) {
+			return errDistinto
+		}
+		n.mu.Lock()
+		n.abierto, n.man = sha, m
+		n.mu.Unlock()
+		return nil
+	}
+	man, err := n.fichero(ctx, n.c.Red.Manifiesto, "el manifiesto del modelo")
+	if err != nil {
+		return err
 	}
 	camp, err := n.fichero(ctx, n.c.Red.Campana, "la campaña")
 	if err != nil {
@@ -169,13 +252,27 @@ func (n *Nodo) preparar(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	reglas, ejer, err := libro.Cargar(n.c.Red, camp, man, banco)
+	reglas, _, err := libro.Cargar(n.c.Red, camp, man, banco)
 	if err != nil {
 		return err
 	}
+	if n.c.Vigencias != nil {
+		n.c.Vigencias.Seguir(reglas)
+	}
 	n.mu.Lock()
-	n.reglas, n.ejer = reglas, ejer
+	n.reglas = reglas
+	for _, v := range reglas.Vigencias() {
+		for _, w := range v.Trabajos {
+			if n.esLaMia(w.Manifiesto) {
+				n.abierto, n.man, n.mio = strings.ToLower(w.SHAManifiesto), w.Manifiesto, w
+			}
+		}
+	}
+	mio := n.mio
 	n.mu.Unlock()
+	if mio == nil && n.c.Motor != nil {
+		return errDistinto
+	}
 	n.sil.AlCambiar(reglas.PonerSillas)
 	return nil
 }
@@ -237,7 +334,7 @@ func (n *Nodo) medir(ctx context.Context) error {
 		k := 0
 		var parado time.Duration
 		err := n.taller.trabajo(ctx, false, func(c context.Context) error {
-			e, err := motor.Entrada(c, n.c.Motor, n.man, MensajesDe(n.ejer[0]))
+			e, err := motor.Entrada(c, n.c.Motor, n.man, MensajesDe(n.mio.Ejercicios()[0]))
 			if err != nil {
 				return err
 			}
@@ -257,7 +354,7 @@ func (n *Nodo) medir(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		m = medida{Modelo: i.Modelo, Clase: i.Clase, Largo: float64(n.reglas.Campana.MaxFichas) * 0.75, Entrada: time.Second, Ficha: 200 * time.Millisecond}
+		m = medida{Modelo: i.Modelo, Clase: i.Clase, Largo: float64(n.mio.Campana.MaxFichas) * 0.75, Entrada: time.Second, Ficha: 200 * time.Millisecond}
 		if k > 1 {
 			m.Entrada, m.Ficha = primera.Sub(ini), max((ultima.Sub(primera)-parado)/time.Duration(k-1), time.Microsecond)
 		}

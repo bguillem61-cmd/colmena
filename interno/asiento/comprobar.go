@@ -21,6 +21,7 @@ import (
 	"colmena/interno/libro"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -28,12 +29,13 @@ import (
 // Comprobador rehace desde fuera las cuentas de una época. No tiene claves ni permisos: baja lo que
 // enseñan los puestos, no se fía de nada y lo compara con lo que hay en la cadena.
 type Comprobador struct {
-	Reglas  *libro.Reglas
-	Cadena  cadena.Lector
-	Azar    azar.Fuente
-	Puestos []string // direcciones base; se baja todo del primero que conteste y se completa con los demás
-	HTTP    *http.Client
-	Aviso   func(string) // cómo va; puede ser nil
+	Reglas    *libro.Reglas
+	Vigencias *vigencias.Seguidor
+	Cadena    cadena.Lector
+	Azar      azar.Fuente
+	Puestos   []string // direcciones base; se baja todo del primero que conteste y se completa con los demás
+	HTTP      *http.Client
+	Aviso     func(string) // cómo va; puede ser nil
 }
 
 // Estados de lo comprobado en la cadena.
@@ -531,6 +533,13 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 	}
 	if b.borrada {
 		return nil, fmt.Errorf("los puestos ya han borrado los mensajes firmados de la época %d; solo conservan el resumen de sus cuentas", e)
+	}
+	ahora, err := c.Cadena.Ahora(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("no puedo leer la cadena: %w", err)
+	}
+	if err := c.Vigencias.AlMenos(ctx, c.Reglas.UltimoTurno(e, ahora)); err != nil {
+		return nil, err
 	}
 	r.Puesto, r.Mensajes, r.Firmas = b.puesto, len(b.por), b.firmas
 	r.Avisos = append(r.Avisos, b.avisos...)

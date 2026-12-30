@@ -35,12 +35,12 @@ PROPIAS = {
     "Caja": "test/{Caja,Apertura}.t.sol",
     "Boveda": "test/Boveda.t.sol",
     "Fondo": "test/{Fondo,Ataques}.t.sol",
-    "Liquidador": "test/{Liquidador,Sillas,Apertura,Ataques}.t.sol",
+    "Liquidador": "test/{Liquidador,Sillas,Apertura,Ataques,Mayoria}.t.sol",
     "Registro": "test/Registro.t.sol",
 }
-# Fuera: las que comparan bytes o tamaños (las rompería cualquier cambio) y unas pocas muy lentas y repetidas.
+# Fuera: las que comparan bytes, tamaños o gas (aquí se compila sin optimizar) y unas pocas muy lentas y repetidas.
 NO = "exportado|caben_en_la_red|nunca_pasa_del_tope|igual_que_la_cuenta|llenarla|que_en_go|se_puede_rehacer"
-NO += "|cien_anos|ritmo_maximo|sin_nadie_y_red_pequena|en_ningun_sitio"
+NO += "|cien_anos|ritmo_maximo|sin_nadie_y_red_pequena|en_ningun_sitio|caben_cientos"
 
 # Cambios que no cambian nada, comprobados a mano: contrato, cómo es la línea, cómo queda y por qué. Si la línea se repite, se
 # escribe también la de antes.
@@ -65,9 +65,8 @@ _LISTA = [
      "para publicar una época madura ya han pasado más de 37 DIA desde 1970"),
     ("Liquidador", _TRES_DE_CINCO, _TRES_DE_CINCO.replace("< 44", "<= 44"), "3 de cada 5 de 44 son 26"),
     ("Liquidador", _TRES_DE_CINCO, _TRES_DE_CINCO.replace("< 44", "< 45"), "3 de cada 5 de 44 son 26"),
-    ("Liquidador", "uint256 necesarias = parada ? 1 : _tresDeCinco();",
-     "uint256 necesarias = parada ? 0 : _tresDeCinco();",
-     "sin semanas no hay mérito, y hace falta más que el del titular"),
+    ("Liquidador", "return (semanas < tope ? semanas : tope) * 2 ** 128 + CAJA.ganado(cuenta);",
+     "return (semanas <= tope ? semanas : tope) * 2 ** 128 + CAJA.ganado(cuenta);", "si son iguales, da lo mismo"),
     ("Liquidador", _VIGENTE, _VIGENTE.replace("address(0)", "address(1)"),
      "una candidatura vacía tiene fecha 0 y nunca vale"),
     ("Liquidador", _POR_PLAZO, _POR_PLAZO.replace("c.desde > s.hasta", "c.desde >= s.hasta"),
@@ -75,6 +74,8 @@ _LISTA = [
     ("Liquidador", "_sentar(i, c.quien, hasta, true);\ndelete _aspirantes[i];", "",
      "quien ya está sentado no puede tener una candidatura que valga"),
 ]
+_LISTA.append(("Liquidador", "_sentar(i, nuevo, hasta, true);\ndelete _aspirantes[i];", "",
+               "la silla estrena un año, así que quien la había pedido antes ya no puede ocuparla"))
 for _que, _de in (("Cambio", "_cambios"), ("Accion", "_acciones")):
     _LISTA += [
         ("Liquidador", f"total = {_de}.length;\nuint256 quedan = desde < total ? total - desde : 0;",
@@ -253,20 +254,19 @@ def main():
     if a.contar:
         return 0
 
-    cerrojo, cuenta, sorpresas, rotas, inicio = threading.Lock(), {}, [], [], time.time()
+    cerrojo, cuenta, sorpresas, inicio = threading.Lock(), {}, [], time.time()
     pendientes = iter(cola)
 
-    def trabajar(base):
+    def copiar(base):
         carpeta = f"{base}/contratos"
         os.makedirs(carpeta)
         shutil.copytree(f"{AQUI}/../spec/vectores", f"{base}/spec/vectores")
         for x in ("src", "test", "abi", "lib", "node_modules"):
             shutil.copytree(f"{AQUI}/{x}", f"{carpeta}/{x}")
         shutil.copy(f"{AQUI}/foundry.toml", carpeta)
-        codigo, texto = forge(carpeta, "--match-path", PROPIAS["Liquidador"])
-        if codigo != 0:
-            rotas.append(texto[-3000:])
-            return
+        return carpeta
+
+    def trabajar(carpeta):
         while True:
             with cerrojo:
                 m = next(pendientes, None)
@@ -295,14 +295,17 @@ def main():
                     print(f"{sum(cuenta.values())} de {len(cola)}: {cuenta} en {(time.time() - inicio) / 60:.0f} min", flush=True)
 
     with tempfile.TemporaryDirectory(prefix="mutar-") as d:
-        hilos = [threading.Thread(target=trabajar, args=(f"{d}/{i}",)) for i in range(a.trabajadores)]
+        carpetas = [copiar(f"{d}/{i}") for i in range(a.trabajadores)]
+        # Sin romper nada no se puede quejar ninguna prueba de los tres pasos: si alguna lo hiciera, todo parecería cazado.
+        estado, por = probar(carpetas[0], "Liquidador")
+        if estado != "VIVO":
+            print(f"Las pruebas ya fallan sin tocar nada: {estado} {por}")
+            return 2
+        hilos = [threading.Thread(target=trabajar, args=(c,)) for c in carpetas]
         for h in hilos:
             h.start()
         for h in hilos:
             h.join()
-    if rotas:
-        print("Las pruebas ya fallan sin tocar nada:\n" + rotas[0])
-        return 2
     print(f"Hechos ahora {sum(cuenta.values())} de {len(cola)}: {cuenta}")
     if sorpresas:
         print(f"{len(sorpresas)} que mirar.")

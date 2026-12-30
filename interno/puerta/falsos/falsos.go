@@ -384,7 +384,7 @@ func (p *Puesto) repasos(w http.ResponseWriter, r *http.Request) {
 	h := todas.Historia()
 	l := []enlace.Repaso{}
 	for id, o := range p.leido {
-		if o.Tipo != tipos.TRecibo || o.Turno != t || o.Recibo.Malo != "" {
+		if o.Tipo != tipos.TRecibo || o.Turno != t || p.r.Reglas.Defecto(o) != "" {
 			continue
 		}
 		alta := altas.En(o.Quien, t)
@@ -398,4 +398,9 @@ func (p *Puesto) repasos(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Slice(l, func(i, j int) bool { return l[i].Recibo.C < l[j].Recibo.C })
 	json.NewEncoder(w).Encode(enlace.RespuestaRepasos{Repasos: l})
+}
+
+// Ejercicio que le toca a un ordenador en un hueco, si en ese turno hay un solo trabajo.
+func (r *Red) Ejercicio(turno uint64, az [32]byte, nodo common.Address, j int) (int, string) {
+	return r.Reglas.Vigencia(turno).Trabajos[0].Ejercicio(r.Reglas.Liquidador, turno, az, nodo, j)
 }

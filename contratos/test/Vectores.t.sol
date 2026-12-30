@@ -253,6 +253,32 @@ contract VectoresTest is Base {
         );
     }
 
+    function test_relevos() public {
+        _crearLiquidador();
+        string memory campos = string.concat(
+            _campo("nuevos", "address[9]"), ",", _campo("caduca", "uint40"), ",", _campo("numero", "uint32")
+        );
+        for (uint256 i; i < 3; ++i) {
+            string memory p = _caso("relevos", i);
+            Liquidador.Relevo memory r;
+            address[] memory nuevos = vm.parseJsonAddressArray(v, string.concat(p, ".nuevos"));
+            assertEq(nuevos.length, 9);
+            string memory lista;
+            for (uint256 k; k < 9; ++k) {
+                r.nuevos[k] = nuevos[k];
+                lista = string.concat(lista, k == 0 ? '"' : ',"', vm.toString(nuevos[k]), '"');
+            }
+            r.caduca = uint40(vm.parseJsonUint(v, string.concat(p, ".caduca")));
+            uint256 numero = vm.parseJsonUint(v, string.concat(p, ".numero"));
+            vm.store(address(liq), bytes32(uint256(10)), bytes32(numero << 112)); // como si ya hubiera habido otros
+            assertEq(liq.relevos(), numero);
+            string memory mensaje = string.concat(
+                '"nuevos":[', lista, '],"caduca":', vm.toString(r.caduca), ',"numero":', vm.toString(numero)
+            );
+            _comprobarFirma(p, liq.resumenRelevo(r), _tipado("Relevo", campos, false, mensaje));
+        }
+    }
+
     /// La prueba buena: la Moneda acepta las firmas guardadas y mueve las monedas.
     function test_envios_con_firma() public {
         _crearLiquidador();

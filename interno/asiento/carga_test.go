@@ -29,7 +29,7 @@ func TestTodosALaVez(t *testing.T) {
 		b.conf = func(i int, c *Config) {
 			c.Tiempos.Paso = 100 * time.Millisecond
 			if i == 0 {
-				c.Motor, c.ClaveArbitro = nuevoModelo(0), b.r.Arbitro
+				c.Motor, c.ClaveArbitro = nuevoModelo(0).para, b.r.Arbitro
 			}
 		}
 	})

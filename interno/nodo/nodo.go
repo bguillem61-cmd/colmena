@@ -25,10 +25,15 @@ import (
 	"colmena/interno/sillas"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
+
+// ErrOtroModelo lo devuelve Correr cuando la red pasa a trabajar con otro modelo y aquí ya no queda nada por hacer con el de antes. Hay
+// que abrir la IA que toca y otro nodo en la misma carpeta: sigue donde lo dejó este, con su alta y con lo que estuviera por entregar.
+var ErrOtroModelo = errors.New("la red trabaja ya con otro modelo")
 
 // Reloj permite que las pruebas corran más deprisa que la realidad.
 type Reloj interface {
@@ -41,7 +46,7 @@ type relojNormal struct{}
 func (relojNormal) Ahora() time.Time                        { return time.Now() }
 func (relojNormal) Espera(d time.Duration) <-chan time.Time { return time.After(d) }
 
-// Config de un nodo. Red, Datos, Clave y Motor son obligatorios.
+// Config de un nodo. Red, Datos y Clave son obligatorios, y Motor o SinIA.
 type Config struct {
 	Red   perfil.Red
 	Datos string            // carpeta donde se guardan las pruebas de todo lo hecho
@@ -51,7 +56,10 @@ type Config struct {
 	FirmaCuenta string // firma de esa cuenta: sobre.FirmarTexto(cuenta, sobre.TextoCuenta(nodo))
 	Huecos      int    // tareas por turno, 1..64
 
-	Motor motor.Motor
+	// Motor es la IA abierta. nil = este ordenador no puede con la de ahora: solo entrega lo que ya hizo, y SinIA dice por qué.
+	Motor     motor.Motor
+	SinIA     string
+	Vigencias *vigencias.Seguidor // con qué modelo y qué ejercicios se trabaja en cada turno; nil = siempre los de red.json
 
 	Contesta     bool             // equipo identificado: contesta preguntas de personas
 	SoloContesta bool             // no hace tareas (servidores de la empresa). Con Cuenta se da de alta con 0 huecos: así se sabe a quién se paga lo que gastan por sus respuestas
@@ -139,7 +147,8 @@ type Nodo struct {
 
 	mu       sync.Mutex
 	reglas   *libro.Reglas
-	ejer     []tipos.Ejercicio
+	mio      *libro.Trabajo // el último trabajo de la red que se hace con la IA abierta
+	abierto  string         // sha256 de su manifiesto
 	man      tipos.Manifiesto
 	estado   Estado
 	hastaMs  time.Time // para SigueEn
@@ -169,7 +178,7 @@ func Nuevo(c Config) (*Nodo, error) {
 	switch {
 	case c.Clave == nil:
 		return nil, errors.New("falta la clave de este ordenador")
-	case c.Motor == nil:
+	case c.Motor == nil && (c.SinIA == "" || c.SoloContesta):
 		return nil, errors.New("falta el motor de IA")
 	case c.Datos == "":
 		return nil, errors.New("falta la carpeta de datos")

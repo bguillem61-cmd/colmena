@@ -65,6 +65,12 @@ func (i *IALocal) Manifiesto(ctx context.Context) (tipos.Manifiesto, []byte, err
 	return m, b, nil
 }
 
+func (i *IALocal) Cambiar(manifiesto string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.Sha, i.man, i.crud = manifiesto, nil, nil
+}
+
 func (i *IALocal) buscarManifiesto(ctx context.Context) ([]byte, error) {
 	sha := strings.ToLower(i.Sha)
 	if sha == "" {

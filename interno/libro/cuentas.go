@@ -95,8 +95,8 @@ func (c *Cuentas) HayInforme() bool { return c.Unidades.Sign() > 0 }
 // Valido dice por qué un recibo final no vale en su turno, o "" si vale. alta es la que vale para su
 // nodo en ese turno (nil si no hay).
 func (r *Reglas) Valido(o *Objeto, alta *Objeto, az [32]byte) string {
-	if o.Recibo.Malo != "" {
-		return o.Recibo.Malo
+	if m := r.Defecto(o); m != "" {
+		return m
 	}
 	if alta == nil {
 		return "el ordenador no estaba de alta en ese turno"
@@ -107,12 +107,24 @@ func (r *Reglas) Valido(o *Objeto, alta *Objeto, az [32]byte) string {
 	if len(o.Recibo.Tareas) > alta.Alta.Huecos {
 		return "trae más tareas de las que anunció el ordenador"
 	}
-	for j, t := range o.Recibo.Tareas {
-		if _, id := r.Ejercicio(o.Turno, az, o.Quien, j); id != t.E {
-			return "no hizo el ejercicio que tocaba"
-		}
+	if !r.TocabaHacer(o, az) {
+		return "no hizo el ejercicio que tocaba"
 	}
 	return ""
+}
+
+// TocabaHacer dice si los ejercicios de un recibo sin defectos son los que le salieron en el sorteo. az es el azar de RondaTareas.
+func (r *Reglas) TocabaHacer(o *Objeto, az [32]byte) bool {
+	w := r.Trabajo(o.Turno, o.Recibo.Campana)
+	if w == nil {
+		return false
+	}
+	for j, t := range o.Recibo.Tareas {
+		if _, id := w.Ejercicio(r.Liquidador, o.Turno, az, o.Quien, j); id != t.E {
+			return false
+		}
+	}
+	return true
 }
 
 // separados: los finales de la época, por tipo, en orden de id y sin repetir.
@@ -209,6 +221,9 @@ func (r *Reglas) Cerrar(en Entrada) (*Cuentas, error) {
 	}
 	if h := en.Referencia; h != nil && uint64(h.Epoca)+EpocasHistoria > uint64(en.Epoca) {
 		return nil, fmt.Errorf("la época %d no puede decidir quién repasa en la %d", h.Epoca, en.Epoca)
+	}
+	if err := r.sabeJuzgar(en.Epoca); err != nil {
+		return nil, err
 	}
 	c := &cierre{r: r, en: en, s: r.separar(en.Epoca, en.Finales), azar: map[uint64][32]byte{},
 		activos: map[uint64]map[common.Address][]common.Address{}, puntos: map[common.Address]int64{}}

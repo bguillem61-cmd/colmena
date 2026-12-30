@@ -120,7 +120,7 @@ func ensayoDe(t *testing.T, fichas, huecos int, escribe, repasa time.Duration) *
 	if err != nil {
 		t.Fatal(err)
 	}
-	n.reglas, n.ejer, n.man, n.ctxEnvios = c.red.Reglas, c.red.Ejercicios, c.red.Manifiesto, cancelado()
+	n.reglas, n.man, n.ctxEnvios = c.red.Reglas, c.red.Manifiesto, cancelado()
 	n.medida = medida{Modelo: "x", Entrada: escribe, Ficha: escribe, Largo: 40}
 	for _, turno := range []uint64{e.turno - 1, e.turno} {
 		n.azares[n.reglas.RondaTareas(turno)] = [32]byte{byte(turno), 1}
@@ -133,7 +133,7 @@ func ensayoDe(t *testing.T, fichas, huecos int, escribe, repasa time.Duration) *
 // mandan pone en la cola repasos del turno anterior.
 func (e *ensayo) mandan(cuantos, fichas int) {
 	for i := range cuantos {
-		r := &repaso{turno: e.turno - 1, id: fmt.Sprintf("%064x", i), autor: common.Address{byte(i)}, ej: e.red.Ejercicios[0], probado: true,
+		r := &repaso{turno: e.turno - 1, id: fmt.Sprintf("%064x", i), autor: common.Address{byte(i)}, w: e.n.trabajoDe(e.turno), ej: e.red.Ejercicios[0], probado: true,
 			intento: tipos.Intento{F: make([]int32, fichas), X: "largo"}, entrega: e.n.inicioTurno(e.turno + 1), limite: e.n.inicioTurno(e.turno + 1).Add(-15 * time.Second)}
 		e.n.repasos = append(e.n.repasos, r)
 	}
@@ -252,7 +252,7 @@ func TestUnaMedidaLentaNoPara(t *testing.T) {
 // Tras un reinicio solo sirve lo que va seguido y completo desde la primera tarea, con su evidencia.
 func TestReinicioSinSaltos(t *testing.T) {
 	e := nuevoEnsayo(t, 5, time.Second, time.Second)
-	id := func(j int) string { _, x := e.n.reglas.Ejercicio(e.turno, e.azar, e.n.dir, j); return x }
+	id := func(j int) string { _, x := e.red.Ejercicio(e.turno, e.azar, e.n.dir, j); return x }
 	dos := func(w int64) []tipos.Intento {
 		return []tipos.Intento{{F: []int32{7, 8}, X: "eog", W: w}, {F: []int32{}, X: "eog", W: w + 1}}
 	}
@@ -304,7 +304,7 @@ func (e *ensayo) recibo(t *testing.T, toca func(*tipos.Recibo)) (tipos.Sobre, st
 	yo, turno := crypto.PubkeyToAddress(k.PublicKey), e.turno-1
 	r := tipos.Recibo{V: 1, Red: e.n.red, Nodo: sobre.Dir(yo), Turno: turno, Manifiesto: e.red.Red.Manifiesto, Campana: e.red.Red.Campana, Motor: "falso", Clase: "falso"}
 	for j := range 2 {
-		_, id := e.n.reglas.Ejercicio(turno, e.n.azares[e.n.reglas.RondaTareas(turno)], yo, j)
+		_, id := e.red.Ejercicio(turno, e.n.azares[e.n.reglas.RondaTareas(turno)], yo, j)
 		r.Tareas = append(r.Tareas, tipos.Tarea{J: j, E: id, R: []tipos.Intento{{F: make([]int32, 80), X: "largo", W: 10000}, {F: []int32{}, X: "eog", W: 100}}})
 	}
 	if toca != nil {
@@ -427,12 +427,12 @@ func TestRepasarUnaVacia(t *testing.T) {
 	vacias := 0
 	for j := range 12 {
 		autor := common.Address{byte(j)}
-		k, ej := e.n.reglas.Ejercicio(e.turno-1, azT, autor, 0)
-		en, err := motor.Entrada(context.Background(), p, e.n.man, MensajesDe(e.n.ejer[k]))
+		k, ej := e.red.Ejercicio(e.turno-1, azT, autor, 0)
+		en, err := motor.Entrada(context.Background(), p, e.n.man, MensajesDe(e.red.Ejercicios[k]))
 		if err != nil {
 			t.Fatal(err)
 		}
-		q, _ := PeticionDe(en, e.n.man, e.n.reglas.Campana, ej, e.red.Red.Manifiesto, e.turno-1, azT, autor, 0, 1)
+		q, _ := PeticionDe(en, e.n.man, e.red.Campana, ej, e.red.Red.Manifiesto, e.turno-1, azT, autor, 0, 1)
 		r, err := p.Generar(context.Background(), q, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -442,7 +442,7 @@ func TestRepasarUnaVacia(t *testing.T) {
 		}
 		vacias++
 		id := fmt.Sprintf("%064x", j)
-		if err := e.n.hacerRepaso(context.Background(), &repaso{turno: e.turno - 1, id: id, autor: autor, a: 1, ej: e.n.ejer[k],
+		if err := e.n.hacerRepaso(context.Background(), &repaso{turno: e.turno - 1, id: id, autor: autor, a: 1, w: e.n.trabajoDe(e.turno), ej: e.red.Ejercicios[k],
 			intento: tipos.Intento{F: r.Fichas, X: r.Fin, W: r.W}, limite: e.n.inicioTurno(e.turno + 1), entrega: e.n.inicioTurno(e.turno + 1)}); err != nil {
 			t.Fatal(err)
 		}

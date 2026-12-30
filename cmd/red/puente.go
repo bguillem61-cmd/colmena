@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"colmena/interno/puente"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 )
 
 const puertoPuente = 7789
@@ -232,13 +234,50 @@ func contarPago(ctx context.Context, p *cliente.Pagador) {
 // enRed pregunta a los equipos identificados de la red a través de interno/cliente.
 type enRed struct {
 	c     *cliente.Cliente
-	m     puente.Modelo
+	red   perfil.Red
+	dir   string
+	vig   *vigencias.Seguidor
 	ec    string           // responsable aceptado: el primero de red.json
 	pagar *cliente.Pagador // nil = sin pagar
 }
 
-func (e *enRed) Ruta() string                                  { return "red" }
-func (e *enRed) Modelo(context.Context) (puente.Modelo, error) { return e.m, nil }
+func (e *enRed) Ruta() string { return "red" }
+
+// Modelo con el que contesta la red en este momento.
+func (e *enRed) Modelo(ctx context.Context) (puente.Modelo, error) {
+	var m puente.Modelo
+	for _, v := range e.vig.Lista().Valen() {
+		if v.Desde > e.vig.Turno() {
+			break
+		}
+		r := redCon(e.red, v)
+		ia, err := iaLocal(e.dir, "", &r, nil)
+		if err != nil {
+			return m, err
+		}
+		man, _, err := ia.Manifiesto(ctx)
+		if err != nil {
+			return m, err
+		}
+		antes := m.Antes
+		if id := nombreCorto(man); m.ID != "" && m.ID != id {
+			antes = append(antes, m.ID)
+		}
+		m = puente.Modelo{ID: nombreCorto(man), Nombre: man.Modelo.Nombre, Origen: man.Modelo.Origen, Manifiesto: r.Manifiesto, Motor: man.Motor, Antes: antes}
+	}
+	return m, nil
+}
+
+// acordado dice si con ese modelo se puede contestar ahora. Recién cambiado también vale el de antes: la respuesta estaba a medias.
+func (e *enRed) acordado(manifiesto string) bool {
+	l, t := e.vig.Lista(), e.vig.Turno()
+	for _, x := range []uint64{t, t - 1} {
+		if v, _ := l.LaDe(x); v.Trabajos[0].Manifiesto == manifiesto {
+			return true
+		}
+	}
+	return false
+}
 
 func (e *enRed) Responder(ctx context.Context, p puente.Peticion, cada func(string)) (puente.Resultado, error) {
 	porque := ""
@@ -249,7 +288,7 @@ func (e *enRed) Responder(ctx context.Context, p puente.Peticion, cada func(stri
 		}
 	}}, cada)
 	x := puente.Resultado{Fin: r.Fin, FichasEntrada: -1, Fichas: r.Fichas, Nodo: r.Nodo, Responsable: r.Responsable, Paga: e.pagar != nil, Pagadas: r.Pagadas, SinPagar: porque}
-	if err == nil && r.Modelo != "" && r.Modelo != e.m.Manifiesto {
+	if err == nil && r.Modelo != "" && !e.acordado(r.Modelo) {
 		// Quien ha contestado dice haber usado otro modelo que el anunciado: no se da por buena.
 		return x, errors.New("el equipo que ha contestado usa otro modelo distinto del acordado")
 	}
@@ -282,14 +321,7 @@ func contestadorRed(ctx context.Context, dir string, red perfil.Red, pagar *clie
 	if len(red.Contestadores) == 0 {
 		return nil, 0, errors.New("esta red todavía no tiene equipos que contesten a personas; prueba «red puente --local»")
 	}
-	ia, err := iaLocal(dir, "", &red, nil)
-	if err != nil {
-		return nil, 0, err
-	}
-	man, b, err := ia.Manifiesto(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	return &enRed{c: c, pagar: pagar, ec: red.Contestadores[0].Responsable, m: puente.Modelo{ID: nombreCorto(man), Nombre: man.Modelo.Nombre,
-		Origen: man.Modelo.Origen, Manifiesto: sobre.ID(b), Motor: man.Motor}}, preguntasALaVez, nil
+	e := &enRed{c: c, red: red, dir: dir, vig: seguirModelos(ctx, red, dir, slog.Default()), pagar: pagar, ec: red.Contestadores[0].Responsable}
+	_, err = e.Modelo(ctx)
+	return e, preguntasALaVez, err
 }

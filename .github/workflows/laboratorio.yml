@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-gastar", "recorrido-contesta", "servidor"]') }}
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-prueba-cerrada", "servidor"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -89,6 +89,11 @@ jobs:
         env:
           ANVIL: anvil
         run: python3 pruebas/decisiones.py --conservar --dir "$RUNNER_TEMP/recorrido"
+      - name: Cambiar de modelo tres veces sin parar la red
+        if: matrix.que == 'recorrido-cambio-modelo'
+        env:
+          ANVIL: anvil
+        run: python3 pruebas/cambio_modelo.py --conservar --dir "$RUNNER_TEMP/recorrido"
       - name: Gastar monedas, con la moneda cerrada y abierta
         if: matrix.que == 'recorrido-gastar'
         env:
@@ -99,6 +104,13 @@ jobs:
         env:
           ANVIL: anvil
         run: python3 pruebas/contesta.py --dir "$RUNNER_TEMP/recorrido"
+      - name: La prueba cerrada entera, simulada, con el rescate por mayoría al final
+        if: matrix.que == 'recorrido-prueba-cerrada'
+        env:
+          ANVIL: anvil
+        run: |
+          (cd contratos && npm ci --ignore-scripts)
+          python3 pruebas/ensayo_real.py --simulacion --averias --rescate --si --dir "$RUNNER_TEMP/recorrido"
       - name: Un servidor de verdad, encendido y actualizado con órdenes firmadas
         if: matrix.que == 'servidor'
         run: |

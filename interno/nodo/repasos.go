@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"colmena/interno/azar"
+	"colmena/interno/libro"
 	"colmena/interno/motor"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
@@ -24,6 +25,7 @@ type repaso struct {
 	id      string // recibo
 	autor   common.Address
 	j, a    int // tal como van en el dictamen
+	w       *libro.Trabajo
 	ej      tipos.Ejercicio
 	intento tipos.Intento
 	limite  time.Time // para tenerlo hecho
@@ -81,7 +83,7 @@ func (n *Nodo) buscarRepasos(ctx context.Context) {
 			}
 		}
 		n.mu.Unlock()
-		if vale && t > 0 {
+		if vale && t > 0 && n.trabajoDe(t-1) != nil {
 			n.envios.Add(1)
 			go func() { defer n.envios.Done(); n.repasosDe(ctx, t-1) }()
 		}
@@ -175,21 +177,22 @@ func (n *Nodo) prepararRepaso(t uint64, azT, azR [32]byte, x ofrecido) (*repaso,
 		}
 		return nil, nil
 	}
+	w := n.reglas.Trabajo(t, r.Campana)
 	switch {
 	case a.Quien == n.dir:
 		return nil, errors.New("nadie se repasa a sí mismo")
 	case r.Nodo != sobre.Dir(a.Quien):
 		return nil, errors.New("el recibo dice ser de otro ordenador")
-	case r.Red != n.red || r.Turno != t || r.Campana != n.c.Red.Campana || r.Manifiesto != n.c.Red.Manifiesto:
+	case r.Red != n.red || r.Turno != t || w == nil || r.Manifiesto != w.SHAManifiesto || !n.esLaMia(w.Manifiesto):
 		return nil, errors.New("el recibo es de otra red, de otro turno o de otro modelo")
 	case len(r.Tareas) == 0 || len(r.Tareas) > tipos.MaxHuecos:
 		return nil, errors.New("recibo sin tareas")
 	}
-	camp := n.reglas.Campana
+	camp := w.Campana
 	var puntos []int64
 	var suma int64
 	for i, ta := range r.Tareas {
-		if _, e := n.reglas.Ejercicio(t, azT, common.Address(a.Quien), i); ta.J != i || ta.E != e {
+		if _, e := w.Ejercicio(n.reglas.Liquidador, t, azT, common.Address(a.Quien), i); ta.J != i || ta.E != e {
 			return nil, errors.New("las tareas no son las que tocaban, en orden y sin saltos")
 		}
 		if len(ta.R) != camp.Intentos {
@@ -199,7 +202,7 @@ func (n *Nodo) prepararRepaso(t uint64, azT, azR [32]byte, x ofrecido) (*repaso,
 			if !entregable(motor.Respuesta{Fichas: y.F, Fin: y.X, W: y.W}, camp.MaxFichas) {
 				return nil, errors.New("lleva un intento imposible")
 			}
-			p := tipos.PuntosIntento(len(y.F), y.W)
+			p := w.Puntos(len(y.F), y.W)
 			puntos, suma = append(puntos, p), suma+p
 		}
 	}
@@ -215,11 +218,11 @@ func (n *Nodo) prepararRepaso(t uint64, azT, azR [32]byte, x ofrecido) (*repaso,
 	if x.Acuses != nil && !si {
 		return nil, errors.New("no se demuestra que ese recibo exista: faltan acuses de tres puestos")
 	}
-	k, _ := n.reglas.Ejercicio(t, azT, common.Address(a.Quien), j)
+	k, _ := w.Ejercicio(n.reglas.Liquidador, t, azT, common.Address(a.Quien), j)
 	n.mu.Lock()
 	n.vistos[a.ID] = t
 	n.mu.Unlock()
-	return &repaso{turno: t, id: a.ID, autor: a.Quien, j: j, a: b, ej: n.ejer[k], intento: r.Tareas[j].R[b], votos: x.Puestos, probado: si}, nil
+	return &repaso{turno: t, id: a.ID, autor: a.Quien, j: j, a: b, w: w, ej: w.Ejercicios()[k], intento: r.Tareas[j].R[b], votos: x.Puestos, probado: si}, nil
 }
 
 // siguienteRepaso da el que va antes de los que caben en lo que queda para repasar. La primera tarea propia
@@ -240,7 +243,7 @@ func (n *Nodo) siguienteRepaso() *repaso {
 		return nil
 	}
 	r := n.repasos[m]
-	if x := n.tanda; x != nil && !x.cerrada && len(x.hechas) == 0 && len(x.huecos) > 0 && x.limite.Sub(ahora) < tarda(r)+n.faltaPara(x.huecos[0]) {
+	if x := n.tanda; x != nil && !x.cerrada && len(x.hechas) == 0 && len(x.huecos) > 0 && x.limite.Sub(ahora) < tarda(r)+n.faltaPara(x) {
 		return nil
 	}
 	n.repasos = slices.Delete(n.repasos, m, m+1)
@@ -260,7 +263,7 @@ func (n *Nodo) hacerRepaso(ctx context.Context, r *repaso) error {
 	var v tipos.Revision
 	ini := n.rel.Ahora()
 	err := n.taller.trabajo(c, true, func(c context.Context) error {
-		e, err := motor.Entrada(c, n.c.Motor, n.man, MensajesDe(r.ej))
+		e, err := motor.Entrada(c, n.c.Motor, r.w.Manifiesto, MensajesDe(r.ej))
 		if err != nil {
 			return err
 		}
@@ -268,7 +271,7 @@ func (n *Nodo) hacerRepaso(ctx context.Context, r *repaso) error {
 		if err != nil {
 			return err
 		}
-		p, err := PeticionDe(e, n.man, n.reglas.Campana, r.ej.ID, n.c.Red.Manifiesto, r.turno, az, r.autor, r.j, r.a)
+		p, err := PeticionDe(e, r.w.Manifiesto, r.w.Campana, r.ej.ID, r.w.SHAManifiesto, r.turno, az, r.autor, r.j, r.a)
 		if err != nil {
 			return err
 		}
@@ -299,11 +302,7 @@ func (n *Nodo) hacerRepaso(ctx context.Context, r *repaso) error {
 	}
 	n.mu.Lock()
 	n.medida.Repaso = mezclar(n.medida.Repaso, porFicha)
-	tMil := n.man.Muestreo.TMil
-	if n.reglas.Campana.Tipo == "examen" {
-		tMil = 0
-	}
-	d := tipos.Dictamen{V: 1, Red: n.red, Nodo: n.yo, Turno: r.turno, Recibo: r.id, J: r.j, A: r.a, Revision: v, Veredicto: motor.Veredicto(v, tMil, n.man.Umbrales)}
+	d := tipos.Dictamen{V: 1, Red: n.red, Nodo: n.yo, Turno: r.turno, Recibo: r.id, J: r.j, A: r.a, Revision: v, Veredicto: motor.Veredicto(v, r.w.TMil(), r.w.Manifiesto.Umbrales)}
 	n.mu.Unlock()
 	s, err := sobre.Cerrar(n.c.Clave, tipos.TDictamen, d)
 	if err != nil {

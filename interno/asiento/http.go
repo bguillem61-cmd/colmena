@@ -30,6 +30,7 @@ const (
 // Rutas del puesto sin prefijo. El servidor las pone bajo /a1 … /a9.
 func (a *Asiento) Rutas() http.Handler {
 	m := http.NewServeMux()
+	grandes := enlace.NuevasGrandes()
 	m.HandleFunc("POST /v1/objetos", a.postObjetos)
 	m.HandleFunc("GET /v1/objetos/{id}", a.getObjeto)
 	m.HandleFunc("POST /v1/finales", a.postFinales)
@@ -47,7 +48,9 @@ func (a *Asiento) Rutas() http.Handler {
 	m.HandleFunc("GET /v1/epocas/{e}/cola", a.getCola)
 	m.HandleFunc("POST /v1/epocas/{e}/cola", a.postCola)
 	m.HandleFunc("GET /v1/colas", a.getColas)
-	m.HandleFunc("GET /v1/arbitrajes/{e}/{nodo}", a.getArbitrajes)
+	m.HandleFunc("GET /v1/arbitrajes/{e}/{nodo}", grandes.Pasa(a.getArbitrajes, func(w http.ResponseWriter, r *http.Request) {
+		a.negar(w, r, no(http.StatusServiceUnavailable, "ocupado", "Este puesto está atendiendo a demasiados a la vez.").en(2*time.Second))
+	}))
 	m.HandleFunc("GET /v1/epocas/{e}/propuesta", a.getPropuesta)
 	m.HandleFunc("GET /v1/epocas/{e}/paquete", a.getPaquete)
 	m.HandleFunc("GET /v1/cuentas/{dir}", a.getCuenta)

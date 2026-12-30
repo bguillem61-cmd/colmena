@@ -664,9 +664,15 @@ class ProgramaEntero(unittest.TestCase):
         d = {k: direccion(k) for k in (*sillas, nodo, cuenta, repasa, suya)}
         h = lambda b: hashlib.sha256(b).hexdigest()
         banco = b'{"id":"ej"}\n'
-        man = json.dumps({"muestreo": {"t_mil": 1000}, "umbrales": U}).encode()
-        camp = json.dumps({"tipo": "intentos", "intentos": 1, "max_fichas": 100, "banco": h(banco)}).encode()
-        ficheros, objetos, finales, T = {h(x): x for x in (banco, man, camp)}, {}, {}, 290
+        man = json.dumps({"muestreo": {"t_mil": 1000}, "umbrales": U, "modelo": {"nombre": "uno"}}).encode()
+        camp = json.dumps({"tipo": "intentos", "n": 1, "intentos": 1, "max_fichas": 100, "banco": h(banco), "manifiesto": h(man)}).encode()
+        # Otro modelo, con otros ejercicios y otros límites, desde el turno 295: a mitad de la época 8.
+        banco2 = b'{"id":"otro"}\n'
+        man2 = json.dumps({"muestreo": {"t_mil": 900}, "umbrales": U, "modelo": {"nombre": "dos"}}).encode()
+        camp2 = json.dumps({"tipo": "intentos", "n": 1, "intentos": 1, "max_fichas": 87, "banco": h(banco2), "manifiesto": h(man2)}).encode()
+        vig = lambda tipo="intentos", fin="", camp=camp2: json.dumps({"v": 1, "red": LIQ, "n": 1, "desde": 295, "trabajos": [{"tipo": tipo, "campana": h(camp), "manifiesto": h(man2), "factor_mil": 500}]},
+                                                         separators=(",", ":")).encode() + fin.encode()
+        ficheros, objetos, finales, T = {h(x): x for x in (banco, man, camp, banco2, man2, camp2, vig())}, {}, {}, 290
 
         def final(tipo, clave, cuerpo, ms):
             so, i = sobre(tipo, clave, {"v": 1, "red": LIQ, **cuerpo})
@@ -685,7 +691,11 @@ class ProgramaEntero(unittest.TestCase):
                    7: f"rv1/resumen e=7 red={LIQ} u=5 uso=0 meta=9 ref=-\np {d[cuenta]} 1500 80 0\np {FONDO} 100 5 0\n",
                    8: "\n".join([f"rv1/resumen e=8 red={LIQ} u=100 uso=0 meta=1600 ref=1", f"r {r} {d[nodo]} {d[cuenta]} {T} 40", f"d {o} {d[repasa]} {d[suya]} {T} 40",
                                  *(f"p {x} 40 850 0" for x in sorted((d[cuenta], d[suya])))]) + "\n"}
-        raices, quema = {k: c2.raiz_de(resumen[k])[2:] for k in (1, 7)}, [0]
+        raices, quema, aprobado = {k: c2.raiz_de(resumen[k])[2:] for k in (1, 7)}, [0], []
+        def registro(que):
+            n = aprobado and que == int.from_bytes(c2.keccak(b"rv1/vigencia/1"), "big")
+            sha, cuando, uri = aprobado if n else ("0" * 64, 0, "")
+            return sha + idn(cuando) + idn(96) + idn(len(uri)) + uri.encode().hex().ljust(64 * ((len(uri) + 31) // 32), "0")
         sel = lambda x: "0x" + c2.keccak(x.encode())[:4].hex()
         cambios = idn(64) + idn(9) + idn(9) + "".join(idn(i) + idn(0) + d[x][2:].rjust(64, "0") for i, x in enumerate(sillas))
 
@@ -699,8 +709,10 @@ class ProgramaEntero(unittest.TestCase):
 
             def do_GET(q):
                 x = q.path.split("/")
-                if x[2] == "ficheros":
+                if x[2] == "ficheros" and x[3] in ficheros:
                     q.contesta(ficheros[x[3]])
+                elif x[2] == "ficheros":
+                    q.send_error(404)
                 elif q.path == "/v1/finales?epoca=8":
                     q.contesta({"ids": sorted(finales)})
                 elif x[2] == "epocas":
@@ -711,12 +723,13 @@ class ProgramaEntero(unittest.TestCase):
             def do_POST(q):
                 x = json.loads(q.rfile.read(int(q.headers["Content-Length"])))["params"][0]["data"]
                 q.contesta({"result": "0x" + {sel("cambios(uint256,uint256)"): lambda: cambios, sel("epocas(uint32)"): lambda: raices.get(int(x[10:], 16), idn(0)) + idn(0),
+                                             sel("aprobado(bytes32)"): lambda: registro(int(x[10:], 16)),
                                              sel("proximaEpoca()"): lambda: idn(8), sel("presupuesto(uint256)"): lambda: idn(2000),
                                              sel("abiertaEn(uint256)"): lambda: idn(int(x[10:], 16) == c2.instante(1000) + 9 * 700), sel("quemaDe(uint32,uint256)"): lambda: idn(quema[0])}[x[:10]]()})
         srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Servidor)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         u = f"http://127.0.0.1:{srv.server_port}"
-        red = {"rpc": ["http://127.0.0.1:9", u], "puertas": [u], "azar": "falso:x", "contratos": {"liquidador": LIQ, "moneda": LIQ, "caja": LIQ, "fondo": FONDO, "genesis": c2.instante(1000), "fin": 0},
+        red = {"rpc": ["http://127.0.0.1:9", u], "puertas": [u], "azar": "falso:x", "contratos": {"liquidador": LIQ, "moneda": LIQ, "caja": LIQ, "fondo": FONDO, "registro": LIQ, "genesis": c2.instante(1000), "fin": 0},
                "puestos": [{"dir": d[x]} for x in sillas], "arbitros": [], "cuentas_empresa": [], "manifiesto": h(man), "campana": h(camp),
                "perfil": {"rondas_turno": 10, "dia": 100, "meta_fichas": 1000, "min_nodos_pago": 2}}
 
@@ -745,6 +758,45 @@ class ProgramaEntero(unittest.TestCase):
                     del finales[i]
                 s.assertIn("ya han borrado los trabajos", corre()[0])
                 finales.update(todos)
+
+                # El segundo trabajo se hace con el otro modelo. Los mismos 40 puntos valen aquí la mitad: 60 para cada uno,
+                # u = 2000·120/1600 = 150 y se reparten 17·150 = 2550.
+                t2 = 296
+                r2 = final("recibo", nodo, {"nodo": d[nodo], "turno": t2, "manifiesto": h(man2), "campana": h(camp2),
+                                            "tareas": [{"j": 0, "e": "otro", "r": [{"f": [9] * 87, "x": "largo", "w": 11000}]}]}, c2.instante(t2 * 10 + 5) * 1000)
+                o2 = final("dictamen", repasa, {"nodo": d[repasa], "turno": t2, "recibo": r2, "j": 0, "a": 0, "veredicto": "bien", "revision": {
+                    "n": 87, "suma_m": 100, "suma_w": 25000, "suma_e": 11000, "max_d": 90, "lp": base64.urlsafe_b64encode(bytes([200] * 87)).decode().rstrip("="), "marca": ""}},
+                    c2.instante(t2 * 10 + 14) * 1000)
+                solo = resumen[8].splitlines()
+                dos = {i: x for i, x in ((r, solo[1]), (r2, f"r {r2} {d[nodo]} {d[cuenta]} {t2} 20"))}, {o: solo[2], o2: f"d {o2} {d[repasa]} {d[suya]} {t2} 20"}
+                buena = "\n".join([f"rv1/resumen e=8 red={LIQ} u=150 uso=0 meta=1600 ref=1", *(m[i] for m in dos for i in sorted(m)),
+                                   *(f"p {x} 60 1275 0" for x in sorted((d[cuenta], d[suya])))]) + "\n"
+                sin = "\n".join([solo[0], *(m[i] for m in ({r: solo[1], r2: f"r {r2} {d[nodo]} {d[cuenta]} {t2} 0"}, {o: solo[2]}) for i in sorted(m)), *solo[3:]]) + "\n"
+                a_tiempo = c2.instante(2950) - 100
+                for que, aprueba, sale in (("a tiempo", (h(vig()), a_tiempo, ""), buena), ("un segundo tarde", (h(vig()), a_tiempo + 1, ""), sin), ("ninguna", (), sin),
+                                           ("mal escrita", (h(vig(fin="\n")), a_tiempo, ""), sin)):
+                    ficheros[h(vig(fin="\n"))] = vig(fin="\n")
+                    aprobado[:] = aprueba
+                    for texto in (buena, sin):
+                        resumen[8] = texto
+                        s.assertEqual(corre()[0] == 0, texto == sale, que)
+                resumen[8], aprobado[:] = buena, (h(vig()), a_tiempo, "")
+                s.assertIn("hecho con uno y después con dos", corre()[1])
+                # Quien no lo tiene en su puerta lo baja de donde se publicó; y un trabajo desconocido no se paga mal: no se hacen las cuentas.
+                ficheros["publicado"] = ficheros.pop(h(vig()))
+                aprobado[2] = f"{u}/v1/ficheros/publicado"
+                s.assertEqual(corre()[0], 0)
+                rota = camp2.replace(b'"n": 1', b'"n": 2')
+                ficheros[h(rota)] = rota
+                for mala in (vig("cantar"), vig(camp=rota)):
+                    ficheros[h(mala)] = mala
+                    aprobado[:] = (h(mala), a_tiempo, "")
+                    s.assertIn("un trabajo que no conozco", corre()[0])
+                aprobado[:] = []
+                for i in (r2, o2):
+                    del finales[i]
+                resumen[8] = "\n".join(solo) + "\n"
+
                 resumen[1] = resumen[1].replace(" 9 85 ", " 8 85 ")  # el puesto cambia la historia de quien repasa
                 s.assertIn("NO COINCIDE", corre()[0])
         finally:
