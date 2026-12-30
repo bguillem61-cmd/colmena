@@ -26,6 +26,15 @@
    "paquete": "mandos/g1-1798650709.tgz",
    "sha": "9c561703819fc7454ac18042cb55b46d082ac1a570a04762e44c041ab8b468cd",
    "firma": "8e20677c795a63a863ff109dcfa19fb3807d43f8266a693f8ef3243be9a66685"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798651145,
+   "modo": "ya",
+   "orden": "ls -la /w/r /w/r/calibrar-r 2>/dev/null | tail -12; ps aux --sort=-%cpu | head -5 | cut -c1-150; tail -c 600 /w/r/registros/*mando-1798650709*",
+   "paquete": "",
+   "sha": "",
+   "firma": "a15e3da1aee848b62deca09ea2b72840e5fef0dbd60507655be292576dbb26b1"
   }
  ]
 }
