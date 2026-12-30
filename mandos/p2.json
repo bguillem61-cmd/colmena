@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798672971,
-   "modo": "ya",
-   "orden": "export PIDE=98672966145; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -5 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98672966145\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e8959f1e6c21f6c0c26e301ae5b0ff4902e44c64d6571343f0e01b35cc9823f1"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798672996,
    "modo": "ya",
    "orden": "export PIDE=98672996082; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJyZWhhY2VyIjpbImh0dHA6Ly82MS4zMi45MS4xOTQ6MTc1NTIvZmljaGVybz9ydXRhPXBjL2NydWNlL3AxLTEwLnNvYnJlIl19 | base64 -d > /w/pc/buzon/a1.tmp; mv /w/pc/buzon/a1.tmp /w/pc/buzon/a1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98672996082\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "4bc4a6a37c4c9bf5ecf65fcc2c7fde4064d12c8c159387e141fdc6369af3042c"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798673119,
+   "modo": "ya",
+   "orden": "export PIDE=98673119189; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673119189\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2aca8d200ff3aada8e92bfd65bb01c67c5a2ad86a34508d16a3f64b6be4aab83"
   }
  ]
 }
