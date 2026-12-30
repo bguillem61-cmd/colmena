@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798671165,
-   "modo": "ya",
-   "orden": "export PIDE=98671164452; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -5 /w/r/verdad/refs.log | cut -c1-500' 20; python3 -c 'print(\"hecho 98671164452\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "8050c55d995c3e35fa40e8ef4dedb334e69c9f46267350b93a442b0f563ab466"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798671189,
    "modo": "ya",
    "orden": "export PIDE=98671189294; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json,zlib,base64\nr=[]\nfor n in (\\\"qwen3.6-35b-a3b-red-1\\\",\\\"qwen3.6-35b-a3b\\\"):\n    for j in json.load(open(f\\\"/w/r/verdad/autotest-{n}.json\\\")):\n        if j[\\\"modelo\\\"].startswith(\\\"707a55a8\\\") and j not in r: r.append(j)\nprint(base64.b64encode(zlib.compress(json.dumps(r).encode(),9)).decode())\n\"' 30; python3 -c 'print(\"hecho 98671189294\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "3ea8acc7231c908eeb424cf6e51733db8c510e1d9430b5c4f4d574f5bc8f737a"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798671417,
+   "modo": "ya",
+   "orden": "export PIDE=98671416844; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cut -c1-500 /w/r/verdad/ruido.log | tail -9' 20; python3 -c 'print(\"hecho 98671416844\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "64b0eedb640f37b32b2566cdb0893ce31efb4b0ab805fceb72a46ae56761bfea"
   }
  ]
 }
