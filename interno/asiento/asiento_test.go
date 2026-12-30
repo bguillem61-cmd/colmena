@@ -76,6 +76,8 @@ type banco struct {
 	srv     [9]*httptest.Server
 	mano    [9]atomic.Pointer[http.Handler]
 	apagado [9]atomic.Bool
+	quieto  [9]atomic.Bool // contesta, pero no hace nada por su cuenta
+	alPaso  func()         // lo que hace alguien de fuera cada vez que un puesto da un paso
 	desfase [9]time.Duration
 	dir     string
 	cerrada int64 // DIA hasta que la moneda se abre sola; 0 = nace abierta
@@ -276,8 +278,11 @@ func (b *banco) nodos(n int) []*redfalsa.Nodo {
 func (b *banco) pasos(n int, cada time.Duration) {
 	for range n {
 		for i, a := range b.as {
-			if a != nil && !b.apagado[i].Load() && b.mano[i].Load() != nil {
+			if a != nil && !b.apagado[i].Load() && !b.quieto[i].Load() && b.mano[i].Load() != nil {
 				a.Paso(context.Background())
+				if b.alPaso != nil {
+					b.alPaso()
+				}
 			}
 		}
 		b.reloj.mas(cada)

@@ -252,7 +252,7 @@ func (g *gestorSillas) abrir(ctx context.Context, i int, quien common.Address, k
 		return err
 	}
 	cf := confPuesto{numero: i, clave: k.clave, red: s.o.red, datos: datos, reglas: g.reglas, ejercicios: g.ejercicios,
-		azar: s.azar, cadena: s.cadena, sillas: s.sil, vecinos: map[int]http.Handler{}, registro: s.reg}
+		azar: s.azar, cadena: s.cadena, sillas: s.sil, vecinos: map[int]http.Handler{}, vacias: s.o.cerrarVacias, registro: s.reg}
 	// La señal de vida de una silla la firma la propia silla.
 	cf.presente = func(ctx context.Context) (string, error) {
 		return s.conCuenta(ctx, k.clave, func(c cadena.Cadena) (string, error) { return c.Presente(ctx) })

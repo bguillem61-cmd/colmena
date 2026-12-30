@@ -303,38 +303,114 @@ func (a *Asiento) intento(e uint32, ahora int64) uint32 {
 
 func proponente(e, intento uint32) int { return int((uint64(e) + uint64(intento)) % tipos.NumPuestos) }
 
-// siguiente busca la primera época que se puede cerrar. Apunta por el camino las que se dan por perdidas. Con un error, dice
-// también en cuál se ha quedado.
-func (a *Asiento) siguiente(ctx context.Context, f foto) (uint32, bool, error) {
-	for e := f.proxima; f.ahora >= a.r.CuentasDesde(e); e++ {
-		s, _, err := a.alm.epoca(e)
+// cola es lo que a este puesto le queda por cerrar.
+type cola struct {
+	e        uint32 // la época que toca
+	hay      bool
+	atascada int64  // la más antigua con trabajo que otros no dejan pagar, tras insistir 60 DIA; -1 = ninguna
+	duda     uint32 // solo con un error: la época de la que no se sabe si toca. De las anteriores, sí
+}
+
+// antes dice si hay otra que cerrar primero. La atascada no cuenta: ya se ha insistido en ella.
+func (q cola) antes(e uint32) bool { return q.hay && q.e < e && int64(q.e) != q.atascada }
+
+// tapa dice si cerrar esa época sin pagar a nadie taparía un bloqueo. Tres puestos podrían vetar todas las que tienen trabajo y
+// dejar pasar las vacías. Cada una cuenta como pagada: retrasa los 240 DIA y sube las semanas que hay que haber cobrado para
+// pedir un puesto caducado, así que nadie podría echarlos nunca.
+func (q cola) tapa(e uint32) bool { return q.atascada >= 0 && q.atascada < int64(e) }
+
+// siguiente busca la primera época que toca cerrar. Tras insistir 60 DIA en una, pasa a la siguiente. Si no salen sus cuentas, o no
+// cobra nadie, la da por perdida. Si hay a quien pagar y son otros los que no dejan, no: vuelve a ella cuando no queda otra cosa.
+func (a *Asiento) siguiente(ctx context.Context, f foto) (cola, error) {
+	q := cola{atascada: -1}
+	for q.e = f.proxima; f.ahora >= a.r.CuentasDesde(q.e); q.e++ {
+		q.duda = q.e
+		s, _, err := a.alm.epoca(q.e)
 		if err != nil {
-			return e, false, err
+			return q, err
 		}
 		if s.Estado == eSinInforme || s.Estado == eSaltada {
 			continue
 		}
-		// Cuentan los intentos de este puesto y no el calendario: tras un apagón largo, o con muchas en cola, no se
-		// salta ninguna sin haber insistido.
-		if time.Duration(s.Intentos)*a.t.Intento > a.dias(a.t.Saltar) && f.ahora >= a.r.CuentasDesde(e+1) {
-			a.reg.Error("una época se da por perdida: no se han reunido 6 firmas a tiempo", "epoca", e)
-			if err := a.alm.cambiarEpoca(e, func(s *estadoEpoca) {
-				s.Estado, s.Ms, s.Motivo = eSaltada, a.ahora().UnixMilli(), "no se reunieron 6 firmas a tiempo"
-			}); err != nil {
-				return e, false, err
+		hay, paga := true, !s.Minimo
+		if s.Estado == "" {
+			hay, paga, err = a.evaluar(ctx, q.e)
+		}
+		if err != nil && q.atascada >= 0 { // se insiste en la atascada; de esta no se cuentan intentos, así que manda el calendario
+			if f.ahora <= a.r.CuentasDesde(q.e)+a.t.Saltar*a.c.Red.Perfil.Dia {
+				q.e, q.hay = uint32(q.atascada), true
+				return q, err
+			}
+			if err := a.sinEsperar(q.e, s); err != nil {
+				return q, err
 			}
 			continue
 		}
-		if s.Estado == "" {
-			if hay, err := a.evaluar(ctx, e); err != nil {
-				return e, false, err
-			} else if !hay {
-				continue
+		// Cuentan los intentos de este puesto y no el calendario: tras un apagón largo, o con muchas en cola, no se
+		// salta ninguna sin haber insistido.
+		insistido := s.Manos == a.r.Sillas().Numero() && time.Duration(s.Intentos)*a.t.Intento > a.dias(a.t.Saltar) && f.ahora >= a.r.CuentasDesde(q.e+1)
+		switch {
+		case err != nil && !insistido:
+			return q, err
+		case err == nil && !hay:
+			continue
+		case err == nil && paga && insistido:
+			if q.atascada < 0 {
+				q.atascada = int64(q.e)
 			}
+			if err := a.sinEsperar(q.e, s); err != nil {
+				return q, err
+			}
+			continue
+		case insistido:
+			a.reg.Error("una época se da por perdida", "epoca", q.e, "motivo", err)
+			if err := a.alm.cambiarEpoca(q.e, func(s *estadoEpoca) {
+				s.Estado, s.Ms, s.Motivo = eSaltada, a.ahora().UnixMilli(), "no se pudo cerrar a tiempo"
+			}); err != nil {
+				return q, err
+			}
+			continue
+		case !paga && q.tapa(q.e) && !a.c.CerrarVacias:
+			continue
 		}
-		return e, true, nil
+		q.hay = true
+		return q, nil
 	}
-	return 0, false, nil
+	if q.atascada >= 0 {
+		q.e, q.hay = uint32(q.atascada), true
+	}
+	return q, nil
+}
+
+// sinEsperar apunta que ya no se espera a una época para saber quién repasa.
+func (a *Asiento) sinEsperar(e uint32, s estadoEpoca) error {
+	if s.SinEsperar {
+		return nil
+	}
+	a.reg.Error("no consigo cerrar una época: paso a la siguiente y volveré a ella", "epoca", e, "vetos", s.Vetos)
+	return a.alm.cambiarEpoca(e, func(s *estadoEpoca) { s.SinEsperar = true })
+}
+
+// avisarAtasco dice lo que hace falta que sepa una persona. Sale en el registro, en el estado del puesto y en «ensayo.py mirar».
+func (a *Asiento) avisarAtasco(q cola) error {
+	if q.atascada < 0 {
+		a.resuelto("atasco")
+		return nil
+	}
+	s, _, err := a.alm.epoca(uint32(q.atascada))
+	if err != nil {
+		return err
+	}
+	por, sigue := "no se juntan seis firmas", "No cierro ninguna semana posterior sin trabajo: contaría como pagada, y así no se podría cambiar nunca a quien lo impide. "+
+		"Cuando se le acabe el plazo, su puesto lo podrá pedir otra persona. Si no es a propósito y hay que seguir, lo decide una persona con --cerrar-vacias"
+	if s.Vetos > 0 {
+		por = fmt.Sprintf("la han vetado %d veces", s.Vetos)
+	}
+	if a.c.CerrarVacias {
+		sigue = "Aun así cierro las semanas sin trabajo, porque se ha arrancado con --cerrar-vacias: mientras se haga, no se podrá cambiar a quien lo impide"
+	}
+	a.problema("atasco", fmt.Sprintf("la época %d tiene trabajo y no se consigue pagar: %s. %s", q.atascada, por, sigue), nil)
+	return nil
 }
 
 func (a *Asiento) dias(n int64) time.Duration {
@@ -362,37 +438,40 @@ func (a *Asiento) nadieCobra(e uint32, contestan int) error {
 	return nil
 }
 
-// evaluar hace por primera vez las cuentas de una época madura, tras copiar lo que tengan los demás, y
-// dice si tiene informe. Lo que no lo tiene queda apuntado.
-func (a *Asiento) evaluar(ctx context.Context, e uint32) (bool, error) {
+// evaluar hace por primera vez las cuentas de una época madura, tras copiar lo que tengan los demás. Dice si tiene informe y si en
+// ella cobra alguien. Lo que no tiene informe queda apuntado.
+func (a *Asiento) evaluar(ctx context.Context, e uint32) (hay, paga bool, err error) {
 	a.evalMu.Lock()
 	defer a.evalMu.Unlock()
-	if a.evaluada[e] {
-		return true, nil
+	if paga, hay = a.evaluada[e]; hay {
+		return hay, paga, nil
 	}
 	if a.sinDatos.err != nil && a.sinDatos.epoca == e && a.ahora().Before(a.sinDatos.hasta) {
-		return false, a.sinDatos.err
+		return false, false, a.sinDatos.err
 	}
 	contestan := a.copiarEpoca(ctx, e)
 	k, _, _, err := a.calcularMias(ctx, e)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if k.Motivo != "" {
 		if err := a.nadieCobra(e, contestan); err != nil { // puede durar días: no se repite en cada vuelta
 			a.sinDatos.epoca, a.sinDatos.err, a.sinDatos.hasta = e, err, a.ahora().Add(a.t.Intento)
-			return false, err
+			return false, false, err
 		}
 		a.reg.Info("época en la que no cobra nadie", "epoca", e, "motivo", k.Motivo, "puntos", k.Puntos)
+		if err := a.alm.cambiarEpoca(e, func(s *estadoEpoca) { s.SinEsperar = true }); err != nil {
+			return false, false, err
+		}
 	}
 	if !k.HayInforme() {
-		return false, a.apuntar(k, eSinInforme)
+		return false, false, a.apuntar(k, eSinInforme)
 	}
 	if a.evaluada == nil {
 		a.evaluada = map[uint32]bool{}
 	}
-	a.evaluada[e] = true
-	return true, nil
+	a.evaluada[e] = k.Motivo == ""
+	return true, a.evaluada[e], nil
 }
 
 // apuntar guarda el resultado de una época y el texto de sus cuentas.
@@ -423,22 +502,33 @@ func (a *Asiento) cerrar(ctx context.Context, f foto) error {
 	if a.acabado(f.ahora) {
 		return nil
 	}
-	e, hay, err := a.siguiente(ctx, f)
-	if err == nil && !hay {
+	q, err := a.siguiente(ctx, f)
+	if e := a.avisarAtasco(q); e != nil {
+		return e
+	}
+	if err == nil && !q.hay {
 		return nil
 	}
+	e := q.e
 	k := a.intento(e, f.ahora)
 	if a.propuse[0] != e+1 || a.propuse[1] != k { // uno más, aunque ni siquiera se puedan hacer sus cuentas
 		a.propuse = [3]uint32{e + 1, k, 0}
-		if err := a.alm.cambiarEpoca(e, func(s *estadoEpoca) { s.Intentos++ }); err != nil {
+		// Si un puesto ha cambiado de manos se cuenta otra vez desde cero: puede que ya no esté quien no dejaba pagar, y así se
+		// vuelve a empezar por la más antigua. Si se pagara antes una posterior, esa ya no se podría pagar.
+		if err := a.alm.cambiarEpoca(e, func(s *estadoEpoca) {
+			if n := a.r.Sillas().Numero(); s.Manos != n {
+				s.Manos, s.Intentos = n, 0
+			}
+			s.Intentos++
+		}); err != nil {
 			return err
 		}
 	}
-	if err != nil || proponente(e, k) != a.yo || a.propuse[2] >= 3 {
+	if !q.hay || proponente(e, k) != a.yo || a.propuse[2] >= 3 {
 		return err // no me toca, o en este intento ya he hecho lo que podía
 	}
 	a.propuse[2]++
-	return a.proponer(ctx, e, k)
+	return errors.Join(err, a.proponer(ctx, e, k))
 }
 
 // acabado dice si un ensayo termina antes de que dé tiempo a pagar otra época.
@@ -452,6 +542,15 @@ func (a *Asiento) proponer(ctx context.Context, e, k uint32) error {
 	contestan := a.copiarEpoca(ctx, e)
 	vetos, err := a.c.Cadena.Vetos(ctx, e)
 	if err != nil {
+		return err
+	}
+	var esperar time.Time // vetada y sin las ocho firmas que lo impiden, publicarla solo gasta comisión: un DIA más tras cada veto, hasta siete
+	if err := a.alm.cambiarEpoca(e, func(s *estadoEpoca) {
+		if s.Vetos != vetos {
+			s.Vetos, s.VetoMs = vetos, a.ahora().UnixMilli()
+		}
+		esperar = time.UnixMilli(s.VetoMs).Add(a.dias(int64(min(vetos, 7))))
+	}); err != nil {
 		return err
 	}
 	var motivos []string
@@ -489,6 +588,10 @@ func (a *Asiento) proponer(ctx context.Context, e, k uint32) error {
 			}
 		}
 		if n := cuantas(firmas); n >= tipos.Quorum {
+			if vetos > 0 && !inf.Firme && a.ahora().Before(esperar) {
+				a.problema("cierre", fmt.Sprintf("la época %d está vetada %d veces y solo hay %d firmas: con ocho no se podría vetar más", e, vetos, n), nil)
+				return nil
+			}
 			return a.publicar(ctx, inf, firmas)
 		} else {
 			motivos = append(porque, fmt.Sprintf("hay %d firmas y hacen falta %d", n, tipos.Quorum))
@@ -680,13 +783,13 @@ func (a *Asiento) FirmarPropuesta(ctx context.Context, s tipos.Sobre, firme bool
 		return nil, no(http.StatusTooManyRequests, "muchas", "Ese puesto ya ha propuesto demasiadas veces en este intento.")
 	}
 	// Nadie puede saltarse una época anterior que todavía tiene algo que pagar.
+	q := cola{atascada: -1}
 	if p.Epoca > f.proxima {
-		d, hay, err := a.siguiente(ctx, f)
-		if err != nil {
+		if q, err = a.siguiente(ctx, f); err != nil && q.duda < p.Epoca {
 			return nil, no(http.StatusServiceUnavailable, "cuentas", "Este puesto no consigue revisar las épocas anteriores: %v.", err)
 		}
-		if hay && d < p.Epoca {
-			return nil, no(http.StatusConflict, "orden", "Antes hay que pagar la época %d.", d)
+		if q.antes(p.Epoca) {
+			return nil, no(http.StatusConflict, "orden", "Antes hay que pagar la época %d.", q.e)
 		}
 	}
 	k, err := a.revisar(ctx, p, quien, a.ahora())
@@ -694,6 +797,9 @@ func (a *Asiento) FirmarPropuesta(ctx context.Context, s tipos.Sobre, firme bool
 		return nil, err
 	}
 	if k.Motivo != "" {
+		if q.tapa(p.Epoca) && !a.c.CerrarVacias {
+			return nil, no(http.StatusConflict, "atasco", "La época %d tiene trabajo sin pagar: este puesto no cierra ninguna posterior que no pague a nadie.", q.atascada)
+		}
 		if err := a.seguroQueNadie(ctx, p); err != nil {
 			return nil, err
 		}

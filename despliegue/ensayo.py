@@ -451,7 +451,7 @@ def base_orden():
             o["args"][i] = [*(["--arbitro"] if s.get("arbitro") else []), *(["--contesta"] if s.get("contesta") else []), "--vetar-lo-que-no-conozca", "--responsable", c["responsable"], "--pais", s.get("pais", ""),
                             *(["--nombres", ",".join([f"{i}.{c['dominio']}", *nombres(hay[i]["ip"])])] if c["dominio"] else [])]
             # Cada servidor pide solo los puestos que queden libres, con las carteras que haya en la carpeta «carteras» de sus datos.
-            o["args"][i].append("--pedir-sillas")
+            o["args"][i] += ["--pedir-sillas", *(["--cerrar-vacias"] if c.get("cerrar_vacias") else [])]  # lo segundo, solo si mirar avisa de un atasco y se decide
     for i, a in hay.items():
         if b := recuperadas(i, a):
             n = f"{sha(b)[:16]}-llaves-{i}.json"

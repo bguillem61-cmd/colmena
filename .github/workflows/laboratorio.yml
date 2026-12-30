@@ -11,7 +11,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: [contratos, cuentas, recorrido, recorrido-real, recorrido-copia, servidor]
+        que:
+          - contratos
+          - cuentas
+          - recorrido
+          - recorrido-real
+          - recorrido-copia
+          - recorrido-sin-empresa
+          - recorrido-sin-empresa-ni-cuentas
+          - recorrido-decisiones
+          - recorrido-gastar
+          - recorrido-contesta
+          - servidor
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -26,6 +37,9 @@ jobs:
           echo "efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99  f.tgz" | sha256sum -c
           mkdir -p "$HOME/f" && tar -xzf f.tgz -C "$HOME/f"
           echo "$HOME/f" >> "$GITHUB_PATH"
+      - name: Las piezas que piden los guiones
+        if: startsWith(matrix.que, 'recorrido-')
+        run: python3 -m pip install --user --break-system-packages coincurve pycryptodome
       - name: Contratos
         if: matrix.que == 'contratos'
         working-directory: contratos
@@ -59,6 +73,27 @@ jobs:
         run: |
           python3 pruebas/copia_llaves.py --conservar --dir "$RUNNER_TEMP/recorrido"
           python3 pruebas/copia_llaves.py --pierden ab
+      - name: La empresa desaparece y la red sigue pagando
+        if: startsWith(matrix.que, 'recorrido-sin-empresa')
+        env:
+          ANVIL: anvil
+          MAS: ${{ matrix.que == 'recorrido-sin-empresa-ni-cuentas' && '--sin-cuentas' || '' }}
+        run: python3 pruebas/sin_empresa.py --conservar --dir "$RUNNER_TEMP/recorrido" $MAS
+      - name: Lo que deciden los nueve puestos
+        if: matrix.que == 'recorrido-decisiones'
+        env:
+          ANVIL: anvil
+        run: python3 pruebas/decisiones.py --conservar --dir "$RUNNER_TEMP/recorrido"
+      - name: Gastar monedas, con la moneda cerrada y abierta
+        if: matrix.que == 'recorrido-gastar'
+        env:
+          ANVIL: anvil
+        run: python3 pruebas/gastar.py --conservar --dir "$RUNNER_TEMP/recorrido"
+      - name: Ordenadores de reserva que contestan en la web
+        if: matrix.que == 'recorrido-contesta'
+        env:
+          ANVIL: anvil
+        run: python3 pruebas/contesta.py --dir "$RUNNER_TEMP/recorrido"
       - name: Un servidor de verdad, encendido y actualizado con órdenes firmadas
         if: matrix.que == 'servidor'
         run: |

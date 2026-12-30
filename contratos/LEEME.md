@@ -68,7 +68,8 @@ La primera semana se crea como mucho 1/3000 de lo que falta hasta el tope. El l�
 semana 52. Sube con el calendario, aunque no trabaje nadie: si el primer año estuviera vacío, la primera semana pagada podría
 crear diez veces más.
 
-Lo que una semana pagada deja sin crear no se crea después. Una semana sin pagar sí se puede pagar más tarde, y van una cada 3
+Lo que una semana pagada deja sin crear no se puede crear de golpe después: vuelve a lo que falta hasta el tope y sube un poco el
+límite de las semanas siguientes. Una semana sin pagar sí se puede pagar más tarde, y van una cada 3
 DIA: tras un año parada, lo de 52 semanas se crearía en 156 DIA.
 
 ## Qué trabajos puede pagar esto
@@ -172,17 +173,25 @@ Ni la empresa, ni las nueve sillas juntas, ni quien los desplegó:
   pueden llevar; solo destruirlos.
 - **Al principio las nueve sillas son de la empresa.** Cuatro caducan a los 365 DIA, tres a los 548 y dos a los 731. Solo
   cambian de manos si las pide alguien que haya trabajado bastante.
-- **Tres sillas hostiles pueden parar los pagos durante un año o más, y las otras seis no pueden echarlas.** Mientras tanto no se
-  llevan nada. Pero si caducan otras sillas y sus cuentas son las de más mérito, o nadie más las pide, pueden acabar mandando
-  y llevárselo todo. Si las piden personas que han trabajado más, el bloqueo se acaba cuando les caduca la primera.
+- **Tres sillas hostiles pueden parar los pagos, y puede ser para siempre. Las otras seis no pueden echarlas.** El bloqueo se acaba
+  cuando les caduca la primera, un año o más, si la pide alguien que haya ganado más que ellas. Si sus tres cuentas han ganado más que
+  cualquier otra, aunque sea un 0,1 %, no se acaba nunca. Mientras tanto no se llevan nada. Pero si caducan otras sillas y sus cuentas
+  son las de más mérito, o nadie más las pide, pueden acabar mandando y llevárselo todo.
   Por eso ningún ordenador debe llevar más de dos sillas, y tiene que haber al menos siete personas de confianza que cobren
-  desde el principio, con sus llaves fuera de los servidores.
+  desde el principio, con sus llaves fuera de los servidores. Tienen que ser las que más ganan: si no, no pueden quitarle la silla a nadie.
+- **Las semanas vacías pueden tapar esa salida.** Cada una cuenta como pagada: sube hasta 26 las semanas que hay que haber cobrado y
+  retrasa los 240 DIA. Tres sillas que veten todas las semanas con trabajo y dejen pasar las vacías seguirían ahí años después, aunque
+  no hayan ganado nada. El contrato no lo impide. Lo impiden los programas: mientras haya una semana con trabajo sin pagar porque otras
+  sillas no dejan, no cierran ninguna vacía posterior sin que lo decida una persona.
 - **Un parón de 240 DIA entrega la red.** Si nadie publica cuentas en ese tiempo, cualquiera que cobrara una sola semana puede
   pedir las sillas caducadas. Las de la empresa nacen sin ningún mérito, y dar señales no las salva. Se cuenta desde que
   empezó la siguiente semana sin pagar: son 207 DIA desde el último pago, y también le pasa a una red que vuelve hasta que
-  se pone al día. Se evita publicando todas las semanas, aunque no haya trabajo: basta con crear 20 wei.
-- **Manda quien más trabaja.** Alguien con más potencia que todos los demás, repartida en siete cuentas, puede tener cuatro
-  sillas a los 372 DIA y siete a los 555. Quien llega a siete decide quién cobra, así que ya no sale.
+  se pone al día. Se evita publicando todas las semanas, aunque no haya trabajo: basta con crear 20 wei. Salvo en el caso de arriba,
+  en el que es la única salida.
+- **Mandan las siete cuentas que más ganan.** Si son de la misma persona, puede tener cuatro sillas a los 372 DIA y siete a los 555.
+  Quien llega a siete decide quién cobra, así que ya no sale. No hace falta más potencia que todos los demás: basta con que cada una de
+  esas cuentas gane un poco más que la mayor de las otras. Con 60 personas iguales, siete cuentas algo mayores son el 10 % del trabajo;
+  con 600, el 1,2 % (calculado).
 - **Quien ganó su silla trabajando no puede cambiar de llave.** Si se la roban, el ladrón firma con ella hasta que caduque.
 - **Si la moneda se crea antes de que empiece la primera semana**, las sillas cuentan su silencio desde que se crea. Con 60 DIA de
   adelanto, las que no firmen el primer informe ya estarían calladas.

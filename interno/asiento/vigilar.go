@@ -47,10 +47,10 @@ func (a *Asiento) juzgar(ctx context.Context, p cadena.Pendiente) (bien bool, mo
 		return false, "", err
 	}
 	if inf.Epoca > f.proxima && f.ahora <= a.r.CuentasDesde(inf.Epoca-1)+a.t.Saltar*a.c.Red.Perfil.Dia {
-		if d, hay, err := a.siguiente(ctx, f); err != nil {
+		if q, err := a.siguiente(ctx, f); err != nil && q.duda < inf.Epoca {
 			return false, "", err
-		} else if hay && d < inf.Epoca {
-			return false, fmt.Sprintf("se salta la época %d, que todavía no está cerrada", d), nil
+		} else if q.antes(inf.Epoca) {
+			return false, fmt.Sprintf("se salta la época %d, que todavía no está cerrada", q.e), nil
 		}
 	}
 	// 1. Son las cuentas que ya rehíce para firmar o proponer.

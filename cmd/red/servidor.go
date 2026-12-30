@@ -112,6 +112,7 @@ type opcionesServidor struct {
 	carteras        []string // carpetas de carteras cuya cuenta puede ocupar un puesto
 	pedirSillas     bool
 	vetar           bool     // vetar las acciones del Fondo que no conozca
+	cerrarVacias    bool     // ver asiento.Config
 	url             string   // con qué dirección se llega a este servidor desde fuera
 	otras           []string // otras puertas conocidas, además de las de red.json
 	anunciarse      string   // nombre con el que se apunta en el contrato Registro
@@ -140,6 +141,7 @@ func correrServidor(ctx context.Context, args []string) error {
 	carteras := op.String("cartera", "", "carpetas de carteras, separadas por comas, además de las que haya en la carpeta «carteras» de los datos: si su cuenta ocupa uno de los nueve puestos, este servidor lo lleva")
 	op.BoolVar(&o.pedirSillas, "pedir-sillas", false, "pide y ocupa sin preguntar un puesto que haya quedado libre, uno por cartera: las de --cartera y las que haya en la carpeta «carteras» de los datos")
 	op.BoolVar(&o.vetar, "vetar-lo-que-no-conozca", false, "los puestos de este servidor vetan, un día después de verla, cualquier acción del Fondo que su dueño no haya permitido")
+	op.BoolVar(&o.cerrarVacias, "cerrar-vacias", false, "cerrar las semanas sin trabajo aunque otros puestos no dejen pagar una anterior que sí lo tiene. Esas ya no se pagarían nunca y, mientras se haga, no se podrá cambiar a quien lo impide. Lo decide una persona")
 	op.StringVar(&o.url, "url", "", "dirección con la que otros llegan a este servidor, si no es la de su certificado; p. ej. https://red.ejemplo")
 	otras := op.String("otras-puertas", "", "otras puertas de la red, separadas por comas, además de las de red.json")
 	op.StringVar(&o.anunciarse, "anunciar", "", "nombre de internet de esta puerta: lo apunta en el contrato Registro para que cualquiera la encuentre, y lo renueva")
@@ -242,6 +244,7 @@ type confPuesto struct {
 	puestos    func() []*ecdsa.PrivateKey // las de los puestos de este servidor
 	sillas     *vivas.Seguidor
 	vecinos    map[int]http.Handler
+	vacias     bool // cerrar las semanas sin trabajo pase lo que pase
 	registro   *slog.Logger
 }
 
@@ -899,7 +902,7 @@ func leerManifiestoDe(b []byte) (m tipos.Manifiesto, err error) {
 // abrirPuesto une la pieza de los puestos (interno/asiento) con el servidor.
 func abrirPuesto(c confPuesto) (piezaPuesto, error) {
 	a, err := asiento.Nuevo(asiento.Config{Clave: c.clave, Red: c.red, Datos: c.datos, Reglas: c.reglas, Ejercicios: c.ejercicios, Campana: c.reglas.Campana, Manifiesto: c.reglas.Manifiesto,
-		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, Registro: c.registro})
+		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, CerrarVacias: c.vacias, Registro: c.registro})
 	if err != nil {
 		return nil, err // un *Asiento nulo dentro de la interfaz parecería un puesto que funciona
 	}

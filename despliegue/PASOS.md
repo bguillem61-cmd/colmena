@@ -374,6 +374,16 @@ se firma hacia el día 37.
 5. A los 21 días, `ensayo.py mirar`: los nueve contestan, cada uno en su servidor. No se borra ningún servidor viejo antes de que haya entregado todos sus puestos.
 6. Se publica una versión con la red nueva (paso 9). Hasta entonces, `red silla ver` en los programas ya instalados dirá que esos tres puestos no son de la empresa.
 
+## Si `mirar` dice que una semana tiene trabajo y no se consigue pagar
+
+Tres puestos la vetan, o no se juntan seis firmas. Los demás siguen intentándolo y guardan los trabajos. Mientras dure no cierran ninguna semana vacía posterior:
+contarían como pagadas y nadie podría quitar nunca el puesto a quien lo frena.
+
+1. Mirar quién la veta: `red silla ver` y el registro de cada servidor. Si es un servidor nuestro averiado o con un programa viejo, se arregla y se paga sola.
+2. Si es otra persona a propósito, se espera a que caduquen sus puestos y los pide quien haya ganado más. No hay que tocar nada.
+3. Solo si se decide seguir sin pagar esas semanas, `"cerrar_vacias": true` en `servidores.json` y otra `orden`. Lo de esas semanas se pierde para siempre. Se quita en
+   cuanto se ponga al día.
+
 ## Los puestos que queden libres
 
 Un puesto queda libre si calla 60 días o si se le acaba el plazo (el primero, al año). Entonces lo puede pedir cualquiera que haya cobrado trabajando, y se lo

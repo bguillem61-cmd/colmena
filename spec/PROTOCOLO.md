@@ -217,22 +217,34 @@ manos: sección 9). Se cierran **todas**, también las que no tienen nada que pa
 
 **Por qué se cierran también las semanas sin gente.** Una época sin informe deja dos puertas abiertas. Si la primera sin pagar empezó hace más de 240 DIA, el
 contrato deja pedir un puesto caducado a quien haya cobrado una sola semana en su vida. Y las que se quedaron atrás se pueden crear enteras más tarde, una cada 3 DIA:
-es lo que se llevaría quien ocupara entonces los puestos. El informe mínimo crea 20 unidades (una moneda son 10^18) y cierra la semana para siempre.
+es lo que se llevaría quien ocupara entonces los puestos. El informe mínimo crea 20 unidades (una moneda son 10^18) y cierra la semana para siempre. Hay una excepción: «Un atasco no se tapa con semanas vacías», más abajo.
 
 **Lo que se pierde.** El trabajo de una semana que no llega al mínimo de cuentas no se cobra, ni entonces ni después, aunque estuviera bien hecho. Queda escrito en
 el resumen, con sus puntos. Y cada informe mínimo cuenta como semana pagada cuando alguien pide un puesto caducado (hay que haber cobrado 3 de cada 5): tras muchas semanas sin
 gente cuesta más llegar.
 
 **En orden.** Nadie propone ni firma una época mientras otra madura anterior esté sin pagar, y publicarla es motivo de veto. Con una excepción, para que una sola época no
-pare la red: el puesto que lleva 60 DIA intentando cerrar una sin que se junten seis firmas la da por perdida y pasa a la siguiente. Cuenta desde que pudo intentarlo, no
-el tiempo que estuvo apagado. Quien vigila admite ese salto cuando hace más de 60 DIA que esa época se podía cerrar.
+pare la red: el puesto que lleva 60 DIA intentando cerrar una pasa a la siguiente. Cuenta desde que pudo intentarlo, no el tiempo que estuvo apagado, y empieza de cero si un
+puesto cambia de manos. Quien vigila admite ese salto cuando hace más de 60 DIA que esa época se podía cerrar.
+- Si no consigue hacer sus cuentas, o no cobra nadie en ella, la da por perdida.
+- Si hay a quien pagar y son otros los que no dejan, porque la vetan o no la firman, está **atascada**. No la da por perdida: guarda sus trabajos y, cuando no queda otra que
+  cerrar, vuelve a insistir en la más antigua. Si se pagara antes una posterior, ya no se podría pagar.
+
+**Un atasco no se tapa con semanas vacías.** Mientras haya una época atascada, ningún puesto propone ni firma un informe mínimo de otra posterior. Tres puestos podrían vetar
+todas las semanas con trabajo y dejar pasar las vacías. Cada una cuenta como pagada: retrasa los 240 DIA y sube, hasta 26, las semanas que hay que haber cobrado para pedir un
+puesto caducado. Nadie podría echarlos nunca. Sin las vacías, sus puestos los puede ocupar otra persona cuando caduquen, si ha ganado más que ellos. Las épocas posteriores
+con trabajo sí se siguen intentando: si alguna se paga, el atasco se ha acabado y las anteriores ya no se pagan. El puesto lo dice en su registro y en `problemas` de
+`/v1/estado`. Cerrarlas de todas formas lo decide una persona, en cada servidor, con `--cerrar-vacias`.
+
+Una época vetada y sin las ocho firmas que lo impedirían no se vuelve a publicar enseguida, porque cada vez cuesta comisión: tras el veto número n se esperan n DIA, siete como
+mucho.
 
 **Nunca por falta de datos.** Antes de proponer o firmar un informe mínimo, cada puesto compara su lista de finales con la de los demás. Quien no
 contesta, o anuncia alguno que no enseña, no cuenta como comparado. Un trabajo final lo guardan
 seis, así que entre seis que contesten está todo salvo que varios hayan perdido el disco. Como no corre prisa, si falta alguno por comparar se le espera 7 DIA más; después bastan
 otros cinco. Con menos no se cierra nada.
 
-Los mensajes de una época se guardan hasta 30 DIA después de cerrarla. El resumen, la propuesta, las altas y los vales, siempre.
+Los mensajes de una época se guardan hasta 30 DIA después de cerrarla; los de una que sigue sin cerrar, todo el tiempo. El resumen, la propuesta, las altas y los vales, siempre.
 
 Cualquiera repite todo con `red comprobar --epoca e`, que descarga los objetos de cualquier puesto.
 

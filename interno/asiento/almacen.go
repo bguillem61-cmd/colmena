@@ -674,6 +674,12 @@ type estadoEpoca struct {
 	// Comprobado: de cada 100 puntos que se podían cobrar, cuántos son de trabajos que alguien repitió
 	Comprobado *int `json:"comprobado,omitempty"`
 	Intentos   int  `json:"intentos,omitempty"` // intentos en los que este puesto ha querido cerrarla y no se ha cerrado
+	Manos      int  `json:"manos,omitempty"`    // cambios de titular que había al contarlos: si hay más, se cuentan otra vez desde cero
+	// Vetos que se le conocen, y cuándo se supo del último
+	Vetos  uint32 `json:"vetos,omitempty"`
+	VetoMs int64  `json:"veto_ms,omitempty"`
+	// SinEsperar: sigue sin cerrar, pero saber quién repasa ya no depende de ella: no paga a nadie, o se ha insistido 60 DIA
+	SinEsperar bool `json:"sin_esperar,omitempty"`
 }
 
 func (s estadoEpoca) entregada() bool { return s.Entregada || s.Cobrada }

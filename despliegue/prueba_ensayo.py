@@ -85,6 +85,11 @@ class Red(unittest.TestCase):
         mock.patch.object(ensayo, "conf", lambda: C | {"manifiesto": "m.json", "campanas": {"ensayo-publico": "c.json"}, "bancos": {"ensayo-publico": "b.jsonl"}}).start()
         args = ensayo.base_orden()[0]["args"]
         self.assertEqual({i: a.count("--pedir-sillas") for i, a in args.items()}, {"a": 1, "b": 1, "c": 1})
+        self.assertFalse(any("--cerrar-vacias" in a for a in args.values()))  # apagada mientras no lo decida una persona
+        con = {**ensayo.conf(), "cerrar_vacias": True}
+        mock.patch.object(ensayo, "conf", lambda: con).start()
+        args = ensayo.base_orden()[0]["args"]
+        self.assertEqual({i: a.count("--cerrar-vacias") for i, a in args.items()}, {"a": 1, "b": 1, "c": 1})
         # Con una opción que el programa no conozca, ningún servidor arrancaría con la orden.
         programa = (AQUI.parent / "cmd/red/servidor.go").read_text()
         for x in {x for a in args.values() for x in a if x[:2] == "--"}:

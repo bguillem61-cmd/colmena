@@ -155,10 +155,10 @@ func (a *Asiento) referencia(ctx context.Context, e uint32) (k uint32, hay, firm
 			leida = true
 		}
 		if k >= proxima {
-			if s.Estado != eSinInforme && s.Estado != eSaltada {
+			if s.Estado != eSinInforme && s.Estado != eSaltada && !s.SinEsperar {
 				return 0, false, false, errSinHistoria
 			}
-			firme = false // si se paga esta época, aquella ya no se podrá pagar
+			firme = false // aún se podría pagar
 			continue
 		}
 		if err := a.apuntarPagada(ctx, k); err != nil {

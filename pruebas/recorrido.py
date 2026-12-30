@@ -7,7 +7,7 @@ de prueba. Con --modelo falso la IA también es de mentira; con --modelo <manifi
 Con el reloj local dura unos 6 minutos: sigue hasta que cobran los voluntarios que repasan, que es siete épocas después
 del primer trabajo pagado. Uno de los voluntarios inventa sus respuestas y no debe cobrar nada.
 
-  recorrido.py [--modelo falso|spec/manifiestos/X.json] [--conservar] [--nodos 4]
+  recorrido.py [--modelo falso|spec/manifiestos/X.json] [--conservar] [--nodos 4] [--campana despliegue/campanas/definitiva.json]
 """
 import argparse, hashlib, json, os, pathlib, secrets, shutil, signal, subprocess, sys, time, urllib.error, urllib.request
 
@@ -104,6 +104,7 @@ def main():
     ap.add_argument("--intentos", type=int, default=2)
     ap.add_argument("--fichas", type=int, default=96, help="largo máximo de una respuesta; con menos de 48 nadie cobra nada")
     ap.add_argument("--modelos", default="", help="carpeta con modelos ya bajados, para no repetir la descarga")
+    ap.add_argument("--campana", type=pathlib.Path, help="una campaña con su banco, en vez de sumas de prueba")
     ap.add_argument("--puertos", type=int, default=BASE, help="primer puerto")
     a = ap.parse_args()
     BASE = a.puertos
@@ -143,20 +144,23 @@ def main():
     man = d / "manifiesto.json"
     ficheros = d / "ficheros"
     ficheros.mkdir()
-    ejercicios = [{"id": f"prueba-{i:04d}", "familia": "prueba", "idioma": "es", "enunciado": f"{i} + {i + 3}", "corrector": "numero",
-                   "parametros": {"valor": 2 * i + 3}, "procedencia": {"fuente": "solo para probar la red; no se usa para entrenar"}, "nunca_entrenar": True}
-                  for i in range(200)]
-    banco = "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in ejercicios).encode()
+    h = lambda b: hashlib.sha256(b).hexdigest()
+    if a.campana:  # la de verdad, con todo lo suyo; solo se le cambia el modelo, que aquí puede ser de mentira
+        camp = json.loads(a.campana.read_bytes())
+        banco = next(b for f in a.campana.parent.glob("banco-*.jsonl") if h(b := f.read_bytes()) == camp["banco"])
+    else:
+        ejercicios = [{"id": f"prueba-{i:04d}", "familia": "prueba", "idioma": "es", "enunciado": f"{i} + {i + 3}", "corrector": "numero",
+                       "parametros": {"valor": 2 * i + 3}, "procedencia": {"fuente": "solo para probar la red; no se usa para entrenar"}, "nunca_entrenar": True}
+                      for i in range(200)]
+        banco = "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in ejercicios).encode()
+        camp = {"v": 1, "nombre": "prueba local", "tipo": "intentos", "banco": h(banco), "n": len(ejercicios), "intentos": a.intentos, "max_fichas": a.fichas, "desde": 0}
     (ficheros / "banco.jsonl").write_bytes(banco)
     if falso:
         man.write_text(json.dumps(manifiesto_falso()))
     else:
         shutil.copy(RAIZ / a.modelo, man)
     shutil.copy(man, ficheros / "manifiesto.json")
-    h = lambda b: hashlib.sha256(b).hexdigest()
-    camp = {"v": 1, "nombre": "prueba local", "tipo": "intentos", "banco": h(banco), "n": len(ejercicios), "intentos": a.intentos, "max_fichas": a.fichas,
-            "manifiesto": h(man.read_bytes()), "desde": 0}
-    (ficheros / "campana.json").write_text(json.dumps(camp))
+    (ficheros / "campana.json").write_text(json.dumps(camp | {"manifiesto": h(man.read_bytes())}))
     corre([sys.executable, "-B", RAIZ / "despliegue/componer.py", "--contratos", d / "contratos.json", "--servidores", d / "altas.json",
            "--manifiesto", man, "--campana", ficheros / "campana.json", "--rpc", RPC, "--azar", "drand" if lento else "falso:recorrido", "--empresa", empresa,
            "--responsable", "Prueba local", "--contacto", "prueba@localhost", "--contestan", "a", "--arbitros", "a", "--salida", d / "red.json"])
@@ -184,6 +188,10 @@ def main():
 
     # 5. Una pregunta cifrada cuya puerta se apaga a mitad.
     pregunta(red, d, ps, serv, falso)
+    if falso and a.campana:  # con respuestas largas y este reloj, el árbitro no da abasto si se queda la pausa de antes
+        para(ps["a"])
+        ps["a"] = servidor(red, d, "a", serv["a"], False)
+        espera("servidor a", lambda: get(serv["a"]["url"] + "/v1/salud") == b"ok", 60)
 
     # 6. Primer pago.
     e = espera("primer pago", lambda: pagadas(k), 1500 if lento else 420, 1)[0]

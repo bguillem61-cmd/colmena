@@ -147,9 +147,10 @@ Reglas:
   consentir otra vez. El consentimiento no deja aviso ni se lee en ninguna función: antes de anunciar se comprueba simulando
   `nombrar` como si lo llamara el Fondo (`eth_call` con `from` = FONDO).
 - Salida de un bloqueo: si la siguiente época sin pagar empezó hace más de 240 DIA (207 DIA después del último pago, en el mejor
-  caso), basta `semanas >= 1` para pedir una silla caducada; el mérito sigue decidiendo entre quienes la piden. Una red que vuelve
-  tras un parón cuenta como parada hasta que se pone al día. Por eso los puestos publican todas las semanas, aunque no haya
-  trabajo: con `u = 1` basta. Y las cuentas de confianza piden solas las sillas que caducan.
+  caso), basta `semanas >= 1` y más mérito que su dueño para pedir una silla caducada; el mérito sigue decidiendo entre quienes la
+  piden. Una red que vuelve tras un parón cuenta como parada hasta que se pone al día. Por eso los puestos publican todas las semanas,
+  aunque no haya trabajo: con `u = 1` basta. Salvo mientras otras sillas no dejen pagar una que sí lo tiene: cada vacía cuenta como
+  pagada y taparía esta salida (PROTOCOLO, sección 5). Y las cuentas de confianza piden solas las sillas que caducan.
 - Un veto se manda el primer día, no el último: si una de sus firmas es de una silla que acaba de cambiar de dueño falla entero,
   y hay que repetirlo con la firma nueva.
 - Se pueden perder hasta tres llaves de silla: las otras seis nombran sustitutos. Con `k` perdidas hacen falta `k − 3` cuentas que

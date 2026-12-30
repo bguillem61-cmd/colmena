@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -318,6 +319,20 @@ func TestLosResumenesNoSeBorran(t *testing.T) {
 	}
 }
 
+// leerCuerpo da el cuerpo de una petición y lo deja como si no se hubiera leído.
+func leerCuerpo(t testing.TB, r *http.Request) []byte {
+	if r.Header.Get("Content-Encoding") == "gzip" {
+		r.Header.Del("Content-Encoding")
+		r.Body, _ = gzip.NewReader(r.Body)
+	}
+	c, err := io.ReadAll(r.Body)
+	if err != nil {
+		t.Error(err)
+	}
+	r.Body = io.NopCloser(bytes.NewReader(c))
+	return c
+}
+
 // Una época en la que nunca se juntan seis firmas no para la red para siempre: tras insistir 60 DIA se da por perdida y se sigue con
 // la siguiente. Nadie veta ese salto, y cualquiera puede ver después que ahí había trabajo.
 func TestUnaEpocaImposibleNoParaLaRed(t *testing.T) {
@@ -331,20 +346,14 @@ func TestUnaEpocaImposibleNoParaLaRed(t *testing.T) {
 		h := a.Rutas()
 		k := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/v1/propuestas" {
-				if r.Header.Get("Content-Encoding") == "gzip" {
-					r.Header.Del("Content-Encoding")
-					r.Body, _ = gzip.NewReader(r.Body)
-				}
-				c, _ := io.ReadAll(r.Body)
 				var x cuerpoSobre
 				var p tipos.Propuesta
-				if json.Unmarshal(c, &x) != nil {
+				if json.Unmarshal(leerCuerpo(t, r), &x) != nil {
 					t.Error("la prueba no sabe leer la propuesta")
 				} else if sobre.AbrirEn(x.Sobre, tipos.TPropuesta, &p); p.Epoca == 0 {
 					w.WriteHeader(http.StatusConflict) // en esta, nadie está de acuerdo con nadie
 					return
 				}
-				r.Body = io.NopCloser(bytes.NewReader(c))
 			}
 			h.ServeHTTP(w, r)
 		}))
@@ -415,6 +424,175 @@ func TestUnaEpocaSinCuentasNoParaLaRed(t *testing.T) {
 		if s, _, _ := b.as[i].alm.epoca(0); s.Estado != eSaltada {
 			t.Fatalf("puesto %d: %+v", i+1, s)
 		}
+	}
+}
+
+// --- Un bloqueo no se tapa con semanas vacías ---
+
+// bloquean pone los últimos puestos en manos de quien no deja pagar ninguna semana con trabajo, pero firma encantado las vacías. Los
+// mudos no contestan a nada más. Con tres, lo que se publica se veta; con cuatro ni llega a publicarse. Devuelve cómo dejar de hacerlo.
+func (b *banco) bloquean(cuantos int, mudos bool) (parar func()) {
+	b.t.Helper()
+	ctx := context.Background()
+	var sueltan atomic.Bool
+	for i := 9 - cuantos; i < 9; i++ {
+		h := b.as[i].Rutas()
+		m := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if sueltan.Load() || !mudos && r.URL.Path != "/v1/propuestas" {
+				h.ServeHTTP(w, r)
+				return
+			}
+			if r.URL.Path != "/v1/propuestas" {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			var x cuerpoSobre
+			var p tipos.Propuesta
+			if json.Unmarshal(leerCuerpo(b.t, r), &x) != nil {
+				b.t.Error("la prueba no sabe leer la propuesta")
+			}
+			sobre.AbrirEn(x.Sobre, tipos.TPropuesta, &p)
+			if p.U != "1" {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			inf := cadena.Informe{Epoca: p.Epoca, U: big.NewInt(1), Uso: new(big.Int)}
+			hex.Decode(inf.Raiz[:], []byte(p.Raiz))
+			hex.Decode(inf.Datos[:], []byte(p.Datos))
+			res, _ := b.mem.ResumenInforme(ctx, inf)
+			f, _ := cadena.FirmarResumen(b.r.Puestos[i], res)
+			w.Write(js(cuerpoFirma{hex.EncodeToString(f)}))
+		}))
+		b.mano[i].Store(&m)
+		b.quieto[i].Store(true)
+	}
+	b.alPaso = func() {
+		p, _ := b.mem.Pendiente(ctx)
+		if !p.Hay || sueltan.Load() || cuantos < tipos.Veto || p.Informe.U.Int64() == 1 {
+			return
+		}
+		r, _ := b.mem.ResumenVeto(ctx)
+		var f [9][]byte
+		for i := 6; i < 9; i++ {
+			f[i], _ = cadena.FirmarResumen(b.r.Puestos[i], r)
+		}
+		if _, err := b.mem.Vetar(ctx, f); err != nil {
+			b.t.Fatal(err)
+		}
+	}
+	return func() { sueltan.Store(true) }
+}
+
+// Tres puestos vetan toda semana con trabajo y dejan pasar las vacías, para que cuenten como pagadas y nadie pueda echarlos nunca. O
+// son cuatro y no las firman. Los demás no cierran ninguna vacía mientras quede una con trabajo sin pagar, y lo dicen. Cuando los
+// que bloquean se van se paga todo, desde la más antigua, aunque ya se insistiera en otra posterior.
+func TestUnBloqueoNoSeTapaConSemanasVacias(t *testing.T) {
+	const vetan, noFirman = "la han vetado", "no se juntan seis firmas"
+	for nombre, x := range map[string]struct {
+		malos int
+		mudos bool
+		dias  int64
+		dice  string
+	}{
+		"vetan": {3, false, 60, vetan}, "vetan y no contestan": {3, true, 60, vetan}, "no firman": {4, true, 60, noFirman},
+		"se van cuando se insiste en otra": {3, false, 17, vetan},
+	} {
+		t.Run(nombre, func(t *testing.T) {
+			b := nuevoBanco(t, func(_ *redfalsa.Opciones, b *banco) { b.conf = func(_ int, c *Config) { c.Tiempos.Saltar = 10 } })
+			ctx, dia := context.Background(), b.r.Red.Perfil.Dia
+			nodos := b.nodos(3)
+			b.epoca(0, nodos)
+			b.epoca(2, nodos)
+			b.pasos(2, time.Second)
+			dejar := b.bloquean(x.malos, x.mudos)
+			b.madurar(0)
+			b.pasos(int(x.dias), time.Duration(dia)*time.Second)
+			if n, _ := b.mem.ProximaEpoca(ctx); n != 0 {
+				t.Fatalf("se ha cerrado una semana vacía tras una con trabajo sin pagar: la siguiente ya es la %d", n)
+			}
+			for i := range 9 - x.malos {
+				l := string(js(b.as[i].Estado().Problemas))
+				if !strings.Contains(l, "la época 0 tiene trabajo y no se consigue pagar: "+x.dice) || !strings.Contains(l, "--cerrar-vacias") {
+					t.Fatalf("puesto %d: no lo dice: %s", i+1, l)
+				}
+				if x.dias > 20 && strings.Contains(l, errSinHistoria.Error()) {
+					t.Fatalf("puesto %d: quien repasa no puede esperar a que esto se arregle: %s", i+1, l)
+				}
+			}
+			// Tampoco la firman si la propone otro. Las cuentas son buenas: de verdad está vacía.
+			k := b.as[0].intento(1, b.reloj.ahora().Unix())
+			if c, z := b.post(0, "/v1/propuestas", cuerpoSobre{b.propuestaFalsa(proponente(1, k), 1, k, func(*tipos.Propuesta) {})}, nil); c != 409 || z.Error != "atasco" && x.dias > 20 {
+				t.Fatalf("se firma una semana vacía: %d %+v", c, z)
+			}
+			v, _ := b.mem.Vetos(ctx, 0)
+			t.Logf("%d vetos en %d DIA", v, x.dias)
+			if x.dice == vetan && x.dias == 60 && (v < 3 || v > 9) {
+				t.Fatal("hay que seguir insistiendo, pero sin gastar la comisión en lo que se sabe que vetarán")
+			}
+			// Un puesto cambia de manos. Da igual en qué época estuvieran insistiendo.
+			dejar()
+			if err := b.mem.Sentar(ctx, 8, redfalsa.Dir(redfalsa.Clave("otra persona"))); err != nil {
+				t.Fatal(err)
+			}
+			for i := 9 - x.malos; i < 8; i++ {
+				b.quieto[i].Store(false)
+			}
+			b.apagado[8].Store(true)
+			for e, recibos := range []int{21, 0, 21} {
+				b.hastaPagada(uint32(e), 200)
+				if r := b.iguales(uint32(e)); r.Recibos != recibos || r.Minimo() != (recibos == 0) {
+					t.Fatalf("época %d: %+v", e, r)
+				}
+			}
+		})
+	}
+}
+
+// Si no es un bloqueo a propósito, una persona puede decidir que se siga: la semana con trabajo se pierde y las vacías se cierran.
+func TestCerrarVaciasLoDecideUnaPersona(t *testing.T) {
+	b := nuevoBanco(t, func(_ *redfalsa.Opciones, b *banco) {
+		b.conf = func(_ int, c *Config) { c.Tiempos.Saltar, c.CerrarVacias = 10, true }
+	})
+	b.epoca(0, b.nodos(3))
+	b.pasos(2, time.Second)
+	b.bloquean(3, false)
+	b.madurar(2)
+	b.hastaPagada(2, 300)
+	if b.creadas().Int64() != 40 {
+		t.Fatalf("creadas %s: se cierran la 1 y la 2, y la 0 ya no se paga", b.creadas())
+	}
+}
+
+// Con quien bloquea callado, de cada semana nueva se tarda en saber que está vacía. Eso no impide firmar una anterior que tiene
+// trabajo, aunque no sea la primera sin pagar.
+func TestUnaDudaPosteriorNoImpideFirmar(t *testing.T) {
+	b := nuevoBanco(t, func(_ *redfalsa.Opciones, b *banco) {
+		b.conf = func(_ int, c *Config) { c.Cadena, c.Tiempos.Saltar = otraCaja{c.Cadena}, 10 }
+	})
+	nodos := b.nodos(3)
+	b.epoca(0, nodos) // sus cuentas no salen
+	b.epoca(1, nodos)
+	b.pasos(2, time.Second)
+	b.bloquean(3, true)
+	b.madurar(1)
+	b.pasos(60, time.Duration(b.r.Red.Perfil.Dia)*time.Second)
+	v, _ := b.mem.Vetos(context.Background(), 1)
+	t.Logf("%d vetos", v)
+	if v < 3 {
+		t.Fatal("se ha dejado de insistir")
+	}
+}
+
+// Una semana cuyas cuentas no salen no es un bloqueo: se da por perdida, y las vacías se siguen cerrando sin preguntar a nadie.
+func TestUnaSemanaImposibleNoEsUnBloqueo(t *testing.T) {
+	b := nuevoBanco(t, func(_ *redfalsa.Opciones, b *banco) {
+		b.conf = func(_ int, c *Config) { c.Cadena, c.Tiempos.Saltar = otraCaja{c.Cadena}, 10 }
+	})
+	b.epoca(0, b.nodos(3))
+	b.madurar(1)
+	b.hastaPagada(1, 200)
+	if b.creadas().Int64() != 20 || !b.iguales(1).Minimo() {
+		t.Fatal(b.creadas())
 	}
 }
 

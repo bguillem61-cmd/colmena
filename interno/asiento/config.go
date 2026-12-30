@@ -57,6 +57,10 @@ type Config struct {
 	// hay, por el puesto que ocupe Clave, y no da acuses ni firma cuentas.
 	SoloArbitro bool
 
+	// CerrarVacias cierra las épocas sin trabajo aunque otros impidan pagar una anterior que sí lo tiene. Lo decide una persona:
+	// cada una cuenta como pagada, y mientras se cierren no se puede cambiar a quien lo impide. Ver cola.tapa.
+	CerrarVacias bool
+
 	// Sillas sigue en la cadena quién ocupa cada puesto y sabe en qué dirección está. Lo pone al día quien lo
 	// crea. Si es nil, este puesto lleva uno propio.
 	Sillas  *sillas.Seguidor
@@ -172,7 +176,7 @@ type Asiento struct {
 	firmaMu sync.Mutex // una sola propuesta ajena a la vez
 
 	evalMu   sync.Mutex
-	evaluada map[uint32]bool // épocas maduras que ya se pueden publicar
+	evaluada map[uint32]bool // épocas maduras que ya se pueden publicar, y si en ellas cobra alguien
 	sinDatos struct {        // la que espera a que contesten los demás, y hasta cuándo no se vuelve a mirar
 		epoca uint32
 		err   error

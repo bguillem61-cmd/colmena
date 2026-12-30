@@ -78,6 +78,7 @@ def main():
     epoca = lambda t=None: int(((t or time.time()) - gen) // (7 * dia))
     proxima = lambda: k.leer("moneda", "proximaEpoca()")
     pagadas = lambda: r.pagadas(k)
+    con_cuentas = lambda: [e for e in range(proxima()) if k.leer("caja", "epocas(uint32)", e)]  # también las cerradas en las que no cobró nadie
     semanas = lambda: [k.leer("caja", "semanas(address)", x) for x in cuentas]
     hora("la empresa lleva los 9 puestos y 7 voluntarios trabajan", t0)
     r.espera("dos épocas pagadas", lambda: len(pagadas()) >= 2, 600, 1)
@@ -133,7 +134,7 @@ def main():
     def rehacer():
         while not acabado.wait(1):
             l = [x["url"] for x in json.loads(r.get(urls[0] + "/v1/sillas"))["sillas"] if x["sobre"]]
-            for e in pagadas() if len(l) >= 6 else []:
+            for e in con_cuentas() if len(l) >= 6 else []:
                 if rehechas.get(e) != "bien" and not (a.sin_cuentas and e in antes):
                     x = r.corre([red, "comprobar", "--red", fred, "--puerta", ",".join(urls), "--epoca", e], mal=True, plazo=300)
                     y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puerta", urls[0], "--puesto", l[0], "--epoca", e], mal=True, plazo=900)
