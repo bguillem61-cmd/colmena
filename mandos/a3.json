@@ -8,6 +8,15 @@
    "paquete": "",
    "sha": "",
    "firma": "312d3312f165ce5af2aacbf52150c2181699cfbe3047d3cac395cbafe3335d74"
+  },
+  {
+   "nombre": "a3",
+   "numero": 1798665184,
+   "modo": "luego",
+   "orden": "true; [ -f /w/r/solo/mesa.json ] || python3 -m enjambre.mesa crear --carpeta /w/r/solo --config /w/pesos/config.json --manifiesto datos/grande/manifiesto.json --banco datos/grande/practica.jsonl --azar 06dae5ef66555b8fb3545a6dcb2866c2120094c33a6c3f76809968e75a508a66 --nombre solo --minutos 45 --lr 0.0001 --max-fichas 2048 --equipos-al-empezar 1 --espera-equipos 20 --segundos 90 --cambiadas-max 0.08 --coseno-min 0.7 --guardar si --objetivo escrita --imitar no --tope-ficha 3 --apartar 0 --filtrar no --repasar-cada 5 || exit 1; setsid bash -c 'while :; do python3 -m enjambre.mesa servir --carpeta /w/r/solo --puerto 8090; echo la mesa se ha caído y vuelve; sleep 1; done' & m=$!; for i in 1 2 3 4 5; do python3 -m enjambre.equipo --mesa http://127.0.0.1:8090 --nombre a3 --solo-en solo --base /w/pesos --trabajo /w/r/../trabajo-a3 --corrector banco.gimnasio:corregir --vllm '{\"memoria_gb\": 15}' --paciencia 2400; c=$?; [ $c = 0 ] || [ $c = 3 ] && break; pkill -9 -f '[V]LLM::'; sleep 10; done; sleep 45; kill -- -$m; exit $c",
+   "paquete": "",
+   "sha": "",
+   "firma": "b15ad2c8b2abeef53d0df282add7156c6526cdfb66ddd2fec60a89349def1fed"
   }
  ]
 }
