@@ -3,5 +3,7 @@
  "publicado": "2026-12-30T20:12:05Z",
  "ronda": 35286070,
  "sale": "2026-12-30T20:12:54Z",
- "como": "azar de «cuatro» = el de esa ronda; azar de «trampas» = sha256(azar + «trampas»)"
+ "como": "azar de «cuatro» = el de esa ronda; azar de «trampas» = sha256(azar + «trampas»)",
+ "azar": "06dae5ef66555b8fb3545a6dcb2866c2120094c33a6c3f76809968e75a508a66",
+ "firma": "afdfb6a191382738955f10ed4ec9d24e49c028ca639dc5a90c5246e0d83f88dd9016a6c19ee181c27d50aa6a695fec5a"
 }
