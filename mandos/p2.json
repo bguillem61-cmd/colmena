@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798672766,
-   "modo": "ya",
-   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado PYTHONWARNINGS=ignore; mkdir -p /w/pc/buzon; rm -f /w/pc/buzon/*\n/w/pc/venv/bin/python -m enjambre._taller_abierto --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes nn --desde 91 --ejercicios 4 > /w/resultados/p2.txt 2>&1; tail -c 1500 /w/resultados/p2.txt",
-   "paquete": "mandos/p2-1798672766.tgz",
-   "sha": "5ec6bf7a65621e36dc8baec92957e154dafad46f70e5ddf22d0b52c4534c6bee",
-   "firma": "9ebead7fe8fcdaef94e500abd6c7a39a17bd60001ff6db8fdeb7cbd0778e4dd0"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798672862,
    "modo": "ya",
    "orden": "export PIDE=98672861626; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr \"\\r\" \"\\n\" < /w/resultados/p2.txt | grep \"^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO\" | grep -v NumPy | tail -6 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98672861626\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a1c52531332bd2f57fb52b5e870d75e2d0e0252bc4cad03d9b56d42ecb1be482"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798673021,
+   "modo": "ya",
+   "orden": "export PIDE=98673016198; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -4 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673016198\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "482cf6685780357a13aaa537bcec14c221a841283a872112cc459a842f527d3f"
   }
  ]
 }
