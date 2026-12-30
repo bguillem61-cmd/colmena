@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798673928,
-   "modo": "ya",
-   "orden": "export PIDE=98673927690; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -3 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673927690\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "d66ad1d49cfe7e6fe7fb8cbe0b9c1b9b1ab7bf05db52d3d4971e06e9a3b0526a"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798673971,
    "modo": "ya",
    "orden": "export PIDE=98673966382; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673966382\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b94f8c36b0d57bb846cbea9914b4940ef42fb888bbd8ace57a9004de2ed1a47b"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798674141,
+   "modo": "ya",
+   "orden": "export PIDE=98674140620; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '/w/pc/uv/bin/uv pip install -q --target /w/pc/spy py-spy 2>&1 | tail -1; P=$(pgrep -f enjambre.motor_llama | head -1); /w/pc/spy/bin/py-spy record -p $P -d 8 -r 200 -f raw -o /tmp/s.txt --native 2>&1 | tail -2; awk '\"'\"'{n=$NF; $NF=\"\"; k=split($0,a,\";\"); s=a[k-1]\";\"a[k]; c[s]+=n; t+=n} END{for(i in c) printf \"%5.1f%% %s\\n\", 100*c[i]/t, i}'\"'\"' /tmp/s.txt | sort -rn | head -30 | cut -c1-200' 60; python3 -c 'print(\"hecho 98674140620\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "03247a1b1d1b472852b96fbb80cc64bfc5d736c4b1c425f745bcc645aa6d3cbd"
   }
  ]
 }
