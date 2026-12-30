@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798654855,
-   "modo": "ya",
-   "orden": "tr -d \"\\n\" < /w/r/dos/puerta1.json | cut -c1-2500",
-   "paquete": "",
-   "sha": "",
-   "firma": "febc597a7e6b5449ff81f3813466f778eb58bc038b6533893e9762a532c27edd"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798655109,
    "modo": "ya",
    "orden": "python3 - <<'P'\nimport json\nprint('PASO claves', open('/w/r/cruce/repasos.jsonl').readline()[:420])\nfor l in open('/w/r/cruce/repasos.jsonl'):\n    x=json.loads(l); print('PASO', {k:x.get(k) for k in ('paso','equipo','de','quien','repasa','por','coseno','cambiadas','notas_iguales','bien','cuadra','vale') if k in x})\nP\ntail -4 /w/r/cruce/diario.jsonl | cut -c1-200",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2290514fdc479f011e79d82dad2c546651a0b9c65111bb72416d7733ef1d537e"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798655342,
+   "modo": "ya",
+   "orden": "cut -c1-330 /w/r/cruce/repasos.jsonl | sed 's/^/PASO /'; ls /w/r/cruce/copias /w/r/cruce/aportes | tr '\\n' ' ' | cut -c1-900 | sed 's/^/PASO /'; grep -aE 'se aprende con|no cabe|sin compilar|OOM' /w/r/registros/*mando-1798654593* | tail -5 | cut -c1-260 | sed 's/^/PASO /'",
+   "paquete": "",
+   "sha": "",
+   "firma": "27e57fbfee1445e07ef19d5d5b2fe9e8f2845efd9b8556c5f4c19d620d2a1ead"
   }
  ]
 }
