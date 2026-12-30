@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798674338,
-   "modo": "ya",
-   "orden": "for d in /w/mandos/*/mejora/enjambre; do [ -f $d/motor_llama.py ] && cp enjambre/motor_llama.py $d/; done; pkill -9 -f \"[e]njambre.motor_llama\"; sleep 45; tail -c 600 /w/resultados/p?.txt",
-   "paquete": "mandos/p2-1798674338.tgz",
-   "sha": "89a40f36160b6f65376aa17094386bd59df06c4d507c098ab7713ed649feabf4",
-   "firma": "d20da64afaab3d50ac8ba7da56c1c11387463304da6ff78caa1c4a280195e19a"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798674395,
    "modo": "ya",
    "orden": "export PIDE=98674390102; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -3 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98674390102\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "d0ed128bf4f2927c3931bc6a59c6975fdc8cab2ccd8e05027a939a58ca7911e7"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798674606,
+   "modo": "ya",
+   "orden": "export PIDE=98674600724; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98674600724\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "344f2e5f5e0fe9b790ed4b2fc73a845353943dec4182272b97268e441adae887"
   }
  ]
 }
