@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674714,
-   "modo": "ya",
-   "orden": "export PIDE=98674704169; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a serv-b mesa --lineas 9; python3 -c 'print(\"hecho 98674704169\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "bf436b6283379fcb30c122890757995ace9531d9e94e9e6960d765abb97db20d"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674734,
    "modo": "ya",
    "orden": "export PIDE=98674733564; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98674733564\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "11321ab6927d9f2e38004308d44d4767c2e8b6871ce272e9391bebce4f7cb1c9"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674792,
+   "modo": "ya",
+   "orden": "export PIDE=98674791857; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a serv-b --lineas 4; python3 -c 'print(\"hecho 98674791857\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "3db8e59d8ebb1c2c5cc8e40beedc84d626797a8b0b65065699148cf324cd4230"
   }
  ]
 }
