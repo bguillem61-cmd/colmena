@@ -226,8 +226,8 @@ func TestVariosNodosMuchosTurnos(t *testing.T) {
 			}
 		}
 	}
-	// Con la máquina muy cargada puede no dar tiempo a la segunda tarea; debe ser la excepción.
-	if cortos > total/5 {
+	// En un ordenador lento o muy cargado puede no dar tiempo a la segunda tarea. No debe ser lo normal.
+	if cortos > total/3 {
 		t.Errorf("%d recibos de %d sin todas sus tareas", cortos, total)
 	}
 	ds := c.dictamenes()

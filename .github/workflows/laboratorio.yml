@@ -4,6 +4,11 @@ on:
   push:
     branches: ["laboratorio*"]
   workflow_dispatch:
+    inputs:
+      solo:
+        description: solo una prueba, por su nombre; vacío = todas
+        type: string
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -11,19 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que:
-          - contratos
-          - cuentas
-          - pantallas
-          - recorrido
-          - recorrido-real
-          - recorrido-copia
-          - recorrido-sin-empresa
-          - recorrido-sin-empresa-ni-cuentas
-          - recorrido-decisiones
-          - recorrido-gastar
-          - recorrido-contesta
-          - servidor
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-gastar", "recorrido-contesta", "servidor"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -77,7 +70,7 @@ jobs:
           ANVIL: anvil
         run: >
           ./pruebas/humo.sh --conservar --dir "$RUNNER_TEMP/recorrido" --reloj ensayo-cerrado
-          --modelo spec/manifiestos/prueba-qwen3-0.6b.json --nodos 2 --huecos 1 --intentos 1 --fichas 24
+          --modelo spec/manifiestos/prueba-qwen3-0.6b.json --nodos 3 --huecos 1 --intentos 1 --fichas 256
       - name: Perder dos servidores antes del primer pago y recuperar sus llaves
         if: matrix.que == 'recorrido-copia'
         env:
