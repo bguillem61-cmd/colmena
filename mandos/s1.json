@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674308,
-   "modo": "ya",
-   "orden": "export PIDE=98674307972; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --arbitro --contesta; python3 -c 'print(\"hecho 98674307972\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "75b61552b61ceec3649da06a3ffaa7e88f3919d562309ab884907a4c6ef185fd"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674324,
    "modo": "ya",
    "orden": "export PIDE=98674323805; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8102 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US; python3 -c 'print(\"hecho 98674323805\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798674405.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "2b3ed72588d1a79ea4684ab6d0ce99adb4e9672211c54f43dbdbdb655f4aaf71"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674415,
+   "modo": "ya",
+   "orden": "export PIDE=98674414349; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --arbitro --contesta; python3 -c 'print(\"hecho 98674414349\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "77f91b6f13ed2ef6cc2b87256c3df947bc4e533e7ee28a8563556b55bdd4a78c"
   }
  ]
 }
