@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798673103,
-   "modo": "ya",
-   "orden": "export PIDE=98673102611; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -22 /w/r/verdad/cruce2.log | cut -c1-200; ps aux | grep motor.test | head -3 | cut -c1-150' 20; python3 -c 'print(\"hecho 98673102611\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "3db9f210dd4fb606072953013a59be65d55e0aebc716e74053619486fa1c892c"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798673132,
    "modo": "ya",
    "orden": "export PIDE=98673132326; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza cruce3 -- bash cruce.sh repasa qwen3.6-35b-a3b automatico /w/datos; python3 -c 'print(\"hecho 98673132326\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "923b42534245ae947b2117470f6b253c423c5e99b4bb1278db5d4da58460d0d2"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798673391,
+   "modo": "ya",
+   "orden": "export PIDE=98673391142; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -ah CRUCE /w/r/verdad/cruce2.log; echo; grep -ah CRUCE /w/r/verdad/cruce3.log' 20; python3 -c 'print(\"hecho 98673391142\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "0a3940dbd9eb91a4d7bb585719efb5916feffc23bb02cd98bb40156e78820d51"
   }
  ]
 }
