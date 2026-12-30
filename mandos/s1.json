@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798670327,
-   "modo": "ya",
-   "orden": "export PIDE=98670326323; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'apt-get install -y -qq --no-install-recommends libegl1 libgl1 libglvnd0 libxcb1 >/dev/null 2>&1; echo {\"file_format_version\":\"1.0.0\",\"ICD\":{\"library_path\":\"libEGL_nvidia.so.0\",\"api_version\":\"1.4\"}} | sed \"s/\\([a-zA-Z_]\\+\\):/\\1:/g\" > /dev/null; python3 -c \"import json; json.dump({\\\"file_format_version\\\":\\\"1.0.0\\\",\\\"ICD\\\":{\\\"library_path\\\":\\\"libEGL_nvidia.so.0\\\",\\\"api_version\\\":\\\"1.4\\\"}}, open(\\\"/w/egl.json\\\",\\\"w\\\"))\"; VK_ICD_FILENAMES=/w/egl.json vulkaninfo --summary 2>&1 | grep -i \"deviceName\\|driverInfo\\|ERROR\" | head -4; ls /usr/lib/x86_64-linux-gnu | grep -i \"nvidia\" | head -40 | tr \"\\n\" \" \"' 50; python3 -c 'print(\"hecho 98670326323\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "9d188f654ee38103fc2e81e86c5679f883cdc3b3fda09bcb43fc14f098526f9e"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670357,
    "modo": "ya",
    "orden": "export PIDE=98670356525; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza motor-gpu VK_ICD_FILENAMES=/w/egl.json -- bash gpu.sh; python3 -c 'print(\"hecho 98670356525\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798670579.tgz",
    "sha": "26240c6de6b742467c83074a8373e585869142bf8643e3d6fa7f943ab7bbe145",
    "firma": "7344e265cf477d9b9e15671bc45f6f39f4bafd9db76409a72424255cee2dd892"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670751,
+   "modo": "ya",
+   "orden": "export PIDE=98670750318; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza opciones -- python3 opciones.py '{\"cmoe\":[\"-ngl\",\"all\",\"-cmoe\"],\"cmoe sin llevar cuentas\":[\"-ngl\",\"all\",\"-cmoe\",\"--no-op-offload\"],\"cache\":[\"-ngl\",\"all\",\"-cmoe\",\"-lm\",\"none\",\"--moe-cache-mib\",\"7000\"],\"solo procesador\":[\"--device\",\"none\",\"--no-op-offload\"]}'; python3 -c 'print(\"hecho 98670750318\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c62057a12898e7ff4af0b340d4a5f29fc2c0b2274e96a23b86ec0135309026ef"
   }
  ]
 }
