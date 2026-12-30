@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798673771,
-   "modo": "ya",
-   "orden": "export PIDE=98673770829; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nd=json.load(open('\"'\"'/w/resultados/pc/pc-p2.json'\"'\"'))\nfor k,x in d['\"'\"'aportes'\"'\"'].items(): print('\"'\"'p2'\"'\"',k,x.get('\"'\"'clase'\"'\"'),'\"'\"'grupos'\"'\"',x.get('\"'\"'grupos'\"'\"'),'\"'\"'bien'\"'\"',x.get('\"'\"'bien'\"'\"'),'\"'\"'/'\"'\"',x.get('\"'\"'hechas'\"'\"'),'\"'\"'cort'\"'\"',x.get('\"'\"'cortadas'\"'\"'),'\"'\"'escribe'\"'\"',x.get('\"'\"'escribe'\"'\"'),'\"'\"'aprende'\"'\"',x.get('\"'\"'aprende'\"'\"'),'\"'\"'camb'\"'\"',x.get('\"'\"'cambiadas'\"'\"'),'\"'\"'seg'\"'\"',x.get('\"'\"'segundos'\"'\"'),x.get('\"'\"'motor'\"'\"'),x.get('\"'\"'fallo'\"'\"','\"'\"''\"'\"'))\nfor k,x in d['\"'\"'rehechos'\"'\"'].items(): print('\"'\"'  p2 rehace'\"'\"',k,x)\n\"' 40; python3 -c 'print(\"hecho 98673770829\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0d2d5851ce9cd8d7d295fb1f55905cd40c97c2fbcb71885f094ed53fcc7c7744"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798673792,
    "modo": "ya",
    "orden": "export PIDE=98673791868; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep -n '\"'\"'escritor\\|servidor del\\|no arranca\\|biblioteca'\"'\"' | tail -8 | cut -c1-500; cd /w/pc; ls -la /app | head -40 | cut -c1-120' 30; python3 -c 'print(\"hecho 98673791868\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "da932aecc75c14dc19ed25ee0cbd68f9e0aa87ea8ccb72510cebb3535c6c69b0"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798673933,
+   "modo": "ya",
+   "orden": "export PIDE=98673927706; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -3 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673927706\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "e469aa164912abdfb287db90cc234584ad9a46a3933d0b62193914b63870d077"
   }
  ]
 }
