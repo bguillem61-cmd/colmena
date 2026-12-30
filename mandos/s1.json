@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798670357,
-   "modo": "ya",
-   "orden": "export PIDE=98670356525; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza motor-gpu VK_ICD_FILENAMES=/w/egl.json -- bash gpu.sh; python3 -c 'print(\"hecho 98670356525\")'",
-   "paquete": "mandos/s1-1798670357.tgz",
-   "sha": "7be3084ae85aafc42edef690308fd5387168139c746a72d5f0731825aac6ccf5",
-   "firma": "f5666b77d3638d446017f4e6475a8be4fe75b48cd8a5a63b6db84f637957253e"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670423,
    "modo": "ya",
    "orden": "export PIDE=98670422659; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira motor-gpu --lineas 14; python3 -c 'print(\"hecho 98670422659\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "c62057a12898e7ff4af0b340d4a5f29fc2c0b2274e96a23b86ec0135309026ef"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670797,
+   "modo": "ya",
+   "orden": "export PIDE=98670797066; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira opciones --lineas 8; python3 -c 'print(\"hecho 98670797066\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "8e536d32b787a9cfb7f0da3afb2f7e40bd7e1f29fba6698e3cf2a7912abd1130"
   }
  ]
 }
