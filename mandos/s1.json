@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798672020,
-   "modo": "ya",
-   "orden": "export PIDE=98672002222; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 136-36-139-116.sslip.io 50527=8101 50539=8102 50536=8103 50497=8090; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4 b=5,6,7,8; python3 -c 'print(\"hecho 98672002222\")'",
-   "paquete": "mandos/s1-1798672020.tgz",
-   "sha": "ae6dd40c70d2224297319d02b76dc2aec99b70b9fe2a1aae50792f0c4bb6f157",
-   "firma": "60a435157d800a900d4b315dabd63cf0764aed58fe3bf3daa56232146e38f1a2"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798672059,
    "modo": "ya",
    "orden": "export PIDE=98672058610; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'chmod 600 paga; python3 crear_red.py arbol --red red --rpc http://127.0.0.1:8103 --publico http://136-36-139-116.sslip.io:50536 --paga paga --altas altas.json --manifiesto ficheros/manifiesto.json --campana ficheros/campana.json --banco ficheros/banco.jsonl --dia 30 --salida /w/red --mesa http://136-36-139-116.sslip.io:50497 && cp -r ficheros /w/red/ && red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a 0x3560f7098fe83d627c3fb92c52cdcaf05c453acd,0x05c39b602f9055d1b6c5e0672fd9cb852a738698 --red /w/red/red.json --cuentas 20 --si' 200; python3 maquina.py lee /w/red/red.json; python3 -c 'print(\"hecho 98672058610\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a2bd55c200e1a771dcfebf97717f2348038e5f831a98594db4f9e83117d20a3b"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798672105,
+   "modo": "ya",
+   "orden": "export PIDE=98672104526; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/serv/a; ls -la modelos motor 2>/dev/null | head -12; df -h /w | tail -1'; python3 -c 'print(\"hecho 98672104526\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "5602174484f1b25770b7fd165b6ac0e01c0fc74bb24c236954a8a64af45b896b"
   }
  ]
 }
