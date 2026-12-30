@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "s1",
+   "numero": 1798669834,
+   "modo": "luego",
+   "orden": "true; bash motor.sh; python3 -c \"import sys\" ",
+   "paquete": "mandos/s1-1798669834.tgz",
+   "sha": "dab4706d913f493c5c803de5ac4a43b896217a72784ac5a43e867d5280b1df10",
+   "firma": "68caeb179abceff624f3c9dad9a9726f5a87eb4e5e9f674015d1d70b9e699b99"
+  }
+ ]
+}
