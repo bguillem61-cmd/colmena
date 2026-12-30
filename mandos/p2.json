@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798671170,
-   "modo": "ya",
-   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n/w/pc/uv/bin/uv pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\n/w/pc/venv/bin/python -W ignore -c \"import banco.gimnasio; print('corrector: bien')\" || exit 1\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 > /w/resultados/p2-a.txt 2>&1; tail -c 1500 /w/resultados/p2-a.txt",
-   "paquete": "mandos/p2-1798671170.tgz",
-   "sha": "80f8677c3ef9a3a2e05599a99bdcf4d60e7ed33a05c29f3323928f241acd14d0",
-   "firma": "25f2ff6f17d213290fc61f402c8126069040ad9948e15834252e958ce435678a"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798671248,
    "modo": "ya",
    "orden": "export PIDE=98671247999; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3500 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\" | tail -25 | cut -c1-400; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; free -g | sed -n 2p' 30; python3 -c 'print(\"hecho 98671247999\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5dad043d8a0907732c05275d89b592d687961a05c326c7173eecca25a013b8df"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798671496,
+   "modo": "ya",
+   "orden": "export PIDE=98671496204; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 2500 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\\|it/s\\|Syntax\\|memoize\" | tail -16 | cut -c1-500; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; free -g | sed -n 2p' 30; python3 -c 'print(\"hecho 98671496204\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "dab2c334feae8c50c5247c0149b2922f2e190f2096775ad119b1e748223c87d4"
   }
  ]
 }
