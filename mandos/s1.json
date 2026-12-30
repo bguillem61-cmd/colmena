@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798670423,
-   "modo": "ya",
-   "orden": "export PIDE=98670422659; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira motor-gpu --lineas 14; python3 -c 'print(\"hecho 98670422659\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "552b8e26d996f0c60c3f609bf010ecb8923b4be65ea3b42d232210a59cb74f0f"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670462,
    "modo": "ya",
    "orden": "export PIDE=98670461296; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash gpu2.sh' 108; python3 -c 'print(\"hecho 98670461296\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "8e536d32b787a9cfb7f0da3afb2f7e40bd7e1f29fba6698e3cf2a7912abd1130"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670831,
+   "modo": "ya",
+   "orden": "export PIDE=98670830634; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza opciones -- python3 opciones.py '{\"cmoe\": [\"-ngl\", \"all\", \"-cmoe\"], \"cmoe sin llevar cuentas\": [\"-ngl\", \"all\", \"-cmoe\", \"--no-op-offload\"], \"cache\": [\"-ngl\", \"all\", \"-cmoe\", \"-lm\", \"none\", \"--moe-cache-mib\", \"7000\"], \"solo procesador\": [\"--device\", \"none\", \"--no-op-offload\"]}'; python3 -c 'print(\"hecho 98670830634\")'",
+   "paquete": "mandos/s1-1798670831.tgz",
+   "sha": "6c30b09c00dfdc212fba617d9565588d1e56b47fb1cd80d1df89e884cd4586b6",
+   "firma": "888d8e3b7b0e77eded09f8fc0e3fa34a101261d4ab0ba8459469e2c09e23b64c"
   }
  ]
 }
