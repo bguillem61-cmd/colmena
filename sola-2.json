@@ -1,0 +1,18 @@
+{
+ "bytes": 113106196,
+ "sha256": "b848f2e07661a13894e7f1135aa3ae0ecfd571ce8242ff4702258d8cc0d596ff",
+ "trozos": [
+  {
+   "bytes": 45000000,
+   "sha256": "95f0b4b84dc5c76e71cc3e2781b5a9ed84f5b17c6a7fbcbffa15bb7e1c596121"
+  },
+  {
+   "bytes": 45000000,
+   "sha256": "75b5a57dff575eb686b5f261f2905fa3fe38f2f4a3b88824559e483b338cc29f"
+  },
+  {
+   "bytes": 23106196,
+   "sha256": "b0f2cd3cc412e32de46c4db21b75212467ab1455070dbf501a653baeb873a13f"
+  }
+ ]
+}
