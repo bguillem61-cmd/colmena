@@ -35,6 +35,15 @@
    "paquete": "mandos/p1-1798671817.tgz",
    "sha": "3a6a4212c7fcdfbf16f8f97285421977264037d8147db023401e1e7a4f82d575",
    "firma": "ba20c3a2e95613a052fce79509b47b8a33d6f03ef4a23d66c08d1c914c19e90d"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798671952,
+   "modo": "ya",
+   "orden": "export PIDE=98671951497; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p1-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\\|compil\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98671951497\")'",
+   "paquete": "mandos/p1-1798671952.tgz",
+   "sha": "1228967c9e2d5f283b459955b8ffd7e586d86ee6368a875d02592a0feba35bdd",
+   "firma": "6add089fe358d16ec5b4a64b0697b6cf1e6451f37188e6f9a180d6adcd7f5968"
   }
  ]
 }
