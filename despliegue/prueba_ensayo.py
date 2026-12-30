@@ -198,7 +198,7 @@ class Red(unittest.TestCase):
         def corre(*o, **k):
             if "desplegar" in o:
                 gastos.append(list(o))
-            return "Copia del 1-1-2027. Huella: 0a1b2c3d\n"
+            return "Copia del 1-1-2027. Huella: 0a1b2c3d4e5f6071\n"
         mock.patch.object(ensayo, "corre", corre).start()
         prueba, buena = TMP / "pruebas/resultados/ensayo-real.json", {"simulacion": False, "bien": True, "contratos": {"Caja": ensayo.sha(b"61"), "Moneda": ensayo.sha(b"60")}}
         prueba.parent.mkdir(parents=True, exist_ok=True)
@@ -214,12 +214,12 @@ class Red(unittest.TestCase):
         negado("", "nombre", "haya probado la copia", "la prueba cerrada")
         c["moneda"] = {"nombre": "Prueba", "simbolo": "PRB"}
         prueba.write_text(json.dumps(buena | {"simulacion": True}))
-        negado("0a1b2c3e", "haya probado la copia", "la prueba cerrada")
+        negado("0a1b2c3d4e5f6072", "haya probado la copia", "la prueba cerrada")
         prueba.write_text(json.dumps(buena | {"contratos": {"Caja": ensayo.sha(b"61"), "Moneda": ensayo.sha(b"62")}}))
-        negado("0a1b2c3d", "con otros contratos")
+        negado("0a1b2c3d4e5f6071", "con otros contratos")
         self.assertEqual(gastos, [])
         prueba.write_text(json.dumps(buena))
-        ensayo.contratos("definitivo", True, "0a1b2c3d", "la frase")
+        ensayo.contratos("definitivo", True, "0a1b2c3d4e5f6071", "la frase")
         o = gastos[0]
         self.assertEqual([o[o.index(x) + 1] for x in ("--nombre", "--simbolo", "--confirmo-definitivo", "--empresa")], ["Prueba", "PRB", "la frase", "0x" + "2" * 40])
         self.assertIn("--si", o)
@@ -271,8 +271,8 @@ class Red(unittest.TestCase):
             mock.patch.object(ensayo, n, v).start()
         corre = mock.patch.object(ensayo, "corre", return_value="lo que hará si se hace").start()
         caduca = lambda dias: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.reloj + 3 * dias))
-        vig = {"v": 1, "vigencia": {"numero": 1, "sha256": "ab", "direccion": "https://ejemplo.invalid/vigencias/1/vigencia-1.json"}, "caduca": caduca(14)}
-        pago = {"v": 1, "pago": {"a": "0x1", "monedas": "5"}, "caduca": caduca(3)}
+        vig = {"v": 1, "red": "0xaa", "vigencia": {"numero": 1, "sha256": "ab", "direccion": "https://ejemplo.invalid/vigencias/1/vigencia-1.json"}, "caduca": caduca(14)}
+        pago = {"v": 1, "red": "0xaa", "pago": {"a": "0x1", "monedas": "5"}, "caduca": caduca(3)}
         (TMP / "vigencia-1/publicar").mkdir(parents=True)
         for n, b in {"accion.json": json.dumps(vig), "publicar/vigencia-1.json": "la vigencia", "publicar/cd": "la campaña"}.items():
             (TMP / "vigencia-1" / n).write_text(b)
@@ -291,6 +291,31 @@ class Red(unittest.TestCase):
         self.reloj += 3 * 44  # la del pago caducó hace 41 días de la red: ni aunque se anunciara el último se puede hacer ya
         ensayo.orden([], [], "")
         self.assertEqual(self.ultima["decisiones"], {"permitidas": [vig], "vetar": ["0x12"]})
+        # Lo que se permitió en una red anterior no pasa a la siguiente: allí haría que los puestos no supieran qué vetar.
+        ensayo.guardar("red-local.json", {"perfil": {"dia": 3}, "contratos": {"liquidador": "0xBB"}})
+        self.assertEqual(ensayo.decidir([], []), {})
+        self.assertEqual(ensayo.leer("decisiones.json")["permitidas"], [])
+
+    def test_una_vigencia_solo_escribe_en_su_carpeta(self):
+        """La dirección de una vigencia dice dónde se guardan sus ficheros: aquí y en la rama de las órdenes. Solo vale la suya."""
+        ensayo.guardar("vigente.json", {"perfil": "local"})
+        ensayo.guardar("red-local.json", {"perfil": {"dia": 3}, "contratos": {"liquidador": "0xaa"}})
+        mock.patch.object(ensayo, "corre", return_value="").start()
+        mock.patch.object(ensayo, "crudo", lambda r: "https://ejemplo.invalid/" + r).start()
+        (TMP / "rara/publicar").mkdir(parents=True)
+        (TMP / "rara/publicar/x").write_text("x")
+        for carpeta, vale in {"vigencias/2": True, "vigencias/../2": False, "vigencias/2/..": False, "vigencias//2": False, "vigencias/dos": False}.items():
+            a = {"v": 1, "red": "0xaa", "vigencia": {"numero": 2, "sha256": "ab", "direccion": f"https://ejemplo.invalid/{carpeta}/vigencia-2.json"},
+                 "caduca": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.reloj + 9))}
+            (TMP / "rara/accion.json").write_text(json.dumps(a))
+            (ensayo.D / "decisiones.json").unlink(missing_ok=True)
+            if vale:
+                self.assertEqual(ensayo.decidir([str(TMP / "rara/accion.json")], []), {"vigencias/2/x": b"x"})
+                continue
+            with self.assertRaises(SystemExit) as x:
+                ensayo.decidir([str(TMP / "rara/accion.json")], [])
+            self.assertIn("no la permito", str(x.exception))
+            self.assertFalse((ensayo.D / "decisiones.json").exists())
 
     def test_los_puestos_de_un_servidor_los_dice_la_cadena(self):
         llaves = {i: a["publicas"]["puestos"] for i, a in ensayo.altas().items()}

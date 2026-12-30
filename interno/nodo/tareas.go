@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"colmena/interno/azar"
+	"colmena/interno/libro"
 	"colmena/interno/motor"
 	"colmena/interno/sobre"
 	"colmena/interno/sorteo"
@@ -71,6 +72,7 @@ type hueco struct {
 // los huecos 0, 1, 2… seguidos. Así nadie puede quedarse solo con las que le convienen.
 type tanda struct {
 	turno   uint64
+	w       *libro.Trabajo
 	azar    [32]byte      // el público de ese turno
 	limite  time.Time     // después de esta hora no se genera nada
 	hechas  []tipos.Tarea // las primeras, completas
@@ -173,12 +175,14 @@ func (n *Nodo) empezarTurno(ctx context.Context, t uint64, huecos int) {
 	if f := n.inicioTurno(t + 1); f.Before(limite) {
 		limite = f
 	}
+	w := n.trabajoDe(t)
 	var g guardadoTurno
-	if leerJSON(n.disco.ruta("turno.json"), &g) != nil || g.Turno != t || g.Campana != n.c.Red.Campana {
-		g = guardadoTurno{Turno: t, Campana: n.c.Red.Campana}
-	}
-	if g.Firmado || !n.ahora().Before(limite) {
+	hay := leerJSON(n.disco.ruta("turno.json"), &g) == nil && g.Turno == t
+	if w == nil || hay && g.Firmado || !n.ahora().Before(limite) {
 		return
+	}
+	if !hay || g.Campana != w.SHACampana {
+		g = guardadoTurno{}
 	}
 	az, err := n.pedirAzar(ctx, n.reglas.RondaTareas(t), limite)
 	n.mu.Lock()
@@ -190,17 +194,17 @@ func (n *Nodo) empezarTurno(ctx context.Context, t uint64, huecos int) {
 		}
 		return
 	}
-	x := &tanda{turno: t, azar: az, limite: limite}
+	x := &tanda{turno: t, w: w, azar: az, limite: limite}
 	for j := range huecos {
-		i, e := n.reglas.Ejercicio(t, az, n.dir, j)
+		i, e := w.Ejercicio(n.reglas.Liquidador, t, az, n.dir, j)
 		// De lo hecho antes de un reinicio sirve lo que va seguido y completo desde la primera tarea.
 		if j == len(x.hechas) && j < len(g.Hechas) {
-			if h := g.Hechas[j]; h.J == j && h.E == e && len(h.R) == n.reglas.Campana.Intentos {
+			if h := g.Hechas[j]; h.J == j && h.E == e && len(h.R) == w.Campana.Intentos {
 				x.hechas = append(x.hechas, h)
 				continue
 			}
 		}
-		x.huecos = append(x.huecos, &hueco{j: j, ej: n.ejer[i]})
+		x.huecos = append(x.huecos, &hueco{j: j, ej: w.Ejercicios()[i]})
 	}
 	n.mu.Lock()
 	n.tanda = x
@@ -320,7 +324,7 @@ func (n *Nodo) siguienteHueco(ctx context.Context) (*tanda, *hueco) {
 		// La primera tarea del turno se intenta siempre. Si no cabe, la corta la hora y no se pierde nada; en
 		// cambio, fiarse de una medida lenta dejaría a este ordenador sin trabajo para siempre, porque la
 		// medida solo se corrige trabajando. Las demás se dejan si está claro que no llegan.
-		if h := x.huecos[0]; len(x.hechas) == 0 || n.faltaPara(h) <= queda {
+		if h := x.huecos[0]; len(x.hechas) == 0 || n.faltaPara(x) <= queda {
 			n.mu.Unlock()
 			return x, h
 		}
@@ -330,15 +334,15 @@ func (n *Nodo) siguienteHueco(ctx context.Context) (*tanda, *hueco) {
 	return nil, nil
 }
 
-// faltaPara calcula lo que tardará en terminar una tarea. Con mu tomado.
-func (n *Nodo) faltaPara(h *hueco) time.Duration {
-	return n.medida.intentos(n.reglas.Campana.Intentos - len(h.hechos))
+// faltaPara calcula lo que se tardará en terminar la tarea que sigue. Con mu tomado.
+func (n *Nodo) faltaPara(x *tanda) time.Duration {
+	return n.medida.intentos(x.w.Campana.Intentos - len(x.huecos[0].hechos))
 }
 
 func (n *Nodo) hacerIntento(ctx context.Context, x *tanda, h *hueco) error {
 	c, fin := n.hasta(ctx, x.limite)
 	defer fin()
-	camp, man := n.reglas.Campana, n.man
+	camp, man := x.w.Campana, x.w.Manifiesto
 	a := len(h.hechos)
 	n.poner(MExaminando, "Examino a la IA con ejercicios públicos.", x.limite)
 	n.mu.Lock()
@@ -355,7 +359,7 @@ func (n *Nodo) hacerIntento(ctx context.Context, x *tanda, h *hueco) error {
 				return err
 			}
 		}
-		p, err := PeticionDe(h.entrada, man, camp, h.ej.ID, n.c.Red.Manifiesto, x.turno, x.azar, n.dir, h.j, a)
+		p, err := PeticionDe(h.entrada, man, camp, h.ej.ID, x.w.SHAManifiesto, x.turno, x.azar, n.dir, h.j, a)
 		if err != nil {
 			return err
 		}
@@ -408,7 +412,7 @@ func (n *Nodo) hacerIntento(ctx context.Context, x *tanda, h *hueco) error {
 		x.huecos = x.huecos[1:]
 		n.enBlanco = 0
 	}
-	g := guardadoTurno{Turno: x.turno, Campana: n.c.Red.Campana, Hechas: x.hechas}
+	g := guardadoTurno{Turno: x.turno, Campana: x.w.SHACampana, Hechas: x.hechas}
 	n.mu.Unlock()
 	n.disco.escribirJSON(n.disco.ruta("medida.json"), m)
 	if completo {
@@ -453,7 +457,7 @@ func (n *Nodo) cerrarTanda(ctx context.Context, x *tanda) {
 		return
 	}
 	i := n.c.Motor.Info()
-	r := tipos.Recibo{V: 1, Red: n.red, Nodo: n.yo, Turno: x.turno, Manifiesto: n.c.Red.Manifiesto, Campana: n.c.Red.Campana, Motor: i.Motor, Clase: i.Clase, Tareas: hechas}
+	r := tipos.Recibo{V: 1, Red: n.red, Nodo: n.yo, Turno: x.turno, Manifiesto: x.w.SHAManifiesto, Campana: x.w.SHACampana, Motor: i.Motor, Clase: i.Clase, Tareas: hechas}
 	s, err := sobre.Cerrar(n.c.Clave, tipos.TRecibo, r)
 	if err != nil {
 		n.anotarError("no he podido firmar las tareas", err)
@@ -466,7 +470,7 @@ func (n *Nodo) cerrarTanda(ctx context.Context, x *tanda) {
 		n.romper(errors.Join(errDisco, err))
 		return
 	}
-	n.guardarTurno(guardadoTurno{Turno: x.turno, Campana: n.c.Red.Campana, Hechas: hechas, Firmado: true})
+	n.guardarTurno(guardadoTurno{Turno: x.turno, Campana: x.w.SHACampana, Hechas: hechas, Firmado: true})
 	n.enviar(ctx, p, func(c *CuentaDelDia) {
 		c.Tareas += int64(len(hechas))
 		for _, t := range hechas {

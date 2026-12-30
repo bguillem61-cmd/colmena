@@ -24,6 +24,7 @@ func TestPasaPorTodasLasReglas(t *testing.T) {
 		"un recibo que cobra", "un repaso que cobra", "un repaso de un árbitro", "sin ningún árbitro", "seis puestos lo avalan", "seis puestos lo anulan", "arbitrado tras un cambio de manos",
 		"cuentas perdidas", "con historia", "sin historia", "historia de nadie", "historia de una cuenta", "historia de dos",
 		"abierta con gasto", "cerrada con gasto", "nadie trabaja", "menos del mínimo", "menos del mínimo con vales", "nada que repartir", "nada por crear",
+		"cobra lo hecho con dos modelos", "cobran dos trabajos a la vez", "un punto que vale otra cosa",
 	} {
 		falta[m] = true
 	}
@@ -50,6 +51,38 @@ func TestPasaPorTodasLasReglas(t *testing.T) {
 		}
 		if c.Historia.Perdida {
 			hay("cuentas perdidas")
+		}
+		campana := map[string]string{}
+		for _, x := range finales {
+			if x.O.Recibo != nil {
+				campana[x.O.ID] = x.O.Recibo.Campana
+			}
+		}
+		cobran := map[uint64]map[string]bool{} // primer turno de cada vigencia → las campañas que cobran algo
+		for _, f := range k.Filas {
+			if f.Tipo != tipos.TRecibo || f.Puntos == 0 {
+				continue
+			}
+			var desde uint64
+			for _, v := range c.Siguen {
+				if v.Desde <= f.Turno {
+					desde = v.Desde
+				}
+				for _, w := range v.Trabajos {
+					if desde == v.Desde && w.SHACampana == campana[f.ID] && w.Factor != 1000 {
+						hay("un punto que vale otra cosa")
+					}
+				}
+			}
+			if cobran[desde] == nil {
+				cobran[desde] = map[string]bool{}
+			}
+			if cobran[desde][campana[f.ID]] = true; len(cobran[desde]) > 1 {
+				hay("cobran dos trabajos a la vez")
+			}
+		}
+		if len(cobran) > 1 {
+			hay("cobra lo hecho con dos modelos")
 		}
 		for _, f := range k.Filas {
 			if f.Tipo == tipos.TRecibo && f.Puntos > 0 && len(dicen[f.ID+libro.Bien]) >= tipos.Quorum {

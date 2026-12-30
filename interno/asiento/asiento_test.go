@@ -314,7 +314,7 @@ func (b *banco) sorteado(t uint64) { b.reloj.en(azar.Instante(b.r.Reglas.RondaRe
 func (b *banco) confirmar(l ...tipos.Sobre) {
 	b.t.Helper()
 	for _, s := range l {
-		if o := b.r.Leer(s); posibles(o) > 0 {
+		if o := b.r.Leer(s); b.posibles(o) > 0 {
 			if f := b.entregar(b.r.Arbitrar(o, libro.Bien)); len(f.Acuses) < tipos.Quorum {
 				b.t.Fatalf("un arbitraje solo tiene %d acuses", len(f.Acuses))
 			}
@@ -323,7 +323,7 @@ func (b *banco) confirmar(l ...tipos.Sobre) {
 }
 
 // posibles son los puntos que puede cobrar un recibo.
-func posibles(o *libro.Objeto) int64 { _, n := o.Recibo.Puntos(); return n }
+func (b *banco) posibles(o *libro.Objeto) int64 { _, n := b.r.Reglas.Puntos(o); return n }
 
 // deAcuerdo es lo que dice de un trabajo bueno quien lo repasa.
 func deAcuerdo(o *libro.Objeto, j, a int) (string, tipos.Revision) {

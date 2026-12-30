@@ -207,9 +207,9 @@ func (s *simulacion) trabajo(ctx context.Context) ([]libro.Cerrado, medidas, err
 		ini := time.Now()
 		recibos := make([]*libro.Objeto, len(s.nodos))
 		for i, n := range s.nodos {
-			o := &libro.Objeto{ID: idInventado("recibo", t, uint64(i)), Tipo: tipos.TRecibo, Quien: n, Turno: t, Recibo: &libro.Recibo{}}
+			o := &libro.Objeto{ID: idInventado("recibo", t, uint64(i)), Tipo: tipos.TRecibo, Quien: n, Turno: t, Recibo: &libro.Recibo{Campana: r.Red.Campana, Manifiesto: r.Red.Manifiesto}}
 			for j := range s.huecos {
-				_, e := r.Ejercicio(t, az, n, j)
+				_, e := r.Vigencia(t).Trabajos[0].Ejercicio(r.Liquidador, t, az, n, j)
 				x := libro.Tarea{E: e}
 				for a := range s.intentos {
 					n := s.fichas/2 + (i*31+j*17+a*7)%s.fichas

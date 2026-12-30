@@ -58,7 +58,7 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
 
 | Ruta | Para qué |
 |---|---|
-| `GET /v1/red` | `red.json`, hora y turno. Si la página ya lleva la red dentro, solo se compara: con otro Liquidador, u otra `clave_x` para un equipo conocido, la web no deja preguntar |
+| `GET /v1/red` | `red.json`, hora, turno y `modelo`: el sha256 del manifiesto con el que se contesta ahora, que puede no ser ya el de `red.json`. Si la página ya lleva la red dentro, solo se compara: con otro Liquidador, u otra `clave_x` para un equipo conocido, la web no deja preguntar |
 | `GET /v1/ficheros/{red.manifiesto}` | origen del modelo; la web comprueba el sha256 |
 | `POST /v1/preguntas`, `GET /v1/preguntas/{id}/flujo?desde=n` | chat |
 | `GET /v1/sillas` | `sillas[].url`: dónde contesta hoy cada puesto, para pedirle los resúmenes. Si una puerta no lo dice, quedan las direcciones de `red.puestos` |

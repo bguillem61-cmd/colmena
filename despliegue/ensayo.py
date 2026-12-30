@@ -323,7 +323,7 @@ def textos_sin_rellenar():
     return sorted({x for x in map(bytes.decode, re.findall(rb"\[(?:[A-Z ,-]|\xc3[\x80-\xbf])+]", b)) if any(h in x for h in HUECOS)})
 
 
-def huella(copia): return re.search(r"Huella: ([0-9a-f]{8})", corre(RED, "silla", "copia", "ver", copia))[1]
+def huella(copia): return re.search(r"Huella: ([0-9a-f]{16})", corre(RED, "silla", "copia", "ver", copia))[1]
 
 
 def falta_para_la_definitiva(c, hay, suya):
@@ -333,7 +333,7 @@ def falta_para_la_definitiva(c, hay, suya):
     if not all(c["moneda"][x].strip() for x in ("nombre", "simbolo")):
         f.append("el nombre y el símbolo, en «moneda» de servidores.json")
     if copia and suya != huella(copia):
-        f.append("que la dueña haya probado la copia de las llaves con sus 12 palabras: --huella, con las ocho letras y números que le salen a ella")
+        f.append("que la dueña haya probado la copia de las llaves con sus 12 palabras: --huella, con las dieciséis letras y números que le salen a ella")
     # La prueba cerrada tiene que haberse hecho en la cadena de verdad y con estos mismos contratos.
     p = RAIZ / "pruebas/resultados/ensayo-real.json"
     r = json.loads(p.read_text()) if p.exists() else {}
@@ -425,11 +425,15 @@ def decidir(permitir, vetar):
             d["permitidas"].append(a)
         donde = a.get("vigencia", {}).get("direccion", "")
         if donde.startswith(crudo("vigencias/")):  # se publica aquí mismo, al lado de las órdenes
-            fich |= {donde.removeprefix(crudo("")).rsplit("/", 1)[0] + "/" + x.name: x.read_bytes() for x in (f.parent / "publicar").iterdir()}
+            carpeta = donde.removeprefix(crudo("")).rsplit("/", 1)[0]
+            if not re.fullmatch(r"vigencias/[0-9]+", carpeta):  # de ahí sale el nombre con el que se escribe en este ordenador y en la rama
+                sys.exit(f"esa vigencia no se publica en una carpeta «vigencias/NÚMERO», sino en «{carpeta}»: no la permito")
+            fich |= {f"{carpeta}/{x.name}": x.read_bytes() for x in (f.parent / "publicar").iterdir()}
     d["vetar"] += [x for x in vetar if x not in d["vetar"]]
     if d["permitidas"]:  # como mucho, 14 días para firmarla, 7 de aviso y 28 para hacerla; esto cuenta desde que caducan las firmas
-        dia = json.loads(red.read_text())["perfil"]["dia"]
-        d["permitidas"] = [a for a in d["permitidas"] if datetime.datetime.fromisoformat(a["caduca"]).timestamp() + 40 * dia > time.time()]
+        r = json.loads(red.read_text())  # lo de una red anterior no cuenta en esta
+        dia, liq = r["perfil"]["dia"], r["contratos"]["liquidador"].lower()
+        d["permitidas"] = [a for a in d["permitidas"] if a["red"] == liq and datetime.datetime.fromisoformat(a["caduca"]).timestamp() + 40 * dia > time.time()]
     guardar("decisiones.json", d)
     return fich
 

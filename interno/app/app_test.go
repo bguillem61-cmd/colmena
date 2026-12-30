@@ -866,3 +866,99 @@ func TestSeguirUnaBajadaCortada(t *testing.T) {
 		t.Fatalf("hay sitio de sobra para lo que falta y no sigue: %s", *e.Detalle)
 	}
 }
+
+// La red cambia de IA con el programa abierto: se cambia sola, sin cortar una charla a medias y sin tener nunca dos abiertas. Si
+// después pasa a una que no cabe, se dice, solo se entrega lo pendiente y la de antes sigue sirviendo en privado.
+func TestCambiaDeIASola(t *testing.T) {
+	uno, dos := manifiestoDePrueba(), manifiestoDePrueba()
+	dos.Modelo.Nombre, dos.Modelo.Sha256 = "Otro modelo", strings.Repeat("b", 64)
+	primero, segundo := nuevoMotorDePrueba(20*time.Millisecond, 0), nuevoMotorDePrueba(time.Millisecond, 0)
+	var fase atomic.Int32 // 0 = la primera; 1 = la segunda; 2 = una que no cabe
+	var sinMotor atomic.Int32
+	m := montar(t, t.TempDir(), func(c *Config, m *montaje) {
+		m.ia.m = primero
+		m.ia.cambia = func(sha string) {
+			if sha != sobre.ID(jsonDe(dos)) || !primero.cerrado.Load() {
+				t.Errorf("cambia a %s con la de antes abierta", sha)
+			}
+			m.ia.manifiest, m.ia.m = dos, segundo
+		}
+		c.Vigente = func(context.Context) (string, *Averia, error) {
+			switch fase.Load() {
+			case 0:
+				return sobre.ID(jsonDe(uno)), nil, nil
+			case 1:
+				return sobre.ID(jsonDe(dos)), nil, nil
+			}
+			return "", &Averia{Motivo: "memoria", Detalle: "La red usa ahora otra IA que no cabe aquí."}, nil
+		}
+		c.NuevoNodo = func(_ context.Context, mo motor.Motor, _ int) (Nodo, error) {
+			if mo == nil {
+				sinMotor.Add(1)
+			}
+			return &nodoQueCambia{nodoDePrueba{m: mo}, &fase, fase.Load()}, nil
+		}
+	})
+	m.manda("/local/empezar", `{"acepta":"1"}`)
+	m.hasta("trabaja con la primera", func(e Estado) bool { return e.Fase == "trabajando" && e.Modelo.Nombre == "Modelo de prueba" })
+	charla := make(chan ResultadoPrueba, 1)
+	go func() {
+		r, err := m.pag.preguntar(context.Background(), "hola")
+		if err != nil {
+			t.Error(err)
+		}
+		charla <- r
+	}()
+	for primero.fichas.Load() == 0 || func() bool { m.a.mu.Lock(); defer m.a.mu.Unlock(); return m.a.usosIA < 2 }() {
+		time.Sleep(5 * time.Millisecond)
+	}
+	fase.Store(1)
+	if r := <-charla; r.Modelo != sobre.ID(jsonDe(uno)) || r.Fichas == 0 {
+		t.Fatalf("la charla a medias termina con la IA con la que empezó: %+v", r)
+	}
+	e := m.hasta("pasa a la segunda", func(e Estado) bool { return e.Modelo != nil && e.Modelo.Nombre == "Otro modelo" && e.Modelo.Listo })
+	if e.Fase == "error" {
+		t.Fatalf("%s", jsonDe(e))
+	}
+	if r, err := m.pag.preguntar(context.Background(), "hola"); err != nil || r.Modelo != sobre.ID(jsonDe(dos)) {
+		t.Fatal(r, err)
+	}
+	fase.Store(2)
+	e = m.hasta("dice que no cabe", faseEs("error", "memoria"))
+	if e.Detalle == nil || !strings.Contains(*e.Detalle, "no cabe aquí") || !e.Encendido {
+		t.Fatalf("%s", jsonDe(e))
+	}
+	for sinMotor.Load() == 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if r, err := m.pag.preguntar(context.Background(), "hola"); err != nil || r.Modelo != sobre.ID(jsonDe(dos)) {
+		t.Fatal("en privado sigue sirviendo la que hay:", r, err)
+	}
+}
+
+// nodoQueCambia trabaja hasta que la red pasa a otra IA.
+type nodoQueCambia struct {
+	nodoDePrueba
+	fase *atomic.Int32
+	mia  int32
+}
+
+func (n *nodoQueCambia) Correr(ctx context.Context) error {
+	c, fin := context.WithCancel(ctx)
+	defer fin()
+	go func() {
+		for c.Err() == nil && n.fase.Load() == n.mia {
+			time.Sleep(5 * time.Millisecond)
+		}
+		fin()
+	}()
+	if n.m == nil {
+		<-c.Done()
+	} else {
+		n.nodoDePrueba.Correr(c)
+	}
+	if ctx.Err() == nil {
+		return ErrOtroModelo
+	}
+	return ctx.Err()
+}

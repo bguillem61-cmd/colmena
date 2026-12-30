@@ -311,7 +311,7 @@ si se gastan monedas (sección 6).
 
 La misma web pide estas rutas a su propio origen. No llevan token (son datos públicos):
 
-- `GET v1/red`, junto a la página (`/<azar>/v1/red`) → `{"red": <red.json>, "ahora_ms": …, "turno": …, "version": "…"}`; si el programa no trae red, 404 `sin_red`.
+- `GET v1/red`, junto a la página (`/<azar>/v1/red`) → `{"red": <red.json>, "modelo": "<sha256 del manifiesto de la IA que tiene este programa>", "ahora_ms": …, "turno": …, "version": "…"}`; si el programa no trae red, 404 `sin_red`.
 - `GET v1/ficheros/{sha256}`, junto a la página → el manifiesto del modelo, si el programa lo tiene; si no, 404 (la web lo pide a una puerta).
 
 `/v1/estado` y lo demás se pide directamente a las puertas de `red.puertas` (CORS abierto).

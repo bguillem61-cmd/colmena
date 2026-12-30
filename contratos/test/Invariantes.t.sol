@@ -8,7 +8,7 @@ abstract contract Invariantes is Test {
     Manejador m;
 
     function _objetivo() internal {
-        bytes4[] memory s = new bytes4[](29);
+        bytes4[] memory s = new bytes4[](30);
         // Lo más importante sale más veces.
         s[0] = m.publicar.selector;
         s[1] = m.publicar.selector;
@@ -39,6 +39,7 @@ abstract contract Invariantes is Test {
         s[26] = m.pararLaRed.selector;
         s[27] = m.abrir.selector;
         s[28] = m.preguntar.selector;
+        s[29] = m.relevar.selector;
         targetContract(address(m));
         targetSelector(FuzzSelector(address(m), s));
     }
@@ -98,7 +99,7 @@ contract InvariantesNormalTest is Invariantes {
     }
 
     function test_el_azar_llega_a_todo() public {
-        string[] memory c = new string[](41);
+        string[] memory c = new string[](46);
         c[0] = "publicar";
         c[1] = "no publicar";
         c[2] = "publicar firme";
@@ -140,6 +141,11 @@ contract InvariantesNormalTest is Invariantes {
         c[38] = "nombrar sin permiso";
         c[39] = "candidatura caducada";
         c[40] = "firmas caducadas";
+        c[41] = "entregar un relevo";
+        c[42] = "no entregar un relevo";
+        c[43] = "relevo sin mayoria";
+        c[44] = "relevo cumplido";
+        c[45] = "apoyo sin las semanas";
         _paseos(25, 200, c);
     }
 }
@@ -156,7 +162,7 @@ contract InvariantesCerradaTest is Invariantes {
     }
 
     function test_el_azar_llega_a_todo() public {
-        string[] memory c = new string[](28);
+        string[] memory c = new string[](31);
         c[0] = "publicar";
         c[1] = "finalizar";
         c[2] = "hoja pagada";
@@ -185,6 +191,9 @@ contract InvariantesCerradaTest is Invariantes {
         c[25] = "ver cerrada";
         c[26] = "nombrar";
         c[27] = "ocupar";
+        c[28] = "relevo sin mayoria";
+        c[29] = "relevo cumplido";
+        c[30] = "apoyo sin las semanas";
         _paseos(25, 200, c);
     }
 }

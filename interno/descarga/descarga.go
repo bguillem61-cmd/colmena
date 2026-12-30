@@ -66,6 +66,19 @@ func Parche(ctx context.Context, datos string, man tipos.Manifiesto, avance func
 	return Fichero(ctx, CarpetaModelos(datos), x.Archivo, x.Sha256, x.Bytes, x.Fuentes, avance)
 }
 
+// Quitar borra ficheros de modelos que ya no hacen falta. No es un error que no estén.
+func Quitar(datos string, nombres ...string) error {
+	var fallos []error
+	for _, n := range nombres {
+		if NombreValido(n) {
+			if err := os.Remove(filepath.Join(CarpetaModelos(datos), n)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				fallos = append(fallos, err)
+			}
+		}
+	}
+	return errors.Join(fallos...)
+}
+
 type visto struct {
 	bytes int64
 	fecha time.Time

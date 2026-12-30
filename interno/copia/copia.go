@@ -214,7 +214,7 @@ func Interpretar(b []byte) (Fichero, error) {
 		return f, fmt.Errorf("esta copia es de otra versión del programa (versión %d)", f.V)
 	}
 	h := sha256.Sum256(b)
-	f.Huella = hex.EncodeToString(h[:4])
+	f.Huella = hex.EncodeToString(h[:8]) // con menos se podría fabricar otro fichero con la misma
 	dirs := map[string]bool{}
 	for _, p := range f.Paquetes {
 		if err := p.Comprobar(); err != nil {

@@ -135,7 +135,11 @@ func (p *Puerta) getHola(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Puerta) getRed(w http.ResponseWriter, r *http.Request) {
-	escribirJSON(w, r, http.StatusOK, map[string]any{"red": p.c.Red, "ahora_ms": p.ahora().UnixMilli(), "turno": p.turno(), "version": p.c.Version})
+	modelo := strings.ToLower(p.c.Red.Manifiesto)
+	if p.c.Modelo != nil {
+		modelo = p.c.Modelo()
+	}
+	escribirJSON(w, r, http.StatusOK, map[string]any{"red": p.c.Red, "modelo": modelo, "ahora_ms": p.ahora().UnixMilli(), "turno": p.turno(), "version": p.c.Version})
 }
 
 func (p *Puerta) getFichero(w http.ResponseWriter, r *http.Request) {

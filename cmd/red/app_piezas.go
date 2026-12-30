@@ -47,6 +47,14 @@ func (c carteraApp) CodigoCopia() string {
 // nodoApp traduce el estado del trabajador a lo que entiende la página.
 type nodoApp struct{ *nodo.Nodo }
 
+func (n nodoApp) Correr(ctx context.Context) error {
+	err := n.Nodo.Correr(ctx)
+	if errors.Is(err, nodo.ErrOtroModelo) {
+		return app.ErrOtroModelo
+	}
+	return err
+}
+
 func (n nodoApp) Estado() app.EstadoNodo {
 	e := n.Nodo.Estado()
 	r := app.EstadoNodo{Motivo: e.Motivo, Detalle: e.Detalle, SigueEn: e.SigueEn, Conectado: e.Conectado, Puerta: e.Puerta, Aviso: e.Aviso,
@@ -145,6 +153,49 @@ func miOrden() string {
 	return `"` + filepath.Join(filepath.Dir(exe), "red"+filepath.Ext(exe)) + `"` // en Windows hay otro sin ventana al lado
 }
 
+// seguirEnApp hace que el programa de escritorio use la IA que toca en cada momento. A la red solo se le pregunta mientras se ayuda:
+// quien usa la IA en privado no llama a nadie, y sigue con la que tenga.
+func seguirEnApp(c *app.Config, nuevo func(nodo.Config) (app.Nodo, error)) {
+	red, dir := *c.Red, c.Dir
+	reg := slog.New(slog.NewTextHandler(c.Registro.Writer(), nil))
+	s := nuevoSeguidorDe(red, dir, reg)
+	if v := s.DeAhora(); v.N > 0 && !c.IA.Listo() {
+		c.IA.Cambiar(v.Trabajos[0].Manifiesto) // la de antes ya se borró
+	}
+	sinIA := ""
+	c.Vigente = func(ctx context.Context) (string, *app.Averia, error) {
+		mirarModelos(ctx, s, reg)
+		v := s.DeAhora()
+		var err error
+		if sinIA, err = noPuede(ctx, s, v, red, dir); err != nil {
+			return "", nil, &app.Averia{Motivo: "descarga", Detalle: "No llego a la red para saber qué IA usa ahora. Lo vuelvo a intentar solo.", Causa: err}
+		}
+		if sinIA != "" {
+			motivo := "memoria"
+			if s.NoSe(v.Desde) != "" {
+				motivo = "version"
+			}
+			return "", &app.Averia{Motivo: motivo, Detalle: sinIA}, nil
+		}
+		return v.Trabajos[0].Manifiesto, nil, nil
+	}
+	c.Seguir = func(ctx context.Context) {
+		go s.Correr(ctx)
+		adelantar(ctx, s, red, dir, 0, nil, reg)
+	}
+	c.Huecos = func(ctx context.Context, velocidadMil int64) (int, error) {
+		r := redCon(red, s.DeAhora())
+		camp, err := leerCampana(ctx, dir, &r)
+		if err != nil {
+			return 0, err
+		}
+		return nodo.HuecosRecomendados(velocidadMil, camp, red.Perfil.RondasTurno), nil
+	}
+	c.NuevoNodo = func(_ context.Context, m motor.Motor, huecos int) (app.Nodo, error) {
+		return nuevo(nodo.Config{Red: red, Datos: dir, Motor: m, SinIA: sinIA, Huecos: huecos, Vigencias: s, Registro: reg})
+	}
+}
+
 func leerCampana(ctx context.Context, datos string, red *perfil.Red) (tipos.Campana, error) {
 	var c tipos.Campana
 	b, err := app.FicheroPorResumen(ctx, datos, red.Puertas, red.Campana)
@@ -181,34 +232,25 @@ func conectar(c *app.Config) {
 	if _, s := red.Perfil.Moneda(); s != "" {
 		c.Simbolo = s
 	}
-	c.Huecos = func(ctx context.Context, velocidadMil int64) (int, error) {
-		camp, err := leerCampana(ctx, c.Dir, red)
-		if err != nil {
-			return 0, err
-		}
-		return nodo.HuecosRecomendados(velocidadMil, camp, red.Perfil.RondasTurno), nil
-	}
-	c.NuevoNodo = func(_ context.Context, m motor.Motor, huecos int) (app.Nodo, error) {
+	seguirEnApp(c, func(cf nodo.Config) (app.Nodo, error) {
 		k := cual.Load()
 		if k == nil {
 			return nil, errors.New("la cartera no está abierta")
 		}
-		firma, err := cartera.FirmarCuenta(k.ClaveCuenta(), k.Nodo())
-		if err != nil {
+		var err error
+		cf.Clave, cf.Cuenta = k.ClaveNodo(), sobre.Dir(k.Cuenta())
+		if cf.FirmaCuenta, err = cartera.FirmarCuenta(k.ClaveCuenta(), k.Nodo()); err != nil {
 			return nil, err
 		}
-		x, err := k.ClaveX()
-		if err != nil {
+		if cf.ClaveX, err = k.ClaveX(); err != nil {
 			return nil, err
 		}
-		n, err := nodo.Nuevo(nodo.Config{Red: *red, Datos: c.Dir, Clave: k.ClaveNodo(), Cuenta: sobre.Dir(k.Cuenta()),
-			FirmaCuenta: firma, Huecos: huecos, Motor: m, ClaveX: x,
-			Registro: slog.New(slog.NewTextHandler(c.Registro.Writer(), nil))})
+		n, err := nodo.Nuevo(cf)
 		if err != nil {
 			return nil, err
 		}
 		return nodoApp{n}, nil
-	}
+	})
 	c.Comprobar = func(ctx context.Context, epoca *uint32) (app.ResultadoCuentas, error) {
 		return comprobarCuentas(ctx, *red, epoca)
 	}

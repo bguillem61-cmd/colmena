@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-gastar", "recorrido-contesta", "servidor"]') }}
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-prueba-cerrada", "servidor"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -43,6 +43,11 @@ jobs:
         run: |
           npm ci --ignore-scripts
           forge test
+      - name: ¿Compensa hacer trampas?
+        if: matrix.que == 'trampas'
+        run: |
+          python3 -m pip install --user --break-system-packages coincurve pycryptodome
+          python3 pruebas/trampas.py --epocas 2 --procesos 4
       - name: Todas las pantallas en un navegador de verdad
         if: matrix.que == 'pantallas'
         working-directory: web
@@ -70,7 +75,8 @@ jobs:
           ANVIL: anvil
         run: >
           ./pruebas/humo.sh --conservar --dir "$RUNNER_TEMP/recorrido" --reloj ensayo-cerrado
-          --modelo spec/manifiestos/prueba-qwen3-0.6b.json --nodos 3 --huecos 1 --intentos 1 --fichas 256
+          --modelo spec/manifiestos/prueba-qwen3-0.6b.json --nodos 2 --huecos 1
+          --dia 24 --campana despliegue/campanas/definitiva.json --recorta --intentos 1 --fichas 160
       - name: Perder dos servidores antes del primer pago y recuperar sus llaves
         if: matrix.que == 'recorrido-copia'
         env:
@@ -89,6 +95,11 @@ jobs:
         env:
           ANVIL: anvil
         run: python3 pruebas/decisiones.py --conservar --dir "$RUNNER_TEMP/recorrido"
+      - name: Cambiar de modelo tres veces sin parar la red
+        if: matrix.que == 'recorrido-cambio-modelo'
+        env:
+          ANVIL: anvil
+        run: python3 pruebas/cambio_modelo.py --conservar --dir "$RUNNER_TEMP/recorrido"
       - name: Gastar monedas, con la moneda cerrada y abierta
         if: matrix.que == 'recorrido-gastar'
         env:
@@ -99,6 +110,13 @@ jobs:
         env:
           ANVIL: anvil
         run: python3 pruebas/contesta.py --dir "$RUNNER_TEMP/recorrido"
+      - name: La prueba cerrada entera, simulada, con el rescate por mayoría al final
+        if: matrix.que == 'recorrido-prueba-cerrada'
+        env:
+          ANVIL: anvil
+        run: |
+          (cd contratos && npm ci --ignore-scripts)
+          python3 pruebas/ensayo_real.py --simulacion --averias --rescate --si --dir "$RUNNER_TEMP/recorrido"
       - name: Un servidor de verdad, encendido y actualizado con órdenes firmadas
         if: matrix.que == 'servidor'
         run: |

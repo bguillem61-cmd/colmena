@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"colmena/interno/motor"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/sorteo"
@@ -81,7 +82,12 @@ func (n *Nodo) epocaDe(t uint64) (uint32, bool) {
 }
 
 func (n *Nodo) deseada(huecos int) tipos.Nodo {
-	i := n.c.Motor.Info()
+	var i motor.Info
+	if n.c.Motor != nil {
+		i = n.c.Motor.Info()
+	} else if n.alta != nil { // sin IA solo se da de baja: sigue siendo el mismo ordenador
+		i.Motor, i.Clase = n.alta.Cuerpo.Motor, n.alta.Cuerpo.Clase
+	}
 	return tipos.Nodo{V: 1, Red: n.red, Cuenta: n.c.Cuenta, FirmaCuenta: n.c.FirmaCuenta, ClaveX: n.ClaveX(), Huecos: huecos,
 		Motor: i.Motor, Clase: i.Clase, SO: sistema(), Identificado: n.c.Contesta}
 }

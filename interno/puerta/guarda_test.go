@@ -5,6 +5,7 @@ package puerta
 import (
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -81,5 +82,53 @@ func TestCuentasQueNoHacenFalta(t *testing.T) {
 	tienen.Store(6)
 	if n, err := dar("0", cuentas); err != nil || n != 6 || llegan.Load() != 0 {
 		t.Fatalf("la tienen seis: %d %v, llega a %d", n, err, llegan.Load())
+	}
+}
+
+// Lo que dicen los árbitros de un ordenador puede ocupar varios megas y lo pide cualquiera. Se preparan pocas a la vez: a las demás se
+// les dice que vuelvan, y al terminar una entra otra.
+func TestPocasRespuestasGrandesALaVez(t *testing.T) {
+	var dentro, tope atomic.Int32
+	seguir := make(chan struct{})
+	x := montar(t, falsos.NuevaRed(1, 2, 1, 20), func(c *Config) {
+		for i := range tipos.NumPuestos {
+			c.Puestos[i] = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasPrefix(r.URL.Path, "/v1/arbitrajes/") {
+					if n := dentro.Add(1); n > tope.Load() {
+						tope.Store(n)
+					}
+					<-seguir
+					dentro.Add(-1)
+					w.Write([]byte(`{"piezas":[]}`))
+					return
+				}
+				w.Write([]byte(`{}`))
+			})
+		}
+	})
+	ruta := "/v1/arbitrajes/0/" + falsos.Dir(falsos.Clave())
+	var bien, llenas atomic.Int32
+	var g sync.WaitGroup
+	for range 12 {
+		g.Go(func() {
+			var r enlace.Piezas
+			switch err := x.pedir("GET", ruta, nil, &r); codigo(err) {
+			case "":
+				bien.Add(1)
+			case "llena":
+				if llenas.Add(1) == 10 { // las otras dos están dentro, esperando a los puestos
+					close(seguir)
+				}
+			default:
+				t.Error(err)
+			}
+		})
+	}
+	g.Wait()
+	if bien.Load() != 2 || llenas.Load() != 10 || tope.Load() > 2 {
+		t.Fatalf("bien %d, llenas %d, a la vez %d", bien.Load(), llenas.Load(), tope.Load())
+	}
+	if err := x.pedir("GET", ruta, nil, &enlace.Piezas{}); err != nil {
+		t.Fatal("al terminar tiene que volver a haber sitio:", err)
 	}
 }

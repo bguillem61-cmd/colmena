@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +24,7 @@ import (
 	"time"
 
 	"colmena/interno/azar"
+	"colmena/interno/cadena"
 	"colmena/interno/cifrado"
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
@@ -31,6 +33,7 @@ import (
 	"colmena/interno/puerta/falsos"
 	"colmena/interno/sobre"
 	"colmena/interno/sorteo"
+	"colmena/interno/vigencias"
 )
 
 // lento es el modelo de mentira a la velocidad de un ordenador normal.
@@ -63,7 +66,12 @@ type campo struct {
 
 func montar(t *testing.T, puertas int, pausa time.Duration) *campo {
 	t.Helper()
-	c := &campo{t: t, red: falsos.NuevaRed(1, 200, 2, 20), datos: t.TempDir(), pausa: pausa}
+	return montarCon(t, puertas, pausa, 200)
+}
+
+func montarCon(t *testing.T, puertas int, pausa time.Duration, rondasTurno uint64) *campo {
+	t.Helper()
+	c := &campo{t: t, red: falsos.NuevaRed(1, rondasTurno, 2, 20), datos: t.TempDir(), pausa: pausa}
 	dir := t.TempDir()
 	for i, b := range c.red.Ficheros {
 		os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%d.json", i)), b, 0o600)
@@ -631,5 +639,90 @@ func TestCola(t *testing.T) {
 	g.Wait()
 	if esperaron < 1 {
 		t.Error("nadie ha visto la cola")
+	}
+}
+
+// unaVigencia es un contrato Registro con una sola vigencia aprobada, y los ficheros que hacen falta.
+type unaVigencia struct {
+	a cadena.Aprobacion
+	f map[string][]byte
+}
+
+func (u *unaVigencia) Ahora(context.Context) (int64, error) { return time.Now().Unix(), nil }
+func (u *unaVigencia) Aprobado(_ context.Context, que [32]byte) (cadena.Aprobacion, error) {
+	if que == vigencias.Clave(1) {
+		return u.a, nil
+	}
+	return cadena.Aprobacion{}, nil
+}
+func (u *unaVigencia) traer(_ context.Context, sha, _ string) ([]byte, error) { return u.f[sha], nil }
+
+// La red cambia de modelo mientras se escribe una respuesta. Esa llega entera, con el modelo con el que empezó, y la siguiente la da el nuevo.
+func TestCambiaElModeloAMediaRespuesta(t *testing.T) {
+	c := montarCon(t, 2, 30*time.Millisecond, 2)
+	c.pararN()
+	u := &unaVigencia{f: map[string][]byte{}}
+	poner := func(v any) string {
+		b, es := v.([]byte)
+		if !es {
+			b, _ = json.Marshal(v)
+		}
+		u.f[sobre.ID(b)] = b
+		for _, p := range c.ps {
+			p.Ofrecer(b)
+		}
+		return sobre.ID(b)
+	}
+	const otro = "00f1000000000000000000000000000000000000000000000000000000000000"
+	man, camp := c.red.Manifiesto, c.red.Campana
+	man.Modelo.Sha256 = otro
+	poner(c.red.Ficheros[2])
+	camp.Manifiesto = poner(man)
+	red := c.red.Red
+	red.Contratos.Registro = red.Contratos.Fondo
+	desde := sorteo.TurnoDe(azar.Ronda(time.Now().Unix()), 2) + 4
+	v := vigencias.Vigencia{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), N: 1, Desde: desde,
+		Trabajos: []vigencias.Trabajo{{Tipo: vigencias.Intentos, Campana: poner(camp), Manifiesto: camp.Manifiesto, FactorMil: 1000}}}
+	h, _ := hex.DecodeString(poner(v.Fichero()))
+	u.a = cadena.Aprobacion{SHA256: [32]byte(h), Cuando: time.Now().Unix()}
+	seg := vigencias.NuevoSeguidor(red, u, u.traer, "", nil)
+	if err := seg.Refrescar(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, fin := context.WithCancel(t.Context())
+	hecho := make(chan error, 1)
+	go func() {
+		for sha := strings.Repeat("0", 64); ; sha = otro {
+			m, _ := motor.FalsoDe(sha)
+			n, err := nodo.Nuevo(nodo.Config{Red: red, Datos: c.datos, Clave: c.red.Contestador, SoloContesta: true, ClaveX: c.red.X, Motor: lento{m, c.pausa}, Azar: c.red.Azar, Vigencias: seg})
+			if err == nil {
+				err = n.Correr(ctx)
+			}
+			if !errors.Is(err, nodo.ErrOtroModelo) || sha == otro {
+				hecho <- err
+				return
+			}
+		}
+	}()
+	c.listo()
+	cambia := time.Unix(sorteo.InicioTurno(desde, 2), 0)
+	if time.Until(cambia) < 2*time.Second {
+		t.Fatal("la máquina va demasiado lenta para esta prueba")
+	}
+	time.Sleep(time.Until(cambia.Add(-time.Second)))
+	x := c.cliente()
+	s, r, err := c.preguntar(x, Opciones{MaxFichas: 100})
+	if err != nil || r.Fichas < 50 || len(strings.Fields(s)) != r.Fichas || r.Modelo != c.red.Red.Manifiesto || time.Now().Before(cambia) {
+		t.Fatalf("la que estaba a medias: %d de %d, %+v %v", len(strings.Fields(s)), r.Fichas, r, err)
+	}
+	for r.Modelo == c.red.Red.Manifiesto && err == nil && time.Since(cambia) < 30*time.Second {
+		s, r, err = c.preguntar(x, Opciones{MaxFichas: 20})
+	}
+	if err != nil || r.Modelo != camp.Manifiesto || len(strings.Fields(s)) != r.Fichas {
+		t.Fatalf("la siguiente: %q %+v %v", s, r, err)
+	}
+	fin()
+	if err := <-hecho; err != nil {
+		t.Fatal(err)
 	}
 }

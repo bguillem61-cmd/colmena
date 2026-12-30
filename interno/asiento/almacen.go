@@ -188,6 +188,16 @@ func leerJSON(tx *bolt.Tx, cajon, clave []byte, v any) (bool, error) {
 	return true, nil
 }
 
+// leerFicha lee un registro. A los recibos que guardó un programa de antes de las vigencias les falta con qué se hicieron: entonces solo
+// se admitía lo de red.json.
+func (m *almacen) leerFicha(tx *bolt.Tx, clave []byte, g *registro) (bool, error) {
+	hay, err := leerJSON(tx, bFichas, clave, g)
+	if g.O != nil && g.O.Recibo != nil && g.O.Recibo.Malo == "" && g.O.Recibo.Campana == "" {
+		g.O.Recibo.Campana, g.O.Recibo.Manifiesto = m.r.Red.Campana, m.r.Red.Manifiesto
+	}
+	return hay, err
+}
+
 func ponerJSON(tx *bolt.Tx, cajon, clave []byte, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -272,7 +282,7 @@ func (m *almacen) registro(id string) (*registro, error) {
 	var g registro
 	var hay bool
 	err := m.db.View(func(tx *bolt.Tx) (err error) {
-		hay, err = leerJSON(tx, bFichas, idBytes(id), &g)
+		hay, err = m.leerFicha(tx, idBytes(id), &g)
 		return err
 	})
 	if err != nil {
@@ -389,7 +399,7 @@ func (m *almacen) asentar(tx *bolt.Tx, g *registro, ahora int64) (bool, error) {
 	}
 	if primera && g.O.Tipo == tipos.TArbitraje {
 		var rec registro
-		if hay, err := leerJSON(tx, bFichas, idBytes(g.O.Dictamen.Recibo), &rec); err != nil {
+		if hay, err := m.leerFicha(tx, idBytes(g.O.Dictamen.Recibo), &rec); err != nil {
 			return false, err
 		} else if hay {
 			if err := tx.Bucket(bDeNodo).Put(junta(n32(e), rec.O.Quien[:], idBytes(g.O.ID)), n64(uint64(ahora))); err != nil {
@@ -426,7 +436,7 @@ func (m *almacen) guardarMio(o *libro.Objeto, s tipos.Sobre, nuevo acuseG, epoca
 			return errRepetido
 		}
 		g := registro{O: o, Epoca: epoca}
-		hay, err := leerJSON(tx, bFichas, id, &g)
+		hay, err := m.leerFicha(tx, id, &g)
 		if err != nil {
 			return err
 		}
@@ -486,7 +496,7 @@ func (m *almacen) juntar(id string, o *libro.Objeto, s tipos.Sobre, nuevos []acu
 	var primera bool
 	err := m.db.Batch(func(tx *bolt.Tx) error {
 		g, primera = registro{}, false
-		hay, err := leerJSON(tx, bFichas, k, &g)
+		hay, err := m.leerFicha(tx, k, &g)
 		if err != nil {
 			return err
 		}
@@ -575,7 +585,7 @@ func (m *almacen) registros(ids []string) (map[string]*registro, error) {
 		err := m.db.View(func(tx *bolt.Tx) error {
 			for _, id := range ids[:n] {
 				var g registro
-				hay, err := leerJSON(tx, bFichas, idBytes(id), &g)
+				hay, err := m.leerFicha(tx, idBytes(id), &g)
 				if err != nil {
 					return err
 				}
@@ -613,7 +623,7 @@ func (m *almacen) leerAltas() (*libro.Altas, error) {
 	err := m.db.View(func(tx *bolt.Tx) error {
 		return tx.Bucket(bAltas).ForEach(func(k, _ []byte) error {
 			var g registro
-			hay, err := leerJSON(tx, bFichas, k, &g)
+			hay, err := m.leerFicha(tx, k, &g)
 			if err != nil {
 				return err
 			}

@@ -5,14 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"colmena/interno/motor"
-	"colmena/interno/tipos"
+	"colmena/interno/perfil"
 )
 
 func TestSoloSirveLoAcordado(t *testing.T) {
@@ -49,52 +52,97 @@ func TestDiarioNoCrece(t *testing.T) {
 // motorDePrueba tarda lo que se le diga y respeta la cancelación.
 type motorDePrueba struct {
 	motor.Motor
-	orden chan string
+	cual     string
+	orden    chan string
+	abiertas *atomic.Int32
 }
 
-func (m motorDePrueba) Info() motor.Info { return motor.Info{Motor: "prueba", MaxCtx: 7} }
-func (m motorDePrueba) Cerrar() error    { return nil }
+func (m motorDePrueba) Info() motor.Info {
+	return motor.Info{Motor: "prueba", Modelo: m.cual, MaxCtx: 7}
+}
+func (m motorDePrueba) Cerrar() error { m.abiertas.Add(-1); return nil }
+func (m motorDePrueba) Fichas(context.Context, string) ([]int32, error) {
+	return []int32{1}, nil
+}
 func (m motorDePrueba) Generar(ctx context.Context, p motor.Peticion, cada func(int32, string)) (motor.Respuesta, error) {
 	select {
 	case <-time.After(time.Duration(p.MaxFichas) * time.Millisecond):
-		m.orden <- fmt.Sprint(p.MaxFichas)
+		m.orden <- fmt.Sprint(m.cual, p.MaxFichas)
 		return motor.Respuesta{Fin: "eog"}, nil
 	case <-ctx.Done():
 		return motor.Respuesta{}, ctx.Err()
 	}
 }
 
-// El motor de un servidor puede tardar en llegar; quien lo pide espera. Las personas pasan delante.
-func TestMotorCompartido(t *testing.T) {
-	f := nuevoMotorFuturo(tipos.Manifiesto{Motor: "b1"})
-	if f.tareas().Info().Motor != "b1" {
-		t.Fatal("antes de arrancar se conoce el motor acordado")
-	}
-	c, fin := context.WithTimeout(context.Background(), 30*time.Millisecond)
-	if _, err := f.tareas().Generar(c, motor.Peticion{}, nil); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatal(err)
-	}
-	fin()
-	m := motorDePrueba{orden: make(chan string, 9)}
-	hecho := make(chan error, 2)
-	go func() {
-		_, err := f.tareas().Generar(context.Background(), motor.Peticion{MaxFichas: 300}, nil)
-		hecho <- err
-	}()
-	time.Sleep(20 * time.Millisecond)
-	f.poner(m)
-	time.Sleep(60 * time.Millisecond)
-	go func() {
-		_, err := f.personas().Generar(context.Background(), motor.Peticion{MaxFichas: 50}, nil)
-		hecho <- err
-	}()
-	for range 2 {
-		if err := <-hecho; err != nil {
-			t.Fatal(err)
+// En un servidor hay una sola IA en memoria aunque el árbitro necesite la de antes y las personas la de ahora. Las personas pasan
+// delante, y no se cambia otra vez de IA hasta que llevan un rato calladas.
+func TestUnaSolaIAEnMemoria(t *testing.T) {
+	red := perfil.Red{Perfil: perfil.Perfiles["local"]}
+	x := nuevaIADeTodos(red, "", "", nil, slog.New(slog.DiscardHandler))
+	orden := make(chan string, 9)
+	var abiertas, veces atomic.Int32
+	vieja, nueva := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	for sha, cual := range map[string]string{vieja: "vieja", nueva: "nueva"} {
+		x.listas[sha] = func(context.Context) (motor.Motor, error) {
+			if abiertas.Add(1) != 1 {
+				t.Error("hay dos IA a la vez en la memoria")
+			}
+			veces.Add(1)
+			return motorDePrueba{cual: cual, orden: orden, abiertas: &abiertas}, nil
 		}
 	}
-	if a, b := <-m.orden, <-m.orden; a != "50" || b != "300" {
-		t.Fatal("orden:", a, b)
+	hecho := make(chan error, 2)
+	usa := func(m motor.Motor, ms int) {
+		_, err := m.Generar(context.Background(), motor.Peticion{MaxFichas: ms}, nil)
+		hecho <- err
 	}
-	f.Cerrar()
+	go usa(x.tareas(vieja), 300)
+	time.Sleep(60 * time.Millisecond)
+	for i := range 2 { // la segunda pregunta llega enseguida: no hay que abrir nada
+		usa(x.personas(nueva), 50)
+		if err := <-hecho; err != nil || <-orden != "nueva50" || veces.Load() != 2 {
+			t.Fatal(i, err, veces.Load())
+		}
+		time.Sleep(60 * time.Millisecond)
+	}
+	if i := x.personas(nueva).Info(); i.Modelo != "nueva" || i.MaxCtx != 7 {
+		t.Fatalf("%+v", i)
+	}
+	if err := <-hecho; err != nil || <-orden != "vieja300" || veces.Load() != 3 {
+		t.Fatal(err, veces.Load())
+	}
+	// Días antes de un cambio se ensaya la nueva y se vuelve a la de ahora.
+	usa(x.personas(nueva), 1)
+	<-hecho
+	<-orden
+	x.mu.Lock()
+	x.hablo = time.Time{}
+	x.mu.Unlock()
+	antes := veces.Load()
+	if err := x.ensayar(context.Background(), vieja); err != nil || x.cual != nueva || veces.Load() != antes+2 {
+		t.Fatal(err, x.cual, veces.Load()-antes)
+	}
+
+	// Si una no arranca, a la persona se le dice enseguida; el árbitro espera, porque un fallo le haría dar el trabajo por imposible.
+	rota := strings.Repeat("c", 64)
+	abre := func(context.Context) (motor.Motor, error) { return nil, errors.New("sin memoria") }
+	x.listas[rota] = abre
+	if _, err := x.personas(rota).Generar(context.Background(), motor.Peticion{}, nil); !errors.Is(err, errNoAbre) {
+		t.Fatal(err)
+	}
+	x.mu.Lock()
+	x.listas[rota], x.hablo = abre, time.Time{}
+	x.mu.Unlock()
+	c, fin := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer fin()
+	if _, err := x.tareas(rota).Generar(c, motor.Peticion{}, nil); !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, errNoAbre) {
+		t.Fatal(err)
+	}
+	x.Cerrar()
+	if abiertas.Load() != 0 {
+		t.Fatal("se ha quedado una abierta")
+	}
+	if _, err := x.tareas(vieja).Generar(context.Background(), motor.Peticion{}, nil); err == nil {
+		t.Fatal("cerrada, no se vuelve a abrir")
+	}
 }

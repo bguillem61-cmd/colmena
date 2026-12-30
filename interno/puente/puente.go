@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -50,6 +51,7 @@ type Modelo struct {
 	Origen     string
 	Manifiesto string // sha256
 	Motor      string
+	Antes      []string // nombres cortos de los modelos que usó antes la red: quien los tenga puestos en su programa no se queda sin servicio
 }
 
 // Contestador es quien responde de verdad: la IA de este ordenador o la red.
@@ -299,7 +301,7 @@ func (p *Puente) conversar(w http.ResponseWriter, r *http.Request) {
 		mandarError(w, traducir(err))
 		return
 	}
-	if q.modelo != m.ID {
+	if q.modelo != m.ID && !slices.Contains(m.Antes, q.modelo) {
 		mandarError(w, sinModelo(q.modelo, m.ID))
 		return
 	}

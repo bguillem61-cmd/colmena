@@ -12,6 +12,7 @@ let base = "";
 let srv: Server;
 let dentro: unknown = null; // lo que la página publicada lleva escrito
 let dice: unknown = null; // lo que contesta /v1/red; null = no es una puerta
+let modelo: unknown; // el que dice /v1/red que se usa hoy
 let responsable: unknown = "";
 const pedidas: string[] = [];
 
@@ -30,7 +31,7 @@ before(async () => {
   srv = createServer((q, r) => {
     pedidas.push(q.url!);
     const da = (v: unknown) => void r.writeHead(v ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(v ?? { error: "no_esta" }));
-    if (q.url === "/v1/red") return da(dice && { red: dice, ahora_ms: Date.now() });
+    if (q.url === "/v1/red") return da(dice && { red: dice, modelo, ahora_ms: Date.now() });
     if (/^\/(otra\/)?v1\/estado$/.test(q.url!)) return da(dice && { puerta: { dir: "0xproyecto", responsable } });
     return da(q.url === "/config.json" ? { puertas: [] } : null);
   });
@@ -62,6 +63,19 @@ test("una puerta que dice lo mismo, o que ya conoce otro equipo más, vale; y se
   d = await mirar();
   assert.equal(d!.contradice, false);
   assert.deepEqual(d!.red.contestadores.map((c) => c.clave_x), [buena]);
+});
+
+test("la red puede haber cambiado de modelo después de publicar la página: vale el que dice la puerta", async () => {
+  const [viejo, nuevo] = ["ab".repeat(32), "cd".repeat(32)];
+  dentro = dice = red((r) => (r.manifiesto = viejo));
+  for (const [dicho, sale] of [[undefined, viejo], [nuevo, nuevo], ["<b>otro</b>", viejo]]) {
+    modelo = dicho;
+    assert.equal((await mirar())!.modelo, sale);
+  }
+  dentro = null; // y sin la red dentro de la página
+  modelo = nuevo;
+  assert.equal((await mirar())!.modelo, nuevo);
+  modelo = undefined;
 });
 
 test("servidor que no es del proyecto: se dice quién lo lleva, o que no lo dice", async () => {

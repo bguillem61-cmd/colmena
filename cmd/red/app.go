@@ -73,7 +73,10 @@ func iaLocal(datos, fichero string, red *perfil.Red, aviso func(string)) (*app.I
 		}
 		i.Dentro = [][]byte{b}
 	} else if red != nil {
-		i.Sha, i.Puertas = red.Manifiesto, red.Puertas
+		i.Sha = red.Manifiesto
+	}
+	if red != nil {
+		i.Puertas = red.Puertas
 	}
 	return i, nil
 }
@@ -102,7 +105,13 @@ type iaFalsa struct{ *app.IALocal }
 
 func (iaFalsa) Listo() bool                                             { return true }
 func (iaFalsa) Bajar(context.Context, func(string, int64, int64)) error { return nil }
-func (iaFalsa) Abrir(context.Context) (motor.Motor, error)              { return motor.NuevoFalso(0) }
+func (i iaFalsa) Abrir(ctx context.Context) (motor.Motor, error) {
+	m, _, err := i.Manifiesto(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return motor.FalsoDe(m.Modelo.Sha256)
+}
 
 func correrApp(ctx context.Context, args []string) error {
 	op := opciones("app")

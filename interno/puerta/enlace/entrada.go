@@ -96,6 +96,28 @@ func NuevaEntrada(c ConfigEntrada) *Entrada {
 	return &Entrada{c: c, de: map[netip.Prefix]*deOrigen{}, ritmos: map[netip.Prefix]*rate.Limiter{}}
 }
 
+// Grandes son las respuestas de varios megas que se preparan a la vez para cualquiera que las pida: en un servidor de 1 GB no
+// caben muchas. Quien no lea la suya en plazoGrande la pierde: si no, con unas pocas conexiones paradas no la vería nadie más.
+type Grandes chan struct{}
+
+const plazoGrande = 30 * time.Second
+
+func NuevasGrandes() Grandes { return make(Grandes, 2) }
+
+// Pasa atiende la petición si hay sitio; si no, llena dice que se vuelva en un momento.
+func (g Grandes) Pasa(h, llena http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case g <- struct{}{}:
+			defer func() { <-g }()
+			http.NewResponseController(w).SetWriteDeadline(time.Now().Add(plazoGrande))
+			h(w, r)
+		default:
+			llena(w, r)
+		}
+	}
+}
+
 // Envio dice quién manda un cuerpo y qué se le admite.
 type Envio struct {
 	Max    int64 // bytes, ya abierto

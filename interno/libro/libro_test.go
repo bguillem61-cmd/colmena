@@ -104,7 +104,7 @@ func (e *escena) repasan(o *libro.Objeto, nodos []*redfalsa.Nodo) []*redfalsa.No
 }
 
 // posibles son los puntos que puede cobrar un recibo.
-func posibles(o *libro.Objeto) int64 { _, n := o.Recibo.Puntos(); return n }
+func (e *escena) posibles(o *libro.Objeto) int64 { _, n := e.r.Reglas.Puntos(o); return n }
 
 func (e *escena) cerrar() *libro.Cuentas {
 	e.t.Helper()
@@ -202,7 +202,7 @@ func TestEpocaNormal(t *testing.T) {
 	for turno := desde; turno < hasta; turno++ {
 		for i, n := range nodos {
 			o := e.pon(n.Recibo(turno, 1+i%4))
-			total += posibles(o)
+			total += e.posibles(o)
 			x, quien := e.r.Sorteado(o), e.repasan(o, nodos)
 			if len(quien) != 3 {
 				t.Fatalf("repasan %d", len(quien))
@@ -278,7 +278,7 @@ func TestRecibosQueNoValen(t *testing.T) {
 		{"cambiadas de orden", "seguidas", func(c *tipos.Recibo) { c.Tareas[0], c.Tareas[1] = c.Tareas[1], c.Tareas[0] }},
 		{"un salto", "seguidas", func(c *tipos.Recibo) {
 			az, _ := e.r.Azar(e.r.Reglas.RondaTareas(desde))
-			_, id := e.r.Reglas.Ejercicio(desde, az, n[0].Dir(), 2)
+			_, id := e.r.Ejercicio(desde, az, n[0].Dir(), 2)
 			c.Tareas[1].J, c.Tareas[1].E = 2, id
 		}},
 		{"más tareas de las anunciadas", "más tareas", func(c *tipos.Recibo) { *c = n[0].Trabajo(desde, 5, nil) }},
@@ -316,7 +316,7 @@ func TestRecibosQueNoValen(t *testing.T) {
 			x.Tareas[0].R[0] = tipos.Intento{F: vacia, X: "eog", W: 125}
 			f := &escena{t: t, r: e.r, fin: append([]libro.Cerrado(nil), e.fin...)}
 			o := f.bueno(redfalsa.Cerrar(n[0].K, tipos.TRecibo, x))
-			if l := filaDe(t, f.cerrar(), o.ID); l.Puntos == 0 || l.Puntos != posibles(o) {
+			if l := filaDe(t, f.cerrar(), o.ID); l.Puntos == 0 || l.Puntos != f.posibles(o) {
 				t.Fatalf("%+v", l)
 			}
 		}
@@ -360,7 +360,7 @@ func TestSoloCuentaUnReciboPorTurno(t *testing.T) {
 	if a.ID > b.ID {
 		a, b = b, a
 	}
-	if filaDe(t, k, a.ID).Puntos != posibles(a) || filaDe(t, k, b.ID).Puntos != 0 {
+	if filaDe(t, k, a.ID).Puntos != e.posibles(a) || filaDe(t, k, b.ID).Puntos != 0 {
 		t.Fatal("debe contar solo el de menor id")
 	}
 }
@@ -378,7 +378,7 @@ func TestCienIdentidades(t *testing.T) {
 		x := e.r.Nodo(fmt.Sprintf("identidad%d", i))
 		x.Cuenta = muchas
 		e.pon(x.Alta(desde, 1))
-		if o := e.pon(x.Recibo(desde, 1)); posibles(o) > 0 {
+		if o := e.pon(x.Recibo(desde, 1)); e.posibles(o) > 0 {
 			e.pon(e.r.Arbitrar(o, libro.Bien))
 		}
 	}
@@ -417,7 +417,7 @@ func TestEmpresaCero(t *testing.T) {
 	if l := filaDe(t, k, o.ID); l.Puntos != 0 || !strings.Contains(l.PorQueCero, "empresa") || k.Nodos != 6 || puntosDe(k, redfalsa.Dir(e.r.Empresa)) != 0 || len(pagados(k)) != 0 {
 		t.Fatalf("%+v", l)
 	}
-	if l := filaDe(t, k, otro.ID); posibles(otro) == 0 || !strings.Contains(l.PorQueCero, nadie) {
+	if l := filaDe(t, k, otro.ID); e.posibles(otro) == 0 || !strings.Contains(l.PorQueCero, nadie) {
 		t.Fatalf("%+v", l)
 	}
 }
@@ -479,7 +479,7 @@ func TestInformeMinimo(t *testing.T) {
 	// Una red que no dice cuál es su Fondo no podría cerrar esas semanas: no se admite.
 	red := r.Red
 	red.Contratos.Fondo = ""
-	if _, err := libro.NuevasReglas(red, r.Campana, r.Manifiesto, nil); err == nil || !strings.Contains(err.Error(), "Fondo") {
+	if _, _, err := libro.Cargar(red, r.FCampana, r.FManifiesto, r.FBanco); err == nil || !strings.Contains(err.Error(), "Fondo") {
 		t.Fatal(err)
 	}
 }
@@ -532,7 +532,7 @@ func (c *caso) mira() (motivo string, repasos int) {
 	c.t.Helper()
 	k := c.cerrar()
 	f := filaDe(c.t, k, c.o.ID)
-	if f.Puntos != 0 && f.Puntos != posibles(c.o) {
+	if f.Puntos != 0 && f.Puntos != c.posibles(c.o) {
 		c.t.Fatalf("un recibo cobra todo o nada: %+v", f)
 	}
 	return f.PorQueCero, len(pagados(k))
@@ -718,7 +718,7 @@ func TestDeclararDeMas(t *testing.T) {
 		v      string
 	}{{w, libro.Bien}, {(w-300)*20/21 + 1, libro.Bien}, {(w-301)*20/21 - 1, libro.Duda}, {(w-500)*4/5 + 1, libro.Duda}, {(w-501)*4/5 - 1, libro.Mal}, {0, libro.Mal}} {
 		v := redfalsa.Medida(n, x.medido, libro.Bien)
-		if s := c.r.Reglas.Veredicto(&libro.Dictamen{N: n, SumaM: v.SumaM, SumaW: v.SumaW, SumaE: v.SumaE, MaxD: v.MaxD}, w); s != x.v {
+		if s := c.r.Reglas.Vigencias()[0].Trabajos[0].Veredicto(&libro.Dictamen{N: n, SumaM: v.SumaM, SumaW: v.SumaW, SumaE: v.SumaE, MaxD: v.MaxD}, w); s != x.v {
 			t.Errorf("declara %d y se miden %d: %s, debía ser %s", w, x.medido, s, x.v)
 		}
 	}
@@ -963,7 +963,7 @@ func TestNueveVeces(t *testing.T) {
 		var p int64
 		for _, x := range c.fin {
 			if x.O.ID == f.ID {
-				p = posibles(x.O)
+				p = c.posibles(x.O)
 			}
 		}
 		if cabe := suma+p <= 180; cabe != (f.Puntos > 0) {
@@ -1082,7 +1082,7 @@ func TestSinHistoriaNoSeRepasa(t *testing.T) {
 		falsos = append(falsos, x)
 	}
 	for _, x := range falsos {
-		if o := c.pon(x.Recibo(c.o.Turno, 1)); posibles(o) > 0 {
+		if o := c.pon(x.Recibo(c.o.Turno, 1)); c.posibles(o) > 0 {
 			s := c.r.Sorteado(o)
 			for _, y := range falsos {
 				if y != x {
@@ -1279,7 +1279,7 @@ func azaroso(t testing.TB, r *redfalsa.Red, semilla int64) *escena {
 					continue
 				}
 				o := e.pon(n.Recibo(turno, 1+g.Intn(4)))
-				if posibles(o) == 0 {
+				if e.posibles(o) == 0 {
 					continue
 				}
 				x := r.Sorteado(o)
@@ -1425,9 +1425,9 @@ func TestCienMilRecibos(t *testing.T) {
 		azr, _ := r.Azar(r.Reglas.RondaRepaso(turno))
 		for i := range porTurno {
 			d := dir(int(turno)*porTurno + i)
-			o := &libro.Objeto{ID: sobre.ID([]byte(fmt.Sprint(turno, i))), Tipo: tipos.TRecibo, Quien: d, Turno: turno, Recibo: &libro.Recibo{}}
+			o := &libro.Objeto{ID: sobre.ID([]byte(fmt.Sprint(turno, i))), Tipo: tipos.TRecibo, Quien: d, Turno: turno, Recibo: &libro.Recibo{Campana: r.Red.Campana, Manifiesto: r.Red.Manifiesto}}
 			for j := range 6 {
-				_, id := r.Reglas.Ejercicio(turno, az, d, j)
+				_, id := r.Ejercicio(turno, az, d, j)
 				o.Recibo.Tareas = append(o.Recibo.Tareas, libro.Tarea{E: id, N: []int32{200, 300}, W: []int64{25000, 37500}})
 			}
 			e.objeto(o)

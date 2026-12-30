@@ -42,6 +42,8 @@ type Contenido struct {
 	Manifiesto tipos.Manifiesto
 }
 
+var errCampana = errors.New("la campaña no se entiende")
+
 // Ficheros nombra todo lo que hace falta para hacer los trabajos de una vigencia: sus campañas, sus manifiestos y sus bancos de
 // ejercicios. Los de los bancos solo se saben leyendo las campañas.
 func (v Vigencia) Ficheros(ctx context.Context, traer Traer) (map[string][]byte, error) {
@@ -63,7 +65,7 @@ func (v Vigencia) Ficheros(ctx context.Context, traer Traer) (map[string][]byte,
 		}
 		var c tipos.Campana
 		if err := json.Unmarshal(r[t.Campana], &c); err != nil || !enlace.EsID(strings.ToLower(c.Banco)) {
-			return nil, errors.New("la campaña no se entiende")
+			return nil, errCampana
 		}
 		if err := bajar(strings.ToLower(c.Banco)); err != nil {
 			return nil, err
@@ -93,11 +95,11 @@ func (l Lista) Revisar(ctx context.Context, v Vigencia, caduca int64, traer Trae
 	primero, ultimo := l.PrimerTurno(caduca), l.TurnoDesde(caduca+maxEspera*l.red.Perfil.Dia)
 	fecha := func(t uint64) string { return time.Unix(l.Inicio(t), 0).UTC().Format("02-01-2006 15:04") + " UTC" }
 	switch {
-	case !EnUso && l.red.Perfil.Nombre != "local":
-		return nil, errors.New("las cuentas de esta versión del programa todavía no saben cambiar de modelo: aún no se puede aprobar ninguna vigencia")
+	case !EnUso && l.red.Perfil.Nombre == "definitivo":
+		return nil, errors.New("en la moneda definitiva los puestos todavía no aprueban cambios de modelo: antes hay que haber hecho uno con dos modelos de verdad en la prueba cerrada")
 	case v.Red != u.Red:
 		return nil, errors.New("esa vigencia es de otra red")
-	case v.N <= l.aprobadas:
+	case v.N <= len(l.aprobadas):
 		return nil, fmt.Errorf("la vigencia %d ya está aprobada: la siguiente es la %d", v.N, l.Siguiente())
 	case v.N > l.Siguiente():
 		return nil, fmt.Errorf("antes de la vigencia %d hay que aprobar la %d", v.N, l.Siguiente())
@@ -112,6 +114,9 @@ func (l Lista) Revisar(ctx context.Context, v Vigencia, caduca int64, traer Trae
 		if t.Tipo != Intentos {
 			return nil, fmt.Errorf("este programa no conoce el trabajo «%s»: quizá haya que actualizarlo", t.Tipo)
 		}
+		if t.Manifiesto != v.Trabajos[0].Manifiesto { // el sorteo de los repasos no mira qué modelo tiene cada uno
+			return nil, errors.New("los trabajos que se hacen a la vez tienen que usar el mismo modelo")
+		}
 	}
 	f, err := v.Ficheros(ctx, traer)
 	if err != nil {
@@ -119,23 +124,31 @@ func (l Lista) Revisar(ctx context.Context, v Vigencia, caduca int64, traer Trae
 	}
 	var r []Contenido
 	for _, t := range v.Trabajos {
-		red := l.red
-		red.Campana, red.Manifiesto = t.Campana, t.Manifiesto
 		var c tipos.Campana
 		if err := json.Unmarshal(f[t.Campana], &c); err != nil {
 			return nil, err
 		}
-		reglas, _, err := libro.Cargar(red, f[t.Campana], f[t.Manifiesto], f[strings.ToLower(c.Banco)])
+		w, err := libro.CargarTrabajo(t.Campana, t.Manifiesto, t.FactorMil, f[t.Campana], f[t.Manifiesto], f[strings.ToLower(c.Banco)])
 		if err != nil {
 			return nil, err
 		}
 		if c.Tipo != Intentos {
 			return nil, fmt.Errorf("la campaña es de otro tipo de trabajo: «%s»", c.Tipo)
 		}
-		if err := revisarModelo(red.Perfil, reglas.Manifiesto); err != nil {
+		if err := revisarModelo(l.red.Perfil, w.Manifiesto); err != nil {
 			return nil, err
 		}
-		r = append(r, Contenido{c, reglas.Manifiesto})
+		r = append(r, Contenido{c, w.Manifiesto})
+	}
+	// Durante el cambio hacen falta los dos: con el mismo nombre, uno taparía al otro.
+	var antes tipos.Manifiesto
+	if b, err := Pedir(ctx, traer, u.Trabajos[0].Manifiesto, ""); err != nil {
+		return nil, fmt.Errorf("no consigo el manifiesto del modelo de ahora: %w", err)
+	} else if err := json.Unmarshal(b, &antes); err != nil {
+		return nil, err
+	}
+	if m := r[0].Manifiesto.Modelo; m.Archivo == antes.Modelo.Archivo && !strings.EqualFold(m.Sha256, antes.Modelo.Sha256) {
+		return nil, fmt.Errorf("el fichero del modelo se llama igual que el de ahora, «%s»: hay que ponerle otro nombre", m.Archivo)
 	}
 	return r, nil
 }

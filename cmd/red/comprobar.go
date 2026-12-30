@@ -21,6 +21,7 @@ import (
 	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -201,6 +202,13 @@ func nuevoComprobador(ctx context.Context, red perfil.Red, carpeta string, otras
 	if err != nil {
 		return nil, nil, err
 	}
+	vig := vigencias.NuevoSeguidor(red, k, func(ctx context.Context, sha, donde string) ([]byte, error) {
+		if donde != "" {
+			return vigencias.DePuertas(h, nil)(ctx, sha, donde)
+		}
+		return traer("un fichero de los que han aprobado los puestos", sha)
+	}, "", nil)
+	vig.Seguir(reglas)
 	di("Campaña, modelo y banco de ejercicios: sus resúmenes son los de la red")
 	az, err := enlace.AbrirAzar(red)
 	if err != nil {
@@ -222,7 +230,7 @@ func nuevoComprobador(ctx context.Context, red perfil.Red, carpeta string, otras
 			return nil, nil, errors.New("no sé en qué dirección está ningún puesto: indica con --puerta una puerta de la red que funcione")
 		}
 	}
-	return &asiento.Comprobador{Reglas: reglas, Cadena: k, Azar: az, Puestos: puestos, HTTP: h, Aviso: di}, k, nil
+	return &asiento.Comprobador{Reglas: reglas, Vigencias: vig, Cadena: k, Azar: az, Puestos: puestos, HTTP: h, Aviso: di}, k, nil
 }
 
 // ficheroLocal busca en una carpeta el fichero con ese resumen, se llame como se llame.

@@ -155,7 +155,7 @@ func (c *campo) recibos() map[string]map[uint64]tipos.Recibo {
 			c.t.Fatal(err)
 		}
 		for i, x := range r.Tareas {
-			if _, e := c.red.Reglas.Ejercicio(r.Turno, az.Azar, common.Address(a.Quien), i); x.J != i || e != x.E || len(x.R) != c.red.Campana.Intentos {
+			if _, e := c.red.Ejercicio(r.Turno, az.Azar, common.Address(a.Quien), i); x.J != i || e != x.E || len(x.R) != c.red.Campana.Intentos {
 				c.t.Fatalf("la tarea %d no es la que tocaba: %+v", i, x)
 			}
 			for _, y := range x.R {

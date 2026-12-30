@@ -213,7 +213,7 @@ func TestDosRecibosParaUnTurno(t *testing.T) {
 	if _, hay := f["r"+b.r.Leer(x).ID]; hay {
 		t.Fatal("un recibo con cinco acuses no es final")
 	}
-	if l := f["r"+o.ID]; puntosFila(l) != fmt.Sprint(posibles(o)) {
+	if l := f["r"+o.ID]; puntosFila(l) != fmt.Sprint(b.posibles(o)) {
 		t.Fatalf("el que llegó a seis acuses cuenta una vez: %q", l)
 	}
 	if _, hay := f["r"+b.r.Leer(q).ID]; hay {

@@ -229,8 +229,12 @@ func (s *servidor) red(w http.ResponseWriter, _ *http.Request) {
 		fallo(w, http.StatusNotFound, "sin_red", "Este programa todavía no trae ninguna red.")
 		return
 	}
-	ahora := s.a.cfg.Ahora()
-	responder(w, 200, map[string]any{"red": s.a.cfg.RedCruda, "ahora_ms": ahora.UnixMilli(),
+	ahora, modelo := s.a.cfg.Ahora(), ""
+	if s.a.mu.Lock(); s.a.manifB != nil {
+		modelo = sobre.ID(s.a.manifB)
+	}
+	s.a.mu.Unlock()
+	responder(w, 200, map[string]any{"red": s.a.cfg.RedCruda, "modelo": modelo, "ahora_ms": ahora.UnixMilli(),
 		"turno": sorteo.TurnoDe(azar.Ronda(ahora.Unix()), s.a.cfg.Red.Perfil.RondasTurno), "version": s.a.cfg.Version})
 }
 
@@ -344,11 +348,6 @@ func (s *servidor) chat(w http.ResponseWriter, r *http.Request) {
 	if p.MaxFichas == 0 {
 		p.MaxFichas = fichasRespuesta
 	}
-	t := max(man.Muestreo.TMil, tMinimaPersonas)
-	if p.TMil != nil {
-		t = *p.TMil
-	}
-
 	ctx, cortar := context.WithCancel(r.Context())
 	defer cortar()
 	f := &flujo{w: w, c: http.NewResponseController(w)}
@@ -390,6 +389,13 @@ func (s *servidor) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer soltarIA()
+	a.mu.Lock()
+	man, id := a.manif, sobre.ID(a.manifB) // los de la IA abierta: mientras se use, no se cambia por otra
+	a.mu.Unlock()
+	t := max(man.Muestreo.TMil, tMinimaPersonas)
+	if p.TMil != nil {
+		t = *p.TMil
+	}
 	if rep.Personas() > 0 {
 		f.evento("espera", map[string]any{"segundos": nil, "motivo": "ocupado"})
 	}
@@ -431,9 +437,6 @@ func (s *servidor) chat(w http.ResponseWriter, r *http.Request) {
 		mal(http.StatusInternalServerError, "motor", "La IA se ha parado a mitad: "+err.Error())
 		return
 	}
-	a.mu.Lock()
-	id := sobre.ID(a.manifB)
-	a.mu.Unlock()
 	f.evento("fin", map[string]any{"fin": resp.Fin, "modelo": id, "fichas": len(resp.Fichas)})
 }
 

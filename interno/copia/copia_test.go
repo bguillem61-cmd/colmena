@@ -179,7 +179,7 @@ func TestFicheroEntero(t *testing.T) {
 	}
 	x, err := Leer(guardar(t, f))
 	debe(t, err)
-	if len(x.Puestos()) != 9 || len(x.Huella) != 8 {
+	if len(x.Puestos()) != 9 || len(x.Huella) != 16 {
 		t.Fatal(x.Puestos(), x.Huella)
 	}
 	l, err := x.Abrir(k, map[int]string{1: x.Puestos()[1][0], 5: x.Puestos()[5][0]})

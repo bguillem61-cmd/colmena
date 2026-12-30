@@ -16,13 +16,25 @@ import (
 // Los programas publicados se compilan sin la etiqueta "pruebas" y no lo contienen.
 type Falso struct {
 	Base
-	Variante int // distinta de 0 imita a quien usa otro modelo
+	Variante int    // distinta de 0 imita a quien usa otro modelo
+	Modelo   string // sha256 del que dice ser; vacío = todo ceros
 }
 
 func NuevoFalso(variante int) (*Falso, error) {
 	f := &Falso{Variante: variante}
 	f.Base = NuevaBase(f, []int32{1}, []int32{0})
 	return f, nil
+}
+
+// FalsoDe da un modelo de mentira distinto para cada sha256.
+func FalsoDe(sha string) (Motor, error) {
+	n, err := strconv.ParseUint(sha[:min(4, len(sha))], 16, 16)
+	if err != nil {
+		return nil, err
+	}
+	f, err := NuevoFalso(int(n))
+	f.Modelo = sha
+	return f, err
 }
 
 // pausaFalso permite que el modelo de mentira tarde en escribir (RED_FALSO_MS por ficha), para apagar
@@ -57,7 +69,11 @@ func (f *Falso) Siguientes(ctx context.Context, x []int32) ([]Paso, error) {
 }
 
 func (f *Falso) Info() Info {
-	return Info{Motor: "falso", Clase: "falso", Modelo: strings.Repeat("0", 64), Falso: true, MaxCtx: 4096}
+	i := Info{Motor: "falso", Clase: "falso", Modelo: f.Modelo, Falso: true, MaxCtx: 4096}
+	if i.Modelo == "" {
+		i.Modelo = strings.Repeat("0", 64)
+	}
+	return i
 }
 
 func (f *Falso) Fichas(_ context.Context, s string) ([]int32, error) {

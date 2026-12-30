@@ -180,7 +180,7 @@ async function enviar(textoOriginal: string, salio: () => void): Promise<void> {
     estado = s;
     repintar?.("estado");
   };
-  const manifiesto = d ? modeloDe(d.red.manifiesto, d.puertas) : Promise.resolve<Modelo | null>(null);
+  const manifiesto = d ? modeloDe(d.modelo, d.puertas) : Promise.resolve<Modelo | null>(null);
   try {
     if (aqui) {
       const f = await chatLocal({ mensajes, max_fichas: MAX_FICHAS, t_mil: 1000 }, (s) => (di(t.preguntar.escribiendo), pon(s)),
@@ -420,7 +420,7 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
     const l = p.lado;
     const d = aqui ? null : await directorio();
     const e = turnos.at(-1)?.equipo ?? d?.red.contestadores[0];
-    const m = aqui ? (await verLocal<EstadoLocal>("estado").catch(() => null))?.modelo : d && (await modeloDe(d.red.manifiesto, d.puertas));
+    const m = aqui ? (await verLocal<EstadoLocal>("estado").catch(() => null))?.modelo : d && (await modeloDe(d.modelo, d.puertas));
     if (!repintar || aqui !== (local !== null && soloAqui)) return;
     vaciar(quienLee, icono(aqui ? "casa" : "ojo"), h("span", null, aqui ? l.noSale : e?.responsable ? l.laLee(e.responsable, pais(e.pais)) : p.pieRed));
     vaciar(lado,

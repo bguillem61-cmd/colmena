@@ -61,6 +61,19 @@ contract Liquidador is EIP712, IConMoneda {
         bool firme;
     }
 
+    /// Quién ocupa cada silla si lo firma la mayoría del trabajo; 0 en las que no cambian. `caduca`: último segundo en que
+    /// valen las firmas.
+    struct Relevo {
+        address[9] nuevos;
+        uint40 caduca;
+    }
+
+    /// Lo que suma quien entrega las firmas de un relevo y la última cuenta que ha contado.
+    struct Apoyo {
+        uint256 suma;
+        address ultima;
+    }
+
     uint256 private constant SILLAS = 9;
     uint256 private constant PARA_PUBLICAR = 6;
     uint256 private constant PARA_VETAR = 3;
@@ -71,6 +84,7 @@ contract Liquidador is EIP712, IConMoneda {
     bytes32 private constant TIPO_ACCION =
         keccak256("Accion(address destino,uint256 valor,bytes datos,bytes32 sal,bool firme,uint40 caduca)");
     bytes32 private constant TIPO_VETO = keccak256("Veto(bytes32 id)");
+    bytes32 private constant TIPO_RELEVO = keccak256("Relevo(address[9] nuevos,uint40 caduca,uint32 numero)");
 
     Moneda public immutable MONEDA;
     Caja public immutable CAJA;
@@ -87,6 +101,8 @@ contract Liquidador is EIP712, IConMoneda {
     uint40 private _finVentana; // 0 = no hay informe pendiente
     uint40 private _proximoNombramiento;
     uint32 private _pagadas; // épocas finalizadas; nunca baja
+    /// Relevos por mayoría que ha habido. Va dentro de lo que se firma: tras uno, las firmas de antes no valen.
+    uint32 public relevos;
 
     Asiento[SILLAS] private _asientos;
     Cambio[] private _cambios; // solo crece
@@ -98,6 +114,9 @@ contract Liquidador is EIP712, IConMoneda {
     mapping(bytes32 sal => bool) private _salUsada;
     mapping(bytes32 id => Programada) private _programadas;
     mapping(bytes32 contenido => bool) private _contenidoVetado;
+
+    /// Firmas contadas de cada relevo. Quien las entrega lleva su propia cuenta: así nadie puede estropear la de otro.
+    mapping(bytes32 resumen => mapping(address quienEntrega => Apoyo)) public apoyos;
 
     event Publicado(bytes32 indexed id, uint32 indexed epoca, Informe informe, uint40 finVentana);
     event Vetado(bytes32 indexed id, uint32 indexed epoca);
@@ -142,6 +161,8 @@ contract Liquidador is EIP712, IConMoneda {
     error YaAspira();
     error MeritoInsuficiente();
     error SinAspirante();
+    error PlazoExcesivo();
+    error CuentasDesordenadas();
 
     constructor(
         string memory nombre,
@@ -314,9 +335,7 @@ contract Liquidador is EIP712, IConMoneda {
         _sinCandidatura(msg.sender);
         uint256 semanas = CAJA.semanas(msg.sender);
         uint256 suyo = meritoDe(msg.sender);
-        bool parada = block.timestamp > MONEDA.inicioDeEpoca(MONEDA.proximaEpoca()) + 240 * DIA;
-        uint256 necesarias = parada ? 1 : _tresDeCinco();
-        bool porPlazo = caducada && semanas >= necesarias && suyo > meritoDe(s.quien);
+        bool porPlazo = caducada && semanas >= semanasPedidas() && suyo > meritoDe(s.quien);
         if (!porPlazo && !(callada && semanas != 0)) revert MeritoInsuficiente();
         if (_viva(i) && suyo <= meritoDe(_aspirantes[i].quien)) revert MeritoInsuficiente();
         _aspirantes[i] = Aspirante(msg.sender, uint40(block.timestamp), porPlazo);
@@ -335,6 +354,45 @@ contract Liquidador is EIP712, IConMoneda {
         emit AsientoCambiado(i, s.quien, c.quien, hasta, true);
     }
 
+    /// @notice Cambia de manos las sillas que diga la mayoría del trabajo: en cuanto firman cuentas que suman más de la mitad
+    /// de todo lo ganado trabajando desde el principio. Solo suma quien ha cobrado las épocas que se piden para una silla
+    /// caducada: mucha potencia durante unos días no basta. Sirve desde los 548 DIA, y nadie lo puede vetar. Lo puede entregar
+    /// cualquiera, en una o en varias veces; quien firma no envía nada.
+    /// @param cuentas quienes firman, de menor a mayor: así ninguna cuenta dos veces.
+    /// @param f la firma de cada una.
+    function relevar(Relevo calldata r, address[] calldata cuentas, bytes[] calldata f) external {
+        if (block.timestamp < MONEDA.GENESIS() + 548 * DIA) revert DemasiadoPronto();
+        if (block.timestamp > r.caduca) revert FirmasCaducadas();
+        if (r.caduca > block.timestamp + 60 * DIA) revert PlazoExcesivo();
+        bytes32 resumen = resumenRelevo(r);
+        Apoyo memory a = apoyos[resumen][msg.sender];
+        uint256 pedidas = semanasPedidas();
+        for (uint256 i; i < cuentas.length; ++i) {
+            if (cuentas[i] <= a.ultima) revert CuentasDesordenadas();
+            a.ultima = cuentas[i];
+            if (!SignatureChecker.isValidSignatureNowCalldata(a.ultima, resumen, f[i])) revert FirmaInvalida(i);
+            // Quien no llega a las épocas no suma, pero tampoco estropea la entrega.
+            if (CAJA.semanas(a.ultima) >= pedidas) a.suma += CAJA.ganado(a.ultima);
+        }
+        apoyos[resumen][msg.sender] = a;
+        // Para quien trabaja se crean 17 de cada 20 monedas, las haya cobrado o no: la mitad son 17 de cada 40.
+        if (a.suma * 40 <= MONEDA.acunado() * 17) return;
+        ++relevos;
+        uint40 hasta = uint40(block.timestamp + 365 * DIA);
+        for (uint256 i; i < SILLAS; ++i) {
+            address nuevo = r.nuevos[i];
+            if (nuevo == address(0)) continue;
+            emit AsientoCambiado(i, _asientos[i].quien, nuevo, hasta, true);
+            _sentar(i, nuevo, hasta, true);
+            delete _aspirantes[i];
+        }
+        for (uint256 i; i < SILLAS; ++i) {
+            for (uint256 j; j < i; ++j) {
+                if (_asientos[i].quien == _asientos[j].quien) revert AsientoInvalido();
+            }
+        }
+    }
+
     /// @dev Una candidatura vale 14 DIA como mucho, y mientras la silla siga callada desde antes de pedirla. Si su dueño da
     /// señales, solo vale la que cumplía lo de una caducada, y mientras tenga más mérito que él: así el dueño puede cobrar
     /// lo que tenga pendiente y conservarla. Los 14 DIA impiden que una que dejó de valer despierte mucho después, sin
@@ -351,6 +409,14 @@ contract Liquidador is EIP712, IConMoneda {
     function _senal(uint256 i) private {
         _asientos[i].vivo = uint40(block.timestamp);
         if (!_viva(i)) delete _aspirantes[i];
+    }
+
+    /// @notice Las épocas que hay que haber cobrado para pedir una silla caducada y para sumar en un relevo: 3 de cada 5
+    /// pagadas, como mucho 26. Si la siguiente sin pagar empezó hace más de 240 DIA, basta una: con la red parada nadie puede
+    /// cobrar las que le falten.
+    function semanasPedidas() public view returns (uint256) {
+        bool parada = block.timestamp > MONEDA.inicioDeEpoca(MONEDA.proximaEpoca()) + 240 * DIA;
+        return parada ? 1 : _tresDeCinco();
     }
 
     /// @dev 3 de cada 5 épocas pagadas, como mucho 26.
@@ -430,6 +496,11 @@ contract Liquidador is EIP712, IConMoneda {
         return _hashTypedDataV4(
             keccak256(abi.encode(TIPO_ACCION, a.destino, a.valor, keccak256(a.datos), a.sal, a.firme, a.caduca))
         );
+    }
+
+    /// @notice Lo que firman las cuentas para apoyar `r` ahora mismo. Cambia con cada relevo por mayoría.
+    function resumenRelevo(Relevo calldata r) public view returns (bytes32) {
+        return _hashTypedDataV4(keccak256(abi.encode(TIPO_RELEVO, keccak256(abi.encode(r.nuevos)), r.caduca, relevos)));
     }
 
     function _resumenVeto(bytes32 id) private view returns (bytes32) {

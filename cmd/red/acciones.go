@@ -20,7 +20,6 @@ import (
 	"colmena/interno/cadena"
 	"colmena/interno/cuidador"
 	"colmena/interno/puerta/enlace"
-	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 	"colmena/interno/vigencias"
 
@@ -239,12 +238,7 @@ func (g *gestorSillas) ofrecerFicheros(ctx context.Context, d acciones.Decisione
 	dir := filepath.Join(g.s.carpetaRed(), "ficheros")
 	if g.ofrecidos == nil {
 		g.ofrecidos = map[string]bool{}
-		l, _ := os.ReadDir(dir)
-		for _, x := range l {
-			if b, err := os.ReadFile(filepath.Join(dir, x.Name())); err == nil && sobre.ID(b) == x.Name() {
-				g.s.puerta.Ofrecer(b)
-			}
-		}
+		ofrecerCarpeta(g.s.puerta, dir)
 	}
 	var fallos []error
 	for _, b := range d.Permitidas {

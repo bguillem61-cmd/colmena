@@ -427,7 +427,7 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 		a, c, id, err := m.entender(b)
 		if err != nil {
 			r.Avisos = append(r.Avisos, "mi dueño permite una acción que no entiendo: "+err.Error())
-			vetar = false // la que no conozco podría ser esa
+			vetar = vetar && errors.Is(err, errOtraRed) // la que no conozco podría ser esa, salvo que sea de otra red
 			continue
 		}
 		k := Texto(id)

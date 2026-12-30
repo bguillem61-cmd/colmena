@@ -71,6 +71,15 @@ func (p *Perezosa) Puertas(ctx context.Context, max int) ([]cadena.AnuncioPuerta
 	return puertasDe(ctx, c, max)
 }
 
+// Aprobado en el contrato Registro: de ahí salen el modelo y los ejercicios de cada turno.
+func (p *Perezosa) Aprobado(ctx context.Context, que [32]byte) (cadena.Aprobacion, error) {
+	c, err := p.abrir(ctx)
+	if err != nil {
+		return cadena.Aprobacion{}, err
+	}
+	return c.Aprobado(ctx, que)
+}
+
 // ProximaEpoca y Raiz: con ellas cualquiera comprueba las cuentas de una época pagada.
 func (p *Perezosa) ProximaEpoca(ctx context.Context) (uint32, error) {
 	c, err := p.abrir(ctx)

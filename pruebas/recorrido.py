@@ -100,11 +100,13 @@ def main():
     ap.add_argument("--dir", default="")
     ap.add_argument("--red", default="", help="programa ya construido")
     ap.add_argument("--reloj", default="local", choices=["local", "ensayo-cerrado"], help="ensayo-cerrado: azar público de verdad y el primer pago a los 8 minutos")
+    ap.add_argument("--dia", type=int, default=0, help="con --reloj ensayo-cerrado: segundos que dura un DIA (múltiplo de 6; normal, 12)")
     ap.add_argument("--huecos", type=int, default=2)
     ap.add_argument("--intentos", type=int, default=2)
     ap.add_argument("--fichas", type=int, default=96, help="largo máximo de una respuesta; con menos de 48 nadie cobra nada")
     ap.add_argument("--modelos", default="", help="carpeta con modelos ya bajados, para no repetir la descarga")
     ap.add_argument("--campana", type=pathlib.Path, help="una campaña con su banco, en vez de sumas de prueba")
+    ap.add_argument("--recorta", action="store_true", help="con --campana: con los --intentos y --fichas de aquí, para una IA pequeña en un ordenador sin tarjeta")
     ap.add_argument("--puertos", type=int, default=BASE, help="primer puerto")
     a = ap.parse_args()
     BASE = a.puertos
@@ -140,7 +142,7 @@ def main():
         for n, x in s["publicas"]["puestos"].items():
             sillas[int(n)] = x
     corre([red, "desplegar", "--perfil", a.reloj, "--rpc", RPC, "--clave-fichero", d / "clave-despliegue", "--asientos", ",".join(sillas),
-           "--empresa", empresa, "--salida", d / "contratos.json", "--si"], 120)
+           "--empresa", empresa, "--salida", d / "contratos.json", "--si", *(["--dia", a.dia] if a.dia else [])], 120)
     man = d / "manifiesto.json"
     ficheros = d / "ficheros"
     ficheros.mkdir()
@@ -148,6 +150,7 @@ def main():
     if a.campana:  # la de verdad, con todo lo suyo; solo se le cambia el modelo, que aquí puede ser de mentira
         camp = json.loads(a.campana.read_bytes())
         banco = next(b for f in a.campana.parent.glob("banco-*.jsonl") if h(b := f.read_bytes()) == camp["banco"])
+        camp |= {"intentos": a.intentos, "max_fichas": a.fichas} if a.recorta else {}
     else:
         ejercicios = [{"id": f"prueba-{i:04d}", "familia": "prueba", "idioma": "es", "enunciado": f"{i} + {i + 3}", "corrector": "numero",
                        "parametros": {"valor": 2 * i + 3}, "procedencia": {"fuente": "solo para probar la red; no se usa para entrenar"}, "nunca_entrenar": True}
@@ -194,7 +197,7 @@ def main():
         espera("servidor a", lambda: get(serv["a"]["url"] + "/v1/salud") == b"ok", 60)
 
     # 6. Primer pago.
-    e = espera("primer pago", lambda: pagadas(k), 1500 if lento else 420, 1)[0]
+    e = espera("primer pago", lambda: pagadas(k), max(1500, 60 * a.dia + 600) if lento else 420, 1)[0]
     print(f"  primer pago (época {e}) a los {time.time() - t0:.0f} s", flush=True)
     paso("reparto 85/10/5 exacto", *reparto(k, R))
     paso("la empresa no ha cobrado nada todavía", k.leer("moneda", "balanceOf(address)", empresa) == 0 and k.leer("boveda", "liberable()") == 0, 0, k.leer("boveda", "liberable()"))

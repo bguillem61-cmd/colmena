@@ -32,7 +32,12 @@ type Preparacion interface {
 	Bajar(ctx context.Context, avance func(motivo string, hechos, total int64)) error
 	// Abrir arranca el motor con el modelo.
 	Abrir(ctx context.Context) (motor.Motor, error)
+	// Cambiar pasa a la IA de otro manifiesto. La que estuviera abierta la cierra quien la abrió.
+	Cambiar(manifiesto string)
 }
+
+// ErrOtroModelo lo devuelve Correr cuando la red pasa a usar otra IA: hay que abrirla y seguir con otro Nodo.
+var ErrOtroModelo = errors.New("la red usa ya otra IA")
 
 // Cartera de esta persona. La clave privada no sale de ella.
 type Cartera interface {
@@ -110,7 +115,12 @@ type Config struct {
 	Recuperar func(palabras []string, confirma bool) (Recuperacion, error)
 	// ProbarCopia mira una copia de las llaves de los puestos y, si hay palabras, si la abren (copia.go).
 	ProbarCopia func(fichero []byte, palabras []string) (CopiaLlaves, error)
-	NuevoNodo   func(ctx context.Context, m motor.Motor, huecos int) (Nodo, error)
+	// NuevoNodo da el trabajador. Sin motor solo entrega lo que ya se hizo.
+	NuevoNodo func(ctx context.Context, m motor.Motor, huecos int) (Nodo, error)
+	// Vigente dice qué manifiesto usa ahora la red y, si este ordenador no puede con esa IA, por qué. nil = siempre la misma.
+	Vigente func(ctx context.Context) (manifiesto string, no *Averia, err error)
+	// Seguir está atento, mientras se ayuda, a si la red va a cambiar de IA, y baja la nueva antes de que haga falta.
+	Seguir func(ctx context.Context)
 	// Huecos dice cuántas tareas por turno puede prometer un equipo de esa velocidad (milésimas de ficha
 	// por segundo). 0 = va demasiado justo.
 	Huecos    func(ctx context.Context, velocidadMil int64) (int, error)

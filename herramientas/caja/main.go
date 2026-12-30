@@ -120,7 +120,7 @@ func cerrar(codigo, salida string, rutas []string, ahora time.Time) error {
 		return err
 	}
 	h := sha256.Sum256(append(b, '\n'))
-	fmt.Printf("%s: %d ficheros cerrados para %s. Huella: %s\n", salida, len(dentro), c.Codigo, hex.EncodeToString(h[:4]))
+	fmt.Printf("%s: %d ficheros cerrados para %s. Huella: %s\n", salida, len(dentro), c.Codigo, hex.EncodeToString(h[:8]))
 	return nil
 }
 
@@ -158,6 +158,11 @@ func abrir(ruta, carpeta, palabras string) error {
 	if err != nil {
 		return err
 	}
+	if r, err := repositorio(carpeta); err != nil {
+		return err
+	} else if r != "" {
+		return fmt.Errorf("%s está dentro de un repositorio (%s): las claves podrían acabar publicadas. Elige una carpeta de fuera", carpeta, r)
+	}
 	if err := os.Mkdir(carpeta, 0o700); err != nil { // tiene que ser nueva: no se pisa nada
 		return err
 	}
@@ -168,6 +173,25 @@ func abrir(ruta, carpeta, palabras string) error {
 	}
 	fmt.Printf("%d ficheros en %s: %s\n", len(dentro), carpeta, strings.Join(c.Ficheros, ", "))
 	return nil
+}
+
+// repositorio dice en qué repositorio de git está una carpeta que todavía no existe; vacío si en ninguno.
+func repositorio(carpeta string) (string, error) {
+	d, err := filepath.Abs(carpeta)
+	if err != nil {
+		return "", err
+	}
+	if d, err = filepath.EvalSymlinks(filepath.Dir(d)); err != nil {
+		return "", err
+	}
+	for ; ; d = filepath.Dir(d) {
+		if _, err := os.Lstat(filepath.Join(d, ".git")); err == nil {
+			return d, nil
+		}
+		if d == filepath.Dir(d) {
+			return "", nil
+		}
+	}
 }
 
 func (c Caja) abrir(k *ecdh.PrivateKey) (map[string][]byte, error) {

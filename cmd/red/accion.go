@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -73,7 +74,11 @@ type decisor struct {
 }
 
 func opcionesAccion(nombre string, manda bool) opCartera {
-	fs := opciones("silla accion " + nombre)
+	return opcionesDecisor("silla accion "+nombre, manda)
+}
+
+func opcionesDecisor(nombre string, manda bool) opCartera {
+	fs := opciones(nombre)
 	o := opCartera{fs: fs, red: fs.String("red", "", "otra red.json"), datos: fs.String("datos", "", "carpeta de datos, con tu cartera"), paga: new(string)}
 	if manda {
 		o.paga = fs.String("paga", "", "fichero con la clave de otra cartera que paga la comisión (normal: tu cuenta)")
@@ -255,7 +260,9 @@ func accionRedactar(ctx context.Context, args []string) error {
 	case "pago":
 		a, monedas = texto("a", "cuenta que cobra"), texto("monedas", "cuántas, por ejemplo 1200,5")
 	case "vigencia":
-		v = nuevaVigencia{texto("campana", "fichero de la campaña"), texto("manifiesto", "fichero con el manifiesto del modelo"), texto("banco", "fichero con el banco de ejercicios"),
+		v = nuevaVigencia{texto("campana", "fichero de la campaña; varios, separados por comas, si se hacen varios trabajos a la vez"),
+			texto("factor", "cuánto vale cada punto de cada campaña, en milésimas y en el mismo orden; vacío = 1000 para todas"),
+			texto("manifiesto", "fichero con el manifiesto del modelo"), texto("banco", "fichero con el banco de ejercicios, uno por campaña"),
 			texto("direccion", "carpeta de internet donde vas a publicar sus ficheros, p. ej. https://red.ejemplo/vigencias/1"),
 			texto("desde", "día en que empieza, como 2027-01-31 (hora UTC); vacío = lo antes posible")}
 	}
@@ -337,17 +344,21 @@ func comoSigue(ruta string) {
 }
 
 // nuevaVigencia son las opciones con las que se hace una.
-type nuevaVigencia struct{ campana, manifiesto, banco, direccion, desde *string }
+type nuevaVigencia struct{ campana, factor, manifiesto, banco, direccion, desde *string }
 
 // redactarVigencia escribe la vigencia que toca y deja juntos los ficheros que hay que publicar. Comprueba aquí lo mismo que
 // comprobará cada puesto.
 func (d *decisor) redactarVigencia(ctx context.Context, x acciones.Accion, o nuevaVigencia, salida string) error {
-	if *o.campana == "" || *o.manifiesto == "" || *o.banco == "" || *o.direccion == "" {
+	campanas, factores := porComas(*o.campana), porComas(*o.factor)
+	switch {
+	case len(campanas) == 0 || *o.manifiesto == "" || *o.banco == "" || *o.direccion == "":
 		return malUso("para una vigencia hacen falta --campana, --manifiesto, --banco y --direccion")
+	case len(factores) != 0 && len(factores) != len(campanas):
+		return malUso("--factor lleva un número por campaña")
 	}
 	ficheros := map[string][]byte{} // por su sha256
 	var shas []string
-	for _, f := range []string{*o.campana, *o.manifiesto, *o.banco} {
+	for _, f := range slices.Concat([]string{*o.manifiesto}, campanas, porComas(*o.banco)) {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			return err
@@ -355,12 +366,23 @@ func (d *decisor) redactarVigencia(ctx context.Context, x acciones.Accion, o nue
 		shas = append(shas, sobre.ID(b))
 		ficheros[sobre.ID(b)] = b
 	}
+	var trabajos []vigencias.Trabajo
+	for i := range campanas {
+		t := vigencias.Trabajo{Tipo: vigencias.Intentos, Campana: shas[1+i], Manifiesto: shas[0], FactorMil: 1000}
+		if len(factores) > 0 {
+			n, err := strconv.ParseInt(factores[i], 10, 64)
+			if err != nil {
+				return malUso("--factor: «%s» no es un número", factores[i])
+			}
+			t.FactorMil = n
+		}
+		trabajos = append(trabajos, t)
+	}
 	l, err := vigencias.Cargar(ctx, d.red, d.c, d.traer())
 	if err != nil {
 		return err
 	}
-	v := vigencias.Vigencia{V: 1, Red: x.Red, N: l.Siguiente(), Desde: l.PrimerTurno(x.Caduca.Unix()), Trabajos: []vigencias.Trabajo{
-		{Tipo: vigencias.Intentos, Campana: shas[0], Manifiesto: shas[1], FactorMil: 1000}}}
+	v := vigencias.Vigencia{V: 1, Red: x.Red, N: l.Siguiente(), Desde: l.PrimerTurno(x.Caduca.Unix()), Trabajos: trabajos}
 	if *o.desde != "" {
 		t, err := time.Parse(time.DateOnly, *o.desde)
 		if err != nil {
@@ -368,9 +390,12 @@ func (d *decisor) redactarVigencia(ctx context.Context, x acciones.Accion, o nue
 		}
 		v.Desde = l.TurnoDesde(t.Unix())
 	}
-	k, err := l.Revisar(ctx, v, x.Caduca.Unix(), func(_ context.Context, sha, _ string) ([]byte, error) {
+	k, err := l.Revisar(ctx, v, x.Caduca.Unix(), func(ctx context.Context, sha, _ string) ([]byte, error) {
 		if b, hay := ficheros[sha]; hay {
 			return b, nil
+		}
+		if sha == l.Ultima().Trabajos[0].Manifiesto {
+			return d.traer()(ctx, sha, "") // el de ahora ya lo dan las puertas
 		}
 		return nil, errors.New("no es ninguno de los que has indicado")
 	})
@@ -394,9 +419,16 @@ func (d *decisor) redactarVigencia(ctx context.Context, x acciones.Accion, o nue
 	if err := escribirNuevos(salida, todos); err != nil {
 		return err
 	}
-	m := k[0].Manifiesto.Modelo
-	fmt.Printf("%s\nDesde el turno %d, que empieza el %s, los ordenadores que ayudan harán la campaña «%s» (%d ejercicios) con el modelo %s, de licencia %s.\n\n",
-		t, v.Desde, acciones.Fecha(l.Inicio(v.Desde)), k[0].Campana.Nombre, k[0].Campana.N, m.Nombre, m.Licencia)
+	m, haran := k[0].Manifiesto.Modelo, []string{}
+	for i, x := range k {
+		s := fmt.Sprintf("la campaña «%s» (%d ejercicios)", x.Campana.Nombre, x.Campana.N)
+		if len(k) > 1 {
+			s += fmt.Sprintf(", con sus puntos por %d milésimas", trabajos[i].FactorMil)
+		}
+		haran = append(haran, s)
+	}
+	fmt.Printf("%s\nDesde el turno %d, que empieza el %s, los ordenadores que ayudan harán %s con el modelo %s, de licencia %s.\n\n",
+		t, v.Desde, acciones.Fecha(l.Inicio(v.Desde)), strings.Join(haran, " y "), m.Nombre, m.Licencia)
 	fmt.Printf("Antes de pedir firmas, publica lo que hay en %s, con esos mismos nombres, en %s\n\n", filepath.Join(salida, "publicar"), donde)
 	comoSigue(filepath.Join(salida, "accion.json"))
 	return nil

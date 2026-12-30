@@ -105,13 +105,9 @@ func Nueva(o Opciones) *Red {
 		Umbrales: tipos.Umbrales{RBien: 80, RMal: 200, MinW: o.MinW, SaltoD: 3000}}
 	man.Modelo.Nombre, man.Modelo.Origen = "Modelo de mentira", "pruebas"
 	man.Plantilla = tipos.Plantilla{Inicio: []int32{2}, AbreTurno: []int32{105}, CierraTurno: []int32{106}, Sistema: "system\n", Usuario: "user\n", Asistente: "model\n", Entre: "\n"}
-	r.FManifiesto = js(man)
-	for i := range 40 {
-		r.FBanco = append(append(r.FBanco, js(tipos.Ejercicio{ID: fmt.Sprintf("ej-%03d", i), Familia: "prueba", Idioma: "es",
-			Enunciado: fmt.Sprintf("Suma %d más %d y explica cómo lo haces.", i, i*3), Corrector: "ninguno", Procedencia: map[string]any{"origen": "pruebas"}})...), '\n')
-	}
-	c := tipos.Campana{V: 1, Nombre: "prueba", Tipo: tipo, Banco: sobre.ID(r.FBanco), N: 40, Intentos: o.Intentos, MaxFichas: o.MaxFichas, Manifiesto: sobre.ID(r.FManifiesto)}
-	r.FCampana = js(c)
+	c := tipos.Campana{V: 1, Nombre: "prueba", Tipo: tipo, N: 40, Intentos: o.Intentos, MaxFichas: o.MaxFichas}
+	x := HacerTrabajo("ej", 1000, c, man)
+	r.FManifiesto, r.FCampana, r.FBanco, c = x.FManifiesto, x.FCampana, x.FBanco, x.Campana
 	red := perfil.Red{V: 1, Perfil: p, CadenaID: 31337, Manifiesto: sobre.ID(r.FManifiesto), Campana: sobre.ID(r.FCampana), Azar: "falso:" + o.Semilla}
 	red.Contratos.Liquidador = sobre.Dir(Dir(Clave(o.Semilla + "/liquidador")))
 	red.Contratos.Fondo = sobre.Dir(Dir(Clave(o.Semilla + "/fondo")))
@@ -136,6 +132,35 @@ func Nueva(o Opciones) *Red {
 	return r
 }
 
+// Trabajo de mentira, con sus ficheros.
+type Trabajo struct {
+	*libro.Trabajo
+	FCampana, FManifiesto, FBanco []byte
+}
+
+// HacerTrabajo inventa un banco de c.N ejercicios, que empiezan por ese nombre, y junta con él la campaña y el manifiesto.
+func HacerTrabajo(nombre string, factor int64, c tipos.Campana, man tipos.Manifiesto) Trabajo {
+	x := Trabajo{FManifiesto: js(man)}
+	for i := range c.N {
+		x.FBanco = append(append(x.FBanco, js(tipos.Ejercicio{ID: fmt.Sprintf("%s-%03d", nombre, i), Familia: "prueba", Idioma: "es",
+			Enunciado: fmt.Sprintf("Suma %d más %d y explica cómo lo haces.", i, i*3), Corrector: "ninguno", Procedencia: map[string]any{"origen": "pruebas"}})...), '\n')
+	}
+	c.Banco, c.Manifiesto = sobre.ID(x.FBanco), sobre.ID(x.FManifiesto)
+	x.FCampana = js(c)
+	var err error
+	if x.Trabajo, err = libro.CargarTrabajo(sobre.ID(x.FCampana), sobre.ID(x.FManifiesto), factor, x.FCampana, x.FManifiesto, x.FBanco); err != nil {
+		panic(err)
+	}
+	return x
+}
+
+// Otro es como el de red.json pero con otro modelo, otros ejercicios y otra escala.
+func (r *Red) Otro(nombre string, factor int64) Trabajo {
+	c, m := r.Campana, r.Manifiesto
+	c.Nombre, c.N, m.Modelo.Nombre, m.Modelo.Sha256 = nombre, 30, "Modelo "+nombre, sobre.ID([]byte("modelo "+nombre))
+	return HacerTrabajo(nombre, factor, c, m)
+}
+
 // Azar falso: siempre el mismo para la misma ronda, igual que enlace.Falso.
 func (r *Red) Azar(ronda uint64) ([32]byte, bool) {
 	return sha256.Sum256([]byte("rv1/azar-falso\n" + r.Semilla + "\n" + strconv.FormatUint(ronda, 10))), true
@@ -147,10 +172,11 @@ type Nodo struct {
 	Nombre string
 	K      *ecdsa.PrivateKey
 	Cuenta *ecdsa.PrivateKey
+	Cual   int // qué trabajo hace, si en un turno hay varios
 }
 
 func (r *Red) Nodo(nombre string) *Nodo {
-	return &Nodo{r, nombre, Clave(r.Semilla + "/nodo/" + nombre), Clave(r.Semilla + "/cuenta/" + nombre)}
+	return &Nodo{R: r, Nombre: nombre, K: Clave(r.Semilla + "/nodo/" + nombre), Cuenta: Clave(r.Semilla + "/cuenta/" + nombre)}
 }
 
 func (n *Nodo) Dir() common.Address       { return Dir(n.K) }
@@ -184,25 +210,31 @@ func (r *Red) Largo(nodo common.Address, turno uint64, j, a int) int {
 	return m/2 + 1 + x%(m-m/2)
 }
 
+// Hace dice qué trabajo hace este ordenador en un turno.
+func (n *Nodo) Hace(turno uint64) *libro.Trabajo {
+	l := n.R.Reglas.Vigencia(turno).Trabajos
+	return l[min(n.Cual, len(l)-1)]
+}
+
 // Trabajo hace un recibo con fichas inventadas pero bien formado. responder, si no es nil, da la respuesta de cada intento.
 func (n *Nodo) Trabajo(turno uint64, huecos int, responder func(ej tipos.Ejercicio, j, a int) tipos.Intento) tipos.Recibo {
-	r := n.R
+	r, w := n.R, n.Hace(turno)
 	az, _ := r.Azar(r.Reglas.RondaTareas(turno))
-	c := tipos.Recibo{V: 1, Red: r.Red.Contratos.Liquidador, Nodo: sobre.Dir(n.Dir()), Turno: turno, Manifiesto: r.Red.Manifiesto, Campana: r.Red.Campana, Motor: "falso", Clase: "falso"}
+	c := tipos.Recibo{V: 1, Red: r.Red.Contratos.Liquidador, Nodo: sobre.Dir(n.Dir()), Turno: turno, Manifiesto: w.SHAManifiesto, Campana: w.SHACampana, Motor: "falso", Clase: "falso"}
 	for j := range huecos {
-		i, e := r.Reglas.Ejercicio(turno, az, n.Dir(), j)
+		i, e := w.Ejercicio(r.Reglas.Liquidador, turno, az, n.Dir(), j)
 		t := tipos.Tarea{J: j, E: e}
-		for a := range r.Campana.Intentos {
+		for a := range w.Campana.Intentos {
 			if responder != nil {
-				t.R = append(t.R, responder(r.Ejercicios[i], j, a))
+				t.R = append(t.R, responder(w.Ejercicios()[i], j, a))
 				continue
 			}
-			f := make([]int32, r.Largo(n.Dir(), turno, j, a))
+			f := make([]int32, min(r.Largo(n.Dir(), turno, j, a), w.Campana.MaxFichas))
 			for k := range f {
 				f[k] = int32(2 + (k*7+j*13+a*31+int(turno%97))%900)
 			}
 			x := "eog"
-			if len(f) == r.Campana.MaxFichas {
+			if len(f) == w.Campana.MaxFichas {
 				x = "largo"
 			}
 			t.R = append(t.R, tipos.Intento{F: f, X: x, W: Evidencia(len(f))})
@@ -299,4 +331,9 @@ func (r *Red) Final(s tipos.Sobre, ms int64, puestos ...int) tipos.Final {
 		f.Acuses = append(f.Acuses, r.Acuse(p, s.T, f.ID, ms))
 	}
 	return f
+}
+
+// Ejercicio que le toca a un ordenador en un hueco, si en ese turno hay un solo trabajo.
+func (r *Red) Ejercicio(turno uint64, az [32]byte, nodo common.Address, j int) (int, string) {
+	return r.Reglas.Vigencia(turno).Trabajos[0].Ejercicio(r.Reglas.Liquidador, turno, az, nodo, j)
 }

@@ -25,23 +25,21 @@ import (
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sillas"
-	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
-// Config de un puesto. Son obligatorios Clave, Red, Datos, Azar y, o bien Reglas, o bien Campana,
-// Manifiesto y Ejercicios. Sin Cadena guarda y copia, pero no puede cerrar cuentas.
+// Config de un puesto. Son obligatorios Clave, Red, Datos, Reglas y Azar. Sin Cadena guarda y copia, pero no puede cerrar cuentas.
 type Config struct {
 	Clave *ecdsa.PrivateKey // la de la silla: su dirección debe estar en red.puestos
 	Red   perfil.Red
 	Datos string // carpeta solo de este puesto
 
-	Reglas     *libro.Reglas // si es nil se crean con los tres campos siguientes
-	Campana    tipos.Campana
-	Manifiesto tipos.Manifiesto
-	Ejercicios []tipos.Ejercicio // el banco, en su orden
+	Reglas *libro.Reglas
+	// Vigencias tiene al día con qué modelo y qué ejercicios se trabaja en cada turno. nil = siempre los de red.json.
+	Vigencias *vigencias.Seguidor
 
 	Azar   azar.Fuente
 	Cadena cadena.Cadena // la cartera de servicio que paga comisiones
@@ -49,7 +47,8 @@ type Config struct {
 	// servicio. Si es nil se usa Cadena.Presente.
 	Presente func(ctx context.Context) (string, error)
 
-	Motor        motor.Motor       // opcional: con él, arbitra
+	// Motor da la IA con la que se repite un trabajo; nil = este puesto no arbitra. Se pide siempre la del turno en que se hizo.
+	Motor        func(*libro.Trabajo) motor.Motor
 	ClaveArbitro *ecdsa.PrivateKey // la de un árbitro de red.json; nil = solo como quien ocupa un puesto, si callan los de red.json
 	// Puestos da las claves de los puestos que lleva este programa: una sola cuenta sirve para que firmen todos. nil = Clave.
 	Puestos func() []*ecdsa.PrivateKey
@@ -207,24 +206,10 @@ func direccion(k *ecdsa.PrivateKey) common.Address { return crypto.PubkeyToAddre
 
 // Nuevo abre el puesto. Quien lo crea debe llamar a Cerrar.
 func Nuevo(c Config) (*Asiento, error) {
-	if c.Clave == nil || c.Datos == "" || c.Azar == nil {
-		return nil, errors.New("al puesto le falta su clave, su carpeta o la fuente de azar público")
-	}
-	if c.Reglas == nil {
-		ids := make([]string, len(c.Ejercicios))
-		for i := range ids {
-			ids[i] = c.Ejercicios[i].ID
-		}
-		r, err := libro.NuevasReglas(c.Red, c.Campana, c.Manifiesto, ids)
-		if err != nil {
-			return nil, err
-		}
-		c.Reglas = r
+	if c.Clave == nil || c.Datos == "" || c.Azar == nil || c.Reglas == nil {
+		return nil, errors.New("al puesto le falta su clave, su carpeta, las reglas de la red o la fuente de azar público")
 	}
 	c.Red = c.Reglas.Red
-	if len(c.Ejercicios) == 0 {
-		c.Ejercicios = c.Reglas.Ejercicios()
-	}
 	if c.Red.Contratos.Genesis <= 0 {
 		return nil, errors.New("red.json no dice cuándo empieza la red (genesis)")
 	}

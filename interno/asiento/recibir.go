@@ -264,8 +264,11 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 		if !empezada {
 			return 0, no(http.StatusConflict, "sin_empezar", "La red todavía no ha empezado a contar trabajo.")
 		}
-		if o.Recibo.Malo != "" {
-			return 0, no(http.StatusUnprocessableEntity, "no_vale", "El recibo no vale: %s.", o.Recibo.Malo)
+		if m := a.r.Defecto(o); m != "" {
+			if o.Recibo.Malo == "" && !a.c.Vigencias.Segura(o.Turno) {
+				return 0, no(http.StatusServiceUnavailable, "sin_cadena", "Este puesto no sabe seguro con qué modelo se trabaja en ese turno.").en(time.Minute)
+			}
+			return 0, no(http.StatusUnprocessableEntity, "no_vale", "El recibo no vale: %s.", m)
 		}
 		if !a.conocido(o.Quien) && !a.cuotas.deja(actual, "desconocidos", 1, int64(a.l.Desconocido)) {
 			return 0, no(http.StatusTooManyRequests, "sin_alta", "Este puesto no conoce el alta de ese ordenador.").en(time.Minute)
@@ -273,10 +276,8 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 		c, fin := context.WithTimeout(ctx, 1500*time.Millisecond)
 		defer fin()
 		if az, err := a.azarDe(c, a.r.RondaTareas(o.Turno)); err == nil {
-			for j, t := range o.Recibo.Tareas {
-				if _, id := a.r.Ejercicio(o.Turno, az, o.Quien, j); id != t.E {
-					return 0, no(http.StatusUnprocessableEntity, "ejercicio", "La tarea %d no es la que le tocaba.", j+1)
-				}
+			if !a.r.TocabaHacer(o, az) {
+				return 0, no(http.StatusUnprocessableEntity, "ejercicio", "Las tareas no son las que le tocaban.")
 			}
 		}
 		// Lo último, para que lo que no vale no gaste sitio: quien aún no tiene trabajo pagado comparte un tope.

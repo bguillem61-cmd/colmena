@@ -2,7 +2,7 @@
 
 | Parte | Hoy | Qué hace que deje de ser así |
 |---|---|---|
-| Aprobar los pagos semanales | Empresa: 9 puestos de 9 | Hacen falta 6 puestos para pagar y bastan 3 para frenar. Con 4 puestos ajenos no puede pagar sola; con 7 no puede ni frenar. Los puestos iniciales caducan a los 365, 548 y 731 días, y puede pedirlos quien más haya trabajado. Un puesto que calla 60 días se puede pedir antes |
+| Aprobar los pagos semanales | Empresa: 9 puestos de 9 | Hacen falta 6 puestos para pagar y bastan 3 para frenar. Con 4 puestos ajenos no puede pagar sola; con 7 no puede ni frenar. Los puestos iniciales caducan a los 365, 548 y 731 días, y puede pedirlos quien más haya trabajado. Un puesto que calla 60 días se puede pedir antes. Desde el día 548, si firman cuentas que suman más de la mitad de todo lo ganado trabajando, cambian los nueve de una vez, por un año. Solo suma quien ha cobrado 3 de cada 5 semanas, 26 como mucho |
 | Dónde están esos puestos | En 3 servidores de la empresa, 3 puestos en cada uno. Quien robara un servidor podría frenar los pagos | Antes del primer pago, hacia el día 40, la empresa los reparte en 5 servidores, 2 como mucho en cada uno |
 | Copia de las llaves de esos puestos | Una persona de la empresa. Está cerrada y solo la abren sus 12 palabras; quien las tuviera junto con la copia podría aprobar pagos sin los servidores | Cuando los puestos los ocupe otra gente: de sus llaves no hay copia |
 | Comprobar el trabajo | Empresa: un árbitro suyo y otro de reserva, escritos en el programa. También los voluntarios que ya tienen trabajo pagado | Cuando haya árbitros de otra gente. Si callan todos, comprueban los nueve puestos: cuenta lo que digan igual seis |

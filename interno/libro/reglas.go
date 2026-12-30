@@ -45,18 +45,15 @@ var WeiPorFicha = big.NewInt(1e18 / 2000)
 // día la historia de los puestos.
 type Reglas struct {
 	Red        perfil.Red
-	Campana    tipos.Campana
-	Manifiesto tipos.Manifiesto
 	Liquidador common.Address
 	fondo      common.Address // contrato que recibe el informe mínimo de una época en la que no cobra nadie
 
-	redTexto string                           // dirección del Liquidador en minúsculas: campo "red" de todos los mensajes
-	banco    []string                         // id de cada ejercicio, en el orden del fichero
-	textos   []tipos.Ejercicio                // el banco completo, si se creó con Cargar
-	primeros [tipos.NumPuestos]common.Address // titulares de red.json
-	sillas   atomic.Pointer[Sillas]           // quién ha ocupado cada puesto y cuándo
-	empresa  map[common.Address]bool
-	arbitros map[common.Address]bool
+	redTexto  string                           // dirección del Liquidador en minúsculas: campo "red" de todos los mensajes
+	vigencias atomic.Pointer[[]Vigencia]       // con qué modelo y qué ejercicios se trabaja desde cada turno
+	primeros  [tipos.NumPuestos]common.Address // titulares de red.json
+	sillas    atomic.Pointer[Sillas]           // quién ha ocupado cada puesto y cuándo
+	empresa   map[common.Address]bool
+	arbitros  map[common.Address]bool
 }
 
 func direccion(s, que string) (common.Address, error) {
@@ -69,8 +66,16 @@ func direccion(s, que string) (common.Address, error) {
 // NuevasReglas comprueba que la red, la campaña, el manifiesto y el banco encajan entre sí. Quien llama
 // ya ha comprobado los sha256 de los ficheros (o usa Cargar, que lo hace).
 func NuevasReglas(red perfil.Red, c tipos.Campana, man tipos.Manifiesto, banco []string) (*Reglas, error) {
-	r := &Reglas{Red: red, Campana: c, Manifiesto: man, banco: append([]string(nil), banco...),
-		empresa: map[common.Address]bool{}, arbitros: map[common.Address]bool{}}
+	t, err := nuevoTrabajo(red.Campana, red.Manifiesto, 1000, c, man, banco)
+	if err != nil {
+		return nil, err
+	}
+	return reglasCon(red, t)
+}
+
+func reglasCon(red perfil.Red, t *Trabajo) (*Reglas, error) {
+	r := &Reglas{Red: red, empresa: map[common.Address]bool{}, arbitros: map[common.Address]bool{}}
+	r.vigencias.Store(&[]Vigencia{{Trabajos: []*Trabajo{t}}})
 	var err error
 	if r.Liquidador, err = direccion(red.Contratos.Liquidador, "contrato Liquidador"); err != nil {
 		return nil, err
@@ -104,61 +109,18 @@ func NuevasReglas(red perfil.Red, c tipos.Campana, man tipos.Manifiesto, banco [
 		}
 		r.arbitros[d] = true
 	}
-	switch {
-	case c.Intentos < 1 || c.Intentos > 1024:
-		return nil, errors.New("la campaña no dice bien cuántos intentos lleva cada tarea")
-	case c.MaxFichas < 1 || c.MaxFichas > tipos.MaxFichas:
-		return nil, errors.New("la campaña no dice bien el máximo de fichas por intento")
-	case len(banco) == 0 || c.N != len(banco):
-		return nil, fmt.Errorf("la campaña anuncia %d ejercicios y el banco trae %d", c.N, len(banco))
-	case !strings.EqualFold(c.Manifiesto, red.Manifiesto):
-		return nil, errors.New("la campaña es para otro modelo distinto del de la red")
-	}
-	for i, id := range banco {
-		if id == "" || len(id) > 200 {
-			return nil, fmt.Errorf("el ejercicio %d del banco no tiene un nombre válido", i)
-		}
-	}
 	return r, nil
 }
 
 // Cargar lee la campaña, el manifiesto y el banco comprobando el sha256 de cada fichero.
 func Cargar(red perfil.Red, campana, manifiesto, banco []byte) (*Reglas, []tipos.Ejercicio, error) {
-	if !strings.EqualFold(sobre.ID(campana), red.Campana) {
-		return nil, nil, errors.New("el fichero de la campaña no es el que dice la red (su sha256 es otro)")
-	}
-	if !strings.EqualFold(sobre.ID(manifiesto), red.Manifiesto) {
-		return nil, nil, errors.New("el manifiesto del modelo no es el que dice la red (su sha256 es otro)")
-	}
-	var c tipos.Campana
-	if err := json.Unmarshal(campana, &c); err != nil {
-		return nil, nil, fmt.Errorf("campaña ilegible: %w", err)
-	}
-	if !strings.EqualFold(sobre.ID(banco), c.Banco) {
-		return nil, nil, errors.New("el banco de ejercicios no es el que dice la campaña (su sha256 es otro)")
-	}
-	var man tipos.Manifiesto
-	if err := json.Unmarshal(manifiesto, &man); err != nil {
-		return nil, nil, fmt.Errorf("manifiesto ilegible: %w", err)
-	}
-	ej, err := LeerBanco(banco)
+	t, err := CargarTrabajo(red.Campana, red.Manifiesto, 1000, campana, manifiesto, banco)
 	if err != nil {
 		return nil, nil, err
 	}
-	ids := make([]string, len(ej))
-	for i := range ej {
-		ids[i] = ej[i].ID
-	}
-	r, err := NuevasReglas(red, c, man, ids)
-	if err != nil {
-		return nil, nil, err
-	}
-	r.textos = ej
-	return r, ej, nil
+	r, err := reglasCon(red, t)
+	return r, t.textos, err
 }
-
-// Ejercicios del banco en su orden. nil si las reglas se crearon solo con los identificadores.
-func (r *Reglas) Ejercicios() []tipos.Ejercicio { return r.textos }
 
 // LeerBanco interpreta un fichero JSONL de ejercicios. Las líneas vacías no cuentan.
 func LeerBanco(b []byte) ([]tipos.Ejercicio, error) {
@@ -248,12 +210,6 @@ func (r *Reglas) Turnos(e uint32) (desde, hasta uint64) {
 		return t
 	}
 	return primero(r.InicioEpoca(e)), primero(r.FinEpoca(e))
-}
-
-// Ejercicio dice qué ejercicio del banco le toca al hueco j de un nodo.
-func (r *Reglas) Ejercicio(t uint64, az [32]byte, nodo common.Address, j int) (int, string) {
-	i := sorteo.Indice(sorteo.SemillaTarea(r.Liquidador, t, az, nodo, j), len(r.banco))
-	return i, r.banco[i]
 }
 
 func ordenarDirs(d []common.Address) {

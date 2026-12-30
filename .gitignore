@@ -9,6 +9,16 @@ contratos/broadcast/
 *.key
 *.pem
 .env*
+# Llaves, carteras y sus copias, por si alguien trabaja con ellas desde esta carpeta
+*.hex
+claves.json
+cartera.json
+decisiones.json
+caja-*.json
+copia-llaves-*.json
+llaves-*.json
+/claves/
+/copia/
 __pycache__/
 .venv/
 *.log

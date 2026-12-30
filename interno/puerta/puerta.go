@@ -33,6 +33,8 @@ type Config struct {
 	Clave    *ecdsa.PrivateKey
 	Version  string
 	Ficheros []string // carpetas o ficheros con el manifiesto, la campaña y el banco
+	// Modelo da el sha256 del manifiesto con el que se trabaja y se contesta ahora. nil = siempre el de red.json.
+	Modelo func() string
 
 	Web      http.FileSystem // página incluida en el programa
 	WebDisco http.FileSystem // lo que haya aquí manda sobre lo incluido (descargas.json, hechos.json)
@@ -232,6 +234,11 @@ func (p *Puerta) turno() uint64 {
 // Rutas de la puerta. La página estática atiende todo lo que no empieza por /v1/.
 func (p *Puerta) Rutas() http.Handler {
 	m := http.NewServeMux()
+	grandes := enlace.NuevasGrandes()
+	llena := func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", "3")
+		p.falla(w, r, http.StatusServiceUnavailable, "llena", "Esta puerta está atendiendo a demasiados a la vez. Prueba con otra.")
+	}
 	m.HandleFunc("GET /v1/hola", p.getHola)
 	m.HandleFunc("GET /v1/red", p.getRed)
 	m.HandleFunc("GET /v1/ficheros/{sha}", p.getFichero)
@@ -239,9 +246,9 @@ func (p *Puerta) Rutas() http.Handler {
 	m.HandleFunc("POST /v1/finales", p.postFinales)
 	m.HandleFunc("GET /v1/repasos/{turno}/{nodo}", p.getRepasos)
 	m.HandleFunc("GET /v1/colas", p.getColas)
-	m.HandleFunc("GET /v1/epocas/{e}/cola", p.getCola)
+	m.HandleFunc("GET /v1/epocas/{e}/cola", grandes.Pasa(p.getCola, llena))
 	m.HandleFunc("POST /v1/epocas/{e}/cola", p.postCola)
-	m.HandleFunc("GET /v1/arbitrajes/{e}/{nodo}", p.getArbitrajes)
+	m.HandleFunc("GET /v1/arbitrajes/{e}/{nodo}", grandes.Pasa(p.getArbitrajes, llena))
 	m.HandleFunc("POST /v1/sondeo", p.postSondeo)
 	m.HandleFunc("POST /v1/preguntas", p.postPreguntas)
 	m.HandleFunc("GET /v1/preguntas/{id}/flujo", p.getFlujo)
