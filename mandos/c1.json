@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c1",
-   "numero": 1798674515,
-   "modo": "ya",
-   "orden": "export PIDE=98674514619; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 10; python3 -c 'print(\"hecho 98674514619\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "5ec3c1c122df7d4fb04928cbf3e7bfaff7a2c75b5734bcfac0648fc0ce14411e"
-  },
-  {
-   "nombre": "c1",
    "numero": 1798674642,
    "modo": "ya",
    "orden": "export PIDE=98674642080; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 5; python3 -c 'print(\"hecho 98674642080\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "21ff1a0e73954dc6e278887f3013b6816f027c872a87b355f9e7210ea439f51b"
+  },
+  {
+   "nombre": "c1",
+   "numero": 1798674901,
+   "modo": "ya",
+   "orden": "export PIDE=98674901151; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<P\nimport json,urllib.request as u\nb=\"http://136-36-139-116.sslip.io:50497\"\nx=json.loads(u.urlopen(b+\"/config\",timeout=8).read()); print({k:(v if len(str(v))<200 else str(v)[:200]) for k,v in x.items()})\nP\npython3 -c \"\nimport json; r=json.load(open(\\\"/w/red/red.json\\\")); print(r.get(\\\"mesas\\\"), r[\\\"puertas\\\"], r[\\\"perfil\\\"][\\\"nombre\\\"])\"; ls -la /w/ensena /w/ensena/ensenar | head -30; find /w/ensena -name \"*.txt\" -size -200k | head; tail -5 /w/ensena/*.log 2>/dev/null; colmena ensena --help 2>&1 | head -30' 40; python3 -c 'print(\"hecho 98674901151\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "da84591bfab837630ba01a1d79934cc4bc450eea6eec7ddde0914f51d40f1dd9"
   }
  ]
 }
