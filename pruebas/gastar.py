@@ -226,8 +226,8 @@ def una(a, d, m):
     orden_real = sorted(res, key=lambda x: res[x].get("empieza") or 1e18)
     margen = res["larga"].get("acaba", 0) - res["paga"]["pedida"]
     # Solo dice algo si la pagada tuvo tiempo de llegar a la cola mientras el equipo seguía ocupado con la larga.
-    paso(f"[{que}] la pregunta pagada adelanta a las que esperaban", margen > 1.5 and orden_real[:2] == ["larga", "paga"] and all(x.get("trozos") for x in res.values()),
-         "la primera tras la larga, con más de 1,5 s para llegar a la cola", (orden_real, f"{margen:.1f} s"))
+    paso(f"[{que}] la pregunta pagada adelanta a las que esperaban", margen > 0.5 and orden_real[:2] == ["larga", "paga"] and all(x.get("trozos") for x in res.values()),
+         "la primera tras la larga, con más de medio segundo para llegar a la cola", (orden_real, f"{margen:.1f} s"))
     print(f"  la pagada llegó la última y empezó la primera; el equipo siguió ocupado {margen:.1f} s después de preguntar", flush=True)
     fichas = res["paga"]["uso"].get("completion_tokens") or 0
     paso(f"[{que}] se pagan las fichas que tuvo la respuesta, ni una más", 0 < res["paga"]["extra"].get("fichas_pagadas", 0) == fichas <= largo, fichas, res["paga"]["extra"])

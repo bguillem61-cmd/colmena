@@ -141,10 +141,14 @@ Un ordenador con tarjeta gráfica de alguien de confianza puede comprobar trabaj
 ejecuta `red arbitro`, que le enseña su dirección pública, y se pone en `arbitros_de_fuera` de `servidores.json` **antes** de crear la red. Va en `red.json`, y los
 nueve puestos tienen que llevar la misma lista: añadir a alguien más tarde pide cambiar de versión a los nueve a la vez.
 
+Ya hay una dirección puesta: es una **reserva de la empresa**, no de otra gente. Su clave está en `$RED_SECRETOS/reservas/arbitro-1` y sirve para comprobar más trabajo el día que
+haga falta, con `red arbitro --datos CARPETA` en un ordenador con tarjeta gráfica. Mientras esté apagada, lo que le tocaría lo hace el otro árbitro con un día de retraso.
+
 ### Más ordenadores que contesten, para cuando haga falta
 
 La web contesta con el servidor que lleva la IA, a una persona cada vez. Para añadir manos después sin publicar otra versión, sus claves tienen que estar en la
-lista **antes** de crear la red. Por cada una:
+lista **antes** de crear la red. Hay tres hechas, en
+`$RED_SECRETOS/reservas/contesta-1` a `-3`. Por cada una más:
 
 ```bash
 red contesta --clave --datos "$RED_SECRETOS/reservas/contesta-1"      # escribe su parte pública

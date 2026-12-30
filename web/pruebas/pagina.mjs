@@ -553,6 +553,7 @@ test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () =
   await modos("normal", "normal");
   const p = await abrir(MESA, `${puertas[0]}/#/estado`);
   await p.getByText("Contestan 2 de 2 servidores.").waitFor();
+  await p.getByText(/Se podrá enviar desde el \d+ de/).first().waitFor(); // lo de la moneda se lee de la cadena, y llega después
   const t = await p.locator("main").innerText();
   assert.match(t, /Ordenadores ayudando ahora\s+6\s+2 nuestros y 4 de otras personas/);
   assert.match(t, /Ejercicios resueltos hoy\s+120/);
@@ -834,12 +835,12 @@ test("programa: empezar, parar, razón de la pausa, 12 palabras, ajustes y chat 
   await p.getByText("¿Empiezo solo al encender el ordenador?").waitFor();
   await p.getByRole("button", { name: "Sí", exact: true }).click();
   await dice(p, /^Trabajando\s+Examino a la IA con ejercicios públicos\.\s+Parar\s+Mantengo el ordenador despierto/);
+  for (let i = 0; i < 50 && !prog.ajustes.arranque; i++) await p.waitForTimeout(50); // la página se lo dice al programa por su cuenta
   assert.equal(prog.ajustes.arranque, true);
   assert.equal(prog.ajustes.aviso_aceptado, "2026-12-29");
   assert.match(await p.locator("main").innerText(), /Pendientes de comprobar\s+3,2\s+En tu cartera\s+0[\s\S]*Llegan el \d+ de [a-z]+ de \d{4}, como pronto/);
   // Mientras trabaja hay algo vivo; a quien pide menos movimiento no se le mueve nada.
   const seMueve = () => p.locator(".mando-escena path").first().evaluate((e) => e.getAnimations().some((a) => a.playState === "running"));
-  for (let i = 0; i < 30 && !(await seMueve()); i++) await p.waitForTimeout(100); // un ordenador cargado tarda en empezar a moverlo
   assert.equal(await seMueve(), true);
   await p.emulateMedia({ reducedMotion: "reduce" });
   await p.waitForTimeout(100);

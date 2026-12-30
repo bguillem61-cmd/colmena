@@ -176,8 +176,9 @@ def main():
     r.espera("una época entera sin la empresa, pagada", lambda: any(e >= primera for e in pagadas()), 900, 1)
     nueva = next(e for e in pagadas() if e >= primera)
     hora(f"época {nueva} pagada: trabajo hecho y aprobado sin la empresa", t0)
-    r.espera("todos cobran lo nuevo", lambda: k.leer("caja", "comprometido()") == 0, 90)
-    cobran = sum(k.leer("caja", "cobrada(uint32,address)", nueva, x) for x in cuentas)
+    cobradas = lambda: sum(k.leer("caja", "cobrada(uint32,address)", nueva, x) for x in cuentas)
+    r.espera("cobran lo nuevo", lambda: cobradas() >= 6, 90)  # a quien hizo muy poco no se lo entrega nadie: lo cobra cada cual
+    cobran = cobradas()
     r.paso("los voluntarios cobran el trabajo nuevo", cobran >= 6, "al menos 6 de 7", cobran)
     r.paso("red.json es el mismo del primer día", hashlib.sha256(fred.read_bytes()).hexdigest() == huella, huella, "cambiado")
 

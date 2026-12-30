@@ -64,7 +64,7 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - Si a quien repasa no le sale lo mismo y nadie confirma tu trabajo, ese trabajo no se paga. Entre dos ordenadores honrados
   de tipos distintos pasó en 1 de 98 respuestas de verdad. Con tarjetas gráficas no lo hemos medido.
 - Si el árbitro se equivoca, puede dejar sin pagar un trabajo bueno y castigar durante esa semana a quien lo repasó bien.
-  Antes de decir que algo está mal repite la cuenta entera, pero hoy hay un solo árbitro y es de la empresa.
+  Antes de decir que algo está mal repite la cuenta entera, y hoy los árbitros son de la empresa.
 - Puede haber más árbitros, con sus propios ordenadores. Se reparten los trabajos, así que casi siempre mira cada uno solo uno:
   un árbitro que mintiera podría dar por bueno trabajo inventado. Por eso solo lo será gente de confianza, y la lista va escrita
   en el programa: cambiarla pide que los nueve puestos cambien de versión a la vez.

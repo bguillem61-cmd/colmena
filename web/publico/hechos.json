@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "revisado": "2026-12-29",
+  "revisado": "2026-12-30",
   "nota": "Escrito a mano. Solo hechos comprobados y con fecha. simulacros e incidencias: {fecha, texto:{es,en}, resultado:{es,en}}. Si algo no se ha hecho, no se pone. «si» dice qué dato hace falta para afirmar algo: «red» (hay una red abierta), «definitiva» (y no es una prueba), «puestos» (los servidores dicen que los 9 son nuestros), «cerrada» (el contrato dice que la moneda aún no se puede enviar y nadie ha anunciado cuándo), «sin_pagos» (dice que aún no se ha pagado ninguna semana) o «claves» (hay 3 claves de firma; lo pone construir.mjs en «datos»). Si ese dato dice que no, se enseña «no»; si no se sabe, «sin datos» o «todavía no hay ninguna red abierta». sin_empresa: qué seguiría y qué se pararía si faltáramos, y cómo lo sabemos.",
   "clases": [
     {
@@ -66,8 +66,8 @@
           "en": "A lawyer's review of the legal texts."
         },
         {
-          "es": "Que la red funcione entera sin nosotros. Los pagos podrían seguir. Repasar los casos dudosos y contestar preguntas, no.",
-          "en": "A whole network that works without us. Payments could go on. Checking the doubtful cases and answering questions could not."
+          "es": "Que la red funcione entera sin nosotros. Comprobar el trabajo y pagarlo podría seguir. Contestar preguntas de otras personas, no.",
+          "en": "The whole network running without us. Checking and paying for work could go on. Answering other people’s questions could not."
         }
       ]
     }
@@ -109,14 +109,13 @@
         "en": "The referee, who decides on doubtful work"
       },
       "hoy": {
-        "es": "Es un ordenador nuestro. Repite una parte del trabajo y lo que alguien pone en duda. Lo que da por falso no se paga.",
-        "en": "It is one of our computers. It repeats part of the work and whatever someone questions. What it finds false is not paid."
+        "es": "Es un ordenador nuestro, y tenemos otro de reserva. Repite una parte del trabajo y lo que alguien pone en duda. Lo que da por falso no se paga.",
+        "en": "It is a computer of ours, and we keep a spare one. It repeats part of the work and anything someone questions. Work it finds false is not paid."
       },
       "si": "red",
-      "fin": null,
-      "sin_fin": {
-        "es": "Que lo haga también otra gente está sin programar.",
-        "en": "Letting other people do it too has not been programmed yet."
+      "fin": {
+        "es": "haya también árbitros de otra gente. Si los nuestros callan un día, comprueban los 9 puestos.",
+        "en": "other people run referees too. If ours go silent for a day, the 9 seats do the checking."
       }
     },
     {
@@ -293,6 +292,17 @@
       "resultado": {
         "es": "Los puestos nuevos comprobaron los trabajos y pagaron lo pendiente y lo nuevo. Dos programas distintos rehicieron todas las cuentas y salió lo mismo.",
         "en": "The new seats checked the work and paid what was pending and what was new. Two different programs redid all the accounts and got the same."
+      }
+    },
+    {
+      "fecha": "2026-12-30",
+      "texto": {
+        "es": "En la red pública de verdad, con una moneda de prueba sin valor y carteras nuestras: trabajar, cobrar, gastar, abrir y enviar. A mitad apagamos un servidor.",
+        "en": "On the real public network, with a test coin and only our own accounts: working, collecting, spending, opening and sending. Halfway through we switched off a server."
+      },
+      "resultado": {
+        "es": "Salió todo y los pagos no se pararon. Antes encontró un fallo, que ya está arreglado. La IA era de mentira y los servidores, programas de un mismo ordenador.",
+        "en": "Everything worked and payments did not stop. It first found a bug, now fixed. The AI was a stand-in and the servers were programs on a single computer."
       }
     }
   ],

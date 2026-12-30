@@ -59,8 +59,12 @@
  "dominio": "",
  "cuentas_admitidas": [],
  "dia_prueba_cerrada": 60,
- "arbitros_de_fuera": [],
- "contestadores_de_reserva": [],
+ "arbitros_de_fuera": ["0x525b073a19ab14014b994b5e1f017ac9df823783"],
+ "contestadores_de_reserva": [
+  {"clave_x": "oNAMAJUiYLAk4-VQwotlxHWgwKCDYCK-vC35Rh1zpVE", "nodo": "0x5e379b184d4f9ffc79d7153b0cede52cc1d1d7ec", "pais": "EU"},
+  {"clave_x": "bfBu1yh3aHmRqXKMyrupTdv6L9Phlw5G_T-NC42txy8", "nodo": "0x9dde2cb61eefe8bc2828a1fde5c05c853206206b", "pais": "EU"},
+  {"clave_x": "cD0uNYtz_YOWDo74z62Z_zAF6bqBzWU9W0HY4JK8uyg", "nodo": "0xe7c138c5e3c9d8603469c443e35e4e07f19473d6", "pais": "EU"}
+ ],
  "manifiesto": "spec/manifiestos/qwen3.5-4b.json",
  "campanas": {
   "ensayo-cerrado": "despliegue/campanas/ensayo-cerrado.json",
