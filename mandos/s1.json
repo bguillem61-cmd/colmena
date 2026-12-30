@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798670124,
-   "modo": "ya",
-   "orden": "export PIDE=98670124065; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -la /w/datos/* | tail -20; ps aux --sort=-%cpu | head -8 | cut -c1-200; nvidia-smi | tail -12; cat /proc/loadavg' 30; python3 -c 'print(\"hecho 98670124065\")'",
-   "paquete": "mandos/s1-1798670124.tgz",
-   "sha": "ab3404338f329e50c647923e1ad008d3c1abb1f27d2ae8162e3605743e003334",
-   "firma": "2a5918dead0bb8b12617c03509a4ab79606c24302e07a39eb3dfb716dc2e3066"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670146,
    "modo": "ya",
    "orden": "export PIDE=98670145827; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat $(ls -t /w/resultados/registros/*1798669834* | head -1) | cut -c1-1200' 20; python3 -c 'print(\"hecho 98670145827\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9d188f654ee38103fc2e81e86c5679f883cdc3b3fda09bcb43fc14f098526f9e"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670357,
+   "modo": "ya",
+   "orden": "export PIDE=98670356525; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza motor-gpu VK_ICD_FILENAMES=/w/egl.json -- bash gpu.sh; python3 -c 'print(\"hecho 98670356525\")'",
+   "paquete": "mandos/s1-1798670357.tgz",
+   "sha": "7be3084ae85aafc42edef690308fd5387168139c746a72d5f0731825aac6ccf5",
+   "firma": "f5666b77d3638d446017f4e6475a8be4fe75b48cd8a5a63b6db84f637957253e"
   }
  ]
 }
