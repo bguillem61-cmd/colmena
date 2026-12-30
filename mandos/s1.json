@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798672969,
-   "modo": "ya",
-   "orden": "export PIDE=98672969169; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -22 /w/r/verdad/cruce2.log | cut -c1-200' 20; python3 -c 'print(\"hecho 98672969169\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "56376faeac171048b5a6f6dd66ef8423c10ddd19c4af4cc0fc1f78ea10856c92"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798673028,
    "modo": "ya",
    "orden": "export PIDE=98673016647; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -22 /w/r/verdad/cruce2.log | cut -c1-200' 20; python3 -c 'print(\"hecho 98673016647\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "13e27f00064ac602db4c0c0938c7f9dc566f920475e0faf9d440bce5e27107a8"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798673232,
+   "modo": "ya",
+   "orden": "export PIDE=98673232324; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a CRUCE /w/r/verdad/cruce3.log | tail -18 | cut -c1-200' 20; python3 -c 'print(\"hecho 98673232324\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "5d1c2744fb29848021ce148ffac189fc735e2a93229afd4827a51259f650c85a"
   }
  ]
 }
