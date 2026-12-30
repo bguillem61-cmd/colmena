@@ -8,6 +8,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1352eae50cb072d4c7ba78cb002799044bb2f8eba2be9ca703b7cae87b449814"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798650417,
+   "modo": "cortar",
+   "orden": "python3 -m enjambre.puerta1 --base /w/pesos --manifiesto datos/grande/manifiesto.json --salida /w/r",
+   "paquete": "mandos/g1-1798650417.tgz",
+   "sha": "7595e9cf3e85d80d09c0a580b02c61ccb79538ee682dc0318a2014a868e5e9bc",
+   "firma": "651d7569d77b25899ba9ab38ac4d0fe942bbce9ba74aa82aebe2d375f81329de"
   }
  ]
 }
