@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g2",
-   "numero": 1798653741,
-   "modo": "ya",
-   "orden": "echo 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 | base64 -d | gunzip > /w/perfil2.py; python3 -W ignore /w/perfil2.py $PWD > /w/r/perfil2.txt 2>&1; grep -aE 'RITMO|Error|error|line ' /w/r/perfil2.txt | cut -c1-200",
-   "paquete": "",
-   "sha": "",
-   "firma": "88b0962abb1fab5af3ddcffa7026bc867266260db8fd5e906c8a189714ac96a4"
-  },
-  {
-   "nombre": "g2",
    "numero": 1798653966,
    "modo": "ya",
    "orden": "echo H4sICA5INWsCA2NvbnYucHkAlVdbb9s2FH7XrzhwX6jV0Sw7y1IFAdoVCzCs24Ahb4Zh0BJtc5FEhZQc20P/+z6SknyJe1mA2BLP/Ts3WhaV0jWZnRlSLQuBT6XTdfsVlWW0bMq0lqrkOXFDDwFYo4rX60iWRuiajYZWOuJ6tZnGszBYalWQKGstSq5Jev25LAXPg4zuaZA2GR/ctQYKXjY8nxshMjYKg1+G9HFIj0P6HZzxzZBu43fjIf08gpXrYDvCqZfTvMxK9ovjhUQmNjIV9xme6l0l7j3TYpkrXsc34R29nElCJoaVg2RIP1A0uaMse23Du/QNG0EmllTITLBySMshbUQqzH08CpOA8LdUmuYkS4LWlWCTMCENS0sWOrJXZqGJzK5M11qVci8YPK+tP8hMZD9a7jNlztR3K6y0LGu2HPz92+Mff9G/5eeE/o1HoxEAYEeG6IrqkH70cSTRePmZCjNAaHlj1vePuhHQpUXdaLjhgk9VyZZtuPZ9zdoX+7eFb9tRlOaqhPJIi+dGamHmK82zuXVr55zfRjViMpUygiFB49BSogVPn164zliWHYzuokzUPIWVIW0jq8cZa6nrIM25MfRRlRvmweBNrSxb9NCWdOvee1PzWqaFqNcq670Hxs5kWm+hf0gvR8Ggbh7h7ktk1rwSKHvrgX++imc9mw1pC1hfpomt6CuKkwPR5vDpkENHRg530yiKWm78PyWziGdZWjT5nG09LXkE4Xd6C4a39ATbTv9T8mSPZmFvwfSVbOSqUDJjuwMRYUWGb8Qcfsx7fFugvEGGmbCD+/iyrpgwqhUS5Ko/tID0yvqMODdPGb8CcW/WYZwdAVwNXcd2TmbzWpRGaXN3CfrsAvQCPJV1w0fkmnQyDr2DrojAIP5nbvRF/A/5Ea9y98XcdI1jXcx6SP9EcwTcBo5WynmxyDhtk3Z6RjjczJeaozVsPXr2IQ2MzJtBGAaLV4IPkaWxBycaZ7a7zhFxiiqEIMvVvfN8SCutmsrcfwy7eGcnGQ2D9JUl22YRr6p853yzQY9moR+K2CDsqIFsVzxghXzBHTaBaNiO7FbRcWO3MbV9klxNZl0Wk3gGlFtCnFyNe0qcjI9I4wSV0pHGyeSINEl6Ah7Dg3+HMV+PTgfyHZAoqr7V7IvMBUPQqMxdyQuZdtNSvILNcntsQA60Tb1bIQO+Vppj2vJ+YPt5PcCCRXHaFWPrk7GBTy1hzSJvDQYnpBYWxwEnbFeF9QzGVFWSW1LqSN5LnlkTSKhPTK13hw58HabunLPGz9wigiKcD3BYCMSxo5TnuAVwDQLKqczOdws2ehza6sXOlUsptADn1MHMWOULwnE+d89hxBcGu6PgW7y4JsWceLY47GXFNIelcNYr6XVcEPO9PTvZZi50sU1FVdOv7gsrwt559slprA8fPn364OPVotJsH06TyWh0pu0NlUoXPJd7XIOwizbCAJVKi1UDWNxozRXGID4NCVOJVIIZc9IkPluaOE3GtJC1Icv4D06eG/BzShsLrZVf8xUno3Ie7M/uLbfvbuytaTy6vv2O+1F1It0Jx98hKU8kLUxWMB5b+VZPeHTNCkwMAd8BSSu4F1oZ1sqcOhzimpmJ7RwDam4VyyHtX08N9OyFYe+njxnjGkJvSOkMN9JMuU5ZynQN8ypdKzzjonA4PZ41bB9tpHhhVwDi1rsWnl9Q+kp9Dx+OueOe1M5RzDHf3KYpbE2oQlHX5yYGlKfUkhZFgealHUd91A10o7G6MKzMOAxUjz4u4NiQNQNCKKJFLto69Eq9mPbBQrZLwH6qsJVWF3PoMjj+6cY+jq/b8E/roAHvcbbu0I7HqiqhC6+iZ5kmN9ezy78SxBb8tTKBMOlpPToVFtNjTW1ofKGlJnBQ1UDczh7TLKSbbV2YnebIMbOVT9RRudzOxXUxWZaID8a7nz99mXe2QFMroenmGlacrq8YmT7PvmEHHBdM/QcHKLY9lA0AAA== | base64 -d | gunzip > /w/conv.py; python3 -W ignore /w/conv.py $PWD > /w/r/conv.txt 2>&1; grep -aE 'RITMO|Error|error' /w/r/conv.txt | cut -c1-300",
@@ -44,6 +35,15 @@
    "paquete": "mandos/g2-1798654584.tgz",
    "sha": "02ba1641f36fcc11259e55ac336972a7d3b7b97276ce47f6ad4f59db585580c4",
    "firma": "ed64704b0c646b30c158864a287fd46e87a83aafd6f3d691f4a6a60a6e95358c"
+  },
+  {
+   "nombre": "g2",
+   "numero": 1798654693,
+   "modo": "ya",
+   "orden": "cut -c1-220 /w/r/perfil3.txt | tail -12; ps aux | grep -c perfil3; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader",
+   "paquete": "",
+   "sha": "",
+   "firma": "38970110b3380744f98a0afc132ee789bfadc3c300b128ae69551cca8db42b92"
   }
  ]
 }
