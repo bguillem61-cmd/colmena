@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798673271,
-   "modo": "ya",
-   "orden": "export PIDE=98673266798; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"CRUCE\\|FAIL\" /w/r/verdad/cruce3.log | tail -18 | cut -c1-160' 20; python3 -c 'print(\"hecho 98673266798\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "923b42534245ae947b2117470f6b253c423c5e99b4bb1278db5d4da58460d0d2"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798673391,
    "modo": "ya",
    "orden": "export PIDE=98673391142; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -ah CRUCE /w/r/verdad/cruce2.log; echo; grep -ah CRUCE /w/r/verdad/cruce3.log' 20; python3 -c 'print(\"hecho 98673391142\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798673857.tgz",
    "sha": "03fa6dfd2dbb78bcc65e9f4745c9b010d2de7b2f329e5ab073998c08545563c1",
    "firma": "d703a2a13a8fb45e0fe6209b67448c5851512572d7833427cd7538601c2bafb6"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674017,
+   "modo": "ya",
+   "orden": "export PIDE=98674016580; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ps aux | grep -E \"apt|dpkg|red |maquina\" | grep -v grep | head -8 | cut -c1-160' 20; python3 -c 'print(\"hecho 98674016580\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "212b087c397163e6ffebf220fc79436180c112e78e07e0dcc9653546a655cc22"
   }
  ]
 }
