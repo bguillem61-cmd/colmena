@@ -8,6 +8,15 @@
    "paquete": "mandos/q4-1798662270.tgz",
    "sha": "c6a5860686e16af9efccf6728ed31e41ee2e38cb58ab1b90f6302411c8e402d2",
    "firma": "a39c375f47250fea189deb69f1a37fc1bfd18cdb07a48cc1383af76fb466e7ef"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798662397,
+   "modo": "ya",
+   "orden": "true; nvidia-smi; ps aux --sort=-%cpu | head -8 | cut -c1-150",
+   "paquete": "",
+   "sha": "",
+   "firma": "aa49ffac4d3845ec474ef171cc226e0d8553d28825da7f324fed9a6296a4b0ac"
   }
  ]
 }
