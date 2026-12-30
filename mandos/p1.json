@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798674772,
-   "modo": "ya",
-   "orden": "export PIDE=98674772078; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJvcmRlbiI6ICJpbXBvcnQgc3lzXG5EPVwiL3cvcmVzdWx0YWRvcy9wYy9jcnVjZS9cIjsgVT1cImh0dHA6Ly84OC41LjgwLjI0Mzo1ODEzMy9maWNoZXJvP3J1dGE9cGMvY3J1Y2UvXCJcbnI9c3lzLm1vZHVsZXNbXCJlbmphbWJyZVwiXS5sZWpvcyh0LHgsW0QrZlwicDEte2t9LnNvYnJlXCIgZm9yIGsgaW4gKDEwLDExLDEyLDEzLDE0LDIwLDIxLDIyLDIzKV0rW1UrZlwicDIte2t9LnNvYnJlXCIgZm9yIGsgaW4gKDkwLDkxLDkyLDkzLDk0LDk1LDk2LDk3KV0pXG5qc29uLmR1bXAocixvcGVuKFwiL3cvcmVzdWx0YWRvcy9wYy9sZWpvcy1wMS5qc29uXCIsXCJ3XCIpKVxuIn0= | base64 -d > /w/pc/buzon/f1.tmp; mv /w/pc/buzon/f1.tmp /w/pc/buzon/f1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98674772078\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "a9cfa2b7aa93e06fb9771a211b06d518d16a7598b1e6cb428db30ed5533f4586"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798674820,
    "modo": "ya",
    "orden": "export PIDE=98674819770; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98674819770\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5d5f7e6c068abf5673c4d9a8e18b23c4891d50280e442ddb2bb9de9d451062ee"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798674973,
+   "modo": "ya",
+   "orden": "export PIDE=98674968696; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nfor k,x in json.load(open('\"'\"'/w/resultados/pc/lejos-p1.json'\"'\"')).items(): print(k,x)\n\" 2>/dev/null; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep -v '\"'\"'it/s'\"'\"' | tail -3 | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98674968696\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "e8043f4eb798f71a7b4bf56fd483d3728f23f7e3c9956e6182fc3cea33f8b81e"
   }
  ]
 }
