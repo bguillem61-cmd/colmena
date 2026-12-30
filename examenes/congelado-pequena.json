@@ -1,0 +1,11 @@
+{
+ "hora": 1798631802,
+ "fase": "pequena",
+ "resultados": {
+  "red1-1": "dcc8b6b1f469c4dc8808be58f4d676080053a6d97c46f89696f454a44e459551",
+  "red1-2": "6377fbe9c657e76956d57aa4092799c10a5a4b7e6bcf896a7663b9e1cf32d15c",
+  "red1-3": "61784a0fc304e794af0cbae0a7003e6d9fda5d15721dd3cd2121612c4679a363",
+  "cuaderno-1": "cabe1dbc125f59c7ea42de78cc4dce2e371e581dd1d5edd5c89639bdb3585e1b",
+  "cuaderno-2": "4ef1f83c59d663bf404f0d6c0dd298503fe5c8aad45a32522a1c7ebbfc01ba7f"
+ }
+}
