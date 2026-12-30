@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798673250,
-   "modo": "ya",
-   "orden": "export PIDE=98673245648; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673245648\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ef75809084243b82b223464dcf32432b5e106c646bac034e8058da44613bceeb"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798673266,
    "modo": "ya",
    "orden": "export PIDE=98673265895; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJvcmRlbiI6InQuZXNjLmZpamFzLnBvcChcImJhY2tlbmRfc2FtcGxpbmdcIiwwKTsgcj0xIiwicmVoYWNlciI6WyJodHRwOi8vODguNS44MC4yNDM6NTgxMzMvZmljaGVybz9ydXRhPXBjL2NydWNlL3AyLTkxLnNvYnJlIiwiaHR0cDovLzg4LjUuODAuMjQzOjU4MTMzL2ZpY2hlcm8/cnV0YT1wYy9jcnVjZS9wMi05Mi5zb2JyZSJdLCJhcG9ydGVzIjoibWIiLCJkZXNkZSI6MjAsImVqZXJjaWNpb3MiOjZ9 | base64 -d > /w/pc/buzon/a2.tmp; mv /w/pc/buzon/a2.tmp /w/pc/buzon/a2.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98673265895\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "0f7ef96167c19b40e825e5c6bd2b19933ab3ddd3decd855ac84d5e7989dcdaec"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798673561,
+   "modo": "ya",
+   "orden": "export PIDE=98673561257; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673561257\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "5780f42c736aa15903cfbd5bf8f1176c285a542ac03ec0bfbb54555b6c95d540"
   }
  ]
 }
