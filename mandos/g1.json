@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798652027,
-   "modo": "cortar",
-   "orden": "python3 -m pip install -q --no-cache-dir --no-deps --require-hashes --break-system-packages --root-user-action=ignore -r enjambre/requisitos-grande.txt; mkdir -p /w/r/dos && cp -r /w/r/calibrar.jsonl /w/r/calibrar-r /w/r/dos/ && python3 -m enjambre.puerta1 --base /w/pesos --manifiesto datos/grande/manifiesto.json --salida /w/r/dos --medir redondeo,velocidad,aporte",
-   "paquete": "mandos/g1-1798652027.tgz",
-   "sha": "ffdd9254126c5d2f6525862a6af92ab2c2aed12c4825f17b03698a2edd53c702",
-   "firma": "f98db1844e65ab62f432f457a0b58c81fa2b1fc3692f152d822efa907218671d"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798652084,
    "modo": "cortar",
    "orden": "rm -rf /w/r/dos; mkdir -p /w/r/dos && cp -r /w/r/calibrar.jsonl /w/r/calibrar-r /w/r/dos/ && python3 -m enjambre.puerta1 --base /w/pesos --manifiesto datos/grande/manifiesto.json --salida /w/r/dos --medir redondeo,velocidad,aporte",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "bbff4ec259008385b302c287882b329a237b66aea0879f70a3df9f28026f1414"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798653076,
+   "modo": "ya",
+   "orden": "python3 -c \"\nimport json;r=json.load(open(\\\"/w/r/dos/medida.json\\\"))\nfor k in (\\\"velocidad\\\",\\\"aporte\\\"): print(k,json.dumps(r.get(k)))\"; tail -c 700 /w/r/registros/mando-1798652084.txt | tr \"\\n\" \"~\"",
+   "paquete": "",
+   "sha": "",
+   "firma": "392727fa394c98db8f67dced17ac0671cf9db088a506f59a2f8b0dc4683ba927"
   }
  ]
 }
