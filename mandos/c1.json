@@ -8,6 +8,15 @@
    "paquete": "mandos/c1-1798674349.tgz",
    "sha": "b551970695c84f73bedc3b61d5776869ceb843d256f50743f0c5a81615575301",
    "firma": "7096b830aee64e74047711503cebec19bc4f5b6eefa7fc88af882e1fda4e66d3"
+  },
+  {
+   "nombre": "c1",
+   "numero": 1798674478,
+   "modo": "ya",
+   "orden": "export PIDE=98674473243; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/ensena/modelos; f=/w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf; [ -f $f ] && [ ! -f /w/ensena/modelos/qwen3.6-35b-a3b-q4_k_xl.gguf ] && ln $f /w/ensena/modelos/qwen3.6-35b-a3b-q4_k_xl.gguf; ls -la /w/ensena/modelos'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98674473243\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "762cc9d0168a94d76c7ad3011455fc090e076989021b5d01ddc4425e633a9b8c"
   }
  ]
 }
