@@ -37,8 +37,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - El servidor que te enseña la página podría cambiarla y leer tus preguntas. La página publicada lleva dentro la lista de
   quién contesta, así que no basta con cambiar un dato, pero sí con cambiar la página entera. Entra solo por las
   direcciones del proyecto, o usa el programa.
-- Todavía no hay claves para firmar las versiones nuevas. Hasta que las haya, el programa no puede avisarte de una
-  versión nueva, tampoco si se descubre un fallo de seguridad.
+- Las tres claves que firman las versiones nuevas del programa son de la empresa, y bastan dos. Quien las robara podría
+  ofrecer un programa falso. Nunca se instala sin que tú pulses.
 
 ## La IA
 

@@ -281,6 +281,7 @@ def main() -> int:
     p.add_argument("--tipo", default="bf16")
     p.add_argument("--corrector", default="comun.correctores:corregir")
     p.add_argument("--cpu", action="store_true", help="sin tarjeta: solo para pruebas")
+    p.add_argument("--solo-en", default="", metavar="CARRERA", help="entra solo en la carrera que se llama así; espera a que le toque y, al acabar, termina")
     p.add_argument("--paciencia", type=float, default=900.0, help="segundos que se insiste al principio si la mesa no contesta: puede estar preparándose")
     de_prueba(p)
     a = p.parse_args()
@@ -292,16 +293,28 @@ def main() -> int:
     while True:
         try:
             conf = linea.json("GET", "/config")
-        except Rechazado:  # contesta, pero ya no es una mesa: solo enseña los resultados
+        except Rechazado:  # contesta, pero ahora no es una mesa: solo enseña los resultados
+            if a.solo_en:  # entre una carrera y otra esa máquina hace otras cosas
+                time.sleep(5)
+                continue
             dice("no hay más carreras")
             return 0
         linea.paciencia = min(linea.paciencia, 300.0)  # si ha contestado y luego calla cinco minutos, es que se ha ido
+        van, quedan = conf.get("carreras") or [], 0
+        if conf.get("nombre") in van:
+            quedan = len(van) - 1 - van.index(conf["nombre"])
+        if a.solo_en and conf.get("nombre") != a.solo_en:
+            if a.solo_en in van[len(van) - quedan:]:
+                time.sleep(3)
+                continue
+            dice(f"{a.solo_en} ya ha pasado, o no es de esta mesa")
+            return 3
         q = argparse.ArgumentParser()
         de_prueba(q)
         x = vars(q.parse_args(shlex.split(conf.get("extras", {}).get(a.nombre, ""))))  # lo que esta carrera pide a este equipo
         entrar_a, salir_a, miente = (x[n] or getattr(a, n) for n in ("entrar_a", "salir_a", "mentir"))
         e = linea.json("GET", "/estado")
-        if e["fin"] and not conf.get("quedan"):
+        if e["fin"] and (a.solo_en or not quedan):
             dice("no hay más carreras")
             return 0
         if not e["fin"] and not (salir_a and e["usados"] >= 60 * salir_a) and not e["equipos"].get(a.nombre, {}).get("fuera"):
@@ -343,7 +356,7 @@ def main() -> int:
         hasta_el_minuto(linea, entrar_a)
     r = e.trabajar()
     dice("fin: " + json.dumps(r, ensure_ascii=False))
-    return OTRA if conf.get("quedan") else 1 if r["fuera"] else 0
+    return OTRA if quedan and not a.solo_en else 1 if r["fuera"] else 0
 
 
 if __name__ == "__main__":

@@ -6,7 +6,9 @@ Cada carrera tiene su carpeta en SALIDA y todas se pueden leer en cualquier mome
 pasan solos a la siguiente (equipo.py). Mientras una corre, la anterior se convierte y se cierra. Con «extras» se dice qué opciones lleva cada
 equipo en esa carrera, por ejemplo {"a3": "--salir-a 12"}. Si una falla, se dice y se sigue con la siguiente. Y con «despues», una orden que se
 ejecuta cuando ya han acabado todas, para no quitarle tarjeta a ninguna: en ella $COPIA es la carpeta del añadido cerrado y $CARRERA la de su carrera.
-En la lista también cabe otro trabajo cualquiera de esta máquina, {"nombre": "cuaderno-1", "orden": "python3 -m abierto.carrera …"}, que se hace en su turno.
+
+En la lista caben también, cada cosa en su turno, otro trabajo cualquiera de esta máquina, {"nombre": "cuaderno-1", "orden": "python3 -m abierto.carrera …"},
+y ayudar en una carrera de otra máquina, {"nombre": "red4-1", "unirse": "http://IP:PUERTO"}. Así cada máquina se alquila una vez y va encadenando.
 """
 
 from __future__ import annotations
@@ -78,6 +80,17 @@ def copia(e: Path) -> Path:
     return sorted((e / "copias").glob("paso-*"))[-1]
 
 
+def ayudar(nombre: str, mesa: str, como: str, base, equipo: list[str]) -> bool:
+    """Trabaja en una carrera de otra máquina hasta que acaba. Si se le va la luz a propósito, espera a que termine sin volver a entrar."""
+    paciencia = "1500"  # al principio la otra puede estar todavía preparándose
+    while True:
+        r = subprocess.run([sys.executable, "-m", "enjambre.equipo", "--mesa", mesa, "--nombre", como, "--solo-en", nombre, "--base", str(base), "--trabajo", tempfile.mkdtemp(),
+                            "--paciencia", paciencia, *equipo]).returncode
+        if r != -9:
+            return r == 0
+        paciencia = "300"
+
+
 def carrera(e: Path, base, puerto: int, publica: Path, nombre: str, equipo: list[str]) -> None:
     """Abre la mesa, pone a trabajar al equipo de esta máquina y espera a que se acabe. Falta convertir y cerrar el añadido."""
     aqui = f"http://127.0.0.1:{puerto}"
@@ -110,18 +123,25 @@ def main() -> None:
     cs = json.loads(a.carreras) if a.carreras.lstrip().startswith("[") else [{"nombre": a.nombre, "ajustes": a.carreras, "despues": a.despues}]
     detras, mal = [], []
 
+    def decir_cerrada(nombre: str, d: Path) -> None:
+        """metodo.json lleva el sha256 de cada fichero: con el suyo queda todo congelado."""
+        if (d / "metodo.json").exists():
+            print(f"CERRADA {nombre} {hashlib.sha256((d / 'metodo.json').read_bytes()).hexdigest()}", flush=True)
+
     def acabar(e: Path) -> None:
         try:
             cerrar(e, a.base, a.llama)
-            print(f"CERRADA {e.name}: {copia(e)}", flush=True)
+            decir_cerrada(e.name, copia(e))
+            for f in e.glob("estado-*.npy"):  # los números a medias de la mesa: un giga por carrera que ya no hace falta
+                f.unlink()
         except (subprocess.CalledProcessError, IndexError, OSError) as x:
             mal.append(e.name)
             print(f"FALLA al cerrar {e.name}: {x}", flush=True)
 
     def poner_mesas() -> None:
-        for i, c in enumerate(cs):
+        for c in cs:
             if "ajustes" in c:
-                crear(a.salida / c["nombre"], a.base, a.manifiesto, a.bolsa, [*shlex.split(c["ajustes"]), "--nombre", c["nombre"], "--quedan", str(sum("ajustes" in x for x in cs[i + 1:])),
+                crear(a.salida / c["nombre"], a.base, a.manifiesto, a.bolsa, [*shlex.split(c["ajustes"]), "--nombre", c["nombre"], "--carreras", ",".join(x["nombre"] for x in cs if "ajustes" in x),
                                                                              "--extras", json.dumps(c.get("extras") or {})])
 
     @contextlib.contextmanager
@@ -144,9 +164,20 @@ def main() -> None:
     for i, c in enumerate(cs):
         e = a.salida / c["nombre"]
         if "orden" in c:
+            for h in detras:  # el examen necesita cerradas las redes de aquí
+                h.join()
+            if c["nombre"].startswith("examen"):  # lo que hay hasta ahora, para verlo sin esperar al final
+                subprocess.run([sys.executable, "-m", "enjambre.resumen", "escribir", str(a.salida)])
             print(f"TRABAJO {c['nombre']}: {c['orden']}", flush=True)
             with a_la_vista():
                 hacer(c["nombre"], c["orden"])
+            decir_cerrada(c["nombre"], e)
+            continue
+        if "unirse" in c:
+            print(f"AYUDA EN {c['nombre']}, {c['unirse']}", flush=True)
+            with a_la_vista():
+                if not ayudar(c["nombre"], c["unirse"], a.nombre, a.base, shlex.split(a.equipo)):
+                    print(f"no ha llegado al final de {c['nombre']}", flush=True)  # le han echado, o esa mesa ya no está: se sigue con lo siguiente
             continue
         while mesas.is_alive() and not (e / "mesa.json").exists():
             time.sleep(0.2)
@@ -169,7 +200,7 @@ def main() -> None:
         with a_la_vista():
             for c in pendientes:
                 e = a.salida / c["nombre"]
-                print(f"DESPUÉS DE {c['nombre']}, cerrada con {hashlib.sha256((copia(e) / 'metodo.json').read_bytes()).hexdigest()}: {c['despues']}", flush=True)
+                print(f"DESPUÉS DE {c['nombre']}: {c['despues']}", flush=True)
                 hacer("lo de después de " + c["nombre"], c["despues"], COPIA=str(copia(e)), CARRERA=str(e))
     sys.exit(1 if mal else 0)
 

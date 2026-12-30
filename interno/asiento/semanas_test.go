@@ -356,16 +356,40 @@ func TestUnaEpocaImposibleNoParaLaRed(t *testing.T) {
 	}
 }
 
-// Lo mismo si lo que falla son sus cuentas: ni salen, ni nadie llega a proponerlas. También eso son intentos.
+// Lo mismo si lo que falla son sus cuentas: ni salen, ni nadie llega a proponerlas. También eso son intentos. Y a quien vuelve de
+// un apagón cuando los demás ya siguen adelante le parecerá que se la saltan, porque a él sí le salen: no lo frena.
 func TestUnaEpocaSinCuentasNoParaLaRed(t *testing.T) {
 	b := nuevoBanco(t, func(_ *redfalsa.Opciones, b *banco) {
-		b.conf = func(_ int, c *Config) { c.Cadena, c.Tiempos.Saltar = otraCaja{c.Cadena}, 10 }
+		b.conf = func(i int, c *Config) {
+			if c.Tiempos.Saltar = 10; i < 6 {
+				c.Cadena = otraCaja{c.Cadena}
+			}
+		}
 	})
+	ctx := context.Background()
 	nodos := b.nodos(3)
 	b.epoca(0, nodos)
 	b.epoca(1, nodos)
+	b.pasos(2, time.Second)
+	for i := 6; i < 9; i++ {
+		b.apagado[i].Store(true)
+	}
 	b.madurar(1)
-	b.hastaPagada(1, 200)
+	for n := 0; ; n++ {
+		if p, _ := b.mem.Pendiente(ctx); p.Hay {
+			break
+		} else if n > 200 {
+			t.Fatal("la época 0 para la red para siempre")
+		}
+		b.pasos(1, 2*time.Second)
+	}
+	for i := 6; i < 9; i++ {
+		b.apagado[i].Store(false)
+	}
+	b.hastaPagada(1, 60)
+	if v, _ := b.mem.Vetos(ctx, 1); v != 0 {
+		t.Fatal("se ha vetado un salto que tocaba")
+	}
 	if r := b.iguales(1); r.Recibos != 21 {
 		t.Fatalf("%+v", r)
 	}

@@ -3,9 +3,10 @@
     python3 -m enjambre.examinar --examen 4 --examenes URL --redes URL --versiones '[{"version": "base", "votos": 3, "copias": ["breve"], "todo": true},
         {"version": "red4", "red": "red4-1", "todo": true}, {"version": "red1", "red": "red1-1"}]' --salida $SALIDA
 
-Baja REDES/NOMBRE.tgz (los hace `recoger --redes`) y EXAMENES/examen-K.preguntas.jsonl, y espera si todavía no están. Sin «todo», contesta solo los
+Si la red se ha hecho en esta misma máquina, usa la de aquí; si no, baja REDES/NOMBRE.tgz (los hace `recoger --redes`). Baja EXAMENES/examen-K.preguntas.jsonl,
+y espera si todavía no está. Sin «todo», contesta solo los
 tipos practicados. «copias»: las mismas preguntas con la frase breve o dichas con otras palabras. «votos»: respuestas con azar a cada pregunta de los
-tipos practicados. «curva», N:M: N respuestas con azar a M de ellas. «publicas»: contesta además EXAMENES/publicas.preguntas.jsonl.cif, que va cifrado
+tipos practicados. «curva», N:M: N respuestas con azar a M de ellas. «solo_copias»: sin las preguntas normales, que las contesta otra máquina. «publicas»: contesta además EXAMENES/publicas.preguntas.jsonl.cif, que va cifrado
 porque son preguntas de otros (bajar.py). Deja SALIDA/respuestas/K-VERSION/ y publicas-VERSION/. Si una versión falla, se dice y se sigue.
 """
 
@@ -40,6 +41,13 @@ def recoger(de: Path, a: Path) -> None:
     print("CONTESTADO", a.name, flush=True)
 
 
+def carpeta(salida: Path, v: dict) -> Path:
+    """Dónde está, o dónde se dejará, el método cerrado de una versión."""
+    d = salida / v.get("red", v["version"])
+    copias = sorted(d.glob("copias/paso-*/metodo.json"))
+    return copias[-1].parent if copias else d
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--examen", type=int, required=True)
@@ -54,14 +62,14 @@ def main() -> None:
     k, mal = a.examen, []
     datos, salida = Path(a.datos), Path(a.salida)
     for v in a.versiones:
-        d = salida / v.get("red", v["version"])
+        d = carpeta(salida, v)
         try:
             if v.get("red"):
                 if not (d / "metodo.json").exists():
                     bajar(f"{a.redes}/{v['red']}.tgz", d, espera=a.espera)
             elif not (d / "metodo.json").exists():
                 correr("abierto.carrera", v["version"], "--semilla", 1, "--salida", d)
-            for copia in ("preguntas", *v.get("copias", [])):
+            for copia in (*(() if v.get("solo_copias") else ("preguntas",)), *v.get("copias", [])):
                 f = datos / f"examen-{k}.{copia}.jsonl"
                 if not f.exists():
                     bajar(f"{a.examenes}/{f.name}", f, espera=a.espera)
@@ -77,7 +85,7 @@ def main() -> None:
             mal.append(v["version"])
             print(f"FALLA {v['version']}: {e}", flush=True)
     for v in (v for v in a.versiones if v.get("publicas") and v["version"] not in mal):  # al final y sin esperar: si no están, lo demás ya está hecho
-        d, f = salida / v.get("red", v["version"]), datos / "publicas.preguntas.jsonl"
+        d, f = carpeta(salida, v), datos / "publicas.preguntas.jsonl"
         try:
             if not f.exists():
                 bajar(f"{a.examenes}/{f.name}.cif", f, espera=min(a.espera, 3))

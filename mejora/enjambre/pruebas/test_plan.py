@@ -4,11 +4,13 @@ import argparse
 import base64
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
 import threading
 import time
+import zlib
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -70,11 +72,18 @@ def test_lo_cifrado_solo_lo_lee_quien_tiene_la_invitacion():
             bajar.descifrar(b, inv)
 
 
-def test_que_tasa_se_elige():
+def test_que_tasa_se_elige(tmp_path, monkeypatch):
     """La de más aciertos, salvo que una menor quede a menos de un error típico."""
     n = lambda k: {i: {"laxo": i < k, "fin": "eog", "fichas": 3} for i in range(400)}
     assert serie.elegir({2e-5: n(100), 5e-5: n(200), 1e-4: n(120)}) == 5e-5
     assert serie.elegir({2e-5: n(100), 5e-5: n(200), 1e-4: n(200)}) == 5e-5
+    for v, k in ((2e-5, 100), (5e-5, 200), (1e-4, 120)):  # y lo mismo si cada una se ha hecho en una máquina
+        d = tmp_path / f"m-{v:g}" / f"lr-{v:g}"
+        fo.guardar_json(d / "mesa.json", {"ajustes": {"lr": v}})
+        fo.guardar_jsonl(d / "copias" / "paso-1" / "examen-apartados" / "respuestas.jsonl", [{"q": i} | x for i, x in n(k).items()])
+    monkeypatch.setattr(sys, "argv", ["serie", "--cambia", "lr", "--salida", str(tmp_path / "todo"), "--juntar", *(str(x) for x in tmp_path.glob("m-*/lr-*"))])
+    serie.main()
+    assert json.loads((tmp_path / "todo" / "lr.json").read_text())["elegido"] == 5e-5
     mezcla = {i: {"laxo": (i * 7) % 400 < 199, "fin": "eog", "fichas": 3} for i in range(400)}
     assert serie.comparar(n(200), mezcla)[0] == 0.25 < serie.comparar(n(200), mezcla)[1] and serie.elegir({2e-5: mezcla, 1e-4: n(200)}) == 2e-5
 
@@ -136,6 +145,51 @@ def test_dos_carreras_seguidas_y_su_examen(base, tmp_path):
     sale = {f.name: [(x["q"], x["a"]) for g in ("respuestas", "votos") if (f / f"{g}.jsonl").exists() for x in fo.leer_jsonl(f / f"{g}.jsonl")] for f in (tmp_path / "s" / "respuestas").iterdir()}
     assert r.returncode == 1 and "EXAMEN 7 sin ['nohay']" in r.stdout, r.stdout[-2000:] + r.stderr[-2000:]
     assert {n: len(x) for n, x in sale.items()} == {"7-base": 6 + 4 * 2 + 2 * 2, "7-base-breve": 4 + 2 * 4, "7-red1": 4, "7-red2": 6, "publicas-base": 2, "publicas-red2-7": 2}
+
+
+@pytest.mark.skipif(not (SRC / "convert_lora_to_gguf.py").exists(), reason="falta el código de llama.cpp (LLAMA_SRC)")
+def test_cada_maquina_encadena_lo_suyo(base, tmp_path):
+    """Tres máquinas, cada una con su lista: la suya propia, ayudar a otra, y examinar lo que ha hecho ella. Nadie se cuela en la carrera que no le toca."""
+    corta = "--segundos 2 --ejercicios-base 2 --max-fichas 16 --repasar 1 --huecos 24 --apartar 40 --repetir si --azar "
+    puertos = {n: serie.puerto_libre() for n in "xyz"}
+    x = f"http://127.0.0.1:{puertos['x']}"
+    examen = lambda k, v, red: (f"python3 -m enjambre.examinar --examen {k} --examenes file://{tmp_path}/ex --espera 3 --opciones '--cpu --tipo f32 --filas 8 --max-fichas 16' --versiones '"
+                                + json.dumps([{"version": v} | ({"red": red} if red else {"solo_copias": True, "copias": ["breve"]})]) + "'")
+    listas = {
+        "x": [{"nombre": "x-sola", "ajustes": corta + "01" * 32 + " --pasos-max 2"}, {"nombre": "junta-1", "ajustes": corta + "02" * 32 + " --pasos-max 4 --equipos-al-empezar 3", "extras": {"z": "--salir-a 0.03"}},
+              {"nombre": "examen", "orden": examen(7, "red1", "x-sola") + " ; " + examen(7, "red2", "junta-1")}, {"nombre": "junta-2", "ajustes": corta + "03" * 32 + " --pasos-max 2 --equipos-al-empezar 2"}],
+        "y": [{"nombre": "y-sola", "ajustes": corta + "04" * 32 + " --pasos-max 2"}, {"nombre": "junta-1", "unirse": x}, {"nombre": "examen", "orden": examen(7, "base", "")}, {"nombre": "junta-2", "unirse": x}],
+        "z": [{"nombre": "junta-1", "unirse": x}, {"nombre": "nohay", "unirse": x}]}
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "python3").write_text(f'#!/bin/sh\nexec {sys.executable} "$@"\n')
+    (tmp_path / "bin" / "python3").chmod(0o755)
+    ps = {n: subprocess.Popen([sys.executable, "-u", "-m", "enjambre.turnos", "--carreras", json.dumps(l), "--nombre", n, "--equipo", " ".join(EQUIPO), "--bolsa", str(base / "bolsa.jsonl"), "--llama", str(SRC),
+                               "--puerto", str(puertos[n]), "--salida", str(tmp_path / n)], cwd=paquete.MEJORA, stdout=open(tmp_path / f"{n}.txt", "w"), stderr=subprocess.STDOUT,
+                              env=AMB | {"BASE": str(base / "base"), "MANIFIESTO": str(base / "man.json"), "DATOS": str(tmp_path / f"d-{n}"), "PATH": f"{tmp_path}/bin:{os.environ['PATH']}"})
+          for n, l in listas.items()}
+    dice = lambda n: (tmp_path / f"{n}.txt").read_text()
+    try:
+        t = time.monotonic()
+        while "todavía no: examen-7" not in dice("x") or "todavía no: examen-7" not in dice("y"):
+            assert time.monotonic() - t < 250 and ps["x"].poll() is None, {n: dice(n)[-1500:] for n in ps}
+            time.sleep(0.5)
+        (tmp_path / "ex").mkdir()  # el examen no existe hasta que las tres han cerrado lo suyo
+        filas = [{"q": f"7-P-{i:04d}", "enunciado": e["enunciado"], "idioma": "es", "max": 16} for i, e in zip(range(3), fo.leer_jsonl(base / "bolsa.jsonl"))]
+        fo.guardar_jsonl(tmp_path / "ex" / "examen-7.breve.jsonl", filas)
+        fo.guardar_jsonl(tmp_path / "ex" / "examen-7.preguntas.jsonl", filas)
+        assert {n: p.wait(250) for n, p in ps.items()} == {"x": 0, "y": 0, "z": 0}, {n: dice(n)[-1500:] for n in ps}
+    finally:
+        for p in ps.values():
+            p.kill()
+    quienes = {n: set(he.cuentas(tmp_path / n)) for n in ("x/x-sola", "x/junta-1", "x/junta-2", "y/y-sola")}
+    print(quienes)
+    assert quienes["x/x-sola"] == {"x"} and quienes["y/y-sola"] == {"y"} and {"x", "y"} <= quienes["x/junta-1"] and quienes["x/junta-2"] == {"x", "y"}
+    for n in ("x-sola", "junta-1", "junta-2"):
+        h = he.hechos(tmp_path / "x" / n)
+        assert not h["echados"] and h["pagado_igual_que_aceptado"]
+    assert {f.name for f in (tmp_path / "x" / "respuestas").iterdir()} == {"7-red1", "7-red2"} and {f.name for f in (tmp_path / "y" / "respuestas").iterdir()} == {"7-base-breve"}
+    assert "nohay ya ha pasado" in dice("z") and "SE VA LA LUZ" in dice("z") and dice("x").index("CERRADA junta-1") < dice("x").index("TRABAJO examen")
+    assert dice("x").count("RESUMEN 1/") == 1 and not list((tmp_path / "x").glob("*/estado-*.npy"))
 
 
 def test_a_su_hora_entran_salen_y_mienten(base, tmp_path):
@@ -203,19 +257,15 @@ def test_todas_las_ordenes_del_plan_se_entienden(tmp_path, monkeypatch):
                 trozo = []
             else:
                 trozo.append(x)
-    todo, vistos = pl.plan("5e-5", "1e-4", 3000, 400, 45, "https://x/examenes", "https://x/redes"), set()
+    todo, vistos = pl.plan("5e-5", "1e-4", examenes="https://x/examenes", redes="https://x/redes"), set()
     for n, t in todo.items():
         assert bool(t.carrera) != bool(t.orden) and t.minutos > 5 and t.deja, n
-        ordenes = [t.orden or "", t.carrera.get("despues", "")]
         ajustes = [t.carrera["ajustes"]] if t.carrera else []
-        for modulo, args in (y for o in ordenes for y in programas(o)):
+        for modulo, args in (y for o in (t.orden, t.carrera.get("despues", "")) for y in programas(o)):
             a = comprobar(modulo, args)
             vistos.add(modulo)
             if modulo == "enjambre.serie":
                 ajustes.append(a.ajustes + " --" + a.cambia.split("=")[0] + " " + a.cambia.split("=")[1].split(",")[0])
-            if modulo == "enjambre.examinar":
-                assert a.versiones[0]["version"] == "base" and all(set(v) <= {"version", "red", "votos", "copias", "curva", "todo", "publicas"} for v in a.versiones)
-                assert all(v["red"] in todo for v in a.versiones if "red" in v)
         for x in ajustes:
             a = comprobar("enjambre.mesa", ["crear", "--carpeta", "c", "--config", "c", "--manifiesto", "m", "--banco", "b", *shlex.split(x)])
             assert len(bytes.fromhex(a.azar)) == 32 and 0 < a.lr <= 2e-4 and a.minutos in (15, 30, 120)
@@ -224,34 +274,57 @@ def test_todas_las_ordenes_del_plan_se_entienden(tmp_path, monkeypatch):
     assert vistos == {"enjambre.primera", "enjambre.serie", "enjambre.examinar", "enjambre.bajar", "enjambre.hechos", "abierto.carrera", "abierto.examen", "abierto.campana", "abierto.grande"}
     assert todo["red1-1"].carrera["ajustes"].split()[1] == todo["red4-1"].carrera["ajustes"].split()[1] != todo["red4-2"].carrera["ajustes"].split()[1]
 
-    # La tabla de PLAN.md dice los mismos minutos que salen de aquí.
-    filas = [l for l in (paquete.MEJORA / "enjambre" / "PLAN.md").read_text(encoding="utf-8").splitlines() if l.startswith("| ") and "`" in l.split("|")[2]]
-    nombrados = set()
-    for l in filas:
-        c = l.split("|")
-        for grupo in c[2].replace("`", "").split(","):
-            minutos = [m["minutos"] for m in pl.maquinas(grupo.strip().split("+"), pl.plan())]
-            assert {str(x) for x in minutos} == set(c[3].replace("×", " ").replace("y", " ").split()) - {"1", "3"}, (grupo, minutos, c[3])
-            nombrados |= set(grupo.strip().split("+"))
-    assert nombrados == set(todo)
+    # Cada red la examina la máquina que la ha hecho, y entre todas contestan exactamente lo que hace falta.
+    salen, quien = [], pl.reparto()
+    for m, l in pl.EXAMENES.items():
+        for k, vs in l:
+            for v in vs:
+                assert set(v) <= {"version", "red", "votos", "copias", "curva", "todo", "publicas", "solo_copias"} and ("red" not in v or v["red"] in quien[m])
+                salen += [f"{k}-{v['version']}{c}" for c in ([] if v.get("solo_copias") else [""]) + [f"-{x}" for x in v.get("copias", [])]] + ([f"{v['version']}-{k}-publicas"] if v.get("publicas") else [])
+    toca = [f"{k}-{x}" for k in range(1, 7) for x in ("base", "base-breve")] + ["1-base-otras", "2-base-otras"] + [f"{k}-metodo-aprender" for k in (1, 2, 3)]
+    toca += [f"{k}-metodo-cuaderno{c}" for k in (1, 2) for c in ("", "-otras")] + [f"{k}-{x}" for k in (4, 5, 6) for x in ("red1", "red4", "sola")] + ["4-red2", "5-red2", "4-control"]
+    assert sorted(salen) == sorted([*toca, "base-4-publicas", "red4-4-publicas", "red4-5-publicas", "red4-6-publicas"])
+
+    # Nadie espera a quien no llega, los exámenes van cuando se ha cerrado todo, y la hora de borrarse llega después de acabar.
+    for sin in ((), pl.DESPUES_DEL_EXAMEN):
+        h = pl.horario(pl.reparto(sin), pl.plan())
+        ex = {m: next((i, f) for n, i, f in l if n.startswith("examen-")) for m, l in h.items()}
+        assert len({i for i, _ in ex.values()}) == 1 and all(f <= ex[m][0] - pl.PREGUNTAS for m, l in h.items() for n, _, f in l if n not in pl.DESPUES_DEL_EXAMEN and not n.startswith("examen-"))
+        assert [n for n, _, _ in h["a2"]][:4] == ["red4-1", "red4-2", "red4-3", "cambios"] and h["y"][1][1:] == h["x"][1][1:]
+        ms = [m for d in (None, {"a1": "http://1.2.3.4:5"}, {"x": "http://6.7.8.9:5"}) for m in pl.maquinas("fase3", pl.plan("5e-5", "1e-4"), sin, d)]
+        assert [m["nombre"] for m in ms] == ["a1", "x", "z", "s1", "s2", "s3", "a2", "a3", "a4", "y"]
+        assert all(m["minutos"] >= h[m["nombre"]][-1][2] + pl.HOLGURA for m in ms) and (max(m["minutos"] for m in ms) > 280) == (not sin)
+        ayudan = {m["nombre"]: {x["unirse"] for x in json.loads(m["ajustes"]) if "unirse" in x} for m in ms}
+        assert ayudan["a3"] == {"http://1.2.3.4:5"} and ayudan["y"] == {"http://6.7.8.9:5"} and not ayudan["a1"]
+
+    # Las tablas de PLAN.md dicen lo mismo que sale de aquí.
+    md, dicho, h = (paquete.MEJORA / "enjambre" / "PLAN.md").read_text(encoding="utf-8"), {}, pl.horario(pl.reparto(), pl.plan())
+    for l in (l for l in md.splitlines() if l.startswith("| `")):
+        c = [x.strip() for x in l.split("|")[1:-1]]
+        for n in c[0].replace("`", "").split(", "):
+            dicho[n] = int(c[1])
+            if n in h:
+                for x, i, f in re.findall(r"`([a-z0-9-]+)` (\d+)-(\d+)", c[2]):
+                    assert (x, int(i), int(f)) in [(a, round(b), round(c)) for a, b, c in h[n]], (n, x)
+    pasan = {m["nombre"]: m["minutos"] for d in (None, {"a1": "u"}, {"x": "u"}) for m in pl.maquinas("fase3", pl.plan(), (), d)}
+    sueltas = {n: pl.maquinas(n, pl.plan())[0]["minutos"] for n in ("primera", "calibrar-a", "calibrar-b", "tasa", "tasa-1", "tasa-2", "tasa-3", "grande-1")}
+    assert dicho == pasan | sueltas
 
     paquete.empaquetar({"mejora/x": b"1"}, tmp_path / "p.tgz")
     paquete.empaquetar({f"datos/{n}": b"1" for n in ("bolsa.jsonl",)}, tmp_path / "d.tgz")
     sitio = {"paquete": "https://x/p.tgz", "paquete_fichero": tmp_path / "p.tgz", "datos": "https://x/d.tgz", "datos_fichero": tmp_path / "d.tgz"}
-    for grupo, papeles in (("red4-1+red4-2+cambios", ["mesa", "equipo", "equipo", "equipo"]), ("red1-1+cuaderno-1", ["mesa"]), ("tasa", ["orden"]), ("grande-1", ["orden"])):
-        ms = pl.maquinas(grupo.split("+"), todo)
-        assert [m["papel"] for m in ms] == papeles
-        for m in ms:
-            x = json.loads(pl.escribir(m, grupo, sitio, "http://1.2.3.4:5", tmp_path / "o").read_text())
-            c = json.loads(base64.urlsafe_b64decode(x["env"]["CONF"] + "=="))
-            assert c["PAPEL"] == m["papel"] and abs(int(x["env"]["HASTA"]) - time.time() - 60 * m["minutos"]) < 5 and x["env"]["NOMBRE"] == m["nombre"]
-            assert c.get("SIN_MODELO") == ("1" if grupo == "grande-1" else None) and c.get("MESA") == ("http://1.2.3.4:5" if m["papel"] == "equipo" else None)
-            if m["papel"] == "mesa":
-                assert [y["nombre"] for y in json.loads(c["AJUSTES"])] == grupo.split("+")
+    for grupo, mesas in (("fase3", None), ("fase3", {"a1": "http://1.2.3.4:5"}), ("tasa", None), ("grande-1", None), ("sola-2", None)):
+        for m in pl.maquinas(grupo, todo, (), mesas):
+            x = json.loads(pl.escribir(m, grupo, sitio, tmp_path / "o").read_text())
+            c = json.loads(zlib.decompress(base64.urlsafe_b64decode(x["env"]["CONF"] + "==")))
+            assert c["PAPEL"] == m["papel"] and abs(int(x["env"]["HASTA"]) - time.time() - 60 * m["minutos"]) < 5 and x["env"]["NOMBRE"] == m["nombre"] and c["AJUSTES"] == m["ajustes"] and len(x["env"]["CONF"]) < 2000
+            assert c.get("SIN_MODELO") == ("1" if grupo == "grande-1" else None) and ("DATOS" in c) == bool(m["datos"])
     with pytest.raises(SystemExit, match="referencia.jsonl"):
-        pl.escribir(pl.maquinas(["primera"], todo)[0], "primera", sitio, "", tmp_path / "o")
-    with pytest.raises(SystemExit, match="antes que los demás"):
-        pl.maquinas(["cuaderno-1", "red1-1"], todo)
+        pl.escribir(pl.maquinas("primera", todo)[0], "primera", sitio, tmp_path / "o")
+    with pytest.raises(SystemExit, match="dirección de: paquete"):
+        pl.escribir(pl.maquinas("tasa", todo)[0], "tasa", sitio | {"paquete": "URL"}, tmp_path / "o")
+    with pytest.raises(SystemExit, match="varias máquinas"):
+        pl.maquinas("red4-1", todo)
 
 
 def test_la_marca_se_cuenta():

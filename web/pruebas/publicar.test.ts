@@ -75,11 +75,12 @@ test("cada cosa que le falta a la red impide publicar", () => {
 test("con todo en su sitio, la red va dentro de la página y las firmas siguen a versiones.json", () => {
   rellenar();
   pon("cmd/red/red.json", red);
+  pon("herramientas/versiones.json", { claves: [], fuentes: [] });
   assert.equal(construir().bien, true);
   const version = /VERSION = "([0-9a-f]{16})"/;
   const antes = version.exec(lee("sw.js"))![1];
   assert.match(lee("index.html"), /<script id="red" type="application\/json">null<\/script>/);
-  assert.equal(JSON.parse(lee("hechos.json")).datos.claves_version, 0, "hoy no hay ninguna clave");
+  assert.equal(JSON.parse(lee("hechos.json")).datos.claves_version, 0, "sin claves de versión, la página dice que no las hay");
   const f = orden("fijar-red.mjs", "../cmd/red/red.json");
   assert.match(f.dice, /2 puertas y 1 equipos/);
   assert.ok(lee("index.html").includes('"puertas":["https://a.ejemplo","https://b.ejemplo"]'));

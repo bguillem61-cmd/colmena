@@ -61,10 +61,10 @@ AJUSTES = {
 }
 
 
-def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", quedan=0, extras=None, **ajustes) -> dict:
+def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", carreras=(), extras=None, **ajustes) -> dict:
     """Escribe la carpeta de la mesa: ajustes, ejercicios y el añadido de partida. Después nada de esto cambia.
 
-    `quedan`: las carreras que vienen detrás en la misma dirección (turnos.py). `extras`: {equipo: opciones} solo para esta carrera.
+    `carreras`: los nombres de todas las que se van a hacer en esta dirección, por orden (turnos.py). `extras`: {equipo: opciones} solo para esta.
     """
     c = Path(carpeta)
     if (c / "mesa.json").exists():
@@ -89,7 +89,7 @@ def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", q
     man = json.loads((c / "manifiesto.json").read_text(encoding="utf-8"))
     formas = {n: list(f) for n, f in modelos.tensores_peft(config, a["objetivos"], a["r"]).items()}
     conf = {"ajustes": a, "azar": azar, "formas": formas, "manifiesto": fo.sha_fichero(c / "manifiesto.json"), "banco": fo.sha_fichero(c / "banco.jsonl"),
-            "ejercicios": len(ids), "origen": man["modelo"]["origen"], "nombre": nombre, "quedan": quedan, "extras": extras or {}}
+            "ejercicios": len(ids), "origen": man["modelo"]["origen"], "nombre": nombre, "carreras": list(carreras), "extras": extras or {}}
     conf["id"] = hashlib.sha256(fo.linea(conf).encode()).hexdigest()[:12]
     fo.guardar_json(c / "mesa.json", conf)
     return conf
@@ -283,6 +283,7 @@ class Mesa(ventana.Carpeta):
     def _deshacer(self, quien: str) -> None:
         """Vuelve a dar todos los pasos sin nada de lo que aportó `quien`. Lo publicado no cambia: el siguiente cambio lleva a todos al limpio."""
         t0, x, opt = time.monotonic(), pq.plano_inicial(self.formas, bytes.fromhex(self.conf["azar"])), pq.Adam(self.n)
+        estaban = self.vivos()
         for h in self.historia:
             xs, ejercicios = [], 0
             for f, w, v in h["aportes"]:
@@ -293,6 +294,8 @@ class Mesa(ventana.Carpeta):
                         xs.append((pq.desempaquetar(carga, self.n, self.a["bits_subida"]), w, v, cab["posiciones"]))
             x = self._avanzar(x, opt, self._sumar(xs)[0], ejercicios, h["lr"])[0]
         self.x, self.opt = x, opt
+        for n in estaban:  # mientras tanto nadie ha podido decir que sigue ahí
+            self.equipos[n]["visto"] = time.monotonic()
         self._suceso("deshecho", quien, pasos=len(self.historia), segundos=round(time.monotonic() - t0, 1))
 
     def _juntar(self) -> tuple[np.ndarray | None, int, int, list]:
@@ -546,7 +549,7 @@ def main() -> None:
     q.add_argument("--lista", help="los ejercicios que se practican, un {\"e\": id} por línea; si falta, toda la bolsa menos los apartados")
     q.add_argument("--banco", nargs="+", required=True)
     q.add_argument("--nombre", default="")
-    q.add_argument("--quedan", type=int, default=0, help="las carreras que vienen detrás en la misma dirección")
+    q.add_argument("--carreras", type=lambda t: [x for x in t.split(",") if x], default=[], help="los nombres de todas las que se harán en esta dirección, por orden")
     q.add_argument("--extras", type=json.loads, default={}, help='JSON {equipo: opciones} solo para esta carrera, por ejemplo {"a3": "--salir-a 12"}')
     for n, v in AJUSTES.items():
         q.add_argument("--" + n.replace("_", "-"), type=type(v), default=None)
@@ -558,7 +561,7 @@ def main() -> None:
     a = p.parse_args()
     if a.que == "crear":
         aj = {n: getattr(a, n) for n in AJUSTES if getattr(a, n) is not None}
-        c = crear(a.carpeta, json.loads(Path(a.config).read_text()), a.manifiesto, a.banco, a.lista, a.azar, a.nombre, a.quedan, a.extras, **aj)
+        c = crear(a.carpeta, json.loads(Path(a.config).read_text()), a.manifiesto, a.banco, a.lista, a.azar, a.nombre, a.carreras, a.extras, **aj)
         print(f"{c['ejercicios']} ejercicios; añadido de {sum(x * y for x, y in c['formas'].values()) / 1e6:.1f} millones de números")
         return
     m = Mesa(a.carpeta, ventana.invitacion(), a.publica)

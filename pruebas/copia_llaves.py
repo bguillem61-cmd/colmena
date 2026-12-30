@@ -196,7 +196,7 @@ def main():
         r.corre([red, "cartera", "crear", "--datos", dn, "--sin-contrasena"])
         cuentas.append(json.loads(r.corre([red, "cartera", "ver", "--datos", dn, "--json"]).stdout)["cuenta"].lower())
         r.lanza(f"voluntario{i + 1}", [red, "nodo", "--red", fred, "--datos", dn, "--huecos", 1, "--estado", "0"], d)
-    pagadas = lambda: [e for e in range(k.leer("moneda", "proximaEpoca()")) if k.leer("caja", "epocas(uint32)", e)]
+    pagadas = lambda: r.pagadas(k)
     trabajan = lambda: sum((json.loads(r.get(altas()["a"]["url"] + "/v1/estado")).get("ordenadores") or {}).values()) >= 4
     r.espera("los voluntarios trabajan", trabajan, 120)
     hora("la red funciona con los nueve puestos y cuatro voluntarios")

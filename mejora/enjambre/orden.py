@@ -22,6 +22,7 @@ import re
 import sys
 import time
 import urllib.request
+import zlib
 from pathlib import Path
 
 VAST = "https://console.vast.ai/api/v0/instances/"
@@ -58,10 +59,10 @@ e=os.environ
 print("borrando:",u.urlopen(u.Request("%s"+e["CONTAINER_ID"]+"/",method="DELETE",headers={"Authorization":"Bearer "+e["CONTAINER_API_KEY"]}),timeout=30).read(),flush=True)""" % VAST
 
 
-# Las variables con espacios o signos van juntas en CONF, en letras que ninguna consola puede estropear por el camino.
-ABRIR = """import base64,json,os,shlex
+# Las variables con espacios o signos van juntas en CONF, comprimidas y en letras que ninguna consola puede estropear por el camino.
+ABRIR = """import base64,json,os,shlex,zlib
 c=os.environ.get("CONF","")
-for k,v in json.loads(base64.urlsafe_b64decode(c+"="*(-len(c)%4))or"{}").items():print("export %s=%s"%(k,shlex.quote(v)))"""
+for k,v in json.loads(zlib.decompress(base64.urlsafe_b64decode(c+"="*(-len(c)%4)))if c else"{}").items():print("export %s=%s"%(k,shlex.quote(v)))"""
 
 
 def guion(raiz="/w") -> str:
@@ -100,7 +101,7 @@ def variables(a) -> dict:
     v = {"PAPEL": a.papel, "PAQUETE_SHA": a.sha, "AJUSTES": a.ajustes,
          "PAQUETE": a.paquete or (a.mesa.rstrip("/") + "/PAQUETE.tgz" if a.mesa else ""), "DATOS_SHA": a.datos_sha, "DATOS": a.datos, "MESA": a.mesa,
          "DESPUES": a.despues, "EXTRA": a.extra, "SIN_MODELO": "1" if a.sin_modelo else ""}
-    conf = base64.urlsafe_b64encode(json.dumps({k: x for k, x in v.items() if x}).encode()).decode().rstrip("=")
+    conf = base64.urlsafe_b64encode(zlib.compress(json.dumps({k: x for k, x in v.items() if x}).encode(), 9)).decode().rstrip("=")
     return {"NOMBRE": a.nombre, "HASTA": str(cuando(a.hasta)), "CONF": conf}
 
 

@@ -455,6 +455,10 @@ func (a *Asiento) guardarFinal(ctx context.Context, f tipos.Final, trae *tipos.S
 		} else {
 			s, o, err = a.traer(ctx, f.ID, f.T, firman)
 		}
+		var z *Rechazo
+		if errors.As(err, &z) && z.Codigo == codPronto {
+			return 0, err
+		}
 		if err != nil {
 			return 0, no(http.StatusConflict, "sin_objeto", "Este puesto no tiene ese objeto y no consigue copiarlo de otro.").en(5 * time.Second)
 		}
@@ -552,6 +556,7 @@ func (a *Asiento) traer(ctx context.Context, id, tipo string, primero []int) (ti
 		}
 	}
 	err := errors.New("ningún puesto lo tiene")
+	var z *Rechazo
 	for _, i := range orden {
 		if ctx.Err() != nil {
 			return tipos.Sobre{}, nil, ctx.Err()
@@ -560,6 +565,9 @@ func (a *Asiento) traer(ctx context.Context, id, tipo string, primero []int) (ti
 		c, fin := context.WithTimeout(ctx, a.t.Peticion)
 		e := a.pedir(c, i, http.MethodGet, "/v1/objetos/"+id, nil, &s, maxSobre)
 		fin()
+		if errors.As(e, &z) && z.Codigo == codPronto {
+			return s, nil, e // los demás dirán lo mismo
+		}
 		if e != nil {
 			err = e
 			continue

@@ -36,6 +36,7 @@ func correrArbitro(ctx context.Context, args []string) error {
 	ficheros := op.String("ficheros", "", "carpeta con el manifiesto, la campaña y el banco; vacío = se bajan de una puerta")
 	modelo := op.String("manifiesto", "", "fichero con el manifiesto del modelo, si no lo dan las puertas")
 	cada := op.Duration("estado", time.Minute, "cada cuánto escribir una línea con el estado; 0 = nunca")
+	detalle := op.Bool("detalle", false, "escribe también los detalles técnicos")
 	if err := leer(op, args); err != nil {
 		return err
 	}
@@ -67,7 +68,11 @@ func correrArbitro(ctx context.Context, args []string) error {
 			return fmt.Errorf("este ordenador todavía no es árbitro de esta red. Su dirección pública es %s: tiene que estar en «arbitros» de red.json. La clave está en %s y no sale de aquí", dirDe(k.Arbitro), dir)
 		}
 	}
-	c.Registro = slog.New(slog.NewTextHandler(os.Stderr, nil))
+	nivel := slog.LevelInfo
+	if *detalle {
+		nivel = slog.LevelDebug
+	}
+	c.Registro = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: nivel}))
 	aviso := func(s string) { c.Registro.Info(s) }
 	fmt.Printf("Árbitro: %s\n%s\n", dirDe(c.Clave), red.Perfil.Aviso)
 	otras := porComas(*puerta)

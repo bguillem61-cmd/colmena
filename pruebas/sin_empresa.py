@@ -77,7 +77,7 @@ def main():
     dia, gen = R["perfil"]["dia"], R["contratos"]["genesis"]
     epoca = lambda t=None: int(((t or time.time()) - gen) // (7 * dia))
     proxima = lambda: k.leer("moneda", "proximaEpoca()")
-    pagadas = lambda: [e for e in range(proxima()) if k.leer("caja", "epocas(uint32)", e)]
+    pagadas = lambda: r.pagadas(k)
     semanas = lambda: [k.leer("caja", "semanas(address)", x) for x in cuentas]
     hora("la empresa lleva los 9 puestos y 7 voluntarios trabajan", t0)
     r.espera("dos épocas pagadas", lambda: len(pagadas()) >= 2, 600, 1)

@@ -362,7 +362,7 @@ def camino(x, g, t0):
     saldo = lambda y: k.leer("moneda", "balanceOf(address)", y)
     dia, gen = R["perfil"]["dia"], c["genesis"]
     faltan = lambda seg: max(0, seg - time.time())
-    epocas_pagadas = lambda: [e for e in range(k.leer("moneda", "proximaEpoca()")) if r.pagado(k, e)]
+    epocas_pagadas = lambda: r.pagadas(k)
     contesta = lambda u: r.get(u + "/v1/salud") == b"ok"
     print(f"  contratos: moneda {c['moneda']}, liquidador {c['liquidador']}. Empieza {time.strftime('%H:%M:%S', time.gmtime(gen))} UTC; una semana dura {7 * dia} segundos", flush=True)
     l.paso("los contratos existen, están enlazados y la moneda nace cerrada", k.leer("liquidador", "MONEDA()") == int(c["moneda"], 16) and k.leer("moneda", "apertura()") <= gen + 365 * dia
@@ -374,12 +374,10 @@ def camino(x, g, t0):
     print(f"  todo encendido a los {time.time() - t0:.0f} s", flush=True)
 
     # Primer pago: 7 DIA de trabajo, 30 de espera y 3 para frenarlo.
-    r.espera("el primer pago", lambda: k.leer("moneda", "acunado()") > 0 and epocas_pagadas(), faltan(gen + 40 * dia) + 20 * dia + 900, 2)
+    r.espera("el primer pago", epocas_pagadas, faltan(gen + 40 * dia) + 20 * dia + 900, 2)
     g.mira()
     e0 = epocas_pagadas()[0]
-    ac, bov, fon = k.leer("moneda", "acunado()"), saldo(c["boveda"]), saldo(c["fondo"])
-    l.paso("de cada 100 monedas creadas, 85 para quien trabaja, 10 para la empresa y 5 para el fondo", ac > 0 and ac % 20 == 0 and 0 < bov * 10 <= ac and fon * 20 == bov * 10,
-           "85/10/5 exacto", {"creadas": ac / 1e18, "bóveda": bov / 1e18, "fondo": fon / 1e18})
+    l.paso("de cada 100 monedas creadas, 85 para quien trabaja, 10 para la empresa y 5 para el fondo", *r.reparto(k, R))
     l.paso("ninguna moneda llegó antes de 40 DIA", time.time() >= gen + (7 * e0 + 40) * dia, gen + (7 * e0 + 40) * dia, int(time.time()))
     r.espera("cobran los voluntarios", lambda: sum(saldo(y) > 0 for y in honradas) >= min(3, len(honradas)), 180 + 14 * dia, 2)
     l.paso("quien ayuda cobra sin hacer nada ni tener ETH", sum(saldo(y) > 0 for y in honradas) >= min(3, len(honradas)) and not any(saldo_eth(y) for y in honradas), "todas cobran, sin ETH",
@@ -456,7 +454,7 @@ def camino(x, g, t0):
         y = x.ordena("comprobar", "--red", fred, "--epoca", e, mal=True)
         l.paso(f"red comprobar rehace la semana {e} y da lo mismo que la cadena", y.returncode == 0, 0, (y.stdout + y.stderr)[-300:])
         u = R["puestos"][1]["url"]
-        y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puesto", u, "--epoca", e, "--antes", gastar.puntos_de(u, e - 1)], 600, mal=True)
+        y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puesto", u, "--epoca", e], 600, mal=True)
         l.paso(f"el segundo programa rehace la semana {e} y da lo mismo", y.returncode == 0, 0, (y.stdout + y.stderr)[-300:])
     pagadas = epocas_pagadas()
     if getattr(x, "sobras", None):

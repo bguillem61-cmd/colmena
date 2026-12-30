@@ -254,7 +254,7 @@ func (a *Asiento) getObjeto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if falta := a.maduroMs(g.O) - a.ahora().UnixMilli(); falta > 0 {
-		a.negar(w, r, no(http.StatusTooEarly, "pronto", "Ese trabajo se enseña cuando acabe su plazo de entrega.").en(time.Duration(falta)*time.Millisecond))
+		a.negar(w, r, no(http.StatusTooEarly, codPronto, "Ese trabajo se enseña cuando acabe su plazo de entrega.").en(time.Duration(falta)*time.Millisecond))
 		return
 	}
 	s, err := a.alm.sobre(id)

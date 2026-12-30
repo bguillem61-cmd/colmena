@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -21,7 +22,11 @@ const (
 	maxLista      = 128 << 20 // listas de identificadores y resúmenes: el de 100.000 recibos con sus repasos ocupa 63 MB
 	porLista      = 20000     // identificadores por respuesta cuando se pide solo lo nuevo
 	maxReintentos = 12
+	codPronto     = "pronto" // nadie enseña un trabajo hasta que acaba su plazo de entrega
 )
+
+// errPronto: lo que sigue en la lista de ese puesto es demasiado reciente. Se vuelve a pedir en otra vuelta.
+var errPronto = errors.New("todavía no enseñan los trabajos más recientes")
 
 // acusePublico es el acuse que un puesto dio a un objeto, sin repetir lo que ya se sabe.
 type acusePublico struct {
@@ -126,17 +131,29 @@ func (a *Asiento) copiar(ctx context.Context) {
 	if len(l) > 3 && n%6 != 1 {
 		l = l[:3]
 	}
-	errs := a.aTodos(ctx, 4*a.t.Peticion, func(ctx context.Context, i int) error {
+	de := func(ctx context.Context, i int) error {
 		for _, e := range l {
 			if _, err := a.copiarFinales(ctx, i, e, false); err != nil {
 				return err
+			}
+			if a.yo == SinPuesto {
+				continue
 			}
 			if err := a.copiarAcuses(ctx, i, e); err != nil {
 				return err
 			}
 		}
 		return nil
-	})
+	}
+	var errs [tipos.NumPuestos]error
+	if a.yo != SinPuesto {
+		errs = a.aTodos(ctx, 4*a.t.Peticion, de)
+	} else { // a quien solo arbitra le falta todo: de uno en uno, para no bajar nueve veces lo mismo
+		for _, i := range rand.Perm(tipos.NumPuestos) {
+			errs[i] = de(ctx, i)
+			a.marcha.visto(i, errs[i], a.ahora())
+		}
+	}
 	caidos := 0
 	for i, err := range errs {
 		if i != a.yo && err != nil {
@@ -189,7 +206,7 @@ func (a *Asiento) copiarFinales(ctx context.Context, i int, e uint32, todos bool
 		return 0, err
 	}
 	n := 0
-	if len(faltan) > porPaquete { // ha estado apagado mucho rato: se baja todo de una vez
+	if len(faltan) > porPaquete && (desde == 0 || a.yo != SinPuesto) { // ha estado apagado mucho rato: se baja todo de una vez
 		if n, err = a.copiarPaquete(ctx, i, e, faltan); err == nil {
 			faltan, err = a.faltan(faltan)
 		}
@@ -199,6 +216,9 @@ func (a *Asiento) copiarFinales(ctx context.Context, i int, e uint32, todos bool
 	}
 	m, err := a.copiarIDs(ctx, i, faltan, !todos)
 	n += m
+	if errors.Is(err, errPronto) {
+		return n, nil
+	}
 	if err == nil && l.Sigue > 0 {
 		a.copias.avanzar(lugar, l.Sigue)
 	}
@@ -260,6 +280,10 @@ func (a *Asiento) copiarIDs(ctx context.Context, i int, ids []string, saltar boo
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if z := new(Rechazo); errors.As(err, &z) && z.Codigo == codPronto {
+			return errPronto // van por orden de llegada: los que siguen también son recientes
+		}
+		a.reg.Debug("no consigo copiar algo de otro puesto", "id", ids[k], "de", i+1, "motivo", err)
 		a.copias.fallado(ids[k], true)
 		if fallos++; fallos > 40 {
 			return fmt.Errorf("el puesto %d anuncia finales que no se pueden copiar: %w", i+1, err)

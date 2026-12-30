@@ -112,7 +112,7 @@ def test_maquinas_nuevas_de_principio_a_fin(tmp_path):
         hasta("a1", f"MESA {aqui}")
         nace("equipo", "a2", mesa=aqui, datos_sha="")  # esta se baja el código de la mesa
         o = hasta("a1", "todavía no: examen.jsonl")  # la red ya está cerrada y las preguntas aún no existen
-        cerrado, antes = o.split("cerrada con ")[1][:64], resumen.leer(o)
+        cerrado, antes = o.split("CERRADA a1 ")[1][:64], resumen.leer(o)
         fo.guardar_jsonl(d / "examen.jsonl", [di.ejercicio(i) for i in range(500, 506)])
         o = hasta("a1", "LISTO")
         x = resumen.leer(o)

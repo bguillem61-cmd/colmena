@@ -62,7 +62,7 @@ def corre(orden, plazo=120, mal=False):
 
 def rpc(m, *p, url=""):
     q = json.dumps({"jsonrpc": "2.0", "id": 1, "method": m, "params": list(p)}).encode()
-    with urllib.request.urlopen(urllib.request.Request(url or RPC, data=q, headers={"Content-Type": "application/json"}), timeout=20) as r:
+    with urllib.request.urlopen(urllib.request.Request(url or RPC, data=q, headers={"Content-Type": "application/json", "User-Agent": "red-pruebas/1"}), timeout=20) as r:
         j = json.loads(r.read())
     if "error" in j:
         raise RuntimeError(j["error"])
@@ -186,15 +186,9 @@ def main():
     pregunta(red, d, ps, serv, falso)
 
     # 6. Primer pago.
-    def pagada():
-        return k.leer("moneda", "proximaEpoca()") > 0 and k.leer("moneda", "acunado()") > 0
-    espera("primer pago", pagada, 1500 if lento else 420, 1)
-    e = k.leer("moneda", "proximaEpoca()") - 1
-    ac = k.leer("moneda", "acunado()")
+    e = espera("primer pago", lambda: pagadas(k), 1500 if lento else 420, 1)[0]
     print(f"  primer pago (época {e}) a los {time.time() - t0:.0f} s", flush=True)
-    bov = k.leer("moneda", "balanceOf(address)", R["contratos"]["boveda"])
-    fon = k.leer("moneda", "balanceOf(address)", R["contratos"]["fondo"])
-    paso("reparto 85/10/5 exacto", ac % 20 == 0 and bov == ac // 10 and fon == ac // 20, f"{ac // 10} y {ac // 20}", f"{bov} y {fon}")
+    paso("reparto 85/10/5 exacto", *reparto(k, R))
     paso("la empresa no ha cobrado nada todavía", k.leer("moneda", "balanceOf(address)", empresa) == 0 and k.leer("boveda", "liberable()") == 0, 0, k.leer("boveda", "liberable()"))
     cob = espera("cobro automático", lambda: (lambda s: s if sum(s) else None)([k.leer("caja", "ganado(address)", x) for x in cuentas]), 60)
     espera("todos cobran", lambda: k.leer("caja", "comprometido()") == 0 or None, 60)
@@ -242,9 +236,29 @@ def repasan(red, d, k, R, cuentas, tramposo, t0):
     paso("con repasos, el segundo calculador da lo mismo", r.returncode == 0, 0, r.stdout[-400:] + r.stderr[-400:])
 
 
+PAGO = {}  # (moneda, época cerrada) → si cobró alguien: ya no cambia
+
+
 def pagado(k, e):
-    """Si esa época se pagó. Las que pasan sin informe no tienen raíz."""
-    return e < k.leer("moneda", "proximaEpoca()") and k.leer("caja", "epocas(uint32)", e) != 0
+    """Si en esa época cobró alguien. Las que no tienen bastante trabajo comprobado también se cierran, pero solo crean 20 unidades."""
+    q = k.c["moneda"], e
+    if q not in PAGO:
+        if e >= k.leer("moneda", "proximaEpoca()"):
+            return False
+        hasta = k.leer("moneda", "acunadoAntes(uint32)", e + 1) or k.leer("moneda", "acunado()")
+        PAGO[q] = k.leer("caja", "epocas(uint32)", e) != 0 and hasta - k.leer("moneda", "acunadoAntes(uint32)", e) > 20
+    return PAGO[q]
+
+
+def pagadas(k):
+    return [e for e in range(k.leer("moneda", "proximaEpoca()")) if pagado(k, e)]
+
+
+def reparto(k, R):
+    """(si es exacto, lo que debía salir, lo que hay). Al Fondo le tocan además 17 unidades por cada época en la que no cobró nadie."""
+    s = lambda x: k.leer("moneda", "balanceOf(address)", R["contratos"][x])
+    ac, bov, fon, sin = k.leer("moneda", "acunado()"), s("boveda"), s("fondo"), k.leer("moneda", "proximaEpoca()") - len(pagadas(k))
+    return ac > 0 and ac % 20 == 0 and bov == ac // 10 and fon - ac // 20 in range(0, 17 * sin + 1, 17), f"{ac // 10} y {ac // 20}", f"{bov} y {fon}"
 
 
 def prestar(modelos, destino):

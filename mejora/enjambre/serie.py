@@ -5,6 +5,10 @@
 Cada carrera usa los mismos programas que una red de verdad (mesa, equipo y final), así que lo que se elige aquí vale allí. La nota sale de
 los ejercicios apartados de la bolsa, que ninguna carrera practica, contestados sin azar. No se toca ningún examen.
 
+Con prisa, cada valor puede ir en una máquina, `--cambia lr=2e-5` y demás, y al final se juntan y se elige igual:
+
+    python3 -m enjambre.serie --cambia lr --juntar A/lr-2e-05 B/lr-5e-05 C/lr-0.0001 --salida CARPETA
+
 La regla, escrita antes de ver nada: gana el valor con más aciertos; pero si uno más pequeño queda a menos de un error típico de él, se coge el
 más pequeño de los que cumplen eso. Con más equipos la tasa todavía sube, y una tasa corta solo aprende más despacio; una larga lo estropea.
 """
@@ -66,11 +70,19 @@ def main() -> None:
     p.add_argument("--examen", default="", help="opciones de abierto.examen")
     p.add_argument("--base", default=os.environ.get("BASE"))
     p.add_argument("--manifiesto", default=os.environ.get("MANIFIESTO"))
-    p.add_argument("--bolsa", required=True)
+    p.add_argument("--bolsa")
+    p.add_argument("--juntar", nargs="+", type=Path, default=[], metavar="CARPETA", help="carreras ya hechas en otras máquinas: solo elige")
+    p.add_argument("--sin-base", action="store_true", help="no examina el modelo de partida, que solo hace falta para saber cuánto mejora cada uno")
     p.add_argument("--llama", default=str(RAIZ / "llama"))
     p.add_argument("--salida", type=Path, default=os.environ.get("SALIDA"))
     a = p.parse_args()
-    nombre, valores = a.cambia.split("=")
+    nombre, _, valores = a.cambia.partition("=")
+    if a.juntar:
+        por = {json.loads((e / "mesa.json").read_text())["ajustes"][nombre]: notas(turnos.copia(e)) for e in a.juntar}
+        a.salida.mkdir(parents=True, exist_ok=True)
+        (a.salida / f"{nombre}.json").write_text(json.dumps({"ajuste": nombre, "valores": {f"{v:g}": resumen(n) for v, n in sorted(por.items())}, "elegido": elegir(por)}, ensure_ascii=False, indent=1) + "\n",
+                                                 encoding="utf-8")
+        return print("ELEGIDO:", nombre, f"{elegir(por):g}")
     por, filas, t0 = {}, {}, time.monotonic()
 
     def examinar(d: Path, apartados: Path) -> dict:
@@ -101,6 +113,8 @@ def main() -> None:
         guardar()
     if not por:
         raise SystemExit("ninguna carrera ha llegado al final")
+    if a.sin_base:
+        return guardar(elegido=elegir(por))
     base = a.salida / "base"
     if not (base / "metodo.json").exists():
         correr("abierto.carrera", "base", "--semilla", 1, "--salida", base, "--base", a.base, "--manifiesto", a.manifiesto)

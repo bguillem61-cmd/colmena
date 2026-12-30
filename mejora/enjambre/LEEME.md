@@ -28,6 +28,8 @@ grande vale, salvo ruido, por *k* pasos pequeños (Malladi y otros, 2022, arXiv 
   notas, mira si esas fichas son las que salen con el azar público y repite el cálculo. No se repiten desde cero porque dos
   tarjetas distintas eligen de vez en cuando una ficha distinta, y desde ahí la respuesta entera cambia.
 - Si no cuadra, un tercero desempata, y el que falla queda fuera. Con solo dos equipos no hay desempate: queda apuntado.
+- Todo lo que aportó quien queda fuera **se deshace**: la mesa vuelve a dar los pasos sin ello y los demás reciben el añadido limpio como un
+  cambio más. Con treinta pasos tarda menos de un minuto.
 - Un aporte más grande de lo normal se recorta a tres veces la mediana; si pasa de seis y hay tres equipos o más, no cuenta. En
   los dos casos se repasa.
 - Con tres equipos o más, ninguno pesa más de la mitad de un paso.
@@ -71,7 +73,8 @@ borra a los dos minutos. Un equipo se borra al acabar. Una mesa espera a que se 
 antes si se recogen con `--acabar`, que sí necesita la invitación.
 
 Las órdenes de la comparación entera las hace `enjambre.plan`; están contadas en `PLAN.md`. En vez de los ajustes de una carrera se le puede
-dar a la mesa una lista, y las mismas máquinas las hacen una detrás de otra (`turnos.py`). Los equipos pasan solos a la siguiente. Con
+dar a la máquina una lista (`turnos.py`): carreras suyas, carreras de otra en las que ayuda, exámenes y cualquier otro trabajo, uno detrás de
+otro. Así se prepara una sola vez y no se queda parada. Con
 `--sin-modelo`, una orden cualquiera corre en cualquier imagen que traiga bash y Python 3.12, sin bajar el modelo ni instalar nada.
 
 Sin `--paquete` o sin `--datos`, la máquina abre su puerto y espera a que se los suban con `enjambre.recoger --subir`, también con la
@@ -100,5 +103,5 @@ python -m pytest enjambre/pruebas
 
 Comprueban que un equipo solo hace lo mismo que `grpo.py`; que tres dan el mismo paso que uno; que se puede entrar a mitad, apagar un
 equipo y la mesa de golpe y seguir; que quien inventa respuestas o manda de más queda fuera; que la orden de arranque, tal cual, monta la
-mesa, une otra máquina, examina y deja recoger los resultados; que dos carreras seguidas en las mismas máquinas no se mezclan; y que cada
-orden del plan la entiende el programa al que llama.
+mesa, une otra máquina, examina y deja recoger los resultados; que dos carreras seguidas en las mismas máquinas no se mezclan; que varias
+máquinas con listas distintas se encuentran donde toca; y que cada orden del plan la entiende el programa al que llama.

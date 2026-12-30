@@ -14,7 +14,11 @@ import (
 // Correr hace el trabajo de fondo hasta que se cancele ctx. Un fallo en una tarea no para a las demás.
 // Si otra cuenta ocupa este puesto, para y devuelve ErrSillaPerdida.
 func (a *Asiento) Correr(ctx context.Context) error {
-	a.reg.Info("puesto en marcha", "direccion", a.dir.Hex(), "arbitro", a.arb != nil)
+	que := "puesto"
+	if a.yo == SinPuesto {
+		que = "árbitro"
+	}
+	a.reg.Info(que+" en marcha", "direccion", a.dir.Hex(), "arbitro", a.arb != nil)
 	ctx, parar := context.WithCancelCause(ctx)
 	defer parar(nil)
 	var g sync.WaitGroup
@@ -54,7 +58,7 @@ func (a *Asiento) Correr(ctx context.Context) error {
 		a.reg.Warn("otra cuenta ocupa ahora este puesto: dejo de llevarlo", "titular", texto(a.r.Sillas().Titular(a.yo).Quien))
 		return ErrSillaPerdida
 	}
-	a.reg.Info("puesto parado")
+	a.reg.Info(que + " parado")
 	return ctx.Err()
 }
 

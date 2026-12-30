@@ -76,7 +76,7 @@ def main():
         cuentas.append(json.loads(r.corre([red, "cartera", "ver", "--datos", dn, "--json"]).stdout)["cuenta"].lower())
         r.lanza(f"voluntario{i + 1}", [red, "nodo", "--red", fred, "--datos", dn, "--huecos", 1, "--estado", "0"], d)
     epoca = lambda: int((time.time() - R["contratos"]["genesis"]) // (7 * dia))
-    pagadas = lambda: [e for e in range(k.leer("moneda", "proximaEpoca()")) if k.leer("caja", "epocas(uint32)", e)]
+    pagadas = lambda: r.pagadas(k)
     hora("la red funciona con tres servidores y cuatro voluntarios")
 
     # Lo que hace quien propone algo: no tiene ningún puesto, solo una cartera que paga la comisión.
