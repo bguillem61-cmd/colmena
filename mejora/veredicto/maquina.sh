@@ -26,7 +26,7 @@ if [ "$que" = calibrar ]; then
   mkdir -p "$(dirname "$salida")"
   preparar_motor
   cd "$raiz"
-  base=$(python3 -m examen_base.preparar modelo "$modelo" "$trabajo/modelos")
+  base=$(python3 -m examen_base.preparar modelo "$modelo" "$trabajo/modelos") || { echo "no he podido preparar el modelo «$modelo»; los que hay están en examen_base/modelos.json" >&2; exit 2; }
   exec python3 -m veredicto.calibrar medir "$salida" --base "$base" --manifiesto "../spec/manifiestos/$modelo.json" --parte "$parte" --por-nivel "$por_nivel" "${extra[@]}"
 fi
 

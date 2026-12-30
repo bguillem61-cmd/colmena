@@ -12,5 +12,6 @@
   {"type":"error","name":"ClaveVacia","inputs":[]},
   {"type":"error","name":"DominioInvalido","inputs":[]},
   {"type":"error","name":"NoAutorizado","inputs":[]},
-  {"type":"error","name":"SinAnuncio","inputs":[]}
+  {"type":"error","name":"SinAnuncio","inputs":[]},
+  {"type":"error","name":"YaAprobado","inputs":[]}
 ]

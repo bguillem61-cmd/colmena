@@ -1,0 +1,65 @@
+"""Baja un fichero a una máquina y, si todavía no existe, espera a que exista. Solo biblioteca estándar.
+
+    python3 -m enjambre.bajar URL DESTINO [--sha SHA256] [--espera MINUTOS]
+
+Esperar sirve para el examen: sus preguntas no se fabrican hasta que todo lo que se va a examinar está cerrado, así que la máquina que ha
+acabado de aprender aguarda a que se publiquen. Un .tgz se abre dentro de DESTINO, que entonces es una carpeta.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import tarfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+
+def bajar(url: str, destino, sha="", espera=0.0, cada=20.0) -> str:
+    """Devuelve el sha256 de lo que ha llegado. `espera`, en minutos: cuánto se insiste si no está."""
+    destino, fin, i, dicho = Path(destino), time.monotonic() + 60 * espera, 0, 0.0
+    while True:
+        # Al insistir se cambia la dirección con algo que no significa nada: los servidores intermedios recuerdan un rato que no estaba.
+        u = f"{url}{'&' if '?' in url else '?'}n={int(time.time())}" if i and url.startswith("http") else url
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "enjambre/1", "Cache-Control": "no-cache"}), timeout=120) as r:
+                b = r.read()
+            h = hashlib.sha256(b).hexdigest()
+            if not sha or h == sha:
+                break
+            fallo = f"su sha256 es {h} y tiene que ser {sha}"
+        except (OSError, urllib.error.HTTPError) as e:
+            fallo = str(e)
+        i += 1
+        if time.monotonic() > fin and i > 4:
+            raise SystemExit(f"no se puede bajar {url}: {fallo}")
+        if time.monotonic() - dicho > 120 or not dicho:
+            print(f"todavía no: {url.rsplit('/', 1)[-1]} ({fallo}); queda por esperar {max(0.0, fin - time.monotonic()) / 60:.0f} min", flush=True)
+            dicho = time.monotonic()
+        time.sleep(cada if espera else 2 * i)
+    if url.split("?")[0].endswith((".tgz", ".tar.gz")):
+        destino.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(fileobj=io.BytesIO(b)) as t:
+            t.extractall(destino, filter="data")
+    else:
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_bytes(b)
+    print(f"{url.rsplit('/', 1)[-1]}: {len(b)} bytes, sha256 {h}", flush=True)
+    return h
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("url")
+    p.add_argument("destino")
+    p.add_argument("--sha", default="")
+    p.add_argument("--espera", type=float, default=0.0, metavar="MINUTOS")
+    a = p.parse_args()
+    bajar(a.url, a.destino, a.sha, a.espera)
+
+
+if __name__ == "__main__":
+    main()

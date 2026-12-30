@@ -233,6 +233,8 @@ def decidir(carpeta: Path, banco=None) -> dict:
         v["avisos"].append("el código ha cambiado desde la congelación, algo que solo se admite en un ensayo")
     if d["misma_maquina"]:
         v["avisos"].append("el repaso se hizo en la misma máquina, algo que solo se admite en un ensayo")
+    if len({m.rsplit("-", 1)[-1][:7] for m in d["motores"]}) > 1:  # b13368-7b923e60a: número y versión exacta del código
+        v["avisos"].append("las respuestas salieron de versiones distintas del motor: " + ", ".join(d["motores"]))
     if r["exploratorio"]:
         v["avisos"].append(f"menos de {REGLA['h_tipos_min']} tipos nunca practicados o de {REGLA['h_grupos_min']} grupos: lo máximo posible es HABILIDAD")
     return v

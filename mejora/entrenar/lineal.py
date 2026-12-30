@@ -6,6 +6,9 @@ Transformers trae las fórmulas sencillas, que dan el mismo resultado pero tiene
 - al escribir, cada ficha copia unas doce veces la memoria de la respuesta, que en Qwen3.5-4B ocupa 50 MB.
 
 `poner(modulo)` cambia esas cuatro funciones en el módulo de Transformers. `pruebas/test_lineal.py` las compara con las suyas.
+
+`acelerar(escritor)` va un poco más allá, solo para escribir: la memoria se lee en cada ficha, pero se cambia de ocho en ocho.
+Mover esos 50 MB por respuesta es lo que más tarda en una tarjeta, y así se mueven unas tres veces menos.
 """
 
 from __future__ import annotations
@@ -59,6 +62,89 @@ def regla_ficha(query, key, value, g, beta, initial_state, output_final_state=Tr
     sale = leido[:, 1] + (k * q).sum(-1, keepdim=True) * cambio
     estado.mul_(decae[..., None]).addcmul_(k[..., None], cambio[:, None])
     return sale.reshape(query.shape[0], 1, -1, v.shape[-1]).to(query.dtype), initial_state if output_final_state else None
+
+
+OCHO = 8  # cambios que se juntan antes de tocar la memoria
+
+
+class _Pendiente:
+    """Lo que le falta a una memoria M: la de verdad es  escala · M + claves' · cambios."""
+
+    def __init__(self, estado, dk: int, dv: int):
+        n = estado.shape[0] * estado.shape[1]
+        self.n, self.escala = 0, torch.ones(n, 1, 1, device=estado.device)
+        self.claves, self.cambios = torch.zeros(n, OCHO, dk, device=estado.device), torch.zeros(n, OCHO, dv, device=estado.device)
+
+
+def _asentar(estado) -> None:
+    p = getattr(estado, "pendiente", None)
+    if p and p.n:
+        estado.flatten(0, 1).mul_(p.escala).baddbmm_(p.claves.transpose(1, 2), p.cambios)
+        p.n = 0
+        p.escala.fill_(1.0)
+        p.claves.zero_()
+        p.cambios.zero_()
+
+
+def asentar(cache) -> None:
+    """Pone al día las memorias. Hay que llamarla antes de que nadie cambie, copie o lea filas de ellas."""
+    for c in cache.layers:
+        for e in (getattr(c, "recurrent_states", None) or {}).values():
+            if e is not None:
+                _asentar(e)
+
+
+def regla_ficha_a_ochos(query, key, value, g, beta, initial_state, output_final_state=True, use_qk_l2norm_in_kernel=False, **_):
+    """Como `regla_ficha`, pero solo escribe en la memoria una vez de cada ocho."""
+    if query.shape[1] != 1 or initial_state.dtype != torch.float32:
+        raise ValueError("esta cuenta es para una ficha y con la memoria en float32")
+    if use_qk_l2norm_in_kernel:
+        query, key = _unidad(query), _unidad(key)
+    q, k, v = (x[:, 0].flatten(0, 1).to(torch.float32) for x in (query, key, value))
+    q, b, decae = q * q.shape[-1] ** -0.5, beta[:, 0].flatten()[:, None].to(torch.float32), g[:, 0].flatten()[:, None, None].to(torch.float32).exp()
+    p = getattr(initial_state, "pendiente", None)
+    if p is None:
+        p = initial_state.pendiente = _Pendiente(initial_state, k.shape[-1], v.shape[-1])
+    p.escala.mul_(decae)
+    p.cambios.mul_(decae)
+    dos = torch.stack([k, q], 1)
+    leido = torch.baddbmm(torch.bmm(dos, initial_state.flatten(0, 1)) * p.escala, torch.bmm(dos, p.claves.transpose(1, 2)), p.cambios)
+    cambio = (v - leido[:, 0]) * b
+    sale = leido[:, 1] + (k * q).sum(-1, keepdim=True) * cambio
+    p.claves[:, p.n], p.cambios[:, p.n] = k, cambio
+    p.n += 1
+    if p.n == OCHO:
+        _asentar(initial_state)
+    return sale.reshape(query.shape[0], 1, -1, v.shape[-1]).to(query.dtype), initial_state if output_final_state else None
+
+
+def acelerar(escritor) -> None:
+    """Para un `abierto.escribir.Escritor`: desde ahora, en este proceso, se escribe con `regla_ficha_a_ochos`."""
+    from transformers import cache_utils as cu
+    from transformers.models.qwen3_5 import modeling_qwen3_5 as mq
+
+    if type(escritor.m).__module__ != mq.__name__:
+        return
+    mq.torch_recurrent_gated_delta_rule = regla_ficha_a_ochos
+    c = escritor.m.config
+    de_mas = 4 * OCHO * c.linear_num_value_heads * (c.linear_key_head_dim + c.linear_value_head_dim) * sum(t == "linear_attention" for t in c.layer_types)
+    escritor.fila = (escritor.fila[0] + de_mas, escritor.fila[1])  # para que cuente bien cuántas respuestas caben
+    meter, clase = escritor._meter, cu.LinearAttentionCacheLayerMixin
+
+    def con_asentar(cache, *a):
+        asentar(cache)
+        return meter(cache, *a)
+
+    escritor._meter = con_asentar
+    if not hasattr(clase, "_reordenar"):
+        clase._reordenar = clase.reorder_cache
+
+        def reorder_cache(self, orden):
+            for e in self.recurrent_states.values():
+                if e is not None:
+                    _asentar(e)
+            return clase._reordenar(self, orden)
+        clase.reorder_cache = reorder_cache
 
 
 def conv_frase(hidden_states, weight, bias=None, activation=None, **_):

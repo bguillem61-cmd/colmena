@@ -24,8 +24,7 @@ contract Registro {
     uint256 private immutable DIA;
 
     /// Fichero aprobado para cada cosa (un modelo, las reglas de un tipo de trabajo, el reparto entre todos...) y cuándo
-    /// se aprobó, o 0 si nunca. Aprobar otro para la misma cosa borra el anterior, también su hora: lo que hubo antes solo
-    /// queda en los avisos.
+    /// se aprobó, o 0 si nunca. Lo aprobado no cambia: cada versión nueva usa otro `que`.
     mapping(bytes32 que => Aprobacion) public aprobado;
 
     Anuncio[] private _anuncios;
@@ -39,6 +38,7 @@ contract Registro {
     error ClaveVacia();
     error DominioInvalido();
     error SinAnuncio();
+    error YaAprobado();
 
     /// @param fondo el Fondo de la moneda; su plazo fijo de 7 DIA dice cuánto dura un DIA aquí.
     constructor(address fondo) {
@@ -77,9 +77,11 @@ contract Registro {
         emit Retirado(msg.sender);
     }
 
-    /// @notice Aprueba un fichero por su sha256 y apunta la hora. Solo el Fondo, tras su anuncio público de 7 DIA.
+    /// @notice Aprueba un fichero por su sha256 y apunta la hora. Solo el Fondo, tras su anuncio público de 7 DIA, y una
+    /// sola vez para cada `que`: así una aprobación vieja sin ejecutar no puede pisar a otra más nueva.
     function aprobar(bytes32 que, bytes32 sha256_, string calldata uri) external {
         if (msg.sender != FONDO) revert NoAutorizado();
+        if (aprobado[que].cuando != 0) revert YaAprobado();
         aprobado[que] = Aprobacion(sha256_, uint40(block.timestamp), uri);
         emit Aprobado(que, sha256_, uri);
     }

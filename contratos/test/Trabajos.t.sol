@@ -240,47 +240,81 @@ contract TrabajosTest is Base {
 
     // ------------------------------------------------------------ las reglas de cada trabajo
 
-    function _aprobar(Registro r, bytes32 que, string memory texto) private pure returns (bytes memory) {
-        return abi.encodeCall(r.aprobar, (que, sha256(bytes(texto)), texto));
+    /// Cada versión de unas reglas tiene su nombre en el Registro: «reparto/1», «reparto/2»...
+    function _version(string memory cosa, uint256 n) private pure returns (bytes32) {
+        return keccak256(bytes(string.concat(cosa, "/", vm.toString(n))));
     }
 
-    function _vigente(Registro r, bytes32 que, string memory texto, uint256 cuando) private view {
-        (bytes32 resumen, uint40 hora, string memory uri) = r.aprobado(que);
-        assertEq(resumen, sha256(bytes(texto)));
-        assertEq(uri, texto);
-        assertEq(hora, cuando);
+    /// La que manda es la última que se alcanza contando desde la 1 sin saltos.
+    function _vigente(Registro r, string memory cosa) private view returns (string memory texto, uint256 desde) {
+        for (uint256 n = 1;; ++n) {
+            (bytes32 resumen, uint40 hora, string memory uri) = r.aprobado(_version(cosa, n));
+            if (hora == 0) return (texto, desde);
+            assertEq(resumen, sha256(bytes(uri)));
+            (texto, desde) = (uri, hora);
+        }
+    }
+
+    function _comprobar(Registro r, string memory cosa, string memory texto, uint256 desde) private view {
+        (string memory t, uint256 d) = _vigente(r, cosa);
+        assertEq(t, texto);
+        assertEq(d, desde);
+    }
+
+    function _aprobar(Registro r, string memory cosa, uint256 n, string memory texto)
+        private
+        view
+        returns (Liquidador.Accion memory)
+    {
+        bytes32 que = _version(cosa, n);
+        return _accion(
+            address(r), abi.encodeCall(r.aprobar, (que, sha256(bytes(texto)), texto)), keccak256(abi.encode(que, texto))
+        );
     }
 
     /// Las reglas de muchos trabajos conviven, y cambiar cómo se reparte entre ellos pide 7 DIA de aviso. La hora guardada
-    /// dice desde qué semana vale. Nada de esto toca los contratos que tienen las monedas.
+    /// dice desde qué semana vale cada versión, también las viejas. Nada de esto toca los contratos que tienen las monedas.
     function test_las_reglas_de_muchos_trabajos_y_su_reparto() public {
         Registro r = new Registro(address(fondo));
-        bytes32[5] memory que = [EJERCICIOS, APRENDER, GUARDAR, bytes32("otro que nadie ha pensado"), "reparto"];
+        string[5] memory cosa =
+            ["resolver ejercicios", "mandar cambios de un modelo", "guardar ficheros", "otro", "reparto"];
         string[5] memory texto = ["reglas 1", "reglas 2", "reglas 3", "reglas 4", "60 % 30 % 10 % 0 %"];
+        Liquidador.Accion[5] memory a;
         for (uint256 i; i < 5; ++i) {
-            _programar(_accion(address(r), _aprobar(r, que[i], texto[i]), bytes32(i + 1)), SEIS);
+            a[i] = _aprobar(r, cosa[i], 1, texto[i]);
+            _programar(a[i], SEIS);
         }
         vm.warp(block.timestamp + 7 * DIA);
         for (uint256 i; i < 5; ++i) {
-            fondo.execute(address(r), 0, _aprobar(r, que[i], texto[i]), 0, bytes32(i + 1));
+            _ejecutar(a[i]);
         }
         uint256 t = block.timestamp;
 
-        string memory nuevo = "40 % 40 % 10 % 10 %";
-        bytes memory cambio = _aprobar(r, "reparto", nuevo);
+        Liquidador.Accion memory cambio = _aprobar(r, "reparto", 2, "40 % 40 % 10 % 10 %");
+        Liquidador.Accion memory salto = _aprobar(r, "reparto", 4, "100 % 0 % 0 % 0 %");
+        Liquidador.Accion memory pisa = _aprobar(r, "reparto", 1, "0 % 0 % 0 % 100 %");
         vm.warp(t + 3 * DIA);
-        _programar(_accion(address(r), cambio, "cambio"), SEIS);
+        _programar(cambio, SEIS);
+        _programar(salto, SEIS);
+        _programar(pisa, SEIS);
         vm.warp(t + 10 * DIA - 1);
         vm.expectRevert();
-        fondo.execute(address(r), 0, cambio, 0, "cambio");
+        fondo.execute(cambio.destino, 0, cambio.datos, 0, cambio.sal);
         for (uint256 i; i < 5; ++i) {
-            _vigente(r, que[i], texto[i], t);
+            _comprobar(r, cosa[i], texto[i], t);
         }
         vm.warp(t + 10 * DIA);
-        fondo.execute(address(r), 0, cambio, 0, "cambio");
-        _vigente(r, "reparto", nuevo, t + 10 * DIA);
+        _ejecutar(cambio);
+        _ejecutar(salto); // falta la 3: no manda
+        vm.expectRevert(Registro.YaAprobado.selector);
+        fondo.execute(pisa.destino, 0, pisa.datos, 0, pisa.sal);
+        _comprobar(r, "reparto", "40 % 40 % 10 % 10 %", t + 10 * DIA);
         for (uint256 i; i < 4; ++i) {
-            _vigente(r, que[i], texto[i], t);
+            _comprobar(r, cosa[i], texto[i], t);
         }
+        // Lo que valía antes sigue ahí, con su hora: hace falta para rehacer las cuentas de aquellas semanas.
+        (, uint40 hora, string memory uri) = r.aprobado(_version("reparto", 1));
+        assertEq(hora, t);
+        assertEq(uri, texto[4]);
     }
 }

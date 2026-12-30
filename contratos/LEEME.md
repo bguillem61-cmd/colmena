@@ -40,15 +40,21 @@ moneda se abre 7 DIA después.
 - Retrasar la fecha, anular el aviso o volver a cerrar la moneda.
 - Abrirla de golpe, sin los 7 DIA, o abrirla solo para algunas personas.
 - Cobrar antes su parte. Sus monedas salen 365 DIA después de crearse, esté la moneda abierta o cerrada.
-- Cambiar lo que se destruye de una semana ya empezada. Cuenta cómo estaba la moneda al terminar esa semana, aunque sus
-  cuentas se paguen meses después.
+- Cambiar lo que se destruye de una semana en cuanto pasa su primer segundo. Cuenta cómo estaba la moneda al terminar esa
+  semana, aunque sus cuentas se paguen meses después.
 
 **Si la empresa desaparece** o pierde su llave, la moneda se abre sola en la fecha escrita. Nadie tiene que hacer nada.
 
+**La dirección de la empresa no cambia nunca.** Quien robe su llave puede adelantar la apertura (se vería 7 DIA antes, pero no
+se podría parar) y se lleva su 10 % para siempre. Si la llave se pierde, ese 10 % no sale nunca. Por eso tiene que ser un
+contrato, una cartera de varias firmas: cambia de llaves sin cambiar de dirección. El programa no crea la moneda definitiva
+con otra cosa.
+
 **Lo que el candado no impide.** Los contratos ven cuentas, no personas. Alguien puede entregar a otra persona la llave de su
-cuenta, trabajar poniendo para cobrar la cuenta de quien le paga, o firmar hoy un envío que valdrá cuando la moneda se abra:
-por eso los programas no dejan firmar envíos antes. Quien robe la llave de la empresa puede adelantar la apertura; se vería 7
-DIA antes, pero no se podría parar. Esa llave debe ser de varias firmas o estar guardada en un aparato sin conexión.
+cuenta, o trabajar poniendo para cobrar la cuenta de otro. Un contrato que cobra puede cambiar de dueño con lo que tenga
+dentro; por eso, mientras la moneda está cerrada, el programa solo admite para cobrar cuentas normales. También se puede
+firmar hoy un envío que valdrá cuando la moneda se abra: los programas no dejan hacerlo. Quien lo haya firmado por su cuenta
+lo anula gastando su número con una recarga firmada de cero monedas.
 
 ## El camino de una semana de trabajo
 
@@ -59,14 +65,19 @@ DIA antes, pero no se podría parar. Esa llave debe ser de varias firmas o estar
 5. Cualquiera puede cobrar en nombre de otro. Las monedas llegan siempre a la cuenta de la lista.
 
 La primera semana se crea como mucho 1/3000 de lo que falta hasta el tope. El límite sube poco a poco hasta 1/300 desde la
-semana 52. Lo que no se crea una semana no se crea después de golpe.
+semana 52. Sube con el calendario, aunque no trabaje nadie: si el primer año estuviera vacío, la primera semana pagada podría
+crear diez veces más.
+
+Lo que una semana pagada deja sin crear no se crea después. Una semana sin pagar sí se puede pagar más tarde, y van una cada 3
+DIA: tras un año parada, lo de 52 semanas se crearía en 156 DIA.
 
 ## Qué trabajos puede pagar esto
 
 Cualquiera. Los contratos no saben qué trabajo pagan. Cada semana reciben una lista de «a esta cuenta, tantas monedas»,
 firmada por seis sillas, y la huella de las cuentas enteras, que explican por qué trabajo. Hoy es resolver ejercicios y
 repasarlos; mañana puede ser otro, sin tocar ningún contrato. Las reglas de cada trabajo y el reparto entre todos se
-aprueban en el `Registro`, con 7 DIA de aviso. Por ejemplo:
+aprueban en el `Registro`, con 7 DIA de aviso. Lo aprobado no cambia nunca: cada versión lleva su número (`reparto/1`,
+`reparto/2`...) y las viejas siguen ahí, con su hora. Por ejemplo:
 
 | Trabajo | Cómo se pagaría |
 |---|---|
@@ -84,13 +95,17 @@ Lo que condiciona a todos los trabajos, los de hoy y los de mañana:
 - **Se paga por semanas y tarde.** Nada se cobra antes de 33 DIA desde que termina su semana. Lo que tarde más en
   comprobarse se paga en las cuentas de una semana posterior.
 - **Hay un límite por semana para todos juntos.** Un trabajo grande se paga a plazos.
+- **Un trabajo de meses se paga por trozos, semana a semana.** Pagado de golpe al final cuenta como una sola semana, y quien lo
+  hizo tendría menos mérito para pedir una silla que quien cobra una mota cada semana. Lo que sale de lo que pagan las
+  personas no da mérito: hay que añadirle algo de monedas nuevas.
 - **Cada cuenta cobra una vez por semana.** Si hace varios trabajos, se suman: una segunda hoja no se podría cobrar.
 - **El reparto 85, 10 y 5 es el mismo para todos.**
 - **Firman las mismas nueve sillas.** Si hay dudas sobre un trabajo, se saca de las cuentas de esa semana y se paga más
   adelante. Si no, un veto pararía también los demás.
-- **Una semana cobrada es una semana de mérito, aunque sea una mota.** Lo que paga muy poco debe juntarse hasta una cantidad
-  mínima; si no, el mérito para pedir una silla saldría casi gratis.
-- **Con la moneda cerrada, un contrato puede cobrar pero no repartir.** Hasta que se abra, mejor una hoja por persona.
+- **Una semana cobrada cuenta como semana trabajada, aunque sea una mota.** Lo que paga muy poco debe juntarse hasta una
+  cantidad mínima, para que no salga casi gratis poder pedir una silla.
+- **Con la moneda cerrada, un contrato puede cobrar pero no repartir**, y el Fondo tampoco paga a nadie. Hasta que se abra,
+  todo va en la lista semanal, una hoja por persona.
 - **No hay fianzas.** Lo que responde de una trampa es lo que queda por cobrar. Con la moneda abierta, un contrato nuevo
   puede guardar fianzas sin cambiar nada de esto.
 
@@ -99,12 +114,37 @@ Lo que condiciona a todos los trabajos, los de hoy y los de mañana:
 Una silla no se queda nunca vacía: su titular la usa hasta que otra persona la ocupa. Se puede pedir sin permiso de nadie:
 
 - **Si está callada** (60 DIA sin firmar ni dar señales), basta con haber cobrado una semana.
-- **Si le ha caducado el plazo**, hay que haber cobrado tres de cada cinco semanas pagadas, como mucho 26, y tener más
-  trabajo cobrado que su titular. Si la red lleva más de 240 DIA parada, basta una semana.
+- **Si le ha caducado el plazo**, hay que haber cobrado 3 de cada 5 semanas pagadas, como mucho 26, y tener más mérito que su
+  titular. Si la siguiente semana sin pagar empezó hace más de 240 DIA, basta con haber cobrado una.
 
-Quien la pide espera 7 DIA a la vista de todos. Si la piden varias personas, es para la que más semanas haya cobrado. Se
-sienta por 365 DIA. El Fondo también puede cambiar a un titular que no ganó su silla trabajando, una vez cada 7 DIA y
-solo por alguien que lo haya aceptado. La función `cambios` cuenta quién ha tenido cada silla y desde cuándo.
+Si la piden varias personas, es para la de más mérito. **El mérito** cuenta primero las semanas cobradas, pero solo hasta esas 3
+de cada 5. Entre quienes llegan, decide cuánto ha ganado cada cual en toda su vida. Así no basta con estar siempre y no hacer
+casi nada, ni con mucha potencia durante unos días. Quien llega tarde tiene que superar todo lo que ganó el titular.
+
+Quien la pide espera 7 DIA a la vista de todos y tiene otros 7 para ocuparla. Si se le pasan, tiene que volver a pedirla. Y si
+su titular cobra lo que tenía pendiente, vuelve a tener más mérito y da señales, también. Se sienta por 365 DIA.
+
+El Fondo puede cambiar a un titular que no ganó su silla trabajando, una vez cada 7 DIA y solo por alguien que lo haya aceptado.
+
+Los contratos guardan dos listas que solo crecen: `cambios`, quién ha tenido cada silla y desde cuándo, y `acciones`, todo lo que
+se ha anunciado para el Fondo. Quien no pudo mirar los avisos a tiempo lo encuentra ahí.
+
+**Quien tenga una silla debe:**
+
+- **Dar señales cada pocas semanas** con `presente`, aunque firme siempre. Quien entrega las cuentas elige qué seis firmas lleva
+  y puede dejar fuera la suya. Si pasa 60 DIA sin señales, otra persona puede quedarse con su silla durante un año. El programa
+  lo hace solo a los 45.
+- **Mandar un veto el primer día, no el último.** Si una de las firmas es de una silla que acaba de cambiar de dueño, el veto
+  entero falla y hay que repetirlo con la firma nueva. Por eso también conviene ocupar las sillas pedidas en cuanto se puede.
+- **Si alguien pide su silla, cobrar todo lo pendiente y dar señales**, no solo cobrar lo justo: quien la pide puede tener
+  semanas guardadas sin cobrar.
+- **Firmar solo cuentas que sumen lo justo.** Los contratos no pueden comprobarlo. Si las cuentas de una semana suman más que lo
+  que hay para repartir, los últimos no cobran nunca; si suman menos, lo que sobra se queda ahí.
+- **No firmar una semana mientras la anterior siga sin pagar.** Quien tenga esas firmas podría publicarla antes, y la semana
+  saltada ya no se podría pagar. Se arregla vetando a tiempo.
+- **Poner una fecha cercana al firmar una acción del Fondo**, 14 DIA como mucho. El contrato acepta cualquiera. Las firmas que no
+  se envían dejan de valer en la fecha que llevan escrita; antes, se anulan gastando su `sal` con otra acción que no haga nada.
+- **No tener esa llave en una cartera de navegador** (el motivo está más abajo, en EIP-7702).
 
 ## Lo que nadie puede hacer
 
@@ -116,11 +156,15 @@ Ni la empresa, ni las nueve sillas juntas, ni quien los desplegó:
 - Adelantar las monedas de la empresa o enviarlas a otro sitio.
 - Con la moneda cerrada, pasar monedas de una persona a otra. En un ensayo, nunca.
 - Volver a cerrar la moneda o impedir que se abra en su fecha.
-- Usar el Fondo sin avisar 7 DIA antes, guardarse una acción más de 28 DIA o dar permiso sobre sus monedas.
+- Usar el Fondo sin avisar 7 DIA antes, anunciar una acción con firmas caducadas, guardarse una ya anunciada más de 28 DIA o dar
+  permiso sobre sus monedas.
+- Cambiar o borrar lo que ya está aprobado en el Registro, o lo que cuentan `cambios` y `acciones`.
 - Echar con un nombramiento a quien ganó su silla trabajando, o sentar a alguien sin su consentimiento.
 - Dejar una silla vacía o dar dos a la misma cuenta.
 
 ## Lo que sí puede pasar
+
+### Con las sillas
 
 - **Los contratos no saben si un trabajo es bueno.** Solo comprueban firmas y límites. Seis sillas compinchadas pueden
   publicar cuentas falsas. Si nadie las veta a tiempo se pagan y no se recuperan. Pueden llevarse hasta el límite de
@@ -128,24 +172,57 @@ Ni la empresa, ni las nueve sillas juntas, ni quien los desplegó:
   pueden llevar; solo destruirlos.
 - **Al principio las nueve sillas son de la empresa.** Cuatro caducan a los 365 DIA, tres a los 548 y dos a los 731. Solo
   cambian de manos si las pide alguien que haya trabajado bastante.
-- **Tres sillas hostiles pueden parar los pagos.** No pueden llevarse nada. Se las puede sustituir cuando caducan, salvo
-  que sean justo las tres cuentas con más trabajo cobrado: entonces el bloqueo no tiene salida.
-- **Si la empresa desaparece**, seis cuentas que hayan cobrado al menos una semana pueden ocupar las sillas unos 67 DIA
-  después de la última firma. Si nadie ha cobrado todavía, los pagos no vuelven.
-- **Una silla no debe firmar una semana mientras la anterior siga sin pagar.** Quien tenga esas firmas podría publicarla
-  antes, y la semana saltada ya no se podría pagar. Se arregla vetando a tiempo.
-- **Una firma que se queda fuera del envío no cuenta como señal de vida.** Quien tenga silla debe llamar a `presente` de
-  vez en cuando.
-- **Quien ejecuta una acción del Fondo elige el momento.** El Fondo no debe hacer nada cuyo resultado dependa del segundo
-  exacto.
-- **Con la moneda cerrada, el Fondo no puede pagar a nadie.** Solo puede recargar y destruir. Un pago anunciado antes vale si
-  la moneda se abre dentro de su plazo.
+- **Tres sillas hostiles pueden parar los pagos durante un año o más, y las otras seis no pueden echarlas.** Mientras tanto no se
+  llevan nada. Pero si caducan otras sillas y sus cuentas son las de más mérito, o nadie más las pide, pueden acabar mandando
+  y llevárselo todo. Si las piden personas que han trabajado más, el bloqueo se acaba cuando les caduca la primera.
+  Por eso ningún ordenador debe llevar más de dos sillas, y tiene que haber al menos siete personas de confianza que cobren
+  desde el principio, con sus llaves fuera de los servidores.
+- **Un parón de 240 DIA entrega la red.** Si nadie publica cuentas en ese tiempo, cualquiera que cobrara una sola semana puede
+  pedir las sillas caducadas. Las de la empresa nacen sin ningún mérito, y dar señales no las salva. Se cuenta desde que
+  empezó la siguiente semana sin pagar: son 207 DIA desde el último pago, y también le pasa a una red que vuelve hasta que
+  se pone al día. Se evita publicando todas las semanas, aunque no haya trabajo: basta con crear 20 wei.
+- **Manda quien más trabaja.** Alguien con más potencia que todos los demás, repartida en siete cuentas, puede tener cuatro
+  sillas a los 372 DIA y siete a los 555. Quien llega a siete decide quién cobra, así que ya no sale.
+- **Quien ganó su silla trabajando no puede cambiar de llave.** Si se la roban, el ladrón firma con ella hasta que caduque.
+- **Si la moneda se crea antes de que empiece la primera semana**, las sillas cuentan su silencio desde que se crea. Con 60 DIA de
+  adelanto, las que no firmen el primer informe ya estarían calladas.
+
+### Si se pierden llaves de sillas
+
+| Llaves perdidas de las nueve | Qué pasa |
+|---|---|
+| Hasta 3 | Se sigue pagando. Las otras seis cambian las perdidas con el Fondo, una cada 7 DIA |
+| 4 | No se puede pagar hasta que una cuenta que ya haya cobrado ocupe una silla, unos 67 DIA después |
+| 5, 6, 7, 8 o 9 | Lo mismo, con 2, 3, 4, 5 o 6 cuentas distintas que ya hayan cobrado |
+| 4 o más antes del primer cobro (DIA 40 como pronto) | No hay salida: hay que crear otra moneda. Nadie tenía saldo todavía |
+
+La última fila es el momento más delicado. Hasta el primer cobro hay que tener una copia cifrada y sin conexión de las nueve
+llaves. Si se rompe un ordenador, los sustitutos se anuncian el mismo día: rehacer tres sillas lleva 21 DIA. **Si la empresa
+desaparece** con las nueve, hacen falta esas seis cuentas; con menos, los pagos no vuelven.
+
+### Con lo que se debe
+
+- **Lo que hay en tu cartera está en la cadena. Lo que aún no has cobrado y lo recargado sin gastar dependen de que alguien
+  conserve las cuentas de cada semana.** La cadena solo guarda su huella: si desaparecieran todas las copias, quien no hubiera
+  cobrado no podría demostrarlo, y lo suyo se quedaría dentro para siempre.
 - **En un ensayo**, lo trabajado en sus últimos 40 DIA no llega a cobrarse.
-- **Aprobar otra vez algo en el Registro borra lo anterior, también su hora.** Lo que hubo antes queda solo en los avisos. Y
-  si hay dos aprobaciones de lo mismo listas a la vez, quien las ejecuta elige cuál queda: hay que ejecutar o vetar la
-  primera antes de anunciar la segunda.
+
+### Con lo demás
+
+- **Quien ejecuta una acción del Fondo elige el momento.** El Fondo no debe hacer nada cuyo resultado dependa del segundo
+  exacto. Un pago anunciado con la moneda cerrada vale si se abre dentro de su plazo.
+- **Si hay dos aprobaciones de la misma versión anunciadas a la vez**, vale la primera que se ejecute, y la puede ejecutar
+  cualquiera. Hay que vetar a tiempo la que no se quiera, o aprobar la buena con el número siguiente. Los programas eligen por
+  el número, nunca por la hora.
 - **Una cuenta normal que ha delegado en un programa** (EIP-7702, lo hacen algunas carteras) cobra igual, pero sus recargas
   firmadas y sus firmas de silla solo valen si ese programa sabe comprobarlas. Se arregla quitando la delegación.
+- **Esta moneda no se puede apagar.** Mudarse a otra red sería destruir aquí y crear allí, y seis sillas podrían seguir creando
+  aquí. Creando siempre el máximo, en unos 310 años el límite semanal llega a cero y ya no se podrá pagar ninguna semana.
+- **Unas pocas cosas no dejan aviso**: el informe olvidado que se cambia por otro, que alguien acepte una silla y la fecha de
+  apertura con la que nace la moneda. La primera y la última se leen en los contratos; la segunda se comprueba simulando el
+  nombramiento.
+- **Apuntarse en el Registro no cuesta más que la comisión.** Alguien puede llenarlo de puertas falsas; las que ya conoces siguen
+  valiendo.
 - Lo enviado por error a un contrato no se puede devolver. Lo anunciado en el Registro queda a la vista para siempre, y un
   nombre puede llevar dentro la dirección de una casa: no anuncies uno así.
 
@@ -164,9 +241,10 @@ forge test --match-contract GasTest -vv     # cuánto cuesta cada cosa
 
 Foundry baja el compilador (solc 0.8.39). Si ya lo tienes: `FOUNDRY_SOLC=/ruta/a/solc-0.8.39 forge test`.
 
-Para saber si las pruebas valen algo, `mutar.py` rompe los contratos a propósito de 722 formas pequeñas y mira si alguna
-se queja. La última vez las notaron todas, salvo 12 que ni compilan y 17 que no cambian nada, explicadas una por una en
-el propio fichero. Tarda más de una hora en un ordenador, así que se puede repartir. En la primera de seis máquinas:
+Para saber si las pruebas valen algo, `mutar.py` rompe los contratos a propósito de 818 formas pequeñas y mira si alguna
+se queja. Los cambios que no cambian nada están explicados uno por uno en el propio fichero. La última pasada entera es de
+antes del candado; desde entonces se ha repetido con cada línea cambiada, y las pruebas las han notado todas. Tarda horas en un
+ordenador, así que se puede repartir. En la primera de seis máquinas:
 
 ```
 python3 mutar.py --parte 1/6 --trabajadores 4      # y 2/6, 3/6... en las demás
@@ -183,6 +261,7 @@ contrato, ejecuta `./exportar.sh`: los programas usan los ficheros de `abi/` y u
 | `Apertura.t.sol` | La moneda cerrada, el aviso y la apertura, al segundo, y lo que se destruye antes y después |
 | `Ensayo.t.sol` | 900 combinaciones de quién envía qué a quién, cerrada y abierta, y que en un ensayo nada pasa de una persona a otra |
 | `Trabajos.t.sol` | Trabajos que hoy no existen: tres tipos en una semana, equipos, plazos, motas y reglas que cambian |
+| `revision/` | Los ataques de tres revisores antes de crear la moneda. Los que funcionaban ya no; los `test_limite_` enseñan lo que sigue siendo posible. También cinco años de vida, cien de números y lo que cuesta en Arbitrum |
 | `Permisos.t.sol` | Cada función, llamada por todo el que no debe. Falla si aparece una función sin clasificar |
 | `Liquidador.t.sol`, `Sillas.t.sol` | Firmas, vetos, plazos al segundo, méritos y relevos |
 | `Ataques.t.sol` | Trampas de sillas compinchadas y límites conocidos |
@@ -196,9 +275,10 @@ La red admite 24.576 bytes por contrato y 49.152 para crearlo.
 
 | Contrato | Bytes | | Operación | Gas |
 |---|---|---|---|---|
-| `Liquidador` | 13.763 (38.972 al crearlo) | | Desplegar los cinco | 8.072.634 |
-| `Moneda` | 6.801 | | Publicar con 9 firmas | 294.925 |
-| `Fondo` | 6.242 | | Finalizar | 258.848 |
-| `Registro` | 4.449 | | Cobrar una cuenta | 100.827 |
-| `Caja` | 3.730 | | Cobrar 50 cuentas | 2.888.734 |
+| `Liquidador` | 15.110 (40.206 al crearlo) | | Desplegar los cinco | 8.343.032 |
+| `Moneda` | 6.801 | | Publicar con 9 firmas | 319.411 |
+| `Fondo` | 6.242 | | Finalizar | 258.811 |
+| `Registro` | 4.503 | | Cobrar una cuenta | 100.917 |
+| `Caja` | 3.631 | | Cobrar 50 cuentas | 2.888.824 |
 | `Boveda` | 2.404 | | Recargar con firma | 108.018 |
+| | | | Anunciar un pago del Fondo con 6 firmas | 399.962 |

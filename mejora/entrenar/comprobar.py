@@ -49,8 +49,8 @@ def referencia(argv) -> None:
     for x in ("--modelo", "--manifiesto", "--salida"):
         p.add_argument(x, required=True)
     p.add_argument("--banco", required=True, nargs="+")
-    p.add_argument("--cuantas", type=int, default=24)
-    p.add_argument("--fichas", type=int, default=64)
+    p.add_argument("--cuantas", type=int, default=20, help="respuestas en total, a partes iguales de cada fichero de --banco")
+    p.add_argument("--fichas", type=int, default=48)
     p.add_argument("--hilos", type=int, default=4)
     p.add_argument("--anadido", action="append", default=[])
     p.add_argument("--gpu", action="store_true")
@@ -59,8 +59,8 @@ def referencia(argv) -> None:
     if fo.sha_fichero(a.modelo) != man["modelo"]["sha256"]:
         raise SystemExit("el fichero del modelo no es el del manifiesto")
     mu, fin, proh = ru.Muestreo.de_manifiesto(man), set(man["fin"]), set(man.get("prohibidas") or [])
-    banco = fo.leer_banco(a.banco)
-    es = sorted(banco, key=lambda e: hashlib.sha256(b"referencia" + e.encode()).digest())[:a.cuantas]
+    banco, orden = fo.leer_banco(a.banco), lambda e: hashlib.sha256(b"referencia" + e.encode()).digest()
+    es = [e for f in a.banco for e in sorted(fo.leer_banco([f]), key=orden)[:a.cuantas // len(a.banco)]]
     salen = []
     with Motor(a.modelo, hilos=a.hilos, anadidos=a.anadido, gpu=a.gpu) as m:
         pl, t = Plantilla(man, m.fichas), (TURNO, fo.CERO, 0)

@@ -23,7 +23,8 @@ contract SillasTest is Base {
         vm.store(address(caja), hueco, bytes32(uint256(n)));
         hueco = _hueco(abi.encodeCall(caja.ganado, (quien)));
         vm.store(address(caja), hueco, bytes32(v));
-        assertEq(caja.merito(quien), uint256(n) * 2 ** 128 + v);
+        assertEq(caja.semanas(quien), n);
+        assertEq(caja.ganado(quien), v);
     }
 
     function _hueco(bytes memory lectura) private returns (bytes32) {
@@ -54,17 +55,6 @@ contract SillasTest is Base {
         vm.prank(quien);
         vm.expectRevert(motivo);
         liq.aspirar(i);
-    }
-
-    function _presente(uint256 i) private {
-        vm.prank(_titular(i));
-        liq.presente();
-    }
-
-    function _vivas(uint256 desde, uint256 hasta) private {
-        for (uint256 i = desde; i < hasta; ++i) {
-            _presente(i);
-        }
     }
 
     function _comprobarNueve() private view {
@@ -384,25 +374,80 @@ contract SillasTest is Base {
     // ------------------------------------------------------------ orden por mérito
 
     function test_solo_desplaza_quien_tiene_mas_merito() public {
-        vm.warp(AHORA + 60 * DIA + 1);
+        // Siete épocas pagadas: cuentan como mucho cuatro semanas. La silla 8 no firma ninguna y está callada.
+        address alguien = _persona("alguien");
+        for (uint32 e; e < 7; ++e) {
+            _pagarEpoca(e, 1e18, 0, _uno(alguien, 17e18, 0));
+        }
         _merito(ana, 3, 10);
         _merito(berto, 3, 10);
         _merito(carla, 3, 11);
-        _aspirar(ana, 0);
-        _noAspira(berto, 0, Liquidador.MeritoInsuficiente.selector); // empate: se queda quien llegó antes
+        _aspirar(ana, 8);
+        _noAspira(berto, 8, Liquidador.MeritoInsuficiente.selector); // empate: se queda quien llegó antes
         vm.warp(block.timestamp + 5 * DIA);
-        _aspirar(carla, 0);
-        (address quien, uint40 desde) = liq.aspirante(0);
+        _aspirar(carla, 8);
+        (address quien, uint40 desde) = liq.aspirante(8);
         assertEq(quien, carla);
         assertEq(desde, block.timestamp, "quien desplaza empieza su propio aviso de 7 DIA");
         vm.warp(block.timestamp + 2 * DIA);
         vm.expectRevert(Liquidador.DemasiadoPronto.selector);
-        liq.ocupar(0);
-        _merito(berto, 4, 0); // una semana más pesa más que cualquier cantidad ganada
-        _aspirar(berto, 0);
+        liq.ocupar(8);
+        _merito(berto, 4, 0); // hasta las que hacen falta, una semana más pesa más que cualquier cantidad ganada
+        _aspirar(berto, 8);
+        _merito(ana, 100, 0); // de ahí en adelante ya no cuentan
+        _noAspira(ana, 8, Liquidador.MeritoInsuficiente.selector);
+        _merito(ana, 4, 1); // y decide lo ganado
+        _aspirar(ana, 8);
         vm.warp(block.timestamp + 7 * DIA);
+        liq.ocupar(8);
+        assertEq(_titular(8), ana);
+    }
+
+    /// El mérito, con cada número de épocas pagadas: semanas, sin contar más de 3 de cada 5 ni de 26, y después lo ganado.
+    function test_merito_segun_las_pagadas() public {
+        uint8[7] memory pagadas = [1, 2, 5, 10, 43, 44, 47];
+        uint8[7] memory cuentan = [0, 1, 3, 6, 25, 26, 26];
+        uint256 nacimiento = vm.snapshotState();
+        for (uint256 k; k < 7; ++k) {
+            _hastaLaCaducidad(pagadas[k]);
+            for (uint32 n; n < 60; n += 3) {
+                _merito(ana, n, 7);
+                assertEq(liq.meritoDe(ana), uint256(n < cuentan[k] ? n : cuentan[k]) * 2 ** 128 + 7);
+            }
+            vm.warp(moneda.inicioDeEpoca(47) + 1000 * DIA); // con la red parada se mide igual
+            assertEq(liq.meritoDe(ana), uint256(cuentan[k]) * 2 ** 128 + 7);
+            assertEq(liq.meritoDe(berto), 0);
+            vm.revertToState(nacimiento);
+        }
+    }
+
+    /// Una petición vale entre los 7 y los 14 DIA. Después no la puede ocupar nadie, no estorba a quien venga y hay que
+    /// volver a pedirla, con su aviso.
+    function test_una_peticion_caduca_a_los_14_dia() public {
+        vm.warp(AHORA + 60 * DIA + 1);
+        _merito(ana, 1, 5);
+        _merito(berto, 1, 4);
+        _aspirar(ana, 0);
+        uint256 t = block.timestamp;
+        vm.warp(t + 14 * DIA);
+        uint256 foto = vm.snapshotState();
         liq.ocupar(0);
-        assertEq(_titular(0), berto);
+        assertEq(_titular(0), ana);
+        vm.revertToState(foto);
+        _noAspira(berto, 0, Liquidador.MeritoInsuficiente.selector);
+        _noAspira(ana, 1, Liquidador.YaAspira.selector);
+        vm.warp(t + 14 * DIA + 1);
+        (address quien, uint40 desde) = liq.aspirante(0);
+        assertEq(quien, address(0));
+        assertEq(desde, 0);
+        vm.expectRevert(Liquidador.SinAspirante.selector);
+        liq.ocupar(0);
+        foto = vm.snapshotState();
+        _aspirar(berto, 0); // con menos mérito que la caducada
+        vm.revertToState(foto);
+        _aspirar(ana, 0);
+        vm.expectRevert(Liquidador.DemasiadoPronto.selector);
+        liq.ocupar(0);
     }
 
     // ------------------------------------------------------------ una cuenta, una silla
@@ -447,7 +492,7 @@ contract SillasTest is Base {
     function test_una_candidatura_muerta_no_ata() public {
         vm.warp(AHORA + 60 * DIA + 1);
         _merito(ana, 1, 1);
-        _merito(berto, 2, 1);
+        _merito(berto, 2, 2);
         _aspirar(ana, 0);
         _aspirar(berto, 0);
         _aspirar(ana, 1);
@@ -626,13 +671,12 @@ contract SillasTest is Base {
 
     /// Nombrar a un amigo en una silla caducada no frena a quien ya la había pedido, salvo que tenga aún más mérito.
     function test_nombrar_no_frena_a_quien_pidio_una_caducada() public {
-        vm.warp(AHORA + 360 * DIA);
-        _vivas(0, 9);
+        _hastaLaCaducidad(47);
         Liquidador.Accion memory a = _nombrar(0, _titular(0), berto);
         vm.warp(AHORA + 365 * DIA + 1);
         _merito(ana, 26, 1);
         _aspirar(ana, 0);
-        vm.warp(AHORA + 367 * DIA);
+        vm.warp(AHORA + 372 * DIA);
         _merito(berto, 25, 1e26);
         _ejecutar(a);
         assertEq(_titular(0), berto);
@@ -641,7 +685,7 @@ contract SillasTest is Base {
         liq.ocupar(0);
         assertEq(_titular(0), ana);
         vm.revertToState(foto);
-        _merito(berto, 27, 0);
+        _merito(berto, 26, 2);
         vm.expectRevert(Liquidador.SinAspirante.selector);
         liq.ocupar(0);
     }
@@ -737,7 +781,7 @@ contract SillasTest is Base {
             address t = _trabajador(i);
             uint256 azar = uint256(keccak256(abi.encode(semilla, i)));
             _merito(t, uint32(azar % 4), azar >> 224);
-            uint256 m = caja.merito(t);
+            uint256 m = liq.meritoDe(t);
             vm.warp(block.timestamp + (azar >> 32) % (DIA / 2));
             if (caja.semanas(t) == 0 || m <= mejorMerito) {
                 _noAspira(t, 3, Liquidador.MeritoInsuficiente.selector);

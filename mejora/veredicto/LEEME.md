@@ -110,14 +110,15 @@ Todas las órdenes se escriben desde la carpeta `mejora`, con Python 3.11 o más
     python -m veredicto.calibrar medir cal-0.json --base base.gguf --manifiesto MANIFIESTO.json --parte 0/14
     python -m veredicto.calibrar unir calibracion.json cal-*.json
     python -m veredicto.calibrar ver calibracion.json  # qué tipos valen y cuántas respuestas se cortan en cada parte
+    python -m veredicto.calibrar ver calibracion.json hermano.json   # ¿vería el examen al hermano grande? (medido igual)
     python -m veredicto.sorteo banco banco1.json --calibracion calibracion.json --testigo TRANSACCION
 
     # Con la versión nueva hecha: congelar y sortear
     python -m veredicto.sorteo congelar c1 --nombre c1 --banco banco1.json --base base.gguf --anadido nuevo.gguf \
         --control control.gguf --mayor hermano.gguf --guardia guardia.gguf --manifiesto MANIFIESTO.json \
-        --entreno datos/es-1/banco.jsonl --origen origen.json --testigo TRANSACCION
+        --entreno datos/es-1/banco.jsonl datos/es-1/recuerdo.jsonl --origen origen.json --testigo TRANSACCION
     python -m veredicto.sorteo azar c1                 # espera a la ronda y comprueba su firma
-    python -m veredicto.contaminacion c1 --entreno datos/es-1/banco.jsonl
+    python -m veredicto.contaminacion c1 --entreno datos/es-1/banco.jsonl datos/es-1/recuerdo.jsonl
     python -m veredicto.examen preparar c1
 
     # Contestar (se puede partir, parar y seguir)
@@ -150,7 +151,12 @@ pero nunca aprobar.
 
 Un tipo que el original falla siempre, o acierta siempre, no enseña nada. Por eso cada tipo se mide en sus niveles y se
 queda con el que dé un acierto más cercano al 45 %, entre el 15 y el 75 %. Si no vale ninguno, el tipo no se usa. La
-regla está en `calibrar.py` y el veredicto la repite. Los ejercicios de calibrar no pueden salir en el examen.
+regla está en `calibrar.py` y el veredicto la repite. Con una calibración a medias, el banco no se deja congelar. Los
+ejercicios de calibrar no pueden salir en el examen.
+
+Con las medidas se apunta la **huella** de cada tipo: un resumen de algunos de sus ejercicios, con su solución. Si alguien
+cambia el banco después de medirlo o de congelarlo, la huella ya no coincide y no hay examen hasta volver a medir. Así nadie
+puede retocar los ejercicios cuando ya conoce la versión nueva.
 
 Los tipos que se añadan al banco **después del sorteo** son siempre solo de examen, y tienen que estar antes de congelar
 el banco. No se admite uno que sea hermano de un tipo practicado ni que use la misma frase.

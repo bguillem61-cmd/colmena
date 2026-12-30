@@ -63,6 +63,7 @@ REGLA = {
     "repaso_parte": "0.10", "repaso_iguales_min": "90.0", "repaso_desvio_max": "2.0",
     "mayor_p_max": "0.01",
     "finales_al_ano": 5,
+    "calibrar_min": 8, "calibrar_publicas_min": 20,
 }
 
 ESPERA_AZAR = 600  # segundos entre congelar y la primera ronda de azar que vale

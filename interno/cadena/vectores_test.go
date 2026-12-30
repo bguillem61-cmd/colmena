@@ -55,6 +55,8 @@ func TestVectores(t *testing.T) {
 			Datos   hexutil.Bytes  `json:"datos"`
 			Sal     common.Hash    `json:"sal"`
 			Firme   bool           `json:"firme"`
+			Caduca  int64          `json:"caduca,string"`
+			ID      common.Hash    `json:"id"`
 			firmado
 		} `json:"acciones"`
 		Envios []struct {
@@ -106,9 +108,13 @@ func TestVectores(t *testing.T) {
 		ver("veto", ResumenDeVeto(v.CadenaID, v.Liquidador, x.ID), x.firmado)
 	}
 	for _, x := range v.Acciones {
-		r, err := ResumenDeAccion(v.CadenaID, v.Liquidador, Accion{x.Destino, num(x.Valor), x.Datos, x.Sal, x.Firme})
+		a := Accion{x.Destino, num(x.Valor), x.Datos, x.Sal, x.Firme, x.Caduca}
+		r, err := ResumenDeAccion(v.CadenaID, v.Liquidador, a)
 		debe(t, err)
 		ver("acción", r, x.firmado)
+		if id, err := IDDeAccion(a); err != nil || id != x.ID {
+			t.Errorf("identificador %x, debía ser %x (%v)", id, x.ID, err)
+		}
 	}
 	for _, x := range v.Envios {
 		r, err := ResumenDeAutorizacion(v.CadenaID, v.Moneda, v.NombreMoneda, Autorizacion{x.De, x.A, num(x.Valor), x.Desde, x.Hasta, x.Numero})

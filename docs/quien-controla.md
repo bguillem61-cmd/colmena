@@ -2,7 +2,7 @@
 
 | Parte | Hoy | Qué hace que deje de ser así |
 |---|---|---|
-| Aprobar los pagos semanales | Empresa: 9 puestos de 9 | Hacen falta 6 puestos para pagar y bastan 3 para frenar. Con 4 puestos ajenos no puede pagar sola; con 7 no puede ni frenar. Los puestos iniciales caducan a los 365, 548 y 731 días, y puede pedirlos quien más semanas haya trabajado. Un puesto que calla 60 días se puede pedir antes |
+| Aprobar los pagos semanales | Empresa: 9 puestos de 9 | Hacen falta 6 puestos para pagar y bastan 3 para frenar. Con 4 puestos ajenos no puede pagar sola; con 7 no puede ni frenar. Los puestos iniciales caducan a los 365, 548 y 731 días, y puede pedirlos quien más haya trabajado. Un puesto que calla 60 días se puede pedir antes |
 | Copia de las llaves de esos puestos | Una persona de la empresa. Está cerrada y solo la abren sus 12 palabras; quien las tuviera junto con la copia podría aprobar pagos sin los servidores | Cuando los puestos los ocupe otra gente: de sus llaves no hay copia |
 | Fondo del 5 % | Los mismos 9 puestos, con 7 días de aviso público | Lo mismo |
 | Qué modelo se usa | Los mismos 9 puestos | Lo mismo |

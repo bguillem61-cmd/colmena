@@ -12,7 +12,7 @@ from pathlib import Path
 
 from comun.ficheros import leer_json, leer_jsonl, sha256_fichero, sha256_texto
 
-from . import contaminacion, marcar, preguntas, repaso, sorteo
+from . import calibrar, contaminacion, marcar, preguntas, repaso, sorteo
 from .bloques import BLOQUES, PAPELES
 
 DOS = ("base", "candidato")
@@ -83,9 +83,12 @@ def comprobar(carpeta: Path, banco) -> tuple[dict, list[str]]:
         p.append(f"banco: {e}")
     if c["entreno_sha256"]:
         p += contaminacion.repetir(carpeta, c)
+    banco = banco or preguntas.BancoReal()
+    if otros := calibrar.cambiados(c["banco"]["huellas"], banco):
+        p.append(f"banco: {len(otros)} tipos ya no dan los ejercicios que se congelaron ({otros[0]})")
     if not p:
         try:
-            hechas = preguntas.construir(c, bytes.fromhex(d["azar"]["azar"]), banco or preguntas.BancoReal(), preguntas.leer_entrenado(carpeta, c))
+            hechas = preguntas.construir(c, bytes.fromhex(d["azar"]["azar"]), banco, preguntas.leer_entrenado(carpeta, c))
             if preguntas.resumen(hechas) != preguntas.resumen(ps):
                 p.append("las preguntas no son las que salen del azar")
         except (RuntimeError, KeyError, ValueError, OSError) as e:
@@ -118,7 +121,9 @@ def _comprobar_repaso(carpeta: Path, d: dict, c: dict, ps: list[dict]) -> list[s
         return p
     elegidas = repaso.elegir(ps, d["respuestas_sha256"], bytes.fromhex(d["repaso-sorteo"]["azar"]))
     p = ["repaso, " + x for k in DOS for x in comprobar_respuestas(k, elegidas, d["repaso"][k], c[k]["sha256"])]
-    aqui, alli = ({leer_json(f)["maquina"]["id"] for f in sorted((carpeta / x).glob("*.json"))} for x in ("respuestas", "repaso/respuestas"))
+    fichas = [[leer_json(f) for f in sorted((carpeta / x).glob("*.json"))] for x in ("respuestas", "repaso/respuestas")]
+    d["motores"] = sorted({x.get("motor", "") for y in fichas for x in y})
+    aqui, alli = ({x["maquina"]["id"] for x in y} for y in fichas)
     d["misma_maquina"] = not aqui or not alli or bool(aqui & alli)
     if d["misma_maquina"] and not c["ensayo"]:
         p.append("repaso: no consta que se hiciera en otra máquina")

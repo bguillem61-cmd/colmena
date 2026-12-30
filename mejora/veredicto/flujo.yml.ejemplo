@@ -1,7 +1,7 @@
 # Calibración, bloque V y repaso del 10 %, repartidos entre ordenadores de GitHub.
 # Copiar a .github/workflows/veredicto.yml (de esa carpeta se ocupa otra pieza). Solo prueba el modelo que publica este
 # repositorio: aquí no se generan datos, no se entrena, no se ganan monedas y no se hacen las preguntas peligrosas.
-# Cada parte para sola a los 270 minutos y guarda lo hecho. Lo que falte se sigue otro día con la misma orden.
+# Cada parte para sola a los 270 minutos y guarda lo hecho. Para seguir donde se quedó, se lanza otra vez con «anterior».
 name: veredicto
 on:
   workflow_dispatch:
@@ -10,8 +10,10 @@ on:
       modelo: {description: "para calibrar: nombre del modelo original en examen_base/modelos.json", default: ""}
       carpeta: {description: "carpeta del repositorio con congelacion.json, azar.json, vetados.json y repaso-sorteo.json", default: ""}
       url_anadido: {description: "dirección https del añadido", default: ""}
+      anterior: {description: "número de una ejecución anterior, para seguir donde se quedó", default: ""}
 permissions:
   contents: read
+  actions: read
 concurrency: {group: "veredicto-${{ inputs.que }}", cancel-in-progress: false}
 jobs:
   contestar:
@@ -27,6 +29,10 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with: {python-version: "3.13"}
+      - name: Traer lo que ya estaba hecho
+        if: inputs.anterior != ''
+        env: {GH_TOKEN: "${{ github.token }}", ANTERIOR: "${{ inputs.anterior }}", N: "${{ matrix.n }}"}
+        run: gh run download "$ANTERIOR" --repo "$GITHUB_REPOSITORY" --name "r-$N" --dir "$RUNNER_TEMP/r"
       - name: Contestar una parte
         env: {QUE: "${{ inputs.que }}", MODELO: "${{ inputs.modelo }}", CARPETA: "${{ inputs.carpeta }}", URL_ANADIDO: "${{ inputs.url_anadido }}", N: "${{ matrix.n }}", EXTRA: "--minutos 270"}
         run: |
@@ -35,9 +41,13 @@ jobs:
             bash mejora/veredicto/maquina.sh calibrar "$MODELO" "$N/14" "$RUNNER_TEMP/r/cal-$N.json"
           else
             cp -r "$CARPETA" "$RUNNER_TEMP/e"
+            respuestas="$RUNNER_TEMP/e/$([ "$QUE" != repaso ] || echo repaso/)respuestas"
+            mkdir -p "$respuestas"
+            find "$RUNNER_TEMP/r" -name '*.jsonl' -exec cp {} "$respuestas/" \;
             papel=$([ $((N % 2)) = 0 ] && echo base || echo candidato)
-            bash mejora/veredicto/maquina.sh "$QUE" "$RUNNER_TEMP/e" "$papel" "$((N / 2))/7" $([ "$QUE" = examen ] && echo V)
-            find "$RUNNER_TEMP/e" -path '*respuestas/*' -name '*.json*' -exec cp {} "$RUNNER_TEMP/r/" \;
+            bash mejora/veredicto/maquina.sh "$QUE" "$RUNNER_TEMP/e" "$papel" "$((N / 2))/7" $([ "$QUE" = examen ] && echo V) || fallo=1
+            cp "$respuestas"/*.json* "$RUNNER_TEMP/r/" || true
+            exit ${fallo:-0}
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

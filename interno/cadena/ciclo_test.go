@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"colmena/interno/perfil"
+
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
@@ -54,6 +56,45 @@ func TestDespliegue(t *testing.T) {
 		} else {
 			t.Logf("%s: %v", nombre, err)
 		}
+	}
+}
+
+// En la moneda definitiva la empresa tiene que ser un contrato de verdad. Se mira antes de calcular y de gastar nada.
+func TestLaEmpresaDelDefinitivoEsUnContrato(t *testing.T) {
+	url := anvil(t)
+	ctx := context.Background()
+	cfg := ConfigDespliegue{Perfil: perfil.Perfiles["definitivo"], RPC: []string{url}, CadenaID: CadenaArbitrum, Clave: pagador(t, url),
+		Nombre: "PRUEBA", Simbolo: "PRUEBA"}
+	_, cfg.Empresa = clave(t)
+	for i := range cfg.Asientos {
+		_, cfg.Asientos[i] = clave(t)
+	}
+	poner := func(codigo string) {
+		t.Helper()
+		_, err := pedir(url, "anvil_setCode", cfg.Empresa, codigo)
+		debe(t, err)
+	}
+	prestado := "0xef0100" + strings.Repeat("11", 20)
+	for _, codigo := range []string{"0x", prestado} {
+		poner(codigo)
+		if _, err := EstimarDespliegue(ctx, cfg); !errors.Is(err, ErrEmpresaSinContrato) {
+			t.Fatalf("con el código %s calcula: %v", codigo, err)
+		}
+		if k, inf, err := Desplegar(ctx, cfg); !errors.Is(err, ErrEmpresaSinContrato) || len(inf.Transacciones) != 0 || k.Liquidador != "" {
+			t.Fatalf("con el código %s despliega: %v %+v", codigo, err, inf)
+		}
+	}
+	// Un ensayo sí admite una cuenta normal.
+	ensayo := cfg
+	ensayo.Perfil = perfil.Perfiles["ensayo-cerrado"]
+	if _, err := EstimarDespliegue(ctx, ensayo); err != nil {
+		t.Fatal(err)
+	}
+	poner("0x6000")
+	k, _, err := Desplegar(ctx, cfg)
+	debe(t, err)
+	if k.AperturaMaxima != k.Genesis+365*86400 {
+		t.Fatalf("%+v", k)
 	}
 }
 

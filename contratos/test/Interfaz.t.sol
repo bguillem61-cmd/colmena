@@ -50,7 +50,6 @@ interface ICaja {
     function quemaDe(uint32 e, uint256 uso) external view returns (uint256);
     function ganado(address) external view returns (uint256);
     function semanas(address) external view returns (uint32);
-    function merito(address) external view returns (uint256);
     function epocas(uint32) external view returns (bytes32 raiz, uint256 resto);
     function cobrada(uint32 e, address cuenta) external view returns (bool);
 }
@@ -91,6 +90,7 @@ interface ILiquidador {
         bytes datos;
         bytes32 sal;
         bool firme;
+        uint40 caduca;
     }
 
     function publicar(Informe calldata r, bytes[] calldata f) external;
@@ -107,7 +107,9 @@ interface ILiquidador {
     function resumenAccion(Accion calldata a) external view returns (bytes32);
     function asiento(uint256 i) external view returns (address quien, uint40 hasta, uint40 vivo, bool merito);
     function aspirante(uint256 i) external view returns (address quien, uint40 desde);
+    function meritoDe(address cuenta) external view returns (uint256);
     function cambios(uint256 desde, uint256 n) external view returns (Cambio[] memory lista, uint256 total);
+    function acciones(uint256 desde, uint256 n) external view returns (Accion[] memory lista, uint256 total);
     function pendiente() external view returns (Informe memory r, bytes32 id, uint40 finVentana);
     function ultimaFinalizada() external view returns (bool hay, uint32 epoca);
     function vetos(uint32 e) external view returns (uint32);
@@ -212,7 +214,7 @@ contract InterfazTest is Base {
         assertTrue(c.cobrada(0, ana));
         assertEq(c.ganado(ana), 17 * u);
         assertEq(c.semanas(ana), 1);
-        assertEq(c.merito(ana), 2 ** 128 + 17 * u);
+        assertEq(l.meritoDe(ana), 17 * u); // con una sola época pagada todavía no cuentan las semanas
         assertEq(c.quemaDe(0, 1000), 1000);
     }
 
@@ -248,6 +250,7 @@ contract InterfazTest is Base {
         a.destino = address(l);
         a.datos = abi.encodeCall(l.nombrar, (8, _titular(8), empresa));
         a.sal = "s";
+        a.caduca = uint40(block.timestamp + 28 * 3);
         bytes32 id = l.programar(a, _firmas(l.resumenAccion(a), SEIS));
         l.vetarAccion(id, _firmas(_resumenVetoDe(id), TRES));
         a.sal = "t";

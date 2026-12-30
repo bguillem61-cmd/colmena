@@ -17,7 +17,7 @@ const (
 	tipoDominio      = "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
 	tipoInforme      = "Informe(uint32 epoca,uint256 u,uint256 uso,bytes32 raiz,bytes32 datos,bool firme,uint32 intento)"
 	tipoVeto         = "Veto(bytes32 id)"
-	tipoAccion       = "Accion(address destino,uint256 valor,bytes datos,bytes32 sal,bool firme)"
+	tipoAccion       = "Accion(address destino,uint256 valor,bytes datos,bytes32 sal,bool firme,uint40 caduca)"
 	tipoAutorizacion = "TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)"
 )
 
@@ -74,6 +74,9 @@ type Accion struct {
 	Datos   []byte
 	Sal     [32]byte
 	Firme   bool
+	// Caduca es el último segundo en que se puede anunciar. El contrato acepta cualquier fecha: quien prepare una acción debe
+	// poner una cercana, para que nadie guarde las firmas y la anuncie cuando ya no se quiera.
+	Caduca int64
 }
 
 // ResumenDeAccion es lo que firma cada puesto para programar una acción del Fondo.
@@ -81,8 +84,22 @@ func ResumenDeAccion(cadenaID int64, liquidador common.Address, a Accion) ([32]b
 	if err := valido256(a.Valor); err != nil {
 		return [32]byte{}, err
 	}
+	if a.Caduca < 0 || a.Caduca >= 1<<40 {
+		return [32]byte{}, errors.New("fecha no válida")
+	}
 	return resumen712(dominio(cLiquidador, big.NewInt(cadenaID), liquidador), crypto.Keccak256([]byte(tipoAccion)),
-		direccion(a.Destino), palabra(a.Valor), crypto.Keccak256(a.Datos), a.Sal[:], siNo(a.Firme)), nil
+		direccion(a.Destino), palabra(a.Valor), crypto.Keccak256(a.Datos), a.Sal[:], siNo(a.Firme), entero(uint64(a.Caduca))), nil
+}
+
+// IDDeAccion es el nombre con el que el Fondo conoce una acción, y lo que se firma para vetarla. No depende de si iba en firme
+// ni de cuándo caducaban las firmas.
+func IDDeAccion(a Accion) ([32]byte, error) {
+	if err := valido256(a.Valor); err != nil {
+		return [32]byte{}, err
+	}
+	relleno := make([]byte, (32-len(a.Datos)%32)%32)
+	return crypto.Keccak256Hash(direccion(a.Destino), palabra(a.Valor), entero(5*32), entero(0), a.Sal[:],
+		entero(uint64(len(a.Datos))), a.Datos, relleno), nil
 }
 
 // ResumenDeVeto es lo que firma un puesto para anular el informe pendiente con ese identificador (o

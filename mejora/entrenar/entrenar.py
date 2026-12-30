@@ -35,6 +35,7 @@ from . import ruido as ru
 from .plantilla import leer_manifiesto
 
 SUBIDA, FILAS_PASO, RECORTE, VUELTAS = 10, 16, 1.0, 1
+TROZO = 512  # posiciones de las que se calcula a la vez todo el vocabulario: un megabyte cada una
 
 
 # --- Piezas comunes con grpo.py ---
@@ -86,11 +87,8 @@ def donde(filas: list[dict], d):
 
 
 @torch.no_grad()
-def sorteo_propio(sal, h, pos, sem, mu, proh, trozo=512):
-    """(fichas del conjunto, cuáles valen, lugar de la elegida dentro del conjunto, ficha elegida) por posición.
-
-    Se hace por trozos porque los logits de todo el vocabulario ocupan un megabyte por posición.
-    """
+def sorteo_propio(sal, h, pos, sem, mu, proh, trozo=TROZO):
+    """(fichas del conjunto, cuáles valen, lugar de la elegida dentro del conjunto, ficha elegida) por posición."""
     ids, dentro, o = [], [], []
     for i in range(0, len(h), trozo):
         L = sal(h[i:i + trozo].detach())
@@ -184,9 +182,9 @@ def medir(m, sal, filas: list[dict], d, maximo: int, campo="o") -> float:
     """Media por ficha de -log p contra todo el vocabulario: lo mismo que da el motor oficial."""
     s = n = 0
     for g in grupos(filas, maximo):
-        o = torch.tensor([t for f in g for t in f[campo]], device=d)
-        L = sal(ocultos_respuesta(m, g, d))
-        s -= float(torch.log_softmax(L, -1).gather(-1, o[:, None]).sum(dtype=torch.float64))
+        o, h = torch.tensor([t for f in g for t in f[campo]], device=d), ocultos_respuesta(m, g, d)
+        for i in range(0, len(o), TROZO):
+            s -= float(torch.log_softmax(sal(h[i:i + TROZO]), -1).gather(-1, o[i:i + TROZO, None]).sum(dtype=torch.float64))
         n += len(o)
     return s / max(1, n)
 
@@ -292,15 +290,15 @@ def main() -> None:
     for f in filas:
         f["t"] = fo.tarea(f["t"])
         f["semilla"] = ru.semilla_intento(f["e"], sha, f["t"], turnos, f["a"])
+    entreno, aparte = separar(filas, azar, a.aparte)
+    if not entreno or a.aparte and not aparte:
+        raise SystemExit(f"no hay filas suficientes: {len(entreno)} para entrenar y {len(aparte)} apartadas")
     mo.fijar_todo_repetible(a.hilos if a.cpu else None)
     sal_dir.mkdir(parents=True, exist_ok=True)
     m = mo.cargar_base(a.base, a.tipo, d)
     sal, mu = mo.Salida(m), ru.Muestreo.de_manifiesto(man)
     n, distintas = objetivos_propios(m, sal, filas, mu, man.get("prohibidas") or [], d, 4 * a.a_la_vez)
     print(f"{len(filas)} filas, {n} objetivos; {distintas} no coinciden con los del repaso", flush=True)
-    entreno, aparte = separar(filas, azar, a.aparte)
-    if not entreno or a.aparte and not aparte:
-        raise SystemExit(f"no hay filas suficientes: {len(entreno)} para entrenar y {len(aparte)} apartadas")
     m = mo.poner_anadido(m, a.objetivos, azar, a.r, 2 * a.r)
     antes = medir(m, sal, aparte, d, a.a_la_vez)
     diario, cadena = entrenar(m, sal, entreno, azar, mu, d, lr=a.lr, subida=a.subida, por_paso=a.filas_paso, vueltas=a.vueltas,

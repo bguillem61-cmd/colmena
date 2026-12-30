@@ -59,6 +59,7 @@ abstract contract Base is Test {
     uint256 constant SEIS = 0x3f;
     uint256 constant TRES = 0x7;
     uint256 constant OCHO = 0xff;
+    uint40 constant SIEMPRE = type(uint40).max; // para las acciones de las pruebas a las que les da igual cuándo caducan
 
     bytes32 constant TIPO_TRANSFERENCIA = keccak256(
         "TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)"
@@ -263,7 +264,7 @@ abstract contract Base is Test {
         pure
         returns (Liquidador.Accion memory)
     {
-        return Liquidador.Accion({destino: destino, valor: 0, datos: datos, sal: sal, firme: false});
+        return Liquidador.Accion({destino: destino, valor: 0, datos: datos, sal: sal, firme: false, caduca: SIEMPRE});
     }
 
     function _programar(Liquidador.Accion memory a, uint256 mascara) internal returns (bytes32) {
@@ -308,6 +309,19 @@ abstract contract Base is Test {
     function _acepta(address quien) internal {
         vm.prank(quien);
         liq.presente();
+    }
+
+    /// El dueño de la silla `i` da señales.
+    function _presente(uint256 i) internal {
+        vm.prank(_titular(i));
+        liq.presente();
+    }
+
+    /// Dan señales los de las sillas de `desde` a `hasta`, sin contar esta.
+    function _vivas(uint256 desde, uint256 hasta) internal {
+        for (uint256 i = desde; i < hasta; ++i) {
+            _presente(i);
+        }
     }
 
     function _titular(uint256 i) internal view returns (address quien) {

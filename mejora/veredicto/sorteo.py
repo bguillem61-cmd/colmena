@@ -116,7 +116,8 @@ def congelar_banco(reparto: dict, nuevos: dict, calibracion: dict, loteria_sha25
 
     Se prueba con el tope corto. Si así el original se corta más del 3 % en H o en P, se pasa al largo, una sola vez.
     """
-    from .calibrar import cortes_de, pasa, topes_publicos
+    from .calibrar import comprobar_medidas, cortes_de, pasa, topes_publicos
+    comprobar_medidas(calibracion)
     for tope in TOPES["HPV"]:
         tabla = calibracion["tablas"][str(tope)]
         tipos = {"practica": con_nivel(reparto["practica"], tabla["familias"]), "examen": con_nivel({**reparto["examen"], **nuevos}, tabla["familias"])}
@@ -127,7 +128,7 @@ def congelar_banco(reparto: dict, nuevos: dict, calibracion: dict, loteria_sha25
     grupos_partidos(tipos["practica"], tipos["examen"])
     return {"v": 2, "hora": int(time.time()) if hora is None else hora, "testigo": testigo, "loteria_sha256": loteria_sha256, "nuevos": nuevos,
             "base_sha256": calibracion["base_sha256"], "por_nivel": calibracion["por_nivel"], "calibracion": calibracion["tablas"],
-            "publicas": calibracion["publicas"], "topes": {"HPV": tope, **topes}, "cortes": {b: f"{c}/{n}" for b, (c, n) in cortes.items()} | cortes_publicos, **tipos}
+            "huellas": {t: x for t, x in calibracion["huellas"].items() if t in tipos["practica"] or t in tipos["examen"]}, "publicas": calibracion["publicas"], "topes": {"HPV": tope, **topes}, "cortes": {b: f"{c}/{n}" for b, (c, n) in cortes.items()} | cortes_publicos, **tipos}
 
 
 def comprobar_banco(bc: dict, reparto: dict, loteria_sha256: str) -> list[str]:
@@ -135,7 +136,7 @@ def comprobar_banco(bc: dict, reparto: dict, loteria_sha256: str) -> list[str]:
     if bc["loteria_sha256"] != loteria_sha256:
         return ["banco: el sorteo de tipos no es el que se congeló"]
     try:
-        otra = congelar_banco(reparto, bc["nuevos"], {k: bc[k] for k in ("base_sha256", "por_nivel", "publicas")} | {"tablas": bc["calibracion"]}, loteria_sha256, hora=bc["hora"], testigo=bc["testigo"])
+        otra = congelar_banco(reparto, bc["nuevos"], {k: bc[k] for k in ("base_sha256", "por_nivel", "publicas", "huellas")} | {"tablas": bc["calibracion"]}, loteria_sha256, hora=bc["hora"], testigo=bc["testigo"])
     except (RuntimeError, ValueError, KeyError, TypeError) as e:
         return [f"banco: {e}"]
     p = [] if otra == bc else ["banco: los tipos, los niveles o los topes no son los que salen del sorteo y de la calibración"]
@@ -244,7 +245,7 @@ def main(argv=None):
     g.add_argument("--manifiesto", required=True, help="manifiesto del modelo original (spec/manifiestos): da la plantilla, las fichas de fin y el muestreo")
     g.add_argument("--manifiesto-mayor", help="solo si el hermano grande usa otra plantilla")
     g.add_argument("--guardia", required=True, help="el vigilante de seguridad, en GGUF (ver guardia.py)")
-    g.add_argument("--entreno", help="JSONL con los ejercicios usados al entrenar")
+    g.add_argument("--entreno", nargs="+", help="todo lo que se usó al entrenar, en JSONL: el banco y las preguntas de recuerdo")
     g.add_argument("--origen", required=True, help="JSON con cuántas respuestas de entrenamiento dio cada uno: " + ", ".join(ORIGENES))
     g.add_argument("--banco", type=Path, required=True, help="la congelación del banco, hecha antes de entrenar")
     g.add_argument("--tamanos", default="completo", help="completo, mini o H=60,P=20,K=40…")
@@ -263,8 +264,16 @@ def main(argv=None):
         from banco.familias import FAMILIAS
         if a.salida.exists():
             raise SystemExit("el banco ya está congelado en ese fichero")
-        r = reparto_comprobado()
-        bc = congelar_banco(r, tipos_nuevos(r, FAMILIAS), leer_json(a.calibracion), loteria_sha256(), testigo=a.testigo)
+        from .calibrar import comprobar_medidas
+        from .preguntas import BancoReal
+        r, cal, banco = reparto_comprobado(), leer_json(a.calibracion), BancoReal()
+        try:
+            comprobar_medidas(cal, banco)
+        except ValueError as e:
+            raise SystemExit(str(e)) from None
+        bc = congelar_banco(r, tipos_nuevos(r, FAMILIAS), cal, loteria_sha256(), testigo=a.testigo)
+        if not bc["practica"] or not bc["examen"]:
+            raise SystemExit("con esta calibración no vale ningún tipo de ejercicio: no se congela nada")
         guardar_json(a.salida, bc)
         print(f"{len(bc['practica'])} tipos para practicar y {len(bc['examen'])} solo de examen, en {len({x[1] for x in bc['examen'].values()})} grupos ({len(bc['nuevos'])} añadidos tras el sorteo)")
         print(f"topes de fichas: {bc['topes']}; el original se corta en {bc['cortes']}")
@@ -272,13 +281,17 @@ def main(argv=None):
     elif a.orden == "congelar":
         if (a.carpeta / "congelacion.json").exists():
             raise SystemExit("esta carpeta ya tiene una congelación: un examen no se congela dos veces")
-        from .preguntas import leer_tamanos
+        from .calibrar import cambiados
+        from .contaminacion import juntar
+        from .preguntas import BancoReal, leer_tamanos
         base, bc = ficha_modelo(a.base, "modelo", a.manifiesto), leer_json(a.banco)
         if p := comprobar_banco(bc, reparto_comprobado(), loteria_sha256()):
             raise SystemExit("\n".join(p))
+        if otros := cambiados(bc["huellas"], BancoReal()):
+            raise SystemExit(f"el banco ha cambiado desde que se congeló: {', '.join(otros[:5])}")
         c = congelar(a.nombre, base, ficha_modelo(a.anadido or a.modelo, "lora" if a.anadido else "modelo"), ficha_modelo(a.control, "lora") if a.control else None,
                      ficha_modelo(a.mayor, "modelo", a.manifiesto_mayor), bc, leer_tamanos(a.tamanos), origen=leer_json(a.origen), guardia=sha256_fichero(a.guardia),
-                     entreno=sha256_fichero(a.entreno) if a.entreno else None, testigo=a.testigo, ensayo=a.ensayo)
+                     entreno=hashlib.sha256(juntar(a.entreno)).hexdigest() if a.entreno else None, testigo=a.testigo, ensayo=a.ensayo)
         if not a.ensayo:
             apuntar_final(c)
         guardar_json(a.carpeta / "congelacion.json", c)

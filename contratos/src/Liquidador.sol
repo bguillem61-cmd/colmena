@@ -25,12 +25,14 @@ contract Liquidador is EIP712, IConMoneda {
         bool firme;
     }
 
+    /// `caduca`: último segundo en que se puede anunciar. Va firmado: unas firmas guardadas no valen para siempre.
     struct Accion {
         address destino;
         uint256 valor;
         bytes datos;
         bytes32 sal;
         bool firme;
+        uint40 caduca;
     }
 
     struct Asiento {
@@ -67,7 +69,7 @@ contract Liquidador is EIP712, IConMoneda {
     bytes32 private constant TIPO_INFORME =
         keccak256("Informe(uint32 epoca,uint256 u,uint256 uso,bytes32 raiz,bytes32 datos,bool firme,uint32 intento)");
     bytes32 private constant TIPO_ACCION =
-        keccak256("Accion(address destino,uint256 valor,bytes datos,bytes32 sal,bool firme)");
+        keccak256("Accion(address destino,uint256 valor,bytes datos,bytes32 sal,bool firme,uint40 caduca)");
     bytes32 private constant TIPO_VETO = keccak256("Veto(bytes32 id)");
 
     Moneda public immutable MONEDA;
@@ -92,6 +94,7 @@ contract Liquidador is EIP712, IConMoneda {
     /// Hasta cuándo acepta cada cuenta que la nombren. Cada nombramiento gasta el permiso.
     mapping(address cuenta => uint40) private _aceptaHasta;
 
+    Accion[] private _acciones; // todas las anunciadas; solo crece
     mapping(bytes32 sal => bool) private _salUsada;
     mapping(bytes32 id => Programada) private _programadas;
     mapping(bytes32 contenido => bool) private _contenidoVetado;
@@ -127,6 +130,7 @@ contract Liquidador is EIP712, IConMoneda {
     error SonNueveFirmas();
     error FirmaInvalida(uint256 silla);
     error FaltanFirmas(uint256 hay, uint256 hacenFalta);
+    error FirmasCaducadas();
     error SalUsada();
     error AccionDesconocida();
     error SillaOcupada();
@@ -236,6 +240,7 @@ contract Liquidador is EIP712, IConMoneda {
 
     /// @notice Anuncia algo que hará el Fondo dentro de 7 DIA. Cada `sal` sirve una sola vez.
     function programar(Accion calldata a, bytes[] calldata f) external returns (bytes32 id) {
+        if (block.timestamp > a.caduca) revert FirmasCaducadas();
         if (_salUsada[a.sal]) revert SalUsada();
         bytes32 contenido = keccak256(abi.encode(a.destino, a.valor, keccak256(a.datos)));
         if (a.firme) {
@@ -247,6 +252,7 @@ contract Liquidador is EIP712, IConMoneda {
         _salUsada[a.sal] = true;
         id = FONDO.hashOperation(a.destino, a.valor, a.datos, 0, a.sal);
         _programadas[id] = Programada(contenido, a.firme);
+        _acciones.push(a);
         emit AccionProgramada(id, a);
         FONDO.schedule(a.destino, a.valor, a.datos, 0, a.sal, 7 * DIA);
     }
@@ -287,7 +293,7 @@ contract Liquidador is EIP712, IConMoneda {
     function presente() external {
         for (uint256 i; i < SILLAS; ++i) {
             if (_asientos[i].quien == msg.sender) {
-                _asientos[i].vivo = uint40(block.timestamp);
+                _senal(i);
                 return;
             }
         }
@@ -295,9 +301,10 @@ contract Liquidador is EIP712, IConMoneda {
     }
 
     /// @notice Pide una silla callada (60 DIA sin señales) o caducada, sin permiso de nadie. Quien la tiene la sigue
-    /// usando hasta que otra persona la ocupa. Cada cuenta puede pedir una sola silla a la vez. Para una caducada hay que
-    /// haber cobrado 3 de cada 5 épocas pagadas, como mucho 26, o una sola si la red lleva parada más de 240 DIA: así se
-    /// puede sustituir a quien lo veta todo, o casi todo.
+    /// usando hasta que otra persona la ocupa. Cada cuenta puede pedir una sola silla a la vez. Para una callada basta
+    /// con haber cobrado una época. Para una caducada hay que tener más mérito que su dueño y haber cobrado 3 de cada 5
+    /// épocas pagadas, como mucho 26, o una sola si la siguiente sin pagar empezó hace más de 240 DIA: así se puede
+    /// sustituir a quien lo veta todo, o casi todo.
     function aspirar(uint256 i) external {
         Asiento memory s = _silla(i);
         bool callada = block.timestamp > s.vivo + 60 * DIA;
@@ -306,17 +313,17 @@ contract Liquidador is EIP712, IConMoneda {
         if (_sentado(msg.sender)) revert YaSentado();
         _sinCandidatura(msg.sender);
         uint256 semanas = CAJA.semanas(msg.sender);
-        uint256 merito = CAJA.merito(msg.sender);
+        uint256 suyo = meritoDe(msg.sender);
         bool parada = block.timestamp > MONEDA.inicioDeEpoca(MONEDA.proximaEpoca()) + 240 * DIA;
-        uint256 necesarias = parada ? 1 : _pagadas < 44 ? uint256(_pagadas) * 3 / 5 : 26;
-        bool porPlazo = caducada && semanas >= necesarias && merito > CAJA.merito(s.quien);
+        uint256 necesarias = parada ? 1 : _tresDeCinco();
+        bool porPlazo = caducada && semanas >= necesarias && suyo > meritoDe(s.quien);
         if (!porPlazo && !(callada && semanas != 0)) revert MeritoInsuficiente();
-        if (_viva(i) && merito <= CAJA.merito(_aspirantes[i].quien)) revert MeritoInsuficiente();
+        if (_viva(i) && suyo <= meritoDe(_aspirantes[i].quien)) revert MeritoInsuficiente();
         _aspirantes[i] = Aspirante(msg.sender, uint40(block.timestamp), porPlazo);
         emit NuevoAspirante(i, msg.sender);
     }
 
-    /// @notice Sienta a quien pidió la silla hace 7 DIA o más. Lo puede enviar cualquiera.
+    /// @notice Sienta a quien pidió la silla hace entre 7 y 14 DIA. Lo puede enviar cualquiera.
     function ocupar(uint256 i) external {
         Asiento memory s = _silla(i);
         Aspirante memory c = _aspirantes[i];
@@ -328,15 +335,35 @@ contract Liquidador is EIP712, IConMoneda {
         emit AsientoCambiado(i, s.quien, c.quien, hasta, true);
     }
 
-    /// @dev Una candidatura vale mientras la silla siga callada desde antes de pedirla. Si su dueño da señales, solo vale
-    /// la que cumplía lo de una caducada, y mientras tenga más mérito que él: así el dueño puede cobrar lo que tenga
-    /// pendiente y conservarla.
+    /// @dev Una candidatura vale 14 DIA como mucho, y mientras la silla siga callada desde antes de pedirla. Si su dueño da
+    /// señales, solo vale la que cumplía lo de una caducada, y mientras tenga más mérito que él: así el dueño puede cobrar
+    /// lo que tenga pendiente y conservarla. Los 14 DIA impiden que una que dejó de valer despierte mucho después, sin
+    /// aviso, cuando nadie ha entregado ninguna señal del dueño entre medias.
     function _viva(uint256 i) private view returns (bool) {
         Aspirante memory c = _aspirantes[i];
-        if (c.quien == address(0) || _sentado(c.quien)) return false;
+        if (c.quien == address(0) || block.timestamp > c.desde + 14 * DIA || _sentado(c.quien)) return false;
         Asiento memory s = _asientos[i];
         if (c.desde > s.vivo + 60 * DIA) return true;
-        return c.porPlazo && c.desde > s.hasta && CAJA.merito(c.quien) > CAJA.merito(s.quien);
+        return c.porPlazo && c.desde > s.hasta && meritoDe(c.quien) > meritoDe(s.quien);
+    }
+
+    /// @dev El titular da señales. Si con eso la candidatura a su silla ya no vale, se borra: hay que pedirla otra vez.
+    function _senal(uint256 i) private {
+        _asientos[i].vivo = uint40(block.timestamp);
+        if (!_viva(i)) delete _aspirantes[i];
+    }
+
+    /// @dev 3 de cada 5 épocas pagadas, como mucho 26.
+    function _tresDeCinco() private view returns (uint256) {
+        return _pagadas < 44 ? uint256(_pagadas) * 3 / 5 : 26;
+    }
+
+    /// @notice Ordena a quien quiere una silla: primero las épocas cobradas, sin contar más de 3 de cada 5 pagadas (como
+    /// mucho 26), y después lo ganado. Así, cobrar casi nada sin fallar ninguna no vale más que haber trabajado.
+    function meritoDe(address cuenta) public view returns (uint256) {
+        uint256 semanas = CAJA.semanas(cuenta);
+        uint256 tope = _tresDeCinco();
+        return (semanas < tope ? semanas : tope) * 2 ** 128 + CAJA.ganado(cuenta);
     }
 
     /// @dev Cada cuenta figura como mucho en una candidatura. Si la suya vale, no puede empezar otra cosa; si ya no
@@ -379,7 +406,7 @@ contract Liquidador is EIP712, IConMoneda {
             if (!SignatureChecker.isValidSignatureNowCalldata(_asientos[i].quien, resumen, f[i])) {
                 revert FirmaInvalida(i);
             }
-            _asientos[i].vivo = uint40(block.timestamp);
+            _senal(i);
             ++hay;
         }
         if (hay < minimo) revert FaltanFirmas(hay, minimo);
@@ -400,8 +427,9 @@ contract Liquidador is EIP712, IConMoneda {
 
     /// @notice Lo que firman las sillas para programar `a`.
     function resumenAccion(Accion calldata a) public view returns (bytes32) {
-        return
-            _hashTypedDataV4(keccak256(abi.encode(TIPO_ACCION, a.destino, a.valor, keccak256(a.datos), a.sal, a.firme)));
+        return _hashTypedDataV4(
+            keccak256(abi.encode(TIPO_ACCION, a.destino, a.valor, keccak256(a.datos), a.sal, a.firme, a.caduca))
+        );
     }
 
     function _resumenVeto(bytes32 id) private view returns (bytes32) {
@@ -424,6 +452,19 @@ contract Liquidador is EIP712, IConMoneda {
         lista = new Cambio[](n < quedan ? n : quedan);
         for (uint256 i; i < lista.length; ++i) {
             lista[i] = _cambios[desde + i];
+        }
+    }
+
+    /// @notice Todas las acciones del Fondo que se han anunciado, en orden, tal como se firmaron. El Fondo dice cómo está
+    /// cada una: su identificador es `FONDO.hashOperation(destino, valor, datos, 0, sal)`.
+    /// @return lista las que hay entre las posiciones `desde` y `desde + n`, sin incluir la última.
+    /// @return total acciones que hay; se ha terminado cuando `desde + n >= total`.
+    function acciones(uint256 desde, uint256 n) external view returns (Accion[] memory lista, uint256 total) {
+        total = _acciones.length;
+        uint256 quedan = desde < total ? total - desde : 0;
+        lista = new Accion[](n < quedan ? n : quedan);
+        for (uint256 i; i < lista.length; ++i) {
+            lista[i] = _acciones[desde + i];
         }
     }
 

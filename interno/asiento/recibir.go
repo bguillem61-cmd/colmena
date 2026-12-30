@@ -24,6 +24,10 @@ const (
 	adelanto      = libro.Adelanto // ms que puede ir adelantado el reloj de otro
 	maxAltasNodo  = 24             // altas futuras de un mismo ordenador
 	maxRepasoNodo = 400            // repasos de un mismo ordenador en un turno
+
+	// cambiosPorAlta: por cada alta nueva que cabe en un turno, cuántos cambios caben de ordenadores ya conocidos y sin
+	// trabajo pagado. Sin tope, bastaría con apuntar muchos y que cada uno cambiara algo en cada turno.
+	cambiosPorAlta = 4
 )
 
 // estadoDe traduce el código de un mensaje mal hecho a un código HTTP.
@@ -239,11 +243,15 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 		if futuras >= maxAltasNodo {
 			return 0, no(http.StatusTooManyRequests, "muchas", "Ese ordenador ha pedido demasiados cambios seguidos.").en(time.Minute)
 		}
-		if !conocido && !a.yaTrabaja(o.Alta.Cuenta, o.Turno) {
+		if !a.yaTrabaja(o.Alta.Cuenta, o.Turno) {
 			if err := a.hayDisco(true); err != nil {
 				return 0, err
 			}
-			if !a.cuotas.deja(actual, "altas", 1, int64(a.l.AltasTurno)) {
+			que, tope := "altas", int64(a.l.AltasTurno)
+			if conocido { // encender, apagar o cambiar de cuenta: también se guarda para siempre
+				que, tope = "cambios de alta", tope*cambiosPorAlta
+			}
+			if !a.cuotas.deja(actual, que, 1, tope) {
 				return 0, no(http.StatusTooManyRequests, "lleno", "Se están dando de alta demasiados ordenadores a la vez. Prueba dentro de un rato.").en(5 * time.Minute)
 			}
 		}

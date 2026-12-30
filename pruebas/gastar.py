@@ -155,7 +155,8 @@ def cobrar_sello(que, R, k, texto, e):
         d = c2.keccak(b"cobrar((uint32,address,uint256,uint256,bytes32[])[])")[:4] + pal(32) + pal(1) + pal(32)
         d += pal(e) + c2.dir_(sello).rjust(32, b"\0") + pal(nuevas) + pal(0) + pal(160) + pal(len(prueba)) + b"".join(prueba)
         return {"from": rc.rpc("eth_accounts")[0], "to": R["contratos"]["caja"], "data": "0x" + d.hex()}
-    ver = lambda: {**{x: k.leer("caja", f"{x}(address)", sello) for x in ("semanas", "merito", "ganado")}, "monedas": k.leer("moneda", "balanceOf(address)", sello),
+    ver = lambda: {**{x: k.leer("caja", f"{x}(address)", sello) for x in ("semanas", "ganado")}, "merito": k.leer("liquidador", "meritoDe(address)", sello),
+                   "monedas": k.leer("moneda", "balanceOf(address)", sello),
                    "por pagar": k.leer("caja", "comprometido()"), "creadas": k.leer("moneda", "acunado()")}
     try:
         rc.rpc("eth_call", orden(1), "latest")

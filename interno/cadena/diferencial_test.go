@@ -154,7 +154,7 @@ func (d *duelo) comparar() {
 		for _, x := range []struct {
 			contrato, campo string
 			debe            *big.Int
-		}{{cMoneda, "balanceOf", copia(n.saldos[c])}, {cMoneda, "cargado", copia(n.cargado[c])}, {cCaja, "ganado", copia(n.ganado[c])}, {cCaja, "merito", n.merito(c)}} {
+		}{{cMoneda, "balanceOf", copia(n.saldos[c])}, {cMoneda, "cargado", copia(n.cargado[c])}, {cCaja, "ganado", copia(n.ganado[c])}, {cLiquidador, "meritoDe", n.merito(c)}} {
 			v, err := leer[*big.Int](ctx, d.m.c, bl, x.contrato, x.campo, c)
 			debe(d.t, err)
 			if v.Cmp(x.debe) != 0 {
@@ -683,6 +683,13 @@ func TestSillasPasoAPaso(t *testing.T) {
 	debia(false, una, "aspirar", 1, "MeritoInsuficiente")
 	d.irA(gen + (47*7+240)*dia + 1)
 	debia(true, una, "aspirar", 1, "")
+	// Nadie la ocupa en 14 DIA: hay que volver a pedirla y esperar otra vez.
+	d.irA(gen + (47*7+254)*dia + 1)
+	debia(false, una, "aspirar", 2, "YaAspira")
+	d.irA(gen + (47*7+254)*dia + 2)
+	debia(false, nadie, "ocupar", 1, "SinAspirante")
+	debia(true, una, "aspirar", 1, "")
+	debia(false, nadie, "ocupar", 1, "DemasiadoPronto")
 	s, err := d.mem.Asientos(ctx)
 	debe(t, err)
 	if s[0].Quien != mucho.dir || !s[0].Merito {
@@ -900,16 +907,23 @@ func TestFechasDeApertura(t *testing.T) {
 	}
 }
 
-// Lo aprobado en el Registro: nada, una vez y otra encima. En la cadena de verdad lo hace el Fondo.
+// Lo aprobado en el Registro: cada nombre una sola vez, con la hora del bloque, y la versión que manda es la última sin saltos.
 func TestAprobado(t *testing.T) {
 	d := nuevoDuelo(t, perfilPrueba, 1)
 	ctx, fondo, reg := context.Background(), d.m.c.dirs[cFondo], d.m.c.dirs[cRegistro]
-	que, otra := [32]byte{1}, [32]byte{2}
 	mirar := func(q [32]byte, debe_ Aprobacion) {
 		t.Helper()
 		for _, c := range []Cadena{d.m.c, d.mem} {
 			if a, err := c.Aprobado(ctx, q); err != nil || a != debe_ {
 				t.Fatalf("%+v (%v), debía ser %+v", a, err, debe_)
+			}
+		}
+	}
+	vigente := func(n int, debe_ Aprobacion) {
+		t.Helper()
+		for _, c := range []Cadena{d.m.c, d.mem} {
+			if x, a, err := Vigente(ctx, c, "modelo"); err != nil || x != n || a != debe_ {
+				t.Fatalf("versión %d %+v (%v), debía ser la %d %+v", x, a, err, n, debe_)
 			}
 		}
 	}
@@ -936,20 +950,141 @@ func TestAprobado(t *testing.T) {
 		debe(t, d.mem.Aprobar(ctx, q, h, uri))
 		return Aprobacion{h, d.hora(), uri}
 	}
-	mirar(que, Aprobacion{})
-	a := aprobar(que, [32]byte{7}, "https://ejemplo.org/un-nombre-que-no-cabe-en-treinta-y-dos-letras")
-	mirar(que, a)
-	mirar(otra, Aprobacion{})
-	d.irA(d.hora() + 1000)
-	mirar(que, a)
-	b := aprobar(que, [32]byte{8}, "")
-	if b.Cuando != a.Cuando+1000 {
-		t.Fatalf("la hora es %d", b.Cuando)
+	v1, v2, v4 := Version("modelo", 1), Version("modelo", 2), Version("modelo", 4)
+	if v1 != crypto.Keccak256Hash([]byte("modelo/1")) || v1 == v2 {
+		t.Fatal("los nombres de las versiones no son los de la especificación")
 	}
-	mirar(que, b)
-	// Sin Registro no se sabe: no es lo mismo que «nunca aprobado».
+	mirar(v1, Aprobacion{})
+	vigente(0, Aprobacion{})
+	a := aprobar(v1, [32]byte{7}, "https://ejemplo.org/un-nombre-que-no-cabe-en-treinta-y-dos-letras")
+	mirar(v1, a)
+	mirar(v2, Aprobacion{})
+	vigente(1, a)
+	d.irA(d.hora() + 1000)
+
+	// Lo aprobado no se puede cambiar, ni en la cadena ni en Memoria.
+	b, err := empaquetar(cRegistro, "aprobar", v1, [32]byte{8}, "")
+	debe(t, err)
+	bl, err := d.m.c.g.ultimo(ctx)
+	debe(t, err)
+	_, err = d.m.c.g.ver(ctx, bl.numero, fondo, reg, b)
+	esperaRechazo(t, err, "YaAprobado")
+	esperaRechazo(t, d.mem.Aprobar(ctx, v1, [32]byte{8}, ""), "YaAprobado")
+	mirar(v1, a)
+
+	c := aprobar(v2, [32]byte{8}, "")
+	if c.Cuando != a.Cuando+1000 {
+		t.Fatalf("la hora es %d", c.Cuando)
+	}
+	mirar(v1, a)
+	mirar(v2, c)
+	vigente(2, c)
+	aprobar(v4, [32]byte{9}, "falta la 3")
+	vigente(2, c)
+
+	// Sin Registro no es lo mismo que «nunca aprobado».
 	d.m.red.Contratos.Registro = ""
-	if _, err := d.m.abrir(nil).Aprobado(ctx, que); err == nil {
+	sin := d.m.abrir(nil)
+	if _, err := sin.Aprobado(ctx, v1); err == nil {
 		t.Fatal("sin Registro ha contestado")
 	}
+	if _, _, err := Vigente(ctx, sin, "modelo"); err == nil {
+		t.Fatal("sin Registro ha contestado")
+	}
+}
+
+// Lo anunciado para el Fondo se lee entero del contrato, a trozos o de una vez, y con el estado de cada cosa.
+func TestAcciones(t *testing.T) {
+	m := nuevoMundo(t, perfilPrueba)
+	ctx := context.Background()
+	mem, err := MemoriaDe(m.red, m.empresa)
+	debe(t, err)
+	for _, c := range []Cadena{m.c, mem} {
+		if l, err := c.Acciones(ctx, 0); err != nil || len(l) != 0 {
+			t.Fatalf("recién nacida: %+v %v", l, err)
+		}
+		if _, err := c.Acciones(ctx, -1); err == nil {
+			t.Fatal("ha admitido una posición negativa")
+		}
+	}
+	type accionABI struct {
+		Destino common.Address
+		Valor   *big.Int
+		Datos   []byte
+		Sal     [32]byte
+		Firme   bool
+		Caduca  *big.Int
+	}
+	fondo := m.c.dirs[cFondo]
+	programar := func(a Accion, quienes ...int) error {
+		t.Helper()
+		r, err := ResumenDeAccion(m.red.CadenaID, m.c.dirs[cLiquidador], a)
+		debe(t, err)
+		f := firmas(t, m.sillas, r, quienes...)
+		_, err = m.c.mandar(ctx, cLiquidador, "programar", accionABI{a.Destino, a.Valor, a.Datos, a.Sal, a.Firme, big.NewInt(a.Caduca)}, f[:])
+		return err
+	}
+	nada, err := empaquetar(cMoneda, "burn", new(big.Int))
+	debe(t, err)
+	var debia []Anuncio
+	for i, datos := range [][]byte{nada, {}, bytes.Repeat([]byte{1, 2, 3}, 500), nada, nada} {
+		a := Accion{m.c.dirs[cMoneda], big.NewInt(int64(i % 2)), datos, [32]byte{byte(i + 1)}, false, m.hora() + int64(100+i)}
+		debe(t, programar(a, seis...))
+		id, err := IDDeAccion(a)
+		debe(t, err)
+		debia = append(debia, Anuncio{a, id, m.hora() + 7*m.c.dia})
+		if mio, err := m.c.leerID(ctx, fondo, a); err != nil || mio != id {
+			t.Fatalf("identificador %x, el Fondo dice %x (%v)", id, mio, err)
+		}
+	}
+	// Una caducada no se anuncia, y las de Memoria tampoco.
+	tarde := Accion{m.c.dirs[cMoneda], new(big.Int), nada, [32]byte{99}, false, m.hora() - 1}
+	esperaRechazo(t, programar(tarde, seis...), "FirmasCaducadas")
+	tarde.Caduca = mem.n.ahora - 1
+	esperaRechazo(t, mem.Anunciar(ctx, tarde), "FirmasCaducadas")
+
+	// La segunda se veta y la primera se hace.
+	f := firmas(t, m.sillas, ResumenDeVeto(m.red.CadenaID, m.c.dirs[cLiquidador], debia[1].ID), 0, 1, 2)
+	tx, err := m.c.mandar(ctx, cLiquidador, "vetarAccion", debia[1].ID, f[:])
+	bien(t, tx, err)
+	debia[1].Cuando = 0
+	m.pasar(7 * m.c.dia)
+	a := debia[0].Accion
+	tx, err = m.c.mandar(ctx, cFondo, "execute", a.Destino, a.Valor, a.Datos, [32]byte{}, a.Sal)
+	bien(t, tx, err)
+	debia[0].Cuando = 1
+
+	defer func(n int) { accionesPorPagina = n }(accionesPorPagina)
+	for _, accionesPorPagina = range []int{1, 2, 4, 5, 6} {
+		for desde := range 8 {
+			l, err := m.c.Acciones(ctx, desde)
+			debe(t, err)
+			// Se comparan escritas: un cero leído y uno hecho aquí no son iguales por dentro.
+			quedan := debia[min(desde, len(debia)):]
+			if len(l) != len(quedan) || fmt.Sprintf("%+v", l) != fmt.Sprintf("%+v", quedan) {
+				t.Fatalf("desde %d de %d en %d: %d acciones que no son las %d que debían ser", desde, accionesPorPagina, accionesPorPagina, len(l), len(quedan))
+			}
+		}
+	}
+
+	// Memoria las da igual, sin saber si se hicieron o se vetaron.
+	for i, x := range debia {
+		debe(t, mem.Anunciar(ctx, x.Accion))
+		l, err := mem.Acciones(ctx, i)
+		if err != nil || len(l) != 1 || l[0].ID != x.ID || !reflect.DeepEqual(l[0].Accion, x.Accion) || l[0].Cuando != mem.n.ahora+7*mem.n.dia {
+			t.Fatalf("%+v %v", l, err)
+		}
+	}
+	if l, err := mem.Acciones(ctx, 9); err != nil || len(l) != 0 {
+		t.Fatalf("%+v %v", l, err)
+	}
+}
+
+// leerID pregunta al Fondo cómo llama él a una acción.
+func (c *Cliente) leerID(ctx context.Context, fondo common.Address, a Accion) ([32]byte, error) {
+	b, err := c.g.ultimo(ctx)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	return leer[[32]byte](ctx, c, b, cFondo, "hashOperation", a.Destino, a.Valor, a.Datos, [32]byte{}, a.Sal)
 }

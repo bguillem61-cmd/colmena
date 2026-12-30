@@ -165,7 +165,7 @@ def hacer(carpeta: Path, papel: str, a) -> int:
             if k % 25 == 0:
                 print(f"  {len(hechas)}/{len(plan)}", flush=True)
         os.fsync(f.fileno())
-        cabecera = {"papel": papel, "modelo": modelo, "parte": a.parte, "maquina": maquina(), "motor": "b13368", "hilos": s.hilos, "gpu": a.gpu,
+        cabecera = {"papel": papel, "modelo": modelo, "parte": a.parte, "maquina": maquina(), "motor": s.pedir("/props", None).get("build_info", ""), "hilos": s.hilos, "gpu": a.gpu,
                     "paralelo": a.paralelo, "segundos": round(time.monotonic() - t0, 1), "segundos_cpu": round(s.segundos_cpu() - cpu0, 1)}
     guardar_json(ruta.with_suffix(".json"), cabecera | {"filas": len(hechas), "sha256": sha256_fichero(ruta)})
     print(f"{papel} {a.parte}: quedan {len(plan) - len(hechas)}")
@@ -261,7 +261,11 @@ def main(argv=None):
         c, z = leer_json(a.carpeta / "congelacion.json"), leer_json(a.carpeta / "azar.json")
         if p := sorteo.comprobar_azar(c, z):
             raise SystemExit("\n".join(p))
-        ps = preguntas.construir(c, bytes.fromhex(z["azar"]), preguntas.BancoReal(), preguntas.leer_entrenado(a.carpeta, c))
+        from .calibrar import cambiados
+        banco = preguntas.BancoReal()
+        if otros := cambiados(c["banco"]["huellas"], banco):
+            raise SystemExit(f"el banco ha cambiado desde que se congeló: {', '.join(otros[:5])}. Usa el código de la congelación")
+        ps = preguntas.construir(c, bytes.fromhex(z["azar"]), banco, preguntas.leer_entrenado(a.carpeta, c))
         guardar_jsonl(a.carpeta / "preguntas.jsonl", ps)
         print(len(ps), "preguntas por modelo", dict(Counter(x["b"] for x in ps)), "resumen", preguntas.resumen(ps))
     elif a.orden == "hacer":

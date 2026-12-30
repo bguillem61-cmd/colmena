@@ -617,12 +617,14 @@ const ayudaSilla = `Uso: red silla ORDEN [opciones]
 
 Nueve puestos aprueban los pagos de cada semana: hacen falta 6 para pagar y 3 para frenar. Un puesto se puede
 pedir si su titular lleva 60 días sin dar señales o si se le ha acabado el plazo. Para pedirlo hay que haber
-cobrado por trabajo hecho; a igualdad, gana quien más semanas haya trabajado. Pedir y ocupar no cuesta monedas,
-solo la comisión de la cadena. Los días son los de la red: en un ensayo duran menos.
+cobrado por trabajo hecho. Si lo piden varias cuentas, es para la que más ha trabajado: primero cuentan las semanas
+cobradas, hasta 3 de cada 5 pagadas, y después lo ganado. Pedir y ocupar no cuesta monedas, solo la comisión de la
+cadena. Los días son los de la red: en un ensayo duran menos.
 
   ver                    los nueve puestos: titular, plazo, si está callado y quién lo ha pedido
   pedir --numero N       pide un puesto libre para tu cuenta (N de 1 a 9)
-  ocupar --numero N      sienta a quien lo pidió hace 7 días o más; lo puede enviar cualquiera
+  ocupar --numero N      sienta a quien lo pidió hace entre 7 y 14 días; lo puede enviar cualquiera. Después hay que
+                         volver a pedirlo
   aceptar                dice que tu cuenta acepta que la nombren para un puesto en los próximos 60 días
   copia ver|probar       mira o prueba la copia cerrada de las llaves de los puestos (de quien lleva los servidores)
   recuperar              saca de esa copia las llaves de un servidor perdido, para otro nuevo
@@ -922,7 +924,7 @@ func sillaPedir(ctx context.Context, args []string) error {
 	if err := c.PuedeAspirar(ctx, cuenta, i); err != nil {
 		return fmt.Errorf("el contrato no te deja pedir el puesto %d: %w. No se ha enviado nada", *numero, err)
 	}
-	que := fmt.Sprintf("Vas a pedir el puesto %d para tu cuenta. Si nadie con más semanas de trabajo lo pide y su titular no vuelve, se podrá ocupar dentro de 7 días de la red (%s).",
+	que := fmt.Sprintf("Vas a pedir el puesto %d para tu cuenta. Si nadie que haya trabajado más lo pide y su titular no vuelve, se podrá ocupar dentro de 7 días de la red (%s), y durante otros 7.",
 		*numero, time.Duration(diasEspera*red.Perfil.Dia)*time.Second)
 	if err := conCoste(ctx, c, cuenta, que, *si, func() (string, error) { return c.Aspirar(ctx, i) }); err != nil {
 		return err

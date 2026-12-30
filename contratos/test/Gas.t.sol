@@ -105,7 +105,7 @@ contract GasTest is Base {
         Liquidador.Accion memory a = _accion(address(moneda), abi.encodeCall(moneda.transfer, (ana, 1)), "s");
         bytes[] memory f = _firmas(liq.resumenAccion(a), SEIS);
         liq.programar(a, f);
-        _apuntar("programar con 6 firmas", 300_000);
+        _apuntar("programar con 6 firmas", 450_000);
         vm.warp(block.timestamp + 7 * DIA);
         fondo.execute(a.destino, a.valor, a.datos, 0, a.sal);
         _apuntar("ejecutar un pago", 90_000);

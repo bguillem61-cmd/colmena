@@ -20,19 +20,41 @@ def fila(q, t="x", n=1):
     return {"q": q, "b": "P", "t": t, "n": n, "ej": {"corrector": "numero/1", "enunciado": "2 + 2 =", "idioma": "es", "parametros": {"respuesta": "4"}}}
 
 
+def respuestas(filas, casos):
+    """casos: {tipo: (evidencia en milésimas, fichas, final)}. La cuarta respuesta de cada tipo está mal."""
+    return [{"q": f["q"], "a": 1, "texto": "4" if f["q"][-1] != "3" else "5", "fichas": casos[f["t"]][1], "fin": casos[f["t"]][2], "w": [casos[f["t"]][0] - 100, 100]} for f in filas]
+
+
 def test_quien_entra_y_por_que_no():
-    casos = {"bueno": (14000, 100, "eog"), "corto": (3000, 5, "eog"), "cortado": (20000, 1024, "largo"), "corrector": (14000, 100, "eog")}
+    casos = {"bueno": (30000, 200, "eog"), "corto": (12000, 60, "eog"), "facil": (9000, 150, "eog"), "cortado": (90000, 1024, "largo"), "corrector": (30000, 200, "eog"), "barato": (12000, 400, "eog")}
     filas = [fila(f"{t}-{i}", t) for t in casos for i in range(4)]
-    rs = [{"q": f["q"], "a": 1, "texto": "4" if f["q"][-1] != "3" else "5", "fichas": casos[f["t"]][1], "fin": casos[f["t"]][2], "w": [casos[f["t"]][0] - 100, 100]} for f in filas]
-    r = {x["tipo"]: x for x in ca.elegir(filas, rs, {"corrector": Fraction(5, 100)})}
-    assert {t: x["entra"] for t, x in r.items()} == {"bueno": True, "corto": False, "cortado": False, "corrector": False}
-    assert "evidencia típica de 3,0" in r["corto"]["por_que"][0] and r["cortado"]["por_que"] == ["solo acaban 0 de 4"] and "5 %" in r["corrector"]["por_que"][0]
-    assert r["bueno"]["aciertan"] == 0.75 and ca.por_cien([r["bueno"]]) == 64 and ca.por_cien([r["corto"]]) == 0
-    assert all("falta comprobar su corrector" in x["por_que"] for x in ca.elegir(filas, rs, None))
-    t = ca.informe(list(r.values()))
-    assert "Entran 1 de 4" in t and "| bueno | 1 | 14,0 | 100 | 75 | 100 | 64 |" in t
+    rs = respuestas(filas, casos)
+    r, f = ca.elegir(filas, rs, {"corrector": Fraction(5, 100)})
+    r = {x["tipo"]: x for x in r}
+    assert {t for t, x in r.items() if x["entra"]} == {"bueno"}
+    for t, dice in (("corto", "típica de 60 fichas"), ("facil", "evidencia típica de 9,0"), ("cortado", "solo acaban 0 de 4"), ("corrector", "se equivoca en el 5 %"), ("barato", "la franja va de")):
+        assert any(dice in p for p in r[t]["por_que"]), (t, r[t]["por_que"])
+    assert r["bueno"]["aciertan"] == 0.75 and round(ca.por_cien([r["bueno"]]), 1) == round(100 * 192 / 207.5, 1) and ca.por_cien([r["facil"]]) > 0
+    assert not any(x["entra"] for x in ca.elegir(filas, rs, None)[0])  # sin comprobar los correctores no entra nadie
+    t = ca.informe(list(r.values()), f)
+    assert "Entran 1 de 6" in t and "| bueno | 1 | 30,0 | 100 | 75 | 200 | 93 |" in t
     with pytest.raises(SystemExit):
         ca.elegir(filas, rs[1:], None)
+
+
+def test_elegir_entre_identidades():
+    igual, uno_mejor = [(400, 1000)] * 20, [(400, 1000)] * 19 + [(800, 1000)]
+    assert abs(ca.ganancia(igual)) < 1e-9 and 0.3 < ca.ganancia(uno_mejor) < 1  # con 50 listas casi siempre hay alguna que empieza por el bueno
+    assert ca.ganancia([(400, 1000), (440, 1000)] * 10) < 0.08
+
+
+def test_franja():
+    """Diez tipos que pagan entre 70 y 73, tres que pagan 20 y uno que paga 95: se quedan los diez."""
+    x = lambda p: {"pagadas": p, "escritas": 100 - ca.LEER / ca.INTENTOS, "respuestas": 1}
+    xs = [x(p) for p in (20, 20, 21, *(70 + i / 3 for i in range(10)), 95)]
+    a, b = ca.franja(xs)
+    assert a == pytest.approx(70) and b == pytest.approx(73) and ca.franja([]) is None
+    assert ca.franja(xs, 10)[0] == pytest.approx(20)  # si todo vale, entran todos
 
 
 def test_preguntas():

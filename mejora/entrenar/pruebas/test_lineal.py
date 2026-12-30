@@ -53,6 +53,35 @@ def test_ficha(suyas):
         assert c is b and torch.allclose(s, z, atol=1e-5) and torch.allclose(a, b, atol=1e-5) and torch.allclose(todo[:, t:t + 1], z, atol=1e-5)
 
 
+def test_ficha_a_ochos():
+    """Juntando los cambios de ocho en ocho sale lo mismo, también si a mitad se quitan, se repiten o se cambian filas."""
+    from transformers.cache_utils import LinearAttentionLayer
+
+    x, y = datos(5, 45, semilla=1), datos(5, 45, semilla=2)
+    a = torch.zeros(5, 4, 16, 12)
+    c = LinearAttentionLayer()
+    c.recurrent_states[0], c.is_recurrent_states_initialized[0], c.device = a.clone(), True, torch.device("cpu")
+    cache, asentados = type("Cache", (), {"layers": [c]}), 0
+    for t in range(45):
+        if t == 13:  # como cuando una respuesta termina y otra ocupa su fila
+            lineal.asentar(cache)
+            nueva = torch.randn(4, 16, 12, generator=torch.Generator().manual_seed(3))
+            for e in (a, c.recurrent_states[0]):
+                e[2] = nueva
+        if t == 30:  # y cuando se quitan filas vacías
+            lineal.asentar(cache)
+            q = torch.tensor([4, 0, 2])
+            a, x, y = a[q], {k: v[q] for k, v in x.items()}, {k: v[q] for k, v in y.items()}
+            c.reorder_cache(q)
+        z = {k: (v if t < 20 else y[k])[:, t:t + 1] for k, v in x.items()}
+        s, a = lineal.regla_ficha(**z, initial_state=a, use_qk_l2norm_in_kernel=True)
+        r, e = lineal.regla_ficha_a_ochos(**z, initial_state=c.recurrent_states[0], use_qk_l2norm_in_kernel=True)
+        assert e is c.recurrent_states[0] and torch.allclose(s, r, atol=2e-5)
+        asentados += e.pendiente.n == 0
+    lineal.asentar(cache)
+    assert torch.allclose(a, c.recurrent_states[0], atol=2e-5) and asentados == 4
+
+
 def test_convolucion(suyas):
     x, w = torch.randn(2, 6, 9, generator=torch.Generator().manual_seed(2)), torch.randn(6, 4, generator=torch.Generator().manual_seed(3))
     a, b = suyas.causal_conv1d_fn(x, w, None, "silu"), lineal.conv_frase(x, w, None, "silu")

@@ -104,7 +104,7 @@ contract CajaTest is Base {
         assertEq(caja.comprometido(), 0);
         assertEq(caja.semanas(carla), 0, "cobrar uso no da merito");
         assertEq(caja.ganado(carla), 0);
-        assertEq(caja.merito(carla), 0);
+        assertEq(liq.meritoDe(carla), 0);
     }
 
     /// Se destruye hasta el último wei: 4 de uso son 1 destruido y 3 para quien contestó.
@@ -137,7 +137,7 @@ contract CajaTest is Base {
         assertEq(caja.comprometido(), 0);
         assertEq(caja.ganado(ana), 10e18);
         assertEq(caja.semanas(ana), 1);
-        assertEq(caja.merito(ana), 2 ** 128 + 10e18);
+        assertEq(liq.meritoDe(ana), 10e18); // con una sola época pagada todavía no cuentan las semanas
         assertTrue(caja.cobrada(0, ana));
         assertFalse(caja.cobrada(1, ana));
         assertFalse(caja.cobrada(0, cualquiera));
@@ -324,8 +324,8 @@ contract CajaTest is Base {
         _pagarEpoca(1, 1e18, 0, _uno(ana, 17e18, 0));
         _pagarEpoca(2, 1000e18, 0, _uno(berto, 17000e18, 0));
         _pagarEpoca(3, 1e18, 0, _uno(carla, 17e18, 0));
-        assertGt(caja.merito(ana), caja.merito(berto));
-        assertGt(caja.merito(berto), caja.merito(carla));
+        assertGt(liq.meritoDe(ana), liq.meritoDe(berto));
+        assertGt(liq.meritoDe(berto), liq.meritoDe(carla));
         assertGt(uint256(2 ** 128), moneda.CAP(), "lo ganado nunca llega a sumar una semana");
     }
 

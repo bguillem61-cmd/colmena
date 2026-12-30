@@ -100,6 +100,7 @@ contract Manejador is Base {
     mapping(bytes32 => bool) public contenidoVetado;
     mapping(address => uint256) public semanasM;
     mapping(address => uint256) public ganadoM;
+    mapping(address => uint256) public regalado; // parte de lo ganado que se ha puesto a mano
     uint32[] public epocas;
     Silla[9] public sillas;
     Candidata[9] public candidatas;
@@ -155,19 +156,27 @@ contract Manejador is Base {
         return false;
     }
 
-    /// Lo que pasa en el modelo cuando la silla `i` da señales de vida: deja de estar callada.
+    /// Lo que pasa en el modelo cuando la silla `i` da señales de vida: deja de estar callada, y si con eso la candidatura a
+    /// ella ya no vale, se olvida.
     function _senal(uint256 i) private {
         sillas[i].vivo = block.timestamp;
         candidatas[i].callada = false;
-        if (!candidatas[i].grande) delete candidatas[i];
+        if (candidata(i) != address(0) || candidatas[i].quien == address(0)) return;
+        if (candidatas[i].grande && !_pasada(candidatas[i])) ++veces["candidatura adelantada"];
+        delete candidatas[i];
     }
 
     /// Quién tiene ahora una candidatura que vale para la silla `i`, según el modelo.
     function candidata(uint256 i) public view returns (address) {
         Candidata memory c = candidatas[i];
-        if (c.quien == address(0) || _sentada(c.quien)) return address(0);
+        if (c.quien == address(0) || _sentada(c.quien) || _pasada(c)) return address(0);
         bool gana = c.grande && _meritoDe(c.quien) > _meritoDe(sillas[i].quien);
         return c.callada || gana ? c.quien : address(0);
+    }
+
+    /// Nadie la ocupó en los 14 DIA siguientes a pedirla: hay que volver a pedirla.
+    function _pasada(Candidata memory c) private view returns (bool) {
+        return c.quien != address(0) && block.timestamp > c.desde + 14 * DIA;
     }
 
     /// Si `quien` espera de verdad una silla, no puede hacer otra cosa; si su candidatura ya no vale, se olvida.
@@ -193,7 +202,7 @@ contract Manejador is Base {
         _anotarCambio(i, quien);
         sillas[i] = Silla(quien, hasta, block.timestamp, merito);
         _olvidar(quien);
-        _senal(i);
+        candidatas[i].callada = false;
     }
 
     /// Nueve huecos con entre 0 y 9 firmas; una de cada veinte veces, una es falsa.
@@ -589,8 +598,11 @@ contract Manejador is Base {
     function _programarYa(Accion memory x, uint256 azar) private {
         bool vetado = contenidoVetado[_contenido(x.a)];
         x.a.firme = vetado ? azar % 3 != 0 : azar % 30 == 0;
+        bool caducadas = (azar >> 4) % 15 == 0; // firmas que se entregan un segundo tarde
+        x.a.caduca = uint40(caducadas ? block.timestamp - 1 : block.timestamp + (azar >> 24) % (28 * DIA));
         (bytes[] memory f, uint256 mascara, uint256 cuantas, bool falsa) = _preparar(liq.resumenAccion(x.a), azar >> 16);
-        bool esperado = (!x.a.firme || vetado) && cuantas >= (x.a.firme ? 8 : 6) && !falsa;
+        bool esperado = (!x.a.firme || vetado) && cuantas >= (x.a.firme ? 8 : 6) && !falsa && !caducadas;
+        if (caducadas) ++veces["firmas caducadas"];
         _llamar(cualquiera, address(liq), abi.encodeCall(liq.programar, (x.a, f)), esperado, "programar");
         if (!esperado) return;
         _firmaron(mascara);
@@ -668,8 +680,8 @@ contract Manejador is Base {
 
     // ------------------------------------------------------------ sillas
 
-    /// Atajo para que haya gente con muchas semanas sin simular medio año: solo toca el contador de la Caja.
-    function regalarSemanas(uint256 azar) external {
+    /// Atajo para que haya gente con mucho mérito sin simular medio año: solo toca los contadores de la Caja.
+    function regalarMerito(uint256 azar) external {
         // A veces, al dueño de una silla que alguien ha pedido: así puede adelantar a la candidata.
         address quien = (azar >> 16) % 3 == 0 ? sillas[_conCandidata((azar >> 24) % 9)].quien : _alguien(azar);
         uint256 n = semanasM[quien] + (azar >> 8) % 20;
@@ -678,6 +690,14 @@ contract Manejador is Base {
         (bytes32[] memory leidos,) = vm.accesses(address(caja));
         vm.store(address(caja), leidos[0], bytes32(n));
         semanasM[quien] = n;
+        if ((azar >> 40) % 2 == 0) return;
+        uint256 v = (azar >> 48) % 1e24;
+        vm.record();
+        caja.ganado(quien);
+        (leidos,) = vm.accesses(address(caja));
+        ganadoM[quien] += v;
+        regalado[quien] += v;
+        vm.store(address(caja), leidos[0], bytes32(ganadoM[quien]));
     }
 
     /// La primera silla, desde `i`, que alguien ha pedido; si no hay ninguna, la misma `i`.
@@ -688,8 +708,21 @@ contract Manejador is Base {
         return i;
     }
 
+    function _parada() private view returns (bool) {
+        return block.timestamp > GENESIS + uint256(proxima) * 7 * DIA + 240 * DIA;
+    }
+
+    /// 3 de cada 5 épocas pagadas, redondeando hacia abajo, y nunca más de 26.
+    function _regulares() private view returns (uint256 n) {
+        n = epocas.length * 3 / 5;
+        if (n > 26) n = 26;
+    }
+
+    /// Primero las semanas, sin contar más de esas; después, lo ganado.
     function _meritoDe(address quien) private view returns (uint256) {
-        return semanasM[quien] * 2 ** 128 + ganadoM[quien];
+        uint256 n = _regulares();
+        if (semanasM[quien] < n) n = semanasM[quien];
+        return n * 2 ** 128 + ganadoM[quien];
     }
 
     function aspirar(uint256 azar) external {
@@ -716,13 +749,8 @@ contract Manejador is Base {
     function _pedir(address quien, uint256 i) private {
         Silla memory s = sillas[i];
         bool callada = block.timestamp > s.vivo + 60 * DIA;
-        bool parada = block.timestamp > GENESIS + uint256(proxima) * 7 * DIA + 240 * DIA;
-        // 3 de cada 5 épocas pagadas, redondeando hacia abajo, y nunca más de 26.
-        uint256 necesarias = epocas.length * 3 / 5;
-        if (necesarias > 26) necesarias = 26;
-        if (parada) necesarias = 1;
-        bool grande =
-            block.timestamp > s.hasta && semanasM[quien] >= necesarias && _meritoDe(quien) > _meritoDe(s.quien);
+        bool grande = block.timestamp > s.hasta && semanasM[quien] >= (_parada() ? 1 : _regulares())
+            && _meritoDe(quien) > _meritoDe(s.quien);
         bool esperado = (grande || (callada && semanasM[quien] > 0)) && !_sentada(quien) && !_espera(quien);
         address rival = candidata(i);
         if (rival != address(0) && _meritoDe(quien) <= _meritoDe(rival)) esperado = false;
@@ -731,7 +759,7 @@ contract Manejador is Base {
         _olvidar(quien);
         candidatas[i] = Candidata(quien, block.timestamp, grande, callada);
         if (grande) ++veces["aspirar a una caducada"];
-        if (grande && semanasM[quien] < 26) ++veces["aspirar con la red parada"];
+        if (grande && _parada()) ++veces["aspirar con la red parada"];
         if (rival != address(0)) ++veces["desplazar"];
     }
 
@@ -742,7 +770,8 @@ contract Manejador is Base {
         if (c.quien != address(0) && block.timestamp < c.desde + 7 * DIA && azar % 5 != 0) {
             vm.warp(c.desde + 7 * DIA);
         }
-        if (c.quien != address(0) && candidata(i) == address(0)) ++veces["candidatura adelantada"];
+        if (_pasada(c)) ++veces["candidatura caducada"];
+        else if (c.quien != address(0) && candidata(i) == address(0)) ++veces["candidatura dormida"];
         bool esperado = candidata(i) != address(0) && block.timestamp >= c.desde + 7 * DIA;
         _llamar(cualquiera, address(liq), abi.encodeCall(liq.ocupar, (i)), esperado, "ocupar");
         if (!esperado) return;
@@ -788,6 +817,7 @@ contract Manejador is Base {
         _comprobarBotes();
         _comprobarSillas();
         _comprobarCambios();
+        _comprobarAcciones();
         _comprobarPendiente();
         bytes32 nadie;
         assertFalse(fondo.hasRole(nadie, address(fondo)), "el Fondo se manda a si mismo");
@@ -808,9 +838,10 @@ contract Manejador is Base {
             suma += _saldoIgual(p);
             assertEq(caja.ganado(p), ganadoM[p], "ganado");
             assertEq(caja.semanas(p), semanasM[p], "semanas");
+            assertEq(liq.meritoDe(p), _meritoDe(p), "merito");
             if (abierta()) continue;
             // Cerrada, lo que tiene cada persona es lo que ganó trabajando menos lo que gastó: nadie recibe de nadie.
-            assertEq(cobrado[p], ganadoM[p], "ha cobrado algo que no es nuevo");
+            assertEq(cobrado[p], ganadoM[p] - regalado[p], "ha cobrado algo que no es nuevo");
             assertEq(saldo[p], cobrado[p] - gastado[p], "monedas de otra persona");
         }
         assertEq(suma, creado - quemado, "no hay monedas en otro sitio");
@@ -869,6 +900,7 @@ contract Manejador is Base {
             for (uint256 j; j < i; ++j) {
                 assertTrue(sillas[j].quien != quien, "dos sillas para una cuenta");
             }
+            assertEq(liq.meritoDe(quien), _meritoDe(quien), "merito de un titular");
             (address a, uint40 desde) = liq.aspirante(i);
             assertEq(a, candidata(i), "candidata");
             assertEq(desde, a == address(0) ? 0 : candidatas[i].desde, "desde cuando");
@@ -900,6 +932,25 @@ contract Manejador is Base {
         assertEq(h, huellaCambios, "historia de las sillas");
         for (uint256 i; i < 9; ++i) {
             assertEq(ultimo[i], sillas[i].quien, "ultimo cambio de una silla");
+        }
+    }
+
+    /// Las acciones anunciadas, leídas a trozos, son las del modelo, en orden y enteras, y el Fondo dice lo mismo de cada una.
+    function _comprobarAcciones() private view {
+        uint256 vistas_;
+        for (uint256 total = 1; vistas_ < total;) {
+            Liquidador.Accion[] memory l;
+            (l, total) = liq.acciones(vistas_, 3);
+            assertEq(total, acciones.length, "numero de acciones");
+            for (uint256 k; k < l.length; ++k) {
+                Accion storage x = acciones[vistas_ + k];
+                assertEq(abi.encode(l[k]), abi.encode(x.a), "accion guardada");
+                bytes32 id = fondo.hashOperation(l[k].destino, l[k].valor, l[k].datos, 0, l[k].sal);
+                assertEq(id, x.id, "identificador");
+                uint256 cuando = x.estado == Estado.Programada ? x.desde : x.estado == Estado.Hecha ? 1 : 0;
+                assertEq(fondo.getTimestamp(id), cuando, "estado en el Fondo");
+            }
+            vistas_ += l.length;
         }
     }
 

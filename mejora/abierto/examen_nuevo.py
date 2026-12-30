@@ -12,7 +12,7 @@ estar en la bolsa de práctica ni en otro examen, y no hace falta comparar fiche
 Si un tipo tiene pocos ejercicios, los que falten se reparten entre los demás.
 
 Salen tres ficheros. examen-K.jsonl lleva las soluciones y se queda aquí. examen-K.preguntas.jsonl es lo único que reciben las
-máquinas que contestan: q (número), enunciado, idioma, max (tope de fichas) y, a veces, letras. Si trae «letras», se contesta
+máquinas que contestan: q (repetición, bloque y número), enunciado, idioma, max (tope de fichas) y, a veces, letras. Si trae «letras», se contesta
 con una sola: la más probable de esas. Así nadie puede mirar la solución ni el tipo de ejercicio. examen-K.meta.json dice de
 qué ronda sale y cómo repetirlo. Las preguntas públicas son de otros autores: ninguno de estos ficheros se sube al repositorio.
 
@@ -117,7 +117,7 @@ def examen(azar: bytes, k: int, tipos: dict, procesos=1, cuantas=None) -> list[d
     filas = [f for b, lado in (("P", "practica"), ("H", "reservados")) for f in pedir(b, tipos[lado], (cuantas or CUANTAS)[b], azar, k, procesos)]
     filas.sort(key=lambda f: semilla("abierto/mezcla/1", azar, f["ej"]["enunciado"]))  # mezcladas: ni el número ni el sitio dicen de qué tipo es
     for i, f in enumerate(filas, 1):
-        f |= {"q": f"{k}-{i:04d}", "max": tipos["tope"], "s": f["ej"].pop("semilla")}
+        f |= {"q": f"{k}-{f['b']}-{i:04d}", "max": tipos["tope"], "s": f["ej"].pop("semilla")}
     return filas
 
 

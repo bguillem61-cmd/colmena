@@ -40,46 +40,59 @@ PROPIAS = {
 }
 # Fuera: las que comparan bytes o tamaños (las rompería cualquier cambio) y unas pocas muy lentas y repetidas.
 NO = "exportado|caben_en_la_red|nunca_pasa_del_tope|igual_que_la_cuenta|llenarla|que_en_go|se_puede_rehacer"
+NO += "|cien_anos|ritmo_maximo|sin_nadie_y_red_pequena|en_ningun_sitio"
 
-# Cambios que no cambian nada, comprobados a mano: (contrato, línea, cómo queda) -> por qué.
-EQUIVALENTES = {
-    ("Moneda", 95, "return (CAP - acunado) * (52 + 9 * (e <= 52 ? e : 52)) / 3_120_000;"): "con e = 52 da lo mismo",
-    ("Moneda", 95, "return (CAP - acunado) * (52 + 9 * (e < 53 ? e : 52)) / 3_120_000;"): "con e = 52 da lo mismo",
-    ("Boveda", 49, "if (block.timestamp <= BLOQUEO) return 0;"): "en ese segundo la lectura también da 0",
-    ("Registro", 92, "uint256 hasta = desde > total ? desde : n > total - desde ? total : desde + n;"):
-        "si son iguales, la página sale vacía igual",
-    ("Registro", 92, "uint256 hasta = desde >= total ? desde : n >= total - desde ? total : desde + n;"):
-        "si son iguales, desde + n es el total",
-}
-_LIQUIDADOR = [
-    (161, "if (quien == address(1) || _sentado(quien)) revert AsientoInvalido();",
+# Cambios que no cambian nada, comprobados a mano: contrato, cómo es la línea, cómo queda y por qué. Si la línea se repite, se
+# escribe también la de antes.
+_PRESUPUESTO = "return (CAP - acunado) * (52 + 9 * (e < 52 ? e : 52)) / 3_120_000;"
+_PAGINA = "uint256 hasta = desde >= total ? desde : n > total - desde ? total : desde + n;"
+_TRES_DE_CINCO = "return _pagadas < 44 ? uint256(_pagadas) * 3 / 5 : 26;"
+_POR_PLAZO = "return c.porPlazo && c.desde > s.hasta && meritoDe(c.quien) > meritoDe(s.quien);"
+_VIGENTE = "if (c.quien == address(0) || block.timestamp > c.desde + 14 * DIA || _sentado(c.quien)) return false;"
+_LISTA = [
+    ("Moneda", _PRESUPUESTO, _PRESUPUESTO.replace("e < 52", "e <= 52"), "con e = 52 da lo mismo"),
+    ("Moneda", _PRESUPUESTO, _PRESUPUESTO.replace("e < 52", "e < 53"), "con e = 52 da lo mismo"),
+    ("Boveda", "if (block.timestamp < BLOQUEO) return 0;", "if (block.timestamp <= BLOQUEO) return 0;",
+     "en ese segundo la lectura también da 0"),
+    ("Registro", _PAGINA, _PAGINA.replace("desde >= total", "desde > total"),
+     "si son iguales, la página sale vacía igual"),
+    ("Registro", _PAGINA, _PAGINA.replace("n > total", "n >= total"), "si son iguales, desde + n es el total"),
+    ("Liquidador", "if (quien == address(0) || _sentado(quien)) revert AsientoInvalido();",
+     "if (quien == address(1) || _sentado(quien)) revert AsientoInvalido();",
      "las sillas sin rellenar tienen la dirección 0, así que ya cuenta como repetida"),
-    (190, "if (fin != 1 && block.timestamp <= fin + 30 * DIA) revert HayPendiente();",
+    ("Liquidador", "if (fin != 0 && block.timestamp <= fin + 30 * DIA) revert HayPendiente();",
+     "if (fin != 1 && block.timestamp <= fin + 30 * DIA) revert HayPendiente();",
      "para publicar una época madura ya han pasado más de 37 DIA desde 1970"),
-    (311, "uint256 necesarias = parada ? 1 : _pagadas <= 44 ? uint256(_pagadas) * 3 / 5 : 26;",
-     "3 de cada 5 de 44 son 26"),
-    (311, "uint256 necesarias = parada ? 1 : _pagadas < 45 ? uint256(_pagadas) * 3 / 5 : 26;",
-     "3 de cada 5 de 44 son 26"),
-    (311, "uint256 necesarias = parada ? 0 : _pagadas < 44 ? uint256(_pagadas) * 3 / 5 : 26;",
+    ("Liquidador", _TRES_DE_CINCO, _TRES_DE_CINCO.replace("< 44", "<= 44"), "3 de cada 5 de 44 son 26"),
+    ("Liquidador", _TRES_DE_CINCO, _TRES_DE_CINCO.replace("< 44", "< 45"), "3 de cada 5 de 44 son 26"),
+    ("Liquidador", "uint256 necesarias = parada ? 1 : _tresDeCinco();",
+     "uint256 necesarias = parada ? 0 : _tresDeCinco();",
      "sin semanas no hay mérito, y hace falta más que el del titular"),
-    (327, "", "quien ya está sentado no puede tener una candidatura que valga"),
-    (336, "if (c.quien == address(1) || _sentado(c.quien)) return false;",
+    ("Liquidador", _VIGENTE, _VIGENTE.replace("address(0)", "address(1)"),
      "una candidatura vacía tiene fecha 0 y nunca vale"),
-    (336, "if (c.quien == address(0) && _sentado(c.quien)) return false;",
-     "doble seguro: nombrar y ocupar ya borran la candidatura de quien se sienta"),
-    (336, "", "doble seguro: lo mismo"),
-    (339, "return c.porPlazo && c.desde >= s.hasta && CAJA.merito(c.quien) > CAJA.merito(s.quien);",
+    ("Liquidador", _POR_PLAZO, _POR_PLAZO.replace("c.desde > s.hasta", "c.desde >= s.hasta"),
      "porPlazo solo se apunta cuando el plazo ya había pasado"),
-    (423, "uint256 quedan = desde <= total ? total - desde : 0;", "si son iguales, la resta da 0"),
-    (424, "lista = new Cambio[](n <= quedan ? n : quedan);", "si son iguales, da lo mismo"),
+    ("Liquidador", "_sentar(i, c.quien, hasta, true);\ndelete _aspirantes[i];", "",
+     "quien ya está sentado no puede tener una candidatura que valga"),
 ]
-EQUIVALENTES.update({("Liquidador", linea, queda): motivo for linea, queda, motivo in _LIQUIDADOR})
+for _que, _de in (("Cambio", "_cambios"), ("Accion", "_acciones")):
+    _LISTA += [
+        ("Liquidador", f"total = {_de}.length;\nuint256 quedan = desde < total ? total - desde : 0;",
+         "uint256 quedan = desde <= total ? total - desde : 0;", "si son iguales, la resta da 0"),
+        ("Liquidador", f"lista = new {_que}[](n < quedan ? n : quedan);",
+         f"lista = new {_que}[](n <= quedan ? n : quedan);", "si son iguales, da lo mismo"),
+    ]
+EQUIVALENTES = {(contrato, antes, queda): motivo for contrato, antes, queda, motivo in _LISTA}
+
+# Un dato falso de cada tipo, para los avisos.
+FALSO = {"address": "address(0)", "bytes32": "bytes32(0)", "bool": "!({})", "string": '""'}
 
 
 def cambios(contrato, texto):
     """Todas las versiones rotas de un contrato: (contrato, línea, qué, cómo era, cómo queda, texto entero)."""
     lineas = texto.split("\n")
     salida, vistos, en_struct = [], set(), False
+    avisos = {n: [x.split()[0] for x in d.split(",")] for n, d in re.findall(r"event (\w+)\(([^)]+)\);", texto)}
 
     def anadir(i, nueva, que):
         if nueva != lineas[i] and (i, nueva) not in vistos:
@@ -136,9 +149,30 @@ def cambios(contrato, texto):
             anadir(i, c[: m.start()] + c[m.end() :], "quitar negacion")
         for m in re.finditer(r" \? ([^?:;]+) : ([^?:;,()]+)(?=[;,)])", c):
             anadir(i, c[: m.start()] + f" ? {m.group(2)} : {m.group(1)}" + c[m.end() :], "cambiar las dos respuestas")
+        for m in re.finditer(r"(\d+) \* (?:DIA|dia)\b", c):
+            anadir(i, c[: m.start()] + f"{m.group(1)} days" + c[m.end() :], "DIA -> dias de verdad")
+        m = re.match(r"(\s*emit (?:\w+\.)?(\w+)\()(.*)\);\s*$", c)
+        for k, dato in enumerate(_datos(m.group(3))) if m else []:
+            falso = FALSO.get(avisos[m.group(2)][k], "{} + 1" if avisos[m.group(2)][k].startswith("uint") else None)
+            if falso:
+                datos = _datos(m.group(3))
+                datos[k] = falso.format(dato)
+                anadir(i, m.group(1) + ", ".join(datos) + ");", "un dato del aviso")
         for m in re.finditer(r"\bmsg\.sender\b", c):
             anadir(i, c[: m.start()] + "tx.origin" + c[m.end() :], "msg.sender -> tx.origin")
     return salida
+
+
+def _datos(lista):
+    """Separa los datos de una llamada por sus comas, sin contar las que van entre paréntesis."""
+    datos, nivel = [""], 0
+    for letra in lista:
+        nivel += (letra in "([") - (letra in ")]")
+        if letra == "," and nivel == 0:
+            datos.append("")
+        else:
+            datos[-1] += letra
+    return [d.strip() for d in datos]
 
 
 def tocadas(contrato, version):
@@ -199,6 +233,10 @@ def main():
     for c in CONTRATOS:
         with open(f"{AQUI}/src/{c}.sol", encoding="utf-8") as f:
             originales[c] = f.read()
+    for contrato, antes, _ in EQUIVALENTES:
+        entero = "\n".join(["", *(linea.strip() for linea in originales[contrato].split("\n")), ""])
+        if entero.count(f"\n{antes}\n") != 1:
+            sys.exit(f"La lista de cambios que no cambian nada está vieja: en {contrato}.sol no hay justo una línea «{antes}»")
     todos = [m for c in a.contratos for m in cambios(c, originales[c])]
     if a.desde:
         lineas = {c: tocadas(c, a.desde) for c in a.contratos}
@@ -240,7 +278,8 @@ def main():
             estado, por = probar(carpeta, contrato)
             with open(f"{carpeta}/src/{contrato}.sol", "w", encoding="utf-8") as f:
                 f.write(originales[contrato])
-            motivo = EQUIVALENTES.get((contrato, linea, desp))
+            seguida = originales[contrato].split("\n")[linea - 2].strip() + "\n" + antes
+            motivo = EQUIVALENTES.get((contrato, antes, desp)) or EQUIVALENTES.get((contrato, seguida, desp))
             if estado == "VIVO" and motivo:
                 estado = "equivalente"
             with cerrojo:

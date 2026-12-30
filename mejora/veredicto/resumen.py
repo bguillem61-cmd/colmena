@@ -25,6 +25,8 @@ QUE_PASA = {
     "CIEGO": "Hay que mejorar el examen, no la versión: hacen falta más tipos de ejercicio o más preguntas.",
 }
 
+PEOR = "No se adopta. En los tipos de ejercicio que nunca practicó acierta menos que la original, y la suerte no lo explica."
+
 CONDICIONES = {
     "a": f"Mejora en tipos nunca practicados: al menos {REGLA['h_ganancia_min']} puntos de media por grupos, sin que lo explique la suerte y sin depender de una sola categoría",
     "b": "No pierde en conocimientos, lectura, instrucciones, matemáticas, inglés ni catalán",
@@ -55,6 +57,12 @@ def frase(v: dict) -> str:
     return t + (REPETIDO if v["veredicto"] == "ADOPTABLE" and v["etiqueta"] in ("L2", "L3") else "")
 
 
+def que_pasa(v: dict) -> str:
+    """Si el intervalo del 95 % queda entero por debajo de cero, no basta con decir «no demostrado»: la versión nueva es peor."""
+    peor = v["veredicto"] == "RECHAZADO" and v["medidas"]["H_intervalo_95"][1].startswith("-")
+    return PEOR if peor else QUE_PASA[v["veredicto"]]
+
+
 def _siempre(v: dict) -> list[str]:
     """Lo que hay que decir con cualquier resultado."""
     ls, o = [], v["origen_respuestas"]
@@ -72,7 +80,7 @@ def _siempre(v: dict) -> list[str]:
 
 
 def escribir(v: dict) -> str:
-    ls = [f"# Examen de la versión {v['nombre']}: {v['veredicto']}", "", frase(v), "", QUE_PASA[v["veredicto"]], ""]
+    ls = [f"# Examen de la versión {v['nombre']}: {v['veredicto']}", "", frase(v), "", que_pasa(v), ""]
     if v["problemas"]:
         ls += ["## Qué falta o no cuadra", "", *[f"- {x}" for x in v["problemas"]], ""]
     no = [CONDICIONES[k] for k, ok in v["condiciones"].items() if not ok]

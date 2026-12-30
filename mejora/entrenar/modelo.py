@@ -269,7 +269,7 @@ def poner_anadido(m, objetivos: str, azar: bytes, r=R, alfa=ALFA):
 
     donde = sorted({f"model.layers.{i}.{p}" for i, p in modelos.formas(m.config.to_dict(), objetivos)})
     c = LoraConfig(r=r, lora_alpha=alfa, lora_dropout=0.0, bias="none", task_type="CAUSAL_LM", use_rslora=False, target_modules=donde)
-    m = get_peft_model(m, c, autocast_adapter_dtype=True)
+    m = get_peft_model(m, c, autocast_adapter_dtype=True).eval()
     ps = parametros(m)
     with torch.no_grad():
         for n, p in ps.items():

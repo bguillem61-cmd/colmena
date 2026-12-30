@@ -1,5 +1,6 @@
 """Los dos entrenadores repiten exactamente, aprenden lo que se les enseña y nunca usan como objetivo la ficha de otro."""
 
+import contextlib
 import json
 import os
 import subprocess
@@ -127,8 +128,35 @@ def grpo_diminuto(base, pasos=14, **kw):
     orden = grpo.orden_ejercicios(es, azar, pasos * 3)
     diario, cadena = grpo.entrenar(m, sal, es, orden, {i: pl.entrada(e) for i, e in es.items()}, di.Letras.texto, di.corregir_bajas, "ab" * 32,
                                    azar, MU, CORTAS, "cpu", pasos=pasos, ejercicios=3, respuestas=8, subida=2, aviso=lambda s: None,
-                                   **({"lr": 3e-3, "max_fichas": 24} | kw))
+                                   **({"lr": 3e-3, "max_fichas": 24, "maximo": 1024} | kw))
     return diario, cadena, {n: p.detach().clone() for n, p in mo.parametros(m).items()}
+
+
+@pytest.mark.parametrize("conf", [None, di.config_qwen35(vocab=di.VOCAB)], ids=["gemma4", "qwen35"])
+def test_ahorrar_memoria_no_cambia_un_bit(tmp_path, conf):
+    """Volver a calcular cada capa al aprender da los mismos gradientes, bit a bit, y guarda mucho menos."""
+    mo.fijar_todo_repetible(1)
+    m = mo.poner_anadido(mo.cargar_base(di.crear(tmp_path, conf=conf), "bf16"), "todo", b"a" * 32)
+    ps, ids, r = mo.parametros(m), torch.arange(10, 90)[None], []
+    with torch.no_grad():
+        for n, p in ps.items():
+            if ".lora_B." in n:
+                p.copy_(torch.from_numpy(mo.inicio_a(b"B", n, tuple(p.shape))))
+    for ahorra in (True, False):
+        guardado = {}
+
+        def mirar(t):
+            guardado[t.untyped_storage()._cdata] = t.untyped_storage().nbytes()
+            return t
+
+        with torch.autograd.graph.saved_tensors_hooks(mirar, lambda t: t), mo.ahorrando_memoria(m) if ahorra else contextlib.nullcontext():
+            h = mo.oculto(m, ids, use_cache=False).last_hidden_state
+        assert not any(c.training for c in m.modules())
+        (h.float() ** 2).sum().backward()
+        r.append(([h.detach(), *(p.grad.clone() for p in ps.values())], sum(guardado.values())))
+        m.zero_grad()
+    assert all(torch.equal(a, b) for a, b in zip(r[0][0], r[1][0])) and r[0][0][1].abs().sum() > 0
+    assert r[0][1] < 0.3 * r[1][1]
 
 
 def test_grpo_repite_y_mejora(preparado):
@@ -186,6 +214,17 @@ def test_inicio_publico():
     a = mo.inicio_a(b"1", "n", (16, 1536))
     assert np.array_equal(a, mo.inicio_a(b"1", "n", (16, 1536))) and not np.array_equal(a, mo.inicio_a(b"2", "n", (16, 1536)))
     assert abs(a).max() <= 1536**-0.5 and a.std() == pytest.approx(1536**-0.5 / 3**0.5, rel=0.02)
+
+
+def test_sin_filas_no_hay_entrenamiento(preparado):
+    """Un entrenamiento vacío «sale bien» y da siempre el mismo sha256: no puede parecer un resultado."""
+    d, filas = preparado
+    una = [{k: x for k, x in filas[0].items() if k != "semilla"}]
+    for n, fs in (("nada", []), ("una", una)):  # con una sola, al apartarla no queda ninguna
+        fo.guardar_jsonl(d / f"{n}.jsonl", fs)
+        with pytest.raises(AssertionError, match="no hay filas suficientes"):
+            correr(d, "mal", "--datos", str(d / f"{n}.jsonl"))
+        assert not (d / "mal" / "resultado.json").exists()
 
 
 def test_no_mezcla_placebo(preparado):

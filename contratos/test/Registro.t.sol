@@ -165,25 +165,39 @@ contract RegistroTest is Base {
         assertEq(u, uri);
     }
 
-    /// La hora es la del bloque en que se aprueba, no la del anuncio. Otra aprobación de lo mismo la sustituye entera.
-    function test_aprobar_apunta_la_hora() public {
-        _aprobado("modelo", 0, 0, ""); // nunca aprobado
+    /// La hora es la del bloque en que se ejecuta. Cada cosa se aprueba una sola vez: ni se pisa ni se repite, tampoco con lo
+    /// mismo.
+    function test_cada_cosa_se_aprueba_una_vez_y_guarda_su_hora() public {
+        string memory largo = "https://ejemplo.org/un-nombre-que-no-cabe-en-treinta-y-dos-letras";
+        _aprobado("modelo/1", 0, 0, ""); // nunca aprobado
         uint256 t = block.timestamp;
-        _aprobar("modelo", "uno", "https://ejemplo.org/un-nombre-que-no-cabe-en-treinta-y-dos-letras");
-        vm.warp(t + 12345);
-        _aprobado("modelo", "uno", t, "https://ejemplo.org/un-nombre-que-no-cabe-en-treinta-y-dos-letras");
-        _aprobar("motor", "otro", "");
-        _aprobado("modelo", "uno", t, "https://ejemplo.org/un-nombre-que-no-cabe-en-treinta-y-dos-letras");
-        _aprobado("motor", "otro", t + 12345, "");
-        vm.warp(t + 99999);
-        _aprobar("modelo", "dos", "b");
-        _aprobado("modelo", "dos", t + 99999, "b");
-        _aprobar("modelo", "dos", "b"); // en el mismo segundo no cambia nada
-        _aprobado("modelo", "dos", t + 99999, "b");
-        vm.warp(t + 100000);
-        _aprobar("modelo", "dos", "b"); // repetir lo mismo más tarde cambia la hora
-        _aprobado("modelo", "dos", t + 100000, "b");
+        _aprobar("modelo/1", "uno", largo);
+        uint256[3] memory momentos = [t, t + 1, t + 99999];
+        for (uint256 i; i < 3; ++i) {
+            vm.warp(momentos[i]);
+            vm.startPrank(address(fondo));
+            vm.expectRevert(Registro.YaAprobado.selector);
+            registro.aprobar("modelo/1", "dos", "b");
+            vm.expectRevert(Registro.YaAprobado.selector);
+            registro.aprobar("modelo/1", "uno", largo);
+            vm.stopPrank();
+            _aprobado("modelo/1", "uno", t, largo);
+        }
+        _aprobar("modelo/2", "dos", "b");
+        _aprobado("modelo/1", "uno", t, largo);
+        _aprobado("modelo/2", "dos", t + 99999, "b");
+
+        // Aunque no traiga ni resumen ni dirección, queda aprobada: lo que cuenta es la hora.
+        _aprobar("vacia", 0, "");
+        _aprobado("vacia", 0, t + 99999, "");
+        vm.prank(address(fondo));
+        vm.expectRevert(Registro.YaAprobado.selector);
+        registro.aprobar("vacia", "uno", "a");
         _aprobado("nada", 0, 0, "");
+
+        // Quien no es el Fondo no puede ni probar.
+        vm.expectRevert(Registro.NoAutorizado.selector);
+        registro.aprobar("modelo/1", "uno", largo);
     }
 
     // ------------------------------------------------------------ dominios

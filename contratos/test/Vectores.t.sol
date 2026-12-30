@@ -212,7 +212,7 @@ contract VectoresTest is Base {
             ",",
             _campo("sal", "bytes32")
         );
-        campos = string.concat(campos, ",", _campo("firme", "bool"));
+        campos = string.concat(campos, ",", _campo("firme", "bool"), ",", _campo("caduca", "uint40"));
         for (uint256 i; i < 3; ++i) {
             string memory p = _caso("acciones", i);
             Liquidador.Accion memory a = Liquidador.Accion({
@@ -220,7 +220,8 @@ contract VectoresTest is Base {
                 valor: vm.parseJsonUint(v, string.concat(p, ".valor")),
                 datos: vm.parseJsonBytes(v, string.concat(p, ".datos")),
                 sal: vm.parseJsonBytes32(v, string.concat(p, ".sal")),
-                firme: vm.parseJsonBool(v, string.concat(p, ".firme"))
+                firme: vm.parseJsonBool(v, string.concat(p, ".firme")),
+                caduca: uint40(vm.parseJsonUint(v, string.concat(p, ".caduca")))
             });
             string memory mensaje = string.concat(
                 _valor(p, "destino"),
@@ -231,7 +232,9 @@ contract VectoresTest is Base {
                 ",",
                 _valor(p, "sal"),
                 ',"firme":',
-                vm.toString(a.firme)
+                vm.toString(a.firme),
+                ',"caduca":',
+                vm.toString(a.caduca)
             );
             _comprobarFirma(p, liq.resumenAccion(a), _tipado("Accion", campos, false, mensaje));
             bytes32 id = vm.parseJsonBytes32(v, string.concat(p, ".id"));

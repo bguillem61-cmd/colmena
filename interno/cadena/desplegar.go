@@ -4,6 +4,7 @@ package cadena
 // Quien paga el despliegue no se queda con ningún permiso.
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"errors"
@@ -145,6 +146,11 @@ func Desplegar(ctx context.Context, cfg ConfigDespliegue) (perfil.Contratos, Inf
 	}
 	c := &Cliente{g: g, em: em, id: cfg.CadenaID, dirs: map[string]common.Address{}}
 	c.ordenesComunes.b = c
+	if cfg.Perfil.Nombre == "definitivo" {
+		if err := c.empresaEsContrato(ctx, b, cfg.Empresa); err != nil {
+			return k, inf, err
+		}
+	}
 
 	if cfg.Liquidador == (common.Address{}) {
 		if cfg.Genesis == 0 {
@@ -218,6 +224,25 @@ func Desplegar(ctx context.Context, cfg ConfigDespliegue) (perfil.Contratos, Inf
 		return k, inf, fmt.Errorf("NO USES ESTOS CONTRATOS, algo no es como se pidió: %w", err)
 	}
 	return k, inf, nil
+}
+
+// ErrEmpresaSinContrato: la dirección de la empresa no se puede cambiar nunca. Con una llave normal, quien la robara se llevaría su
+// 10 % para siempre, y si se perdiera no saldría nunca. Una cartera de contrato cambia de llaves sin cambiar de dirección.
+var ErrEmpresaSinContrato = errors.New("en la moneda definitiva, la dirección de la empresa tiene que ser una cartera de contrato con varias firmas, ya creada en esta cadena: no se podrá cambiar nunca")
+
+func (c *Cliente) empresaEsContrato(ctx context.Context, b bloque, empresa common.Address) error {
+	codigo, err := c.g.codigo(ctx, b.numero, empresa)
+	if err != nil {
+		return err
+	}
+	if len(codigo) == 0 {
+		return fmt.Errorf("%w. En %s no hay ningún contrato", ErrEmpresaSinContrato, empresa.Hex())
+	}
+	// EIP-7702: tiene código, pero prestado. La sigue mandando una sola llave.
+	if bytes.HasPrefix(codigo, []byte{0xef, 0x01, 0x00}) {
+		return fmt.Errorf("%w. %s es una cuenta normal con código prestado", ErrEmpresaSinContrato, empresa.Hex())
+	}
+	return nil
 }
 
 func (i *InformeDespliegue) apuntar(r Recibo) {

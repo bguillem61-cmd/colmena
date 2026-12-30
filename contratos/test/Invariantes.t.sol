@@ -27,7 +27,7 @@ abstract contract Invariantes is Test {
         s[14] = m.programar.selector;
         s[15] = m.vetarAccion.selector;
         s[16] = m.ejecutar.selector;
-        s[17] = m.regalarSemanas.selector;
+        s[17] = m.regalarMerito.selector;
         s[18] = m.aspirar.selector;
         s[19] = m.aspirar.selector;
         s[20] = m.ocupar.selector;
@@ -98,7 +98,7 @@ contract InvariantesNormalTest is Invariantes {
     }
 
     function test_el_azar_llega_a_todo() public {
-        string[] memory c = new string[](39);
+        string[] memory c = new string[](41);
         c[0] = "publicar";
         c[1] = "no publicar";
         c[2] = "publicar firme";
@@ -138,6 +138,8 @@ contract InvariantesNormalTest is Invariantes {
         c[36] = "no apartar";
         c[37] = "aceptar";
         c[38] = "nombrar sin permiso";
+        c[39] = "candidatura caducada";
+        c[40] = "firmas caducadas";
         _paseos(25, 200, c);
     }
 }

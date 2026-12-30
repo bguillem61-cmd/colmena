@@ -64,11 +64,6 @@ contract Caja {
         return moneda.abiertaEn(moneda.inicioDeEpoca(uint256(e) + 1)) ? uso * 30 / 100 : uso;
     }
 
-    /// @notice Ordena a quien quiere una silla: primero las épocas trabajadas y, si empatan, lo ganado.
-    function merito(address cuenta) external view returns (uint256) {
-        return uint256(semanas[cuenta]) * 2 ** 128 + ganado[cuenta];
-    }
-
     /// @notice Aparta el bote de una época y destruye la parte del uso que toca.
     function abrirEpoca(uint32 e, bytes32 raiz, uint256 nuevas, uint256 uso) external {
         if (msg.sender != LIQUIDADOR) revert NoAutorizado();

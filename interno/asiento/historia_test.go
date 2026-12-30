@@ -328,6 +328,18 @@ func TestAvalanchaDeNuevos(t *testing.T) {
 	if f := b.entregar(otro.Alta(desde, 4)); entran != 20 || len(f.Acuses) != 9 {
 		t.Fatalf("entran %d altas nuevas; la de quien ya trabaja lleva %d acuses", entran, len(f.Acuses))
 	}
+	// Quien ya está apuntado puede cambiar su alta, pero entre todos los nuevos tampoco pasan de un tope.
+	cambios := 0
+	for i := range uint64(5) {
+		for _, x := range nuevos {
+			if c, _ := b.post(0, "/v1/objetos", cuerpoSobre{x.Alta(desde+4+i, 3)}, nil); c == 200 {
+				cambios++
+			}
+		}
+	}
+	if f := b.entregar(nodos[1].Alta(desde+4, 3)); cambios != 20*cambiosPorAlta || len(f.Acuses) != 9 {
+		t.Fatalf("entran %d cambios de los nuevos; el de quien ya trabaja lleva %d acuses", cambios, len(f.Acuses))
+	}
 	b.reloj.en(b.r.Reglas.InicioTurno(desde+1)-1, 0)
 	bytes, negados := 0, 0
 	for _, x := range nuevos {

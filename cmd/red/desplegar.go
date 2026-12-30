@@ -38,6 +38,8 @@ const porQueNoDefinitivo = `el perfil «definitivo» crea la moneda de verdad y 
   - Nadie, tampoco quien la crea, podrá cambiarla, pararla ni borrarla después.
   - Nace cerrada: no se puede enviar de una persona a otra. Se abre sola al año, o antes si lo decide la empresa, y no se
     puede volver a cerrar.
+  - La dirección de la empresa no se podrá cambiar nunca. Tiene que ser una cartera de contrato con varias firmas, que sí puede
+    cambiar de llaves: con una llave normal, quien la robara se llevaría su 10 % para siempre.
   - Los contratos no los ha revisado nadie de fuera. Antes hace falta esa revisión, un ensayo completo
     y una consulta legal sobre lo que se va a hacer.
   - Si solo quieres probar, usa --perfil ensayo-publico: no vale nada y deja de funcionar en una fecha fija.
@@ -64,7 +66,7 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	fs.Var(&rpc, "rpc", "direcciones para hablar con la cadena, separadas por comas (normal: tres públicas)")
 	clave := fs.String("clave-fichero", "", "fichero con la clave que paga la comisión; no conserva ningún permiso")
 	asientos := fs.String("asientos", "", "las nueve cuentas de los puestos, en orden y separadas por comas, o un fichero con una por línea")
-	empresa := fs.String("empresa", "", "cuenta que recibe lo que libera la bóveda")
+	empresa := fs.String("empresa", "", "cuenta que recibe lo que libera la bóveda y puede adelantar la apertura; en el definitivo, una cartera de contrato")
 	salida := fs.String("salida", "", "fichero nuevo donde se guardan las direcciones (formato red.json)")
 	confirmo := fs.String("confirmo-definitivo", "", "frase exacta, solo para --perfil definitivo")
 	nombre := fs.String("nombre", "", "nombre de la moneda, solo para --perfil definitivo")

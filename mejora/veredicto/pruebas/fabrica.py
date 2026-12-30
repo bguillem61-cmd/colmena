@@ -12,7 +12,7 @@ from pathlib import Path
 from comun.aleatorio import Azar
 from comun.ficheros import guardar_json, guardar_jsonl, sha256_fichero, sha256_texto
 
-from veredicto import contaminacion, descargar, examen, marcar, preguntas, repaso, sorteo
+from veredicto import calibrar, contaminacion, descargar, examen, marcar, preguntas, repaso, sorteo
 
 # Ronda 1.000.000 de quicknet: la misma firma que usa la prueba de interno/azar en Go.
 RONDA = 1_000_000
@@ -97,8 +97,9 @@ def montar(carpeta: Path, tipos=150, practicados=50, base=450, gana=None, tamano
     gana = gana or {}
     banco = BancoDeNumeros(tipos)
     ts = list(banco.tipos().items())
-    tabla = {"familias": {t: {"1": "4/4", "2": "2/4", "3": "0/4"} for t, _ in ts}, "cortes": {t: {"1": 0, "2": 0, "3": 0} for t, _ in ts}}
-    cal = {"base_sha256": SHA["base"], "por_nivel": 4, "tablas": {"512": tabla, "1024": tabla}, "publicas": PUBLICAS}
+    tabla = {"familias": {t: {"1": "8/8", "2": "4/8", "3": "0/8"} for t, _ in ts}, "cortes": {t: {"1": 0, "2": 0, "3": 0} for t, _ in ts}}
+    cal = {"base_sha256": SHA["base"], "por_nivel": 8, "tablas": {"512": tabla, "1024": tabla}, "publicas": PUBLICAS,
+           "huellas": {t: {"niveles": [1, 2, 3], "huella": h} for t, h in calibrar.huellas(banco, dict.fromkeys(banco.tipos(), (1, 2, 3))).items()}}
     bc = sorteo.congelar_banco({"practica": dict(ts[:practicados]), "examen": dict(ts[practicados:])}, {}, cal, "0" * 64, hora=HORA - 9000)
     ficha = lambda p, t="modelo": {"tipo": t, "sha256": SHA[p]}
     # Dos ejercicios de entrenamiento por cada tipo practicado.

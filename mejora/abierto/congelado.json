@@ -1,0 +1,15 @@
+{
+ "codigo": "17a6f2fbb0245f971e6554deda0bb59317f94cff978beb0756cda349656c6a05",
+ "hora": 1798581364,
+ "reglas": {
+  "REGLAS.md": "d71705f8d3def4e7ecc17513a012c5cda989d65e7cf0c81118d6ed05ce284afc",
+  "bolsa.py": "9880731675959c401843aec404b7d5c53386f4364d43ad885531337fa3160e87",
+  "calibrar.py": "2030ad9ce869fd2100b927b70329545de9e13817a9bd0afceb5ffb5f21228af5",
+  "cuentas.py": "b5b6b6e644aaf1df9aced9439b1b737941fede29d1ceb710adca6a498bde1507",
+  "decidir.py": "1bea5bb560b6d55b89ccc7edb3418287c29502aa8765c8831ab05b1ba2def52e",
+  "examen_nuevo.py": "c9c49044dd0dd98db97ed0b4153fef92e2e7854db34e8749db36e9399b56ec98",
+  "otras_frases.jsonl": "11f176b0ffff2c581ca09d39d82602ada1020fe717220655c0c2155cd3d0470c",
+  "reglas.json": "f7c99c538c6267a685f1b07dd081810b58c1fd597bc7665a1ab74fab02ef05f3",
+  "rivales.json": "b0b8f529522976f6fbce08f1509cfac442a8b1f888319cc9c4d05314ff56734e"
+ }
+}

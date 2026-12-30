@@ -72,6 +72,8 @@ def main(argv=None):
         s = leer_json(a.carpeta / "repaso-sorteo.json")
         guardar_json(sub / "congelacion.json", leer_json(a.carpeta / "congelacion.json"))
         guardar_jsonl(sub / "preguntas.jsonl", elegir(leer_jsonl(a.carpeta / "preguntas.jsonl"), s["respuestas_sha256"], bytes.fromhex(s["azar"])))
+    if a.orden == "unir":  # solo se repasan el original y el candidato
+        return print({p: len(faltan) for p, faltan in examen.unir(sub).items() if p in DOS}, "por contestar")
     examen.main([a.orden, str(sub), *resto])
 
 

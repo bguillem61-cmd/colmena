@@ -5,8 +5,8 @@ package cadena
 // guarda nada en disco y sus transacciones se llaman «memoria-N» para que nadie las confunda.
 //
 // Diferencias con los contratos: no hay comisiones, los puestos deben ser cuentas normales (no
-// contratos), no están las acciones del Fondo (programar, vetarAccion, nombrar) y del Registro solo está lo aprobado,
-// que se apunta con Aprobar.
+// contratos), no están las acciones del Fondo (programar, vetarAccion, nombrar), aunque se pueden apuntar con Anunciar para
+// que alguien las lea, y del Registro solo está lo aprobado, que se apunta con Aprobar.
 
 import (
 	"context"
@@ -110,6 +110,7 @@ type nucleo struct {
 	aspirantes   [9]aspirante
 	cambios      []CambioSilla
 	aprobado     map[[32]byte]Aprobacion
+	acciones     []Anuncio
 }
 
 var (
@@ -528,7 +529,7 @@ func (n *nucleo) contar(resumen [32]byte, f [][]byte, minimo int) error {
 		if err != nil || q != n.asientos[i].Quien {
 			return rechazar(cLiquidador, "FirmaInvalida", big.NewInt(int64(i)))
 		}
-		cambiar(n, &n.asientos[i].Vivo, n.ahora)
+		n.senal(i)
 		hay++
 	}
 	if hay < minimo {
@@ -801,13 +802,21 @@ func (n *nucleo) sentado(q common.Address) bool {
 
 func (n *nucleo) viva(i int) bool {
 	c, s := n.aspirantes[i], n.asientos[i]
-	if c.quien == (common.Address{}) || n.sentado(c.quien) {
+	if c.quien == (common.Address{}) || n.ahora > c.desde+14*n.dia || n.sentado(c.quien) {
 		return false
 	}
 	if c.desde > s.Vivo+60*n.dia {
 		return true
 	}
 	return c.porPlazo && c.desde > s.Hasta && n.merito(c.quien).Cmp(n.merito(s.Quien)) > 0
+}
+
+// senal: el dueño de una silla da señales. Si con eso la candidatura a ella ya no vale, se borra.
+func (n *nucleo) senal(i int) {
+	cambiar(n, &n.asientos[i].Vivo, n.ahora)
+	if !n.viva(i) {
+		cambiar(n, &n.aspirantes[i], aspirante{})
+	}
 }
 
 // sinCandidatura: cada cuenta figura como mucho en una. Si la que tiene ya no vale, se borra.
@@ -824,8 +833,12 @@ func (n *nucleo) sinCandidatura(quien common.Address) error {
 	return nil
 }
 
+// tresDeCinco: 3 de cada 5 épocas pagadas hasta ahora y nunca más de 26.
+func (n *nucleo) tresDeCinco() uint32 { return uint32(min(26, len(n.epocas)*3/5)) }
+
+// merito ordena a quien quiere una silla: primero las semanas cobradas, sin contar más de esas, y después lo ganado.
 func (n *nucleo) merito(c common.Address) *big.Int {
-	r := new(big.Int).Mul(big.NewInt(int64(n.semanas[c])), dosA128)
+	r := new(big.Int).Mul(big.NewInt(int64(min(n.semanas[c], n.tresDeCinco()))), dosA128)
 	return r.Add(r, copia(n.ganado[c]))
 }
 
@@ -834,7 +847,7 @@ func (n *nucleo) merito(c common.Address) *big.Int {
 func (n *nucleo) presente(quien common.Address) error {
 	for i := range n.asientos {
 		if n.asientos[i].Quien == quien {
-			cambiar(n, &n.asientos[i].Vivo, n.ahora)
+			n.senal(i)
 		}
 	}
 	return nil
@@ -864,8 +877,7 @@ func (n *nucleo) aspirar(quien common.Address, num *big.Int) error {
 		return err
 	}
 	semanas, merito := n.semanas[quien], n.merito(quien)
-	// Para una silla caducada, 3 de cada 5 épocas pagadas hasta ahora y nunca más de 26.
-	hacenFalta := uint32(min(26, len(n.epocas)*3/5))
+	hacenFalta := n.tresDeCinco()                               // para una silla caducada
 	if n.ahora > n.inicioDeEpoca(uint64(n.proxima))+240*n.dia { // la red lleva mucho tiempo parada
 		hacenFalta = 1
 	}

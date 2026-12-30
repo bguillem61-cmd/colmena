@@ -5,10 +5,18 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 ## Control
 
 - El primer día la empresa del proyecto lleva los 9 puestos que aprueban los pagos, las puertas de entrada, los
-  equipos que contestan a personas, la web, la cuenta desde la que se publica el programa y las claves que dan órdenes a
-  sus servidores. Los 9 puestos protegen de averías, no de la propia empresa.
-- Están en 3 servidores, con 3 puestos cada uno. Quien robara un servidor entero no podría crear pagos falsos, pero sí
-  frenar los verdaderos. La red puede salir de ese bloqueo sola, y tardaría meses. Con 5 servidores no pasaría.
+  equipos que contestan a personas, la web, las claves con las que se publica el programa y las que dan órdenes a sus
+  servidores. Los 9 puestos protegen de averías, no de la propia empresa.
+- Están en 3 servidores, con 3 puestos cada uno. Quien robara un servidor entero podría frenar los pagos durante un año o más, y
+  los otros 6 puestos no podrían echarlo. Mientras no caduquen otros puestos no podría crear pagos falsos. Cuando caducan, son
+  para quien más ha trabajado de quienes los pidan: si solo los pide él, acabaría mandando. La moneda definitiva no debe
+  crearse con más de 2 puestos en un mismo servidor.
+- Si nadie publicara las cuentas durante unos 240 días, bastaría con haber cobrado una semana para pedir los puestos caducados,
+  aunque la empresa siguiera dando señales. Hay que publicarlas todas las semanas, aunque no haya trabajo.
+- Si se perdieran 4 de las 9 llaves de los puestos antes del primer cobro, esa moneda no podría seguir y habría que crear otra.
+  Después, por cada llave perdida a partir de la tercera hace falta otra persona que ya haya cobrado.
+- La dirección de la empresa en la moneda no se puede cambiar. Quien robara su llave se llevaría su 10 % para siempre. En la
+  moneda definitiva será una cartera de varias firmas, que sí puede cambiar de llaves.
 - De las llaves de los 9 puestos hay una copia, por si se pierden servidores antes de que otras personas puedan ocuparlos.
   Está cerrada y solo la abren 12 palabras que guarda una persona de la empresa. Quien consiguiera las dos cosas sí podría
   crear pagos falsos, dentro del mismo límite que la empresa.
@@ -16,8 +24,9 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   puede descubrirlo con `red comprobar`, pero hoy nadie de fuera puede impedirlo.
 - La empresa paga las comisiones de la cadena. Se aparta lo necesario para publicar los pagos hasta el final del ensayo. Si
   ese dinero se acabara, no se crearían más monedas hasta que alguien lo repusiera.
-- Si la empresa desapareciera, el chat público pararía. Las monedas volverían a crearse cuando al menos 6 personas
-  distintas que ya hayan cobrado ocupen los puestos callados. La IA de cada ordenador seguiría funcionando.
+- Si la empresa desapareciera, el chat público pararía y hoy no se crearían más monedas. Otras personas podrían ocupar los
+  puestos callados, pero nadie comprobaría el trabajo: el único árbitro es de la empresa, y con sus servidores se perdería la
+  lista de quién puede repasar. Lo hemos probado y falta arreglarlo. La IA de cada ordenador seguiría funcionando.
 - El servidor que te enseña la página podría cambiarla y leer tus preguntas. La página publicada lleva dentro la lista de
   quién contesta, así que no basta con cambiar un dato, pero sí con cambiar la página entera. Entra solo por las
   direcciones del proyecto, o usa el programa.
@@ -48,14 +57,15 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - Hay trampas que todavía salen mejor que trabajar bien. Lo hemos visto en simulaciones, no en la red:
   - Cambiar unas pocas palabras para que la IA escriba textos muy repetitivos, que se adivinan casi sin calcular. Podría
     dar entre dos y tres veces más monedas por el mismo trabajo. No sabemos cómo evitarlo del todo.
-  - Apuntarse con muchas identidades y hacer solo los ejercicios que más dan: alrededor de un tercio más. Se arregla con
-    ejercicios más parecidos entre sí.
+  - Apuntarse con muchas identidades y hacer solo los ejercicios que más dan: entre 1,4 y 2,4 veces más por el mismo cálculo.
+    Se reduce con ejercicios que paguen parecido. Quitarlo del todo queda para la siguiente versión.
   - Inventar una parte, si el árbitro solo puede mirar 2 de cada 100 trabajos. Con 10 de cada 100 ya no compensa.
 - Quien lleva una puerta de entrada ve pasar los repasos y podría copiar uno en vez de hacer el suyo.
 - Una avalancha de ordenadores nuevos puede dejar sin sitio, durante un rato, a otros nuevos. A quien ya tiene trabajo
   pagado se le guarda el suyo.
-- Una persona con paciencia y varias identidades puede llegar a ocupar varios puestos. Es la consecuencia de no elegir
-  nosotros quién entra. En el ensayo, que va mucho más deprisa, podría bastarle poco más de una semana.
+- Una persona con paciencia, varias identidades y más trabajo hecho que los demás puede llegar a ocupar varios puestos. Con siete
+  decidiría quién cobra, y ya nadie la sacaría. Es la consecuencia de no elegir nosotros quién entra. En el ensayo, que va mucho
+  más deprisa, podría bastarle poco más de una semana.
 
 ## La moneda
 
@@ -66,6 +76,10 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - Las monedas llegan solas a quien trabaja al menos un poco en cada periodo (200 fichas, más o menos una respuesta). Lo ganado con
   menos se queda apuntado a tu nombre: puedes cobrarlo tú, pagando la comisión de la cadena. Si hubiera muchísima gente a la vez,
   también podría tocarte cobrar así.
+- Lo que hay en tu cartera está en la cadena. Lo que aún no has cobrado y lo recargado sin gastar dependen de que alguien
+  conserve las cuentas de cada semana. Hoy las guardan nuestros servidores.
+- Para pedir un puesto, un trabajo de muchas semanas cuenta como una sola si se paga de golpe, y lo que se cobra de lo que pagan
+  las personas no cuenta. Quien llega tarde tiene que superar todo lo que ganó quien lo tenía.
 - Tu dirección, tus horas de trabajo y tus monedas de ensayo quedan públicas para siempre.
 - Los contratos los ha escrito y revisado una IA. No ha habido auditoría externa ni revisión de un abogado.
 - Para probar los envíos entre personas usamos otra moneda aparte, «PRUEBA CERRADA SIN VALOR» (PRUEBA), solo con carteras del

@@ -32,6 +32,7 @@ def test_todo_sale_bien(tmp_path):
 def test_nada_mejora(tmp_path):
     x, r = juzgar(tmp_path, ganan=dict.fromkeys(mundo.GANAN, 0), semilla=2)
     assert r[8] == NO and r[9] in (NO, NADA) and r[10] == NADA and r[13] != SI and x["resuelto"] == NO
+    assert ("equivale a votar" in decidir.informe(x) or "llega a la mejora" in decidir.informe(x)) == (x["comparacion"]["contra_base"]["red4"].media > 0)
     assert all(m["descartado"] or m["mejora"] < 4 for m in x["pequena"]["metodos"].values())
 
 

@@ -186,7 +186,7 @@ contract FondoTest is Base {
     function test_reentrada() public {
         Reentrante r = new Reentrante(fondo, liq);
         vm.deal(address(fondo), 10 ether);
-        Liquidador.Accion memory a = Liquidador.Accion(address(r), 1 ether, "", "reentrada", false);
+        Liquidador.Accion memory a = Liquidador.Accion(address(r), 1 ether, "", "reentrada", false, SIEMPRE);
         _programar(a, SEIS);
         vm.warp(block.timestamp + 7 * DIA);
         // La llamada de dentro ejecuta la operación una vez; al volver, la de fuera ve que ya está hecha y todo se anula.
@@ -201,11 +201,97 @@ contract FondoTest is Base {
         vm.deal(address(this), 1 ether);
         (bool bien,) = address(fondo).call{value: 1 ether}("");
         assertTrue(bien);
-        Liquidador.Accion memory a = Liquidador.Accion(cualquiera, 0.4 ether, "", "eter", false);
+        Liquidador.Accion memory a = Liquidador.Accion(cualquiera, 0.4 ether, "", "eter", false, SIEMPRE);
         _programar(a, SEIS);
         vm.warp(block.timestamp + 7 * DIA);
         _ejecutar(a);
         assertEq(cualquiera.balance, 0.4 ether);
         assertEq(address(fondo).balance, 0.6 ether);
+    }
+
+    // ------------------------------------------------------------ leer lo anunciado
+
+    function _igual(Liquidador.Accion memory a, Liquidador.Accion memory b) private pure {
+        assertEq(a.destino, b.destino);
+        assertEq(a.valor, b.valor);
+        assertEq(a.datos, b.datos);
+        assertEq(a.sal, b.sal);
+        assertEq(a.firme, b.firme);
+        assertEq(a.caduca, b.caduca);
+    }
+
+    /// Quien no pudo leer los avisos encuentra en el contrato todo lo anunciado, entero y en orden, y con ello pregunta al
+    /// Fondo cómo está cada cosa. Lo vetado, lo hecho y lo caducado siguen en la lista.
+    function test_lo_anunciado_se_lee_del_contrato() public {
+        _ganar(ana, 1e18);
+        (Liquidador.Accion[] memory l, uint256 total) = liq.acciones(0, 10);
+        assertEq(total, 0);
+        assertEq(l.length, 0);
+
+        Liquidador.Accion[] memory a = new Liquidador.Accion[](4);
+        a[0] = _accion(address(moneda), abi.encodeCall(moneda.transfer, (ana, 5)), "pago");
+        a[1] = Liquidador.Accion(cualquiera, 0.4 ether, "", "sin datos", false, uint40(block.timestamp + 9 * DIA));
+        a[2] = _accion(address(moneda), abi.encodeCall(moneda.burn, (7)), "destruir");
+        a[3] = Liquidador.Accion(address(moneda), 0, a[0].datos, "confirmada", true, uint40(block.timestamp));
+        bytes32[4] memory id;
+        id[0] = _programar(a[0], SEIS);
+        id[1] = _programar(a[1], SEIS);
+        _vetarAccion(id[0], TRES);
+        id[2] = _programar(a[2], SEIS);
+        id[3] = _programar(a[3], OCHO);
+        uint256 t = block.timestamp;
+        vm.warp(t + 7 * DIA);
+        _ejecutar(a[2]);
+
+        // Una firma de menos no deja nada apuntado.
+        Liquidador.Accion memory otra = _accion(address(moneda), abi.encodeCall(moneda.burn, (8)), "otra");
+        bytes[] memory f = _firmas(liq.resumenAccion(otra), 0x1f);
+        vm.expectRevert(abi.encodeWithSelector(Liquidador.FaltanFirmas.selector, 5, 6));
+        liq.programar(otra, f);
+
+        (l, total) = liq.acciones(0, type(uint256).max);
+        assertEq(total, 4);
+        assertEq(l.length, 4);
+        uint256[4] memory cuando = [0, t + 7 * DIA, 1, t + 7 * DIA]; // 0: vetada; 1: hecha; si no, desde cuándo se puede
+        for (uint256 i; i < 4; ++i) {
+            _igual(l[i], a[i]);
+            bytes32 suya = fondo.hashOperation(l[i].destino, l[i].valor, l[i].datos, 0, l[i].sal);
+            assertEq(suya, id[i]);
+            assertEq(fondo.getTimestamp(suya), cuando[i]);
+        }
+        vm.warp(t + 36 * DIA); // caducada, pero no olvidada
+        (, total) = liq.acciones(0, 0);
+        assertEq(total, 4);
+    }
+
+    /// Cualquier trozo que se pida es el que toca, también los que se salen.
+    /// forge-config: default.fuzz.runs = 200
+    function testFuzz_lo_anunciado_por_trozos(uint256 desde, uint256 n) public {
+        uint256 hay = 5;
+        for (uint256 i; i < hay; ++i) {
+            _programar(_accion(address(moneda), abi.encodeCall(moneda.burn, (i)), bytes32(i + 1)), SEIS);
+        }
+        if (desde % 2 == 0) desde %= 7;
+        if (n % 2 == 0) n %= 7;
+        (Liquidador.Accion[] memory l, uint256 total) = liq.acciones(desde, n);
+        assertEq(total, hay);
+        uint256 quedan = desde >= hay ? 0 : hay - desde;
+        assertEq(l.length, n < quedan ? n : quedan);
+        for (uint256 i; i < l.length; ++i) {
+            assertEq(l[i].sal, bytes32(desde + i + 1));
+            assertEq(l[i].datos, abi.encodeCall(moneda.burn, (desde + i)));
+        }
+    }
+
+    /// Una acción con muchos datos se guarda entera.
+    function test_una_accion_larga_se_guarda_entera() public {
+        bytes memory datos = new bytes(3001);
+        for (uint256 i; i < datos.length; ++i) {
+            datos[i] = bytes1(uint8(i * 7));
+        }
+        Liquidador.Accion memory a = _accion(cualquiera, datos, "larga");
+        _programar(a, SEIS);
+        (Liquidador.Accion[] memory l,) = liq.acciones(0, 1);
+        _igual(l[0], a);
     }
 }

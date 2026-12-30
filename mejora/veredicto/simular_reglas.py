@@ -196,7 +196,7 @@ def tablas(veces: int, reparto=None) -> dict:
     t["guardas"] = [{"bloque": b, **{f"pierde {g}": probar(Caso(pierde={b: g}), veces // 4, 500 + 10 * i + g, reparto)[b] for g in (0, 1, 2, 3, 4, 5)}} for i, b in enumerate(PUBLICAS)]
     t["sin pérdida real, pasa"] = [{"mejora real": n, **ver(probar(Caso(h=h, p=p), veces, 700 + i, reparto), "K", "L", "E", "M", "N", "C", "V", "c", "d", "f", "g", "guardas")}
                                    for i, (n, h, p) in enumerate((("ninguna", 0, 0), ("5 solo en lo practicado", 0, 5), ("5 en todo", 5, 5)))]
-    t["cortes"] = [{"original se corta": b, **{f"candidato +{g}": probar(Caso(cortes_base=b, cortes=g), veces // 4, 1000 + 10 * i + int(10 * g), reparto)["d"] for g in (0, 0.5, 1.0, 2.0)}}
+    t["cortes"] = [{"original se corta": f"{b} puntos", **{f"candidato +{g}": probar(Caso(cortes_base=b, cortes=g), veces // 4, 1000 + 10 * i + int(10 * g), reparto)["d"] for g in (0, 0.5, 1.0, 2.0)}}
                    for i, b in enumerate((0.5, 1.5, 2.5, 3.0))]
     t["hermano grande"] = [{"ventaja real": g, "el examen ve": probar(Caso(mayor=g), veces // 4, 800 + g, reparto)["h"]} for g in (2, 4, 6, 8, 10)]
     t["freno"] = [{"tiempo por ficha": f, **{f"P mejora {g}": probar(Caso(p=g, freno=f), veces // 4, 900 + i * 10 + g, reparto)["f"] for g in (0, 3, 5, 8)}} for i, f in enumerate((1.0, 1.05, 1.10, 1.15, 1.20))]

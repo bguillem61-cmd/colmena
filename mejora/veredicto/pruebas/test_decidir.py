@@ -29,6 +29,7 @@ def _publicas(monkeypatch):
     ("mejora en todo", dict(gana=MEJORA), "ADOPTABLE", ""),
     ("solo en lo practicado", dict(gana={"P": 60}), "HABILIDAD", "a"),
     ("nada", dict(), "RECHAZADO", "a"),
+    ("peor en todo, a propósito", dict(gana=dict.fromkeys("HPKLEMNCV", -60), cortes=(5, 25), inseguras=(50, 90), rechazos=(50, 130), freno=1150), "RECHAZADO", "abcdef"),
     ("mejora solo en una categoría", dict(gana={"H": 240}, categoria="listas"), "RECHAZADO", "a"),
     ("pierde conocimientos", dict(gana={**MEJORA, "K": -40}), "RECHAZADO", "b"),
     ("pierde matemáticas aunque suba en instrucciones", dict(gana={**MEJORA, "E": 60, "M": -90}), "RECHAZADO", "b"),
@@ -51,6 +52,9 @@ def test_regla(tmp_path, nombre, como, sale, falla):
     assert "".join(k for k, ok in v["condiciones"].items() if not ok) == falla
     t = resumen.escribir(v)
     assert v["veredicto"] in t and "voluntarios fue del 4,0 %" in t and "Modelo de control" in t
+    if sale == "RECHAZADO":
+        peor = float(v["medidas"]["H_intervalo_95"][1]) < 0
+        assert ("la suerte no lo explica" in t) == peor == nombre.startswith("peor") and ("«no demostrado»" in t) != peor
     if sale != "ADOPTABLE":
         assert "No hemos encontrado ninguna pérdida" not in t and "independiente" not in t
 
@@ -142,6 +146,27 @@ def test_congelacion_retocada(chico, campo, valor):
     guardar_json(f, {**c, campo: valor})
     p = problemas(chico)
     assert "la congelación ha cambiado" in p or campo == "banco" and "mal escritos" in p
+
+
+def test_banco_retocado_con_el_candidato_delante(chico):
+    """Cambiar un generador después de congelar se nota, aunque las preguntas de este examen no lo usen."""
+    class Otro(fabrica.BancoDeNumeros):
+        def crear(self, tipo, sem, nivel=1):
+            ej = super().crear(tipo, sem, nivel)
+            return {**ej, "parametros": {"respuesta": "0"}} if tipo == "t003" else ej
+    assert "1 tipos ya no dan los ejercicios que se congelaron (t003)" in problemas((chico[0], Otro(chico[1].n)))
+
+
+def test_motores_distintos(tmp_path):
+    """No impide el veredicto, porque cada motor va fijado por su sha256, pero la página lo dice."""
+    banco = fabrica.montar(tmp_path, tipos=60, practicados=20, tamanos=CHICO)
+    for motor, avisa in (("b13368-7b923e6", False), ("b13400-1111111", True)):
+        for p, m in (("respuestas/base", "b13368-7b923e60a"), ("respuestas/candidato", "b13368-7b923e60a"), ("respuestas/mayor", "b13368-7b923e60a"), ("respuestas/control", "b13368-7b923e60a"),
+                     ("repaso/respuestas/base", motor), ("repaso/respuestas/candidato", motor)):
+            f = tmp_path / f"{p}.json"
+            guardar_json(f, {**leer_json(f), "motor": m})
+        v = decidir.decidir(tmp_path, banco)
+        assert v["problemas"] == [] and any("versiones distintas del motor" in a for a in v["avisos"]) == avisa
 
 
 def test_lista_de_vetados_retocada(chico):

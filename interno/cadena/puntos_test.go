@@ -146,6 +146,8 @@ func todasLasLecturas(t testing.TB, c Cadena, cuenta common.Address) map[string]
 	guarda("AbiertaEn", v17, err)
 	v18, err := c.Aprobado(ctx, [32]byte{1})
 	guarda("Aprobado", v18, err)
+	v19, err := c.Acciones(ctx, 0)
+	guarda("Acciones", v19, err)
 	v11, err := c.Cargado(ctx, cuenta)
 	guarda("Cargado", v11, err)
 	v12, err := c.Asientos(ctx)

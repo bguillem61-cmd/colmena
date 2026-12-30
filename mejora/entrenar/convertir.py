@@ -22,32 +22,18 @@ from pathlib import Path
 
 import numpy as np
 
+from . import conversor, modelos
 from . import formatos as fo
 from . import modelo as mo
-from . import modelos
 
-COMMIT = "7b923e60af99239b876f33c192b736623ab573cf"  # etiqueta v1.2.0 = b13368
-HUELLA = "d1ab040b4b3b8c83671ed1a7f8141f430bed1a8816a1a90963525a423d4eb272"  # resumen de los programas del conversor en ese commit
 NOMBRE = "anadido"  # el conversor mete el nombre de la carpeta en el fichero: con uno fijo, el sha256 no cambia
 MARGEN = 0.02
 MAX_BYTES = 64 << 20
 
 
-def huella_conversor(llama) -> str:
-    """Resumen de los programas que hacen la conversión: tienen que ser los de la versión fijada."""
-    llama, h = Path(llama), hashlib.sha256()
-    fs = [llama / "convert_lora_to_gguf.py", *(llama / "conversion").glob("*.py"), *(llama / "gguf-py" / "gguf").glob("*.py")]
-    for f in sorted(fs, key=lambda f: f.relative_to(llama).as_posix()):
-        b = f.read_bytes()
-        h.update(f"{f.relative_to(llama).as_posix()} {len(b)}\n".encode() + b)
-    return h.hexdigest()
-
-
 def convertir(anadido, base, llama, salida) -> str:
     """Devuelve el sha256 del fichero GGUF."""
-    v = huella_conversor(llama)
-    if v != HUELLA:
-        raise ValueError(f"el conversor de {llama} no es el de llama.cpp v1.2.0 (huella {v})")
+    conversor.comprobar(llama)
     salida = Path(salida).resolve()
     salida.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as d:
@@ -157,7 +143,7 @@ def media_motor(motor, filas: list[dict]) -> tuple[float, int]:
         for t, o in enumerate(f["o"]):
             ops = dict(motor.opciones(f["x"] + f["y"][:t], 80, seguir=t > 0))
             if o not in ops:
-                ops = dict(motor.opciones(f["x"] + f["y"][:t], 20000))
+                ops = dict(motor.opciones(f["x"] + f["y"][:t], 1 << 20))  # todo el vocabulario
             s -= ops[o]
             n += 1
     if not n:

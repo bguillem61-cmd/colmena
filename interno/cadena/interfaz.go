@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"math/big"
+	"strconv"
 
 	"colmena/interno/merkle"
 
 	"github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // Informe es lo que firman los puestos y publica cualquiera.
@@ -57,6 +59,14 @@ type Aprobacion struct {
 	URI    string
 }
 
+// Anuncio es algo que los puestos han anunciado que hará el Fondo, y cómo está.
+type Anuncio struct {
+	Accion
+	ID [32]byte
+	// Cuando es desde qué hora se puede ejecutar. Si nadie lo ejecuta, caduca 28 DIA después. 0 = lo vetaron; 1 = ya está hecho.
+	Cuando int64
+}
+
 type Cobro struct {
 	Pago   merkle.Pago
 	Prueba [][32]byte
@@ -82,8 +92,12 @@ type Lector interface {
 	AbiertaEn(ctx context.Context, t int64) (bool, error)
 	// QuemaDe es lo que destruye la Caja de lo gastado en la época e: todo si al terminar estaba cerrada; si no, el 30 %.
 	QuemaDe(ctx context.Context, e uint32, uso *big.Int) (*big.Int, error)
-	// Aprobado lee del Registro lo último aprobado para esa cosa. Aprobar otra vez lo mismo borra lo anterior, también su hora.
+	// Aprobado lee del Registro lo aprobado con ese nombre. Cada nombre se aprueba una sola vez y no cambia nunca.
 	Aprobado(ctx context.Context, que [32]byte) (Aprobacion, error)
+	// Acciones devuelve todo lo anunciado para el Fondo desde esa posición (0 = desde el principio), en orden. La lista solo
+	// crece, así que después basta con pedir desde donde se quedó. Se lee del contrato y no de los avisos, que muchos puntos de
+	// acceso no dan si son de hace un rato.
+	Acciones(ctx context.Context, desde int) ([]Anuncio, error)
 	Cargado(ctx context.Context, cuenta common.Address) (*big.Int, error) // total recargado por una cuenta
 	Asientos(ctx context.Context) ([9]Asiento, error)
 	Cambios(ctx context.Context) ([]CambioSilla, error) // historia de los puestos: quién y desde cuándo
@@ -288,15 +302,125 @@ func (m *Memoria) Aprobado(ctx context.Context, que [32]byte) (Aprobacion, error
 	return mirar(ctx, m, func(n *nucleo) Aprobacion { return n.aprobado[que] })
 }
 
-// Aprobar apunta algo en el Registro a la hora de ahora. Solo existe en esta cadena de mentira: en la de verdad lo hace el
-// Fondo, después de anunciarlo 7 DIA.
+// Aprobar apunta algo en el Registro a la hora de ahora, una sola vez para cada nombre. Solo existe en esta cadena de mentira:
+// en la de verdad lo hace el Fondo, después de anunciarlo 7 DIA.
 func (m *Memoria) Aprobar(ctx context.Context, que, sha256 [32]byte, uri string) error {
 	n, err := m.abrir(ctx)
 	if err != nil {
 		return err
 	}
 	defer n.mu.Unlock()
+	if n.aprobado[que].Cuando != 0 {
+		return rechazar(cRegistro, "YaAprobado")
+	}
 	n.aprobado[que] = Aprobacion{sha256, n.ahora, uri}
+	return nil
+}
+
+// Version es el nombre en el Registro de la versión n (1, 2, 3...) de una cosa: la huella de «nombre/n».
+func Version(nombre string, n int) [32]byte {
+	return crypto.Keccak256Hash([]byte(nombre + "/" + strconv.Itoa(n)))
+}
+
+// Vigente devuelve la última versión aprobada de una cosa y su número; 0 si no hay ninguna. Es la última a la que se llega
+// contando desde la 1 sin saltos, y no la de hora más reciente: una aprobación vieja se puede ejecutar después que otra nueva.
+func Vigente(ctx context.Context, c Lector, nombre string) (n int, a Aprobacion, err error) {
+	for {
+		x, err := c.Aprobado(ctx, Version(nombre, n+1))
+		if err != nil {
+			return 0, Aprobacion{}, err
+		}
+		if x.Cuando == 0 {
+			return n, a, nil
+		}
+		n, a = n+1, x
+	}
+}
+
+var errAcciones = errors.New("respuesta que no entiendo de Liquidador.acciones")
+
+func (c *Cliente) Acciones(ctx context.Context, desde int) ([]Anuncio, error) {
+	if desde < 0 {
+		return nil, errors.New("posición no válida")
+	}
+	b, err := c.g.ultimo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	type accion struct {
+		Destino common.Address
+		Valor   *big.Int
+		Datos   []byte
+		Sal     [32]byte
+		Firme   bool
+		Caduca  *big.Int
+	}
+	var l []Anuncio
+	for total := desde + 1; desde+len(l) < total; {
+		r, err := c.verTodo(ctx, b, cLiquidador, "acciones", big.NewInt(int64(desde+len(l))), big.NewInt(int64(accionesPorPagina)))
+		if err != nil {
+			return nil, err
+		}
+		t, ok := r[1].(*big.Int)
+		if !ok || !t.IsInt64() || t.Int64() > 1<<31-1 {
+			return nil, errAcciones
+		}
+		total = int(t.Int64())
+		pagina := *abi.ConvertType(r[0], new([]accion)).(*[]accion)
+		if len(pagina) == 0 && desde+len(l) < total {
+			return nil, errAcciones
+		}
+		for _, x := range pagina {
+			if !x.Caduca.IsInt64() {
+				return nil, errAcciones
+			}
+			a := Anuncio{Accion: Accion{x.Destino, x.Valor, x.Datos, x.Sal, x.Firme, x.Caduca.Int64()}}
+			if a.ID, err = IDDeAccion(a.Accion); err != nil {
+				return nil, err
+			}
+			cuando, err := leer[*big.Int](ctx, c, b, cFondo, "getTimestamp", a.ID)
+			if err != nil {
+				return nil, err
+			}
+			if !cuando.IsInt64() {
+				return nil, errAcciones
+			}
+			a.Cuando = cuando.Int64()
+			l = append(l, a)
+		}
+	}
+	return l, nil
+}
+
+// accionesPorPagina es cuántas se piden de una vez: pocas, porque cada una puede traer muchos datos. Es variable para que las
+// pruebas usen páginas cortas.
+var accionesPorPagina = 20
+
+func (m *Memoria) Acciones(ctx context.Context, desde int) ([]Anuncio, error) {
+	if desde < 0 {
+		return nil, errors.New("posición no válida")
+	}
+	return mirar(ctx, m, func(n *nucleo) []Anuncio {
+		return append([]Anuncio(nil), n.acciones[min(desde, len(n.acciones)):]...)
+	})
+}
+
+// Anunciar apunta una acción del Fondo como si los puestos la hubieran firmado y anunciado ahora. Solo existe en esta cadena de
+// mentira, para probar a quien las vigila: aquí el Fondo no hace nada con ellas.
+func (m *Memoria) Anunciar(ctx context.Context, a Accion) error {
+	id, err := IDDeAccion(a)
+	if err != nil {
+		return err
+	}
+	n, err := m.abrir(ctx)
+	if err != nil {
+		return err
+	}
+	defer n.mu.Unlock()
+	if n.ahora > a.Caduca {
+		return rechazar(cLiquidador, "FirmasCaducadas")
+	}
+	n.acciones = append(n.acciones, Anuncio{a, id, n.ahora + 7*n.dia})
 	return nil
 }
 

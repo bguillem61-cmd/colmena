@@ -1,7 +1,8 @@
 """Prepara la carpeta de un ciclo y resume lo que sale de cada trabajo.
 
     python -m entrenar.ciclo pruebas  --ciclo C --manifiesto M --banco B --referencia R    ficheros del trabajo 0
-    python -m entrenar.ciclo congelar --ciclo C --manifiesto M --banco B --recuerdo R --tasas T --ronda N    entrada del trabajo 1
+    python -m entrenar.ciclo congelar --ciclo C --manifiesto M --banco B --recuerdo R --tasas T --dentro-de 15    entrada del trabajo 1
+    python -m entrenar.ciclo azar     --ciclo C --para azar_sorteo --dentro-de 15 FICHEROS    resúmenes para publicar y azar posterior
     python -m entrenar.ciclo tasas    --base BASE --manifiesto M --banco B --intentos I --salida S  aciertos por familia
     python -m entrenar.ciclo decidir  --ciclo C                 qué dice el trabajo 0: si se puede seguir, con qué y cuánto cuesta
     python -m entrenar.ciclo iguales  A B                       ¿han salido idénticas dos ejecuciones? Si no, ¿desde qué paso?
@@ -31,8 +32,10 @@ def _sorteo(etiqueta: str, e: str) -> bytes:
     return hashlib.sha256(f"rv1/mejora/{etiqueta}|{e}".encode()).digest()
 
 
-def _nivel(e: dict):
-    return str((e.get("parametros") or {}).get("nivel", e.get("nivel", "")))
+def _nivel(e: dict) -> str:
+    """Dificultad: el banco la deja escrita en la semilla de cada ejercicio (paquete/tipo/versión/nivel/número/vuelta)."""
+    p = (e["procedencia"].get("semilla") or "").split("/")
+    return p[3] if len(p) == 6 else ""
 
 
 def muestra_por_familia(banco: dict, cuantos: int) -> list[dict]:
@@ -73,26 +76,54 @@ def repartir(banco: dict, tasas: list[dict], cuantos: int) -> list[dict]:
     return sorted((e for *_, e in sorted(turnos, key=lambda t: t[:2])[:cuantos]), key=lambda e: e["id"])
 
 
-def congelar(a) -> None:
-    """Entrada del trabajo 1. Escribe los resúmenes ANTES de que salga la ronda de drand, para publicarlos, y luego la espera."""
+def publicar_y_esperar(c: Path, para: str, ficheros, ronda: int | None, minutos: float, ensayo=False) -> tuple[int, str]:
+    """Escribe los resúmenes ANTES de que salga la ronda de drand, para publicarlos; la espera y apunta el azar. Una vez por ciclo.
+
+    Sin esa única vez, se podría sortear hasta que saliera algo que gustase.
+    """
     from comun import azar_publico
 
-    if azar_publico.instante(a.ronda) < time.time() + 30 and not a.ensayo:
+    f = c / "ciclo.json"
+    aj = json.loads(f.read_text()) if f.exists() else {}
+    if para in aj and not ensayo:
+        raise SystemExit(f"«{para}» ya se sorteó en este ciclo ({aj[para]}): no se repite")
+    ronda = ronda or azar_publico.ronda_en(time.time() + 60 * minutos) + 1
+    falta = azar_publico.instante(ronda) - time.time()
+    if falta < 30 and not ensayo:
         raise SystemExit("esa ronda ya ha salido o está a punto: elige una posterior, para que dé tiempo a publicar los resúmenes")
+    dentro = lambda x: x.relative_to(c.resolve()).as_posix() if (x := Path(x).resolve()).is_relative_to(c.resolve()) else x.name
+    resumir = lambda: {dentro(x): fo.sha_fichero(x) for x in ficheros}
+    resumenes = resumir()
+    if len(resumenes) != len(ficheros):
+        raise SystemExit("hay dos ficheros con el mismo nombre: no se sabría cuál es cuál")
+    print(f"Para publicar antes de {time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(azar_publico.instante(ronda)))} UTC, que sale la ronda {ronda}:")
+    print(json.dumps({"ciclo": aj.get("nombre", c.name), "para": para, "ronda": ronda, "sha256": resumenes}, indent=1), flush=True)
+    azar = azar_publico.pedir_ronda(ronda, esperar=True)[0].hex()
+    if resumir() != resumenes:
+        raise SystemExit("los ficheros han cambiado mientras se esperaba: el sorteo no vale")
+    fo.guardar_json(f, aj | {para: azar if para != "turno" else ronda})
+    fo.guardar_jsonl(c / "sorteos.jsonl", [*(fo.leer_jsonl(c / "sorteos.jsonl") if (c / "sorteos.jsonl").exists() else []),
+                                           {"para": para, "ronda": ronda, "azar": azar, "sha256": resumenes}])
+    print(f"azar de la ronda {ronda}: {azar}")
+    return ronda, azar
+
+
+def azar(a) -> None:
+    publicar_y_esperar(Path(a.ciclo), a.para, a.ficheros, a.ronda, a.dentro_de, a.ensayo)
+
+
+def congelar(a) -> None:
+    """Entrada del trabajo 1."""
     c, banco = Path(a.ciclo), fo.leer_banco(a.banco)
     elegidos = repartir(banco, list(fo.leer_jsonl(a.tasas)), a.cuantos) if a.tasas else sorted(banco.values(), key=lambda e: e["id"])
     fo.guardar(c / "manifiesto.json", Path(a.manifiesto).read_text(encoding="utf-8"))
     fo.guardar_jsonl(c / "banco.jsonl", elegidos)
     fo.guardar_jsonl(c / "recuerdo.jsonl", fo.leer_jsonl(a.recuerdo))
+    print(f"{len(elegidos)} ejercicios de {len({e['familia'] for e in elegidos})} familias.")
+    ronda, azar = publicar_y_esperar(c, "turno", [c / n for n in ("manifiesto.json", "banco.jsonl", "recuerdo.jsonl")], a.ronda, a.dentro_de, a.ensayo)
+    fo.guardar_json(c / "turnos.json", {str(ronda): azar})
     todos = fo.leer_banco([c / "banco.jsonl", c / "recuerdo.jsonl"])
-    fo.guardar(c / "asignadas.jsonl", "".join(fo.linea({"e": e, "t": [a.ronda, fo.CERO, 0]}) + "\n" for e in sorted(todos)))
-    print(f"{len(elegidos)} ejercicios de {len({e['familia'] for e in elegidos})} familias. Para publicar antes de la ronda {a.ronda}:")
-    print(json.dumps({n: fo.sha_fichero(c / n) for n in ("manifiesto.json", "banco.jsonl", "recuerdo.jsonl")}, indent=1), flush=True)
-    azar, _ = azar_publico.pedir_ronda(a.ronda, esperar=True)
-    fo.guardar_json(c / "turnos.json", {str(a.ronda): azar.hex()})
-    aj = json.loads((c / "ciclo.json").read_text()) if (c / "ciclo.json").exists() else {}
-    fo.guardar_json(c / "ciclo.json", aj | {"turno": a.ronda})
-    print(f"azar de la ronda {a.ronda}: {azar.hex()}")
+    fo.guardar(c / "asignadas.jsonl", "".join(fo.linea({"e": e, "t": [ronda, fo.CERO, 0]}) + "\n" for e in sorted(todos)))
 
 
 def tasas(a) -> None:
@@ -133,7 +164,7 @@ MINUTOS_MAXIMOS, MARGEN, ARRANQUE = 110, 1.3, 5  # ARRANQUE: minutos para instal
 
 
 def decidir(a) -> int:
-    """Lee la salida del trabajo 0: dice si se puede seguir, cuánto costará lo que falta, y apunta los límites de tiempo en ciclo.json."""
+    """Lee la salida del trabajo 0: dice si se puede seguir y cuánto costará. Apunta en ciclo.json la máquina y los límites de tiempo."""
     from .alquilar import IMAGEN_CUDA12, MAXIMO_USD, OTROS_SABORES, Ciclo
 
     ci = Ciclo(a.ciclo, "sin-organizacion")
@@ -160,8 +191,9 @@ def decidir(a) -> int:
     print(f"En {g['maquina'].get('tarjeta')}, un paso: escribir {escribir:.1f} s y aprender {aprender:.1f} s. Minutos: {', '.join(f'{k} {v:.0f}' for k, v in m.items())}.")
     if m["grpo"] > MINUTOS_MAXIMOS:
         mal.append(f"tarda demasiado: usa otra máquina (--sabor {OTROS_SABORES[0]}) en las dos ejecuciones y repite el trabajo 0 y el 0b con ella")
-    usd = next((t["minuto_usd"] for t in reversed(ci.estado["trabajos"]) if t["trabajo"] == "0"), None)
-    if usd:
+    cero = next((t for t in reversed(ci.estado["trabajos"]) if t["trabajo"] == "0"), None)
+    if cero:
+        usd = cero["minuto_usd"]
         cuesta = lambda n: ci.comprometido() + usd * (maquinas * m["intentos"] + 2 * (ARRANQUE + n * (escribir + aprender) / 60) + m["control"] + aj["minutos_examen"])
         print(f"Previsión: {ci.comprometido():.2f} USD hasta ahora y {cuesta(pasos):.2f} al acabar, con el examen a tiempo completo. Tope: {ci.tope:.0f}.")
         if cuesta(pasos) > ci.tope:
@@ -169,7 +201,7 @@ def decidir(a) -> int:
             mal.append(f"no cabe en el tope: con \"pasos_grpo\": {caben} en ciclo.json, sí; o se sube con --subir-tope, hasta {MAXIMO_USD:.0f}")
     limites = {f"minutos_{k}": min(MINUTOS_MAXIMOS + 10, math.ceil(v * MARGEN) + 5) for k, v in m.items()}
     f = ci.dir / "ciclo.json"
-    fo.guardar_json(f, (json.loads(f.read_text()) if f.exists() else {}) | limites)
+    fo.guardar_json(f, (json.loads(f.read_text()) if f.exists() else {}) | limites | ({"sabor": cero["sabor"]} if cero else {}))
     print("\n".join(f"- {x}" for x in mal) or "Todo bien: se puede seguir.")
     return int(bool(mal))
 
@@ -190,6 +222,12 @@ def iguales(a) -> int:
     return 1
 
 
+def con_ronda(q) -> None:
+    q.add_argument("--dentro-de", type=float, default=15, metavar="MINUTOS", help="cuánto tiempo se deja para publicar los resúmenes")
+    q.add_argument("--ronda", type=int, help="una ronda concreta de drand, en vez de --dentro-de")
+    q.add_argument("--ensayo", action="store_true", help="aceptar una ronda pasada o repetir un sorteo; lo que salga no vale para un ciclo de verdad")
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     s = p.add_subparsers(dest="que", required=True)
@@ -197,16 +235,21 @@ def main() -> int:
     for x in ("--ciclo", "--manifiesto", "--referencia"):
         q.add_argument(x, required=True)
     q.add_argument("--banco", nargs="+", required=True)
-    q.add_argument("--por-familia", type=int, default=6)
+    q.add_argument("--por-familia", type=int, default=4, help="ejercicios de cada tipo y nivel para medir aciertos")
     q.set_defaults(f=pruebas)
     q = s.add_parser("congelar")
     for x in ("--ciclo", "--manifiesto", "--banco", "--recuerdo"):
         q.add_argument(x, required=True)
-    q.add_argument("--ronda", type=int, required=True)
+    con_ronda(q)
     q.add_argument("--tasas", help="lo que escribió «tasas»: quedarse solo con las familias que sirven")
     q.add_argument("--cuantos", type=int, default=CUANTOS)
-    q.add_argument("--ensayo", action="store_true", help="aceptar una ronda pasada; lo que salga no vale para un ciclo de verdad")
     q.set_defaults(f=congelar)
+    q = s.add_parser("azar")
+    q.add_argument("ficheros", nargs="+", help="ficheros o carpetas que tienen que estar decididos antes de conocer ese azar")
+    q.add_argument("--ciclo", required=True)
+    q.add_argument("--para", required=True, choices=["azar_sorteo", "azar_entreno"])
+    con_ronda(q)
+    q.set_defaults(f=azar)
     q = s.add_parser("tasas")
     for x in ("--base", "--manifiesto", "--salida"):
         q.add_argument(x, required=True)

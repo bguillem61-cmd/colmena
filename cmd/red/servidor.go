@@ -781,6 +781,9 @@ func (p *cadenaPerezosa) QuemaDe(ctx context.Context, e uint32, uso *big.Int) (*
 func (p *cadenaPerezosa) Aprobado(ctx context.Context, que [32]byte) (cadena.Aprobacion, error) {
 	return pedirCadena(p, ctx, func(c cadena.Cadena) (cadena.Aprobacion, error) { return c.Aprobado(ctx, que) })
 }
+func (p *cadenaPerezosa) Acciones(ctx context.Context, desde int) ([]cadena.Anuncio, error) {
+	return pedirCadena(p, ctx, func(c cadena.Cadena) ([]cadena.Anuncio, error) { return c.Acciones(ctx, desde) })
+}
 func (p *cadenaPerezosa) Cargado(ctx context.Context, a common.Address) (*big.Int, error) {
 	return pedirCadena(p, ctx, func(c cadena.Cadena) (*big.Int, error) { return c.Cargado(ctx, a) })
 }

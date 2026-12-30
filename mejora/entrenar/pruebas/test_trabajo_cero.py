@@ -19,7 +19,7 @@ def montar(d, aprender=10.0, mal=(), otra="x", usd=0.03):
     fo.guardar_json(s / "grpo-5" / "resultado.json", {"segundos_carga": 60, "ajustes": {"ejercicios": 16, "respuestas": 8}, "maquina": {"tarjeta": "T"}})
     fo.guardar_jsonl(s / "grpo-5" / "pasos.jsonl", [{"segundos_escribir": 14.0, "segundos_aprender": aprender, "posiciones": 6400, "fichas_media": 100}] * 5)
     fo.guardar_json(s / "tasas" / "resumen-00-de-01.json", {"fichas_ahora": 200000, "segundos_ahora": 100})
-    fo.guardar_json(d / "c9" / "estado.json", {"version_entrada": "x", "trabajos": [{"trabajo": "0", "minuto_usd": usd, "coste": 1.0, "coste_max": 2.0}]})
+    fo.guardar_json(d / "c9" / "estado.json", {"version_entrada": "x", "trabajos": [{"trabajo": "0", "sabor": "a10g-large", "minuto_usd": usd, "coste": 1.0, "coste_max": 2.0}]})
     return argparse.Namespace(ciclo=d / "c9")
 
 
@@ -30,7 +30,7 @@ def test_todo_bien(tmp_path, capsys):
     assert "grpo 62, intentos 28, control 13" in s and "se puede seguir" in s
     assert "1.00 USD hasta ahora y 10.37 al acabar" in s  # 1 + 0,03 x (2 x 28,06 + 2 x 61,67 + 12,8 + 120)
     c = json.loads((tmp_path / "c9" / "ciclo.json").read_text())
-    assert c == {"minutos_grpo": 86, "minutos_intentos": 42, "minutos_control": 22}
+    assert c == {"minutos_grpo": 86, "minutos_intentos": 42, "minutos_control": 22, "sabor": "a10g-large"}  # lo siguiente, en la máquina que se probó
 
 
 def test_si_no_cabe_dice_cuantos_pasos_si(tmp_path, capsys):
@@ -61,6 +61,51 @@ def test_reparto_por_familias():
     assert len(ciclo.repartir(banco, tasas, 1000)) == 60
 
 
+def test_nivel_de_cada_ejercicio():
+    """Los niveles de un mismo tipo se miden y se eligen por separado."""
+    import diminuto as di
+
+    con = lambda i, n: di.ejercicio(i) | {"familia": "solo-pruebas/x", "procedencia": {"semilla": f"P/solo-pruebas.x/1/{n}/{i}/0"}}
+    banco = {e["id"]: e for e in [*(con(i, 1 + i % 2) for i in range(12)), di.ejercicio(12)]}
+    assert [ciclo._nivel(e) for e in banco.values()][-3:] == ["1", "2", ""]
+    assert len(ciclo.muestra_por_familia(banco, 4)) == 9
+    r = ciclo.repartir(banco, [{"familia": "solo-pruebas/x", "nivel": "2", "sirve": True}], 100)
+    assert len(r) == 6 and all(ciclo._nivel(e) == "2" for e in r)
+
+
 def test_no_se_congela_con_una_ronda_pasada(tmp_path):
     with pytest.raises(SystemExit, match="ya ha salido"):
-        ciclo.congelar(argparse.Namespace(ronda=1000, ensayo=False))
+        ciclo.publicar_y_esperar(tmp_path, "turno", [], 1000, 15)
+
+
+def test_cada_azar_se_sortea_una_vez(tmp_path, monkeypatch, capsys):
+    """Los resúmenes salen antes que el azar; si un fichero cambia mientras tanto, o se intenta otra vez, no vale."""
+    from comun import azar_publico as ap
+
+    f, pedidas = tmp_path / "x.jsonl", []
+    f.write_text("1\n")
+    for i in range(2):  # dos carpetas con ficheros que se llaman igual
+        fo.guardar_jsonl(tmp_path / f"parte-{i}" / "lote.jsonl", [i + 5])
+
+    def pedir(ronda, esperar):
+        assert esperar and "x.jsonl" in capsys.readouterr().out
+        pedidas.append(ronda)
+        return b"\x07" * 32, b""
+    monkeypatch.setattr(ap, "pedir_ronda", pedir)
+    a = argparse.Namespace(ciclo=tmp_path, para="azar_sorteo", ficheros=[f, tmp_path / "parte-0", tmp_path / "parte-1"], ronda=None, dentro_de=15, ensayo=False)
+    ciclo.azar(a)
+    assert 14 * 60 < ap.instante(pedidas[0]) - ciclo.time.time() < 16 * 60
+    assert json.loads((tmp_path / "ciclo.json").read_text()) == {"azar_sorteo": "07" * 32}
+    r, = fo.leer_jsonl(tmp_path / "sorteos.jsonl")
+    assert r["sha256"]["x.jsonl"] == fo.sha_fichero(f) and len(set(r["sha256"].values())) == 3 and set(r["sha256"]) == {"x.jsonl", "parte-0", "parte-1"}
+    with pytest.raises(SystemExit, match="ya se sorteó"):
+        ciclo.azar(a)
+
+    def cambiar(ronda, esperar):
+        f.write_text("2\n")
+        return b"\x08" * 32, b""
+    monkeypatch.setattr(ap, "pedir_ronda", cambiar)
+    a.para = "azar_entreno"
+    with pytest.raises(SystemExit, match="han cambiado"):
+        ciclo.azar(a)
+    assert "azar_entreno" not in json.loads((tmp_path / "ciclo.json").read_text())

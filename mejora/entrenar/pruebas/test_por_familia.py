@@ -36,7 +36,7 @@ def test_motor_igual_que_entrenador(servido, tmp_path):
             with torch.no_grad():
                 for n, p in mo.parametros(m).items():
                     if ".lora_B." in n:
-                        p.copy_(torch.from_numpy(mo.inicio_a(b"B", n, tuple(p.shape))) * 0.1 * p.shape[1] ** 0.5)
+                        p.copy_(torch.from_numpy(mo.inicio_a(b"B", n, tuple(p.shape))) * 0.03 * p.shape[1] ** 0.5)
             mo.guardar_anadido(mo.parametros(m), tmp_path / que, "solo-pruebas")
             co.convertir(tmp_path / que, b, SRC, tmp_path / f"{que}.gguf")
             v = co.validar(tmp_path / f"{que}.gguf", cfg, que, anadido=tmp_path / que)

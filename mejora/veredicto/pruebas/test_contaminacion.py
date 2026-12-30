@@ -1,3 +1,5 @@
+import hashlib
+
 import pytest
 
 from comun.ficheros import guardar_json, guardar_jsonl, leer_json, sha256_fichero, sha256_texto
@@ -57,6 +59,23 @@ def test_informe_y_vetados(tmp_path, monkeypatch):
         assert C.main([str(e), "--entreno", str(f)]) == 1 and not (e / "vetados.json").exists()
         guardar_jsonl(e / "entreno.jsonl", [mala])
         assert "no se podían usar" in C.repetir(e, c)[0]
+
+
+def test_varios_ficheros_de_entreno(tmp_path, monkeypatch):
+    """El banco y las preguntas de recuerdo se congelan juntos: olvidarse de uno, o cambiar el orden, se nota."""
+    monkeypatch.setattr(C, "publicas", lambda *a: E)
+    a, b, e = tmp_path / "a.jsonl", tmp_path / "b.jsonl", tmp_path / "e"
+    guardar_jsonl(a, [{"id": "1", "familia": "p1", "enunciado": "uno", "parametros": {}}])
+    b.write_text('{"id": "2", "familia": "recuerdo.general", "enunciado": "nu el y tu", "corrector": "recuerdo", "parametros": {}}', encoding="utf-8")  # sin salto final
+    assert C.juntar([a]) == a.read_bytes()
+    c = {"entreno_sha256": hashlib.sha256(C.juntar([a, b])).hexdigest(), "banco": {"examen": {}}}
+    guardar_json(e / "congelacion.json", c)
+    for mal in ([a], [b], [b, a]):
+        with pytest.raises(SystemExit):
+            C.main([str(e), "--entreno", *map(str, mal)])
+    assert C.main([str(e), "--entreno", str(a), str(b)]) == 0 and C.repetir(e, c) == []
+    v = leer_json(e / "vetados.json")
+    assert "a/2" in v["vetados"] and sha256_texto("nu el y tu") in v["vetados"] and sha256_texto("uno") in v["vetados"]
 
 
 @pytest.mark.skipif(not hay_datos, reason="las pruebas públicas no están descargadas")

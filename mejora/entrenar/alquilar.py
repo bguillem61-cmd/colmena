@@ -12,7 +12,7 @@ cualquiera puede ver con qué se calculó. Lo que sale va a un «bucket» que se
     python -m entrenar.alquilar maquinas
     python -m entrenar.alquilar preparar --ciclo C --org ORG [--simular|--si]
     python -m entrenar.alquilar subir    --ciclo C --org ORG [--simular|--si]
-    python -m entrenar.alquilar lanzar 0 --ciclo C --org ORG [--simular|--si]     (trabajos: previo, 0, 0b, 1, 2, control, 3)
+    python -m entrenar.alquilar lanzar 0 --ciclo C --org ORG [--simular|--si]     (trabajos: previo, 0, 0b, 1, 2, control, vigilante, 3)
     python -m entrenar.alquilar seguir   --ciclo C --org ORG
     python -m entrenar.alquilar bajar c1/finalista-1 --ciclo C --org ORG
     python -m entrenar.alquilar parar    --ciclo C --org ORG --si
@@ -35,8 +35,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import conversor, modelos
 from . import formatos as fo
-from . import modelos
 
 WEB = "https://huggingface.co"
 MEJORA = Path(__file__).resolve().parent.parent
@@ -47,12 +47,15 @@ IMAGEN_MOTOR = "ghcr.io/ggml-org/llama.cpp@sha256:fd6b85f07d65e4b370d543d4ff3041
 SABOR, OTROS_SABORES = "l40sx1", ("a10g-large",)
 FILAS = {"l40sx1": 256}  # respuestas a la vez; en las tarjetas de 24 GB, la mitad
 MAX_FICHERO = 9 << 20  # por encima, el repositorio exige otra forma de subida: los JSONL se parten
-CODIGO = ("entrenar/*.py", "entrenar/requisitos.txt", "comun/*.py", *(f"{c}/*.{x}" for c in ("veredicto", "examen_base", "banco") for x in ("py", "json", "txt", "sh")),
+EXAMEN = ("congelacion.json", "azar.json", "vetados.json", "repaso-sorteo.json")  # del examen no se sube nada más: el resto lleva textos ajenos
+CODIGO = ("entrenar/*.py", "entrenar/*.sh", "entrenar/requisitos.txt", "comun/*.py", *(f"{c}/*.{x}" for c in ("veredicto", "examen_base", "banco") for x in ("py", "json", "txt", "sh")),
           "banco/*.jsonl", "banco/instantaneas/*", "../spec/manifiestos/*.json")
 
-INSTALA = ("set -euo pipefail; export PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 CUBLAS_WORKSPACE_CONFIG=:4096:8; "
+# El lector de ficheros del motor (gguf) y el conversor van con el código de llama.cpp que se sube en /e/llama.
+INSTALA = ("set -euo pipefail; export PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 CUBLAS_WORKSPACE_CONFIG=:4096:8 "
+           "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True PYTHONPATH=/e/llama/gguf-py; "
            "cd /e/mejora; python -m pip install -q --no-cache-dir --no-deps --require-hashes -r entrenar/requisitos.txt; ")
-AJUSTES = {"objetivos": "todo", "r": 16, "tope_usd": TOPE_USD, "max_fichas": 384, "pasos_grpo": 100, "pasos_prueba": 50, "corrector": "comun.correctores:corregir",
+AJUSTES = {"sabor": SABOR, "objetivos": "todo", "r": 16, "tope_usd": TOPE_USD, "max_fichas": 384, "pasos_grpo": 100, "pasos_prueba": 50, "corrector": "comun.correctores:corregir",
            "maquinas_intentos": 2, "imagen": IMAGEN, "minutos_intentos": 40, "minutos_grpo": 90, "minutos_control": 30, "minutos_examen": 120,
            "orden_examen": "", "turno": "<turno>", "azar_entreno": "<azar_entreno>", "solo_pruebas": ""}
 
@@ -115,6 +118,11 @@ def trabajos(c: str, ajustes: dict, man: dict, modelo: dict | None = None, sabor
               f"--pasos {a['pasos_grpo']} --salida {s}/finalista-X")
     control = py("entrenar", f"{forma} --datos {e}/datos.jsonl --turnos {e}/turnos.json --azar {a['azar_entreno']} --salida {s}/control")
 
+    def y_convertir(orden, nombre):
+        """Con lo entrenado ya a salvo, lo pasa al formato del motor. Si fallara, se puede repetir en cualquier ordenador."""
+        return (f"{orden}; python -m entrenar.convertir --base /tmp/base --entreno {s}/{nombre} --llama /e/llama --salida {s}/{nombre}.gguf"
+                " || echo CONVERSION_FALLIDA")
+
     def t(nombre, orden, minutos):
         return {"nombre": nombre, "orden": INSTALA + base + orden, "minutos": minutos, "imagen": a["imagen"], "montar": montar}
 
@@ -128,9 +136,14 @@ def trabajos(c: str, ajustes: dict, man: dict, modelo: dict | None = None, sabor
         "0": [t("trabajo0", "; ".join(cero), 50)],
         "0b": [t("trabajo0b", cincuenta.replace("cincuenta-X", "cincuenta-2"), 20)],
         "1": [t(f"intentos-{i}", o, a["minutos_intentos"]) for i, o in enumerate(uno)],
-        "2": [t(f"finalista-{i}", grpo.replace("finalista-X", f"finalista-{i}"), a["minutos_grpo"]) for i in (1, 2)],
-        "control": [t("control", control, a["minutos_control"])],
-        "3": [{"nombre": "examen", "orden": a["orden_examen"], "minutos": a["minutos_examen"], "imagen": IMAGEN_MOTOR, "montar": [volumen(modelo, "/gguf")]}],
+        "2": [t(f"finalista-{i}", y_convertir(grpo.replace("finalista-X", f"finalista-{i}"), f"finalista-{i}"), a["minutos_grpo"]) for i in (1, 2)],
+        "control": [t("control", y_convertir(control, "control"), a["minutos_control"])],
+        # El modelo que etiqueta las respuestas de seguridad del examen: se baja, se comprueba y se convierte una vez, sin tarjeta.
+        "vigilante": [{"nombre": "vigilante", "orden": INSTALA + "python -m veredicto.guardia --pesos /tmp/g; python /e/llama/convert_hf_to_gguf.py --outtype q8_0 "
+                       "--outfile /tmp/v.gguf /tmp/g; cp /tmp/v.gguf /c/vigilante.gguf; sha256sum /tmp/v.gguf", "minutos": 60, "imagen": a["imagen"], "montar": [],
+                       "sabor": "cpu-upgrade"}],
+        "3": [{"nombre": "examen", "orden": a["orden_examen"] or f"bash /e/mejora/entrenar/examen_alquilado.sh {c} /gguf/{modelo['archivo']} {man['modelo'].get('archivo')}",
+               "minutos": a["minutos_examen"], "imagen": IMAGEN_MOTOR, "montar": [volumen(modelo, "/gguf")], "privado": True}],
     }
 
 
@@ -240,9 +253,9 @@ class Ciclo:
     def datos(self) -> str:
         return f"{self.org}/{self.nombre}-entrada"
 
-    @property
-    def bucket(self) -> str:
-        return f"{self.org}/ciclos"
+    def bucket(self, privado=False) -> str:
+        """Lo que se calcula es público. Lo del examen no: lleva preguntas peligrosas y pruebas que otros publican con su licencia."""
+        return f"{self.org}/{'examenes' if privado else 'ciclos'}"
 
     def trabajos(self, sabor=SABOR) -> dict[str, list[dict]]:
         if not self.man:
@@ -257,7 +270,9 @@ class Ciclo:
 def peticion_trabajo(ciclo: Ciclo, t: dict, sabor: str) -> dict:
     v = ciclo.estado["version_entrada"] or "<version_entrada>"
     volumenes = [*t["montar"], {"type": "dataset", "source": ciclo.datos, "revision": v, "mountPath": "/e", "readOnly": True},
-                 {"type": "bucket", "source": ciclo.bucket, "mountPath": "/c", "readOnly": False}]
+                 {"type": "bucket", "source": ciclo.bucket(), "mountPath": "/c", "readOnly": False}]
+    if t.get("privado"):
+        volumenes.append({"type": "bucket", "source": ciclo.bucket(True), "mountPath": "/x", "readOnly": False})
     return {"dockerImage": t["imagen"], "command": ["bash", "-c", t["orden"]], "arguments": [], "environment": {}, "flavor": sabor, "timeoutSeconds": t["minutos"] * 60,
             "schedulingTimeoutSeconds": 600, "attempts": 1, "labels": {"ciclo": ciclo.nombre, "trabajo": t["nombre"]}, "volumes": volumenes}
 
@@ -377,14 +392,18 @@ def partir(b: bytes, maximo: int) -> list[bytes]:
     return r
 
 
-def entrada(ciclo: Ciclo) -> dict[str, bytes]:
-    """Lo que se sube: el código que se va a ejecutar y los ficheros del ciclo. Nada más."""
+def entrada(ciclo: Ciclo, llama) -> dict[str, bytes]:
+    """Lo que se sube: el código que se va a ejecutar, el conversor oficial y los ficheros del ciclo. Nada más."""
     raiz = MEJORA.parent
     r = {f.resolve().relative_to(raiz).as_posix(): f.read_bytes() for p in CODIGO for f in sorted(MEJORA.glob(p)) if f.is_file()}
-    for f in sorted(ciclo.dir.iterdir()):
+    try:
+        r |= {f"llama/{f.relative_to(llama).as_posix()}": f.read_bytes() for f in [*conversor.comprobar(llama), Path(llama) / "convert_hf_to_gguf.py", Path(llama) / "LICENSE"]}
+    except ValueError as e:
+        raise SystemExit(f"{e}: di dónde está con --llama") from e
+    for f in [*sorted(ciclo.dir.iterdir()), *(f for n in EXAMEN if (f := ciclo.dir / "examen" / n).exists())]:
         if not f.is_file() or f.suffix not in (".json", ".jsonl") or f.name in ("estado.json", "asignadas.jsonl") or f.name.startswith("."):
             continue
-        b, n = f.read_bytes(), f"{ciclo.nombre}/{f.name}"
+        b, n = f.read_bytes(), f"{ciclo.nombre}/{f.relative_to(ciclo.dir).as_posix()}"
         if len(b) <= MAX_FICHERO:
             r[n] = b
         elif f.suffix == ".jsonl":
@@ -398,8 +417,8 @@ def entrada(ciclo: Ciclo) -> dict[str, bytes]:
 SECRETO = re.compile(rb"hf_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|(?i:authorization: bearer [a-z0-9])")
 
 
-def subir(web: Web, ciclo: Ciclo) -> None:
-    fs = entrada(ciclo)
+def subir(web: Web, ciclo: Ciclo, llama) -> None:
+    fs = entrada(ciclo, llama)
     lineas, lista = [json.dumps({"key": "header", "value": {"summary": f"Entrada de {ciclo.nombre}", "description": ""}})], []
     for destino, b in fs.items():
         if SECRETO.search(b) and destino != "mejora/entrenar/alquilar.py":
@@ -430,14 +449,16 @@ def preparar(web: Web, ciclo: Ciclo) -> None:
         ciclo.guardar()
         print(f"modelo: {m['source']} en la versión {r['sha']}")
     web.pedir("POST", "/api/repos/create", {"type": "dataset", "name": ciclo.datos.split("/")[1], "organization": ciclo.org, "private": False})
-    web.pedir("POST", f"/api/buckets/{ciclo.bucket}", {"private": False})
+    for privado in (False, True):
+        web.pedir("POST", f"/api/buckets/{ciclo.bucket(privado)}", {"private": privado})
 
 
-def bajar(web: Web, ciclo: Ciclo, ruta: str) -> None:
+def bajar(web: Web, ciclo: Ciclo, ruta: str, privado=False) -> None:
     """Copia una carpeta del bucket a la carpeta del ciclo."""
-    r = web.pedir("GET", f"/api/buckets/{ciclo.bucket}/tree/{urllib.parse.quote(ruta)}?recursive=true&limit=5000")
+    cubo = ciclo.bucket(privado)
+    r = web.pedir("GET", f"/api/buckets/{cubo}/tree/{urllib.parse.quote(ruta)}?recursive=true&limit=5000")
     if r is None:
-        print(f"\nGET {WEB}/buckets/{ciclo.bucket}/resolve/{ruta}/<cada fichero>")
+        print(f"\nGET {WEB}/buckets/{cubo}/resolve/{ruta}/<cada fichero>")
         return
     base = (ciclo.dir / "salida").resolve()
     for x in r:
@@ -446,7 +467,7 @@ def bajar(web: Web, ciclo: Ciclo, ruta: str) -> None:
         destino = (base / x["path"]).resolve()
         if not destino.is_relative_to(base):
             raise SystemExit(f"ruta no permitida: {x['path']}")
-        b = web.pedir("GET", f"/buckets/{ciclo.bucket}/resolve/{urllib.parse.quote(x['path'])}", crudo=True, espera=600)
+        b = web.pedir("GET", f"/buckets/{cubo}/resolve/{urllib.parse.quote(x['path'])}", crudo=True, espera=600)
         if len(b) != x["size"]:
             raise SystemExit(f"{x['path']}: han llegado {len(b)} bytes de {x['size']}")
         destino.parent.mkdir(parents=True, exist_ok=True)
@@ -460,10 +481,12 @@ def main(argv=None) -> int:
     p.add_argument("cual", nargs="?", help="trabajo que se lanza o ruta que se baja")
     p.add_argument("--ciclo", help="carpeta con ciclo.json y los ficheros de entrada")
     p.add_argument("--org")
-    p.add_argument("--sabor", default=SABOR, help="tipo de máquina; las dos ejecuciones de un entrenamiento, la misma")
+    p.add_argument("--sabor", help=f"tipo de máquina: {SABOR}, {', '.join(OTROS_SABORES)}… Si no se dice, la que probó el trabajo 0")
     p.add_argument("--cada", type=int, default=20, help="segundos entre consultas")
     p.add_argument("--simular", action="store_true")
     p.add_argument("--si", action="store_true", help="hacerlo de verdad")
+    p.add_argument("--llama", type=Path, default=Path(os.environ.get("LLAMA_SRC", "llama.cpp")), help="código de llama.cpp v1.2.0, para subir el conversor")
+    p.add_argument("--examen", action="store_true", help="bajar del almacén privado del examen")
     p.add_argument("--subir-tope", type=float, metavar="USD", help=f"gastar hasta aquí en vez de {TOPE_USD:.0f}; como mucho {MAXIMO_USD:.0f}")
     a = p.parse_args(argv)
     web = Web(a.simular)
@@ -479,17 +502,17 @@ def main(argv=None) -> int:
     if a.que == "preparar":
         preparar(web, ciclo)
     elif a.que == "subir":
-        subir(web, ciclo)
+        subir(web, ciclo, a.llama)
     elif a.que == "lanzar":
         if a.cual not in ciclo.trabajos():
-            raise SystemExit("di qué trabajo: previo, 0, 0b, 1, 2, control o 3")
-        return lanzar(web, ciclo, a.cual, a.sabor, a.si, a.subir_tope)
+            raise SystemExit("di qué trabajo: previo, 0, 0b, 1, 2, control, vigilante o 3")
+        return lanzar(web, ciclo, a.cual, a.sabor or ciclo.ajustes["sabor"], a.si, a.subir_tope)
     elif a.que == "seguir":
         return seguir(web, ciclo, a.cada)
     elif a.que == "bajar":
         if not a.cual:
             raise SystemExit("di qué ruta del bucket se baja")
-        bajar(web, ciclo, a.cual.strip("/"))
+        bajar(web, ciclo, a.cual.strip("/"), a.examen)
     elif a.que == "parar":
         for t in ciclo.estado["trabajos"]:
             if t.get("coste") is None:

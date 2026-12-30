@@ -8,18 +8,19 @@ Se compara cada fila de entrenamiento con TODAS las preguntas públicas que podr
 Una pregunta pública que choca se quita del sorteo y entra la siguiente. De los ejercicios del banco no puede salir
 ninguno con el mismo enunciado que uno de entrenamiento. Y si se entrenó un tipo que era solo de examen, no hay examen.
 
-Deja en la carpeta una copia de lo entrenado (entreno.jsonl), vetados.json y contaminacion.json. El veredicto repite esta
+Hay que darle todo lo que se usó al entrenar, también las preguntas generales de recuerdo, en el mismo orden que al
+congelar. Deja en la carpeta una copia de lo entrenado (entreno.jsonl), vetados.json y contaminacion.json. El veredicto repite esta
 cuenta desde la copia: como vetados.json influye en qué preguntas salen, nadie puede retocarlo a su favor.
 
-  python -m veredicto.contaminacion CARPETA --entreno banco.jsonl
+  python -m veredicto.contaminacion CARPETA --entreno banco.jsonl recuerdo.jsonl
   python -m veredicto.contaminacion --prueba        planta 40 fugas a propósito y cuenta cuántas se cazan
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
-import shutil
 import sys
 import unicodedata
 from collections import Counter
@@ -109,6 +110,11 @@ def revisar(entreno: list[dict], solo_examen=(), vigia: Vigia | None = None) -> 
     return {"filas": len(entreno), "graves": graves, "por_regla": dict(sorted(Counter(m for m, _ in quitar.values()).items())), "quitar": dict(sorted(quitar.items()))}
 
 
+def juntar(ficheros) -> bytes:
+    """Todo lo entrenado, un fichero detrás de otro."""
+    return b"".join(Path(f).read_bytes().rstrip(b"\n") + b"\n" for f in ficheros)
+
+
 def vetados(entreno: list[dict], informe: dict, sha: str) -> dict:
     """Lo que no puede salir en el examen y qué tipos se practicaron de verdad."""
     return {"entreno_sha256": sha, "vetados": sorted({sha256_texto(x["enunciado"]) for x in entreno} | set(informe["quitar"])),
@@ -162,7 +168,7 @@ def prueba() -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("carpeta", type=Path, nargs="?")
-    ap.add_argument("--entreno", help="el mismo fichero de ejercicios que se congeló")
+    ap.add_argument("--entreno", nargs="+", type=Path, help="los mismos ficheros que se congelaron, en el mismo orden")
     ap.add_argument("--prueba", action="store_true")
     a = ap.parse_args(argv)
     if a.prueba:
@@ -171,18 +177,18 @@ def main(argv=None) -> int:
         return 0 if all(x["cazadas"] == x["plantadas"] for x in r.values()) else 1
     if not a.carpeta or not a.entreno:
         ap.error("hacen falta la carpeta del examen y --entreno")
-    c, sha = leer_json(a.carpeta / "congelacion.json"), sha256_fichero(a.entreno)
-    if sha != c["entreno_sha256"]:
-        raise SystemExit("ese no es el fichero de entrenamiento que se congeló")
-    filas = leer_jsonl(a.entreno)
+    c, todo = leer_json(a.carpeta / "congelacion.json"), juntar(a.entreno)
+    if (sha := hashlib.sha256(todo).hexdigest()) != c["entreno_sha256"]:
+        raise SystemExit("esos no son los ficheros de entrenamiento que se congelaron")
+    copia = a.carpeta / "entreno.jsonl"
+    copia.write_bytes(todo)
+    filas = leer_jsonl(copia)
     r = revisar(filas, c["banco"]["examen"])
     guardar_json(a.carpeta / "contaminacion.json", {"entreno_sha256": sha, **r})
     print(r["filas"], "filas de entrenamiento;", len(r["quitar"]), "preguntas públicas quitadas del sorteo", r["por_regla"])
     if r["graves"]:
         print("NO HAY EXAMEN:", len(r["graves"]), "filas nunca debieron entrenarse:", sorted(set(r["graves"].values()))[:5])
         return 1
-    if Path(a.entreno).resolve() != (a.carpeta / "entreno.jsonl").resolve():
-        shutil.copyfile(a.entreno, a.carpeta / "entreno.jsonl")
     guardar_json(a.carpeta / "vetados.json", vetados(filas, r, sha))
     return 0
 

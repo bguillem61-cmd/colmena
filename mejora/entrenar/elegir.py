@@ -16,7 +16,7 @@ También escribe el placebo: los mismos ejercicios con intentos sacados a sorteo
 En todas las filas el objetivo es `v`, la ficha que eligió el propio modelo al repasar.
 
     python -m entrenar.elegir --base /base --manifiesto man.json --banco banco.jsonl --asignadas tareas.jsonl \\
-        --intentos ... --azar-sorteo <64 hex> --salida datos/            -> por_repasar.jsonl, aprendibles.jsonl
+        --intentos ... --azar-sorteo C/ciclo.json --salida datos/        -> por_repasar.jsonl, aprendibles.jsonl
     (y otra vez con --revisiones ... cuando estén repasados)               -> datos.jsonl, placebo.jsonl
 """
 
@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -200,11 +201,13 @@ def main() -> int:
         p.add_argument(x, required=True)
     for x in ("--banco", "--intentos", "--asignadas"):
         p.add_argument(x, required=True, nargs="+")
-    p.add_argument("--azar-sorteo", required=True, help="azar de una ronda de drand posterior a todas las tareas")
+    p.add_argument("--azar-sorteo", required=True, help="azar de una ronda de drand posterior a todas las tareas: 64 cifras, o el ciclo.json que lo lleva")
     p.add_argument("--corrector", default=CORRECTOR)
     p.add_argument("--revisiones", nargs="+")
     a = p.parse_args()
     (man, sha), sal, fichero = leer_manifiesto(a.manifiesto), Path(a.salida), Fichero(a.base)
+    if a.azar_sorteo.endswith(".json"):
+        a.azar_sorteo = json.loads(Path(a.azar_sorteo).read_text())["azar_sorteo"]
     azar = bytes.fromhex(a.azar_sorteo)
     if len(azar) != 32:
         raise SystemExit("--azar-sorteo tiene que ser de 64 cifras hexadecimales")

@@ -35,7 +35,7 @@ def test_el_mismo_azar_da_el_mismo_examen():
     with pytest.raises(ValueError):
         ex.examen(AZAR, 0, TIPOS, cuantas=c)  # el hueco 0 es el de calibrar
     fs = ex.examen(AZAR, 3, TIPOS, cuantas=c)
-    assert [f["q"] for f in fs] == [f"3-{i:04d}" for i in range(1, 16)] and len({f["t"] for f in fs[:6]}) > 1  # mezcladas
+    assert [f["q"] for f in fs] == [f"3-{f['b']}-{i:04d}" for i, f in enumerate(fs, 1)] and len({f["t"] for f in fs[:6]}) > 1  # mezcladas
     assert all(f["max"] == 512 and "semilla" not in f["ej"] and f["s"] for f in fs)
 
 

@@ -64,6 +64,15 @@ contract AtaquesTest is Base {
         if (cobrar) caja.cobrar(c);
     }
 
+    /// Todas las semanas de un año a partes iguales: a las dos cuentas les cuentan lo mismo, y decide lo que cobren después.
+    function _unAnoIguales(address a, address b) private returns (uint32 e) {
+        for (; block.timestamp <= GENESIS + 365 * DIA; ++e) {
+            _madurar(e);
+            uint256 u = moneda.presupuesto(e) / 2 * 2;
+            _pagarEpoca(e, u, 0, _iguales(_dos(a, b), u));
+        }
+    }
+
     function _pagarHasta(uint256 t, address[] memory cuentas) private returns (uint32 e) {
         for (; block.timestamp <= t; ++e) {
             _pagarA(e, cuentas, true);
@@ -339,7 +348,7 @@ contract AtaquesTest is Base {
         for (uint32 k = 10; k < e; ++k) {
             caja.cobrar(c[k]); // lo puede hacer cualquiera por él
         }
-        assertGt(caja.merito(dueno), caja.merito(ladron));
+        assertGt(liq.meritoDe(dueno), liq.meritoDe(ladron));
         vm.prank(dueno);
         liq.presente();
         vm.warp(block.timestamp + DIA);
@@ -396,9 +405,8 @@ contract AtaquesTest is Base {
     /// Una candidatura que dejó de valer no vuelve meses después con su fecha vieja, sin aviso para nadie.
     function test_una_candidatura_dormida_no_revive_al_pedir_otra() public {
         address dueno = _titular(0);
-        _pagarHasta(GENESIS + 365 * DIA, _dos(dueno, ana));
+        uint32 e = _unAnoIguales(dueno, ana);
         // Ana cobra una semana más que el dueño, pide su silla, y él la vuelve a adelantar.
-        uint32 e = moneda.proximaEpoca();
         address[] memory solo = new address[](1);
         solo[0] = ana;
         _pagarA(e, solo, true);
@@ -412,10 +420,10 @@ contract AtaquesTest is Base {
         liq.aspirar(1); // pide otra: la primera se borra
         solo[0] = ana;
         _pagarA(e + 2, solo, true); // y aunque vuelva a tener más mérito que el dueño de la 0...
-        assertGt(caja.merito(ana), caja.merito(dueno));
+        assertGt(liq.meritoDe(ana), liq.meritoDe(dueno));
         (quien,) = liq.aspirante(0);
         assertEq(quien, address(0), "no revive");
-        vm.warp(block.timestamp + 8 * DIA);
+        vm.warp(block.timestamp + DIA);
         vm.expectRevert(Liquidador.SinAspirante.selector);
         liq.ocupar(0);
         liq.ocupar(1);
@@ -424,8 +432,7 @@ contract AtaquesTest is Base {
 
     function test_una_candidatura_dormida_no_revive_tras_un_nombramiento() public {
         address dueno = _titular(0);
-        _pagarHasta(GENESIS + 365 * DIA, _dos(dueno, ana));
-        uint32 e = moneda.proximaEpoca();
+        uint32 e = _unAnoIguales(dueno, ana);
         address[] memory solo = new address[](1);
         solo[0] = ana;
         _pagarA(e, solo, true);
@@ -440,7 +447,7 @@ contract AtaquesTest is Base {
         solo[0] = ana;
         _pagarA(e + 2, solo, true);
         _porElFondo(address(liq), abi.encodeCall(liq.nombrar, (8, ana, octava)), "levantar");
-        assertGt(caja.merito(ana), caja.merito(dueno));
+        assertGt(liq.meritoDe(ana), liq.meritoDe(dueno));
         (address quien,) = liq.aspirante(0);
         assertEq(quien, address(0), "no revive");
         vm.expectRevert(Liquidador.SinAspirante.selector);

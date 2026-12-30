@@ -340,7 +340,7 @@ def informe(x: dict) -> str:
         ls += ["## Votar sin entrenar", "", "El coste es lo que se escribe por pregunta, sumando todas las respuestas.", "",
                *tabla(["Rival", "Examen", "Votos", "Preguntas", "Nota votando", "Con una respuesta", "Fichas por pregunta"],
                       [[nombre(v), k, n, y["preguntas"], pts(y["nota"], False), pts(y["uno"], False), fijo(y["fichas"], 0, 1).split(".")[0]] for v, k, n, y in curva])]
-    if curva and (m := c["contra_base"].get("red4")):
+    if curva and (m := c["contra_base"].get("red4")) and m.media > 0:
         sube = lambda y: y["nota"] - y["uno"]
         n = min((n for v, _, n, y in curva if v == "base" and sube(y) >= m.media), default=None)
         ls += [f"La mejora de la red de 4 equivale a votar entre {n}." if n else f"Ninguno de estos votos llega a la mejora de la red de 4. El que más sube, {pts(max(sube(y) for v, _, _, y in curva if v == 'base'))} puntos.", ""]
