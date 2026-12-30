@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798672769,
-   "modo": "ya",
-   "orden": "export PIDE=98672768980; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr \"\\r\" \"\\n\" < /w/resultados/p1-a.txt | grep \"^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO\" | grep -v NumPy | tail -2 | cut -c1-1200; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; ls -la /w/resultados/pc/cruce; pgrep -af primera_pc | head -2 | cut -c1-80' 40; python3 -c 'print(\"hecho 98672768980\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "3886ce8401614a8b0dd0cb5836e14cf9ee1a683d455af62cfd7831a6b2e5f711"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798672812,
    "modo": "ya",
    "orden": "export PIDE=98672811516; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr \"\\r\" \"\\n\" < /w/resultados/p1-a.txt | grep \"^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO\" | grep -v NumPy | tail -2 | cut -c1-1200; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; ls -la /w/resultados/pc/cruce' 40; python3 -c 'print(\"hecho 98672811516\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "53a8397c0f65f09894e67c442f9d7713c23260a1ce990316fa2a3acb09aa7843"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798673001,
+   "modo": "ya",
+   "orden": "export PIDE=98672996069; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJvcmRlbiI6InQuZXNjLmZpamFzW1wiYmFja2VuZF9zYW1wbGluZ1wiXT1UcnVlXG5yPXt9XG5mb3IgbiBpbiAoMiw0LDgsMTYpOlxuICB0Ll9wcm9iYXIobik7IHo9dC5fcHJvYmFyKG4pOyByW24qNzAwXT1bcm91bmQoelsxXSksIHJvdW5kKCh6WzBdIG9yIDApLzFlOSwyKV1cbnQuYV9sYV92ZXo9bWF4KHIsa2V5PWxhbWJkYSBrOnJba11bMF0pIiwiYXBvcnRlcyI6Im4iLCJkZXNkZSI6MTEsImVqZXJjaWNpb3MiOjh9 | base64 -d > /w/pc/buzon/a1.tmp; mv /w/pc/buzon/a1.tmp /w/pc/buzon/a1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98672996069\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "3962bc1e5194777f0398404eb1c3bc5fe456728d1d2d6ede8113dd8d7a464f4d"
   }
  ]
 }
