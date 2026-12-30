@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798671320,
-   "modo": "ya",
-   "orden": "export PIDE=98671319602; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cut -c1-700 /w/r/verdad/ruido.log | tail -12' 20; python3 -c 'print(\"hecho 98671319602\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "55db8aa540b25fba517f7b023ce67f369380b67b4930b70a6922e0f5541e61a1"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798671374,
    "modo": "ya",
    "orden": "export PIDE=98671373986; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cut -c1-700 /w/r/verdad/ruido.log | tail -9' 20; python3 -c 'print(\"hecho 98671373986\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798671772.tgz",
    "sha": "0c37c69dbc36e8b7d209797da050e5a675a4f38206e46c0ea4a54b1f28bcaae8",
    "firma": "0a0600a58bf310032478584dc620fa27ab3be3d3b0af5077fad80a5e4e132c45"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798671831,
+   "modo": "ya",
+   "orden": "export PIDE=98671831113; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4 b=5,6,7,8; python3 -c 'print(\"hecho 98671831113\")'",
+   "paquete": "mandos/s1-1798671831.tgz",
+   "sha": "6ff58f5154476d45abe215d14e580cb6fb73474f891cd8897a305f67968cc20a",
+   "firma": "21834b72a0800545cee20b5bf0209e473f612feb5bc02fa2b3667f5d84088d3b"
   }
  ]
 }
