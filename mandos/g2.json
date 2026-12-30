@@ -26,6 +26,15 @@
    "paquete": "",
    "sha": "",
    "firma": "60d47f5d73d7953a011f18e8c9c7dbda44ed330efb00343f2f7a10684e04bcad"
+  },
+  {
+   "nombre": "g2",
+   "numero": 1798653991,
+   "modo": "ya",
+   "orden": "echo H4sICCZINWsCA2NvbnYucHkAlVdbb9s2FH7XrzhwX6hV0SQ7yzIFAdoVCzC024Ahb4Zh0BJtc5FEhZQc20X/+z5SF1/idl2A2BLP/Ts3WhaV0jWZnQmoloXAp9LpuvsKyzJcNmVaS1XynLihBw+sYcXrdShLI3TNosBKh1yvNtN45ntLrQoSZa1FyTXJVn8uS8FzL6N7GqVNxkd3nYGClw3P50aIjEW+92tAHwJ6DOgjOOObgG7jX8YB/RzByrW3jXDaymleZiX71fFCIhMbmYr7DE/1rhL3LdNimStexzf+Hb2cSULm40HMpx8onNxRlr020PrzHwa8TCypkJlgZUDLgDYiFeY+jvzEI/wtlaY5yZKgdSXYxE9Iw9KS+Y7cKrO4hGZXpmutSrkXDG7X1h+kJbQfHfeZMmfquxVWWpY1W47+/v3xj7/oc/kloc9xFEUAgB0ZoiuqffqxjSMJx8svVJgRQssbs75/1I2ALi3qRsMNF3yqSrbswrXva9a92L8tfNtGYZqrEspDLZ4bqYWZrzTP5tatnXN+G9aIyVTKCBYHNPYtJVzw9OmF64xl2cHoLsxEzVNYCWgbWj3OWEdde2nOjaEPqtywFgze1MqyhQ9dPXfuvTM1r2VaiHqtssF7YOxMpvUW+gN6OQoGdfMId19Cs+aVQM1bD9rnq3g2sNmQtoD1ZZrYcr6iODkQbQ6fDjl0ZORwNw3DsOPG/1MyC3mWpUWTz9m2pSWPIHykt2B4S0+w7fQ/JU/2aOYPFsxQyUauCiUztjsQEVZo+EbM4cd8wLcDqjXIMBB2cB9f1hXjh7VCglz1+xaQQdmQEefmKeM3IB7MOoyzI4CrwLVr72Q2r0VplDZ3l6DPLkAvwFNZN9qIXJNOxn7roCsiMIj/mRt9Ef9DfsSr3H01N33jWBezAdI/0Rwet4GjlXJeLDJO26QbnSEON/Ol5mgNW48te0AjI/Nm5Pve4pXgQ2hp7MGJxpntrnNEOg+tKnhbIRZZru5dCAGttGoqc//B7wOfnaTW99JXJm2/hbyq8p1z0m/nIjYIO+oh2xgPWCFf8YhNAop8/7idu0i67kiuJrM+d0k8A7YdIU6uxgMlTsZHpHGC+uhJ42RyRJokAwGP/sGlw3Cvo9MxfIewi2poMPsic8EQJ+pxV/JCpv2MFK8wstwdOnfkaZtwtzhGfK00x4zlw5hup/QIOxUlaReLrUrGRm1CCZsVSWowLiG1sNCNOGGhKmxkMKaqktySUkdqveSZNYHstbmo9e7Qd6/D1L1z1viZW0RQhPMRDguBOHaU8hyLn2sQUDtldr5RsMRj39YsNq1cSqEFOKcOZsaqtgYc53P/7Id8YbAxCr7Fi2tNTIdni8NeVkxzWPJng5JBxwWxtqNnJzvMhS62qahq+s19YTHYa84+OY314f2nT+/beLWoNNv702QSRWfa3lCpdMFzucfNBxtoIwxQqbRYNYDFDdRcYfjh05AwlUglmDEdTdJmSxOnyZgWsjZkGf/ByXMDfk5pY6G18mu+4mRUzr392W3l9pcbe1EaR9e333Elqk6ke+H4OyTliaSFyQrGYyvf6fGPLleeiSHQdkDSCe6FVoZ1MqcO+7hZZmI7xzSaW8UyoP3rQYGevTDi24Fjxrh80BtSOsMlNFOuU5YyXcO8StcKz7geHE6PZw3bhxspXtgVgLhtXfPPryVDpb6DD8fc8UDqhmY089rmNk1ha0IVivo+NzGgPKWWtCgKNC/tOOqjbqAbjdWHYWXGvqcG9HHnxl6sGRBCES1y0dVhq7QV022wkO0TsJ8q7KLVxRy6DI5/urGP4+su/NM6aMB7nK07tOOxqkroolUxsEyTm+vZ5R8GYgv+WhlPmPS0Hp0Ki+mxpi40vtBSEzioaiBuZ49pFtLNtj7MXnPomNmqTdRRudzOxXUxWZaID8b7XzxDmfe2QFMroenmGlacrm8YmT7P/sMOOC6Y+hcakIY2hw0AAA== | base64 -d | gunzip > /w/conv.py; python3 -W ignore /w/conv.py $PWD > /w/r/conv.txt 2>&1; grep -aE 'RITMO|Error|error' /w/r/conv.txt | cut -c1-300",
+   "paquete": "",
+   "sha": "",
+   "firma": "5d215ef04037b5e9fbb9cb258ceea171169cf8fc28da647650c43f3adf11cd7d"
   }
  ]
 }
