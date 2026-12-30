@@ -8,6 +8,15 @@
    "paquete": "mandos/p2-1798669764.tgz",
    "sha": "9b09ed3268a0c017c91d15eb974db73778130933def1e585675f7e808ab82cd7",
    "firma": "f854e8946924f0b4062a8016e4d344c3b1aec6bafb7b8ef64d268ce593d7f0d1"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798670551,
+   "modo": "ya",
+   "orden": "set -e; export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\nUV=$(ls /w/pc/uv/bin/uv 2>/dev/null || command -v uv); $UV pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\npython3 -m enjambre.recoger --mesa http://217.138.76.94:30856 --salida /w/pc/a1 --sin +cuatro/copias/paso-00029/anadido 2>&1 | tail -2; ls -la /w/pc/a1/cuatro/copias/paso-00029/anadido\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida $SALIDA --nombre p2 --anadido /w/pc/a1/cuatro/copias/paso-00029/anadido/adapter_model.safetensors --aportes n --ejercicios 3 --desde 90 2>&1 | tee $SALIDA/primera-p2-a.txt | grep -v \"it/s\"",
+   "paquete": "mandos/p2-1798670551.tgz",
+   "sha": "16e06b286fde46175ef23f5c395a47703f7040a4b6af18c9bf29e8722a716281",
+   "firma": "e5fefbfea56e766b3ee0bdd0b34bd598b827beb7d86011d4981b3e6409bae32b"
   }
  ]
 }
