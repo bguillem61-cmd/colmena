@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798672966,
-   "modo": "ya",
-   "orden": "export PIDE=98672966061; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -5 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98672966061\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "53a8397c0f65f09894e67c442f9d7713c23260a1ce990316fa2a3acb09aa7843"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798673001,
    "modo": "ya",
    "orden": "export PIDE=98672996069; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJvcmRlbiI6InQuZXNjLmZpamFzW1wiYmFja2VuZF9zYW1wbGluZ1wiXT1UcnVlXG5yPXt9XG5mb3IgbiBpbiAoMiw0LDgsMTYpOlxuICB0Ll9wcm9iYXIobik7IHo9dC5fcHJvYmFyKG4pOyByW24qNzAwXT1bcm91bmQoelsxXSksIHJvdW5kKCh6WzBdIG9yIDApLzFlOSwyKV1cbnQuYV9sYV92ZXo9bWF4KHIsa2V5PWxhbWJkYSBrOnJba11bMF0pIiwiYXBvcnRlcyI6Im4iLCJkZXNkZSI6MTEsImVqZXJjaWNpb3MiOjh9 | base64 -d > /w/pc/buzon/a1.tmp; mv /w/pc/buzon/a1.tmp /w/pc/buzon/a1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98672996069\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "828e5ae3931dd2064880cbde789c7a98e0274d8e5130b195dd60b8028d56b71a"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798673124,
+   "modo": "ya",
+   "orden": "export PIDE=98673119179; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673119179\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c298f9c12f32166325e5949db97f34bc5602e693002f5a59548e9f09a2c8894a"
   }
  ]
 }
