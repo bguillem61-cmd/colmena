@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798671374,
-   "modo": "ya",
-   "orden": "export PIDE=98671373986; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cut -c1-700 /w/r/verdad/ruido.log | tail -9' 20; python3 -c 'print(\"hecho 98671373986\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "3ea8acc7231c908eeb424cf6e51733db8c510e1d9430b5c4f4d574f5bc8f737a"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798671417,
    "modo": "ya",
    "orden": "export PIDE=98671416844; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cut -c1-500 /w/r/verdad/ruido.log | tail -9' 20; python3 -c 'print(\"hecho 98671416844\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798671831.tgz",
    "sha": "6ff58f5154476d45abe215d14e580cb6fb73474f891cd8897a305f67968cc20a",
    "firma": "21834b72a0800545cee20b5bf0209e473f612feb5bc02fa2b3667f5d84088d3b"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798671865,
+   "modo": "ya",
+   "orden": "export PIDE=98671864548; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'chmod 600 paga; python3 crear_red.py arbol --red red --rpc http://127.0.0.1:8103 --publico http://136.36.139.116:50536 --paga paga --altas altas.json --manifiesto ficheros/manifiesto.json --campana ficheros/campana.json --banco ficheros/banco.jsonl --dia 30 --salida /w/red --mesa http://136.36.139.116:50497 && cp -r ficheros /w/red/ && red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a 0x3560f7098fe83d627c3fb92c52cdcaf05c453acd,0x05c39b602f9055d1b6c5e0672fd9cb852a738698 --red /w/red/red.json --cuentas 20 --si' 200; python3 maquina.py lee /w/red/red.json; python3 -c 'print(\"hecho 98671864548\")'",
+   "paquete": "mandos/s1-1798671865.tgz",
+   "sha": "d3daa82498fda33f340bbb73ffe80fd9b64673d823c0a4b9792ad51c46e8603c",
+   "firma": "17e0390c408f606b5a4fe2c28520ca6c04c42e168c757cec22310b503d12829c"
   }
  ]
 }
