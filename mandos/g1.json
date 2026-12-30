@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798653862,
-   "modo": "ya",
-   "orden": "grep -aE \"no cabe|paso [0-9]+:.*escribir|GRANDE: se aprende|OOM|Traceback\" /w/r/registros/mando-1798652084.txt | tail -9 | cut -c1-300",
-   "paquete": "",
-   "sha": "",
-   "firma": "0feb15ec8b698f834e8fbc4f3de581c9a95e762a92677ac44c96fffae5029aec"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798654129,
    "modo": "ya",
    "orden": "python3 - <<'P'\nimport json,sys\nd=[json.loads(l) for l in open('/w/r/dos/e/diario.jsonl')]\nfor x in d[-12:]:\n    print('PASO',x['paso'],'ej',x['ejercicios'],'util',x.get('grupos'),'bien',round(100*x['aciertos'],1),'cort',round(100*x['cortadas'],1),'norma',round(x['norma'],4),'k',x['k'],'lr',round(x['lr'],7),'seg',x.get('segundos'),{n:(e.get('ejercicios'),e.get('atraso')) for n,e in x['equipos'].items()},'fuera',x.get('recortados'),x.get('apartados'))\nprint('TOTAL',len(d),'pasos',sum(x['ejercicios'] for x in d),'ejercicios; media bien primeros 4',round(100*sum(x['aciertos'] for x in d[:4])/max(1,len(d[:4])),1),'ultimos 4',round(100*sum(x['aciertos'] for x in d[-4:])/max(1,len(d[-4:])),1))\nP\nls /w/r/dos/e; ls /w/r/dos/e/aportes | wc -l",
@@ -44,6 +35,15 @@
    "paquete": "mandos/g1-1798654593.tgz",
    "sha": "02ba1641f36fcc11259e55ac336972a7d3b7b97276ce47f6ad4f59db585580c4",
    "firma": "335d11daf63888738d3f4195a632201039986cd365a27afd3ccdb533fbd2115c"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798654855,
+   "modo": "ya",
+   "orden": "tr -d \"\\n\" < /w/r/dos/puerta1.json | cut -c1-2500",
+   "paquete": "",
+   "sha": "",
+   "firma": "febc597a7e6b5449ff81f3813466f778eb58bc038b6533893e9762a532c27edd"
   }
  ]
 }
