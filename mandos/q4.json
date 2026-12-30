@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798662270,
-   "modo": "luego",
-   "orden": "true; export LLAMA_DIR=/app; python3 -m abierto.estudiar_qwen4 --cuaderno datos/grande/estudio/cuaderno.jsonl --preguntas datos/grande/estudio/preguntas.jsonl --salida $SALIDA/ensayo --trabajo /w/q4 --minutos 3",
-   "paquete": "mandos/q4-1798662270.tgz",
-   "sha": "c6a5860686e16af9efccf6728ed31e41ee2e38cb58ab1b90f6302411c8e402d2",
-   "firma": "a39c375f47250fea189deb69f1a37fc1bfd18cdb07a48cc1383af76fb466e7ef"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798662397,
    "modo": "ya",
    "orden": "true; nvidia-smi; ps aux --sort=-%cpu | head -8 | cut -c1-150",
@@ -44,6 +35,15 @@
    "paquete": "mandos/q4-1798666592.tgz",
    "sha": "6b0503d015f077bc756b6ee6b4a700147f975e05d4fe18800033c2099f2b7940",
    "firma": "bc05aa7fc693b41d4a0ec3f536e2cc75d4a312ed121966e54d88fd0f1c623b6b"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798667831,
+   "modo": "luego",
+   "orden": "true; export LLAMA_DIR=/app; mkdir -p $SALIDA/qwen4 && cp $SALIDA/estudia/anadido.gguf $SALIDA/estudia/estudio.json $SALIDA/qwen4/ && python3 -m abierto.estudiar_qwen4 --cuaderno datos/grande/estudio/cuaderno.jsonl --preguntas datos/grande/estudio/preguntas600.jsonl --salida $SALIDA/qwen4 --trabajo /w/q4 --minutos 20; python3 -m enjambre.al_registro q4fin $SALIDA qwen4/antes.jsonl qwen4/despues.jsonl qwen4/resumen.json qwen4/estudio.json estudia/resumen.json; PYTHONPATH=. python3 datos/grande/estudio/frase_q4.py; python3 -m enjambre.al_registro q4pas $SALIDA qwen4-pasos/antes.jsonl qwen4-pasos/antes.json",
+   "paquete": "mandos/q4-1798667831.tgz",
+   "sha": "fa7d113044971612214a5ac318116795397b9a7e81d7fac28a8cba26bab9863b",
+   "firma": "b1ac6b5c60a53b0f81034a49910378339c8361356a82d64c0338c16bb817c7e8"
   }
  ]
 }
