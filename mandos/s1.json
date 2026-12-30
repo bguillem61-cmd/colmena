@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674473,
-   "modo": "ya",
-   "orden": "export PIDE=98674473178; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira mesa --lineas 12; python3 -c 'print(\"hecho 98674473178\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e43edac14a67e5f4f9c671d93f12a86ac413e2a511e93bf589b89421cbdab197"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674546,
    "modo": "ya",
    "orden": "export PIDE=98674545920; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza mesa -- bash mesa.sh; python3 -c 'print(\"hecho 98674545920\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798674734.tgz",
    "sha": "aab1610d8984aa8dc8aee9fb32b03e09b190cadb2c9e083815206f0bf33422cc",
    "firma": "7983e21dcda821136dda16a6c1667d897f48f16c616703b6864aaa7ef7237249"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674760,
+   "modo": "ya",
+   "orden": "export PIDE=98674759576; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/serv/a /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/serv/*/modelos'; python3 -c 'print(\"hecho 98674759576\")'",
+   "paquete": "mandos/s1-1798674760.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "56bee9d5db9595d7b04e9c01a30a5b6bbe060f9220f87751c14439ed897e95a0"
   }
  ]
 }
