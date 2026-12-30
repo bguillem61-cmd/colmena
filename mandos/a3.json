@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "a3",
+   "numero": 1798663774,
+   "modo": "ya",
+   "orden": "true; tail -5 /w/r/registros/02-cuatro.txt | cut -c1-300; ps aux --sort=-%cpu | head -5 | cut -c1-160",
+   "paquete": "",
+   "sha": "",
+   "firma": "312d3312f165ce5af2aacbf52150c2181699cfbe3047d3cac395cbafe3335d74"
+  }
+ ]
+}
