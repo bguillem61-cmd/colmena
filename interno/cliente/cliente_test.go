@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"colmena/interno/azar"
 	"colmena/interno/cifrado"
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
@@ -29,6 +30,7 @@ import (
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/puerta/falsos"
 	"colmena/interno/sobre"
+	"colmena/interno/sorteo"
 )
 
 // lento es el modelo de mentira a la velocidad de un ordenador normal.
@@ -562,6 +564,11 @@ func TestReinicioDelEquipo(t *testing.T) {
 	x.Tiempos.SinTrozo = 2 * time.Second
 	var b strings.Builder
 	var una sync.Once
+	// Al cambiar el turno cambia la semilla, y con ella la respuesta: aquí se prueba el reinicio dentro de un mismo turno.
+	t0 := sorteo.TurnoDe(azar.Ronda(time.Now().Unix()), c.red.Red.Perfil.RondasTurno)
+	if queda := time.Until(time.Unix(sorteo.InicioTurno(t0+1, c.red.Red.Perfil.RondasTurno), 0)); queda < 25*time.Second {
+		time.Sleep(queda + time.Second)
+	}
 	ini := time.Now()
 	r, err := x.Preguntar(context.Background(), hola, Opciones{MaxFichas: 120}, func(s string) {
 		b.WriteString(s)

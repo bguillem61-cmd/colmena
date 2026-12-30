@@ -310,7 +310,9 @@ func (g *recargas) enviar(ctx context.Context, e cartera.Envio) (r enlace.Respue
 	case errors.As(err, &sinETH), errors.Is(err, cadena.ErrComisionAlta):
 		return r, sinComision, true
 	case es && rechazo.Nombre == "AutorizacionFueraDeHora":
-		return r, caducada, false
+		// Arriba no había caducado: es que ese acceso a la cadena va por detrás y para él la firma no ha empezado. La misma sirve en un momento.
+		g.p.reg.Warn("una recarga firmada hace nada: el acceso a la cadena va por detrás", "ahora", ahora, "desde", e.Desde)
+		return r, errSinCadena, true
 	case es:
 		return r, malRecarga(http.StatusUnprocessableEntity, "rechazada", "La cadena no acepta esa recarga."), false
 	}

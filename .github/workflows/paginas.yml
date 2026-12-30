@@ -34,9 +34,19 @@ jobs:
           node-version: 22.x
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci && npm run publicar && node fijar-red.mjs ../cmd/red/red.json
+      - id: lista
         working-directory: web
+        run: |
+          npm ci
+          if npm run publicar && node fijar-red.mjs ../cmd/red/red.json; then
+            echo "si=1" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = branch ]; then
+            echo "::notice::La página no se publica todavía. Arriba dice qué le falta." # en main se trabaja antes de que esté todo; una versión sí se para
+          else
+            exit 1
+          fi
       - name: Descargas de la última versión
+        if: steps.lista.outputs.si
         run: |
           # Solo versiones terminadas: v1.2.3. Ni candidatas (v1.2.3-rc1) ni las copias del modelo (modelo-…).
           # Sin ninguna, la página dice «Todavía no publicado».
@@ -47,8 +57,11 @@ jobs:
             python3 -c 'import json; print(json.load(open("web/dist/descargas.json"))["version"])'
           fi
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        if: steps.lista.outputs.si
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.lista.outputs.si
         with:
           path: web/dist
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        if: steps.lista.outputs.si
         id: poner

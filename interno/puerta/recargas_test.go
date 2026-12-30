@@ -255,6 +255,43 @@ func TestRecargarPorUnaPuerta(t *testing.T) {
 	}
 }
 
+// Los accesos a la cadena no van a la vez: el de esta puerta puede ir unos segundos por detrás del que usó quien firma.
+func TestRecargaConLaCadenaPorDetras(t *testing.T) {
+	red := falsos.NuevaRed(1, 200, 2, 20)
+	k := falsos.Clave()
+	c := nuevaCaja(t, red, k)
+	x := montar(t, red, c.en)
+	ahora, _ := c.m.Ahora(context.Background())
+	firmar := func(adelanto int64) enlace.Recarga {
+		e, err := cartera.Autorizar(k, c.moneda, c.m.Direccion("Caja"), monedas(1), ahora+adelanto, cartera.MaxValidez)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(e)
+		var q enlace.Recarga
+		if err := json.Unmarshal(b, &q); err != nil {
+			t.Fatal(err)
+		}
+		return q
+	}
+	if _, mal := x.recargar(firmar(20)); mal != "" {
+		t.Fatal("con veinte segundos de retraso:", mal)
+	}
+	// Con mucho retraso no se puede, pero tampoco se dice que haya caducado, y no le gasta sus tres de la hora.
+	q := firmar(300)
+	for range 5 {
+		if _, mal := x.recargar(q); mal != "cadena" {
+			t.Fatal(mal)
+		}
+	}
+	if err := c.m.PonerHora(ahora + 301); err != nil {
+		t.Fatal(err)
+	}
+	if _, mal := x.recargar(q); mal != "" {
+		t.Fatal("la misma, un rato después:", mal)
+	}
+}
+
 // La cartera de servicio nunca baja de lo que se guarda para publicar las cuentas, y nadie puede vaciarla.
 func TestNadieVaciaLaCarteraDeServicio(t *testing.T) {
 	red := falsos.NuevaRed(1, 200, 2, 20)
@@ -265,7 +302,7 @@ func TestNadieVaciaLaCarteraDeServicio(t *testing.T) {
 		c.en(cf)
 		cf.Ahora = func() time.Time { return red.Reloj.Ahora().Add(time.Duration(adelanto.Load())) }
 	})
-	c.comision.Store(2e5 - 1) // un gwei menos de 0,0002 ETH
+	c.comision.Store(3e4 - 1) // un gwei menos de 0,00003 ETH
 	q := c.recarga(k, 1)
 	for range 5 { // no es culpa de quien recarga: no le gasta sus tres de la hora
 		if _, mal := x.recargar(q); mal != "sin_comision" {
@@ -275,7 +312,7 @@ func TestNadieVaciaLaCarteraDeServicio(t *testing.T) {
 	if c.entregas.Load() != 0 {
 		t.Fatal("ha gastado comisión estando bajo mínimos")
 	}
-	c.comision.Store(2e5)
+	c.comision.Store(3e4)
 	if _, mal := x.recargar(q); mal != "" {
 		t.Fatal("la misma, cuando ya se puede:", mal)
 	}

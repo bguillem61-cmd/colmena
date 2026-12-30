@@ -16,6 +16,7 @@ p.add_argument("--empresa", action="append", default=[], help="cuentas de la emp
 p.add_argument("--responsable", default="")
 p.add_argument("--contacto", default="")
 p.add_argument("--contestan", default="", help="servidores que contestan a personas, separados por comas")
+p.add_argument("--reserva-contestan", default="[]", help="otros ordenadores de la empresa que podrán contestar cuando se enciendan («red contesta --clave»): JSON con nodo, clave_x y pais")
 p.add_argument("--arbitros", default="", help="servidores con motor para repetir trabajos, o direcciones 0x… de otros árbitros («red arbitro»), separados por comas")
 p.add_argument("--admitidas", default="", help="prueba cerrada: únicas cuentas que pueden apuntar ordenadores, separadas por comas")
 p.add_argument("--dominio", default="", help="dominio propio: el servidor «a» pasa a llamarse a.<dominio>")
@@ -41,6 +42,12 @@ elif perfil == "ensayo-cerrado" and not lista(a.admitidas) and any(r.startswith(
 for x in lista(a.admitidas):
     if not re.fullmatch(r"0x[0-9a-fA-F]{40}", x):
         raise SystemExit(f"en la lista de cuentas admitidas hay algo que no es una cuenta: {x}")
+reserva = json.loads(a.reserva_contestan)
+for x in reserva:
+    if not re.fullmatch(r"0x[0-9a-fA-F]{40}", x.get("nodo", "")) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", x.get("clave_x", "")):
+        raise SystemExit(f"en «contestadores_de_reserva» hay algo que no es la parte pública de un ordenador: {x}")
+if len({x["nodo"].lower() for x in reserva}) != len(reserva):
+    raise SystemExit("hay un ordenador repetido en «contestadores_de_reserva»")
 if a.dominio:
     for i, s in serv.items():
         s["url"] = f"https://{i}.{a.dominio}"
@@ -70,10 +77,12 @@ red.update({
     # llega igual. Un puesto solo puede tener una dirección; a esos los programas llegan sin preguntar el nombre a nadie.
     "puertas": [s["url"].rstrip("/") for s in serv.values()] + [f"https://{s['ip']}" for s in serv.values() if s.get("ip")],
     "contestadores": [{"nodo": serv[i]["publicas"]["nodo"].lower(), "clave_x": serv[i]["publicas"]["clave_x"], "responsable": a.responsable,
-                       "contacto": a.contacto, "pais": serv[i].get("pais", "")} for i in lista(a.contestan)],
+                       "contacto": a.contacto, "pais": serv[i].get("pais", "")} for i in lista(a.contestan)]
+    # Los de reserva van en la lista desde el principio: así se añaden manos a la web sin publicar otra versión. Apagados, nadie les pregunta.
+    + [{"nodo": x["nodo"].lower(), "clave_x": x["clave_x"], "responsable": a.responsable, "contacto": a.contacto, "pais": x.get("pais", "")} for x in reserva],
     "arbitros": [(i if i.startswith("0x") else serv[i]["publicas"]["arbitro"]).lower() for i in lista(a.arbitros)],
     # Con las llaves nuevas de sus puestos: si faltaran, la página diría que los ocupa otra gente.
-    "cuentas_empresa": sorted({x.lower() for x in a.empresa} | {s["publicas"][k].lower() for s in serv.values() for k in ("servicio", "nodo", "puerta", "arbitro")} | {d for _, d in nuevas}),
+    "cuentas_empresa": sorted({x.lower() for x in a.empresa} | {s["publicas"][k].lower() for s in serv.values() for k in ("servicio", "nodo", "puerta", "arbitro")} | {d for _, d in nuevas} | {x["nodo"].lower() for x in reserva}),
     "manifiesto": sha(a.manifiesto),
     "campana": sha(a.campana),
     "azar": a.azar,

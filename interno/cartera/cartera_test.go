@@ -260,7 +260,7 @@ func TestEnvio(t *testing.T) {
 	e, err := Autorizar(k, m, common.Address{3}, big.NewInt(5), 1_900_000_000, MaxValidez)
 	debe(t, err)
 	debe(t, e.Revisar(m))
-	if e.Hasta-e.Desde != 900 || e.Desde >= 1_900_000_000 {
+	if e.Hasta-e.Desde != 900 || e.Desde > 1_900_000_000-30 { // vale también donde la cadena se ve con medio minuto de retraso
 		t.Fatalf("plazo %d-%d", e.Desde, e.Hasta)
 	}
 	b, err := json.Marshal(e)

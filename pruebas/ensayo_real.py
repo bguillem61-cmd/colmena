@@ -235,7 +235,7 @@ def en_este_ordenador(x, g, rpcs):
     if not l.hecho("cada servidor tiene para sus comisiones"):
         g.mira()
         que = ["repartir-comision", *[y for u in rpcs for y in ("--rpc", u)], "--clave-fichero", a.paga]
-        reparto = [*que, "--a", ",".join(x.dirs), "--red", x.fred, "--cuentas", str(VOLUNTARIOS)]
+        reparto = [*que, "--a", ",".join(x.dirs), "--red", x.fred, "--cuentas", str(2 * VOLUNTARIOS)]  # con lo justo, desde la segunda semana alguien se queda sin que se le entregue lo suyo
         print("  " + x.ordena(*reparto).stdout.strip().replace("\n", "\n  "), flush=True)
         x.ordena(*reparto, "--si")
         x.ordena(*que, "--a", x.empresa, "--hasta", "0,00003", "--si")

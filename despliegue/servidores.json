@@ -60,6 +60,7 @@
  "cuentas_admitidas": [],
  "dia_prueba_cerrada": 60,
  "arbitros_de_fuera": [],
+ "contestadores_de_reserva": [],
  "manifiesto": "spec/manifiestos/qwen3.5-4b.json",
  "campanas": {
   "ensayo-cerrado": "despliegue/campanas/ensayo-cerrado.json",

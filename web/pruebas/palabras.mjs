@@ -3,8 +3,8 @@
 
 // Únicas frases en las que se admite una palabra de la lista: dicen justo lo contrario.
 const permitidas = {
-  es: [/no se venden?\b/gi, /no se pueden enviar ni vender/gi],
-  en: [/(?:it is|they are) not sold\b/gi, /cannot be sent or sold/gi],
+  es: [/no se venden?\b/gi, /no se pueden enviar ni vender/gi, /alquilan los servidores: OVH [^.]*\./gi], // la ley pide decir quién recibe datos
+  en: [/(?:it is|they are) not sold\b/gi, /cannot be sent or sold/gi, /rent us the servers: OVH [^.]*\./gi],
 };
 
 const comunes = [

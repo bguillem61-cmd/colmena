@@ -683,7 +683,7 @@ export const es = {
 
   legal: {
     borrador: "Borrador, pendiente de abogado",
-    borradorNota: "Los datos entre corchetes faltan. Este texto lo escribió una IA y ningún abogado lo ha revisado.",
+    borradorNota: "Este texto lo escribió una IA y ningún abogado lo ha revisado. Si ves algo entre corchetes, falta por rellenar.",
     hoyResponde: "Quién contesta hoy a tus preguntas",
     responsable: "Responsable",
     contacto: "Contacto",

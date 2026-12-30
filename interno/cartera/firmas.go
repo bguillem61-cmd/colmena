@@ -25,6 +25,10 @@ import (
 // MaxValidez es lo que dura como mucho la firma de un envío. Si nadie la entrega, caduca sola.
 const MaxValidez = 15 * time.Minute
 
+// antes: segundos que se adelanta el principio de una firma. Quien la entrega puede estar leyendo la cadena en un sitio que va algo por
+// detrás, y para él una firma que empieza ahora «todavía no vale».
+const antes = 60
+
 // FirmarCuenta es la firma con la que una cuenta de cobro acepta a un nodo.
 func FirmarCuenta(cuenta *ecdsa.PrivateKey, nodo common.Address) (string, error) {
 	if cuenta == nil {
@@ -138,8 +142,8 @@ func Autorizar(cuenta *ecdsa.PrivateKey, m Moneda, a common.Address, v *big.Int,
 		return Envio{}, errors.New("falta saber de qué moneda es el envío")
 	}
 	// El contrato exige que la hora sea mayor que «desde» y menor que «hasta».
-	e := Envio{cadena.Autorizacion{De: crypto.PubkeyToAddress(cuenta.PublicKey), A: a, Valor: new(big.Int).Set(v), Desde: ahora - 1,
-		Hasta: ahora - 1 + int64(dura/time.Second)}, m.Liquidador, nil}
+	e := Envio{cadena.Autorizacion{De: crypto.PubkeyToAddress(cuenta.PublicKey), A: a, Valor: new(big.Int).Set(v), Desde: ahora - antes,
+		Hasta: ahora - antes + int64(dura/time.Second)}, m.Liquidador, nil}
 	if e.De == e.A {
 		return Envio{}, errors.New("el destino es la misma cuenta")
 	}

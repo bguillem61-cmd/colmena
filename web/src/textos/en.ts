@@ -660,7 +660,7 @@ export const en: Textos = {
 
   legal: {
     borrador: "Draft, waiting for a lawyer",
-    borradorNota: "The details in square brackets are missing. An AI wrote this text and no lawyer has reviewed it.",
+    borradorNota: "An AI wrote this text and no lawyer has reviewed it. Anything in square brackets is still missing.",
     hoyResponde: "Who answers your questions today",
     responsable: "Responsible",
     contacto: "Contact",

@@ -144,6 +144,19 @@ Un ordenador con tarjeta gráfica de alguien de confianza puede comprobar trabaj
 ejecuta `red arbitro`, que le enseña su dirección pública, y se pone en `arbitros_de_fuera` de `servidores.json` **antes** de crear la red. Va en `red.json`, y los
 nueve puestos tienen que llevar la misma lista: añadir a alguien más tarde pide cambiar de versión a los nueve a la vez.
 
+### Más ordenadores que contesten, para cuando haga falta
+
+La web contesta con el servidor que lleva la IA, a una persona cada vez. Para añadir manos después sin publicar otra versión, sus claves tienen que estar en la
+lista **antes** de crear la red. Por cada una:
+
+```bash
+red contesta --clave --datos "$RED_SECRETOS/reservas/contesta-1"      # escribe su parte pública
+```
+
+Se copia en `contestadores_de_reserva` de `servidores.json`, con `"pais": "EU"` si no se sabe dónde estará. El día que haga falta se lleva esa carpeta a un ordenador de la
+empresa, mejor con tarjeta gráfica, y se ejecuta `red contesta --datos CARPETA`. No hay que abrir puertos. Quien lleve ese ordenador podrá leer las preguntas: no
+se pone en máquinas de particulares.
+
 ## 6. Prueba cerrada, solo con nuestras carteras
 
 Primero, sin servidores: `pruebas/ensayo_real.py` hace todo el camino de la moneda en la cadena de verdad con procesos de un ordenador (PASOS, apartado 8).

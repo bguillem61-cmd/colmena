@@ -267,6 +267,20 @@ func TestComponerSeNiega(t *testing.T) {
 	if len(red.CuentasAdmitidas) != 1 || !red.Admite(strings.ToLower(cuenta)) || red.Admite("0x0000000000000000000000000000000000000009") {
 		t.Errorf("admitidas: %v", red.CuentasAdmitidas)
 	}
+	// Los que podrán contestar más adelante van ya en la lista, con quién responde de ellos, y son de la empresa.
+	reserva := `[{"nodo":"0x00000000000000000000000000000000000000AB","clave_x":"` + strings.Repeat("A", 43) + `","pais":"EU"}]`
+	if red, s, err = componer(t, "ensayo-publico", append([]string{"--reserva-contestan", reserva}, todo...)...); err != nil {
+		t.Fatal(s)
+	}
+	if u := red.Contestadores[len(red.Contestadores)-1]; len(red.Contestadores) != 2 || u.Nodo != "0x00000000000000000000000000000000000000ab" || u.Responsable != "Empresa de Prueba SL" || u.Pais != "EU" ||
+		!slices.Contains(red.CuentasEmpresa, u.Nodo) {
+		t.Errorf("de reserva: %+v %v", red.Contestadores, red.CuentasEmpresa)
+	}
+	for _, mala := range []string{`[{"nodo":"0x12","clave_x":"` + strings.Repeat("A", 43) + `"}]`, `[{"nodo":"` + cuenta + `","clave_x":"corta"}]`} {
+		if _, _, err = componer(t, "ensayo-publico", append([]string{"--reserva-contestan", mala}, todo...)...); err == nil {
+			t.Errorf("ha admitido %s", mala)
+		}
+	}
 	// Un dominio propio es un solo ajuste.
 	if red, s, err = componer(t, "ensayo-publico", append([]string{"--dominio", "ejemplo.org"}, todo...)...); err != nil {
 		t.Fatal(s)

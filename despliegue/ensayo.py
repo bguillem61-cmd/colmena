@@ -398,7 +398,7 @@ def contratos(perfil, si, suya="", frase=""):
     guardar("altas.json", hay)  # con los puestos que tendrá una máquina recuperada
     lista = lambda k: ",".join(i for i, s in c["servidores"].items() if s.get(k))
     corre(sys.executable, "-B", AQUI / "componer.py", "--contratos", f, "--servidores", D / "altas.json", "--manifiesto", man, "--campana", camp,
-          "--empresa", c["cuenta_empresa"], "--responsable", c["responsable"], "--contacto", c["contacto"], "--contestan", lista("contesta"), "--arbitros", ",".join(filter(None, [lista("arbitro"), *c.get("arbitros_de_fuera", [])])),
+          "--empresa", c["cuenta_empresa"], "--responsable", c["responsable"], "--contacto", c["contacto"], "--contestan", lista("contesta"), "--reserva-contestan", json.dumps(c.get("contestadores_de_reserva", [])), "--arbitros", ",".join(filter(None, [lista("arbitro"), *c.get("arbitros_de_fuera", [])])),
           "--dominio", c["dominio"], "--admitidas", ",".join(c["cuentas_admitidas"]) if perfil == "ensayo-cerrado" else "",
           *[x for r in RPC for x in ("--rpc", r)], "--salida", D / f"red-{perfil}.json")
     if not any(suyos(i, perfil) for i in hay):

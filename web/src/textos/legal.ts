@@ -36,7 +36,11 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
             "Si nos escribes: tu correo y lo que nos cuentes, para responderte.",
           ],
         ],
-        ["Por qué podemos hacerlo", ["Base jurídica de cada uso: [PENDIENTE DE ABOGADO]."]],
+        ["Por qué podemos hacerlo", [
+          "Contestarte, llevar tus cuentas y responder a tus correos: porque nos lo pides (artículo 6.1.b del Reglamento General de Protección de Datos).",
+          "Ver tu dirección de internet para frenar abusos y averías: por nuestro interés en que esto funcione y sea seguro (artículo 6.1.f). Puedes oponerte.",
+          "Guardar o entregar algo que mande una ley o un juez: porque estamos obligados (artículo 6.1.c).",
+        ]],
         [
           "Cuánto tiempo los guardamos",
           [
@@ -52,7 +56,7 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
         [
           "Quién más los recibe",
           [
-            "Las empresas que nos alquilan los servidores: [PROVEEDORES Y PAÍSES]. Trabajan para nosotros con un contrato de datos: [PENDIENTE].",
+            "Las empresas que nos alquilan los servidores: OVH (Francia), Akamai (Suecia) y DigitalOcean (Países Bajos). Trabajan para nosotros con el contrato de datos que traen sus condiciones.",
             "La página y el programa leen la moneda en la red pública Arbitrum One. El programa habla además con el sorteo público y con el sitio de donde baja la IA.",
             "El programa mira cada 6 horas si hay una versión nueva, en el sitio público donde se avisa de ellas.",
             "Esos servicios no son nuestros. Ven tu dirección de internet, nunca tus preguntas.",
@@ -101,7 +105,8 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
             "Puede que nunca valga nada. No prometemos cambiarla por dinero ni por otra cosa.",
             "Nadie de fuera ha revisado sus contratos. Si tienen un fallo, no se puede deshacer.",
             "Hoy la empresa controla los nueve puestos que aprueban los pagos. La página «Estado» dice qué más controla y cuándo dejará de hacerlo.",
-            "Cómo trata la ley esta moneda y dónde está su documento informativo: [PENDIENTE DE ABOGADO].",
+            "Solo se crea como pago automático por trabajo comprobado.",
+            "No tiene ningún documento informativo aprobado y ninguna autoridad la ha revisado. Un abogado todavía tiene que confirmar qué pide la ley europea para una moneda así (Reglamento 2023/1114).",
           ],
         ],
         [
@@ -147,17 +152,19 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
             "Dependen de 12 palabras que solo tienes tú. Si las pierdes, nadie puede devolverte las monedas.",
             "Gastarlas solo hace que tus preguntas pasen antes. Lo gastado no se devuelve.",
             "Un pago ya hecho no se puede deshacer, tampoco si hubo un error.",
-            "Si puedes echarte atrás y en qué plazo, y qué impuestos tocan: [PENDIENTE DE ABOGADO].",
+            "Ayudar no tiene contrato ni permanencia: puedes dejarlo cuando quieras, sin dar motivos y sin pagar nada.",
+            "Puede que tengas que declarar las monedas que ganes. Pregunta a quien te lleve los impuestos.",
           ],
         ],
         [
           "Lo que no prometemos",
           [
             "Es la primera versión y puede fallar, pararse o cambiar. Nadie de fuera ha revisado el programa.",
-            "Esto no quita los derechos que la ley te da como persona consumidora. Límites de responsabilidad: [PENDIENTE DE ABOGADO].",
+            "El programa se da tal cual, sin garantías, como dice su licencia. No respondemos de lo que pierdas por haber perdido tus 12 palabras.",
+            "Nada de esto quita los derechos que la ley te da como persona consumidora, ni nuestra responsabilidad cuando la ley no deja quitarla.",
           ],
         ],
-        ["Cambios y ley", ["Avisaremos aquí de los cambios. Ley y tribunales: [PENDIENTE DE ABOGADO]."]],
+        ["Cambios y ley", ["Avisaremos aquí de los cambios. Se aplica la ley española. Si eres una persona consumidora, puedes reclamar en los tribunales de donde vives."]],
       ],
     },
   },
@@ -185,7 +192,11 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
             "If you write to us: your e-mail and what you tell us, so we can reply.",
           ],
         ],
-        ["Why we may do it", ["Legal basis for each use: [WAITING FOR A LAWYER]."]],
+        ["Why we may do it", [
+          "Answering you, keeping your accounts and replying to your e-mails: because you ask us to (Article 6.1.b of the General Data Protection Regulation).",
+          "Seeing your internet address to stop abuse and faults: because of our interest in this working and being safe (Article 6.1.f). You can object.",
+          "Keeping or handing over something a law or a judge demands: because we have to (Article 6.1.c).",
+        ]],
         [
           "How long we keep it",
           [
@@ -201,7 +212,7 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
         [
           "Who else receives it",
           [
-            "The companies that rent us the servers: [PROVIDERS AND COUNTRIES]. They work for us under a data contract: [PENDING].",
+            "The companies that rent us the servers: OVH (France), Akamai (Sweden) and DigitalOcean (the Netherlands). They work for us under the data contract that comes with their terms.",
             "This page and the program read the coin from the public network Arbitrum One. The program also talks to the public draw and to the site it downloads the AI from.",
             "The program checks every 6 hours whether there is a new version, on the public site where they are announced.",
             "Those services are not ours. They see your internet address, never your questions.",
@@ -247,7 +258,8 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
             "It may never be worth anything. We do not promise to exchange it for anything, money included.",
             "Nobody from outside has reviewed its contracts. If they have a fault, it cannot be undone.",
             "Today the company controls the nine seats that approve the payments. The “Status” page says what else it controls and when it will stop.",
-            "How the law treats this coin and where its information document is: [WAITING FOR A LAWYER].",
+            "It is only created as automatic payment for checked work.",
+            "It has no approved information document and no authority has reviewed it. A lawyer still has to confirm what European law asks of a coin like this (Regulation 2023/1114).",
           ],
         ],
         [
@@ -290,17 +302,19 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
             "They depend on 12 words that only you have. If you lose them, nobody can give you the coins back.",
             "Spending them only makes your questions go first. What is spent is not given back.",
             "A payment that has been made cannot be undone, not even if there was a mistake.",
-            "Whether you can change your mind and for how long, and which taxes apply: [WAITING FOR A LAWYER].",
+            "Helping has no contract and no minimum time: you can stop whenever you want, without giving reasons and without paying anything.",
+            "You may have to declare the coins you receive. Ask whoever does your taxes.",
           ],
         ],
         [
           "What we do not promise",
           [
             "This is the first version. It can fail, stop or change. Nobody from outside has reviewed the program.",
-            "This does not remove the rights the law gives you as a consumer. Limits of liability: [WAITING FOR A LAWYER].",
+            "The program comes as it is, without guarantees, as its licence says. We are not liable for what you lose because you lost your 12 words.",
+            "None of this removes the rights the law gives you as a consumer, or our liability where the law does not allow removing it.",
           ],
         ],
-        ["Changes and law", ["We will announce changes here. Law and courts: [WAITING FOR A LAWYER]."]],
+        ["Changes and law", ["We will announce changes here. Spanish law applies. If you are a consumer, you can claim in the courts where you live."]],
       ],
     },
   },
