@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798673193,
-   "modo": "ya",
-   "orden": "export PIDE=98673193191; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/cruce3.log | cut -c1-200' 20; python3 -c 'print(\"hecho 98673193191\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "13e27f00064ac602db4c0c0938c7f9dc566f920475e0faf9d440bce5e27107a8"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798673232,
    "modo": "ya",
    "orden": "export PIDE=98673232324; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a CRUCE /w/r/verdad/cruce3.log | tail -18 | cut -c1-200' 20; python3 -c 'print(\"hecho 98673232324\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "0efec2a7a47ec4748cba19ce7998f40d21bf38adee041d042adb071d85c8ca52"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798673783,
+   "modo": "ya",
+   "orden": "export PIDE=98673783077; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para; python3 maquina.py sh 'mkdir -p /w/pesos; for f in $(find /w/datos /w/serv /w/ensena /w/pc -name '\"'\"'*.gguf'\"'\"' -size +30M 2>/dev/null); do n=$(basename $f | tr A-Z a-z); n=${n/qwen3.6-35b-a3b-ud-/qwen3.6-35b-a3b-}; [ -f /w/pesos/$n ] || ln $f /w/pesos/$n; done; rm -rf /w/serv /w/red /w/mesa /w/ensena /w/r/verdad/anvil.json /w/r/verdad/*.log /w/r/verdad/*.pid; ls -la /w/pesos'; python3 -c 'print(\"hecho 98673783077\")'",
+   "paquete": "mandos/s1-1798673783.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "37254e2f2dbc4e3b9df55f8fbd3dad6261d493857f93a47da1eb674f538b2384"
   }
  ]
 }
