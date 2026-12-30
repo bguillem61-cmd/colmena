@@ -25,7 +25,7 @@ cómo viajan las redes y las preguntas.
 - **La tasa** salió por la regla escrita (1e-4: 611 aciertos de 800; 5e-5: 596; 2e-5: 557), pero el error típico entre las dos primeras es una estimación: las respuestas una a una de la
   segunda se perdieron al borrar su máquina antes de tiempo.
 
-## Decidido a las 13:22, antes de ver ninguna nota
+## Decidido a las 13:20, antes de ver ninguna nota
 
 - **La versión que se ofrecerá para probar será `red4-1`**, la primera red de cuatro equipos, salga mejor o peor que las otras. Elegir la de más nota
   después de mirar el examen haría que pareciera mejor de lo que es.
