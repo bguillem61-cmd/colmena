@@ -35,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a15e3da1aee848b62deca09ea2b72840e5fef0dbd60507655be292576dbb26b1"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798651510,
+   "modo": "ya",
+   "orden": "grep -aE \"aprender|GRANDE|redondeo|pieza|velocidad\" /w/r/registros/*mando-1798650709* | grep -v contestar | tail -9 | cut -c1-430",
+   "paquete": "",
+   "sha": "",
+   "firma": "c89bd988f88b9d6b1fe68fa7ed6b339e40af61b4d9f62e524a2fb9b77e1057f8"
   }
  ]
 }
