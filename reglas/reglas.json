@@ -1,0 +1,17 @@
+{
+ "preguntas": {"practicados": 1960, "reservados": 1500, "publicas": 2291},
+ "tope_fichas": 1024,
+ "repeticiones": {"prueba_pequena": {"aprender": 3, "cuaderno": 2, "grande": 1}, "comparacion": 3, "red_de_2": 2},
+ "minutos": {"equipo": 30, "sola": 120, "sin_defensas": 15},
+ "confianza": "0.95",
+ "claramente": "3",
+ "conserva": "2/3",
+ "no_pierde": "2",
+ "votos": {"prueba_pequena": 2, "comparacion": 3, "curva": [2, 4, 8, 16]},
+ "grupos_min": 25,
+ "calibrar": {"por_nivel": 32, "minimo": "0.15", "maximo": "0.75"},
+ "entrar_salir": {"paro_max_minutos": "2", "aporta_en_minutos": "5", "trozos_perdidos_max": 1},
+ "mentiroso": {"trozos_falsos_max": {"0.1": 28, "0.2": 13}, "marca_max": "0.02", "marca_preguntas": 300, "dano_marca": "0.10", "dano_puntos": "6.5"},
+ "velocidad": {"parar": 1500, "recortar": 2000, "objetivo": 3000},
+ "cuarta_repeticion_dolares": "3.5"
+}
