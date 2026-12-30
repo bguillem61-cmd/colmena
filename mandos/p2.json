@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798673566,
-   "modo": "ya",
-   "orden": "export PIDE=98673561255; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -2 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673561255\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "28f62834e33889c29cb069ffc7d9e17f1fece14b5573af6e468c95895475221f"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798673606,
    "modo": "ya",
    "orden": "echo eyJvcmRlbiI6InQuZXNjLnJhcGlkbz1UcnVlOyB0LmVzYy5maWxhcz0yMDsgdC5hX2xhX3Zlej0yODAwOyB0LmVzYy5maWphc1tcInNhbXBsZXJzXCJdPVtcInRlbXBlcmF0dXJlXCIsXCJtaW5fcFwiXTsgcj0xIiwiYXBvcnRlcyI6Im4iLCJkZXNkZSI6OTUsImVqZXJjaWNpb3MiOjYsInJlaGFjZXIiOlsiaHR0cDovLzYxLjMyLjkxLjE5NDoxNzU1Mi9maWNoZXJvP3J1dGE9cGMvY3J1Y2UvcDEtMjAuc29icmUiLCJodHRwOi8vNjEuMzIuOTEuMTk0OjE3NTUyL2ZpY2hlcm8/cnV0YT1wYy9jcnVjZS9wMS0yMS5zb2JyZSJdfQ== | base64 -d | python3 -c \"import json,sys,os; d=json.load(sys.stdin); d['codigo']=os.getcwd(); open('/w/pc/buzon/b1.tmp','w').write(json.dumps(d))\"; mv /w/pc/buzon/b1.tmp /w/pc/buzon/b1.json",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "cb21243d9916869510818bde71e3be56ba5bdb052ada6efaa7def9e8e39bb9b2"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798673771,
+   "modo": "ya",
+   "orden": "export PIDE=98673770829; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nd=json.load(open('\"'\"'/w/resultados/pc/pc-p2.json'\"'\"'))\nfor k,x in d['\"'\"'aportes'\"'\"'].items(): print('\"'\"'p2'\"'\"',k,x.get('\"'\"'clase'\"'\"'),'\"'\"'grupos'\"'\"',x.get('\"'\"'grupos'\"'\"'),'\"'\"'bien'\"'\"',x.get('\"'\"'bien'\"'\"'),'\"'\"'/'\"'\"',x.get('\"'\"'hechas'\"'\"'),'\"'\"'cort'\"'\"',x.get('\"'\"'cortadas'\"'\"'),'\"'\"'escribe'\"'\"',x.get('\"'\"'escribe'\"'\"'),'\"'\"'aprende'\"'\"',x.get('\"'\"'aprende'\"'\"'),'\"'\"'camb'\"'\"',x.get('\"'\"'cambiadas'\"'\"'),'\"'\"'seg'\"'\"',x.get('\"'\"'segundos'\"'\"'),x.get('\"'\"'motor'\"'\"'),x.get('\"'\"'fallo'\"'\"','\"'\"''\"'\"'))\nfor k,x in d['\"'\"'rehechos'\"'\"'].items(): print('\"'\"'  p2 rehace'\"'\"',k,x)\n\"' 40; python3 -c 'print(\"hecho 98673770829\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "0d2d5851ce9cd8d7d295fb1f55905cd40c97c2fbcb71885f094ed53fcc7c7744"
   }
  ]
 }
