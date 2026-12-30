@@ -8,6 +8,15 @@
    "paquete": "mandos/s1-1798669834.tgz",
    "sha": "dab4706d913f493c5c803de5ac4a43b896217a72784ac5a43e867d5280b1df10",
    "firma": "68caeb179abceff624f3c9dad9a9726f5a87eb4e5e9f674015d1d70b9e699b99"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670100,
+   "modo": "ya",
+   "orden": "export PIDE=98670100371; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira; python3 -c 'print(\"hecho 98670100371\")'",
+   "paquete": "mandos/s1-1798670100.tgz",
+   "sha": "4b09f00bdfcba2ae75d096563a7b8cd50b64f6ae2f08de93bc45ec0aa3aab7c7",
+   "firma": "b1fa40aef8978ba5365e5845ff110e772b3da4aec63e7648a13cd816ee4c98ff"
   }
  ]
 }
