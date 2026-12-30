@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798669767,
-   "modo": "ya",
-   "orden": "mkdir -p /w/pc/registro-prep/registros; python3 -c \"\nfrom abierto import estudiar_qwen4 as eq\na=eq.argumentos().parse_args(['--salida','/w/pc/registro-prep','--trabajo','/w/pc'])\nprint('GRANDE: python en', eq.poner_programas(a), flush=True)\n\"; free -g | head -2; nproc; grep -m1 'model name' /proc/cpuinfo; nvidia-smi --query-gpu=name,driver_version,pcie.link.gen.max,pcie.link.width.current,memory.total --format=csv,noheader",
-   "paquete": "mandos/p1-1798669767.tgz",
-   "sha": "9b09ed3268a0c017c91d15eb974db73778130933def1e585675f7e808ab82cd7",
-   "firma": "9e2591d98784a62a6e1dcabce8f9e557a1ae2ea764b84bcfa52e122fcefec45c"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798669906,
    "modo": "luego",
    "orden": "true; export LLAMA_DIR=/app; mkdir -p $SALIDA/gente; for i in 1 2 3 4 5; do python3 -c \"import urllib.request as u; open(\\\"/w/red-grande-1.gguf\\\",\\\"wb\\\").write(u.urlopen(\\\"https://raw.githubusercontent.com/bguillem61-cmd/colmena/94c4b6735ebdbaebfedfa885705561860c33b81a/grande/red-grande-1.gguf\\\",timeout=120).read())\" && break; sleep 5; done; python3 -m abierto.examen_gente --preguntas datos/grande/gente/preguntas.jsonl --lora /w/red-grande-1.gguf --lora-sha 87144b68878c9d88f035ec5d46fef261ef4da6be4207dcedadac5bb68561c9ee --salida $SALIDA/gente --trabajo /w/pc; python3 -m enjambre.al_registro p1gente $SALIDA gente/base.jsonl gente/ensenado.jsonl gente/base.json gente/ensenado.json gente/resumen.json gente/servidor.json",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "f364df0d154991a135da80fc8a4f983ba576a14bb4017e1d12601cee16db4b61"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798672145,
+   "modo": "ya",
+   "orden": "export PIDE=98672144910; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p1-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672144910\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "653c14112892abdeb173d88bd0c29f76bf85fe26187d6f4c79718af2d3d93bff"
   }
  ]
 }
