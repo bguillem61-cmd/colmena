@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798673837,
-   "modo": "ya",
-   "orden": "export PIDE=98673837025; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJhcG9ydGVzIjogIm4iLCAiZGVzZGUiOiAxMywgImVqZXJjaWNpb3MiOiAxNiwgIm9yZGVuIjogImltcG9ydCBpbXBvcnRsaWIsIHN5cywgZ2xvYlxuYz1tYXgoZ2xvYi5nbG9iKCcvdy9tYW5kb3MvKi9tZWpvcmEnKSxrZXk9bGFtYmRhIHA6aW50KHAuc3BsaXQoJy8nKVszXSkpXG5mb3IgayBpbiAoXCJlbmphbWJyZVwiLFwiZW50cmVuYXJcIixcImNvbXVuXCIsXCJhYmllcnRvXCIsXCJiYW5jb1wiKTpcbiAgICBpZiBrIGluIHN5cy5tb2R1bGVzOiBzeXMubW9kdWxlc1trXS5fX3BhdGhfX1s6XT1bYytcIi9cIitrXVxuZm9yIG0gaW4gKFwibW90b3JfbGxhbWFcIixcImFwcmVuZGVyXCIsXCJhcHJlbmRlcl9wY1wiLFwibWVudGlyb3NvXCIsXCJwcmltZXJhX3BjXCIpOlxuICAgIG49XCJlbmphbWJyZS5cIittOyBpbXBvcnRsaWIucmVsb2FkKHN5cy5tb2R1bGVzW25dKSBpZiBuIGluIHN5cy5tb2R1bGVzIGVsc2UgaW1wb3J0bGliLmltcG9ydF9tb2R1bGUobilcbkE9c3lzLm1vZHVsZXNbXCJlbmphbWJyZS5hcHJlbmRlcl9wY1wiXTsgdC5fX2NsYXNzX189QS5UYWxsZXJQQzsgdC5lc2MuX19jbGFzc19fPUEuRXNjcml0b3JMbGFtYTsgdC5zYWwuX19jbGFzc19fPUEuU2FsaWRhUTQ7IHQubXVkYW56YS5fX2NsYXNzX189QS5NdWRhbnphXG5pbXBvcnQgdHlwZXNcbnNyYz1vcGVuKGMrXCIvZW5qYW1icmUvX3RhbGxlcl9hYmllcnRvLnB5XCIpLnJlYWQoKTsgc3JjPXNyY1tzcmMuaW5kZXgoXCJkZWYgbGVqb3MoXCIpOnNyYy5pbmRleChcInByaW1lcmFfcGMubWFpbihcIildXG5mcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGg7IGZyb20gZW5qYW1icmUucHJpbWVyYV9wYyBpbXBvcnQgYmFqYXJcbmc9e1wicHFcIjpwcSxcIlBhdGhcIjpQYXRoLFwiYmFqYXJcIjpiYWphcn07IGV4ZWMoc3JjLGcpOyBzeXMubW9kdWxlc1tcImVuamFtYnJlXCJdLmxlam9zPWdbXCJsZWpvc1wiXVxudC5lc2MucmFwaWRvPVRydWU7IHQuZXNjLmZpamFzW1wic2FtcGxlcnNcIl09W1widGVtcGVyYXR1cmVcIixcIm1pbl9wXCJdOyByPWMrXCIgXCIrc3RyKGhhc2F0dHIoQSxcImxlamFuaWFcIikpXG50LmVzYy5maWxhcz02NDsgdC5hX2xhX3Zlej0xMTIwMFxuIn0= | base64 -d > /w/pc/buzon/c1.tmp; mv /w/pc/buzon/c1.tmp /w/pc/buzon/c1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98673837025\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "f98090ca190a5583369fb466e3c205d807c70ee3802bcdd8c65d812a9f2838a8"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798673881,
    "modo": "ya",
    "orden": "export PIDE=98673868862; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error\\|motor\\|LISTO\\|HECHO'\"'\"' | grep -v NumPy | tail -3 | cut -c1-1000; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 40; python3 -c 'print(\"hecho 98673868862\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "c9fd382fdf265acd33b49c9f23918a0d9fefd98f7a74fae809f5058287fbac9e"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798673992,
+   "modo": "ya",
+   "orden": "export PIDE=98673992350; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'top -H -b -n1 -w 160 | head -12 | tail -5; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'escritor\\|se sigue'\"'\"' | tail' 30; python3 -c 'print(\"hecho 98673992350\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "bca77544933ea3a0ca704c6cbbcd375062346813ebd4240ba9dbd3f5b0da6216"
   }
  ]
 }
