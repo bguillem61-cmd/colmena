@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798672679,
-   "modo": "ya",
-   "orden": "export PIDE=98672678805; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 6000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | grep -a \"GRANDE\\|coseno\\|Error\\|fichas/s\" | tail -5 | cut -c1-420; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 20; python3 -c 'print(\"hecho 98672678805\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "eca577473095bd1ff4f41e3653f5ae1f908d8011a028d78873d06bcdb00f3822"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798672766,
    "modo": "ya",
    "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado PYTHONWARNINGS=ignore; mkdir -p /w/pc/buzon; rm -f /w/pc/buzon/*\n/w/pc/venv/bin/python -m enjambre._taller_abierto --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes nn --desde 91 --ejercicios 4 > /w/resultados/p2.txt 2>&1; tail -c 1500 /w/resultados/p2.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "e8959f1e6c21f6c0c26e301ae5b0ff4902e44c64d6571343f0e01b35cc9823f1"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798672996,
+   "modo": "ya",
+   "orden": "export PIDE=98672996082; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJyZWhhY2VyIjpbImh0dHA6Ly82MS4zMi45MS4xOTQ6MTc1NTIvZmljaGVybz9ydXRhPXBjL2NydWNlL3AxLTEwLnNvYnJlIl19 | base64 -d > /w/pc/buzon/a1.tmp; mv /w/pc/buzon/a1.tmp /w/pc/buzon/a1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98672996082\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "a1c52531332bd2f57fb52b5e870d75e2d0e0252bc4cad03d9b56d42ecb1be482"
   }
  ]
 }
