@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798670146,
-   "modo": "ya",
-   "orden": "export PIDE=98670145827; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat $(ls -t /w/resultados/registros/*1798669834* | head -1) | cut -c1-1200' 20; python3 -c 'print(\"hecho 98670145827\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "177e240a550aaf02cb9f0a79c188a034384e7b517c05931d2edfd7ab47dbddb9"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670166,
    "modo": "ya",
    "orden": "export PIDE=98670166232; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'apt-get install -y -qq --no-install-recommends libxext6 libx11-6 >/dev/null 2>&1; vulkaninfo --summary 2>&1 | grep -i \"deviceName\\|driverInfo\\|ERROR\" | head -4; cd /w/mandos/1798669834/interno/motor 2>/dev/null || cd $(dirname $(find /w -name motor.test | head -1)); pwd; pkill -f motor.test; export MOTOR_DATOS=/w/datos MOTOR_BAJAR=1 MOTOR_MANIFIESTO=qwen3.6-35b-a3b-red-1; (setsid nohup ./motor.test -test.run \"TestRealVelocidad$|TestRealGenerarYRevisar$\" -test.v -test.timeout 20m > /w/r/verdad/motor-gpu.log 2>&1 &); sleep 40; cut -c1-500 /w/r/verdad/motor-gpu.log | tail -12; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 80; python3 -c 'print(\"hecho 98670166232\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798670357.tgz",
    "sha": "7be3084ae85aafc42edef690308fd5387168139c746a72d5f0731825aac6ccf5",
    "firma": "f5666b77d3638d446017f4e6475a8be4fe75b48cd8a5a63b6db84f637957253e"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670423,
+   "modo": "ya",
+   "orden": "export PIDE=98670422659; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira motor-gpu --lineas 14; python3 -c 'print(\"hecho 98670422659\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "552b8e26d996f0c60c3f609bf010ecb8923b4be65ea3b42d232210a59cb74f0f"
   }
  ]
 }
