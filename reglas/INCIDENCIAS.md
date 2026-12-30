@@ -24,3 +24,10 @@ cómo viajan las redes y las preguntas.
 - **No se hacen**, porque no llega el dinero: el modelo mayor sin entrenar, el control de la tasa y las dos pruebas del mentiroso.
 - **La tasa** salió por la regla escrita (1e-4: 611 aciertos de 800; 5e-5: 596; 2e-5: 557), pero el error típico entre las dos primeras es una estimación: las respuestas una a una de la
   segunda se perdieron al borrar su máquina antes de tiempo.
+
+## Decidido a las 13:22, antes de ver ninguna nota
+
+- **La versión que se ofrecerá para probar será `red4-1`**, la primera red de cuatro equipos, salga mejor o peor que las otras. Elegir la de más nota
+  después de mirar el examen haría que pareciera mejor de lo que es.
+- **Se examinará además con el programa que instala la gente**, que usa el modelo reducido a 4 bits: el de partida y `red4-1`, con el examen 4 y, si da
+  tiempo, con el 5 y el 6. Mide si la mejora llega de verdad a un ordenador normal. No entra en las decisiones de la comparación.
