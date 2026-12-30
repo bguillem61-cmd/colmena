@@ -127,7 +127,8 @@ func (c *campo) repasosPara(t uint64, nodo string, az [32]byte) []map[string]any
 		if q < 0 || !slices.Contains(quien, common.HexToAddress(nodo)) {
 			continue
 		}
-		o := map[string]any{"recibo": s, "j": q / c.red.Campana.Intentos, "a": q % c.red.Campana.Intentos, "puestos": 9}
+		n := len(r.Tareas[0].R) // los de su campaña, que puede no ser ya la primera
+		o := map[string]any{"recibo": s, "j": q / n, "a": q % n, "puestos": 9}
 		if !c.reparto.sinAcuses.Load() {
 			c.reparto.mu.Lock()
 			o["acuses"] = c.reparto.finales[id].Acuses

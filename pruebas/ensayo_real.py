@@ -512,11 +512,9 @@ def camino(x, g, t0):
         x.encender()
         r.espera("vuelve el servidor", lambda: contesta(x.puertas[2]), 600, 2)
         l.paso("el servidor vuelve solo al encenderlo", contesta(x.puertas[2]), "contesta", x.puertas[2])
-    if a.averias:
-        averias(x, l, dia, epocas_pagadas, contesta)
     g.mira()
 
-    # Lo gastado con la moneda cerrada se destruye, y quien inventa no cobra.
+    # Lo gastado con la moneda cerrada se destruye, y quien inventa no cobra. Va antes de las averías, que duran más que los 30 DIA que se guardan los trabajos.
     e = gasto["epoca"]
     r.espera(f"se paga la época {e}, la de la pregunta", lambda: e in epocas_pagadas(), faltan(gen + (7 * (e + 1) + 33) * dia) + 900, 2)
     quemadas = k.leer("moneda", "acunado()") - k.leer("moneda", "totalSupply()")
@@ -531,8 +529,12 @@ def camino(x, g, t0):
     if x.tramposa:
         l.paso("quien inventa sus respuestas no cobra nada", saldo(x.tramposa) == 0 and k.leer("caja", "ganado(address)", x.tramposa) == 0, 0, saldo(x.tramposa))
 
-    for e in sorted({gasto["epoca"], epocas_pagadas()[-1]}):
+    if not l.hecho(f"el segundo programa rehace la semana {e} y da lo mismo"):
         rehacer(e)
+    if a.averias:
+        averias(x, l, dia, epocas_pagadas, contesta)
+        rehacer(epocas_pagadas()[-1])
+    g.mira()
     if a.rescate and not l.hecho("entre las cuentas honradas suman más de la mitad del trabajo"):
         # Mejor saberlo ahora, con todo encendido y pagando, que tras esperar al DIA 548. Entonces la red llevará parada más de 240 DIA y a
         # cada cuenta le bastará con haber cobrado una semana.

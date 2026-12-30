@@ -82,10 +82,7 @@ func (c *campo) cambiar(r *registroFalso, desde uint64, sha string) libro.Vigenc
 // Con el programa abierto, la red pasa a otro modelo. Nadie pierde un turno: el último con el de antes se entrega y se repasa, y en el
 // primero con el nuevo ya se trabaja. Quien no puede con el nuevo lo dice, se da de baja y no hace nada más.
 func TestCambiaDeModelo(t *testing.T) {
-	veces := 2.0 // un cuarto de turno, lo que hay para los repasos del cambio, son un segundo y medio de verdad
-	if conDetector {
-		veces = 1
-	}
+	const veces = 1.0 // un cuarto de turno, lo que hay para los repasos del cambio, son tres segundos de verdad: con menos, un ordenador lento no llega
 	c := nuevoCampo(t, veces, 4, 1, 60, 2)
 	c.red.Red.Contratos.Registro = "0x" + strings.Repeat("ee", 20)
 	r := &registroFalso{ahora: c.red.Reloj.Ahora, m: map[[32]byte]cadena.Aprobacion{}, f: map[string][]byte{}}
@@ -175,8 +172,10 @@ func TestCambiaDeModelo(t *testing.T) {
 		}
 		repasados[x.Turno]++
 	}
-	if repasados[d-1] < 4 || repasados[d] == 0 {
-		t.Errorf("se repasa lo del último turno con el modelo de antes, y lo del primero con el nuevo: %v", repasados)
+	// Lo normal son 12 con el de antes (cuatro recibos, los otros tres ordenadores) y 6 con el nuevo (tres recibos, los otros dos). Con un solo
+	// procesador para todo, alguno no llega a repasar el último turno.
+	if repasados[d-1] < 8 || repasados[d] < 4 {
+		t.Errorf("se repasa lo del último turno con el modelo de antes, y lo del primero (%d) con el nuevo: %v", d, repasados)
 	}
 	bajas := map[string]uint64{}
 	for _, s := range c.red.Finales(tipos.TNodo) {
