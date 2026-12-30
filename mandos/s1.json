@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798670100,
-   "modo": "ya",
-   "orden": "export PIDE=98670100371; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira; python3 -c 'print(\"hecho 98670100371\")'",
-   "paquete": "mandos/s1-1798670100.tgz",
-   "sha": "4b09f00bdfcba2ae75d096563a7b8cd50b64f6ae2f08de93bc45ec0aa3aab7c7",
-   "firma": "b1fa40aef8978ba5365e5845ff110e772b3da4aec63e7648a13cd816ee4c98ff"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798670124,
    "modo": "ya",
    "orden": "export PIDE=98670124065; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -la /w/datos/* | tail -20; ps aux --sort=-%cpu | head -8 | cut -c1-200; nvidia-smi | tail -12; cat /proc/loadavg' 30; python3 -c 'print(\"hecho 98670124065\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "6fe0554335515fbb15cc40d01c53ba685789dcd31f3c632336b8e8fd535c7b20"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798670327,
+   "modo": "ya",
+   "orden": "export PIDE=98670326323; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'apt-get install -y -qq --no-install-recommends libegl1 libgl1 libglvnd0 libxcb1 >/dev/null 2>&1; echo {\"file_format_version\":\"1.0.0\",\"ICD\":{\"library_path\":\"libEGL_nvidia.so.0\",\"api_version\":\"1.4\"}} | sed \"s/\\([a-zA-Z_]\\+\\):/\\1:/g\" > /dev/null; python3 -c \"import json; json.dump({\\\"file_format_version\\\":\\\"1.0.0\\\",\\\"ICD\\\":{\\\"library_path\\\":\\\"libEGL_nvidia.so.0\\\",\\\"api_version\\\":\\\"1.4\\\"}}, open(\\\"/w/egl.json\\\",\\\"w\\\"))\"; VK_ICD_FILENAMES=/w/egl.json vulkaninfo --summary 2>&1 | grep -i \"deviceName\\|driverInfo\\|ERROR\" | head -4; ls /usr/lib/x86_64-linux-gnu | grep -i \"nvidia\" | head -40 | tr \"\\n\" \" \"' 50; python3 -c 'print(\"hecho 98670326323\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "9d188f654ee38103fc2e81e86c5679f883cdc3b3fda09bcb43fc14f098526f9e"
   }
  ]
 }
