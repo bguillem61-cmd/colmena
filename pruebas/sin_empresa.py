@@ -85,6 +85,16 @@ def main():
     r.espera("todos cobran", lambda: min(semanas()) >= 1 and k.leer("caja", "comprometido()") == 0, 90)
     hora(f"épocas pagadas por la empresa: {pagadas()}; épocas cobradas por cada cuenta: {semanas()}", t0)
 
+    # Alguien ajeno rehace cada época en cuanto se paga: los puestos solo guardan los trabajos 30 DIA más. Las de la empresa, antes de apagarla.
+    rehechas, acabado = {}, threading.Event()
+
+    def rehaz(e, puertas, puesto):
+        x = r.corre([red, "comprobar", "--red", fred, "--puerta", ",".join(puertas), "--epoca", e], mal=True, plazo=300)
+        y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puerta", puertas[0], "--puesto", puesto, "--epoca", e], mal=True, plazo=900)
+        rehechas[e] = "bien" if x.returncode == y.returncode == 0 else [(q, z.stdout[-300:] + z.stderr[-300:]) for q, z in (("red comprobar", x), ("contable2", y)) if z.returncode]
+    for e in pagadas():
+        rehaz(e, R["puertas"], R["puestos"][0]["url"])
+
     # --- 2. La empresa desaparece ---
     time.sleep(2 * dia)  # que quede trabajo reciente sin pagar
     antes = pagadas()
@@ -128,17 +138,12 @@ def main():
         r.corre([red, "puertas", "añadir", urls[i % 2], "--datos", d / f"voluntario{i + 1}", "--red", fred])
     hora("dos ordenadores de fuera abren una puerta cada uno y se lo dicen a los voluntarios", t0)
 
-    # Alguien ajeno rehace cada época en cuanto se paga: los puestos solo guardan los trabajos 30 DIA más.
-    rehechas, acabado = {}, threading.Event()
-
     def rehacer():
         while not acabado.wait(1):
             l = [x["url"] for x in json.loads(r.get(urls[0] + "/v1/sillas"))["sillas"] if x["sobre"]]
             for e in con_cuentas() if len(l) >= 6 else []:
                 if rehechas.get(e) != "bien" and not (a.sin_cuentas and e in antes):
-                    x = r.corre([red, "comprobar", "--red", fred, "--puerta", ",".join(urls), "--epoca", e], mal=True, plazo=300)
-                    y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puerta", urls[0], "--puesto", l[0], "--epoca", e], mal=True, plazo=900)
-                    rehechas[e] = "bien" if x.returncode == y.returncode == 0 else [(q, z.stdout[-300:] + z.stderr[-300:]) for q, z in (("red comprobar", x), ("contable2", y)) if z.returncode]
+                    rehaz(e, urls, l[0])
     threading.Thread(target=rehacer, daemon=True).start()
 
     # --- 4. Los puestos cambian de manos ---
