@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798655494,
-   "modo": "cortar",
-   "orden": "echo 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 | base64 -d | gunzip > /w/diag.py; python3 -u -W ignore /w/diag.py $PWD /w/r/cruce > /w/r/diag.txt 2>&1; grep -aE 'RITMO|Error|error|line ' /w/r/diag.txt | cut -c1-420",
-   "paquete": "",
-   "sha": "",
-   "firma": "7f99cc09b4baed734b524f248e398f3e662307cff8dff0be534b207118a63782"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798655509,
    "modo": "ya",
    "orden": "echo /Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4AKpActdADSbSme4UjxzyvJlul3o+PswFnDW1vCf61sZYivRuGESa6AOQlyPHxdvLKQVvyyUY1B5rKVFMoyS+jurbePdn9aHduT4QtCQ4Lew2BsOjGKBGaj5zv/ESJFCrSrf/B3xT9UtcPbh/93J6UqJa/srgBgAi+2W7jmJ7Lueo5RK2hN+RmY3Vt5eLKVixuuoI/ueq2SVUOsiEEsEC8DK/EGyFO8Y5xpP4mrZuXeURMWFUIP/8HboNH1yR0ozEMtPrC8UxlOz43kUGtB/aRwtKoMAhcKTy9ma8sX0ExXZ5BAKNjjQmZB+tB4RQ/Tg92LEym6P8CKZ0cSiN283nRIGJ+pEYj/AGRiMIh/XFzAuc2r1bAwtKBePvBuLYsAAJSPjOjqYvWRlhrLYjXyg3+PrdxJyxkoQI/LmGCcCf2RBKpNxgUtTT3My5JcJwN+bcJfD5Scb2YAOEjJ6pJLvHX1B4p8N4rY7Ol4iPJL8Em0Ix5pVS82crkYu8D3vKNNkQoWLLIe/ZYe/odU46ndRWQRzNOd4hPfih3QzLmDq0WkRAiVPuXdyyrUia4FGZxb6BO1CpQbmc/ZClP1wX3ZjhZiKf6XCF7xiCt57aaLPo3C1AAAAHmqmO3RlPxoAAecDqgUAAL2+qauxxGf7AgAAAAAEWVo= | python3 -c 'import base64,lzma,sys;sys.stdout.write(lzma.decompress(base64.b64decode(sys.stdin.read())).decode())' > /w/por.py; python3 /w/por.py m1798655508 cruce/aportes/000000-g1-1798655073587001.sobre",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "7cf290bd190d39fcdfa1fd718e52f193cd9761e6422167b1e791f09b3daaec91"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798656055,
+   "modo": "ya",
+   "orden": "grep -aE \"RITMO tope|rror\" /w/r/diag2.txt | cut -c1-300",
+   "paquete": "",
+   "sha": "",
+   "firma": "84d8d942912e0c0c17b4abcb5cd9fd341aff2b1b9a7cd6b41518e34060318e2a"
   }
  ]
 }
