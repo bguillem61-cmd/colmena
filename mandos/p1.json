@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798672012,
-   "modo": "ya",
-   "orden": "export PIDE=98672011789; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p1-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672011789\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "f364df0d154991a135da80fc8a4f983ba576a14bb4017e1d12601cee16db4b61"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798672145,
    "modo": "ya",
    "orden": "export PIDE=98672144910; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p1-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672144910\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2b3836d574b723447601e7e9ab0a4cde85517a85abded3a7698b1de53eca352f"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798672421,
+   "modo": "ya",
+   "orden": "export UNSLOTH_BLOCK_COMPILE=0 LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n[ -s /w/pc/red-grande-1.safetensors ] || python3 -c \"import urllib.request as u; open('/w/pc/red-grande-1.safetensors','wb').write(u.urlopen('https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors',timeout=120).read())\"\n/w/pc/uv/bin/uv pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\n/w/pc/venv/bin/python -W ignore -c \"import banco.gimnasio; print('corrector: bien')\" || exit 1\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p1 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 6 --desde 10 > /w/resultados/p1-a.txt 2>&1; tail -c 1500 /w/resultados/p1-a.txt",
+   "paquete": "mandos/p1-1798672421.tgz",
+   "sha": "3a6a4212c7fcdfbf16f8f97285421977264037d8147db023401e1e7a4f82d575",
+   "firma": "eda1806487b6cacb41b753ffc7a297aeb1204c78f300934ab3f37768996dbde4"
   }
  ]
 }
