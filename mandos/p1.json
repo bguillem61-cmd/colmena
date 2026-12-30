@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798674863,
-   "modo": "ya",
-   "orden": "export PIDE=98674850960; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nfor k,x in json.load(open('\"'\"'/w/resultados/pc/lejos-p1.json'\"'\"')).items(): print(k,x)\n\"; env | grep -c ENJAMBRE_INVITACION; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE'\"'\"' | tail -1 | cut -c1-300' 30; python3 -c 'print(\"hecho 98674850960\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "5bdfaae05d065f60e55eb6e092dbbed11746c18131c8b580fb8426831d32507b"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798674892,
    "modo": "ya",
    "orden": "export PIDE=98674891608; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nfor k,x in json.load(open('\"'\"'/w/resultados/pc/lejos-p1.json'\"'\"')).items(): print(k,x)\n\" 2>/dev/null; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p1.txt | grep '\"'\"'^GRANDE\\|Error'\"'\"' | tail -2 | cut -c1-300' 30; python3 -c 'print(\"hecho 98674891608\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ac25c552af8ad7303588d9b5d04d753fd47dc684e9fda9f4ac54d9f1fe17e0d7"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798675171,
+   "modo": "ya",
+   "orden": "pkill -f \"[e]njambre._taller_abierto\"; pkill -f \"[e]njambre.motor_llama\"; sleep 1; bash enjambre/_carrera_pc.sh mesa pc1 --segundos 120 --minutos 40 --lr 0.0001 --max-fichas 2048 --cambiadas-max 0.003 --coseno-min 0.7 --equipos-al-empezar 2 --plazo 600; tail -3 /w/resultados/mesa-pc1.txt",
+   "paquete": "mandos/p1-1798675171.tgz",
+   "sha": "20869d6fb59a391372f2a696ea9cccc19fe7caa1f8c10ad9828aae059566281a",
+   "firma": "89b0af5f02de3901119e80608714d2d78f7d7c9185ab4437ba1baf928423da7a"
   }
  ]
 }
