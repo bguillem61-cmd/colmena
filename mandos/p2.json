@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798674896,
-   "modo": "ya",
-   "orden": "export PIDE=98674891626; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nfor k,x in json.load(open('\"'\"'/w/resultados/pc/lejos-p2.json'\"'\"')).items(): print(k,x)\n\" 2>/dev/null; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE\\|Error'\"'\"' | tail -2 | cut -c1-300' 30; python3 -c 'print(\"hecho 98674891626\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e15ecaf7496c4c2b0105bbe6683aef339f7e6b364aac88d926a880495acc23f0"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798674931,
    "modo": "ya",
    "orden": "export PIDE=98674926611; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nfor k,x in json.load(open('\"'\"'/w/resultados/pc/lejos-p2.json'\"'\"')).items(): print(k,x)\n\" 2>/dev/null; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE\\|Error'\"'\"' | tail -1 | cut -c1-300' 30; python3 -c 'print(\"hecho 98674926611\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a9494e9e2e51ca0339f4f8be909f4d30d0fffbb262ef03f6c56f2932baaebf68"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798675064,
+   "modo": "ya",
+   "orden": "export PIDE=98675064122; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nfor k,x in json.load(open('\"'\"'/w/resultados/pc/lejos-p2.json'\"'\"')).items(): print(k,x)\n\" 2>/dev/null; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE'\"'\"' | tail -1 | cut -c1-200' 30; python3 -c 'print(\"hecho 98675064122\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "02689207f10ca925051e4be1d00c19e53dacfc3cd0b838a27e4a9d4734524224"
   }
  ]
 }
