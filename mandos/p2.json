@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798672035,
-   "modo": "ya",
-   "orden": "export PIDE=98672034955; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672034955\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b0c84fde88e4bbffe1c1e275bccde0d4d7d91c57393e247f51b14feaa6a70dd3"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798672073,
    "modo": "ya",
    "orden": "export PIDE=98672073033; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep \"GRANDE\\|PC:\\|Error\\|cabe\\|apren\" | grep -v NumPy | tail -12 | cut -c1-600; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; ps aux --sort=-%cpu | head -5 | cut -c1-150; ls -la /tmp/torchinductor_root 2>/dev/null | head; du -sh /w/pc/compilado /tmp/torchinductor* ~/.triton 2>/dev/null' 30; python3 -c 'print(\"hecho 98672073033\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "e1cb75d982d4c1fd1bad5aca7ceed79e2c72ffb477877ae5472d3590da4becb8"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798672261,
+   "modo": "ya",
+   "orden": "export PIDE=98672257113; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -5' 60; python3 -c 'print(\"hecho 98672257113\")'",
+   "paquete": "mandos/p2-1798672261.tgz",
+   "sha": "8f4d6b9689c4e4d0577d196dbdc64c77e494b0d548b62b9a40b8384e70d359cb",
+   "firma": "727f2631f2de5d4fdb32668e5f3355fb0bb7c4290f06ca881617aed283e8167f"
   }
  ]
 }
