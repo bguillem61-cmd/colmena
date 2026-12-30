@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798674760,
-   "modo": "ya",
-   "orden": "export PIDE=98674759576; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/serv/a /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/serv/*/modelos'; python3 -c 'print(\"hecho 98674759576\")'",
-   "paquete": "mandos/s1-1798674760.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "56bee9d5db9595d7b04e9c01a30a5b6bbe060f9220f87751c14439ed897e95a0"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798674769,
    "modo": "ya",
    "orden": "export PIDE=98674768745; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --arbitro --contesta; python3 -c 'print(\"hecho 98674768745\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ed4326836af32dc8ecbe480d6a0faa8b05d872872dc02ec3f19dba119d36c48d"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798674855,
+   "modo": "ya",
+   "orden": "export PIDE=98674855265; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json,time\nr=json.load(open(\\\"/w/red/red.json\\\")); p=r[\\\"perfil\\\"]; c=r[\\\"contratos\\\"]\nprint(json.dumps(p)); print(c); print(r.get(\\\"mesas\\\"), r.get(\\\"cuentas_admitidas\\\"), r[\\\"cuentas_empresa\\\"], r[\\\"puertas\\\"], r[\\\"manifiesto\\\"][:12], r[\\\"rpc\\\"])\nprint(\\\"ahora\\\", time.time(), \\\"genesis\\\", c[\\\"genesis\\\"], \\\"semana\\\", (time.time()-c[\\\"genesis\\\"])/(7*p[\\\"dia\\\"]))\n\"; ls -la /w/serv/a /w/serv/b /w/mesa /w/mesa/mesas/propia 2>&1 | head -60; red --version' 40; python3 -c 'print(\"hecho 98674855265\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "17ae52452362640a882519ba17b1e9f4b2bbbc564def6d8d731d539e40b13677"
   }
  ]
 }
