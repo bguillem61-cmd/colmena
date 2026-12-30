@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798656115,
-   "modo": "ya",
-   "orden": "grep -aE \"RITMO tope|rror\" /w/r/diag2.txt | cut -c1-300",
-   "paquete": "",
-   "sha": "",
-   "firma": "14e927e6fdb3e8ed5d9c9cc772fb371e676334ee74d0877eb7a2c7f417534e81"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798656212,
    "modo": "cortar",
    "orden": "cmp datos/grande/practica.jsonl /w/r/cruce/banco.jsonl && cp /w/r/cruce/banco.jsonl ../cruce/banco.jsonl; python3 -u -W ignore ../diag3.py $PWD ../cruce 3,1.5,10 2>&1 | grep -aE --line-buffered 'RITMO|rror|line ' | cut -c1-300",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "4f956ed75808180b7245688d6ca8c52c6ea57e5d858259133b2d31147452ce55"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798656654,
+   "modo": "cortar",
+   "orden": "true; [ -f /w/r/ensayo/mesa.json ] || python3 -m enjambre.mesa crear --carpeta /w/r/ensayo --config /w/pesos/config.json --manifiesto datos/grande/manifiesto.json --banco datos/grande/practica.jsonl --azar 0ff81a98d414c99eb3f4917bba0836d74e3700a3f3ad7033dcd0222639a1754e --nombre ensayo --minutos 4 --lr 0.0001 --max-fichas 2048 --equipos-al-empezar 1 --espera-equipos 14 --segundos 90 --cambiadas-max 0.08 --coseno-min 0.7 --guardar si --objetivo escrita --imitar no --tope-ficha 3 --apartar 0 --filtrar no --repasar-cada 5 || exit 1; setsid bash -c 'while :; do python3 -m enjambre.mesa servir --carpeta /w/r/ensayo --puerto 8090; echo la mesa se ha caído y vuelve; sleep 1; done' & m=$!; for i in 1 2 3 4 5; do python3 -m enjambre.equipo --mesa http://127.0.0.1:8090 --nombre g1 --solo-en ensayo --base /w/pesos --trabajo /w/r/../trabajo-g1 --corrector banco.gimnasio:corregir --vllm '{\"memoria_gb\": 15}' --paciencia 2400 --lote 12; c=$?; [ $c = 0 ] || [ $c = 3 ] && break; pkill -9 -f '[V]LLM::'; sleep 10; done; sleep 45; kill -- -$m; exit $c",
+   "paquete": "mandos/g1-1798656654.tgz",
+   "sha": "89569fedfcf351447c7836bc0da33fd20f61f668662aadf4ab59f96c8f187069",
+   "firma": "fb76d7fc4e40e8555e450e9bd762bc6efffca2227cee11645f3a14884822ca33"
   }
  ]
 }
