@@ -17,6 +17,15 @@
    "paquete": "mandos/p1-1798669767.tgz",
    "sha": "9b09ed3268a0c017c91d15eb974db73778130933def1e585675f7e808ab82cd7",
    "firma": "9e2591d98784a62a6e1dcabce8f9e557a1ae2ea764b84bcfa52e122fcefec45c"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798669906,
+   "modo": "luego",
+   "orden": "true; export LLAMA_DIR=/app; mkdir -p $SALIDA/gente; for i in 1 2 3 4 5; do python3 -c \"import urllib.request as u; open(\\\"/w/red-grande-1.gguf\\\",\\\"wb\\\").write(u.urlopen(\\\"https://raw.githubusercontent.com/bguillem61-cmd/colmena/94c4b6735ebdbaebfedfa885705561860c33b81a/grande/red-grande-1.gguf\\\",timeout=120).read())\" && break; sleep 5; done; python3 -m abierto.examen_gente --preguntas datos/grande/gente/preguntas.jsonl --lora /w/red-grande-1.gguf --lora-sha 87144b68878c9d88f035ec5d46fef261ef4da6be4207dcedadac5bb68561c9ee --salida $SALIDA/gente --trabajo /w/pc; python3 -m enjambre.al_registro p1gente $SALIDA gente/base.jsonl gente/ensenado.jsonl gente/base.json gente/ensenado.json gente/resumen.json gente/servidor.json",
+   "paquete": "mandos/p1-1798669906.tgz",
+   "sha": "792f19d81736fcf0d204ebcf7f1b82720da5d76f80aa7e5602edb6b300e57eef",
+   "firma": "f0d3989115009a61a15bd4869616f6811e2bf649aee384d1efc1eb4f6a74a23f"
   }
  ]
 }
