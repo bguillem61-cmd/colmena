@@ -26,6 +26,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5ec3c1c122df7d4fb04928cbf3e7bfaff7a2c75b5734bcfac0648fc0ce14411e"
+  },
+  {
+   "nombre": "c1",
+   "numero": 1798674642,
+   "modo": "ya",
+   "orden": "export PIDE=98674642080; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 5; python3 -c 'print(\"hecho 98674642080\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "5fe81b03e7337f1d9b1b2c6ec6f041f9d6df65b175e48c0aec0e95d532515388"
   }
  ]
 }
