@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798670943,
-   "modo": "ya",
-   "orden": "export PIDE=98670943193; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 2500 /w/resultados/primera-p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\" | tail -22; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; free -g | sed -n 2p; pgrep -af primera_pc | head -3 | cut -c1-200' 30; python3 -c 'print(\"hecho 98670943193\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "9b58d9ac7e34ac55f61e884c1a3ed5448f4002882fff0d11925e8816dd2e6766"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798671006,
    "modo": "ya",
    "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n[ -s /w/pc/red-grande-1.safetensors ] || python3 -c \"import urllib.request as u; open('/w/pc/red-grande-1.safetensors','wb').write(u.urlopen('https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors',timeout=120).read())\"; sha256sum /w/pc/red-grande-1.safetensors\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 > /w/resultados/p2-a.txt 2>&1; tail -c 1500 /w/resultados/p2-a.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b8c400cebc185aadf05cbdda5719f7ff7b12f26cd704bead9f04da09961b7d9e"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798671274,
+   "modo": "ya",
+   "orden": "export PIDE=98671274104; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'head -c 300 /w/resultados/p2-a.txt; tail -c 3500 /w/resultados/p2-a.txt | tr \"\\r\" \"\\n\" | grep -v \"^$\" | tail -12 | cut -c1-400; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; free -g | sed -n 2p; pgrep -af \"uv|primera\" | cut -c1-150 | head -5; ls /w/mandos | tail -4' 30; python3 -c 'print(\"hecho 98671274104\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "83e0c9d2f1332984e0d65757f7ed23322ab837bf99903ab3dbd01f64e0036643"
   }
  ]
 }
