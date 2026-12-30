@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798672261,
-   "modo": "ya",
-   "orden": "export PIDE=98672257113; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -5' 60; python3 -c 'print(\"hecho 98672257113\")'",
-   "paquete": "mandos/p2-1798672261.tgz",
-   "sha": "8f4d6b9689c4e4d0577d196dbdc64c77e494b0d548b62b9a40b8384e70d359cb",
-   "firma": "727f2631f2de5d4fdb32668e5f3355fb0bb7c4290f06ca881617aed283e8167f"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798672300,
    "modo": "ya",
    "orden": "export UNSLOTH_BLOCK_COMPILE=0 LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado\n/w/pc/uv/bin/uv pip install --python /w/pc/venv/bin/python --no-deps --require-hashes -r enjambre/requisitos-pc.txt 2>&1 | tail -3\n/w/pc/venv/bin/python -W ignore -c \"import banco.gimnasio; print('corrector: bien')\" || exit 1\n/w/pc/venv/bin/python -m enjambre.primera_pc --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 3 --desde 90 > /w/resultados/p2-a.txt 2>&1; tail -c 1500 /w/resultados/p2-a.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "91758c71e4a8b1343944c6e5fb001166b0fb42653fe38256adb3b88e345eaef6"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798672444,
+   "modo": "ya",
+   "orden": "export PIDE=98672443779; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr \"\\r\" \"\\n\" < /w/resultados/p2-a.txt | grep \"^GRANDE\\|^PC:\\|^aprender\\|Error\\|LISTO\\|HECHO\" | grep -v NumPy | tail -14 | cut -c1-900; tr \"\\r\" \"\\n\" < /w/resultados/p2-a.txt | tail -3 | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98672443779\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "73a4bd5c77c0031750e4e5cf5831799836a83743194967b3115c8ae0133b22de"
   }
  ]
 }
