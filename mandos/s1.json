@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798671772,
-   "modo": "ya",
-   "orden": "export PIDE=98671772338; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4 b=5,6,7,8; python3 -c 'print(\"hecho 98671772338\")'",
-   "paquete": "mandos/s1-1798671772.tgz",
-   "sha": "0c37c69dbc36e8b7d209797da050e5a675a4f38206e46c0ea4a54b1f28bcaae8",
-   "firma": "0a0600a58bf310032478584dc620fa27ab3be3d3b0af5077fad80a5e4e132c45"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798671831,
    "modo": "ya",
    "orden": "export PIDE=98671831113; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4 b=5,6,7,8; python3 -c 'print(\"hecho 98671831113\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "33f11776949997debf44fe0baa6a6ab90e74aa2b971909e61eb6f468734d24a5"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798671934,
+   "modo": "ya",
+   "orden": "export PIDE=98671934302; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a serv-b --lineas 7; python3 -c 'print(\"hecho 98671934302\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "edc718bdac45a0c086b7c658f4c037e27cc10dbd6dfc2dec91b276f7c33c4cd7"
   }
  ]
 }
