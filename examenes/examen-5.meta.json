@@ -1,0 +1,64 @@
+{
+ "azar": "888bfea9019f9c25e8daf979fd1bf09c28e029d4ffd1c64ce2959881b0cdd114",
+ "codigo": "17a6f2fbb0245f971e6554deda0bb59317f94cff978beb0756cda349656c6a05",
+ "congelado_sha256": "556216a862f0ad5a6a014d552d63add727b92b9f2684fe8951f4b68148d6ac9e",
+ "copias": {
+  "breve": {
+   "preguntas": 1960,
+   "sha256": "dc47f9e7275c332dfe0e698c90c8fa1ff7f21d562afd99a8558397161217defa"
+  },
+  "otras": {
+   "preguntas": 1831,
+   "sha256": "d3599fee3783ca051fdc28c937077936e21c8290cd4e8c1f9b29de6350e69316"
+  }
+ },
+ "cuantas": {
+  "H": 1500,
+  "P": 1960
+ },
+ "ensayo": false,
+ "firma": "8f49be130295bd4ee5b8c7e7bebf6ea238501f971bea6933270feb7581b419e75a34086cd5b4209d9a0938fb98a770d7",
+ "preguntas": {
+  "H": 1500,
+  "P": 1960
+ },
+ "preguntas_sha256": "3294ab5b4a94ced6aa269e835cd68e2f3ded7e666b2ac9c7c69ec9932624d67a",
+ "repeticion": 5,
+ "ronda": 35282213,
+ "sha256": "34c15ed25f0bfcaac77e0aceeeb3b81dac04edea3a1a2c876a2d9684e859baad",
+ "tipos": {
+  "conjunto.cuantos_en_total": 116,
+  "contar.letra": 129,
+  "contar.palabras_con": 131,
+  "cuenta.raiz_cubica": 116,
+  "cuenta.resta": 59,
+  "cuenta.suma": 59,
+  "elemento.potencia_de_2": 117,
+  "entero.cambiar_base": 131,
+  "entero.mcm": 130,
+  "entero.redondear": 131,
+  "filtro.enteros": 131,
+  "filtro.sin_multiplos_de_3": 129,
+  "hora.antes": 130,
+  "interior.producto": 129,
+  "interior.producto_impares": 129,
+  "interior.producto_pares": 130,
+  "interior.suma_por_indice": 129,
+  "letras.palindromo": 116,
+  "letras.subcadena_comun": 131,
+  "lista.media": 59,
+  "lista.mediana": 58,
+  "lista.producto_del_resto": 118,
+  "lista.quitar_extremos": 116,
+  "lista.sin_ultimos": 116,
+  "lista.subsecuencia_comun": 129,
+  "orden.datos": 12,
+  "palabras.alfabetico": 129,
+  "signos.unicas_de_la_larga": 116,
+  "sucesion.siguiente": 118,
+  "vecinos.media": 116,
+  "verbo.subjuntivo_imperfecto": 100
+ },
+ "tipos_sha256": "3361c4942646dc395f7653dbbe177cd6e82e34e72b4335a14e95e09565a6e411",
+ "v": 1
+}

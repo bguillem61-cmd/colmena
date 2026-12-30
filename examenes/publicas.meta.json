@@ -1,0 +1,27 @@
+{
+ "azar": "888bfea9019f9c25e8daf979fd1bf09c28e029d4ffd1c64ce2959881b0cdd114",
+ "codigo": "17a6f2fbb0245f971e6554deda0bb59317f94cff978beb0756cda349656c6a05",
+ "congelado_sha256": "556216a862f0ad5a6a014d552d63add727b92b9f2684fe8951f4b68148d6ac9e",
+ "copias": {},
+ "cuantas": {
+  "H": 1500,
+  "P": 1960
+ },
+ "ensayo": false,
+ "firma": "8f49be130295bd4ee5b8c7e7bebf6ea238501f971bea6933270feb7581b419e75a34086cd5b4209d9a0938fb98a770d7",
+ "preguntas": {
+  "N": 2291
+ },
+ "preguntas_sha256": "e6a12830fc01f5626570c2204e8254d9e1515b7c1f9b414c7f8a943266d1d775",
+ "repeticion": null,
+ "ronda": 35282213,
+ "sha256": "e08c50d2875d53800f9ac56b4f0a8575ef1b8ff371b64e4b9c29d3533ad433ac",
+ "tipos": {
+  "belebele_es": 900,
+  "ifeval_es": 541,
+  "mgsm_es": 250,
+  "mmmlu_es": 600
+ },
+ "tipos_sha256": null,
+ "v": 1
+}
