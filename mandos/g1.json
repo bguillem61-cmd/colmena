@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798652940,
-   "modo": "ya",
-   "orden": "cat /w/r/dos/medida.json | tr -d \"\\n \" | cut -c1-2600",
-   "paquete": "",
-   "sha": "",
-   "firma": "bbff4ec259008385b302c287882b329a237b66aea0879f70a3df9f28026f1414"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798653076,
    "modo": "ya",
    "orden": "python3 -c \"\nimport json;r=json.load(open(\\\"/w/r/dos/medida.json\\\"))\nfor k in (\\\"velocidad\\\",\\\"aporte\\\"): print(k,json.dumps(r.get(k)))\"; tail -c 700 /w/r/registros/mando-1798652084.txt | tr \"\\n\" \"~\"",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "15d2f576f19639ff26a91da70dcc1c0e4b1eebe445af9154631ded80df6caaf9"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798653804,
+   "modo": "ya",
+   "orden": "python3 - <<'P'\nimport json,sys\nd=[json.loads(l) for l in open('/w/r/dos/e/diario.jsonl')]\nfor x in d[-12:]:\n    print('PASO',x['paso'],'ej',x['ejercicios'],'util',x.get('grupos'),'bien',round(100*x['aciertos'],1),'cort',round(100*x['cortadas'],1),'norma',round(x['norma'],4),'k',x['k'],'lr',round(x['lr'],7),'seg',x.get('segundos'),{n:(e.get('ejercicios'),e.get('atraso')) for n,e in x['equipos'].items()},'fuera',x.get('recortados'),x.get('apartados'))\nprint('TOTAL',len(d),'pasos',sum(x['ejercicios'] for x in d),'ejercicios; media bien primeros 4',round(100*sum(x['aciertos'] for x in d[:4])/max(1,len(d[:4])),1),'ultimos 4',round(100*sum(x['aciertos'] for x in d[-4:])/max(1,len(d[-4:])),1))\nP\nls /w/r/dos/e; ls /w/r/dos/e/aportes | wc -l",
+   "paquete": "",
+   "sha": "",
+   "firma": "3ec49ba57682d71dfa234982669f7ab2fd55b7908a38c42f263d88cb0fdfade1"
   }
  ]
 }
