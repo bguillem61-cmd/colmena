@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "g1",
-   "numero": 1798652698,
-   "modo": "ya",
-   "orden": "grep -a \"GRANDE \\[\" /w/r/registros/mando-1798652084.txt | grep -v contestar | tail -8 | cut -c1-420; tail -c 300 /w/r/registros/mando-1798652084.txt",
-   "paquete": "",
-   "sha": "",
-   "firma": "eb094e879e1fe013e07490f18b9a09ba376b0331f91dda9933608644f15324da"
-  },
-  {
-   "nombre": "g1",
    "numero": 1798652940,
    "modo": "ya",
    "orden": "cat /w/r/dos/medida.json | tr -d \"\\n \" | cut -c1-2600",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1fb61419055e7e0df0be6ca8c2db73d045b61fad9c21d8ff0ca6e2138688e983"
+  },
+  {
+   "nombre": "g1",
+   "numero": 1798653348,
+   "modo": "ya",
+   "orden": "grep -aE \"paso [0-9]+:.*escribir\" /w/r/registros/mando-1798652084.txt | tail -3 | cut -c1-420",
+   "paquete": "",
+   "sha": "",
+   "firma": "15d2f576f19639ff26a91da70dcc1c0e4b1eebe445af9154631ded80df6caaf9"
   }
  ]
 }
