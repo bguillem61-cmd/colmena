@@ -163,14 +163,19 @@ func TestLatido(t *testing.T) {
 	}
 }
 
-// Seis puestos han perdido los trabajos de una semana y los tres que los tienen están apagados. Los seis bastan para firmar, pero
-// cerrarla sin pagar sería para siempre: esperan 7 DIA. Si vuelven antes, se paga; si vuelven después, todavía lo frenan.
+// Seis puestos han perdido los trabajos de una semana. Los tres que los tienen están apagados, o contestan pero no llegan a enseñar
+// lo que anuncian. Los seis bastan para firmar, pero cerrarla sin pagar sería para siempre: esperan 7 DIA. Si los otros vuelven
+// antes, se paga; si vuelven después, todavía lo frenan.
 func TestNoSeCierraSinPagosSiFaltanDatos(t *testing.T) {
-	for nombre, tarde := range map[string]bool{"vuelven a tiempo": false, "vuelven con el informe ya publicado": true} {
+	for nombre, x := range map[string]struct{ tarde, mudos bool }{"vuelven a tiempo": {}, "vuelven con el informe ya publicado": {tarde: true}, "anuncian lo que no enseñan": {mudos: true}} {
 		t.Run(nombre, func(t *testing.T) {
 			b := nuevoBanco(t)
 			ctx, dia := context.Background(), time.Duration(b.r.Red.Perfil.Dia)*time.Second
-			b.epoca(0, b.nodos(3))
+			nodos := b.nodos(3)
+			desde, _ := b.r.Reglas.Turnos(0)
+			for t := range uint64(3) { // poco trabajo: con mucho sin copiar ya se notaba
+				b.turno(desde+t, nodos, 1)
+			}
 			b.pasos(2, time.Second)
 			for i := range 6 {
 				if n, err := b.as[i].alm.podarParte(0, 1<<20); err != nil || n == 0 {
@@ -179,19 +184,32 @@ func TestNoSeCierraSinPagosSiFaltanDatos(t *testing.T) {
 			}
 			encender := func(si bool) {
 				for _, i := range []int{6, 7, 8} {
-					b.apagado[i].Store(!si)
+					if h := b.as[i].Rutas(); x.mudos && !si {
+						mudo := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+							if strings.HasPrefix(r.URL.Path, "/v1/finales/") || strings.HasPrefix(r.URL.Path, "/v1/objetos/") {
+								w.WriteHeader(http.StatusServiceUnavailable)
+								return
+							}
+							h.ServeHTTP(w, r)
+						}))
+						b.mano[i].Store(&mudo)
+					} else {
+						b.mano[i].Store(&h)
+						b.apagado[i].Store(!si)
+					}
 				}
 			}
 			encender(false)
 			b.madurar(0)
 			b.pasos(int(6*dia/(2*time.Second)), 2*time.Second)
-			if p, _ := b.mem.Pendiente(ctx); p.Hay || b.creadas().Sign() != 0 {
-				t.Fatal("se ha cerrado sin esperar a los que faltan")
+			p, _ := b.mem.Pendiente(ctx)
+			if v, _ := b.mem.Vetos(ctx, 0); p.Hay || v > 0 || b.creadas().Sign() != 0 {
+				t.Fatalf("no ha esperado a los que faltan: publicado %v, %d vetos", p.Hay, v)
 			}
 			if l := js(b.as[0].Estado().Problemas); !strings.Contains(string(l), "puede que falten datos") {
 				t.Fatalf("debe decir a qué espera: %s", l)
 			}
-			if tarde {
+			if x.tarde {
 				for i := 0; ; i++ {
 					if p, _ := b.mem.Pendiente(ctx); p.Hay {
 						if p.Informe.U.Int64() != 1 {
@@ -207,10 +225,10 @@ func TestNoSeCierraSinPagosSiFaltanDatos(t *testing.T) {
 			}
 			encender(true)
 			b.hastaPagada(0, 100)
-			if r := b.iguales(0); r.Minimo() || r.Recibos != 21 || len(r.Pagos) != 3 {
+			if r := b.iguales(0); r.Minimo() || r.Recibos != 9 || len(r.Pagos) != 3 {
 				t.Fatalf("%+v", r)
 			}
-			if v, _ := b.mem.Vetos(ctx, 0); (v > 0) != tarde {
+			if v, _ := b.mem.Vetos(ctx, 0); (v > 0) != x.tarde {
 				t.Fatalf("%d vetos", v)
 			}
 		})

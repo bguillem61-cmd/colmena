@@ -95,6 +95,15 @@ tres veces «contesta».
 Si una máquina sale mal aquí o en el paso 5, se borra y se repiten los dos pasos: `python3 despliegue/nube.py borrar b`. Los guiones se olvidan de
 las claves de la borrada. Una vez creados los contratos ya no se hace así: ver «Si se pierde un servidor».
 
+**Con un servidor de OVH** (`"empresa": "ovh"`) antes hay tres pasos a mano, porque sus VPS no se crean con una orden:
+
+1. `python3 despliegue/nube.py crear a` escribe una línea larga. Lleva un código de un solo uso: no se publica.
+2. La dueña compra el VPS con Ubuntu 24.04, entra con `ssh ubuntu@DIRECCIÓN` y la contraseña que le llega por correo, pega la línea y espera a leer «HECHO».
+   Después ya no se puede entrar: la máquina cierra la entrada remota, como las demás.
+3. `python3 despliegue/nube.py ip a DIRECCIÓN`. Y se sigue con `ensayo.py encender`, que crea las otras dos.
+
+Para reiniciarlo, los guiones piden que ella pulse «Reiniciar» en la página de OVH y miran desde fuera que se apaga y vuelve.
+
 ## 5. Reiniciar cada uno y mirar desde fuera
 
 ```bash

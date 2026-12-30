@@ -129,6 +129,9 @@ func (p *Puerta) pedir(ctx context.Context, i int, metodo, ruta string, cuerpo [
 	// cualquiera que conteste 404 en esa dirección no es un puesto.
 	var f *enlace.Fallo
 	contesta := err == nil || errors.As(err, &f) && f.Estado < 500 && !strings.HasPrefix(f.Codigo, "http_")
+	if f != nil && f.Codigo == "http_404" && deGuarda(ruta) {
+		return err // un puesto con un programa anterior no la tiene: no está caído
+	}
 	if contesta || !errors.Is(err, context.Canceled) { // que se vaya quien preguntó no es culpa del puesto
 		s.anotar(contesta, p.ahora())
 	}

@@ -373,6 +373,13 @@ def camino(x, g, t0):
         x.voluntario(i, dn)
     print(f"  todo encendido a los {time.time() - t0:.0f} s", flush=True)
 
+    def rehacer(e):
+        """Cualquiera rehace las cuentas desde cero, con dos programas distintos. Hay 30 DIA desde que se cierra cada semana: luego se borran los trabajos."""
+        y = x.ordena("comprobar", "--red", fred, "--epoca", e, mal=True)
+        l.paso(f"red comprobar rehace la semana {e} y da lo mismo que la cadena", y.returncode == 0, 0, (y.stdout + y.stderr)[-300:])
+        y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puesto", R["puestos"][1]["url"], "--epoca", e], 600, mal=True)
+        l.paso(f"el segundo programa rehace la semana {e} y da lo mismo", y.returncode == 0, 0, (y.stdout + y.stderr)[-300:])
+
     # Primer pago: 7 DIA de trabajo, 30 de espera y 3 para frenarlo.
     r.espera("el primer pago", epocas_pagadas, faltan(gen + 40 * dia) + 20 * dia + 900, 2)
     g.mira()
@@ -383,6 +390,8 @@ def camino(x, g, t0):
     l.paso("quien ayuda cobra sin hacer nada ni tener ETH", sum(saldo(y) > 0 for y in honradas) >= min(3, len(honradas)) and not any(saldo_eth(y) for y in honradas), "todas cobran, sin ETH",
            {"monedas": [round(saldo(y) / 1e18, 2) for y in honradas]})
     l.paso("lo de la empresa está bloqueado un año", k.leer("boveda", "liberable()") == 0 and saldo(x.empresa) == 0, 0, (k.leer("boveda", "liberable()"), saldo(x.empresa)))
+    if not l.hecho(f"el segundo programa rehace la semana {e0} y da lo mismo"):
+        rehacer(e0)
 
     # Cerrada: no se puede enviar. Gastar en la IA, sí, y lo gastado se destruye.
     r.espera("alguien tiene 20 monedas", lambda: max(saldo(y) for y in honradas) >= 20 * MONEDA, 1200 + 21 * dia, 2)
@@ -446,16 +455,16 @@ def camino(x, g, t0):
     cerrada = apertura > gen + 7 * dia * (e + 1)
     debe = gasto["fichas"] * FICHA if cerrada else gasto["fichas"] * FICHA * 30 // 100
     l.paso("lo gastado se destruye: entero si esa semana acabó con la moneda cerrada, el 30 % si acabó abierta", quemadas == debe, debe / 1e18, {"destruidas": quemadas / 1e18, "acabó cerrada": cerrada})
+    # Si sumaran más, a los últimos que fueran a cobrar la cadena se lo negaría para siempre.
+    t = [y.split() for y in r.get(f"{R['puestos'][1]['url']}/v1/epocas/{e}/resumen").decode().splitlines()]
+    u, uso = (int(next(y[len(n):] for y in t[0] if y.startswith(n))) for n in ("u=", "uso="))
+    bote, pagos = 17 * u + uso - k.leer("caja", "quemaDe(uint32,uint256)", e, uso), sum(int(y[3]) + int(y[4]) for y in t if y[0] == "p")
+    l.paso("los pagos de esa semana suman justo lo que apartó la Caja", pagos == bote, bote, pagos)
     if x.tramposa:
         l.paso("quien inventa sus respuestas no cobra nada", saldo(x.tramposa) == 0 and k.leer("caja", "ganado(address)", x.tramposa) == 0, 0, saldo(x.tramposa))
 
-    # Cualquiera rehace las cuentas desde cero, con dos programas distintos.
-    for e in sorted({epocas_pagadas()[0], gasto["epoca"], epocas_pagadas()[-1]}):
-        y = x.ordena("comprobar", "--red", fred, "--epoca", e, mal=True)
-        l.paso(f"red comprobar rehace la semana {e} y da lo mismo que la cadena", y.returncode == 0, 0, (y.stdout + y.stderr)[-300:])
-        u = R["puestos"][1]["url"]
-        y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puesto", u, "--epoca", e], 600, mal=True)
-        l.paso(f"el segundo programa rehace la semana {e} y da lo mismo", y.returncode == 0, 0, (y.stdout + y.stderr)[-300:])
+    for e in sorted({gasto["epoca"], epocas_pagadas()[-1]}):
+        rehacer(e)
     pagadas = epocas_pagadas()
     if getattr(x, "sobras", None):
         devolver(x, g.cuenta)

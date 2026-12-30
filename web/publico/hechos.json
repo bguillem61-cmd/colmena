@@ -243,8 +243,12 @@
     },
     "sigue": [
       {
-        "es": "Los pagos. Pasado un tiempo sin señales nuestras, seis personas que ya hayan cobrado pueden ocupar los puestos. Pagan también lo que quedó pendiente.",
-        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. They also pay what was left pending."
+        "es": "Los pagos. Pasado un tiempo sin señales nuestras, seis personas que ya hayan cobrado pueden ocupar los puestos. Pagan también lo que quedó pendiente. Sus ordenadores tienen que poder con la IA, porque comprueban el trabajo de los demás.",
+        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. They also pay what was left pending. Their computers must be able to run the AI, because they check everyone else's work."
+      },
+      {
+        "es": "Las cuentas de todas las semanas. Las guarda cada ordenador que ayuda, y basta con que las conserve uno.",
+        "en": "The accounts of every week. Each computer that helps keeps them, and one copy is enough."
       },
       {
         "es": "La IA de cada ordenador. Quien tenga el programa puede seguir usándola.",
@@ -263,10 +267,6 @@
         "si": "sin_pagos"
       },
       {
-        "es": "Repasar los casos dudosos. Hoy nadie más lo hace.",
-        "en": "Checking the doubtful cases. Today nobody else does it."
-      },
-      {
         "es": "Contestar preguntas de otras personas. Hoy nadie más lo hace.",
         "en": "Answering other people's questions. Today nobody else does it."
       }
@@ -282,6 +282,17 @@
       "resultado": {
         "es": "Siete programas que hacían de voluntarios ocuparon siete puestos. Pagaron lo pendiente y siguieron cobrando.",
         "en": "Seven programs acting as volunteers took seven seats. They paid what was pending and kept being paid."
+      }
+    },
+    {
+      "fecha": "2026-12-30",
+      "texto": {
+        "es": "La misma simulación, con las reglas de ahora. Las cuentas de las semanas pagadas solo las conservaba uno de los voluntarios.",
+        "en": "The same simulation, with today's rules. Only one of the volunteers still had the accounts of the paid weeks."
+      },
+      "resultado": {
+        "es": "Los puestos nuevos comprobaron los trabajos y pagaron lo pendiente y lo nuevo. Dos programas distintos rehicieron todas las cuentas y salió lo mismo.",
+        "en": "The new seats checked the work and paid what was pending and what was new. Two different programs redid all the accounts and got the same."
       }
     }
   ],

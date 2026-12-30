@@ -76,7 +76,7 @@ func (a *App) atender(estado, abrir, boton, salir *systray.MenuItem) {
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
 	visto, puesta, encendido, puede := "", marcaParado, false, false
-	for {
+	for vuelta := 0; ; vuelta++ {
 		e := a.Estado()
 		if s := Frase(e); s != visto {
 			visto = s
@@ -90,7 +90,8 @@ func (a *App) atender(estado, abrir, boton, salir *systray.MenuItem) {
 				boton.Hide()
 			}
 		}
-		if m := marcaDe(e); m != puesta {
+		// Las primeras veces se pone aunque no cambie: si el icono llega justo mientras Linux prepara la bandeja, la biblioteca lo pierde.
+		if m := marcaDe(e); m != puesta || vuelta < 3 {
 			puesta = m
 			systray.SetIcon(iconoBandeja(m))
 		}

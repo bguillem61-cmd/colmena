@@ -779,6 +779,8 @@ def main():
     cad = Cadena(red)
     cu = Cuentas(red, man, camp, banco, azar, bajar_objetos(base, a.epoca), cad.cambios())
     texto = resumen_pagado(cad, base, a.epoca) or bajar(f"{base}/v1/epocas/{a.epoca}/resumen").decode()
+    if not cu.recibos and "\nr " in texto:
+        sys.exit(f"los puestos ya han borrado los trabajos de la época {a.epoca}: solo conservan el resumen")
     # Presupuesto y meta dependen de cuándo se propuso: se leen de la primera línea y se comprueban aparte.
     cab = dict(x.split("=") for x in texto.split("\n")[0].split()[1:])
     if cad.leer("moneda", "proximaEpoca()") > a.epoca:  # ya pagada: se rehace con lo creado hasta entonces

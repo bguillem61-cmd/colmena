@@ -55,6 +55,8 @@ func ordenarCon(t testing.TB, entrada *os.File, args ...string) (int, string, st
 	os.Stdout, os.Stderr, os.Stdin = sal, mal, entrada
 	n := ejecutar(args)
 	os.Stdout, os.Stderr, os.Stdin = a, b, c
+	sal.Close() // en Windows un fichero abierto no se puede borrar
+	mal.Close()
 	x, err := os.ReadFile(sal.Name())
 	ok(t, err)
 	y, err := os.ReadFile(mal.Name())

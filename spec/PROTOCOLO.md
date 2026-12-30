@@ -227,8 +227,9 @@ gente cuesta más llegar.
 pare la red: el puesto que lleva 60 DIA intentando cerrar una sin que se junten seis firmas la da por perdida y pasa a la siguiente. Cuenta desde que pudo intentarlo, no
 el tiempo que estuvo apagado. Quien vigila admite ese salto cuando hace más de 60 DIA que esa época se podía cerrar.
 
-**Nunca por falta de datos.** Antes de proponer o firmar un informe mínimo, cada puesto compara su lista de finales con la de los demás. Un trabajo final lo guardan
-seis, así que entre seis que contesten está todo salvo que varios hayan perdido el disco. Como no corre prisa, si alguno no contesta se le espera 7 DIA más; después bastan
+**Nunca por falta de datos.** Antes de proponer o firmar un informe mínimo, cada puesto compara su lista de finales con la de los demás. Quien no
+contesta, o anuncia alguno que no enseña, no cuenta como comparado. Un trabajo final lo guardan
+seis, así que entre seis que contesten está todo salvo que varios hayan perdido el disco. Como no corre prisa, si falta alguno por comparar se le espera 7 DIA más; después bastan
 otros cinco. Con menos no se cierra nada.
 
 Los mensajes de una época se guardan hasta 30 DIA después de cerrarla. El resumen, la propuesta, las altas y los vales, siempre.

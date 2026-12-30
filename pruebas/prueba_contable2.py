@@ -740,6 +740,11 @@ class ProgramaEntero(unittest.TestCase):
                 quema[0] = 1  # si el contrato destruyera otra cosa, los pagos no sumarían su bote
                 s.assertIn("la Caja no destruiría lo mismo", corre()[0])
                 quema[0] = 0
+                todos = dict(finales)
+                for i in [i for i in finales if finales[i]["t"] != "nodo"]:  # 30 DIA después de cerrarse solo quedan las altas
+                    del finales[i]
+                s.assertIn("ya han borrado los trabajos", corre()[0])
+                finales.update(todos)
                 resumen[1] = resumen[1].replace(" 9 85 ", " 8 85 ")  # el puesto cambia la historia de quien repasa
                 s.assertIn("NO COINCIDE", corre()[0])
         finally:

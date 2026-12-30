@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -232,7 +233,7 @@ func TestPerderUnServidorYRecuperarSusLlaves(t *testing.T) {
 				t.Errorf("el puesto %d firma con otra dirección", n+1)
 			}
 		}
-		if i, err := os.Stat(filepath.Join(dir, "claves.json")); err != nil || i.Mode().Perm() != 0o600 {
+		if i, err := os.Stat(filepath.Join(dir, "claves.json")); err != nil || runtime.GOOS != "windows" && i.Mode().Perm() != 0o600 { // allí los permisos van de otra forma
 			t.Error("cualquiera puede leer las llaves recuperadas:", i.Mode(), err)
 		}
 	}

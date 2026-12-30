@@ -73,6 +73,11 @@ func (p *Puerta) deEpoca(w http.ResponseWriter, r *http.Request) (uint32, bool) 
 
 func rutaCola(e uint32) string { return fmt.Sprintf("/v1/epocas/%d/cola", e) }
 
+// deGuarda dice si una ruta es de las de este fichero, que los primeros programas no tienen.
+func deGuarda(ruta string) bool {
+	return ruta == "/v1/colas" || strings.HasSuffix(ruta, "/cola") || strings.HasPrefix(ruta, "/v1/arbitrajes/")
+}
+
 // getCola da lo que enseñan más puestos de los que tienen esas cuentas.
 func (p *Puerta) getCola(w http.ResponseWriter, r *http.Request) {
 	e, ok := p.deEpoca(w, r)

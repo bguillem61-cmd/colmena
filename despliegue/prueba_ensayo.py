@@ -1,5 +1,5 @@
 """Pruebas de ensayo.py y nube.py sin servidores, sin cadena y sin salir a internet. Las lanza despliegue_test.go."""
-import base64, contextlib, io, json, os, pathlib, re, sys, tempfile, time, unittest
+import base64, contextlib, gzip, io, json, os, pathlib, re, sys, tempfile, time, unittest
 from unittest import mock
 
 TMP = pathlib.Path(tempfile.mkdtemp())
@@ -571,6 +571,34 @@ class Nube(unittest.TestCase):
             with mock.patch.object(l, "precios", lambda: {}, create=True), self.assertRaises(SystemExit) as x:
                 nube.precio()
             self.assertIn("ya no ofrece q", str(x.exception))
+
+    def test_un_servidor_comprado_a_mano(self):
+        """En OVH no hay orden que lo cree: se da una línea para pegar, y lleva dentro el mismo primer arranque que los demás."""
+        self.addCleanup(mock.patch.stopall)
+        guardado, dicho = {}, []
+        mock.patch.object(nube, "leer", lambda: json.loads(json.dumps(guardado))).start()
+        mock.patch.object(nube, "guardar", lambda e: (guardado.clear(), guardado.update(e))).start()
+        mock.patch.object(nube, "CONF", {**C, "servidores": {"a": {**C["servidores"]["a"], "empresa": "ovh", "plan": "p"}}, "tope_mes": 12}).start()
+        mock.patch.object(nube.Ovh, "precios", lambda s: {"p": 10.19}).start()
+        mock.patch("builtins.print", lambda *a, **k: dicho.append(" ".join(map(str, a)))).start()
+
+        def manda(*a):
+            with mock.patch.object(sys, "argv", ["nube.py", *a]):
+                nube.main()
+        manda("crear", "a")
+        linea = next(x for x in "\n".join(dicho).splitlines() if x.startswith("echo "))
+        self.assertTrue(linea.endswith("| base64 -d | gunzip | sudo bash; echo HECHO") and "'" not in linea and '"' not in linea)
+        self.assertEqual(gzip.decompress(base64.b64decode(linea.split()[1])).decode(), nube.texto("a", guardado["a"]["codigo"]))
+        self.assertLess(len(linea), 4096, "una ventana de órdenes corta las líneas más largas")
+        for mala in ("10.0.0.1", "hola"):
+            with self.assertRaises((SystemExit, ValueError)):
+                manda("ip", "a", mala)
+        manda("ip", "a", "51.38.1.2")
+        self.assertEqual(guardado["a"]["ip"], "51.38.1.2")
+        with mock.patch.object(nube, "contesta", lambda u: u == "https://51-38-1-2.nip.io"):
+            self.assertEqual(nube.EMPRESAS["ovh"].ver("red-a"), ("51.38.1.2", "running"))
+        with mock.patch.object(nube, "contesta", lambda u: False):
+            self.assertEqual(nube.EMPRESAS["ovh"].ver("red-a"), ("51.38.1.2", "off"))
 
     def test_reiniciar_apaga_de_verdad_y_mira_desde_fuera(self):
         pasos, estado = [], ["active"]

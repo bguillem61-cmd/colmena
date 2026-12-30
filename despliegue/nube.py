@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Crea, apaga, enciende y borra los servidores del proyecto en tres empresas distintas.
+"""Crea, apaga, enciende y borra los servidores del proyecto en empresas distintas.
 
 No usa claves: el entorno las añade a cada petición. El estado (con los códigos de un solo uso)
 se guarda fuera del repositorio.
@@ -7,13 +7,14 @@ se guarda fuera del repositorio.
   nube.py precio                     lo que cuestan todos al mes, leído ahora de cada empresa; si pasa de «tope_mes», no se crean
   nube.py texto   ID                 enseña el primer arranque de un servidor, sin crearlo
   nube.py crear   ID [--sin-llaves]  con --sin-llaves nace sin las de sus puestos: se le mandan las recuperadas de la copia
+  nube.py ip      ID DIRECCIÓN       apunta la dirección de un servidor comprado a mano (OVH)
   nube.py estado  [ID]
   nube.py alta    ID                 lee y comprueba las direcciones públicas del servidor
   nube.py copia   ID                 lee la copia cerrada de las llaves de sus puestos
   nube.py apagar | encender | borrar ID
   nube.py reiniciar ID               lo apaga del todo, lo enciende y mira desde fuera que vuelve a contestar
 """
-import base64, hashlib, hmac, json, os, pathlib, re, secrets, ssl, sys, time, urllib.error, urllib.request
+import base64, gzip, hashlib, hmac, ipaddress, json, os, pathlib, re, secrets, ssl, sys, time, urllib.error, urllib.request
 
 AQUI = pathlib.Path(__file__).resolve().parent
 ESTADO = pathlib.Path(os.environ.get("RED_ESTADO", "/root/herr/secretos/servidores.json"))
@@ -98,7 +99,31 @@ class DigitalOcean:
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
 
 
-EMPRESAS = {"vultr": Vultr(), "linode": Linode(), "digitalocean": DigitalOcean()}
+class Ovh:
+    """Sus VPS se compran en su página: no hay orden que los cree con un primer arranque. La dueña lo compra, pega una línea al estrenarlo y,
+    para reiniciarlo, pulsa el botón de su página. Aquí se mira desde fuera si está encendido."""
+    EURO = 1.2  # en dólares, por lo alto
+
+    def precios(self):
+        c = pedir("GET", "https://api.ovh.com/1.0/order/catalog/public/vps?ovhSubsidiary=ES")
+        return {p["planCode"]: round(x["price"] / 1e8 * self.EURO, 2) for p in c["plans"] for x in p["pricings"] if x["mode"] == "default" and x["commitment"] == 0 and "renew" in x["capacities"]}
+
+    def crear(self, c, texto, nombre):
+        t = base64.b64encode(gzip.compress(texto.encode(), 9, mtime=0)).decode()
+        print(f"\nCuando esté comprado, con Ubuntu 24.04, hay que entrar en él y pegar esta línea entera:\n\necho {t} | base64 -d | gunzip | sudo bash; echo HECHO\n\n"
+              f"Lleva un código de un solo uso: no se publica. Después: nube.py ip {nombre.removeprefix('red-')} DIRECCIÓN\n")
+        return nombre
+
+    def ver(self, id):
+        s = next(x for x in leer().values() if x["id"] == id)
+        return s.get("ip", ""), "running" if s.get("ip") and any(contesta("https://" + n) for n in nombres(s["ip"])) else "off"
+
+    def apagar(self, id): print(f"Pulsa ahora «Reiniciar» en la página de OVH, en el servidor {id.removeprefix('red-')}. Espero a que se apague.", flush=True)
+    def encender(self, id): pass  # con «Reiniciar» se enciende solo
+    def borrar(self, id): print(f"Cancela también el servidor {id.removeprefix('red-')} en la página de OVH, o seguirá cobrándose.")
+
+
+EMPRESAS = {"vultr": Vultr(), "linode": Linode(), "digitalocean": DigitalOcean(), "ovh": Ovh()}
 ENCENDIDO, APAGADO = ("running", "active"), ("stopped", "offline", "off")  # así lo dice cada empresa
 
 
@@ -234,7 +259,7 @@ def precio():
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("precio", "texto", "crear", "estado", "alta", "copia", "apagar", "encender", "reiniciar", "borrar"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("precio", "texto", "crear", "ip", "estado", "alta", "copia", "apagar", "encender", "reiniciar", "borrar"):
         sys.exit(__doc__)
     orden, ids = sys.argv[1], [x for x in sys.argv[2:] if x != "--sin-llaves"]
     e = leer()
@@ -248,6 +273,12 @@ def main():
                 guardar(e)
             print(i, e[i]["empresa"], ip or "sin dirección todavía", st)
         return
+    if orden == "ip":
+        if len(ids) != 2 or ids[0] not in e or not ipaddress.IPv4Address(ids[1]).is_global:
+            sys.exit("uso: nube.py ip ID DIRECCIÓN, con un servidor ya creado y su dirección pública")
+        e[ids[0]]["ip"] = ids[1]
+        guardar(e)
+        return print(ids[0], "está en", ids[1])
     if len(ids) != 1 or ids[0] not in CONF["servidores"]:
         sys.exit("di qué servidor: " + ", ".join(CONF["servidores"]))
     i = ids[0]

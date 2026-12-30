@@ -1,11 +1,14 @@
 package motor
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -138,4 +141,80 @@ func TestRealGenerarYRevisar(t *testing.T) {
 		t.Fatal("una respuesta con otra semilla debe salir mal")
 	}
 	fmt.Fprintln(os.Stderr, "REAL OK")
+}
+
+// Con el motor de verdad, un repaso cortado a la mitad sigue después de apagar y encender el motor y dice lo mismo que hecho
+// de una vez. Los números no son idénticos: leer de golpe lo anterior redondea distinto que leerlo ficha a ficha, y desde el
+// corte cambian tan poco como entre dos ordenadores honrados. De paso mide lo que tarda. MOTOR_LARGO: fichas de la
+// respuesta; 80 si no se dice.
+func TestRealRepasoCortado(t *testing.T) {
+	m, cfg := abrirReal(t)
+	ctx := context.Background()
+	largo, _ := strconv.Atoi(os.Getenv("MOTOR_LARGO"))
+	if largo == 0 {
+		largo = 80
+	}
+	carga := func() string { b, _ := os.ReadFile("/proc/loadavg"); return strings.TrimSpace(string(b)) }
+	e, err := Entrada(ctx, m, cfg.Manifiesto, []Mensaje{{"usuario", "Cuenta un cuento largo, de varios párrafos, sobre una persona que cuida un faro."}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := Peticion{Entrada: e, MaxFichas: largo, Muestreo: muestreo(cfg.Manifiesto, 7, false)}
+	ini := time.Now()
+	r, err := m.Generar(ctx, p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("escribir %d fichas: %.0f s (%.2f por s); carga %s", len(r.Fichas), time.Since(ini).Seconds(), float64(len(r.Fichas))/time.Since(ini).Seconds(), carga())
+	ini = time.Now()
+	entero, err := m.Revisar(ctx, p, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("repasar %d fichas y %d de enunciado: %.0f s (%.2f por s); carga %s", len(r.Fichas), len(e), time.Since(ini).Seconds(), float64(len(r.Fichas))/time.Since(ini).Seconds(), carga())
+	c, cortar := context.WithCancel(ctx)
+	r.Avance = &Avance{}
+	r.Avance.Guardar = func() {
+		if r.Avance.Hechas >= len(r.Fichas)/2 {
+			cortar()
+		}
+	}
+	if v, err := m.Revisar(c, p, r); err == nil {
+		t.Fatalf("no se ha cortado: %+v", v)
+	}
+	hechas := r.Avance.Hechas
+	b, err := json.Marshal(r.Avance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Cerrar()
+	if m, err = AbrirLlamaCtx(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Cerrar()
+	r.Avance = &Avance{}
+	if err := json.Unmarshal(b, r.Avance); err != nil {
+		t.Fatal(err)
+	}
+	ini = time.Now()
+	v, err := m.Revisar(ctx, p, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("cortado en la %d y seguido con el motor recién abierto: %.0f s; %d bytes guardados; carga %s", hechas, time.Since(ini).Seconds(), len(b), carga())
+	t.Logf("de una vez: m %d, w %d, e %d, d %d; cortado: m %d, w %d, e %d, d %d", entero.SumaM, entero.SumaW, entero.SumaE, entero.MaxD, v.SumaM, v.SumaW, v.SumaE, v.MaxD)
+	a, _ := base64.RawURLEncoding.DecodeString(entero.Lp)
+	z, _ := base64.RawURLEncoding.DecodeString(v.Lp)
+	if !bytes.Equal(a[:hechas], z[:hechas]) {
+		t.Fatal("ha cambiado lo que ya estaba hecho")
+	}
+	suma := 0
+	for i := range a {
+		suma += max(int(a[i])-int(z[i]), int(z[i])-int(a[i]))
+	}
+	t.Logf("diferencia de probabilidades: %d; se admite hasta %d", suma, 15*len(a)+255)
+	u := cfg.Manifiesto.Umbrales
+	if x, y := Veredicto(entero, p.Muestreo.TMil, u), Veredicto(v, p.Muestreo.TMil, u); x != "bien" || y != "bien" || suma > 15*len(a)+255 {
+		t.Fatalf("de una vez %s, cortado %s", x, y)
+	}
 }

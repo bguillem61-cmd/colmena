@@ -222,6 +222,11 @@ func (a *Asiento) copiarFinales(ctx context.Context, i int, e uint32, todos bool
 	if err == nil && l.Sigue > 0 {
 		a.copias.avanzar(lugar, l.Sigue)
 	}
+	if err == nil && todos { // con quien anuncia algo que no se ha podido copiar no está comparado todo
+		if faltan, err = a.faltan(faltan); err == nil && len(faltan) > 0 {
+			err = fmt.Errorf("el puesto %d anuncia %d finales que no se han podido copiar", i+1, len(faltan))
+		}
+	}
 	return n, err
 }
 
