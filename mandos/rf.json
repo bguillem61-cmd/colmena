@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798708187,
-   "modo": "ya",
-   "orden": "export PIDE=98708186796; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo viva; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; nproc; free -g | sed -n 2p; df -h /w | tail -1' 20; python3 -c 'print(\"hecho 98708186796\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "1fe8982cad5770666027c5588664048795f7a90a10d7c8c2d330cd80ff0e0c85"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798708256,
    "modo": "ya",
    "orden": "export PIDE=98708254089; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo viva; nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader; nproc; free -g | sed -n 2p; df -h /w | tail -1'; python3 -c 'print(\"hecho 98708254089\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798708430.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "e01c67ac02842e93aa0ae9b2ab7f65e3e81603cf5ee7df6994aa1b1f5c9649b3"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798708507,
+   "modo": "ya",
+   "orden": "export PIDE=98708506154; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/ensena; [ -f /w/ensena/cartera.json ] || cp cartera.json /w/ensena/; chmod 600 /w/ensena/cartera.json; for i in $(seq 80); do [ $(stat -c %s /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf 2>/dev/null || echo 0) = 22360456160 ] && break; sleep 2; done; for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; tail -3 /w/r/verdad/baja.log | cut -c1-90; red ensena --puede --datos /w/ensena' 170; python3 maquina.py lanza calienta-mesa -- red mesa --abrir --url http://127.0.0.1:9500 --si --datos /w/calienta -- --segundos 120 --plazo 300; python3 maquina.py sh 'for i in $(seq 40); do curl -fs http://127.0.0.1:9500/config >/dev/null && break; sleep 2; done; echo mesa' 100; python3 maquina.py lanza calienta -- red ensena --mesa http://127.0.0.1:9500 --si --una --datos /w/ensena; python3 -c 'print(\"hecho 98708506154\")'",
+   "paquete": "mandos/rf-1798708507.tgz",
+   "sha": "d2318b30d205baf2c989983342dbcafea583c59f097a3810c2e1f9d007940961",
+   "firma": "467b7eff0d91182538966135cfa1b158b47f73953633a25bdc8782cd4c233b4d"
   }
  ]
 }
