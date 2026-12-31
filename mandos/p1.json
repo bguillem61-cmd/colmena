@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798677992,
-   "modo": "ya",
-   "orden": "export PIDE=98677991448; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/resultados/pc1; head -c 600 repartos.jsonl; echo; ls respuestas | head -5; ls aportes | head; head -c 300 respuestas/$(ls respuestas | head -1); python3 -c \"\nimport json\nm=json.load(open('\"'\"'mesa.json'\"'\"')); print([ (k, (v if len(str(v))<200 else str(type(v))+str(len(v)))) for k,v in m.items()])\"' 40; python3 -c 'print(\"hecho 98677991448\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "2dc47a72e8f22b61725dd4f6d7e37b9b5bd2cdb9c9d4b07b2946fa41ea707cf1"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798678068,
    "modo": "ya",
    "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore\n/w/pc/venv/bin/python -m enjambre._antes_despues /w/resultados/pc1 /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf /w/pc/base $(ls /w/resultados/pc1/copias/paso-00018/anadido/*.safetensors | head -1) /w/resultados/pc1-notas.json 400 > /w/resultados/notas.txt 2>&1; tail -c 1500 /w/resultados/notas.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2e233e484dbe61313b9fd2d1f521e8f5148a518d55d88dd442aee5e4df801b3d"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798678246,
+   "modo": "ya",
+   "orden": "export PIDE=98678246187; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/notas.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error'\"'\"' | tail -5 | cut -c1-400' 30; python3 -c 'print(\"hecho 98678246187\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2ce6c1cf860be5f5cde1755c2050edaa449ff2f2d35fb240c2895c476257bec8"
   }
  ]
 }
