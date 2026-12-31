@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"colmena/mejora"
 )
 
 type Perfil struct {
@@ -83,7 +85,18 @@ var Perfiles = map[string]Perfil{
 	"ensayo-publico": {Nombre: "ensayo-publico", Dia: 1800, RondasTurno: 200, DuracionDias: 180, Aviso: "ENSAYO SIN VALOR: no se puede enviar y deja de funcionar en una fecha fija", MetaFichas: 2_000_000, MinNodosPago: 3},
 	// Con esta meta, un portátil que ayuda ocho horas al día gana lo mismo sean tres o cinco mil: unas 26 monedas la primera semana.
 	// El tope de cada semana solo se reparte entero con unos diez mil. Así los primeros no se quedan con todo por casi ningún trabajo.
-	"definitivo": {Nombre: "definitivo", Dia: 86400, RondasTurno: 200, DuracionDias: 0, CerradaDia: 365, Aviso: "La moneda nace cerrada: se gana y se gasta en la IA, y no se puede enviar hasta que se abra", MetaFichas: 6_500_000_000, MinNodosPago: 3},
+	"definitivo": {Nombre: "definitivo", Dia: 86400, RondasTurno: 200, DuracionDias: 0, CerradaDia: 365, Aviso: "La moneda nace cerrada: se gana y se gasta en la IA, y no se puede enviar hasta que se abra", MetaFichas: 6_500_000_000, MinNodosPago: 3, Ensenar: deSerie()},
+}
+
+// deSerie es lo que paga la red por enseñar al modelo: siete de cada diez partes, y todas si se escriben cincuenta mil millones de fichas que enseñen, que es lo que hacen
+// unos sesenta equipos sin parar. La receta y el vocabulario van con el código que abre las carreras: así no se separan.
+func deSerie() Ensenar {
+	b, err := mejora.Codigo.ReadFile("datos/grande/receta.json")
+	var x struct{ Receta, Vocabulario string }
+	if err = errors.Join(err, json.Unmarshal(b, &x)); err != nil {
+		panic(err) // va dentro del programa
+	}
+	return Ensenar{Parte: 700, Meta: 50_000_000_000, Receta: x.Receta, Vocabulario: x.Vocabulario}
 }
 
 // Contestador: equipo identificado que responde a personas. Hoy son de la empresa.

@@ -2,6 +2,7 @@ package ensenar
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -50,18 +51,14 @@ func LlevarMesa(ctx context.Context, c ConfigMesa) error {
 	if c.Cada == 0 {
 		c.Cada = 10 * time.Minute
 	}
-	if err := os.MkdirAll(CarpetaMesas(c.Datos), 0o700); err != nil {
-		return err
+	if por := c.memoria(); por != "" {
+		return errors.New(por)
 	}
-	soltar, ocupado, err := cerrojo.Tomar(filepath.Join(CarpetaMesas(c.Datos), ficheroCerrojo))
-	if ocupado {
-		return errors.New("ya hay una mesa abierta con esta carpeta de datos")
-	}
+	soltar, err := c.tomar()
 	if err != nil {
 		return err
 	}
 	defer soltar()
-	matarMarcados(c.marca())
 	python, codigo, err := c.preparar(ctx)
 	if err != nil {
 		return err
@@ -99,6 +96,21 @@ func LlevarMesa(ctx context.Context, c ConfigMesa) error {
 	return ctx.Err()
 }
 
+// tomar la carpeta de las mesas: solo la usa un programa a la vez. Lo que hubiera quedado vivo de la vez anterior se mata.
+func (c ConfigMesa) tomar() (soltar func(), err error) {
+	if err := os.MkdirAll(CarpetaMesas(c.Datos), 0o700); err != nil {
+		return nil, err
+	}
+	soltar, ocupado, err := cerrojo.Tomar(filepath.Join(CarpetaMesas(c.Datos), ficheroCerrojo))
+	if ocupado {
+		return nil, errors.New("ya hay una mesa abierta con esta carpeta de datos")
+	}
+	if err == nil {
+		matarMarcados(c.marca())
+	}
+	return soltar, err
+}
+
 func (c ConfigMesa) preparar(ctx context.Context) (python, codigo string, err error) {
 	if t := c.Prueba; t != nil {
 		if codigo = t.Codigo; codigo == "" {
@@ -127,35 +139,64 @@ func (c ConfigMesa) entorno() []string {
 	return v
 }
 
+// unaCarrera lleva la que toque: la suya o la de otro.
 func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error {
-	args, carpeta := []string{"-m", "enjambre.mesa"}, ""
+	if por := c.disco(discoParaEmpezar); por != "" {
+		return errors.New(por)
+	}
+	// Al acabar se sigue enseñando lo que se hizo hasta que haya otra en marcha.
+	mira := time.Now()
+	basta := func(m Mesa, acabada time.Duration) string {
+		if acabada < 0 || c.abre() || time.Since(mira) < cadaBusqueda {
+			return ""
+		}
+		mira = time.Now()
+		if l, _, err := c.Buscador.Buscar(ctx); err == nil && l[0].Carrera != m.Carrera {
+			return "Ha empezado otra carrera: paso a ella."
+		}
+		return ""
+	}
 	if c.abre() {
-		carpeta = filepath.Join(CarpetaMesas(c.Datos), carpetaPropia)
+		carpeta := filepath.Join(CarpetaMesas(c.Datos), carpetaPropia)
 		if err := c.abrir(ctx, python, codigo, carpeta); err != nil {
 			return err
 		}
-		args = append(args, "servir")
-	} else {
-		mesas, _, err := c.Buscador.Buscar(ctx)
-		if err != nil {
-			return err
-		}
-		carpeta = filepath.Join(CarpetaMesas(c.Datos), mesas[0].Carrera[:16])
-		var urls []string
-		for _, m := range mesas {
-			if m.URL != c.URL { // a sí misma no se copia
-				urls = append(urls, m.URL)
-			}
-		}
-		if len(urls) == 0 {
-			if _, err := os.Stat(filepath.Join(carpeta, "mesa.json")); err != nil {
-				return ErrNinguna
-			}
-		}
-		c.Dice(fmt.Sprintf("Sigo la carrera %s «%s», que va por el paso %d.", mesas[0].Carrera[:12], mesas[0].Nombre, mesas[0].Paso))
-		args = append(args, "seguir", "--carrera", mesas[0].Carrera, "--de", strings.Join(urls, ","))
+		return c.llevar(ctx, python, codigo, carpeta, []string{"servir"}, basta)
 	}
-	args = append(args, "--carpeta", carpeta, "--puerto", strconv.Itoa(c.Puerto), "--url", c.URL, "--firma-por", descriptorFirma, "--estado-por", descriptorEstado)
+	mesas, _, err := c.Buscador.Buscar(ctx)
+	if err != nil {
+		return err
+	}
+	return c.seguir(ctx, python, codigo, mesas, basta)
+}
+
+// seguir copia y comprueba la carrera de otras mesas.
+func (c ConfigMesa) seguir(ctx context.Context, python, codigo string, mesas []Mesa, basta func(Mesa, time.Duration) string) error {
+	carpeta := filepath.Join(CarpetaMesas(c.Datos), mesas[0].Carrera[:16])
+	var urls []string
+	for _, m := range mesas {
+		if m.URL != "" && m.URL != c.URL { // a sí misma no se copia
+			urls = append(urls, m.URL)
+		}
+	}
+	if len(urls) == 0 {
+		if _, err := os.Stat(filepath.Join(carpeta, "mesa.json")); err != nil {
+			return ErrNinguna
+		}
+	}
+	c.Dice(fmt.Sprintf("Sigo la carrera %s «%s», que va por el paso %d.", mesas[0].Carrera[:12], mesas[0].Nombre, mesas[0].Paso))
+	que := []string{"seguir", "--carrera", mesas[0].Carrera}
+	if len(urls) > 0 {
+		que = append(que, "--de", strings.Join(urls, ","))
+	}
+	return c.llevar(ctx, python, codigo, carpeta, que, basta)
+}
+
+// llevar tiene abierta una mesa hasta que se cancela ctx, hasta que basta dice por qué hay que dejarla o hasta que falla. A basta se le da cómo va y
+// cuánto hace que acabó la carrera, negativo si sigue en marcha.
+func (c ConfigMesa) llevar(ctx context.Context, python, codigo, carpeta string, que []string, basta func(Mesa, time.Duration) string) error {
+	args := append(append([]string{"-m", "enjambre.mesa"}, que...), "--carpeta", carpeta, "--puerto", strconv.Itoa(c.Puerto), "--url", c.URL,
+		"--firma-por", descriptorFirma, "--estado-por", descriptorEstado)
 	reg, err := abrirRegistroEn(filepath.Join(CarpetaMesas(c.Datos), "registro.txt"))
 	if err != nil {
 		return err
@@ -183,9 +224,11 @@ func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error
 		return fmt.Errorf("no arranca el Python que lleva la mesa: %w", err)
 	}
 	defer p.matar()
+	p.apartar()
 	aqui := fmt.Sprintf("http://127.0.0.1:%d", c.Puerto)
 	var id string
-	acabada, anuncio, mira := false, time.Now(), time.NewTicker(latidoMesa)
+	var acabo time.Time
+	anuncio, mira := time.Now(), time.NewTicker(latidoMesa)
 	defer mira.Stop()
 	for {
 		select {
@@ -204,6 +247,11 @@ func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error
 			return nil
 		case <-mira.C:
 		}
+		if por := c.disco(discoParaSeguir); por != "" {
+			c.Dice("Cierro la mesa para no dejar sin sitio a lo demás: " + por + ". Si mandaba, otra mesa toma el mando.")
+			p.parar()
+			return errors.New(por)
+		}
 		m, err := estaMesa(ctx, aqui)
 		if err != nil {
 			continue // aún está copiando la carrera
@@ -219,22 +267,42 @@ func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error
 				c.Registro.Printf("no se ha podido anunciar la mesa: %v", err)
 			}
 		}
-		if !m.Fin {
-			continue
+		acabada := time.Duration(-1)
+		if m.Fin {
+			if acabo.IsZero() {
+				acabo = time.Now()
+				c.Dice("La carrera ha acabado. Sigo enseñando sus registros y, si empieza otra, paso a ella.")
+			}
+			acabada = time.Since(acabo)
 		}
-		if !acabada {
-			acabada = true
-			c.Dice("La carrera ha acabado. Sigo enseñando sus registros y, si empieza otra, paso a ella.")
-			mira.Reset(max(latidoMesa, cadaBusqueda))
-		}
-		if c.abre() {
-			continue
-		}
-		if l, _, err := c.Buscador.Buscar(ctx); err == nil && l[0].Carrera != id {
+		if por := basta(m, acabada); por != "" {
+			c.Dice(por)
 			p.parar()
 			return nil
 		}
 	}
+}
+
+// leerCarpeta dice qué carrera hay guardada en una carpeta y por dónde iba.
+func leerCarpeta(carpeta string) (m Mesa, err error) {
+	b, err := os.ReadFile(filepath.Join(carpeta, "mesa.json"))
+	if err != nil {
+		return m, err
+	}
+	if err := m.leer(b); err != nil {
+		return m, err
+	}
+	var e struct {
+		Paso int  `json:"paso"`
+		Fin  bool `json:"fin"`
+	}
+	if b, err = os.ReadFile(filepath.Join(carpeta, "estado.json")); err == nil {
+		err = json.Unmarshal(b, &e)
+		m.Paso, m.Fin = e.Paso, e.Fin
+	} else if errors.Is(err, os.ErrNotExist) {
+		err = nil // recién abierta
+	}
+	return m, err
 }
 
 // latidoMesa es cada cuánto se mira la mesa propia. Variable para poder probarlo.

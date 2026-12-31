@@ -116,6 +116,9 @@ type opcionesServidor struct {
 	vetar           bool     // vetar las acciones del Fondo que no conozca
 	cerrarVacias    bool     // ver asiento.Config
 	mesas           []string // dónde preguntar por carreras, además de las mesas de red.json
+	sinCarreras     bool     // no abrir carreras ni seguir las de otros
+	puertoMesa      int      // en qué puerto escucha la mesa de la carrera
+	urlMesa         string   // cómo se llega a ella desde fuera; vacío = la dirección de este servidor y ese puerto
 	url             string   // con qué dirección se llega a este servidor desde fuera
 	otras           []string // otras puertas conocidas, además de las de red.json
 	anunciarse      string   // nombre con el que se apunta en el contrato Registro
@@ -147,6 +150,9 @@ func correrServidor(ctx context.Context, args []string) error {
 	op.BoolVar(&o.vetar, "vetar-lo-que-no-conozca", false, "los puestos de este servidor vetan, un día después de verla, cualquier acción del Fondo que su dueño no haya permitido")
 	op.BoolVar(&o.cerrarVacias, "cerrar-vacias", false, "cerrar las semanas sin trabajo aunque otros puestos no dejen pagar una anterior que sí lo tiene. Esas ya no se pagarían nunca y, mientras se haga, solo la mayoría del trabajo podrá cambiar a quien lo impide, y puede que ni ella si es gente que lleva pocas semanas. Lo decide una persona")
 	mesas := op.String("mesas", "", "direcciones de mesas en las que se enseña al modelo, separadas por comas, además de las de red.json: los puestos de este servidor copian y comprueban sus registros")
+	op.BoolVar(&o.sinCarreras, "sin-carreras", false, "no llevar ninguna carrera de las que enseñan al modelo. Sin esto, si este servidor tiene algún puesto y en la red se paga por enseñar, abre una cuando le toque y copia las de los demás; hacen falta 4 GB de memoria y 20 GB libres")
+	op.IntVar(&o.puertoMesa, "puerto-mesa", puertoMesaNormal, "en qué puerto escucha la mesa de la carrera; tiene que poder entrarse desde internet")
+	op.StringVar(&o.urlMesa, "url-mesa", "", "cómo se llega desde internet a la mesa de la carrera, si no es por la dirección de este servidor y --puerto-mesa: http://IP:PUERTO")
 	op.StringVar(&o.url, "url", "", "dirección con la que otros llegan a este servidor, si no es la de su certificado; p. ej. https://red.ejemplo")
 	otras := op.String("otras-puertas", "", "otras puertas de la red, separadas por comas, además de las de red.json")
 	op.StringVar(&o.anunciarse, "anunciar", "", "nombre de internet de esta puerta: lo apunta en el contrato Registro para que cualquiera la encuentre, y lo renueva")
@@ -442,6 +448,7 @@ func (s *servidor) correr(ctx context.Context) error {
 	}
 	lanzar("vigencias", s.vig.Correr)
 	lanzar("versiones", s.guardarVersiones)
+	g.Go(func() { s.llevarCarreras(ctx) }) // si no puede, lo demás sigue
 	if s.ia != nil {
 		guarda := time.Duration(0)
 		if s.o.arbitro {

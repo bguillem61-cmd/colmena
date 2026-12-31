@@ -54,6 +54,9 @@ type Prueba struct {
 	Codigo string   // vacío = el que viaja en el programa
 	Args   []string // más opciones para el equipo
 	Env    []string
+	Crear  []string // y para la carrera, cuando la abre un servidor solo
+	Turno  float64  // segundos que tiene cada puesto para abrirla
+	Disco  int64    // bytes que tienen que quedar libres para llevar una mesa; 0 = no se mira
 }
 
 // Ensenador es quien enseña con este ordenador. Uno por carpeta de datos.

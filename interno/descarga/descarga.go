@@ -130,23 +130,48 @@ func Comprobar(ctx context.Context, ruta, sha string, bytes int64) error {
 	if bytes > 0 && i.Size() != bytes {
 		return fmt.Errorf("%w: %s ocupa %d bytes y debería ocupar %d", ErrContenido, filepath.Base(ruta), i.Size(), bytes)
 	}
+	suyo, err := resumir(ctx, f, i)
+	if err != nil {
+		return err
+	}
+	if suyo != sha {
+		return fmt.Errorf("%w: el sha256 de %s es %s y debería ser %s", ErrContenido, filepath.Base(ruta), suyo, sha)
+	}
+	return nil
+}
+
+// Sha256 de un fichero. Dentro de una misma ejecución no se repite la cuenta si no ha cambiado.
+func Sha256(ctx context.Context, ruta string) (string, error) {
+	f, err := os.Open(ruta)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	i, err := f.Stat()
+	if err != nil {
+		return "", err
+	}
+	if !i.Mode().IsRegular() {
+		return "", fmt.Errorf("%s no es un fichero normal", ruta)
+	}
+	return resumir(ctx, f, i)
+}
+
+func resumir(ctx context.Context, f *os.File, i os.FileInfo) (string, error) {
 	vistosMu.Lock()
-	v, ok := vistos[ruta]
+	v, ok := vistos[f.Name()]
 	vistosMu.Unlock()
 	if !ok || v.bytes != i.Size() || !v.fecha.Equal(i.ModTime()) {
 		h := sha256.New()
 		if _, err := io.CopyBuffer(h, lectorCtx{ctx, f}, make([]byte, 1<<20)); err != nil {
-			return err
+			return "", err
 		}
 		v = visto{i.Size(), i.ModTime(), hex.EncodeToString(h.Sum(nil))}
 		vistosMu.Lock()
-		vistos[ruta] = v
+		vistos[f.Name()] = v
 		vistosMu.Unlock()
 	}
-	if v.sha != sha {
-		return fmt.Errorf("%w: el sha256 de %s es %s y debería ser %s", ErrContenido, filepath.Base(ruta), v.sha, sha)
-	}
-	return nil
+	return v.sha, nil
 }
 
 type lectorCtx struct {

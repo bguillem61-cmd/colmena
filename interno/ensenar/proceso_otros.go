@@ -12,6 +12,8 @@ func lanzar(orden) (*proceso, error) {
 	return nil, errors.New("en este sistema todavía no se puede enseñar")
 }
 
+func (p *proceso) apartar() {}
+
 func pedirFin(cmd *exec.Cmd) { _ = cmd.Process.Kill() }
 
 func matarTodo(cmd *exec.Cmd, _ string) { _ = cmd.Process.Kill() }

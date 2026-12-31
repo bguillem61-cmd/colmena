@@ -34,6 +34,7 @@ type DeSerie struct {
 	Azar    func(context.Context) (ronda uint64, azar []byte, err error) // la última ronda pública
 	Relevo  string                                                       // de dónde sale el azar de los sorteos de la carrera; vacío = drand
 	Semana  Semana                                                       // las semanas en las que paga la red; si no se sabe, dura siete días
+	Exige   bool                                                         // si la red no la pagaría, no se abre
 	Puertas func() []string                                              // dan ficheros de la red por su sha256
 	HTTP    *http.Client                                                 // para las puertas
 }
@@ -41,8 +42,9 @@ type DeSerie struct {
 // Semana es el reloj de los pagos: cada semana se paga una sola carrera, y por eso cada carrera acaba con su semana.
 type Semana struct{ Genesis, Dura int64 } // segundos
 
-// cortesia: lo que se abre en la última décima parte de una semana ya es de la siguiente.
-func (s Semana) cortesia() int64 { return s.Dura / 10 }
+// cortesia: lo que se abre en el último rato de una semana, tres horas como mucho, ya es de la siguiente. Lo que se enseñe hasta que acabe esta no se
+// cobra, porque la anterior hizo más: por eso es corto.
+func (s Semana) cortesia() int64 { return min(s.Dura/20, 3*3600) }
 
 // De dice de qué semana es una carrera abierta en ese momento, en segundos.
 func (s Semana) De(unix int64) int64 {
@@ -179,7 +181,7 @@ func (c ConfigMesa) abrir(ctx context.Context, python, codigo, carpeta string) e
 			return os.Rename(nueva, carpeta)
 		}
 	}
-	if len(c.Crear) > 0 { // la persona ha cambiado algo a sabiendas: es suya y la puede abrir, pero tiene que saberlo
+	if len(c.Crear) > 0 && !c.Serie.Exige { // la persona ha cambiado algo a sabiendas: es suya y la puede abrir, pero tiene que saberlo
 		c.Dice(fmt.Sprintf("Ojo: con esos ajustes, la red no paga por enseñar en esta carrera. Su receta es %.12s… y la de la red, %.12s….", receta, c.Serie.Receta))
 		return os.Rename(nueva, carpeta)
 	}

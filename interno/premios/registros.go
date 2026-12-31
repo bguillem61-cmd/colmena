@@ -51,10 +51,10 @@ type Conf struct {
 
 // loDeCadaVez son los ajustes que cambian de una carrera a otra sin que cambie cómo se enseña: no cuentan para la receta.
 var loDeCadaVez = map[string][]string{
-	"":        {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "carreras", "extras"},
+	"": {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "carreras", "extras"},
 	"ajustes": {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", // cuánto dura
 		"segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}, // y a qué ritmo
-	"relevo":  {"primera", "desde"},
+	"relevo": {"primera", "desde"},
 }
 
 // LeerConf entiende el fichero mesa.json de una carrera abierta y comprueba que su identificador sale de él.

@@ -20,7 +20,6 @@ import (
 	"colmena/interno/aprendido"
 	"colmena/interno/azar"
 	"colmena/interno/notas"
-	"colmena/interno/premios"
 	"colmena/interno/sobre"
 	"colmena/interno/vigencias"
 )
@@ -198,32 +197,6 @@ func (g *Guarda) PasoDe(id, apunte string) (Visto, bool) {
 
 // PasoEn lo mira en la puerta de alguien que guarde esa carrera: baja la cadena hasta ese apunte, comprobando que cada uno siga al anterior.
 func PasoEn(ctx context.Context, h *http.Client, base, id, apunte string) (Visto, error) {
-	g := &Guarda{l: LimitesNormales}
-	f := fuente{g, h, base + "/v1/carrera/" + id}
-	b, err := f.pedir(ctx, "/config", maxAjustes)
-	if err != nil {
-		return Visto{}, err
-	}
-	conf, err := premios.LeerConf(b)
-	if err != nil || conf.ID != id {
-		return Visto{}, errors.Join(errors.New("eso no es la carrera que dice"), err)
-	}
-	r := &premios.Registros{Conf: conf}
-	for {
-		l, err := f.apuntes(ctx, id, len(r.Cadena))
-		if err != nil {
-			return Visto{}, err
-		}
-		if len(l) == 0 {
-			return Visto{}, premios.ErrOtraCadena
-		}
-		for _, e := range l {
-			if err := r.Seguir(e); err != nil {
-				return Visto{}, err
-			}
-			if e.ID == apunte {
-				return Visto{e.Ms, e.Huella, conf.ParteDe}, nil
-			}
-		}
-	}
+	x, err := En(ctx, h, base+"/v1/carrera/"+id, id, apunte)
+	return x.Visto, err
 }

@@ -69,6 +69,7 @@ func nuevoMundo(t *testing.T) *mundo {
 	m := &mundo{t: t, fin: map[[32]byte]int64{}}
 	m.red = perfil.Red{V: 1, Perfil: perfil.Perfiles["definitivo"], CadenaID: 42161,
 		Contratos: perfil.Contratos{Liquidador: dir(0xa1), Moneda: dir(0xa2), Caja: dir(0xa3), Boveda: dir(0xa4), Fondo: dir(0xa5), Registro: dir(0xa6), Genesis: 1_800_000_000, AperturaMaxima: 1_800_000_000 + 86400}}
+	m.red.Perfil.Ensenar = perfil.Ensenar{} // las que miran lo de enseñar dicen cuánto
 	for i := range m.k {
 		var err error
 		m.k[i], err = crypto.GenerateKey()

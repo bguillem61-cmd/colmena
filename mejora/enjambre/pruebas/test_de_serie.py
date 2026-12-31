@@ -33,6 +33,11 @@ def test_la_receta_de_la_red_es_la_de_serie(tmp_path, monkeypatch):
     assert receta(tmp_path, monkeypatch, "--minutos", "77", "--nombre", "otra") == RECETA["receta"], "ha cambiado algo de lo que se paga: hay que decidirlo, y poner la receta nueva en receta.json y en red.json"
 
 
-@pytest.mark.parametrize("otro", [("--segundos", "240"), ("--repasar-cada", "3"), ("--max-fichas", "1024")])
+def test_el_ritmo_no_la_cambia(tmp_path, monkeypatch):
+    """Se puede ajustar cómo de deprisa va sin tocar red.json, que es para siempre."""
+    assert receta(tmp_path, monkeypatch, "--segundos", "240", "--lr", "2e-5", "--huecos", "512") == RECETA["receta"]
+
+
+@pytest.mark.parametrize("otro", [("--respuestas", "4"), ("--repasar-cada", "1"), ("--max-fichas", "1024")])
 def test_con_otros_ajustes_es_otra(tmp_path, monkeypatch, otro):
     assert receta(tmp_path, monkeypatch, *otro) != RECETA["receta"]

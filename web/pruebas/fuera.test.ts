@@ -16,6 +16,7 @@ const PERMITIDAS: [RegExp, string][] = [
   [/^http:\/\/(127\.0\.0\.1|localhost):?(7789\/v1(\/chat\/completions)?)?$/, "este mismo ordenador"],
   [/^https:\/\/arbiscan\.io\/$/, "un enlace para quien quiera ver los contratos; no es nuestro"],
   [/^https:\/\/huggingface\.co\/Qwen\/(Qwen3\.5-4B|Qwen3\.6-35B-A3B)$/, "de dónde salen los modelos base; no son nuestros"],
+  [new RegExp("^https://github\\.com/bguillem61-cmd/colmena/tree/experimentos$"), "los exámenes publicados: un enlace para quien quiera mirarlos"],
 ];
 
 test("no nombra ninguna dirección de fuera que no sepamos", () => {

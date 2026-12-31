@@ -72,6 +72,13 @@ func lanzar(o orden) (*proceso, error) {
 	return p, nil
 }
 
+// apartar hace que el proceso ceda el paso a los demás del ordenador y que, si falta memoria, sea el primero que cierre el sistema.
+func (p *proceso) apartar() {
+	pid := p.cmd.Process.Pid
+	_ = syscall.Setpriority(syscall.PRIO_PROCESS, pid, 10)
+	_ = os.WriteFile(filepath.Join("/proc", strconv.Itoa(pid), "oom_score_adj"), []byte("800"), 0)
+}
+
 // pareja de sockets unidos: uno se queda aquí y el otro lo hereda el proceso.
 func pareja(nombre string) (nuestro, suyo *os.File, err error) {
 	par, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)

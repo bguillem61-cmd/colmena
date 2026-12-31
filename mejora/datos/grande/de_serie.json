@@ -1,11 +1,11 @@
 {
- "que": "Con qué se abre una carrera si nadie dice otra cosa («red mesa --abrir», y los puestos solos). De aquí sale la receta que paga la red (perfil.ensenar.receta): si cambia algo de «ajustes» o de «relevo», cambia la receta.",
+ "que": "Con qué se abre una carrera si nadie dice otra cosa («red mesa --abrir», y los puestos solos). De aquí sale la receta que paga la red (perfil.ensenar.receta): si cambia algo de «ajustes» que decida qué se paga, o de «relevo», cambia la receta. El ritmo (segundos, lr, huecos, plazo…) no la cambia.",
  "config": "datos/grande/config.json",
  "tareas": "datos/grande/elegidas.json",
  "ejercicios": 24000,
  "ajustes": {
   "formato": "q4", "objetivo": "escrita", "objetivos": "todo", "r": 16, "lr": 1e-4, "respuestas": 8, "max_fichas": 2048, "segundos": 900, "huecos": 2048, "plazo": 2250,
-  "repasar_cada": 1, "tope_ficha": 3.0, "coseno_min": 0.7, "filtrar": "no", "imitar": "no", "apartar": 800, "repetir": "si", "guardar": "si",
+  "repasar_cada": 2, "tope_ficha": 3.0, "coseno_min": 0.7, "filtrar": "no", "imitar": "no", "apartar": 800, "repetir": "si", "guardar": "si",
   "equipos_al_empezar": 1, "espera_equipos": 10.0
  },
  "relevo": {"azar": "drand"},

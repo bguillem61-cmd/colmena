@@ -37,6 +37,8 @@ type Buscador struct {
 	Conocido func(sha string) (tipos.Manifiesto, bool)             // los modelos que trae este programa, por el sha256 de su manifiesto
 	Modelos  []tipos.Manifiesto                                    // los mismos
 	Todas    bool                                                  // vale una carrera de cualquier modelo: quien lleva una mesa no lo usa
+	Paga     func(Mesa) string                                     // por qué no se cobraría por enseñar en esa carrera; vacío = se paga. nil = no se sabe
+	SoloPaga bool                                                  // las que no se pagan, como si no estuvieran
 
 	http     *http.Client
 	unaVez   sync.Once
@@ -61,7 +63,8 @@ type Mesa struct {
 	Paso       int
 	Fin        bool
 	Equipos    int
-	orden      int // de dónde se conoce: 0 lo dice la persona, 1 red.json, 2 una puerta, 3 el Registro
+	NoPaga     string // por qué no se cobraría en ella; vacío = se paga, o no se sabe
+	orden      int    // de dónde se conoce: 0 lo dice la persona, 1 red.json, 2 una puerta, 3 el Registro
 }
 
 // ErrNinguna: nadie contesta, o no hay ninguna carrera en marcha.
@@ -115,8 +118,8 @@ func (b *Buscador) Conocidas(ctx context.Context) []string {
 	return l[:min(len(l), maxMesas)]
 }
 
-// elegir se queda con una carrera abierta, en marcha y del modelo que conoce este programa. Si hay varias, la de más confianza y, después, la que
-// tiene más equipos: lo que se hace en una carrera sin nadie más no lo comprueba nadie.
+// elegir se queda con una carrera abierta, en marcha y del modelo que conoce este programa. Si hay varias, una que se pague, la de más confianza y,
+// después, la que tiene más equipos: lo que se hace en una carrera sin nadie más no lo comprueba nadie.
 func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifiesto, error) {
 	por := map[string][]Mesa{}
 	otroModelo, otroFormato := false, false
@@ -124,6 +127,11 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 	for _, m := range hay {
 		if m.Fin {
 			continue
+		}
+		if b.Paga != nil {
+			if m.NoPaga = b.Paga(m); m.NoPaga != "" && b.SoloPaga {
+				continue
+			}
 		}
 		man, ok := mans[m.Manifiesto]
 		if !ok && !b.Todas {
@@ -146,7 +154,7 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 		slices.SortFunc(l, func(a, b Mesa) int {
 			return cmp.Or(cmp.Compare(a.orden, b.orden), cmp.Compare(b.Paso, a.Paso), cmp.Compare(a.URL, b.URL))
 		})
-		if mejor == nil || cmp.Or(cmp.Compare(l[0].orden, mejor[0].orden), cmp.Compare(mejor[0].Equipos, l[0].Equipos), cmp.Compare(len(mejor), len(l)), cmp.Compare(mejor[0].Paso, l[0].Paso)) < 0 {
+		if mejor == nil || cmp.Or(cmp.Compare(min(1, len(l[0].NoPaga)), min(1, len(mejor[0].NoPaga))), cmp.Compare(l[0].orden, mejor[0].orden), cmp.Compare(mejor[0].Equipos, l[0].Equipos), cmp.Compare(len(mejor), len(l)), cmp.Compare(mejor[0].Paso, l[0].Paso)) < 0 {
 			mejor = l
 		}
 	}

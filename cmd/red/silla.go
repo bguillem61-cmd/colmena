@@ -246,8 +246,17 @@ func (g *gestorSillas) preparar() error {
 	if g.carreras, err = s.abrirCarreras(reglas); err != nil {
 		return err
 	}
+	g.mu.Lock()
 	g.reglas = reglas
+	g.mu.Unlock()
 	return nil
+}
+
+// libroDeReglas son las de la red, o nil si este servidor todavía no ha abierto ningún puesto.
+func (g *gestorSillas) libroDeReglas() *libro.Reglas {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.reglas
 }
 
 func (g *gestorSillas) abrir(ctx context.Context, i int, quien common.Address, k llaveSilla) error {
