@@ -22,6 +22,8 @@ from pathlib import Path
 CAMPOS = ("v", "nombre", "manifiesto", "config", "vocabulario", "serie", "tareas", "receta", "pide", "parte_de", "fuentes", "cuaderno")
 QUIZA = ("parte_de", "fuentes", "cuaderno")  # si no los hay, no se escriben
 MAXIMO = 64 << 10
+# Las tareas del gimnasio que no practica nadie nunca: con ellas mira el examen si una IA empeora en lo demás (banco/gimnasio.py). Una que las practicase lo taparía.
+RESERVADAS = ("bf", "calendar_arithmetic", "course_schedule", "dice", "graph_color", "group_anagrams", "jugs", "n_queens", "quantum_lock", "rectangle_count", "self_reference", "word_ladder")
 SHA, TAREA = re.compile("[0-9a-f]{64}"), re.compile("[a-z0-9_]{1,40}")
 
 
@@ -79,6 +81,7 @@ def leer(b: bytes) -> dict:
     pide(all(type(a["pide"][k]) is int and 1 <= a["pide"][k] <= n for k, n in (("tarjeta_gb", 1024), ("memoria_gb", 4096))), "no dice qué ordenador pide")
     pide(type(tareas) is dict and 1 <= len(tareas) <= 60 and practica(tareas) == a["tareas"], "lo que practica")
     for t, l in tareas.items():
+        pide(t not in RESERVADAS, f"practica {t}, que es de lo que solo se examina")
         pide(TAREA.fullmatch(t) and type(l) is list and 1 <= len(l) <= 40 and all(type(n) is int and 1 <= n <= 99 for n in l) and len(set(l)) == len(l), f"lo que practica: la tarea {t[:40]}")
     pide(len(a.get("fuentes", ())) <= 8 and all(type(u) is str and u.startswith("https://") and len(u.encode()) <= 300 for u in [*a.get("fuentes", ()), *m["fuentes"]]), "las direcciones de las que se baja")
     return a

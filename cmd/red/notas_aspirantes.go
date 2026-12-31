@@ -147,8 +147,8 @@ func (g *gestorSillas) abrirAspirantes(ctx context.Context, e uint32, p examenes
 			continue
 		}
 		enc := examenes.Encargo{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), Semana: e, Carrera: y.Carrera, Apunte: y.Apunte, Huella: y.Huella, Antes: a.ParteDe, Despues: despues, Ronda: p.Ronda(),
-			Preguntas: red.Perfil.Cuantas(), Fuera: red.Perfil.CuantasFuera(), Ia: ia, Aspirante: y.Aspirante, Usa: usa, DeLaRed: deLaRed}
-		enc.Suyas = examenes.Suyas(enc.Preguntas, a.Practica(), laRed.Practica())
+			Preguntas: red.Perfil.Cuantas(), Fuera: red.Perfil.CuantasFuera(), Ia: ia, Tareas: g.practicaba(x.Carrera), Aspirante: y.Aspirante, SusTareas: g.practicaba(y.Carrera), Usa: usa, DeLaRed: deLaRed}
+		enc.Suyas = examenes.Suyas(enc.Preguntas, examenes.Practica(cmp.Or(enc.SusTareas, a.Tareas)), examenes.Practica(cmp.Or(enc.Tareas, laRed.Tareas)))
 		if mismaIA(a, laRed) { // y si además partió de lo mismo, no hace falta preguntarle dos veces
 			switch a.ParteDe {
 			case usa:
@@ -171,6 +171,14 @@ func (g *gestorSillas) abrirAspirantes(ctx context.Context, e uint32, p examenes
 			"toca", strings.Join(q.Orden[:min(len(q.Orden), 2*examenes.PorTanda)], " "))
 	}
 	return n, errors.Join(fallos...)
+}
+
+// practicaba dice qué practicaba una carrera, si no era lo de siempre de su IA.
+func (g *gestorSillas) practicaba(carrera string) string {
+	if u, ok := g.registros().La(carrera); ok {
+		return u.Conf.Tareas
+	}
+	return ""
 }
 
 // practicaLaRed es la IA de la red, con lo que practica: la de su fichero, o la de siempre.

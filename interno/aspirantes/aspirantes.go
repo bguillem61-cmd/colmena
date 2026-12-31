@@ -77,6 +77,9 @@ func (a Aspirante) Practica() (t map[string][]int) {
 	return t
 }
 
+// reservadas son las tareas del gimnasio que no practica nadie nunca: con ellas mira el examen si una IA empeora en lo demás (mejora/banco/gimnasio.py). Una que las practicase lo taparía.
+var reservadas = []string{"bf", "calendar_arithmetic", "course_schedule", "dice", "graph_color", "group_anagrams", "jugs", "n_queens", "quantum_lock", "rectangle_count", "self_reference", "word_ladder"}
+
 var (
 	reTarea  = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 	licencia = []string{"Apache-2.0", "MIT"}
@@ -124,6 +127,9 @@ func Leer(b []byte) (Aspirante, error) {
 		return Aspirante{}, errors.Join(errors.New("esa aspirante no vale: es de una clase de modelo que este programa todavía no sabe enseñar"), err)
 	}
 	for k, l := range t {
+		if slices.Contains(reservadas, k) {
+			return mal("practica %s, que es de lo que solo se examina", k)
+		}
 		if !reTarea.MatchString(k) || len(l) < 1 || len(l) > maxNiveles || !slices.IsSorted(l) || len(slices.Compact(slices.Clone(l))) != len(l) || l[0] < 1 || l[len(l)-1] > maxNivel {
 			return mal("lo que practica: la tarea %.40q", k)
 		}

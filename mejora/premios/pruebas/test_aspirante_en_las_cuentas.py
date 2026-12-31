@@ -1,0 +1,121 @@
+"""Lo que se enseñó a una aspirante, contado desde lo que enseña un puesto: que la carrera sea suya, que tenga su nota, que parta de donde puede y que sus ejercicios sean los que tocan.
+La cuenta de lo que cobra, y a cuál se paga, están en pruebas/prueba_contable2.py."""
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+MEJORA = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(MEJORA), str(MEJORA / "enjambre" / "pruebas")]
+pytest.importorskip("numpy")
+import aspirantes  # noqa: E402
+from enjambre import ejercicios, registros  # noqa: E402
+from premios import nota, semana  # noqa: E402
+from relevistas import crear, hasta  # noqa: E402
+from test_relevo import sitio  # noqa: E402, F401
+
+LIQ, RONDA = "0x" + "11" * 20, 7
+sha = lambda b: hashlib.sha256(b).hexdigest()
+
+
+class Puesto:
+    """Un puesto que enseña una carrera de verdad, minúscula, y una cadena con las notas que se le digan."""
+
+    def __init__(s, sitio, tmp_path):
+        (tmp_path / "antes").mkdir()
+        receta = semana.ajustes((crear(tmp_path / "antes", repasar=0.5)[0] / "mesa.json").read_bytes())["receta"]
+        s.ella = aspirantes.leer((MEJORA / "datos" / "aspirantes" / "qwen3.5-4b.json").read_bytes()) | {"receta": receta}
+        s.fichero = aspirantes.escribir(s.ella)
+        s.ia = sha(s.fichero)
+        a = sitio.crear(pasos_max=6, repasar=0.5, aspirante=s.ia, nombre=f"ronda {RONDA}")
+        for e in sitio.equipos(a, 3):
+            e.join(60)
+        hasta(lambda: a.mesa.fin, "el final")
+        s.d, s.conf = a.mesa.dir, json.loads((a.mesa.dir / "mesa.json").read_text())
+        s.es = [semana.eslabon(l) for l in (s.d / "apuntes.jsonl").read_bytes().split(b"\n") if l]
+        s.ultimo = s.es[-1]["id"]
+        # La época 1 es la que tiene dentro toda la carrera; un DIA dura un día.
+        s.red = {"perfil": {"nombre": "ensayo-publico", "dia": 86400, "ensenar": {"parte": 700, "meta": 10_000, "receta": "9" * 64, "vocabulario": "8" * 64}}, "cuentas_empresa": [],
+                 "contratos": {"liquidador": LIQ, "registro": "0x1", "genesis": s.es[0]["ms"] // 1000 - 8 * 86400}}
+        s.ficheros, s.aprobado = {s.ia: s.fichero, s.ella["vocabulario"]: b"{}"}, {}
+        s.poner(1, mejora=6500, supera=7200)
+
+    def poner(s, e, cuando=0, ia=None, **k):
+        ia = s.ia if ia is None else ia
+        n = {"v": 1, "red": LIQ, "semana": e, "carrera": s.conf["id"], "apunte": s.ultimo, "antes": "", "despues": "d" * 64, "ronda": 9, "examen": "e" * 64, "donde": "https://x", "aspirante": ia} | k
+        b = nota.escribir(n)
+        s.ficheros[sha(b)] = b
+        s.aprobado[f"rv1/nota/{ia}/{e}"] = (sha(b), cuando or s.red["contratos"]["genesis"] + 14 * 86400, "")
+        s.nota = sha(b)
+
+    def cuenta(s, m, ia=None, azar=lambda r: bytes.fromhex("ab" * 32), manda="", nota=None):
+        s.mirado = []
+        def comprobar(d, carrera, desde, hasta, vocabulario, corrector, ejercicios_de):
+            s.mirado.append(Path(ejercicios_de).read_bytes())
+            return {"ultimo": s.ultimo, "malas": []}
+
+        def bajar(u):
+            f = s.d / u.split(f"/v1/carrera/{s.conf['id']}/")[1]
+            return f.read_bytes()
+        m.setattr(registros, "comprobar", comprobar)
+        m.setattr(ejercicios, "ronda", lambda c: int(c["nombre"].split()[1]))
+        m.setattr(semana.c2, "bajar", bajar)
+        cad = type("Cad", (), {"aprobado": lambda _, n: s.aprobado.get(n)})()
+        nadie = lambda *_: pytest.fail("eso es de la carrera de la red")
+        return semana.de_un_puesto(s.red, cad, "http://puesto", lambda h, donde="": s.ficheros[h], 1, s.conf["id"], s.ultimo, s.nota if nota is None else nota, nadie, nadie, nadie,
+                                   s.ia if ia is None else ia, lambda w: manda, azar)
+
+
+def test_una_aspirante_desde_un_puesto(sitio, tmp_path, monkeypatch):  # noqa: F811
+    p = Puesto(sitio, tmp_path)
+    x = p.cuenta(monkeypatch)
+    ini = p.red["contratos"]["genesis"] + 7 * 86400
+    assert x["unidades"] and x["unidades"] == semana.ensenado(p.d, p.ultimo, 1000 * ini, 1000 * (ini + 7 * 86400)) and x["mejora"] == 6500
+    assert p.mirado == [p.fichero]  # los ejercicios se comparan con lo que practica ella
+    # Lo que ya dijo otra nota suya, midiendo desde lo mismo, no se paga otra vez; la de otra aspirante no quita nada.
+    p.poner(0, mejora=1000, supera=1000, cuando=p.red["contratos"]["genesis"] + 86400)
+    p.poner(0, ia="77" * 32, mejora=5000, supera=5000, cuando=p.red["contratos"]["genesis"] + 86400)
+    p.poner(1, mejora=6500, supera=7200)
+    assert p.cuenta(monkeypatch)["mejora"] == 5500
+
+    def no(que, **k):
+        with pytest.raises(semana.NoVale, match=que):
+            p.cuenta(monkeypatch, **k)
+    no("el azar de sus ejercicios", azar=lambda r: bytes(32))
+    no("no es la que está aprobada", nota="4" * 64)
+    # Con otra IA en su sitio: ni la de la red, que tiene otra receta, ni otra aspirante.
+    b = aspirantes.escribir(p.ella | {"nombre": "Otra"})
+    p.ficheros[sha(b)] = b
+    p.poner(1, ia=sha(b), mejora=6500, supera=7200)
+    no("se enseña a otra IA", ia=sha(b))
+    p.poner(1, mejora=6500, supera=7200, cuando=p.red["contratos"]["genesis"] + 44 * 86400)
+    no("no es la que está aprobada")  # llegó tarde: ya se podían cerrar las cuentas
+    del p.aprobado[f"rv1/nota/{p.ia}/1"]
+    p.nota = None
+    no("sin su nota")
+
+
+def test_de_donde_parte_una_aspirante(sitio, tmp_path, monkeypatch):  # noqa: F811
+    """Si su fichero dice de qué parte, de ahí y no del modelo tal como es."""
+    p = Puesto(sitio, tmp_path)
+    de = aspirantes.leer
+    monkeypatch.setattr(aspirantes, "leer", lambda b: de(b) | {"parte_de": "5" * 64})
+    with pytest.raises(semana.NoVale, match="no parte de lo aprendido"):
+        p.cuenta(monkeypatch)
+    monkeypatch.setattr(aspirantes, "leer", lambda b: de(b) | {"receta": "6" * 64})
+    with pytest.raises(semana.NoVale, match="receta"):
+        p.cuenta(monkeypatch)
+
+
+def test_solo_sigue_a_una_suya():
+    red = {"contratos": {"genesis": 0}, "perfil": {"dia": 1, "ensenar": {"receta": "de la red"}}}  # una semana son siete segundos
+    paso = lambda i, ms, h, quien="cualquiera": {"id": i, "ms": ms, "huella": h, "paso": True, "quien": quien, "fin": False}
+    otras = {"a": ({"id": "a", "aspirante": "ella", "receta": "suya"}, [paso("a1", 1000, "h1"), paso("a2", 6000, "h2")])}
+    b = {"id": "b", "parte_de": "f", "sigue_a": "a", "huella": "h2", "aspirante": "ella", "receta": "suya"}
+    mal = lambda conf=b, pagada={}, parte="", receta="suya": semana.mal_comienzo(conf, [paso("b1", 8000, "h3")], 1, red, lambda w: {parte}, pagada.get, lambda w: None, lambda q, t: 0, otras.__getitem__, receta=receta)
+    assert mal() == "" and "otra IA" in mal(b | {"aspirante": "otra"}) and "otra IA" in mal(b | {"aspirante": ""}) and "no es como las que paga" in mal(receta="otra")
+    # La primera tiene que partir de lo que dice su fichero, salvo que una de la cadena ya tuviera nota: ahí se para de mirar.
+    assert "no parte de lo aprendido" in mal(parte="fábrica") and mal(parte="fábrica", pagada={0: "a"}) == ""

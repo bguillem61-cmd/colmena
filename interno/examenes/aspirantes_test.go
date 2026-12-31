@@ -61,6 +61,11 @@ func TestLosDeCadaAspiranteVanAparte(t *testing.T) {
 		return Entregar(t.Context(), http.DefaultClient, x.url, 3, firmado(t, e, por[s.Orden[lugar]], b), Comprimir(b), en)
 	}
 	ok(t, da(una, 5, una.Aspirante)) // la sexta del sorteo ya puede
+	for i, dice := range map[int]string{5: "<nil>", 6: "turno"} {
+		if _, err := x.Para(otra.Aspirante).LeToca(3, s.Orden[i], x.ahora, 0); codigo(err) != dice {
+			t.Errorf("a la que sale en el lugar %d le dice %v", i+1, err)
+		}
+	}
 	if c := codigo(da(una, 9, una.Aspirante)); c != "turno" {
 		t.Error("a la décima todavía no le toca, y dice: ", c)
 	}
@@ -130,9 +135,13 @@ func TestLasRespuestasDeUnaAspiranteTraenSuForma(t *testing.T) {
 			t.Error("admite un examen con ", que)
 		}
 	}
+	con := e
+	con.Tareas, con.SusTareas = `{"a":[1,2],"b":[7]}`, `{"c":[3]}`
+	ok(t, mira(con, contestadoPorElla(con, "algo")))
 	for que, f := range map[string]func(*Encargo){
 		"de nadie y con lo que usa la red": func(e *Encargo) { e.Aspirante = "" }, "un nombre que no lo es": func(e *Encargo) { e.Aspirante = "ella" }, "más suyas que de todos": func(e *Encargo) { e.Suyas = e.Preguntas + 1 },
 		"parte de la carrera, y no la hay": func(e *Encargo) { e.DeLaRed, e.PartidaEs = "", "carrera" }, "parte de nadie": func(e *Encargo) { e.PartidaEs = "otra" },
+		"con una lista mal escrita": func(e *Encargo) { e.Tareas = `{"b":[1], "a":[2]}` }, "con una lista vacía": func(e *Encargo) { e.Tareas = "{}" }, "con las suyas mal": func(e *Encargo) { e.SusTareas = "nada" },
 	} {
 		mal := e
 		f(&mal)

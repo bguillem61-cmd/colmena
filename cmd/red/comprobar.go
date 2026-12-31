@@ -14,6 +14,7 @@ import (
 
 	"colmena/interno/app"
 	"colmena/interno/asiento"
+	"colmena/interno/aspirantes"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
 	"colmena/interno/ensenar"
@@ -256,10 +257,20 @@ func nuevoComprobador(ctx context.Context, red perfil.Red, carpeta string, otras
 		}
 		return entornoPython(ctx, red, datos, pedir)
 	}
-	return &asiento.Comprobador{Reglas: reglas, Vigencias: vig, Cadena: k, Azar: az, Puestos: puestos, HTTP: h, Aviso: di, Traer: pedir, Carreras: func(d string) (*carreras.Guarda, error) {
-		return carreras.Nueva(carreras.Config{Dir: d, Local: red.Perfil.Nombre == "local", HTTP: h, Interesa: asiento.Interesa(reglas), Cobra: asiento.Cobra(reglas),
+	conocidas := dePuertas(func(nombre string) (aspirantes.Aspirante, error) { return vigencias.LaAspirante(ctx, pedir, nombre) })
+	return &asiento.Comprobador{Reglas: reglas, Vigencias: vig, Cadena: k, Azar: az, Puestos: puestos, HTTP: h, Aviso: di, Traer: pedir, Aspirantes: conocidas, Carreras: func(d string) (*carreras.Guarda, error) {
+		return carreras.Nueva(carreras.Config{Dir: d, Local: red.Perfil.Nombre == "local", HTTP: h, Interesa: asiento.Interesa(reglas, asiento.Conocidas(reglas, conocidas)), Cobra: asiento.Cobra(reglas),
 			Comprobar: carreras.ConPython(entorno), Mejor: carreras.MejorConPython(entorno)})
 	}}, k, nil
+}
+
+// dePuertas consigue una aspirante por su nombre cuando hace falta: quien comprueba unas cuentas no tiene ninguna guardada.
+type dePuertas func(nombre string) (aspirantes.Aspirante, error)
+
+func (f dePuertas) Todas() []aspirantes.Presentada { return nil }
+func (f dePuertas) De(nombre string) (aspirantes.Aspirante, bool) {
+	a, err := f(nombre)
+	return a, err == nil
 }
 
 // ficheroLocal busca en una carpeta el fichero con ese resumen, se llame como se llame.

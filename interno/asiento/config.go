@@ -228,6 +228,7 @@ type Asiento struct {
 	ia             iaSabida
 	ensenaban      ensenabanEn
 	anunciadas     anunciadas
+	encargos       encargos
 	notas          notasVistas
 	sueltaCarreras func() // deja de necesitar los registros de las carreras; nil si no los usa
 }

@@ -53,8 +53,6 @@ func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigenci
 		return err
 	case n.Mejora <= 0:
 		return fmt.Errorf("según la nota de la semana %d, con eso el modelo no mejora", n.Semana)
-	case con.Solo && n.Mejora < MinimoMejora(con.Red.Perfil):
-		return fmt.Errorf("según la nota de la semana %d, mejora %d milésimas de punto: para cambiar la IA de todos sin que lo pida nadie hacen falta %d", n.Semana, n.Mejora, MinimoMejora(con.Red.Perfil))
 	case n.Antes != antes.Parche.Sigue():
 		return fmt.Errorf("la nota de la semana %d dice que mejora otra cosa, no lo que usa ahora la red: esa carrera partió de antes", n.Semana)
 	}

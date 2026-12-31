@@ -81,12 +81,13 @@ AJUSTES = {
 }
 
 
-def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", carreras=(), extras=None, relevo=None, anadido="", sigue_a="", huella="", aspirante="", **ajustes) -> dict:
+def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", carreras=(), extras=None, relevo=None, anadido="", sigue_a="", huella="", aspirante="", tareas=None, **ajustes) -> dict:
     """Escribe la carpeta de la mesa: ajustes, ejercicios y el añadido de partida. Después nada de esto cambia.
 
     `carreras`: los nombres de todas las que se van a hacer en esta dirección, por orden (turnos.py). `extras`: {equipo: opciones} solo para esta.
     `anadido`: el fichero de lo ya aprendido, para seguir desde ahí y no de cero. `sigue_a`: si es de otra carrera, el identificador de esa. `huella`: la que tiene que tener, si se sabe.
     `aspirante`: el nombre de la IA a la que se enseña (interno/aspirantes); sin él, es la que trae la red desde que nació.
+    `tareas`: lo que practica y lo que sondea, si no es lo de siempre de esa IA (niveles.py).
     `relevo`: los ajustes de una carrera abierta, donde cada cual firma con su cuenta y cualquier mesa puede seguirla y relevar a esta (relevo.py).
     """
     c = Path(carpeta)
@@ -121,6 +122,8 @@ def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", c
         raise SystemExit("para seguir a otra carrera hace falta el fichero de lo que aprendió: --anadido")
     if aspirante:
         conf["aspirante"] = aspirante
+    if tareas:
+        conf |= {k: tareas[k] for k in ("tareas", "sondeo")}
     if relevo:
         conf["relevo"] = relevo
     conf["id"] = hashlib.sha256(fo.linea(conf).encode()).hexdigest()[:64 if relevo else 12]  # con doce cifras se podría fabricar otra que diera lo mismo
@@ -664,6 +667,7 @@ def main() -> None:
     q.add_argument("--sigue-a", default="", metavar="ID", help="con --anadido: la carrera en la que se aprendió eso, para poder demostrar que esta la continúa")
     q.add_argument("--huella", default="", help="con --anadido: la huella que tiene que tener, que es la del paso de la cadena en que se quedó")
     q.add_argument("--aspirante", default="", metavar="SHA256", help="a cuál se enseña, si no es la IA con la que nació la red")
+    q.add_argument("--tareas", type=Path, metavar="F.json", help="lo que practica, si no es lo de siempre de esa IA: lo que escribe «enjambre.niveles siguiente»")
     q.add_argument("--carreras", type=lambda t: [x for x in t.split(",") if x], default=[], help="los nombres de todas las que se harán en esta dirección, por orden")
     q.add_argument("--extras", type=json.loads, default={}, help='JSON {equipo: opciones} solo para esta carrera, por ejemplo {"a3": "--salir-a 12"}')
     for n, v in AJUSTES.items():
@@ -682,7 +686,8 @@ def main() -> None:
         aj = {n: getattr(a, n) for n in AJUSTES if getattr(a, n) is not None}
         if a.cuenta or a.relevo.get("primera"):  # basta con saber la cuenta de la mesa que empieza: su clave puede tenerla otro
             aj = {"guardar": "si"} | aj | {"relevo": relevo.ajustes(a)}
-        c = crear(a.carpeta, json.loads(Path(a.config).read_text()), a.manifiesto, a.banco, a.lista, a.azar, a.nombre, a.carreras, a.extras, anadido=a.anadido, sigue_a=a.sigue_a, huella=a.huella, aspirante=a.aspirante, **aj)
+        c = crear(a.carpeta, json.loads(Path(a.config).read_text()), a.manifiesto, a.banco, a.lista, a.azar, a.nombre, a.carreras, a.extras, anadido=a.anadido, sigue_a=a.sigue_a, huella=a.huella, aspirante=a.aspirante,
+                  tareas=json.loads(a.tareas.read_text(encoding="utf-8")) if a.tareas else None, **aj)
         print(f"{c['ejercicios']} ejercicios; añadido de {sum(x * y for x, y in c['formas'].values()) / 1e6:.1f} millones de números")
         return
     m = Mesa(a.carpeta, ventana.invitacion(), a.publica)

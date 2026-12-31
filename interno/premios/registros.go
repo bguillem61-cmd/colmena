@@ -46,6 +46,7 @@ type Conf struct {
 	Nombre     string
 	Aspirante  string // a cuál se enseña (interno/aspirantes); vacío: la IA con la que nació la red
 	Receta     string // sha256 de lo que no cambia de una semana a otra
+	Tareas     string // lo que practica, si no es lo de siempre de esa IA: {"tarea":[niveles],…}, por orden y sin espacios
 	ParteDe    string // sha256 de lo ya aprendido de lo que parte; vacío si parte de cero
 	SigueA     string // la carrera a la que sigue, si no parte de lo que usa la red
 	Huella     string // de los números con los que empieza
@@ -61,7 +62,7 @@ type Conf struct {
 
 // loDeCadaVez son los ajustes que cambian de una carrera a otra sin que cambie cómo se enseña: no cuentan para la receta.
 var loDeCadaVez = map[string][]string{
-	"": {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras", "aspirante"},
+	"": {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras", "aspirante", "tareas", "sondeo"},
 	"ajustes": {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", // cuánto dura
 		"segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}, // y a qué ritmo
 	"relevo": {"primera", "desde", "hasta", "final"},
@@ -82,6 +83,9 @@ func LeerConf(b []byte) (Conf, error) {
 	texto := func(k string) string { s, _ := o[k].(string); return s }
 	c.ID, c.Nombre, c.ParteDe, c.Manifiesto, c.Banco = texto("id"), texto("nombre"), texto("parte_de"), texto("manifiesto"), texto("banco")
 	c.SigueA, c.Huella, c.Aspirante = texto("sigue_a"), texto("huella"), texto("aspirante")
+	if t, hay := o["tareas"].(map[string]any); hay {
+		c.Tareas = string(justo(nil, t))
+	}
 	delete(o, "id")
 	if c.ID != sobre.ID(justo(nil, o)) {
 		return mal("su identificador no es el que sale de ellos")

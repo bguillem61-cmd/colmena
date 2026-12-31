@@ -36,7 +36,7 @@ type Nota struct {
 	// Las de una aspirante (interno/aspirantes) se aprueban aparte: ninguna para a la de la red ni a las otras. Su «antes» es aquello de lo que partió.
 	Aspirante string `json:"aspirante,omitempty"` // su nombre; vacío: la nota es de la IA de la red
 	Supera    int64  `json:"supera,omitempty"`    // y cuánto supera a la IA de la red, en milésimas de punto; si no la supera, 0
-	// Empeora dice por qué no mejora nada: en lo que nadie practica contesta claramente peor.
+	// Empeora dice por qué no mejora nada: contesta claramente peor en lo que nadie practica o, si es una aspirante, en lo que practica la IA de la red.
 	Empeora bool `json:"empeora,omitempty"`
 }
 

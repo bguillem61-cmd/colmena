@@ -216,9 +216,10 @@ def olvidar(e: ca.Apunte) -> None:
     e.s, e.votos, e.c = {}, [], {k: e.c[k] for k in ("ms", "azar", "paso") if k in e.c}
 
 
-def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corrector=CORRECTOR, sabidas=None, ejercicios_de=None) -> dict:
+def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corrector=CORRECTOR, sabidas=None, ejercicios_de=None, reloj="") -> dict:
     """Lanza Falsa si algo no cuadra. `sabidas`: {ronda: azar} de drand, para comparar el que publica la carrera; si falta alguna, lanza cadena.Faltan. None: eso no se mira.
-    `ejercicios_de`: el fichero de la aspirante a la que se enseña, o vacío si es la IA con la que nació la red; los ejercicios tienen que ser los que salen de lo que practica y de una ronda pública. None: no se mira."""
+    `ejercicios_de`: el fichero de la aspirante a la que se enseña, o vacío si es la IA con la que nació la red; los ejercicios tienen que ser los que salen de lo que practica y de una ronda pública. None: no se mira.
+    `reloj`: el de la red (niveles.py). Con él se rehace también la lista de lo que practica, desde la carrera a la que sigue, y se apunta lo que se ha acertado en esta."""
     d = Path(carpeta)
     conf = json.loads((d / "mesa.json").read_text(encoding="utf-8"))
     ident = cu.sha(cu.linea({k: v for k, v in conf.items() if k != "id"}).encode())
@@ -227,7 +228,7 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
     for n in ("manifiesto.json", "banco.jsonl"):
         pide(cu.sha((d / n).read_bytes()) == conf[n.split(".")[0]], f"{n} no es el de la carrera")
     if ejercicios_de is not None:
-        _los_que_tocan(d, conf, ejercicios_de, sabidas)
+        _los_que_tocan(d, conf, ejercicios_de, sabidas, reloj)
     voc = vocabulario or (d if (d / "tokenizer.json").exists() else "")
     pide(voc, "falta el vocabulario del modelo, para leer las respuestas: --vocabulario tokenizer.json, o el modelo en GGUF")
     mod, _, f = corrector.partition(":")
@@ -278,14 +279,36 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
     if (d / "estado.json").exists():
         dice = {n: q["fuera"] for n, q in json.loads((d / "estado.json").read_text(encoding="utf-8"))["equipos"].items() if q["fuera"]}
         pide(dice == {n: q["fuera"] for n, q in cad.cuentas.items() if q["fuera"]}, "estado.json no echa a los mismos que la cadena")
+    if reloj and ejercicios_de is not None:
+        from . import niveles
+        niveles.apuntar(d, _de_verdad(d), conf, reloj)
     return {"carrera": ident, "apuntes": len(cad.es), "ultimo": cad.ultimo, "malas": malas, "pasos": cad.paso, "fin": cad.fin, "aportes": len(vistos), "notas": notas.puestas, "azares": sum(len(e.c["azar"]) for e in cad.es if e.tipo == "paso")}
 
 
-def _los_que_tocan(d: Path, conf: dict, de: str, sabidas) -> None:
-    """Fabricarlos otra vez tarda alrededor de un minuto, y de una carrera no cambian: se hace una vez, y se apunta. Un puesto comprueba cada semana en una carpeta de paso, dentro de la de la carrera."""
+def _de_verdad(d: Path) -> Path:
+    """La carpeta de una carrera. Un puesto comprueba cada semana en una de paso, dentro de ella."""
+    return d.parent if d.name.startswith("corte-") else d
+
+
+def _la_lista(d: Path, conf: dict, de: str, reloj: str) -> bool:
+    """Lo que practica una carrera que sigue a otra no lo elige quien la abre: sale de lo que se acertó en aquella. Falso si aquí no se puede saber."""
+    from . import ejercicios, niveles
+
+    siempre = ejercicios.de_quien(de)[1]
+    try:
+        toca = niveles.la_que_toca(_de_verdad(d).parent / conf["sigue_a"], siempre, reloj, conf["huella"], conf["azar"])
+    except niveles.SinMedir as e:  # aquí no se puede calcular; los puestos que sí pueden, lo miran
+        print(f"OJO: no sé si lo que practica es lo que toca: {e}", file=sys.stderr)
+        return False
+    pide(niveles.lista_de(conf, siempre) == toca, "lo que practica no es lo que sale de la carrera a la que sigue")
+    return True
+
+
+def _los_que_tocan(d: Path, conf: dict, de: str, sabidas, reloj="") -> None:
+    """Fabricarlos otra vez tarda alrededor de un minuto, y de una carrera no cambian: se hace una vez, y se apunta."""
     from . import ejercicios
 
-    hecho = (d.parent if d.name.startswith("corte-") else d) / "ejercicios.json"
+    hecho = _de_verdad(d) / "ejercicios.json"
     try:
         n = ejercicios.ronda(conf)
         if sabidas is not None:
@@ -293,11 +316,13 @@ def _los_que_tocan(d: Path, conf: dict, de: str, sabidas) -> None:
                 raise ca.Faltan([n])
             pide(sabidas[str(n)] == conf["azar"], f"el azar de sus ejercicios no es el de la ronda {n}")
         if not hecho.exists() or json.loads(hecho.read_text(encoding="utf-8")) != conf["banco"]:
+            se_sabe = not reloj or not conf.get("sigue_a") or _la_lista(d, conf, de, reloj)
             ejercicios.comprobar(conf, de)
-            try:
-                hecho.write_text(json.dumps(conf["banco"]), encoding="utf-8")
-            except OSError:  # se volverá a mirar
-                pass
+            if se_sabe:
+                try:
+                    hecho.write_text(json.dumps(conf["banco"]), encoding="utf-8")
+                except OSError:  # se volverá a mirar
+                    pass
     except ejercicios.NoSon as e:
         raise Falsa(str(e)) from None
 
@@ -329,11 +354,12 @@ def main() -> int:
     q.add_argument("--vocabulario", default="", help="tokenizer.json, su carpeta, o el modelo en GGUF; si no se dice, el de la carpeta")
     q.add_argument("--corrector", default=CORRECTOR, help="modulo:funcion, en vez del de cada ejercicio")
     q.add_argument("--ejercicios-de", metavar="ASP.json", help="mira también que los ejercicios sean los que salen de una ronda pública y de lo que practica esa aspirante; vacío, la IA con la que nació la red")
+    q.add_argument("--reloj", default="", metavar="GENESIS:SEMANA:DIA", help="con --ejercicios-de: el de la red, en segundos. Mira también que la lista de lo que practica sea la que sale de la carrera a la que sigue (niveles.py)")
     q.add_argument("--azar-de", type=Path, metavar="FICHERO", help="{ronda: azar} de drand, con su firma ya comprobada. Si falta alguna, sale con 7 y dice cuáles: {\"faltan_rondas\": […]}")
     a = p.parse_args()
     try:
         sabidas = json.loads(a.azar_de.read_text(encoding="utf-8")) if a.azar_de else {}
-        print(json.dumps(comprobar(a.carpeta, a.carrera, a.desde, a.hasta, a.vocabulario, a.corrector, sabidas, a.ejercicios_de), ensure_ascii=False))
+        print(json.dumps(comprobar(a.carpeta, a.carrera, a.desde, a.hasta, a.vocabulario, a.corrector, sabidas, a.ejercicios_de, a.reloj), ensure_ascii=False))
         return 0
     except ca.Faltan as x:
         print(json.dumps({"faltan_rondas": x.args[0]}))

@@ -50,7 +50,7 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 func (c *Comprobador) laAspirante(ctx context.Context, e uint32, dicen *libro.Resumen, res *Comprobacion, m *miraAspirantes, red *libro.Ensenanza) (x *libro.DeAspirante, porque string) {
 	aviso := func(f string, v ...any) { res.Avisos = append(res.Avisos, fmt.Sprintf(f, v...)) }
 	var suyo *libro.DeAspirante
-	ultimo := ""
+	var hasta *tipos.EnsenadoAspirante
 	if dicen != nil && dicen.Aspirante != nil {
 		y := dicen.Aspirante
 		suyo = &libro.DeAspirante{Aspirante: y.Aspirante, Carrera: y.Carrera, Ultimo: y.Ultimo, Nota: y.Nota, Mejora: y.Mejora, Semana: y.Semana, Unidades: map[common.Address]int64{}, Antes: map[common.Address]int64{}}
@@ -59,7 +59,7 @@ func (c *Comprobador) laAspirante(ctx context.Context, e uint32, dicen *libro.Re
 				suyo.Antes[z.Cuenta] = y.R
 			}
 		}
-		ultimo = y.Ultimo
+		hasta = &tipos.EnsenadoAspirante{ID: y.Aspirante, Carrera: y.Carrera, Ultimo: y.Ultimo, Nota: y.Nota}
 		c.di("La época %d paga también por enseñar a la aspirante %.12s…: compruebo sus registros y su nota", e, y.Aspirante)
 	}
 	if m == nil {
@@ -68,7 +68,10 @@ func (c *Comprobador) laAspirante(ctx context.Context, e uint32, dicen *libro.Re
 		}
 		return nil, ""
 	}
-	q := m.cobra(ctx, e, red, ultimo)
+	if suyo != nil {
+		m.ademas = suyo.Aspirante
+	}
+	q := m.cobra(ctx, e, red, hasta)
 	switch {
 	case suyo == nil && q.x != nil && dicen != nil:
 		aviso("esta época se cerró sin pagar a la aspirante %.12s…, que podía cobrar: o sus registros llegaron tarde o la dejaron fuera", q.x.ID)
@@ -165,7 +168,7 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 		n, _, err := notas.DeLaSemana(ctx, c.Reglas.Red, c.Cadena, c.Traer, w, c.Reglas.Madura(w), ia)
 		return n, err
 	}
-	*m = &miraAspirantes{dir: d, r: c.Reglas, g: g, c: inicios, presupuesto: c.Cadena.Presupuesto, historia: c.historiaDeEnsenar, conNota: func(ctx context.Context, e uint32) ([]string, error) {
+	*m = &miraAspirantes{dir: d, r: c.Reglas, g: g, semana: g.Semana, c: inicios, presupuesto: c.Cadena.Presupuesto, historia: c.historiaDeEnsenar, conNota: func(ctx context.Context, e uint32) ([]string, error) {
 		if c.Reglas.Red.Contratos.Registro == "" {
 			return nil, nil
 		}

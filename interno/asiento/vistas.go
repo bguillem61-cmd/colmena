@@ -357,15 +357,29 @@ type EnsenarVista struct {
 	Cuentas int    `json:"cuentas"`
 	Fichas  int64  `json:"fichas"`
 	Mejora  *int64 `json:"mejora,omitempty"` // la mejora que se paga con su nota, sin lo que ya dijeron las anteriores, en milésimas de punto. Falta si no la hubo
+	// Aspirante es la que cobró esa semana por superar a la IA de la red. Falta si ninguna.
+	Aspirante *AspiranteVista `json:"aspirante,omitempty"`
 }
 
-func deEnsenar(x *libro.Ensenado) *EnsenarVista {
-	if x == nil || x.Carrera == "" {
+// AspiranteVista es lo mismo de una aspirante, con su nombre.
+type AspiranteVista struct {
+	ID      string `json:"id"`
+	U       string `json:"u"`
+	Cuentas int    `json:"cuentas"`
+	Fichas  int64  `json:"fichas"`
+	Mejora  int64  `json:"mejora"`
+}
+
+func deEnsenar(x *libro.Ensenado, y *libro.PagoAspirante) *EnsenarVista {
+	if x == nil || x.Carrera == "" && y == nil {
 		return nil
 	}
 	v := &EnsenarVista{U: x.U.String(), Cuentas: len(x.Cuentas), Fichas: x.T}
 	if x.Nota != "" {
 		v.Mejora = &x.Mejora
+	}
+	if y != nil {
+		v.Aspirante = &AspiranteVista{y.Aspirante, y.U.String(), len(y.Cuentas), y.T, y.Mejora}
 	}
 	return v
 }

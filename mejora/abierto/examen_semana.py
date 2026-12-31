@@ -45,11 +45,12 @@ def reparto(fuera: int) -> dict[str, int]:
     return {"R": fuera - e, "E": e}
 
 
-def practica(fichero: Path | None) -> dict[str, list[int]]:
-    """Las tareas y los niveles que practica una IA: las que dice su fichero (interno/aspirantes) o, sin él, las de siempre."""
+def practica(fichero: Path | None, lista="") -> dict[str, list[int]]:
+    """Las tareas y los niveles que practica una IA: las de `lista`, que es como los dice el encargo si su carrera practicaba otra cosa esa semana; si no, las de su fichero (interno/aspirantes) o, sin él, las
+    de siempre."""
     from banco import gimnasio as gim
 
-    return json.loads(json.loads(fichero.read_bytes())["tareas"]) if fichero else gim.leer_tareas(TAREAS)
+    return json.loads(lista or json.loads(fichero.read_bytes())["tareas"]) if lista or fichero else gim.leer_tareas(TAREAS)
 
 
 def solo_suyas(suyas: dict[str, list[int]], red: dict[str, list[int]]) -> dict[str, list[int]]:
@@ -58,16 +59,21 @@ def solo_suyas(suyas: dict[str, list[int]], red: dict[str, list[int]]) -> dict[s
     return {t: ns for t, ns in r.items() if ns}
 
 
-def preguntas(azar: str, cuantas: int, fuera=0, procesos=1, *, ia: Path | None = None, aspirante: Path | None = None, suyas=0) -> list[dict]:
+def preguntas(azar: str, cuantas: int, fuera=0, procesos=1, *, ia: Path | None = None, tareas="", aspirante: Path | None = None, sus_tareas="", suyas=0) -> list[dict]:
     """Las del examen, por orden de número y con su solución: `cuantas` de lo que se practica, y nunca ninguna que se haya podido practicar; y `fuera`, de lo que no se practica nunca. ia: el fichero
-    de la IA de la red, si no es la de siempre. aspirante: el de la que se examina, con `suyas` preguntas de lo que solo practica ella."""
+    de la IA de la red, si no es la de siempre. aspirante: el de la que se examina, con `suyas` preguntas de lo que solo practica ella. tareas y sus_tareas: lo que practicaban esa semana sus carreras."""
     from . import examen_grande as eg
 
-    az, red = bytes.fromhex(azar), practica(ia)
+    az, red = bytes.fromhex(azar), practica(ia, tareas)
     filas = eg.examen(az, red, {"P": cuantas, **reparto(fuera), "N": 0}, procesos)
     if suyas:
-        filas += [f | {"b": "Q", "id": "Q" + f["id"][1:]} for f in eg.examen(az, solo_suyas(practica(aspirante), red), {"P": suyas, "R": 0, "E": 0, "N": 0}, procesos)]
+        filas += [f | {"b": "Q", "id": "Q" + f["id"][1:]} for f in eg.examen(az, solo_suyas(practica(aspirante, sus_tareas), red), {"P": suyas, "R": 0, "E": 0, "N": 0}, procesos)]
     return sorted(filas, key=lambda f: f["id"])
+
+
+def las_de(cabeza: dict, azar: str, ia: Path | None, aspirante: Path | None) -> list[dict]:
+    """Las del examen que dice esa cabeza. Las fabrica quien contesta, y otra vez quien corrige."""
+    return preguntas(azar, cabeza["preguntas"], cabeza.get("fuera", 0), ia=ia, tareas=cabeza.get("tareas", ""), aspirante=aspirante, sus_tareas=cabeza.get("sus_tareas", ""), suyas=cabeza.get("suyas", 0))
 
 
 def quienes(cabeza: dict, f: dict) -> tuple[str, ...]:
@@ -247,7 +253,7 @@ def main(argv=None) -> int:
     if any(cabeza.get(k, "") != (sha256_fichero(f) if f else "") for k, f in (("ia", a.ia), ("aspirante", a.aspirante))):
         raise SystemExit("la IA que se examina, o la de la red, no es la que dice el encargo")
     fase("las preguntas")
-    filas = preguntas(a.azar, cabeza["preguntas"], cabeza.get("fuera", 0), ia=a.ia, aspirante=a.aspirante, suyas=cabeza.get("suyas", 0))
+    filas = las_de(cabeza, a.azar, a.ia, a.aspirante)
     dice(f"{len(filas)} preguntas de la ronda {cabeza['ronda']}, {cabeza.get('fuera', 0)} de ellas de lo que nadie practica")
     if a.motor:
         import os

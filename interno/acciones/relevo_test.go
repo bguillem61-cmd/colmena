@@ -163,6 +163,9 @@ func TestLosPuestosFirmanSolosElRelevo(t *testing.T) {
 	m.nota(una.ID(), 0, 0, 6000, otro)
 	m.nota(una.ID(), 1, 3000, 9000, sabe)
 	m.nota(dos.ID(), 1, 7000, 8000, otro)
+	tres := m.ella("tres", "", 24)
+	m.nota(tres.ID(), 0, 0, 5500, otro)
+	m.nota(tres.ID(), 1, 0, 5500, otro)
 	m.nota("", 1, 30_000, 0, otro) // la propia red también ha mejorado, y mucho
 	huella, err := aprendido.Huella(sabe)
 	ok(t, err)
@@ -282,5 +285,39 @@ func TestLosPuestosFirmanSolosElRelevo(t *testing.T) {
 	m.nota(dos.ID(), e+1, 0, 5500, otro)
 	if g := m.gana(); g != "dos" {
 		t.Error("con dos semanas buenas contra la nueva gana ", g)
+	}
+}
+
+// Lo que cuenta es superar a la IA que usa ahora la red. Si entre medias ha pasado a usar lo que aprendió otra semana, el examen de antes ya no lo dice. Si es lo que aprendió esa misma semana, sí: también se la
+// comparó con eso.
+func TestLoExaminadoContraOtraNoVale(t *testing.T) {
+	uno, _ := mentira.Uno(1)
+	dos, _ := mentira.Uno(2)
+	suyo, _ := mentira.Uno(3)
+	for _, x := range []struct {
+		que   string
+		usa   []byte
+		seman uint32
+		gana  string
+	}{{"lo de esa semana", uno, 1, "una"}, {"lo de la siguiente", dos, 2, ""}} {
+		m := nuevoConAspirantes(t)
+		m.nota(m.ella("una", strings.Repeat("0", 64), 24).ID(), 1, 0, 9000, suyo)
+		m.nota("", 1, 6000, 0, uno)
+		m.nota("", 2, 7000, 0, dos)
+		if g := m.gana(); g != "una" {
+			t.Fatal("antes de cambiar nada gana ", g)
+		}
+		l := m.lista()
+		h, err := mejoras.De(t.Context(), m.traer, l.Ultima(), x.usa, deFicheros)
+		ok(t, err)
+		for _, b := range h.Ficheros {
+			m.poner(b)
+		}
+		v := vigencias.Vigencia{V: 1, Red: m.red.Contratos.Liquidador, N: 1, Desde: l.PrimerTurno(m.ahora()), Trabajos: h.Trabajos}
+		sha, _ := hex.DecodeString(m.poner(v.Fichero()))
+		ok(t, m.Aprobar(t.Context(), vigencias.Clave(1), [32]byte(sha), deFicheros+"/"+hex.EncodeToString(sha)))
+		if g := m.gana(); g != x.gana {
+			t.Errorf("si la red ya usa %s, gana «%s» y tenía que ganar «%s»", x.que, g, x.gana)
+		}
 	}
 }

@@ -106,6 +106,24 @@ func (g *Guarda) entra(id string, p Peso) bool {
 	return delante < g.l.Ajenas
 }
 
+// DeLaSemana son las carreras que cerraron algún paso entre dos momentos y de las que conviene coger enseguida lo aprendido: de la IA de la red, tres; de las aspirantes, las que se guardan enteras. Las abre
+// cualquiera: si unas pudieran quitar el turno a otras, con tres vacías nadie examinaría a las demás.
+func (g *Guarda) DeLaSemana(desde, hasta int64) (l []Una) {
+	n := 0
+	for _, u := range g.Todas() {
+		if !u.Registros.Tiene(desde, hasta) {
+			continue
+		}
+		if p, suya := g.deAspirante(u.Registros); suya && g.entra(u.Conf.ID, p) {
+			l = append(l, u)
+		} else if !suya && n < 3 {
+			n++
+			l = append(l, u)
+		}
+	}
+	return l
+}
+
 // sitioAjeno es haySitio para la carrera de una aspirante.
 func (g *Guarda) sitioAjeno(l []*carrera) (fuera []*carrera, err error) {
 	var sobran []*carrera

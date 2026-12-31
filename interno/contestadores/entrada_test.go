@@ -34,8 +34,8 @@ func TestQuienContestaNoEligeLaEntrada(t *testing.T) {
 	primeras := map[string]int{}
 	for range 400 {
 		a, s := g.ParaEntrar(falsos.Dir(k))
-		if len(s) != 0 || len(a) != 4 {
-			t.Fatalf("%v %v", a, s)
+		if slices.Sort(s); len(a) != 4 || !slices.Equal(s, []string{"http://127.0.0.1:91", "http://127.0.0.1:92"}) { // por ellas, solo si no queda otra y con permiso
+			t.Fatalf("ajenas %v, suyas %v", a, s)
 		}
 		primeras[a[0]]++
 	}

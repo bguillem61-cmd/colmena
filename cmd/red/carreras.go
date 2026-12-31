@@ -40,7 +40,7 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 		}
 		return nil
 	}
-	return carreras.Nueva(carreras.Config{Dir: filepath.Join(s.carpetaRed(), "carreras"), Local: local, SinMesa: s.sinMesa.Load, Interesa: asiento.Interesa(r, asiento.Conocidas(r, s.puerta.Aspirantes())), Reservada: asiento.Reservada(r),
+	return carreras.Nueva(carreras.Config{Dir: s.carpetaCarreras(), Local: local, SinMesa: s.sinMesa.Load, Interesa: asiento.Interesa(r, asiento.Conocidas(r, s.puerta.Aspirantes())), Reservada: asiento.Reservada(r),
 		Aspirante: asiento.PesoDe(r, ensenaban), Dia: dia, Cobra: asiento.Cobra(r), HTTP: enlace.NuevoHTTP(local),
 		Mesas: s.mesas, Puestos: func() (l []string) {
 			for i := range tipos.NumPuestos {
@@ -57,6 +57,9 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 			return ""
 		}})
 }
+
+// carpetaCarreras es donde se guardan sus registros, cada una en la suya.
+func (s *servidor) carpetaCarreras() string { return filepath.Join(s.carpetaRed(), "carreras") }
 
 // mesas son los sitios en los que se busca una carrera: las que dice la red, las que diga quien lleva este servidor y las que se han apuntado solas en
 // su puerta. Nadie tiene que admitir a nadie.
@@ -111,6 +114,7 @@ func entornoPython(ctx context.Context, red perfil.Red, carpeta string, traer vi
 		}
 		return vocabulario(ctx, a.Vocabulario, carpeta, traer)
 	}
+	e.Reloj = ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}.Reloj()
 	// Los ejercicios los fabrica otra vez cada puesto. En las pruebas de una máquina, las carreras de la IA sin nombre llevan los que ponga la prueba.
 	e.EjerciciosDe = func(ctx context.Context, ia string) (string, bool, error) {
 		if ia == "" {

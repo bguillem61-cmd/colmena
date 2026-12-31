@@ -85,10 +85,12 @@ def corregir(rutas: list[Path], azar: str, ensayo=False, ia: Path | None = None,
             n = cabeza["preguntas"], cabeza.get("fuera", 0), cabeza.get("suyas", 0)
             pide(all(type(x) is int for x in n) and (20 if not ensayo else 2) <= n[0] <= 3000 and all(0 <= x <= 3000 for x in n[1:]), "tiene un número de preguntas imposible")
             pide(all(cabeza.get(k, "") == v for k, v in son.items()), "es de otra IA")
-            if n not in hechas:
-                hechas[n] = es.preguntas(azar, n[0], n[1], ia=ia, aspirante=aspirante, suyas=n[2])
-                funciona(hechas[n])  # si aquí no se puede corregir, no es que el examen no valga
-            r.append(_corregir(hechas[n], cabeza, ls[1:]))
+            k = *n, cabeza.get("tareas", ""), cabeza.get("sus_tareas", "")
+            pide(all(type(x) is str for x in k[3:]), "no dice bien qué se practicaba")
+            if k not in hechas:
+                hechas[k] = es.las_de(cabeza, azar, ia, aspirante)
+                funciona(hechas[k])  # si aquí no se puede corregir, no es que el examen no valga
+            r.append(_corregir(hechas[k], cabeza, ls[1:]))
         except (NoSale, KeyError, TypeError, ValueError, RecursionError) as e:
             r.append({"no_vale": str(e) if isinstance(e, NoSale) else f"está mal escrito ({type(e).__name__})"})
     return r
@@ -124,13 +126,16 @@ def _corregir(filas: list[dict], cabeza: dict, ls: list[bytes]) -> dict:
     from abierto.cuentas import suelta
 
     pide(len(ls) == len(filas) + 1 and not ls[-1], f"trae {len(ls) - 1} respuestas y son {len(filas)}")
-    dentro, fuera = [], []  # de cada pregunta, quién la contesta bien
+    dentro, fuera, de_la_red = [], [], []  # de cada pregunta, quién la contesta bien. de_la_red: las de dentro que son de lo que practica la IA de la red
     for f, l in zip(filas, ls):
         x, toca = json.loads(l), es.quienes(cabeza, f)
         pide(type(x) is dict and set(x) == {"id", *toca} and x["id"] == f["id"], "no contesta a las preguntas que tocan, o no por su orden")
         for y in (x[q] for q in toca):
             pide(type(y) is dict and set(y) == {"texto", "final", "fichas"} and type(y["texto"]) is str and y["final"] in es.FINALES and type(y["fichas"]) is int and 0 <= y["fichas"] <= f["max"], "trae respuestas mal escritas")
-        (dentro if f["b"] in "PQ" else fuera).append({q: bien(f, x[q]["texto"], x[q]["final"]) for q in toca})
+        b = {q: bien(f, x[q]["texto"], x[q]["final"]) for q in toca}
+        (dentro if f["b"] in "PQ" else fuera).append(b)
+        if f["b"] == "P":
+            de_la_red.append(b)
     margen = lambda l, a, b: suelta([100 * (x[b] - x[a]) for x in l])  # lo que acierta b de más que a, con su margen del 95 %
     bajo = lambda a, b: max(0, int((1000 * margen(dentro, a, b).bajo()).to_integral_value(ROUND_FLOOR)))
     cien = lambda l, q: round(float(100 * F(sum(x[q] for x in l), len(l))), 2)
@@ -146,8 +151,10 @@ def _corregir(filas: list[dict], cabeza: dict, ls: list[bytes]) -> dict:
     if fuera:
         # Solo si baja claramente: el margen del 95 % entero por debajo de cero. La IA de la red se compara siempre con el modelo de fábrica, para que muchas bajadas pequeñas seguidas acaben viéndose.
         r |= {"fuera": len(fuera), "fuera_antes": cien(fuera, antes), "fuera_despues": cien(fuera, despues), "empeora": margen(fuera, antes, despues).alto() < 0}
-        if r["empeora"]:
-            r |= dict.fromkeys(r.keys() & {"mejora", "supera"}, 0)
+    if cabeza.get("aspirante") and margen(de_la_red, "red", "suya").alto() < 0:
+        r["empeora"] = True  # con tareas fáciles que solo practica ella ganaría de media, y sería peor en lo que practica la red
+    if r.get("empeora"):
+        r |= dict.fromkeys(r.keys() & {"mejora", "supera"}, 0)
     return r
 
 

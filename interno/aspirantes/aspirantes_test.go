@@ -34,6 +34,7 @@ func TestLeer(t *testing.T) {
 		"no dice qué hace falta":   {`"tarjeta_gb":24`, `"tarjeta_gb":0`},
 		"una letra que no se ve":   {`Qwen3.6 de`, "Qwen3.6\u2028de"},
 		"una dirección sin cifrar": {`https://huggingface.co/unsloth`, `http://huggingface.co/unsloth`},
+		"practica lo reservado":    {`\"power_function\":[10,11,12,13]`, `\"quantum_lock\":[1]`},
 	} {
 		x := strings.Replace(string(b), cambio[0], cambio[1], 1)
 		if x == string(b) {
@@ -58,5 +59,16 @@ func TestDentro(t *testing.T) {
 	grande, ok := Dentro().De("74b4eae99485d08299b848fb947279deb75bb2870d12fa77f498083a1d0104d9")
 	if !ok || !strings.Contains(string(b), `"receta": "`+grande.Receta+`"`) || !strings.Contains(string(b), `"vocabulario": "`+grande.Vocabulario+`"`) {
 		t.Fatal("la del modelo grande no lleva la receta que paga la red")
+	}
+}
+
+// La lista de lo que solo se examina es la misma en los dos programas. Que sea la del gimnasio lo mira mejora/pruebas/test_aspirantes.py.
+func TestLasReservadasSonLasMismas(t *testing.T) {
+	b, err := os.ReadFile("../../mejora/aspirantes.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if quiero := `RESERVADAS = ("` + strings.Join(reservadas, `", "`) + `")`; !strings.Contains(string(b), quiero) {
+		t.Error("en mejora/aspirantes.py no está ", quiero)
 	}
 }

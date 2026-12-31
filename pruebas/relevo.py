@@ -52,7 +52,7 @@ class Solos(Prueba):
 
 class Red(dos.Red):
     def __init__(s, x, dia):
-        super().__init__(x, dia)
+        super().__init__(x, dia, preguntas=120, fuera=20)  # a los modelos diminutos, que leen byte a byte, lo de fuera les cuesta mucho y no aciertan ninguna
         s.k = c2.Cadena(s.R)
         s.ella = dos.h(s.ia["aspirante"])
 
@@ -97,7 +97,8 @@ def probar(x, dia: int, cobro: bool) -> int:
     x.dice(f"tres servidores con los nueve puestos. La red nace con «{s.man['red']['modelo']['nombre']}». Una semana dura {7 * dia} s y va por la {s.semana()}")
     s.orden("aspirante", "presentar", x.d / "aspirante" / "asp.json", datos="otra-gente")
     x.hasta("las tres puertas tienen a la aspirante", lambda: all(s.ella in r.get(v["url"] + "/v1/aspirantes").decode() for v in s.serv.values()), 30, s.vivos)
-    s.abre_ella(2)
+    x.hasta("empieza la primera semana", lambda: s.semana() >= 0, 10 * dia, s.vivos)
+    s.abre_ella(2)  # su mesa abre ella sola la de cada semana, que sigue a la anterior
     for i in range(3):
         s.ensena(f"red{i}", i)
     for i in range(2):

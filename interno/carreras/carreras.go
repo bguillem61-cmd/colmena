@@ -157,6 +157,7 @@ type Guarda struct {
 	gastos  map[string]*gasto    // de cada red, lo que se ha bajado en balde
 	redes   map[string]string    // desde qué red contestó la última vez cada dirección
 	python  chan struct{}        // comprobar una semana es pesado: una a la vez
+	prisa   prisa                // y las de la IA de la red, antes que las de las aspirantes
 	apurada bool                 // queda poco sitio
 	sobran  map[string]bool      // carreras ya pagadas que se quitaron por falta de memoria: no se vuelven a bajar
 	techo   int64                // sin sitio para todo, lo que escribieron los equipos desde este momento, en milésimas, no se guarda; 0 = sin techo
@@ -449,12 +450,15 @@ func (g *Guarda) Todas() (l []Una) {
 	return l
 }
 
-// Ensenando dice quién enseña ahora: las cuentas con algo dentro de lo cerrado en la última hora de la carrera que va por delante, por qué paso va y cuándo lo cerró.
+// Ensenando dice quién enseña ahora a la IA de la red: las cuentas con algo dentro de lo cerrado en la última hora de la carrera que va por delante, por qué paso va y cuándo lo cerró.
 // Un paso dura un cuarto de hora: quien no sale en cuatro seguidos ya no está. Nada si no hay ninguna en marcha.
 func (g *Guarda) Ensenando(ahora time.Time) (cuentas []common.Address, paso int, ms int64) {
 	desde := ahora.Add(-time.Hour).UnixMilli()
 	var r *premios.Registros
 	for _, u := range g.Todas() {
+		if _, ajena := g.deAspirante(u.Registros); ajena {
+			continue
+		}
 		if n := len(u.Registros.Cadena); n > 0 && !u.Registros.Cadena[n-1].Fin && u.Registros.Cadena[n-1].Ms >= max(desde, ms+1) {
 			r, ms = u.Registros, u.Registros.Cadena[n-1].Ms
 		}
@@ -502,6 +506,75 @@ func claveDe(ultimo string, desde, hasta int64) string {
 	return fmt.Sprintf("%s-%d-%d", ultimo, desde, hasta)
 }
 
+// ErrSinComprobar: esa semana de esa carrera todavía no se ha comprobado aquí.
+var ErrSinComprobar = errors.New("todavía no se han comprobado los registros de esa carrera")
+
+// Hecha es Semana si ya se ha comprobado, sin esperar a nada.
+func (g *Guarda) Hecha(id, ultimo string, desde, hasta int64) (*Semana, error) {
+	k := g.carrera(id)
+	if k == nil {
+		return nil, fmt.Errorf("%w: no conozco esa carrera", premios.ErrFaltan)
+	}
+	k.ojo.RLock()
+	defer k.ojo.RUnlock()
+	clave := claveDe(ultimo, desde, hasta)
+	if s, err := k.hechas[clave], k.malas[clave]; s != nil || err != nil {
+		return s, err
+	}
+	return nil, ErrSinComprobar
+}
+
+// prisa lleva la cuenta de quién espera a comprobar algo de la IA de la red. Comprobar una semana puede tardar horas, y eso no espera a las aspirantes.
+type prisa struct {
+	mu      sync.Mutex
+	esperan int
+	corta   context.CancelFunc // para la de una aspirante, si es lo que se está comprobando
+}
+
+// errCede: se ha dejado a medias la de una aspirante porque había que comprobar algo de la IA de la red. Se hará después.
+var errCede = fmt.Errorf("%w: primero va la de la IA de la red", ErrSinComprobar)
+
+// turnoDePython espera a que no se esté comprobando otra. Si lo que se comprueba es de una aspirante y esta es de la IA de la red, la otra se corta.
+func (g *Guarda) turnoDePython(ctx context.Context, ajena bool) (context.Context, func(), error) {
+	p := &g.prisa
+	if !ajena {
+		p.mu.Lock()
+		p.esperan++
+		if p.corta != nil {
+			p.corta()
+		}
+		p.mu.Unlock()
+		defer func() {
+			p.mu.Lock()
+			p.esperan--
+			p.mu.Unlock()
+		}()
+	}
+	select {
+	case g.python <- struct{}{}:
+	case <-ctx.Done():
+		return ctx, nil, ctx.Err()
+	}
+	if !ajena {
+		return ctx, func() { <-g.python }, nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.esperan > 0 {
+		<-g.python
+		return ctx, nil, errCede
+	}
+	ctx, p.corta = context.WithCancel(ctx)
+	corta := p.corta
+	return ctx, func() {
+		p.mu.Lock()
+		p.corta = nil
+		p.mu.Unlock()
+		corta()
+		<-g.python
+	}, nil
+}
+
 // Semana da lo que enseñó cada cuenta en los pasos cerrados entre dos momentos, con la cadena cortada en un apunte. La primera vez comprueba los
 // registros enteros, que puede tardar. premios.ErrFaltan si aún no está todo.
 func (g *Guarda) Semana(ctx context.Context, id, ultimo string, desde, hasta int64) (*Semana, error) {
@@ -531,16 +604,19 @@ func (g *Guarda) Semana(ctx context.Context, id, ultimo string, desde, hasta int
 		g.mu.Unlock()
 		return nil, fmt.Errorf("%w: de lo que escribieron los equipos faltan %d ficheros%s", premios.ErrFaltan, len(f), g.porque(k))
 	}
-	select {
-	case g.python <- struct{}{}:
-		defer func() { <-g.python }()
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	_, ajena := g.deAspirante(k.registros())
+	ctx, soltar, err := g.turnoDePython(ctx, ajena)
+	if err != nil {
+		return nil, err
 	}
+	defer soltar()
 	if s, err := sabida(); s != nil || err != nil { // puede que la haya comprobado otro mientras se esperaba
 		return s, err
 	}
 	s, err := g.comprobar(ctx, k, r, desde, hasta)
+	if ajena && errors.Is(err, context.Canceled) {
+		err = errCede
+	}
 	k.ojo.Lock()
 	defer k.ojo.Unlock()
 	if errors.Is(err, ErrNoCuadra) {

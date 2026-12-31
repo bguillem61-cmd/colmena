@@ -681,7 +681,9 @@ Quien lleva el servidor puede permitir una que no lo cumpla, pero tiene que deci
 
 **Sin que la pida nadie.** Con `--mejoras-solas si`, los puestos de un servidor firman también una que nadie les ha permitido. Tiene que cumplir más cosas: que tengan los registros de la carrera comprobados, que la carrera
 se pudiera pagar, que de la vigencia anterior a esta no cambie nada más que `parche`, que le sume algo nuevo al modelo, que tres puestos no hayan vetado antes sumarle eso mismo ni algo por lo que pasó mientras se
-aprendía (se compara la huella de los números, no el fichero, y se mira también en las carreras a las que sigue, hasta llegar a lo que usa ahora la red), y no ser de las que confirman algo vetado (`tras_veto`). Lo
+aprendía (se compara la huella de los números, no el fichero, y se mira también en las carreras a las que sigue, hasta llegar a lo que usa ahora la red), y no ser de las que confirman algo vetado (`tras_veto`). Si esa
+semana u otra después ha ganado una aspirante, va ella (más abajo, «El relevo»). Y en una red pública los puestos no proponen ni firman solos una con menos de 5.000 milésimas en su nota: cada cambio borra lo que aún no
+se había pagado. Lo
 demás solo lo permite una persona, y también si no se puede saber: cada servidor apunta qué sumaba cada cambio en cuanto se anuncia, por si después quitan los ficheros. Y tiene que ser, letra por letra, la que escribiría el propio programa. La propone un puesto cada vez, en su puerta: cada 4 DIA desde que se aprobó la nota hay una `ronda`, empieza el puesto
 `(−ronda) mod 9`, y cada DIA/4 le toca al siguiente. Sus firmas caducan cuando acaba la ronda y empieza a valer en cuanto se puede. Quien la recibe la escribe por su cuenta y compara. Así nadie elige ni el motivo ni
 la fecha, y un puesto malo no puede enseñar una distinta a cada uno para que no se junten seis firmas. Con seis, la anuncian ellos. Y no vetan una que cumpla todo lo anterior, aunque la haya redactado otra persona.
@@ -706,14 +708,16 @@ su época: desde entonces a todos les sale la misma. Lo escribe `python -m premi
 Antes de firmarla, un puesto mira que la semana haya acabado y no tenga ya nota, que dé tiempo a aprobarla (`caduca + 8 DIA ≤ madurez`), que `antes` sea lo que usaba la red en algún turno de esa semana, o lo que ya se
 haya aprobado que use después; que la ronda de drand sea posterior al apunte que se examina, y repite la
 cuenta: fabrica otra vez las preguntas con el azar de esa ronda, vuelve a corregir todas las respuestas y la mejora tiene que salir igual. `M` es el extremo bajo del margen del 95 % en lo que se practica, con
-preguntas nuevas, en milésimas de punto y sin decimales; si no pasa de cero, 0. Lo que un puesto sin tarjeta no puede ver es si las respuestas son de verdad de ese modelo. Están publicadas, y quien tenga una puede
+preguntas nuevas, en milésimas de punto y sin decimales; si no pasa de cero, 0. Detrás de `mejora` puede llevar `"empeora":true`: en lo que nadie practica contesta claramente peor, y por eso `M` es 0. Lo que un puesto sin tarjeta no puede ver es si las respuestas son de verdad de ese modelo. Están publicadas, y quien tenga una puede
 repetirlas: hay 7 DIA para pararla.
 
 **La nota que pone la propia red.** Nadie la pide y nadie la prepara. Con `F` el final de la semana (los plazos, en `interno/examenes/encargo.go`):
 
 1. *Qué se examina.* A `F + 1 DIA`, cada puesto mira qué carrera pagaría esa semana sin nota, contando de cada cadena solo lo cerrado hasta esa hora. Se examina su último paso: el final si ya ha acabado
-   y, si sigue, el último de antes de `F`. `antes` es lo aprendido de la última vigencia aprobada antes de `F + 1 DIA`. La ronda `R` es la primera de después de esa hora. Las preguntas son las del perfil
-   (`ensenar.preguntas`; si no lo dice, 1.500 en una red pública y 120 en las demás). A todos los puestos les sale lo mismo, y lo enseñan en `GET /v1/examenes`. Lo que se cierre después
+   y, si sigue, el último de antes de `F`. `antes` es lo aprendido de la última vigencia aprobada antes de `F + 1 DIA` que enseñe a la misma IA. La ronda `R` es la primera de después de esa hora. Las preguntas son las
+   del perfil (`ensenar.preguntas`; si no lo dice, 1.500 en una red pública y 120 en las demás), de lo que practicaba esa carrera, y además otras de lo que no practica nadie nunca (`ensenar.fuera`: 390 y 60), que
+   también salen de `R`: la mitad en español, y como mucho una de cada uno de sus 90 tipos, y las demás de las 12 tareas reservadas. Si la IA de la red fue una aspirante, el encargo la nombra en `ia`; si su
+   carrera practicaba otra cosa esa semana, va en `tareas`. A todos los puestos les sale lo mismo, y lo enseñan en `GET /v1/examenes`. Lo que se cierre después
    no lo cambia. Si otro puesto dice otra cosa, uno lo vuelve a mirar con sus registros, por si le faltaba una carrera, y se queda con lo que le salga a él. Si a una carrera le falta algo y ya hay otra buena,
    se la espera 3 DIA. **Si se podrían pagar dos, las dos con trabajo comprobado y abiertas por puestos distintos, y ninguna releva a la otra, no se examina ninguna:** un solo puesto podría inventarse una en la que
    solo enseñan y se examinan cuentas suyas. Se avisa en la página Estado de qué puesto abrió cada una, y la nota la decide una persona, como la que se prepara a mano. Una releva a otra si la sigue (`sigue_a`) y
@@ -721,19 +725,41 @@ repetirlas: hay 7 DIA para pararla.
 2. *Quién contesta.* Solo cuentas con unidades comprobadas esa semana en esa carrera, por el orden de `-ln(x)/unidades`, de menor a mayor. `x` está entre 0 y 1 y sale de `sha256("rv1/examen/sorteo" ‖ azar de R ‖
    carrera ‖ semana en 4 bytes ‖ cuenta)`: sus primeros 8 bytes sin los 11 bits de abajo, más un medio, entre 2^53. Se llama a los tres primeros y, cada `P`, a tres más, hasta 30. `P` es 2 DIA, o
    10 minutos si es más, sin pasar de tres quintos del tiempo que hay hasta que se cierra.
-3. *Qué entregan.* Un fichero de líneas. La primera es el encargo con `"cuenta"` al final. Detrás, una por pregunta y por orden: `{"antes":{"fichas":n,"final":"eog","texto":"…"},"despues":{…},"id":"P-0001"}`. Se contesta sin azar,
+3. *Qué entregan.* Un fichero de líneas. La primera es el encargo con `"cuenta"` al final. Detrás, una por pregunta y por orden: `{"antes":{"fichas":n,"final":"eog","texto":"…"},"despues":{…},"id":"P-0001"}`. En las de fuera, en vez de `antes`, `fabrica`: el
+   modelo tal como lo dejó quien lo hizo. Con la IA de ahora no se verían muchas bajadas pequeñas seguidas. Se contesta sin azar,
    sin pensar en voz alta y con 2.048 fichas como mucho. Lo firman con la clave de cobro: `rv1/examen\nred: …\nsemana: …\ncarrera: …\nsha256: …`. Va comprimido a los puestos, en
    `POST /v1/examenes/<semana>?cuenta=…&sha256=…&firma=…`. Un puesto solo coge el de quien ya ha sido llamado, uno por cuenta, de 16 MB como mucho. No enseña lo que contestó nadie hasta que están los tres
    primeros o ha pasado `P`: si no, se copiaría.
 4. *Qué exámenes entran.* Los tres primeros del sorteo en cuanto están. Pasado `P`, los tres mejor puestos de los que valen. Desde `F + 18 DIA` bastan dos. En estos dos casos no se propone ni se firma hasta 10 minutos
    después del plazo (o medio DIA, si es menos): hasta entonces los puestos no se pueden copiar los exámenes, y puede que uno esté en un solo servidor. De tres, `M` es la del medio; de dos, la menor; con uno
-   no hay nota. El paquete lleva `encargo.json`, `firmas.json` y los exámenes; la cuenta la repite `python -m premios.nota comprobar`.
+   no hay nota. Si en las de fuera el extremo alto del margen del 95 % (lo aprendido menos el de fábrica) queda por debajo de cero, la mejora de ese examen es 0; si les pasa a dos de tres, o a uno de dos, la nota lleva
+   `empeora`. El paquete lleva `encargo.json`, `firmas.json` y los exámenes; la cuenta la repite `python -m premios.nota comprobar`.
 5. *Quién la firma.* Los puestos la proponen por turnos, en rondas de 4 DIA que empiezan en `F + 1 DIA`. Uno firma sin permiso de su dueño solo si es la de este encargo, sale la cuenta, a todos los que
    examinan les tocaba, se ha esperado a quien había que esperar, no falta ningún examen que él conociera y que fuera antes, y está escrita letra por letra como la escribiría el programa. Se aprueba con el mismo
    aviso y el mismo veto que las demás. Los otros tres vetan la que no cumpla lo mismo a la hora en que se anunció; ahí solo cuenta como callado un examen que conocieran un DIA antes. A quien le
    falte algo para comprobarla la vuelve a mirar, y no la veta hasta el último DIA de aviso. La que prepara una persona sigue valiendo si la permite el dueño de seis puestos.
 
 `--notas-solas no` lo apaga en un servidor. Entonces sus puestos no las firman, y vetan las que no les permita su dueño, como cualquier otra decisión: con tres puestos así no sale ninguna sola. Viene encendido en todas las redes: la nota solo decide cuánto se crea. Que lo aprendido pase a ser la IA de todos es otra decisión, la de `--mejoras-solas`.
+
+**El examen y la nota de una aspirante.** Otra IA que alguien ha presentado (`interno/aspirantes`; su nombre es el sha256 de su fichero) hace el mismo examen. Es otro encargo de la misma semana, y su nota se aprueba aparte,
+con el nombre `rv1/nota/<aspirante>/<semana>`: ninguna para a la de la red ni a las otras. Se examinan tres por semana como mucho (`asiento.ParaExaminarAspirantes`). Lo que cambia:
+- *El encargo* lleva además, si no están vacíos, `aspirante`, `sus_tareas` (lo que practicaba su carrera, si no es lo que dice su fichero), `suyas`, `usa` (lo aprendido que usa la red), `de_la_red` (lo que ha aprendido su
+  carrera esa semana, si es otra cosa) y `partida_es`. `carrera`, `apunte`, `huella` y `despues` son de la aspirante, y `antes`, aquello de lo que partió.
+- *Las preguntas* son las mismas de la IA de la red, y `suyas` más de las tareas y niveles que practica ella y la red no: tantas por tarea como de las de la red, redondeando al más cercano, y en total no más que las de la red.
+- *Quién contesta:* los que enseñaron esa semana a la IA de la red, por el mismo sorteo, con la carrera de la aspirante en la cuenta de `x`. Se llama a seis cada vez, porque habrá quien no tenga sitio para otro modelo. Valen
+  igual los tres primeros. En las rutas de los exámenes se añade `aspirante=<nombre>`.
+- *Cada línea* lleva `suya`, `red` (la IA de la red), `carrera` (lo que ha aprendido su carrera; falta si no hay `de_la_red`) y `partida` (aquello de lo que partió ella; falta si `partida_es` dice que es lo mismo que contesta
+  `red` o `carrera`). En las de fuera, solo `suya` y `red`.
+- *La nota* lleva detrás de `mejora` su `aspirante` y `supera`. `supera` es el menor de los extremos bajos de `suya − red` y `suya − carrera`; `mejora`, el menor de `supera` y el de `suya − partida`: un modelo que ya venía mejor de
+  fábrica puede ganar, y no se paga por ello. Las dos son 0 si el extremo alto de `suya − red` queda por debajo de cero en las de fuera, o en las que practica la IA de la
+  red, sin contar las `suyas`, que las elige ella. Cada una es la del medio de tres, o la menor de dos.
+- *La dirección* en la que se aprueba acaba en `?aspirante=<nombre>`: con lo que hay en la cadena se sabe de cuál es, sin conocerlas todas.
+
+**El relevo.** Con `--mejoras-solas si`, los puestos hacen que una aspirante pase a ser la IA de la red. No lo decide nadie: sale de las notas aprobadas de las últimas 8 semanas, empezando por la más nueva. Gana la que tenga mayor
+`supera`, y si empatan, la de menor nombre, entre las que cumplen esto: `supera` ≥ 5.000; si es otro modelo (otro sha256 de los pesos), también en la semana anterior; pide como mucho 24 GB de tarjeta; se la comparó con lo que usa
+ahora la red, o con lo que aprendió esa misma semana su carrera si es eso lo que usa ahora; y tres puestos no la han parado antes. La vigencia lleva `"aspirante"` en su primer trabajo de `intentos`, la ficha de ella con lo aprendido
+en `parche`, en un fichero que se llama `red-<8 letras de su nombre>-1.gguf`, y los mismos trabajos de antes. Empieza en el primer turno de una semana, la primera que dé tiempo. Lo demás, como las mejoras: por turnos, letra por
+letra, 7 DIA de aviso y 3 vetos. Por una aspirante no se espera más de 2 DIA a usar lo que ha aprendido la propia red.
 
 **Versiones del programa.** Cada una se cuenta en un fichero público, su *ficha*, que escribe `herramientas/paquete publicar`:
 
@@ -781,3 +807,55 @@ programa lo dice, se da de baja y solo entrega lo que quedara por entregar. Para
 ha podido bajar o porque no arranca, sigue contestando con el de antes, que no borra, y lo intenta otra vez; cada respuesta lleva el sha256 del manifiesto con el que se ha hecho. Trabajar con el de antes no
 vale: quien trabaja espera. Un servidor coge lo aprendido de lo que guarda su propia puerta, si ya lo tiene, con su sha256 comprobado. Se baja solo por https; en una red de prueba, donde las puertas pueden no
 tener certificado, también por http.
+
+## 11. Aspirantes: otras IA que alguien propone
+
+Una **aspirante** es otra IA para la red: un modelo abierto, qué practica y con qué ajustes. La presenta cualquiera y le enseña quien quiere, sin pedir permiso. Cada semana hace el mismo examen que la IA de la red. Si la
+supera con claridad, ocupa su sitio. Mientras no haya ninguna, todo lo de las secciones anteriores sale igual byte a byte.
+
+**El fichero** (`interno/aspirantes`, `mejora/aspirantes.py`). JSON con los campos por este orden, sin espacios y con las letras tal cual; su nombre es su sha256 y ocupa 64 KB como mucho:
+
+    {"v":1,"nombre":"…","manifiesto":"<texto>","config":"<texto>","vocabulario":"<sha256>","serie":"<texto>","tareas":"<texto>","receta":"<sha256>",
+     "pide":{"tarjeta_gb":24,"memoria_gb":31},"parte_de":"<sha256>","fuentes":["https://…"],"cuaderno":"<sha256>"}      los tres últimos, si los hay
+
+`manifiesto`, `config`, `serie` y `tareas` son otros JSON metidos como texto, para que su sha256 sea el del fichero de verdad: el manifiesto del modelo sin `parche`, el `config.json` original, los ajustes de sus carreras
+(`{"ajustes":{…},"relevo":{…},"ejercicios":n}`) y lo que practica (`{"tarea":[niveles]}`, por orden). `receta` es la de la sección 5, y sale de lo anterior. La licencia del modelo es Apache-2.0 o MIT, y el modelo, de una clase que el
+programa sabe enseñar; una clase nueva pide otra versión.
+
+**Dónde están.** Dos viajan dentro del programa. Las demás las guardan las puertas y se las copian: `POST /v1/aspirantes` con `{"sobre":…,"fichero":"…"}`, y el sobre, de tipo `aspirante`, lleva `{"v":1,"red":"…","aspirante":"<sha256>","ms":…}`
+firmado por quien la presenta. `GET /v1/aspirantes` da la lista, y el fichero sale en `/v1/ficheros/{sha}`. Una por cuenta y DIA, 200 como mucho; se olvida la que lleva 28 DIA sin carrera, menos las que nombre una vigencia.
+
+**Cuál es la IA de la red.** La dice la vigencia en vigor en el primer turno de cada semana: `trabajos[0].aspirante`, su nombre. Sin ese campo es la de `red.json`, que también puede llevar `aspirante` si la red nació con una. Una vigencia que
+cambia ese campo empieza en el primer turno de una semana. La receta y el vocabulario con los que se paga y se corrige una semana son los de la IA de la red **de esa semana**: si la red cambia de IA, lo enseñado y sin cobrar se paga igual.
+
+**Sus carreras** llevan `aspirante` en sus ajustes; no cambia la receta. La puede abrir cualquier cuenta. Si una semana hay dos de la misma, cuenta la de más unidades y, en empate, la de identificador menor. Cada una sigue solo a otra de la misma, y la
+primera parte de `parte_de` o del modelo tal como es.
+
+**El examen.** El de la red es el de siempre y no sabe nada de aspirantes. El de una aspirante es otro encargo de la misma semana y de la misma ronda, con `aspirante`. Sus preguntas: `P`, las mismas que contesta la red; `Q`, de las tareas y niveles que ella
+practica y la red no, `round(preguntas · tareas de más / tareas de la red)` y como mucho `preguntas`; y `fuera`, de lo que nadie practica. Quien examina contesta con cuatro IA en su ordenador, a cada pregunta con todas: *suya*, lo que ella ha aprendido;
+*red*, la IA que usa la red; *carrera*, lo que ha aprendido esa semana la carrera de la red; y *partida*, aquello de lo que partió ella. Las que coinciden se contestan una vez.
+- `supera`: el menor de los extremos bajos del margen de suya − red y suya − carrera, en `P` y `Q`. `mejora`: el menor de `supera` y el extremo bajo de suya − partida. En milésimas de punto, y 0 si no pasan de cero.
+- Las dos son 0 si en `fuera` el extremo alto de suya − red queda por debajo de cero.
+- Examinan cuentas que esa semana han enseñado **a la IA de la red**, por el sorteo de siempre. Se llaman seis a la vez, porque no todas tendrán tarjeta para ese modelo, y valen las tres primeras. Se examinan tres aspirantes por semana como mucho: primero
+  las que tienen más trabajo hecho por cuentas que ya enseñaban a la IA de la red.
+
+**Su nota** es una nota como las demás, con `aspirante` y `supera` al final, y se aprueba aparte: `keccak256("rv1/nota/<aspirante>/<semana>")`. Ninguna para a la de la red ni a las otras.
+
+**Lo que se le paga.** Como mucho a una por semana: la de mayor `supera` de las que tienen nota aprobada a tiempo. Con `s1` el suyo y `s2` el de la siguiente (o 0), `P` lo que toca a enseñar esa semana y `u_e` lo que se crea por la carrera de la red:
+
+    M   = min(mejora sin lo ya dicho por sus notas, s1 − s2, 10000)
+    r   = de sus cuentas, las unidades que tuvieron enseñando a la IA de la red en la última semana pagada ≤ e − 7 en la que alguien cobró por eso
+    u_a = min(floor(P · min(T, r) · 3 · M / (meta · 40000)), P − u_e)      y 0 si le enseñaron menos de max(1, min_nodos_pago) cuentas
+
+No hay parte fija: enseñar a una que no gana no se paga, porque sin esa regla bastaría con inventarse una. Va en el resumen detrás de las líneas `e`, solo si `u_a` > 0, y en la propuesta, dentro de `ensenado`:
+
+    a <aspirante> <carrera> <ultimo> <nota> <M> <T> <semana de r> <r> <u_a>
+    x <cuenta> <unidades>                                     por orden de dirección
+    "aspirante":{"id":"<sha256>","carrera":"<sha256>","ultimo":"<sha256>","nota":"<sha256>"}
+
+Lo de la carrera de la red no espera nunca por una aspirante: si pasados 3 DIA desde la madurez faltan sus registros o los puestos no se ponen de acuerdo sobre ella, la semana se cierra sin sus líneas.
+
+**El relevo.** Los puestos lo proponen y lo firman solos, con siete DIA de aviso y tres que pueden pararlo:
+- La misma IA cambia a lo que ha aprendido su carrera cuando `mejora` llega a 5.000.
+- Otra IA ocupa su sitio si `supera` llega a 5.000; si es otro modelo, dos semanas seguidas. No puede pedir más de 24 GB de tarjeta. Entre varias, la de mayor `supera` y, en empate, la de nombre menor.
+- Lo que aprendió la de antes no se borra: queda en las puertas, y sus carreras pueden seguir como las de una aspirante.

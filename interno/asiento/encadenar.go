@@ -336,8 +336,8 @@ func (a *Asiento) Atras(id, apunte, huella string, f func(huella string) (sigue 
 }
 
 // ParaSeguir da la última carrera de la que puede partir la siguiente, con la huella y el número de su último paso: así lo que se aprende una semana no se pierde aunque la IA
-// de todos tarde en cambiar. ok es falso si no hay ninguna, o si la nota de la última dice que no mejora: entonces se vuelve a partir de lo que usa la red. Las de otra IA no cuentan: si esta semana la red
-// enseña a otra, la primera carrera parte de lo que dice la vigencia.
+// de todos tarde en cambiar. ok es falso si no hay ninguna, o si la nota de la última dice que no mejora: entonces se vuelve a partir de lo que usa la red. Las de otra IA no cuentan. Y si la IA de ahora era
+// antes una aspirante, sus carreras de entonces las pudo abrir cualquiera: solo vale seguir una con nota que diga que superaba a la de la red.
 func (a *Asiento) ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool) {
 	if a.c.Carreras == nil {
 		return "", "", 0, false
@@ -363,11 +363,19 @@ func (a *Asiento) ParaSeguir(ctx context.Context) (carrera, huella string, paso 
 		if x == nil || mejor != nil && x.Ms <= mejor.Ms || a.ahora().Unix()-x.Ms/1000 > diasParaSeguir*a.c.Red.Perfil.Dia || a.CarreraVale(ctx, u.Conf.ID, x.ID) != nil {
 			continue
 		}
-		mejor, carrera, huella, paso, ok = x, u.Conf.ID, x.Huella, n, true
-		if e, si := a.r.EpocaEn(x.Ms / 1000); si {
-			if nota, err := a.notaDe(ctx, e); err == nil && nota != nil && nota.Carrera == u.Conf.ID && nota.Mejora == 0 {
-				ok = false
+		e, _ := a.r.EpocaEn(x.Ms / 1000) // CarreraVale ya ha mirado que sea de alguna semana
+		if entonces, err := a.r.Aspirante(e); err != nil {
+			continue
+		} else if entonces != ia {
+			if nota, err := a.notaDeIA(ctx, ia, e); err != nil || nota == nil || nota.Carrera != u.Conf.ID || nota.Supera == 0 {
+				continue
 			}
+			mejor, carrera, huella, paso, ok = x, u.Conf.ID, x.Huella, n, true
+			continue
+		}
+		mejor, carrera, huella, paso, ok = x, u.Conf.ID, x.Huella, n, true
+		if nota, err := a.notaDe(ctx, e); err == nil && nota != nil && nota.Carrera == u.Conf.ID && nota.Mejora == 0 {
+			ok = false
 		}
 	}
 	if !ok {

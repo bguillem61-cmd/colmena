@@ -54,8 +54,11 @@ type Encargo struct {
 	Preguntas int    `json:"preguntas"`       // de lo que se practica: dicen cuánto mejora
 	Fuera     int    `json:"fuera,omitempty"` // y de lo que no se practica nunca, detrás: dicen si empeora en lo demás
 	Ia        string `json:"ia,omitempty"`    // la IA de la red esa semana, si fue una aspirante (interno/aspirantes): su sha256; vacío, la de siempre
+	// Tareas es lo que ha practicado esa semana la carrera de la red, si no es lo de siempre de esa IA: {"tarea":[niveles],…}. De ahí salen las preguntas.
+	Tareas string `json:"tareas,omitempty"`
 	// El examen de una aspirante es otro encargo, con las mismas preguntas. Entonces la carrera, lo de antes, que es de lo que partió, y lo de después son de ella.
 	Aspirante string `json:"aspirante,omitempty"`
+	SusTareas string `json:"sus_tareas,omitempty"` // lo que ha practicado su carrera, si no es lo que dice su fichero
 	Suyas     int    `json:"suyas,omitempty"`      // preguntas de lo que practica ella y la IA de la red no
 	Usa       string `json:"usa,omitempty"`        // lo aprendido que usa la IA de la red; vacío = el modelo tal como lo dejó quien lo hizo
 	DeLaRed   string `json:"de_la_red,omitempty"`  // y lo que ha aprendido su carrera esa semana, si es otra cosa
@@ -89,11 +92,36 @@ func (e Encargo) vale() error {
 		e.Preguntas < 1 || e.Preguntas > perfil.MaxPreguntas || e.Fuera < 0 || e.Fuera > perfil.MaxPreguntas || e.Suyas < 0 || e.Suyas > e.Preguntas || e.Ia != "" && !enlace.EsID(e.Ia) {
 		return errors.New("al encargo del examen le falta algo o lleva un número imposible")
 	}
+	if !esLista(e.Tareas) || !esLista(e.SusTareas) {
+		return errors.New("el encargo del examen no dice bien qué se practicaba")
+	}
 	si := func(x string) bool { return x == "" || enlace.EsID(x) }
-	if e.Aspirante == "" && (e.Suyas > 0 || e.Usa+e.DeLaRed+e.PartidaEs != "") || !si(e.Aspirante) || !si(e.Usa) || !si(e.DeLaRed) || e.PartidaEs != "" && e.PartidaEs != "red" && (e.PartidaEs != "carrera" || e.DeLaRed == "") {
+	if e.Aspirante == "" && (e.Suyas > 0 || e.SusTareas+e.Usa+e.DeLaRed+e.PartidaEs != "") || !si(e.Aspirante) || !si(e.Usa) || !si(e.DeLaRed) || e.PartidaEs != "" && e.PartidaEs != "red" && (e.PartidaEs != "carrera" || e.DeLaRed == "") {
 		return errors.New("el encargo del examen no dice bien de qué aspirante es, o con qué se compara")
 	}
 	return nil
+}
+
+// esLista dice si es una lista de tareas escrita en la única forma en que vale, o vacía.
+func esLista(s string) bool {
+	var t map[string][]int
+	if s == "" {
+		return true
+	}
+	if len(s) > maxLista || json.Unmarshal([]byte(s), &t) != nil || len(t) == 0 {
+		return false
+	}
+	b, _ := json.Marshal(t)
+	return string(b) == s
+}
+
+// maxLista es de sobra para todas las tareas que hay, con sus niveles.
+const maxLista = 6 << 10
+
+// Practica son los niveles de cada tarea, de como van escritos en un encargo.
+func Practica(s string) (t map[string][]int) {
+	json.Unmarshal([]byte(s), &t)
+	return t
 }
 
 // Suyas dice cuántas preguntas se le hacen a una aspirante de lo que practica ella y la IA de la red no: las mismas por tarea que de lo que practica la red, y en total no más. Son los niveles de cada tarea.

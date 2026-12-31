@@ -55,7 +55,7 @@ func correrMesa(ctx context.Context, args []string) error {
 	puesto := op.Int("puesto", 0, "firma con la llave de este puesto, del 1 al 9, en vez de con tu cartera")
 	carpetaClaves := op.String("claves", "", "con --puesto: la carpeta del servidor donde está claves.json")
 	abrir := op.Bool("abrir", false, "abre una carrera nueva en vez de seguir otra. Todo lo demás lo pone el programa: el modelo de la red, lo que ya ha aprendido, ejercicios nuevos y los ajustes con los que se paga. Para cambiar algo, escríbelo detrás de «--»: red mesa --abrir --url … -- --minutos 60")
-	cual := op.String("aspirante", "", "la mesa es de una aspirante: su nombre, sus ocho primeras letras o su fichero. Con --abrir le abre una carrera, que la puede abrir cualquiera y empieza con tres equipos. Sin esto, es de la IA de la red")
+	cual := op.String("aspirante", "", "la mesa es de una aspirante: su nombre, sus ocho primeras letras o su fichero. Con --abrir abre su carrera de cada semana, hasta que la cierres: la puede abrir cualquiera, y empieza con tres equipos. Sin --abrir copia la que haya y, si quien la abría se va, abre ella la siguiente. Sin esto, es de la IA de la red")
 	sinPremio := op.Bool("sin-premio", false, "con --abrir: ábrela aunque, con los ajustes que has cambiado, la red no pague por enseñar en ella")
 	si := op.Bool("si", false, "acepta el aviso sin preguntar")
 	prueba := op.String("prueba", "", "solo para pruebas: fichero JSON con otro Python")
@@ -178,8 +178,9 @@ func correrMesa(ctx context.Context, args []string) error {
 			return err
 		}
 	}
-	if *abrir {
+	if c.CadaSemana = red != nil && ia.fija != nil; c.CadaSemana || *abrir {
 		sabe := func() []string { return algunas(guia) }
+		c.SoloSigue = !*abrir
 		switch {
 		case ia.fija != nil:
 			c.Serie, err = serieDeAspirante(red, *ia.fija, sabe)
@@ -192,7 +193,7 @@ func correrMesa(ctx context.Context, args []string) error {
 			return err
 		}
 		c.Serie.Exige = !*sinPremio
-		if c.Buscador.Paga != nil {
+		if c.Buscador.Paga != nil && !c.CadaSemana {
 			c.Serie.Sigue = ensenar.UltimaAcabada(carpeta, c.Buscador.Paga)
 		}
 	}

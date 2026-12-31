@@ -34,3 +34,12 @@ def test_solo_de_lo_que_se_puede_practicar(tareas, tmp_path, capsys):
         (tmp_path / f).write_text(a[f], encoding="utf-8")
     assert asp.main(["preparar", "--manifiesto", str(tmp_path / "manifiesto"), "--config", str(tmp_path / "config"), "--tareas", str(tmp_path / "t"), "--vocabulario", "ab" * 32, "--salida", str(tmp_path / "x")]) == 1
     assert "tarea" in capsys.readouterr().err and not (tmp_path / "x").exists()
+
+
+def test_lo_que_solo_se_examina_es_lo_del_gimnasio():
+    from banco import gimnasio as gim
+    assert sorted(asp.RESERVADAS) == list(asp.RESERVADAS) == sorted(gim.RESERVADAS)
+    b = (MEJORA / "datos" / "aspirantes" / "qwen3.6-35b-a3b.json").read_bytes()
+    assert asp.leer(b)
+    with pytest.raises(asp.NoVale, match="solo se examina"):
+        asp.leer(b.replace(b'\\"power_function\\":[10,11,12,13]', b'\\"quantum_lock\\":[1]'))

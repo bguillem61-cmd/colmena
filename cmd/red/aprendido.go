@@ -150,7 +150,11 @@ func (s *servidor) notasDeAspirantes(ctx context.Context, e uint32) ([]notas.Apr
 	if hay && time.Now().Before(x.hasta) {
 		return x.l, nil
 	}
-	l, err := acciones.NotasDeAspirantes(ctx, acciones.Config{Red: s.o.red, Cadena: s.cadena, Traer: s.traer}, e)
+	todas, ahora, err := s.anunciadas(ctx)
+	if err != nil {
+		return nil, err
+	}
+	l, err := acciones.NotasDeAspirantes(ctx, acciones.Config{Red: s.o.red, Cadena: s.cadena, Traer: s.traer}, todas, ahora, e)
 	if err != nil {
 		return nil, err
 	}
@@ -166,6 +170,33 @@ func (s *servidor) notasDeAspirantes(ctx context.Context, e uint32) ([]notas.Apr
 type notasDeOtras struct {
 	l     []notas.Aprobada
 	hasta time.Time
+}
+
+// delFondo son las primeras acciones de la cadena, hasta la que sigue en pie: ya no cambian, y leerlas cuesta una consulta por cada una.
+type delFondo struct {
+	mu         sync.Mutex
+	terminadas []cadena.Anuncio
+}
+
+// anunciadas son todas las acciones del Fondo, y la hora de la cadena.
+func (s *servidor) anunciadas(ctx context.Context) (l []cadena.Anuncio, ahora int64, err error) {
+	if ahora, err = s.cadena.Ahora(ctx); err != nil {
+		return nil, 0, err
+	}
+	f := &s.fondo
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := len(f.terminadas)
+	nuevas, err := s.cadena.Acciones(ctx, n)
+	if err != nil {
+		return nil, 0, err
+	}
+	l = append(slices.Clip(f.terminadas), nuevas...)
+	for n < len(l) && !l[n].EnPie(ahora, s.o.red.Perfil.Dia) {
+		n++
+	}
+	f.terminadas = l[:n]
+	return l, ahora, nil
 }
 
 // notasRegistradas recuerda lo que ya no puede cambiar de las notas que hay en el Registro.
@@ -209,7 +240,7 @@ func (s *servidor) notasAprobadas(ctx context.Context) (l []mejoras.Donde, err e
 			l = append(l, d)
 		}
 	}
-	todas, err := s.cadena.Acciones(ctx, 0) // y las de las aspirantes, que las dice la propia cadena
+	todas, _, err := s.anunciadas(ctx) // y las de las aspirantes, que las dice la propia cadena
 	for _, a := range todas {
 		if d, _, es := mejoras.NotaDeAccion(s.o.red, a.Accion, ahora); es && notas.AspiranteDe(d.Direccion) != "" && a.Estado(ahora, p.Dia) == cadena.AccionHecha {
 			l = append(l, d)
@@ -298,11 +329,7 @@ func (s *servidor) paraSeguir(ctx context.Context) (carrera, huella string, paso
 
 // vetadas son las vigencias que vetaron tres puestos. Si ahora no contesta la cadena, las que se sabían: por un fallo de un momento no se tira lo que aprendió una semana.
 func (s *servidor) vetadas(ctx context.Context) (l map[string]acciones.Vigencia, err error) {
-	ahora, err := s.cadena.Ahora(ctx)
-	var todas []cadena.Anuncio
-	if err == nil {
-		todas, err = s.cadena.Acciones(ctx, 0)
-	}
+	todas, ahora, err := s.anunciadas(ctx)
 	contesta := err == nil
 	l = map[string]acciones.Vigencia{}
 	for _, a := range todas {

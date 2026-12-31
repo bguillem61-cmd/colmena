@@ -29,6 +29,7 @@ type Entorno struct {
 	// EjerciciosDe da el fichero de la IA a la que enseña una carrera: con él se vuelven a fabricar sus ejercicios, que no los puede elegir quien la abre. Vacío si es la IA con la que nació la red. mirar
 	// es falso si en esta red eso no se mira. nil = no se mira.
 	EjerciciosDe func(ctx context.Context, aspirante string) (fichero string, mirar bool, err error)
+	Reloj        string // el de la red (ensenar.Semana): con él se rehace además la lista de lo que practica una carrera que sigue a otra
 }
 
 // maxSalida de lo que dice el programa: con miles de notas falsas la lista es larga.
@@ -62,7 +63,7 @@ func ConPython(preparar func(context.Context) (Entorno, error)) func(context.Con
 					return r, err
 				}
 				if mirar {
-					suyos = []string{"--ejercicios-de", f}
+					suyos = []string{"--ejercicios-de", f, "--reloj", e.Reloj}
 				}
 			}
 		}

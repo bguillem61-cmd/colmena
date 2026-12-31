@@ -117,6 +117,26 @@ def test_lo_que_practica_ella_y_la_red_no(tmp_path):
     assert r["preguntas"] == 154 and r["supera"] > 30_000
 
 
+def test_no_gana_solo_con_lo_suyo(tmp_path, monkeypatch):
+    """Elige ella las Q, y pueden ser tantas como las P. Si en lo que practica la red es claramente peor, no la supera aunque de media acierte mucho más."""
+    tareas = IGUAL | {"ab": [6]}
+    una = es.buena
+    ella = otra(tmp_path, tareas)
+
+    def saca(p_suya, q_suya):  # en lo de la red acierta p_suya; en lo suyo, q_suya. La red, la mitad de lo primero y nada de lo segundo
+        filas = es.las_de(c := ENC | {"aspirante": hashlib.sha256(ella.read_bytes()).hexdigest(), "suyas": 120, "partida_es": "red", "cuenta": "0xana"}, AZAR, None, ella)
+        dice = lambda f, bien: {"texto": una(f) if bien else "<answer>no</answer>", "final": "eog", "fichas": 9}
+        i = lambda f: int(f["id"][2:]) % 10
+        ls = [es.linea(f, {"red": dice(f, f["b"] == "P" and i(f) < 5), "suya": dice(f, i(f) < (p_suya if f["b"] == "P" else q_suya if f["b"] == "Q" else 0))}) for f in filas]
+        r = tmp_path / "e.jsonl"
+        r.write_text("\n".join([json.dumps(c, separators=(",", ":")), *ls]) + "\n", encoding="utf-8")
+        return pn.corregir([r], AZAR, aspirante=ella)[0]
+    bien, mal, igual = saca(8, 10), saca(3, 10), saca(5, 10)
+    assert bien["supera"] > 40_000 and not bien["empeora"]
+    assert mal["despues"] - mal["antes"] > 30 and (mal["supera"], mal["mejora"], mal["empeora"]) == (0, 0, True)
+    assert igual["supera"] > 30_000 and not igual["empeora"]
+
+
 def test_el_examen_de_otra_no_vale(tmp_path):
     ella = otra(tmp_path, IGUAL | {"ab": [6]})
     e = examen(tmp_path, "0.1,0.1", aspirante=ella, inventa_ella="0.9,0.3,0.5,0.3")
@@ -126,6 +146,21 @@ def test_el_examen_de_otra_no_vale(tmp_path):
     assert "otra IA" in pn.corregir([de_la_red], AZAR, aspirante=ella)[0]["no_vale"]
     with pytest.raises(SystemExit, match="no es la que dice el encargo"):
         examen(tmp_path, "0.1,0.1", aspirante=ella, ia="7" * 64)
+
+
+def test_se_pregunta_lo_que_practicaban_esa_semana(tmp_path):
+    """Los niveles suben solos: el encargo dice los de esa semana, y con ellos se fabrican las preguntas al contestar y al corregir."""
+    junto = lambda t: json.dumps(t, separators=(",", ":"))
+    tareas, suyas = {"ab": [6], "spiral_matrix": [1]}, {"ab": [6], "binary_matrix": [4]}
+    ella = otra(tmp_path, IGUAL)
+    q = es.preguntas(AZAR, 40, tareas=junto(tareas), aspirante=ella, sus_tareas=junto(suyas), suyas=20)
+    assert {(f["b"], f["t"], f["n"]) for f in q} == {("P", "ab", 6), ("P", "spiral_matrix", 1), ("Q", "binary_matrix", 4)}
+    con = {"tareas": junto(tareas), "fuera": 0}
+    e = examen(tmp_path, "0.3,0.8", **con)
+    assert pn.corregir([e], AZAR)[0]["mejora"] > 30_000
+    e = examen(tmp_path, "0.1,0.1", aspirante=ella, inventa_ella="0.9,0.3,0.5,0.3", sus_tareas=junto(suyas), suyas=60, **con)
+    r = pn.corregir([e], AZAR, aspirante=ella)[0]
+    assert r["preguntas"] == 180 and r["supera"] > 30_000
 
 
 def test_que_se_inventa_para_cada_una():

@@ -387,13 +387,6 @@ func (a *Asiento) pasoEnsenar(ctx context.Context) {
 				a.reg.Debug("a los registros de lo que se enseñó les falta algo", "epoca", e, "falta", l.falta)
 			}
 		}
-		for e := proxima; a.ahora().Unix() >= a.r.CierreEntrega(e); e++ { // lo de las aspirantes, después de todo lo de la IA de la red
-			if l, err := a.elegir(ctx, e); err == nil {
-				if q := a.miraAspirantes().cobra(ctx, e, l.ensenanza(), ""); q.falta != nil {
-					a.reg.Debug("todavía no se sabe qué aspirante cobra", "epoca", e, "falta", q.falta)
-				}
-			}
-		}
 		return nil
 	})
 }

@@ -186,7 +186,7 @@ func (g *gestorSillas) abrirExamen(ctx context.Context, e uint32, p examenes.Pla
 	if err != nil {
 		return err
 	}
-	enc := examenes.Encargo{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), Semana: e, Carrera: x.Carrera, Apunte: x.Apunte, Huella: x.Huella, Antes: antes, Despues: despues, Ronda: p.Ronda(), Preguntas: red.Perfil.Cuantas(), Fuera: red.Perfil.CuantasFuera(), Ia: ia}
+	enc := examenes.Encargo{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), Semana: e, Carrera: x.Carrera, Apunte: x.Apunte, Huella: x.Huella, Antes: antes, Despues: despues, Ronda: p.Ronda(), Preguntas: red.Perfil.Cuantas(), Fuera: red.Perfil.CuantasFuera(), Ia: ia, Tareas: g.practicaba(x.Carrera)}
 	q, ya := s.examenes.De(e)
 	if ya && q.Encargo == enc {
 		return nil
@@ -208,15 +208,9 @@ func (g *gestorSillas) adelantarSabe(ctx context.Context, e uint32, ahora int64)
 	if r == nil || p == nil {
 		return
 	}
-	desde, hasta, n := r.InicioEpoca(e)*1000, r.FinEpoca(e)*1000, 0
-	for _, u := range g.registros().Todas() {
-		if !u.Registros.Tiene(desde, hasta) || n == 3 {
-			continue
-		}
-		if x := p.UltimoPaso(u.Registros, e, ahora); x != nil {
-			if n++; g.deNotas.sabidos[x.Huella] == "" && p.CarreraVale(ctx, u.Conf.ID, x.ID) == nil {
-				g.loAprendido(ctx, u.Conf.ID, x.ID, x.Huella) // si no, a la próxima
-			}
+	for _, u := range g.registros().DeLaSemana(r.InicioEpoca(e)*1000, r.FinEpoca(e)*1000) {
+		if x := p.UltimoPaso(u.Registros, e, ahora); x != nil && g.deNotas.sabidos[x.Huella] == "" && p.CarreraVale(ctx, u.Conf.ID, x.ID) == nil {
+			g.loAprendido(ctx, u.Conf.ID, x.ID, x.Huella) // si no, a la próxima
 		}
 	}
 }
@@ -398,7 +392,10 @@ func laAccion(n notas.Nota, base string, caduca int64) *acciones.Accion {
 	if n.Aspirante != "" {
 		motivo = fmt.Sprintf("Cuánto mejoró la aspirante %.12s… en la semana %d, y cuánto supera a la IA de la red, según los exámenes de los ordenadores que enseñan", n.Aspirante, n.Semana)
 	}
-	if n.Empeora {
+	switch {
+	case n.Empeora && n.Aspirante != "":
+		motivo += ". Nada, porque contesta peor en lo que practica la IA de la red, o en lo que nadie practica"
+	case n.Empeora:
 		motivo += ". Nada, porque en lo que nadie practica contesta peor"
 	}
 	return &acciones.Accion{V: 1, Red: n.Red, Nota: &acciones.Nota{Semana: n.Semana, Sha256: sha, Direccion: notas.Direccion(base+"/v1/ficheros", sha, n.Aspirante)}, Motivo: motivo, Caduca: time.Unix(caduca, 0).UTC()}

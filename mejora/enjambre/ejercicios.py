@@ -60,13 +60,15 @@ def ronda(conf: dict) -> int:
 
 def comprobar(conf: dict, aspirante=None, procesos=1) -> int:
     """Los fabrica otra vez. Devuelve la ronda de la que tienen que salir: que su azar sea el de `conf` lo mira quien sepa preguntarlo."""
-    from banco import gimnasio as gim
+    from . import niveles
 
     nombre, tareas, cuantos = de_quien(aspirante)
     if conf.get("aspirante", "") != nombre:
         raise NoSon("la carrera es de otra IA")
-    n = ronda(conf)
-    todos = {e["id"]: e for e in gim.pedir(tareas, cuantos, f"practica/{conf['azar']}", "practica", procesos)}
+    n, lista = ronda(conf), niveles.lista_de(conf, tareas)
+    if {"tareas", "sondeo"} & conf.keys() and not (conf.get("sigue_a") and niveles.vale(lista)):
+        raise NoSon("lo que dice que practica no puede ser")
+    todos = {e["id"]: e for e in niveles.fabricar(lista, conf["azar"], cuantos, procesos)}
     ids, _ = escoger(todos, conf["ajustes"])
     h = hashlib.sha256()
     for e in ids:

@@ -43,7 +43,7 @@ PUESTOS = {"a": "0,3,6", "b": "1,4,7", "c": "2,5,8"}
 class Red:
     """Una red local que nace con la IA diminuta «red». `x.d` es la carpeta de todo; en `x.d / "red"` y `x.d / "aspirante"`, lo de cada IA."""
 
-    def __init__(s, x: Prueba, dia: int, meta=6000):
+    def __init__(s, x: Prueba, dia: int, meta=6000, **ensenar):
         s.x, s.dia, d, red = x, dia, x.d, x.red
         s.ia = {n: aprendiz.aspirante(d / n, n, "falso:solas:1") for n in ("red", "aspirante")}
         s.man = {n: json.loads((d / n / "man.json").read_text()) for n in s.ia}
@@ -57,7 +57,7 @@ class Red:
             s.serv[n] = {"url": f"http://127.0.0.1:{P[n]}", "publicas": json.loads(r.corre([red, "claves", "--id", n, "--datos", d / n, "--puestos", cuales]).stdout), "pais": "ES"}
             r.rpc("anvil_setBalance", s.serv[n]["publicas"]["servicio"], hex(10**18))
         (d / "base").symlink_to(d / "red" / "base")  # de ahí saca cs.red_nueva el vocabulario, que es el de las dos
-        s.fred = cs.red_nueva(d, red, s.serv, s.man["red"], dia, {"parte": 700, "meta": meta, "receta": json.loads(s.ia["red"])["receta"]}, "local")
+        s.fred = cs.red_nueva(d, red, s.serv, s.man["red"], dia, {"parte": 700, "meta": meta, "receta": json.loads(s.ia["red"])["receta"]} | ensenar, "local")
         (d / "ficheros" / "ia.json").write_bytes(s.ia["red"])
         s.R = json.loads(s.fred.read_text()) | {"aspirante": h(s.ia["red"])}
         s.fred.write_text(json.dumps(s.R, indent=1, ensure_ascii=False))
@@ -138,9 +138,8 @@ def probar(x: Prueba, dia: int, equipos: int) -> int:
 
     e = s.semana()
     x.hasta("acaba la semana", lambda: time.time() > s.gen + (e + 1) * 7 * dia - 3, 7 * dia + 30, s.vivos)
-    for n, d in (("red", next(x.d / k / "mesas" / "propia" for k in "ab" if (x.d / k / "mesas" / "propia" / "estado.json").exists()) if False else None), ("aspirante", x.d / "otra-gente/mesas/propia")):
-        d = d or carpeta_de(x.d, h(s.ia[n]))
-        plano, paso = lo_aprendido(d)
+    for n in s.ia:
+        plano, paso = lo_aprendido(carpeta_de(x.d, h(s.ia[n])))
         despues = aprendiz.examen(x.d / n, plano)
         m = suelta([100 * (b - a) for a, b in zip(antes[n], despues)])
         x.nota(f"{s.man[n]['modelo']['nombre']} aprende", m.bajo() > 0, f"de {100 * sum(antes[n]) / len(despues):.1f} a {100 * sum(despues) / len(despues):.1f} aciertos de cada 100 en {len(despues)} preguntas que no ha visto nunca; seguro, {float(m.bajo()):.1f} puntos más, en {paso} pasos")

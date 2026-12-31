@@ -403,19 +403,19 @@ class Cadena:
 # ---------- vigencias (PROTOCOLO, «Vigencias») ----------
 class Trabajo:
     """Una de las cosas que se hacen en un turno: con qué modelo, con qué ejercicios y qué factor llevan sus puntos."""
-    def __init__(s, man, camp, banco, factor, campana, manifiesto):
-        s.man, s.camp, s.banco, s.factor, s.campana, s.manifiesto = man, camp, banco, factor, campana.lower(), manifiesto.lower()
+    def __init__(s, man, camp, banco, factor, campana, manifiesto, aspirante=""):
+        s.man, s.camp, s.banco, s.factor, s.campana, s.manifiesto, s.aspirante = man, camp, banco, factor, campana.lower(), manifiesto.lower(), aspirante
 
     def puntos(s, n, w):
         return puntos(n, w) * s.factor // 1000
 
 
-def traer_trabajo(fijado, campana, manifiesto, factor):
+def traer_trabajo(fijado, campana, manifiesto, factor, aspirante=""):
     """Un trabajo con sus ficheros, o None si no se entienden o no cuadran entre sí."""
     try:
         man, camp = json.loads(fijado(manifiesto)), json.loads(fijado(campana))
         banco = [json.loads(x)["id"] for x in fijado(camp["banco"]).splitlines() if x.strip()]
-        return Trabajo(man, camp, banco, factor, campana, manifiesto) if camp["manifiesto"].lower() == manifiesto.lower() and camp["n"] == len(banco) else None
+        return Trabajo(man, camp, banco, factor, campana, manifiesto, aspirante) if camp["manifiesto"].lower() == manifiesto.lower() and camp["n"] == len(banco) else None
     except (ValueError, KeyError, TypeError, AttributeError):
         return None
 
@@ -424,12 +424,13 @@ def leer_vigencia(b, liq):
     """La vigencia que hay en un fichero, o None si no es una de esta red escrita en la única forma que vale."""
     try:
         v = json.loads(b)
-        trabajos = [{k: t[k] for k in ("tipo", "campana", "manifiesto", "factor_mil")} for t in v["trabajos"]]
+        # El primero puede decir a qué IA se enseña desde entonces, por su nombre; si no lo dice, es la de red.json.
+        trabajos = [{k: t[k] for k in ("tipo", "campana", "manifiesto", "factor_mil", *(("aspirante",) if i == 0 and "aspirante" in t else ()))} for i, t in enumerate(v["trabajos"])]
         enteros(v["n"], v["desde"], *(t["factor_mil"] for t in trabajos))
         bien = json.dumps({"v": 1, "red": liq, "n": v["n"], "desde": v["desde"], "trabajos": trabajos}, separators=(",", ":")).encode() == b
         bien = bien and v["desde"] <= 1 << 40 and 1 <= len(trabajos) <= 16 and len({t["campana"] for t in trabajos}) == len(trabajos)
         return v if bien and all(re.fullmatch(r"[a-z][a-z_]{0,31}", t["tipo"]) and 1 <= t["factor_mil"] <= 10**6 and
-                                 all(re.fullmatch(r"[0-9a-f]{64}", t[k]) for k in ("campana", "manifiesto")) for t in trabajos) else None
+                                 all(re.fullmatch(r"[0-9a-f]{64}", t[k]) for k in ("campana", "manifiesto", "aspirante") if k in t) for t in trabajos) else None
     except (ValueError, KeyError, TypeError, AttributeError):
         return None
 
@@ -437,12 +438,13 @@ def leer_vigencia(b, liq):
 def vigencias(cad, red, fijado):
     """[(primer turno, trabajos)] en orden. La primera es la de red.json; las demás, las que se aprobaron a tiempo. En una con un trabajo
     que no se conoce o que no se entiende, trabajos es None."""
-    r, n = [(0, [traer_trabajo(fijado, red["campana"], red["manifiesto"], 1000) or sys.exit("no entiendo los ficheros de red.json")])], 1
+    nace = red.get("aspirante") or ""
+    r, n = [(0, [traer_trabajo(fijado, red["campana"], red["manifiesto"], 1000, nace) or sys.exit("no entiendo los ficheros de red.json")])], 1
     while red["contratos"].get("registro") and (a := cad.aprobado(f"rv1/vigencia/{n}")):
         sha, cuando, uri = a
         v = leer_vigencia(fijado(sha, uri), red["contratos"]["liquidador"].lower())
         if v and v["n"] == n and v["desde"] > r[-1][0] and cuando + red["perfil"]["dia"] <= instante(v["desde"] * red["perfil"]["rondas_turno"]):
-            l = [t["tipo"] == "intentos" and traer_trabajo(fijado, t["campana"], t["manifiesto"], t["factor_mil"]) for t in v["trabajos"]]
+            l = [t["tipo"] == "intentos" and traer_trabajo(fijado, t["campana"], t["manifiesto"], t["factor_mil"], t.get("aspirante") or nace) for t in v["trabajos"]]
             r.append((v["desde"], l if all(l) else None))
         n += 1
     return r
@@ -455,7 +457,7 @@ class Cuentas:
         cambios: quién ha ocupado cada puesto, como Cadena.cambios(). Sin ellos, los nueve de red.json para siempre.
         man, camp, banco: los de red.json. siguen: las vigencias que vienen después, como las da vigencias()."""
         s.red, s.az = red, azar
-        s.vig = [(0, [Trabajo(man, camp, banco, 1000, red.get("campana", ""), red.get("manifiesto", ""))]), *siguen]
+        s.vig = [(0, [Trabajo(man, camp, banco, 1000, red.get("campana", ""), red.get("manifiesto", ""), red.get("aspirante") or "")]), *siguen]
         s.liq = red["contratos"]["liquidador"].lower()
         s.n, s.dia, s.gen = red["perfil"]["rondas_turno"], red["perfil"]["dia"], red["contratos"]["genesis"]
         s.titulares(cambios or [(i, 0, p["dir"]) for i, p in enumerate(red["puestos"])])
@@ -736,7 +738,8 @@ class Cuentas:
 
     def informe(s, e, presupuesto, u_antes, cargado=None, gastado=None, historia=None, abierta=False, ensenanza=None):
         """historia: {"ref": época de referencia o None, "puntos": {cuenta: puntos pagados en ella}, "perdida": nadie enseña sus cuentas}.
-        ensenanza: lo que se enseñó al modelo, {"carrera", "ultimo", "nota" o None, "mejora", "unidades": {cuenta: fichas}}, o None si no hay nada que pagar."""
+        ensenanza: lo que se enseñó al modelo, {"carrera", "ultimo", "nota" o None, "mejora", "unidades": {cuenta: fichas}}, o None si no hay nada que pagar. Puede llevar "aspirante", lo que se enseñó a la que más
+        supera a la IA de la red: {"id", "carrera", "ultimo", "nota", "mejora", "supera", "siguiente": lo que supera la segunda, "unidades", "historia": (época, {cuenta: unidades})}."""
         historia = historia or {"ref": None, "puntos": {}}
         ref = "-" if historia["ref"] is None else f"{'-' * historia.get('perdida', False)}{historia['ref']}"
         vale, rep = s.de_la_epoca(e, {c.lower(): p for c, p in historia["puntos"].items()})
@@ -755,9 +758,16 @@ class Cuentas:
         T, M = sum(fichas.values()), max(0, min(x["mejora"], 10_000))
         if len(fichas) >= pocas:
             u_e = bolsa_e * min(T, aula["meta"]) * (10_000 + 3 * M) // (40_000 * aula["meta"])
-        uso, gasta, pagado, nuevas, quema, u = 0, {}, {}, {}, 0, u_t + u_e
+        # La aspirante cobra de lo que sobra en la bolsa de enseñar, por lo que supera a la siguiente, y solo hasta donde le dedican los suyos lo que ya cobraron por enseñar a la IA de la red.
+        u_a, y = 0, x.get("aspirante")
+        suyas = {c: n for c, n in y["unidades"].items() if n} if y else {}
+        if len(suyas) >= pocas:
+            Ma, (epoca_h, h) = max(0, min(y["mejora"], y["supera"] - y["siguiente"], 10_000)), y["historia"]
+            t_a, r_a = sum(suyas.values()), sum(h.get(c, 0) for c in suyas)
+            u_a = min(bolsa_e * min(t_a, r_a) * 3 * Ma // (40_000 * aula["meta"]), bolsa_e - u_e)
+        uso, gasta, pagado, nuevas, quema, u = 0, {}, {}, {}, 0, u_t + u_e + u_a
         if u:
-            for parte, pesos in ((u_t, puntos), (u_e, fichas)):
+            for parte, pesos in ((u_t, puntos), (u_e, fichas), (u_a, suyas)):
                 for c, w in reparto(17 * parte, pesos).items() if parte else ():
                     nuevas[c] = nuevas.get(c, 0) + w
             uso, gasta, quema, pagado = s.usos(e, cargado or {}, gastado or {}, abierta)
@@ -771,9 +781,11 @@ class Cuentas:
         lin += [f"c {c} {(cargado or {}).get(c, 0)} {v}" for c, v in sorted(gasta.items())]
         if aula["parte"]:
             lin += [f"n {x['carrera'] or '-'} {x['ultimo'] or '-'} {x['nota'] or '-'} {M} {T} {u_e}"] + [f"e {c} {n}" for c, n in sorted(fichas.items())]
+        if u_a:
+            lin += [f"a {y['id']} {y['carrera']} {y['ultimo']} {y['nota']} {Ma} {t_a} {epoca_h} {r_a} {u_a}"] + [f"x {c} {n}" for c, n in sorted(suyas.items())]
         lin += [f"p {c} {cobrados.get(c, 0)} {nuevas.get(c, 0)} {pagado.get(c, 0)}" for c in cobran]
         txt = "\n".join(lin) + "\n"
-        return {"u": u, "uso": uso, "quema": quema, "raiz": raiz_de(txt) if cobran else "0x" + "0" * 64, "texto": txt, "U": U, "gasta": gasta, "u_e": u_e, "T": T}
+        return {"u": u, "uso": uso, "quema": quema, "raiz": raiz_de(txt) if cobran else "0x" + "0" * 64, "texto": txt, "U": U, "gasta": gasta, "u_e": u_e, "T": T, "u_a": u_a}
 
 
 def contar(n):
@@ -818,6 +830,18 @@ def historia_para(cad, base, e):
     return {"ref": None, "puntos": {}}
 
 
+def historia_de_ensenar(cad, base, e):
+    """Lo que enseñó cada cuenta a la IA de la red en la última época pagada, de número e - 7 o menor, en la que alguien cobró por eso. Lo que se cobra por una aspirante no cuenta."""
+    for k in range(e - 7, -1, -1):
+        t = resumen_pagado(cad, base, k)
+        if not t and cad.raiz(k):
+            sys.exit(f"no puedo comprobar lo que cobra la aspirante: ese puesto no tiene las cuentas de la época {k}")
+        n = next((x.split() for x in (t or "").splitlines() if x[:2] == "n "), None)
+        if n and int(n[6]) > 0:
+            return k, columna(t, "e", 2)
+    return None, {}
+
+
 def bajar_objetos(base, e):
     """Objetos finales de una época con sus acuses."""
     r = []
@@ -836,9 +860,45 @@ def gastado_antes(cad, base, e):
     return suma
 
 
-def lo_ensenado(red, cad, semana_de, base, puerta_da, texto, e, sentado):
+def conocidas(puertas):
+    """Las aspirantes que enseñan las puertas. Cualquiera podría callarse alguna: por eso se pregunta a todas."""
+    r = set()
+    for p in puertas:
+        try:
+            r |= {x["id"] for x in pedir(f"{p}/v1/aspirantes")["aspirantes"] if re.fullmatch(r"[0-9a-f]{64}", x["id"])}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass  # apagada, o de una versión anterior
+    return r
+
+
+def lo_de_la_aspirante(red, cad, base, puerta_da, hay, texto, e, manda, de_un_puesto):
+    """Lo que se enseñó a la aspirante que cobra esa época, o None. Cuál es no se cree: tiene que ser la que más supera a la IA de la red, según las notas aprobadas a tiempo de todas las que se conocen (`hay()`).
+    `manda`: la IA de la red en una época. `de_un_puesto`: vuelve a contar una carrera."""
+    from premios import semana
+    linea, notas, faltan = next((x.split() for x in texto.splitlines() if x[:2] == "a "), None), [], []
+    for i in sorted({*hay(), *(linea[1:2] if linea else ())} - {manda(e)}):
+        try:
+            if n := semana.nota_de(red, cad, puerta_da, e, i):
+                notas += [(n["supera"], i)] if n.get("supera") else []
+        except OSError:  # está aprobada, y nadie enseña el fichero: no se sabe, que no es lo mismo que no valer
+            faltan.append(i)
+    notas.sort(reverse=True)
+    segunda = notas[1][0] if len(notas) > 1 else 0
+    for i in faltan:
+        print(f"OJO: la aspirante {i[:12]}… tiene una nota aprobada que no enseña nadie: no puedo saber si superaba más")
+    if not linea:
+        if notas and notas[0][0] > segunda:
+            print(f"OJO: la aspirante {notas[0][1][:12]}… tenía una nota aprobada a tiempo, y esa época se cerró sin pagar por ella: o no llegaba a cobrar, o a los puestos les faltaban sus registros")
+        return None
+    if not notas or notas[0][1] != linea[1] or notas[0][0] == segunda:
+        sys.exit("NO COINCIDE: la aspirante que cobra no es la que más supera a la IA de la red")
+    y = de_un_puesto(linea[2], linea[3], linea[4], linea[1])
+    return y | {"id": linea[1], "supera": notas[0][0], "siguiente": segunda, "historia": historia_de_ensenar(cad, base, e)}
+
+
+def lo_ensenado(red, cad, semana_de, base, puerta_da, texto, e, sentado, manda, hay, azar):
     """Lo que se enseñó al modelo en una época, contado otra vez desde los registros que enseña el puesto. De las cuentas publicadas solo se toma qué carrera se paga y hasta qué apunte; todo lo demás se
-    comprueba o se vuelve a contar. None si no hay carrera que pagar. `semana_de`: los trabajos que se hacían en una época."""
+    comprueba o se vuelve a contar. None si no hay carrera que pagar. `semana_de`: los trabajos que se hacían en una época. `manda` y `hay`: ver lo_de_la_aspirante."""
     if not (red["perfil"].get("ensenar") or {}).get("parte"):
         return None
     from pathlib import Path
@@ -847,17 +907,21 @@ def lo_ensenado(red, cad, semana_de, base, puerta_da, texto, e, sentado):
     linea = next((x.split() for x in texto.splitlines() if x[:2] == "n "), None)
     if not linea:
         sys.exit("NO COINCIDE: las cuentas no dicen nada de lo que se enseñó")
-    if linea[1] == "-":
-        nota = semana.nota_de(red, cad, puerta_da, e)
-        print("esa época se cerró sin ninguna carrera que pagar" + (f". OJO: tiene una nota aprobada, de la carrera {nota['carrera'][:12]}…: faltarían sus registros" if nota else ""))
-        return None
 
     def pagada(w):
         """La carrera que se pagó en una semana ya cerrada."""
         t = resumen_pagado(cad, base, w) if cad.leer("moneda", "proximaEpoca()") > w else None
         x = next((x.split() for x in (t or "").splitlines() if x[:2] == "n "), [""] * 2)[1]
         return None if x in ("", "-") else x
-    return semana.de_un_puesto(red, cad, base, puerta_da, e, linea[1], linea[2], None if linea[3] == "-" else linea[3], lambda w: semana.parten([x.man for x in semana_de(w)]), pagada, sentado)
+
+    def contar_carrera(carrera, ultimo, nota, ia):
+        return semana.de_un_puesto(red, cad, base, puerta_da, e, carrera, ultimo, None if nota == "-" else nota, lambda w: semana.parten([x.man for x in semana_de(w)]), pagada, sentado, ia, manda, azar)
+    aspirante = lo_de_la_aspirante(red, cad, base, puerta_da, hay, texto, e, manda, contar_carrera)
+    if linea[1] == "-":
+        nota = semana.nota_de(red, cad, puerta_da, e)
+        print("esa época se cerró sin ninguna carrera que pagar" + (f". OJO: tiene una nota aprobada, de la carrera {nota['carrera'][:12]}…: faltarían sus registros" if nota else ""))
+        return aspirante and {"carrera": None, "ultimo": None, "nota": None, "mejora": 0, "unidades": {}, "aspirante": aspirante}
+    return contar_carrera(*linea[1:4], manda(e)) | {"aspirante": aspirante}
 
 
 def main():
@@ -917,7 +981,16 @@ def main():
     def semana_de(e):
         ini, fin = (cu.primer_turno(cu.gen + x * 7 * cu.dia) for x in (e, e + 1))
         return [w for i, (d, l) in enumerate(cu.vig) if d < fin and (i + 1 == len(cu.vig) or cu.vig[i + 1][0] > ini) for w in l or ()]
-    ensenanza = lo_ensenado(red, cad, semana_de, base, fijado, texto, a.epoca, cu.silla)
+
+    def manda(e):
+        """La IA de la red en una época, por su nombre: la del trabajo que mandaba en su primer turno."""
+        t = cu.primer_turno(cu.gen + e * 7 * cu.dia)
+        l = [l for d, l in cu.vig if d <= t][-1] if e >= 0 else cu.vig[0][1]
+        return l[0].aspirante if l else sys.exit("no entiendo en qué trabajaba la red en esa época")
+    try:
+        ensenanza = lo_ensenado(red, cad, semana_de, base, fijado, texto, a.epoca, cu.silla, manda, lambda: conocidas(puertas), cu.az)
+    except OSError as e:  # que falte un fichero o una nota es que no se sabe, no que las cuentas estén mal
+        sys.exit(f"NO PUEDO COMPROBARLO: falta algo de lo que se enseñó esa época, y no lo da nadie: {e}")
     r = cu.informe(a.epoca, pres, antes, cargado, gastado, historia, abierta, ensenanza)
     if r["quema"] != cad.leer("caja", "quemaDe(uint32,uint256)", a.epoca, r["uso"]):
         sys.exit("NO COINCIDE: la Caja no destruiría lo mismo de lo gastado")
@@ -927,8 +1000,10 @@ def main():
         print("gastado en preguntas", r["uso"], "por", len(r["gasta"]), "cuentas; se destruye", r["quema"])
     print("recibos:", contar(cu.cuantos))
     print("puntos", r and r["U"], "u propio", r and r["u"], "u del puesto", cab.get("u"))
-    if ensenanza:
+    if ensenanza and ensenanza["carrera"]:
         print(f"enseñado en la carrera {ensenanza['carrera'][:12]}…: {r['T']} fichas de {len(ensenanza['unidades'])} cuentas; mejora {ensenanza['mejora']} milésimas; u {r['u_e']}")
+    if ella := (ensenanza or {}).get("aspirante"):
+        print(f"enseñado a la aspirante {ella['id'][:12]}…: {sum(ella['unidades'].values())} fichas de {len(ella['unidades'])} cuentas; supera {ella['supera']} milésimas, y la siguiente {ella['siguiente']}; u {r['u_a']}")
     con = [sorted({w.man["modelo"]["nombre"] for w in l}) for _, l in cu.vig if any(cu.trabajos(c["turno"]) is l for _, c in cu.recibos.values())]
     print("hecho con", " y después con ".join(" y ".join(x) for x in con) or "ningún modelo")
     if a.guardar and r:

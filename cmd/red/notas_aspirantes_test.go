@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -138,5 +140,58 @@ func TestLoQuePracticaLaDeSiempre(t *testing.T) {
 	}
 	if n := examenes.Suyas(1500, a, b); n != 0 {
 		t.Error("de lo mismo que practica la red le hace preguntas suyas: ", n)
+	}
+}
+
+// A quien enseña a la IA de la red le toca también examinar a las aspirantes: primero el de la red, después el de ellas, y cada uno acaba en su sitio.
+func TestExaminaTambienALaAspirante(t *testing.T) {
+	x, ctx := nuevaEscuela(t), t.Context()
+	id := func(c string) string { return strings.Repeat(c, 64) }
+	ella := x.e
+	ella.Carrera, ella.Despues, ella.Aspirante, ella.PartidaEs, ella.Suyas, ella.Usa = id("8"), id("3"), id("5"), "red", 2, id("1")
+	for i := range 3 {
+		x.dicen(t, i, x.e)
+		if err := x.g[i].Para(ella.Aspirante).Poner(ella, sha256.Sum256([]byte("azar")), x.unid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ana := x.alumno(t, "ana")
+	entrega := func(quiero examenes.Encargo, lineas string) {
+		t.Helper()
+		q, err := ana.Toca(ctx)
+		if err != nil || q == nil || q.Aspirante != quiero.Aspirante || q.Preguntas != quiero.Total() || string(q.Cabeza) != string(examenes.Cabeza{Encargo: quiero, Cuenta: cuentaDe("ana")}.Linea()) {
+			t.Fatalf("le toca %+v %v", q, err)
+		}
+		f := filepath.Join(t.TempDir(), "examen.jsonl")
+		if err := os.WriteFile(f, append(q.Cabeza, "\n"+lineas...), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := ana.Entregar(ctx, q, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entrega(x.e, contestado(x.e, "lo de la red"))
+	var l strings.Builder
+	r := `{"fichas":9,"final":"fin","texto":"algo"}`
+	for i := range ella.Total() {
+		fmt.Fprintf(&l, `{"id":"%032d","red":%s,"suya":%s}`+"\n", i, r, r)
+	}
+	entrega(ella, l.String())
+	if q, err := ana.Toca(ctx); q != nil || err != nil {
+		t.Errorf("le vuelve a tocar: %+v %v", q, err)
+	}
+	for i, g := range x.g {
+		a, _ := g.De(4)
+		b, _ := g.Para(ella.Aspirante).De(4)
+		if len(a.Tengo) != 1 || len(b.Tengo) != 1 || a.Tengo[0].Sha256 == b.Tengo[0].Sha256 {
+			t.Errorf("el servidor %d tiene %d de la red y %d de la aspirante", i, len(a.Tengo), len(b.Tengo))
+		}
+	}
+	// Lo que hay que bajar: de la aspirante, su fichero y lo suyo; de la red, lo que usa. Partió de lo mismo que la red, así que nada más.
+	falta := fmt.Sprint(ana.hacenFalta(ella))
+	for _, sha := range []string{ella.Aspirante, ella.Despues, ella.Usa} {
+		if !strings.Contains(falta, sha) {
+			t.Errorf("no baja %.8s: %s", sha, falta)
+		}
 	}
 }

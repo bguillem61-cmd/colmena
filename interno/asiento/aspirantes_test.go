@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"colmena/interno/aspirantes"
+	"colmena/interno/cadena"
 	"colmena/interno/carreras"
 	"colmena/interno/libro"
 	"colmena/interno/libro/redfalsa"
@@ -22,6 +23,7 @@ import (
 	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
 	"colmena/interno/sobre"
+	"colmena/interno/tipos"
 )
 
 // conAspirantes hace que los puestos conozcan esas aspirantes, y que guarden y comprueben sus carreras.
@@ -121,6 +123,10 @@ func TestQueAspirantesSeExaminan(t *testing.T) {
 	}
 	for i, a := range x.as {
 		a.pasoEnsenar(ctx)
+		if _, err := a.ParaExaminarAspirantes(ctx, 0, hora); !errors.Is(err, ErrTodavia) || !errors.Is(err, carreras.ErrSinComprobar) {
+			t.Fatal("dice cuáles sin haber comprobado sus registros:", err)
+		}
+		a.pasoAspirantes(ctx)
 		l, err := a.ParaExaminarAspirantes(ctx, 0, hora)
 		if err != nil || len(l) != 3 {
 			t.Fatalf("puesto %d: %d, %v", i, len(l), err)
@@ -278,7 +284,7 @@ func TestCobraLaAspiranteQueMasSupera(t *testing.T) {
 	c.Reglas.Red.Contratos.Registro, c.Traer = "0x"+strings.Repeat("5", 40), p.traer
 	c.Aspirantes = x.as[0].c.Aspirantes
 	c.Carreras = func(d string) (*carreras.Guarda, error) {
-		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Interesa: Interesa(c.Reglas, Conocidas(c.Reglas, c.Aspirantes)), Cobra: Cobra(c.Reglas), Comprobar: x.comprobar})
+		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Interesa: Interesa(c.Reglas, Conocidas(c.Reglas, c.Aspirantes)), Cobra: Cobra(c.Reglas), Limites: &x.limites, Comprobar: x.comprobar})
 	}
 	if z, err := c.Epoca(t.Context(), 7); err != nil || !z.Coincide || z.SinMirar != "" || len(z.Avisos) != 0 {
 		t.Errorf("desde fuera no sale igual: %v %+v", err, z)
@@ -333,5 +339,129 @@ func TestUnaAspiranteNoParaLaSemana(t *testing.T) {
 				t.Errorf("%s: el puesto %d enseña otras cuentas", que, i)
 			}
 		}
+	}
+}
+
+// Lo que mira cada puesto de la aspirante que dice una propuesta, y lo que piensa de unas cuentas ya publicadas con una que no es.
+func TestQueAspiranteCobra(t *testing.T) {
+	x, _, mejor, otra, red, nota := conAspiranteQueCobra(t, nil, []int{8})
+	ctx := t.Context()
+	suya := func(c *falsa.Carrera) string { y, _ := premios.LeerConf(c.Conf); return y.Aspirante }
+	for _, a := range x.as {
+		a.Paso(ctx)
+	}
+	x.reloj.mas(2 * x.as[0].t.Gracia)
+	buena := tipos.EnsenadoAspirante{ID: suya(mejor), Carrera: mejor.ID, Ultimo: mejor.Ultimo(), Nota: nota}
+	k, err := x.as[4].calcularMias(ctx, 7)
+	if err != nil || k.ensenado == nil || k.ensenado.Aspirante == nil || *k.ensenado.Aspirante != buena || k.ensenado.Carrera != red.ID {
+		t.Fatalf("un puesto elige %+v (%v)", k.ensenado, err)
+	}
+	propone := func(i int, y *tipos.EnsenadoAspirante) (int, string) {
+		intento := x.as[0].intento(7, x.reloj.ahora().Unix())
+		s := x.propuestaFalsa(proponente(7, intento), 7, intento, func(p *tipos.Propuesta) {
+			if p.Ensenado.Aspirante = y; y == nil {
+				k, err := x.as[4].calcularMias(ctx, 7, true)
+				if err != nil {
+					t.Fatal(err)
+				}
+				p.U, p.Uso, p.Raiz, p.Datos = k.Unidades.String(), k.Uso.String(), hex.EncodeToString(k.Raiz[:]), hex.EncodeToString(k.Datos[:])
+			}
+		})
+		n, e := x.post(i, "/v1/propuestas", cuerpoSobre{s}, nil)
+		return n, e.Error
+	}
+	con := func(f func(y *tipos.EnsenadoAspirante)) *tipos.EnsenadoAspirante { y := buena; f(&y); return &y }
+	casos := []struct {
+		que  string
+		y    *tipos.EnsenadoAspirante
+		n    int
+		dice string
+	}{
+		{"la buena", &buena, 200, ""},
+		{"ninguna", nil, 409, codAspirante},
+		{"la que menos supera", &tipos.EnsenadoAspirante{ID: suya(otra), Carrera: otra.ID, Ultimo: otra.Ultimo(), Nota: nota}, 409, codAspirante},
+		{"la buena, con la carrera de la otra", con(func(y *tipos.EnsenadoAspirante) { y.Carrera, y.Ultimo = otra.ID, otra.Ultimo() }), 409, codAspirante},
+		{"con otra nota", con(func(y *tipos.EnsenadoAspirante) { y.Nota = sobre.ID([]byte("otra")) }), 409, codAspirante},
+		{"hasta antes de lo que se examinó", con(func(y *tipos.EnsenadoAspirante) {
+			l, _ := x.as[4].c.Carreras.La(mejor.ID)
+			y.Ultimo = l.Registros.Cadena[0].ID
+		}), 409, codAspirante},
+		{"hasta un apunte que no existe", con(func(y *tipos.EnsenadoAspirante) { y.Ultimo = sobre.ID([]byte("nada")) }), 503, codAspirante},
+		{"mal escrita", con(func(y *tipos.EnsenadoAspirante) { y.ID = "ella" }), 400, "ensenado"},
+	}
+	for _, y := range casos {
+		if n, dice := propone(6, y.y); n != y.n || dice != y.dice {
+			t.Errorf("%s: contesta %d %s, y se esperaba %d %s", y.que, n, dice, y.n, y.dice)
+		}
+	}
+	if n, dice := propone(8, &buena); n != 503 || dice != codAspirante {
+		t.Errorf("quien no la puede comprobar contesta %d %s", n, dice)
+	}
+	// Pasado el plazo da igual que falte, pero nunca se firma una que no es.
+	x.reloj.en(x.as[0].esperoHasta(7)+1, 0)
+	for _, y := range casos {
+		if n, _ := propone(6, y.y); (n == 200) != (y.y == nil || *y.y == buena) {
+			t.Errorf("%s, pasado el plazo: contesta %d", y.que, n)
+		}
+	}
+	// Ya publicadas. Con una aspirante que no es, se vetan, menos quien no lo puede saber. Sin ella, no.
+	juzga := func(i int, y *tipos.EnsenadoAspirante) (bool, error) {
+		sin, err := x.as[4].calcularMias(ctx, 7, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		inf := informeDe(sin.Cuentas, false)
+		if y != nil {
+			falsa := *sin.Cuentas
+			falsa.Raiz, falsa.Datos = [32]byte{1}, [32]byte{2}
+			inf = informeDe(&falsa, false)
+		}
+		bien, _, err := x.as[i].juzgar(ctx, cadena.Pendiente{Hay: true, Informe: inf, FinVentana: x.reloj.ahora().Unix() + libro.DiasVentana*x.r.Red.Perfil.Dia})
+		return bien, err
+	}
+	if bien, err := juzga(6, nil); err != nil || !bien {
+		t.Errorf("unas cuentas sin la aspirante, que está de más esperar, no le parecen bien: %v", err)
+	}
+	if bien, err := juzga(6, &buena); err != nil || bien {
+		t.Errorf("unas cuentas falsas le parecen bien, o no lo sabe: %v", err)
+	}
+	if _, err := juzga(8, &buena); err == nil {
+		t.Error("quien no puede comprobar a la aspirante vetaría unas cuentas en las que cobra")
+	}
+	if bien, err := juzga(8, nil); err != nil || !bien {
+		t.Errorf("quien no la puede comprobar no ve bien las cuentas sin ella: %v", err)
+	}
+}
+
+// Al pasar a ser la IA de la red, su carrera siguiente sigue desde la última suya que tenga nota. Las demás de cuando era aspirante las pudo abrir cualquiera: seguir una sería dejar que un extraño decida qué aprende.
+func TestQueSigueAlSerLaDeLaRed(t *testing.T) {
+	ia := falsa.IA("la que gana")
+	p := &publicos{m: map[string][]byte{}}
+	var x *aula
+	x = nuevaAula(t, func(y *perfil.Perfil) { y.Ensenar.Receta = recetaDeSiempre(t) }, conAspirantes(&x, ia), conRegistro(func(int) *publicos { return p }))
+	x.conNotas(p)
+	_, u0 := x.carrera("la de siempre", x.r.Puestos[0], 2, 500) // la última de todas, y de otra IA
+	c1, u1 := x.ponen(ia, "con nota", 1, map[string]int{"p": 50, "q": 50})
+	c2, u2 := x.ponen(ia, "de un extraño", 2, map[string]int{"r": 9000, "s": 9000})
+	x.todas(u0, u1, u2)
+	x.nodos(3)
+	lunes, _ := x.r.Reglas.Turnos(3)
+	x.aprobarIA(p, 1, lunes, x.r.Otro("otra", 1000), ia)
+	x.reloj.en(x.r.Reglas.InicioEpoca(3)+20, 0)
+	x.mirarRegistro()
+	x.as[0].pasoEnsenar(t.Context())
+	sigue := func() string { c, _, _, _ := x.as[0].ParaSeguir(t.Context()); return c }
+	if c := sigue(); c != "" {
+		t.Errorf("sin ninguna nota sigue a %.12s…", c)
+	}
+	x.aprobarNota(p, 1, c1, 5000, 6000)
+	x.reloj.mas(10 * time.Second)
+	if c := sigue(); c != c1.ID {
+		t.Errorf("sigue a %.12s…, y la que tiene nota es %.12s…", c, c1.ID)
+	}
+	x.aprobarNota(p, 2, c2, 0, 0) // no superó a nadie
+	x.reloj.mas(10 * time.Second)
+	if c := sigue(); c != c1.ID {
+		t.Errorf("sigue a %.12s…, que según su nota no superaba a la de la red", c)
 	}
 }

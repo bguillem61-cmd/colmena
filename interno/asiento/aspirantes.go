@@ -47,7 +47,7 @@ func Conocidas(r *libro.Reglas, f aspirantes.Fuente) func(string) (aspirantes.As
 
 // deCadaUna busca la carrera de cada aspirante en una semana, contando solo lo cerrado hasta una hora, en milésimas: la que vale y tiene más trabajo comprobado. falta dice de cuáles no se puede saber
 // todavía, y por qué. La IA que tenía entonces la red no es una aspirante.
-func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, corte int64) (por map[string]candidata, falta map[string]error, err error) {
+func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, corte int64, semana comprobar) (por map[string]candidata, falta map[string]error, err error) {
 	ia, _, err := c.deLaRed(e)
 	if err != nil {
 		return nil, nil, err
@@ -59,7 +59,7 @@ func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c 
 		if suya == ia || suya == "" || !r.Tiene(desde, hasta) {
 			continue
 		}
-		s, err := semanaDe(ctx, g, c, r, e, desde, hasta)
+		s, err := semanaDe(ctx, c, r, e, desde, hasta, semana)
 		switch {
 		case err != nil:
 			falta[suya] = errors.Join(falta[suya], fmt.Errorf("la carrera %.12s…: %w", u.Conf.ID, err))
@@ -70,8 +70,17 @@ func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c 
 	return por, falta, nil
 }
 
+// comprobar da lo que se enseñó en una carrera entre dos momentos: haciéndolo ahora, que puede tardar horas (carreras.Guarda.Semana), o solo si ya está hecho.
+type comprobar func(ctx context.Context, id, ultimo string, desde, hasta int64) (*carreras.Semana, error)
+
+func siHecha(g *carreras.Guarda) comprobar {
+	return func(_ context.Context, id, ultimo string, desde, hasta int64) (*carreras.Semana, error) {
+		return g.Hecha(id, ultimo, desde, hasta)
+	}
+}
+
 // semanaDe es lo que se enseñó en una carrera de una aspirante. nil: esa carrera no vale. El error es que no se puede saber.
-func semanaDe(ctx context.Context, g *carreras.Guarda, c Comienzos, r *premios.Registros, e uint32, desde, hasta int64) (*carreras.Semana, error) {
+func semanaDe(ctx context.Context, c Comienzos, r *premios.Registros, e uint32, desde, hasta int64, semana comprobar) (*carreras.Semana, error) {
 	if por, err := c.deAspirante(r); err != nil || por != "" {
 		return nil, err
 	}
@@ -80,7 +89,7 @@ func semanaDe(ctx context.Context, g *carreras.Guarda, c Comienzos, r *premios.R
 	} else if err != nil {
 		return nil, nil
 	}
-	s, err := g.Semana(ctx, r.Conf.ID, r.Ultimo(), desde, hasta)
+	s, err := semana(ctx, r.Conf.ID, r.Ultimo(), desde, hasta)
 	if errors.Is(err, carreras.ErrNoCuadra) {
 		return nil, nil
 	}
@@ -130,7 +139,8 @@ const (
 )
 
 // ParaExaminarAspirantes dice qué aspirantes se examinan de una semana, con lo que hubiera cerrado a esa hora (Unix). A todos los puestos les sale lo mismo. Van primero las que enseñan quienes ya enseñaban
-// a la IA de la red, porque cuentas nuevas se hacen las que se quieran; después, las que tienen más trabajo.
+// a la IA de la red, porque cuentas nuevas se hacen las que se quieran; después, las que tienen más trabajo. No espera a que se comprueben sus registros, que puede tardar horas: lo encarga (pasoAspirantes) y,
+// mientras, da ErrTodavia.
 func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int64) ([]DeAspirante, error) {
 	if !a.ensena() || a.c.Carreras == nil {
 		return nil, nil
@@ -145,7 +155,8 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 	if err != nil {
 		return nil, errors.Join(ErrTodavia, err)
 	}
-	por, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, hora*1000)
+	a.encargos.pon(e, hora)
+	por, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, hora*1000, siHecha(a.c.Carreras))
 	if err != nil {
 		return nil, errors.Join(ErrTodavia, err)
 	}
@@ -200,6 +211,8 @@ type miraAspirantes struct {
 	r           *libro.Reglas
 	g           *carreras.Guarda
 	c           Comienzos
+	semana      comprobar
+	ademas      string                                                // una de la que se habla en unas cuentas o en una propuesta: que se mire su nota, la conozca quien mira o no
 	conNota     func(ctx context.Context, e uint32) ([]string, error) // las que pueden tener una nota aprobada de esa semana
 	historia    func(ctx context.Context, e uint32) (quienEnsenaba, error)
 	presupuesto func(ctx context.Context, e uint32) (*big.Int, error)
@@ -215,6 +228,7 @@ func (m miraAspirantes) notasDe(ctx context.Context, e uint32) (l []*notas.Aprob
 	if err != nil {
 		return nil, err
 	}
+	nombres = append(nombres, m.ademas)
 	slices.Sort(nombres)
 	for _, x := range slices.Compact(nombres) {
 		if x == "" || x == ia {
@@ -232,8 +246,9 @@ func (m miraAspirantes) notasDe(ctx context.Context, e uint32) (l []*notas.Aprob
 	return l, nil
 }
 
-// cobra dice cuál cobra una semana y con qué. red es lo que se paga por enseñar a la IA de la red, y ultimo, el último apunte de su carrera que entra; vacío, el último antes de que se cierre la entrega.
-func (m miraAspirantes) cobra(ctx context.Context, e uint32, red *libro.Ensenanza, ultimo string) (q laQueCobra) {
+// cobra dice cuál cobra una semana y con qué. red es lo que se paga por enseñar a la IA de la red. Su carrera cuenta hasta el último apunte de antes de que se cierre la entrega o, si es esa, hasta el que dicen
+// unas cuentas o una propuesta.
+func (m miraAspirantes) cobra(ctx context.Context, e uint32, red *libro.Ensenanza, dicen *tipos.EnsenadoAspirante) (q laQueCobra) {
 	l, err := m.notasDe(ctx, e)
 	if err != nil || len(l) == 0 {
 		return laQueCobra{falta: err}
@@ -256,23 +271,20 @@ func (m miraAspirantes) cobra(ctx context.Context, e uint32, red *libro.Ensenanz
 	}
 	desde, hasta, corte := tramoDe(m.r, e)
 	u, ok := m.g.La(n.Carrera)
-	r := &premios.Registros{}
-	if ok {
-		r = u.Registros.Antes(corte)
-	}
-	if ok = ok && len(r.Cadena) > 0; ok && ultimo != "" {
-		r, ok = r.Hasta(ultimo)
-	}
-	if ok {
-		_, ok = r.Hasta(n.Apunte)
-	}
-	if !ok {
+	pasa := func(r *premios.Registros, apunte string) bool { _, si := r.Hasta(apunte); return si }
+	if !ok || !pasa(u.Registros.Antes(corte), n.Apunte) || dicen != nil && dicen.Carrera == n.Carrera && !pasa(u.Registros.Antes(corte), dicen.Ultimo) {
 		return laQueCobra{falta: fmt.Errorf("no están enteros los registros de la carrera %.12s…, que es la de la nota de la aspirante %.12s…", n.Carrera, n.Aspirante)}
+	}
+	r := u.Registros.Antes(corte)
+	if dicen != nil && dicen.Carrera == n.Carrera {
+		if r, _ = r.Hasta(dicen.Ultimo); !pasa(r, n.Apunte) {
+			return q // ni siquiera llega a lo que se examinó
+		}
 	}
 	if r.Conf.Aspirante != n.Aspirante {
 		return q
 	}
-	s, err := semanaDe(ctx, m.g, m.c, r, e, desde, hasta)
+	s, err := semanaDe(ctx, m.c, r, e, desde, hasta, m.semana)
 	if err != nil || s == nil {
 		return laQueCobra{falta: err}
 	}
@@ -295,7 +307,7 @@ func (m miraAspirantes) cobra(ctx context.Context, e uint32, red *libro.Ensenanz
 
 // miraAspirantes es con qué lo mira este puesto.
 func (a *Asiento) miraAspirantes() miraAspirantes {
-	return miraAspirantes{r: a.r, g: a.c.Carreras, c: a.comienzos(), historia: a.historiaDeEnsenar, conNota: func(ctx context.Context, e uint32) ([]string, error) {
+	return miraAspirantes{r: a.r, g: a.c.Carreras, semana: siHecha(a.c.Carreras), c: a.comienzos(), historia: a.historiaDeEnsenar, conNota: func(ctx context.Context, e uint32) ([]string, error) {
 		if a.c.Red.Contratos.Registro == "" || a.c.Cadena == nil || a.c.Traer == nil {
 			return nil, nil // en esta red no hay notas
 		}
@@ -374,7 +386,7 @@ func conNota(ctx context.Context, r *libro.Reglas, k cadena.Lector, traer vigenc
 // miAspirante es la que cobra una semana según este puesto. Si falta algo para saberlo, espera lo mismo que a los registros de la IA de la red, y después se cierra sin ella: lo de la IA de la red no espera a
 // una aspirante.
 func (a *Asiento) miAspirante(ctx context.Context, e uint32, red eleccion) (laQueCobra, error) {
-	q := a.miraAspirantes().cobra(ctx, e, red.ensenanza(), "")
+	q := a.miraAspirantes().cobra(ctx, e, red.ensenanza(), nil)
 	if q.falta != nil && a.ahora().Unix() < a.esperoHasta(e) {
 		return q, fmt.Errorf("espero a poder comprobar qué aspirante cobra en la época %d: %w", e, q.falta)
 	}
@@ -388,7 +400,7 @@ func (a *Asiento) revisarAspirante(ctx context.Context, e uint32, y *tipos.Ensen
 		if cuando.Unix() >= a.esperoHasta(e) {
 			return laQueCobra{}, nil
 		}
-		q := m.cobra(ctx, e, red.ensenanza(), "")
+		q := m.cobra(ctx, e, red.ensenanza(), nil)
 		switch {
 		case q.falta != nil:
 			return q, no(http.StatusServiceUnavailable, codAspirante, "Este puesto todavía no puede comprobar qué aspirante cobra: %v.", q.falta)
@@ -404,18 +416,23 @@ func (a *Asiento) revisarAspirante(ctx context.Context, e uint32, y *tipos.Ensen
 			return laQueCobra{}, no(http.StatusBadRequest, "ensenado", "La propuesta no dice bien qué aspirante cobra.")
 		}
 	}
+	m.ademas = y.ID
 	if _, err := a.hasta(ctx, &tipos.Ensenado{Carrera: y.Carrera, Ultimo: y.Ultimo}, quien); err != nil {
 		return laQueCobra{}, no(http.StatusServiceUnavailable, codAspirante, "Este puesto no consigue los registros de la aspirante: %v.", err)
 	}
-	q := m.cobra(ctx, e, red.ensenanza(), y.Ultimo)
+	q := m.cobra(ctx, e, red.ensenanza(), y)
 	for _, i := range ordenDesde(quien) { // si su carrera sigue a otra que aquí no está, la tendrá quien propone, o los demás
 		var f laAnterior
 		if !errors.As(q.falta, &f) {
 			break
 		}
 		if i != a.yo && a.pedirCarrera(ctx, i, f.carrera) == nil {
-			q = m.cobra(ctx, e, red.ensenanza(), y.Ultimo)
+			q = m.cobra(ctx, e, red.ensenanza(), y)
 		}
+	}
+	if errors.Is(q.falta, carreras.ErrSinComprobar) {
+		desde, hasta, _ := tramoDe(a.r, e)
+		a.encargos.una(encargo{y.Carrera, y.Ultimo, desde, hasta})
 	}
 	switch {
 	case q.falta != nil:
@@ -437,6 +454,83 @@ func (a *Asiento) revisarAspirante(ctx context.Context, e uint32, y *tipos.Ensen
 		}
 	}
 	return q, nil
+}
+
+// encargos es lo que hay que comprobar: las semanas de las que se ha pedido qué aspirantes se examinan, con la hora hasta la que cuenta lo de cada una, y las carreras de las que habla una propuesta.
+type encargos struct {
+	mu sync.Mutex
+	m  map[uint32]int64
+	l  []encargo
+}
+
+type encargo struct {
+	carrera, ultimo string
+	desde, hasta    int64
+}
+
+func (x *encargos) una(y encargo) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if !slices.Contains(x.l, y) && len(x.l) < tipos.NumPuestos {
+		x.l = append(x.l, y)
+	}
+}
+
+func (x *encargos) pon(e uint32, hora int64) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.m == nil {
+		x.m = map[uint32]int64{}
+	}
+	x.m[e] = hora
+}
+
+func (x *encargos) toma() (m map[uint32]int64, l []encargo) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	m, l, x.m, x.l = x.m, x.l, nil, nil
+	return m, l
+}
+
+// pasoAspirantes comprueba los registros de las aspirantes: los que hacen falta para examinarlas y los de la que cobra. Va aparte, porque puede tardar horas y lo de la IA de la red no espera.
+func (a *Asiento) pasoAspirantes(ctx context.Context) {
+	if !a.ensena() || a.c.Carreras == nil || a.yo == SinPuesto {
+		return
+	}
+	a.seguro("aspirantes", func() error {
+		semanas, sueltas := a.encargos.toma()
+		for _, x := range sueltas {
+			if _, err := a.c.Carreras.Semana(ctx, x.carrera, x.ultimo, x.desde, x.hasta); err != nil {
+				a.reg.Debug("no se puede comprobar la carrera de una propuesta", "carrera", x.carrera, "error", err)
+			}
+		}
+		for e, hora := range semanas {
+			if _, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, hora*1000, a.c.Carreras.Semana); err != nil {
+				return err
+			} else if len(falta) > 0 {
+				a.reg.Debug("a los registros de alguna aspirante les falta algo", "epoca", e, "falta", errors.Join(slices.Collect(maps.Values(falta))...))
+			}
+		}
+		if a.c.Cadena == nil || !a.lista.Load() {
+			return nil
+		}
+		c, fin := context.WithTimeout(ctx, a.t.Peticion)
+		proxima, err := a.c.Cadena.ProximaEpoca(c)
+		fin()
+		if err != nil {
+			return err
+		}
+		m := a.miraAspirantes()
+		m.semana = a.c.Carreras.Semana
+		for e := proxima; a.ahora().Unix() >= a.r.CierreEntrega(e); e++ {
+			if l, err := a.elegir(ctx, e); err != nil {
+				return err
+			} else if q := m.cobra(ctx, e, l.ensenanza(), nil); q.falta != nil {
+				a.reg.Debug("todavía no se sabe qué aspirante cobra", "epoca", e, "falta", q.falta)
+			}
+		}
+		return nil
+	})
 }
 
 // quienEnsenaba es la historia de enseñar: las unidades de cada cuenta en la última semana en la que se pagó por enseñar a la IA de la red, siete o más antes. Es lo único que no se puede fabricar para

@@ -176,7 +176,9 @@ func seCobraria(ia *iaDe, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
 			return "enseña a otra IA"
 		case x != "" && m.Receta != x:
 			return "no tiene los ajustes que paga la red"
-		case ia.fija != nil: // la de una aspirante la abre cualquiera
+		case ia.fija != nil && m.SigueA == "" && m.ParteDe != ia.fija.ParteDe:
+			return "no parte de donde dice esa IA"
+		case ia.fija != nil: // la abre cualquiera
 			return ""
 		case m.Abre == "" || !puestos.es(m.Abre): // lo que digan sus ajustes no prueba nada: hace falta una firma
 			return "no la ha abierto ninguno de los nueve puestos"

@@ -23,7 +23,7 @@ const (
 	// MaxExamen es lo que ocupa como mucho un examen abierto, y MaxComprimido, por el camino. Con 1.890 preguntas contestadas dos veces y todas las respuestas largas son unos 31 MB.
 	MaxExamen     = 32 << 20
 	MaxComprimido = 16 << 20
-	maxCabeza     = 4 << 10
+	maxCabeza     = 16 << 10
 	// maxDeAspirante: en el suyo contestan cuatro en vez de dos.
 	maxDeAspirante = 2 * MaxExamen
 )
@@ -351,7 +351,7 @@ func (p Paquete) Cuentas() (l []common.Address) {
 // Resultado es lo que dice una nota.
 type Resultado struct {
 	Mejora, Supera int64
-	Empeora        bool // en lo que nadie practica: por eso lo demás es cero
+	Empeora        bool // en lo que nadie practica o, si es una aspirante, en lo que practica la IA de la red: por eso lo demás es cero
 }
 
 // Sale de lo que sale de cada examen. Con menos de dos, nada.

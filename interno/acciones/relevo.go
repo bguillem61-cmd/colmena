@@ -23,8 +23,8 @@ import (
 // MinimoRelevo es cuánto tiene que superar una aspirante a la IA de la red para ocupar su sitio, en milésimas de punto.
 const MinimoRelevo = 5_000
 
-// MinimoMejora es lo que tiene que mejorar la IA de la red para que se use lo que ha aprendido sin que lo pida nadie. Cada cambio borra lo que aún no se había pagado, porque el margen del examen se vuelve a
-// restar: con muchos cambios pequeños se paga mucho menos. En las redes que son pruebas nuestras basta con cualquier mejora: duran poco.
+// MinimoMejora es lo que tiene que mejorar la IA de la red para que los puestos propongan ellos solos usar lo que ha aprendido. Cada cambio borra lo que aún no se había pagado, porque el margen del examen se
+// vuelve a restar: con muchos cambios pequeños se paga mucho menos. En las redes que son pruebas nuestras basta con cualquier mejora: duran poco.
 func MinimoMejora(p perfil.Perfil) int64 {
 	if p.Publico() {
 		return MinimoRelevo
@@ -161,11 +161,6 @@ func (con Config) deAspirantes(ctx context.Context, semana uint32) (l []notas.Ap
 	if con.DeAspirantes != nil {
 		return con.DeAspirantes(ctx, semana)
 	}
-	return NotasDeAspirantes(ctx, con, semana)
-}
-
-// NotasDeAspirantes las busca en la cadena.
-func NotasDeAspirantes(ctx context.Context, con Config, semana uint32) (l []notas.Aprobada, err error) {
 	ahora, err := con.Cadena.Ahora(ctx)
 	if err != nil {
 		return nil, err
@@ -174,6 +169,11 @@ func NotasDeAspirantes(ctx context.Context, con Config, semana uint32) (l []nota
 	if err != nil {
 		return nil, err
 	}
+	return NotasDeAspirantes(ctx, con, todas, ahora, semana)
+}
+
+// NotasDeAspirantes las busca entre todas las acciones que ha anunciado el Fondo.
+func NotasDeAspirantes(ctx context.Context, con Config, todas []cadena.Anuncio, ahora int64, semana uint32) (l []notas.Aprobada, err error) {
 	hay := map[string]bool{}
 	for _, a := range todas {
 		if n, es := NotaDeAccion(con.Red, a.Accion, ahora); es && n.Semana == semana && n.Aspirante() != "" && a.Estado(ahora, con.Red.Perfil.Dia) == cadena.AccionHecha {

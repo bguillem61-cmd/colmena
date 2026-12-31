@@ -42,7 +42,8 @@ type DeSerie struct {
 	Puertas func() []string                                              // dan ficheros de la red por su sha256
 	HTTP    *http.Client                                                 // para las puertas
 
-	Ejercicios int // cuántos se fabrican; 0 = los de serie
+	Ejercicios int    // cuántos se fabrican; 0 = los de serie
+	Registros  string // donde guardan los puestos de aquí los registros de las carreras; vacío si no hay
 	// Aspirante es a cuál se enseña, si no es la IA de siempre: el modelo, los ajustes y lo que se practica salen de su fichero, y su nombre va escrito en la carrera.
 	Aspirante *aspirantes.Aspirante
 	Equipos   int // con cuántos empieza; 0 = lo que diga la serie
@@ -71,6 +72,9 @@ type Paso struct {
 
 // Semana es el reloj de los pagos: cada semana se paga una sola carrera, y por eso cada carrera acaba con su semana.
 type Semana struct{ Genesis, Dura int64 } // segundos
+
+// Reloj es como se lo dice a los programas de Python: cuándo empezó la red, lo que dura una semana y lo que dura un DIA.
+func (s Semana) Reloj() string { return fmt.Sprintf("%d:%d:%d", s.Genesis, s.Dura, s.Dura/7) }
 
 // cortesia: lo que se abre en el último rato de una semana, tres horas como mucho, ya es de la siguiente. Lo que se enseñe hasta que acabe esta no se
 // cobra, porque la anterior hizo más: por eso es corto.
@@ -159,6 +163,42 @@ func Aprendido(datos, sha string) (ficheros, sitios []string) {
 		sitios = s.Aprendido[sha].Fuentes
 	}
 	return []string{filepath.Join(CarpetaMesas(datos), "aprendido-"+sha[:16]+".safetensors")}, sitios
+}
+
+// errSinLista: aquí no se puede calcular qué toca practicar en la carrera que sigue a otra, y una que practique otra cosa no la paga nadie.
+var errSinLista = errors.New("no sé qué toca practicar después de la carrera anterior")
+
+// queToca escribe la lista de lo que se practica en la carrera que sigue a otra: sale de lo que se acertó en aquella (mejora/enjambre/niveles.py), con los registros que haya aquí.
+func (c ConfigMesa) queToca(ctx context.Context, p *Paso, azar, python, codigo, taller string) (string, error) {
+	lista, asp, sitios := filepath.Join(taller, "lista.json"), "", []string{}
+	if a := c.Serie.Aspirante; a != nil {
+		asp = filepath.Join(taller, "asp.json")
+		if err := os.WriteFile(asp, a.Fichero(), 0o600); err != nil {
+			return "", err
+		}
+	}
+	if c.Serie.Registros != "" {
+		sitios = append(sitios, filepath.Join(c.Serie.Registros, p.Carrera))
+	}
+	for _, d := range Carreras(c.Datos) {
+		if x, err := leerCarpeta(d); err == nil && x.Carrera == p.Carrera {
+			sitios = append(sitios, d)
+		}
+	}
+	causa := "aquí no están sus registros"
+	for _, d := range sitios {
+		w := c.Serie.Semana
+		dice, err := correrUna(ctx, python, codigo, []string{"-s", "-m", "enjambre.niveles", "siguiente", d, "--huella", p.Huella, "--reloj", w.Reloj(), "--azar", azar, "--de", asp, "--salida", lista}, c.entorno())
+		if err == nil {
+			c.Dice(frase(dice))
+			return lista, nil
+		}
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		causa = ultima(dice)
+	}
+	return "", fmt.Errorf("%w: %s", errSinLista, causa)
 }
 
 const (
@@ -334,10 +374,17 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 			args = append(args, "--nombre", fmt.Sprintf("ronda %d", ronda))
 		}
 	}
+	lista := ""
 	if falta("--anadido") && falta("--manifiesto") { // si la persona dice otro modelo, lo que ha aprendido este no le sirve
 		if f, p := c.loDe(ctx, c.Serie.Sigue); f != "" {
 			c.Dice(fmt.Sprintf("Sigue a la carrera %.12s, desde su paso %d.", p.Carrera, p.Paso))
 			args = append(args, "--anadido", f, "--sigue-a", p.Carrera, "--huella", p.Huella)
+			if falta("--banco") && c.Serie.Semana.Dura > 0 {
+				if lista, err = c.queToca(ctx, p, azar, python, codigo, taller); err != nil {
+					return nil, nil, err
+				}
+				args = append(args, "--tareas", lista)
+			}
 		} else if c.Serie.Parte != "" {
 			if f, err = c.aprendido(ctx, s, c.Serie.Parte); err != nil {
 				return nil, nil, err
@@ -351,8 +398,11 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 		}
 		c.Dice(fmt.Sprintf("Fabrico %d ejercicios nuevos. Tarda alrededor de un minuto.", s.Ejercicios))
 		f := filepath.Join(taller, "banco.jsonl")
-		dice, err := correrUna(ctx, python, codigo, []string{"-s", "-m", "banco.gimnasio", "fabricar", "practica", "--semilla", azar, "--n", strconv.Itoa(s.Ejercicios),
-			"--tareas", enCodigo(s.Tareas), "--procesos", "1", "--salida", f}, c.entorno())
+		o := []string{"-s", "-m", "banco.gimnasio", "fabricar", "practica", "--semilla", azar, "--n", strconv.Itoa(s.Ejercicios), "--tareas", enCodigo(s.Tareas), "--procesos", "1", "--salida", f}
+		if lista != "" {
+			o = []string{"-s", "-m", "enjambre.niveles", "fabricar", "--lista", lista, "--azar", azar, "--n", strconv.Itoa(s.Ejercicios), "--salida", f}
+		}
+		dice, err := correrUna(ctx, python, codigo, o, c.entorno())
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, nil, ctx.Err()

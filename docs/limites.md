@@ -198,10 +198,10 @@ cualquiera:
   semana sigue donde acabó la anterior. El 31 de diciembre de 2026 lo vimos entero en máquinas de verdad, sin que nadie
   tocara nada: la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada, también el ordenador de un vecino que no está en ninguna lista. Fue en una red
   cerrada nuestra, con «días» de 48 segundos. Pasar de un modelo a otro distinto solo lo hemos probado con modelos de mentira.
-- **Antes de que la IA cambie sola en la moneda de verdad faltan, entre otras, dos cosas. Hoy no se cumple ninguna:**
-  - **Que alguien mire si empeora en lo demás.** El examen de cada semana solo pregunta lo que se practica. En la medida grande, lo que no se practica
-    bajó un poco: 0,9 puntos en las pruebas públicas, y 3,1 al seguir instrucciones escritas. Si la IA cambiara muchas veces, esas bajadas se irían sumando
-    sin que nadie las viera.
+- **Antes de que la IA cambie sola en la moneda de verdad importan, entre otras, dos cosas. Una ya está; la otra no se cumple:**
+  - **Que alguien mire si empeora en lo demás.** El examen de cada semana lleva también 390 preguntas de lo que nadie practica, y se comparan siempre con la IA tal como la dejó quien la hizo. Si baja claramente, la nota es
+    cero, dice por qué, y ese cambio no se usa. Pero con 390 preguntas solo se ve una bajada de unos cuatro puntos (calculado). En la medida grande, lo que no se practica bajó menos: 0,9 puntos en las pruebas públicas,
+    y 3,1 al seguir instrucciones escritas. Una así puede pasar sin que se vea hasta que se junte con otras. Lo hemos probado en simulación, no con la IA grande.
   - **Que no decida uno solo.** Quien haga la mayor parte del trabajo de enseñar decide qué se aprende, y es quien más sale en el sorteo para examinar. Podría
     cambiar a su gusto la IA de todos en unas tres semanas (calculado), si tres puestos no lo paran.
 - Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: si cambia entero, durante unos días hacen falta otros 20 GB o más

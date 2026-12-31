@@ -253,6 +253,7 @@ type servidor struct {
 	vistas     notasVistas      // las notas aprobadas de cada semana
 	enRegistro notasRegistradas // y las que constan en el Registro, se tengan o no
 	memoria    memoria          // lo que se le ha querido sumar al modelo
+	fondo      delFondo         // lo que han decidido los puestos
 	// puertas apuntadas en el contrato Registro
 	registradas puertasRegistradas
 	enMarcha    chan struct{} // cerrado cuando los puertos están abiertos
