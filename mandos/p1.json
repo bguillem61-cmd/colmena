@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798683280,
-   "modo": "ya",
-   "orden": "export PIDE=98683259739; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 2; python3 -c 'print(\"hecho 98683259739\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0c5fda31e6830e100ff4924874f8808756497b25c0c7982fd23a19c2fa4369c6"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798683310,
    "modo": "ya",
    "orden": "export PIDE=98683310281; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ps aux | grep -iE \"sleep|autodes|limite|apaga|destroy\" | grep -v grep | cut -c1-200 | head; ls /w | head -30; env | grep -iE \"vast|CONTAINER_ID|FIN|MIN\" | sed \"s/\\(KEY=\\).*/\\1…/\" | cut -c1-120' 25; python3 -c 'print(\"hecho 98683310281\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p1-1798684708.tgz",
    "sha": "1b19a1eb25633449cd315dab161b156515953bde047e456e2d1d1164c44e0332",
    "firma": "8687c35baf456cd5d63c3a6ee8c31e7bc963967552b9c9ae8f3d46d6e8436ddc"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798684724,
+   "modo": "ya",
+   "orden": "export PIDE=98684723974; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /tmp/g1.der; python3 -c 'print(\"hecho 98684723974\")'",
+   "paquete": "mandos/p1-1798684724.tgz",
+   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
+   "firma": "444cad4527f2c422c9c084a7d184dbdddf6814b165cf67e83714e6f5c57fefb9"
   }
  ]
 }
