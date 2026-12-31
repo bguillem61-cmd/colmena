@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r2",
-   "numero": 1798708515,
-   "modo": "ya",
-   "orden": "export PIDE=98708506682; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1; tail -2 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708506682\")'",
-   "paquete": "mandos/r2-1798708515.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "6adbd42a2ed3d0a24731fa87eda53f0b3e6a5f2f3b0075cf08ff3c269254ec08"
-  },
-  {
-   "nombre": "r2",
    "numero": 1798708555,
    "modo": "ya",
    "orden": "export PIDE=98708552137; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /sys/fs/cgroup/memory.max 2>/dev/null; cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null; red ensena --puede --datos /w/ensena; ls -la /w/pesos | tail -1 | cut -c20-70; date -u +%H:%M:%S'; python3 -c 'print(\"hecho 98708552137\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r2-1798708903.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "cae8b350446bc108582100c6d6fb169b44a036af0be7fc4cd8551fbd21615625"
+  },
+  {
+   "nombre": "r2",
+   "numero": 1798708996,
+   "modo": "ya",
+   "orden": "export PIDE=98708993169; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos 2>/dev/null | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708993169\")'",
+   "paquete": "mandos/r2-1798708996.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "0b0a29beed71ae5d31f71ccd8c9fa3057f0afbd41bfe2d00cd0d5c8ae16eabb2"
   }
  ]
 }
