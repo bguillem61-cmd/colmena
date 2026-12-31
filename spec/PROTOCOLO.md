@@ -709,7 +709,10 @@ repetirlas: hay 7 DIA para pararla.
 1. *Qué se examina.* A `F + 1 DIA`, cada puesto mira qué carrera pagaría esa semana sin nota, contando de cada cadena solo lo cerrado hasta esa hora. Se examina su último paso: el final si ya ha acabado
    y, si sigue, el último de antes de `F`. `antes` es lo aprendido de la última vigencia aprobada antes de `F + 1 DIA`. La ronda `R` es la primera de después de esa hora. Las preguntas son las del perfil
    (`ensenar.preguntas`; si no lo dice, 1.500 en una red pública y 120 en las demás). A todos los puestos les sale lo mismo, y lo enseñan en `GET /v1/examenes`. Lo que se cierre después
-   no lo cambia. Si otro puesto dice otra cosa, uno lo vuelve a mirar con sus registros, por si le faltaba una carrera, y se queda con lo que le salga a él.
+   no lo cambia. Si otro puesto dice otra cosa, uno lo vuelve a mirar con sus registros, por si le faltaba una carrera, y se queda con lo que le salga a él. Si a una carrera le falta algo y ya hay otra buena,
+   se la espera 3 DIA. **Si se podrían pagar dos, las dos con trabajo comprobado y abiertas por puestos distintos, y ninguna releva a la otra, no se examina ninguna:** un solo puesto podría inventarse una en la que
+   solo enseñan y se examinan cuentas suyas. Se avisa en la página Estado de qué puesto abrió cada una, y la nota la decide una persona, como la que se prepara a mano. Una releva a otra si la sigue (`sigue_a`) y
+   la otra ya no cerró ningún paso después del primero suyo: porque había acabado, o porque se apagó.
 2. *Quién contesta.* Solo cuentas con unidades comprobadas esa semana en esa carrera, por el orden de `-ln(x)/unidades`, de menor a mayor. `x` está entre 0 y 1 y sale de `sha256("rv1/examen/sorteo" ‖ azar de R ‖
    carrera ‖ semana en 4 bytes ‖ cuenta)`: sus primeros 8 bytes sin los 11 bits de abajo, más un medio, entre 2^53. Se llama a los tres primeros y, cada `P`, a tres más, hasta 30. `P` es 2 DIA, o
    10 minutos si es más, sin pasar de tres quintos del tiempo que hay hasta que se cierra.
@@ -717,7 +720,8 @@ repetirlas: hay 7 DIA para pararla.
    sin pensar en voz alta y con 2.048 fichas como mucho. Lo firman con la clave de cobro: `rv1/examen\nred: …\nsemana: …\ncarrera: …\nsha256: …`. Va comprimido a los puestos, en
    `POST /v1/examenes/<semana>?cuenta=…&sha256=…&firma=…`. Un puesto solo coge el de quien ya ha sido llamado, uno por cuenta, de 16 MB como mucho. No enseña lo que contestó nadie hasta que están los tres
    primeros o ha pasado `P`: si no, se copiaría.
-4. *Qué exámenes entran.* Los tres primeros del sorteo en cuanto están. Pasado `P`, los tres mejor puestos de los que valen. Desde `F + 18 DIA` bastan dos. De tres, `M` es la del medio; de dos, la menor; con uno
+4. *Qué exámenes entran.* Los tres primeros del sorteo en cuanto están. Pasado `P`, los tres mejor puestos de los que valen. Desde `F + 18 DIA` bastan dos. En estos dos casos no se propone ni se firma hasta 10 minutos
+   después del plazo (o medio DIA, si es menos): hasta entonces los puestos no se pueden copiar los exámenes, y puede que uno esté en un solo servidor. De tres, `M` es la del medio; de dos, la menor; con uno
    no hay nota. El paquete lleva `encargo.json`, `firmas.json` y los exámenes; la cuenta la repite `python -m premios.nota comprobar`.
 5. *Quién la firma.* Los puestos la proponen por turnos, en rondas de 4 DIA que empiezan en `F + 1 DIA`. Uno firma sin permiso de su dueño solo si es la de este encargo, sale la cuenta, a todos los que
    examinan les tocaba, se ha esperado a quien había que esperar, no falta ningún examen que él conociera y que fuera antes, y está escrita letra por letra como la escribiría el programa. Se aprueba con el mismo

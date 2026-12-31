@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"colmena/interno/acciones"
+	"colmena/interno/asiento"
 	"colmena/interno/examenes"
 	"colmena/interno/mejoras"
 	"colmena/interno/notas"
@@ -196,7 +197,7 @@ func (b *tribunal) dice(j int, n notas.Nota, a acciones.Accion, ahora int64, ya 
 func TestSoloSeFirmaLaNotaQueToca(t *testing.T) {
 	const dia = 600
 	b := nuevoTribunal(t, dia)
-	pronto, tarde := b.p.Abre+60, b.p.Abre+b.p.Tanda+60
+	pronto, tarde, final := b.p.Abre+60, b.p.Abre+b.p.Tanda+esperaPlazo(dia), b.p.Cierra+esperaPlazo(dia) // los plazos son los mismos para los tres tribunales
 	espera := func(que, dice, quiero string) {
 		t.Helper()
 		if quiero == "" && dice != "" || !strings.Contains(dice, quiero) {
@@ -226,12 +227,14 @@ func TestSoloSeFirmaLaNotaQueToca(t *testing.T) {
 	x, y = c.propone(0, 1, pronto, 1, 2)
 	espera("con dos y sin esperar al tercero", c.dice(1, x, y, pronto, false), "todavía hay que esperar")
 	espera("pasado el plazo, con dos", c.dice(1, x, y, tarde, false), "todavía hay que esperar")
-	x, y = c.propone(0, 1, c.p.Cierra, 1, 2)
-	espera("al final, con dos", c.dice(1, x, y, c.p.Cierra, false), "")
+	x, y = c.propone(0, 1, final, 1, 2)
+	espera("al final, con dos, recién acabado el plazo", c.dice(1, x, y, final-60, false), "todavía hay que esperar")
+	espera("al final, con dos", c.dice(1, x, y, final, false), "")
 	c.llega(0, 7, 0, 1)
-	espera("el que acaba de llegar no se exige", c.dice(1, x, y, c.p.Cierra, false), "")
+	espera("el que acaba de llegar no se exige", c.dice(1, x, y, final, false), "")
 	c.llega(5, 7, time.Hour, 0, 1)
 	x, y = c.propone(0, 1, tarde, 1, 2, 5)
+	espera("recién acabado el plazo, los tres que hay", c.dice(1, x, y, tarde-60, false), "todavía hay que esperar")
 	espera("pasado el plazo, los tres que hay", c.dice(1, x, y, tarde, false), "")
 	// De otra cosa.
 	for que, cambia := range map[string]func(*notas.Nota){
@@ -278,8 +281,8 @@ func TestSoloSeFirmaLaNotaQueToca(t *testing.T) {
 	d.llega(2, 6, time.Hour, 0, 1)
 	x, _ = d.propone(0, 1, pronto, 1, 2)
 	espera("anunciada antes de tiempo", d.dice(1, x, anunciada(x), pronto, true), "todavía hay que esperar")
-	d.llega(0, 7, time.Since(time.Unix(d.p.Cierra-dia/2, 0)), 0, 1)
-	espera("anunciada cuando el que falta llevaba aquí medio DIA", d.dice(1, x, anunciada(x), d.p.Cierra, true), "")
+	d.llega(0, 7, time.Since(time.Unix(final-dia/2, 0)), 0, 1)
+	espera("anunciada cuando el que falta llevaba aquí medio DIA", d.dice(1, x, anunciada(x), final, true), "")
 	espera("y cuando llevaba dos", d.dice(1, x, anunciada(x), d.p.Cierra+2*dia, true), "le falta el examen de "+cuentaDe(d.orden[0]))
 }
 
@@ -441,5 +444,79 @@ func TestUnFicheroFalsoNoTapaElBueno(t *testing.T) {
 	g.deNotas.listas = map[string]examenes.Lista{"el malo": {Examenes: []examenes.EnLista{{Encargo: mal}}}}
 	if _, err := g.loAprendido(t.Context(), b.e.Carrera, b.e.Apunte, b.e.Huella); err == nil || preguntas.Load() == 0 {
 		t.Errorf("con el fichero falso ya no pregunta a ninguna mesa: %v", err)
+	}
+}
+
+// Si en una semana hay dos carreras de puestos distintos, ningún puesto firma su nota sin que se la permitan. Pero si seis la han firmado a mano, tampoco la para. Pasado el plazo, se olvida.
+func TestConDosCarrerasDecideUnaPersona(t *testing.T) {
+	b := nuevoTribunal(t, 600)
+	for i := range 3 {
+		b.llega(i, 700, time.Hour, 0, 1)
+	}
+	ahora := b.p.Abre + 60
+	n, a := b.propone(0, 1, ahora, 0, 1, 2)
+	if d := b.dice(1, n, a, ahora, false); d != "" {
+		t.Fatal(d)
+	}
+	b.g[1].deNotas.dos.Store(uint32(4), (&asiento.DosCarreras{Carreras: [2]string{b.e.Carrera, strings.Repeat("9", 64)}, Puestos: [2]int{3, 9}}).Error())
+	if d := b.dice(1, n, a, ahora, false); !strings.Contains(d, "la decide una persona") || !strings.Contains(d, "el puesto 9") {
+		t.Errorf("la firma igual, o no dice por qué: «%s»", d)
+	}
+	de := n
+	de.Carrera = strings.Repeat("9", 64) // seis personas han decidido que la de verdad era la otra
+	if d := b.dice(1, de, a, ahora, true); d != "" {
+		t.Errorf("para la que han decidido seis personas: «%s»", d)
+	}
+	b.g[1].avisarDeDos(b.p.Tope - 1)
+	if d := b.dice(1, n, a, ahora, false); d == "" {
+		t.Error("se le olvida antes de tiempo")
+	}
+	b.g[1].avisarDeDos(b.p.Tope)
+	if d := b.dice(1, n, a, ahora, false); d != "" {
+		t.Error("no se le olvida nunca: ", d)
+	}
+}
+
+// Uno de los tres primeros del sorteo y otro que va detrás quieren poner la nota entre los dos: al honrado que falta le cortan la entrega, y su examen solo llega a un servidor. Hasta que acaba el plazo no se lo pueden
+// copiar. Los demás no firman nada entonces: esperan, lo copian y echan en falta el suyo.
+func TestAlAcabarElPlazoSeEsperaALosQueFaltan(t *testing.T) {
+	const dia = 86400
+	b := nuevoTribunal(t, dia)
+	b.llega(0, 0, 40*time.Hour, 0, 1, 2)
+	b.llega(2, 0, 40*time.Hour, 0) // cortado en los demás
+	b.llega(1, 10_000, 40*time.Hour, 1, 2)
+	b.llega(4, 10_000, 40*time.Hour, 1, 2)
+	plazo := b.p.Abre + b.p.Tanda
+	n, a := b.propone(1, 2, plazo+1, 0, 1, 4)
+	if n.Mejora != 10_000 {
+		t.Fatal("la prueba no vale: la nota es de ", n.Mejora)
+	}
+	for _, s := range []int64{1, 60, esperaPlazo(dia) - 10} {
+		for _, j := range []int{1, 2} {
+			if d := b.dice(j, n, a, plazo+s, false); !strings.Contains(d, "todavía hay que esperar") {
+				t.Errorf("a los %d s del plazo, el servidor %d dice «%s»", s, j, d)
+			}
+		}
+	}
+	s, _ := b.g[1].s.examenes.De(4)
+	if l := s.Cierre(b.p, plazo+1); len(l) != 3 || desdeCuando(b.p, dia, len(s.Orden), 3, s.Lugar(l[2].Cuenta)) != plazo+600 {
+		t.Error("este servidor la propondría antes de tiempo")
+	}
+	// Lo copian en cuanto se puede, y a los diez minutos ya cuenta.
+	b.llega(2, 0, 9*time.Minute, 1, 2)
+	for _, j := range []int{1, 2} {
+		if d := b.dice(j, n, a, plazo+esperaPlazo(dia), false); !strings.Contains(d, "le falta el examen de "+cuentaDe(b.orden[2])) {
+			t.Errorf("con el que faltaba ya copiado, el servidor %d dice «%s»", j, d)
+		}
+	}
+	// Y la buena, con los tres primeros, no espera a nada.
+	n, a = b.propone(1, 2, plazo+1, 0, 1, 2)
+	if d := b.dice(2, n, a, plazo+1, false); d != "" || n.Mejora != 0 {
+		t.Errorf("la de los tres primeros, de %d: «%s»", n.Mejora, d)
+	}
+	for dia, quiero := range map[int64]int64{6: 3, 48: 24, 600: 300, 1800: 600, 86400: 600} {
+		if e := esperaPlazo(dia); e != quiero {
+			t.Errorf("con un DIA de %d s se esperan %d", dia, e)
+		}
 	}
 }

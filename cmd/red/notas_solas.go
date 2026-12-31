@@ -11,10 +11,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"colmena/interno/acciones"
 	"colmena/interno/aprendido"
+	"colmena/interno/asiento"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
 	"colmena/interno/ensenar"
@@ -35,6 +37,7 @@ type deNotas struct {
 	desde   map[string]time.Time        // desde cuándo se puede proponer
 	repaso  map[uint32]time.Time        // cuándo se volvió a mirar una semana en la que otro puesto dice otra cosa
 	mirados map[string]bool             // los paquetes en los que ya se ha mirado si los exámenes se parecen. Solo de quien firma
+	dos     sync.Map                    // semanas en las que hay dos carreras y no se sabe cuál examinar: por qué
 }
 
 func (s *servidor) abrirExamenes() {
@@ -86,13 +89,40 @@ func (g *gestorSillas) vueltaExamenes(ctx context.Context, ahora int64) error {
 		}
 		alguna = true
 		if _, ya := g.s.examenes.De(uint32(e)); !ya && !g.deNotas.sin[uint32(e)] || g.discrepa(uint32(e)) {
-			fallos = append(fallos, g.abrirExamen(ctx, uint32(e), p))
+			err := g.abrirExamen(ctx, uint32(e), p)
+			var dos *asiento.DosCarreras
+			if errors.As(err, &dos) { // no falta nada: lo tiene que decidir una persona
+				g.deNotas.dos.Store(uint32(e), dos.Error())
+				continue
+			}
+			if err == nil {
+				g.deNotas.dos.Delete(uint32(e))
+			}
+			fallos = append(fallos, err)
 		}
 	}
+	g.avisarDeDos(ahora)
 	if alguna {
 		g.copiarExamenes(ctx, ahora)
 	}
 	return errors.Join(append(fallos, g.s.examenes.Corregir(ctx, g.s.corregir))...)
+}
+
+// avisarDeDos pone en la página Estado, y en el registro, las semanas en las que la nota no puede salir sola porque hay dos carreras, y quita las que ya no se pueden examinar.
+func (g *gestorSillas) avisarDeDos(ahora int64) {
+	var l []string
+	g.deNotas.dos.Range(func(e, porque any) bool {
+		if ahora >= examenes.PlazosDe(g.s.o.red, e.(uint32)).Tope {
+			g.deNotas.dos.Delete(e)
+		} else {
+			l = append(l, fmt.Sprintf("la nota de la semana %d no sale sola: %s. La tiene que decidir una persona, con las firmas de seis puestos", e, porque))
+		}
+		return true
+	})
+	slices.Sort(l)
+	if p := g.uno(); p != nil {
+		p.Avisar("dos_carreras", strings.Join(l, "; "))
+	}
 }
 
 // discrepa dice si hay que volver a mirar qué se examina de una semana, porque otro puesto dice otra cosa: puede que aquí faltara una carrera cuando se fijó. Al otro no se le hace caso, sino a lo que
@@ -331,6 +361,21 @@ func rondaDeNota(p examenes.Plazos, ahora, dia int64) rondaNota {
 	return rondaNota{n, min(p.Abre+(n+1)*largo, p.Tope), min(max(time.Duration(dia)*time.Second/4, 5*time.Second), time.Hour)}
 }
 
+// esperaPlazo es lo que se espera, en segundos, cuando una nota se cierra porque se ha acabado un plazo y no porque estén los primeros del sorteo. Hasta ese momento los puestos no se podían copiar los exámenes: si al
+// que falta se le cortó la entrega, puede estar en uno solo.
+func esperaPlazo(dia int64) int64 { return min(600, dia/2) }
+
+// desdeCuando se puede proponer y firmar una nota con tantos exámenes, si el último de ellos salió en ese lugar del sorteo, contando desde 0, y en el sorteo hay tantas cuentas. Con los primeros, enseguida.
+func desdeCuando(p examenes.Plazos, dia int64, sorteo, entran, ultimo int) int64 {
+	switch primeros := min(examenes.PorTanda, sorteo); {
+	case ultimo < primeros && entran == primeros:
+		return p.Abre
+	case entran == examenes.PorTanda:
+		return p.Abre + p.Tanda + esperaPlazo(dia)
+	}
+	return p.Cierra + esperaPlazo(dia)
+}
+
 // lugar de un puesto en esa ronda: a quien le toca proponer antes, contando desde 0.
 func (r rondaNota) lugar(semana uint32, i int) int {
 	return int(((int64(i)-r.n-int64(semana))%tipos.NumPuestos + tipos.NumPuestos) % tipos.NumPuestos)
@@ -436,7 +481,7 @@ func (g *gestorSillas) notaDeSemana(ctx context.Context, s examenes.Semana, ahor
 	l = g.deOtros(vistos, semana, r)
 	// La de este servidor.
 	entran := s.Cierre(p, ahora)
-	if entran == nil {
+	if entran == nil || ahora < desdeCuando(p, red.Perfil.Dia, len(s.Orden), len(entran), s.Lugar(entran[len(entran)-1].Cuenta)) {
 		return l, nil
 	}
 	if _, ya := d.desde[clave]; !ya {
@@ -512,6 +557,12 @@ func (g *gestorSillas) esLaNotaQueToca(ctx context.Context, n notas.Nota, a acci
 	if g.s.examenes == nil {
 		return errors.New("este servidor no sigue los exámenes de cada semana")
 	}
+	if porque, hay := g.deNotas.dos.Load(n.Semana); hay {
+		if ya { // la han firmado seis a mano, que es lo que toca: aquí no hay con qué decir que esté mal
+			return nil
+		}
+		return fmt.Errorf("%v: la nota de esa semana la decide una persona", porque)
+	}
 	s, ok := g.s.examenes.De(n.Semana)
 	if !ok {
 		return acciones.AunNo(fmt.Errorf("este puesto todavía no sabe qué se examina de la semana %d", n.Semana))
@@ -546,8 +597,13 @@ func (g *gestorSillas) esLaNotaQueToca(ctx context.Context, n notas.Nota, a acci
 		g.s.examenes.Recibir(n.Semana, f, examenes.Comprimir(p.Examenes[f.Cuenta]), ahora) // si aquí faltaba, ya no
 	}
 	// ¿Falta alguno que aquí ya estaba? Lo que ha llegado hace un momento no se le puede exigir a nadie. A la que ya está anunciada, solo lo que se conocía un DIA antes de anunciarla: para entonces lo
-	// tienen todos, porque los puestos se los copian.
-	conocido := time.Now().Add(-time.Duration(min(max(red.Perfil.Dia/24, 5), 600)) * time.Second)
+	// tienen todos, porque los puestos se los copian. Lo que se copia al acabarse un plazo sí se exige: para eso se espera.
+	desde := desdeCuando(z, red.Perfil.Dia, len(s.Orden), len(p.Firmas), ultimo)
+	hace := min(max(red.Perfil.Dia/24, 5), 600)
+	if desde > z.Abre {
+		hace = min(hace, max(esperaPlazo(red.Perfil.Dia)/2, 1))
+	}
+	conocido := time.Now().Add(-time.Duration(hace) * time.Second)
 	if ya {
 		conocido = time.Unix(ahora-red.Perfil.Dia, 0)
 	}
@@ -558,12 +614,7 @@ func (g *gestorSillas) esLaNotaQueToca(ctx context.Context, n notas.Nota, a acci
 	}
 	// ¿Se ha esperado a quien había que esperar?
 	const relojes = 5
-	primeros := min(examenes.PorTanda, len(s.Orden))
-	switch {
-	case ultimo < primeros && len(p.Firmas) == primeros:
-	case len(p.Firmas) == examenes.PorTanda && ahora+relojes >= z.Abre+z.Tanda:
-	case ahora+relojes >= z.Cierra:
-	default:
+	if ahora+min(relojes, esperaPlazo(red.Perfil.Dia)/2) < desde {
 		return errors.New("todavía hay que esperar a alguno de los que tocan")
 	}
 	if ya {

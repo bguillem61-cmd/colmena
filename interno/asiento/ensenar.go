@@ -42,9 +42,16 @@ func tramoDe(l *libro.Reglas, e uint32) (desde, hasta, corte int64) {
 type eleccion struct {
 	x     *tipos.Ensenado // nil = ninguna
 	s     *carreras.Semana
-	m     int64 // la mejora de la nota
-	visto int64 // desde cuándo se sabe, en milésimas
-	falta error // hay una que habría que pagar, y sus registros no están enteros
+	m     int64       // la mejora de la nota
+	visto int64       // desde cuándo se sabe, en milésimas
+	falta error       // hay una que habría que pagar, y sus registros no están enteros
+	todas []candidata // las que se podrían pagar, también la elegida
+}
+
+// candidata es una carrera que se podría pagar esa semana: sus registros hasta el corte, y lo que se enseñó.
+type candidata struct {
+	r *premios.Registros
+	s *carreras.Semana
 }
 
 func (l eleccion) ensenanza() *libro.Ensenanza {
@@ -101,6 +108,7 @@ func elegirA(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Co
 			l.falta = fmt.Errorf("la carrera %.12s…: %w", u.Conf.ID, err)
 			continue
 		}
+		l.todas = append(l.todas, candidata{r, s})
 		if l.s == nil || mejorQue(s, l.s) {
 			l.s, l.x = s, &tipos.Ensenado{Carrera: s.Carrera, Ultimo: s.Ultimo}
 			l.visto = max(s.Visto, u.VistoHasta(len(r.Cadena)))
