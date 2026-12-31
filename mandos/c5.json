@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798679058,
-   "modo": "ya",
-   "orden": "export PIDE=98679055507; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv/b/*/mesas; ls /w/serv/b/*'; python3 -c 'print(\"hecho 98679055507\")'",
-   "paquete": "mandos/c5-1798679058.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "3bbb2d716ffb31d045fa253aa767c6980cbbacaf3be229615284cb8512c0ceaf"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798679070,
    "modo": "ya",
    "orden": "export PIDE=98679069584; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://220-86-159-73.sslip.io:17089 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://220-86-159-73.sslip.io:17018; python3 -c 'print(\"hecho 98679069584\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c5-1798679909.tgz",
    "sha": "88b009ccbbacf86a987b69b0ba2aadd37fd18df172cab4c46711677529a0a0f4",
    "firma": "79ec83c93a0f43fae7cfd3983bb345094ec72d9f1cdd53c4b3203d7bb26e1f51"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798679947,
+   "modo": "ya",
+   "orden": "export PIDE=98679946810; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://220-86-159-73.sslip.io:17089 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://220-86-159-73.sslip.io:17018; python3 -c 'print(\"hecho 98679946810\")'",
+   "paquete": "mandos/c5-1798679947.tgz",
+   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
+   "firma": "9371c83994be39a7a69b8a5dba9d9b90b529eb407cfae4aefa60bbe8971a12ab"
   }
  ]
 }
