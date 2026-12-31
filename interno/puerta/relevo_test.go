@@ -201,7 +201,7 @@ func TestLimitesDelRelevo(t *testing.T) {
 		f.sondeo(0)
 	}()
 	f.ya()
-	espera.p.pares = enlace.NuevosServidores(func() []string { return []string{"http://127.0.0.1"} })
+	conoce := func(u string) { espera.p.pares = enlace.NuevosServidores(func() []string { return []string{u} }) }
 	manda := func(x *prueba, ruta string, desde, hasta int) (bien int) {
 		for n := desde; n < hasta; n++ {
 			if err := x.pedir("POST", ruta, f.pregunta(n), nil); err == nil {
@@ -212,15 +212,16 @@ func TestLimitesDelRelevo(t *testing.T) {
 		}
 		return bien
 	}
+	conoce("https://192.0.2.7") // si no se la conoce, decir que las trae de otros no sirve: es como una casa más
+	if n := manda(espera, "/v1/preguntas?relevo=1", 300, 310); n != 2 {
+		t.Errorf("de una puerta desconocida entran %d, y caben 2", n)
+	}
+	conoce("http://127.0.0.1")
 	if n := manda(entra, "/v1/preguntas", 100, 105); n != 2 {
 		t.Errorf("de una misma casa se han llevado %d, y caben 2", n)
 	}
-	if n := manda(espera, "/v1/preguntas?relevo=1", 200, 210); n != espera.p.l.ColaPorEquipo/2-2 {
-		t.Errorf("de una puerta conocida entran %d más, y caben %d", n, espera.p.l.ColaPorEquipo/2-2)
-	}
-	espera.p.pares = nil // si no se la conoce, decir que las trae de otros no sirve
-	if n := manda(espera, "/v1/preguntas?relevo=1", 300, 310); n != 0 {
-		t.Errorf("de una puerta desconocida entran %d más", n)
+	if n := manda(espera, "/v1/preguntas?relevo=1", 200, 210); n != espera.p.l.ColaPorEquipo/2-4 {
+		t.Errorf("de una puerta conocida entran %d más, y caben %d", n, espera.p.l.ColaPorEquipo/2-4)
 	}
 	espera.p.Cerrar()
 	<-ocupado

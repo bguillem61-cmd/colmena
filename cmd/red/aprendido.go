@@ -23,6 +23,7 @@ import (
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
 	"colmena/interno/ensenar"
+	"colmena/interno/examenes"
 	"colmena/interno/libro"
 	"colmena/interno/mejoras"
 	"colmena/interno/notas"
@@ -95,9 +96,20 @@ func (s *servidor) notaDecidida(ctx context.Context) (n *notas.Aprobada, desde i
 		if err != nil {
 			return nil, 0, err
 		}
+		var noSe error
 		n, err = acciones.NotaDe(ctx, con, func(n notas.Nota) bool {
-			return n.Mejora >= acciones.MinimoMejora(s.o.red.Perfil) && n.Antes == m.Parche.Sigue()
+			if noSe != nil || n.Mejora < acciones.MinimoMejora(s.o.red.Perfil) || n.Antes != m.Parche.Sigue() {
+				return false
+			}
+			err := s.basta(ctx, n.Semana)
+			if err != nil && !errors.Is(err, acciones.ErrPocaGente) {
+				noSe = err
+			}
+			return err == nil
 		})
+		if noSe != nil {
+			return nil, 0, noSe
+		}
 		if errors.Is(err, acciones.ErrSinNota) {
 			return nil, 0, nil
 		}
@@ -156,12 +168,36 @@ func desdeCuandoSeSabe(n *notas.Aprobada, otras map[string]bool, seSabe bool, di
 	return desde, nil
 }
 
+// basta dice por qué la nota que sacó esa semana la IA de la red no basta para que cambie sola lo que usa, o nil. Sin ningún puesto aquí no se sabe, y tampoco se firma nada.
+func (s *servidor) basta(ctx context.Context, e uint32) error {
+	if s.gestor == nil {
+		return nil
+	}
+	p := s.gestor.uno()
+	if p == nil {
+		return nil
+	}
+	h, err := p.HistoriaDeEnsenar(ctx, e)
+	if err != nil || h == nil {
+		return err
+	}
+	x, err := p.ParaExaminar(ctx, e, examenes.PlazosDe(s.o.red, e).Abre)
+	if err != nil {
+		return err
+	}
+	if x == nil || examenes.Poca(x.Unidades, h.De) {
+		return acciones.ErrPocaGente
+	}
+	return nil
+}
+
 // conLoAprendido añade a lo que necesita quien decide lo que ya sabe este servidor de lo aprendido.
 func (s *servidor) conLoAprendido(c *acciones.Config) {
 	if s.aprendido == nil {
 		return
 	}
 	c.Mejora, c.Paso, c.DeLaSemana, c.DeAspirantes, c.Suma, c.HuellaDe = s.aprendido.Comprobar, s.pasoComprobado, s.notaDe, s.notasDeAspirantes, s.queSuma, s.huellaDe
+	c.Basta = s.basta
 	c.Atras = func(_ context.Context, carrera, apunte string, f func(string) bool) error {
 		if s.gestor != nil {
 			if p := s.gestor.uno(); p != nil {

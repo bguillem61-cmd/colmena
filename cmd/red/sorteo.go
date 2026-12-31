@@ -463,6 +463,11 @@ func trabajoDe(ctx context.Context, r nacer.Regla, carpetas []string, donde stri
 	})
 	vistas := map[string]bool{}
 	for _, d := range carpetas {
+		// El programa que las comprueba trabaja en otra carpeta: con una dirección relativa no las encontraría.
+		d, err := filepath.Abs(d)
+		if err != nil {
+			return t, err
+		}
 		x, err := premios.Abrir(d, "")
 		if err != nil {
 			return t, fmt.Errorf("%s: %w", d, err)

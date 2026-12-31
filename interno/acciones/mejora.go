@@ -23,6 +23,9 @@ var ErrSinNota = errors.New("eso no lo ha examinado nadie: hace falta que los pu
 // ErrSinRegistros: quien lo mira no tiene los registros de la carrera, o aún no los ha comprobado.
 var ErrSinRegistros = errors.New("este puesto no tiene los registros de esa carrera, o todavía no los ha comprobado")
 
+// ErrPocaGente: esa semana casi nadie enseñó a la IA de la red, y los que examinaron salieron de esos pocos (examenes.Poca).
+var ErrPocaGente = errors.New("esa semana se le enseñó menos de la cuarta parte que antes: su nota paga, pero que la red use lo que aprendió lo tiene que permitir una persona")
+
 // RevisarMejora mira lo que un cambio de modelo le suma al de todos. En una red que paga por enseñar solo puede ser algo que haya aprendido ella: con una nota
 // aprobada que diga que mejora lo que se usa ahora, que sea lo que había en ese paso de su carrera, y con el fichero que abre el motor igual, byte a byte, que el que
 // sale de ahí. v es la vigencia nueva y nuevo, la ficha de su modelo.
@@ -62,6 +65,11 @@ func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigenci
 	}
 	if !con.Solo {
 		return nil
+	}
+	if con.Basta != nil {
+		if err := con.Basta(ctx, n.Semana); err != nil {
+			return err
+		}
 	}
 	if err := mejoras.SoloEso(ctx, con.Traer, l.Ultima(), v); err != nil {
 		return err

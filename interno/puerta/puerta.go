@@ -21,6 +21,7 @@ import (
 	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/contestadores"
+	"colmena/interno/cuadernos"
 	"colmena/interno/mesas"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
@@ -71,7 +72,9 @@ type Config struct {
 	// Epocas da la lista de épocas de la página Estado. Si es nil, el campo no se envía.
 	Epocas func(ctx context.Context) (any, error)
 	// Ensenan dice qué cuentas enseñan ahora al modelo, por qué paso va la carrera y cuándo se cerró. Si es nil o no hay ninguna, el campo no se envía.
-	Ensenan func() (cuentas []common.Address, paso int, ms int64)
+	Ensenan   func() (cuentas []common.Address, paso int, ms int64)
+	Cuadernos string        // carpeta donde se dejan los cuadernos de soluciones (interno/cuadernos); vacía: esta puerta no los guarda
+	Semana    func() uint32 // la de hoy, para no guardar cuadernos de las que no han llegado
 	// Ias son las IA de la red: la que contesta y las que aspiran, con quién les enseña y su última nota (cmd/red/ias.go). nil = no se cuenta nada.
 	Ias func() any
 	// Semanas dice cuántas ha cobrado una cuenta por trabajar. Guarda los últimos sitios de la lista de equipos que contestan para quien
@@ -167,6 +170,7 @@ type Puerta struct {
 	quienes       *contestadores.Lista // quién contesta a personas: los de red.json y todo el que se anuncie
 	mesas         *mesas.Lista         // dónde hay mesas de carreras abiertas
 	aspirantes    *aspirantes.Guarda   // otras IA que alguien ha presentado
+	cuadernos     *cuadernos.Guarda    // las soluciones buenas de cada carrera
 	sillas        [tipos.NumPuestos]silla
 	objetos       *memoria[*enlace.Acuses]
 	probados      *memoria[time.Time]
@@ -248,6 +252,10 @@ func Nuevo(c Config) (*Puerta, error) {
 	}
 	p.mesas = &mesas.Lista{Red: c.Red, HTTP: p.http, Puertas: p.sil.Puertas, Ahora: p.ahora}
 	p.aspirantes = &aspirantes.Guarda{Red: c.Red, HTTP: p.http, Puertas: p.sil.Puertas, Ahora: p.ahora, Dir: c.Aspirantes, EnUso: c.AspirantesEnUso, Registro: p.reg}
+	p.cuadernos = &cuadernos.Guarda{HTTP: p.http, Puertas: p.sil.Puertas, Dir: c.Cuadernos, Hoy: c.Semana, Registro: p.reg}
+	if err := p.cuadernos.Abrir(); err != nil {
+		return nil, err
+	}
 	if err := p.aspirantes.Abrir(); err != nil {
 		return nil, err
 	}
@@ -314,6 +322,8 @@ func (p *Puerta) Rutas() http.Handler {
 	m.HandleFunc("POST /v1/mesas", p.postMesas)
 	m.HandleFunc("GET /v1/aspirantes", p.getAspirantes)
 	m.HandleFunc("GET /v1/ias", p.getIas)
+	m.HandleFunc("GET /v1/cuadernos", p.getCuadernos)
+	m.HandleFunc("GET /v1/cuadernos/{sha}", p.getCuaderno)
 	m.HandleFunc("POST /v1/aspirantes", p.postAspirantes)
 	m.HandleFunc("GET /v1/sillas", p.getSillas)
 	m.HandleFunc("POST /v1/sillas", p.postSillas)
@@ -339,6 +349,7 @@ func (p *Puerta) Correr(ctx context.Context) error {
 	go p.quienes.Correr(ctx)
 	go p.mesas.Correr(ctx)
 	go p.aspirantes.Correr(ctx)
+	go p.cuadernos.Correr(ctx, max(min(time.Duration(p.c.Red.Perfil.Dia)*time.Second/24, time.Hour), 2*time.Second))
 	for {
 		select {
 		case <-ctx.Done():

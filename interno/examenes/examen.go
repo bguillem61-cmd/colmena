@@ -311,7 +311,7 @@ func LeerPaquete(b []byte) (p Paquete, err error) {
 				return Paquete{}, err
 			}
 		case n == 1 && h.Name == fFirmas:
-			if json.Unmarshal(x, &p.Firmas) != nil || len(p.Firmas) < Minimo || len(p.Firmas) > maxEnPaquete {
+			if json.Unmarshal(x, &p.Firmas) != nil || len(p.Firmas) < p.Encargo.Minimo() || len(p.Firmas) > maxEnPaquete {
 				return Paquete{}, mal
 			}
 		case n > 1 && es && jsonl && p.Examenes[cuenta] == nil:
@@ -320,7 +320,7 @@ func LeerPaquete(b []byte) (p Paquete, err error) {
 			return Paquete{}, fmt.Errorf("%w: trae algo que no toca (%.80q)", mal, h.Name)
 		}
 	}
-	if len(p.Examenes) != len(p.Firmas) || len(p.Firmas) < Minimo {
+	if len(p.Examenes) != len(p.Firmas) || len(p.Firmas) < p.Encargo.Minimo() {
 		return Paquete{}, mal
 	}
 	for i, f := range p.Firmas {

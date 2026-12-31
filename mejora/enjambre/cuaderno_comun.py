@@ -1,10 +1,12 @@
 """El cuaderno común: lo que ha aprendido el enjambre, en texto, para que lo estudie cualquier otro modelo.
 
-    python -m enjambre.cuaderno_comun CARRERA [CARRERA…] --fichero BASE/tokenizer.json --salida cuaderno.jsonl [--corrector banco.gimnasio:corregir] [--tope 1500]
+    python -m enjambre.cuaderno_comun CARRERA [CARRERA…] --fichero BASE/tokenizer.json --salida cuaderno.jsonl [--corrector banco.gimnasio:corregir] [--tope 1500] [--respuestas 40000]
+    python -m enjambre.cuaderno_comun revisar cuaderno.jsonl --salida bueno.jsonl        vuelve a fabricar cada ejercicio de uno bajado de cualquier sitio y corrige otra vez su solución
 
 Un añadido solo sirve para el modelo con el que se hizo. Un ejercicio con su solución comprobada sirve para todos: si sale un modelo mejor, lo estudia
 y no se empieza de cero. CARRERA es la carpeta de una mesa: respuestas/*.json, o aportes/*.sobre si todavía no ha acabado, con su manifiesto, su estado y
-su banco. Cualquiera puede hacer el mismo cuaderno con los ficheros publicados: no hay azar ni nada nuestro de por medio, y sale igual byte a byte.
+su banco. También la de un puesto, con los registros de la semana que acaba de comprobar (registros.py, interno/carreras). Cualquiera puede hacer el mismo cuaderno con los ficheros publicados: no hay azar ni
+nada nuestro de por medio, y sale igual byte a byte.
 
 Las respuestas las ha escrito el modelo abierto en ordenadores ajenos. Entra una respuesta si:
 - terminó sola, en su día se dio por buena y el corrector, aquí y ahora, la vuelve a dar por buena;
@@ -18,10 +20,12 @@ que enseñan algo. Se turnan las tareas y, dentro de cada una, los niveles: así
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import importlib
 import json
 import struct
+import sys
 from collections import Counter, defaultdict
 from itertools import zip_longest
 from pathlib import Path
@@ -36,6 +40,8 @@ TOPE, POR_EJERCICIO = 1500, 2
 # Menos de la mitad que la media de las buenas es degenerada: soltar solo el resultado cuando lo normal es explicarlo enseña a contestar a suertes. La media y no la
 # mediana: si la mitad son así, la mediana ya no las distingue.
 PARTE = 0.5
+CAMPOS = ("id", "tarea", "nivel", "sistema", "enunciado", "respuesta", "nota", "modelo", "hueco", "autor", "paso", "corrector", "fichas", "mezclado", "fuente", "semilla")
+MAX_LETRAS = 40_000
 BASTANTES = 3  # con tantas buenas, la media es la del propio ejercicio; si no, la de su tarea y su nivel
 
 
@@ -43,15 +49,29 @@ def tarea_de(ejercicio: dict) -> str:
     return ejercicio.get("tipo") or ejercicio.get("familia") or ""
 
 
-def cabeceras(carpeta: Path):
-    """(nombre, cabecera) de cada aporte, sin su gradiente, por orden de llegada."""
-    hechas = {f.stem: f for f in (carpeta / "respuestas").glob("*.json")}
-    for n, f in sorted((hechas | {f.stem: f for f in (carpeta / "aportes").glob("*.sobre") if f.stem not in hechas}).items()):
-        if f.suffix == ".json":
-            yield n, json.loads(f.read_text(encoding="utf-8"))
-        else:  # solo el principio: detrás van decenas de megas de gradiente
-            with open(f, "rb") as g:
-                yield n, json.loads(g.read(struct.unpack("<I", g.read(4))[0]))
+def cabeceras(carpeta: Path, tope=0):
+    """(nombre, cabecera) de cada aporte, sin su gradiente, por orden de llegada. Con `tope`, solo los últimos, hasta juntar esas respuestas: son los de cuando el modelo más sabía, y una semana entera de muchos
+    equipos no cabría en la memoria de un servidor pequeño."""
+    hechas = {f.name.partition(".")[0]: f for f in (carpeta / "respuestas").glob("*.json*")}
+    todas, van = sorted((hechas | {f.stem: f for f in (carpeta / "aportes").glob("*.sobre") if f.stem not in hechas}).items()), 0
+    if not tope:
+        yield from ((n, cabecera(f)) for n, f in todas)
+        return
+    for n, f in reversed(todas):
+        cab = cabecera(f)
+        yield n, cab
+        van += sum(len(g["r"]) for g in cab["respuestas"])
+        if van >= tope:
+            return
+
+
+def cabecera(f: Path) -> dict:
+    if f.suffix == ".gz":  # un puesto las guarda comprimidas
+        return json.loads(gzip.decompress(f.read_bytes()))
+    if f.suffix == ".json":
+        return json.loads(f.read_text(encoding="utf-8"))
+    with open(f, "rb") as g:  # solo el principio: detrás van decenas de megas de gradiente
+        return json.loads(g.read(struct.unpack("<I", g.read(4))[0]))
 
 
 def expulsados(carpeta: Path) -> set[str]:
@@ -60,7 +80,7 @@ def expulsados(carpeta: Path) -> set[str]:
     return r | {x["fuera"] for x in (fo.leer_jsonl(f) if f.exists() else ()) if x["fuera"]}
 
 
-def leer(carpeta: Path, banco: dict, corregir, texto, cuenta: Counter) -> tuple[dict, dict]:
+def leer(carpeta: Path, banco: dict, corregir, texto, cuenta: Counter, respuestas=0) -> tuple[dict, dict]:
     """({ejercicio: {"buenas": [solución], "intentos", "aciertos"}}, de qué carrera son)."""
     man, conf = (json.loads((carpeta / n).read_text(encoding="utf-8")) if (carpeta / n).exists() else {} for n in ("manifiesto.json", "mesa.json"))
     a, fuera, casos = conf.get("ajustes") or {}, expulsados(carpeta), {}
@@ -84,7 +104,7 @@ def leer(carpeta: Path, banco: dict, corregir, texto, cuenta: Counter) -> tuple[
         dato = filtro.dato_personal(t, comunes or frozenset())
         return f"puede llevar datos ({dato})" if dato and (comunes is not None or dato in ("correo", "enlace")) else ""
 
-    for archivo, cab in cabeceras(carpeta):
+    for archivo, cab in cabeceras(carpeta, respuestas):
         if cab["equipo"] in fuera:
             cuenta["de un equipo expulsado"] += sum(len(g["r"]) for g in cab["respuestas"])
             continue
@@ -132,7 +152,7 @@ def elegir(casos: dict, banco: dict, tope=TOPE, por_ejercicio=POR_EJERCICIO, cue
     return [x for ronda in zip_longest(*(colas[t] for t in orden)) for x in ronda if x][:tope]
 
 
-def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, bancos=()) -> tuple[list[dict], dict]:
+def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, bancos=(), respuestas=0) -> tuple[list[dict], dict]:
     """(filas, resumen)."""
     cuenta, casos, banco, carreras = Counter(), {}, {}, []
     for c in map(Path, carpetas):
@@ -142,7 +162,7 @@ def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, 
         if not bancos and m.exists() and fo.sha_fichero(b[0]) != json.loads(m.read_text(encoding="utf-8"))["banco"]:
             raise SystemExit(f"{b[0]} no es el banco con el que se hizo la carrera")
         suyo = fo.leer_banco(b)
-        r, de = leer(c, suyo, corregir, texto, cuenta)
+        r, de = leer(c, suyo, corregir, texto, cuenta, respuestas)
         carreras.append(de)
         for e, x in r.items():
             y = casos.setdefault(e, {"buenas": [], "intentos": 0, "aciertos": 0})
@@ -155,7 +175,7 @@ def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, 
         vistas[e] += 1
         filas.append({"id": e, "tarea": tarea_de(x), "nivel": x.get("nivel"), "sistema": x.get("sistema") or "", "enunciado": x["enunciado"], "respuesta": s["texto"], "nota": 1,
                       "modelo": s["modelo"], "hueco": s["hueco"], "autor": s["autor"], "paso": s["paso"], "corrector": x["corrector"], "fichas": s["largo"],
-                      "mezclado": s["mezclado"], "fuente": p.get("fuente") or p.get("generador") or ""})
+                      "mezclado": s["mezclado"], "fuente": p.get("fuente") or p.get("generador") or ""} | ({"semilla": p["semilla"]} if "semilla" in p else {}))  # con ella cualquiera lo fabrica otra vez
     largo = sorted(f["fichas"] for f in filas) or [0]
     return filas, {
         "v": 1, "soluciones": len(filas), "ejercicios": len(vistas), "con_dos": sum(n > 1 for n in vistas.values()), "de_ejercicios_mezclados": sum(f["mezclado"] for f in filas),
@@ -164,7 +184,50 @@ def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, 
         "ejercicios_con_alguna_buena": sum(bool(c["buenas"]) for c in casos.values()), "respuestas_leidas": dict(sorted(cuenta.items())), "carreras": carreras}
 
 
+def revisar(filas) -> tuple[list[dict], list[str]]:
+    """(las que valen, por qué no las demás) de un cuaderno que ha dado cualquiera. De cada solución se fabrica otra vez su ejercicio, con lo que dice de él, y se vuelve a corregir: nadie puede colar una mal
+    hecha, ni un enunciado a su gusto, ni uno de los que solo salen en el examen."""
+    from banco import gimnasio as gim
+
+    def mal(f) -> str:
+        if type(f) is not dict or not (type(f.get("respuesta")) is str and len(f["respuesta"]) <= MAX_LETRAS and type(f.get("semilla")) is int and type(f.get("nivel")) is int and type(f.get("tarea")) is str):
+            return "no se entiende"
+        if f["nivel"] not in gim.AJUSTES.get(f["tarea"], ()) or f["corrector"] != "gimnasio/1":
+            return "no es de un ejercicio que se sepa fabricar"
+        e = gim.hacer(f["tarea"], f["nivel"], f["semilla"])
+        if not e or (e["id"], e["enunciado"], e["sistema"]) != (f["id"], f["enunciado"], f["sistema"]) or e.get("nunca_entrenar"):
+            return "su ejercicio no es el que sale, o es de los que solo se examinan"
+        if not ((n := gim.corregir(e, f["respuesta"])).robusta and n.limpia):
+            return "la solución está mal"
+        return "lleva un correo o un enlace" if filtro.dato_personal(f["respuesta"], frozenset()) in ("correo", "enlace") else ""
+
+    bien, no = [], []
+    for i, f in enumerate(filas):
+        try:
+            m = mal(f)
+        except (KeyError, TypeError, ValueError, ArithmeticError, LookupError) as e:
+            m = f"no se entiende ({type(e).__name__})"
+        if m:
+            no.append(f"línea {i + 1}: {m}")
+        else:
+            bien.append({k: f[k] for k in CAMPOS if k in f})
+    return bien, no
+
+
 def main() -> None:
+    if sys.argv[1:2] == ["revisar"]:
+        p = argparse.ArgumentParser(prog="python -m enjambre.cuaderno_comun revisar")
+        p.add_argument("fichero", type=Path)
+        p.add_argument("--salida", type=Path, required=True)
+        a = p.parse_args(sys.argv[2:])
+        try:
+            bien, no = revisar(fo.leer_jsonl(a.fichero))
+        except ValueError:  # ni siquiera son líneas de JSON
+            bien, no = [], ["no es un cuaderno"]
+        if bien:
+            fo.guardar_jsonl(a.salida, bien)
+        print(json.dumps({"bien": len(bien), "ejercicios": len({f["id"] for f in bien}), "mal": len(no), "por_que": no[:5]}, ensure_ascii=False))
+        return
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("carreras", nargs="+", type=Path, metavar="CARRERA")
     p.add_argument("--fichero", type=Path, required=True, help="tokenizer.json del modelo que escribió las respuestas, o su carpeta")
@@ -172,17 +235,19 @@ def main() -> None:
     p.add_argument("--banco", nargs="+", type=Path, default=[], help="si la carpeta de la carrera no trae el suyo")
     p.add_argument("--tope", type=int, default=TOPE, help="soluciones")
     p.add_argument("--por-ejercicio", type=int, default=POR_EJERCICIO)
+    p.add_argument("--respuestas", type=int, default=0, help="se leen como mucho tantas, las últimas de cada carrera; 0, todas")
     p.add_argument("--salida", type=Path, required=True)
     a = p.parse_args()
     modulo, _, funcion = a.corrector.partition(":")  # como grpo.cargar_corrector, que necesita PyTorch
     m = importlib.import_module(modulo)
-    filas, r = cuaderno(a.carreras, Fichero(a.fichero).texto, getattr(m, funcion), a.tope, a.por_ejercicio, a.banco)
+    filas, r = cuaderno(a.carreras, Fichero(a.fichero).texto, getattr(m, funcion), a.tope, a.por_ejercicio, a.banco, a.respuestas)
     sha = fo.guardar_jsonl(a.salida, filas)
     r |= {"corrector": {"nombre": a.corrector, "sha256": fo.sha_fichero(m.__file__)}, "tokenizer_sha256": fo.sha_fichero(a.fichero / "tokenizer.json" if a.fichero.is_dir() else a.fichero),
           "tope": a.tope, "por_ejercicio": a.por_ejercicio, "sha256": sha}
     fo.guardar_json(a.salida.with_suffix(".resumen.json"), r)
     print(json.dumps({k: v for k, v in r.items() if k != "carreras"}, ensure_ascii=False, indent=1))
     print(f"CUADERNO: {len(filas)} soluciones de {r['ejercicios']} ejercicios y {len(r['tareas'])} tareas, {r['fichas']['total']} fichas, sha256 {sha}")
+    print(json.dumps({"sha256": sha, "soluciones": len(filas), "ejercicios": r["ejercicios"]}))  # para el programa que lo ha pedido (interno/carreras)
 
 
 if __name__ == "__main__":

@@ -190,6 +190,19 @@ def main():
     for que, orden in (("el programa", [red, "comprobar", "--red", fred, "--epoca", 0]), ("otro programa, escrito aparte,", [sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puesto", R["puestos"][8]["url"], "--epoca", 0])):
         x = r.corre(orden, 180, mal=True)
         r.paso(f"{que} rehace esas cuentas y le sale lo mismo que se ha pagado", x.returncode == 0, "lo mismo", x.stdout[-900:] + x.stderr[-500:])
+
+    # Para el sorteo de otra red, los repasos que hizo bien cada uno salen de lo pagado en esta.
+    hechos = {}
+    for x in lin:
+        if x[0] == "d" and x[5] != "0":
+            hechos[x[3]] = hechos.get(x[3], 0) + 1
+    ahora = int(time.time())
+    (d / "regla2.json").write_text(json.dumps({"v": 1, "perfil": "local", "desde": ahora - 7, "corte": ahora, "dia": 1, "semanas": 1, "abren": [], "excluidas": [], "azar": "falso:otro"}))
+    (d / "unidades2.json").write_text(json.dumps({"v": 1, "semanas": [{p.cuenta: 5 for p in gente}], "repasos": {}}))
+    (d / "nadie").mkdir()
+    x = r.corre([red, "silla", "sorteo", "--regla", d / "regla2.json", "--unidades", d / "unidades2.json", "--ensayo", fred, "--candidaturas", d / "nadie", "--salida", d / "sorteo2"], mal=True)
+    f = d / "sorteo2/unidades.json"
+    r.paso("para el sorteo de la red siguiente, los repasos de cada uno se leen de las semanas pagadas en esta", f.exists() and json.loads(f.read_text())["repasos"] == hechos, hechos, x.stdout + x.stderr)
     r.fin(d, a.conservar, t0, simulado)
 
 

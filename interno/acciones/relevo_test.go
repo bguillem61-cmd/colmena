@@ -344,3 +344,49 @@ func TestLoExaminadoContraOtraNoVale(t *testing.T) {
 		}
 	}
 }
+
+// Ataque: si la gente se va a enseñar a una aspirante, a la IA de la red le enseñan, y la examinan, cuatro cuentas. Con eso cobran lo que digan sus registros, pero no cambian ellas solas lo que usa la red.
+func TestConPocaGenteLaRedNoCambiaSola(t *testing.T) {
+	m, ctx := nuevoConAspirantes(t), t.Context()
+	sabe, _ := mentira.Uno(1)
+	m.nota("", 1, 30_000, 0, sabe)
+	huella, err := aprendido.Huella(sabe)
+	ok(t, err)
+	l := m.lista()
+	x, err := mejoras.De(ctx, m.traer, l.Ultima(), sabe, deFicheros)
+	ok(t, err)
+	for _, b := range x.Ficheros {
+		m.poner(b)
+	}
+	caduca := m.ahora() + 4*m.red.Perfil.Dia
+	v := vigencias.Vigencia{V: 1, Red: m.red.Contratos.Liquidador, N: 1, Desde: l.PrimerTurno(caduca), Trabajos: x.Trabajos}
+	sha := m.poner(v.Fichero())
+	a := Accion{V: 1, Red: v.Red, Vigencia: &Vigencia{1, sha, deFicheros + "/" + sha}, Motivo: "la mejora", Caduca: time.Unix(caduca, 0).UTC()}
+	noSe := errors.New("todavía no tengo sus registros")
+	for i, y := range []struct {
+		basta error
+		solo  bool // nadie lo ha permitido
+		firma bool
+	}{{nil, true, true}, {ErrPocaGente, true, false}, {noSe, true, false}, {ErrPocaGente, false, true}} {
+		p := m.mesa(i, t.TempDir())
+		p.c.Red, p.c.Traer = m.red, m.traer
+		p.c.Paso = func(context.Context, string, string) (carreras.Visto, error) {
+			return carreras.Visto{Huella: huella}, nil
+		}
+		p.c.Basta = func(_ context.Context, e uint32) error {
+			if e != 1 {
+				t.Errorf("pregunta por la semana %d", e)
+			}
+			return y.basta
+		}
+		d := Decisiones{MejorasSolas: true, Solas: []Accion{a}}
+		if !y.solo {
+			d = Decisiones{Permitidas: []json.RawMessage{a.Fichero()}}
+		}
+		_, err := p.Vuelta(ctx, d, true)
+		ok(t, err)
+		if z := p.apunte(Texto(m.id(a))); (z.Firma != "") != y.firma || !y.firma && !strings.Contains(z.PorQue, y.basta.Error()) {
+			t.Errorf("caso %d: firma %v, y dice «%s»", i, z.Firma != "", z.PorQue)
+		}
+	}
+}

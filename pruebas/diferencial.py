@@ -87,12 +87,9 @@ def main():
         dobles += any(len(x) > 1 for x in con.values())
         cambian += len(k["sillas"]) - 9
         ajenos += k["no_valen"]
-        if y := (k["ensenanza"] or {}).pop("aspirante", None):
-            # El generador dice cuál cobra y lo que supera la segunda. El segundo calculador elige entre todas: aquí, ella y otra con el mismo respaldo que supera eso.
-            k["ensenanza"] |= {"historia_e": y.pop("historia"), "aspirantes": [y, y | {"id": "0" * 64, "mejora": 0, "supera": y["siguiente"]}]}
-            ellas += "\na " in k["resumen"]
         r = cu.informe(k["epoca"], int(k["presupuesto"]), k["u_anterior"], *({c: int(v) for c, v in k[x].items()} for x in ("cargado", "gastado")), k["historia"] | ({"ref": "h"} if k["historia"]["inicial"] else {}), k["abierta"], k["ensenanza"])
         historias += bool(k["historia"]["puntos"])
+        ellas += "\na " in k["resumen"]
         nacen += k["historia"]["inicial"]
         for x, v in cu.cuantos.items():
             estados[x] = estados.get(x, 0) + v

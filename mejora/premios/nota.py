@@ -168,7 +168,7 @@ def varios(carpeta: Path, ronda: int | None = None, azar="", ensayo=False, ia: P
     pide(ronda in (None, enc["ronda"]), "las preguntas no salen de la ronda que dice la nota")
     pide(azar, "falta el azar de esa ronda: --azar")
     firmas = json.loads((carpeta / "firmas.json").read_bytes())
-    pide(len(firmas) in (2, 3) and len({f["cuenta"] for f in firmas}) == len(firmas), "hacen falta dos exámenes o tres, y de cuentas distintas")
+    pide((3 if enc.get("aspirante") else 2) <= len(firmas) <= 3 and len({f["cuenta"] for f in firmas}) == len(firmas), "hacen falta dos exámenes o tres, y de cuentas distintas; los de una aspirante, tres")
     rutas = [carpeta / "examenes" / f"{f['cuenta']}.jsonl" for f in firmas]
     for f, ruta in zip(firmas, rutas):
         b = ruta.read_bytes()

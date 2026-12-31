@@ -11,6 +11,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -30,8 +31,9 @@ const (
 	PorTanda = 3
 	// Minimo de exámenes para que haya nota: con uno solo mandaría una persona.
 	Minimo = 2
-	// maxOrden es hasta dónde llega el sorteo.
-	maxOrden = 30
+	// maxOrden es hasta dónde llega el sorteo. El de una aspirante acaba antes, y hacen falta los tres exámenes siempre: puede que casi nadie tenga sitio para su modelo y, bajando y bajando, acabaría
+	// examinándola solo la gente de quien la propuso. Con el 5 % del trabajo de la semana decidiría 72 notas de cada 100; así, 2 (spec/PROTOCOLO.md, 5.3).
+	maxOrden, ordenDeElla = 30, 12
 	// diasAbrir son los DIA que se esperan, acabada la semana, antes de fijar qué se examina: lo que tarda de sobra en llegar a todos el final de la carrera.
 	diasAbrir = 1
 	// diasTanda son los DIA que tienen los que tocan antes de llamar a otros tres, y segundosTanda lo que se les da como poco si en esta red hay sitio.
@@ -145,9 +147,42 @@ func Suyas(preguntas int, ella, red map[string][]int) int {
 // Llamados son cuántos del sorteo tienen que contestar este a una hora. Los de una aspirante, el doble cada vez: hará falta quien tenga sitio para otro modelo. Valen igual los tres primeros.
 func (e Encargo) Llamados(p Plazos, ahora int64) int {
 	if e.Aspirante != "" {
-		return min(2*p.Llamados(ahora), maxOrden)
+		return min(2*p.Llamados(ahora), ordenDeElla)
 	}
 	return p.Llamados(ahora)
+}
+
+// Minimo de exámenes para que este tenga nota.
+func (e Encargo) Minimo() int {
+	if e.Aspirante != "" {
+		return PorTanda
+	}
+	return Minimo
+}
+
+// Papeletas con las que se sortea quién examina a una aspirante: lo que ha enseñado cada cuenta esa semana a la IA de la red más lo que dice la historia de enseñar. Solo con lo primero, si la gente se va a
+// enseñar a una aspirante que gusta, los pocos que queden examinarían a todas.
+func Papeletas(esaSemana, historia map[common.Address]int64) map[common.Address]int64 {
+	l := maps.Clone(historia)
+	if l == nil {
+		l = map[common.Address]int64{}
+	}
+	for c, n := range esaSemana {
+		l[c] += n
+	}
+	return l
+}
+
+// Poca dice si a la IA de la red se le enseñó esa semana menos de la cuarta parte que en la historia. Con la gente enseñando a una aspirante, los pocos que queden podrían examinarse a sí mismos: esa nota paga,
+// pero no basta para que la red cambie sola lo que usa.
+func Poca(esaSemana, historia map[common.Address]int64) bool {
+	suma := func(m map[common.Address]int64) (n float64) {
+		for _, x := range m {
+			n += float64(x)
+		}
+		return n
+	}
+	return 4*suma(esaSemana) < suma(historia)
 }
 
 // Plazos del examen de una semana, en segundos Unix.
@@ -193,8 +228,12 @@ func Orden(az [32]byte, e Encargo, unidades map[common.Address]int64) []common.A
 		}
 	}
 	slices.SortFunc(l, func(a, b puesto) int { return cmp.Or(cmp.Compare(a.k, b.k), bytes.Compare(a.c[:], b.c[:])) })
-	r := make([]common.Address, 0, min(len(l), maxOrden))
-	for _, x := range l[:min(len(l), maxOrden)] {
+	n := maxOrden
+	if e.Aspirante != "" {
+		n = ordenDeElla
+	}
+	r := make([]common.Address, 0, min(len(l), n))
+	for _, x := range l[:min(len(l), n)] {
 		r = append(r, x.c)
 	}
 	return r

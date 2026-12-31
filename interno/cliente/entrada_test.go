@@ -194,4 +194,9 @@ func TestSeAvisaAntesDeEntrarPorLaSuya(t *testing.T) {
 	if err != nil || r.Fin == "" || !strings.Contains(aviso, "Ana") || entonces != 0 || b.directas[0].Load() != 1 {
 		t.Fatalf("%+v %v; aviso «%s» cuando habían entrado %d", r, err, aviso, entonces)
 	}
+	// Y si desde el principio no hay más puerta que la suya, quien ha pedido no entrar por ella no entra.
+	b = nuevoBarrio(t, 1)
+	if _, err := b.quien(t).Preguntar(context.Background(), hola, Opciones{MaxFichas: 20, SoloAjenas: true}, nil); !errors.Is(err, ErrSinConexion) || b.directas[0].Load() != 0 {
+		t.Fatalf("%v; han entrado por la suya %d", err, b.directas[0].Load())
+	}
 }

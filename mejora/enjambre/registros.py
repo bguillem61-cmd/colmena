@@ -279,6 +279,8 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
     if (d / "estado.json").exists():
         dice = {n: q["fuera"] for n, q in json.loads((d / "estado.json").read_text(encoding="utf-8"))["equipos"].items() if q["fuera"]}
         pide(dice == {n: q["fuera"] for n, q in cad.cuentas.items() if q["fuera"]}, "estado.json no echa a los mismos que la cadena")
+    elif d.name.startswith("corte-"):  # con esta carpeta se hace después el cuaderno (cuaderno_comun.py), que tiene que saber a quién se echó
+        (d / "estado.json").write_text(json.dumps({"equipos": {n: {"fuera": q["fuera"]} for n, q in sorted(cad.cuentas.items())}}, ensure_ascii=False), encoding="utf-8")
     if reloj and ejercicios_de is not None:
         from . import niveles
         niveles.apuntar(d, _de_verdad(d), conf, reloj)

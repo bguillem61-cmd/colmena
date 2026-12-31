@@ -99,7 +99,7 @@ func (g *gestorSillas) discrepaEnAspirantes(e uint32) bool {
 	return false
 }
 
-// abrirAspirantes dice cuántas se examinan. Contestan los que enseñaron esa semana a la IA de la red: sin ellos no hay a quién sortear.
+// abrirAspirantes dice cuántas se examinan. Contestan los que enseñaron a la IA de la red, esa semana o la que dice la historia (examenes.Papeletas): sin ellos no hay a quién sortear.
 func (g *gestorSillas) abrirAspirantes(ctx context.Context, e uint32, p examenes.Plazos) (int, error) {
 	s, red := g.s, g.s.o.red
 	l, err := g.uno().ParaExaminarAspirantes(ctx, e, p.Abre)
@@ -113,6 +113,14 @@ func (g *gestorSillas) abrirAspirantes(ctx context.Context, e uint32, p examenes
 	}
 	if err != nil {
 		return 0, err
+	}
+	h, err := g.uno().HistoriaDeEnsenar(ctx, e)
+	if err != nil {
+		return 0, err
+	}
+	papeletas := x.Unidades
+	if h != nil {
+		papeletas = examenes.Papeletas(x.Unidades, h.De)
 	}
 	ia, usa, err := g.loQueUsaba(ctx, e, p.Abre)
 	if err != nil {
@@ -165,7 +173,7 @@ func (g *gestorSillas) abrirAspirantes(ctx context.Context, e uint32, p examenes
 		if q, ya := los.De(e); ya && q.Encargo == enc {
 			continue
 		}
-		if err := los.Poner(enc, v.Azar, x.Unidades); err != nil {
+		if err := los.Poner(enc, v.Azar, papeletas); err != nil {
 			fallos = append(fallos, err)
 			continue
 		}

@@ -38,7 +38,7 @@ ni publicar nada, en un cuarto de hora.
  "receta": "la de las carreras que cuentan", "abren": ["0x… quién las abrió"], "excluidas": ["0x… las cuentas de la empresa"], "azar": "drand"}
 ```
 
-Entra quien haya enseñado a la IA en tres semanas distintas, o las que digan las reglas, entre `desde` y `corte`; tenga un servidor que conteste y un ordenador voluntario que haya repasado bien algún trabajo; y no esté
+La `receta` de una carrera la dice, desde la carpeta `mejora`, `python3 -m premios.semana receta mesa.json`. Entra quien haya enseñado a la IA en tres semanas distintas, o las que digan las reglas, entre `desde` y `corte`; tenga un servidor que conteste y un ordenador voluntario que haya repasado bien algún trabajo; y no esté
 en `excluidas`, donde van **todas** las cuentas de quien lanza la red. La suerte es según lo trabajado. Entre `corte` y el azar pasa un día. Las reglas se publican enteras y ya no se tocan: cada candidatura lleva su huella.
 
 Cada persona, en el servidor donde llevaría el puesto (para empezar vale uno de 1 GB de memoria y 25 GB de disco, con los puertos 80 y 443 abiertos) y con la cartera con la que ha cobrado:

@@ -276,14 +276,14 @@ func (s Semana) Mejores() (l []*Recibido) {
 }
 
 // Cierre dice qué exámenes entran en la nota de esa semana a una hora (Unix), o nada si todavía hay que esperar a alguno. Los tres primeros del sorteo, en cuanto estén. Pasado su plazo, los tres
-// mejor puestos que haya. Y cuando ya no queda más tiempo, dos.
+// mejor puestos que haya. Y cuando ya no queda más tiempo, dos; a una aspirante, ni entonces.
 func (s Semana) Cierre(p Plazos, ahora int64) []*Recibido {
 	l := s.Mejores()
-	primeros := min(PorTanda, len(s.Orden))
+	primeros, minimo := min(PorTanda, len(s.Orden)), s.Encargo.Minimo()
 	switch {
-	case len(l) >= Minimo && len(l) >= primeros && s.Lugar(l[primeros-1].Cuenta) == primeros-1: // con dos que enseñen, los dos
+	case len(l) >= minimo && len(l) >= primeros && s.Lugar(l[primeros-1].Cuenta) == primeros-1: // con dos que enseñen, los dos
 	case ahora >= p.Abre+p.Tanda && len(l) >= PorTanda:
-	case ahora >= p.Cierra && len(l) >= Minimo:
+	case ahora >= p.Cierra && len(l) >= minimo:
 	default:
 		return nil
 	}

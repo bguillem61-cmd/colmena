@@ -566,6 +566,11 @@ type ensenabanEn struct {
 	m  map[uint32]*libro.Ensenaban
 }
 
+// HistoriaDeEnsenar de una semana: quién enseñaba ya a la IA de la red. A todos los puestos les sale lo mismo. nil = nadie.
+func (a *Asiento) HistoriaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensenaban, error) {
+	return a.historiaDeEnsenar(ctx, e)
+}
+
 func (a *Asiento) historiaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensenaban, error) {
 	h, err := a.buscarHistoriaDeEnsenar(ctx, e)
 	if err == nil {

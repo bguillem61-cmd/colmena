@@ -1,6 +1,7 @@
 package examenes
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -196,6 +197,136 @@ func TestCuantasSuyas(t *testing.T) {
 		{map[string][]int{"h": {1}, "i": {1}, "j": {1}, "k": {1}, "l": {1}, "m": {1}, "n": {1}, "o": {1}}, 120}} {
 		if n := Suyas(120, x.ella, red); n != x.n {
 			t.Errorf("con %v son %d, y tenían que ser %d", x.ella, n, x.n)
+		}
+	}
+}
+
+// Ataque: proponer una IA que casi nadie puede abrir. Los demás llamados no contestan, y si el sorteo bajara hasta dar con la gente de quien la propuso, la examinarían ellos solos. Es una simulación: 40 personas
+// honradas que no la pueden abrir y una que ataca, con su trabajo repartido en 20 cuentas. Los números van en el protocolo.
+func TestUnaQueNadiePuedeAbrirNoLaExaminaSoloQuienLaPropuso(t *testing.T) {
+	const veces, total = 3000, int64(1_000_000)
+	for tanto, tope := range map[int64]float64{5: 0.04, 10: 0.16} {
+		manda, mandaria := 0, 0
+		for i := range veces {
+			u, malas := map[common.Address]int64{}, map[common.Address]bool{}
+			for j := range 40 {
+				u[common.HexToAddress(cuenta(fmt.Sprint("honrada ", j)))] = total * (100 - tanto) / 100 / 40
+			}
+			for j := range 20 {
+				c := common.HexToAddress(cuenta(fmt.Sprint("mala ", j)))
+				u[c], malas[c] = total*tanto/100/20, true
+			}
+			az, n := sha256.Sum256(fmt.Append(nil, "azar", tanto, i)), 0
+			ella := deElla(encargo(), "5")
+			for _, c := range Orden(az, ella, u) {
+				if malas[c] {
+					n++
+				}
+			}
+			if n >= ella.Minimo() {
+				manda++
+			}
+			n = 0
+			for _, c := range Orden(az, encargo(), u) { // con la regla de la IA de la red: hasta treinta, y bastan dos
+				if malas[c] {
+					n++
+				}
+			}
+			if n >= encargo().Minimo() {
+				mandaria++
+			}
+		}
+		t.Logf("con el %d %% del trabajo pone la nota el %.1f %% de las semanas; bajando hasta treinta y con dos, sería el %.1f %%", tanto, 100*float64(manda)/veces, 100*float64(mandaria)/veces)
+		if float64(manda)/veces > tope || float64(mandaria)/veces < 0.6 {
+			t.Errorf("con el %d %%: %d y %d de %d", tanto, manda, mandaria, veces)
+		}
+	}
+}
+
+// A una aspirante no le bastan dos exámenes ni al cerrar, y el paquete de su nota lleva tres. Quien sale detrás del doce no la examina.
+func TestAUnaAspiranteLeHacenFaltaTres(t *testing.T) {
+	x := nuevaAula(t, 20)
+	u := map[common.Address]int64{}
+	por := map[string]string{}
+	for i := range 20 {
+		n := fmt.Sprint("equipo", i)
+		u[common.HexToAddress(cuenta(n))], por[cuenta(n)] = 100, n
+	}
+	e := deElla(x.e, "5")
+	ok(t, x.Para(e.Aspirante).Poner(e, sha256.Sum256([]byte("azar")), u))
+	s, _ := x.Para(e.Aspirante).De(3)
+	if len(s.Orden) != 12 || len(x.orden) != 20 {
+		t.Fatalf("salen %d en el sorteo de la aspirante, y %d en el de la red", len(s.Orden), len(x.orden))
+	}
+	if n := e.Llamados(x.p, x.p.Cierra); n != 12 {
+		t.Error("al final están llamados ", n)
+	}
+	corrige := func(_ context.Context, _ [32]byte, l [][]byte) (r []Corregido, _ error) {
+		for range l {
+			r = append(r, Corregido{Mejora: 7, Supera: 9})
+		}
+		return r, nil
+	}
+	p := Paquete{Encargo: e, Examenes: map[string][]byte{}}
+	for i, lugar := range []int{0, 7, 11} {
+		x.ahora = x.p.Cierra + 1
+		b := append(Cabeza{e, s.Orden[lugar]}.Linea(), "\n"+contestadoPorElla(e, "lo de ella")...)
+		f := firmado(t, e, por[s.Orden[lugar]], b)
+		ok(t, Entregar(t.Context(), http.DefaultClient, x.url, 3, f, Comprimir(b), e.Aspirante))
+		ok(t, x.Para(e.Aspirante).Corregir(t.Context(), corrige))
+		p.Firmas, p.Examenes[f.Cuenta] = append(p.Firmas, f), b
+		s, _ = x.Para(e.Aspirante).De(3)
+		if n := len(s.Cierre(x.p, x.ahora)); n != map[int]int{0: 0, 1: 0, 2: 3}[i] {
+			t.Errorf("con %d exámenes entran %d en la nota", i+1, n)
+		}
+		if i == 0 {
+			continue
+		}
+		junto, err := p.Fichero()
+		if err == nil {
+			_, err = LeerPaquete(junto)
+		}
+		if (err == nil) != (i == 2) {
+			t.Errorf("un paquete con %d: %v", i+1, err)
+		}
+	}
+}
+
+// Ataque: la gente se ha ido a enseñar a una aspirante que gusta, y en la carrera de la red quedan tres cuentas con una respuesta cada una. No son ellas las que examinan a todas las aspirantes.
+func TestSiLaGenteSeVaNoExaminanLosQueQuedan(t *testing.T) {
+	quedan, historia := map[common.Address]int64{}, map[common.Address]int64{}
+	for i := range 3 {
+		quedan[common.HexToAddress(cuenta(fmt.Sprint("mala ", i)))] = 20
+	}
+	for i := range 40 {
+		historia[common.HexToAddress(cuenta(fmt.Sprint("de siempre ", i)))] = 5000
+	}
+	mandan := 0
+	for i := range 2000 {
+		o, n := Orden(sha256.Sum256(fmt.Append(nil, "azar", i)), deElla(encargo(), "5"), Papeletas(quedan, historia)), 0
+		for _, c := range o[:3] {
+			if quedan[c] > 0 {
+				n++
+			}
+		}
+		if n >= 2 {
+			mandan++
+		}
+	}
+	if mandan > 2 {
+		t.Errorf("deciden la nota %d veces de 2.000", mandan)
+	}
+	if len(quedan) != 3 || len(historia) != 40 {
+		t.Error("ha cambiado lo que se le daba")
+	}
+	// Y la nota de la propia red, con tan poca gente, no basta para que cambie sola lo que usa.
+	una := common.HexToAddress(cuenta("una"))
+	for _, x := range []struct {
+		ahora, antes int64
+		poca         bool
+	}{{249, 1000, true}, {250, 1000, false}, {0, 0, false}, {5, 0, false}, {0, 1, true}} {
+		if Poca(map[common.Address]int64{una: x.ahora}, map[common.Address]int64{una: x.antes}) != x.poca {
+			t.Errorf("con %d ahora y %d en la historia dice otra cosa", x.ahora, x.antes)
 		}
 	}
 }

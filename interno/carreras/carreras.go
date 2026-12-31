@@ -49,6 +49,8 @@ type Config struct {
 	Mejor     Mejor                                 // cuál de dos ramas es la buena; nil = la primera que se conoció
 	Pagado    func(context.Context, string) string  // el último apunte con el que se ha pagado una carrera, según la cadena; vacío si no se le ha pagado nada, o no se consigue saber. nil = no se sabe
 	Comprobar func(ctx context.Context, carpeta string, desde, hasta int64) (Comprobada, error)
+	// Llevarse recibe la carpeta de paso con la que se acaba de comprobar entera una semana de una carrera: sus registros, enlazados. Puede mudarla a otro sitio del mismo disco; si no, se borra. nil = no la quiere nadie.
+	Llevarse func(carpeta string, conf premios.Conf, desde int64)
 }
 
 // Limites que protegen al puesto.
@@ -714,6 +716,9 @@ func (g *Guarda) comprobar(ctx context.Context, k *carrera, r *premios.Registros
 		s.T += n
 	}
 	s.Visto = g.c.Ahora().UnixMilli()
+	if g.c.Llevarse != nil && (r.Cadena[len(r.Cadena)-1].Fin || s.Visto >= hasta) { // antes de que acabe todavía puede crecer
+		g.c.Llevarse(d, k.conf, desde)
+	}
 	return s, nil
 }
 

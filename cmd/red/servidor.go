@@ -281,6 +281,7 @@ type piezaPuesto interface {
 	ParaExaminar(ctx context.Context, e uint32, hora int64) (*asiento.Examinable, error)
 	ParaExaminarAspirantes(ctx context.Context, e uint32, hora int64) ([]asiento.DeAspirante, error)
 	Ensenaban(e uint32) *libro.Ensenaban
+	HistoriaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensenaban, error)
 	UltimoPaso(r *premios.Registros, e uint32, hora int64) *premios.Apunte
 	Atras(id, apunte, huella string, f func(huella string) (sigue bool)) error
 	Vecino(i int, h http.Handler)
@@ -425,6 +426,9 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	}
 	if s.o.red.Perfil.Ensenar.Parte > 0 {
 		cp.Ias = func() any { return s.ias.Load() }
+		cp.Cuadernos, cp.Semana = s.carpetaCuadernos(), func() uint32 {
+			return uint32(max(0, time.Now().Unix()-s.o.red.Contratos.Genesis) / s.o.red.Perfil.Epoca())
+		}
 	}
 	s.puerta, err = puerta.Nuevo(cp)
 	if err != nil {
@@ -570,6 +574,7 @@ func (s *servidor) correr(ctx context.Context) error {
 	lanzar("aprendido", s.guardarAprendido)
 	if s.o.red.Perfil.Ensenar.Parte > 0 {
 		g.Go(func() { s.contarIAs(ctx) })
+		g.Go(func() { s.hacerCuadernos(ctx) })
 	}
 	g.Go(func() { s.llevarCarreras(ctx) }) // si no puede, lo demás sigue
 	g.Go(func() { s.guardarRegistros(ctx) })

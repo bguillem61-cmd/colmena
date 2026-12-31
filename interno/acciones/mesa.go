@@ -88,6 +88,8 @@ type Config struct {
 	// NotaSola mira, además, si la nota que nadie ha permitido es la que le toca a esa semana según la regla: qué se examina, quién podía hacerlo y que no falte ningún examen que se conociera aquí.
 	// ahora es cuando se propone; con ya, está anunciada desde entonces. nil = este programa no lo sabe, y no firma ninguna.
 	NotaSola func(ctx context.Context, n notas.Nota, a Accion, ahora int64, ya bool) error
+	// Basta dice por qué la nota que sacó una semana la IA de la red no basta para que cambie sola lo que usa (ErrPocaGente), o nil. Se mira solo con Solo. nil = basta siempre.
+	Basta func(ctx context.Context, semana uint32) error
 	// NoFirma se llama cuando este puesto no puede firmar algo que tiene permitido, y otra vez si cambia el motivo. que lo describe para una persona. Puede faltar.
 	NoFirma func(id, que string, porque error)
 	// AunqueNoCumpla: la persona que lleva el puesto sabe que esa mejora no cumple lo que se les pide, y la quiere igual. Lo demás se comprueba.

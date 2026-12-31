@@ -288,8 +288,10 @@ def main():
     paso("antes de que la den, el programa dice que no se use esa red", "faltan 9 de los nueve" in dice, dice)
 
     def servidor(x, prog, *mas):
+        # Solo dos llevan mesa y bajan el Python del programa, como en la de verdad. Los demás usan el de aquí: nueve copias en un mismo disco serían 4 GB.
+        otro = {} if x in nueve[:2] else {"RED_PYTHON": sys.executable, "RED_MEJORA": str(A / "mejora")}
         lanza(f"servidor-{x.i}", D, prog, "servidor", "--datos", x.d / "servidor", "--cartera", x.cartera, "--ficheros", sorteo / "ficheros", "--escucha", f"127.0.0.1:{x.puerto}", "--ip", "no", "--url", x.url,
-              "--responsable", f"Persona {x.i}", "--pais", "ES", *(["--puerto-mesa", P + 30 + x.i, "--url-mesa", f"http://{x.host}:{P + 30 + x.i}"] if x in nueve[:2] else ["--sin-carreras"]), *mas, env=net.amb)
+              "--responsable", f"Persona {x.i}", "--pais", "ES", *(["--puerto-mesa", P + 30 + x.i, "--url-mesa", f"http://{x.host}:{P + 30 + x.i}"] if x in nueve[:2] else ["--sin-carreras"]), *mas, env=net.amb | otro)
     registros = lambda: "\n".join(f"{x.nombre}: " + (D / f"servidor-{x.i}.log").read_text()[-500:] for x in nueve)
     for x in nueve:
         rpc("anvil_setBalance", x.cuenta, hex(10**17))  # cada uno paga lo suyo
