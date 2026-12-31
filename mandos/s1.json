@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798678840,
-   "modo": "ya",
-   "orden": "export PIDE=98678829900; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --arbitro --contesta; python3 -c 'print(\"hecho 98678829900\")'",
-   "paquete": "mandos/s1-1798678840.tgz",
-   "sha": "28d4733d7dfadf647736671e4caa977353f3018d1ae203f9f5f541e77e391826",
-   "firma": "cf8f4c623c93063314d8d8e08f1de51ad5a56618544b913b291bf913b4db25b8"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798678945,
    "modo": "ya",
    "orden": "export PIDE=98678939172; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a --lineas 6; python3 -c 'print(\"hecho 98678939172\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798679056.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "63a731131d8f57f474f2f2787a36107c0ee3d2c7f216fe8e111d2c984c9ed929"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798679074,
+   "modo": "ya",
+   "orden": "export PIDE=98679069637; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497 --arbitro --contesta; python3 -c 'print(\"hecho 98679069637\")'",
+   "paquete": "mandos/s1-1798679074.tgz",
+   "sha": "28d4733d7dfadf647736671e4caa977353f3018d1ae203f9f5f541e77e391826",
+   "firma": "d4cc88ca234a41b1dd43ac45d0a5765716874192decb49d8da5a64e2f227ca4b"
   }
  ]
 }
