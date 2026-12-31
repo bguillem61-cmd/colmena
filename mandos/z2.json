@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798698228,
-   "modo": "ya",
-   "orden": "export PIDE=98698218034; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-200; dmesg 2>/dev/null | tail -2' 30; python3 -c 'print(\"hecho 98698218034\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "1e931d41f043d11806fc6453c002f54156be7e544f07ac678044bcd1b59b1abf"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798698291,
    "modo": "ya",
    "orden": "export PIDE=98698286589; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in $(seq 25); do curl -s -o /dev/null -m 5 -w '\"'\"'%{http_code}:%{time_total} '\"'\"' http://127.0.0.1:8090/config; sleep 1; done' 170; python3 -c 'print(\"hecho 98698286589\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "bd8dc2488e805fd5f67a6af7a639f4b56f38b8b9956ba8354966933efce54fd8"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798698664,
+   "modo": "ya",
+   "orden": "export PIDE=98698663420; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata mesa; python3 maquina.py mata serv-a; python3 maquina.py sh 'for p in $(ps axww -o pid,args | grep -E '\"'\"'red servidor|red mesa|colmena mesa|enjambre[.]mesa|llama-server'\"'\"' | grep -v grep | awk '\"'\"'{print $1}'\"'\"'); do kill -9 $p; done; sleep 1; ps axww -o args | grep -E '\"'\"'red servidor|red mesa|enjambre[.]mesa|llama-server'\"'\"' | grep -v grep | wc -l; rm -rf /w/serv /w/mesa; ls /w; date -u +%H:%M:%S' 60; python3 -c 'print(\"hecho 98698663420\")'",
+   "paquete": "mandos/z2-1798698664.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "9bcb33e16b00c6cb01ae5cda74e84388ddbc1881bddff4fb56b9865811771acd"
   }
  ]
 }
