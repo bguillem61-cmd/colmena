@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798678091,
-   "modo": "ya",
-   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado PYTHONWARNINGS=ignore; mkdir -p /w/pc/buzon; rm -f /w/pc/buzon/*\n/w/pc/venv/bin/python -m enjambre._taller_abierto --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2n --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 8 --desde 60 > /w/resultados/p2n.txt 2>&1; tail -c 1500 /w/resultados/p2n.txt",
-   "paquete": "mandos/p2-1798678091.tgz",
-   "sha": "788e45f0a75ced2fdcfa6e7c90318912760c4edceecc6b9660b8eb9e304b9c82",
-   "firma": "544ac5fc4595ea39bb5b7973b3e803d48ca5853ed63694c0c5be89a168e92002"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798678277,
    "modo": "ya",
    "orden": "export PIDE=98678276408; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2n.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error'\"'\"' | tail -5 | cut -c1-400' 30; python3 -c 'print(\"hecho 98678276408\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "142ebcf2fce88e1d625399ed0bb3dc3e6b6a17bab4fb3d7307da76bcd995e13f"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798678438,
+   "modo": "ya",
+   "orden": "export PIDE=98678437574; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2n.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error'\"'\"' | tail -3 | cut -c1-600' 30; python3 -c 'print(\"hecho 98678437574\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "e659e1d767a1f70556963edbfdaab4979afe3cdeb71c88d58f656c40e8c54e5b"
   }
  ]
 }
