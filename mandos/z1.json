@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798698289,
-   "modo": "ya",
-   "orden": "export PIDE=98698286589; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in $(seq 25); do curl -s -o /dev/null -m 5 -w '\"'\"'%{http_code}:%{time_total} '\"'\"' http://142-126-82-146.sslip.io:35167/config; sleep 1; done' 170; python3 -c 'print(\"hecho 98698286589\")'",
-   "paquete": "mandos/z1-1798698289.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "19eae78a19ea1186d4017a82fc3d91d5732b9f35d96e90db10635f4f88e2992d"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798698390,
    "modo": "ya",
    "orden": "export PIDE=98698390119; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -46 /w/r/verdad/cont3.log | iconv -c -t ascii//TRANSLIT | cut -c1-190 | grep -v \"^  Campa\\|Mensajes\\|Sorteos\"' 30; python3 -c 'print(\"hecho 98698390119\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "8a84a6bf665fd301c7f9296e0d606cdcc7f72b90933db65c15fbb748694770f0"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798698826,
+   "modo": "ya",
+   "orden": "export PIDE=98698826375; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/sigue.log | iconv -c -t ascii//TRANSLIT; tail -3 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-220; tail -3 /w/r/verdad/puerta.log | cut -c1-220' 30; python3 -c 'print(\"hecho 98698826375\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "f4040aac7020b4d428c8da0c22f3f0f0f26076bdf118c2771bb551ca680fb3d7"
   }
  ]
 }
