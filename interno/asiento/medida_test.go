@@ -37,7 +37,7 @@ func TestMedida(t *testing.T) {
 	huecos := max(1, fichas/intentos/largo)
 	b := nuevoBanco(t, func(o *redfalsa.Opciones, _ *banco) {
 		p := perfil.Perfiles["definitivo"]
-		p.MinNodosPago = 3
+		p.MinNodosPago, p.Ensenar = 3, perfil.Ensenar{} // aquí no hay carreras
 		o.Perfil, o.Fin, o.Intentos, o.MaxFichas = &p, 0, intentos, 400
 	})
 	g := b.r.Reglas

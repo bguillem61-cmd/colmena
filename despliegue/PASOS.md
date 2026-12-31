@@ -261,8 +261,32 @@ lo que manda es el disco. En qué se van los GB, por servidor con tres puestos:
 
 Una puerta sin puestos guarda lo mismo mientras esté por cobrar, unas siete semanas: 2,5 GB por equipo que no pare, hasta la mitad de lo que tuviera libre al arrancar (`--registros`). Con 25 GB son unos cuatro equipos.
 
-Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. **Antes de pasar de unos diez equipos hay que subir b y c** al tamaño siguiente (`g6-standard-1` y `vc2-1c-2gb`: 2 GB y 50 GB, unos 12 $ más al mes entre los dos, y subir `tope_mes`): si a dos servidores les falta sitio, no hay seis firmas y esa semana no se paga lo de enseñar. `mirar` avisa antes de que se llene. Para ampliarlo se cambia
-el plan en la página de la empresa que lo alquila: no se pierde nada.
+Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. **Antes de pasar de unos diez equipos hay que subir b y c** al tamaño siguiente (`g6-standard-1` y `vc2-1c-2gb`: 2 GB y 50 GB, unos 12 $ más al mes entre los dos, y subir `tope_mes`): si a dos servidores les falta sitio, no hay seis firmas y esa semana no se paga lo de enseñar. `mirar` avisa antes de que se llene.
+
+### Cuando se queda corto el disco
+
+Se nota en `mirar` y en la página Estado, en los puestos de ese servidor: «llega más trabajo de ordenadores nuevos del que cabe en el disco de este servidor… hace falta un disco mayor». Se agranda con la red en
+marcha, primero uno y, cuando vuelva a contestar, el otro:
+
+```bash
+python3 despliegue/nube.py agrandar c vc2-1c-2gb       # y después: agrandar b g6-standard-1
+```
+
+Está parado un rato y vuelve solo, con todo lo suyo, la misma dirección y el sitio nuevo ya en uso. Probado con dos servidores de Vultr (de 25 a 55 GB): 30 y 67 segundos sin contestar. En Akamai está sin probar: su
+documentación dice que copia la máquina mientras sigue funcionando y la reinicia al acabar. No se puede volver a un disco menor. Si pasa de `tope_mes`, dice qué número hay que poner y no toca nada. El `a` no lo necesita: el KS-5 de OVH trae dos
+discos de 2 TB, uno copia del otro.
+
+| Disco | Vultr (c) | Akamai (b) | Libre al empezar | Ordenadores encendidos sin parar hasta el primer pago | Nuevos que admite a la vez, recién puesta la red |
+|---|---|---|---|---|---|
+| 25 GB | `vc2-1c-1gb`, 5 $ | `g6-nanode-1`, 5 $ | 16 GB | 42 | 85 |
+| 50 GB | `vc2-1c-2gb` (55), 10 $ | `g6-standard-1`, 12 $ | 44 GB | 140 | 280 |
+| 80 GB | `vc2-2c-4gb`, 20 $ | `g6-standard-2`, 24 $ | 67 GB | 220 | 440 |
+| 100 GB | `vhp-2c-4gb-intel`, 24 $ | no hay | 85 GB | 285 | 570 |
+| 160 GB | `vc2-4c-8gb`, 40 $ | `g6-standard-4`, 48 $ | 140 GB | 480 | 960 |
+
+Precios al mes y sin impuestos, leídos de las dos empresas el 31-12-2026. Lo libre está medido en 25 y en 55 GB con servidores de verdad, y calculado en los demás. Las dos últimas columnas son cuentas: 51 MB por ordenador
+y semana hasta el día 40, dejando 4 GB sin usar, y lo que se deja por turno a quien todavía no ha cobrado para que el disco dure 20 días. Un equipo que enseña sin parar ocupa como tres ordenadores. Si b y c son de
+distinto tamaño, manda el menor.
 
 ## 9. El programa y la página, para todo el mundo
 
@@ -310,7 +334,9 @@ red silla accion enviar accion-version.json     # cuando «red silla accion ver�
 
 `python3 despliegue/ensayo.py mirar`. Avisa si algo no contesta desde fuera, si un servidor no ha aplicado la última orden, si a un puesto le
 pasa algo, si el dinero de las comisiones no llega hasta el final o ya casi no queda para entregar pagos y recargas, y si la orden vigente está a
-punto de caducar (90 días).
+punto de caducar (90 días). También si en una red nadie lleva una carrera, y **si a un servidor se le acaba el disco o la memoria**: a partir del 70 % escribe «SE QUEDA SIN DISCO» o «SE QUEDA SIN MEMORIA» y la orden
+exacta que lo arregla, para copiarla tal cual (`python3 despliegue/nube.py agrandar b …`). Hay que hacerlo ese día: con menos de 4 GB libres un puesto ya no admite a gente nueva, y con menos de 1, a nadie. La clave con la que se lo
+pregunta nace sola en `$RED_SECRETOS/mirar.hex`; solo deja leer.
 
 **Los parches de Ubuntu se ponen solos** cada mañana, entre las 6 y las 7 (hora UTC), cada servidor a un minuto distinto; el primer día, en la primera hora. Si tocan algo que usa el programa, lo vuelven a arrancar: unos
 cinco segundos sin contestar, y en el que lleva la IA, lo que tarde en cargarla. Se ha visto en dos servidores de verdad y se ha medido en una máquina virtual. No se quita: sin parches sería peor, y los otros dos siguen.

@@ -866,21 +866,24 @@ def main():
     p.add_argument("--puesto", required=True)
     p.add_argument("--epoca", type=int, required=True)
     p.add_argument("--guardar")
-    p.add_argument("--puerta", default="", help="de dónde bajar el modelo y los ejercicios, si no es la primera de red.json")
+    p.add_argument("--puerta", default="", help="de dónde bajar el modelo, los ejercicios y las notas; si no se dice, del servidor de ese puesto y de las de red.json")
     a = p.parse_args()
     with open(a.red, encoding="utf-8") as f:
         red = json.load(f)
     base = a.puesto.rstrip("/")
-    puerta = (a.puerta or red["puertas"][0]).rstrip("/")
+    puertas = [x.rstrip("/") for x in ([a.puerta] if a.puerta else [base.rsplit("/", 1)[0], *red["puertas"]])]  # primero, la del servidor de ese puesto: las de red.json pueden haberse apagado
 
     def fijado(h, donde=""):
         """Un fichero por su sha256: de la puerta o, si no lo tiene, de donde se publicó."""
-        try:
-            b = bajar(f"{puerta}/v1/ficheros/{h.lower()}")
-        except urllib.error.HTTPError:
-            if not donde:
-                raise
-            b = bajar(donde)
+        b = mal = None
+        for u in [*(f"{p}/v1/ficheros/{h.lower()}" for p in puertas), *([donde] if donde else [])]:
+            try:
+                b = bajar(u)
+                break
+            except OSError as e:  # apagada, o no lo tiene
+                mal = e
+        if b is None:
+            raise mal
         if hashlib.sha256(b).hexdigest() != h.lower():
             sys.exit("un fichero no coincide con su resumen")
         return b

@@ -205,11 +205,13 @@ def test_la_primera_ronda_no_cambia_nunca(tmp_path):
 def test_la_segunda_ronda_tampoco_cambia(tmp_path):
     """Los niveles del 4 al 6 (y el 7 de path_star) son los que se eligieron para la prueba grande y para lo que ya sabe la IA de la red."""
     r = _orden("fabricar", "calibrar2", "--semilla", 11, "--salida", tmp_path / "c.jsonl", semilla="3")
+    # Sin figlet_font: elige entre los tipos de letra por el orden en que salen del disco, y en cada ordenador es otro. La red no la usa.
+    ls = [l for l in (tmp_path / "c.jsonl").read_text(encoding="utf-8").splitlines() if json.loads(l)["tipo"] != "figlet_font"]
     por = {}
-    for l in (tmp_path / "c.jsonl").read_text(encoding="utf-8").splitlines():
+    for l in ls:
         e = json.loads(l)
         por.setdefault(f"{e['tipo']}/{e['nivel']}", hashlib.sha256()).update(l.encode())
-    assert r.returncode == 0 and "sha256 c88c1e8abc87122ab8f9452b15cce85eff3b80064e672cc7c3c23f69c5909fff" in r.stdout, str({k: h.hexdigest()[:8] for k, h in por.items()})
+    assert r.returncode == 0 and hashlib.sha256("\n".join(ls).encode()).hexdigest() == "60ad4169769f1c6110d2c432e2ad3abfe963cb06eb2a27b1f4f96f45e9b33224", str({k: h.hexdigest()[:8] for k, h in por.items()})
 
 
 @pytest.fixture(scope="module")

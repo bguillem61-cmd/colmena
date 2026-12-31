@@ -48,6 +48,9 @@ class Red(unittest.TestCase):
             f.unlink(missing_ok=True)
         self.dadas, self.van, self.rotos, self.cerrados, self.sin_numero = [], dict.fromkeys("abc", 0), set(), set(), False
         self.reloj = time.time()
+        mock.patch.object(ensayo, "clave_de_mirar", lambda: ("0x" + "9" * 40, TMP / "mirar.hex")).start()
+        self.de_verdad = mock.patch.object(ensayo, "lo_que_queda", lambda i, p: [])
+        self.de_verdad.start()
         mock.patch.object(ensayo, "publicar", lambda f, m: self.dadas.append(self.llega(ensayo.leer("orden.json")))).start()
         mock.patch.object(ensayo, "firmar", self.firma).start()
         mock.patch.object(ensayo, "bajar", self.contesta).start()
@@ -436,6 +439,35 @@ class Red(unittest.TestCase):
             ensayo.mirar()
         self.assertIn("c: va por la orden 1 y la última es la 2", str(x.exception))
         self.assertIn("caduca pronto", str(x.exception))
+
+    def test_mirar_avisa_antes_de_que_un_servidor_se_llene(self):
+        """Con la orden exacta que lo arregla, al 70 % y no cuando ya no contesta."""
+        self.de_verdad.stop()
+        m = {"disco": 23428, "disco_libre": 16000, "memoria": 955, "memoria_libre": 452}
+        run = mock.patch.object(ensayo.subprocess, "run", lambda o, **k: mock.Mock(stdout=json.dumps({"maquina": m}) + "\ntime=… el registro", returncode=0)).start()
+        self.addCleanup(mock.patch.stopall)
+        c = json.loads(json.dumps(C))
+        c["servidores"]["b"] |= {"empresa": "linode", "plan": "g6-nanode-1"}
+        c["servidores"]["c"] |= {"empresa": "vultr", "plan": "vc2-1c-2gb"}
+        mock.patch.object(ensayo, "conf", lambda: c).start()
+        mock.patch.object(nube, "CONF", c).start()
+        self.assertEqual([ensayo.lo_que_queda(i, "x") for i in "abc"], [[], [], []])
+        self.assertIn("b usa el 32 % de su disco (23 GB) y el 53 % de su memoria (0.9 GB)", self.sale.getvalue())
+        m["disco_libre"] = 7000
+        for i, haz in {"a": "no se agranda con una orden", "b": "python3 despliegue/nube.py agrandar b g6-standard-1", "c": "python3 despliegue/nube.py agrandar c vc2-2c-4gb"}.items():
+            [x] = ensayo.lo_que_queda(i, "x")
+            self.assertIn(f"{i}: SE QUEDA SIN DISCO: usa el 70 % de su disco y le quedan 6.8 GB", x)
+            self.assertTrue(x.split(". ")[-1].endswith(haz) or haz in x, x)
+        m |= {"disco_libre": 16000, "memoria_libre": 250}
+        self.assertIn("b: SE QUEDA SIN MEMORIA: usa el 74 % de su memoria", ensayo.lo_que_queda("b", "x")[0])
+        m["disco_libre"] = 1000
+        self.assertIn("SE QUEDA SIN DISCO NI MEMORIA", ensayo.lo_que_queda("b", "x")[0])
+        m.clear()
+        self.assertIn("no dice cuánto disco", ensayo.lo_que_queda("b", "x")[0])
+        # Los planes que recomienda son de los que la empresa agranda, y van de menos a más.
+        self.assertEqual({e for e in nube.ESCALONES if hasattr(nube.EMPRESAS[e], "agrandar")}, {"vultr", "linode"})
+        c["servidores"]["c"]["plan"] = nube.ESCALONES["vultr"][-1]
+        self.assertEqual(nube.siguiente("c"), "")
 
     def test_mirar_avisa_si_nadie_podra_ensenar(self):
         """La red de una prueba cerrada nació sin esa parte: todo parecía bien y ningún puesto abría una carrera."""
