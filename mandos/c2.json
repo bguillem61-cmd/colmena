@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c2",
-   "numero": 1798677432,
-   "modo": "ya",
-   "orden": "export PIDE=98677428125; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 2; python3 -c 'print(\"hecho 98677428125\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "55ff6142df1b285692f348ba15ed765c62475275abdcf6c8890ca01f25f3b328"
-  },
-  {
-   "nombre": "c2",
    "numero": 1798677623,
    "modo": "ya",
    "orden": "export PIDE=98677623175; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash /w/verdad/prepara.sh 2>&1 | tail -4' 280; python3 -c 'print(\"hecho 98677623175\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c2-1798678974.tgz",
    "sha": "c59cb559852143b39ac42a4852bf337c25b15b2f5f71ab238575eb33b1538335",
    "firma": "51ea0f0f2ea36361cfdee2dbca27d158c3bc6ae8761b31c3a98af9c8306eef12"
+  },
+  {
+   "nombre": "c2",
+   "numero": 1798679201,
+   "modo": "ya",
+   "orden": "export PIDE=98679189320; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/pulsa.mjs /w/pantalla/; rm -f /tmp/abre.txt; for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done'; python3 maquina.py lanza app DISPLAY=:9 -- colmena app --red /w/red/red.json --datos /w/ensena; python3 maquina.py sh 'cd /w/pantalla && timeout 100 node pulsa.mjs ensena 2>&1 | tail -12' 120; python3 -c 'print(\"hecho 98679189320\")'",
+   "paquete": "mandos/c2-1798679201.tgz",
+   "sha": "f3077b8a1f6cb033401b11b4155e56647ba1e4d81b79ecf3cd3802f31142aff2",
+   "firma": "a4c81d5dc75035bab1ae6d5e4443bf7464f2797342e1c01ff8fcca61c90cddf1"
   }
  ]
 }
