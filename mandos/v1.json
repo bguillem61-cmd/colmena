@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798688055,
-   "modo": "ya",
-   "orden": "export PIDE=98688054482; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for e in 6 7 8; do RED_DATOS=/w/comprueba timeout 30 red comprobar --red /w/red/red.json --epoca $e 2>&1 | grep -aE \"COINCIDE|coinciden|no consigo|raíz|enseñ|carrera\" | tail -5 | cut -c1-300; done' 95; python3 -c 'print(\"hecho 98688054482\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "c15dc25918adc12bc704efa37a34fd1359e1e42353b714849643c886fa21fd62"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798688163,
    "modo": "ya",
    "orden": "export PIDE=98688163383; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'RED_DATOS=/w/comprueba timeout 70 red comprobar --red /w/red/red.json --epoca 8 > /tmp/c8.txt 2>&1; echo \"sale $?\"; tail -22 /tmp/c8.txt | cut -c1-260' 90; python3 -c 'print(\"hecho 98688163383\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "aa355f26f87e486b41b3f8ebca4ddedd9b211116f1ed92c7295a5b1a8fd607e9"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798688468,
+   "modo": "ya",
+   "orden": "export PIDE=98688463715; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"COINCIDE|coincid|sale [0-9]|Quien enseñ|cobr\" /w/r/verdad/compr.log | tail -8 | cut -c1-300' 25; python3 -c 'print(\"hecho 98688463715\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "d9f2f78a50a717bb8c50d80a800055fd43df454cf2aef44a791c4c65d021709d"
   }
  ]
 }
