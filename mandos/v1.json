@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798690425,
-   "modo": "ya",
-   "orden": "export PIDE=98690424904; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p -m 700 /w/carteras/g7 && openssl smime -decrypt -inform DER -in /w/verdad/g7.der -inkey /w/llave/rsa.pem -out /w/carteras/g7/cartera.json && chmod 600 /w/carteras/g7/cartera.json; ls /w/carteras'; python3 -c 'print(\"hecho 98690424904\")'",
-   "paquete": "mandos/v1-1798690425.tgz",
-   "sha": "8ecd7462a8d451062faefb83763c1af4e0cb78367ae929637f214428b2cbac77",
-   "firma": "963e34b37b3f376a889ed2c4471a3ddae1b66774a7ca4a571516787674f0f32f"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798690441,
    "modo": "ya",
    "orden": "export PIDE=98690441062; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para puerta; python3 maquina.py para sigue; python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://197-95-150-137.sslip.io:20408 --anunciar p20408.197-95-150-137.sslip.io --cartera /w/carteras/g7 --pedir-sillas --arbitro --responsable Vecino-v1 --contacto vecino@local --pais PL --contesta --sin-carreras; python3 -c 'print(\"hecho 98690441062\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "756d10dc2a7831e3f56db5ee48c281cd9c9a72f6e11f609218d01efdccf8d36c"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798690919,
+   "modo": "ya",
+   "orden": "export PIDE=98690914770; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"WARN|ERROR|sill|puesto\" /w/r/verdad/puerta.log | tail -3 | cut -c1-250' 25; python3 -c 'print(\"hecho 98690914770\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2e671e19d459be26ea68fa6141de5e25c836dde7cefa77884a1a1e03c1b16da6"
   }
  ]
 }
