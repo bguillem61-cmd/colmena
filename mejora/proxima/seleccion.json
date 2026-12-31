@@ -1,0 +1,6122 @@
+{
+ "algebra.derivada": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "algebra",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 373
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 453
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 559
+   }
+  },
+  "se_parece_a": []
+ },
+ "algebra.expandir": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "algebra",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 347
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 418
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 676
+   }
+  },
+  "se_parece_a": []
+ },
+ "algebra.segunda_derivada": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "algebra",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 407
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 503
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 780
+   }
+  },
+  "se_parece_a": []
+ },
+ "boe.ficha": {
+  "categoria": "datos",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "ficha",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "64/64",
+    "cortadas": 0,
+    "fichas": 145
+   }
+  },
+  "se_parece_a": []
+ },
+ "boe.tabla": {
+  "categoria": "datos",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "tabla",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 72
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 74
+   },
+   "3": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 82
+   }
+  },
+  "se_parece_a": []
+ },
+ "calendario.dia_semana": {
+  "categoria": "fechas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "calendario",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "17/24",
+    "cortadas": 0,
+    "fichas": 253
+   },
+   "2": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 344
+   },
+   "3": {
+    "aciertos": "12/24",
+    "cortadas": 1,
+    "fichas": 625
+   },
+   "4": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "calendario.dias_entre": {
+  "categoria": "fechas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "calendario",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "10/12",
+    "cortadas": 0,
+    "fichas": 326
+   },
+   "2": {
+    "aciertos": "21/24",
+    "cortadas": 0,
+    "fichas": 312
+   },
+   "3": {
+    "aciertos": "10/24",
+    "cortadas": 1,
+    "fichas": 626
+   },
+   "4": {
+    "aciertos": "7/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 3
+   }
+  },
+  "se_parece_a": []
+ },
+ "calendario.dias_habiles": {
+  "categoria": "fechas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "calendario",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "13/32",
+    "cortadas": 0,
+    "fichas": 237
+   },
+   "2": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 394
+   },
+   "3": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 703
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 9
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 9
+   },
+   "6": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 10
+   }
+  },
+  "se_parece_a": []
+ },
+ "clase.cuantas_letras": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "clase",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 368
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 468
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 608
+   }
+  },
+  "se_parece_a": []
+ },
+ "clase.cuantos_numeros": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "clase",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 283
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 391
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 554
+   }
+  },
+  "se_parece_a": []
+ },
+ "clase.donde_letras": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "clase",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 414
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 619
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 1,
+    "fichas": 843
+   }
+  },
+  "se_parece_a": []
+ },
+ "clase.donde_numeros": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "clase",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 423
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 508
+   },
+   "3": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 714
+   },
+   "4": {
+    "aciertos": "16/22",
+    "cortadas": 0,
+    "fichas": 1028
+   }
+  },
+  "se_parece_a": []
+ },
+ "clase.letras": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "clase",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 305
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 410
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 558
+   }
+  },
+  "se_parece_a": []
+ },
+ "clase.letras_y_numeros": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "clase",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 422
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 579
+   },
+   "3": {
+    "aciertos": "30/32",
+    "cortadas": 2,
+    "fichas": 677
+   }
+  },
+  "se_parece_a": []
+ },
+ "clase.numeros": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "clase",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 315
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 398
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 564
+   }
+  },
+  "se_parece_a": []
+ },
+ "clase.posicion_abecedario": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "clase",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 388
+   },
+   "2": {
+    "aciertos": "29/32",
+    "cortadas": 1,
+    "fichas": 558
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 698
+   },
+   "4": {
+    "aciertos": "20/22",
+    "cortadas": 0,
+    "fichas": 969
+   }
+  },
+  "se_parece_a": []
+ },
+ "clase.suma_numeros": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "clase",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 415
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 511
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 594
+   },
+   "4": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 690
+   }
+  },
+  "se_parece_a": []
+ },
+ "clase.suma_tramo": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "clase",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "3/32",
+    "cortadas": 11,
+    "fichas": 810
+   },
+   "2": {
+    "aciertos": "0/32",
+    "cortadas": 16,
+    "fichas": 921
+   },
+   "3": {
+    "aciertos": "0/32",
+    "cortadas": 29,
+    "fichas": 1004
+   }
+  },
+  "se_parece_a": []
+ },
+ "clave.alfabeto_movido": {
+  "categoria": "comprobar",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "clave",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "10/12",
+    "cortadas": 0,
+    "fichas": 187
+   },
+   "2": {
+    "aciertos": "17/32",
+    "cortadas": 2,
+    "fichas": 465
+   },
+   "3": {
+    "aciertos": "9/12",
+    "cortadas": 0,
+    "fichas": 567
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 4
+   }
+  },
+  "se_parece_a": []
+ },
+ "clave.suma_de_letras": {
+  "categoria": "comprobar",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "clave",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "27/32",
+    "cortadas": 0,
+    "fichas": 185
+   },
+   "2": {
+    "aciertos": "9/12",
+    "cortadas": 0,
+    "fichas": 260
+   },
+   "3": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 434
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "codigo.cuantas_veces": {
+  "categoria": "codigo",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "codigo",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 721
+   },
+   "2": {
+    "aciertos": "20/24",
+    "cortadas": 0,
+    "fichas": 1095
+   },
+   "3": {
+    "aciertos": "12/24",
+    "cortadas": 0,
+    "fichas": 1428
+   },
+   "4": {
+    "aciertos": "4/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "6": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": [
+   "invertir",
+   "trozo"
+  ]
+ },
+ "codigo.lista_final": {
+  "categoria": "codigo",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "codigo",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "5/32",
+    "cortadas": 0,
+    "fichas": 15
+   },
+   "2": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 22
+   },
+   "3": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 29
+   }
+  },
+  "se_parece_a": [
+   "invertir",
+   "trozo"
+  ]
+ },
+ "codigo.que_imprime": {
+  "categoria": "codigo",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "codigo",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 510
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 572
+   },
+   "3": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 607
+   },
+   "4": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": [
+   "invertir",
+   "trozo"
+  ]
+ },
+ "conjunto.comunes": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "conjunto",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 300
+   },
+   "2": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 439
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 597
+   },
+   "4": {
+    "aciertos": "18/22",
+    "cortadas": 0,
+    "fichas": 826
+   }
+  },
+  "se_parece_a": []
+ },
+ "conjunto.cuantos_comunes": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "conjunto",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 394
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 497
+   },
+   "3": {
+    "aciertos": "27/32",
+    "cortadas": 2,
+    "fichas": 633
+   },
+   "4": {
+    "aciertos": "17/22",
+    "cortadas": 0,
+    "fichas": 801
+   }
+  },
+  "se_parece_a": []
+ },
+ "conjunto.cuantos_en_total": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "conjunto",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 492
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 633
+   },
+   "3": {
+    "aciertos": "23/32",
+    "cortadas": 2,
+    "fichas": 860
+   }
+  },
+  "se_parece_a": []
+ },
+ "consumo.viaje_en_coche": {
+  "categoria": "cantidades",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "consumo",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 214
+   },
+   "2": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 235
+   },
+   "3": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 408
+   },
+   "4": {
+    "aciertos": "8/32",
+    "cortadas": 0,
+    "fichas": 4
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 5
+   }
+  },
+  "se_parece_a": []
+ },
+ "contar.letra": {
+  "categoria": "texto",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "contar",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "16/64",
+    "cortadas": 1,
+    "fichas": 263
+   }
+  },
+  "se_parece_a": []
+ },
+ "contar.palabra": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "contar",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "56/64",
+    "cortadas": 0,
+    "fichas": 127
+   }
+  },
+  "se_parece_a": []
+ },
+ "contar.palabras_acaban": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "contar",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "1/64",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "contar.palabras_con": {
+  "categoria": "texto",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "contar",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "34/64",
+    "cortadas": 0,
+    "fichas": 264
+   }
+  },
+  "se_parece_a": []
+ },
+ "contar.palabras_empiezan": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "contar",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "0/64",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "conteo.codigos": {
+  "categoria": "conteo",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "conteo",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 567
+   },
+   "2": {
+    "aciertos": "21/24",
+    "cortadas": 0,
+    "fichas": 1035
+   },
+   "3": {
+    "aciertos": "12/24",
+    "cortadas": 7,
+    "fichas": 1516
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "conteo.menus": {
+  "categoria": "conteo",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "conteo",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 219
+   },
+   "2": {
+    "aciertos": "9/32",
+    "cortadas": 1,
+    "fichas": 559
+   },
+   "3": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 786
+   },
+   "4": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 4
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 10
+   }
+  },
+  "se_parece_a": []
+ },
+ "contradiccion.frase_falsa": {
+  "categoria": "comprobar",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "contradiccion",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "13/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "5/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "10/32",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "contradiccion.pareja": {
+  "categoria": "comprobar",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "contradiccion",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "22/32",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "2": {
+    "aciertos": "20/32",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "3": {
+    "aciertos": "14/32",
+    "cortadas": 0,
+    "fichas": 4
+   }
+  },
+  "se_parece_a": []
+ },
+ "convertir.cajas": {
+  "categoria": "cantidades",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "convertir",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 289
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 303
+   },
+   "3": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 282
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "4/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": [
+   "hora"
+  ]
+ },
+ "convertir.receta": {
+  "categoria": "cantidades",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "convertir",
+  "nivel": 5,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 235
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 235
+   },
+   "3": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 220
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 4
+   },
+   "5": {
+    "aciertos": "5/32",
+    "cortadas": 0,
+    "fichas": 4
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 4
+   }
+  },
+  "se_parece_a": [
+   "hora"
+  ]
+ },
+ "convertir.ritmo": {
+  "categoria": "cantidades",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "convertir",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "16/16",
+    "cortadas": 0,
+    "fichas": 388
+   },
+   "2": {
+    "aciertos": "12/16",
+    "cortadas": 0,
+    "fichas": 598
+   },
+   "3": {
+    "aciertos": "8/16",
+    "cortadas": 0,
+    "fichas": 717
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 8
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 8
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 8
+   }
+  },
+  "se_parece_a": [
+   "hora"
+  ]
+ },
+ "cronologia.en_que_ano": {
+  "categoria": "fechas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "cronologia",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "9/12",
+    "cortadas": 0,
+    "fichas": 148
+   },
+   "2": {
+    "aciertos": "9/12",
+    "cortadas": 0,
+    "fichas": 227
+   },
+   "3": {
+    "aciertos": "17/32",
+    "cortadas": 0,
+    "fichas": 414
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 4
+   },
+   "5": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 4
+   },
+   "6": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 4
+   }
+  },
+  "se_parece_a": [
+   "ordenar"
+  ]
+ },
+ "cronologia.ordenar_fechas": {
+  "categoria": "fechas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "cronologia",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "15/16",
+    "cortadas": 0,
+    "fichas": 286
+   },
+   "2": {
+    "aciertos": "11/16",
+    "cortadas": 0,
+    "fichas": 402
+   },
+   "3": {
+    "aciertos": "13/16",
+    "cortadas": 0,
+    "fichas": 579
+   },
+   "4": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 7
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 11
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 12
+   }
+  },
+  "se_parece_a": [
+   "ordenar"
+  ]
+ },
+ "cuenta.division": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "producto",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 290
+   },
+   "2": {
+    "aciertos": "24/32",
+    "cortadas": 3,
+    "fichas": 407
+   },
+   "3": {
+    "aciertos": "25/32",
+    "cortadas": 0,
+    "fichas": 439
+   }
+  },
+  "se_parece_a": []
+ },
+ "cuenta.expresion": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "expresion",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 295
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 1,
+    "fichas": 404
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 631
+   },
+   "4": {
+    "aciertos": "21/22",
+    "cortadas": 0,
+    "fichas": 737
+   }
+  },
+  "se_parece_a": []
+ },
+ "cuenta.producto": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "producto",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 211
+   },
+   "2": {
+    "aciertos": "24/32",
+    "cortadas": 0,
+    "fichas": 313
+   },
+   "3": {
+    "aciertos": "13/32",
+    "cortadas": 0,
+    "fichas": 418
+   }
+  },
+  "se_parece_a": []
+ },
+ "cuenta.raiz_cuadrada": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "raiz",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 308
+   },
+   "2": {
+    "aciertos": "29/32",
+    "cortadas": 1,
+    "fichas": 365
+   },
+   "3": {
+    "aciertos": "29/32",
+    "cortadas": 3,
+    "fichas": 573
+   },
+   "4": {
+    "aciertos": "16/22",
+    "cortadas": 1,
+    "fichas": 689
+   }
+  },
+  "se_parece_a": []
+ },
+ "cuenta.raiz_cubica": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "raiz",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 444
+   },
+   "2": {
+    "aciertos": "27/32",
+    "cortadas": 2,
+    "fichas": 816
+   },
+   "3": {
+    "aciertos": "5/32",
+    "cortadas": 25,
+    "fichas": 977
+   }
+  },
+  "se_parece_a": []
+ },
+ "cuenta.resta": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "suma_resta",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 271
+   },
+   "2": {
+    "aciertos": "19/32",
+    "cortadas": 0,
+    "fichas": 362
+   },
+   "3": {
+    "aciertos": "15/32",
+    "cortadas": 0,
+    "fichas": 495
+   }
+  },
+  "se_parece_a": []
+ },
+ "cuenta.suma": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "suma_resta",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 259
+   },
+   "2": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 337
+   },
+   "3": {
+    "aciertos": "17/32",
+    "cortadas": 1,
+    "fichas": 478
+   }
+  },
+  "se_parece_a": []
+ },
+ "dinero.cuentas_del_viaje": {
+  "categoria": "dinero",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "dinero",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "16/16",
+    "cortadas": 0,
+    "fichas": 531
+   },
+   "2": {
+    "aciertos": "3/16",
+    "cortadas": 4,
+    "fichas": 1120
+   },
+   "3": {
+    "aciertos": "2/16",
+    "cortadas": 3,
+    "fichas": 1222
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 5
+   }
+  },
+  "se_parece_a": []
+ },
+ "dinero.mejor_oferta": {
+  "categoria": "dinero",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "dinero",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "19/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "11/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "dinero.meses_ahorro": {
+  "categoria": "dinero",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "dinero",
+  "nivel": 5,
+  "niveles": {
+   "1": {
+    "aciertos": "16/16",
+    "cortadas": 0,
+    "fichas": 226
+   },
+   "2": {
+    "aciertos": "14/16",
+    "cortadas": 1,
+    "fichas": 1174
+   },
+   "3": {
+    "aciertos": "10/16",
+    "cortadas": 2,
+    "fichas": 1441
+   },
+   "4": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "dinero.precio_de_antes": {
+  "categoria": "dinero",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "dinero",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 233
+   },
+   "2": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 441
+   },
+   "3": {
+    "aciertos": "27/32",
+    "cortadas": 0,
+    "fichas": 580
+   },
+   "4": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 6
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "ecuacion.lineal": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "ecuacion",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 319
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 363
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 444
+   },
+   "4": {
+    "aciertos": "20/22",
+    "cortadas": 1,
+    "fichas": 594
+   }
+  },
+  "se_parece_a": []
+ },
+ "ecuacion.sistema": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "ecuacion",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 496
+   },
+   "2": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 612
+   },
+   "3": {
+    "aciertos": "26/32",
+    "cortadas": 6,
+    "fichas": 747
+   },
+   "4": {
+    "aciertos": "20/22",
+    "cortadas": 2,
+    "fichas": 1007
+   }
+  },
+  "se_parece_a": []
+ },
+ "edades.cuantos_anos": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "edades",
+  "nivel": 5,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 252
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 423
+   },
+   "3": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 461
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "8/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": [
+   "ecuacion"
+  ]
+ },
+ "ejemplos.numeros": {
+  "categoria": "logica",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "ejemplos",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "8/24",
+    "cortadas": 16,
+    "fichas": 1475
+   },
+   "2": {
+    "aciertos": "5/12",
+    "cortadas": 7,
+    "fichas": 1361
+   },
+   "3": {
+    "aciertos": "4/24",
+    "cortadas": 20,
+    "fichas": 1861
+   },
+   "4": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "ejemplos.palabras": {
+  "categoria": "logica",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "ejemplos",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "8/16",
+    "cortadas": 0,
+    "fichas": 183
+   },
+   "2": {
+    "aciertos": "1/16",
+    "cortadas": 1,
+    "fichas": 516
+   },
+   "3": {
+    "aciertos": "1/28",
+    "cortadas": 11,
+    "fichas": 1090
+   },
+   "4": {
+    "aciertos": "6/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "2/24",
+    "cortadas": 0,
+    "fichas": 3
+   }
+  },
+  "se_parece_a": []
+ },
+ "elemento.collatz": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "elemento",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 426
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 621
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 1,
+    "fichas": 850
+   },
+   "4": {
+    "aciertos": "16/22",
+    "cortadas": 1,
+    "fichas": 1086
+   }
+  },
+  "se_parece_a": []
+ },
+ "elemento.entre_4_o_por_4": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "elemento",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 468
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 637
+   },
+   "3": {
+    "aciertos": "26/32",
+    "cortadas": 6,
+    "fichas": 913
+   },
+   "4": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 1273
+   }
+  },
+  "se_parece_a": []
+ },
+ "elemento.menos_indice": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "elemento",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 359
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 448
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 610
+   },
+   "4": {
+    "aciertos": "22/22",
+    "cortadas": 0,
+    "fichas": 813
+   }
+  },
+  "se_parece_a": []
+ },
+ "elemento.por_2_o_por_menos_3": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "elemento",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 378
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 521
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 764
+   },
+   "4": {
+    "aciertos": "19/22",
+    "cortadas": 0,
+    "fichas": 1075
+   }
+  },
+  "se_parece_a": []
+ },
+ "elemento.potencia_de_2": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "redondear",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "27/32",
+    "cortadas": 0,
+    "fichas": 954
+   },
+   "2": {
+    "aciertos": "2/32",
+    "cortadas": 30,
+    "fichas": 1022
+   },
+   "3": {
+    "aciertos": "0/32",
+    "cortadas": 32,
+    "fichas": 1024
+   }
+  },
+  "se_parece_a": []
+ },
+ "entero.cambiar_base": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "base",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "28/32",
+    "cortadas": 0,
+    "fichas": 368
+   },
+   "2": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 447
+   },
+   "3": {
+    "aciertos": "17/32",
+    "cortadas": 0,
+    "fichas": 577
+   }
+  },
+  "se_parece_a": []
+ },
+ "entero.mcd": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "divisores",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 646
+   },
+   "2": {
+    "aciertos": "23/32",
+    "cortadas": 8,
+    "fichas": 859
+   },
+   "3": {
+    "aciertos": "28/32",
+    "cortadas": 2,
+    "fichas": 1083
+   },
+   "4": {
+    "aciertos": "13/16",
+    "cortadas": 3,
+    "fichas": 1436
+   }
+  },
+  "se_parece_a": []
+ },
+ "entero.mcm": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "divisores",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 455
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 1,
+    "fichas": 705
+   },
+   "3": {
+    "aciertos": "26/32",
+    "cortadas": 1,
+    "fichas": 1067
+   },
+   "4": {
+    "aciertos": "10/16",
+    "cortadas": 3,
+    "fichas": 1342
+   }
+  },
+  "se_parece_a": []
+ },
+ "entero.primos": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "divisores",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "29/32",
+    "cortadas": 0,
+    "fichas": 516
+   },
+   "2": {
+    "aciertos": "18/32",
+    "cortadas": 9,
+    "fichas": 691
+   },
+   "3": {
+    "aciertos": "20/32",
+    "cortadas": 4,
+    "fichas": 1105
+   }
+  },
+  "se_parece_a": []
+ },
+ "entero.redondear": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "redondear_uno",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "48/64",
+    "cortadas": 0,
+    "fichas": 199
+   }
+  },
+  "se_parece_a": []
+ },
+ "entero.resto": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "divisores",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "31/32",
+    "cortadas": 1,
+    "fichas": 393
+   },
+   "2": {
+    "aciertos": "25/32",
+    "cortadas": 4,
+    "fichas": 647
+   },
+   "3": {
+    "aciertos": "19/32",
+    "cortadas": 8,
+    "fichas": 1241
+   }
+  },
+  "se_parece_a": []
+ },
+ "erratas.encontrar": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "erratas",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "59/64",
+    "cortadas": 3,
+    "fichas": 158
+   }
+  },
+  "se_parece_a": []
+ },
+ "erratas.tildes": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "erratas",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "27/64",
+    "cortadas": 0,
+    "fichas": 190
+   }
+  },
+  "se_parece_a": []
+ },
+ "escala.distancia_en_el_mapa": {
+  "categoria": "cantidades",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "escala",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 293
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 356
+   },
+   "3": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 528
+   },
+   "4": {
+    "aciertos": "24/32",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "extraer.codigos": {
+  "categoria": "lectura",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "extraer",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "8/16",
+    "cortadas": 0,
+    "fichas": 139
+   },
+   "2": {
+    "aciertos": "3/16",
+    "cortadas": 0,
+    "fichas": 131
+   },
+   "3": {
+    "aciertos": "4/16",
+    "cortadas": 0,
+    "fichas": 254
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 25
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 55
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 111
+   }
+  },
+  "se_parece_a": [
+   "filtro"
+  ]
+ },
+ "extraer.importes": {
+  "categoria": "lectura",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "extraer",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "7/32",
+    "cortadas": 0,
+    "fichas": 18
+   },
+   "2": {
+    "aciertos": "18/32",
+    "cortadas": 0,
+    "fichas": 24
+   },
+   "3": {
+    "aciertos": "17/32",
+    "cortadas": 0,
+    "fichas": 38
+   }
+  },
+  "se_parece_a": [
+   "filtro"
+  ]
+ },
+ "factura.linea_mal": {
+  "categoria": "dinero",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "factura",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "13/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "10/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "5/32",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "factura.total": {
+  "categoria": "dinero",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "factura",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "16/16",
+    "cortadas": 0,
+    "fichas": 611
+   },
+   "2": {
+    "aciertos": "1/16",
+    "cortadas": 1,
+    "fichas": 1110
+   },
+   "3": {
+    "aciertos": "2/16",
+    "cortadas": 1,
+    "fichas": 1723
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 8
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 9
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 9
+   }
+  },
+  "se_parece_a": []
+ },
+ "fecha.formato": {
+  "categoria": "datos",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "fecha",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "59/64",
+    "cortadas": 0,
+    "fichas": 101
+   }
+  },
+  "se_parece_a": []
+ },
+ "filtro.enteros": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "filtro",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "19/32",
+    "cortadas": 0,
+    "fichas": 36
+   },
+   "2": {
+    "aciertos": "19/32",
+    "cortadas": 0,
+    "fichas": 44
+   },
+   "3": {
+    "aciertos": "12/32",
+    "cortadas": 0,
+    "fichas": 69
+   }
+  },
+  "se_parece_a": []
+ },
+ "filtro.misma_cifra": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "filtro",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "29/32",
+    "cortadas": 0,
+    "fichas": 474
+   },
+   "2": {
+    "aciertos": "29/32",
+    "cortadas": 0,
+    "fichas": 557
+   },
+   "3": {
+    "aciertos": "28/32",
+    "cortadas": 1,
+    "fichas": 671
+   },
+   "4": {
+    "aciertos": "18/22",
+    "cortadas": 0,
+    "fichas": 831
+   }
+  },
+  "se_parece_a": []
+ },
+ "filtro.primos": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "filtro",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 401
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 525
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 677
+   },
+   "4": {
+    "aciertos": "20/22",
+    "cortadas": 0,
+    "fichas": 839
+   }
+  },
+  "se_parece_a": []
+ },
+ "filtro.sin_impares": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "filtro",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 329
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 479
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 642
+   },
+   "4": {
+    "aciertos": "22/22",
+    "cortadas": 0,
+    "fichas": 923
+   }
+  },
+  "se_parece_a": []
+ },
+ "filtro.sin_multiplos_de_3": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "filtro",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 534
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 747
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 1033
+   },
+   "4": {
+    "aciertos": "15/16",
+    "cortadas": 0,
+    "fichas": 1241
+   }
+  },
+  "se_parece_a": []
+ },
+ "filtro.sin_pares": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "filtro",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 325
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 450
+   },
+   "3": {
+    "aciertos": "27/32",
+    "cortadas": 0,
+    "fichas": 605
+   },
+   "4": {
+    "aciertos": "16/22",
+    "cortadas": 0,
+    "fichas": 778
+   }
+  },
+  "se_parece_a": []
+ },
+ "formato.reserva_a_json": {
+  "categoria": "lectura",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "formato",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 50
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 50
+   },
+   "3": {
+    "aciertos": "15/32",
+    "cortadas": 0,
+    "fichas": 50
+   }
+  },
+  "se_parece_a": []
+ },
+ "funcion.valor": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "funcion",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 204
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 297
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 342
+   },
+   "4": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 433
+   }
+  },
+  "se_parece_a": []
+ },
+ "geometria.baldosas": {
+  "categoria": "espacio",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "geometria",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 429
+   },
+   "2": {
+    "aciertos": "21/32",
+    "cortadas": 3,
+    "fichas": 962
+   },
+   "3": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 633
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 3
+   }
+  },
+  "se_parece_a": []
+ },
+ "geometria.valla": {
+  "categoria": "espacio",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "geometria",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 333
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 472
+   },
+   "3": {
+    "aciertos": "22/24",
+    "cortadas": 1,
+    "fichas": 1023
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "hora.antes": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "hora",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "46/64",
+    "cortadas": 0,
+    "fichas": 291
+   }
+  },
+  "se_parece_a": []
+ },
+ "hora.despues": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "hora",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "55/64",
+    "cortadas": 0,
+    "fichas": 233
+   }
+  },
+  "se_parece_a": []
+ },
+ "hora.entre": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "hora",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "59/64",
+    "cortadas": 0,
+    "fichas": 302
+   }
+  },
+  "se_parece_a": []
+ },
+ "horario.transbordo": {
+  "categoria": "tablas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "horario",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "9/32",
+    "cortadas": 2,
+    "fichas": 760
+   },
+   "2": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 813
+   },
+   "3": {
+    "aciertos": "2/12",
+    "cortadas": 2,
+    "fichas": 1057
+   },
+   "4": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "6": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 5
+   }
+  },
+  "se_parece_a": [
+   "hora"
+  ]
+ },
+ "horario.ultimo_tren": {
+  "categoria": "tablas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "horario",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 295
+   },
+   "2": {
+    "aciertos": "9/12",
+    "cortadas": 0,
+    "fichas": 493
+   },
+   "3": {
+    "aciertos": "15/32",
+    "cortadas": 0,
+    "fichas": 571
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 5
+   }
+  },
+  "se_parece_a": [
+   "hora"
+  ]
+ },
+ "idiomas.fecha_en_ingles": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "idiomas",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "10/12",
+    "cortadas": 0,
+    "fichas": 139
+   },
+   "2": {
+    "aciertos": "16/32",
+    "cortadas": 0,
+    "fichas": 179
+   },
+   "3": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 227
+   },
+   "4": {
+    "aciertos": "5/12",
+    "cortadas": 0,
+    "fichas": 14
+   },
+   "5": {
+    "aciertos": "5/12",
+    "cortadas": 0,
+    "fichas": 9
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 10
+   }
+  },
+  "se_parece_a": [
+   "hora"
+  ]
+ },
+ "idiomas.hora_en_ingles": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "idiomas",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "21/32",
+    "cortadas": 0,
+    "fichas": 11
+   },
+   "2": {
+    "aciertos": "7/12",
+    "cortadas": 0,
+    "fichas": 211
+   },
+   "3": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 97
+   },
+   "4": {
+    "aciertos": "9/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 5
+   }
+  },
+  "se_parece_a": [
+   "hora"
+  ]
+ },
+ "idiomas.numero_en_ingles": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "idiomas",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "14/16",
+    "cortadas": 0,
+    "fichas": 8
+   },
+   "2": {
+    "aciertos": "14/16",
+    "cortadas": 0,
+    "fichas": 12
+   },
+   "3": {
+    "aciertos": "15/16",
+    "cortadas": 0,
+    "fichas": 14
+   }
+  },
+  "se_parece_a": [
+   "hora"
+  ]
+ },
+ "instrucciones.acrostico": {
+  "categoria": "instrucciones",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "instrucciones",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "11/16",
+    "cortadas": 0,
+    "fichas": 50
+   },
+   "2": {
+    "aciertos": "2/16",
+    "cortadas": 0,
+    "fichas": 69
+   },
+   "3": {
+    "aciertos": "0/16",
+    "cortadas": 0,
+    "fichas": 52
+   }
+  },
+  "se_parece_a": []
+ },
+ "instrucciones.frases_y_final": {
+  "categoria": "instrucciones",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "instrucciones",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "28/32",
+    "cortadas": 0,
+    "fichas": 44
+   },
+   "2": {
+    "aciertos": "25/32",
+    "cortadas": 0,
+    "fichas": 58
+   },
+   "3": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 68
+   }
+  },
+  "se_parece_a": []
+ },
+ "instrucciones.lista_ordenada": {
+  "categoria": "instrucciones",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "instrucciones",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "11/32",
+    "cortadas": 0,
+    "fichas": 12
+   },
+   "2": {
+    "aciertos": "6/32",
+    "cortadas": 0,
+    "fichas": 20
+   },
+   "3": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 31
+   }
+  },
+  "se_parece_a": []
+ },
+ "instrucciones.palabras_justas": {
+  "categoria": "instrucciones",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "instrucciones",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "11/32",
+    "cortadas": 0,
+    "fichas": 9
+   },
+   "2": {
+    "aciertos": "7/32",
+    "cortadas": 0,
+    "fichas": 14
+   },
+   "3": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 18
+   }
+  },
+  "se_parece_a": []
+ },
+ "instrucciones.sin_letra": {
+  "categoria": "instrucciones",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "instrucciones",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "17/32",
+    "cortadas": 0,
+    "fichas": 10
+   },
+   "2": {
+    "aciertos": "7/32",
+    "cortadas": 0,
+    "fichas": 15
+   },
+   "3": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 19
+   }
+  },
+  "se_parece_a": []
+ },
+ "intereses.dinero_al_final": {
+  "categoria": "dinero",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "intereses",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 226
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 370
+   },
+   "3": {
+    "aciertos": "10/11",
+    "cortadas": 0,
+    "fichas": 473
+   },
+   "4": {
+    "aciertos": "17/32",
+    "cortadas": 0,
+    "fichas": 4
+   },
+   "5": {
+    "aciertos": "6/32",
+    "cortadas": 0,
+    "fichas": 7
+   },
+   "6": {
+    "aciertos": "0/11",
+    "cortadas": 0,
+    "fichas": 5
+   }
+  },
+  "se_parece_a": []
+ },
+ "interior.maximo": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "interior",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 236
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 368
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 624
+   },
+   "4": {
+    "aciertos": "19/22",
+    "cortadas": 0,
+    "fichas": 1169
+   }
+  },
+  "se_parece_a": []
+ },
+ "interior.producto": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "interior",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 309
+   },
+   "2": {
+    "aciertos": "13/32",
+    "cortadas": 0,
+    "fichas": 642
+   },
+   "3": {
+    "aciertos": "1/32",
+    "cortadas": 25,
+    "fichas": 959
+   }
+  },
+  "se_parece_a": []
+ },
+ "interior.producto_impares": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "interior",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "23/32",
+    "cortadas": 4,
+    "fichas": 598
+   },
+   "2": {
+    "aciertos": "24/32",
+    "cortadas": 0,
+    "fichas": 924
+   },
+   "3": {
+    "aciertos": "3/32",
+    "cortadas": 29,
+    "fichas": 1000
+   }
+  },
+  "se_parece_a": []
+ },
+ "interior.producto_pares": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "interior",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "17/32",
+    "cortadas": 0,
+    "fichas": 568
+   },
+   "2": {
+    "aciertos": "16/32",
+    "cortadas": 8,
+    "fichas": 841
+   },
+   "3": {
+    "aciertos": "2/32",
+    "cortadas": 28,
+    "fichas": 1016
+   }
+  },
+  "se_parece_a": []
+ },
+ "interior.suma_por_indice": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "interior",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 425
+   },
+   "2": {
+    "aciertos": "4/32",
+    "cortadas": 6,
+    "fichas": 737
+   },
+   "3": {
+    "aciertos": "0/32",
+    "cortadas": 24,
+    "fichas": 977
+   }
+  },
+  "se_parece_a": []
+ },
+ "lectura.cambios_de_plan": {
+  "categoria": "lectura",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "lectura",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "22/32",
+    "cortadas": 0,
+    "fichas": 44
+   },
+   "2": {
+    "aciertos": "7/32",
+    "cortadas": 0,
+    "fichas": 43
+   },
+   "3": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 46
+   }
+  },
+  "se_parece_a": []
+ },
+ "lectura.quien_lo_tiene": {
+  "categoria": "lectura",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "lectura",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "17/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "17/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "3": {
+    "aciertos": "18/32",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "lectura.una_linea": {
+  "categoria": "lectura",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "lectura",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "16/16",
+    "cortadas": 0,
+    "fichas": 22
+   },
+   "2": {
+    "aciertos": "7/16",
+    "cortadas": 0,
+    "fichas": 21
+   },
+   "3": {
+    "aciertos": "13/16",
+    "cortadas": 0,
+    "fichas": 22
+   }
+  },
+  "se_parece_a": []
+ },
+ "letras.cambiar": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "cambiar_letras",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "2/64",
+    "cortadas": 2,
+    "fichas": 257
+   }
+  },
+  "se_parece_a": []
+ },
+ "letras.palindromo": {
+  "categoria": "texto",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "palindromo",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "17/32",
+    "cortadas": 3,
+    "fichas": 558
+   },
+   "2": {
+    "aciertos": "13/32",
+    "cortadas": 0,
+    "fichas": 701
+   },
+   "3": {
+    "aciertos": "1/32",
+    "cortadas": 8,
+    "fichas": 718
+   }
+  },
+  "se_parece_a": []
+ },
+ "letras.sin_vocales": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "cambiar_letras",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "0/64",
+    "cortadas": 1,
+    "fichas": 31
+   }
+  },
+  "se_parece_a": []
+ },
+ "letras.subcadena_comun": {
+  "categoria": "texto",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "comun",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "19/32",
+    "cortadas": 1,
+    "fichas": 496
+   },
+   "2": {
+    "aciertos": "18/32",
+    "cortadas": 0,
+    "fichas": 484
+   },
+   "3": {
+    "aciertos": "12/32",
+    "cortadas": 0,
+    "fichas": 415
+   }
+  },
+  "se_parece_a": []
+ },
+ "liga.puntos": {
+  "categoria": "tablas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "liga",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "16/16",
+    "cortadas": 0,
+    "fichas": 227
+   },
+   "2": {
+    "aciertos": "15/16",
+    "cortadas": 0,
+    "fichas": 216
+   },
+   "3": {
+    "aciertos": "12/16",
+    "cortadas": 0,
+    "fichas": 311
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "liga.quien_va_primero": {
+  "categoria": "tablas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "liga",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "16/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "2": {
+    "aciertos": "6/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "3": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.cada_i": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "saltos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "0/32",
+    "cortadas": 0,
+    "fichas": 384
+   },
+   "2": {
+    "aciertos": "0/32",
+    "cortadas": 0,
+    "fichas": 493
+   },
+   "3": {
+    "aciertos": "0/32",
+    "cortadas": 0,
+    "fichas": 502
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.cambiar_extremos": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "extremos",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 227
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 297
+   },
+   "3": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 445
+   },
+   "4": {
+    "aciertos": "14/22",
+    "cortadas": 0,
+    "fichas": 621
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.combinaciones": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "combinaciones",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 274
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 356
+   },
+   "3": {
+    "aciertos": "25/32",
+    "cortadas": 2,
+    "fichas": 526
+   },
+   "4": {
+    "aciertos": "9/22",
+    "cortadas": 0,
+    "fichas": 904
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.dos_que_suman": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "dos_que_suman",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 250
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 1,
+    "fichas": 324
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 421
+   },
+   "4": {
+    "aciertos": "21/22",
+    "cortadas": 1,
+    "fichas": 636
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.invertir": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "invertir",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 172
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 247
+   },
+   "3": {
+    "aciertos": "28/32",
+    "cortadas": 1,
+    "fichas": 336
+   },
+   "4": {
+    "aciertos": "10/22",
+    "cortadas": 1,
+    "fichas": 400
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.k_mayor": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "extremos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 174
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 245
+   },
+   "3": {
+    "aciertos": "29/32",
+    "cortadas": 1,
+    "fichas": 375
+   },
+   "4": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 528
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.k_menor": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "extremos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 267
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 328
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 413
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.mayor_absoluto": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "extremos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 351
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 431
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 541
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.mayor_distancia": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "distancia",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 224
+   },
+   "2": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 256
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 312
+   },
+   "4": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 365
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.media": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "media",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "25/32",
+    "cortadas": 0,
+    "fichas": 217
+   },
+   "2": {
+    "aciertos": "18/32",
+    "cortadas": 0,
+    "fichas": 296
+   },
+   "3": {
+    "aciertos": "17/32",
+    "cortadas": 0,
+    "fichas": 427
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.mediana": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "media",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 313
+   },
+   "2": {
+    "aciertos": "27/32",
+    "cortadas": 0,
+    "fichas": 440
+   },
+   "3": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 586
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.menor_distancia": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "distancia",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 300
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 388
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 1,
+    "fichas": 636
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.normalizar": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "media",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 425
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 604
+   },
+   "3": {
+    "aciertos": "27/32",
+    "cortadas": 2,
+    "fichas": 783
+   },
+   "4": {
+    "aciertos": "13/22",
+    "cortadas": 0,
+    "fichas": 1101
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.primeros": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "trozo",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 153
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 191
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 228
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.producto_del_resto": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "producto_del_resto",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 421
+   },
+   "2": {
+    "aciertos": "28/32",
+    "cortadas": 0,
+    "fichas": 467
+   },
+   "3": {
+    "aciertos": "21/32",
+    "cortadas": 0,
+    "fichas": 616
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.quitar_extremos": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "extremos",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "11/32",
+    "cortadas": 0,
+    "fichas": 118
+   },
+   "2": {
+    "aciertos": "1/32",
+    "cortadas": 0,
+    "fichas": 69
+   },
+   "3": {
+    "aciertos": "3/32",
+    "cortadas": 0,
+    "fichas": 129
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.recorrido": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "distancia",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 180
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 235
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 272
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.sin_ultimos": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "trozo",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "28/32",
+    "cortadas": 0,
+    "fichas": 280
+   },
+   "2": {
+    "aciertos": "29/32",
+    "cortadas": 0,
+    "fichas": 368
+   },
+   "3": {
+    "aciertos": "21/32",
+    "cortadas": 0,
+    "fichas": 505
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.subsecuencia_comun": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "comun",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 573
+   },
+   "2": {
+    "aciertos": "30/32",
+    "cortadas": 2,
+    "fichas": 805
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 996
+   },
+   "4": {
+    "aciertos": "14/16",
+    "cortadas": 1,
+    "fichas": 1243
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.sumar_uno_a_todos": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "elemento",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 254
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 386
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 529
+   },
+   "4": {
+    "aciertos": "12/22",
+    "cortadas": 0,
+    "fichas": 573
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.tramo": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "trozo",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "0/32",
+    "cortadas": 0,
+    "fichas": 328
+   },
+   "2": {
+    "aciertos": "0/32",
+    "cortadas": 1,
+    "fichas": 426
+   },
+   "3": {
+    "aciertos": "0/32",
+    "cortadas": 1,
+    "fichas": 566
+   }
+  },
+  "se_parece_a": []
+ },
+ "lista.tramo_reves": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "trozo",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "0/32",
+    "cortadas": 0,
+    "fichas": 374
+   },
+   "2": {
+    "aciertos": "1/32",
+    "cortadas": 0,
+    "fichas": 542
+   },
+   "3": {
+    "aciertos": "3/32",
+    "cortadas": 2,
+    "fichas": 675
+   }
+  },
+  "se_parece_a": []
+ },
+ "logica.cola": {
+  "categoria": "logica",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "logica",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "11/12",
+    "cortadas": 1,
+    "fichas": 687
+   },
+   "2": {
+    "aciertos": "19/24",
+    "cortadas": 2,
+    "fichas": 990
+   },
+   "3": {
+    "aciertos": "12/24",
+    "cortadas": 9,
+    "fichas": 1519
+   },
+   "4": {
+    "aciertos": "6/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "6": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "logica.mentirosos": {
+  "categoria": "logica",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "logica",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 398
+   },
+   "2": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 443
+   },
+   "3": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 509
+   },
+   "4": {
+    "aciertos": "15/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "8/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "logica.quien_tiene": {
+  "categoria": "logica",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "logica",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 478
+   },
+   "2": {
+    "aciertos": "21/24",
+    "cortadas": 2,
+    "fichas": 1242
+   },
+   "3": {
+    "aciertos": "23/24",
+    "cortadas": 1,
+    "fichas": 1205
+   },
+   "4": {
+    "aciertos": "5/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "mapa.butacas": {
+  "categoria": "espacio",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "mapa",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "7/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "2/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "mapa.camino": {
+  "categoria": "espacio",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "mapa",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "12/32",
+    "cortadas": 4,
+    "fichas": 896
+   },
+   "2": {
+    "aciertos": "5/12",
+    "cortadas": 4,
+    "fichas": 1414
+   },
+   "3": {
+    "aciertos": "2/12",
+    "cortadas": 2,
+    "fichas": 1198
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "mapa.donde_acabo": {
+  "categoria": "espacio",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "mapa",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "19/24",
+    "cortadas": 0,
+    "fichas": 698
+   },
+   "2": {
+    "aciertos": "13/24",
+    "cortadas": 0,
+    "fichas": 924
+   },
+   "3": {
+    "aciertos": "6/12",
+    "cortadas": 0,
+    "fichas": 1216
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 7
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 6
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 6
+   }
+  },
+  "se_parece_a": []
+ },
+ "medida.unidades": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "unidades",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "63/64",
+    "cortadas": 0,
+    "fichas": 112
+   }
+  },
+  "se_parece_a": []
+ },
+ "movimiento.se_cruzan": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "movimiento",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 232
+   },
+   "2": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 815
+   },
+   "3": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 548
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "6": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 5
+   }
+  },
+  "se_parece_a": [
+   "hora"
+  ]
+ },
+ "nombre.genero": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "genero",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 161
+   },
+   "2": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 251
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 321
+   }
+  },
+  "se_parece_a": []
+ },
+ "nombre.plural": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "numero",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "59/64",
+    "cortadas": 0,
+    "fichas": 8
+   }
+  },
+  "se_parece_a": []
+ },
+ "nombre.singular": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "numero",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "59/64",
+    "cortadas": 0,
+    "fichas": 26
+   }
+  },
+  "se_parece_a": []
+ },
+ "numeros.a_letras": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "numeros_letras",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 10
+   },
+   "2": {
+    "aciertos": "24/32",
+    "cortadas": 0,
+    "fichas": 12
+   },
+   "3": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 17
+   }
+  },
+  "se_parece_a": [
+   "suma_resta"
+  ]
+ },
+ "numeros.romanos": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "numeros_letras",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "10/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "2": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 7
+   },
+   "3": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 6
+   }
+  },
+  "se_parece_a": [
+   "suma_resta"
+  ]
+ },
+ "numeros.suma_en_letras": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "numeros_letras",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "4/16",
+    "cortadas": 0,
+    "fichas": 4
+   },
+   "2": {
+    "aciertos": "1/16",
+    "cortadas": 0,
+    "fichas": 7
+   },
+   "3": {
+    "aciertos": "0/16",
+    "cortadas": 0,
+    "fichas": 13
+   }
+  },
+  "se_parece_a": [
+   "suma_resta"
+  ]
+ },
+ "orden.datos": {
+  "categoria": "datos",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "ficha",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "43/64",
+    "cortadas": 0,
+    "fichas": 50
+   }
+  },
+  "se_parece_a": []
+ },
+ "orden.intencion": {
+  "categoria": "clasificar",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "intencion",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "58/64",
+    "cortadas": 0,
+    "fichas": 158
+   }
+  },
+  "se_parece_a": []
+ },
+ "palabras.alfabetico": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "alfabetico",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 43
+   },
+   "2": {
+    "aciertos": "15/32",
+    "cortadas": 0,
+    "fichas": 55
+   },
+   "3": {
+    "aciertos": "15/32",
+    "cortadas": 0,
+    "fichas": 106
+   }
+  },
+  "se_parece_a": []
+ },
+ "palabras.cambiadas": {
+  "categoria": "texto",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "erratas",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "38/64",
+    "cortadas": 4,
+    "fichas": 560
+   }
+  },
+  "se_parece_a": []
+ },
+ "palabras.quitar_por_largo": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "palabras",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "1/64",
+    "cortadas": 2,
+    "fichas": 33
+   }
+  },
+  "se_parece_a": []
+ },
+ "palabras.reves": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "palabras",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "4/64",
+    "cortadas": 0,
+    "fichas": 27
+   }
+  },
+  "se_parece_a": []
+ },
+ "palabras.reves_por_largo": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "palabras",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "3/64",
+    "cortadas": 1,
+    "fichas": 304
+   }
+  },
+  "se_parece_a": []
+ },
+ "parentesco.hermanos": {
+  "categoria": "logica",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "parentesco",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "13/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "12/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "parentesco.que_es": {
+  "categoria": "logica",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "parentesco",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "2": {
+    "aciertos": "8/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "3": {
+    "aciertos": "5/32",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "plan.hueco_comun": {
+  "categoria": "planes",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "plan",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "22/24",
+    "cortadas": 0,
+    "fichas": 658
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 906
+   },
+   "3": {
+    "aciertos": "19/24",
+    "cortadas": 0,
+    "fichas": 1124
+   },
+   "4": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "5": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "6": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 5
+   }
+  },
+  "se_parece_a": []
+ },
+ "plan.orden_valido": {
+  "categoria": "planes",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "plan",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 89
+   },
+   "2": {
+    "aciertos": "14/24",
+    "cortadas": 2,
+    "fichas": 621
+   },
+   "3": {
+    "aciertos": "13/24",
+    "cortadas": 4,
+    "fichas": 1123
+   },
+   "4": {
+    "aciertos": "5/12",
+    "cortadas": 0,
+    "fichas": 8
+   },
+   "5": {
+    "aciertos": "5/12",
+    "cortadas": 0,
+    "fichas": 13
+   },
+   "6": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 17
+   }
+  },
+  "se_parece_a": []
+ },
+ "plan.presupuesto": {
+  "categoria": "planes",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "plan",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 916
+   },
+   "2": {
+    "aciertos": "18/24",
+    "cortadas": 4,
+    "fichas": 1203
+   },
+   "3": {
+    "aciertos": "15/24",
+    "cortadas": 4,
+    "fichas": 1219
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "plan.tiempo_minimo": {
+  "categoria": "planes",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "plan",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "19/24",
+    "cortadas": 1,
+    "fichas": 1044
+   },
+   "2": {
+    "aciertos": "10/24",
+    "cortadas": 10,
+    "fichas": 1711
+   },
+   "3": {
+    "aciertos": "3/12",
+    "cortadas": 9,
+    "fichas": 1932
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 3
+   }
+  },
+  "se_parece_a": []
+ },
+ "porcentajes.encuesta": {
+  "categoria": "cantidades",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "porcentajes",
+  "nivel": 5,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 168
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 288
+   },
+   "3": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 445
+   },
+   "4": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "5/32",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 4
+   }
+  },
+  "se_parece_a": []
+ },
+ "probabilidad.bolsa": {
+  "categoria": "cantidades",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "probabilidad",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 193
+   },
+   "2": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 392
+   },
+   "3": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 677
+   },
+   "4": {
+    "aciertos": "7/32",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 4
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 4
+   }
+  },
+  "se_parece_a": []
+ },
+ "reglas.nota_final": {
+  "categoria": "normas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "reglas",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 360
+   },
+   "2": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 439
+   },
+   "3": {
+    "aciertos": "22/32",
+    "cortadas": 0,
+    "fichas": 635
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "4/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 3
+   }
+  },
+  "se_parece_a": []
+ },
+ "reglas.tarifa": {
+  "categoria": "normas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "reglas",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 309
+   },
+   "2": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 458
+   },
+   "3": {
+    "aciertos": "24/32",
+    "cortadas": 0,
+    "fichas": 740
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "seguimiento.habitaciones": {
+  "categoria": "seguimiento",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "seguimiento",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "15/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "6/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "12/32",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "seguimiento.intercambios": {
+  "categoria": "seguimiento",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "seguimiento",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "14/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "2": {
+    "aciertos": "11/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "3": {
+    "aciertos": "8/32",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "seguimiento.saldo": {
+  "categoria": "seguimiento",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "seguimiento",
+  "nivel": 4,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 265
+   },
+   "2": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 533
+   },
+   "3": {
+    "aciertos": "26/32",
+    "cortadas": 0,
+    "fichas": 690
+   },
+   "4": {
+    "aciertos": "10/32",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 28
+   }
+  },
+  "se_parece_a": []
+ },
+ "signos.cifras_en_orden": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "signos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 478
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 664
+   },
+   "3": {
+    "aciertos": "25/32",
+    "cortadas": 7,
+    "fichas": 824
+   },
+   "4": {
+    "aciertos": "22/22",
+    "cortadas": 0,
+    "fichas": 959
+   }
+  },
+  "se_parece_a": []
+ },
+ "signos.letras_en_orden": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "signos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 277
+   },
+   "2": {
+    "aciertos": "29/32",
+    "cortadas": 0,
+    "fichas": 317
+   },
+   "3": {
+    "aciertos": "25/32",
+    "cortadas": 0,
+    "fichas": 371
+   },
+   "4": {
+    "aciertos": "20/22",
+    "cortadas": 0,
+    "fichas": 440
+   }
+  },
+  "se_parece_a": []
+ },
+ "signos.mas_repetida": {
+  "categoria": "texto",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "signos_texto",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "25/32",
+    "cortadas": 0,
+    "fichas": 483
+   },
+   "2": {
+    "aciertos": "16/32",
+    "cortadas": 5,
+    "fichas": 613
+   },
+   "3": {
+    "aciertos": "21/32",
+    "cortadas": 3,
+    "fichas": 827
+   }
+  },
+  "se_parece_a": []
+ },
+ "signos.mayor_ascii": {
+  "categoria": "texto",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "signos_texto",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 231
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 321
+   },
+   "3": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 419
+   }
+  },
+  "se_parece_a": []
+ },
+ "signos.unicas_de_la_larga": {
+  "categoria": "texto",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "signos_texto",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "24/32",
+    "cortadas": 4,
+    "fichas": 484
+   },
+   "2": {
+    "aciertos": "19/32",
+    "cortadas": 4,
+    "fichas": 526
+   },
+   "3": {
+    "aciertos": "18/32",
+    "cortadas": 1,
+    "fichas": 712
+   }
+  },
+  "se_parece_a": []
+ },
+ "silabas.cual_es": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "silabas",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "12/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "2": {
+    "aciertos": "4/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "3": {
+    "aciertos": "5/32",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": [
+   "contar"
+  ]
+ },
+ "silabas.cuantas": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "silabas",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "10/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": [
+   "contar"
+  ]
+ },
+ "silabas.separar": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "silabas",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "21/32",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "2": {
+    "aciertos": "16/32",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "3": {
+    "aciertos": "13/32",
+    "cortadas": 0,
+    "fichas": 8
+   }
+  },
+  "se_parece_a": [
+   "contar"
+  ]
+ },
+ "sopa.que_palabra": {
+  "categoria": "comprobar",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "sopa",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "27/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "2": {
+    "aciertos": "18/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "7/32",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "sucesion.siguiente": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "sucesion",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 275
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 1,
+    "fichas": 308
+   },
+   "3": {
+    "aciertos": "23/32",
+    "cortadas": 0,
+    "fichas": 428
+   }
+  },
+  "se_parece_a": []
+ },
+ "tabla.contar_si": {
+  "categoria": "tablas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "tabla",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "13/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "7/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "14/32",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "tabla.mas_vendido": {
+  "categoria": "tablas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "tabla",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "6/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "2": {
+    "aciertos": "9/32",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "3": {
+    "aciertos": "8/32",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "tabla.quien": {
+  "categoria": "tablas",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "tabla",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "12/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "8/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "10/32",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "tablero.caballo": {
+  "categoria": "juegos",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "tablero",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "19/32",
+    "cortadas": 1,
+    "fichas": 644
+   },
+   "2": {
+    "aciertos": "5/12",
+    "cortadas": 0,
+    "fichas": 463
+   },
+   "3": {
+    "aciertos": "7/12",
+    "cortadas": 0,
+    "fichas": 418
+   },
+   "4": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "6": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "tablero.tres_en_raya": {
+  "categoria": "juegos",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "tablero",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "11/16",
+    "cortadas": 0,
+    "fichas": 365
+   },
+   "2": {
+    "aciertos": "13/16",
+    "cortadas": 1,
+    "fichas": 575
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 1
+   }
+  },
+  "se_parece_a": []
+ },
+ "textos.ordenar_pasos": {
+  "categoria": "planes",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "pasos",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "13/20",
+    "cortadas": 0,
+    "fichas": 8
+   },
+   "2": {
+    "aciertos": "8/20",
+    "cortadas": 0,
+    "fichas": 10
+   },
+   "3": {
+    "aciertos": "10/20",
+    "cortadas": 0,
+    "fichas": 11
+   }
+  },
+  "se_parece_a": []
+ },
+ "textos.palabra_numero": {
+  "categoria": "comprobar",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "textos",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "11/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "6/32",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "2/32",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": [
+   "erratas",
+   "contar"
+  ]
+ },
+ "textos.palabra_que_falta": {
+  "categoria": "comprobar",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "textos",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "13/16",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "2": {
+    "aciertos": "9/16",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "3": {
+    "aciertos": "2/16",
+    "cortadas": 0,
+    "fichas": 4
+   }
+  },
+  "se_parece_a": [
+   "erratas",
+   "contar"
+  ]
+ },
+ "trabajo.entre_todos": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "trabajo",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 397
+   },
+   "2": {
+    "aciertos": "27/32",
+    "cortadas": 0,
+    "fichas": 633
+   },
+   "3": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 636
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 3
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "tramos.impuesto": {
+  "categoria": "dinero",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "tramos",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "16/16",
+    "cortadas": 0,
+    "fichas": 412
+   },
+   "2": {
+    "aciertos": "3/16",
+    "cortadas": 0,
+    "fichas": 1021
+   },
+   "3": {
+    "aciertos": "16/16",
+    "cortadas": 0,
+    "fichas": 769
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 6
+   }
+  },
+  "se_parece_a": []
+ },
+ "tramos.recibo_del_agua": {
+  "categoria": "dinero",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "tramos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 173
+   },
+   "2": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 302
+   },
+   "3": {
+    "aciertos": "12/12",
+    "cortadas": 0,
+    "fichas": 453
+   },
+   "4": {
+    "aciertos": "1/12",
+    "cortadas": 0,
+    "fichas": 5
+   },
+   "5": {
+    "aciertos": "4/32",
+    "cortadas": 0,
+    "fichas": 11
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 5
+   }
+  },
+  "se_parece_a": []
+ },
+ "turnos.a_quien_le_toca": {
+  "categoria": "planes",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "turnos",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "10/12",
+    "cortadas": 0,
+    "fichas": 451
+   },
+   "2": {
+    "aciertos": "15/32",
+    "cortadas": 0,
+    "fichas": 531
+   },
+   "3": {
+    "aciertos": "4/12",
+    "cortadas": 2,
+    "fichas": 1145
+   },
+   "4": {
+    "aciertos": "4/12",
+    "cortadas": 0,
+    "fichas": 1
+   },
+   "5": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 2
+   },
+   "6": {
+    "aciertos": "2/12",
+    "cortadas": 0,
+    "fichas": 2
+   }
+  },
+  "se_parece_a": []
+ },
+ "unir.textos": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "unir",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "27/32",
+    "cortadas": 1,
+    "fichas": 134
+   },
+   "2": {
+    "aciertos": "29/32",
+    "cortadas": 1,
+    "fichas": 267
+   },
+   "3": {
+    "aciertos": "23/32",
+    "cortadas": 2,
+    "fichas": 449
+   }
+  },
+  "se_parece_a": []
+ },
+ "unir.tramo": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "unir",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "0/32",
+    "cortadas": 1,
+    "fichas": 444
+   },
+   "2": {
+    "aciertos": "0/32",
+    "cortadas": 2,
+    "fichas": 587
+   },
+   "3": {
+    "aciertos": "2/32",
+    "cortadas": 3,
+    "fichas": 712
+   }
+  },
+  "se_parece_a": []
+ },
+ "unir.tramo_letras_reves": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "unir",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "2/32",
+    "cortadas": 1,
+    "fichas": 485
+   },
+   "2": {
+    "aciertos": "1/32",
+    "cortadas": 1,
+    "fichas": 592
+   },
+   "3": {
+    "aciertos": "0/32",
+    "cortadas": 4,
+    "fichas": 698
+   }
+  },
+  "se_parece_a": []
+ },
+ "unir.tramo_reves": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "unir",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "3/32",
+    "cortadas": 2,
+    "fichas": 523
+   },
+   "2": {
+    "aciertos": "3/32",
+    "cortadas": 2,
+    "fichas": 672
+   },
+   "3": {
+    "aciertos": "1/32",
+    "cortadas": 6,
+    "fichas": 728
+   }
+  },
+  "se_parece_a": []
+ },
+ "valores.ascendente": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "ordenar",
+  "nivel": 3,
+  "niveles": {
+   "1": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 237
+   },
+   "2": {
+    "aciertos": "21/32",
+    "cortadas": 2,
+    "fichas": 354
+   },
+   "3": {
+    "aciertos": "15/32",
+    "cortadas": 0,
+    "fichas": 479
+   }
+  },
+  "se_parece_a": []
+ },
+ "valores.descendente": {
+  "categoria": "calculo",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "ordenar",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "22/32",
+    "cortadas": 0,
+    "fichas": 246
+   },
+   "2": {
+    "aciertos": "14/32",
+    "cortadas": 0,
+    "fichas": 348
+   },
+   "3": {
+    "aciertos": "13/32",
+    "cortadas": 1,
+    "fichas": 508
+   }
+  },
+  "se_parece_a": []
+ },
+ "valores.mas_cercano": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "distancia",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 299
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 373
+   },
+   "3": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 454
+   }
+  },
+  "se_parece_a": []
+ },
+ "valores.mayor": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "extremos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 253
+   },
+   "2": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 253
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 284
+   }
+  },
+  "se_parece_a": []
+ },
+ "valores.menor": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "extremos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 196
+   },
+   "2": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 201
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 218
+   }
+  },
+  "se_parece_a": []
+ },
+ "valores.segundo_mayor": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "extremos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 172
+   },
+   "2": {
+    "aciertos": "28/32",
+    "cortadas": 0,
+    "fichas": 248
+   },
+   "3": {
+    "aciertos": "30/32",
+    "cortadas": 0,
+    "fichas": 294
+   }
+  },
+  "se_parece_a": []
+ },
+ "valores.tercero_mayor": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "extremos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 186
+   },
+   "2": {
+    "aciertos": "28/32",
+    "cortadas": 0,
+    "fichas": 251
+   },
+   "3": {
+    "aciertos": "31/32",
+    "cortadas": 0,
+    "fichas": 270
+   }
+  },
+  "se_parece_a": []
+ },
+ "vecinos.diferencia": {
+  "categoria": "listas",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "vecinos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 435
+   },
+   "2": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 525
+   },
+   "3": {
+    "aciertos": "32/32",
+    "cortadas": 0,
+    "fichas": 644
+   }
+  },
+  "se_parece_a": []
+ },
+ "vecinos.media": {
+  "categoria": "listas",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "vecinos",
+  "nivel": 2,
+  "niveles": {
+   "1": {
+    "aciertos": "12/32",
+    "cortadas": 0,
+    "fichas": 324
+   },
+   "2": {
+    "aciertos": "15/32",
+    "cortadas": 0,
+    "fichas": 493
+   },
+   "3": {
+    "aciertos": "1/32",
+    "cortadas": 3,
+    "fichas": 612
+   }
+  },
+  "se_parece_a": []
+ },
+ "verbo.condicional": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "conjugar",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "40/64",
+    "cortadas": 0,
+    "fichas": 112
+   }
+  },
+  "se_parece_a": []
+ },
+ "verbo.futuro": {
+  "categoria": "lengua",
+  "entra": true,
+  "escrito_por": "personas",
+  "grupo": "conjugar",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "45/64",
+    "cortadas": 0,
+    "fichas": 106
+   }
+  },
+  "se_parece_a": []
+ },
+ "verbo.gerundio": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "no_personal",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "61/64",
+    "cortadas": 0,
+    "fichas": 46
+   }
+  },
+  "se_parece_a": []
+ },
+ "verbo.imperfecto": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "conjugar",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "56/64",
+    "cortadas": 0,
+    "fichas": 108
+   }
+  },
+  "se_parece_a": []
+ },
+ "verbo.infinitivo": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "no_personal",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "61/64",
+    "cortadas": 0,
+    "fichas": 58
+   }
+  },
+  "se_parece_a": []
+ },
+ "verbo.participio": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "no_personal",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "63/64",
+    "cortadas": 0,
+    "fichas": 63
+   }
+  },
+  "se_parece_a": []
+ },
+ "verbo.presente": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "conjugar",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "59/64",
+    "cortadas": 0,
+    "fichas": 88
+   }
+  },
+  "se_parece_a": []
+ },
+ "verbo.preterito": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "conjugar",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "58/64",
+    "cortadas": 0,
+    "fichas": 107
+   }
+  },
+  "se_parece_a": []
+ },
+ "verbo.subjuntivo_imperfecto": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "conjugar",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "49/64",
+    "cortadas": 0,
+    "fichas": 178
+   }
+  },
+  "se_parece_a": []
+ },
+ "verbo.subjuntivo_presente": {
+  "categoria": "lengua",
+  "entra": false,
+  "escrito_por": "personas",
+  "grupo": "conjugar",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "50/64",
+    "cortadas": 0,
+    "fichas": 131
+   }
+  },
+  "se_parece_a": []
+ },
+ "votos.reparto_de_escanos": {
+  "categoria": "calculo",
+  "entra": false,
+  "escrito_por": "claude",
+  "grupo": "votos",
+  "nivel": null,
+  "niveles": {
+   "1": {
+    "aciertos": "11/12",
+    "cortadas": 0,
+    "fichas": 638
+   },
+   "2": {
+    "aciertos": "19/24",
+    "cortadas": 1,
+    "fichas": 1086
+   },
+   "3": {
+    "aciertos": "9/24",
+    "cortadas": 6,
+    "fichas": 1567
+   },
+   "4": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 6
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 9
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 18
+   }
+  },
+  "se_parece_a": []
+ },
+ "vuelta.monedas_y_billetes": {
+  "categoria": "dinero",
+  "entra": true,
+  "escrito_por": "claude",
+  "grupo": "vuelta",
+  "nivel": 1,
+  "niveles": {
+   "1": {
+    "aciertos": "15/24",
+    "cortadas": 0,
+    "fichas": 654
+   },
+   "2": {
+    "aciertos": "3/12",
+    "cortadas": 0,
+    "fichas": 772
+   },
+   "3": {
+    "aciertos": "4/24",
+    "cortadas": 6,
+    "fichas": 1249
+   },
+   "4": {
+    "aciertos": "4/12",
+    "cortadas": 0,
+    "fichas": 31
+   },
+   "5": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 19
+   },
+   "6": {
+    "aciertos": "0/12",
+    "cortadas": 0,
+    "fichas": 9
+   }
+  },
+  "se_parece_a": []
+ }
+}

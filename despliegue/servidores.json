@@ -6,19 +6,19 @@
  "ordenes": [],
  "llaves": {
   "publicas": {
-   "K1": "a42d14a7e04ac57f6b025ce6e51a0525f365e27f96a4b9fe84d46cc9f513da6d",
-   "K2": "4ef295025437fce139e391114fb4f425e464027e9a04ca9a8211ed2df945ec6c",
-   "K3": "ee7a052dd76b4503498dc45fdbfe440b5582d25940aa17efc2cb55e18efbd73b"
+   "K1": "8ecf12070d2037cd8dfcf79f2ffa32acf87c69ac3de465ed4a3fe4ebae7c21c8",
+   "K2": "0cf33bb0961d9821896ca7ee0ee32a8d9edc8d74cd876c31a57d800004f19926",
+   "K3": "c849cab2eddf8a28c42963438cc0a6d37134e0181996b099feef071c9a9134ed"
   },
-  "solo_hasta": 1798881693
+  "solo_hasta": 1798928466
  },
  "codigo_copia": "",
- "tope_mes": 25,
+ "tope_mes": 45,
  "servidores": {
   "a": {
    "empresa": "ovh",
    "region": "",
-   "plan": "vps-2027-model2",
+   "plan": "24sk50-v1+ram-64g-ecc-2400-24sk50-v1",
    "imagen": "Ubuntu 24.04",
    "puestos": [
     0,
@@ -27,7 +27,7 @@
    ],
    "contesta": true,
    "arbitro": true,
-   "pais": "FR"
+   "pais": "DE"
   },
   "b": {
    "empresa": "linode",
@@ -59,13 +59,25 @@
  "dominio": "",
  "cuentas_admitidas": [],
  "dia_prueba_cerrada": 60,
- "arbitros_de_fuera": ["0x525b073a19ab14014b994b5e1f017ac9df823783"],
+ "arbitros_de_fuera": [],
  "contestadores_de_reserva": [
-  {"clave_x": "oNAMAJUiYLAk4-VQwotlxHWgwKCDYCK-vC35Rh1zpVE", "nodo": "0x5e379b184d4f9ffc79d7153b0cede52cc1d1d7ec", "pais": "EU"},
-  {"clave_x": "bfBu1yh3aHmRqXKMyrupTdv6L9Phlw5G_T-NC42txy8", "nodo": "0x9dde2cb61eefe8bc2828a1fde5c05c853206206b", "pais": "EU"},
-  {"clave_x": "cD0uNYtz_YOWDo74z62Z_zAF6bqBzWU9W0HY4JK8uyg", "nodo": "0xe7c138c5e3c9d8603469c443e35e4e07f19473d6", "pais": "EU"}
+  {
+   "clave_x": "UXHBjBW9_UVBABfjv77xTC8Qf1LnJVgCd44kWMQnwi8",
+   "nodo": "0xd568bc0287ee454e8e9b9f81f631edca50509991",
+   "pais": "EU"
+  },
+  {
+   "clave_x": "2IJOlKu1d_bOZl71Hidt-KGNNAvjAwgiZbUGAwKVPk0",
+   "nodo": "0x7bfb7c5e7e244d6891fb0412c3d1055bb9b399a0",
+   "pais": "EU"
+  },
+  {
+   "clave_x": "YjZhyTfIL571KfKIGYGPMy5thuP4tfawLGmLKqs40FM",
+   "nodo": "0xdd60797ecfff6e1ae0d3a9acbd3fdcbbef4c43f0",
+   "pais": "EU"
+  }
  ],
- "manifiesto": "spec/manifiestos/qwen3.5-4b.json",
+ "manifiesto": "spec/manifiestos/qwen3.6-35b-a3b-red-1.json",
  "campanas": {
   "ensayo-cerrado": "despliegue/campanas/ensayo-cerrado.json",
   "ensayo-publico": "despliegue/campanas/ensayo-publico.json",

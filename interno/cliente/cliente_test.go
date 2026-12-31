@@ -69,7 +69,7 @@ func montar(t *testing.T, puertas int, pausa time.Duration) *campo {
 	return montarCon(t, puertas, pausa, 200)
 }
 
-func montarCon(t *testing.T, puertas int, pausa time.Duration, rondasTurno uint64) *campo {
+func montarCon(t *testing.T, puertas int, pausa time.Duration, rondasTurno uint64, cambiar ...func(*puerta.Config)) *campo {
 	t.Helper()
 	c := &campo{t: t, red: falsos.NuevaRed(1, rondasTurno, 2, 20), datos: t.TempDir(), pausa: pausa}
 	dir := t.TempDir()
@@ -82,7 +82,11 @@ func montarCon(t *testing.T, puertas int, pausa time.Duration, rondasTurno uint6
 		c.ss = append(c.ss, s)
 	}
 	for _, s := range c.ss {
-		p, err := puerta.Nuevo(puerta.Config{Red: c.red.Red, Clave: falsos.Clave(), Ficheros: []string{dir}, Puestos: c.red.Propios()})
+		cp := puerta.Config{Red: c.red.Red, Clave: falsos.Clave(), Ficheros: []string{dir}, Puestos: c.red.Propios()}
+		for _, f := range cambiar {
+			f(&cp)
+		}
+		p, err := puerta.Nuevo(cp)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -693,7 +697,7 @@ func TestCambiaElModeloAMediaRespuesta(t *testing.T) {
 	hecho := make(chan error, 1)
 	go func() {
 		for sha := strings.Repeat("0", 64); ; sha = otro {
-			m, _ := motor.FalsoDe(sha)
+			m, _ := motor.FalsoDe(sha, "")
 			n, err := nodo.Nuevo(nodo.Config{Red: red, Datos: c.datos, Clave: c.red.Contestador, SoloContesta: true, ClaveX: c.red.X, Motor: lento{m, c.pausa}, Azar: c.red.Azar, Vigencias: seg})
 			if err == nil {
 				err = n.Correr(ctx)
@@ -712,7 +716,12 @@ func TestCambiaElModeloAMediaRespuesta(t *testing.T) {
 	time.Sleep(time.Until(cambia.Add(-time.Second)))
 	x := c.cliente()
 	s, r, err := c.preguntar(x, Opciones{MaxFichas: 100})
-	if err != nil || r.Fichas < 50 || len(strings.Fields(s)) != r.Fichas || r.Modelo != c.red.Red.Manifiesto || time.Now().Before(cambia) {
+	if err == nil && r.Fin == "eog" && time.Now().Before(cambia) { // el largo de lo que escribe la IA de mentira es al azar
+		fin()
+		<-hecho
+		t.Skip("la respuesta ha sido demasiado corta para pillar el cambio a medias")
+	}
+	if err != nil || len(strings.Fields(s)) != r.Fichas || r.Modelo != c.red.Red.Manifiesto || time.Now().Before(cambia) {
 		t.Fatalf("la que estaba a medias: %d de %d, %+v %v", len(strings.Fields(s)), r.Fichas, r, err)
 	}
 	for r.Modelo == c.red.Red.Manifiesto && err == nil && time.Since(cambia) < 30*time.Second {

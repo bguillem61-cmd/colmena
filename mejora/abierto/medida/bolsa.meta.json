@@ -1,0 +1,35 @@
+{
+ "azar": "2221bd6df210fb4cd82d2e09b52fbac12125fde288279eeb598118d7db03c367",
+ "codigo": "17a6f2fbb0245f971e6554deda0bb59317f94cff978beb0756cda349656c6a05",
+ "cuantos": 20000,
+ "ejercicios": 20000,
+ "firma": "85644c16dbb73145f6c7924ff6482d3c7fea3710a7f5e9d6e55d49c9ae0f20fac3ac28ccb42b502e61197e6d0c9ca70b",
+ "rechazados": {
+  "apartado para examen": 7314,
+  "repetido": 1974,
+  "se parece a una prueba pública": 5,
+  "tipos agotados": 1
+ },
+ "ronda": 35274498,
+ "sha256": "5be4e8f9aed3f7d25ff125576598d4ff7a28f8b2f9f9940bc84c341f79e3a3eb",
+ "tipos": {
+  "contar.letra": 1303,
+  "contar.palabras_con": 1302,
+  "entero.cambiar_base": 1302,
+  "entero.mcm": 1302,
+  "entero.redondear": 1302,
+  "filtro.enteros": 1302,
+  "filtro.sin_multiplos_de_3": 1302,
+  "hora.antes": 1302,
+  "interior.producto": 1302,
+  "interior.producto_impares": 1302,
+  "interior.producto_pares": 1302,
+  "interior.suma_por_indice": 1302,
+  "letras.subcadena_comun": 1302,
+  "lista.subsecuencia_comun": 1302,
+  "orden.datos": 469,
+  "palabras.alfabetico": 1302
+ },
+ "tipos_sha256": "3361c4942646dc395f7653dbbe177cd6e82e34e72b4335a14e95e09565a6e411",
+ "v": 1
+}

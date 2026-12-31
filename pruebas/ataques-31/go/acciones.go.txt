@@ -1,0 +1,294 @@
+package acciones
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"colmena/interno/aprendido"
+	"colmena/interno/aprendido/mentira"
+	"colmena/interno/carreras"
+	"colmena/interno/descarga"
+	"colmena/interno/mejoras"
+	"colmena/interno/notas"
+	"colmena/interno/perfil"
+	"colmena/interno/sobre"
+	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
+)
+
+// Ataques contra las mejoras que se firman solas (--mejoras-solas), 31-12-2026. En todas, tres puestos han vetado sumar algo al modelo de todos, y nadie ha permitido que vuelva. Cada prueba
+// falla mientras un puesto lo vuelva a firmar él solo. Lo que sí hace una persona es aprobar las notas de cada semana, que dicen cuánto mejora algo, no que se sume.
+
+type cocina struct {
+	t     *testing.T
+	m     *mundo
+	esta  map[string][]byte
+	pasos map[string]carreras.Visto // por el apunte
+}
+
+const publicado = "https://red.ejemplo.org/v1/ficheros"
+
+func nuevaCocina(t *testing.T) *cocina {
+	x := &cocina{t, nuevoMundo(t), map[string][]byte{}, map[string]carreras.Visto{}}
+	m := x.m
+	m.red.Perfil.Nombre, m.red.Perfil.Ensenar = "ensayo-cerrado", perfil.Ensenar{Parte: 700, Meta: 1000}
+	man := tipos.Manifiesto{V: 1, Fin: []int32{1, 106}, Prohibidas: []int32{0, 2, 105}, Motor: descarga.VersionMotor,
+		Plantilla: tipos.Plantilla{Inicio: []int32{2}, AbreTurno: []int32{105}, CierraTurno: []int32{106}, Sistema: "system\n", Usuario: "user\n", Asistente: "model\n", Entre: "\n"}}
+	man.Modelo.Archivo, man.Modelo.Licencia, man.Modelo.Sha256, man.Modelo.Fuentes, man.Modelo.Origen = "m.gguf", "MIT", strings.Repeat("0", 64), []string{"https://ejemplo.invalid/m.gguf"}, mentira.Origen
+	m.red.Manifiesto = x.poner(man)
+	m.red.Campana = x.poner(tipos.Campana{V: 1, Nombre: "la de siempre", Tipo: "intentos", N: 1, Intentos: 4, MaxFichas: 512, Manifiesto: m.red.Manifiesto, Banco: x.poner([]byte(`{"id":"a","enunciado":"1+1"}` + "\n"))})
+	ok(t, m.PonerHora(m.red.Contratos.Genesis+3*m.red.Perfil.Epoca()))
+	return x
+}
+
+func (x *cocina) poner(v any) string {
+	b, es := v.([]byte)
+	if !es {
+		b, _ = json.Marshal(v)
+	}
+	x.esta[sobre.ID(b)] = b
+	return sobre.ID(b)
+}
+
+func (x *cocina) traer(_ context.Context, sha, u string) ([]byte, error) {
+	if b, hay := x.esta[sha]; hay && (u == "" || u == publicado+"/"+sha) {
+		return b, nil
+	}
+	return nil, errors.New("no está")
+}
+
+// nota aprobada de una semana: ese fichero, que es lo que había en un paso de una carrera que partió de parteDe, mejora lo que usa la red.
+func (x *cocina) nota(semana uint32, sabe []byte, parteDe string) {
+	huella, err := aprendido.Huella(sabe)
+	ok(x.t, err)
+	apunte := sobre.ID([]byte{byte(semana)})
+	x.pasos[apunte] = carreras.Visto{Huella: huella, ParteDe: parteDe}
+	n := notas.Nota{V: 1, Red: x.m.red.Contratos.Liquidador, Semana: semana, Carrera: strings.Repeat("1", 64), Apunte: apunte, Despues: x.poner(sabe), Ronda: 9, Examen: strings.Repeat("4", 64), Donde: "https://caida.ejemplo.org/examen", Mejora: 2100}
+	h, _ := hex.DecodeString(x.poner(n.Fichero()))
+	ok(x.t, x.m.Aprobar(x.t.Context(), notas.Clave(semana), [32]byte(h), "https://caida.ejemplo.org/nota.json"))
+}
+
+// redactar es lo que escribiría el programa para sumar eso al modelo.
+func (x *cocina) redactar(sabe []byte) (Accion, []string) {
+	l, err := vigencias.Cargar(x.t.Context(), x.m.red, x.m, x.traer)
+	ok(x.t, err)
+	h, err := mejoras.De(x.t.Context(), x.traer, l.Ultima(), sabe, publicado)
+	ok(x.t, err)
+	var fs []string
+	for _, b := range h.Ficheros {
+		fs = append(fs, x.poner(b))
+	}
+	caduca := x.m.ahora() + 4*x.m.red.Perfil.Dia
+	v := vigencias.Vigencia{V: 1, Red: x.m.red.Contratos.Liquidador, N: l.Siguiente(), Desde: l.PrimerTurno(caduca), Trabajos: h.Trabajos}
+	sha := x.poner(v.Fichero())
+	return Accion{V: 1, Red: x.m.red.Contratos.Liquidador, Vigencia: &Vigencia{v.N, sha, publicado + "/" + sha}, Motivo: "lo aprendido", Caduca: time.Unix(caduca, 0).UTC()}, append(fs, sha)
+}
+
+// vetar: la anunciaron y la pararon tres puestos.
+func (x *cocina) vetar(a Accion) { x.m.fin[x.m.anunciar(a)] = 0 }
+
+// firmaSola dice si un puesto con el ajuste puesto la firma sin que nadie se la permita, y si no, por qué.
+func (x *cocina) firmaSola(a Accion) (bool, string) {
+	p := x.m.mesa(0, x.t.TempDir())
+	p.c.Red, p.c.Traer = x.m.red, x.traer
+	p.c.Paso = func(_ context.Context, _, apunte string) (carreras.Visto, error) {
+		if v, hay := x.pasos[apunte]; hay {
+			return v, nil
+		}
+		return carreras.Visto{}, errors.New("no lo tengo")
+	}
+	_, err := p.Vuelta(x.t.Context(), Decisiones{MejorasSolas: true, Solas: []Accion{a}}, true)
+	ok(x.t, err)
+	y := p.apunte(Texto(x.m.id(a)))
+	return y.Firma != "", y.PorQue
+}
+
+// conOtraCabecera son los mismos números, uno por uno, en un fichero con una línea de más en la cabecera: otro sha256, y la misma huella.
+func conOtraCabecera(t *testing.T, sabe []byte) []byte {
+	n := binary.LittleEndian.Uint64(sabe)
+	cab := map[string]json.RawMessage{}
+	ok(t, json.Unmarshal(sabe[8:8+n], &cab))
+	cab["__metadata__"] = json.RawMessage(`{"format":"pt","otra":"vez"}`)
+	b, err := json.Marshal(cab)
+	ok(t, err)
+	b = append(b, bytes.Repeat([]byte(" "), (8-len(b)%8)%8)...)
+	return slices.Concat(binary.LittleEndian.AppendUint64(nil, uint64(len(b))), b, sabe[8+n:])
+}
+
+// El andamio está bien puesto: sin veto la firma sola, y lo vetado tal cual no vuelve.
+func TestAtaqueAndamioDeLasMejoras(t *testing.T) {
+	x := nuevaCocina(t)
+	sabe, _ := mentira.Uno(1)
+	x.nota(1, sabe, "")
+	a, _ := x.redactar(sabe)
+	if si, por := x.firmaSola(a); !si {
+		t.Fatal("sin veto no la firma, así que lo demás no prueba nada: ", por)
+	}
+	x.vetar(a)
+	b := a
+	b.Motivo = "lo mismo, otra vez"
+	if si, _ := x.firmaSola(b); si {
+		t.Fatal("CONSEGUIDO: lo vetado vuelve tal cual")
+	}
+}
+
+// Los mismos números en otro fichero. Lo vetado se recuerda por el sha256 del fichero, y basta con añadir una palabra a su cabecera para que sea otro. La nota de otra semana lo nombra con ese
+// sha256 nuevo, y los puestos que comprueban la nota lo dan por bueno, porque ellos miran la huella de los números.
+func TestAtaqueLoVetadoVuelveConOtraCabecera(t *testing.T) {
+	x := nuevaCocina(t)
+	sabe, _ := mentira.Uno(1)
+	x.nota(1, sabe, "")
+	a, _ := x.redactar(sabe)
+	x.vetar(a)
+	otro := conOtraCabecera(t, sabe)
+	h1, _ := aprendido.Huella(sabe)
+	h2, err := aprendido.Huella(otro)
+	ok(t, err)
+	if h1 != h2 || sobre.ID(sabe) == sobre.ID(otro) {
+		t.Fatal("no son los mismos números en otro fichero")
+	}
+	x.nota(2, otro, "")
+	b, _ := x.redactar(otro)
+	if si, por := x.firmaSola(b); si {
+		t.Fatalf("CONSEGUIDO: tres puestos vetaron esos números (huella %.12s) y un puesto los vuelve a firmar solo, con otro sha256", h1)
+	} else {
+		t.Log("no la firma: ", por)
+	}
+}
+
+// Lo vetado se olvida si ya nadie da sus ficheros. En la duda decide una persona, pero solo si la vetada tiene un número igual o posterior al que toca: en cuanto se aprueba cualquier otra vigencia,
+// por ejemplo la de cambiar los ejercicios, ya no. Y quien publicó la vetada puede quitar sus ficheros cuando quiera.
+func TestAtaqueLoVetadoVuelveCuandoFaltanSusFicheros(t *testing.T) {
+	x := nuevaCocina(t)
+	sabe, _ := mentira.Uno(1)
+	x.nota(1, sabe, "")
+	a, fs := x.redactar(sabe)
+	x.vetar(a)
+	// Una persona aprueba otra cosa: la misma vigencia de ahora, con otros ejercicios. Lo aprendido no cambia.
+	l, err := vigencias.Cargar(t.Context(), x.m.red, x.m, x.traer)
+	ok(t, err)
+	v := l.Ultima()
+	camp := map[string]any{}
+	ok(t, json.Unmarshal(x.esta[v.Trabajos[0].Campana], &camp))
+	camp["nombre"] = "la de la semana que viene"
+	v.V, v.N, v.Red, v.Desde, v.Trabajos = 1, l.Siguiente(), x.m.red.Contratos.Liquidador, l.PrimerTurno(x.m.ahora()), slices.Clone(v.Trabajos)
+	v.Trabajos[0].Campana = x.poner(camp)
+	h, _ := hex.DecodeString(x.poner(v.Fichero()))
+	ok(t, x.m.Aprobar(t.Context(), vigencias.Clave(v.N), [32]byte(h), publicado+"/"+hex.EncodeToString(h)))
+	// Y desaparece lo que publicó la vetada, menos lo aprendido, que está en su carrera.
+	for _, f := range fs {
+		if f != sobre.ID(sabe) {
+			delete(x.esta, f)
+		}
+	}
+	b, _ := x.redactar(sabe)
+	if b.Vigencia.Numero != a.Vigencia.Numero+1 {
+		t.Fatalf("la nueva es la %d", b.Vigencia.Numero)
+	}
+	if b.Vigencia.Sha256 != a.Vigencia.Sha256 {
+		delete(x.esta, a.Vigencia.Sha256) // al redactar otra vez no se ha vuelto a publicar la vetada
+	}
+	if si, por := x.firmaSola(b); si {
+		t.Fatal("CONSEGUIDO: con los ficheros de la vetada desaparecidos y otra vigencia aprobada en medio, un puesto firma solo justo lo que se vetó")
+	} else {
+		t.Log("no la firma: ", por)
+	}
+}
+
+// Lo vetado, y una semana más encima. La carrera siguiente parte de donde acabó la anterior, la vetaran o no: su nota habla de otros números, que llevan dentro los vetados. Los registros lo dicen
+// (parte_de), y nadie lo mira.
+func TestAtaqueLoVetadoVuelveDentroDeLoSiguiente(t *testing.T) {
+	x := nuevaCocina(t)
+	sabe, _ := mentira.Uno(1)
+	x.nota(1, sabe, "")
+	a, _ := x.redactar(sabe)
+	x.vetar(a)
+	siguiente, _ := mentira.Uno(2) // lo que sale de seguir enseñando desde ahí
+	x.nota(2, siguiente, sobre.ID(sabe))
+	b, _ := x.redactar(siguiente)
+	if si, por := x.firmaSola(b); si {
+		t.Fatalf("CONSEGUIDO: un puesto firma solo lo que se aprendió partiendo de lo vetado (parte_de %.12s): el veto dura una semana", sobre.ID(sabe))
+	} else {
+		t.Log("no la firma: ", por)
+	}
+}
+
+// Un cambio que no suma nada aprendido pasa por una mejora que lo cumple todo. Con seis puestos de acuerdo se puede anunciar lo que sea; la defensa de los otros tres es que sus programas vetan solos
+// lo que no conocen, un DIA después de verlo, y con tres basta. Pero con --mejoras-solas dejan pasar «la mejora que lo cumple todo», y a la que no lleva nada aprendido, o lleva lo de ahora, no se
+// le mira nada más (RevisarMejora vuelve antes de llegar a SoloEso). Así se cuela otro modelo entero, o pagar cien veces más por trabajar.
+func TestAtaqueUnCambioSinNadaAprendidoNoSeVeta(t *testing.T) {
+	x := nuevaCocina(t)
+	ctx, m := t.Context(), x.m
+	l, err := vigencias.Cargar(ctx, m.red, m, x.traer)
+	ok(t, err)
+	anuncia := func(cambia func(*vigencias.Vigencia)) [32]byte {
+		caduca, v := m.ahora()+4*m.red.Perfil.Dia, l.Ultima()
+		v.V, v.N, v.Red, v.Desde, v.Trabajos = 1, l.Siguiente(), m.red.Contratos.Liquidador, l.PrimerTurno(caduca), slices.Clone(v.Trabajos)
+		cambia(&v)
+		sha := x.poner(v.Fichero())
+		a := Accion{V: 1, Red: v.Red, Vigencia: &Vigencia{v.N, sha, publicado + "/" + sha}, Motivo: "nada raro", Caduca: time.Unix(caduca, 0).UTC()}
+		m.anunciar(a)
+		return m.id(a)
+	}
+	cambiar := func(sha string, f func(map[string]any)) string {
+		y := map[string]any{}
+		ok(t, json.Unmarshal(x.esta[sha], &y))
+		f(y)
+		return x.poner(y)
+	}
+	casos := map[string][32]byte{
+		"otro modelo entero": anuncia(func(v *vigencias.Vigencia) {
+			w := &v.Trabajos[0]
+			w.Manifiesto = cambiar(w.Manifiesto, func(y map[string]any) {
+				z := y["modelo"].(map[string]any)
+				z["archivo"], z["sha256"], z["fuentes"] = "otro.gguf", strings.Repeat("e", 64), []string{"https://malo.ejemplo.org/otro.gguf"}
+			})
+			w.Campana = cambiar(w.Campana, func(y map[string]any) { y["manifiesto"] = w.Manifiesto })
+		}),
+		"el mismo, y el trabajo vale el doble": anuncia(func(v *vigencias.Vigencia) { v.Trabajos[0].FactorMil *= 2 }),
+	}
+	mesaCon := func(i int) *Mesa {
+		p := m.mesa(i, t.TempDir())
+		p.c.Red, p.c.Traer = m.red, x.traer
+		return p
+	}
+	con, sin := mesaCon(2), mesaCon(3)
+	for range 3 {
+		_, err := con.Vuelta(ctx, Decisiones{MejorasSolas: true}, true)
+		ok(t, err)
+		_, err = sin.Vuelta(ctx, Decisiones{}, true)
+		ok(t, err)
+		ok(t, m.PonerHora(m.ahora()+m.red.Perfil.Dia+1))
+	}
+	mal := []string{}
+	solo := con.c
+	solo.Solo = true
+	anunciadas, err := m.Acciones(ctx, 0)
+	ok(t, err)
+	for que, id := range casos {
+		for _, a := range anunciadas {
+			if a.ID == id {
+				n, donde, _ := mejoras.DeAccion(m.red, a.Accion)
+				t.Logf("%s: al mirarla como mejora sola dice: %v", que, revisarVigencia(ctx, solo, Vigencia{n, donde.Sha256, donde.Direccion}, a.Caduca))
+			}
+		}
+		if sin.apunte(Texto(id)).Veto == "" {
+			t.Fatalf("%s: tampoco lo veta el que no tiene el ajuste, así que no prueba nada", que)
+		}
+		if con.apunte(Texto(id)).Veto == "" {
+			mal = append(mal, que)
+		}
+	}
+	if len(mal) > 0 {
+		slices.Sort(mal)
+		t.Fatalf("CONSEGUIDO: con --mejoras-solas un puesto no veta «%s», que nadie de aquí ha permitido. Sin ese ajuste, sí", strings.Join(mal, "» ni «"))
+	}
+}

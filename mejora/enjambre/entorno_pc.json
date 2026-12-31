@@ -1,0 +1,106 @@
+{
+ "que": "Todo lo que hace falta en un ordenador con Linux x64 y tarjeta NVIDIA para enseñar al modelo grande en 4 bits (aprender_pc.py). Una vez bajado, funciona sin Hugging Face ni PyPI. Las rutas son desde la carpeta «mejora».",
+ "python": "3.12",
+ "uv": {
+  "paquete": "uv==0.11.32",
+  "sha256": "3da76cd4e2697de30928b8a8524bd39183ac1e08cb7e72833807c022b7cba6c4"
+ },
+ "paquetes": {
+  "como": "uv venv --python 3.12 VENV; uv pip install --python VENV/bin/python --no-deps --require-hashes -r LISTA, una vez por lista",
+  "listas": [
+   {
+    "fichero": "abierto/requisitos-qwen4.json",
+    "forma": "JSON: paquetes = [[nombre, versión, sha256, licencia], …]; en una línea, «nombre==versión --hash=sha256:…»",
+    "sha256": "f74e294d52fb114b8d72714fe8ba46d3620002f3539d9d0f31e50e5f2e2c48ea"
+   },
+   {
+    "fichero": "enjambre/requisitos-pc.txt",
+    "forma": "tal cual para uv",
+    "sha256": "a2fdd6a155c79176914f7d7dd548f012928061b573e3b6a5fc1a6630a5b0a18c"
+   }
+  ],
+  "bytes_mas_o_menos": 3400000000
+ },
+ "modelo": {
+  "url": "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+  "fichero": "Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+  "bytes": 22360456160,
+  "sha256": "707a55a8a4397ecde44de0c499d3e68c1ad1d240d1da65826b4949d1043f4450"
+ },
+ "base": {
+  "que": "Nada que bajar: config.json y tokenizer.json salen del propio GGUF la primera vez (aprender_pc.preparar_base). Comprobado con 8.000 enunciados: las mismas fichas que con el tokenizer.json de Qwen.",
+  "ficheros": []
+ },
+ "motor": {
+  "version": "b13368",
+  "que": "llama-server con CUDA. El primero que arranque y vea la tarjeta; los dos ficheros de cada juego se abren en la misma carpeta, sin la primera parte de sus rutas.",
+  "juegos": [
+   [
+    {
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-cuda-12.8-x64.tar.gz",
+     "bytes": 242645820,
+     "sha256": "ded84158a9ea5af84349398dee449a17ab266584a2aa77ddfd1cf8dd7729cf82"
+    },
+    {
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/cudart-llama-b13368-bin-ubuntu-cuda-12.8-x64.tar.gz",
+     "bytes": 594379620,
+     "sha256": "c9bd3c9415eecbd5295e160845264d153e6715977be83b3469130d2900f5bc22"
+    }
+   ],
+   [
+    {
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-cuda-13.5-x64.tar.gz",
+     "bytes": 227579048,
+     "sha256": "5e02a5c20816617e12a1a80bccb28adb796effd60a277280bedece458d7f3ebd"
+    },
+    {
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/cudart-llama-b13368-bin-ubuntu-cuda-13.5-x64.tar.gz",
+     "bytes": 444080035,
+     "sha256": "23b3f4a151e762dc15690450a4504b6d0e32cce441a6b6fbe9ae9c5cb3cb875d"
+    }
+   ]
+  ]
+ },
+ "entorno": {
+  "HF_HUB_OFFLINE": "1",
+  "HF_HUB_DISABLE_TELEMETRY": "1",
+  "DO_NOT_TRACK": "1",
+  "TOKENIZERS_PARALLELISM": "false",
+  "UNSLOTH_AUTO_INSTALL": "0",
+  "UNSLOTH_GGUF_LORA_INT8": "0",
+  "PYTHONUNBUFFERED": "1",
+  "HF_HOME": "una carpeta vacía dentro de la de datos",
+  "UNSLOTH_COMPILE_LOCATION": "otra carpeta dentro de la de datos",
+  "LLAMA_DIR": "la carpeta del motor (o --motor)",
+  "OMP_NUM_THREADS": "los núcleos de verdad, 8 como mucho",
+  "UNSLOTH_BLOCK_COMPILE": "0",
+  "TRITON_CACHE_DIR": "otra: aquí quedan los núcleos ya preparados, y así solo se preparan la primera vez",
+  "TORCHINDUCTOR_CACHE_DIR": "otra"
+ },
+ "quitar_del_entorno": [
+  "PYTHONPATH",
+  "PYTORCH_CUDA_ALLOC_CONF"
+ ],
+ "orden": [
+  "VENV/bin/python",
+  "-m",
+  "enjambre.equipo",
+  "--mesa",
+  "URL,URL",
+  "--firma-por",
+  "3",
+  "--estado-por",
+  "4",
+  "--modelo",
+  "FICHERO.gguf",
+  "--motor",
+  "CARPETA_DEL_MOTOR",
+  "--trabajo",
+  "CARPETA"
+ ],
+ "desde": "la carpeta «mejora» del paquete de código",
+ "hace_falta": {
+  "controlador_nvidia": 580,
+  "disco_libre_gb": 45
+ }
+}

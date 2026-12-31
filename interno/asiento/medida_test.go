@@ -137,15 +137,15 @@ func TestMedida(t *testing.T) {
 	b.madurar(0)
 	ctx := context.Background()
 	quien := proponente(0, 0) // el puesto 1, que está lleno
-	k, ids, cargados, err := b.as[quien].calcularMias(ctx, 0)
+	k, err := b.as[quien].calcularMias(ctx, 0)
 	if err != nil {
 		t.Fatal(err)
 	} else if !k.HayInforme() {
 		t.Fatal(k.Motivo)
 	}
-	s := redfalsa.Cerrar(b.r.Puestos[quien], tipos.TPropuesta, tipos.Propuesta{V: 1, Red: g.TextoRed(), Finales: ids, Cargados: cargados,
+	s := redfalsa.Cerrar(b.r.Puestos[quien], tipos.TPropuesta, tipos.Propuesta{V: 1, Red: g.TextoRed(), Finales: k.ids, Cargados: k.cargados,
 		U: k.Unidades.String(), Uso: k.Uso.String(), Raiz: fmt.Sprintf("%x", k.Raiz), Datos: fmt.Sprintf("%x", k.Datos)})
-	k, ids = nil, nil
+	k = mias{}
 	pico = vigilarMemoria()
 	ini = time.Now()
 	if err := enParalelo(ctx, puestos, puestos, func(i int) error { _, err := b.as[i].FirmarPropuesta(ctx, s, false); return err }); err != nil {

@@ -39,8 +39,8 @@ func (a *Asiento) Correr(ctx context.Context) error {
 			}
 		}()
 	}
-	// Los mensajes y la cadena van por separado: un puesto que no contesta no retrasa la vigilancia.
-	for _, f := range []func(context.Context){a.pasoMensajes, a.pasoCadena} {
+	// Los mensajes, la cadena y las carreras van por separado: un puesto que no contesta, o una mesa que tarda, no retrasa la vigilancia.
+	for _, f := range []func(context.Context){a.pasoMensajes, a.pasoCadena, a.pasoEnsenar} {
 		g.Add(1)
 		go func() {
 			defer g.Done()
@@ -91,6 +91,7 @@ func (a *Asiento) seguro(tarea string, f func() error) {
 // repetir: lo hecho está en el disco o en la cadena.
 func (a *Asiento) Paso(ctx context.Context) {
 	a.pasoMensajes(ctx)
+	a.pasoEnsenar(ctx)
 	a.pasoCadena(ctx)
 }
 

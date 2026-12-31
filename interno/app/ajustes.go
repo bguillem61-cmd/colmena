@@ -22,6 +22,7 @@ type Ajustes struct {
 	HuecosMax     int      `json:"huecos_max"`
 	AvisoAceptado *string  `json:"aviso_aceptado"`
 	UsarMonedas   bool     `json:"usar_monedas"` // gastar monedas para que las preguntas a la red pasen antes
+	Mejora        bool     `json:"mejora"`       // contestar mis preguntas con la IA mejorada, que es experimental. Para ayudar se usa siempre la de la red
 	NoDisponibles []string `json:"no_disponibles"`
 }
 
@@ -32,9 +33,15 @@ type guardado struct {
 	Cartera           string  `json:"cartera,omitempty"`            // cuenta de la que la persona conoce; si aparece otra, se avisa
 	PalabrasApuntadas bool    `json:"palabras_apuntadas,omitempty"` // dice que tiene en papel las 12 palabras de Cartera
 	Prueba            *prueba `json:"prueba,omitempty"`             // última prueba de velocidad buena
-	VersionVista      string  `json:"version_vista,omitempty"`      // la versión más alta ofrecida: nunca se baja de ahí
+	VersionVista      string  `json:"version_vista,omitempty"`      // la versión más alta que han ofrecido las claves: nunca se baja de ahí
+
+	Aprobada *aprobadaVista `json:"aprobada,omitempty"` // y la de los nueve puestos
 
 	Pagadas pagadasDia `json:"pagadas,omitzero"` // preguntas aceptadas para pagar hoy
+
+	Ensenando      bool    `json:"ensenando,omitempty"` // pulsó «Enseñar» y no «Parar»: al volver a abrir, sigue
+	EnsenarPausado bool    `json:"ensenar_pausado,omitempty"`
+	EnsenarAviso   *string `json:"ensenar_aviso,omitempty"` // versión del aviso de enseñar que aceptó
 }
 
 type prueba struct {
@@ -155,6 +162,8 @@ func (a Ajustes) conCambios(cuerpo []byte) (Ajustes, error) {
 			destino = &a.AvisoAceptado
 		case "usar_monedas":
 			destino = &a.UsarMonedas
+		case "mejora":
+			destino = &a.Mejora
 		default:
 			return a, fmt.Errorf("no existe el ajuste «%s»", k)
 		}

@@ -41,6 +41,8 @@ class MotorDePrueba:
         self.pedidas += 1
         if self.pedidas > self.tope:
             raise RuntimeError("se ha ido la luz")
+        if ruta == "/props":
+            return {"build_info": "de mentira"}
         p = self.texto([f for f in c["prompt"] if f > 9])
         t = "A" if "grammar" in c else str(eval_suma(p))
         return {"content": t, "stop_type": "eos", "timings": {"predicted_n": 1, "prompt_ms": 1.0, "predicted_ms": 2.0}}
@@ -53,6 +55,7 @@ def eval_suma(p):
 
 @pytest.fixture
 def caso(tmp_path, monkeypatch):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)  # allí no se hacen las preguntas peligrosas; lo mira otra prueba
     fabrica.publicas_de_mentira(monkeypatch)
     fabrica.montar(tmp_path, tipos=30, practicados=10, tamanos="H=20,P=10,K=6,L=6,E=4,M=4,N=4,C=4,S=6,V=4")
     for f in tmp_path.glob("respuestas-*"):

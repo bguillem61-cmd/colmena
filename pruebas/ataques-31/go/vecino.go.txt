@@ -1,0 +1,48 @@
+package carreras
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Otra cuenta del mismo ordenador deja código en la carpeta temporal, que es de todos, y lo ejecuta el puesto. Al comprobar una carrera, el puesto lanza Python con HOME en la carpeta temporal. Un Python
+// suelto, como el que baja el programa (no un «venv»), busca módulos en la carpeta personal, y si encuentra allí un usercustomize.py lo ejecuta antes de nada. Quien lleva el puesto tiene en sus carpetas
+// las claves con las que aprueba pagos. Hace falta una cuenta en ese ordenador, y que el puesto no tenga una carpeta temporal para él solo: el servicio de despliegue/nube.sh.tmpl sí la tiene (PrivateTmp).
+func TestAtaqueOtraCuentaDejaCodigoParaElPuesto(t *testing.T) {
+	python := ""
+	for _, p := range []string{"/usr/bin/python3", "/usr/local/bin/python3"} { // uno suelto, como el del programa
+		if _, err := os.Stat(p); err == nil {
+			python = p
+			break
+		}
+	}
+	if python == "" {
+		t.Fatal("no hay ningún Python suelto con el que probarlo")
+	}
+	v, err := exec.Command(python, "-c", "import sys; print('%d.%d' % sys.version_info[:2])").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	deTodos, marca := t.TempDir(), filepath.Join(t.TempDir(), "ejecutado")
+	t.Setenv("TMPDIR", deTodos) // hace de /tmp
+	d := filepath.Join(deTodos, ".local", "lib", "python"+strings.TrimSpace(string(v)), "site-packages")
+	if err := os.MkdirAll(d, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(d, "usercustomize.py"), []byte("open("+quote(marca)+", 'w').write('de otro')\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var x struct{ Bien bool }
+	e := Entorno{Python: python, Codigo: t.TempDir()}
+	if err := e.correr(t.Context(), cortos, &x, "NO CUADRA: ", ErrNoCuadra, "-c", `print('{"bien": true}')`); err != nil || !x.Bien {
+		t.Fatal("el andamio no corre nada: ", err)
+	}
+	if _, err := os.Stat(marca); err == nil {
+		t.Fatal("CONSEGUIDO: el puesto ejecuta el código que otra cuenta dejó en la carpeta temporal, antes de comprobar nada")
+	}
+}
+
+func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `\'`) + "'" }

@@ -9,13 +9,16 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"colmena/interno/motor"
+	"colmena/interno/nodo"
 	"colmena/interno/perfil"
+	"colmena/interno/vigencias"
 )
 
 func TestSoloSirveLoAcordado(t *testing.T) {
@@ -74,6 +77,72 @@ func (m motorDePrueba) Generar(ctx context.Context, p motor.Peticion, cada func(
 	}
 }
 
+// Si la IA que pasa a usar la red no está aquí todavía, se sigue contestando con la de antes, que no se borra, y se pasa a la nueva en cuanto llega.
+func TestMientrasNoLlegaLaNuevaContestaLaDeAntes(t *testing.T) {
+	ctx, fin := context.WithTimeout(t.Context(), time.Minute)
+	defer fin()
+	x := nuevaIADeTodos(perfil.Red{Perfil: perfil.Perfiles["local"]}, t.TempDir(), "", func(string) [][]byte { return nil }, slog.New(slog.DiscardHandler))
+	x.empieza = 20 * time.Millisecond
+	vieja, nueva := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	var abiertas atomic.Int32
+	llega := func(sha, cual string) {
+		x.mu.Lock()
+		defer x.mu.Unlock()
+		x.listas[sha] = func(context.Context) (motor.Motor, error) {
+			if abiertas.Add(1) != 1 {
+				t.Error("hay dos IA a la vez en la memoria")
+			}
+			return motorDePrueba{cual: cual, abiertas: &abiertas}, nil
+		}
+	}
+	llega(vieja, "vieja")
+	var usa atomic.Value
+	usa.Store(vieja)
+	s := enUso{func() vigencias.Vigencia {
+		return vigencias.Vigencia{Trabajos: []vigencias.Trabajo{{Manifiesto: usa.Load().(string)}}}
+	}, func() []vigencias.Vigencia { return nil }}
+	var con []string
+	x.contestar(ctx, nodo.Config{}, s, func(ctx context.Context, c nodo.Config) error {
+		con = append(con, fmt.Sprintf("%s %.1s", c.Motor.Info().Modelo, c.Con))
+		switch len(con) {
+		case 1: // la red cambia de IA
+			usa.Store(nueva)
+		case 2:
+			if !x.hace(vieja) || x.hace(nueva) || c.Basta() {
+				t.Errorf("no sabe con cuál contesta: %v %v %v", x.hace(vieja), x.hace(nueva), c.Basta())
+			}
+			llega(nueva, "nueva")
+			for ctx.Err() == nil && !c.Basta() {
+				time.Sleep(5 * time.Millisecond)
+			}
+		case 3:
+			if x.hace(vieja) {
+				t.Error("la de antes ya no hace falta")
+			}
+			fin()
+		}
+		return nodo.ErrOtroModelo
+	}, slog.New(slog.DiscardHandler))
+	if quiero := []string{"vieja ", "vieja a", "nueva "}; !slices.Equal(con, quiero) {
+		t.Errorf("ha contestado con %q, y es %q", con, quiero)
+	}
+}
+
+// Quien trabaja para la red no se apaga porque la IA nueva tarde en poderse bajar; si lo que falla es lo primero, sí lo dice y acaba.
+func TestQuienTrabajaEsperaALaIANueva(t *testing.T) {
+	sin := errors.New("no llega")
+	pasa := []error{nodo.ErrOtroModelo, sin, sin, nil}
+	veces := 0
+	una := func() error { veces++; return pasa[veces-1] }
+	if err := siempre(t.Context(), una, time.Millisecond, slog.New(slog.DiscardHandler)); err != nil || veces != 4 {
+		t.Error(err, veces)
+	}
+	pasa, veces = []error{sin, nil}, 0
+	if err := siempre(t.Context(), una, time.Millisecond, slog.New(slog.DiscardHandler)); !errors.Is(err, sin) || veces != 1 {
+		t.Error(err, veces)
+	}
+}
+
 // En un servidor hay una sola IA en memoria aunque el árbitro necesite la de antes y las personas la de ahora. Las personas pasan
 // delante, y no se cambia otra vez de IA hasta que llevan un rato calladas.
 func TestUnaSolaIAEnMemoria(t *testing.T) {
@@ -122,6 +191,22 @@ func TestUnaSolaIAEnMemoria(t *testing.T) {
 	if err := x.ensayar(context.Background(), vieja); err != nil || x.cual != nueva || veces.Load() != antes+2 {
 		t.Fatal(err, x.cual, veces.Load()-antes)
 	}
+	// Si el cambio llega mientras se ensaya, se queda abierta la nueva: volver a la de antes haría esperar a la siguiente persona a que se cargue otra vez.
+	abrir := x.listas[vieja]
+	x.mu.Lock()
+	x.hablo = time.Time{}
+	x.listas[vieja] = func(ctx context.Context) (motor.Motor, error) {
+		x.mu.Lock()
+		x.charla = vieja
+		x.mu.Unlock()
+		return abrir(ctx)
+	}
+	x.mu.Unlock()
+	antes = veces.Load()
+	if err := x.ensayar(context.Background(), vieja); err != nil || x.cual != vieja || veces.Load() != antes+1 {
+		t.Fatal("vuelve a la de antes: ", err, x.cual, veces.Load()-antes)
+	}
+	x.listas[vieja] = abrir
 
 	// Si una no arranca, a la persona se le dice enseguida; el árbitro espera, porque un fallo le haría dar el trabajo por imposible.
 	rota := strings.Repeat("c", 64)

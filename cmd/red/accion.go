@@ -19,11 +19,13 @@ import (
 
 	"colmena/interno/acciones"
 	"colmena/interno/cadena"
+	"colmena/interno/notas"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/versiones"
 	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -31,12 +33,15 @@ import (
 
 const ayudaAccion = `Uso: red silla accion ORDEN [opciones]
 
-Además de los pagos, los nueve puestos deciden tres cosas y ninguna más: con qué modelo y qué ejercicios se trabaja (una
-«vigencia»), quién ocupa un puesto y en qué se gasta el fondo común. Hacen falta 6 firmas, se anuncia 7 días antes y, en ese
-tiempo, 3 puestos pueden pararlo.
+Además de los pagos, los nueve puestos deciden cinco cosas y ninguna más: con qué modelo y qué ejercicios se trabaja (una
+«vigencia»), la nota de cada semana (cuánto ha mejorado el modelo), qué versión del programa se ofrece a todos, quién ocupa un
+puesto y en qué se gasta el fondo común.
+Hacen falta 6 firmas, se anuncia 7 días antes y, en ese tiempo, 3 puestos pueden pararlo.
 
-  redactar vigencia|puesto|pago   escribe una decisión en un fichero y explica qué hará. No envía nada
-  firmar FICHERO                  la firma con tu puesto, después de comprobarla
+  redactar vigencia|mejora|version|puesto|pago|nota
+                                  escribe una decisión en un fichero y explica qué hará. No envía nada
+  firmar FICHERO                  la firma con tu puesto, después de comprobarla. Una versión del programa, mejor después de
+                                  construirla tú: con --construida CARPETA se comparan las huellas
   enviar FICHERO                  reúne las firmas de los nueve puestos y, si bastan, la anuncia
   ver [FICHERO | 0x…]             qué hay anunciado, quién ha firmado y cuándo se puede hacer
   vetar FICHERO | 0x…             la para: hacen falta los vetos de 3 puestos
@@ -65,12 +70,14 @@ func sillaAccion(ctx context.Context, args []string) error {
 
 // decisor es lo que necesitan todas: la red, la cadena y cómo llegar a los puestos y a las puertas.
 type decisor struct {
-	red    perfil.Red
-	c      *cadena.Cliente
-	h      *http.Client
-	sil    *vivas.Seguidor
-	datos  string         // carpeta de datos
-	cuenta common.Address // la que paga la comisión, si se va a enviar algo
+	red   perfil.Red
+	c     *cadena.Cliente
+	h     *http.Client
+	sil   *vivas.Seguidor
+	datos string // carpeta de datos
+	// aunqueNoCumpla: quien firma sabe que esa mejora no cumple lo que se les pide
+	aunqueNoCumpla bool
+	cuenta         common.Address // la que paga la comisión, si se va a enviar algo
 }
 
 func opcionesAccion(nombre string, manda bool) opCartera {
@@ -106,18 +113,24 @@ func (o opCartera) decisor(ctx context.Context, manda bool) (*decisor, error) {
 	}
 	d.cuenta, _ = d.c.Paga()
 	d.h = enlace.NuevoHTTP(d.red.Perfil.Nombre == "local")
+	var anunciadas []string
 	d.sil, err = vivas.Nuevo(vivas.Config{Red: d.red, Cadena: d.c, HTTP: d.h, Puertas: func() []string {
 		l, _ := enlace.LeerPuertas(d.datos)
-		return l
+		return slices.Concat(l, enlace.PuertasVistas(d.datos, d.red.Perfil.Nombre == "local"), anunciadas)
 	}})
+	if err == nil { // las del Registro: puede que ya no quede ninguna de red.json
+		anunciadas, _ = d.sil.PuertasAnunciadas(ctx)
+	}
 	return d, err
 }
 
-func (d *decisor) traer() vigencias.Traer { return vigencias.DePuertas(d.h, d.sil.Puertas) }
+func (d *decisor) traer() vigencias.Traer {
+	return (&vigencias.Bajadas{HTTP: d.h, Puertas: d.sil.Puertas, Dir: filepath.Join(d.datos, "bajadas")}).Traer // si se corta, la orden siguiente sigue por ahí
+}
 
 // mesa abre la del puesto de esta persona.
-func (d *decisor) mesa(k *ecdsa.PrivateKey) (*acciones.Mesa, error) {
-	return acciones.NuevaMesa(acciones.Config{Red: d.red, Clave: k, Dir: deCartera(d.datos, d.red.Contratos.Liquidador), Cadena: d.c, Traer: d.traer()})
+func (d *decisor) mesa(k *ecdsa.PrivateKey, sinAnterior bool) (*acciones.Mesa, error) {
+	return acciones.NuevaMesa(acciones.Config{Red: d.red, Clave: k, Dir: deCartera(d.datos, d.red.Contratos.Liquidador), Cadena: d.c, Traer: d.traer(), Hay: d.hay(), SinAnterior: sinAnterior, Nota: d.repetirNota, Paso: d.pasoDe, AunqueNoCumpla: d.aunqueNoCumpla})
 }
 
 func leerAccion(ruta string) (acciones.Accion, error) {
@@ -200,6 +213,7 @@ func (d *decisor) preguntar(ctx context.Context) (v [tipos.NumPuestos]acciones.V
 		return v, titulares, err
 	}
 	d.sil.Copiar(ctx)
+	_ = enlace.ApuntarVistas(d.datos, time.Now().Unix(), d.sil.Contestan()...) // solo es una ayuda para la próxima vez
 	return acciones.Preguntar(ctx, d.h, d.sil.URL), titulares, nil
 }
 
@@ -242,28 +256,39 @@ func accionRedactar(ctx context.Context, args []string) error {
 	if len(args) > 0 {
 		que, args = args[0], args[1:]
 	}
-	if !slices.Contains([]string{"vigencia", "puesto", "pago"}, que) {
-		return malUso("di qué quieres decidir: red silla accion redactar vigencia, puesto o pago")
+	if !slices.Contains([]string{"vigencia", "mejora", "version", "puesto", "pago", "nota"}, que) {
+		return malUso("di qué quieres decidir: red silla accion redactar vigencia, mejora, version, puesto, pago o nota")
 	}
 	o := opcionesAccion("redactar "+que, false)
 	texto := func(nombre, ayuda string) *string { return o.fs.String(nombre, "", ayuda) }
 	motivo := texto("motivo", "por qué, en una frase. Lo leerá todo el mundo")
 	dias := o.fs.Int64("dias", 3, "días de la red para reunir las firmas, 14 como mucho")
 	tras := o.fs.Bool("tras-veto", false, "confirma algo que ya se vetó: hacen falta 8 firmas y no se podrá parar")
-	salida := texto("salida", "nombre del fichero nuevo; de una vigencia, de la carpeta nueva")
+	salida := texto("salida", "nombre del fichero nuevo; de una vigencia o de una mejora, de la carpeta nueva")
 	var numero *int
-	var entra, a, monedas *string
+	var entra, a, monedas, ficha, direccion, nota *string
 	var v nuevaVigencia
+	var m nuevaMejora
 	switch que {
 	case "puesto":
 		numero, entra = o.fs.Int("numero", 0, "puesto que cambia de manos, de 1 a 9"), texto("entra", "cuenta que lo ocupará; antes debe aceptarlo con «red silla aceptar»")
 	case "pago":
 		a, monedas = texto("a", "cuenta que cobra"), texto("monedas", "cuántas, por ejemplo 1200,5")
+	case "version":
+		ficha = texto("ficha", "fichero version.json con los paquetes y sus huellas: lo escribe «herramientas/paquete publicar»")
+		direccion = texto("direccion", "dirección de internet donde has publicado esa ficha, p. ej. https://red.ejemplo/0.2.0/version.json. Los paquetes, donde diga ella o a su lado")
+	case "nota":
+		nota = texto("nota", "fichero nota.json de la semana: lo escribe «python -m premios.nota preparar»")
+		direccion = texto("direccion", "dirección de internet donde has publicado ese fichero, p. ej. https://red.ejemplo/notas/7/nota.json. El examen, donde diga él")
 	case "vigencia":
 		v = nuevaVigencia{texto("campana", "fichero de la campaña; varios, separados por comas, si se hacen varios trabajos a la vez"),
 			texto("factor", "cuánto vale cada punto de cada campaña, en milésimas y en el mismo orden; vacío = 1000 para todas"),
 			texto("manifiesto", "fichero con el manifiesto del modelo"), texto("banco", "fichero con el banco de ejercicios, uno por campaña"),
 			texto("direccion", "carpeta de internet donde vas a publicar sus ficheros, p. ej. https://red.ejemplo/vigencias/1"),
+			texto("desde", "día en que empieza, como 2027-01-31 (hora UTC); vacío = lo antes posible")}
+	case "mejora":
+		m = nuevaMejora{texto("carrera", "la carrera en la que se ha aprendido: su identificador, la carpeta de una de sus mesas o la dirección de una mesa. Si tiene nota aprobada, vale lo que se examinó; si no, lo último"),
+			texto("direccion", "carpeta de internet donde vas a publicar sus ficheros; vacío = la primera puerta que conteste, https://…/v1/ficheros"),
 			texto("desde", "día en que empieza, como 2027-01-31 (hora UTC); vacío = lo antes posible")}
 	}
 	if err := leer(o.fs, args); err != nil {
@@ -311,8 +336,24 @@ func accionRedactar(ctx context.Context, args []string) error {
 			return malUso("--monedas: %v", err)
 		}
 		x.Pago = &acciones.Pago{A: sobre.Dir(cobra), Monedas: cadena.Unidades(v, 18)}
+	case "version":
+		if x.Version, err = d.redactarVersion(ctx, *ficha, *direccion); err != nil {
+			return err
+		}
+	case "nota":
+		b, err := os.ReadFile(*nota)
+		if err != nil {
+			return malUso("--nota: %v", err)
+		}
+		n, err := notas.Leer(b)
+		if err != nil {
+			return fmt.Errorf("%s: %w", *nota, err)
+		}
+		x.Nota = &acciones.Nota{Semana: n.Semana, Sha256: sobre.ID(b), Direccion: *direccion}
 	case "vigencia":
 		return d.redactarVigencia(ctx, x, v, *salida)
+	case "mejora":
+		return d.redactarMejora(ctx, x, m, *salida)
 	}
 	t, err := x.Explicar(d.red)
 	if err != nil {
@@ -325,7 +366,7 @@ func accionRedactar(ctx context.Context, args []string) error {
 		return err
 	}
 	fmt.Println(t)
-	err = acciones.Revisar(ctx, d.red, d.c, d.traer(), x)
+	err = acciones.RevisarCon(ctx, acciones.Config{Red: d.red, Cadena: d.c, Traer: d.traer(), Hay: d.hay(), Nota: d.repetirNota}, x)
 	if no, si := cadena.EsRechazo(err); si && no.Nombre == "SinConsentimiento" {
 		fmt.Print("Quien entra todavía no lo ha aceptado, y sin eso los puestos no la firman. Un servidor del proyecto lo hace solo cuando se\nle permite; una persona, con: red silla aceptar\n\n")
 	} else if err != nil {
@@ -343,7 +384,7 @@ func comoSigue(ruta string) {
 `, ruta, ruta, ruta, ruta)
 }
 
-// nuevaVigencia son las opciones con las que se hace una.
+// nuevaVigencia son las opciones con las que se hace una: los ficheros de un modelo y sus ejercicios.
 type nuevaVigencia struct{ campana, factor, manifiesto, banco, direccion, desde *string }
 
 // redactarVigencia escribe la vigencia que toca y deja juntos los ficheros que hay que publicar. Comprueba aquí lo mismo que
@@ -356,7 +397,13 @@ func (d *decisor) redactarVigencia(ctx context.Context, x acciones.Accion, o nue
 	case len(factores) != 0 && len(factores) != len(campanas):
 		return malUso("--factor lleva un número por campaña")
 	}
+	l, err := vigencias.Cargar(ctx, d.red, d.c, d.traer())
+	if err != nil {
+		return err
+	}
+	donde := strings.TrimRight(*o.direccion, "/")
 	ficheros := map[string][]byte{} // por su sha256
+	var trabajos []vigencias.Trabajo
 	var shas []string
 	for _, f := range slices.Concat([]string{*o.manifiesto}, campanas, porComas(*o.banco)) {
 		b, err := os.ReadFile(f)
@@ -366,7 +413,6 @@ func (d *decisor) redactarVigencia(ctx context.Context, x acciones.Accion, o nue
 		shas = append(shas, sobre.ID(b))
 		ficheros[sobre.ID(b)] = b
 	}
-	var trabajos []vigencias.Trabajo
 	for i := range campanas {
 		t := vigencias.Trabajo{Tipo: vigencias.Intentos, Campana: shas[1+i], Manifiesto: shas[0], FactorMil: 1000}
 		if len(factores) > 0 {
@@ -378,10 +424,6 @@ func (d *decisor) redactarVigencia(ctx context.Context, x acciones.Accion, o nue
 		}
 		trabajos = append(trabajos, t)
 	}
-	l, err := vigencias.Cargar(ctx, d.red, d.c, d.traer())
-	if err != nil {
-		return err
-	}
 	v := vigencias.Vigencia{V: 1, Red: x.Red, N: l.Siguiente(), Desde: l.PrimerTurno(x.Caduca.Unix()), Trabajos: trabajos}
 	if *o.desde != "" {
 		t, err := time.Parse(time.DateOnly, *o.desde)
@@ -390,20 +432,24 @@ func (d *decisor) redactarVigencia(ctx context.Context, x acciones.Accion, o nue
 		}
 		v.Desde = l.TurnoDesde(t.Unix())
 	}
-	k, err := l.Revisar(ctx, v, x.Caduca.Unix(), func(ctx context.Context, sha, _ string) ([]byte, error) {
+	// Lo que se va a publicar todavía no está en internet. Lo que no es nuevo ya lo dan las puertas.
+	traer := func(ctx context.Context, sha, donde string) ([]byte, error) {
 		if b, hay := ficheros[sha]; hay {
 			return b, nil
 		}
 		if sha == l.Ultima().Trabajos[0].Manifiesto {
-			return d.traer()(ctx, sha, "") // el de ahora ya lo dan las puertas
+			return d.traer()(ctx, sha, donde)
 		}
 		return nil, errors.New("no es ninguno de los que has indicado")
-	})
+	}
+	k, err := l.Revisar(ctx, v, x.Caduca.Unix(), traer)
+	if err == nil {
+		err = acciones.RevisarMejora(ctx, acciones.Config{Red: d.red, Cadena: d.c, Traer: traer, Paso: d.pasoDe}, l, v, k[0].Manifiesto)
+	}
 	if err != nil {
 		return fmt.Errorf("los puestos no firmarían esa vigencia: %w", err)
 	}
 	nombre := fmt.Sprintf("vigencia-%d", v.N)
-	donde := strings.TrimRight(*o.direccion, "/")
 	x.Vigencia = &acciones.Vigencia{Numero: v.N, Sha256: sobre.ID(v.Fichero()), Direccion: donde + "/" + nombre + ".json"}
 	t, err := x.Explicar(d.red)
 	if err != nil {
@@ -456,6 +502,10 @@ func escribirNuevos(dir string, l map[string][]byte) error {
 func accionFirmar(ctx context.Context, args []string) error {
 	o := opcionesAccion("firmar", false)
 	si := o.fs.Bool("si", false, "no preguntar antes de firmar")
+	construida := o.fs.String("construida", "", "para una versión del programa: carpeta con los paquetes que has construido tú. Si alguno no sale igual, o falta alguno de un sistema que sí has construido, no se firma")
+	sinComparar := o.fs.String("sin-comparar", "", "con --construida: paquetes que firmas sin haberlos comparado, separados por comas; por ejemplo, el instalador de Windows, que puede no salir igual")
+	sinAnterior := o.fs.Bool("sin-anterior", false, "para una versión del programa: firmarla aunque no aparezca la ficha de la última aprobada, y no se pueda comprobar que no vuelve a una más vieja")
+	aunqueNoCumpla := o.fs.Bool("aunque-no-cumpla", false, "para una mejora del modelo: firmarla aunque no tenga una nota aprobada que diga que mejora, o no sea lo que aprendió una carrera. Lo decides tú, y todo el mundo contestará con eso")
 	s, err := o.leer(args, 1, "el fichero de la acción: red silla accion firmar accion.json")
 	if err != nil {
 		return err
@@ -476,17 +526,25 @@ func accionFirmar(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	m, err := d.mesa(w.ClaveCuenta())
+	d.aunqueNoCumpla = *aunqueNoCumpla
+	m, err := d.mesa(w.ClaveCuenta(), *sinAnterior)
 	if err != nil {
 		return err
 	}
 	fmt.Println(t)
+	if a.Version != nil {
+		if err := d.contarVersion(ctx, *a.Version, *construida, porComas(*sinComparar)); err != nil {
+			return err
+		}
+	}
 	if !*si {
 		if err := preguntarSi("¿La firmas con tu puesto?"); err != nil {
 			return err
 		}
 	}
-	if _, err := m.Firmar(ctx, a); err != nil {
+	if _, err := m.Firmar(ctx, a); errors.Is(err, versiones.ErrSinAnterior) {
+		return fmt.Errorf("no la firmo: %w. Apunta una puerta que la tenga (red puertas añadir https://…) o, si se ha perdido en todas partes y sabes que esta es más alta, repítelo con --sin-anterior", err)
+	} else if err != nil {
 		return fmt.Errorf("no la firmo: %w", err)
 	}
 	fmt.Println("Firmada. La enseña enseguida el servidor que lleva tu puesto (red servidor --cartera CARPETA), y así la encuentra quien la anuncie.")
@@ -578,7 +636,7 @@ func accionVetar(ctx context.Context, args []string) error {
 				return err
 			}
 		}
-		m, err := d.mesa(w.ClaveCuenta())
+		m, err := d.mesa(w.ClaveCuenta(), false)
 		if err == nil {
 			_, err = m.Vetar(ctx, x.ID)
 		}

@@ -26,6 +26,8 @@ interface Descargas {
   version: string;
   fecha: string;
   codigo: string | null;
+  /** La han aprobado los nueve puestos: la lista la hace la puerta que enseña la página, y los ficheros los da ella. */
+  aprobada: boolean;
   archivos: Archivo[];
 }
 
@@ -45,6 +47,7 @@ export function leerDescargas(v: any): Descargas {
     version: typeof v?.version === "string" ? v.version : "",
     fecha: typeof v?.fecha === "string" ? v.fecha : "",
     codigo: v?.codigo ? urlBuena(v.codigo) : null,
+    aprobada: Array.isArray(v?.aprueban) && v.aprueban.includes("puestos"),
     archivos: l.flatMap((a) => {
       const url = a?.url ? urlBuena(a.url) : null;
       if (!url || !["windows", "mac", "linux"].includes(a.sistema) || !/^[0-9a-f]{64}$/.test(a.sha256)) return [];
@@ -96,12 +99,13 @@ function bloque(s: Sistema, l: Archivo[], mio: boolean): HTMLElement {
 
 export function paginaAyudar(raiz: HTMLElement): () => void {
   const a = t.ayudar;
-  const iconos = ["casa", "ayudar", "bien"];
+  const iconos = ["casa", "ayudar", "libro"];
   const caja = h("div", { clase: "bajar" }, cargando());
   const descargar = h("div");
   const internet = h("p");
   const sitio = h("p");
   const equipo = h("li");
+  const menos = h("li");
   const enviar = h("p", null, t.cargando);
   const espera = h("p", null, t.cargando);
   /** Una mitad de «lo que cuesta y lo que recibes»: la cifra que manda y sus razones. */
@@ -114,6 +118,9 @@ export function paginaAyudar(raiz: HTMLElement): () => void {
     ponTexto(internet, a.internet(junto(p.baja)));
     ponTexto(sitio, a.sitio(p.libres));
     ponTexto(equipo, a.equipo(p.memoria, p.libres));
+    // La IA pequeña que trae el programa cabe en 8 GB: si la de la red pide más, quien tenga menos solo puede usarla.
+    menos.hidden = p.memoria <= 8;
+    ponTexto(menos, a.menos(8));
   };
   medidas(modeloNormal());
   const [luz, ...resto] = a.cuesta;
@@ -131,7 +138,7 @@ export function paginaAyudar(raiz: HTMLElement): () => void {
       h("div", { clase: "asuntos" },
         asunto("reloj", a.paraTitulo, h("p", null, a.para)),
         asunto("ordenador", a.necesitasTitulo,
-          h("ul", { clase: "lista" }, h("li", null, a.necesitas[0]), equipo, h("li", null, a.necesitas[1])), h("p", { clase: "tenue" }, a.necesitasNo)),
+          h("ul", { clase: "lista" }, h("li", null, a.necesitas[0]), equipo, h("li", null, a.ensenar), menos, h("li", null, a.necesitas[1])), h("p", { clase: "tenue" }, a.necesitasNo)),
         asunto("ojo", a.publicoTitulo, h("p", null, a.publico)),
         asunto("mal", a.quitarTitulo, h("p", null, a.quitar)))),
     descargar,
@@ -167,7 +174,7 @@ export function paginaAyudar(raiz: HTMLElement): () => void {
       principal && h("p", { clase: "tenue" }, h("span", null, detalle(principal)), h("button", { type: "button", clase: "boton enlace", onclick: () => ver(mio!) }, a.pasosTitulo(a.sistemas[mio!]))));
     vaciar(descargar, panel(a.descargarTitulo, {
       id: "descargar", justo: true,
-      extra: h("p", { clase: "tenue" }, d.version && a.version(d.version, d.fecha && fechaIso(d.fecha)), d.codigo && [" · ", fuera(d.codigo, a.codigo)]),
+      extra: h("p", { clase: "tenue" }, d.version && a.version(d.version, d.fecha && fechaIso(d.fecha)), d.aprobada && ` · ${a.aprobada}`, d.codigo && [" · ", fuera(d.codigo, a.codigo)]),
     }, hay.map((s) => bloque(s, deSistema(d, s), s === mio))));
   }, () => aviso(a.noSeSabe, a.noSeSabeTexto));
   return () => {};

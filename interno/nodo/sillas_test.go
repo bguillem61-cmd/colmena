@@ -4,6 +4,7 @@ package nodo
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -98,6 +99,26 @@ func TestVuelveAEntregarTrasElRelevo(t *testing.T) {
 		}
 		return n >= 2
 	})
+}
+
+// Quien ya trabajó por una puerta de otra gente se acuerda de ella: la encuentra al volver aunque no quede ninguna de red.json, nadie se la
+// diga y el Registro esté lleno de otras.
+func TestSeAcuerdaDeLaPuertaQueContesto(t *testing.T) {
+	c := nuevoCampo(t, 2, 4, 1, 20, 1)
+	buena, dir := c.puertas[0].s.URL, t.TempDir()
+	k, q := falsos.Clave(), falsos.Clave()
+	c.red.Red.Puertas = []string{"http://127.0.0.1:9"}
+	v := c.poner(c.config(k, q, dir, 1, 0))
+	if _, err := enlace.CambiarPuertas(dir, buena, false); err != nil {
+		t.Fatal(err)
+	}
+	hastaQue(t, "la usa", 30*time.Second, func() bool { return slices.Contains(v.n.puertas.lista(), buena) })
+	v.parar()
+	if _, err := enlace.CambiarPuertas(dir, buena, true); err != nil { // ya no está apuntada a mano
+		t.Fatal(err)
+	}
+	v = c.poner(c.config(k, q, dir, 1, 0))
+	hastaQue(t, "la vuelve a usar", 30*time.Second, func() bool { return slices.Contains(v.n.puertas.lista(), buena) })
 }
 
 // Las puertas de red.json ya no existen. Con una apuntada a mano, sin reiniciar nada, vuelve a trabajar.

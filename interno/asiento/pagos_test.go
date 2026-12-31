@@ -388,7 +388,7 @@ func TestProponenteMiente(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	buenas, _, _, err := a.calcularMias(ctx, e)
+	buenas, err := a.calcularMias(ctx, e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +398,7 @@ func TestProponenteMiente(t *testing.T) {
 			t.Fatal("ninguna queda delante")
 		}
 		g := []tipos.Cargado{{Cuenta: sobre.Dir(nodos[0].DirCuenta()), Cargado: fmt.Sprint(n)}}
-		x, err := a.calcular(ctx, e, l, g)
+		x, err := a.calcular(ctx, e, l, g, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

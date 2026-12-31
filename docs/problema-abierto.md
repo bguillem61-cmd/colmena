@@ -2,14 +2,14 @@
 
 Tenemos ordenadores de personas distintas, desde portátiles hasta máquinas profesionales. Están unidos por internet normal, entran y salen
 cuando quieren, y algunos pueden hacer trampas. Este documento dice qué los frena de verdad, qué formas de juntarlos hemos comparado y qué prueba
-descartaría cada una. Se escribió **antes** de tener resultados. Los resultados van al final.
+descartaría cada una. Se escribió **antes** de tener resultados y con un modelo más pequeño que el de hoy. Los resultados están al final.
 
 Cada cifra dice de dónde sale: **medida** por nosotros, **publicada** por otros o **calculada**. Las cuentas completas están en
 `mejora/abierto/limites.md` y se rehacen con `limites.py`.
 
 ## 1. Qué frena más
 
-**Primero, la memoria.** Decide qué puede hacer cada ordenador. El modelo de hoy, de 4.000 millones de parámetros, ocupa 4,3 GB en marcha (medido). Cabe en un portátil de 8 GB
+**Primero, la memoria.** Decide qué puede hacer cada ordenador. El modelo con el que empezamos, de 4.000 millones de parámetros, ocupa 4,3 GB en marcha (medido). Cabe en un portátil de 8 GB
 para contestar y repasar. Para aprender hacen falta unos 10 GB (publicado), y para aprender entero, unos 37 (calculado).
 
 **Después, el cálculo de los equipos pequeños.** Un portátil escribe entre 7 y 13 trozos de palabra por segundo. Una tarjeta RTX 4090, trabajando con
@@ -72,4 +72,71 @@ Se ha elegido lo que cabe en un gasto de 20 $. Eso limita lo que se puede demost
 
 ## 5. Resultados
 
-Todavía no hay. Se escribirán aquí con su margen de error, salgan como salgan.
+Son del 30 de diciembre de 2026, menos los de la red de prueba, que son del 31. En los del 30, las reglas se publicaron antes de entrenar, y las preguntas se
+sortearon cuando lo aprendido ya estaba cerrado. Las notas son aciertos de cada 100. Entre paréntesis va el margen, del 95 % (del 90 % donde lo pone): si toca el
+cero, no se puede decir que haya cambio.
+
+Todas las máquinas eran alquiladas por nosotros: estaban en sitios distintos, pero no eran de personas distintas.
+
+### Con el modelo pequeño: ¿enseñan más varios equipos que uno?
+
+En la primera prueba, **aprender** sacó 16,9 puntos al cuaderno (de 11,5 a 22,4). El modelo mayor sin entrenar no se probó: no llegaba el dinero.
+Después se compararon 1, 2 y 4 equipos aprendiendo juntos (Qwen3.5-4B, 1.960 preguntas nuevas en cada examen):
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Mejora el modelo con cuatro equipos? | **Sí:** 28,8 puntos más (de 26,4 a 31,1) |
+| ¿Más equipos enseñan más? | **Sí:** cuatro sacan 5,0 puntos a uno (de 3,2 a 6,8, al 90 %). Con 1, 2 y 4 equipos mejora 23,7, 24,9 y 28,8 |
+| ¿Y frente a una sola máquina que gasta lo mismo? | La red llega al 90 % de lo que mejora ella, que son 31,9 puntos (de 29,6 a 34,2) |
+| ¿Bastaba con votar entre tres respuestas, o con pedirle que fuera breve? | **No:** aprender saca 22,6 puntos al voto (de 20,2 a 24,9) y 65,0 a la frase breve (de 62,6 a 67,3) |
+| ¿Empeora en español y conocimiento? | No se ve: −0,7 (de −1,8 a +0,5, al 90 %) |
+| ¿Mejora en tipos de ejercicio que no ha practicado nunca? | **No se puede decidir:** +15,3, pero con solo 13 grupos (de +5,0 a +25,7) |
+
+### Con el modelo grande: ¿aprende también?
+
+Cuatro equipos, en cuatro países, enseñaron 45 minutos a Qwen3.6-35B-A3B, que tiene 35.000 millones de parámetros. Es **una sola carrera**.
+
+| Qué se le pregunta | Preguntas | Antes | Después | Cambio |
+|---|---|---|---|---|
+| Lo que ha practicado: ocho tareas de cuentas, tablas y textos | 1.500 | 48,7 | 88,2 | **+39,5** (de +36,8 a +42,1) |
+| Doce tareas que no ha practicado nunca | 600 | 41,5 | 51,5 | +10,0 (de +6,4 a +13,6) |
+| 90 tipos de ejercicio en español que no ha practicado nunca | 360 | 66,4 | 65,3 | −1,1 (de −4,4 a +2,2): sin cambio claro |
+| Pruebas públicas de conocimiento general y español | 2.291 | 87,8 | 86,9 | **−0,9** (de −1,8 a −0,1): una bajada pequeña, pero real |
+
+Lo bueno:
+
+- Mejora en las ocho tareas practicadas. La que menos, 5,9 puntos; la que más, 57,4.
+- No bastaba con pedirle que razonara paso a paso. Así llega a 58,1, y el enseñado le saca 30,1 (de 27,5 a 32,7).
+- La versión que usa la gente, de 4 bits, conserva la mejora: de 52,2 a 87,5, que son 35,3 puntos (de 30,9 a 39,7) en 600 preguntas nuevas.
+- Lo aprendido se puede pasar a otro modelo. Qwen4 estudió 20 minutos las soluciones que dejaron los cuatro equipos y pasó de 59,2 a 89,5: 30,3 puntos
+  (de 26,2 a 34,5) en 600 preguntas nuevas.
+- Se comprueba el trabajo de los demás. Los 14 aportes que rehízo otro equipo salieron bien. En una carrera corta, a quien mintió a propósito se le echó.
+
+Lo malo:
+
+- Baja un poco en lo que no practica. Donde más, al seguir instrucciones escritas: 3,1 puntos menos.
+- **Contesta más largo.** En lo practicado, sus respuestas pasan de 584 a 997 trozos de palabra: tarda más y gasta más.
+- En las doce tareas no practicadas no todo sube: tres bajan. Contando cada tarea como una sola prueba, el margen toca el cero.
+- No se cumplió una de las cosas que nos habíamos pedido: que otra máquina, al rehacer un aporte, se pareciera un 0,99. Se parece de 0,95 a 1,00. El límite
+  se bajó a 0,7 antes de la carrera, porque uno inventado da cerca de cero o menos.
+
+### En la red de prueba, con tarjetas de casa
+
+El 31 de diciembre de 2026, en una red de prueba en Arbitrum One, enseñaron al modelo grande, en su versión de 4 bits, una RTX 5090 en Corea y tres RTX 3090 en Polonia, Argentina y
+España. Las alquilamos y las llevamos nosotros.
+
+- La carrera más larga duró 27 minutos: 294 ejercicios y 16 pasos. Los 14 trabajos que rehízo otro salieron bien, con un parecido de 0,954 a 0,983. En la segunda, de 128
+  ejercicios, los 10, de 0,924 a 0,997.
+- A uno que se inventaba las respuestas lo rehicieron dos ordenadores distintos: parecido 0,407 y 0,405. La red lo echó sola.
+- En 600 preguntas nuevas de lo practicado, sorteadas con azar público después de acabar la semana: de 52,3 a 75,8. Con el margen del 95 %, 19,2 puntos más como poco. Solo mide
+  el tipo de ejercicios que se practica.
+
+### Lo que no sabemos
+
+- Cuánto cambiaría la nota si se repitiera la carrera con el modelo grande.
+- Si con el grande también enseñan más cuatro equipos que uno. Solo lo hemos medido con el pequeño: la carrera de un equipo solo se paró a medias, para ahorrar.
+- Si conversa mejor. Practica con ejercicios en inglés que corrige un programa: mejorar en ellos no quiere decir que sepa más cosas.
+- Las pruebas públicas podían estar entre lo que el modelo leyó al crearse. Solo sirven para ver si algo empeora.
+
+Las preguntas, las respuestas, los registros y lo aprendido están publicados en
+[`experimentos/resultados-2`](https://github.com/bguillem61-cmd/colmena/tree/experimentos/resultados-2), que explica también cómo repetir la cuenta.

@@ -19,6 +19,7 @@ import (
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
 	"colmena/interno/cliente"
+	"colmena/interno/contestadores"
 	"colmena/interno/copia"
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
@@ -161,14 +162,29 @@ func seguirEnApp(c *app.Config, nuevo func(nodo.Config) (app.Nodo, error)) {
 	s := nuevoSeguidorDe(red, dir, reg)
 	if v := s.DeAhora(); v.N > 0 && !c.IA.Listo() {
 		c.IA.Cambiar(v.Trabajos[0].Manifiesto) // la de antes ya se borró
+		if i, es := c.IA.(*app.IALocal); es && noCabe(i) != nil {
+			i.Cambiar("")
+		}
 	}
 	sinIA := ""
+	var conocida atomic.Pointer[perfil.Red] // red.json con las puertas que contestan ahora, aunque ninguna sea de las suyas
+	conocida.Store(&red)
 	c.Vigente = func(ctx context.Context) (string, *app.Averia, error) {
+		red := conMasPuertas(ctx, red, c.Guia)
+		conocida.Store(&red)
+		if i, es := c.IA.(*app.IALocal); es {
+			i.PonerPuertas(red.Puertas)
+		}
 		mirarModelos(ctx, s, reg)
 		v := s.DeAhora()
 		var err error
 		if sinIA, err = noPuede(ctx, s, v, red, dir); err != nil {
 			return "", nil, &app.Averia{Motivo: "descarga", Detalle: "No llego a la red para saber qué IA usa ahora. Lo vuelvo a intentar solo.", Causa: err}
+		}
+		if i, es := c.IA.(*app.IALocal); es && v.N == 0 && sinIA == "" && i.Sha != strings.ToLower(red.Manifiesto) {
+			if err := noCabe(&app.IALocal{Datos: dir, Dentro: i.Dentro, Sha: red.Manifiesto}); err != nil {
+				sinIA = fmt.Sprintf("La IA de la red no cabe aquí: %s. Puedes usarla igual, porque la mueven otros ordenadores.", err)
+			}
 		}
 		if sinIA != "" {
 			motivo := "memoria"
@@ -181,10 +197,10 @@ func seguirEnApp(c *app.Config, nuevo func(nodo.Config) (app.Nodo, error)) {
 	}
 	c.Seguir = func(ctx context.Context) {
 		go s.Correr(ctx)
-		adelantar(ctx, s, red, dir, 0, nil, reg)
+		adelantar(ctx, s, *conocida.Load(), dir, 0, nil, reg)
 	}
 	c.Huecos = func(ctx context.Context, velocidadMil int64) (int, error) {
-		r := redCon(red, s.DeAhora())
+		r := redCon(*conocida.Load(), s.DeAhora())
 		camp, err := leerCampana(ctx, dir, &r)
 		if err != nil {
 			return 0, err
@@ -192,7 +208,7 @@ func seguirEnApp(c *app.Config, nuevo func(nodo.Config) (app.Nodo, error)) {
 		return nodo.HuecosRecomendados(velocidadMil, camp, red.Perfil.RondasTurno), nil
 	}
 	c.NuevoNodo = func(_ context.Context, m motor.Motor, huecos int) (app.Nodo, error) {
-		return nuevo(nodo.Config{Red: red, Datos: dir, Motor: m, SinIA: sinIA, Huecos: huecos, Vigencias: s, Registro: reg})
+		return nuevo(nodo.Config{Red: *conocida.Load(), Datos: dir, Motor: m, SinIA: sinIA, Huecos: huecos, Vigencias: s, Registro: reg})
 	}
 }
 
@@ -229,9 +245,12 @@ func conectar(c *app.Config) {
 	if red == nil {
 		return
 	}
+	c.Guia = guiaDe(*red, c.Dir, slog.New(slog.NewTextHandler(c.Registro.Writer(), nil)))
 	if _, s := red.Perfil.Moneda(); s != "" {
 		c.Simbolo = s
 	}
+	c.Ensenar = ensenanzaDe(c, cual.Load)
+	seguirVersiones(c)
 	seguirEnApp(c, func(cf nodo.Config) (app.Nodo, error) {
 		k := cual.Load()
 		if k == nil {
@@ -254,8 +273,9 @@ func conectar(c *app.Config) {
 	c.Comprobar = func(ctx context.Context, epoca *uint32) (app.ResultadoCuentas, error) {
 		return comprobarCuentas(ctx, *red, epoca)
 	}
-	dinero := &lectorDinero{red: red}
-	c.Pagos = &pagosApp{red: red, dinero: dinero, cartera: cual.Load}
+	puertas := func() []string { return algunas(c.Guia) }
+	dinero := &lectorDinero{red: red, puertas: puertas}
+	c.Pagos = &pagosApp{red: red, dinero: dinero, cartera: cual.Load, puertas: puertas}
 	c.Dinero = func(ctx context.Context) (app.Dinero, error) {
 		k := cual.Load()
 		if k == nil {
@@ -265,12 +285,27 @@ func conectar(c *app.Config) {
 	}
 }
 
+// algunas de las puertas que se conocen, antes las que contestan. Con todas, un ordenador sin conexión tardaría minutos en rendirse.
+func algunas(g *contestadores.Guia) []string {
+	l := g.Puertas()
+	return l[:min(len(l), 12)]
+}
+
+// lasDe da las puertas que se conocen ahora o, si no se sabe más, las de red.json.
+func lasDe(f func() []string, red *perfil.Red) []string {
+	if f == nil {
+		return red.Puertas
+	}
+	return f()
+}
+
 // lectorDinero junta el saldo de la cadena con lo que las puertas dicen que está pendiente. La
 // conexión con la cadena se abre una vez y se reutiliza.
 type lectorDinero struct {
-	red *perfil.Red
-	mu  sync.Mutex
-	c   cadena.Cadena
+	red     *perfil.Red
+	puertas func() []string
+	mu      sync.Mutex
+	c       cadena.Cadena
 }
 
 func (l *lectorDinero) leer(ctx context.Context, k *cartera.Cartera) (app.Dinero, error) {
@@ -324,11 +359,12 @@ func (l *lectorDinero) pendiente(ctx context.Context, k *cartera.Cartera, d *app
 		Pagos    []struct {
 			Epoca   uint32 `json:"epoca"`
 			Nuevas  string `json:"nuevas"`
+			Ensenar string `json:"ensenar"`
 			Uso     string `json:"uso"`
 			Cobrada bool   `json:"cobrada"`
 		} `json:"pagos"`
 	}
-	b, err := app.TraerDePuertas(ctx, l.red.Puertas, "/v1/cuentas/"+sobre.Dir(k.Cuenta()))
+	b, err := app.TraerDePuertas(ctx, lasDe(l.puertas, l.red), "/v1/cuentas/"+sobre.Dir(k.Cuenta()))
 	if err != nil {
 		return err
 	}
@@ -354,7 +390,7 @@ func (l *lectorDinero) pendiente(ctx context.Context, k *cartera.Cartera, d *app
 		if x.Cobrada {
 			e = "cobrado"
 		}
-		d.Pagos = append(d.Pagos, app.Pago{Epoca: x.Epoca, Cantidad: n, Estado: e})
+		d.Pagos = append(d.Pagos, app.Pago{Epoca: x.Epoca, Cantidad: n, Ensenar: x.Ensenar, Estado: e})
 	}
 	return nil
 }
@@ -371,6 +407,7 @@ func sumar(a, b string) (string, error) {
 // pagosApp firma con la cartera de esta persona lo que hace falta para gastar monedas en la red.
 type pagosApp struct {
 	red     *perfil.Red
+	puertas func() []string
 	dinero  *lectorDinero
 	cartera func() *cartera.Cartera
 
@@ -400,7 +437,9 @@ func (g *pagosApp) pagador() (*cliente.Pagador, error) {
 	if err != nil || g.p != nil {
 		return g.p, err
 	}
-	g.p, err = cliente.NuevoPagador(*g.red, k.ClaveCuenta())
+	if g.p, err = cliente.NuevoPagador(*g.red, k.ClaveCuenta()); err == nil && g.puertas != nil {
+		g.p.ConPuertas(g.puertas)
+	}
 	return g.p, err
 }
 
@@ -450,7 +489,7 @@ func (g *pagosApp) Recargar(ctx context.Context, monedas int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	tx, err := cliente.EntregarRecarga(ctx, enlace.NuevoHTTP(g.red.Perfil.Nombre == "local"), g.red.Puertas, e)
+	tx, err := cliente.EntregarRecarga(ctx, enlace.NuevoHTTP(g.red.Perfil.Nombre == "local"), lasDe(g.puertas, g.red), e)
 	var f *enlace.Fallo
 	if errors.As(err, &f) {
 		return "", &app.ErrRecarga{Codigo: f.Codigo, Detalle: f.Error()}

@@ -44,7 +44,8 @@ def mentir(clase):
             if g is None:
                 return cab | {"huecos": huecos}, None
             for f in filas:
-                f["g"].setdefault("o", {})[str(f["a"])] = f["y"] + f["o"][len(f["y"]):]
+                if self.a.get("objetivo") != "escrita":  # con esa, un aporte que lo lleve no tiene la forma que pide la mesa, y no pasa de la puerta
+                    f["g"].setdefault("o", {})[str(f["a"])] = f["y"] + f["o"][len(f["y"]):]
             honrada = norma / max(1.0, float(cab["grupos"])) ** 0.5 if norma else 0.02
             g = g * np.float32(honrada * len({f["e"] for f in filas}) ** 0.5 / max(1e-9, float(np.linalg.norm(g))))
             escritas = sum(len(y["f"]) for x in grupos for y in x["r"])

@@ -1,0 +1,1052 @@
+{"bien": true, "corrector": "polinomio/1", "parametros": {"respuesta": {"0": "9", "1": "-14", "2": "-9", "3": "-48", "4": "-20", "5": "-6"}, "variable": "x"}, "q": "C-algebra.derivada-2-03"}
+{"bien": true, "corrector": "polinomio/1", "parametros": {"respuesta": {"0": "-4", "1": "-14", "2": "-18"}, "variable": "x"}, "q": "C-algebra.derivada-1-06"}
+{"bien": true, "corrector": "polinomio/1", "parametros": {"respuesta": {"0": "-4", "1": "10", "2": "21", "3": "16", "4": "-10", "5": "-36"}, "variable": "x"}, "q": "C-algebra.derivada-3-26"}
+{"bien": true, "corrector": "polinomio/1", "parametros": {"respuesta": {"0": "-20", "1": "9", "2": "17", "3": "-85", "4": "51", "5": "28"}, "variable": "x"}, "q": "C-algebra.expandir-3-21"}
+{"bien": true, "corrector": "polinomio/1", "parametros": {"respuesta": {"0": "12", "1": "-48"}, "variable": "x"}, "q": "C-algebra.segunda_derivada-1-15"}
+{"bien": true, "corrector": "polinomio/1", "parametros": {"respuesta": {"0": "-20", "1": "48"}, "variable": "x"}, "q": "C-algebra.segunda_derivada-1-07"}
+{"bien": true, "corrector": "polinomio/1", "parametros": {"respuesta": {"0": "10", "1": "-6", "2": "-84", "3": "-200", "4": "360", "5": "84", "6": "448"}, "variable": "x"}, "q": "C-algebra.segunda_derivada-3-30"}
+{"bien": true, "corrector": "json/1", "parametros": {"respuesta": {"fecha_disposicion": "20090123", "numero_oficial": "39/2009", "rango": "Real Decreto"}}, "q": "D-boe.ficha-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20150818"]}, "q": "C-boe.tabla-3-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["467/2006"]}, "q": "C-boe.tabla-1-23"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20181229"]}, "q": "C-boe.tabla-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["6/2009"]}, "q": "C-boe.tabla-3-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20160123"]}, "q": "C-boe.tabla-3-02"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20150528"]}, "q": "C-boe.tabla-2-15"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["1/1980"]}, "q": "C-boe.tabla-3-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20100219"]}, "q": "C-boe.tabla-1-03"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["7/2008"]}, "q": "C-boe.tabla-3-27"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20230322"]}, "q": "C-boe.tabla-2-13"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["2/2020"]}, "q": "C-boe.tabla-2-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20001227"]}, "q": "C-boe.tabla-2-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20060609"]}, "q": "C-boe.tabla-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20061129"]}, "q": "C-boe.tabla-2-22"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["9/2013"]}, "q": "C-boe.tabla-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20190413"]}, "q": "C-boe.tabla-2-02"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["1/2014"]}, "q": "C-boe.tabla-2-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20110429"]}, "q": "C-boe.tabla-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20150226"]}, "q": "C-boe.tabla-3-06"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20030925"]}, "q": "C-boe.tabla-3-11"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20071214"]}, "q": "C-boe.tabla-3-17"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20060517"]}, "q": "C-boe.tabla-1-10"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20201009"]}, "q": "C-boe.tabla-1-08"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["1201/1999"]}, "q": "C-boe.tabla-1-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20260527"]}, "q": "C-boe.tabla-3-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20131227"]}, "q": "C-boe.tabla-1-12"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20241030"]}, "q": "C-boe.tabla-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["18/2014"]}, "q": "C-boe.tabla-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20041231"]}, "q": "C-boe.tabla-1-30"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["13/2013"]}, "q": "C-boe.tabla-1-06"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20160506"]}, "q": "C-boe.tabla-3-13"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20051216"]}, "q": "C-boe.tabla-2-10"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20230506"]}, "q": "C-boe.tabla-1-18"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["20141213"]}, "q": "C-boe.tabla-3-30"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["1082/2009"]}, "q": "C-boe.tabla-2-01"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "C-clase.cuantas_letras-1-03"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "6"}, "q": "C-clase.cuantos_numeros-1-03"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [2, 3, 6, 10, 13, 14]}, "q": "C-clase.donde_letras-2-02"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [2, 5]}, "q": "C-clase.donde_letras-1-09"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [1, 2, 5, 6, 8, 10, 11, 14, 15, 16, 17, 18, 19]}, "q": "C-clase.donde_letras-3-19"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [1, 6, 7, 9, 10, 11]}, "q": "C-clase.donde_numeros-2-23"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [3, 4, 5, 7, 9, 10, 15, 17]}, "q": "C-clase.donde_numeros-3-03"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [3, 4, 7, 8, 12, 14]}, "q": "C-clase.donde_numeros-2-32"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15]}, "q": "C-clase.donde_numeros-2-28"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [3, 4, 5, 7, 8, 9, 11]}, "q": "C-clase.donde_numeros-2-27"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [2, 3, 4, 6, 8]}, "q": "C-clase.donde_numeros-1-01"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [2, 3, 4, 5, 6, 9, 10]}, "q": "C-clase.donde_numeros-1-26"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [4, 6, 7, 11]}, "q": "C-clase.donde_numeros-1-32"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [2, 3, 5, 8, 9, 12, 13, 14, 16, 17, 18, 20, 24, 27, 28]}, "q": "C-clase.donde_numeros-3-04"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [1, 6, 9, 11, 13, 14, 15]}, "q": "C-clase.donde_numeros-2-10"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [3, 5, 6, 7, 8, 9, 11, 12, 13]}, "q": "C-clase.donde_numeros-2-04"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [3, 4, 7, 9, 12, 13, 14]}, "q": "C-clase.donde_numeros-2-03"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [5, 6, 7, 10]}, "q": "C-clase.donde_numeros-1-12"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [1, 4, 6, 7]}, "q": "C-clase.donde_numeros-1-20"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [1, 5, 7, 8, 12, 14, 15, 19, 20, 22, 23, 24, 26]}, "q": "C-clase.donde_numeros-3-10"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [2, 6, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20]}, "q": "C-clase.donde_numeros-3-22"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [3, 6, 7]}, "q": "C-clase.donde_numeros-1-30"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["c", "X", "D", "g", "I", "n", "l"]}, "q": "C-clase.letras-3-02"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["c", "V", "s", "o", "v", "K", "C", "p", "g", "P", "7831", "4605", "2203", "1850", "4086", "5861", "2903", "1572", "5980"]}, "q": "C-clase.letras_y_numeros-3-25"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["5538", "1003", "7043", "9840", "4576", "6988", "9622", "4318", "933", "9032", "2257", "1349"]}, "q": "C-clase.numeros-3-19"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [2, 9, 25, 9, 5, 25, 15, 2, 20, 13, 9, "8232", "4137", "3348", "8306"]}, "q": "C-clase.posicion_abecedario-2-31"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["9045", 18, "8956", 10, 7, "2994", "8046", 5, "1728", "8841", "5236", 22, "9757", 13, "9534", "3590", 21, "7295", 16]}, "q": "C-clase.posicion_abecedario-2-13"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["8045", "2201", "6164", "2952", 16, 1, "1277", 16]}, "q": "C-clase.posicion_abecedario-1-19"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "14984"}, "q": "C-clase.suma_numeros-1-06"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "60069"}, "q": "C-clase.suma_numeros-3-31"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "26807"}, "q": "C-clase.suma_numeros-2-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "0"}, "q": "C-clase.suma_tramo-2-28"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "8298"}, "q": "C-clase.suma_tramo-1-19"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "6361"}, "q": "C-clase.suma_tramo-1-24"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "7529"}, "q": "C-clase.suma_tramo-2-05"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "0"}, "q": "C-clase.suma_tramo-1-17"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "16736"}, "q": "C-clase.suma_tramo-1-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "32123"}, "q": "C-clase.suma_tramo-2-30"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "5223"}, "q": "C-clase.suma_tramo-1-26"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [1, 5, 10, 11, 15, 16, 25, 29, 37, 39, 40]}, "q": "C-conjunto.comunes-2-04"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [2, 5, 7, 8, 9, 19, 22, 24, 26, 32, 38]}, "q": "C-conjunto.comunes-2-30"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [1, 3, 12, 13, 23, 25, 34, 40]}, "q": "C-conjunto.comunes-2-05"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "6"}, "q": "C-conjunto.cuantos_comunes-3-13"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "7"}, "q": "C-conjunto.cuantos_comunes-2-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "12"}, "q": "C-conjunto.cuantos_comunes-3-02"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "12"}, "q": "C-conjunto.cuantos_comunes-3-23"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "11"}, "q": "C-conjunto.cuantos_comunes-3-18"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "16"}, "q": "C-conjunto.cuantos_comunes-3-12"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "C-conjunto.cuantos_comunes-2-10"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "10"}, "q": "C-conjunto.cuantos_comunes-2-25"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "8"}, "q": "C-conjunto.cuantos_comunes-2-22"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "13"}, "q": "C-conjunto.cuantos_comunes-3-08"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "11"}, "q": "C-conjunto.cuantos_comunes-3-29"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-conjunto.cuantos_comunes-1-09"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "31"}, "q": "C-conjunto.cuantos_en_total-3-18"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "27"}, "q": "C-conjunto.cuantos_en_total-3-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "16"}, "q": "C-conjunto.cuantos_en_total-1-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "27"}, "q": "C-conjunto.cuantos_en_total-3-20"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "28"}, "q": "C-conjunto.cuantos_en_total-3-04"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "34"}, "q": "C-conjunto.cuantos_en_total-3-08"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "22"}, "q": "C-conjunto.cuantos_en_total-2-07"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.letra-1-13"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "C-contar.letra-1-05"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "7"}, "q": "C-contar.letra-1-22"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "D-contar.letra-1-12"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-contar.letra-1-01"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "D-contar.letra-1-20"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "9"}, "q": "D-contar.letra-1-31"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.letra-1-24"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.letra-1-08"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-contar.letra-1-03"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "8"}, "q": "C-contar.letra-1-10"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "D-contar.letra-1-25"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.letra-1-31"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.letra-1-04"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-contar.letra-1-27"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.letra-1-02"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.letra-1-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.letra-1-17"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.letra-1-01"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "C-contar.letra-1-29"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-contar.letra-1-04"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "10"}, "q": "D-contar.letra-1-11"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "7"}, "q": "C-contar.letra-1-20"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "D-contar.letra-1-07"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "D-contar.letra-1-06"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.letra-1-32"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "C-contar.letra-1-19"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-contar.letra-1-14"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.letra-1-26"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "8"}, "q": "C-contar.letra-1-02"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.letra-1-14"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "C-contar.letra-1-11"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "8"}, "q": "C-contar.letra-1-25"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-contar.letra-1-26"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "7"}, "q": "D-contar.letra-1-27"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.letra-1-09"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.letra-1-09"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "D-contar.letra-1-10"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "6"}, "q": "C-contar.letra-1-08"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.letra-1-16"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "D-contar.letra-1-29"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "D-contar.letra-1-30"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "6"}, "q": "C-contar.letra-1-06"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "D-contar.letra-1-23"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.letra-1-05"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "D-contar.letra-1-19"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "7"}, "q": "D-contar.letra-1-15"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.letra-1-03"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "C-contar.palabra-1-28"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "1"}, "q": "D-contar.palabra-1-06"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "1"}, "q": "C-contar.palabra-1-04"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "1"}, "q": "C-contar.palabra-1-27"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "1"}, "q": "C-contar.palabra-1-30"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "1"}, "q": "C-contar.palabra-1-16"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "C-contar.palabra-1-03"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "1"}, "q": "C-contar.palabra-1-21"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "1"}, "q": "D-contar.palabra-1-17"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "C-contar.palabras_acaban-1-04"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "D-contar.palabras_acaban-1-12"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "C-contar.palabras_con-1-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "6"}, "q": "C-contar.palabras_con-1-18"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.palabras_con-1-11"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "D-contar.palabras_con-1-27"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "9"}, "q": "D-contar.palabras_con-1-29"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "D-contar.palabras_con-1-19"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "D-contar.palabras_con-1-06"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "C-contar.palabras_con-1-26"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "C-contar.palabras_con-1-07"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "D-contar.palabras_con-1-28"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.palabras_con-1-12"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.palabras_con-1-31"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "7"}, "q": "C-contar.palabras_con-1-03"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-contar.palabras_con-1-13"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.palabras_con-1-25"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "D-contar.palabras_con-1-30"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "D-contar.palabras_con-1-22"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "D-contar.palabras_con-1-20"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "D-contar.palabras_con-1-14"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.palabras_con-1-09"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-contar.palabras_con-1-27"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "D-contar.palabras_con-1-25"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.palabras_con-1-08"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-contar.palabras_con-1-31"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "5"}, "q": "C-contar.palabras_con-1-02"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "C-contar.palabras_con-1-17"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.palabras_con-1-04"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "C-contar.palabras_con-1-22"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "3"}, "q": "C-contar.palabras_con-1-10"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "4"}, "q": "D-contar.palabras_con-1-24"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "D-contar.palabras_con-1-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "C-contar.palabras_empiezan-1-28"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "C-contar.palabras_empiezan-1-07"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "283"}, "q": "C-cuenta.division-1-06"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "781"}, "q": "C-cuenta.division-2-12"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "189"}, "q": "C-cuenta.division-1-14"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "5377"}, "q": "C-cuenta.division-2-24"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "48049"}, "q": "C-cuenta.division-3-16"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2667"}, "q": "C-cuenta.division-2-09"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "245"}, "q": "C-cuenta.division-1-30"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "17958"}, "q": "C-cuenta.expresion-3-27"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-18244"}, "q": "C-cuenta.expresion-3-20"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "24910"}, "q": "C-cuenta.expresion-2-02"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-3"}, "q": "C-cuenta.expresion-1-15"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-3480"}, "q": "C-cuenta.expresion-2-28"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "590"}, "q": "C-cuenta.expresion-2-07"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-1125"}, "q": "C-cuenta.expresion-2-29"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "7"}, "q": "C-cuenta.expresion-1-20"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "5281"}, "q": "C-cuenta.expresion-3-07"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "87932"}, "q": "C-cuenta.expresion-1-04"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "301920"}, "q": "C-cuenta.expresion-3-17"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-687"}, "q": "C-cuenta.expresion-2-13"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "560"}, "q": "C-cuenta.producto-1-28"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "376205"}, "q": "C-cuenta.producto-2-20"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "98294"}, "q": "C-cuenta.producto-2-06"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "23072"}, "q": "C-cuenta.producto-1-11"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "611277"}, "q": "C-cuenta.producto-3-17"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "1110874"}, "q": "C-cuenta.producto-2-25"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "2467834"}, "q": "C-cuenta.producto-2-17"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2050"}, "q": "C-cuenta.raiz_cuadrada-2-11"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "2180"}, "q": "C-cuenta.raiz_cuadrada-2-19"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "13827"}, "q": "C-cuenta.raiz_cuadrada-3-27"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "40"}, "q": "C-cuenta.raiz_cubica-1-08"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "167"}, "q": "C-cuenta.raiz_cubica-2-23"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "857"}, "q": "C-cuenta.raiz_cubica-3-26"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "922"}, "q": "C-cuenta.raiz_cubica-3-30"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "82"}, "q": "C-cuenta.raiz_cubica-2-22"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "904"}, "q": "C-cuenta.raiz_cubica-3-09"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-1152614"}, "q": "C-cuenta.resta-2-21"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-87460550"}, "q": "C-cuenta.resta-2-05"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-324281383471"}, "q": "C-cuenta.resta-3-06"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-211182771259"}, "q": "C-cuenta.resta-3-02"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-18275346"}, "q": "C-cuenta.resta-2-07"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-33046"}, "q": "C-cuenta.resta-1-28"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-180115280655"}, "q": "C-cuenta.resta-3-03"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "7108"}, "q": "C-cuenta.resta-1-18"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "620539092975"}, "q": "C-cuenta.suma-3-25"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "1326354261978"}, "q": "C-cuenta.suma-3-24"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "116141688"}, "q": "C-cuenta.suma-2-17"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "343"}, "q": "C-ecuacion.lineal-3-30"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "23"}, "q": "C-ecuacion.lineal-1-28"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "35"}, "q": "C-ecuacion.sistema-2-30"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "34"}, "q": "C-ecuacion.sistema-2-07"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "74"}, "q": "C-ecuacion.sistema-3-15"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [64, 172, 81, 38, 88, 65, 514, 82, 36, 574, 574, 352, 286, 376, 286, 35, 47]}, "q": "C-elemento.collatz-2-32"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [134, "4.5", 214, 278, "1.5", "16.5", "5.5", "2.5", "12.5", "8", "11.5", "20", "11", "1.5", "19", "5", "20", 142]}, "q": "C-elemento.entre_4_o_por_4-2-18"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-4, -45, -43, -24, 13, 54, 53, 31, -7, 13, -38, -2, -30, -33, -45, 13, -47, -25, 67, -29, 41, 8]}, "q": "C-elemento.menos_indice-3-20"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-21, -12, 41, 32, -14, 69, 2, 18, -45, 70, 87, 47, 7, 61, -4, 57, 61, 3, -1, -56, 0, -63, 45, 65]}, "q": "C-elemento.menos_indice-3-10"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [95, 63, 78, 59, 80, 7, 50, 79, -4, -31, 86, 81, 75, 32, -24, -10, 30, 43, 24, -34]}, "q": "C-elemento.menos_indice-3-18"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [194, 12, 294, 225, 276, 60, 126, 14, 126, 33, 228]}, "q": "C-elemento.por_2_o_por_menos_3-1-01"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [1024, 128, 1024, 512, 1024, 1024, 1024, 64]}, "q": "C-elemento.potencia_de_2-1-14"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [1024, 128, 512, 1024, 1024, 1024, 1024, 512]}, "q": "C-elemento.potencia_de_2-1-09"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [512, 512, 256, 512, 1024, 512]}, "q": "C-elemento.potencia_de_2-1-01"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "10000010111011011000"}, "q": "C-entero.cambiar_base-3-13"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "600800"}, "q": "C-entero.cambiar_base-3-02"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "1172"}, "q": "C-entero.cambiar_base-2-13"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "1010011101"}, "q": "C-entero.cambiar_base-1-04"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "390"}, "q": "C-entero.mcd-2-27"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "1491"}, "q": "C-entero.mcd-3-21"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "204"}, "q": "C-entero.mcd-1-03"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "38"}, "q": "C-entero.mcd-1-27"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "219"}, "q": "C-entero.mcd-2-06"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "176"}, "q": "C-entero.mcd-1-26"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "1407"}, "q": "C-entero.mcd-3-26"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "128"}, "q": "C-entero.mcd-2-08"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "145"}, "q": "C-entero.mcd-2-05"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "36"}, "q": "C-entero.mcd-1-25"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "26"}, "q": "C-entero.mcd-1-21"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "1099"}, "q": "C-entero.mcd-3-05"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "3543"}, "q": "C-entero.mcd-3-22"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "60"}, "q": "C-entero.mcd-1-30"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "154"}, "q": "C-entero.mcd-1-04"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "72"}, "q": "C-entero.mcd-2-24"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "163"}, "q": "C-entero.mcd-2-17"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "261"}, "q": "C-entero.mcd-2-07"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "1820319"}, "q": "C-entero.mcm-3-22"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "322245"}, "q": "C-entero.mcm-3-05"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "65772"}, "q": "C-entero.mcm-3-20"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "160"}, "q": "C-entero.mcm-1-24"}
+{"bien": true, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [7, 43], "unicos": true}, "q": "C-entero.primos-1-25"}
+{"bien": true, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [3, 43], "unicos": true}, "q": "C-entero.primos-1-10"}
+{"bien": false, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [2, 3, 67], "unicos": true}, "q": "C-entero.primos-3-05"}
+{"bien": true, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [3, 43], "unicos": true}, "q": "C-entero.primos-2-07"}
+{"bien": false, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [31, 83], "unicos": true}, "q": "C-entero.primos-2-25"}
+{"bien": false, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [23, 41], "unicos": true}, "q": "C-entero.primos-1-29"}
+{"bien": true, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [19, 29, 89], "unicos": true}, "q": "C-entero.primos-2-22"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "70800"}, "q": "D-entero.redondear-1-12"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "420000"}, "q": "C-entero.redondear-1-02"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "67800"}, "q": "D-entero.redondear-1-24"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "2220"}, "q": "C-entero.redondear-1-16"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "19"}, "q": "C-entero.resto-2-02"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "12"}, "q": "C-entero.resto-1-28"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "310"}, "q": "C-entero.resto-2-19"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "663"}, "q": "C-entero.resto-2-17"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "36"}, "q": "C-entero.resto-1-24"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "63"}, "q": "C-entero.resto-1-08"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "11"}, "q": "C-entero.resto-2-29"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "543"}, "q": "C-entero.resto-2-16"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "25"}, "q": "C-entero.resto-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["realiar"]}, "q": "C-erratas.encontrar-1-03"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["paarque"]}, "q": "C-erratas.encontrar-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["vlover"]}, "q": "D-erratas.encontrar-1-01"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["clutivadas"]}, "q": "D-erratas.encontrar-1-18"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tropicaes"]}, "q": "C-erratas.encontrar-1-13"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["espeties"]}, "q": "D-erratas.encontrar-1-02"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tiepmo"]}, "q": "D-erratas.encontrar-1-28"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["msical"]}, "q": "C-erratas.encontrar-1-22"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ciduadana"]}, "q": "C-erratas.encontrar-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["gbbierno"]}, "q": "D-erratas.encontrar-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tclento"]}, "q": "C-erratas.encontrar-1-19"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["cpncluye"]}, "q": "D-erratas.encontrar-1-17"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["disposicionees"]}, "q": "C-erratas.encontrar-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["exastamente"]}, "q": "D-erratas.encontrar-1-10"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["pmbladores"]}, "q": "D-erratas.encontrar-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["partr"]}, "q": "D-erratas.encontrar-1-30"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["cueta"]}, "q": "D-erratas.encontrar-1-27"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["aueomóvil"]}, "q": "D-erratas.encontrar-1-22"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["gobidrno"]}, "q": "C-erratas.encontrar-1-01"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["sigueintes"]}, "q": "C-erratas.encontrar-1-08"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["amgunos"]}, "q": "C-erratas.encontrar-1-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["empszó"]}, "q": "D-erratas.encontrar-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["hombers"]}, "q": "D-erratas.encontrar-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ricuperó"]}, "q": "C-erratas.encontrar-1-28"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["cnsumo"]}, "q": "D-erratas.encontrar-1-24"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["mnarca"]}, "q": "C-erratas.encontrar-1-06"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["comecriantes"]}, "q": "D-erratas.encontrar-1-06"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["pimer"]}, "q": "D-erratas.encontrar-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["productiividad"]}, "q": "D-erratas.encontrar-1-04"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["mnera"]}, "q": "D-erratas.encontrar-1-25"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["consgiuió"]}, "q": "C-erratas.encontrar-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["pleícula"]}, "q": "C-erratas.encontrar-1-09"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["amigoos"]}, "q": "C-erratas.encontrar-1-17"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["heelechos"]}, "q": "D-erratas.encontrar-1-12"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["exisaen"]}, "q": "D-erratas.encontrar-1-08"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["predomniantes"]}, "q": "D-erratas.encontrar-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["transportaado"]}, "q": "D-erratas.encontrar-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["slinas"]}, "q": "C-erratas.encontrar-1-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["protestnate"]}, "q": "C-erratas.encontrar-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["fueorn"]}, "q": "C-erratas.encontrar-1-10"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["francesse"]}, "q": "C-erratas.encontrar-1-04"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["maracdo"]}, "q": "D-erratas.encontrar-1-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["itinetante"]}, "q": "C-erratas.encontrar-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["nuemrosas"]}, "q": "C-erratas.encontrar-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["lograrron"]}, "q": "C-erratas.encontrar-1-11"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["oscro"]}, "q": "D-erratas.encontrar-1-15"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["prisioes"]}, "q": "C-erratas.encontrar-1-23"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["haabitada"]}, "q": "C-erratas.encontrar-1-24"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["elerció"]}, "q": "C-erratas.encontrar-1-27"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["enterrramientos"]}, "q": "D-erratas.encontrar-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["variias"]}, "q": "C-erratas.encontrar-1-02"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ópticoos"]}, "q": "C-erratas.encontrar-1-30"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["fieata"]}, "q": "D-erratas.encontrar-1-23"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["mejerar"]}, "q": "C-erratas.encontrar-1-25"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["árbolles"]}, "q": "D-erratas.encontrar-1-09"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["marifl"]}, "q": "D-erratas.encontrar-1-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["La serie se sitúa en un futuro incierto pero muy cercano al presente."]}, "q": "C-erratas.tildes-1-21"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["La arcilla es tan fina y bien quemada que resulta inútil para cocinar."]}, "q": "D-erratas.tildes-1-01"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Su estructura lógica es exactamente la misma que la física."]}, "q": "C-erratas.tildes-1-06"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Tampoco se le presentó al juez instructor."]}, "q": "D-erratas.tildes-1-08"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Es una de las fortalezas mejor conservadas del país."]}, "q": "C-erratas.tildes-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Necesita iluminación alta y corriente de moderada a fuerte."]}, "q": "C-erratas.tildes-1-04"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Los anillos presentan diversas formas que pueden ser importantes en la identificación del hongo."]}, "q": "D-erratas.tildes-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Estos se negaron a aceptar la decisión del consejo."]}, "q": "D-erratas.tildes-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Actualmente se encuentra en grave peligro de extinción."]}, "q": "C-erratas.tildes-1-13"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["A continuación se muestran algunos modelos."]}, "q": "D-erratas.tildes-1-02"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Por tanto muchos aspectos biológicos son todavía desconocidos."]}, "q": "C-erratas.tildes-1-28"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Los nombres no usados están marcados con gris."]}, "q": "C-erratas.tildes-1-10"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Además le permitieron ejercer un elevado control sobre la producción."]}, "q": "D-erratas.tildes-1-22"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["La música industrial bebe de numerosos predecesores."]}, "q": "D-erratas.tildes-1-17"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Prácticamente en su totalidad en personajes secundarios."]}, "q": "D-erratas.tildes-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Se convirtió en madrastra de los dos hijos de su marido."]}, "q": "D-erratas.tildes-1-28"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Uno de los oficiales murió a consecuencia de sus heridas."]}, "q": "C-erratas.tildes-1-03"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Tate perdió la pelea por sumisión en la tercera ronda."]}, "q": "C-erratas.tildes-1-11"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Muchos de estos títulos fueron los cuentos de nunca acabar."]}, "q": "C-erratas.tildes-1-31"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Antiguamente la zona era una plantación."]}, "q": "D-erratas.tildes-1-09"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["La caballería la forman tres grupos de cuatro jinetes."]}, "q": "D-erratas.tildes-1-11"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["La descripción que sigue supone que la reacción química es de tipo elemental."]}, "q": "D-erratas.tildes-1-30"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Acoge igualmente un espacio consagrado a las demostraciones públicas de preparación del chocolate."]}, "q": "D-erratas.tildes-1-19"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Tuvo una extensa producción en temas científicos y literarios."]}, "q": "C-erratas.tildes-1-20"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Ahí cientos de peces juveniles se protegen de los depredadores."]}, "q": "C-erratas.tildes-1-27"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Encuentran un laboratorio militar y un camión cuyo equipo ha desaparecido."]}, "q": "D-erratas.tildes-1-04"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Los críticos complementan la película con comentarios muy positivos."]}, "q": "C-erratas.tildes-1-08"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Su carrera ascendió rápidamente a consecuencia de sus virtudes artísticas."]}, "q": "C-erratas.tildes-1-12"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["La votación se realizó mediante correo."]}, "q": "D-erratas.tildes-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Se trata de una patología bilateral."]}, "q": "C-erratas.tildes-1-17"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["No son necesarias las muestras estadísticas."]}, "q": "D-erratas.tildes-1-23"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Se tiene conocimiento de la existencia de comunidades judías desde tiempos remotos."]}, "q": "C-erratas.tildes-1-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Sirve de lugar turístico y se puede visitar previa coordinación."]}, "q": "D-erratas.tildes-1-18"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Muchos espacios naturales del país están sujetos a diferentes figuras de protección."]}, "q": "D-erratas.tildes-1-15"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Actualmente no dispone de representación en su vertiente política."]}, "q": "D-erratas.tildes-1-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Las canciones del juego son de música rock."]}, "q": "C-erratas.tildes-1-01"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Los datos astronómicos no podrían durar siempre."]}, "q": "D-erratas.tildes-1-10"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Es la única novela del autor publicada en vida."]}, "q": "C-erratas.tildes-1-22"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["En su concepción era una estación mixta de pasajeros y mercancías."]}, "q": "D-erratas.tildes-1-27"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["No hay identificación de su cuerpo."]}, "q": "D-erratas.tildes-1-03"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Dependiendo de la realización culinaria puede ir con o sin piel."]}, "q": "C-erratas.tildes-1-15"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Su hábitat natural son campos de gramíneas de clima templado."]}, "q": "D-erratas.tildes-1-12"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Una actividad económica importante del municipio es la producción vinícola."]}, "q": "C-erratas.tildes-1-19"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Químicamente es una sal de aluminio compleja."]}, "q": "D-erratas.tildes-1-31"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Ella era una aristócrata de ascendencia judía."]}, "q": "D-erratas.tildes-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Existen dos clases de economías en la provincia."]}, "q": "D-erratas.tildes-1-21"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["02/04/2017"]}, "q": "D-fecha.formato-1-01"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["07/02/1879"]}, "q": "C-fecha.formato-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["26/10/1675"]}, "q": "C-fecha.formato-1-19"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-15, -2, 66, 67, -63, 27]}, "q": "C-filtro.enteros-1-26"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-97, -61, 55, 48, -12, -49, -69, -63]}, "q": "C-filtro.enteros-3-27"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [63, 76, -11, 79]}, "q": "C-filtro.enteros-1-12"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [86, 75, -72, -14, 5, 36, 77, 14]}, "q": "C-filtro.enteros-3-30"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [31, -70, 86, -34, -39, -56]}, "q": "C-filtro.enteros-1-13"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [26, 75, 86, -97, -27, -57]}, "q": "C-filtro.enteros-1-10"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [82, -60, -48, 67]}, "q": "C-filtro.enteros-1-05"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-14, -75, 2, -76, -15, 82, -49, 98, -28, 67, -89, 92, -10, -66, -93]}, "q": "C-filtro.enteros-3-01"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-83, 14, 29, -24, 26, 23, 37, 36, 97, -35, 69, -68, 79, 9, 59]}, "q": "C-filtro.enteros-3-20"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [818, 636, 727]}, "q": "C-filtro.misma_cifra-2-02"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [676, 717, 383, 989, 464, 646]}, "q": "C-filtro.misma_cifra-3-13"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [141, 191]}, "q": "C-filtro.misma_cifra-1-03"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [989, 646, 898, 313, 717, 535]}, "q": "C-filtro.misma_cifra-3-06"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [606, 151]}, "q": "C-filtro.misma_cifra-1-18"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [929, 818, 131]}, "q": "C-filtro.misma_cifra-2-16"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [656, 828]}, "q": "C-filtro.misma_cifra-2-01"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [79, 43, 89, 83, 31, 101, 47]}, "q": "C-filtro.primos-3-12"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [53, 2, 29, 61, 13, 101]}, "q": "C-filtro.primos-1-18"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [250, 290, 174, 98, 16, 132, 90, 222]}, "q": "C-filtro.sin_impares-3-04"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [23, 121, 82, 91, 197, 128, 139, 83, 211, 22, 116]}, "q": "C-filtro.sin_multiplos_de_3-2-21"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [233, 249, 237, 197, 25, 121, 15, 21, 65, 139, 47, 21]}, "q": "C-filtro.sin_pares-3-18"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [183, 243, 257, 297, 133, 23, 65, 165, 163, 29, 207, 89, 237]}, "q": "C-filtro.sin_pares-3-13"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [173, 299, 119, 285]}, "q": "C-filtro.sin_pares-1-02"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-4542"}, "q": "C-funcion.valor-2-30"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-26679"}, "q": "C-funcion.valor-3-01"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-53"}, "q": "C-funcion.valor-1-22"}
+{"bien": true, "corrector": "hora/1", "parametros": {"respuesta": "13:07"}, "q": "D-hora.antes-1-05"}
+{"bien": false, "corrector": "hora/1", "parametros": {"respuesta": "16:56"}, "q": "D-hora.antes-1-01"}
+{"bien": false, "corrector": "hora/1", "parametros": {"respuesta": "16:29"}, "q": "D-hora.antes-1-16"}
+{"bien": true, "corrector": "hora/1", "parametros": {"respuesta": "13:39"}, "q": "D-hora.antes-1-03"}
+{"bien": true, "corrector": "hora/1", "parametros": {"respuesta": "23:40"}, "q": "D-hora.despues-1-28"}
+{"bien": true, "corrector": "hora/1", "parametros": {"respuesta": "16:33"}, "q": "C-hora.despues-1-08"}
+{"bien": true, "corrector": "hora/1", "parametros": {"respuesta": "15:12"}, "q": "C-hora.despues-1-13"}
+{"bien": true, "corrector": "hora/1", "parametros": {"respuesta": "22:38"}, "q": "D-hora.despues-1-23"}
+{"bien": true, "corrector": "hora/1", "parametros": {"respuesta": "16:25"}, "q": "C-hora.despues-1-05"}
+{"bien": true, "corrector": "hora/1", "parametros": {"respuesta": "13:52"}, "q": "D-hora.despues-1-05"}
+{"bien": true, "corrector": "hora/1", "parametros": {"respuesta": "16:01"}, "q": "D-hora.despues-1-24"}
+{"bien": false, "corrector": "hora/1", "parametros": {"respuesta": "11:53"}, "q": "C-hora.despues-1-25"}
+{"bien": false, "corrector": "hora/1", "parametros": {"respuesta": "21:43"}, "q": "D-hora.despues-1-03"}
+{"bien": true, "corrector": "hora/1", "parametros": {"respuesta": "23:23"}, "q": "C-hora.despues-1-11"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "398"}, "q": "C-hora.entre-1-05"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "450"}, "q": "D-hora.entre-1-28"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "984"}, "q": "C-hora.entre-1-28"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "539"}, "q": "C-hora.entre-1-02"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "792"}, "q": "D-hora.entre-1-17"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "748"}, "q": "C-hora.entre-1-26"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "758"}, "q": "D-hora.entre-1-02"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "1143"}, "q": "C-hora.entre-1-25"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "484"}, "q": "C-hora.entre-1-11"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [127, 198, 150, 181, 141]}, "q": "C-interior.maximo-2-23"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [173, 131, 163, 199, 181, 130, 196]}, "q": "C-interior.maximo-3-04"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [193, 147, 148, 139]}, "q": "C-interior.maximo-2-24"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-100, -1350, -21, 322560, 840, -315]}, "q": "C-interior.producto-2-14"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-567, 81, 0]}, "q": "C-interior.producto-1-01"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [0, -1944000, 0, -96000, -37324800, 211680, 4500, 0, 0, 16588800, 326592, 0]}, "q": "C-interior.producto-3-02"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [45, -480, 2688, 86400, 2520]}, "q": "C-interior.producto-2-03"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 2646, -25, 270, 1620]}, "q": "C-interior.producto-1-05"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-1, 63, 297, 45, 405, 19683]}, "q": "C-interior.producto_impares-2-03"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-9, 63, -7, -7]}, "q": "C-interior.producto_impares-1-18"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-405, -441, -405, 567, 9, 7, 3, -945]}, "q": "C-interior.producto_impares-2-19"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 0, 63]}, "q": "C-interior.producto_impares-1-25"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [0, 2, 2, 0, -8]}, "q": "C-interior.producto_pares-1-13"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [0, 6, 6, -48]}, "q": "C-interior.producto_pares-2-18"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, -8, 96, 12, -4, -2304]}, "q": "C-interior.producto_pares-2-08"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [189, 63, 104, 216, 53, 53, 23, 116, -18, 22, -9, 32]}, "q": "C-interior.suma_por_indice-3-06"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [72, 89, 79, -11, 21, 68, -4, -5, 10, -2, -15]}, "q": "C-interior.suma_por_indice-3-10"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, -21, -23, 22, 28]}, "q": "C-interior.suma_por_indice-1-28"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["es el miembro más peqweño y de registro más agwdo de la familia"]}, "q": "D-letras.cambiar-1-05"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["su funczón temprana fue la defenszva"]}, "q": "D-letras.cambiar-1-22"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["esta separa a lqs simpatizantes lqcales y visitantes"]}, "q": "C-letras.cambiar-1-03"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["kcvttvck"]}, "q": "C-letras.palindromo-2-32"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["phtxthp"]}, "q": "C-letras.palindromo-2-19"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["vmjnnjmv"]}, "q": "C-letras.palindromo-2-04"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["plzzlp"]}, "q": "C-letras.palindromo-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["qsznzsq"]}, "q": "C-letras.palindromo-2-30"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["cn jmpls rfrds  cd n d sts spcldds", "cn jmpls rfrds cd n d sts spcldds"]}, "q": "C-letras.sin_vocales-1-20"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["n nngn d sts nsttcns f brllnt", "n nngn d sts nsttcns f brllnt"]}, "q": "C-letras.sin_vocales-1-29"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["wHCqRvdXmkzbs"]}, "q": "C-letras.subcadena_comun-3-03"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["dPG"]}, "q": "C-letras.subcadena_comun-1-10"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["tnG"]}, "q": "C-letras.subcadena_comun-1-11"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["rNtWz"]}, "q": "C-letras.subcadena_comun-2-15"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["rqbm"]}, "q": "C-letras.subcadena_comun-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["ztw"]}, "q": "C-letras.subcadena_comun-1-28"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["L", "Y", "2417"]}, "q": "C-lista.cada_i-1-11"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["s", "F", "8047", "K", "Y", "7469", "3941", "4198"]}, "q": "C-lista.cada_i-3-15"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [183, -86, 67, 79, 43, -77, 193, -83, 185, 86, 157, 18, 181, 45, -2, 36, 164, -27]}, "q": "C-lista.cambiar_extremos-3-12"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-78, 51, 123, 41, 74, 67, -77, 140, -21, 42, 87, 13, 160, 194, 43, 47, 4, 187, 114, -98, 88, 26]}, "q": "C-lista.cambiar_extremos-3-21"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [148, 19, -94, -80, -29, 6, -51, 54, 92, -31, 189, 133, 37, -2, 2, -19]}, "q": "C-lista.cambiar_extremos-2-30"}
+{"bien": true, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [["2", "67", "l", "78"], ["o", "67", "l", "78"], ["o", "2", "l", "78"], ["o", "2", "67", "78"], ["o", "2", "67", "l"]]}, "q": "C-lista.combinaciones-2-18"}
+{"bien": true, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [["97", "64", "85"], ["m", "64", "85"], ["m", "97", "85"], ["m", "97", "64"]]}, "q": "C-lista.combinaciones-2-17"}
+{"bien": false, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [["30", "61", "3", "25", "m", "54", "23"], ["67", "61", "3", "25", "m", "54", "23"], ["67", "30", "3", "25", "m", "54", "23"], ["67", "30", "61", "25", "m", "54", "23"], ["67", "30", "61", "3", "m", "54", "23"], ["67", "30", "61", "3", "25", "54", "23"], ["67", "30", "61", "3", "25", "m", "23"], ["67", "30", "61", "3", "25", "m", "54"]]}, "q": "C-lista.combinaciones-3-09"}
+{"bien": false, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [["83", "69", "5", "28", "c", "p", "66", "51"], ["26", "69", "5", "28", "c", "p", "66", "51"], ["26", "83", "5", "28", "c", "p", "66", "51"], ["26", "83", "69", "28", "c", "p", "66", "51"], ["26", "83", "69", "5", "c", "p", "66", "51"], ["26", "83", "69", "5", "28", "p", "66", "51"], ["26", "83", "69", "5", "28", "c", "66", "51"], ["26", "83", "69", "5", "28", "c", "p", "51"], ["26", "83", "69", "5", "28", "c", "p", "66"]]}, "q": "C-lista.combinaciones-3-07"}
+{"bien": true, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [["91", "99", "59"], ["q", "99", "59"], ["q", "91", "59"], ["q", "91", "99"]]}, "q": "C-lista.combinaciones-2-04"}
+{"bien": false, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [21, 16]}, "q": "C-lista.dos_que_suman-3-29"}
+{"bien": true, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": [18, 24]}, "q": "C-lista.dos_que_suman-3-27"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [426, 916, 536, 89, 853, 911, 789, 588, 514, 382, 881, 508, 881, 161, 870, 136, 141, 181, 206, 198, 814, 863, 357, 296, 659, 891, -8, 523, 322, 558, 474, 70, 998, 348, 872, 244, 796]}, "q": "C-lista.invertir-3-32"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [765, 338, 193, 577, 709, 710, 395, 872, 892, 935, 998, -74, 340, 641, 226, 181, 429, 54, 871, 159, 467, 24, 448, 97, 564, -48, 552, 323, 722, 135, -35, 820, 178, 704, 942, 547, 900]}, "q": "C-lista.invertir-3-30"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [874, 170, 211, 804, 501, 823, 913, 503, 506, 562, -75, 23, 893, 204, 509, 592, 672, 598, 952, 459, 600, 237, 191, 196, 415, 504, 202, 949, 59, 187]}, "q": "C-lista.invertir-3-08"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "347"}, "q": "C-lista.k_mayor-2-09"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "373"}, "q": "C-lista.k_mayor-3-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "293"}, "q": "C-lista.k_mayor-3-29"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "321"}, "q": "C-lista.k_mayor-2-12"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-43"}, "q": "C-lista.k_menor-1-18"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-148"}, "q": "C-lista.mayor_absoluto-2-24"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "138"}, "q": "C-lista.mayor_absoluto-2-26"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "407"}, "q": "C-lista.mayor_distancia-2-02"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "428"}, "q": "C-lista.mayor_distancia-2-32"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "231"}, "q": "C-lista.mayor_distancia-1-31"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "41.750", "tolerancia": "0.0011"}, "q": "C-lista.media-1-27"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "23.000", "tolerancia": "0.0011"}, "q": "C-lista.media-2-22"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "17.583", "tolerancia": "0.0011"}, "q": "C-lista.media-3-26"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "106"}, "q": "C-lista.mediana-3-30"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "101"}, "q": "C-lista.mediana-2-28"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "74"}, "q": "C-lista.mediana-3-21"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "140"}, "q": "C-lista.mediana-2-03"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "109"}, "q": "C-lista.mediana-3-11"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "146"}, "q": "C-lista.mediana-3-18"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "63"}, "q": "C-lista.mediana-2-20"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "87"}, "q": "C-lista.mediana-3-05"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "150"}, "q": "C-lista.mediana-2-23"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "80"}, "q": "C-lista.mediana-3-19"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "59"}, "q": "C-lista.mediana-3-03"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-7"}, "q": "C-lista.mediana-3-31"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "96"}, "q": "C-lista.mediana-2-09"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "64"}, "q": "C-lista.mediana-2-24"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "10"}, "q": "C-lista.menor_distancia-2-32"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "2"}, "q": "C-lista.menor_distancia-2-25"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["0.214", "0.196", "0.036", "0.321", "0.232"], "tolerancia": "0.0011"}, "q": "C-lista.normalizar-2-15"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["0.113", "0.093", "0.062", "0.031", "0.093", "0.155", "0.165", "0.196", "0.093"], "tolerancia": "0.0011"}, "q": "C-lista.normalizar-3-13"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["0.194", "0.222", "0.167", "0.361", "0.056"], "tolerancia": "0.0011"}, "q": "C-lista.normalizar-2-03"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["E", "4615", "Q", "V", "3922", "A", "y", "E", "1910", "7989", "W", "Z", "6858", "1631", "g", "6561", "Q", "9542", "5432"]}, "q": "C-lista.primeros-3-26"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["5324", "6191", "J", "8031", "150", "i", "a", "r", "i", "7767", "H", "G"]}, "q": "C-lista.primeros-3-02"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [30240, 25920, 30240, 30240, 60480, 22680, 36288]}, "q": "C-lista.producto_del_resto-3-09"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [8064, 4032, 2304, 5376, 2016, 8064, 2688]}, "q": "C-lista.producto_del_resto-3-19"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [648, 1620, 540, 540, 360, 3240]}, "q": "C-lista.producto_del_resto-2-17"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [45, -9, 77, 50, 29, 120, -24]}, "q": "C-lista.quitar_extremos-1-21"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [31, -52, 121, 49, -69, 35]}, "q": "C-lista.quitar_extremos-1-13"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-48, 93, 1, -25, 148, 28, 154, 62, 64]}, "q": "C-lista.quitar_extremos-2-18"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-53, -56, 146, 168, 90, 128, 25]}, "q": "C-lista.quitar_extremos-1-16"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [41, 0, 189, -59, -42, 31, 18, 115, -25, 164, 152, 72, -62, 118, -64, -81, -35, 128]}, "q": "C-lista.quitar_extremos-3-21"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-38, 21, -68, 36, -24, 152, -46, 46, -58, 1, 32, -18, 130, 57, 132, 51, 153, 149]}, "q": "C-lista.quitar_extremos-3-26"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [90, -67, 10, 82, 124, 147, 85, 54, -2, 30, 5, 98, -69, 150, 32, -59, -76, -65]}, "q": "C-lista.quitar_extremos-3-23"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [172, 183, 181, 94, -29, 143, 73]}, "q": "C-lista.quitar_extremos-1-29"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "471"}, "q": "C-lista.recorrido-3-14"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "468"}, "q": "C-lista.recorrido-2-17"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "415"}, "q": "C-lista.recorrido-3-19"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["B", "w", "7451", "1465", "h"]}, "q": "C-lista.sin_ultimos-1-10"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["i", "6014", "7279", "A", "3624", "1194", "Z", "E"]}, "q": "C-lista.sin_ultimos-3-24"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["10", "k", "M", "3732", "2689"]}, "q": "C-lista.sin_ultimos-2-14"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["U", "3962"]}, "q": "C-lista.sin_ultimos-2-15"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["f", "2835", "X", "3146", "z", "4967", "641", "u", "M"]}, "q": "C-lista.sin_ultimos-2-04"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["E", "l", "2233", "H", "Q", "5281", "5950", "6856", "v", "298", "z", "t", "1631", "6214"]}, "q": "C-lista.sin_ultimos-3-32"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["7990", "5703", "M", "6785", "q", "4979", "6152", "5375", "7529", "5315", "4190", "e", "2502", "j", "P"]}, "q": "C-lista.sin_ultimos-3-30"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["E", "g"]}, "q": "C-lista.sin_ultimos-1-01"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["1119", "T", "1687", "1521", "6724"]}, "q": "C-lista.sin_ultimos-3-26"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["V", "I", "5390", "5172"]}, "q": "C-lista.sin_ultimos-1-11"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["4682", "e", "S", "h"]}, "q": "C-lista.sin_ultimos-3-08"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["b", "f", "Z", "8331", "z"]}, "q": "C-lista.sin_ultimos-1-04"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["1738", "9631", "6893", "U", "i", "q", "766", "399", "z"]}, "q": "C-lista.sin_ultimos-3-17"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["7500", "4427"]}, "q": "C-lista.sin_ultimos-3-02"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["S", "J", "R", "8767", "1859", "Q", "7899", "6378", "o"]}, "q": "C-lista.sin_ultimos-3-22"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["2799", "5376"]}, "q": "C-lista.sin_ultimos-1-24"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["5350", "u", "H", "8290", "c", "S", "588", "m", "b", "J", "5064", "L", "u"]}, "q": "C-lista.sin_ultimos-3-03"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["2992", "5289", "6266", "a", "9391", "z", "4333", "K", "6801", "w", "v", "H", "n", "5342", "5513"]}, "q": "C-lista.sin_ultimos-3-18"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["3848", "4956", "u", "n", "8696", "x", "T"]}, "q": "C-lista.sin_ultimos-2-18"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["1176", "k", "k", "T", "8268", "h", "H", "4506", "125"]}, "q": "C-lista.subsecuencia_comun-3-03"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["A", "6459", "k", "2622"]}, "q": "C-lista.subsecuencia_comun-1-22"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [15, 71, 120, 63, 20, 108, 22, -32, -7, 96, 14, 7, 98, -24, 27, -18, 56, 108, 14, 53, 54, 50, -35]}, "q": "C-lista.sumar_uno_a_todos-3-06"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [12, -17, 121, -16, -42, 5, 32, 121, 53, -21, 107, -9, 99, 96, 3, 106]}, "q": "C-lista.sumar_uno_a_todos-2-26"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["8077", "3946", "v", "S", "i", "h", "C"]}, "q": "C-lista.tramo-2-10"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["C", "U", "7471", "6890", "Z", "Q"]}, "q": "C-lista.tramo-1-19"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["J", "P", "2842", "3817", "4250", "y", "i", "3928", "v", "7387", "g", "3689", "g", "r", "9551"]}, "q": "C-lista.tramo-3-28"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["6517", "b", "1497", "M", "q", "66", "8027", "6502", "7922", "3765", "E", "8268", "e", "6035", "O"]}, "q": "C-lista.tramo-3-08"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["s", "8878", "8626", "n", "5214", "4272", "k"]}, "q": "C-lista.tramo-2-28"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["u", "853", "6070", "g", "W", "f", "9360"]}, "q": "C-lista.tramo-2-11"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["y", "m", "728"]}, "q": "C-lista.tramo-1-11"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["5265", "H", "G", "b", "S", "5544", "z", "i", "4093", "5307"]}, "q": "C-lista.tramo-3-32"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["2133", "E", "q", "2827"]}, "q": "C-lista.tramo-1-20"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["1817", "1153", "7863", "G", "6175", "7988"]}, "q": "C-lista.tramo-1-15"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["6670", "3168", "h", "1279", "R", "8591", "2903", "8027", "7574", "f", "G", "2345", "w", "f"]}, "q": "C-lista.tramo-3-27"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["8006", "9007", "G", "9654", "1238", "2612"]}, "q": "C-lista.tramo-2-15"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["9902", "8588", "U", "v", "u", "r", "a", "L"]}, "q": "C-lista.tramo-2-08"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["6280", "g", "R", "5943", "8465", "4432"]}, "q": "C-lista.tramo-1-16"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["X", "L", "7039", "h", "2344", "O"]}, "q": "C-lista.tramo-1-29"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["315", "I", "a", "1994", "o", "d", "3313", "752", "8085", "1878", "9314"]}, "q": "C-lista.tramo-3-24"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["4011", "M", "2532", "4233", "z", "H"]}, "q": "C-lista.tramo-2-25"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["35", "8440", "N", "9091", "6468", "O", "6726"]}, "q": "C-lista.tramo-2-27"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["4692", "C", "2517", "G", "3773", "2023", "P", "G", "A", "5531", "N", "5255"]}, "q": "C-lista.tramo-3-22"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["6298", "h", "X", "7124", "7211", "9666", "8158"]}, "q": "C-lista.tramo-2-01"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["5101", "1300", "437", "N", "x", "E", "2922", "6065", "X", "8546", "u", "2582", "e", "d", "7572"]}, "q": "C-lista.tramo-3-23"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["7860", "n", "t", "b"]}, "q": "C-lista.tramo-1-31"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["8840", "k", "2381", "i", "z", "2789", "4055", "k", "2718", "b"]}, "q": "C-lista.tramo-3-19"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["B", "x", "j", "T", "N", "C", "6911", "m", "M"]}, "q": "C-lista.tramo-3-03"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["C", "9696", "a", "7634", "G", "7726"]}, "q": "C-lista.tramo-2-13"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["R", "472", "769", "F", "7768", "488", "V"]}, "q": "C-lista.tramo-2-19"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["n", "778", "3380", "s", "4481", "7095", "Y", "3449", "6841", "J"]}, "q": "C-lista.tramo-3-16"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["d", "4166", "C", "1948", "l"]}, "q": "C-lista.tramo-1-26"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["K", "3985", "7885", "3578", "t", "8855"]}, "q": "C-lista.tramo-1-14"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["G", "L", "4626", "Z", "579", "w", "9476", "4603"]}, "q": "C-lista.tramo-2-21"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["3938", "7611", "6526", "o", "l"]}, "q": "C-lista.tramo-1-01"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["7750", "K", "Y", "k", "3123", "3764", "a", "b", "K"]}, "q": "C-lista.tramo-2-04"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["U", "R", "K", "A", "9261", "X", "D", "H", "9878", "5141", "768", "9377", "a", "8422"]}, "q": "C-lista.tramo-3-12"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["Z", "v", "3077", "j", "7450", "4781"]}, "q": "C-lista.tramo-1-24"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["n", "7045", "5250", "4083", "6322", "8255", "r", "5647", "d", "5819", "x", "J", "9971"]}, "q": "C-lista.tramo-3-18"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["q", "3876", "f", "6659", "J", "G", "q", "M", "4301", "3826"]}, "q": "C-lista.tramo-2-32"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["7691", "5679", "r", "6937", "344", "H", "7049", "B", "8529", "7623", "g", "F", "r", "a"]}, "q": "C-lista.tramo-3-10"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["493", "x", "f", "9662", "r", "u"]}, "q": "C-lista.tramo-1-23"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["2317", "M", "x", "E", "u", "9480", "4787", "1418", "M", "a", "X", "I", "1629"]}, "q": "C-lista.tramo-3-04"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["5590", "n", "2840", "96", "3915", "B", "q", "9833", "4723", "Q", "M", "K", "k", "5959"]}, "q": "C-lista.tramo-3-02"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["3462", "638", "F", "8417", "G", "d", "2027", "806", "3020", "8556"]}, "q": "C-lista.tramo-2-29"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["v", "2004", "X", "u", "S", "1317", "1356", "d", "z"]}, "q": "C-lista.tramo-3-13"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["U", "2248", "k", "2421", "i"]}, "q": "C-lista.tramo-1-21"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["334", "G", "J", "4363", "2079", "i", "H", "9330", "687", "9796", "D", "3150", "L", "4562", "C"]}, "q": "C-lista.tramo-3-20"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["F", "J", "l", "5390", "o", "S", "6905"]}, "q": "C-lista.tramo-2-16"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["9376", "C"]}, "q": "C-lista.tramo-1-07"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["g", "a", "2631", "p", "3809", "7205", "6798", "Z", "N"]}, "q": "C-lista.tramo-3-14"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["o", "F"]}, "q": "C-lista.tramo-1-18"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["461", "7793", "3475", "6836"]}, "q": "C-lista.tramo-1-08"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["K", "Q", "X", "3082", "b", "Z", "726", "c", "553", "D"]}, "q": "C-lista.tramo-2-12"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["c", "3575", "7827", "9730"]}, "q": "C-lista.tramo-1-25"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["E", "3824", "Q", "7203"]}, "q": "C-lista.tramo-1-10"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["c", "g", "m", "7525", "9256"]}, "q": "C-lista.tramo-1-03"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["9441", "w", "r", "X", "z", "2796", "4942", "4648", "Y"]}, "q": "C-lista.tramo-3-29"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["8574", "685", "5976", "9195", "e", "v", "9793", "C", "3934"]}, "q": "C-lista.tramo-3-21"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["7737", "J", "d", "3746", "J", "x", "n", "w", "9145", "v"]}, "q": "C-lista.tramo-3-06"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["9569", "310", "8064", "5355", "440", "8878", "t", "7516", "t", "1657", "R", "s"]}, "q": "C-lista.tramo-3-25"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["D", "5099", "R", "7681", "r"]}, "q": "C-lista.tramo-1-02"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["v", "6310", "1724", "F", "A", "8741", "n", "4202", "E", "g", "8264", "g", "6652", "7235"]}, "q": "C-lista.tramo-3-17"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["1283", "5144", "X", "v", "F", "v", "4731", "6772", "4794", "3592", "7565", "3869", "4439"]}, "q": "C-lista.tramo-3-26"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["z", "4867", "R", "9255", "d", "S"]}, "q": "C-lista.tramo-2-30"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["L", "S", "4022", "A", "E", "W", "312", "5372", "6479", "n", "j", "4026", "5303"]}, "q": "C-lista.tramo-3-31"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["9561", "8071", "p", "H", "9109"]}, "q": "C-lista.tramo-1-06"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["4273", "d", "2282", "6101", "p", "7327", "d", "238", "j", "b"]}, "q": "C-lista.tramo-2-31"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["4386", "o", "A", "o"]}, "q": "C-lista.tramo-1-22"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["k", "3284", "8944"]}, "q": "C-lista.tramo-1-04"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["y", "G", "2610", "6221", "3644", "2382", "k", "7207", "9524"]}, "q": "C-lista.tramo-3-30"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["6222", "v", "2143", "2968", "3898"]}, "q": "C-lista.tramo-1-05"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["e", "5471", "x", "5232", "1951", "l", "k"]}, "q": "C-lista.tramo-2-22"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["1392", "1888", "p", "303"]}, "q": "C-lista.tramo-1-12"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["1502", "463", "j", "v"]}, "q": "C-lista.tramo-1-32"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["863", "g", "W", "D", "l"]}, "q": "C-lista.tramo-2-03"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["2085", "4816", "V", "a", "1341", "Z", "h", "A", "1278"]}, "q": "C-lista.tramo-2-26"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["6368", "t", "7822", "3823", "4804"]}, "q": "C-lista.tramo-2-05"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["h", "3281", "W", "1299", "x", "7733", "Q", "a", "A", "932", "m", "a", "1735", "C", "8649"]}, "q": "C-lista.tramo-3-15"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["W", "i", "h", "2051", "s", "7408"]}, "q": "C-lista.tramo-2-02"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["d", "5675", "T"]}, "q": "C-lista.tramo-1-13"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["b", "q", "304", "7855", "k", "U", "3831", "J"]}, "q": "C-lista.tramo-2-23"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["5101", "N", "5293", "a", "e", "a", "3505", "N", "1399", "R", "2947", "4441", "E"]}, "q": "C-lista.tramo-3-05"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["566", "w", "1745", "G", "O"]}, "q": "C-lista.tramo-1-17"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["9124", "f", "v", "J", "b", "3277", "6457", "K"]}, "q": "C-lista.tramo-2-07"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["o", "H", "3005", "2528", "8327", "6315"]}, "q": "C-lista.tramo-2-17"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["b", "q", "E", "k", "2936"]}, "q": "C-lista.tramo-1-28"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["5419", "V", "5069", "r", "8054", "6736", "q", "2901", "8119", "i"]}, "q": "C-lista.tramo-3-07"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["7081", "Q"]}, "q": "C-lista.tramo-1-09"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["669", "87", "b", "1893", "2342"]}, "q": "C-lista.tramo-1-27"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["979", "6568", "262", "5805", "3149", "Q", "Q", "O"]}, "q": "C-lista.tramo-2-18"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["P", "P", "G", "Y", "P", "9885", "3836", "F"]}, "q": "C-lista.tramo-2-06"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["D", "d", "L", "J", "T"]}, "q": "C-lista.tramo-1-30"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["P", "W", "A", "8735", "v", "5581", "h"]}, "q": "C-lista.tramo-2-09"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["z", "7321", "2086", "f", "g"]}, "q": "C-lista.tramo-2-14"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["4558", "2145", "M", "g", "t", "A", "6953", "q", "6170", "W", "8849", "2226", "z", "H"]}, "q": "C-lista.tramo-3-11"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["c", "u", "o", "5443", "R", "7065", "8673", "V", "8869", "h", "p"]}, "q": "C-lista.tramo-3-09"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["1695", "c", "d", "6497", "R", "5231", "j", "b", "K", "x"]}, "q": "C-lista.tramo-2-20"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["4136", "p", "9539", "R", "1416", "o", "2477", "2290", "G", "9341"]}, "q": "C-lista.tramo_reves-3-19"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["W", "v", "3513", "n", "X", "2162", "7014", "O", "v", "2108", "U"]}, "q": "C-lista.tramo_reves-3-22"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["e", "9814"]}, "q": "C-lista.tramo_reves-1-03"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["8224", "B", "2494", "1525", "Y", "9031"]}, "q": "C-lista.tramo_reves-2-32"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["N", "Q", "c", "I", "s"]}, "q": "C-lista.tramo_reves-2-13"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "9927000"}, "q": "C-medida.unidades-1-22"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "0.00832"}, "q": "D-medida.unidades-1-29"}
+{"bien": false, "corrector": "lista/1", "parametros": {"alfabeto": ["f", "m"], "respuesta": ["f", "m", "f", "m", "m", "m", "f", "m", "f", "f", "m", "f", "f", "f"]}, "q": "C-nombre.genero-2-11"}
+{"bien": false, "corrector": "lista/1", "parametros": {"alfabeto": ["f", "m"], "respuesta": ["f", "m", "m", "m", "m", "m", "m", "f"]}, "q": "C-nombre.genero-1-04"}
+{"bien": true, "corrector": "lista/1", "parametros": {"alfabeto": ["f", "m"], "respuesta": ["f", "m", "f", "f", "f", "f", "f", "f", "f", "m", "f", "m", "f", "m"]}, "q": "C-nombre.genero-2-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["polígonos"], "ultima_palabra": true}, "q": "C-nombre.plural-1-32"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["presas"], "ultima_palabra": true}, "q": "C-nombre.plural-1-28"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ropas"], "ultima_palabra": true}, "q": "D-nombre.plural-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["señoras"], "ultima_palabra": true}, "q": "D-nombre.plural-1-06"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["instante"], "ultima_palabra": true}, "q": "C-nombre.singular-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["embalse"], "ultima_palabra": true}, "q": "D-nombre.singular-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["revuelta"], "ultima_palabra": true}, "q": "C-nombre.singular-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["hielo"], "ultima_palabra": true}, "q": "C-nombre.singular-1-23"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["presa"], "ultima_palabra": true}, "q": "C-nombre.singular-1-04"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["rasgo"], "ultima_palabra": true}, "q": "C-nombre.singular-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["compañía"], "ultima_palabra": true}, "q": "C-nombre.singular-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["labor"], "ultima_palabra": true}, "q": "D-nombre.singular-1-27"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["relato"], "ultima_palabra": true}, "q": "C-nombre.singular-1-17"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["forma"], "ultima_palabra": true}, "q": "C-nombre.singular-1-28"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["asunto"], "ultima_palabra": true}, "q": "D-nombre.singular-1-19"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tirada"], "ultima_palabra": true}, "q": "D-nombre.singular-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["lujo"], "ultima_palabra": true}, "q": "C-nombre.singular-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["exceso"], "ultima_palabra": true}, "q": "C-nombre.singular-1-09"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["nevada"], "ultima_palabra": true}, "q": "D-nombre.singular-1-11"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["eliminatoria"], "ultima_palabra": true}, "q": "D-nombre.singular-1-25"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["capítulo"], "ultima_palabra": true}, "q": "C-nombre.singular-1-32"}
+{"bien": false, "corrector": "json/1", "parametros": {"respuesta": {"date": "mañana", "timeofday": "mañana"}, "sin_articulos": true}, "q": "C-orden.datos-1-08"}
+{"bien": false, "corrector": "json/1", "parametros": {"respuesta": {"date": "este fin de semana"}, "sin_articulos": true}, "q": "C-orden.datos-1-31"}
+{"bien": false, "corrector": "json/1", "parametros": {"respuesta": {"time": "tres horas siguientes"}, "sin_articulos": true}, "q": "D-orden.datos-1-02"}
+{"bien": true, "corrector": "json/1", "parametros": {"respuesta": {"date": "hoy"}, "sin_articulos": true}, "q": "D-orden.datos-1-16"}
+{"bien": false, "corrector": "opcion/1", "parametros": {"opciones": ["music_settings", "social_query", "calendar_query", "transport_taxi", "general_quirky", "lists_remove", "audio_volume_other", "lists_createoradd", "qa_stock", "audio_volume_down"], "respuesta": "calendar_query"}, "q": "D-orden.intencion-1-19"}
+{"bien": false, "corrector": "opcion/1", "parametros": {"opciones": ["social_query", "qa_factoid", "play_radio", "recommendation_events", "iot_hue_lightoff", "qa_stock", "iot_wemo_on", "iot_coffee", "general_joke", "lists_createoradd"], "respuesta": "recommendation_events"}, "q": "C-orden.intencion-1-06"}
+{"bien": false, "corrector": "opcion/1", "parametros": {"opciones": ["recommendation_events", "general_greet", "iot_wemo_on", "email_sendemail", "email_querycontact", "audio_volume_up", "play_radio", "alarm_remove", "email_addcontact", "audio_volume_other"], "respuesta": "email_querycontact"}, "q": "C-orden.intencion-1-29"}
+{"bien": false, "corrector": "opcion/1", "parametros": {"opciones": ["datetime_query", "general_quirky", "qa_currency", "qa_maths", "recommendation_movies", "general_greet", "transport_traffic", "social_query", "qa_factoid", "alarm_set"], "respuesta": "general_quirky"}, "q": "C-orden.intencion-1-14"}
+{"bien": false, "corrector": "opcion/1", "parametros": {"opciones": ["calendar_set", "email_addcontact", "general_quirky", "iot_hue_lightup", "calendar_remove", "social_post", "social_query", "music_dislikeness", "qa_factoid", "music_likeness"], "respuesta": "qa_factoid"}, "q": "D-orden.intencion-1-13"}
+{"bien": true, "corrector": "opcion/1", "parametros": {"opciones": ["lists_remove", "audio_volume_other", "social_post", "calendar_remove", "datetime_convert", "email_query", "alarm_query", "recommendation_events", "music_query", "transport_taxi"], "respuesta": "audio_volume_other"}, "q": "D-orden.intencion-1-12"}
+{"bien": false, "corrector": "lista/1", "parametros": {"guiones": true, "respuesta": ["amenaza", "billete", "costa", "defecto", "etapa", "giro", "hombro", "impureza", "jurado", "nacimiento", "perla", "socio", "tarea", "universidad", "yeso"]}, "q": "C-palabras.alfabetico-3-13"}
+{"bien": false, "corrector": "lista/1", "parametros": {"guiones": true, "respuesta": ["bodega", "espejo", "humana", "imperio", "jornada", "mezcla", "naranjo", "orquesta", "ruta", "tema", "unidad", "vaso"]}, "q": "C-palabras.alfabetico-2-09"}
+{"bien": true, "corrector": "lista/1", "parametros": {"guiones": true, "respuesta": ["atentado", "beso", "creencia", "embarazo", "fuego", "gasto", "historia", "ideal", "lluvia", "mineral", "negativa", "oficina", "pluma", "quilla", "reino", "sueldo", "tirada", "universo"]}, "q": "C-palabras.alfabetico-3-14"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [10, 11]}, "q": "C-palabras.cambiadas-1-20"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [1, 2]}, "q": "D-palabras.cambiadas-1-09"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [4, 5]}, "q": "D-palabras.cambiadas-1-27"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [1, 2]}, "q": "D-palabras.cambiadas-1-12"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [3, 4]}, "q": "C-palabras.cambiadas-1-21"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [10, 11]}, "q": "C-palabras.cambiadas-1-26"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [4, 5]}, "q": "D-palabras.cambiadas-1-31"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [3, 4]}, "q": "C-palabras.cambiadas-1-04"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [3, 4]}, "q": "C-palabras.cambiadas-1-19"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [1, 2]}, "q": "D-palabras.cambiadas-1-25"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [2, 3]}, "q": "D-palabras.cambiadas-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["el y las son una fuente importante de ingresos"]}, "q": "C-palabras.quitar_por_largo-1-12"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["significó oficialmente el comienzo de la"]}, "q": "C-palabras.quitar_por_largo-1-18"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["con un área de aparcamiento y edificios de administración"]}, "q": "C-palabras.quitar_por_largo-1-26"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["a pesar de esto todavía seguirían algunas escaramuzas entre fuerzas chilenas y peruanas"]}, "q": "C-palabras.quitar_por_largo-1-08"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["hasta el campeonato pasado se con dos grupos"]}, "q": "D-palabras.quitar_por_largo-1-30"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["a de agosto se celebran unas populares"]}, "q": "D-palabras.quitar_por_largo-1-02"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["su profesión en forma muchos años"]}, "q": "D-palabras.quitar_por_largo-1-11"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["año el todo durante turismo del funcionamiento el para privilegiada es ubicación su"]}, "q": "D-palabras.reves-1-13"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["vibración la y ligero peso un por caracteriza se"]}, "q": "C-palabras.reves-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["helicópteros de tipo todo manejar para permiso un con cuenta aeropuerto el"]}, "q": "C-palabras.reves-1-13"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["etsixe una copia de calidad poco relevante en una colección privada francesa"]}, "q": "D-palabras.reves_por_largo-1-11"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["el recorrido edeup se divide en tres tramos"]}, "q": "D-palabras.reves_por_largo-1-28"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "puntuacion": false, "respuesta": ["pretendía buscar nuevos ambientes arap poder realizar sus obras"]}, "q": "D-palabras.reves_por_largo-1-05"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-2-06"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-2-28"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 5, 6, 8, 9]}, "q": "C-signos.cifras_en_orden-1-22"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8]}, "q": "C-signos.cifras_en_orden-2-04"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-04"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-11"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-2-16"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-09"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-1-15"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-32"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-2-19"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [1, 3, 4, 5, 8]}, "q": "C-signos.cifras_en_orden-1-02"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-31"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-1-28"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-2-12"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-1-31"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-1-14"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-13"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-26"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-1-04"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 5, 6, 7, 8]}, "q": "C-signos.cifras_en_orden-1-11"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-2-08"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-25"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-29"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-10"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-3-07"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 5, 6, 8, 9]}, "q": "C-signos.cifras_en_orden-2-20"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 6, 8, 9]}, "q": "C-signos.cifras_en_orden-1-16"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-2-30"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [2, 4, 6, 7, 8]}, "q": "C-signos.cifras_en_orden-1-32"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-2-25"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-2-27"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [0, 1, 2, 4, 5, 6, 7, 8, 9]}, "q": "C-signos.cifras_en_orden-2-01"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [0, 2, 3, 4, 7, 8]}, "q": "C-signos.cifras_en_orden-1-23"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["d", "e", "g", "i", "k", "p", "q", "u", "x"]}, "q": "C-signos.letras_en_orden-2-19"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["j", "k", "l", "m", "o", "p", "q", "s", "t", "w", "x", "y", "z"]}, "q": "C-signos.letras_en_orden-3-18"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["c", "d", "f", "h", "i", "j", "q", "r", "s", "t", "u", "v", "x", "z"]}, "q": "C-signos.letras_en_orden-3-06"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["g"]}, "q": "C-signos.mas_repetida-1-27"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["m"]}, "q": "C-signos.mas_repetida-3-13"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["v"]}, "q": "C-signos.mas_repetida-2-02"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["x"]}, "q": "C-signos.mas_repetida-3-06"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["q"]}, "q": "C-signos.mas_repetida-1-03"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["d"]}, "q": "C-signos.mas_repetida-1-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["d"]}, "q": "C-signos.mas_repetida-2-16"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["t"]}, "q": "C-signos.mas_repetida-2-15"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["x"]}, "q": "C-signos.mas_repetida-2-19"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["r"]}, "q": "C-signos.mas_repetida-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["l"]}, "q": "C-signos.mas_repetida-1-28"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["t"]}, "q": "C-signos.mas_repetida-2-11"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["r"]}, "q": "C-signos.mas_repetida-1-13"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["j"]}, "q": "C-signos.mas_repetida-3-31"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["j"]}, "q": "C-signos.mas_repetida-1-15"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["q"]}, "q": "C-signos.mas_repetida-1-12"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["l"]}, "q": "C-signos.mas_repetida-2-30"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["n"]}, "q": "C-signos.mas_repetida-3-09"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["x"]}, "q": "C-signos.mas_repetida-2-21"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["r"]}, "q": "C-signos.mas_repetida-3-29"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["z"]}, "q": "C-signos.mas_repetida-2-22"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["z"]}, "q": "C-signos.mas_repetida-3-32"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["n"]}, "q": "C-signos.mas_repetida-1-30"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["m"]}, "q": "C-signos.mas_repetida-2-27"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["r"]}, "q": "C-signos.mas_repetida-3-10"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["l"]}, "q": "C-signos.mas_repetida-3-23"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["h"]}, "q": "C-signos.mas_repetida-2-20"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["c"]}, "q": "C-signos.mas_repetida-2-25"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["p"]}, "q": "C-signos.mas_repetida-1-19"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["n"]}, "q": "C-signos.mas_repetida-3-30"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["k"]}, "q": "C-signos.mas_repetida-1-25"}
+{"bien": false, "corrector": "texto/1", "corregido": "el juicio de revisadas.jsonl estaba equivocado", "parametros": {"respuesta": ["n"]}, "q": "C-signos.mas_repetida-2-03"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["g"]}, "q": "C-signos.mas_repetida-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["c"]}, "q": "C-signos.mas_repetida-3-24"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["x"]}, "q": "C-signos.mayor_ascii-2-09"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["z"]}, "q": "C-signos.mayor_ascii-3-12"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["x"]}, "q": "C-signos.mayor_ascii-3-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["j"]}, "q": "C-signos.mayor_ascii-1-11"}
+{"bien": true, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": ["b", "c", "d", "f", "g", "j", "k", "l", "m", "p", "q", "r", "t", "v", "w", "x"]}, "q": "C-signos.unicas_de_la_larga-3-06"}
+{"bien": false, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": ["b", "c", "d", "f", "g", "h", "k", "l", "n", "r", "s", "v", "w", "x", "z"]}, "q": "C-signos.unicas_de_la_larga-3-12"}
+{"bien": false, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": ["c", "g", "h", "j", "l", "m", "n", "r", "v", "w", "x", "z"]}, "q": "C-signos.unicas_de_la_larga-2-22"}
+{"bien": false, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": ["b", "d", "f", "g", "h", "j", "k", "l", "n", "p", "r", "t", "v", "w", "x", "z"]}, "q": "C-signos.unicas_de_la_larga-2-15"}
+{"bien": true, "corrector": "lista/1", "parametros": {"orden": false, "respuesta": ["c", "d", "f", "g", "l", "n", "p", "q", "r", "s", "t", "v", "x", "z"]}, "q": "C-signos.unicas_de_la_larga-2-28"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "715"}, "q": "C-sucesion.siguiente-3-21"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "969"}, "q": "C-sucesion.siguiente-3-01"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "610"}, "q": "C-sucesion.siguiente-3-11"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "747"}, "q": "C-sucesion.siguiente-3-16"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "405"}, "q": "C-sucesion.siguiente-3-14"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "424"}, "q": "C-sucesion.siguiente-3-23"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["gcrbt6drtVb75"]}, "q": "C-unir.textos-1-05"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["BjKz95cjRCxH54lx69J80m73vfWrtxc53MV95p8j28TbN"]}, "q": "C-unir.textos-3-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["r92dqkMjst58kLX30L34bf"]}, "q": "C-unir.textos-2-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["jk80cL76H20vbzdGdl46Wn68"]}, "q": "C-unir.textos-2-04"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["scs1pl18fv29"]}, "q": "C-unir.textos-1-25"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Wv62gdck71n58N95WTlQrJ"]}, "q": "C-unir.textos-1-10"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["mwkMXPdbtV41wvQ"]}, "q": "C-unir.textos-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["fg70s18rvw71nGw"]}, "q": "C-unir.textos-1-26"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["98469290M6362S2319"]}, "q": "C-unir.tramo-2-15"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["8982ps"]}, "q": "C-unir.tramo-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["zxN3266K1324788mgo6759G4718"]}, "q": "C-unir.tramo-3-22"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["u2006lt"]}, "q": "C-unir.tramo_letras_reves-1-02"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["93837128J6971y3067eL3529"]}, "q": "C-unir.tramo_letras_reves-3-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["67815578w"]}, "q": "C-unir.tramo_letras_reves-1-29"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["Z8784fyb7838"]}, "q": "C-unir.tramo_reves-2-12"}
+{"bien": false, "corrector": "texto/1", "parametros": {"respuesta": ["fUydw59678427L296m40933053M23426287"]}, "q": "C-unir.tramo_reves-3-24"}
+{"bien": true, "corrector": "texto/1", "parametros": {"respuesta": ["Qg272230Y"]}, "q": "C-unir.tramo_reves-1-31"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-286, -284, -257, -212, -177, -102, -36, -19, 111, 231, 278, 412, 428, 717, 730]}, "q": "C-valores.ascendente-2-08"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-271, -240, -69, 7, 85, 149, 190, 205, 232, 356, 366, 383, 527, 542, 555, 573, 621, 646, 718, 748, 788, 856]}, "q": "C-valores.ascendente-3-24"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-232, -203, -139, -48, 15, 53, 91, 97, 181, 358, 505, 529, 558, 665, 711, 758]}, "q": "C-valores.ascendente-2-13"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-149, -20, 51, 321, 418, 506, 736, 784]}, "q": "C-valores.ascendente-1-11"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-239, -194, -134, -91, 237, 238, 359, 361, 606, 645, 737, 779]}, "q": "C-valores.ascendente-1-10"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-57, 263, 399, 419, 536, 553, 584]}, "q": "C-valores.ascendente-1-12"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [42, 367, 370, 594, 711, 716, 780, 782, 880]}, "q": "C-valores.ascendente-1-03"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-272, -207, -188, -181, -169, -133, -35, 120, 330]}, "q": "C-valores.ascendente-1-09"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-238, -228, -165, 72, 141, 156, 227, 233, 245, 306, 365, 444, 462, 569, 588, 597, 637, 834]}, "q": "C-valores.ascendente-2-24"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-273, -242, -168, -92, -40, -1, 14, 102, 123, 124, 175, 203, 355, 366, 504, 538, 594, 761]}, "q": "C-valores.ascendente-3-06"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [-296, -274, -199, -187, -140, -123, -73, -48, 55, 226, 340, 364, 494, 514, 523, 639, 649, 655, 660, 674, 900]}, "q": "C-valores.ascendente-3-11"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [-254, -239, -144, -131, -86, 9, 128, 305, 379, 407, 490, 498]}, "q": "C-valores.ascendente-2-16"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [886, 773, 547, 407, 379, 349, 309, 141, 87, -46, -64, -80, -177, -269, -278]}, "q": "C-valores.descendente-2-11"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [852, 841, 650, 629, 450, 443, 373, 316, 231, 221, 62, -79, -240, -248, -249]}, "q": "C-valores.descendente-2-10"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [848, 832, 767, 743, 621, 596, 593, 553, 409, 358, 298, 279, 234, 151, 148, 140, 24, -7, -37, -79, -96, -137, -187, -216]}, "q": "C-valores.descendente-3-12"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [829, 804, 717, 687, 565, 487, 312, 236, 101, 50, 8, -196]}, "q": "C-valores.descendente-1-10"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [862, 767, 602, 170, 84, -86, -240]}, "q": "C-valores.descendente-1-24"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [898, 820, 471, 384, 247, 175, 34, -56, -86, -92, -148]}, "q": "C-valores.descendente-1-26"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [847, 836, 782, 659, 650, 613, 555, 462, 368, 298, 279, 257, 196, 123, 54, 39, -58, -158, -162, -190, -218, -299]}, "q": "C-valores.descendente-3-07"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [838, 768, 704, 671, 670, 660, 482, 431, 425, 357, 346, 339, 283, 264, 241, 236, 211, 55, 52, 27, -94, -101, -170]}, "q": "C-valores.descendente-3-03"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [875, 822, 730, 657, 596, 435, 290, 209, -49, -66, -155, -298]}, "q": "C-valores.descendente-1-07"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [890, 870, 830, 720, 675, 662, 634, 579, 493, 485, 212, 163, 112, 98, 62, -104, -125, -221, -242]}, "q": "C-valores.descendente-2-21"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": [790, 763, 719, 645, 640, 600, 437, 383, 221, 154, 141, 6, -87, -96, -110, -126, -128, -183, -211]}, "q": "C-valores.descendente-3-15"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [859, 720, 580, 516, 481, 349, 301, 14, -11, -32, -70]}, "q": "C-valores.descendente-1-21"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "13"}, "q": "C-valores.mas_cercano-3-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "99"}, "q": "C-valores.mas_cercano-3-22"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-73"}, "q": "C-valores.mas_cercano-3-04"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "876"}, "q": "C-valores.mayor-1-23"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "867"}, "q": "C-valores.mayor-2-28"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "880"}, "q": "C-valores.mayor-2-07"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "894"}, "q": "C-valores.mayor-3-16"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-292"}, "q": "C-valores.menor-2-22"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "-155"}, "q": "C-valores.menor-3-03"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "-289"}, "q": "C-valores.menor-1-10"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "822"}, "q": "C-valores.segundo_mayor-3-03"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "436"}, "q": "C-valores.segundo_mayor-1-04"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "786"}, "q": "C-valores.segundo_mayor-2-25"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "725"}, "q": "C-valores.segundo_mayor-2-08"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "761"}, "q": "C-valores.segundo_mayor-2-10"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "703"}, "q": "C-valores.segundo_mayor-3-28"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "850"}, "q": "C-valores.segundo_mayor-2-19"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "835"}, "q": "C-valores.segundo_mayor-3-25"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "390"}, "q": "C-valores.tercero_mayor-2-21"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "545"}, "q": "C-valores.tercero_mayor-2-25"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "576"}, "q": "C-valores.tercero_mayor-1-15"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "487"}, "q": "C-valores.tercero_mayor-2-03"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "456"}, "q": "C-valores.tercero_mayor-2-02"}
+{"bien": false, "corrector": "numero/1", "parametros": {"respuesta": "787"}, "q": "C-valores.tercero_mayor-3-17"}
+{"bien": true, "corrector": "numero/1", "parametros": {"respuesta": "710"}, "q": "C-valores.tercero_mayor-3-28"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": [67, 75, 162, 4, 23, 9, 70, 66, 66, 63, 21, 119, 129, 5, 28, 16]}, "q": "C-vecinos.diferencia-3-12"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["46.5", "54", "31.5", "15.5", "6"]}, "q": "C-vecinos.media-1-26"}
+{"bien": false, "corrector": "lista/1", "parametros": {"respuesta": ["42.5", "33", "12", "-16", "0", "41.5", "42.5", "47", "55.5", "23", "-23", "4.5", "17.5", "18.5", "28", "35.5", "36", "-2"]}, "q": "C-vecinos.media-3-30"}
+{"bien": true, "corrector": "lista/1", "parametros": {"respuesta": ["-25.5", "-10.5", "-5", "14.5", "11", "-5.5", "27.5", "27.5"]}, "q": "C-vecinos.media-2-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["crearía"], "ultima_palabra": true}, "q": "D-verbo.condicional-1-12"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["demostrarían"], "ultima_palabra": true}, "q": "C-verbo.condicional-1-03"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["escribiría"], "ultima_palabra": true}, "q": "D-verbo.condicional-1-22"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["grabaría"], "ultima_palabra": true}, "q": "C-verbo.condicional-1-12"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["saldría"], "ultima_palabra": true}, "q": "D-verbo.condicional-1-24"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["usaríais"], "ultima_palabra": true}, "q": "D-verbo.condicional-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["funcionaríamos"], "ultima_palabra": true}, "q": "D-verbo.condicional-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["lucharía"], "ultima_palabra": true}, "q": "C-verbo.condicional-1-28"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["diría"], "ultima_palabra": true}, "q": "C-verbo.condicional-1-16"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["trabajaríamos"], "ultima_palabra": true}, "q": "D-verbo.condicional-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tomarían"], "ultima_palabra": true}, "q": "C-verbo.condicional-1-01"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["aumentaréis"], "ultima_palabra": true}, "q": "C-verbo.futuro-1-15"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["estaremos"], "ultima_palabra": true}, "q": "C-verbo.futuro-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["mantendré"], "ultima_palabra": true}, "q": "C-verbo.futuro-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["provocando"], "ultima_palabra": true}, "q": "D-verbo.gerundio-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["cayendo"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-24"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["llegando"], "ultima_palabra": true}, "q": "D-verbo.gerundio-1-09"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["presentando"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-18"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["eliminando"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["logrando"], "ultima_palabra": true}, "q": "D-verbo.gerundio-1-06"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["terminando"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["probando"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-11"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["derrotando"], "ultima_palabra": true}, "q": "D-verbo.gerundio-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["construyendo"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["variando"], "ultima_palabra": true}, "q": "D-verbo.gerundio-1-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ascendiendo"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-04"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["creando"], "ultima_palabra": true}, "q": "D-verbo.gerundio-1-15"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["destacando"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-02"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["deteniendo"], "ultima_palabra": true}, "q": "D-verbo.gerundio-1-18"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["estableciendo"], "ultima_palabra": true}, "q": "D-verbo.gerundio-1-10"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["buscando"], "ultima_palabra": true}, "q": "D-verbo.gerundio-1-17"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["poniendo"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tratando"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-23"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["perdiendo"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-06"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["continuando"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["reduciendo"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-15"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["compitiendo"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-28"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["entendiendo"], "ultima_palabra": true}, "q": "C-verbo.gerundio-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["encontrando"], "ultima_palabra": true}, "q": "D-verbo.gerundio-1-25"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["cumplía"], "ultima_palabra": true}, "q": "C-verbo.imperfecto-1-08"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["capturabas"], "ultima_palabra": true}, "q": "C-verbo.imperfecto-1-15"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["luchabais"], "ultima_palabra": true}, "q": "C-verbo.imperfecto-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["sacábamos"], "ultima_palabra": true}, "q": "D-verbo.imperfecto-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["competía"], "ultima_palabra": true}, "q": "C-verbo.imperfecto-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["decíamos"], "ultima_palabra": true}, "q": "C-verbo.imperfecto-1-04"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["participabais"], "ultima_palabra": true}, "q": "D-verbo.imperfecto-1-08"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["luchaba"], "ultima_palabra": true}, "q": "D-verbo.imperfecto-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["incluías"], "ultima_palabra": true}, "q": "C-verbo.imperfecto-1-28"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["escribíais"], "ultima_palabra": true}, "q": "C-verbo.imperfecto-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["practicaba"], "ultima_palabra": true}, "q": "C-verbo.imperfecto-1-02"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ingresábamos"], "ultima_palabra": true}, "q": "D-verbo.imperfecto-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["competíamos"], "ultima_palabra": true}, "q": "D-verbo.imperfecto-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["asistían"], "ultima_palabra": true}, "q": "D-verbo.imperfecto-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["hablaban"], "ultima_palabra": true}, "q": "D-verbo.imperfecto-1-27"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["enviaban"], "ultima_palabra": true}, "q": "D-verbo.imperfecto-1-23"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["cruzabais"], "ultima_palabra": true}, "q": "C-verbo.imperfecto-1-19"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["finalizabais"], "ultima_palabra": true}, "q": "C-verbo.imperfecto-1-13"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["seguías"], "ultima_palabra": true}, "q": "D-verbo.imperfecto-1-09"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["mostrar"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-13"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["detener"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-19"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["variar"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["escribir"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["hablar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-02"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["producir"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-13"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["investigar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-01"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["escribir"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-03"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["producir"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-27"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["actuar"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["crecer"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-28"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["empezar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-17"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["pintar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-03"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["emplear"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["aprender"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-15"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["participar"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-12"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["generar"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["perder"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-12"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["proporcionar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ocupar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-10"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ayudar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-18"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["recuperar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["iniciar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["explicar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["crear"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-22"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["derrotar"], "ultima_palabra": true}, "q": "C-verbo.infinitivo-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["partir"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-25"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["sufrir"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["preparar"], "ultima_palabra": true}, "q": "D-verbo.infinitivo-1-18"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["iniciado"], "ultima_palabra": true}, "q": "C-verbo.participio-1-28"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["visitado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-22"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tomado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["entrado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["creado"], "ultima_palabra": true}, "q": "C-verbo.participio-1-25"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ganado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["entendido"], "ultima_palabra": true}, "q": "C-verbo.participio-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["intentado"], "ultima_palabra": true}, "q": "C-verbo.participio-1-11"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["empezado"], "ultima_palabra": true}, "q": "C-verbo.participio-1-23"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ocurrido"], "ultima_palabra": true}, "q": "C-verbo.participio-1-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["pagado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["evitado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["publicado"], "ultima_palabra": true}, "q": "C-verbo.participio-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["estudiado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-28"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["compuesto"], "ultima_palabra": true}, "q": "C-verbo.participio-1-14"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tenido"], "ultima_palabra": true}, "q": "C-verbo.participio-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tratado"], "ultima_palabra": true}, "q": "C-verbo.participio-1-32"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["mostrado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["lanzado"], "ultima_palabra": true}, "q": "C-verbo.participio-1-15"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["salido"], "ultima_palabra": true}, "q": "C-verbo.participio-1-24"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["permitido"], "ultima_palabra": true}, "q": "D-verbo.participio-1-02"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["logrado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-19"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["dirigido"], "ultima_palabra": true}, "q": "C-verbo.participio-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["aceptado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-24"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["cruzado"], "ultima_palabra": true}, "q": "C-verbo.participio-1-17"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["terminado"], "ultima_palabra": true}, "q": "C-verbo.participio-1-22"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["provocado"], "ultima_palabra": true}, "q": "D-verbo.participio-1-15"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["conocido"], "ultima_palabra": true}, "q": "D-verbo.participio-1-11"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["formamos"], "ultima_palabra": true}, "q": "C-verbo.presente-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["añades"], "ultima_palabra": true}, "q": "C-verbo.presente-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["añadimos"], "ultima_palabra": true}, "q": "C-verbo.presente-1-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["practicas"], "ultima_palabra": true}, "q": "D-verbo.presente-1-29"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tomáis"], "ultima_palabra": true}, "q": "D-verbo.presente-1-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["aceptamos"], "ultima_palabra": true}, "q": "D-verbo.presente-1-06"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ocurrís"], "ultima_palabra": true}, "q": "C-verbo.presente-1-03"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["incluís"], "ultima_palabra": true}, "q": "C-verbo.presente-1-17"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["clasificáis"], "ultima_palabra": true}, "q": "D-verbo.presente-1-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["provocaron"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-18"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["superó"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-25"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["intenté"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-28"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["conseguimos"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-16"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["escapé"], "ultima_palabra": true}, "q": "C-verbo.preterito-1-06"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["conseguí"], "ultima_palabra": true}, "q": "C-verbo.preterito-1-28"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ganamos"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-11"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["esperasteis"], "ultima_palabra": true}, "q": "C-verbo.preterito-1-09"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["observaron"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-04"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["participó"], "ultima_palabra": true}, "q": "C-verbo.preterito-1-25"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["contamos"], "ultima_palabra": true}, "q": "C-verbo.preterito-1-04"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tomó"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["creaste"], "ultima_palabra": true}, "q": "C-verbo.preterito-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["hablaste"], "ultima_palabra": true}, "q": "C-verbo.preterito-1-08"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["salvó"], "ultima_palabra": true}, "q": "C-verbo.preterito-1-05"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ingresaste"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-05"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["dijiste"], "ultima_palabra": true}, "q": "C-verbo.preterito-1-03"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["usó"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-27"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["evitaste"], "ultima_palabra": true}, "q": "C-verbo.preterito-1-01"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["incluisteis"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-26"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["encontramos"], "ultima_palabra": true}, "q": "D-verbo.preterito-1-21"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["estuviera", "estuviese"], "ultima_palabra": true}, "q": "D-verbo.subjuntivo_imperfecto-1-23"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tocara", "tocase"], "ultima_palabra": true}, "q": "C-verbo.subjuntivo_imperfecto-1-23"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["ocurrieras", "ocurrieses"], "ultima_palabra": true}, "q": "D-verbo.subjuntivo_imperfecto-1-01"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["cruzáramos", "cruzásemos"], "ultima_palabra": true}, "q": "C-verbo.subjuntivo_imperfecto-1-01"}
+{"bien": false, "corrector": "texto/1", "corregido": "el juicio de revisadas.jsonl estaba equivocado", "parametros": {"mayusculas": false, "respuesta": ["desarrollemos"], "ultima_palabra": true}, "q": "D-verbo.subjuntivo_presente-1-07"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["hables"], "ultima_palabra": true}, "q": "C-verbo.subjuntivo_presente-1-20"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["tengas"], "ultima_palabra": true}, "q": "D-verbo.subjuntivo_presente-1-10"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["emplees"], "ultima_palabra": true}, "q": "C-verbo.subjuntivo_presente-1-08"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["realicéis"], "ultima_palabra": true}, "q": "D-verbo.subjuntivo_presente-1-13"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["compitáis"], "ultima_palabra": true}, "q": "C-verbo.subjuntivo_presente-1-15"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["asistamos"], "ultima_palabra": true}, "q": "D-verbo.subjuntivo_presente-1-32"}
+{"bien": false, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["obtengamos"], "ultima_palabra": true}, "q": "C-verbo.subjuntivo_presente-1-31"}
+{"bien": true, "corrector": "texto/1", "parametros": {"mayusculas": false, "respuesta": ["apoyes"], "ultima_palabra": true}, "q": "D-verbo.subjuntivo_presente-1-26"}

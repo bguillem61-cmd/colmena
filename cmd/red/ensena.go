@@ -1,0 +1,410 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"log/slog"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"colmena/interno/app"
+	"colmena/interno/cadena"
+	"colmena/interno/cartera"
+	"colmena/interno/contestadores"
+	"colmena/interno/descarga"
+	"colmena/interno/ensenar"
+	"colmena/interno/perfil"
+	vivas "colmena/interno/sillas"
+	"colmena/interno/sobre"
+	"colmena/interno/tipos"
+)
+
+func init() {
+	ordenes["ensena"] = orden{"enseña a la IA de la red con la tarjeta gráfica de este ordenador", correrEnsena}
+}
+
+// manifiestoGrande es la ficha del modelo que se enseña, de las que viajan dentro del programa.
+const manifiestoGrande = "qwen3.6-35b-a3b.json"
+
+// manifiestoAprendido es la del mismo modelo con lo último que ha aprendido.
+const manifiestoAprendido = "qwen3.6-35b-a3b-red-1.json"
+
+const avisoEnsena = `Vas a enseñar a la IA con este ordenador:
+  - Tu tarjeta gráfica trabaja sin parar: gasta luz, hace ruido y da calor. Mientras tanto no sirve para jugar ni para usar aquí la IA.
+  - La primera vez baja unos 27 GB y ocupa unos 32 GB del disco. Se borra todo con «red ensena --borrar».
+  - Lo que haga tu ordenador es público y se queda publicado para siempre, con la dirección de tu cartera. Las mesas ven tu dirección de internet.
+  - El programa que aprende (Unsloth) y las piezas de NVIDIA se bajan de sus sitios oficiales y tienen sus propias licencias.
+  - Tienes que ser mayor de edad. Puedes parar cuando quieras.`
+
+// firmanteCartera firma los textos de enseñar con la cuenta de cobro. La clave no sale de aquí.
+type firmanteCartera struct{ k *cartera.Cartera }
+
+func (f firmanteCartera) Cuenta() string { return sobre.Dir(f.k.Cuenta()) }
+func (f firmanteCartera) FirmarTexto(t string) (string, error) {
+	return sobre.FirmarTexto(f.k.ClaveCuenta(), t)
+}
+
+// fichasDentro son los modelos que trae el programa, por el sha256 de su ficha.
+func fichasDentro() (por map[string]tipos.Manifiesto, grande tipos.Manifiesto, err error) {
+	l, err := leerManifiestos()
+	if err != nil {
+		return nil, grande, err
+	}
+	por = map[string]tipos.Manifiesto{}
+	for _, b := range l {
+		m, err := app.LeerManifiesto(b)
+		if err != nil {
+			return nil, grande, err
+		}
+		por[sobre.ID(b)] = m
+	}
+	b, err := manifiestosDentro.ReadFile("manifiestos/" + manifiestoGrande)
+	if err != nil {
+		return nil, grande, err
+	}
+	grande, err = app.LeerManifiesto(b)
+	return por, grande, err
+}
+
+// buscadorDe dice dónde buscar una carrera: donde diga la persona, en red.json, en las puertas o en el contrato Registro. red puede faltar.
+func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *contestadores.Guia) (*ensenar.Buscador, tipos.Manifiesto, error) {
+	fichas, grande, err := fichasDentro()
+	if err != nil {
+		return nil, grande, err
+	}
+	b := &ensenar.Buscador{Fijas: fijas, Conocido: func(sha string) (tipos.Manifiesto, bool) { m, ok := fichas[sha]; return m, ok }}
+	for _, m := range fichas {
+		b.Modelos = append(b.Modelos, m)
+	}
+	if red == nil {
+		return b, grande, nil
+	}
+	var r struct {
+		Mesas []string `json:"mesas"`
+	}
+	_ = json.Unmarshal(cruda, &r)
+	b.DeRed, b.Local = r.Mesas, red.Perfil.Nombre == "local"
+	b.Puertas = func() []string {
+		if g != nil {
+			return algunas(g)
+		}
+		return red.Puertas
+	}
+	if g != nil {
+		b.Otras = func(ctx context.Context) []string {
+			if g.Mirar(ctx) != nil {
+				return nil
+			}
+			return algunas(g)
+		}
+	}
+	if red.Perfil.Ensenar.Parte > 0 {
+		p := nuevosPuestos(*red)
+		b.Paga, b.EsPuesto = seCobraria(*red, p), p.es
+		if s := (ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}); s.Genesis > 0 {
+			b.Vive = func(m ensenar.Mesa) bool { return s.Vive(m.Desde/1000, time.Now().Unix()) }
+		}
+	}
+	if c, ok := vivas.AbrirPerezosa(*red).(interface {
+		Puertas(context.Context, int) ([]cadena.AnuncioPuerta, error)
+	}); ok {
+		b.Registro = func(ctx context.Context) ([]cadena.AnuncioPuerta, error) { return c.Puertas(ctx, 3000) }
+	}
+	return b, grande, nil
+}
+
+// puestosDeLaRed sabe qué cuentas han ocupado alguno de los nueve puestos, según red.json y la cadena.
+type puestosDeLaRed struct {
+	mu    sync.Mutex
+	lee   vivas.Lector
+	leido time.Time
+	m     map[string]bool
+}
+
+func nuevosPuestos(red perfil.Red) *puestosDeLaRed {
+	p := &puestosDeLaRed{lee: vivas.AbrirPerezosa(red), m: map[string]bool{}}
+	for _, x := range red.Puestos {
+		p.m[strings.ToLower(x.Dir)] = true
+	}
+	return p
+}
+
+func (p *puestosDeLaRed) es(cuenta string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.m[cuenta] && p.lee != nil && time.Since(p.leido) > 10*time.Minute { // pueden haber cambiado de manos
+		p.leido = time.Now()
+		ctx, fin := context.WithTimeout(context.Background(), 10*time.Second)
+		defer fin()
+		if l, err := p.lee.Cambios(ctx); err == nil {
+			for _, c := range l {
+				p.m[strings.ToLower(sobre.Dir(c.Quien))] = true
+			}
+		}
+	}
+	return p.m[cuenta]
+}
+
+// seCobraria dice por qué en una carrera quizá no se cobre, con lo que puede mirar quien solo va a enseñar: sus ajustes y quién la abrió. Los puestos miran
+// más (solas.go, sePaga). Vacío si no se ve ningún motivo.
+func seCobraria(red perfil.Red, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
+	return func(m ensenar.Mesa) string {
+		switch x := red.Perfil.Ensenar.Receta; {
+		case x != "" && m.Receta != x:
+			return "no tiene los ajustes que paga la red"
+		case m.Abre == "" || !puestos.es(m.Abre): // lo que digan sus ajustes no prueba nada: hace falta una firma
+			return "no la ha abierto ninguno de los nueve puestos"
+		}
+		return ""
+	}
+}
+
+// ensenanzaDe es lo que necesita la página para el botón de enseñar. cual da la cartera de ahora: se puede cambiar con el programa abierto.
+func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
+	return &app.Ensenanza{
+		Puede:  func() ensenar.Respuesta { return ensenar.Puede(c.Dir) },
+		Bajado: func() int64 { return ensenar.Ocupa(c.Dir) },
+		Nuevo: func(antes func(context.Context) error) (app.Ensenante, error) {
+			k := cual()
+			if k == nil {
+				return nil, errors.New("la cartera no está abierta")
+			}
+			b, grande, err := buscadorDe(c.Red, c.RedCruda, nil, c.Guia)
+			if err != nil {
+				return nil, err
+			}
+			e, err := ensenar.Nuevo(ensenar.Config{Datos: c.Dir, Firmante: firmanteCartera{k}, Buscador: b, Modelo: grande, Registro: c.Registro, Antes: antes})
+			if err != nil {
+				return nil, err
+			}
+			return queConserva{e, c.Dir, c.Red, func(n int) {
+				if c.Registro != nil {
+					c.Registro.Printf("los puestos no tenían las cuentas de %d semanas pagadas: se las he dado", n)
+				}
+			}}, nil
+		},
+		Borrar: func() (int64, error) {
+			_, grande, err := fichasDentro()
+			if err != nil {
+				return 0, err
+			}
+			// El modelo grande se queda si es también con el que contesta este ordenador.
+			m, _, err := c.IA.Manifiesto(context.Background())
+			return ensenar.Borrar(c.Dir, err == nil && m.Modelo.Sha256 != grande.Modelo.Sha256)
+		},
+	}
+}
+
+func separadas(s string) (l []string) {
+	for _, x := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
+		l = append(l, x)
+	}
+	return l
+}
+
+// abrirRedOpcional da la red o nil si este programa no trae ninguna.
+func abrirRedOpcional(ruta string) (*perfil.Red, json.RawMessage, error) { return abrirRedCruda(ruta) }
+
+// conQueOrden va detrás de lo que se puede hacer sin una tarjeta de las grandes.
+const conQueOrden = "Para lo primero, «red nodo». Para lo segundo, «red mesa»."
+
+func correrEnsena(ctx context.Context, args []string) error {
+	op := opciones("ensena")
+	datos := op.String("datos", "", "carpeta de datos; en ella está tu cartera, y ahí se guarda lo que se baja")
+	op.StringVar(datos, "carpeta", "", "lo mismo que --datos")
+	rutaRed := op.String("red", "", "fichero red.json distinto del que trae el programa")
+	mesa := op.String("mesa", "", "dirección de una mesa, o varias separadas por comas: http://IP:PUERTO. Sin esto, las busca solo")
+	si := op.Bool("si", false, "acepta el aviso sin preguntar")
+	puede := op.Bool("puede", false, "solo dice si este ordenador puede enseñar")
+	probar := op.Bool("probar", false, "baja 120 MB y mira que lo que sirve para llevar una mesa y repasar registros arranca en este ordenador. No hace falta tarjeta")
+	borrar := op.Bool("borrar", false, "borra lo que se ha bajado para enseñar. Tu cartera no se toca")
+	conModelo := op.Bool("con-modelo", false, "con --borrar: quita también el modelo grande, que sirve además para contestar")
+	una := op.Bool("una", false, "termina cuando acabe la carrera, en vez de esperar a la siguiente")
+	descanso := op.Int("descanso", 0, "segundos de descanso entre lote y lote, para que haga menos ruido y calor")
+	prueba := op.String("prueba", "", "solo para pruebas sin tarjeta: fichero JSON con el Python y las opciones del equipo")
+	if err := leer(op, args); err != nil {
+		return err
+	}
+	switch {
+	case op.NArg() > 0:
+		return malUso("sobra «%s»", op.Arg(0))
+	case *descanso < 0 || *descanso > 3600:
+		return malUso("el descanso va de 0 a 3600 segundos")
+	case *conModelo && !*borrar:
+		return malUso("«--con-modelo» va con «--borrar»")
+	}
+	dir, err := carpetaDatos(*datos)
+	if err != nil {
+		return err
+	}
+	if *puede {
+		r := ensenar.Puede(dir)
+		fmt.Println(r.Motivo)
+		if !r.Puede {
+			fmt.Println(r.Otra + " " + conQueOrden)
+			return errors.New("este ordenador no puede enseñar")
+		}
+		return nil
+	}
+	if *probar {
+		var ultimo time.Time
+		ficha, err := manifiestosDentro.ReadFile("manifiestos/" + manifiestoGrande)
+		if err != nil {
+			return err
+		}
+		if err := ensenar.Probar(ctx, dir, ficha, func(h, t int64) {
+			if time.Since(ultimo) > 5*time.Second || h == t {
+				ultimo = time.Now()
+				fmt.Printf("Bajo el Python del programa: %s de %s.\n", descarga.Tamano(h), descarga.Tamano(t))
+			}
+		}); err != nil {
+			return err
+		}
+		fmt.Println("PRUEBA BIEN: lo que sirve para llevar una mesa y repasar registros arranca en este ordenador.")
+		return nil
+	}
+	if *borrar {
+		n, err := ensenar.Borrar(dir, *conModelo)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Borrado lo de enseñar: %s libres más. Tu cartera sigue en %s.\n", descarga.Tamano(n), dir)
+		return nil
+	}
+	red, cruda, err := abrirRedOpcional(*rutaRed)
+	if err != nil {
+		return err
+	}
+	fijas := separadas(*mesa)
+	if red == nil && len(fijas) == 0 {
+		return fmt.Errorf("%w, o di en qué mesa con --mesa http://IP:PUERTO", errSinRed)
+	}
+	cfg := ensenar.Config{Datos: dir, Una: *una, Descanso: *descanso}
+	if *prueba != "" {
+		if cfg.Prueba, err = leerPrueba(*prueba, true); err != nil {
+			return err
+		}
+	} else if r := ensenar.Puede(dir); !r.Puede {
+		return errors.New(r.Motivo + " " + r.Otra + " " + conQueOrden)
+	} else {
+		fmt.Println(r.Motivo)
+	}
+	if !*si {
+		fmt.Println(avisoEnsena)
+		if !preguntaSi("¿Empezamos? Escribe «si» y pulsa Intro: ") {
+			return errors.New("no se ha empezado. Para aceptar el aviso sin que pregunte: --si")
+		}
+	}
+	k, err := abrirCartera(dir)
+	if err != nil {
+		return err
+	}
+	registro, cerrar := abrirSoloRegistro(dir)
+	defer cerrar()
+	cfg.Firmante, cfg.Registro = firmanteCartera{k}, registro
+	var guia *contestadores.Guia
+	if red != nil {
+		guia = guiaDe(*red, dir, slog.New(slog.NewTextHandler(registro.Writer(), nil)))
+	}
+	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia); err != nil {
+		return err
+	}
+	if cfg.Prueba != nil {
+		cfg.Buscador.Local = true
+		cfg.Buscador.Conocido = func(string) (tipos.Manifiesto, bool) { return tipos.Manifiesto{}, true }
+	}
+	e, err := ensenar.Nuevo(cfg)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Enseño con la cuenta %s, que se guarda en %s.\n", cfg.Firmante.Cuenta(), dir)
+	fmt.Println("Para parar, Ctrl+C: entrega lo que tenga hecho y sale. Puede tardar un minuto y medio.")
+	pantalla := nuevoMarcador(os.Stdout)
+	e.Oir(pantalla.pon)
+	err = queConserva{e, dir, red, func(n int) {
+		registro.Printf("los puestos no tenían las cuentas de %d semanas pagadas: se las he dado", n)
+	}}.Correr(ctx)
+	if t := e.Estado().Total; t.Carreras > 0 {
+		fmt.Printf("Llevas %d aportes dentro y %d repasos, contando todas las carreras (%d). Es lo que consta en sus registros públicos.\n", t.Dentro, t.Repasos, t.Carreras)
+	}
+	var a *ensenar.Averia
+	if errors.As(err, &a) {
+		return errors.New(a.Texto)
+	}
+	return err
+}
+
+func leerPrueba(ruta string, conPython bool) (*ensenar.Prueba, error) {
+	b, err := os.ReadFile(ruta)
+	if err != nil {
+		return nil, err
+	}
+	var p ensenar.Prueba
+	if err := json.Unmarshal(b, &p); err != nil || conPython && p.Python == "" {
+		return nil, malUso("%s no dice qué Python usar en la prueba", ruta)
+	}
+	fmt.Println("PRUEBA SIN TARJETA: el modelo es de mentira.")
+	return &p, nil
+}
+
+func preguntaSi(t string) bool {
+	fmt.Print(t)
+	l, err := bufio.NewReader(io.LimitReader(os.Stdin, 100)).ReadString('\n')
+	if err != nil && l == "" {
+		fmt.Println()
+		return false
+	}
+	l = strings.ToLower(strings.TrimSpace(l))
+	return l == "si" || l == "sí" || l == "s"
+}
+
+// abrirSoloRegistro apunta en registro.txt sin repetirlo en la terminal, donde ya se cuenta de otra forma.
+func abrirSoloRegistro(dir string) (*log.Logger, func()) {
+	f, err := os.OpenFile(dir+"/registro.txt", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return log.New(io.Discard, "", 0), func() {}
+	}
+	return log.New(f, "enseñar: ", log.LstdFlags), func() { f.Close() }
+}
+
+// marcador escribe en la terminal cómo va: una línea cuando cambia lo que hace. Escribir, aprender y entregar se repiten sin parar: de eso, solo
+// una línea cuando cambia lo que lleva hecho, y otra cada cinco minutos para que se vea que sigue. En las bajadas, una cada quince segundos.
+type marcador struct {
+	mu     sync.Mutex
+	w      io.Writer
+	ultima string
+	cuando time.Time
+	avisa  string // de qué carrera se ha dicho ya que quizá no se cobre
+}
+
+func nuevoMarcador(w io.Writer) *marcador { return &marcador{w: w} }
+
+func (m *marcador) pon(e ensenar.Estado) {
+	t := ensenar.Frase(e)
+	clave, cada := t, time.Duration(0)
+	if e.Trabaja() {
+		c := e.Carrera
+		clave, cada = fmt.Sprint("trabajando ", c.ID, c.Aportes, c.Dentro, c.Repasos), 5*time.Minute
+	}
+	if e.Progreso != nil {
+		clave, cada = e.Fase, 15*time.Second // los números cambian sin parar
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if c := e.Carrera; c != nil && c.NoPaga != "" && c.ID != m.avisa {
+		m.avisa = c.ID
+		fmt.Fprintf(m.w, "%s  Ojo: en esta carrera puede que no se cobre, porque %s. Es la única que encuentro.\n", time.Now().Format("15:04:05"), c.NoPaga)
+	}
+	if t == "" || clave == m.ultima && (cada == 0 || time.Since(m.cuando) < cada) {
+		return
+	}
+	m.ultima, m.cuando = clave, time.Now()
+	fmt.Fprintf(m.w, "%s  %s\n", m.cuando.Format("15:04:05"), t)
+}

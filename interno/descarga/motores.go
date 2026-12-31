@@ -116,14 +116,26 @@ func ComprobarMotor(ctx context.Context, carpeta string) error {
 	return nil
 }
 
-const (
-	maxExtraido = 1 << 30
-	maxEntradas = 2000
-)
+// Reglas dicen qué se admite dentro de un archivo y qué se deja sin sacar.
+type Reglas struct {
+	Bytes    int64             // lo más que puede ocupar abierto
+	Entradas int               // y cuántas cosas puede llevar
+	Quitar   int               // carpetas del principio que no se crean: con 1, «python/bin/x» sale en «bin/x»
+	Amplias  bool              // admite nombres que empiezan por punto y enlaces a otra carpeta de dentro, como los que trae Python
+	Salvo    func(string) bool // lo que no hace falta. nil = todo hace falta
+}
+
+// ReglasMotor son las del motor de IA que llevan los paquetes.
+var ReglasMotor = Reglas{Bytes: 1 << 30, Entradas: 2000}
 
 // Extraer abre un .tar.gz o .zip en una carpeta nueva. Todo o nada: la carpeta aparece de una vez
 // cuando está completa. Rechaza rutas que salgan de ella, enlaces hacia fuera y ficheros especiales.
-func Extraer(ctx context.Context, archivo, destino string) (err error) {
+func Extraer(ctx context.Context, archivo, destino string) error {
+	return ExtraerCon(ctx, destino, ReglasMotor, archivo)
+}
+
+// ExtraerCon es Extraer con otras reglas y, si hace falta, con varios archivos que van a la misma carpeta.
+func ExtraerCon(ctx context.Context, destino string, reglas Reglas, archivos ...string) (err error) {
 	if err := os.MkdirAll(filepath.Dir(destino), 0o755); err != nil {
 		return err
 	}
@@ -137,14 +149,16 @@ func Extraer(ctx context.Context, archivo, destino string) (err error) {
 		return err
 	}
 	defer raiz.Close()
-	x := &extractor{ctx: ctx, raiz: raiz, sumas: map[string]string{}, enlaces: map[string]string{}}
-	if strings.HasSuffix(strings.ToLower(archivo), ".zip") {
-		err = x.zip(archivo)
-	} else {
-		err = x.tar(archivo)
-	}
-	if err != nil {
-		return fmt.Errorf("no se ha podido abrir %s: %w", filepath.Base(archivo), err)
+	x := &extractor{ctx: ctx, raiz: raiz, r: reglas, sumas: map[string]string{}, enlaces: map[string]string{}}
+	for _, archivo := range archivos {
+		if strings.HasSuffix(strings.ToLower(archivo), ".zip") {
+			err = x.zip(archivo)
+		} else {
+			err = x.tar(archivo)
+		}
+		if err != nil {
+			return fmt.Errorf("no se ha podido abrir %s: %w", filepath.Base(archivo), err)
+		}
 	}
 	if err := x.crearEnlaces(); err != nil {
 		return err
@@ -182,6 +196,7 @@ func Extraer(ctx context.Context, archivo, destino string) (err error) {
 type extractor struct {
 	ctx     context.Context
 	raiz    *os.Root
+	r       Reglas
 	n       int
 	total   int64
 	sumas   map[string]string // fichero -> sha256
@@ -190,20 +205,26 @@ type extractor struct {
 
 // ruta limpia y comprueba un nombre del archivo. "" = no hay nada que crear.
 func (x *extractor) ruta(n string) (string, error) {
-	if x.n++; x.n > maxEntradas {
+	if x.n++; x.n > x.r.Entradas {
 		return "", errors.New("demasiados ficheros")
 	}
 	if n == "" || strings.ContainsAny(n, "\\:\x00") || strings.HasPrefix(n, "/") {
 		return "", fmt.Errorf("ruta no permitida: %q", n)
 	}
 	for _, p := range strings.Split(strings.TrimSuffix(n, "/"), "/") {
-		if p != "." && p != "" && !NombreValido(p) { // tampoco ".." ni nombres ocultos
+		if p != "." && p != "" && !NombreValido(p) && !(x.r.Amplias && NombreValido(strings.TrimLeft(p, "."))) { // tampoco ".." ni nombres ocultos
 			return "", fmt.Errorf("ruta no permitida: %q", n)
 		}
 	}
 	n = path.Clean(n)
 	if !filepath.IsLocal(filepath.FromSlash(n)) {
 		return "", fmt.Errorf("ruta no permitida: %q", n)
+	}
+	for range x.r.Quitar {
+		_, n, _ = strings.Cut(n, "/")
+	}
+	if n == "" || x.r.Salvo != nil && x.r.Salvo(n) {
+		return "", nil
 	}
 	// La carpeta envolvente "llama-b13368/" se quita.
 	if p := "llama-" + VersionMotor; n == p {
@@ -232,14 +253,14 @@ func (x *extractor) fichero(n string, r io.Reader, ejecutable bool) error {
 		return err
 	}
 	h := sha256.New()
-	c, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(lectorCtx{x.ctx, r}, maxExtraido-x.total+1))
+	c, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(lectorCtx{x.ctx, r}, x.r.Bytes-x.total+1))
 	if e := f.Close(); err == nil {
 		err = e
 	}
 	if err != nil {
 		return err
 	}
-	if x.total += c; x.total > maxExtraido {
+	if x.total += c; x.total > x.r.Bytes {
 		return errors.New("ocupa demasiado al abrirlo")
 	}
 	x.sumas[n] = hex.EncodeToString(h.Sum(nil))
@@ -247,8 +268,10 @@ func (x *extractor) fichero(n string, r io.Reader, ejecutable bool) error {
 }
 
 func (x *extractor) enlace(n, destino string) error {
-	// Solo enlaces a un fichero de la misma carpeta, como libggml.so -> libggml.so.1.
-	if destino != path.Base(destino) || destino == "." || destino == ".." || strings.ContainsAny(destino, "/\\:\x00") || destino == path.Base(n) {
+	// Solo enlaces a un fichero de la misma carpeta, como libggml.so -> libggml.so.1. Con las reglas amplias, también a otra carpeta del archivo.
+	local := x.r.Amplias && filepath.IsLocal(filepath.FromSlash(path.Join(path.Dir(n), destino))) && !strings.HasPrefix(destino, "/")
+	if destino == "" || strings.ContainsAny(destino, "\\:\x00") || path.Join(path.Dir(n), destino) == n ||
+		!local && (destino != path.Base(destino) || destino == "." || destino == "..") {
 		return fmt.Errorf("enlace no permitido: %q -> %q", n, destino)
 	}
 	if _, ya := x.enlaces[n]; ya {

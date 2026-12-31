@@ -1,0 +1,18 @@
+{
+ "que": "Con qué se abre una carrera si nadie dice otra cosa («red mesa --abrir», y los puestos solos). De aquí sale la receta que paga la red (perfil.ensenar.receta): si cambia algo de «ajustes» que decida qué se paga, o de «relevo», cambia la receta. El ritmo (segundos, lr, huecos, plazo…) no la cambia.",
+ "config": "datos/grande/config.json",
+ "tareas": "datos/grande/elegidas.json",
+ "ejercicios": 24000,
+ "ajustes": {
+  "formato": "q4", "objetivo": "escrita", "objetivos": "todo", "r": 16, "lr": 1e-4, "respuestas": 8, "max_fichas": 2048, "segundos": 900, "huecos": 8192, "plazo": 2250,
+  "repasar_cada": 2, "tope_ficha": 3.0, "coseno_min": 0.7, "filtrar": "no", "imitar": "no", "apartar": 800, "repetir": "si", "guardar": "si",
+  "equipos_al_empezar": 1, "espera_equipos": 10.0
+ },
+ "relevo": {"azar": "drand"},
+ "aprendido": {
+  "3757d54fecc9928ffe84109086188611d33b83595945f07e02767e1ca37aebfa": {
+   "bytes": 76747704,
+   "fuentes": ["https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors"]
+  }
+ }
+}

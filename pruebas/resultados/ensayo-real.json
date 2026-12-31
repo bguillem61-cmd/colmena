@@ -1,26 +1,26 @@
 {
  "simulacion": false,
  "bien": true,
- "empezo": "2026-12-30T10:35:04Z",
- "acabo": "2026-12-30T10:57:40Z",
+ "empezo": "2026-12-30T13:11:03Z",
+ "acabo": "2026-12-30T15:02:20Z",
  "cadena": 42161,
  "contratos": {
   "Boveda": "eb71a008b5d52e39b1cfbded517cc7c9d9ac30222eee9d44b8e3cca52c521723",
   "Caja": "691c5f1f605f56384a976ad7a35440c3b3d21b8bfbd090ffdc3dcb817d3a55f7",
   "Fondo": "ea280ec4463eda7b153f0d03555cdecc5d12c8dd8216299e96d358139415ac29",
-  "Liquidador": "0773237f83d7834836ac10a20e2d51fd8082f8b6fbab1a90839a111b591c01ae",
+  "Liquidador": "5a8561bef899697278ad8a55bbcfbab3d658fe2fb7fd5d8ebd552ff7f10ec858",
   "Moneda": "eaac617a2e115e1b80d14ffb67152ca406aa4e2bed6f025b648e0da2c2ee9ad4",
   "Registro": "041132366445c77a2a07af8c3fef584fe70dccedbbc94cfca9a4861e59ba381c"
  },
  "direcciones": {
-  "liquidador": "0xfce05e696e2ab1ee27b5f7a8ab6cd17fd21230f0",
-  "moneda": "0x6de8bfba44543bb8d7c0efcd6e37ca1fec9f8ba3",
-  "caja": "0xcd54ed2437cf1f4c871ec3931904b1a00517407a",
-  "boveda": "0x7559a95966d8fb0e6e8ba268524049b3ab191bae",
-  "fondo": "0x00e809153e4424d057f51845c78f6e6bc9d668b6",
-  "registro": "0x48d479e60eacb22df5091a50431bcdbc29c39a9c"
+  "liquidador": "0xb845b3e4015997e755ddbf290364a01096d5c1b1",
+  "moneda": "0xd665c9dc683a82e4ffc870b9a4b5d7a3de5d21ca",
+  "caja": "0xa560cfd716860b6a739b8865fcbbc6927492b19d",
+  "boveda": "0x2f88a5b9a504a683c3309b252e4c905a288448f3",
+  "fondo": "0x655355f9eac2334179277013b363605560d4ddbe",
+  "registro": "0x36537bdc02aa487a506b5e366c4027a4c59fccfc"
  },
- "empresa": "0xD1Ab33b8B243a3805Aa3d83D64DDaf2c173D24DE",
+ "empresa": "0x7B366dceA54A47610BddB228D0AF421341E7dF0a",
  "semanas_pagadas": [
   0,
   1,
@@ -29,14 +29,25 @@
   4,
   5,
   6,
-  9
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18
  ],
  "monedas": {
-  "creadas": 2933946.2224987303,
-  "existen": 2933946.17849873
+  "creadas": 13941552.699257147,
+  "existen": 13941552.663757145
  },
- "gas_total": 16322456,
- "gasto_eth": 0.000413012287616,
+ "gas_total": 24393173,
+ "gasto_eth": 0.000576120269404,
  "pruebas": [
   {
    "prueba": "cada servidor tiene para sus comisiones",
@@ -48,49 +59,31 @@
    "prueba": "cualquiera puede leer el código de los contratos en un archivo público",
    "bien": true,
    "esperado": "0",
-   "obtenido": "Publicando el código en Sourcify…\n  Liquidador 0xfce05E696e2aB1EE27b5f7A8aB6Cd17FD21230F0: exact_match\n  Moneda 0x6DE8bfba44543bb8D7C0EFCd6e37CA1FEc9F8Ba3: exact_match\n  Caja 0xcD54ED2437Cf1f4C871ec3931904B1a00517407a: exact_match\n  Boveda 0x7559A95966d8FB0E6e8bA268524049b3aB191bae: exact_match\n  Fondo 0x00E809153e4424D057f51845C78F6E6bC9d668b6: exact_match\n  Registro 0x48d479E60EaCB22Df5091A50431"
-  },
-  {
-   "prueba": "red comprobar rehace la semana 0 y da lo mismo que la cadena",
-   "bien": true,
-   "esperado": "0",
-   "obtenido": "s rehechas: 10 recibos, 0 repasos pagados, 4 cuentas, 1153 puntos\n  Monedas nuevas: 192166,6666 PRUEBA. Para quienes trabajaron, 163341,6666; el resto, para la empresa (10 %) y el fondo común (5 %).\n\nCOINCIDE. Las cuentas pagadas en la época 0 son exactamente las que salen de los trabajos firmados.\n"
-  },
-  {
-   "prueba": "el segundo programa rehace la semana 0 y da lo mismo",
-   "bien": true,
-   "esperado": "0",
-   "obtenido": "recibos: anulados 2, en duda 0, confirmados 8 (8 por el árbitro), sin comprobar 0 (0 se quedan sin cobrar); nodos señalados por el árbitro: 0\npuntos 1153 u propio 9608333333333333333332 u del puesto 9608333333333333333332\n"
-  },
-  {
-   "prueba": "con la moneda cerrada no se puede enviar",
-   "bien": true,
-   "esperado": "se niega",
-   "obtenido": "a: se puede ganar, guardar y usar en la IA, pero no enviar a otra persona.\nSe podrá enviar a otras personas desde el 30-12-2026 11:49:06 (hora UTC) como muy tarde. La empresa puede adelantarlo avisando 7 días del contrato (aquí, 1m24s) antes; nadie puede retrasarlo.\nNo se ha firmado ni enviado nada\n"
+   "obtenido": "Publicando el código en Sourcify…\n  Liquidador 0xb845B3E4015997e755DdbF290364A01096d5C1B1: ya estaba\n  Moneda 0xD665c9Dc683a82E4FfC870b9a4b5d7a3DE5D21ca: ya estaba\n  Caja 0xA560cfd716860b6a739b8865fcBBc6927492b19D: ya estaba\n  Boveda 0x2f88A5B9A504A683c3309B252E4c905A288448f3: ya estaba\n  Fondo 0x655355f9eAC2334179277013b363605560D4dDBE: exact_match\n  Registro 0x36537bdc02aa487a506b5E366C4027A4c59"
   },
   {
    "prueba": "los contratos existen, están enlazados y la moneda nace cerrada",
    "bien": true,
    "esperado": "cerrada",
-   "obtenido": "('0x6de8bfba44543bb8d7c0efcd6e37ca1fec9f8ba3', 1798631346)"
+   "obtenido": "('0xd665c9dc683a82e4ffc870b9a4b5d7a3de5d21ca', 1798640705)"
   },
   {
    "prueba": "de cada 100 monedas creadas, 85 para quien trabaja, 10 para la empresa y 5 para el fondo",
    "bien": true,
-   "esperado": "41794057979967948717944 y 20897028989983974358972",
-   "obtenido": "41794057979967948717944 y 20897028989983974358972"
+   "esperado": "19849999999999999999998 y 9924999999999999999999",
+   "obtenido": "19849999999999999999998 y 9924999999999999999999"
   },
   {
    "prueba": "ninguna moneda llegó antes de 40 DIA",
    "bien": true,
-   "esperado": "1798627446",
-   "obtenido": "1798627766"
+   "esperado": "1798636805",
+   "obtenido": "1798636836"
   },
   {
    "prueba": "quien ayuda cobra sin hacer nada ni tener ETH",
    "bien": true,
    "esperado": "todas cobran, sin ETH",
-   "obtenido": "{'monedas': [94345.29, 86366.44, 86152.98, 88384.78]}"
+   "obtenido": "{'monedas': [49158.33, 40516.67, 38816.67, 40233.33]}"
   },
   {
    "prueba": "lo de la empresa está bloqueado un año",
@@ -99,58 +92,76 @@
    "obtenido": "(0, 0)"
   },
   {
+   "prueba": "red comprobar rehace la semana 0 y da lo mismo que la cadena",
+   "bien": true,
+   "esperado": "0",
+   "obtenido": "s rehechas: 10 recibos, 0 repasos pagados, 4 cuentas, 1191 puntos\n  Monedas nuevas: 198499,9999 PRUEBA. Para quienes trabajaron, 168724,9999; el resto, para la empresa (10 %) y el fondo común (5 %).\n\nCOINCIDE. Las cuentas pagadas en la época 0 son exactamente las que salen de los trabajos firmados.\n"
+  },
+  {
+   "prueba": "el segundo programa rehace la semana 0 y da lo mismo",
+   "bien": true,
+   "esperado": "0",
+   "obtenido": "recibos: anulados 2, en duda 0, confirmados 8 (8 por el árbitro), sin comprobar 0 (0 se quedan sin cobrar); nodos señalados por el árbitro: 0\npuntos 1191 u propio 9924999999999999999999 u del puesto 9924999999999999999999\nhecho con Modelo de mentira para pruebas\n"
+  },
+  {
+   "prueba": "con la moneda cerrada no se puede enviar",
+   "bien": true,
+   "esperado": "se niega",
+   "obtenido": "a: se puede ganar, guardar y usar en la IA, pero no enviar a otra persona.\nSe podrá enviar a otras personas desde el 30-12-2026 14:25:05 (hora UTC) como muy tarde. La empresa puede adelantarlo avisando 7 días del contrato (aquí, 1m24s) antes; nadie puede retrasarlo.\nNo se ha firmado ni enviado nada\n"
+  },
+  {
    "prueba": "recargar 5 monedas para usar la IA, sin tener ETH",
    "bien": true,
    "esperado": "200 y 5 monedas",
-   "obtenido": "(200, {'tx': '0x47b8bf9187c521312475f81bc4cbbdf1823654323fe8e64f35d34b32228b5c28'})"
+   "obtenido": "(200, {'tx': '0x74b833f5144841420d06c7b205cc84bf92c0a4899ec617f8f2b617ec83b57c5f'})"
   },
   {
    "prueba": "una pregunta pagada gasta justo lo que ocupa la respuesta",
    "bien": true,
-   "esperado": "88",
-   "obtenido": "{'fichas_pagadas': 88, 'fin': 'eog', 'hecho_por': 'ia', 'manifiesto': '65d0a948a26126c7fda02c4a4b8ccaff8ec6ee09a6786505c2bf5ad1d6303c4e', 'modelo': 'Modelo de mentira para pruebas', 'nodo': '0x32ecc89d5ec5093128be3c89638173e2a6a9f35a', 'origen': 'esta prueba', 'responsable': 'Prueba cerrada', 'ruta': 'red', 'salio_de_este_ordenador': True}"
+   "esperado": "71",
+   "obtenido": "{'fichas_pagadas': 71, 'fin': 'eog', 'hecho_por': 'ia', 'manifiesto': '65d0a948a26126c7fda02c4a4b8ccaff8ec6ee09a6786505c2bf5ad1d6303c4e', 'modelo': 'Modelo de mentira para pruebas', 'nodo': '0x6b4abeb69325128df15bb71ba22601e614f369c0', 'origen': 'esta prueba', 'responsable': 'Prueba cerrada', 'ruta': 'red', 'salio_de_este_ordenador': True}"
   },
   {
    "prueba": "la empresa adelanta la apertura con 7 DIA de aviso",
    "bien": true,
    "esperado": "antes que el DIA 365",
-   "obtenido": "(1798631346, 1798627862)"
+   "obtenido": "(1798640705, 1798636943)"
   },
   {
    "prueba": "un momento antes de la fecha sigue sin poderse enviar",
    "bien": true,
    "esperado": "se niega",
-   "obtenido": "red cartera: la moneda está cerrada: se puede ganar, guardar y usar en la IA, pero no enviar a otra persona.\nSe podrá enviar a otras personas desde el 30-12-2026 10:51:02 (hora UTC): la empresa ya lo ha anunciado y nadie puede retrasarlo.\nNo se ha firmado ni enviado nada\n"
+   "obtenido": "red cartera: la moneda está cerrada: se puede ganar, guardar y usar en la IA, pero no enviar a otra persona.\nSe podrá enviar a otras personas desde el 30-12-2026 13:22:23 (hora UTC): la empresa ya lo ha anunciado y nadie puede retrasarlo.\nNo se ha firmado ni enviado nada\n"
   },
   {
    "prueba": "abierta, una persona envía monedas a otra",
    "bien": true,
    "esperado": "2 monedas",
-   "obtenido": "(2.0, 'Hecho. Transacción: 0x1be161b9bfbd699f0cff8bb5626057e567b074f886867dc679908c923a06c632\\nVas a enviar 2 PRUEBA a 0x04fED08C54BDb756E1F949C881a78825496fDF99. No se puede deshacer.\\n')"
+   "obtenido": "(2.0, 'Hecho. Transacción: 0x3a768ad4699cefad70d81e20c99af957b1e08e8aba7b4a837495dbabf022ef09\\nVas a enviar 2 PRUEBA a 0x3D2cE0822aBD406Fdf0bB2cD50Ed324CB897bA95. No se puede deshacer.\\n')"
   },
   {
    "prueba": "con un servidor entero apagado se sigue pagando",
    "bien": true,
-   "esperado": "épocas 4 y 5",
-   "obtenido": "[0, 1, 2, 3, 4, 5]"
+   "esperado": "épocas 2 y 3",
+   "obtenido": "[0, 1, 2, 3]"
   },
   {
    "prueba": "el servidor vuelve solo al encenderlo",
    "bien": true,
    "esperado": "contesta",
-   "obtenido": "http://127.0.0.1:9503"
+   "obtenido": "http://127.0.0.1:11303"
   },
   {
    "prueba": "lo gastado se destruye: entero si esa semana acabó con la moneda cerrada, el 30 % si acabó abierta",
    "bien": true,
-   "esperado": "0.044",
-   "obtenido": "{'destruidas': 0.044, 'acabó cerrada': True}"
+   "esperado": "0.0355",
+   "obtenido": "{'destruidas': 0.0355, 'acabó cerrada': True}"
   },
   {
    "prueba": "los pagos de esa semana suman justo lo que apartó la Caja",
    "bien": true,
-   "esperado": "723169865202682534132228",
-   "obtenido": "723169865202682534132228"
+   "esperado": "299832098731983650950577",
+   "obtenido": "299832098731983650950577"
   },
   {
    "prueba": "quien inventa sus respuestas no cobra nada",
@@ -159,341 +170,657 @@
    "obtenido": "0"
   },
   {
-   "prueba": "red comprobar rehace la semana 9 y da lo mismo que la cadena",
+   "prueba": "red comprobar rehace la semana 6 y da lo mismo que la cadena",
    "bien": true,
    "esperado": "0",
-   "obtenido": " Monedas nuevas: 850788,0767 PRUEBA. Para quienes trabajaron, 723169,8652; el resto, para la empresa (10 %) y el fondo común (5 %).\n  Gastado en preguntas: 0,044 PRUEBA, de lo que se destruye 0,044.\n\nCOINCIDE. Las cuentas pagadas en la época 9 son exactamente las que salen de los trabajos firmados.\n"
+   "obtenido": "onedas nuevas: 352743,6455 PRUEBA. Para quienes trabajaron, 299832,0987; el resto, para la empresa (10 %) y el fondo común (5 %).\n  Gastado en preguntas: 0,0355 PRUEBA, de lo que se destruye 0,0355.\n\nCOINCIDE. Las cuentas pagadas en la época 6 son exactamente las que salen de los trabajos firmados.\n"
   },
   {
-   "prueba": "el segundo programa rehace la semana 9 y da lo mismo",
+   "prueba": "el segundo programa rehace la semana 6 y da lo mismo",
    "bien": true,
    "esperado": "0",
-   "obtenido": "en preguntas 44000000000000000 por 1 cuentas; se destruye 44000000000000000\nrecibos: anulados 2, en duda 0, confirmados 8 (8 por el árbitro), sin comprobar 0 (0 se quedan sin cobrar); nodos señalados por el árbitro: 0\npuntos 2528 u propio 42539403835451913772484 u del puesto 42539403835451913772484\n"
+   "obtenido": "tas; se destruye 35500000000000000\nrecibos: anulados 2, en duda 0, confirmados 8 (8 por el árbitro), sin comprobar 0 (0 se quedan sin cobrar); nodos señalados por el árbitro: 0\npuntos 1040 u propio 17637182278351979467681 u del puesto 17637182278351979467681\nhecho con Modelo de mentira para pruebas\n"
+  },
+  {
+   "prueba": "un acceso a la cadena miente a un servidor, y se sigue pagando",
+   "bien": true,
+   "esperado": "épocas 7 y 8",
+   "obtenido": "{'pagadas': [6, 7, 8], 'segundos tras acabar la avería': 18}"
+  },
+  {
+   "prueba": "un servidor se queda sin acceso a la cadena, y se sigue pagando",
+   "bien": true,
+   "esperado": "épocas 9 y 10",
+   "obtenido": "{'pagadas': [8, 9, 10], 'segundos tras acabar la avería': 13}"
+  },
+  {
+   "prueba": "un servidor recibe un azar falsificado, y se sigue pagando",
+   "bien": true,
+   "esperado": "épocas 11 y 12",
+   "obtenido": "{'pagadas': [10, 11, 12], 'segundos tras acabar la avería': -45}"
+  },
+  {
+   "prueba": "un servidor recibe un azar repetido, y se sigue pagando",
+   "bien": true,
+   "esperado": "épocas 13 y 14",
+   "obtenido": "{'pagadas': [12, 13, 14], 'segundos tras acabar la avería': -19}"
+  },
+  {
+   "prueba": "el mismo acceso a la cadena miente a los tres servidores, y se sigue pagando",
+   "bien": true,
+   "esperado": "épocas 15 y 16",
+   "obtenido": "{'pagadas': [14, 15, 16], 'segundos tras acabar la avería': 89}"
+  },
+  {
+   "prueba": "los tres servidores se quedan sin azar un rato, y se sigue pagando",
+   "bien": true,
+   "esperado": "épocas 17 y 18",
+   "obtenido": "{'pagadas': [16, 17, 18], 'segundos tras acabar la avería': 125}"
+  },
+  {
+   "prueba": "red comprobar rehace la semana 18 y da lo mismo que la cadena",
+   "bien": true,
+   "esperado": "0",
+   "obtenido": "hechas: 10 recibos, 30 repasos pagados, 4 cuentas, 2593 puntos\n  Monedas nuevas: 1354528,0559 PRUEBA. Para quienes trabajaron, 1151348,8475; el resto, para la empresa (10 %) y el fondo común (5 %).\n\nCOINCIDE. Las cuentas pagadas en la época 18 son exactamente las que salen de los trabajos firmados.\n"
+  },
+  {
+   "prueba": "el segundo programa rehace la semana 18 y da lo mismo",
+   "bien": true,
+   "esperado": "0",
+   "obtenido": "recibos: anulados 2, en duda 0, confirmados 8 (8 por el árbitro), sin comprobar 0 (0 se quedan sin cobrar); nodos señalados por el árbitro: 0\npuntos 2593 u propio 67726402796900546444017 u del puesto 67726402796900546444017\nhecho con Modelo de mentira para pruebas\n"
+  },
+  {
+   "prueba": "entre las cuentas honradas suman más de la mitad del trabajo",
+   "bien": true,
+   "esperado": "más de la mitad",
+   "obtenido": "suman 4 de 4"
+  },
+  {
+   "prueba": "con las firmas de menos de la mitad del trabajo, la orden de rescate se niega y no gasta nada",
+   "bien": true,
+   "esperado": "se niega",
+   "obtenido": "a97ddfd8110404e836860dc62e46a5b6eb319ec y entra 0x11ef15558a39a77a90df9ebc7647b958d9e413f4\n1 firmas buenas, que suman 2636871,51 monedas. Hacen falta más de 5925159,89.\nred silla: todavía no bastan: falta algo más de 3288288,38 monedas. Lo pendiente no suma hasta que se cobra. No se ha enviado nada\n"
+  },
+  {
+   "prueba": "la mayoría del trabajo cambia los nueve puestos de una vez",
+   "bien": true,
+   "esperado": "['0x07ff925c544cbdf7249458fdcfe21985384d8b1d', '0x3abf509f982eeaba0ce936e481e57ac449d2bd57', '0xea46b2ff69fd24c1beeffa709dc18653e42bb0c1', '0x1854d6d11e94299e0182f108861bd09a0fd8cc88', '0x0a8e06ae4f6e5cbe90d6989ad4da5a186b670755', '0x5f75316fb696ed54262af7ba5b9a574ad26787c0', '0xe6976a20bf0d6bd962dc95e444b28d680e05c034', '0x415a0495cbdfbdbd4794efe8b5386f0052b56ab1', '0x11ef15558a39a77a90df9ebc7647b958d9e413f4']",
+   "obtenido": "{'quedan': ['0x07ff925c544cbdf7249458fdcfe21985384d8b1d', '0x3abf509f982eeaba0ce936e481e57ac449d2bd57', '0xea46b2ff69fd24c1beeffa709dc18653e42bb0c1', '0x1854d6d11e94299e0182f108861bd09a0fd8cc88', '0x0a8e06ae4f6e5cbe90d6989ad4da5a186b670755', '0x5f75316fb696ed54262af7ba5b9a574ad26787c0', '0xe6976a20bf0d6bd962dc95e444b28d680e05c034', '0x415a0495cbdfbdbd4794efe8b5386f0052b56ab1', '0x11ef15558a39a77a9"
   }
  ],
  "transacciones": [
   {
-   "tx": "0xd13dbd275b67b3c226b21b23e72cc3e67f13d3fdd632cddd978e004dd8ec3bb1",
-   "bloque": 538024569,
+   "tx": "0xa7d39258b544c6d297ab89dfdf3d6a63b92bccaa49c63f960824c4853b3f77b1",
+   "bloque": 538057947,
    "avisos": [
     "fondo.RoleGranted",
     "fondo.MinDelayChange",
     "fondo.RoleRevoked"
    ],
-   "gas": 8330812
+   "gas": 8928756
   },
   {
-   "tx": "0xea64beb048ea0fb8acd32875f9261061129c600406aa35d1b46404932423f49d",
-   "bloque": 538026537,
+   "tx": "0x2d7b702a7c47c06bc61a874d0be37eb2143cf29e11cb4ade2e54ab068d2f59a1",
+   "bloque": 538059838,
    "avisos": [
     "liquidador.Publicado"
    ],
-   "gas": 318733
+   "gas": 322293
   },
   {
-   "tx": "0xea13ea204f8372aec5afbc8f66912da00506cb372b7cf08291f0ba712e057992",
-   "bloque": 538026681,
+   "tx": "0xd74fa4c44f2d2d4359b407219ec8e05b088449202b6e79d1824d9bec6844268a",
+   "bloque": 538059973,
    "avisos": [
     "liquidador.Finalizado",
     "moneda.Transfer",
     "moneda.Acunado",
     "caja.EpocaAbierta"
    ],
-   "gas": 316924
+   "gas": 317384
   },
   {
-   "tx": "0x5b7df74084bf0c4cb499102df2c6fbe8721f101a0cef57184af1e31282e7411a",
-   "bloque": 538026704,
+   "tx": "0xcddcfabc8119b2db591fcc8b2ba429e2744f4774fbed5f4402efc4ed9ebd43ba",
+   "bloque": 538059991,
    "avisos": [
     "caja.Cobrado",
     "moneda.Transfer"
    ],
-   "gas": 441394
+   "gas": 442890
   },
   {
-   "tx": "0x0c2cec811e38d8f754835bfe7f9f20637ac9758063e6cb8508a9180d14486243",
-   "bloque": 538026841,
-   "avisos": [
-    "liquidador.Publicado"
-   ],
-   "gas": 321679
-  },
-  {
-   "tx": "0xc23d47d3fc108702028868444e32d8491b4df290babd1f596568b3e7f07aa32c",
-   "bloque": 538026990,
-   "avisos": [
-    "liquidador.Finalizado",
-    "moneda.Transfer",
-    "moneda.Acunado",
-    "caja.EpocaAbierta"
-   ],
-   "gas": 234894
-  },
-  {
-   "tx": "0x6c1b676124f7cdb39b0f27477d02e65645860c6977a3ddca0dd68561fb934a80",
-   "bloque": 538027012,
-   "avisos": [
-    "caja.Cobrado",
-    "moneda.Transfer"
-   ],
-   "gas": 236052
-  },
-  {
-   "tx": "0x99c3fea535c2cef564154a7875ceca35ae17e05c43e2c8b9c945bfe3a62c481d",
-   "bloque": 538027790,
-   "avisos": [
-    "liquidador.Publicado"
-   ],
-   "gas": 321859
-  },
-  {
-   "tx": "0x47b8bf9187c521312475f81bc4cbbdf1823654323fe8e64f35d34b32228b5c28",
-   "bloque": 538027809,
+   "tx": "0x74b833f5144841420d06c7b205cc84bf92c0a4899ec617f8f2b617ec83b57c5f",
+   "bloque": 538060043,
    "avisos": [
     "moneda.AuthorizationUsed",
     "moneda.Transfer"
    ],
-   "gas": 109338
+   "gas": 110670
   },
   {
-   "tx": "0x443dcda408620a56ee70d1dac3bcb635bee8bdf57b20f3cd175a778f739b4813",
-   "bloque": 538027830,
+   "tx": "0xce09cd483b0106976e661a37425d46d91defda033bdf60c30927269e6359190c",
+   "bloque": 538060061,
    "avisos": [
     "moneda.AperturaAnunciada"
    ],
-   "gas": 31086
+   "gas": 31439
   },
   {
-   "tx": "0x7208c4cc62699d2ea5acbb773dfab18722dda5a461bec3bd55f382877e121f85",
-   "bloque": 538027928,
-   "avisos": [
-    "liquidador.Finalizado",
-    "moneda.Transfer",
-    "moneda.Acunado",
-    "caja.EpocaAbierta"
-   ],
-   "gas": 217824
-  },
-  {
-   "tx": "0xf9c1e0a59a4fd5f047ce5f1724c0dc2c1798a93d67eba71c933a455aa46b049c",
-   "bloque": 538027951,
-   "avisos": [
-    "caja.Cobrado",
-    "moneda.Transfer"
-   ],
-   "gas": 240304
-  },
-  {
-   "tx": "0x46feebabe47edb708e757782489b5b7bd810e3f69afa5f1d9b5cae0b3f78f006",
-   "bloque": 538027961,
+   "tx": "0x2ebd1c61a0d8c641886d93e78575f7975eed55982e42044c0ef1f6848a8d9229",
+   "bloque": 538060077,
    "avisos": [
     "liquidador.Publicado"
    ],
-   "gas": 321883
+   "gas": 325103
   },
   {
-   "tx": "0x1c238768caf0cf89c3789a73a9cdb893dec8fa611f9118ae834225f9d4a0791c",
-   "bloque": 538028123,
+   "tx": "0xf6f534dc3af85658a346076cc2ea2141bf0319ca7f98965101ae263679b93e25",
+   "bloque": 538060212,
    "avisos": [
     "liquidador.Finalizado",
     "moneda.Transfer",
     "moneda.Acunado",
     "caja.EpocaAbierta"
    ],
-   "gas": 217812
+   "gas": 218268
   },
   {
-   "tx": "0xcde6f5fe805ce7f34b56a0211f5a1979d64fb94a43dfb3c0266cbbd3c345e185",
-   "bloque": 538028144,
+   "tx": "0xfee71ea6db4e734fc8c7bdfd5017fa7db2a275e323c12c63027a2d7c23249d55",
+   "bloque": 538060252,
    "avisos": [
     "caja.Cobrado",
     "moneda.Transfer"
    ],
-   "gas": 241097
+   "gas": 242586
   },
   {
-   "tx": "0x1be161b9bfbd699f0cff8bb5626057e567b074f886867dc679908c923a06c632",
-   "bloque": 538028164,
+   "tx": "0x3a768ad4699cefad70d81e20c99af957b1e08e8aba7b4a837495dbabf022ef09",
+   "bloque": 538060381,
    "avisos": [
     "moneda.AuthorizationUsed",
     "moneda.Transfer"
    ],
-   "gas": 89193
+   "gas": 90586
   },
   {
-   "tx": "0x17d2176ad188344c5325fcc75550e88a7e50f6d19832d3c84046abcf39add5e6",
-   "bloque": 538028211,
+   "tx": "0x67de0ac3afd4a8d4af69151cd0133184e98e4435b07ba60c7db7732d9107d179",
+   "bloque": 538060466,
    "avisos": [
     "liquidador.Publicado"
    ],
-   "gas": 273724
+   "gas": 276304
   },
   {
-   "tx": "0x85484aa474f7d85dd0fba18ca862af83d6225eb510ddcfdde4471e1972c01597",
-   "bloque": 538028350,
+   "tx": "0x9a2fb26d15a7ef7ecad7724bc0bbeb20436f5c17578c62a0fbc347d4bfae356d",
+   "bloque": 538060625,
    "avisos": [
     "liquidador.Finalizado",
     "moneda.Transfer",
     "moneda.Acunado",
     "caja.EpocaAbierta"
    ],
-   "gas": 217797
+   "gas": 218268
   },
   {
-   "tx": "0x803ddc64c7022be0acbd787406317a600e455b5ae22cd542fd4adab8f7ba67fd",
-   "bloque": 538028381,
+   "tx": "0xcc3ec166900144a78193a1255c747e897d12893e11d29efdf4dd1bf8c1d11172",
+   "bloque": 538060666,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 276366
+  },
+  {
+   "tx": "0xbd9619b4e7b5c7363a9399886ed66dfef995e0190d34707c4bfc932b3e994ce1",
+   "bloque": 538060671,
    "avisos": [
     "caja.Cobrado",
     "moneda.Transfer"
    ],
-   "gas": 241097
+   "gas": 243284
   },
   {
-   "tx": "0x7f7f57e702f17bfaf4ff38ff64127a97b6d7a8abb3fd9273d1315878b7eae798",
-   "bloque": 538028457,
-   "avisos": [
-    "liquidador.Publicado"
-   ],
-   "gas": 273729
-  },
-  {
-   "tx": "0x61071d2081e9fb38b577eb5c8eab9b70a36d0396c002b703117c9775a7f567a8",
-   "bloque": 538028644,
+   "tx": "0x34798ae1519222d3221b505c971a3f6aba1ac556f9c84f6cfb23cfaadaeb5a11",
+   "bloque": 538060823,
    "avisos": [
     "liquidador.Finalizado",
     "moneda.Transfer",
     "moneda.Acunado",
     "caja.EpocaAbierta"
    ],
-   "gas": 217809
+   "gas": 218290
   },
   {
-   "tx": "0x254c2abd7c2dbc640ba16865102c1da00969922b2c2d91d1ba664037b8b90249",
-   "bloque": 538028675,
+   "tx": "0x5c11a45245811e77f30c328f3a98e5b41a212a552925b7220821178e44a7a96d",
+   "bloque": 538060852,
    "avisos": [
     "caja.Cobrado",
     "moneda.Transfer"
    ],
-   "gas": 241143
+   "gas": 243394
   },
   {
-   "tx": "0x9ab7618655a5d8c13914290f51b84dc8f5792a36eac82be0b67b4673a8a3076f",
-   "bloque": 538028743,
+   "tx": "0xc724ca895cb4d3f086deb228c6746afb1dd387b559af5cc18f1303fc61e19250",
+   "bloque": 538061065,
    "avisos": [
     "liquidador.Publicado"
    ],
-   "gas": 321774
+   "gas": 325299
   },
   {
-   "tx": "0x9dda32437c1bc9f19d9513d6236c85f266d446324bc67e8e65fee9a6ebf9973c",
-   "bloque": 538028906,
+   "tx": "0xb7773d8168a51a6b3abfccd2a834b2f837683bd4f29c8646fd7fba499623529f",
+   "bloque": 538061204,
    "avisos": [
     "liquidador.Finalizado",
     "moneda.Transfer",
     "moneda.Acunado",
     "caja.EpocaAbierta"
    ],
-   "gas": 217813
+   "gas": 218290
   },
   {
-   "tx": "0xacb9b538b007ad07da1580cda4d45d00ceb1b25de2757349a9f04fab45479ffe",
-   "bloque": 538028968,
-   "avisos": [
-    "liquidador.Publicado"
-   ],
-   "gas": 321699
-  },
-  {
-   "tx": "0x939319b1c2c8ede1fe29ed90888f5251ce860f1ee46adac7e3a62e9a84f7b15c",
-   "bloque": 538028982,
+   "tx": "0x3bbdfb9ec3b72b5900f8b7eac31d581086142bb780c3d722318c9d659e509893",
+   "bloque": 538061221,
    "avisos": [
     "caja.Cobrado",
     "moneda.Transfer"
    ],
-   "gas": 241206
+   "gas": 242699
   },
   {
-   "tx": "0x330b941216c201a082a39ef336295750ab8b3c28a02effbe3c31dd71b3927672",
-   "bloque": 538029127,
+   "tx": "0x5758268d64f771bba7c35bb4ea2c83083cea547f76518c10baf73cb60762526c",
+   "bloque": 538061347,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 325329
+  },
+  {
+   "tx": "0x30644d0e2c457fffffb6190508441cde86e34893f1c6b906cf3a405f3caac151",
+   "bloque": 538061481,
    "avisos": [
     "liquidador.Finalizado",
     "moneda.Transfer",
     "moneda.Acunado",
     "caja.EpocaAbierta"
    ],
-   "gas": 217813
+   "gas": 218290
   },
   {
-   "tx": "0xa59882fcae6a2cd11106b5f0f9c8edcfb4aad9027e32746bcdfa5e41465b64b2",
-   "bloque": 538029178,
+   "tx": "0xde962508feb03a4da091371eb6caa635aaae3599c4749c4612099745ef387e65",
+   "bloque": 538061495,
    "avisos": [
     "caja.Cobrado",
     "moneda.Transfer"
    ],
-   "gas": 119236
+   "gas": 242653
   },
   {
-   "tx": "0x3e9938aa53b3ee449f5c2bf5a60c5c09d889ac57fa2d040efed496430f415a87",
-   "bloque": 538029227,
+   "tx": "0x509fcc548284e8431676e5e1417bda4b91aac5dc1d2dd203f1ff29e56d3e0106",
+   "bloque": 538061657,
    "avisos": [
     "liquidador.Publicado"
    ],
-   "gas": 321677
+   "gas": 345374
   },
   {
-   "tx": "0x931557d443ba73b362bcd4337376b31b11a4fe29f4ea1881c754aebf77a58021",
-   "bloque": 538029375,
+   "tx": "0xa49112d39350eea990ebdf9e89016009696b9101b487df86dd0a62afd30b6a2d",
+   "bloque": 538061787,
    "avisos": [
     "liquidador.Finalizado",
     "moneda.Transfer",
     "moneda.Acunado",
     "caja.EpocaAbierta"
    ],
-   "gas": 217814
+   "gas": 219745
   },
   {
-   "tx": "0xdb824fa945375fea43404f4f7052609175329202f88e77bf06c48f432dbbb2a4",
-   "bloque": 538029395,
+   "tx": "0x38cd33d1d38cd5ae75ec48289cd62ff2091c04e4eccb13c7d476742d15c168e7",
+   "bloque": 538061862,
    "avisos": [
     "caja.Cobrado",
     "moneda.Transfer"
    ],
-   "gas": 85048
+   "gas": 243500
   },
   {
-   "tx": "0x0c6fc49620838994c93306cc3521475fcf466bcb0762c106a8e673181d5561ad",
-   "bloque": 538029406,
+   "tx": "0x1941aaa8d537e385c2f9d839a5b97d3ddf3627ed6ea58877a13a37ae21423a18",
+   "bloque": 538062044,
    "avisos": [
     "liquidador.Publicado"
    ],
-   "gas": 341758
+   "gas": 292842
   },
   {
-   "tx": "0x8009ac80aa331bf6fa4914c58385728a4b4d85fe64201dcce50a709dcfbfd325",
-   "bloque": 538029553,
+   "tx": "0x59cf0c73e3fe48317ff8aa2b8d723e6f929f94990ffdff26bf406060ae7f8e60",
+   "bloque": 538062197,
    "avisos": [
     "liquidador.Finalizado",
     "moneda.Transfer",
     "moneda.Acunado",
     "caja.EpocaAbierta"
    ],
-   "gas": 219260
+   "gas": 218572
   },
   {
-   "tx": "0xc4e19bb9162717e3be762804ec6198202a8acd74b19902bc051830477f34f2fa",
-   "bloque": 538029569,
+   "tx": "0xe17079fa22ff95311da5bd33e97c3d2be4260e594f7d80f02100ef908a15dea8",
+   "bloque": 538062249,
    "avisos": [
     "caja.Cobrado",
     "moneda.Transfer"
    ],
-   "gas": 241175
+   "gas": 244338
+  },
+  {
+   "tx": "0x78a558a059c575bc8d40b8a1359dd0cd530889dd74b33364932fbc98e3e8c4c8",
+   "bloque": 538062305,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 277477
+  },
+  {
+   "tx": "0x9f540be974c1d2ca2029b55f4371c981dfbf9cd0761d08068bcd1e353f403ce7",
+   "bloque": 538062462,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218572
+  },
+  {
+   "tx": "0x95aacef824944793c3abff521932627ff35cca4f332303f48a6860a65fc3e42b",
+   "bloque": 538062519,
+   "avisos": [
+    "caja.Cobrado",
+    "moneda.Transfer"
+   ],
+   "gas": 244501
+  },
+  {
+   "tx": "0x3cf2e2593094202704722052604c1cf5fe9fc3f28b43d110fcabb3647cec33a4",
+   "bloque": 538062635,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 277521
+  },
+  {
+   "tx": "0x916fa3ceda8afb8f0aad32a620dd3cc128cd7cd147b2d99734facae08ea3af72",
+   "bloque": 538062793,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218572
+  },
+  {
+   "tx": "0x94ee852c642786a1af458b04b43ad01ff4b1114e40036aecdf123bb0240dfac1",
+   "bloque": 538062812,
+   "avisos": [
+    "caja.Cobrado",
+    "moneda.Transfer"
+   ],
+   "gas": 244231
+  },
+  {
+   "tx": "0x00abfb11ab2e946e54e0bf8e168f0e207dc70e6d33fa68cb214295102003ebb4",
+   "bloque": 538062933,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 277499
+  },
+  {
+   "tx": "0xd458f92e646342ddddb67bc3e1783e33362fcf96cfc116920569f7af2388311d",
+   "bloque": 538063079,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218571
+  },
+  {
+   "tx": "0xe6a993914da95f52d470a799a5f94cd650b428b41ab5e24a4fd717e4f19385b3",
+   "bloque": 538063116,
+   "avisos": [
+    "caja.Cobrado",
+    "moneda.Transfer"
+   ],
+   "gas": 244217
+  },
+  {
+   "tx": "0xc00320b79a2dd02a31b3e487bca3f65e1788d8b2192aee1467206f92df22b755",
+   "bloque": 538063159,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 326545
+  },
+  {
+   "tx": "0x42f68ad73626418f9339c7cc3b8c3242bce6bade1fbd2846c2d554c786701267",
+   "bloque": 538063307,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218572
+  },
+  {
+   "tx": "0x877b4122b362cad871dd0946b370df7bc7f36c9f72d713b8c45bb70d5f90a347",
+   "bloque": 538063369,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 326071
+  },
+  {
+   "tx": "0x937449efce45e4a0ca766b357d8af35b507a15b6021dde3a64823a1c00de9161",
+   "bloque": 538063377,
+   "avisos": [
+    "caja.Cobrado",
+    "moneda.Transfer"
+   ],
+   "gas": 243856
+  },
+  {
+   "tx": "0x2824e6b52e908af94a104e0a1c5757198a969ff49d84f0bafe24fe75aec78f7e",
+   "bloque": 538063502,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218515
+  },
+  {
+   "tx": "0xf4ceefea7692952dffb352770974acda1508856688d43d4d228e15c903a25abc",
+   "bloque": 538063515,
+   "avisos": [
+    "caja.Cobrado",
+    "moneda.Transfer"
+   ],
+   "gas": 244122
+  },
+  {
+   "tx": "0x24345b57ebb9246b67240f7674eea5457289b354d327108b67845b307c80d071",
+   "bloque": 538063588,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 325984
+  },
+  {
+   "tx": "0x9b8e089986027e3e17810ca1997d1c96f9ff997efb50da731028f2109900bed8",
+   "bloque": 538063736,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218514
+  },
+  {
+   "tx": "0x786ed0d378ced7b76c730dfdf546b8c850588b2310600e23e2ecc2aca5630f60",
+   "bloque": 538063789,
+   "avisos": [
+    "caja.Cobrado",
+    "moneda.Transfer"
+   ],
+   "gas": 243174
+  },
+  {
+   "tx": "0xf3cbaf11cbdea5b846bf01e9c4691e5359fc7edc313e26a5944cb504c99d996b",
+   "bloque": 538063999,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 325969
+  },
+  {
+   "tx": "0xf2cac3838c8bc3fadd8026e4750384ba9ea38637ab895efcbeab2173c85e9c23",
+   "bloque": 538064178,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218514
+  },
+  {
+   "tx": "0x273e0f217ff8a76a753ec783d94756b989c292dffdd9bf61c9a46da77c0db6f2",
+   "bloque": 538064203,
+   "avisos": [
+    "caja.Cobrado",
+    "moneda.Transfer"
+   ],
+   "gas": 244150
+  },
+  {
+   "tx": "0xc2bfe6e33724afdcafbf25918be11b49421f8ddb322b49d543199875b5d54548",
+   "bloque": 538064260,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 325987
+  },
+  {
+   "tx": "0x8317ac7c4c124e20859fa18ceb2763497b46ae9c4f6168f987abc4489d0d1c09",
+   "bloque": 538064434,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218513
+  },
+  {
+   "tx": "0x80bc1ab432a9294f466d3529884d00a3549c7e76d7bfe2f1cf53b97fdffc1612",
+   "bloque": 538064613,
+   "avisos": [
+    "caja.Cobrado",
+    "moneda.Transfer"
+   ],
+   "gas": 244256
+  },
+  {
+   "tx": "0x234706420275c762df2e29d1bd9b8dfc4b93b42daaa10c239522cb016179905c",
+   "bloque": 538064947,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 325398
+  },
+  {
+   "tx": "0x6fb7b5d488b5008a75375afe8e91095894c0a568716d97f9588425a45032df15",
+   "bloque": 538065142,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218439
+  },
+  {
+   "tx": "0xb1ad2da3d2dd2b8934774013cb89cf20395eecc7bae001aaf511b9d5bb1c53b7",
+   "bloque": 538065231,
+   "avisos": [
+    "caja.Cobrado",
+    "moneda.Transfer"
+   ],
+   "gas": 243855
+  },
+  {
+   "tx": "0x038e732a1463a7d3eebd4c5f2913e15d485b37eabc201fe3d988d1a5d235afe9",
+   "bloque": 538065241,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 325344
+  },
+  {
+   "tx": "0xeac0361b26063094fee8dd5e671d692da01bb86725a5877f5166d142fc859aaf",
+   "bloque": 538065438,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218440
+  },
+  {
+   "tx": "0x736bd4a06c2860ba54d2ab0970bc764c4e1d406bd6cc79b0007789823a84da83",
+   "bloque": 538065518,
+   "avisos": [
+    "caja.Cobrado",
+    "moneda.Transfer"
+   ],
+   "gas": 243916
+  },
+  {
+   "tx": "0xdab5d857bfa0b1f9fce66a903420cd3613e29bcdf6d026896b757b352a9da156",
+   "bloque": 538065640,
+   "avisos": [
+    "liquidador.Publicado"
+   ],
+   "gas": 309045
+  },
+  {
+   "tx": "0x874e61a9b159f8784294a3462a3270efb5298ecae708128a77bf4fec5220d365",
+   "bloque": 538065823,
+   "avisos": [
+    "liquidador.Finalizado",
+    "moneda.Transfer",
+    "moneda.Acunado",
+    "caja.EpocaAbierta"
+   ],
+   "gas": 218439
+  },
+  {
+   "tx": "0xa29bfaefa18ce1f87c4f37bff92994af369f6323e2f429ef1c79bfdf222df532",
+   "bloque": 538082324,
+   "avisos": [
+    "liquidador.AsientoCambiado"
+   ],
+   "gas": 483582
   }
  ],
  "no_es_de_verdad": [
   "la IA es de mentira",
-  "los servidores y los voluntarios son procesos de un mismo ordenador"
+  "los servidores y los voluntarios son procesos de un mismo ordenador",
+  "quienes ocupan los puestos tras el rescate son direcciones inventadas: se ve que cambian, no que sigan pagando"
  ],
- "notas": [
-  "Se paró una vez a mitad, a las 10:47 UTC: una recarga recién firmada se rechazó porque el servidor leía la cadena en un acceso que iba un segundo por detrás. Se corrigió el programa (a97fc57) y se siguió con la misma moneda, apagando y encendiendo los tres servidores. Hubo un intento anterior, el mismo día a las 09:50, con 19 de 21: las dos que fallaron eran del segundo programa de cuentas, que pedía a la cadena más datos de los que dan los accesos públicos."
- ]
+ "notas": "**Lo que pasó por el camino.** Se paró una vez al empezar, a las 13:15 UTC: a la copia de la prueba le faltaba la carpeta con las piezas de OpenZeppelin y no pudo publicar el código de los contratos. Se puso y se siguió con la misma moneda. Hubo otra prueba el mismo día con estos mismos contratos, desde las 12:25: 31 de 33. Las dos que fallaron eran del guion, que rehacía las cuentas de una semana cuando los puestos ya habían borrado sus trabajos, a los 30 DIA. Aquí se hace antes. Servidores y voluntarios son procesos nuestros en un mismo ordenador, con una IA de mentira."
 }

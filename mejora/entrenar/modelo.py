@@ -207,8 +207,9 @@ def oculto(m, ids, **kw):
 
 
 @contextlib.contextmanager
-def ahorrando_memoria(m):
-    """Lo que se calcule dentro guarda solo la entrada de cada capa; al aprender, cada capa se vuelve a calcular.
+def ahorrando_memoria(m, recordar=False):
+    """Lo que se calcule dentro guarda solo la entrada de cada capa; al aprender, cada capa se vuelve a calcular. `recordar`: menos lo de los
+    especialistas del modelo grande, que se guarda (expertos.py): más memoria y menos cuentas.
 
     Cuesta un tercio más de cuentas y ocupa veinte veces menos: una respuesta larga cabe siempre, y se puede calcular
     con muchas a la vez, que es como mejor va una tarjeta. Da los mismos bits que guardarlo todo.
@@ -217,11 +218,55 @@ def ahorrando_memoria(m):
     for c in capas:
         c.gradient_checkpointing = c.training = True  # solo la capa: lo de dentro sigue en modo de uso
         c._gradient_checkpointing_func = functools.partial(checkpoint, use_reentrant=False, preserve_rng_state=False)
+        if hasattr(e := getattr(c.mlp, "experts", None), "sujetar"):
+            e.sujetar, e.recordar, e.recuerdo = not recordar, recordar, None
     try:
         yield
     finally:
         for c in capas:
-            c.training = False
+            c.training = False  # «sujetar» se queda puesto: la vuelta, que recalcula, viene después de salir de aquí
+
+
+class _Tope(torch.autograd.Function):
+    """No cambia lo que se calcula. A la vuelta, a cada ficha no le deja pasar más derivada que unas cuantas veces la que entró arriba en su respuesta."""
+
+    @staticmethod
+    def forward(ctx, h, quien):
+        ctx.quien = quien
+        return h.view_as(h)
+
+    @staticmethod
+    def backward(ctx, g):
+        q, x = ctx.quien, torch.linalg.vector_norm(g.to(torch.float32), dim=-1)  # [filas, fichas]
+        if q.capa == q.ultima:  # la primera que se ve a la vuelta: la media de las fichas de cada respuesta por las que entra algo
+            q.comun["arriba"] = torch.sqrt((x * x).sum(-1) / (x > 0).sum(-1).clamp(min=1))[:, None]
+        k = (q.tope * q.comun["arriba"] / x.clamp(min=1e-30)).clamp(max=1.0)
+        return (g * k[..., None].to(g.dtype)), None
+
+
+class _Quien:
+    def __init__(self, capa: int, ultima: int, tope: float, comun: dict):
+        self.capa, self.ultima, self.tope, self.comun = capa, ultima, tope, comun
+
+
+def poner_tope(m, tope: float) -> None:
+    """En el modelo grande, la derivada de unas pocas fichas se dispara al bajar por las capas, y entonces cualquier redondeo la cambia entera: la misma
+    máquina, repitiendo la misma cuenta, no obtiene lo mismo, y no se puede comprobar a nadie. Con este tope esas fichas pesan como las demás.
+
+    El límite sale de cada respuesta y no del grupo con el que se calcula, para que no dependa de cuántas quepan a la vez."""
+    if not tope:
+        return
+    capas, comun = sin_envoltorio(m).model.layers, {}
+    for i, c in enumerate(capas):
+        q = _Quien(i, len(capas) - 1, tope, comun)
+        c.register_forward_hook(lambda _, __, sale, q=q: _Tope.apply(sale, q) if torch.is_tensor(sale) and sale.requires_grad else sale)
+
+
+def olvidar(m) -> None:
+    """Antes de guardarlo todo: lo que `ahorrando_memoria` deja puesto en los especialistas sujetaría los pesos de las 40 capas o daría la salida del grupo anterior."""
+    for c in sin_envoltorio(m).model.layers:
+        if hasattr(e := getattr(c.mlp, "experts", None), "sujetar"):
+            e.sujetar, e.recordar, e.recuerdo = False, False, None
 
 
 def controlador() -> str:

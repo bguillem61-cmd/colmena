@@ -106,6 +106,19 @@ test("servidor que no es del proyecto: se dice quién lo lleva, o que no lo dice
   assert.deepEqual([d!.ajena, d!.contradice, d!.puertas], [null, false, ["https://a.ejemplo"]]);
 });
 
+test("la puerta de otra persona que enseña la página va siempre la primera: las de red.json pueden no existir ya", async () => {
+  const nuestras = ["https://a.ejemplo", "https://b.ejemplo"];
+  dentro = dice = red((r) => (r.puertas = nuestras));
+  responsable = "Asociación de vecinos";
+  let d = await mirar();
+  assert.equal(d!.puertas[0], base);
+  assert.deepEqual([...d!.puertas].sort(), [base, ...nuestras].sort());
+  dentro = null; // y si la página no lleva la red dentro
+  d = await mirar();
+  assert.equal(d!.puertas[0], base);
+  assert.equal(d!.puertas.length, 3);
+});
+
 test("si la red de dentro está mal escrita, no se usa otra sin avisar", async () => {
   dentro = { roto: true };
   dice = red();

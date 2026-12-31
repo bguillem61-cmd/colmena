@@ -1,17 +1,27 @@
 @NOMBRE@ @VERSION@ para Linux
 =============================
 
-Trae una IA privada: lo que le preguntes no sale de tu ordenador. Si quieres, además ayuda a una red
-de voluntarios cuando no estás usando el ordenador. Es una versión de prueba y puede fallar.
+Trae una IA privada: lo que le preguntes no sale de tu ordenador. Si tu ordenador es potente, además puede
+ayudar a la red: examinar a la IA de todos o, con una buena tarjeta gráfica, enseñarle.
+Es una versión de prueba y puede fallar.
 
 ABRIR
   Abre una terminal en esta carpeta y escribe:  ./red app
-  Se abre una página en tu navegador. La primera vez hay que bajar la IA: 2,6 GB.
+  Se abre una página en tu navegador. La primera vez hay que bajar la IA. El programa te dice cuánto ocupa:
+  la pequeña, 2,7 GB; la de la red, 22,4 GB.
 
 QUÉ NECESITA
-  Un ordenador de 64 bits con 8 GB de memoria, 4 GB libres en el disco y un Linux de 2022 o posterior
-  (Ubuntu 22.04, Debian 12, Fedora 36…). En ordenadores ARM, de 2023 o posterior (Ubuntu 24.04).
+  Un ordenador de 64 bits con un Linux de 2022 o posterior (Ubuntu 22.04, Debian 12, Fedora 36…). En
+  ordenadores ARM, de 2023 o posterior (Ubuntu 24.04).
+  - Para usar la IA pequeña en privado: 8 GB de memoria y 4 GB libres en el disco.
+  - Para ayudar a examinar a la de la red: 32 GB de memoria y 24 GB libres en el disco.
   Si falta alguna biblioteca:  sudo apt install libgomp1 libssl3
+
+ENSEÑAR A LA IA
+  Hace falta una tarjeta de NVIDIA de 24 GB, 32 GB de memoria y 45 GB libres en el disco. En el programa:
+  «Mi ordenador», botón «Enseñar». Sin ventana:  ./red ensena
+  Para saber si el tuyo puede:  ./red ensena --puede
+  La primera vez baja 27 GB. Para borrarlos:  ./red ensena --borrar --con-modelo
 
 CERRAR Y BORRAR
   Cerrar del todo:  ./red cerrar

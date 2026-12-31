@@ -65,6 +65,9 @@ r_bien = 50. None of the 98 is 'mal' and one is 'duda'. The declared evidence W 
 it differs by 6.4 % at most, and no answer passes e*105/100 + 300 in either direction.
 Why two bests: an option just inside the list on one computer can be just outside on the other. The end checks also use best'. Same in mejora/comun/muestreo.py. With cut+0.5
 for both, 3 honest tokens per million passed d = 5 between x64 and ARM (Qwen 3.5 4B); this way none passes 2.
+r_bien = 100 for Qwen 3.6 35B A3B [M]: a mixture of experts strays more. 16 answers of 160 tokens, written by a processor (EPYC 7542) and reviewed on a card (RTX 3060, Vulkan, some of the
+experts in its cache; pruebas/resultados/cruzado-grande-2026-12-30.txt): R = 19 in all; 0 and 19 in the two long enough to use r_bien; the start-up check gives 40. None is 'mal' or 'duda'. The same
+answers reviewed without what the network has learned: R = 416 in all; 456, 341 and 269 in the three long enough, so whoever skips it is 'mal'. A single pair of computers: measure more before opening.
 salto_d = 1000 in every manifest [M]: of 4,169 honest Qwen answers long enough to be paid (x64 / ARM, recorded numbers), one passed it (1071); of 3,899 with Gemma, none (553).
 With 3000 it paid to force one word so that the AI wrote whatever pays most.
 [M] Honest answers through these rules (TestHonradasGrabadas; recorded numbers, 1 to 400 tokens, about 31,600 simulated answers per temperature and pair of computers):

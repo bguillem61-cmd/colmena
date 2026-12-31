@@ -6,6 +6,8 @@
 //   - El tiempo sale de las rondas de drand y de los puestos, nunca del reloj del voluntario.
 package tipos
 
+import "strings"
+
 // VersionProtocolo es el prefijo neutro de todas las firmas y resúmenes.
 const VersionProtocolo = "rv1/"
 
@@ -23,6 +25,8 @@ const (
 	TSondeo    = "sondeo"    // un nodo pide trabajo de conversación
 	TEstado    = "estado"
 	TSilla     = "silla" // el titular de un puesto dice en qué dirección está
+
+	TContestador = "contestador" // un equipo dice que contesta a personas y quién responde de él
 )
 
 // NumPuestos y mayorías. Deben coincidir con el contrato Liquidador.
@@ -170,6 +174,23 @@ type Silla struct {
 	Ms    int64  `json:"ms"`
 }
 
+// Contestador lo firma la clave de un equipo que contesta a personas. Cualquiera puede firmar el suyo: no hace falta estar en red.json.
+// El nombre lo elige él y no demuestra nada; Cuenta, donde cobra, solo vale con FirmaCuenta, la misma que lleva un Nodo: así nadie
+// presume del trabajo de otro.
+type Contestador struct {
+	V           int      `json:"v"`
+	Red         string   `json:"red"`
+	Nodo        string   `json:"nodo"`
+	Cuenta      string   `json:"cuenta,omitempty"`
+	FirmaCuenta string   `json:"firma_cuenta,omitempty"`
+	ClaveX      string   `json:"clave_x"` // X25519 pública, base64url sin relleno: con ella se cierran las preguntas para él
+	Responsable string   `json:"responsable"`
+	Contacto    string   `json:"contacto"`
+	Pais        string   `json:"pais"`              // dos letras
+	Puertas     []string `json:"puertas,omitempty"` // en cuáles espera preguntas ahora
+	Ms          int64    `json:"ms"`
+}
+
 // Final: un objeto con acuses de al menos Quorum puestos distintos.
 type Final struct {
 	ID     string  `json:"id"`
@@ -185,10 +206,19 @@ type Propuesta struct {
 	Intento  uint32    `json:"intento"`
 	Finales  []string  `json:"finales"`            // ids en orden ascendente
 	Cargados []Cargado `json:"cargados,omitempty"` // una por cuenta con vales en la época, en orden de dirección
+	Ensenado *Ensenado `json:"ensenado,omitempty"` // qué carrera se paga; sin él, esa semana no cobra nadie por enseñar
 	U        string    `json:"u"`
 	Uso      string    `json:"uso"`
 	Raiz     string    `json:"raiz"`
 	Datos    string    `json:"datos"`
+}
+
+// Ensenado es lo que fija una propuesta de la parte de enseñar. Con la carrera, su último apunte y la nota queda dicho todo lo demás: cada apunte
+// lleva el sha256 del anterior y el de lo que escribió cada equipo. Así todos hacen las cuentas con lo mismo, lo bajaran de donde lo bajaran.
+type Ensenado struct {
+	Carrera string `json:"carrera"`        // sha256 de sus ajustes
+	Ultimo  string `json:"ultimo"`         // sha256 del último apunte que entra
+	Nota    string `json:"nota,omitempty"` // sha256 de la nota aprobada de esa semana
 }
 
 // Cargado es lo que una cuenta había recargado cuando lo leyó quien propone. Va escrito en la propuesta
@@ -234,15 +264,17 @@ type Campana struct {
 type Manifiesto struct {
 	V      int `json:"v"`
 	Modelo struct {
-		Nombre   string   `json:"nombre"`
-		Creador  string   `json:"creador,omitempty"` // quién lo hizo, para decirlo siempre a las personas
-		Origen   string   `json:"origen"`
-		Licencia string   `json:"licencia"`
-		Archivo  string   `json:"archivo"`
-		Bytes    int64    `json:"bytes"`
-		Memoria  int64    `json:"memoria,omitempty"` // lo más que ocupa en marcha, medido; 0 = se calcula con el tamaño
-		Sha256   string   `json:"sha256"`
-		Fuentes  []string `json:"fuentes"`
+		Nombre   string `json:"nombre"`
+		Creador  string `json:"creador,omitempty"` // quién lo hizo, para decirlo siempre a las personas
+		Origen   string `json:"origen"`
+		Licencia string `json:"licencia"`
+		Archivo  string `json:"archivo"`
+		Bytes    int64  `json:"bytes"`
+		Memoria  int64  `json:"memoria,omitempty"` // lo más que ocupa en marcha, medido; 0 = se calcula con el tamaño
+		// Especialistas: cuántos de esos bytes son de los especialistas, en un modelo que los tiene. En una tarjeta pequeña se quedan en la memoria del ordenador.
+		Especialistas int64    `json:"especialistas,omitempty"`
+		Sha256        string   `json:"sha256"`
+		Fuentes       []string `json:"fuentes"`
 	} `json:"modelo"`
 	Plantilla  Plantilla `json:"plantilla"`
 	Prohibidas []int32   `json:"prohibidas,omitempty"`
@@ -273,6 +305,27 @@ type Parche struct {
 	Escala   string   `json:"escala"`
 	Fuentes  []string `json:"fuentes"`
 	Etiqueta string   `json:"etiqueta"` // L1, L2, L3 según quién lo ha reproducido
+	// Aprendido es el sha256 de lo mismo tal como salió de entrenar (safetensors), que es de donde sigue una carrera; Sha256 es el del fichero que abre el motor.
+	Aprendido string `json:"aprendido,omitempty"`
+}
+
+// Huella es el sha256 del fichero que abre el motor, o vacío si el modelo no lleva nada aprendido.
+func (p *Parche) Huella() string {
+	if p == nil {
+		return ""
+	}
+	return strings.ToLower(p.Sha256)
+}
+
+// Sigue es de dónde parte una carrera que siga enseñando desde aquí.
+func (p *Parche) Sigue() string {
+	switch {
+	case p == nil:
+		return ""
+	case p.Aprendido != "":
+		return strings.ToLower(p.Aprendido)
+	}
+	return strings.ToLower(p.Sha256)
 }
 
 type Muestreo struct {

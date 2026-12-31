@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 MLP = {"mlp.gate_proj": "ffn_gate", "mlp.up_proj": "ffn_up", "mlp.down_proj": "ffn_down"}
 ATENCION = {"self_attn.q_proj": "attn_q", "self_attn.k_proj": "attn_k", "self_attn.v_proj": "attn_v", "self_attn.o_proj": "attn_output"}
 LINEAL = {"linear_attn.in_proj_qkv": "attn_qkv", "linear_attn.in_proj_z": "attn_gate", "linear_attn.out_proj": "ssm_out"}
+COMPARTIDO = {"mlp.shared_expert.gate_proj": "ffn_gate_shexp", "mlp.shared_expert.up_proj": "ffn_up_shexp", "mlp.shared_expert.down_proj": "ffn_down_shexp"}
 LINEAL_PUERTAS = {"linear_attn.in_proj_a": "ssm_alpha", "linear_attn.in_proj_b": "ssm_beta"}  # muy pequeñas: 32 salidas
 
 
@@ -50,6 +51,12 @@ def _qwen35(c: dict, i: int) -> dict:
             "linear_attn.in_proj_b": (d, v), "linear_attn.out_proj": (val, d)} | _mlp(d, c["intermediate_size"])
 
 
+def _qwen35_moe(c: dict, i: int) -> dict:
+    """Como la anterior, con 256 especialistas en vez del MLP. Se enseña al que comparten todas las fichas; los demás y su selector no se tocan."""
+    s = _qwen35(c | {"intermediate_size": c["shared_expert_intermediate_size"]}, i)
+    return {k.replace("mlp.", "mlp.shared_expert."): v for k, v in s.items()}
+
+
 @dataclass(frozen=True)
 class Familia:
     gguf: str  # general.architecture del fichero que se sirve
@@ -75,10 +82,12 @@ FAMILIAS = {
     "qwen3_5_text": Familia("qwen35", _qwen35, ("qwen3_5", "Qwen3_5ForCausalLM"), ATENCION | MLP | LINEAL | LINEAL_PUERTAS, {
         "todo": (*ATENCION, *MLP, *LINEAL), "mlp": tuple(MLP), "clasico": (*ATENCION, *MLP),
         "ampliado": (*ATENCION, *MLP, *LINEAL, *LINEAL_PUERTAS)}, origen="https://huggingface.co/Qwen/Qwen3.5-"),
+    "qwen3_5_moe_text": Familia("qwen35moe", _qwen35_moe, ("qwen3_5_moe", "Qwen3_5MoeForCausalLM"), ATENCION | LINEAL | COMPARTIDO, {
+        "todo": (*ATENCION, *LINEAL, *COMPARTIDO), "atencion": (*ATENCION, *LINEAL)}, origen="https://huggingface.co/Qwen/Qwen3.6-", a_la_vez=8192),
     "qwen3": Familia("qwen3", _clasica, ("qwen3", "Qwen3ForCausalLM"), origen="https://huggingface.co/Qwen/Qwen3-"),
     "ministral3": Familia("mistral3", _clasica, ("ministral3", "Ministral3ForCausalLM"), origen="https://huggingface.co/mistralai/Ministral-3-"),
 }
-OBJETIVOS = ("todo", "mlp", "clasico", "ampliado")
+OBJETIVOS = ("todo", "mlp", "clasico", "ampliado", "atencion")
 
 
 def texto(config: dict) -> dict:

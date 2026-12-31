@@ -163,6 +163,14 @@ func (r *Reglas) TextoRed() string                { return r.redTexto }
 func (r *Reglas) EsEmpresa(c common.Address) bool { return r.empresa[c] }
 func (r *Reglas) EsArbitro(a common.Address) bool { return r.arbitros[a] }
 
+// conArbitros da las mismas reglas con otra lista de árbitros.
+func (r *Reglas) conArbitros(l map[common.Address]bool) *Reglas {
+	x := &Reglas{Red: r.Red, Liquidador: r.Liquidador, fondo: r.fondo, redTexto: r.redTexto, primeros: r.primeros, empresa: r.empresa, arbitros: l}
+	x.vigencias.Store(r.vigencias.Load())
+	x.sillas.Store(r.sillas.Load())
+	return x
+}
+
 // MinCuentas son las cuentas con trabajo comprobado que hacen falta para que una época pague.
 func (r *Reglas) MinCuentas() int { return max(r.Red.Perfil.MinNodosPago, 1) }
 

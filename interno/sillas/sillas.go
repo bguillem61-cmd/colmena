@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -45,6 +46,8 @@ type Config struct {
 	Red          perfil.Red
 	Cadena       Lector          // nil = sin cadena: sigue con lo último que supo o con red.json
 	Ruta         string          // fichero donde guarda lo último que sabe; vacío = solo en memoria
+	Mudas        string          // y otro para las puertas del Registro que no contestan; vacío = solo en memoria
+	Bastan       int             // servidores distintos que se buscan en el Registro; 0 = 12
 	HTTP         *http.Client    // para copiar anuncios; nil = uno que nunca visita direcciones internas
 	Puertas      func() []string // otras puertas a las que preguntar, además de las de red.json
 	SoloHistoria bool            // no copia direcciones: a un voluntario le basta con saber quién ocupa cada silla
@@ -106,6 +109,9 @@ type Seguidor struct {
 
 	lee sync.Mutex // una sola lectura de la cadena a la vez
 
+	busca sync.Mutex       // una sola búsqueda de puertas a la vez
+	mudas map[string]int64 // las que no contestaron, si no se guardan en el disco
+
 	mu       sync.RWMutex
 	h        *libro.Sillas
 	sitios   [tipos.NumPuestos]*anuncio
@@ -115,6 +121,7 @@ type Seguidor struct {
 	guardada time.Time
 	plazos   *[tipos.NumPuestos]cadena.Asiento
 	plazosEn time.Time
+	contesto map[string]time.Time // cuándo contestó bien por última vez cada puerta
 }
 
 type conAsientos interface {
@@ -160,7 +167,7 @@ func Nuevo(c Config) (*Seguidor, error) {
 		return nil, err
 	}
 	s := &Seguidor{c: c, red: strings.ToLower(c.Red.Contratos.Liquidador), local: c.Red.Perfil.Nombre == "local", cada: c.Cada, reg: c.Registro, http: c.HTTP, h: h,
-		despiert: make(chan struct{}, 1)}
+		despiert: make(chan struct{}, 1), contesto: map[string]time.Time{}}
 	if !enlace.EsDir(s.red) {
 		return nil, errors.New("red.json no dice cuál es el contrato Liquidador")
 	}
@@ -514,6 +521,15 @@ func (s *Seguidor) Puertas() []string {
 	return unicas(l)
 }
 
+// Contestan son las puertas que han contestado bien en los últimos minutos. Con ellas, la página que enseña una puerta sabe a cuáles merece
+// la pena preguntar: las de red.json pueden no existir ya.
+func (s *Seguidor) Contestan() []string {
+	l := s.Puertas()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.DeleteFunc(l, func(u string) bool { return s.ahora().Sub(s.contesto[u]) > 10*s.cada })
+}
+
 // Fuentes: a quién se preguntan y se entregan los anuncios. Las puertas y los demás puestos.
 func (s *Seguidor) Fuentes() []string {
 	l := s.Puertas()
@@ -556,9 +572,15 @@ func (s *Seguidor) aTodas(ctx context.Context, f func(ctx context.Context, base 
 			mu.Lock()
 			n++
 			mu.Unlock()
+			s.mu.Lock()
+			s.contesto[u] = s.ahora()
+			s.mu.Unlock()
 		})
 	}
 	g.Wait()
+	s.mu.Lock()
+	maps.DeleteFunc(s.contesto, func(_ string, t time.Time) bool { return s.ahora().Sub(t) > 10*s.cada })
+	s.mu.Unlock()
 	return n
 }
 

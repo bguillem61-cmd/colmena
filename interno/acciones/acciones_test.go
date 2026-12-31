@@ -1,6 +1,7 @@
 package acciones
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"encoding/hex"
@@ -15,9 +16,11 @@ import (
 
 	"colmena/interno/cadena"
 	"colmena/interno/descarga"
+	"colmena/interno/notas"
 	"colmena/interno/perfil"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/versiones"
 	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -66,6 +69,7 @@ func nuevoMundo(t *testing.T) *mundo {
 	m := &mundo{t: t, fin: map[[32]byte]int64{}}
 	m.red = perfil.Red{V: 1, Perfil: perfil.Perfiles["definitivo"], CadenaID: 42161,
 		Contratos: perfil.Contratos{Liquidador: dir(0xa1), Moneda: dir(0xa2), Caja: dir(0xa3), Boveda: dir(0xa4), Fondo: dir(0xa5), Registro: dir(0xa6), Genesis: 1_800_000_000, AperturaMaxima: 1_800_000_000 + 86400}}
+	m.red.Perfil.Ensenar = perfil.Ensenar{} // las que miran lo de enseñar dicen cuánto
 	for i := range m.k {
 		var err error
 		m.k[i], err = crypto.GenerateKey()
@@ -177,12 +181,25 @@ func TestLoQueHaraCadaTipo(t *testing.T) {
 	m := nuevoMundo(t)
 	sha := strings.Repeat("c", 64)
 	vig := Accion{V: 1, Red: m.red.Contratos.Liquidador, Vigencia: &Vigencia{12, sha, "https://red.ejemplo.org/vigencias/12/vigencia-12.json"}, Motivo: "modelo mejor", Caduca: time.Unix(m.ahora()+1000, 0).UTC()}
+	ver := Accion{V: 1, Red: m.red.Contratos.Liquidador, Version: &Version{3, sha, "https://red.ejemplo.org/0.4.0/version.json"}, Motivo: "arregla un fallo", Caduca: time.Unix(m.ahora()+1000, 0).UTC()}
+	not := Accion{V: 1, Red: m.red.Contratos.Liquidador, Nota: &Nota{0, sha, "https://red.ejemplo.org/notas/0/nota.json"}, Motivo: "el examen de la semana", Caduca: time.Unix(m.ahora()+1000, 0).UTC()}
+	if c, _, _ := not.ParaElContrato(m.red); string(c.Datos) != string(cadena.DatosDeAprobar(crypto.Keccak256Hash([]byte("rv1/nota/0")), [32]byte(bytes.Repeat([]byte{0xcc}, 32)), not.Nota.Direccion)) {
+		t.Fatal("no es lo que se aprueba en el Registro")
+	}
+	if x, err := Leer(ver.Fichero()); err != nil || m.id(x) != m.id(ver) || !strings.Contains(string(ver.justa()), `"version":{"numero":3,"sha256":"`+sha+`","direccion":"https://red.ejemplo.org/0.4.0/version.json"},"motivo"`) {
+		t.Fatal(string(ver.justa()), err)
+	}
+	if c, _, _ := ver.ParaElContrato(m.red); string(c.Datos) != string(cadena.DatosDeAprobar(crypto.Keccak256Hash([]byte("rv1/version/3")), [32]byte(bytes.Repeat([]byte{0xcc}, 32)), ver.Version.Direccion)) {
+		t.Fatal("no es lo que se aprueba en el Registro")
+	}
 	for _, x := range []struct {
 		a       Accion
 		destino string
 		dice    []string
 	}{
+		{ver, m.red.Contratos.Registro, []string{"Aprueba la versión nº 3 del programa", "nadie la instala sin pulsar", "0.4.0/version.json", sha, "Motivo: arregla un fallo", "La firman 6 de los nueve", "3 puestos pueden pararla"}},
 		{vig, m.red.Contratos.Registro, []string{"Aprueba la vigencia 12", "vigencia-12.json", sha, "Motivo: modelo mejor", "La firman 6 de los nueve", "anunciada 7 días", "3 puestos pueden pararla", "durante 28 días"}},
+		{not, m.red.Contratos.Registro, []string{"Aprueba la nota de la semana 0", "cuánto ha mejorado el modelo", "notas/0/nota.json", sha, "Motivo: el examen de la semana", "La firman 6 de los nueve"}},
 		{m.puesto(3, 0x77, 3), m.red.Contratos.Liquidador, []string{"Cambia a quien ocupa el puesto 3", "sale " + m.red.Puestos[2].Dir, "entra " + dir(0x77)}},
 		{m.pago(0x55, "1200,5", "auditoría"), m.red.Contratos.Moneda, []string{"Paga 1200,5 monedas del fondo común a " + dir(0x55)}},
 	} {
@@ -223,12 +240,18 @@ func TestLoQueHaraCadaTipo(t *testing.T) {
 		"vigencia sin fichero":  func() Accion { a := vig; a.Vigencia = &Vigencia{1, "", "https://red.ejemplo.org/x"}; return a }(),
 		"vigencia de red.json":  func() Accion { a := vig; a.Vigencia = &Vigencia{0, sha, "https://red.ejemplo.org/x"}; return a }(),
 		"vigencia sin contrato": func() Accion { a := vig; a.Vigencia = &Vigencia{1, sha, ""}; return a }(),
+		"versión sin número":    func() Accion { a := ver; a.Version = &Version{0, sha, "https://red.ejemplo.org/x"}; return a }(),
+		"versión sin huella":    func() Accion { a := ver; a.Version = &Version{1, "abc", "https://red.ejemplo.org/x"}; return a }(),
+		"versión en casa":       func() Accion { a := ver; a.Version = &Version{1, sha, "https://127.0.0.1/x"}; return a }(),
+		"versión y vigencia":    func() Accion { a := ver; a.Vigencia = vig.Vigencia; return a }(),
+		"nota sin huella":       func() Accion { a := not; a.Nota = &Nota{1, "abc", "https://red.ejemplo.org/x"}; return a }(),
+		"nota y versión":        func() Accion { a := not; a.Version = ver.Version; return a }(),
 	} {
 		if c, _, err := a.ParaElContrato(m.red); err == nil {
 			t.Errorf("%s: se ha admitido %+v", nombre, c)
 		}
 	}
-	// Lo que no es una de las tres cosas se cuenta como lo que es.
+	// Lo que no es una de las cinco cosas se cuenta como lo que es.
 	c, _, _ := m.puesto(1, 9, 1).ParaElContrato(m.red)
 	c.Datos = append(c.Datos, 0)
 	if s := Describir(m.red, c); !strings.Contains(s, "no entiende") {
@@ -394,6 +417,104 @@ func TestUnPuestoCompruebaLaVigencia(t *testing.T) {
 			falla(t, err, x.dice)
 		}
 	}
+}
+
+// Un puesto no aprueba una versión del programa que nadie podría instalar, ni dos distintas con el mismo número.
+func TestUnPuestoCompruebaLaVersion(t *testing.T) {
+	m, ctx := nuevoMundo(t), t.Context()
+	f := versiones.Ficha{V: 1, Version: "0.2.0", Ficheros: []versiones.Fichero{{Sistema: "linux-amd64", Clase: "tgz", Nombre: "red-0.2.0-linux-x64.tar.gz", Bytes: 9, Sha256: strings.Repeat("a", 64), Fuentes: []string{"https://red.ejemplo.org/red.tgz"}},
+		{Sistema: versiones.Codigo, Clase: versiones.Codigo, Nombre: "red-0.2.0-codigo.tar.gz", Bytes: 9, Sha256: strings.Repeat("b", 64), Fuentes: []string{"https://red.ejemplo.org/codigo.tgz"}}}}
+	const url = "https://red.ejemplo.org/version.json"
+	accion := func(n int, f versiones.Ficha) Accion {
+		return Accion{V: 1, Red: m.red.Contratos.Liquidador, Version: &Version{n, sobre.ID(f.Escrita()), url}, Motivo: "la nueva", Caduca: time.Unix(m.ahora()+3*m.red.Perfil.Dia, 0).UTC()}
+	}
+	var hay error
+	mesa := func(i int) *Mesa {
+		p := m.mesa(i, t.TempDir())
+		p.c.Traer = func(_ context.Context, _, donde string) ([]byte, error) {
+			if donde != url {
+				return nil, errors.New("no está")
+			}
+			return f.Escrita(), nil
+		}
+		p.c.Hay = func(context.Context, versiones.Fichero, string) error { return hay }
+		return p
+	}
+	uno := accion(1, f)
+	hay = errors.New("no contesta")
+	_, err := mesa(0).Firmar(ctx, uno)
+	falla(t, err, "no puedo dar por bueno el paquete red-0.2.0-linux-x64.tar.gz: no contesta")
+	hay = nil
+	p := mesa(1)
+	_, err = p.Firmar(ctx, uno)
+	ok(t, err)
+	_, err = p.Firmar(ctx, accion(2, f))
+	falla(t, err, "antes de la versión nº 2 hay que aprobar la 1")
+	f.Notas = "otra"
+	_, err = p.Firmar(ctx, accion(1, f))
+	falla(t, err, "ya ha firmado otra decisión sobre lo mismo")
+	_, err = mesa(2).Firmar(ctx, uno)
+	falla(t, err, "su sha256 es otro")
+}
+
+// La nota de una semana: ni antes de que acabe, ni tan tarde que ya no cuente, ni dos veces, ni sin repetir la cuenta.
+func TestUnPuestoCompruebaLaNota(t *testing.T) {
+	m, ctx := nuevoMundo(t), t.Context()
+	m.red.Perfil.Ensenar = perfil.Ensenar{Parte: 700, Meta: 1000, Receta: strings.Repeat("a", 64)}
+	s, dia := func(c string) string { return strings.Repeat(c, 64) }, m.red.Perfil.Dia
+	n := notas.Nota{V: 1, Red: m.red.Contratos.Liquidador, Semana: 1, Carrera: s("1"), Apunte: s("2"), Despues: s("3"), Ronda: 9, Examen: s("4"), Donde: "https://red.ejemplo.org/examen.tar.gz", Mejora: 4210}
+	const url = "https://red.ejemplo.org/nota.json"
+	accion := func(semana uint32, n notas.Nota) Accion {
+		return Accion{V: 1, Red: m.red.Contratos.Liquidador, Nota: &Nota{semana, sobre.ID(n.Fichero()), url}, Motivo: "el examen", Caduca: time.Unix(m.ahora()+3*dia, 0).UTC()}
+	}
+	var sale error
+	var vistas []notas.Nota
+	da := n
+	mesa := func(i int) *Mesa {
+		p, err := NuevaMesa(Config{Red: m.red, Clave: m.k[i], Dir: t.TempDir(), Cadena: m, Traer: func(_ context.Context, _, donde string) ([]byte, error) {
+			if donde != url {
+				return nil, errors.New("no está")
+			}
+			return da.Fichero(), nil
+		}, Nota: func(_ context.Context, n notas.Nota) error { vistas = append(vistas, n); return sale }})
+		ok(t, err)
+		return p
+	}
+	fin := m.red.Contratos.Genesis + 2*m.red.Perfil.Epoca() // el de la semana 1
+	ok(t, m.PonerHora(fin-dia))
+	_, err := mesa(0).Firmar(ctx, accion(1, n))
+	falla(t, err, "la semana 1 no ha acabado")
+	ok(t, m.PonerHora(fin+dia))
+	sale = errors.New("salen 0 milésimas")
+	_, err = mesa(0).Firmar(ctx, accion(1, n))
+	falla(t, err, "la nota no sale al repetir la cuenta: salen 0 milésimas")
+	sale = nil
+	sin := mesa(1)
+	sin.c.Nota = nil
+	_, err = sin.Firmar(ctx, accion(1, n))
+	falla(t, err, "este programa no puede repetir la cuenta")
+	p := mesa(2)
+	if _, err = p.Firmar(ctx, accion(1, n)); err != nil || len(vistas) != 2 || vistas[1] != n {
+		t.Fatal(err, vistas)
+	}
+	da.Mejora++ // en esa dirección hay ahora otra
+	_, err = mesa(3).Firmar(ctx, accion(1, n))
+	falla(t, err, "su sha256 es otro")
+	_, err = p.Firmar(ctx, accion(1, da))
+	falla(t, err, "ya ha firmado otra decisión sobre lo mismo")
+	da.Semana = 0
+	_, err = mesa(3).Firmar(ctx, accion(1, da))
+	falla(t, err, "de otra red o de otra semana")
+	da = n
+	ok(t, m.Aprobar(ctx, notas.Clave(1), [32]byte{1}, url))
+	_, err = mesa(4).Firmar(ctx, accion(1, n))
+	falla(t, err, "la semana 1 ya tiene nota")
+	ok(t, m.PonerHora(fin+(30-8-3)*dia+1)) // 30 DIA menos los 7 de aviso, el de margen y los 3 de firmas
+	_, err = mesa(5).Firmar(ctx, accion(1, n))
+	falla(t, err, "llega tarde")
+	m.red.Perfil.Ensenar = perfil.Ensenar{}
+	_, err = mesa(6).Firmar(ctx, accion(1, n))
+	falla(t, err, "no se paga por enseñar")
 }
 
 func TestUnPuestoCompruebaPorSuCuenta(t *testing.T) {

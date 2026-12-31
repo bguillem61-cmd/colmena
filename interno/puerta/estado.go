@@ -1,6 +1,7 @@
 package puerta
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -145,6 +146,9 @@ func (p *Puerta) getRed(w http.ResponseWriter, r *http.Request) {
 func (p *Puerta) getFichero(w http.ResponseWriter, r *http.Request) {
 	sha := strings.ToLower(r.PathValue("sha"))
 	f, ok := p.fich.leer(sha)
+	if !ok && p.darDeDisco(w, r, sha) {
+		return
+	}
 	if !ok {
 		p.falla(w, r, http.StatusNotFound, "fichero", "Esta puerta no tiene ese fichero.")
 		return
@@ -157,14 +161,18 @@ func (p *Puerta) getFichero(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b := f.claro
+	c.Add("Vary", "Accept-Encoding")
+	c.Set("Content-Type", f.tipo)
+	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(time.Minute + time.Duration(len(b)>>15)*time.Second)) // como en darDeDisco
+	if r.Header.Get("Range") != "" {                                                                                    // sigue una bajada cortada
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+		return
+	}
 	if len(f.gz) > 0 && admiteGzip(r) {
 		c.Set("Content-Encoding", "gzip")
 		b = f.gz
 	}
-	c.Add("Vary", "Accept-Encoding")
-	c.Set("Content-Type", f.tipo)
 	c.Set("Content-Length", strconv.Itoa(len(b)))
-	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
 	w.WriteHeader(http.StatusOK)
 	w.Write(b)
 }
@@ -258,6 +266,8 @@ func (p *Puerta) hacerEstado(ctx context.Context, ahora time.Time) map[string]an
 
 	ps, ajenos := p.estadoPuestos()
 	e["puestos"], e["control"] = ps, controlDe(ajenos, p.sil.Aviso())
+	otras := p.sil.Contestan()
+	e["puertas"] = noNula(otras[:min(len(otras), 50)])
 
 	cs := []map[string]any{}
 	c := p.correo

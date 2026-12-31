@@ -18,8 +18,12 @@ import (
 	"time"
 
 	"colmena/interno/cifrado"
+	"colmena/interno/contestadores"
 	"colmena/interno/perfil"
+	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // Puerta de mentira SOLO para probar la web. Habla el protocolo cifrado de verdad con
@@ -59,13 +63,17 @@ type laboratorio struct {
 	preguntas map[string]*pregunta
 	modos     []string // uno por puerta
 	recibidas map[int]map[string]bool
-	leidas    []string // textos claros que ha leído el equipo de mentira
-	pagadas   []string // números de las preguntas que han llegado pagadas y aceptadas
+	ocupadas  map[string]string // números que ha dejado inservibles una puerta tramposa, y cómo
+	leidas    []string          // textos claros que ha leído el equipo de mentira
+	pagadas   []string          // números de las preguntas que han llegado pagadas y aceptadas
 	urls      []string
 	raiz      string
 	manif     []byte
 	manifID   string
 	m         atomic.Pointer[moneda]
+	nodoAna   string
+	anuncios  map[string][]tipos.Sobre // de «Taller de Ana», que no está en red.json: el bueno y los de quien quiere hacerse pasar por ella
+	enseña    string                   // cuáles de ellos; vacío = una puerta de antes, que no sabe de anuncios
 }
 
 type equipo struct {
@@ -318,6 +326,15 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 		}
 		l.mu.Lock()
 		defer l.mu.Unlock()
+		if md := l.modos[yo]; md == "ocupa" || md == "estropea" { // dice que sí, no la pasa y estropea su número en las demás
+			l.ocupadas[c.ID] = md
+			w.WriteHeader(202)
+			return
+		}
+		if l.ocupadas[c.ID] == "ocupa" {
+			fallo(w, 409, "repetida", "Ya hay otra pregunta con ese identificador.")
+			return
+		}
 		if c.Paga != nil {
 			if l.modos[yo] == "sin_credito" {
 				fallo(w, 402, "sin_credito", "No te queda crédito bastante para una respuesta entera. Recarga o pregunta sin pagar.")
@@ -349,7 +366,7 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 		desde, _ := strconv.Atoi(r.URL.Query().Get("desde"))
 		l.mu.Lock()
 		p, aqui := l.preguntas[id], l.recibidas[yo][id]
-		md := l.modos[yo]
+		md, ocupada := l.modos[yo], l.ocupadas[id]
 		l.mu.Unlock()
 		if md == "caida" {
 			cortar(w)
@@ -392,7 +409,7 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 				<-r.Context().Done() // sigue abierta pero muda, como un servidor colgado
 				return
 			}
-			if md == "altera" && i == 5 {
+			if md == "altera" && i == 5 || ocupada != "" {
 				t.Ct = t.Ct[:4] + "AAAA" + t.Ct[8:]
 			}
 			ev("trozo", t)
@@ -418,6 +435,31 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 		l.mu.Unlock()
 		da(w, map[string]bool{"ok": true})
 	})
+	m.HandleFunc("POST /prueba/anuncia", func(w http.ResponseWriter, r *http.Request) {
+		var c struct{ Quien string }
+		json.NewDecoder(r.Body).Decode(&c)
+		l.mu.Lock()
+		l.enseña = c.Quien
+		l.mu.Unlock()
+		da(w, map[string]bool{"ok": true})
+	})
+	m.HandleFunc("GET /v1/contestadores", func(w http.ResponseWriter, r *http.Request) {
+		l.mu.Lock()
+		que := l.enseña
+		l.mu.Unlock()
+		if que == "" {
+			fallo(w, 404, "ruta", "Esa dirección no existe en esta puerta.")
+			return
+		}
+		ah := time.Now().UnixMilli()
+		v := []any{map[string]any{"nodo": dir(0xc1), "sobre": nil, "en_linea": que != "solo_ana", "espera_s": 0}}
+		if que == "ana" || que == "solo_ana" {
+			for i, s := range l.anuncios["ana"] { // los falsos dicen llevar mucho más tiempo
+				v = append(v, map[string]any{"nodo": l.nodoAna, "sobre": s, "en_linea": true, "espera_s": 0, "desde_ms": ah - []int64{3, 900, 901, 1}[i]*3600_000})
+			}
+		}
+		da(w, map[string]any{"contestadores": v, "puertas": l.urls})
+	})
 	m.HandleFunc("POST /prueba/moneda", func(w http.ResponseWriter, r *http.Request) {
 		var c struct{ Moneda string }
 		if json.NewDecoder(r.Body).Decode(&c) != nil || !l.poner(c.Moneda) {
@@ -429,7 +471,7 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 	m.HandleFunc("GET /prueba/leidas", func(w http.ResponseWriter, r *http.Request) {
 		l.mu.Lock()
 		defer l.mu.Unlock()
-		da(w, map[string]any{"leidas": append([]string{}, l.leidas...), "pagadas": append([]string{}, l.pagadas...)})
+		da(w, map[string]any{"leidas": append([]string{}, l.leidas...), "pagadas": append([]string{}, l.pagadas...), "ocupadas": len(l.ocupadas)})
 	})
 	est := http.FileServer(http.Dir(l.raiz))
 	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
@@ -538,7 +580,7 @@ func (l *laboratorio) llamada(metodo string, ps []json.RawMessage) (string, erro
 }
 
 func puerta(direcciones string) error {
-	l := &laboratorio{equipos: map[string]*equipo{}, preguntas: map[string]*pregunta{}, recibidas: map[int]map[string]bool{}, raiz: os.Getenv("RAIZ_WEB")}
+	l := &laboratorio{equipos: map[string]*equipo{}, preguntas: map[string]*pregunta{}, ocupadas: map[string]string{}, recibidas: map[int]map[string]bool{}, raiz: os.Getenv("RAIZ_WEB")}
 	l.poner("cerrada")
 	if l.raiz == "" {
 		l.raiz = filepath.Join("..", "dist")
@@ -569,6 +611,9 @@ func puerta(direcciones string) error {
 		}
 		l.equipos[e[0]] = x
 	}
+	if err := l.anunciarAna(); err != nil {
+		return err
+	}
 	var oyentes []net.Listener
 	for i, d := range strings.Split(direcciones, ",") {
 		o, err := net.Listen("tcp", d)
@@ -590,4 +635,43 @@ func puerta(direcciones string) error {
 	}
 	fmt.Printf("PUERTAS DE PRUEBA %s\n", strings.Join(l.urls, " "))
 	return <-mal
+}
+
+// anunciarAna prepara un equipo que no está en red.json y contesta de verdad, con su anuncio firmado, y tres que no lo son: su nombre con
+// una clave ajena, su anuncio tocado y otro equipo que se llama casi igual.
+func (l *laboratorio) anunciarAna() error {
+	r := perfil.Red{Perfil: perfil.Perfiles["local"]}
+	r.Contratos.Liquidador = dir(0x11)
+	ana, err := crypto.HexToECDSA(strings.Repeat("a1", 32))
+	if err != nil {
+		return err
+	}
+	ladron, err := crypto.HexToECDSA(strings.Repeat("b2", 32))
+	if err != nil {
+		return err
+	}
+	x, err := nuevoEquipo(sobre.Dir(crypto.PubkeyToAddress(ana.PublicKey)), "Taller de Ana", "ana@ejemplo.invalid", "FR")
+	if err != nil {
+		return err
+	}
+	l.nodoAna, l.equipos[x.datos.Nodo] = x.datos.Nodo, x
+	c := tipos.Contestador{ClaveX: x.datos.ClaveX, Responsable: x.datos.Responsable, Contacto: x.datos.Contacto, Pais: x.datos.Pais}
+	ahora := time.Now() // la misma para todos: con un milisegundo de diferencia, a veces salían en otro orden
+	bueno, err := contestadores.Firmar(ana, r, c, ahora)
+	if err != nil {
+		return err
+	}
+	otro := c
+	otro.V, otro.Red, otro.Nodo, otro.ClaveX, otro.Ms = 1, dir(0x11), l.nodoAna, l.equipos[dir(0xc3)].datos.ClaveX, ahora.UnixMilli()+1
+	ajeno, err := sobre.Cerrar(ladron, tipos.TContestador, otro)
+	if err != nil {
+		return err
+	}
+	tocado := bueno
+	tocado.C = ajeno.C
+	otro = c
+	otro.Responsable, otro.ClaveX = "TALLER de Aná", l.equipos[dir(0xc3)].datos.ClaveX
+	parecido, err := contestadores.Firmar(ladron, r, otro, ahora)
+	l.anuncios = map[string][]tipos.Sobre{"ana": {bueno, ajeno, tocado, parecido}}
+	return err
 }

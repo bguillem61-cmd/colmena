@@ -3,11 +3,13 @@
     python3 -m enjambre.examinar --examen 4 --examenes URL --redes URL --versiones '[{"version": "base", "votos": 3, "copias": ["breve"], "todo": true},
         {"version": "red4", "red": "red4-1", "todo": true}, {"version": "red1", "red": "red1-1"}]' --salida $SALIDA
 
-Si la red se ha hecho en esta misma máquina, usa la de aquí; si no, baja REDES/NOMBRE.tgz (los hace `recoger --redes`). Baja EXAMENES/examen-K.preguntas.jsonl,
-y espera si todavía no está. Sin «todo», contesta solo los
-tipos practicados. «copias»: las mismas preguntas con la frase breve o dichas con otras palabras. «votos»: respuestas con azar a cada pregunta de los
-tipos practicados. «curva», N:M: N respuestas con azar a M de ellas. «solo_copias»: sin las preguntas normales, que las contesta otra máquina. «publicas»: contesta además EXAMENES/publicas.preguntas.jsonl.cif, que va cifrado
-porque son preguntas de otros (bajar.py). Deja SALIDA/respuestas/K-VERSION/ y publicas-VERSION/. Si una versión falla, se dice y se sigue.
+Si la red se ha hecho en esta misma máquina, usa la de aquí; si no, la baja de REDES (las prepara `recoger --redes`). Baja EXAMENES/examen-K.preguntas.jsonl,
+y espera si todavía no está. Sin «todo», contesta solo los tipos practicados. «copias»: las mismas preguntas con la frase breve o dichas con otras
+palabras. «votos»: respuestas con azar a cada pregunta de los tipos practicados. «curva», N:M: N respuestas con azar a M de ellas. «solo_copias»: sin las
+preguntas normales, que las contesta otra máquina. «publicas»: contesta además EXAMENES/publicas.preguntas.jsonl.cif, que va cifrado porque son preguntas de
+otros (bajar.py). Deja SALIDA/respuestas/K-VERSION/ y publicas-VERSION/. Si una versión falla, se dice y se sigue.
+
+Si la máquina se apaga y vuelve, la misma orden sigue por donde iba: las respuestas se guardan cada veinte segundos.
 """
 
 from __future__ import annotations
@@ -20,8 +22,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .bajar import bajar
-from .turnos import correr
+from .bajar import bajar, bajar_red
+from .hechos import juntar
+from .turnos import RAIZ, correr
 
 
 def preguntas(f: Path, k: int, todo: bool) -> Path:
@@ -34,7 +37,10 @@ def preguntas(f: Path, k: int, todo: bool) -> Path:
 
 
 def recoger(de: Path, a: Path) -> None:
+    """Deja en la carpeta de respuestas lo que ha salido de un examen. Se puede repetir."""
     a.mkdir(parents=True, exist_ok=True)
+    if not (a / "respuestas.jsonl").exists():
+        juntar(de)
     for x in de.glob("*.json*"):
         if not x.name.startswith("lote-"):
             shutil.move(x, a / x.name)
@@ -48,6 +54,14 @@ def carpeta(salida: Path, v: dict) -> Path:
     return copias[-1].parent if copias else d
 
 
+def completar(d: Path, base, llama) -> None:
+    """El anadido.gguf no viaja: se rehace igual, byte a byte, a partir del añadido. Si no saliera igual, abierto.examen no empieza."""
+    f = d / "anadido.gguf"
+    if f.name in json.loads((d / "metodo.json").read_text(encoding="utf-8"))["ficheros"] and not f.exists():
+        from entrenar.convertir import convertir
+        print("rehecho", f.name, convertir(d / "anadido", base, llama, f), flush=True)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--examen", type=int, required=True)
@@ -56,6 +70,8 @@ def main() -> None:
     p.add_argument("--versiones", type=json.loads, required=True)
     p.add_argument("--espera", type=float, default=45.0, help="minutos que se aguarda a que exista cada cosa")
     p.add_argument("--opciones", default="", help="más opciones de abierto.examen")
+    p.add_argument("--base", default=os.environ.get("BASE"))
+    p.add_argument("--llama", default=str(RAIZ / "llama"))
     p.add_argument("--datos", type=Path, default=os.environ.get("DATOS"))
     p.add_argument("--salida", type=Path, default=os.environ.get("SALIDA"))
     a = p.parse_args()
@@ -66,7 +82,8 @@ def main() -> None:
         try:
             if v.get("red"):
                 if not (d / "metodo.json").exists():
-                    bajar(f"{a.redes}/{v['red']}.tgz", d, espera=a.espera)
+                    bajar_red(a.redes, v["red"], d, espera=a.espera)
+                completar(d, a.base, a.llama)
             elif not (d / "metodo.json").exists():
                 correr("abierto.carrera", v["version"], "--semilla", 1, "--salida", d)
             for copia in (*(() if v.get("solo_copias") else ("preguntas",)), *v.get("copias", [])):

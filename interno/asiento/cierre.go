@@ -83,9 +83,9 @@ func (a *Asiento) misCerrados(e uint32) ([]libro.Cerrado, []string, error) {
 	return l, a.r.Lista(e, l), nil
 }
 
-// calcular rehace las cuentas de una época con unos finales concretos y con lo que cada cuenta había
-// recargado según cargados. El presupuesto se lee en la cadena; todo lo demás sale de mensajes firmados.
-func (a *Asiento) calcular(ctx context.Context, e uint32, l []libro.Cerrado, cargados []tipos.Cargado) (*libro.Cuentas, error) {
+// calcular rehace las cuentas de una época con unos finales concretos, con lo que cada cuenta había recargado según cargados y con lo
+// que se enseñó, ya comprobado. El presupuesto se lee en la cadena; todo lo demás sale de mensajes firmados.
+func (a *Asiento) calcular(ctx context.Context, e uint32, l []libro.Cerrado, cargados []tipos.Cargado, ensenado *libro.Ensenanza) (*libro.Cuentas, error) {
 	if a.c.Cadena == nil {
 		return nil, errors.New("este puesto no tiene conexión con la cadena")
 	}
@@ -124,7 +124,7 @@ func (a *Asiento) calcular(ctx context.Context, e uint32, l []libro.Cerrado, car
 	if err != nil {
 		return nil, err
 	}
-	k, err := a.cuentas(ctx, libro.Entrada{Epoca: e, Finales: l, Referencia: h, UAnterior: antes, Presupuesto: pres, Abierta: abierta, Credito: credito, Cargado: cargado})
+	k, err := a.cuentas(ctx, libro.Entrada{Epoca: e, Finales: l, Referencia: h, UAnterior: antes, Presupuesto: pres, Abierta: abierta, Credito: credito, Cargado: cargado, Ensenanza: ensenado})
 	if err != nil {
 		return nil, err
 	}
@@ -151,18 +151,30 @@ func (a *Asiento) cuadra(ctx context.Context, k *libro.Cuentas) error {
 	return nil
 }
 
-// calcularMias son las cuentas tal como saldrían ahora mismo en este puesto.
-func (a *Asiento) calcularMias(ctx context.Context, e uint32) (*libro.Cuentas, []string, []tipos.Cargado, error) {
+// mias son las cuentas tal como saldrían ahora mismo en este puesto, y de qué salen: lo que iría en una propuesta.
+type mias struct {
+	*libro.Cuentas
+	ids      []string
+	cargados []tipos.Cargado
+	ensenado *tipos.Ensenado
+}
+
+func (a *Asiento) calcularMias(ctx context.Context, e uint32) (m mias, err error) {
 	l, ids, err := a.misCerrados(e)
 	if err != nil {
-		return nil, nil, nil, err
+		return m, err
 	}
-	g, err := a.leerCargados(ctx, e, l)
+	m.ids = ids
+	if m.cargados, err = a.leerCargados(ctx, e, l); err != nil {
+		return m, err
+	}
+	x, err := a.miEnsenado(ctx, e)
 	if err != nil {
-		return nil, nil, nil, err
+		return m, err
 	}
-	k, err := a.calcular(ctx, e, l, g)
-	return k, ids, g, err
+	m.ensenado = x.x
+	m.Cuentas, err = a.calcular(ctx, e, l, m.cargados, x.ensenanza())
+	return m, err
 }
 
 // leerCargados lee en la cadena lo recargado por cada cuenta con vales finales en la época. Quien propone
@@ -457,7 +469,7 @@ func (a *Asiento) evaluar(ctx context.Context, e uint32) (hay, paga bool, err er
 		return false, false, a.sinDatos.err
 	}
 	contestan := a.copiarEpoca(ctx, e)
-	k, _, _, err := a.calcularMias(ctx, e)
+	k, err := a.calcularMias(ctx, e)
 	if err != nil {
 		return false, false, err
 	}
@@ -472,7 +484,7 @@ func (a *Asiento) evaluar(ctx context.Context, e uint32) (hay, paga bool, err er
 		}
 	}
 	if !k.HayInforme() {
-		return false, false, a.apuntar(k, eSinInforme)
+		return false, false, a.apuntar(k.Cuentas, eSinInforme)
 	}
 	if a.evaluada == nil {
 		a.evaluada = map[uint32]bool{}
@@ -498,6 +510,7 @@ func (a *Asiento) apuntar(k *libro.Cuentas, estado string) error {
 		}
 		s.Estado, s.Puntos, s.Motivo, s.Tareas, s.Comprobado = estado, k.Puntos, k.Motivo, tareas, k.Comprobado
 		s.Datos, s.U, s.Cuentas = hex.EncodeToString(k.Datos[:]), k.Unidades.String(), len(k.Pagos)
+		s.Ensenar = deEnsenar(k.Ensenado)
 	})
 }
 
@@ -562,7 +575,7 @@ func (a *Asiento) proponer(ctx context.Context, e, k uint32) error {
 	}
 	var motivos []string
 	for vuelta := range 3 {
-		c, ids, cargados, err := a.calcularMias(ctx, e)
+		c, err := a.calcularMias(ctx, e)
 		if err != nil {
 			return err
 		}
@@ -572,24 +585,24 @@ func (a *Asiento) proponer(ctx context.Context, e, k uint32) error {
 			}
 		}
 		if !c.HayInforme() {
-			return a.apuntar(c, eSinInforme)
+			return a.apuntar(c.Cuentas, eSinInforme)
 		}
-		s, err := sobre.Cerrar(a.c.Clave, tipos.TPropuesta, tipos.Propuesta{V: 1, Red: a.r.TextoRed(), Epoca: e, Intento: k, Finales: ids, Cargados: cargados,
+		s, err := sobre.Cerrar(a.c.Clave, tipos.TPropuesta, tipos.Propuesta{V: 1, Red: a.r.TextoRed(), Epoca: e, Intento: k, Finales: c.ids, Cargados: c.cargados, Ensenado: c.ensenado,
 			U: c.Unidades.String(), Uso: c.Uso.String(), Raiz: hex.EncodeToString(c.Raiz[:]), Datos: hex.EncodeToString(c.Datos[:])})
 		if err != nil {
 			return err
 		}
-		if err := a.recordarPropuesta(c, s); err != nil {
+		if err := a.recordarPropuesta(c.Cuentas, s); err != nil {
 			return err
 		}
-		inf := informeDe(c, false)
+		inf := informeDe(c.Cuentas, false)
 		firmas, faltan, porque, err := a.reunirFirmas(ctx, s, inf)
 		if err != nil {
 			return err
 		}
 		// Tras un veto, con ocho firmas de confirmación el informe ya no se puede volver a frenar.
 		if vetos > 0 && cuantas(firmas) >= tipos.SuperQuorum {
-			firme := informeDe(c, true)
+			firme := informeDe(c.Cuentas, true)
 			if f2, _, _, err := a.reunirFirmas(ctx, s, firme); err == nil && cuantas(f2) >= tipos.SuperQuorum {
 				inf, firmas = firme, f2
 			}
@@ -603,10 +616,18 @@ func (a *Asiento) proponer(ctx context.Context, e, k uint32) error {
 		} else {
 			motivos = append(porque, fmt.Sprintf("hay %d firmas y hacen falta %d", n, tipos.Quorum))
 		}
-		// Si a alguno le constan finales que yo no tenía, se los pido y vuelvo a empezar.
+		// Si a alguno le constan finales que yo no tenía, o registros de una carrera, se los pido y vuelvo a empezar.
 		nuevos := 0
-		for i, ids := range faltan {
-			f, err := a.faltan(ids)
+		for i, z := range faltan {
+			if z.Codigo == codRegistros {
+				if err := a.pedirCarrera(ctx, i, z.IDs[0]); err != nil {
+					motivos = append(motivos, fmt.Sprintf("puesto %d: no me da los registros que dice tener: %v", i+1, err))
+				} else {
+					nuevos++
+				}
+				continue
+			}
+			f, err := a.faltan(z.IDs)
 			if err != nil {
 				return err
 			}
@@ -682,7 +703,7 @@ func (a *Asiento) titulares(ctx context.Context) (t [tipos.NumPuestos]common.Add
 
 // reunirFirmas pide a los demás que rehagan las cuentas y firmen. Cada firma se comprueba aquí: una sola
 // mala haría fallar la publicación entera.
-func (a *Asiento) reunirFirmas(ctx context.Context, s tipos.Sobre, inf cadena.Informe) (firmas [9][]byte, faltan map[int][]string, porque []string, err error) {
+func (a *Asiento) reunirFirmas(ctx context.Context, s tipos.Sobre, inf cadena.Informe) (firmas [9][]byte, faltan map[int]*Rechazo, porque []string, err error) {
 	r, err := a.resumenInforme(ctx, inf)
 	if err != nil {
 		return firmas, nil, nil, err
@@ -717,7 +738,7 @@ func (a *Asiento) reunirFirmas(ctx context.Context, s tipos.Sobre, inf cadena.In
 		otras[i] = f
 		return nil
 	})
-	faltan = map[int][]string{}
+	faltan = map[int]*Rechazo{}
 	for i, e := range errs {
 		if i == a.yo {
 			continue
@@ -725,7 +746,7 @@ func (a *Asiento) reunirFirmas(ctx context.Context, s tipos.Sobre, inf cadena.In
 		if e != nil {
 			var z *Rechazo
 			if errors.As(e, &z) && len(z.IDs) > 0 {
-				faltan[i] = z.IDs
+				faltan[i] = z
 			}
 			porque = append(porque, fmt.Sprintf("puesto %d: %v", i+1, e))
 			continue
@@ -836,7 +857,7 @@ func (a *Asiento) FirmarPropuesta(ctx context.Context, s tipos.Sobre, firme bool
 // demás y, si con eso sí hay a quien pagar, se niega y dice qué falta en la propuesta.
 func (a *Asiento) seguroQueNadie(ctx context.Context, p tipos.Propuesta) error {
 	contestan := a.copiarEpoca(ctx, p.Epoca)
-	k, ids, _, err := a.calcularMias(ctx, p.Epoca)
+	k, err := a.calcularMias(ctx, p.Epoca)
 	if err == nil && k.Motivo != "" {
 		err = a.nadieCobra(p.Epoca, contestan)
 	}
@@ -845,7 +866,7 @@ func (a *Asiento) seguroQueNadie(ctx context.Context, p tipos.Propuesta) error {
 	}
 	if k.Motivo == "" {
 		z := no(http.StatusConflict, "faltan_finales", "La propuesta no paga a nadie, y con lo que hay aquí cobran %d cuentas.", k.Nodos)
-		for _, id := range ids {
+		for _, id := range k.ids {
 			if _, esta := slices.BinarySearch(p.Finales, id); !esta && len(z.IDs) < 2000 {
 				z.IDs = append(z.IDs, id)
 			}
@@ -909,7 +930,11 @@ func (a *Asiento) revisar(ctx context.Context, p tipos.Propuesta, quien int, cua
 	if err := a.revisarCargados(ctx, p.Epoca, l, p.Cargados); err != nil {
 		return nil, err
 	}
-	k, err := a.calcular(ctx, p.Epoca, l, p.Cargados)
+	ensenado, err := a.revisarEnsenado(ctx, p.Epoca, p.Ensenado, quien, cuando)
+	if err != nil {
+		return nil, err
+	}
+	k, err := a.calcular(ctx, p.Epoca, l, p.Cargados, ensenado)
 	if err != nil {
 		return nil, no(http.StatusServiceUnavailable, "cuentas", "Este puesto no consigue hacer las cuentas: %v.", err)
 	}

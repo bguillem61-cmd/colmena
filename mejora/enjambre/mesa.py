@@ -25,6 +25,7 @@ import hashlib
 import json
 import math
 import random
+import shutil
 import threading
 import time
 from collections import deque
@@ -45,8 +46,20 @@ AJUSTES = {
     "objetivos": "todo", "r": 16, "lr": 2e-5, "subida": 3, "pasos": 0, "kl": 0.04, "kl_cada": 4, "recorte": 1.0, "respuestas": 8, "max_fichas": 1024,
     # La tasa es para un paso de 16 ejercicios (128 respuestas). Con k veces más se multiplica por raíz(k), hasta el cuádruple.
     "ejercicios_base": 16, "k_max": 16.0,
+    # «escrita»: se aprende de la ficha escrita. Hace falta cuando escribe un programa y aprende otro, como con el modelo grande (aprender.py).
+    "objetivo": "propia",
+    # En qué fichero están los pesos, que tiene que ser el mismo para todos. «fp8»: 8 bits, 96 GB de tarjeta y vLLM. «q4»: el GGUF de 4 bits con el que se contesta, llama.cpp y
+    # Unsloth, en tarjetas de 12 o 24 GB (aprender_pc.py).
+    "formato": "fp8",
+    # Con el modelo grande, quien aprende redondea a 8 bits lo que entra en cada pieza, como hace vLLM al escribir. Tiene que ser igual para todos.
+    "imitar": "si",
+    # Lo más que pesa una ficha al bajar por las capas del modelo grande, en veces la media de su respuesta; 0, sin tope (entrenar/modelo.py, poner_tope).
+    "tope_ficha": 0.0,
+    # Quitar lo que parezca llevar datos de alguien. «no» solo si los enunciados los fabrica un programa; de dónde salen se mira siempre.
+    "filtrar": "si",
     # Reloj: segundos por paso (0: se cierra al acabar `huecos`), huecos que se reparten como mucho en un paso, y cuánto dura todo.
-    "segundos": 60.0, "huecos": 1024, "minutos": 0.0, "pasos_max": 0,
+    # `vuelta`: los pasos que se busca que dure una vuelta de un equipo, igual para todos. Con menos, la tarjeta va medio vacía (equipo.py).
+    "segundos": 60.0, "vuelta": 1.6, "huecos": 1024, "minutos": 0.0, "pasos_max": 0,
     # Se empieza cuando hay tantos equipos listos. Si a los `espera_equipos` minutos de estarlo el primero falta alguno, se empieza sin él.
     "equipos_al_empezar": 1, "espera_equipos": 12.0,
     # Con «no», al acabarse los ejercicios se acaba la carrera: practicar dos veces lo mismo es aprendérselo de memoria.
@@ -57,14 +70,21 @@ AJUSTES = {
     "bits_subida": 8, "bits_bajada": 8,
     # Los últimos ejercicios de la bolsa no se practican nunca: quedan en apartados.jsonl para mirar cómo va sin gastar ningún examen.
     "apartar": 800,
+    # `repasar_cada`: en vez de a suertes, uno de cada tantos aportes seguidos de cada equipo. A suertes, a un honrado con mala suerte no le repasan
+    # bastante y cobra de menos: con 5, cobra el 99,7 % de lo suyo; al 10 %, el 67 % (premios/LEEME.md). Con una sola nota distinta, decide un tercero.
+    "repasar_cada": 0, "notas_min": 1.0,
     "se_sale": 3.0, "repasar": 0.1, "coseno_min": 0.95, "cambiadas_max": 0.08, "deshacer": "si", "copia_cada": 15,
+    # «si»: al acabar no se borran los gradientes; hacen falta para medir cuánto empujó cada uno (parecido.py).
+    "guardar": "no",
 }
 
 
-def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", carreras=(), extras=None, **ajustes) -> dict:
+def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", carreras=(), extras=None, relevo=None, anadido="", sigue_a="", huella="", **ajustes) -> dict:
     """Escribe la carpeta de la mesa: ajustes, ejercicios y el añadido de partida. Después nada de esto cambia.
 
     `carreras`: los nombres de todas las que se van a hacer en esta dirección, por orden (turnos.py). `extras`: {equipo: opciones} solo para esta.
+    `anadido`: el fichero de lo ya aprendido, para seguir desde ahí y no de cero. `sigue_a`: si es de otra carrera, el identificador de esa. `huella`: la que tiene que tener, si se sabe.
+    `relevo`: los ajustes de una carrera abierta, donde cada cual firma con su cuenta y cualquier mesa puede seguirla y relevar a esta (relevo.py).
     """
     c = Path(carpeta)
     if (c / "mesa.json").exists():
@@ -79,7 +99,7 @@ def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", c
         ids = sorted({x["e"] for x in fo.leer_jsonl(lista)})
     else:  # toda la bolsa menos los apartados y lo que parezca llevar datos de alguien
         comunes = filtro.palabras_comunes(x["enunciado"] for x in todos.values())
-        valen = [e for e, x in todos.items() if not filtro.motivo(x, comunes)]
+        valen = [e for e, x in todos.items() if not (filtro.motivo(x, comunes) if a["filtrar"] == "si" else filtro.origen_malo(x))]
         ids, aparte = sorted(valen[:len(valen) - a["apartar"]]), valen[len(valen) - a["apartar"]:]
         if not ids:
             raise SystemExit("la bolsa no llega ni para los apartados")
@@ -90,7 +110,17 @@ def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", c
     formas = {n: list(f) for n, f in modelos.tensores_peft(config, a["objetivos"], a["r"]).items()}
     conf = {"ajustes": a, "azar": azar, "formas": formas, "manifiesto": fo.sha_fichero(c / "manifiesto.json"), "banco": fo.sha_fichero(c / "banco.jsonl"),
             "ejercicios": len(ids), "origen": man["modelo"]["origen"], "nombre": nombre, "carreras": list(carreras), "extras": extras or {}}
-    conf["id"] = hashlib.sha256(fo.linea(conf).encode()).hexdigest()[:12]
+    if anadido:
+        suya = pq.huella(pq.leer_copia(anadido, {n: tuple(f) for n, f in formas.items()}))  # y que sirva para este modelo
+        if huella and suya != huella:
+            raise SystemExit("ese fichero no es el del paso que se quiere seguir: su huella es otra")
+        shutil.copyfile(anadido, c / pq.PARTE)
+        conf |= {"parte_de": fo.sha_fichero(c / pq.PARTE), "huella": suya} | ({"sigue_a": sigue_a} if sigue_a else {})
+    elif sigue_a:
+        raise SystemExit("para seguir a otra carrera hace falta el fichero de lo que aprendió: --anadido")
+    if relevo:
+        conf["relevo"] = relevo
+    conf["id"] = hashlib.sha256(fo.linea(conf).encode()).hexdigest()[:64 if relevo else 12]  # con doce cifras se podría fabricar otra que diera lo mismo
     fo.guardar_json(c / "mesa.json", conf)
     return conf
 
@@ -104,10 +134,13 @@ class Mesa(ventana.Carpeta):
         self.n = pq.tamano(self.formas)
         self.ojo = threading.Condition()
         self.equipos: dict[str, dict] = {}
-        self.cambios: dict[int, bytes] = {}
+        self.cambios: dict[int, bytes | Path] = {}
         self.viejos: dict[int, tuple[np.ndarray, str]] = {}
         self.repartidos: dict[int, dict[int, dict]] = {}
+        self.montados, self.montando = {}, threading.Lock()  # lo ya empaquetado para mandar
+        self.midiendo = threading.RLock()  # abrir un aporte ocupa medio GB un momento: de uno en uno
         self.repasos: list[dict] = []
+        self.sorteos: dict[str, tuple[int, int]] = {}  # de cada equipo, cuántos aportes lleva y cuál del grupo se repasa
         self.normas: deque = deque(maxlen=32)
         self.aportes: list[dict] = []
         self.fin, self.agotados, self.usados, self.numero, self.callados, self.primero = False, False, 0.0, 0, set(), None
@@ -126,7 +159,7 @@ class Mesa(ventana.Carpeta):
                 raise SystemExit("el estado guardado está estropeado")
         else:
             self.paso, self.base = 0, 0
-            self.x = pq.plano_inicial(self.formas, bytes.fromhex(self.conf["azar"]))
+            self.x = pq.partida(self.conf, self.dir)
             self.pub, self.opt = self.x.copy(), pq.Adam(self.n)
         h = self.dir / "historia.jsonl"  # con qué se dio cada paso, por si hay que repetirlos sin alguien
         self.historia = list(fo.leer_jsonl(h))[:self.paso] if h.exists() else []
@@ -171,6 +204,10 @@ class Mesa(ventana.Carpeta):
         t = time.monotonic() - self.a["silencio"]
         return sorted(n for n, q in self.equipos.items() if not q["fuera"] and q["visto"] > t)
 
+    def cuantos(self) -> int:
+        """Cuántos equipos hay, para saber si uno raro lo es."""
+        return len(self.vivos())
+
     # --- Repartir ---
 
     def pedir_huecos(self, nombre: str, cuantos: int) -> dict:
@@ -189,17 +226,33 @@ class Mesa(ventana.Carpeta):
                 self.abierto = time.monotonic()
                 self._suceso("empieza", nombre, equipos=listos)
             ya, vivos, dados = self.repartidos[self.paso], set(self.vivos()), []
-            ahora, cuantos = time.monotonic(), max(0, min(cuantos, 256))
+            repaso = self._repaso_para(nombre)
+            # Repasar lleva un minuto o más: el trabajo se pide después. Dándolo a la vez nacía viejo, y alguno llegaba tarde (30-12-2026).
+            ahora, cuantos = time.monotonic(), 0 if repaso else max(0, min(cuantos, 256))
             libres = [j for j, h in sorted(ya.items()) if not h["hecho"] and (h["equipo"] not in vivos or ahora - h["desde"] > self.a["plazo"])]
-            quedan = self.a["huecos"] if self.a["repetir"] == "si" else min(self.a["huecos"], self.conf["ejercicios"] - self.base)
-            libres += range(len(ya), min(quedan, len(ya) + max(0, cuantos - len(libres))))
+            libres += range(len(ya), min(self._quedan(), len(ya) + max(0, cuantos - len(libres))))
+            if len(libres) < cuantos:
+                libres += self._atrasados(ya, ahora, set(libres))
             for j in libres[:cuantos]:
                 ya[j] = {"equipo": nombre, "hecho": False, "desde": ahora}
                 dados.append({"j": j, "i": self.base + j})
             if dados:
                 with open(self.dir / "repartos.jsonl", "a", encoding="utf-8") as f:
                     f.write(fo.linea({"paso": self.paso, "base": self.base, "equipo": nombre, "js": [h["j"] for h in dados]}) + "\n")
-            return {"fin": False, "paso": self.paso, "huecos": dados, "repaso": self._repaso_para(nombre)} | self._huella()
+            acaba = max(0.0, 60 * self.a["minutos"] - self.usados - (ahora - self.abierto)) if self.a["minutos"] else None
+            return {"fin": False, "paso": self.paso, "huecos": dados, "repaso": repaso, "quedan": acaba} | self._huella()
+
+    def _quedan(self) -> int:
+        """Cuántos huecos puede llegar a tener este paso."""
+        return self.a["huecos"] if self.a["repetir"] == "si" else min(self.a["huecos"], self.conf["ejercicios"] - self.base)
+
+    def _atrasados(self, ya: dict, ahora: float, menos: set) -> list[int]:
+        """Cuando ya no queda nada nuevo que dar, huecos de quien tarda demasiado aunque siga vivo. Aquí, ninguno: basta con `plazo`."""
+        return []
+
+    def _cuentan(self, cab: dict) -> int:
+        """Los ejercicios de un aporte que cuentan para el tamaño del paso (k)."""
+        return len(cab["huecos"])
 
     def _huella(self) -> dict:
         return {"huella": self.viejos[self.paso][1]}
@@ -207,14 +260,21 @@ class Mesa(ventana.Carpeta):
     # --- Recibir ---
 
     def _medir(self, cab: dict, carga: bytes, archivo: str) -> dict:
-        g = pq.desempaquetar(carga, self.n, self.a["bits_subida"]) if carga else None
-        norma = float(np.sqrt(np.dot(g.astype(np.float64), g))) if g is not None else 0.0
-        return {"cab": cab, "g": g, "norma": norma, "archivo": archivo, "vale": True, "raro": False}
+        """Comprueba los números de un aporte y saca su norma. No se quedan en la memoria, que son 150 MB de cada uno: al cerrar el paso se leen del disco uno a uno."""
+        norma = 0.0
+        if carga:
+            with self.midiendo:
+                g = pq.desempaquetar(carga, self.n, self.a["bits_subida"])
+                norma = math.sqrt(pq.punto(g, g))
+                del g
+        return {"cab": cab, "g": bool(carga), "norma": norma, "archivo": archivo, "vale": True, "raro": False}
 
     def aportar(self, nombre: str, cab: dict, carga: bytes) -> dict:
         p, js = cab["paso"], [h["j"] for h in cab["huecos"]]
-        bien = isinstance(p, int) and js and len(set(js)) == len(js) and all(isinstance(cab[k], int) and cab[k] >= 0 for k in ("posiciones", "escritas"))
-        if not bien or cab["posiciones"] > self.a["respuestas"] * (self.a["max_fichas"] + 1) * len(js) or bool(cab["posiciones"]) != bool(carga):
+        bien = isinstance(p, int) and js and len(set(js)) == len(js)
+        por = self.a["respuestas"] * len(js)  # nadie puede decir más de lo que cabe en sus huecos; lo que se cobra se vuelve a contar aparte
+        topes = {"posiciones": por * (self.a["max_fichas"] + 1), "escritas": por * self.a["max_fichas"], "hechas": por, "bien": por, "cortadas": por, "grupos": len(js)}
+        if not bien or any(type(cab.get(k, 0)) is not int or not 0 <= cab.get(k, 0) <= m for k, m in topes.items()) or bool(cab["posiciones"]) != bool(carga):
             raise No(400, "aporte mal hecho")
         try:
             x = self._medir(cab | {"equipo": nombre}, carga, "")
@@ -231,6 +291,7 @@ class Mesa(ventana.Carpeta):
             self.numero += 1
             x["archivo"] = f"{self.paso:06d}-{nombre}-{int(time.time() * 1000):013d}{self.numero % 1000:03d}.sobre"
             x["cab"]["llega_en"] = self.paso
+            x["cab"]["gradiente"] = hashlib.sha256(carga).hexdigest() if carga else ""  # se queda cuando el gradiente ya se ha borrado
             (self.dir / "aportes" / x["archivo"]).write_bytes(pq.sobre(x["cab"], carga))
             for j in js:
                 suyos[j]["hecho"] = True
@@ -254,8 +315,14 @@ class Mesa(ventana.Carpeta):
             self._cerrar(t)
         elif acaba:  # se ha acabado el tiempo sin que llegue nada más
             self.fin, self.usados = True, self.usados + t
+            self._quitar_gradientes()
+            self._copiar()
             self._guardar()
             self.ojo.notify_all()
+
+    def _copiar(self) -> None:
+        """El añadido de ahora, como lo lee todo lo demás. Va antes de apuntar que se ha acabado: así nunca hay una carrera acabada sin él."""
+        pq.guardar_copia(self.pub, self.formas, self.dir / "copias" / f"paso-{self.paso:05d}" / "anadido", self.conf["origen"], self.a["r"], 2 * self.a["r"])
 
     def _agotados(self) -> bool:
         """No quedan ejercicios sin repartir ni nadie en marcha con alguno pendiente."""
@@ -264,46 +331,49 @@ class Mesa(ventana.Carpeta):
         vivos = set(self.vivos())
         return not any(not h["hecho"] and h["equipo"] in vivos for hs in self.repartidos.values() for h in hs.values())
 
-    def _sumar(self, xs: list[tuple[np.ndarray, float, float, int]]) -> tuple[np.ndarray | None, float]:
-        """Media por posición de unos gradientes. De cada uno: (gradiente, lo que pesa su equipo, por cuánto se multiplica, posiciones)."""
+    def _sumar(self, xs: list[tuple[str, float, float, int]]) -> tuple[np.ndarray | None, float]:
+        """Media por posición de unos gradientes. De cada uno: (el fichero de su aporte, lo que pesa su equipo, por cuánto se multiplica, posiciones)."""
         suma, n = None, 0.0
-        for g, w, v, posiciones in xs:
+        for f, w, v, posiciones in xs:
+            g = pq.desempaquetar(pq.abrir_sobre((self.dir / "aportes" / f).read_bytes())[1], self.n, self.a["bits_subida"])
             g = g if v == 1 else g * np.float32(v)
-            suma, n = g.copy() if suma is None else np.add(suma, g, out=suma), n + w * posiciones
+            suma, n = g if suma is None else np.add(suma, g, out=suma), n + w * posiciones
         return (suma / np.float32(n) if n else None), n
 
-    def _avanzar(self, x: np.ndarray, opt: pq.Adam, g: np.ndarray | None, ejercicios: int, lr: float) -> tuple[np.ndarray, float, float]:
-        """Un paso del optimizador. Devuelve el añadido nuevo, la norma del gradiente y k."""
+    def _avanzar(self, x: np.ndarray, opt: pq.Adam, g: np.ndarray | None, ejercicios: int, lr: float, norma=None) -> tuple[np.ndarray, float, float]:
+        """Un paso del optimizador. Devuelve el añadido nuevo, la norma del gradiente (o la que le digan) y k."""
         k = min(self.a["k_max"], ejercicios / self.a["ejercicios_base"])
         if g is None or not k:
             return x, 0.0, k
-        norma = float(np.sqrt(np.dot(g.astype(np.float64), g)))
+        norma = math.sqrt(pq.punto(g, g)) if norma is None else norma
         return opt.paso(x, g * np.float32(min(1.0, self.a["recorte"] / (norma + 1e-6))), lr, k), norma, k
 
-    def _deshacer(self, quien: str) -> None:
-        """Vuelve a dar todos los pasos sin nada de lo que aportó `quien`. Lo publicado no cambia: el siguiente cambio lleva a todos al limpio."""
-        t0, x, opt = time.monotonic(), pq.plano_inicial(self.formas, bytes.fromhex(self.conf["azar"])), pq.Adam(self.n)
-        estaban = self.vivos()
-        for h in self.historia:
+    def _deshacer(self, quien: str, desde=0, de=None, dado=lambda paso, x, opt: None) -> None:
+        """Vuelve a dar los pasos sin nada de lo que aportó `quien`: todos, o desde uno, con el añadido y el optimizador de entonces. Lo publicado no cambia: el siguiente cambio lleva a todos al
+        limpio. `dado`: a quién se le cuenta cada paso."""
+        t0, (x, opt) = time.monotonic(), de or (pq.partida(self.conf, self.dir), pq.Adam(self.n))
+        estaban, fuera = self.vivos(), {quien} | {n for n, q in self.equipos.items() if q["fuera"]}  # todos los echados: si no, volvería lo del anterior
+        for paso, h in enumerate(self.historia[desde:], desde + 1):
             xs, ejercicios = [], 0
             for f, w, v in h["aportes"]:
-                if f.split("-")[1] != quien:
+                if f.split("-")[1] not in fuera:
                     cab, carga = pq.abrir_sobre((self.dir / "aportes" / f).read_bytes())
-                    ejercicios += len(cab["huecos"])
+                    ejercicios += self._cuentan(cab)
                     if carga:
-                        xs.append((pq.desempaquetar(carga, self.n, self.a["bits_subida"]), w, v, cab["posiciones"]))
+                        xs.append((f, w, v, cab["posiciones"]))
             x = self._avanzar(x, opt, self._sumar(xs)[0], ejercicios, h["lr"])[0]
+            dado(paso, x, opt)
         self.x, self.opt = x, opt
         for n in estaban:  # mientras tanto nadie ha podido decir que sigue ahí
             self.equipos[n]["visto"] = time.monotonic()
-        self._suceso("deshecho", quien, pasos=len(self.historia), segundos=round(time.monotonic() - t0, 1))
+        self._suceso("deshecho", quien, pasos=len(self.historia) - desde, segundos=round(time.monotonic() - t0, 1))
 
     def _juntar(self) -> tuple[np.ndarray | None, int, int, list]:
         """Suma de lo que vale, posiciones y ejercicios. Aparta lo que se sale y limita lo que pesa cada equipo."""
-        con = [x for x in self.aportes if x["g"] is not None]
+        con = [x for x in self.aportes if x["g"]]
         por = lambda x: x["norma"] / math.sqrt(max(1, x["cab"]["grupos"]))
         mediana = float(np.median([*self.normas, *map(por, con)])) if con else 0.0
-        cuantos = len(self.vivos())  # uno solo no tiene de quién protegerse, y entre dos no se sabe quién es el raro: solo se recorta
+        cuantos = self.cuantos()  # uno solo no tiene de quién protegerse, y entre dos no se sabe quién es el raro: solo se recorta
         tope = self.a["se_sale"] * mediana if cuantos > 1 else 0.0
         for x in con:
             if por(x) > tope > 0:
@@ -315,14 +385,31 @@ class Mesa(ventana.Carpeta):
             pesos[x["cab"]["equipo"]] = pesos.get(x["cab"]["equipo"], 0) + x["cab"]["posiciones"]
         mayor = max(pesos, key=pesos.get, default=None)
         baja = {mayor: (total - pesos[mayor]) / pesos[mayor]} if len(pesos) >= 3 and pesos[mayor] > total / 2 else {}
-        xs, usados = [], [[x["archivo"], 1.0, 1.0] for x in self.aportes if x["g"] is None]
+        xs, usados = [], [[x["archivo"], 1.0, 1.0] for x in self.aportes if not x["g"]]
         for x in sorted(buenos, key=lambda x: x["archivo"]):
             w = baja.get(x["cab"]["equipo"], 1.0)
             v = w * (tope / por(x) if x["raro"] else 1.0)
-            xs.append((x["g"], w, v, x["cab"]["posiciones"]))
+            xs.append((x["archivo"], w, v, x["cab"]["posiciones"]))
             usados.append([x["archivo"], w, v])
         g, n = self._sumar(xs)
-        return g, int(round(n)), sum(len(x["cab"]["huecos"]) for x in self.aportes if x["vale"]), usados
+        return g, int(round(n)), sum(self._cuentan(x["cab"]) for x in self.aportes if x["vale"]), usados
+
+    def _linea(self, t: float, ejercicios: int, posiciones: int, k: float, lr: float, norma: float) -> dict:
+        """Lo que se cuenta de un paso en el diario."""
+        suma = lambda c: sum(x["cab"].get(c, 0) for x in self.aportes)
+        hechas = max(1, suma("hechas"))
+        linea = {
+            "paso": self.paso, "segundos": round(t, 2), "usados": round(self.usados, 1), "ejercicios": ejercicios, "grupos": suma("grupos"), "posiciones": posiciones,
+            "k": round(k, 4), "lr": lr, "norma": norma, "aciertos": round(suma("bien") / hechas, 4), "cortadas": round(suma("cortadas") / hechas, 4),
+            "escritas": suma("escritas"), "equipos": {}, "apartados": [x["archivo"] for x in self.aportes if not x["vale"]],
+            "recortados": [x["archivo"] for x in self.aportes if x["raro"] and x["vale"]]}
+        for x in self.aportes:
+            q = linea["equipos"].setdefault(x["cab"]["equipo"], {"ejercicios": 0, "escritas": 0, "posiciones": 0, "atraso": 0, "subidos": 0})
+            c = x["cab"]
+            for n, v in (("ejercicios", len(c["huecos"])), ("escritas", c["escritas"]), ("posiciones", c["posiciones"]), ("subidos", c.get("bytes", 0))):
+                q[n] += v
+            q["atraso"] = max(q["atraso"], self.paso - c["paso"])
+        return linea
 
     def _cerrar(self, t: float) -> None:
         a, t0 = self.a, time.monotonic()
@@ -337,35 +424,24 @@ class Mesa(ventana.Carpeta):
         self.pub = d if a["bits_bajada"] == 32 else self.pub + d
         for x in self.aportes:
             self._quiza_repasar(x)
-        suma = lambda c: sum(x["cab"].get(c, 0) for x in self.aportes)
-        hechas = max(1, suma("hechas"))
         self.usados += t
-        linea = {
-            "paso": self.paso, "segundos": round(t, 2), "usados": round(self.usados, 1), "ejercicios": ejercicios, "grupos": suma("grupos"), "posiciones": posiciones,
-            "k": round(k, 4), "lr": lr, "norma": norma, "aciertos": round(suma("bien") / hechas, 4), "cortadas": round(suma("cortadas") / hechas, 4),
-            "escritas": suma("escritas"), "equipos": {}, "apartados": [x["archivo"] for x in self.aportes if not x["vale"]],
-            "recortados": [x["archivo"] for x in self.aportes if x["raro"] and x["vale"]]}
-        for x in self.aportes:
-            q = linea["equipos"].setdefault(x["cab"]["equipo"], {"ejercicios": 0, "escritas": 0, "posiciones": 0, "atraso": 0, "subidos": 0})
-            c = x["cab"]
-            for n, v in (("ejercicios", len(c["huecos"])), ("escritas", c["escritas"]), ("posiciones", c["posiciones"]), ("subidos", c.get("bytes", 0))):
-                q[n] += v
-            q["atraso"] = max(q["atraso"], self.paso - c["paso"])
+        linea = self._linea(t, ejercicios, posiciones, k, lr, norma)
         self.base += len(self.repartidos[self.paso])
         self.cambios[self.paso] = cambio
         self.paso, self.aportes = self.paso + 1, []
         self.viejos[self.paso], self.repartidos[self.paso] = (self.pub, pq.huella(self.pub)), {}
+        a_medias = {r["paso"] for r in self.repasos}  # el tercero que desempata llega dos o tres minutos después, y necesita el añadido de aquel paso
         for d in (self.cambios, self.viejos, self.repartidos):
-            for p in [p for p in d if p < self.paso - a["atraso"] - 1]:
+            for p in [p for p in d if p < self.paso - a["atraso"] - 1 and not (d is self.viejos and p in a_medias)]:
                 del d[p]
         self.fin = bool((a["minutos"] and self.usados >= 60 * a["minutos"]) or (a["pasos_max"] and self.paso >= a["pasos_max"]) or self.agotados)
         self._quitar_gradientes()
+        if self.fin or self.paso % a["copia_cada"] == 0:
+            self._copiar()
         linea |= {"huella": self.viejos[self.paso][1], "mesa": round(time.monotonic() - t0, 2)}
         self._guardar()
         with open(self.dir / "diario.jsonl", "a", encoding="utf-8") as f:
             f.write(fo.linea(linea) + "\n")
-        if self.fin or self.paso % a["copia_cada"] == 0:
-            pq.guardar_copia(self.pub, self.formas, self.dir / "copias" / f"paso-{self.paso:05d}" / "anadido", self.conf["origen"], a["r"], 2 * a["r"])
         self.abierto = time.monotonic()
         print(f"paso {linea['paso']}: {ejercicios} ejercicios de {len(linea['equipos'])} equipos en {t:.0f} s, aciertos {linea['aciertos']:.2f}, "
               f"k {k:.2f}, huella {linea['huella'][:12]}{', APARTADO: ' + str(linea['apartados']) if linea['apartados'] else ''}", flush=True)
@@ -381,7 +457,7 @@ class Mesa(ventana.Carpeta):
             if self.fin or int(f.name[:6]) < self.paso - self.a["atraso"] - 1:
                 if not r.exists():
                     fo.guardar(r, fo.linea(pq.abrir_sobre(f.read_bytes())[0]) + "\n")
-                if self.fin or self.a["deshacer"] != "si":
+                if self.a["guardar"] != "si" and (self.fin or self.a["deshacer"] != "si"):
                     f.unlink()
 
     def _guardar(self) -> None:
@@ -396,8 +472,18 @@ class Mesa(ventana.Carpeta):
     # --- Repasos ---
 
     def _quiza_repasar(self, x: dict) -> None:
-        if len(self.vivos()) > 1 and x["g"] is not None and (x["raro"] or random.SystemRandom().random() < self.a["repasar"]):
-            c = x["cab"]
+        """A suertes, los raros siempre, y también mientras un equipo no tenga ninguno bueno: sin un repaso bueno no se le puede pagar nada."""
+        c, q, azar, cada = x["cab"], self.equipos[x["cab"]["equipo"]], random.SystemRandom(), self.a["repasar_cada"]
+        if not x["g"]:
+            return
+        falta = self.a["repasar"] > 0 and not q.get("buenos") and not any(r["equipo"] == c["equipo"] for r in self.repasos)
+        if cada:  # uno de cada tantos seguidos de cada equipo. Cuál, solo se sabe aquí dentro: ni en el estado, que lo puede leer cualquiera
+            van, cual = self.sorteos.get(c["equipo"], (0, 0))
+            cual = cual if van % cada else azar.randrange(cada)
+            self.sorteos[c["equipo"]], toca = (van + 1, cual), van % cada == cual
+        else:
+            toca = azar.random() < self.a["repasar"]
+        if len(self.vivos()) > 1 and (x["raro"] or falta or toca):
             self.repasos.append({"id": x["archivo"], "paso": c["paso"], "equipo": c["equipo"], "dado": {}, "votos": {}})
 
     def _repaso_para(self, nombre: str) -> dict | None:
@@ -428,7 +514,7 @@ class Mesa(ventana.Carpeta):
             g, h = (pq.desempaquetar(z, self.n, self.a["bits_subida"]).astype(np.float64) if z else np.zeros(self.n) for z in (b, carga))
             ng, nh = float(np.linalg.norm(g)), float(np.linalg.norm(h))
             coseno, razon = float(g @ h) / (ng * nh) if ng and nh else 0.0, ng / nh if nh else math.inf
-            bien = coseno >= self.a["coseno_min"] and 0.8 <= razon <= 1.25 and cab["cambiadas"] <= self.a["cambiadas_max"] and cab["notas_iguales"] >= 0.95
+            bien = coseno >= self.a["coseno_min"] and 0.8 <= razon <= 1.25 and cab["cambiadas"] <= self.a["cambiadas_max"] and cab["notas_iguales"] >= self.a["notas_min"]
             r["votos"][nombre] = bien
             q["repasos"] += 1
             v, fuera = list(r["votos"].values()), ""
@@ -438,6 +524,8 @@ class Mesa(ventana.Carpeta):
                 fuera = r["equipo"]
             if v != [False]:
                 self.repasos.remove(r)
+                if v[-1]:
+                    self.equipos[r["equipo"]]["buenos"] = self.equipos[r["equipo"]].get("buenos", 0) + 1
             if fuera:
                 self.equipos[fuera]["fuera"] = f"un repaso no cuadra ({r['id']})"
                 self._suceso("fuera", fuera, por=r["id"])
@@ -458,9 +546,12 @@ class Mesa(ventana.Carpeta):
             e = self.esperar_paso(-1, 0)
         return e | super().ficheros()
 
-    def esperar_paso(self, desde: int, espera: float) -> dict:
+    def esperar_paso(self, desde: int, espera: float, sigue=lambda: True) -> dict:
+        """`sigue`: si quien pregunta sigue ahí."""
+        fin = time.monotonic() + min(espera, 25)
         with self.ojo:
-            self.ojo.wait_for(lambda: self.paso > desde or self.fin, min(espera, 25))
+            while not self.fin and self.paso <= desde and (queda := fin - time.monotonic()) > 0 and sigue():
+                self.ojo.wait(min(queda, 2.0))
             return {"paso": self.paso, "fin": self.fin} | self._huella()
 
     def estado(self) -> dict:
@@ -472,6 +563,16 @@ class Mesa(ventana.Carpeta):
 
     # --- Por la red ---
 
+    def _montado(self, clave: tuple, montar) -> bytes:
+        """Lo grande que se lleva cualquiera se monta una vez, y todas las conexiones mandan lo mismo: son 77 MB, y una copia para cada una llenaría la memoria."""
+        with self.montando:
+            if clave not in self.montados:
+                viejo = [k for k in self.montados if k[0] == clave[0]]
+                for k in viejo[:max(0, len(viejo) - (1 if clave[0] == "anadido" else self.a["atraso"]))]:
+                    del self.montados[k]
+                self.montados[clave] = ventana.Comun(montar())
+            return self.montados[clave]
+
     def _es_esta(self, q: dict) -> None:
         """Quien venía de la carrera anterior tiene que enterarse de que aquí ya hay otra."""
         if q.get("c", self.conf["id"]) != self.conf["id"]:
@@ -482,25 +583,26 @@ class Mesa(ventana.Carpeta):
         if ruta == "/config":
             return self.conf
         if ruta == "/paso":
-            return self.esperar_paso(int(q.get("desde", -1)), float(q.get("espera", 0)))
+            return self.esperar_paso(int(q.get("desde", -1)), float(q.get("espera", 0)), q.get("sigue", lambda: True))
         if ruta == "/anadido":
             with self.ojo:
                 p = int(q.get("paso", self.paso))
                 if p not in self.viejos:
                     raise No(404, "ese paso ya no se guarda")
                 x, h = self.viejos[p]
-            return pq.sobre({"paso": p, "huella": h}, pq.empaquetar(x, 32))
+            return self._montado(("anadido", p, h), lambda: pq.sobre({"paso": p, "huella": h}, pq.empaquetar(x, 32)))
         if ruta == "/cambio":
             with self.ojo:
                 p = int(q["paso"])
                 if p not in self.cambios or p + 1 not in self.viejos:
                     raise No(404, "ese cambio ya no se guarda")
-                return pq.sobre({"paso": p + 1, "huella": self.viejos[p + 1][1]}, self.cambios[p])
+                h, b = self.viejos[p + 1][1], self.cambios[p]
+            return self._montado(("cambio", p + 1, h), lambda: pq.sobre({"paso": p + 1, "huella": h}, b.read_bytes() if isinstance(b, Path) else b))
         if ruta == "/respuestas":
             return self.respuestas(q["id"])
         if ruta == "/estado":
             return self.estado()
-        if ruta in ("/manifiesto.json", "/banco.jsonl", "/diario.jsonl", "/repasos.jsonl"):
+        if ruta in ("/manifiesto.json", "/banco.jsonl", "/diario.jsonl", "/repasos.jsonl", f"/{pq.PARTE}"):
             return f if (f := self.dir / ruta[1:]).exists() else b""
         if ruta in ("/PAQUETE.tgz", "/DATOS.tgz") and self.paquetes and (f := Path(self.paquetes) / ruta[1:]).exists():
             return f  # así las máquinas nuevas se llevan el código de la mesa, y comprueban su sha256
@@ -549,6 +651,9 @@ def main() -> None:
     q.add_argument("--lista", help="los ejercicios que se practican, un {\"e\": id} por línea; si falta, toda la bolsa menos los apartados")
     q.add_argument("--banco", nargs="+", required=True)
     q.add_argument("--nombre", default="")
+    q.add_argument("--anadido", default="", metavar="FICHERO.safetensors", help="lo ya aprendido, para que la carrera siga desde ahí; su sha256 queda en mesa.json, en parte_de")
+    q.add_argument("--sigue-a", default="", metavar="ID", help="con --anadido: la carrera en la que se aprendió eso, para poder demostrar que esta la continúa")
+    q.add_argument("--huella", default="", help="con --anadido: la huella que tiene que tener, que es la del paso de la cadena en que se quedó")
     q.add_argument("--carreras", type=lambda t: [x for x in t.split(",") if x], default=[], help="los nombres de todas las que se harán en esta dirección, por orden")
     q.add_argument("--extras", type=json.loads, default={}, help='JSON {equipo: opciones} solo para esta carrera, por ejemplo {"a3": "--salir-a 12"}')
     for n, v in AJUSTES.items():
@@ -558,10 +663,16 @@ def main() -> None:
     q.add_argument("--puerto", type=int, default=8080)
     q.add_argument("--publica", help="la carpeta que se puede leer desde fuera; si no se dice, la de la mesa")
     q.add_argument("--paquetes", default="", help="carpeta con PAQUETE.tgz y DATOS.tgz, para las máquinas que se unan")
+    from . import relevo
+    relevo.ordenes(s)
     a = p.parse_args()
+    if a.que == "seguir" or a.que == "servir" and (a.cuenta or a.firma_por):
+        return relevo.servir(a)
     if a.que == "crear":
         aj = {n: getattr(a, n) for n in AJUSTES if getattr(a, n) is not None}
-        c = crear(a.carpeta, json.loads(Path(a.config).read_text()), a.manifiesto, a.banco, a.lista, a.azar, a.nombre, a.carreras, a.extras, **aj)
+        if a.cuenta or a.relevo.get("primera"):  # basta con saber la cuenta de la mesa que empieza: su clave puede tenerla otro
+            aj = {"guardar": "si"} | aj | {"relevo": relevo.ajustes(a)}
+        c = crear(a.carpeta, json.loads(Path(a.config).read_text()), a.manifiesto, a.banco, a.lista, a.azar, a.nombre, a.carreras, a.extras, anadido=a.anadido, sigue_a=a.sigue_a, huella=a.huella, **aj)
         print(f"{c['ejercicios']} ejercicios; añadido de {sum(x * y for x, y in c['formas'].values()) / 1e6:.1f} millones de números")
         return
     m = Mesa(a.carpeta, ventana.invitacion(), a.publica)

@@ -98,3 +98,15 @@ def test_se_ponen_todas(suyas):
     del suyas.causal_conv1d_fn
     with pytest.raises(ValueError, match="ha cambiado"):
         lineal.poner(suyas)
+
+
+def test_cabezas_de_claves_que_sirven_a_varias_de_valores():
+    """El modelo grande tiene 16 de claves y 32 de valores: aquí llegan sin repetir o ya repetidas, según la versión de Transformers."""
+    x, y = datos(2, 70), datos(2, 1)
+    for z in (x, y):
+        z["query"], z["key"] = z["query"][:, :, :2], z["key"][:, :, :2]
+    ya = lambda z: z | {n: z[n].repeat_interleave(2, 2) for n in ("query", "key")}
+    assert torch.equal(lineal.regla_frase(**x, use_qk_l2norm_in_kernel=True)[0], lineal.regla_frase(**ya(x), use_qk_l2norm_in_kernel=True)[0])
+    e = torch.randn(2, 4, 16, 12, generator=torch.Generator().manual_seed(1))
+    a, b = (lineal.regla_ficha(**z, initial_state=e.clone(), use_qk_l2norm_in_kernel=True) for z in (y, ya(y)))
+    assert torch.equal(a[0], b[0]) and torch.equal(a[1], b[1])

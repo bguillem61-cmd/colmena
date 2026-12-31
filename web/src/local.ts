@@ -52,13 +52,54 @@ export interface EstadoLocal {
     parche: { nombre: string; etiqueta: string } | null;
     bytes: number;
     listo: boolean;
+    en_disco?: number;
   } | null;
   equipo?: { fichas_s_mil: number | null; memoria_bytes: number | null; huecos: number; huecos_max: number };
   hoy?: { tareas: number; repasos: number; fichas: number; segundos: number };
   monedas?: { simbolo: string; pendientes: string | null; recibidas: string | null; proximo_pago_ms: number | null } | null;
   red?: { perfil: string; aviso: string; conectado: boolean; puerta: string | null; turno: number | null } | null;
-  actualizacion?: { version: string; bytes: number; notas: string; estado: string; detalle?: string } | null;
+  actualizacion?: VersionLocal | null;
+  /** Si los nueve puestos y quien hizo el programa responden de dos versiones distintas, la segunda. */
+  otra_version?: VersionLocal | null;
+  /** Enseñar a la IA con la tarjeta de este ordenador. null: este programa no enseña, o aún no se sabe si puede. */
+  ensenar?: EnsenarLocal | null;
   avisos?: { codigo: string; texto: string }[];
+}
+
+export interface EnsenarLocal {
+  puede: boolean;
+  /** Una frase en español: con qué enseñaría, o qué le falta. */
+  motivo: string;
+  otra: string;
+  /** Parte del modelo se queda en la memoria del ordenador: va más despacio. */
+  con_memoria: boolean;
+  encendido: boolean;
+  pausado: boolean;
+  aviso_aceptado: string | null;
+  /** Bytes que ocupa lo bajado para enseñar. */
+  bajado: number;
+  fase: string;
+  detalle: string;
+  progreso: { hechos: number; total: number; quedan_s: number | null } | null;
+  /** En la que está ahora, según su registro público. */
+  carrera: { id: string; paso: number; aportes: number; dentro: number; repasos: number; fichas: number; no_paga?: string } | null;
+  /** De todas las carreras de esta cartera. */
+  total: { carreras: number; dentro: number; repasos: number; fichas: number };
+  error: string;
+}
+
+export interface VersionLocal {
+  version: string;
+  bytes: number;
+  notas: string;
+  estado: string;
+  detalle?: string;
+  /** Quién responde de ella: «puestos», «claves» o los dos. */
+  aprueban?: string[];
+  /** De los nueve puestos, cuántos eran todavía los que puso quien hizo el programa. No está si no se sabe. */
+  de_casa?: number;
+  /** Del paquete para este ordenador: con él se pide instalar justo esta. */
+  sha256?: string;
 }
 
 export interface AjustesLocal {
@@ -67,6 +108,7 @@ export interface AjustesLocal {
   pausa_en_uso: boolean;
   minutos_libre: number;
   despierto: boolean;
+  mejora: boolean;
   huecos: number;
   huecos_max: number;
   aviso_aceptado: string | null;
@@ -82,7 +124,7 @@ export interface CarteraLocal {
   credito?: string | null;
   pendientes: string | null;
   proximo_pago_ms: number | null;
-  pagos: { epoca: number; cantidad: string; estado: string; ms: number | null }[];
+  pagos: { epoca: number; cantidad: string; ensenar?: string; estado: string; ms: number | null }[];
   palabras_apuntadas: boolean;
   codigo_copia?: string;
 }

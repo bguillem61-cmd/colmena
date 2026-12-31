@@ -56,6 +56,9 @@ func (a *Asiento) Rutas() http.Handler {
 	m.HandleFunc("GET /v1/cuentas/{dir}", a.getCuenta)
 	m.HandleFunc("GET /v1/creditos/{dir}", a.getCredito)
 	m.HandleFunc("GET /v1/vales/{cuenta}/{pregunta}", a.getVale)
+	if a.c.Carreras != nil {
+		a.c.Carreras.Rutas(m)
+	}
 	m.HandleFunc("GET /v1/estado", func(w http.ResponseWriter, r *http.Request) { escribir(w, r, http.StatusOK, a.Estado()) })
 	m.HandleFunc("GET /v1/salud", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "ok") })
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

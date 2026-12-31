@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"colmena/interno/app"
+	"colmena/interno/sobre"
 )
 
 // Los manifiestos de dentro del programa deben ser los de spec, byte a byte: su resumen es su nombre.
@@ -35,6 +36,22 @@ func TestManifiestosIguales(t *testing.T) {
 	for _, b := range m {
 		if _, err := app.LeerManifiesto(b); err != nil {
 			t.Error(err)
+		}
+	}
+}
+
+// La IA mejorada de prueba es la del modelo de siempre. Con el grande no se ofrece ninguna: lo que aprende lo pone la red para todos.
+func TestQueMejoradaSeOfrece(t *testing.T) {
+	m, err := leerManifiestos()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, mejora := deSiempreYMejorada(&app.IALocal{Dentro: m}); mejora == "" {
+		t.Error("para el de siempre hay una")
+	}
+	for _, b := range m[1:] {
+		if oficial, mejora := deSiempreYMejorada(&app.IALocal{Dentro: m, Sha: sobre.ID(b)}); mejora != "" || oficial != sobre.ID(b) {
+			t.Errorf("con %s se ofrece %s", oficial[:12], mejora[:12])
 		}
 	}
 }

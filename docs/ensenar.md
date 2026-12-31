@@ -1,0 +1,118 @@
+# Enseñar a la IA con tu tarjeta gráfica
+
+La IA de la red aprende haciendo ejercicios que fabrica y corrige un programa público. Tu tarjeta hace unos cuantos, mira cuáles salen bien y
+calcula qué hay que cambiar en la IA para acertar más. Lo entrega junto con lo que ha escrito, para que otros puedan comprobarlo, y se suma a lo
+de los demás. No hay que pedirnos permiso.
+
+En una prueba nuestra, cuatro equipos en cuatro países lo hicieron a la vez durante 45 minutos. En ejercicios nuevos de lo que practicó, la IA
+pasó de acertar 48,7 de cada 100 a 88,2. En conocimiento general y español bajó un poco. Todos los números, también los malos, están en
+[los resultados](problema-abierto.md#5-resultados).
+
+## Qué hace falta
+
+- Una tarjeta gráfica de NVIDIA de **24 GB**, con el controlador 580 o uno más nuevo.
+- 32 GB de memoria.
+- Linux y un procesador Intel o AMD de 64 bits.
+- 45 GB libres en el disco.
+
+En Windows y en Mac todavía no se puede. Con una tarjeta de 12 GB, tampoco: lo probamos y va diez veces más lento que con una de 24, así que está apagado.
+
+No hace falta saber programar ni tener instalado Python.
+
+## Cómo se empieza
+
+En el programa, entra en «Mi ordenador» y pulsa **Enseñar**. Lee el aviso y ya está. Sin ventana, con órdenes:
+
+```bash
+red ensena --puede     # dice si este ordenador puede y, si no, qué le falta
+red ensena             # enseña hasta que pulses Ctrl+C
+```
+
+Si lo instalaste con el paquete `.deb`, la orden se llama `colmena` y no `red`.
+
+La primera vez baja unos 27 GB: la IA, el motor, Python y el programa que aprende. Cada cosa sale de su sitio oficial y se comprueba antes de
+usarla. Todo va a la carpeta de datos del programa y, si se corta, sigue por donde iba.
+
+Después busca solo un entrenamiento en marcha, se pone al día con lo que han aprendido los demás y empieza. Si no hay ninguno, espera. A cada
+entrenamiento lo llamamos **carrera**, y lo lleva una **mesa**: el ordenador que reparte los ejercicios y junta lo que llega. Cualquiera puede
+[poner una](poner-una-mesa.md).
+
+Apunta en papel las 12 palabras de tu cartera. En el programa están en «Mi ordenador»; en un terminal, `red cartera exportar`.
+
+## Cuánto tarda y cuánto hace
+
+Lo hemos medido el 31 de diciembre de 2026 en ordenadores que alquilamos y llevamos nosotros, con monedas que no valen nada:
+
+- Un ordenador recién instalado en Polonia, con Ubuntu y una RTX 3090, puso el paquete en 24 segundos y bajó 26,6 GB en 5 minutos y 20 segundos. Con una línea
+  de 100 megas, la bajada serían unos 35 minutos (calculado).
+- En una hora, una RTX 3090 hace entre 160 y 200 ejercicios, y una RTX 5090, unos 550. Las máquinas de 96 GB de nuestra prueba grande hacían unos 630.
+
+Esa misma noche, en una red de prueba en Arbitrum One, con los contratos definitivos y una moneda sin valor:
+
+- Enseñaron una RTX 5090 en Corea y tres RTX 3090 en Polonia, Argentina y España. Entraron sin pedir permiso. La carrera más larga duró 27 minutos: 294
+  ejercicios, y los 14 trabajos que se rehicieron salieron bien.
+- A uno que se inventaba las respuestas lo pillaron dos ordenadores distintos. La red lo echó sola y no cobró nada.
+- En 600 preguntas nuevas de lo que se practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2 puntos más, como poco.
+- Los demás cobraron. Dos servidores rehicieron las cuentas desde cero y les salió lo mismo, y también a otro programa escrito aparte.
+- Lo aprendido pasó a ser la IA de toda la red. El último paso, bajar un fichero, lo hicimos a mano: está arreglado, pero falta verlo funcionar solo.
+
+## Mientras enseñas
+
+- **La tarjeta no se comparte.** Este ordenador no sirve para jugar ni para usar aquí la IA. A la red puedes seguir preguntándole.
+- **Gasta bastante luz, hace ruido y da calor.** Con `red ensena --descanso 30` descansa 30 segundos entre vuelta y vuelta.
+- **Puedes pausar o parar cuando quieras.** Al pausar, la tarjeta queda libre. Al parar entrega lo que tiene hecho: tarda minuto y medio como
+  mucho. Si se va la luz, solo se pierde lo que estuviera a medias.
+- **Lo que ves en la pantalla es lo que consta** en el registro público de la carrera, no lo que tu ordenador cree haber hecho.
+
+## Cómo se comprueba
+
+Otros equipos, elegidos por sorteo, rehacen una parte de lo que entregas y miran que salga lo mismo. El tuyo hace lo mismo con lo de otros: es
+parte del trabajo. Lo primero que entrega una cartera nueva no pesa hasta que alguien lo ha rehecho.
+
+Si algo no cuadra, decide un tercero. Si te da la contra, tu ordenador queda fuera de esa carrera y se deshace lo que puso. Puede pasar sin mala
+intención, por ejemplo con una tarjeta que falla: el programa te lo dice y para.
+
+## Qué se gana
+
+Mientras la moneda no exista, nada. Cuando exista:
+
+- De las monedas que se crean cada semana, 70 de cada 100 son para la parte de enseñar y 30 para lo demás. En las dos, 85 de cada 100 van a quien
+  trabaja, 10 a la empresa y 5 al fondo común.
+- Cuenta lo que otro equipo ha rehecho y dado por bueno. De lo que nadie ha mirado porque no le tocó en el sorteo cuenta, como mucho, otro tanto.
+  Lo que no llega a sortearse, o le toca y nadie lo rehace, no cuenta: por eso al final de cada carrera ya no se reparte trabajo y solo se comprueba.
+  Sin nada comprobado no se cobra. Repasar a otros no se paga aparte.
+- Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte, y solo para una carrera que
+  haya abierto uno de los nueve puestos.
+- Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar.
+- Cualquiera puede repetir esas cuentas en un Linux de 64 bits, con `red comprobar --epoca N`: baja los registros y vuelve a poner todas las notas.
+- No prometemos cambiar las monedas por nada. Puede que nunca valgan nada.
+
+## Qué se publica
+
+- **Todo lo que hace tu ordenador en la carrera,** con la dirección de tu cartera: los ejercicios, lo que escribió la IA, las notas, lo aprendido y
+  cuándo. Queda público para siempre: así puede comprobarlo cualquiera.
+- No lleva tu nombre, pero la dirección es siempre la misma. Quien sepa que es tuya verá cuándo trabajas y cuánto.
+- Las mesas y las puertas ven tu dirección de internet.
+- No pasa por aquí ninguna pregunta de ninguna persona.
+- La llave de tu cartera no sale del programa. Al que aprende solo le firma mensajes de enseñar: con ellos no se puede mover una moneda.
+
+## Cómo se quita
+
+- Con «Borrar lo bajado» en el programa, o con `red ensena --borrar`. Tu cartera no se toca.
+- Con la orden, la IA grande se queda, porque también sirve para contestar. Para quitarla también: `red ensena --borrar --con-modelo`.
+- Lo que ya se ha publicado no lo puede borrar nadie.
+
+## De quién son las piezas
+
+La IA es [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B), de Alibaba, con licencia Apache 2.0. El programa que aprende es Unsloth,
+que lleva partes con licencia AGPL, y las piezas de NVIDIA tienen la suya. No van dentro de nuestro programa: las baja tu ordenador.
+
+## Lo que todavía no hay
+
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, unos pocos a la vez. Nunca gente que no se conoce.
+- Los pagos por enseñar solo se han visto con una moneda de prueba, en una red en la que un «día» duraba 90 segundos.
+- Queda algo abierto de seguridad: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados ([más](limites.md#seguridad)).
+- En la moneda de verdad, lo que enseñes todavía no cambiará la IA que contesta: eso está apagado hasta una versión nueva del programa. No se pierde: cada
+  semana sigue donde acabó la anterior.
+- Con tarjetas de menos de 24 GB no funciona.
+- Si eres la única persona que enseña, nadie puede repasar lo tuyo. Entonces solo cobras lo que ya te habían repasado y, como mucho, otro tanto.

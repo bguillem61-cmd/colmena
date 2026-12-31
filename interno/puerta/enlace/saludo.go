@@ -26,7 +26,8 @@ type Saludo struct {
 	Desfase  time.Duration // hora de la puerta menos la de este ordenador
 	Latencia time.Duration
 	Version  string
-	SuNombre bool // firma el nombre por el que se la ha llamado: el saludo no es el de otra puerta, repetido
+	SuNombre bool   // firma el nombre por el que se la ha llamado: el saludo no es el de otra puerta, repetido
+	Servidor string // en cuál está (Servidor)
 }
 
 // Hola pide a una puerta que firme un número al azar. Una grabación de otro día no vale.
@@ -39,6 +40,7 @@ func Hola(ctx context.Context, c *http.Client, base, red string, ahora func() ti
 	var r ConSobre
 	base = strings.TrimRight(base, "/")
 	ini := ahora()
+	ctx, dir := VerDireccion(ctx, base)
 	if _, err := Pedir(ctx, c, http.MethodGet, base+"/v1/hola?nombre=1&reto="+reto, nil, &r, MaxCuerpo); err != nil {
 		return Saludo{}, err
 	}
@@ -56,7 +58,7 @@ func Hola(ctx context.Context, c *http.Client, base, red string, ahora func() ti
 	}
 	medio := ini.Add(fin.Sub(ini) / 2)
 	return Saludo{URL: base, Dir: sobre.Dir(a.Quien), Desfase: time.UnixMilli(h.Ms).Sub(medio), Latencia: fin.Sub(ini), Version: h.Version,
-		SuNombre: MismoNombre(NombreDe(base), h.Puerta)}, nil
+		SuNombre: MismoNombre(NombreDe(base), h.Puerta), Servidor: Servidor(base, dir())}, nil
 }
 
 // FirmarHola crea la respuesta de una puerta. nombre es con el que se ha llegado a ella; vacío, no se dice.

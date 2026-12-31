@@ -1,6 +1,7 @@
 package nodo
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -195,6 +196,8 @@ func (n *Nodo) vigilarModelo(ctx context.Context) {
 		t := n.turno()
 		otro := false
 		switch {
+		case n.c.SoloContesta && n.c.Con != "":
+			otro = n.c.Basta()
 		case n.c.SoloContesta:
 			otro = n.modeloDe(t) != n.abierto
 		case n.c.Motor == nil:
@@ -219,7 +222,7 @@ func (n *Nodo) vigilarModelo(ctx context.Context) {
 // preparar consigue los ficheros de la red y comprueba que la IA abierta es una de las suyas.
 func (n *Nodo) preparar(ctx context.Context) error {
 	if n.c.SoloContesta {
-		sha := n.modeloDe(n.turno())
+		sha := cmp.Or(strings.ToLower(n.c.Con), n.modeloDe(n.turno()))
 		b, err := n.fichero(ctx, sha, "el manifiesto del modelo")
 		if err != nil {
 			return err

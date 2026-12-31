@@ -131,17 +131,18 @@ export function cuentasDe(resumen: string): string[] {
 }
 
 /** Dónde contesta hoy cada puesto: cambian de manos, y su dirección la dicen las puertas. Detrás, los del primer día. */
-async function sitios(red: Red): Promise<string[]> {
-  const l = await Promise.all(red.puertas.slice(0, 9).map((p) => json(`${p}/v1/sillas`, 5000).catch(() => null)));
+async function sitios(red: Red, puertas: string[]): Promise<string[]> {
+  const l = await Promise.all(puertas.slice(0, 9).map((p) => json(`${p}/v1/sillas`, 5000).catch(() => null)));
   const hoy = l.flatMap((v) => (Array.isArray(v?.sillas) ? v.sillas.slice(0, 9) : [])).map((x: any) => direccionBuena(x?.url));
   return [...new Set([...hoy.filter((u): u is string => u !== null), ...red.puestos.map((p) => p.url)])];
 }
 
-/** Direcciones que han recibido monedas, según los resúmenes que publican los puestos. */
+/** Direcciones que han recibido monedas, según los resúmenes que publican los puestos. puertas: las que contestan, que saben dónde están. */
 export async function tenedores(
   red: Red,
   ultima: number,
   guardado: { hasta: number; cuentas: string[] } | null,
+  puertas = red.puertas,
   maximo = 300,
 ): Promise<{ hasta: number; cuentas: string[]; faltan: number }> {
   const cuentas = new Set(guardado?.cuentas ?? []);
@@ -149,7 +150,7 @@ export async function tenedores(
   const cola: number[] = [];
   for (let e = ultima; e >= primera; e--) cola.push(e);
   let faltan = guardado ? 0 : Math.max(0, ultima - maximo + 1);
-  const puestos = cola.length ? await sitios(red) : [];
+  const puestos = cola.length ? await sitios(red, puertas) : [];
   const callados = new Set<string>(); // al que no contesta no se le vuelve a preguntar
   const uno = async () => {
     for (let e = cola.shift(); e !== undefined; e = cola.shift()) {

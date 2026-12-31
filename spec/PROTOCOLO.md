@@ -10,7 +10,7 @@ Los tipos exactos están en `interno/tipos`, los relojes en `interno/perfil`, lo
 - **Puerta**: servidor de entrada. Cualquiera puede montar una. No firma pagos ni guarda preguntas.
 - **Puesto** (9): guarda recibos, da acuses, rehace las cuentas y firma el informe de cada época.
 - **Árbitro**: repite trabajos con su propio motor, alternando los que alguien pone en duda y todos los demás. Los que dice `red.json` y, si callan, los nueve puestos.
-- **Contestador**: equipo identificado que responde a personas. Hoy, solo de la empresa, y no gana monedas.
+- **Contestador**: equipo que responde a personas. Lo pone cualquiera, sin permiso: dice con su firma quién responde de él (sección 6). Contestar no crea monedas.
 
 Dos flujos separados: las **tareas** del azar público crean monedas; las **preguntas** de personas nunca.
 
@@ -30,6 +30,7 @@ Dos flujos separados: las **tareas** del azar público crean monedas; las **preg
 | acuse | puesto | `tipos.Acuse` |
 | propuesta / firma | puesto | `tipos.Propuesta` / firma EIP‑712 del informe |
 | silla | quien ocupa un puesto | `tipos.Silla`: en qué dirección está (sección 9) |
+| contestador | clave del equipo que contesta | `tipos.Contestador`: quién responde de él, con qué clave se le cierran las preguntas y en qué puertas espera (sección 6) |
 
 Todo cuerpo dice quién lo firma: `nodo` en recibos, dictámenes y arbitrajes; `cuenta` en vales; `firma_cuenta` en altas.
 Si no coincide con la firma, se rechaza. Así dos resultados iguales de personas distintas tienen identificadores distintos.
@@ -139,9 +140,9 @@ dictámenes de los señalados y al final se cuenta:
    no cabe no cobra, y se sigue con el siguiente.
 
 Un nodo sin nada confirmado no cobra nada. Quien inventa una parte no cobra, de media, más de lo que trabajó de verdad, y con voluntarios repasando cobra bastante menos. Pero
-mientras repasa solo un árbitro que mira muy pocos recibos, el honrado tampoco cobra todo lo suyo, y ahí inventar puede salir mejor: `pruebas/trampas.py` lo mide.
-Sin arreglar, en esa simulación: llevar a la IA, con cambios pequeños, a escribir texto que casi se adivina entero (de 2,7 a 2,8 veces) y elegir entre muchas identidades la lista de
-ejercicios que mejor paga (de un 22 a un 34 % más; con un banco de ejercicios parecidos, nada).
+mientras repasa solo un árbitro que mira muy pocos recibos, el honrado tampoco cobra todo lo suyo, y ahí inventar la mitad entre muchas identidades de unos diez recibos da 1,6 veces más: `pruebas/trampas.py` lo mide.
+Sin arreglar, en esa simulación y con la campaña definitiva: llevar a la IA, con un cambio pequeño, a escribir texto que casi se adivina entero (de 2,7 a 2,9 veces; 2 de ellas las da también
+adivinar los ejercicios de verdad, que no es trampa) o texto libre (1,4 veces), y elegir entre 50 identidades la lista de ejercicios que mejor paga (de un 9 a un 23 % más).
 
 **Repasos.** Un dictamen que vale, de un nodo no señalado, cobra `p` de `q(r)` si dice `bien` y el recibo cobra, o si dice `mal` y el recibo está anulado. La empresa tampoco
 cobra por repasar: su dictamen cuenta como los demás. Los de cero puntos no salen en el resumen.
@@ -176,6 +177,8 @@ manos: sección 9). Se cierran **todas**, también las que no tienen nada que pa
    - una línea por recibo final, en orden de id: `r <id> <nodo> <cuenta> <turno> <puntos>`
    - una línea por dictamen que cobra, en orden de id: `d <id> <nodo> <cuenta> <turno> <puntos>`
    - una línea por cuenta con vales finales, en orden de dirección: `c <cuenta> <cargado> <gastado>`
+   - si en esta red se paga por enseñar, una línea con la carrera que se paga, `n <carrera> <ultimo> <nota> <M> <T> <u_e>`, con `-` en lo que no haya, y
+     una por cada cuenta que enseñó, en orden de dirección: `e <cuenta> <unidades>` («Lo que se enseña al modelo», más abajo)
    - una línea por cuenta con pago, en orden de dirección: `p <cuenta> <puntos> <nuevas> <uso_pagado>`
    `datos = sha256(resumen)`. El de una época pagada está también en el aviso `Publicado` que tiene el mismo `id` que su `Finalizado`.
    Salen todos los recibos finales de la época, también los que valen 0. Sin alta en ese turno, la cuenta es `-`.
@@ -183,11 +186,13 @@ manos: sección 9). Se cierran **todas**, también las que no tienen nada que pa
    `D = max(U, U_epoca_anterior, meta_fichas, 1)`. `U_epoca_anterior` es la suma de los puntos de las líneas `p` del resumen con el que se pagó la época `e − 1`: 0 si no se
    pagó o si se cerró con un informe mínimo.
    `L = Moneda.presupuesto(e)` leído en cadena sin ningún informe pendiente; de una época ya pagada se rehace con `acunadoAntes(e)`.
-   `u = floor(L · U / D)`.
-   **Informe mínimo.** Si `nodos < max(1, min_nodos_pago)` o sale `u = 0`, no se paga a nadie y la época se cierra con `u = 1`, `uso = 0`, ninguna línea `c` y una sola
-   línea `p`: `p <fondo> 0 17 0`, donde `<fondo>` es el contrato Fondo (`contratos.fondo` de `red.json`, en minúsculas). Las líneas `r` y `d`, `meta` y `ref` salen
+   Con `perfil.ensenar`, `L` se parte en dos: `L_e = floor(L · parte / 1000)` para enseñar y `L_t = L − L_e` para lo demás. Sin él, `L_t = L` y `u_e = 0`.
+   `u_t = floor(L_t · U / D)`, o 0 si `nodos < max(1, min_nodos_pago)`. `u = u_t + u_e`. Lo que no se crea en una parte no pasa a la otra: queda para otras semanas.
+   **Informe mínimo.** Si sale `u = 0`, no se paga a nadie y la época se cierra con `u = 1`, `uso = 0`, ninguna línea `c` y una sola
+   línea `p`: `p <fondo> 0 17 0`, donde `<fondo>` es el contrato Fondo (`contratos.fondo` de `red.json`, en minúsculas). Las líneas `r`, `d`, `n` y `e`, `meta` y `ref` salen
    como siempre. Solo si `L = 0`, cuando ya no quede nada por crear, no hay informe: `u = 0`, sin líneas `c` ni `p`.
-4. Reparto de `17·u`: `nuevas_i = floor(17u · puntos_i / U)`; lo que sobra se da de uno en uno, por orden de dirección.
+4. Reparto de `17·u_t`: `nuevas_i = floor(17·u_t · puntos_i / U)`; lo que sobra se da de uno en uno, por orden de dirección. Igual `17·u_e`, con las unidades de cada cuenta. Quien
+   está en las dos partes cobra la suma, en una sola línea `p`. Sus `puntos` son solo los de la primera, y 0 si `u_t = 0`: enseñar no da poder para repasar el trabajo de otros.
    **Lo gastado en preguntas.** Los vales finales de la época se cobran en orden de id, a `fichas · 1e18 / 2000` cada uno; de cada cuenta y pregunta, solo uno. Ninguna cuenta
    gasta más que su crédito, `cargado` menos lo que ya gastó según las líneas `c` de las épocas pagadas anteriores: del vale que no cabe entero se cobra lo que quede.
    `uso` es la suma.
@@ -204,12 +209,12 @@ manos: sección 9). Se cierran **todas**, también las que no tienen nada que pa
    bytes de `SHA-256("rv1/sello" ‖ datos)` y `datos` en sus 32 bytes. No paga nada ni lo cobra nadie: ata la raíz, que es lo que
    queda en la cadena, al texto entero (puntos, recargas y gastos). Un resumen es el auténtico si y solo si la raíz que sale de
    él es la de la cadena. Firma EIP‑712 `Informe`.
-   **La cola.** Para demostrar lo pagado y seguir haciendo cuentas basta el final del resumen, desde su última línea `r` o `d`: las líneas `c` y `p`. La cola es
+   **La cola.** Para demostrar lo pagado y seguir haciendo cuentas basta el final del resumen, desde su última línea `r` o `d`: las líneas `c`, `n`, `e` y `p`. La cola es
    `rv1/cola e=<e> red=<liquidador> antes=<n> estado=<64 hex>\n` y los bytes que van detrás de los `n` primeros, con `n` múltiplo de 64 y `estado` lo que lleva el SHA‑256 tras
    ellos. Siguiendo esa cuenta sale `datos` y, con las líneas `p`, la raíz: se comprueba igual que el texto entero. Ocupa unos 80 bytes por cuenta que cobra (40 comprimida), y no
    170 por trabajo: con 1.000 cuentas, unos 2 MB al año.
 6. Un puesto firma solo si tiene todos los objetos (si le falta alguno lo pide por id), si su propia lista
-   de finales está incluida en la propuesta y si su resumen es idéntico byte a byte.
+   de finales está incluida en la propuesta, si la carrera que se paga es la que tocaba y si su resumen es idéntico byte a byte.
 7. Con 6 firmas cualquiera llama a `publicar`; tras 3 DIA cualquiera llama a `finalizar`; cualquiera cobra
    en nombre de cualquiera con `cobrar`. Un vigilante en cada servidor rehace las cuentas de lo publicado y, en cuanto ve que no
    coincide, reúne firmas de veto y lo manda con las tres primeras, sin esperar al final del plazo. Si el contrato lo rechaza porque un
@@ -248,24 +253,99 @@ Los mensajes de una época se guardan hasta 30 DIA después de cerrarla; los de 
 
 Cualquiera repite todo con `red comprobar --epoca e`, que descarga los objetos de cualquier puesto.
 
+### Lo que se enseña al modelo
+
+`perfil.ensenar` = `{"parte","meta","receta","vocabulario"}`: de cada 1.000, cuántas unidades son para enseñar; con cuántas fichas a la semana se crean todas; qué carreras se pagan; y el
+sha256 del `tokenizer.json` del modelo, con el que se vuelven a leer las respuestas. Sin él, o con `parte` = 0, las cuentas son las de antes, byte a byte.
+
+**Una carrera** es una cadena de apuntes firmados (`mejora/enjambre/cadena.py`). Su identificador es el sha256 de sus ajustes, y cada apunte lleva el del anterior. Un apunte cierra un paso y
+dice qué aportes entran, qué dijeron los repasos, a quién se echa y, de cada aporte, el sha256 de lo que escribió. Así, **dicho el último apunte, todo lo demás queda dicho.** La propuesta lo fija:
+
+    "ensenado":{"carrera":"<sha256>","ultimo":"<sha256>","nota":"<sha256>"}      sin él, esa semana no se paga por enseñar
+
+**Qué cuenta en la época `e`.** Los pasos cerrados en ella: los apuntes con `inicio(e) ≤ ms/1000 < inicio(e+1)`. Los repasos y las expulsiones cuentan hasta `ultimo`, que es el último apunte de antes de
+`inicio(e+1) + 10 DIA`, cuando se cierra también la entrega de lo demás: así se paga con lo que se supo después, y en los otros 20 DIA los puestos tienen tiempo de juntarlo y comprobarlo.
+
+**Unidades de una cuenta.** `B + min(S, B)`, con `B` las fichas que enseñan de sus aportes repasados y buenos y `S` las de los que no hacía falta repasar (`mejora/premios/LEEME.md`, reglas 1 a 4). `T` es la suma.
+En `S` solo entra un aporte sin repasar si la cadena, hasta `ultimo`, lleva ya el azar de su sorteo, no le tocó y después del apunte con ese azar hay al menos dos pasos más. Si no, vale cero, igual que si le tocó y
+nadie lo repasó: lo inventado en los últimos pasos se pagaría sin riesgo, porque no daría tiempo a que uno dijera que no cuadra y otro lo confirmara. El sorteo es el de la carrera, en el orden de la cadena: le toca si su número (los 52 primeros bits de `SHA-256("rv1/enjambre/suerte\n" ‖ azar ‖ "\nrepaso\n" ‖ id)`) es
+menor que `repasar · 2^52`, si su peso va recortado, si la cuenta no tiene nada repasado y bueno (o se le pasó el plazo a un repaso) y no espera otro, o si `s + f > relevo.sin_repasar · b`: `f` son las fichas que enseña ese aporte, `b` las de los suyos que otro repasó y dio por buenos hasta ese momento, y `s` las de los suyos a los
+que ya les salió el sorteo y no les tocó. Así `S` no pasa de `B` y quien trabaja cobra todo lo que hace; y quien inventa se juega siempre tanto como puede ganar. `f` la cuenta la mesa en lo que escribió el equipo y va en el
+apunte (`fichas`). Un aporte que no pesa nada cuenta cero, y el de un recién llegado se cuenta una vez, cuando llega. Quien paga las vuelve a contar: **si un apunte dice otras fichas, ese aporte vale cero.** Las carreras
+cuyos ajustes no traen `relevo.sin_repasar`, que son las de antes de esta regla, tienen en vez de eso la de como mucho nueve seguidos sin que toque, y se pagan con el mismo `min(S, B)`.
+Vale cero todo lo de quien la carrera haya echado, y todo lo de esa semana de quien pusiera alguna nota que no es la del corrector. No cuentan las cuentas de la empresa ni, en una prueba cerrada, las que no
+están en su lista. `M` son las milésimas de punto que mejoró el modelo según la nota de la semana, entre 0 y 10.000; sin nota, 0.
+
+    u_e = floor(L_e · min(T, meta) · (10000 + 3·M) / (40000 · meta))      y 0 si enseñaron menos de max(1, min_nodos_pago) cuentas
+
+Si el modelo no mejora se crea la cuarta parte; con 10 puntos o más, todo.
+
+**Qué carrera se paga.** Tiene que seguir la receta: el sha256 de sus ajustes sin lo que puede cambiar cada vez, en JSON sin espacios y con los nombres por orden. Lo que se quita: `id`, `azar`, `nombre`, `banco`,
+`ejercicios`, `parte_de`, `sigue_a`, `huella`, `carreras`, `extras`, `relevo.primera`, `relevo.desde`, `relevo.hasta` y `relevo.final`; de `ajustes`, cuánto dura (`minutos`, `pasos_max`, `equipos_al_empezar`, `espera_equipos`) y a qué ritmo (`segundos`, `vuelta`, `huecos`, `atraso`,
+`silencio`, `plazo`, `lr`, `subida`, `pasos`, `apartar`, `copia_cada`, `guardar`). Queda fijo lo que decide qué se paga: respuestas y su tamaño, cuánto se repasa y con qué se da por bueno, y el modelo. Y tiene que partir de donde puede (abajo).
+- Si la semana tiene nota aprobada, es la carrera de la nota, y su cadena tiene que pasar por el apunte que se examinó.
+- Si no la tiene, solo vale una que abriera uno de los nueve puestos: su primer apunte cierra un paso y lo firma una cuenta que entonces ocupaba uno. De esas, la de más unidades; en empate, la de
+  identificador menor. Sin nota nadie ha mirado si enseñó algo, y unas cuentas nuevas pueden avalarse entre sí: así, para cobrar la cuarta parte por una carrera inventada hace falta un puesto.
+
+**De dónde puede partir una carrera.** De lo ya aprendido que se usara en algún turno de la época (`parte_de`): el `parche` de un manifiesto en vigor, o nada si no lleva. El motor abre un fichero
+(`parche.sha256`) y una carrera sigue desde otro con los mismos números, el que salió de entrenar: su sha256 va en `parche.aprendido`. O de donde llegó otra carrera que se podía pagar: así no se pierde lo que se
+aprende mientras se decide cambiar el modelo de todos, que lleva semanas. Entonces dice a cuál sigue (`sigue_a`) y la `huella` con la que empieza, y vale si, en este orden:
+1. En la cadena de `sigue_a` hay un paso con esa `huella`, cerrado antes que el primero de esta. Si hay varios, cuenta el primero. Sea `w` la época de ese paso.
+2. La de `sigue_a` es la que se pagó en `w`: lo dice la línea `n` de sus cuentas, si ya están cerradas. **O**, si no, sigue la receta, la abrió uno de los nueve puestos (o es la de la nota de `w` y su cadena pasa por
+   lo que se examinó), y ella misma parte en `w` de donde puede. Se miran así 8 carreras seguidas como mucho.
+
+Que el fichero de `parte_de` dé esa `huella` lo comprueban al empezar la mesa y cada equipo, que lo tienen. Las carreras que abren solos los puestos no siguen desde algo que vetaron tres: parten de lo que usa la red. Quien no tiene los registros de `sigue_a` no dice que no: los pide, y mientras espera.
+
+**El final de una carrera.** Si tiene hora de acabar (`ajustes.minutos` o `relevo.hasta`) y dura al menos `5 · relevo.final` pasos, en un paso que empieza cuando le quedan menos de `final + 1` pasos de `ajustes.segundos`
+no entra ningún aporte nuevo, venga de donde venga: solo los que ya esperaban a que se les comprobara. Un apunte que lleve otro no vale. `final` son 3. No cuenta para la receta, y a las carreras que no lo traen, que son
+de antes de esta regla, no se les exige. La mesa sigue cerrando pasos aunque no llegue trabajo, mientras quede algo por sortear, algo por repasar o los dos pasos de después de un sorteo.
+
+**Los registros.** Cada puesto los baja, sin que se lo pida nadie, de las mesas que conoce (`mesas` de `red.json` y `--mesas`) y de los demás puestos, y los enseña por su puerta. Comprueba los enlaces, las firmas y
+los sha256; con `python -m enjambre.cadena comprobar`, que cada apunte cumple las reglas de la carrera, y vuelve a poner **todas** las notas. Si la cadena de otro se separa de la suya, se queda con la buena
+según la regla de la propia carrera, que es la misma para todos (`python -m premios.ramas`), salvo que se separara hace más de 30 apuntes: entonces no cambia. El azar que publica cada apunte tiene que ser el
+de drand, que cada puesto baja y comprueba por su cuenta. Hay topes: 100 GB en total, 32 carreras y un plazo para cada respuesta; de las que no abrió un puesto ni nombra una nota, solo la cadena, cuatro a la vez.
+
+**En cuál se está.** Si hay varias en marcha, servidores y equipos van a la misma. Que la abrió un puesto lo prueba una firma suya: la de su primer paso o, si todavía no ha dado ninguno, la de su mesa cuando
+contesta a `GET /cabeza?reto=…`. Lo que digan sus ajustes (`relevo.primera`, `relevo.desde`) no prueba nada. Entre las que se pagarían no cuentan las que llevan menos de la mitad de pasos que otra, según las
+mesas de los puestos; de las demás, primero las que ya avanzan, la que cerró antes su primer paso; después, la que se abrió antes. A la hora que dice `relevo.hasta`, la carrera ha acabado, conteste su mesa o no.
+
+**Antes de firmar**, un puesto mira que la nota sea la aprobada, que esa carrera se pueda pagar, que `ultimo` sea de antes del cierre y que no le falte ningún apunte que él conociera (se perdona lo que supo
+hace un momento, como con los trabajos), y que no tenga otra que tocara pagar antes. Si a la propuesta le falta algo que él tiene, contesta 409 `faltan_registros` con el identificador de la carrera, y quien
+propone se la pide. Los números de la línea `n` salen de sus propias cuentas.
+
+**Si faltan registros** de una carrera que habría que pagar, se espera hasta 3 DIA más allá de la madurez. Después la semana se cierra igual, con esa parte a cero: `n - - - 0 0 0`. Un puesto recién encendido no dice
+que no hubo carrera hasta haber preguntado a todos. Con el fichero de la nota aprobada pasa lo mismo: si pasados esos 3 DIA no lo da nadie, la semana se cierra como si no tuviera nota. No conseguir la de una
+semana ya cerrada no para nada.
+
+Lo que escribieron los equipos se borra cuando se borran los trabajos de esa semana. Un servidor con poco disco no espera tanto: deja de guardar lo de una semana pagada, y lo de una que ya ha comprobado con todo
+lo que entra en ella; lo que sacó de ahí se lo queda. Ocupa unos 0,43 bytes por ficha, comprimido.
+
 ## 6. Preguntas de personas
 
-1. Quien pregunta crea `id` (32 bytes al azar, hex) y elige un contestador del directorio de `red.json`.
+1. Quien pregunta crea `id` (32 bytes al azar, hex) y elige un contestador: uno de `red.json` o cualquiera con un anuncio vigente («Quién contesta», abajo).
 2. Cierra `{"mensajes":[{"rol","texto"}],"max_fichas","t_mil"}` con `cifrado.Cerrar(clave_x, id, …)`. El cifrado no esconde el
    tamaño: antes de cerrar, el JSON se rellena con espacios al final hasta un múltiplo de 512 bytes, y con el relleno no pasa de 65.024.
-3. `POST /v1/preguntas {"id","nodo","enc","ct"}` (base64url) a una puerta. 202 aceptada, 429 espera, 503 sin equipos.
+3. `POST /v1/preguntas {"id","nodo","enc","ct"}` (base64url) a una puerta. 202 aceptada, 429 espera, 503 sin equipos, 404 `equipo_desconocido` si ese equipo no está en
+   `red.json` ni se ha anunciado allí, 409 `repetida` si ya tiene otra distinta con ese número para ese equipo.
+   Una puerta distingue las preguntas por número **y** equipo: con el número solo, quien lo viera pasar lo ocuparía en las demás con una respuesta o una pregunta
+   suyas. Un 409 no es «ya la tenía»: el cliente cierra la pregunta con otro número, seis como mucho por equipo, y la primera puerta que vio el que ha salido mal
+   pasa a ser la última durante una hora. Hace lo mismo si por todas partes llega algo que no se abre. Quien contesta no apunta el número de una pregunta que no puede abrir.
    Como mucho esperan dos preguntas de una misma red de origen (/24 o /48) por equipo, contando aparte las pagadas, y las de redes
    distintas salen por turnos: en cada vuelta, una de cada red, y antes quien no ha tenido turno en los últimos cinco minutos. Si en una puerta solo esperan
    redes que ya lo han tenido, las guarda de uno a cuatro segundos desde que el equipo queda libre, por si en otra puerta espera alguien que no. Quien pregunta
    mucho espera; no quita el sitio a los demás. Las puertas no se dicen unas a otras quién pregunta: la primera vez, quien lo hace por todas a la vez puede
    tener una respuesta seguida por cada una.
-4. El contestador la recoge por sondeo, la abre, elige `sal` y devuelve trozos cifrados numerados. El sondeo dice en `puerta` el nombre con
-   el que ha llegado a ella (el de su dirección, con puerto si lo lleva) y ninguna puerta admite el que es para otra: si no, una puerta tramposa
-   repetiría en las honradas los que recibe y se quedaría con sus preguntas. Una puerta sabe su nombre por la conexión cifrada (el que se pidió al
-   abrirla o, sin nombre, su dirección numérica); la cabecera `Host` solo vale sin cifrado, en la red de pruebas. Un servidor detrás de un reparto de
-   direcciones no sabe la suya: en `red.json` tiene que ir por su nombre. El contestador solo sondea las puertas de `red.json`.
-5. `GET /v1/preguntas/{id}/flujo?desde=n` (SSE). Eventos: `sal {"sal"}`, `trozo {"n","ct","fin"}`, `error {"codigo"}`,
-   `espera {"segundos"}`; comentario `: sigo` cada segundo. Los trozos cifrados se guardan 5 minutos.
+4. El contestador la recoge por sondeo, la abre, elige `sal` y devuelve trozos cifrados numerados. El sondeo dice en `puerta` el nombre con el que ha
+   llegado a ella (el de su dirección, con puerto si lo lleva) y ninguna puerta admite el que es para otra: si no, una puerta tramposa repetiría en
+   las honradas los que recibe y se quedaría con sus preguntas. Una puerta sabe su nombre por la conexión cifrada (el que se pidió al abrirla o, sin
+   nombre, su dirección numérica); la cabecera `Host` solo vale sin cifrado, en la red de pruebas. Un servidor detrás de un reparto de direcciones no
+   sabe la suya: en `red.json` tiene que ir por su nombre. El contestador sondea hasta doce puertas: ocho sitios son para las de `red.json` y las que
+   apunta su dueño, y quedan siempre cuatro para las que encuentre en el `Registro` o le digan otras puertas. Si faltan de las primeras, su sitio pasa
+   a las demás. De esas cuatro conserva sitio la que trae preguntas; las otras cambian cada media hora. Así, quien anuncie cientos de puertas no lo
+   deja sin las buenas. La puerta de la que salió la última pregunta, si no es de las fijas, espera un segundo antes de poder dar otra. Una que
+   entrega cuando se le ha dicho `libres: 0` cuenta como averiada.
+5. `GET /v1/preguntas/{id}/flujo?nodo=<equipo>&desde=n` (SSE). Sin `nodo` se da la que entró por esa puerta o, si no, la primera que llegó con ese número.
+   Eventos: `sal {"sal"}`, `trozo {"n","ct","fin"}`, `error {"codigo"}`, `espera {"segundos"}`; comentario `: sigo` cada segundo. Los trozos cifrados se guardan 5 minutos.
    Texto claro de cada trozo: `{"t":"texto","fichas":n}` (las escritas hasta ahí); el último, `{"fin":"eog|largo|bucle","modelo":"…","fichas":n}` o, si el equipo
    no puede con ella, `{"fin":"error","codigo","detalle"}`. Cada trozo se rellena con espacios al final hasta un múltiplo de 64 bytes antes de
    cifrarlo: sin eso, los tamaños dirían el largo de cada palabra. Códigos de una puerta: `sin_equipos`, `llena`, `caducada`,
@@ -283,6 +363,74 @@ Cualquiera repite todo con `red comprobar --epoca e`, que descarga los objetos d
    los bytes del texto + 4. Si en 2 minutos no hay vale final, esa puerta no le deja pagar otra (`debe`) hasta que llegue o pase
    1 hora. No se debe una respuesta que falla o que acaba sin escribir nada (`vacia` en el último trozo), y se perdonan dos por hora
    que nadie llegó a leer.
+
+### Quién contesta
+
+**El anuncio.** `contestador {"v":1,"red","nodo","cuenta"?,"firma_cuenta"?,"clave_x","responsable","contacto","pais","puertas"?,"ms"}`, firmado por la clave del equipo.
+Los campos van en ese orden, sin espacios, y los opcionales no se escriben si están vacíos. Vale si lo cumple todo (`contestadores.Revisar`):
+- quien firma es `nodo`, y `red` es esta;
+- `ms` no va más de 2 minutos por delante ni tiene 24 h;
+- no pasa de 2.048 letras en base64url: una lista llena de los más grandes pesa algo más de 1 MB;
+- `responsable` (2 a 80 letras), `contacto` (2 a 160) y `pais` (dos mayúsculas) están escritos, sin letras que no se ven (`Default_Ignorable_Code_Point` y U+2800), sin
+  espacios de más y sin mezclar alfabetos que se confunden;
+- `clave_x` es una clave X25519 de 32 bytes con la que el cifrado protege algo;
+- si dice `cuenta`, `firma_cuenta` es su firma de `rv1/cuenta\n<nodo>`, la misma que en un alta. Es donde cobra lo que gastan las personas en sus respuestas. Sin esa
+  firma, cualquiera presumiría del trabajo de otro;
+- `puertas`, doce como mucho, son `https`, públicas y sin carpetas (`https://nombre` o `https://nombre:puerto`, en minúsculas): en las que espera preguntas ahora y le admiten. Está firmado para que se le encuentre sin preguntar a todas, y para
+  que una puerta no pueda decir que está donde no está.
+
+En una prueba cerrada, además, la cuenta tiene que estar en `cuentas_admitidas`. El de `ms` mayor sustituye al anterior. El equipo firma otro cada 8 h o cuando cambian
+sus puertas, y lo entrega a cada una en la que espera. Los de `red.json` se anuncian igual, y para ellos no es obligatorio.
+
+**Quién es quién.** El nombre lo elige quien se anuncia: no demuestra nada. A un responsable lo identifica su `cuenta` o, si no dice ninguna, `nodo`; con la misma cuenta
+y el mismo país, varios equipos son del mismo. A los de `red.json` los identifica su nombre allí, y sus claves son las de allí. El código que se enseña son
+las diez primeras cifras de su dirección y las diez últimas. Si dos nombres se leen igual (sin mayúsculas, acentos ni signos, y cambiando cada letra por la corriente a la
+que se parece según la tabla de Unicode, UTS #39) se marcan **los dos**, porque nadie sabe desde fuera cuál es el bueno. No se marca al de `red.json` ni al que la persona
+ya eligió.
+
+**El reparto.** Las puertas se copian los anuncios cada minuto (cada 2 s en local), de ocho puertas al azar en cada vuelta, y cada una comprueba todo por su cuenta. Una
+puede esconder uno, pero no inventarlo ni cambiarle la clave: basta con que otra lo enseñe. Al copiar dicen dónde están (`?soy=`): la otra las visita una vez y las
+recuerda si saludan con su firma y con ese nombre. Así una puerta nueva se da a conocer sin apuntarse en el `Registro`.
+
+**Un servidor cuenta como uno** (`enlace.Servidor`), tenga los nombres y los puertos que tenga: es su red de internet (/24 o /48) y, si no se sabe, su dominio. De uno solo
+se recuerdan tres puertas. Una puerta recuerda 300 que le han dicho; si están todas ocupadas, la que llega entra en el sitio de una del servidor que más tenga o, si todos
+tienen las mismas, de una al azar. A quien pregunta le dice cien, cada vez otras.
+
+**Que nadie llene la lista.** Cada puerta guarda 512 anuncios como mucho y 16 de una misma cuenta. 256 sitios pueden ser de equipos «nuevos»: ocho por red de origen (/24 o
+/48) y 64 por cada servidor del que se copian. Quien ya tiene trabajo pagado (`Caja.semanas(cuenta) > 0`) puede ocupar hasta 384, 32 por red de origen: los otros 128 son
+siempre para quien acaba de llegar. Los topes valen al entrar y también al cambiar de cuenta o empezar a contar como alguien con trabajo pagado. Si no hay sitio, el que
+llega entra en el de uno que lleve más de veinte segundos sin estar conectado allí; si lo están todos, pierde uno quien más tenga (la red o el servidor, entre los nuevos; la
+cuenta, entre los demás), y solo si nadie tiene más que él se contesta 429.
+
+La cadena se lee para saber quién tiene trabajo pagado con dos topes: ocho cuentas seguidas por red de origen y otra cada cinco minutos y, entre todos, 40 seguidas y otra
+cada dos segundos. Así quien inventa cuentas gasta sus lecturas, no las de los demás. A quien vino copiado de otra puerta, o cuando no quedaban lecturas, se le mira después:
+al traer él mismo su anuncio o, sin prisa, cada minuto.
+
+**Que nadie llene la memoria** (`puerta/sitio.go`). Las respuestas a preguntas que no entraron por una puerta las puede inventar cualquiera. Tienen un sitio aparte, un octavo
+de la memoria, con un tope por red de origen (2 MB de 256) y por equipo (16, o 64 si tiene trabajo pagado). Lo que entra por esa puerta para equipos nuevos no pasa de la
+mitad, y un octavo queda siempre para los de `red.json`. Al llegar a un tope se tira lo más viejo de la red de origen que más ocupe, antes lo que nadie lee y lo que ya ha
+acabado. Quien aparece tiene menos sitio, nunca la puerta cerrada.
+
+**Encontrar la red.** Quien pregunta conoce las puertas que ya le han servido (guardadas), las de `red.json`, las que apunta la persona, las del `Registro` y las que
+nombran otras puertas y los propios equipos. Las prueba por ese orden, antes las que contestan, y de diez que pregunta a la vez solo seis pueden ser de `red.json` si
+conoce otras: si todas esas se callaran a alguien, basta con que otra lo enseñe. Antes una de cada servidor, y si contestan menos de tres servidores busca más. Ninguna hace
+falta que sea de fiar. Tampoco una con miles de equipos falsos tapa lo que enseñan las demás: de cada puerta se miran 600, se recuerdan 2.048 y, si no caben, se olvida uno
+del servidor que más ha traído, nunca el elegido. Con más de 30 conectados, salen por turnos de los servidores que los enseñan. A una lista larga se la espera hasta diez
+segundos mientras vaya llegando.
+
+**El `Registro`.** Apuntar una puerta cuesta céntimos y cualquiera puede apuntar miles que no existen. Por eso ningún programa usa las primeras de la lista: las lee todas (si
+pasan de 3.000, las últimas y páginas al azar), saluda a cien a la vez con segundo y medio de espera, se queda con las que firman su nombre, de servidores distintos, y
+recuerda un día en el disco cuáles no contestan.
+
+**Elegir.** Se pregunta a quien eligió la persona. Solo ella lo cambia: lo elegido se vuelve a leer del disco antes de cada pregunta, así que vale lo último que dijo en
+cualquier programa abierto con la misma carpeta, también para un puente que ya estuviera en marcha. Un número de la lista solo vale si alguien va a ver el nombre y decir que
+sí; en una orden que pregunta sola hace falta el código. Si no ha elegido, la página propone al primero de `red.json`, y `red preguntar` enseña la lista y no pregunta a nadie.
+Antes de la primera pregunta a cada responsable, ella lo acepta. Si no contesta, se le dice y se le cuenta cuántos otros hay; **nunca** se cierra la pregunta para otro
+sin que ella lo elija. Se guarda lo que aceptó: si el mismo responsable cambia de nombre o de contacto, se le vuelve a preguntar. Antes de elegir ve nombre, contacto,
+país, si viene en `red.json`, el código de su dirección y desde cuándo lo conocen, como poco, más de la mitad de los servidores que han contestado, y nunca
+menos de dos (nadie lo firma), con el aviso de que quien contesta lee la pregunta y nadie ha comprobado quién es. Lo hablado con un responsable no se envía a otro.
+
+**Lo que no se comprueba.** Qué IA usa de verdad quien contesta, qué hace con lo que lee y si es quien dice.
 
 ## 7. API HTTP
 
@@ -304,7 +452,8 @@ registro.
   dos direcciones que saludan con la misma firma son la misma puerta solo si cada saludo dice el suyo. Si no, una puerta podría repetir el saludo de otra
   para que dejaran de usarla.
 - `GET /v1/red` → `{"red":<red.json>,"modelo":"<sha256 del manifiesto con el que se contesta ahora>","ahora_ms","turno","version"}`
-- `GET /v1/ficheros/{sha256}` → manifiesto, campaña o banco (contenido fijado por su resumen).
+- `GET /v1/ficheros/{sha256}` → manifiesto, campaña o banco (contenido fijado por su resumen). También la última versión del programa que han aprobado los
+  puestos: su ficha y sus paquetes (sección 10). Estos salen del disco, admiten `Range` y no se dan más de 64 a la vez: 503 `llena`.
 - `POST /v1/objetos` `{"sobre":Sobre}` (nodo, recibo, dictamen, vale) → la puerta lo reparte a los 9 puestos →
   `{"id","acuses":[Sobre…]}` (puede traer menos de 6; el nodo reintenta por otra puerta).
 - `POST /v1/finales` `Final` → `{"guardado_en":n}`; con `?con=objeto` lleva además `"sobre"`, el objeto entero (sección 9).
@@ -312,6 +461,15 @@ registro.
   `GET /v1/epocas/{e}/cola` → `{"cola"}`; `POST /v1/epocas/{e}/cola {"cola"}` (hasta 8 MB) → `{"guardado_en":n}`. Quien la recibe comprueba la raíz en la cadena.
 - `GET /v1/arbitrajes/{e}/{nodo}?desde=<ms>` → `{"piezas":[Final con "sobre"]}`: lo que dicen los árbitros de los trabajos de ese nodo, con sus acuses.
 - `GET /v1/sillas` → `{"sillas":[{"silla","quien","desde","url","sobre"}]}`; `POST /v1/sillas {"sobre"}` → `{"nuevo"}` (sección 9).
+- `GET /v1/contestadores[?soy=<url>]` → `{"contestadores":[{"nodo","sobre","desde_ms","en_linea","espera_s"}],"puertas":[…]}`: los anuncios vigentes, primero
+  los de quien tiene trabajo pagado, y otras puertas que han contestado a esta en la última hora (cien como mucho, cada vez otras). `sobre` es `null` en los de `red.json` que no se han
+  anunciado. Solo está firmado `sobre`. `POST /v1/contestadores {"sobre"}` → `{"nuevo"}`; lo puede traer cualquiera. Errores: `tamano`, `mensaje`, `forma`,
+  `otra_red`, `firma`, `hora`, `caducado`, `datos`, `clave_x`, `cuenta`, `cerrada`, `puertas`, `viejo`, y con 429 `por_red`, `por_cuenta` y `lista_llena`.
+- `GET /v1/mesas` → `{"sobres":[Sobre],"mesas":["http://…"]}`: dónde hay mesas de carreras abiertas (`mejora/enjambre`), para quien quiera enseñar. `mesas` es lo
+  mismo ya abierto. `POST /v1/mesas {"sobre"}` → `{"nuevo"}`: sobre de tipo `mesa`, `{"v":1,"red","carrera":"<64 hex>","url","ms"}`, firmado por la cuenta de la mesa. Vale 40
+  minutos y el más nuevo de una cuenta sustituye al anterior. Las puertas se los copian. Topes: 4 por red de origen, 100 copiados de un mismo servidor y 400 en total. Errores:
+  `tamano`, `mensaje`, `forma`, `otra_red`, `hora`, `caducado`, `direccion` (no se puede llegar desde internet), `viejo`, y con 429 `por_red` y `lista_llena`. Que una mesa esté
+  ahí no la hace de fiar: quien entra comprueba que enseña justo esa carrera, y después sus firmas y su cadena de pasos.
 - `GET /v1/repasos/{turno}/{nodo}` → `{"repasos":[{"recibo":Sobre,"j","a","acuses":[Sobre…],"puestos":n}]}` (recibos de `turno` que le tocan).
   `acuses` lleva el de cada puesto que ofrece ese recibo, comprobado por la puerta; `puestos` es cuántos son. Con menos de 3 no se ofrece. Quien
   repasa los comprueba también: al menos 3 de puestos distintos (`enlace.Acuses`). Así ni una puerta ni uno o dos puestos pueden darle
@@ -337,13 +495,16 @@ registro.
   `GET /v1/creditos/{dir}` → `{"credito"}`; `GET /v1/vales/{cuenta}/{pregunta}` → `{"id","final","turno","fichas"}` o 404;
   `GET /v1/acciones` → `{"acciones":[{"id","accion","firma","veto","por_que"}]}` (sección 10).
   `GET /v1/colas` → `{"epocas":[…]}`; `GET` y `POST /v1/epocas/{e}/cola` y `GET /v1/arbitrajes/{e}/{nodo}`, como la puerta.
+  `GET /v1/carreras` → `{"carreras":[{"id","nombre","apuntes","ultimo","fin"}]}`: las que guarda. Bajo `/v1/carrera/{id}/` contesta como una mesa que solo se lee: `config`, `manifiesto.json`,
+  `banco.jsonl`, `apuntes?desde=n[&solo=ids]` (200 de una vez), `fichero?ruta=respuestas/<nombre>.json`, y también `mesa.json`, `apuntes.jsonl` y `respuestas/<nombre>.json`.
   Un arbitraje con `puesto` solo entra si quien lo firma lo ocupa y el recibo del que habla ya es final aquí: 403 `arbitro`, 409 `sin_recibo`.
 
 ## 8. Orden de programas
 
-`red app` (interfaz local 127.0.0.1:7788), `red nodo`, `red servidor` (puerta + puestos + árbitro + contestador
+`red app` (interfaz local 127.0.0.1:7788), `red versiones` (qué versiones hay, quién responde de cada una y `--bajar`), `red nodo`, `red servidor` (puerta + puestos + árbitro + contestador
 según opciones), `red puente` (formato OpenAI en 127.0.0.1:7789/v1; con `--pagar`, sus preguntas gastan monedas), `red comprobar --epoca N`,
-`red arbitro` (repite trabajos en un ordenador sin puesto ni puerta), `red cuentas` (guarda las cuentas de todas las épocas pagadas; `red nodo` y `red app` ya lo hacen),
+`red arbitro` (repite trabajos en un ordenador sin puesto ni puerta), `red contesta --responsable R --contacto C --pais PP` (contesta a personas, sin permiso y sin estar en `red.json`),
+`red responsables ver|elegir|olvidar` (quién puede contestar y a quién se acepta), `red preguntar` (una pregunta suelta), `red cuentas` (guarda las cuentas de todas las épocas pagadas; `red nodo` y `red app` ya lo hacen),
 `red cartera crear|ver|exportar|cobrar|recargar|enviar`, `red moneda ver|abrir` (abrir: solo la empresa), `red desplegar --perfil P`, `red detectar FICHERO`,
 `red silla ver|pedir|ocupar|aceptar` (los nueve puestos), `red silla accion redactar|firmar|enviar|ver|vetar|ejecutar` y `red silla rescate redactar|firmar|ver|enviar|vetar` (sección 10), `red puertas ver|añadir|quitar` (puertas a mano),
 `red simular`. Opciones comunes: `--red red.json`, `--datos DIR`. Salida: 0 bien, 1 fallo, 2 uso.
@@ -403,8 +564,8 @@ sus trabajos. Sea `t6` cuándo se sentó el sexto:
 **Ocupar un puesto.** Se puede pedir (`aspirar`) si su titular lleva 60 DIA sin dar señales o si se le acabó el plazo, con los méritos
 que pide el contrato, y ocupar 7 DIA después. Una cuenta, un puesto. `red servidor --cartera DIR` lleva los puestos de esas
 carteras y, con `--pedir-sillas`, pide uno en cuanto queda libre y lo ocupa en cuanto se cumplen los 7 DIA. Las puertas que no están en `red.json` se apuntan a mano
-(`red puertas añadir URL`) o se leen del contrato `Registro`, donde `red servidor --anunciar NOMBRE` tiene al día la suya; estar
-ahí no las hace de fiar. Los datos de un puesto van en `DIR/<10 primeros dígitos del Liquidador>/`: cada red, los suyos.
+(`red puertas añadir URL`), se leen del contrato `Registro`, donde `red servidor --anunciar NOMBRE` tiene al día la suya, o las nombran otras
+puertas (sección 6); estar ahí no las hace de fiar. En la red de pruebas de una sola máquina, `p8101.127-0-0-1.local` en el `Registro` es `http://127.0.0.1:8101`. Los datos de un puesto van en `DIR/<10 primeros dígitos del Liquidador>/`: cada red, los suyos.
 
 **Lo que no se puede impedir.** El contrato distingue cuentas, no personas: una misma persona puede ocupar varios puestos con varias
 cuentas. `GET /v1/estado` y `red silla ver` enseñan cuántos no son de la empresa: con 4 no puede pagar sola; con 7, ni frenar.
@@ -413,21 +574,23 @@ abierta la entrega: es el mismo poder que tenían cuando ocupaban los puestos, y
 
 ## 10. Decisiones de los nueve puestos
 
-Además de los pagos, los puestos deciden tres cosas y ninguna más: qué trabajos se hacen y con qué modelo (una *vigencia*), quién
-ocupa un puesto y en qué se gasta el fondo común. El contrato pide 6 firmas para anunciar una acción (`programar`), la enseña 7 DIA y
+Además de los pagos, los puestos deciden cinco cosas y ninguna más: qué trabajos se hacen y con qué modelo (una *vigencia*), la nota de cada semana
+(cuánto ha mejorado el modelo), qué versión del programa se ofrece a todos, quién ocupa un puesto y en qué se gasta el fondo común. El contrato pide 6 firmas para anunciar una acción (`programar`), la enseña 7 DIA y
 después cualquiera la hace durante 28 DIA. Hasta que se haga, 3 puestos la paran (`vetarAccion`). Con 8 firmas se confirma una que
 se vetó, y esa ya no se puede parar.
 
 **El fichero.** Una sola forma de escribirlo; dan igual los espacios y nada más:
 
     {"v":1,"red":"<Liquidador, en minúsculas>",
-     "vigencia":{"numero":1,"sha256":"…","direccion":"https://…"}      uno
-     "puesto":{"numero":1..9,"sale":"0x…","entra":"0x…"}               de los
-     "pago":{"a":"0x…","monedas":"1200,5"}                             tres
+     "vigencia":{"numero":1,"sha256":"…","direccion":"https://…"}      una
+     "puesto":{"numero":1..9,"sale":"0x…","entra":"0x…"}               de las
+     "pago":{"a":"0x…","monedas":"1200,5"}                             cinco
+     "version":{"numero":1,"sha256":"…","direccion":"https://…"}
+     "nota":{"semana":0,"sha256":"…","direccion":"https://…"}
      "motivo":"en una línea, hasta 300 letras","tras_veto":true,"caduca":"2027-02-01T10:00:00Z"}
 
 `tras_veto` solo aparece si es cierto. De ahí sale siempre la misma acción del contrato: `Registro.aprobar(keccak256("rv1/vigencia/<n>"),
-sha256, direccion)`, `Liquidador.nombrar(numero−1, sale, entra)` o el envío de la Moneda desde el Fondo. `sal = SHA-256("rv1/accion\n" ‖
+sha256, direccion)`, lo mismo con `rv1/version/<n>` y `rv1/nota/<semana>`, `Liquidador.nombrar(numero−1, sale, entra)` o el envío de la Moneda desde el Fondo. `sal = SHA-256("rv1/accion\n" ‖
 fichero sin espacios)`: quien firma, firma también el motivo. Se firma el resumen EIP-712 que da `Liquidador.resumenAccion`; el
 identificador es el de la operación en el Fondo.
 
@@ -437,7 +600,8 @@ anunciada y en pie; quien entra no lo ha aceptado (`presente`, vale 60 DIA); no 
 cerrada cuando toque pagar. Guarda la firma en su disco antes de enseñarla. Si lo guardado está dañado, no firma nada más.
 
 **Quién decide.** Los puestos de un servidor firman solo lo que lleva `decisiones` en la última orden firmada por su dueño:
-`{"permitidas":[<fichero>…],"vetar":["0x<id>"…]}`. El cuidador lo deja en `decisiones.json` y el servidor lo lee sin reiniciarse.
+`{"permitidas":[<fichero>…],"vetar":["0x<id>"…],"aunque_no_cumpla":["<sha256 de una vigencia>"…]}`. El cuidador lo deja en `decisiones.json` y el servidor lo lee sin reiniciarse.
+Hay una excepción, «Mejoras» (abajo), y se puede apagar.
 Con `--vetar-lo-que-no-conozca`, sus puestos vetan cualquier acción que no esté ahí un DIA después de verla por primera vez, o antes si a su
 aviso le queda menos. Un servidor hace solo las acciones que conoce cuando acaba su aviso, y si una de sus llaves es la que entra en
 un puesto, lo acepta. Quien tiene su propio puesto firma con `red silla accion firmar FICHERO`.
@@ -489,6 +653,28 @@ sea el siguiente, que empiece entre 9 y 60 DIA después de caducar las firmas, q
 conocida, y que la campaña, el manifiesto y el banco se bajen de las puertas y cuadren entre sí. Si hace varios trabajos a la vez, todos tienen
 que usar el mismo modelo: el sorteo de los repasos no mira cuál tiene cada ordenador.
 
+**Mejoras.** Una vigencia con el mismo modelo que la anterior y otro `parche` hace que lo aprendido en una carrera pase a ser el modelo de todos. La escribe cualquiera con `red silla accion redactar mejora
+--carrera ID`: saca lo aprendido de las puertas o de una mesa, lo pasa al fichero que abre el motor (`interno/aprendido`: los mismos bytes en cualquier ordenador, y los mismos que `convert_lora_to_gguf.py` de
+llama.cpp b13368 con números de 16 bits) y deja hechos la ficha, las campañas, la vigencia y la acción. En una red que paga por enseñar, un puesto no la firma si no se cumple todo esto:
+1. Hay una nota aprobada de justo ese `parche.aprendido`, con `mejora` mayor que cero, y su `antes` es lo que usa ahora la red.
+2. Haciendo otra vez el fichero del motor a partir de `parche.aprendido` sale `parche.sha256`, byte a byte. La puerta de ese servidor tiene ya los dos.
+3. La huella de lo aprendido es la que dice la cadena de esa carrera en el apunte de la nota, si el puesto conserva los registros.
+
+Quien lleva el servidor puede permitir una que no lo cumpla, pero tiene que decirlo aparte (`aunque_no_cumpla`).
+
+**Sin que la pida nadie.** Con `--mejoras-solas si`, los puestos de un servidor firman también una que nadie les ha permitido. Tiene que cumplir más cosas: que tengan los registros de la carrera comprobados, que la carrera
+se pudiera pagar, que de la vigencia anterior a esta no cambie nada más que `parche`, que le sume algo nuevo al modelo, que tres puestos no hayan vetado antes sumarle eso mismo ni algo por lo que pasó mientras se
+aprendía (se compara la huella de los números, no el fichero, y se mira también en las carreras a las que sigue, hasta llegar a lo que usa ahora la red), y no ser de las que confirman algo vetado (`tras_veto`). Lo
+demás solo lo permite una persona, y también si no se puede saber: cada servidor apunta qué sumaba cada cambio en cuanto se anuncia, por si después quitan los ficheros. Y tiene que ser, letra por letra, la que escribiría el propio programa. La propone un puesto cada vez, en su puerta: cada 4 DIA desde que se aprobó la nota hay una `ronda`, empieza el puesto
+`(−ronda) mod 9`, y cada DIA/4 le toca al siguiente. Sus firmas caducan cuando acaba la ronda y empieza a valer en cuanto se puede. Quien la recibe la escribe por su cuenta y compara. Así nadie elige ni el motivo ni
+la fecha, y un puesto malo no puede enseñar una distinta a cada uno para que no se junten seis firmas. Con seis, la anuncian ellos. Y no vetan una que cumpla todo lo anterior, aunque la haya redactado otra persona.
+Desde ahí todo es como siempre: 7 DIA de aviso, y 3 puestos la paran. En la moneda definitiva viene apagado, y en las demás, encendido.
+
+**Quién guarda lo aprendido.** Cada puerta guarda y da por su sha256 (`GET /v1/ficheros/<sha256>`) los dos ficheros de cada mejora, `parche.sha256` y `parche.aprendido`: primero los de la vigencia de ahora y las que
+vienen; después los de las permitidas y las anunciadas, lo examinado por una nota buena que aún no se usa, y los de antes; 2 GB como mucho. Los busca en las otras puertas, junto a las `fuentes` de la ficha, junto al examen
+de la nota y en las mesas. Un servidor que firma una nota guarda desde ese momento la nota y lo que examina. Y cada puerta, lleve puestos o no, guarda y da igual **la nota de cada semana y su examen** desde que se
+anuncia: las de las últimas 60 semanas y la de la mejora que se usa; de exámenes, 512 MB como mucho, y faltan antes los más viejos. Así se puede cerrar esa semana, y repetir la nota, aunque desaparezca quien la publicó. Quien baja un modelo prueba primero las `fuentes` y después las puertas que conoce.
+
 **Las cuentas de una vigencia.** Todo lo del turno T sale de la suya: qué ejercicio toca, cómo se hace y se repite cada intento, cuántas fichas
 caben y los números con los que se juzga. Da igual que se repase, se arbitre o se cobre cuando ya vale otra. Un recibo de T vale si su `campana`
 es la de uno de los trabajos de esa vigencia y su `manifiesto`, el de ese mismo trabajo, letra por letra. Cada intento vale
@@ -497,9 +683,58 @@ repasa. De un ordenador cuenta un solo recibo por turno, sea del trabajo que sea
 trabaja en los turnos que empiezan antes de `h + 1 DIA`. Un puesto no firma una época sin saberlo de todos sus turnos, ni una que tenga alguno con un
 tipo de trabajo que no conoce: mejor parar que pagar mal.
 
+**La nota de una semana.** `{"v":1,"red":"…","semana":7,"carrera":"…","apunte":"…","antes":"…","despues":"…","ronda":R,"examen":"…","donde":"https://…","mejora":M}`, en ese orden, sin espacios ni campos
+de más; `antes` es lo aprendido con lo que se compara, y falta si es el modelo tal como lo dejó quien lo hizo. `examen` es el sha256 de un paquete con las preguntas y **todas** las respuestas, y `donde`, dónde está. Solo cuenta la que se aprueba antes de que madure
+su época: desde entonces a todos les sale la misma. Lo escribe `python -m premios.nota preparar`.
+Antes de firmarla, un puesto mira que la semana haya acabado y no tenga ya nota, que dé tiempo a aprobarla (`caduca + 8 DIA ≤ madurez`), que `antes` sea lo que usaba la red en algún turno de esa semana, o lo que ya se
+haya aprobado que use después; que la ronda de drand sea posterior al apunte que se examina, y repite la
+cuenta: fabrica otra vez las preguntas con el azar de esa ronda, vuelve a corregir todas las respuestas y la mejora tiene que salir igual. `M` es el extremo bajo del margen del 95 % en lo que se practica, con
+preguntas nuevas, en milésimas de punto y sin decimales; si no pasa de cero, 0. Lo que un puesto sin tarjeta no puede ver es si las respuestas son de verdad de ese modelo. Están publicadas, y quien tenga una puede
+repetirlas: hay 7 DIA para pararla.
+
+**Versiones del programa.** Cada una se cuenta en un fichero público, su *ficha*, que escribe `herramientas/paquete publicar`:
+
+    {"v":1,"version":"0.2.0","caduca":T,"notas":"en una línea, hasta 1000 letras","minima":"0.1.5",
+     "ficheros":[{"sistema":"linux-amd64","clase":"tgz","nombre":"red-0.2.0-linux-x64.tar.gz","bytes":n,"sha256":"…","fuentes":["https://…"]}]}
+
+El programa ofrece una si firman su ficha dos de las tres claves ed25519 que lleva dentro, **o** si los puestos han aprobado el sha256 de la ficha en
+el Registro con el nombre `rv1/version/<n>`. `n` cuenta las aprobadas, sin huecos, y vale la última; el número que ve la gente está en la ficha.
+Uno de los ficheros es el código con el que se ha hecho (`"sistema":"codigo","clase":"codigo"`): sin él, los puestos no la firman.
+El nombre de cada paquete sale de lo demás y no puede ser otro: `red-<version>-<sistema>.<extensión>`, con `mac` por `darwin` y `x64` por `amd64`, y la
+extensión de su clase (`instalador` → `exe`, `tgz` → `tar.gz`, `app` y `zip` → `zip`, `deb` → `deb`; una clase nueva, su propio nombre); el del código es
+`red-<version>-codigo.tar.gz`. No hay dos iguales. Cada ordenador elige por el sistema y la clase, y quien firma compara por el nombre: si no casaran,
+se podría colar en Linux algo que parece de Windows.
+Solo hay una forma de escribir la que aprueban los puestos; dan igual los espacios y nada más. Lo aprobado no caduca: `caduca` solo cuenta con las
+claves. Un programa que no lleva claves hace caso solo a los puestos, así que cualquiera puede publicar otra sin las nuestras.
+
+- Dice siempre quién responde de cada una. Si los dos caminos dan el mismo paquete, es una sola. Si no, se enseñan las dos, primero la de los
+  puestos: quien robara las claves podría anunciar la 99999, y no debe tapar a la otra. Dice también cuántos de los nueve puestos eran entonces los
+  de `red.json`: con nueve, los dos caminos son la misma gente.
+- Nunca instala nada sin que alguien lo pulse, e instala justo el sha256 que se enseñaba. No acepta una más vieja que la que tiene, ni que la más alta
+  que haya visto por ese mismo camino, ni un Registro con menos aprobadas que antes.
+- `minima` dice que las anteriores ya no pueden trabajar. Solo cuenta si la aprueban los puestos; si la firman las claves, es un aviso.
+- Antes de firmar una, un puesto mira que `n` sea el siguiente, que la ficha se baje de su dirección y que su versión sea más alta que la anterior, con
+  el primer número como mucho uno más (la primera de todas, 99 como mucho). Si no encuentra la ficha de la anterior lo dice y no firma, salvo que la
+  persona lo pida (`--sin-anterior`). Si lleva `minima`, no puede faltar ningún paquete que trajera la anterior. Y **baja cada paquete** y comprueba su
+  sha256; el puesto de un servidor se fía de lo que ha bajado su propia puerta. Qué hace el programa no lo puede mirar: con el mismo código,
+  `herramientas/construir.sh` da los mismos bytes, y `red silla accion firmar --construida CARPETA` los compara.
+- El código que viaja son los ficheros que conoce git o, sin git, los de `FICHEROS.txt`, que va dentro (`herramientas/codigo.sh`). Se compila esa misma
+  copia. Con cualquier otro fichero en la carpeta, no se construye.
+- La dirección y las `fuentes` son pistas. Todas las puertas leen el Registro y lo anunciado: en el primer DIA desde que se anuncia
+  copian la ficha y los paquetes (600 MB cada uno como mucho, y 1 GB entre todos), y los dan por su sha256. Una puerta no enseña la ficha hasta que lo tiene
+  todo. Guarda la última aprobada, la que ofrece su página, las que permite su dueño y las anunciadas, por ese orden y hasta 2 GB; lo demás, también lo
+  vetado, lo borra. Si su dueño no dice otra cosa, su `/descargas.json` es la última aprobada, y nunca una más vieja que la que ya daba.
+- Un servidor con puestos no hace la aprobación si su propia puerta no tiene la versión entera al acabar los 7 DIA, y se lo dice a su dueño.
+- Se baja de donde se publicó, de al lado de la ficha o de cualquier puerta. La fuente que dé menos de 32 KB por segundo durante 10 segundos pierde el
+  turno, y no se vuelve a ella mientras quede otra. Primero van las puertas que ya se conocían. Nadie visita por esto una dirección interna, tampoco tras
+  una redirección.
+
 **El cambio en marcha.** Nadie tiene que hacer nada. El programa baja el modelo nuevo en la hora siguiente a saber que se ha aprobado; un servidor, además,
 lo abre un momento, para saber a tiempo si allí funciona. En el primer turno con él, dedica el primer
 cuarto a los repasos del turno anterior, que se hacen con el de antes; después lo cierra, abre el nuevo y hace sus tareas. Nunca hay dos en la memoria.
 Quien contesta termina la respuesta que tiene a medias, cambia y sigue. El modelo viejo se borra del disco; un árbitro lo guarda hasta que se cierran las
 cuentas de lo que se hizo con él, y mientras le quede trabajo de los dos no cambia de uno a otro más de una vez por hora (DIA/24). Si el nuevo no cabe en un ordenador, el
-programa lo dice, se da de baja y solo entrega lo que quedara por entregar. Para contestar se usa el modelo de la vigencia del turno en que se pregunta.
+programa lo dice, se da de baja y solo entrega lo que quedara por entregar. Para contestar se usa el modelo de la vigencia del turno en que se pregunta. Quien todavía no lo puede abrir, porque no lo
+ha podido bajar o porque no arranca, sigue contestando con el de antes, que no borra, y lo intenta otra vez; cada respuesta lleva el sha256 del manifiesto con el que se ha hecho. Trabajar con el de antes no
+vale: quien trabaja espera. Un servidor coge lo aprendido de lo que guarda su propia puerta, si ya lo tiene, con su sha256 comprobado. Se baja solo por https; en una red de prueba, donde las puertas pueden no
+tener certificado, también por http.

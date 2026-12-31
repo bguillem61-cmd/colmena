@@ -20,6 +20,7 @@ type EstadoModelo struct {
 	Parche   *EstadoParche `json:"parche"`
 	Bytes    int64         `json:"bytes"`
 	Listo    bool          `json:"listo"`
+	EnDisco  int64         `json:"en_disco"`
 }
 
 type EstadoParche struct {
@@ -59,11 +60,14 @@ type EstadoRed struct {
 }
 
 type EstadoVersion struct {
-	Version string `json:"version"`
-	Bytes   int64  `json:"bytes"`
-	Notas   string `json:"notas"`
-	Estado  string `json:"estado"` // disponible, bajando, lista, error
-	Detalle string `json:"detalle,omitempty"`
+	Version  string   `json:"version"`
+	Bytes    int64    `json:"bytes"`
+	Notas    string   `json:"notas"`
+	Estado   string   `json:"estado"` // disponible, bajando, lista, error
+	Detalle  string   `json:"detalle,omitempty"`
+	Aprueban []string `json:"aprueban"`          // quién responde de ella: puestos, claves o los dos
+	DeCasa   *int     `json:"de_casa,omitempty"` // de los nueve puestos, cuántos eran todavía los que puso quien hizo el programa
+	Sha256   string   `json:"sha256,omitempty"`  // del paquete para este ordenador
 }
 
 type Aviso struct {
@@ -90,6 +94,8 @@ type Estado struct {
 	Monedas       *EstadoMonedas `json:"monedas"`
 	Red           *EstadoRed     `json:"red"`
 	Actualizacion *EstadoVersion `json:"actualizacion"`
+	OtraVersion   *EstadoVersion `json:"otra_version"` // si las claves y los puestos responden de dos distintas
+	Ensenar       *EstadoEnsenar `json:"ensenar"`      // nil = este programa no enseña, o aún no se ha mirado si el ordenador puede
 	Avisos        []Aviso        `json:"avisos"`
 }
 
@@ -97,7 +103,8 @@ type Estado struct {
 type Pago struct {
 	Epoca    uint32 `json:"epoca"`
 	Cantidad string `json:"cantidad"`
-	Estado   string `json:"estado"` // pendiente, listo, cobrado
+	Ensenar  string `json:"ensenar,omitempty"` // de esa cantidad, lo que es por enseñar al modelo
+	Estado   string `json:"estado"`            // pendiente, listo, cobrado
 	Ms       *int64 `json:"ms"`
 }
 

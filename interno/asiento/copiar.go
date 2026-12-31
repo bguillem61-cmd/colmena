@@ -63,6 +63,7 @@ type copias struct {
 	sigue  map[lugarCopia]uint64
 	peor   map[string]int // ids que no se dejan copiar: veces que ha fallado
 	vuelta int
+	mudos  int // vueltas seguidas en las que no contestan bastantes puestos
 	ult    time.Time
 }
 
@@ -160,10 +161,19 @@ func (a *Asiento) copiar(ctx context.Context) {
 			caidos++
 		}
 	}
-	if caidos > tipos.NumPuestos-tipos.Quorum && ctx.Err() == nil {
-		a.problema("puestos", fmt.Sprintf("%d de los otros puestos no contestan bien: nada nuevo puede llegar a 6 firmas", caidos), nil)
-	} else {
+	if ctx.Err() != nil {
+		return
+	}
+	a.copias.mu.Lock()
+	if a.copias.mudos++; caidos <= tipos.NumPuestos-tipos.Quorum {
+		a.copias.mudos = 0
+	}
+	seguidas := a.copias.mudos
+	a.copias.mu.Unlock()
+	if seguidas == 0 {
 		a.resuelto("puestos")
+	} else if seguidas > 1 { // a la primera puede ser que ellos acaben de encenderse, o yo
+		a.problema("puestos", fmt.Sprintf("%d de los otros puestos no contestan: mientras tanto no se puede aprobar ningún pago nuevo. Lo vuelvo a intentar solo", caidos), nil)
 	}
 }
 

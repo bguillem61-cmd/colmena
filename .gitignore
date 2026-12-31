@@ -19,6 +19,8 @@ copia-llaves-*.json
 llaves-*.json
 /claves/
 /copia/
+/aviso/
 __pycache__/
 .venv/
 *.log
+mejora/unsloth_compiled_cache/

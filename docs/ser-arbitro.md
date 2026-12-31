@@ -1,7 +1,7 @@
 # Comprobar el trabajo de otros con tu ordenador
 
-Un árbitro repite trabajos ya hechos para ver si sale lo mismo. Vale un ordenador normal. Con tarjeta gráfica va mucho más
-deprisa. No hace falta abrir puertos ni tener una dirección fija.
+Un árbitro repite trabajos ya hechos para ver si sale lo mismo. Hace falta un ordenador que pueda con la IA de la red: 32 GB de memoria, o una
+tarjeta gráfica de 24 GB. Con tarjeta va mucho más deprisa. No hace falta abrir puertos ni tener una dirección fija.
 
 ## Si el proyecto te ha pedido que lo seas
 
@@ -23,8 +23,12 @@ mirar los suyos, los hacen los demás.
 Los puestos también pueden comprobar trabajos. Esperan mientras hable algún árbitro de la lista, y empiezan solos cuando llevan un
 día callados. Solo cuenta lo que digan igual seis puestos.
 
-- Si tu servidor puede con la IA, arráncalo con `--arbitro`: `red servidor --cartera CARPETA --arbitro`.
+- Si tu servidor puede con la IA (32 GB de memoria), arráncalo con `--arbitro`: `red servidor --cartera CARPETA --arbitro`.
 - Si es pequeño, hazlo desde tu ordenador con la misma cartera: `red arbitro --cartera CARPETA`.
+
+Lo que se enseña a la IA lo comprueba otro programa, que no necesita tarjeta: vuelve a poner todas las notas de las respuestas. Cada servidor con
+puestos lo hace solo. Además abre carreras cuando le toca y copia las de los demás ([qué es una carrera](poner-una-mesa.md)). Para eso hacen falta 4 GB de
+memoria, 20 GB libres y que se pueda entrar en él por el puerto de la mesa (`--puerto-mesa`). Si no quieres, arráncalo con `--sin-carreras`.
 
 ## Qué ves y qué no
 

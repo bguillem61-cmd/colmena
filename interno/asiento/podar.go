@@ -22,6 +22,15 @@ func (a *Asiento) podar(ctx context.Context) error {
 	}
 	a.podado = ahora
 	retener := a.t.Retener * a.c.Red.Perfil.Dia
+	if a.t.Retener > 1 && a.c.PocoDisco() {
+		// Lo ya pagado se guarda un mes para que cualquiera pueda rehacer las cuentas. Con el disco casi lleno, antes que dejar de guardar lo que está por pagar, se borra al día siguiente: lo tienen los
+		// puestos con más sitio. El fichero de datos no encoge, pero deja de crecer.
+		retener = a.c.Red.Perfil.Dia
+		if !a.apurado {
+			a.apurado = true
+			a.reg.Warn("queda poco disco: borro los mensajes de las épocas ya pagadas sin esperar un mes")
+		}
+	}
 	for e := uint32(0); e < actual; e++ {
 		limite, solo := a.r.Madura(e)+retener, a.yo == SinPuesto
 		if solo { // a quien solo arbitra no le sirve lo que ya está fuera de plazo

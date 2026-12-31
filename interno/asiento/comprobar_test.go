@@ -119,12 +119,12 @@ func TestComprobarDescubreUnPagoFalso(t *testing.T) {
 	b.madurar(0)
 	ctx := context.Background()
 	a := b.as[0]
-	k, _, _, err := a.calcularMias(ctx, 0)
+	k, err := a.calcularMias(ctx, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Se quedan con los trabajos de los demás: mismas cantidades, otra cuenta.
-	falso := informeDe(k, false)
+	falso := informeDe(k.Cuentas, false)
 	falso.Raiz = [32]byte{9}
 	h, _ := b.mem.ResumenInforme(ctx, falso)
 	var f [9][]byte
@@ -144,6 +144,12 @@ func TestComprobarDescubreUnPagoFalso(t *testing.T) {
 	}
 	if hex.EncodeToString(r.EnCadena[:1]) != "09" {
 		t.Fatal("raíz")
+	}
+	// Tener otra lista de árbitros no lo disculpa.
+	c := b.comprobador()
+	c.Reglas = b.conArbitros()
+	if r, err = c.Epoca(ctx, 0); err != nil || r.Coincide || len(r.OtraLista) != 0 || !strings.Contains(r.Detalle, "NO sale") {
+		t.Fatalf("%v %+v", err, r)
 	}
 }
 

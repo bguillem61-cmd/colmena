@@ -21,11 +21,18 @@ def _unidad(x):
     return x * torch.rsqrt((x * x).sum(-1, keepdim=True) + 1e-6)
 
 
+def _parejas(query, key, value):
+    """Cada cabeza de claves sirve a varias seguidas de valores (16 y 32 en el modelo grande). Transformers las repetía antes de llamar aquí; desde la 5.2x, no."""
+    n = value.shape[2] // key.shape[2]
+    return (query.repeat_interleave(n, 2), key.repeat_interleave(n, 2)) if n > 1 else (query, key)
+
+
 def regla_frase(query, key, value, g, beta, chunk_size=64, initial_state=None, output_final_state=False, use_qk_l2norm_in_kernel=False, **_):
     """Una frase entera, por trozos de 64 fichas. query, key, value: [filas, fichas, cabezas, dim]; g, beta: [filas, fichas, cabezas]."""
     tipo, n, c = query.dtype, query.shape[1], chunk_size
+    query, key = _parejas(query, key, value)
     if use_qk_l2norm_in_kernel:
-        query, key = _unidad(query), _unidad(key)
+        query, key = _unidad(query.to(torch.float32)), _unidad(key.to(torch.float32))
     q, k, v, beta, g = (x.transpose(1, 2).contiguous().to(torch.float32) for x in (query, key, value, beta, g))
     falta = -n % c
     trozos = lambda x: F.pad(x, (0, 0, 0, falta)).reshape(x.shape[0], x.shape[1], -1, c, x.shape[-1])
@@ -52,8 +59,9 @@ def regla_ficha(query, key, value, g, beta, initial_state, output_final_state=Tr
     """Una sola ficha. Lee la memoria una vez y la cambia en su sitio: `initial_state` queda ya puesta al día."""
     if query.shape[1] != 1 or initial_state.dtype != torch.float32:
         raise ValueError("esta cuenta es para una ficha y con la memoria en float32")
+    tipo, (query, key) = query.dtype, _parejas(query, key, value)
     if use_qk_l2norm_in_kernel:
-        query, key = _unidad(query), _unidad(key)
+        query, key = _unidad(query.to(torch.float32)), _unidad(key.to(torch.float32))
     q, k, v = (x[:, 0].flatten(0, 1).to(torch.float32) for x in (query, key, value))  # [filas x cabezas, dim]
     q, b, decae = q * q.shape[-1] ** -0.5, beta[:, 0].flatten()[:, None].to(torch.float32), g[:, 0].flatten()[:, None].to(torch.float32).exp()
     estado = initial_state.flatten(0, 1)
@@ -61,7 +69,7 @@ def regla_ficha(query, key, value, g, beta, initial_state, output_final_state=Tr
     cambio = (v - leido[:, 0]) * b
     sale = leido[:, 1] + (k * q).sum(-1, keepdim=True) * cambio
     estado.mul_(decae[..., None]).addcmul_(k[..., None], cambio[:, None])
-    return sale.reshape(query.shape[0], 1, -1, v.shape[-1]).to(query.dtype), initial_state if output_final_state else None
+    return sale.reshape(query.shape[0], 1, -1, v.shape[-1]).to(tipo), initial_state if output_final_state else None
 
 
 OCHO = 8  # cambios que se juntan antes de tocar la memoria
@@ -98,8 +106,9 @@ def regla_ficha_a_ochos(query, key, value, g, beta, initial_state, output_final_
     """Como `regla_ficha`, pero solo escribe en la memoria una vez de cada ocho."""
     if query.shape[1] != 1 or initial_state.dtype != torch.float32:
         raise ValueError("esta cuenta es para una ficha y con la memoria en float32")
+    tipo, (query, key) = query.dtype, _parejas(query, key, value)
     if use_qk_l2norm_in_kernel:
-        query, key = _unidad(query), _unidad(key)
+        query, key = _unidad(query.to(torch.float32)), _unidad(key.to(torch.float32))
     q, k, v = (x[:, 0].flatten(0, 1).to(torch.float32) for x in (query, key, value))
     q, b, decae = q * q.shape[-1] ** -0.5, beta[:, 0].flatten()[:, None].to(torch.float32), g[:, 0].flatten()[:, None, None].to(torch.float32).exp()
     p = getattr(initial_state, "pendiente", None)
@@ -115,7 +124,7 @@ def regla_ficha_a_ochos(query, key, value, g, beta, initial_state, output_final_
     p.n += 1
     if p.n == OCHO:
         _asentar(initial_state)
-    return sale.reshape(query.shape[0], 1, -1, v.shape[-1]).to(query.dtype), initial_state if output_final_state else None
+    return sale.reshape(query.shape[0], 1, -1, v.shape[-1]).to(tipo), initial_state if output_final_state else None
 
 
 def acelerar(escritor) -> None:
@@ -156,6 +165,33 @@ def conv_frase(hidden_states, weight, bias=None, activation=None, **_):
     return F.silu(sum(x[..., j:j + largo] * weight[:, j:j + 1] for j in range(n))).to(hidden_states.dtype)
 
 
+def _conv_entera(x, w):
+    """Lo mismo que `conv_frase`, escrito para que PyTorch lo junte todo en un solo núcleo, de ida y de vuelta."""
+    y = F.pad(x.to(torch.float32), (3, 0))
+    return F.silu(y[..., :-3] * w[:, :1] + y[..., 1:-2] * w[:, 1:2] + y[..., 2:-1] * w[:, 2:3] + y[..., 3:] * w[:, 3:4]).to(x.dtype)
+
+
+_compilada = None
+
+
+def conv_compilada(hidden_states, weight, bias=None, activation=None, **_):
+    """En una tarjeta, `conv_frase` pasa los mismos 400 MB doce veces por la memoria. Compilada, 3,1 milésimas en vez de 16,9 por cada 11.200 fichas, ida
+    y vuelta, y difiere en el último bit (medido el 30-12-2026 en una RTX PRO 6000). Si no se puede compilar, se hace como siempre y se dice."""
+    global _compilada
+    if bias is not None or activation != "silu" or weight.shape[-1] != 4 or _compilada is False:
+        return conv_frase(hidden_states, weight, bias, activation)
+    try:
+        if _compilada is None:
+            _compilada = torch.compile(_conv_entera, dynamic=True)
+        return _compilada(hidden_states, weight)
+    except torch.OutOfMemoryError:
+        raise
+    except Exception as e:  # noqa: BLE001 (es solo una forma más rápida de hacer lo mismo)
+        print(f"GRANDE: la mezcla de fichas, sin compilar ({type(e).__name__}: {str(e)[:120]})", flush=True)
+        _compilada = False
+        return conv_frase(hidden_states, weight, bias, activation)
+
+
 def conv_ficha(hidden_states, conv_state, weight, bias=None, activation=None):
     if bias is not None or activation != "silu":
         raise ValueError("no esperaba sesgo ni otra activación")
@@ -165,6 +201,21 @@ def conv_ficha(hidden_states, conv_state, weight, bias=None, activation=None):
 
 CAMBIOS = {"torch_chunk_gated_delta_rule": regla_frase, "torch_recurrent_gated_delta_rule": regla_ficha,
            "causal_conv1d_fn": conv_frase, "causal_conv1d_update": conv_ficha}
+
+
+def regla_fla(query, key, value, g, beta, chunk_size=64, initial_state=None, output_final_state=False, use_qk_l2norm_in_kernel=False, **_):
+    """La misma cuenta con flash-linear-attention (MIT), que trae núcleos propios para tarjetas: 5,5 milésimas en vez de 63,5 por cada 5.600 fichas, ida y vuelta,
+    en una RTX PRO 6000. La salida y las cinco derivadas coinciden con las de `regla_frase` con un coseno de 0,99999 (medido el 30-12-2026)."""
+    from fla.ops.gated_delta_rule import chunk_gated_delta_rule
+
+    return chunk_gated_delta_rule(query, key, value, g, beta, initial_state=initial_state, output_final_state=output_final_state,
+                                  use_qk_l2norm_in_kernel=use_qk_l2norm_in_kernel)
+
+
+def hay_fla() -> bool:
+    import importlib.util
+
+    return torch.cuda.is_available() and importlib.util.find_spec("fla") is not None
 
 
 def poner(modulo) -> None:

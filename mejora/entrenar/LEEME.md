@@ -162,7 +162,8 @@ comprobar los intentos y el examen, pero no el entrenamiento.
 
 ## Qué no está demostrado
 
-- **Nada de esto se ha ejecutado todavía en una tarjeta gráfica.** Que dos máquinas alquiladas den los mismos bits, y cuánto
+- **No tenemos apuntada ninguna ejecución entera de esta carpeta en una tarjeta gráfica.** Lo que sí ha corrido en tarjetas es [`enjambre/`](../enjambre/LEEME.md), que usa varias
+  piezas de aquí. Que dos máquinas alquiladas den los mismos bits, y cuánto
   tarda cada paso, se sabrá con el trabajo 0. Si los bits no coinciden, ningún añadido se ofrece.
 - **No está demostrado que el modelo mejore.** Eso lo dice el examen, no este entrenamiento. Lo más probable en tareas nunca
   practicadas es que no se note.

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"colmena/interno/cifrado"
+	"colmena/interno/contestadores"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/puerta/falsos"
 	"colmena/interno/sobre"
@@ -55,10 +56,11 @@ func TestElTamanoNoDiceLasPalabras(t *testing.T) {
 
 // sondeadas pone en marcha puertas de mentira y apunta a quién iban los «dame una pregunta» que recibe cada una.
 type sondeadas struct {
-	t    *testing.T
-	red  *falsos.Red
-	mu   sync.Mutex
-	para map[string][]string
+	t      *testing.T
+	red    *falsos.Red
+	mu     sync.Mutex
+	para   map[string][]string
+	nombra []string // otras puertas que nombran todas
 }
 
 // puerta nueva. Si hola no es nil, saluda ella; si no, como una puerta normal.
@@ -82,6 +84,9 @@ func (z *sondeadas) puerta(hola http.HandlerFunc) string {
 		z.para[nombre] = append(z.para[nombre], c.Puerta)
 		z.mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
+	})
+	m.HandleFunc("/v1/contestadores", func(w http.ResponseWriter, _ *http.Request) {
+		json.NewEncoder(w).Encode(contestadores.Respuesta{Puertas: z.nombra})
 	})
 	for _, f := range z.red.Ficheros {
 		m.HandleFunc("/v1/ficheros/"+sobre.ID(f), func(w http.ResponseWriter, _ *http.Request) { w.Write(f) })
@@ -112,29 +117,52 @@ func (z *sondeadas) contestar(ajena string) *Nodo {
 	return n
 }
 
-// El equipo que contesta dice a cada puerta que el mensaje es para ella, y solo pregunta a las de red.json.
-func TestSondeaSoloLasDeRedJson(t *testing.T) {
+// El equipo que contesta dice a cada puerta que el mensaje es para ella. Cualquiera puede anunciar cientos de puertas: las de red.json y las
+// que apunta la persona conservan su sitio, y las demás se reparten unos pocos.
+func TestLasPuertasDeOtrosNoQuitanSitio(t *testing.T) {
 	z := &sondeadas{t: t, red: falsos.NuevaRed(1, 200, 1, 20), para: map[string][]string{}}
-	a, b, ajena := z.puerta(nil), z.puerta(nil), z.puerta(nil)
+	a, b, mano := z.puerta(nil), z.puerta(nil), z.puerta(nil)
 	z.red.Red.Puertas = []string{"http://" + a, "http://" + b}
-	n := z.contestar(ajena) // vale lo mismo que una anunciada por cualquiera
+	for range 40 {
+		z.nombra = append(z.nombra, "http://"+z.puerta(nil))
+	}
+	n := z.contestar(mano)
 	z.mu.Lock()
 	defer z.mu.Unlock()
-	for _, x := range []string{a, b} {
-		if len(z.para[x]) == 0 {
-			t.Errorf("a %s no se le ha preguntado", x)
-		}
-		for _, p := range z.para[x] {
+	for x, l := range z.para {
+		for _, p := range l {
 			if p != x {
 				t.Errorf("a %s le llega un mensaje para %q", x, p)
 			}
 		}
 	}
-	if len(z.para[ajena]) != 0 {
-		t.Error("ha preguntado a una puerta que no está en red.json")
+	for _, x := range []string{a, b, mano} {
+		if len(z.para[x]) == 0 {
+			t.Errorf("a %s no se le ha preguntado", x)
+		}
+		if !n.puertas.fija("http://" + x) {
+			t.Errorf("%s tenía que conservar su sitio", x)
+		}
 	}
-	if l := n.puertas.todas(); len(l) != 2 {
-		t.Errorf("puertas: %v", l)
+	if otras := len(z.para) - 3; otras != puertasMaximas-3 {
+		t.Errorf("se ha preguntado a %d puertas de otros y tenían que ser %d", otras, puertasMaximas-3)
+	}
+	// Con todas las fijas en marcha quedan cuatro sitios para los demás, y los conserva la que trae preguntas.
+	ahora := time.Now()
+	n.puertas.mu.Lock()
+	defer n.puertas.mu.Unlock()
+	buena := (*vistaPuerta)(nil)
+	for _, x := range n.puertas.v {
+		if x.activa && !x.fija {
+			buena = x
+		}
+	}
+	buena.sirvio = ahora
+	for range 5 {
+		n.puertas.v = append(n.puertas.v, &vistaPuerta{fija: true, activa: true})
+	}
+	if f, o := n.puertas.sitios(ahora); f != 0 || o != 0 || !buena.activa {
+		t.Errorf("sitios libres: %d y %d; la que trae preguntas sigue: %v", f, o, buena.activa)
 	}
 }
 

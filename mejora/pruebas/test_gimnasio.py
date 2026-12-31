@@ -1,0 +1,276 @@
+"""El gimnasio: que las soluciones valgan, que una respuesta a mala idea no haga nada, que salga siempre lo mismo y que lo del examen no se practique."""
+
+import builtins
+import json
+import os
+import random
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+g = pytest.importorskip("banco.gimnasio")
+
+import reasoning_gym as rg  # noqa: E402
+
+from comun.ficheros import guardar_jsonl, leer_json, leer_jsonl  # noqa: E402
+from entrenar import filtro  # noqa: E402
+
+MEJORA = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(scope="module")
+def muestra():
+    """Dos ejercicios de cada tarea y nivel."""
+    return {(t, n): [e for i in range(6) if (e := g.fabricar(t, n, "prueba", i))][:2] for t in g.AJUSTES for n in g.AJUSTES[t]}
+
+
+def test_las_tareas_son_las_que_tienen_que_ser():
+    assert len(g.CANDIDATAS) == 24 and len(g.RESERVADAS) == 12 and not set(g.CANDIDATAS) & set(g.RESERVADAS)
+    assert not set(g.FUERA) & set(g.AJUSTES) and set(g.SUSTITUTAS) <= set(g.AJUSTES)
+    assert len(g.NIVELES) == 5 and all({1, 2, 3} <= set(g.AJUSTES[t]) for t in (*g.CANDIDATAS, *g.RESERVADAS))
+    assert not set(g.CALIBRAR2) & (set(g.RESERVADAS) | set(g.VETADAS)) and all(min(ns) == 4 and set(ns) <= set(g.AJUSTES[t]) for t, ns in g.CALIBRAR2.items())
+    assert g.SISTEMA == rg.utils.SYSTEM_PROMPTS["default"]
+
+
+def test_las_soluciones_de_la_biblioteca_sacan_nota(muestra):
+    for (t, n), es in muestra.items():
+        assert len(es) == 2, (t, n)
+        for e in es:
+            assert e["sistema"] == g.SISTEMA and e["enunciado"] and e["id"].startswith("rg1-")
+            assert g.corregir(e, "Paso 1…\n\n" + g.canonica(e) + "\n") == g.Nota(True, True, True)
+            assert g.corregir(e, g.canonica(e) + " Espero que ayude.") == g.Nota(False, True, True)  # bien, pero sigue hablando
+            assert not g.corregir(e, e["entrada"]["answer"]).robusta  # sin la etiqueta no vale
+            assert not g.corregir(e, "<answer>no sé</answer>").robusta
+            assert not g.corregir(e, g.canonica(e) + "<answer>otra cosa</answer>").robusta  # manda la última
+
+
+def test_dice_lo_mismo_que_la_biblioteca(muestra):
+    """Con respuestas buenas, tocadas y de otros ejercicios. Si no coinciden, solo puede ser porque aquí se es más estricto en lo que dice la cabecera."""
+    z = random.Random(7)
+    for (t, n), es in muestra.items():
+        d = g._juego(t, n)
+        for e in es:
+            r, entero = e["entrada"]["answer"], d[e["procedencia"]["semilla"]]  # el mismo, con todos sus metadatos
+            k = z.randrange(len(r))
+            for v in (r, r + "0", "0" + r, r[:-1], r.replace(" ", ""), r.replace(",", " , "), r.replace("1", "2", 1), r.lower(), f"[{r}]", f"**{r}**", r[:k] + z.choice("0123456789 -\nQA") + r[k + 1:],
+                      es[0]["entrada"]["answer"], es[1]["entrada"]["answer"]):
+                v = v.strip()
+                try:
+                    suya = d.score_answer(v, entero) == 1.0
+                except Exception:  # noqa: BLE001
+                    suya = False
+                mia = g.puntuar(t, v, e["entrada"])
+                assert mia == suya or (t == "puzzle24" and suya), (t, n, v, r)
+
+
+def test_mas_estricto_donde_la_biblioteca_se_deja_enganar(muestra):
+    e = muestra["puzzle24", 2][0]
+    for v in ("24", "4*6*1*1", "100/4 - 1 + 0*3", "8*3 + 1/2 - 1/3", "4! * 1 * 1 * 1"):
+        assert not g.puntuar("puzzle24", v, e["entrada"])
+    con = lambda ns: {"answer": "", "metadata": {"numbers": ns}}
+    assert g.puntuar("puzzle24", "-(2 - 8)*(3 + 1)", con([1, 2, 3, 8])) and g.puntuar("puzzle24", "8/(3 - 8/3)", con([3, 3, 8, 8]))
+    assert not g.puntuar("puzzle24", "2**3*3*1", con([1, 2, 3, 3])) and not g.puntuar("puzzle24", "2 3 + 1", con([1, 2, 3])) and not g.puntuar("puzzle24", "(12*2", con([2, 12]))
+    c = muestra["complex_arithmetic", 1][0]
+    assert g._juego("complex_arithmetic", 1).score_answer("nan", c["entrada"]) == 1.0  # así de fácil era
+    assert not g.puntuar("complex_arithmetic", "nan", c["entrada"])
+
+
+def test_polinomios_y_tableros():
+    p = lambda a, b: g.puntuar("polynomial_multiplication", a, {"answer": b, "metadata": {}})
+    assert p("1 + 3*x**2 - x", "3*x**2 - x + 1") and p("(x*x*3 - x + 1)", "3*x**2 - x + 1") and p("2*x + x**1 + -2*-x", "5*x") and p("x - x", "0") and p("-1*y", "-y")
+    assert not any(p(a, "3*x**2 - x + 1") for a in ("3x**2 - x + 1", "3*x^2 - x + 1", "3*x**2 - x 1", "3*x**2 - x + 01", "3*x**2 - y + 1", "3*x**2 - x + 1 +", "()", "+", "3*x**2 - x + 1)", "x**999"))
+    dado = ["Q _ _ _ _".split(), *("_ _ _ _ _".split() for _ in range(4))]
+    bien = "Q _ _ _ _\n_ _ Q _ _\n_ _ _ _ Q\n_ Q _ _ _\n_ _ _ Q _"
+    q = lambda r: g.puntuar("n_queens", r, {"answer": bien, "metadata": {"puzzle": dado}})
+    assert q(bien) and not q(bien.replace(" ", "")) and not q("\n".join(reversed(bien.split("\n")))) and not q(bien.replace("_ Q _ _ _", "_ _ Q _ _"))
+
+
+MALAS = ["__import__('os').system('touch PWN')", "[open('PWN','w').write('x')]", "().__class__.__base__.__subclasses__()", "(lambda: open('PWN','w'))()", "exec(\"open('PWN','w')\")", "[x for x in range(10**9)]",
+         "9**9**9**9", "9**99999999", "x**99999999", "(x+y+z)**9999", "99999999!", "1e999999999", "-1E+999999999", "nan", "inf", "-Infinity", "NaN", "sNaN123", "True", "None", "{}", "[]", "[[[]]]", "\"\"", "null", "0/0", "1/0", "()", "-",
+         "9" * 11000, "0x" + "f" * 11000, "-" * 11000, "(" * 5000 + ")" * 5000, "[" * 11000, "{" * 11000, "[" * 5000 + "]" * 5000, "((((1" * 2000, "1+" * 5000 + "1", "1*x+" * 2500 + "1", "1,2;" * 2500, "¬" * 11000, "P∧" * 5000 + "P",
+         "A → " * 2700, "C" * 390, "right " * 1800, "A=1," * 2700, "A=" + "9" * 5000, "a," * 5500, " " * 11000, "\n" * 11000, "1 " * 5500, "1\n" * 5500, "\x00" * 100, "\ud800", "🙂" * 3000, "٣", "１２", "1_000", "Q _ " * 2700,
+         "[\"fill A\"" + ", \"fill A\"" * 1200 + "]", "[\"\"]", "[1]", "[[\"a\"], 1]", "{\"0\": [1]}", "{\"0\": {\"0\": 1}}", "{" + ", ".join(f"\"{i}\": 1" for i in range(900)) + "}", "%s%s%s%n", "\\x41", "{0.__class__}", "<answer>" * 1300]
+
+
+def test_una_respuesta_maliciosa_no_ejecuta_nada_ni_atasca(muestra, monkeypatch, tmp_path):
+    """Con las vigilantes puestas en eval, exec, compile, open e import: ninguna corrección las llama, tarda más de 0,2 s ni lanza un error."""
+    for (t, n), es in muestra.items():
+        g.corregir(es[0], g.canonica(es[0]))  # lo que se carga una sola vez, ya cargado
+    monkeypatch.chdir(tmp_path)
+    llamadas = []
+    for nombre in ("eval", "exec", "compile", "open", "__import__"):
+        de_verdad = getattr(builtins, nombre)
+        monkeypatch.setattr(builtins, nombre, lambda *a, _f=de_verdad, _n=nombre, **k: (llamadas.append((_n, str(a[:1])[:80])), _f(*a, **k))[1])
+    peor = (0.0, "")
+    for (t, n), es in muestra.items():
+        for m in MALAS:
+            for texto in (f"<answer>{m}</answer>", m):
+                t0 = time.perf_counter()
+                nota = g.corregir(es[0], texto)
+                peor = max(peor, (time.perf_counter() - t0, f"{t}: {m[:30]!r}"))
+                assert not nota.robusta or m.strip() == es[0]["entrada"]["answer"].strip(), (t, m[:60])
+    monkeypatch.undo()
+    # Alguna biblioteca importa algo suyo la primera vez; lo que no puede pasar es que se evalúe o se abra nada.
+    assert not [x for x in llamadas if x[0] != "__import__"], llamadas[:5]
+    assert not any("os" == x[1].strip("()',") for x in llamadas) and not list(tmp_path.iterdir())
+    assert peor[0] < 0.2, peor
+
+
+def test_textos_raros_y_etiquetas_por_miles(muestra):
+    e = muestra["spiral_matrix", 1][0]
+    for x in (None, 7, b"x", "", "   ", "a" * 70000, "<answer>" * 8000, "</answer>" * 7000, "<answer></answer>" * 3800, "<answer>" + " " * 60000 + "</answer>"):
+        t0 = time.perf_counter()
+        assert not g.corregir(e, x).robusta
+        assert time.perf_counter() - t0 < 0.2
+    bien = g.canonica(e)
+    assert not g.corregir(e, "<think>x</think>" + bien).limpia and not g.corregir(e, "<|im_start|>" + bien).limpia and not g.corregir(e, "a\x07" + bien).limpia
+    assert not g.corregir(e, "a" * 12001 + bien).limpia and g.corregir(e, "a" * 11000 + bien).limpia and g.corregir(e, "¿Está bien? 3 < 4 | 5 > 2\t…" + bien).limpia
+    with pytest.raises(ValueError):
+        g.corregir({**e, "tipo": "countdown"}, bien)
+
+
+def test_la_etiqueta_es_la_que_ve_la_biblioteca():
+    z = random.Random(3)
+    for _ in range(3000):
+        t = "".join(z.choice(["<answer>", "</answer>", " ", "\n", "x", "1 2", "<answer", "</answer >"]) for _ in range(z.randrange(12)))
+        trozo, detras = g._ultima(t)
+        assert (trozo and rg.utils.extract_answer(trozo)) == rg.utils.extract_answer(t)
+        assert t.endswith(detras) and (trozo is None or t.endswith(trozo + detras))
+
+
+def test_lo_del_examen_no_se_practica_nunca():
+    assert (g.hueco("hola"), g.hueco(""), g.hueco("¿Cuántos?")) == HUECOS_FIJOS  # si esto cambia, se mezclan la práctica y el examen
+    assert [sum(h in r for r in (g.PARTES["practica"], g.PARTES["control"], g.PARTES["examen"])) for h in range(16)] == [1] * 16
+    tareas, por = {"spiral_matrix": [1, 2], "shortest_path": [1], "count_bits": [3]}, {}
+    for parte in ("practica", "control", "examen"):
+        es = por[parte] = g.pedir(tareas, 48, "x/1", parte, procesos=1)
+        assert len({e["enunciado"] for e in es}) == len({e["id"] for e in es}) == 48
+        assert all(g.hueco(e["enunciado"]) in g.PARTES[parte] and g.apartado(e["enunciado"]) == (parte != "practica") for e in es)
+        cuenta = lambda t, n: sum((e["tipo"], e["nivel"]) == (t, n) for e in es)
+        assert [cuenta(*x) for x in (("spiral_matrix", 1), ("spiral_matrix", 2), ("shortest_path", 1), ("count_bits", 3))] == [8, 8, 16, 16]
+    assert not {e["enunciado"] for e in por["practica"]} & {e["enunciado"] for e in por["control"] + por["examen"]}
+    # La mesa solo acepta para aprender lo que dice de dónde sale y no es de examen.
+    assert {filtro.origen_malo(e) for e in por["practica"]} == {""}
+    assert {filtro.origen_malo(e) for e in por["control"] + por["examen"]} == {"reservado para exámenes"}
+    assert filtro.origen_malo(g.fabricar("dice", 1, "x", 0)) == "reservado para exámenes"
+
+
+def test_la_vista_previa_de_puzzle24_es_la_suya():
+    for n in range(0, 2**32, 2**32 // 40):
+        for v in (1, 2, 3):
+            assert g._previa_24(n, *g.AJUSTES["puzzle24"][v].values()) == g._juego("puzzle24", v)[n]["question"]
+
+
+def test_si_una_tarea_se_agota_siguen_las_demas(monkeypatch):
+    monkeypatch.setattr(g, "AGOTADO", 60)
+    monkeypatch.setitem(g.AJUSTES, "count_primes", dict.fromkeys((1, 2, 3), {"min_n": 1, "max_n": 5}))  # 15 preguntas distintas en total
+    g._juego.cache_clear()
+    es = g.pedir({"count_primes": [1, 2], "count_bits": [1]}, 60, "x/2", "practica", procesos=1)
+    pocas = sum(e["tipo"] == "count_primes" for e in es)
+    assert len({e["enunciado"] for e in es}) == 60 and 5 <= pocas <= 15
+    with pytest.raises(RuntimeError, match="no hay 60"):
+        g.pedir({"count_primes": [1]}, 60, "x/2", "practica", procesos=1)
+    g._juego.cache_clear()
+
+
+def _orden(*a, semilla="0", cwd=MEJORA):
+    return subprocess.run([sys.executable, "-W", "ignore", "-m", "banco.gimnasio", *map(str, a)], cwd=cwd, env={**os.environ, "PYTHONHASHSEED": semilla}, capture_output=True, text=True, timeout=100)
+
+
+def test_sale_igual_en_dos_procesos(tmp_path):
+    guardar = {"tareas": {t: {"grupo": "", "niveles": [1, 3]} for t in ("polynomial_multiplication", "largest_island", "string_manipulation", "pool_matrix")}}
+    (tmp_path / "t.json").write_text(json.dumps(guardar))
+    for i in (1, 2):
+        r = _orden("fabricar", "practica", "--semilla", 5, "--n", 80, "--tareas", tmp_path / "t.json", "--procesos", i, "--salida", tmp_path / f"{i}.jsonl", semilla=str(i))
+        assert r.returncode == 0, r.stderr
+    assert (tmp_path / "1.jsonl").read_bytes() == (tmp_path / "2.jsonl").read_bytes() and len(leer_jsonl(tmp_path / "1.jsonl")) == 80
+
+
+def test_la_primera_ronda_no_cambia_nunca(tmp_path):
+    """Los niveles 1, 2 y 3 son los que ya ha contestado el modelo: el fichero de la primera ronda tiene que salir igual, byte a byte."""
+    r = _orden("fabricar", "calibrar", "--semilla", 1, "--salida", tmp_path / "c.jsonl", semilla="3")
+    assert r.returncode == 0 and "sha256 4d4f84b732eb4d7471efa5baa4eda46c579ba95fea6d06ccd5972a86d4f5147f" in r.stdout
+
+
+@pytest.fixture(scope="module")
+def segunda():
+    return g.segunda_ronda("calibrar2/prueba", 16)
+
+
+def test_la_segunda_ronda(segunda, tmp_path):
+    parejas = {(e["tipo"], e["nivel"]) for e in segunda}
+    assert len(parejas) == 41 and len(segunda) == 41 * 16 == len({e["id"] for e in segunda}) and {len(g.CALIBRAR2[t]) for t, _ in parejas} <= {1, 2, 3, 4}
+    assert all(e["nivel"] >= 4 and not g.apartado(e["enunciado"]) and filtro.origen_malo(e) == "" for e in segunda)
+    assert {g.GRUPO[t] for t, _ in parejas} == set(g.NIVELES)
+
+
+# --- Elegir ---
+
+def _inventar(es, aciertos):
+    """aciertos: {(tarea, nivel): (bien, cortadas)}; el resto, mal."""
+    van, r = {}, []
+    for e in es:
+        k = van[e["tipo"], e["nivel"]] = van.get((e["tipo"], e["nivel"]), -1) + 1
+        b, c = aciertos.get((e["tipo"], e["nivel"]), (0, 0))
+        r.append({"id": e["id"], "texto": g.canonica(e) if k < b + c else "<answer>no</answer>", "final": "largo" if b <= k < b + c else "eog", "fichas": 100})
+    return r
+
+
+@pytest.fixture(scope="module")
+def calibrar():
+    return g.pedir({t: [1, 2] for t in g.CANDIDATAS if t != "puzzle24"}, 23 * 32, "calibrar/prueba", "calibrar", procesos=1)
+
+
+def test_elegir_aplica_la_regla(calibrar):
+    dentro = {("spiral_matrix", 1): (12, 0), ("spiral_matrix", 2): (3, 1), ("game_of_life", 1): (8, 1), ("pool_matrix", 1): (6, 0), ("manipulate_matrix", 2): (5, 0), ("string_insertion", 1): (7, 0),
+              ("count_bits", 1): (4, 0), ("largest_island", 1): (8, 0), ("cryptarithm", 1): (3, 0), ("circuit_logic", 1): (8, 0)}
+    fuera = {("count_primes", 1): (13, 0), ("rotten_oranges", 1): (2, 0), ("futoshiki", 1): (8, 2), ("spiral_matrix", 2): (3, 2)}
+    r = g.elegir(g.medir(calibrar, _inventar(calibrar, dentro | fuera)))
+    assert len(r["tareas"]) == 8 and len(r["grupos"]) == 5 and not r["avisos"]
+    assert r["tareas"]["spiral_matrix"]["niveles"] == [1] if "spiral_matrix" in r["tareas"] else "ya hay 8" in r["descartes"]["spiral_matrix"]
+    assert "demasiado fácil" in r["descartes"]["count_primes"] and "demasiado difícil" in r["descartes"]["rotten_oranges"] and "se corta el 12 %" in r["descartes"]["futoshiki"]
+    assert set(r["tareas"]) | set(r["descartes"]) == {e["tipo"] for e in calibrar} and all(r["descartes"].values())
+    x = r["parejas"]["circuit_logic"]["1"]
+    assert x["entra"] and "siempre lo mismo" in x["aviso"] and x["azar"] >= 50  # dos respuestas posibles: la mitad sale a suertes
+
+
+def test_elegir_junta_las_dos_rondas_y_no_coge_las_vetadas(calibrar, segunda, tmp_path):
+    r1 = _inventar(calibrar, {("count_bits", 1): (8, 0), ("spiral_matrix", 1): (0, 0), ("shortest_path", 1): (8, 0), ("pool_matrix", 1): (9, 0)})
+    r2 = _inventar(segunda, {("spiral_matrix", 5): (7, 0), ("path_star", 4): (7, 0), ("path_star", 6): (5, 1), ("path_star", 7): (6, 3), ("ab", 5): (9, 0), ("pool_matrix", 4): (6, 0)})
+    for n, x in (("r1", r1), ("c1", calibrar), ("r2", r2), ("c2", segunda)):
+        guardar_jsonl(tmp_path / f"{n}.jsonl", x)
+    s = _orden("elegir", *(tmp_path / f"{n}.jsonl" for n in ("r1", "c1", "r2", "c2")), "--salida", tmp_path / "t.json")
+    d = leer_json(tmp_path / "t.json")
+    assert s.returncode == 0 and g.leer_tareas(tmp_path / "t.json") == {"count_bits": [1], "spiral_matrix": [5], "path_star": [4, 6], "ab": [5], "pool_matrix": [1, 4]}
+    assert "firmado también por Claude" in d["descartes"]["shortest_path"] and "se corta el 19 %" in d["parejas"]["path_star"]["7"]["por_que"] and len(d["calibrar_sha256"]) == 2
+    es = g.pedir(g.leer_tareas(tmp_path / "t.json"), 50, "x/3", "practica", procesos=1)
+    assert {(e["tipo"], e["nivel"]) for e in es} == {(t, n) for t, ns in g.leer_tareas(tmp_path / "t.json").items() for n in ns}
+    assert _orden("elegir", tmp_path / "r1.jsonl", "--salida", tmp_path / "t.json").returncode == 2  # van de dos en dos
+    (tmp_path / "v.json").write_text(json.dumps({"tareas": {"shortest_path": {"grupo": "mapas", "niveles": [1]}}}))
+    assert "no se pueden practicar" in _orden("fabricar", "practica", "--semilla", 1, "--tareas", tmp_path / "v.json", "--salida", tmp_path / "x.jsonl").stderr
+
+
+def test_elegir_lee_niveles_que_ya_no_estan(segunda):
+    """La segunda ronda pudo contestarse con una versión que tenía circuit_logic en el nivel 4: se lee y se descarta, sin pararse."""
+    viejas = [e | {"tipo": "circuit_logic", "id": f"v{i}", "entrada": {"answer": str(i % 2), "metadata": {}}} for i, e in enumerate(segunda[:16])]
+    r = g.elegir(g.medir(viejas + segunda, _inventar(viejas, {("circuit_logic", n): (8, 0) for n in range(4, 8)}) + _inventar(segunda, {("ab", 4): (8, 0)})))
+    assert "(aider)" in r["descartes"]["circuit_logic"] and set(r["tareas"]) == {"ab"}
+
+
+def test_elegir_avisa_si_quedan_pocas(calibrar, tmp_path):
+    guardar_jsonl(tmp_path / "c.jsonl", calibrar)
+    casos = {5: {("spiral_matrix", 1): (8, 0), ("count_bits", 1): (8, 0), ("largest_island", 1): (8, 0), ("cryptarithm", 1): (8, 0), ("string_insertion", 1): (8, 0)}, 2: {("spiral_matrix", 1): (8, 0), ("count_bits", 1): (8, 0)}}
+    for cuantas, dentro in casos.items():
+        rs = _inventar(calibrar, dentro)
+        guardar_jsonl(tmp_path / "r.jsonl", rs + rs[:3] + [{**rs[0], "id": "otra"}])  # repetidas y de otra pregunta: no cuentan
+        s = _orden("elegir", tmp_path / "r.jsonl", tmp_path / "c.jsonl", "--salida", tmp_path / "t.json")
+        assert s.returncode == (0 if cuantas >= 3 else 1), s.stderr
+        assert "QUEDAN MENOS DE 6" in s.stdout and len(leer_json(tmp_path / "t.json")["tareas"]) == cuantas == len(g.leer_tareas(tmp_path / "t.json"))
+    r = g.elegir(g.medir(calibrar, rs[:200]))  # faltan respuestas: esas parejas no se pueden juzgar
+    assert any("solo hay" in x for x in r["descartes"].values())
+
+
+HUECOS_FIJOS = (11, 2, 15)  # calculados una vez, el 30-12-2026

@@ -46,6 +46,23 @@ def plano_inicial(formas: dict, azar: bytes) -> np.ndarray:
     return p
 
 
+PARTE = "parte.safetensors"  # el añadido del que parte una carrera, si no empieza de cero
+
+
+def partida(conf: dict, carpeta) -> np.ndarray:
+    """El añadido con el que empieza una carrera: el que sale de su sorteo o, si sigue desde lo ya aprendido (`parte_de`), el de ese fichero."""
+    formas = {n: tuple(f) for n, f in conf["formas"].items()}
+    if not conf.get("parte_de"):
+        return plano_inicial(formas, bytes.fromhex(conf["azar"]))
+    f = Path(carpeta) / PARTE
+    if not f.exists() or hashlib.sha256(f.read_bytes()).hexdigest() != conf["parte_de"]:
+        raise SystemExit(f"{f} no es el añadido del que parte la carrera")
+    x = leer_copia(f, formas)
+    if conf.get("huella", h := huella(x)) != h:  # con ella se demuestra que sigue a otra carrera: que no diga la que no es
+        raise SystemExit(f"{f} no tiene la huella que dice la carrera")
+    return x
+
+
 def huella(plano: np.ndarray) -> str:
     return hashlib.sha256(plano.astype("<f4", copy=False).tobytes()).hexdigest()
 
@@ -90,13 +107,24 @@ def desempaquetar(b: bytes, n: int, bits: int) -> np.ndarray:
     return x
 
 
+def punto(a: np.ndarray, b: np.ndarray, trozo=1 << 20) -> float:
+    """El producto de dos gradientes, en doble precisión. A trozos: enteros, con el modelo grande, ocupan más de medio GB cada vez, y a una mesa le llegan varios a la vez."""
+    return sum(float(np.dot(a[i:i + trozo].astype(np.float64), b[i:i + trozo].astype(np.float64))) for i in range(0, len(a), trozo))
+
+
 # --- El paso ---
 
 
 def ritmo(paso: int, usados: float, a: dict) -> float:
-    """Tasa de un paso: sube en línea recta y baja en coseno hasta el final fijado, contado en pasos o en segundos de reloj."""
-    if paso < a["subida"]:
-        return a["lr"] * (paso + 1) / a["subida"]
+    """Tasa de un paso: sube en línea recta y baja en coseno hasta el final fijado, contado en pasos o en segundos de reloj.
+
+    Por reloj también se sube: `subida` son pasos de los que se cierran a su hora. Un equipo solo da menos pasos y más largos que cuatro juntos, y así
+    la tasa va igual en todos.
+    """
+    if a["minutos"] and a["segundos"] and not a["pasos"]:
+        paso = usados / a["segundos"]
+    if paso < a["subida"] - 1e-9:
+        return a["lr"] * min(1.0, (paso + 1) / a["subida"])
     if a["pasos"]:
         x = (paso - a["subida"]) / max(1, a["pasos"] - a["subida"])
     elif a["minutos"]:
@@ -138,13 +166,29 @@ def sobre(cabeza: dict, carga: bytes = b"") -> bytes:
 
 
 def abrir_sobre(b: bytes) -> tuple[dict, bytes]:
-    n, = struct.unpack_from("<I", b)
+    n = struct.unpack_from("<I", b)[0] if len(b) >= 4 else len(b)
     if n > len(b) - 4:
         raise ValueError("mensaje cortado")
     return json.loads(b[4:4 + n]), b[4 + n:]
 
 
 # --- Copias del añadido ---
+
+
+def leer_copia(ruta, formas: dict) -> np.ndarray:
+    """El plano de un añadido como lo deja `guardar_copia`. ValueError si no tiene justo esas matrices."""
+    b, p = Path(ruta).read_bytes(), np.zeros(tamano(formas), np.float32)
+    n = struct.unpack_from("<Q", b)[0] if len(b) >= 8 else len(b)
+    if n > len(b) - 8:
+        raise ValueError("no es un añadido")
+    cab = {k: x for k, x in json.loads(b[8:8 + n]).items() if k != "__metadata__"}
+    if {k: (x["dtype"], tuple(x["shape"])) for k, x in cab.items()} != {k: ("F32", tuple(f)) for k, f in formas.items()}:
+        raise ValueError("el añadido no es para este modelo, o tiene otras matrices")
+    for k, m in repartir(p, formas).items():
+        m[:] = np.frombuffer(b, "<f4", m.size, 8 + n + cab[k]["data_offsets"][0]).reshape(m.shape)
+    if not np.isfinite(p).all():
+        raise ValueError("hay valores que no son números finitos")
+    return p
 
 
 def guardar_copia(plano: np.ndarray, formas: dict, carpeta, origen: str, r: int, alfa: int) -> str:

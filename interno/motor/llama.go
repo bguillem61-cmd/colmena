@@ -58,7 +58,7 @@ type CfgLlama struct {
 	Modelo      string       // ruta del fichero del modelo; vacía = Datos/modelos/<archivo del manifiesto>
 	Parche      string       // ruta del parche; vacía = Datos/modelos/<archivo del parche>
 	Hilos       int          // 0 = núcleos físicos menos uno
-	Dispositivo string       // vacío = procesador; "grafica" = primera tarjeta gráfica (experimental)
+	Dispositivo string       // vacío = procesador; Automatico = la tarjeta gráfica si el modelo cabe; "grafica" = la primera que haya (experimental); "procesador" = solo él
 	SinRecuerdo bool         // olvidar cada conversación nada más contestarla, aunque la misma persona siga
 	Aviso       func(string) // mensajes de estado para la persona; puede ser nil
 }
@@ -80,6 +80,8 @@ type Llama struct {
 	mu        sync.Mutex // protege lo que sigue; nunca se espera nada largo con él tomado
 	info      Info
 	aparato   string // tarjeta gráfica en uso; vacío = procesador
+	fuera     bool   // con la tarjeta: los especialistas, en la memoria del ordenador
+	cache     int64  // y cuántos MiB de tarjeta se dejan para los que más se usan
 	proc      *proceso
 	caidas    []time.Time
 	causa     error // de la última caída
@@ -124,8 +126,11 @@ func (m *Llama) abrir(ctx context.Context) (err error) {
 		return fmt.Errorf("este programa trae el motor %s y el modelo pide el %s: hay que actualizar el programa", VersionMotor, man.Motor)
 	}
 	m.base = NuevaBase(m, man.Fin, man.Prohibidas)
-	if m.carpeta, err = BuscarCarpeta(cfg.Carpeta, cfg.Datos); err != nil {
+	if m.carpeta, err = CarpetaPara(cfg.Carpeta, cfg.Datos, man); err != nil {
 		return err
+	}
+	if cfg.Dispositivo == "" && man.Modelo.Especialistas > 0 {
+		cfg.Dispositivo, m.cfg.Dispositivo = Automatico, Automatico
 	}
 	if m.modelo, err = rutaFichero(cfg.Modelo, cfg.Datos, man.Modelo.Archivo); err != nil {
 		return err
@@ -147,7 +152,7 @@ func (m *Llama) abrir(ctx context.Context) (err error) {
 		}
 		m.info.Parche = strings.ToLower(p.Sha256)
 	}
-	if cfg.Dispositivo != "" {
+	if cfg.Dispositivo != "" && cfg.Dispositivo != "procesador" {
 		if err = m.elegirGrafica(ctx); err != nil {
 			return err
 		}
@@ -174,8 +179,8 @@ func Preparar(ctx context.Context, datos string, man tipos.Manifiesto, avance fu
 		return c, err
 	}
 	var err error
-	if c.Carpeta, err = BuscarCarpeta("", ""); err != nil { // si el instalador ya trajo el motor, no se baja
-		if c.Carpeta, err = descarga.Motor(ctx, datos, de("motor")); err != nil {
+	if c.Carpeta, err = CarpetaPara("", "", man); err != nil { // si el instalador ya trajo el motor, no se baja
+		if c.Carpeta, err = descarga.MotorVariante(ctx, datos, VarianteMotor(man), de("motor")); err != nil {
 			return c, err
 		}
 	}
@@ -271,15 +276,25 @@ func rutaFichero(pedida, datos, nombre string) (string, error) {
 
 // argumentos fijos: con otros distintos cambiaría el ruido o se gastaría más memoria.
 func (m *Llama) argumentos() ([]string, error) {
-	n := strconv.Itoa(m.hilos())
+	n, lote := strconv.Itoa(m.hilos()), "256"
+	d, fuera, cache := m.grafica()
+	if d != "" && m.cfg.Manifiesto.Modelo.Especialistas > 0 {
+		lote = "512"
+	}
 	a := []string{"-m", m.modelo, "--host", "127.0.0.1", "--port", "0", "-c", strconv.Itoa(fichasContexto), "-np", "1",
-		"-b", "256", "-ub", "256", "-fa", "off", "-ctk", "f16", "-ctv", "f16", "-fit", "off", "--swa-full",
+		"-b", lote, "-ub", lote, "-fa", "off", "-ctk", "f16", "-ctv", "f16", "-fit", "off", "--swa-full",
 		"-ctxcp", "0", "-cram", "0", "-lzm", "on", "--no-mmproj", "--no-ui", "--no-slots", "--offline",
 		"--cors-origins", "localhost", "--reasoning", "off", "-t", n, "-tb", n, "--prio", "-1", "--log-colors", "off", "-lv", "3"}
-	if d := m.grafica(); d == "" {
+	if d == "" {
 		a = append(a, "--device", "none", "--no-op-offload")
 	} else {
 		a = append(a, "--device", d, "-ngl", "all", "-sm", "none")
+		if fuera {
+			a = append(a, "-cmoe")
+		}
+		if fuera && cache >= cacheMinima { // medido en una RTX 3060 de 12 GB: con 7.000 MiB escribe a 33 fichas por segundo y lee a 528; sin esto, a 19 y a 152
+			a = append(a, "-lm", "none", "--moe-cache-mib", strconv.FormatInt(cache, 10))
+		}
 	}
 	if p := m.cfg.Manifiesto.Parche; p != nil {
 		e := p.Escala
@@ -330,10 +345,10 @@ func (m *Llama) Reinicios() int {
 	return m.reinicios
 }
 
-func (m *Llama) grafica() string {
+func (m *Llama) grafica() (aparato string, fuera bool, cache int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.aparato
+	return m.aparato, m.fuera, m.cache
 }
 
 // enMarcha devuelve el motor si funciona. Si se ha caído lo apunta y dice si se puede arrancar otra
@@ -414,7 +429,7 @@ func (m *Llama) asegurar(ctx context.Context) (*proceso, error) {
 			return nil, err // no se arregla repitiendo
 		}
 		m.mu.Lock()
-		m.caidas, m.causa = append(m.caidas, time.Now()), err
+		m.caidas, m.causa, m.cache = append(m.caidas, time.Now()), err, m.cache/2 // quizá no cabía
 		rendirse := len(m.caidas) >= caidasMaximas && m.aparato == ""
 		m.mu.Unlock()
 		if rendirse {

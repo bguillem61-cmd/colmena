@@ -55,3 +55,20 @@ func TestLaPruebaCerradaNoSeConfundeConElEnsayo(t *testing.T) {
 		t.Error("una cuenta mal escrita debe avisar: si no, se quedaría fuera sin saberlo")
 	}
 }
+
+// La red definitiva paga por enseñar, y dice qué carreras y con qué vocabulario se corrigen: sin eso no se puede abrir.
+func TestLaDefinitivaPagaPorEnsenar(t *testing.T) {
+	p := Perfiles["definitivo"]
+	if p.Ensenar.Parte != 700 || len(p.Ensenar.Receta) != 64 || len(p.Ensenar.Vocabulario) != 64 || p.Ensenar.revisar(p) != nil {
+		t.Errorf("%+v %v", p.Ensenar, p.Ensenar.revisar(p))
+	}
+	p.Ensenar.Receta = ""
+	if p.Ensenar.revisar(p) == nil {
+		t.Error("se puede abrir sin decir qué carreras se pagan")
+	}
+	for _, n := range []string{"local", "ensayo-cerrado", "ensayo-publico"} {
+		if Perfiles[n].Ensenar != (Ensenar{}) {
+			t.Errorf("en %s lo dice cada prueba", n)
+		}
+	}
+}

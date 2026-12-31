@@ -2,10 +2,10 @@
  "v": 1,
  "nombre": "prueba cerrada",
  "tipo": "intentos",
- "banco": "53806a8914b066da820dd2b6577ebdf1407b11825d47a19e066f4b71ab79cbcc",
+ "banco": "a9f38697ac9da73cb7855f4dc46b42865f2f9b2ed12ab993e952ca22892d2650",
  "n": 320,
- "intentos": 2,
- "max_fichas": 384,
- "manifiesto": "d255e88c6405c023043dcf276177f3db09a51e9aab85f1fdbecd8b9f608d1d6c",
+ "intentos": 1,
+ "max_fichas": 512,
+ "manifiesto": "f3cd671b0d8291abe57006d89071fba2e2c6a61f3444e46c332df35b7e285d67",
  "desde": 0
 }

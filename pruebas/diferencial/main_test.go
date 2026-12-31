@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -24,6 +26,7 @@ func TestPasaPorTodasLasReglas(t *testing.T) {
 		"un recibo que cobra", "un repaso que cobra", "un repaso de un árbitro", "sin ningún árbitro", "seis puestos lo avalan", "seis puestos lo anulan", "arbitrado tras un cambio de manos",
 		"cuentas perdidas", "con historia", "sin historia", "historia de nadie", "historia de una cuenta", "historia de dos",
 		"abierta con gasto", "cerrada con gasto", "nadie trabaja", "menos del mínimo", "menos del mínimo con vales", "nada que repartir", "nada por crear",
+		"cobran por enseñar y por lo demás", "solo se cobra por enseñar", "enseñar no llega", "sin carrera que pagar", "cobra por las dos cosas",
 		"cobra lo hecho con dos modelos", "cobran dos trabajos a la vez", "un punto que vale otra cosa",
 	} {
 		falta[m] = true
@@ -127,6 +130,29 @@ func TestPasaPorTodasLasReglas(t *testing.T) {
 		case k.Uso.Sign() > 0:
 			hay(map[bool]string{true: "abierta con gasto", false: "cerrada con gasto"}[c.Abierta])
 		}
+		if x := k.Ensenado; x != nil {
+			enseñan, ambas := map[string]bool{}, false
+			for _, y := range x.Cuentas {
+				enseñan[sobre.Dir(y.Cuenta)] = true
+			}
+			deLoDemas := slices.ContainsFunc(k.Pagos, func(p libro.Pago) bool {
+				ambas = ambas || p.Puntos > 0 && enseñan[sobre.Dir(p.Cuenta)]
+				return p.Puntos > 0
+			})
+			switch paga := x.U.Sign() > 0; {
+			case x.Carrera == "":
+				hay("sin carrera que pagar")
+			case !paga:
+				hay("enseñar no llega")
+			case deLoDemas:
+				hay("cobran por enseñar y por lo demás")
+			default:
+				hay("solo se cobra por enseñar")
+			}
+			if x.U.Sign() > 0 && ambas {
+				hay("cobra por las dos cosas")
+			}
+		}
 		if c.Motivo == "" && !slices.ContainsFunc(c.Objetos, func(o objeto) bool { return o.T == tipos.TArbitraje }) {
 			hay("sin ningún árbitro")
 		}
@@ -138,4 +164,19 @@ func TestPasaPorTodasLasReglas(t *testing.T) {
 		t.Fatalf("en %d épocas no aparece nunca: %v", n, falta)
 	}
 	t.Logf("sin aparecer: %v", falta)
+}
+
+// Sin parte de enseñar, las cuentas son las de siempre, byte a byte. La huella está calculada con el programa de antes de que la hubiera
+// (133cbab): si esta prueba falla, los puestos sin poner al día y los nuevos dejarían de llegar a la misma raíz.
+func TestSinParteDeEnsenarNoCambiaNiUnByte(t *testing.T) {
+	comoAntes = true
+	defer func() { comoAntes = false }()
+	h := sha256.New()
+	for i := range 40 {
+		c, _, _ := uno(5000 + i)
+		fmt.Fprintf(h, "%s %s\n%s", c.Semilla, c.Raiz, c.Resumen)
+	}
+	if x := fmt.Sprintf("%x", h.Sum(nil)); x != "a468e798fced78281e5842fd50e3bd81179af1255a6ad079e5360ab11efc9ae5" {
+		t.Fatalf("las cuentas sin parte de enseñar han cambiado: %s", x)
+	}
 }

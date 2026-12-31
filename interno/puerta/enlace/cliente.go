@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -148,6 +149,9 @@ func (v *vigilado) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func (v *vigilado) CloseIdleConnections() { v.base.CloseIdleConnections() }
 
+// SinCertificado dice si vale una puerta sin https: solo en una red de prueba (interno/descarga lo pregunta).
+func (v *vigilado) SinCertificado() bool { return v.local }
+
 func resolver(ctx context.Context, nombre string) error {
 	if _, err := netip.ParseAddr(nombre); err == nil {
 		return nil // ya la ha mirado ComprobarURL
@@ -200,6 +204,52 @@ func ComprobarURL(u *url.URL) error {
 	return nil
 }
 
+type alLlegar struct{}
+
+// AlLlegar hace que, al leer una respuesta pedida con ese contexto, se llame a f con los bytes que van llegando.
+func AlLlegar(ctx context.Context, f func(n int)) context.Context {
+	return context.WithValue(ctx, alLlegar{}, f)
+}
+
+// Lo que tiene que llegar, como poco, en cada rato. Variables para probarlo sin esperar.
+var (
+	ratoParado   = 30 * time.Second
+	minimoEnRato = int64(600_000) // 20 KB por segundo
+)
+
+// SinPararse da un contexto para pedir algo grande. En vez de un plazo fijo, que en una línea lenta no llega nunca, se corta si deja de llegar.
+func SinPararse(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, corta := context.WithCancel(ctx)
+	var van atomic.Int64
+	go func() {
+		t := time.NewTicker(ratoParado)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if van.Swap(0) < minimoEnRato {
+					corta()
+					return
+				}
+			}
+		}
+	}()
+	return AlLlegar(ctx, func(n int) { van.Add(int64(n)) }), corta
+}
+
+type contado struct {
+	io.Reader
+	f func(int)
+}
+
+func (c contado) Read(b []byte) (int, error) {
+	n, err := c.Reader.Read(b)
+	c.f(n)
+	return n, err
+}
+
 // Pedir envía una petición JSON y lee la respuesta. Los errores del servidor llegan como *Fallo.
 func Pedir(ctx context.Context, c *http.Client, metodo, dir string, cuerpo, destino any, max int64) (int, error) {
 	var datos []byte
@@ -237,7 +287,11 @@ func PedirBytes(ctx context.Context, c *http.Client, metodo, dir string, datos [
 		return 0, err
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
+	cuerpo := io.Reader(resp.Body)
+	if f, si := ctx.Value(alLlegar{}).(func(int)); si {
+		cuerpo = contado{cuerpo, f}
+	}
+	b, err := io.ReadAll(io.LimitReader(cuerpo, max+1))
 	if err != nil {
 		return resp.StatusCode, err
 	}

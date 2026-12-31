@@ -278,7 +278,7 @@ func TestArbitroAveriado(t *testing.T) {
 			}
 			b.madurar(0)
 			b.pasos(3, time.Second)
-			k, _, _, err := b.as[3].calcularMias(context.Background(), 0)
+			k, err := b.as[3].calcularMias(context.Background(), 0)
 			if err != nil || (k.Motivo == "") != (c.bien > 0) {
 				t.Fatalf("%v %s", err, k.Motivo)
 			}
@@ -512,7 +512,7 @@ func TestArbitranLosPuestos(t *testing.T) {
 			}
 			b.madurar(0)
 			b.pasos(3, time.Second)
-			k, _, _, err := b.as[8].calcularMias(context.Background(), 0)
+			k, err := b.as[8].calcularMias(context.Background(), 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -582,7 +582,7 @@ func TestUnaCuentaParaVariosPuestos(t *testing.T) {
 		b.pasos(2, 0)
 		b.arbitrar()
 		b.pasos(1, 0)
-		k, _, _, err := b.as[7].calcularMias(context.Background(), 0)
+		k, err := b.as[7].calcularMias(context.Background(), 0)
 		if err != nil {
 			t.Fatal(err)
 		}

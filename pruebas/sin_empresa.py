@@ -54,32 +54,12 @@ def main():
     r.espera("cadena local", lambda: r.rpc("eth_chainId") == "0xa4b1", 30)
 
     # --- 1. La red de la empresa ---
-    serv = {}
-    for i, (s, p) in enumerate({"a": "0,3,6", "b": "1,4,7", "c": "2,5,8"}.items()):
-        x = r.corre([red, "claves", "--id", s, "--datos", d / "empresa" / s, "--puestos", p])
-        serv[s] = {"url": f"http://127.0.0.1:{base + i}", "publicas": json.loads(x.stdout), "pais": "ES"}
-        r.rpc("anvil_setBalance", serv[s]["publicas"]["servicio"], hex(10**18))
-    R, fred = red_de_empresa(d, red, serv)
+    R, fred, empresa = empresa_en_marcha(d, red, base)
     huella = hashlib.sha256(fred.read_bytes()).hexdigest()
     k = c2.Cadena(R)
-    empresa = [r.lanza("empresa-" + s, [red, "servidor", "--red", fred, "--datos", d / "empresa" / s, "--escucha", v["url"].split("//")[1],
-                                        "--ficheros", d / "ficheros"], d) for s, v in serv.items()]
-    for s, v in serv.items():
-        r.espera(f"servidor {s}", lambda: r.get(v["url"] + "/v1/salud") == b"ok", 90)
-    # El único árbitro de red.json es un ordenador aparte, sin puesto ni puerta.
-    empresa.append(r.lanza("empresa-arbitro", [red, "arbitro", "--red", fred, "--datos", d / "empresa/arbitro", "--estado", "20s"], d))
-    cuentas, nodos = [], []
-    for i in range(VOLUNTARIOS):
-        dn = d / f"voluntario{i + 1}"
-        r.corre([red, "cartera", "crear", "--datos", dn, "--sin-contrasena"])
-        cuentas.append(json.loads(r.corre([red, "cartera", "ver", "--datos", dn, "--json"]).stdout)["cuenta"].lower())
-        nodos.append(r.lanza(f"voluntario{i + 1}", [red, "nodo", "--red", fred, "--datos", dn, "--huecos", 1, "--estado", "0"], d))
-    dia, gen = R["perfil"]["dia"], R["contratos"]["genesis"]
-    epoca = lambda t=None: int(((t or time.time()) - gen) // (7 * dia))
-    proxima = lambda: k.leer("moneda", "proximaEpoca()")
-    pagadas = lambda: r.pagadas(k)
-    con_cuentas = lambda: [e for e in range(proxima()) if k.leer("caja", "epocas(uint32)", e)]  # también las cerradas en las que no cobró nadie
-    semanas = lambda: [k.leer("caja", "semanas(address)", x) for x in cuentas]
+    cuentas = voluntarios(d, red, fred)
+    v, dia = Vista(k, R, cuentas), R["perfil"]["dia"]
+    epoca, proxima, pagadas, con_cuentas, semanas = v.epoca, v.proxima, v.pagadas, v.con_cuentas, v.semanas
     hora("la empresa lleva los 9 puestos y 7 voluntarios trabajan", t0)
     r.espera("dos épocas pagadas", lambda: len(pagadas()) >= 2, 600, 1)
     r.espera("todos cobran", lambda: min(semanas()) >= 1 and k.leer("caja", "comprometido()") == 0, 90)
@@ -89,9 +69,7 @@ def main():
     rehechas, acabado = {}, threading.Event()
 
     def rehaz(e, puertas, puesto):
-        x = r.corre([red, "comprobar", "--red", fred, "--puerta", ",".join(puertas), "--epoca", e], mal=True, plazo=300)
-        y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puerta", puertas[0], "--puesto", puesto, "--epoca", e], mal=True, plazo=900)
-        rehechas[e] = "bien" if x.returncode == y.returncode == 0 else [(q, z.stdout[-300:] + z.stderr[-300:]) for q, z in (("red comprobar", x), ("contable2", y)) if z.returncode]
+        rehechas[e] = rehacer_epoca(red, fred, e, puertas, puesto)
     for e in pagadas():
         rehaz(e, R["puertas"], R["puestos"][0]["url"])
 
@@ -113,7 +91,7 @@ def main():
                 shutil.rmtree(d / f"voluntario{i + 1}/nodo/pruebas/{e}")
     muerte = time.time()
     fin_empresa, sillas0 = epoca(muerte), titulares(k)
-    senal = [int(k.crudo("liquidador", "asiento(uint256)", i)[2 + 128:2 + 192], 16) for i in range(9)]  # última señal de vida de cada puesto
+    senal = senales(k)
     pendientes = [e for e in range(proxima(), fin_empresa) if e not in antes]
     hora(f"TODA la empresa apagada y sus datos borrados. Quedan sin pagar las épocas {pendientes} y la mitad de la {fin_empresa}", t0)
     hora("las cuentas de las épocas pagadas ya no las tiene nadie" if a.sin_cuentas else
@@ -122,44 +100,29 @@ def main():
            all(not vive(u) for u in R["puertas"] + [p["url"] for p in R["puestos"]]), "ninguno", "alguno contesta")
 
     # --- 3. Dos ordenadores de fuera ---
-    fuera = {}
-    for i, quien in enumerate([[1, 2, 3, 4], [5, 6, 7]]):
-        s, url = f"fuera{i + 1}", f"http://127.0.0.1:{base + 11 + i}"
-        x = json.loads(r.corre([red, "claves", "--id", s, "--datos", d / s]).stdout)
-        r.rpc("anvil_setBalance", x["servicio"], hex(10**18))  # pagan ellos las comisiones
-        fuera[s] = {"url": url, "carteras": ",".join(str(d / f"voluntario{n}") for n in quien)}
-    urls = [x["url"] for x in fuera.values()]
-    for s, x in fuera.items():
-        x["proceso"] = r.lanza(s, [red, "servidor", "--red", fred, "--datos", d / s, "--escucha", x["url"].split("//")[1], "--cartera", x["carteras"],
-                                   "--arbitro", "--pedir-sillas", "--otras-puertas", ",".join(u for u in urls if u != x["url"]), "--responsable", "gente de fuera"], d)
-    for s, x in fuera.items():
-        r.espera(s, lambda: r.get(x["url"] + "/v1/salud") == b"ok", 90)
+    urls = gente_de_fuera(d, red, fred, base)
     for i in range(VOLUNTARIOS):  # lo único que se hace a mano: decir a cada voluntario una puerta nueva. red.json no se toca
         r.corre([red, "puertas", "añadir", urls[i % 2], "--datos", d / f"voluntario{i + 1}", "--red", fred])
     hora("dos ordenadores de fuera abren una puerta cada uno y se lo dicen a los voluntarios", t0)
 
     def rehacer():
+        vez = 0
         while not acabado.wait(1):
             l = [x["url"] for x in json.loads(r.get(urls[0] + "/v1/sillas"))["sillas"] if x["sobre"]]
             for e in con_cuentas() if len(l) >= 6 else []:
                 if rehechas.get(e) != "bien" and not (a.sin_cuentas and e in antes):
-                    rehaz(e, urls, l[0])
+                    rehaz(e, urls, l[vez % len(l)])  # cada vez otro: a uno recién ocupado pueden faltarle trabajos de una época que se pagó justo entonces
+                    vez += 1
     threading.Thread(target=rehacer, daemon=True).start()
 
     # --- 4. Los puestos cambian de manos ---
     vistos = {}
-
-    def nuevos():
-        for i, q in enumerate(titulares(k)):
-            if q != sillas0[i] and i not in vistos:
-                vistos[i] = time.time()
-                hora(f"puesto {i + 1} ocupado por el voluntario {cuentas.index(q) + 1} ({(time.time() - muerte) / dia:.0f} DIA después)", t0)
-        return len(vistos)
+    nuevos = lambda: puestos_nuevos(k, sillas0, cuentas, vistos, muerte, dia, lambda x: hora(x, t0))
     r.espera("seis puestos ocupados", lambda: nuevos() >= 6, 60 * dia + 7 * dia + 240, 1)
     seis = time.time()
     r.paso("los puestos pasan a quien trabajó, sin pedir permiso a nadie", all(q in cuentas or q == sillas0[i] for i, q in enumerate(titulares(k))),
            "cuentas de voluntarios", titulares(k))
-    callados = [(t - senal[i]) / dia for i, t, _ in k.cambios()[9:]]
+    callados = callaban(k, senal, dia)
     r.paso("ninguno se ocupa antes de 60 + 7 DIA de silencio de su dueño", min(callados) >= 67, "67 DIA o más", [round(x, 1) for x in callados])
 
     # --- 5. Lo pendiente se paga ---
@@ -208,6 +171,100 @@ def main():
     for t, que in marcas:
         print(f"  {t:5d} s  {que}")
     r.fin(d, a.conservar, t0, simulado)
+
+
+# ---------- lo que usa también sin_nosotros.py ----------
+def empresa_en_marcha(d, red, base, contesta=False):
+    """Tres servidores con los nueve puestos y, aparte, el árbitro. Todo lo suyo está en d/empresa. Con contesta, el primero responde a personas."""
+    serv = {}
+    for i, (s, p) in enumerate({"a": "0,3,6", "b": "1,4,7", "c": "2,5,8"}.items()):
+        x = r.corre([red, "claves", "--id", s, "--datos", d / "empresa" / s, "--puestos", p])
+        serv[s] = {"url": f"http://127.0.0.1:{base + i}", "publicas": json.loads(x.stdout), "pais": "ES"}
+        r.rpc("anvil_setBalance", serv[s]["publicas"]["servicio"], hex(10**18))
+    R, fred = red_de_empresa(d, red, serv)
+    ps = [r.lanza("empresa-" + s, [red, "servidor", "--red", fred, "--datos", d / "empresa" / s, "--escucha", v["url"].split("//")[1],
+                                   "--ficheros", d / "ficheros", *(["--contesta"] if contesta and s == "a" else [])], d) for s, v in serv.items()]
+    for s, v in serv.items():
+        r.espera(f"servidor {s}", lambda: r.get(v["url"] + "/v1/salud") == b"ok", 90)
+    # El único árbitro de red.json es un ordenador aparte, sin puesto ni puerta.
+    ps.append(r.lanza("empresa-arbitro", [red, "arbitro", "--red", fred, "--datos", d / "empresa/arbitro", "--estado", "20s"], d))
+    return R, fred, ps
+
+
+def voluntarios(d, red, fred):
+    """Siete ordenadores que ayudan, cada uno con su cartera. Devuelve sus cuentas."""
+    cuentas = []
+    for i in range(VOLUNTARIOS):
+        dn = d / f"voluntario{i + 1}"
+        r.corre([red, "cartera", "crear", "--datos", dn, "--sin-contrasena"])
+        cuentas.append(json.loads(r.corre([red, "cartera", "ver", "--datos", dn, "--json"]).stdout)["cuenta"].lower())
+        r.lanza(f"voluntario{i + 1}", [red, "nodo", "--red", fred, "--datos", dn, "--huecos", 1, "--estado", "0"], d)
+    return cuentas
+
+
+def gente_de_fuera(d, red, fred, base, mas=lambda i, url: []):
+    """Dos ordenadores de fuera, cada uno con una puerta y las carteras de varios voluntarios: con ellas piden los puestos que queden libres. Devuelve sus direcciones."""
+    fuera = {}
+    for i, quien in enumerate([[1, 2, 3, 4], [5, 6, 7]]):
+        s, url = f"fuera{i + 1}", f"http://127.0.0.1:{base + 11 + i}"
+        x = json.loads(r.corre([red, "claves", "--id", s, "--datos", d / s]).stdout)
+        r.rpc("anvil_setBalance", x["servicio"], hex(10**18))  # pagan ellos las comisiones
+        fuera[s] = {"url": url, "carteras": ",".join(str(d / f"voluntario{n}") for n in quien)}
+    urls = [x["url"] for x in fuera.values()]
+    for i, (s, x) in enumerate(fuera.items()):
+        r.lanza(s, [red, "servidor", "--red", fred, "--datos", d / s, "--escucha", x["url"].split("//")[1], "--cartera", x["carteras"],
+                    "--arbitro", "--pedir-sillas", "--otras-puertas", ",".join(u for u in urls if u != x["url"]), "--responsable", "gente de fuera", *mas(i, x["url"])], d)
+    for s, x in fuera.items():
+        r.espera(s, lambda: r.get(x["url"] + "/v1/salud") == b"ok", 90)
+    return urls
+
+
+class Vista:
+    """Lo que se mira en la cadena mientras dura la prueba."""
+
+    def __init__(s, k, R, cuentas):
+        s.k, s.dia, s.gen, s.cuentas = k, R["perfil"]["dia"], R["contratos"]["genesis"], cuentas
+
+    def epoca(s, t=None):
+        return int(((t or time.time()) - s.gen) // (7 * s.dia))
+
+    def proxima(s):
+        return s.k.leer("moneda", "proximaEpoca()")
+
+    def pagadas(s):
+        return r.pagadas(s.k)
+
+    def con_cuentas(s):
+        return [e for e in range(s.proxima()) if s.k.leer("caja", "epocas(uint32)", e)]  # también las cerradas en las que no cobró nadie
+
+    def semanas(s):
+        return [s.k.leer("caja", "semanas(address)", x) for x in s.cuentas]
+
+
+def rehacer_epoca(red, fred, e, puertas, puesto):
+    """Las cuentas de una época desde cero, con los dos programas. «bien», o lo que diga el que falle."""
+    x = r.corre([red, "comprobar", "--red", fred, "--puerta", ",".join(puertas), "--epoca", e], mal=True, plazo=300)
+    y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puerta", puertas[0], "--puesto", puesto, "--epoca", e], mal=True, plazo=900)
+    return "bien" if x.returncode == y.returncode == 0 else [(q, z.stdout[-300:] + z.stderr[-300:]) for q, z in (("red comprobar", x), ("contable2", y)) if z.returncode]
+
+
+def senales(k):
+    """La última señal de vida de cada puesto, según el contrato."""
+    return [int(k.crudo("liquidador", "asiento(uint256)", i)[2 + 128:2 + 192], 16) for i in range(9)]
+
+
+def callaban(k, senal, dia):
+    """Cuántos DIA llevaba callado el dueño de cada puesto cuando cambió de manos."""
+    return [(t - senal[i]) / dia for i, t, _ in k.cambios()[9:]]
+
+
+def puestos_nuevos(k, antes, cuentas, vistos, muerte, dia, hora):
+    """Cuántos puestos han cambiado de manos. Apunta en vistos los que ve por primera vez."""
+    for i, q in enumerate(titulares(k)):
+        if q != antes[i] and i not in vistos:
+            vistos[i] = time.time()
+            hora(f"puesto {i + 1} ocupado por el voluntario {cuentas.index(q) + 1} ({(time.time() - muerte) / dia:.0f} DIA después)")
+    return len(vistos)
 
 
 def vive(u):

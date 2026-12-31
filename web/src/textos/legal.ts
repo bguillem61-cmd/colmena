@@ -56,7 +56,7 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
         [
           "Quién más los recibe",
           [
-            "Las empresas que nos alquilan los servidores: OVH (Francia), Akamai (Suecia) y DigitalOcean (Países Bajos). Trabajan para nosotros con el contrato de datos que traen sus condiciones.",
+            "Las empresas que nos alquilan los servidores: OVH (servidor en Alemania), Akamai (Suecia) y DigitalOcean (Países Bajos). Trabajan para nosotros con el contrato de datos que traen sus condiciones.",
             "La página y el programa leen la moneda en la red pública Arbitrum One. El programa habla además con el sorteo público y con el sitio de donde baja la IA.",
             "El programa mira cada 6 horas si hay una versión nueva, en el sitio público donde se avisa de ellas.",
             "Esos servicios no son nuestros. Ven tu dirección de internet, nunca tus preguntas.",
@@ -212,7 +212,7 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
         [
           "Who else receives it",
           [
-            "The companies that rent us the servers: OVH (France), Akamai (Sweden) and DigitalOcean (the Netherlands). They work for us under the data contract that comes with their terms.",
+            "The companies that rent us the servers: OVH (server in Germany), Akamai (Sweden) and DigitalOcean (the Netherlands). They work for us under the data contract that comes with their terms.",
             "This page and the program read the coin from the public network Arbitrum One. The program also talks to the public draw and to the site it downloads the AI from.",
             "The program checks every 6 hours whether there is a new version, on the public site where they are announced.",
             "Those services are not ours. They see your internet address, never your questions.",

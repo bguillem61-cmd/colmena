@@ -1,5 +1,6 @@
-// Paquete acciones: lo que deciden los nueve puestos fuera de los pagos de cada semana. Son tres cosas y ninguna más: aprobar una
-// vigencia (qué trabajos se hacen y con qué modelo), cambiar a quien ocupa un puesto y pagar algo del fondo común.
+// Paquete acciones: lo que deciden los nueve puestos fuera de los pagos de cada semana. Son cinco cosas y ninguna más: aprobar una
+// vigencia (qué trabajos se hacen y con qué modelo), aprobar la nota de una semana (cuánto ha mejorado el modelo), aprobar una versión
+// del programa, cambiar a quien ocupa un puesto y pagar algo del fondo común.
 //
 // Cada decisión es un fichero que se entiende leyéndolo. De él salen, siempre igual, la acción que admite el contrato Liquidador
 // y lo que firma cada puesto. La sal es la huella del fichero: quien firma, firma también el motivo y la fecha.
@@ -20,22 +21,26 @@ import (
 	"unicode/utf8"
 
 	"colmena/interno/cadena"
+	"colmena/interno/notas"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/versiones"
 	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// Accion es el fichero de una decisión. Lleva una sola de las tres cosas.
+// Accion es el fichero de una decisión. Lleva una sola de las cinco cosas.
 type Accion struct {
 	V        int       `json:"v"`
 	Red      string    `json:"red"` // contrato Liquidador, en minúsculas
 	Vigencia *Vigencia `json:"vigencia,omitempty"`
 	Puesto   *Puesto   `json:"puesto,omitempty"`
 	Pago     *Pago     `json:"pago,omitempty"`
+	Version  *Version  `json:"version,omitempty"`
+	Nota     *Nota     `json:"nota,omitempty"`
 	Motivo   string    `json:"motivo"`
 	// TrasVeto confirma algo que ya se vetó: hacen falta 8 firmas y no se puede volver a vetar.
 	TrasVeto bool      `json:"tras_veto,omitempty"`
@@ -60,6 +65,25 @@ type Puesto struct {
 type Pago struct {
 	A       string `json:"a"`
 	Monedas string `json:"monedas"` // «1200,5»
+}
+
+// Version aprueba una versión del programa (interno/versiones).
+type Version struct {
+	Numero    int    `json:"numero"`    // 1, 2, 3…: no es el que ve la gente, que está en la ficha
+	Sha256    string `json:"sha256"`    // de su ficha, que lleva el de cada paquete
+	Direccion string `json:"direccion"` // dónde está publicada la ficha: una pista, nada más
+}
+
+// Nota aprueba la de una semana (interno/notas): de qué carrera es y cuánto ha mejorado el modelo. De ahí sale cuánto se crea por enseñar.
+type Nota struct {
+	Semana    uint32 `json:"semana"`
+	Sha256    string `json:"sha256"`
+	Direccion string `json:"direccion"` // dónde está publicada
+}
+
+// Aprobada es lo mismo como lo entiende interno/versiones.
+func (v Version) Aprobada() versiones.Aprobada {
+	return versiones.Aprobada{N: v.Numero, Sha256: v.Sha256, Direccion: v.Direccion}
 }
 
 const maxMotivo = 300
@@ -98,7 +122,7 @@ func Leer(b []byte) (Accion, error) {
 // revisar mira lo que se puede saber sin salir del fichero.
 func (a Accion) revisar() error {
 	n := 0
-	for _, hay := range []bool{a.Vigencia != nil, a.Puesto != nil, a.Pago != nil} {
+	for _, hay := range []bool{a.Vigencia != nil, a.Puesto != nil, a.Pago != nil, a.Version != nil, a.Nota != nil} {
 		if hay {
 			n++
 		}
@@ -109,7 +133,7 @@ func (a Accion) revisar() error {
 	case a.V != 1 || !enlace.EsDir(a.Red):
 		return errors.New("la acción no dice bien de qué red es")
 	case n != 1:
-		return errors.New("una acción hace una sola cosa: vigencia, puesto o pago")
+		return errors.New("una acción hace una sola cosa: vigencia, puesto, pago, version o nota")
 	case strings.TrimSpace(a.Motivo) == "" || strings.TrimSpace(a.Motivo) != a.Motivo || utf8.RuneCountInString(a.Motivo) > maxMotivo || strings.ContainsFunc(a.Motivo, raro):
 		return fmt.Errorf("falta el motivo, o no cabe en una línea de %d letras", maxMotivo)
 	case a.Caduca.Location() != time.UTC || a.Caduca.Nanosecond() != 0 || u <= 0 || u >= 1<<40:
@@ -122,6 +146,10 @@ func (a Accion) revisar() error {
 		return errors.New("la acción no dice bien qué puesto cambia, quién sale y quién entra")
 	case a.Pago != nil && (!esCuenta(a.Pago.A) || a.Pago.cantidad() == nil):
 		return errors.New("la acción no dice bien a quién se paga y cuánto")
+	case a.Version != nil && (a.Version.Numero < 1 || !enlace.EsID(a.Version.Sha256)):
+		return errors.New("la acción no dice bien qué versión del programa aprueba")
+	case a.Nota != nil && !enlace.EsID(a.Nota.Sha256):
+		return errors.New("la acción no dice bien qué nota aprueba")
 	}
 	return nil
 }
@@ -160,13 +188,18 @@ func (a Accion) ParaElContrato(red perfil.Red) (r cadena.Accion, id [32]byte, er
 // llamada dice a qué contrato se llama y con qué datos.
 func (a Accion) llamada(red perfil.Red) (destino common.Address, datos []byte, err error) {
 	k := red.Contratos
+	aprobar := func(que [32]byte, huella, direccion string) error {
+		sha, _ := hex.DecodeString(huella)
+		destino, datos = common.HexToAddress(k.Registro), cadena.DatosDeAprobar(que, [32]byte(sha), direccion)
+		return publica(direccion, red.Perfil.Nombre == "local")
+	}
 	switch {
 	case a.Vigencia != nil:
-		if err := publica(a.Vigencia.Direccion, red.Perfil.Nombre == "local"); err != nil {
-			return destino, nil, err
-		}
-		sha, _ := hex.DecodeString(a.Vigencia.Sha256)
-		destino, datos = common.HexToAddress(k.Registro), cadena.DatosDeAprobar(vigencias.Clave(a.Vigencia.Numero), [32]byte(sha), a.Vigencia.Direccion)
+		err = aprobar(vigencias.Clave(a.Vigencia.Numero), a.Vigencia.Sha256, a.Vigencia.Direccion)
+	case a.Version != nil:
+		err = aprobar(versiones.Clave(a.Version.Numero), a.Version.Sha256, a.Version.Direccion)
+	case a.Nota != nil:
+		err = aprobar(notas.Clave(a.Nota.Semana), a.Nota.Sha256, a.Nota.Direccion)
 	case a.Puesto != nil:
 		destino, datos = common.HexToAddress(k.Liquidador), cadena.DatosDeNombrar(a.Puesto.Numero-1, common.HexToAddress(a.Puesto.Sale), common.HexToAddress(a.Puesto.Entra))
 	default:
@@ -177,7 +210,7 @@ func (a Accion) llamada(red perfil.Red) (destino common.Address, datos []byte, e
 		}
 		destino, datos = common.HexToAddress(k.Moneda), cadena.DatosDePagar(common.HexToAddress(a.Pago.A), a.Pago.cantidad())
 	}
-	if destino == (common.Address{}) {
+	if err == nil && destino == (common.Address{}) {
 		err = errors.New("esta red no tiene el contrato que hace falta para eso")
 	}
 	return destino, datos, err
@@ -221,8 +254,13 @@ func Describir(red perfil.Red, a cadena.Accion) string {
 	if x := es(k.Registro, "Registro", "aprobar"); x != nil {
 		sha, donde := hex.EncodeToString(bytes32(x[1])), unaLinea(x[2].(string))
 		for n := 1; n <= 5000; n++ {
-			if vigencias.Clave(n) == x[0].([32]byte) {
+			switch x[0].([32]byte) {
+			case vigencias.Clave(n):
 				return fmt.Sprintf("Aprueba la vigencia %d: qué trabajos hace la red, con qué modelo y desde cuándo. Su fichero está en %s y su sha256 es %s.", n, donde, sha)
+			case versiones.Clave(n):
+				return fmt.Sprintf("Aprueba la versión nº %d del programa: se ofrecerá a todos los ordenadores, y nadie la instala sin pulsar. Su ficha está en %s y su sha256 es %s.", n, donde, sha)
+			case notas.Clave(uint32(n - 1)):
+				return fmt.Sprintf("Aprueba la nota de la semana %d: cuánto ha mejorado el modelo y en qué carrera se le enseñó. De ella sale cuánto se crea esa semana por enseñar. Está en %s y su sha256 es %s.", n-1, donde, sha)
 			}
 		}
 		return fmt.Sprintf("Aprueba en el Registro algo que este programa no conoce (%x). Su fichero está en %s y su sha256 es %s.", x[0], donde, sha)

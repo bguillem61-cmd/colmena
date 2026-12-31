@@ -6,6 +6,7 @@
 package descarga
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -21,9 +23,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -43,6 +47,14 @@ var (
 	sinDatos    = 45 * time.Second // corte de una conexión que no avanza
 	esperaCorta = 2 * time.Second  // primera espera entre reintentos
 	reintentos  = 4                // seguidos y sin avanzar nada, por fuente
+	ventana     = 10 * time.Second // cada cuánto se mira si una fuente da lo bastante
+)
+
+// Bytes por segundo. Con menos del primero, el mismo que exige una puerta a quien baja de ella, una fuente pierde el turno si queda otra por
+// probar. Con menos del segundo no se espera a ninguna: a ese paso no acabaría nunca.
+const (
+	ritmoMinimo = 32 << 10
+	goteo       = 1 << 10
 )
 
 var reSha = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -57,13 +69,85 @@ func Modelo(ctx context.Context, datos string, man tipos.Manifiesto, avance func
 	return Fichero(ctx, CarpetaModelos(datos), x.Archivo, x.Sha256, x.Bytes, x.Fuentes, avance)
 }
 
+// Libre dice cuántos bytes quedan libres en el disco de una carpeta.
+func Libre(dir string) (uint64, error) { return espacioLibre(dir) }
+
+// Reserva es lo que los registros de lo que se enseña dejan siempre libre en ese disco: la octava parte, y entre 5 y 8 GB. Con menos de 4 libres un puesto ya no admite a gente nueva
+// (asiento.Limites), y eso no puede pasar por culpa de lo que se guarda aquí.
+func Reserva(dir string) int64 {
+	const menos, mas = 5 << 30, 8 << 30
+	if t, err := tamanoDisco(dir); err == nil && t > 0 {
+		return int64(min(max(t/8, menos), mas))
+	}
+	return mas
+}
+
+// QuedaPoco dice si a ese disco le falta poco para llegar a la reserva: es hora de borrar antes lo que ya no hace falta aquí.
+func QuedaPoco(dir string) bool {
+	n, err := espacioLibre(dir)
+	return err == nil && n < uint64(Reserva(dir)/2*3)
+}
+
 // Parche baja la mejora del manifiesto. Devuelve "" si el modelo no lleva ninguna.
 func Parche(ctx context.Context, datos string, man tipos.Manifiesto, avance func(hechos, total int64)) (string, error) {
+	return ParcheDe(ctx, nuevoHTTP(), datos, man, nil, avance)
+}
+
+// ParcheDe es lo mismo y, si no la da nadie de los que dice el manifiesto, la pide a unas puertas de la red por su sha256: la guardan mientras se usa. Así no depende de que
+// siga en marcha el sitio donde se publicó. h no debe visitar direcciones internas: una puerta la pone cualquiera.
+func ParcheDe(ctx context.Context, h *http.Client, datos string, man tipos.Manifiesto, puertas []string, avance func(hechos, total int64)) (string, error) {
 	x := man.Parche
 	if x == nil {
 		return "", nil
 	}
-	return Fichero(ctx, CarpetaModelos(datos), x.Archivo, x.Sha256, x.Bytes, x.Fuentes, avance)
+	l := slices.Clone(x.Fuentes)
+	for _, p := range puertas {
+		if u := strings.TrimRight(p, "/") + "/v1/ficheros/" + strings.ToLower(x.Sha256); !slices.Contains(l, u) {
+			l = append(l, u)
+		}
+	}
+	return FicheroDe(ctx, h, CarpetaModelos(datos), x.Archivo, x.Sha256, x.Bytes, l, avance)
+}
+
+// DeAqui deja en la carpeta de los modelos algo que otra pieza de este mismo programa ya tiene guardado con su sha256 por nombre, y dice si lo ha encontrado: así no se baja de internet lo que ya está
+// aquí. Se compara entero antes de darlo por bueno.
+func DeAqui(ctx context.Context, datos, nombre, sha string, bytes int64, carpetas ...string) bool {
+	sha, ruta := strings.ToLower(sha), filepath.Join(CarpetaModelos(datos), nombre)
+	if !NombreValido(nombre) || !reSha.MatchString(sha) || Comprobar(ctx, ruta, sha, bytes) == nil {
+		return false // ya está, o no se puede
+	}
+	for _, d := range carpetas {
+		for _, n := range []string{sha, sha + filepath.Ext(nombre)} {
+			de := filepath.Join(d, n)
+			if Comprobar(ctx, de, sha, bytes) != nil || os.MkdirAll(filepath.Dir(ruta), 0o755) != nil {
+				continue
+			}
+			nueva := ruta + ".aqui"
+			_ = os.Remove(nueva)
+			if (os.Link(de, nueva) == nil || copiar(de, nueva) == nil) && Comprobar(ctx, nueva, sha, bytes) == nil && os.Rename(nueva, ruta) == nil {
+				return true
+			}
+			_ = os.Remove(nueva)
+		}
+	}
+	return false
+}
+
+func copiar(de, a string) (err error) {
+	f, err := os.Open(de)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	g, err := os.Create(a)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, g.Close()) }()
+	if _, err = io.Copy(g, f); err != nil {
+		return err
+	}
+	return g.Sync()
 }
 
 // Quitar borra ficheros de modelos que ya no hacen falta. No es un error que no estén.
@@ -115,23 +199,48 @@ func Comprobar(ctx context.Context, ruta, sha string, bytes int64) error {
 	if bytes > 0 && i.Size() != bytes {
 		return fmt.Errorf("%w: %s ocupa %d bytes y debería ocupar %d", ErrContenido, filepath.Base(ruta), i.Size(), bytes)
 	}
+	suyo, err := resumir(ctx, f, i)
+	if err != nil {
+		return err
+	}
+	if suyo != sha {
+		return fmt.Errorf("%w: el sha256 de %s es %s y debería ser %s", ErrContenido, filepath.Base(ruta), suyo, sha)
+	}
+	return nil
+}
+
+// Sha256 de un fichero. Dentro de una misma ejecución no se repite la cuenta si no ha cambiado.
+func Sha256(ctx context.Context, ruta string) (string, error) {
+	f, err := os.Open(ruta)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	i, err := f.Stat()
+	if err != nil {
+		return "", err
+	}
+	if !i.Mode().IsRegular() {
+		return "", fmt.Errorf("%s no es un fichero normal", ruta)
+	}
+	return resumir(ctx, f, i)
+}
+
+func resumir(ctx context.Context, f *os.File, i os.FileInfo) (string, error) {
 	vistosMu.Lock()
-	v, ok := vistos[ruta]
+	v, ok := vistos[f.Name()]
 	vistosMu.Unlock()
 	if !ok || v.bytes != i.Size() || !v.fecha.Equal(i.ModTime()) {
 		h := sha256.New()
 		if _, err := io.CopyBuffer(h, lectorCtx{ctx, f}, make([]byte, 1<<20)); err != nil {
-			return err
+			return "", err
 		}
 		v = visto{i.Size(), i.ModTime(), hex.EncodeToString(h.Sum(nil))}
 		vistosMu.Lock()
-		vistos[ruta] = v
+		vistos[f.Name()] = v
 		vistosMu.Unlock()
 	}
-	if v.sha != sha {
-		return fmt.Errorf("%w: el sha256 de %s es %s y debería ser %s", ErrContenido, filepath.Base(ruta), v.sha, sha)
-	}
-	return nil
+	return v.sha, nil
 }
 
 type lectorCtx struct {
@@ -170,6 +279,12 @@ func NombreValido(n string) bool {
 // por "|". También valen los registros de imágenes (Docker Hub, GitHub) que dan un pase anónimo.
 // avance puede ser nil; se llama como mucho unas cinco veces por segundo.
 func Fichero(ctx context.Context, dir, nombre, sha string, bytes int64, fuentes []string, avance func(hechos, total int64)) (string, error) {
+	return FicheroDe(ctx, nuevoHTTP(), dir, nombre, sha, bytes, fuentes, avance)
+}
+
+// FicheroDe es como Fichero con otro cliente HTTP. Si las fuentes las puede poner cualquiera, tiene que ser uno que no visite direcciones
+// internas, tampoco tras una redirección (enlace.NuevoHTTP).
+func FicheroDe(ctx context.Context, h *http.Client, dir, nombre, sha string, bytes int64, fuentes []string, avance func(hechos, total int64)) (string, error) {
 	sha = strings.ToLower(sha)
 	switch {
 	case !NombreValido(nombre):
@@ -195,7 +310,7 @@ func Fichero(ctx context.Context, dir, nombre, sha string, bytes int64, fuentes 
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	d := &bajada{ruta: ruta, sha: sha, bytes: bytes, avance: avance}
+	d := &bajada{http: h, ruta: ruta, sha: sha, bytes: bytes, avance: avance}
 	d.parcial = parcialDe(ruta, sha)
 	if err := d.abrir(ctx); err != nil {
 		return "", err
@@ -233,6 +348,20 @@ func AMedias(datos string, man tipos.Manifiesto) int64 {
 	return min(i.Size(), man.Modelo.Bytes)
 }
 
+// EspacioLibre dice cuántos bytes quedan en el disco donde está, o estará, una carpeta. 0 si no se sabe.
+func EspacioLibre(dir string) uint64 {
+	for {
+		if n, err := espacioLibre(dir); err == nil {
+			return n
+		}
+		arriba := filepath.Dir(dir)
+		if arriba == dir {
+			return 0
+		}
+		dir = arriba
+	}
+}
+
 // Tamano escribe una cantidad de bytes para una persona.
 func Tamano(b int64) string {
 	switch {
@@ -245,8 +374,11 @@ func Tamano(b int64) string {
 }
 
 type bajada struct {
+	http               *http.Client
 	ruta, parcial, sha string
 	bytes, hechos      int64
+	llega              atomic.Int64 // todo lo recibido, para medir a cada fuente
+	conecta            bool         // ha contestado alguna, aunque sea que no: lo que falla no es la conexión de aquí
 	avance             func(int64, int64)
 	ultimo             time.Time
 	f                  *os.File
@@ -339,40 +471,123 @@ func (d *bajada) completo() bool {
 	return d.hechos == d.bytes && hex.EncodeToString(d.h.Sum(nil)) == d.sha
 }
 
-// traer prueba las fuentes por orden, dos vueltas. Cada una sigue donde se quedó la anterior.
+// marca es un punto al que se puede volver.
+type marca struct {
+	hechos int64
+	h      hash.Hash
+}
+
+func (d *bajada) marcar() marca {
+	if c, sabe := d.h.(hash.Cloner); sabe {
+		if h, err := c.Clone(); err == nil {
+			return marca{d.hechos, h}
+		}
+	}
+	return marca{}
+}
+
+// volver tira lo que se ha recibido desde un punto.
+func (d *bajada) volver(m marca) error {
+	if m.h == nil || d.hechos == m.hechos {
+		return nil
+	}
+	if err := d.f.Truncate(m.hechos); err != nil {
+		return err
+	}
+	if _, err := d.f.Seek(m.hechos, io.SeekStart); err != nil {
+		return err
+	}
+	d.hechos, d.h = m.hechos, m.h
+	return nil
+}
+
+// traer prueba las fuentes por orden, dos vueltas. Cada una sigue donde se quedó la anterior. Cualquiera puede apuntar en el Registro puertas
+// que dicen que lo tienen y después gotean: la que da muy poco pierde el turno, y no se vuelve a ella mientras quede otra.
 func (d *bajada) traer(ctx context.Context, fuentes []string) error {
 	var fallos []string
-	malas := map[int]bool{}
-	for vuelta := 0; vuelta < 2 && len(malas) < len(fuentes); vuelta++ {
-		for i, u := range fuentes {
-			for !malas[i] {
-				desde := d.hechos
-				err := d.fuente(ctx, u)
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-				var ed errorDisco
-				if errors.Is(err, ErrEspacio) || errors.As(err, &ed) {
-					return err
-				}
-				if err != nil {
-					var ef errorFuente
-					malas[i] = errors.As(err, &ef)
-					fallos = append(fallos, fmt.Sprintf("%s: %v", servidor(u), err))
-					break // la siguiente fuente continúa
-				}
-				if d.completo() {
-					return d.terminar(ctx)
-				}
-				// El contenido no coincide. Si todo venía de esta fuente, es ella la que está mal. Si
-				// había trozos de otra, no se sabe: se empieza de cero solo con esta.
-				if err := d.vaciar(); err != nil {
-					return err
-				}
-				fallos = append(fallos, fmt.Sprintf("%s: %v", servidor(u), ErrContenido))
-				malas[i] = desde == 0
+	malas, lentas := map[int]bool{}, map[int]float64{} // las que no sirven para este fichero, y las que van despacio, con su ritmo
+	dieron := map[int]bool{}
+	quedan := func(menos int) bool {
+		for i := range fuentes {
+			if _, lenta := lentas[i]; i != menos && !malas[i] && !lenta {
+				return true
 			}
 		}
+		return false
+	}
+	// una sigue con una fuente. err: no se puede seguir con ninguna.
+	una := func(i int, minimo float64, cada time.Duration, veces int) (hecho bool, err error) {
+		for !malas[i] {
+			antes := d.marcar()
+			desde, llega := d.hechos, d.llega.Load()
+			err := d.fuente(ctx, fuentes[i], minimo, cada, veces)
+			dieron[i] = dieron[i] || d.llega.Load() > llega
+			if ctx.Err() != nil {
+				return false, ctx.Err()
+			}
+			var ed errorDisco
+			if errors.Is(err, ErrEspacio) || errors.As(err, &ed) {
+				return false, err
+			}
+			if err != nil {
+				fallos = append(fallos, fmt.Sprintf("%s: %v", servidor(fuentes[i]), err))
+				var ef errorFuente
+				var l errLenta
+				malas[i] = errors.As(err, &ef)
+				if errors.As(err, &l) {
+					lentas[i] = float64(l)
+				}
+				if l > 0 && l < goteo && d.hechos-desde < 1<<20 { // lo que da una así puede no ser bueno, y no se pierde nada por tirarlo
+					return false, d.volver(antes)
+				}
+				return false, nil // la siguiente fuente continúa
+			}
+			if d.completo() {
+				return true, d.terminar(ctx)
+			}
+			// El contenido no coincide. Si todo venía de esta fuente, es ella la que está mal. Si
+			// había trozos de otra, no se sabe: se empieza de cero solo con esta.
+			if err := d.vaciar(); err != nil {
+				return false, err
+			}
+			fallos = append(fallos, fmt.Sprintf("%s: %v", servidor(fuentes[i]), ErrContenido))
+			malas[i] = desde == 0
+		}
+		return false, nil
+	}
+	for vuelta := range 2 {
+		for i := range fuentes {
+			if _, lenta := lentas[i]; malas[i] || lenta {
+				continue
+			}
+			minimo, cada, veces := float64(ritmoMinimo), ventana, 1
+			if !quedan(i) { // es la última: basta con que no vaya mucho peor que la mejor de las lentas
+				minimo, cada = goteo, 6*ventana
+				for _, r := range lentas {
+					minimo = max(minimo, r/2)
+				}
+			}
+			// Con una que no contesta se insiste solo si es la única, si antes sí daba o si no contesta nadie, que será cosa de esta conexión.
+			if len(fuentes) == 1 || dieron[i] && !quedan(i) || vuelta > 0 && !d.conecta {
+				veces = reintentos
+			}
+			if len(fuentes) == 1 { // no hay donde elegir: se aguanta un corte de varios minutos
+				cada = 30 * ventana
+			}
+			if hecho, err := una(i, minimo, cada, veces); hecho || err != nil {
+				return err
+			}
+		}
+	}
+	// Quizá lo lento sea la conexión de aquí: se sigue con las que más daban y con más paciencia.
+	mejores := slices.SortedFunc(maps.Keys(lentas), func(i, j int) int { return cmp.Compare(lentas[j], lentas[i]) })
+	for _, i := range mejores[:min(len(mejores), 3)] {
+		if hecho, err := una(i, max(goteo, lentas[i]/2), 6*ventana, reintentos); hecho || err != nil {
+			return err
+		}
+	}
+	if n := len(fallos); n > 8 {
+		fallos = append(fallos[:8:8], fmt.Sprintf("y %d fallos más", n-8))
 	}
 	return fmt.Errorf("no se ha podido bajar %s. Comprueba la conexión a internet y vuelve a intentarlo: lo ya bajado se aprovecha. Detalle: %s", filepath.Base(d.ruta), strings.Join(fallos, "; "))
 }
@@ -429,16 +644,55 @@ func servidor(u string) string {
 	return u
 }
 
+// errLenta: da tantos bytes por segundo, y son muy pocos.
+type errLenta float64
+
+func (e errLenta) Error() string {
+	return fmt.Sprintf("va demasiado despacio, a %s por segundo", Tamano(int64(e)))
+}
+
+// vigilar corta una fuente si en alguna ventana da menos de esos bytes por segundo. Cuenta todo su tiempo, también las esperas entre
+// reintentos: si no, bastaría con dar un byte y cortar, una y otra vez.
+func (d *bajada) vigilar(ctx context.Context, cortar context.CancelCauseFunc, minimo float64, cada time.Duration) {
+	t := time.NewTicker(cada)
+	defer t.Stop()
+	for antes := d.llega.Load(); ; {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			ya := d.llega.Load()
+			if r := float64(ya-antes) / cada.Seconds(); r < minimo {
+				cortar(errLenta(r))
+				return
+			}
+			antes = ya
+		}
+	}
+}
+
 // fuente sigue bajando de una fuente hasta completar el tamaño, con reintentos.
-func (d *bajada) fuente(ctx context.Context, u string) error {
+func (d *bajada) fuente(ctx context.Context, u string, minimo float64, cada time.Duration, reintentos int) (err error) {
 	partes := strings.Split(u, "|")
 	for i := range partes {
 		partes[i] = strings.TrimSpace(partes[i])
-		if err := direccionValida(partes[i]); err != nil {
+		if err := direccionValida(partes[i], sinCertificado(d.http)); err != nil {
 			return errorFuente{err}
 		}
 	}
-	c := &cliente{http: nuevoHTTP()}
+	ctx, cortar := context.WithCancelCause(ctx)
+	defer cortar(nil)
+	var ultimo error
+	defer func() {
+		var l errLenta
+		if err != nil && errors.As(context.Cause(ctx), &l) {
+			if err = l; l == 0 && ultimo != nil { // no es que vaya despacio: es que no contesta
+				err = ultimo
+			}
+		}
+	}()
+	go d.vigilar(ctx, cortar, minimo, cada)
+	c := &cliente{http: d.http, contesta: &d.conecta}
 	defer c.http.CloseIdleConnections()
 	var tam []int64
 	seguidos := 0
@@ -462,6 +716,7 @@ func (d *bajada) fuente(ctx context.Context, u string) error {
 		if ctx.Err() != nil || errors.As(err, &ef) || errors.As(err, &ed) || errors.Is(err, ErrEspacio) {
 			return err
 		}
+		ultimo = err
 		if d.hechos > antes {
 			seguidos = 0
 		}
@@ -497,6 +752,7 @@ func (d *bajada) tramo(ctx context.Context, c *cliente, partes []string, tam []i
 		for salto := en; salto > 0; {
 			vigia.Reset(sinDatos)
 			n, err := io.CopyN(io.Discard, r.Body, min(salto, 1<<20))
+			d.llega.Add(n)
 			if err != nil {
 				return fmt.Errorf("conexión cortada: %w", err)
 			}
@@ -515,6 +771,7 @@ func (d *bajada) tramo(ctx context.Context, c *cliente, partes []string, tam []i
 				return errorDisco{e}
 			}
 			d.h.Write(b[:n])
+			d.llega.Add(int64(n))
 			d.hechos += int64(n)
 			quedan -= int64(n)
 			d.contar(false)
@@ -531,12 +788,23 @@ func (d *bajada) tramo(ctx context.Context, c *cliente, partes []string, tam []i
 
 type errorDisco struct{ error }
 
-func direccionValida(u string) error {
+// sinCertificado dice si es el cliente de una red de prueba, donde las puertas pueden no tener certificado.
+func sinCertificado(h *http.Client) bool {
+	if h == nil {
+		return false
+	}
+	x, sabe := h.Transport.(interface{ SinCertificado() bool })
+	return sabe && x.SinCertificado()
+}
+
+// direccionValida: solo https, menos hacia este mismo ordenador. En una red de prueba vale también http hacia fuera: lo que se baja se compara siempre con su sha256, así que nadie puede cambiarlo por
+// el camino. Lo que se perdería es que nadie vea qué se baja, y en la red definitiva eso se mantiene.
+func direccionValida(u string, prueba bool) error {
 	p, err := url.Parse(u)
 	if err != nil || p.Host == "" {
 		return fmt.Errorf("dirección no válida: %q", u)
 	}
-	if p.Scheme == "https" {
+	if p.Scheme == "https" || prueba && p.Scheme == "http" {
 		return nil
 	}
 	ip := net.ParseIP(p.Hostname())
@@ -549,8 +817,9 @@ func direccionValida(u string) error {
 // --- peticiones ---
 
 type cliente struct {
-	http  *http.Client
-	pases map[string]string // pase anónimo por servidor
+	http     *http.Client
+	contesta *bool             // se pone en cuanto llega una respuesta
+	pases    map[string]string // pase anónimo por servidor
 }
 
 func nuevoHTTP() *http.Client {
@@ -561,7 +830,7 @@ func nuevoHTTP() *http.Client {
 		if len(via) > 10 {
 			return errors.New("demasiados saltos de una dirección a otra")
 		}
-		return direccionValida(r.URL.String())
+		return direccionValida(r.URL.String(), false)
 	}}
 }
 
@@ -580,6 +849,7 @@ func (c *cliente) hacer(ctx context.Context, u, rango string) (*http.Response, e
 		if err != nil {
 			return nil, err
 		}
+		*c.contesta = true
 		if r.StatusCode == http.StatusUnauthorized && vez == 0 {
 			reto := r.Header.Get("WWW-Authenticate")
 			r.Body.Close()
@@ -607,7 +877,7 @@ func (c *cliente) pase(ctx context.Context, host, reto string) error {
 			v.Set(x[1], x[2])
 		}
 	}
-	if err := direccionValida(realm); err != nil {
+	if err := direccionValida(realm, false); err != nil {
 		return errorFuente{err}
 	}
 	q, err := http.NewRequestWithContext(ctx, http.MethodGet, realm+"?"+v.Encode(), nil)

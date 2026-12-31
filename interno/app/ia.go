@@ -16,6 +16,7 @@ import (
 
 	"colmena/interno/descarga"
 	"colmena/interno/motor"
+	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 )
@@ -25,7 +26,9 @@ type IALocal struct {
 	Datos   string
 	Sha     string   // sha256 del manifiesto que pide la red; vacío = vale el incluido
 	Dentro  [][]byte // manifiestos que viajan dentro del programa
-	Puertas []string // de dónde bajar el manifiesto si no viaja dentro
+	Puertas []string // de dónde bajar el manifiesto si no viaja dentro, y lo que ha aprendido si ya no está donde se publicó
+	Local   bool     // pruebas en una sola máquina: valen las puertas de aquí
+	Cerca   []string // carpetas de este ordenador donde otra pieza del programa puede tener ya lo que ha aprendido la red (la puerta de un servidor lo guarda para los demás)
 	Carpeta string   // carpeta del motor; vacía = la del paquete o la bajada
 	Hilos   int
 	Aviso   func(string)
@@ -34,6 +37,8 @@ type IALocal struct {
 	man  *tipos.Manifiesto
 	crud []byte
 }
+
+var reSha = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // LeerManifiesto interpreta un manifiesto y comprueba lo mínimo para poder usarlo.
 func LeerManifiesto(b []byte) (tipos.Manifiesto, error) {
@@ -69,6 +74,20 @@ func (i *IALocal) Cambiar(manifiesto string) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	i.Sha, i.man, i.crud = manifiesto, nil, nil
+}
+
+// Otra es para bajar la IA de otro manifiesto sin tocar la que hay.
+func (i *IALocal) Otra(manifiesto string) Preparacion {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return &IALocal{Datos: i.Datos, Sha: manifiesto, Dentro: i.Dentro, Puertas: i.Puertas, Local: i.Local, Cerca: i.Cerca, Carpeta: i.Carpeta, Hilos: i.Hilos, Aviso: i.Aviso}
+}
+
+// PonerPuertas cambia de dónde se baja un manifiesto que no viaje dentro.
+func (i *IALocal) PonerPuertas(l []string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.Puertas = l
 }
 
 func (i *IALocal) buscarManifiesto(ctx context.Context) ([]byte, error) {
@@ -166,14 +185,38 @@ func (i *IALocal) Listo() bool {
 	if m == nil {
 		return false
 	}
-	if _, err := motor.BuscarCarpeta(i.Carpeta, i.Datos); err != nil {
+	if _, err := motor.CarpetaPara(i.Carpeta, i.Datos, *m); err != nil {
 		return false
 	}
-	mide := func(nombre string, bytes int64) bool {
-		f, err := os.Stat(filepath.Join(descarga.CarpetaModelos(i.Datos), nombre))
-		return err == nil && f.Size() == bytes
+	return i.Faltan() == 0
+}
+
+// Faltan son los bytes de la IA que quedan por bajar: si el modelo ya está, una mejora suya es poca cosa.
+func (i *IALocal) Faltan() (n int64) {
+	m := i.conocido()
+	if m == nil {
+		return 0
 	}
-	return mide(m.Modelo.Archivo, m.Modelo.Bytes) && (m.Parche == nil || mide(m.Parche.Archivo, m.Parche.Bytes))
+	mira := func(nombre string, bytes int64) {
+		if f, err := os.Stat(filepath.Join(descarga.CarpetaModelos(i.Datos), nombre)); err != nil || f.Size() != bytes {
+			n += bytes
+		}
+	}
+	mira(m.Modelo.Archivo, m.Modelo.Bytes)
+	if p := m.Parche; p != nil {
+		mira(p.Archivo, p.Bytes)
+	}
+	return n
+}
+
+// EnDisco son los bytes del modelo si ya está entero, aunque falte algo más para contestar con él: puede haberlo bajado quien enseña.
+func (i *IALocal) EnDisco() int64 {
+	if m := i.conocido(); m != nil {
+		if f, err := os.Stat(filepath.Join(descarga.CarpetaModelos(i.Datos), m.Modelo.Archivo)); err == nil && f.Size() == m.Modelo.Bytes {
+			return m.Modelo.Bytes
+		}
+	}
+	return 0
 }
 
 func (i *IALocal) Bajar(ctx context.Context, avance func(string, int64, int64)) error {
@@ -188,21 +231,29 @@ func (i *IALocal) Bajar(ctx context.Context, avance func(string, int64, int64)) 
 			avance("bajando", hechos, total)
 		}
 	}
-	if _, err := motor.BuscarCarpeta(i.Carpeta, i.Datos); err != nil {
+	if _, err := motor.CarpetaPara(i.Carpeta, i.Datos, m); err != nil {
 		if i.Carpeta != "" {
 			return &Averia{Motivo: "motor", Detalle: mayuscula(err.Error()), Causa: err}
 		}
-		if _, err := descarga.Motor(ctx, i.Datos, paso); err != nil {
+		if _, err := descarga.MotorVariante(ctx, i.Datos, motor.VarianteMotor(m), paso); err != nil {
 			return averiaDescarga(err)
 		}
 	}
 	if _, err := descarga.Modelo(ctx, i.Datos, m, paso); err != nil {
 		return averiaDescarga(err)
 	}
-	if _, err := descarga.Parche(ctx, i.Datos, m, paso); err != nil {
+	if _, err := i.Parche(ctx, m, paso); err != nil {
 		return averiaDescarga(err)
 	}
 	return nil
+}
+
+// Parche deja aquí lo aprendido que se le suma al modelo, y dice dónde: si ya lo tiene otra pieza de este programa, de ahí; si no, de donde se publicó o de cualquier puerta.
+func (i *IALocal) Parche(ctx context.Context, m tipos.Manifiesto, avance func(hechos, total int64)) (string, error) {
+	if p := m.Parche; p != nil && len(i.Cerca) > 0 {
+		descarga.DeAqui(ctx, i.Datos, p.Archivo, p.Sha256, p.Bytes, i.Cerca...)
+	}
+	return descarga.ParcheDe(ctx, enlace.NuevoHTTP(i.Local), i.Datos, m, i.Puertas, avance)
 }
 
 func averiaDescarga(err error) error {

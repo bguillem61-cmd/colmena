@@ -92,11 +92,11 @@ func (a *Asiento) juzgar(ctx context.Context, p cadena.Pendiente) (bien bool, mo
 	}
 	// 3. Mis propias cuentas, tras copiar todo lo que tengan los demás.
 	contestan := a.copiarEpoca(ctx, inf.Epoca)
-	k, _, _, err := a.calcularMias(ctx, inf.Epoca)
+	k, err := a.calcularMias(ctx, inf.Epoca)
 	if err != nil {
 		return false, "", err
 	}
-	if mismo(inf, k) {
+	if mismo(inf, k.Cuentas) {
 		return true, "", a.alm.ponerTexto(k.Epoca, k.Datos, k.Resumen)
 	}
 	// Una recarga posterior no hace falso un informe: con lo que ya sabía entonces, ¿sale justo lo publicado?
@@ -337,6 +337,7 @@ func (a *Asiento) apuntarTexto(e uint32, datos []byte, estado string) error {
 			s.Ms = a.ahora().UnixMilli()
 		}
 		s.Estado, s.Puntos, s.Datos, s.U, s.Cuentas, s.Motivo = estado, r.Puntos, hex.EncodeToString(datos), r.Unidades.String(), len(r.Pagos), ""
+		s.SinPuntos, s.Ensenar = r.SinPuntos(), deEnsenar(r.Ensenado)
 		if s.Minimo = r.Minimo(); s.Minimo {
 			s.Cuentas, s.Motivo = 0, "no llegó a haber bastantes cuentas con trabajo comprobado"
 		}
@@ -384,6 +385,13 @@ func (a *Asiento) pagadas(ctx context.Context, f foto) error {
 	}
 	for e := uint32(desde); e < f.proxima; e++ {
 		if err := a.apuntarPagada(ctx, e); err != nil {
+			if errors.Is(err, errNoAparecen) { // quien las guarde las devuelve todas a la vez: el plazo corre ya para todas, y no el de cada una detrás del de la anterior
+				for otra := e + 1; otra < f.proxima; otra++ {
+					if s, _, err := a.alm.epoca(otra); err == nil && (s.Estado != ePagada || s.Datos == "") {
+						a.yaNoAparecen(otra)
+					}
+				}
+			}
 			return err
 		}
 		if err := a.alm.ponerContador("pagadas", uint64(e)+1); err != nil {

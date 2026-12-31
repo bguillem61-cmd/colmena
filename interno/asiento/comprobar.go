@@ -18,6 +18,7 @@ import (
 
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
+	"colmena/interno/carreras"
 	"colmena/interno/libro"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
@@ -36,6 +37,9 @@ type Comprobador struct {
 	Puestos   []string // direcciones base; se baja todo del primero que conteste y se completa con los demás
 	HTTP      *http.Client
 	Aviso     func(string) // cómo va; puede ser nil
+	// Para la parte de enseñar: con qué se guardan, en esa carpeta, y se comprueban los registros de una carrera, y de dónde sale la nota de una semana.
+	Carreras func(carpeta string) (*carreras.Guarda, error)
+	Traer    vigencias.Traer
 }
 
 // Estados de lo comprobado en la cadena.
@@ -61,6 +65,9 @@ type Comprobacion struct {
 	Recibos   int
 	Repasos   int
 	Olvidados []string // finales válidos que no entraron en las cuentas publicadas
+	SinMirar  string   // por qué no se ha podido comprobar aquí lo que se pagó por enseñar; vacío si se ha comprobado o no lo hubo
+	// OtraLista: sale lo mismo que en la cadena, pero solo con otra lista de árbitros que la de este programa. Son las cuentas en las que no coinciden las dos listas. No se da por bueno.
+	OtraLista []string
 }
 
 func (c *Comprobador) di(f string, a ...any) {
@@ -148,6 +155,7 @@ func (c *Comprobador) pieza(ctx context.Context, base, id string) (p libro.Pieza
 
 type bajado struct {
 	por     map[string]libro.Cerrado
+	otros   map[string]libro.Cerrado // los que solo valen con otra lista de árbitros: la que tenían los puestos que los acusaron
 	firmas  int
 	malas   int
 	puesto  string
@@ -155,17 +163,11 @@ type bajado struct {
 	borrada bool // ningún puesto conserva ya los mensajes
 }
 
-func (b *bajado) lista() []libro.Cerrado {
-	l := make([]libro.Cerrado, 0, len(b.por))
-	for _, x := range b.por {
-		l = append(l, x)
-	}
-	return l
-}
+func (b *bajado) lista() []libro.Cerrado { return slices.Collect(maps.Values(b.por)) }
 
 // bajar reúne los finales de una época de todos los puestos que contesten y comprueba cada firma.
 func (c *Comprobador) bajar(ctx context.Context, e uint32) (*bajado, error) {
-	r := &bajado{por: map[string]libro.Cerrado{}}
+	r := &bajado{por: map[string]libro.Cerrado{}, otros: map[string]libro.Cerrado{}}
 	meter := func(l []libro.Pieza, de string) {
 		for _, p := range l {
 			r.firmas += 1 + len(p.Final.Acuses)
@@ -173,6 +175,12 @@ func (c *Comprobador) bajar(ctx context.Context, e uint32) (*bajado, error) {
 		buenas, malas := c.Reglas.ComprobarTodas(l)
 		for _, x := range buenas {
 			r.por[x.O.ID] = x
+		}
+		for _, p := range l {
+			if x, vale := c.Reglas.ComprobarConOtraLista(p, malas[p.Final.ID]); vale {
+				r.otros[x.O.ID] = x
+				delete(malas, x.O.ID)
+			}
 		}
 		r.malas += len(malas)
 		ids := make([]string, 0, len(malas))
@@ -222,7 +230,8 @@ func (c *Comprobador) bajar(ctx context.Context, e uint32) (*bajado, error) {
 		contestan++
 		var faltan []string
 		for _, id := range ids.IDs {
-			if _, ya := r.por[id]; !ya && libro.EsID(id) {
+			_, ya := r.por[id]
+			if _, otro := r.otros[id]; !ya && !otro && libro.EsID(id) {
 				faltan = append(faltan, id)
 			}
 		}
@@ -373,7 +382,7 @@ func (c *Comprobador) historia(ctx context.Context, e uint32, res *Comprobacion)
 			if r == nil {
 				continue
 			}
-			if minimo = r.Minimo(); minimo {
+			if minimo = r.SinPuntos(); minimo { // no cobró nadie, o solo quien enseña: de ahí no sale quién repasa
 				break
 			}
 			h := r.Referencia()
@@ -571,30 +580,38 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 	if err != nil {
 		return nil, err
 	}
-	en := libro.Entrada{Epoca: e, Finales: b.lista(), UAnterior: antes, Presupuesto: pres, Abierta: abierta, Credito: credito, Cargado: cargado}
-	var k *libro.Cuentas
-	ref := hs[0]
-	for _, h := range hs {
-		// Unas cuentas que no enseñaba nadie pueden haber aparecido después de cerrar esta época. Se cerró sin ellas.
-		for _, u := range slices.Compact([]int64{antes, 0}) {
-			en.Referencia, en.UAnterior = h, u
-			x, err := c.cerrar(ctx, en, az)
-			if err != nil {
-				return nil, err
-			}
-			if k == nil || igual(x) {
-				k, ref = x, h
-			}
-			if igual(x) {
-				if h != nil && h.Perdida && len(hs) > 1 || u != antes {
-					r.Avisos = append(r.Avisos, "esta época se cerró cuando nadie enseñaba las cuentas de otra anterior; han aparecido después")
+	var ensenanza *libro.Ensenanza
+	if ensenanza, r.SinMirar, err = c.ensenado(ctx, e, c.publicado(ctx, e, r.EnCadena), r); err != nil {
+		return nil, err
+	}
+	en := libro.Entrada{Epoca: e, Presupuesto: pres, Abierta: abierta, Credito: credito, Cargado: cargado, Ensenanza: ensenanza}
+	// rehacer hace las cuentas con esos mensajes. Si no salen las de la cadena, da las primeras: con todo lo que se sabe hoy.
+	rehacer := func(l []libro.Cerrado) (k *libro.Cuentas, ref *libro.Referencia, err error) {
+		en.Finales = l
+		for _, h := range hs {
+			// Unas cuentas que no enseñaba nadie pueden haber aparecido después de cerrar esta época. Se cerró sin ellas.
+			for _, u := range slices.Compact([]int64{antes, 0}) {
+				en.Referencia, en.UAnterior = h, u
+				x, err := c.cerrar(ctx, en, az)
+				if err != nil {
+					return nil, nil, err
 				}
-				break
+				if igual(x) {
+					if h != nil && h.Perdida && len(hs) > 1 || u != antes {
+						r.Avisos = append(r.Avisos, "esta época se cerró cuando nadie enseñaba las cuentas de otra anterior; han aparecido después")
+					}
+					return x, h, nil
+				}
+				if k == nil {
+					k, ref = x, h
+				}
 			}
 		}
-		if igual(k) {
-			break
-		}
+		return k, ref, nil
+	}
+	k, ref, err := rehacer(b.lista())
+	if err != nil {
+		return nil, err
 	}
 	r.poner(k)
 	if ref != nil && !ref.Perdida {
@@ -608,53 +625,57 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 		r.Detalle = fmt.Sprintf("La época %d todavía no está publicada en la cadena: no hay con qué comparar. Se cierra a partir del %s (hora UTC).", e, cuando)
 		return r, nil
 	case CompSinInforme:
-		if r.Coincide = k.Nodos < c.Reglas.MinCuentas(); r.Coincide {
+		ensenan := 0
+		if k.Ensenado != nil {
+			ensenan = len(k.Ensenado.Cuentas)
+		}
+		if r.Coincide = max(k.Nodos, ensenan) < c.Reglas.MinCuentas(); r.Coincide {
 			r.Detalle = fmt.Sprintf("La época %d pasó sin cerrarse y no se perdió ningún pago: %s.", e, k.Motivo)
 		} else {
-			r.Detalle = fmt.Sprintf("La época %d pasó sin cerrarse y ya no se puede pagar, pero %d cuentas tenían trabajo comprobado.", e, k.Nodos)
+			r.Detalle = fmt.Sprintf("La época %d pasó sin cerrarse y ya no se puede pagar, pero %d cuentas tenían trabajo comprobado.", e, max(k.Nodos, ensenan))
 		}
 		return r, nil
 	}
+	var firmadas [][]string // las listas que firmaron quienes publicaron esas cuentas
 	if r.Coincide = igual(k); !r.Coincide {
-		// Puede que después de cerrar apareciera algún trabajo más: se prueba con la lista que firmaron.
-		for _, u := range c.Puestos {
-			var x cuerpoSobre
-			var p tipos.Propuesta
-			if c.json(ctx, u, fmt.Sprintf("/v1/epocas/%d/propuesta", e), &x) != nil {
-				continue
+		firmadas = c.firmadas(ctx, e, r.EnCadena)
+		if r.Coincide, err = r.conLaFirmada(c.Reglas, firmadas, b.por, rehacer, igual); err != nil {
+			return nil, err
+		}
+	}
+	if n := len(b.otros); n > 0 && r.Coincide {
+		r.Avisos = append(r.Avisos, fmt.Sprintf("hay %d mensajes que solo valdrían con otra lista de árbitros que la de este programa; sin contarlos sale lo mismo", n))
+	} else if n > 0 { // ¿y con la lista que tenían los puestos?
+		todos := maps.Clone(b.por)
+		maps.Copy(todos, b.otros)
+		k, _, err := rehacer(slices.Collect(maps.Values(todos)))
+		if err != nil {
+			return nil, err
+		}
+		sale := igual(k)
+		if sale {
+			r.poner(k)
+		} else if sale, err = r.conLaFirmada(c.Reglas, firmadas, todos, rehacer, igual); err != nil {
+			return nil, err
+		}
+		if sale {
+			for _, x := range b.otros {
+				r.OtraLista = append(r.OtraLista, texto(x.O.Quien))
 			}
-			if s, err := sobre.AbrirEn(x.Sobre, tipos.TPropuesta, &p); err != nil || p.Epoca != e {
-				continue
-			} else if _, ok := c.Reglas.Sillas().Alguna(s.Quien); !ok || p.Raiz != hex.EncodeToString(r.EnCadena[:]) {
-				continue
-			}
-			var l []libro.Cerrado
-			dentro := map[string]bool{}
-			for _, id := range p.Finales {
-				dentro[id] = true
-				if y, hay := b.por[id]; hay {
-					l = append(l, y)
-				}
-			}
-			en.Finales = l
-			k2, err := c.cerrar(ctx, en, az)
-			if err != nil {
-				return nil, err
-			}
-			if igual(k2) {
-				for _, id := range c.Reglas.Lista(e, b.lista()) {
-					if !dentro[id] {
-						r.Olvidados = append(r.Olvidados, id)
-					}
-				}
-				r.Coincide = true
-				r.poner(k2)
-				r.Avisos = append(r.Avisos, fmt.Sprintf("hay %d mensajes con seis acuses que no entraron en las cuentas publicadas: o llegaron cuando ya estaban cerradas o los dejaron fuera", len(r.Olvidados)))
-				break
-			}
+			slices.Sort(r.OtraLista)
+			r.OtraLista = slices.Compact(r.OtraLista)
 		}
 	}
 	switch {
+	case len(r.OtraLista) > 0:
+		r.Detalle = fmt.Sprintf("Lo que hay en la cadena para la época %d sale de los trabajos firmados, pero solo con otra lista de árbitros: la de los puestos y la de este programa no dicen lo mismo de %s. "+
+			"La lista va en cada versión del programa. Si la tuya no es la última, actualízala y repite. Si lo es, comprueba que esa lista cambió de verdad antes de darlo por bueno.", e, strings.Join(r.OtraLista, ", "))
+		if r.SinMirar != "" {
+			r.Detalle += " Además, lo que se pagó por enseñar no se ha podido comprobar aquí: " + r.SinMirar + "."
+		}
+	case r.Coincide && r.SinMirar != "": // las líneas de enseñar son las que dicen sus cuentas: que lo demás encaje no las hace buenas
+		r.Coincide = false
+		r.Detalle = fmt.Sprintf("Lo que se pagó por contestar, resolver y repasar en la época %d es exactamente lo que sale de los trabajos firmados. Lo que se pagó por enseñar no se ha podido comprobar aquí: %s.", e, r.SinMirar)
 	case r.Coincide && r.Estado == CompPagada && r.Cuentas.Motivo != "":
 		r.Detalle = fmt.Sprintf("En la época %d no cobró nadie y así debía ser: %s.", e, r.Cuentas.Motivo)
 	case r.Coincide && r.Estado == CompPagada:
@@ -665,6 +686,57 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 		r.Detalle = fmt.Sprintf("Lo que hay en la cadena para la época %d NO sale de los trabajos firmados. En la cadena: raíz %s. Rehecho aquí: raíz %s.", e, corta(r.EnCadena), corta(k.Raiz))
 	}
 	return r, nil
+}
+
+// firmadas da las listas de mensajes que firmó quien propuso las cuentas que están en la cadena, según lo que enseñan los puestos.
+func (c *Comprobador) firmadas(ctx context.Context, e uint32, raiz [32]byte) (l [][]string) {
+	vistas := map[string]bool{}
+	for _, u := range c.Puestos {
+		var x cuerpoSobre
+		var p tipos.Propuesta
+		if c.json(ctx, u, fmt.Sprintf("/v1/epocas/%d/propuesta", e), &x) != nil {
+			continue
+		}
+		s, err := sobre.AbrirEn(x.Sobre, tipos.TPropuesta, &p)
+		if err != nil || p.Epoca != e || p.Raiz != hex.EncodeToString(raiz[:]) || vistas[s.ID] {
+			continue
+		}
+		if _, ok := c.Reglas.Sillas().Alguna(s.Quien); ok {
+			vistas[s.ID] = true
+			l = append(l, p.Finales)
+		}
+	}
+	return l
+}
+
+// conLaFirmada prueba con las listas que firmaron: puede que después de cerrar apareciera algún trabajo más. Si con una sale lo de la cadena, se queda con esas cuentas y dice qué se quedó fuera.
+func (r *Comprobacion) conLaFirmada(g *libro.Reglas, listas [][]string, por map[string]libro.Cerrado, rehacer func([]libro.Cerrado) (*libro.Cuentas, *libro.Referencia, error), igual func(*libro.Cuentas) bool) (bool, error) {
+	for _, ids := range listas {
+		var l []libro.Cerrado
+		dentro := map[string]bool{}
+		for _, id := range ids {
+			dentro[id] = true
+			if x, hay := por[id]; hay {
+				l = append(l, x)
+			}
+		}
+		k, _, err := rehacer(l)
+		if err != nil {
+			return false, err
+		}
+		if !igual(k) {
+			continue
+		}
+		for _, id := range g.Lista(r.Epoca, slices.Collect(maps.Values(por))) {
+			if !dentro[id] {
+				r.Olvidados = append(r.Olvidados, id)
+			}
+		}
+		r.poner(k)
+		r.Avisos = append(r.Avisos, fmt.Sprintf("hay %d mensajes con seis acuses que no entraron en las cuentas publicadas: o llegaron cuando ya estaban cerradas o los dejaron fuera", len(r.Olvidados)))
+		return true, nil
+	}
+	return false, nil
 }
 
 func corta(b [32]byte) string { return "0x" + hex.EncodeToString(b[:8]) + "…" }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"colmena/interno/contestadores"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sillas"
 	"colmena/interno/sobre"
@@ -30,7 +32,7 @@ func (n *Nodo) abrirSillas() (err error) {
 		return nil
 	}
 	n.silMio = true
-	n.sil, err = sillas.Nuevo(sillas.Config{Red: n.c.Red, Cadena: sillas.AbrirPerezosa(n.c.Red), Ruta: n.disco.ruta("sillas.json"),
+	n.sil, err = sillas.Nuevo(sillas.Config{Red: n.c.Red, Cadena: sillas.AbrirPerezosa(n.c.Red), Ruta: n.disco.ruta("sillas.json"), Mudas: n.disco.ruta("puertas-mudas.json"),
 		HTTP: n.http, SoloHistoria: true, Registro: n.reg, Ahora: n.rel.Ahora})
 	return err
 }
@@ -310,46 +312,90 @@ func (d *disco) epocas() ([]uint32, error) {
 
 // --- Otras puertas ---
 
-// buscarMas añade las puertas apuntadas a mano y las que se anuncian en el contrato Registro. Se prueban
-// como las demás: que alguien las nombre no las hace de fiar. Un equipo que contesta a personas solo usa las
-// de red.json: cualquiera puede anunciar puertas y ocupar con ellas todos sus sitios.
+const maxVistas = 1000 // puertas que se recuerdan
+
+// buscarMas añade las puertas apuntadas a mano, las que se anuncian en el contrato Registro y, si este equipo contesta a personas, las que
+// conocen las propias puertas. Se prueban como las demás: que alguien las nombre no las hace de fiar. Buscar en el Registro puede tardar, así que
+// se hace por detrás.
 func (p *puertas) buscarMas(ctx context.Context) {
-	if p.n.c.Contesta {
-		return
-	}
-	l, err := enlace.LeerPuertas(p.n.c.Datos)
+	mano, err := enlace.LeerPuertas(p.n.c.Datos)
 	if err != nil {
 		p.n.anotarError("no puedo leer las puertas apuntadas a mano", err)
 	}
+	p.añadir(mano, true)
 	cada := time.Hour
 	if p.n.c.Red.Perfil.Nombre == "local" {
 		cada = 15 * time.Second
 	}
 	ahora := p.n.rel.Ahora()
+	l := p.lista()
 	p.mu.Lock()
-	toca := ahora.Sub(p.anunciadas) > cada
-	if toca {
-		p.anunciadas = ahora
+	defer p.mu.Unlock()
+	if len(l) == 0 && p.probadas { // sin ninguna que contesta no se espera una hora
+		cada = min(cada, 20*time.Second)
 	}
-	p.mu.Unlock()
-	if toca {
-		c, fin := context.WithTimeout(ctx, 15*time.Second)
-		m, err := p.n.sil.PuertasAnunciadas(c)
-		fin()
+	// Quien contesta empieza con las que ya sabe: hay personas esperando y la cadena puede tardar.
+	toca := !p.buscando && ahora.Sub(p.anunciadas) > cada && !(p.n.c.Contesta && p.anunciadas.IsZero() && len(l) == 0 && len(p.v) > 0 && !p.probadas)
+	p.probadas = true
+	if !toca {
+		return
+	}
+	p.anunciadas, p.buscando = ahora, true
+	go func() {
+		var otras []string
+		if p.n.c.Contesta && len(l) > 0 {
+			c, fin := context.WithTimeout(ctx, 15*time.Second)
+			var r contestadores.Respuesta
+			if _, err := enlace.Pedir(c, p.n.http, http.MethodGet, l[rand.IntN(len(l))]+"/v1/contestadores", nil, &r, contestadores.MaxRespuesta); err == nil {
+				otras = enlace.Variadas(r.Puertas, nil)
+			}
+			fin()
+			p.añadir(otras[:min(len(otras), 100)], false)
+		}
+		c, fin := context.WithTimeout(ctx, time.Minute)
+		defer fin()
+		otras, err := p.n.sil.PuertasAnunciadas(c)
 		if err != nil && ctx.Err() == nil {
 			p.n.reg.Debug("no puedo leer las puertas anunciadas", "error", err)
 		}
-		l = append(l, m...)
-	}
+		p.añadir(otras, false)
+		p.mu.Lock()
+		p.buscando = false
+		p.mu.Unlock()
+		select {
+		case p.avisar <- struct{}{}:
+		default:
+		}
+	}()
+}
+
+// añadir apunta puertas para probarlas. Si ya se recuerdan muchas, cada una ocupa el sitio de otra que no contesta.
+func (p *puertas) añadir(us []string, fija bool) {
 	local := p.n.c.Red.Perfil.Nombre == "local"
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for _, u := range l {
+	for _, u := range us {
 		u, err := enlace.LimpiarPuerta(u, local)
-		if err != nil || p.de(u) != nil || len(p.v) > 1000 {
+		if err != nil {
 			continue
 		}
-		p.v = append(p.v, &vistaPuerta{url: u})
+		if x := p.de(u); x != nil {
+			x.fija = x.fija || fija
+			continue
+		}
+		if len(p.v) >= maxVistas && !fija {
+			peor := -1
+			for i, x := range p.v {
+				if !x.fija && !x.activa && x.fallos > 0 && (peor < 0 || x.fallos > p.v[peor].fallos) {
+					peor = i
+				}
+			}
+			if peor < 0 {
+				continue
+			}
+			p.v = slices.Delete(p.v, peor, peor+1)
+		}
+		p.v = append(p.v, &vistaPuerta{url: u, fija: fija})
 		p.n.reg.Info("conozco otra puerta de entrada", "puerta", u)
 	}
 }

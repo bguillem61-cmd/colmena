@@ -6,8 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
+
+	"colmena/mejora"
 )
 
 type Perfil struct {
@@ -19,6 +22,35 @@ type Perfil struct {
 	Aviso        string `json:"aviso"`
 	MetaFichas   int64  `json:"meta_fichas"`    // fichas por época para gastar todo el presupuesto
 	MinNodosPago int    `json:"min_nodos_pago"` // con menos cuentas con trabajo comprobado, esa semana no cobra nadie
+	// Ensenar dice qué parte de lo que se puede crear cada semana es para quien enseña al modelo. Sin ella, todo es para lo demás, como siempre.
+	Ensenar Ensenar `json:"ensenar,omitzero"`
+}
+
+// Ensenar son las monedas de quien enseña al modelo, con su propia meta. Lo que no se crea una semana queda para las siguientes.
+type Ensenar struct {
+	Parte int64 `json:"parte"` // de cada 1.000, cuántas son para enseñar
+	Meta  int64 `json:"meta"`  // fichas que enseñan en una semana para gastar toda esa parte
+	// Receta es el sha256 de cómo tiene que ser una carrera para que se pague (interno/premios, Receta). Vacía: vale cualquiera, solo en pruebas.
+	Receta string `json:"receta,omitempty"`
+	// Vocabulario es el sha256 del tokenizer.json del modelo que se enseña: con él vuelve a leer cada puesto las respuestas para ponerles nota. Tiene que
+	// ser el mismo en todos. Lo dan las puertas, como los demás ficheros de la red.
+	Vocabulario string `json:"vocabulario,omitempty"`
+}
+
+var reSha = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+func (e Ensenar) revisar(p Perfil) error {
+	switch {
+	case e == Ensenar{}:
+		return nil
+	case e.Parte < 0 || e.Parte > 1000 || e.Meta < 1 || e.Meta > 1<<53:
+		return errors.New("red.json: en «ensenar», la parte va de 0 a 1.000 y la meta es de una ficha o más")
+	case e.Receta != "" && !reSha.MatchString(e.Receta) || e.Vocabulario != "" && !reSha.MatchString(e.Vocabulario):
+		return errors.New("red.json: en «ensenar», la receta o el vocabulario no son un sha256")
+	case (e.Receta == "" || e.Vocabulario == "") && e.Parte > 0 && p.Publico():
+		return errors.New("red.json: en una red pública hay que decir qué carreras se pagan y con qué se corrigen: faltan la receta o el vocabulario de «ensenar»")
+	}
+	return nil
 }
 
 // Época = 7 DIA. Espera = 30 DIA. Ventana de veto = 3 DIA. Bloqueo de la empresa = 365 DIA.
@@ -52,8 +84,20 @@ var Perfiles = map[string]Perfil{
 	"ensayo-cerrado": {Nombre: "ensayo-cerrado", Dia: 12, RondasTurno: 14, DuracionDias: 0, CerradaDia: 365, Aviso: "PRUEBA CERRADA SIN VALOR, solo con carteras del proyecto", MetaFichas: 2000, MinNodosPago: 2},
 	"ensayo-publico": {Nombre: "ensayo-publico", Dia: 1800, RondasTurno: 200, DuracionDias: 180, Aviso: "ENSAYO SIN VALOR: no se puede enviar y deja de funcionar en una fecha fija", MetaFichas: 2_000_000, MinNodosPago: 3},
 	// Con esta meta, un portátil que ayuda ocho horas al día gana lo mismo sean tres o cinco mil: unas 26 monedas la primera semana.
+	// Eso era antes de apartar lo de enseñar: con tres de cada diez partes para lo demás, unas 8.
 	// El tope de cada semana solo se reparte entero con unos diez mil. Así los primeros no se quedan con todo por casi ningún trabajo.
-	"definitivo": {Nombre: "definitivo", Dia: 86400, RondasTurno: 200, DuracionDias: 0, CerradaDia: 365, Aviso: "La moneda nace cerrada: se gana y se gasta en la IA, y no se puede enviar hasta que se abra", MetaFichas: 6_500_000_000, MinNodosPago: 3},
+	"definitivo": {Nombre: "definitivo", Dia: 86400, RondasTurno: 200, DuracionDias: 0, CerradaDia: 365, Aviso: "La moneda nace cerrada: se gana y se gasta en la IA, y no se puede enviar hasta que se abra", MetaFichas: 6_500_000_000, MinNodosPago: 3, Ensenar: deSerie()},
+}
+
+// deSerie es lo que paga la red por enseñar al modelo: siete de cada diez partes, y todas si se escriben cincuenta mil millones de fichas que enseñen, que es lo que hacen
+// unos sesenta equipos sin parar. La receta y el vocabulario van con el código que abre las carreras: así no se separan.
+func deSerie() Ensenar {
+	b, err := mejora.Codigo.ReadFile("datos/grande/receta.json")
+	var x struct{ Receta, Vocabulario string }
+	if err = errors.Join(err, json.Unmarshal(b, &x)); err != nil {
+		panic(err) // va dentro del programa
+	}
+	return Ensenar{Parte: 700, Meta: 50_000_000_000, Receta: x.Receta, Vocabulario: x.Vocabulario}
 }
 
 // Contestador: equipo identificado que responde a personas. Hoy son de la empresa.
@@ -100,6 +144,9 @@ type Red struct {
 	Manifiesto     string        `json:"manifiesto"` // sha256
 	Campana        string        `json:"campana"`    // sha256
 	Azar           string        `json:"azar"`       // "drand" o, solo en pruebas, "falso:<semilla>"
+	// Mesas son las primeras direcciones en las que se busca una carrera de las que enseñan al modelo. Las demás las dan ellas, las puertas y el contrato
+	// Registro: basta con que conteste una.
+	Mesas []string `json:"mesas,omitempty"`
 	// CuentasAdmitidas son las únicas cuentas de cobro que pueden apuntar ordenadores en una prueba cerrada. Vacío =
 	// cualquiera. En una red pública no se admite.
 	CuentasAdmitidas []string `json:"cuentas_admitidas,omitempty"`
@@ -126,6 +173,9 @@ func Interpretar(b []byte) (Red, error) {
 	}
 	if r.Perfil.Dia <= 0 || r.Perfil.RondasTurno == 0 {
 		return r, errors.New("red.json: perfil incompleto")
+	}
+	if err := r.Perfil.Ensenar.revisar(r.Perfil); err != nil {
+		return r, err
 	}
 	if len(r.Puestos) != 9 {
 		return r, errors.New("red.json: deben ser 9 puestos")

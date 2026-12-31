@@ -100,13 +100,21 @@ class DigitalOcean:
 
 
 class Ovh:
-    """Sus VPS se compran en su página: no hay orden que los cree con un primer arranque. La dueña lo compra, pega una línea al estrenarlo y,
+    """Sus servidores se compran en su página: no hay orden que los cree con un primer arranque. La dueña lo compra, pega una línea al estrenarlo y,
     para reiniciarlo, pulsa el botón de su página. Aquí se mira desde fuera si está encendido."""
     EURO = 1.2  # en dólares, por lo alto
 
     def precios(self):
-        c = pedir("GET", "https://api.ovh.com/1.0/order/catalog/public/vps?ovhSubsidiary=ES")
-        return {p["planCode"]: round(x["price"] / 1e8 * self.EURO, 2) for p in c["plans"] for x in p["pricings"] if x["mode"] == "default" and x["commitment"] == 0 and "renew" in x["capacities"]}
+        """Los VPS y los dedicados baratos (Kimsufi y So you Start). En estos, la memoria elegida va detrás de un «+»: tiene su precio aparte."""
+        r, mes = {}, lambda p: next((round(x["price"] / 1e8 * self.EURO, 2) for x in p["pricings"] if x["mode"] == "default" and x["commitment"] == 0 and x.get("interval", 1) == 1 and "renew" in x["capacities"]), None)
+        for cual in ("vps", "eco"):
+            c = pedir("GET", f"https://api.ovh.com/1.0/order/catalog/public/{cual}?ovhSubsidiary=ES"); aparte = {a["planCode"]: mes(a) for a in c.get("addons", [])}
+            for p in c["plans"]:
+                if (m := mes(p)) is None: continue
+                r[p["planCode"]] = m
+                for a in (a for q in p.get("addonFamilies") or [] if q["name"] == "memory" for a in q["addons"]):
+                    if aparte.get(a) is not None: r[f"{p['planCode']}+{a}"] = round(m + aparte[a], 2)
+        return r
 
     def crear(self, c, texto, nombre):
         t = base64.b64encode(gzip.compress(texto.encode(), 9, mtime=0)).decode()

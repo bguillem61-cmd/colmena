@@ -9,10 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
-	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,6 +20,7 @@ import (
 	"colmena/interno/cuidador"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/tipos"
+	"colmena/interno/versiones"
 	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -55,7 +55,23 @@ func conMesa(h http.Handler, m *acciones.Mesa) http.Handler {
 
 // nuevaMesa prepara la de un puesto. Si lo que firmó no se puede leer, el puesto sigue con los pagos pero no firma nada más.
 func (g *gestorSillas) nuevaMesa(i int, k llaveSilla, datos string) *acciones.Mesa {
-	m, err := acciones.NuevaMesa(acciones.Config{Red: g.s.o.red, Clave: k.clave, Dir: g.carpetaDecisiones(k, datos), Cadena: g.s.cadena, Traer: g.traer()})
+	c := acciones.Config{Red: g.s.o.red, Clave: k.clave, Dir: g.carpetaDecisiones(k, datos), Cadena: g.s.cadena, Traer: g.traer(), Nota: g.s.repetirNota,
+		NoFirma: func(id, que string, porque error) {
+			g.s.reg.Warn(fmt.Sprintf("el puesto %d todavía no firma una decisión; lo vuelve a intentar solo", i+1), "decision", que, "porque", porque, "id", id)
+		}}
+	if q := g.s.aprendido; q != nil { // y de lo aprendido, lo mismo
+		c.Mejora, c.Paso, c.DeLaSemana, c.Suma, c.HuellaDe = q.Comprobar, g.s.pasoComprobado, g.s.notaDe, g.s.queSuma, g.s.huellaDe
+		c.Atras = func(_ context.Context, carrera, apunte string, f func(string) bool) error {
+			if p := g.uno(); p != nil {
+				return p.Atras(carrera, apunte, "", f)
+			}
+			return errors.New("no hay ningún puesto abierto")
+		}
+	}
+	if q := g.s.custodia; q != nil { // de una versión, lo que ha conseguido su propia puerta: así no se baja todo otra vez por cada puesto
+		c.Traer, c.Hay = q.Traer(c.Traer), q.Hay
+	}
+	m, err := acciones.NuevaMesa(c)
 	if err != nil {
 		g.s.reg.Error("este puesto no firmará decisiones: no puedo leer lo que ya había firmado", "puesto", i+1, "error", err)
 		return nil
@@ -64,7 +80,7 @@ func (g *gestorSillas) nuevaMesa(i int, k llaveSilla, datos string) *acciones.Me
 }
 
 func (g *gestorSillas) traer() vigencias.Traer {
-	return vigencias.DePuertas(enlace.NuevoHTTP(g.s.o.red.Perfil.Nombre == "local"), g.s.sil.Puertas)
+	return g.s.bajadas.Traer
 }
 
 // decidir repasa las decisiones mientras viva el servidor.
@@ -111,7 +127,14 @@ func (g *gestorSillas) vueltaDecisiones(ctx context.Context) error {
 	g.mu.RUnlock()
 	d, err := leerDecisiones(g.s.o.datos)
 	var fallos []error
+	var vistos [tipos.NumPuestos]acciones.Visto
 	if err == nil {
+		if d.MejorasSolas = g.s.o.mejorasSolas; d.MejorasSolas {
+			vistos = acciones.Preguntar(ctx, enlace.NuevoHTTP(g.s.o.red.Perfil.Nombre == "local"), g.s.sil.URL)
+			var e error
+			d.Solas, e = g.solas(ctx, vistos)
+			fallos = append(fallos, e)
+		}
 		fallos = append(fallos, g.ofrecerFicheros(ctx, d), g.aceptarPuestos(ctx, d))
 	}
 	vetadas, listas := map[[32]byte]bool{}, map[[32]byte]cadena.Accion{}
@@ -125,17 +148,25 @@ func (g *gestorSillas) vueltaDecisiones(ctx context.Context) error {
 			c, fin := context.WithTimeout(ctx, 10*time.Minute)
 			r, err = a.mesa.Vuelta(c, d, g.s.o.vetar)
 			fin()
+			if ctx.Err() != nil { // el servidor se está apagando
+				return nil
+			}
 		}
 		if err != nil {
 			fallos = append(fallos, err)
 			r.Avisos = []string{"no puedo repasar las decisiones de los puestos: " + err.Error()}
 		}
+		for _, x := range r.Listas {
+			if t := g.nadieLaTiene(x); t != "" {
+				r.Avisos = append(r.Avisos, t)
+				fallos = append(fallos, errors.New(t))
+				continue
+			}
+			listas[x.Sal] = x
+		}
 		a.p.Avisar("acciones", strings.Join(r.Avisos, ". "))
 		for _, id := range r.Vetadas {
 			vetadas[id] = true
-		}
-		for _, x := range r.Listas {
-			listas[x.Sal] = x
 		}
 	}
 	for id := range vetadas {
@@ -144,7 +175,22 @@ func (g *gestorSillas) vueltaDecisiones(ctx context.Context) error {
 	for _, a := range listas {
 		fallos = append(fallos, g.hacer(ctx, a))
 	}
+	for _, a := range d.Solas {
+		fallos = append(fallos, g.anunciarMejora(ctx, a, vistos, abiertas))
+	}
 	return errors.Join(fallos...)
+}
+
+// nadieLaTiene dice por qué no se hace la aprobación de una versión del programa que ya está lista: en los 7 DIA de su aviso esta puerta no ha
+// conseguido todos sus paquetes. Si se aprobara, dejaría de ofrecerse la anterior y nadie podría instalar la nueva.
+func (g *gestorSillas) nadieLaTiene(a cadena.Accion) string {
+	v, es := versiones.DeAccion(g.s.o.red, a)
+	if !es || g.s.custodia == nil || g.s.custodia.Entera(v.Sha256) {
+		return ""
+	}
+	id, _ := cadena.IDDeAccion(a)
+	return fmt.Sprintf("no hago la aprobación de la versión nº %d del programa, que ya está lista: mi puerta no ha conseguido todos sus paquetes y puede que nadie pueda instalarla. "+
+		"Si es así, hay que pararla antes de que la haga otro: red silla accion vetar %s", v.N, acciones.Texto(id))
 }
 
 // aceptarPuestos dice al contrato que sí cuando su dueño permite sentar a una llave de este servidor: a quien no lo dice no se le puede
@@ -237,13 +283,18 @@ func (g *gestorSillas) enviarVeto(ctx context.Context, id [32]byte, abiertas [ti
 func (g *gestorSillas) ofrecerFicheros(ctx context.Context, d acciones.Decisiones) error {
 	dir := filepath.Join(g.s.carpetaRed(), "ficheros")
 	if g.ofrecidos == nil {
-		g.ofrecidos = map[string]bool{}
-		ofrecerCarpeta(g.s.puerta, dir)
+		g.ofrecidos, g.deCarpeta = map[string]bool{}, map[string]bool{}
 	}
+	ofrecerCarpeta(g.s.puerta, dir, g.deCarpeta) // también lo que haya dejado ahí su dueño: así una puerta sirve para publicar
 	var fallos []error
+	quiero := slices.Clone(d.Solas)
 	for _, b := range d.Permitidas {
-		a, err := acciones.Leer(b)
-		if err != nil || a.Vigencia == nil || g.ofrecidos[a.Vigencia.Sha256] {
+		if a, err := acciones.Leer(b); err == nil {
+			quiero = append(quiero, a)
+		}
+	}
+	for _, a := range quiero {
+		if a.Vigencia == nil || g.ofrecidos[a.Vigencia.Sha256] {
 			continue
 		}
 		f, err := ficherosDe(ctx, g.s.puerta.Fichero, g.traer(), *a.Vigencia)
@@ -289,21 +340,11 @@ func ficherosDe(ctx context.Context, aqui func(string) ([]byte, bool), traer vig
 		return nil, err
 	}
 	f, err := v.Ficheros(ctx, func(ctx context.Context, sha, _ string) ([]byte, error) {
-		return buscar(ctx, sha, junto(a.Direccion, sha))
+		return buscar(ctx, sha, vigencias.Junto(a.Direccion, sha))
 	})
 	if err != nil {
 		return nil, err
 	}
 	f[a.Sha256] = b
 	return f, nil
-}
-
-// junto da la dirección de otro fichero de la misma carpeta.
-func junto(direccion, nombre string) string {
-	u, err := url.Parse(direccion)
-	if err != nil {
-		return ""
-	}
-	u.Path, u.RawPath, u.RawQuery = path.Join(path.Dir(u.Path), nombre), "", ""
-	return u.String()
 }

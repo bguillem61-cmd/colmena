@@ -16,10 +16,14 @@ import (
 	"time"
 
 	"colmena/interno/cadena"
+	"colmena/interno/carreras"
+	"colmena/interno/mejoras"
+	"colmena/interno/notas"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/versiones"
 	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -29,6 +33,12 @@ import (
 // DiasParaFirmar es lo más que puede quedarle a una acción, en DIA, para que un puesto la firme. Unas firmas que valieran meses
 // se podrían guardar para el peor momento.
 const DiasParaFirmar = 14
+
+// diasMadurez son los DIA que pasan desde que acaba una semana hasta que se pueden cerrar sus cuentas, como en el paquete libro y en el contrato.
+const diasMadurez = 30
+
+// diasDeSobra son los DIA que puede esperar, además de los obligados, una mejora que no ha pedido nadie.
+const diasDeSobra = 3
 
 // Cadena es lo que un puesto necesita leer de los contratos. La cumple *cadena.Cliente.
 type Cadena interface {
@@ -48,6 +58,35 @@ type Config struct {
 	Dir    string // carpeta donde guarda lo que ha firmado; solo de este puesto
 	Cadena Cadena
 	Traer  vigencias.Traer // de las puertas: lo que un puesto comprueba es que lo puede bajar cualquiera
+	Hay    versiones.Hay   // que se pueda bajar un paquete de una versión del programa y sea el que dice; nil = no se mira
+	// Nota vuelve a hacer la cuenta de una nota, desde las preguntas y las respuestas publicadas. nil = este programa no puede, y entonces no la firma.
+	Nota func(ctx context.Context, n notas.Nota) error
+	// SinAnterior firma una versión aunque no se pueda comprobar que va después de la última aprobada. Lo pide una persona.
+	SinAnterior bool
+	// DeLaSemana da la nota aprobada de una semana, o nil. nil = se pregunta cada vez a la cadena.
+	DeLaSemana func(ctx context.Context, semana uint32) (*notas.Aprobada, error)
+	// Mejora consigue lo aprendido que nombra una ficha y mira que el fichero del motor sea, byte a byte, el que sale de ahí. Da su huella. nil = se baja cada vez.
+	Mejora func(ctx context.Context, nuevo, antes tipos.Manifiesto) (huella string, err error)
+	// Paso dice qué había aprendido una carrera al cerrar un paso. nil = no se mira.
+	Paso func(ctx context.Context, carrera, apunte string) (carreras.Visto, error)
+	// Solo: no lo ha permitido ninguna persona. Entonces de una mejora se exige todo: también que este puesto tenga comprobados los registros de su carrera y que no
+	// cambie nada más.
+	Solo bool
+	// Paradas son las vigencias que ya vetaron tres puestos. Lo que sumaban al modelo no se vuelve a firmar con Solo, ni lo que se aprendió partiendo de ello: si alguien lo paró, que lo
+	// permita alguien.
+	Paradas []Vigencia
+	// Suma dice qué le sumaba al modelo una vigencia: el sha256 del fichero y la huella de sus números, que es la misma aunque el fichero sea otro. Vacíos si nada. Lo recuerda: quien la publicó
+	// puede quitar los ficheros. nil = se baja cada vez.
+	Suma func(ctx context.Context, v Vigencia) (sabe, huella string, err error)
+	// HuellaDe algo aprendido, por su sha256. nil = se baja cada vez.
+	HuellaDe func(ctx context.Context, sabe string) (string, error)
+	// Atras recorre las huellas por las que pasó lo que había aprendido una carrera en un apunte, de la última a la primera y también las de las carreras a las que sigue, hasta que f diga que
+	// basta. nil = solo se mira de qué fichero partió esa.
+	Atras func(ctx context.Context, carrera, apunte string, f func(huella string) (sigue bool)) error
+	// NoFirma se llama cuando este puesto no puede firmar algo que tiene permitido, y otra vez si cambia el motivo. que lo describe para una persona. Puede faltar.
+	NoFirma func(id, que string, porque error)
+	// AunqueNoCumpla: la persona que lleva el puesto sabe que esa mejora no cumple lo que se les pide, y la quiere igual. Lo demás se comprueba.
+	AunqueNoCumpla bool
 }
 
 // Apunte es lo que un puesto guarda y enseña de una acción.
@@ -68,11 +107,18 @@ type Respuesta struct {
 type Decisiones struct {
 	Permitidas []json.RawMessage `json:"permitidas,omitempty"` // ficheros de acciones que pueden firmar
 	Vetar      []string          `json:"vetar,omitempty"`      // identificadores de las que deben vetar
+	// AunqueNoCumpla son las mejoras del modelo que permite sabiendo que no cumplen lo que se les pide (RevisarMejora): su identificador o el sha256 de su vigencia.
+	AunqueNoCumpla []string `json:"aunque_no_cumpla,omitempty"`
+	// Solas son las mejoras que nadie ha permitido y que los puestos firman si lo cumplen todo. No van en la orden: las busca el servidor, si tiene puesto ese ajuste.
+	MejorasSolas bool     `json:"-"`
+	Solas        []Accion `json:"-"`
 }
 
-func (d Decisiones) veta(id string) bool {
-	return slices.ContainsFunc(d.Vetar, func(s string) bool { return strings.EqualFold(s, id) })
+func esta(l []string, id string) bool {
+	return slices.ContainsFunc(l, func(s string) bool { return strings.EqualFold(s, id) })
 }
+
+func (d Decisiones) veta(id string) bool { return esta(d.Vetar, id) }
 
 // Mesa lleva las decisiones de un puesto: comprueba cada acción por su cuenta, la firma, guarda lo firmado y lo enseña.
 type Mesa struct {
@@ -86,6 +132,7 @@ type Mesa struct {
 	reintent   map[string]intento
 	terminadas []cadena.Anuncio // las primeras de la cadena, hasta la que sigue en pie: ya no cambian
 	vistas     map[string]int64 // desconocidas, y cuándo aparecieron aquí, en hora de la cadena
+	cumplen    map[string]bool  // anunciadas sin que las conociera nadie de aquí, y que resultan ser mejoras que lo cumplen todo
 }
 
 type intento struct {
@@ -96,7 +143,7 @@ type intento struct {
 // NuevaMesa lee lo que ese puesto ya había firmado.
 func NuevaMesa(c Config) (*Mesa, error) {
 	m := &Mesa{c: c, yo: crypto.PubkeyToAddress(c.Clave.PublicKey), liq: common.HexToAddress(c.Red.Contratos.Liquidador),
-		apuntes: map[string]*Apunte{}, reintent: map[string]intento{}, vistas: map[string]int64{}}
+		apuntes: map[string]*Apunte{}, reintent: map[string]intento{}, vistas: map[string]int64{}, cumplen: map[string]bool{}}
 	return m, m.Recordar()
 }
 
@@ -202,7 +249,9 @@ func (m *Mesa) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 }
 
 // Firmar comprueba una acción sin fiarse de quien la trae y, si está bien, la firma. Repetirlo da la misma firma.
-func (m *Mesa) Firmar(ctx context.Context, a Accion) (string, error) {
+func (m *Mesa) Firmar(ctx context.Context, a Accion) (string, error) { return m.firmar(ctx, m.c, a) }
+
+func (m *Mesa) firmar(ctx context.Context, con Config, a Accion) (string, error) {
 	m.obra.Lock()
 	defer m.obra.Unlock()
 	c, id, err := a.ParaElContrato(m.c.Red)
@@ -216,7 +265,7 @@ func (m *Mesa) Firmar(ctx context.Context, a Accion) (string, error) {
 	case x.Firma != "":
 		return x.Firma, nil
 	}
-	if err := m.puedeFirmar(ctx, a, c, id); err != nil {
+	if err := m.puedeFirmar(ctx, con, a, c, id); err != nil {
 		return "", err
 	}
 	r, err := m.c.Cadena.ResumenAccion(ctx, c)
@@ -256,7 +305,7 @@ func (m *Mesa) anunciadas(ctx context.Context) (l []cadena.Anuncio, ahora int64,
 }
 
 // puedeFirmar mira lo que solo sabe este puesto (si lo es, y qué ha firmado antes) y lo que sabe cualquiera.
-func (m *Mesa) puedeFirmar(ctx context.Context, a Accion, c cadena.Accion, id [32]byte) error {
+func (m *Mesa) puedeFirmar(ctx context.Context, con Config, a Accion, c cadena.Accion, id [32]byte) error {
 	if err := m.ocupa(ctx); err != nil {
 		return err
 	}
@@ -287,7 +336,7 @@ func (m *Mesa) puedeFirmar(ctx context.Context, a Accion, c cadena.Accion, id [3
 			return fmt.Errorf("ese pago ya se hizo por el mismo motivo (%s)", x.ID)
 		}
 	}
-	return Revisar(ctx, m.c.Red, m.c.Cadena, m.c.Traer, a)
+	return revisar(ctx, con, a)
 }
 
 // ocupa dice si la cuenta de esta mesa ocupa ahora uno de los nueve puestos: si no, su firma no vale.
@@ -304,7 +353,15 @@ func (m *Mesa) ocupa(ctx context.Context) error {
 
 // Revisar mira si una acción se podría anunciar ahora y si iría bien. Es lo mismo para todos los puestos. Sin traer no se miran los
 // ficheros de una vigencia.
-func Revisar(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Traer, a Accion) error {
+func Revisar(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Traer, hay versiones.Hay, a Accion) error {
+	return revisar(ctx, Config{Red: red, Cadena: k, Traer: traer, Hay: hay}, a)
+}
+
+// RevisarCon es lo mismo con todo lo que puede tener a mano un puesto. No hace falta clave.
+func RevisarCon(ctx context.Context, c Config, a Accion) error { return revisar(ctx, c, a) }
+
+func revisar(ctx context.Context, con Config, a Accion) error {
+	red, k, traer := con.Red, con.Cadena, con.Traer
 	c, _, err := a.ParaElContrato(red)
 	if err != nil {
 		return err
@@ -312,6 +369,9 @@ func Revisar(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Trae
 	ahora, err := k.Ahora(ctx)
 	if err != nil {
 		return err
+	}
+	if con.Solo && a.TrasVeto {
+		return errors.New("confirmar algo que ya se vetó lo tiene que permitir una persona")
 	}
 	if c.Caduca > ahora+DiasParaFirmar*red.Perfil.Dia {
 		return fmt.Errorf("caduca demasiado tarde: una firma no debe valer más de %s", Dias(red.Perfil, DiasParaFirmar))
@@ -321,9 +381,14 @@ func Revisar(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Trae
 	}
 	switch {
 	case a.Vigencia != nil:
-		return revisarVigencia(ctx, red, k, traer, *a.Vigencia, c.Caduca)
+		return revisarVigencia(ctx, con, *a.Vigencia, c.Caduca)
+	case a.Version != nil:
+		_, err := versiones.Examen{Registro: k, Traer: traer, Hay: con.Hay, SinAnterior: con.SinAnterior}.Revisar(ctx, a.Version.Aprobada())
+		return err
 	case a.Pago != nil:
 		return revisarPago(ctx, red, k, a, c, ahora)
+	case a.Nota != nil:
+		return revisarNota(ctx, con, *a.Nota, c.Caduca, ahora)
 	}
 	err = k.ProbarAccion(ctx, c)
 	if r, si := cadena.EsRechazo(err); si && r.Nombre == "DemasiadoPronto" {
@@ -332,8 +397,9 @@ func Revisar(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Trae
 	return err
 }
 
-func revisarVigencia(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Traer, a Vigencia, caduca int64) error {
-	l, err := vigencias.Cargar(ctx, red, k, traer)
+func revisarVigencia(ctx context.Context, con Config, a Vigencia, caduca int64) error {
+	traer := con.Traer
+	l, err := vigencias.Cargar(ctx, con.Red, con.Cadena, traer)
 	if err != nil {
 		return err
 	}
@@ -352,8 +418,56 @@ func revisarVigencia(ctx context.Context, red perfil.Red, k Cadena, traer vigenc
 	if v.N != a.Numero {
 		return fmt.Errorf("el fichero es de la vigencia %d y la acción aprueba la %d", v.N, a.Numero)
 	}
-	_, err = l.Revisar(ctx, v, caduca, traer)
-	return err
+	x, err := l.Revisar(ctx, v, caduca, traer)
+	if err != nil {
+		return err
+	}
+	if con.AunqueNoCumpla {
+		return nil
+	}
+	// Con la fecha lejos no se podría cambiar nada hasta entonces.
+	if tope := l.TurnoDesde(l.Inicio(l.PrimerTurno(caduca)) + diasDeSobra*con.Red.Perfil.Dia); con.Solo && v.Desde > tope {
+		return fmt.Errorf("sin que lo pida nadie, tiene que empezar en cuanto se pueda: como muy tarde, en el turno %d", tope)
+	}
+	return RevisarMejora(ctx, con, l, v, x[0].Manifiesto) // todos los trabajos de una vigencia usan el mismo modelo
+}
+
+// revisarNota mira que la nota sea de una semana que ya ha acabado, que llegue a tiempo de contar y que la cuenta salga igual al repetirla.
+func revisarNota(ctx context.Context, con Config, a Nota, caduca, ahora int64) error {
+	red := con.Red
+	fin := red.Contratos.Genesis + (int64(a.Semana)+1)*red.Perfil.Epoca()
+	madura := fin + diasMadurez*red.Perfil.Dia
+	switch {
+	case red.Perfil.Ensenar.Parte == 0:
+		return errors.New("en esta red no se paga por enseñar: no hay notas que aprobar")
+	case ahora < fin:
+		return fmt.Errorf("la semana %d no ha acabado: su nota se aprueba después, desde el %s", a.Semana, Fecha(fin))
+	case caduca+(cadena.DiasAviso+1)*red.Perfil.Dia > madura:
+		return fmt.Errorf("llega tarde: para contar tiene que estar aprobada antes del %s, y desde que se anuncia pasan %s", Fecha(madura), Dias(red.Perfil, cadena.DiasAviso))
+	}
+	if x, err := con.Cadena.Aprobado(ctx, notas.Clave(a.Semana)); err != nil {
+		return err
+	} else if x.Cuando != 0 {
+		return fmt.Errorf("la semana %d ya tiene nota, y solo puede haber una", a.Semana)
+	}
+	// La dirección se queda para siempre en la cadena. Y los puestos la pedirán a las puertas al cerrar las cuentas.
+	b, err := vigencias.Pedir(ctx, con.Traer, a.Sha256, a.Direccion)
+	if err != nil {
+		return fmt.Errorf("la nota no se puede bajar de su dirección: %w", err)
+	}
+	n, err := notas.Leer(b)
+	switch {
+	case err != nil:
+		return err
+	case n.Red != strings.ToLower(red.Contratos.Liquidador) || n.Semana != a.Semana:
+		return errors.New("esa nota es de otra red o de otra semana")
+	case con.Nota == nil:
+		return errors.New("este programa no puede repetir la cuenta de una nota: para eso hace falta el de un servidor con puestos")
+	}
+	if err := con.Nota(ctx, n); err != nil {
+		return fmt.Errorf("la nota no sale al repetir la cuenta: %w", err)
+	}
+	return nil
 }
 
 func revisarPago(ctx context.Context, red perfil.Red, k Cadena, a Accion, c cadena.Accion, ahora int64) error {
@@ -435,8 +549,31 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 		if ahora > c.Caduca || d.veta(k) || slices.ContainsFunc(anunciadas, func(x cadena.Anuncio) bool { return x.ID == id }) || !m.toca(k) {
 			continue // ya no hace falta mi firma, o acabo de probar
 		}
-		_, err = m.Firmar(ctx, a)
+		con := m.c
+		con.AunqueNoCumpla = con.AunqueNoCumpla || esta(d.AunqueNoCumpla, k) || a.Vigencia != nil && esta(d.AunqueNoCumpla, a.Vigencia.Sha256)
+		_, err = m.firmar(ctx, con, a)
 		m.apuntarIntento(k, a, err)
+	}
+	solo := m.c
+	solo.Solo, solo.AunqueNoCumpla = true, false
+	for _, a := range anunciadas {
+		if a.Estado(ahora, m.c.Red.Perfil.Dia) == cadena.AccionVetada {
+			if n, donde, es := mejoras.DeAccion(m.c.Red, a.Accion); es {
+				solo.Paradas = append(solo.Paradas, Vigencia{n, donde.Sha256, donde.Direccion})
+			}
+		} else if m.c.Suma != nil && a.EnPie(ahora, m.c.Red.Perfil.Dia) {
+			if n, donde, es := mejoras.DeAccion(m.c.Red, a.Accion); es { // que lo recuerde ahora: si la vetan, puede que después ya no se encuentre
+				m.c.Suma(ctx, Vigencia{n, donde.Sha256, donde.Direccion})
+			}
+		}
+	}
+	for _, a := range d.Solas {
+		c, id, err := a.ParaElContrato(m.c.Red)
+		if k := Texto(id); err != nil || a.Vigencia == nil || conocidas[k] || ahora > c.Caduca || d.veta(k) || slices.ContainsFunc(anunciadas, func(x cadena.Anuncio) bool { return x.ID == id }) || !m.toca(k) {
+			continue
+		}
+		_, err = m.firmar(ctx, solo, a)
+		m.apuntarIntento(Texto(id), a, err)
 	}
 	for _, a := range anunciadas {
 		if !a.EnPie(ahora, m.c.Red.Perfil.Dia) {
@@ -444,6 +581,13 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 		}
 		k := Texto(a.ID)
 		x := m.apunte(k)
+		if d.MejorasSolas && !conocidas[k] && x.Firma == "" && !m.cumplen[k] {
+			// La han anunciado otros puestos y nadie de aquí la ha visto antes. Si es una mejora que lo cumple todo, no hay nada que vetar.
+			if n, donde, es := mejoras.DeAccion(m.c.Red, a.Accion); es {
+				m.cumplen[k] = revisarVigencia(ctx, solo, Vigencia{n, donde.Sha256, donde.Direccion}, a.Caduca) == nil
+			}
+		}
+		conocidas[k] = conocidas[k] || m.cumplen[k]
 		if x.Veto == "" && !d.veta(k) && (conocidas[k] || x.Firma != "") {
 			if a.Estado(ahora, m.c.Red.Perfil.Dia) == cadena.AccionLista {
 				r.Listas = append(r.Listas, a.Accion)
@@ -510,8 +654,18 @@ func (m *Mesa) apuntarIntento(id string, a Accion, err error) {
 		delete(m.reintent, id)
 		return
 	}
+	if antes := m.apuntes[id]; m.c.NoFirma != nil && (antes == nil || antes.PorQue != err.Error()) {
+		que := id
+		if c, _, e := a.ParaElContrato(m.c.Red); e == nil {
+			que = Describir(m.c.Red, c)
+		}
+		m.c.NoFirma(id, que, err)
+	}
 	m.apuntes[id] = &Apunte{ID: id, Accion: &a, PorQue: err.Error()}
 	e := min(max(2*m.reintent[id].espera, 2*time.Second), 10*time.Minute)
+	if errors.Is(err, vigencias.ErrBajando) { // no es un fallo: en cuanto llegue se mira
+		e = 20 * time.Second
+	}
 	m.reintent[id] = intento{time.Now().Add(e), e}
 }
 

@@ -112,26 +112,6 @@ func puertasDe(ctx context.Context, c any, max int) ([]cadena.AnuncioPuerta, err
 	return nil, nil
 }
 
-// PuertasAnunciadas da las direcciones https de las puertas del Registro, si hay cadena.
-func (s *Seguidor) PuertasAnunciadas(ctx context.Context) ([]string, error) {
-	if s.c.Cadena == nil {
-		return nil, nil
-	}
-	l, err := puertasDe(ctx, s.c.Cadena, maxPuertas)
-	if err != nil {
-		return nil, err
-	}
-	var r []string
-	for _, x := range l {
-		if x.Dominio != "" {
-			r = append(r, "https://"+x.Dominio)
-		}
-	}
-	return r, nil
-}
-
-const maxPuertas = 500
-
 // Reciente lee la cadena si lo que se sabe tiene más de esa edad. Si no se puede, se sigue con lo que hay:
 // Aviso lo explica. Es para programas que no llaman a Correr.
 func (s *Seguidor) Reciente(ctx context.Context, edad time.Duration) {

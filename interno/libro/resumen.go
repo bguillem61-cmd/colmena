@@ -34,7 +34,8 @@ type Resumen struct {
 	Puntos   int64 // suma de los puntos con los que se cobró: de ahí sale el divisor de la época siguiente
 	Cola     bool  // solo se ha leído el final (ver Cola): no se saben Divisor, Ref, Recibos ni Repasos
 	Datos    [32]byte
-	Usados   []Usado // cuentas con vales: lo recargado y lo gastado según estas cuentas
+	Usados   []Usado   // cuentas con vales: lo recargado y lo gastado según estas cuentas
+	Ensenado *Ensenado // la parte de enseñar; nil si no la había
 	Pagos    []Pago
 	Arbol    *merkle.Arbol // nil si no hay pagos
 }
@@ -53,6 +54,9 @@ func entero(s string) (*big.Int, bool) {
 
 const cabezaCola = tipos.VersionProtocolo + "cola"
 
+// fases es el orden de las líneas de unas cuentas: recibos, repasos, lo gastado, lo enseñado, quién enseñó y los pagos.
+const fases = "rdcnep"
+
 // EsCola dice si de unas cuentas solo está el final.
 func EsCola(texto []byte) bool { return bytes.HasPrefix(texto, []byte(cabezaCola+" ")) }
 
@@ -64,7 +68,7 @@ func Cola(texto []byte) []byte {
 	i := len(texto)
 	for i > 0 {
 		j := bytes.LastIndexByte(texto[:i-1], '\n') + 1
-		if i = j; texto[j] != 'c' && texto[j] != 'p' {
+		if i = j; !bytes.ContainsRune([]byte("cnep"), rune(texto[j])) {
 			break
 		}
 	}
@@ -134,7 +138,7 @@ func LeerResumen(b []byte) (*Resumen, error) {
 	s.Buffer(make([]byte, 0, 4096), 4096)
 	var hojas []merkle.Pago
 	gastado, nuevas := new(big.Int), new(big.Int)
-	ultimo, fase := "", 0
+	ultimo, fase, ensenan := "", 0, int64(0)
 	for ; s.Scan(); n++ {
 		c := strings.Split(s.Text(), " ")
 		if n == 1 {
@@ -167,7 +171,7 @@ func LeerResumen(b []byte) (*Resumen, error) {
 			}
 			continue
 		}
-		f := strings.Index("rdcp", c[0])
+		f := strings.Index(fases, c[0])
 		if len(c[0]) != 1 || f < fase {
 			return nil, malo(n)
 		}
@@ -210,6 +214,28 @@ func LeerResumen(b []byte) (*Resumen, error) {
 			gastado.Add(gastado, y)
 			continue
 		}
+		if f == 3 {
+			if r.Ensenado != nil {
+				return nil, malo(n)
+			}
+			if r.Ensenado = leerEnsenado(c); r.Ensenado == nil {
+				return nil, malo(n)
+			}
+			continue
+		}
+		if f == 4 {
+			if r.Ensenado == nil || len(c) != 3 {
+				return nil, malo(n)
+			}
+			d, a := esDir(c[1])
+			x, ok := entero(c[2])
+			if !a || !ok || !x.IsInt64() || x.Sign() == 0 {
+				return nil, malo(n)
+			}
+			ensenan += x.Int64()
+			r.Ensenado.Cuentas = append(r.Ensenado.Cuentas, Ensena{d, x.Int64()})
+			continue
+		}
 		if len(c) != 5 {
 			return nil, malo(n)
 		}
@@ -234,6 +260,9 @@ func LeerResumen(b []byte) (*Resumen, error) {
 	}
 	if gastado.Cmp(r.Uso) != 0 {
 		return nil, errors.New("resumen de cuentas: lo gastado por cada cuenta no suma el uso total")
+	}
+	if r.Ensenado != nil && r.Ensenado.T != ensenan {
+		return nil, errors.New("resumen de cuentas: lo enseñado por cada cuenta no suma el total")
 	}
 	if len(hojas) > 0 {
 		var err error
@@ -270,9 +299,54 @@ func (r *Resumen) Prueba(c common.Address) (merkle.Pago, [][32]byte, bool) {
 	return merkle.Pago{}, nil, false
 }
 
-// Minimo dice si la época se cerró sin pagar a nadie: todo pago por trabajo lleva puntos, y el del Fondo no.
+// Minimo dice si la época se cerró sin pagar a nadie: todo pago por trabajo lleva puntos o sale de lo enseñado, y el del Fondo no.
 func (r *Resumen) Minimo() bool {
+	return r.SinPuntos() && (r.Ensenado == nil || r.Ensenado.U.Sign() == 0)
+}
+
+// SinPuntos dice si en esa época no cobró nadie por contestar, resolver o repasar. De ella no puede salir quién repasa después, aunque pagara
+// a quien enseña.
+func (r *Resumen) SinPuntos() bool {
 	return !slices.ContainsFunc(r.Pagos, func(p Pago) bool { return p.Puntos > 0 })
+}
+
+// leerEnsenado interpreta una línea «n», ya partida. nil si no tiene la forma acordada.
+func leerEnsenado(c []string) *Ensenado {
+	if len(c) != 7 {
+		return nil
+	}
+	m, ok := entero(c[4])
+	t, ok2 := entero(c[5])
+	u, ok3 := entero(c[6])
+	if !ok || !ok2 || !ok3 || m.Cmp(big.NewInt(MaxMejora)) > 0 || !t.IsInt64() {
+		return nil
+	}
+	x := &Ensenado{Mejora: m.Int64(), T: t.Int64(), U: u}
+	for i, a := range []*string{&x.Carrera, &x.Ultimo, &x.Nota} {
+		if s := c[i+1]; EsID(s) {
+			*a = s
+		} else if s != "-" {
+			return nil
+		}
+	}
+	// Sin carrera no hay nada más, y sin nota no hay mejora.
+	if (x.Carrera == "") != (x.Ultimo == "") || x.Carrera == "" && (x.Nota != "" || x.T != 0) || x.Nota == "" && x.Mejora != 0 || x.T == 0 && u.Sign() != 0 {
+		return nil
+	}
+	return x
+}
+
+// PorEnsenar dice cuántas de las monedas nuevas de una cuenta son por enseñar al modelo. Sale del propio texto, con el mismo reparto.
+func (r *Resumen) PorEnsenar(d common.Address) *big.Int {
+	x := r.Ensenado
+	if x == nil || x.U.Sign() == 0 {
+		return new(big.Int)
+	}
+	i := slices.IndexFunc(x.Cuentas, func(e Ensena) bool { return e.Cuenta == d })
+	if i < 0 {
+		return new(big.Int)
+	}
+	return repartir(new(big.Int).Mul(big.NewInt(17), x.U), len(x.Cuentas), func(i int) *big.Int { return big.NewInt(x.Cuentas[i].Unidades) })[i]
 }
 
 // Referencia convierte unas cuentas pagadas en la historia que usan las épocas siguientes: los puntos de sus

@@ -13,6 +13,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -144,6 +145,44 @@ func TestCopiaLosFicherosDeOtra(t *testing.T) {
 	var x []byte
 	if err := b.pedir("GET", "/v1/ficheros/"+red.Campana.Banco, nil, &x); err != nil || !bytes.Equal(x, red.Ficheros[2]) {
 		t.Fatal(err)
+	}
+	// A quien se le cortó puede pedir solo lo que le falta.
+	q, _ := http.NewRequest(http.MethodGet, b.s.URL+"/v1/ficheros/"+red.Campana.Banco, nil)
+	q.Header.Set("Range", "bytes=10-")
+	r, err := http.DefaultClient.Do(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Body.Close()
+	if resto, _ := io.ReadAll(r.Body); r.StatusCode != http.StatusPartialContent || !bytes.Equal(resto, red.Ficheros[2][10:]) {
+		t.Errorf("contesta %d con %d bytes de %d", r.StatusCode, len(resto), len(red.Ficheros[2])-10)
+	}
+}
+
+// Lo copiado de otra puerta se guarda: si después se apagan las demás y esta se reinicia, lo sigue dando. Si no, se perdería para todos.
+func TestLoCopiadoSobreviveAUnReinicio(t *testing.T) {
+	red, dir := falsos.NuevaRed(1, 200, 2, 20), t.TempDir()
+	a := montar(t, red, nil)
+	con := func(puertas ...string) func(*Config) {
+		return func(c *Config) {
+			c.Ficheros, c.Red.Puertas = []string{dir}, puertas
+			c.Guardar = func(sha string, b []byte) {
+				if err := os.WriteFile(filepath.Join(dir, sha), b, 0o600); err != nil {
+					t.Error(err)
+				}
+			}
+		}
+	}
+	b := montar(t, red, con(a.s.URL))
+	for i := 0; len(b.p.FaltanFicheros()) > 0; i++ {
+		if i > 100 {
+			t.Fatal(b.p.FaltanFicheros())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	a.s.Close()
+	if otra := montar(t, red, con("http://127.0.0.1:1")); len(otra.p.FaltanFicheros()) > 0 {
+		t.Fatal("al reiniciarse, le faltan", otra.p.FaltanFicheros())
 	}
 }
 

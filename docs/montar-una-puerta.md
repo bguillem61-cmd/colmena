@@ -6,7 +6,20 @@ permiso.
 Las preguntas te llegan cerradas y no tienes la clave. Pero tu puerta también enseña la página web, y quien la cambiara
 podría leer lo que la gente escribe en ella. Por eso la página dice quién lleva la puerta antes de la primera pregunta.
 
-1. Necesitas un servidor con Linux, 2 GB de memoria y los puertos 80 y 443 abiertos.
+1. Necesitas un servidor con Linux y los puertos 80 y 443 abiertos. Según lo que vaya a hacer:
+
+   | Qué hace | Memoria | Disco libre | Además |
+   |---|---|---|---|
+   | Solo la puerta | 1 GB, mejor 2 | 10 GB | |
+   | También alguno de los nueve puestos | 1 GB, mejor 2 | 25 GB, mejor 50 | |
+   | También una mesa, donde se enseña a la IA: quince equipos | 4 GB | 100 GB | el puerto 8080 |
+   | Lo mismo con cincuenta equipos | 4 GB | 200 GB | y 100 Mb/s de subida |
+   | Lo mismo con doscientos | 8 GB | 700 GB | y 500 Mb/s de subida |
+
+   No hay que elegirlo: el servidor mira lo que tiene. Si lleva un puesto y puede con una mesa, abre carreras cuando le toca y copia las de los demás
+   ([poner-una-mesa.md](poner-una-mesa.md)). Si no puede, lo dice, guarda solo los registros con los que se paga, y sus turnos para abrir carreras pasan a los demás.
+   Con 1 GB, esos registros los puede comprobar mientras no pasen de unos 60 equipos entregando en cada paso (calculado). Las mesas son lo que más falta hace para que la
+   red siga sin nosotros: [de dónde salen estos números](limites.md).
 2. Descarga el programa y arráncalo:
 
    ```bash
@@ -15,6 +28,32 @@ podría leer lo que la gente escribe en ella. Por eso la página dice quién lle
 
    Añade `--responsable "Tu nombre o el de tu entidad"`. Si no, la página dirá que no se sabe quién la lleva.
 3. El programa pide solo un certificado para tu dirección y empieza a funcionar.
-4. Para que otros te encuentren, anúnciala en el contrato `Registro` o comparte su dirección.
+4. Se presenta sola a las puertas que conoce, y ellas se lo dicen a quien pregunta y a quien contesta. Si no contesta ninguna
+   de las que trae el programa, dile una: `--otras-puertas https://puerta.ejemplo`.
+   La dirección tiene que acabar en el nombre: `https://puerta.ejemplo`, sin carpetas detrás. De un mismo servidor, o de las 256
+   direcciones que comparten su red, cada puerta recuerda tres como mucho: a las demás se las encuentra por el paso 5.
+   No le pongas otro servidor delante (nginx, Cloudflare…): tu puerta vería a todo el mundo como una sola conexión, y los topes que
+   frenan a quien molesta dejarían fuera a casi todos.
+5. Para que la encuentre también quien no conozca ninguna, apúntala en el contrato `Registro` con
+   `--anunciar puerta.tu-dominio.example`. Cuesta una comisión pequeña de la cadena, y otra cada dos meses al renovarlo: la
+   cartera de servicio necesita algo de ETH.
+
+Por tu puerta puede contestar cualquiera que se anuncie con su firma, esté o no en la lista que trae el programa. Tu puerta
+enseña esos anuncios y los copia de otras. Puede callarse uno, pero no inventarlo ni cambiarlo: quien pregunta comprueba la
+firma. Quien acaba de llegar tiene menos sitio, y nadie puede llenar la lista él solo. No tienes que decidir quién entra. Si
+quieres que tu servidor también conteste, mira [contestar.md](contestar.md): pide mucha más memoria.
+
+Tu puerta también dice dónde hay mesas, a quien quiere [enseñar a la IA](ensenar.md). Las mesas se apuntan solas, igual que quien contesta.
+
+Todo lo que carga la página sale de tu puerta, y los datos se los pregunta primero a ella. Con ella sola funciona. A las puertas que trae
+`red.json`, que hoy son de la empresa, solo les pregunta mientras la tuya diga que contestan. También lee la cadena por sus accesos públicos, que son
+de otras empresas.
+
+Tu puerta guarda sola la última versión del programa que aprueben los nueve puestos y la da a quien la pida. También la que esté en sus siete días de
+aviso. Cada una ocupa unos 200 MB, y entre todas nunca pasan de 2 GB. Si prefieres decir tú qué se puede bajar en ella, pon tu `descargas.json` en la
+carpeta de datos. Tu servidor te avisa en su registro cuando hay una versión más nueva que la suya ([cómo bajarla](publicar-una-version.md)).
+
+También guarda y da, sin que hagas nada, lo que aprende la IA (hasta 2 GB) y la nota de cada semana con su examen (hasta 0,5 GB). Son de todos: si se
+perdiera el sitio donde se publicaron, la red los sacaría de puertas como la tuya para cerrar las cuentas y seguir enseñando.
 
 Tú verás direcciones de internet y horas de conexión. Si guardas esos datos, la ley te hace responsable de ellos.

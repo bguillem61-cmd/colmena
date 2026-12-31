@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"colmena/interno/cadena"
 	"colmena/interno/descarga"
@@ -423,5 +424,28 @@ func TestTraerDePuertas(t *testing.T) {
 	}
 	if b, err := traer()(t.Context(), sobre.ID(bueno), buena+ruta); err != nil || string(b) != string(bueno) {
 		t.Fatal(err)
+	}
+	// Alguien llena el Registro de puertas que cogen el teléfono y se quedan calladas: la buena, aunque sea la última, contesta enseguida.
+	antes := impaciencia
+	impaciencia = 5 * time.Millisecond
+	defer func() { impaciencia = antes }()
+	fin := make(chan struct{})
+	callada := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-fin }))
+	defer callada.Close()
+	defer close(fin)
+	var l []string
+	for i := range 40 {
+		l = append(l, fmt.Sprintf("%s/%d", callada.URL, i))
+	}
+	con := func(plazo time.Duration, aLaVez int) ([]byte, error) {
+		return DePuertasCon(enlace.NuevoHTTP(true), func() []string { return append(l, buena) }, 1<<20, plazo, aLaVez)(t.Context(), sobre.ID(bueno), "")
+	}
+	for _, x := range []struct {
+		plazo  time.Duration
+		aLaVez int
+	}{{time.Hour, 41}, {20 * time.Millisecond, 4}} {
+		if b, err := con(x.plazo, x.aLaVez); err != nil || string(b) != string(bueno) {
+			t.Fatal(x, err)
+		}
 	}
 }

@@ -1,9 +1,32 @@
 # Una IA abierta que mejora con los ordenadores de todos
 
-Descargas un programa, pulsas «Empezar» y tu ordenador ayuda a mejorar una IA de código abierto. Solo cuenta el trabajo útil y comprobado.
+Muchos ordenadores usan, examinan y enseñan juntos a una IA de código abierto. Cuando se abra, cualquiera podrá entrar sin pedir permiso. Solo cuenta el trabajo
+útil y comprobado.
 
-**Estado: en construcción.** La red todavía no está abierta y hoy no se gana nada por participar: la moneda con la que se quiere reconocer ese trabajo no existe,
-y solo se prueba en simulación. No ha habido auditoría externa. Esto no es una oferta ni un libro blanco, y nadie promete que la moneda vaya a valer nada.
+**Estado: en construcción.** La red todavía no está abierta y hoy no se gana nada por participar: la moneda con la que se quiere reconocer ese trabajo no existe.
+Solo hay monedas de prueba que no valen nada. No ha habido auditoría externa. Esto no es una oferta ni un libro blanco, y nadie promete que la moneda vaya a valer nada.
+
+## Qué hemos medido
+
+Cuatro equipos, en cuatro países, enseñaron juntos a la IA durante 45 minutos. En ejercicios nuevos de lo que practicó pasó de acertar 48,7 de cada 100 a 88,2.
+En conocimiento general y español bajó un poco, y contesta más largo. Eran ordenadores alquilados por nosotros.
+[Todos los números, con su margen](docs/problema-abierto.md#5-resultados).
+
+El 31 de diciembre de 2026 pusimos en marcha una red de prueba en Arbitrum One, una cadena pública, con los contratos definitivos y una moneda que no vale nada. Todas las
+máquinas las alquilamos y las llevamos nosotros. Enseñaron cuatro ordenadores con tarjetas de casa, en cuatro países, y la red echó sola a uno que hacía trampas. En preguntas
+nuevas de lo que practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2 puntos más, como poco. Se pagó, y dos servidores rehicieron las cuentas y les salió lo mismo. Al
+final apagamos de golpe nuestros servidores: 14 minutos después, y al segundo intento, otro que no está en ninguna lista contestó a alguien nuevo. Lo que no hemos probado: con
+gente que no se conoce, con muchos ordenadores y con días de verdad (los de esa red duraban 90 segundos). [Lo que todavía no es verdad](docs/limites.md).
+
+## Qué puede hacer cada ordenador
+
+| Para… | Hace falta |
+|---|---|
+| preguntar a la IA de la red | un navegador, también en el móvil |
+| usar una IA pequeña sin que nada salga de tu ordenador | 8 GB de memoria |
+| examinar a la IA de la red, o contestar a otras personas | 32 GB de memoria, o una tarjeta gráfica de 24 GB |
+| [enseñarle](docs/ensenar.md) | Linux, 32 GB de memoria y una tarjeta de NVIDIA de 24 GB |
+| [llevar una mesa](docs/poner-una-mesa.md), donde se enseña | Linux, 4 GB de memoria, siempre encendido y con entrada desde internet. No hace falta tarjeta |
 
 ## Lo que hay aquí
 
@@ -12,31 +35,37 @@ y solo se prueba en simulación. No ha habido auditoría externa. Esto no es una
 | `cmd/red`, `interno` | El programa: hace el trabajo, lo comprueba, lleva las cuentas y contesta preguntas |
 | `contratos` | Los contratos de la moneda, con sus pruebas. 85 de cada 100 monedas son para quien trabaja, 10 para la empresa, bloqueadas un año, y 5 para un fondo común |
 | `web` | La página y la ventana del programa |
-| `mejora` | Cómo se mejora la IA: ejercicios, entrenamiento y exámenes |
+| `mejora` | Cómo se le enseña a la IA: ejercicios, carreras entre muchos ordenadores, exámenes y premios |
 | `pruebas` | Las pruebas de toda la red, también con averías a propósito, y su [registro](pruebas/resultados/REGISTRO.md), con lo que ha fallado |
 | `despliegue` | Cómo se montan los servidores |
 
 ## Para entenderlo
 
 - [Lo que todavía no es verdad](docs/limites.md). Léelo antes que nada.
-- [Quién controla cada parte](docs/quien-controla.md) y qué tiene que pasar para que deje de controlarla.
+- [Quién controla cada parte](docs/quien-controla.md) y qué tiene que pasar para que deje de controlarla. También
+  [cómo publicar una versión del programa sin nosotros](docs/publicar-una-version.md).
 - [Cómo comprobar tú las cuentas](docs/comprobar.md), con dos programas distintos.
-- [Cómo montar tu propia entrada a la red](docs/montar-una-puerta.md) y [cómo comprobar el trabajo de otros](docs/ser-arbitro.md).
+- Cómo ayudar: [enseñar a la IA](docs/ensenar.md), [poner una mesa](docs/poner-una-mesa.md), [contestar preguntas](docs/contestar.md),
+  [montar tu propia entrada a la red](docs/montar-una-puerta.md) y [comprobar el trabajo de otros](docs/ser-arbitro.md). Para enseñar, contestar o montar una mesa o una
+  entrada no hace falta nuestro permiso.
 - [El problema de fondo](docs/problema-abierto.md): cómo sacar la mejor IA posible de muchos ordenadores distintos, y lo que hemos medido.
 
 Por dentro: [protocolo](spec/PROTOCOLO.md), [contratos](spec/CONTRATOS.md) y [cómo se comprueba que una respuesta salió de la IA acordada](spec/MOTOR.md).
 
 ## De dónde sale la IA
 
-De [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), de Alibaba, con licencia Apache 2.0. No la hemos creado nosotros. El proyecto la mejora con ejercicios
-que corrige un programa y con sus propias respuestas. No se usan datos personales ni respuestas de otras IA cerradas.
+De [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B), de Alibaba, con licencia Apache 2.0. No la hemos creado nosotros. Se usa la
+[versión reducida a 4 bits](https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF) de Unsloth, que ocupa 22,4 GB, con lo que ha aprendido en la red. Aprende de ejercicios que fabrica y corrige
+un programa, y de sus propias respuestas. No se usan datos personales ni respuestas de otras IA cerradas.
+
+La pequeña, para usarla en privado en ordenadores con menos memoria, es [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), también de Alibaba y con la misma licencia (2,7 GB).
 
 ## Construirlo
 
 Hace falta Go 1.27 y Node 22.
 
 ```bash
-(cd web && npm ci && npm run publicar)
+(cd web && npm ci && npm run build)    # con una red abierta dentro: npm run publicar
 go build -o red ./cmd/red
 ./red app
 ```
@@ -45,6 +74,8 @@ Licencia: Apache 2.0.
 
 ---
 
-**In English.** An open AI that improves with everyone's computers. The program runs an open model on your machine and does checkable work for the network. The network is
-not open yet and nobody earns anything today: the coin meant to reward that work does not exist and is only tested in simulation. There has been no external audit.
-Documentation is in Spanish for now; the program and the website are in Spanish and English.
+**In English.** An open AI that improves with everyone's computers. Many computers use it, test it and teach it together, and nobody has to give permission. In our own test, four
+teams in four countries taught a large open model for 45 minutes: on new exercises of the kinds it practised it went from 48.7 to 88.2 right out of 100, and on general
+knowledge and Spanish it dropped slightly (one run, on computers we rented). The network is not open yet and nobody earns anything today: the coin meant to reward that
+work does not exist and is only tested in simulation. There has been no external audit. Documentation is in Spanish for now; the program and the website are in Spanish and
+English.

@@ -13,11 +13,13 @@ import (
 	"net"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 
 	"colmena/interno/letrero"
+	"colmena/interno/perfil"
 )
 
 // huecoToken es el texto exacto de index.html que se cambia por el token (web/API_LOCAL.md, apartado 1).
@@ -26,6 +28,23 @@ const huecoToken = `<script id="local" type="application/json">null</script>`
 const politica = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
 	"connect-src 'self' https: http://127.0.0.1:* http://localhost:*; manifest-src 'self'; worker-src 'self'; " +
 	"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+// reSinCifrar es una dirección sin https, de las que puede haber en el red.json de una prueba. En una red de verdad no hay ninguna.
+var reSinCifrar = regexp.MustCompile(`^http://[A-Za-z0-9.-]+(:[0-9]+)?$`)
+
+// politicaPara deja que la página pregunte también a las puertas de esa red que no usan https. Si no, dice que la red no contesta.
+func politicaPara(r *perfil.Red) string {
+	if r == nil {
+		return politica
+	}
+	p := "connect-src 'self'"
+	for _, u := range r.Puertas {
+		if u = strings.TrimSuffix(u, "/"); reSinCifrar.MatchString(u) {
+			p += " " + u
+		}
+	}
+	return strings.Replace(politica, "connect-src 'self'", p, 1)
+}
 
 // La galleta demuestra que la página la abrió este programa. Protege en ordenadores compartidos: otra persona con sesión
 // en el mismo equipo también llega a 127.0.0.1. Sin token no sirve para nada. El navegador no mira el puerto y se la
@@ -44,6 +63,7 @@ type servidor struct {
 	indice []byte // index.html partido por el hueco
 	resto  []byte
 	web    fs.FS
+	reglas string // la política de contenidos
 
 	mu       sync.Mutex
 	entradas map[string]time.Time // llaves de un solo uso
@@ -52,7 +72,7 @@ type servidor struct {
 }
 
 func nuevoServidor(a *App, web fs.FS) (*servidor, error) {
-	s := &servidor{a: a, token: llaveNueva(), llave: llaveNueva(), camino: "/" + llaveNueva()[:32] + "/", web: web, entradas: map[string]time.Time{}}
+	s := &servidor{a: a, token: llaveNueva(), llave: llaveNueva(), camino: "/" + llaveNueva()[:32] + "/", web: web, reglas: politicaPara(a.cfg.Red), entradas: map[string]time.Time{}}
 	if web == nil {
 		return nil, errors.New("falta la página del programa")
 	}
@@ -68,19 +88,19 @@ func nuevoServidor(a *App, web fs.FS) (*servidor, error) {
 	return s, nil
 }
 
-func cabeceras(h http.Header) {
+func (s *servidor) cabeceras(h http.Header) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	h.Set("Cross-Origin-Opener-Policy", "same-origin")
-	h.Set("Content-Security-Policy", politica)
+	h.Set("Content-Security-Policy", s.reglas)
 }
 
 // ServeHTTP pasa todas las peticiones por la misma puerta: cuenta del ordenador, Host, Origin y token.
 func (s *servidor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	cabeceras(w.Header())
+	s.cabeceras(w.Header())
 	// Lo que piden los letreros se da antes de mirar nada: también los ve quien no puede entrar.
 	if letrero.Estilo(w, r) {
 		return

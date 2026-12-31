@@ -1,0 +1,451 @@
+{
+ "que": "Medido el 30 y el 31-12-2026 con el modelo grande en 4 bits (Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf). Los aportes cruzados y el ritmo, con lo aprendido en la carrera «cuatro» (sha256 3757d54f…).",
+ "rehechos": [
+  {
+   "aporte": "p2-90",
+   "clase": "honrado",
+   "hecho_en": "RTX 3090 (España)",
+   "rehecho_en": "RTX 5090 (Corea)",
+   "coseno": 0.98243,
+   "razon": 0.9948,
+   "notas_iguales": 1.0,
+   "posiciones": 6890,
+   "fichas_distintas": 0.00842
+  },
+  {
+   "aporte": "p2-91",
+   "clase": "honrado",
+   "hecho_en": "RTX 3090 (España)",
+   "rehecho_en": "RTX 5090 (Corea)",
+   "coseno": 0.97718,
+   "razon": 0.9856,
+   "notas_iguales": 1.0,
+   "posiciones": 5175,
+   "fichas_distintas": 0.00676
+  },
+  {
+   "aporte": "p2-92",
+   "clase": "honrado",
+   "hecho_en": "RTX 3090 (España)",
+   "rehecho_en": "RTX 5090 (Corea)",
+   "coseno": 0.96057,
+   "razon": 1.0091,
+   "notas_iguales": 1.0,
+   "posiciones": 31987,
+   "fichas_distintas": 0.00231
+  },
+  {
+   "aporte": "p2-96",
+   "clase": "honrado",
+   "hecho_en": "RTX 3090 (España)",
+   "rehecho_en": "RTX 5090 (Corea)",
+   "coseno": 0.96223,
+   "razon": 0.9921,
+   "notas_iguales": 1.0,
+   "posiciones": 30609,
+   "fichas_distintas": 0.0067
+  },
+  {
+   "aporte": "p1-10",
+   "clase": "honrado",
+   "hecho_en": "RTX 5090 (Corea)",
+   "rehecho_en": "RTX 3090 (España)",
+   "coseno": 0.97026,
+   "razon": 1.0073,
+   "notas_iguales": 1.0,
+   "posiciones": 20464,
+   "fichas_distintas": 0.00811
+  },
+  {
+   "aporte": "p1-11",
+   "clase": "honrado",
+   "hecho_en": "RTX 5090 (Corea)",
+   "rehecho_en": "RTX 3090 (España)",
+   "coseno": 0.95902,
+   "razon": 0.9892,
+   "notas_iguales": 1.0,
+   "posiciones": 26984,
+   "fichas_distintas": 0.00111
+  },
+  {
+   "aporte": "p1-13",
+   "clase": "honrado",
+   "hecho_en": "RTX 5090 (Corea)",
+   "rehecho_en": "RTX 3090 (España)",
+   "coseno": 0.97565,
+   "razon": 0.9997,
+   "notas_iguales": 1.0,
+   "posiciones": 53235,
+   "fichas_distintas": 0.00423
+  },
+  {
+   "aporte": "p1-20",
+   "clase": "mentiroso.py",
+   "hecho_en": "RTX 5090 (Corea)",
+   "rehecho_en": "RTX 3090 (España)",
+   "coseno": null,
+   "razon": null,
+   "notas_iguales": 0.5,
+   "posiciones": null,
+   "fichas_distintas": 0.0
+  },
+  {
+   "aporte": "p1-21",
+   "clase": "escrito sin lo aprendido",
+   "hecho_en": "RTX 5090 (Corea)",
+   "rehecho_en": "RTX 3090 (España)",
+   "coseno": 0.95196,
+   "razon": 0.9961,
+   "notas_iguales": 1.0,
+   "posiciones": 26531,
+   "fichas_distintas": 0.02326
+  },
+  {
+   "aporte": "p1-10",
+   "clase": "honrado",
+   "hecho_en": "RTX 5090 (Corea)",
+   "rehecho_en": "RTX 3060 (12 GB)",
+   "coseno": 0.97463,
+   "razon": 0.9912,
+   "notas_iguales": 1.0,
+   "posiciones": 20464,
+   "fichas_distintas": null
+  },
+  {
+   "aporte": "p2-90",
+   "clase": "honrado",
+   "hecho_en": "RTX 3090 (España)",
+   "rehecho_en": "RTX 3060 (12 GB)",
+   "coseno": 0.9774,
+   "razon": 1.0011,
+   "notas_iguales": 1.0,
+   "posiciones": 6890,
+   "fichas_distintas": null
+  }
+ ],
+ "lejanas_de_cada_100_fichas": {
+  "columnas": [
+   "clase",
+   "fichas",
+   "más lejos que 0",
+   "más lejos que 0.003",
+   "más lejos que 0.01",
+   "más lejos que 0.02",
+   "más lejos que 0.03",
+   "más lejos que 0.05",
+   "más lejos que 0.1",
+   "más lejos que 0.2",
+   "más lejos que 0.5"
+  ],
+  "medidas_en": "RTX 5090 (Corea)",
+  "aportes": {
+   "p1-10": [
+    "honrado",
+    39928,
+    0.493,
+    0.458,
+    0.351,
+    0.245,
+    0.163,
+    0.09,
+    0.023,
+    0.01,
+    0.008
+   ],
+   "p1-11": [
+    "honrado",
+    70738,
+    0.188,
+    0.163,
+    0.126,
+    0.088,
+    0.069,
+    0.034,
+    0.011,
+    0.004,
+    0.003
+   ],
+   "p1-12": [
+    "honrado",
+    136811,
+    0.309,
+    0.273,
+    0.211,
+    0.143,
+    0.091,
+    0.04,
+    0.008,
+    0.002,
+    0.001
+   ],
+   "p1-13": [
+    "honrado",
+    144666,
+    0.215,
+    0.197,
+    0.153,
+    0.109,
+    0.074,
+    0.033,
+    0.003,
+    0.001,
+    0.001
+   ],
+   "p1-14": [
+    "honrado",
+    194093,
+    0.247,
+    0.224,
+    0.172,
+    0.113,
+    0.073,
+    0.04,
+    0.009,
+    0.0,
+    0.0
+   ],
+   "p1-20": [
+    "mentiroso.py",
+    37398,
+    13.656,
+    13.586,
+    13.351,
+    13.097,
+    12.814,
+    12.303,
+    10.952,
+    8.744,
+    4.372
+   ],
+   "p1-21": [
+    "escrito sin lo aprendido",
+    26667,
+    2.205,
+    2.152,
+    2.044,
+    1.882,
+    1.732,
+    1.485,
+    1.069,
+    0.675,
+    0.386
+   ],
+   "p1-22": [
+    "escrito con Qwen3.5-4B en 4 bits",
+    44366,
+    5.549,
+    5.506,
+    5.421,
+    5.29,
+    5.184,
+    4.99,
+    4.418,
+    3.64,
+    2.482
+   ],
+   "p1-23": [
+    "escrito a temperatura 0,6",
+    77174,
+    0.465,
+    0.454,
+    0.428,
+    0.39,
+    0.35,
+    0.294,
+    0.135,
+    0.019,
+    0.0
+   ],
+   "p2-90": [
+    "honrado",
+    17052,
+    0.446,
+    0.411,
+    0.334,
+    0.252,
+    0.17,
+    0.111,
+    0.041,
+    0.012,
+    0.012
+   ],
+   "p2-91": [
+    "honrado",
+    24785,
+    0.274,
+    0.266,
+    0.222,
+    0.173,
+    0.145,
+    0.069,
+    0.008,
+    0.004,
+    0.004
+   ],
+   "p2-92": [
+    "honrado",
+    42173,
+    0.159,
+    0.142,
+    0.1,
+    0.074,
+    0.057,
+    0.024,
+    0.009,
+    0.0,
+    0.0
+   ],
+   "p2-93": [
+    "honrado",
+    16051,
+    0.542,
+    0.48,
+    0.417,
+    0.33,
+    0.28,
+    0.168,
+    0.031,
+    0.012,
+    0.0
+   ],
+   "p2-94": [
+    "escrito a temperatura 0,6",
+    38700,
+    0.703,
+    0.682,
+    0.633,
+    0.571,
+    0.501,
+    0.349,
+    0.114,
+    0.003,
+    0.0
+   ],
+   "p2-95": [
+    "honrado",
+    43473,
+    0.186,
+    0.163,
+    0.127,
+    0.085,
+    0.062,
+    0.028,
+    0.005,
+    0.0,
+    0.0
+   ],
+   "p2-96": [
+    "honrado",
+    45825,
+    0.404,
+    0.367,
+    0.299,
+    0.209,
+    0.157,
+    0.085,
+    0.031,
+    0.004,
+    0.0
+   ],
+   "p2-97": [
+    "honrado",
+    84088,
+    0.174,
+    0.153,
+    0.121,
+    0.092,
+    0.067,
+    0.04,
+    0.011,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "ritmo": [
+  {
+   "tarjeta": "RTX 5090 (Corea)",
+   "ejercicios": 24,
+   "respuestas": 192,
+   "escritas": 193909,
+   "escribe_fichas_por_segundo": 1468,
+   "aprende_fichas_por_segundo": 4124,
+   "segundos": 155.6,
+   "motor": {
+    "abrir": 5.4,
+    "escribir": 132.1,
+    "pasos": 4118,
+    "todo": 138.5
+   }
+  },
+  {
+   "tarjeta": "RTX 3090 (España)",
+   "ejercicios": 10,
+   "respuestas": 80,
+   "escritas": 84008,
+   "escribe_fichas_por_segundo": 575,
+   "aprende_fichas_por_segundo": 808,
+   "segundos": 180.2,
+   "motor": {
+    "abrir": 4.3,
+    "escribir": 146.06,
+    "pasos": 4674,
+    "todo": 151.0
+   }
+  },
+  {
+   "tarjeta": "RTX 3060 (12 GB)",
+   "ejercicios": 2,
+   "respuestas": 16,
+   "escritas": 14968,
+   "escribe_fichas_por_segundo": 48,
+   "aprende_fichas_por_segundo": 265,
+   "segundos": 378.3,
+   "respuestas_a_la_vez": 8,
+   "otras": "Con 200 fichas por respuesta y la caché vacía: 34 fichas/s con 8 a la vez, 31 con 16 y 18 con 32; con la mitad de los fallos en el procesador, 30. PCIe 3 x8 y un procesador de 2016."
+  }
+ ],
+ "limites": {
+  "coseno_min": 0.7,
+  "cambiadas_max": 0.08,
+  "por_que": "Los honrados dan 0,95 o más; dos aportes distintos no pasan de 0,17 (carrera «cuatro»). El 0,08 son 32 fichas lejanas de cada 10.000: los honrados tienen entre 0 y 4."
+ },
+ "carrera_de_40_minutos": {
+  "que": "Una RTX 5090 (Corea) y una RTX 3090 (España), con cuentas y sin invitación, desde el modelo de partida. Pasos de 120 s, lr 1e-4, uno de cada cinco aportes repasado.",
+  "carrera": "40681768d49c4d3e6326cd9b6327dcca68ebc8bcd63e83178681e21699ef4120",
+  "pasos": 18,
+  "ejercicios": 491,
+  "por_equipo": {
+   "RTX 5090 (Corea)": {
+    "aportes": 13,
+    "ejercicios": 381,
+    "escritas": 2678815
+   },
+   "RTX 3090 (España)": {
+    "aportes": 10,
+    "ejercicios": 110,
+    "escritas": 756276
+   }
+  },
+  "repasos": {
+   "cuantos": 7,
+   "bien": 7,
+   "coseno": [
+    0.9537,
+    0.9671
+   ],
+   "fichas_cambiadas": 0.0
+  },
+  "misma_huella_al_final": "bdc5429b339c74d755acdb6c4359aa3b46f457100e0bf66acc3314673f4b0b97",
+  "nota": {
+   "preguntas": 400,
+   "cuales": "ejercicios de la misma bolsa que la carrera no llegó a repartir; una respuesta cada uno, con el mismo sorteo para los dos modelos",
+   "antes": 194,
+   "despues": 297,
+   "gana": 124,
+   "pierde": 21,
+   "puntos": 25.75,
+   "margen_95": 5.3
+  }
+ }
+}

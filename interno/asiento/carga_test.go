@@ -190,11 +190,11 @@ func TestSaltarseUnaEpoca(t *testing.T) {
 	b.madurar(1)
 	ctx := context.Background()
 	a := b.as[8]
-	k, _, _, err := a.calcularMias(ctx, 1)
+	k, err := a.calcularMias(ctx, 1)
 	if err != nil || k.Motivo != "" {
 		t.Fatal(err)
 	}
-	inf := informeDe(k, false)
+	inf := informeDe(k.Cuentas, false)
 	r, _ := b.mem.ResumenInforme(ctx, inf)
 	var f [9][]byte
 	for i := range 6 {

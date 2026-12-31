@@ -1,9 +1,9 @@
 {
-  "aviso": "Solo datos públicos. claves: las tres claves públicas ed25519 (hex) que firman los avisos de versión. fuentes: direcciones https de version-firmada.json. contacto: correo de quien publica. Sin las tres cosas, construir.sh se niega a hacer una versión pública; en una candidata (con guion) el programa no busca versiones nuevas y no enseña el botón de actualizar. Cómo crear las claves: despliegue/PASOS.md.",
+  "aviso": "Solo datos públicos. claves: las tres claves públicas ed25519 (hex) que firman los avisos de versión. fuentes: direcciones https de version-firmada.json. contacto: correo de quien publica. El programa ofrece también las versiones que aprueben los nueve puestos de su red, sin necesitar estas claves: quien quiera seguir sin ellas deja «claves» y «fuentes» vacías. Sin contacto, o con las claves a medias, construir.sh se niega a hacer una versión pública. Cómo crear las claves: despliegue/PASOS.md.",
   "claves": [
-    "d443d48be89da7fc3beec80b1d29de97fa3380197d7ef02e29a906a7b50c9032",
-    "980f06ab0fbe8d6baf2679cd1995b2841d80d09f0a954b402365f7416ca754ff",
-    "359ba1626851ed122455db86daa244f634dc9ea8a6b602b3cfab289a04ee7da9"
+    "0ca1a1480b4130c750c8bef321f0d3c52bd0f49b7e99135ab0860a87bd45b9c1",
+    "bf73760133a875043f69c06b9550d963a688814b0332147c0d55636b783f96e4",
+    "58b2726aa9aba935d11083ac5b5e4a6f8774ddbba495f9075d155477230d8707"
   ],
   "fuentes": [
     "https://raw.githubusercontent.com/bguillem61-cmd/colmena/ordenes/version-firmada.json"

@@ -5,11 +5,15 @@ import (
 	"compress/gzip"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -182,5 +186,45 @@ func TestOrden(t *testing.T) {
 	}
 	if p[0] != "https://a" {
 		t.Fatal("no se debe tocar la lista original")
+	}
+}
+
+// Las puertas que ya contestaron se recuerdan, y quien llegue después con cientos no las echa mientras contesten.
+func TestPuertasVistas(t *testing.T) {
+	d := t.TempDir()
+	apunta := func(ahora int64, us ...string) {
+		t.Helper()
+		if err := ApuntarVistas(d, ahora, us...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if l := PuertasVistas(d, false); len(l) != 0 {
+		t.Fatal(l)
+	}
+	const dia = 86400
+	apunta(1*dia, "https://vieja.ejemplo.org", "https://muda.ejemplo.org")
+	apunta(2*dia, "https://otra.ejemplo.org", "http://127.0.0.1:8101")
+	if l := PuertasVistas(d, false); len(l) != 3 || l[0] != "https://otra.ejemplo.org" {
+		t.Fatal("primero la última que contestó, y ninguna de dentro:", l)
+	}
+	if l := PuertasVistas(d, true); len(l) != 4 {
+		t.Fatal(l)
+	}
+	var cientos []string
+	for i := range 300 {
+		cientos = append(cientos, fmt.Sprintf("https://n%d.gracioso.ejemplo.org", i))
+	}
+	for i := range int64(100) {
+		apunta((3+i)*dia, append([]string{"https://vieja.ejemplo.org"}, cientos...)...)
+	}
+	l := PuertasVistas(d, false)
+	if len(l) != maxVistas || !slices.Contains(l, "https://vieja.ejemplo.org") || slices.Contains(l, "https://muda.ejemplo.org") {
+		t.Fatal("se queda con las de siempre y olvida la que lleva 90 días callada:", len(l), l[:3])
+	}
+	if err := os.WriteFile(filepath.Join(d, "puertas-vistas.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if apunta(200*dia, "https://nueva.ejemplo.org"); len(PuertasVistas(d, false)) != 1 {
+		t.Fatal("un fichero estropeado no puede impedir seguir")
 	}
 }

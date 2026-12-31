@@ -4,10 +4,12 @@ import { h, vaciar } from "../dom.ts";
 import { guardar, leer } from "../guardar.ts";
 import { dibujo3d, icono } from "../iconos.ts";
 import { hora, monedas, numero, t } from "../idioma.ts";
+import { local } from "../local.ts";
 import { esPrueba, gasto, PLAZOS, proxima, type Situacion, situacion } from "../moneda.ts";
 import { cabecera, corta, cuandoCambia, dato, fuera, llegaLoDeHoy, panel, proximoPago, puntos, rato, sello, tresPasos } from "../piezas.ts";
 import { type Cuentas, explorador, leerMoneda, saldos, tenedores } from "../red/cadena.ts";
-import { directorio } from "../red/directorio.ts";
+import { type Directorio, directorio } from "../red/directorio.ts";
+import { leerServidores } from "../red/puertas.ts";
 import type { Red } from "../red/tipos.ts";
 
 const porcentaje = (a: bigint, b: bigint): string => {
@@ -35,6 +37,7 @@ function reparto(ahora: HTMLElement[]): Node {
       PARTES.map((p, i) => h("span", { clase: `parte p${i + 1}`, title: `${m.reparto[i]![0]}: ${p}\u00a0%` }, p))),
     h("ul", { clase: "zonas leyenda" }, m.reparto.map(([n, d], i) => h("li", { clase: `p${i + 1}` },
       h("div", null, h("h3", null, clave(), `${PARTES[i]} · ${n}`), h("p", null, d)), ahora[i]))),
+    h("p", { clase: "remate" }, icono("libro"), m.ensenarNota),
     h("p", { clase: "remate" }, icono("info"), m.ritmo));
 }
 
@@ -54,11 +57,13 @@ function contratos(red: Red): Node {
     ex ? fuera(ex, m.explorador, "boton") : h("p", { clase: "tenue" }, m.sinExplorador));
 }
 
-async function lista(red: Red, k: Cuentas, caja: HTMLElement): Promise<void> {
+async function lista(d: Directorio, k: Cuentas, caja: HTMLElement): Promise<void> {
+  const red = d.red;
   const m = t.moneda;
   const claveLista = `tenedores.${red.contratos.liquidador}`;
   const g = leer<{ hasta: number; cuentas: string[] }>(claveLista);
-  const x = k.ultima == null ? { hasta: -1, cuentas: [] as string[], faltan: 0 } : await tenedores(red, k.ultima, g);
+  const vivas = k.ultima == null || g?.hasta === k.ultima ? [] : (await leerServidores(d)).filter((x) => x.v).map((x) => x.url);
+  const x = k.ultima == null ? { hasta: -1, cuentas: [] as string[], faltan: 0 } : await tenedores(red, k.ultima, g, vivas);
   if (k.ultima != null && x.faltan === 0) guardar(claveLista, { hasta: x.hasta, cuentas: x.cuentas.slice(0, 5000) });
   const papel = new Map<string, [nombre: string, parte: number]>([
     [red.contratos.boveda, [m.papeles.boveda, 2]], [red.contratos.fondo, [m.papeles.fondo, 3]], [red.contratos.caja, [m.papeles.caja, 1]],
@@ -109,7 +114,7 @@ export function paginaMoneda(raiz: HTMLElement): () => void {
   const m = t.moneda;
   const estado = h("p", null, sello(t.cargando));
   const avisa = h("strong", null, m.sinValor);
-  const cartel = h("div", { clase: "nota con-icono", role: "note" }, icono("aviso"), h("div", null, h("p", null, avisa), h("p", null, m.promesas), h("p", null, m.contratosSinRevisar)));
+  const cartel = h("div", { clase: "nota con-icono", role: "note" }, icono("aviso"), h("div", null, h("p", null, avisa), h("p", null, m.promesas), !local && h("p", null, h("strong", null, m.nuncaPide)), h("p", null, m.contratosSinRevisar)));
   const cifras = h("div", { clase: "recuento" });
   const hoy = h("div");
   const pagos = h("div");
@@ -124,6 +129,7 @@ export function paginaMoneda(raiz: HTMLElement): () => void {
     hoy, pagos, reparto(ahora), abajo);
   let sigue = true;
   let red: Red | undefined;
+  let dir: Directorio | null = null;
 
   function pintarEstado(s: Situacion, ultima?: Cuentas["ultima"], leyendo = false): void {
     vaciar(estado, sello(leyendo ? t.cargando : m.estados[s.estado].nombre));
@@ -166,11 +172,12 @@ export function paginaMoneda(raiz: HTMLElement): () => void {
       dato(m.fondoTitulo, v(k.fondo), k.fin ? m.fondoNunca : s.estado === "abierta" ? null : m.fondoCerrado),
     ].forEach((x, i) => vaciar(ahora[i]!, h("dl", null, x)));
     if (k.existen === 0n) return enQuien(m.sinTenedores);
-    await lista(red!, k, quien).catch(() => enQuien(m.sinCadena));
+    await lista(dir!, k, quien).catch(() => enQuien(m.sinCadena));
   }
 
   void directorio().then((d) => {
     if (!sigue) return;
+    dir = d;
     red = d?.red.contratos.moneda ? d.red : undefined;
     const s = situacion(red, null);
     pintarEstado(s, undefined, s.estado === "sin_leer");

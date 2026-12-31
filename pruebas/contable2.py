@@ -734,8 +734,9 @@ class Cuentas:
         gana = {c: v for c, v in gana.items() if v}
         return total, gasta, quema, reparto(total - quema, gana) if gana and total > quema else {}
 
-    def informe(s, e, presupuesto, u_antes, cargado=None, gastado=None, historia=None, abierta=False):
-        """historia: {"ref": época de referencia o None, "puntos": {cuenta: puntos pagados en ella}, "perdida": nadie enseña sus cuentas}."""
+    def informe(s, e, presupuesto, u_antes, cargado=None, gastado=None, historia=None, abierta=False, ensenanza=None):
+        """historia: {"ref": época de referencia o None, "puntos": {cuenta: puntos pagados en ella}, "perdida": nadie enseña sus cuentas}.
+        ensenanza: lo que se enseñó al modelo, {"carrera", "ultimo", "nota" o None, "mejora", "unidades": {cuenta: fichas}}, o None si no hay nada que pagar."""
         historia = historia or {"ref": None, "puntos": {}}
         ref = "-" if historia["ref"] is None else f"{'-' * historia.get('perdida', False)}{historia['ref']}"
         vale, rep = s.de_la_epoca(e, {c.lower(): p for c, p in historia["puntos"].items()})
@@ -745,23 +746,34 @@ class Cuentas:
                 puntos[x[1]] = puntos.get(x[1], 0) + x[3]
         U = sum(puntos.values())
         D = max(U, u_antes, s.red["perfil"]["meta_fichas"], 1)
-        u = presupuesto * U // D
-        uso, gasta, pagado, nuevas, quema = 0, {}, {}, {}, 0
-        if u and len(puntos) >= max(1, s.red["perfil"]["min_nodos_pago"]):
-            nuevas = reparto(17 * u, puntos)
+        # Dos bolsas: la de enseñar y la de lo demás. Cada una tiene su meta, y con pocas cuentas no se abre.
+        aula, pocas = s.red["perfil"].get("ensenar") or {"parte": 0}, max(1, s.red["perfil"]["min_nodos_pago"])
+        bolsa_e = presupuesto * aula["parte"] // 1000
+        u_t = (presupuesto - bolsa_e) * U // D if len(puntos) >= pocas else 0
+        u_e, x = 0, ensenanza if aula["parte"] and ensenanza else {"carrera": None, "ultimo": None, "nota": None, "mejora": 0, "unidades": {}}
+        fichas = {c: n for c, n in x["unidades"].items() if n}
+        T, M = sum(fichas.values()), max(0, min(x["mejora"], 10_000))
+        if len(fichas) >= pocas:
+            u_e = bolsa_e * min(T, aula["meta"]) * (10_000 + 3 * M) // (40_000 * aula["meta"])
+        uso, gasta, pagado, nuevas, quema, u = 0, {}, {}, {}, 0, u_t + u_e
+        if u:
+            for parte, pesos in ((u_t, puntos), (u_e, fichas)):
+                for c, w in reparto(17 * parte, pesos).items() if parte else ():
+                    nuevas[c] = nuevas.get(c, 0) + w
             uso, gasta, quema, pagado = s.usos(e, cargado or {}, gastado or {}, abierta)
         elif presupuesto:  # no cobra nadie, pero la época se cierra igual
             u, nuevas = 1, {s.red["contratos"]["fondo"].lower(): 17}
-        else:
-            u = 0
+        cobrados = puntos if u_t else {}  # los de lo que se paga: lo de enseñar no da puntos
         cobran = sorted(c for c in {*nuevas, *pagado} if nuevas.get(c) or pagado.get(c))
         lin = [f"rv1/resumen e={e} red={s.liq} u={u} uso={uso} meta={D} ref={ref}"]
         lin += [f"r {i} {n} {c} {t} {p}" for i, (n, c, t, p) in sorted(vale.items())]
         lin += [f"d {i} {n} {c} {t} {p}" for i, (n, c, t, p) in sorted(rep.items())]
         lin += [f"c {c} {(cargado or {}).get(c, 0)} {v}" for c, v in sorted(gasta.items())]
-        lin += [f"p {c} {puntos.get(c, 0)} {nuevas.get(c, 0)} {pagado.get(c, 0)}" for c in cobran]
+        if aula["parte"]:
+            lin += [f"n {x['carrera'] or '-'} {x['ultimo'] or '-'} {x['nota'] or '-'} {M} {T} {u_e}"] + [f"e {c} {n}" for c, n in sorted(fichas.items())]
+        lin += [f"p {c} {cobrados.get(c, 0)} {nuevas.get(c, 0)} {pagado.get(c, 0)}" for c in cobran]
         txt = "\n".join(lin) + "\n"
-        return {"u": u, "uso": uso, "quema": quema, "raiz": raiz_de(txt) if cobran else "0x" + "0" * 64, "texto": txt, "U": U, "gasta": gasta}
+        return {"u": u, "uso": uso, "quema": quema, "raiz": raiz_de(txt) if cobran else "0x" + "0" * 64, "texto": txt, "U": U, "gasta": gasta, "u_e": u_e, "T": T}
 
 
 def contar(n):
@@ -824,6 +836,30 @@ def gastado_antes(cad, base, e):
     return suma
 
 
+def lo_ensenado(red, cad, semana_de, base, puerta_da, texto, e, sentado):
+    """Lo que se enseñó al modelo en una época, contado otra vez desde los registros que enseña el puesto. De las cuentas publicadas solo se toma qué carrera se paga y hasta qué apunte; todo lo demás se
+    comprueba o se vuelve a contar. None si no hay carrera que pagar. `semana_de`: los trabajos que se hacían en una época."""
+    if not (red["perfil"].get("ensenar") or {}).get("parte"):
+        return None
+    from pathlib import Path
+    sys.path.append(str(Path(__file__).resolve().parents[1] / "mejora"))
+    from premios import semana
+    linea = next((x.split() for x in texto.splitlines() if x[:2] == "n "), None)
+    if not linea:
+        sys.exit("NO COINCIDE: las cuentas no dicen nada de lo que se enseñó")
+    if linea[1] == "-":
+        nota = semana.nota_de(red, cad, puerta_da, e)
+        print("esa época se cerró sin ninguna carrera que pagar" + (f". OJO: tiene una nota aprobada, de la carrera {nota['carrera'][:12]}…: faltarían sus registros" if nota else ""))
+        return None
+
+    def pagada(w):
+        """La carrera que se pagó en una semana ya cerrada."""
+        t = resumen_pagado(cad, base, w) if cad.leer("moneda", "proximaEpoca()") > w else None
+        x = next((x.split() for x in (t or "").splitlines() if x[:2] == "n "), [""] * 2)[1]
+        return None if x in ("", "-") else x
+    return semana.de_un_puesto(red, cad, base, puerta_da, e, linea[1], linea[2], None if linea[3] == "-" else linea[3], lambda w: semana.parten([x.man for x in semana_de(w)]), pagada, sentado)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--red", required=True)
@@ -874,7 +910,12 @@ def main():
     if cab.get("ref") == f"-{historia['ref']}":  # se cerró sin ellas, aunque después hayan aparecido
         print(f"aviso: esta época se cerró sin las cuentas de la {historia['ref']}: solo cuenta lo que dijeron los árbitros")
         historia = {"ref": historia["ref"], "puntos": {}, "perdida": True}
-    r = cu.informe(a.epoca, pres, antes, cargado, gastado, historia, abierta)
+
+    def semana_de(e):
+        ini, fin = (cu.primer_turno(cu.gen + x * 7 * cu.dia) for x in (e, e + 1))
+        return [w for i, (d, l) in enumerate(cu.vig) if d < fin and (i + 1 == len(cu.vig) or cu.vig[i + 1][0] > ini) for w in l or ()]
+    ensenanza = lo_ensenado(red, cad, semana_de, base, fijado, texto, a.epoca, cu.silla)
+    r = cu.informe(a.epoca, pres, antes, cargado, gastado, historia, abierta, ensenanza)
     if r["quema"] != cad.leer("caja", "quemaDe(uint32,uint256)", a.epoca, r["uso"]):
         sys.exit("NO COINCIDE: la Caja no destruiría lo mismo de lo gastado")
     for x in cu.avisos:
@@ -883,6 +924,8 @@ def main():
         print("gastado en preguntas", r["uso"], "por", len(r["gasta"]), "cuentas; se destruye", r["quema"])
     print("recibos:", contar(cu.cuantos))
     print("puntos", r and r["U"], "u propio", r and r["u"], "u del puesto", cab.get("u"))
+    if ensenanza:
+        print(f"enseñado en la carrera {ensenanza['carrera'][:12]}…: {r['T']} fichas de {len(ensenanza['unidades'])} cuentas; mejora {ensenanza['mejora']} milésimas; u {r['u_e']}")
     con = [sorted({w.man["modelo"]["nombre"] for w in l}) for _, l in cu.vig if any(cu.trabajos(c["turno"]) is l for _, c in cu.recibos.values())]
     print("hecho con", " y después con ".join(" y ".join(x) for x in con) or "ningún modelo")
     if a.guardar and r:

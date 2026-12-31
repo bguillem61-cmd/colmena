@@ -4,8 +4,9 @@ import { h, vaciar } from "./dom.ts";
 import { icono } from "./iconos.ts";
 import { fechaHora, numero, t } from "./idioma.ts";
 import { leerSituacion, type Situacion } from "./moneda.ts";
+import { quienes } from "./red/contestadores.ts";
 import { directorio, type Directorio } from "./red/directorio.ts";
-import { leerPuertas } from "./red/puertas.ts";
+import { leerServidores } from "./red/puertas.ts";
 
 const CADA = 60_000;
 const ancha = matchMedia("(min-width: 60rem)");
@@ -34,11 +35,13 @@ async function vuelta(): Promise<void> {
   if (ancha.matches && !document.hidden) {
     const d = await directorio();
     const moneda = leerSituacion(d?.red); // no se espera por ella: la red pública puede tardar más que los servidores
-    const l = await leerPuertas(d?.red.puertas ?? []);
+    const l = d ? await leerServidores(d) : [];
     const bien = l.flatMap((x) => (x.v ? [x.v] : []));
     // La espera más corta entre los equipos que contestan ahora.
     const esperas = bien.flatMap((v) => (Array.isArray(v.contestadores) ? v.contestadores : [])).filter((c) => c?.en_linea === true).map((c) => Number(c.espera_s ?? 0));
-    visto = { d, bien: bien.length, total: l.length, espera: esperas.length ? Math.min(...esperas) : null, moneda: visto?.moneda ?? null };
+    // En esa cuenta solo salen los de red.json; puede contestar cualquiera que se anuncie.
+    const otros = d !== null && !esperas.length && !d.contradice && (await quienes(d)).hay.some((r) => r.enLinea);
+    visto = { d, bien: bien.length, total: l.length, espera: esperas.length ? Math.min(...esperas) : otros ? 0 : null, moneda: visto?.moneda ?? null };
     pintar();
     visto.moneda = await moneda;
     pintar();

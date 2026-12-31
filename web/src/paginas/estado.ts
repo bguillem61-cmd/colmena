@@ -7,7 +7,7 @@ import { esPrueba, leerSituacion, type Lectura, PLAZOS } from "../moneda.ts";
 import { aparte, cabecera, cargando, corta, dato, fichaModelo, panel, rato, seccion, seEnvia } from "../piezas.ts";
 import { type Directorio, directorio } from "../red/directorio.ts";
 import { json } from "../red/pedir.ts";
-import { type Leido, leerPuertas } from "../red/puertas.ts";
+import { type Leido, leerServidores } from "../red/puertas.ts";
 import type { Red } from "../red/tipos.ts";
 
 type Contenido = Parameters<typeof h>[2];
@@ -153,11 +153,25 @@ function pintarPuestos(red: Red, l: Leido[]): Node {
     l.some((x) => x.v) && l.every((x) => !x.v || x.v.control?.aviso) && aparte(e.puestosViejos, "aviso"));
 }
 
+/** Lo que se pagó por enseñar en una semana, o null si no se sabe. Lo cuenta una puerta: puede venir cualquier cosa. */
+export function porEnsenar(x: any): { parte: number; carteras: number; mejora: number | null } | null {
+  const y = x?.ensenar;
+  const n = num(y?.cuentas);
+  const bien = (u: unknown): u is string => typeof u === "string" && /^\d{1,40}$/.test(u);
+  if (n === null || !bien(y.u) || !bien(x.u) || BigInt(x.u) === 0n || BigInt(y.u) > BigInt(x.u)) return null;
+  const m = num(y.mejora);
+  return { parte: Number((BigInt(y.u) * 1000n) / BigInt(x.u)) / 10, carteras: n, mejora: m === null ? null : m / 1000 };
+}
+
 function pintarSemanas(red: Red, l: Leido[], moneda: Lectura | null): Node {
   const e = t.estado;
   const con = l.map((x) => pocos(x.v?.epocas, 20)).sort((a, b) => b.length - a.length)[0] ?? [];
   const buenos = con.filter((x) => num(x?.epoca) !== null).slice(0, 12);
   const c = (nombre: string, x: unknown) => h("td", { clase: "cifra", "data-nombre": `${nombre}: ` }, n0(num(x)) ?? h("span", { clase: "tenue" }, t.sinDatos));
+  const deEnsenar = (x: any) => {
+    const y = ["ventana", "pagada"].includes(x.estado) ? porEnsenar(x) : null;
+    return y && h("small", null, y.parte ? e.porEnsenar(numero(y.parte, 1), y.carteras, y.mejora === null ? null : numero(y.mejora, 2)) : e.sinPorEnsenar);
+  };
   const [semana, espera, freno] = PLAZOS.map((d) => rato(red, d));
   return panel(e.semanas, { justo: true },
     !buenos.length ? h("p", { clase: "entradilla" }, e.sinSemanas) : h("div", { clase: "tabla", tabindex: "0", role: "region", "aria-label": e.semanas },
@@ -165,7 +179,7 @@ function pintarSemanas(red: Red, l: Leido[], moneda: Lectura | null): Node {
         h("thead", null, h("tr", null, h("th", { scope: "col" }, e.semana), h("th", { scope: "col" }, e.situacion), h("th", { scope: "col", clase: "cifra" }, e.ejercicios), h("th", { scope: "col", clase: "cifra" }, e.cuentas))),
         h("tbody", null, buenos.map((x) => h("tr", null,
           h("th", { scope: "row", "data-nombre": `${e.semana} ` }, numero(x.epoca)),
-          h("td", null, fraseDe(e.situaciones, x.estado) || t.sinDatos, num(x.ms) !== null && h("small", null, fechaHora(x.ms))),
+          h("td", null, fraseDe(e.situaciones, x.estado) || t.sinDatos, num(x.ms) !== null && h("small", null, fechaHora(x.ms)), deEnsenar(x)),
           c(e.ejercicios, x.tareas), c(e.cuentas, x.cuentas)))))),
     aparte(e.semanasNota(semana!, espera!, freno!)),
     moneda && aparte([seEnvia(red, moneda), " ", h("a", { href: "#/moneda" }, e.verMoneda)], "moneda"));
@@ -280,7 +294,7 @@ export function paginaEstado(raiz: HTMLElement): () => void {
     if (!d) vaciar(vivoCaja, h("div", { clase: "vacio" }, h("strong", null, e.sinRed), h("p", null, e.sinRedNota)));
     else {
       const lee = leerSituacion(d.red); // la red pública puede tardar más que los servidores: no se espera por ella
-      const l = await leerPuertas(d.red.puertas.length ? d.red.puertas : d.puertas);
+      const l = await leerServidores(d);
       if (!vivo) return;
       pintar(d, l);
       const [m, s] = await Promise.all([modeloDeHoy(d), lee]);

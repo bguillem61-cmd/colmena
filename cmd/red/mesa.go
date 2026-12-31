@@ -1,0 +1,187 @@
+package main
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"colmena/interno/claves"
+	"colmena/interno/ensenar"
+	"colmena/interno/mesas"
+	"colmena/interno/puerta/enlace"
+	"colmena/interno/sobre"
+	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/crypto"
+)
+
+func init() {
+	ordenes["mesa"] = orden{"pone una mesa: guarda y comprueba una carrera en la que se enseña a la IA. No hace falta tarjeta", correrMesa}
+}
+
+const avisoMesa = `Vas a poner una mesa:
+  - Guarda y comprueba todo lo que se hace en una carrera, para que nadie dependa de una sola máquina. No necesita tarjeta gráfica.
+  - Tiene que estar siempre encendida y se tiene que poder entrar en ella desde internet, por la dirección que digas.
+  - Esa dirección y la de tu cartera quedan a la vista de cualquiera. Mejor la de un servidor que la de tu casa.
+  - Gasta disco y red: cada aporte ocupa unos 20 MB. No da monedas por sí sola.`
+
+// firmanteClave firma con una clave suelta: la de un puesto.
+type firmanteClave struct{ k *ecdsa.PrivateKey }
+
+func (f firmanteClave) Cuenta() string                       { return sobre.Dir(crypto.PubkeyToAddress(f.k.PublicKey)) }
+func (f firmanteClave) FirmarTexto(t string) (string, error) { return sobre.FirmarTexto(f.k, t) }
+
+func correrMesa(ctx context.Context, args []string) error {
+	var crear []string
+	if i := slices.Index(args, "--"); i >= 0 { // lo de detrás es para «mesa crear»
+		args, crear = args[:i], args[i+1:]
+	}
+	op := opciones("mesa")
+	datos := op.String("datos", "", "carpeta de datos; en ella está tu cartera, y ahí se guardan los registros")
+	rutaRed := op.String("red", "", "fichero red.json distinto del que trae el programa")
+	dir := op.String("url", "", "cómo se llega a esta mesa desde internet: http://IP:PUERTO")
+	puerto := op.Int("puerto", 0, "en qué puerto escucha aquí; 0 = el de --url")
+	de := op.String("de", "", "de qué mesa copiar, o varias separadas por comas. Sin esto, las busca sola")
+	puesto := op.Int("puesto", 0, "firma con la llave de este puesto, del 1 al 9, en vez de con tu cartera")
+	carpetaClaves := op.String("claves", "", "con --puesto: la carpeta del servidor donde está claves.json")
+	abrir := op.Bool("abrir", false, "abre una carrera nueva en vez de seguir otra. Todo lo demás lo pone el programa: el modelo de la red, lo que ya ha aprendido, ejercicios nuevos y los ajustes con los que se paga. Para cambiar algo, escríbelo detrás de «--»: red mesa --abrir --url … -- --minutos 60")
+	sinPremio := op.Bool("sin-premio", false, "con --abrir: ábrela aunque, con los ajustes que has cambiado, la red no pague por enseñar en ella")
+	si := op.Bool("si", false, "acepta el aviso sin preguntar")
+	prueba := op.String("prueba", "", "solo para pruebas: fichero JSON con otro Python")
+	if err := leer(op, args); err != nil {
+		return err
+	}
+	u, err := url.Parse(strings.TrimRight(*dir, "/"))
+	switch {
+	case op.NArg() > 0:
+		return malUso("sobra «%s»", op.Arg(0))
+	case *dir == "":
+		return malUso("falta --url: cómo se llega a esta mesa desde internet. Es la dirección pública de este ordenador, con un puerto que tu router y tu cortafuegos dejen pasar. Por ejemplo: red mesa --url http://203.0.113.7:9500")
+	case err != nil || !mesas.Direccion(u.String(), true):
+		return malUso("esa --url no vale: tiene que ser como http://1.2.3.4:8080")
+	case len(crear) > 0 && !*abrir:
+		return malUso("lo que va detrás de «--» son opciones para una carrera nueva: hace falta también --abrir")
+	case *sinPremio && (!*abrir || *puesto > 0):
+		return malUso("--sin-premio va con --abrir, y sin --puesto: un puesto no abre carreras que la red no paga")
+	case *puesto < 0 || *puesto > tipos.NumPuestos || (*puesto > 0) != (*carpetaClaves != ""):
+		return malUso("«--puesto», del 1 al %d, y «--claves CARPETA» van juntos", tipos.NumPuestos)
+	}
+	if *puerto == 0 {
+		if *puerto, _ = strconv.Atoi(u.Port()); *puerto == 0 {
+			return malUso("di en qué puerto escucha con --puerto")
+		}
+	}
+	carpeta, err := carpetaDatos(*datos)
+	if err != nil {
+		return err
+	}
+	red, cruda, err := abrirRedCruda(*rutaRed)
+	if err != nil {
+		return err
+	}
+	fijas := separadas(*de)
+	if red == nil && len(fijas) == 0 && !*abrir {
+		return fmt.Errorf("%w, o di de qué mesa copiar con --de http://IP:PUERTO", errSinRed)
+	}
+	if !*si {
+		fmt.Println(avisoMesa)
+		if !preguntaSi("¿La ponemos? Escribe «si» y pulsa Intro: ") {
+			return errors.New("no se ha puesto. Para aceptar el aviso sin que pregunte: --si")
+		}
+	}
+	c := ensenar.ConfigMesa{Datos: carpeta, URL: u.String(), Puerto: *puerto, Crear: crear}
+	if *prueba != "" {
+		if c.Prueba, err = leerPrueba(*prueba, false); err != nil {
+			return err
+		}
+	}
+	if *puesto > 0 {
+		k, err := claves.Leer(*carpetaClaves)
+		if err != nil {
+			return err
+		}
+		llave := k.Puestos[*puesto-1]
+		if llave == nil {
+			return fmt.Errorf("en %s no está la llave del puesto %d", *carpetaClaves, *puesto)
+		}
+		c.Firmante = firmanteClave{llave}
+	} else {
+		k, err := abrirCartera(carpeta)
+		if err != nil {
+			return err
+		}
+		c.Firmante = firmanteCartera{k}
+	}
+	registro, cerrar := abrirSoloRegistro(carpeta)
+	defer cerrar()
+	c.Registro = registro
+	c.Dice = func(s string) {
+		if s != "" {
+			fmt.Printf("%s  %s\n", time.Now().Format("15:04:05"), s)
+		}
+	}
+	if red == nil {
+		if c.Buscador, _, err = buscadorDe(nil, nil, fijas, nil); err != nil {
+			return err
+		}
+	} else {
+		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
+		guia := guiaDe(*red, carpeta, reg)
+		if c.Buscador, _, err = buscadorDe(red, cruda, fijas, guia); err != nil {
+			return err
+		}
+		h := enlace.NuevoHTTP(red.Perfil.Nombre == "local")
+		c.Anunciar = func(ctx context.Context, carrera string) error {
+			s, err := mesas.Firmar(*red, carrera, c.URL, time.Now(), c.Firmante.FirmarTexto)
+			if err != nil {
+				return err
+			}
+			if _, err = mesas.Anunciar(ctx, h, algunas(guia), s); err == nil || ctx.Err() != nil {
+				return err
+			}
+			// No contesta ninguna de las que conozco: puede que ya no quede ninguna de las primeras. Otras se anuncian en el contrato Registro.
+			if guia.Mirar(ctx) == nil {
+				_, err = mesas.Anunciar(ctx, h, algunas(guia), s)
+			}
+			return err
+		}
+	}
+	if *abrir {
+		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
+		if red == nil {
+			c.Serie, err = serieSinRed()
+		} else {
+			vig := nuevoSeguidorDe(*red, carpeta, reg)
+			mirarModelos(ctx, vig, reg)
+			c.Serie, err = serieDe(ctx, *red, vig, traerDe(*red, carpeta, reg), puertasSabidas(*red, carpeta, reg))
+		}
+		if err != nil {
+			return err
+		}
+		c.Serie.Exige = !*sinPremio
+		if c.Buscador.Paga != nil {
+			c.Serie.Sigue = ensenar.UltimaAcabada(carpeta, c.Buscador.Paga)
+		}
+	}
+	c.Buscador.Todas = true
+	if c.Prueba != nil {
+		c.Buscador.Local = true
+	}
+	fmt.Printf("La mesa firma con la cuenta %s. Lo que guarda está en %s.\n", c.Firmante.Cuenta(), ensenar.CarpetaMesas(carpeta))
+	fmt.Println("Para cerrarla, Ctrl+C.")
+	err = ensenar.LlevarMesa(ctx, c)
+	var a *ensenar.Averia
+	if errors.As(err, &a) {
+		fmt.Fprintln(os.Stderr, a.Error())
+		return errors.New(a.Texto)
+	}
+	return err
+}

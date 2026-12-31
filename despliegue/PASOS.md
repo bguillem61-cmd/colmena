@@ -92,10 +92,10 @@ tres veces «contesta».
 Si una máquina sale mal aquí o en el paso 5, se borra y se repiten los dos pasos: `python3 despliegue/nube.py borrar b`. Los guiones se olvidan de
 las claves de la borrada. Una vez creados los contratos ya no se hace así: ver «Si se pierde un servidor».
 
-**Con un servidor de OVH** (`"empresa": "ovh"`) antes hay tres pasos a mano, porque sus VPS no se crean con una orden:
+**Con un servidor de OVH** (`"empresa": "ovh"`) antes hay tres pasos a mano, porque sus servidores no se crean con una orden:
 
 1. `python3 despliegue/nube.py crear a` escribe una línea larga. Lleva un código de un solo uso: no se publica.
-2. La dueña compra el VPS con Ubuntu 24.04, entra con `ssh ubuntu@DIRECCIÓN` y la contraseña que le llega por correo, pega la línea y espera a leer «HECHO».
+2. La dueña compra el servidor (Kimsufi KS-5 con 64 GB, que hoy solo queda en Fráncfort: la página trae marcados 32) con Ubuntu 24.04, entra con `ssh ubuntu@DIRECCIÓN` y la contraseña que le llega por correo, pega la línea y espera a leer «HECHO».
    Después ya no se puede entrar: la máquina cierra la entrada remota, como las demás.
 3. `python3 despliegue/nube.py ip a DIRECCIÓN`. Y se sigue con `ensayo.py encender`, que crea las otras dos.
 
@@ -139,7 +139,8 @@ Si después se vuelve a hacer una máquina antes de crear los contratos, esa cop
 
 Un ordenador con tarjeta gráfica de alguien de confianza puede comprobar trabajos sin ser un servidor ([ser-arbitro.md](../docs/ser-arbitro.md)). Esa persona
 ejecuta `red arbitro`, que le enseña su dirección pública, y se pone en `arbitros_de_fuera` de `servidores.json` **antes** de crear la red. Va en `red.json`, y los
-nueve puestos tienen que llevar la misma lista: añadir a alguien más tarde pide cambiar de versión a los nueve a la vez.
+nueve puestos tienen que llevar la misma lista: añadir a alguien más tarde pide cambiar de versión a los nueve a la vez. Si tres llevan otra, paran cuentas buenas
+y no se paga a nadie hasta que ocho lleven la misma. No se pierde nada: en cuanto coinciden, esa semana se paga.
 
 Ya hay una dirección puesta: es una **reserva de la empresa**, no de otra gente. Su clave está en `$RED_SECRETOS/reservas/arbitro-1` y sirve para comprobar más trabajo el día que
 haga falta, con `red arbitro --datos CARPETA` en un ordenador con tarjeta gráfica. Mientras esté apagada, lo que le tocaría lo hace el otro árbitro con un día de retraso.
@@ -227,8 +228,19 @@ python3 despliegue/ensayo.py mirar
 - [ ] La página de los tres servidores se abre desde un móvil, también con la dirección numérica.
 - [ ] Apuntado en un calendario: primer pago, hacia el día 40 (7 de trabajo, 30 de espera y 3 para frenarlo); ese día, `red comprobar --epoca 0`.
 
-Un servidor pequeño, de 1 GB, aguanta tres puestos con unos 20 ordenadores trabajando todo el día, o unos 60 a ocho horas: usa 600 MB de memoria y guarda 41 MB por ordenador
-y semana, durante unas diez semanas: 8 GB con esos 20. `mirar` avisa antes de que se llene. Para ampliarlo se cambia el plan en la página de la empresa que lo alquila: no se pierde nada.
+Los dos servidores pequeños (b y c) nacen con 1 GB de memoria y 25 GB de disco. La memoria basta para unos 20 ordenadores trabajando todo el día, o unos 60 a ocho horas (600 MB);
+lo que manda es el disco. En qué se van los GB, por servidor con tres puestos:
+
+| Qué | Cuánto | Durante |
+|---|---|---|
+| Sistema, programa y su Python | 4 GB | siempre |
+| Libre, para que los puestos no se paren | 5 GB, o la octava parte del disco | siempre |
+| Cada ordenador que trabaja todo el día | 51 MB por semana: 17 por puesto, y cada puesto lleva los suyos | seis semanas, o diez si sobra sitio |
+| Cada equipo que enseña sin parar | 355 MB por semana: 818 millones de fichas a 0,43 bytes, una copia para los tres puestos | dos semanas y media, o diez si sobra sitio |
+| Los ejercicios y la cadena de cada carrera | 32 MB y unos 2 por equipo y semana | diez semanas |
+
+Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. **Antes de pasar de unos diez equipos hay que subir b y c** al tamaño siguiente (`g6-standard-1` y `s-1vcpu-2gb`: 2 GB y 50 GB, unos 13 $ más al mes entre los dos, y subir `tope_mes`): si a dos servidores les falta sitio, no hay seis firmas y esa semana no se paga lo de enseñar. `mirar` avisa antes de que se llene. Para ampliarlo se cambia
+el plan en la página de la empresa que lo alquila: no se pierde nada.
 
 ## 9. El programa y la página, para todo el mundo
 
@@ -258,6 +270,16 @@ cp aviso/version-firmada.json "$R/" && git -C "$R" add version-firmada.json && g
 
 El aviso vale 90 días: antes de que caduque se firma otro, aunque no haya versión nueva.
 
+Esa misma ficha se propone también a los nueve puestos. Así la versión queda aprobada en la cadena, no caduca y la dan todas las puertas, también cuando
+GitHub o nuestras claves falten ([los pasos para cualquiera](../docs/publicar-una-version.md)). Tarda 7 días y no estorba a lo anterior:
+
+```bash
+red silla accion redactar version --ficha aviso/version.json --motivo "Versión 0.1.0" \
+  --direccion https://github.com/CUENTA/REPOSITORIO/releases/download/v0.1.0/version.json
+python3 despliegue/ensayo.py orden --permitir accion-version.json
+red silla accion enviar accion-version.json     # cuando «red silla accion ver» diga que la firman seis
+```
+
 - [ ] La página ofrece la 0.1.0 y ninguna candidata.
 - [ ] En un ordenador limpio: instalar, abrir, preguntar y ver la página Estado con las tres entradas y los nueve puestos.
 
@@ -281,6 +303,9 @@ hubiera perdido.
 Con dos servidores la red sigue funcionando y pagando, pero sin margen: tienen justo las seis llaves que hacen falta. Con uno solo, los pagos esperan y
 lo que se trabaje mientras tanto no cuenta; lo de antes no se pierde, porque lo guardan también los ordenadores que ayudan. Si falta uno, se arregla en
 unos días. Si faltan dos, cuanto antes. Hasta entonces no se toca ningún otro servidor.
+
+Si el que falta es `a`, además nadie del proyecto contesta, comprueba respuestas ni lleva la carrera: hasta que vuelva solo lo harán los servidores de otras personas, si los hay.
+Ese es el que hay que rehacer primero.
 
 En el ejemplo se ha perdido `b`, que lleva los puestos 2, 5 y 8 (`a`: 1, 4 y 7; `c`: 3, 6 y 9). Si son dos, el paso 4 se hace para cada uno y los
 demás, una vez.
@@ -361,6 +386,32 @@ con voluntarios en ordenadores distintos, en la prueba cerrada. Encenderlo pide 
 
 En el registro de cada servidor sale «la red va a usar otra IA: la bajo ya». Entonces la abre un momento, comprueba que calcula bien y vuelve a la de ahora. El día del cambio sale «la red usa ya otra IA». Si antes
 sale «no funciona en este servidor» o «un trabajo que este programa no conoce», ese servidor no podrá contestar, o sus puestos no firmarán: hay que arreglarlo antes de esa fecha.
+
+**Que lo aprendido pase a ser la IA de todos.** Es un cambio de modelo más, con el mismo aviso, y no pide preparar nada a mano: el modelo es el de siempre y se le suma un fichero de 38 MB.
+
+1. La carrera tiene que tener su nota aprobada (`premios.nota preparar` y `redactar nota`), y la nota, decir que mejora lo que usa ahora la red.
+2. Una orden lo prepara todo, y la puede dar cualquiera:
+
+   ```bash
+   red silla accion redactar mejora --red RED --carrera ID --motivo "…" --direccion https://…/mejoras/2 --salida mejora-2
+   ```
+
+   `ID` es el identificador de la carrera, la carpeta de una de sus mesas o la dirección de una mesa. Saca lo aprendido de las puertas o de una mesa, lo pasa al fichero del motor y escribe la ficha, la campaña, la
+   vigencia y la acción. Si algo no cumple, lo dice en la línea «OJO».
+3. Se publican los ficheros de `mejora-2/publicar`, con esos mismos nombres, en esa `--direccion`. Son 116 MB. Si es la de las órdenes (`…/ordenes/vigencias/2`), los publica la propia orden, como arriba. Sin
+   `--direccion` se pone la primera puerta que conteste; si es de un servidor nuestro, basta con copiarlos en `DATOS/<diez primeras cifras del Liquidador>/ficheros` de ese servidor: en un minuto los da su puerta.
+4. Desde ahí, los pasos 2 a 6 de arriba: `ensayo.py orden --permitir mejora-2/accion.json`, `ver`, `enviar`. Cada puesto vuelve a hacer el fichero del motor y no firma si cambia un solo byte, si no hay nota o si
+   no mejora.
+
+**Sin dar ninguna orden.** Los servidores hacen ellos solos los pasos 2 a 4 en cuanto se aprueba una nota buena, si se arrancan con `--mejoras-solas si`. En las pruebas viene encendido. **En la moneda definitiva viene
+apagado, y encenderlo lo decide la dueña** (además de `EnUso`). Para apagarlo en una prueba, `--mejoras-solas no`.
+Si tres puestos vetan una mejora, sola no vuelve, ni tampoco lo que se aprenda partiendo de ella: hay que permitirlo a mano. La carrera siguiente parte otra vez de lo que usa la red.
+
+**Si se quiere una que no cumple** (por ejemplo, para probar sin haber hecho el examen): `ensayo.py orden --permitir mejora-2/accion.json --aunque-no-cumpla`. Quien firma con su cartera, `red silla accion firmar
+--aunque-no-cumpla`. Todo el mundo contestará con eso: solo en pruebas.
+
+**Volver atrás.** Se aprueba otra vigencia con la ficha y la campaña de antes: `redactar vigencia` con sus ficheros. Si la de antes llevaba otra cosa sumada, hace falta `--aunque-no-cumpla`, porque ninguna nota dice que
+mejore a la de ahora.
 
 Para parar una ya anunciada: `ensayo.py orden --vetar 0x…`. Si `mirar` avisa de «una acción que no conozco» y nadie la ha pedido, alguien tiene llaves de seis
 puestos: hay que dejar que la veten y cambiar las llaves de los servidores robados.

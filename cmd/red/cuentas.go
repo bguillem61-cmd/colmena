@@ -78,8 +78,8 @@ func tamano(b int64) string {
 	return strings.Replace(fmt.Sprintf("%.1f MB", float64(b)/(1<<20)), ".", ",", 1)
 }
 
-// puertasDe da las puertas por las que se puede entrar: las de red.json, las dichas aquí, las apuntadas a mano y las que
-// se anuncian en el contrato Registro, que se miran de vez en cuando.
+// puertasDe da las puertas por las que se puede entrar: las dichas aquí, las de red.json, las apuntadas a mano, las que ya han contestado otras
+// veces y las que se anuncian en el contrato Registro, que se miran de vez en cuando.
 func puertasDe(ctx context.Context, red perfil.Red, datos string, otras []string, h *http.Client) (func() []string, error) {
 	local := red.Perfil.Nombre == "local"
 	for i, u := range otras {
@@ -88,7 +88,7 @@ func puertasDe(ctx context.Context, red perfil.Red, datos string, otras []string
 			return nil, malUso("--puerta: %v", err)
 		}
 	}
-	sil, err := vivas.Nuevo(vivas.Config{Red: red, Cadena: vivas.AbrirPerezosa(red), HTTP: h, SoloHistoria: true})
+	sil, err := vivas.Nuevo(vivas.Config{Red: red, Cadena: vivas.AbrirPerezosa(red), HTTP: h, SoloHistoria: true, Mudas: ficheroMudas(datos)})
 	if err != nil {
 		return nil, err
 	}
@@ -104,6 +104,11 @@ func puertasDe(ctx context.Context, red perfil.Red, datos string, otras []string
 			fin()
 		}
 		mano, _ := enlace.LeerPuertas(datos)
-		return slices.Concat(otras, red.Puertas, mano, mas)
+		ya := map[string]bool{}
+		return slices.DeleteFunc(slices.Concat(otras, red.Puertas, mano, enlace.PuertasVistas(datos, local), mas), func(u string) bool {
+			repetida := ya[u]
+			ya[u] = true
+			return repetida
+		})
 	}, nil
 }

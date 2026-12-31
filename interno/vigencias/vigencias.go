@@ -12,11 +12,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"time"
 
+	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
@@ -33,9 +37,22 @@ const (
 	maxFactor   = 1_000_000
 )
 
-// EnUso dice si los puestos firman vigencias en la moneda definitiva. En las de prueba, siempre. Todos los programas saben ya seguir una, así
-// que encenderlo solo pedirá poner al día los nueve puestos. Se enciende cuando se haya cambiado entre dos modelos de verdad con voluntarios en
-// ordenadores distintos, y otra vez en la prueba cerrada de la cadena de verdad: una aprobada no se puede borrar.
+// EnUso dice si los puestos firman vigencias en la moneda definitiva, también las que solo suman al modelo lo que ha aprendido la red. En las de prueba, siempre.
+// Todos los programas saben ya seguir una, así que encenderlo solo pide poner al día los nueve puestos. Pero una aprobada no se puede borrar: solo se arregla con
+// otra, y tarda más de dos semanas. Antes de encenderlo hay que haber visto todo esto en la prueba cerrada, con la cadena de verdad, el modelo grande y
+// ordenadores distintos, y haber apuntado cuándo y en cuáles:
+//
+//  1. Una mejora entera. Acaba una carrera, se aprueba su nota y, desde el turno que dice la vigencia, el servidor que contesta, el árbitro y voluntarios de dos
+//     sistemas distintos bajan el fichero y siguen con lo nuevo sin que nadie toque nada.
+//  2. Que de verdad contestan con lo nuevo: a la misma pregunta, dos ordenadores distintos sacan las mismas cuentas con los umbrales de la ficha, y con la IA de
+//     antes no salen.
+//  3. Que nadie pierde monedas: la semana del cambio la rehacen igual «red comprobar» y pruebas/contable2.py, y se cobra también lo del último turno con la de antes.
+//  4. Que se puede volver atrás: otra vigencia que quita lo aprendido, con los mismos pasos.
+//  5. Que no hace falta nada nuestro: con nuestro servidor y el sitio donde se publicó apagados desde que se aprueba la nota, los demás puestos la firman, y un
+//     ordenador nuevo consigue los ficheros en otra puerta. En una sola máquina lo prueba pruebas/mejora_semanal.py.
+//  6. Que las trampas no pasan: las de esa misma prueba, intentadas en la red de verdad.
+//
+// Para cambiar a otro modelo, y no solo sumarle algo, hace falta además haberlo hecho entre dos modelos de verdad.
 var EnUso = false
 
 // Trabajo es una de las cosas que hacen a la vez los ordenadores que ayudan. Cada tipo tiene sus reglas.
@@ -112,30 +129,102 @@ type Traer func(ctx context.Context, sha, donde string) ([]byte, error)
 
 const maxFichero = 256 << 20
 
-// DePuertas es la forma normal de traer. Da igual quién dé un fichero: solo vale el contenido exacto.
+// DePuertas trae de las puertas sin guardar nada. Da igual quién dé un fichero: solo vale el contenido exacto. Un programa que dure usa Bajadas, que sigue lo que se corta.
 func DePuertas(h *http.Client, puertas func() []string) Traer {
-	return func(ctx context.Context, sha, donde string) (b []byte, err error) {
+	return (&Bajadas{HTTP: h, Puertas: puertas}).Traer
+}
+
+// impaciencia es lo que se espera a una puerta antes de pedírselo también a la siguiente. Es variable para probarlo sin esperar.
+var impaciencia = 3 * time.Second
+
+// DePuertasCon pide a cada puerta un fichero de hasta max bytes durante un plazo, que tiene que bastar para bajarlo entero.
+func DePuertasCon(h *http.Client, puertas func() []string, max int64, plazo time.Duration, aLaVez int) Traer {
+	return func(ctx context.Context, sha, donde string) ([]byte, error) {
 		l := []string{donde}
 		if donde == "" {
-			l = nil
-			for _, p := range puertas() {
-				l = append(l, strings.TrimRight(p, "/")+"/v1/ficheros/"+sha)
-			}
+			l = EnPuertas(puertas(), sha)
 		}
-		err = errors.New("no conozco ninguna puerta a la que pedírselo")
-		for _, u := range l {
-			c, fin := context.WithTimeout(ctx, 2*time.Minute)
-			_, err = enlace.Pedir(c, h, http.MethodGet, u, nil, &b, maxFichero)
-			fin()
-			if err == nil && sobre.ID(b) != sha {
-				err = errOtro
-			}
-			if err == nil {
-				return b, nil
-			}
+		return deVarios(ctx, h, l, sha, max, plazo, aLaVez, nil)
+	}
+}
+
+// deVarios lo pide en esas direcciones, por orden. Si una tarda empieza también con la siguiente, y así hasta aLaVez: cualquiera puede apuntar en el Registro cientos de
+// puertas que no contestan, y una detrás de otra no se acabaría nunca. grande se llama si alguna dice que ocupa más de max.
+func deVarios(ctx context.Context, h *http.Client, l []string, sha string, max int64, plazo time.Duration, aLaVez int, grande func()) ([]byte, error) {
+	ctx, fin := context.WithCancel(ctx)
+	defer fin()
+	type dado struct {
+		b   []byte
+		err error
+	}
+	llega, van := make(chan dado), 0
+	err := errors.New("no conozco ninguna puerta a la que pedírselo")
+	for len(l) > 0 || van > 0 {
+		var otra <-chan time.Time
+		if van == 0 {
+			otra = time.After(0)
+		} else if len(l) > 0 && van < aLaVez {
+			otra = time.After(impaciencia)
 		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case x := <-llega:
+			if x.err == nil {
+				return x.b, nil
+			}
+			var g, antes errGrande
+			if van--; !errors.As(err, &antes) || errors.As(x.err, &g) {
+				err = x.err
+			}
+		case <-otra:
+			u := l[0]
+			l, van = l[1:], van+1
+			go func() {
+				c, fin := context.WithTimeout(ctx, plazo)
+				defer fin()
+				var x dado
+				if x.b, x.err = pedir(c, h, u, max); x.err == nil && sobre.ID(x.b) != sha {
+					x.err = errOtro
+				}
+				var g errGrande
+				if errors.As(x.err, &g) && grande != nil {
+					grande()
+				}
+				select {
+				case llega <- x:
+				case <-ctx.Done():
+				}
+			}()
+		}
+	}
+	return nil, err
+}
+
+// pedir es una petición. Si lo que hay es más grande de lo que se admite no se baja.
+func pedir(ctx context.Context, h *http.Client, u string, max int64) ([]byte, error) {
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
 		return nil, err
 	}
+	x, err := h.Do(r)
+	if err != nil {
+		return nil, err
+	}
+	defer x.Body.Close()
+	if x.StatusCode >= 200 && x.StatusCode < 300 && x.ContentLength > max {
+		return nil, errGrande{x.ContentLength}
+	}
+	b, err := io.ReadAll(io.LimitReader(x.Body, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if x.StatusCode >= 200 && x.StatusCode < 300 && int64(len(b)) > max {
+		return nil, errGrande{int64(len(b))}
+	}
+	var o []byte
+	err = enlace.Interpretar(x.StatusCode, x.Header, b, &o)
+	return o, err
 }
 
 var errOtro = errors.New("lo que se recibe no es ese fichero: su sha256 es otro")
@@ -201,6 +290,11 @@ func cargar(ctx context.Context, red perfil.Red, reg Registro, traer Traer, ante
 // Inicio es la hora a la que empieza un turno.
 func (l Lista) Inicio(turno uint64) int64 { return sorteo.InicioTurno(turno, l.red.Perfil.RondasTurno) }
 
+// Turno que corre en un momento.
+func (l Lista) Turno(t time.Time) uint64 {
+	return sorteo.TurnoDe(azar.Ronda(t.Unix()), l.red.Perfil.RondasTurno)
+}
+
 // LaDe da la vigencia con la que se hace y se juzga el trabajo de un turno. segura es falso si todavía se podría aprobar otra
 // que lo cambie: antes de decidir nada que no tenga vuelta atrás hay que volver a cargar la lista.
 func (l Lista) LaDe(turno uint64) (v Vigencia, segura bool) {
@@ -220,3 +314,13 @@ func (l Lista) Siguiente() int { return len(l.aprobadas) + 1 }
 
 // Valen son todas las que valen, por orden, desde la de red.json.
 func (l Lista) Valen() []Vigencia { return append([]Vigencia(nil), l.valen...) }
+
+// Junto da la dirección de otro fichero de la misma carpeta de internet: lo que se aprueba se publica así, cada cosa con su sha256 por nombre.
+func Junto(direccion, nombre string) string {
+	u, err := url.Parse(direccion)
+	if err != nil {
+		return ""
+	}
+	u.Path, u.RawPath, u.RawQuery = path.Join(path.Dir(u.Path), nombre), "", ""
+	return u.String()
+}

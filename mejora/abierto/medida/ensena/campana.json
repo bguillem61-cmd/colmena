@@ -1,0 +1,1695 @@
+{
+ "franja": [
+  58.07058823529412,
+  74.69969171893271
+ ],
+ "gana_quien_elige_entre_50": {
+  "sabiendo la media de cada tipo": 0.08986118705298551,
+  "sabiendo lo que paga cada ejercicio": 0.24405170612177618
+ },
+ "limites_del_veredicto": {
+  "duda_si_lo_declarado_pasa_de": "medido x 105/100 + 300",
+  "mal_por_salto_desde": 8000,
+  "r_bien": 50,
+  "salto_d": 1000
+ },
+ "motivos": "Motivos de quien la eligió: mi límite del 5 % era sobre lo medido, y con 16 respuestas por clase ese número no es firme; contando el error, la que enseña deja menos ventaja a quien elige (9,5 % frente a 15 %) y en el peor caso mucha menos (24 % frente a 68 %); y además sirve para mejorar la IA.\n\nEl criterio se cambió después de ver los datos. Con el de antes, un 5 % medido y cualquier tipo, salían las 11 clases de `campana.json`.",
+ "pagadas_de_cada_100": {
+  "las que entran": 68.5,
+  "todas": 31.0
+ },
+ "preguntas_sha256": "46d8f9c88fd11d7009046890a05aeb297ab389dde67f15e28c0f736b2a2f3666",
+ "regla": "Se elige solo entre los tipos y niveles que se practican, y quien elige entre 50 identidades puede ganar como mucho un 10 %, según lo medido.",
+ "respuestas_sha256": "093128833c60071dde30cbff74cebfcffb757623a157cac6f0b33108fce482a3",
+ "tipos": [
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 2403,
+   "evidencia": 17.216,
+   "fichas": 150.1875,
+   "nivel": 1,
+   "pagadas": 1126,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "boe.ficha"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.1875,
+   "entra": true,
+   "escritas": 4130,
+   "evidencia": 19.1955,
+   "fichas": 258.125,
+   "nivel": 1,
+   "pagadas": 2468,
+   "por_que": [],
+   "respuestas": 16,
+   "tipo": "contar.letra"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 1898,
+   "evidencia": 11.8125,
+   "fichas": 118.625,
+   "nivel": 1,
+   "pagadas": 898,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "contar.palabra"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.0625,
+   "entra": false,
+   "escritas": 16,
+   "evidencia": 0.25,
+   "fichas": 1.0,
+   "nivel": 1,
+   "pagadas": 0,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "contar.palabras_acaban"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.6875,
+   "entra": false,
+   "escritas": 3923,
+   "evidencia": 16.951,
+   "fichas": 245.1875,
+   "nivel": 1,
+   "pagadas": 1570,
+   "por_que": [
+    "paga 39 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "contar.palabras_con"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.0,
+   "entra": false,
+   "escritas": 16,
+   "evidencia": 0.25,
+   "fichas": 1.0,
+   "nivel": 1,
+   "pagadas": 0,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "contar.palabras_empiezan"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 5116,
+   "evidencia": 21.0635,
+   "fichas": 319.75,
+   "nivel": 1,
+   "pagadas": 2047,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "cuenta.division"
+  },
+  {
+   "acaban": 0.8125,
+   "aciertan": 0.6875,
+   "entra": false,
+   "escritas": 9880,
+   "evidencia": 33.0795,
+   "fichas": 617.5,
+   "nivel": 2,
+   "pagadas": 4484,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "cuenta.division"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.6875,
+   "entra": false,
+   "escritas": 9000,
+   "evidencia": 23.93,
+   "fichas": 562.5,
+   "nivel": 3,
+   "pagadas": 3776,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "cuenta.division"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.8125,
+   "entra": false,
+   "escritas": 3793,
+   "evidencia": 12.258,
+   "fichas": 237.0625,
+   "nivel": 1,
+   "pagadas": 976,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "cuenta.producto"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.625,
+   "entra": false,
+   "escritas": 5142,
+   "evidencia": 13.228,
+   "fichas": 321.375,
+   "nivel": 2,
+   "pagadas": 1356,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "cuenta.producto"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.5625,
+   "entra": false,
+   "escritas": 6353,
+   "evidencia": 21.4205,
+   "fichas": 397.0625,
+   "nivel": 3,
+   "pagadas": 2181,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "cuenta.producto"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 4917,
+   "evidencia": 13.636,
+   "fichas": 307.3125,
+   "nivel": 1,
+   "pagadas": 1131,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "ecuacion.lineal"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 5321,
+   "evidencia": 15.018,
+   "fichas": 332.5625,
+   "nivel": 2,
+   "pagadas": 1323,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "ecuacion.lineal"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 7299,
+   "evidencia": 18.6365,
+   "fichas": 456.1875,
+   "nivel": 3,
+   "pagadas": 2112,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "ecuacion.lineal"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 7471,
+   "evidencia": 30.665,
+   "fichas": 466.9375,
+   "nivel": 1,
+   "pagadas": 2940,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "ecuacion.sistema"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.875,
+   "entra": false,
+   "escritas": 11045,
+   "evidencia": 40.8625,
+   "fichas": 690.3125,
+   "nivel": 2,
+   "pagadas": 4213,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "ecuacion.sistema"
+  },
+  {
+   "acaban": 0.875,
+   "aciertan": 0.875,
+   "entra": false,
+   "escritas": 12131,
+   "evidencia": 35.569,
+   "fichas": 758.1875,
+   "nivel": 3,
+   "pagadas": 4455,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "ecuacion.sistema"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 7484,
+   "evidencia": 11.679,
+   "fichas": 467.75,
+   "nivel": 1,
+   "pagadas": 803,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.collatz"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 10473,
+   "evidencia": 12.816,
+   "fichas": 654.5625,
+   "nivel": 2,
+   "pagadas": 875,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.collatz"
+  },
+  {
+   "acaban": 0.875,
+   "aciertan": 0.875,
+   "entra": false,
+   "escritas": 14033,
+   "evidencia": 12.6045,
+   "fichas": 877.0625,
+   "nivel": 3,
+   "pagadas": 860,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.collatz"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 8565,
+   "evidencia": 15.534,
+   "fichas": 535.3125,
+   "nivel": 1,
+   "pagadas": 1511,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.entre_4_o_por_4"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 10734,
+   "evidencia": 14.3055,
+   "fichas": 670.875,
+   "nivel": 2,
+   "pagadas": 1418,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.entre_4_o_por_4"
+  },
+  {
+   "acaban": 0.75,
+   "aciertan": 0.75,
+   "entra": false,
+   "escritas": 14591,
+   "evidencia": 13.9095,
+   "fichas": 911.9375,
+   "nivel": 3,
+   "pagadas": 1061,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.entre_4_o_por_4"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 5642,
+   "evidencia": 11.874,
+   "fichas": 352.625,
+   "nivel": 1,
+   "pagadas": 787,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.menos_indice"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.875,
+   "entra": false,
+   "escritas": 7404,
+   "evidencia": 13.066,
+   "fichas": 462.75,
+   "nivel": 2,
+   "pagadas": 897,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.menos_indice"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 10044,
+   "evidencia": 12.747,
+   "fichas": 627.75,
+   "nivel": 3,
+   "pagadas": 978,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.menos_indice"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 6474,
+   "evidencia": 10.871,
+   "fichas": 404.625,
+   "nivel": 1,
+   "pagadas": 590,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.por_2_o_por_menos_3"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 8770,
+   "evidencia": 10.9,
+   "fichas": 548.125,
+   "nivel": 2,
+   "pagadas": 618,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.por_2_o_por_menos_3"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 12677,
+   "evidencia": 11.602,
+   "fichas": 792.3125,
+   "nivel": 3,
+   "pagadas": 745,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "elemento.por_2_o_por_menos_3"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.75,
+   "entra": false,
+   "escritas": 6171,
+   "evidencia": 20.7385,
+   "fichas": 385.6875,
+   "nivel": 1,
+   "pagadas": 2182,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.cambiar_base"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.8125,
+   "entra": false,
+   "escritas": 7876,
+   "evidencia": 20.9105,
+   "fichas": 492.25,
+   "nivel": 2,
+   "pagadas": 2170,
+   "por_que": [
+    "paga 27 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.cambiar_base"
+  },
+  {
+   "acaban": 0.875,
+   "aciertan": 0.4375,
+   "entra": false,
+   "escritas": 10214,
+   "evidencia": 25.0185,
+   "fichas": 638.375,
+   "nivel": 3,
+   "pagadas": 3239,
+   "por_que": [
+    "paga 31 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.cambiar_base"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 10148,
+   "evidencia": 35.9345,
+   "fichas": 634.25,
+   "nivel": 1,
+   "pagadas": 3949,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.mcd"
+  },
+  {
+   "acaban": 0.875,
+   "aciertan": 0.75,
+   "entra": false,
+   "escritas": 12801,
+   "evidencia": 43.839,
+   "fichas": 800.0625,
+   "nivel": 2,
+   "pagadas": 4599,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.mcd"
+  },
+  {
+   "acaban": 0.375,
+   "aciertan": 0.3125,
+   "entra": false,
+   "escritas": 14651,
+   "evidencia": 43.8645,
+   "fichas": 915.6875,
+   "nivel": 3,
+   "pagadas": 4927,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.mcd"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 8303,
+   "evidencia": 30.0385,
+   "fichas": 518.9375,
+   "nivel": 1,
+   "pagadas": 2951,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.mcm"
+  },
+  {
+   "acaban": 0.875,
+   "aciertan": 0.875,
+   "entra": false,
+   "escritas": 11563,
+   "evidencia": 40.6045,
+   "fichas": 722.6875,
+   "nivel": 2,
+   "pagadas": 4386,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.mcm"
+  },
+  {
+   "acaban": 0.3125,
+   "aciertan": 0.3125,
+   "entra": false,
+   "escritas": 15541,
+   "evidencia": 55.757,
+   "fichas": 971.3125,
+   "nivel": 3,
+   "pagadas": 6134,
+   "por_que": [
+    "solo acaban 5 de 16",
+    "paga 39 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.mcm"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.75,
+   "entra": false,
+   "escritas": 8751,
+   "evidencia": 33.426,
+   "fichas": 546.9375,
+   "nivel": 1,
+   "pagadas": 3988,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.primos"
+  },
+  {
+   "acaban": 0.75,
+   "aciertan": 0.625,
+   "entra": false,
+   "escritas": 10851,
+   "evidencia": 37.2445,
+   "fichas": 678.1875,
+   "nivel": 2,
+   "pagadas": 4342,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.primos"
+  },
+  {
+   "acaban": 0.5,
+   "aciertan": 0.375,
+   "entra": false,
+   "escritas": 12390,
+   "evidencia": 41.4615,
+   "fichas": 774.375,
+   "nivel": 3,
+   "pagadas": 4740,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.primos"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.625,
+   "entra": true,
+   "escritas": 3773,
+   "evidencia": 20.937,
+   "fichas": 235.8125,
+   "nivel": 1,
+   "pagadas": 2442,
+   "por_que": [],
+   "respuestas": 16,
+   "tipo": "entero.redondear"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 6990,
+   "evidencia": 32.619,
+   "fichas": 436.875,
+   "nivel": 1,
+   "pagadas": 3857,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.resto"
+  },
+  {
+   "acaban": 0.6875,
+   "aciertan": 0.6875,
+   "entra": false,
+   "escritas": 11806,
+   "evidencia": 54.4395,
+   "fichas": 737.875,
+   "nivel": 2,
+   "pagadas": 6380,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.resto"
+  },
+  {
+   "acaban": 0.25,
+   "aciertan": 0.125,
+   "entra": false,
+   "escritas": 14926,
+   "evidencia": 58.8975,
+   "fichas": 932.875,
+   "nivel": 3,
+   "pagadas": 6936,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "entero.resto"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.5,
+   "entra": false,
+   "escritas": 565,
+   "evidencia": 0.806,
+   "fichas": 35.3125,
+   "nivel": 1,
+   "pagadas": 154,
+   "por_que": [
+    "evidencia típica de 0,8, y hacen falta 10",
+    "respuesta típica de 16 fichas, y hacen falta 100",
+    "paga 22 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.enteros"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.6875,
+   "entra": false,
+   "escritas": 1713,
+   "evidencia": 1.9235,
+   "fichas": 107.0625,
+   "nivel": 2,
+   "pagadas": 465,
+   "por_que": [
+    "evidencia típica de 1,9, y hacen falta 10",
+    "respuesta típica de 31 fichas, y hacen falta 100",
+    "paga 25 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.enteros"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.3125,
+   "entra": false,
+   "escritas": 2038,
+   "evidencia": 1.2575,
+   "fichas": 127.375,
+   "nivel": 3,
+   "pagadas": 413,
+   "por_que": [
+    "evidencia típica de 1,3, y hacen falta 10",
+    "respuesta típica de 43 fichas, y hacen falta 100",
+    "paga 19 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.enteros"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.5625,
+   "entra": false,
+   "escritas": 7136,
+   "evidencia": 17.1985,
+   "fichas": 446.0,
+   "nivel": 1,
+   "pagadas": 2676,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.misma_cifra"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.5,
+   "entra": false,
+   "escritas": 7149,
+   "evidencia": 17.093,
+   "fichas": 446.8125,
+   "nivel": 2,
+   "pagadas": 2341,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.misma_cifra"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.75,
+   "entra": false,
+   "escritas": 11778,
+   "evidencia": 18.767,
+   "fichas": 736.125,
+   "nivel": 3,
+   "pagadas": 2793,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.misma_cifra"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 6342,
+   "evidencia": 21.1855,
+   "fichas": 396.375,
+   "nivel": 1,
+   "pagadas": 2342,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.primos"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 8670,
+   "evidencia": 25.125,
+   "fichas": 541.875,
+   "nivel": 2,
+   "pagadas": 2516,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.primos"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 11335,
+   "evidencia": 29.708,
+   "fichas": 708.4375,
+   "nivel": 3,
+   "pagadas": 2791,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.primos"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.875,
+   "entra": false,
+   "escritas": 3861,
+   "evidencia": 12.417,
+   "fichas": 241.3125,
+   "nivel": 1,
+   "pagadas": 773,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.sin_impares"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 6265,
+   "evidencia": 13.8205,
+   "fichas": 391.5625,
+   "nivel": 2,
+   "pagadas": 966,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.sin_impares"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 10091,
+   "evidencia": 18.139,
+   "fichas": 630.6875,
+   "nivel": 3,
+   "pagadas": 1555,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.sin_impares"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 8569,
+   "evidencia": 19.417,
+   "fichas": 535.5625,
+   "nivel": 1,
+   "pagadas": 1737,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.sin_multiplos_de_3"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 11339,
+   "evidencia": 18.7915,
+   "fichas": 708.6875,
+   "nivel": 2,
+   "pagadas": 1732,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.sin_multiplos_de_3"
+  },
+  {
+   "acaban": 0.75,
+   "aciertan": 0.75,
+   "entra": false,
+   "escritas": 14455,
+   "evidencia": 22.4395,
+   "fichas": 903.4375,
+   "nivel": 3,
+   "pagadas": 1968,
+   "por_que": [
+    "paga 14 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.sin_multiplos_de_3"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 5510,
+   "evidencia": 15.262,
+   "fichas": 344.375,
+   "nivel": 1,
+   "pagadas": 1207,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.sin_pares"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 7209,
+   "evidencia": 16.5465,
+   "fichas": 450.5625,
+   "nivel": 2,
+   "pagadas": 1310,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.sin_pares"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.875,
+   "entra": false,
+   "escritas": 9706,
+   "evidencia": 17.091,
+   "fichas": 606.625,
+   "nivel": 3,
+   "pagadas": 1437,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "filtro.sin_pares"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.75,
+   "entra": true,
+   "escritas": 6340,
+   "evidencia": 31.868,
+   "fichas": 396.25,
+   "nivel": 1,
+   "pagadas": 4435,
+   "por_que": [],
+   "respuestas": 16,
+   "tipo": "hora.antes"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.625,
+   "entra": false,
+   "escritas": 4458,
+   "evidencia": 27.827,
+   "fichas": 278.625,
+   "nivel": 1,
+   "pagadas": 2830,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "hora.despues"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.625,
+   "entra": false,
+   "escritas": 6197,
+   "evidencia": 27.4375,
+   "fichas": 387.3125,
+   "nivel": 1,
+   "pagadas": 3828,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "hora.entre"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 4420,
+   "evidencia": 13.979,
+   "fichas": 276.25,
+   "nivel": 1,
+   "pagadas": 1048,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.maximo"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 5862,
+   "evidencia": 10.889,
+   "fichas": 366.375,
+   "nivel": 2,
+   "pagadas": 730,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.maximo"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 9450,
+   "evidencia": 11.126,
+   "fichas": 590.625,
+   "nivel": 3,
+   "pagadas": 634,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.maximo"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.8125,
+   "entra": false,
+   "escritas": 6485,
+   "evidencia": 11.196,
+   "fichas": 405.3125,
+   "nivel": 1,
+   "pagadas": 1069,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.producto"
+  },
+  {
+   "acaban": 0.75,
+   "aciertan": 0.3125,
+   "entra": false,
+   "escritas": 11293,
+   "evidencia": 19.7575,
+   "fichas": 705.8125,
+   "nivel": 2,
+   "pagadas": 2940,
+   "por_que": [
+    "paga 26 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.producto"
+  },
+  {
+   "acaban": 0.375,
+   "aciertan": 0.0625,
+   "entra": false,
+   "escritas": 13726,
+   "evidencia": 26.7595,
+   "fichas": 857.875,
+   "nivel": 3,
+   "pagadas": 3763,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.producto"
+  },
+  {
+   "acaban": 0.6875,
+   "aciertan": 0.5625,
+   "entra": false,
+   "escritas": 11671,
+   "evidencia": 43.8785,
+   "fichas": 729.4375,
+   "nivel": 1,
+   "pagadas": 6691,
+   "por_que": [
+    "paga 57 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.producto_impares"
+  },
+  {
+   "acaban": 0.875,
+   "aciertan": 0.5625,
+   "entra": false,
+   "escritas": 14439,
+   "evidencia": 37.9375,
+   "fichas": 902.4375,
+   "nivel": 2,
+   "pagadas": 4658,
+   "por_que": [
+    "paga 32 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.producto_impares"
+  },
+  {
+   "acaban": 0.125,
+   "aciertan": 0.0,
+   "entra": false,
+   "escritas": 16217,
+   "evidencia": 29.643,
+   "fichas": 1013.5625,
+   "nivel": 3,
+   "pagadas": 3777,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.producto_impares"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.5625,
+   "entra": false,
+   "escritas": 8818,
+   "evidencia": 27.363,
+   "fichas": 551.125,
+   "nivel": 1,
+   "pagadas": 3417,
+   "por_que": [
+    "paga 38 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.producto_pares"
+  },
+  {
+   "acaban": 0.875,
+   "aciertan": 0.3125,
+   "entra": false,
+   "escritas": 12574,
+   "evidencia": 35.408,
+   "fichas": 785.875,
+   "nivel": 2,
+   "pagadas": 3658,
+   "por_que": [
+    "paga 29 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.producto_pares"
+  },
+  {
+   "acaban": 0.1875,
+   "aciertan": 0.0625,
+   "entra": false,
+   "escritas": 16000,
+   "evidencia": 29.0165,
+   "fichas": 1000.0,
+   "nivel": 3,
+   "pagadas": 3396,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.producto_pares"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.75,
+   "entra": false,
+   "escritas": 7269,
+   "evidencia": 27.73,
+   "fichas": 454.3125,
+   "nivel": 1,
+   "pagadas": 3077,
+   "por_que": [
+    "paga 42 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.suma_por_indice"
+  },
+  {
+   "acaban": 0.8125,
+   "aciertan": 0.0625,
+   "entra": false,
+   "escritas": 12642,
+   "evidencia": 36.0495,
+   "fichas": 790.125,
+   "nivel": 2,
+   "pagadas": 4247,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.suma_por_indice"
+  },
+  {
+   "acaban": 0.1875,
+   "aciertan": 0.0,
+   "entra": false,
+   "escritas": 15538,
+   "evidencia": 38.367,
+   "fichas": 971.125,
+   "nivel": 3,
+   "pagadas": 4568,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "interior.suma_por_indice"
+  },
+  {
+   "acaban": 0.8125,
+   "aciertan": 0.0625,
+   "entra": false,
+   "escritas": 6940,
+   "evidencia": 35.2585,
+   "fichas": 433.75,
+   "nivel": 1,
+   "pagadas": 4732,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "letras.cambiar"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.0,
+   "entra": false,
+   "escritas": 1710,
+   "evidencia": 1.8125,
+   "fichas": 106.875,
+   "nivel": 1,
+   "pagadas": 1019,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "letras.sin_vocales"
+  },
+  {
+   "acaban": 0.8125,
+   "aciertan": 0.5,
+   "entra": true,
+   "escritas": 9287,
+   "evidencia": 52.518,
+   "fichas": 580.4375,
+   "nivel": 1,
+   "pagadas": 7027,
+   "por_que": [],
+   "respuestas": 16,
+   "tipo": "letras.subcadena_comun"
+  },
+  {
+   "acaban": 0.8125,
+   "aciertan": 0.375,
+   "entra": true,
+   "escritas": 9650,
+   "evidencia": 58.66,
+   "fichas": 603.125,
+   "nivel": 2,
+   "pagadas": 7097,
+   "por_que": [],
+   "respuestas": 16,
+   "tipo": "letras.subcadena_comun"
+  },
+  {
+   "acaban": 0.8125,
+   "aciertan": 0.125,
+   "entra": true,
+   "escritas": 10742,
+   "evidencia": 63.927,
+   "fichas": 671.375,
+   "nivel": 3,
+   "pagadas": 7128,
+   "por_que": [],
+   "respuestas": 16,
+   "tipo": "letras.subcadena_comun"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 5474,
+   "evidencia": 16.252,
+   "fichas": 342.125,
+   "nivel": 1,
+   "pagadas": 1625,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.combinaciones"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 5863,
+   "evidencia": 15.9885,
+   "fichas": 366.4375,
+   "nivel": 2,
+   "pagadas": 1242,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.combinaciones"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 10269,
+   "evidencia": 18.141,
+   "fichas": 641.8125,
+   "nivel": 3,
+   "pagadas": 1828,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.combinaciones"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 3196,
+   "evidencia": 17.845,
+   "fichas": 199.75,
+   "nivel": 1,
+   "pagadas": 1546,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.dos_que_suman"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 5237,
+   "evidencia": 22.612,
+   "fichas": 327.3125,
+   "nivel": 2,
+   "pagadas": 2088,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.dos_que_suman"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 6388,
+   "evidencia": 25.8395,
+   "fichas": 399.25,
+   "nivel": 3,
+   "pagadas": 2772,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.dos_que_suman"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 9516,
+   "evidencia": 39.3465,
+   "fichas": 594.75,
+   "nivel": 1,
+   "pagadas": 4869,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.subsecuencia_comun"
+  },
+  {
+   "acaban": 0.875,
+   "aciertan": 0.875,
+   "entra": false,
+   "escritas": 11494,
+   "evidencia": 45.7605,
+   "fichas": 718.375,
+   "nivel": 2,
+   "pagadas": 5266,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.subsecuencia_comun"
+  },
+  {
+   "acaban": 0.5,
+   "aciertan": 0.5,
+   "entra": false,
+   "escritas": 14637,
+   "evidencia": 48.215,
+   "fichas": 914.8125,
+   "nivel": 3,
+   "pagadas": 5579,
+   "por_que": [
+    "solo acaban 8 de 16",
+    "paga 38 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.subsecuencia_comun"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 3727,
+   "evidencia": 7.4785,
+   "fichas": 232.9375,
+   "nivel": 1,
+   "pagadas": 202,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.sumar_uno_a_todos"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 1.0,
+   "entra": false,
+   "escritas": 5535,
+   "evidencia": 8.7585,
+   "fichas": 345.9375,
+   "nivel": 2,
+   "pagadas": 374,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.sumar_uno_a_todos"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.8125,
+   "entra": false,
+   "escritas": 7478,
+   "evidencia": 9.954,
+   "fichas": 467.375,
+   "nivel": 3,
+   "pagadas": 708,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "lista.sumar_uno_a_todos"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.9375,
+   "entra": false,
+   "escritas": 1986,
+   "evidencia": 8.5205,
+   "fichas": 124.125,
+   "nivel": 1,
+   "pagadas": 437,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "medida.unidades"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.875,
+   "entra": false,
+   "escritas": 3932,
+   "evidencia": 13.097,
+   "fichas": 245.75,
+   "nivel": 1,
+   "pagadas": 1667,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "nombre.genero"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.75,
+   "entra": false,
+   "escritas": 4626,
+   "evidencia": 10.661,
+   "fichas": 289.125,
+   "nivel": 2,
+   "pagadas": 1249,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "nombre.genero"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.625,
+   "entra": false,
+   "escritas": 6859,
+   "evidencia": 12.9725,
+   "fichas": 428.6875,
+   "nivel": 3,
+   "pagadas": 2096,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "nombre.genero"
+  },
+  {
+   "acaban": 0.9375,
+   "aciertan": 0.5625,
+   "entra": false,
+   "escritas": 1824,
+   "evidencia": 1.7325,
+   "fichas": 114.0,
+   "nivel": 1,
+   "pagadas": 1369,
+   "por_que": [
+    "evidencia típica de 1,7, y hacen falta 10",
+    "respuesta típica de 15 fichas, y hacen falta 100"
+   ],
+   "respuestas": 16,
+   "tipo": "orden.datos"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.8125,
+   "entra": false,
+   "escritas": 2372,
+   "evidencia": 15.9605,
+   "fichas": 148.25,
+   "nivel": 1,
+   "pagadas": 1556,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "orden.intencion"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.8125,
+   "entra": false,
+   "escritas": 860,
+   "evidencia": 1.069,
+   "fichas": 53.75,
+   "nivel": 1,
+   "pagadas": 117,
+   "por_que": [
+    "evidencia típica de 1,1, y hacen falta 10",
+    "respuesta típica de 36 fichas, y hacen falta 100",
+    "paga 12 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "palabras.alfabetico"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.4375,
+   "entra": false,
+   "escritas": 2017,
+   "evidencia": 2.657,
+   "fichas": 126.0625,
+   "nivel": 2,
+   "pagadas": 724,
+   "por_que": [
+    "evidencia típica de 2,7, y hacen falta 10",
+    "respuesta típica de 54 fichas, y hacen falta 100",
+    "paga 34 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "palabras.alfabetico"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.1875,
+   "entra": false,
+   "escritas": 2925,
+   "evidencia": 4.3985,
+   "fichas": 182.8125,
+   "nivel": 3,
+   "pagadas": 1074,
+   "por_que": [
+    "evidencia típica de 4,4, y hacen falta 10",
+    "respuesta típica de 78 fichas, y hacen falta 100",
+    "paga 35 de cada 100 fichas calculadas, y la franja va de 58 a 75"
+   ],
+   "respuestas": 16,
+   "tipo": "palabras.alfabetico"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.6875,
+   "entra": false,
+   "escritas": 637,
+   "evidencia": 5.375,
+   "fichas": 39.8125,
+   "nivel": 1,
+   "pagadas": 126,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "verbo.gerundio"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.8125,
+   "entra": false,
+   "escritas": 975,
+   "evidencia": 7.75,
+   "fichas": 60.9375,
+   "nivel": 1,
+   "pagadas": 327,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "verbo.infinitivo"
+  },
+  {
+   "acaban": 1.0,
+   "aciertan": 0.625,
+   "entra": false,
+   "escritas": 1293,
+   "evidencia": 10.5625,
+   "fichas": 80.8125,
+   "nivel": 1,
+   "pagadas": 601,
+   "por_que": [
+    "no está en la lista de practicar"
+   ],
+   "respuestas": 16,
+   "tipo": "verbo.participio"
+  }
+ ],
+ "tipos_sha256": "3361c4942646dc395f7653dbbe177cd6e82e34e72b4335a14e95e09565a6e411"
+}

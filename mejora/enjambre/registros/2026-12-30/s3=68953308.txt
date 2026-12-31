@@ -1,0 +1,194 @@
+CARRERA red1-3, 1 de 4
+s3: empieza {'equipos': 1} (minuto 0.0)
+[   156 s] paso 0: 38 ejercicios, 34 útiles, aciertos 0.52; escribir 63.1 s (2651 fichas/s), aprender 76.8 s (2167 fichas/s), bajar 0.5 s, subir 30.6 MB (0 s hasta ahora); 16 ejercicios/min
+paso 0: 38 ejercicios de 1 equipos en 141 s, aciertos 0.52, k 2.38, huella 925a81c0c22e
+[   246 s] paso 0: 25 ejercicios, 20 útiles, aciertos 0.56; escribir 43.5 s (2431 fichas/s), aprender 45.9 s (2068 fichas/s), bajar 0.0 s, subir 30.6 MB (2 s hasta ahora); 16 ejercicios/min
+paso 1: 25 ejercicios de 1 equipos en 88 s, aciertos 0.56, k 1.56, huella dc5b8a6a83d5
+[   334 s] paso 1: 26 ejercicios, 18 útiles, aciertos 0.50; escribir 41.0 s (2649 fichas/s), aprender 46.8 s (1983 fichas/s), bajar 0.2 s, subir 30.6 MB (3 s hasta ahora); 17 ejercicios/min
+paso 2: 26 ejercicios de 1 equipos en 88 s, aciertos 0.50, k 1.62, huella 9a223d520590
+[   399 s] paso 2: 28 ejercicios, 18 útiles, aciertos 0.64; escribir 42.5 s (2052 fichas/s), aprender 21.9 s (2364 fichas/s), bajar 0.2 s, subir 30.6 MB (4 s hasta ahora); 18 ejercicios/min
+paso 3: 28 ejercicios de 1 equipos en 64 s, aciertos 0.64, k 1.75, huella f14a00b9fb30
+[   506 s] paso 3: 46 ejercicios, 27 útiles, aciertos 0.67; escribir 57.7 s (3010 fichas/s), aprender 48.5 s (2327 fichas/s), bajar 0.2 s, subir 30.6 MB (6 s hasta ahora); 20 ejercicios/min
+paso 4: 46 ejercicios de 1 equipos en 105 s, aciertos 0.67, k 2.88, huella 0bf5d4b15afe
+[   612 s] paso 4: 40 ejercicios, 21 útiles, aciertos 0.76; escribir 60.7 s (2781 fichas/s), aprender 45.2 s (2140 fichas/s), bajar 0.3 s, subir 30.6 MB (10 s hasta ahora); 20 ejercicios/min
+paso 5: 40 ejercicios de 1 equipos en 103 s, aciertos 0.76, k 2.50, huella 9f6cf89a5d9c
+[   721 s] paso 5: 35 ejercicios, 19 útiles, aciertos 0.71; escribir 59.5 s (2661 fichas/s), aprender 49.1 s (2020 fichas/s), bajar 0.2 s, subir 30.6 MB (12 s hasta ahora); 20 ejercicios/min
+paso 6: 35 ejercicios de 1 equipos en 107 s, aciertos 0.71, k 2.19, huella 1bb01bbc85f2
+[   818 s] paso 6: 29 ejercicios, 19 útiles, aciertos 0.72; escribir 51.0 s (2712 fichas/s), aprender 45.3 s (2099 fichas/s), bajar 0.2 s, subir 30.6 MB (14 s hasta ahora); 20 ejercicios/min
+paso 7: 29 ejercicios de 1 equipos en 95 s, aciertos 0.72, k 1.81, huella fd49f190c301
+[   909 s] paso 7: 29 ejercicios, 15 útiles, aciertos 0.67; escribir 51.2 s (2637 fichas/s), aprender 39.8 s (1995 fichas/s), bajar 0.2 s, subir 30.6 MB (16 s hasta ahora); 21 ejercicios/min
+paso 8: 29 ejercicios de 1 equipos en 90 s, aciertos 0.67, k 1.81, huella 8f9e7b9ec28e
+[  1017 s] paso 8: 31 ejercicios, 17 útiles, aciertos 0.60; escribir 54.6 s (2829 fichas/s), aprender 52.5 s (1950 fichas/s), bajar 0.2 s, subir 30.6 MB (17 s hasta ahora); 21 ejercicios/min
+paso 9: 31 ejercicios de 1 equipos en 107 s, aciertos 0.60, k 1.94, huella 42a306c2e975
+[  1110 s] paso 9: 27 ejercicios, 14 útiles, aciertos 0.73; escribir 51.4 s (2609 fichas/s), aprender 41.9 s (2064 fichas/s), bajar 0.2 s, subir 30.6 MB (19 s hasta ahora); 20 ejercicios/min
+paso 10: 27 ejercicios de 1 equipos en 92 s, aciertos 0.73, k 1.69, huella f64066643a51
+[  1185 s] paso 10: 28 ejercicios, 16 útiles, aciertos 0.72; escribir 46.5 s (2240 fichas/s), aprender 27.6 s (2364 fichas/s), bajar 0.2 s, subir 30.6 MB (20 s hasta ahora); 20 ejercicios/min
+paso 11: 28 ejercicios de 1 equipos en 74 s, aciertos 0.72, k 1.75, huella ee47d1ab741e
+[  1296 s] paso 11: 42 ejercicios, 24 útiles, aciertos 0.70; escribir 61.8 s (2791 fichas/s), aprender 49.6 s (2156 fichas/s), bajar 0.3 s, subir 30.6 MB (21 s hasta ahora); 20 ejercicios/min
+paso 12: 42 ejercicios de 1 equipos en 111 s, aciertos 0.70, k 2.62, huella 0653d96a2300
+[  1390 s] paso 12: 37 ejercicios, 14 útiles, aciertos 0.83; escribir 55.7 s (2814 fichas/s), aprender 37.7 s (2093 fichas/s), bajar 0.2 s, subir 30.6 MB (22 s hasta ahora); 20 ejercicios/min
+paso 13: 37 ejercicios de 1 equipos en 93 s, aciertos 0.83, k 2.31, huella 6113ef9a360f
+[  1535 s] paso 13: 43 ejercicios, 27 útiles, aciertos 0.78; escribir 73.8 s (2715 fichas/s), aprender 70.8 s (2124 fichas/s), bajar 0.2 s, subir 30.6 MB (24 s hasta ahora); 20 ejercicios/min
+paso 14: 43 ejercicios de 1 equipos en 144 s, aciertos 0.78, k 2.69, huella 20caf249f206
+[  1601 s] paso 14: 25 ejercicios, 11 útiles, aciertos 0.70; escribir 40.5 s (2445 fichas/s), aprender 25.3 s (2077 fichas/s), bajar 0.2 s, subir 30.6 MB (25 s hasta ahora); 20 ejercicios/min
+paso 15: 25 ejercicios de 1 equipos en 65 s, aciertos 0.70, k 1.56, huella 4b190e020e63
+[  1717 s] paso 15: 47 ejercicios, 26 útiles, aciertos 0.69; escribir 63.1 s (2798 fichas/s), aprender 51.6 s (2224 fichas/s), bajar 0.2 s, subir 30.6 MB (26 s hasta ahora); 21 ejercicios/min
+paso 16: 47 ejercicios de 1 equipos en 114 s, aciertos 0.69, k 2.94, huella 6ef2f3c1022f
+[  1829 s] paso 16: 46 ejercicios, 21 útiles, aciertos 0.71; escribir 68.5 s (3077 fichas/s), aprender 43.7 s (2251 fichas/s), bajar 0.2 s, subir 30.6 MB (27 s hasta ahora); 22 ejercicios/min
+paso 17: 46 ejercicios de 1 equipos en 112 s, aciertos 0.71, k 2.88, huella 9b374388c13f
+s3: adios {'con': 18, 'huella': '9b374388c13f2d8c3fb3f5983db193f7d0a9261c718d6a320f3f035222710c6d'} (minuto 30.1)
+[  1838 s] fin: {"aportes": 18, "ejercicios": 622, "escritas": 2652422, "repasos": 0, "perdidos": 0, "subidos": 567651117, "bajados": 672577719, "fuera": "", "segundos_subiendo": 28.2, "segundos_bajando": 4.7}
+CARRERA sola-3, 2 de 4
+CERRADA red1-3 61784a0fc304e794af0cbae0a7003e6d9fda5d15721dd3cd2121612c4679a363
+s3: empieza {'equipos': 1} (minuto 0.0)
+[   151 s] paso 0: 38 ejercicios, 34 útiles, aciertos 0.52; escribir 63.1 s (2650 fichas/s), aprender 77.3 s (2152 fichas/s), bajar 0.5 s, subir 30.6 MB (0 s hasta ahora); 16 ejercicios/min
+paso 0: 38 ejercicios de 1 equipos en 141 s, aciertos 0.52, k 2.38, huella f165fe12273b
+[   242 s] paso 0: 25 ejercicios, 20 útiles, aciertos 0.56; escribir 43.6 s (2426 fichas/s), aprender 46.6 s (2039 fichas/s), bajar 0.0 s, subir 30.6 MB (1 s hasta ahora); 16 ejercicios/min
+paso 1: 25 ejercicios de 1 equipos en 90 s, aciertos 0.56, k 1.56, huella b3129f38fbeb
+[   336 s] paso 1: 27 ejercicios, 18 útiles, aciertos 0.52; escribir 45.2 s (2515 fichas/s), aprender 48.4 s (1984 fichas/s), bajar 0.2 s, subir 30.6 MB (1 s hasta ahora); 17 ejercicios/min
+paso 2: 27 ejercicios de 1 equipos en 94 s, aciertos 0.52, k 1.69, huella 3f4bad994307
+[   409 s] paso 2: 28 ejercicios, 20 útiles, aciertos 0.62; escribir 44.3 s (1873 fichas/s), aprender 28.6 s (2337 fichas/s), bajar 0.2 s, subir 30.6 MB (4 s hasta ahora); 18 ejercicios/min
+paso 3: 28 ejercicios de 1 equipos en 71 s, aciertos 0.62, k 1.75, huella 94cbc9862e80
+[   506 s] paso 3: 40 ejercicios, 23 útiles, aciertos 0.69; escribir 53.6 s (2828 fichas/s), aprender 43.2 s (2227 fichas/s), bajar 0.2 s, subir 30.6 MB (6 s hasta ahora); 19 ejercicios/min
+paso 4: 40 ejercicios de 1 equipos en 95 s, aciertos 0.69, k 2.50, huella 90d88ce32431
+[   610 s] paso 4: 40 ejercicios, 24 útiles, aciertos 0.75; escribir 61.5 s (2654 fichas/s), aprender 42.1 s (2241 fichas/s), bajar 0.2 s, subir 30.6 MB (8 s hasta ahora); 20 ejercicios/min
+paso 5: 40 ejercicios de 1 equipos en 103 s, aciertos 0.75, k 2.50, huella f623af4f6f9c
+[   713 s] paso 5: 36 ejercicios, 13 útiles, aciertos 0.73; escribir 61.9 s (2701 fichas/s), aprender 40.2 s (1916 fichas/s), bajar 0.2 s, subir 30.6 MB (9 s hasta ahora); 20 ejercicios/min
+paso 6: 36 ejercicios de 1 equipos en 102 s, aciertos 0.73, k 2.25, huella 093027df4746
+[   833 s] paso 6: 33 ejercicios, 21 útiles, aciertos 0.67; escribir 58.6 s (2818 fichas/s), aprender 61.5 s (2007 fichas/s), bajar 0.4 s, subir 30.6 MB (10 s hasta ahora); 19 ejercicios/min
+paso 7: 33 ejercicios de 1 equipos en 120 s, aciertos 0.67, k 2.06, huella 92cb8b6ee32d
+[   914 s] paso 7: 25 ejercicios, 15 útiles, aciertos 0.69; escribir 41.4 s (2758 fichas/s), aprender 38.5 s (1952 fichas/s), bajar 0.2 s, subir 30.6 MB (11 s hasta ahora); 20 ejercicios/min
+paso 8: 25 ejercicios de 1 equipos en 80 s, aciertos 0.69, k 1.56, huella 2f0a7f082e5f
+[  1020 s] paso 8: 31 ejercicios, 21 útiles, aciertos 0.67; escribir 53.8 s (2801 fichas/s), aprender 51.8 s (2046 fichas/s), bajar 0.2 s, subir 30.6 MB (12 s hasta ahora); 20 ejercicios/min
+paso 9: 31 ejercicios de 1 equipos en 105 s, aciertos 0.67, k 1.94, huella c5f15f6ba84b
+[  1112 s] paso 9: 28 ejercicios, 17 útiles, aciertos 0.76; escribir 52.9 s (2478 fichas/s), aprender 39.1 s (2093 fichas/s), bajar 0.2 s, subir 30.6 MB (14 s hasta ahora); 20 ejercicios/min
+paso 10: 28 ejercicios de 1 equipos en 92 s, aciertos 0.76, k 1.75, huella 2c6522340b7b
+[  1183 s] paso 10: 30 ejercicios, 20 útiles, aciertos 0.70; escribir 44.0 s (2428 fichas/s), aprender 26.7 s (2369 fichas/s), bajar 0.3 s, subir 30.6 MB (14 s hasta ahora); 20 ejercicios/min
+paso 11: 30 ejercicios de 1 equipos en 71 s, aciertos 0.70, k 1.88, huella b84c7f5c5bb0
+[  1290 s] paso 11: 44 ejercicios, 24 útiles, aciertos 0.70; escribir 63.7 s (2567 fichas/s), aprender 42.6 s (2272 fichas/s), bajar 0.2 s, subir 30.6 MB (16 s hasta ahora); 20 ejercicios/min
+paso 12: 44 ejercicios de 1 equipos en 106 s, aciertos 0.70, k 2.75, huella 80c85d125045
+[  1377 s] paso 12: 38 ejercicios, 19 útiles, aciertos 0.83; escribir 55.7 s (2652 fichas/s), aprender 31.2 s (2210 fichas/s), bajar 0.3 s, subir 30.6 MB (17 s hasta ahora); 21 ejercicios/min
+paso 13: 38 ejercicios de 1 equipos en 87 s, aciertos 0.83, k 2.38, huella ccf57283e4dd
+[  1479 s] paso 13: 43 ejercicios, 20 útiles, aciertos 0.80; escribir 61.6 s (2554 fichas/s), aprender 40.3 s (2201 fichas/s), bajar 0.2 s, subir 30.6 MB (17 s hasta ahora); 21 ejercicios/min
+paso 14: 43 ejercicios de 1 equipos en 102 s, aciertos 0.80, k 2.69, huella 29b88629c8ff
+[  1557 s] paso 14: 39 ejercicios, 17 útiles, aciertos 0.82; escribir 53.5 s (2326 fichas/s), aprender 23.2 s (2420 fichas/s), bajar 0.2 s, subir 30.6 MB (18 s hasta ahora); 23 ejercicios/min
+paso 15: 39 ejercicios de 1 equipos en 76 s, aciertos 0.82, k 2.44, huella b4f4a26309d1
+[  1667 s] paso 15: 52 ejercicios, 26 útiles, aciertos 0.77; escribir 66.2 s (2934 fichas/s), aprender 44.3 s (2279 fichas/s), bajar 0.2 s, subir 30.6 MB (19 s hasta ahora); 24 ejercicios/min
+paso 16: 52 ejercicios de 1 equipos en 110 s, aciertos 0.77, k 3.25, huella a41616d7dd06
+[  1770 s] paso 16: 43 ejercicios, 23 útiles, aciertos 0.79; escribir 61.9 s (2858 fichas/s), aprender 40.7 s (2269 fichas/s), bajar 0.2 s, subir 30.6 MB (21 s hasta ahora); 25 ejercicios/min
+paso 17: 43 ejercicios de 1 equipos en 102 s, aciertos 0.79, k 2.69, huella aab8b8aff18b
+[  1857 s] paso 17: 39 ejercicios, 19 útiles, aciertos 0.69; escribir 58.1 s (2550 fichas/s), aprender 27.8 s (2389 fichas/s), bajar 0.2 s, subir 30.6 MB (22 s hasta ahora); 26 ejercicios/min
+paso 18: 39 ejercicios de 1 equipos en 86 s, aciertos 0.69, k 2.44, huella 1fb224e994f3
+[  1953 s] paso 18: 45 ejercicios, 23 útiles, aciertos 0.79; escribir 59.0 s (2615 fichas/s), aprender 36.9 s (2295 fichas/s), bajar 0.2 s, subir 30.6 MB (23 s hasta ahora); 27 ejercicios/min
+paso 19: 45 ejercicios de 1 equipos en 96 s, aciertos 0.79, k 2.81, huella 741b749b9533
+[  2078 s] paso 19: 45 ejercicios, 21 útiles, aciertos 0.80; escribir 72.8 s (2751 fichas/s), aprender 51.6 s (2083 fichas/s), bajar 0.2 s, subir 30.6 MB (24 s hasta ahora); 26 ejercicios/min
+paso 20: 45 ejercicios de 1 equipos en 124 s, aciertos 0.80, k 2.81, huella 5232f679363b
+[  2161 s] paso 20: 31 ejercicios, 14 útiles, aciertos 0.77; escribir 51.7 s (2723 fichas/s), aprender 31.8 s (2169 fichas/s), bajar 0.2 s, subir 30.6 MB (25 s hasta ahora); 26 ejercicios/min
+paso 21: 31 ejercicios de 1 equipos en 83 s, aciertos 0.77, k 1.94, huella de25f9cfa3b0
+[  2261 s] paso 21: 37 ejercicios, 20 útiles, aciertos 0.76; escribir 57.2 s (2876 fichas/s), aprender 42.1 s (2293 fichas/s), bajar 0.2 s, subir 30.6 MB (26 s hasta ahora); 25 ejercicios/min
+paso 22: 37 ejercicios de 1 equipos en 99 s, aciertos 0.76, k 2.31, huella a8e255a27394
+[  2356 s] paso 22: 35 ejercicios, 16 útiles, aciertos 0.75; escribir 54.7 s (2747 fichas/s), aprender 39.6 s (2031 fichas/s), bajar 0.2 s, subir 30.6 MB (27 s hasta ahora); 25 ejercicios/min
+paso 23: 35 ejercicios de 1 equipos en 94 s, aciertos 0.75, k 2.19, huella 7534a90dc227
+[  2437 s] paso 23: 36 ejercicios, 13 útiles, aciertos 0.77; escribir 53.6 s (2552 fichas/s), aprender 27.6 s (2277 fichas/s), bajar 0.2 s, subir 30.6 MB (29 s hasta ahora); 24 ejercicios/min
+paso 24: 36 ejercicios de 1 equipos en 80 s, aciertos 0.77, k 2.25, huella 8573a1353af3
+[  2560 s] paso 24: 45 ejercicios, 21 útiles, aciertos 0.68; escribir 72.5 s (2963 fichas/s), aprender 49.5 s (2210 fichas/s), bajar 0.2 s, subir 30.6 MB (30 s hasta ahora); 24 ejercicios/min
+paso 25: 45 ejercicios de 1 equipos en 122 s, aciertos 0.68, k 2.81, huella 9343454e0e9b
+[  2656 s] paso 25: 32 ejercicios, 16 útiles, aciertos 0.72; escribir 55.7 s (2533 fichas/s), aprender 39.7 s (2039 fichas/s), bajar 0.2 s, subir 30.6 MB (31 s hasta ahora); 23 ejercicios/min
+paso 26: 32 ejercicios de 1 equipos en 95 s, aciertos 0.72, k 2.00, huella 654bd2f4701d
+[  2735 s] paso 26: 32 ejercicios, 17 útiles, aciertos 0.77; escribir 49.5 s (2587 fichas/s), aprender 29.3 s (2367 fichas/s), bajar 0.2 s, subir 30.6 MB (32 s hasta ahora); 22 ejercicios/min
+paso 27: 32 ejercicios de 1 equipos en 78 s, aciertos 0.77, k 2.00, huella fa3f6517b419
+[  2854 s] paso 27: 40 ejercicios, 22 útiles, aciertos 0.74; escribir 60.1 s (2838 fichas/s), aprender 58.7 s (2026 fichas/s), bajar 0.2 s, subir 30.6 MB (33 s hasta ahora); 22 ejercicios/min
+paso 28: 40 ejercicios de 1 equipos en 119 s, aciertos 0.74, k 2.50, huella 12bdd5766c42
+[  2946 s] paso 28: 31 ejercicios, 17 útiles, aciertos 0.77; escribir 54.0 s (2530 fichas/s), aprender 37.4 s (2197 fichas/s), bajar 0.2 s, subir 30.6 MB (35 s hasta ahora); 22 ejercicios/min
+paso 29: 31 ejercicios de 1 equipos en 91 s, aciertos 0.77, k 1.94, huella a6d58f3cc240
+[  3038 s] paso 29: 33 ejercicios, 18 útiles, aciertos 0.79; escribir 51.5 s (2622 fichas/s), aprender 39.8 s (2121 fichas/s), bajar 0.2 s, subir 30.6 MB (36 s hasta ahora); 22 ejercicios/min
+paso 30: 33 ejercicios de 1 equipos en 91 s, aciertos 0.79, k 2.06, huella fc2dffc58c6c
+[  3127 s] paso 30: 34 ejercicios, 10 útiles, aciertos 0.81; escribir 56.3 s (2813 fichas/s), aprender 33.0 s (1834 fichas/s), bajar 0.3 s, subir 30.6 MB (37 s hasta ahora); 22 ejercicios/min
+paso 31: 34 ejercicios de 1 equipos en 89 s, aciertos 0.81, k 2.12, huella 94b4e748cfb1
+[  3235 s] paso 31: 37 ejercicios, 19 útiles, aciertos 0.79; escribir 62.5 s (2668 fichas/s), aprender 44.5 s (2122 fichas/s), bajar 0.2 s, subir 30.6 MB (38 s hasta ahora); 21 ejercicios/min
+paso 32: 37 ejercicios de 1 equipos en 107 s, aciertos 0.79, k 2.31, huella dc7db79e24e2
+[  3333 s] paso 32: 31 ejercicios, 18 útiles, aciertos 0.70; escribir 52.0 s (2559 fichas/s), aprender 46.2 s (2141 fichas/s), bajar 0.2 s, subir 30.6 MB (40 s hasta ahora); 21 ejercicios/min
+paso 33: 31 ejercicios de 1 equipos en 98 s, aciertos 0.70, k 1.94, huella fe730e523c1c
+[  3414 s] paso 33: 30 ejercicios, 17 útiles, aciertos 0.76; escribir 49.5 s (2518 fichas/s), aprender 30.7 s (2314 fichas/s), bajar 0.2 s, subir 30.6 MB (41 s hasta ahora); 21 ejercicios/min
+paso 34: 30 ejercicios de 1 equipos en 80 s, aciertos 0.76, k 1.88, huella 4d0417e974f2
+[  3507 s] paso 34: 37 ejercicios, 16 útiles, aciertos 0.76; escribir 57.7 s (2915 fichas/s), aprender 34.7 s (2308 fichas/s), bajar 0.3 s, subir 30.6 MB (42 s hasta ahora); 21 ejercicios/min
+paso 35: 37 ejercicios de 1 equipos en 92 s, aciertos 0.76, k 2.31, huella 019e3a3a8bd9
+[  3600 s] paso 35: 39 ejercicios, 20 útiles, aciertos 0.78; escribir 52.9 s (2681 fichas/s), aprender 39.5 s (2246 fichas/s), bajar 0.2 s, subir 30.6 MB (43 s hasta ahora); 22 ejercicios/min
+paso 36: 39 ejercicios de 1 equipos en 92 s, aciertos 0.78, k 2.44, huella 3bf7ea072520
+[  3714 s] paso 36: 41 ejercicios, 26 útiles, aciertos 0.73; escribir 63.2 s (2897 fichas/s), aprender 50.5 s (2393 fichas/s), bajar 0.2 s, subir 30.6 MB (44 s hasta ahora); 22 ejercicios/min
+paso 37: 41 ejercicios de 1 equipos en 113 s, aciertos 0.73, k 2.56, huella b303a671548c
+[  3791 s] paso 37: 33 ejercicios, 11 útiles, aciertos 0.75; escribir 54.0 s (2604 fichas/s), aprender 23.0 s (2316 fichas/s), bajar 0.2 s, subir 30.6 MB (46 s hasta ahora); 22 ejercicios/min
+paso 38: 33 ejercicios de 1 equipos en 77 s, aciertos 0.75, k 2.06, huella 52c1f4912483
+[  3909 s] paso 38: 44 ejercicios, 21 útiles, aciertos 0.78; escribir 69.9 s (2736 fichas/s), aprender 47.9 s (2269 fichas/s), bajar 0.2 s, subir 30.6 MB (47 s hasta ahora); 22 ejercicios/min
+paso 39: 44 ejercicios de 1 equipos en 118 s, aciertos 0.78, k 2.75, huella 5b6b90738a0f
+[  3985 s] paso 39: 33 ejercicios, 14 útiles, aciertos 0.85; escribir 52.1 s (2439 fichas/s), aprender 22.9 s (2338 fichas/s), bajar 0.2 s, subir 30.6 MB (48 s hasta ahora); 23 ejercicios/min
+paso 40: 33 ejercicios de 1 equipos en 75 s, aciertos 0.85, k 2.06, huella 7652bae41037
+[  4084 s] paso 40: 46 ejercicios, 9 útiles, aciertos 0.79; escribir 77.6 s (2813 fichas/s), aprender 21.1 s (2268 fichas/s), bajar 0.2 s, subir 30.6 MB (49 s hasta ahora); 24 ejercicios/min
+paso 41: 46 ejercicios de 1 equipos en 99 s, aciertos 0.79, k 2.88, huella 5f40665bd59b
+[  4181 s] paso 41: 44 ejercicios, 14 útiles, aciertos 0.88; escribir 64.9 s (2790 fichas/s), aprender 32.2 s (2199 fichas/s), bajar 0.2 s, subir 30.6 MB (50 s hasta ahora); 25 ejercicios/min
+paso 42: 44 ejercicios de 1 equipos en 97 s, aciertos 0.88, k 2.75, huella 830b854b7a06
+[  4308 s] paso 42: 44 ejercicios, 19 útiles, aciertos 0.80; escribir 76.3 s (2740 fichas/s), aprender 50.1 s (2083 fichas/s), bajar 0.2 s, subir 30.6 MB (51 s hasta ahora); 24 ejercicios/min
+paso 43: 44 ejercicios de 1 equipos en 126 s, aciertos 0.80, k 2.75, huella b0566a4f08c0
+[  4387 s] paso 43: 30 ejercicios, 13 útiles, aciertos 0.75; escribir 54.4 s (2473 fichas/s), aprender 23.9 s (2246 fichas/s), bajar 0.2 s, subir 30.6 MB (53 s hasta ahora); 24 ejercicios/min
+paso 44: 30 ejercicios de 1 equipos en 78 s, aciertos 0.75, k 1.88, huella 8ba4374d2a35
+[  4502 s] paso 44: 40 ejercicios, 18 útiles, aciertos 0.80; escribir 68.5 s (2745 fichas/s), aprender 45.6 s (2091 fichas/s), bajar 0.3 s, subir 30.6 MB (54 s hasta ahora); 24 ejercicios/min
+paso 45: 40 ejercicios de 1 equipos en 114 s, aciertos 0.80, k 2.50, huella 0aed44f6bbe8
+[  4585 s] paso 45: 32 ejercicios, 15 útiles, aciertos 0.91; escribir 52.2 s (2538 fichas/s), aprender 30.2 s (2221 fichas/s), bajar 0.3 s, subir 30.6 MB (55 s hasta ahora); 24 ejercicios/min
+paso 46: 32 ejercicios de 1 equipos en 83 s, aciertos 0.91, k 2.00, huella 5366c717b2c1
+[  4667 s] paso 46: 39 ejercicios, 13 útiles, aciertos 0.92; escribir 55.2 s (2779 fichas/s), aprender 26.1 s (2229 fichas/s), bajar 0.2 s, subir 30.6 MB (56 s hasta ahora); 24 ejercicios/min
+paso 47: 39 ejercicios de 1 equipos en 81 s, aciertos 0.92, k 2.44, huella 9d1cf47d5684
+[  4776 s] paso 47: 47 ejercicios, 24 útiles, aciertos 0.80; escribir 67.5 s (2621 fichas/s), aprender 41.5 s (2319 fichas/s), bajar 0.2 s, subir 30.6 MB (57 s hasta ahora); 24 ejercicios/min
+paso 48: 47 ejercicios de 1 equipos en 109 s, aciertos 0.80, k 2.94, huella 9c555f185ff7
+[  4873 s] paso 48: 40 ejercicios, 20 útiles, aciertos 0.82; escribir 59.4 s (2736 fichas/s), aprender 36.7 s (2284 fichas/s), bajar 0.2 s, subir 30.6 MB (58 s hasta ahora); 24 ejercicios/min
+paso 49: 40 ejercicios de 1 equipos en 96 s, aciertos 0.82, k 2.50, huella 03526a549736
+[  4949 s] paso 49: 39 ejercicios, 13 útiles, aciertos 0.84; escribir 53.2 s (2537 fichas/s), aprender 22.5 s (2278 fichas/s), bajar 0.2 s, subir 30.6 MB (59 s hasta ahora); 24 ejercicios/min
+paso 50: 39 ejercicios de 1 equipos en 75 s, aciertos 0.84, k 2.44, huella 146b7ad4c9fa
+[  5048 s] paso 50: 52 ejercicios, 17 útiles, aciertos 0.92; escribir 71.4 s (2847 fichas/s), aprender 27.8 s (2285 fichas/s), bajar 0.3 s, subir 30.6 MB (60 s hasta ahora); 26 ejercicios/min
+paso 51: 52 ejercicios de 1 equipos en 99 s, aciertos 0.92, k 3.25, huella b5b8afe446f1
+[  5157 s] paso 51: 49 ejercicios, 22 útiles, aciertos 0.87; escribir 68.8 s (2804 fichas/s), aprender 39.3 s (2300 fichas/s), bajar 0.2 s, subir 30.6 MB (62 s hasta ahora); 26 ejercicios/min
+paso 52: 49 ejercicios de 1 equipos en 108 s, aciertos 0.87, k 3.06, huella ead60f9843d4
+[  5251 s] paso 52: 41 ejercicios, 18 útiles, aciertos 0.85; escribir 56.7 s (2679 fichas/s), aprender 36.5 s (2118 fichas/s), bajar 0.4 s, subir 30.6 MB (63 s hasta ahora); 27 ejercicios/min
+paso 53: 41 ejercicios de 1 equipos en 93 s, aciertos 0.85, k 2.56, huella 4475161a8b5d
+[  5342 s] paso 53: 42 ejercicios, 14 útiles, aciertos 0.89; escribir 60.3 s (2621 fichas/s), aprender 30.3 s (2065 fichas/s), bajar 0.2 s, subir 30.6 MB (64 s hasta ahora); 28 ejercicios/min
+paso 54: 42 ejercicios de 1 equipos en 90 s, aciertos 0.89, k 2.62, huella 080de8e711de
+[  5433 s] paso 54: 45 ejercicios, 13 útiles, aciertos 0.84; escribir 66.7 s (2497 fichas/s), aprender 24.3 s (2196 fichas/s), bajar 0.3 s, subir 30.6 MB (65 s hasta ahora); 28 ejercicios/min
+paso 55: 45 ejercicios de 1 equipos en 91 s, aciertos 0.84, k 2.81, huella 934391eb3773
+[  5539 s] paso 55: 48 ejercicios, 19 útiles, aciertos 0.85; escribir 70.0 s (2721 fichas/s), aprender 35.3 s (2213 fichas/s), bajar 0.2 s, subir 30.6 MB (66 s hasta ahora); 28 ejercicios/min
+paso 56: 48 ejercicios de 1 equipos en 105 s, aciertos 0.85, k 3.00, huella 56cf2c96d209
+[  5616 s] paso 56: 42 ejercicios, 20 útiles, aciertos 0.80; escribir 53.0 s (2661 fichas/s), aprender 23.5 s (2556 fichas/s), bajar 0.2 s, subir 30.6 MB (67 s hasta ahora); 29 ejercicios/min
+paso 57: 42 ejercicios de 1 equipos en 76 s, aciertos 0.80, k 2.62, huella 6c21fd65e6ce
+[  5735 s] paso 57: 57 ejercicios, 27 útiles, aciertos 0.76; escribir 75.5 s (2878 fichas/s), aprender 43.2 s (2412 fichas/s), bajar 0.2 s, subir 30.6 MB (68 s hasta ahora); 29 ejercicios/min
+paso 58: 57 ejercicios de 1 equipos en 118 s, aciertos 0.76, k 3.56, huella 4f52ba688db1
+[  5824 s] paso 58: 42 ejercicios, 26 útiles, aciertos 0.76; escribir 51.9 s (2590 fichas/s), aprender 36.7 s (2510 fichas/s), bajar 0.2 s, subir 30.6 MB (69 s hasta ahora); 28 ejercicios/min
+paso 59: 42 ejercicios de 1 equipos en 88 s, aciertos 0.76, k 2.62, huella ed513eac0d2d
+[  5935 s] paso 59: 47 ejercicios, 21 útiles, aciertos 0.82; escribir 70.4 s (2790 fichas/s), aprender 39.9 s (2250 fichas/s), bajar 0.3 s, subir 30.6 MB (70 s hasta ahora); 28 ejercicios/min
+paso 60: 47 ejercicios de 1 equipos en 110 s, aciertos 0.82, k 2.94, huella 90fd1d9b2663
+[  6024 s] paso 60: 39 ejercicios, 22 útiles, aciertos 0.79; escribir 55.1 s (2637 fichas/s), aprender 33.5 s (2370 fichas/s), bajar 0.2 s, subir 30.6 MB (71 s hasta ahora); 28 ejercicios/min
+paso 61: 39 ejercicios de 1 equipos en 88 s, aciertos 0.79, k 2.44, huella b089133eebb1
+[  6120 s] paso 61: 44 ejercicios, 17 útiles, aciertos 0.85; escribir 65.2 s (2710 fichas/s), aprender 30.1 s (2344 fichas/s), bajar 0.2 s, subir 30.6 MB (72 s hasta ahora); 28 ejercicios/min
+paso 62: 44 ejercicios de 1 equipos en 95 s, aciertos 0.85, k 2.75, huella 0a666d983778
+[  6219 s] paso 62: 45 ejercicios, 19 útiles, aciertos 0.80; escribir 65.7 s (2818 fichas/s), aprender 33.2 s (2307 fichas/s), bajar 0.3 s, subir 30.6 MB (73 s hasta ahora); 28 ejercicios/min
+paso 63: 45 ejercicios de 1 equipos en 99 s, aciertos 0.80, k 2.81, huella bbbdc911f82b
+[  6314 s] paso 63: 44 ejercicios, 13 útiles, aciertos 0.84; escribir 70.3 s (2738 fichas/s), aprender 23.7 s (2152 fichas/s), bajar 0.2 s, subir 30.6 MB (74 s hasta ahora); 28 ejercicios/min
+paso 64: 44 ejercicios de 1 equipos en 94 s, aciertos 0.84, k 2.75, huella df896a20ffa8
+[  6424 s] paso 64: 47 ejercicios, 17 útiles, aciertos 0.81; escribir 70.4 s (2880 fichas/s), aprender 39.0 s (2105 fichas/s), bajar 0.3 s, subir 30.6 MB (75 s hasta ahora); 27 ejercicios/min
+paso 65: 47 ejercicios de 1 equipos en 109 s, aciertos 0.81, k 2.94, huella a2fa65bc57d2
+[  6515 s] paso 65: 41 ejercicios, 19 útiles, aciertos 0.81; escribir 60.9 s (2677 fichas/s), aprender 29.8 s (2333 fichas/s), bajar 0.4 s, subir 30.6 MB (76 s hasta ahora); 27 ejercicios/min
+paso 66: 41 ejercicios de 1 equipos en 91 s, aciertos 0.81, k 2.56, huella 7e1a29f4a23f
+[  6631 s] paso 66: 47 ejercicios, 19 útiles, aciertos 0.86; escribir 74.9 s (2760 fichas/s), aprender 40.9 s (2221 fichas/s), bajar 0.3 s, subir 30.6 MB (77 s hasta ahora); 26 ejercicios/min
+paso 67: 47 ejercicios de 1 equipos en 116 s, aciertos 0.86, k 2.94, huella ac677c4e91b7
+[  6711 s] paso 67: 38 ejercicios, 16 útiles, aciertos 0.88; escribir 55.1 s (2703 fichas/s), aprender 23.8 s (2510 fichas/s), bajar 0.2 s, subir 30.6 MB (79 s hasta ahora); 27 ejercicios/min
+paso 68: 38 ejercicios de 1 equipos en 79 s, aciertos 0.88, k 2.38, huella 038ac695c67e
+[  6835 s] paso 68: 54 ejercicios, 18 útiles, aciertos 0.87; escribir 79.7 s (2826 fichas/s), aprender 43.9 s (2103 fichas/s), bajar 0.2 s, subir 30.6 MB (80 s hasta ahora); 27 ejercicios/min
+paso 69: 54 ejercicios de 1 equipos en 123 s, aciertos 0.87, k 3.38, huella 9dead6db7ada
+[  6933 s] paso 69: 41 ejercicios, 13 útiles, aciertos 0.81; escribir 65.9 s (2789 fichas/s), aprender 31.5 s (2271 fichas/s), bajar 0.3 s, subir 30.6 MB (81 s hasta ahora); 26 ejercicios/min
+paso 70: 41 ejercicios de 1 equipos en 97 s, aciertos 0.81, k 2.56, huella ed1cd546ef4e
+[  7013 s] paso 70: 44 ejercicios, 15 útiles, aciertos 0.85; escribir 58.1 s (2692 fichas/s), aprender 21.9 s (2289 fichas/s), bajar 0.2 s, subir 30.6 MB (82 s hasta ahora); 27 ejercicios/min
+paso 71: 44 ejercicios de 1 equipos en 80 s, aciertos 0.85, k 2.75, huella 993c5c606356
+[  7153 s] paso 71: 73 ejercicios, 26 útiles, aciertos 0.89; escribir 96.5 s (2992 fichas/s), aprender 42.8 s (2405 fichas/s), bajar 0.3 s, subir 30.6 MB (83 s hasta ahora); 28 ejercicios/min
+paso 72: 73 ejercicios de 1 equipos en 140 s, aciertos 0.89, k 4.56, huella ca0f60d2bdb4
+[  7254 s] paso 72: 46 ejercicios, 15 útiles, aciertos 0.86; escribir 70.8 s (2695 fichas/s), aprender 29.6 s (2264 fichas/s), bajar 0.2 s, subir 30.6 MB (84 s hasta ahora); 28 ejercicios/min
+paso 73: 46 ejercicios de 1 equipos en 100 s, aciertos 0.86, k 2.88, huella 2cb646d4770e
+s3: adios {'con': 74, 'huella': '2cb646d4770e85c9ce3ede7a1638652bf865bb9dbcf8e0acdd2081957923d7c1'} (minuto 120.2)
+[  7265 s] fin: {"aportes": 74, "ejercicios": 2949, "escritas": 12049607, "repasos": 0, "perdidos": 0, "subidos": 2335580657, "bajados": 2385806495, "fuera": "", "segundos_subiendo": 85.0, "segundos_bajando": 18.0}
+CERRADA sola-3 cb7bd7514836f4687464533af45b6e7c99293eab42fe0bb1b496e7137a24313b

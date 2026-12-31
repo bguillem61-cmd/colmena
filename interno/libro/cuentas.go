@@ -38,6 +38,7 @@ type Entrada struct {
 	Abierta     bool                                 // Moneda.abiertaEn(FinEpoca(epoca)): si no, lo gastado se destruye entero
 	Credito     func(cuenta common.Address) *big.Int // lo recargado menos lo usado en épocas anteriores; nil = nadie tiene
 	Cargado     func(cuenta common.Address) *big.Int // lo recargado, según la propuesta: sale en la línea «c» del resumen
+	Ensenanza   *Ensenanza                           // lo que se enseñó al modelo, según la propuesta; nil = nada que pagar
 }
 
 // Fila explica qué pasó con un recibo o un repaso final.
@@ -71,15 +72,16 @@ type Pago struct {
 // Cuentas de una época. Resumen son los bytes exactos cuyo sha256 firma el informe.
 type Cuentas struct {
 	Epoca       uint32
-	Puntos      int64    // U: puntos de todos
-	Divisor     int64    // D
-	Presupuesto *big.Int // L
-	Unidades    *big.Int // u, en unidades de 20 wei; 0 solo si ya no queda nada por crear
-	Uso         *big.Int // gastado en preguntas
-	Quema       *big.Int // parte del uso que se destruye
-	Nodos       int      // cuentas distintas con puntos
-	Comprobado  *int     // de cada 100 puntos que se podían cobrar, cuántos son de trabajos que alguien repitió; nil si no había ninguno
-	Motivo      string   // por qué no se paga a nadie; vacío si alguien cobra
+	Puntos      int64     // U: puntos de todos
+	Divisor     int64     // D
+	Presupuesto *big.Int  // L
+	Unidades    *big.Int  // u, en unidades de 20 wei; 0 solo si ya no queda nada por crear
+	Uso         *big.Int  // gastado en preguntas
+	Quema       *big.Int  // parte del uso que se destruye
+	Ensenado    *Ensenado // la parte de enseñar, que ya va dentro de Unidades y de los pagos; nil si en esta red no la hay
+	Nodos       int       // cuentas distintas con puntos
+	Comprobado  *int      // de cada 100 puntos que se podían cobrar, cuántos son de trabajos que alguien repitió; nil si no había ninguno
+	Motivo      string    // por qué no se paga a nadie; vacío si alguien cobra
 	Resumen     []byte
 	Datos       [32]byte
 	Raiz        [32]byte
@@ -329,26 +331,45 @@ func (c *cierre) repartir() (*Cuentas, error) {
 	ordenarDirs(cuentas)
 	k.Nodos = len(cuentas)
 	k.Divisor = max(k.Puntos, c.en.UAnterior, r.Red.Perfil.MetaFichas, 1)
-	u := new(big.Int).Mul(k.Presupuesto, big.NewInt(k.Puntos))
+	ensenar, resto := r.partir(k.Presupuesto) // dos partes, cada una con su meta y sus cuentas: lo que no se crea en una no pasa a la otra
+	u := new(big.Int).Mul(resto, big.NewInt(k.Puntos))
 	u.Quo(u, big.NewInt(k.Divisor))
+	k.Ensenado = r.ensenado(ensenar, c.en.Ensenanza)
+	if k.Nodos < r.MinCuentas() {
+		u.SetInt64(0)
+	}
+	hayEnsenado := k.Ensenado != nil && k.Ensenado.U.Sign() > 0
 	switch {
+	case u.Sign() > 0 || hayEnsenado:
 	case k.Nodos < r.MinCuentas():
 		k.Motivo = fmt.Sprintf("solo %d cuentas hicieron trabajo comprobado y hacen falta %d", k.Nodos, r.MinCuentas())
-	case u.Sign() == 0:
+	default:
 		k.Motivo = "no hay nada que repartir"
 	}
 	ref := c.en.Referencia.texto()
 	por := map[common.Address]*Pago{}
+	// pagar reparte 17 de cada 20 unidades entre unas cuentas, según lo que pesa cada una.
+	pagar := func(u *big.Int, n int, quien func(int) common.Address, peso func(int) *big.Int) {
+		for i, x := range repartir(new(big.Int).Mul(big.NewInt(17), u), n, peso) {
+			d := quien(i)
+			if por[d] == nil {
+				por[d] = &Pago{Cuenta: d, Nuevas: new(big.Int), Uso: new(big.Int)}
+			}
+			por[d].Nuevas.Add(por[d].Nuevas, x)
+		}
+	}
 	switch {
 	case k.Motivo == "":
-		k.Unidades = u
-		for _, d := range cuentas {
-			por[d] = &Pago{Cuenta: d, Puntos: c.puntos[d], Nuevas: new(big.Int), Uso: new(big.Int)}
+		if k.Unidades.Set(u); u.Sign() > 0 {
+			pagar(u, len(cuentas), func(i int) common.Address { return cuentas[i] }, func(i int) *big.Int { return big.NewInt(c.puntos[cuentas[i]]) })
+			for _, d := range cuentas {
+				por[d].Puntos = c.puntos[d] // solo aquí: lo de enseñar no da puntos, que deciden quién repasa
+			}
 		}
-		total := new(big.Int).Mul(big.NewInt(17), u)
-		partes := repartir(total, len(cuentas), func(i int) *big.Int { return big.NewInt(c.puntos[cuentas[i]]) })
-		for i, d := range cuentas {
-			por[d].Nuevas = partes[i]
+		if hayEnsenado {
+			l := k.Ensenado.Cuentas
+			k.Unidades.Add(k.Unidades, k.Ensenado.U)
+			pagar(k.Ensenado.U, len(l), func(i int) common.Address { return l[i].Cuenta }, func(i int) *big.Int { return big.NewInt(l[i].Unidades) })
 		}
 		c.usos(k, por)
 	case k.Presupuesto.Sign() > 0: // el informe mínimo: cierra la época sin pagar a nadie
@@ -511,6 +532,13 @@ func QuemaDe(uso *big.Int, abierta bool) *big.Int {
 	return q.Quo(q, big.NewInt(100))
 }
 
+func oGuion(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
+}
+
 // escribir crea el texto canónico y su sha256.
 func (k *Cuentas) escribir(red, ref string) {
 	var b bytes.Buffer
@@ -529,6 +557,12 @@ func (k *Cuentas) escribir(red, ref string) {
 	}
 	for _, u := range k.Usados {
 		fmt.Fprintf(&b, "c %s %s %s\n", textoDir(u.Cuenta), u.Cargado, u.Uso)
+	}
+	if x := k.Ensenado; x != nil {
+		fmt.Fprintf(&b, "n %s %s %s %d %d %s\n", oGuion(x.Carrera), oGuion(x.Ultimo), oGuion(x.Nota), x.Mejora, x.T, x.U)
+		for _, y := range x.Cuentas {
+			fmt.Fprintf(&b, "e %s %d\n", textoDir(y.Cuenta), y.Unidades)
+		}
 	}
 	for _, p := range k.Pagos {
 		fmt.Fprintf(&b, "p %s %d %s %s\n", textoDir(p.Cuenta), p.Puntos, p.Nuevas, p.Uso)

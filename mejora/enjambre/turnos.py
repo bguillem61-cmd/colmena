@@ -9,6 +9,9 @@ ejecuta cuando ya han acabado todas, para no quitarle tarjeta a ninguna: en ella
 
 En la lista caben también, cada cosa en su turno, otro trabajo cualquiera de esta máquina, {"nombre": "cuaderno-1", "orden": "python3 -m abierto.carrera …"},
 y ayudar en una carrera de otra máquina, {"nombre": "red4-1", "unirse": "http://IP:PUERTO"}. Así cada máquina se alquila una vez y va encadenando.
+
+Si la máquina se apaga y vuelve con la misma orden, sigue por donde iba: lo cerrado no se repite, y la carrera a medias continúa en el paso que tocaba,
+con los minutos que le quedaban.
 """
 
 from __future__ import annotations
@@ -72,22 +75,27 @@ def acabada(e: Path) -> bool:
 
 
 def cerrar(e: Path, base, llama) -> None:
-    correr("enjambre.final", "--carpeta", e, "--base", base, "--llama", llama)
-    correr("enjambre.hechos", e, stdout=subprocess.DEVNULL)
+    """Convierte y cierra el último añadido. Lo que ya esté hecho no se toca: dentro puede haber un examen."""
+    if not (copia(e) / "metodo.json").exists():
+        correr("enjambre.final", "--carpeta", e, "--base", base, "--llama", llama)
+    if not (e / "hechos.json").exists():
+        correr("enjambre.hechos", e, stdout=subprocess.DEVNULL)
 
 
 def copia(e: Path) -> Path:
-    return sorted((e / "copias").glob("paso-*"))[-1]
+    """La carpeta del añadido con el que acabó la carrera: la del último paso, nunca una anterior."""
+    return e / "copias" / f"paso-{json.loads((e / 'estado.json').read_text())['paso']:05d}"
 
 
-def ayudar(nombre: str, mesa: str, como: str, base, equipo: list[str]) -> bool:
-    """Trabaja en una carrera de otra máquina hasta que acaba. Si se le va la luz a propósito, espera a que termine sin volver a entrar."""
+def ayudar(nombre: str, mesa: str, como: str, base, equipo: list[str], ultima=False) -> bool:
+    """Trabaja en una carrera de otra máquina hasta que acaba. Si se le va la luz a propósito, espera a que termine sin volver a entrar; y si no le
+    queda nada más que hacer, se va de verdad."""
     paciencia = "1500"  # al principio la otra puede estar todavía preparándose
     while True:
         r = subprocess.run([sys.executable, "-m", "enjambre.equipo", "--mesa", mesa, "--nombre", como, "--solo-en", nombre, "--base", str(base), "--trabajo", tempfile.mkdtemp(),
                             "--paciencia", paciencia, *equipo]).returncode
-        if r != -9:
-            return r == 0
+        if r != -9 or ultima:
+            return r in (0, -9)
         paciencia = "300"
 
 
@@ -134,7 +142,7 @@ def main() -> None:
             decir_cerrada(e.name, copia(e))
             for f in e.glob("estado-*.npy"):  # los números a medias de la mesa: un giga por carrera que ya no hace falta
                 f.unlink()
-        except (subprocess.CalledProcessError, IndexError, OSError) as x:
+        except (subprocess.CalledProcessError, OSError) as x:
             mal.append(e.name)
             print(f"FALLA al cerrar {e.name}: {x}", flush=True)
 
@@ -176,7 +184,7 @@ def main() -> None:
         if "unirse" in c:
             print(f"AYUDA EN {c['nombre']}, {c['unirse']}", flush=True)
             with a_la_vista():
-                if not ayudar(c["nombre"], c["unirse"], a.nombre, a.base, shlex.split(a.equipo)):
+                if not ayudar(c["nombre"], c["unirse"], a.nombre, a.base, shlex.split(a.equipo), i == len(cs) - 1):
                     print(f"no ha llegado al final de {c['nombre']}", flush=True)  # le han echado, o esa mesa ya no está: se sigue con lo siguiente
             continue
         while mesas.is_alive() and not (e / "mesa.json").exists():
@@ -189,9 +197,8 @@ def main() -> None:
             mal.append(c["nombre"])
             print(f"FALLA {c['nombre']}: {x}", flush=True)
             continue
-        if not list(e.glob("copias/paso-*/metodo.json")):
-            detras.append(threading.Thread(target=acabar, args=(e,)))
-            detras[-1].start()
+        detras.append(threading.Thread(target=acabar, args=(e,)))
+        detras[-1].start()
     for h in detras:
         h.join()
     print("TODAS LAS CARRERAS:", "bien" if not mal else f"han fallado {mal}", flush=True)

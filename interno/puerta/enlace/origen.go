@@ -19,9 +19,12 @@ func direccion(r *http.Request) netip.Addr {
 	return ap.Addr().WithZone("").Unmap()
 }
 
-// Origen reduce la dirección de quien pide a su red: /24 en IPv4 y /48 en IPv6. Nunca se usa ni se escribe entera.
-func Origen(r *http.Request) netip.Prefix {
-	a := direccion(r)
+// Origen reduce la dirección de quien pide a su red. Nunca se usa ni se escribe entera.
+func Origen(r *http.Request) netip.Prefix { return RedDe(direccion(r)) }
+
+// RedDe es la red de una dirección: /24 en IPv4 y /48 en IPv6. Con menos, una sola persona tendría muchas.
+func RedDe(a netip.Addr) netip.Prefix {
+	a = a.WithZone("").Unmap()
 	n := 24
 	if a.Is6() {
 		n = 48

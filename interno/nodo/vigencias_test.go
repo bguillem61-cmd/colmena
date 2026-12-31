@@ -47,10 +47,10 @@ func (r *registroFalso) traer(_ context.Context, sha, _ string) ([]byte, error) 
 }
 
 // cambiar aprueba otro modelo de mentira, con otros ejercicios, desde un turno. Lo saben los puestos y el Registro.
-func (c *campo) cambiar(r *registroFalso, desde uint64, sha string) libro.Vigencia {
+func (c *campo) cambiar(r *registroFalso, desde uint64, sha, aprendido string) libro.Vigencia {
 	c.t.Helper()
 	man := c.red.Manifiesto
-	man.Modelo.Nombre, man.Modelo.Sha256 = "Otro", sha
+	man.Modelo.Nombre, man.Modelo.Sha256, man.Parche = "Otro", sha, &tipos.Parche{Sha256: aprendido}
 	var banco strings.Builder
 	for i := range 30 {
 		b, _ := json.Marshal(tipos.Ejercicio{ID: fmt.Sprintf("otro-%03d", i), Enunciado: fmt.Sprintf("Cuenta hasta %d.", i)})
@@ -86,7 +86,7 @@ func TestCambiaDeModelo(t *testing.T) {
 	c := nuevoCampo(t, veces, 4, 1, 60, 2)
 	c.red.Red.Contratos.Registro = "0x" + strings.Repeat("ee", 20)
 	r := &registroFalso{ahora: c.red.Reloj.Ahora, m: map[[32]byte]cadena.Aprobacion{}, f: map[string][]byte{}}
-	const sha = "00f1000000000000000000000000000000000000000000000000000000000000"
+	const sha, aprendido = "00f1000000000000000000000000000000000000000000000000000000000000", "0a20000000000000000000000000000000000000000000000000000000000000" // y lleva algo que ha aprendido la red
 	ctx, fin := context.WithCancel(t.Context())
 	defer fin()
 	seg := vigencias.NuevoSeguidor(c.red.Red, r, r.traer, "", c.reg)
@@ -117,7 +117,7 @@ func TestCambiaDeModelo(t *testing.T) {
 					return
 				}
 				partes[i].cambio = c.red.Reloj.Ahora()
-				if cf.Motor, _ = motor.FalsoDe(sha); i == 3 {
+				if cf.Motor, _ = motor.FalsoDe(sha, aprendido); i == 3 {
 					cf.Motor, cf.SinIA = nil, "La red usa ahora otra IA y no cabe aquí."
 				}
 			}
@@ -125,7 +125,7 @@ func TestCambiaDeModelo(t *testing.T) {
 	}
 	ahora := func() uint64 { return partes[0].n.turno() }
 	time.Sleep(time.Duration(30 / veces * float64(time.Second)))
-	nueva := c.cambiar(r, ahora()+4, sha)
+	nueva := c.cambiar(r, ahora()+4, sha, aprendido)
 	d, g0 := nueva.Desde, c.red.Reglas
 	for ahora() < d+4 {
 		time.Sleep(50 * time.Millisecond)

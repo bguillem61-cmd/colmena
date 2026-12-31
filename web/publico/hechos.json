@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "revisado": "2026-12-30",
+  "revisado": "2026-12-31",
   "nota": "Escrito a mano. Solo hechos comprobados y con fecha. simulacros e incidencias: {fecha, texto:{es,en}, resultado:{es,en}}. Si algo no se ha hecho, no se pone. «si» dice qué dato hace falta para afirmar algo: «red» (hay una red abierta), «definitiva» (y no es una prueba), «puestos» (los servidores dicen que los 9 son nuestros), «cerrada» (el contrato dice que la moneda aún no se puede enviar y nadie ha anunciado cuándo), «sin_pagos» (dice que aún no se ha pagado ninguna semana) o «claves» (hay 3 claves de firma; lo pone construir.mjs en «datos»). Si ese dato dice que no, se enseña «no»; si no se sabe, «sin datos» o «todavía no hay ninguna red abierta». sin_empresa: qué seguiría y qué se pararía si faltáramos, y cómo lo sabemos.",
   "clases": [
     {
@@ -19,6 +19,11 @@
         {
           "es": "Cualquiera puede repetir las cuentas y el trabajo de otro ordenador.",
           "en": "Anyone can repeat the accounts and another computer's work.",
+          "si": "red"
+        },
+        {
+          "es": "Cualquiera puede enseñar a la IA, contestar o poner un servidor, sin pedir permiso.",
+          "en": "Anyone can teach the AI, answer questions or run a server, without asking permission.",
           "si": "red"
         },
         {
@@ -42,6 +47,10 @@
         {
           "es": "La revisión del trabajo: aún medimos sus márgenes. Un trabajo dudoso no se paga, pero no quita monedas de otras semanas.",
           "en": "The checking of work: we are still measuring its margins. Doubtful work is not paid, but it takes no coins from other weeks."
+        },
+        {
+          "es": "Enseñar a la IA entre muchos. En una red de prueba en Arbitrum One lo hicieron, se repasaron y cobraron ordenadores que alquilamos y llevamos nosotros. Los «días» de esa red duraban 90 segundos.",
+          "en": "Teaching the AI together. On a test network on Arbitrum One, computers that we rented and ran ourselves did it, checked each other and were paid. The “days” of that network lasted 90 seconds."
         }
       ]
     },
@@ -66,8 +75,12 @@
           "en": "A lawyer's review of the legal texts."
         },
         {
-          "es": "Que la red funcione entera sin nosotros. Comprobar el trabajo y pagarlo podría seguir. Contestar preguntas de otras personas, no.",
-          "en": "The whole network running without us. Checking and paying for work could go on. Answering other people’s questions could not."
+          "es": "Que la use gente que no se conoce, y muchos ordenadores a la vez.",
+          "en": "People who do not know each other using it, and many computers at once."
+        },
+        {
+          "es": "Que la red funcione entera sin nosotros. Comprobar el trabajo y pagarlo podría seguir. Contestar y enseñar, solo si otra gente pone sus ordenadores, y hoy nadie más lo hace.",
+          "en": "The whole network running without us. Checking and paying for work could go on. Answering and teaching, only if other people put in their computers, and today nobody else does."
         }
       ]
     }
@@ -173,14 +186,44 @@
         "en": "The computers that answer on this page"
       },
       "hoy": {
-        "es": "Solo nuestros. Antes de tu primera pregunta te decimos de quién son y en qué país están.",
-        "en": "Only ours. Before your first question we tell you whose they are and in which country."
+        "es": "Los que trae la página son nuestros. Cualquiera puede ofrecer el suyo sin pedirnos permiso, y eliges tú. Antes de tu primera pregunta a cada uno te decimos quién responde de él y en qué país está.",
+        "en": "The ones that come with the page are ours. Anyone can offer theirs without asking us, and you choose. Before your first question to each one we tell you who answers for it and in which country it is."
       },
       "si": "red",
       "fin": null,
       "sin_fin": {
-        "es": "La ley nos hace responsables de esta página. Otras páginas pueden tener los suyos.",
-        "en": "The law makes us responsible for this page. Other pages can have their own."
+        "es": "La ley nos hace responsables de esta página. Cada ordenador que contesta dice quién responde de él.",
+        "en": "The law makes us responsible for this page. Each computer that answers says who answers for it."
+      }
+    },
+    {
+      "parte": {
+        "es": "Enseñar a la IA",
+        "en": "Teaching the AI"
+      },
+      "hoy": {
+        "es": "Puede hacerlo cualquiera que tenga la tarjeta gráfica que hace falta. Lo que sabe hoy se lo enseñaron cuatro ordenadores que alquilamos. La mesa que junta lo aprendido es nuestra. Cualquiera puede poner otra.",
+        "en": "Anyone with the graphics card it takes can do it. What it knows today was taught by four computers that we rented. The hub that puts together what is learned is ours. Anyone can run another."
+      },
+      "si": "red",
+      "fin": {
+        "es": "casi todo se lo enseñe gente de fuera y haya mesas de otras personas.",
+        "en": "outsiders do most of the teaching and other people run hubs."
+      }
+    },
+    {
+      "parte": {
+        "es": "La nota que dice si la IA ha mejorado",
+        "en": "The mark that says whether the AI has improved"
+      },
+      "hoy": {
+        "es": "La aprueban 6 de los 9 puestos, con 7 días de aviso. Antes de firmar, cada uno vuelve a corregir las respuestas publicadas.",
+        "en": "6 of the 9 seats approve it, with 7 days of notice. Before signing, each one marks the published answers again."
+      },
+      "si": "red",
+      "fin": {
+        "es": "la mayoría de los puestos sea de fuera.",
+        "en": "most of the seats belong to outsiders."
       }
     },
     {
@@ -189,17 +232,17 @@
         "en": "New versions of the program"
       },
       "hoy": {
-        "es": "Hacen falta 2 de 3 firmas y las 3 son nuestras. Nada se instala sin tu clic.",
-        "en": "It takes 2 of 3 signatures and all 3 are ours. Nothing is installed without your click."
+        "es": "Hay dos caminos: 2 de 3 firmas nuestras, o 6 de los 9 puestos con 7 días de aviso. El programa te dice cuál. Nada se instala sin tu clic.",
+        "en": "There are two ways: 2 of our 3 signatures, or 6 of the 9 seats with 7 days of notice. The program tells you which. Nothing is installed without your click."
       },
       "si": "claves",
       "no": {
-        "es": "Todavía no hay claves para firmarlas. El programa no avisa de versiones nuevas: mira de vez en cuando esta página.",
-        "en": "There are no keys to sign them yet. The program does not tell you about new versions: check this page from time to time."
+        "es": "Todavía no hay claves para firmarlas. Con la red abierta, también pueden aprobarlas 6 de los 9 puestos. Nada se instala sin tu clic.",
+        "en": "There are no keys to sign them yet. Once the network is open, 6 of the 9 seats can approve them too. Nothing is installed without your click."
       },
       "fin": {
-        "es": "haya 3 firmas y gente de fuera tenga 2 de ellas.",
-        "en": "there are 3 signatures and outsiders hold 2 of them."
+        "es": "7 de los 9 puestos sean de gente de fuera. Entonces publican versiones sin nosotros y no podemos pararlas.",
+        "en": "7 of the 9 seats belong to outsiders. Then they publish versions without us and we cannot stop them."
       }
     },
     {
@@ -213,14 +256,29 @@
       },
       "fin": null,
       "sin_fin": {
-        "es": "El programa lleva dentro una copia de la página para depender menos de ella.",
-        "en": "The program carries a copy of the page so it depends on it less."
+        "es": "El programa lleva dentro la página, y cualquier servidor de entrada la enseña entera. También da la última versión que aprueben los puestos.",
+        "en": "The program carries the page inside, and any entry server can show all of it. It also hands out the latest version the seats approve."
       }
     },
     {
       "parte": {
-        "es": "El máximo y el reparto de las monedas",
-        "en": "The maximum and the sharing of the coins"
+        "es": "Cuánto es para enseñar a la IA",
+        "en": "How much is for teaching the AI"
+      },
+      "hoy": {
+        "es": "70 de cada 100 monedas de cada semana. Lo dice el programa, y cambiarlo pide que los 9 puestos usen otra versión a la vez. Lo que cobra quien enseña cuenta para pedir un puesto. Con el tiempo pesarán más quienes tengan máquinas potentes.",
+        "en": "70 of every 100 coins each week. The program says so, and changing it takes all 9 seats using another version at once. What people collect for teaching counts when asking for a seat. Over time, those with powerful machines will weigh more."
+      },
+      "si": "red",
+      "fin": {
+        "es": "la mayoría de los puestos sea de fuera.",
+        "en": "most of the seats belong to outsiders."
+      }
+    },
+    {
+      "parte": {
+        "es": "El máximo de monedas y su reparto: 85, 10 y 5",
+        "en": "The maximum of coins and how they are shared: 85, 10 and 5"
       },
       "hoy": {
         "es": "Nadie los puede cambiar. Están escritos en el contrato.",
@@ -237,13 +295,13 @@
       "en": "The network can go on paying, but it cannot do everything it does today."
     },
     "nota": {
-      "es": "Lo hemos probado en una simulación, en una sola máquina. En una red de verdad, todavía no.",
-      "en": "We have tested it in a simulation, on a single machine. Not yet on a real network."
+      "es": "Pagar lo hemos probado en una simulación, en una sola máquina. Contestar, también en una red de prueba en Arbitrum One, con ordenadores que llevábamos nosotros.",
+      "en": "Paying we have tested in a simulation, on a single machine. Answering, also on a test network on Arbitrum One, with computers that we ran ourselves."
     },
     "sigue": [
       {
-        "es": "Los pagos. Pasado un tiempo sin señales nuestras, seis personas que ya hayan cobrado pueden ocupar los puestos. Pagan también lo que quedó pendiente. Sus ordenadores tienen que poder con la IA, porque comprueban el trabajo de los demás.",
-        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. They also pay what was left pending. Their computers must be able to run the AI, because they check everyone else's work."
+        "es": "Los pagos. Pasado un tiempo sin señales nuestras, seis personas que ya hayan cobrado pueden ocupar los puestos. Sus ordenadores tienen que poder con la IA grande, porque comprueban el trabajo de los demás. Pagan también lo que quedó pendiente, si alguien ha guardado esos trabajos. Los de enseñar solo los guardan los puestos y las mesas, y hoy son nuestros.",
+        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. Their computers must be able to run the big AI, because they check everyone else's work. They also pay what was left pending, if someone has kept that work. Teaching work is only kept by the seats and the hubs, and today those are ours."
       },
       {
         "es": "Las cuentas de todas las semanas. Las guarda cada ordenador que ayuda, y basta con que las conserve uno.",
@@ -252,6 +310,10 @@
       {
         "es": "La IA de cada ordenador. Quien tenga el programa puede seguir usándola.",
         "en": "The AI on each computer. Anyone who has the program can go on using it."
+      },
+      {
+        "es": "Las versiones nuevas del programa. Las aprueban los puestos, sean de quien sean, y las da cualquier servidor de entrada.",
+        "en": "New versions of the program. The seats approve them, whoever holds them, and any entry server hands them out."
       },
       {
         "es": "La fecha de la moneda. Se abre sola, aunque no quede nadie de la empresa.",
@@ -266,8 +328,12 @@
         "si": "sin_pagos"
       },
       {
-        "es": "Contestar preguntas de otras personas. Hoy nadie más lo hace.",
-        "en": "Answering other people's questions. Today nobody else does it."
+        "es": "Contestar preguntas de otras personas, si nadie más se ha ofrecido. Cualquiera puede hacerlo sin nosotros, pero hoy nadie más lo hace.",
+        "en": "Answering other people's questions, if nobody else has offered to. Anyone can do it without us, but today nobody else does."
+      },
+      {
+        "es": "Enseñar a la IA, si nadie más ha puesto una mesa. Si la hay, los equipos siguen en ella. Hoy nadie más la ha puesto.",
+        "en": "Teaching the AI, if nobody else runs a hub. If there is one, the teams carry on there. Today nobody else runs one."
       }
     ]
   },
@@ -303,6 +369,28 @@
       "resultado": {
         "es": "Salió todo y los pagos no se pararon. Antes encontró un fallo, que ya está arreglado. La IA era de mentira y los servidores, programas de un mismo ordenador.",
         "en": "Everything worked and payments did not stop. It first found a bug, now fixed. The AI was a stand-in and the servers were programs on a single computer."
+      }
+    },
+    {
+      "fecha": "2026-12-31",
+      "texto": {
+        "es": "Una red de prueba en Arbitrum One, con los contratos definitivos y una moneda sin valor. Un ordenador se inventaba las respuestas al enseñar a la IA.",
+        "en": "A test network on Arbitrum One, with the final contracts and a coin worth nothing. One computer made up its answers while teaching the AI."
+      },
+      "resultado": {
+        "es": "Lo pillaron dos ordenadores distintos, la red lo echó sola y no cobró nada. Los demás cobraron. Las cuentas se rehicieron desde cero dos veces y salió lo mismo. Todas las máquinas las llevábamos nosotros.",
+        "en": "Two different computers caught it, the network threw it out on its own and it was paid nothing. The others were paid. The accounts were redone from scratch twice and came out the same. We ran all the machines ourselves."
+      }
+    },
+    {
+      "fecha": "2026-12-31",
+      "texto": {
+        "es": "En esa misma red apagamos de golpe nuestros tres servidores y borramos sus datos y sus llaves.",
+        "en": "On that same network we switched off our three servers at once and deleted their data and their keys."
+      },
+      "resultado": {
+        "es": "14 minutos después, alguien nuevo encontró un servidor que no está en ninguna lista, y le contestó. Al primer intento falló, y hubo que arreglarlo. Los dos los llevábamos nosotros. Que otra gente ocupe los puestos y pague todavía no lo hemos visto fuera de una sola máquina.",
+        "en": "14 minutes later, someone new found a server that is on no list, and it answered. The first try failed, and we had to fix that. We ran both of them ourselves. We have not yet seen other people take the seats and pay outside a single machine."
       }
     }
   ],

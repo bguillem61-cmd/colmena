@@ -17,6 +17,16 @@ func espacioLibre(dir string) (uint64, error) {
 	return libre, err
 }
 
+func tamanoDisco(dir string) (uint64, error) {
+	p, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return 0, err
+	}
+	var todo uint64
+	err = windows.GetDiskFreeSpaceEx(p, nil, &todo, nil)
+	return todo, err
+}
+
 // bloquear reserva el fichero para este programa. Falso si lo tiene otro. Se bloquea un byte muy
 // lejano para no estorbar a la lectura y la escritura.
 func bloquear(f *os.File) (bool, error) {

@@ -158,7 +158,7 @@ func revisarModelo(p perfil.Perfil, m tipos.Manifiesto) error {
 	if !slices.Contains(Licencias, m.Modelo.Licencia) {
 		return fmt.Errorf("la licencia del modelo es «%s» y solo se admiten %s", m.Modelo.Licencia, strings.Join(Licencias, " y "))
 	}
-	if len(m.Modelo.Fuentes) == 0 || !enlace.EsID(m.Modelo.Sha256) || m.Parche != nil && (len(m.Parche.Fuentes) == 0 || !enlace.EsID(m.Parche.Sha256)) {
+	if len(m.Modelo.Fuentes) == 0 || !enlace.EsID(m.Modelo.Sha256) || m.Parche != nil && (len(m.Parche.Fuentes) == 0 || !enlace.EsID(m.Parche.Sha256) || m.Parche.Aprendido != "" && !enlace.EsID(m.Parche.Aprendido)) {
 		return errors.New("el manifiesto no dice de dónde bajar el modelo")
 	}
 	if m.Motor != descarga.VersionMotor && (m.Motor != "falso" || p.Nombre != "local") {

@@ -1,21 +1,22 @@
 // Página «Preguntar». Orden antes de enviar: filtro de datos personales y, la primera vez, el aviso.
-import { contexto, equiposDe, type Final, LIMITE_PREGUNTA, type Turno } from "../charla.ts";
+import { contexto, type Final, LIMITE_PREGUNTA, type Turno } from "../charla.ts";
 import { dialogo } from "../dialogo.ts";
 import { alPortapapeles, h, ponTexto, s, vaciar } from "../dom.ts";
 import { buscarDatos, quitarDatos } from "../filtro.ts";
 import { monedasYa, pagador } from "../gastar.ts";
 import { guardar, leer } from "../guardar.ts";
 import { dibujo3d, icono } from "../iconos.ts";
-import { fechaHora, fraseDe, pais, t } from "../idioma.ts";
+import { duracion, fechaHora, fraseDe, pais, t } from "../idioma.ts";
 import { chatLocal, type EstadoLocal, local, pedirLocal, verLocal } from "../local.ts";
 import { pintar } from "../marcado.ts";
 import { modeloDeHoy, modeloNormal, pide } from "../modelo.ts";
 import { ficha, fichaModelo, flecha, panel, sello } from "../piezas.ts";
 import { sePuedeCifrar } from "../red/cifrado.ts";
+import { aQuien, CABEN, elegir, type Lista, puertasDe, quienes, type Responsable } from "../red/contestadores.ts";
 import { type Directorio, directorio, modeloDe } from "../red/directorio.ts";
 import { dormir, Fallo, json } from "../red/pedir.ts";
 import { type Estado, NoContesta, preguntar } from "../red/preguntar.ts";
-import type { Contestador, Modelo } from "../red/tipos.ts";
+import type { Modelo } from "../red/tipos.ts";
 import { ir } from "../ruta.ts";
 import { avisoGasto, zonaMonedas } from "./gastar.ts";
 
@@ -29,12 +30,33 @@ let borrador = "";
 let soloAqui = local !== null; // en el programa, encendido cada vez que se abre
 let parar: AbortController | null = null;
 let estado = "";
-let repintar: ((que: "todo" | "texto" | "estado") => void) | null = null;
+let repintar: ((que: "todo" | "texto" | "estado" | "quien") => void) | null = null;
 
-const avisoVisto = (responsable: string, ajena: string | null) => {
-  const a = leer<{ v: string; responsable: string; ajena?: string | null }>("aviso");
-  return a?.v === VERSION_AVISO && a.responsable === responsable && (a.ajena ?? null) === ajena;
+/** Cada responsable pide su aviso, también si se llama igual que otro: lo que lo distingue es su id. */
+const avisoVisto = (r: Responsable, ajena: string | null) => {
+  const a = leer<{ v: string; responsable: string; id?: string; ajena?: string | null }>("aviso");
+  return a?.v === VERSION_AVISO && a.responsable === r.nombre && (a.id ?? a.responsable) === r.id && (a.ajena ?? null) === ajena;
 };
+
+/** Enseña quién puede contestar y deja elegir. Devuelve a quien se elige, o null si se cierra sin elegir. */
+async function pedirQuien(l: Lista, porque = ""): Promise<Responsable | null> {
+  const q = t.preguntar.quienes;
+  const ya = aQuien(l);
+  const salen = l.hay.filter((r) => r.enLinea || r.deRed).slice(0, CABEN);
+  const filas = [...new Set([...salen, ...(ya ? [ya] : [])])].map((r) => {
+    const radio = h("input", { type: "radio", name: "quien", value: r.id, marcado: r.id === ya?.id });
+    const datos = [r.contacto, pais(r.pais), r.deRed ? q.deRed : q.codigo(r.codigo), r.desde > 0 && q.desde(duracion((Date.now() - r.desde) / 1000)), r.enLinea ? q.enLinea : q.noEnLinea];
+    return { r, radio, nodo: h("label", { clase: "opcion quien" }, radio, h("span", null, h("strong", null, r.nombre), h("small", null, datos.filter(Boolean).join(" · ")), r.parecido && h("small", { clase: "mal" }, q.parecido))) };
+  });
+  const si = await dialogo<boolean>(
+    q.titulo,
+    () => (filas.length ? [porque ? h("p", null, porque) : null, h("p", null, q.intro), h("fieldset", null, h("legend", { clase: "solo-lector" }, q.titulo), filas.map((f) => f.nodo))] : [h("p", null, q.nadie)]),
+    filas.length ? [{ texto: t.cancelar, valor: false }, { texto: q.elegir, valor: true, clase: "principal" }] : [{ texto: t.cerrar, valor: false }],
+  );
+  const r = si ? (filas.find((f) => f.radio.checked)?.r ?? null) : null;
+  if (r) await elegir(r);
+  return r;
+}
 
 /** La línea que va debajo de cada respuesta: de dónde sale el modelo y quién contestó. */
 export function origen(x: Turno): string[] {
@@ -67,7 +89,7 @@ function fraseEstado(e: Estado): string {
 }
 
 /** ajena: quién lleva el servidor que enseña esta página, si no es del proyecto. */
-async function pedirAviso(e: Contestador, ajena: string | null): Promise<boolean> {
+async function pedirAviso(e: Responsable, ajena: string | null): Promise<boolean> {
   const a = t.preguntar.aviso;
   const punto = (ic: string, texto: string, extra?: Node) => h("li", null, icono(ic), h("span", null, texto, extra && " ", extra));
   const r = await dialogo<boolean>(
@@ -75,13 +97,13 @@ async function pedirAviso(e: Contestador, ajena: string | null): Promise<boolean
     (cerrar) => [
       h("ul", { clase: "puntos" },
         punto("preguntar", a.ia),
-        punto("nube", a.sale(e.responsable || t.sinDatos, pais(e.pais))),
+        punto("nube", a.sale(e.nombre || t.sinDatos, pais(e.pais))),
         ajena !== null && punto("aviso", a.ajena(ajena)),
-        punto("candado", a.guarda),
+        e.deRed ? punto("candado", a.guarda) : punto("aviso", t.preguntar.quienes.ajeno(e.nombre)),
         punto("aviso", a.datos),
         punto("casa", a.aqui, h("a", { href: "#/ayudar", onclick: () => cerrar(null) }, a.programa)),
       ),
-      h("p", { clase: "tenue" }, a.edad, " ", e.responsable ? a.responsable(e.responsable, e.contacto) : a.sinResponsable, " ",
+      h("p", { clase: "tenue" }, a.edad, " ", e.nombre ? a.responsable(e.nombre, e.contacto) : a.sinResponsable, " ",
         h("a", { href: "#/privacidad", onclick: () => cerrar(null) }, a.privacidad)),
     ],
     [
@@ -89,7 +111,7 @@ async function pedirAviso(e: Contestador, ajena: string | null): Promise<boolean
       { texto: a.aceptar, valor: true, clase: "principal" },
     ],
   );
-  if (r) guardar("aviso", { v: VERSION_AVISO, responsable: e.responsable, ajena, ms: Date.now() });
+  if (r) guardar("aviso", { v: VERSION_AVISO, responsable: e.nombre, id: e.id, ajena, ms: Date.now() });
   return r === true;
 }
 
@@ -114,12 +136,6 @@ async function pasarFiltro(texto: string): Promise<string | null> {
   return r === "asi" ? texto : null;
 }
 
-async function apagados(d: Directorio): Promise<Set<string>> {
-  const v = await Promise.any(d.puertas.slice(0, 3).map((p) => json(`${p}/v1/estado`, 2500))).catch(() => null);
-  const l: any[] = Array.isArray(v?.contestadores) ? v.contestadores : [];
-  return new Set(l.filter((x) => x?.en_linea === false && typeof x.nodo === "string").map((x) => x.nodo));
-}
-
 function nuevoTurno(pregunta: string, aqui: boolean): Turno {
   return {
     pregunta, respuesta: "", haciendo: true, fin: null, aqui, id: "", error: "", detalle: "", equipo: null, modelo: null,
@@ -142,7 +158,7 @@ async function enviar(textoOriginal: string, salio: () => void): Promise<void> {
   const control = new AbortController();
   parar = control; // desde ya: dos toques seguidos no envían dos veces
   let d: Directorio | null = null;
-  let equipos: Contestador[] = [];
+  let quien: Responsable | null = null;
   if (!aqui) {
     const falla = (error: string) => {
       const x = nuevoTurno(texto, false);
@@ -155,17 +171,20 @@ async function enviar(textoOriginal: string, salio: () => void): Promise<void> {
     if (!d) return falla("sin_red");
     if (d.contradice) return falla("no_coincide");
     if (!sePuedeCifrar()) return falla("sin_cifrado");
-    equipos = equiposDe(d.red, await apagados(d));
-    if (!equipos.length) return falla("sin_red");
-    const limpio = await pasarFiltro(texto);
-    if (limpio === null || (!avisoVisto(equipos[0]!.responsable, d.ajena) && !(await pedirAviso(equipos[0]!, d.ajena)))) {
+    const l = await quienes(d);
+    if (!l.hay.length) return falla("sin_red");
+    quien = aQuien(l) ?? (await pedirQuien(l, l.elegido ? t.preguntar.quienes.yaNo(l.elegido.nombre) : ""));
+    const limpio = quien && (await pasarFiltro(texto));
+    if (!quien || limpio === null || (!avisoVisto(quien, d.ajena) && !(await pedirAviso(quien, d.ajena)))) {
       parar = null;
       return;
     }
     texto = limpio;
+    repintar?.("quien"); // puede haber elegido a otro fuera de esta pantalla
   }
-  const { mensajes, recortada } = contexto(turnos, texto, aqui);
+  const { mensajes, recortada } = contexto(turnos, texto, aqui, quien?.id);
   const x = nuevoTurno(texto, aqui);
+  x.quien = quien?.id;
   x.recortada = recortada;
   turnos.push(x);
   salio();
@@ -192,7 +211,7 @@ async function enviar(textoOriginal: string, salio: () => void): Promise<void> {
     const m = await Promise.race([manifiesto, new Promise<null>((r) => setTimeout(() => r(null), 1500))]);
     const f = await preguntar(
       { mensajes, max_fichas: MAX_FICHAS, t_mil: Math.min(1200, Math.max(500, m?.t_mil ?? 1000)) },
-      equipos, d!.puertas,
+      quien!.equipos, puertasDe(quien!, d!),
       {
         texto: pon,
         estado: (e) => di(fraseEstado(e)),
@@ -211,7 +230,7 @@ async function enviar(textoOriginal: string, salio: () => void): Promise<void> {
     x.modelo = /^[0-9a-f]{64}$/.test(f.modelo) ? await modeloDe(f.modelo, d!.puertas) : await manifiesto;
     acabar(x, f.fin === "largo" || f.fin === "bucle" ? f.fin : "eog");
   } catch (e) {
-    x.equipo ??= equipos[0] ?? null;
+    x.equipo ??= quien?.equipos[0] ?? null;
     if (!x.modelo && x.respuesta && !aqui) x.modelo = await manifiesto;
     if (control.signal.aborted) acabar(x, "parada");
     else if (e instanceof NoContesta) acabar(x, x.respuesta ? "a_medias" : "error", e.motivo);
@@ -282,6 +301,9 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
   const pie = h("p", { id: "pie-pregunta", clase: "pie-pregunta" });
   // Al pulsar no se quita el foco del campo: así nada se mueve bajo el dedo.
   const boton = h("button", { type: "submit", clase: "enviar", onmousedown: (e: Event) => e.preventDefault() });
+  const eleccionTexto = h("span", null, "");
+  const eleccion = h("button", { type: "button", clase: "boton enlace", onclick: () => void cambiarQuien() }, eleccionTexto, icono("punta"));
+  eleccion.hidden = true; // hasta saber quién hay
   const nueva = h("button", { type: "button", clase: "boton menudo", onclick: () => limpiar() }, icono("nueva"), h("span", null, p.nueva));
   const cab = h("div", { clase: "cabecera-charla" });
   const debajo = h("div", { clase: "despues" });
@@ -356,6 +378,9 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
     if (ultimo && x.error === "sin_modelo") {
       r.push(h("button", { type: "button", clase: "boton principal", onclick: () => void pedirLocal("modelo/bajar").finally(() => ir("ordenador")) }, icono("bajar"), h("span", null, p.bajarIa)));
     } else if (ultimo && (x.fin === "error" || x.fin === "a_medias")) {
+      if (!x.aqui && ["sin_equipos", "sin_conexion", "cola_larga"].includes(x.error)) { // a otro solo se le pregunta si la persona lo dice
+        r.push(h("button", { type: "button", clase: "boton", onclick: () => void cambiarQuien() }, icono("ojo"), h("span", null, p.quienes.otro)));
+      }
       r.push(h("button", {
         type: "button",
         clase: "boton principal",
@@ -414,18 +439,46 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
     ];
   }
 
+  let lee: Responsable | null = null; // a quién iría una pregunta ahora; null = todavía no se sabe o hay que elegir
+
+  /** La persona cambia quién contesta. La lista se vuelve a pedir. */
+  async function cambiarQuien(): Promise<void> {
+    const d = await directorio();
+    if (!d || d.contradice) return;
+    if (await pedirQuien(await quienes(d, true))) await pintarQuien();
+  }
+
+  async function pintarQuien(): Promise<void> {
+    const d = local && soloAqui ? null : await directorio();
+    const l = d && !d.contradice ? await quienes(d) : null;
+    lee = l && aQuien(l);
+    if (!repintar) return;
+    eleccion.hidden = !l?.hay.length || (local !== null && soloAqui);
+    ponTexto(eleccionTexto, lee ? p.quienes.boton(lee.nombre) : p.quienes.sinElegir);
+    pintarPie();
+    void pintarLado();
+  }
+
+  function pintarPie(): void {
+    const aqui = local && soloAqui;
+    vaciar(pie, icono(aqui ? "casa" : "ojo"), h("span", null, aqui ? p.pieLocal : !lee || lee.deRed ? p.pieRed : p.pieOtro(lee.nombre)));
+    if (local) ponTexto(explica, soloAqui ? p.soloAquiEncendido : !lee || lee.deRed ? p.soloAquiApagado : p.soloAquiOtro(lee.nombre));
+  }
+
   /** A la derecha de la conversación, y en una línea en el móvil: quién lee la pregunta y qué IA contesta. */
   async function pintarLado(): Promise<void> {
+    if (!turnos.length) return;
     const aqui = local !== null && soloAqui;
     const l = p.lado;
     const d = aqui ? null : await directorio();
-    const e = turnos.at(-1)?.equipo ?? d?.red.contestadores[0];
+    const e = turnos.at(-1)?.equipo ?? lee?.equipos[0] ?? d?.red.contestadores[0];
+    const suyo = !!e && !d?.red.contestadores.some((c) => c.nodo.toLowerCase() === e.nodo.toLowerCase()); // no es del proyecto
     const m = aqui ? (await verLocal<EstadoLocal>("estado").catch(() => null))?.modelo : d && (await modeloDe(d.modelo, d.puertas));
     if (!repintar || aqui !== (local !== null && soloAqui)) return;
     vaciar(quienLee, icono(aqui ? "casa" : "ojo"), h("span", null, aqui ? l.noSale : e?.responsable ? l.laLee(e.responsable, pais(e.pais)) : p.pieRed));
     vaciar(lado,
       panel(l.quien, {},
-        ficha([[l.contesta, aqui ? l.este : e?.responsable], !aqui && [l.donde, e && pais(e.pais)], [l.guarda, l.no], [l.entrena, l.no]]),
+        ficha([[l.contesta, aqui ? l.este : e?.responsable], !aqui && [l.donde, e && pais(e.pais)], [l.guarda, suyo && !aqui ? l.noSabemos : l.no], [l.entrena, suyo && !aqui ? l.noSabemos : l.no]]),
         h("p", { clase: "aparte" }, icono(aqui ? "casa" : "candado", "icono"), h("span", null, aqui ? l.noSale : l.cifrada))),
       panel(l.ia, {},
         fichaModelo(m),
@@ -473,8 +526,7 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
       boton.setAttribute("aria-label", boton.title);
     }
     boton.disabled = !haciendo && !campo.value.trim();
-    const aqui = local && soloAqui;
-    vaciar(pie, icono(aqui ? "casa" : "ojo"), h("span", null, aqui ? p.pieLocal : p.pieRed));
+    pintarPie();
   }
 
   repintar = (que) => {
@@ -483,6 +535,7 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
       if (!turnos.at(-1)?.haciendo) gastar?.refrescar(); // puede haber bajado el crédito
     }
     else if (que === "estado") pintarEstado();
+    else if (que === "quien") void pintarQuien();
     else if (!pendiente) pendiente = requestAnimationFrame(pintarTexto);
   };
 
@@ -493,10 +546,9 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
           type: "checkbox", role: "switch", marcado: soloAqui,
           onchange: (e: Event) => {
             soloAqui = (e.target as HTMLInputElement).checked;
-            ponTexto(explica, soloAqui ? p.soloAquiEncendido : p.soloAquiApagado);
             gastar?.ver(!soloAqui);
             pintarEstado();
-            void pintarLado();
+            void pintarQuien();
           },
         }),
         h("span", { clase: "riel", "aria-hidden": "true" }),
@@ -525,7 +577,7 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
   },
     linea,
     h("div", { clase: "caja" }, h("label", { for: "pregunta", clase: "solo-lector" }, p.campo), campo, boton),
-    h("div", { clase: "bajo-caja" }, pie, h("div", { clase: "privado" }, interruptor, local && explica)),
+    h("div", { clase: "bajo-caja" }, pie, eleccion, h("div", { clase: "privado" }, interruptor, local && explica)),
     gastar?.nodo,
   );
   campo.addEventListener("input", () => {
@@ -550,15 +602,19 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
   gastar?.ver(!soloAqui);
   requestAnimationFrame(crecer);
   if (turnos.length) requestAnimationFrame(bajar);
+  void pintarQuien();
+  const enOtraPestaña = (e: StorageEvent) => void (e.key?.endsWith("responsable") && pintarQuien());
+  addEventListener("storage", enOtraPestaña);
   // Se lee ya, para que la primera pregunta no espere y para no dejar escribir en vano.
-  void directorio().then((d) => {
+  void directorio().then(async (d) => {
     if (!repintar || estado || parar || (local && soloAqui) || navigator.onLine === false) return;
-    if (d?.red.contestadores.length && !d.contradice) return;
+    if (d && !d.contradice && (d.red.contestadores.length || (await quienes(d)).hay.length)) return;
     estado = d?.contradice ? p.errores.no_coincide : d ? t.legal.sinResponsables : p.errores.sin_red;
     repintar("estado");
   });
   return () => {
     repintar = null;
+    removeEventListener("storage", enOtraPestaña);
     gastar?.soltar();
     raiz.classList.remove("charla", "vacia");
   };

@@ -103,7 +103,7 @@ func TestNoFirmaLoQueNoSumaElBote(t *testing.T) {
 	b.madurar(0)
 	s := b.propuestaFalsa(0, 0, 0, func(*tipos.Propuesta) {})
 	b.as[1].c.Cadena = otraCaja{b.as[1].c.Cadena}
-	if _, _, _, err := b.as[1].calcularMias(context.Background(), 0); err == nil || !strings.Contains(err.Error(), "no suman lo que apartaría la Caja") {
+	if _, err := b.as[1].calcularMias(context.Background(), 0); err == nil || !strings.Contains(err.Error(), "no suman lo que apartaría la Caja") {
 		t.Fatal(err)
 	}
 	if c, x := b.post(1, "/v1/propuestas", cuerpoSobre{s}, nil); c != 503 || !strings.Contains(x.Detalle, "no suman") {
@@ -247,11 +247,11 @@ func TestNoFirmaUnCierreSinPagosSinMirar(t *testing.T) {
 	if _, err := a.alm.podarParte(0, 1<<20); err != nil {
 		t.Fatal(err)
 	}
-	k, ids, _, err := a.calcularMias(ctx, 0)
+	k, err := a.calcularMias(ctx, 0)
 	if err != nil || k.Motivo == "" {
 		t.Fatal(err, k)
 	}
-	s := redfalsa.Cerrar(b.r.Puestos[0], tipos.TPropuesta, tipos.Propuesta{V: 1, Red: b.r.Red.Contratos.Liquidador, Finales: ids, U: k.Unidades.String(), Uso: "0",
+	s := redfalsa.Cerrar(b.r.Puestos[0], tipos.TPropuesta, tipos.Propuesta{V: 1, Red: b.r.Red.Contratos.Liquidador, Finales: k.ids, U: k.Unidades.String(), Uso: "0",
 		Raiz: hex.EncodeToString(k.Raiz[:]), Datos: hex.EncodeToString(k.Datos[:])})
 	if c, x := b.post(4, "/v1/propuestas", cuerpoSobre{s}, nil); c != 409 || x.Error != "faltan_finales" || len(x.IDs) == 0 || !strings.Contains(x.Detalle, "cobran 3 cuentas") {
 		t.Fatal(c, x)
@@ -284,22 +284,28 @@ func TestTrasUnApagonLargo(t *testing.T) {
 	}
 }
 
-// Los trabajos firmados se guardan 30 DIA desde que se cierra la semana. Su resumen, siempre: también el de las semanas sin nadie.
+// Los trabajos firmados se guardan 30 DIA desde que se cierra la semana, o uno si queda poco disco. Su resumen, siempre: también el de las semanas sin nadie.
 func TestLosResumenesNoSeBorran(t *testing.T) {
+	t.Run("con sitio", func(t *testing.T) { losResumenesNoSeBorran(t, false, 30, 32) })
+	t.Run("con poco disco", func(t *testing.T) { losResumenesNoSeBorran(t, true, 1, 5) })
+}
+
+func losResumenesNoSeBorran(t *testing.T, poco bool, desde, hasta float64) {
 	b := nuevoBanco(t)
+	b.poco.Store(poco)
 	dia := b.r.Red.Perfil.Dia
 	b.epoca(0, b.nodos(3))
 	b.madurar(1)
 	b.alDia(2)
 	cerrada, _, _ := b.as[0].alm.epoca(0)
-	if quedan, _ := b.as[0].alm.lista(bFinales, 0, 0, 1000); len(quedan) < 21 {
+	if quedan, _ := b.as[0].alm.lista(bFinales, 0, 0, 1000); len(quedan) < 21 && !poco {
 		t.Fatal("la época 0 aún se puede rehacer entera")
 	}
 	for i := 0; ; i++ {
 		b.pasos(1, time.Duration(dia/2)*time.Second)
 		s, _, _ := b.as[0].alm.epoca(0)
 		pasados := float64(b.reloj.ahora().UnixMilli()-cerrada.Ms) / 1000 / float64(dia)
-		if s.Borrada && pasados < 30 || !s.Borrada && pasados > 32 {
+		if s.Borrada && pasados < desde || !s.Borrada && pasados > hasta || s.Borrada && s.Estado != ePagada {
 			t.Fatalf("borrada %v a los %.1f DIA", s.Borrada, pasados)
 		}
 		if s.Borrada {

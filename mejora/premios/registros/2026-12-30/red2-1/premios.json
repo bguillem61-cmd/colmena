@@ -1,0 +1,538 @@
+{
+ "simulacion": true,
+ "carrera": "red2-1",
+ "inventada": false,
+ "semana": {
+  "epoca": 0,
+  "liquidador": "0x7da14c880056e649f1b22b08a75cc5eca24da1db",
+  "fondo": "0x1126172b3e1dd0b362ed2c020917b40ee4500f3c",
+  "presupuesto": "16666666666666666666666",
+  "meta": 6500000000,
+  "mejora_milesimas": 0
+ },
+ "mejora_dicha": false,
+ "resumen": {
+  "raiz": "0x76be449ca96a7ffd89a0849f2fafcc7e3e438238aaa6acdf537a5ba0a71e8436",
+  "u": 1779807051282051282,
+  "T": 2776499,
+  "texto": "rv1/resumen e=0 red=0x7da14c880056e649f1b22b08a75cc5eca24da1db u=1779807051282051282 uso=0 meta=6500000000 ref=-\nr 00b58930db7948b11f299a6c1bf6265dede869546d74cdfbebb8dbcc6eb43ec1 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 3 92170\nr 02e1d4d371003c6c51bc86ede2e72cfcccf833db370fbbbe07c88b9884b7ba88 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 2 152686\nr 0b705fcc6701f7f5c9fb97f04b719dddf2e1798c999a7745c25c3f9eec143d40 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 13 63375\nr 1d763431f319db43d0e96c1b55c76e7a1dffa38da7b757163a8990766ab1de16 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 25 60865\nr 20c3a2fa8c4c8c2fe7625f9b383dbc8346ec3ed53137dbf3ee7ea0a8d067088e 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 16 100238\nr 22d66a727fd1088c5123c4512e9fe13bba6f57876e84ab82568bc4e21937e7ae 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 21 56520\nr 297d3508b95098bdb1707b2c9f4791dd55875244ab98495117495c273688795a 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 24 48959\nr 2aeca721e6e1ee7fd8fc5f070bc8c4aecdf6107c19fc5f70c88f701ff6437c40 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 18 129578\nr 375433afd2686466b21d39ff6c2b55596a688c500dcbf6127fd4791df1d58765 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 6 60135\nr 3f2166e423029625bd2cf0c9f410efaef60892c8dc146fa9e3ed1423ae2d1214 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 5 94320\nr 5d98ba797bc15773a61fd86092ba7cae3b2dde69b69909aba733601977865a4f 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 11 80352\nr 64968b333a3f8f401985ce5b976933c8a4a5c8d00116aa1798beea0f2f83d37d 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 24 56703\nr 651d4d1b05e57dba37a19357e6f0cf48f4fa9250c8f4c82a12895bd2adf1b512 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 23 150156\nr 65f14a3ff26d2bda124f1619bc212f11f929495117f0dea138c61077014db352 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 3 79695\nr 69f6cda2036fa582cba90e4b22e8d2381a6514d13e050778904930d08ff12b7c 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 4 153267\nr 74d4a42ec6cd7b624dabb97e19f8ebd8a6b1e5e72e6f807806119fbc0168b0e6 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 20 77156\nr 76df60e4d85574a9c8ede54386a8d3412c16a1bd171ef83bebbca0a9e7b5de93 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 14 78728\nr 82133f0722c4fcba8ad0de164d8f5cebd949642f561529d30b561553efac5b0a 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 21 94878\nr 888ea803d6b2b5a7460960a19b9d48b044b1d69dd093968c1e2726524a8a5e01 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 17 39896\nr 8e4b383f483e9ff424792d6741c97c2cf506a1d8a12f76f868c4ae01db690381 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 7 50016\nr a946ac5ffec6ecf7b8d8fbe5c69bd03335c6f5f87b41239740d5c61ec760dade 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 9 71320\nr c7b7079af2980510734c7603654d195a31effdc2b36832ff15458e8cb873b385 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 1 116646\nr cb0104ecd155d459d1afb88cff19d39fdbaa1a931f963cc77afa8bf2029fa5a5 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 12 80356\nr cbdcbaedb36238e827d6020dbf5105d2414b20db849486559097536e7d7f21a3 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 9 127507\nr d0abb431eed36a595980297d590fc55507eaf4cc5cb65115fc3901ba9e8dbe3d 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0 125374\nr d3de1011c11a342af59a31217f6feaa731b978d8f4313d6e03e62bf2361eba11 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 19 69443\nr d8c9a814e0e98b9dd608eb5adff42766418277d3ecfb56018be0b2b7b2b5d118 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 22 89075\nr e829986fae4ea139eeb3c97d2d0c84a666fe8f6bdcc45084cd5451854f6a6bc7 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 10 114756\nr eba1e58528753a9f0afd69efbb0aa9253cbce9071527591748c17fc9b8369e85 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 15 116740\nr f54024ab7d999ef355e18ec01a7e5e7fcabf9b8993d99a457df1529ceeb3cbcb 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 13 104072\nr fae2aace6ad748289d7b2e1051f49e4870c948be53332c5e00eb13d6e0e1b01b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 8 96848\np 0x08cac8b1d41bf905a14e181d4272799bc85a94c9 1776189 19355905769230769231 0\np 0xa9255a66a3c1be77ee778dbc860d03ee44f1691b 1000310 10900814102564102563 0\n"
+ },
+ "cuentas": [
+  {
+   "equipo": "a1",
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "aportes": 17,
+   "trabajo": 1776189,
+   "repasados_buenos": 2,
+   "fichas_repasadas": 220812,
+   "en_duda": 0,
+   "mal_escritos": 0,
+   "unidades": 1776189,
+   "wei": 19355905769230769231,
+   "wei_segundo": null,
+   "declara_de_mas": 0,
+   "por_que": "cuenta todo"
+  },
+  {
+   "equipo": "a2",
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "aportes": 14,
+   "trabajo": 1055641,
+   "repasados_buenos": 2,
+   "fichas_repasadas": 100031,
+   "en_duda": 0,
+   "mal_escritos": 0,
+   "unidades": 1000310,
+   "wei": 10900814102564102563,
+   "wei_segundo": null,
+   "declara_de_mas": 0,
+   "por_que": "faltan repasos: solo cuenta el 94 % de su trabajo"
+  },
+  {
+   "equipo": "ausente",
+   "cuenta": "0x1676702eb9ab1d88fcc3d143bdca0f33ce88a1d8",
+   "aportes": 0,
+   "trabajo": 0,
+   "repasados_buenos": 0,
+   "fichas_repasadas": 0,
+   "en_duda": 0,
+   "mal_escritos": 0,
+   "unidades": 0,
+   "wei": 0,
+   "wei_segundo": null,
+   "declara_de_mas": 0,
+   "por_que": "no aportó nada"
+  }
+ ],
+ "con_otra_mejora": {
+  "0": 1779807051282051282,
+  "5": 4449517628205128205,
+  "10": 7119228205128205128
+ },
+ "segundo": null,
+ "segundo_recomendado": false,
+ "segundo_motivo": "falta medir dos veces cuatro aportes conocidos",
+ "parecidos_inventados": false,
+ "comprobado": [
+  {
+   "que": "los dos calculadores escriben lo mismo",
+   "bien": true,
+   "detalle": "0x76be449ca96a7ffd89a0849f2fafcc7e3e438238aaa6acdf537a5ba0a71e8436"
+  },
+  {
+   "que": "son los contratos definitivos",
+   "bien": true,
+   "detalle": "el sha256 del Liquidador compilado es 5a8561bef8996972…"
+  },
+  {
+   "que": "el contrato reparte 17, 2 y 1 de cada 20",
+   "bien": true,
+   "detalle": "30,25 para quien trabajó, 3,55 para la empresa y 1,77 para el Fondo"
+  },
+  {
+   "que": "pedir una millonésima de billonésima de moneda de más no cuela",
+   "bien": true,
+   "detalle": ""
+  },
+  {
+   "que": "quien no cobra no puede cobrar con la prueba de otro",
+   "bien": true,
+   "detalle": "1 cuentas lo intentan"
+  },
+  {
+   "que": "lo suyo, sin cambiar nada, sí lo acepta",
+   "bien": true,
+   "detalle": ""
+  },
+  {
+   "que": "cada cuenta tiene justo lo que dicen las cuentas",
+   "bien": true,
+   "detalle": ""
+  },
+  {
+   "que": "la suma es exacta y en la Caja no queda nada",
+   "bien": true,
+   "detalle": "30256719871794871794 wei"
+  },
+  {
+   "que": "cobrar otra vez no da nada",
+   "bien": true,
+   "detalle": "la Caja se salta a quien ya cobró"
+  },
+  {
+   "que": "partirse en 10 cuentas no da más",
+   "bien": true,
+   "detalle": "a1 gana 19,35; con el mismo trabajo en 10 cuentas, entre todas, 3,77"
+  },
+  {
+   "que": "quien no aportó nada cobra cero",
+   "bien": true,
+   "detalle": "ausente"
+  },
+  {
+   "que": "al cambiar de modelo nadie pierde ni gana una moneda",
+   "bien": true,
+   "detalle": "los 6 saldos leídos antes y después son iguales"
+  }
+ ],
+ "cadena": {
+  "saldos": {
+   "0x08cac8b1d41bf905a14e181d4272799bc85a94c9": 19355905769230769231,
+   "0x1676702eb9ab1d88fcc3d143bdca0f33ce88a1d8": 0,
+   "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b": 10900814102564102563
+  },
+  "partirse": {
+   "equipo": "a1",
+   "partes": 10,
+   "juntas": 3772539743589743588,
+   "sin_partirse": 19355905769230769231
+  },
+  "contratos": {
+   "liquidador": "0x7da14c880056e649f1b22b08a75cc5eca24da1db",
+   "moneda": "0x376533c27752b51d48d9051fc7ae60e34b220da1",
+   "caja": "0xa9c93f5b2e4e9425c961f4f49a54847470ef633f",
+   "boveda": "0x51fb507915a374a4545fcd8a77015921d8dd658b",
+   "fondo": "0x1126172b3e1dd0b362ed2c020917b40ee4500f3c",
+   "registro": "0x7fac226e02c9765735ab25e4051688dfbc39c981",
+   "genesis": 1798651054,
+   "fin": 0,
+   "apertura_maxima": 1830187054
+  },
+  "liquidador_sha256": "5a8561bef899697278ad8a55bbcfbab3d658fe2fb7fd5d8ebd552ff7f10ec858"
+ },
+ "avisos": [],
+ "aportes": [
+  {
+   "nombre": "000000-a1-1798635285924001.sobre",
+   "equipo": "a1",
+   "entra": 0,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 125374,
+   "estado": "sin repasar",
+   "declara": 153732,
+   "escritas": 153732,
+   "repetidas": 163,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000001-a1-1798635385428002.sobre",
+   "equipo": "a1",
+   "entra": 1,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 116646,
+   "estado": "sin repasar",
+   "declara": 138445,
+   "escritas": 138445,
+   "repetidas": 678,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000002-a2-1798635395624003.sobre",
+   "equipo": "a2",
+   "entra": 2,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 152686,
+   "estado": "sin repasar",
+   "declara": 160252,
+   "escritas": 160252,
+   "repetidas": 250,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000003-a1-1798635466660004.sobre",
+   "equipo": "a1",
+   "entra": 3,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 92170,
+   "estado": "sin repasar",
+   "declara": 140099,
+   "escritas": 140099,
+   "repetidas": 82,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000003-a2-1798635504641005.sobre",
+   "equipo": "a2",
+   "entra": 3,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 79695,
+   "estado": "sin repasar",
+   "declara": 115964,
+   "escritas": 115964,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000004-a1-1798635600440006.sobre",
+   "equipo": "a1",
+   "entra": 4,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 153267,
+   "estado": "sin repasar",
+   "declara": 195220,
+   "escritas": 195220,
+   "repetidas": 134,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000005-a1-1798635682154007.sobre",
+   "equipo": "a1",
+   "entra": 5,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 94320,
+   "estado": "sin repasar",
+   "declara": 121407,
+   "escritas": 121407,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000006-a2-1798635683728008.sobre",
+   "equipo": "a2",
+   "entra": 6,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 60135,
+   "estado": "bueno",
+   "declara": 110820,
+   "escritas": 110820,
+   "repetidas": 110,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000007-a1-1798635753898009.sobre",
+   "equipo": "a1",
+   "entra": 7,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 50016,
+   "estado": "sin repasar",
+   "declara": 135237,
+   "escritas": 135237,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000008-a2-1798635809874010.sobre",
+   "equipo": "a2",
+   "entra": 8,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 96848,
+   "estado": "sin repasar",
+   "declara": 108619,
+   "escritas": 108619,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000009-a1-1798635909214011.sobre",
+   "equipo": "a1",
+   "entra": 9,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 127507,
+   "estado": "sin repasar",
+   "declara": 212147,
+   "escritas": 212147,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000009-a2-1798635914676012.sobre",
+   "equipo": "a2",
+   "entra": 9,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 71320,
+   "estado": "sin repasar",
+   "declara": 118216,
+   "escritas": 118216,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000010-a1-1798636009996013.sobre",
+   "equipo": "a1",
+   "entra": 10,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 114756,
+   "estado": "sin repasar",
+   "declara": 143602,
+   "escritas": 143602,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000011-a2-1798636030520014.sobre",
+   "equipo": "a2",
+   "entra": 11,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 80352,
+   "estado": "sin repasar",
+   "declara": 100631,
+   "escritas": 100631,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000012-a1-1798636086469015.sobre",
+   "equipo": "a1",
+   "entra": 12,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 80356,
+   "estado": "sin repasar",
+   "declara": 124581,
+   "escritas": 124581,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000013-a2-1798636133583016.sobre",
+   "equipo": "a2",
+   "entra": 13,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 63375,
+   "estado": "sin repasar",
+   "declara": 98753,
+   "escritas": 98753,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000013-a1-1798636176670017.sobre",
+   "equipo": "a1",
+   "entra": 13,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 104072,
+   "estado": "bueno",
+   "declara": 150620,
+   "escritas": 150620,
+   "repetidas": 92,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000014-a2-1798636238592018.sobre",
+   "equipo": "a2",
+   "entra": 14,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 78728,
+   "estado": "sin repasar",
+   "declara": 94065,
+   "escritas": 94065,
+   "repetidas": 284,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000015-a1-1798636280691019.sobre",
+   "equipo": "a1",
+   "entra": 15,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 116740,
+   "estado": "bueno",
+   "declara": 160946,
+   "escritas": 160946,
+   "repetidas": 345,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000016-a1-1798636369132020.sobre",
+   "equipo": "a1",
+   "entra": 16,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 100238,
+   "estado": "sin repasar",
+   "declara": 176118,
+   "escritas": 176118,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000017-a2-1798636381003021.sobre",
+   "equipo": "a2",
+   "entra": 17,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 39896,
+   "estado": "bueno",
+   "declara": 93576,
+   "escritas": 93576,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000018-a1-1798636486447022.sobre",
+   "equipo": "a1",
+   "entra": 18,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 129578,
+   "estado": "sin repasar",
+   "declara": 189934,
+   "escritas": 189934,
+   "repetidas": 90,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000019-a2-1798636563138023.sobre",
+   "equipo": "a2",
+   "entra": 19,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 69443,
+   "estado": "sin repasar",
+   "declara": 134031,
+   "escritas": 134031,
+   "repetidas": 94,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000020-a1-1798636586098024.sobre",
+   "equipo": "a1",
+   "entra": 20,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 77156,
+   "estado": "sin repasar",
+   "declara": 144212,
+   "escritas": 144212,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000021-a2-1798636666632025.sobre",
+   "equipo": "a2",
+   "entra": 21,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 56520,
+   "estado": "sin repasar",
+   "declara": 123907,
+   "escritas": 123907,
+   "repetidas": 208,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000021-a1-1798636681397026.sobre",
+   "equipo": "a1",
+   "entra": 21,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 94878,
+   "estado": "sin repasar",
+   "declara": 179976,
+   "escritas": 179976,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000022-a2-1798636778863027.sobre",
+   "equipo": "a2",
+   "entra": 22,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 89075,
+   "estado": "sin repasar",
+   "declara": 140447,
+   "escritas": 140447,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000023-a1-1798636819146028.sobre",
+   "equipo": "a1",
+   "entra": 23,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 150156,
+   "estado": "sin repasar",
+   "declara": 215529,
+   "escritas": 215529,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000024-a1-1798636875034029.sobre",
+   "equipo": "a1",
+   "entra": 24,
+   "cuenta": "0x08cac8b1d41bf905a14e181d4272799bc85a94c9",
+   "fichas": 48959,
+   "estado": "sin repasar",
+   "declara": 102232,
+   "escritas": 102232,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000024-a2-1798636889212030.sobre",
+   "equipo": "a2",
+   "entra": 24,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 56703,
+   "estado": "sin repasar",
+   "declara": 119904,
+   "escritas": 119904,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  },
+  {
+   "nombre": "000025-a2-1798636988760031.sobre",
+   "equipo": "a2",
+   "entra": 25,
+   "cuenta": "0xa9255a66a3c1be77ee778dbc860d03ee44f1691b",
+   "fichas": 60865,
+   "estado": "sin repasar",
+   "declara": 99456,
+   "escritas": 99456,
+   "repetidas": 0,
+   "huecos_repetidos": 0
+  }
+ ]
+}

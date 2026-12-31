@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"colmena/interno/app"
+	"colmena/interno/versiones"
 )
 
 func main() {
@@ -87,7 +88,7 @@ func poner(clave, nombre, entrada, salida string) error {
 			return errors.New("el fichero firmado está mal codificado")
 		}
 	}
-	var v app.VersionNueva
+	var v versiones.Ficha
 	if err := json.Unmarshal(cuerpo, &v); err != nil || v.V != 1 || v.Version == "" || len(v.Ficheros) == 0 {
 		return errors.New("eso no es un aviso de versión")
 	}

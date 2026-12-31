@@ -7,13 +7,16 @@ import { guardar, leer } from "../guardar.ts";
 import { local } from "../local.ts";
 import { sha256Hex } from "./bytes.ts";
 import { json, leerCuerpo, limite } from "./pedir.ts";
-import { direccionBuena, leerModelo, leerRed, type Modelo, type Red } from "./tipos.ts";
+import { direccionBuena, leerModelo, leerRed, type Modelo, puertaBuena, type Red, variadas } from "./tipos.ts";
 
 export interface Directorio {
   red: Red;
   /** sha256 del manifiesto con el que contesta hoy la red, según una puerta: puede no ser ya el de red.json. */
   modelo: string;
-  /** Puertas en el orden en que se prueban. La primera es la que sirve esta página, si lo es. */
+  /**
+   * Puertas en el orden en que se prueban. La primera es la que sirve esta página, si está en la red. Detrás van las que ya se conocían
+   * de otro día y, si es una puerta de otra persona, la que sirve la página: así se sigue aunque no quede ninguna de red.json.
+   */
   puertas: string[];
   /** Falso si la lista es una copia guardada porque nadie contesta. */
   reciente: boolean;
@@ -34,6 +37,14 @@ function barajar<T>(l: T[]): T[] {
   return r;
 }
 
+/** Las que contestaron otro día (red/contestadores.ts), al azar y antes una de cada servidor. */
+const conocidas = (): string[] => {
+  const l = leer<unknown>("puertas");
+  return variadas((Array.isArray(l) ? l : []).map(puertaBuena).filter((x): x is string => x !== null));
+};
+
+const sinRepetir = (...l: string[]) => [...new Set(l)];
+
 let promesa: Promise<Directorio | null> | null = null;
 let leido = 0;
 
@@ -42,7 +53,7 @@ export function directorio(forzar = false): Promise<Directorio | null> {
     leido = Date.now();
     promesa = buscar().then((d) => {
       if (!d?.reciente) leido = 0; // no se ha podido leer: la próxima vez se vuelve a pedir
-      return d;
+      return d && conLaQueSirve(d);
     });
   }
   return promesa;
@@ -67,6 +78,15 @@ async function modeloSegun(puertas: string[]): Promise<string | undefined> {
     if (v) return v.modelo;
   }
   return undefined;
+}
+
+/**
+ * La puerta que enseña la página acaba de contestar. Si es de otra persona va la primera: las de red.json pueden no existir ya, y con ella sola
+ * tiene que funcionar todo.
+ */
+function conLaQueSirve(d: Directorio): Directorio {
+  const suya = base();
+  return d.ajena === null ? d : { ...d, puertas: [suya, ...d.puertas.filter((x) => x !== suya)] };
 }
 
 /** Otra red, u otra clave para un equipo que la página ya conoce: miente, o una de las dos listas es vieja. */
@@ -96,7 +116,7 @@ async function buscar(): Promise<Directorio | null> {
   if (dentro) {
     const mia = dentro.puertas.includes(propia);
     const dicha = await redDe(propia, 4000).catch(() => null); // null: no es una puerta, sino un alojamiento corriente
-    const puertas = [...(mia ? [propia] : []), ...barajar(dentro.puertas.filter((x) => x !== propia))];
+    const puertas = sinRepetir(...(mia ? [propia] : []), ...barajar(dentro.puertas.filter((x) => x !== propia)), ...conocidas(), ...(dicha ? [propia] : []));
     return {
       red: dentro,
       modelo: (dicha ? dicha.modelo : await modeloSegun(puertas)) ?? dentro.manifiesto,
@@ -119,7 +139,7 @@ async function buscar(): Promise<Directorio | null> {
       return {
         red,
         modelo,
-        puertas: mia ? [propia, ...otras] : otras,
+        puertas: sinRepetir(...(mia ? [propia] : []), ...otras, ...conocidas(), p),
         reciente: true,
         ajena: p === propia && !mia && !local ? await quienLleva(propia) : null,
         contradice: false,
@@ -132,7 +152,7 @@ async function buscar(): Promise<Directorio | null> {
   if (!vieja) return null;
   try {
     const red = leerRed(vieja);
-    return { red, modelo: red.manifiesto, puertas: barajar(red.puertas), reciente: false, ajena: null, contradice: false };
+    return { red, modelo: red.manifiesto, puertas: sinRepetir(...barajar(red.puertas), ...conocidas()), reciente: false, ajena: null, contradice: false };
   } catch {
     return null;
   }

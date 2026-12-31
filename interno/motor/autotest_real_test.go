@@ -26,6 +26,9 @@ func TestRealAutoprueba(t *testing.T) {
 	man := cfg.Manifiesto
 	if os.Getenv("MOTOR_ESCRIBIR") == "1" {
 		n := juego{Motor: VersionMotor, Modelo: man.Modelo.Sha256}
+		if man.Parche != nil {
+			n.Parche = man.Parche.Sha256
+		}
 		for _, p := range preguntasAutoprueba {
 			e, err := Entrada(ctx, m, man, []Mensaje{{"usuario", p.texto}})
 			if err != nil {

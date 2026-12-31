@@ -1,0 +1,79 @@
+package libro
+
+import (
+	"math/big"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+// Ensenanza es lo que se enseñó al modelo en una semana, ya comprobado (interno/premios): qué carrera se paga, hasta qué apunte de su cadena, con
+// qué nota y cuántas fichas que enseñan tiene cada cuenta. nil: no hubo ninguna que pagar, o faltan sus registros.
+type Ensenanza struct {
+	Carrera  string                   // sha256 de sus ajustes
+	Ultimo   string                   // sha256 del último apunte que entra
+	Nota     string                   // sha256 de la nota aprobada; vacío si no la hay
+	Mejora   int64                    // lo que mejoró según esa nota, en milésimas de punto; sin nota, 0
+	Unidades map[common.Address]int64 // por cuenta
+}
+
+// Ensenado es lo que sale: va en el resumen, en la línea «n».
+type Ensenado struct {
+	Carrera, Ultimo, Nota string // vacíos si no hay
+	Mejora                int64
+	T                     int64    // unidades de todos
+	U                     *big.Int // monedas que se crean por enseñar, en unidades de 20 wei
+	Cuentas               []Ensena // por orden de dirección
+}
+
+// Ensena es una línea «e».
+type Ensena struct {
+	Cuenta   common.Address
+	Unidades int64
+}
+
+// MaxMejora es la mejora, en milésimas de punto, con la que se crea todo: diez puntos.
+const MaxMejora = 10_000
+
+// PorEnsenar es cuánto se crea por t unidades: la cuarta parte de lo que toca si el modelo no mejora, y todo con diez puntos o más.
+func PorEnsenar(presupuesto *big.Int, t, meta, mejora int64) *big.Int {
+	u := new(big.Int).Mul(presupuesto, big.NewInt(min(t, meta)))
+	u.Mul(u, big.NewInt(10_000+3*min(max(mejora, 0), MaxMejora)))
+	return u.Quo(u, new(big.Int).Mul(big.NewInt(40_000), big.NewInt(meta)))
+}
+
+// partir divide lo que se puede crear en una semana: lo de enseñar y lo demás.
+func (r *Reglas) partir(l *big.Int) (ensenar, resto *big.Int) {
+	ensenar = new(big.Int).Mul(l, big.NewInt(r.Red.Perfil.Ensenar.Parte))
+	ensenar.Quo(ensenar, big.NewInt(1000))
+	return ensenar, new(big.Int).Sub(l, ensenar)
+}
+
+// ensenado hace las cuentas de la parte de enseñar. nil si en esta red no la hay.
+func (r *Reglas) ensenado(presupuesto *big.Int, x *Ensenanza) *Ensenado {
+	p := r.Red.Perfil.Ensenar
+	if p.Parte == 0 {
+		return nil
+	}
+	k := &Ensenado{U: new(big.Int)}
+	if x == nil {
+		return k
+	}
+	if k.Carrera, k.Ultimo, k.Nota = x.Carrera, x.Ultimo, x.Nota; x.Nota != "" {
+		k.Mejora = min(max(x.Mejora, 0), MaxMejora)
+	}
+	var l []common.Address
+	for d, n := range x.Unidades {
+		if n > 0 {
+			l = append(l, d)
+			k.T += n
+		}
+	}
+	ordenarDirs(l)
+	for _, d := range l {
+		k.Cuentas = append(k.Cuentas, Ensena{d, x.Unidades[d]})
+	}
+	if len(l) >= r.MinCuentas() { // como en lo demás: con menos cuentas no cobra nadie
+		k.U = PorEnsenar(presupuesto, k.T, p.Meta, k.Mejora)
+	}
+	return k
+}

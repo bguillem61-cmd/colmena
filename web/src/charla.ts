@@ -1,5 +1,5 @@
 // La conversación y sus reglas, sin nada de pantalla. Solo vive en la memoria de esta ventana.
-import type { Contestador, Mensaje, Modelo, Red } from "./red/tipos.ts";
+import type { Contestador, Mensaje, Modelo } from "./red/tipos.ts";
 
 export type Final = "eog" | "largo" | "bucle" | "parada" | "a_medias" | "error";
 
@@ -13,6 +13,7 @@ export interface Turno {
   error: string; // clave de t.preguntar.errores
   detalle: string; // frase del programa de este ordenador; las de una puerta no se enseñan nunca
   equipo: Contestador | null;
+  quien?: string; // a qué responsable se le preguntó (red/contestadores.ts)
   modelo: Modelo | null;
   modeloTexto: string;
   hora: number;
@@ -30,14 +31,14 @@ const SISTEMA =
 
 /**
  * Mensajes que se envían con una pregunta nueva. Lo que se preguntó «Solo en mi ordenador» nunca se
- * incluye al preguntar a la red. Si no cabe todo, se quitan los turnos más viejos.
+ * incluye al preguntar a la red, ni lo que se habló con un responsable al preguntar a otro. Si no cabe todo, se quitan los turnos más viejos.
  */
-export function contexto(turnos: Turno[], pregunta: string, aqui: boolean): { mensajes: Mensaje[]; recortada: boolean } {
+export function contexto(turnos: Turno[], pregunta: string, aqui: boolean, quien?: string): { mensajes: Mensaje[]; recortada: boolean } {
   let quedan = LIMITE_CONTEXTO - SISTEMA.length - pregunta.length;
   const r: Mensaje[] = [{ rol: "usuario", texto: pregunta }];
   let recortada = false;
   for (const x of [...turnos].reverse()) {
-    if (!x.respuesta || (x.aqui && !aqui)) continue;
+    if (!x.respuesta || (x.aqui && !aqui) || (!x.aqui && !aqui && x.quien !== quien)) continue;
     const n = x.pregunta.length + x.respuesta.length;
     if (n > quedan) {
       recortada = true;
@@ -47,12 +48,4 @@ export function contexto(turnos: Turno[], pregunta: string, aqui: boolean): { me
     r.unshift({ rol: "usuario", texto: x.pregunta }, { rol: "asistente", texto: x.respuesta });
   }
   return { mensajes: [{ rol: "sistema", texto: SISTEMA }, ...r], recortada };
-}
-
-/** Equipos del primer responsable de la lista. Los que se sabe que están apagados van al final. */
-export function equiposDe(red: Red, apagados: Set<string> = new Set()): Contestador[] {
-  const primero = red.contestadores[0];
-  if (!primero) return [];
-  const suyos = red.contestadores.filter((x) => x.responsable === primero.responsable);
-  return [...suyos.filter((x) => !apagados.has(x.nodo)), ...suyos.filter((x) => apagados.has(x.nodo))];
 }

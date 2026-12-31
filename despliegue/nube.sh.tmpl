@@ -65,6 +65,8 @@ TasksMax=4096
 # Si la IA falla o falta memoria, ninguna conversación acaba escrita en el disco.
 LimitCORE=0
 MemorySwapMax=0
+# Si falta memoria, el sistema cierra primero la mesa de la carrera; lo demás del servidor tiene que seguir.
+OOMPolicy=continue
 [Install]
 WantedBy=multi-user.target
 J
@@ -79,7 +81,7 @@ RestartSec=20
 [Install]
 WantedBy=multi-user.target
 J
-# Solo 80 y 443. Sin entrada remota.
+# 80 y 443, y 8080 para la mesa de la carrera en la que se enseña al modelo, que va por http y con su número. Sin entrada remota.
 for i in 1 2 3 4; do apt-get update -q && apt-get install -y -q nftables ca-certificates libgomp1 unattended-upgrades && break; sleep $((i*15)); done
 # Algunas empresas traen puesto su propio cortafuegos (ufw) con solo la entrada remota abierta. Al reiniciar se cargaría
 # después del nuestro y cerraría el 80 y el 443: se quita antes de poner el nuestro.
@@ -92,7 +94,7 @@ table inet f {
     ct state established,related accept
     meta l4proto { icmp, ipv6-icmp } accept
     udp sport 67 udp dport 68 accept
-    tcp dport { 80, 443 } accept
+    tcp dport { 80, 443, 8080 } accept
   }
 }
 J

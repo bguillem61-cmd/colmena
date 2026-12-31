@@ -1,7 +1,7 @@
 // La página Estado no repite nada que no cuadre: ni un servidor dos veces, ni más puestos ajenos de los que hay.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ajenos, averias, puestosDe } from "../src/paginas/estado.ts";
+import { ajenos, averias, porEnsenar, puestosDe } from "../src/paginas/estado.ts";
 import { unicos } from "../src/red/puertas.ts";
 import { leerRed } from "../src/red/tipos.ts";
 
@@ -22,6 +22,15 @@ test("puestos de fuera: el número más bajo que digan, y nada si no se entiende
   assert.equal(ajenos([dice("a", "0xa", 3), dice("b", "0xb", 0)]), 0);
   assert.equal(ajenos([dice("a", "0xa", 3), dice("b", null)]), 3);
   for (const x of [undefined, null, "3", 1000, -1, NaN]) assert.equal(ajenos([dice("a", "0xa", x)]), null);
+});
+
+test("cuánto de una semana es por enseñar: solo si la puerta lo dice bien", () => {
+  const x = (ensenar: unknown, u: unknown = "13028319770589807291666") => porEnsenar({ epoca: 1, u, ensenar });
+  assert.deepEqual(x({ u: "9790871841214807291666", cuentas: 3, fichas: 5823, mejora: 6500 }), { parte: 75.1, carteras: 3, mejora: 6.5 });
+  assert.deepEqual(x({ u: "0", cuentas: 1, fichas: 40409 }), { parte: 0, carteras: 1, mejora: null });
+  for (const y of [undefined, null, "todo", {}, { u: "1" }, { u: 5, cuentas: 1 }, { u: "-1", cuentas: 1 }, { u: "99999999999999999999999", cuentas: 1 }]) assert.equal(x(y), null);
+  for (const u of [null, "", "0", "x", 7]) assert.equal(x({ u: "1", cuentas: 1 }, u), null);
+  assert.equal(porEnsenar({ epoca: 1, ensenar: { u: "1", cuentas: 1 } }), null);
 });
 
 const dir = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;

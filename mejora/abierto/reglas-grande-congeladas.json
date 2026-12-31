@@ -1,0 +1,18 @@
+{
+ "codigo": "3a086564dc78cc16b48aba9e8732de29f25e402ed5d589b74773af0114a051b8",
+ "datos": {
+  "elegidas.json": "6af52073818232105b5931e1d83d9c21aad9c4404e804ea7b0c7c4165dbe9b2a",
+  "manifiesto.json": "84fb553532b054398a0d2171befc3a5fe71028e1efd7ed96d27d7fcc78dadd99",
+  "practica.jsonl": "bd766ba11f4b27e0657b9ed2238f3a6b788b3e9736e93ab974c66ee5929225a1"
+ },
+ "hora": 1798661498,
+ "pesos": "5378c7b9c0729cb41043b40e243f4817c6525c896b4dca2038ea40af1e32ba4f",
+ "reglas": {
+  "REGLAS-2.md": "5cbe25e34578873537cb81220f2c87d502550c56ab374534b6fefae0950731bd",
+  "cuentas.py": "b5b6b6e644aaf1df9aced9439b1b737941fede29d1ceb710adca6a498bde1507",
+  "decidir_grande.py": "a846ed578b9c6808607234dd7e6dccf6a87182f1c6b1330db73b93e1f2d9e5e0",
+  "examen_grande.py": "6740b5c67c64643417b0f3b698d82a757233eee0b5821ed4a702a7021d2bf105",
+  "reglas-grande.json": "66c71224c0231c4b0f5350fd87f64e4cd8a718ba7d501ab109f832a81b1c3148",
+  "rivales.json": "b0b8f529522976f6fbce08f1509cfac442a8b1f888319cc9c4d05314ff56734e"
+ }
+}

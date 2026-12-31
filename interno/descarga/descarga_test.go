@@ -291,6 +291,99 @@ func TestFuenteParada(t *testing.T) {
 	}
 }
 
+// gotean da fuentes que dicen que tienen el fichero y después dan un byte de vez en cuando, y malo. Con cortando, cierran tras cada uno.
+func gotean(t *testing.T, n, bytes int, cortando bool) (l []string, pedidas *atomic.Int64) {
+	pedidas = new(atomic.Int64)
+	for range n {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			pedidas.Add(1)
+			desde := 0
+			fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-", &desde)
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", desde, bytes-1, bytes))
+			w.Header().Set("Content-Length", strconv.Itoa(bytes-desde))
+			w.WriteHeader(http.StatusPartialContent)
+			for r.Context().Err() == nil {
+				w.Write([]byte("x"))
+				w.(http.Flusher).Flush()
+				if cortando {
+					panic(http.ErrAbortHandler)
+				}
+				time.Sleep(30 * time.Millisecond)
+			}
+		}))
+		t.Cleanup(s.Close)
+		l = append(l, s.URL)
+	}
+	return l, pedidas
+}
+
+func conVentana(t *testing.T, v time.Duration) {
+	antes := ventana
+	ventana = v
+	t.Cleanup(func() { ventana = antes })
+}
+
+// Cualquiera puede apuntar puertas que contestan bien y después dan un byte cada mucho. Cada una pierde el turno una vez y no vuelve.
+func TestFuentesQueGotean(t *testing.T) {
+	conVentana(t, 150*time.Millisecond)
+	b, sha := datos(2 << 20)
+	for _, cortando := range []bool{false, true} {
+		malas, pedidas := gotean(t, 8, len(b), cortando)
+		var n atomic.Int64
+		ini := time.Now()
+		ruta, err := Fichero(context.Background(), t.TempDir(), "m.gguf", sha, int64(len(b)), append(malas, servidorDe(t, b, &n).URL), nil)
+		if err != nil {
+			t.Fatal(cortando, err)
+		}
+		comprueba(t, ruta, b)
+		if d := time.Since(ini); d > 5*time.Second || !cortando && pedidas.Load() != 8 {
+			t.Fatal("vuelve a las que gotean, o espera de más:", cortando, d, pedidas.Load())
+		}
+		if n.Load() != int64(len(b)) {
+			t.Fatal("los bytes malos de las que gotean han obligado a empezar otra vez:", n.Load())
+		}
+	}
+	// Si no hay ninguna otra, se dice; no se espera para siempre.
+	malas, _ := gotean(t, 2, len(b), false)
+	ini := time.Now()
+	_, err := Fichero(context.Background(), t.TempDir(), "m.gguf", sha, int64(len(b)), malas, nil)
+	if err == nil || !strings.Contains(err.Error(), "demasiado despacio") || time.Since(ini) > 10*time.Second {
+		t.Fatal(err, time.Since(ini))
+	}
+}
+
+// Quien tiene una conexión lenta también acaba: todas le van despacio, así que se queda con la que más da.
+func TestConexionLenta(t *testing.T) {
+	conVentana(t, 300*time.Millisecond)
+	b, sha := datos(80_000)
+	lenta := func(porSegundo int) string {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			desde := 0
+			fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-", &desde)
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", desde, len(b)-1, len(b)))
+			w.Header().Set("Content-Length", strconv.Itoa(len(b)-desde))
+			w.WriteHeader(http.StatusPartialContent)
+			for i := desde; i < len(b) && r.Context().Err() == nil; i += porSegundo / 50 {
+				w.Write(b[i:min(len(b), i+porSegundo/50)])
+				w.(http.Flusher).Flush()
+				time.Sleep(20 * time.Millisecond)
+			}
+		}))
+		t.Cleanup(s.Close)
+		return s.URL
+	}
+	malas, _ := gotean(t, 2, len(b), false)
+	ini := time.Now()
+	ruta, err := Fichero(context.Background(), t.TempDir(), "m.gguf", sha, int64(len(b)), []string{malas[0], lenta(8_000), lenta(24_000), malas[1]}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	comprueba(t, ruta, b)
+	if d := time.Since(ini); d > 8*time.Second { // con la peor tardaría 10 s ella sola
+		t.Fatal("no se ha quedado con la que más da:", d)
+	}
+}
+
 func TestEnPartes(t *testing.T) {
 	b, sha := datos(3<<20 + 17)
 	uno, dos, tres := servidorDe(t, b[:1<<20], nil), servidorDe(t, b[1<<20:1<<20+5], nil), servidorDe(t, b[1<<20+5:], nil)

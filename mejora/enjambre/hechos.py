@@ -14,6 +14,16 @@ from collections import Counter
 from pathlib import Path
 
 
+def juntar(d: Path) -> None:
+    """Las respuestas de un examen en sus ficheros finales, por si la máquina se apagó justo antes de juntar los lotes. Si ya están, no hace nada."""
+    if (d / "respuestas.jsonl").exists() or not (lotes := sorted(d.glob("lote-*.jsonl"))):
+        return
+    todas = sorted((x for f in lotes for x in leer(f)), key=lambda x: (x["q"], x["a"]))
+    for n, filas in (("respuestas", [x for x in todas if not x["a"]]), ("votos", [x for x in todas if x["a"]])):
+        if filas:
+            (d / f"{n}.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in filas), encoding="utf-8")
+
+
 def leer(f: Path) -> list[dict]:
     return [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines()] if f.exists() else []
 

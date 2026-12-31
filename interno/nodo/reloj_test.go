@@ -174,6 +174,10 @@ func TestSinHoraNoSeFirma(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Recuerda las puertas que ya le contestaron, y por ellas llegaría: aquí no tiene que contestar ninguna.
+	if err := os.Remove(dir + "/puertas-vistas.json"); err != nil {
+		t.Fatal(err)
+	}
 	cf.Red.Puertas = []string{"http://127.0.0.1:1"}
 	cf.Reloj = desviado{c.red.Reloj, 40 * time.Hour}
 	v = c.poner(cf)

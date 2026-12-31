@@ -13,6 +13,7 @@ import (
 
 	"colmena/interno/app"
 	"colmena/interno/cartera"
+	"colmena/interno/descarga"
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
 	"colmena/interno/perfil"
@@ -68,15 +69,52 @@ func correrNodo(ctx context.Context, args []string) error {
 	reg := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: nivel}))
 	fmt.Printf("Este ordenador: %s\nCuenta donde se cobra: %s\n%s\n", sobre.Dir(k.Nodo()), sobre.Dir(k.Cuenta()), red.Perfil.Aviso)
 
+	red = conMasPuertas(ctx, red, guiaDe(red, dir, reg)) // aunque no quede ninguna de red.json
 	c := nodo.Config{Red: red, Datos: dir, Clave: k.ClaveNodo(), Cuenta: sobre.Dir(k.Cuenta()), FirmaCuenta: firma, ClaveX: x, Registro: reg,
 		Vigencias: seguirModelos(ctx, red, dir, reg)}
 	go adelantar(ctx, c.Vigencias, red, dir, 0, nil, reg)
-	for {
-		if err := unModelo(ctx, c, *modelo, *huecos, *cada); !errors.Is(err, nodo.ErrOtroModelo) {
+	return siempre(ctx, func() error { return unModelo(ctx, c, *modelo, *huecos, *cada) }, 10*time.Second, reg)
+}
+
+// siempre sigue trabajando aunque la red cambie de IA. Si la nueva no se puede bajar o abrir todavía, lo vuelve a intentar: la red puede tardar en tenerla en todas partes. Si lo que falla es lo primero
+// que se intenta, lo dice y acaba: algo le falta a este ordenador.
+func siempre(ctx context.Context, una func() error, empieza time.Duration, reg *slog.Logger) error {
+	cambio, espera := false, empieza
+	for f := (freno{}); ; {
+		switch err := una(); {
+		case errors.Is(err, nodo.ErrOtroModelo):
+			cambio, espera = true, empieza
+			reg.Info("la red usa ya otra IA: la abro y sigo")
+			f.esperar(ctx)
+		case err == nil || ctx.Err() != nil || !cambio:
 			return err
+		default:
+			reg.Error("todavía no puedo trabajar con la IA que usa ahora la red; lo vuelvo a intentar", "error", err, "reintento", espera.String())
+			if !dormir(ctx, espera) {
+				return nil
+			}
+			espera = min(2*espera, 10*time.Minute)
 		}
-		reg.Info("la red usa ya otra IA: la abro y sigo")
 	}
+}
+
+// freno para no insistir sin parar: si la IA que se acaba de abrir tampoco es la que usa la red, cada vez se espera más.
+type freno struct {
+	antes  time.Time
+	espera time.Duration
+}
+
+func (f *freno) esperar(ctx context.Context) {
+	if time.Since(f.antes) > 2*time.Minute {
+		f.espera = 0
+	} else {
+		f.espera = min(max(2*f.espera, time.Second), time.Minute)
+		select {
+		case <-ctx.Done():
+		case <-time.After(f.espera):
+		}
+	}
+	f.antes = time.Now()
 }
 
 // unModelo ayuda a la red con la IA que usa ahora, hasta que pase a usar otra.
@@ -164,7 +202,16 @@ func prepararIA(ctx context.Context, dir, manifiesto string, red perfil.Red, avi
 	if red.Perfil.Nombre == "local" { // solo en la red de pruebas puede haber un modelo de mentira
 		if man, e := manifiestoCrudo(ctx, dir, red, dentro); e == nil && man.Motor == "falso" { // no trae ni nombre ni tamaño
 			aviso("AVISO: modelo de mentira, solo para pruebas.")
-			return func(context.Context) (motor.Motor, error) { return motor.FalsoDe(man.Modelo.Sha256) }, man, nil
+			if man.Parche == nil {
+				return func(context.Context) (motor.Motor, error) { return motor.FalsoDe(man.Modelo.Sha256, "") }, man, nil
+			}
+			ruta, err := ia.Parche(ctx, man, nil) // lo que se le suma sí es de verdad
+			return func(ctx context.Context) (motor.Motor, error) {
+				if err := descarga.Comprobar(ctx, ruta, man.Parche.Sha256, man.Parche.Bytes); err != nil {
+					return nil, err
+				}
+				return motor.FalsoDe(man.Modelo.Sha256, man.Parche.Huella())
+			}, man, err
 		}
 	}
 	man, _, err := ia.Manifiesto(ctx)

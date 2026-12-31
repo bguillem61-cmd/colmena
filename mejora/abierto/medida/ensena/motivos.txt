@@ -1,0 +1,3 @@
+Motivos de quien la eligió: mi límite del 5 % era sobre lo medido, y con 16 respuestas por clase ese número no es firme; contando el error, la que enseña deja menos ventaja a quien elige (9,5 % frente a 15 %) y en el peor caso mucha menos (24 % frente a 68 %); y además sirve para mejorar la IA.
+
+El criterio se cambió después de ver los datos. Con el de antes, un 5 % medido y cualquier tipo, salían las 11 clases de `campana.json`.

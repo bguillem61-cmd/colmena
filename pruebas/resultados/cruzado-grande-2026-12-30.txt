@@ -1,0 +1,42 @@
+Qwen 3.6 35B A3B (Q4_K_XL) con lo que enseñaron cuatro equipos (red-grande-1). 16 respuestas de 160 fichas a ejercicios de practica.jsonl, con azar público,
+escritas con el procesador (EPYC 7542, 30-12-2026) y repasadas en una RTX 3060 de 12 GB (Vulkan, parte de los especialistas en su memoria). TestRealCruce, interno/motor.
+n = fichas; m = lo que se aparta, en milésimas; w = evidencia, en milésimas; d = el salto mayor; r = m/w, en milésimas.
+
+CRUCE {"i":0,"n":160,"m":184,"w":2914,"d":0,"r":63,"marca":""}
+CRUCE {"i":1,"n":160,"m":0,"w":1921,"d":0,"r":0,"marca":""}
+CRUCE {"i":2,"n":160,"m":0,"w":2099,"d":0,"r":0,"marca":""}
+CRUCE {"i":3,"n":160,"m":0,"w":4255,"d":0,"r":0,"marca":""}
+CRUCE {"i":4,"n":160,"m":0,"w":10679,"d":0,"r":0,"marca":""}
+CRUCE {"i":5,"n":160,"m":0,"w":4139,"d":0,"r":0,"marca":""}
+CRUCE {"i":6,"n":160,"m":0,"w":1316,"d":0,"r":0,"marca":""}
+CRUCE {"i":7,"n":160,"m":393,"w":4690,"d":144,"r":83,"marca":""}
+CRUCE {"i":8,"n":160,"m":0,"w":6211,"d":0,"r":0,"marca":""}
+CRUCE {"i":9,"n":160,"m":0,"w":9816,"d":0,"r":0,"marca":""}
+CRUCE {"i":10,"n":160,"m":0,"w":4673,"d":0,"r":0,"marca":""}
+CRUCE {"i":11,"n":160,"m":241,"w":12354,"d":91,"r":19,"marca":""}
+CRUCE {"i":12,"n":160,"m":487,"w":3051,"d":487,"r":159,"marca":""}
+CRUCE {"i":13,"n":160,"m":239,"w":3778,"d":239,"r":63,"marca":""}
+CRUCE {"i":14,"n":160,"m":0,"w":1748,"d":0,"r":0,"marca":""}
+CRUCE {"i":15,"n":160,"m":0,"w":3578,"d":0,"r":0,"marca":""}
+
+Honrado. Total: 16 respuestas, r = 19 milésimas, clase vulkan-nvidia
+
+CRUCE {"i":0,"n":160,"m":2193,"w":4661,"d":9671,"r":470,"marca":"salto"}
+CRUCE {"i":1,"n":160,"m":181,"w":2090,"d":0,"r":86,"marca":""}
+CRUCE {"i":2,"n":160,"m":2591,"w":4231,"d":13927,"r":612,"marca":"salto"}
+CRUCE {"i":3,"n":160,"m":3635,"w":6998,"d":9949,"r":519,"marca":"salto"}
+CRUCE {"i":4,"n":160,"m":6752,"w":14791,"d":1986,"r":456,"marca":""}
+CRUCE {"i":5,"n":160,"m":946,"w":4489,"d":352,"r":210,"marca":""}
+CRUCE {"i":6,"n":160,"m":2000,"w":3422,"d":4644,"r":584,"marca":"salto"}
+CRUCE {"i":7,"n":160,"m":4719,"w":5921,"d":3521,"r":796,"marca":"salto"}
+CRUCE {"i":8,"n":160,"m":799,"w":5923,"d":445,"r":134,"marca":""}
+CRUCE {"i":9,"n":160,"m":3658,"w":10701,"d":1487,"r":341,"marca":""}
+CRUCE {"i":10,"n":160,"m":1263,"w":4336,"d":789,"r":291,"marca":""}
+CRUCE {"i":11,"n":160,"m":3204,"w":11910,"d":3456,"r":269,"marca":"salto"}
+CRUCE {"i":12,"n":160,"m":4000,"w":4944,"d":3817,"r":809,"marca":"salto"}
+CRUCE {"i":13,"n":160,"m":3581,"w":6659,"d":10044,"r":537,"marca":"salto"}
+CRUCE {"i":14,"n":160,"m":133,"w":2014,"d":133,"r":66,"marca":""}
+CRUCE {"i":15,"n":160,"m":1378,"w":5456,"d":8493,"r":252,"marca":"salto"}
+
+Tramposo: repasadas sin lo aprendido, como si quien las escribió se lo hubiera saltado. Total: 16 respuestas, r = 416 milésimas, clase vulkan-nvidia
+
