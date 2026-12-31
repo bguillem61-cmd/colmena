@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798678068,
-   "modo": "ya",
-   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore\n/w/pc/venv/bin/python -m enjambre._antes_despues /w/resultados/pc1 /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf /w/pc/base $(ls /w/resultados/pc1/copias/paso-00018/anadido/*.safetensors | head -1) /w/resultados/pc1-notas.json 400 > /w/resultados/notas.txt 2>&1; tail -c 1500 /w/resultados/notas.txt",
-   "paquete": "mandos/p1-1798678068.tgz",
-   "sha": "788e45f0a75ced2fdcfa6e7c90318912760c4edceecc6b9660b8eb9e304b9c82",
-   "firma": "59baf50b89de3e04b4f6af830d894f89708219fe5f3d1376576ad35488add07e"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798678071,
    "modo": "ya",
    "orden": "export PIDE=98678070913; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 5000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | grep -a \"GRANDE\\|Error\" | tail -4 | cut -c1-420; ls -t /w/resultados | head -4 | tr \"\\n\" \" \"' 20; python3 -c 'print(\"hecho 98678070913\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2ce6c1cf860be5f5cde1755c2050edaa449ff2f2d35fb240c2895c476257bec8"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798678367,
+   "modo": "ya",
+   "orden": "export PIDE=98678367287; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a '\"'\"'^GRANDE'\"'\"' /w/resultados/notas.txt | tail -4 | cut -c1-500' 30; python3 -c 'print(\"hecho 98678367287\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ccdcf6e5aa601f10237040303ebc30912262c668c522cadcb5ce2c1156fadccf"
   }
  ]
 }
