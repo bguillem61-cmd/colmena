@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r4",
-   "numero": 1798712120,
-   "modo": "ya",
-   "orden": "export PIDE=98712120267; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; L=$(grep -an \"ha acabado con -6\" /w/ensena/ensenar/registro.txt | tail -1 | cut -d: -f1); sed -n \"$((L-45)),$((L+8))p\" /w/ensena/ensenar/registro.txt | cut -c1-190 | grep -av \"^$\" | tail -48' 60; python3 -c 'print(\"hecho 98712120267\")'",
-   "paquete": "mandos/r4-1798712120.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "2a69a13ee3fea228f712e46ea41e82cf1be1c14b9c704704cf8797068174fe19"
-  },
-  {
-   "nombre": "r4",
    "numero": 1798712142,
    "modo": "ya",
    "orden": "export PIDE=98712142305; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; L=$(grep -an \"ha acabado con -6\" /w/ensena/ensenar/registro.txt | tail -1 | cut -d: -f1); sed -n \"$((L-40)),$((L+3))p\" /w/ensena/ensenar/registro.txt | grep -a -i \"assert\\|terminate\\|what()\\|error\\|memory\\|ggml-cuda\\|failed\\|ha acabado\" | cut -c1-240 | tail -9; tail -1 /w/r/verdad/ensena.log | cut -c60-240; nvidia-smi --query-gpu=memory.used,temperature.gpu,clocks_throttle_reasons.active --format=csv,noheader; dmesg 2>/dev/null | grep -i \"xid\\|nvrm\" | tail -3' 60; python3 -c 'print(\"hecho 98712142305\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r4-1798712585.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "fbe16f82783dce7af1b0a9070860edee0c6e352ec290bc4a9571af539f88381e"
+  },
+  {
+   "nombre": "r4",
+   "numero": 1798712729,
+   "modo": "ya",
+   "orden": "export PIDE=98712728464; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-180'; python3 -c 'print(\"hecho 98712728464\")'",
+   "paquete": "mandos/r4-1798712729.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "f3c7b12d76a817305fd7d540a50905ac840c03793d9f8f4c47c3b9861bba6672"
   }
  ]
 }
