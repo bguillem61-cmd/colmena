@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798686295,
-   "modo": "ya",
-   "orden": "export PIDE=98686294165; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ps -eo pid,etimes,time,rss,args | grep -E \"premios|enjambre.cadena\" | grep -v grep | cut -c1-230; uptime' 25; python3 -c 'print(\"hecho 98686294165\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "6081472b2ef4044ef3ace1f9eb4c96011e6862e783ef606fc18da5841a3d3876"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798686350,
    "modo": "ya",
    "orden": "export PIDE=98686338133; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"asunto=acciones\\|decisiones de los puestos\" /w/r/verdad/serv-?.log | tail -3 | cut -c1-700; ps -o args= -C red | cut -c1-600 | head -2; grep -ac . /w/r/verdad/serv-?.log' 25; python3 -c 'print(\"hecho 98686338133\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798686623.tgz",
    "sha": "ec2fde925ac6d07d27cbac875626de0fb11975996dd81cd7cfb46fae1fb5e52a",
    "firma": "8d2b4f5ea2675b37c25f3e97f5460c409ba4b7187a6cdb6e4e4af193c584a654"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798686671,
+   "modo": "ya",
+   "orden": "export PIDE=98686670526; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=(5|6|7)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -12 | cut -c1-330' 25; python3 -c 'print(\"hecho 98686670526\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "551918093b8cfd304b1ffceacdd1f56899adbf4c0e972119d3c99f56ea07ae96"
   }
  ]
 }
