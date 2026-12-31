@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798694976,
-   "modo": "ya",
-   "orden": "export PIDE=98694965923; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"firm|cuentas|pagad|puestos no|pagos|ocup\" /w/r/verdad/puerta.log | tail -4 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-260' 25; python3 -c 'print(\"hecho 98694965923\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "4b0ba3c60c046f4f3340dc9889148d577fa7d2d6a0f718d55b38292b4b254dda"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798696040,
    "modo": "ya",
    "orden": "export PIDE=98696039987; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -av \"IA no arranca\\|Comprobando\" /w/r/verdad/puerta.log | tail -4 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-260' 25; python3 -c 'print(\"hecho 98696039987\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798697009.tgz",
    "sha": "685c798e94219aae74b5d8426e37e8e82897f217e652ba95b228421a561a542b",
    "firma": "6e06284c748dcd733357da2a78af3d9b4d584268fa953cb0f251fa6562cf6c6d"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798697388,
+   "modo": "ya",
+   "orden": "export PIDE=98697383230; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -av \"IA no arranca\\|Comprobando\\|Bajando\" /w/r/verdad/puerta.log | tail -3 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-230' 25; python3 -c 'print(\"hecho 98697383230\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "3a326724d4a6fe749481c4ce87b4e5bb884bc14c5d5e098088c0b1923cbc04df"
   }
  ]
 }
