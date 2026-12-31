@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798710566,
-   "modo": "ya",
-   "orden": "export PIDE=98710566273; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/mesa.log | cut -c1-120; for s in serv-a serv-b serv-c; do echo == $s; grep -a '\"'\"'exam\\|nota\\|WARN\\|ERROR'\"'\"' /w/r/verdad/$s.log | tail -2 | cut -c1-330; done'; python3 -c 'print(\"hecho 98710566273\")'",
-   "paquete": "mandos/rn-1798710566.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "52118b5168e8914c2d19ddf4296d715f53c0eadd1056ec3f040772026eb5f603"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798710629,
    "modo": "ya",
    "orden": "export PIDE=98710628727; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; for s in serv-a serv-b serv-c; do echo == $s; grep -a '\"'\"'ha llegado\\|corregido\\|propongo\\|WARN\\|ERROR'\"'\"' /w/r/verdad/$s.log | tail -3 | cut -c1-330; done'; python3 -c 'print(\"hecho 98710628727\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798710754.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "146f6a3d5724b8ac83039997516de26112e385b1ae88ce466fd55b1f61737e34"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798710831,
+   "modo": "ya",
+   "orden": "export PIDE=98710830494; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a '\"'\"'toca=\\|falta=\\|anunciada\\|propongo\\|WARN\\|ERROR'\"'\"' /w/r/verdad/serv-a.log | tail -5 | cut -c1-400; tail -2 /w/r/verdad/mesa.log'; python3 -c 'print(\"hecho 98710830494\")'",
+   "paquete": "mandos/rn-1798710831.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "28d5771d56f5a61f406b1a1a4574aeb6e7109b6af587f15e98c1545be36140d1"
   }
  ]
 }
