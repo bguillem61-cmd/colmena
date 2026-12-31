@@ -506,7 +506,7 @@ class LineaCuenta(eq.Linea):
                     return hablar(u)
                 except eq.Rechazado as e:
                     cambiados, fallo = cambiados + (e.codigo == 401), str(e)
-                    if e.codigo in (421, 401) and (g or cambiados < 3) or e.codigo >= 500 or metodo == "GET" and e.codigo in (404, 410, 429) and i + 1 < len(donde):
+                    if e.codigo in (421, 401) and (g or cambiados < 3) or e.codigo >= 500 or metodo == "GET" and (e.codigo == 429 or e.codigo in (404, 410) and i + 1 < len(donde)):  # 429 a una lectura: que espere
                         no = e if e.codigo in (404, 410) else no
                         continue
                     if g and e.codigo in (403, 410):  # que estoy fuera, o que esto ha acabado, lo dice la cadena

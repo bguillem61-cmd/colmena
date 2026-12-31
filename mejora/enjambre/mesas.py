@@ -208,6 +208,17 @@ def hablar_json(*a, **k) -> dict:
     return entender(hablar(*a, **{"tope": LARGA} | k))
 
 
+def con_calma(*a, **k) -> bytes:
+    """`hablar`; y si contesta que se le pide demasiado deprisa, se espera y se vuelve a pedir, hasta dos minutos. Para lo que hay que bajarse antes de poder firmar nada."""
+    for n in range(60):
+        try:
+            return hablar(*a, **k)
+        except Rechazado as e:
+            if e.codigo != 429 or n == 59:
+                raise
+            time.sleep(2.0)
+
+
 FALLOS = (OSError, Rechazado, Falsa, KeyError, TypeError, ValueError)  # lo que puede salir mal al preguntar a una mesa ajena
 
 
@@ -373,7 +384,12 @@ def rama(cad: ca.Cadena, h: dict, espera=20.0, desde="", fin=float("inf")) -> tu
                 k += 1
     es: list[ca.Apunte] = []
     while k + len(es) < h["apuntes"] and len(es) < POR_VUELTA and not (es and time.monotonic() > fin):
-        xs = [ca.leer_apunte(s) for s in pedir(f"/apuntes?desde={k + len(es)}&{c}")["apuntes"][:POR_VEZ]]
+        try:
+            xs = [ca.leer_apunte(s) for s in pedir(f"/apuntes?desde={k + len(es)}&{c}")["apuntes"][:POR_VEZ]]
+        except Rechazado as e:  # pido más deprisa de lo que me da: con lo que ya tengo se avanza, y lo demás, en otra vuelta
+            if e.codigo != 429 or not es:
+                raise
+            break
         if not xs:
             break
         es += xs

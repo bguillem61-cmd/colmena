@@ -472,8 +472,9 @@ def test_un_tramposo_queda_fuera_en_todas_las_mesas(sitio):
 def test_la_red_partida_en_dos_y_vuelta_a_unir(sitio, tmp_path, monkeypatch):
     """Cada mitad sigue por su cuenta. Al juntarse gana la que tenía detrás más trabajo comprobado, la otra se pasa sola y se dice cuánto deja."""
     corte = {"a": set(), "b": set()}
-    # `copia`: al partirse, la grande sigue un rato esperando a que la otra copie. Si es mucho, la pequeña se aleja más de 30 apuntes, y entonces ya no se pasa sola. Y tienen que quedar pasos para cuando vuelva.
-    a = sitio.crear(pasos_max=60, repasar=1.0, relevo={"calla": 5.0, "turno": 3.0, "espera_larga": 5.0, "copia": 0.5})
+    # `copia`: al partirse, la grande sigue un rato esperando a que la otra copie. Si es mucho, la pequeña se aleja más de 30 apuntes, y entonces ya no se pasa sola. `segundos`: lo que se tarda en traer y mirar
+    # la otra rama tiene que caber en un paso, que lo que llegue con la propia ya cambiada no sirve; de verdad son 900. Y tienen que quedar pasos para cuando vuelva.
+    a = sitio.crear(pasos_max=34, repasar=1.0, segundos=1.5, relevo={"calla": 5.0, "turno": 3.0, "espera_larga": 5.0, "copia": 0.5})
     kb = cu.Cuenta.nueva()
     b = sitio.mesa("b", kb, [a])
     muchos, pocos = sitio.equipos(a, 3), sitio.equipos(a, 1, [kb])

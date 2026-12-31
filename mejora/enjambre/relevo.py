@@ -242,6 +242,8 @@ class Recados:
 
 
 class MesaRelevo(ms.Mesa):
+    abierta = True
+
     def __init__(self, carpeta, cuenta: cu.Cuenta, url="", de=(), publica=None):
         d = Path(carpeta)
         self._sanear(d)
@@ -1624,9 +1626,11 @@ class MesaRelevo(ms.Mesa):
         return nombre in self.con_huecos[1]
 
     def clase(self, nombre: str) -> int:
-        """Quien tiene trabajo comprobado; quien está empezando, y las mesas a las que he llegado yo en la dirección que anuncian; o nadie."""
-        q = self.cad.cuentas.get(nombre)
-        return ventana.TRABAJA if q and q["buenos"] and not q["fuera"] else ventana.EMPIEZA if nombre in self.mesas.relojes or self.conocido(nombre) else ventana.NADIE
+        """Quien tiene trabajo comprobado; quien está empezando, y las mesas a las que he llegado yo en la dirección que anuncian; o nadie. Empieza quien tiene ejercicios por entregar, y lo sigue haciendo
+        mientras lo que ha entregado espera a que alguien lo compruebe."""
+        if q := self.cad.cuentas.get(nombre):
+            return ventana.NADIE if q["fuera"] else ventana.TRABAJA if q["buenos"] else ventana.EMPIEZA
+        return ventana.EMPIEZA if nombre in self.mesas.relojes or self.conocido(nombre) or any(x["suyo"]["cuenta"] == nombre for x in list(self.aportes)) else ventana.NADIE
 
     def cabeza(self, reto="") -> dict:
         """Por dónde voy, firmado. Lleva dentro el número que manda quien pregunta: así no sirve para otro, ni para más tarde."""
@@ -1766,13 +1770,13 @@ def bajar_carrera(urls: list[str], carpeta: Path, carrera="") -> dict:
     """Los ajustes y los ejercicios de una carrera, de la primera mesa que los dé enteros. Todo va atado a su identificador, así que da igual quién los dé."""
     for u in urls:
         try:
-            conf = me.hablar_json(u, "GET", "/config")
+            conf = me.entender(me.con_calma(u, "GET", "/config", tope=me.LARGA))
             mio = hashlib.sha256(fo.linea({k: v for k, v in conf.items() if k != "id"}).encode()).hexdigest()
             if not conf.get("relevo") or conf["id"] != mio or carrera not in ("", mio):
                 print(f"{u}: no es una carrera abierta, o no es la que se pide", flush=True)
                 continue
             for n, sha in (("manifiesto.json", conf["manifiesto"]), ("banco.jsonl", conf["banco"]), *([(pq.PARTE, conf["parte_de"])] if conf.get("parte_de") else [])):
-                b = me.hablar(u, "GET", f"/{n}?c={mio}", espera=60.0)
+                b = me.con_calma(u, "GET", f"/{n}?c={mio}", espera=60.0)
                 if cu.sha(b) != sha:
                     raise ConnectionError(f"{n} no es el de la carrera")
                 carpeta.mkdir(parents=True, exist_ok=True)
@@ -1781,6 +1785,8 @@ def bajar_carrera(urls: list[str], carpeta: Path, carrera="") -> dict:
             return conf
         except me.FALLOS as e:
             print(f"{u}: {type(e).__name__} {e}", flush=True)
+            if no_cabe(e):
+                raise SystemExit(NO_CABE) from None
     raise SystemExit("ninguna de esas direcciones da la carrera")
 
 
