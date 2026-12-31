@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r2",
-   "numero": 1798712068,
-   "modo": "ya",
-   "orden": "export PIDE=98712067293; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; grep -a '\"'\"'antes:\\|aprendido:\\|acabado\\|==='\"'\"' /w/ensena/ensenar/registro.txt | tail -3 | cut -c1-200'; python3 -c 'print(\"hecho 98712067293\")'",
-   "paquete": "mandos/r2-1798712068.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "3f2c5198233c1d73eed0506a90485b15a0faf9f99309a5f0de78f93508003ede"
-  },
-  {
-   "nombre": "r2",
    "numero": 1798712152,
    "modo": "ya",
    "orden": "export PIDE=98712151603; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/r/verdad/ensena.log | cut -c1-200; grep -a \"aprendido:\\|acabado\" /w/ensena/ensenar/registro.txt | tail -3 | cut -c1-200' 60; python3 -c 'print(\"hecho 98712151603\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r2-1798712394.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "c4883a1967d6380ab17209fda5b8ced14f3125921e640202131cb0760cb25e79"
+  },
+  {
+   "nombre": "r2",
+   "numero": 1798712438,
+   "modo": "ya",
+   "orden": "export PIDE=98712437837; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/ensena.log | cut -c1-230; tail -3 /w/ensena/ensenar/registro.txt | cut -c1-200; ps -eo pid,etimes,args --sort=etimes | grep -v \"ps -eo\\|grep\" | grep -a \"ensena\\|enjambre\\|llama\" | head -6 | cut -c1-170; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader; ls -la /w/ensena/ensenar | grep -i \"exam\\|aprend\" | head' 60; python3 -c 'print(\"hecho 98712437837\")'",
+   "paquete": "mandos/r2-1798712438.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "1492ac1e59c0bc7f8d5533ea3257c4644c6d0eab05ea598dd6257dcdee4a4baa"
   }
  ]
 }
