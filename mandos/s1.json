@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798684006,
-   "modo": "ya",
-   "orden": "export PIDE=98684006169; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\nP' 25; python3 -c 'print(\"hecho 98684006169\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "7c364e0c46bb372ed099e07f90be81a5fa839fc3ce9005c77c4ab7b74f6c2130"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798684127,
    "modo": "ya",
    "orden": "export PIDE=98684126418; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\nP\ngrep -aE \"epoca=(2|3)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -9 | cut -c1-300' 25; python3 -c 'print(\"hecho 98684126418\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "cf213c1fb01ce48d67c5fa5f878bd6d6586978c537f94d3fd31fff9be8c8bfdc"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798684522,
+   "modo": "ya",
+   "orden": "export PIDE=98684521713; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        n=0\n        for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n        print(\"total\",n)\nP' 25; python3 -c 'print(\"hecho 98684521713\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "bc4d73f7bbde950104bfc42536ff6e2802915b5b503507caeaa61f2c521fc61b"
   }
  ]
 }
