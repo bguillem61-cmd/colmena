@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798712051,
-   "modo": "ya",
-   "orden": "export PIDE=98712051078; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for a in 0x02f4500b524cea4764c179873982a5627e028fba 0x6e53a5ac28005ddd29a0d182c988223ee61625a9 0x46b14f5973beabe1110c24ed86aabe0ea6c75162 0x4f048e7b10abb25ca9a3b4714152c61273646bce; do curl -s -X POST -H '\"'\"'content-type: application/json'\"'\"' -d '\"'\"'{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_getBalance\",\"params\":[\"'\"'\"'$a'\"'\"'\",\"latest\"]}'\"'\"' http://127.0.0.1:8103; curl -s -X POST -H '\"'\"'content-type: application/json'\"'\"' -d '\"'\"'{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"anvil_setBalance\",\"params\":[\"'\"'\"'$a'\"'\"'\",\"0x16345785D8A0000\"]}'\"'\"' http://127.0.0.1:8103; echo; done; date -u' 60; python3 -c 'print(\"hecho 98712051078\")'",
-   "paquete": "mandos/rf-1798712051.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "6a3b5a24413ab0fb44fd8d1a1bc95abbcf67ae90c26b3d4ba6726242505813b1"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798712075,
    "modo": "ya",
    "orden": "export PIDE=98712067294; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; grep -a '\"'\"'antes:\\|aprendido:\\|acabado\\|==='\"'\"' /w/ensena/ensenar/registro.txt | tail -3 | cut -c1-200; tail -2 /w/r/verdad/vigia.log'; python3 -c 'print(\"hecho 98712067294\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798712583.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "5f00da31beebda2f13c15497d037e0d56099310b3d47a43852dc9ae5903781c0"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798712737,
+   "modo": "ya",
+   "orden": "export PIDE=98712728466; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-180; tail -7 /w/r/verdad/vigia.log; grep -a '\"'\"'WARN\\|ERROR'\"'\"' /w/r/verdad/puerta.log | tail -3 | cut -c1-300'; python3 -c 'print(\"hecho 98712728466\")'",
+   "paquete": "mandos/rf-1798712737.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "dd2850ddcc930d6c0998649bdd4bcf879007fbfa6e9e58516ebf34a59657016d"
   }
  ]
 }
