@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798699162,
-   "modo": "ya",
-   "orden": "export PIDE=98699162046; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para sigue; python3 maquina.py sh 'ls /w/mesa/mesas; rm -rf /w/mesa2'; python3 maquina.py lanza mesa -- red mesa --abrir --red /w/red/red.json --datos /w/mesa2 --url http://123-21-167-89.sslip.io:40559 --puerto 8090 --si -- --segundos 60 --minutos 40 --plazo 300 --relevo '{\"hasta\": 1798700716000}'; python3 -c 'print(\"hecho 98699162046\")'",
-   "paquete": "mandos/z1-1798699162.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "a2776defcb40db4795accf7cf1e46eb2ffbe934543dcc216ec325289a6146d75"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798699231,
    "modo": "ya",
    "orden": "export PIDE=98699230672; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -5 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-220' 30; python3 -c 'print(\"hecho 98699230672\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "bbf6774d949299720e393fc8f7ddee4c2c521d25576dffa68adfb8fd9cfc64ed"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798699467,
+   "modo": "ya",
+   "orden": "export PIDE=98699467029; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py sh 'cp /w/verdad/red-mesa /w/red-mesa; chmod 755 /w/red-mesa'; python3 maquina.py lanza mesa -- /w/red-mesa mesa --abrir --red /w/red/red.json --datos /w/mesa2 --url http://123-21-167-89.sslip.io:40559 --puerto 8090 --si -- --segundos 60 --minutos 40 --plazo 300 --relevo '{\"hasta\": 1798700716000}'; python3 -c 'print(\"hecho 98699467029\")'",
+   "paquete": "mandos/z1-1798699467.tgz",
+   "sha": "b76e0d02e27a20900acb0bc59b43b7a7c0f082f74e3f199bc0c93e7a8beccf07",
+   "firma": "59914b30b05e38749904e21264c4b7d141ab7c680914168fc46a23e818f4455c"
   }
  ]
 }
