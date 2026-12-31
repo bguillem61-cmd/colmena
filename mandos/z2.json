@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697036,
-   "modo": "ya",
-   "orden": "export PIDE=98697035906; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-6:])\nP' 30; python3 -c 'print(\"hecho 98697035906\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "66e24f20f2fe62c40f247311e626861b3dded70fb2f3e0f4c1a91f3d1fd50def"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697089,
    "modo": "ya",
    "orden": "export PIDE=98697088971; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-5:])\ns=[l for l in open(d+\"sucesos.jsonl\")][-4:]; print([x[:220] for x in s])\nP' 30; python3 -c 'print(\"hecho 98697088971\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "7b58b6f521cc43e5961b085b095ae6c6c260a52ab30649a62845a268ec99e78e"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798697363,
+   "modo": "ya",
+   "orden": "export PIDE=98697362353; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-6:])\nP\ncurl -s http://127.0.0.1:8090/config | head -c 0; curl -s \"http://127.0.0.1:8090/estado\" | head -c 700' 30; python3 -c 'print(\"hecho 98697362353\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "81683c56a0b30a605dfb57a034a9b4565677da3a77befe441a5820f6fa0cc63b"
   }
  ]
 }
