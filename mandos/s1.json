@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798686982,
-   "modo": "ya",
-   "orden": "export PIDE=98686982192; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'RED_DATOS=/w/comprueba timeout 30 red comprobar --red /w/red/red.json --epoca 6 2>&1 | tail -16 | cut -c1-260' 40; python3 -c 'print(\"hecho 98686982192\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "56e6fdfa082069aadaa78b2339974e5d555b21bca76118e59a0d891b95a52448"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798686988,
    "modo": "ya",
    "orden": "export PIDE=98686977020; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=(6|7)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -5 | cut -c1-330' 25; python3 -c 'print(\"hecho 98686977020\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "38fcde0e7807dbdde23d6dacc3d7368398849c99a111af18803652ec62889ac7"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798687285,
+   "modo": "ya",
+   "orden": "export PIDE=98687280751; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"acci[oó]n|nota de|aprob|vigencia|mejora\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\" | tail -4 | cut -c1-380' 25; python3 -c 'print(\"hecho 98687280751\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "e591d6e60705f8936b7e02bfc45cc0db9a0676737861da0ab67210e004f408cc"
   }
  ]
 }
