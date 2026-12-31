@@ -12,7 +12,7 @@ El orden y cómo saber que cada uno ha salido bien están en PASOS.md.
   ensayo.py contratos PERFIL [--si]     crea los contratos y junta la red
   ensayo.py contratos definitivo [--huella H --frase "…" --si]    la moneda de verdad: sin --si dice lo que falta y lo que costaría
   ensayo.py orden [--simulacro S=TIPO:SEGUNDOS] [--firman K2,K3] [--primero S] [--permitir ACCION.json [--aunque-no-cumpla]] [--vetar 0x…]
-                                        firma la orden, la da a un servidor y, si contesta bien, a los demás. Con --permitir sus puestos
+                                        firma la orden y la da de uno en uno: al siguiente, si el anterior contesta bien. Con --permitir sus puestos
                                         pueden firmar esa decisión, y con --vetar la paran (red silla accion)
   ensayo.py mirar                       salud, orden, puestos, pagos y si llega el dinero de las comisiones
 
@@ -92,7 +92,17 @@ def claves():
     ll["solo_hasta"] = ll["solo_hasta"] or int(time.time()) + 3 * 86400
     guardar_conf(c)
     print("claves públicas en servidores.json:", ", ".join(f"{n} {ll['publicas'][n][:12]}…" for n in CLAVES))
-    print("las privadas están en", S, "- antes de tres días, guarda K2 y K3 en dos sitios distintos (PASOS.md)")
+    aqui, fuera = sin_privada()
+    if aqui:
+        print("aquí están las privadas de", ", ".join(aqui), "en", S, "- antes de tres días, guarda K2 y K3 en dos sitios distintos (PASOS.md)")
+    if fuera:
+        print("AVISO: aquí NO está la parte privada de", ", ".join(fuera) + ". Si no la tiene nadie, ningún servidor nuevo podrá recibir órdenes: hay que apartar esas claves de servidores.json y hacer otras")
+
+
+def sin_privada():
+    """Qué claves de las órdenes tienen aquí su parte privada, y cuáles no."""
+    l = list(conf()["llaves"]["publicas"])
+    return [n for n in l if fichero_clave(n).exists()], [n for n in l if not fichero_clave(n).exists()]
 
 
 def firmar(o, quienes):
@@ -202,6 +212,9 @@ def recuperadas(i, a):
 
 
 def encender(recuperar=False):
+    faltan = sin_privada()[1]
+    if faltan and not recuperar and set(conf()["servidores"]) - set(maquinas()):
+        sys.exit(f"no enciendo nada: aquí ({S}) no está la parte privada de {', '.join(faltan)}. Un servidor nace obedeciendo a esas tres claves y ya no se le pueden cambiar. Tráelas, o haz otras con «ensayo.py claves»")
     for i in conf()["servidores"]:
         if i not in maquinas():
             print(corre(sys.executable, AQUI / "nube.py", "crear", i, *(["--sin-llaves"] if recuperar else [])).strip())
@@ -233,7 +246,9 @@ def reiniciar():
         if hechos.get(i) == m["id"]:
             print(i, "ya se había probado")
             continue
-        print(corre(sys.executable, AQUI / "nube.py", "reiniciar", i).strip())
+        # Lo que diga se tiene que ver mientras espera: con OVH pide que alguien pulse «Reiniciar» en su página.
+        if subprocess.run([sys.executable, str(AQUI / "nube.py"), "reiniciar", i]).returncode:
+            sys.exit(f"{i} no ha vuelto bien. Se puede repetir: sigue por donde iba")
         hechos[i] = m["id"]
         guardar("reiniciados.json", hechos)
 
@@ -341,6 +356,8 @@ def falta_para_la_definitiva(c, hay, suya):
         f.append(f"la prueba cerrada en la cadena de verdad, entera y bien ({p.relative_to(RAIZ)})")
     elif r.get("contratos") != {x.stem: sha(x.read_bytes()) for x in sorted((RAIZ / "contratos/abi").glob("*.bin"))}:
         f.append("repetir la prueba cerrada: se hizo con otros contratos")
+    if not (RAIZ / "contratos/node_modules/@openzeppelin").is_dir():
+        f.append("las piezas con las que se publica el código de los contratos: (cd contratos && npm ci)")
     return f
 
 
@@ -391,7 +408,7 @@ def contratos(perfil, si, suya="", frase=""):
         print(corre(RED, "silla", "copia", "ver", copia))
         if perfil == "definitivo":
             de_verdad = ["--nombre", c["moneda"]["nombre"], "--simbolo", c["moneda"]["simbolo"], "--confirmo-definitivo", frase]
-        print(corre(RED, "desplegar", "--perfil", perfil, "--rpc", ",".join(RPC), "--clave-fichero", S / "desplegador", "--asientos", ",".join(sillas), "--copia", copia,
+        print(corre(RED, "desplegar", "--perfil", perfil, "--rpc", ",".join(RPC), "--clave-fichero", S / "desplegador", "--asientos", ",".join(sillas), "--copia", copia, "--trabajo", f"{man},{camp},{banco}",
                     "--empresa", c["cuenta_empresa"], *(de_verdad if perfil == "definitivo" else ["--dia", str(c["dia_prueba_cerrada"])] if perfil == "ensayo-cerrado" else []), "--salida", f, "--si" if si else "--solo-estimar"))
     if not f.exists():
         return
@@ -399,7 +416,7 @@ def contratos(perfil, si, suya="", frase=""):
     lista = lambda k: ",".join(i for i, s in c["servidores"].items() if s.get(k))
     corre(sys.executable, "-B", AQUI / "componer.py", "--contratos", f, "--servidores", D / "altas.json", "--manifiesto", man, "--campana", camp,
           "--empresa", c["cuenta_empresa"], "--responsable", c["responsable"], "--contacto", c["contacto"], "--contestan", lista("contesta"), "--reserva-contestan", json.dumps(c.get("contestadores_de_reserva", [])), "--arbitros", ",".join(filter(None, [lista("arbitro"), *c.get("arbitros_de_fuera", [])])),
-          "--dominio", c["dominio"], "--admitidas", ",".join(c["cuentas_admitidas"]) if perfil == "ensayo-cerrado" else "",
+          "--dominio", c["dominio"], *(["--admitidas", ",".join(c["cuentas_admitidas"]), "--meta-ensenar", c.get("meta_ensenar_prueba_cerrada", 0)] if perfil == "ensayo-cerrado" else []),
           *[x for r in RPC for x in ("--rpc", r)], "--salida", D / f"red-{perfil}.json")
     if not any(suyos(i, perfil) for i in hay):
         sys.exit("ninguno de los nueve puestos de esa red lo ocupa una llave de estos servidores: o son los de otra red, o se han hecho de nuevo y les faltan las suyas")
@@ -442,6 +459,16 @@ def decidir(permitir, vetar, sin_cumplir=False):
     return fich
 
 
+def clave_de_mirar():
+    """Con ella se pide a cada servidor cuánto disco y memoria le quedan y su registro («red diagnostico»). No deja entrar en él ni cambiar nada. Nace aquí la primera vez."""
+    d, f = S / "mirar", S / "mirar.hex"
+    cuenta = json.loads(corre(RED, "claves", "--id", "mirar", "--datos", d))["servicio"]
+    if not f.exists():
+        f.touch(mode=0o600)
+        f.write_text(json.loads((d / "claves.json").read_text())["servicio"])
+    return cuenta, f
+
+
 def base_orden():
     """Todo lo que lleva la orden menos su número, para quién es y las averías."""
     c, v, hay = conf(), leer("vigente.json", {}), altas()
@@ -460,6 +487,7 @@ def base_orden():
                             *(["--nombres", ",".join([f"{i}.{c['dominio']}", *nombres(hay[i]["ip"])])] if c["dominio"] else [])]
             # Cada servidor pide solo los puestos que queden libres, con las carteras que haya en la carpeta «carteras» de sus datos.
             o["args"][i] += ["--pedir-sillas", *(["--cerrar-vacias"] if c.get("cerrar_vacias") else [])]  # lo segundo, solo si mirar avisa de un atasco y se decide
+            o["args"][i] += ["--administradores", clave_de_mirar()[0]]
     for i, a in hay.items():
         if b := recuperadas(i, a):
             n = f"{sha(b)[:16]}-llaves-{i}.json"
@@ -518,6 +546,15 @@ def suyos(i, perfil):
     return [n for n, x in enumerate(json.loads(r.stdout)["sillas"]) if llaves.get(str(n)) == x["titular"]]
 
 
+def tiene(u, s):
+    """Si esa puerta da ese fichero, sin bajarlo."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"{u}/v1/ficheros/{s}", method="HEAD", headers={"User-Agent": "despliegue/1"}), timeout=15):
+            return True
+    except OSError:
+        return False
+
+
 def fallos_fuera(i, perfil):
     """Lo que no está bien en un servidor visto desde fuera. Vacío = todo bien."""
     u = direcciones(i)[0]
@@ -530,6 +567,9 @@ def fallos_fuera(i, perfil):
             return [f"{u} no enseña en qué red está: {str(e)[:100]}"]
         if suya.lower() != red["contratos"]["liquidador"].lower():
             malos.append(f"{i} está en otra red")
+        # Sin el último nadie puede comprobar lo que se enseña, y no se cobra: no se notaría hasta el primer pago.
+        malos += [f"{i} no tiene {que}" for que, s in (("la ficha del modelo", red.get("manifiesto")), ("la campaña", red.get("campana")), ("el vocabulario del modelo", red.get("perfil", {}).get("ensenar", {}).get("vocabulario")))
+                  if s and not tiene(u, s)]
         for n in suyos(i, perfil):
             try:
                 bajar(f"{u}/a{n + 1}/v1/salud", 15)
@@ -549,7 +589,7 @@ def esperar_bien(i, num, perfil):
 
 
 def orden(simulacros, firman, primero, permitir=(), vetar=(), sin_cumplir=False):
-    """Primero a un solo servidor. Solo si ese contesta bien desde fuera, a los demás."""
+    """De uno en uno: al siguiente solo cuando el anterior la ha aplicado y contesta bien desde fuera. Con dos parados a la vez no quedarían los seis puestos que hacen falta para firmar."""
     c, perfil = conf(), leer("vigente.json", {}).get("perfil")
     if set(altas()) != set(c["servidores"]):
         sys.exit("todavía no contestan todos los servidores: ensayo.py encender")
@@ -560,20 +600,66 @@ def orden(simulacros, firman, primero, permitir=(), vetar=(), sin_cumplir=False)
         if not m or m[1] not in c["servidores"] or m[2] not in AVERIAS or not 0 < int(m[3]) <= 3600:
             sys.exit(f"no entiendo la avería «{x}»: es SERVIDOR=TIPO:SEGUNDOS, de hasta 3600 segundos. Tipos: " + ", ".join(AVERIAS))
         averias[m[1]] = (m[2], int(m[3]))
-    # Se empieza por uno que no conteste a personas: si algo va mal, nadie se queda a medias.
-    primero = primero or next((i for i, s in c["servidores"].items() if not s.get("contesta")), next(iter(c["servidores"])))
+    if primero and primero not in c["servidores"]:
+        sys.exit(f"no hay ningún servidor «{primero}»")
+    # El que contesta a personas, el último: si algo va mal, nadie se queda a medias.
+    cola = sorted(c["servidores"], key=lambda i: (i != primero, bool(c["servidores"][i].get("contesta"))))
     mas = decidir(permitir, vetar, sin_cumplir)
     o, fich = base_orden()
-    num = dar(o, fich | mas, [primero], {}, firman)
-    if por := esperar_bien(primero, num, perfil):
-        sys.exit(f"la orden {num} no ha ido bien en {primero}: {por}.\nNo se ha dado a los demás, que siguen como estaban.")
-    print(primero, "va bien con la orden", num)
-    num = dar(o, fich, [], {i: {"tipo": t, "desde": int(time.time()) + 180, "segundos": seg} for i, (t, seg) in averias.items()}, firman)
-    mal = {i: por for i in c["servidores"] if (por := esperar_bien(i, num, perfil))}
+    for n, i in enumerate(cola, 1):
+        t, todos = time.time(), n == len(cola)
+        num = dar(o, fich | mas, [] if todos else cola[:n], {x: {"tipo": q, "desde": int(t) + 180, "segundos": seg} for x, (q, seg) in averias.items()} if todos else {}, firman)
+        if por := esperar_bien(i, num, perfil):
+            sys.exit(f"la orden {num} no ha ido bien en {i}: {por}." + (f"\nYa la llevan bien: {', '.join(cola[:n - 1])}." if n > 1 else "") + ("" if todos else "\nNo se ha dado a los demás, que siguen como estaban."))
+        print(f"{i} va bien con la orden {num}: {time.time() - t:.0f} s", flush=True)
+    mal = {i: por for i in cola[:-1] if (por := esperar_bien(i, num, perfil))}  # que todos sepan ya cuál es la última
     if mal:
         sys.exit("\n".join(f"{i}: {x}" for i, x in mal.items()))
     print("todos van bien con la orden", num)
     print("Falta mirar el conjunto: ensayo.py mirar")
+
+
+LLENO = 70  # por ciento. Con menos de 4 GB libres un puesto ya no admite a gente nueva, y con menos de 1, a nadie
+
+
+def lo_que_queda(i, perfil):
+    """Avisa de que a un servidor se le acaba el disco o la memoria, y de qué orden lo arregla, mientras todavía funciona. Si ya no contesta, dice qué hacer por lo último que contó."""
+    plan = nube.siguiente(i) if i in conf()["servidores"] else ""
+    agranda = f"tarda un minuto y no se pierde nada: python3 despliegue/nube.py agrandar {i} {plan}" if plan else \
+        "en su empresa no se agranda con una orden: hay que pasar sus puestos a un servidor mayor (PASOS.md, «De tres servidores a cinco»)"
+    r = subprocess.run([RED, "diagnostico", "--red", str(D / f"red-{perfil}.json"), "--puerta", direcciones(i)[0], "--clave-fichero", str(clave_de_mirar()[1])], capture_output=True, text=True)
+    try:
+        m = json.JSONDecoder().raw_decode(r.stdout)[0]["maquina"]
+        usa = {q: round(100 - 100 * m[q + "_libre"] / m[q]) for q in ("disco", "memoria")}
+    except (ValueError, KeyError, TypeError, ZeroDivisionError):
+        if no_contesta(direcciones(i)[0]):
+            v = leer("mirado.json", {}).get(i)
+            antes = f"La última vez que contestó, el {time.strftime('%d-%m a las %H:%M', time.localtime(v['s']))}, usaba el {v['disco']} % de su disco y el {v['memoria']} % de su memoria" if v else "No se sabe cuánto disco y memoria le quedaban"
+            if v and max(v["disco"], v["memoria"]) >= LLENO:
+                return [f"{i}: NO CONTESTA. {antes}: se habrá quedado sin sitio. Agrándalo ya, {agranda}"]
+            return [f"{i}: NO CONTESTA. {antes}. Prueba a reiniciarlo: python3 despliegue/nube.py reiniciar {i}. Si no vuelve, " + (f"agrándalo, por si se ha llenado; {agranda}. Y si tampoco, " if plan else "") + "recupéralo (PASOS.md, «Si se pierde un servidor»)"]
+        return [f"{i}: no dice cuánto disco y memoria le quedan. Si contesta, le falta la clave con la que se le pregunta, o lleva un programa anterior al 31-12-2026: da otra orden, ensayo.py orden"]
+    guardar("mirado.json", leer("mirado.json", {}) | {i: usa | {"s": int(time.time())}})
+    print(f"{i} usa el {usa['disco']} % de su disco ({m['disco'] / 1024:.0f} GB) y el {usa['memoria']} % de su memoria ({m['memoria'] / 1024:.1f} GB)")
+    if not (mal := [q for q in usa if usa[q] >= LLENO]):
+        return []
+    return [f"{i}: SE QUEDA SIN {' NI '.join(q.upper() for q in mal)}: " + " y ".join(f"usa el {usa[q]} % de su {q} y le quedan {m[q + '_libre'] / 1024:.1f} GB" for q in mal) + f". Si se acaba, ese servidor deja de funcionar. Agrándalo hoy, {agranda}"]
+
+
+def sin_ensenar(perfil, hay):
+    """Si quien venga a enseñar a la IA no tendría nada que hacer en esa red, por qué. Vacío = hay una carrera, o todavía no toca."""
+    red = json.loads((D / f"red-{perfil}.json").read_text())
+    if not red.get("perfil", {}).get("ensenar", {}).get("parte"):
+        return "en esta red NO SE PAGA POR ENSEÑAR a la IA y ningún puesto abrirá una carrera. En una prueba cerrada: «meta_ensenar_prueba_cerrada» en servidores.json, y otra vez contratos y orden"
+    if time.time() < red["contratos"]["genesis"] + 600:
+        return ""  # la primera se abre sola unos minutos después de empezar la red
+    for i in hay:
+        try:
+            if json.loads(bajar(direcciones(i)[0] + "/v1/mesas", 15)).get("mesas"):
+                return ""
+        except (OSError, ValueError):
+            pass  # si no contesta, ya se dice en su sitio
+    return "ninguna puerta conoce una carrera en marcha. Entre una y otra pasan unos minutos; si sigue así, ningún servidor puede llevarla: hacen falta 4 GB de memoria y 20 GB libres"
 
 
 def mirar():
@@ -604,6 +690,10 @@ def mirar():
                 avisos += [f"puesto {n + 1}: {p['texto']}" for p in json.loads(bajar(f"{u}/a{n + 1}/v1/estado", 15)).get("problemas", [])]
             except (OSError, ValueError):
                 pass  # ya está dicho arriba que no contesta
+    if perfil and hay and (x := sin_ensenar(perfil, hay)):
+        avisos.append(x)
+    if perfil:  # lo primero que se lee: es lo que tiene remedio con una orden, y lo demás suele venir de ahí
+        avisos = [x for i in hay for x in lo_que_queda(i, perfil)] + avisos
     if perfil and hay:
         # Lo mismo que calculan los puestos, para cada cartera y hasta el final del ensayo, o para un año. En la prueba cerrada solo cobramos nosotros.
         r = subprocess.run([RED, "repartir-comision", "--mirar", "--rpc", ",".join(RPC), "--red", str(D / f"red-{perfil}.json"),

@@ -80,6 +80,7 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
 ```
 
 - `sistema`: `windows`, `mac`, `linux`.
+- `red.no_cabe`: solo si la IA de la red no puede abrirse en este ordenador; dice por qué, en español. Entonces no se puede ayudar a examinarla, y sí preguntarle por la red.
 - `encendido`: la persona ha pulsado «Empezar» (sigue siendo `true` en pausa). El botón grande depende solo de este campo.
 - `funciones`: lo que este programa sabe hacer de verdad ahora mismo. Posibles: `trabajar` (empezar/parar), `cartera`,
   `recuperar` (volver a una cartera con sus 12 palabras; también cuando no hay ninguna que se pueda abrir), `pagar`
@@ -337,7 +338,7 @@ pregunta a otro por su cuenta. Tampoco le cuenta a uno lo que se habló con otro
 
 La misma web pide estas rutas a su propio origen. No llevan token (son datos públicos):
 
-- `GET v1/red`, junto a la página (`/<azar>/v1/red`) → `{"red": <red.json>, "modelo": "<sha256 del manifiesto de la IA que tiene este programa>", "ahora_ms": …, "turno": …, "version": "…"}`; si el programa no trae red, 404 `sin_red`.
+- `GET v1/red`, junto a la página (`/<azar>/v1/red`) → `{"red": <red.json>, "modelo": "<sha256 del manifiesto de la IA de la red, aunque aquí se use otra más pequeña en privado>", "ahora_ms": …, "turno": …, "version": "…"}`; si el programa no trae red, 404 `sin_red`.
 - `GET v1/ficheros/{sha256}`, junto a la página → el manifiesto del modelo, si el programa lo tiene; si no, 404 (la web lo pide a una puerta).
 
 `/v1/estado` y lo demás se pide directamente a las puertas de `red.puertas` (CORS abierto).

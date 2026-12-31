@@ -8,6 +8,7 @@ package puerta
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/rand"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -53,6 +54,7 @@ type Config struct {
 
 	Registro        *slog.Logger
 	Diario          func() []string // últimas líneas del registro, para el diagnóstico firmado
+	Maquina         func() any      // cuánto disco y memoria tiene y le queda a este ordenador, para el diagnóstico firmado
 	Administradores []string        // direcciones que pueden pedir el diagnóstico
 	Responsable     string          // quién lleva esta puerta, para la página Estado
 	Pais            string
@@ -63,6 +65,8 @@ type Config struct {
 	Recargas *ConfigRecargas
 	// Epocas da la lista de épocas de la página Estado. Si es nil, el campo no se envía.
 	Epocas func(ctx context.Context) (any, error)
+	// Ensenan dice qué cuentas enseñan ahora al modelo, por qué paso va la carrera y cuándo se cerró. Si es nil o no hay ninguna, el campo no se envía.
+	Ensenan func() (cuentas []common.Address, paso int, ms int64)
 	// Semanas dice cuántas ha cobrado una cuenta por trabajar. Guarda los últimos sitios de la lista de equipos que contestan para quien
 	// tiene alguna. nil = no se sabe de nadie.
 	Semanas func(ctx context.Context, cuenta common.Address) (uint32, error)
@@ -137,6 +141,7 @@ type Puerta struct {
 	l       Limites
 	red     string // dirección del contrato, en minúsculas
 	dir     string
+	sal     [16]byte // de las marcas (enlace.Marca): otra cada vez que se arranca, y no sale de aquí
 	sil     *sillas.Seguidor
 	puestos enlace.Titulares // el mismo sil: con él se comprueban los acuses
 	desde   time.Time
@@ -186,6 +191,7 @@ func Nuevo(c Config) (*Puerta, error) {
 		return nil, errors.New("red.json no dice cuál es el contrato Liquidador")
 	}
 	p := &Puerta{c: c, red: red, dir: sobre.Dir(crypto.PubkeyToAddress(c.Clave.PublicKey)), sil: c.Sillas, cerrada: make(chan struct{})}
+	rand.Read(p.sal[:])
 	if p.sil == nil {
 		var err error
 		if p.sil, err = sillas.Fijas(c.Red); err != nil {
@@ -241,6 +247,12 @@ func Nuevo(c Config) (*Puerta, error) {
 
 // Dir es la dirección con la que firma esta puerta.
 func (p *Puerta) Dir() string { return p.dir }
+
+// OtrasPuertas son unas cuantas de las que se han presentado a esta y siguen contestando.
+func (p *Puerta) OtrasPuertas() []string {
+	l := p.quienes.Puertas()
+	return l[:min(len(l), 12)]
+}
 
 func (p *Puerta) ahora() time.Time { return p.c.Ahora() }
 
@@ -330,7 +342,7 @@ func (p *Puerta) Cerrar() { p.cerrarUna.Do(func() { close(p.cerrada) }) }
 // conexiones por dirección.
 func Servidor(h http.Handler, reg *slog.Logger) *http.Server {
 	s := &http.Server{
-		Handler:           h,
+		Handler:           nuevasEnVuelo(enVueloPorRed, enVueloTotal).poner(h),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       75 * time.Second,
 		MaxHeaderBytes:    16 << 10,

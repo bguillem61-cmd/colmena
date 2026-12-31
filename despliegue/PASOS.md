@@ -3,25 +3,44 @@
 Lista ordenada para quien despliega. Cada paso dice cómo saber que ha salido bien; si no sale, no se pasa al siguiente. Nada de esto usa
 contraseñas de servidores: se encienden por la API de cada empresa y obedecen órdenes públicas firmadas.
 
+**Desde dónde.** Todo se lanza desde una copia del repositorio **público** (`colmena`), en la rama `main`, con el código definitivo ya puesto en ella. No desde el privado: los guiones sacan de `git remote origin` la
+dirección de la que los servidores leen las órdenes, y la leen sin contraseña.
+
 Todos los guiones se pueden repetir sin daño. Lo privado vive fuera del repositorio, en la carpeta que diga `RED_SECRETOS`, que hay que
 guardar: sin ella no se puede volver a dar órdenes ni pagar comisiones. `RED` es la ruta del programa `red`, hecho con esta misma carpeta.
 
 ```bash
 export RED_SECRETOS=/ruta/fuera/del/repositorio RED=/ruta/a/red
 go build -o "$RED" ./cmd/red
+(cd web && npm ci) && (cd contratos && npm ci --ignore-scripts)     # lo que hace falta para la página y para publicar el código de los contratos
 ```
+
+**Antes de empezar, y otra vez el día de la apertura con el código que se vaya a usar:** `python3 pruebas/dia_de_la_apertura.py`. Hace todos estos pasos en este ordenador con los ajustes definitivos y una cadena
+de mentira, sin crear ni publicar nada, en unos 12 minutos. El 31 de diciembre de 2026 encontró así dos fallos que habrían dejado inservible una moneda ya creada.
 
 ## 1. Lo que solo puede dar la dueña
 
 - [ ] Quién responde: nombre legal, NIF, domicilio y correos. Van en `web/src/textos/legal.ts` (todos los huecos entre corchetes) y, los
   dos primeros datos que ve quien pregunta, en `responsable` y `contacto` de `despliegue/servidores.json`. Sin esto no se puede crear
-  la red pública, ni publicar la página, ni hacer una versión pública: los guiones se niegan.
+  la red pública, ni publicar la página, ni hacer una versión pública: los guiones se niegan. Después de cambiarlos hay que hacer otra vez la
+  página, `(cd web && node construir.mjs)`, y guardar también `web/dist`.
 - [ ] El repositorio de GitHub, público, y esta carpeta apuntando a él (`git remote -v`). Los servidores leen de ahí sus órdenes sin
   contraseña, y esa dirección queda fija al crear cada máquina.
 - [ ] En los ajustes del repositorio en GitHub: en «Pages», publicar con «GitHub Actions»; en «Environments», `github-pages`, permitir también
   las etiquetas `v*`. Si solo admite la rama principal, la página no se pone al día al publicar una versión.
 - [ ] Una cartera nueva que pague, en `$RED_SECRETOS/desplegador`, con ETH en Arbitrum One. Cuánto: los pasos 6 y 8 lo dicen antes de gastar.
 - [ ] Tres sitios distintos donde guardar claves (por ejemplo dos memorias USB en dos casas y este ordenador).
+- [ ] Una cuenta en cada empresa de `servidores.json`, ya activa y **sin topes que estorben, una semana antes**. Las nuevas los traen y no avisan: Akamai revisa la cuenta y puede tardar días; DigitalOcean deja un
+  solo equipo; Vultr no deja pasar de cierta cantidad al mes entre todas las máquinas encendidas («You have reached the maximum monthly fee limit for this account»). Se comprueba creando de verdad una máquina de
+  cada tamaño y borrándola: cuesta céntimos. Si no deja, se pide la ampliación en la página de la empresa («request a limit increase»), que puede tardar dos días o más.
+  Si pasa el mismo día, no se ha creado nada a medias: se cambian `empresa`, `region`, `plan` e `imagen` de ese servidor en `servidores.json` por los de otra empresa y se repite `encender`, que sigue por los que falten.
+  Cada servidor tiene que quedarse en una empresa distinta.
+- [ ] De las empresas que se manejan con órdenes, su clave:
+  - **Vultr:** su nombre, arriba a la derecha → «Manage User» → «API Access» → «Enable API Access». Más abajo, en «Access Control List», se apunta la dirección del ordenador desde el que se dan las órdenes
+    (con `/32`): desde otra no la aceptan. **Esa clave vale para toda la cuenta:** quien la tenga puede crear, borrar y gastar. Al acabar se quita la dirección de esa lista o se pulsa «Disable API Access»; para volver a
+    crear, apagar o borrar un servidor se vuelve a abrir. Los servidores ya creados no la necesitan.
+  - **Akamai:** su nombre → «API Tokens» → «Create a Personal Access Token», solo con «Linodes: Read/Write» y que caduque pronto.
+  - Cada clave se guarda en `$RED_SECRETOS/clave-vultr` y `$RED_SECRETOS/clave-linode`, o la pone el programa desde el que se dan las órdenes. Nunca en el repositorio ni en una conversación.
 - [ ] Su código de copia, en `codigo_copia` de `despliegue/servidores.json`. Con él cierra cada servidor la copia de las llaves de sus puestos, y
   solo la abren sus 12 palabras. No es secreto, pero tiene que estar antes de crear la primera máquina (paso 4): sin él no se crean, y no
   se puede añadir ni cambiar después. Cómo sacarlo, en su ordenador y con el programa de la candidata (paso 3):
@@ -51,17 +70,21 @@ go run ./herramientas/firmar crear "$RED_SECRETOS/version/v2.hex"
 go run ./herramientas/firmar crear "$RED_SECRETOS/version/v3.hex"
 ```
 
-Cada orden escribe solo la parte pública (64 cifras). Las tres se copian en `claves` de `herramientas/versiones.json`. En `fuentes` va la
+`claves` dice también si falta aquí alguna parte privada: con una sola perdida, `encender` se niega, porque una máquina obedece para siempre a las tres con las que nace.
+
+Cada orden de estas últimas escribe solo la parte pública (64 cifras). Las tres se copian en `claves` de `herramientas/versiones.json`. En `fuentes` va la
 dirección de los avisos, `https://raw.githubusercontent.com/CUENTA/REPOSITORIO/ordenes/version-firmada.json`, y en `contacto` un correo.
 Los ficheros `.hex` son las partes privadas: nunca entran en el repositorio.
 
 ### Una caja con las claves, para que no se pierdan
 
 Las claves viven en un solo ordenador, y puede perderse. Con el código de la dueña se cierran en una caja que solo abren sus 12 palabras. Se le manda y se guarda además
-en otro sitio. Se repite cada vez que cambie algo de `RED_SECRETOS`, y siempre justo después de crear la red:
+en otro sitio. Se repite cada vez que cambie algo de `RED_SECRETOS`, y siempre justo después de crear la red. Las claves de reserva se llaman todas igual (`claves.json`), y en la caja no caben dos con el mismo nombre:
+se copian antes con otro.
 
 ```bash
-go run ./herramientas/caja cerrar "$(python3 -c 'import json;print(json.load(open("despliegue/servidores.json"))["codigo_copia"])')" caja-FECHA.json "$RED_SECRETOS"/*.hex "$RED_SECRETOS"/version/*.hex "$RED_SECRETOS"/desplegador
+for n in 1 2 3; do cp "$RED_SECRETOS/reservas/contesta-$n/claves.json" "$RED_SECRETOS/reservas/contesta-$n.json"; done
+go run ./herramientas/caja cerrar "$(python3 -c 'import json;print(json.load(open("despliegue/servidores.json"))["codigo_copia"])')" caja-FECHA.json "$RED_SECRETOS"/*.hex "$RED_SECRETOS"/version/*.hex "$RED_SECRETOS"/desplegador "$RED_SECRETOS"/reservas/contesta-*.json
 go run ./herramientas/caja abrir caja-FECHA.json ~/claves      # pide las 12 palabras y deja los ficheros en esa carpeta nueva; nunca dentro del repositorio
 ```
 
@@ -70,7 +93,7 @@ go run ./herramientas/caja abrir caja-FECHA.json ~/claves      # pide las 12 pal
 La página que enseñan los servidores va dentro de su programa. Por eso los textos legales tienen que estar ya completos y guardados: si no, el
 paso 8 se niega y hay que hacer otra candidata.
 
-En la página del repositorio: «Releases», «Draft a new release», en «Choose a tag» escribir `v0.1.0-rc1` y pulsar «Create new tag», marcar «Set as a pre-release» y
+En la página del repositorio público, con `main` ya al día: «Releases», «Draft a new release», en «Choose a tag» escribir `v0.1.0-rc1` y pulsar «Create new tag», mirar que «Target» diga `main`, marcar «Set as a pre-release» y
 «Publish release». También vale `git tag v0.1.0-rc1 && git push origin v0.1.0-rc1`. GitHub la construye en unos 40 minutos, añade los ficheros y publica `SHA256SUMS`. Al llevar guion, la página no la ofrece a nadie. Cuando termine:
 
 ```bash
@@ -95,11 +118,11 @@ las claves de la borrada. Una vez creados los contratos ya no se hace así: ver 
 **Con un servidor de OVH** (`"empresa": "ovh"`) antes hay tres pasos a mano, porque sus servidores no se crean con una orden:
 
 1. `python3 despliegue/nube.py crear a` escribe una línea larga. Lleva un código de un solo uso: no se publica.
-2. La dueña compra el servidor (Kimsufi KS-5 con 64 GB, que hoy solo queda en Fráncfort: la página trae marcados 32) con Ubuntu 24.04, entra con `ssh ubuntu@DIRECCIÓN` y la contraseña que le llega por correo, pega la línea y espera a leer «HECHO».
+2. La dueña compra el servidor (Kimsufi KS-5 con 64 GB, que hoy solo queda en Fráncfort: la página trae marcados 32) con Ubuntu 24.04, entra con `ssh ubuntu@DIRECCIÓN` y la contraseña que le llega por correo, pega la línea y espera a leer «HECHO». Si lee «NO HA SALIDO BIEN», manda lo que diga la orden que sale ahí al lado.
    Después ya no se puede entrar: la máquina cierra la entrada remota, como las demás.
 3. `python3 despliegue/nube.py ip a DIRECCIÓN`. Y se sigue con `ensayo.py encender`, que crea las otras dos.
 
-Para reiniciarlo, los guiones piden que ella pulse «Reiniciar» en la página de OVH y miran desde fuera que se apaga y vuelve.
+Para reiniciarlo, `ensayo.py reiniciar` escribe «Pulsa ahora «Reiniciar»…» y espera hasta media hora a que ella lo pulse en la página de OVH; después mira desde fuera que se apaga y vuelve.
 
 ## 5. Reiniciar cada uno y mirar desde fuera
 
@@ -142,8 +165,7 @@ ejecuta `red arbitro`, que le enseña su dirección pública, y se pone en `arbi
 nueve puestos tienen que llevar la misma lista: añadir a alguien más tarde pide cambiar de versión a los nueve a la vez. Si tres llevan otra, paran cuentas buenas
 y no se paga a nadie hasta que ocho lleven la misma. No se pierde nada: en cuanto coinciden, esa semana se paga.
 
-Ya hay una dirección puesta: es una **reserva de la empresa**, no de otra gente. Su clave está en `$RED_SECRETOS/reservas/arbitro-1` y sirve para comprobar más trabajo el día que
-haga falta, con `red arbitro --datos CARPETA` en un ordenador con tarjeta gráfica. Mientras esté apagada, lo que le tocaría lo hace el otro árbitro con un día de retraso.
+Hoy no hay ninguna puesta: `arbitros_de_fuera` está vacío y el único árbitro es el del servidor `a`. Si se quiere una reserva de la empresa, hay que hacer su clave y apuntar su dirección **antes** de crear la red.
 
 ### Más ordenadores que contesten, para cuando haga falta
 
@@ -165,7 +187,8 @@ Primero, sin servidores: `pruebas/ensayo_real.py` hace todo el camino de la mone
 Aquí se repite con los servidores y con la IA de verdad.
 
 Crea en la cadena de verdad la moneda «PRUEBA CERRADA SIN VALOR» (PRUEBA). Nace cerrada, como la definitiva, para probar el candado y, una vez
-abierta, envíos reales entre carteras nuestras. Un día del contrato dura un minuto (`dia_prueba_cerrada` en `servidores.json`): se cobra a los 40. Se queda ahí para siempre. Antes, poner en `cuentas_admitidas` de `servidores.json` las cuentas de cobro que van a entrar: las
+abierta, envíos reales entre carteras nuestras. Un día del contrato dura un minuto (`dia_prueba_cerrada` en `servidores.json`): se cobra a los 40. Se paga también por enseñar, con las mismas
+carreras que en la definitiva y una meta pequeña (`meta_ensenar_prueba_cerrada`; con 0, ningún puesto abre carreras). Se queda ahí para siempre. Antes, poner en `cuentas_admitidas` de `servidores.json` las cuentas de cobro que van a entrar: las
 demás no podrán apuntarse.
 
 ```bash
@@ -175,7 +198,8 @@ python3 despliegue/ensayo.py orden
 python3 despliegue/ensayo.py mirar
 ```
 
-`orden` la da primero a un servidor. Solo si ese contesta bien desde fuera, a los otros dos. Tarda unos minutos. `mirar` termina con «todo bien» o con la lista
+`orden` la da de uno en uno, y al siguiente solo cuando el anterior ya contesta bien desde fuera. Tarda unos tres minutos. Si pasan más, no hay que cortarla ni repetirla: cuando un servidor no puede
+preguntar a GitHub cuál es la última, lee una copia que puede ser de hace cinco minutos, y son tres órdenes seguidas. `mirar` termina con «todo bien» o con la lista
 de avisos.
 
 - [ ] Dos carteras nuestras ayudan y cobran. `red cartera enviar` se niega y dice desde cuándo se podrá.
@@ -228,8 +252,8 @@ python3 despliegue/ensayo.py mirar
 - [ ] La página de los tres servidores se abre desde un móvil, también con la dirección numérica.
 - [ ] Apuntado en un calendario: primer pago, hacia el día 40 (7 de trabajo, 30 de espera y 3 para frenarlo); ese día, `red comprobar --epoca 0`.
 
-Los dos servidores pequeños (b y c) nacen con 1 GB de memoria y 25 GB de disco. La memoria basta para unos 20 ordenadores trabajando todo el día, o unos 60 a ocho horas (600 MB);
-lo que manda es el disco. En qué se van los GB, por servidor con tres puestos:
+**Lo primero que se acaba en `b` y `c` es la memoria.** Con tres puestos, cada ordenador encendido todo el día pide unos 30 MB para hacer las cuentas de una semana: con 1 GB caben unos 20; con 2 GB, unos 45; con 4 GB, unos
+110. Está medido con ordenadores normales, no con tarjetas gráficas. Uno que se enciende ocho horas cuenta como la tercera parte. El disco da para más. En qué se van sus GB, por servidor con tres puestos:
 
 | Qué | Cuánto | Durante |
 |---|---|---|
@@ -239,20 +263,50 @@ lo que manda es el disco. En qué se van los GB, por servidor con tres puestos:
 | Cada equipo que enseña sin parar | 355 MB por semana: 818 millones de fichas a 0,43 bytes, una copia para los tres puestos | dos semanas y media, o diez si sobra sitio |
 | Los ejercicios y la cadena de cada carrera | 32 MB y unos 2 por equipo y semana | diez semanas |
 
-Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. **Antes de pasar de unos diez equipos hay que subir b y c** al tamaño siguiente (`g6-standard-1` y `s-1vcpu-2gb`: 2 GB y 50 GB, unos 13 $ más al mes entre los dos, y subir `tope_mes`): si a dos servidores les falta sitio, no hay seis firmas y esa semana no se paga lo de enseñar. `mirar` avisa antes de que se llene. Para ampliarlo se cambia
-el plan en la página de la empresa que lo alquila: no se pierde nada.
+Una puerta sin puestos guarda lo mismo mientras esté por cobrar, unas siete semanas: 2,5 GB por equipo que no pare, hasta la mitad de lo que tuviera libre al arrancar (`--registros`). Con 25 GB son unos cuatro equipos.
+
+Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. **Antes de pasar de unos diez equipos hay que subir b y c** al tamaño siguiente (`g6-standard-1` y `vc2-1c-2gb`: 2 GB y 50 GB, unos 12 $ más al mes entre los dos, y subir `tope_mes`): si a dos servidores les falta sitio, no hay seis firmas y esa semana no se paga lo de enseñar. `mirar` avisa antes de que se llene.
+
+### Cuando un servidor se queda corto
+
+Se nota en `mirar`, a partir del 70 %, y en la página Estado, en los puestos de ese servidor: «hace falta más memoria» o «hace falta un disco mayor». Las dos cosas se arreglan igual. Se agranda con la red en marcha, primero uno
+y, cuando vuelva a contestar, el otro:
+
+```bash
+python3 despliegue/nube.py agrandar c vc2-1c-2gb       # y después: agrandar b g6-standard-1
+```
+
+Está parado un rato y vuelve solo, con todo lo suyo, la misma dirección, y la memoria y el sitio nuevos ya en uso. Probado con tres servidores de Vultr (de 1 a 2 GB de memoria y de 25 a 55 GB de disco): entre 30 y 67 segundos sin
+contestar. También sirve si el disco ya se ha llenado del todo, visto en una máquina virtual: sigue contestando, y al agrandarlo ocupa el sitio nuevo. En Akamai está sin probar: su documentación dice que copia la máquina
+mientras sigue funcionando y la reinicia al acabar. No se puede volver a un plan menor. Si pasa de `tope_mes`, dice qué número hay que poner y no toca nada. El `a` no lo necesita: el KS-5 de OVH tiene 64 GB de memoria y dos
+discos de 2 TB, uno copia del otro.
+
+| Memoria y disco | Vultr (c) | Akamai (b) | Ordenadores encendidos sin parar, hasta el primer pago | El disco daría para |
+|---|---|---|---|---|
+| 1 GB y 25 GB | `vc2-1c-1gb`, 5 $ | `g6-nanode-1`, 5 $ | **20** | 42 |
+| 2 GB y 50 GB | `vc2-1c-2gb` (55 GB), 10 $ | `g6-standard-1`, 12 $ | **45** | 140 |
+| 4 GB y 80 GB | `vc2-2c-4gb`, 20 $ | `g6-standard-2`, 24 $ | **110** | 220 |
+| 4 GB y 100 GB | `vhp-2c-4gb-intel`, 24 $ | no hay | **110** | 285 |
+| 8 GB y 160 GB | `vc2-4c-8gb`, 40 $ | `g6-standard-4`, 48 $ | unos 230, calculado | 480 |
+
+**Lo mejor es que `b` y `c` nazcan ya con el segundo escalón**, 2 GB de memoria y 50 GB de disco: así se ha hecho la última prueba. Son 12 $ más: 53,19 $ al mes entre los tres, sin impuestos. Antes de encenderlos, en
+`servidores.json`: `"plan": "g6-standard-1"` en `b`, `"plan": "vc2-1c-2gb"` en `c` y `"tope_mes": 54`. Esto último lo decide quien paga.
+
+Precios al mes y sin impuestos, leídos de las dos empresas el 31-12-2026. Lo de la memoria sale de medir las cuentas de una semana con 20, 60 y 120 ordenadores: 598, 1.839 y 3.656 MB. Lo del disco es una cuenta: 51 MB por
+ordenador y semana hasta el día 40, dejando 4 GB sin usar; un equipo que enseña sin parar ocupa como tres ordenadores. Si `b` y `c` son de distinto tamaño, manda el menor.
 
 ## 9. El programa y la página, para todo el mundo
 
 ```bash
 cp "$RED_SECRETOS/despliegue/red-definitivo.json" cmd/red/red.json
+(cd web && node construir.mjs)
 herramientas/construir.sh --version 0.1.0 --comprobar
 ```
 
 Si dice «se puede hacer», se guarda el cambio y se publica la versión:
 
 ```bash
-git add cmd/red/red.json herramientas/versiones.json despliegue/servidores.json web/src/textos/legal.ts
+git add cmd/red/red.json herramientas/versiones.json despliegue/servidores.json web/src/textos/legal.ts web/dist
 git commit -m "La red" && git push origin main
 git tag v0.1.0 && git push origin v0.1.0
 ```
@@ -287,7 +341,37 @@ red silla accion enviar accion-version.json     # cuando «red silla accion ver�
 
 `python3 despliegue/ensayo.py mirar`. Avisa si algo no contesta desde fuera, si un servidor no ha aplicado la última orden, si a un puesto le
 pasa algo, si el dinero de las comisiones no llega hasta el final o ya casi no queda para entregar pagos y recargas, y si la orden vigente está a
-punto de caducar (90 días).
+punto de caducar (90 días). También si en una red nadie lleva una carrera, y **si a un servidor se le acaba el disco o la memoria**: a partir del 70 % escribe «SE QUEDA SIN DISCO» o «SE QUEDA SIN MEMORIA» y la orden
+exacta que lo arregla, para copiarla tal cual (`python3 despliegue/nube.py agrandar b …`). Hay que hacerlo ese día: con menos de 4 GB libres un puesto ya no admite a gente nueva, y con menos de 1, a nadie. Si el servidor ya no contesta, `mirar` se acuerda de lo último que le dijo y propone agrandarlo o reiniciarlo. La clave con la que se lo
+pregunta nace sola en `$RED_SECRETOS/mirar.hex`; solo deja leer.
+
+**Los parches de Ubuntu se ponen solos** cada mañana, entre las 6 y las 7 (hora UTC), cada servidor a un minuto distinto; el primer día, en la primera hora. Si tocan algo que usa el programa, lo vuelven a arrancar: unos
+cinco segundos sin contestar, y en el que lleva la IA, lo que tarde en cargarla. Se ha visto en dos servidores de verdad y se ha medido en una máquina virtual. No se quita: sin parches sería peor, y los otros dos siguen.
+Los del núcleo del sistema solo valen después de apagar y encender: una vez al mes, `nube.py reiniciar c`; otro día, `b`; y otro, `a`.
+
+## Actualizar los servidores
+
+Con la red en marcha y sin avisar a nadie. Primero la versión nueva tiene que estar publicada en GitHub (paso 3 o paso 9). Después:
+
+```bash
+python3 despliegue/ensayo.py mirar               # tiene que decir «todo bien». Con un servidor caído no se actualiza: primero se arregla
+python3 despliegue/ensayo.py version v0.1.1      # la baja de GitHub, comprueba su suma y la apunta en servidores.json. Todavía no cambia nada
+python3 despliegue/ensayo.py orden               # la firma con las claves que haya aquí y la da. Pasados tres días hacen falta dos: antes se trae K2 o K3 (paso 7)
+python3 despliegue/ensayo.py mirar
+```
+
+La orden va **de uno en uno**: primero los que no contestan a personas (`b`, `c`) y `a` el último. Al siguiente no se le da hasta que el anterior contesta bien desde fuera con la versión nueva: así nunca hay dos parados, y
+siempre quedan los seis puestos que hacen falta para firmar. Cada servidor mira una vez por minuto si hay orden nueva, baja el programa, comprueba que es el que dice la orden y solo entonces se reinicia. `orden` escribe los
+segundos de cada uno.
+
+Mientras tanto, para la gente: los trabajos se entregan a los otros puestos. Cuando le toca a `a`, la IA tarda un rato en cargarse y la carrera se para y sigue por el mismo paso.
+
+Visto el 31-12-2026 con una red encendida en tres servidores alquilados y cuatro tarjetas gráficas enseñando: 3 minutos y 37 segundos en total. Desde que se le da la orden, 71 s en `b`, 85 s en `c` y 39 s en `a`; sin contestar,
+entre 4 y 5 segundos cada uno. La IA volvió a los 36 segundos y la carrera, a los 4, por el mismo paso. Con `--permitir`, la misma orden dejó que los puestos aprobaran el programa nuevo para la gente: firmaron los nueve en menos de
+medio minuto cada uno, se anunció, y acabado el aviso la hicieron solos los servidores. El programa de antes la bajó de las puertas, con los paquetes ya borrados de GitHub.
+
+**Si la versión nueva no arranca** en un servidor, vuelve solo a la de antes, con todos sus ficheros, y no lo repite. `orden` se para ahí, dice en cuál ha sido y a los que faltan no se la da. Los que ya la llevaban bien siguen
+con ella: conviven sin problema mientras se arregla, y para que todos vuelvan a la de antes se hace lo de «Volver atrás».
 
 ## Volver atrás
 
@@ -327,7 +411,8 @@ ordenador: ni en un chat, ni en un servidor, ni en el ordenador de quien ayuda. 
    red silla recuperar --copia copia-llaves-FECHA.json --puestos 2,5,8 --para CÓDIGO-DE-B
    ```
 
-   Mira si el viejo contesta todavía y, si contesta, se niega. Pide las 12 palabras, que no se ven. Deja un fichero, `llaves-2-5-8.json`, que solo puede
+   Si dice que «este programa todavía no trae ninguna red» (en una prueba, o antes de publicar la versión), quien ayuda le manda también `red-PERFIL.json`, que no es
+   secreto, y se añade a la orden `--red red-PERFIL.json`. Mira si el viejo contesta todavía y, si contesta, se niega. Pide las 12 palabras, que no se ven. Deja un fichero, `llaves-2-5-8.json`, que solo puede
    abrir el servidor nuevo: se manda a quien ayuda por donde sea.
 5. **Quien ayuda** lo guarda como `$RED_SECRETOS/despliegue/llaves-b.json`, cambia la dirección de `b` donde se compró el dominio, si lo hay, y:
 
@@ -367,10 +452,14 @@ servidores no podría cambiar nada mientras el tercero funcione.
    red silla accion redactar pago --red RED --a 0x… --monedas 1200,5 --motivo "…"
    red silla accion redactar vigencia --red RED --campana C --manifiesto M --banco B --motivo "…" \
        --direccion https://raw.githubusercontent.com/CUENTA/REPOSITORIO/ordenes/vigencias/1
+   red silla accion redactar version --red RED --ficha dist/version.json --motivo "…" \
+       --direccion https://…/version.json      # el programa nuevo para la gente, aprobado por los puestos: docs/publicar-una-version.md
    ```
 
    `RED` es `$RED_SECRETOS/despliegue/red-PERFIL.json`. Con esa `--direccion`, los ficheros de la vigencia los publica la propia orden. Para hacer dos trabajos a la vez con el mismo modelo:
    `--campana C1,C2 --banco B1,B2 --factor 1000,500`. Con ese `--factor`, los puntos del segundo valen la mitad. Lo aprobado no se puede borrar ni corregir: se arregla con otra vigencia.
+   Para una versión, los paquetes y su ficha tienen que estar ya publicados: antes de firmar, cada servidor los baja y los comprueba, unos 240 MB. Su número tiene que ser más alto que el que tiene la gente, o su programa
+   no la ofrecerá.
 2. **La dueña lee la explicación y dice que sí.**
 3. `ensayo.py orden --permitir puesto-9.json` (se puede repetir la opción). Sus puestos la comprueban y la firman en unos minutos.
 4. `red silla accion ver puesto-9.json --red RED` dice quién ha firmado y, si alguno no, por qué.

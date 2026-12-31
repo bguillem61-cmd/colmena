@@ -46,6 +46,8 @@ type Cuidador struct {
 	C    Config
 	HTTP *http.Client
 	Hora func() time.Time
+	// GitHub y Raw son sus dos sitios: el que dice cuál es el último commit y el que da los ficheros. Solo cambian en las pruebas.
+	GitHub, Raw string
 	// Ejecutar permite probar sin systemd.
 	Ejecutar    func(ctx context.Context, nombre string, args ...string) error
 	EsperaSalud time.Duration
@@ -58,7 +60,7 @@ func Nuevo(c Config) *Cuidador {
 		c.Cada = 90
 	}
 	return &Cuidador{C: c, HTTP: &http.Client{Timeout: 10 * time.Minute, Transport: http.DefaultTransport.(*http.Transport).Clone()},
-		Hora: time.Now, EsperaSalud: 90 * time.Second, hechos: map[string]bool{},
+		Hora: time.Now, EsperaSalud: 90 * time.Second, hechos: map[string]bool{}, GitHub: "https://github.com/", Raw: "https://raw.githubusercontent.com/",
 		Ejecutar: func(ctx context.Context, n string, a ...string) error {
 			b, err := exec.CommandContext(ctx, n, a...).CombinedOutput()
 			if err != nil {
@@ -168,6 +170,31 @@ func (q *Cuidador) fichero(ctx context.Context, f Fichero) ([]byte, error) {
 	return b, nil
 }
 
+// alDia cambia la dirección de un fichero de una rama de GitHub por la de su último commit. Con el nombre de la rama, GitHub sigue dando el de antes
+// hasta cinco minutos. El número del último commit no lo guarda nadie. Si no se puede saber, vacío: queda la dirección de siempre.
+func (q *Cuidador) alDia(ctx context.Context, u string) string {
+	x, es := strings.CutPrefix(u, q.Raw)
+	p := strings.SplitN(x, "/", 4) // cuenta, repositorio, rama y fichero
+	if !es || len(p) != 4 {
+		return ""
+	}
+	ctx, fin := context.WithTimeout(ctx, 20*time.Second)
+	defer fin()
+	b, err := q.bajar(ctx, q.GitHub+p[0]+"/"+p[1]+"/info/refs?service=git-upload-pack", 4<<20)
+	if err != nil {
+		return ""
+	}
+	for l := range strings.Lines(string(b)) { // «0047», el número del commit, un espacio y la rama
+		l, _, _ = strings.Cut(strings.TrimSpace(l), "\x00")
+		if c, es := strings.CutSuffix(l, " refs/heads/"+p[2]); es && len(c) == 44 {
+			if _, err := hex.DecodeString(c[4:]); err == nil {
+				return q.Raw + p[0] + "/" + p[1] + "/" + c[4:] + "/" + p[3]
+			}
+		}
+	}
+	return ""
+}
+
 // Mirar lee la orden vigente y la aplica si es nueva.
 func (q *Cuidador) Mirar(ctx context.Context) (string, error) {
 	// Antes que nada, y sin necesitar la red: acabar lo que quedó a medias si el cuidador o la máquina se pararon.
@@ -181,7 +208,14 @@ func (q *Cuidador) Mirar(ctx context.Context) (string, error) {
 	e := q.leerEstado()
 	var o Orden
 	err := errors.New("ninguna dirección de órdenes configurada")
+	var donde []string
 	for _, u := range q.C.Ordenes {
+		if x := q.alDia(ctx, u); x != "" {
+			donde = append(donde, x)
+		}
+		donde = append(donde, u)
+	}
+	for _, u := range donde {
 		sep := "?"
 		if strings.Contains(u, "?") {
 			sep = "&"

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -229,5 +230,16 @@ func TestUnaSolaIAEnMemoria(t *testing.T) {
 	}
 	if _, err := x.tareas(vieja).Generar(context.Background(), motor.Peticion{}, nil); err == nil {
 		t.Fatal("cerrada, no se vuelve a abrir")
+	}
+}
+
+// A un servidor no se puede entrar: lo que le queda de disco y de memoria solo se ve con el diagnóstico firmado.
+func TestElDiagnosticoDiceElDiscoYLaMemoria(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("los servidores son Linux")
+	}
+	m := maquinaDe(t.TempDir())().(map[string]uint64)
+	if m["disco"] == 0 || m["disco_libre"] == 0 || m["disco_libre"] > m["disco"] || m["memoria"] == 0 || m["memoria_libre"] == 0 || m["memoria_libre"] > m["memoria"] {
+		t.Fatal(m)
 	}
 }

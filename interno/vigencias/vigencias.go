@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,6 +52,10 @@ const (
 //  5. Que no hace falta nada nuestro: con nuestro servidor y el sitio donde se publicó apagados desde que se aprueba la nota, los demás puestos la firman, y un
 //     ordenador nuevo consigue los ficheros en otra puerta. En una sola máquina lo prueba pruebas/mejora_semanal.py.
 //  6. Que las trampas no pasan: las de esa misma prueba, intentadas en la red de verdad.
+//  7. Que no empeora en lo demás. El examen de la semana solo pregunta lo que se practica. Tiene que llevar también preguntas de lo que nunca se practica, comparadas siempre con el modelo tal como
+//     lo dejó quien lo hizo, y dar cero si baja claramente. Hoy no las lleva.
+//  8. Que no decide uno solo. Quien hace la mayoría del trabajo decide qué se aprende, y es quien más sale para examinar. Tiene que enseñar mucha gente distinta, o alguien tiene que mirar cada
+//     mejora en sus 7 DIA de aviso.
 //
 // Para cambiar a otro modelo, y no solo sumarle algo, hace falta además haberlo hecho entre dos modelos de verdad.
 var EnUso = false
@@ -308,6 +313,16 @@ func (l Lista) LaDe(turno uint64) (v Vigencia, segura bool) {
 
 // Ultima es la que valdrá cuando hayan empezado todas.
 func (l Lista) Ultima() Vigencia { return l.valen[len(l.valen)-1] }
+
+// Antes de una hora (Unix) es la última que ya estaba aprobada entonces, haya empezado o no.
+func (l Lista) Antes(unix int64) Vigencia {
+	for _, v := range slices.Backward(l.valen[1:]) {
+		if l.aprobadas[v.N-1].Cuando < unix {
+			return v
+		}
+	}
+	return l.valen[0]
+}
 
 // Siguiente es el número de la próxima que se puede aprobar.
 func (l Lista) Siguiente() int { return len(l.aprobadas) + 1 }

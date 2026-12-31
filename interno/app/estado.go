@@ -55,6 +55,7 @@ type EstadoRed struct {
 	Perfil    string  `json:"perfil"`
 	Aviso     string  `json:"aviso"`
 	Conectado bool    `json:"conectado"`
+	NoCabe    string  `json:"no_cabe,omitempty"` // por qué la IA de la red no puede abrirse en este ordenador; vacío si cabe
 	Puerta    *string `json:"puerta"`
 	Turno     *uint64 `json:"turno"`
 }

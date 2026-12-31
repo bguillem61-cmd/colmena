@@ -41,6 +41,7 @@ const avisoEnsena = `Vas a enseñar a la IA con este ordenador:
   - La primera vez baja unos 27 GB y ocupa unos 32 GB del disco. Se borra todo con «red ensena --borrar».
   - Lo que haga tu ordenador es público y se queda publicado para siempre, con la dirección de tu cartera. Las mesas ven tu dirección de internet.
   - El programa que aprende (Unsloth) y las piezas de NVIDIA se bajan de sus sitios oficiales y tienen sus propias licencias.
+  - Alguna semana te puede tocar, por sorteo, ayudar a ponerle nota a la IA: tu tarjeta contesta unas preguntas y después sigue enseñando.
   - Tienes que ser mayor de edad. Puedes parar cuando quieras.`
 
 // firmanteCartera firma los textos de enseñar con la cuenta de cobro. La clave no sale de aquí.
@@ -168,6 +169,7 @@ func seCobraria(red perfil.Red, puestos *puestosDeLaRed) func(ensenar.Mesa) stri
 
 // ensenanzaDe es lo que necesita la página para el botón de enseñar. cual da la cartera de ahora: se puede cambiar con el programa abierto.
 func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
+	var puertas sync.Once
 	return &app.Ensenanza{
 		Puede:  func() ensenar.Respuesta { return ensenar.Puede(c.Dir) },
 		Bajado: func() int64 { return ensenar.Ocupa(c.Dir) },
@@ -180,7 +182,11 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 			if err != nil {
 				return nil, err
 			}
-			e, err := ensenar.Nuevo(ensenar.Config{Datos: c.Dir, Firmante: firmanteCartera{k}, Buscador: b, Modelo: grande, Registro: c.Registro, Antes: antes})
+			if c.Guia != nil {
+				puertas.Do(func() { go aprenderPuertas(context.Background(), c.Guia) })
+			}
+			e, err := ensenar.Nuevo(ensenar.Config{Datos: c.Dir, Firmante: firmanteCartera{k}, Buscador: b, Modelo: grande, Registro: c.Registro, Antes: antes,
+				Examen: nuevoExaminador(context.Background(), c.Red, c.Dir, firmanteCartera{k})})
 			if err != nil {
 				return nil, err
 			}
@@ -228,6 +234,8 @@ func correrEnsena(ctx context.Context, args []string) error {
 	conModelo := op.Bool("con-modelo", false, "con --borrar: quita también el modelo grande, que sirve además para contestar")
 	una := op.Bool("una", false, "termina cuando acabe la carrera, en vez de esperar a la siguiente")
 	descanso := op.Int("descanso", 0, "segundos de descanso entre lote y lote, para que haga menos ruido y calor")
+	sinExamen := op.Bool("sin-examen", false, "no examina a la IA aunque le toque por sorteo. Entonces le toca a otro")
+	ensayar := op.Int("ensayar-examen", 0, "solo para probar: en cuanto entrega algo, hace como que le ha tocado ponerle nota a la IA con tantas preguntas (120, por ejemplo) y después sigue enseñando. Lo que contesta no se manda a nadie")
 	prueba := op.String("prueba", "", "solo para pruebas sin tarjeta: fichero JSON con el Python y las opciones del equipo")
 	if err := leer(op, args); err != nil {
 		return err
@@ -312,6 +320,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 	var guia *contestadores.Guia
 	if red != nil {
 		guia = guiaDe(*red, dir, slog.New(slog.NewTextHandler(registro.Writer(), nil)))
+		go aprenderPuertas(ctx, guia)
 	}
 	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia); err != nil {
 		return err
@@ -320,8 +329,14 @@ func correrEnsena(ctx context.Context, args []string) error {
 		cfg.Buscador.Local = true
 		cfg.Buscador.Conocido = func(string) (tipos.Manifiesto, bool) { return tipos.Manifiesto{}, true }
 	}
-	e, err := ensenar.Nuevo(cfg)
-	if err != nil {
+	if !*sinExamen {
+		cfg.Examen = nuevoExaminador(ctx, red, dir, cfg.Firmante)
+	}
+	var e *ensenar.Ensenador
+	if *ensayar > 0 {
+		cfg.Examen = &examenDeEnsayo{preguntas: *ensayar, datos: dir, cuenta: cfg.Firmante.Cuenta(), estado: func() ensenar.Estado { return e.Estado() }}
+	}
+	if e, err = ensenar.Nuevo(cfg); err != nil {
 		return err
 	}
 	fmt.Printf("Enseño con la cuenta %s, que se guarda en %s.\n", cfg.Firmante.Cuenta(), dir)

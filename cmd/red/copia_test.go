@@ -24,6 +24,8 @@ import (
 	"colmena/interno/copia"
 	"colmena/interno/cuidador"
 	"colmena/interno/perfil"
+	"colmena/interno/sobre"
+	"colmena/interno/tipos"
 
 	"github.com/ethereum/go-ethereum/crypto"
 )
@@ -425,7 +427,23 @@ func TestDesplegarPideLaCopia(t *testing.T) {
 		t.Error(s)
 	}
 	l[0], l[1] = l[1], l[0]
-	if s := desplegar(l, "--copia", r("copia.json")); strings.Contains(s, "copia") { // pasa de ahí y se para porque no hay cadena
+	// Con la copia buena pide ver con qué ejercicios se va a abrir. Si los puestos no se abrirían con ellos, no crea nada: los contratos no se pueden corregir.
+	if s := desplegar(l, "--copia", r("copia.json")); !strings.Contains(s, "--trabajo") {
+		t.Error(s)
+	}
+	banco := []byte(`{"id":"uno","enunciado":"¿2+2?","corrector":"numero","parametros":{}}` + "\n")
+	trabajo := func(fichas int) string {
+		man := []byte(`{"v":1}`)
+		camp := fmt.Appendf(nil, `{"v":1,"tipo":"intentos","banco":"%s","n":1,"intentos":2,"max_fichas":%d,"manifiesto":"%s"}`, sobre.ID(banco), fichas, sobre.ID(man))
+		for n, b := range map[string][]byte{"m.json": man, "c.json": camp, "b.jsonl": banco} {
+			ok(t, os.WriteFile(r(n), b, 0o600))
+		}
+		return r("m.json") + "," + r("c.json") + "," + r("b.jsonl")
+	}
+	if s := desplegar(l, "--copia", r("copia.json"), "--trabajo", trabajo(2*tipos.MaxFichas)); !strings.Contains(s, "no se abriría ninguno de los nueve puestos") || !strings.Contains(s, "máximo de fichas") {
+		t.Error(s)
+	}
+	if s := desplegar(l, "--copia", r("copia.json"), "--trabajo", trabajo(tipos.MaxFichas)); strings.Contains(s, "copia") || strings.Contains(s, "puestos") { // pasa de ahí y se para porque no hay cadena
 		t.Error(s)
 	}
 }

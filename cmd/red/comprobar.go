@@ -294,7 +294,7 @@ func contarCuentas(ctx context.Context, l cadena.Lector, r *asiento.Comprobacion
 	if x := k.Ensenado; x != nil && x.U.Sign() > 0 {
 		por := "Sin nota aprobada esa semana, se crea la cuarta parte"
 		if x.Nota != "" {
-			por = fmt.Sprintf("Según la nota de esa semana, el modelo ha mejorado %s puntos", milesimas(x.Mejora))
+			por = fmt.Sprintf("Según la nota de esa semana, el modelo ha mejorado %s puntos más de lo que ya decían las anteriores", milesimas(x.Mejora))
 		}
 		fmt.Printf("  De ellas, por enseñar al modelo: %s%s, para %d cuentas que escribieron %d fichas que cuentan. %s.\n",
 			enMonedas(new(big.Int).Mul(x.U, big.NewInt(17))), simbolo, len(x.Cuentas), x.T, por)

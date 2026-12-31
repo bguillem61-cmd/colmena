@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -56,6 +57,19 @@ func Carpeta(datos, liquidador string) string {
 // Cada es el tiempo que se deja entre una vuelta y la siguiente.
 func Cada(dia int64) time.Duration {
 	return min(max(time.Duration(dia)*time.Second, 2*time.Second), 6*time.Hour)
+}
+
+// alEncender es lo más que se espera, de media, para la primera vuelta.
+const alEncender = 10 * time.Minute
+
+// Espera es lo que se deja pasar antes de la vuelta que toca, contando desde 0. Cada ordenador, a su hora: miles a la vez tumbarían a las puertas. La primera, al poco de encenderse: la gente apaga el suyo cada
+// noche, y si hubiera que esperar las seis horas de siempre, con un DIA de verdad casi nadie llegaría a guardar nada.
+func Espera(dia int64, vuelta int) time.Duration {
+	cada := Cada(dia)
+	if vuelta == 0 {
+		cada = min(cada, alEncender)
+	}
+	return cada/2 + rand.N(cada)
 }
 
 func (g *Guarda) ruta(e uint32) string {

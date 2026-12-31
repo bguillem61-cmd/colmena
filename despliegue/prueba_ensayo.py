@@ -15,6 +15,18 @@ C["codigo_copia"] = CODIGO.lower().replace("-", " ").replace("1", "l")  # copiad
 import ensayo, nube
 
 
+def privadas(*n):
+    """Las partes privadas de las claves de las órdenes que hay en este ordenador."""
+    ensayo.S.mkdir(parents=True, exist_ok=True)
+    for x in ensayo.CLAVES:
+        ensayo.fichero_clave(x).unlink(missing_ok=True)
+    for x in n:
+        ensayo.fichero_clave(x).write_text("de mentira")
+
+
+privadas(*ensayo.CLAVES)
+
+
 def paquete(i, puestos, **cambios):
     """Lo que da un servidor: aquí no hace falta que se abra."""
     return {"v": 1, "servidor": i, "codigo": CODIGO, "puestos": puestos, "enc": "e", "ct": "c" + i, **cambios}
@@ -36,9 +48,14 @@ class Red(unittest.TestCase):
             f.unlink(missing_ok=True)
         self.dadas, self.van, self.rotos, self.cerrados, self.sin_numero = [], dict.fromkeys("abc", 0), set(), set(), False
         self.reloj = time.time()
+        mock.patch.object(ensayo, "clave_de_mirar", lambda: ("0x" + "9" * 40, TMP / "mirar.hex")).start()
+        self.de_verdad = mock.patch.object(ensayo, "lo_que_queda", lambda i, p: [])
+        self.de_verdad.start()
         mock.patch.object(ensayo, "publicar", lambda f, m: self.dadas.append(self.llega(ensayo.leer("orden.json")))).start()
         mock.patch.object(ensayo, "firmar", self.firma).start()
         mock.patch.object(ensayo, "bajar", self.contesta).start()
+        self.sin_fichero = set()
+        mock.patch.object(ensayo, "tiene", lambda u, s: (u, s) not in self.sin_fichero).start()
         mock.patch.object(ensayo.time, "sleep", self.pasa).start()
         mock.patch.object(ensayo.time, "time", lambda: self.reloj).start()
         self.sale = io.StringIO()
@@ -68,12 +85,34 @@ class Red(unittest.TestCase):
             raise OSError("no contesta (simulado)")
         return b"ok" if u.endswith("/v1/salud") else json.dumps({"problemas": [], "version": "x"}).encode()
 
-    def test_primero_a_uno_y_luego_a_todos(self):
+    def test_de_uno_en_uno(self):
+        """Con dos servidores parados a la vez no quedan los seis puestos que hacen falta para firmar."""
         ensayo.orden(["a=parar:60"], [], "")
-        self.assertEqual([o["solo"] for o in self.dadas], [["b"], []])  # «a» contesta a personas: nunca es el primero
-        self.assertEqual([o["num"] for o in self.dadas], [1, 2])
-        self.assertEqual([list(o["simulacro"]) for o in self.dadas], [[], ["a"]])  # la avería, una sola vez
-        self.assertEqual(self.dadas[0] | {"num": 0, "solo": 0, "simulacro": 0, "caduca": 0}, self.dadas[1] | {"num": 0, "solo": 0, "simulacro": 0, "caduca": 0})
+        self.assertEqual([o["solo"] for o in self.dadas], [["b"], ["b", "c"], []])  # «a» contesta a personas: siempre el último
+        self.assertEqual([o["num"] for o in self.dadas], [1, 2, 3])
+        self.assertEqual([list(o["simulacro"]) for o in self.dadas], [[], [], ["a"]])  # la avería, una sola vez
+        igual = [o | {"num": 0, "solo": 0, "simulacro": 0, "caduca": 0} for o in self.dadas]
+        self.assertEqual(igual, [igual[0]] * 3)
+        self.dadas.clear()
+        ensayo.orden([], [], "c")
+        self.assertEqual([o["solo"] for o in self.dadas], [["c"], ["c", "b"], []])
+        with self.assertRaises(SystemExit) as x:
+            ensayo.orden([], [], "z")
+        self.assertIn("no hay ningún servidor «z»", str(x.exception))
+
+    def test_si_falla_uno_los_que_quedan_no_se_tocan(self):
+        self.rotos.add("c")
+        with self.assertRaises(SystemExit) as x:
+            ensayo.orden([], [], "")
+        self.assertIn("la orden 2 no ha ido bien en c: la versión nueva no arranca ahí", str(x.exception))
+        self.assertIn("Ya la llevan bien: b.\nNo se ha dado a los demás", str(x.exception))
+        self.assertEqual((self.van["a"], self.van["b"]), (0, 2))
+        self.dadas.clear()
+        self.rotos = {"a"}
+        with self.assertRaises(SystemExit) as x:
+            ensayo.orden([], [], "")
+        self.assertIn("Ya la llevan bien: b, c.", str(x.exception))
+        self.assertNotIn("los demás", str(x.exception))
 
     def test_todos_piden_los_puestos_que_queden_libres(self):
         ensayo.guardar("vigente.json", {"perfil": "ensayo-publico"})
@@ -94,6 +133,18 @@ class Red(unittest.TestCase):
         programa = (AQUI.parent / "cmd/red/servidor.go").read_text()
         for x in {x for a in args.values() for x in a if x[:2] == "--"}:
             self.assertIn(f'"{x[2:]}"', programa)
+
+    def test_se_mira_que_cada_puerta_de_lo_que_hace_falta(self):
+        """Sin el vocabulario nadie puede comprobar lo que se enseña al modelo, y no se notaría hasta el primer pago."""
+        red = {"manifiesto": "a" * 64, "campana": "b" * 64, "contratos": {"liquidador": "0xabc"}, "perfil": {"ensenar": {"vocabulario": "e" * 64}}}
+        ensayo.guardar("red-ensayo-cerrado.json", red)
+        self.addCleanup((ensayo.D / "red-ensayo-cerrado.json").unlink)
+        mock.patch.object(ensayo, "no_contesta", lambda u: "").start()
+        mock.patch.object(ensayo, "suyos", lambda i, p: []).start()
+        mock.patch.object(ensayo, "bajar", lambda u, plazo=30: json.dumps({"red": red}).encode()).start()
+        self.assertEqual(ensayo.fallos_fuera("a", "ensayo-cerrado"), [])
+        self.sin_fichero.add((ensayo.direcciones("a")[0], "e" * 64))
+        self.assertEqual(ensayo.fallos_fuera("a", "ensayo-cerrado"), ["a no tiene el vocabulario del modelo"])
 
     def test_una_averia_mal_pedida_no_parece_superada(self):
         """El servidor no hace caso a lo que no entiende: sin este aviso se creería que la red ha aguantado la avería."""
@@ -189,6 +240,8 @@ class Red(unittest.TestCase):
                      "contratos/abi/Moneda.bin": "60", "contratos/abi/Caja.bin": "61"}.items():
             (TMP / n).parent.mkdir(parents=True, exist_ok=True)
             (TMP / n).write_text(x)
+        piezas = TMP / "contratos/node_modules/@openzeppelin"
+        self.addCleanup(lambda: piezas.exists() and piezas.rmdir())
         for n, v in {"conf": lambda: c, "RAIZ": TMP, "textos_sin_rellenar": list}.items():
             mock.patch.object(ensayo, n, v).start()
         ensayo.guardar("reiniciados.json", {i: i + "1" for i in "abc"})
@@ -211,7 +264,8 @@ class Red(unittest.TestCase):
             self.assertEqual(len(falta), len(dice), falta)
             for a, b in zip(falta, dice):
                 self.assertIn(b, a)
-        negado("", "nombre", "haya probado la copia", "la prueba cerrada")
+        negado("", "nombre", "haya probado la copia", "la prueba cerrada", "npm ci")
+        piezas.mkdir(parents=True)
         c["moneda"] = {"nombre": "Prueba", "simbolo": "PRB"}
         prueba.write_text(json.dumps(buena | {"simulacion": True}))
         negado("0a1b2c3d4e5f6072", "haya probado la copia", "la prueba cerrada")
@@ -222,6 +276,8 @@ class Red(unittest.TestCase):
         ensayo.contratos("definitivo", True, "0a1b2c3d4e5f6071", "la frase")
         o = gastos[0]
         self.assertEqual([o[o.index(x) + 1] for x in ("--nombre", "--simbolo", "--confirmo-definitivo", "--empresa")], ["Prueba", "PRB", "la frase", "0x" + "2" * 40])
+        # El programa mira antes de crear nada que los puestos se abran con esos ficheros.
+        self.assertEqual(o[o.index("--trabajo") + 1], ",".join(str(TMP / x) for x in ("m2.json", "c2.json", "b2.jsonl")))
         self.assertIn("--si", o)
 
     def test_la_copia_se_guarda_solo_si_cuadra(self):
@@ -280,7 +336,7 @@ class Red(unittest.TestCase):
         ensayo.orden([], [], "", [str(TMP / "vigencia-1/accion.json")])
         self.assertIn("lo que hará si se hace", self.sale.getvalue())  # quien da la orden ve lo que permite
         self.assertEqual(corre.call_args.args[1:4], ("silla", "accion", "ver"))
-        self.assertEqual([o["decisiones"] for o in self.dadas], [{"permitidas": [vig], "vetar": []}] * 2)
+        self.assertEqual([o["decisiones"] for o in self.dadas], [{"permitidas": [vig], "vetar": []}] * 3)
         self.assertEqual({n: b for n, b in publicado.items() if n.startswith("vigencias/")}, {"vigencias/1/vigencia-1.json": b"la vigencia", "vigencias/1/cd": "la campaña".encode()})
         for a in self.ultima["args"].values():
             self.assertIn("--vetar-lo-que-no-conozca", a)
@@ -403,8 +459,79 @@ class Red(unittest.TestCase):
         self.reloj += 75 * 86400
         with self.assertRaises(SystemExit) as x:
             ensayo.mirar()
-        self.assertIn("c: va por la orden 1 y la última es la 2", str(x.exception))
+        self.assertIn("c: va por la orden 1 y la última es la 3", str(x.exception))
         self.assertIn("caduca pronto", str(x.exception))
+
+    def test_mirar_avisa_antes_de_que_un_servidor_se_llene(self):
+        """Con la orden exacta que lo arregla, al 70 % y no cuando ya no contesta."""
+        self.de_verdad.stop()
+        m = {"disco": 23428, "disco_libre": 16000, "memoria": 955, "memoria_libre": 452}
+        run = mock.patch.object(ensayo.subprocess, "run", lambda o, **k: mock.Mock(stdout=json.dumps({"maquina": m}) + "\ntime=… el registro", returncode=0)).start()
+        self.addCleanup(mock.patch.stopall)
+        c = json.loads(json.dumps(C))
+        c["servidores"]["b"] |= {"empresa": "linode", "plan": "g6-nanode-1"}
+        c["servidores"]["c"] |= {"empresa": "vultr", "plan": "vc2-1c-2gb"}
+        mock.patch.object(ensayo, "conf", lambda: c).start()
+        mock.patch.object(nube, "CONF", c).start()
+        self.assertEqual([ensayo.lo_que_queda(i, "x") for i in "abc"], [[], [], []])
+        self.assertIn("b usa el 32 % de su disco (23 GB) y el 53 % de su memoria (0.9 GB)", self.sale.getvalue())
+        m["disco_libre"] = 7000
+        for i, haz in {"a": "no se agranda con una orden", "b": "python3 despliegue/nube.py agrandar b g6-standard-1", "c": "python3 despliegue/nube.py agrandar c vc2-2c-4gb"}.items():
+            [x] = ensayo.lo_que_queda(i, "x")
+            self.assertIn(f"{i}: SE QUEDA SIN DISCO: usa el 70 % de su disco y le quedan 6.8 GB", x)
+            self.assertTrue(x.split(". ")[-1].endswith(haz) or haz in x, x)
+        m |= {"disco_libre": 16000, "memoria_libre": 250}
+        self.assertIn("b: SE QUEDA SIN MEMORIA: usa el 74 % de su memoria", ensayo.lo_que_queda("b", "x")[0])
+        m["disco_libre"] = 1000
+        self.assertIn("SE QUEDA SIN DISCO NI MEMORIA", ensayo.lo_que_queda("b", "x")[0])
+        # Y si ya no contesta, se acuerda de lo último que dijo.
+        mock.patch.object(ensayo, "no_contesta", lambda u: "").start()
+        m.clear()
+        self.assertIn("no dice cuánto disco", ensayo.lo_que_queda("b", "x")[0])
+        ensayo.no_contesta = lambda u: u + " no contesta"
+        [x] = ensayo.lo_que_queda("b", "x")
+        self.assertRegex(x, r"b: NO CONTESTA\. La última vez que contestó, el \d\d-\d\d a las \d\d:\d\d, usaba el 96 % de su disco y el 74 % de su memoria: se habrá quedado sin sitio\. Agrándalo ya")
+        self.assertTrue(x.endswith("python3 despliegue/nube.py agrandar b g6-standard-1"), x)
+        [x] = ensayo.lo_que_queda("a", "x")
+        self.assertIn("hay que pasar sus puestos a un servidor mayor", x)
+        ensayo.guardar("mirado.json", {"b": {"disco": 30, "memoria": 50, "s": 1}})
+        for i, sabe in ("b", "usaba el 30 % de su disco"), ("c", "No se sabe cuánto disco"):
+            [x] = ensayo.lo_que_queda(i, "x")
+            self.assertIn(sabe, x)
+            self.assertIn(f"Prueba a reiniciarlo: python3 despliegue/nube.py reiniciar {i}. Si no vuelve, agrándalo, por si se ha llenado", x)
+        (ensayo.D / "mirado.json").unlink()
+        # Los planes que recomienda son de los que la empresa agranda, y van de menos a más.
+        self.assertEqual({e for e in nube.ESCALONES if hasattr(nube.EMPRESAS[e], "agrandar")}, {"vultr", "linode"})
+        c["servidores"]["c"]["plan"] = nube.ESCALONES["vultr"][-1]
+        self.assertEqual(nube.siguiente("c"), "")
+
+    def test_mirar_avisa_si_nadie_podra_ensenar(self):
+        """La red de una prueba cerrada nació sin esa parte: todo parecía bien y ningún puesto abría una carrera."""
+        red = {"perfil": {"nombre": "ensayo-cerrado"}, "contratos": {"genesis": self.reloj - 60}}
+        self.addCleanup((ensayo.D / "red-ensayo-cerrado.json").unlink)
+        mesas = {"mesas": []}
+        mock.patch.object(ensayo, "bajar", lambda u, plazo=30: json.dumps(mesas).encode()).start()
+
+        def dice(**ensenar):
+            ensayo.guardar("red-ensayo-cerrado.json", red | {"perfil": {"ensenar": ensenar}} if ensenar else red)
+            return ensayo.sin_ensenar("ensayo-cerrado", ensayo.altas())
+        self.assertIn("NO SE PAGA POR ENSEÑAR", dice())
+        self.assertIn("NO SE PAGA POR ENSEÑAR", dice(parte=0, meta=1))
+        self.assertEqual(dice(parte=700), "")  # acaba de empezar
+        red["contratos"]["genesis"] -= 3600
+        self.assertIn("ninguna puerta conoce una carrera", dice(parte=700))
+        mesas["mesas"] = ["http://192.0.2.1:8080"]
+        self.assertEqual(dice(parte=700), "")
+        # Y «mirar» lo dice.
+        ensayo.guardar("vigente.json", {"perfil": "ensayo-cerrado"})
+        mock.patch.object(ensayo, "fallos_fuera", lambda i, p: []).start()
+        mock.patch.object(ensayo, "no_contesta", lambda u: "").start()
+        mock.patch.object(ensayo, "suyos", lambda i, p: ensayo.conf()["servidores"][i]["puestos"]).start()
+        mock.patch.object(ensayo.subprocess, "run", return_value=mock.Mock(stdout="", stderr="", returncode=0)).start()
+        dice()
+        with self.assertRaises(SystemExit) as x:
+            ensayo.mirar()
+        self.assertIn("NO SE PAGA POR ENSEÑAR", str(x.exception))
 
     def test_la_direccion_de_repuesto_avisa_pero_no_frena(self):
         ensayo.guardar("vigente.json", {"perfil": "ensayo-publico"})
@@ -414,7 +541,7 @@ class Red(unittest.TestCase):
         otra, self.sin_numero = ensayo.bajar, True
         mock.patch.object(ensayo, "bajar", lambda u, p=30: b'{"red":{"contratos":{"liquidador":"0xAA"}}}' if u.endswith("/v1/red") else otra(u, p)).start()
         ensayo.orden([], [], "")
-        self.assertEqual(len(self.dadas), 2)
+        self.assertEqual(len(self.dadas), 3)
         with self.assertRaises(SystemExit) as x:
             ensayo.mirar()
         self.assertIn("a: sin repuesto si fallan los nombres", str(x.exception))
@@ -478,6 +605,7 @@ class Rehacer(unittest.TestCase):
         mock.patch.dict(nube.EMPRESAS, dict.fromkeys(nube.EMPRESAS, emp)).start()
         mock.patch.object(nube, "contesta", lambda u: True).start()
         self.sin = set()
+        privadas(*ensayo.CLAVES)
         mock.patch.object(nube, "alta", self.alta).start()
         mock.patch.object(ensayo, "corre", self.nube).start()
         mock.patch.object(ensayo.subprocess, "run", lambda o, **k: mock.Mock(returncode=0, stdout=self.nube(*o))).start()
@@ -493,6 +621,21 @@ class Rehacer(unittest.TestCase):
         with mock.patch.object(nube.sys, "argv", [str(x) for x in o[1:]]), contextlib.redirect_stdout(io.StringIO()) as s:
             nube.main()
         return s.getvalue()
+
+    def test_sin_las_claves_privadas_no_nace_ningun_servidor(self):
+        """Una máquina nace obedeciendo a tres claves para siempre: si nadie las tiene, no serviría para nada."""
+        privadas("K1")
+        self.addCleanup(privadas, *ensayo.CLAVES)
+        with self.assertRaises(SystemExit) as x:
+            ensayo.encender()
+        self.assertIn("la parte privada de K2, K3", str(x.exception))
+        self.assertEqual(ensayo.maquinas(), {})
+        with contextlib.redirect_stdout(io.StringIO()) as sale:
+            ensayo.claves()
+        self.assertIn("aquí están las privadas de K1 en", sale.getvalue())
+        self.assertIn("aquí NO está la parte privada de K2, K3", sale.getvalue())
+        ensayo.encender(recuperar=True)  # al rehacer una perdida, K2 y K3 ya están guardadas en otro sitio
+        self.assertEqual(sorted(ensayo.maquinas()), ["a", "b", "c"])
 
     def test_una_maquina_rehecha_no_hereda_las_claves_de_la_anterior(self):
         ensayo.encender()
@@ -605,6 +748,54 @@ class Nube(unittest.TestCase):
                 nube.precio()
             self.assertIn("ya no ofrece q", str(x.exception))
 
+    def test_agrandar_un_servidor_con_la_red_en_marcha(self):
+        """El tope de gasto no lo impide sin decir qué hay que cambiar; y el plan nuevo queda apuntado, o la próxima vez que se cree uno saldría mal la cuenta."""
+        self.addCleanup(mock.patch.stopall)
+        f = TMP / "conf-agranda.json"
+        c = {"servidores": {"a": {"empresa": "ovh", "plan": "o"}, "b": {"empresa": "linode", "plan": "chico"}}, "tope_mes": 40}
+        f.write_text(json.dumps(c))
+        pedido, reloj = [], [0]
+        mock.patch.object(nube, "RUTA_CONF", f).start()
+        mock.patch.object(nube.Ovh, "precios", lambda s: {"o": 30}).start()
+        mock.patch.object(nube.Linode, "precios", lambda s: {"chico": 5, "medio": 10, "grande": 24.5}).start()
+        mock.patch.object(nube, "pedir", lambda *a: pedido.append(a)).start()
+        mock.patch.object(nube.time, "time", lambda: reloj[0]).start()
+        mock.patch.object(nube.time, "sleep", lambda s: reloj.__setitem__(0, reloj[0] + s)).start()
+        mock.patch.object(nube, "contesta", lambda u: not 20 <= reloj[0] < 90).start()  # se para a los 20 segundos y vuelve a los 90
+        mock.patch.object(nube, "leer", lambda: {i: {"empresa": s["empresa"], "id": i, "ip": "192.0.2.1"} for i, s in c["servidores"].items()}).start()
+
+        def manda(*a):
+            with mock.patch.object(nube, "CONF", json.loads(f.read_text())), mock.patch.object(sys, "argv", ["nube.py", "agrandar", *a]), contextlib.redirect_stdout(io.StringIO()) as s:
+                nube.main()
+            return s.getvalue()
+        for a, dice in ((("b", "grande"), "pon «tope_mes»: 55"), (("b", "ninguno"), "ya no ofrece ninguno"), (("a", "medio"), "en ovh no se hace con una orden"), (("b",), "uso:")):
+            with self.assertRaises(SystemExit) as x:
+                manda(*a)
+            self.assertIn(dice, str(x.exception))
+        self.assertEqual((pedido, json.loads(f.read_text())), ([], c))
+        self.assertIn("ha estado 70 s sin contestar", manda("b", "medio"))
+        self.assertEqual(pedido, [("POST", nube.Linode.base + "/b/resize", {"type": "medio", "migration_type": "warm", "allow_auto_disk_resize": True})])
+        self.assertEqual(json.loads(f.read_text())["servidores"]["b"]["plan"], "medio")
+
+    def test_reiniciar_uno_recien_creado(self):
+        """Visto el 31-12-2026 con uno de Vultr: al crearlo todavía no tiene dirección, y reiniciarlo sin haberla mirado antes acababa en un error que no se entiende."""
+        self.addCleanup(mock.patch.stopall)
+        guardado = {"b": {"empresa": "linode", "id": "7", "ip": ""}}
+        mock.patch.object(nube, "leer", lambda: json.loads(json.dumps(guardado))).start()
+        mock.patch.object(nube, "guardar", guardado.update).start()
+        mock.patch.object(nube, "CONF", C).start()
+        mock.patch.object(nube.Linode, "ver", lambda s, i: ("", "provisioning")).start()
+        hecho = []
+        mock.patch.object(nube, "reiniciar", lambda i, s: hecho.append((i, s["ip"]))).start()
+        mock.patch.object(sys, "argv", ["nube.py", "reiniciar", "b"]).start()
+        with self.assertRaises(SystemExit) as x:
+            nube.main()
+        self.assertIn("b todavía no tiene dirección", str(x.exception))
+        nube.Linode.ver = lambda s, i: ("192.0.2.7", "running")
+        with contextlib.redirect_stdout(io.StringIO()):
+            nube.main()
+        self.assertEqual((hecho, guardado["b"]["ip"]), ([("b", "192.0.2.7")], "192.0.2.7"))
+
     def test_un_servidor_comprado_a_mano(self):
         """En OVH no hay orden que lo cree: se da una línea para pegar, y lleva dentro el mismo primer arranque que los demás."""
         self.addCleanup(mock.patch.stopall)
@@ -620,9 +811,9 @@ class Nube(unittest.TestCase):
                 nube.main()
         manda("crear", "a")
         linea = next(x for x in "\n".join(dicho).splitlines() if x.startswith("echo "))
-        self.assertTrue(linea.endswith("| base64 -d | gunzip | sudo bash; echo HECHO") and "'" not in linea and '"' not in linea)
+        self.assertTrue(linea.split(" ", 2)[2].startswith("| base64 -d | gunzip | sudo bash && echo HECHO || echo NO HA SALIDO BIEN") and "'" not in linea and '"' not in linea)
         self.assertEqual(gzip.decompress(base64.b64decode(linea.split()[1])).decode(), nube.texto("a", guardado["a"]["codigo"]))
-        self.assertLess(len(linea), 4096, "una ventana de órdenes corta las líneas más largas")
+        self.assertLess(len(linea), 4096 - 262, "una ventana de órdenes corta las líneas de 4096 letras, y con las claves y las direcciones de verdad esta ocupa unas 262 más")
         for mala in ("10.0.0.1", "hola"):
             with self.assertRaises((SystemExit, ValueError)):
                 manda("ip", "a", mala)
@@ -632,6 +823,67 @@ class Nube(unittest.TestCase):
             self.assertEqual(nube.EMPRESAS["ovh"].ver("red-a"), ("51.38.1.2", "running"))
         with mock.patch.object(nube, "contesta", lambda u: False):
             self.assertEqual(nube.EMPRESAS["ovh"].ver("red-a"), ("51.38.1.2", "off"))
+
+    def test_la_clave_de_cada_empresa_solo_va_a_su_empresa(self):
+        van = []
+
+        def abrir(r, timeout):
+            van.append(r.get_header("Authorization"))
+            x = mock.MagicMock()
+            x.__enter__.return_value.read.return_value = b"{}"
+            return x
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(nube, "SECRETOS", pathlib.Path(d)), mock.patch.object(nube.urllib.request, "urlopen", abrir):
+            nube.pedir("GET", "https://api.vultr.com/v2/plans")
+            (pathlib.Path(d) / "clave-vultr").write_text("una clave\n")
+            for u in ("https://api.vultr.com/v2/plans", "https://api.linode.com/v4/x", "https://api.ovh.com/1.0/x", "https://api.vultr.com.otro.org/v2/plans"):
+                nube.pedir("GET", u)
+        self.assertEqual(van, [None, "Bearer una clave", None, None, None])
+
+    def test_en_digitalocean_se_espera_a_que_acabe_lo_anterior(self):
+        """Su documentación: con otra acción a medias, «locked» es cierto y la siguiente se rechaza con un 422."""
+        pasos, ocupada = [], [True, True, False]
+
+        def pedir(metodo, url, cuerpo=None):
+            if metodo == "GET":
+                return {"droplet": {"locked": ocupada.pop(0), "status": "off"}}
+            self.assertEqual(ocupada, [], "se le pide otra cosa sin haber acabado la anterior")
+            pasos.append(cuerpo["type"])
+        with mock.patch.object(nube, "pedir", pedir), mock.patch.object(nube.time, "sleep", lambda s: None):
+            nube.DigitalOcean().encender(7)
+        self.assertEqual(pasos, ["power_on"])
+
+    def test_en_una_cuenta_nueva_de_akamai(self):
+        """Las abiertas desde el 9-4-2026 dan otra tarjeta de red si no se pide la de siempre, y sin describirla no crean nada. Y pueden tener un cortafuegos puesto para todo lo nuevo."""
+        with mock.patch.object(nube, "pedir", return_value={"id": 7}) as p:
+            self.assertEqual(nube.Linode().crear({"region": "r", "plan": "p", "imagen": "i"}, "#!/bin/bash", "red-b"), 7)
+        c = p.call_args.args[2]
+        self.assertEqual((c.get("interface_generation"), c.get("firewall_id")), ("legacy_config", -1))
+        self.assertEqual(base64.b64decode(c["metadata"]["user_data"]), b"#!/bin/bash")
+
+    def test_los_dos_guiones_apuntan_las_maquinas_en_el_mismo_sitio(self):
+        """PASOS.md solo pide RED_SECRETOS. Lo que apunta nube.py al crear una máquina lo tiene que encontrar ensayo.py."""
+        import subprocess
+        e = {k: v for k, v in os.environ.items() if k != "RED_ESTADO"} | {"RED_SECRETOS": "/otro/sitio"}
+        r = subprocess.run([sys.executable, "-B", "-c", "import ensayo, nube; print(nube.ESTADO, ensayo.S / 'servidores.json')"], cwd=AQUI, env=e, capture_output=True, text=True)
+        self.assertEqual(r.stdout.split(), ["/otro/sitio/servidores.json"] * 2, r.stderr)
+        # Y ese sitio no puede ser el de la configuración: al crear la primera máquina se mezclarían.
+        r = subprocess.run([sys.executable, "-B", "nube.py", "estado"], cwd=AQUI, env=e | {"RED_CONF": str(TMP / "conf.json"), "RED_ESTADO": str(TMP / "." / "conf.json")}, capture_output=True, text=True)
+        self.assertEqual((r.returncode, "en otro fichero" in r.stderr), (1, True), r.stderr)
+
+    def test_al_reiniciar_se_ve_lo_que_pide_mientras_espera(self):
+        """Con OVH hay que pulsar un botón en su página. Si el aviso saliera al final, nadie lo pulsaría."""
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "servidores.json").write_text(json.dumps({"a": {"id": 1}}))
+            (d / "conf.json").write_text(json.dumps({"servidores": {"a": {}}}))
+            (d / "nube.py").write_text("import pathlib, sys, time\nprint('Pulsa ahora «Reiniciar»', flush=True)\nfor _ in range(60):\n    if pathlib.Path(__file__).with_name('pulsado').exists(): sys.exit(0)\n    time.sleep(.1)\nsys.exit('nadie lo ha pulsado')\n")
+            p = subprocess.Popen([sys.executable, "-B", "-c", f"import ensayo, pathlib; ensayo.AQUI = pathlib.Path({str(d)!r}); ensayo.reiniciar()"], cwd=AQUI, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                 env=os.environ | {"RED_SECRETOS": str(d), "RED_CONF": str(d / "conf.json")})
+            self.assertIn("Pulsa ahora", p.stdout.readline())
+            (d / "pulsado").touch()
+            resto = p.communicate(timeout=20)[0]
+            self.assertEqual(p.returncode, 0, resto)
 
     def test_reiniciar_apaga_de_verdad_y_mira_desde_fuera(self):
         pasos, estado = [], ["active"]

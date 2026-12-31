@@ -19,6 +19,7 @@ import (
 
 	"colmena/interno/aprendido"
 	"colmena/interno/azar"
+	"colmena/interno/examenes"
 	"colmena/interno/notas"
 	"colmena/interno/sobre"
 	"colmena/interno/vigencias"
@@ -45,6 +46,8 @@ type Repetidor struct {
 	// el modelo tal como lo dejó quien lo hizo.
 	Usaba  func(ctx context.Context, semana uint32) ([]string, error)
 	Ensayo bool // solo en pruebas: vale un examen que no es de los de verdad
+	// Corregir pone nota a los exámenes de una nota de la propia red. nil = cada vez.
+	Corregir func(ctx context.Context, azar [32]byte, l [][]byte) ([]examenes.Corregido, error)
 }
 
 // Repetir dice si la nota sale: lo que se examinó es justo lo que había en ese paso de la carrera, y lo de antes, lo que usaba la red; las preguntas son las de esa
@@ -85,6 +88,9 @@ func (r Repetidor) Repetir(ctx context.Context, n notas.Nota) error {
 	if err != nil {
 		return fmt.Errorf("no consigo el examen de %s: %w", n.Donde, err)
 	}
+	if examenes.EsPaquete(b) {
+		return r.deVarios(ctx, n, p.Huella, v.Azar, b)
+	}
 	d, err := os.MkdirTemp("", "nota-")
 	if err != nil {
 		return err
@@ -114,6 +120,81 @@ func (r Repetidor) Repetir(ctx context.Context, n notas.Nota) error {
 		return fmt.Errorf("%w: dice que mejora %d milésimas, y al repetir la cuenta salen %d", ErrNota, n.Mejora, *dice.Mejora)
 	}
 	return nil
+}
+
+// deVarios repite la cuenta de una nota que ha puesto la propia red, con los exámenes de varios ordenadores (interno/examenes): cada uno firmado, todos de lo mismo, y la mejora, la del medio.
+func (r Repetidor) deVarios(ctx context.Context, n notas.Nota, huella string, azar [32]byte, b []byte) error {
+	p, err := examenes.LeerPaquete(b)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrNota, err)
+	}
+	if e := p.Encargo; e.Red != n.Red || e.Semana != n.Semana || e.Carrera != n.Carrera || e.Apunte != n.Apunte || e.Huella != huella || e.Antes != n.Antes || e.Despues != n.Despues || e.Ronda != n.Ronda {
+		return fmt.Errorf("%w: los exámenes no son de lo que dice la nota", ErrNota)
+	}
+	corregir := r.Corregir
+	if corregir == nil {
+		corregir = func(ctx context.Context, azar [32]byte, l [][]byte) ([]examenes.Corregido, error) {
+			e, err := r.Preparar(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return Corregir(ctx, e, azar, l, r.Ensayo)
+		}
+	}
+	var l [][]byte
+	for _, f := range p.Firmas {
+		l = append(l, p.Examenes[f.Cuenta])
+	}
+	cs, err := corregir(ctx, azar, l)
+	if err != nil {
+		return err
+	}
+	var ms []int64
+	for i, c := range cs {
+		if c.NoVale != "" {
+			return fmt.Errorf("%w: el examen de %s %s", ErrNota, p.Firmas[i].Cuenta, c.NoVale)
+		}
+		ms = append(ms, c.Mejora)
+	}
+	if m, hay := examenes.Nota(ms); !hay || m != n.Mejora {
+		return fmt.Errorf("%w: dice que mejora %d milésimas, y de esos exámenes salen %d", ErrNota, n.Mejora, m)
+	}
+	return nil
+}
+
+// maxCorregir es de sobra: tres exámenes de 1.500 preguntas son unos segundos. Detrás esperan las demás notas.
+const maxCorregir = 15 * time.Minute
+
+// Corregir pone nota a unos exámenes con el corrector de la red, desde los textos. Las preguntas se fabrican otra vez con el azar público.
+func Corregir(ctx context.Context, e Entorno, azar [32]byte, l [][]byte, ensayo bool) ([]examenes.Corregido, error) {
+	ctx, fin := context.WithTimeout(ctx, maxCorregir)
+	defer fin()
+	d, err := os.MkdirTemp("", "examenes-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(d)
+	orden := []string{"-m", "premios.nota", "corregir", "--azar", hex.EncodeToString(azar[:])}
+	if ensayo {
+		orden = append(orden, "--ensayo")
+	}
+	for i, b := range l {
+		f := filepath.Join(d, strconv.Itoa(i)+".jsonl")
+		if err := os.WriteFile(f, b, 0o600); err != nil {
+			return nil, err
+		}
+		orden = append(orden, f)
+	}
+	var dice struct {
+		Examenes []examenes.Corregido `json:"examenes"`
+	}
+	if err := e.correr(ctx, cortos, &dice, "NO SALE: ", ErrNota, orden...); err != nil {
+		return nil, err
+	}
+	if len(dice.Examenes) != len(l) {
+		return nil, errors.New("el programa que corrige los exámenes no dice lo que sale de todos")
+	}
+	return dice.Examenes, nil
 }
 
 // Memoria recuerda qué notas salen y cuáles no: los puestos de un servidor repiten la cuenta una vez entre todos. Lo que no se ha podido mirar no se recuerda.

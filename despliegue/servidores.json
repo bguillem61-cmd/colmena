@@ -42,10 +42,10 @@
    "pais": "SE"
   },
   "c": {
-   "empresa": "digitalocean",
-   "region": "ams3",
-   "plan": "s-1vcpu-1gb",
-   "imagen": "ubuntu-24-04-x64",
+   "empresa": "vultr",
+   "region": "ams",
+   "plan": "vc2-1c-1gb",
+   "imagen": 2284,
    "puestos": [
     2,
     5,
@@ -59,6 +59,7 @@
  "dominio": "",
  "cuentas_admitidas": [],
  "dia_prueba_cerrada": 60,
+ "meta_ensenar_prueba_cerrada": 200000,
  "arbitros_de_fuera": [],
  "contestadores_de_reserva": [
   {

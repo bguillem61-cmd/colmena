@@ -47,15 +47,24 @@ var (
 	sinDatos    = 45 * time.Second // corte de una conexión que no avanza
 	esperaCorta = 2 * time.Second  // primera espera entre reintentos
 	reintentos  = 4                // seguidos y sin avanzar nada, por fuente
-	ventana     = 10 * time.Second // cada cuánto se mira si una fuente da lo bastante
+	ventana     = 15 * time.Second // cada cuánto se mira si una fuente da lo bastante
+	buenPlazo   = 2 * time.Minute  // si al paso que va tardaría más en acabar, se prueba con otra
 )
 
 // Bytes por segundo. Con menos del primero, el mismo que exige una puerta a quien baja de ella, una fuente pierde el turno si queda otra por
-// probar. Con menos del segundo no se espera a ninguna: a ese paso no acabaría nunca.
+// probar. También si, al paso que va, tardaría más que buenPlazo en acabar. Con menos de goteo no se espera a ninguna: a ese paso no acabaría nunca.
 const (
 	ritmoMinimo = 32 << 10
 	goteo       = 1 << 10
 )
+
+// exige son los bytes por segundo que tiene que dar una fuente para que se siga con ella, según lo que falte por bajar.
+type exige func(faltan int64) float64
+
+func deSobra(faltan int64) float64 { return max(ritmoMinimo, float64(faltan)/buenPlazo.Seconds()) }
+
+// comoOtra: que no dé mucho menos de lo que dio otra. Si se cambiara por poco, entre dos parecidas se estaría yendo y viniendo.
+func comoOtra(r float64) exige { return func(int64) float64 { return max(goteo, r*2/3) } }
 
 var reSha = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
@@ -71,6 +80,9 @@ func Modelo(ctx context.Context, datos string, man tipos.Manifiesto, avance func
 
 // Libre dice cuántos bytes quedan libres en el disco de una carpeta.
 func Libre(dir string) (uint64, error) { return espacioLibre(dir) }
+
+// Total dice cuántos bytes tiene ese disco.
+func Total(dir string) (uint64, error) { return tamanoDisco(dir) }
 
 // Reserva es lo que los registros de lo que se enseña dejan siempre libre en ese disco: la octava parte, y entre 5 y 8 GB. Con menos de 4 libres un puesto ya no admite a gente nueva
 // (asiento.Limites), y eso no puede pasar por culpa de lo que se guarda aquí.
@@ -516,7 +528,7 @@ func (d *bajada) traer(ctx context.Context, fuentes []string) error {
 		return false
 	}
 	// una sigue con una fuente. err: no se puede seguir con ninguna.
-	una := func(i int, minimo float64, cada time.Duration, veces int) (hecho bool, err error) {
+	una := func(i int, minimo exige, cada time.Duration, veces int) (hecho bool, err error) {
 		for !malas[i] {
 			antes := d.marcar()
 			desde, llega := d.hechos, d.llega.Load()
@@ -536,6 +548,8 @@ func (d *bajada) traer(ctx context.Context, fuentes []string) error {
 				malas[i] = errors.As(err, &ef)
 				if errors.As(err, &l) {
 					lentas[i] = float64(l)
+				} else {
+					delete(lentas, i) // no es que vaya despacio: ha dejado de dar
 				}
 				if l > 0 && l < goteo && d.hechos-desde < 1<<20 { // lo que da una así puede no ser bueno, y no se pierde nada por tirarlo
 					return false, d.volver(antes)
@@ -560,11 +574,10 @@ func (d *bajada) traer(ctx context.Context, fuentes []string) error {
 			if _, lenta := lentas[i]; malas[i] || lenta {
 				continue
 			}
-			minimo, cada, veces := float64(ritmoMinimo), ventana, 1
-			if !quedan(i) { // es la última: basta con que no vaya mucho peor que la mejor de las lentas
-				minimo, cada = goteo, 6*ventana
-				for _, r := range lentas {
-					minimo = max(minimo, r/2)
+			minimo, cada, veces := exige(deSobra), ventana, 1
+			if !quedan(i) { // es la última: basta con que no vaya peor que la mejor de las que ya se han probado
+				if minimo = comoOtra(mejorDe(lentas, i)); len(lentas) == 0 {
+					cada = 6 * ventana
 				}
 			}
 			// Con una que no contesta se insiste solo si es la única, si antes sí daba o si no contesta nadie, que será cosa de esta conexión.
@@ -579,10 +592,15 @@ func (d *bajada) traer(ctx context.Context, fuentes []string) error {
 			}
 		}
 	}
-	// Quizá lo lento sea la conexión de aquí: se sigue con las que más daban y con más paciencia.
-	mejores := slices.SortedFunc(maps.Keys(lentas), func(i, j int) int { return cmp.Compare(lentas[j], lentas[i]) })
-	for _, i := range mejores[:min(len(mejores), 3)] {
-		if hecho, err := una(i, max(goteo, lentas[i]/2), 6*ventana, reintentos); hecho || err != nil {
+	// Quizá lo lento sea la conexión de aquí: se sigue con la que más daba, y se cambia solo si pasa a dar menos de lo que dio otra. Mientras llegue algo no se deja de bajar.
+	for {
+		maps.DeleteFunc(lentas, func(i int, r float64) bool { return malas[i] || r < goteo })
+		mejores := slices.SortedFunc(maps.Keys(lentas), func(i, j int) int { return cmp.Or(cmp.Compare(lentas[j], lentas[i]), i-j) })
+		if len(mejores) == 0 {
+			break
+		}
+		i := mejores[0]
+		if hecho, err := una(i, comoOtra(mejorDe(lentas, i)), 2*ventana, reintentos); hecho || err != nil {
 			return err
 		}
 	}
@@ -590,6 +608,16 @@ func (d *bajada) traer(ctx context.Context, fuentes []string) error {
 		fallos = append(fallos[:8:8], fmt.Sprintf("y %d fallos más", n-8))
 	}
 	return fmt.Errorf("no se ha podido bajar %s. Comprueba la conexión a internet y vuelve a intentarlo: lo ya bajado se aprovecha. Detalle: %s", filepath.Base(d.ruta), strings.Join(fallos, "; "))
+}
+
+// mejorDe es lo que más ha dado alguna de esas fuentes, sin contar una.
+func mejorDe(ritmos map[int]float64, menos int) (r float64) {
+	for i, x := range ritmos {
+		if i != menos {
+			r = max(r, x)
+		}
+	}
+	return r
 }
 
 // terminar asegura los datos en el disco y pone el nombre final de una sola vez.
@@ -651,18 +679,19 @@ func (e errLenta) Error() string {
 	return fmt.Sprintf("va demasiado despacio, a %s por segundo", Tamano(int64(e)))
 }
 
-// vigilar corta una fuente si en alguna ventana da menos de esos bytes por segundo. Cuenta todo su tiempo, también las esperas entre
-// reintentos: si no, bastaría con dar un byte y cortar, una y otra vez.
-func (d *bajada) vigilar(ctx context.Context, cortar context.CancelCauseFunc, minimo float64, cada time.Duration) {
+// vigilar corta una fuente si en alguna ventana da menos de lo que se le exige. Cuenta todo su tiempo, también las esperas entre
+// reintentos: si no, bastaría con dar un byte y cortar, una y otra vez. faltan son los bytes que faltaban al empezar con ella.
+func (d *bajada) vigilar(ctx context.Context, cortar context.CancelCauseFunc, minimo exige, faltan int64, cada time.Duration) {
 	t := time.NewTicker(cada)
 	defer t.Stop()
-	for antes := d.llega.Load(); ; {
+	empezo := d.llega.Load()
+	for antes := empezo; ; {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 			ya := d.llega.Load()
-			if r := float64(ya-antes) / cada.Seconds(); r < minimo {
+			if r := float64(ya-antes) / cada.Seconds(); r < minimo(faltan-(ya-empezo)) {
 				cortar(errLenta(r))
 				return
 			}
@@ -672,7 +701,7 @@ func (d *bajada) vigilar(ctx context.Context, cortar context.CancelCauseFunc, mi
 }
 
 // fuente sigue bajando de una fuente hasta completar el tamaño, con reintentos.
-func (d *bajada) fuente(ctx context.Context, u string, minimo float64, cada time.Duration, reintentos int) (err error) {
+func (d *bajada) fuente(ctx context.Context, u string, minimo exige, cada time.Duration, reintentos int) (err error) {
 	partes := strings.Split(u, "|")
 	for i := range partes {
 		partes[i] = strings.TrimSpace(partes[i])
@@ -691,7 +720,7 @@ func (d *bajada) fuente(ctx context.Context, u string, minimo float64, cada time
 			}
 		}
 	}()
-	go d.vigilar(ctx, cortar, minimo, cada)
+	go d.vigilar(ctx, cortar, minimo, d.bytes-d.hechos, cada)
 	c := &cliente{http: d.http, contesta: &d.conecta}
 	defer c.http.CloseIdleConnections()
 	var tam []int64

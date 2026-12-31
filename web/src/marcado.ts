@@ -1,6 +1,7 @@
 // Pinta la respuesta de la IA: títulos, listas, tablas, código y negritas. Todo se crea como texto:
 // una respuesta no puede meter enlaces vivos, imágenes ni programas en la página.
 import { h } from "./dom.ts";
+import { sinFormulas } from "./formulas.ts";
 
 type Nodo = Node;
 
@@ -78,7 +79,7 @@ const celdas = (l: string) =>
     .map((x) => x.replace(/\u0000/g, "|").trim());
 
 export function pintar(texto: string, copiarCodigo?: (t: string) => Node): Nodo[] {
-  const l = texto.replace(/\r\n?/g, "\n").split("\n");
+  const l = sinFormulas(texto.replace(/\r\n?/g, "\n")).split("\n");
   const r: Nodo[] = [];
   let i = 0;
   const especial = (x: string) => /^\s*(#{1,6}\s|>|([-*_])\s*(\2\s*){2,}$)/.test(x) || VALLA.test(x) || LISTA.test(x);

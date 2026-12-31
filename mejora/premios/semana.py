@@ -25,6 +25,7 @@ APORTE = re.compile(r"[0-9]{6,9}-(0x[0-9a-f]{40})-([0-9]{18})\.sobre")
 APARTE = {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras"}
 APARTE_AJUSTES = {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", "segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}
 APARTE_RELEVO = {"primera", "desde", "hasta", "final"}
+SEMANAS_DE_ANTES = 40  # las que se miran hacia atrás para no pagar dos veces la misma mejora (interno/notas)
 
 
 class NoVale(ValueError):
@@ -322,7 +323,7 @@ def de_un_puesto(red: dict, cad, base: str, fichero, e: int, carrera: str, ultim
         pide(dice["ultimo"] == ultimo, "la cadena no acaba donde dicen las cuentas")
         empresa, admitidas = {x.lower() for x in red["cuentas_empresa"]}, {x.lower() for x in red.get("cuentas_admitidas") or ()}
         u = ensenado(d, ultimo, desde, hasta, [x["nombre"] for x in dice["malas"]], lambda c: c in empresa or bool(admitidas) and c not in admitidas)
-    return {"carrera": carrera, "ultimo": ultimo, "nota": nota, "mejora": aprobada["mejora"] if aprobada else 0, "unidades": u, "malas": dice["malas"]}
+    return {"carrera": carrera, "ultimo": ultimo, "nota": nota, "mejora": sin_lo_ya_dicho(aprobada, lambda w: nota_de(red, cad, fichero, w)), "unidades": u, "malas": dice["malas"]}
 
 
 def nota_de(red: dict, cad, fichero, e: int) -> dict | None:
@@ -334,6 +335,15 @@ def nota_de(red: dict, cad, fichero, e: int) -> dict | None:
         return None
     n = leer_nota(fichero(a[0], a[2]))
     return n | {"sha256": a[0]} if n and n["red"] == c["liquidador"].lower() and n["semana"] == e else None
+
+
+def sin_lo_ya_dicho(n: dict | None, de) -> int:
+    """La mejora que se paga por una nota: la que dice, menos la más alta de las 40 semanas anteriores que se compare con lo mismo. Mientras la IA de todos no cambia, cada nota vuelve a medir todo lo aprendido
+    desde entonces: sin esto, una mejora se pagaría otra vez cada semana. `de`: da la nota de una semana, o None."""
+    if not n or not n["mejora"]:
+        return 0
+    otras = [x for x in map(de, range(max(0, n["semana"] - SEMANAS_DE_ANTES), n["semana"])) if x and x.get("antes") == n.get("antes")]
+    return max(0, n["mejora"] - max((x["mejora"] for x in otras), default=0))
 
 
 def main() -> None:

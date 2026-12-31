@@ -6,6 +6,7 @@
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -116,6 +117,91 @@ def test_lo_aprendido_es_lo_del_conversor_oficial(tmp_path):
     mio = {t.name: np.array(t.data).reshape(tuple(int(d) for d in reversed(t.shape[:2]))) for t in GGUFReader(str(pc.anadido_gguf(x, formas, CONF, 16, tmp_path / "a.gguf"))).tensors}
     oficial = leer_gguf(tmp_path / "oficial.gguf")[1]
     assert set(mio) == set(oficial) and all(np.array_equal(mio[n].astype(np.float16), oficial[n]) for n in oficial)
+
+
+def test_se_dice_por_que_ha_caido_el_motor():
+    """El 31-12-2026, en dos RTX 3090, el motor abortó en los exámenes, y del porqué solo quedó «python3.12 _start»."""
+    aborta = "sched_reserve: reserve took 0.86 ms\n/w/ggml/src/ggml-cuda/ggml-cuda.cu:3511: CUDA error\nggml_cuda_compute_forward: MUL_MAT failed\nlibggml-base.so.0(+0x1a) [0x7f]\npython3.12(_start+0x25) [0x62]\n"
+    assert pc.por_que_ha_caido(aborta) == "/w/ggml/src/ggml-cuda/ggml-cuda.cu:3511: CUDA error / ggml_cuda_compute_forward: MUL_MAT failed"
+    assert pc.por_que_ha_caido("el motor no ha podido con un lote de 22 fichas (código 1)\n") == "el motor no ha podido con un lote de 22 fichas (código 1)"
+    assert pc.por_que_ha_caido("") == ""
+
+
+def test_si_falta_memoria_a_mitad_se_escribe_con_menos_a_la_vez(monkeypatch):
+    """Visto en seis RTX 3090: se quedaba sin memoria a mitad del lote, lo repetía con las mismas a la vez y a la tercera se pasaba al servidor, que va varias veces más lento."""
+    from abierto.escribir import Peticion
+
+    pedidas = []
+
+    class Motor(subprocess.Popen):
+        """Contesta dos y se queda sin memoria, hasta que le piden pocas a la vez."""
+        def __init__(self, _orden, **k):
+            super().__init__([sys.executable, "-c", """
+import json, sys
+q = json.load(sys.stdin)
+print(json.dumps({"abierto": 0.1}))
+pocas = q["ranuras"] <= 13
+for i in range(len(q["peticiones"]) if pocas else 2):
+    print(json.dumps({"i": i, "f": [q["ranuras"]], "x": "fin"}), flush=True)
+if not pocas:
+    sys.exit("CUDA error: out of memory")
+"""], **k)
+            pedidas.append(self)
+
+    man = json.loads((MEJORA / "datos" / "grande" / "manifiesto.json").read_text())
+    e = pc.EscritorLlama("no-hay.gguf", man, {}, {}, filas=20, max_fichas=8, clase=object)
+    monkeypatch.setattr("comun.servidor.carpeta_motor", lambda: Path("/"))
+    monkeypatch.setattr(pc.subprocess, "Popen", Motor)
+    r = e.escribir([Peticion([1, 2, 3], i) for i in range(9)])
+    assert [y["f"][0] for y in r] == [20, 20, 16, 16, 12, 12, 12, 12, 12], "cada vez que falta memoria, menos a la vez; y lo ya escrito no se repite"
+    assert e.rapido and e.filas == 12 and len(pedidas) == 3, "sigue con el rápido, y con las que caben"
+    e.cerrar()
+
+
+def test_en_una_3090_queda_sitio_para_quien_aprende():
+    """24.576 MiB menos lo que ocupa abierto el que aprende: 256 a 476 MiB, medido."""
+    man = json.loads((MEJORA / "datos" / "grande" / "manifiesto.json").read_text())
+    for suyo in (256, 476):
+        e = pc.EscritorLlama("no-hay.gguf", man, {}, {}, clase=object)
+        libre = (24_576 - suyo) << 20
+        e.repartir(libre)
+        assert not e.cache and 14 <= e.filas <= 18 and libre - 21.7e9 - e.filas * (e.POR_RANURA + e.POR_FICHA * e.largo) >= 0.75e9
+        e.cerrar()
+
+
+def test_si_se_para_a_mitad_de_escribir_la_tarjeta_queda_libre(monkeypatch):
+    """Quien aprende vuelve a la tarjeta en cuanto se deja de escribir. Si el escritor sigue vivo no cabe, y el programa creía que este ordenador no podía enseñar: visto en una RTX 3090."""
+    from abierto.escribir import Peticion
+
+    class Parar(BaseException):
+        pass
+
+    escritores = []
+
+    class Lento(subprocess.Popen):
+        def __init__(self, _orden, **k):
+            super().__init__(["sleep", "60"], **k)
+            escritores.append(self)
+
+    man = json.loads((MEJORA / "datos" / "grande" / "manifiesto.json").read_text())
+    e = pc.EscritorLlama("no-hay.gguf", man, {}, {}, filas=2, max_fichas=8, clase=object)
+    monkeypatch.setattr("comun.servidor.carpeta_motor", lambda: Path("/"))
+    monkeypatch.setattr(pc.subprocess, "Popen", Lento)
+
+    def corta(*_):
+        raise Parar
+    antes = signal.signal(signal.SIGALRM, corta)
+    try:
+        signal.setitimer(signal.ITIMER_REAL, 0.5)
+        with pytest.raises(Parar):
+            e.escribir([Peticion([1, 2, 3], 7)])
+        assert len(escritores) == 1 and escritores[0].returncode == -signal.SIGKILL
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, antes)
+        for p in escritores:
+            p.kill()
+        e.cerrar()
 
 
 # --- Con el motor y Unsloth de verdad, y un modelo minúsculo ---

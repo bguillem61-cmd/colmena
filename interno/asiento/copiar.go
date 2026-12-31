@@ -382,6 +382,9 @@ func (a *Asiento) copiarAcuses(ctx context.Context, i int, e uint32) error {
 // copiarEpoca compara la lista entera de una época con todos los demás. Devuelve cuántos contestaron.
 func (a *Asiento) copiarEpoca(ctx context.Context, e uint32) int {
 	errs := a.aTodos(ctx, a.t.Firmar, func(ctx context.Context, i int) error {
+		if a.marcha.callado(i, a.ahora(), entre(a.dias(1)/2, 0, 30*time.Second)) { // un puesto recién ocupado compara todas las semanas sin pagar, una detrás de otra
+			return errCallado
+		}
 		if err := a.copiarAcuses(ctx, i, e); err != nil {
 			return err
 		}

@@ -1,0 +1,148 @@
+// Paquete examenes: el examen de cada semana lo pone la propia red. De él sale la nota, que dice cuánto ha mejorado el modelo.
+//
+// Nadie elige nada. Qué se examina, con qué preguntas y quién contesta sale de los registros de la carrera, que para entonces ya están cerrados, y de un número público que hasta ese momento no
+// sabía nadie. Contestan unos pocos ordenadores de los que enseñan, por sorteo, y firman lo suyo. La nota es la del medio de tres: con uno solo que mienta no cambia.
+package examenes
+
+import (
+	"bytes"
+	"cmp"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"math"
+	"slices"
+	"strings"
+
+	"colmena/interno/azar"
+	"colmena/interno/cadena"
+	"colmena/interno/libro"
+	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
+	"colmena/interno/sobre"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+const (
+	// PorTanda son los que se llaman a la vez, y los que hacen falta para no esperar más.
+	PorTanda = 3
+	// Minimo de exámenes para que haya nota: con uno solo mandaría una persona.
+	Minimo = 2
+	// maxOrden es hasta dónde llega el sorteo.
+	maxOrden = 30
+	// diasAbrir son los DIA que se esperan, acabada la semana, antes de fijar qué se examina: lo que tarda de sobra en llegar a todos el final de la carrera.
+	diasAbrir = 1
+	// diasTanda son los DIA que tienen los que tocan antes de llamar a otros tres, y segundosTanda lo que se les da como poco si en esta red hay sitio.
+	diasTanda, segundosTanda = 2, 600
+	// diasFirmar son los que quedan, desde que valen dos, para juntar las firmas.
+	diasFirmar = 4
+)
+
+// Encargo es lo que hay que examinar de una semana. Lo dice la regla, no una persona: a todos los puestos les sale el mismo.
+type Encargo struct {
+	V         int    `json:"v"`
+	Red       string `json:"red"` // contrato Liquidador, en minúsculas
+	Semana    uint32 `json:"semana"`
+	Carrera   string `json:"carrera"`         // la que se pagaría sin nota
+	Apunte    string `json:"apunte"`          // su último paso cerrado antes de acabar la semana
+	Huella    string `json:"huella"`          // de los números que había aprendido entonces
+	Antes     string `json:"antes,omitempty"` // sha256 de lo aprendido que usaba la red; vacío = el modelo tal como lo dejó quien lo hizo
+	Despues   string `json:"despues"`         // y de lo que había aprendido la carrera
+	Ronda     uint64 `json:"ronda"`           // la de drand de la que salen las preguntas y el sorteo
+	Preguntas int    `json:"preguntas"`
+}
+
+// Fichero son los bytes exactos de un encargo: solo hay una forma de escribir cada uno.
+func (e Encargo) Fichero() []byte {
+	var b bytes.Buffer
+	x := json.NewEncoder(&b)
+	x.SetEscapeHTML(false)
+	if err := x.Encode(e); err != nil {
+		panic(err) // solo lleva textos y números
+	}
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n"))
+}
+
+// LeerEncargo entiende uno.
+func LeerEncargo(b []byte) (e Encargo, err error) {
+	if json.Unmarshal(b, &e) != nil || !bytes.Equal(e.Fichero(), b) {
+		return Encargo{}, errors.New("el encargo del examen no está escrito en la forma acordada")
+	}
+	return e, e.vale()
+}
+
+func (e Encargo) vale() error {
+	if e.V != 1 || !enlace.EsDir(e.Red) || !enlace.EsID(e.Carrera) || !enlace.EsID(e.Apunte) || !enlace.EsID(e.Huella) || e.Antes != "" && !enlace.EsID(e.Antes) || !enlace.EsID(e.Despues) || e.Ronda < 1 ||
+		e.Preguntas < 1 || e.Preguntas > perfil.MaxPreguntas {
+		return errors.New("al encargo del examen le falta algo o lleva un número imposible")
+	}
+	return nil
+}
+
+// Plazos del examen de una semana, en segundos Unix.
+type Plazos struct {
+	Abre   int64 // de la carrera cuenta lo cerrado hasta aquí: lo que se examina ya no cambia
+	Tanda  int64 // cuánto se espera a los que tocan antes de llamar a otros tres
+	Cierra int64 // desde aquí basta con dos exámenes
+	Tope   int64 // lo más tarde que puede caducar la acción que aprueba la nota: después no contaría
+}
+
+// PlazosDe una semana en una red.
+func PlazosDe(red perfil.Red, semana uint32) Plazos {
+	d := red.Perfil.Dia
+	fin := red.Contratos.Genesis + (int64(semana)+1)*red.Perfil.Epoca()
+	p := Plazos{Abre: fin + diasAbrir*d, Tope: fin + (libro.DiasMadurez-cadena.DiasAviso-1)*d}
+	p.Cierra = p.Tope - diasFirmar*d
+	p.Tanda = min(max(diasTanda*d, segundosTanda), (p.Cierra-p.Abre)*3/5)
+	return p
+}
+
+// Ronda es la primera que sale cuando ya no se puede cambiar nada: ni lo que se examina, ni lo que ha hecho cada uno.
+func (p Plazos) Ronda() uint64 { return azar.Ronda(p.Abre) + 1 }
+
+// Llamados son cuántos del sorteo tienen que contestar a una hora, o han tenido que hacerlo.
+func (p Plazos) Llamados(ahora int64) int {
+	if ahora < p.Abre || ahora >= p.Tope {
+		return 0
+	}
+	return int(min(PorTanda*(1+(ahora-p.Abre)/p.Tanda), maxOrden))
+}
+
+// Orden es el del sorteo. Cada cuenta tiene tanta suerte como trabajo suyo se ha comprobado esa semana en esa carrera: repartirse en muchas no da más. Lo que sale de una cuenta depende solo de lo
+// suyo, así que dos puestos que hayan contado un repaso de más o de menos ordenan igual a los otros.
+func Orden(az [32]byte, e Encargo, unidades map[common.Address]int64) []common.Address {
+	type puesto struct {
+		c common.Address
+		k float64
+	}
+	var l []puesto
+	for c, n := range unidades {
+		if n > 0 {
+			l = append(l, puesto{c, -math.Log(suerte(az, e, c)) / float64(n)})
+		}
+	}
+	slices.SortFunc(l, func(a, b puesto) int { return cmp.Or(cmp.Compare(a.k, b.k), bytes.Compare(a.c[:], b.c[:])) })
+	r := make([]common.Address, 0, min(len(l), maxOrden))
+	for _, x := range l[:min(len(l), maxOrden)] {
+		r = append(r, x.c)
+	}
+	return r
+}
+
+// suerte de una cuenta: un número entre 0 y 1, sin llegar a ninguno de los dos.
+func suerte(az [32]byte, e Encargo, c common.Address) float64 {
+	h := sha256.New()
+	h.Write([]byte("rv1/examen/sorteo"))
+	h.Write(az[:])
+	h.Write([]byte(e.Carrera))
+	h.Write(binary.BigEndian.AppendUint32(nil, e.Semana))
+	h.Write(c[:])
+	return (float64(binary.BigEndian.Uint64(h.Sum(nil)[:8])>>11) + 0.5) / (1 << 53)
+}
+
+// Lugar de una cuenta en el sorteo, contando desde 0; -1 si no está.
+func Lugar(orden []common.Address, c common.Address) int { return slices.Index(orden, c) }
+
+func dir(c common.Address) string { return strings.ToLower(sobre.Dir(c)) }

@@ -1,6 +1,7 @@
 """Para probar las carreras abiertas en un solo proceso: mesas de verdad que escuchan en este ordenador y equipos que inventan sus gradientes. Solo para pruebas."""
 
 import hashlib
+import itertools
 import json
 import os
 import threading
@@ -46,19 +47,35 @@ def repasar_todo(cad, claves=None):
 
 
 class Puesta:
-    """Una mesa abierta escuchando. `apagar` la deja como si se hubiera ido la luz: no se despide ni guarda nada."""
+    """Una mesa abierta escuchando. `apagar` la deja como si se hubiera ido la luz: no se despide ni guarda nada. `url`: la dirección que anuncia, si no es la suya."""
 
-    def __init__(self, carpeta, cuenta=None, de=(), puerto=0, clase=rl.MesaRelevo):
+    def __init__(self, carpeta, cuenta=None, de=(), puerto=0, clase=rl.MesaRelevo, url=""):
         self.cuenta = cuenta or cu.Cuenta.nueva()
         if not (carpeta / "mesa.json").exists():
             rl.bajar_carrera(list(de), carpeta)
         self.mesa = clase(carpeta, self.cuenta, "", de)
-        self.web = ms.servidor(self.mesa, puerto, (3000, 60.0))
+        for n in itertools.count():
+            try:
+                self.web = ms.servidor(self.mesa, puerto, (3000, 60.0))
+                break
+            except OSError:  # el puerto de antes: mientras estaba cerrada lo puede haber cogido cualquier conexión de salida de este ordenador
+                if not puerto or n > 100:
+                    raise
+                time.sleep(0.2)
         self.puerto = self.web.server_port
-        self.url = self.mesa.url = f"http://127.0.0.1:{self.puerto}"
+        self.url = f"http://127.0.0.1:{self.puerto}"
+        self.mesa.url = url or self.url
         threading.Thread(target=self.web.serve_forever, args=(0.02,), daemon=True).start()
 
-    def apagar(self):
+    def apagar(self, copiada_en=()):
+        """`copiada_en`: en un momento en que alguna de esas ya tiene lo último que ha cerrado. Lo que se haga con un paso que no ha copiado nadie se pierde con ella, y eso no es un fallo."""
+        def ya():
+            with self.mesa.ojo:
+                if si := any(self.mesa.cad.ultimo in x.mesa.cad.sitios for x in copiada_en):
+                    self.mesa.apagar()
+                return si
+        if copiada_en:
+            hasta(ya, "que otra tenga lo último", 60)
         self.mesa.apagar()
         self.web.shutdown()
         self.web.server_close()
@@ -155,6 +172,11 @@ def hasta(f, que, plazo=30.0):
         time.sleep(0.03)
         hasta.tardo += 0.03
     return r
+
+
+def acaban(es, plazo=90.0) -> None:
+    """Que acaben esos equipos, con el plazo de `hasta`."""
+    hasta(lambda: not any(e.is_alive() for e in es), "que acaben los equipos", plazo)
 
 
 def en_disco(carpeta) -> dict:

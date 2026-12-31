@@ -17,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import firmas
+
 TROZO = 1024
 
 
@@ -169,7 +171,7 @@ def abrir_sobre(b: bytes) -> tuple[dict, bytes]:
     n = struct.unpack_from("<I", b)[0] if len(b) >= 4 else len(b)
     if n > len(b) - 4:
         raise ValueError("mensaje cortado")
-    return json.loads(b[4:4 + n]), b[4 + n:]
+    return firmas.leer_json(b[4:4 + n]), b[4 + n:]
 
 
 # --- Copias del añadido ---

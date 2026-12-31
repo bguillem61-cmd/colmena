@@ -43,7 +43,8 @@ assert h(b"da la copia|"+b)==r.headers["X-Sello"] and c["codigo"]==open(sys.argv
 PY
 prueba "y a nadie más" bash -c '! curl -fsS http://127.0.0.1:8088/copia-llaves.json'
 prueba "nadie más puede leer las claves" bash -c '! sudo -u nobody cat /var/lib/red/claves.json && [ "$(stat -c %a /var/lib/red/claves.json)" = 600 ]'
-prueba "la entrada remota está cerrada" bash -c '! systemctl is-active ssh && nft list ruleset | grep -q "policy drop"'
+prueba "la entrada remota está cerrada" bash -c '! systemctl is-active ssh.service && ! systemctl is-active ssh.socket && [ -z "$(ss -ltnH "sport = :22")" ] && nft list ruleset | grep -q "policy drop"'
+prueba "y no se vuelve a abrir al reiniciar" bash -c '! systemctl is-enabled ssh.service && ! systemctl is-enabled ssh.socket'
 orden() { # número, programa, clave
   python3 - "$1" "$2" "$W" "$(sha "$W/$2")" >"$T/orden.json" <<'PY'
 import json,sys,time

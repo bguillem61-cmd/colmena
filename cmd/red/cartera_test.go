@@ -23,6 +23,7 @@ import (
 	"colmena/interno/cartera"
 	"colmena/interno/merkle"
 	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -182,7 +183,37 @@ func TestCarteraDePuntaAPunta(t *testing.T) {
 	prueba, err := arbol.Prueba(w.Cuenta())
 	ok(t, err)
 	engano := true
+	// Las del contrato Registro saludan con su firma, y una puede entregar recargas pagando ella la comisión.
+	saluda := func(rw http.ResponseWriter, q *http.Request, k *ecdsa.PrivateKey) bool {
+		if q.URL.Path != "/v1/hola" {
+			return false
+		}
+		h, _ := enlace.FirmarHola(k, red.Contratos.Liquidador, q.Host, q.URL.Query().Get("reto"), "prueba", time.Now())
+		json.NewEncoder(rw).Encode(enlace.ConSobre{Sobre: h})
+		return true
+	}
+	recargas := 0
 	puerta := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, q *http.Request) {
+		if saluda(rw, q, serv) {
+			return
+		}
+		if q.URL.Path == "/v1/recargas" {
+			m := map[string]any{}
+			json.NewDecoder(q.Body).Decode(&m)
+			m["v"], m["red"], m["a"] = 1, red.Contratos.Liquidador, red.Contratos.Caja // el destino lo pone la puerta
+			b, _ := json.Marshal(m)
+			var e cartera.Envio
+			err := json.Unmarshal(b, &e)
+			tx := ""
+			if err == nil {
+				tx, err = e.Entregar(ctx, c)
+			}
+			if recargas++; err != nil {
+				t.Error(err)
+			}
+			json.NewEncoder(rw).Encode(enlace.RespuestaRecarga{Tx: tx})
+			return
+		}
 		if q.URL.Path != "/v1/cuentas/"+sobre.Dir(w.Cuenta()) {
 			http.NotFound(rw, q)
 			return
@@ -199,8 +230,11 @@ func TestCarteraDePuntaAPunta(t *testing.T) {
 	}))
 	defer puerta.Close()
 	red.Puertas = []string{"http://127.0.0.1:1", puerta.URL} // la primera está apagada
-	mentirosa := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
-		rw.Write([]byte(`{"pagos":[{"epoca":0,"nuevas":5,"uso":"0","prueba":[]},{"epoca":7,"nuevas":"5","uso":"0","prueba":[]}]}`))
+	fotra, claveOtra := guardarClave(t, dir, "otra", url)
+	mentirosa := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, q *http.Request) {
+		if !saluda(rw, q, claveOtra) {
+			rw.Write([]byte(`{"pagos":[{"epoca":0,"nuevas":5,"uso":"0","prueba":[]},{"epoca":7,"nuevas":"5","uso":"0","prueba":[]}]}`))
+		}
 	}))
 	defer mentirosa.Close()
 	fred2 := filepath.Join(dir, "red2.json")
@@ -218,7 +252,25 @@ func TestCarteraDePuntaAPunta(t *testing.T) {
 	if n, _, mal = ordenar(t, "cartera", "cobrar", "--datos", datos, "--red", fred2); n != 1 || !strings.Contains(mal, "cobran por ti") {
 		t.Fatalf("%d %s", n, mal)
 	}
-	if n, sal, mal = ordenar(t, "cartera", "cobrar", "--datos", datos, "--red", fred2, "--paga", fserv); n != 0 || !strings.Contains(sal, "Cobrado. Transacción: 0x") {
+	// No queda ninguna de las puertas que trae el programa. En el contrato Registro hay dos, y una miente: se cobra con la otra, y de la mentira no se asusta a nadie.
+	fred3 := filepath.Join(dir, "red3.json")
+	sola := red
+	sola.Puertas = []string{"http://127.0.0.1:1"}
+	ok(t, escribirJSON(fred3, sola))
+	if n, _, mal = ordenar(t, "cartera", "cobrar", "--datos", datos, "--red", fred3, "--paga", fserv); n != 1 || !strings.Contains(mal, "en el contrato Registro tampoco") {
+		t.Fatalf("sin nadie en el Registro: %d %s", n, mal)
+	}
+	for _, x := range []struct{ paga, url string }{{fotra, mentirosa.URL}, {fserv, puerta.URL}} {
+		k, err := leerClave(x.paga, false)
+		ok(t, err)
+		c, err := cadena.Abrir(ctx, red, k)
+		ok(t, err)
+		var clave [32]byte
+		copy(clave[12:], crypto.PubkeyToAddress(k.PublicKey).Bytes())
+		_, err = c.(*cadena.Cliente).AnunciarPuerta(ctx, clave, "p"+x.url[strings.LastIndex(x.url, ":")+1:]+".127-0-0-1.local")
+		ok(t, err)
+	}
+	if n, sal, mal = ordenar(t, "cartera", "cobrar", "--datos", datos, "--red", fred3, "--paga", fserv); n != 0 || !strings.Contains(sal, "Cobrado. Transacción: 0x") || strings.Contains(mal, "no coincide") {
 		t.Fatalf("%d %s %s", n, sal, mal)
 	}
 	if n, sal, _ = ordenar(t, "cartera", "cobrar", "--datos", datos, "--red", fred2, "--paga", fserv); n != 0 || !strings.Contains(sal, "nada pendiente") {
@@ -246,6 +298,14 @@ func TestCarteraDePuntaAPunta(t *testing.T) {
 	}
 	doceymedio, _ := new(big.Int).SetString("12500000000000000000", 10)
 	if v := ver(); v.Recargado != doceymedio.String() || v.Saldo != new(big.Int).Sub(mitad, doceymedio).String() {
+		t.Fatalf("%+v", v)
+	}
+	// Sin con qué pagar la comisión, la entrega una puerta. Tampoco para esto hace falta que quede ninguna de las de red.json.
+	if n, sal, mal = ordenar(t, "cartera", "recargar", "7,5", "--si", "--datos", datos, "--red", fred3); n != 0 || !strings.Contains(sal, "Transacción: 0x") || recargas != 1 {
+		t.Fatalf("%d %s %s; ha entregado %d", n, sal, mal, recargas)
+	}
+	veinte, _ := new(big.Int).SetString("20000000000000000000", 10)
+	if v := ver(); v.Recargado != veinte.String() || v.Saldo != new(big.Int).Sub(mitad, veinte).String() {
 		t.Fatalf("%+v", v)
 	}
 	// Solo firmar: otra persona la entrega y el destino no se puede cambiar.

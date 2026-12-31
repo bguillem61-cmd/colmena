@@ -5,6 +5,7 @@
 package sobre
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/sha256"
 	"encoding/base64"
@@ -111,11 +112,38 @@ func Abrir(s tipos.Sobre, tipo string) (Abierto, error) {
 	return Abierto{ID: ID(b), Quien: q, Cuerpo: b}, nil
 }
 
+const maxPartes = 70_000 // en un trabajo caben 64 tareas de 1.024 respuestas
+
+// DeMas dice si un JSON trae muchos más elementos que uno bueno de su tamaño. Cada «0,» de una lista de tareas o de acuses ocupa 48 bytes al leerlo, y otro tanto mientras la lista crece: tres megas de ellos, que comprimidos
+// son tres KB, pedían 240 MB.
+func DeMas(b []byte) bool {
+	coma := []byte{','}
+	n := bytes.Count(b, coma)
+	mal := func() bool { return n > maxPartes && n > len(b)/16 } // las listas largas de verdad son de identificadores
+	for r := b; mal(); {
+		i := bytes.Index(r, []byte(`"f":[`)) // las fichas de una respuesta son números: hay muchas y ocupan poco
+		if i < 0 {
+			return true
+		}
+		r = r[i+5:]
+		j := bytes.IndexByte(r, ']')
+		if j < 0 {
+			j = len(r)
+		}
+		n -= bytes.Count(r[:j], coma)
+		r = r[j:]
+	}
+	return false
+}
+
 // AbrirEn comprueba el sobre y lee el cuerpo en destino rechazando campos desconocidos.
 func AbrirEn(s tipos.Sobre, tipo string, destino any) (Abierto, error) {
 	a, err := Abrir(s, tipo)
 	if err != nil {
 		return a, err
+	}
+	if DeMas(a.Cuerpo) {
+		return a, errors.New("trae más cosas de las que caben en un mensaje")
 	}
 	d := json.NewDecoder(strings.NewReader(string(a.Cuerpo)))
 	d.DisallowUnknownFields()

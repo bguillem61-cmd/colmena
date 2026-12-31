@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -22,6 +24,8 @@ import (
 	"colmena/interno/tipos"
 
 	bolt "go.etcd.io/bbolt"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // sinArbitro es un turno entero en el que solo repasan los voluntarios con historia.
@@ -490,7 +494,7 @@ func TestAvalanchaDeNuevos(t *testing.T) {
 	for _, x := range nuevos {
 		s := x.Recibo(desde, 4)
 		if c, z := b.post(0, "/v1/objetos", cuerpoSobre{s}, nil); c == 200 {
-			bytes += len(s.C) / 4 * 3
+			bytes += len(s.C)/4*3 + porGuardado
 		} else if negados++; c != http.StatusTooManyRequests || z.Error != "lleno" {
 			t.Fatalf("%d %+v", c, z)
 		}
@@ -533,6 +537,10 @@ func TestAvalanchaDeNuevos(t *testing.T) {
 	if c, z := b.post(0, "/v1/objetos", cuerpoSobre{b.r.Repaso(nuevos[0].K, tipos.TDictamen, o, q.J, q.A, libro.Bien)}, nil); c != http.StatusForbidden || z.Error != "sin_historia" {
 		t.Fatalf("%d %+v", c, z)
 	}
+	// Los repasos de quien no está ni apuntado tampoco gastan el último sitio: se inventan sin trabajar.
+	if c, z := b.post(0, "/v1/objetos", cuerpoSobre{b.r.Repaso(b.r.Nodo("nadie").K, tipos.TDictamen, o, q.J, q.A, libro.Bien)}, nil); c != http.StatusTooManyRequests || z.Error != "lleno" {
+		t.Fatalf("%d %+v", c, z)
+	}
 }
 
 // Lo que puede ocupar en un día quien no tiene historia es lo mismo con el reloj del ensayo y con el definitivo, y en
@@ -546,5 +554,546 @@ func TestSitioParaNuevos(t *testing.T) {
 		if turno := int64(p.RondasTurno) * azar.Periodo; turno >= 600 && (l.SinHistoria != turno*(64<<20)/600 || int64(l.AltasTurno) != turno*500/600) {
 			t.Errorf("%s, con turnos de %d s: %+v", nombre, turno, l)
 		}
+	}
+}
+
+// Las primeras seis semanas de una red todos los ordenadores son nuevos. Una avalancha no puede llenar en medio día el disco de un servidor pequeño: tiene que dar tiempo a poner uno mayor.
+func TestUnaAvalanchaNoLlenaElDiscoEnUnDia(t *testing.T) {
+	b := nuevoBanco(t)
+	a, p := b.as[0], perfil.Perfiles["definitivo"]
+	a.c.Red.Perfil.Dia, a.c.Red.Perfil.RondasTurno, a.l = p.Dia, p.RondasTurno, LimitesNormales(p)
+	const GB = int64(1 << 30)
+	dura := func(libre int64, puestos int) (dias int) {
+		a.vecMu.Lock()
+		clear(a.vecinos)
+		for i := 1; i < puestos; i++ {
+			a.vecinos[i] = nil
+		}
+		a.vecMu.Unlock()
+		for ; libre >= int64(a.l.MinNuevos) && dias < 1000; dias++ {
+			a.disco.libre.Store(libre)
+			libre -= a.topeNuevos() * int64(puestos) * 144
+		}
+		return dias
+	}
+	if d := dura(19*GB, 3); d < 15 {
+		t.Errorf("un servidor de 25 GB con tres puestos se llena en %d días", d)
+	}
+	if d := dura(19*GB, 1); d < 15 {
+		t.Errorf("con uno solo, en %d", d)
+	}
+	if d := dura(380*GB, 3); d < 15 {
+		t.Errorf("uno de 400 GB, en %d", d)
+	}
+	for libre, quiero := range map[int64]int64{0: a.l.SinHistoria, 2000 * GB: a.l.SinHistoria, 5 * GB: tipos.MaxRecibo + porGuardado, GB: tipos.MaxRecibo + porGuardado} {
+		if a.disco.libre.Store(libre); a.topeNuevos() != quiero {
+			t.Errorf("con %d bytes libres deja %d por turno", libre, a.topeNuevos())
+		}
+	}
+	a.l.SinHistoria = 0
+	if a.topeNuevos() != 0 {
+		t.Error("sin tope, pone uno")
+	}
+	// Y cuando no cabe más lo dice, y se le olvida al rato.
+	c := nuevoBanco(t)
+	nodos := c.nodos(2)
+	desde, _ := c.r.Reglas.Turnos(0)
+	x := c.as[0]
+	x.l.MinLibre, x.l.MinNuevos, x.l.SinHistoria = 1, 0, 64<<20
+	x.disco.cuando.Store(1 << 62) // que no lo mida: el disco de esta prueba es de mentira
+	x.disco.libre.Store(1)
+	c.reloj.en(c.r.Reglas.InicioTurno(desde+1)-1, 0)
+	x.cuotas.deja(desde, "sin historia", tipos.MaxRecibo, 0)
+	x.cuotas.deja(desde, "sin historia", tipos.MaxRecibo, 1<<40)
+	if n, z := c.post(0, "/v1/objetos", cuerpoSobre{nodos[0].Recibo(desde, 1)}, nil); n != http.StatusTooManyRequests || z.Error != "lleno" {
+		t.Fatalf("%d %+v", n, z)
+	}
+	dice := func() bool { return strings.Contains(string(js(x.Estado().Problemas)), "hace falta un disco mayor") }
+	if !dice() {
+		t.Error("no avisa de que no cabe: ", string(js(x.Estado().Problemas)))
+	}
+	c.reloj.en(c.r.Reglas.InicioTurno(desde+10), 0)
+	x.disco.cuando.Store(0)
+	x.hayDisco(true)
+	if dice() {
+		t.Error("lo sigue diciendo cuando ya ha pasado")
+	}
+}
+
+// Las altas se guardan siempre y se tienen en la memoria. Una avalancha no puede llenar con ellas la de un servidor pequeño, que ya no podría volver a arrancar: llegadas a su parte entran despacio, y las de quien
+// ya trabaja tienen otro sitio.
+func TestLasAltasNoLlenanLaMemoria(t *testing.T) {
+	const caben = 30
+	b := nuevoBanco(t, func(_ *redfalsa.Opciones, b *banco) {
+		b.conf = func(_ int, c *Config) { c.Memoria = 16 * memoriaPorAlta * caben }
+	})
+	desde, _ := b.r.Reglas.Turnos(0)
+	entran := func(que string, turno uint64) (n int) {
+		for i := range 40 {
+			if c, _ := b.post(0, "/v1/objetos", cuerpoSobre{b.r.Nodo(fmt.Sprint(que, i)).Alta(turno, 4)}, nil); c == http.StatusOK {
+				n++
+			}
+		}
+		return n
+	}
+	a := b.as[0]
+	normal := int64(a.l.AltasTurno)
+	avisa := func() bool { return strings.Contains(string(js(a.Estado().Problemas)), "hace falta más memoria") }
+	antes := func(turno uint64) { b.reloj.en(b.r.Reglas.InicioTurno(turno)-libro.MargenAlta-1, 0) }
+	antes(desde + 1)
+	if n := a.topeAltas(false); n != normal || avisa() {
+		t.Error("sin altas ya van despacio: ", n)
+	}
+	for i := range caben { // las que cuentan son las que tienen los seis acuses: las demás no están en la memoria
+		if f := b.entregar(b.r.Nodo(fmt.Sprint("uno", i)).Alta(desde+1, 4)); len(f.Acuses) != 9 {
+			t.Fatalf("la %d no entra: %d acuses", i, len(f.Acuses))
+		}
+	}
+	antes(desde + 20)
+	if n, m := entran("dos", desde+20), entran("uno", desde+20); n != 1 || m != cambiosPorAlta || !avisa() {
+		t.Errorf("con su parte llena entran en un turno %d nuevas y %d cambios, y avisa: %v", n, m, avisa())
+	}
+	if n := a.topeAltas(true); n != normal*altasDeSobra {
+		t.Error("lo que llena la gente nueva frena a quien ya trabaja: ", n)
+	}
+	// Cuanto menos sitio queda, menos entran; y nunca 0, que sería no poner tope.
+	mitad := func(m int64) int64 { a.c.Memoria = m; return a.topeAltas(false) }
+	const mucha = 16 * memoriaPorAlta
+	turnos := diasDeAltas * b.r.Red.Perfil.Dia / (int64(b.r.Red.Perfil.RondasTurno) * azar.Periodo)
+	n := int64(a.altas.Cuantas())
+	if x := mitad(mucha * n); x != max(1, n/turnos/(1+cambiosPorAlta)) || mitad(mucha*n/2) != 1 || mitad(mucha*n/10) != 1 || mitad(mucha*n+mucha) != normal {
+		t.Errorf("con %d altas entran %d, %d y %d", n, x, mitad(mucha*n/2), mitad(mucha*n+mucha))
+	}
+	if a.c.Memoria = mucha * n / 2; a.topeAltas(true) >= normal*altasDeSobra {
+		t.Error("quien ha cobrado una vez puede mandar altas sin tope")
+	}
+	if a.c.Memoria = mucha*n + mucha; a.topeAltas(false) != normal || avisa() {
+		t.Error("ya hay sitio otra vez y lo sigue diciendo")
+	}
+	a.c.Memoria = mucha * n * 2
+	a.vecMu.Lock()
+	a.vecinos[4], a.vecinos[7] = nil, nil
+	a.vecMu.Unlock()
+	if a.topeAltas(false) == normal {
+		t.Error("no cuenta que los tres puestos comparten la memoria")
+	}
+	if a.c.Memoria = 0; a.topeAltas(false) != normal {
+		t.Error("sin saber la memoria, van despacio")
+	}
+}
+
+// Las cuentas de una semana se hacen con todos sus trabajos en la memoria. Si llega más gente de la que aguanta el servidor, se rechazan los que sobran y se dice, en vez de caerse una y otra vez. A quien ya trabaja no se
+// le rechaza nada.
+func TestLosTrabajosCabenEnLaMemoria(t *testing.T) {
+	b := nuevoBanco(t)
+	nodos, e := b.conHistoria(3)
+	desde, _ := b.r.Reglas.Turnos(e)
+	alDia := b.r.Red.Perfil.Dia / (int64(b.r.Red.Perfil.RondasTurno) * azar.Periodo)
+	var nuevos []*redfalsa.Nodo
+	for i := range 12 {
+		x := b.r.Nodo(fmt.Sprint("nuevo", i))
+		if f := b.entregar(x.Alta(desde, 4)); len(f.Acuses) != 9 {
+			t.Fatalf("el alta %d no entra", i)
+		}
+		nuevos = append(nuevos, x)
+	}
+	a := b.as[0]
+	const esperados = 7
+	conSitioPara := func(n int64) int64 { // deja sitio en la memoria para que cada día entren n por turno, además de lo que se espera de quien ya trabaja
+		a.esperan.turno, a.esperan.epoca, a.esperan.n = desde, e, esperados
+		a.c.Memoria = (a.alm.cuantosFinales(e) + int64(a.altas.Cuantas())/2 + esperados + n*alDia) * memoriaPorTrabajo / (tipos.NumPuestos / 3)
+		return a.topeTrabajos(e, desde)
+	}
+	avisa := func() bool { return strings.Contains(string(js(a.Estado().Problemas)), "hace falta más memoria") }
+	if n := conSitioPara(5); n != 5 || avisa() {
+		t.Fatalf("caben 5 por turno y sale %d", n)
+	}
+	b.reloj.en(b.r.Reglas.InicioTurno(desde+1)-1, 0)
+	entran := 0
+	for _, x := range nuevos {
+		if c, z := b.post(0, "/v1/objetos", cuerpoSobre{x.Recibo(desde, 1)}, nil); c == http.StatusOK {
+			entran++
+		} else if c != http.StatusTooManyRequests || z.Error != "lleno" {
+			t.Fatalf("%d %+v", c, z)
+		}
+	}
+	if entran != 5 || !avisa() {
+		t.Errorf("caben 5 por turno y entran %d; avisa: %v", entran, avisa())
+	}
+	for _, x := range nodos {
+		if c, z := b.post(0, "/v1/objetos", cuerpoSobre{x.Recibo(desde, 1)}, nil); c != http.StatusOK {
+			t.Fatalf("a quien ya trabaja se le rechaza: %d %+v", c, z)
+		}
+	}
+	// Cuando deja de pasar, deja de decirse.
+	a.l.MinLibre = 1
+	b.reloj.en(b.r.Reglas.InicioTurno(desde+9), 0)
+	if a.disco.cuando.Store(0); a.hayDisco(false) != nil || avisa() {
+		t.Error("ya no se rechaza nada y lo sigue diciendo: ", string(js(a.Estado().Problemas)))
+	}
+	b.reloj.en(b.r.Reglas.InicioTurno(desde+1)-1, 0)
+	// Los que ya están cuentan: cada vez entran menos, y nunca 0, que sería no poner tope.
+	antes := a.alm.cuantosFinales(e)
+	for _, x := range nodos {
+		b.entregar(x.Recibo(desde, 1))
+	}
+	if n := a.alm.cuantosFinales(e); n != antes+int64(len(nodos)) {
+		t.Errorf("había %d, llegan %d y dice que hay %d", antes, len(nodos), n)
+	}
+	if a.c.Memoria = memoriaPorTrabajo; a.topeTrabajos(e, desde) != 1 {
+		t.Error("sin sitio, el tope es ", a.topeTrabajos(e, desde))
+	}
+	if a.c.Memoria = 0; a.topeTrabajos(e, desde) != 0 {
+		t.Error("sin saber la memoria hay tope")
+	}
+	a.c.Memoria = 90 * memoriaPorTrabajo
+	uno := a.cabenTrabajos()
+	a.vecMu.Lock()
+	a.vecinos[4], a.vecinos[7] = nil, nil
+	a.vecMu.Unlock()
+	if n := a.cabenTrabajos(); uno != 270 || n != 90 {
+		t.Errorf("en un servidor con un puesto caben %d, y con tres, %d en cada uno", uno, n)
+	}
+}
+
+// De la semana pasada se sabe cuánto entregó quien ya trabaja. Se le guarda lo que le falta por entregar en esta, cada vez menos según pasa; y si llegó una avalancha de trabajo inventado en la semana que se pagó, no se le
+// quita por eso más de la mitad del sitio a la gente nueva.
+func TestLoQueSeEsperaDeQuienYaTrabaja(t *testing.T) {
+	b := nuevoBanco(t)
+	nodos, e := b.conHistoria(3)
+	a := b.as[0]
+	if x := a.alm.cuantosFinales(0); a.esperados(e, 0, 1<<40) != x || x < 10 {
+		t.Errorf("la primera semana se esperan %d, y en la que se pagó hubo %d", a.esperados(e, 0, 1<<40), x)
+	}
+	if a.esperan.epoca = 99; a.esperados(e, 0, 10) != 5 {
+		t.Error("de una avalancha se cuenta con más de la mitad de lo que cabe")
+	}
+	desde, hasta := b.r.Reglas.Turnos(e)
+	b.reloj.en(b.r.Reglas.InicioTurno(desde+1)-1, 0)
+	for _, x := range nodos {
+		if c, z := b.post(0, "/v1/objetos", cuerpoSobre{x.Recibo(desde, 1)}, nil); c != http.StatusOK {
+			t.Fatalf("%d %+v", c, z)
+		}
+	}
+	a.historias.mu.Lock()
+	a.historias.m[e+1] = a.historias.m[e]
+	a.historias.mu.Unlock()
+	d, h := b.r.Reglas.Turnos(e + 1)
+	if x, y, z := a.esperados(e+1, d, 1<<40), a.esperados(e+1, h-1, 1<<40), a.esperados(e+1, h, 1<<40); x != 3 || y != 0 || z != 0 || hasta != d {
+		t.Errorf("al empezar la semana siguiente se esperan %d de 3; al acabar, %d y %d", x, y, z)
+	}
+	if n := a.esperados(e-1, d, 1<<40); n != 0 {
+		t.Errorf("sin nadie que haya cobrado se esperan %d", n)
+	}
+}
+
+// Quien ha cobrado una semana tiene su sitio, y no más. Con muchos ordenadores inventados no llena el servidor ni le quita nada a otro que ya trabaja: lo que pasa de su parte compite con la gente nueva. Al reiniciar, el
+// puesto se acuerda de lo que lleva gastado.
+func TestQuienYaCobraTieneSuSitioYNoMas(t *testing.T) {
+	for _, por := range []string{"memoria", "disco"} {
+		t.Run(por, func(t *testing.T) {
+			b := nuevoBanco(t)
+			nodos, e := b.conHistoria(3)
+			desde, _ := b.r.Reglas.Turnos(e)
+			var suyos []*redfalsa.Nodo // de la cuenta del primero
+			for i := range 10 {
+				x := b.r.Nodo(fmt.Sprint("otro", i))
+				x.Cuenta = nodos[0].Cuenta
+				if f := b.entregar(x.Alta(desde, 4)); len(f.Acuses) != 9 {
+					t.Fatalf("el alta %d no entra", i)
+				}
+				suyos = append(suyos, x)
+			}
+			const sitio = 35 // mensajes que caben en la parte del primero
+			cuenta := redfalsa.Dir(nodos[0].Cuenta)
+			ajustar := func(a *Asiento) {
+				p, todos := a.puntosPagados(cuenta, desde)
+				if p == 0 || p >= todos {
+					t.Fatalf("no consta que haya cobrado: %d de %d", p, todos)
+				}
+				veces := float64(todos) / float64(p) * (sitio + .5) * deTodas // para que su parte de la mitad del servidor sea esa
+				if por == "memoria" {
+					a.c.Memoria = int64(math.Ceil(veces)) * memoriaPorTrabajo / (tipos.NumPuestos / 3)
+				} else {
+					hay := int64(veces * semanasEnElDisco * float64(ocupa(suyos[0].Recibo(desde, 1))))
+					a.disco.libre.Store(hay / 2)
+					a.disco.mio.Store(hay - hay/2) // cuenta también lo que ya ocupa: si no, se le dejaría cada vez menos
+				}
+				a.l.SinHistoria = 1 // y a la gente nueva no se le deja nada
+			}
+			ajustar(b.as[0])
+			entran := func(l []*redfalsa.Nodo, turnos ...uint64) (n int) {
+				for _, x := range turnos {
+					b.reloj.en(b.r.Reglas.InicioTurno(x+1)-1, 0)
+					for _, y := range l {
+						if c, z := b.post(0, "/v1/objetos", cuerpoSobre{y.Recibo(x, 1)}, nil); c == http.StatusOK {
+							n++
+						} else if c != http.StatusTooManyRequests || z.Error != "lleno" {
+							t.Fatalf("%d %+v", c, z)
+						}
+					}
+				}
+				return n
+			}
+			if n := entran(suyos, desde, desde+1, desde+2, desde+3, desde+4); n != sitio {
+				t.Errorf("en su parte caben %d y entran %d", sitio, n)
+			}
+			if n := entran(nodos[1:], desde+4); n != 2 {
+				t.Errorf("a los otros dos que ya trabajan les ha quitado el sitio: entran %d", n)
+			}
+			otra := redfalsa.Dir(nodos[1].Cuenta)
+			if n, x := b.as[0].alm.gastado(e, otra); n != 1 || x != ocupa(nodos[1].Recibo(desde+4, 1)) {
+				t.Errorf("de uno que entrega una vez se apuntan %d mensajes y %d bytes", n, x)
+			}
+			b.cerrar(0)
+			b.abrir(0)
+			b.pasos(1, 0)
+			ajustar(b.as[0])
+			if n := entran(suyos, desde+5); n != 0 {
+				t.Errorf("al reiniciar se olvida de lo gastado: entran otros %d", n)
+			}
+			// Entre todos, tampoco: aunque a uno le quede sitio en su parte, si las cuentas de la semana ya no caben en la memoria no entra nada más.
+			if a := b.as[0]; por == "memoria" {
+				a.c.Memoria = a.enLasCuentas(e) * 4 / 5 * memoriaPorTrabajo / (tipos.NumPuestos / 3)
+				if n := entran(nodos[2:], desde+5); n != 0 {
+					t.Error("con las cuentas llenas sigue entrando trabajo")
+				}
+			}
+			// La gente nueva sí le deja sitio, si hay: lo que pasa de su parte es como lo de cualquiera.
+			b.as[0].l.SinHistoria = 0
+			b.as[0].c.Memoria = 0
+			b.as[0].disco.libre.Store(1) // en su parte ya no cabe nada
+			b.as[0].disco.mio.Store(0)
+			if n := entran(suyos, desde+6); n != 10 {
+				t.Errorf("fuera de su parte hay sitio y entran %d", n)
+			}
+			if n, _ := b.as[0].alm.gastado(e, cuenta); n != sitio {
+				t.Errorf("lo que entra con la gente nueva se le apunta: %d", n)
+			}
+			// Cuando se borra la semana, se borran sus gastos.
+			if _, err := b.as[0].alm.podarParte(e, 1<<30); err != nil {
+				t.Fatal(err)
+			}
+			if n, _ := b.as[0].alm.gastado(e, cuenta); n != 0 {
+				t.Error("los gastos de una semana borrada se quedan para siempre")
+			}
+		})
+	}
+}
+
+// tresHanCobrado hace como que en la semana 0 cobraron tres cuentas, con esos puntos, y que ya es la primera semana en la que eso cuenta. Con los ajustes y los servidores de verdad.
+func tresHanCobrado(t *testing.T, puntos ...int64) (b *banco, a *Asiento, l []*redfalsa.Nodo, desde, hasta uint64) {
+	b = deVerdad(t)
+	a = b.as[0]
+	h, todos := map[common.Address]int64{}, int64(0)
+	for i, p := range puntos {
+		x := b.r.Nodo(fmt.Sprint("cobró", i))
+		l, h[redfalsa.Dir(x.Cuenta)], todos = append(l, x), p, todos+p
+	}
+	const e = libro.EpocasHistoria
+	a.historias.m = map[uint32]*historiaDe{e: {h: &libro.Referencia{Puntos: h}, todos: todos}, e + 1: {h: &libro.Referencia{Puntos: h}, todos: todos}}
+	desde, hasta = b.r.Reglas.Turnos(e)
+	return b, a, l, desde, hasta
+}
+
+// Si en la semana de la que sale la historia solo cobraron dos o tres cuentas, ninguna se queda con el servidor: entre todas, la mitad; una, la cuarta parte; y en cada turno, solo lo que toca, para que no se gaste la semana
+// en un rato.
+func TestLoQueCabeEnElSitioPropio(t *testing.T) {
+	for _, por := range []string{"memoria", "disco"} {
+		b, a, l, desde, hasta := tresHanCobrado(t, 80, 15, 5)
+		const e, cada = libro.EpocasHistoria, 100 << 10
+		todo := a.cabenTrabajos()
+		if por == "disco" {
+			a.c.Memoria, a.disco.mio = 0, atomic.Int64{}
+			a.disco.libre.Store(700 << 30)
+			todo = (700<<30 - int64(a.l.MinLibre)) / 3 / semanasEnElDisco / cada
+		} else {
+			a.disco.libre.Store(0)
+		}
+		entra := func(i int, turno uint64) bool {
+			if !a.sitioPropio(redfalsa.Dir(l[i].Cuenta), turno, turno, cada) {
+				return false
+			}
+			b.gasta(a, e, redfalsa.Dir(l[i].Cuenta), 1, cada)
+			return true
+		}
+		son, enUno := make([]int64, 3), int64(0)
+		for turno := desde; turno < hasta; turno++ {
+			for i := range l {
+				for entra(i, turno) {
+					if son[i]++; i == 0 && turno == desde {
+						enUno++
+					}
+				}
+			}
+		}
+		if quiere := todo / 4 / 144; enUno < quiere-1 || enUno > quiere+1 {
+			t.Errorf("%s: en el primer turno la que más cobró mete %d, y le tocan %d", por, enUno, quiere)
+		}
+		// Un poco menos de lo reservado: hacia el final cada turno deja menos, como a los nuevos.
+		for i, parte := range []float64{.25, .075, .025} {
+			if x := float64(son[i]) / float64(todo); x > parte || x < parte*.95 {
+				t.Errorf("%s: a la que cobró %d de cada 100 puntos le caben %.3f del servidor, y se espera %.3f", por, []int{80, 15, 5}[i], x, parte)
+			}
+		}
+	}
+}
+
+// Una cuenta con un solo trabajo bueno, el primero que se comprueba en la semana, y cientos de ordenadores inventados a su nombre, no se queda la semana. Es un ataque que funcionó contra una versión de esto.
+func TestUnTrabajoBuenoNoDaLaSemana(t *testing.T) {
+	b := deVerdad(t)
+	a := b.as[0]
+	desde, _ := b.r.Reglas.Turnos(0)
+	b.reloj.en(b.r.Reglas.InicioTurno(desde)-100, 0)
+	uno := b.r.Nodo("uno")
+	if f := b.entregar(uno.Alta(desde, 4)); len(f.Acuses) != 9 {
+		t.Fatal("no entra el alta")
+	}
+	b.turno(desde, []*redfalsa.Nodo{uno}, 1) // un trabajo, y el árbitro lo repite y le sale bien
+	b.pasos(2, 4*time.Second)
+	if a.vivas.m[0] == nil || a.vivas.m[0].puntos[redfalsa.Dir(uno.Cuenta)] == 0 {
+		t.Fatal("el trabajo bueno no consta")
+	}
+	suyos := b.apuntados(a, "falso", 0, desde)
+	for i := range 400 {
+		x := b.r.Nodo(fmt.Sprint("falso", i))
+		x.Cuenta = uno.Cuenta
+		a.altasMu.Lock()
+		a.altas.Poner(b.r.Leer(x.Alta(desde, 4)))
+		a.altasMu.Unlock()
+		suyos = append(suyos, x)
+	}
+	T := desde + 5
+	c := a.trabajosDeAhora(T)
+	b.reloj.en(b.r.Reglas.InicioTurno(T)+2, 0)
+	entran := int64(0)
+	for _, x := range suyos { // todos por la misma puerta y desde la misma red, vacíos
+		if n, _ := b.post(0, "/v1/objetos?de="+marca("mala", 0), cuerpoSobre{vacio(x, T)}, nil); n == http.StatusOK {
+			entran++
+		}
+	}
+	if entran != c.libre+c.porRed {
+		t.Errorf("desde una sola red le entran %d de 400, y le tocan %d", entran, c.libre+c.porRed)
+	}
+}
+
+// gasta hace como que una cuenta ha entregado n mensajes que han entrado en su sitio.
+func (b *banco) gasta(a *Asiento, e uint32, cuenta common.Address, n int, cada int64) {
+	b.t.Helper()
+	llenarFinales(b.t, a, e, n)
+	if err := a.alm.db.Update(func(tx *bolt.Tx) error {
+		k := junta(n32(e), cuenta[:])
+		x, y := leerGasto(tx.Bucket(bGastos).Get(k))
+		return tx.Bucket(bGastos).Put(k, junta(n64(uint64(x+int64(n))), n64(uint64(y+int64(n)*cada))))
+	}); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+// Con el sitio de las altas lleno, quien ya ha cobrado puede encender y apagar sus ordenadores. Pero una cuenta sola no se queda con las de todas, y entre todas tampoco pasan de lo que se aguantaría cuarenta días.
+func TestQuienYaCobraEnciendeAunqueNoQuepanAltasNuevas(t *testing.T) {
+	b := nuevoBanco(t)
+	nodos, e := b.conHistoria(3)
+	desde, _ := b.r.Reglas.Turnos(e)
+	for i := range 20 {
+		b.entregar(b.r.Nodo(fmt.Sprint("relleno", i)).Alta(desde, 4))
+	}
+	a := b.as[0]
+	a.c.Memoria = 16 * memoriaPorAlta * 15 // las de la gente nueva ya han pasado de su parte
+	b.reloj.en(b.r.Reglas.InicioTurno(desde)-libro.MargenAlta-1, 0)
+	entran := func(que string, n int, de *redfalsa.Nodo) (si int) {
+		for i := range n {
+			x := b.r.Nodo(fmt.Sprint(que, i))
+			if de != nil {
+				x.Cuenta = de.Cuenta
+			}
+			if c, z := b.post(0, "/v1/objetos", cuerpoSobre{x.Alta(desde, 4)}, nil); c == http.StatusOK {
+				si++
+			} else if c != http.StatusTooManyRequests || z.Error != "lleno" {
+				t.Fatalf("%d %+v", c, z)
+			}
+		}
+		return si
+	}
+	if n := entran("nuevo", 5, nil); n > 1 {
+		t.Fatalf("con su sitio lleno entran %d nuevas", n)
+	}
+	if n := entran("suyo", pocasAltas+10, nodos[0]); n != pocasAltas {
+		t.Errorf("entre todas las cuentas que ya han cobrado pueden gastar %d al día, y una sola gasta %d", pocasAltas, n)
+	}
+	// Con más memoria, según sus puntos, y ninguna más de la mitad de las de ese día.
+	a.c.Memoria = 4 * memoriaPorAlta * diasDeAltas * 1000
+	buena := redfalsa.Dir(nodos[0].Cuenta)
+	for _, x := range []struct{ suyos, toca int64 }{{1, 100}, {3, 300}, {9, 500}} {
+		a.historias.m[e] = &historiaDe{h: &libro.Referencia{Puntos: map[common.Address]int64{buena: x.suyos}}, todos: 10}
+		if l := a.altasDeCuenta(buena, desde); len(l) != 2 || l[0].max != x.toca || l[1].max != 1000 {
+			t.Errorf("con %d de 10 puntos, %+v", x.suyos, l)
+		}
+	}
+	if a.altasDeCuenta(redfalsa.Dir(b.r.Nodo("nadie").Cuenta), desde) != nil {
+		t.Error("quien no ha cobrado tiene altas propias")
+	}
+	if a.c.Memoria = 0; a.altasDeCuenta(buena, desde)[0].max < 1<<30 {
+		t.Error("sin saber la memoria hay tope por cuenta")
+	}
+}
+
+// Si las altas guardadas ya no caben en la memoria, el servidor arranca igual con las que caben y sigue dando acuses. Lo que no hace es firmar cuentas ni frenar las de otros: le saldrían mal.
+func TestUnServidorConDemasiadasAltasArranca(t *testing.T) {
+	const caben = 10
+	b := nuevoBanco(t)
+	desde, _ := b.r.Reglas.Turnos(0)
+	for i := range caben * 2 {
+		b.entregar(b.r.Nodo(fmt.Sprint(i)).Alta(desde, 4))
+	}
+	otra := func(memoria int64) *Asiento {
+		b.cerrar(0)
+		b.conf = func(i int, c *Config) { c.Memoria = memoria }
+		b.abrir(0)
+		return b.as[0]
+	}
+	todas := func(a *Asiento) error { return a.puedeFirmar(0) }
+	if a := otra(2 * 3 * memoriaPorAlta * caben * 2); a.altas.Cuantas() != caben*2 || todas(a) != nil {
+		t.Fatalf("caben las %d y carga %d: %v", caben*2, a.altas.Cuantas(), todas(a))
+	}
+	a := otra(2 * 3 * memoriaPorAlta * caben)
+	if a.altas.Cuantas() != caben || todas(a) == nil || !strings.Contains(string(js(a.Estado().Problemas)), "no caben 10 altas") {
+		t.Fatalf("carga %d y firma cuentas: %v. %s", a.altas.Cuantas(), todas(a) == nil, js(a.Estado().Problemas))
+	}
+	if err := a.puedeFirmar(b.reloj.ahora().UnixMilli()); err != nil {
+		t.Fatal("ya no da acuses: ", err)
+	}
+	if a := otra(0); a.altas.Cuantas() != caben*2 || todas(a) != nil {
+		t.Fatal("con más memoria no vuelve a tenerlas todas")
+	}
+}
+
+// De un ordenador que se enciende y se apaga cada día queda en la memoria lo que hace falta para las semanas que siguen aquí, y no todas las altas de su vida.
+func TestLasAltasViejasNoOcupanMemoria(t *testing.T) {
+	b := nuevoBanco(t)
+	a, x := b.as[0], b.r.Nodo("uno")
+	desde, hasta := b.r.Reglas.Turnos(0)
+	for i := range uint64(6) {
+		b.reloj.en(b.r.Reglas.InicioTurno(desde+i)-libro.MargenAlta-1, 0)
+		b.entregar(x.Alta(desde+i, 1+int(i)))
+	}
+	b.reloj.en(b.r.Reglas.InicioTurno(hasta+1)-libro.MargenAlta-1, 0)
+	b.entregar(x.Alta(hasta+1, 9))
+	otra := func() *Asiento { b.cerrar(0); b.abrir(0); return b.as[0] }
+	if a = otra(); a.altas.Cuantas() != 7 {
+		t.Fatalf("la semana sigue aquí y ya faltan altas suyas: %d", a.altas.Cuantas())
+	}
+	antes, _ := a.misFinales(1)
+	if err := a.alm.cambiarEpoca(0, func(s *estadoEpoca) { s.Borrada = true }); err != nil {
+		t.Fatal(err)
+	}
+	a = otra()
+	if ahora, _ := a.misFinales(1); a.altas.Cuantas() != 2 || fmt.Sprint(antes) != fmt.Sprint(ahora) {
+		t.Fatalf("quedan %d altas en la memoria; para la semana siguiente hacen falta %v y hay %v", a.altas.Cuantas(), antes, ahora)
+	}
+	// Y las del disco, que son todas, no cuentan como que no caben: en una red con años serían muchas más.
+	b.conf = func(_ int, c *Config) { c.Memoria = 2 * 3 * memoriaPorAlta * 3 }
+	if a = otra(); a.altasQueCaben() != 3 || a.altas.Cuantas() != 2 || a.faltanAltas() {
+		t.Fatalf("caben %d, hacen falta 2 y carga %d; dice que faltan: %v", a.altasQueCaben(), a.altas.Cuantas(), a.faltanAltas())
 	}
 }

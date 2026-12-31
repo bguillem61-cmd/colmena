@@ -48,9 +48,10 @@ var (
 	bArbitro    = []byte("arbitro")    // id de recibo → tareaArbitro
 	bCuarentena = []byte("cuarentena") // id → caídas
 	bDeNodo     = []byte("denodo")     // época|nodo|id de un arbitraje final sobre un trabajo suyo → cuándo (ms)
+	bGastos     = []byte("gastos")     // época|cuenta → mensajes|bytes que se han guardado aquí en el sitio propio de esa cuenta
 )
 
-var cajones = [][]byte{bMeta, bSobres, bFichas, bClaves, bMios, bFinales, bTurnos, bAltas, bAzar, bEpocas, bTextos, bPropuestas, bUsos, bPagos, bCargados, bVales, bArbitro, bCuarentena, bDeNodo}
+var cajones = [][]byte{bMeta, bSobres, bFichas, bClaves, bMios, bFinales, bTurnos, bAltas, bAzar, bEpocas, bTextos, bPropuestas, bUsos, bPagos, bCargados, bVales, bArbitro, bCuarentena, bDeNodo, bGastos}
 
 var letraTipo = map[string]byte{tipos.TNodo: 1, tipos.TRecibo: 2, tipos.TDictamen: 3, tipos.TArbitraje: 4, tipos.TVale: 5}
 var tipoLetra = [...]string{"", tipos.TNodo, tipos.TRecibo, tipos.TDictamen, tipos.TArbitraje, tipos.TVale}
@@ -420,8 +421,8 @@ func (m *almacen) asentar(tx *bolt.Tx, g *registro, ahora int64) (bool, error) {
 }
 
 // guardarMio guarda un objeto junto con mi acuse, de una sola vez y en el disco antes de contestar. Si
-// ya le había dado acuse devuelve el de entonces.
-func (m *almacen) guardarMio(o *libro.Objeto, s tipos.Sobre, nuevo acuseG, epoca uint32, ahora int64) (acuseG, bool, error) {
+// ya le había dado acuse devuelve el de entonces. a es la cuenta en cuyo sitio se guarda; vacía, en el de la gente nueva.
+func (m *almacen) guardarMio(o *libro.Objeto, s tipos.Sobre, nuevo acuseG, epoca uint32, ahora int64, a common.Address) (acuseG, bool, error) {
 	paquete, err := empaquetar(s)
 	if err != nil {
 		return acuseG{}, false, err
@@ -475,10 +476,49 @@ func (m *almacen) guardarMio(o *libro.Objeto, s tipos.Sobre, nuevo acuseG, epoca
 				return err
 			}
 		}
+		if a != (common.Address{}) {
+			k := junta(n32(epoca), a[:])
+			n, by := leerGasto(tx.Bucket(bGastos).Get(k))
+			if err := tx.Bucket(bGastos).Put(k, junta(n64(uint64(n+1)), n64(uint64(by+ocupa(s))))); err != nil {
+				return err
+			}
+		}
 		vale = nuevo
 		return ponerJSON(tx, bFichas, id, &g)
 	})
 	return vale, primera, err
+}
+
+// ocupa son los bytes que gasta en el disco un mensaje, contando lo que se guarda además del cuerpo.
+func ocupa(s tipos.Sobre) int64 { return int64(len(s.C)/4*3) + porGuardado }
+
+func leerGasto(v []byte) (n, bytes int64) {
+	if len(v) != 16 {
+		return 0, 0
+	}
+	return int64(binary.BigEndian.Uint64(v)), int64(binary.BigEndian.Uint64(v[8:]))
+}
+
+// gastadoPorTodos son los mensajes de una época que se guardaron aquí en el sitio propio de alguna cuenta.
+func (m *almacen) gastadoPorTodos(e uint32) (todos int64) {
+	m.db.View(func(tx *bolt.Tx) error {
+		c, p := tx.Bucket(bGastos).Cursor(), n32(e)
+		for k, v := c.Seek(p); bytes.HasPrefix(k, p); k, v = c.Next() {
+			n, _ := leerGasto(v)
+			todos += n
+		}
+		return nil
+	})
+	return todos
+}
+
+// gastado es lo que lleva guardado aquí una cuenta en su propio sitio, de una época.
+func (m *almacen) gastado(e uint32, cuenta common.Address) (n, bytes int64) {
+	m.db.View(func(tx *bolt.Tx) error {
+		n, bytes = leerGasto(tx.Bucket(bGastos).Get(junta(n32(e), cuenta[:])))
+		return nil
+	})
+	return n, bytes
 }
 
 // juntar añade acuses de otros puestos. o y s solo hacen falta si el objeto no estaba. Devuelve el
@@ -618,10 +658,22 @@ func (m *almacen) delTurno(t uint64, tipo string, copiados bool) (ids []string) 
 	return ids
 }
 
-func (m *almacen) leerAltas() (*libro.Altas, error) {
-	a := libro.NuevasAltas()
-	err := m.db.View(func(tx *bolt.Tx) error {
+// leerAltas carga las altas finales, sin las que ya no valían al empezar el turno desde. No más de las que caben (0 = todas), y dice cuántas se quedan fuera. En el disco están todas, también las de hace años: las viejas se
+// quitan sobre la marcha, o una red con unos años no cabría aunque le sobrara sitio.
+func (m *almacen) leerAltas(caben int, desde uint64) (a *libro.Altas, fuera int, err error) {
+	a = libro.NuevasAltas()
+	lleno := false
+	err = m.db.View(func(tx *bolt.Tx) error {
 		return tx.Bucket(bAltas).ForEach(func(k, _ []byte) error {
+			if caben > 0 && a.Cuantas() >= caben {
+				if !lleno {
+					lleno = a.Olvidar(desde) <= caben/20 // casi todas valen todavía: no se gana nada volviendo a mirar
+				}
+				if a.Cuantas() >= caben {
+					fuera++
+					return nil
+				}
+			}
 			var g registro
 			hay, err := m.leerFicha(tx, k, &g)
 			if err != nil {
@@ -633,7 +685,8 @@ func (m *almacen) leerAltas() (*libro.Altas, error) {
 			return nil
 		})
 	})
-	return a, err
+	a.Olvidar(desde)
+	return a, fuera, err
 }
 
 // --- Azar ---

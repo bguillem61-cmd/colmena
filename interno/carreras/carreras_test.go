@@ -59,11 +59,26 @@ func (c *comprobadorFalso) comprobar(_ context.Context, carpeta string, desde, h
 	return r, nil
 }
 
+// relojDePruebas anda a saltos en todas partes, como el de Windows, pero nunca da dos veces la misma hora: para Paso, dos vueltas seguidas dentro de un salto son la
+// misma, y la segunda no la da. Con eso fallaba TestMesasMalas solo allí, en las mesas a las que se despacha en un momento.
+func relojDePruebas() func() time.Time {
+	var ultima atomic.Int64
+	return func() time.Time {
+		for {
+			antes := ultima.Load()
+			ahora := max(time.Now().Truncate(time.Second/64).UnixNano(), antes+1)
+			if ultima.CompareAndSwap(antes, ahora) {
+				return time.Unix(0, ahora)
+			}
+		}
+	}
+}
+
 func guarda(t *testing.T, c *comprobadorFalso, cambiar func(*Config)) *Guarda {
 	t.Helper()
 	l := LimitesNormales
 	l.Libre = 0 // que no dependa del disco que le quede a esta máquina
-	cf := Config{Dir: filepath.Join(t.TempDir(), "carreras"), Limites: &l, Local: true, Interesa: func(premios.Conf) bool { return true }, Cobra: func(common.Address) bool { return true }, Comprobar: c.comprobar, Cada: time.Nanosecond}
+	cf := Config{Dir: filepath.Join(t.TempDir(), "carreras"), Limites: &l, Local: true, Interesa: func(premios.Conf) bool { return true }, Cobra: func(common.Address) bool { return true }, Comprobar: c.comprobar, Cada: time.Nanosecond, Ahora: relojDePruebas()}
 	if cambiar != nil {
 		cambiar(&cf)
 	}
@@ -226,7 +241,7 @@ func TestMesasMalas(t *testing.T) {
 		"otros ejercicios":  cambia("/banco", func(w http.ResponseWriter) { io.WriteString(w, "{}") }),
 		"no es una carrera": cambia("/config", func(w http.ResponseWriter) { io.WriteString(w, `{"id":"`+c.ID+`"}`) }),
 		"a gotas": cambia("/fichero", func(w http.ResponseWriter) {
-			for range 200 {
+			for range 6000 { // cinco minutos cada fichero, si no se la corta
 				if _, err := io.WriteString(w, " "); err != nil {
 					return
 				}
@@ -248,17 +263,21 @@ func TestMesasMalas(t *testing.T) {
 			g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas, x.Limites = mesas(m.URL), corto })
 			t0 := time.Now()
 			g.Paso(ctx)
-			if d := time.Since(t0); d > 5*time.Second {
+			if d := time.Since(t0); d > time.Minute { // con los plazos de arriba son cuatro segundos: lo demás es para un ordenador muy lento
 				t.Errorf("ha estado %s con ella", d)
 			}
 			if _, err := g.Semana(ctx, c.ID, c.Ultimo(), 0, 9999); !errors.Is(err, premios.ErrFaltan) {
 				t.Fatalf("con esa mesa sola: %v", err)
 			}
 			g.c.Mesas = mesas(m.URL, buena.URL)
-			for range 2 {
+			s, err := (*Semana)(nil), error(nil)
+			for vuelta := 1; ; vuelta++ { // bastan dos; en un ordenador muy lento, a la buena le hacen falta más para darlo todo con esos plazos
 				g.Paso(ctx)
+				if s, err = g.Semana(ctx, c.ID, c.Ultimo(), 0, 9999); vuelta >= 2 && err == nil || time.Since(t0) > 3*time.Minute {
+					break
+				}
 			}
-			if s, err := g.Semana(ctx, c.ID, c.Ultimo(), 0, 9999); err != nil || s.T != 700 {
+			if err != nil || s.T != 700 {
 				t.Fatalf("con otra que sí los da: %v %v", s, err)
 			}
 		})
@@ -608,7 +627,8 @@ func TestSiFaltaSitioSeVaLoComprobado(t *testing.T) {
 	defer mesa.Close()
 	f := &comprobadorFalso{}
 	g := guarda(t, f, func(x *Config) { x.Mesas = mesas(mesa.URL) })
-	corte := int64(4000) // en las cuentas de los pasos de 1000 y 2000 entra lo de antes de 4000
+	corte := int64(4000)                                                                                                     // en las cuentas de los pasos de 1000 y 2000 entra lo de antes de 4000
+	g.Necesita(Necesidad{Prestado: true, Viva: func(int64) bool { return true }, Pagada: func(int64) bool { return false }}) // un servidor con puestos es también una puerta: prestar no puede quitarles el sitio a ellos
 	g.Necesita(Necesidad{Viva: func(int64) bool { return true }, Corte: func(ms int64) int64 {
 		if ms < 3000 {
 			return corte

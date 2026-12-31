@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Crea, apaga, enciende y borra los servidores del proyecto en empresas distintas.
 
-No usa claves: el entorno las añade a cada petición. El estado (con los códigos de un solo uso)
-se guarda fuera del repositorio.
+La clave de cada empresa se lee de RED_SECRETOS/clave-vultr, clave-linode o clave-digitalocean. Si no está, la pone el
+entorno en cada petición. El estado (con los códigos de un solo uso) se guarda ahí también, fuera del repositorio.
 
   nube.py precio                     lo que cuestan todos al mes, leído ahora de cada empresa; si pasa de «tope_mes», no se crean
   nube.py texto   ID                 enseña el primer arranque de un servidor, sin crearlo
@@ -13,12 +13,17 @@ se guarda fuera del repositorio.
   nube.py copia   ID                 lee la copia cerrada de las llaves de sus puestos
   nube.py apagar | encender | borrar ID
   nube.py reiniciar ID               lo apaga del todo, lo enciende y mira desde fuera que vuelve a contestar
+  nube.py agrandar ID PLAN           lo pasa a un plan con más disco, sin perder nada: está parado uno o dos minutos. No se puede volver atrás
 """
 import base64, gzip, hashlib, hmac, ipaddress, json, os, pathlib, re, secrets, ssl, sys, time, urllib.error, urllib.request
 
 AQUI = pathlib.Path(__file__).resolve().parent
-ESTADO = pathlib.Path(os.environ.get("RED_ESTADO", "/root/herr/secretos/servidores.json"))
-CONF = json.loads(pathlib.Path(os.environ.get("RED_CONF", AQUI / "servidores.json")).read_text())
+SECRETOS = pathlib.Path(os.environ.get("RED_SECRETOS", "/root/herr/secretos"))
+ESTADO = pathlib.Path(os.environ.get("RED_ESTADO") or SECRETOS / "servidores.json")  # donde lo busca ensayo.py
+RUTA_CONF = pathlib.Path(os.environ.get("RED_CONF", AQUI / "servidores.json"))
+if RUTA_CONF.resolve() == ESTADO.resolve():
+    sys.exit(f"RED_CONF es {ESTADO}, donde apunto las máquinas creadas y sus códigos: pon la configuración en otro fichero")
+CONF = json.loads(RUTA_CONF.read_text())
 
 
 def leer():
@@ -36,6 +41,8 @@ def guardar(e):
 def pedir(metodo, url, cuerpo=None, plazo=60):
     d = None if cuerpo is None else json.dumps(cuerpo).encode()
     r = urllib.request.Request(url, data=d, method=metodo, headers={"Content-Type": "application/json", "User-Agent": "despliegue/1"})
+    if (m := re.match(r"https://api\.(vultr|linode|digitalocean)\.com/", url)) and (f := SECRETOS / f"clave-{m[1]}").exists():
+        r.add_unredirected_header("Authorization", "Bearer " + f.read_text().strip())
     try:
         with urllib.request.urlopen(r, timeout=plazo) as x:
             b = x.read()
@@ -58,6 +65,7 @@ class Vultr:
         return (x["main_ip"] if x["main_ip"] != "0.0.0.0" else ""), x["power_status"]
 
     def precios(s): return {x["id"]: x["monthly_cost"] for x in pedir("GET", "https://api.vultr.com/v2/plans?per_page=500")["plans"]}
+    def agrandar(s, i, plan): pedir("PATCH", f"{s.base}/{i}", {"plan": plan})
     def apagar(s, i): pedir("POST", f"{s.base}/halt", {"instance_ids": [i]})
     def encender(s, i): pedir("POST", f"{s.base}/{i}/start")
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
@@ -68,8 +76,10 @@ class Linode:
 
     def crear(s, c, texto, et):
         # La contraseña es obligatoria en su API. Se tira: la entrada remota queda cerrada en el primer arranque.
+        # La tarjeta de red, la de siempre: las cuentas abiertas desde el 9-4-2026 dan otra si no se dice, y con esa hay que describirla o no crean nada.
+        # Y sin su cortafuegos (-1): si la cuenta tiene uno puesto para todo lo nuevo, cerraría el 80 y el 443. El nuestro va en el primer arranque.
         return pedir("POST", s.base, {"region": c["region"], "type": c["plan"], "image": c["imagen"], "label": et, "tags": ["red"],
-                                      "root_pass": secrets.token_urlsafe(40), "booted": True,
+                                      "interface_generation": "legacy_config", "firewall_id": -1, "root_pass": secrets.token_urlsafe(40), "booted": True,
                                       "metadata": {"user_data": base64.b64encode(texto.encode()).decode()}})["id"]
 
     def ver(s, i):
@@ -77,6 +87,7 @@ class Linode:
         return (x["ipv4"] or [""])[0], x["status"]
 
     def precios(s): return {x["id"]: x["price"]["monthly"] for x in pedir("GET", "https://api.linode.com/v4/linode/types?page_size=200")["data"]}
+    def agrandar(s, i, plan): pedir("POST", f"{s.base}/{i}/resize", {"type": plan, "migration_type": "warm", "allow_auto_disk_resize": True})
     def apagar(s, i): pedir("POST", f"{s.base}/{i}/shutdown", {})
     def encender(s, i): pedir("POST", f"{s.base}/{i}/boot", {})
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
@@ -94,8 +105,13 @@ class DigitalOcean:
         return next((n["ip_address"] for n in x["networks"]["v4"] if n["type"] == "public"), ""), x["status"]
 
     def precios(s): return {x["slug"]: x["price_monthly"] for x in pedir("GET", "https://api.digitalocean.com/v2/sizes?per_page=200")["sizes"]}
-    def apagar(s, i): pedir("POST", f"{s.base}/{i}/actions", {"type": "power_off"})
-    def encender(s, i): pedir("POST", f"{s.base}/{i}/actions", {"type": "power_on"})
+    def accion(s, i, que):
+        # Hasta que acaba lo anterior («locked») contesta que no a lo siguiente, y puede decir que está apagada antes de haber acabado de apagarla.
+        esperar(f"DigitalOcean no acaba lo anterior con {i}", 300, lambda: not pedir("GET", f"{s.base}/{i}")["droplet"].get("locked"))
+        pedir("POST", f"{s.base}/{i}/actions", {"type": que})
+
+    def apagar(s, i): s.accion(i, "power_off")
+    def encender(s, i): s.accion(i, "power_on")
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
 
 
@@ -118,7 +134,7 @@ class Ovh:
 
     def crear(self, c, texto, nombre):
         t = base64.b64encode(gzip.compress(texto.encode(), 9, mtime=0)).decode()
-        print(f"\nCuando esté comprado, con Ubuntu 24.04, hay que entrar en él y pegar esta línea entera:\n\necho {t} | base64 -d | gunzip | sudo bash; echo HECHO\n\n"
+        print(f"\nCuando esté comprado, con Ubuntu 24.04, hay que entrar en él y pegar esta línea entera:\n\necho {t} | base64 -d | gunzip | sudo bash && echo HECHO || echo NO HA SALIDO BIEN: copia y manda lo que diga sudo tail -5 /var/log/red-alta.log\n\n"
               f"Lleva un código de un solo uso: no se publica. Después: nube.py ip {nombre.removeprefix('red-')} DIRECCIÓN\n")
         return nombre
 
@@ -133,6 +149,18 @@ class Ovh:
 
 EMPRESAS = {"vultr": Vultr(), "linode": Linode(), "digitalocean": DigitalOcean(), "ovh": Ovh()}
 ENCENDIDO, APAGADO = ("running", "active"), ("stopped", "offline", "off")  # así lo dice cada empresa
+
+
+# De menos a más memoria y disco. Los precios de cada uno, en PASOS.md, «Cuando un servidor se queda corto».
+ESCALONES = {"vultr": ("vc2-1c-1gb", "vc2-1c-2gb", "vc2-2c-4gb", "vc2-4c-8gb", "vc2-6c-16gb"), "linode": ("g6-nanode-1", "g6-standard-1", "g6-standard-2", "g6-standard-4", "g6-standard-6"),
+             "digitalocean": ("s-1vcpu-1gb", "s-1vcpu-2gb", "s-2vcpu-4gb", "s-4vcpu-8gb")}
+
+
+def siguiente(i):
+    """El plan que le toca a un servidor que se queda corto. Vacío si no se puede agrandar con una orden."""
+    c = CONF["servidores"][i]
+    e = ESCALONES.get(c["empresa"], ())
+    return e[e.index(c["plan"]) + 1] if c["plan"] in e[:-1] and hasattr(EMPRESAS[c["empresa"]], "agrandar") else ""
 
 
 def llaves():
@@ -178,7 +206,7 @@ def texto(i, codigo, sin_llaves=False):
             sys.exit("falta «programa» en servidores.json: primero hay que publicar una versión")
     cui = {"id": i, "dir": "/opt/red", "datos": "/var/lib/red", "ordenes": CONF["ordenes"], "llaves": llaves(),
            "servicio": "red.service", "salud": "http://127.0.0.1:8088/v1/salud", "cada": 60}
-    t = (AQUI / "nube.sh.tmpl").read_text()
+    t = re.sub(r"(?m)^ *# .*\n", "", (AQUI / "nube.sh.tmpl").read_text())  # las explicaciones son para quien lee la plantilla: el de OVH tiene que caber en una línea
     for k, v in {"ID": i, "PUESTOS": "" if sin_llaves else ",".join(map(str, c["puestos"])), "COPIA": codigo_copia(), "URL": CONF["programa"]["url"], "SHA": CONF["programa"]["sha256"],
                  "CODIGO": codigo, "CUIDADOR": json.dumps(cui, indent=1)}.items():
         t = t.replace("{{" + k + "}}", v)
@@ -240,20 +268,49 @@ def contesta(u):
         return False
 
 
+def con_direccion(e, i):
+    """Un servidor recién pedido todavía no tenía dirección: se le pregunta a su empresa."""
+    if not e[i].get("ip"):
+        e[i]["ip"] = EMPRESAS[e[i]["empresa"]].ver(e[i]["id"])[0]
+        if not e[i]["ip"]:
+            sys.exit(f"{i} todavía no tiene dirección: espera un minuto y repite")
+        guardar(e)
+    return e[i]
+
+
 def reiniciar(i, s):
     """Apaga del todo y enciende, que es lo que haría un corte de verdad: el cortafuegos y los servicios se cargan de cero."""
     emp = EMPRESAS[s["empresa"]]
     if emp.ver(s["id"])[1] in ENCENDIDO:  # si la vez anterior se quedó a medias, ya está apagado
         emp.apagar(s["id"])
     # Mientras se está apagando ninguna empresa deja encenderlo: hay que esperar a que lo esté del todo.
-    esperar(f"{i} no se apaga", 300, lambda: emp.ver(s["id"])[1] in APAGADO)
+    esperar(f"{i} no se apaga", 1800 if isinstance(emp, Ovh) else 300, lambda: emp.ver(s["id"])[1] in APAGADO)  # en OVH, alguien tiene que ir a pulsar el botón
     emp.encender(s["id"])
     esperar(f"{i} no contesta desde fuera tras reiniciarse", 600, lambda: any(contesta("https://" + n) for n in nombres(s["ip"])))
 
 
+def agrandar(i, s, plan):
+    """Un disco mayor cuando se queda corto, con la red en marcha. Al volver a encenderse, el sistema ocupa el sitio nuevo él solo."""
+    emp = EMPRESAS[s["empresa"]]
+    if not hasattr(emp, "agrandar"):
+        sys.exit(f"en {s['empresa']} no se hace con una orden: o en su página, o se pasan sus puestos a otro servidor (PASOS.md, «De tres servidores a cinco»)")
+    CONF["servidores"][i]["plan"] = plan
+    precio()  # con el plan nuevo: si no existe o pasa del tope, no se toca nada
+    emp.agrandar(s["id"], plan)
+    t, dentro = time.time(), lambda: any(contesta("https://" + n) for n in nombres(s["ip"]))
+    print("pedido: seguirá contestando hasta que la empresa lo pare para cambiarlo", flush=True)
+    esperar(f"{i} no se para: mira en la página de la empresa si está cambiándolo", 3600, lambda: not dentro())
+    parado = time.time()
+    esperar(f"{i} no contesta desde fuera después de agrandarlo", 1800, dentro)
+    c = json.loads(RUTA_CONF.read_text())
+    c["servidores"][i]["plan"] = plan
+    RUTA_CONF.write_text(json.dumps(c, indent=1, ensure_ascii=False) + "\n")
+    print(f"{i} es ahora {plan}: ha tardado {time.time() - t:.0f} s y ha estado {time.time() - parado:.0f} s sin contestar. Apuntado en {RUTA_CONF.name}. Mira que ya usa el disco nuevo: ensayo.py mirar")
+
+
 def precio():
     """Lo que cuestan al mes todos los servidores, leído ahora de cada empresa. Sin impuestos. Si pasa del tope que aceptó la dueña,
-    no se crea ninguno."""
+    no se crea ni se agranda ninguno."""
     total, tablas = 0, {}
     for i, c in CONF["servidores"].items():
         tablas[c["empresa"]] = tablas.get(c["empresa"]) or EMPRESAS[c["empresa"]].precios()
@@ -263,11 +320,11 @@ def precio():
         print(f"{i}: {c['empresa']} {c['plan']}, {tablas[c['empresa']][c['plan']]:.2f} $ al mes")
     print(f"total: {total:.2f} $ al mes, sin impuestos. Tope: {CONF['tope_mes']} $")
     if total > CONF["tope_mes"]:
-        sys.exit("pasa del tope que aceptó la dueña («tope_mes» en servidores.json): no se crea nada")
+        sys.exit(f"pasa del tope que aceptó la dueña, y por eso no se crea ni se cambia nada. Si está de acuerdo con pagar {total:.2f} $ al mes, pon «tope_mes»: {int(total) + 1} en servidores.json y repite la orden")
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("precio", "texto", "crear", "ip", "estado", "alta", "copia", "apagar", "encender", "reiniciar", "borrar"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("precio", "texto", "crear", "ip", "estado", "alta", "copia", "apagar", "encender", "reiniciar", "agrandar", "borrar"):
         sys.exit(__doc__)
     orden, ids = sys.argv[1], [x for x in sys.argv[2:] if x != "--sin-llaves"]
     e = leer()
@@ -287,9 +344,15 @@ def main():
         e[ids[0]]["ip"] = ids[1]
         guardar(e)
         return print(ids[0], "está en", ids[1])
+    if orden == "agrandar":
+        if len(ids) != 2 or ids[0] not in e or ids[0] not in CONF["servidores"]:
+            sys.exit("uso: nube.py agrandar ID PLAN, con un servidor ya creado y un plan de su empresa (PASOS.md, «Cuando un servidor se queda corto»)")
+        return agrandar(ids[0], con_direccion(e, ids[0]), ids[1])
     if len(ids) != 1 or ids[0] not in CONF["servidores"]:
         sys.exit("di qué servidor: " + ", ".join(CONF["servidores"]))
     i = ids[0]
+    if i in e and not e[i].get("ip") and orden in ("alta", "copia", "reiniciar"):
+        con_direccion(e, i)
     if orden == "texto":
         print(texto(i, "CODIGO-DE-PRUEBA"))
         return

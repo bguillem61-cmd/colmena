@@ -53,10 +53,10 @@ export function averias(l: Leido[]): Averia[] {
   return r;
 }
 
-/** nuestros y otros deben salir de la misma puerta para que cuadren. */
-export function ordenadores(l: Leido[]): { nuestros: number; otros: number } | null {
+/** Los que examinan a la IA o los que le enseñan. nuestros y otros deben salir de la misma puerta para que cuadren. */
+export function ordenadores(l: Leido[], cuales: "ordenadores" | "ensenan" = "ordenadores"): { nuestros: number; otros: number } | null {
   const v = l
-    .map((x) => ({ nuestros: num(x.v?.ordenadores?.nuestros), otros: num(x.v?.ordenadores?.otros) }))
+    .map((x) => ({ nuestros: num(x.v?.[cuales]?.nuestros), otros: num(x.v?.[cuales]?.otros) }))
     .filter((x): x is { nuestros: number; otros: number } => x.nuestros !== null && x.otros !== null)
     .sort((a, b) => b.nuestros + b.otros - (a.nuestros + a.otros));
   return v[0] ?? null;
@@ -103,14 +103,20 @@ const senal = (bien: boolean) =>
 
 function pintarCifras(d: Directorio, l: Leido[]): Node {
   const e = t.estado;
-  const o = ordenadores(l);
-  const total = o ? o.nuestros + o.otros : 0;
+  const examinan = ordenadores(l);
+  const ensenan = ordenadores(l, "ensenan");
+  const uno = (x: typeof examinan) => (x ? x.nuestros + x.otros : 0);
+  const o = examinan || ensenan ? { nuestros: (examinan?.nuestros ?? 0) + (ensenan?.nuestros ?? 0), otros: (examinan?.otros ?? 0) + (ensenan?.otros ?? 0) } : null;
+  const total = uno(o);
+  const paso = maximo(l, (v) => v.ensenan?.paso);
   const contestan = maximo(l, (v) => (Array.isArray(v.contestadores) ? v.contestadores.filter((x: any) => x?.en_linea === true).length : null));
   const deOtros = h("i");
   deOtros.style.width = `${total ? (100 * o!.otros) / total : 0}%`;
   return h("section", { clase: "panel esq" },
     h("dl", { clase: "cifras" },
       dato(e.ordenadores, o && numero(total), o && h("span", null, h("span", { clase: "medidor", "aria-hidden": "true" }, deOtros), e.ordenadoresDetalle(numero(o.nuestros), numero(o.otros))), "grande"),
+      dato(e.ensenan, ensenan && numero(uno(ensenan)), ensenan && paso !== null ? e.ensenanDetalle(numero(paso)) : null),
+      dato(e.examinan, examinan && numero(uno(examinan))),
       dato(e.tareas, n0(maximo(l, (v) => v.hoy?.tareas))),
       dato(e.repasos, n0(maximo(l, (v) => v.hoy?.repasos))),
       dato(e.contestan, contestan === null ? null : t.deTantos(numero(contestan), numero(d.red.contestadores.length)), e.contestanDetalle),

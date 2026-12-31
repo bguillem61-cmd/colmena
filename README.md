@@ -12,11 +12,20 @@ Cuatro equipos, en cuatro países, enseñaron juntos a la IA durante 45 minutos.
 En conocimiento general y español bajó un poco, y contesta más largo. Eran ordenadores alquilados por nosotros.
 [Todos los números, con su margen](docs/problema-abierto.md#5-resultados).
 
-El 31 de diciembre de 2026 pusimos en marcha una red de prueba en Arbitrum One, una cadena pública, con los contratos definitivos y una moneda que no vale nada. Todas las
-máquinas las alquilamos y las llevamos nosotros. Enseñaron cuatro ordenadores con tarjetas de casa, en cuatro países, y la red echó sola a uno que hacía trampas. En preguntas
-nuevas de lo que practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2 puntos más, como poco. Se pagó, y dos servidores rehicieron las cuentas y les salió lo mismo. Al
-final apagamos de golpe nuestros servidores: 14 minutos después, y al segundo intento, otro que no está en ninguna lista contestó a alguien nuevo. Lo que no hemos probado: con
-gente que no se conoce, con muchos ordenadores y con días de verdad (los de esa red duraban 90 segundos). [Lo que todavía no es verdad](docs/limites.md).
+El 31 de diciembre de 2026 hicimos dos pruebas en Arbitrum One, una cadena pública, con los contratos definitivos y monedas que no valen nada. Y otras más grandes en redes cerradas
+nuestras. Todas las máquinas las alquilamos y las llevamos nosotros.
+
+- **Enseñar y cobrar.** Enseñaron ordenadores con tarjetas de casa, en varios países. En preguntas nuevas de lo que practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2
+  puntos más, como poco. Cobraron, y al rehacer las cuentas desde cero salió lo mismo. A dos tramposos los echó la red sola.
+- **Mejorar sola.** Con seis tarjetas en cinco países, la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada. Nadie tocó nada. En la moneda de
+  verdad, ese cambio está apagado.
+- **Cien programas a la vez,** por internet, cada uno con su cuenta, en cuatro ordenadores alquilados. Con cien no llegó tarde ninguna entrega; al pasar de 180, alguna sí. La IA era diminuta.
+- **Seguir sin nosotros.** Apagamos de golpe nuestros servidores tres veces. Las tres, alguien nuevo acabó encontrando otro servidor, que le contestó; en dos hubo que arreglar antes algo. Las dos
+  últimas, la mesa de un vecino tomó el mando y se siguió enseñando. En la última, seis carteras nuestras que hacían de otra gente ocuparon los puestos vacíos y pagaron cinco
+  semanas pendientes, sin que nadie les diera la orden. La carrera siguiente hubo que abrirla a mano.
+
+Lo que no hemos probado: con gente que no se conoce, con cien ordenadores de verdad, y con días de verdad (los de esas redes duraban 96 segundos o menos).
+[Lo que todavía no es verdad](docs/limites.md).
 
 ## Qué puede hacer cada ordenador
 
@@ -77,5 +86,5 @@ Licencia: Apache 2.0.
 **In English.** An open AI that improves with everyone's computers. Many computers use it, test it and teach it together, and nobody has to give permission. In our own test, four
 teams in four countries taught a large open model for 45 minutes: on new exercises of the kinds it practised it went from 48.7 to 88.2 right out of 100, and on general
 knowledge and Spanish it dropped slightly (one run, on computers we rented). The network is not open yet and nobody earns anything today: the coin meant to reward that
-work does not exist and is only tested in simulation. There has been no external audit. Documentation is in Spanish for now; the program and the website are in Spanish and
+work does not exist: there are only test coins, worth nothing. There has been no external audit. Documentation is in Spanish for now; the program and the website are in Spanish and
 English.

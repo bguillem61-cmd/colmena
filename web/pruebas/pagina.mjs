@@ -626,7 +626,8 @@ test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () =
   await p.getByText("Contestan 2 de 2 servidores.").waitFor();
   await p.getByText(/Se podrá enviar desde el \d+ de/).first().waitFor(); // lo de la moneda se lee de la cadena, y llega después
   const t = await p.locator("main").innerText();
-  assert.match(t, /Ordenadores ayudando ahora\s+6\s+2 nuestros y 4 de otras personas/);
+  assert.match(t, /Ordenadores ayudando ahora\s+11\s+2 nuestros y 9 de otras personas/); // los que examinan y los que enseñan
+  assert.match(t, /Enseñan a la IA\s+5\s+En la última hora\. La carrera de esta semana va por el paso 41\.\s+Examinan a la IA\s+6/);
   assert.match(t, /Ejercicios resueltos hoy\s+120/);
   for (const x of ["Real", "En pruebas", "Simulado", "No hecho", "Los 9 son nuestros.", "Termina cuando", "No termina"]) assert.ok(t.includes(x), x);
   assert.match(t, /todavía no se puede enviar a otra persona\. Se podrá enviar desde el \d+ de [a-z]+ de \d{4}, como muy tarde/);
@@ -681,7 +682,7 @@ test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () =
   await q.getByText("Ningún servidor contesta ahora mismo.").waitFor();
   assert.equal((await q.locator(".puestos").innerText()).match(/sin datos/g).length, 9);
   const s = await q.locator(".cifras").innerText();
-  assert.equal(s.match(/sin datos/g).length, 5, s);
+  assert.equal(s.match(/sin datos/g).length, 7, s);
   assert.doesNotMatch(s, /\d/);
   await q.foto("estado-sin-datos-movil", { fullPage: true });
   await q.cerrar();

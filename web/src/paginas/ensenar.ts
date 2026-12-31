@@ -51,6 +51,7 @@ export function vistaEnsenar(e: EstadoLocal): VistaEnsenar | null {
   if (x.fase === "error") return v(m.fases.error!, [m.despues.error!], botones, { detalle: x.error, cuenta, mal: true });
   const p = x.progreso;
   if (x.fase === "esperando" && !c) return v(m.sinCarrera, [m.sinCarreraTexto], botones, { cuenta });
+  if (x.fase === "esperando" && x.detalle === "turno") return v(m.turno, [m.turnoTexto], botones, { cuenta });
   return v(m.fases[x.fase] ?? m.fases.preparando!, [
     p?.total ? `${t.mio.bajado(tamano(p.hechos), tamano(p.total))}. ${p.quedan_s ? t.mio.faltan(duracion(p.quedan_s)) : ""}`.trim() : "",
     m.despues[x.fase] ?? "",

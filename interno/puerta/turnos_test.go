@@ -102,7 +102,7 @@ func TestUnoSoloEnTresPuertas(t *testing.T) {
 	pedir := func(libres int) {
 		for _, x := range xs {
 			con(x, func(c *correo, b *buzon) {
-				b.en, b.visto = x.p.nuevaEspera(libres, ahora()), ahora()
+				b.en, b.visto = x.p.nuevaEspera(libres, 0, ahora()), ahora()
 				c.reparte(b, ahora())
 			})
 		}

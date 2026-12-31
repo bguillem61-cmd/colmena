@@ -287,6 +287,9 @@ func (c ConfigMesa) llevar(ctx context.Context, python, codigo, carpeta string, 
 		case "error":
 			ultimoError = s.Texto
 			c.Registro.Printf("dice la mesa: %s", s.Texto)
+		case "aviso": // si se puede entrar en ella desde fuera, por ejemplo: desde dentro no se nota
+			c.Registro.Printf("aviso de la mesa: %s", s.Texto)
+			c.Dice(s.Texto)
 		case "cuenta":
 			if s.Paso != paso {
 				paso = s.Paso

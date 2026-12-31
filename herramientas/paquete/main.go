@@ -481,6 +481,7 @@ func licencias(args []string) error {
 		fmt.Fprintf(&s, "%s\n%s\n%s\n\n%s\n\n", strings.Repeat("=", 78), n, strings.Repeat("=", 78), strings.TrimSpace(t))
 	}
 	bloque("llama.cpp "+descarga.VersionMotor+" (motor de IA, sin modificar)", licenciaLlama)
+	bloque("tokenizer.json de Qwen3.6-35B-A3B-FP8 (vocabulario del modelo, sin modificar)", "Copyright Alibaba Cloud\n\nLicensed under the Apache License, Version 2.0 (the \"License\"). You may obtain a copy of the License at\n\n    http://www.apache.org/licenses/LICENSE-2.0\n")
 	gr, err := exec.Command("go", "env", "GOROOT").Output()
 	if err != nil {
 		return err

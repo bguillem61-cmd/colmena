@@ -1,0 +1,395 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"colmena/interno/aprendido"
+	"colmena/interno/descarga"
+	"colmena/interno/ensenar"
+	"colmena/interno/examenes"
+	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
+	vivas "colmena/interno/sillas"
+	"colmena/interno/sobre"
+	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
+)
+
+// examinador es lo que necesita quien enseña para examinar a la IA cuando le toca: pregunta a los nueve puestos, baja lo que hay que examinar, lo firma con la cartera y se lo entrega a todos.
+type examinador struct {
+	red   perfil.Red
+	datos string
+	firma ensenar.Firmante
+	h     *http.Client
+	sil   *vivas.Seguidor
+	traer *vigencias.Bajadas
+
+	mu      sync.Mutex
+	copia   time.Time                   // cuándo se preguntó por última vez dónde está cada puesto
+	hace    map[uint32]examenes.Encargo // lo que se está examinando, por semana
+	empezo  time.Time                   // cuándo se empezó el último
+	tarda   time.Duration               // y lo que tardó; 0 = no se sabe
+	llevaba struct {                    // por dónde iba hace un rato lo que se está bajando, para decir a qué paso va
+		sha    string
+		hechos int64
+		cuando time.Time
+	}
+	listas [tipos.NumPuestos]examenes.Lista // lo último que dijo cada puesto
+}
+
+// nuevoExaminador, o nil si en esta red no se ponen notas.
+func nuevoExaminador(ctx context.Context, red *perfil.Red, datos string, f ensenar.Firmante) ensenar.Examinador {
+	if red == nil || red.Perfil.Ensenar.Parte == 0 || red.Contratos.Registro == "" {
+		return nil
+	}
+	x := &examinador{red: *red, datos: datos, firma: f, h: enlace.NuevoHTTP(red.Perfil.Nombre == "local"), hace: map[uint32]examenes.Encargo{}}
+	puertas, err := puertasDe(ctx, *red, datos, nil, x.h)
+	if err != nil {
+		return nil
+	}
+	if x.sil, err = vivas.Nuevo(vivas.Config{Red: *red, Cadena: vivas.AbrirPerezosa(*red), HTTP: x.h, Puertas: puertas}); err != nil {
+		return nil // enseñar no depende de esto
+	}
+	x.traer = &vigencias.Bajadas{HTTP: x.h, Puertas: func() []string { return slices.Concat(x.bases(), puertas()) }, Dir: filepath.Join(datos, "bajadas"), Vive: ctx}
+	return x
+}
+
+func (x *examinador) Cada() time.Duration {
+	return min(max(time.Duration(x.red.Perfil.Dia)*time.Second/4, 2*time.Second), 5*time.Minute)
+}
+
+func (x *examinador) puesto(i int) string { return x.sil.URL(i) }
+
+func base(u string, i int) string { return strings.TrimSuffix(u, fmt.Sprintf("/a%d", i+1)) }
+
+// bases son las puertas de los servidores de los nueve puestos.
+func (x *examinador) bases() (l []string) {
+	for i := range tipos.NumPuestos {
+		if u := x.puesto(i); u != "" && !slices.Contains(l, base(u, i)) {
+			l = append(l, base(u, i))
+		}
+	}
+	return l
+}
+
+// preguntar a cada servidor qué se examina. Los puestos de uno mismo dicen lo mismo.
+func (x *examinador) preguntar(ctx context.Context) {
+	if time.Since(x.copia) > min(10*time.Minute, 10*x.Cada()) {
+		x.copia = time.Now()
+		x.sil.Reciente(ctx, 10*time.Minute)
+		x.sil.Copiar(ctx)
+	}
+	var g sync.WaitGroup
+	por := map[string]*examenes.Lista{}
+	for i := range tipos.NumPuestos {
+		u := x.puesto(i)
+		if u == "" || por[base(u, i)] != nil {
+			continue
+		}
+		l := &examenes.Lista{}
+		por[base(u, i)] = l
+		g.Go(func() {
+			c, fin := context.WithTimeout(ctx, 20*time.Second)
+			defer fin()
+			*l, _ = examenes.Ver(c, x.h, u)
+		})
+	}
+	g.Wait()
+	for i := range tipos.NumPuestos {
+		x.listas[i] = examenes.Lista{}
+		if l := por[base(x.puesto(i), i)]; l != nil && x.puesto(i) != "" {
+			x.listas[i] = *l
+		}
+	}
+}
+
+// mayoria de los nueve puestos: menos no pueden hacer trabajar a nadie para nada.
+const mayoria = tipos.NumPuestos/2 + 1
+
+func (x *examinador) Toca(ctx context.Context) (*ensenar.Examen, error) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.preguntar(ctx)
+	yo, ahora := strings.ToLower(x.firma.Cuenta()), time.Now().Unix()
+	toca, falta := map[examenes.Encargo]int{}, map[examenes.Encargo]int{}
+	azar := map[examenes.Encargo]string{}
+	for _, l := range x.listas {
+		for _, e := range l.Examenes {
+			i := slices.Index(e.Orden, yo)
+			if p := examenes.PlazosDe(x.red, e.Encargo.Semana); i < 0 || i >= p.Llamados(ahora) || !strings.EqualFold(e.Encargo.Red, x.red.Contratos.Liquidador) {
+				continue
+			}
+			toca[e.Encargo]++
+			azar[e.Encargo] = e.Azar
+			if !slices.ContainsFunc(e.Tengo, func(f examenes.Firmado) bool { return f.Cuenta == yo }) {
+				falta[e.Encargo]++
+			}
+		}
+	}
+	for _, e := range slices.SortedFunc(maps.Keys(toca), func(a, b examenes.Encargo) int { return cmp.Compare(a.Semana, b.Semana) }) { // primero el que vence antes
+		if toca[e] < mayoria || falta[e] == 0 {
+			continue
+		}
+		if _, _, err := x.hecho(e); err != nil && !x.daTiempo(e.Semana, ahora) {
+			continue // empezarlo solo quitaría tiempo a los que vienen detrás
+		}
+		if b, f, err := x.hecho(e); err == nil { // ya está contestado: a los que les falte, se les da
+			x.dar(ctx, e, f, b)
+			continue
+		}
+		x.hace[e.Semana] = e
+		return &ensenar.Examen{Semana: e.Semana, Preguntas: e.Preguntas, Cabeza: examenes.Cabeza{Encargo: e, Cuenta: yo}.Linea(), Azar: azar[e]}, nil
+	}
+	return nil, nil
+}
+
+// daTiempo dice si un examen que se empiece ahora se puede acabar y firmar antes de que venza. Lo que tarda es lo que tardó aquí el último; si no se sabe, la mitad del plazo, y tres horas como mucho.
+func (x *examinador) daTiempo(semana uint32, ahora int64) bool {
+	p := examenes.PlazosDe(x.red, semana)
+	tarda := int64(x.tarda.Seconds())
+	if tarda == 0 {
+		tarda = min((p.Cierra-p.Abre)/2, 3*3600)
+	}
+	return ahora+tarda+x.red.Perfil.Dia <= p.Tope
+}
+
+func (x *examinador) carpeta(e examenes.Encargo) string {
+	return filepath.Join(ensenar.Carpeta(x.datos), "examenes", fmt.Sprintf("%d-%.16s-%.10s", e.Semana, sobre.ID(e.Fichero()), strings.TrimPrefix(strings.ToLower(x.firma.Cuenta()), "0x")))
+}
+
+// hecho da el examen que ya se contestó en este ordenador, con su firma.
+func (x *examinador) hecho(e examenes.Encargo) (b []byte, f examenes.Firmado, err error) {
+	if b, err = os.ReadFile(x.carpeta(e) + ".jsonl.gz"); err != nil {
+		return nil, f, err
+	}
+	c, err := os.ReadFile(x.carpeta(e) + ".json")
+	if err == nil {
+		err = json.Unmarshal(c, &f)
+	}
+	return b, f, err
+}
+
+// dar un examen a los servidores a los que les falta. Basta con que lo coja uno: los puestos se los copian.
+func (x *examinador) dar(ctx context.Context, e examenes.Encargo, f examenes.Firmado, b []byte) (n int, err error) {
+	var fallos []error
+	vistas := map[string]bool{}
+	for i := range tipos.NumPuestos {
+		u := x.puesto(i)
+		if u == "" || vistas[base(u, i)] || slices.ContainsFunc(x.listas[i].Examenes, func(l examenes.EnLista) bool {
+			return l.Encargo == e && slices.ContainsFunc(l.Tengo, func(y examenes.Firmado) bool { return y.Cuenta == f.Cuenta })
+		}) {
+			continue
+		}
+		vistas[base(u, i)] = true
+		c, fin := context.WithTimeout(ctx, 15*time.Minute)
+		err := examenes.Entregar(c, x.h, u, e.Semana, f, b)
+		fin()
+		var no *examenes.Rechazo
+		if err == nil || errors.As(err, &no) && no.Codigo == "repetido" {
+			n++
+			continue
+		}
+		fallos = append(fallos, fmt.Errorf("%s: %w", u, err))
+	}
+	return n, errors.Join(fallos...)
+}
+
+// Listo va bajando lo que hay que examinar, sin que nadie lo espere, y dice si ya está todo aquí.
+func (x *examinador) Listo(ctx context.Context, q *ensenar.Examen) (bool, string) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	e, ok := x.hace[q.Semana]
+	if !ok {
+		return true, "" // lo dirá Preparar
+	}
+	for _, y := range [][2]string{{"la ficha del modelo", x.red.Manifiesto}, {"lo que usa ahora la red", e.Antes}, {"lo que ha aprendido la carrera", e.Despues}} {
+		if y[1] == "" {
+			continue
+		}
+		c, fin := context.WithTimeout(ctx, 2*time.Second)
+		_, err := x.traer.Fichero(c, y[1], vigencias.EnPuertas(x.traer.Puertas(), y[1])) // si se acaba el rato, se sigue bajando
+		fin()
+		if err == nil {
+			continue
+		}
+		hechos, total := x.traer.Va(y[1])
+		if total == 0 {
+			if errors.Is(err, vigencias.ErrBajando) {
+				return false, y[0] + ": pregunto quién lo tiene"
+			}
+			return false, y[0] + ": " + err.Error()
+		}
+		va := fmt.Sprintf("%s: van %s de %s", y[0], descarga.Tamano(hechos), descarga.Tamano(total))
+		if s := time.Since(x.llevaba.cuando).Seconds(); x.llevaba.sha == y[1] && hechos > x.llevaba.hechos && s > 0 {
+			va += fmt.Sprintf(", a %s por segundo", descarga.Tamano(int64(float64(hechos-x.llevaba.hechos)/s)))
+		}
+		if x.llevaba.sha != y[1] || time.Since(x.llevaba.cuando) > 30*time.Second {
+			x.llevaba.sha, x.llevaba.hechos, x.llevaba.cuando = y[1], hechos, time.Now()
+		}
+		return false, va
+	}
+	return true, ""
+}
+
+func (x *examinador) Preparar(ctx context.Context, q *ensenar.Examen, m tipos.Manifiesto, carpeta string) error {
+	x.mu.Lock()
+	e, ok := x.hace[q.Semana]
+	x.empezo = time.Now()
+	x.mu.Unlock()
+	if !ok {
+		return errors.New("no sé qué hay que examinar")
+	}
+	b, err := x.traer.DeCualquiera(ctx, x.red.Manifiesto, "")
+	if err != nil {
+		return err
+	}
+	var r tipos.Manifiesto
+	if err := json.Unmarshal(b, &r); err != nil {
+		return err
+	}
+	if x.red.Perfil.Nombre != "local" && !strings.EqualFold(r.Modelo.Sha256, m.Modelo.Sha256) {
+		return errors.New("la red usa otro modelo que el de este programa: hay que actualizarlo")
+	}
+	modelo, err := aprendido.DeOrigen(r.Modelo.Origen)
+	if err != nil {
+		return err
+	}
+	q.Ficha = filepath.Join(carpeta, "ficha.json")
+	if err := os.WriteFile(q.Ficha, b, 0o600); err != nil {
+		return err
+	}
+	for _, y := range []struct {
+		sha, nombre string
+		ruta        *string
+	}{{e.Antes, "antes.gguf", &q.Antes}, {e.Despues, "despues.gguf", &q.Despues}} {
+		if y.sha == "" {
+			continue
+		}
+		b, err := x.traer.DeCualquiera(ctx, y.sha, "")
+		if err != nil {
+			return fmt.Errorf("lo aprendido %.12s…: %w", y.sha, err)
+		}
+		if b, err = aprendido.EnMotor(b, modelo); err != nil {
+			return err
+		}
+		*y.ruta = filepath.Join(carpeta, y.nombre)
+		if err := os.WriteFile(*y.ruta, b, 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (x *examinador) Entregar(ctx context.Context, q *ensenar.Examen, ruta string) error {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	e, ok := x.hace[q.Semana]
+	if !ok {
+		return errors.New("no sé qué se ha examinado")
+	}
+	b, err := os.ReadFile(ruta)
+	if err != nil {
+		return err
+	}
+	f := examenes.Firmado{Cuenta: strings.ToLower(x.firma.Cuenta()), Sha256: sobre.ID(b)}
+	if f.Firma, err = x.firma.FirmarTexto(examenes.TextoAFirmar(e, f.Sha256)); err != nil {
+		return err
+	}
+	if err := examenes.Revisar(e, f, b); err != nil {
+		return err
+	}
+	x.tarda = max(time.Since(x.empezo), time.Second)
+	z := examenes.Comprimir(b)
+	// Se queda aquí hasta que lo tengan todos: si ahora no contestan, se les da después.
+	if err := os.MkdirAll(filepath.Dir(x.carpeta(e)), 0o700); err != nil {
+		return err
+	}
+	x.limpiar(e.Semana)
+	c, _ := json.Marshal(f)
+	if err := errors.Join(os.WriteFile(x.carpeta(e)+".jsonl.gz", z, 0o600), os.WriteFile(x.carpeta(e)+".json", c, 0o600)); err != nil {
+		return err
+	}
+	x.preguntar(ctx)
+	if n, err := x.dar(ctx, e, f, z); n == 0 && err != nil {
+		return fmt.Errorf("ningún puesto lo ha cogido todavía; lo vuelvo a intentar: %w", err)
+	}
+	return nil
+}
+
+// limpiar los de semanas pasadas.
+func (x *examinador) limpiar(semana uint32) {
+	l, _ := filepath.Glob(filepath.Join(ensenar.Carpeta(x.datos), "examenes", "*"))
+	for _, f := range l {
+		var n uint32
+		if _, err := fmt.Sscanf(filepath.Base(f), "%d-", &n); err == nil && n+4 < semana {
+			os.Remove(f)
+		}
+	}
+}
+
+// examenDeEnsayo hace como que a este ordenador le toca examinar, una vez, en cuanto ha entregado algo en la carrera. Sirve para ver con una tarjeta de verdad que para, contesta y vuelve a enseñar. Lo que
+// contesta se queda en este ordenador: no lo ve ningún puesto.
+type examenDeEnsayo struct {
+	preguntas int
+	datos     string
+	cuenta    string
+	estado    func() ensenar.Estado
+	toca      bool
+	hecho     bool
+}
+
+func (x *examenDeEnsayo) Cada() time.Duration { return 5 * time.Second }
+
+func (x *examenDeEnsayo) Toca(context.Context) (*ensenar.Examen, error) {
+	if c := x.estado().Carrera; c != nil && c.Aportes > 0 {
+		x.toca = true
+	}
+	if !x.toca || x.hecho {
+		return nil, nil
+	}
+	e := examenes.Encargo{V: 1, Red: "0x" + strings.Repeat("0", 40), Carrera: sobre.ID([]byte("ensayo")), Apunte: sobre.ID([]byte("ensayo")), Huella: sobre.ID([]byte("ensayo")), Despues: sobre.ID([]byte("ensayo")), Ronda: 1, Preguntas: x.preguntas}
+	return &ensenar.Examen{Preguntas: x.preguntas, Cabeza: examenes.Cabeza{Encargo: e, Cuenta: strings.ToLower(x.cuenta)}.Linea(), Azar: sobre.ID([]byte("ensayo"))}, nil
+}
+
+func (x *examenDeEnsayo) Listo(context.Context, *ensenar.Examen) (bool, string) { return true, "" }
+
+// Preparar baja lo último que ha aprendido la red, que es lo que se compara con el modelo tal como es.
+func (x *examenDeEnsayo) Preparar(ctx context.Context, q *ensenar.Examen, _ tipos.Manifiesto, carpeta string) error {
+	b, err := manifiestosDentro.ReadFile("manifiestos/" + manifiestoAprendido)
+	if err != nil {
+		return err
+	}
+	var m tipos.Manifiesto
+	if err := json.Unmarshal(b, &m); err != nil {
+		return err
+	}
+	q.Ficha = filepath.Join(carpeta, "ficha.json")
+	if err := os.WriteFile(q.Ficha, b, 0o600); err != nil {
+		return err
+	}
+	q.Despues, err = descarga.PorSha(ctx, http.DefaultClient, carpeta, "despues.gguf", m.Parche.Sha256, m.Parche.Bytes, m.Parche.Fuentes, nil)
+	return err
+}
+
+func (x *examenDeEnsayo) Entregar(_ context.Context, q *ensenar.Examen, ruta string) error {
+	b, err := os.ReadFile(ruta)
+	if err != nil {
+		return err
+	}
+	x.hecho = true
+	sal := filepath.Join(x.datos, "examen-de-ensayo.jsonl")
+	fmt.Printf("ENSAYO: %d preguntas contestadas dos veces, en %s. Para ponerle nota, desde mejora/: python -m premios.nota corregir --ensayo --azar %s FICHERO\n", q.Preguntas, sal, q.Azar)
+	return os.WriteFile(sal, b, 0o600)
+}

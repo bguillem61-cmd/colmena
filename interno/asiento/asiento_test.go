@@ -76,8 +76,10 @@ type banco struct {
 	srv     [9]*httptest.Server
 	mano    [9]atomic.Pointer[http.Handler]
 	apagado [9]atomic.Bool
-	quieto  [9]atomic.Bool // contesta, pero no hace nada por su cuenta
-	alPaso  func()         // lo que hace alguien de fuera cada vez que un puesto da un paso
+	mudo    [9]atomic.Bool  // entra la conexión y no contesta nadie, como en una máquina que ya no existe
+	esperan [9]atomic.Int64 // cuántas veces se le ha preguntado así
+	quieto  [9]atomic.Bool  // contesta, pero no hace nada por su cuenta
+	alPaso  func()          // lo que hace alguien de fuera cada vez que un puesto da un paso
 	desfase [9]time.Duration
 	dir     string
 	cerrada int64 // DIA hasta que la moneda se abre sola; 0 = nace abierta
@@ -125,6 +127,11 @@ func nuevoBanco(t testing.TB, ops ...opcion) *banco {
 	for i := range b.srv {
 		b.srv[i] = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			h := b.mano[i].Load()
+			if b.mudo[i].Load() && r.URL.Path != "/v1/sillas" { // eso lo pregunta el paquete sillas, con sus propios plazos
+				b.esperan[i].Add(1)
+				<-r.Context().Done()
+				return
+			}
 			if b.apagado[i].Load() || h == nil {
 				panic(http.ErrAbortHandler) // como un servidor sin luz: corta sin contestar
 			}

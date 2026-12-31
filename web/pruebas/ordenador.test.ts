@@ -31,6 +31,24 @@ test("la tabla del contrato y los textos dicen lo mismo", () => {
   assert.deepEqual(Object.keys(en.mio.despues), Object.keys(es.mio.despues));
 });
 
+test("donde no cabe la IA de la red se dice antes de aceptar nada, y no se invita a empezar", () => {
+  const porque = "este ordenador tiene 16,9 GB de memoria y el modelo necesita un equipo con al menos 26,1 GB";
+  for (const idioma of ["es", "en"] as const) {
+    ponIdioma(idioma);
+    const m = (idioma === "es" ? es : en).mio;
+    for (const a of [null, ajustes({ aviso_aceptado: null }), ajustes()]) {
+      const e: EstadoLocal = { funciones: ["ajustes", "recuperar", "trabajar"], fase: "parado", motivo: null, detalle: null, encendido: false, red: { ...red, no_cabe: porque }, avisos: [] };
+      const v = vista(e, a);
+      assert.deepEqual([v.titular, v.boton, v.otro], [m.noCabe, "preguntar", null]);
+      assert.equal(v.detalle, idioma === "es" ? `Este${porque.slice(4)}.` : "", "lo que escribe el programa está en español");
+      assert.ok(!texto(v).includes(m.primera.titular));
+      // Si cabe, todo como siempre.
+      assert.equal(vista({ ...e, red }, a).boton, "empezar");
+    }
+  }
+  ponIdioma("es");
+});
+
 test("solo se habla de «Empezar» si está el botón, y de que no hay red si no la hay", () => {
   for (const idioma of ["es", "en"] as const) {
     ponIdioma(idioma);

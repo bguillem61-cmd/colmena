@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"colmena/interno/premios"
+	"colmena/interno/puerta/enlace"
 )
 
 var reEscrito = regexp.MustCompile(`^respuestas/[0-9]{6,9}-0x[0-9a-f]{40}-[0-9]{18}\.json$`)
@@ -36,8 +37,17 @@ func plazo(w http.ResponseWriter, bytes int64) {
 
 var minimoLento = 30 * time.Second
 
-func responder(w http.ResponseWriter, estado int, v any) {
+func responder(w http.ResponseWriter, r *http.Request, estado int, v any) {
 	b, _ := json.Marshal(v)
+	if !enlace.EsDeCasa(r) {
+		soltar, cabe := enlace.SinLeer.Coger(enlace.Origen(r), int64(len(b)))
+		if !cabe {
+			w.Header().Set("Retry-After", "2")
+			responder(w, r, http.StatusServiceUnavailable, map[string]string{"error": "ocupado", "detalle": "Este puesto está atendiendo a demasiados a la vez."})
+			return
+		}
+		defer soltar()
+	}
 	plazo(w, int64(len(b)))
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
@@ -45,8 +55,8 @@ func responder(w http.ResponseWriter, estado int, v any) {
 	w.Write(b)
 }
 
-func noEsta(w http.ResponseWriter) {
-	responder(w, http.StatusNotFound, map[string]string{"error": "no_esta", "detalle": "Este puesto no tiene eso."})
+func noEsta(w http.ResponseWriter, r *http.Request) {
+	responder(w, r, http.StatusNotFound, map[string]string{"error": "no_esta", "detalle": "Este puesto no tiene eso."})
 }
 
 func (g *Guarda) getLista(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +65,7 @@ func (g *Guarda) getLista(w http.ResponseWriter, r *http.Request) {
 		n := len(u.Registros.Cadena)
 		l.Carreras = append(l.Carreras, EnLista{ID: u.Conf.ID, Nombre: u.Conf.Nombre, Apuntes: n, Ultimo: u.Registros.Ultimo(), Fin: n > 0 && u.Registros.Cadena[n-1].Fin})
 	}
-	responder(w, http.StatusOK, l)
+	responder(w, r, http.StatusOK, l)
 }
 
 func (g *Guarda) getFichero(w http.ResponseWriter, r *http.Request) {
@@ -69,7 +79,7 @@ func (g *Guarda) getFichero(w http.ResponseWriter, r *http.Request) {
 	case "apuntes":
 		g.getApuntes(w, r)
 	default:
-		noEsta(w)
+		noEsta(w, r)
 	}
 }
 
@@ -78,18 +88,18 @@ func (g *Guarda) getFichero(w http.ResponseWriter, r *http.Request) {
 func (g *Guarda) escrito(w http.ResponseWriter, r *http.Request, ruta string) {
 	k := g.carrera(r.PathValue("id"))
 	if k == nil || !reEscrito.MatchString(ruta) {
-		noEsta(w)
+		noEsta(w, r)
 		return
 	}
 	f, err := os.Open(filepath.Join(k.dir, filepath.FromSlash(ruta)+premios.Comprimido))
 	if err != nil {
-		noEsta(w)
+		noEsta(w, r)
 		return
 	}
 	defer f.Close()
 	i, err := f.Stat()
 	if err != nil {
-		noEsta(w)
+		noEsta(w, r)
 		return
 	}
 	plazo(w, 10*i.Size()) // abierto ocupa bastante más
@@ -104,7 +114,7 @@ func (g *Guarda) escrito(w http.ResponseWriter, r *http.Request, ruta string) {
 	}
 	z, err := gzip.NewReader(f)
 	if err != nil {
-		noEsta(w)
+		noEsta(w, r)
 		return
 	}
 	io.Copy(w, z)
@@ -114,18 +124,18 @@ func (g *Guarda) escrito(w http.ResponseWriter, r *http.Request, ruta string) {
 func (g *Guarda) servir(w http.ResponseWriter, r *http.Request, ruta string) {
 	k := g.carrera(r.PathValue("id"))
 	if k == nil {
-		noEsta(w)
+		noEsta(w, r)
 		return
 	}
 	f, err := os.Open(filepath.Join(k.dir, filepath.FromSlash(ruta)))
 	if err != nil {
-		noEsta(w)
+		noEsta(w, r)
 		return
 	}
 	defer f.Close()
 	i, err := f.Stat()
 	if err != nil || !i.Mode().IsRegular() {
-		noEsta(w)
+		noEsta(w, r)
 		return
 	}
 	plazo(w, i.Size())
@@ -137,7 +147,7 @@ func (g *Guarda) servir(w http.ResponseWriter, r *http.Request, ruta string) {
 func (g *Guarda) getApuntes(w http.ResponseWriter, r *http.Request) {
 	k := g.carrera(r.PathValue("id"))
 	if k == nil {
-		noEsta(w)
+		noEsta(w, r)
 		return
 	}
 	desde, _ := strconv.Atoi(r.URL.Query().Get("desde"))
@@ -147,15 +157,15 @@ func (g *Guarda) getApuntes(w http.ResponseWriter, r *http.Request) {
 		for _, e := range cadena[min(max(desde, 0), len(cadena)):] {
 			ids = append(ids, e.ID)
 		}
-		responder(w, http.StatusOK, map[string]any{"ids": ids})
+		responder(w, r, http.StatusOK, map[string]any{"ids": ids})
 		return
 	}
 	l, err := k.leerApuntes(desde)
 	if err != nil {
-		responder(w, http.StatusInternalServerError, map[string]string{"error": "fallo", "detalle": "Este puesto no consigue leer la cadena."})
+		responder(w, r, http.StatusInternalServerError, map[string]string{"error": "fallo", "detalle": "Este puesto no consigue leer la cadena."})
 		return
 	}
-	responder(w, http.StatusOK, map[string]any{"apuntes": l})
+	responder(w, r, http.StatusOK, map[string]any{"apuntes": l})
 }
 
 // leerApuntes da los que van desde uno, tal como están guardados.
