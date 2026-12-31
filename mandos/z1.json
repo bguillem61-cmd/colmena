@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798693025,
-   "modo": "ya",
-   "orden": "export PIDE=98693024545; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT' 25; python3 -c 'print(\"hecho 98693024545\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "3a0d8c78478413d4129734d89ceb73957592034cecf8d967674a55ab779d684d"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798693248,
    "modo": "ya",
    "orden": "export PIDE=98693247803; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT' 25; python3 -c 'print(\"hecho 98693247803\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z1-1798694332.tgz",
    "sha": "ac8d92135a5ed71a4967ebd0f71dc4531d96390cf011b9cbbf801c93e5b52854",
    "firma": "33bb292d3d1e0319d6b349231e3a011fd2d75fd3259594e5f3d0eac90928ed8b"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798694408,
+   "modo": "ya",
+   "orden": "export PIDE=98694403575; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://123-21-167-89.sslip.io:40647 --anunciar p40647.123-21-167-89.sslip.io --contesta --responsable Vecino --contacto vecino@local --pais PL; python3 -c 'print(\"hecho 98694403575\")'",
+   "paquete": "mandos/z1-1798694408.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "0a937e54752d2183fe14cd20537f98e6bdff8e70f0e9a4a437703e6e41d8de83"
   }
  ]
 }
