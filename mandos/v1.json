@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798682812,
-   "modo": "ya",
-   "orden": "export PIDE=98682811647; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza sigue -- colmena mesa --red /w/red/red.json --datos /w/mesa --url http://197-95-150-137.sslip.io:20416 --puerto 8090 --si; python3 -c 'print(\"hecho 98682811647\")'",
-   "paquete": "mandos/v1-1798682812.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "3204282813f1b17aeb550c8fb0608669ed2f1689183bcc96ce906597bc381b04"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798682898,
    "modo": "ya",
    "orden": "export PIDE=98682897868; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira sigue --lineas 3; python3 -c 'print(\"hecho 98682897868\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "73f7d55fcd0d311364fcedd32bdd0c94e6e30a4f54ee38dcc51ea233f4a82693"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798687989,
+   "modo": "ya",
+   "orden": "export PIDE=98687983464; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=$(ls /w/r/verdad/serv-a.log /w/r/verdad/puerta.log 2>/dev/null | tail -1); [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; tail -9 $f | cut -c1-300' 25; python3 -c 'print(\"hecho 98687983464\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "cf5f7f4adf9275c15630f972f9b4a95e1fdce493eb87cd82441fe06b47bde760"
   }
  ]
 }
