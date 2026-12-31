@@ -26,6 +26,15 @@
    "paquete": "mandos/v1-1798680348.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "b1cb445ee2568f7dd73377025f64486e08a5a0292950ff904d5776dd2eafebf8"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798680364,
+   "modo": "ya",
+   "orden": "export PIDE=98680364028; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza sigue -- colmena mesa --red /w/red/red.json --datos /w/mesa --url http://197-95-150-137.sslip.io:20416 --puerto 8090 --si; python3 -c 'print(\"hecho 98680364028\")'",
+   "paquete": "mandos/v1-1798680364.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "0bd972ee106662155ccd44cf6108171f10a903ff56a38b527daf7b86c60da817"
   }
  ]
 }
