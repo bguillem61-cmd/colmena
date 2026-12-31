@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798678310,
-   "modo": "ya",
-   "orden": "export PIDE=98678309967; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a -n '\"'\"'falling back\\|fla\\b\\|flash-linear\\|causal'\"'\"' /w/resultados/p2*.txt /w/resultados/equipo-pc1.txt | cut -c1-260 | head -20; ls -la /w/resultados/*.txt; ls /w/resultados/pc /w/resultados/pc/cruce | head -40' 30; python3 -c 'print(\"hecho 98678309967\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "203d992d1f070b3267af158d5cc6c3929e42588442b4de56a67962d8ef9e9747"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798678328,
    "modo": "ya",
    "orden": "export PIDE=98678327789; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJyZWhhY2VyIjpbImh0dHA6Ly82MS4zMi45MS4xOTQ6MTc1NTIvZmljaGVybz9ydXRhPXBjL2NydWNlL3AxLTEwLnNvYnJlIl19 | base64 -d > /w/pc/buzon/b1.tmp; mv /w/pc/buzon/b1.tmp /w/pc/buzon/b1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98678327789\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "c2e8980b50320b668337a0442acfff694b77c80a5c74e3bf101678b247e39667"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798678627,
+   "modo": "ya",
+   "orden": "export PIDE=98678627268; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJvcmRlbiI6ICJpbXBvcnQgdG9yY2gsIHRpbWVcbnI9W11cbmZvciBuIGluICg4LDgsOCw0LDgpOlxuICAgIG8sdj10Ll9wcm9iYXIobik7IHIuYXBwZW5kKFtuKjcwMCwgTm9uZSBpZiBvIGlzIE5vbmUgZWxzZSByb3VuZChvLzFlOSwyKSwgcm91bmQodildKVxuICAgIHByaW50KFwiR1JBTkRFOiBzb25kYVwiLHJbLTFdLFwicmVzZXJ2YWRhXCIscm91bmQodG9yY2guY3VkYS5tZW1vcnlfcmVzZXJ2ZWQoKS8xZTksMiksXCJsaWJyZVwiLHJvdW5kKHRvcmNoLmN1ZGEubWVtX2dldF9pbmZvKClbMF0vMWU5LDIpLGZsdXNoPVRydWUpXG50MD10aW1lLnRpbWUoKTsgdC5fc29sdGFyKCk7IHQucGVzb3Muc2FsaXIoKTsgdDE9dGltZS50aW1lKCk7IHQucGVzb3Mudm9sdmVyKCk7IHByaW50KFwiR1JBTkRFOiBzYWxpclwiLHJvdW5kKHQxLXQwLDEpLFwidm9sdmVyXCIscm91bmQodGltZS50aW1lKCktdDEsMSksXCJkZW50cm9cIix0LnBlc29zLmN1YW50YXMsZmx1c2g9VHJ1ZSlcbiJ9 | base64 -d > /w/pc/buzon/s1.tmp; mv /w/pc/buzon/s1.tmp /w/pc/buzon/s1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98678627268\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "dd7a6c989139f9549ee5d04d68115996f1ecc1bb610df1a015e194999315f77a"
   }
  ]
 }
