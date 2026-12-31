@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r2",
-   "numero": 1798708312,
-   "modo": "ya",
-   "orden": "export PIDE=98708305585; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py lanza baja -- bash -c 'mkdir -p /w/pesos; for i in 1 2 3 4 5 6 7 8; do curl -fsSL -C - --retry 3 -o /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf && break; sleep 5; done; sha256sum /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf | cut -c1-64; ls -la /w/pesos'; python3 -c 'print(\"hecho 98708305585\")'",
-   "paquete": "mandos/r2-1798708312.tgz",
-   "sha": "164d3546f0a3eda9652fa999f04205df46f63d1ab5160d2d1760133511c98ce8",
-   "firma": "4dd532a26228678bc922b61acaa2f57861cce34a0005e5f8e8175a66e5ecc55c"
-  },
-  {
-   "nombre": "r2",
    "numero": 1798708359,
    "modo": "ya",
    "orden": "export PIDE=98708356303; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1; red --version'; python3 -c 'print(\"hecho 98708356303\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r2-1798708515.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "6adbd42a2ed3d0a24731fa87eda53f0b3e6a5f2f3b0075cf08ff3c269254ec08"
+  },
+  {
+   "nombre": "r2",
+   "numero": 1798708555,
+   "modo": "ya",
+   "orden": "export PIDE=98708552137; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /sys/fs/cgroup/memory.max 2>/dev/null; cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null; red ensena --puede --datos /w/ensena; ls -la /w/pesos | tail -1 | cut -c20-70; date -u +%H:%M:%S'; python3 -c 'print(\"hecho 98708552137\")'",
+   "paquete": "mandos/r2-1798708555.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "4bd2b7cac39893f9a877992f1d1d7a20c01c1f5f85adc4d4d4d4466ca98f352f"
   }
  ]
 }
