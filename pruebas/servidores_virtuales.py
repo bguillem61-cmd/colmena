@@ -38,7 +38,7 @@ def paso(que, ok, detalle=""):
     bien += bool(ok)
     if not ok:
         mal.append(que)
-    print(f"  {'BIEN' if ok else 'MAL '}  {que}" + (f"\n        {str(detalle)[-2500:]}" if not ok and detalle else ""), flush=True)
+    print(f"  {'BIEN' if ok else 'MAL '}  {que}" + (f"\n        {str(detalle)[-6500:]}" if not ok and detalle else ""), flush=True)
     return bool(ok)
 
 
@@ -82,16 +82,14 @@ class Maquina:
         corre("qemu-img", "create", "-q", "-f", "qcow2", "-b", base, "-F", "raw", s.disco, "25G")
         for o in (["tuntap", "add", s.tap, "mode", "tap"], ["addr", "add", s.puerta + "/24", "dev", s.tap], ["link", "set", s.tap, "up"], *([["route", "replace", "169.254.0.0/16", "dev", s.tap]] if empresa == "digitalocean" else [])):
             corre("ip", *o)
-        s.nombrar(nombre in sitio.atascadas)
-
-    def nombrar(s, atascado):
-        """Quien le da su dirección y le dice dónde está cada nombre. Con atascado, el almacén de paquetes de Ubuntu es un sitio que acepta la visita y no acaba nunca de contestar."""
-        if s.dns:
-            s.dns.terminate()
-            s.dns.wait()
+        if nombre in sitio.atascadas:
+            s.atascar("-I")
         s.dns = subprocess.Popen(["dnsmasq", "--keep-in-foreground", "--conf-file=/dev/null", f"--interface={s.tap}", "--except-interface=lo", "--bind-interfaces", "--no-ping", "--log-dhcp", "--log-facility=-", "--pid-file=",
-                                  f"--dhcp-leasefile={s.d}/dhcp", "--dhcp-authoritative", f"--dhcp-range={s.ip},static,255.255.255.0,12h", f"--dhcp-host={s.mac},id:*,{s.ip}", *([f"--address=/ubuntu.com/{SITIO}"] if atascado else [])],
-                                 stdout=open(s.sitio.d / f"red-{s.nombre}-{s.id}.log", "ab"), stderr=subprocess.STDOUT)
+                                  f"--dhcp-leasefile={s.d}/dhcp", "--dhcp-authoritative", f"--dhcp-range={s.ip},static,255.255.255.0,12h", f"--dhcp-host={s.mac},id:*,{s.ip}"], stdout=open(sitio.d / f"red-{nombre}-{id}.log", "ab"), stderr=subprocess.STDOUT)
+
+    def atascar(s, que):
+        """El almacén de paquetes de Ubuntu, el único al que se va por http, pasa a ser un sitio que acepta la visita y no acaba nunca de contestar (-I), o deja de serlo (-D)."""
+        corre("iptables", "-t", "nat", que, "PREROUTING", "-i", s.tap, "-p", "tcp", "--dport", "80", "!", "-d", DATOS, "-j", "DNAT", "--to-destination", f"{SITIO}:80")
 
     def encender(s):
         placa = {"linode": ("Akamai", "Compute Instance"), "digitalocean": ("DigitalOcean", "Droplet"), "vultr": ("Vultr", "VC2")}[s.empresa]
@@ -627,6 +625,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", required=True, type=pathlib.Path)
     ap.add_argument("--solo", default="", help="solo este servidor (a, b o c), hasta que se reinicia y vuelve")
+    ap.add_argument("--sin-c", type=int, default=0, help="ya en la red, borra el servidor c y mira durante estos minutos que los otros dos no se caen ni una vez")
     ap.add_argument("--quita", default="", help="quita del primer arranque las líneas que tengan esto: para ver que la prueba falla sin ellas")
     a = ap.parse_args()
     if os.environ.get("DESECHABLE") != "si" or os.geteuid():
@@ -723,8 +722,8 @@ class Prueba:
     def todo(s):
         s.preparar()
         c = s.conf()
-        # «a» será una máquina con 64 GB que se compra a mano en OVH. Aquí es una pequeña más, en Vultr, y no lleva la IA: no cabe.
-        c["servidores"]["a"] |= {"empresa": "vultr", "region": "ams", "plan": "vc2-1c-1gb", "imagen": 2284, "pais": "NL", "contesta": False, "arbitro": False}
+        # «a» será una máquina con 64 GB que se compra a mano en OVH. Aquí es una pequeña más, en DigitalOcean, y no lleva la IA: no cabe.
+        c["servidores"]["a"] |= {"empresa": "digitalocean", "region": "ams3", "plan": "s-1vcpu-1gb", "imagen": "ubuntu-24-04-x64", "pais": "NL", "contesta": False, "arbitro": False}
         if s.a.solo:
             c["servidores"] = {s.a.solo: c["servidores"][s.a.solo]}
         corre(s.red, "cartera", "crear", "--datos", s.d / "copia", "--sin-contrasena")
@@ -744,7 +743,7 @@ class Prueba:
         if s.atascada:
             m = s.viva(s.atascada)
             paso(f"{s.atascada}: nace igual con el almacén de paquetes de Ubuntu atascado", s.vigia.tras(m, m.encendida) < 90 and "red-paquetes" in m.mira("systemctl list-units --state=activating --no-legend"), m.mira("systemctl status red-paquetes --no-pager; tail -5 /var/log/red-alta.log"))
-            m.nombrar(False)
+            m.atascar("-D")
         t = time.time()
         ok, dice = s.ensayo("reiniciar")
         if not paso("ensayo.py reiniciar: se apagan del todo, se encienden y vuelven solos", ok, dice):
@@ -754,7 +753,7 @@ class Prueba:
             print(f"        {i} ({m.empresa}): contesta a los {s.vigia.tras(m, m.encendida)} s de volver a encenderse", flush=True)
         s.por_dentro(list(c["servidores"]))
         s.cortafuegos(list(c["servidores"]))
-        if not s.a.solo and not mal:
+        if not s.a.solo:
             s.en_la_red(c)
         return s.fin()
 
@@ -798,6 +797,21 @@ class Prueba:
         for x in json.loads((s.S / "despliegue/altas.json").read_text()).values():  # la cadena de mentira cobra más que la de verdad: que no se queden sin saldo
             rpc("anvil_setBalance", x["publicas"]["servicio"], hex(10**17))
         s.mira_el_conjunto("los tres están en la red y los nueve puestos contestan")
+        s.parches("a")
+        if s.a.sin_c:
+            r = subprocess.run([sys.executable, "despliegue/nube.py", "borrar", "c"], cwd=s.A, text=True, capture_output=True, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
+            di(f"c, borrado: {r.stdout.strip()}{r.stderr.strip()}")
+            fin = time.time() + 60 * s.a.sin_c
+            while time.time() < fin:
+                time.sleep(60)
+                for i in "ab":
+                    dice = s.viva(i).mira("systemctl show red.service -p NRestarts -p MemoryCurrent -p MemoryPeak --value | tr '\\n' ' '; free -m | awk '/Mem/{print \"libre\", $7}'").strip()
+                    di(f"{i}: {dice}")
+            for i in "ab":
+                dice = s.viva(i).mira("systemctl show red.service -p NRestarts --value; journalctl -u red --no-pager -o short | grep -B40 -A3 -E 'Main process exited|Failed with|panic|Stopping|Consumed' | tail -150")
+                (s.d / f"caidas-{i}.txt").write_text(dice)
+                paso(f"{i}: con un servidor perdido, no se cae ni una vez en {s.a.sin_c} minutos", dice.startswith("0\n"), dice[-6000:])
+            return
         time.sleep(180)  # que trabajen un rato: dos o tres días de los de esta prueba
         for i in c["servidores"]:
             m = s.viva(i)
@@ -811,6 +825,20 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
         paso("uno de los tres se reinicia ya en la red y vuelve", r.returncode == 0, r.stdout + r.stderr)
         print(f"        b: {time.time() - t:.0f} s entre pedirlo y que vuelva a contestar", flush=True)
         s.mira_el_conjunto("y sigue con sus puestos")
+
+    def parches(s, i):
+        """Los parches de seguridad que Ubuntu pone solo cada día: al acabar, needrestart vuelve a arrancar los servicios que usan lo que ha cambiado."""
+        m, desde = s.viva(i), "systemctl show red.service red-cuidador.service -p ActiveEnterTimestamp --value | tr '\\n' ' '"
+        antes = m.mira(desde)
+        m.mira("systemctl start --no-block apt-daily-upgrade.service")
+        t = time.time()
+        time.sleep(20)
+        espera(lambda: "inactive" in m.mira("systemctl is-active apt-daily-upgrade.service"), 1200, 10)
+        dice = m.mira("grep -E '^(Commandline|Upgrade|Install)' /var/log/apt/history.log | tail -4 | cut -c1-700; tail -25 /var/log/unattended-upgrades/unattended-upgrades-dpkg.log; tail -5 /var/log/unattended-upgrades/unattended-upgrades.log; journalctl -u red.service --no-pager | grep -E 'Stopping|Stopped|Started' | tail -6; ls /var/run/reboot-required* 2>/dev/null; systemctl list-timers apt-daily.timer apt-daily-upgrade.timer --no-pager")
+        (s.d / f"parches-{i}.txt").write_text(dice)
+        di(f"{i}: los parches de Ubuntu han tardado {time.time() - t:.0f} s. En marcha antes desde {antes.strip()} y después desde {m.mira(desde).strip()}")
+        print("          " + dice.replace("\n", "\n          "), flush=True)
+        paso(f"{i}: después de los parches de Ubuntu sigue contestando", espera(lambda: m.mira("curl -fsS -m 5 http://127.0.0.1:8088/v1/salud") == "ok", 60), dice[-1500:])
 
     def mira_el_conjunto(s, que):
         def bien_todo():

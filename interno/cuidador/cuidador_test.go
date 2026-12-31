@@ -508,3 +508,43 @@ func TestSinK1BastanK2YK3(t *testing.T) {
 		}
 	}
 }
+
+// GitHub da con el nombre de la rama la orden de antes hasta cinco minutos: se pide con el número del último commit. Si eso falla, sirve la de siempre.
+func TestLaOrdenNoEsperaALaCopiaDeGitHub(t *testing.T) {
+	soloLinux(t)
+	b := nuevoBanco(t)
+	b.q.GitHub, b.q.Raw = b.srv.URL+"/github/", b.srv.URL+"/raw/"
+	b.q.C.Ordenes = []string{b.srv.URL + "/raw/cuenta/repo/ordenes/orden.json"}
+	const commit, otro = "71059a99bd02086b7b02a93f91aedda6dbd98863", "0123456789012345678901234567890123456789"
+	orden := func(n int64, donde string) {
+		b.publica(b.ordenRed(n, "x"), "K1")
+		b.fich["raw/cuenta/repo/"+donde+"/orden.json"] = b.fich["orden"]
+	}
+	orden(1, "ordenes")
+	orden(2, commit)
+	orden(9, otro)
+	b.fich["github/cuenta/repo/info/refs"] = []byte("001e# service=git-upload-pack\n0000015a" + otro + " HEAD\x00multi_ack symref=HEAD:refs/heads/main\n003d" + otro + " refs/heads/main\n0047" + otro +
+		" refs/heads/ordenes-prueba\n0040" + commit + " refs/heads/ordenes\n0000")
+	if m, err := b.q.Mirar(t.Context()); err != nil || b.q.leerEstado().Num != 2 {
+		t.Fatal("se ha quedado con la copia vieja:", m, err, b.q.leerEstado().Num)
+	}
+	orden(3, "ordenes")
+	for _, x := range []string{"", "no se entiende", "0040" + strings.Repeat("z", 40) + " refs/heads/ordenes\n"} {
+		b.fich["github/cuenta/repo/info/refs"] = []byte(x)
+		if x == "" {
+			delete(b.fich, "github/cuenta/repo/info/refs")
+		}
+		if m, err := b.q.Mirar(t.Context()); err != nil || b.q.leerEstado().Num != 3 {
+			t.Fatal("sin saber el commit no lee la de siempre:", x, m, err)
+		}
+	}
+	// Por ahí se elige de dónde se lee, no a quién se obedece: ni una orden vieja ni una sin firmar pasan, y se sigue con la de siempre.
+	b.fich["github/cuenta/repo/info/refs"] = []byte("0040" + commit + " refs/heads/ordenes\n")
+	b.publica(b.ordenRed(4, "x"))
+	for que, mala := range map[string][]byte{"vieja": b.fich["raw/cuenta/repo/"+commit+"/orden.json"], "sin firmar": b.fich["orden"]} {
+		b.fich["raw/cuenta/repo/"+commit+"/orden.json"] = mala
+		if m, err := b.q.Mirar(t.Context()); err != nil || m != "al día" || b.q.leerEstado().Num != 3 {
+			t.Fatal("ha hecho caso a una orden", que, m, err, b.q.leerEstado().Num)
+		}
+	}
+}

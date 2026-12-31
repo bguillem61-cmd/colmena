@@ -138,7 +138,7 @@ jobs:
       - name: Los servidores en máquinas virtuales, con el primer arranque de verdad
         if: startsWith(matrix.que, 'servidores-virtuales')
         env:
-          SOLO: ${{ matrix.que == 'servidores-virtuales-uno' && '--solo b' || matrix.que == 'servidores-virtuales-sin-sync' && '--solo c --quita sync' || '' }}
+          SOLO: ${{ matrix.que == 'servidores-virtuales-uno' && '--solo b' || matrix.que == 'servidores-virtuales-sin-sync' && '--solo c --quita sync' || matrix.que == 'servidores-virtuales-sin-c' && '--sin-c 25' || '' }}
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils dnsmasq-base
           go build -trimpath -ldflags "-s -w -X main.version=0.1.0-rc1" -o "$RUNNER_TEMP/red" ./cmd/red
