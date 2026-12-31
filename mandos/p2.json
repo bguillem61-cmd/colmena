@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798678076,
-   "modo": "ya",
-   "orden": "export PIDE=98678070882; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 5000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | grep -a \"GRANDE\\|Error\" | tail -4 | cut -c1-420; ls -t /w/resultados | head -4 | tr \"\\n\" \" \"' 20; python3 -c 'print(\"hecho 98678070882\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "eb1c3c6a9b9af06c316741af2420817d37cc705e77f4469ffcb9807fc6715e68"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798678091,
    "modo": "ya",
    "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado PYTHONWARNINGS=ignore; mkdir -p /w/pc/buzon; rm -f /w/pc/buzon/*\n/w/pc/venv/bin/python -m enjambre._taller_abierto --gguf /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf --base /w/pc/base --salida /w/resultados/pc --nombre p2n --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 8 --desde 60 > /w/resultados/p2n.txt 2>&1; tail -c 1500 /w/resultados/p2n.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "26ff800bb67e55d81fe298443c3de3527e07d273452163ba43cf7c080cb03ba6"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798678351,
+   "modo": "ya",
+   "orden": "export PIDE=98678351065; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a '\"'\"'aprender con\\|PC: '\"'\"' /w/resultados/p2.txt /w/resultados/equipo-pc1.txt | cut -c1-240; echo; grep -a '\"'\"'^GRANDE'\"'\"' /w/resultados/p2n.txt | tail -4 | cut -c1-500' 30; python3 -c 'print(\"hecho 98678351065\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "142ebcf2fce88e1d625399ed0bb3dc3e6b6a17bab4fb3d7307da76bcd995e13f"
   }
  ]
 }
