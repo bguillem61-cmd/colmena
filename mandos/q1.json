@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q1",
-   "numero": 1798696207,
-   "modo": "ya",
-   "orden": "export PIDE=98696206621; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98696206621\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "cb2613f83b5762d99989fa791be7c04b32cc7a982dc15d140ec4da87bf6a4460"
-  },
-  {
-   "nombre": "q1",
    "numero": 1798696249,
    "modo": "ya",
    "orden": "export PIDE=98696237115; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696237115\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2a5dd3a7f6c642821b3de6777aa5e6a4875a3e941fc4276f015f3a8aa28ed317"
+  },
+  {
+   "nombre": "q1",
+   "numero": 1798697566,
+   "modo": "ya",
+   "orden": "export PIDE=98697566275; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200; tail -8 $(ls -t /w/ensena/ensenar/registro.txt | head -1) | iconv -c -t ascii//TRANSLIT | cut -c1-300' 25; python3 -c 'print(\"hecho 98697566275\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "e23b590cf8684f0faf9cb205cbd6e61ceec6b14303cbee036677b31e59a78eb2"
   }
  ]
 }
