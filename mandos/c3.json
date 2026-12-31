@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798676472,
-   "modo": "ya",
-   "orden": "while pgrep -f \"[e]njambre.equipo\" > /dev/null; do sleep 1; done; cp enjambre/{aprender_pc,abrir_pc,motor_llama,primera_pc}.py $(ls -d /w/ensena/ensenar/codigo/*/mejora/enjambre)/; date -u\nexport LLAMA_DIR=$(ls -d /w/ensena/motor/llama-*) OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado TRITON_CACHE_DIR=/w/pc/triton TORCHINDUCTOR_CACHE_DIR=/w/pc/inductor\nPY=$(ls -d /w/ensena/ensenar/python-pleno-*/bin/python | head -1); [ -x \"$PY\" ] || PY=$(find /w/ensena/ensenar/python-pleno-* -name python3.12 -path '*bin*' | head -1); mkdir -p /w/pc/buzon; rm -f /w/pc/buzon/*\n[ -s /w/pc/red-grande-1.safetensors ] || python3 -c \"import urllib.request as u; open('/w/pc/red-grande-1.safetensors','wb').write(u.urlopen('https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors',timeout=120).read())\"\ntimeout 285 true; echo \"$PY $LLAMA_DIR\"; timeout -s KILL 280 $PY -m enjambre._taller_abierto --gguf $(ls /w/ensena/ensenar/modelo/*.gguf) --base /w/pc/base --salida /w/resultados/pc --nombre c3 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 2 --desde 60 > /w/resultados/c3.txt 2>&1; tail -c 1500 /w/resultados/c3.txt",
-   "paquete": "mandos/c3-1798676472.tgz",
-   "sha": "70738c0a944f6d26a9b871582f7cbbaaca5d531b031984058550b31ce84dfc57",
-   "firma": "91280aad11d0472150244e2eab341f6d2cc0818f9c644159aa21f5af20189701"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798676561,
    "modo": "ya",
    "orden": "export PIDE=98676560532; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/ensena/registro.txt | cut -c1-200; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -8 | cut -c1-500; tail -3 /w/resultados/c3.txt | cut -c1-200; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98676560532\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "86d016adc5bb27fe5bfe66d6db1083beed3c7cb3b536b1bd5903afc32790ee8d"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798676846,
+   "modo": "ya",
+   "orden": "export PIDE=98676845711; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/ensena/registro.txt | cut -c1-260; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/ensena/ensenar/registro.txt | grep '\"'\"'^\\[ \\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -8 | cut -c1-400; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98676845711\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "418eba5533760fdd9e347cf9b42fc6b96176ceab949eefcd8e3bb5edca94ca2f"
   }
  ]
 }
