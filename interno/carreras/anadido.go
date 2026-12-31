@@ -170,7 +170,29 @@ func (h Hasta) DeMesa(ctx context.Context, c *http.Client, base string) ([]byte,
 	if err2 != nil {
 		return nil, errors.Join(err, err2)
 	}
-	return b, h.Es(b)
+	return h.Limpio(b)
+}
+
+// Limpio da un fichero con lo que había aprendido la carrera en ese paso, escrito como lo escribe su mesa: así a todos les sale el mismo, se lo dé quien se lo dé.
+func (h Hasta) Limpio(sabe []byte) ([]byte, error) {
+	plano, err := aprendido.Numeros(sabe)
+	if err != nil {
+		return nil, err
+	}
+	return h.vale(plano)
+}
+
+// HastaDe mira una carrera de las que se guardan aquí, hasta uno de sus apuntes.
+func (g *Guarda) HastaDe(id, apunte string) (Hasta, error) {
+	k := g.carrera(id)
+	if k == nil {
+		return Hasta{}, fmt.Errorf("%w: no conozco esa carrera", premios.ErrFaltan)
+	}
+	b, err := os.ReadFile(filepath.Join(k.dir, premios.FAjustes))
+	if err != nil {
+		return Hasta{}, err
+	}
+	return hastaDe(b, k.registros(), apunte)
 }
 
 // Es dice si un fichero es justo lo que había aprendido la carrera en ese paso.

@@ -130,6 +130,8 @@ type Repaso struct {
 
 type RespuestaRepasos struct {
 	Repasos []Repaso `json:"repasos"`
+	// SinAlta: ese ordenador no está de alta en el turno en el que tendría que repasar. No se le encarga nada, y lo que haga no cuenta.
+	SinAlta bool `json:"sin_alta,omitempty"`
 }
 
 // CuerpoSondeo: el equipo que contesta pide una pregunta. Puerta es el nombre con el que ha llegado a ella (el de

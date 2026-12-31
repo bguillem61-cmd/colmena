@@ -1,5 +1,5 @@
-// Paquete guarda: conserva en un ordenador cualquiera las cuentas de todas las épocas pagadas. De ellas sale quién repasa y
-// lo que ha gastado cada cuenta: si los nueve puestos las pierden, basta con que una persona las tenga para que la red siga.
+// Paquete guarda: conserva en un ordenador cualquiera las cuentas de todas las épocas pagadas, y las que ya están publicadas. De ellas sale quién
+// repasa y lo que ha gastado cada cuenta: si los nueve puestos las pierden, basta con que una persona las tenga para que la red siga.
 // De cada época se guarda solo el final del resumen (libro.Cola), que se comprueba contra la raíz de la cadena.
 package guarda
 
@@ -28,8 +28,9 @@ type Cadena interface {
 	Raiz(ctx context.Context, e uint32) ([32]byte, error)
 }
 
-// conPendiente es una que dice además qué cuentas están publicadas y esperan a que pase el plazo para vetarlas.
-type conPendiente interface {
+// ConPendiente es una que dice además qué cuentas están publicadas y esperan a que pase el plazo para vetarlas. Con una que no lo diga, solo se guardan las pagadas.
+type ConPendiente interface {
+	Cadena
 	Pendiente(ctx context.Context) (cadena.Pendiente, error)
 }
 
@@ -159,7 +160,7 @@ func (g *Guarda) Dar(ctx context.Context) (v Vuelta, err error) {
 // publicada guarda las cuentas que esperan los tres DIA en los que se pueden vetar. Si los nueve puestos se perdieran entonces, después las puede finalizar cualquiera, y sin tenerlas nadie podría comprobarlas ni
 // cobrar lo suyo. Van aparte: hasta que se pagan pueden cambiar.
 func (g *Guarda) publicada(ctx context.Context, proxima uint32) error {
-	k, si := g.Cadena.(conPendiente)
+	k, si := g.Cadena.(ConPendiente)
 	if !si {
 		return nil
 	}

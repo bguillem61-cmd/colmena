@@ -276,7 +276,7 @@ type piezaPuesto interface {
 	Cuentas(ctx context.Context, dir string) (any, error)
 	Epocas(ctx context.Context) (any, error)
 	CarreraVale(ctx context.Context, id, apunte string) error
-	ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool)
+	ParaSeguir(ctx context.Context, semana ...uint32) (carrera, huella string, paso int, ok bool)
 	UltimoPagado(ctx context.Context, carrera string) string
 	ParaExaminar(ctx context.Context, e uint32, hora int64) (*asiento.Examinable, error)
 	ParaExaminarAspirantes(ctx context.Context, e uint32, hora int64) ([]asiento.DeAspirante, error)
@@ -837,6 +837,9 @@ func (p *cadenaPerezosa) Dia(ctx context.Context) (int64, error) {
 }
 func (p *cadenaPerezosa) Presupuesto(ctx context.Context, e uint32) (*big.Int, error) {
 	return pedirCadena(p, ctx, func(c cadena.Cadena) (*big.Int, error) { return c.Presupuesto(ctx, e) })
+}
+func (p *cadenaPerezosa) Creado(ctx context.Context, e uint32) (*big.Int, error) {
+	return pedirCadena(p, ctx, func(c cadena.Cadena) (*big.Int, error) { return c.Creado(ctx, e) })
 }
 func (p *cadenaPerezosa) ProximaEpoca(ctx context.Context) (uint32, error) {
 	return pedirCadena(p, ctx, func(c cadena.Cadena) (uint32, error) { return c.ProximaEpoca(ctx) })

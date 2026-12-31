@@ -77,3 +77,19 @@ func TestRepasosConAcuses(t *testing.T) {
 		t.Fatal("acuses que no valen")
 	}
 }
+
+// Que un ordenador no está de alta solo se le dice si lo dicen seis puestos: si no, bastaría con unos pocos que mintieran para tenerlo firmando altas sin parar.
+func TestSinAltaLoDicenSeis(t *testing.T) {
+	for dicen, quiero := range map[int]bool{0: false, 5: false, 6: true, 9: true} {
+		x := montar(t, falsos.NuevaRed(1, 2, 1, 20), func(c *Config) {
+			for i := range tipos.NumPuestos {
+				c.Puestos[i] = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					json.NewEncoder(w).Encode(enlace.RespuestaRepasos{Repasos: []enlace.Repaso{}, SinAlta: i < dicen})
+				})
+			}
+		})
+		if r, ok := x.p.unirRepasos(context.Background(), 7, falsos.Dir(falsos.Clave())); !ok || r.SinAlta != quiero {
+			t.Errorf("lo dicen %d puestos, y la puerta dice %v", dicen, r.SinAlta)
+		}
+	}
+}

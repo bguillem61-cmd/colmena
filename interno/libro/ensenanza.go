@@ -51,6 +51,30 @@ func (r *Reglas) partir(l *big.Int) (ensenar, resto *big.Int) {
 	return ensenar, new(big.Int).Sub(l, ensenar)
 }
 
+// PuntosAntes saca de lo que se creó en una época con cuántos puntos se contó para la anterior. Es para cuando esas cuentas ya no las tiene nadie: es lo único que falta para rehacer estas, y k son estas con 0 puntos en la
+// anterior. creado va en unidades de 20 wei. Da 0 si no cambiaría nada, o si no se puede saber porque por contestar no cobró nadie.
+func (r *Reglas) PuntosAntes(k *Cuentas, creado *big.Int) int64 {
+	if creado == nil || k.Nodos < r.MinCuentas() {
+		return 0
+	}
+	u := new(big.Int).Set(creado)
+	if k.Ensenado != nil {
+		u.Sub(u, k.Ensenado.U)
+	}
+	if k.Aspirante != nil {
+		u.Sub(u, k.Aspirante.U)
+	}
+	if u.Sign() <= 0 {
+		return 0
+	}
+	_, resto := r.partir(k.Presupuesto)
+	d := new(big.Int).Mul(resto, big.NewInt(k.Puntos))
+	if d.Quo(d, u); !d.IsInt64() || d.Int64() <= k.Divisor {
+		return 0
+	}
+	return d.Int64()
+}
+
 // ensenado hace las cuentas de la parte de enseñar. nil si en esta red no la hay.
 func (r *Reglas) ensenado(presupuesto *big.Int, x *Ensenanza) *Ensenado {
 	p := r.Red.Perfil.Ensenar

@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -258,5 +259,11 @@ func TestRepasosConSuAcuse(t *testing.T) {
 	}
 	if vistos == 0 {
 		t.Fatal("no se ofrece ningún repaso")
+	}
+	// A quien no está de alta en ese turno se le dice; a los demás, la respuesta de siempre.
+	for quien, quiero := range map[string]bool{sobre.Dir(nodos[0].Dir()): false, "0x00000000000000000000000000000000000000aa": true} {
+		if n, r := b.get(3, fmt.Sprintf("/v1/repasos/%d/%s", desde, quien)); n != 200 || strings.Contains(string(r), `"sin_alta":true`) != quiero || strings.Contains(string(r), "sin_alta") != quiero {
+			t.Errorf("%s: %d %.200s", quien, n, r)
+		}
 	}
 }

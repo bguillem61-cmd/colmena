@@ -135,8 +135,9 @@ func (x *iaDe) nombre() string {
 	switch {
 	case x.fija != nil:
 		return x.fija.ID()
-	case x.vig != nil:
-		return x.vig.DeAhora().Aspirante()
+	case x.vig != nil: // la de la semana, y no la que contesta en este instante: cuando otra ocupa su sitio empieza a contestar algo después de que empiecen a enseñarle
+		s := ensenar.Semana{Genesis: x.red.Contratos.Genesis, Dura: x.red.Perfil.Epoca()}
+		return x.vig.Lista().DeLaSemana(s.Toca(time.Now().Unix())).Aspirante()
 	case x.red != nil:
 		return x.red.Aspirante
 	}

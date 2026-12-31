@@ -68,11 +68,17 @@ func (g *Guarda) reservada(r *premios.Registros) bool {
 	return pedida || g.c.Reservada == nil || g.c.Reservada(r)
 }
 
+func (g *Guarda) tieneSitio(id string) bool {
+	k := g.carrera(id)
+	return g.pedida(id) || k != nil && g.reservada(k.registros())
+}
+
 // Peso es cuánto trabajo dice que lleva una carrera de una aspirante, y de qué semana es. Ya es el de cada cuenta que enseñaba antes a la IA de la red.
 type Peso struct {
-	Semana uint32
-	Ya     map[common.Address]int64
-	Todas  int64
+	Semana   uint32
+	Ya       map[common.Address]int64
+	Todas    int64
+	SinSaber bool // todavía no se sabe quién enseñaba antes: puede ser de las primeras, y no se tira nada suyo
 }
 
 // pesada es lo último que se supo de una carrera: sumarlo cada vez que se pregunta sería lento.
@@ -91,7 +97,7 @@ func (g *Guarda) deAspirante(r *premios.Registros) (Peso, bool) {
 	g.pesa.Lock()
 	defer g.pesa.Unlock()
 	x, hay := g.pesadas[r.Conf.ID]
-	if hay && x.ultimo == r.Ultimo() && g.c.Ahora().Sub(x.cuando) < g.c.Cada {
+	if hay && !x.p.SinSaber && x.ultimo == r.Ultimo() && g.c.Ahora().Sub(x.cuando) < g.c.Cada { // en cuanto se sepa, que cuente
 		return x.p, x.si
 	}
 	if len(g.pesadas) > 500 {
@@ -158,17 +164,23 @@ func (g *Guarda) entra(id string, p Peso) bool {
 	return delante < g.l.Ajenas
 }
 
-// DeLaSemana son las carreras que cerraron algún paso entre dos momentos y de las que conviene coger enseguida lo aprendido: de la IA de la red, tres; de las aspirantes, las que se guardan enteras. Las abre
-// cualquiera: si unas pudieran quitar el turno a otras, con tres vacías nadie examinaría a las demás.
+// DeLaSemana son las carreras que cerraron algún paso entre dos momentos y de las que conviene coger enseguida lo aprendido, y comprobarlas: de la IA de la red, tres; de las aspirantes, las que se guardan enteras,
+// y no más de las que caben en una semana. Las abre cualquiera: si unas pudieran quitar el turno a otras, con tres vacías nadie examinaría a las demás. Primero, las que más pesan: comprobar una puede tardar horas.
 func (g *Guarda) DeLaSemana(desde, hasta int64) (l []Una) {
-	n := 0
+	suyas := map[string]Una{}
 	for _, u := range g.Todas() {
 		if !u.Registros.Tiene(desde, hasta) {
 			continue
 		}
 		if p, suya := g.deAspirante(u.Registros); suya && g.entra(u.Conf.ID, p) {
+			suyas[u.Conf.ID] = u
+		} else if !suya && len(l) < 3 {
 			l = append(l, u)
-		} else if !suya && n < 3 {
+		}
+	}
+	n := 0
+	for _, x := range g.ajenas("", Peso{}) {
+		if u, es := suyas[x.id]; es && n < g.l.Ajenas {
 			n++
 			l = append(l, u)
 		}
@@ -189,14 +201,14 @@ func (g *Guarda) sitioAjeno(r *premios.Registros, p Peso) (fuera []*carrera, err
 		van[x.p.Semana]++
 		dentro := van[x.p.Semana] <= g.l.Ajenas || g.pedida(x.id)
 		if x.id == r.Conf.ID {
-			entra, con = dentro, x.con > 0
+			entra, con = dentro, x.con > 0 || x.p.SinSaber
 		} else if k := g.carrera(x.id); k != nil && !dentro {
-			l = append(l, suelta{k, x.con > 0})
+			l = append(l, suelta{k, x.con > 0 || x.p.SinSaber})
 		}
 	}
 	if len(todas) > semanasAjenas*g.l.Ajenas { // con la red parada mucho tiempo hay más semanas por pagar: entonces se va la que menos pesa de todas
 		for _, x := range slices.Backward(todas) {
-			if k := g.carrera(x.id); k != nil && !g.pedida(x.id) {
+			if k := g.carrera(x.id); k != nil && !g.pedida(x.id) && !x.p.SinSaber {
 				return []*carrera{k}, nil
 			} else if x.id == r.Conf.ID {
 				return nil, errMuchas
@@ -278,7 +290,7 @@ func (g *Guarda) echar(k *carrera, por string) {
 }
 
 // cabeAjeno es hacerHueco para una carrera de una aspirante: tienen su propio tope, y no quitan nada a nadie.
-func (g *Guarda) cabeAjeno(n, _ int64) error {
+func (g *Guarda) cabeAjeno(n int64) error {
 	g.mu.Lock()
 	ocupan, apurada := g.ajeno, g.apurada
 	g.mu.Unlock()
@@ -288,31 +300,41 @@ func (g *Guarda) cabeAjeno(n, _ int64) error {
 	return g.cabe(n+g.tope()/10, false) // si llenaran hasta el borde, cada poco habría que quitar lo suyo
 }
 
-// quitarAjenas hace sitio para n bytes de la IA de la red con lo que escribieron los equipos de las aspirantes: primero, los de las que tienen menos trabajo.
-func (g *Guarda) quitarAjenas(n int64) (algo bool) {
+// conHistoria dice si en una carrera de una aspirante enseña alguien que ya enseñaba a la IA de la red, y que no está enseñando más en otra.
+func (g *Guarda) conHistoria(r *premios.Registros) bool {
+	p, si := g.deAspirante(r)
+	return si && len(p.Ya) > 0 && slices.ContainsFunc(g.ajenas(r.Conf.ID, p), func(x ajena) bool { return x.id == r.Conf.ID && x.con > 0 })
+}
+
+// quitarAjenas hace sitio para n bytes con lo que escribieron los equipos de las aspirantes: primero, los de las que tienen menos trabajo. cuales: de cuáles se puede; nil, de todas, porque es para la IA de la red.
+func (g *Guarda) quitarAjenas(n int64, cuales func(ajena) bool) (algo bool) {
 	for _, x := range slices.Backward(g.ajenas("", Peso{})) {
 		if n <= 0 {
 			break
 		}
 		k := g.carrera(x.id)
-		if k == nil {
+		if k == nil || cuales != nil && !cuales(x) {
 			continue
 		}
 		quitado := g.vaciar(k)
 		if n -= quitado; quitado > 0 {
 			algo = true
-			g.log.Warn("quito lo que escribieron los equipos de una aspirante: hace falta el sitio para la IA de la red", "carrera", x.id, "mb", quitado>>20)
+			g.log.Warn("quito lo que escribieron los equipos de una aspirante: hace falta el sitio para otra carrera", "carrera", x.id, "mb", quitado>>20)
 		}
 	}
 	return algo
 }
 
-// vaciar quita de una carrera de una aspirante lo que escribieron los equipos, y dice cuánto ocupaba. La cadena se queda.
+// vaciar quita de una carrera de una aspirante lo que escribieron los equipos, y los ejercicios, que pueden ocupar tanto como ellos, y dice cuánto era. La cadena se queda.
 func (g *Guarda) vaciar(k *carrera) (quitado int64) {
 	d := filepath.Join(k.dir, premios.DRespuestas)
 	l, _ := os.ReadDir(d)
+	rutas := []string{filepath.Join(k.dir, premios.FBanco)}
 	for _, x := range l {
-		if i, err := x.Info(); err == nil && os.Remove(filepath.Join(d, x.Name())) == nil {
+		rutas = append(rutas, filepath.Join(d, x.Name()))
+	}
+	for _, r := range rutas {
+		if i, err := os.Stat(r); err == nil && os.Remove(r) == nil {
 			quitado += i.Size()
 		}
 	}
@@ -356,7 +378,7 @@ func (g *Guarda) cabeCadenaAjena(k *carrera, r *premios.Registros, n int64) erro
 	for _, x := range g.ajenas(r.Conf.ID, p) {
 		if x.id == r.Conf.ID {
 			pasada = true
-		} else if y := g.carrera(x.id); y != nil && pasada {
+		} else if y := g.carrera(x.id); y != nil && pasada && !x.p.SinSaber {
 			detras = append(detras, y)
 		} else if y != nil {
 			n += ocupa(y)
@@ -405,7 +427,17 @@ func (g *Guarda) apuntarBuena(u string) {
 // bajado es lo que se lleva leído de un sitio en una visita, y cuánto de eso no era lo que tenía que ser.
 type bajado struct {
 	red           string // desde qué red contesta: se sabe al conectar, y no se le puede mentir con otro nombre
+	fija          bool   // no es la red, sino la dirección de un puesto
+	aparte        bool   // fuente.aparte
 	total, enVano int64
+}
+
+// cuenta en la que se apunta lo que se baja en balde.
+func (b *bajado) cuenta() string {
+	if b.aparte {
+		return b.red + " aparte"
+	}
+	return b.red
 }
 
 func (b *bajado) oir(ctx context.Context) context.Context {
@@ -423,7 +455,9 @@ func (b *bajado) oir(ctx context.Context) context.Context {
 			p, _ := a.Prefix(n)
 			s = p.String()
 		}
-		b.red = s
+		if !b.fija {
+			b.red = s
+		}
 	}})
 }
 
@@ -478,7 +512,7 @@ func (g *Guarda) aguanta(b *bajado) error {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if x := g.gastos[b.red]; x != nil && g.c.Ahora().Sub(x.desde) < g.c.Dia && x.bytes >= g.l.EnBalde {
+	if x := g.gastos[b.cuenta()]; x != nil && g.c.Ahora().Sub(x.desde) < g.c.Dia && x.bytes >= g.l.EnBalde {
 		return errBasta
 	}
 	return nil
@@ -503,13 +537,13 @@ func (g *Guarda) cargar(base string, b *bajado, reservada bool) {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	x := g.gastos[b.red]
+	x := g.gastos[b.cuenta()]
 	if x == nil || g.c.Ahora().Sub(x.desde) >= g.c.Dia {
 		if len(g.gastos) >= maxGastos {
 			clear(g.gastos)
 		}
 		x = &gasto{desde: g.c.Ahora()}
-		g.gastos[b.red] = x
+		g.gastos[b.cuenta()] = x
 	}
 	x.bytes += n
 }

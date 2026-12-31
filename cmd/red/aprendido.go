@@ -393,7 +393,8 @@ func (s *servidor) paraSeguir(ctx context.Context) (carrera, huella string, paso
 	if p == nil {
 		return "", "", 0, false
 	}
-	if carrera, huella, paso, ok = p.ParaSeguir(ctx); !ok {
+	semana := ensenar.Semana{Genesis: s.o.red.Contratos.Genesis, Dura: s.o.red.Perfil.Epoca()}.De(time.Now().Unix())
+	if carrera, huella, paso, ok = p.ParaSeguir(ctx, uint32(semana)); !ok {
 		return "", "", 0, false
 	}
 	paradas, oficial, err := s.paradas(ctx)

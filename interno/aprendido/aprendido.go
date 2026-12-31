@@ -80,6 +80,12 @@ func Huella(b []byte) (string, error) {
 	return hex.EncodeToString(h[:]), nil
 }
 
+// Numeros son los de lo aprendido, seguidos y sin la cabecera: la huella es solo de ellos, y la cabecera la puede haber escrito cualquiera de otra manera. Con DePlano se escribe de la única forma que vale.
+func Numeros(b []byte) ([]byte, error) {
+	_, datos, err := leer(b)
+	return datos, err
+}
+
 // --- El fichero del motor ---
 
 var (

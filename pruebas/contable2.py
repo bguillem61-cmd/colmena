@@ -805,7 +805,7 @@ class Cuentas:
             lin += [f"a {ella['id']} {ella['carrera']} {ella['ultimo']} {ella['nota']} {ella['M']} {ella['t']} {epoca_h} {ella['respaldo']} {u_a}"] + [f"x {c} {n}" for c, n in sorted(ella["respaldadas"].items())]
         lin += [f"p {c} {cobrados.get(c, 0)} {nuevas.get(c, 0)} {pagado.get(c, 0)}" for c in cobran]
         txt = "\n".join(lin) + "\n"
-        return {"u": u, "uso": uso, "quema": quema, "raiz": raiz_de(txt) if cobran else "0x" + "0" * 64, "texto": txt, "U": U, "gasta": gasta, "u_e": u_e, "T": T, "u_a": u_a, "ella": ella}
+        return {"u": u, "uso": uso, "quema": quema, "raiz": raiz_de(txt) if cobran else "0x" + "0" * 64, "texto": txt, "U": U, "gasta": gasta, "u_t": u_t, "u_e": u_e, "T": T, "u_a": u_a, "ella": ella}
 
 
 def contar(n):
@@ -835,6 +835,16 @@ def resumen_pagado(cad, base, e):
     if raiz_de(t) != r:
         sys.exit(f"NO COINCIDE: lo que enseña el puesto de la época {e} no es lo que se pagó")
     return t
+
+
+def creado(cad, e):
+    """Unidades que se crearon al pagar una época: lo creado hasta que se pagó la siguiente, menos lo creado hasta que se pagó esta."""
+    luego = cad.leer("moneda", "acunado()")  # lo primero: si se paga otra mientras tanto, se nota en la línea siguiente
+    for x in range(e + 1, cad.leer("moneda", "proximaEpoca()")):
+        if cad.raiz(x):
+            luego = cad.leer("moneda", "acunadoAntes(uint32)", x)
+            break
+    return (luego - cad.leer("moneda", "acunadoAntes(uint32)", e)) // 20
 
 
 def historia_para(cad, base, e):
@@ -1027,7 +1037,8 @@ def main():
         for c, v in cargado.items():
             if v > cad.leer("moneda", "cargado(address)", c):
                 sys.exit(f"NO COINCIDE: {c} no ha recargado {v}")
-    antes = sum(columna(resumen_pagado(cad, base, a.epoca - 1) or "", "p", 2).values()) if a.epoca else 0
+    anterior = resumen_pagado(cad, base, a.epoca - 1) if a.epoca else ""
+    antes = sum(columna(anterior or "", "p", 2).values())
     abierta = cad.leer("moneda", "abiertaEn(uint256)", red["contratos"]["genesis"] + (a.epoca + 1) * 7 * red["perfil"]["dia"]) == 1
     historia = historia_para(cad, base, a.epoca)
     if historia["ref"] is None and red.get("historia"):
@@ -1050,6 +1061,12 @@ def main():
     except OSError as e:  # que falte un fichero o una nota es que no se sabe, no que las cuentas estén mal
         sys.exit(f"NO PUEDO COMPROBARLO: falta algo de lo que se enseñó esa época, y no lo da nadie: {e}")
     r = cu.informe(a.epoca, pres, antes, cargado, gastado, historia, abierta, ensenanza)
+    if anterior is None and cad.raiz(a.epoca - 1) and cad.raiz(a.epoca):  # nadie tiene las cuentas de la anterior: sus puntos, si mandaban, salen de lo que se creó en esta
+        u_t = creado(cad, a.epoca) - r["u_e"] - r["u_a"]
+        if 0 < u_t < r["u_t"]:
+            antes = (pres - pres * (red["perfil"].get("ensenar") or {"parte": 0})["parte"] // 1000) * r["U"] // u_t
+            r = cu.informe(a.epoca, pres, antes, cargado, gastado, historia, abierta, ensenanza)
+            print(f"aviso: por lo que se creó, se contó con que en la época {a.epoca - 1} hubo {antes} puntos. Si era el número que tocaba ya no lo puede comprobar nadie")
     if r["quema"] != cad.leer("caja", "quemaDe(uint32,uint256)", a.epoca, r["uso"]):
         sys.exit("NO COINCIDE: la Caja no destruiría lo mismo de lo gastado")
     for x in cu.avisos:

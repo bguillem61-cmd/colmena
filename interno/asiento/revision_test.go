@@ -1,12 +1,16 @@
 package asiento
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
 )
 
@@ -27,7 +31,9 @@ func (x *aula) inventada(c *falsa.Carrera, e uint32) *falsa.Carrera {
 	hace := func(quien, por string) falsa.Aporte {
 		return falsa.Aporte{Quien: x.alumno(quien), Fichas: 100_000, Por: x.alumno(por)}
 	}
-	c.Paso(x.ms(e, 0.3), false, []falsa.Aporte{hace("nueva 1", "nueva 2"), hace("nueva 2", "nueva 1")})
+	for i := range 3 {
+		c.Paso(x.ms(e, 0.3+0.1*float64(i)), false, []falsa.Aporte{hace("nueva 1", "nueva 2"), hace("nueva 2", "nueva 1")})
+	}
 	c.Paso(x.ms(e, 0.9), true, nil)
 	return c
 }
@@ -132,5 +138,53 @@ func TestEsconderUnaCarreraDeLaRedNoParaSuExamen(t *testing.T) {
 	}
 	if x.reloj.ahora().Unix() >= hora+diasRegistros*x.r.Red.Perfil.Dia {
 		t.Error("ha tenido que esperar")
+	}
+}
+
+// Al volver a encender un puesto todavía no se sabe quién enseñaba antes, y por lo que dicen sus cadenas las inventadas pesan más. No se tira nada hasta saberlo: si todos se actualizan a la vez, los registros de
+// la buena solo están en ellos.
+func TestAlVolverAEncenderNoSeTiraLaBuena(t *testing.T) {
+	ia := falsa.IA("la buena")
+	x, _, _, u := enLaSemana7(t, nil, nil, ia)
+	buena := falsa.De(ia, t.TempDir(), "la de siempre", x.alumno("quien abre"), "")
+	buena.Paso(x.ms(7, 0.3), false, []falsa.Aporte{{Quien: x.alumno("b"), Fichas: 50, Por: x.alumno("d")}, {Quien: x.alumno("d"), Fichas: 250, Por: x.alumno("b")}})
+	buena.Paso(x.ms(7, 0.9), true, nil)
+	mesa := httptest.NewServer(buena)
+	us := []string{u, mesa.URL}
+	for i := range 10 {
+		s := httptest.NewServer(x.inventada(falsa.De(ia, t.TempDir(), fmt.Sprint("inventada ", i), x.alumno("quien ataca"), ""), 7))
+		t.Cleanup(s.Close)
+		us = append(us, s.URL)
+	}
+	x.todas(us...)
+	hora := x.r.Reglas.FinEpoca(7) + x.r.Red.Perfil.Dia
+	x.reloj.en(max(hora+1, x.reloj.ahora().Unix()), 0)
+	for i, a := range x.as {
+		if _, err := a.HistoriaDeEnsenar(t.Context(), 7); err != nil {
+			t.Fatal(err)
+		}
+		a.pasoEnsenar(t.Context())
+		a.pasoEnsenar(t.Context())
+		c, _ := a.c.Carreras.La(buena.ID)
+		if l, err := os.ReadDir(filepath.Join(c.Registros.Carpeta, premios.DRespuestas)); err != nil || len(l) == 0 {
+			t.Fatalf("al puesto %d no le ha llegado la buena: %v", i, err)
+		}
+	}
+	mesa.Close() // acabó la semana
+	for i := range x.as {
+		x.cerrar(i)
+		x.as[i] = nil
+	}
+	for i := range x.as {
+		x.abrir(i)
+	}
+	x.reloj.en(x.reloj.ahora().Unix()+1, 0)
+	for _, a := range x.as {
+		a.pasoEnsenar(t.Context()) // su primera vuelta, todos a la vez
+	}
+	for i, l := range x.examinan(hora) {
+		if len(l) != 1 || l[0].Carrera != buena.ID {
+			t.Errorf("el puesto %d examina %+v", i, l)
+		}
 	}
 }

@@ -123,7 +123,7 @@ func (n *Nodo) repasosDe(ctx context.Context, t uint64) {
 	n.medida.Repaso = n.medida.Repaso * 19 / 20
 	n.mu.Unlock()
 	// Los recibos van llegando a los puestos: se pregunta varias veces, cada vez más espaciado.
-	espera := 200 * time.Millisecond
+	espera, sinAlta := 200*time.Millisecond, 0
 	for vuelta := 0; n.ahora().Before(limite); vuelta++ {
 		l := n.puertas.lista()
 		if len(l) > 0 {
@@ -131,6 +131,7 @@ func (n *Nodo) repasosDe(ctx context.Context, t uint64) {
 			c, fin := context.WithTimeout(ctx, 20*time.Second)
 			var r struct {
 				Repasos []ofrecido `json:"repasos"`
+				SinAlta bool       `json:"sin_alta"`
 			}
 			_, err := enlace.Pedir(c, n.http, http.MethodGet, fmt.Sprintf("%s/v1/repasos/%d/%s", u, t, n.yo), nil, &r, 48<<20)
 			fin()
@@ -138,6 +139,11 @@ func (n *Nodo) repasosDe(ctx context.Context, t uint64) {
 			switch {
 			case err == nil:
 				n.puertas.bien(u)
+				if r.SinAlta {
+					if sinAlta++; sinAlta == 2 { // dos veces, y si hay más puertas, dos distintas
+						n.otraVezDeAlta(t + 1)
+					}
+				}
 				for _, x := range r.Repasos {
 					if p, err := n.prepararRepaso(t, azT, azR, x); err != nil {
 						n.reg.Info("dejo un repaso que no cuadra", "motivo", err)

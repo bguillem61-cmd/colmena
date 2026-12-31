@@ -322,3 +322,47 @@ func TestNoSePaganMasPuntosDeLosQueHay(t *testing.T) {
 		}
 	}
 }
+
+// Cuando nadie tiene las cuentas de la época anterior, sus puntos salen de lo que se creó en esta, y son exactos: con lo de enseñar por medio y sin ello. Si no cambiaban nada, o no se puede saber, da 0.
+func TestPuntosAntesSaleDeLoCreado(t *testing.T) {
+	_, ejemplo := elEjemplo()
+	p := perfilPrueba()
+	p.Ensenar = perfil.Ensenar{Parte: 700, Meta: 10_000}
+	red := redfalsa.Nueva(redfalsa.Opciones{Semilla: "aspirante", Perfil: p})
+	e := &escena{t: t, r: red, e: 8}
+	desde, _ := red.Reglas.Turnos(8)
+	for _, n := range e.nodos(4) {
+		e.bueno(n.Recibo(desde, 2))
+	}
+	cerrar := func(antes int64, x *libro.Ensenanza) *libro.Cuentas {
+		t.Helper()
+		en := e.entrada()
+		en.UAnterior, en.Ensenanza = antes, x
+		k, err := red.Reglas.Cerrar(en)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	for nombre, x := range map[string]*libro.Ensenanza{"sin enseñar": nil, "con lo de enseñar": ejemplo.Ensenanza} {
+		sin := cerrar(0, x)
+		if sin.Puntos == 0 || (x != nil) != (sin.Ensenado != nil && sin.Ensenado.U.Sign() > 0) || (x != nil) != (sin.Aspirante != nil) {
+			t.Fatalf("%s: la prueba no sirve: %+v", nombre, sin)
+		}
+		for _, d := range []int64{sin.Divisor + 1, 2 * sin.Divisor, 7*sin.Divisor + 3, 1_000_003 * sin.Divisor, 1e12 + 39} {
+			if n := red.Reglas.PuntosAntes(sin, cerrar(d, x).Unidades); n != d {
+				t.Errorf("%s: sale %d y eran %d", nombre, n, d)
+			}
+		}
+		for _, d := range []int64{0, 1, sin.Divisor} { // no mandaban ellos
+			if n := red.Reglas.PuntosAntes(sin, cerrar(d, x).Unidades); n != 0 {
+				t.Errorf("%s: con %d no cambia nada, y sale %d", nombre, d, n)
+			}
+		}
+		for que, u := range map[string]*big.Int{"no está pagada": new(big.Int), "no se sabe": nil, "se creó menos que solo por enseñar": big.NewInt(1)} {
+			if n := red.Reglas.PuntosAntes(sin, u); n != 0 {
+				t.Errorf("%s: %s, y sale %d", nombre, que, n)
+			}
+		}
+	}
+}

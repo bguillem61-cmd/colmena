@@ -60,9 +60,10 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   gente solo lo hemos visto en una sola máquina (`pruebas/version_sin_nosotros.py`).
 - Para volver a pagar a quien ayuda examinando o contestando hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA grande, 32 GB
   de memoria o una tarjeta gráfica de 24 GB. Lo enseñado se comprueba sin la IA: para pagarlo basta un servidor pequeño.
-- Cada ordenador que ayuda, también el que solo enseña, y cada puerta guardan las cuentas de todas las semanas pagadas. Basta con que las conserve uno. Si no las
+- Cada ordenador que ayuda, también el que solo enseña, y cada puerta guardan las cuentas de todas las semanas, también las que se van a pagar en los tres días siguientes. Basta con que las conserve uno. Si no las
   tuviera nadie, la red seguiría 12 días después, pero durante unas semanas solo comprobarían los puestos, y lo que alguien hubiera gastado en esas
-  semanas volvería a contar como no gastado.
+  semanas volvería a contar como no gastado. Lo que faltara por cobrar solo se cobraría rehaciendo
+  esas cuentas con los trabajos, y en una red con meses de vida no se puede: quién comprobó los de una semana sale de las cuentas de siete antes, que tampoco tendría nadie.
 - El servidor que te enseña la página podría cambiarla y leer tus preguntas. La página publicada comprueba la firma de quien contesta, así que no basta con
   cambiar un dato, pero sí con cambiar la página entera. Entra solo por direcciones de las que te fíes, o usa el programa.
 - Si desaparecieran todas las direcciones con las que nació la red, el programa encuentra las de otra gente. La página web, no: hay que

@@ -442,7 +442,11 @@ func (a *Asiento) getRepasos(w http.ResponseWriter, r *http.Request) {
 		a.negar(w, r, err)
 		return
 	}
-	escribir(w, r, http.StatusOK, map[string]any{"repasos": l})
+	x := map[string]any{"repasos": l}
+	if a.sinAlta(common.HexToAddress(r.PathValue("nodo")), turno+1) {
+		x["sin_alta"] = true
+	}
+	escribir(w, r, http.StatusOK, x)
 }
 
 func (a *Asiento) getAltas(w http.ResponseWriter, r *http.Request) {

@@ -39,7 +39,9 @@ func serieDe(ctx context.Context, red perfil.Red, vig *vigencias.Seguidor, traer
 		defer fin()
 		return vigencias.Pedir(c, traer, sha, "")
 	}
-	ahora, err := ficha(strings.ToLower(modeloDeAhora(vig)))
+	// Una carrera se paga si enseña a la IA de su semana, que es la que vale en el primer turno, algo después de que empiece. Con la de este instante, cuando otra ocupa su sitio se abriría una de la de antes.
+	usa := vig.Lista().DeLaSemana(ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}.Empieza(time.Now().Unix()))
+	ahora, err := ficha(modeloDe(usa))
 	if err != nil {
 		return nil, fmt.Errorf("no consigo la ficha del modelo que usa ahora la red: %w", err)
 	}
@@ -47,7 +49,7 @@ func serieDe(ctx context.Context, red perfil.Red, vig *vigencias.Seguidor, traer
 	if err := json.Unmarshal(ahora, &man); err != nil {
 		return nil, fmt.Errorf("no se entiende la ficha del modelo que usa ahora la red: %w", err)
 	}
-	if n := vig.DeAhora().Aspirante(); n != "" { // la de la red fue una aspirante, o nació con una: lo suyo sale de su fichero, y se sigue desde lo que usa la red
+	if n := usa.Aspirante(); n != "" { // la de la red fue una aspirante, o nació con una: lo suyo sale de su fichero, y se sigue desde lo que usa la red
 		a, err := vigencias.LaAspirante(ctx, traer, n)
 		if err != nil {
 			return nil, err

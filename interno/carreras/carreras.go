@@ -33,6 +33,7 @@ type Config struct {
 	Local     bool                                  // pruebas en una sola máquina: valen las direcciones de aquí
 	Mesas     func(context.Context) []string        // direcciones de mesas a las que preguntar
 	Puestos   func() []string                       // direcciones de los demás puestos, que también los guardan
+	Puertas   func() []string                       // otras puertas a las que preguntar lo mismo: las lleva cualquiera
 	SinMesa   func() bool                           // si este servidor no lleva ninguna mesa: se les dice a los demás, que así no esperan a que abra una carrera
 	Interesa  func(premios.Conf) bool               // si una carrera se podría pagar en esta red. Las demás ni se bajan
 	Reservada func(*premios.Registros) bool         // si hay que guardarle sitio pase lo que pase, según quién cerró su primer paso (sitio.go); nil = a todas

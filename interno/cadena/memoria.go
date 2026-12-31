@@ -309,6 +309,19 @@ func (m *Memoria) Presupuesto(ctx context.Context, e uint32) (*big.Int, error) {
 		return PresupuestoDe(copia(n.acunadoAntes[e]), e)
 	})
 }
+func (m *Memoria) Creado(ctx context.Context, e uint32) (*big.Int, error) {
+	return mirar(ctx, m, func(n *nucleo) *big.Int {
+		if n.epocas[e].raiz == [32]byte{} {
+			return new(big.Int)
+		}
+		for x := e + 1; x < n.proxima; x++ {
+			if n.epocas[x].raiz != [32]byte{} {
+				return unidades(copia(n.acunadoAntes[e]), copia(n.acunadoAntes[x]))
+			}
+		}
+		return unidades(copia(n.acunadoAntes[e]), n.acunado)
+	})
+}
 func (m *Memoria) ProximaEpoca(ctx context.Context) (uint32, error) {
 	return mirar(ctx, m, func(n *nucleo) uint32 { return n.proxima })
 }

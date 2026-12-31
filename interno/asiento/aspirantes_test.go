@@ -489,6 +489,31 @@ func TestQueSigueAlSerLaDeLaRed(t *testing.T) {
 	}
 }
 
+// La carrera de una semana se abre un poco antes de que empiece. Si esa semana la IA ya es otra, sigue desde lo de la nueva, y no desde lo último que se enseñó a la que deja el sitio.
+func TestQueSigueLaQueSeAbreAntesDelRelevo(t *testing.T) {
+	ia := falsa.IA("la que gana")
+	p := &publicos{m: map[string][]byte{}}
+	var x *aula
+	x = nuevaAula(t, func(y *perfil.Perfil) { y.Ensenar.Receta = recetaDeSiempre(t) }, conAspirantes(&x, ia), conRegistro(func(int) *publicos { return p }))
+	x.conNotas(p)
+	c0, u0 := x.carrera("la de siempre", x.r.Puestos[0], 2, 500)
+	c1, u1 := x.ponen(ia, "con nota", 1, map[string]int{"p": 50, "q": 50})
+	x.todas(u0, u1)
+	x.nodos(3)
+	lunes, _ := x.r.Reglas.Turnos(3)
+	x.aprobarIA(p, 1, lunes, x.r.Otro("otra", 1000), ia)
+	x.reloj.en(x.r.Reglas.InicioEpoca(3)-5, 0) // todavía es la semana 2, y contesta la de siempre
+	x.mirarRegistro()
+	x.as[0].pasoEnsenar(t.Context())
+	x.aprobarNota(p, 1, c1, 5000, 6000, 0)
+	if c, _, _, _ := x.as[0].ParaSeguir(t.Context()); c != c0.ID {
+		t.Fatalf("la prueba no empieza como tiene que empezar: esta semana se sigue a %.12s…", c)
+	}
+	if c, _, _, _ := x.as[0].ParaSeguir(t.Context(), 3); c != c1.ID {
+		t.Errorf("la de la semana del relevo sigue a %.12s…, y la que tiene nota es %.12s…", c, c1.ID)
+	}
+}
+
 // Cuando no se pueden comprobar los registros de la aspirante que cobró, se rehace todo lo demás con lo que dicen de ella las propias cuentas, y tiene que salir lo mismo. No dicen cuántos le enseñaron sin cobrar.
 func TestLoQueDicenUnasCuentasDeUnaAspirante(t *testing.T) {
 	p := perfilPrueba()

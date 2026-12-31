@@ -95,11 +95,12 @@ class Ladrona:
     def pasos(self) -> int:
         """Escribe los pasos que habrían cabido hasta ahora, cada uno con lo aprendido que dice en ese momento la de verdad."""
         s, n, cad = int(1000 * self.de["ajustes"]["segundos"]), 0, self.rama.cad
-        t = max(self.conf["relevo"]["desde"], cad.ms) + s
-        while t < 1000 * time.time() - 2000 and n < 40:
+        t, hasta, minutos = max(self.conf["relevo"]["desde"], cad.ms) + s, self.conf["relevo"].get("hasta"), self.conf["ajustes"].get("minutos")
+        while t < 1000 * time.time() - 2000 and n < 40 and not cad.fin:
             self.rama.huella = next((h for u in self.urls if (h := json_de(u + "/paso?desde=-1").get("huella"))), "") or self.rama.huella or self.de.get("huella") or "0" * 64
             with self.ojo:
-                self.rama.paso(self.malas[0], self.malas, t, 0 if cad.solo_repasos else self.cada)  # en los últimos pasos de una carrera no se admite trabajo nuevo
+                acaba = bool(hasta and t >= hasta or minutos and cad.usados + (t - cad.ms) / 1000 >= 60 * minutos)
+                self.rama.paso(self.malas[0], self.malas, t, 0 if acaba or cad.solo_repasos else self.cada, fin=acaba)  # en los últimos pasos de una carrera no se admite trabajo nuevo
             t, n = t + s, n + 1
         return n
 

@@ -632,3 +632,19 @@ func TestLaCarreraEmpezadaPideMenosDisco(t *testing.T) {
 		t.Errorf("sin carrera pide %d", n)
 	}
 }
+
+// Al acabar la carrera de una semana, una hora antes que ella, ya hay que enseñar a la IA de la siguiente. Hasta entonces, a la de esta, aunque una carrera que se abriera ya contase para la otra.
+func TestLaSemanaQueToca(t *testing.T) {
+	s := Semana{Genesis: 1_800_000_000, Dura: 7 * 86400}
+	lunes := s.Genesis + 3*s.Dura
+	for _, x := range []struct{ ahora, toca, seAbre int64 }{
+		{s.Genesis - 9999, 0, 0}, {lunes - 3*3600 - 1, 2, 2}, {lunes - 3*3600, 2, 3}, {lunes - 3601, 2, 3}, {lunes - 3600, 3, 3}, {lunes, 3, 3}, {lunes + 600, 3, 3},
+	} {
+		if n := (s.Toca(x.ahora) - s.Genesis) / s.Dura; n != x.toca {
+			t.Errorf("a %d s del lunes toca la semana %d, y es la %d", x.ahora-lunes, n, x.toca)
+		}
+		if n := (s.Empieza(x.ahora) - s.Genesis) / s.Dura; n != x.seAbre {
+			t.Errorf("a %d s del lunes se abre una de la semana %d, y es la %d", x.ahora-lunes, n, x.seAbre)
+		}
+	}
+}

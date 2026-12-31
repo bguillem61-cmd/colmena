@@ -393,7 +393,7 @@ func (p *Puerta) unirRepasos(ctx context.Context, turno uint64, nodo string) (en
 		j, a int
 	}
 	juntos := map[clave]*enlace.Repaso{}
-	contestan := 0
+	contestan, sinAlta := 0, 0
 	p.repartir(context.WithoutCancel(ctx), p.l.Puestos, func(ctx context.Context, i int) (any, error) {
 		var x enlace.RespuestaRepasos
 		err := p.pedir(ctx, i, http.MethodGet, ruta, nil, &x, 32<<20)
@@ -402,7 +402,9 @@ func (p *Puerta) unirRepasos(ctx context.Context, turno uint64, nodo string) (en
 		if err != nil {
 			return false
 		}
-		contestan++
+		if contestan++; v.(enlace.RespuestaRepasos).SinAlta {
+			sinAlta++
+		}
 		suyos := map[clave]bool{}
 		for k, x := range v.(enlace.RespuestaRepasos).Repasos {
 			if k >= 256 {
@@ -441,7 +443,7 @@ func (p *Puerta) unirRepasos(ctx context.Context, turno uint64, nodo string) (en
 		}
 		return false
 	})
-	r := enlace.RespuestaRepasos{Repasos: []enlace.Repaso{}}
+	r := enlace.RespuestaRepasos{Repasos: []enlace.Repaso{}, SinAlta: sinAlta >= tipos.Quorum}
 	ks := make([]clave, 0, len(juntos))
 	for k, x := range juntos {
 		if x.Puestos >= tipos.Veto { // uno o dos puestos que mientan no mandan trabajo a nadie

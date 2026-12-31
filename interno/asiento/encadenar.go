@@ -348,12 +348,15 @@ func (a *Asiento) Atras(id, apunte, huella string, f func(huella string) (sigue 
 // ParaSeguir da la última carrera de la que puede partir la siguiente, con la huella y el número de su último paso: así lo que se aprende una semana no se pierde aunque la IA
 // de todos tarde en cambiar. ok es falso si no hay ninguna, o si la nota de la última dice que no mejora: entonces se vuelve a partir de lo que usa la red. Las de otra IA no cuentan. Y si la IA de ahora era
 // antes una aspirante, sus carreras de entonces las pudo abrir cualquiera: solo vale seguir una con nota que diga que superaba a la de la red.
-func (a *Asiento) ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool) {
+func (a *Asiento) ParaSeguir(ctx context.Context, semana ...uint32) (carrera, huella string, paso int, ok bool) {
 	if a.c.Carreras == nil {
 		return "", "", 0, false
 	}
-	hoy, _ := a.r.EpocaEn(a.ahora().Unix())
-	ia, err := a.r.Aspirante(hoy)
+	de, _ := a.r.EpocaEn(a.ahora().Unix())
+	if len(semana) > 0 {
+		de = semana[0]
+	}
+	ia, err := a.r.Aspirante(de)
 	if err != nil {
 		return "", "", 0, false
 	}

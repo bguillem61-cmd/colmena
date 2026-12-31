@@ -10,5 +10,11 @@ func (l Lista) PrimeroDeSemana(turno uint64) uint64 {
 	}
 }
 
+// DeLaSemana es la vigencia que dice a qué IA se enseña en la semana que empieza a esa hora: la que vale en su primer turno, que puede empezar algo después que ella.
+func (l Lista) DeLaSemana(empieza int64) Vigencia {
+	v, _ := l.LaDe(l.TurnoDesde(empieza))
+	return v
+}
+
 // IA es el nombre de la IA a la que se enseña con una vigencia; vacío, la de siempre.
 func (l Lista) IA(v Vigencia) string { return l.ia(v) }

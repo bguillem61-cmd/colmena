@@ -125,9 +125,27 @@ func (a *Asiento) calcular(ctx context.Context, e uint32, l []libro.Cerrado, car
 	if err != nil {
 		return nil, err
 	}
-	k, err := a.cuentas(ctx, libro.Entrada{Epoca: e, Finales: l, Referencia: h, UAnterior: antes, Presupuesto: pres, Abierta: abierta, Credito: credito, Cargado: cargado, Ensenanza: ensenado})
+	en := libro.Entrada{Epoca: e, Finales: l, Referencia: h, UAnterior: antes, Presupuesto: pres, Abierta: abierta, Credito: credito, Cargado: cargado, Ensenanza: ensenado}
+	k, err := a.cuentas(ctx, en)
 	if err != nil {
 		return nil, err
+	}
+	if e > 0 && antes == 0 { // si nadie tiene las cuentas de la anterior y esta ya está pagada, sus puntos salen de lo que se creó
+		if s, _, err := a.alm.epoca(e - 1); err != nil {
+			return nil, err
+		} else if s.Estado == ePagada && s.Datos == "" {
+			c, fin := context.WithTimeout(ctx, a.t.Peticion)
+			defer fin()
+			creado, err := a.c.Cadena.Creado(c, e)
+			if err != nil {
+				return nil, fmt.Errorf("no puedo leer lo que se creó en la época: %w", err)
+			}
+			if en.UAnterior = a.r.PuntosAntes(k, creado); en.UAnterior > 0 {
+				if k, err = a.cuentas(ctx, en); err != nil {
+					return nil, err
+				}
+			}
+		}
 	}
 	return k, a.cuadra(ctx, k)
 }

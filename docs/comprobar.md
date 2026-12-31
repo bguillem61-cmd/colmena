@@ -22,6 +22,8 @@ En una red de prueba puede decir «COINCIDE CON OTRA LISTA DE ÁRBITROS». Las c
 quién puede comprobar trabajos. La lista va en cada versión: actualiza el programa y repite. Si con la última sigue saliendo, no lo des por bueno hasta
 saber por qué cambió. En la red de verdad esa lista nace vacía.
 
+Si dice «NO SE PUEDE COMPROBAR», es que nadie enseña las cuentas de otra época, y hacen falta para rehacer esta. No quiere decir que esta esté mal, ni que esté bien. Prueba con más puertas: `--puerta`.
+
 Se puede hacer hasta 30 días después de que se cierre cada época. Luego los puestos borran los trabajos y guardan el resumen.
 
 Hace falta que conteste algún puesto. Si los nueve callan, hay que esperar a que otra gente los ocupe: unos 65 días, como poco.

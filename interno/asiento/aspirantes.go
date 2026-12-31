@@ -139,7 +139,7 @@ func PesoDe(r *libro.Reglas, ensenaban func(e uint32) *libro.Ensenaban) func(*pr
 		if ensenaban != nil {
 			antes = ensenaban(e)
 		}
-		p.Semana = e
+		p.Semana, p.SinSaber = e, antes == NoSeSabe
 		p.Ya = map[common.Address]int64{}
 		for d, n := range x.Dichas() {
 			if p.Todas += n; antes != nil && min(n, antes.De[d]) > 0 && firmo(x, d) { // quien abre una carrera puede escribir en ella que han enseñado otros
@@ -150,11 +150,17 @@ func PesoDe(r *libro.Reglas, ensenaban func(e uint32) *libro.Ensenaban) func(*pr
 	}
 }
 
-// Ensenaban es la historia de enseñar de una semana, si este puesto ya la sabe.
+// NoSeSabe es la historia de enseñar de una semana mientras no se ha podido mirar. No es lo mismo que nadie (nil): recién encendido no se sabe la de ninguna, y con eso no se puede decidir qué registros sobran.
+var NoSeSabe = &libro.Ensenaban{}
+
+// Ensenaban es la historia de enseñar de una semana, si este puesto ya la sabe, o NoSeSabe.
 func (a *Asiento) Ensenaban(e uint32) *libro.Ensenaban {
 	a.ensenaban.mu.Lock()
 	defer a.ensenaban.mu.Unlock()
-	return a.ensenaban.m[e]
+	if h, sabida := a.ensenaban.m[e]; sabida {
+		return h
+	}
+	return NoSeSabe
 }
 
 // DeAspirante es lo que hay que examinar de una aspirante en una semana.
@@ -558,9 +564,22 @@ func (a *Asiento) pasoAspirantes(ctx context.Context) {
 		return
 	}
 	a.seguro("aspirantes", func() error {
-		if e, ok := a.r.EpocaEn(a.ahora().Unix()); ok && a.c.Cadena != nil { // desde que empieza la semana: de ella depende de qué carreras se guardan los registros (PesoDe)
+		// La de esta semana, desde que empieza, y la de todas las que tengan carreras guardadas: de ella depende de cuáles se guardan los registros (PesoDe).
+		semanas := map[uint32]bool{}
+		if e, ok := a.r.EpocaEn(a.ahora().Unix()); ok {
+			semanas[e] = true
+		}
+		for _, u := range a.c.Carreras.Todas() {
+			if e, ok := a.r.EpocaEn(u.Registros.Cadena[0].Ms / 1000); ok && u.Conf.Aspirante != "" {
+				semanas[e] = true
+			}
+		}
+		for e := range semanas {
+			if a.c.Cadena == nil {
+				break
+			}
 			if _, err := a.historiaDeEnsenar(ctx, e); err != nil {
-				a.reg.Debug("todavía no se sabe quién enseñaba antes de esta semana", "epoca", e, "falta", err)
+				a.reg.Debug("todavía no se sabe quién enseñaba antes de una semana", "epoca", e, "falta", err)
 			}
 		}
 		for e, hora := range a.encargos.toma() {

@@ -124,6 +124,14 @@ func (a *Asiento) Repasos(ctx context.Context, turno uint64, nodo common.Address
 	return r, nil
 }
 
+// sinAlta dice si un ordenador que pregunta no está de alta en un turno. Puede no saberlo: dos copias de una misma cartera son para la red el mismo ordenador, y al apagar una se despide por las dos.
+func (a *Asiento) sinAlta(nodo common.Address, turno uint64) bool {
+	a.altasMu.RLock()
+	defer a.altasMu.RUnlock()
+	o := a.altas.En(nodo, turno)
+	return o == nil || o.Alta.Huecos == 0
+}
+
 func (a *Asiento) tocaA(ctx context.Context, turno uint64, az [32]byte, nodo common.Address, ref *libro.Referencia) ([]toca, error) {
 	t, n := a.repasos.de(turno)
 	v := a.altasV.Load()

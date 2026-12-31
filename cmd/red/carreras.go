@@ -36,6 +36,9 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 		if p := s.gestor.uno(); p != nil {
 			return p.Ensenaban(e)
 		}
+		if s.gestor.faltanPorAbrir() { // lo sabrá en cuanto se abra
+			return asiento.NoSeSabe
+		}
 		return nil
 	}
 	return carreras.Nueva(carreras.Config{Dir: s.carpetaCarreras(), Local: local, SinMesa: s.sinMesa.Load, Interesa: asiento.Interesa(r, asiento.Conocidas(r, s.puerta.Aspirantes())), Reservada: asiento.Reservada(r),
@@ -46,7 +49,13 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 					l = append(l, s.sil.URL(i))
 				}
 			}
-			return append(l, s.puertasConRegistros(l)...)
+			return l
+		}, Puertas: func() []string {
+			var l []string
+			for i := range tipos.NumPuestos {
+				l = append(l, s.sil.URL(i))
+			}
+			return s.puertasConRegistros(l)
 		}, Llevarse: s.paraCuaderno, Cada: s.cadaRegistros(), Prestado: s.o.prestaDisco(), Memoria: app.MemoriaTotal(), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg,
 		Pagado: func(ctx context.Context, id string) string {
 			if p := s.gestor.uno(); p != nil {

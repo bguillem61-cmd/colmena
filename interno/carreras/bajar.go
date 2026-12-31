@@ -46,6 +46,9 @@ var errMuchas = errors.New("este puesto ya guarda todas las carreras que puede")
 // errLleno: no queda sitio para más registros.
 var errLleno = errors.New("no hay sitio")
 
+// NoCabe dice si no se ha guardado algo porque aquí falta sitio, y no porque no lo den.
+func NoCabe(err error) bool { return errors.Is(err, errLleno) }
+
 // errNoLoTiene: contesta, pero eso no lo guarda.
 var errNoLoTiene = errors.New("contesta 404")
 
@@ -75,15 +78,23 @@ type fuente struct {
 	base  string
 	va    *bajado // lo que se ha bajado de aquí; nil = no se cuenta
 	ajena bool    // lo que se baja es de una aspirante
+	con   bool    // y en ella enseña quien ya enseñaba a la IA de la red: si no cabe, se van los ficheros de las que no tienen a nadie así
 	dicho bool    // y quien la da dice que es de las primeras de su semana
+	// aparte: la da un puesto, y avisa de que la abrió cualquiera. Lo que se baja de ella se cuenta aparte: si contara como lo demás, con unas cuantas largas los puestos dejarían de copiarse también la de la red.
+	aparte bool
+	puesto string // dirección del puesto que la da, si es uno: lo suyo se cuenta por ella, y no por su red, en la que puede haber una mesa de cualquiera
 }
 
 // hueco busca sitio para n bytes de lo que se baja, que es de ese momento (hacerHueco).
 func (f fuente) hueco(n, ms int64) error {
-	if f.ajena {
-		return f.g.cabeAjeno(n, ms)
+	if !f.ajena {
+		return f.g.hacerHueco(n, ms)
 	}
-	return f.g.hacerHueco(n, ms)
+	err := f.g.cabeAjeno(n)
+	if errors.Is(err, errLleno) && f.con && f.g.quitarAjenas(max(n, f.g.l.Ajeno/20), func(x ajena) bool { return x.con == 0 && !x.p.SinSaber && !f.g.pedida(x.id) }) {
+		err = f.g.cabeAjeno(n)
+	}
+	return err
 }
 
 // guardado apunta que ocupa n bytes más.
@@ -190,7 +201,12 @@ func (g *Guarda) Paso(ctx context.Context) {
 	}
 	if g.c.Puestos != nil {
 		for _, u := range limpias(g.c.Puestos()) {
-			fijos = append(fijos, sitio{url: u, pedir: func(ctx context.Context) error { return g.dePuesto(ctx, u, "") }})
+			fijos = append(fijos, sitio{url: u, pedir: func(ctx context.Context) error { return g.dePuesto(ctx, u, "", true) }})
+		}
+	}
+	if g.c.Puertas != nil {
+		for _, u := range limpias(g.c.Puertas()) {
+			fijos = append(fijos, sitio{url: u, pedir: func(ctx context.Context) error { return g.dePuesto(ctx, u, "", false) }})
 		}
 	}
 	mesas := slices.Concat(fijos, nuevos)
@@ -300,7 +316,7 @@ func (g *Guarda) DePuesto(ctx context.Context, base, id string) error {
 	c, fin := context.WithTimeout(ctx, g.l.Vuelta)
 	defer fin()
 	g.Pide(id)
-	return g.dePuesto(c, base, id)
+	return g.dePuesto(c, base, id, true)
 }
 
 // Lista es lo que contesta un puesto a «GET /v1/carreras».
@@ -327,10 +343,15 @@ type EnLista struct {
 	Ultimo  string `json:"ultimo"`
 	Fin     bool   `json:"fin"`
 	Primera bool   `json:"primera,omitempty"` // es de una aspirante, y de las primeras de su semana
+	// DeCualquiera: es de una aspirante, o no la abrió un puesto. Quien la enseña no responde de lo que lleva.
+	DeCualquiera bool `json:"de_cualquiera,omitempty"`
 }
 
-// dePuesto baja de otro puesto lo que él tiene y aquí falta: todas sus carreras, o solo una.
-func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
+// turno por el que se pide: primero las de la IA de la red, y las que están de paso, al final.
+func (x EnLista) turno() int { return btoi(x.DeCualquiera) + btoi(x.DeCualquiera && !x.Primera) }
+
+// dePuesto baja de otro puesto, o de otra puerta, lo que tiene y aquí falta: todas sus carreras, o solo una.
+func (g *Guarda) dePuesto(ctx context.Context, base, solo string, esPuesto bool) error {
 	h := g.c.HTTP
 	if h == nil {
 		h = g.mesa
@@ -347,11 +368,16 @@ func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
 		return err
 	}
 	var fallos []error
+	slices.SortStableFunc(l.Carreras, func(a, b EnLista) int { return cmp.Compare(a.turno(), b.turno()) })
 	for _, x := range l.Carreras[:min(len(l.Carreras), 4*max(g.l.Carreras, 1))] {
 		if !reID.MatchString(x.ID) || solo != "" && x.ID != solo || solo == "" && g.sobraPedir(x) {
 			continue
 		}
-		if err := g.copiar(ctx, fuente{g: g, http: h, base: base + "/v1/carrera/" + x.ID, dicho: x.Primera}, x.ID); err != nil && !errors.Is(err, errNoInteresa) {
+		f := fuente{g: g, http: h, base: base + "/v1/carrera/" + x.ID, dicho: x.Primera, aparte: x.DeCualquiera}
+		if esPuesto {
+			f.puesto = base
+		}
+		if err := g.copiar(ctx, f, x.ID); err != nil && !errors.Is(err, errNoInteresa) {
 			fallos = append(fallos, err)
 		}
 	}
@@ -386,7 +412,7 @@ func (g *Guarda) revisado(k *carrera, r *premios.Registros) int {
 // depende si se le hace sitio y cuánto se baja de ella (sitio.go).
 func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 	reservada := false
-	f.va = &bajado{red: g.redDe(f.base)}
+	f.va = &bajado{red: cmp.Or(f.puesto, g.redDe(f.base)), fija: f.puesto != "", aparte: f.aparte && !g.tieneSitio(id)}
 	if err := g.aguanta(f.va); err != nil { // se sabe desde dónde contesta: ni se le llama
 		return err
 	}
@@ -419,7 +445,7 @@ func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 			return err
 		}
 		k, err = g.estrenar(f, b, &premios.Registros{Conf: conf, Cadena: []*premios.Apunte{e}})
-		if errors.Is(err, errMuchas) && (id == "" || f.dicho) { // quizá lo que la hace de las primeras vino después
+		if (errors.Is(err, errMuchas) || errors.Is(err, errLleno)) && (id == "" || f.dicho) { // quizá lo que la hace de las primeras vino después
 			if r := f.mirar(ctx, conf); len(r.Cadena) > 1 {
 				k, err = g.estrenar(f, b, r)
 			}
@@ -430,6 +456,7 @@ func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 	}
 	reservada = g.reservada(k.registros())
 	_, f.ajena = g.deAspirante(k.registros())
+	f.con = g.conHistoria(k.registros())
 	if reservada && !f.ajena && id == "" {
 		g.apuntarBuena(f.base)
 	}
@@ -501,6 +528,7 @@ func (g *Guarda) estrenar(f fuente, ajustes []byte, r *premios.Registros) (*carr
 		return k, nil
 	}
 	_, f.ajena = g.deAspirante(r)
+	f.con = g.conHistoria(r)
 	var lineas [][]byte
 	ocupan := int64(len(ajustes))
 	for _, e := range r.Cadena {
@@ -798,6 +826,7 @@ func (g *Guarda) crecer(f fuente, k *carrera, l []*premios.Apunte) error {
 		ls = append(ls, e.Linea)
 		ocupan += int64(len(e.Linea)) + 1
 	}
+	f.con = f.con || g.conHistoria(r)
 	if err := errors.Join(f.hueco(ocupan, 0), g.cabeSuelta(k, r, ocupan), g.cabeCadena(k, r, ocupan)); err != nil {
 		return err
 	}
@@ -934,7 +963,7 @@ func cadaUno[T any](l []T, uno func(T) (bool, error)) error {
 // ms: de cuándo es lo que se quiere guardar; 0, si es de lo que va antes que nada, como una cadena.
 func (g *Guarda) hacerHueco(n, ms int64) error {
 	err := g.cabe(n, false)
-	if errors.Is(err, errLleno) && g.quitarAjenas(max(n, g.tope()/20)) {
+	if errors.Is(err, errLleno) && g.quitarAjenas(max(n, g.tope()/20), nil) {
 		err = g.cabe(n, false)
 	}
 	if !errors.Is(err, errLleno) || !g.prestado() {
@@ -1095,7 +1124,7 @@ func (g *Guarda) limpiar() {
 			g.mu.Unlock()
 			continue
 		}
-		if _, ajena := g.deAspirante(u.Registros); ajena && (!g.reservada(u.Registros) || g.yaNoSePaga(u.Registros)) {
+		if p, ajena := g.deAspirante(u.Registros); ajena && (!p.SinSaber && !g.reservada(u.Registros) || g.yaNoSePaga(u.Registros)) {
 			g.vaciar(k)
 			continue
 		}

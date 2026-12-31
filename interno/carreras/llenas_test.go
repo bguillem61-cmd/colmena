@@ -154,3 +154,57 @@ func TestElOrdenNoCambiaLasQueSeGuardan(t *testing.T) {
 		}
 	}
 }
+
+// Comprobar una puede tardar horas, y se comprueban por este orden. La buena va delante de las inventadas, y de cada semana no salen más de las que se guardan enteras, aunque otras empezaran en semanas de
+// antes: si no, con unas cuantas lentas no daría tiempo a comprobarla antes del examen.
+func TestPrimeroSeCompruebaLaBuena(t *testing.T) {
+	x := deLlenas(t)
+	for i := range 6 {
+		c := falsa.Nueva(t.TempDir(), fmt.Sprint("aspirante ", 100+i), quien("cualquiera"), "")
+		for _, e := range []int{7 + i/2, 10} { // empiezan en otra semana, y siguen en esta
+			c.Paso(x.cero.Add(time.Duration(e)*sieteDias+time.Minute).UnixMilli(), false, []falsa.Aporte{{Quien: quien("a"), Fichas: 100, Por: quien("b")}})
+		}
+		x.us = append(x.us, vigilar(t, c).URL)
+	}
+	x.pon("aspirante conocida 5", 10)
+	x.vueltas(2, time.Minute)
+	var l []string
+	for _, u := range x.g.DeLaSemana(x.cero.Add(10*sieteDias).UnixMilli(), x.cero.Add(11*sieteDias).UnixMilli()) {
+		l = append(l, strings.TrimPrefix(u.Conf.Nombre, "aspirante "))
+	}
+	if !slices.Equal(l, []string{"conocida 5", "105"}) {
+		t.Errorf("se comprueban, por este orden, %q", l)
+	}
+}
+
+// Lo que escribieron los equipos de las aspirantes tiene un tope entre todas. Si lo llenan las inventadas, se va lo suyo: la que trae trabajo de quien ya enseñaba a la IA de la red se guarda entera.
+func TestLoEscritoPorLasInventadasDejaSitio(t *testing.T) {
+	x := deLlenas(t)
+	pon := func(nombre string, e int) string { // lo que escriben los equipos ocupa mucho más que la cadena, como en las de verdad
+		c := falsa.Nueva(t.TempDir(), nombre, quien(nombre), "")
+		for i := range 4 {
+			c.Paso(x.cero.Add(time.Duration(e)*sieteDias+time.Duration(i+1)*time.Minute).UnixMilli(), false, []falsa.Aporte{{Quien: quien("a"), Fichas: 90_000, Por: quien("b")}})
+		}
+		x.us = append(x.us, vigilar(t, c).URL)
+		return c.ID
+	}
+	malas := []string{pon("aspirante 100", 9), pon("aspirante 101", 9)}
+	x.vueltas(3, time.Minute)
+	x.g.medir()
+	x.g.l.Ajeno = x.g.ajeno // justo lo que ocupan
+	buena := pon("aspirante conocida 5", 10)
+	for range 4 {
+		x.vueltas(1, time.Minute)
+		if n := x.g.escritosDe(buena); n != 4 {
+			t.Fatalf("de la buena se guardan %d de los 4 que escribieron, y de las inventadas %d y %d", n, x.g.escritosDe(malas[0]), x.g.escritosDe(malas[1]))
+		}
+		if x.g.medir(); x.g.ajeno > x.g.l.Ajeno {
+			t.Errorf("ocupan %d y el tope es %d", x.g.ajeno, x.g.l.Ajeno)
+		}
+	}
+	otra := pon("aspirante 102", 10) // y una sin nadie conocido no quita nada a nadie
+	x.vueltas(2, time.Minute)
+	if x.g.escritosDe(buena) != 4 || x.g.escritosDe(otra) == 4 {
+		t.Errorf("quedan %d de la buena, y %d de otra", x.g.escritosDe(buena), x.g.escritosDe(otra))
+	}
+}

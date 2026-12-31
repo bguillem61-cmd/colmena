@@ -155,9 +155,11 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 	}
 	desde, hasta, corte := tramoDe(c.Reglas, e)
 	g.Necesita(carreras.Necesidad{Viva: func(ms int64) bool { return desde <= ms && ms < hasta }})
+	noCabe := false
 	for _, u := range c.Puestos { // de todos: alguno puede tener una carrera, o un trozo, que los demás no
 		if err := g.DePuesto(ctx, u, ""); err != nil && ctx.Err() == nil {
 			c.di("%s no da los registros enteros: %v", u, err)
+			noCabe = noCabe || carreras.NoCabe(err)
 		}
 	}
 	inicios := comienzosCon(c.Reglas, g, Conocidas(c.Reglas, c.Aspirantes))
@@ -209,6 +211,9 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 	u, ok := g.La(suyo.Carrera)
 	if ok {
 		r, ok = u.Registros.Hasta(suyo.Ultimo)
+	}
+	if !ok && noCabe { // la culpa no es de los puestos
+		return noPuedo(fmt.Errorf("en este ordenador queda poco disco, y no se ha podido bajar la carrera %.12s… para volver a comprobarla. Deja sitio y repítelo", suyo.Carrera))
 	}
 	if !ok {
 		return noPuedo(fmt.Errorf("ningún puesto enseña la carrera %.12s… hasta el apunte que dicen las cuentas", suyo.Carrera))

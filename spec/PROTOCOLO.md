@@ -100,7 +100,7 @@ resumen de `e` dice `ref=-<k>` y en esa época solo cuenta lo que digan los árb
 pasa. No da historia ni puntos a nadie, y quien arbitra entonces ya podía pagar lo que quisiera. Si aparecen más tarde, valen para las épocas aún sin cerrar.
 
 Los tres pueden repasar, y los tres cobran. `GET /v1/repasos/{T}/{nodo}` devuelve lo que le toca a un nodo; la puerta une las respuestas de los 9.
-Nadie pierde nada por no repasar. Un nodo dedica a repasar como mucho una cuarta parte de su tiempo.
+Nadie pierde nada por no repasar. Un nodo dedica a repasar como mucho una cuarta parte de su tiempo. Si al entregar lo suyo aún no ha repasado nada en ese turno, hace uno con todo lo que quede: a un ordenador lento no le cabe en la cuarta parte.
 
 **Qué vale cada repaso.** El veredicto que cuenta es el que sale de los números del dictamen y del `w` declarado en el recibo (MOTOR, sección 6);
 si no es el mismo que dice el texto, no cuenta. Un dictamen vale si es final, su autor es uno de los tres, habla de `q(r)`, su `turno` es el del recibo y tiene el mismo número
@@ -194,6 +194,9 @@ manos: sección 9). Se cierran **todas**, también las que no tienen nada que pa
    `L = Moneda.presupuesto(e)` leído en cadena sin ningún informe pendiente; de una época ya pagada se rehace con `acunadoAntes(e)`.
    Con `perfil.ensenar`, `L` se parte en dos: `L_e = floor(L · parte / 1000)` para enseñar y `L_t = L − L_e` para lo demás. Sin él, `L_t = L` y `u_e = 0`.
    `u_t = floor(L_t · U / D)`, o 0 si `nodos < max(1, min_nodos_pago)`. `u = u_t + u_e`. Lo que no se crea en una parte no pasa a la otra: queda para otras semanas.
+   **Si nadie enseña las cuentas de `e − 1`** cuando ya se han publicado las de `e`, `U_epoca_anterior` se saca de lo creado en `e`: `u` es `20` veces menos que lo que creció `Moneda.acunado` (los `acunadoAntes`
+   de las dos épocas pagadas), `u_t` es lo que queda al quitarle `u_e` y `u_a`, y `D = floor(L_t · U / u_t)`. Solo vale si es mayor que `max(U, meta_fichas, 1)` y sale la raíz de la cadena. Así se rehace `e`,
+   pero que ese número fuera el de `e − 1` ya no lo puede comprobar nadie, y hay que decirlo. Con `u_t = 0` no se puede sacar.
    **Informe mínimo.** Si sale `u = 0`, no se paga a nadie y la época se cierra con `u = 1`, `uso = 0`, ninguna línea `c` y una sola
    línea `p`: `p <fondo> 0 17 0`, donde `<fondo>` es el contrato Fondo (`contratos.fondo` de `red.json`, en minúsculas). Las líneas `r`, `d`, `n` y `e`, `meta` y `ref` salen
    como siempre. Solo si `L = 0`, cuando ya no quede nada por crear, no hay informe: `u = 0`, sin líneas `c` ni `p`.
@@ -257,7 +260,8 @@ otros cinco. Con menos no se cierra nada.
 
 Los mensajes de una época se guardan hasta 30 DIA después de cerrarla; los de una que sigue sin cerrar, todo el tiempo. El resumen, la propuesta, las altas y los vales, siempre.
 
-Cualquiera repite todo con `red comprobar --epoca e`, que descarga los objetos de cualquier puesto.
+Cualquiera repite todo con `red comprobar --epoca e`, que descarga los objetos de cualquier puesto. Dice `COINCIDE`, `NO COINCIDE` o, si no sale y nadie enseña las cuentas de otra época de la que depende (la
+anterior, la de quien repasa o una en la que se gastó), `NO SE PUEDE COMPROBAR`: eso no quiere decir que estén mal, ni tampoco que estén bien.
 
 ### Lo que se enseña al modelo
 
@@ -495,7 +499,8 @@ registro.
   minutos y el más nuevo de una cuenta sustituye al anterior. Las puertas se los copian. Topes: 4 por red de origen, 100 copiados de un mismo servidor y 400 en total. Errores:
   `tamano`, `mensaje`, `forma`, `otra_red`, `hora`, `caducado`, `direccion` (no se puede llegar desde internet), `viejo`, y con 429 `por_red` y `lista_llena`. Que una mesa esté
   ahí no la hace de fiar: quien entra comprueba que enseña justo esa carrera, y después sus firmas y su cadena de pasos.
-- `GET /v1/repasos/{turno}/{nodo}` → `{"repasos":[{"recibo":Sobre,"j","a","acuses":[Sobre…],"puestos":n}]}` (recibos de `turno` que le tocan).
+- `GET /v1/repasos/{turno}/{nodo}` → `{"repasos":[{"recibo":Sobre,"j","a","acuses":[Sobre…],"puestos":n}]}` (recibos de `turno` que le tocan). Lleva además `"sin_alta":true` si seis puestos dicen que ese nodo no está de alta en `turno` + 1.
+  Dos copias de una misma cartera son el mismo nodo, y la que se apaga firma la baja de las dos: la que sigue lo sabe así, y firma otra alta.
   `acuses` lleva el de cada puesto que ofrece ese recibo, comprobado por la puerta; `puestos` es cuántos son. Con menos de 3 no se ofrece. Quien
   repasa los comprueba también: al menos 3 de puestos distintos (`enlace.Acuses`). Así ni una puerta ni uno o dos puestos pueden darle
   trabajo inventado. Un puesto que aún no sabe la historia contesta 425 `sin_historia`.
@@ -514,13 +519,13 @@ registro.
 **Puesto** (servido bajo `/a1` … `/a9` por el mismo servidor)
 - `POST /v1/objetos` → `{"acuse":Sobre}`; `POST /v1/finales`, `GET` y `POST /v1/sillas`, como la puerta; `GET /v1/objetos/{id}` → Sobre;
   `GET /v1/finales?epoca=e` → `{"ids":[…]}`; `GET /v1/finales/{id}` → Final;
-  `GET /v1/repasos/{turno}/{nodo}` → como el de la puerta, con un solo acuse por recibo: el suyo;
+  `GET /v1/repasos/{turno}/{nodo}` → como el de la puerta, con un solo acuse por recibo: el suyo, y `sin_alta` según lo que tiene él;
   `POST /v1/propuestas {"sobre"}` → `{"firma":"0x…"}` o 409 con el motivo;
   `POST /v1/vetos {"id"}` → `{"firma"}`; `GET /v1/epocas/{e}/resumen` → texto; `GET /v1/altas?turno=T`;
   `GET /v1/creditos/{dir}` → `{"credito"}`; `GET /v1/vales/{cuenta}/{pregunta}` → `{"id","final","turno","fichas"}` o 404;
   `GET /v1/acciones` → `{"acciones":[{"id","accion","firma","veto","por_que"}]}` (sección 10).
   `GET /v1/colas` → `{"epocas":[…]}`; `GET` y `POST /v1/epocas/{e}/cola` y `GET /v1/arbitrajes/{e}/{nodo}`, como la puerta.
-  `GET /v1/carreras` → `{"carreras":[{"id","nombre","apuntes","ultimo","fin"}]}`: las que guarda. Lo mismo contesta cualquier puerta, lleve puestos o no, en `/v1/carreras`. Bajo `/v1/carrera/{id}/` contesta como una mesa que solo se lee: `config`, `manifiesto.json`,
+  `GET /v1/carreras` → `{"carreras":[{"id","nombre","apuntes","ultimo","fin"}]}`: las que guarda. Llevan además `"de_cualquiera":true` las de aspirantes y las que no abrió un puesto, y `"primera":true` las de aspirantes que se guardan enteras; de cada lista se piden primero las que no llevan ninguna de las dos. Lo mismo contesta cualquier puerta, lleve puestos o no, en `/v1/carreras`. Bajo `/v1/carrera/{id}/` contesta como una mesa que solo se lee: `config`, `manifiesto.json`,
   `banco.jsonl`, `apuntes?desde=n[&solo=ids]` (200 de una vez), `fichero?ruta=respuestas/<nombre>.json`, y también `mesa.json`, `apuntes.jsonl` y `respuestas/<nombre>.json`.
   Un arbitraje con `puesto` solo entra si quien lo firma lo ocupa y el recibo del que habla ya es final aquí: 403 `arbitro`, 409 `sin_recibo`.
 
@@ -532,7 +537,7 @@ según opciones), `red puente` (formato OpenAI en 127.0.0.1:7789/v1; con `--paga
 `red responsables ver|elegir|olvidar` (quién puede contestar y a quién se acepta), `red preguntar` (una pregunta suelta), `red cuentas` (guarda las cuentas de todas las épocas pagadas; `red nodo` y `red app` ya lo hacen),
 `red cartera crear|ver|exportar|cobrar|recargar|enviar`, `red moneda ver|abrir` (abrir: solo la empresa), `red desplegar --perfil P`, `red detectar FICHERO`,
 `red silla ver|pedir|ocupar|aceptar` (los nueve puestos), `red silla accion redactar|firmar|enviar|ver|vetar|ejecutar` y `red silla rescate redactar|firmar|ver|enviar|vetar` (sección 10), `red puertas ver|añadir|quitar` (puertas a mano),
-`red simular`. Opciones comunes: `--red red.json`, `--datos DIR`. Salida: 0 bien, 1 fallo, 2 uso.
+`red simular`. La mayoría admite `--red red.json` y `--datos DIR`; lo dice `red ORDEN --help`. Salida: 0 bien, 1 fallo, 2 uso.
 `red cartera recargar` usa una puerta si la cartera no tiene ETH. `red servidor --sin-recargas` deja de pagar esa comisión.
 
 Red de pruebas local: anvil en 8545, servidores en 8101‑8103, azar `falso:<semilla>` solo con perfil `local`.
@@ -582,7 +587,7 @@ sus trabajos. Sea `t6` cuándo se sentó el sexto:
 - cada nodo guarda también la cola de las cuentas de **todas** las épocas pagadas, y la de las que están publicadas y esperan el plazo para vetarlas: los puestos la enseñan desde entonces. Mira cada 6 horas si las tienen al menos seis puestos y, si no, se las da. Lo mismo hace `red cuentas`,
   que cualquiera puede dejar en marcha sin ayudar con la IA y sin cartera;
 - las que aun así no enseñe nadie se rehacen con los trabajos vueltos a entregar, si dan la raíz que está en la cadena. Si a los 12 DIA tampoco, se dan por perdidas (sección 4) y para la
-  época siguiente `U_epoca_anterior = 0`;
+  época siguiente `U_epoca_anterior = 0`, salvo que ya estuviera publicada: entonces sale de lo que se creó en ella (sección 5);
 - arbitran los puestos nuevos, si callan los árbitros de `red.json`: también lo pendiente, dentro del mismo plazo. Hacen falta seis puestos con una IA detrás. Un servidor que lleva
   varios calcula una vez y firma por todos (`red servidor --arbitro`); quien tenga el puesto en un servidor pequeño puede arbitrar desde su ordenador (`red arbitro --cartera DIR`).
 

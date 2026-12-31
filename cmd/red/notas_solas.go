@@ -227,6 +227,15 @@ func (g *gestorSillas) loAprendido(ctx context.Context, carrera, apunte, huella 
 		if h, err := aprendido.Huella(b); err != nil || h != huella {
 			return "", errors.Join(errors.New("no es lo que había aprendido esa carrera"), err)
 		}
+		if g.registros() != nil { // los mismos números se pueden dar con otra cabecera, y entonces cada puesto examinaría otro fichero
+			h, err := g.registros().HastaDe(carrera, apunte)
+			if err == nil {
+				b, err = h.Limpio(b)
+			}
+			if err != nil {
+				return "", err
+			}
+		}
 		g.deNotas.sabidos[huella] = sobre.ID(b)
 		return sobre.ID(b), s.aprendido.Conservar(b)
 	}

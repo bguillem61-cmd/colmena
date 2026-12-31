@@ -89,6 +89,17 @@ func (s Semana) De(unix int64) int64 {
 	return max(0, unix+s.cortesia()-s.Genesis) / s.Dura
 }
 
+// Empieza dice a qué hora empieza la semana de una carrera que se abra en ese momento.
+func (s Semana) Empieza(unix int64) int64 { return s.Genesis + s.De(unix)*s.Dura }
+
+// Toca dice a qué hora empieza la semana a la que hay que enseñar en ese momento: en cuanto acaba su carrera, que es un poco antes que ella, ya es la siguiente.
+func (s Semana) Toca(unix int64) int64 {
+	if s.Dura <= 0 {
+		return s.Genesis
+	}
+	return s.Genesis + max(0, unix+int64(s.margen()/time.Second)-s.Genesis)/s.Dura*s.Dura
+}
+
 // Acaba dice cuándo tiene que acabar una carrera que se abra ahora: un poco antes que su semana, para que dé tiempo a cerrarla y a abrir la siguiente.
 func (s Semana) Acaba(ahora int64) int64 {
 	if s.Dura <= 0 {

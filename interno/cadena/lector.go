@@ -287,6 +287,48 @@ func (c *Cliente) Presupuesto(ctx context.Context, e uint32) (*big.Int, error) {
 	return PresupuestoDe(antes, e), nil
 }
 
+// Creado sale de restar: lo que había creado antes de pagar la siguiente, menos lo que había antes de pagar esta.
+func (c *Cliente) Creado(ctx context.Context, e uint32) (*big.Int, error) {
+	b, err := c.g.ultimo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	prox, err := leer[uint32](ctx, c, b, cMoneda, "proximaEpoca")
+	if err != nil {
+		return nil, err
+	}
+	pagada := func(e uint32) (bool, error) {
+		raiz, err := leer[[32]byte](ctx, c, b, cCaja, "epocas", e)
+		return raiz != [32]byte{}, err
+	}
+	if si, err := pagada(e); err != nil || !si {
+		return new(big.Int), err
+	}
+	antes, err := leer[*big.Int](ctx, c, b, cMoneda, "acunadoAntes", e)
+	if err != nil {
+		return nil, err
+	}
+	for x := e + 1; x < prox; x++ {
+		if si, err := pagada(x); err != nil {
+			return nil, err
+		} else if si {
+			luego, err := leer[*big.Int](ctx, c, b, cMoneda, "acunadoAntes", x)
+			return unidades(antes, luego), err
+		}
+	}
+	ahora, err := leer[*big.Int](ctx, c, b, cMoneda, "acunado")
+	return unidades(antes, ahora), err
+}
+
+// unidades de 20 wei creadas entre un momento y otro.
+func unidades(antes, luego *big.Int) *big.Int {
+	if luego == nil {
+		return nil
+	}
+	r := new(big.Int).Sub(luego, antes)
+	return r.Quo(r, big.NewInt(20))
+}
+
 func (c *Cliente) ProximaEpoca(ctx context.Context) (uint32, error) {
 	return leerYa[uint32](ctx, c, cMoneda, "proximaEpoca")
 }

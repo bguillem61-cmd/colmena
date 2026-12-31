@@ -97,6 +97,15 @@ func (p *Perezosa) Raiz(ctx context.Context, e uint32) ([32]byte, error) {
 	return c.Raiz(ctx, e)
 }
 
+// Pendiente son las cuentas publicadas que todavía no se han pagado.
+func (p *Perezosa) Pendiente(ctx context.Context) (cadena.Pendiente, error) {
+	c, err := p.abrir(ctx)
+	if err != nil {
+		return cadena.Pendiente{}, err
+	}
+	return c.Pendiente(ctx)
+}
+
 // Cadena de la que se lee; nil si red.json no trae ningún punto de acceso.
 func (s *Seguidor) Cadena() Lector { return s.c.Cadena }
 
