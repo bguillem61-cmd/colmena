@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798683364,
-   "modo": "ya",
-   "orden": "export PIDE=98683363871; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"])\nP' 25; python3 -c 'print(\"hecho 98683363871\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "f3b5b1b438e0560c57bf670fc161721c6880fca40d8d804efcc92c82eb6e2884"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798683424,
    "modo": "ya",
    "orden": "export PIDE=98683423942; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"])\nP' 25; python3 -c 'print(\"hecho 98683423942\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ba3f09cd2174c576f60e9d727311dc2e765e4531109a464c06cfd4f2b465dbe7"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798683596,
+   "modo": "ya",
+   "orden": "export PIDE=98683595499; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"enseña unas cuentas\" /w/r/verdad/serv-a.log | head -3 | cut -c1-250; grep -a \"enseña unas cuentas\" /w/r/verdad/serv-a.log | grep -o \"de=[0-9]* epoca=[0-9]*\" | sort | uniq -c' 30; python3 -c 'print(\"hecho 98683595499\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "73f1f04594f1f55b8b589bb21dad1bf6f35aa76bdf941ae03a98066725e2ef6c"
   }
  ]
 }
