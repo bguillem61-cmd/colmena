@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798688834,
-   "modo": "ya",
-   "orden": "export PIDE=98688829116; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=$(find /w/puerta/04d618c579 -size +30M -type f | head -3); echo \"$f\"; for x in $f; do [ \"$(sha256sum $x | cut -c1-64)\" = 03fa71761bfca314234ef0db9326640dbde0da381ce7a67b8dd28dfabfc06be7 ] && ln $x /w/puerta/modelos/red-1.gguf && rm -f /w/puerta/modelos/*.parcial; done; ls -la /w/puerta/modelos | tail -3 | cut -c1-120' 25; python3 -c 'print(\"hecho 98688829116\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "c2f2a74f5de6b0303c025a9d4485a6d013741aed4ff10d7d088cb017663b0924"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798688892,
    "modo": "ya",
    "orden": "export PIDE=98688887491; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=/w/r/verdad/puerta.log; [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; grep -a \"IA\\|motor\\|contesta\" $f | tail -4 | cut -c1-260; ps -eo etimes,args | grep -a \"llama-server\" | grep -v grep | head -2 | grep -oE \"^ *[0-9]+|--lora[^ ]* [^ ]+|-m [^ ]+\"' 25; python3 -c 'print(\"hecho 98688887491\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/v1-1798689112.tgz",
    "sha": "07c2e386c77d0ac95c39adc57006b58fc1a7a65538ef9c5fb86cfa52670caf36",
    "firma": "d83e8c2b8204a82b233ac203af4ccd375f96bd76ac1b07406409e21d3031f6ec"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798689144,
+   "modo": "ya",
+   "orden": "export PIDE=98689143933; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -12 /w/r/verdad/cont2.log | cut -c1-300' 25; python3 -c 'print(\"hecho 98689143933\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "6b591d75b861335adf0ac98666a3647767d2b98568837f1cef95a1c63288d0fd"
   }
  ]
 }
