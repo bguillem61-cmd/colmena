@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c1",
-   "numero": 1798681219,
-   "modo": "ya",
-   "orden": "export PIDE=98681218654; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 91-150-160-38.sslip.io 17065=8101 17069=8090; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -3' 60; python3 -c 'print(\"hecho 98681218654\")'",
-   "paquete": "mandos/c1-1798681219.tgz",
-   "sha": "391d2e916e783cf3363953e6c0795f4d20ba3d365f9d265265ad601c219379eb",
-   "firma": "d14ecaf776c5f2623df20de409c491d72e7d2ef8aa19f56189ee25a9521251f9"
-  },
-  {
-   "nombre": "c1",
    "numero": 1798681260,
    "modo": "ya",
    "orden": "export PIDE=98681257375; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; mkdir -p /w/ensena'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98681257375\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c1-1798682421.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "fc119e628439aa4b7d07cf34a8abc02b64e84d7bdb057b2ba61723c079d78d17"
+  },
+  {
+   "nombre": "c1",
+   "numero": 1798682458,
+   "modo": "ya",
+   "orden": "export PIDE=98682452203; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 91-150-160-38.sslip.io 17065=8101 17069=8090; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -3' 60; python3 -c 'print(\"hecho 98682452203\")'",
+   "paquete": "mandos/c1-1798682458.tgz",
+   "sha": "6f487ec5c368b1b216a5537357b9c53052dfc315499f952c56e1b0a2c02a4680",
+   "firma": "85c256c0401540a9737bfc91c8b33bd720206b17b9940fca1c3980693ae60615"
   }
  ]
 }
