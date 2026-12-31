@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798688364,
-   "modo": "ya",
-   "orden": "export PIDE=98688364179; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -6 /w/r/verdad/compr.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98688364179\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "4b98d7cb4eee01f443c33a869a9589e74a5f2aba8cc1f774355e50869c4bf877"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798688427,
    "modo": "ya",
    "orden": "export PIDE=98688426296; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/compr.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98688426296\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "e843d434b4b5620ba83fb577dabeb03d63afa6ea24d29deffaf6dcafc55c407a"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798688760,
+   "modo": "ya",
+   "orden": "export PIDE=98688754755; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=/w/r/verdad/puerta.log; [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; tail -12 $f | grep -av \"carrera nueva\\|quito los\" | cut -c1-280; ps -eo args | grep -a \"llama-server\\|llama\" | grep -v grep | head -2 | cut -c1-500' 25; python3 -c 'print(\"hecho 98688754755\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "e39e08650b488185383dc2d56a5ecfb60fedd932aa481b65c9a6bd181100385b"
   }
  ]
 }
