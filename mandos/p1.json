@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798680835,
-   "modo": "ya",
-   "orden": "export PIDE=98680834571; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98680834571\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "3377f525af252dc139f28655d04e756572f55c7818fa27af6904d04302449a16"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798680929,
    "modo": "ya",
    "orden": "export PIDE=98680924198; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 700 /w/ensena/ensenar/registro.txt | tr \"\\r\" \"\\n\" | tail -4 | cut -c1-250' 25; python3 -c 'print(\"hecho 98680924198\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p1-1798681264.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "6e06a49a1f66334700d544e6d63379f00fd37ca799d2e4b196bbf632a2a88b93"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798681827,
+   "modo": "ya",
+   "orden": "export PIDE=98681822109; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 4; python3 -c 'print(\"hecho 98681822109\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "7225d60e4bab2434f082467377340d30d7a1d79aed9033dcf19e7599e1fb8712"
   }
  ]
 }
