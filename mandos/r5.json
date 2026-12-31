@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "r5",
+   "numero": 1798708713,
+   "modo": "ya",
+   "orden": "export PIDE=98708712377; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo viva; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; nproc; free -g | sed -n 2p; df -h /w | tail -1' 20; python3 -c 'print(\"hecho 98708712377\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "871b351b8020556a0da63a39ff8e7f9023d633e3bc5d0a0d0e2b3a206c322ff6"
+  }
+ ]
+}
