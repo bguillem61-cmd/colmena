@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798699240,
-   "modo": "ya",
-   "orden": "export PIDE=98699239670; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 25; python3 -c 'print(\"hecho 98699239670\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "6079088fae78265ddca852ae7a59c0006106f503f461d1869d7232828fe0fe8e"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798699333,
    "modo": "ya",
    "orden": "export PIDE=98699329016; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 25; python3 -c 'print(\"hecho 98699329016\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "6fb88372d3249c894c9e86455158faef816dcf07c8d39760a55af3269094c12c"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798699822,
+   "modo": "ya",
+   "orden": "export PIDE=98699821871; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; curl -s -m 8 -o /dev/null -w \"puerta %{http_code} %{time_total}\\n\" http://123-21-167-89.sslip.io:40647/v1/mesas; curl -s -m 8 -o /dev/null -w \"mesa %{http_code} %{time_total}\\n\" http://123-21-167-89.sslip.io:40559/config; ls -la /w/ensena/puertas-mudas.json /w/ensena/guia-*.json /w/ensena/puertas*.json 2>/dev/null; cat /w/ensena/puertas-mudas.json | head -c 600' 35; python3 -c 'print(\"hecho 98699821871\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2d09b655c1bab6aa89567d35bb34a1099b2dd9b29d3f6207601cc788fde97f14"
   }
  ]
 }
