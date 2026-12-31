@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798681166,
-   "modo": "ya",
-   "orden": "export PIDE=98681166320; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497 --arbitro --contesta; python3 -c 'print(\"hecho 98681166320\")'",
-   "paquete": "mandos/s1-1798681166.tgz",
-   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
-   "firma": "9d710c47108614d2cd181029353c9b8db5c3b857dc5f5529cba592c061a5f2a7"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798681217,
    "modo": "ya",
    "orden": "export PIDE=98681216659; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-240' 25; python3 -c 'print(\"hecho 98681216659\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "bfc3a4ae1859b83993462a61ff8d157d3f19e573e3ae438d4902ac18933d75c0"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798681599,
+   "modo": "ya",
+   "orden": "export PIDE=98681598567; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys,os\nf=sys.argv[1]+\"/diario.jsonl\"\nfor l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, [y[:20] for y in x[\"apartados\"]])\nf=sys.argv[1]+\"/repasos.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP' 25; python3 -c 'print(\"hecho 98681598567\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c665344be46d719b336c7ba37d64f5475ffab38d3e109ec15715d612a5a2af03"
   }
  ]
 }
