@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697931,
-   "modo": "ya",
-   "orden": "export PIDE=98697931508; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'P=$(pgrep -f \"enjambre.mesa servir\" | head -1); echo pid $P; ls /proc/$P/task | wc -l; for t in $(ls /proc/$P/task); do cat /proc/$P/task/$t/wchan 2>/dev/null; echo; done | sort | uniq -c; (python3 -m pip --version || true) 2>&1 | head -1; which gdb py-spy; (cat /proc/net/tcp; ) | awk \"\\$4==\\\"01\\\"{split(\\$2,a,\\\":\\\"); split(\\$3,b,\\\":\\\"); print a[2], b[1]}\" | sort | uniq -c | sort -rn | head -12' 45; python3 -c 'print(\"hecho 98697931508\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "670d1002c2da3f4456e7c4ff545f454dc25737990c6e80a1665f1006b5e1b3e9"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697972,
    "modo": "ya",
    "orden": "export PIDE=98697971950; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json,urllib.request\ne=json.loads(urllib.request.urlopen(\"http://127.0.0.1:8090/estado\").read()); print({k:v for k,v in e.items() if k not in (\"equipos\",)}); print(json.dumps(e[\"equipos\"])[:1500])\nd=\"/w/mesa/mesas/propia/\"\nn=0\nfor l in open(d+\"historia.jsonl\").readlines()[-10:]:\n    print(l[:330])\nP' 30; python3 -c 'print(\"hecho 98697971950\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1e931d41f043d11806fc6453c002f54156be7e544f07ac678044bcd1b59b1abf"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798698291,
+   "modo": "ya",
+   "orden": "export PIDE=98698286589; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in $(seq 25); do curl -s -o /dev/null -m 5 -w '\"'\"'%{http_code}:%{time_total} '\"'\"' http://127.0.0.1:8090/config; sleep 1; done' 170; python3 -c 'print(\"hecho 98698286589\")'",
+   "paquete": "mandos/z2-1798698291.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "a0893bb6e31a62c22bb5e15760ad09bf6fbb95890a4e35abe02841a472f0f114"
   }
  ]
 }
