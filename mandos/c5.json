@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798686457,
-   "modo": "ya",
-   "orden": "export PIDE=98686452167; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/b/??????????)/ficheros; mkdir -p $D; for f in 4dea5660ba843a006ba1062642427d48f1a4874fa94088ab37743c793e1ee83b 13b4fe061b750bb5e2002fe1269204db10919ce273b52a7b4708a56f0c65fe59 1478200797163f6eae08a0c7c5308f92ea92e11168f83e45d41bbd23dddb98b6; do curl -s --max-time 85 -o /tmp/$f -w '\"'\"'%{http_code} %{size_download} %{time_total}s\\n'\"'\"' http://136-36-139-116.sslip.io:50527/v1/ficheros/$f && mv /tmp/$f $D/; done; ls -la $D | tail -3 | cut -c1-120' 100; python3 -c 'print(\"hecho 98686452167\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "d1158ce8565d8bbb308d7fbfc9df3db996c66d069b4bab29c683b69e2a9b312a"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798686944,
    "modo": "ya",
    "orden": "export PIDE=98686943739; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"pagos entregados|época pagada|cobro|entreg|bastante ETH\" /w/r/verdad/serv-?.log | tail -4 | cut -c1-420' 25; python3 -c 'print(\"hecho 98686943739\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "14cb0c4ff4e83949d9607d912c2c7b5dfde0367fd93def1c94b5e139a85cdd42"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798687199,
+   "modo": "ya",
+   "orden": "export PIDE=98687198501; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -400 /w/r/verdad/serv-?.log | grep -aiE \"acci|nota|mejora|vigencia\" | grep -av \"registros de una\" | tail -4 | cut -c1-380' 25; python3 -c 'print(\"hecho 98687198501\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "1e0d1f6c6aa0327bfa6005aad236cd26387376f7d1ea69fa086f87ecf139d0cc"
   }
  ]
 }
