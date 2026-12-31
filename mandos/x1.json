@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "x1",
-   "numero": 1798710568,
-   "modo": "ya",
-   "orden": "export PIDE=98710566273; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; tail -3 /w/ensena/ensenar/registro.txt | cut -c1-260'; python3 -c 'print(\"hecho 98710566273\")'",
-   "paquete": "mandos/x1-1798710568.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "7b49b61f6dc86fad55ddfa2dcc7dae5896052b78f85734ef6c82f817710337d3"
-  },
-  {
-   "nombre": "x1",
    "numero": 1798710631,
    "modo": "ya",
    "orden": "export PIDE=98710628727; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; grep -a '\"'\"'aprendido:\\|antes:\\|examen\\|entreg'\"'\"' /w/ensena/ensenar/registro.txt | tail -4 | cut -c1-260'; python3 -c 'print(\"hecho 98710628727\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/x1-1798710833.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "5a4020e94be429a0e03a0a21c2bf3dd5d1550631e03417a5c871ef101db7cf0e"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798710892,
+   "modo": "ya",
+   "orden": "export PIDE=98710891749; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py sh 'cp cartera.json /w/ensena/cartera.json && red cartera ver --datos /w/ensena | grep -i cobra'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si --sin-examen; python3 -c 'print(\"hecho 98710891749\")'",
+   "paquete": "mandos/x1-1798710892.tgz",
+   "sha": "2b59ceb3d96e3c98569c58661391813f0d27668d6816dd45c9ddb11b23bd650e",
+   "firma": "9b2e44b7e74931e1312f5eed9e0b737118ac1c98098cbe58bb9c4726a7c4d53e"
   }
  ]
 }
