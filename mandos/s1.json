@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798678990,
-   "modo": "ya",
-   "orden": "export PIDE=98678986835; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'find /w/serv/a -name \"registro*.txt\" | head; tail -c 1800 $(find /w/serv/a -name \"registro.txt\" | head -1) | cut -c1-400; red servidor --help 2>&1 | grep -A1 \"mesa\\|carreras\" | cut -c1-200' 40; python3 -c 'print(\"hecho 98678986835\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "9c96377880f778025f5d313050cae44f601c80dd5b09d9391642bd241e6ccace"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798679028,
    "modo": "ya",
    "orden": "export PIDE=98679028220; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98679028220\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "549340004ecbe6aa86b448ff0f5d66b6c2e289fa6f56cb85cbee22bf2d213c34"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798679141,
+   "modo": "ya",
+   "orden": "export PIDE=98679140596; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a --lineas 5; python3 -c 'print(\"hecho 98679140596\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "16f22d4192ab83a01e95183d05505eb09cdf3bdc6e04400f0b3842ef6db2bce0"
   }
  ]
 }
