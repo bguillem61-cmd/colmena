@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798696421,
-   "modo": "ya",
-   "orden": "export PIDE=98696420843; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/puerta.log | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-330' 25; python3 -c 'print(\"hecho 98696420843\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e7485a12229129b0ae3bd0b8e1fd6c5427189605ad341f068291b00495c5caa5"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798697003,
    "modo": "ya",
    "orden": "export PIDE=98697002750; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para puerta; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1; mv /w/verdad/red-ultimo.deb /w/verdad/red.deb' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version'; python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --anunciar p50527.136-36-139-116.sslip.io --cartera /w/carteras/g1,/w/carteras/g2 --pedir-sillas --arbitro --responsable Vecino-s1 --contacto vecino@local --pais PL --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497; python3 -c 'print(\"hecho 98697002750\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2f9df8703a391697b05a3f8ae27b3e977a4580760ebbc716edd01131de321091"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798700221,
+   "modo": "ya",
+   "orden": "export PIDE=98700221039; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 /w/verdad/dev.py /w/puerta /w/serv/a /w/serv/b /w/serv/c; ls /w/puerta | head -20'; python3 -c 'print(\"hecho 98700221039\")'",
+   "paquete": "mandos/s1-1798700221.tgz",
+   "sha": "217614ab028197adb8249d72d338be45b4bbe33c42ba58575f4f4c58ce59c557",
+   "firma": "c34d8c4d0fb652d3a0112c0e060c9e9521d0a0f9117a71e66050c97329f248aa"
   }
  ]
 }
