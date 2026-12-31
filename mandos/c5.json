@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798681887,
-   "modo": "ya",
-   "orden": "export PIDE=98681882221; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-b.log | tail -3 | cut -c1-230' 25; python3 -c 'print(\"hecho 98681882221\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b6b14271ad07e7b0ed6bf9e7376d1477038bf803ebc68e7ff9ddf079465b01a2"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798682198,
    "modo": "ya",
    "orden": "export PIDE=98682188811; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98682188811\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5cfeb580753215227934cc121156f5ae7352b557055d590dced2b1a71b8ce795"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798683810,
+   "modo": "ya",
+   "orden": "export PIDE=98683803526; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98683803526\")'",
+   "paquete": "mandos/c5-1798683810.tgz",
+   "sha": "aa495362bb0dc9d73a0fad8dfdff336d9a47552e01ee9831d17e749e1113a45d",
+   "firma": "7f9c981b12e3b18eb3009c2073d13eb4ef14c00efa4fe1c1b2131294f59c8952"
   }
  ]
 }
