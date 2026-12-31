@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798681537,
-   "modo": "ya",
-   "orden": "export PIDE=98681532805; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/tramposo.log | tr \"\\r\" \"\\n\" | tail -4 | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 25; python3 -c 'print(\"hecho 98681532805\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "37fa7842c3e51b577accfe693e5f1ae249dcfae2a673916f5a399964841dba55"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798681670,
    "modo": "ya",
    "orden": "export PIDE=98681665788; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 800 /w/r/verdad/tramposo.log | tr \"\\r\" \"\\n\" | tail -4 | cut -c1-260' 25; python3 -c 'print(\"hecho 98681665788\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798682464.tgz",
    "sha": "6f487ec5c368b1b216a5537357b9c53052dfc315499f952c56e1b0a2c02a4680",
    "firma": "d2dc23c6e5bada1467156c4456faaad645636488f00783aa52d8fb343976f397"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798682560,
+   "modo": "ya",
+   "orden": "export PIDE=98682548377; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; mkdir -p /w/ensena'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98682548377\")'",
+   "paquete": "mandos/p2-1798682560.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "8f4d9ead63a037cf8df9e5df74cf1ef07bd40afadbc42deaa5d73ed1b86d8a39"
   }
  ]
 }
