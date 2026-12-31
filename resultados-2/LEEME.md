@@ -1,7 +1,7 @@
 # Resultados del 30 y 31 de diciembre de 2026
 
 **¿Mejora un modelo abierto grande cuando le enseñan entre varios equipos, cada uno en un país? Sí.** Las reglas se publicaron antes de entrenar
-([REGLAS-2.md](../REGLAS-2.md) y sus tres añadidos), y las preguntas se sortearon con azar público (drand) después de fijar lo que se iba a examinar. Todo está aquí para que cualquiera lo repita.
+([REGLAS-2.md](../grande/REGLAS-2.md) y sus tres añadidos), y las preguntas se sortearon con azar público (drand) después de fijar lo que se iba a examinar. Todo está aquí para que cualquiera lo repita.
 
 ## Lo que ha salido
 
