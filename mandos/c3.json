@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798676950,
-   "modo": "ya",
-   "orden": "export PIDE=98676949922; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/ensena/registro.txt | cut -c1-300; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/ensena/ensenar/registro.txt | tail -12 | cut -c1-300; date -u; dmesg 2>/dev/null | tail -3; cat /sys/fs/cgroup/memory.events; cat /sys/fs/cgroup/memory.peak' 30; python3 -c 'print(\"hecho 98676949922\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "bf7a23ea9325b28f29369e25d455a73fda8363bbbb40d89218162d87aa809241"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798676995,
    "modo": "ya",
    "orden": "export LLAMA_DIR=$(ls -d /w/ensena/motor/llama-*) OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado TRITON_CACHE_DIR=/w/pc/triton TORCHINDUCTOR_CACHE_DIR=/w/pc/inductor\nPY=$(ls -d /w/ensena/ensenar/python-pleno-*/bin/python | head -1); [ -x \"$PY\" ] || PY=$(find /w/ensena/ensenar/python-pleno-* -name python3.12 -path '*bin*' | head -1); mkdir -p /w/pc/buzon; rm -f /w/pc/buzon/*\n[ -s /w/pc/red-grande-1.safetensors ] || python3 -c \"import urllib.request as u; open('/w/pc/red-grande-1.safetensors','wb').write(u.urlopen('https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors',timeout=120).read())\"\necho \"$PY $LLAMA_DIR\"; $PY -m enjambre._taller_abierto --gguf $(ls /w/ensena/ensenar/modelo/*.gguf) --base /w/pc/base --salida /w/resultados/pc --nombre c3 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 2 --desde 60 > /w/resultados/c3.txt 2>&1; tail -c 1500 /w/resultados/c3.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "4bede4a9223294274842763825cf8729d94d5589686cbf2bc42b52741227338c"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798677329,
+   "modo": "ya",
+   "orden": "export PIDE=98677329341; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'top -H -b -n1 -w 150 | head -14 | tail -8; free -g | sed -n 2p; tail -2 /w/ensena/registro.txt | cut -c1-250' 30; python3 -c 'print(\"hecho 98677329341\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "1fa7e464ec114a801998c586040902631deb9f51d62f00843d28ca668d122265"
   }
  ]
 }
