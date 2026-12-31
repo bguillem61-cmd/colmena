@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c2",
-   "numero": 1798684738,
-   "modo": "ya",
-   "orden": "export PIDE=98684735765; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /tmp/g3.der; python3 -c 'print(\"hecho 98684735765\")'",
-   "paquete": "mandos/c2-1798684738.tgz",
-   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
-   "firma": "b8ba2dd5626f3bb84a77f8b941742656d1f5f66f768c65d9913989ea2feeb2da"
-  },
-  {
-   "nombre": "c2",
    "numero": 1798684962,
    "modo": "ya",
    "orden": "export PIDE=98684958726; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata tramposo ensena; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'mkdir -p /w/carteras/g3; [ -f /w/carteras/g3/cartera.json ] || mv /w/ensena/cartera.json /w/carteras/g3/; ls /w/carteras/*'; python3 -c 'print(\"hecho 98684958726\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c2-1798685374.tgz",
    "sha": "1b19a1eb25633449cd315dab161b156515953bde047e456e2d1d1164c44e0332",
    "firma": "8cd5dd9963938420c1c9d94f48a3cde15bb2a6c5ce3066468ffb537bc23546e9"
+  },
+  {
+   "nombre": "c2",
+   "numero": 1798685384,
+   "modo": "ya",
+   "orden": "export PIDE=98685383417; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /tmp/g6.der; python3 -c 'print(\"hecho 98685383417\")'",
+   "paquete": "mandos/c2-1798685384.tgz",
+   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
+   "firma": "2a09dc2df6be3622faf7cf8057c77d69bb925bc8169e6aecd8fcec17459c321e"
   }
  ]
 }
