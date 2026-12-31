@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798687408,
-   "modo": "ya",
-   "orden": "export PIDE=98687397129; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"anunci|vigencia\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\" | tail -2 | cut -c1-420; for i in 1 2 3 4 5 6 7 8 9; do curl -s -m 5 http://127.0.0.1:8101/a$i/v1/acciones 2>/dev/null | python3 -c \"import json,sys\nfor a in json.load(sys.stdin)[\\\"acciones\\\"]: print($i, [k for k in a[\\\"accion\\\"] if k in (\\\"nota\\\",\\\"vigencia\\\")], (a.get(\\\"por_que\\\") or \\\"firma\\\")[:220])\" 2>/dev/null; done' 25; python3 -c 'print(\"hecho 98687397129\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "6ad2d20abef9add6819cbf4a753cd2d918e0a753b151e7012c42f58d0477e6dd"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798687453,
    "modo": "ya",
    "orden": "export PIDE=98687452588; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza corea -- bash corea.sh; python3 -c 'print(\"hecho 98687452588\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "010a2b97d0cbcccae17c07b395ad114d4741a6105a5c281888b52afaee2e55c0"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798688266,
+   "modo": "ya",
+   "orden": "export PIDE=98688260764; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -d /w/serv/b/*/carreras/9b2839* 2>&1 | tail -1; ls -la /w/serv/b/*/carreras/9b2839*/ 2>/dev/null | head -12 | cut -c1-110; grep -a 9b2839 /w/r/verdad/serv-?.log | tail -4 | cut -c1-260; df -h /w | tail -1; for i in 1 2 3 4 5 6 7 8 9; do curl -s -o /dev/null -m 5 -w \"a$i %{http_code}\\n\" http://127.0.0.1:8101/a$i/v1/carrera/9b2839f3b46fd9d1f6abb45e0b0786ad8393c7c8e586bac87e0325f7692ddf35/cabeza; done | grep -v 404' 25; python3 -c 'print(\"hecho 98688260764\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2be30c66044e0cb746786c5f48796c1b7e05f8d3c685227de0e51be3cc1b6014"
   }
  ]
 }
