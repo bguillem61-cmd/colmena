@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798680613,
-   "modo": "ya",
-   "orden": "export PIDE=98680608675; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/a/*/mesas/propia); python3 - $D <<P\nimport json,sys,os\nd=sys.argv[1]; f=d+\"/diario.jsonl\"; c=json.load(open(d+\"/mesa.json\")); print(\"segundos\",c[\"ajustes\"][\"segundos\"],\"minutos\",c[\"ajustes\"][\"minutos\"],\"sigue\",str(c.get(\"sigue_a\"))[:12])\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP\ntail -4 $D/sucesos.jsonl | cut -c1-160' 25; python3 -c 'print(\"hecho 98680608675\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e173e85a67929356e3177d211d0d4457f92b06661e5e5ae5eff97649ac6a9c98"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798680754,
    "modo": "ya",
    "orden": "export PIDE=98680749385; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-220; D=$(ls -d /w/serv/a/*/mesas/propia); tail -4 $D/sucesos.jsonl 2>/dev/null | cut -c1-160' 25; python3 -c 'print(\"hecho 98680749385\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "cc5a33e058facaa9a2451515240ea7ebc00dac9a3f7d379d169528d9e5280cd1"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798681007,
+   "modo": "ya",
+   "orden": "export PIDE=98681006761; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys\nfor l in open(sys.argv[1]+\"/diario.jsonl\"): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP' 25; python3 -c 'print(\"hecho 98681006761\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "02194b672292089d5e486a0d3de06ae045b626d0ba186e9c4e6cdc9820a3cc84"
   }
  ]
 }
