@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798679023,
-   "modo": "ya",
-   "orden": "export PIDE=98679022741; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJyZWhhY2VyIjpbImh0dHA6Ly82MS4zMi45MS4xOTQ6MTc1NTIvZmljaGVybz9ydXRhPXBjL2NydWNlL3AxLTEwLnNvYnJlIiwiaHR0cDovLzg4LjUuODAuMjQzOjU4MTMzL2ZpY2hlcm8/cnV0YT1wYy9jcnVjZS9wMi05MC5zb2JyZSIsImh0dHA6Ly84OC41LjgwLjI0Mzo1ODEzMy9maWNoZXJvP3J1dGE9cGMvY3J1Y2UvcDItOTIuc29icmUiXX0= | base64 -d > /w/pc/buzon/r1.tmp; mv /w/pc/buzon/r1.tmp /w/pc/buzon/r1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98679022741\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "88dd887f22870f3fe78e8234f0ff2df72d16874eb554991f7ca99919bc99646b"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798679040,
    "modo": "ya",
    "orden": "export PIDE=98679040107; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 76-71-171-67.sslip.io 27018=8090 27268=8101; python3 maquina.py lanza mesa -- colmena mesa --abrir --datos /w/mesa --url http://76-71-171-67.sslip.io:27018 --puerto 8090 --si -- --minutos 90 --segundos 300; python3 maquina.py sh 'sleep 20; tail -5 /w/r/verdad/mesa.log; colmena ensena --puede; colmena --version' 60; python3 -c 'print(\"hecho 98679040107\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "07f0e999fc85f634bcc8f0dc127b7ef1e83ddd35c92c32c453ad62bc058466c9"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798679208,
+   "modo": "ya",
+   "orden": "export PIDE=98679208300; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a '\"'\"'^GRANDE.*rehecho'\"'\"' /w/resultados/c3.txt | cut -c1-400; cd /w/verdad; python3 maquina.py para mesa eco ensena >/dev/null 2>&1; pkill -f '\"'\"'[e]njambre._taller_abierto'\"'\"'; pkill -f '\"'\"'[e]njambre.motor_llama'\"'\"'; sleep 3; ps -eo pid,etimes,args | grep '\"'\"'[c]olmena\\|[e]njambre\\.\\(equipo\\|motor\\|_taller\\|mesa\\)\\|[m]aquina.py reenvia'\"'\"' | cut -c1-140; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 60; python3 -c 'print(\"hecho 98679208300\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "a5dced5cdc641ad2bed87f57561bb052ff809e630c0288ac7a2b7ef74c9260eb"
   }
  ]
 }
