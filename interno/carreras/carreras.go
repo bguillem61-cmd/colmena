@@ -437,6 +437,27 @@ func (g *Guarda) Todas() (l []Una) {
 	return l
 }
 
+// Ensenando dice quién enseña ahora: las cuentas con algo dentro de lo cerrado en la última hora de la carrera que va por delante, por qué paso va y cuándo lo cerró.
+// Un paso dura un cuarto de hora: quien no sale en cuatro seguidos ya no está. Nada si no hay ninguna en marcha.
+func (g *Guarda) Ensenando(ahora time.Time) (cuentas []common.Address, paso int, ms int64) {
+	desde := ahora.Add(-time.Hour).UnixMilli()
+	var r *premios.Registros
+	for _, u := range g.Todas() {
+		if n := len(u.Registros.Cadena); n > 0 && !u.Registros.Cadena[n-1].Fin && u.Registros.Cadena[n-1].Ms >= max(desde, ms+1) {
+			r, ms = u.Registros, u.Registros.Cadena[n-1].Ms
+		}
+	}
+	if r == nil {
+		return nil, 0, 0
+	}
+	for _, e := range r.Cadena {
+		if e.Paso {
+			paso++
+		}
+	}
+	return slices.SortedFunc(maps.Keys(r.Trabajan(desde)), common.Address.Cmp), paso, ms
+}
+
 func (k *carrera) una() Una {
 	k.ojo.RLock()
 	defer k.ojo.RUnlock()

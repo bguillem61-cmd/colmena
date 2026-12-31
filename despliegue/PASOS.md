@@ -188,7 +188,8 @@ python3 despliegue/ensayo.py orden
 python3 despliegue/ensayo.py mirar
 ```
 
-`orden` la da primero a un servidor. Solo si ese contesta bien desde fuera, a los otros dos. Tarda unos minutos. `mirar` termina con «todo bien» o con la lista
+`orden` la da primero a un servidor. Solo si ese contesta bien desde fuera, a los otros dos. Tarda unos diez minutos, y casi todo es esperar sin que escriba nada: GitHub sigue dando la orden de antes hasta cinco
+minutos, y son dos órdenes seguidas. No hay que cortarla ni repetirla. `mirar` termina con «todo bien» o con la lista
 de avisos.
 
 - [ ] Dos carteras nuestras ayudan y cobran. `red cartera enviar` se niega y dice desde cuándo se podrá.
@@ -343,7 +344,8 @@ ordenador: ni en un chat, ni en un servidor, ni en el ordenador de quien ayuda. 
    red silla recuperar --copia copia-llaves-FECHA.json --puestos 2,5,8 --para CÓDIGO-DE-B
    ```
 
-   Mira si el viejo contesta todavía y, si contesta, se niega. Pide las 12 palabras, que no se ven. Deja un fichero, `llaves-2-5-8.json`, que solo puede
+   Si dice que «este programa todavía no trae ninguna red» (en una prueba, o antes de publicar la versión), quien ayuda le manda también `red-PERFIL.json`, que no es
+   secreto, y se añade a la orden `--red red-PERFIL.json`. Mira si el viejo contesta todavía y, si contesta, se niega. Pide las 12 palabras, que no se ven. Deja un fichero, `llaves-2-5-8.json`, que solo puede
    abrir el servidor nuevo: se manda a quien ayuda por donde sea.
 5. **Quien ayuda** lo guarda como `$RED_SECRETOS/despliegue/llaves-b.json`, cambia la dirección de `b` donde se compró el dominio, si lo hay, y:
 

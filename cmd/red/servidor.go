@@ -400,6 +400,12 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 		}
 		return nil, puerta.ErrSinPuesto
 	}
+	cp.Ensenan = func() ([]common.Address, int, int64) {
+		if g := s.gestor.registros(); g != nil {
+			return g.Ensenando(time.Now())
+		}
+		return nil, 0, 0
+	}
 	s.puerta, err = puerta.Nuevo(cp)
 	if err != nil {
 		return nil, err

@@ -19,6 +19,7 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
   "epoca": 12,
   "puerta": {"dir": "0x…", "responsable": "…", "pais": "ES", "desde_ms": 1767000000000},
   "ordenadores": {"nuestros": 2, "otros": 3},
+  "ensenan": {"nuestros": 0, "otros": 6, "paso": 41, "ms": 1767023900000},
   "hoy": {"tareas": 120, "repasos": 30, "fichas": 402110, "preguntas": 14},
   "contestadores": [{"nodo": "0x…", "en_linea": true, "espera_s": null}],
   "puertas": ["https://…"],
@@ -32,6 +33,8 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
 ```
 
 - `ordenadores`: con alta activa en el turno actual; `nuestros` = su cuenta está en `cuentas_empresa`.
+- `ensenan`: cuentas que han aportado o repasado algo en la última hora de la carrera en la que se enseña al modelo, según los registros que guarda esa puerta; `paso`, por
+  cuál va, y `ms`, cuándo se cerró. No están en `ordenadores`: quien enseña no se da de alta. Falta si no hay ninguna carrera en marcha o la puerta no guarda registros.
 - `hoy`: desde las 00:00 UTC. `preguntas`: solo el número, nunca el contenido.
 - `epocas`: las últimas 20 como mucho. `estado`: `abierta`, `espera` (los días de espera), `ventana` (publicada, aún se
   puede frenar), `pagada`, `sin_informe` (no cobró nadie: menos cuentas con trabajo comprobado que el mínimo. La semana se

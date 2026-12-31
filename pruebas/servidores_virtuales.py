@@ -722,8 +722,8 @@ class Prueba:
     def todo(s):
         s.preparar()
         c = s.conf()
-        # «a» será una máquina con 64 GB que se compra a mano en OVH. Aquí es una pequeña más, en Vultr, y no lleva la IA: no cabe.
-        c["servidores"]["a"] |= {"empresa": "vultr", "region": "ams", "plan": "vc2-1c-1gb", "imagen": 2284, "pais": "NL", "contesta": False, "arbitro": False}
+        # «a» será una máquina con 64 GB que se compra a mano en OVH. Aquí es una pequeña más, en DigitalOcean, y no lleva la IA: no cabe.
+        c["servidores"]["a"] |= {"empresa": "digitalocean", "region": "ams3", "plan": "s-1vcpu-1gb", "imagen": "ubuntu-24-04-x64", "pais": "NL", "contesta": False, "arbitro": False}
         if s.a.solo:
             c["servidores"] = {s.a.solo: c["servidores"][s.a.solo]}
         corre(s.red, "cartera", "crear", "--datos", s.d / "copia", "--sin-contrasena")
@@ -753,7 +753,7 @@ class Prueba:
             print(f"        {i} ({m.empresa}): contesta a los {s.vigia.tras(m, m.encendida)} s de volver a encenderse", flush=True)
         s.por_dentro(list(c["servidores"]))
         s.cortafuegos(list(c["servidores"]))
-        if not s.a.solo and not mal:
+        if not s.a.solo:
             s.en_la_red(c)
         return s.fin()
 
@@ -797,6 +797,7 @@ class Prueba:
         for x in json.loads((s.S / "despliegue/altas.json").read_text()).values():  # la cadena de mentira cobra más que la de verdad: que no se queden sin saldo
             rpc("anvil_setBalance", x["publicas"]["servicio"], hex(10**17))
         s.mira_el_conjunto("los tres están en la red y los nueve puestos contestan")
+        s.parches("a")
         if s.a.sin_c:
             r = subprocess.run([sys.executable, "despliegue/nube.py", "borrar", "c"], cwd=s.A, text=True, capture_output=True, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
             di(f"c, borrado: {r.stdout.strip()}{r.stderr.strip()}")
@@ -824,6 +825,20 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
         paso("uno de los tres se reinicia ya en la red y vuelve", r.returncode == 0, r.stdout + r.stderr)
         print(f"        b: {time.time() - t:.0f} s entre pedirlo y que vuelva a contestar", flush=True)
         s.mira_el_conjunto("y sigue con sus puestos")
+
+    def parches(s, i):
+        """Los parches de seguridad que Ubuntu pone solo cada día: al acabar, needrestart vuelve a arrancar los servicios que usan lo que ha cambiado."""
+        m, desde = s.viva(i), "systemctl show red.service red-cuidador.service -p ActiveEnterTimestamp --value | tr '\\n' ' '"
+        antes = m.mira(desde)
+        m.mira("systemctl start --no-block apt-daily-upgrade.service")
+        t = time.time()
+        time.sleep(20)
+        espera(lambda: "inactive" in m.mira("systemctl is-active apt-daily-upgrade.service"), 1200, 10)
+        dice = m.mira("grep -E '^(Commandline|Upgrade|Install)' /var/log/apt/history.log | tail -4 | cut -c1-700; tail -25 /var/log/unattended-upgrades/unattended-upgrades-dpkg.log; tail -5 /var/log/unattended-upgrades/unattended-upgrades.log; journalctl -u red.service --no-pager | grep -E 'Stopping|Stopped|Started' | tail -6; ls /var/run/reboot-required* 2>/dev/null; systemctl list-timers apt-daily.timer apt-daily-upgrade.timer --no-pager")
+        (s.d / f"parches-{i}.txt").write_text(dice)
+        di(f"{i}: los parches de Ubuntu han tardado {time.time() - t:.0f} s. En marcha antes desde {antes.strip()} y después desde {m.mira(desde).strip()}")
+        print("          " + dice.replace("\n", "\n          "), flush=True)
+        paso(f"{i}: después de los parches de Ubuntu sigue contestando", espera(lambda: m.mira("curl -fsS -m 5 http://127.0.0.1:8088/v1/salud") == "ok", 60), dice[-1500:])
 
     def mira_el_conjunto(s, que):
         def bien_todo():
