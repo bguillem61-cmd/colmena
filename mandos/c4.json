@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798690567,
-   "modo": "ya",
-   "orden": "export PIDE=98690562010; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /w/puerta/claves.json 2>/dev/null | python3 -c '\"'\"'import json,sys; print(json.load(sys.stdin).get(\"publicas\",{}))'\"'\"' 2>/dev/null; grep -aoE '\"'\"'0x[0-9a-fA-F]{40}[^ ]* no tiene bastante|cartera 0x[0-9a-fA-F]{40}'\"'\"' /w/r/verdad/puerta.log | sort | uniq -c | head -4; tail -3 /w/r/verdad/puerta.log | cut -c1-250'; python3 -c 'print(\"hecho 98690562010\")'",
-   "paquete": "mandos/c4-1798690567.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "fdf8040c15818e3c697f8bf07009c3a41dc770d858ae36505f6559f71f1ced5e"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798690624,
    "modo": "ya",
    "orden": "export PIDE=98690619810; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/puerta.log | cut -c1-260; pgrep -af \"red servidor\" | grep -v pgrep | cut -c1-60; free -m | sed -n 2p; df -h /w | tail -1' 25; python3 -c 'print(\"hecho 98690619810\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "bbfa7a61bdd5eaf4392757bb9e5f580d71487ea369df56eb90d19254b89fd22d"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798691890,
+   "modo": "ya",
+   "orden": "export PIDE=98691860455; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -av \"Bajando\\|Comprobando\\|la IA no arranca\" /w/r/verdad/puerta.log | tail -2 | cut -c1-230' 25; python3 -c 'print(\"hecho 98691860455\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "b1d96d43bcbde191ea69b6e9320f26259151f9fe9c07461453464e0824666497"
   }
  ]
 }
