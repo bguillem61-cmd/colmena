@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798688468,
-   "modo": "ya",
-   "orden": "export PIDE=98688463715; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"COINCIDE|coincid|sale [0-9]|Quien enseñ|cobr\" /w/r/verdad/compr.log | tail -8 | cut -c1-300' 25; python3 -c 'print(\"hecho 98688463715\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "d9f2f78a50a717bb8c50d80a800055fd43df454cf2aef44a791c4c65d021709d"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798688520,
    "modo": "ya",
    "orden": "export PIDE=98688520242; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata compr; python3 maquina.py lanza compr2 -- bash compr2.sh; python3 -c 'print(\"hecho 98688520242\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "f467f9b2d378ff0330f5d93b3fa60f82c336a5042d1dedb1ea75e6d42a2d4149"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798688834,
+   "modo": "ya",
+   "orden": "export PIDE=98688829116; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=$(find /w/puerta/04d618c579 -size +30M -type f | head -3); echo \"$f\"; for x in $f; do [ \"$(sha256sum $x | cut -c1-64)\" = 03fa71761bfca314234ef0db9326640dbde0da381ce7a67b8dd28dfabfc06be7 ] && ln $x /w/puerta/modelos/red-1.gguf && rm -f /w/puerta/modelos/*.parcial; done; ls -la /w/puerta/modelos | tail -3 | cut -c1-120' 25; python3 -c 'print(\"hecho 98688829116\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c2f2a74f5de6b0303c025a9d4485a6d013741aed4ff10d7d088cb017663b0924"
   }
  ]
 }
