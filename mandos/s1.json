@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798677119,
-   "modo": "ya",
-   "orden": "export PIDE=98677085017; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u; for s in a b; do grep -v \"firmo unas\\|registros de una carrera\" /w/r/verdad/serv-$s.log | tail -9 | cut -c1-330; done; RED_DATOS=/w/comprueba timeout 100 red comprobar --red /w/red/red.json --epoca 2 2>&1 | tail -9; date -u' 140; python3 -c 'print(\"hecho 98677085017\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "6e9c538bc32c919be37413b5cc3cfb94dd8b1aaa29c3da26d28391b8abc7d804"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798677121,
    "modo": "ya",
    "orden": "export PIDE=98677090918; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log; grep -aE \"epoca=[0-9]+\" /w/r/verdad/serv-*.log | grep -aE \"publicadas|cobra nadie|cuentas de\" | tail -3 | cut -c1-260' 25; python3 -c 'print(\"hecho 98677090918\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "8c4045d21705606752f6b19bc73d7a7d98b5ee4da70f340a20041b3b48a2ce8b"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798677275,
+   "modo": "ya",
+   "orden": "export PIDE=98677274588; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/verdad; red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a 0xc4d1d30eff9c9da6f2cf255d28aafb4008318a45 --hasta 0,2 --si 2>&1 | tail -2; grep -aE '\"'\"'epoca=2|publicadas'\"'\"' /w/r/verdad/serv-a.log | tail -4 | cut -c1-260' 60; python3 -c 'print(\"hecho 98677274588\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "31d2adacd223db9342293120aaab14e7fb9f05f2d833f0d6da2e47598e0b455e"
   }
  ]
 }
