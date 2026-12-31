@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798686343,
-   "modo": "ya",
-   "orden": "export PIDE=98686338085; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"asunto=acciones\\|decisiones de los puestos\" /w/r/verdad/serv-?.log | tail -3 | cut -c1-700; ps -o args= -C red | cut -c1-600 | head -2; grep -ac . /w/r/verdad/serv-?.log' 25; python3 -c 'print(\"hecho 98686338085\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "87956c6eaadaaa04f1d4692910de9224f7f1043b69efb5687b2e1b2f9154c428"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798686409,
    "modo": "ya",
    "orden": "export PIDE=98686403874; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in $(seq 1 9); do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones | cut -c1-900; echo; done | grep -a por_que | head -3' 25; python3 -c 'print(\"hecho 98686403874\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "10330163ab6205369bda7542edfa28b5550d0f547e35e6f0a295899e3486a9ce"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798686981,
+   "modo": "ya",
+   "orden": "export PIDE=98686976055; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-c; python3 -c 'print(\"hecho 98686976055\")'",
+   "paquete": "mandos/c4-1798686981.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "4ffe2b3f90138bd56756f4df74e502cb301936fe48a9e843bb63fb5690cc1338"
   }
  ]
 }
