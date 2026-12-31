@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798708661,
-   "modo": "ya",
-   "orden": "export PIDE=98708660843; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708660843\")'",
-   "paquete": "mandos/rf-1798708661.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "e12a1db66df6fbbe1dad18f3af887f83ee6300b53ac018b5e532a2e7d7193a16"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798708784,
    "modo": "ya",
    "orden": "export PIDE=98708783855; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708783855\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798708900.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "39f78bd6c3add35fa8151eb9937ee9fea493af965374dd899345dec742d9f1d7"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798708994,
+   "modo": "ya",
+   "orden": "export PIDE=98708993164; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos 2>/dev/null | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708993164\")'",
+   "paquete": "mandos/rf-1798708994.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "d9a44d60817dafb3d3d3cf1796d085e74e6970994345d0174183f97c9fd48e81"
   }
  ]
 }
