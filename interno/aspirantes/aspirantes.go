@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -80,6 +81,50 @@ func (a Aspirante) Practica() (t map[string][]int) {
 // reservadas son las tareas del gimnasio que no practica nadie nunca: con ellas mira el examen si una IA empeora en lo demás (mejora/banco/gimnasio.py). Una que las practicase lo taparía.
 var reservadas = []string{"bf", "calendar_arithmetic", "course_schedule", "dice", "graph_color", "group_anagrams", "jugs", "n_queens", "quantum_lock", "rectangle_count", "self_reference", "word_ladder"}
 
+// reSerie: con qué ajustes se abren sus carreras. Son los del programa (mejora/datos/grande/de_serie.json), escritos igual. Quien la presenta solo elige lo que va entre paréntesis, el formato y las piezas. Lo
+// demás decide qué se paga: cuánto se repasa, y con qué se da por bueno. Es la misma línea que en mejora/aspirantes.py.
+var reSerie = regexp.MustCompile(`^(?:` + serieDeTodas + `)$`)
+
+const serieDeTodas = `\{"ajustes":\{"formato":"(?:q4|fp8)","objetivo":"escrita","objetivos":"[a-z_]{1,20}","r":([0-9]{1,2}),"lr":([0-9.e-]{1,12}),"respuestas":8,"max_fichas":([0-9]{3,4}),"segundos":([0-9]{2,4}),"huecos":([0-9]{2,5}),"plazo":([0-9]{2,5}),"repasar_cada":2,"tope_ficha":3\.0,"coseno_min":0\.7,"filtrar":"no","imitar":"no","apartar":800,"repetir":"si","guardar":"si","equipos_al_empezar":([0-9]{1,2}),"espera_equipos":10\.0\},"relevo":\{"azar":"drand"\},"ejercicios":([0-9]{4,5})\}`
+
+// entre qué números puede ir cada uno: r, lr, max_fichas, segundos, huecos, plazo, equipos_al_empezar y ejercicios.
+var entre = [][2]float64{{4, 64}, {1e-6, 1e-3}, {512, 2048}, {60, 3600}, {64, 65_536}, {60, 14_400}, {1, 10}, {2000, 24_000}}
+
+// modeloDePrueba son los bytes que ocupa como mucho un modelo de los de solo pruebas. Son minúsculos: no pueden ganar a nadie.
+const modeloDePrueba = 64 << 20
+
+func dePrueba(m tipos.Manifiesto) bool {
+	return m.Modelo.Origen == "solo-pruebas" && m.Modelo.Bytes <= modeloDePrueba
+}
+
+// valeSerie dice si esos son los ajustes de todas. A los modelos de las pruebas solo se les mira cuántos ejercicios piden: volver a fabricarlos ocupa memoria.
+func valeSerie(serie string, m tipos.Manifiesto) bool {
+	if dePrueba(m) {
+		var o map[string]json.RawMessage
+		if json.Unmarshal([]byte(serie), &o) != nil {
+			return false
+		}
+		n, err := strconv.Atoi(string(o["ejercicios"]))
+		return err == nil && n >= 1 && float64(n) <= entre[len(entre)-1][1]
+	}
+	l := reSerie.FindStringSubmatch(serie)
+	if l == nil {
+		return false
+	}
+	for i, e := range entre {
+		if x, err := strconv.ParseFloat(l[i+1], 64); err != nil || x < e[0] || x > e[1] {
+			return false
+		}
+	}
+	return true
+}
+
+// DePrueba dice si es uno de los modelos minúsculos de las pruebas: sus carreras pueden ir con otros ajustes, porque no puede ganar a nadie.
+func (a Aspirante) DePrueba() bool {
+	m, err := a.Modelo()
+	return err == nil && dePrueba(m)
+}
+
 var (
 	reTarea  = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 	licencia = []string{"Apache-2.0", "MIT"}
@@ -116,6 +161,8 @@ func Leer(b []byte) (Aspirante, error) {
 		return mal("la licencia de su modelo es %q, y tiene que ser %s", m.Modelo.Licencia, strings.Join(licencia, " o "))
 	case !json.Valid([]byte(a.Config)) || !json.Valid([]byte(a.Serie)):
 		return mal("su configuración o sus ajustes")
+	case !valeSerie(a.Serie, m):
+		return mal("sus ajustes: solo puede cambiar unos pocos, y con un tope")
 	case a.Pide.Tarjeta < 1 || a.Pide.Tarjeta > 1024 || a.Pide.Memoria < 1 || a.Pide.Memoria > 4096:
 		return mal("no dice qué ordenador pide")
 	case len(t) < 1 || len(t) > maxTareas || string(limpio) != a.Tareas:

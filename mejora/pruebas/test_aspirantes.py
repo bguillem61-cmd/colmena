@@ -43,3 +43,32 @@ def test_lo_que_solo_se_examina_es_lo_del_gimnasio():
     assert asp.leer(b)
     with pytest.raises(asp.NoVale, match="solo se examina"):
         asp.leer(b.replace(b'\\"power_function\\":[10,11,12,13]', b'\\"quantum_lock\\":[1]'))
+
+
+@pytest.mark.parametrize("de, a, vale", [('"r":16', '"r":32', True), ('"lr":0.0001', '"lr":1e-05', True), ('"ejercicios":24000', '"ejercicios":3000', True), ('"coseno_min":0.7', '"coseno_min":0.0', False),
+                                         ('"repasar_cada":2', '"repasar_cada":1000000000', False), ('"ejercicios":24000', '"ejercicios":1000000000', False), ('{"azar":"drand"}', '{"azar":"drand","sin_repasar":999}', False),
+                                         ('"max_fichas":2048', '"max_fichas":4096', False), ('"lr":0.0001', '"lr":1', False), ('"filtrar":"no"', '"filtrar":"no","notas_min":0.0', False)])
+def test_los_ajustes_que_se_eligen(de, a, vale):
+    """Lo que decide qué se paga no lo elige quien la presenta; y los ejercicios los fabrican otra vez todos los puestos, así que tienen tope. Lo mismo, en Go, en interno/aspirantes."""
+    b = (MEJORA / "datos" / "aspirantes" / "qwen3.6-35b-a3b.json").read_bytes()
+    x = asp.leer(b)
+    otra = asp.escribir(x | {"serie": x["serie"].replace(de, a, 1)})
+    assert otra != b
+    if vale:
+        assert asp.leer(otra)
+        return
+    with pytest.raises(asp.NoVale, match="ajustes"):
+        asp.leer(otra)
+
+
+def test_las_reglas_de_todas_son_las_de_las_carreras_que_abre_el_programa(tmp_path):
+    """Las mismas para las dos IA que trae, aunque sus recetas sean distintas: son las que mira interno/premios (Conf.EsDe)."""
+    from enjambre import cadena, mesa
+    (tmp_path / "banco.jsonl").write_text("".join(json.dumps({"id": f"x/{i}", "enunciado": f"{i}"}) + "\n" for i in range(3)))
+    (tmp_path / "lista.jsonl").write_text('{"e": "x/1"}\n')
+    for cual in ("qwen3.6-35b-a3b", "qwen3.5-4b"):
+        a = asp.leer((MEJORA / "datos" / "aspirantes" / f"{cual}.json").read_bytes())
+        serie = json.loads(a["serie"])
+        (tmp_path / "man.json").write_text(a["manifiesto"], encoding="utf-8")
+        conf = mesa.crear(tmp_path / cual, json.loads(a["config"]), tmp_path / "man.json", [tmp_path / "banco.jsonl"], tmp_path / "lista.jsonl", "00" * 32, relevo=cadena.AJUSTES | serie["relevo"], **serie["ajustes"])
+        assert asp.reglas(conf) == json.loads((MEJORA / "datos" / "grande" / "receta.json").read_text(encoding="utf-8"))["reglas"], "han cambiado las reglas de lo que se paga: hay que decidirlo, y ponerlas en receta.json"

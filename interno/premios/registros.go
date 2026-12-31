@@ -19,9 +19,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/mejora"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -46,6 +49,7 @@ type Conf struct {
 	Nombre     string
 	Aspirante  string // a cuál se enseña (interno/aspirantes); vacío: la IA con la que nació la red
 	Receta     string // sha256 de lo que no cambia de una semana a otra
+	Reglas     string // sha256 de lo que, además, tiene que ser igual para todas las IA: con qué se paga y qué se repasa
 	Tareas     string // lo que practica, si no es lo de siempre de esa IA: {"tarea":[niveles],…}, por orden y sin espacios
 	ParteDe    string // sha256 de lo ya aprendido de lo que parte; vacío si parte de cero
 	SigueA     string // la carrera a la que sigue, si no parte de lo que usa la red
@@ -151,7 +155,30 @@ func LeerConf(b []byte) (Conf, error) {
 		}
 	}
 	c.Receta = sobre.ID(justo(nil, o))
+	for _, k := range []string{"r", "objetivos", "formato", "max_fichas"} { // lo que cada IA puede tener distinto
+		delete(ajustes, k)
+	}
+	c.Reglas = sobre.ID(justo(nil, map[string]any{"ajustes": ajustes, "relevo": relevo}))
 	return c, nil
+}
+
+// reglas son las que tienen que cumplir las carreras de cualquier IA (Conf.Reglas).
+var reglas = sync.OnceValue(func() string {
+	var x struct{ Reglas string }
+	b, err := mejora.Codigo.ReadFile("datos/grande/receta.json")
+	if err == nil {
+		err = json.Unmarshal(b, &x)
+	}
+	if err != nil || !esSha(x.Reglas) {
+		panic("receta.json, que va dentro del programa, no dice las reglas de todas")
+	}
+	return x.Reglas
+})
+
+// EsDe dice si una carrera con esos ajustes puede ser de esa aspirante: con su nombre, su modelo, su receta y las reglas de todas. La receta la escribe quien la presenta, y podría ser la de unas carreras en
+// las que no se repasa nada, o en las que se da por bueno cualquier trabajo.
+func (c Conf) EsDe(a aspirantes.Aspirante) bool {
+	return c.Aspirante == a.ID() && c.Receta == a.Receta && c.Manifiesto == sobre.ID([]byte(a.Manifiesto)) && (a.DePrueba() || c.Reglas == reglas())
 }
 
 // justo escribe un JSON como lo escribe el programa de la carrera: sin espacios, con los nombres por orden y las letras tal cual.

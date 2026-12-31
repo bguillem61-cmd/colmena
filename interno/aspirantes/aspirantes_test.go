@@ -72,3 +72,42 @@ func TestLasReservadasSonLasMismas(t *testing.T) {
 		t.Error("en mejora/aspirantes.py no está ", quiero)
 	}
 }
+
+// Quien presenta una solo elige unos pocos ajustes de sus carreras, y con un tope. Volver a fabricar sus ejercicios lo hacen todos los puestos: con mil millones no les cabrían en la memoria.
+func TestLosAjustesQueSeEligen(t *testing.T) {
+	a := Dentro()[1]
+	b := string(a.Fichero())
+	con := func(x [2]string) error {
+		y := strings.Replace(b, x[0], x[1], 1)
+		if y == b {
+			t.Fatal("la prueba no cambia nada:", x[0])
+		}
+		_, err := Leer([]byte(y))
+		return err
+	}
+	for _, x := range [][2]string{{`\"r\":16`, `\"r\":32`}, {`\"max_fichas\":2048`, `\"max_fichas\":512`}, {`\"lr\":0.0001`, `\"lr\":1e-05`}, {`\"ejercicios\":24000`, `\"ejercicios\":3000`}, {`\"formato\":\"q4\"`, `\"formato\":\"fp8\"`}} {
+		if err := con(x); err != nil {
+			t.Errorf("no deja elegir %s: %v", x[1], err)
+		}
+	}
+	for _, x := range [][2]string{{`\"coseno_min\":0.7`, `\"coseno_min\":0.0`}, {`\"repasar_cada\":2`, `\"repasar_cada\":1000000000`}, {`\"ejercicios\":24000`, `\"ejercicios\":1000000000`}, {`\"ejercicios\":24000`, `\"ejercicios\":24001`},
+		{`{\"azar\":\"drand\"}`, `{\"azar\":\"drand\",\"sin_repasar\":999}`}, {`\"azar\":\"drand\"`, `\"azar\":\"falso:x:1\"`}, {`\"max_fichas\":2048`, `\"max_fichas\":4096`}, {`\"max_fichas\":2048`, `\"max_fichas\":256`}, {`\"lr\":0.0001`, `\"lr\":1`},
+		{`\"respuestas\":8`, `\"respuestas\":64`}, {`\"repasar_cada\":2`, `\"repasar_cada\":2,\"notas_min\":0.0`}, {`{\"ajustes\":{`, `{ \"ajustes\":{`}} {
+		if con(x) == nil {
+			t.Errorf("deja elegir %s", x[1])
+		}
+	}
+	// Los modelos minúsculos de las pruebas van con otros ajustes, pero de esos nadie puede hacer pasar uno de verdad.
+	grande := strings.Replace(b, `\"coseno_min\":0.7`, `\"coseno_min\":0.0`, 1)
+	m, _ := a.Modelo()
+	if grande = strings.Replace(grande, `\"origen\": \"`+m.Modelo.Origen, `\"origen\": \"solo-pruebas`, 1); !strings.Contains(grande, "solo-pruebas") {
+		t.Fatal("la prueba no cambia nada")
+	}
+	if _, err := Leer([]byte(grande)); err == nil {
+		t.Error("a un modelo grande le basta con decir que es de pruebas")
+	}
+	py, err := os.ReadFile("../../mejora/aspirantes.py")
+	if err != nil || !strings.Contains(string(py), "SERIE = re.compile(r'''"+serieDeTodas+"''')") {
+		t.Error("el programa en Python no mira lo mismo", err)
+	}
+}

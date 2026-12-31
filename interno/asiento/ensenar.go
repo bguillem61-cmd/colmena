@@ -440,10 +440,14 @@ func Reservada(r *libro.Reglas) func(*premios.Registros) bool {
 
 // Interesa dice si una carrera se podría pagar en esta red: las que no enseñan con su receta a su IA, a una que lo fue o a una aspirante de las que se conocen, ni se bajan.
 func Interesa(r *libro.Reglas, conoce ...func(string) (aspirantes.Aspirante, bool)) func(premios.Conf) bool {
+	conoce = append(conoce, Conocidas(r, nil))
 	return func(c premios.Conf) bool {
-		return r.Red.Perfil.Ensenar.Parte > 0 && (r.Ensenada(c.Aspirante, c.Receta) || slices.ContainsFunc(conoce, func(f func(string) (aspirantes.Aspirante, bool)) bool {
+		if r.Red.Perfil.Ensenar.Parte == 0 || c.Aspirante == "" {
+			return r.Red.Perfil.Ensenar.Parte > 0 && r.Ensenada("", c.Receta)
+		}
+		return slices.ContainsFunc(conoce, func(f func(string) (aspirantes.Aspirante, bool)) bool {
 			x, ok := f(c.Aspirante)
-			return ok && x.Receta == c.Receta
-		}))
+			return ok && c.EsDe(x)
+		})
 	}
 }

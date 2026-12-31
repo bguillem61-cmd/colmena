@@ -25,6 +25,11 @@ MAXIMO = 64 << 10
 # Las tareas del gimnasio que no practica nadie nunca: con ellas mira el examen si una IA empeora en lo demás (banco/gimnasio.py). Una que las practicase lo taparía.
 RESERVADAS = ("bf", "calendar_arithmetic", "course_schedule", "dice", "graph_color", "group_anagrams", "jugs", "n_queens", "quantum_lock", "rectangle_count", "self_reference", "word_ladder")
 SHA, TAREA = re.compile("[0-9a-f]{64}"), re.compile("[a-z0-9_]{1,40}")
+# Con qué ajustes se abren sus carreras: los del programa (datos/grande/de_serie.json), escritos igual. Quien la presenta solo elige lo que va entre paréntesis, el formato y las piezas. Lo demás decide qué
+# se paga: cuánto se repasa, y con qué se da por bueno. Es la misma línea que en interno/aspirantes, en Go.
+SERIE = re.compile(r'''\{"ajustes":\{"formato":"(?:q4|fp8)","objetivo":"escrita","objetivos":"[a-z_]{1,20}","r":([0-9]{1,2}),"lr":([0-9.e-]{1,12}),"respuestas":8,"max_fichas":([0-9]{3,4}),"segundos":([0-9]{2,4}),"huecos":([0-9]{2,5}),"plazo":([0-9]{2,5}),"repasar_cada":2,"tope_ficha":3\.0,"coseno_min":0\.7,"filtrar":"no","imitar":"no","apartar":800,"repetir":"si","guardar":"si","equipos_al_empezar":([0-9]{1,2}),"espera_equipos":10\.0\},"relevo":\{"azar":"drand"\},"ejercicios":([0-9]{4,5})\}''')
+ENTRE = ((4, 64), (1e-6, 1e-3), (512, 2048), (60, 3600), (64, 65_536), (60, 14_400), (1, 10), (2000, 24_000))
+MODELO_DE_PRUEBA = 64 << 20  # bytes: los de solo pruebas son minúsculos, y no pueden ganar a nadie
 
 
 class NoVale(ValueError):
@@ -57,6 +62,22 @@ def _raro(t: str) -> bool:
     return any(c != "\n" and unicodedata.category(c) == "Cc" or c in "\u2028\u2029\ufffd" for c in t)
 
 
+def vale_serie(serie: str, modelo: dict) -> bool:
+    """¿Son esos los ajustes de todas? A los modelos minúsculos de las pruebas solo se les mira cuántos ejercicios piden: volver a fabricarlos ocupa memoria."""
+    if modelo["origen"] == "solo-pruebas" and modelo["bytes"] <= MODELO_DE_PRUEBA:
+        n = json.loads(serie)["ejercicios"]
+        return type(n) is int and 1 <= n <= ENTRE[-1][1]
+    m = SERIE.fullmatch(serie)
+    return bool(m) and all(a <= float(x) <= b for x, (a, b) in zip(m.groups(), ENTRE))
+
+
+def reglas(conf: dict) -> str:
+    """De los ajustes de una carrera, el sha256 de los que deciden qué se paga y no puede elegir nadie: ni quien propone una IA ni quien abre su carrera. Los de la red, en datos/grande/receta.json."""
+    from premios import semana
+    a, r = semana.sin(conf["ajustes"], semana.APARTE_AJUSTES | {"r", "objetivos", "formato", "max_fichas"}), semana.sin(conf["relevo"], semana.APARTE_RELEVO)
+    return semana.huella({"ajustes": a, "relevo": semana.sin(r, {"sin_repasar"} if r.get("sin_repasar") == semana.VECES else set())})
+
+
 def leer(b: bytes) -> dict:
     """La aspirante de un fichero. Si no está escrita como toca, o le falta algo, NoVale."""
     pide(len(b) <= MAXIMO, "ocupa demasiado")
@@ -75,6 +96,7 @@ def leer(b: bytes) -> dict:
         man, _, _, tareas = (json.loads(a[k]) for k in ("manifiesto", "config", "serie", "tareas"))
         m = man["modelo"]
         pide(man["v"] == 1 and sha(m["sha256"]) and m["bytes"] > 0 and m["fuentes"] and "parche" not in man, "su manifiesto, que tiene que ser el del modelo tal como es")
+        pide(vale_serie(a["serie"], m), "sus ajustes: solo puede cambiar unos pocos, y con un tope")
     except (ValueError, KeyError, TypeError) as e:
         raise NoVale(f"esa aspirante no vale: {type(e).__name__} {e}") from None
     pide(m["licencia"] in ("Apache-2.0", "MIT"), f"la licencia de su modelo es {m['licencia']!r}")
@@ -119,7 +141,8 @@ def preparar(a) -> bytes:
 
     man, config, tareas = Path(a.manifiesto).read_text(encoding="utf-8"), Path(a.config).read_text(encoding="utf-8"), tareas_de(a.tareas)
     serie = json.loads(Path(a.serie or Path(__file__).with_name("datos") / "grande" / "de_serie.json").read_text(encoding="utf-8"))
-    serie = {k: serie[k] for k in ("ajustes", "relevo", "ejercicios")}
+    normal = json.loads((Path(__file__).with_name("datos") / "grande" / "de_serie.json").read_text(encoding="utf-8"))["ajustes"]
+    serie = {"ajustes": {k: serie["ajustes"][k] for k in [*(k for k in normal if k in serie["ajustes"]), *(k for k in serie["ajustes"] if k not in normal)]}} | {k: serie[k] for k in ("relevo", "ejercicios")}
     ejercicios = []
     for t, ns in tareas.items():
         pide(t in gim.AJUSTES and t not in gim.RESERVADAS and t not in gim.VETADAS, f"la tarea {t} no existe, o no se puede practicar")

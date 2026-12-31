@@ -183,8 +183,8 @@ func (c Comienzos) deAspirante(r *premios.Registros) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if r.Conf.Receta != x.Receta {
-		return "no sigue la receta de su aspirante", nil
+	if !r.Conf.EsDe(x) {
+		return "no sigue la receta de su aspirante, o no cumple las reglas de todas", nil
 	}
 	if !r.Conf.Atada { // lo que firmó alguien en otra se podría copiar en esta, y cobrar con su historia
 		return "lo que se firma en ella no vale solo para ella", nil
@@ -232,6 +232,13 @@ func (c Comienzos) abierta(r *premios.Registros, e uint32, nota *notas.Aprobada)
 	}
 	if receta != "" && r.Conf.Receta != receta {
 		return "no sigue la receta de esta red", nil
+	}
+	if ia != "" { // la receta de una IA con nombre la escribió quien la propuso
+		if x, err := c.conoce(ia); err != nil {
+			return "", err
+		} else if !r.Conf.EsDe(x) {
+			return "no cumple las reglas de todas", nil
+		}
 	}
 	if nota != nil && r.Conf.ID == nota.Carrera {
 		if _, ok := r.Hasta(nota.Apunte); !ok {

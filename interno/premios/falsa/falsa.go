@@ -47,8 +47,9 @@ type Carrera struct {
 type Aporte struct {
 	Quien  *ecdsa.PrivateKey
 	Fichas int
-	Por    *ecdsa.PrivateKey // quién lo repasa en el mismo apunte, y le cuadra; nil = nadie
-	Dice   int               // las fichas que apunta la mesa, si no son esas; solo en una carrera Tasada
+	Por    *ecdsa.PrivateKey      // quién lo repasa en el mismo apunte, y le cuadra; nil = nadie
+	Dice   int                    // las fichas que apunta la mesa, si no son esas; solo en una carrera Tasada
+	Firma  func(id string) string // la firma que lleva, si no es la suya para esta carrera
 }
 
 func debe[T any](x T, err error) T {
@@ -102,7 +103,7 @@ func IA(nombre string) aspirantes.Aspirante {
 	a, m := aspirantes.Dentro()[0], mapa{}
 	debe(0, json.Unmarshal([]byte(a.Manifiesto), &m))
 	modelo := m["modelo"].(mapa)
-	modelo["nombre"], modelo["sha256"] = nombre, sobre.ID([]byte("los pesos de "+nombre))
+	modelo["nombre"], modelo["sha256"], modelo["origen"], modelo["bytes"] = nombre, sobre.ID([]byte("los pesos de "+nombre)), "solo-pruebas", 1<<20
 	a.Nombre, a.Manifiesto = nombre, string(Linea(m))
 	conf, _, _ := ajustes("", debe(crypto.GenerateKey()), nil, deIA(a))
 	a.Receta = debe(premios.LeerConf(Linea(conf))).Receta
@@ -231,7 +232,9 @@ func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.Priv
 			x["fichas"] = cmp.Or(a.Dice, a.Fichas)
 		}
 		if c.suya != nil {
-			x["f"] = debe(sobre.FirmarTexto(a.Quien, "rv1/enjambre/aporte\n"+id+"\n"+cmp.Or(c.abrio, c.ID)))
+			if x["f"] = debe(sobre.FirmarTexto(a.Quien, "rv1/enjambre/aporte\n"+id+"\n"+cmp.Or(c.abrio, c.ID))); a.Firma != nil {
+				x["f"] = a.Firma(id)
+			}
 		}
 		xs = append(xs, x)
 		if a.Por != nil {
