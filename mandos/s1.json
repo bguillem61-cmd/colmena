@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798685454,
-   "modo": "ya",
-   "orden": "export PIDE=98685448871; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/propia/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        n=0\n        for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n        print(\"total\",n)\nP\ngrep -aE \"epoca=(5|6)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -5 | cut -c1-300' 25; python3 -c 'print(\"hecho 98685448871\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b10574767490b0f6a7fbeabc9332590a578902db099ccd57a7b2f3e431e60cec"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798685581,
    "modo": "ya",
    "orden": "export PIDE=98685581025; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=(5|6)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -6 | cut -c1-330; python3 - /w/mesa/mesas/propia/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    n=0\n    for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n    print(\"total\",n)\nP' 25; python3 -c 'print(\"hecho 98685581025\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798686000.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "95bbeeb74022f7349a246db8f5ea7cb04f85bf2949b2ebb7b5ec5782e5b3ccc2"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798686020,
+   "modo": "ya",
+   "orden": "export PIDE=98686019586; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/a/??????????)/ficheros; mkdir -p $D; cp /w/verdad/4dea5660ba843a006ba1062642427d48f1a4874fa94088ab37743c793e1ee83b /w/verdad/13b4fe061b750bb5e2002fe1269204db10919ce273b52a7b4708a56f0c65fe59 $D/; for x in 4dea5660ba843a006ba1062642427d48f1a4874fa94088ab37743c793e1ee83b 13b4fe061b750bb5e2002fe1269204db10919ce273b52a7b4708a56f0c65fe59 1478200797163f6eae08a0c7c5308f92ea92e11168f83e45d41bbd23dddb98b6; do curl -s -o /dev/null -w '\"'\"'%{http_code} %{size_download}\\n'\"'\"' http://136-36-139-116.sslip.io:50527/v1/ficheros/$x; done'; python3 -c 'print(\"hecho 98686019586\")'",
+   "paquete": "mandos/s1-1798686020.tgz",
+   "sha": "9615b57f8d52190e857b619ffc8490b22fe826da1b90146eccbc83c501b97216",
+   "firma": "cbc2c4662b98ef8105a21c45201ba09ca1832d4697a49ca431ffc56332b1ead2"
   }
  ]
 }
