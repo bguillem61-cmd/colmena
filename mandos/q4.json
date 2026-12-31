@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798695392,
-   "modo": "ya",
-   "orden": "export PIDE=98695387409; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 2; python3 -c 'print(\"hecho 98695387409\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e8e57a292934eff36ab6e7a8941e57e7c5778a6ec30802cbffffbdb5136bfd81"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798695417,
    "modo": "ya",
    "orden": "export PIDE=98695417131; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza tramposo -- python3 /w/verdad/tramposo.py; python3 -c 'print(\"hecho 98695417131\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "c3cc0f84de119e22e190577c39e48fd7fe3a4feb275a9d73d99677776e1e79e2"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798695663,
+   "modo": "ya",
+   "orden": "export PIDE=98695662541; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/tramposo.log | iconv -c -t ascii//TRANSLIT | cut -c1-260' 25; python3 -c 'print(\"hecho 98695662541\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "8a7ecdfcb1c981b714e0804c1a16a780f726162b3da22afbd0adb8e3425af25a"
   }
  ]
 }
