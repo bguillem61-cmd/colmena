@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "y1",
-   "numero": 1798700790,
-   "modo": "ya",
-   "orden": "export PIDE=98700790482; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://1-208-108-242.sslip.io:61293 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://1-208-108-242.sslip.io:61285 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98700790482\")'",
-   "paquete": "mandos/y1-1798700790.tgz",
-   "sha": "dc807983c355d6fc32aa116f5f2ee468f4da6c580d3bcdb2b8427631bb2ca804",
-   "firma": "0dc6936cd798da6a15270135c2d0db329b8dc3ee36dbecba877bcd2950e59813"
-  },
-  {
-   "nombre": "y1",
    "numero": 1798700808,
    "modo": "ya",
    "orden": "export PIDE=98700808326; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/mesa; echo hecho'; python3 maquina.py lanza mesa -- red mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://1-208-108-242.sslip.io:61285 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 60 --minutos 40 --plazo 300 --relevo '{\"hasta\": 1798702487000}'; python3 -c 'print(\"hecho 98700808326\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "bde2432bd73ed87c7676ddbbd61853e1889695d3b8019d4951836f267be8b783"
+  },
+  {
+   "nombre": "y1",
+   "numero": 1798701904,
+   "modo": "ya",
+   "orden": "export PIDE=98701903770; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-120' 30; python3 -c 'print(\"hecho 98701903770\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c76fe112fc0fdafa23988a006b7db2f1ced91fb04c2f60a6314ef492d7eee5a1"
   }
  ]
 }
