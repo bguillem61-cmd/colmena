@@ -26,6 +26,15 @@
    "paquete": "mandos/y2-1798700668.tgz",
    "sha": "f3077b8a1f6cb033401b11b4155e56647ba1e4d81b79ecf3cd3802f31142aff2",
    "firma": "d3d95837bf46a08026c5b48b116eed11ca1a3772971613966fe94534d66080e0"
+  },
+  {
+   "nombre": "y2",
+   "numero": 1798700717,
+   "modo": "ya",
+   "orden": "export PIDE=98700716864; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /w/pantalla/ensena-antes.png /w/pantalla/ensena-aviso.png /w/pantalla/ensena-despues.png; python3 -c 'print(\"hecho 98700716864\")'",
+   "paquete": "mandos/y2-1798700717.tgz",
+   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
+   "firma": "f97d1c9240a1a768bc6bb62da5b9d990685e0a1b145a39639342a98a94bb5bad"
   }
  ]
 }
