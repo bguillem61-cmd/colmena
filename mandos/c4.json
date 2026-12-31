@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798688588,
-   "modo": "ya",
-   "orden": "export PIDE=98688587369; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /tmp/persona; timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'Escribe el palíndromo más largo que puedas con todas estas letras: a, a, c, c, e, e, r. Contesta solo con el palíndromo.'\"'\"' 500 2>&1 | tail -4 | cut -c1-700; grep -a '\"'\"'contest\\|modelo\\|elig'\"'\"' /tmp/puente.log | tail -4 | cut -c1-250' 110; python3 -c 'print(\"hecho 98688587369\")'",
-   "paquete": "mandos/c4-1798688588.tgz",
-   "sha": "04c55ddaef96958f8055747015179909ee762d9275b0681c7cc90335bf1dcba8",
-   "firma": "df72e0c910db62f734d6817788e9ace8973671316e375c089e1259e49c2161f7"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798688935,
    "modo": "ya",
    "orden": "export PIDE=98688935358; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'Escribe el palíndromo más largo que puedas con todas estas letras: a, a, c, c, e, e, r. Contesta solo con el palíndromo.'\"'\"' 700 2>&1 | cut -c1-900; grep -a '\"'\"'elig\\|leen\\|contesta'\"'\"' /tmp/puente.log | tail -2 | cut -c1-250' 110; python3 -c 'print(\"hecho 98688935358\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798689417.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "b70a69a3b67c84c46978d670b1607c295c3e22451c13008ab943550033a0ad6d"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798689494,
+   "modo": "ya",
+   "orden": "export PIDE=98689489501; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata serv-c mesa carreras; python3 maquina.py sh 'pkill -9 -f '\"'\"'[e]njambre.mesa'\"'\"'; pkill -9 -f '\"'\"'[r]ed servidor'\"'\"'; sleep 1; rm -rf /w/serv /w/mesa; ls /w; pgrep -af '\"'\"'red |enjambre.mesa'\"'\"' | grep -v pgrep | head -3'; python3 -c 'print(\"hecho 98689489501\")'",
+   "paquete": "mandos/c4-1798689494.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "38be2733d97d45d75af278f83eb6b2a5a8660263daff3d8c6bfd52d568b78e79"
   }
  ]
 }
