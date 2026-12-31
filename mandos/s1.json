@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798688755,
-   "modo": "ya",
-   "orden": "export PIDE=98688754803; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=/w/r/verdad/puerta.log; [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; tail -12 $f | grep -av \"carrera nueva\\|quito los\" | cut -c1-280; ps -eo args | grep -a \"llama-server\\|llama\" | grep -v grep | head -2 | cut -c1-500' 25; python3 -c 'print(\"hecho 98688754803\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "919070ce13c9bda9fa51bb92a836e90baa9e8143086ca0c111931fd391151a26"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798688790,
    "modo": "ya",
    "orden": "export PIDE=98688789721; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=/w/r/verdad/puerta.log; [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; grep -a \"la IA no arranca\" $f | tail -1 | cut -c200-900; ls -la /w/serv/a/modelos /w/puerta/modelos 2>/dev/null | cut -c1-140; ls /w/serv/a/??????????/ficheros /w/puerta/??????????/ 2>/dev/null | head -20' 25; python3 -c 'print(\"hecho 98688789721\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "57a8dabed724586cbe7b8a49e776e40ce94ba94c7fcab3f5abe463dd27e1f31e"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798689088,
+   "modo": "ya",
+   "orden": "export PIDE=98689087917; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=10\" /w/r/verdad/serv-a.log | grep -aE \"pagada|entregados\" | tail -4 | cut -c1-300' 25; python3 -c 'print(\"hecho 98689087917\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "dfe0997a6a6f89011899c1bab811861638ac1e0dafc88ca6146c12cf8ef1b955"
   }
  ]
 }
