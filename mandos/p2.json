@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798683447,
-   "modo": "ya",
-   "orden": "export PIDE=98683446657; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza tramposo -- python3 /w/verdad/tramposo.py; python3 -c 'print(\"hecho 98683446657\")'",
-   "paquete": "mandos/p2-1798683447.tgz",
-   "sha": "75f8eebff06198ad449a0dbb202d693c944ef185dce150112c9b8913da13ab75",
-   "firma": "a1422fcfef0f10019d32b28d11ac8327195246d1a48f2c152b8cda134f796e45"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798683627,
    "modo": "ya",
    "orden": "export PIDE=98683626790; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 700 /w/r/verdad/tramposo.log | tr \"\\r\" \"\\n\" | tail -2 | cut -c1-200' 25; python3 -c 'print(\"hecho 98683626790\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798683959.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "95b166e3ba5cac4f7d03e9693783fee53fff24d6b25fd30f5e2e24dd780916fd"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798684716,
+   "modo": "ya",
+   "orden": "export PIDE=98684707549; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'openssl smime -encrypt -aes256 -binary -outform DER -in /w/ensena/cartera.json -out /tmp/g4.der /w/verdad/rsa.crt && ls -la /tmp/g4.der'; python3 -c 'print(\"hecho 98684707549\")'",
+   "paquete": "mandos/p2-1798684716.tgz",
+   "sha": "1b19a1eb25633449cd315dab161b156515953bde047e456e2d1d1164c44e0332",
+   "firma": "2a51bcf546d7401617ea2d0e318b37a36419d01f7543fb9033394f6e88566b73"
   }
  ]
 }
