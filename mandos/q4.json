@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798667831,
-   "modo": "luego",
-   "orden": "true; export LLAMA_DIR=/app; mkdir -p $SALIDA/qwen4 && cp $SALIDA/estudia/anadido.gguf $SALIDA/estudia/estudio.json $SALIDA/qwen4/ && python3 -m abierto.estudiar_qwen4 --cuaderno datos/grande/estudio/cuaderno.jsonl --preguntas datos/grande/estudio/preguntas600.jsonl --salida $SALIDA/qwen4 --trabajo /w/q4 --minutos 20; python3 -m enjambre.al_registro q4fin $SALIDA qwen4/antes.jsonl qwen4/despues.jsonl qwen4/resumen.json qwen4/estudio.json estudia/resumen.json; PYTHONPATH=. python3 datos/grande/estudio/frase_q4.py; python3 -m enjambre.al_registro q4pas $SALIDA qwen4-pasos/antes.jsonl qwen4-pasos/antes.json",
-   "paquete": "mandos/q4-1798667831.tgz",
-   "sha": "fa7d113044971612214a5ac318116795397b9a7e81d7fac28a8cba26bab9863b",
-   "firma": "b1ac6b5c60a53b0f81034a49910378339c8361356a82d64c0338c16bb817c7e8"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798693591,
    "modo": "ya",
    "orden": "export PIDE=98693580551; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo \"$(nproc) hilos; $(free -g | sed -n 2p | cut -c1-60); $(df -h /w | tail -1); $(nvidia-smi -L | cut -c1-40)\"' 40; python3 -c 'print(\"hecho 98693580551\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "4a99ff187bd6edb78ac5127d954f40a90c1d7355faf555ed3c1594c972593faf"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798694640,
+   "modo": "ya",
+   "orden": "export PIDE=98694635662; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 4; python3 -c 'print(\"hecho 98694635662\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "8d7d819a5114326b2f6a70b28090147fa689e25523eb2a4f2ea6ed6d5dec9e4b"
   }
  ]
 }
