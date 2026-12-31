@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798687984,
-   "modo": "ya",
-   "orden": "export PIDE=98687983416; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=$(ls /w/r/verdad/serv-a.log /w/r/verdad/puerta.log 2>/dev/null | tail -1); [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; tail -9 $f | cut -c1-300' 25; python3 -c 'print(\"hecho 98687983416\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "7f0c45093a41e7f6eb44e6fc923f1f558456240b867b4bcf006061db503966b9"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798687997,
    "modo": "ya",
    "orden": "export PIDE=98687985335; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=$(ls /w/r/verdad/serv-?.log /w/r/verdad/puerta.log 2>/dev/null | head -1); grep -aE \"época pagada|pagos entregados|vigencia|acci[oó]n del|cambi|modelo\" $f | tail -5 | cut -c1-330' 25; python3 -c 'print(\"hecho 98687985335\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a20ac045e983ba49896abb53b7d6256b67a747c2ca8bfafea87064c2ce81b31c"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798688752,
+   "modo": "ya",
+   "orden": "export PIDE=98688746878; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=/w/r/verdad/puerta.log; [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; grep -a \"pieza=contesta\\|contesta\\|motor\\|modelo\\|vigencia\" $f | tail -5 | cut -c1-330; ps -eo args | grep -a \"llama\" | grep -v grep | head -2 | cut -c1-420' 25; python3 -c 'print(\"hecho 98688746878\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "fcb63cde0a0ab4dd30dc29d8bf2b24f3fef264d5889a9122f7169450a255f978"
   }
  ]
 }
