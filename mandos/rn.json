@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798711017,
-   "modo": "ya",
-   "orden": "export PIDE=98711016776; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /w/r/nota-semana-0.bin; python3 -c 'print(\"hecho 98711016776\")'",
-   "paquete": "mandos/rn-1798711017.tgz",
-   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
-   "firma": "d6ff239e994db297385434966cecf3490658a7c69c92276cb51a183c92d7b56a"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798711051,
    "modo": "ya",
    "orden": "export PIDE=98711050941; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'curl -s -o /w/r/examen-semana-0.bin http://127.0.0.1:8101/v1/ficheros/0e10e0aa49e1fd60a246b5c51c0fda92f73231cce75aff96d808b8bfb928fd3b; ls -la /w/r/examen-semana-0.bin; grep -a '\"'\"'acción del Fondo\\|hecha\\|aprobad'\"'\"' /w/r/verdad/serv-*.log | tail -4 | cut -c1-360; tail -3 /w/r/verdad/mesa.log' 80; python3 -c 'print(\"hecho 98711050941\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798711200.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "a239d5c3e1386c5202d1d2ac06e27a0e7a8795e98777cf2a74a6ea72cb019838"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798711345,
+   "modo": "ya",
+   "orden": "export PIDE=98711342785; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/mesa.log | cut -c1-200; grep -a '\"'\"'toca=\\|WARN\\|ERROR'\"'\"' /w/r/verdad/serv-a.log | tail -2 | cut -c1-420'; python3 -c 'print(\"hecho 98711342785\")'",
+   "paquete": "mandos/rn-1798711345.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "16a492579094d96726bc5eaee2fd83539a14a8ec5d13174de8f54532c1906776"
   }
  ]
 }
