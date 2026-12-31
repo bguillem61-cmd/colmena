@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798683804,
-   "modo": "ya",
-   "orden": "export PIDE=98683803525; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98683803525\")'",
-   "paquete": "mandos/s1-1798683804.tgz",
-   "sha": "aa495362bb0dc9d73a0fad8dfdff336d9a47552e01ee9831d17e749e1113a45d",
-   "firma": "954bfc42bc606cdd9e8cc29a6dce08b7d24b21769379bd64def5a1b2b7f40ad5"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798683871,
    "modo": "ya",
    "orden": "export PIDE=98683866220; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98683866220\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "48a8fc6b2fe78e1d1c535ca45e3ce8c63d56bef87ed133183356c1fa3ca52f17"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798684216,
+   "modo": "ya",
+   "orden": "export PIDE=98684215790; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        n=0\n        for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n        print(\"total\",n)\nP' 25; python3 -c 'print(\"hecho 98684215790\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2ff9e1d19750cb327b00d807c7d6e432f7ecfcaf3581989ef3fdfb9c1de6dc4f"
   }
  ]
 }
