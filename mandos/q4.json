@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798698741,
-   "modo": "ya",
-   "orden": "export PIDE=98698741145; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py para tramposo2; python3 maquina.py sh 'rm -rf /tmp/persona /tmp/red3; mkdir -p /tmp/red3; cp /w/verdad/red.json /tmp/red3/; date -u +%H:%M:%S; python3 /w/verdad/pregunta.py /tmp/red3/red.json '\"'\"'¿Cuánto es 4.817 por 296? Da solo el resultado.'\"'\"' 600; date -u +%H:%M:%S; grep -a '\"'\"'puerta'\"'\"' /tmp/puente.log | tail -5 | cut -c1-200' 200; python3 -c 'print(\"hecho 98698741145\")'",
-   "paquete": "mandos/q4-1798698741.tgz",
-   "sha": "1e4609aa73f245e6d22a7eb9347c3457b039a5bc11f28e0dc7b31fb03319d5d3",
-   "firma": "a5c346238227c9a3b525d19a42ae9b5f3713b5c9fa748bafd13192e398fdc3a4"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798698892,
    "modo": "ya",
    "orden": "export PIDE=98698891974; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /tmp/persona /tmp/red3; mkdir -p /tmp/red3; cp /w/verdad/red.json /tmp/red3/; red --version; date -u +%T\nred responsables --red /tmp/red3/red.json --datos /tmp/persona 2>&1 | grep -v '\"'\"'^$'\"'\"' | tail -12 | cut -c1-220; date -u +%T\nred responsables elegir 0xf55ba609a9e6b866d7dcce3f86dfb647f924152f --red /tmp/red3/red.json --datos /tmp/persona --si 2>&1 | tail -2 | cut -c1-260; date -u +%T; timeout 100 python3 /w/verdad/pregunta.py /tmp/red3/red.json '\"'\"'¿Cuánto es 4.817 por 296? Da solo el resultado.'\"'\"' 600 2>&1 | head -6 | cut -c1-600; date -u +%T' 170; python3 -c 'print(\"hecho 98698891974\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9612a3cc72a72889f0efd272b25d37cc6edb120938ce3a50316728b2f323e168"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798699577,
+   "modo": "ya",
+   "orden": "export PIDE=98699572797; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98699572797\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "70e437f90e6b062b28a35937bbe07995c539f57bf97580821ace51d18d6a5271"
   }
  ]
 }
