@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798683905,
-   "modo": "ya",
-   "orden": "export PIDE=98683904949; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP\ngrep -a \"epoca=2\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\" | tail -6 | cut -c1-260' 25; python3 -c 'print(\"hecho 98683904949\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "8d9fd55e863c4b3473421047d37a695f23d8a9382088a2e5377bb0057504fc01"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798684006,
    "modo": "ya",
    "orden": "export PIDE=98684006169; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\nP' 25; python3 -c 'print(\"hecho 98684006169\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "31c7be3068f563431187fe4c211eaab83185ccbfe991e680a76576daaf4b4b4a"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798684461,
+   "modo": "ya",
+   "orden": "export PIDE=98684460987; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        n=0\n        for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n        print(\"total\",n)\nP\ngrep -aE \"epoca=(3|4)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -5 | cut -c1-300' 25; python3 -c 'print(\"hecho 98684460987\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "cf213c1fb01ce48d67c5fa5f878bd6d6586978c537f94d3fd31fff9be8c8bfdc"
   }
  ]
 }
