@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798686464,
-   "modo": "ya",
-   "orden": "export PIDE=98686452171; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in 1 2 3; do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones | cut -c1-1200; echo; done; ps -eo pid,etimes,args | grep -E '\"'\"'premios|enjambre.cadena'\"'\"' | grep -v grep | cut -c1-160' 25; python3 -c 'print(\"hecho 98686452171\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ae265bd1dfa4482190e41d1eeff140a4e0d717ebeee4ca0e3540170cd7378dde"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798686623,
    "modo": "ya",
    "orden": "export PIDE=98686622574; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; python3 -c '\"'\"'import json; d=json.load(open(\"/w/serv/a/claves.json\")); k=d.get(\"servicio\") or d.get(\"privadas\",{}).get(\"servicio\"); open(\"/tmp/paga\",\"w\").write(k+\"\\n\")'\"'\"'; red silla accion enviar /w/verdad/accion-nota.json --red /w/red/red.json --datos /tmp/yo --paga /tmp/paga --si 2>&1 | tail -12; rm -f /tmp/paga' 45; python3 -c 'print(\"hecho 98686622574\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "4646bdd2e9d5933ac567f474e60de56e5d9caabfbd042562e7914c61e1a9ae9a"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798686976,
+   "modo": "ya",
+   "orden": "export PIDE=98686976050; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-a; python3 maquina.py para mesa; python3 -c 'print(\"hecho 98686976050\")'",
+   "paquete": "mandos/s1-1798686976.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "b286e5171c8139a12f699108182a2de630621f32d94ed40a30f7768e4c1921e6"
   }
  ]
 }
