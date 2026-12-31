@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798675171,
-   "modo": "ya",
-   "orden": "pkill -f \"[e]njambre._taller_abierto\"; pkill -f \"[e]njambre.motor_llama\"; sleep 1; bash enjambre/_carrera_pc.sh mesa pc1 --segundos 120 --minutos 40 --lr 0.0001 --max-fichas 2048 --cambiadas-max 0.003 --coseno-min 0.7 --equipos-al-empezar 2 --plazo 600; tail -3 /w/resultados/mesa-pc1.txt",
-   "paquete": "mandos/p1-1798675171.tgz",
-   "sha": "20869d6fb59a391372f2a696ea9cccc19fe7caa1f8c10ad9828aae059566281a",
-   "firma": "89b0af5f02de3901119e80608714d2d78f7d7c9185ab4437ba1baf928423da7a"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798675176,
    "modo": "ya",
    "orden": "sleep 12; bash enjambre/_carrera_pc.sh equipo pc1 http://$PUBLIC_IPADDR:$VAST_TCP_PORT_8080; tail -5 /w/resultados/equipo-pc1.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "fad193cd396bc7d0fa5933f863be609547bffbdfcf5a173277181f20560adbab"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798675329,
+   "modo": "ya",
+   "orden": "export PIDE=98675284580; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /w/resultados/pc/pc-p1.json | python3 -c '\"'\"'import json,sys; print(json.dumps(json.load(sys.stdin)))'\"'\"'' 30; python3 -c 'print(\"hecho 98675284580\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "6f999a7208dde8fbc6d7af5a344cc6a81a55465168309ea35893473b8171b3de"
   }
  ]
 }
