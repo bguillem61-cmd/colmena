@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "n1",
-   "numero": 1798693599,
-   "modo": "ya",
-   "orden": "export PIDE=98693580546; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo \"$(nproc) hilos; $(free -g | sed -n 2p | cut -c1-60); $(df -h /w | tail -1); $(nvidia-smi -L | cut -c1-40)\"' 40; python3 -c 'print(\"hecho 98693580546\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "927af1f703587e778601b51aaf6bf066a9239501301dad5a587c4f11eb1c79f6"
-  },
-  {
-   "nombre": "n1",
    "numero": 1798693681,
    "modo": "ya",
    "orden": "export PIDE=98693676777; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo \"$(nproc) hilos; $(free -g | sed -n 2p | tr -s \" \"); $(df -h /w | tail -1 | tr -s \" \"); $(nvidia-smi -L | cut -c1-40)\"' 50; python3 -c 'print(\"hecho 98693676777\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/n1-1798694147.tgz",
    "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
    "firma": "999819ca51d28fc726fa6b0caece73295bc25a81cc816afc18e8ce5812517e86"
+  },
+  {
+   "nombre": "n1",
+   "numero": 1798694168,
+   "modo": "ya",
+   "orden": "export PIDE=98694160244; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-c; python3 -c 'print(\"hecho 98694160244\")'",
+   "paquete": "mandos/n1-1798694168.tgz",
+   "sha": "73705782c7fb1a0437dc5f0c76b6aa88b72723f53c673280028e141cd1f3aedd",
+   "firma": "6483ed102daf0c8b5e8cd611d284846cbd8756424cbd5e49a817637d1a5990ae"
   }
  ]
 }
