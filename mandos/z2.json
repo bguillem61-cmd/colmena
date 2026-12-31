@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798694362,
-   "modo": "ya",
-   "orden": "export PIDE=98694361941; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -5 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; tail -3 /w/r/verdad/serv-a.log | cut -c1-200' 25; python3 -c 'print(\"hecho 98694361941\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "7866d3c2333568adb98cc61278c16d422810faf35921334106ed76af85a06304"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798694380,
    "modo": "ya",
    "orden": "export PIDE=98694380007; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT' 25; python3 -c 'print(\"hecho 98694380007\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "00b156160df356addc4a9079d50575db931b4008aa560d4e100e24d6e8acf89b"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798695015,
+   "modo": "ya",
+   "orden": "export PIDE=98695015322; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os\nd=\"/w/mesa/mesas/propia/\"\nfor l in open(d+\"repasos.jsonl\") if os.path.exists(d+\"repasos.jsonl\") else []:\n    x=json.loads(l); print({k:(round(v,3) if isinstance(v,float) else v[:10] if isinstance(v,str) else v) for k,v in x.items() if k in (\"paso\",\"coseno\",\"notas_iguales\",\"bien\",\"de\",\"por\")})\nP' 30; python3 -c 'print(\"hecho 98695015322\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "38f55cb7fa02b64814dc92b2db9cc6366686119ea639f2224247cdf25513999f"
   }
  ]
 }
