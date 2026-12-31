@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798694970,
-   "modo": "ya",
-   "orden": "export PIDE=98694965923; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"firm|cuentas|pagad|puestos no|pagos|ocup\" /w/r/verdad/puerta.log | tail -4 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-260' 25; python3 -c 'print(\"hecho 98694965923\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "2bb0b9745b54514dc5250e83f1d2fbbe70fa9b373ab08251887817e60af1821d"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798695865,
    "modo": "ya",
    "orden": "export PIDE=98695854249; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -av \"IA no arranca\\|Comprobando\" /w/r/verdad/puerta.log | tail -2 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-260' 25; python3 -c 'print(\"hecho 98695854249\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "e7485a12229129b0ae3bd0b8e1fd6c5427189605ad341f068291b00495c5caa5"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798697003,
+   "modo": "ya",
+   "orden": "export PIDE=98697002750; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para puerta; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1; mv /w/verdad/red-ultimo.deb /w/verdad/red.deb' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version'; python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --anunciar p50527.136-36-139-116.sslip.io --cartera /w/carteras/g1,/w/carteras/g2 --pedir-sillas --arbitro --responsable Vecino-s1 --contacto vecino@local --pais PL --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497; python3 -c 'print(\"hecho 98697002750\")'",
+   "paquete": "mandos/s1-1798697003.tgz",
+   "sha": "685c798e94219aae74b5d8426e37e8e82897f217e652ba95b228421a561a542b",
+   "firma": "9ea107e2ffceb80f24a35a6be6033f71179496d83641e5153187d3bcabf1b9f5"
   }
  ]
 }
