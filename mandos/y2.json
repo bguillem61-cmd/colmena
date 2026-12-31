@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "y2",
-   "numero": 1798701326,
-   "modo": "ya",
-   "orden": "export PIDE=98701325671; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ps axww -o pid,etimes,pcpu,stat,args --sort=-pcpu | grep -v \"ps axww\" | head -8 | cut -c1-190; ls -la /w/persona/ensenar /w/persona/modelos | cut -c1-120; du -sh /w/persona/ensenar/* | sort -h | tail -5; uptime; cat /proc/pressure/io 2>/dev/null | head -2' 35; python3 -c 'print(\"hecho 98701325671\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "eadd6c28c346ce329e698bfcd9540f7acede379237f45a43e1e4379044b31327"
-  },
-  {
-   "nombre": "y2",
    "numero": 1798701343,
    "modo": "ya",
    "orden": "export PIDE=98701342916; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/pantalla; rm -f /tmp/abre.txt; DISPLAY=:9 timeout 20 red app --red /w/red/red.json --datos /w/persona >/tmp/segunda.log 2>&1; cat /tmp/segunda.log | tail -2 | cut -c1-200; [ -f /tmp/abre.txt ] && timeout 60 node pulsa.mjs mira 2>&1 | tail -3 | cut -c1-900' 100; python3 -c 'print(\"hecho 98701342916\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "4ddea218f6493a4448daf481df375ed8d6c85dd782a5ddaabb39e71daf68aec4"
+  },
+  {
+   "nombre": "y2",
+   "numero": 1798701724,
+   "modo": "ya",
+   "orden": "export PIDE=98701723678; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a \"paso\\|listo\" /w/persona/ensenar/registro.txt 2>/dev/null | tail -2 | iconv -c -t ascii//TRANSLIT | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98701723678\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c4988aa244c0a86f31fecb878bc6ecd7f4f74592b0ae9abad43f0a55bd6bc5c9"
   }
  ]
 }
