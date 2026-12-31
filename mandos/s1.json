@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798681059,
-   "modo": "ya",
-   "orden": "export PIDE=98681058755; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys\nfor l in open(sys.argv[1]+\"/diario.jsonl\"): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP\ngrep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-200' 25; python3 -c 'print(\"hecho 98681058755\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0683b5a2e3427d469a7cfbd1d8360d9f103b6480cda751cc22505c68ffbc04b2"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798681121,
    "modo": "ya",
    "orden": "export PIDE=98681121125; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98681121125\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2e6de7f6b5563bf91764cf554272e16bf925355bf82a1dae501bd549e1230da2"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798681466,
+   "modo": "ya",
+   "orden": "export PIDE=98681461475; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys,os\nf=sys.argv[1]+\"/diario.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:1])\nf=sys.argv[1]+\"/repasos.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP' 25; python3 -c 'print(\"hecho 98681461475\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "efa3d238cf14516c0b3befa2f8f95f33ceddc545c02b546bfda218750d53bb0f"
   }
  ]
 }
