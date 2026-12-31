@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q3",
-   "numero": 1798698458,
-   "modo": "ya",
-   "orden": "export PIDE=98698447485; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/ensena/ensenar/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-240; nvidia-smi --query-gpu=utilization.gpu,power.draw --format=csv,noheader' 25; python3 -c 'print(\"hecho 98698447485\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "32874e71d9410d1ad6546631feb230cc4fe8cf656365709efab5f0cba0146463"
-  },
-  {
-   "nombre": "q3",
    "numero": 1798698511,
    "modo": "ya",
    "orden": "export PIDE=98698509397; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'head -c 19000000 /dev/urandom > /tmp/x; for i in 1 2; do curl -s -o /dev/null -m 60 -w '\"'\"'sube %{size_upload} en %{time_total} s, %{speed_upload} B/s, codigo %{http_code}\\n'\"'\"' --data-binary @/tmp/x http://142-126-82-146.sslip.io:35196/; done' 130; python3 -c 'print(\"hecho 98698509397\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "d74ba000e8ef8a49beb3e45b8dfb1b0d8f6278e9f9f68a1dd88361b3108ed561"
+  },
+  {
+   "nombre": "q3",
+   "numero": 1798698976,
+   "modo": "ya",
+   "orden": "export PIDE=98698971828; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/ensena/ensenar/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-240; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 25; python3 -c 'print(\"hecho 98698971828\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "89fbc050aedc642773611b320605be0bfffe91c3e503f31f0291e1592e61c534"
   }
  ]
 }
