@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "e1",
-   "numero": 1798684500,
-   "modo": "ya",
-   "orden": "export PIDE=98684499751; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/pesos.log | cut -c1-200; du -sh /w/pesos' 25; python3 -c 'print(\"hecho 98684499751\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "d6654aa3bed670e26fd72c8d50bc5527212415ffb63e73af2037926374ccc898"
-  },
-  {
-   "nombre": "e1",
    "numero": 1798684578,
    "modo": "ya",
    "orden": "export PIDE=98684577780; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/pesos.log | cut -c1-200; du -sh /w/pesos' 25; python3 -c 'print(\"hecho 98684577780\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1a30db5870d048177fbab8b6d0063a25765046bccda8f0e3229583e05264645d"
+  },
+  {
+   "nombre": "e1",
+   "numero": 1798684917,
+   "modo": "ya",
+   "orden": "export PIDE=98684916327; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena app; python3 maquina.py lanza examen -- bash examina.sh; python3 -c 'print(\"hecho 98684916327\")'",
+   "paquete": "mandos/e1-1798684917.tgz",
+   "sha": "172dedad4cf397f921677ddcdd0803b5aa8fe67e7da1a7d2594517cad0b1ad00",
+   "firma": "ce32f24b950c7415027bfaa38e3db315691585100b333ba4620c028af96e2130"
   }
  ]
 }
