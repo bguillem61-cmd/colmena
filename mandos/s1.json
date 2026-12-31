@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798678234,
-   "modo": "ya",
-   "orden": "export PIDE=98678234297; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo aW1wb3J0IGJhc2U2NCxqc29uLHRpbWUsdXJsbGliLnJlcXVlc3QgYXMgdSxvcyxnbG9iCmRlZiBnKHgpOgogICAgdHJ5OiByZXR1cm4ganNvbi5sb2Fkcyh1LnVybG9wZW4oImh0dHA6Ly8xMjcuMC4wLjE6Iit4LHRpbWVvdXQ9OCkucmVhZCgpKQogICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOiByZXR1cm4geyJmYWxsbyI6c3RyKGUpWzoxMjBdfQpyPWpzb24ubG9hZChvcGVuKCIvdy9yZWQvcmVkLmpzb24iKSk7IGQ9clsicGVyZmlsIl1bImRpYSJdOyBHPXJbImNvbnRyYXRvcyJdWyJnZW5lc2lzIl07IHQ9dGltZS50aW1lKCkKcHJpbnQoImhvcmEiLHRpbWUuc3RyZnRpbWUoIiVIOiVNOiVTIix0aW1lLmdtdGltZSh0KSksInNlbWFuYSAlLjJmIiUoKHQtRykvNy9kKSkKZT1nKCI4MTAxL3YxL2VzdGFkbyIpOyBwcmludCgiZXBvY2FzIixbKHhbImVwb2NhIl0seFsiZXN0YWRvIl0seC5nZXQoInUiKSx4WyJjdWVudGFzIl0seFsidGFyZWFzIl0seC5nZXQoIm1vdGl2byIsIiIpWzo2MF0pIGZvciB4IGluIGUuZ2V0KCJlcG9jYXMiLFtdKV0gb3IgZSkKZm9yIHAgaW4gKCI4MTAxL2ExIiwiODEwMi9hNiIpOgogICAgYz1nKHArIi92MS9jYXJyZXJhcyIpOyBwcmludChwLFsoeFsiaWQiXVs6OF0seFsiYXB1bnRlcyJdLHhbImZpbiJdKSBmb3IgeCBpbiBjLmdldCgiY2FycmVyYXMiLFtdKV0gb3IgYykKICAgIHo9ZyhwKyIvdjEvZXN0YWRvIik7IHByaW50KCIgICBwcm9ibGVtYXMiLFsoeS5nZXQoImFzdW50byIpLHkuZ2V0KCJ0ZXh0byIsIiIpWzoxNTBdKSBmb3IgeSBpbiB6LmdldCgicHJvYmxlbWFzIixbXSldWzo0XSkKZj0iL3cvbWVzYS9tZXNhcy9wcm9waWEvYXB1bnRlcy5qc29ubCIKaWYgb3MucGF0aC5leGlzdHMoZik6CiAgICBmb3IgbCBpbiBvcGVuKGYpOgogICAgICAgIHE9anNvbi5sb2FkcyhsKVsiYyJdOyBjPWpzb24ubG9hZHMoYmFzZTY0LmI2NGRlY29kZShxLnJlcGxhY2UoIi0iLCIrIikucmVwbGFjZSgiXyIsIi8iKSsiPT0iKSk7IHByaW50KCJwYXNvIixjLmdldCgicGFzbyIpLHRpbWUuc3RyZnRpbWUoIiVIOiVNOiVTIix0aW1lLmdtdGltZShjWyJtcyJdLzEwMDApKSwic2VtICUuMmYiJSgoY1sibXMiXS8xMDAwLUcpLzcvZCksImFwb3J0ZXMiLFsoYVsiY3VlbnRhIl1bOjZdLGFbInV0aWxlcyJdLGxlbihhWyJqcyJdKSxhWyJwYXNvIl0pIGZvciBhIGluIGMuZ2V0KCJhcG9ydGVzIixbXSldLCJlc3BlcmEiLGxlbihjLmdldCgiZXNwZXJhIixbXSkpLCJyZXBhc29zIixbKHhbInBvciJdWzo2XSx4WyJiaWVuIl0pIGZvciB4IGluIGMuZ2V0KCJyZXBhc29zIixbXSldLCJmdWVyYSIsYy5nZXQoImZ1ZXJhIiksImZpbiIsYy5nZXQoImZpbiIpKQplbHNlOiBwcmludCgibGEgbWVzYSBhw7puIG5vIHRpZW5lIGFwdW50ZXMiKQpmb3IgcyBpbiAiYWIiOgogICAgcHJpbnQocyxbb3MucGF0aC5iYXNlbmFtZSh4KSBmb3IgeCBpbiBnbG9iLmdsb2IoZiIvdy9zZXJ2L3tzfS8qL2NhcnJlcmFzLyovc2VtYW5hLSoiKV0sIFtvcy5wYXRoLmJhc2VuYW1lKHgpIGZvciB4IGluIGdsb2IuZ2xvYihmIi93L3NlcnYve3N9LyovZW5zZW5hci9weXRob24tKiIpXSkK | base64 -d | python3 -' 40; python3 -c 'print(\"hecho 98678234297\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e881d4ea7a0862b66e4deaacf32f955699581e24e713bd40f6c301d9a16c4845"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798678308,
    "modo": "ya",
    "orden": "export PIDE=98678307420; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo aW1wb3J0IGJhc2U2NCxqc29uLHRpbWUsdXJsbGliLnJlcXVlc3QgYXMgdSxvcyxnbG9iCmRlZiBnKHgpOgogICAgdHJ5OiByZXR1cm4ganNvbi5sb2Fkcyh1LnVybG9wZW4oImh0dHA6Ly8xMjcuMC4wLjE6Iit4LHRpbWVvdXQ9OCkucmVhZCgpKQogICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOiByZXR1cm4geyJmYWxsbyI6c3RyKGUpWzoxMjBdfQpyPWpzb24ubG9hZChvcGVuKCIvdy9yZWQvcmVkLmpzb24iKSk7IGQ9clsicGVyZmlsIl1bImRpYSJdOyBHPXJbImNvbnRyYXRvcyJdWyJnZW5lc2lzIl07IHQ9dGltZS50aW1lKCkKcHJpbnQoImhvcmEiLHRpbWUuc3RyZnRpbWUoIiVIOiVNOiVTIix0aW1lLmdtdGltZSh0KSksInNlbWFuYSAlLjJmIiUoKHQtRykvNy9kKSkKZT1nKCI4MTAxL3YxL2VzdGFkbyIpOyBwcmludCgiZXBvY2FzIixbKHhbImVwb2NhIl0seFsiZXN0YWRvIl0seC5nZXQoInUiKSx4WyJjdWVudGFzIl0seFsidGFyZWFzIl0seC5nZXQoIm1vdGl2byIsIiIpWzo2MF0pIGZvciB4IGluIGUuZ2V0KCJlcG9jYXMiLFtdKV0gb3IgZSkKZm9yIHAgaW4gKCI4MTAxL2ExIiwiODEwMi9hNiIpOgogICAgYz1nKHArIi92MS9jYXJyZXJhcyIpOyBwcmludChwLFsoeFsiaWQiXVs6OF0seFsiYXB1bnRlcyJdLHhbImZpbiJdKSBmb3IgeCBpbiBjLmdldCgiY2FycmVyYXMiLFtdKV0gb3IgYykKICAgIHo9ZyhwKyIvdjEvZXN0YWRvIik7IHByaW50KCIgICBwcm9ibGVtYXMiLFsoeS5nZXQoImFzdW50byIpLHkuZ2V0KCJ0ZXh0byIsIiIpWzoxNTBdKSBmb3IgeSBpbiB6LmdldCgicHJvYmxlbWFzIixbXSldWzo0XSkKZj0iL3cvbWVzYS9tZXNhcy9wcm9waWEvYXB1bnRlcy5qc29ubCIKaWYgb3MucGF0aC5leGlzdHMoZik6CiAgICBmb3IgbCBpbiBvcGVuKGYpOgogICAgICAgIHE9anNvbi5sb2FkcyhsKVsiYyJdOyBjPWpzb24ubG9hZHMoYmFzZTY0LmI2NGRlY29kZShxLnJlcGxhY2UoIi0iLCIrIikucmVwbGFjZSgiXyIsIi8iKSsiPT0iKSk7IHByaW50KCJwYXNvIixjLmdldCgicGFzbyIpLHRpbWUuc3RyZnRpbWUoIiVIOiVNOiVTIix0aW1lLmdtdGltZShjWyJtcyJdLzEwMDApKSwic2VtICUuMmYiJSgoY1sibXMiXS8xMDAwLUcpLzcvZCksImFwb3J0ZXMiLFsoYVsiY3VlbnRhIl1bOjZdLGFbInV0aWxlcyJdLGxlbihhWyJqcyJdKSxhWyJwYXNvIl0pIGZvciBhIGluIGMuZ2V0KCJhcG9ydGVzIixbXSldLCJlc3BlcmEiLGxlbihjLmdldCgiZXNwZXJhIixbXSkpLCJyZXBhc29zIixbKHhbInBvciJdWzo2XSx4WyJiaWVuIl0pIGZvciB4IGluIGMuZ2V0KCJyZXBhc29zIixbXSldLCJmdWVyYSIsYy5nZXQoImZ1ZXJhIiksImZpbiIsYy5nZXQoImZpbiIpKQplbHNlOiBwcmludCgibGEgbWVzYSBhw7puIG5vIHRpZW5lIGFwdW50ZXMiKQpmb3IgcyBpbiAiYWIiOgogICAgcHJpbnQocyxbb3MucGF0aC5iYXNlbmFtZSh4KSBmb3IgeCBpbiBnbG9iLmdsb2IoZiIvdy9zZXJ2L3tzfS8qL2NhcnJlcmFzLyovc2VtYW5hLSoiKV0sIFtvcy5wYXRoLmJhc2VuYW1lKHgpIGZvciB4IGluIGdsb2IuZ2xvYihmIi93L3NlcnYve3N9LyovZW5zZW5hci9weXRob24tKiIpXSkK | base64 -d | python3 -' 40; python3 -c 'print(\"hecho 98678307420\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ca3437e8589d41879e21b6a2756db953f1c6c22460b7a18c065b675afb0e7cbd"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798678542,
+   "modo": "ya",
+   "orden": "export PIDE=98678541398; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para; python3 maquina.py sh 'mkdir -p /w/pesos; for f in $(find /w/datos /w/serv /w/ensena /w/pc -name '\"'\"'*.gguf'\"'\"' -size +30M 2>/dev/null); do n=$(basename $f | tr A-Z a-z); n=${n/qwen3.6-35b-a3b-ud-/qwen3.6-35b-a3b-}; [ -f /w/pesos/$n ] || ln $f /w/pesos/$n; done; rm -rf /w/serv /w/red /w/mesa /w/ensena /w/r/verdad/anvil.json /w/r/verdad/*.log /w/r/verdad/*.pid; ls -la /w/pesos'; python3 -c 'print(\"hecho 98678541398\")'",
+   "paquete": "mandos/s1-1798678542.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "a1f25ccc1c0c4b1254b1cf670a26e55a2afae4bf89451822303cdda909fef44c"
   }
  ]
 }
