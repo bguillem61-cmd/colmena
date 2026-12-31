@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "servidor", "servidores-virtuales", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "sin-nosotros", "encadenar", "ataques", "apagon", "apagon-solo-puerta"]') }}
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "servidor", "servidores-virtuales", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "encadenar", "ataques", "apagon", "apagon-solo-puerta"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.que == 'apagon-despacio' && 200 || 60 }}
     steps:
@@ -25,7 +25,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Herramientas
-        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido') || startsWith(matrix.que, 'servidores-virtuales') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "ataques"]'), matrix.que)
+        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido') || startsWith(matrix.que, 'servidores-virtuales') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "ataques"]'), matrix.que)
         run: |
           f="$RUNNER_TEMP/f.tgz"  # fuera del repositorio: «codigo.sh» no empaqueta nada que no esté en su lista
           curl -fsSL -o "$f" https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz
@@ -156,7 +156,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/recorrido"
           sudo find /mnt/virtuales/prueba -maxdepth 1 \( -name '*.log' -o -name '*.txt' \) -exec cp {} "$RUNNER_TEMP/recorrido/" \; && sudo chown -R "$USER" "$RUNNER_TEMP/recorrido"
       - name: Los Python con los que se enseña
-        if: startsWith(matrix.que, 'mejora') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "nota-sola", "relevo", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
+        if: startsWith(matrix.que, 'mejora') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
         run: |
           pruebas/largas/prepara.sh entrenar grande gimnasio
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -174,7 +174,7 @@ jobs:
             mejora-demas) for d in premios/pruebas abierto/pruebas abierto/pruebas_medida proxima/pruebas pruebas; do $gra -m pytest -q "$d"; done; $ent -m pytest -q veredicto/pruebas;;
           esac
       - name: Carreras, premios y mejoras, de principio a fin
-        if: contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
+        if: contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
         env:
           ANVIL: anvil
           QUE: ${{ matrix.que }}
@@ -193,6 +193,9 @@ jobs:
               echo "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83  $RUNNER_TEMP/motor.tgz" | sha256sum -c
               mkdir "$RUNNER_TEMP/motor" && tar -xzf "$RUNNER_TEMP/motor.tgz" -C "$RUNNER_TEMP/motor"
               LLAMA_DIR=$(dirname "$(find "$RUNNER_TEMP/motor" -name 'libllama.so*' | head -1)") $gra pruebas/relevo.py --dir "$SITIO";;
+            dos-a-la-vez) $gra pruebas/dos_a_la_vez.py --dir "$SITIO";;
+            cada-semana) $gra pruebas/cada_semana.py --dia 36 --dir "$SITIO";;
+            nacer) $gra pruebas/nacer.py --conservar --dir "$SITIO";;
             sin-nosotros) $ent pruebas/sin_nosotros.py --conservar --dir "$SITIO";;
             apagon) $ent pruebas/apagon.py --conservar --dir "$SITIO";;
             apagon-solo-puerta) $ent pruebas/apagon.py --solo-puerta --conservar --dir "$SITIO";;
