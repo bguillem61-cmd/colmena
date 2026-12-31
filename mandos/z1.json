@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798698781,
-   "modo": "ya",
-   "orden": "export PIDE=98698781126; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/sigue.log | iconv -c -t ascii//TRANSLIT; grep -a \"MANDO\\|paso 2[4-9]\\|paso 3\" /w/mesa/mesas/registro.txt | tail -6 | iconv -c -t ascii//TRANSLIT | cut -c1-220' 30; python3 -c 'print(\"hecho 98698781126\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "8a84a6bf665fd301c7f9296e0d606cdcc7f72b90933db65c15fbb748694770f0"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798698826,
    "modo": "ya",
    "orden": "export PIDE=98698826375; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/sigue.log | iconv -c -t ascii//TRANSLIT; tail -3 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-220; tail -3 /w/r/verdad/puerta.log | cut -c1-220' 30; python3 -c 'print(\"hecho 98698826375\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "81d5b6fc5cb7f2426b363ffc3d3aad30185e185ff82ffc03bfa2774c6ca38e88"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798699146,
+   "modo": "ya",
+   "orden": "export PIDE=98699145974; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/sigue.log | iconv -c -t ascii//TRANSLIT; tail -3 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-220; tail -c 300 /w/mesa/mesas/*/diario.jsonl | head -c 600' 30; python3 -c 'print(\"hecho 98699145974\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "4fcece9ae099edaeef756b3d0546b745fc8dd0902a17aa0be0a5380ca14b94fe"
   }
  ]
 }
