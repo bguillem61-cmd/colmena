@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798691841,
-   "modo": "ya",
-   "orden": "export PIDE=98691840600; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://123-21-167-89.sslip.io:40647 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://123-21-167-89.sslip.io:40559 --arbitro --contesta; python3 -c 'print(\"hecho 98691840600\")'",
-   "paquete": "mandos/z1-1798691841.tgz",
-   "sha": "a0b36cf541a73b7d43666b10441b1dc64f747a017e25b432487769b52fa77929",
-   "firma": "3d31190cbf11eed6d90a844d258054e4e4a830f99d582444d34ebe1cd1b5fc8a"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798691989,
    "modo": "ya",
    "orden": "export PIDE=98691988390; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w/r/verdad/; grep -aE \"mesa|carrera|WARN|ERROR\" /w/r/verdad/serv-a.log | tail -14 | cut -c1-260' 25; python3 -c 'print(\"hecho 98691988390\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z1-1798692392.tgz",
    "sha": "0d50c404255e9de62c9b8d0e88e74931f307dc17a50b3f3905e6f7ce7f6ba031",
    "firma": "b34028daf803b7fc07d96b1b1bfd457ec37815ba1fc641a55f0c4f7599ab8a98"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798692419,
+   "modo": "ya",
+   "orden": "export PIDE=98692419215; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://123-21-167-89.sslip.io:40647 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://123-21-167-89.sslip.io:40559 --arbitro --contesta; python3 -c 'print(\"hecho 98692419215\")'",
+   "paquete": "mandos/z1-1798692419.tgz",
+   "sha": "a0b36cf541a73b7d43666b10441b1dc64f747a017e25b432487769b52fa77929",
+   "firma": "f0fe0dfee76f6ee9a62cb0aefe0c2ee999fe9cf3a83cd2065141b137ac015e3e"
   }
  ]
 }
