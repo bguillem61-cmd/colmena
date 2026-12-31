@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697520,
-   "modo": "ya",
-   "orden": "export PIDE=98697520395; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,urllib.request\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-4:])\ne=json.loads(urllib.request.urlopen(\"http://127.0.0.1:8090/estado\").read()); print(e[\"paso\"],{k[:8]:(v[\"aportes\"],v[\"repasos\"],v[\"fuera\"],v[\"buenos\"]) for k,v in e[\"equipos\"].items()})\nP' 30; python3 -c 'print(\"hecho 98697520395\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "bd1c4aacff5ff9cc46b6fb14e5c48de3dbde15395d920e973e8f25d6d5eb9de5"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697597,
    "modo": "ya",
    "orden": "export PIDE=98697597390; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json\nd=\"/w/mesa/mesas/propia/\"\nfor l in open(d+\"diario.jsonl\").readlines()[-9:]:\n    x=json.loads(l); print({k:(round(v,2) if isinstance(v,float) else v) for k,v in x.items() if k in (\"paso\",\"aportes\",\"hora\",\"segundos\",\"repasos\",\"deshecho\",\"huecos\",\"equipos\",\"tarde\")})\nfor l in open(d+\"sucesos.jsonl\").readlines()[-14:]:\n    x=json.loads(l); print({k:(v[:10] if isinstance(v,str) else v) for k,v in x.items() if k in (\"que\",\"paso\",\"de\",\"equipo\",\"por\",\"hora\",\"motivo\",\"reloj\")})\nP' 30; python3 -c 'print(\"hecho 98697597390\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ece3f3902444f56ca1599b0ef4cac3893a918393703555b07c354917b5645c02"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798697833,
+   "modo": "ya",
+   "orden": "export PIDE=98697832818; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -5 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-200' 30; python3 -c 'print(\"hecho 98697832818\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "81baa200e09f8dee299cde2ca7bea116152a9f3194ab088e744b3055aa305c8c"
   }
  ]
 }
