@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z3",
-   "numero": 1798694137,
-   "modo": "ya",
-   "orden": "export PIDE=98694136602; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://1-208-108-242.sslip.io:61203 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://1-208-108-242.sslip.io:61267; python3 -c 'print(\"hecho 98694136602\")'",
-   "paquete": "mandos/z3-1798694137.tgz",
-   "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
-   "firma": "98253f403896d3dc1aa86247a51e26ee24b5fdba9a7a23ba90dbb09c75895afa"
-  },
-  {
-   "nombre": "z3",
    "numero": 1798694160,
    "modo": "ya",
    "orden": "export PIDE=98694160243; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98694160243\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z3-1798694268.tgz",
    "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
    "firma": "69137399f11120818841d2d8b7ef280dd5b6afb814b944ec9c88ecc03510b30d"
+  },
+  {
+   "nombre": "z3",
+   "numero": 1798694402,
+   "modo": "ya",
+   "orden": "export PIDE=98694402201; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98694402201\")'",
+   "paquete": "mandos/z3-1798694402.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "5b749ba5cc2ad28dd8d5547e7958a50c77c3de6fd92a187f7dadbbabad3f129c"
   }
  ]
 }
