@@ -17,6 +17,15 @@
    "paquete": "mandos/c5-1798678835.tgz",
    "sha": "28d4733d7dfadf647736671e4caa977353f3018d1ae203f9f5f541e77e391826",
    "firma": "6028ee626845796b435945c3b10f88369118dcaa785fe7faa813907f4a34b29e"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798679031,
+   "modo": "ya",
+   "orden": "export PIDE=98679028220; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98679028220\")'",
+   "paquete": "mandos/c5-1798679031.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "747514d0f1e052218af08e4c156b7757e4d3254383703a54d0a1f2476e3abdc3"
   }
  ]
 }
