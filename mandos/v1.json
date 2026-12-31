@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798689072,
-   "modo": "ya",
-   "orden": "export PIDE=98689071387; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -d /w/puerta/*/ensenar/* /w/mesa/*/ensenar/* /w/*/ensenar/* 2>/dev/null | head; find /w -name \"uv\" -type f | head -2' 25; python3 -c 'print(\"hecho 98689071387\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "179e536ca6d7d6f4877bb4afc90eece80acd7d7b0ecae765f38f7f66b39737e6"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798689112,
    "modo": "ya",
    "orden": "export PIDE=98689111777; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza cont2 -- bash cont2.sh; python3 -c 'print(\"hecho 98689111777\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "597c077e27da4db486625ee240add5da694b8697cc2d4979d0806377e0e67d48"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798689291,
+   "modo": "ya",
+   "orden": "export PIDE=98689290882; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"u propio\\|== contable2\" /w/r/verdad/cont2.log | cut -c1-200' 25; python3 -c 'print(\"hecho 98689290882\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "37d380579e87e59d91e139b31cdbbc47e4ad9d1c2ffa7fa06f5e93683e6bfb3e"
   }
  ]
 }
