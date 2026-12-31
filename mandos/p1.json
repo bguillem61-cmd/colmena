@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798678246,
-   "modo": "ya",
-   "orden": "export PIDE=98678246187; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/notas.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error'\"'\"' | tail -5 | cut -c1-400' 30; python3 -c 'print(\"hecho 98678246187\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "2ce6c1cf860be5f5cde1755c2050edaa449ff2f2d35fb240c2895c476257bec8"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798678367,
    "modo": "ya",
    "orden": "export PIDE=98678367287; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a '\"'\"'^GRANDE'\"'\"' /w/resultados/notas.txt | tail -4 | cut -c1-500' 30; python3 -c 'print(\"hecho 98678367287\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "f2813cea962f006f7fce9abec1e52a18ebc0ce3e4d36144b09ce37050ca4c603"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798678882,
+   "modo": "ya",
+   "orden": "export PIDE=98678881449; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/resultados && tar czf /tmp/pc1.tgz pc1-notas.json notas.txt mesa-pc1.txt equipo-pc1.txt pc/pc-p1.json pc1/mesa.json pc1/estado.json pc1/manifiesto.json pc1/historia.jsonl pc1/apuntes.jsonl pc1/diario.jsonl pc1/repartos.jsonl pc1/recibidos.jsonl pc1/repasos.jsonl pc1/sucesos.jsonl 2>&1 | tail -2; ls -la /tmp/pc1.tgz; ls -la pc1/copias/*/ | tail -4'; python3 -c 'print(\"hecho 98678881449\")'",
+   "paquete": "mandos/p1-1798678882.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "f300574358e662a8fddeb3cfff874f3d3e89e4d577f20d99365e438e02c69da0"
   }
  ]
 }
