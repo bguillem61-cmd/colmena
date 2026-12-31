@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798694868,
-   "modo": "ya",
-   "orden": "export PIDE=98694868454; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; wc -l /w/mesa/mesas/propia/repasos.jsonl /w/mesa/mesas/propia/apuntes.jsonl; tail -2 /w/r/verdad/serv-a.log | cut -c1-200' 30; python3 -c 'print(\"hecho 98694868454\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "00b156160df356addc4a9079d50575db931b4008aa560d4e100e24d6e8acf89b"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798695015,
    "modo": "ya",
    "orden": "export PIDE=98695015322; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os\nd=\"/w/mesa/mesas/propia/\"\nfor l in open(d+\"repasos.jsonl\") if os.path.exists(d+\"repasos.jsonl\") else []:\n    x=json.loads(l); print({k:(round(v,3) if isinstance(v,float) else v[:10] if isinstance(v,str) else v) for k,v in x.items() if k in (\"paso\",\"coseno\",\"notas_iguales\",\"bien\",\"de\",\"por\")})\nP' 30; python3 -c 'print(\"hecho 98695015322\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "c6482674d75626685e3fc7dd7eead8d2e9e10673b3a133aead05be0926de506a"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798695459,
+   "modo": "ya",
+   "orden": "export PIDE=98695458808; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-6:])\nP\ntail -2 /w/r/verdad/serv-a.log | cut -c1-200' 30; python3 -c 'print(\"hecho 98695458808\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "7871c3be2f31253db447f3ac98a5fd469a853287701878fcec80f5c6aac809c8"
   }
  ]
 }
