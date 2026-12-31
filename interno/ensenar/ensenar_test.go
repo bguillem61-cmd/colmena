@@ -247,6 +247,9 @@ func TestFraseDeCadaFase(t *testing.T) {
 	if s := Frase(Estado{Fase: Bajando, Progreso: &Progreso{Hechos: 1.2e9, Total: 27.3e9, QuedanS: &seis}}); s != "Bajo lo que hace falta. 1,2 GB de 27,3 GB, faltan unos 6 minutos." {
 		t.Error(s)
 	}
+	if s := Frase(Estado{Fase: Esperando, Detalle: "turno", Carrera: &Carrera{Paso: 3}}); !strings.HasPrefix(s, "Espero mi turno: ") {
+		t.Errorf("a quien está en la cola se le dice %q", s)
+	}
 	if s := Frase(Estado{Fase: Escribiendo, Carrera: &Carrera{Paso: 3, Aportes: 1, Dentro: 1, Repasos: 2}}); s != "La IA hace ejercicios. Paso 3: 1 aporte entregado, 1 ya dentro, y 2 repasos." {
 		t.Error(s)
 	}

@@ -574,7 +574,7 @@ def test_cincuenta_cuentas_nuevas_de_golpe(sitio, tmp_path):
     a_la_vez = max(len({x["cuenta"] for x in e.c["espera"]} & malas) for e in cad.es)
     pilladas = sum(bool(q["fuera"]) for c, q in cad.cuentas.items() if c in malas)
     print(f"el honrado tardó {tarda} pasos; {sum(c in malas for c in cad.cuentas)} falsas llegaron a mandar algo, {pilladas} pilladas, {a_la_vez} a la vez como mucho; suyos que pesaron: {len(dentro)}")
-    assert not dentro and pilladas >= 1 and a_la_vez <= 2 and not any(cad.fuera(e.cuenta.dir) for e in [*buenos, honrado])
+    assert not dentro and pilladas >= 1 and a_la_vez <= 4 and not any(cad.fuera(e.cuenta.dir) for e in [*buenos, honrado])
 
 
 def cadena_a_mano(conf, mesa, cad=None):

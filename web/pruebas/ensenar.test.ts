@@ -70,4 +70,7 @@ test("lo que se cuenta sale del registro público, y los fallos van en una frase
   const mal = vistaEnsenar(con({ error: "El motor no ve tu tarjeta." }))!;
   assert.deepEqual([mal.mal, mal.detalle, mal.botones], [true, "El motor no ve tu tarjeta.", ["empezar"]]);
   assert.equal(vistaEnsenar(con({ encendido: true, fase: "esperando" }))!.titular, "Ahora no hay ningún entrenamiento en marcha.");
+  const carrera = { id: "a", paso: 3, aportes: 0, dentro: 0, repasos: 0, fichas: 0 };
+  assert.equal(vistaEnsenar(con({ encendido: true, fase: "esperando", detalle: "turno", carrera }))!.titular, "Espero mi turno para empezar.");
+  assert.equal(vistaEnsenar(con({ encendido: true, fase: "esperando", carrera }))!.titular, "Espero a los demás para dar el paso.");
 });

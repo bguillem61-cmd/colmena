@@ -874,6 +874,8 @@ export const en: Textos = {
       tarjeta: "The card is not shared. To use the AI on this computer, pause. You can always ask the network.",
       sinCarrera: "There is no training running right now.",
       sinCarreraTexto: "I will start as soon as there is one. You do not have to do anything.",
+      turno: "Waiting for my turn to start.",
+      turnoTexto: "New computers are given work little by little, as the first things they do are checked. You do not have to do anything.",
       noPaga: "There may be no coins for teaching in this training: it was not opened by the seats of the network. It is the only one I can find.",
       fases: {
         parado: "Press “Teach” whenever you want.",

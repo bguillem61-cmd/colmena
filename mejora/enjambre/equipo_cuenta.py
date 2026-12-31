@@ -438,7 +438,7 @@ class LineaCuenta(eq.Linea):
         super().__init__(urls[0], cuenta.dir, "", paciencia)
         self.cuenta, self.urls, self.trabajo, self.fio, self.desde = cuenta, urls, Path(trabajo) if trabajo else None, fio, desde
         self.carpeta = self.trabajo or "."
-        self.estado, self.espero = Estado(), False
+        self.estado, self.espero, self.parar = Estado(), False, threading.Event()  # la señal de parar es la del equipo, en cuanto lo hay
         self.guia, self.conf, self.vales, self.solos = None, None, {}, set()  # los repartos que tengo a medias; pasos en los que ya me he cogido huecos por mi cuenta
 
     def empezar(self, conf: dict, avisar) -> None:
@@ -577,6 +577,9 @@ class LineaCuenta(eq.Linea):
         except (eq.Rechazado, SystemExit) as e:
             if r := self._propios(cuantos):
                 return r
+            if isinstance(e, eq.Rechazado) and e.codigo == 429:  # a los nuevos se les hace sitio poco a poco. Con pasos de un cuarto de hora, no se pregunta cada segundo: mil a la vez tumbarían a la mesa
+                self.estado.fase("esperando", "turno")
+                self.parar.wait(min(15.0, self.conf["ajustes"]["segundos"] / 40))
             if isinstance(e, eq.Rechazado) or not g.con_historia() or time.monotonic() - g.alguna > max(self.paciencia, 3 * g.r["espera_larga"]):
                 raise
             raise eq.Rechazado(503, f"no llego a la que manda: {e}") from None
@@ -647,6 +650,7 @@ class EquipoCuenta(eq.Equipo):
     def __init__(self, linea: LineaCuenta, conf: dict, taller, lote: int = 0, maximo: int = 0, avisar=print):
         linea.empezar(conf, avisar)
         super().__init__(linea, conf, taller, lote, maximo, avisar)
+        linea.parar = self.parar
         self.guia, self.subidor = linea.guia, SubidorCuenta(self)
         self.guia.partida = self.anadido.viejos[0][1]
         self.mios, self.acabados = {}, {}  # mis aportes hasta verlos en la cadena, y cómo acabó cada uno

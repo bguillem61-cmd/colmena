@@ -237,8 +237,8 @@ cualquiera:
 - Que la nota salga sola lo hemos visto una vez con máquinas de verdad y la IA grande, el 31 de diciembre de 2026. Fue en una cadena nuestra, no en la pública, con «días» de 48
   segundos y 120 preguntas en vez de 1.500. Salió de dos exámenes y contó como mejora cero, que era lo correcto: la carrera solo llevaba tres pasos. Que salga otra
   cuando ya no quedan nuestros servidores, solo en una sola máquina, con las respuestas inventadas.
-- En dos de los primeros exámenes con máquinas de verdad, el programa que escribe se cerró solo a mitad, volvió a abrirse y acabó. Las respuestas salieron bien, pero no sabemos
-  todavía por qué se cerró.
+- En las primeras pruebas con seis tarjetas de verdad (RTX 3090), el programa que escribe las respuestas se quedó sin memoria en uno de cada cinco lotes, más o menos. Volvía a
+  abrirse y acababa: salían bien, pero se perdía tiempo. Ahora deja más margen y, si aun así falta, escribe menos a la vez. Lo hemos comprobado con pruebas; en tarjetas, todavía no.
 - En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos, y hoy son de la empresa. Quien tenga un
   puesto y haga trampas podría inventarse una y llevarse esa cuarta parte. Tendría que hacerlo a la vista: sus registros y su firma son públicos.
   También podría abrir otra con fecha de antes y llevarse a ella a los demás: se perdería lo enseñado hasta entonces en la de verdad.
