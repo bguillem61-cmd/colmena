@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "y2",
-   "numero": 1798701283,
-   "modo": "ya",
-   "orden": "export PIDE=98701282296; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/persona/registro.txt | cut -c1-200; tail -2 /w/persona/ensenar/registro.txt 2>/dev/null | iconv -c -t ascii//TRANSLIT | cut -c1-160; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98701282296\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "02a35e16d006b1c5377e925fff21f9335d6a8687815e831200783d1fb0ac5b2c"
-  },
-  {
-   "nombre": "y2",
    "numero": 1798701326,
    "modo": "ya",
    "orden": "export PIDE=98701325671; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ps axww -o pid,etimes,pcpu,stat,args --sort=-pcpu | grep -v \"ps axww\" | head -8 | cut -c1-190; ls -la /w/persona/ensenar /w/persona/modelos | cut -c1-120; du -sh /w/persona/ensenar/* | sort -h | tail -5; uptime; cat /proc/pressure/io 2>/dev/null | head -2' 35; python3 -c 'print(\"hecho 98701325671\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ff79277cff73ee9f9930f23e124f6a868d23a67cba6b1b9a33eeb8575e167738"
+  },
+  {
+   "nombre": "y2",
+   "numero": 1798701671,
+   "modo": "ya",
+   "orden": "export PIDE=98701670479; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/persona/ensenar/registro.txt 2>/dev/null | iconv -c -t ascii//TRANSLIT | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98701670479\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "4ddea218f6493a4448daf481df375ed8d6c85dd782a5ddaabb39e71daf68aec4"
   }
  ]
 }
