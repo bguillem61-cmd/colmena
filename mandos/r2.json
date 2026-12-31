@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r2",
-   "numero": 1798708504,
-   "modo": "ya",
-   "orden": "export PIDE=98708503985; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/ensena; [ -f /w/ensena/cartera.json ] || cp cartera.json /w/ensena/; chmod 600 /w/ensena/cartera.json; for i in $(seq 80); do [ $(stat -c %s /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf 2>/dev/null || echo 0) = 22360456160 ] && break; sleep 2; done; for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; tail -3 /w/r/verdad/baja.log | cut -c1-90; red ensena --puede --datos /w/ensena' 170; python3 maquina.py lanza calienta-mesa -- red mesa --abrir --url http://127.0.0.1:9500 --si --datos /w/calienta -- --segundos 120 --plazo 300; python3 maquina.py sh 'for i in $(seq 40); do curl -fs http://127.0.0.1:9500/config >/dev/null && break; sleep 2; done; echo mesa' 100; python3 maquina.py lanza calienta -- red ensena --mesa http://127.0.0.1:9500 --si --una --datos /w/ensena; python3 -c 'print(\"hecho 98708503985\")'",
-   "paquete": "mandos/r2-1798708504.tgz",
-   "sha": "ee665206d2649368137b985c65f10d6641037f9a6cc544b8b9d112cccee46dd9",
-   "firma": "bfd08b2525d84e96f91b1cb582ba5679d14327f52d2eaabb99c9a61b6d2a5dfa"
-  },
-  {
-   "nombre": "r2",
    "numero": 1798708515,
    "modo": "ya",
    "orden": "export PIDE=98708506682; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1; tail -2 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708506682\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r2-1798708786.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "b2f6487bac0662f775bf16593079851d5f6e243ea1f2f619210b0a53d93b91c1"
+  },
+  {
+   "nombre": "r2",
+   "numero": 1798708903,
+   "modo": "ya",
+   "orden": "export PIDE=98708899822; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos 2>/dev/null | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708899822\")'",
+   "paquete": "mandos/r2-1798708903.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "cae8b350446bc108582100c6d6fb169b44a036af0be7fc4cd8551fbd21615625"
   }
  ]
 }
