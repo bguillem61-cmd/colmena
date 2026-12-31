@@ -9,13 +9,18 @@ guardar: sin ella no se puede volver a dar órdenes ni pagar comisiones. `RED` e
 ```bash
 export RED_SECRETOS=/ruta/fuera/del/repositorio RED=/ruta/a/red
 go build -o "$RED" ./cmd/red
+(cd web && npm ci) && (cd contratos && npm ci --ignore-scripts)     # lo que hace falta para la página y para publicar el código de los contratos
 ```
+
+**Antes de empezar, y otra vez el día de la apertura con el código que se vaya a usar:** `python3 pruebas/dia_de_la_apertura.py`. Hace todos estos pasos en este ordenador con los ajustes definitivos y una cadena
+de mentira, sin crear ni publicar nada, en unos 12 minutos. El 31 de diciembre de 2026 encontró así dos fallos que habrían dejado inservible una moneda ya creada.
 
 ## 1. Lo que solo puede dar la dueña
 
 - [ ] Quién responde: nombre legal, NIF, domicilio y correos. Van en `web/src/textos/legal.ts` (todos los huecos entre corchetes) y, los
   dos primeros datos que ve quien pregunta, en `responsable` y `contacto` de `despliegue/servidores.json`. Sin esto no se puede crear
-  la red pública, ni publicar la página, ni hacer una versión pública: los guiones se niegan.
+  la red pública, ni publicar la página, ni hacer una versión pública: los guiones se niegan. Después de cambiarlos hay que hacer otra vez la
+  página, `(cd web && node construir.mjs)`, y guardar también `web/dist`.
 - [ ] El repositorio de GitHub, público, y esta carpeta apuntando a él (`git remote -v`). Los servidores leen de ahí sus órdenes sin
   contraseña, y esa dirección queda fija al crear cada máquina.
 - [ ] En los ajustes del repositorio en GitHub: en «Pages», publicar con «GitHub Actions»; en «Environments», `github-pages`, permitir también
@@ -51,7 +56,9 @@ go run ./herramientas/firmar crear "$RED_SECRETOS/version/v2.hex"
 go run ./herramientas/firmar crear "$RED_SECRETOS/version/v3.hex"
 ```
 
-Cada orden escribe solo la parte pública (64 cifras). Las tres se copian en `claves` de `herramientas/versiones.json`. En `fuentes` va la
+`claves` dice también si falta aquí alguna parte privada: con una sola perdida, `encender` se niega, porque una máquina obedece para siempre a las tres con las que nace.
+
+Cada orden de estas últimas escribe solo la parte pública (64 cifras). Las tres se copian en `claves` de `herramientas/versiones.json`. En `fuentes` va la
 dirección de los avisos, `https://raw.githubusercontent.com/CUENTA/REPOSITORIO/ordenes/version-firmada.json`, y en `contacto` un correo.
 Los ficheros `.hex` son las partes privadas: nunca entran en el repositorio.
 
@@ -239,6 +246,8 @@ lo que manda es el disco. En qué se van los GB, por servidor con tres puestos:
 | Cada equipo que enseña sin parar | 355 MB por semana: 818 millones de fichas a 0,43 bytes, una copia para los tres puestos | dos semanas y media, o diez si sobra sitio |
 | Los ejercicios y la cadena de cada carrera | 32 MB y unos 2 por equipo y semana | diez semanas |
 
+Una puerta sin puestos guarda lo mismo mientras esté por cobrar, unas siete semanas: 2,5 GB por equipo que no pare, hasta la mitad de lo que tuviera libre al arrancar (`--registros`). Con 25 GB son unos cuatro equipos.
+
 Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. **Antes de pasar de unos diez equipos hay que subir b y c** al tamaño siguiente (`g6-standard-1` y `s-1vcpu-2gb`: 2 GB y 50 GB, unos 13 $ más al mes entre los dos, y subir `tope_mes`): si a dos servidores les falta sitio, no hay seis firmas y esa semana no se paga lo de enseñar. `mirar` avisa antes de que se llene. Para ampliarlo se cambia
 el plan en la página de la empresa que lo alquila: no se pierde nada.
 
@@ -246,13 +255,14 @@ el plan en la página de la empresa que lo alquila: no se pierde nada.
 
 ```bash
 cp "$RED_SECRETOS/despliegue/red-definitivo.json" cmd/red/red.json
+(cd web && node construir.mjs)
 herramientas/construir.sh --version 0.1.0 --comprobar
 ```
 
 Si dice «se puede hacer», se guarda el cambio y se publica la versión:
 
 ```bash
-git add cmd/red/red.json herramientas/versiones.json despliegue/servidores.json web/src/textos/legal.ts
+git add cmd/red/red.json herramientas/versiones.json despliegue/servidores.json web/src/textos/legal.ts web/dist
 git commit -m "La red" && git push origin main
 git tag v0.1.0 && git push origin v0.1.0
 ```

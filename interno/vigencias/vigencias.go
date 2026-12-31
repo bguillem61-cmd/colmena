@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -308,6 +309,16 @@ func (l Lista) LaDe(turno uint64) (v Vigencia, segura bool) {
 
 // Ultima es la que valdrá cuando hayan empezado todas.
 func (l Lista) Ultima() Vigencia { return l.valen[len(l.valen)-1] }
+
+// Antes de una hora (Unix) es la última que ya estaba aprobada entonces, haya empezado o no.
+func (l Lista) Antes(unix int64) Vigencia {
+	for _, v := range slices.Backward(l.valen[1:]) {
+		if l.aprobadas[v.N-1].Cuando < unix {
+			return v
+		}
+	}
+	return l.valen[0]
+}
 
 // Siguiente es el número de la próxima que se puede aprobar.
 func (l Lista) Siguiente() int { return len(l.aprobadas) + 1 }

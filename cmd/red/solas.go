@@ -39,7 +39,7 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 			return serieDe(ctx, red, s.vig, s.traer, s.sil.Puertas)
 		}, Sigue: s.paraSeguir, Copiar: s.copiarLoMio,
 		Puedo: func(si bool) { s.sinMesa.Store(!si) }, NoLleva: func(ctx context.Context, i int) bool {
-			u, g := s.sil.URL(i), s.gestor.carreras
+			u, g := s.sil.URL(i), s.gestor.registros()
 			return u != "" && g != nil && g.NoLlevaMesa(ctx, u)
 		}}
 	dir, err := s.direccionMesa()
@@ -103,13 +103,13 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 
 // copiarLoMio pasa a los puestos de este servidor el final de la carrera que ha llevado su mesa. nil cuando ya lo tienen: con eso se paga y se puede seguir desde ahí.
 func (s *servidor) copiarLoMio(ctx context.Context, carrera string) error {
-	if s.gestor.libroDeReglas() == nil || s.gestor.carreras == nil {
+	if s.gestor.libroDeReglas() == nil || s.gestor.registros() == nil {
 		return errors.New("los puestos de este servidor no guardan registros")
 	}
-	if err := s.gestor.carreras.DeAqui(ctx, s.o.puertoMesa, carrera); err != nil {
+	if err := s.gestor.registros().DeAqui(ctx, s.o.puertoMesa, carrera); err != nil {
 		return err
 	}
-	if u, ok := s.gestor.carreras.La(carrera); !ok || len(u.Registros.Cadena) == 0 || !u.Registros.Cadena[len(u.Registros.Cadena)-1].Fin {
+	if u, ok := s.gestor.registros().La(carrera); !ok || len(u.Registros.Cadena) == 0 || !u.Registros.Cadena[len(u.Registros.Cadena)-1].Fin {
 		return errors.New("todavía les falta el final")
 	}
 	return nil
@@ -172,7 +172,7 @@ func (s *servidor) sePaga(semana ensenar.Semana) func(ensenar.Mesa) string {
 		if r == nil {
 			return "este servidor todavía no sabe las reglas de la red"
 		}
-		if g := s.gestor.carreras; g != nil {
+		if g := s.gestor.registros(); g != nil {
 			if u, ok := g.La(m.Carrera); ok && len(u.Registros.Cadena) > 0 {
 				if quien, _, ok := u.Registros.Abrio(); !ok || !strings.EqualFold(sobre.Dir(quien), m.Primera) {
 					return "su primer paso no lo cerró quien la abrió"
@@ -186,7 +186,7 @@ func (s *servidor) sePaga(semana ensenar.Semana) func(ensenar.Mesa) string {
 // sigueBien dice si la carrera a la que dice que sigue otra pasó de verdad por donde empieza esta y se podía pagar. Si aquí no están sus registros no se sabe,
 // y no se le niega: la ha abierto un puesto, y al pagar se mira todo.
 func (s *servidor) sigueBien(m ensenar.Mesa) bool {
-	p, g := s.gestor.uno(), s.gestor.carreras
+	p, g := s.gestor.uno(), s.gestor.registros()
 	if p == nil || g == nil {
 		return true
 	}

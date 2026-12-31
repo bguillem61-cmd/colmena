@@ -35,6 +35,22 @@ type Ensenar struct {
 	// Vocabulario es el sha256 del tokenizer.json del modelo que se enseña: con él vuelve a leer cada puesto las respuestas para ponerles nota. Tiene que
 	// ser el mismo en todos. Lo dan las puertas, como los demás ficheros de la red.
 	Vocabulario string `json:"vocabulario,omitempty"`
+	// Preguntas son las que tiene el examen de cada semana, del que sale su nota (interno/examenes). 0 = las de siempre para esa clase de red.
+	Preguntas int `json:"preguntas,omitempty"`
+}
+
+// MaxPreguntas que puede tener un examen.
+const MaxPreguntas = 3000
+
+// Cuantas preguntas tiene el examen de cada semana. Con menos se tarda menos, y el margen es más ancho: la nota, que es su extremo bajo, sale menor.
+func (p Perfil) Cuantas() int {
+	switch {
+	case p.Ensenar.Preguntas > 0:
+		return p.Ensenar.Preguntas
+	case p.Publico():
+		return 1500
+	}
+	return 120
 }
 
 var reSha = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -45,6 +61,8 @@ func (e Ensenar) revisar(p Perfil) error {
 		return nil
 	case e.Parte < 0 || e.Parte > 1000 || e.Meta < 1 || e.Meta > 1<<53:
 		return errors.New("red.json: en «ensenar», la parte va de 0 a 1.000 y la meta es de una ficha o más")
+	case e.Preguntas < 0 || e.Preguntas > MaxPreguntas || e.Preguntas > 0 && e.Preguntas < 20:
+		return errors.New("red.json: en «ensenar», las preguntas del examen van de 20 a 3.000")
 	case e.Receta != "" && !reSha.MatchString(e.Receta) || e.Vocabulario != "" && !reSha.MatchString(e.Vocabulario):
 		return errors.New("red.json: en «ensenar», la receta o el vocabulario no son un sha256")
 	case (e.Receta == "" || e.Vocabulario == "") && e.Parte > 0 && p.Publico():

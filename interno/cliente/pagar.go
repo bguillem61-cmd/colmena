@@ -270,7 +270,8 @@ func CreditoDe(ctx context.Context, h *http.Client, puertas []string, cuenta str
 
 // EntregarRecarga lleva una recarga firmada a una puerta, que paga la comisión. Prueba con otra si esa no
 // puede. Devuelve la transacción, o "" si ya estaba hecha. Repetirla no hace daño.
-func EntregarRecarga(ctx context.Context, h *http.Client, puertas []string, e cartera.Envio) (string, error) {
+// A una puerta no se le cree que ya está hecha: consta lo mira en la cadena, y si no lo está se prueba con otra. nil = no hay dónde mirarlo.
+func EntregarRecarga(ctx context.Context, h *http.Client, puertas []string, e cartera.Envio, consta func(context.Context) bool) (string, error) {
 	b, err := json.Marshal(e)
 	if err != nil {
 		return "", err
@@ -295,8 +296,11 @@ func EntregarRecarga(ctx context.Context, h *http.Client, puertas []string, e ca
 					continue
 				}
 			}
-			if err == nil {
+			if err == nil && (consta == nil || consta(ctx)) {
 				return r.Tx, nil
+			}
+			if err == nil {
+				err = errors.New("una puerta dice que la recarga está hecha, y en la cadena no consta; antes de hacer otra, mira tu crédito dentro de un rato")
 			}
 			break
 		}

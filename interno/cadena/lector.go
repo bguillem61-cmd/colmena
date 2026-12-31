@@ -361,6 +361,11 @@ func (c *Cliente) Cargado(ctx context.Context, cuenta common.Address) (*big.Int,
 	return leerYa[*big.Int](ctx, c, cMoneda, "cargado", cuenta)
 }
 
+// Usada dice si una orden firmada por el dueño de unas monedas (ERC-3009) ya está hecha: su número solo vale una vez.
+func (c *Cliente) Usada(ctx context.Context, de common.Address, numero [32]byte) (bool, error) {
+	return leerYa[bool](ctx, c, cMoneda, "authorizationState", de, numero)
+}
+
 func (c *Cliente) Cobrada(ctx context.Context, e uint32, cuenta common.Address) (bool, error) {
 	return leerYa[bool](ctx, c, cCaja, "cobrada", e, cuenta)
 }

@@ -15,6 +15,18 @@ C["codigo_copia"] = CODIGO.lower().replace("-", " ").replace("1", "l")  # copiad
 import ensayo, nube
 
 
+def privadas(*n):
+    """Las partes privadas de las claves de las órdenes que hay en este ordenador."""
+    ensayo.S.mkdir(parents=True, exist_ok=True)
+    for x in ensayo.CLAVES:
+        ensayo.fichero_clave(x).unlink(missing_ok=True)
+    for x in n:
+        ensayo.fichero_clave(x).write_text("de mentira")
+
+
+privadas(*ensayo.CLAVES)
+
+
 def paquete(i, puestos, **cambios):
     """Lo que da un servidor: aquí no hace falta que se abra."""
     return {"v": 1, "servidor": i, "codigo": CODIGO, "puestos": puestos, "enc": "e", "ct": "c" + i, **cambios}
@@ -39,6 +51,8 @@ class Red(unittest.TestCase):
         mock.patch.object(ensayo, "publicar", lambda f, m: self.dadas.append(self.llega(ensayo.leer("orden.json")))).start()
         mock.patch.object(ensayo, "firmar", self.firma).start()
         mock.patch.object(ensayo, "bajar", self.contesta).start()
+        self.sin_fichero = set()
+        mock.patch.object(ensayo, "tiene", lambda u, s: (u, s) not in self.sin_fichero).start()
         mock.patch.object(ensayo.time, "sleep", self.pasa).start()
         mock.patch.object(ensayo.time, "time", lambda: self.reloj).start()
         self.sale = io.StringIO()
@@ -94,6 +108,18 @@ class Red(unittest.TestCase):
         programa = (AQUI.parent / "cmd/red/servidor.go").read_text()
         for x in {x for a in args.values() for x in a if x[:2] == "--"}:
             self.assertIn(f'"{x[2:]}"', programa)
+
+    def test_se_mira_que_cada_puerta_de_lo_que_hace_falta(self):
+        """Sin el vocabulario nadie puede comprobar lo que se enseña al modelo, y no se notaría hasta el primer pago."""
+        red = {"manifiesto": "a" * 64, "campana": "b" * 64, "contratos": {"liquidador": "0xabc"}, "perfil": {"ensenar": {"vocabulario": "e" * 64}}}
+        ensayo.guardar("red-ensayo-cerrado.json", red)
+        self.addCleanup((ensayo.D / "red-ensayo-cerrado.json").unlink)
+        mock.patch.object(ensayo, "no_contesta", lambda u: "").start()
+        mock.patch.object(ensayo, "suyos", lambda i, p: []).start()
+        mock.patch.object(ensayo, "bajar", lambda u, plazo=30: json.dumps({"red": red}).encode()).start()
+        self.assertEqual(ensayo.fallos_fuera("a", "ensayo-cerrado"), [])
+        self.sin_fichero.add((ensayo.direcciones("a")[0], "e" * 64))
+        self.assertEqual(ensayo.fallos_fuera("a", "ensayo-cerrado"), ["a no tiene el vocabulario del modelo"])
 
     def test_una_averia_mal_pedida_no_parece_superada(self):
         """El servidor no hace caso a lo que no entiende: sin este aviso se creería que la red ha aguantado la avería."""
@@ -189,6 +215,8 @@ class Red(unittest.TestCase):
                      "contratos/abi/Moneda.bin": "60", "contratos/abi/Caja.bin": "61"}.items():
             (TMP / n).parent.mkdir(parents=True, exist_ok=True)
             (TMP / n).write_text(x)
+        piezas = TMP / "contratos/node_modules/@openzeppelin"
+        self.addCleanup(lambda: piezas.exists() and piezas.rmdir())
         for n, v in {"conf": lambda: c, "RAIZ": TMP, "textos_sin_rellenar": list}.items():
             mock.patch.object(ensayo, n, v).start()
         ensayo.guardar("reiniciados.json", {i: i + "1" for i in "abc"})
@@ -211,7 +239,8 @@ class Red(unittest.TestCase):
             self.assertEqual(len(falta), len(dice), falta)
             for a, b in zip(falta, dice):
                 self.assertIn(b, a)
-        negado("", "nombre", "haya probado la copia", "la prueba cerrada")
+        negado("", "nombre", "haya probado la copia", "la prueba cerrada", "npm ci")
+        piezas.mkdir(parents=True)
         c["moneda"] = {"nombre": "Prueba", "simbolo": "PRB"}
         prueba.write_text(json.dumps(buena | {"simulacion": True}))
         negado("0a1b2c3d4e5f6072", "haya probado la copia", "la prueba cerrada")
@@ -222,6 +251,8 @@ class Red(unittest.TestCase):
         ensayo.contratos("definitivo", True, "0a1b2c3d4e5f6071", "la frase")
         o = gastos[0]
         self.assertEqual([o[o.index(x) + 1] for x in ("--nombre", "--simbolo", "--confirmo-definitivo", "--empresa")], ["Prueba", "PRB", "la frase", "0x" + "2" * 40])
+        # El programa mira antes de crear nada que los puestos se abran con esos ficheros.
+        self.assertEqual(o[o.index("--trabajo") + 1], ",".join(str(TMP / x) for x in ("m2.json", "c2.json", "b2.jsonl")))
         self.assertIn("--si", o)
 
     def test_la_copia_se_guarda_solo_si_cuadra(self):
@@ -478,6 +509,7 @@ class Rehacer(unittest.TestCase):
         mock.patch.dict(nube.EMPRESAS, dict.fromkeys(nube.EMPRESAS, emp)).start()
         mock.patch.object(nube, "contesta", lambda u: True).start()
         self.sin = set()
+        privadas(*ensayo.CLAVES)
         mock.patch.object(nube, "alta", self.alta).start()
         mock.patch.object(ensayo, "corre", self.nube).start()
         mock.patch.object(ensayo.subprocess, "run", lambda o, **k: mock.Mock(returncode=0, stdout=self.nube(*o))).start()
@@ -493,6 +525,21 @@ class Rehacer(unittest.TestCase):
         with mock.patch.object(nube.sys, "argv", [str(x) for x in o[1:]]), contextlib.redirect_stdout(io.StringIO()) as s:
             nube.main()
         return s.getvalue()
+
+    def test_sin_las_claves_privadas_no_nace_ningun_servidor(self):
+        """Una máquina nace obedeciendo a tres claves para siempre: si nadie las tiene, no serviría para nada."""
+        privadas("K1")
+        self.addCleanup(privadas, *ensayo.CLAVES)
+        with self.assertRaises(SystemExit) as x:
+            ensayo.encender()
+        self.assertIn("la parte privada de K2, K3", str(x.exception))
+        self.assertEqual(ensayo.maquinas(), {})
+        with contextlib.redirect_stdout(io.StringIO()) as sale:
+            ensayo.claves()
+        self.assertIn("aquí están las privadas de K1 en", sale.getvalue())
+        self.assertIn("aquí NO está la parte privada de K2, K3", sale.getvalue())
+        ensayo.encender(recuperar=True)  # al rehacer una perdida, K2 y K3 ya están guardadas en otro sitio
+        self.assertEqual(sorted(ensayo.maquinas()), ["a", "b", "c"])
 
     def test_una_maquina_rehecha_no_hereda_las_claves_de_la_anterior(self):
         ensayo.encender()

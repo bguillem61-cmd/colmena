@@ -195,6 +195,32 @@ func seguirEnApp(c *app.Config, nuevo func(nodo.Config) (app.Nodo, error)) {
 		}
 		return v.Trabajos[0].Manifiesto, nil, nil
 	}
+	var cabe struct {
+		sync.Mutex
+		sha, no string
+	}
+	c.DeLaRed = func() (string, string) {
+		sha := strings.ToLower(s.DeAhora().Trabajos[0].Manifiesto)
+		cabe.Lock()
+		defer cabe.Unlock()
+		if i, es := c.IA.(*app.IALocal); es && cabe.sha != sha { // solo se mide al cambiar
+			cabe.sha, cabe.no = sha, ""
+			if err := noCabe(&app.IALocal{Datos: dir, Dentro: i.Dentro, Sha: sha}); err != nil {
+				cabe.no = err.Error()
+			}
+		}
+		return sha, cabe.no
+	}
+	c.Ficha = func(sha string) []byte {
+		if i, es := c.IA.(*app.IALocal); es {
+			for _, b := range i.Dentro {
+				if strings.EqualFold(sobre.ID(b), sha) {
+					return b
+				}
+			}
+		}
+		return nil
+	}
 	c.Seguir = func(ctx context.Context) {
 		go s.Correr(ctx)
 		adelantar(ctx, s, *conocida.Load(), dir, 0, nil, reg)
@@ -489,7 +515,13 @@ func (g *pagosApp) Recargar(ctx context.Context, monedas int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	tx, err := cliente.EntregarRecarga(ctx, enlace.NuevoHTTP(g.red.Perfil.Nombre == "local"), lasDe(g.puertas, g.red), e)
+	g.dinero.mu.Lock()
+	c, err := g.dinero.cadena(ctx)
+	g.dinero.mu.Unlock()
+	if err != nil {
+		return "", err
+	}
+	tx, err := cliente.EntregarRecarga(ctx, enlace.NuevoHTTP(g.red.Perfil.Nombre == "local"), lasDe(g.puertas, g.red), e, recargaHecha(c, e))
 	var f *enlace.Fallo
 	if errors.As(err, &f) {
 		return "", &app.ErrRecarga{Codigo: f.Codigo, Detalle: f.Error()}

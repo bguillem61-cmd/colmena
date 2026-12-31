@@ -70,15 +70,16 @@ func (q *pregunta) avisar() { close(q.cambio); q.cambio = make(chan struct{}) }
 
 // espera es un equipo con la conexión abierta, pendiente de que llegue una pregunta.
 type espera struct {
-	da     chan *pregunta // capacidad 1
-	libres int
-	desde  time.Time
-	calma  time.Duration // desde entonces, lo que se guarda lo de quien ya ha tenido su turno
+	da      chan *pregunta // capacidad 1
+	libres  int
+	pagadas int // sin sitios libres: si le cabe una pagada para cuando acabe
+	desde   time.Time
+	calma   time.Duration // desde entonces, lo que se guarda lo de quien ya ha tenido su turno
 }
 
 // nuevaEspera es la de un equipo que acaba de pedir una pregunta.
-func (p *Puerta) nuevaEspera(libres int, ahora time.Time) *espera {
-	e := &espera{da: make(chan *pregunta, 1), libres: libres, desde: ahora}
+func (p *Puerta) nuevaEspera(libres, pagadas int, ahora time.Time) *espera {
+	e := &espera{da: make(chan *pregunta, 1), libres: libres, pagadas: pagadas, desde: ahora}
 	if p.l.Calma > 0 {
 		e.calma = p.l.Calma + rand.N(2*p.l.Calma) // al azar: si no, todas las puertas entregarían a la vez
 	}
@@ -134,11 +135,18 @@ func (c *correo) enLinea(b *buzon, ahora time.Time) bool {
 // pide a todas las puertas a la vez. Si aquí solo esperan los que ya han tenido su turno, se guardan un momento:
 // en otra puerta puede esperar alguien que aún no ha tenido ninguno. Sin eso, una sola persona que insista en
 // todas las puertas ocupa el equipo tantas veces seguidas como puertas hay.
+//
+// Una pagada no espera a que quede libre: al acabar, el equipo se queda con lo primero que le llegue de cualquier
+// puerta, y podría ser una sin pagar de otra. Se le da antes, si le cabe, y él la pone la siguiente.
 func (c *correo) reparte(b *buzon, ahora time.Time) {
-	if b.en == nil || b.en.libres < 1 || len(b.cola) == 0 {
+	i := elegir(b.cola, b.seguidas)
+	switch {
+	case b.en == nil || i < 0:
 		return
-	}
-	if ahora.Sub(b.en.desde) < b.en.calma && !slices.ContainsFunc(b.cola, func(q *pregunta) bool { return !q.repite || q.vuelve }) {
+	case b.cola[i].paga != "" && b.en.libres+b.en.pagadas > 0:
+	case b.en.libres < 1:
+		return
+	case ahora.Sub(b.en.desde) < b.en.calma && !slices.ContainsFunc(b.cola, func(q *pregunta) bool { return !q.repite || q.vuelve }):
 		return // limpiar vuelve a mirar cada segundo
 	}
 	q := b.sacarSiguiente()
@@ -296,7 +304,7 @@ func (p *Puerta) postSondeo(w http.ResponseWriter, r *http.Request) {
 	case d > 90*time.Second || d < -90*time.Second:
 		p.falla(w, r, http.StatusConflict, "reloj", "La hora de ese ordenador no coincide con la de la red.")
 		return
-	case cu.Libres < 0 || cu.Libres > tipos.MaxHuecos:
+	case cu.Libres < 0 || cu.Libres > tipos.MaxHuecos || cu.Pagadas < 0 || cu.Pagadas > tipos.MaxHuecos:
 		p.falla(w, r, http.StatusBadRequest, "libres", "Número de sitios libres imposible.")
 		return
 	case !p.vistos.poner(nodo+a.ID, struct{}{}, ahora): // con el firmante: dos equipos pueden escribir lo mismo a la vez
@@ -334,7 +342,7 @@ func (p *Puerta) postSondeo(w http.ResponseWriter, r *http.Request) {
 		defer soltar()
 	}
 
-	e := p.nuevaEspera(cu.Libres, ahora)
+	e := p.nuevaEspera(cu.Libres, cu.Pagadas, ahora)
 	c := p.correo
 	c.mu.Lock()
 	b := c.buzon(nodo)
@@ -369,7 +377,7 @@ func (p *Puerta) postSondeo(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.mu.Lock()
-		env := enlace.RespuestaSondeo{Pregunta: &enlace.Pregunta{ID: q.id, Enc: q.enc, Ct: q.ct}}
+		env := enlace.RespuestaSondeo{Pregunta: &enlace.Pregunta{ID: q.id, Enc: q.enc, Ct: q.ct}, Pagada: q.paga != ""}
 		c.mu.Unlock()
 		escribirJSON(w, r, http.StatusOK, env)
 		if err := http.NewResponseController(w).Flush(); err != nil || r.Context().Err() != nil {

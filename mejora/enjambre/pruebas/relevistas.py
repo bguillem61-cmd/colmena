@@ -1,6 +1,7 @@
 """Para probar las carreras abiertas en un solo proceso: mesas de verdad que escuchan en este ordenador y equipos que inventan sus gradientes. Solo para pruebas."""
 
 import hashlib
+import itertools
 import json
 import os
 import threading
@@ -46,16 +47,24 @@ def repasar_todo(cad, claves=None):
 
 
 class Puesta:
-    """Una mesa abierta escuchando. `apagar` la deja como si se hubiera ido la luz: no se despide ni guarda nada."""
+    """Una mesa abierta escuchando. `apagar` la deja como si se hubiera ido la luz: no se despide ni guarda nada. `url`: la dirección que anuncia, si no es la suya."""
 
-    def __init__(self, carpeta, cuenta=None, de=(), puerto=0, clase=rl.MesaRelevo):
+    def __init__(self, carpeta, cuenta=None, de=(), puerto=0, clase=rl.MesaRelevo, url=""):
         self.cuenta = cuenta or cu.Cuenta.nueva()
         if not (carpeta / "mesa.json").exists():
             rl.bajar_carrera(list(de), carpeta)
         self.mesa = clase(carpeta, self.cuenta, "", de)
-        self.web = ms.servidor(self.mesa, puerto, (3000, 60.0))
+        for n in itertools.count():
+            try:
+                self.web = ms.servidor(self.mesa, puerto, (3000, 60.0))
+                break
+            except OSError:  # el puerto de antes: mientras estaba cerrada lo puede haber cogido cualquier conexión de salida de este ordenador
+                if not puerto or n > 100:
+                    raise
+                time.sleep(0.2)
         self.puerto = self.web.server_port
-        self.url = self.mesa.url = f"http://127.0.0.1:{self.puerto}"
+        self.url = f"http://127.0.0.1:{self.puerto}"
+        self.mesa.url = url or self.url
         threading.Thread(target=self.web.serve_forever, args=(0.02,), daemon=True).start()
 
     def apagar(self):

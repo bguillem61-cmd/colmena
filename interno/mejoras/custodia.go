@@ -426,14 +426,20 @@ func aprueba(red perfil.Red, a cadena.Accion) (clave [32]byte, d Donde, ok bool)
 
 // notaDeAccion dice si una acción aprobaría la nota de alguna de las últimas semanas.
 func notaDeAccion(red perfil.Red, a cadena.Accion, ahora int64) (d Donde, es bool) {
+	d, _, es = NotaDeAccion(red, a, ahora)
+	return d, es
+}
+
+// NotaDeAccion dice además de cuál.
+func NotaDeAccion(red perfil.Red, a cadena.Accion, ahora int64) (d Donde, semana uint32, es bool) {
 	clave, d, ok := aprueba(red, a)
 	hoy := max(ahora-red.Contratos.Genesis, 0) / red.Perfil.Epoca()
 	for e := hoy; ok && e >= 0 && e > hoy-SemanasDeNota; e-- {
 		if clave == notas.Clave(uint32(e)) {
-			return d, true
+			return d, uint32(e), true
 		}
 	}
-	return d, false
+	return d, 0, false
 }
 
 // enAviso son las que han anunciado los puestos y todavía se pueden parar o hacer.

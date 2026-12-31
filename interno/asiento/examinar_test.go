@@ -1,0 +1,77 @@
+package asiento
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"testing"
+	"time"
+
+	"colmena/interno/premios/falsa"
+)
+
+// Qué se examina de una semana: a los nueve les sale lo mismo, aunque conozcan mesas distintas, y no lo dicen hasta haber preguntado a todos después de esa hora. Lo que llega más tarde a la cadena no lo cambia.
+func TestTodosExaminanLoMismo(t *testing.T) {
+	x := nuevaAula(t, nil)
+	ctx := context.Background()
+	a, b := x.alumno("a"), x.alumno("b")
+	c, u := x.carrera("una", x.r.Puestos[2], 0, 100)
+	segundo := c.Ultimo() // su último paso de esa semana
+	hora := x.r.Reglas.FinEpoca(0) + x.r.Red.Perfil.Dia
+	x.mesas[4], x.mesas[7] = []string{u}, []string{u}
+	x.epoca(0, x.nodos(2))
+	if _, err := x.as[4].ParaExaminar(ctx, 0, hora); !errors.Is(err, ErrTodavia) {
+		t.Error("lo dice antes de tiempo: ", err)
+	}
+	// La carrera sigue la semana siguiente, y un paso se cierra después de la hora.
+	entre, _ := c.Paso(x.ms(1, 0.01), false, []falsa.Aporte{{Quien: b, Fichas: 900, Por: a}})
+	c.Paso(hora*1000+1, false, []falsa.Aporte{{Quien: b, Fichas: 5000, Por: a}})
+	for x.reloj.ahora().Unix() < hora+2*x.r.Red.Perfil.Dia {
+		x.pasos(3, time.Second)
+	}
+	var uno *Examinable
+	for i := range x.as {
+		e, err := x.as[i].ParaExaminar(ctx, 0, hora)
+		if err != nil || e == nil {
+			t.Fatalf("el puesto %d: %+v %v", i, e, err)
+		}
+		if uno == nil {
+			uno = e
+		}
+		if e.Carrera != c.ID || e.Apunte != segundo || e.Huella != uno.Huella || !maps.Equal(e.Unidades, uno.Unidades) || len(e.Unidades) != 2 {
+			t.Errorf("al puesto %d le sale %+v, y al primero, %+v", i, e, uno)
+		}
+	}
+	if uno.Apunte == entre {
+		t.Error("examina un paso de la semana siguiente de una carrera que sigue")
+	}
+	if e, err := x.as[0].ParaExaminar(ctx, 1, hora); err != nil && !errors.Is(err, ErrTodavia) || e != nil && e.Apunte == segundo {
+		t.Errorf("de la semana siguiente dice %+v %v", e, err)
+	}
+}
+
+// Una carrera que ya ha acabado se examina en su último paso, aunque se cerrara un poco después de acabar la semana: es el que guardan las mesas.
+func TestLaQueAcabaTardeSeExaminaEnSuFinal(t *testing.T) {
+	x := nuevaAula(t, nil)
+	a, b := x.alumno("a"), x.alumno("b")
+	c, u := x.carrera("una", x.r.Puestos[2], 0, 100)
+	c.Paso(x.r.Reglas.FinEpoca(0)*1000+500, true, []falsa.Aporte{{Quien: b, Fichas: 40, Por: a}})
+	hora := x.r.Reglas.FinEpoca(0) + x.r.Red.Perfil.Dia
+	x.todas(u)
+	x.epoca(0, x.nodos(2))
+	for x.reloj.ahora().Unix() < hora+2*x.r.Red.Perfil.Dia {
+		x.pasos(3, time.Second)
+	}
+	if e, err := x.as[5].ParaExaminar(context.Background(), 0, hora); err != nil || e == nil || e.Apunte != c.Ultimo() {
+		t.Errorf("%+v %v", e, err)
+	}
+	// Sin ninguna carrera no hay nada que examinar.
+	y := nuevaAula(t, nil)
+	y.epoca(0, y.nodos(2))
+	for y.reloj.ahora().Unix() < hora+2*y.r.Red.Perfil.Dia {
+		y.pasos(3, time.Second)
+	}
+	if e, err := y.as[5].ParaExaminar(context.Background(), 0, hora); e != nil || err != nil {
+		t.Errorf("sin carrera dice %+v %v", e, err)
+	}
+}

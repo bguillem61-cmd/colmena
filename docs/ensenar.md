@@ -72,6 +72,16 @@ parte del trabajo. Lo primero que entrega una cartera nueva no pesa hasta que al
 Si algo no cuadra, decide un tercero. Si te da la contra, tu ordenador queda fuera de esa carrera y se deshace lo que puso. Puede pasar sin mala
 intención, por ejemplo con una tarjeta que falla: el programa te lo dice y para.
 
+## A veces te toca ponerle nota
+
+Cada semana la red mide cuánto ha mejorado la IA. De los ordenadores que han enseñado, un sorteo elige a tres; cuanto más trabajo tuyo se haya comprobado, más
+fácil es que salgas. Si te toca, el programa deja un rato de enseñar, contesta unas preguntas nuevas dos veces, con la IA de antes y con lo aprendido, y lo entrega.
+Con la red de verdad son 1.500 preguntas: con una RTX 3090, alrededor de una hora (calculado). Después sigue enseñando solo.
+
+- No se cobra aparte. De esa nota depende cuánto se crea por enseñar esa semana, también para ti.
+- Lo que contesta tu ordenador se publica, con la dirección de tu cartera y su firma, para que cualquiera pueda repetir la cuenta.
+- Si no puedes o no quieres, `red ensena --sin-examen`: pasado un plazo, le toca a otro.
+
 ## Qué se gana
 
 Mientras la moneda no exista, nada. Cuando exista:

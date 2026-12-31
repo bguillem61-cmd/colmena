@@ -114,6 +114,9 @@ func (s *Seguidor) PonerHora(falta time.Duration) {
 	s.adelanta = falta
 }
 
+// Hora da lo último que apuntó PonerHora.
+func (s *Seguidor) Hora() time.Duration { s.mu.Lock(); defer s.mu.Unlock(); return s.adelanta }
+
 // Turno de este momento.
 func (s *Seguidor) Turno() uint64 {
 	s.mu.Lock()

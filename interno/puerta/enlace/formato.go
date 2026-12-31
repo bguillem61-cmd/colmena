@@ -135,12 +135,16 @@ type RespuestaRepasos struct {
 // CuerpoSondeo: el equipo que contesta pide una pregunta. Puerta es el nombre con el que ha llegado a ella (el de
 // su dirección, con puerto si lo lleva): otra puerta que copie el mensaje no puede usarlo.
 type CuerpoSondeo struct {
-	V      int    `json:"v"`
-	Red    string `json:"red"`
-	Puerta string `json:"puerta"`
-	Ms     int64  `json:"ms"`
-	Libres int    `json:"libres"`
+	V       int    `json:"v"`
+	Red     string `json:"red"`
+	Puerta  string `json:"puerta"`
+	Ms      int64  `json:"ms"`
+	Libres  int    `json:"libres"`
+	Pagadas int    `json:"pagadas,omitempty"` // con Libres a 0: está contestando, y le cabe una pagada para después
 }
+
+// PagadasSeguidas que se contestan antes que las demás. Después sale una sin pagar, para que nadie espere siempre.
+const PagadasSeguidas = 3
 
 // Pregunta cerrada, tal como viaja. Enc y Ct en base64url sin relleno.
 type Pregunta struct {
@@ -153,6 +157,7 @@ type Pregunta struct {
 
 type RespuestaSondeo struct {
 	Pregunta *Pregunta `json:"pregunta"`
+	Pagada   bool      `json:"pagada,omitempty"` // va antes que las que no pagan
 }
 
 type TrozoCifrado struct {

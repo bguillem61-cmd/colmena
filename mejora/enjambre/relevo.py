@@ -35,6 +35,7 @@ import signal
 import threading
 import time
 from collections import Counter
+from contextlib import contextmanager, nullcontext, suppress
 from pathlib import Path
 
 import numpy as np
@@ -71,6 +72,14 @@ class NoEsta(Exception):
 
 class Paciencia(Falsa):
     """Un apunte que podría valer, pero que con lo que yo sé no voy a seguir por ahora. No se acusa a nadie."""
+
+
+class SinDisco(OSError):
+    """No se puede guardar en el disco, casi siempre porque no cabe. Lo que no se guarda no se firma."""
+
+
+INTENTOS = 5  # veces seguidas que se intenta guardar un paso antes de dejar de mandar
+NO_CABE = "en el disco de este ordenador no cabe lo que tiene que guardar la mesa: haz sitio y vuelve a abrirla"
 
 
 def desvio(x: np.ndarray, pub: np.ndarray, antes: np.ndarray, bits: int) -> float:
@@ -229,6 +238,7 @@ class Recados:
 class MesaRelevo(ms.Mesa):
     def __init__(self, carpeta, cuenta: cu.Cuenta, url="", de=(), publica=None):
         d = Path(carpeta)
+        self._sanear(d)
         conf = json.loads((d / "mesa.json").read_text(encoding="utf-8"))
         self.cuenta, self.url, self.cad = cuenta, url.rstrip("/"), ca.Cadena(conf)
         self.r, self.gastadas, self.recados = self.cad.r, cu.Gastadas(), Recados()
@@ -253,12 +263,16 @@ class MesaRelevo(ms.Mesa):
         except (OSError, ValueError, TypeError):
             self.en_pie = [time.time()] * 2
         self.en_pie_guardado = 0.0
+        self.con_huecos = 0.0, set()  # hasta cuándo vale, y quiénes tienen ejercicios míos por entregar
         self.empece, self.tarde, self.limpios = time.time(), False, 0  # `limpios`: de cuántos pasos se ha borrado ya lo que ocupa
         self.viva, self.al_tanto = 0.0, -1e9  # cuándo oí por última vez a la que manda, en hora de reloj de pared; y cuándo iba yo por donde ella
         self.ramas, self.quejas_de, self.heredados = me.PorDetras(), me.PorDetras(), 0  # cuántos apuntes tengo solo de oídas
         self.al_cambiar = lambda: None
         self.oigo = False  # en esta vuelta. Para dejar una rama por otra, la mía tiene que estar al día: si no, comparo la otra con lo de hace un rato
         self.copias: dict[str, tuple] = {}  # cuántos apuntes míos tiene cada una de las que me siguen, y cuándo lo dijo
+        self.entran, self.avisa = None, lambda texto: None  # si las demás mesas pueden entrar en la dirección que anuncio; y a quién se le dice
+        self.sin_disco, self.cerrar = 0, lambda: None  # veces seguidas que no he podido guardar el paso; y cómo se cierra el programa
+        self.frenada = -1e9  # cuándo me dijeron por última vez que pido demasiado: eso no es esconder nada
         self.cerrado = 0.0
         self.vistos = {(x["que"], "" if x["que"] == "empieza" else x["equipo"]) for x in fo.leer_jsonl(s)} if (s := d / "sucesos.jsonl").exists() else set()
         self.viene, self.ritmo, self.parar, self.despierta = threading.local(), ventana.Ritmo(3000, 60.0), threading.Event(), threading.Event()
@@ -266,10 +280,28 @@ class MesaRelevo(ms.Mesa):
         for x in ("repasos", "cambios", "previos"):
             (d / "aportes" / x).mkdir(parents=True, exist_ok=True)
         self.vueltas = d / ".vueltas"
+        self.firmados = {(x["mandato"], x["paso"], x["anterior"]) for x in fo.leer_jsonl(f)} if (f := d / "firmados.jsonl").exists() else set()  # apuntes míos que ya no están en mi cadena
         super().__init__(carpeta, "", publica)
         self._leer_disco()
 
     # --- El disco ---
+
+    @staticmethod
+    def _sanear(d: Path) -> None:
+        """Una línea que se quedó a medias, porque se fue la luz, no puede dejar la mesa sin abrir. Lo que falte se saca otra vez de la cadena, que tiene su propio cuidado."""
+        for f in (d / "aportes").glob("**/.*.parte"):
+            f.unlink(missing_ok=True)
+        for n in ("historia", "diario", "repasos", "sucesos", "repartos", "recibidos", "dichos", "quejas", "firmados"):
+            if (f := d / f"{n}.jsonl").exists():
+                buenas, ls = [], f.read_bytes().split(b"\n")
+                for l in filter(None, ls):
+                    try:
+                        json.loads(l)
+                        buenas.append(l.decode("utf-8") + "\n")
+                    except ValueError:
+                        print(f"{f.name}: quito una línea que está a medias", flush=True)
+                if len(buenas) != len(ls) - 1 or ls[-1]:
+                    fo.guardar(f, "".join(buenas))
 
     def _leer_disco(self) -> None:
         f, cad = self.dir / "apuntes.jsonl", ca.Cadena(self.conf)
@@ -277,7 +309,7 @@ class MesaRelevo(ms.Mesa):
         for l in filter(None, ls):
             try:
                 e = ca.leer_apunte(json.loads(l))
-                cad.comprobar(e)
+                cad.comprobar(e, self._entonces(e))
                 cad.sumar(e)
             except ValueError as x:  # lo último se quedó a medio escribir al apagarse
                 print(f"del disco valen {len(cad.es)} apuntes: el siguiente no se entiende ({x})", flush=True)
@@ -325,8 +357,30 @@ class MesaRelevo(ms.Mesa):
         for n in {h["equipo"] for hs in self.repartidos.values() for h in hs.values() if h["equipo"] and not h["hecho"]}:
             self._ficha(n)["visto"] = time.monotonic()
 
+    @staticmethod
+    def _entonces(e: ca.Apunte) -> float:
+        """La hora con la que mirar un apunte que ya estaba en mi disco: si el reloj de este ordenador ha vuelto atrás, no por eso deja de valer."""
+        return max(time.time(), e.c["ms"] / 1000)
+
+    def _lo_que_habia(self) -> None:
+        """Se mira después, con la cadena leída (`_lo_de_este_paso`)."""
+
     def _escribir_cadena(self, es) -> None:
-        fo.guardar(self.dir / "apuntes.jsonl", "".join(cu.linea(e.s) + "\n" for e in es))
+        """Cambia la cadena guardada. De los pasos que he firmado yo y se quedan fuera, se guarda para qué sitio eran: ahí no puedo firmar otra cosa nunca (`_ya_firme`)."""
+        ls, f = [cu.linea(e.s) for e in es], self.dir / "apuntes.jsonl"
+        for l in (set(f.read_text(encoding="utf-8", errors="replace").split("\n")) if f.exists() else set()) - {*ls, ""}:
+            try:
+                e = ca.leer_apunte(json.loads(l))
+            except ValueError:  # a medio escribir: ese no llegó a verlo nadie
+                continue
+            if e.tipo == "paso" and e.quien == self.cuenta.dir and (x := (e.c["mandato"], e.c["paso"], e.c["anterior"])) not in self.firmados:
+                self._linea_en("firmados", dict(zip(("mandato", "paso", "anterior"), x)), seguro=True)
+                self.firmados.add(x)
+        fo.guardar(f, "".join(l + "\n" for l in ls))
+
+    def _ya_firme(self) -> bool:
+        """¿Firmé ya un paso para este sitio, y no lo tengo entero? Pasa si se estropea el disco. O me lo da otra mesa, o que elijan a otra: firmar otro distinto sería hacer trampa."""
+        return bool(self.firmados) and self.cad.manda == self.cuenta.dir and (self.cad.mandato, self.cad.paso, self.cad.ultimo) in self.firmados
 
     def _al_dia(self) -> None:
         """Lo que se deduce de la cadena, en los sitios donde lo mira el resto de la mesa."""
@@ -443,6 +497,8 @@ class MesaRelevo(ms.Mesa):
         for i, e in enumerate(es[dados:], dados):
             try:
                 self._seguir(e, escribir=False)
+            except SinDisco:  # no es que falte nada: es que no cabe. La cadena se queda como está
+                raise
             except (Falsa, NoEsta, OSError) as x:  # el disco está estropeado: lo que falte se le pide a las demás
                 print(f"de lo que había en el disco valen {i} apuntes de {len(es)}: {type(x).__name__} {x}", flush=True)
                 self._escribir_cadena(es[:i])
@@ -572,11 +628,44 @@ class MesaRelevo(ms.Mesa):
         self._deshacer(echados[0], desde, de, dado)
 
     def _aplicar(self, e: ca.Apunte, z: dict, cabs: dict[str, dict], escribir=True) -> None:
-        """Deja la mesa y sus ficheros como dice un apunte ya comprobado. Primero el apunte, y al final el estado: si se corta en medio, al volver se rehace."""
+        """Deja la mesa y sus ficheros como dice un apunte ya comprobado. Primero lo que ocupa, que es lo que puede no caber; después el apunte, y desde ahí ya no hay vuelta atrás: está firmado, y firmar otro
+        para el mismo paso sería hacer trampa. Al final, el estado: si se corta en medio, al volver se rehace (`_leer_disco`)."""
+        c = e.c
+        try:
+            (self.dir / "aportes" / "cambios" / c["cambio"]).write_bytes(z["cambio"])
+            for x in c["aportes"] + c["espera"]:
+                if x["id"] not in self.cad.ids:
+                    fo.guardar(self.dir / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json"), respuestas(pq.abrir_sobre((self.dir / "aportes" / x["nombre"]).read_bytes())[0]))
+            if not escribir:
+                return self._dar_por_hecho(e, z, cabs, False)
+        except OSError as x:
+            raise SinDisco(f"no puedo guardar el paso {c['paso']}: {x}") from x
+        self._añadir_apunte(e)
+        with self._sin_vuelta():
+            self._dar_por_hecho(e, z, cabs)
+
+    @contextmanager
+    def _sin_vuelta(self, que="", salvo=()):
+        """Lo que va detrás de un apunte que ya está en el disco, o de cambiar la cadena guardada. Si falla, esta mesa se cierra: lo que tiene en la memoria ya no es lo del disco, y podría firmar dos veces el
+        mismo paso. Al volver lee el disco, y sigue desde ahí."""
+        try:
+            yield
+        except Exception as x:  # noqa: BLE001  sea lo que sea
+            if isinstance(x, salvo):
+                raise
+            texto = f"no he podido {que or f'guardar el paso {self.paso}, que ya está firmado'} ({type(x).__name__} {x}). Cierro esta mesa: al volver sigue desde ahí"
+            print(texto, flush=True)
+            self.avisa(texto)
+            self.lista = False
+            self.morir()
+            raise
+
+    @staticmethod
+    def morir() -> None:
+        os._exit(1)
+
+    def _dar_por_hecho(self, e: ca.Apunte, z: dict, cabs: dict[str, dict], escribir=True) -> None:
         c, a, t0 = e.c, self.a, time.monotonic()
-        (self.dir / "aportes" / "cambios" / c["cambio"]).write_bytes(z["cambio"])
-        if escribir:
-            self._añadir_apunte(e)
         for l, echados in ca.lineas_repasos(self.cad, c):
             self._linea_en("repasos", l)
             for q in echados:
@@ -584,7 +673,6 @@ class MesaRelevo(ms.Mesa):
         for x in c["aportes"] + c["espera"]:
             if x["id"] not in self.cad.ids:
                 cab, q = cabs[x["id"]], self._ficha(x["cuenta"])
-                fo.guardar(self.dir / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json"), respuestas(pq.abrir_sobre((self.dir / "aportes" / x["nombre"]).read_bytes())[0]))
                 q["fichas"] += cab["escritas"]
                 hora = int(x["nombre"].split("-")[2][:13]) / 1000
                 for que in UNA_VEZ:
@@ -626,6 +714,7 @@ class MesaRelevo(ms.Mesa):
         if escribir:
             self._guardar()
             self._hacer_sitio()
+            self.sin_disco = 0
 
     def _viejos_al_disco(self) -> None:
         """En la memoria basta el añadido de ahora. Los de los pasos de antes, que se guardan doce por si hay que rehacer algo, son 77 MB cada uno: se quedan en ficheros, y el sistema trae lo que pidan."""
@@ -657,35 +746,66 @@ class MesaRelevo(ms.Mesa):
         if borrados:
             print(f"queda poco sitio en el disco: borro {borrados} ficheros de antes del paso {self.limpios}, que ya no hacen falta para seguir", flush=True)
 
-    def _linea_en(self, fichero: str, o: dict) -> None:
-        with open(self.dir / f"{fichero}.jsonl", "a", encoding="utf-8") as f:
-            f.write(fo.linea(o) + "\n")
+    def _linea_en(self, fichero: str, o: dict, seguro=False) -> None:
+        self._detras(self.dir / f"{fichero}.jsonl", (fo.linea(o) + "\n").encode(), seguro)
 
     @staticmethod
-    def _al_disco(f: Path, b: bytes, modo="wb") -> None:
-        """De verdad, no solo a la memoria: que siga ahí aunque se vaya la luz."""
-        with open(f, modo) as x:
-            x.write(b)
-            x.flush()
-            os.fsync(x.fileno())
+    def _detras(f: Path, b: bytes, seguro=True) -> None:
+        """Detrás de lo que hay, entero o nada: media línea, pegada a la siguiente, no deja leer ninguna de las dos. `seguro`: de verdad en el disco, y no solo en la memoria, que siga ahí aunque se vaya la luz."""
+        n = f.stat().st_size if f.exists() else 0
+        try:
+            with open(f, "ab") as x:
+                x.write(b)
+                x.flush()
+                if seguro:
+                    os.fsync(x.fileno())
+        except OSError as e:
+            if f.exists():
+                os.truncate(f, n)
+            raise SinDisco(f"no cabe en {f.name}: {e}") from e
+
+    @staticmethod
+    def _al_disco(f: Path, b: bytes, seguro=True) -> None:
+        """Un fichero, entero o nada."""
+        parte = f.with_name(f".{f.name}.parte")
+        try:
+            with open(parte, "wb") as x:
+                x.write(b)
+                x.flush()
+                if seguro:
+                    os.fsync(x.fileno())
+            os.replace(parte, f)
+        except OSError as e:
+            parte.unlink(missing_ok=True)
+            raise SinDisco(f"no cabe {f.name}: {e}") from e
 
     def _añadir_apunte(self, e: ca.Apunte) -> None:
-        """Al disco antes que a ningún otro sitio: así una mesa que se apaga nunca firma dos apuntes distintos para el mismo paso."""
-        self._al_disco(self.dir / "apuntes.jsonl", cu.linea(e.s).encode() + b"\n", "ab")
+        """Al disco antes que a ningún otro sitio: así una mesa que se apaga nunca firma dos apuntes distintos para el mismo paso. Si no cabe es como si no se hubiera firmado, porque no lo ha visto nadie."""
+        with self._sin_vuelta(salvo=SinDisco):
+            self._detras(self.dir / "apuntes.jsonl", cu.linea(e.s).encode() + b"\n")
+
+    def _hay_sitio(self) -> None:
+        """Antes de firmar un paso: que quepa todo lo que deja. Son una docena de copias del añadido, y lo que escribieron los equipos, que ya está en el disco."""
+        hace = 12 * self.x.nbytes + sum((self.dir / "aportes" / x["archivo"]).stat().st_size for x in self.aportes)
+        if shutil.disk_usage(self.dir).free < hace:
+            self._hacer_sitio()
+            if (libre := shutil.disk_usage(self.dir).free) < hace:
+                raise SinDisco(f"quedan {libre >> 20} MB libres y hacen falta {hace >> 20}")
 
     def _aplicar_relevo(self, e: ca.Apunte, escribir=True) -> None:
         if escribir:
             self._añadir_apunte(e)
-        antes, self.vista_de = self.cad.manda, None
-        self.cad.sumar(e)
-        self._enseñar(e)
-        self._suceso("relevo", e.quien, hora=e.c["ms"] / 1000, de=antes, mandato=e.c["mandato"], votos=len(e.votos), motivo=e.c.get("motivo", ""))
-        self.votos = {m: v for m, v in self.votos.items() if m > self.cad.mandato}
+        with self._sin_vuelta() if escribir else nullcontext():
+            antes, self.vista_de = self.cad.manda, None
+            self.cad.sumar(e)
+            self._enseñar(e)
+            self._suceso("relevo", e.quien, hora=e.c["ms"] / 1000, de=antes, mandato=e.c["mandato"], votos=len(e.votos), motivo=e.c.get("motivo", ""))
+            self.votos = {m: v for m, v in self.votos.items() if m > self.cad.mandato}
 
     def _seguir(self, e: ca.Apunte, escribir=True) -> None:
         """Comprueba un apunte de otra mesa, rehace su paso y, si cuadra, lo aplica. Lanza Falsa si no; entonces no cambia nada. Los ficheros ya tienen que estar aquí."""
         with self.ojo:
-            self.cad.comprobar(e)
+            self.cad.comprobar(e, None if escribir else self._entonces(e))
             if e.tipo == "relevo":
                 return self._aplicar_relevo(e, escribir)
             try:
@@ -727,7 +847,7 @@ class MesaRelevo(ms.Mesa):
 
     @property
     def mando(self) -> bool:
-        return self.lista and not self.cambiando and self.cad.manda == self.cuenta.dir
+        return self.lista and not self.cambiando and self.cad.manda == self.cuenta.dir and not self._ya_firme()
 
     def _vista(self) -> tuple[ca.Cadena, list, list, list]:
         """La cadena con lo que ya se sabe y aún no está en ningún apunte: los sorteos que han salido y los repasos que han llegado."""
@@ -799,6 +919,7 @@ class MesaRelevo(ms.Mesa):
     def _cerrar(self, t: float) -> None:
         """Lo que va en el apunte, los números que salen y la firma. Después se aplica como lo aplicará cualquier otra mesa."""
         t0, a, (d, azar, repasos, fuera) = time.monotonic(), self.a, self._vista()
+        self._hay_sitio()
         entran, espera, cabs = [], [], {}
         for x in d.esperan.values():
             if not d.a_prueba(x["cuenta"]):
@@ -821,8 +942,12 @@ class MesaRelevo(ms.Mesa):
              "lr": z["lr"], "k": z["k"], "norma": z["norma"], "cambio": cu.sha(z["cambio"]), "huella": z["huella"], "fin": fin}
         e = ca.leer_apunte(self.cuenta.sellar("enjambre/paso", c))
         self.cad.comprobar(e)  # lo mismo que mirarán las demás: si no pasara, sería un fallo de aquí
-        self.aportes = []
-        self._aplicar(e, z, cabs)
+        abiertos, self.aportes = self.aportes, []
+        try:
+            self._aplicar(e, z, cabs)
+        except BaseException:
+            self.aportes = abiertos  # no se ha firmado nada que haya salido de aquí: siguen esperando
+            raise
         self.abiertos, self.fallos = {}, 0
         self.dichos, self.vista_de = [r for r in self.dichos if r not in repasos and r["de"] in self.cad.juicios], None
         self.abierto = self.cerrado = time.monotonic()
@@ -928,9 +1053,9 @@ class MesaRelevo(ms.Mesa):
                 ya[j]["hecho"] = True
 
     def _falta_copia(self) -> bool:
-        """¿Hay mesas siguiéndome y ninguna tiene todavía el último paso?"""
+        """¿Hay mesas siguiéndome y ninguna tiene todavía el último paso? Aquellas en las que no se puede entrar no cuentan: si me apago yo, a ellas no llegaría nadie."""
         ahora = time.monotonic()
-        van = [n for n, t in self.copias.values() if ahora - t < 4 * self.r["calla"]]
+        van = [n for q, (n, t) in list(self.copias.items()) if ahora - t < 4 * self.r["calla"] and self.mesas.entro(q) is not False]
         return bool(van) and max(van) < len(self.cad.es) and ahora - self.cerrado < self.r["copia"]
 
     def _esperando(self, d: ca.Cadena, nombre: str) -> int:
@@ -948,6 +1073,7 @@ class MesaRelevo(ms.Mesa):
             if quedan is not None and not r["fin"]:
                 r["quedan"] = quedan
             if r["huecos"]:
+                self.con_huecos[1].add(nombre)
                 r["vale"] = self.cuenta.sellar("enjambre/reparto", {"v": 1, "carrera": self.conf["id"], "mandato": self.cad.mandato, "paso": self.paso, "base": self.base, "equipo": nombre,
                                                                     "js": [h["j"] for h in r["huecos"]]})
             return r
@@ -991,7 +1117,7 @@ class MesaRelevo(ms.Mesa):
             x["archivo"], x["suyo"], x["cab"] = n, y | {"nombre": n}, ligera(cab, utiles)
             ca.leer_entrada(x["suyo"])
             self._al_disco(self.dir / "aportes" / n, b)
-            self._linea_en("recibidos", {"nombre": n, "id": ident, "f": f, "mv": mv})
+            self._linea_en("recibidos", {"nombre": n, "id": ident, "f": f, "mv": mv}, seguro=True)
             if mv >= 0:
                 self._hechos(p, js)
             if utiles:
@@ -1024,7 +1150,7 @@ class MesaRelevo(ms.Mesa):
             if not self._vista()[0].puede_repasar(r["de"], r["por"]):
                 raise No(409, "ese repaso no es tuyo o ya no hace falta")
             self._al_disco(self.dir / "aportes" / "repasos" / f"{r['id']}.sobre", b)
-            self._linea_en("dichos", r)
+            self._linea_en("dichos", r, seguro=True)
             self.dichos.append(r)
             print(f"repaso de {r['de'][:12]} por {r['por']}: {'bien' if r['bien'] else 'NO CUADRA'}, coseno {r['coseno']:.4f}, fichas cambiadas {r['cambiadas']:.3f}", flush=True)
             return {"bien": True, "acuse": self._acuse(r["id"], r["por"], repasa=r["de"])}
@@ -1134,9 +1260,22 @@ class MesaRelevo(ms.Mesa):
                 try:
                     self._cerrar_si_toca()
                 except Exception as e:  # noqa: BLE001  que un fallo no deje la mesa callada sin decir nada
+                    if isinstance(e, OSError) and not isinstance(e, FileNotFoundError):  # el disco. No es de ningún aporte: apartarlos no lo arregla, y de todos he dado recibo
+                        self._con_disco_malo(e)
+                        self.parar.wait(1.0)
+                        continue
                     print(f"NO PUEDO CERRAR EL PASO {self.paso}: {type(e).__name__} {e}", flush=True)
                     self._apartar()
                     self.parar.wait(0.2)
+
+    def _con_disco_malo(self, e: OSError) -> None:
+        """No puedo guardar el paso, así que ni lo firmo ni lo sigo. Se intenta unas cuantas veces, por si se hace sitio; si no, la mesa se cierra, y si mandaba los equipos eligen a otra."""
+        self.sin_disco += 1
+        print(f"NO PUEDO GUARDAR EL PASO {self.paso}, y no lo doy por hecho: {type(e).__name__} {e}", flush=True)
+        if self.sin_disco == INTENTOS:
+            self.avisa(f"Esta mesa no puede guardar el paso {self.paso} en el disco{', así que no lo firma y deja de mandar' if self.mando else ''} ({e}). Haz sitio y vuelve a abrirla: sigue por donde iba.")
+            self.lista = False
+            self.cerrar()
 
     def _vigia(self) -> None:
         while not self.parar.is_set():
@@ -1167,6 +1306,9 @@ class MesaRelevo(ms.Mesa):
             for h in grupo:
                 try:
                     self._mirar_una(h, quejas.get(h["url"]), ramas.get(h["url"]) if self.cad.ultimo == ultimo else None)
+                except SinDisco as e:  # no es cosa de ella
+                    self._con_disco_malo(e)
+                    break
                 except Exception as e:  # noqa: BLE001  de una mesa ajena puede venir cualquier cosa
                     self.mesas.resultado(h["url"], isinstance(e, (ca.Hora, Paciencia)))
                     print(f"{h['url']}: {type(e).__name__} {e}", flush=True)
@@ -1221,10 +1363,23 @@ class MesaRelevo(ms.Mesa):
     def _anunciarse(self) -> None:
         s = me.anuncio(self.cuenta, self.conf["id"], self.url)
         self.mesas.apuntar(s, {self.cuenta.dir})
-        for r in self.mesas.decir(self.mesas.urls({self.url}), "/mesa", s, self.cuenta):
-            for otro in ((r or {}).get("mesas") or [])[:me.TOPE]:
+        rs = [r for r in self.mesas.decir(self.mesas.urls({self.url}), "/mesa", s, self.cuenta) if r]
+        for r in rs:
+            for otro in (r.get("mesas") or [])[:me.TOPE]:
                 self.mesas.apuntar(otro, self.cad.pesos())
-        self.avisado = time.monotonic() + (30 * self.r["calla"] if len(self.mesas.por) > 1 else self.r["calla"] / 5)
+        self._si_entran([r.get("entro") for r in rs])
+        self.avisado = time.monotonic() + self.r["calla"] * (0.2 if len(self.mesas.por) < 2 else 30 if self.entran else 1)  # estoy sola; se sabe que se me puede encontrar; o todavía no
+
+    def _si_entran(self, dicen: list) -> None:
+        """Lo que dicen las demás mesas de la dirección que anuncio. Con que una entre, vale: que alguna diga que no puede ser cosa suya. Quien lleva esta tiene que saberlo, que desde dentro no se nota."""
+        si, no = sum(x is True for x in dicen), sum(x is False for x in dicen)
+        antes, self.entran = self.entran, True if si else False if no else self.entran
+        if self.entran is not antes:
+            texto = f"Se puede entrar en esta mesa desde fuera, por {self.url}: lo ha comprobado otra." if self.entran else (
+                f"NADIE PUEDE ENTRAR EN ESTA MESA por {self.url}: lo {'ha' if no == 1 else 'han'} probado {no} {'mesa y no le' if no == 1 else 'mesas y no les'} contesta. Abre ese puerto en el cortafuegos y en el router, o di con "
+                "--url la dirección buena. Mientras tanto copia la carrera, pero nadie contará con ella si se apaga la que manda.")
+            print(texto, flush=True)
+            self.avisa(texto)
 
     def _mirar_rama(self, h: dict, k: int, es: list[ca.Apunte]) -> None:
         n = len(self.cad.es)
@@ -1267,7 +1422,8 @@ class MesaRelevo(ms.Mesa):
         self.en_pie = [desde if 0 <= ahora - hasta < self.cad.larga / 2 else ahora, ahora]
         if ahora - self.en_pie_guardado > min(60.0, self.cad.larga / 10):
             self.en_pie_guardado = ahora
-            fo.guardar_json(self.dir / "en_pie.json", self.en_pie)
+            with suppress(OSError):  # sin sitio en el disco, otras cosas importan más
+                fo.guardar_json(self.dir / "en_pie.json", self.en_pie)
 
     def _copiada(self, quien: str, n: int) -> None:
         with self.ojo:
@@ -1293,13 +1449,13 @@ class MesaRelevo(ms.Mesa):
         for u in dict.fromkeys(urls):
             try:
                 b = me.hablar(u, "GET", f"/sobre?id={ident}&c={self.conf['id']}", espera=20.0, tope=self.cabe)
-                if cu.sha(b) == ident:
-                    parte = f.with_name(f".{f.name}.parte")
-                    parte.write_bytes(b)
-                    os.replace(parte, f)
-                    return True
-            except me.FALLOS:
+            except me.FALLOS as e:
+                if getattr(e, "codigo", 0) in (429, 503):
+                    self.frenada = time.monotonic()
                 continue
+            if cu.sha(b) == ident:
+                self._al_disco(f, b, seguro=False)
+                return True
         return False
 
     def _uno_mas(self, e: ca.Apunte, h: dict) -> None:
@@ -1327,7 +1483,7 @@ class MesaRelevo(ms.Mesa):
             desde = self.faltan.setdefault(e.id, time.monotonic())
             if h["paso"] - e.c.get("paso", 0) > self.a["copia_cada"]:  # no es que lo esconda: de lo de hace mucho, quien tiene poco disco ya no guarda los gradientes
                 self.avisar_tarde(e.c.get("paso", 0), h["paso"])
-            elif time.monotonic() - desde > self.r["calla"] and e.quien == self.cad.manda:
+            elif time.monotonic() - max(desde, self.frenada) > self.r["calla"] and e.quien == self.cad.manda:
                 self.objetar(e, f"no enseña un fichero que nombra: {x}")
             raise ConnectionError(f"no llega {x}") from None
         except Falsa as x:
@@ -1349,7 +1505,7 @@ class MesaRelevo(ms.Mesa):
             if (previo := d / "previos" / ident).exists():
                 os.replace(previo, f)
             elif (ya := self.sobres.get(ident)) and ya.exists():
-                f.write_bytes(ya.read_bytes())
+                self._al_disco(f, ya.read_bytes(), seguro=False)
             elif not self._bajar(ident, f, [h["url"], *self.mesas.urls({self.url})]):
                 raise NoEsta(ident)
 
@@ -1402,7 +1558,7 @@ class MesaRelevo(ms.Mesa):
             self.abierto, self.aportes, self.abiertos = None, [], {}
         try:
             if k < len(mios):
-                with self.ojo:
+                with self.ojo, self._sin_vuelta("pasarme a otra rama"):
                     self._rehacer(mios[:k])
             self._suceso("cambia de rama", self.cuenta.dir, deja=len(mios) - k)
             for e in es:
@@ -1413,7 +1569,8 @@ class MesaRelevo(ms.Mesa):
                 for e in mios:
                     mia.sumar(e)
                 if not ca.mejor(mia, self.cad):  # la otra falla antes de llegar a ser mejor: me quedo donde estaba
-                    self._rehacer(mios)
+                    with self._sin_vuelta("volver a mi rama"):
+                        self._rehacer(mios)
                     self.abierto = time.monotonic()
             raise
         finally:
@@ -1450,7 +1607,16 @@ class MesaRelevo(ms.Mesa):
     def conocido(self, nombre: str) -> bool:
         """Quien ya ha hecho algo que vale en esta carrera, o tiene ejercicios míos por entregar. Las cuentas nuevas no cuestan nada, pero sin eso comparten el sitio."""
         q = self.cad.cuentas.get(nombre)
-        return bool(q and q["buenos"] and not q["fuera"]) or any(h["equipo"] == nombre and not h["hecho"] for hs in list(self.repartidos.values()) for h in list(hs.values()))
+        if q and q["buenos"] and not q["fuera"]:
+            return True
+        if time.monotonic() > self.con_huecos[0]:  # se mira en cada petición, y en un paso hay miles: una vez por segundo
+            self.con_huecos = time.monotonic() + 1, {h["equipo"] for hs in list(self.repartidos.values()) for h in list(hs.values()) if not h["hecho"]}
+        return nombre in self.con_huecos[1]
+
+    def clase(self, nombre: str) -> int:
+        """Quien tiene trabajo comprobado; quien está empezando, y las mesas a las que he llegado yo en la dirección que anuncian; o nadie."""
+        q = self.cad.cuentas.get(nombre)
+        return ventana.TRABAJA if q and q["buenos"] and not q["fuera"] else ventana.EMPIEZA if nombre in self.mesas.relojes or self.conocido(nombre) else ventana.NADIE
 
     def cabeza(self, reto="") -> dict:
         """Por dónde voy, firmado. Lleva dentro el número que manda quien pregunta: así no sirve para otro, ni para más tarde."""
@@ -1458,11 +1624,11 @@ class MesaRelevo(ms.Mesa):
         es = c.es[:]
         h = {"carrera": self.conf["id"], "cuenta": self.cuenta.dir, "reto": reto[:64], "ms": int(time.time() * 1000), "manda": c.manda, "mandato": c.mandato, "apuntes": len(es),
              "ultimo": es[-1].id if es else self.conf["id"], "paso": c.paso, "fin": c.fin, "dados": len(self.repartidos.get(c.paso, {})), "recibidos": len(self.abiertos), "quejas": self.van_quejas,
-             "lista": self.lista, "anuncio": self.mesas.por.get(self.cuenta.dir, {}).get("s")}
+             "lista": self.lista and not self._ya_firme(), "anuncio": self.mesas.por.get(self.cuenta.dir, {}).get("s")}
         return h | {"firmada": self.cuenta.sellar("enjambre/cabeza", h)}
 
     def _solo_si_mando(self) -> None:
-        if not self.lista or self.cambiando:
+        if not self.lista or self.cambiando or self._ya_firme():
             raise No(503, "un momento: miro si hay otra mesa que mande")
         if not self.mando:
             raise No(421, f"no mando yo: manda {self.cad.manda}")
@@ -1498,17 +1664,19 @@ class MesaRelevo(ms.Mesa):
         if ruta == "/recibidos":
             return {"aportes": list(self.abiertos)}
         if ruta == "/mesas":
-            return {"mesas": self.mesas.anuncios()}
+            return {"mesas": self.mesas.anuncios(self.cuenta.dir)}
         return {"quejas": [x["s"] for x in list(self.quejas.values())]} if ruta == "/quejas" else {"votos": [s for v in list(self.votos.values()) for s in v.values()]}
 
     def escribir(self, ruta: str, q: dict, nombre: str, cuerpo: bytes) -> dict:
         self._es_esta(q)
         try:
             if ruta == "/mesa":
-                nueva = self.mesas.apuntar(json.loads(cuerpo), self.cad.pesos())
-                if nueva:
+                donde = lambda: {q: x["url"] for q, x in list(self.mesas.por.items())}
+                antes = donde()
+                if self.mesas.apuntar(json.loads(cuerpo), self.cad.pesos()) and donde() != antes:  # si solo lo renueva, no: se estarían saludando las dos sin parar
                     self.avisado = 0.0  # que ella también sepa de mí
-                return {"mesas": self.mesas.anuncios()}
+                    self.despierta.set()  # y a ver si se puede entrar en la suya
+                return {"mesas": self.mesas.anuncios(self.cuenta.dir), "entro": self.mesas.entro(nombre)}
             if ruta == "/voto":
                 return self.recibir_voto(json.loads(cuerpo))
             if ruta == "/queja":
@@ -1516,8 +1684,9 @@ class MesaRelevo(ms.Mesa):
                     return {"nueva": self._apuntar_queja(json.loads(cuerpo))}
             if ruta == "/tienes":  # de lo que tengo sin apuntar, otra vez el recibo: el primero pudo perderse por el camino
                 with self.ojo:
-                    ids, de = [i for i in json.loads(cuerpo)["ids"] if type(i) is str][:200], {x["suyo"]["id"]: x["suyo"]["cuenta"] for x in self.aportes}
-                    return {"faltan": [i for i in ids if i not in de and i not in self.cad.ids], "acuses": [self._acuse(i, de[i]) for i in ids if i in de] if self.mando else []}
+                    ids = [i for i in json.loads(cuerpo)["ids"] if type(i) is str][:200]
+                    de = {x["suyo"]["id"]: (x["suyo"]["cuenta"], {}) for x in self.aportes} | {r["id"]: (r["por"], {"repasa": r["de"]}) for r in self.dichos}
+                    return {"faltan": [i for i in ids if i not in de and i not in self.cad.ids and i not in self.cad.repasados], "acuses": [self._acuse(i, de[i][0], **de[i][1]) for i in ids if i in de] if self.mando else []}
             if ruta == "/tengo":
                 n = self.cad.sitios.get(json.loads(cuerpo)["ultimo"], 0)
                 if n and nombre != self.cuenta.dir:
@@ -1626,14 +1795,27 @@ def servir(a) -> None:
         raise SystemExit("esa carrera es de las de invitación: sin --cuenta")
     ip = os.environ.get("PUBLIC_IPADDR")  # una máquina alquilada sabe su dirección de fuera
     url = a.url or (f"http://{ip}:{os.environ.get(f'VAST_TCP_PORT_{a.puerto}', a.puerto)}" if ip else f"http://127.0.0.1:{a.puerto}")
-    m = MesaRelevo(carpeta, cuenta, url, urls, a.publica)
+    try:
+        m = MesaRelevo(carpeta, cuenta, url, urls, a.publica)
+    except SinDisco as e:
+        estado.decir("error", texto=NO_CABE, grave=True)
+        estado.cerrar()
+        raise SystemExit(f"{NO_CABE}: {e}") from None
     if not me.direccion_buena(url, m.mesas.local):
-        print(f"AVISO: nadie de fuera puede llegar a {url}: di con --url cómo se llega a esta mesa. Así puede seguir la carrera, pero no relevar a la que manda", flush=True)
+        texto = f"Nadie de fuera puede llegar a {url}: di con --url cómo se llega a esta mesa. Así puede seguir la carrera, pero no relevar a la que manda."
+        print(f"AVISO: {texto}", flush=True)
+        estado.decir("aviso", texto=texto)
     m.paquetes = getattr(a, "paquetes", "")
+    m.avisa, m.morir = lambda texto: estado.decir("aviso", texto=texto), lambda: (estado.cerrar(), os._exit(1))
     m.al_cambiar = lambda: (estado.cadena(m.cad, cuenta.dir), estado.fase("esperando", "mando yo" if m.mando else "sigo a la que manda"))
     w = ms.servidor(m, a.puerto)
+    m.cerrar = lambda: threading.Thread(target=lambda: (m.apagar(), w.shutdown()), daemon=True).start()
     for s in (signal.SIGTERM, signal.SIGINT, *([signal.SIGBREAK] if hasattr(signal, "SIGBREAK") else [])):
         signal.signal(s, lambda *_: (m.apagar(), threading.Thread(target=w.shutdown, daemon=True).start()))
     print(f"mesa {cuenta.dir} en el puerto {w.server_port}: carrera {m.conf['id'][:12]}, paso {m.paso}, huella {m.viejos[m.paso][1][:12]}; manda {m.cad.manda}", flush=True)
     w.serve_forever()
+    if m.sin_disco >= INTENTOS:
+        estado.decir("error", texto=NO_CABE, grave=True)
     estado.cerrar()
+    if m.sin_disco >= INTENTOS:
+        raise SystemExit(NO_CABE)

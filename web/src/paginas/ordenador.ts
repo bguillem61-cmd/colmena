@@ -56,6 +56,8 @@ export function vista(e: EstadoLocal, a: AjustesLocal | null): Vista {
   if (e.ensenar?.encendido) return di(m.ensenar.mando, [m.ensenar.mandoTexto], null, null, "", "ensenando"); // la tarjeta no se comparte
   if (e.fase === "parado") {
     const mala = e.avisos?.find((x) => x.codigo === "cartera");
+    // Quien no puede ayudar lo sabe antes de leer el aviso y de bajar nada. La razón la escribe el programa, en español.
+    if (puede && e.red?.no_cabe) return di(m.noCabe, [m.noCabeTexto], "preguntar", null, idioma === "es" ? `${e.red.no_cabe.charAt(0).toUpperCase()}${e.red.no_cabe.slice(1)}.` : "");
     if (puede && !aceptado(a)) return di(m.primera.titular, [m.primera.texto], "empezar");
     if (puede) return di(m.frases.parado!, [m.cuando(a?.pausa_en_uso !== false, a?.solo_enchufado !== false)], "empezar");
     if (e.red === null) return di(m.sinRed, [m.sinRedTexto], "preguntar");
@@ -213,7 +215,7 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
     const hechos = [aceptado(ajustes), e.modelo?.listo === true, typeof e.equipo?.fichas_s_mil === "number"];
     // Volver a bajar la IA no es empezar de cero, y bajarla para usarla en privado tampoco.
     const ensena = e.ensenar?.encendido === true;
-    const primera = tiene("trabajar") && ajustes !== null && !(hechos[0] && hechos[2]) && !ensena && (e.encendido === true || e.fase === "parado");
+    const primera = tiene("trabajar") && ajustes !== null && !(hechos[0] && hechos[2]) && !ensena && !(e.red?.no_cabe && e.fase === "parado") && (e.encendido === true || e.fase === "parado");
     mando.dataset.fase = v.fase;
     fase.hidden = false;
     ponTexto(fase, m.fases[v.fase] ?? "");

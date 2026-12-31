@@ -47,18 +47,25 @@ type equipo struct {
 }
 
 // recoge espera la siguiente pregunta. "" si no hay ninguna en un rato corto.
-func (e *equipo) recoge() string {
+func (e *equipo) recoge() string { e.x.t.Helper(); return e.pide(1, 0) }
+
+func (e *equipo) pide(libres, pagadas int) string {
 	e.x.t.Helper()
 	ctx, fin := context.WithTimeout(context.Background(), 700*time.Millisecond)
 	defer fin()
 	e.ms++ // dos sondeos en la misma milésima serían el mismo mensaje
-	s, _ := sobre.Cerrar(e.x.red.Contestador, tipos.TSondeo, enlace.CuerpoSondeo{V: 1, Red: e.x.red.Red.Contratos.Liquidador, Puerta: e.x.nombre(), Ms: e.x.red.Reloj.Ahora().UnixMilli() + e.ms, Libres: 1})
+	s, _ := sobre.Cerrar(e.x.red.Contestador, tipos.TSondeo, enlace.CuerpoSondeo{V: 1, Red: e.x.red.Red.Contratos.Liquidador, Puerta: e.x.nombre(), Ms: e.x.red.Reloj.Ahora().UnixMilli() + e.ms, Libres: libres, Pagadas: pagadas})
 	var r enlace.RespuestaSondeo
 	if _, err := enlace.Pedir(ctx, e.x.c, "POST", e.x.s.URL+"/v1/sondeo", enlace.ConSobre{Sobre: s}, &r, 1<<20); err != nil || r.Pregunta == nil {
 		for e.x.p.sondeos.Load() > 0 { // que la puerta se entere de que ya no hay nadie esperando
 			time.Sleep(5 * time.Millisecond)
 		}
 		return ""
+	}
+	e.x.p.correo.mu.Lock()
+	defer e.x.p.correo.mu.Unlock()
+	if q := e.x.p.correo.preguntas[cual{r.Pregunta.ID, falsos.Dir(e.x.red.Contestador)}]; q == nil || r.Pagada != (q.paga != "") {
+		e.x.t.Errorf("la puerta dice que está pagada: %v, y no es así", r.Pagada)
 	}
 	return r.Pregunta.ID
 }
@@ -147,6 +154,63 @@ func TestPagadaPasaAntes(t *testing.T) {
 	quiero := []string{pagadas[0], pagadas[1], pagadas[2], gratis[0], pagadas[3], pagadas[4], pagadas[5], gratis[1], gratis[2], gratis[3]}
 	if !slices.Equal(salen, quiero) {
 		t.Fatalf("orden:\n%v\nse esperaba\n%v", salen, quiero)
+	}
+}
+
+// Al equipo que está contestando y le cabe una pagada se le da en cuanto llega, y ninguna otra. Una que no llegó a recibir sale la primera de las suyas, pero no antes
+// que una pagada.
+func TestPagadaAunqueEsteContestando(t *testing.T) {
+	red := falsos.NuevaRed(1, 200, 2, 20)
+	x := montar(t, red, cortos)
+	e := x.conEquipo()
+	k := falsos.Clave()
+	red.Recargar(falsos.Dir(k), veces(9))
+	pon := func(k *ecdsa.PrivateKey) string {
+		t.Helper()
+		q, _ := x.pregunta("hola")
+		if k != nil {
+			q = paga(k, red.Red.Contratos.Liquidador, q)
+		}
+		if c := x.enviar(q); c != "" {
+			t.Fatal(c)
+		}
+		return q.ID
+	}
+	uno, dos := pon(nil), pon(nil)
+	if id := e.pide(0, 1); id != "" {
+		t.Fatal("solo le cabe una pagada, y le da otra")
+	}
+	hecho := make(chan string, 1)
+	go func() { hecho <- e.pide(0, 1) }() // ya está esperando cuando llega
+	time.Sleep(100 * time.Millisecond)
+	p1 := pon(k)
+	if id := <-hecho; id != p1 {
+		t.Fatalf("le da %q", id)
+	}
+	e.acaba(p1, true)
+	p2 := pon(k)
+	if id := e.pide(0, 0); id != "" {
+		t.Fatal("no le cabe nada, y le da una")
+	}
+	// Una sin pagar que se perdió por el camino.
+	c := x.p.correo
+	c.mu.Lock()
+	b := c.buzon(falsos.Dir(red.Contestador))
+	for _, q := range b.cola {
+		if q.id == dos {
+			c.sacar(q)
+			q.situacion = entregada
+			c.devuelve(q)
+			break
+		}
+	}
+	c.mu.Unlock()
+	for i, quiero := range []string{p2, dos, uno, ""} {
+		if id := e.recoge(); id != quiero {
+			t.Fatalf("la %d es %q", i, id)
+		} else if id != "" {
+			e.acaba(id, true)
+		}
 	}
 }
 
