@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c1",
-   "numero": 1798685079,
-   "modo": "ya",
-   "orden": "export PIDE=98685066666; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 2; python3 -c 'print(\"hecho 98685066666\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "470aeaf5adca037f47edc2c34f9225106b126167850b228a8b91c66a076ff773"
-  },
-  {
-   "nombre": "c1",
    "numero": 1798685372,
    "modo": "ya",
    "orden": "export PIDE=98685371220; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'openssl smime -encrypt -aes256 -binary -outform DER -in /w/ensena/cartera.json -out /tmp/g5.der /w/verdad/rsa.crt && ls -la /tmp/g5.der'; python3 -c 'print(\"hecho 98685371220\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ed09cf7d05abcd7ce0a90dbf138ba021404b427ca15d86271680bb883b3659e9"
+  },
+  {
+   "nombre": "c1",
+   "numero": 1798688017,
+   "modo": "ya",
+   "orden": "export PIDE=98688011949; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98688011949\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "889872af5939e9ae8252e59d7662fa89af9148325280b795ba1905f85bc4f307"
   }
  ]
 }
