@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "x1",
-   "numero": 1798706962,
-   "modo": "ya",
-   "orden": "export PIDE=98706961084; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/baja.log | cut -c1-100; for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; red ensena --puede --datos /w/ensena'; python3 maquina.py lanza mesa -- red mesa --abrir --url http://127.0.0.1:9500 --si --datos /w/mesa -- --segundos 120 --plazo 300; python3 maquina.py lanza ensena -- red ensena --mesa http://127.0.0.1:9500 --si --una --datos /w/ensena --ensayar-examen 120; python3 -c 'print(\"hecho 98706961084\")'",
-   "paquete": "mandos/x1-1798706962.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "e4883c8add1b17f420fe61ed27b83d622c1304f5c5069efe16a0c09962e50eee"
-  },
-  {
-   "nombre": "x1",
    "numero": 1798707061,
    "modo": "ya",
    "orden": "export PIDE=98707060599; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/baja.log | cut -c1-90; echo MESA; tail -4 /w/r/verdad/mesa.log | cut -c1-300; echo ENSENA; tail -6 /w/r/verdad/ensena.log | cut -c1-300; ls /w/ensena /w/ensena/ensenar 2>/dev/null; tail -5 /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; df -h /w | tail -1' 50; python3 -c 'print(\"hecho 98707060599\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/x1-1798707341.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "4295a55e52de6632a502d45a4b4293e5f96cd2ffb592050c632498d55e1c9ba6"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798707405,
+   "modo": "ya",
+   "orden": "export PIDE=98707404262; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -5 /w/r/verdad/ensena.log | cut -c1-260; tail -3 /w/r/verdad/mesa.log | cut -c1-240; tail -c 700 /w/ensena/ensenar/registro.txt; echo; tail -4 /w/ensena/registro.txt | cut -c1-240; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707404262\")'",
+   "paquete": "mandos/x1-1798707405.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "2a80e7ed846f48cde4f5c2f08d449661a7dd02c37e8a164bfd840596d72775a5"
   }
  ]
 }
