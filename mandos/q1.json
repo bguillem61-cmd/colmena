@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q1",
-   "numero": 1798694646,
-   "modo": "ya",
-   "orden": "export PIDE=98694635661; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 4; python3 -c 'print(\"hecho 98694635661\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "fcf9c4c1343e4299c61b179d2f130a8a87fdfdcb0a38bb5c01d352905085d2b7"
-  },
-  {
-   "nombre": "q1",
    "numero": 1798694713,
    "modo": "ya",
    "orden": "export PIDE=98694712965; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98694712965\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/q1-1798696249.tgz",
    "sha": "446d2f6964a6185179ef7ce17876965d693b4451237f7d0e27a2ba0de2a6fdbf",
    "firma": "a1f15a5add08fb85ffa52f4807dbc5ef4fabee7c1995fa2efa8dfac3873bd06a"
+  },
+  {
+   "nombre": "q1",
+   "numero": 1798696267,
+   "modo": "ya",
+   "orden": "export PIDE=98696266594; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; mkdir -p /w/ensena'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98696266594\")'",
+   "paquete": "mandos/q1-1798696267.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "ffedefad666f2b3477ddd1e5bf4b284b3d22e8ff309d5ea238988c962ea9ba10"
   }
  ]
 }
