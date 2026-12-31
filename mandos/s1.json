@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798680839,
-   "modo": "ya",
-   "orden": "export PIDE=98680834604; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/a/*/mesas/propia); tail -5 $D/sucesos.jsonl 2>/dev/null | cut -c1-160; wc -l $D/diario.jsonl' 25; python3 -c 'print(\"hecho 98680834604\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "705225576857bdb2637e448215e657c1eb71ba4eeec3516a73055782791b5fe5"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798680925,
    "modo": "ya",
    "orden": "export PIDE=98680924253; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/a/*/mesas/propia); tail -5 $D/sucesos.jsonl 2>/dev/null | cut -c1-160; cut -c1-120 $D/diario.jsonl 2>/dev/null | tail -3' 25; python3 -c 'print(\"hecho 98680924253\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "0683b5a2e3427d469a7cfbd1d8360d9f103b6480cda751cc22505c68ffbc04b2"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798681121,
+   "modo": "ya",
+   "orden": "export PIDE=98681121125; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98681121125\")'",
+   "paquete": "mandos/s1-1798681121.tgz",
+   "sha": "a7d251a2158d548f0b2a892e8858fd2146ced47c147458081cb6c0094a06dbb2",
+   "firma": "c14028f34b40b6610ab1ce6ae113c8b133d69803e20cb2c584261b267aad6388"
   }
  ]
 }
