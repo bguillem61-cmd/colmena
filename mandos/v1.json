@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798682699,
-   "modo": "ya",
-   "orden": "export PIDE=98682693541; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira sigue puerta --lineas 2; python3 -c 'print(\"hecho 98682693541\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "936d8f07df8d05c770d86476e0f8255f0512916722cd97d3d47f452c58d6d4ff"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798682764,
    "modo": "ya",
    "orden": "export PIDE=98682763446; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para sigue; python3 maquina.py para puerta; python3 -c 'print(\"hecho 98682763446\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b7060b0e7b9eedea5201f8b1b1eb418101babe05da7551d7dbfbee974bec4e5c"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798685449,
+   "modo": "ya",
+   "orden": "export PIDE=98685448918; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira sigue puerta --lineas 3; python3 -c 'print(\"hecho 98685448918\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "7e45bef164e8a07b41b694c1dc2e3b8b972deb6673e3b30f562356fa5e23ebd0"
   }
  ]
 }
