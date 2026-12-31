@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798682536,
-   "modo": "ya",
-   "orden": "export PIDE=98682536040; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py sh 'rm -rf /w/mesa/mesas; echo hecho'; python3 maquina.py lanza mesa -- colmena mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://136-36-139-116.sslip.io:50497 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 90 --repasar-cada 1 --minutos 27 --plazo 300; python3 -c 'print(\"hecho 98682536040\")'",
-   "paquete": "mandos/s1-1798682536.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "5ec8bc0f72945fd36d2a11d24a198e5f0afb88f7863ebc8c5ac708d879a26c84"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798682542,
    "modo": "ya",
    "orden": "export PIDE=98682537014; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/mesa.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98682537014\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "46857f2bee06d28e393fe5cf2748e7f21067e81a551380809ead852c9450a41e"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798682804,
+   "modo": "ya",
+   "orden": "export PIDE=98682785478; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/* <<P\nimport json,sys,os,glob\nfor d in sys.argv[1:]:\n    c=json.load(open(d+\"/mesa.json\")); print(c[\"id\"][:12],\"sigue\",str(c.get(\"sigue_a\"))[:12],\"minutos\",c[\"ajustes\"][\"minutos\"],\"segundos\",c[\"ajustes\"].get(\"segundos\"))\n    f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP\ntail -2 /w/r/verdad/mesa.log | cut -c1-200' 25; python3 -c 'print(\"hecho 98682785478\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "68c4bc7d0a765f183360dbfafc8a9a318d12029c96f3b0c1192617b94f3686f1"
   }
  ]
 }
