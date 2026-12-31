@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798682189,
-   "modo": "ya",
-   "orden": "export PIDE=98682188773; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98682188773\")'",
-   "paquete": "mandos/s1-1798682189.tgz",
-   "sha": "1b34a56c4737ab7b29172a2f1e94cbab17dc77fce452eabe5e417c4ad652828b",
-   "firma": "f52415b8361a1487af72558b808d55704a3ae6422f69374cd72aca7e1f1fc715"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798682234,
    "modo": "ya",
    "orden": "export PIDE=98682233957; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98682233957\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "8faa945435b13eef396b0011ae64cfa377f383641995f4fc390203a8fe2563b9"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798682536,
+   "modo": "ya",
+   "orden": "export PIDE=98682536040; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py sh 'rm -rf /w/mesa/mesas; echo hecho'; python3 maquina.py lanza mesa -- colmena mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://136-36-139-116.sslip.io:50497 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 90 --repasar-cada 1 --minutos 27 --plazo 300; python3 -c 'print(\"hecho 98682536040\")'",
+   "paquete": "mandos/s1-1798682536.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "5ec8bc0f72945fd36d2a11d24a198e5f0afb88f7863ebc8c5ac708d879a26c84"
   }
  ]
 }
