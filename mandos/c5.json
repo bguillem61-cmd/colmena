@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798689620,
-   "modo": "ya",
-   "orden": "export PIDE=98689619515; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w; pgrep -af \"red servidor|enjambre.mesa\" | grep -v pgrep | cut -c1-120 | head -3; curl -s -o /dev/null -m 5 -w \"puerta %{http_code}\\n\" http://127.0.0.1:8101/v1/salud' 25; python3 -c 'print(\"hecho 98689619515\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "4747c81836c3e5398741d07adb3707bcd7e32c9b2657e4910ea7abab0e3109a4"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798689669,
    "modo": "ya",
    "orden": "export PIDE=98689657709; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv /w/mesa /w/mejora-8; ls /w | tr \"\\n\" \" \"; pgrep -af \"servidor --red\" | grep -v pgrep | wc -l' 45; python3 -c 'print(\"hecho 98689657709\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c5-1798690437.tgz",
    "sha": "cf8e8351539b5fb85078400e697144e8882fae06ddbe4328f08a84183ab6968b",
    "firma": "1d6cc231b559df3e0123fccf07a30f0858e2e3874776633f2680e8eb4b1add92"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798690465,
+   "modo": "ya",
+   "orden": "export PIDE=98690464615; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para puerta; python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://220-86-159-73.sslip.io:17089 --anunciar p17089.220-86-159-73.sslip.io --cartera /w/carteras/g3,/w/carteras/g4 --pedir-sillas --arbitro --responsable Vecino-c5 --contacto vecino@local --pais PL --puerto-mesa 8090 --url-mesa http://220-86-159-73.sslip.io:17018; python3 -c 'print(\"hecho 98690464615\")'",
+   "paquete": "mandos/c5-1798690465.tgz",
+   "sha": "74a7ba4d46e0ccccd5015466cd22af8af2f8c97ee7ef719fefd61ba2b847e587",
+   "firma": "8fad62f9602a00dcc965c7c7bec232bf9bbc3ff3680bcf67ca9c6852364413ec"
   }
  ]
 }
