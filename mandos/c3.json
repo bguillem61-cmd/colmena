@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798679040,
-   "modo": "ya",
-   "orden": "export PIDE=98679040107; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 76-71-171-67.sslip.io 27018=8090 27268=8101; python3 maquina.py lanza mesa -- colmena mesa --abrir --datos /w/mesa --url http://76-71-171-67.sslip.io:27018 --puerto 8090 --si -- --minutos 90 --segundos 300; python3 maquina.py sh 'sleep 20; tail -5 /w/r/verdad/mesa.log; colmena ensena --puede; colmena --version' 60; python3 -c 'print(\"hecho 98679040107\")'",
-   "paquete": "mandos/c3-1798679040.tgz",
-   "sha": "0dab7a8e96d9605f666a1f051a863132c154cd4b04db7348cb2ec799827754b1",
-   "firma": "2217b5cc7ffc3df56ad649cba725b1f0810f1e5e6bcd5df875ef7d4910ee8622"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798679112,
    "modo": "ya",
    "orden": "export PIDE=98679111962; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -4 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu,pcie.link.gen.current --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98679111962\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a5dced5cdc641ad2bed87f57561bb052ff809e630c0288ac7a2b7ef74c9260eb"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798680619,
+   "modo": "ya",
+   "orden": "export PIDE=98680608659; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash /w/verdad/prepara.sh 2>&1 | tail -4' 280; python3 -c 'print(\"hecho 98680608659\")'",
+   "paquete": "mandos/c3-1798680619.tgz",
+   "sha": "4df81ce423f160547ee43c5a654da2c9e8c6a4f83f3b911594ae42d9d1e7832d",
+   "firma": "9ccb15fecdd6ed564b44e835e019b09ac06a9bad2418874192135247a0973f50"
   }
  ]
 }
