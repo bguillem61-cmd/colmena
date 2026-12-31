@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798696237,
-   "modo": "ya",
-   "orden": "export PIDE=98696237114; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-a; python3 maquina.py para mesa; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696237114\")'",
-   "paquete": "mandos/z2-1798696237.tgz",
-   "sha": "a6ffd239810d589e020fca5219444b0b7039e9fb408c6d3df4f966eb88f377b5",
-   "firma": "583f3faa457e4f39c5d31e1cdb10f42cf12e606e892c86f1848cfcd4f1ad5b8e"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798696283,
    "modo": "ya",
    "orden": "export PIDE=98696277873; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://142-126-82-146.sslip.io:35153 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://142-126-82-146.sslip.io:35167 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98696277873\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b32a2fcc4de6a492dbfb7a88262b0b399265b8b81892c5fccb82d287ada889df"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798696699,
+   "modo": "ya",
+   "orden": "export PIDE=98696698684; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")] if os.path.exists(d+\"recibidos.jsonl\") else []; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")] if os.path.exists(d+\"repasos.jsonl\") else []; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-6:])\nP\ngrep -a \"pagad\\|cuentas publ\\|pagos\" /w/r/verdad/serv-a.log | tail -3 | cut -c1-260' 30; python3 -c 'print(\"hecho 98696698684\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "70cc007fea5a04be601cc95bb3077ceba519d313e830e5d9ca3648e89aced627"
   }
  ]
 }
