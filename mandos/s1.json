@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798683596,
-   "modo": "ya",
-   "orden": "export PIDE=98683595499; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"enseña unas cuentas\" /w/r/verdad/serv-a.log | head -3 | cut -c1-250; grep -a \"enseña unas cuentas\" /w/r/verdad/serv-a.log | grep -o \"de=[0-9]* epoca=[0-9]*\" | sort | uniq -c' 30; python3 -c 'print(\"hecho 98683595499\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "73f1f04594f1f55b8b589bb21dad1bf6f35aa76bdf941ae03a98066725e2ef6c"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798683631,
    "modo": "ya",
    "orden": "export PIDE=98683626765; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"])\nP\ngrep -a \"epoca=2\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\" | tail -6 | cut -c1-260' 25; python3 -c 'print(\"hecho 98683626765\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798683871.tgz",
    "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
    "firma": "66fa245f3d9fc6a373496ba33a61fd01776c5a6c516ddabd04482d41815542c9"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798683905,
+   "modo": "ya",
+   "orden": "export PIDE=98683904949; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP\ngrep -a \"epoca=2\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\" | tail -6 | cut -c1-260' 25; python3 -c 'print(\"hecho 98683904949\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "8d9fd55e863c4b3473421047d37a695f23d8a9382088a2e5377bb0057504fc01"
   }
  ]
 }
