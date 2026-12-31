@@ -246,6 +246,30 @@ def test_a_quien_trae_muchos_equipos_le_toca_por_cada_uno(monkeypatch):
     assert 100 < dejan["una"] < 450 and 2500 < dejan["universidad"] < 3200, dejan
 
 
+def test_cien_recien_llegados_no_dejan_atras_a_la_mesa_que_copia(de_fuera, monkeypatch):
+    """Ella también es de «los que empiezan», y es una sola. Con lo que se puede gastar repartido por cuentas, con cien nuevos de golpe se quedó once pasos atrás."""
+    a, tocan, deja = de_fuera, {}, ventana.Reparto.deja
+    a.mesa.clase = lambda q: ventana.TRABAJA if q == a.k.dir else ventana.EMPIEZA
+
+    def apunta(r, sitio, cuanto, partes=1):
+        tocan[sitio] = partes
+        return deja(r, sitio, cuanto, partes)
+    monkeypatch.setattr(ventana.Reparto, "deja", apunta)
+    nuevas = [cu.Cuenta.nueva() for _ in range(6)]
+    for _ in range(2):
+        for k in nuevas:
+            a.firma("127.0.80.1", k)
+        a.firma("127.0.81.1", nuevas[0])
+    assert tocan["127.0.80.1"] == tocan["127.0.81.1"] == 1
+    q = ventana.Quienes()
+    for i in range(6):
+        q.firma("9.9.9.9", f"0x{i}", ventana.EMPIEZA)
+    assert (q.cuantas("9.9.9.9", ventana.EMPIEZA), q.partes("9.9.9.9", ventana.EMPIEZA)) == (6, 1), "sitio para sus conexiones sí tienen"
+    for i in range(4):
+        q.firma("9.9.9.9", f"0x{i}", ventana.TRABAJA)
+    assert q.partes("9.9.9.9", ventana.TRABAJA) == 4
+
+
 def test_decir_que_ahora_no_no_gasta_un_hilo(de_fuera, monkeypatch):
     """A la red que ya ha gastado lo suyo se le contesta enseguida, sin leer lo que pide, y no se le cuelga hasta pasado un rato. Mil hilos durmiendo hacían que a cada equipo se le tardara diez veces más en
     contestar. En cuanto vuelve a tener, se le atiende."""

@@ -58,18 +58,20 @@ func (c Comienzos) releva(b, a *premios.Registros, corte int64) bool {
 // laOtra busca, entre las que se podrían pagar, una que compita con la elegida: de otro puesto, con trabajo comprobado y sin que una releve a la otra.
 func (a *Asiento) laOtra(l eleccion, corte int64) *DosCarreras {
 	c := a.comienzos()
-	abre := func(r *premios.Registros) int {
+	abre := func(r *premios.Registros) (quien common.Address, puesto int) { // se compara la cuenta: el mismo puesto puede haber cambiado de manos esa semana
 		quien, ms, _ := r.Abrio()
 		i, _ := a.r.Sillas().De(quien, ms/1000)
-		return i + 1
+		return quien, i + 1
 	}
-	i := slices.IndexFunc(l.todas, func(x candidata) bool { return x.s == l.s })
-	mia := l.todas[i]
+	mia := l.todas[slices.IndexFunc(l.todas, func(x candidata) bool { return x.s == l.s })]
+	yo, mio := abre(mia.r)
 	for _, x := range l.todas {
-		if x.s == l.s || x.s.T == 0 || abre(x.r) == abre(mia.r) || c.releva(x.r, mia.r, corte) || c.releva(mia.r, x.r, corte) {
+		if x.s == l.s || x.s.T == 0 {
 			continue
 		}
-		return &DosCarreras{[2]string{mia.s.Carrera, x.s.Carrera}, [2]int{abre(mia.r), abre(x.r)}}
+		if q, suyo := abre(x.r); q != yo && !c.releva(x.r, mia.r, corte) && !c.releva(mia.r, x.r, corte) {
+			return &DosCarreras{[2]string{mia.s.Carrera, x.s.Carrera}, [2]int{mio, suyo}}
+		}
 	}
 	return nil
 }

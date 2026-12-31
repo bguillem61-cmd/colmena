@@ -340,7 +340,7 @@ type EnsenarVista struct {
 	U       string `json:"u"` // de las unidades de la semana, las que se crean por esto
 	Cuentas int    `json:"cuentas"`
 	Fichas  int64  `json:"fichas"`
-	Mejora  *int64 `json:"mejora,omitempty"` // lo que mejoró el modelo según la nota, en milésimas de punto. Falta si no la hubo
+	Mejora  *int64 `json:"mejora,omitempty"` // la mejora que se paga con su nota, sin lo que ya dijeron las anteriores, en milésimas de punto. Falta si no la hubo
 }
 
 func deEnsenar(x *libro.Ensenado) *EnsenarVista {

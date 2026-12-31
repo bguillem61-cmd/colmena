@@ -817,6 +817,9 @@ class EquipoCuenta(eq.Equipo):
             return "luego"
         if y.get("negado") == ahora:  # en este paso ya me ha dicho que no: hasta el siguiente no se le mandan otra vez tantos megas
             return "bien"
+        paso, hasta = y.get("espera", (-1, 0.0))
+        if paso == g.cad.paso and time.monotonic() < hasta:
+            return "luego"
         try:
             try:
                 r = json.loads(linea.pedir("POST", ruta, sobre, espera=300, insiste=0))
@@ -827,7 +830,9 @@ class EquipoCuenta(eq.Equipo):
             if self._con_acuse(y, r.get("acuse")) or r.get("ya") and not r.get("acuse") and self._me_lo_creo(y):
                 return "bien"
         except eq.Rechazado as e:
-            if e.codigo in (425, 429):  # va por turnos, o mi hora va por delante: se manda otra vez
+            if e.codigo in (425, 429):  # va por turnos, o mi hora va por delante: se manda otra vez, pero no al momento. Son 19 MB: cien recién llegados mandándolos sin parar tumbarían la línea de la mesa
+                s = self.conf["ajustes"]["segundos"]
+                y["espera"] = g.cad.paso, time.monotonic() + (s if "por turnos" in str(e) else min(5.0, s / 4))  # los sitios de las cuentas nuevas son por paso: hasta el siguiente no hay más
                 return "luego"
             if e.codigo == 403 and ruta == "/aporte":
                 self.subidor.fuera = str(e)

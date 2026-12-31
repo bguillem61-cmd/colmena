@@ -429,7 +429,7 @@ export const es = {
       `Cada semana dura ${semana} y la primera es la 0. Al acabar se espera ${espera} para comprobarla. Después quedan ${freno} para frenar errores.`,
     semana: "Semana",
     porEnsenar: (parte: string, carteras: number, mejora: string | null) =>
-      `Por enseñar a la IA: ${parte} de cada 100 monedas nuevas, para ${carteras === 1 ? "una cartera" : `${carteras} carteras`}. ${mejora === null ? "Sin examen esa semana" : `En el examen mejoró ${mejora} puntos`}.`,
+      `Por enseñar a la IA: ${parte} de cada 100 monedas nuevas, para ${carteras === 1 ? "una cartera" : `${carteras} carteras`}. ${mejora === null ? "Sin examen esa semana" : `Con la nota de esa semana se pagan ${mejora} puntos de mejora que no se habían pagado antes`}.`,
     sinPorEnsenar: "Alguien enseñó a la IA, pero menos carteras de las que hacen falta: por eso no se pagó.",
     verMoneda: "Ver la moneda",
     situacion: "Situación",

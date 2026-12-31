@@ -1023,8 +1023,9 @@ class MesaRelevo(ms.Mesa):
         if historia(nombre) or not d.repasa:
             return
         trabajan = {x["cuenta"] for x in d.esperan.values()} | {j["cuenta"] for j in d.juicios.values()} | {x["suyo"]["cuenta"] for x in self.aportes if x["suyo"]["utiles"]}
+        sigue = lambda q, x: ahora - max(x["visto"], self.equipos.get(q, x)["visto"]) < 2 * self.a["silencio"]  # con un lote entre manos no pide otro en un buen rato, pero avisa de que sigue ahí
         for q, x in list(self.estrenos.items()):
-            if historia(q) or ahora - x["visto"] > 2 * self.a["silencio"]:
+            if historia(q) or not sigue(q, x):
                 del self.estrenos[q]
             elif q in trabajan:  # lo que ha entregado está por comprobar: no se le cuenta la espera
                 x["desde"], x["paso"] = ahora, self.paso

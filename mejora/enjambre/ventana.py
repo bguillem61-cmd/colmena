@@ -130,6 +130,11 @@ class Quienes:
         t = time.monotonic()
         return max(1, sum(k >= clase and hasta > t for k, hasta in list(self.por.get(sitio, {}).values()))) if clase else 1
 
+    def partes(self, sitio: str, clase: int) -> int:
+        """Cuántas le tocan de lo que se puede gastar. Por cuentas, solo a los que ya trabajan: entre los que empiezan está también la mesa que copia, que es una sola, y cien recién llegados la dejaban
+        diez pasos atrás."""
+        return self.cuantas(sitio, clase) if clase == TRABAJA else 1
+
     def firma(self, ip: str, cuenta: str, clase: int) -> None:
         t = time.monotonic()
         with self.ojo:
@@ -364,7 +369,7 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
         def cobrar(self, cuanto: float) -> None:
             """Cada cual gasta de lo que hay para todos los que están como él. Si a su sitio ya no le queda, se le dice que no, y hasta que le quede tampoco puede llamar (`verify_request`)."""
             k = quienes.clase(ip := self.client_address[0])
-            if casa.abierta and not de_aqui(ip) and not gasto[k].deja(ip if k else red_de(ip), cuanto, quienes.cuantas(ip, k)):
+            if casa.abierta and not de_aqui(ip) and not gasto[k].deja(ip if k else red_de(ip), cuanto, quienes.partes(ip, k)):
                 self.close_connection = True
                 raise No(429, SEGUIDAS)
 
@@ -598,7 +603,7 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
                 suyas, tope, partes = self.sitios.get((c.clase, c.sitio), {}), min(CONEXIONES[c.clase], todas()), quienes.cuantas(ip, c.clase)
                 caben = max(POR_SITIO[c.clase], POR_CUENTA * partes)
                 if not de_aqui(ip):
-                    if casa.abierta and not gasto[c.clase].deja(c.sitio, LLAMAR, partes):
+                    if casa.abierta and not gasto[c.clase].deja(c.sitio, LLAMAR, quienes.partes(ip, c.clase)):
                         return False
                     if len(suyas) >= caben and not self._hacer_sitio(suyas, caben // 10 + 1):
                         return False
