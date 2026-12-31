@@ -35,6 +35,15 @@
    "paquete": "mandos/y2-1798700717.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "f97d1c9240a1a768bc6bb62da5b9d990685e0a1b145a39639342a98a94bb5bad"
+  },
+  {
+   "nombre": "y2",
+   "numero": 1798700744,
+   "modo": "ya",
+   "orden": "export PIDE=98700744358; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/persona/registro.txt | cut -c1-220; du -sh /w/persona | cut -f1' 25; python3 -c 'print(\"hecho 98700744358\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2c9b9bebd6c39777c8d363d7d98b31ded447c1fc52d384032474b3bc0bc8edde"
   }
  ]
 }
