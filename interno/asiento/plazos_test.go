@@ -33,6 +33,7 @@ func TestSieteSemanasConLosPlazosDeVerdad(t *testing.T) {
 	registro := "0x" + strings.Repeat("5", 40)
 	pone := func(a *Asiento) {
 		a.c.Red.Contratos.Registro = registro
+		a.c.Memoria = 1 << 30 // un servidor de los pequeños: a una red de este tamaño no la frenan sus topes
 		a.c.Traer = func(_ context.Context, sha, _ string) ([]byte, error) {
 			if b := ficheros[sha]; b != nil {
 				return b, nil
@@ -88,6 +89,7 @@ func TestSieteSemanasConLosPlazosDeVerdad(t *testing.T) {
 				x.todas(us...)
 			}
 			horas(hoy + 11*hora)
+			x.entregar(nodos[0].Alta(reglas.TurnoEn(hoy+12*hora), 1+int(d%5))) // uno se apaga y se enciende cada día
 			ca.Paso(1000*(hoy+11*hora+60), dentro == 6, []falsa.Aporte{{Quien: a, Fichas: 60, Por: b}, {Quien: b, Fichas: 50, Por: c}, {Quien: c, Fichas: 50, Por: a}})
 			x.turno(reglas.TurnoEn(hoy+12*hora), nodos, 1)
 		}
@@ -125,6 +127,15 @@ func TestSieteSemanasConLosPlazosDeVerdad(t *testing.T) {
 		r := x.iguales(w)
 		if y := r.Ensenado; y == nil || y.Nota == "" || y.Mejora != pagan[w] || y.T == 0 || len(y.Cuentas) != 3 || r.Recibos != 21 || len(r.Pagos) != 6 {
 			t.Errorf("semana %d: recibos %d, pagos %d, enseñado %+v", w, r.Recibos, len(r.Pagos), y)
+		}
+	}
+	for i, p := range x.as { // de las semanas ya borradas no queda en la memoria más que el alta que valía al final
+		desde, l := p.altasDesde(), p.altas.De(nodos[0].Dir())
+		if e, _ := reglas.EpocaDeTurno(desde); e == 0 || len(l) < 2 || l[0].Turno > desde || l[1].Turno <= desde {
+			t.Errorf("puesto %d: lo más viejo que guarda es de la semana %d, y del que se enciende cada día tiene %d altas en la memoria", i+1, e, len(l))
+		}
+		if y := string(js(p.Estado().Problemas)); strings.Contains(y, "más memoria") {
+			t.Errorf("puesto %d: %s", i+1, y)
 		}
 	}
 }

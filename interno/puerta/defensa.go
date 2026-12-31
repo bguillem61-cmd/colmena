@@ -300,6 +300,14 @@ func escribirBytes(w http.ResponseWriter, r *http.Request, estado int, tipo stri
 		b = enlace.Comprimir(b)
 		c.Set("Content-Encoding", "gzip")
 	}
+	if soltar, cabe := enlace.SinLeer.Coger(enlace.Origen(r), int64(len(b))); cabe {
+		defer soltar()
+	} else {
+		c.Set("Retry-After", "3")
+		c.Set("Content-Type", "application/json; charset=utf-8")
+		c.Del("Content-Encoding")
+		estado, b = http.StatusServiceUnavailable, []byte(`{"error":"llena","detalle":"Esta puerta está atendiendo a demasiados a la vez. Prueba con otra."}`)
+	}
 	c.Set("Content-Length", strconv.Itoa(len(b)))
 	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(60 * time.Second))
 	w.WriteHeader(estado)

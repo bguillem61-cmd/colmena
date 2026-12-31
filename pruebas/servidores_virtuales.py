@@ -987,17 +987,17 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
         traga = lambda deja, protegido: f"""cat > /root/traga.py <<'P'
 import ctypes, time
 ctypes.CDLL("libc.so.6").mlockall(3)
-x, libre = [], lambda: next(int(l.split()[1]) >> 10 for l in open("/proc/meminfo") if l.startswith("MemAvailable"))
+x, dice = [], lambda q: next(int(l.split()[1]) >> 10 for l in open("/proc/meminfo") if l.startswith(q))
 while True:
-    if libre() > {deja}: x.append(bytearray(b"\x5a") * (4 << 20))
+    if {deja}: x.append(bytearray(b"\x5a") * (4 << 20))
     else: time.sleep(.2)
 P
 systemd-run --unit=traga -p OOMScoreAdjust={-1000 if protegido else 0} -p LimitMEMLOCK=infinity python3 /root/traga.py; sleep 15; free -m | sed -n 2,3p"""
-        print("        b: " + b.mira(traga(190, False)), flush=True)
+        print("        b: " + b.mira(traga("dice('MemAvailable') > 190", False)), flush=True)
         dice = avisos("con la memoria de b al 80 %")
         paso("con la memoria al 80 %, «mirar» da la orden exacta para agrandarlo", "b: SE QUEDA SIN MEMORIA: usa el" in dice and "python3 despliegue/nube.py agrandar b g6-standard-1" in dice, dice)
         # 7. Sin nada libre: el sistema tiene que cerrar algo.
-        for que, deja, protegido in (("un programa cualquiera se queda toda la memoria de b", 0, False), ("y lo mismo con uno que el sistema no puede cerrar", 25, True)):
+        for que, deja, protegido in (("un programa cualquiera se queda la memoria de b y no para de pedir más", "True", False), ("uno que el sistema no puede cerrar solo le deja 150 MB", "4 * len(x) < dice('MemTotal') - 150", True)):
             b.mira("systemctl stop traga; systemctl reset-failed traga")
             t = time.time()
             b.mira(traga(deja, protegido), 100)

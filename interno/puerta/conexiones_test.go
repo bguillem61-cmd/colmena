@@ -4,16 +4,21 @@ package puerta
 
 import (
 	"bytes"
+	"crypto/tls"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/hpack"
 )
 
 func TestConexionesPorDireccion(t *testing.T) {
@@ -104,5 +109,68 @@ func TestConexionesPorDireccion(t *testing.T) {
 	}
 	if s := Servidor(nil, nil); s.ConnState == nil {
 		t.Fatal("el servidor de verdad no lleva la cuenta")
+	}
+}
+
+// Peticiones por HTTP/2 que no dejan contestar: la ventana es de cero bytes. Las que pasan del tope de una red se cortan, y las demás redes siguen entrando.
+func TestPeticionesQueNoSeDejanContestar(t *testing.T) {
+	const tope, conexiones, flujos = 60, 3, 100
+	x := nuevasEnVuelo(tope, 1000)
+	red, otra := netip.MustParsePrefix("203.0.113.0/24"), netip.MustParsePrefix("198.51.100.0/24")
+	x.origen = func(r *http.Request) netip.Prefix {
+		if r.Header.Get("X-Otra") != "" {
+			return otra
+		}
+		return red
+	}
+	s := httptest.NewUnstartedServer(nil)
+	s.Config = Servidor(nil, nil)
+	s.Config.Handler = x.poner(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "ok") }))
+	s.EnableHTTP2 = true
+	s.StartTLS()
+	defer s.Close()
+	defer s.CloseClientConnections()
+	antes := runtime.NumGoroutine()
+	for range conexiones {
+		c, err := tls.Dial("tcp", s.Listener.Addr().String(), &tls.Config{InsecureSkipVerify: true, NextProtos: []string{"h2"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		io.WriteString(c, http2.ClientPreface)
+		f := http2.NewFramer(c, c)
+		f.WriteSettings(http2.Setting{ID: http2.SettingInitialWindowSize, Val: 0})
+		go func() {
+			for {
+				if _, err := f.ReadFrame(); err != nil {
+					return
+				}
+			}
+		}()
+		var b bytes.Buffer
+		e := hpack.NewEncoder(&b)
+		for i := range flujos {
+			b.Reset()
+			for _, k := range [][2]string{{":method", "GET"}, {":scheme", "https"}, {":authority", "x"}, {":path", "/"}} {
+				e.WriteField(hpack.HeaderField{Name: k[0], Value: k[1]})
+			}
+			f.WriteHeaders(http2.HeadersFrameParam{StreamID: uint32(2*i + 1), BlockFragment: b.Bytes(), EndStream: true, EndHeaders: true})
+		}
+	}
+	quedan := func() int { x.mu.Lock(); defer x.mu.Unlock(); return x.n }
+	for i := 0; i < 100 && quedan() < tope; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if n, g := quedan(), runtime.NumGoroutine()-antes; n != tope || g > tope+10*conexiones+10 {
+		t.Errorf("de %d peticiones sin ventana se quedan %d, con %d gorrutinas; el tope es %d", conexiones*flujos, n, g, tope)
+	}
+	r, _ := http.NewRequest("GET", s.URL, nil)
+	r.Header.Set("X-Otra", "1")
+	if y, err := s.Client().Do(r); err != nil || y.StatusCode != http.StatusOK {
+		t.Error("a otra red no se le contesta: ", err)
+	}
+	if n := quedan(); n != tope {
+		t.Error("no se suelta el sitio al acabar: ", n)
 	}
 }

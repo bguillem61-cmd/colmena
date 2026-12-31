@@ -40,6 +40,7 @@ type Config struct {
 	Datos string // carpeta solo de este puesto
 
 	PocoDisco func() bool // si queda poco sitio en el disco. nil, se mira en el de esa carpeta
+	Memoria   int64       // bytes que tiene este servidor; de ahí sale cuántas altas se cogen de quien no tiene trabajo pagado. 0 = no se sabe
 
 	Reglas *libro.Reglas
 	// Vigencias tiene al día con qué modelo y qué ejercicios se trabaja en cada turno. nil = siempre los de red.json.
@@ -157,9 +158,10 @@ type Asiento struct {
 	vecMu   sync.Mutex
 	vecinos map[int]http.Handler
 
-	altasMu sync.RWMutex
-	altas   *libro.Altas
-	altasV  atomic.Uint64 // cambia con cada alta final: invalida lo calculado con las anteriores
+	altasMu    sync.RWMutex
+	altasFuera int // las que no cupieron en la memoria al arrancar
+	altas      *libro.Altas
+	altasV     atomic.Uint64 // cambia con cada alta final: invalida lo calculado con las anteriores
 
 	azarMu  sync.Mutex
 	azares  map[uint64][32]byte
@@ -291,7 +293,7 @@ func Nuevo(c Config) (*Asiento, error) {
 	a.limite = nuevoPorIP(a.l.PorIP, a.l.Rafaga, c.Ahora)
 	a.copias = &copias{}
 	a.repasos = &tablas{}
-	if a.altas, err = a.alm.leerAltas(); err != nil {
+	if err = a.cargarAltas(); err != nil {
 		a.alm.cerrar()
 		return nil, err
 	}

@@ -272,7 +272,8 @@ marcha, primero uno y, cuando vuelva a contestar, el otro:
 python3 despliegue/nube.py agrandar c vc2-1c-2gb       # y después: agrandar b g6-standard-1
 ```
 
-Está parado un rato y vuelve solo, con todo lo suyo, la misma dirección y el sitio nuevo ya en uso. Probado con dos servidores de Vultr (de 25 a 55 GB): 30 y 67 segundos sin contestar. En Akamai está sin probar: su
+Está parado un rato y vuelve solo, con todo lo suyo, la misma dirección y el sitio nuevo ya en uso. Probado con dos servidores de Vultr (de 25 a 55 GB): 30 y 67 segundos sin contestar. También sirve si ya se ha llenado
+del todo, visto en una máquina virtual: sigue contestando, y al agrandarlo ocupa el sitio nuevo. En Akamai está sin probar: su
 documentación dice que copia la máquina mientras sigue funcionando y la reinicia al acabar. No se puede volver a un disco menor. Si pasa de `tope_mes`, dice qué número hay que poner y no toca nada. El `a` no lo necesita: el KS-5 de OVH trae dos
 discos de 2 TB, uno copia del otro.
 
@@ -283,6 +284,9 @@ discos de 2 TB, uno copia del otro.
 | 80 GB | `vc2-2c-4gb`, 20 $ | `g6-standard-2`, 24 $ | 67 GB | 220 | 440 |
 | 100 GB | `vhp-2c-4gb-intel`, 24 $ | no hay | 85 GB | 285 | 570 |
 | 160 GB | `vc2-4c-8gb`, 40 $ | `g6-standard-4`, 48 $ | 140 GB | 480 | 960 |
+
+**Lo mejor es que `b` y `c` nazcan ya con el segundo escalón**, 2 GB de memoria y 50 GB de disco: así se ha hecho la última prueba, y no hay que agrandarlos el primer mes. Son 12 $ más: 53,19 $ al mes entre los tres,
+sin impuestos. Antes de encenderlos, en `servidores.json`: `"plan": "g6-standard-1"` en `b`, `"plan": "vc2-1c-2gb"` en `c` y `"tope_mes": 54`. Esto último lo decide quien paga.
 
 Precios al mes y sin impuestos, leídos de las dos empresas el 31-12-2026. Lo libre está medido en 25 y en 55 GB con servidores de verdad, y calculado en los demás. Las dos últimas columnas son cuentas: 51 MB por ordenador
 y semana hasta el día 40, dejando 4 GB sin usar, y lo que se deja por turno a quien todavía no ha cobrado para que el disco dure 20 días. Un equipo que enseña sin parar ocupa como tres ordenadores. Si b y c son de

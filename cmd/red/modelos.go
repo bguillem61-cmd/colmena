@@ -39,11 +39,15 @@ func seguirModelos(ctx context.Context, red perfil.Red, datos string, reg *slog.
 
 // nuevoSeguidorDe es para quien no tiene ya otra conexión con la cadena. Todavía no llama a nadie.
 func nuevoSeguidorDe(red perfil.Red, datos string, reg *slog.Logger) *vigencias.Seguidor {
+	return nuevoSeguidorCon(red, datos, reg, traerDe(red, datos, reg))
+}
+
+func nuevoSeguidorCon(red perfil.Red, datos string, reg *slog.Logger, traer vigencias.Traer) *vigencias.Seguidor {
 	var lee vigencias.Registro
 	if c := vivas.AbrirPerezosa(red); c != nil {
 		lee = c.(vigencias.Registro)
 	}
-	return vigencias.NuevoSeguidor(red, lee, traerDe(red, datos, reg), carpetaVigencias(datos, red), reg)
+	return vigencias.NuevoSeguidor(red, lee, traer, carpetaVigencias(datos, red), reg)
 }
 
 // puertasSabidas son las de red.json y las que ya se conocían de otro día.

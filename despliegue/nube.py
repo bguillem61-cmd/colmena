@@ -295,7 +295,7 @@ def agrandar(i, s, plan):
     c = json.loads(RUTA_CONF.read_text())
     c["servidores"][i]["plan"] = plan
     RUTA_CONF.write_text(json.dumps(c, indent=1, ensure_ascii=False) + "\n")
-    print(f"{i} es ahora {plan}: ha tardado {time.time() - t:.0f} s y ha estado {time.time() - parado:.0f} s sin contestar. Apuntado en {RUTA_CONF.name}")
+    print(f"{i} es ahora {plan}: ha tardado {time.time() - t:.0f} s y ha estado {time.time() - parado:.0f} s sin contestar. Apuntado en {RUTA_CONF.name}. Mira que ya usa el disco nuevo: ensayo.py mirar")
 
 
 def precio():

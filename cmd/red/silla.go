@@ -26,6 +26,7 @@ import (
 	"colmena/interno/libro"
 	"colmena/interno/motor"
 	"colmena/interno/perfil"
+	"colmena/interno/puerta"
 	"colmena/interno/puerta/enlace"
 	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
@@ -1215,7 +1216,19 @@ func (s *servidor) seguirSillas(ctx context.Context) (err error) {
 	return nil
 }
 
-// otrasPuertas: las de la línea de órdenes, las apuntadas a mano, las que ya han contestado otras veces y las del contrato Registro.
+// cadaRegistro es cada cuánto se leen las puertas del Registro: una hora o, si la última vez no había nadie más, dos minutos. Al desaparecer las de red.json, dos personas de fuera ocuparon los
+// puestos y no se vieron en una hora: cada una había mirado antes de que se apuntara la otra (visto en máquinas de verdad el 31-12-2026).
+func cadaRegistro(l []string, yo string, local bool) time.Duration {
+	switch {
+	case local:
+		return 30 * time.Second
+	case !slices.ContainsFunc(l, func(u string) bool { return yo == "" || u != "https://"+yo }):
+		return 2 * time.Minute
+	}
+	return time.Hour
+}
+
+// otrasPuertas: las de la línea de órdenes, las apuntadas a mano, las que ya han contestado otras veces, las que se han presentado a la de aquí y las del contrato Registro.
 func (s *servidor) otrasPuertas() []string {
 	local := s.o.red.Perfil.Nombre == "local"
 	l, err := enlace.LeerPuertas(s.o.datos)
@@ -1226,10 +1239,10 @@ func (s *servidor) otrasPuertas() []string {
 	s.registradas.mu.Lock()
 	defer s.registradas.mu.Unlock()
 	r := &s.registradas
-	cada := time.Hour
-	if local {
-		cada = 30 * time.Second
+	if r.puerta != nil { // y las que se han presentado a esta: si un día se apagan las de red.json, sus puestos ya se conocen
+		l = append(l, r.puerta.OtrasPuertas()...)
 	}
+	cada := cadaRegistro(r.l, s.o.anunciarse, local)
 	if s.sil != nil && !r.leyendo && !r.cerrada && time.Since(r.cuando) > cada { // sin esperar: la lista nueva vale para la próxima vez
 		if r.leyendo = true; r.vive == nil {
 			r.vive, r.parar = context.WithCancel(context.Background())
@@ -1258,6 +1271,7 @@ func (s *servidor) otrasPuertas() []string {
 
 type puertasRegistradas struct {
 	mu      sync.Mutex
+	puerta  *puerta.Puerta // la de este servidor, cuando ya está
 	l       []string
 	cuando  time.Time
 	leyendo bool
@@ -1267,6 +1281,8 @@ type puertasRegistradas struct {
 	cerrada bool
 	g       sync.WaitGroup
 }
+
+func (r *puertasRegistradas) conPuerta(p *puerta.Puerta) { r.mu.Lock(); r.puerta = p; r.mu.Unlock() }
 
 // cerrar deja de buscar y espera a que se suelten los ficheros: en Windows no se puede borrar una carpeta con alguno abierto.
 func (r *puertasRegistradas) cerrar() {

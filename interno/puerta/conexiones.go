@@ -118,3 +118,61 @@ func (x *conexiones) haceSitio(d netip.Prefix) bool {
 	go vieja.Close()
 	return true
 }
+
+// Por una sola conexión de HTTP/2 caben muchas peticiones a la vez, y quien no deja sitio para la respuesta (ventana de cero bytes) tiene a cada una esperando, con sus 12 KB: 32.000 desde una sola dirección eran 400 MB,
+// y mandarlas no cuesta nada. A la que pasa del tope no se le contesta, que también habría que esperar a que lo lea: se corta.
+const (
+	enVueloPorRed = 2048
+	enVueloTotal  = 16000 // más que las esperas largas de una puerta (MaxSondeos) y las respuestas en directo juntas
+)
+
+type enVuelo struct {
+	porRed, total int
+	origen        func(*http.Request) netip.Prefix // solo lo cambian las pruebas
+
+	mu sync.Mutex
+	de map[netip.Prefix]int
+	n  int
+}
+
+func nuevasEnVuelo(porRed, total int) *enVuelo {
+	return &enVuelo{porRed: porRed, total: total, origen: enlace.Origen, de: map[netip.Prefix]int{}}
+}
+
+func (x *enVuelo) entra(o netip.Prefix) bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.n >= x.total || x.de[o] >= x.porRed {
+		return false
+	}
+	x.n++
+	x.de[o]++
+	return true
+}
+
+func (x *enVuelo) sale(o netip.Prefix) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.n--
+	if x.de[o]--; x.de[o] == 0 {
+		delete(x.de, o)
+	}
+}
+
+func (x *enVuelo) poner(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		o := x.origen(r)
+		if o.Addr().IsLoopback() { // la propia máquina, o un intermediario en ella
+			h.ServeHTTP(w, r)
+			return
+		}
+		if !x.entra(o) {
+			panic(http.ErrAbortHandler)
+		}
+		defer x.sale(o)
+		h.ServeHTTP(w, r)
+		if r.ProtoMajor == 2 { // lo poco que quede por mandar se espera aquí, y no cuando ya no cuenta
+			http.NewResponseController(w).Flush()
+		}
+	})
+}

@@ -689,8 +689,8 @@ def mirar():
                 pass  # ya está dicho arriba que no contesta
     if perfil and hay and (x := sin_ensenar(perfil, hay)):
         avisos.append(x)
-    if perfil:
-        avisos += [x for i in hay for x in lo_que_queda(i, perfil)]
+    if perfil:  # lo primero que se lee: es lo que tiene remedio con una orden, y lo demás suele venir de ahí
+        avisos = [x for i in hay for x in lo_que_queda(i, perfil)] + avisos
     if perfil and hay:
         # Lo mismo que calculan los puestos, para cada cartera y hasta el final del ensayo, o para un año. En la prueba cerrada solo cobramos nosotros.
         r = subprocess.run([RED, "repartir-comision", "--mirar", "--rpc", ",".join(RPC), "--red", str(D / f"red-{perfil}.json"),

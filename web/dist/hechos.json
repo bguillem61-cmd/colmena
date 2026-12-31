@@ -72,10 +72,6 @@
         {
           "es": "El día de la apertura: solo se ha ensayado, con una cadena nuestra. Los servidores los hemos encendido de verdad en una de las tres empresas.",
           "en": "Opening day: it has only been rehearsed, with a chain of our own. We have switched the servers on for real at one of the three companies."
-        },
-        {
-          "es": "Que otra gente pague si desaparecemos. En máquinas de verdad todavía no lo hemos visto.",
-          "en": "Other people paying if we disappear. We have not yet seen it on real machines."
         }
       ]
     },
@@ -311,8 +307,8 @@
       "en": "The network can go on paying, but it cannot do everything it does today."
     },
     "nota": {
-      "es": "Contestar y seguir enseñando lo hemos visto en redes de prueba en Arbitrum One, con ordenadores que llevábamos nosotros. Que otra gente pague todavía no lo hemos visto en máquinas de verdad: solo en una simulación.",
-      "en": "Answering and carrying on teaching we have seen on test networks on Arbitrum One, with computers that we ran ourselves. Other people paying we have not yet seen on real machines: only in a simulation."
+      "es": "Contestar, seguir enseñando y pagar sin nosotros lo hemos visto con máquinas de verdad. Eran ordenadores y carteras nuestros, haciendo de otra gente, y los «días» duraban 48 segundos.",
+      "en": "Answering, carrying on teaching and paying without us we have seen on real machines. The computers and the purses were ours, playing other people, and the “days” lasted 48 seconds."
     },
     "sigue": [
       {
@@ -439,8 +435,8 @@
         "en": "A closed network of ours, with the big AI and six cards teaching. We wiped our three servers and their nine keys at once."
       },
       "resultado": {
-        "es": "A los 5 minutos y medio, la mesa de un vecino tomó el mando y se siguió enseñando. Alguien nuevo lo encontró, y le contestó en 8 segundos. Antes, los servidores de fuera tuvieron que apuntarse en la cadena: hasta entonces nadie nuevo podía entrar. Todos los ordenadores los llevábamos nosotros.",
-        "en": "After 5 and a half minutes, a neighbour's hub took over and the teaching went on. Someone new found it, and it answered in 8 seconds. First, the outside servers had to list themselves on the chain: until then nobody new could get in. We ran all the computers ourselves."
+        "es": "A los 5 minutos y medio, la mesa de un vecino tomó el mando y se siguió enseñando. Alguien nuevo lo encontró, y le contestó en 8 segundos. Antes, los servidores de fuera tuvieron que apuntarse en la cadena: hasta entonces nadie nuevo podía entrar. Más tarde, seis carteras que hacían de otra gente ocuparon seis puestos y pagaron una semana pendiente. Nadie les dio la orden. Todos los ordenadores los llevábamos nosotros.",
+        "en": "After 5 and a half minutes, a neighbour's hub took over and the teaching went on. Someone new found it, and it answered in 8 seconds. First, the outside servers had to list themselves on the chain: until then nobody new could get in. Later, six purses playing other people took six seats and paid a pending week. Nobody told them to. We ran all the computers ourselves."
       }
     },
     {

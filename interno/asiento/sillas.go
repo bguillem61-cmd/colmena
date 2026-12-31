@@ -81,6 +81,9 @@ func (a *Asiento) puedeFirmar(ms int64) error {
 	if !a.lista.Load() {
 		return no(http.StatusServiceUnavailable, "preparando", "Este puesto acaba de cambiar de manos y está copiando los datos de los demás.").en(5 * time.Second)
 	}
+	if ms == 0 && a.faltanAltas() { // los acuses, que son lo que lleva hora, sí
+		return no(http.StatusServiceUnavailable, "memoria", "A este servidor le falta memoria para hacer las cuentas.").en(10 * time.Minute)
+	}
 	return nil
 }
 
@@ -167,14 +170,9 @@ func (a *Asiento) revisarGuardado(ctx context.Context) error {
 		quitados += k
 	}
 	if quitados > 0 {
-		altas, err := a.alm.leerAltas()
-		if err != nil {
+		if err := a.cargarAltas(); err != nil {
 			return err
 		}
-		a.altasMu.Lock()
-		a.altas = altas
-		a.altasMu.Unlock()
-		a.altasV.Add(1)
 		a.reg.Info("un puesto ha cambiado de manos: he quitado acuses que firmó después quien lo dejó", "objetos", quitados)
 	}
 	a.cambios = n

@@ -51,8 +51,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   ese dinero se acabara, no se crearían más monedas hasta que alguien lo repusiera.
 - Si la empresa desapareciera, durante un tiempo no se crearían monedas, y el chat solo seguiría si alguien más se ha puesto
   a contestar: puede hacerlo cualquiera, y hoy nadie más lo hace. Los puestos callados se pueden ocupar a los 67 días. Con
-  seis ocupados la red volvería a pagar, también lo que quedó pendiente si alguien conserva esos trabajos. Lo hemos probado en una sola máquina, con programas
-  nuestros haciendo de otras personas. La IA de cada ordenador seguiría funcionando todo ese tiempo.
+  seis ocupados la red volvería a pagar, también lo que quedó pendiente si alguien conserva esos trabajos. Lo hemos visto con máquinas de verdad, con carteras
+  nuestras haciendo de otras personas. La IA de cada ordenador seguiría funcionando todo ese tiempo.
 - **Para pagar a quien enseñó hacen falta los registros de lo que enseñó.** Los guardan los puestos, las mesas y cada [puerta](montar-una-puerta.md), sea de quien sea, hasta que se cobra. Con que quede una, quienes ocupen los puestos los sacan
   de ella y pagan (`pruebas/apagon.py`, en una sola máquina). Hoy todas las puertas son nuestras: mientras no haya ninguna de otra gente, si desaparecemos a la vez se pierde lo enseñado que aún no se
   haya cobrado, unas seis semanas. Los ordenadores que solo enseñan no los guardan: no basta con lo de cada uno, haría falta lo de todos, y a un ordenador de casa no se le puede visitar desde fuera.
@@ -72,10 +72,14 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - En la primera de esas pruebas, hora y media después del apagón (60 «días» de aquella red), siete carteras que habían cobrado por enseñar pidieron y ocuparon solas siete de
   los nueve puestos vacíos. Eran nuestras, haciendo de otra gente. Después cerraron en la cadena
   siete semanas, sin repartir ninguna moneda: en la primera se había enseñado, pero nadie conservaba los registros, y eso ya no se cobra.
-- **Que la gente de fuera pague a alguien solo lo hemos visto en una sola máquina:** con una única puerta de otra persona pagan lo que quedó pendiente, también lo enseñado.
-  En máquinas de verdad la hemos visto ocupar los puestos, llevar la mesa y contestar a quien llega, pero no pagar. <!-- HUECO PAGO -->
+- **Sin nosotros también se ha pagado, en máquinas de verdad.** Fue en esa tercera prueba. A los 60 «días» de silencio, seis carteras pidieron solas seis puestos, desde dos servidores de Nueva York y de
+  Tokio, y los ocuparon. Una hora y once minutos después del apagón pagaron una semana que había quedado pendiente, también a quien había enseñado. Las seis hicieron las mismas cuentas, y nadie les dio la
+  orden. Eran los contratos definitivos, pero en una red cerrada: la cadena era una copia, cada «día» duraba 48 segundos, y todos los ordenadores los llevábamos nosotros, haciendo de otra gente. **En la red
+  definitiva esos 60 días son de verdad.**
+- Dos cosas de esa prueba no salieron solas. Los dos servidores de fuera no se habían apuntado en la cadena, y hubo que reiniciarlos con esa opción. Y ya con puesto, tardaron 18 minutos en verse entre ellos,
+  porque miraban la lista una vez por hora. Ahora miran cada dos minutos si están solos.
 - **Mientras los nueve puestos callan, nadie puede rehacer las cuentas de una semana pagada.** Hay que esperar a que otra gente los ocupe: unos 65 días, como poco.
-- Ese apagón descubrió seis fallos. Las puertas no guardaban los registros de lo enseñado. Quien ocupaba un puesto cerraba enseguida las semanas viejas, sin preguntar si
+- El primer apagón descubrió seis fallos. Las puertas no guardaban los registros de lo enseñado. Quien ocupaba un puesto cerraba enseguida las semanas viejas, sin preguntar si
   alguien los tenía. La nota de una semana y su examen solo los daba nuestra puerta. El servidor que quedaba perdió, al reiniciarse, los ficheros con los que empieza la red. Las cuentas de las semanas ya pagadas no las tenía nadie, porque los ordenadores que solo enseñan no las guardaban. Y sin ellas, los puestos
   nuevos esperaban 12 días por cada semana perdida, una detrás de otra. Los seis se han arreglado en el programa. En aquella prueba,
   la nota, el examen y esos ficheros los devolvimos a mano.
@@ -329,8 +333,8 @@ cualquiera:
 - Una avalancha de ordenadores nuevos puede dejar sin sitio, durante un rato, a otros nuevos. A quien ya tiene trabajo
   pagado se le guarda el suyo. **Hasta que se paga la primera semana, hacia el día 40, todos son nuevos:** una avalancha puede dejar entonces
   a los demás sin sitio en muchos turnos.
-- Los servidores pequeños tienen poco disco. Con 25 GB caben hasta ese primer pago unos 30 ordenadores encendidos sin parar (calculado); con más, rechazan
-  parte del trabajo hasta que se les ponga un disco mayor. La página «Estado» lo avisa.
+- Los servidores pequeños aguantan pocos ordenadores hasta ese primer pago. Encendidos sin parar: unos 20 con 1 GB de memoria y 25 GB de disco, unos 45 con 2 GB y 55 GB, y unos 110 con 4 GB y 80 GB. Está medido
+  con 20 y con 60, y calculado lo demás. Con más, rechazan parte del trabajo hasta que se agranden. La página «Estado» lo avisa. Agrandar uno en marcha lo hemos probado en Vultr: un minuto sin contestar.
 - Una persona con paciencia y varias identidades puede llegar a ocupar varios puestos. No necesita trabajar más que todos los demás
   juntos: basta con que cada una de sus cuentas gane un poco más que la mayor de las otras. Con 60 personas iguales, siete cuentas algo
   mayores son el 10 % del trabajo. Con 600, el 1,2 % (calculado). Con siete puestos decidiría quién cobra, y solo la podría sacar una
