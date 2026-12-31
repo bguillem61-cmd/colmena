@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798689291,
-   "modo": "ya",
-   "orden": "export PIDE=98689290882; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"u propio\\|== contable2\" /w/r/verdad/cont2.log | cut -c1-200' 25; python3 -c 'print(\"hecho 98689290882\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "37d380579e87e59d91e139b31cdbbc47e4ad9d1c2ffa7fa06f5e93683e6bfb3e"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798689366,
    "modo": "ya",
    "orden": "export PIDE=98689366228; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"u propio\\|== contable2\\|ACABADO\" /w/r/verdad/cont2.log | cut -c1-200' 25; python3 -c 'print(\"hecho 98689366228\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/v1-1798690406.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "63e58b7263798102f21a872d88b8237e144b44c9cb1aae6b432f793740fa8839"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798690425,
+   "modo": "ya",
+   "orden": "export PIDE=98690424904; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p -m 700 /w/carteras/g7 && openssl smime -decrypt -inform DER -in /w/verdad/g7.der -inkey /w/llave/rsa.pem -out /w/carteras/g7/cartera.json && chmod 600 /w/carteras/g7/cartera.json; ls /w/carteras'; python3 -c 'print(\"hecho 98690424904\")'",
+   "paquete": "mandos/v1-1798690425.tgz",
+   "sha": "8ecd7462a8d451062faefb83763c1af4e0cb78367ae929637f214428b2cbac77",
+   "firma": "963e34b37b3f376a889ed2c4471a3ddae1b66774a7ca4a571516787674f0f32f"
   }
  ]
 }
