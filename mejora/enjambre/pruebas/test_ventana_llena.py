@@ -93,30 +93,45 @@ def test_a_quien_va_a_gotas_se_le_corta(puesta, monkeypatch):
 
 
 def test_hay_sitio_para_otros(puesta, monkeypatch):
-    """Tope de conexiones, en total y de cada dirección; antes de decir que no, se cierra la que más lleva sin pedir nada."""
+    """Tope de conexiones, en total y de cada dirección. Antes de decir que no, se cierran las que no hacen nada."""
     monkeypatch.setattr(ventana, "POR_IP", 3)
     monkeypatch.setattr(ventana, "CONEXIONES", 5)
     w, pares = puesta.web, []
 
     def llega(ip):
-        a, b = socket.socketpair()
+        l = socket.create_server(("127.0.0.1", 0))
+        a = socket.create_connection(l.getsockname())
+        b = l.accept()[0]
+        l.close()
         pares.append((a, b))
-        return a, w.verify_request(a, (ip, 1))
+        return b, w.verify_request(b, (ip, 1))
+
+    def a_medias(s, hace=5.0, bytes_=0):
+        otro = next(a for a, b in pares if b is s)
+        w.abiertas[s].empieza(s, 1e6)
+        otro.sendall(b"x" * bytes_)
+        time.sleep(0.02 if bytes_ else 0)
+        w.abiertas[s].desde -= 1.2 if bytes_ else hace
     una = [llega("9.9.9.9") for _ in range(3)]
     assert all(si for _, si in una)
     for s, _ in una[1:]:
-        w.abiertas[s].hasta = 1e18  # están a medias de algo
-    assert llega("9.9.9.9")[1] and una[0][0] not in w.abiertas and pares[0][1].recv(1) == b""
-    w.abiertas[pares[3][0]].hasta = 1e18
-    assert not llega("9.9.9.9")[1], "tres a medias son su tope"
-    otras = [llega("8.8.8.8"), llega("7.7.7.7")]
-    assert all(si for _, si in otras) and len(w.abiertas) == 5
-    assert llega("6.6.6.6")[1] and otras[0][0] not in w.abiertas, "llena, se va la que no hace nada"
-    for s in w.abiertas.values():
-        s.hasta = 1e18
+        a_medias(s, 0.0)  # acaban de empezar a pedir algo
+    assert llega("9.9.9.9")[1] and una[0][0] not in w.abiertas and pares[0][0].recv(1) == b"", "se va la que no había pedido nada"
+    a_medias(pares[3][1], 0.0)
+    assert not llega("9.9.9.9")[1], "las tres acaban de empezar: son su tope"
+    a_medias(una[1][0])
+    a_medias(una[2][0], bytes_=1 << 20)
+    a_medias(pares[3][1], bytes_=1 << 20)
+    assert llega("9.9.9.9")[1] and una[1][0] not in w.abiertas and una[2][0] in w.abiertas, "se va la que lleva cinco segundos sin mandar nada, y no las que mueven algo"
+    a_medias(pares[-1][1], bytes_=1 << 20)
+    otras = [llega("8.8.8.8")[0], llega("7.7.7.7")[0]]
+    a_medias(otras[0])
+    w.abiertas[otras[1]].hasta = ventana.math.inf  # a esta se le está contestando
+    assert len(w.abiertas) == 5 and llega("6.6.6.6")[1] and otras[0] not in w.abiertas and otras[1] in w.abiertas
+    a_medias(pares[-1][1], 0.0)
     assert not llega("5.5.5.5")[1] and llega("127.0.0.1")[1], "a lo de este ordenador nunca se le dice que no"
     for a, b in pares:
-        w.abiertas.pop(a, None)
+        w.abiertas.pop(b, None)
         a.close(), b.close()
 
 
@@ -129,6 +144,30 @@ def test_lo_grande_se_monta_una_vez(puesta):
         m._montado(("anadido", p, "x"), lambda: b"y")
         m._montado(("cambio", p, "x"), lambda: b"y")
     assert len([k for k in m.montados if k[0] == "anadido"]) == 2 and len(m.montados) <= 3 + m.a["atraso"]
+
+
+def test_quien_pide_y_no_lee_tampoco_llena_la_memoria(puesta, monkeypatch):
+    """Una lista de apuntes de una carrera larga son hasta 32 MB, y cualquiera la puede pedir sin firmar."""
+    leer = puesta.mesa.leer
+    monkeypatch.setattr(puesta.mesa, "leer", lambda ruta, q: {"apuntes": "x" * (30 * MB)} if ruta == "/apuntes" else leer(ruta, q))
+    cs = []
+    for _ in range(4):
+        c = http.client.HTTPConnection("127.0.0.1", puesta.puerto, timeout=5)
+        c.request("GET", "/apuntes?desde=0")
+        cs.append(c)
+        time.sleep(0.4)
+    dicen = [c.getresponse().status for c in cs]
+    assert dicen == [200, 200, 503, 503], dicen  # 64 MB para cada dirección
+    for c in cs:
+        c.close()
+    # Lo que es igual para todos, sí: hay una copia y no gasta.
+    monkeypatch.setattr(puesta.mesa, "_montado", lambda *_: ventana.Comun(b"x" * (50 * MB)))
+    cs = [http.client.HTTPConnection("127.0.0.1", puesta.puerto, timeout=5) for _ in range(4)]
+    for c in cs:
+        c.request("GET", "/anadido")
+    assert [c.getresponse().status for c in cs] == [200] * 4
+    for c in cs:
+        c.close()
 
 
 def test_punto_a_trozos():

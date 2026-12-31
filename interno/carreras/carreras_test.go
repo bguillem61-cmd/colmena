@@ -387,6 +387,58 @@ func TestDosRamas(t *testing.T) {
 	}
 }
 
+// Lo que ya se ha pagado, o de lo que partió otra carrera que abrió un puesto, no se cambia por otra rama aunque quien las compara diga que es mejor.
+func TestLoFirmeNoCambiaDeRama(t *testing.T) {
+	ctx, a, b := t.Context(), quien("a"), quien("b")
+	for _, c := range []struct {
+		que    string
+		pagado int64
+		sigue  int    // de tras cuántos pasos parte otra; 0 = ninguna
+		abre   string // y quién la abrió
+		si     bool
+	}{
+		{"sin nada apoyado encima", 0, 0, "", true},
+		{"pagada hasta después de separarse", 1601, 0, "", false},
+		{"pagada solo hasta antes", 1600, 0, "", true},
+		{"otra de un puesto parte de lo de después", 0, 2, "puesto", false},
+		{"otra de un puesto parte de lo que tienen las dos", 0, 1, "puesto", true},
+		{"cualquiera dice que parte de lo de después", 0, 2, "listo", true},
+	} {
+		una := falsa.Nueva(t.TempDir(), "una", quien("puesto"), "")
+		una.Paso(1000, false, []falsa.Aporte{{Quien: a, Fichas: 100, Por: b}})
+		rama := una.Rama(t.TempDir())
+		una.Paso(1600, false, []falsa.Aporte{{Quien: a, Fichas: 10, Por: b}})
+		una.Paso(1700, true, []falsa.Aporte{{Quien: a, Fichas: 10, Por: b}})
+		rama.Paso(1500, false, []falsa.Aporte{{Quien: b, Fichas: 500, Por: a}})
+		m1, m2 := httptest.NewServer(una), httptest.NewServer(rama)
+		us := []string{m1.URL}
+		if c.sigue > 0 {
+			otra := una.Tras(t.TempDir(), "la siguiente", quien(c.abre), c.sigue)
+			otra.Paso(1800, false, []falsa.Aporte{{Quien: a, Fichas: 10, Por: b}})
+			m3 := httptest.NewServer(otra)
+			defer m3.Close()
+			us = append(us, m3.URL)
+		}
+		g := guarda(t, &comprobadorFalso{}, func(x *Config) {
+			x.Mesas, x.Mejor = mesas(us...), func(context.Context, string, string, string) (bool, error) { return true, nil }
+			x.Reservada, x.Pagado = delPuesto("puesto"), func(context.Context, string) int64 { return c.pagado }
+			var pasa atomic.Int64
+			x.Ahora = func() time.Time { return time.UnixMilli(2000 + pasa.Add(1)) }
+		})
+		g.Paso(ctx)
+		if u, ok := g.La(una.ID); !ok || u.Registros.Ultimo() != una.Ultimo() || len(g.Todas()) != len(us) {
+			t.Fatalf("%s: el andamio no copia las carreras", c.que)
+		}
+		g.c.Mesas = mesas(m2.URL)
+		g.Paso(ctx)
+		if u, _ := g.La(una.ID); (u.Registros.Ultimo() == rama.Ultimo()) != c.si {
+			t.Errorf("%s: cambia %v", c.que, !c.si)
+		}
+		m1.Close()
+		m2.Close()
+	}
+}
+
 // Una rama que se separa mucho antes no sustituye nunca a la que ya se tenía, diga lo que diga quien las compara: se puede escribir a solas después. Pero a quien
 // se enteró de todo de golpe, mucho más tarde, la primera que le enseñaron no lo ata: lo decide quien las compara.
 func TestUnaRamaDeHaceMuchoNoVale(t *testing.T) {

@@ -60,6 +60,26 @@ func MejorConPython(preparar func(context.Context) (Entorno, error)) Mejor {
 	}
 }
 
+// firme dice si lo que hay aquí de una carrera desde un apunte ya no se cambia por otra rama, porque hay algo apoyado en ello: una semana pagada, u otra carrera que partió
+// de uno de esos pasos. Que alguien diga que la sigue no basta: tiene que haberla abierto un puesto. Si no, cualquiera ataría a los puestos a la rama mala.
+func (g *Guarda) firme(ctx context.Context, mia *premios.Registros, n int) bool {
+	if g.c.Pagado != nil && mia.Cadena[n].Ms < g.c.Pagado(ctx, mia.Conf.ID) {
+		return true
+	}
+	if g.c.Reservada == nil {
+		return false
+	}
+	for _, u := range g.Todas() {
+		if x := u.Registros; x.Conf.SigueA == mia.Conf.ID && len(x.Cadena) > 0 && g.c.Reservada(x) {
+			desde := slices.IndexFunc(mia.Cadena, func(e *premios.Apunte) bool { return e.Paso && e.Huella == x.Conf.Huella }) // si hay varios cuenta el primero, como al pagar
+			if desde >= n {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (f fuente) ids(ctx context.Context, id string) ([]string, error) {
 	b, err := f.pedir(ctx, "/apuntes?desde=0&solo=ids&c="+id, maxRespuesta)
 	if err != nil {
@@ -88,6 +108,9 @@ func (g *Guarda) rama(ctx context.Context, f fuente, k *carrera) error {
 	}
 	if n == len(ids) {
 		return nil // es la misma, y va por detrás
+	}
+	if n < len(mia.Cadena) && g.firme(ctx, mia, n) {
+		return errOtraRama
 	}
 	cabeza := ids[len(ids)-1] + mia.Ultimo()
 	if g.c.Mejor == nil || k.juzgadas[cabeza] || k.vistos(n, g.c.Dia/8) > maxAtras {

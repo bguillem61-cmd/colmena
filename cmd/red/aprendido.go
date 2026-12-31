@@ -4,9 +4,12 @@ package main
 // personas están en mejora.go.
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +18,7 @@ import (
 	"time"
 
 	"colmena/interno/acciones"
+	"colmena/interno/aprendido"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
 	"colmena/interno/ensenar"
@@ -131,12 +135,179 @@ func (s *servidor) pasoComprobado(ctx context.Context, carrera, apunte string) (
 	return v, nil
 }
 
-// paraSeguir da la carrera de la que puede partir la siguiente, con la huella y el número de su último paso. Si ok es falso, se parte de lo que usa la red.
+// paraSeguir da la carrera de la que puede partir la siguiente, con la huella y el número de su último paso. Si ok es falso, se parte de lo que usa la red: porque no hay ninguna, o porque
+// lleva dentro algo que tres puestos no quisieron sumarle al modelo, o no se sabe.
 func (s *servidor) paraSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool) {
-	if p := s.gestor.uno(); p != nil {
-		return p.ParaSeguir(ctx)
+	p := s.gestor.uno()
+	if p == nil {
+		return "", "", 0, false
 	}
-	return "", "", 0, false
+	if carrera, huella, paso, ok = p.ParaSeguir(ctx); !ok {
+		return "", "", 0, false
+	}
+	paradas, oficial, err := s.paradas(ctx)
+	if err == nil && len(paradas) > 0 {
+		err = p.Atras(carrera, "", huella, func(h string) bool { ok = ok && !paradas[h]; return ok && h != oficial })
+	}
+	if err != nil || !ok {
+		s.reg.Info("la carrera siguiente parte de lo que usa la red, y no de donde acabó la última: lleva dentro algo que vetaron tres puestos, o no lo sé", "ultima", carrera, "error", err)
+		return "", "", 0, false
+	}
+	return carrera, huella, paso, true
+}
+
+// vetadas son las vigencias que vetaron tres puestos. Si ahora no contesta la cadena, las que se sabían: por un fallo de un momento no se tira lo que aprendió una semana.
+func (s *servidor) vetadas(ctx context.Context) (l map[string]acciones.Vigencia, err error) {
+	ahora, err := s.cadena.Ahora(ctx)
+	var todas []cadena.Anuncio
+	if err == nil {
+		todas, err = s.cadena.Acciones(ctx, 0)
+	}
+	contesta := err == nil
+	l = map[string]acciones.Vigencia{}
+	for _, a := range todas {
+		if n, d, es := mejoras.DeAccion(s.o.red, a.Accion); es && a.Estado(ahora, s.o.red.Perfil.Dia) == cadena.AccionVetada {
+			l[d.Sha256] = acciones.Vigencia{Numero: n, Sha256: d.Sha256, Direccion: d.Direccion}
+		}
+	}
+	return l, s.recordar(func(m *memoria) bool {
+		if !contesta {
+			l = maps.Clone(m.Vetadas)
+			return false
+		}
+		cambia := !maps.Equal(l, m.Vetadas)
+		m.Vetadas = maps.Clone(l)
+		return cambia
+	})
+}
+
+// paradas son las huellas de lo que tres puestos no quisieron sumarle al modelo, menos la de lo que usa ahora la red, que va aparte: eso ya lo aprobaron.
+func (s *servidor) paradas(ctx context.Context) (paradas map[string]bool, oficial string, err error) {
+	if s.o.red.Contratos.Registro == "" {
+		return nil, "", nil
+	}
+	vetadas, err := s.vetadas(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	paradas = map[string]bool{}
+	for _, v := range vetadas {
+		sabe, h, err := s.queSuma(ctx, v)
+		if err != nil {
+			return nil, "", err
+		}
+		if sabe != "" {
+			paradas[h] = true
+		}
+	}
+	if len(paradas) == 0 {
+		return nil, "", nil
+	}
+	m, _, err := mejoras.Ficha(ctx, s.traer, s.vig.Lista().Ultima())
+	if sabe := m.Parche.Sigue(); err == nil && sabe != "" {
+		oficial, err = s.huellaDe(ctx, sabe)
+		delete(paradas, oficial)
+	}
+	return paradas, oficial, err
+}
+
+// memoria es lo que recuerda este servidor de lo aprendido aunque después desaparezcan los ficheros: qué le sumaba al modelo cada vigencia anunciada, y la huella de los números de cada fichero.
+type memoria struct {
+	mu      sync.Mutex
+	leida   bool
+	otra    map[string]time.Time         // cuándo volver a buscar lo que no se encontró
+	Sumas   map[string]string            `json:"sumas"`   // sha256 de la vigencia: el de lo aprendido; vacío, nada
+	Huellas map[string]string            `json:"huellas"` // sha256 de lo aprendido: su huella
+	Vetadas map[string]acciones.Vigencia `json:"vetadas"` // las vigencias que vetaron tres puestos, por su sha256
+}
+
+func (s *servidor) recordar(f func(m *memoria) bool) error {
+	m, ruta := &s.memoria, filepath.Join(s.carpetaRed(), "mejoras.json")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.leida {
+		b, err := os.ReadFile(ruta)
+		if err == nil {
+			err = json.Unmarshal(b, m)
+		}
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("no entiendo lo que recordaba de las mejoras (%s): %w", ruta, err)
+		}
+		if m.leida, m.otra = true, map[string]time.Time{}; m.Sumas == nil {
+			m.Sumas = map[string]string{}
+		}
+		if m.Huellas == nil {
+			m.Huellas = map[string]string{}
+		}
+	}
+	if !f(m) {
+		return nil
+	}
+	b, err := json.Marshal(m)
+	if err == nil {
+		err = escribirBytes(ruta, b)
+	}
+	return err
+}
+
+// queSuma dice qué le sumaba al modelo una vigencia: el sha256 de lo aprendido y su huella. Lo que no encuentra no lo busca en cada vuelta.
+func (s *servidor) queSuma(ctx context.Context, v acciones.Vigencia) (sabe, huella string, err error) {
+	ya, descansa := false, false
+	if err = s.recordar(func(m *memoria) bool {
+		sabe, ya = m.Sumas[v.Sha256]
+		descansa = time.Now().Before(m.otra[v.Sha256])
+		return false
+	}); err != nil {
+		return "", "", err
+	}
+	if !ya {
+		if descansa {
+			return "", "", errors.New("hace poco no la encontré en ningún sitio")
+		}
+		if sabe, err = acciones.QueSuma(ctx, s.traer, v); err != nil {
+			s.recordar(func(m *memoria) bool { m.otra[v.Sha256] = time.Now().Add(s.rato()); return false })
+			return "", "", err
+		}
+		if err = s.recordar(func(m *memoria) bool { m.Sumas[v.Sha256] = sabe; return true }); err != nil {
+			return "", "", err
+		}
+	}
+	if sabe != "" {
+		huella, err = s.huellaDe(ctx, sabe)
+	}
+	return sabe, huella, err
+}
+
+// huellaDe algo aprendido: de memoria, de lo que guarda esta puerta o de las demás.
+func (s *servidor) huellaDe(ctx context.Context, sabe string) (huella string, err error) {
+	descansa := false
+	if err = s.recordar(func(m *memoria) bool {
+		huella = m.Huellas[sabe]
+		descansa = time.Now().Before(m.otra[sabe])
+		return false
+	}); err != nil || huella != "" {
+		return huella, err
+	}
+	var b []byte
+	if s.aprendido != nil {
+		b, err = s.aprendido.Leer(sabe)
+	}
+	if b == nil && !descansa {
+		if b, err = vigencias.Pedir(ctx, s.traer, sabe, ""); err != nil {
+			s.recordar(func(m *memoria) bool { m.otra[sabe] = time.Now().Add(s.rato()); return false })
+		}
+	}
+	if b == nil {
+		return "", fmt.Errorf("no consigo lo aprendido %.12s…: %w", sabe, cmp.Or(err, errors.New("hace poco no lo encontré")))
+	}
+	if huella, err = aprendido.Huella(b); err != nil {
+		return "", err
+	}
+	return huella, s.recordar(func(m *memoria) bool { m.Huellas[sabe] = huella; return true })
+}
+
+func (s *servidor) rato() time.Duration {
+	return min(max(time.Duration(s.o.red.Perfil.Dia)*time.Second/24, time.Second), time.Hour)
 }
 
 // --- Las mejoras que cumplen todo ---

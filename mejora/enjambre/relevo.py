@@ -26,9 +26,11 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import itertools
 import json
 import math
 import os
+import shutil
 import signal
 import threading
 import time
@@ -50,12 +52,15 @@ from .cadena import Falsa, pide
 from .estado import Estado
 from .ventana import No
 
+QUEJAS = 5.0  # segundos que tiene en total una mesa para darle a un equipo su lista de quejas
 ACABA = "la carrera está acabando, ya solo se comprueba lo hecho,"
 CASI = 1e-6  # lo que pueden diferir, en tanto por uno, los números sueltos (pesos, norma, tasa)
 ADELANTO = 10.0  # segundos que puede ir por delante de la mía la hora con la que alguien firma un aporte
 DUROS = (400, 403, 404, 409, 410, 413)  # con estos códigos la mesa dice que algo no vale; con los demás, que ahora no
 CLAVES = Path.home() / ".colmena" / "claves"  # donde nace la clave de una mesa si no se dice otro sitio: lejos de los resultados, que se publican
 DE_LA_CADENA = ("aporte", "fuera", "deshecho", "relevo")  # sucesos que salen de los apuntes: al rehacer se vuelven a escribir
+MARCAS = 3  # cada `copia_cada` pasos se guarda cómo iba todo, y se guardan estas: para quitar lo de un echado sin volver al principio
+POCO, BASTANTE = 30_000_000_000, 40_000_000_000  # bytes libres en el disco: con menos de lo primero se borra lo que ocupa de lo más viejo, hasta tener lo segundo
 UNA_VEZ = ("entra", "listo", "empieza")  # los ve la que manda; las que siguen los deducen del primer aporte
 
 
@@ -89,6 +94,11 @@ def recontar(cab: dict) -> tuple[int, int]:
     return (len(ensenan), sum(len(y["f"]) + 1 for g in ensenan for y in g["r"])) if cab["posiciones"] else (0, 0)
 
 
+def ligera(cab: dict, utiles: int) -> dict:
+    """Lo que hace falta de un aporte mientras dura el paso. Lo que escribió ese equipo ocupa unos 20 MB de memoria, y se vuelve a leer del disco cuando haga falta."""
+    return {k: v for k, v in cab.items() if k != "respuestas"} | {"utiles": utiles}
+
+
 NUMEROS = ("cambiadas", "kl", "seg_escribir", "seg_aprender")  # lo que cuenta un aporte de sí mismo sin que decida nada
 
 
@@ -98,15 +108,15 @@ def abrir_aporte(cad: ca.Cadena, b: bytes, f: str) -> tuple[str, dict, bytes, in
     ident, a, carrera = cu.sha(b), cad.a, cad.carrera
     try:
         cab, carga = pq.abrir_sobre(b)
-        quien, hs = cu.quien(f"rv1/enjambre/aporte\n{ident}", f), cab["huecos"]
-        pide(cab["equipo"] == quien and cab["carrera"] == carrera, "el aporte no es de quien lo firma, o es de otra carrera")
         ca.leer_respuestas(cab, a)
+        quien, hs = cu.quien(cad.lo_firmado(ident, cab["paso"]), f), cab["huecos"]
+        pide(cab["equipo"] == quien and cab["carrera"] == carrera, "el aporte no es de quien lo firma, o es de otra carrera")
         js, p, por, (utiles, caben) = [h["j"] for h in hs], cab["paso"], a["respuestas"] * len(hs), recontar(cab)
         topes = {"posiciones": caben, "escritas": por * a["max_fichas"], "hechas": por, "bien": por, "cortadas": por, "grupos": utiles, "leidas": ca.FICHA, "bytes": len(b), "ms": 1 << 53}
         pide(cab.keys() == {*topes, *NUMEROS, "paso", "huecos", "respuestas", "carrera", "equipo", "gradiente", "vale", "con"}, "al aporte le falta algo, o le sobra")
         pide(len(set(js)) == len(js) and all(ca.entero(cab[k], 0, m) for k, m in topes.items()) and all(ca.numero(cab[k]) for k in NUMEROS), "aporte mal hecho")
         pide(bool(cab["posiciones"]) == bool(carga) and cab["gradiente"] == (cu.sha(carga) if carga else ""), "aporte mal hecho")
-        pide(len(json.dumps(cab, ensure_ascii=False, allow_nan=False).encode()) < 20_000 + 20 * por * (a["max_fichas"] + 20), "cuenta demasiado")  # y que se pueda escribir
+        pide(type(cab["con"]) is str and len(respuestas(cab).encode()) <= ca.tope_escrito(len(hs), a), "ocupa demasiado")  # y que se pueda escribir
         # Con otro añadido, el de una rama que ya no es, al repasarlo no cuadraría y echarían a un honrado. El del primer paso es el mismo en todas.
         pide(not p or cab["con"] == cad.huellas.get(p), "está hecho con un añadido que no es el de la cadena")
         base, mv = cad.bases.get(p), -1
@@ -141,7 +151,7 @@ def pega(cad: ca.Cadena, ruta: str, f: str, b: bytes) -> str:
     try:
         if ruta == "/repaso":
             ident, cab = cu.sha(b), pq.abrir_sobre(b)[0]
-            pide(cab["equipo"] == cu.quien(f"rv1/enjambre/repaso\n{ident}", f) and cab["carrera"] == cad.carrera, "el repaso no es de quien lo firma")
+            pide(cab["equipo"] == cu.quien(cad.lo_firmado(ident, cab.get("paso", -1), "repaso"), f) and cab["carrera"] == cad.carrera, "el repaso no es de quien lo firma")
             return "" if ident not in cad.repasados and cad.al_dia()[0].puede_repasar(cab["id"], cab["equipo"]) else "ese repaso no le toca o ya no hace falta"
         ident, cab, _, mv, utiles = abrir_aporte(cad, b, f)
     except (Falsa, KeyError, TypeError, ValueError, RecursionError) as e:
@@ -158,6 +168,12 @@ def pega(cad: ca.Cadena, ruta: str, f: str, b: bytes) -> str:
     if mv < 0 and not cad.cuentas.get(q, {}).get("buenos") or cad.a_prueba(q):
         return "es de una cuenta sin historia, y esas van por turnos"
     return "la hora de quien lo firma va adelantada" if cab["ms"] > 1000 * (time.time() + ADELANTO) else ""
+
+
+def cabe(conf: dict) -> int:
+    """Lo más que puede ocupar un aporte de esa carrera."""
+    a = conf["ajustes"]
+    return pq.bytes_paquete(pq.tamano({n: tuple(f) for n, f in conf["formas"].items()}), a["bits_subida"]) + 40_000 + 20 * a["respuestas"] * 256 * (a["max_fichas"] + 20)
 
 
 class Recados:
@@ -236,8 +252,9 @@ class MesaRelevo(ms.Mesa):
         except (OSError, ValueError, TypeError):
             self.en_pie = [time.time()] * 2
         self.en_pie_guardado = 0.0
+        self.empece, self.tarde, self.limpios = time.time(), False, 0  # `limpios`: de cuántos pasos se ha borrado ya lo que ocupa
         self.viva, self.al_tanto = 0.0, -1e9  # cuándo oí por última vez a la que manda, en hora de reloj de pared; y cuándo iba yo por donde ella
-        self.heredados = 0  # cuántos apuntes tengo solo de oídas
+        self.ramas, self.quejas_de, self.heredados = me.PorDetras(), me.PorDetras(), 0  # cuántos apuntes tengo solo de oídas
         self.al_cambiar = lambda: None
         self.oigo = False  # en esta vuelta. Para dejar una rama por otra, la mía tiene que estar al día: si no, comparo la otra con lo de hace un rato
         self.copias: dict[str, tuple] = {}  # cuántos apuntes míos tiene cada una de las que me siguen, y cuándo lo dijo
@@ -265,7 +282,7 @@ class MesaRelevo(ms.Mesa):
                 break
         if len(cad.es) != sum(map(bool, ls)):
             self._escribir_cadena(cad.es)
-        if (self.paso, self.viejos[self.paso][1]) != (cad.paso, cad.huella or pq.huella(pq.partida(self.conf, self.dir))):
+        if (self.paso, self.viejos[self.paso][1]) != (cad.paso, cad.huella or pq.huella(pq.partida(self.conf, self.dir))) or not all(self._marca(p).exists() for p in self._marcas(cad.paso)):
             self._rehacer(cad.es)
         else:
             self.cad = cad
@@ -295,7 +312,7 @@ class MesaRelevo(ms.Mesa):
                     ident, cab, carga, mv, utiles = abrir_aporte(self.cad, b, y["f"])
                 except Falsa:
                     continue
-                self.aportes.append(self._medir(cab, carga, y["nombre"]) | {"suyo": entrada(ident, y["f"], cab, mv, utiles, y["nombre"])})
+                self.aportes.append(self._medir(ligera(cab, utiles), carga, y["nombre"]) | {"suyo": entrada(ident, y["f"], cab, mv, utiles, y["nombre"])})
                 self.abiertos[y["id"]] = f
                 self._hechos(cab["paso"], [h["j"] for h in cab["huecos"]])
         apuntados = {x["id"] for e in self.cad.es if e.tipo == "paso" for x in e.c["repasos"]}
@@ -350,7 +367,7 @@ class MesaRelevo(ms.Mesa):
         if (s := self.dir / "sucesos.jsonl").exists():
             fo.guardar(s, "".join(l + "\n" for l in s.read_text(encoding="utf-8").splitlines() if json.loads(l)["que"] not in DE_LA_CADENA))
         self.cad, self.historia, self.aportes, self.dichos, self.sobres = ca.Cadena(self.conf), [], [], [], {}
-        self.paso, self.base, self.usados, self.fin, self.agotados = 0, 0, 0.0, False, False
+        self.paso, self.base, self.usados, self.fin, self.agotados, self.limpios = 0, 0, 0.0, False, False, 0
         self.x = pq.partida(self.conf, self.dir)
         self.pub, self.opt = self.x.copy(), pq.Adam(self.n)
         self.normas.clear()
@@ -375,14 +392,14 @@ class MesaRelevo(ms.Mesa):
 
     def _cuentan(self, cab: dict) -> int:
         """Para el tamaño del paso, de cada ejercicio que enseña algo se cuentan como mucho otros tres que no: si no, cien respuestas de una letra moverían el modelo como cien ejercicios."""
-        return min(len(cab["huecos"]), 4 * recontar(cab)[0])
+        return min(len(cab["huecos"]), 4 * (cab["utiles"] if "utiles" in cab else recontar(cab)[0]))
 
     def _juzgar(self, b: bytes, f: str) -> dict:
         """Lo que sale de comparar un repaso con el aporte que rehace."""
         ident = cu.sha(b)
         try:
             cab, carga = pq.abrir_sobre(b)
-            por = cu.quien(f"rv1/enjambre/repaso\n{ident}", f)
+            por = cu.quien(self.cad.lo_firmado(ident, cab.get("paso", -1), "repaso"), f)
             pide(cab["equipo"] == por and cab["carrera"] == self.conf["id"] and cab["id"] in self.sobres, "el repaso no es de quien lo firma, o es de otra cosa")
             _, suyo = pq.abrir_sobre(self.sobres[cab["id"]].read_bytes())
             with self.midiendo:
@@ -396,7 +413,7 @@ class MesaRelevo(ms.Mesa):
             pide(0 <= cambiadas <= 1 and 0 <= notas <= 1, "el repaso dice algo que no puede ser")
             bien = coseno >= self.a["coseno_min"] and 0.8 <= razon <= 1.25 and cambiadas <= self.a["cambiadas_max"] and notas >= self.a.get("notas_min", 0.95)
             r = {"de": cab["id"], "id": ident, "por": por, "f": f, "bien": bien, "coseno": round(coseno, 5), "razon": round(razon, 4) if 1e-6 <= razon <= 1e6 else None,
-                 "cambiadas": cambiadas, "notas_iguales": notas}
+                 "cambiadas": cambiadas, "notas_iguales": notas} | ({"paso": cab["paso"]} if self.cad.atada else {})
             ca.leer_repaso(r)
             return r
         except (KeyError, TypeError, AttributeError, ValueError, RecursionError) as e:
@@ -405,12 +422,12 @@ class MesaRelevo(ms.Mesa):
     def _numeros(self, d: ca.Cadena, fuera: list[str], entran: list[tuple[dict, dict]], c: dict | None = None) -> dict:
         """Los números de un paso: cuánto pesa cada aporte y el añadido que sale. Con `c`, el apunte de otra mesa, se rehace todo, se compara y se sigue con los
         números que publicó: como están dentro del margen da igual, y así las dos continúan iguales. No cambia nada de la mesa."""
-        antes = self.x, self.opt, list(self.normas), self.aportes, {q: x["fuera"] for q, x in self.equipos.items()}
+        antes, marcas = (self.x, self.opt, list(self.normas), self.aportes, {q: x["fuera"] for q, x in self.equipos.items()}), {}
         try:
             if fuera and self.a["deshacer"] == "si":
                 for q in fuera:
                     self._ficha(q)["fuera"] = d.fuera(q)
-                self._deshacer(fuera[0])
+                self._quitar_lo_de(fuera, marcas)
             self.aportes = [x for _, x in entran]
             self.hay = len({q for q, x in d.cuentas.items() if x["aportes"] and not x["fuera"] and x["ultimo"] >= self.paso - self.a["atraso"]} | {y["cuenta"] for y, _ in entran})
             g, posiciones, ejercicios, usados = self._juntar()
@@ -436,7 +453,7 @@ class MesaRelevo(ms.Mesa):
             y = pq.desempaquetar(cambio, self.n, bits)
             pub = y if bits == 32 else self.pub + y
             z = {"x": x, "opt": opt, "normas": list(self.normas), "pub": pub, "cambio": cambio, "huella": pq.huella(pub), "lr": lr, "norma": norma, "k": k, "pesos": pesos,
-                 "posiciones": posiciones, "ejercicios": ejercicios, "aportes": self.aportes}
+                 "posiciones": posiciones, "ejercicios": ejercicios, "aportes": self.aportes, "marcas": marcas}
             if c:
                 pide(casi(c["k"], k), "el tamaño del paso no es el que sale de los aportes")
                 pide(cu.sha(cambio) == c["cambio"] and z["huella"] == c["huella"], "el cambio publicado no lleva a la huella que dice")
@@ -451,6 +468,41 @@ class MesaRelevo(ms.Mesa):
             for q, f in antes[4].items():
                 self.equipos[q]["fuera"] = f
 
+    # --- Quitar lo de quien se echa ---
+
+    def _marca(self, paso: int) -> Path:
+        (d := self.dir / ".marcas").mkdir(exist_ok=True)
+        return d / f"{paso:06d}.npz"
+
+    def _marcas(self, paso: int) -> range:
+        """De qué pasos hay marca cuando se va por uno. Sale solo de los ajustes y de la cadena: todas las mesas tienen las mismas."""
+        cada = self.a["copia_cada"]
+        return range(max(cada, (paso // cada - MARCAS + 1) * cada), paso + 1, cada) if self.a["deshacer"] == "si" else range(0)
+
+    @staticmethod
+    def _marcar(f: Path, x: np.ndarray, opt: pq.Adam) -> Path:
+        np.savez(f, x=x, m=opt.m, v=opt.v, p=[opt.p1, opt.p2])
+        return f
+
+    def _quitar_lo_de(self, echados: list[str], marcas: dict[int, Path]) -> None:
+        """Vuelve a dar los pasos sin lo suyo, desde la marca anterior a lo primero suyo que contó; si eso fue hace mucho, desde la más vieja, y lo de antes se queda. Volver siempre al principio
+        costaba, al final de una semana, un cuarto de hora a cada mesa por cada cuenta que se dejara echar. En `marcas`, las que cambian: valdrán cuando se aplique el paso."""
+        pasos = (e.c["aportes"] for e in self.cad.es if e.tipo == "paso")
+        primero = next((i for i, xs in enumerate(pasos) if any(x["cuenta"] in echados and x["peso"] and x["posiciones"] for x in xs)), None)
+        if primero is None:
+            return
+        hay = self._marcas(self.paso)
+        desde, de = max((p for p in hay if p <= primero), default=0 if hay.start <= self.a["copia_cada"] else hay.start), None
+        if desde:
+            with np.load(self._marca(desde)) as m:
+                de = m["x"], pq.Adam(self.n)
+                de[1].m, de[1].v, (de[1].p1, de[1].p2) = m["m"], m["v"], map(float, m["p"])
+
+        def dado(paso, x, opt):
+            if paso in hay:
+                marcas[paso] = self._marcar(self._marca(paso).with_name(f"{paso:06d}-nueva.npz"), x, opt)
+        self._deshacer(echados[0], desde, de, dado)
+
     def _aplicar(self, e: ca.Apunte, z: dict, cabs: dict[str, dict], escribir=True) -> None:
         """Deja la mesa y sus ficheros como dice un apunte ya comprobado. Primero el apunte, y al final el estado: si se corta en medio, al volver se rehace."""
         c, a, t0 = e.c, self.a, time.monotonic()
@@ -464,7 +516,7 @@ class MesaRelevo(ms.Mesa):
         for x in c["aportes"] + c["espera"]:
             if x["id"] not in self.cad.ids:
                 cab, q = cabs[x["id"]], self._ficha(x["cuenta"])
-                fo.guardar(self.dir / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json"), respuestas(cab))
+                fo.guardar(self.dir / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json"), respuestas(pq.abrir_sobre((self.dir / "aportes" / x["nombre"]).read_bytes())[0]))
                 q["fichas"] += cab["escritas"]
                 hora = int(x["nombre"].split("-")[2][:13]) / 1000
                 for que in UNA_VEZ:
@@ -482,7 +534,7 @@ class MesaRelevo(ms.Mesa):
             x["vale"], x["raro"] = bool(y["peso"]), y["factor"] < y["peso"]
         self.fin = c["fin"]
         linea = self._linea(c["segundos"], z["ejercicios"], z["posiciones"], z["k"], c["lr"], c["norma"])
-        self.cambios[self.paso], self.aportes = z["cambio"], abiertos
+        self.cambios[self.paso], self.aportes = self.dir / "aportes" / "cambios" / c["cambio"], abiertos
         self.cad.sumar(e)
         self.paso = self.cad.paso
         self.viejos[self.paso], self.repartidos[self.paso] = (self.pub, z["huella"]), {}
@@ -490,6 +542,14 @@ class MesaRelevo(ms.Mesa):
         for x in (self.cambios, self.viejos, self.repartidos):
             for p in [p for p in x if p < self.paso - vida]:
                 del x[p]
+        self._viejos_al_disco()
+        for p, f in z["marcas"].items():
+            os.replace(f, self._marca(p))
+        if self.paso in (quedan := self._marcas(self.paso)):
+            self._marcar(self._marca(self.paso), self.x, self.opt)
+        for f in self._marca(0).parent.glob("*.npz"):
+            if f not in map(self._marca, quedan):
+                f.unlink()
         self._al_dia()
         self._linea_en("diario", linea | {"huella": z["huella"], "mesa": round(time.monotonic() - t0, 2)})
         self.al_cambiar()
@@ -497,6 +557,37 @@ class MesaRelevo(ms.Mesa):
             self._copiar()
         if escribir:
             self._guardar()
+            self._hacer_sitio()
+
+    def _viejos_al_disco(self) -> None:
+        """En la memoria basta el añadido de ahora. Los de los pasos de antes, que se guardan doce por si hay que rehacer algo, son 77 MB cada uno: se quedan en ficheros, y el sistema trae lo que pidan."""
+        (d := self.dir / ".viejos").mkdir(exist_ok=True)
+        for p, (x, h) in list(self.viejos.items()):
+            if p < self.paso and not isinstance(x, np.memmap):
+                np.save(f := d / f"{p:06d}-{h[:16]}.npy", x)
+                self.viejos[p] = (np.load(f, mmap_mode="r"), h)
+        quedan = {f"{p:06d}-{h[:16]}.npy" for p, (_, h) in list(self.viejos.items())}
+        for f in d.iterdir():
+            if f.name not in quedan:
+                f.unlink()
+
+    def _hacer_sitio(self) -> None:
+        """Casi todo lo que ocupa una carrera son gradientes, 19 MB cada aporte y cada repaso, y en una semana no caben en cualquier disco. Mientras hay sitio se guardan todos: con ellos una mesa nueva
+        rehace la carrera desde el principio. Si queda poco se borran los más viejos, de antes de lo que hace falta para quitar lo de un echado o repasar algo. Los registros con los que se paga se quedan."""
+        if (libre := shutil.disk_usage(self.dir).free) >= POCO or (desde := self._marcas(self.paso).start) <= self.a["copia_cada"]:  # los primeros pasos: puede hacer falta volver al principio
+            return
+        antes, d, borrados = desde - self.a["atraso"] - int(self.r["repaso_plazo"]) - 1, self.dir / "aportes", 0
+        for c in [e.c for e in self.cad.es if e.tipo == "paso"][self.limpios:max(0, antes)]:
+            if libre >= BASTANTE:
+                break
+            for f in (*(d / x["nombre"] for x in c["aportes"] + c["espera"]), *(d / "repasos" / f"{r['id']}.sobre" for r in c["repasos"]), d / "cambios" / c["cambio"]):
+                if f.exists():
+                    libre += f.stat().st_size
+                    f.unlink()
+                    borrados += 1
+            self.limpios = c["paso"] + 1
+        if borrados:
+            print(f"queda poco sitio en el disco: borro {borrados} ficheros de antes del paso {self.limpios}, que ya no hacen falta para seguir", flush=True)
 
     def _linea_en(self, fichero: str, o: dict) -> None:
         with open(self.dir / f"{fichero}.jsonl", "a", encoding="utf-8") as f:
@@ -553,12 +644,12 @@ class MesaRelevo(ms.Mesa):
         for x in c["aportes"] + c["espera"]:
             ident, cab, carga, mv, utiles = abrir_aporte(self.cad, (self.dir / "aportes" / x["nombre"]).read_bytes(), x["f"])
             pide(entrada(ident, x["f"], cab, mv, utiles, x["nombre"]) == {k: v for k, v in x.items() if k not in ("peso", "factor")}, f"el aporte {x['nombre']} no es como dice")
-            cabs[ident] = cab
+            cabs[ident] = cab = ligera(cab, utiles)
             if x in c["aportes"]:
                 entran.append((x, self._medir(cab, carga, x["nombre"])))
         for r in c["repasos"]:
             mio = self._juzgar((self.dir / "aportes" / "repasos" / f"{r['id']}.sobre").read_bytes(), r["f"])
-            igual = all(mio[k] == r[k] for k in ("de", "id", "por", "cambiadas", "notas_iguales")) and abs(mio["coseno"] - r["coseno"]) < 1e-4
+            igual = mio.keys() == r.keys() and all(mio[k] == r[k] for k in mio.keys() & {"de", "id", "por", "cambiadas", "notas_iguales", "paso"}) and abs(mio["coseno"] - r["coseno"]) < 1e-4
             filo = abs(mio["coseno"] - self.a["coseno_min"]) < 1e-4 or mio["razon"] and min(abs(mio["razon"] - 0.8), abs(mio["razon"] - 1.25)) < 1e-3
             pide(igual and (mio["bien"] == r["bien"] or filo), "un repaso no dice lo que cuenta la mesa")
             d.votar_repaso(r, c["ronda"])
@@ -644,7 +735,7 @@ class MesaRelevo(ms.Mesa):
         for x in d.esperan.values():
             if not d.a_prueba(x["cuenta"]):
                 cab, carga = pq.abrir_sobre((self.dir / "aportes" / x["nombre"]).read_bytes())
-                entran.append((x, self._medir(cab, carga, x["nombre"])))
+                entran.append((x, self._medir(ligera(cab, recontar(cab)[0]), carga, x["nombre"])))
         for x in self.aportes:
             y = x["suyo"]
             if not d.fuera(y["cuenta"]) and y["paso"] >= self.paso - a["atraso"]:
@@ -829,7 +920,7 @@ class MesaRelevo(ms.Mesa):
             llega = max(int(time.time() * 1000), self.cad.ms)
             while (n := ca.nombre_de(self.paso, quien, llega, ident)) in self.cad.nombres or any(z["archivo"] == n for z in self.aportes):
                 llega += 1
-            x["archivo"], x["suyo"] = n, y | {"nombre": n}
+            x["archivo"], x["suyo"], x["cab"] = n, y | {"nombre": n}, ligera(cab, utiles)
             ca.leer_entrada(x["suyo"])
             self._al_disco(self.dir / "aportes" / n, b)
             self._linea_en("recibidos", {"nombre": n, "id": ident, "f": f, "mv": mv})
@@ -898,8 +989,9 @@ class MesaRelevo(ms.Mesa):
         """¿Tengo ya los votos? Con más de la mitad del trabajo, sí. Con menos, si son la mayoría de los que han votado, la cadena lleva callada toda la espera larga y yo tampoco oigo a la
         que manda: a una mesa que sigue ahí no la quita una minoría."""
         todos = [(*ca.leer_voto(s), s) for s in self.votos[mandato].values()]
-        mios = [(q, v, s) for q, v, s in todos if v["mesa"] == self.cuenta.dir and self.cad.vale_voto(v)]
-        p = self.cad.comprobados()
+        p, caben = self.cad.comprobados(), ca.MAYOR // 2
+        mios = sorted(((q, v, s) for q, v, s in todos if v["mesa"] == self.cuenta.dir and self.cad.vale_voto(v)), key=lambda x: -p.get(x[0], 0))
+        mios = [x for x in mios if (caben := caben - len(cu.linea(x[2]))) > 0]  # en un apunte no cabe todo: primero, los que más pesan
         suma = lambda xs: sum(p.get(q, 0) for q, *_ in xs)
         if mios and not self.fin and 2 * suma(mios) >= suma(todos):
             ms = max([int(time.time() * 1000), self.cad.ms, *(v["ms"] for _, v, _ in mios if v["ms"] < 1000 * (time.time() + ADELANTO))])
@@ -937,6 +1029,11 @@ class MesaRelevo(ms.Mesa):
             self._apuntar_queja(s)
             self._suceso("queja", self.cad.manda, motivo=motivo)
         self.mesas.decir(self.mesas.urls({self.url}), "/queja", s, self.cuenta)
+
+    def avisar_tarde(self, falta: int, va: int) -> None:
+        if not self.tarde:
+            self.tarde = True
+            print(f"LLEGO TARDE: esta carrera va por el paso {va}, y nadie de los que conozco guarda ya lo del paso {falta}. Sigo preguntando; si no, entro en la siguiente.", flush=True)
 
     def objetar(self, e: ca.Apunte, motivo: str) -> None:
         """Lo que ha publicado la que manda no cuadra: me paro ahí, y lo digo."""
@@ -990,12 +1087,21 @@ class MesaRelevo(ms.Mesa):
         self.oigo = any(h["cuenta"] == self.cad.manda for h in hs)
         if self.url and time.monotonic() > self.avisado:
             self._anunciarse()
-        for h in sorted(hs, key=lambda h: (h["cuenta"] != self.cad.manda, -h["mandato"], -h["apuntes"])):
-            try:
-                self._mirar_una(h)
-            except Exception as e:  # noqa: BLE001  de una mesa ajena puede venir cualquier cosa
-                self.mesas.resultado(h["url"], isinstance(e, (ca.Hora, Paciencia)))
-                print(f"{h['url']}: {type(e).__name__} {e}", flush=True)
+        # Primero, la que manda. De las demás, antes las de quien tiene trabajo: el número de mandato y el de apuntes los dice cada una.
+        p, manda, calla = self.cad.pesos(), self.cad.manda, self.r["calla"]
+        suyas = sorted(hs, key=lambda h: (-p.get(h["cuenta"], 0), -h["mandato"], -h["apuntes"]))
+        for grupo, plazo in (([h for h in suyas if h["cuenta"] == manda], max(2.0, calla / 3)), ([h for h in suyas if h["cuenta"] != manda], max(1.0, calla / 6))):
+            ultimo, tarde = self.cad.ultimo, time.monotonic() + me.PorDetras.TARDE
+            quejas = self.quejas_de.de(lambda h: me.hablar_json(h["url"], "GET", f"/quejas?c={self.conf['id']}", tope=1 << 22)["quejas"][:200],
+                                       [h for h in grupo if h["quejas"] != self.leidas.get(h["cuenta"], 0)], plazo, libres={manda, *p})
+            ramas = self.ramas.de(lambda h, fin=tarde: me.rama(self.cad, h, fin=fin if h["cuenta"] != manda else float("inf")),
+                                  [h for h in grupo if h["ultimo"] not in self.malos and h["ultimo"] not in self.cad.sitios], plazo, ultimo, {manda, *p})
+            for h in grupo:
+                try:
+                    self._mirar_una(h, quejas.get(h["url"]), ramas.get(h["url"]) if self.cad.ultimo == ultimo else None)
+                except Exception as e:  # noqa: BLE001  de una mesa ajena puede venir cualquier cosa
+                    self.mesas.resultado(h["url"], isinstance(e, (ca.Hora, Paciencia)))
+                    print(f"{h['url']}: {type(e).__name__} {e}", flush=True)
         self.lista = True
         for f in (self._pasar_sueltos, self._pasar_recados, self._contar_votos, self._mirar_azares):
             try:
@@ -1017,19 +1123,22 @@ class MesaRelevo(ms.Mesa):
                 if mio != v:
                     self.objetar(e, f"el azar de la ronda {ronda} no es el que salió")
 
-    def _mirar_una(self, h: dict) -> None:
+    def _mirar_una(self, h: dict, quejas, rama) -> None:
+        """`quejas` y `rama`: lo que ha contestado, su fallo, o None si aún no ha llegado."""
         if h.get("anuncio") and not self.mesas.url(h["cuenta"]):
             self.mesas.apuntar(h["anuncio"], self.cad.pesos())
-        if h["quejas"] != self.leidas.get(h["cuenta"], 0):
+        if type(quejas) is list:
             self.leidas[h["cuenta"]] = h["quejas"]
-            for s in me.hablar_json(h["url"], "GET", f"/quejas?c={self.conf['id']}")["quejas"][:200]:
+            for s in quejas:
                 try:
                     with self.ojo:
                         self._apuntar_queja(s)
                 except Falsa:
                     continue
-        if h["ultimo"] not in self.malos and h["ultimo"] not in self.cad.sitios:
-            self._mirar_rama(h)
+        if isinstance(rama, Exception):
+            raise rama
+        if rama:
+            self._mirar_rama(h, *rama)
         if h["cuenta"] == self.cad.manda == h["manda"] and h["lista"] and h["ultimo"] in self.cad.sitios and self.cad.mandato not in self.probadas:
             # La oigo si va por donde yo. La que publica cosas que no valen, o la que ha hecho trampas, es como si callara; la que tiene aportes y no cierra pasos, también.
             if not h["recibidos"] or self.cad.callada(1000 * time.time()) < 3 * self.a["segundos"] + self.r["calla"]:
@@ -1049,9 +1158,8 @@ class MesaRelevo(ms.Mesa):
                 self.mesas.apuntar(otro, self.cad.pesos())
         self.avisado = time.monotonic() + (30 * self.r["calla"] if len(self.mesas.por) > 1 else self.r["calla"] / 5)
 
-    def _mirar_rama(self, h: dict) -> None:
+    def _mirar_rama(self, h: dict, k: int, es: list[ca.Apunte]) -> None:
         n = len(self.cad.es)
-        k, es = me.rama(self.cad, h)
         if any(e.id in self.malos for e in es):
             self.malos[h["ultimo"]] = "va detrás de otro malo"
             return
@@ -1100,8 +1208,7 @@ class MesaRelevo(ms.Mesa):
 
     @property
     def cabe(self) -> int:
-        """Lo más que puede ocupar un aporte de esta carrera."""
-        return pq.bytes_paquete(self.n, self.a["bits_subida"]) + 40_000 + 20 * self.a["respuestas"] * 256 * (self.a["max_fichas"] + 20)
+        return cabe(self.conf)
 
     def _adelantar(self, h: dict) -> None:
         """Se trae los aportes según le llegan a la que manda: al cerrarse el paso ya están aquí, y si ella se apaga se ha perdido lo menos posible. Con tope: lo que no llegue así, llegará
@@ -1150,7 +1257,9 @@ class MesaRelevo(ms.Mesa):
                   f"paso {e.c['paso']} rehecho, y cuadra: {len(e.c['aportes'])} aportes, huella {e.c['huella'][:12]}", flush=True)
         except NoEsta as x:  # puede ser la red: se insiste un rato antes de quejarse
             desde = self.faltan.setdefault(e.id, time.monotonic())
-            if time.monotonic() - desde > self.r["calla"] and e.quien == self.cad.manda:
+            if h["paso"] - e.c.get("paso", 0) > self.a["copia_cada"]:  # no es que lo esconda: de lo de hace mucho, quien tiene poco disco ya no guarda los gradientes
+                self.avisar_tarde(e.c.get("paso", 0), h["paso"])
+            elif time.monotonic() - desde > self.r["calla"] and e.quien == self.cad.manda:
                 self.objetar(e, f"no enseña un fichero que nombra: {x}")
             raise ConnectionError(f"no llega {x}") from None
         except Falsa as x:
@@ -1290,8 +1399,12 @@ class MesaRelevo(ms.Mesa):
         if not self.mando:
             raise No(421, f"no mando yo: manda {self.cad.manda}")
 
+    def perdida(self) -> bool:
+        """La que mandaba se ha ido y nadie la puede relevar, porque aún no hay trabajo comprobado de nadie: quien lleva esta mesa hace bien en dejarla, y se abre otra carrera."""
+        return not self.mando and not self.fin and not self.cad.comprobados() and min(self._callada(), time.time() - self.empece) > 2 * self.cad.larga
+
     def estado(self) -> dict:
-        return super().estado() | {"manda": self.cad.manda, "mandato": self.cad.mandato, "yo": self.cuenta.dir, "mesas": len(self.mesas.por), "quejas": [q["c"]["motivo"] for q in list(self.quejas.values())]}
+        return super().estado() | {"manda": self.cad.manda, "mandato": self.cad.mandato, "yo": self.cuenta.dir, "mesas": len(self.mesas.por), "perdida": self.perdida(), "quejas": [q["c"]["motivo"] for q in list(self.quejas.values())]}
 
     def leer(self, ruta: str, q: dict):
         if ruta not in ("/cabeza", "/apuntes", "/sobre", "/recibidos", "/mesas", "/quejas", "/votos", "/recado"):
@@ -1305,7 +1418,10 @@ class MesaRelevo(ms.Mesa):
             return pq.sobre({"ruta": x["ruta"], "f": x["f"]}, x["b"])
         if ruta == "/apuntes":
             es = self.cad.es[max(0, int(q.get("desde", 0))):]
-            return {"ids": [e.id for e in es]} if q.get("solo") == "ids" else {"apuntes": [e.s for e in es[:me.POR_VEZ]]}
+            if q.get("solo") == "ids":
+                return {"ids": [e.id for e in es]}
+            ocupan = itertools.accumulate(len(e.s["c"]) for e in es[:me.POR_VEZ])  # los puestos no leen listas de más de 32 MB: con cien equipos, doscientos pasos ya no caben
+            return {"apuntes": [e.s for i, (e, n) in enumerate(zip(es, ocupan)) if not i or n <= ca.MAYOR]}
         if ruta == "/sobre":
             f = self.sobres.get(q["id"]) or self.abiertos.get(q["id"])
             if not f:

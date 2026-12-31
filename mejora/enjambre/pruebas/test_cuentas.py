@@ -18,9 +18,8 @@ import contable2 as c2  # noqa: E402
 def test_las_mismas_firmas_que_go():
     for v in json.loads((AQUI / "firmas.json").read_text(encoding="utf-8")):
         k, s = cu.Cuenta(int(v["clave"], 16)), v["sobre"]
-        i, q, cuerpo = cu.abrir(s, s["t"])
-        assert q == k.dir == v["cuenta"] and k.firmar(f"rv1/{s['t']}\n{i}") == s["f"]
-        assert c2.abrir(s, s["t"]) == (i, q, cuerpo)
+        i, q, _ = c2.abrir(s, s["t"])
+        assert q == k.dir == v["cuenta"] == cu.quien(f"rv1/{s['t']}\n{i}", s["f"]) and k.firmar(f"rv1/{s['t']}\n{i}") == s["f"]
         with pytest.raises(cu.Falsa, match="se esperaba"):
             cu.abrir(s, "enjambre/otro")
     # El vector fijo de interno/sobre/sobre_test.go

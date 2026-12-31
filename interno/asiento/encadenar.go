@@ -103,6 +103,32 @@ func (c Comienzos) vale(ctx context.Context, r *premios.Registros, e uint32, van
 	return nil
 }
 
+// Atras recorre las huellas por las que pasó lo que había aprendido una carrera al final de esos registros: de la última a la primera, y después las de las carreras a las que sigue, hasta una que
+// partiera de cero o de lo que usaba la red. Para cuando f diga que basta. ErrFaltaLaAnterior si faltan los registros de alguna.
+func (c Comienzos) Atras(r *premios.Registros, f func(huella string) (sigue bool)) error {
+	for {
+		for _, e := range slices.Backward(r.Cadena) {
+			if e.Paso && !f(e.Huella) {
+				return nil
+			}
+		}
+		if r.Conf.ParteDe == "" || r.Conf.Huella != "" && !f(r.Conf.Huella) || r.Conf.SigueA == "" {
+			return nil
+		}
+		a, ok := c.Registros(r.Conf.SigueA)
+		if !ok {
+			return laAnterior{r.Conf.SigueA}
+		}
+		i := slices.IndexFunc(a.Cadena, func(x *premios.Apunte) bool { return x.Paso && x.Huella == r.Conf.Huella })
+		if i < 0 {
+			return laAnterior{r.Conf.SigueA}
+		}
+		if r, ok = a.Hasta(a.Cadena[i].ID); !ok {
+			return laAnterior{r.Conf.SigueA}
+		}
+	}
+}
+
 // abierta dice por qué una carrera no se podría pagar por cómo es y por quién la abrió, o "" si por eso sí.
 func (c Comienzos) abierta(r *premios.Registros, nota *notas.Aprobada) string {
 	if c.Receta != "" && r.Conf.Receta != c.Receta {
@@ -171,6 +197,26 @@ func (a *Asiento) CarreraVale(ctx context.Context, id, apunte string) error {
 	return err
 }
 
+// Atras es Comienzos.Atras desde un apunte de una carrera; sin apunte, desde el paso que dejó esa huella.
+func (a *Asiento) Atras(id, apunte, huella string, f func(huella string) (sigue bool)) error {
+	c := a.comienzos()
+	r, ok := c.Registros(id)
+	if !ok {
+		return laAnterior{id}
+	}
+	if apunte == "" {
+		i := slices.IndexFunc(r.Cadena, func(x *premios.Apunte) bool { return x.Paso && x.Huella == huella })
+		if i < 0 {
+			return laAnterior{id}
+		}
+		apunte = r.Cadena[i].ID
+	}
+	if r, ok = r.Hasta(apunte); !ok {
+		return laAnterior{id}
+	}
+	return c.Atras(r, f)
+}
+
 // ParaSeguir da la última carrera de la que puede partir la siguiente, con la huella y el número de su último paso: así lo que se aprende una semana no se pierde aunque la IA
 // de todos tarde en cambiar. ok es falso si no hay ninguna, o si la nota de la última dice que no mejora: entonces se vuelve a partir de lo que usa la red.
 func (a *Asiento) ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool) {
@@ -205,6 +251,25 @@ func (a *Asiento) ParaSeguir(ctx context.Context) (carrera, huella string, paso 
 
 // diasParaSeguir son los DIA que puede llevar parada una carrera para que la siguiente parta de ella.
 const diasParaSeguir = 14
+
+// EnsenadoPagadoHasta es hasta qué momento, en milésimas, están pagados los pasos de una carrera, según las últimas semanas cerradas. 0 si no se le ha pagado ninguno.
+func (a *Asiento) EnsenadoPagadoHasta(ctx context.Context, id string) int64 {
+	if a.c.Cadena == nil {
+		return 0
+	}
+	c, fin := context.WithTimeout(ctx, a.t.Peticion)
+	e, err := a.c.Cadena.ProximaEpoca(c)
+	fin()
+	for n := 0; err == nil && e > 0 && n < semanasFirmes; n++ {
+		if e--; a.PagadaPorEnsenar(ctx, e) == id {
+			return 1000 * a.r.FinEpoca(e)
+		}
+	}
+	return 0
+}
+
+// semanasFirmes son las que se miran: los registros de una carrera se guardan un mes.
+const semanasFirmes = 6
 
 // PagadaPorEnsenar es la carrera que se pagó en una semana ya cerrada, según las cuentas que dan la raíz de la cadena. Vacío si ninguna, o si no se consigue saber.
 func (a *Asiento) PagadaPorEnsenar(ctx context.Context, e uint32) string {

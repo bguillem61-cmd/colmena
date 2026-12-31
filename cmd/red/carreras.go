@@ -31,7 +31,7 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 	}
 	local := r.Red.Perfil.Nombre == "local"
 	dia := time.Duration(r.Red.Perfil.Dia) * time.Second
-	return carreras.Nueva(carreras.Config{Dir: filepath.Join(s.carpetaRed(), "carreras"), Local: local, Interesa: asiento.Interesa(r), Reservada: asiento.Reservada(r), Dia: dia, Cobra: asiento.Cobra(r), HTTP: enlace.NuevoHTTP(local),
+	return carreras.Nueva(carreras.Config{Dir: filepath.Join(s.carpetaRed(), "carreras"), Local: local, SinMesa: s.sinMesa.Load, Interesa: asiento.Interesa(r), Reservada: asiento.Reservada(r), Dia: dia, Cobra: asiento.Cobra(r), HTTP: enlace.NuevoHTTP(local),
 		Mesas: s.mesas, Puestos: func() (l []string) {
 			for i := range tipos.NumPuestos {
 				if !s.gestor.lleva(i) { // los de este servidor ya la comparten
@@ -39,7 +39,13 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 				}
 			}
 			return l
-		}, Cada: min(max(dia/6, 2*time.Second), 10*time.Minute), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg})
+		}, Cada: min(max(dia/6, 2*time.Second), 10*time.Minute), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg,
+		Pagado: func(ctx context.Context, id string) int64 {
+			if p := s.gestor.uno(); p != nil {
+				return p.EnsenadoPagadoHasta(ctx, id)
+			}
+			return 0
+		}})
 }
 
 // mesas son los sitios en los que se busca una carrera: las que dice la red, las que diga quien lleva este servidor y las que se han apuntado solas en

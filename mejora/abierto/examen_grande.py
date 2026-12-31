@@ -113,6 +113,7 @@ def main(argv=None) -> int:
     ap.add_argument("--tareas", type=Path, required=True)
     ap.add_argument("--salida", type=Path)
     ap.add_argument("--congelado", type=Path, help="JSON con la «hora» y los resúmenes de lo ya congelado; sin él, es un ensayo")
+    ap.add_argument("--semana-acaba", type=int, default=0, help="para la nota de una semana de la red: el segundo (Unix) en que acabó. Lo aprendido ya lo fija la cadena de su carrera, y las preguntas salen de la primera ronda de drand posterior: nadie la elige")
     ap.add_argument("--comprobar", type=Path)
     ap.add_argument("--para", choices=("grande", "qwen4"), default="grande")
     ap.add_argument("--procesos", type=int, default=2)
@@ -131,6 +132,10 @@ def main(argv=None) -> int:
         print("sale igual" if igual else "NO SALE IGUAL" + ("" if codigo() == m["codigo"] else ": el código es otro"))
         return 0 if igual else 1
     c = leer_json(a.congelado) if a.congelado else None
+    if a.semana_acaba:
+        if c or a.ronda:
+            ap.error("con --semana-acaba, la ronda sale sola")
+        a.para, a.ronda = "qwen4", azar_publico.ronda_en(a.semana_acaba) + 1
     if c and not a.ronda:  # la primera que cae 10 minutos después de congelar: nadie la elige
         a.ronda = azar_publico.ronda_en(c["hora"] + ex.ESPERA) + 1
         print(f"ronda {a.ronda}; faltan {max(0, azar_publico.instante(a.ronda) - time.time()):.0f} segundos", flush=True)
@@ -142,7 +147,7 @@ def main(argv=None) -> int:
     suyas = CUANTAS_QWEN4 if a.para == "qwen4" else CUANTAS
     cuantas = suyas | {k: int(v) for k, v in (x.split("=") for x in a.cuantas.split(",") if x)}
     m = escribir(a.salida, examen(azar, tareas, cuantas, a.procesos),
-                 {"v": 1, "ronda": a.ronda, "firma": firma.hex(), "azar": azar.hex(), "para": a.para, "ensayo": c is None or cuantas != suyas, "congelado_sha256": sha256_fichero(a.congelado) if c else None,
+                 {"v": 1, "ronda": a.ronda, "firma": firma.hex(), "azar": azar.hex(), "para": a.para, "ensayo": not (c or a.semana_acaba) or cuantas != suyas, **({"semana_acaba": a.semana_acaba} if a.semana_acaba else {}), "congelado_sha256": sha256_fichero(a.congelado) if c else None,
                   "tareas_sha256": sha256_fichero(a.tareas), "codigo": codigo(), "cuantas": cuantas})
     print(m["partes"], "" if not m["ensayo"] else "ENSAYO", *(f"\n  {n}: {x['preguntas']} preguntas, sha256 {x['sha256']}" for n, x in m["ficheros"].items()))
     return 0

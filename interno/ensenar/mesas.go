@@ -74,6 +74,7 @@ type Mesa struct {
 	Paso       int
 	Dados      int // los pasos que lleva la carrera según las mesas de los puestos, que son las que no ganan nada mintiendo, o según la copia comprobada de aquí
 	Fin        bool
+	Perdida    bool // lo dice ella: la que mandaba se ha ido en los primeros pasos y nadie puede tomar el mando
 	Equipos    int
 	NoPaga     string // por qué no se cobraría en ella; vacío = se paga, o no se sabe
 	orden      int    // de dónde se conoce: 0 lo dice la persona, 1 red.json, 2 una puerta, 3 el Registro
@@ -173,7 +174,7 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 		}
 		for _, m := range l {
 			m.Abre, m.Abrio, m.Dados = abre, abrio, dados
-			if m.Fin || !m.copia && m.Hasta > 0 && time.Now().UnixMilli() > m.Hasta { // acabó a su hora, lo diga o no
+			if m.Fin || m.Perdida || !m.copia && m.Hasta > 0 && time.Now().UnixMilli() > m.Hasta { // acabó a su hora, lo diga o no
 				continue
 			}
 			if b.Paga != nil {
@@ -312,8 +313,17 @@ func (b *Buscador) preguntar(ctx context.Context, orden int, urls []string) (l [
 
 var reCarrera = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// mirar qué carrera enseña una mesa y cómo va.
+// mirar qué carrera enseña una mesa, cómo va y quién la abrió de verdad.
 func (b *Buscador) mirar(ctx context.Context, u string) (Mesa, error) {
+	m, err := b.comoVa(ctx, u)
+	if err == nil {
+		b.probar(ctx, &m)
+	}
+	return m, err
+}
+
+// comoVa lo que dice una mesa, sin comprobar nada.
+func (b *Buscador) comoVa(ctx context.Context, u string) (Mesa, error) {
 	m := Mesa{URL: u}
 	x, err := b.traer(ctx, u+"/config", 8<<20)
 	if err != nil {
@@ -327,14 +337,14 @@ func (b *Buscador) mirar(ctx context.Context, u string) (Mesa, error) {
 	}
 	var e struct {
 		Paso    int                        `json:"paso"`
+		Perdida bool                       `json:"perdida"`
 		Fin     bool                       `json:"fin"`
 		Equipos map[string]json.RawMessage `json:"equipos"`
 	}
 	if err := json.Unmarshal(x, &e); err != nil {
 		return m, errors.New("no se entiende cómo va")
 	}
-	m.Paso, m.Fin, m.Equipos = e.Paso, e.Fin, len(e.Equipos)
-	b.probar(ctx, &m)
+	m.Paso, m.Fin, m.Perdida, m.Equipos = e.Paso, e.Fin, e.Perdida, len(e.Equipos)
 	return m, nil
 }
 

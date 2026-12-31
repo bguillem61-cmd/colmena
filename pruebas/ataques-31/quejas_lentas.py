@@ -1,6 +1,6 @@
 """Dejar a los equipos sin poder cambiar de mesa, y llenarles la memoria, con quejas inventadas.
 
-    pruebas/ataques-31/correr.sh quejas_lentas.py [con|sin]        un minuto
+    pruebas/ataques-31/correr.sh quejas_lentas.py [con|sin] [justo]        un minuto
 
 Una mesa cualquiera (basta con anunciarse) puede decir que la que manda «no admite» algo que ella guarda. Cada equipo se lo baja para probarlo él (`Guia._recado`), y lo hace en el mismo hilo que
 mira si la que manda sigue viva y vota otra: hasta 20 segundos por queja, 256 MB cada una, y hasta 400 quejas de cuentas recién inventadas. La bajada que no llega a tiempo no se corta: sigue por
@@ -45,7 +45,7 @@ def mala(a, d, cuantas=300):
             if u.path == "/recado":
                 bajadas.append(time.monotonic())
                 self.send_response(200)
-                self.send_header("Content-Length", str(200 << 20))
+                self.send_header("Content-Length", str((200 << 20) if "justo" not in sys.argv[1:] else rl.cabe(m.conf)))  # «justo»: lo que se admite, para que no se corte por grande
                 self.end_headers()
                 try:
                     while True:
@@ -56,7 +56,7 @@ def mala(a, d, cuantas=300):
             if u.path == "/quejas":
                 if not hechas:
                     for i in range(cuantas):
-                        z = cu.Cuenta.nueva()
+                        z = k if i % 2 else cu.Cuenta.nueva()  # suyas y de cuentas inventadas: desde el arreglo, solo se prueba lo que enseña quien se queja
                         hechas.append(z.sellar("enjambre/queja", {"v": 1, "carrera": m.conf["id"], "mandato": m.cad.mandato, "contra": m.cad.manda, "motivo": "no admite un aporte bueno", "ms": int(time.time() * 1000),
                                                                   "niega": cu.sha(f"nada {i}".encode())}))
                 r = {"quejas": hechas}

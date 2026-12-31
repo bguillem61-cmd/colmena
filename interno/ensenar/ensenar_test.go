@@ -284,6 +284,7 @@ type mesaDePega struct {
 	abierta, fin                                  bool
 	paso, equipos                                 int
 	desde, hasta                                  int64
+	perdida                                       bool
 	man                                           []byte
 	firma, abrio                                  *ecdsa.PrivateKey // de quién es la mesa, y quién firmó el primer paso; nil = no contesta a eso
 	otraURL                                       string            // la dirección que dice que es suya, si no es esta
@@ -370,7 +371,7 @@ func (m mesaDePega) abrir(t *testing.T) string {
 			for i := range m.equipos {
 				q[fmt.Sprint(i)] = 1
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"paso": m.paso, "fin": m.fin, "equipos": q})
+			_ = json.NewEncoder(w).Encode(map[string]any{"paso": m.paso, "fin": m.fin, "perdida": m.perdida, "equipos": q})
 		case "/manifiesto.json":
 			_, _ = w.Write(m.man)
 		}

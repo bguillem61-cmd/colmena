@@ -358,7 +358,7 @@ var deAqui = &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
 func estaMesa(ctx context.Context, u string) (Mesa, error) {
 	b := &Buscador{Local: true}
 	b.unaVez.Do(func() { b.http = deAqui })
-	return b.mirar(ctx, u)
+	return b.comoVa(ctx, u) // quién la abrió se mira en su carpeta
 }
 
 func abrirRegistroEn(ruta string) (*os.File, error) {

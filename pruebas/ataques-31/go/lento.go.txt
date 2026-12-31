@@ -1,0 +1,101 @@
+package carreras
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"colmena/interno/premios/falsa"
+	"colmena/interno/puerta"
+)
+
+// Quien pide la cadena de una carrera y no la lee. El puesto contesta con el candado de la carrera cogido, y espera a que quien pide lea. Mientras tanto, lo primero que quiera apuntar algo en ella se
+// queda esperando, y detrás de eso se quedan todos: Go no deja entrar a más lectores si hay alguien esperando para escribir. Todo el que mire las carreras se para: la copia, las demás carreras, la
+// lista, y la cuenta de la semana. El servidor y las defensas son los del programa (cmd/red/servidor.go).
+func TestAtaqueUnaConexionQueNoLee(t *testing.T) {
+	c := falsa.Nueva(t.TempDir(), "la de verdad", quien("mesa"), "")
+	ocho := []falsa.Aporte{}
+	for i := range 8 {
+		ocho = append(ocho, falsa.Aporte{Quien: quien(fmt.Sprint("equipo", i)), Fichas: 100, Por: quien(fmt.Sprint("equipo", (i+1)%8))})
+	}
+	for i := range 200 {
+		c.Paso(int64(1000+i), false, ocho)
+	}
+	mesa := httptest.NewServer(c)
+	defer mesa.Close()
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas = mesas(mesa.URL) })
+	g.Paso(t.Context())
+	if u, ok := g.La(c.ID); !ok || len(u.Registros.Cadena) != 200 {
+		t.Fatal("el andamio no copia la carrera")
+	}
+	m := http.NewServeMux()
+	g.Rutas(m)
+	s := puerta.Servidor(puerta.NuevaDefensa(true, slog.New(slog.DiscardHandler)).Poner(m), nil)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go s.Serve(l)
+	defer s.Close()
+
+	mide := func(que string, tope time.Duration, f func()) time.Duration {
+		hecho, a := make(chan struct{}), time.Now()
+		go func() { f(); close(hecho) }()
+		select {
+		case <-hecho:
+		case <-time.After(tope):
+		}
+		d := time.Since(a)
+		t.Logf("%s: %.2f s", que, d.Seconds())
+		return d
+	}
+	vuelta := func() { c, fin := context.WithTimeout(context.Background(), 10*time.Second); defer fin(); g.Paso(c) }
+	c.Paso(2000, false, ocho)
+	mide("sin nadie, la vuelta que copia un paso nuevo", 20*time.Second, vuelta)
+	mide("sin nadie, mirar todas las carreras", 20*time.Second, func() { g.Todas() })
+
+	// Una conexión, desde fuera, sin firmar nada.
+	x, err := net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer x.Close()
+	x.(*net.TCPConn).SetReadBuffer(1024)
+	// La misma petición, veinte veces seguidas por la misma conexión: las primeras respuestas llenan lo que guarda el sistema, y la siguiente ya no cabe.
+	fmt.Fprint(x, strings.Repeat(fmt.Sprintf("GET /v1/carrera/%s/apuntes?desde=0 HTTP/1.1\r\nHost: puesto\r\n\r\n", c.ID), 20))
+	r := bufio.NewReaderSize(x, 512)
+	largo := ""
+	for {
+		s, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(s, "Content-Length") {
+			largo = strings.TrimSpace(s)
+		}
+		if s == "\r\n" {
+			break
+		}
+	}
+	t.Log("la conexión ha pedido la cadena veinte veces y deja de leer. Cada respuesta mide: ", largo)
+	time.Sleep(time.Second)
+	c.Paso(3000, false, ocho)
+	v := make(chan struct{})
+	go func() { vuelta(); close(v) }()
+	time.Sleep(300 * time.Millisecond)
+	const tope = 25 * time.Second
+	lista := mide("con ella, mirar todas las carreras", tope, func() { g.Todas() })
+	x.Close()
+	<-v
+	mide("al cerrarla, mirar todas las carreras", 20*time.Second, func() { g.Todas() })
+	if lista >= tope {
+		t.Fatalf("CONSEGUIDO: una conexión que pide la cadena y no la lee para al puesto: en %v no ha podido ni mirar qué carreras hay. El plazo que hay es de 12 minutos por petición", tope)
+	}
+}

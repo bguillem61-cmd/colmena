@@ -231,9 +231,12 @@ func (c ConfigMesa) abrir(ctx context.Context, python, codigo, carpeta string) e
 			return os.Rename(nueva, carpeta)
 		}
 	}
-	if len(c.Crear) > 0 && !c.Serie.Exige { // la persona ha cambiado algo a sabiendas: es suya y la puede abrir, pero tiene que saberlo
+	switch {
+	case len(c.Crear) > 0 && !c.Serie.Exige: // la persona lo ha pedido a sabiendas: es suya y la puede abrir
 		c.Dice(fmt.Sprintf("Ojo: con esos ajustes, la red no paga por enseñar en esta carrera. Su receta es %.12s… y la de la red, %.12s….", receta, c.Serie.Receta))
 		return os.Rename(nueva, carpeta)
+	case len(c.Crear) > 0:
+		return fijo("Con esos ajustes la red no paga esta carrera, y no la abro. Si la quieres igual, añade --sin-premio.", nil)
 	}
 	return fijo(fmt.Sprintf("No abro la carrera: con lo que trae este programa sale la receta %.12s…, y la red solo paga la %.12s…. Actualiza el programa.", receta, c.Serie.Receta), nil)
 }

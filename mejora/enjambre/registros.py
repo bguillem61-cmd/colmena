@@ -161,10 +161,10 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
             cad.comprobar(e)
             if e.tipo == "paso":
                 for r in e.c["repasos"]:
-                    pide(cu.quien(f"rv1/enjambre/repaso\n{r['id']}", r["f"]) == r["por"], "un repaso no lo firmó quien dice")
+                    pide(cad.firmado(r), "un repaso no lo firmó quien dice")
                 for x in e.c["aportes"] + e.c["espera"]:
                     if x["id"] not in cad.ids:
-                        pide(cu.quien(f"rv1/enjambre/aporte\n{x['id']}", x["f"]) == x["cuenta"], f"el aporte {x['nombre']} no lo firmó quien dice")
+                        pide(cad.firmado(x), f"el aporte {x['nombre']} no lo firmó quien dice")
                     if desde <= e.c["ms"] < hasta and x["id"] not in vistos:
                         vistos.add(x["id"])
                         suyas.append((n, x))

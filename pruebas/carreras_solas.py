@@ -261,14 +261,17 @@ def probar(x: Prueba, dia: int) -> int:
     x.hasta("los dos equipos entran en ella", lambda: all(c2["id"][:12] in (d / n / "registro.txt").read_text() for n in cuenta), 60, todos)
     x.nota("quien estaba a mitad de un lote largo cuando acabó la primera no se queda colgado", time.time() - acaba < 60, f"está en la siguiente a los {time.time() - acaba:.0f} s de acabar")
     e = x.hasta("los dos equipos pasan a ella", lambda: con_trabajo(s2, 4), 60, todos)
-    x.dice(f"va por el paso {e['paso']}; SIGKILL al servidor que la abrió")
+    x.hasta("el otro servidor ya la copia", lambda: (v := mira(u[otro])).get("yo") and v.get("manda") == c2["relevo"]["primera"] and v.get("paso", -1) >= e["paso"], 60, todos)
+    # Solo se releva a quien manda con votos de quien ya tiene trabajo comprobado. Antes de eso, la carrera se deja y se abre otra (interno/ensenar/solas.go, perdidas).
+    x.hasta("alguien tiene ya trabajo comprobado", lambda: any(q.get("buenos") for q in mira(u[otro]).get("equipos", {}).values()), 60, todos)
+    x.dice(f"va por el paso {mira(u[s2]).get('paso')}; SIGKILL al servidor que la abrió")
     x.ps[s2].kill()
     x.ps[s2].wait()
     time.sleep(1)
     quedan = vivos(f"RED_MESA_EN={d / s2}")
     x.nota("al morir de golpe el servidor, su mesa muere con él", not quedan and not mira(u[s2]), str(quedan or "nada vivo"))
     siguen = [otro, "ana", "luis"]
-    v = x.hasta("la mesa del otro servidor toma el mando y cierra dos pasos más", lambda: (v := mira(u[otro])).get("manda") == v.get("yo") and v["paso"] >= e["paso"] + 2 and v, 60, siguen)
+    v = x.hasta("la mesa del otro servidor toma el mando y cierra dos pasos más", lambda: (v := mira(u[otro])).get("yo") and v.get("manda") == v["yo"] and v.get("paso", -1) >= e["paso"] + 2 and v, 60, siguen)
     x.dice(f"manda la mesa del servidor {otro}, por el paso {v['paso']}")
     # --- La tercera ---
     c3 = x.hasta("el servidor que queda abre la siguiente", lambda: juntas([c1["id"], c2["id"]]), semana + 90, siguen)

@@ -171,10 +171,26 @@ cualquiera:
   definitivos, pero con monedas que no valen nada y en una cadena de mentira nuestra. En la red pública todavía no lo hemos visto.
 - Entre dos tarjetas iguales (RTX 3090) o distintas (RTX 3090 y 5090) salió siempre lo mismo. Con otras no lo hemos medido.
 - Hoy no hay ninguna mesa de otra gente. Si solo están las nuestras y se apagan, la carrera se para.
-- **En cada carrera caben unas decenas de equipos, no miles.** Cada mesa guarda todo lo que entregan, unos 8 GB por equipo y semana, más 16 GB fijos: con
-  diez equipos son unos 100 GB y con cien, unos 800 (calculado). No borra nada hasta que acaba la carrera, porque una mesa nueva tiene que rehacerla desde el
-  principio. Si a una mesa le quedan menos de 10 GB, se cierra; si les pasa a todas, la carrera se para hasta la semana siguiente.
-- Las carreras las abren solos los servidores que llevan puestos, si tienen 4 GB de memoria y 20 GB libres. Si ninguno los tiene, o si se apagan todos, no sale
+- **En cada carrera caben decenas de equipos, no miles.** Lo que manda es el disco de las mesas. Esto necesita cada una con el modelo grande, si cada equipo
+  entrega una vez por paso, que son 15 minutos (una RTX 3090 entrega dos veces cada tres pasos, y una 5090, tres cada dos):
+
+  | Equipos | Memoria al final de la semana | Disco guardándolo todo | Disco mínimo | Red de la que manda, si la copian tres |
+  |---|---|---|---|---|
+  | 15 | 0,8 GB | 350 GB | 80 GB | 4 Mb/s de bajada y 15 de subida |
+  | 50 | 0,9 GB | 1.100 GB | 190 GB | 14 y 50 |
+  | 200 | 1,7 GB | 4.500 GB | 670 GB | 55 y 200 |
+
+  La memoria está medida con veinte entregas de mentira por paso, del tamaño de las de verdad: 0,7 GB, y 1,3 en algún momento. Lo que crece durante la semana,
+  el disco y la red están calculados: 21 MB cada entrega, 19 cada repaso, que es uno de cada dos, y 2 lo que se queda para pagar.
+- Cuando no cabe, una mesa no se cae: va diciendo que no. A quien manda algo cuando ya hay 256 MB llegando le pide que lo repita al momento. En cada paso reparte
+  8.192 ejercicios: dan para unos 180 equipos con una RTX 3090, o para 60 con una 5090. Con más, cada uno tiene menos y espera ratos sin hacer nada. Si le quedan menos de 30 GB libres en el
+  disco, borra lo que ocupa de hace más de unas 14 horas; desde entonces, una mesa nueva ya no puede entrar en esa carrera y espera a la siguiente. Y si aun así
+  quedan menos de 10 GB, se cierra, y si mandaba, otra toma el mando. Si les pasa a todas, la carrera se para hasta la semana siguiente.
+- **Al empezar, las carreras las llevará un solo servidor nuestro.** Para eso hacen falta 4 GB de memoria, 20 GB libres para empezar y 100 o más para aguantar la semana
+  ([qué máquina hace falta](montar-una-puerta.md)). Los demás servidores con puestos solo guardan los registros con los que se paga. Si ese se apaga y nadie más pone
+  una mesa, se deja de enseñar hasta que vuelva: contestar y pagar siguen. Quien quiera que la red no dependa de nosotros, lo que más ayuda es que
+  [ponga una mesa](poner-una-mesa.md).
+- Las carreras las abren solos los servidores que llevan puestos y pueden con una mesa. Si ninguno puede, o si se apagan todos, no sale
   ninguna hasta que la abra alguien a mano. Lo hemos probado en una sola máquina, con una cadena de mentira, un modelo minúsculo y semanas de minuto y medio.
 - Cuánto se crea por enseñar depende de la nota de un examen. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad
   de esa IA solo lo sabe quien tenga una tarjeta grande y las repita. Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo

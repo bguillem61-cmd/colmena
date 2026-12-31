@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"colmena/interno/aprendido"
 	"colmena/interno/mejoras"
 	"colmena/interno/notas"
 	"colmena/interno/tipos"
@@ -33,6 +34,8 @@ func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigenci
 		return err
 	}
 	switch p := nuevo.Parche; {
+	case !mejoras.Suma(nuevo, antes) && con.Solo:
+		return errors.New("no le suma nada nuevo al modelo: es otro cambio, y lo tiene que permitir una persona")
 	case !mejoras.Suma(nuevo, antes):
 		return nil // suma lo mismo que ahora, o no suma nada
 	case !strings.EqualFold(antes.Modelo.Sha256, nuevo.Modelo.Sha256):
@@ -60,8 +63,10 @@ func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigenci
 		return err
 	}
 	// La nota ya comprobó que salió de esa carrera, y los registros de una carrera pagada se borran al mes: que falten no es motivo para negarse. Que digan otra cosa, sí.
+	parteDe := ""
 	if con.Paso != nil {
-		if p, err := con.Paso(ctx, n.Carrera, n.Apunte); err == nil && p.Huella != huella {
+		p, err := con.Paso(ctx, n.Carrera, n.Apunte)
+		if parteDe = p.ParteDe; err == nil && p.Huella != huella {
 			return errors.New("eso no es lo que había aprendido esa carrera en el paso que dice su nota")
 		} else if err != nil && con.Solo {
 			return fmt.Errorf("%w (%w)", ErrSinRegistros, err)
@@ -73,35 +78,89 @@ func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigenci
 	if err := mejoras.SoloEso(ctx, con.Traer, l.Ultima(), v); err != nil {
 		return err
 	}
-	return pararon(ctx, con, v.N, nuevo.Parche.Sigue())
+	return pararon(ctx, con, *n, huella, parteDe, antes)
 }
 
 // ErrParada: tres puestos ya vetaron sumar eso mismo al modelo.
-var ErrParada = errors.New("tres puestos ya pararon esta mejora: solo vuelve si la permite una persona")
+var ErrParada = errors.New("tres puestos ya pararon esta mejora, o de lo que se partió para aprenderla: solo vuelve si la permite una persona")
 
-// pararon mira si alguna de las vigencias vetadas sumaba al modelo eso mismo, aunque fuera con otra fecha o publicada en otro sitio.
-func pararon(ctx context.Context, con Config, numero int, sabe string) error {
+// pararon mira si alguna de las vigencias vetadas sumaba al modelo eso mismo, aunque fuera en otro fichero, con otra fecha o publicada en otro sitio, y si lo que se quiere sumar ahora se aprendió
+// partiendo de ello. En la duda, que decida una persona.
+func pararon(ctx context.Context, con Config, n notas.Aprobada, huella, parteDe string, antes tipos.Manifiesto) error {
+	paradas := map[string]bool{}
 	for _, p := range con.Paradas {
-		b, err := vigencias.Pedir(ctx, con.Traer, p.Sha256, "")
+		sabe, h, err := con.suma(ctx, p)
 		if err != nil {
-			b, err = vigencias.Pedir(ctx, con.Traer, p.Sha256, p.Direccion)
+			return fmt.Errorf("tres puestos vetaron un cambio de modelo y no consigo saber qué le sumaba, así que puede ser esto: %w", err)
 		}
-		var v vigencias.Vigencia
-		if err == nil {
-			v, err = vigencias.Leer(b)
-		}
-		var m tipos.Manifiesto
-		if err == nil {
-			m, _, err = mejoras.Ficha(ctx, con.Traer, v)
-		}
-		if err != nil && p.Numero >= numero { // en la duda, que decida una persona
-			return fmt.Errorf("tres puestos vetaron hace poco un cambio de modelo, y no consigo ver si era este: %w", err)
-		}
-		if err == nil && m.Parche.Sigue() == sabe {
-			return ErrParada
+		if sabe != "" {
+			paradas[sabe], paradas[h] = true, true
 		}
 	}
+	if len(paradas) == 0 {
+		return nil
+	}
+	oficial := "" // lo que usa ahora la red ya lo aprobaron seis, aunque antes se vetara: ni eso ni lo de antes de ahí cuenta
+	if sabe := antes.Parche.Sigue(); sabe != "" {
+		var err error
+		if oficial, err = con.huellaDe(ctx, sabe); err != nil {
+			return fmt.Errorf("no consigo lo aprendido que usa ahora la red: %w", err)
+		}
+		delete(paradas, sabe)
+		delete(paradas, oficial)
+	}
+	if paradas[huella] || paradas[n.Despues] || paradas[parteDe] {
+		return ErrParada
+	}
+	if con.Atras == nil {
+		return nil
+	}
+	malo := false
+	if err := con.Atras(ctx, n.Carrera, n.Apunte, func(h string) bool { malo = malo || paradas[h]; return !malo && h != oficial }); err != nil {
+		return fmt.Errorf("no puedo ver si se aprendió partiendo de algo que vetaron tres puestos: %w", err)
+	}
+	if malo {
+		return ErrParada
+	}
 	return nil
+}
+
+func (con Config) huellaDe(ctx context.Context, sabe string) (string, error) {
+	if con.HuellaDe != nil {
+		return con.HuellaDe(ctx, sabe)
+	}
+	b, err := vigencias.Pedir(ctx, con.Traer, sabe, "")
+	if err != nil {
+		return "", err
+	}
+	return aprendido.Huella(b)
+}
+
+func (con Config) suma(ctx context.Context, v Vigencia) (sabe, huella string, err error) {
+	if con.Suma != nil {
+		return con.Suma(ctx, v)
+	}
+	if sabe, err = QueSuma(ctx, con.Traer, v); err == nil && sabe != "" {
+		huella, err = con.huellaDe(ctx, sabe)
+	}
+	return sabe, huella, err
+}
+
+// QueSuma dice qué lleva sumado el modelo de una vigencia: el sha256 del fichero tal como salió de la carrera. Vacío si nada.
+func QueSuma(ctx context.Context, traer vigencias.Traer, v Vigencia) (string, error) {
+	b, err := vigencias.Pedir(ctx, traer, v.Sha256, "")
+	if err != nil {
+		b, err = vigencias.Pedir(ctx, traer, v.Sha256, v.Direccion)
+	}
+	if err != nil {
+		return "", err
+	}
+	x, err := vigencias.Leer(b)
+	if err != nil {
+		return "", err
+	}
+	m, _, err := mejoras.Ficha(ctx, traer, x)
+	return m.Parche.Sigue(), err
 }
 
 // NotaDe busca la última nota aprobada que cumpla algo.

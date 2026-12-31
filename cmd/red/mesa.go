@@ -53,6 +53,7 @@ func correrMesa(ctx context.Context, args []string) error {
 	puesto := op.Int("puesto", 0, "firma con la llave de este puesto, del 1 al 9, en vez de con tu cartera")
 	carpetaClaves := op.String("claves", "", "con --puesto: la carpeta del servidor donde está claves.json")
 	abrir := op.Bool("abrir", false, "abre una carrera nueva en vez de seguir otra. Todo lo demás lo pone el programa: el modelo de la red, lo que ya ha aprendido, ejercicios nuevos y los ajustes con los que se paga. Para cambiar algo, escríbelo detrás de «--»: red mesa --abrir --url … -- --minutos 60")
+	sinPremio := op.Bool("sin-premio", false, "con --abrir: ábrela aunque, con los ajustes que has cambiado, la red no pague por enseñar en ella")
 	si := op.Bool("si", false, "acepta el aviso sin preguntar")
 	prueba := op.String("prueba", "", "solo para pruebas: fichero JSON con otro Python")
 	if err := leer(op, args); err != nil {
@@ -68,6 +69,8 @@ func correrMesa(ctx context.Context, args []string) error {
 		return malUso("esa --url no vale: tiene que ser como http://1.2.3.4:8080")
 	case len(crear) > 0 && !*abrir:
 		return malUso("lo que va detrás de «--» son opciones para una carrera nueva: hace falta también --abrir")
+	case *sinPremio && (!*abrir || *puesto > 0):
+		return malUso("--sin-premio va con --abrir, y sin --puesto: un puesto no abre carreras que la red no paga")
 	case *puesto < 0 || *puesto > tipos.NumPuestos || (*puesto > 0) != (*carpetaClaves != ""):
 		return malUso("«--puesto», del 1 al %d, y «--claves CARPETA» van juntos", tipos.NumPuestos)
 	}
@@ -157,6 +160,7 @@ func correrMesa(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
+		c.Serie.Exige = !*sinPremio
 		if c.Buscador.Paga != nil {
 			c.Serie.Sigue = ensenar.UltimaAcabada(carpeta, c.Buscador.Paga)
 		}

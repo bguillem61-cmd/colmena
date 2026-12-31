@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"colmena/interno/asiento"
@@ -233,6 +234,7 @@ type servidor struct {
 	// lo que ha aprendido la red, que también da la puerta; nil si la red no tiene Registro
 	aprendido *mejoras.Custodia
 	vistas    notasVistas // las notas aprobadas de cada semana
+	memoria   memoria     // lo que se le ha querido sumar al modelo
 	// puertas apuntadas en el contrato Registro
 	registradas puertasRegistradas
 	enMarcha    chan struct{} // cerrado cuando los puertos están abiertos
@@ -241,6 +243,7 @@ type servidor struct {
 	ia          *iaDeTodos
 	notas       carreras.Memoria // las notas que ya ha mirado algún puesto de este servidor
 	azares      *carreras.Azares // el azar público con el que se comprueban las carreras
+	sinMesa     atomic.Bool      // este servidor no lleva ninguna mesa: no puede, o no quiere su dueño
 	mux         *http.ServeMux
 	limites     *puerta.Defensa
 }
@@ -253,6 +256,8 @@ type piezaPuesto interface {
 	Epocas(ctx context.Context) (any, error)
 	CarreraVale(ctx context.Context, id, apunte string) error
 	ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool)
+	EnsenadoPagadoHasta(ctx context.Context, carrera string) int64
+	Atras(id, apunte, huella string, f func(huella string) (sigue bool)) error
 	Vecino(i int, h http.Handler)
 	Avisar(asunto, texto string)
 	Cerrar() error

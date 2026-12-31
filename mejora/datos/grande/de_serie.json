@@ -4,7 +4,7 @@
  "tareas": "datos/grande/elegidas.json",
  "ejercicios": 24000,
  "ajustes": {
-  "formato": "q4", "objetivo": "escrita", "objetivos": "todo", "r": 16, "lr": 1e-4, "respuestas": 8, "max_fichas": 2048, "segundos": 900, "huecos": 2048, "plazo": 2250,
+  "formato": "q4", "objetivo": "escrita", "objetivos": "todo", "r": 16, "lr": 1e-4, "respuestas": 8, "max_fichas": 2048, "segundos": 900, "huecos": 8192, "plazo": 2250,
   "repasar_cada": 2, "tope_ficha": 3.0, "coseno_min": 0.7, "filtrar": "no", "imitar": "no", "apartar": 800, "repetir": "si", "guardar": "si",
   "equipos_al_empezar": 1, "espera_equipos": 10.0
  },

@@ -60,7 +60,7 @@ class Rama:
             k = por.get((j["orden"] or [""])[0])
             if k:
                 i = cu.sha(f"repaso de {ident}".encode())
-                r = {"id": i, "de": ident, "por": k.dir, "f": k.firmar(f"rv1/enjambre/repaso\n{i}"), "bien": True, "coseno": 0.97, "razon": 1.0, "cambiadas": 0.003, "notas_iguales": 1.0}
+                r = {"id": i, "de": ident, "por": k.dir, "f": k.firmar(c.lo_firmado(i, c.paso, "repaso")), "paso": c.paso, "bien": True, "coseno": 0.97, "razon": 1.0, "cambiadas": 0.003, "notas_iguales": 1.0}
                 if j["cuenta"] in self.inventan and k.dir not in self.inventan and self.cad.cuentas[j["cuenta"]]["buenos"] >= self.buenos_de.get(j["cuenta"], 0):
                     r |= {"bien": False, "coseno": 0.01}  # un honrado lo rehace, y no sale
                 fuera += d.votar_repaso(r, ronda)
@@ -72,7 +72,7 @@ class Rama:
             cab = {"equipo": k.dir, "carrera": self.conf["id"], "paso": c.paso, "huecos": [{"i": c.base + j, "j": j} for j in js], "respuestas": [self.pluma.grupo(c.base + j) for j in js]}
             b = (json.dumps(cab, separators=(",", ":"), sort_keys=True) + "\n").encode()
             ident = cu.sha(f"{c.ultimo}{k.dir}".encode())
-            x = {"id": ident, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, ms, ident), "f": k.firmar(f"rv1/enjambre/aporte\n{ident}"), "paso": c.paso, "js": js, "mv": c.mandato, "posiciones": 9,
+            x = {"id": ident, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, ms, ident), "f": k.firmar(c.lo_firmado(ident, c.paso)), "paso": c.paso, "js": js, "mv": c.mandato, "posiciones": 9,
                  "utiles": len(js), "resp": cu.sha(b), "ms": ms}
             (self.d / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json")).write_bytes(b)
             if d.a_prueba(k.dir):

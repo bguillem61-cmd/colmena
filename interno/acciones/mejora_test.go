@@ -283,6 +283,38 @@ func TestLosPuestosFirmanSolosLaMejoraQueLoCumpleTodo(t *testing.T) {
 	if x := w.apunte(Texto(m.id(buena))); x.Firma != "" || !strings.Contains(x.PorQue, "tres puestos ya pararon esta mejora") {
 		t.Errorf("una que ya se vetó: firma %q, y dice %q", x.Firma, x.PorQue)
 	}
+	// Aunque no sea lo mismo, si por el camino pasó por lo que vetaron. Si no se puede ver por dónde pasó, tampoco: que decida una persona.
+	w2 := mesa(5)
+	suma := func(huella string) func(context.Context, Vigencia) (string, string, error) {
+		return func(context.Context, Vigencia) (string, string, error) { return strings.Repeat("d", 64), huella, nil }
+	}
+	for _, x := range []struct {
+		que, vetada string
+		pasa        []string
+		err         error
+		firma       bool
+		dice        string
+	}{
+		{"partió de lo vetado", "h1", []string{"h3", "h2", "h1", "h0"}, nil, false, "tres puestos ya pararon"},
+		{"faltan registros", "h1", []string{"h3"}, errors.New("no los tengo"), false, "no puedo ver si se aprendió partiendo"},
+		{"no tiene que ver", "h9", []string{"h3", "h2"}, nil, true, ""},
+	} {
+		w2.c.Suma = suma(x.vetada)
+		w2.c.Atras = func(_ context.Context, _, _ string, f func(string) bool) error {
+			for _, h := range x.pasa {
+				if !f(h) {
+					return nil
+				}
+			}
+			return x.err
+		}
+		w2.reintent = map[string]intento{}
+		_, err = w2.Vuelta(ctx, solas(buena), true)
+		ok(t, err)
+		if y := w2.apunte(Texto(m.id(buena))); (y.Firma != "") != x.firma || !strings.Contains(y.PorQue, x.dice) {
+			t.Errorf("%s: firma %q, y dice %q", x.que, y.Firma, y.PorQue)
+		}
+	}
 	w.reintent = map[string]intento{}
 	_, err = w.Vuelta(ctx, Decisiones{MejorasSolas: true, Permitidas: crudas(buena)}, true)
 	ok(t, err)

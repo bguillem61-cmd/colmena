@@ -45,7 +45,7 @@ class Oficial:
         b = (json.dumps(cab, separators=(",", ":"), sort_keys=True) + "\n").encode()
         self.n += 1
         i = cu.sha(f"{c.ultimo}{k.dir}{self.n}".encode())
-        x = {"id": i, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, ms, i), "f": k.firmar(f"rv1/enjambre/aporte\n{i}"), "paso": de, "js": list(js), "mv": mv, "posiciones": 9, "utiles": len(js),
+        x = {"id": i, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, ms, i), "f": k.firmar(c.lo_firmado(i, de)), "paso": de, "js": list(js), "mv": mv, "posiciones": 9, "utiles": len(js),
              "resp": cu.sha(b), "ms": ms}
         (self.d / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json")).write_bytes(b)
         return x
@@ -62,7 +62,7 @@ class Oficial:
             if k:
                 r = cu.sha(f"repaso {i} {k.dir}".encode())
                 bien = i not in self.inventados
-                z = {"id": r, "de": i, "por": k.dir, "f": k.firmar(f"rv1/enjambre/repaso\n{r}"), "bien": bien, "coseno": 0.97 if bien else 0.01, "razon": 1.0, "cambiadas": 0.0, "notas_iguales": 1.0}
+                z = {"id": r, "de": i, "por": k.dir, "f": k.firmar(c.lo_firmado(r, c.paso, "repaso")), "paso": c.paso, "bien": bien, "coseno": 0.97 if bien else 0.01, "razon": 1.0, "cambiadas": 0.0, "notas_iguales": 1.0}
                 fuera += d.votar_repaso(z, ronda)
                 repasos.append(z)
         aportes, espera = [], []

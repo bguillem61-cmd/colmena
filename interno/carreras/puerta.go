@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"colmena/interno/premios"
 )
@@ -27,8 +28,17 @@ func (g *Guarda) Rutas(m *http.ServeMux) {
 	})
 }
 
+// plazo es lo que se le da a quien pide algo para llevárselo: medio minuto y, además, lo que tarde a 50 KB por segundo. Quien pide y no lee pierde su conexión.
+// Y nunca se contesta con un candado cogido: ese mientras tanto pararía al puesto.
+func plazo(w http.ResponseWriter, bytes int64) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(minimoLento + time.Duration(bytes/50_000)*time.Second))
+}
+
+var minimoLento = 30 * time.Second
+
 func responder(w http.ResponseWriter, estado int, v any) {
 	b, _ := json.Marshal(v)
+	plazo(w, int64(len(b)))
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 	w.WriteHeader(estado)
@@ -40,7 +50,7 @@ func noEsta(w http.ResponseWriter) {
 }
 
 func (g *Guarda) getLista(w http.ResponseWriter, r *http.Request) {
-	l := Lista{Carreras: []EnLista{}}
+	l := Lista{Carreras: []EnLista{}, SinMesa: g.c.SinMesa != nil && g.c.SinMesa()}
 	for _, u := range g.Todas() {
 		n := len(u.Registros.Cadena)
 		l.Carreras = append(l.Carreras, EnLista{ID: u.Conf.ID, Nombre: u.Conf.Nombre, Apuntes: n, Ultimo: u.Registros.Ultimo(), Fin: n > 0 && u.Registros.Cadena[n-1].Fin})
@@ -77,14 +87,18 @@ func (g *Guarda) escrito(w http.ResponseWriter, r *http.Request, ruta string) {
 		return
 	}
 	defer f.Close()
+	i, err := f.Stat()
+	if err != nil {
+		noEsta(w)
+		return
+	}
+	plazo(w, 10*i.Size()) // abierto ocupa bastante más
 	c := w.Header()
 	c.Set("Content-Type", "application/json; charset=utf-8")
 	c.Add("Vary", "Accept-Encoding")
 	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 		c.Set("Content-Encoding", "gzip")
-		if i, err := f.Stat(); err == nil {
-			c.Set("Content-Length", strconv.FormatInt(i.Size(), 10))
-		}
+		c.Set("Content-Length", strconv.FormatInt(i.Size(), 10))
 		io.Copy(w, f)
 		return
 	}
@@ -114,6 +128,7 @@ func (g *Guarda) servir(w http.ResponseWriter, r *http.Request, ruta string) {
 		noEsta(w)
 		return
 	}
+	plazo(w, i.Size())
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	http.ServeContent(w, r, "", i.ModTime(), f)
 }
@@ -125,21 +140,31 @@ func (g *Guarda) getApuntes(w http.ResponseWriter, r *http.Request) {
 		noEsta(w)
 		return
 	}
-	k.ojo.RLock() // que no la cambien por otra a mitad
-	defer k.ojo.RUnlock()
-	cadena := k.reg.Cadena
 	desde, _ := strconv.Atoi(r.URL.Query().Get("desde"))
-	desde = min(max(desde, 0), len(cadena))
 	if r.URL.Query().Get("solo") == "ids" {
+		cadena := k.registros().Cadena
 		ids := []string{}
-		for _, e := range cadena[desde:] {
+		for _, e := range cadena[min(max(desde, 0), len(cadena)):] {
 			ids = append(ids, e.ID)
 		}
 		responder(w, http.StatusOK, map[string]any{"ids": ids})
 		return
 	}
-	l := []json.RawMessage{}
-	err := lineas(filepath.Join(k.dir, premios.FApuntes), desde, min(len(cadena), desde+porVez), func(b *bufio.Reader, n int) error {
+	l, err := k.leerApuntes(desde)
+	if err != nil {
+		responder(w, http.StatusInternalServerError, map[string]string{"error": "fallo", "detalle": "Este puesto no consigue leer la cadena."})
+		return
+	}
+	responder(w, http.StatusOK, map[string]any{"apuntes": l})
+}
+
+// leerApuntes da los que van desde uno, tal como están guardados.
+func (k *carrera) leerApuntes(desde int) (l []json.RawMessage, err error) {
+	k.ojo.RLock() // que no la cambien por otra a mitad
+	defer k.ojo.RUnlock()
+	hay := len(k.reg.Cadena)
+	desde, l = min(max(desde, 0), hay), []json.RawMessage{}
+	err = lineas(filepath.Join(k.dir, premios.FApuntes), desde, min(hay, desde+porVez), func(b *bufio.Reader, n int) error {
 		for ocupan := 0; len(l) < n && ocupan < maxRespuesta/2; {
 			x, err := b.ReadBytes('\n')
 			if err != nil {
@@ -150,9 +175,5 @@ func (g *Guarda) getApuntes(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	})
-	if err != nil {
-		responder(w, http.StatusInternalServerError, map[string]string{"error": "fallo", "detalle": "Este puesto no consigue leer la cadena."})
-		return
-	}
-	responder(w, http.StatusOK, map[string]any{"apuntes": l})
+	return l, err
 }

@@ -1,13 +1,20 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"log/slog"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"colmena/interno/acciones"
+	"colmena/interno/aprendido"
+	"colmena/interno/aprendido/mentira"
+	"colmena/interno/cadena"
+	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 )
 
@@ -78,4 +85,96 @@ func TestLosTurnosDeUnaMejora(t *testing.T) {
 	if len(primeros) != 9 {
 		t.Errorf("solo empiezan %d de los nueve", len(primeros))
 	}
+}
+
+// Lo que le sumaba al modelo una vigencia se recuerda aunque desaparezcan sus ficheros y se apague el servidor. Y lo que no se encuentra no se busca en cada vuelta.
+func TestSeRecuerdaLoQueSumabaUnaVigencia(t *testing.T) {
+	sabe, _ := mentira.Uno(1)
+	huella, err := aprendido.Huella(sabe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hay, veces := map[string][]byte{sobre.ID(sabe): sabe}, 0
+	nuevo := func(dir string) *servidor {
+		s := &servidor{}
+		s.o.datos, s.o.red.Perfil.Dia = dir, 86400
+		s.o.red.Contratos.Liquidador = "0x" + strings.Repeat("a", 40)
+		s.traer = func(_ context.Context, sha, _ string) ([]byte, error) {
+			veces++
+			if b := hay[sha]; b != nil {
+				return b, nil
+			}
+			return nil, errors.New("no está")
+		}
+		return s
+	}
+	dir := t.TempDir()
+	s := nuevo(dir)
+	if err := os.MkdirAll(s.carpetaRed(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := s.huellaDe(t.Context(), sobre.ID(sabe)); err != nil || h != huella {
+		t.Fatal(h, err)
+	}
+	clear(hay)
+	for _, s := range []*servidor{s, nuevo(dir)} {
+		if h, err := s.huellaDe(t.Context(), sobre.ID(sabe)); err != nil || h != huella {
+			t.Error("se le ha olvidado: ", h, err)
+		}
+	}
+	antes := veces
+	for range 5 {
+		if _, _, err := s.queSuma(t.Context(), acciones.Vigencia{Numero: 1, Sha256: strings.Repeat("b", 64)}); err == nil {
+			t.Fatal("dice que sabe lo que no sabe")
+		}
+	}
+	if veces-antes > 2 {
+		t.Errorf("la ha buscado %d veces en cinco vueltas", veces-antes)
+	}
+}
+
+type cadenaDeVetos struct {
+	*cadena.Memoria
+	l     []cadena.Anuncio
+	falla error
+}
+
+func (c *cadenaDeVetos) Ahora(context.Context) (int64, error) { return 1_800_000_000, c.falla }
+func (c *cadenaDeVetos) Acciones(context.Context, int) ([]cadena.Anuncio, error) {
+	return c.l, c.falla
+}
+
+// Los vetos se recuerdan: si la cadena no contesta cuando toca abrir otra carrera, ni se olvida lo vetado ni se tira lo aprendido porque no se pueda preguntar.
+func TestLosVetosSeRecuerdanAunqueNoContesteLaCadena(t *testing.T) {
+	s := &servidor{}
+	s.o.datos, s.o.red.Perfil.Dia = t.TempDir(), 86400
+	s.o.red.Contratos.Liquidador, s.o.red.Contratos.Registro, s.o.red.Contratos.Fondo = "0x"+strings.Repeat("a", 40), "0x"+strings.Repeat("b", 40), "0x"+strings.Repeat("c", 40)
+	if err := os.MkdirAll(s.carpetaRed(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	k := &cadenaDeVetos{}
+	s.cadena = &cadenaPerezosa{red: s.o.red, c: k, reg: slog.New(slog.DiscardHandler)}
+	if l, err := s.vetadas(t.Context()); err != nil || len(l) != 0 {
+		t.Fatal(l, err)
+	}
+	for i, cuando := range []int64{0, 1, 1_800_100_000} { // vetada, hecha y en su aviso
+		sha := strings.Repeat(string(rune('1'+i)), 64)
+		a := acciones.Accion{V: 1, Red: s.o.red.Contratos.Liquidador, Vigencia: &acciones.Vigencia{Numero: i + 1, Sha256: sha, Direccion: "https://ejemplo.org/" + sha}, Motivo: "x", Caduca: time.Unix(1_800_000_000, 0).UTC()}
+		c, id, err := a.ParaElContrato(s.o.red)
+		if err != nil {
+			t.Fatal(err)
+		}
+		k.l = append(k.l, cadena.Anuncio{Accion: c, ID: id, Cuando: cuando})
+	}
+	mira := func(que string) {
+		t.Helper()
+		if l, err := s.vetadas(t.Context()); err != nil || len(l) != 1 || l[strings.Repeat("1", 64)].Numero != 1 {
+			t.Errorf("%s: %v %v", que, l, err)
+		}
+	}
+	mira("contesta")
+	k.falla = errors.New("caída")
+	mira("no contesta")
+	s.memoria = memoria{}
+	mira("no contesta, y se ha apagado y encendido")
 }

@@ -12,6 +12,7 @@ import http.client
 import io
 import ipaddress
 import json
+import math
 import os
 import secrets
 import socket
@@ -74,14 +75,14 @@ def cortado(url: str) -> bool:
 class _Lector(io.RawIOBase):
     """Lo que llega por una conexión, con un plazo para la respuesta entera. El de los zócalos es para cada trozo: a quien manda una letra por segundo no se le acaba nunca."""
 
-    def __init__(self, s, espera: float):
-        self.s, self.f, self.fin = s, s.makefile("rb", buffering=0), time.monotonic() + espera
+    def __init__(self, s, espera: float, plazo: float = math.inf):
+        self.s, self.f, self.fin, self.tope = s, s.makefile("rb", buffering=0), time.monotonic() + espera, time.monotonic() + plazo
 
     def readable(self) -> bool:
         return True
 
     def readinto(self, b) -> int:
-        if (queda := self.fin - time.monotonic()) <= 0:
+        if (queda := min(self.fin, self.tope) - time.monotonic()) <= 0:
             raise TimeoutError("contesta demasiado despacio")
         self.s.settimeout(queda)
         n = self.f.readinto(b) or 0
@@ -97,18 +98,20 @@ class _Lector(io.RawIOBase):
 class _ConPlazo:
     """El zócalo de siempre, salvo que lo que se lee de él va con plazo."""
 
-    def __init__(self, s, espera: float):
-        self._s, self._espera = s, espera
+    def __init__(self, s, espera: float, plazo: float = math.inf):
+        self._s, self._espera, self._plazo = s, espera, plazo
 
     def makefile(self, *_a, **_k):
-        return io.BufferedReader(_Lector(self._s, self._espera))
+        return io.BufferedReader(_Lector(self._s, self._espera, self._plazo))
 
     def __getattr__(self, n):
         return getattr(self._s, n)
 
 
-def hablar(url: str, metodo: str, ruta: str, cuerpo: bytes = b"", *, cuenta: cu.Cuenta | None = None, carrera="", espera=5.0, desde="", tope=1 << 30, abiertas=None, para="") -> bytes:
-    """Una petición, sin insistir. `espera`: lo que se le da para contestar entera, además de lo que tarde en llegar a LENTO bytes por segundo. `para`: la cuenta de la mesa que hay ahí,
+def hablar(url: str, metodo: str, ruta: str, cuerpo: bytes = b"", *, cuenta: cu.Cuenta | None = None, carrera="", espera=5.0, desde="", tope=1 << 30, abiertas=None, para="",
+           plazo=math.inf) -> bytes:
+    """Una petición, sin insistir. `espera`: lo que se le da para contestar entera, además de lo que tarde en llegar a LENTO bytes por segundo. `plazo`: los segundos que tiene en total la
+    respuesta, ocupe lo que ocupe; al pasar se corta. Es para quien puede querer entretenernos: un fichero grande a la velocidad justa tarda media hora. `para`: la cuenta de la mesa que hay ahí,
     que va en la firma; si no se sabe, se le pregunta antes. `desde`: la dirección propia con la que se sale, para las pruebas en una sola máquina. `abiertas`: {conexión: dirección} de las
     que están en marcha, para poder cortarlas (`colgar`)."""
     if cortado(url):
@@ -122,7 +125,7 @@ def hablar(url: str, metodo: str, ruta: str, cuerpo: bytes = b"", *, cuenta: cu.
     try:
         c.connect()
         c.sock.settimeout(espera + len(cuerpo) / LENTO)  # para mandarlo todo
-        c.sock = _ConPlazo(c.sock, espera)
+        c.sock = _ConPlazo(c.sock, espera, plazo)
         c.request(metodo, u.path.rstrip("/") + ruta, cuerpo, {"Content-Length": str(len(cuerpo))} | (cuenta.cabeceras(carrera, metodo, ruta, cuerpo, para) if cuenta else {}))
         r = c.getresponse()
         if (r.length or 0) > tope or len(b := r.read(tope + 1)) > tope:
@@ -303,10 +306,11 @@ def cabeza(url: str, carrera: str, espera=3.0, desde="") -> dict:
     return h | {"url": url, "cuenta": q, "reloj": (t0 + time.time()) / 2 - h["ms"] / 1000}
 
 
-def rama(cad: ca.Cadena, h: dict, espera=20.0, desde="") -> tuple[int, list[ca.Apunte]]:
-    """(cuántos apuntes tenemos en común con esa mesa, los suyos a partir de ahí), con sus firmas comprobadas. Si encajan o no, lo mira quien los añade."""
+def rama(cad: ca.Cadena, h: dict, espera=20.0, desde="", fin=float("inf")) -> tuple[int, list[ca.Apunte]]:
+    """(cuántos apuntes tenemos en común con esa mesa, los suyos a partir de ahí), con sus firmas comprobadas. Si encajan o no, lo mira quien los añade. `fin`: desde cuándo no se pide otra página; con lo que
+    haya se sigue en la vuelta siguiente."""
     url, c = h["url"], f"c={cad.carrera}"
-    pedir = lambda ruta: hablar_json(url, "GET", ruta, espera=espera, desde=desde, tope=1 << 26)
+    pedir = lambda ruta: hablar_json(url, "GET", ruta, espera=espera, desde=desde, tope=1 << 25)
     k, yo = len(cad.es), [e.id for e in cad.es]
     if k:  # lo normal es que siga donde lo dejamos; si no, se busca dónde se separa
         ids = pedir(f"/apuntes?desde={k - 1}&solo=ids&{c}")["ids"]
@@ -315,9 +319,46 @@ def rama(cad: ca.Cadena, h: dict, espera=20.0, desde="") -> tuple[int, list[ca.A
             while k < min(len(ids), len(yo)) and ids[k] == yo[k]:
                 k += 1
     es: list[ca.Apunte] = []
-    while k + len(es) < h["apuntes"] and len(es) < POR_VUELTA:
+    while k + len(es) < h["apuntes"] and len(es) < POR_VUELTA and not (es and time.monotonic() > fin):
         xs = [ca.leer_apunte(s) for s in pedir(f"/apuntes?desde={k + len(es)}&{c}")["apuntes"][:POR_VEZ]]
         if not xs:
             break
         es += xs
     return k, es
+
+
+class PorDetras:
+    """Lo que se le pide a otra mesa sin que la que conteste a gotas pare a quien vigila a la que manda y vota. A cada mesa, una cosa a la vez; a todas, unas pocas. Lo que no llega en el rato que se
+    espera sirve en una vuelta siguiente."""
+
+    A_LA_VEZ, TARDE = 16, 60.0  # y segundos que se le da a una mesa que no manda para enseñar su cadena, además de la página que tenga a medias
+
+    def __init__(self):
+        self.pidiendo, self.hechas, self.ojo = set(), {}, threading.Lock()
+
+    def _pedir(self, f, h: dict, vale) -> None:
+        try:
+            r = f(h)
+        except FALLOS as e:
+            r = e
+        with self.ojo:
+            self.pidiendo.discard(h["url"])
+            self.hechas[h["url"]] = (vale, r)
+
+    def de(self, f, hs: list[dict], plazo: float, vale=None, libres=()) -> dict:
+        """{dirección: lo que da `f(h)`, o su fallo} de las que ya han llegado. `vale`: lo que tiene que seguir igual para que sirva lo que llegue tarde. `libres`: cuentas que no esperan sitio, para
+        que no se lo quiten todo unas cuantas mesas que van a gotas."""
+        hilos, fin = [], time.monotonic() + plazo
+        for h in hs:
+            with self.ojo:
+                if h["url"] in self.pidiendo or self.hechas.get(h["url"], (None,))[0] == vale and h["url"] in self.hechas or len(self.pidiendo) >= self.A_LA_VEZ and h["cuenta"] not in libres:
+                    continue
+                self.pidiendo.add(h["url"])
+                self.hechas.pop(h["url"], None)
+            hilos.append(threading.Thread(target=self._pedir, args=(f, h, vale), daemon=True))
+            hilos[-1].start()
+        for x in hilos:
+            x.join(max(0.0, fin - time.monotonic()))
+        with self.ojo:
+            hay = {h["url"]: self.hechas.pop(h["url"]) for h in hs if h["url"] in self.hechas}
+        return {u: r for u, (de_entonces, r) in hay.items() if de_entonces == vale}

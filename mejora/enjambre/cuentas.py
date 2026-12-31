@@ -211,18 +211,21 @@ def sha(b: bytes) -> str:
 
 
 def linea(o) -> str:
-    return json.dumps(o, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return json.dumps(o, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def abrir(s: dict, tipo: str) -> tuple[str, str, dict]:
-    """(identificador, quién lo firma, cuerpo) de un sobre de la red."""
+    """(identificador, quién lo firma, cuerpo) de un sobre de la red. Los de una carrera tienen que estar escritos justo como los escribe `sellar`: hay muchas formas de escribir lo mismo que un
+    lector entiende y otro no (el de los puestos, en Go), y una carrera que las mesas siguieran y los puestos no pudieran leer se quedaría sin cobrar."""
     try:
+        if type(s) is not dict or s.keys() != {"t", "c", "f"}:
+            raise Falsa("al mensaje le falta algo, o le sobra")
         if s["t"] != tipo:
             raise Falsa(f"es de tipo {s['t']!r}, y se esperaba {tipo}")
         c = base64.b64decode(s["c"] + "=" * (-len(s["c"]) % 4), b"-_", validate=True)
         o = json.loads(c)
-        if type(o) is not dict:
-            raise Falsa("el cuerpo no se entiende")
+        if type(o) is not dict or tipo.startswith("enjambre/") and (linea(o).encode() != c or base64.urlsafe_b64encode(c).rstrip(b"=").decode() != s["c"]):
+            raise Falsa("el cuerpo no se entiende, o no está escrito como toca")
         return sha(c), quien(f"rv1/{tipo}\n{sha(c)}", s["f"]), o
     except (KeyError, TypeError, ValueError, RecursionError) as e:
         raise e if isinstance(e, Falsa) else Falsa(f"mensaje mal hecho: {type(e).__name__}") from None

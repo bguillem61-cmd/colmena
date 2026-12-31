@@ -190,13 +190,17 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
   trabajo comprobado, al doble de esa espera, quien haya hecho algo. Ese silencio no lo dice quien vota: es el que hay en la cadena, por las horas firmadas, y quien siga oyendo a la que manda no sigue
   un relevo así; tampoco ella, si seguía en marcha. En los primeros diez pasos de una carrera no hay otro: ahí la mayoría la junta cualquiera con unas cuentas. Y antes de que nadie tenga nada
   comprobado, que son dos o tres pasos, no vota nadie: si la mesa que abre se apaga entonces, se abre otra carrera. Tampoco si trabaja uno solo, que no tiene quien le compruebe lo suyo.
+- **Lo firmado no se copia.** Lo que firma un equipo de cada aporte lleva el apunte que abrió su paso (`Cadena.lo_firmado`), y de cada repaso, el que abrió el paso en el que lo hace: en otra rama ese
+  apunte no está. Sin eso, una mesa sin trabajo metía en la suya lo de los demás, y parecía que seguían con ella. Lo hecho en el paso en que se separan sí vale en las dos, que un relevo no lo tira. Las
+  carreras de antes, sin `final` en sus ajustes, firman solo el aporte.
 - **Nada se pierde.** Cada equipo guarda sus aportes hasta verlos en la cadena, y los manda otra vez a la mesa nueva; cada uno cuenta una vez, por su sha256. Los huecos los firma la mesa que los
   reparte, así que valen también para la siguiente. Y la que manda no reparte trabajo de un paso nuevo hasta que otra mesa tiene el anterior. Cada aporte dice con qué añadido se hizo (`con`): si la
   mesa nueva rehízo ese paso, no se admite. Se pierde ese lote, y no se echa a nadie porque al repasarlo no cuadre.
 - **Dos ramas** (la red se partió, o vuelve una mesa vieja). Pierde la que le quita el mando a la mesa que había, con menos de la mitad del trabajo, si en la otra se ve que esa mesa seguía cerrando
-  pasos. Si no, gana la que votó más de la mitad del trabajo que había al separarse; si ninguna, aquella donde ese trabajo ha seguido más tiempo. Solo cuentan las cuentas a las que ya se les había
-  comprobado algo antes de separarse; nada de lo que cuente una rama de sí misma después (mandatos, pasos, ejercicios), ni los aportes que salen en las dos, que cualquiera los copia. En un empate
-  cada cual se queda con la suya. La otra se pasa sola. Lo que hizo a solas la mitad pequeña se pierde, y se dice.
+  pasos, o que acabó la carrera. Si no, gana la que votó más de la mitad del trabajo que había al separarse; si ninguna, aquella donde ese trabajo ha seguido más tiempo. Solo cuentan las cuentas a las que ya se les había
+  comprobado algo antes de separarse; nada de lo que cuente una rama de sí misma después (mandatos, pasos, ejercicios), ni los aportes que salen en las dos, que cualquiera los copia. El
+  tiempo se para cuando la carrera acaba o tenía que haber acabado, y pasada esa hora no hay relevos. En un empate va el primer apunte de menor sha256: da igual cuál, pero la misma en todas partes. La
+  otra se pasa sola. Lo que hizo a solas la mitad pequeña se pierde, y se dice.
   Lo mismo deciden los puestos que pagan (`premios/ramas.py`), y ninguno deja sola la suya si hace más de 30 apuntes que se separaron.
 - **Los repasos los sortea el azar que sale después** de cerrar el paso (15 s después, `margen`), y también quién los hace: la mesa no elige ni los ofrece, cada equipo mira en la cadena los suyos. Vale el
   del primero del sorteo; a los dos pasos, también el del segundo. Si uno no cuadra, quién desempata sale de otro sorteo, y nadie queda fuera con un solo voto en contra. Uno como mínimo por cuenta, y nunca
@@ -211,6 +215,9 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
   lo deja a tres mesas, que se lo llevan ellas; si la cadena no da un motivo para el «no», lo han visto ellas mismas. A quien tiene historia le tocan además 32 ejercicios suyos por paso, sin que se los dé nadie.
 - **De nadie se cree lo que no firma.** Cada mesa firma por dónde va, con un número que pone quien pregunta. Cada petición lleva la cuenta de la mesa a la que va, y vale una vez. Lo que contesta la que
   manda se compara con la cadena; lo que no cuadra es como si no contestara. Y toda respuesta tiene un plazo para llegar entera.
+- **Contestar a gotas no entretiene a quien vota.** De las mesas que no mandan se mira un rato en cada vuelta, primero las que no fallaron la última vez, y cada lista de quejas o trozo de cadena suyo tiene un plazo
+  total. Lo que una dice que la que manda no le admite se baja de ella, por detrás, de uno en uno y con el tope de lo que ocupa un aporte: como mucho seis cada `ventana` pasos, tres de cuentas con trabajo y tres
+  de las demás.
 
 En la carpeta de cualquier mesa quedan los registros de siempre (`diario`, `historia`, `repasos`, `respuestas`, `sucesos`, `estado`), iguales en todas: con los de cualquiera se calculan los premios. Los
 equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con su porqué, están en `cadena.py`.
@@ -221,12 +228,22 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
 - El azar de los sorteos es el de drand, de terceros. Si falla no hay repasos nuevos ni entra a pesar gente nueva; el resto sigue.
 - Una mesa que se une rehace la carrera desde el principio: tiene que bajarse todos los aportes (unos 20 MB cada uno con el modelo grande). Y todas se los piden a la que manda: con muchas
   siguiéndola, lo que frena es su línea de subida.
+- Con menos de 30 GB libres (`relevo.POCO`), una mesa borra los gradientes de antes de la marca más vieja: desde entonces nadie puede unirse a esa carrera pidiéndoselos solo a ella. Quien llega tarde lo
+  dice y no acusa a nadie. En la memoria solo queda el añadido de ahora: los de los últimos pasos están en `.viejos`, y los números de cada aporte se leen al cerrar el paso.
+- Lo que manda cualquiera se atiende con medida (`ventana.py`): lo que pasa de 64 KB no se lee sin una firma que valga, y para eso el sha256 del cuerpo va también en la cabecera `X-Resumen`; 256 MB a la vez,
+  una cuarta parte como mucho para cada cuenta, y otra para todas las que aún no han hecho nada; 500 conexiones, 40 por dirección, y cuando se llenan se cierran
+  las que no mueven nada; y a quien va a menos de 50 KB por segundo se le corta.
 - Quien tuviera la mayoría del trabajo comprobado en algún momento, pasados los diez primeros pasos, puede escribir después otra rama desde allí. Engaña a quien llega de nuevas y solo le pregunta a él, y a
   todos si la enseña antes de que pasen 30 apuntes. Quien lo ha visto pasar no le sigue después: ninguna mesa, equipo ni puesto deja sola una rama en la que ha visto más de 30.
 - Si la mesa que abre se apaga en los primeros pasos, la releva quien ya tenga algo comprobado, aunque sea una sola cuenta y acabe de llegar. Los demás pueden seguir con ella o abrir otra carrera.
+- Lo que admite una mesa, lo que se apunta y lo que pagan los puestos pasa por las mismas funciones (`cadena.leer_respuestas`, `leer_repaso`, `leer_apunte`), con los topes de los puestos, y los mensajes
+  solo valen escritos como los escribe `cuentas.sellar`. Lo que esté mal dentro de un aporte le cuesta a quien lo firmó, y a nadie más.
+- Lo que falta de un paso (sus aportes y su cambio) se baja en el hilo que sigue a la que manda. Si ella no lo da, se pide a las demás una detrás de otra, y una que lo dé a gotas puede retrasar a las que
+  siguen unos minutos. La cadena y las quejas, que es lo que hace falta para elegir otra mesa, van por detrás.
+- Al echar a alguien se quita del modelo lo suyo de los últimos 30 a 45 pasos (`relevo.MARCAS`); lo de antes se queda. Volver siempre al principio costaba, al final de una semana, un cuarto de hora
+  a cada mesa por cada cuenta que se dejara echar. En la carrera con invitación se sigue quitando todo.
 - Quien escribe una rama a solas no elige el azar, pero sí la hora de sus pasos, y con ella qué ronda le toca. Le sirve para que sus cuentas se repasen entre sí, no para que esa rama gane.
 - Una mesa que mandaba y se calló de verdad puede volver con pasos inventados con hora de entonces: si a la nueva la votó menos de la mitad del trabajo, la suya gana, y se pierden como mucho 30 apuntes.
-- Si se apaga más de la mitad del trabajo a la vez que la mesa, una cuenta con algo comprobado que se quede puede copiar en su rama los aportes de los demás, y entonces decide solo lo que voten.
 - **Dos amigos aún se avalan cuando les toca por sorteo.** Los aportes son públicos, así que quien repasa puede copiar en vez de rehacer: con N equipos parecidos, uno de cada N repasos. Con cuatro honrados
   una cuenta que inventa todo suele caer; con dos o tres puede durar. Haría falta repasar también una parte de los repasos buenos. Y dos de acuerdo pueden echar a un honrado, si el sorteo los junta.
 - **Comprobar un paso discutido es caro.** Quien no lleve mesa propia tiene que bajarse todos los aportes hasta ese paso (unos 20 MB cada uno con el modelo grande): una queja falsa, de una cuenta sin nada
@@ -234,6 +251,7 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
 - **Una trampa en los últimos pasos** se dice, pero ya no se releva a nadie: si la carrera acaba antes de que un equipo haya podido comprobarla, se va con el resultado malo. Las mesas honradas se quedan
   paradas en el último paso bueno, con su queja firmada: por eso hay que comparar los registros de dos mesas o más antes de dar una carrera por buena.
 - **Quien manda puede hacer esperar a cuentas sin historia** sin que quede prueba, porque a ellas se les puede decir «espera tu turno». Y quien tenga cuentas en cientos de redes puede retrasar a los nuevos.
+- Quien tenga mesas en muchas redes distintas, y todas contesten a gotas, puede alargar hasta un tercio de `calla` cada vuelta de los equipos y de las mesas que siguen.
 - Una mesa puede tener abiertas muchas conexiones de quien mande a gotas: hay plazo para lo que se pregunta, pero no un tope de conexiones a la vez.
 - El azar que publica la que manda lo comprueban las mesas que siguen, contra drand. `cadena comprobar` y `premios.ramas`, que trabajan sin red, contra el que les den con `--azar-de` ({ronda: azar}, con
   su firma ya comprobada). Si falta alguna ronda, no dan nada por bueno: salen con 7 y dicen cuáles.

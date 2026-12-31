@@ -134,7 +134,7 @@ class Mesa(ventana.Carpeta):
         self.n = pq.tamano(self.formas)
         self.ojo = threading.Condition()
         self.equipos: dict[str, dict] = {}
-        self.cambios: dict[int, bytes] = {}
+        self.cambios: dict[int, bytes | Path] = {}
         self.viejos: dict[int, tuple[np.ndarray, str]] = {}
         self.repartidos: dict[int, dict[int, dict]] = {}
         self.montados, self.montando = {}, threading.Lock()  # lo ya empaquetado para mandar
@@ -348,11 +348,12 @@ class Mesa(ventana.Carpeta):
         norma = math.sqrt(pq.punto(g, g)) if norma is None else norma
         return opt.paso(x, g * np.float32(min(1.0, self.a["recorte"] / (norma + 1e-6))), lr, k), norma, k
 
-    def _deshacer(self, quien: str) -> None:
-        """Vuelve a dar todos los pasos sin nada de lo que aportó `quien`. Lo publicado no cambia: el siguiente cambio lleva a todos al limpio."""
-        t0, x, opt = time.monotonic(), pq.partida(self.conf, self.dir), pq.Adam(self.n)
+    def _deshacer(self, quien: str, desde=0, de=None, dado=lambda paso, x, opt: None) -> None:
+        """Vuelve a dar los pasos sin nada de lo que aportó `quien`: todos, o desde uno, con el añadido y el optimizador de entonces. Lo publicado no cambia: el siguiente cambio lleva a todos al
+        limpio. `dado`: a quién se le cuenta cada paso."""
+        t0, (x, opt) = time.monotonic(), de or (pq.partida(self.conf, self.dir), pq.Adam(self.n))
         estaban, fuera = self.vivos(), {quien} | {n for n, q in self.equipos.items() if q["fuera"]}  # todos los echados: si no, volvería lo del anterior
-        for h in self.historia:
+        for paso, h in enumerate(self.historia[desde:], desde + 1):
             xs, ejercicios = [], 0
             for f, w, v in h["aportes"]:
                 if f.split("-")[1] not in fuera:
@@ -361,10 +362,11 @@ class Mesa(ventana.Carpeta):
                     if carga:
                         xs.append((f, w, v, cab["posiciones"]))
             x = self._avanzar(x, opt, self._sumar(xs)[0], ejercicios, h["lr"])[0]
+            dado(paso, x, opt)
         self.x, self.opt = x, opt
         for n in estaban:  # mientras tanto nadie ha podido decir que sigue ahí
             self.equipos[n]["visto"] = time.monotonic()
-        self._suceso("deshecho", quien, pasos=len(self.historia), segundos=round(time.monotonic() - t0, 1))
+        self._suceso("deshecho", quien, pasos=len(self.historia) - desde, segundos=round(time.monotonic() - t0, 1))
 
     def _juntar(self) -> tuple[np.ndarray | None, int, int, list]:
         """Suma de lo que vale, posiciones y ejercicios. Aparta lo que se sale y limita lo que pesa cada equipo."""
@@ -565,7 +567,7 @@ class Mesa(ventana.Carpeta):
                 viejo = [k for k in self.montados if k[0] == clave[0]]
                 for k in viejo[:max(0, len(viejo) - (1 if clave[0] == "anadido" else self.a["atraso"]))]:
                     del self.montados[k]
-                self.montados[clave] = montar()
+                self.montados[clave] = ventana.Comun(montar())
             return self.montados[clave]
 
     def _es_esta(self, q: dict) -> None:
@@ -592,7 +594,7 @@ class Mesa(ventana.Carpeta):
                 if p not in self.cambios or p + 1 not in self.viejos:
                     raise No(404, "ese cambio ya no se guarda")
                 h, b = self.viejos[p + 1][1], self.cambios[p]
-            return self._montado(("cambio", p + 1, h), lambda: pq.sobre({"paso": p + 1, "huella": h}, b))
+            return self._montado(("cambio", p + 1, h), lambda: pq.sobre({"paso": p + 1, "huella": h}, b.read_bytes() if isinstance(b, Path) else b))
         if ruta == "/respuestas":
             return self.respuestas(q["id"])
         if ruta == "/estado":

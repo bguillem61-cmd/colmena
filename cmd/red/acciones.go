@@ -57,7 +57,13 @@ func conMesa(h http.Handler, m *acciones.Mesa) http.Handler {
 func (g *gestorSillas) nuevaMesa(i int, k llaveSilla, datos string) *acciones.Mesa {
 	c := acciones.Config{Red: g.s.o.red, Clave: k.clave, Dir: g.carpetaDecisiones(k, datos), Cadena: g.s.cadena, Traer: g.traer(), Nota: g.s.repetirNota}
 	if q := g.s.aprendido; q != nil { // y de lo aprendido, lo mismo
-		c.Mejora, c.Paso, c.DeLaSemana = q.Comprobar, g.s.pasoComprobado, g.s.notaDe
+		c.Mejora, c.Paso, c.DeLaSemana, c.Suma, c.HuellaDe = q.Comprobar, g.s.pasoComprobado, g.s.notaDe, g.s.queSuma, g.s.huellaDe
+		c.Atras = func(_ context.Context, carrera, apunte string, f func(string) bool) error {
+			if p := g.uno(); p != nil {
+				return p.Atras(carrera, apunte, "", f)
+			}
+			return errors.New("no hay ningún puesto abierto")
+		}
 	}
 	if q := g.s.custodia; q != nil { // de una versión, lo que ha conseguido su propia puerta: así no se baja todo otra vez por cada puesto
 		c.Traer, c.Hay = q.Traer(c.Traer), q.Hay

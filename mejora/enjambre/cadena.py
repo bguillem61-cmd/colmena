@@ -179,10 +179,13 @@ class Apunte:
     pocos: bool = False  # un relevo votado por menos de la mitad del trabajo: quien haya oído a la que mandaba no tiene por qué seguirlo
 
 
+MAYOR, MAYOR_VOTO = 15 << 20, 1 << 16  # bytes. Los puestos no leen apuntes de más de 16 MB (interno/premios/registros.go): uno que solo admitieran las mesas dejaría la carrera sin cobrar
+
+
 def leer_apunte(s: dict) -> Apunte:
     """Un apunte con su firma y su forma comprobadas. Si encaja o no en una cadena se mira al añadirlo."""
     t = s.get("t") if type(s) is dict else None
-    pide(t in ("enjambre/paso", "enjambre/relevo"), "no es un apunte")
+    pide(t in ("enjambre/paso", "enjambre/relevo") and type(s.get("c")) is str and len(s["c"]) <= MAYOR, "no es un apunte, o es demasiado grande")
     i, q, c = cu.abrir(s, t)
     e = Apunte(i, q, t[9:], c, s)
     try:
@@ -217,10 +220,10 @@ def leer_entrada(x: dict) -> None:
 def leer_repaso(r: dict) -> None:
     """Lo que dice un apunte de un repaso. La mesa lo mira igual al recibirlo: uno que se admitiera y no se pudiera apuntar no dejaría cerrar el paso."""
     pide(SHA.fullmatch(r["id"]) and SHA.fullmatch(r["de"]) and cu.DIRECCION.fullmatch(r["por"]) and type(r["f"]) is str and type(r["bien"]) is bool
-         and all(numero(r[k]) for k in ("coseno", "cambiadas", "notas_iguales")) and (r["razon"] is None or numero(r["razon"])), "apunte mal hecho: un repaso no puede ser")
+         and all(numero(r[k]) for k in ("coseno", "cambiadas", "notas_iguales")) and (r["razon"] is None or numero(r["razon"])) and entero(r.get("paso", 0)), "apunte mal hecho: un repaso no puede ser")
 
 
-FICHA = (1 << 31) - 1
+FICHA, DE_UNA_VEZ = (1 << 31) - 1, 256  # el número más alto de una ficha; y ejercicios en un aporte
 FINALES = ("eog", "largo", "bucle")  # cómo acaba una respuesta: ella sola, por larga o dando vueltas
 
 
@@ -228,14 +231,20 @@ def son_fichas(xs, tope: int) -> bool:
     return type(xs) is list and len(xs) <= tope and set(map(type, xs)) <= {int} and (not xs or 0 <= min(xs) and max(xs) <= FICHA)
 
 
+def tope_escrito(cuantos: int, a: dict) -> int:
+    """Lo más que puede ocupar el fichero de lo que escribió un equipo en tantos ejercicios. Los puestos no bajan más (interno/carreras/bajar.go, `escritos`): uno mayor los dejaría sin poder pagar."""
+    return (1 << 19) + cuantos * a["respuestas"] * (8 * a["max_fichas"] + 64)
+
+
 def leer_respuestas(cab: dict, a: dict) -> None:
     """La forma de lo que escribió un equipo, entera: ni falta nada ni sobra. Es la misma mirada cuando una mesa lo admite y cuando un puesto va a pagarlo (registros.py); si no, lo que pasara la
     una y no la otra dejaría sin cobrar a todos. `z`: la ficha con la que terminó; `o`: las que habría elegido, cuando se aprende de esas."""
     hs, gs, por, tope = cab["huecos"], cab["respuestas"], a["respuestas"], a["max_fichas"]
-    pide(type(hs) is type(gs) is list and len(hs) == len(gs) > 0 and entero(cab["paso"], 0, FICHA), "no trae las respuestas de cada ejercicio")
+    puede = {"e", "r", "n"} | ({"o"} if a.get("objetivo") != "escrita" else set())
+    pide(type(hs) is type(gs) is list and 0 < len(hs) == len(gs) <= DE_UNA_VEZ and entero(cab["paso"], 0, FICHA), "no trae las respuestas de cada ejercicio, o son demasiados")
     for h, g in zip(hs, gs):
         pide(type(h) is type(g) is dict and h.keys() == {"i", "j"} and entero(h["i"]) and entero(h["j"], 0, 65535), "un hueco no se entiende")
-        pide({"e", "r", "n"} <= g.keys() <= {"e", "r", "n", "o"} and type(g["e"]) is str and type(o := g.get("o", {})) is dict, "un ejercicio no se entiende")
+        pide({"e", "r", "n"} <= g.keys() <= puede and type(g["e"]) is str and type(o := g.get("o", {})) is dict, "un ejercicio no se entiende")
         ys, ns = g["r"], g["n"]
         pide(type(ys) is type(ns) is list and len(ys) == len(ns) == por and all(entero(n, 0, 1) for n in ns), "las respuestas de un ejercicio no se entienden")
         pide(all(type(y) is dict and {"f", "x"} <= y.keys() <= {"f", "x", "z"} and y["x"] in FINALES and son_fichas(y["f"], tope) and son_fichas([y.get("z", 0)], 1) for y in ys),
@@ -245,6 +254,7 @@ def leer_respuestas(cab: dict, a: dict) -> None:
 
 def leer_voto(s: dict) -> tuple[str, dict]:
     """(quién, qué) de un voto, con su firma y su forma comprobadas."""
+    pide(type(s) is dict and type(s.get("c")) is str and len(s["c"]) <= MAYOR_VOTO, "voto mal hecho, o demasiado grande")  # va entero en el apunte del relevo
     _, q, v = cu.abrir(s, "enjambre/voto")
     try:
         pide(SHA.fullmatch(v["carrera"]) and SHA.fullmatch(v["anterior"]) and cu.DIRECCION.fullmatch(v["mesa"]) and entero(v["mandato"]) and entero(v["ms"])
@@ -290,6 +300,7 @@ class Cadena:
         self.esperan: dict[str, dict] = {}  # lo de los recién llegados, hasta que otro rehaga lo primero que hicieron
         self.sin_sortear: list[list] = []  # [ronda, aporte, raro]: lo que se sabrá si toca repasar cuando salga esa ronda; o [ronda, {"desempate": aporte}, …]: quién desempata
         self.juicios: dict[str, dict] = {}  # los repasos que tocan y no están resueltos
+        self.abren = {0: conf["id"]}  # con qué apunte se abrió cada paso
         self.bases, self.relevada = {0: 0}, {}  # por qué ejercicio empezaba cada paso; hasta qué paso repartió cada mandato que ya no manda
         self.sitios = {conf["id"]: 0}  # cuántos apuntes hay hasta cada uno, contándolo
         self.relevos = 0  # hasta el último relevo
@@ -302,7 +313,7 @@ class Cadena:
 
     def copia(self) -> Cadena:
         c = copy.copy(self)
-        for n in ("es", "mandaron", "ids", "nombres", "repasados", "gastados", "esperan", "sin_sortear", "bases", "relevada", "huellas", "sitios"):
+        for n in ("es", "mandaron", "ids", "nombres", "repasados", "gastados", "esperan", "sin_sortear", "bases", "abren", "relevada", "huellas", "sitios"):
             setattr(c, n, copy.copy(getattr(self, n)))
         c.cuentas = {k: q | {"hizo": list(q["hizo"])} for k, q in self.cuentas.items()}
         c.juicios = {k: j | {"votos": dict(j["votos"])} for k, j in self.juicios.items()}
@@ -325,6 +336,26 @@ class Cadena:
         d = self.copia()
         d.sortear(azar)
         return d, azar
+
+    @property
+    def atada(self) -> bool:
+        """¿Lleva cada aporte y cada repaso, en lo que se firma, el apunte que abrió su paso? Las carreras de antes de esta regla, que son las que no traen `final`, no."""
+        return "final" in self.conf["relevo"]
+
+    def lo_firmado(self, ident: str, paso: int, que="aporte") -> str:
+        """Lo que firma un equipo de un aporte, o de un repaso que hace cuando la carrera va por ese paso. Lleva el apunte que abrió el paso: así nadie lo puede copiar en otra rama, que ahí no está."""
+        if not self.atada:
+            return f"rv1/enjambre/{que}\n{ident}"
+        pide(entero(paso) and paso in self.abren, "es de un paso que no está en esta cadena")
+        return f"rv1/enjambre/{que}\n{ident}\n{self.abren[paso]}"
+
+    def firmado(self, x: dict) -> bool:
+        """¿Firmó quien dice, y para esta cadena, ese aporte o ese repaso de un apunte?"""
+        que, quien = ("aporte", "cuenta") if "cuenta" in x else ("repaso", "por")
+        try:
+            return cu.quien(self.lo_firmado(x["id"], x.get("paso", -1), que), x["f"]) == x[quien]
+        except Falsa:
+            return False
 
     # --- Quién es quién ---
 
@@ -415,6 +446,7 @@ class Cadena:
         """Apunta lo que dice un repaso. Si no cuadra hace falta otro, y quién lo hace sale de otro sorteo, el de `ronda`, que aún no se conoce: no lo escoge nadie, ni vale que se ofrezca un amigo.
         Queda fuera quien tenga a dos en contra, nunca a uno solo. Devuelve quién."""
         pide(self.puede_repasar(r["de"], r["por"]), "ese repaso no le tocaba a quien lo firma")
+        pide(not self.atada or 0 <= self.paso - r["paso"] <= self.a["atraso"] + self.r["repaso_plazo"], "ese repaso no dice en qué paso se hizo, o es de hace mucho")
         j = self.juicios[r["de"]]
         j["votos"][r["por"]] = bool(r["bien"])
         self._cuenta(r["por"])["repasos"] += 1
@@ -533,7 +565,7 @@ class Cadena:
         cierra = max(0.0, s - max(0.0, hora - self.ms / 1000)) if self.es else s
         if not cierra:  # hace rato que podía cerrarse: lo hará con lo primero que llegue
             return max(0.0, q - n * s)
-        return cierra + s * max(0, (q - cierra - n * s - 0.05 * s - 0.3) // s)  # un poco de más, porque los pasos se cierran siempre algo tarde
+        return cierra + s * max(0, (q - cierra - n * s - 0.3) // (1.04 * s))  # los pasos se cierran siempre algo tarde
 
     @property
     def pendiente(self) -> bool:
@@ -593,6 +625,7 @@ class Cadena:
     def _relevo(self, e: Apunte, ahora: float) -> None:
         c = e.c
         pide(c["mandato"] > self.mandato and cu.DIRECCION.fullmatch(e.quien), "ese mandato ya ha pasado")
+        pide(not self.r["hasta"] or c["ms"] < self.r["hasta"], "la carrera ya tenía que haber acabado: no hay mando que tomar")
         pide(all(v["ms"] <= c["ms"] for _, v in e.votos), "un voto está firmado después que el relevo que lo lleva")
         pide(vale := self.basta(e.votos, e.quien, c["mandato"], c["ms"]), "le faltan votos")
         e.pocos = vale == "pocos"
@@ -627,7 +660,7 @@ class Cadena:
             if x["utiles"]:  # lo que no enseña nada no tiene qué esperar
                 self.esperan[x["id"]] = x
         self.paso, self.base, self.usados, self.fin, self.huella = self.paso + 1, self.base + c["repartidos"], c["usados"], c["fin"], c["huella"]
-        self.bases[self.paso], self.huellas[self.paso] = self.base, self.huella
+        self.bases[self.paso], self.huellas[self.paso], self.abren[self.paso] = self.base, self.huella, e.id
         viejo = self.paso - self.a["atraso"]
         self.gastados = {h for h in self.gastados if h[1] >= viejo}
         for k, j in list(self.juicios.items()):
@@ -689,21 +722,20 @@ def comun(a: Cadena, b: Cadena) -> int:
 
 
 def _entradas(es: list[Apunte]) -> dict[str, dict]:
-    return {x["id"]: x for e in es if e.tipo == "paso" for x in e.c["aportes"] + e.c["espera"]}
+    return {x["id"]: x for e in es if e.tipo == "paso" for x in e.c["aportes"] + e.c["espera"] + e.c["repasos"]}
 
 
-def _actos(es: list[Apunte], de: dict, ajenos: dict, ahora: int) -> dict[str, int]:
-    """El último momento en el que cada una de esas cuentas firmó algo en una rama: un aporte o un voto. La hora la pone cada cual, pero no puede ser posterior a la del apunte que lo lleva
-    (comprobar) ni a esta de ahora: un año inventado no cuenta más que el rato que ha pasado. Un aporte que también está en la otra rama no dice nada, que copiarlo es gratis; y su firma se mira."""
+def _actos(cad: Cadena, otra: Cadena, k: int, de: dict, ahora: int) -> dict[str, int]:
+    """El último momento en el que cada una de esas cuentas firmó algo en una rama: un aporte, un repaso o un voto. La hora la pone cada cual, pero no puede ser posterior a la del apunte que lo
+    lleva (comprobar) ni a `ahora`: un año inventado no cuenta más que el rato que ha pasado. Se mira su firma. Lo que también está bien firmado en la otra rama no dice nada: hasta que cada una abre
+    su paso siguiente, copiarlo es gratis."""
     r: dict[str, int] = {}
-    for e in reversed(es):
-        for q, v in e.votos if e.tipo == "relevo" else [(x["cuenta"], x) for x in e.c["aportes"] + e.c["espera"]]:
-            if q in de and (ms := min(v["ms"], e.c["ms"], ahora)) > r.get(q, 0):
-                try:
-                    if e.tipo == "relevo" or v["id"] not in ajenos and cu.quien(f"rv1/enjambre/aporte\n{v['id']}", v["f"]) == q:
-                        r[q] = ms
-                except Falsa:
-                    continue
+    ajenos = _entradas(otra.es[k:])
+    for e in reversed(cad.es[k:]):
+        suyo = [(q, v["ms"], None) for q, v in e.votos] if e.tipo == "relevo" else [(x["cuenta"], x["ms"], x) for x in e.c["aportes"] + e.c["espera"]] + [(x["por"], e.c["ms"], x) for x in e.c["repasos"]]
+        for q, ms, x in suyo:
+            if q in de and (ms := min(ms, e.c["ms"], ahora)) > r.get(q, 0) and (not x or cad.firmado(x) and not (x["id"] in ajenos and otra.firmado(ajenos[x["id"]]))):
+                r[q] = ms
     return r
 
 
@@ -711,10 +743,11 @@ def apoyos(a: Cadena, b: Cadena, ahora: float | None = None) -> tuple[int, tuple
     """(apuntes en común, apoyo de cada rama). Primero, si más de la mitad del trabajo que había al separarse votó un relevo en ella, sin contar a quien después haya seguido en la otra.
     Después, lo que pesaba entonces cada cuenta por el tiempo que ha seguido firmando; cada una cuenta solo en la rama donde firmó lo último. Así no se puede inventar: quien se haga una
     rama a solas con cien cuentas nuevas no suma nada, porque antes de separarse nadie les había comprobado nada, y el tiempo no se fabrica."""
-    k, ms = comun(a, b), int(1000 * (ahora or time.time()))
+    # El tiempo se para cuando la carrera acaba, o tenía que haber acabado: los honrados ya no firman nada, y a quien se guardara un voto para después le saldrían todos los días que quisiera.
+    k, ms = comun(a, b), min([int(1000 * (ahora or time.time())), *([a.r["hasta"]] if a.r["hasta"] else []), *(c.ms for c in (a, b) if c.fin)])
     tronco, ea, eb = a.hasta(k), a.es[k:], b.es[k:]
     p, r = tronco.comprobados(), []
-    xs, ys = _actos(ea, p, _entradas(eb), ms), _actos(eb, p, _entradas(ea), ms)
+    xs, ys = _actos(a, b, k, p, ms), _actos(b, a, k, p, ms)
     for es, suyos, otros in ((ea, xs, ys), (eb, ys, xs)):
         fuerte = any(2 * sum(p.get(q, 0) for q, _ in e.votos if suyos.get(q, 0) >= otros.get(q, 0)) > sum(p.values()) for e in es if e.tipo == "relevo")
         r.append((fuerte, sum(n * max(0, suyos[q] - tronco.ms) for q, n in p.items() if suyos.get(q, 0) > otros.get(q, 0))))
@@ -722,25 +755,27 @@ def apoyos(a: Cadena, b: Cadena, ahora: float | None = None) -> tuple[int, tuple
 
 
 def se_cae(rama: Cadena, otra: Cadena) -> bool:
-    """¿Le quita esa rama el mando, con un relevo de pocos, a una mesa que según la otra seguía ahí? Ese relevo alega que la que mandaba calló un buen rato: si en la otra cerró un paso en la
-    segunda mitad de ese rato, o después, no es verdad. (Uno justo antes de apagarse, que no llegó a ver nadie, no lo desmiente.) Sin esto, quien pasó por aquí el primer día podría volver
-    cuando quisiera a aquel momento y quedarse con todo."""
+    """¿Le quita esa rama el mando, con un relevo de pocos, a una mesa que según la otra seguía ahí? Ese relevo alega que calló desde que se separan. No es verdad si en la otra cerró un paso pasada
+    la mitad de la espera larga: uno justo antes de apagarse, que no llegó a ver nadie, no lo desmiente. Ni si acabó la carrera, que entonces ya no tenía nada que decir. Sin esto, quien pasó por
+    aquí el primer día podría volver cuando quisiera a aquel momento y quedarse con todo; y al acabar, cambiar el final."""
     k = comun(rama, otra)
     r = next((e for e in rama.es[k:] if e.tipo == "relevo"), None)
+    desde = rama.es[k - 1].c["ms"] if k else rama.r["desde"]
     suyos = itertools.takewhile(lambda e: e.tipo == "paso", otra.es[k:])  # los que cerró, en la otra, la que mandaba al separarse
-    return bool(r) and r.pocos and any(e.c["ms"] > r.c["ms"] - 500 * rama.larga for e in suyos)
+    return bool(r) and r.pocos and any(e.c["fin"] or e.c["ms"] > desde + 500 * rama.larga for e in suyos)
 
 
 def mejor(a: Cadena, b: Cadena) -> bool:
-    """¿Hay que dejar la rama a, la que se tiene, por la b? Las dos, comprobadas; y nunca las dos a la vez. Decide lo que había antes de separarse. Nada de lo que cuente una rama de sí misma
-    después, ni su número de mandato, ni sus pasos, ni su trabajo, que lo escribe quien quiere: en un empate, cada cual sigue donde estaba."""
+    """¿Hay que dejar la rama a por la b? Las dos, comprobadas. Con el mismo par sale lo mismo en cualquier sitio, y una de las dos es la buena siempre: si en un empate cada cual siguiera donde
+    estaba, bastaría con enseñarle un final distinto a cada puesto para que no volvieran a coincidir. Decide lo que había antes de separarse. Nada de lo que cuente una rama de sí misma después
+    (su número de mandato, sus pasos, su trabajo), que lo escribe quien quiere. Un empate de verdad es que nadie de los de antes ha seguido en ninguna: ahí va el menor primer apunte."""
     k = comun(a, b)
     if k in (len(a.es), len(b.es)):  # una es la otra con más apuntes
         return len(b.es) > len(a.es)
     if (cae := se_cae(a, b)) != se_cae(b, a):
         return cae
     _, x, y = apoyos(a, b)
-    return y > x
+    return y > x or y == x and b.es[k].id < a.es[k].id
 
 
 # --- Pruebas de que una mesa hace trampas, que valen aunque no se fíe uno de quien las trae ---

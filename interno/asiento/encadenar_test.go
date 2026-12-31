@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"colmena/interno/notas"
@@ -100,4 +101,43 @@ func TestDeDondeParteUnaCarrera(t *testing.T) {
 		}
 	}
 	t.Logf("%d casos: %v", len(l), cuenta)
+}
+
+// Lo que aprendió una carrera lleva dentro todo por lo que pasó: sus pasos, y los de las carreras a las que sigue hasta donde partió de cada una. Lo que hicieron después, no.
+func TestPorDondePasoLoAprendido(t *testing.T) {
+	paso := func(huellas ...string) (l []*premios.Apunte) {
+		for _, h := range huellas {
+			l = append(l, &premios.Apunte{ID: "en-" + h, Paso: h != "relevo", Huella: h})
+		}
+		return l
+	}
+	cs := map[string]*premios.Registros{
+		"una":      {Conf: premios.Conf{ID: "una"}, Cadena: paso("a1", "a2", "relevo", "a3", "a4")},
+		"dos":      {Conf: premios.Conf{ID: "dos", ParteDe: "fichero", SigueA: "una", Huella: "a3"}, Cadena: paso("b1", "b2")},
+		"tres":     {Conf: premios.Conf{ID: "tres", ParteDe: "fichero", SigueA: "dos", Huella: "b2"}, Cadena: paso("c1", "c2", "c3")},
+		"suelta":   {Conf: premios.Conf{ID: "suelta", ParteDe: "el de la red"}, Cadena: paso("d1")},
+		"rota":     {Conf: premios.Conf{ID: "rota", ParteDe: "fichero", SigueA: "una", Huella: "otra cosa"}, Cadena: paso("e1")},
+		"huerfana": {Conf: premios.Conf{ID: "huerfana", ParteDe: "fichero", SigueA: "no la tengo", Huella: "z"}, Cadena: paso("f1")},
+	}
+	c := Comienzos{Registros: func(id string) (*premios.Registros, bool) { r, ok := cs[id]; return r, ok }}
+	for _, x := range []struct {
+		carrera, hasta, basta, pasa string
+		falta                       bool
+	}{
+		{"tres", "en-c2", "", "c2 c1 b2 b2 b1 a3 a3 a2 a1", false}, // ni c3 ni a4
+		{"tres", "en-c2", "b1", "c2 c1 b2 b2 b1", false},
+		{"suelta", "en-d1", "", "d1", false},
+		{"rota", "en-e1", "", "e1 otra cosa", true},
+		{"huerfana", "en-f1", "", "f1 z", true},
+	} {
+		r, ok := cs[x.carrera].Hasta(x.hasta)
+		if !ok {
+			t.Fatal(x.carrera)
+		}
+		var l []string
+		err := c.Atras(r, func(h string) bool { l = append(l, h); return h != x.basta })
+		if strings.Join(l, " ") != x.pasa || errors.Is(err, ErrFaltaLaAnterior) != x.falta || err != nil && !x.falta {
+			t.Errorf("%s: pasa por %v (%v)", x.carrera, l, err)
+		}
+	}
 }

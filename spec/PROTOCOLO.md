@@ -291,7 +291,7 @@ aprende mientras se decide cambiar el modelo de todos, que lleva semanas. Entonc
 2. La de `sigue_a` es la que se pagó en `w`: lo dice la línea `n` de sus cuentas, si ya están cerradas. **O**, si no, sigue la receta, la abrió uno de los nueve puestos (o es la de la nota de `w` y su cadena pasa por
    lo que se examinó), y ella misma parte en `w` de donde puede. Se miran así 8 carreras seguidas como mucho.
 
-Que el fichero de `parte_de` dé esa `huella` lo comprueban al empezar la mesa y cada equipo, que lo tienen. Quien no tiene los registros de `sigue_a` no dice que no: los pide, y mientras espera.
+Que el fichero de `parte_de` dé esa `huella` lo comprueban al empezar la mesa y cada equipo, que lo tienen. Las carreras que abren solos los puestos no siguen desde algo que vetaron tres: parten de lo que usa la red. Quien no tiene los registros de `sigue_a` no dice que no: los pide, y mientras espera.
 
 **El final de una carrera.** Si tiene hora de acabar (`ajustes.minutos` o `relevo.hasta`) y dura al menos `5 · relevo.final` pasos, en un paso que empieza cuando le quedan menos de `final + 1` pasos de `ajustes.segundos`
 no entra ningún aporte nuevo, venga de donde venga: solo los que ya esperaban a que se les comprobara. Un apunte que lleve otro no vale. `final` son 3. No cuenta para la receta, y a las carreras que no lo traen, que son
@@ -658,8 +658,9 @@ llama.cpp b13368 con números de 16 bits) y deja hechos la ficha, las campañas,
 Quien lleva el servidor puede permitir una que no lo cumpla, pero tiene que decirlo aparte (`aunque_no_cumpla`).
 
 **Sin que la pida nadie.** Con `--mejoras-solas si`, los puestos de un servidor firman también una que nadie les ha permitido. Tiene que cumplir más cosas: que tengan los registros de la carrera comprobados, que la carrera
-se pudiera pagar, que de la vigencia anterior a esta no cambie nada más que `parche`, que tres puestos no hayan vetado antes sumar eso mismo, y no ser de las que confirman algo vetado (`tras_veto`): eso solo lo
-permite una persona. Y tiene que ser, letra por letra, la que escribiría el propio programa. La propone un puesto cada vez, en su puerta: cada 4 DIA desde que se aprobó la nota hay una `ronda`, empieza el puesto
+se pudiera pagar, que de la vigencia anterior a esta no cambie nada más que `parche`, que le sume algo nuevo al modelo, que tres puestos no hayan vetado antes sumarle eso mismo ni algo por lo que pasó mientras se
+aprendía (se compara la huella de los números, no el fichero, y se mira también en las carreras a las que sigue, hasta llegar a lo que usa ahora la red), y no ser de las que confirman algo vetado (`tras_veto`). Lo
+demás solo lo permite una persona, y también si no se puede saber: cada servidor apunta qué sumaba cada cambio en cuanto se anuncia, por si después quitan los ficheros. Y tiene que ser, letra por letra, la que escribiría el propio programa. La propone un puesto cada vez, en su puerta: cada 4 DIA desde que se aprobó la nota hay una `ronda`, empieza el puesto
 `(−ronda) mod 9`, y cada DIA/4 le toca al siguiente. Sus firmas caducan cuando acaba la ronda y empieza a valer en cuanto se puede. Quien la recibe la escribe por su cuenta y compara. Así nadie elige ni el motivo ni
 la fecha, y un puesto malo no puede enseñar una distinta a cada uno para que no se junten seis firmas. Con seis, la anuncian ellos. Y no vetan una que cumpla todo lo anterior, aunque la haya redactado otra persona.
 Desde ahí todo es como siempre: 7 DIA de aviso, y 3 puestos la paran. En la moneda definitiva viene apagado, y en las demás, encendido.

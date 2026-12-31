@@ -38,13 +38,13 @@ class Escribe:
         for i, j in list(d.juicios.items()):
             if k := por.get((j["orden"] or [""])[0]):
                 x = cu.sha(f"repaso {i}".encode())
-                r = {"id": x, "de": i, "por": k.dir, "f": k.firmar(f"rv1/enjambre/repaso\n{x}"), "bien": True, "coseno": 0.97, "razon": 1.0, "cambiadas": 0.0, "notas_iguales": 1.0}
+                r = {"id": x, "de": i, "por": k.dir, "f": k.firmar(c.lo_firmado(x, c.paso, "repaso")), "paso": c.paso, "bien": True, "coseno": 0.97, "razon": 1.0, "cambiadas": 0.0, "notas_iguales": 1.0}
                 d.votar_repaso(r, ronda)
                 repasos.append(r)
         aportes, espera = [], []
         for n, k in enumerate(quienes):
             i = cu.sha(f"{c.ultimo}{k.dir}".encode())
-            x = {"id": i, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, ms, i), "f": k.firmar(f"rv1/enjambre/aporte\n{i}"), "paso": c.paso, "js": list(range(n * cada, (n + 1) * cada)), "mv": c.mandato,
+            x = {"id": i, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, ms, i), "f": k.firmar(c.lo_firmado(i, c.paso)), "paso": c.paso, "js": list(range(n * cada, (n + 1) * cada)), "mv": c.mandato,
                  "posiciones": 9, "utiles": cada, "resp": "0" * 64, "ms": ms}
             espera.append(x) if d.a_prueba(k.dir) else aportes.append(x | {"peso": 1.0, "factor": 1.0})
         listos = [x | {"peso": 1.0, "factor": 1.0} for x in c.esperan.values() if not d.a_prueba(x["cuenta"])]

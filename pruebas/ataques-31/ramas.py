@@ -59,7 +59,7 @@ class Mano:
         hora, xs = c.ms + 1000 * segundos, []
         for i, k in enumerate(quienes):
             ident = cu.sha(f"{c.ultimo}-{k.dir}".encode())
-            xs.append({"id": ident, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, hora, ident), "f": k.firmar(f"rv1/enjambre/aporte\n{ident}"), "paso": c.paso,
+            xs.append({"id": ident, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, hora, ident), "f": k.firmar(c.lo_firmado(ident, c.paso)), "paso": c.paso,
                        "js": [cada * i + j for j in range(cada)], "mv": c.mandato, "posiciones": 1, "utiles": cada, "resp": resp or "0" * 64, "ms": hora, "peso": 1.0, "factor": 1.0})
         self._pon(ca.leer_apunte(manda.sellar("enjambre/paso", {
             "v": 1, "carrera": self.conf["id"], "mandato": c.mandato, "paso": c.paso, "anterior": c.ultimo, "ms": hora, "segundos": float(segundos), "usados": c.usados + segundos, "azar": azar,

@@ -72,8 +72,17 @@ type Config struct {
 	// Solo: no lo ha permitido ninguna persona. Entonces de una mejora se exige todo: también que este puesto tenga comprobados los registros de su carrera y que no
 	// cambie nada más.
 	Solo bool
-	// Paradas son las vigencias que ya vetaron tres puestos. Lo que sumaban al modelo no se vuelve a firmar con Solo: si alguien lo paró, que lo permita alguien.
+	// Paradas son las vigencias que ya vetaron tres puestos. Lo que sumaban al modelo no se vuelve a firmar con Solo, ni lo que se aprendió partiendo de ello: si alguien lo paró, que lo
+	// permita alguien.
 	Paradas []Vigencia
+	// Suma dice qué le sumaba al modelo una vigencia: el sha256 del fichero y la huella de sus números, que es la misma aunque el fichero sea otro. Vacíos si nada. Lo recuerda: quien la publicó
+	// puede quitar los ficheros. nil = se baja cada vez.
+	Suma func(ctx context.Context, v Vigencia) (sabe, huella string, err error)
+	// HuellaDe algo aprendido, por su sha256. nil = se baja cada vez.
+	HuellaDe func(ctx context.Context, sabe string) (string, error)
+	// Atras recorre las huellas por las que pasó lo que había aprendido una carrera en un apunte, de la última a la primera y también las de las carreras a las que sigue, hasta que f diga que
+	// basta. nil = solo se mira de qué fichero partió esa.
+	Atras func(ctx context.Context, carrera, apunte string, f func(huella string) (sigue bool)) error
 	// AunqueNoCumpla: la persona que lleva el puesto sabe que esa mejora no cumple lo que se les pide, y la quiere igual. Lo demás se comprueba.
 	AunqueNoCumpla bool
 }
@@ -549,6 +558,10 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 		if a.Estado(ahora, m.c.Red.Perfil.Dia) == cadena.AccionVetada {
 			if n, donde, es := mejoras.DeAccion(m.c.Red, a.Accion); es {
 				solo.Paradas = append(solo.Paradas, Vigencia{n, donde.Sha256, donde.Direccion})
+			}
+		} else if m.c.Suma != nil && a.EnPie(ahora, m.c.Red.Perfil.Dia) {
+			if n, donde, es := mejoras.DeAccion(m.c.Red, a.Accion); es { // que lo recuerde ahora: si la vetan, puede que después ya no se encuentre
+				m.c.Suma(ctx, Vigencia{n, donde.Sha256, donde.Direccion})
 			}
 		}
 	}

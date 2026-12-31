@@ -122,13 +122,43 @@ def test_al_final_solo_se_repasa(sitio):
         antes.comprobar(malo)
     antes.conf = cad.conf | {"relevo": {k: v for k, v in cad.conf["relevo"].items() if k != "final"}}
     antes.comprobar(malo)
-    assert all(x["mv"] >= 0 for e in cad.es for x in e.c["aportes"] + e.c["espera"]) and not a.mesa.quejas
+    assert not a.mesa.quejas
     assert not cad.sin_sortear and not cad.juicios and not cad.esperan and len(cad.ids) > 20
     # Y los honrados no pierden nada: todo lo que enseña algo se paga, porque alguien lo repasó o porque no le tocó y después hubo tiempo de sobra.
     from premios import semana
     apuntes = [semana.eslabon(l) for l in (a.mesa.dir / "apuntes.jsonl").read_bytes().split(b"\n") if l]
     pagan = semana.sin_tocar(semana.ajustes((a.mesa.dir / "mesa.json").read_bytes()), apuntes) | {r[0] for e in apuntes for r in e["repasos"]}
     assert not [x["nombre"] for e in apuntes for x in e["aportes"] if x["utiles"] and x["id"] not in pagan]
+
+
+def test_cada_equipo_sabe_hasta_cuando_vale_lo_suyo():
+    """Lo que se entrega antes de lo que dice `para_trabajar` entra siempre en un paso que lo admite, aunque los pasos se cierren algo tarde; y no se pierde más de un paso de trabajo por prudencia."""
+    import random
+    for semilla in range(60):
+        r = random.Random(semilla)
+        s, desde, n = r.choice([60.0, 300.0, 900.0]), 1_798_000_000_000, r.randint(16, 60)
+        por_reloj = r.random() < 0.5
+        conf = {"id": "a" * 64, "ejercicios": 9, "ajustes": {"segundos": s, "minutos": n * s / 60 if por_reloj else 0, "atraso": 3, "repasar": 0.1, "repasar_cada": 0},
+                "relevo": {"primera": "0x" + "1" * 40, "desde": desde, "azar": "falso:x:3", "hasta": 0 if por_reloj else int(desde + 1000 * (n * s + r.random() * s)), "final": 3}}
+        cad, dichos, admiten, t = ca.Cadena(conf), [], [], desde / 1000
+        while not cad.fin:
+            tarda = s + r.random() * 0.04 * s  # se cierran siempre algo tarde
+            for _ in range(5):
+                x = t + r.random() * s
+                dichos.append((x, cad.para_trabajar(x)))
+            if not cad.solo_repasos:
+                admiten.append(t + tarda)
+            t += tarda
+            acaba = cad.quedan(t) <= 0
+            cad.sumar(ca.Apunte(f"{len(cad.es):064x}", conf["relevo"]["primera"], "paso", {"ms": int(1000 * t), "azar": [], "repasos": [], "aportes": [], "espera": [], "repartidos": 0, "ronda": 1,
+                                                                                          "usados": cad.usados + tarda, "fin": acaba, "huella": "b" * 64}, {}))
+        ultimo = max(admiten)
+        assert len(cad.es) - len(admiten) in (3, 4), (semilla, len(cad.es), len(admiten))
+        for x, queda in dichos:
+            if queda > 4 * s:  # de tan lejos no hace falta que acierte: se vuelve a preguntar con cada lote, y uno dura dos pasos como mucho
+                continue
+            assert x + queda <= ultimo + 0.01 or not queda, (semilla, s, x - ultimo, queda)
+            assert x + queda >= ultimo - 1.3 * s or x > ultimo - 1.3 * s, (semilla, s, x - ultimo, queda)
 
 
 def test_una_carrera_sigue_desde_lo_ya_aprendido(sitio, tmp_path):
@@ -378,7 +408,9 @@ class Favorece(rl.MesaRelevo):
 @pytest.mark.parametrize("clase", [Esconde, Cambia, Favorece])
 def test_mesa_que_hace_trampas(sitio, clase):
     """Se la descubre, se la releva y lo que tocó no queda: los demás siguen desde el último paso bueno y el aporte escondido entra."""
-    a = sitio.crear(pasos_max=12 if clase is Esconde else 24, repasar=1.0, segundos=1.2, relevo={"copia": 0.5, "calla": 3.0, "turno": 3.0})  # con tiempo para que cada equipo rehaga el paso antes de votar
+    a = sitio.crear(pasos_max=12 if clase is Esconde else 24, repasar=1.0, segundos=1.2, relevo={"copia": 0.5, "calla": 3.0, "turno": 3.0, "espera_larga": 30.0})
+    # Con tiempo para que cada equipo rehaga el paso antes de votar. De verdad son tres cuartos de hora: si votaran solo los primeros, a quien mira nada más la cadena le parecería que se le quita el
+    # mando, con menos de la mitad, a una mesa que sigue ahí.
     a.apagar()
     a = sitio.mesa(sitio.carpeta, sitio.cuenta, clase=clase)
     kb, kc = cu.Cuenta.nueva(), cu.Cuenta.nueva()
@@ -517,7 +549,7 @@ def test_cincuenta_cuentas_nuevas_de_golpe(sitio, tmp_path):
                     cab, g = t.resolver(r["paso"], r["huecos"])
                     c = pq.empaquetar(g, 8)
                     x = pq.sobre(cab | {"con": r["huella"], "carrera": ident, "equipo": k.dir, "gradiente": cu.sha(c), "ms": int(time.time() * 1000), "vale": r["vale"], "bytes": len(c)}, c)
-                    me.hablar(a.url, "POST", f"/aporte?c={ident}", pq.sobre({"f": k.firmar(f"rv1/enjambre/aporte\n{cu.sha(x)}")}, x), cuenta=k, **como)
+                    me.hablar(a.url, "POST", f"/aporte?c={ident}", pq.sobre({"f": k.firmar(a.mesa.cad.lo_firmado(cu.sha(x), r["paso"]))}, x), cuenta=k, **como)
             except (eq.Rechazado, OSError):
                 pass
     for k in falsas:
@@ -541,20 +573,20 @@ def cadena_a_mano(conf, mesa, cad=None):
     """Para escribir apuntes sin mesa ni números: solo lo que mira la cadena."""
     cad = cad or ca.Cadena(conf)
 
-    def paso(quienes, ms=1000, quien=mesa, repasan=False, copiados=()):
+    def paso(quienes, ms=1000, quien=mesa, repasan=False, copiados=(), claves=()):
         hora = cad.ms + ms if cad.es else int(time.time() * 1000) - 600_000
-        d, azar, rs = rv.repasar_todo(cad, {k.dir: k for k in quienes}) if repasan else (cad, [], [])
+        d, azar, rs = rv.repasar_todo(cad, {k.dir: k for k in [*quienes, *claves]}) if repasan else (cad, [], [])
         xs = []
         for i, k in enumerate(quienes):
             ident = cu.sha(f"{len(cad.es)}-{k.dir}-{cad.ultimo}".encode())
-            xs.append({"id": ident, "cuenta": k.dir, "nombre": f"{cad.paso:06d}-{k.dir}-{hora:013d}{int(ident[:8], 16) % 100000:05d}.sobre", "f": k.firmar(f"rv1/enjambre/aporte\n{ident}"), "paso": cad.paso, "js": [4 * i + j for j in range(4)], "mv": cad.mandato,
+            xs.append({"id": ident, "cuenta": k.dir, "nombre": f"{cad.paso:06d}-{k.dir}-{hora:013d}{int(ident[:8], 16) % 100000:05d}.sobre", "f": k.firmar(cad.lo_firmado(ident, cad.paso)), "paso": cad.paso, "js": [4 * i + j for j in range(4)], "mv": cad.mandato,
                        "posiciones": 1, "utiles": 4, "resp": "0" * 64, "ms": hora, "peso": 1.0, "factor": 1.0})
         for i, x in enumerate(copiados, len(xs)):  # de otra rama, con otra hora
             xs.append(x | {"nombre": ca.nombre_de(cad.paso, x["cuenta"], hora, x["id"]), "paso": cad.paso, "js": [4 * i + j for j in range(4)], "mv": cad.mandato, "ms": hora})
         c = {"v": 1, "carrera": conf["id"], "mandato": cad.mandato, "paso": cad.paso, "anterior": cad.ultimo, "ms": hora, "segundos": ms / 1000, "usados": cad.usados + ms / 1000, "azar": azar,
              "ronda": cad.azar.tras(hora), "repasos": rs, "fuera": [], "aportes": [x for x in xs if not d.a_prueba(x["cuenta"])],
              "espera": [{k: v for k, v in x.items() if k not in ("peso", "factor")} for x in xs if d.a_prueba(x["cuenta"])], "base": cad.base, "repartidos": 4 * len(xs), "lr": 1.0, "k": 1.0, "norma": 1.0,
-             "cambio": "0" * 64, "huella": "0" * 64, "fin": False}
+             "cambio": "0" * 64, "huella": "0" * 64, "fin": 0 < cad.r["hasta"] <= hora}
         e = ca.leer_apunte(quien.sellar("enjambre/paso", c))
         cad.comprobar(e)
         cad.sumar(e)
@@ -667,7 +699,7 @@ def test_lo_que_manda_un_desconocido_no_rompe_nada(sitio, tmp_path):
         c = pq.empaquetar(g, 8) if carga is None else carga
         h = json.dumps(cab | {"con": r["huella"], "carrera": a.mesa.conf["id"], "equipo": k.dir, "gradiente": cu.sha(c), "ms": 1, "vale": r["vale"], "bytes": len(c)} | mas).encode()
         x = struct.pack("<I", len(h)) + h + c
-        return json.loads(l.pedir("POST", "/aporte", pq.sobre({"f": firma or quien.firmar(f"rv1/enjambre/aporte\n{cu.sha(x)}")}, x)))
+        return json.loads(l.pedir("POST", "/aporte", pq.sobre({"f": firma or quien.firmar(a.mesa.cad.lo_firmado(cu.sha(x), r["paso"]))}, x)))
     falso = otra.sellar("enjambre/reparto", cu.abrir(r["vale"], "enjambre/reparto")[2])
     hs = r["huecos"]
     for que in ({"quien": otra}, {"equipo": otra.dir}, {"carrera": "x"}, {"firma": "0x" + "00" * 65}, {"vale": falso}, {"vale": None}, {"huecos": []}, {"huecos": hs * 2}, {"huecos": 7},

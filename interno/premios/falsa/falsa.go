@@ -66,11 +66,28 @@ func dir(k *ecdsa.PrivateKey) string { return sobre.Dir(crypto.PubkeyToAddress(k
 
 // Nueva crea una carrera que abre la mesa de esa clave. parteDe es el sha256 de lo ya aprendido; vacío, desde cero.
 func Nueva(donde, nombre string, abre *ecdsa.PrivateKey, parteDe string) *Carrera {
+	mas := mapa{}
+	if parteDe != "" {
+		mas["parte_de"] = parteDe
+	}
+	return nueva(donde, nombre, abre, mas)
+}
+
+// Tras crea una que sigue a otra desde lo que esta tenía al acabar tantos pasos.
+func (c *Carrera) Tras(donde, nombre string, abre *ecdsa.PrivateKey, pasos int) *Carrera {
+	return nueva(donde, nombre, abre, mapa{"parte_de": sobre.ID([]byte("lo de " + c.ID)), "sigue_a": c.ID, "huella": c.huella(pasos)})
+}
+
+func (c *Carrera) huella(pasos int) string {
+	return sobre.ID(fmt.Appendf(nil, "%s hasta %d", c.ID, pasos))
+}
+
+func nueva(donde, nombre string, abre *ecdsa.PrivateKey, mas mapa) *Carrera {
 	man, banco := []byte(`{"modelo":{}}`), []byte(`{"id":"ej-1"}`+"\n")
 	conf := mapa{"nombre": nombre, "azar": strings.Repeat("ab", 32), "banco": sobre.ID(banco), "manifiesto": sobre.ID(man), "ejercicios": 1, "origen": "pruebas", "carreras": []string{}, "extras": mapa{}, "formas": mapa{"a": []int{1}},
 		"ajustes": mapa{"respuestas": 2, "max_fichas": 1 << 20, "minutos": 5, "repasar_cada": 1 << 40, "atraso": 3}, "relevo": mapa{"primera": dir(abre), "desde": 1}}
-	if parteDe != "" {
-		conf["parte_de"] = parteDe
+	for k, v := range mas {
+		conf[k] = v
 	}
 	id := sobre.ID(Linea(conf))
 	conf["id"] = id
@@ -167,7 +184,7 @@ func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.Priv
 	c.paso++
 	return c.apuntar("enjambre/paso", c.manda, mapa{"v": 1, "carrera": c.ID, "mandato": 0, "paso": c.paso - 1, "anterior": c.ultimo(), "ms": ms, "repasos": rs, "fuera": fs, "aportes": xs, "espera": []any{}, "fin": fin,
 		"ronda": c.paso - 1, "azar": azar,
-		"huella": sobre.ID(fmt.Appendf(nil, "%s hasta %d", c.ID, c.paso))}), nombres
+		"huella": c.huella(c.paso)}), nombres
 }
 
 // ServeHTTP contesta como una mesa a quien solo lee.

@@ -267,3 +267,21 @@ func TestLasLentasNoEstorban(t *testing.T) {
 		t.Errorf("la vuelta ha durado %s", d)
 	}
 }
+
+// Un puesto dice si su servidor no lleva mesa, y de quien no contesta no se supone nada.
+func TestDiceSiNoLlevaMesa(t *testing.T) {
+	no := true
+	otro := guarda(t, &comprobadorFalso{}, func(x *Config) { x.SinMesa = func() bool { return no } })
+	m := http.NewServeMux()
+	otro.Rutas(m)
+	s := httptest.NewServer(m)
+	defer s.Close()
+	g := guarda(t, &comprobadorFalso{}, nil)
+	if !g.NoLlevaMesa(t.Context(), s.URL) || g.NoLlevaMesa(t.Context(), "http://127.0.0.1:1") {
+		t.Error("el que no lleva lo dice, y del que no contesta no se sabe")
+	}
+	no = false
+	if g.NoLlevaMesa(t.Context(), s.URL) {
+		t.Error("ahora sí puede")
+	}
+}

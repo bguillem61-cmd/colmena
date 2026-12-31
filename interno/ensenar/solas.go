@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"colmena/interno/azar"
@@ -35,6 +36,10 @@ type ConfigSolas struct {
 	Sigue func(context.Context) (carrera, huella string, paso int, ok bool)
 	// Copiar pasa a los puestos de aquí el final de la carrera que lleva esta mesa. nil cuando ya lo tienen. Puede faltar.
 	Copiar func(ctx context.Context, carrera string) error
+	// NoLleva dice si el servidor de otro puesto ha contestado que no puede llevar una mesa: sus turnos son de los demás. nil = no se sabe.
+	NoLleva func(ctx context.Context, puesto int) bool
+	// Puedo se llama cada vez que cambia si este servidor puede llevar una mesa. Puede faltar.
+	Puedo  func(bool)
 	Azar   azar.Fuente
 	Semana Semana
 	Turno  time.Duration // lo que tiene cada puesto para abrirla
@@ -49,7 +54,30 @@ func (c ConfigSolas) leToca(ctx context.Context, ahora time.Time) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return ordenDeTurnos(v.Azar)[ahora.Unix()%vuelta/t], nil
+	orden := c.losQuePueden(ctx, ordenDeTurnos(v.Azar))
+	return orden[ahora.Unix()%vuelta/t%int64(len(orden))], nil
+}
+
+// losQuePueden quita del orden a los puestos cuyo servidor dice que no lleva mesa. Si dos servidores no lo ven igual pueden salir dos carreras a la vez: después se
+// juntan todos en una (Buscador.Mejor).
+func (c ConfigSolas) losQuePueden(ctx context.Context, orden []int) []int {
+	if c.NoLleva == nil {
+		return orden
+	}
+	mios, no := c.Puestos(), make([]bool, tipos.NumPuestos)
+	ctx, fin := context.WithTimeout(ctx, 6*time.Second)
+	defer fin()
+	var w sync.WaitGroup
+	for _, i := range orden {
+		if _, ok := mios[i]; !ok {
+			w.Go(func() { no[i] = c.NoLleva(ctx, i) })
+		}
+	}
+	w.Wait()
+	if l := slices.DeleteFunc(slices.Clone(orden), func(i int) bool { return no[i] }); len(l) > 0 {
+		return l
+	}
+	return orden
 }
 
 func ordenDeTurnos(azar [32]byte) []int {
@@ -76,7 +104,11 @@ func LlevarSolas(ctx context.Context, c ConfigSolas) error {
 	if c.Mesa.Cada == 0 {
 		c.Mesa.Cada = 10 * time.Minute
 	}
+	if c.Puedo == nil {
+		c.Puedo = func(bool) {}
+	}
 	if por := c.Mesa.memoria(); por != "" { // no va a cambiar mientras esté encendido
+		c.Puedo(false)
 		c.Mesa.Dice(por + ". Lo demás sigue igual, y las carreras las llevan otros.")
 		<-ctx.Done()
 		return ctx.Err()
@@ -88,7 +120,7 @@ func LlevarSolas(ctx context.Context, c ConfigSolas) error {
 	defer soltar()
 	c.Mesa.Buscador.SoloPaga, c.Mesa.Buscador.Todas = true, true
 	c.Mesa.Buscador.Vive = func(m Mesa) bool { return c.Semana.Vive(m.Desde/1000, time.Now().Unix()) }
-	s := &solas{ConfigSolas: c, malas: map[string]int{}, poco: max(time.Second, min(cadaBusqueda, c.Turno/4))}
+	s := &solas{ConfigSolas: c, malas: map[string]int{}, perdidas: map[string]bool{}, poco: max(time.Second, min(cadaBusqueda, c.Turno/4))}
 	for ctx.Err() == nil {
 		espera, err := s.vuelta(ctx)
 		if err != nil && ctx.Err() == nil {
@@ -110,7 +142,8 @@ type solas struct {
 	nadie          time.Time // desde cuándo no se conoce ninguna carrera
 	ultima         string    // la última que se ha visto acabar aquí, y cuándo
 	acabo          time.Time
-	malas          map[string]int // veces seguidas que no se ha podido seguir con lo que hay en una carpeta
+	malas          map[string]int  // veces seguidas que no se ha podido seguir con lo que hay en una carpeta
+	perdidas       map[string]bool // las que se dejaron porque no las puede llevar nadie
 }
 
 // vuelta mira qué hay que hacer ahora y lo hace: seguir con la mía, seguir la de otro, abrir una si me toca o esperar.
@@ -120,7 +153,8 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 		s.nadie = time.Time{}
 		return s.poco, nil
 	}
-	if por := m.disco(discoParaEmpezar); por != "" {
+	por := m.disco(discoParaEmpezar)
+	if s.Puedo(por == ""); por != "" {
 		return s.Turno, errors.New(por)
 	}
 	if s.python == "" {
@@ -214,7 +248,7 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 
 // sirve dice si se puede seguir con lo que hay guardado de una carrera.
 func (s *solas) sirve(x Mesa, carpeta string) bool {
-	return !x.Fin && s.vive(x) && s.malas[carpeta] < 3 && s.Mesa.Buscador.Paga(x) == ""
+	return !x.Fin && s.vive(x) && s.malas[carpeta] < 3 && !s.perdidas[x.Carrera] && s.Mesa.Buscador.Paga(x) == ""
 }
 
 func (s *solas) vive(x Mesa) bool { return s.Semana.Vive(x.Desde/1000, time.Now().Unix()) }
@@ -244,6 +278,9 @@ func (s *solas) bastaDe(ctx context.Context) func(Mesa, time.Duration) string {
 			if (copiada || acabada > 20*time.Minute) && (acabada >= max(2*s.poco, min(time.Minute, s.Semana.margen())) || !s.vive(m)) {
 				return "Dejo la carrera que ha acabado y busco la siguiente."
 			}
+		case m.Perdida:
+			s.perdidas[m.Carrera] = true
+			return "La mesa que llevaba esta carrera se ha ido en los primeros pasos y nadie puede seguirla: la dejo, y se abrirá otra."
 		case !s.vive(m):
 			return "Se ha acabado la semana de esta carrera: la dejo y paso a la siguiente."
 		case acabada < 0 && time.Since(mirado) >= s.poco:
@@ -292,7 +329,10 @@ func aligerar(carpeta string) {
 	if copias := copiasDe(carpeta); len(copias) > 0 {
 		sobran = append(sobran, copias[:len(copias)-1]...)
 	}
-	for _, x := range append(sobran, filepath.Join(carpeta, "aportes")) {
+	for _, x := range []string{"aportes", ".viejos", ".marcas"} {
+		sobran = append(sobran, filepath.Join(carpeta, x))
+	}
+	for _, x := range sobran {
 		_ = os.RemoveAll(x)
 	}
 }

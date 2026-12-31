@@ -390,7 +390,7 @@ sale «no funciona en este servidor» o «un trabajo que este programa no conoce
 
 **Sin dar ninguna orden.** Los servidores hacen ellos solos los pasos 2 a 4 en cuanto se aprueba una nota buena, si se arrancan con `--mejoras-solas si`. En las pruebas viene encendido. **En la moneda definitiva viene
 apagado, y encenderlo lo decide la dueña** (además de `EnUso`). Para apagarlo en una prueba, `--mejoras-solas no`.
-Si tres puestos vetan una mejora, sola no vuelve: hay que permitirla a mano.
+Si tres puestos vetan una mejora, sola no vuelve, ni tampoco lo que se aprenda partiendo de ella: hay que permitirlo a mano. La carrera siguiente parte otra vez de lo que usa la red.
 
 **Si se quiere una que no cumple** (por ejemplo, para probar sin haber hecho el examen): `ensayo.py orden --permitir mejora-2/accion.json --aunque-no-cumpla`. Quien firma con su cartera, `red silla accion firmar
 --aunque-no-cumpla`. Todo el mundo contestará con eso: solo en pruebas.

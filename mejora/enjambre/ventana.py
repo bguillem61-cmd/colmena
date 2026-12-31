@@ -13,11 +13,12 @@ import json
 import math
 import os
 import socket
+import struct
 import sys
 import threading
 import time
 from collections import deque
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -129,11 +130,27 @@ class Cupo:
                     del self.hay[quien]
 
 
+class Comun(bytes):
+    """Lo que se manda igual a todos: está una sola vez en la memoria, y no gasta del cupo de nadie."""
+
+
+def movidos(s: socket.socket) -> int:
+    """Bytes que han cruzado de verdad por una conexión, en los dos sentidos: los que han llegado y los que el otro ha confirmado. Lo dice Linux; donde no se sepa, cero."""
+    try:
+        return sum(struct.unpack_from("=QQ", s.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 136), 120))
+    except (OSError, AttributeError, struct.error):
+        return 0
+
+
 class Conexion:
-    """Una conexión abierta. `hasta`: cuándo se le corta si no ha acabado lo que está haciendo; None, no ha pedido nada todavía."""
+    """Una conexión abierta. `hasta`: cuándo se le corta si no ha acabado lo que está haciendo; None, no ha pedido nada todavía; infinito, espera a que se le conteste."""
 
     def __init__(self, ip: str):
-        self.ip, self.desde, self.hasta = ip, time.monotonic(), None
+        self.ip, self.desde, self.hasta, self.van = ip, time.monotonic(), None, 0
+
+    def empieza(self, s, plazo) -> None:
+        self.desde, self.van = time.monotonic(), movidos(s)
+        self.hasta = None if plazo is None else self.desde + plazo
 
 
 class Carpeta:
@@ -166,7 +183,7 @@ class Carpeta:
 
 
 def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServer:
-    lectura, todo, cupo = Ritmo(*ritmo), Ritmo(*POR_MINUTO), Cupo(A_LA_VEZ)
+    lectura, todo, cupo, salida = Ritmo(*ritmo), Ritmo(*POR_MINUTO), Cupo(A_LA_VEZ), Cupo(A_LA_VEZ)
 
     class Ventana(BaseHTTPRequestHandler):
         protocol_version, timeout = "HTTP/1.1", 120
@@ -174,13 +191,12 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
         def log_message(self, *_):
             pass
 
-        def plazo(self, bytes_=0) -> None:
+        def plazo(self, bytes_: float | None = 0) -> None:  # None: no ha pedido nada. math.inf: lo que se tarde en contestarle no es culpa suya
             if c := self.server.abiertas.get(self.connection):
-                c.hasta = time.monotonic() + GRACIA + bytes_ / LENTO  # math.inf: lo que se tarde en contestarle no es culpa suya
+                c.empieza(self.connection, None if bytes_ is None else GRACIA + bytes_ / LENTO)
 
         def handle_one_request(self) -> None:
-            if c := self.server.abiertas.get(self.connection):
-                c.desde, c.hasta = time.monotonic(), None
+            self.plazo(None)
             super().handle_one_request()
 
         def parse_request(self) -> bool:  # ya ha llegado la primera línea: las demás, enseguida
@@ -191,10 +207,12 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
             if isinstance(x, Path):
                 return self.enviar_fichero(x)
             b, tipo = (x, "application/octet-stream") if isinstance(x, (bytes, memoryview)) else (json.dumps(x, ensure_ascii=False).encode(), "application/json")
-            self.cabeza(codigo, len(b), tipo)
-            v = memoryview(b)  # a trozos: el límite de tiempo es para cada uno. Enteros, 122 MB no llegaban por una línea de menos de 1 MB/s
-            for i in range(0, len(v), 1 << 20):
-                self.wfile.write(v[i:i + (1 << 20)])
+            # Una lista de apuntes son hasta 32 MB, y se queda en la memoria hasta que quien la pide se la lleva.
+            with nullcontext() if isinstance(b, Comun) or len(b) <= CORTO_ES else salida.sitio(self.client_address[0], len(b)):
+                self.cabeza(codigo, len(b), tipo)
+                v = memoryview(b)  # a trozos: el límite de tiempo es para cada uno. Enteros, 122 MB no llegaban por una línea de menos de 1 MB/s
+                for i in range(0, len(v), 1 << 20):
+                    self.wfile.write(v[i:i + (1 << 20)])
 
         def cabeza(self, codigo: int, largo: int, tipo: str) -> None:
             self.plazo(largo)
@@ -293,18 +311,28 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
             super().__init__(*a)
 
         def verify_request(self, peticion, de) -> bool:
-            """¿Cabe otra conexión? Antes de decir que no, se cierra la que más lleve sin pedir nada. A lo que viene de este ordenador, que es el programa que lleva la mesa, nunca se le dice que no."""
-            ip, todas = de[0], list(self.abiertas.items())
-            suyas = [x for x in todas if x[1].ip == ip]
+            """¿Cabe otra conexión? Si no, se cierran unas cuantas de las que no hacen nada. A lo que viene de este ordenador, que es el programa que lleva la mesa, nunca se le dice que no."""
+            ip = de[0]
             if not de_aqui(ip):
-                for l, tope in ((suyas, POR_IP), (todas, CONEXIONES)):
-                    if len(l) >= tope:
-                        paradas = [x for x in l if x[1].hasta is None]
-                        if not paradas:
-                            return False
-                        self.cortar(min(paradas, key=lambda x: x[1].desde)[0])
+                for tope, suyas in ((POR_IP, lambda c: c.ip == ip), (CONEXIONES, lambda _: True)):
+                    l = [(s, c) for s, c in list(self.abiertas.items()) if suyas(c)]
+                    if len(l) >= tope and not self._hacer_sitio(l, tope // 10 + 1):
+                        return False
             self.abiertas[peticion] = Conexion(ip)
             return True
+
+        def _hacer_sitio(self, l: list, cuantas: int) -> int:
+            """Cierra las que ocupan sin hacer nada: primero las que no han pedido nada, y después las que menos mueven. Estar a medias de pedir algo es gratis, y con unas pocas direcciones se podrían tener
+            ocupadas todas; quien de verdad manda o se lleva algo mueve bytes, y a quien acaba de llegar se le da un segundo."""
+            ahora, peor = time.monotonic(), []
+            for s, c in l:
+                if c.hasta is None:
+                    peor.append((-1.0, c.desde, id(s), s))
+                elif c.hasta < math.inf and ahora - c.desde > 1 and (va := (movidos(s) - c.van) / (ahora - c.desde)) < LENTO:
+                    peor.append((va, c.desde, id(s), s))
+            for *_, s in sorted(peor)[:cuantas]:
+                self.cortar(s)
+            return len(peor)
 
         def cortar(self, s) -> None:
             self.abiertas.pop(s, None)

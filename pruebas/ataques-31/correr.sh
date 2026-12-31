@@ -11,7 +11,7 @@ set -u
 aqui=$(cd "$(dirname "$0")" && pwd)
 raiz=$(cd "$aqui/../.." && pwd)
 export GOMAXPROCS=${GOMAXPROCS:-2} OMP_NUM_THREADS=1
-declare -A carpeta=([carreras]=interno/carreras [asiento]=interno/asiento [ensenar]=interno/ensenar [red]=cmd/red [mesas]=interno/mesas [notas]=interno/notas [app]=interno/app [puerta]=interno/puerta [acciones]=interno/acciones)
+declare -A carpeta=([carreras]=interno/carreras [lento]=interno/carreras [asiento]=interno/asiento [ensenar]=interno/ensenar [red]=cmd/red [mesas]=interno/mesas [notas]=interno/notas [app]=interno/app [puerta]=interno/puerta [acciones]=interno/acciones)
 de_go() {
   local p=$1 que=${2:-} d=${carpeta[$1]}
   local o; o=$(mktemp)

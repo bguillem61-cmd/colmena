@@ -125,6 +125,20 @@ def test_tres_equipos_como_uno(base, tmp_path):
     assert d == d3 == d8 and parecido(g, g3) > 0.99999 and parecido(c, c3) > 0.999 and parecido(g, g8) > 0.999
 
 
+def test_una_ficha_que_no_existe_no_tumba_a_quien_repasa(base, tmp_path):
+    """Un aporte puede traer cualquier número. Buscar una ficha que el modelo no tiene hace caer el programa, y con él la tarjeta: se mira antes, y se dice que no cuadra."""
+    p = mesa(base, tmp_path, huecos=4, pasos_max=1)
+    p.apagar()
+    t = taller(base, p.mesa.conf)
+    cab, _ = t.resolver(0, [{"j": j, "i": j} for j in range(4)])
+    assert t.repasar(json.loads(json.dumps(cab)))[0]["notas_iguales"] == 1.0
+    for pone in (lambda g, i: g["r"][0]["f"].__setitem__(slice(None), [i]), lambda g, i: g["r"][0].update(z=i), lambda g, i: g.update(o={"0": [i]})):
+        for i in (t.hay_fichas, (1 << 31) - 1):
+            malo = json.loads(json.dumps(cab))
+            pone(malo["respuestas"][0], i)
+            assert t.repasar(malo) == ({"cambiadas": 1.0, "notas_iguales": 0.0}, None)
+
+
 def test_mentiroso_y_repaso_de_verdad(base, tmp_path):
     """Con repasos rehechos por otros equipos: quien entrega respuestas inventadas queda fuera, y los honrados cuadran entre sí."""
     class Inventa(ap.Taller):

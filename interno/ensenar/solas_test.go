@@ -7,10 +7,12 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -126,6 +128,8 @@ func guardarCarrera(t *testing.T, datos, carpeta string, m mesaDePega, copias ..
 	pon("apuntes.jsonl", "{}\n")
 	pon("aportes/000001-x.sobre", "grande")
 	pon("estado-3-x.npy", "grande")
+	pon(".viejos/000003-x.npy", "grande")
+	pon(".marcas/000015.npz", "grande")
 	for _, n := range copias {
 		pon(copiaDe(n), "copia "+m.nombre+string(rune('0'+n%10)))
 	}
@@ -142,7 +146,7 @@ func TestUnaMesaSueltaHaceSitio(t *testing.T) {
 	acabada, aMedias, suya := guardarCarrera(t, datos, "acabada", m("acabada", true), 5, 9), guardarCarrera(t, datos, carpetaPropia, m("a medias", false), 5, 9), guardarCarrera(t, datos, "sigo", sigo, 5, 9)
 	ConfigMesa{Datos: datos}.aligerarLasDemas(sigo.id())
 	hay := func(d, f string) bool { return existeFichero(filepath.Join(d, filepath.FromSlash(f))) }
-	if hay(acabada, "aportes") || hay(acabada, "estado-3-x.npy") || hay(acabada, copiaDe(5)) || !hay(acabada, copiaDe(9)) || !hay(acabada, "apuntes.jsonl") {
+	if hay(acabada, "aportes") || hay(acabada, ".viejos") || hay(acabada, ".marcas") || hay(acabada, "estado-3-x.npy") || hay(acabada, copiaDe(5)) || !hay(acabada, copiaDe(9)) || !hay(acabada, "apuntes.jsonl") {
 		t.Error("de la acabada quedan los registros y lo último que aprendió")
 	}
 	for _, d := range []string{aMedias, suya} {
@@ -269,13 +273,14 @@ func TestElSenueloNoEngana(t *testing.T) {
 	}
 	buena := con("buena", 2000, 3, nil)
 	for que, m := range map[string]mesaDePega{
-		"solo un servidor web":                          con("pega", 1000, 0, func(m *mesaDePega) { m.firma, m.abrio = nil, nil }),
-		"con su propia firma, sin pasos":                con("pega", 1000, 0, func(m *mesaDePega) { m.firma = claveDe("otro") }),
-		"con un primer paso firmado por él":             con("pega", 1000, 4, func(m *mesaDePega) { m.firma, m.abrio = claveDe("otro"), claveDe("otro") }),
-		"dice que lleva pasos y no los enseña":          con("pega", 1000, 4, func(m *mesaDePega) { m.abrio = nil }),
-		"de verdad la abrió un puesto, pero va después": con("tardía", 3000, 4, nil),
-		"de un puesto y dice que antes, pero sin pasos": con("vacía", 1000, 0, nil),
-		"de un puesto y abierta antes, pero ya acabó":   con("vieja", 1000, 4, func(m *mesaDePega) { m.hasta = 5000 }),
+		"solo un servidor web":                                               con("pega", 1000, 0, func(m *mesaDePega) { m.firma, m.abrio = nil, nil }),
+		"con su propia firma, sin pasos":                                     con("pega", 1000, 0, func(m *mesaDePega) { m.firma = claveDe("otro") }),
+		"con un primer paso firmado por él":                                  con("pega", 1000, 4, func(m *mesaDePega) { m.firma, m.abrio = claveDe("otro"), claveDe("otro") }),
+		"dice que lleva pasos y no los enseña":                               con("pega", 1000, 4, func(m *mesaDePega) { m.abrio = nil }),
+		"de verdad la abrió un puesto, pero va después":                      con("tardía", 3000, 4, nil),
+		"de un puesto y dice que antes, pero sin pasos":                      con("vacía", 1000, 0, nil),
+		"de un puesto y abierta antes, pero ya acabó":                        con("vieja", 1000, 4, func(m *mesaDePega) { m.hasta = 5000 }),
+		"de un puesto y abierta antes, pero se quedó sin nadie que la lleve": con("sola", 1000, 2, func(m *mesaDePega) { m.perdida = true }),
 	} {
 		b := &Buscador{Todas: true, Paga: deUnPuesto, Fijas: []string{m.abrir(t), buena.abrir(t)}}
 		for _, solo := range []bool{false, true} {
@@ -393,4 +398,78 @@ func TestPasarseAOtraCarrera(t *testing.T) {
 			t.Errorf("%s: se pasa %v", c.que, se)
 		}
 	}
+}
+
+// Lo que se abre con otros ajustes, si la red no lo paga, solo si se pide a sabiendas. Un puesto y el servidor, nunca.
+func TestNoSeAbreSinQuererUnaQueNoSePaga(t *testing.T) {
+	d := t.TempDir()
+	conf := mesaDePega{nombre: "a mi gusto", manifiesto: conocido, formato: "q4", abierta: true}.conf()
+	if err := os.WriteFile(filepath.Join(d, "mesa.json"), conf, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	python := filepath.Join(d, "python") // hace de «enjambre.mesa crear»: deja la carrera donde se le dice
+	guion := "#!/bin/sh\nwhile [ \"$1\" != --carpeta ]; do shift; done\nmkdir -p \"$2\" && cp '" + d + "/mesa.json' \"$2/mesa.json\" && echo '10 ejercicios'\n"
+	if err := os.WriteFile(python, []byte(guion), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var suya Mesa
+	if err := suya.leer(conf); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		que, receta string
+		exige, abre bool
+		dice        string
+	}{
+		{"la paga la red", suya.Receta, true, true, ""},
+		{"no la paga y no lo ha pedido", strings.Repeat("9", 64), true, false, "--sin-premio"},
+		{"no la paga y la quiere igual", strings.Repeat("9", 64), false, true, "Ojo"},
+	} {
+		dicho := ""
+		m := ConfigMesa{Datos: t.TempDir(), Firmante: nadie{}, Dice: func(s string) { dicho += s + "\n" }, Crear: []string{"--config", "x", "--banco", "x", "--lista", "x", "--manifiesto", "x", "--azar", "00"},
+			Serie: &DeSerie{Receta: c.receta, Exige: c.exige}}
+		donde := filepath.Join(CarpetaMesas(m.Datos), carpetaPropia)
+		err := m.abrir(t.Context(), python, d, donde)
+		if err != nil {
+			dicho += err.Error()
+		}
+		if (err == nil) != c.abre || existeFichero(filepath.Join(donde, "mesa.json")) != c.abre || !strings.Contains(dicho, c.dice) {
+			t.Errorf("%s: %v\n%s", c.que, err, dicho)
+		}
+	}
+}
+
+// Los turnos de un puesto cuyo servidor no puede llevar una mesa son de los demás: no se queda nadie esperando a quien no va a abrir nada.
+func TestLosTurnosSonDeQuienPuede(t *testing.T) {
+	preguntados := make([]atomic.Int32, 9)
+	c := ConfigSolas{Azar: azarDeRonda{}, Turno: 5 * time.Minute, Puestos: func() map[int]Firmante { return map[int]Firmante{4: nadie{}} },
+		NoLleva: func(_ context.Context, i int) bool { preguntados[i].Add(1); return i != 7 && i != 8 }}
+	tocan, seguidos, antes := map[int]int{}, 0, -1
+	ahora := time.Unix(1_800_000_000/2700*2700, 0)
+	for i := range 90 {
+		n, err := c.leToca(t.Context(), ahora.Add(time.Duration(i)*c.Turno))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tocan[n]++; n == antes {
+			seguidos++
+		}
+		antes = n
+	}
+	if len(tocan) != 3 || tocan[4] != 30 || tocan[7] != 30 || tocan[8] != 30 || seguidos > 10 || preguntados[4].Load() != 0 {
+		t.Errorf("les toca %v, %d seguidos; a sí mismo se pregunta %d veces", tocan, seguidos, preguntados[4].Load())
+	}
+	// Si todos dijeran que no, o no se puede preguntar, valen los nueve: mejor esperar que quedarse sin nadie.
+	c.Puestos, c.NoLleva = func() map[int]Firmante { return nil }, func(context.Context, int) bool { return true }
+	uno, _ := c.leToca(t.Context(), ahora)
+	c.NoLleva = nil
+	if otro, _ := c.leToca(t.Context(), ahora); uno != otro {
+		t.Errorf("%d y %d", uno, otro)
+	}
+}
+
+type azarDeRonda struct{}
+
+func (azarDeRonda) Pedir(_ context.Context, r uint64) (azar.Valor, error) {
+	return azar.Valor{Ronda: r, Azar: sha256.Sum256(fmt.Append(nil, r))}, nil
 }

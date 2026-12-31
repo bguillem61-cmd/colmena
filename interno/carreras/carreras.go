@@ -28,19 +28,21 @@ import (
 // Config de quien guarda registros. Son obligatorios Dir, Interesa, Cobra y Comprobar.
 type Config struct {
 	Dir       string
-	Local     bool                           // pruebas en una sola máquina: valen las direcciones de aquí
-	Mesas     func(context.Context) []string // direcciones de mesas a las que preguntar
-	Puestos   func() []string                // direcciones de los demás puestos, que también los guardan
-	Interesa  func(premios.Conf) bool        // si una carrera se podría pagar en esta red. Las demás ni se bajan
-	Reservada func(*premios.Registros) bool  // si hay que guardarle sitio pase lo que pase, según quién cerró su primer paso (sitio.go); nil = a todas
-	Dia       time.Duration                  // lo que dura un DIA de la red; 0 = 24 horas
-	Cobra     func(common.Address) bool      // si una cuenta puede ganar algo
-	HTTP      *http.Client                   // para los demás puestos; por defecto, uno propio
-	Limites   *Limites                       // por defecto, los normales
-	Ahora     func() time.Time               // solo para pruebas
-	Registro  *slog.Logger                   //
-	Cada      time.Duration                  // entre dos vueltas
-	Mejor     Mejor                          // cuál de dos ramas es la buena; nil = la primera que se conoció
+	Local     bool                                // pruebas en una sola máquina: valen las direcciones de aquí
+	Mesas     func(context.Context) []string      // direcciones de mesas a las que preguntar
+	Puestos   func() []string                     // direcciones de los demás puestos, que también los guardan
+	SinMesa   func() bool                         // si este servidor no lleva ninguna mesa: se les dice a los demás, que así no esperan a que abra una carrera
+	Interesa  func(premios.Conf) bool             // si una carrera se podría pagar en esta red. Las demás ni se bajan
+	Reservada func(*premios.Registros) bool       // si hay que guardarle sitio pase lo que pase, según quién cerró su primer paso (sitio.go); nil = a todas
+	Dia       time.Duration                       // lo que dura un DIA de la red; 0 = 24 horas
+	Cobra     func(common.Address) bool           // si una cuenta puede ganar algo
+	HTTP      *http.Client                        // para los demás puestos; por defecto, uno propio
+	Limites   *Limites                            // por defecto, los normales
+	Ahora     func() time.Time                    // solo para pruebas
+	Registro  *slog.Logger                        //
+	Cada      time.Duration                       // entre dos vueltas
+	Mejor     Mejor                               // cuál de dos ramas es la buena; nil = la primera que se conoció
+	Pagado    func(context.Context, string) int64 // hasta qué momento, en milésimas, están pagados los pasos de una carrera; 0 si ninguno. nil = no se sabe
 	Comprobar func(ctx context.Context, carpeta string, desde, hasta int64) (Comprobada, error)
 }
 

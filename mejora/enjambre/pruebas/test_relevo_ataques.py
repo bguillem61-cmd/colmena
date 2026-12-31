@@ -19,6 +19,7 @@ from conftest import MEJORA
 from enjambre import cadena as ca
 from enjambre import cuentas as cu
 from enjambre import equipo as eq
+from enjambre import equipo_cuenta as ec
 from enjambre import mesas as me
 from enjambre import paquetes as pq
 from enjambre import relevo as rl
@@ -161,7 +162,7 @@ def test_un_hueco_con_decimales_no_para_la_carrera(sitio, tmp_path):  # noqa: F8
         x = pq.sobre(cab | {"con": r["huella"], "huecos": [{"j": raro(h["j"]), "i": h["i"]} for h in r["huecos"]], "carrera": a.mesa.conf["id"], "equipo": l.nombre, "gradiente": cu.sha(c), "ms": int(time.time() * 1000),
                             "vale": vale, "bytes": len(c)}, c)
         try:
-            l.pedir("POST", "/aporte", pq.sobre({"f": l.cuenta.firmar(f"rv1/enjambre/aporte\n{cu.sha(x)}")}, x))
+            l.pedir("POST", "/aporte", pq.sobre({"f": l.cuenta.firmar(a.mesa.cad.lo_firmado(cu.sha(x), r["paso"]))}, x))
         except eq.Rechazado:
             pass
         antes = a.mesa.paso
@@ -202,6 +203,75 @@ def test_una_mesa_que_contesta_a_gotas_no_cuelga_a_las_demas(sitio, servidor):  
     releva(a, b, c)
 
 
+class Entretiene:
+    """Una mesa recién anunciada, sin trabajo, que sigue la carrera como las demás y además enseña quejas suyas y de cuentas inventadas, y da a gotas lo que dice que guarda."""
+
+    def __init__(self, sitio, servidor, a, que):
+        self.m = sitio.mesa("entretiene", None, [a])
+        self.abiertos, self.a_la_vez, self.ojo, conf, mala = [], 0, threading.Lock(), a.mesa.conf, self
+        largo = me.LARGA if que == "/quejas" else rl.cabe(conf)  # lo más que se le admite: así no se corta por grande
+        quejas = [(self.m.cuenta if i % 2 else cu.Cuenta.nueva()).sellar("enjambre/queja", {"v": 1, "carrera": conf["id"], "mandato": 0, "contra": a.cuenta.dir, "motivo": "no admite un aporte bueno", "ms": 1, "niega": f"{i:064x}"}) for i in range(150)]
+
+        class Atiende(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                m, ruta = mala.m.mesa, self.path.partition("?")[0]
+                if ruta == "/recado" or ruta == que:
+                    if ruta == "/recado":
+                        mala.abiertos.append((self.path, time.monotonic()))
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(largo))
+                    self.end_headers()
+                    try:
+                        while True:  # más deprisa que lo que se le pide a cualquiera, para que no se note
+                            self.wfile.write(b" " * 7000)
+                            time.sleep(0.1)
+                    except OSError:
+                        return
+                q = {x.partition("=")[0]: x.partition("=")[2] for x in self.path.partition("?")[2].split("&")}
+                if ruta == "/cabeza":
+                    m.van_quejas = 150
+                    r = m.cabeza(q.get("reto", ""))
+                    if que == "/apuntes":  # dice que tiene una rama más larga que la de nadie
+                        r = r | {"firmada": m.cuenta.sellar("enjambre/cabeza", cu.abrir(r["firmada"], "enjambre/cabeza")[2] | {"mandato": 9, "apuntes": 9999, "ultimo": "e" * 64})}
+                else:
+                    r = {"quejas": quejas} if ruta == "/quejas" else m.leer(ruta, q)
+                b = r if isinstance(r, bytes) else r.read_bytes() if hasattr(r, "read_bytes") else json.dumps(r).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+        self.url = servidor(http.server.ThreadingHTTPServer, Atiende)
+
+
+@pytest.mark.parametrize("que", ["/recado", "/quejas", "/apuntes"])
+def test_quien_entretiene_no_para_el_relevo(sitio, servidor, que, monkeypatch):  # noqa: F811
+    """Un recado, una lista de quejas o una cadena que llegan a gotas, a la velocidad justa para que no se corten: mientras, cada equipo y cada mesa siguen pudiendo votar y contar los votos."""
+    monkeypatch.setattr(rl, "cabe", lambda conf: 40 << 20)  # con el modelo de verdad es del orden de esto: a esa velocidad, diez minutos
+    a = sitio.crear(repasar=0.5, segundos=0.5, relevo={"calla": 2.0, "turno": 1.0, "espera_larga": 60.0, "joven": 3})
+    b, c = sitio.mesa("b", None, [a]), sitio.mesa("c", None, [a])
+    es = sitio.equipos(a, 3)
+    hasta(lambda: a.mesa.paso >= 6 and len(a.mesa.cad.veteranas()) == 3 and min(b.mesa.paso, c.mesa.paso) >= 5, "que todos tengan trabajo comprobado", 60)
+    mala = Entretiene(sitio, servidor, a, que)
+    k = mala.m.cuenta
+    for x in (a, b, c):
+        assert post(x.url, "/mesa", me.anuncio(k, a.mesa.conf["id"], mala.url), k, a.mesa.conf["id"])[0] == 200
+    if que == "/recado":
+        hasta(lambda: len(mala.abiertos) >= 3, "que los equipos se lo empiecen a bajar", 40)
+    else:
+        hasta(lambda: all(k.dir in e.linea.guia.mesas.por for e in es), "que la conozcan", 20)
+        time.sleep(2)
+    a.apagar()
+    t = time.monotonic()
+    hasta(lambda: b.mesa.cad.mandato and c.mesa.cad.mandato, "que se elija a otra", 40)
+    print(f"RELEVO con {que} a gotas: {time.monotonic() - t:.1f} s; recados pedidos: {len(mala.abiertos)}")
+    assert time.monotonic() - t < 25 and len(mala.abiertos) <= 3 * ec.RECADOS
+    antes = b.mesa.cad.paso
+    hasta(lambda: b.mesa.cad.paso >= antes + 3, "que la carrera siga", 30)
+
+
 def mesa_falsa(quien, cad, conf, miente):
     """Contesta a todo como si fuera una mesa, con lo que diga `miente()`. Sin la clave de nadie."""
     class Falsa(http.server.BaseHTTPRequestHandler):
@@ -227,6 +297,55 @@ def mesa_falsa(quien, cad, conf, miente):
 
 
 GRANDE = b"x" * (3 << 20)
+
+
+def test_una_cadena_a_gotas_no_para_el_relevo(sitio, servidor):  # noqa: F811
+    """Contesta bien por dónde va, y la cadena y las quejas las da justo al ritmo que se perdona: mesas y equipos se las bajaban en el mismo hilo que vota y toma el mando, once minutos por página."""
+    a, b, c, es = carrera(sitio, relevo={"calla": 2.0, "turno": 1.0})
+    k, abiertas = cu.Cuenta.nueva(), []
+
+    class Lenta(mesa_falsa(k, lambda: a.mesa.cad, a.mesa.conf, lambda: {"ultimo": cu.sha(str(time.time()).encode()), "apuntes": 10**6, "mandato": 10**6, "quejas": len(abiertas) + 1})):
+        def do_GET(self):
+            if not self.path.startswith(("/apuntes", "/quejas")):
+                return super().do_GET()
+            abiertas.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Length", str(1 << 24))
+            self.end_headers()
+            try:
+                while True:
+                    self.wfile.write(b" " * 60_000)
+                    time.sleep(1)
+            except OSError:
+                pass
+    url = servidor(http.server.ThreadingHTTPServer, Lenta)
+    assert post(a.url, "/mesa", me.anuncio(k, a.mesa.conf["id"], url), k, a.mesa.conf["id"])[0] == 200
+    hasta(lambda: len(abiertas) >= 6, "que mesas y equipos piquen", 30)
+    antes = a.mesa.paso
+    time.sleep(5)
+    assert min(b.mesa.paso, c.mesa.paso) >= antes + 2, "las que siguen se han quedado atrás"
+    assert releva(a, b, c, 30) < 20
+
+
+def test_por_detras_nadie_quita_el_sitio_a_los_demas():
+    """A cada mesa, una cosa a la vez; lo que llega tarde sirve después si nada ha cambiado; y aunque unas cuantas ocupen todos los sitios, las de quien tiene trabajo pasan."""
+    d, suelta, hechas = me.PorDetras(), threading.Event(), []
+    mesas = [{"url": f"u{i}", "cuenta": f"c{i}"} for i in range(30)]
+
+    def lenta(h):
+        hechas.append(h["url"])
+        if h["url"] != "u29":
+            suelta.wait(20)
+        return h["url"] * 2
+    t = time.monotonic()
+    assert d.de(lenta, mesas[:29], 0.3, "a") == {} and len(hechas) == d.A_LA_VEZ
+    assert d.de(lenta, mesas, 0.3, "a") == {} and len(hechas) == d.A_LA_VEZ
+    assert d.de(lenta, mesas, 0.3, "a", {"c29"}) == {"u29": "u29u29"} and time.monotonic() - t < 3
+    suelta.set()
+    hasta(lambda: not d.pidiendo, "que acaben", 5)
+    tarde = d.de(lenta, mesas[:3], 0.3, "a")
+    assert tarde == {f"u{i}": f"u{i}u{i}" for i in range(3)} and len(hechas) == d.A_LA_VEZ + 1
+    assert d.de(lenta, mesas[3:5], 2.0, "b") == {"u3": "u3u3", "u4": "u4u4"} and len(hechas) == d.A_LA_VEZ + 3  # con otra cadena, lo de antes ya no sirve: se pide otra vez
 
 
 @pytest.mark.parametrize("que", ["votado", "suplanta"])
@@ -561,6 +680,47 @@ def test_si_la_mesa_cae_en_los_primeros_pasos_no_gana_quien_mas_diga(tmp_path):
     assert p.returncode == 0 and "CONSEGUIDO" not in p.stdout and p.stdout.count("el puesto se apaga") == 3, p.stdout + p.stderr
 
 
+@pytest.mark.parametrize("cae", [False, True])
+def test_acabada_la_carrera_nadie_le_cambia_el_final(tmp_path, cae):
+    """Los honrados ya no firman nada, y quien se separaba tres pasos antes y se votaba después le ganaba a la oficial: ni esa semana ni la siguiente las cobraba nadie. `cae`: la mesa que abre se apaga
+    de verdad a mitad, y la acaba otra que votaron los demás."""
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"espera_larga": 5.0, "nuevas": 99, "desde": 0, "hasta": int(time.time() * 1000) - 560_000})
+    conf, k = json.loads((carpeta / "mesa.json").read_text()), [cu.Cuenta.nueva() for _ in range(6)]
+    buena, paso, relevo = cadena_a_mano(conf, mesa)
+    manda, corte = mesa, 99
+    while not buena.fin:
+        if cae and buena.paso == 20:
+            relevo(k[:3], k[0], ms=6000)  # con pocos: los demás aún no han votado
+            manda, corte = k[0], len(buena.es) - 1
+        paso([] if buena.solo_repasos else k, quien=manda, repasan=True, claves=k)
+    n, fin = len(buena.es), buena.ms
+    assert n > 30 and buena.es[-1].c["fin"] and not buena.es[-1].c["aportes"]
+    peores = 0
+    for desde in [*range(n - 8, n), *([corte] if cae else [])]:
+        for tras in (5000, 6000, 30_000, 300_000):
+            rama, p, r = cadena_a_mano(conf, mesa, buena.hasta(desde))
+            try:
+                r(k[5:], k[5], mandato=99, ms=max(tras, fin - rama.ms + 1000 if tras > 6000 else tras))
+                while rama.ms + 1000 < conf["relevo"]["hasta"]:
+                    p([] if rama.solo_repasos else k[5:], quien=k[5], repasan=True, claves=k)
+            except cu.Falsa as x:
+                assert "tenía que haber acabado" in str(x) or "faltan votos" in str(x)
+                continue
+            peores += 1
+            assert not ca.mejor(buena, rama) and ca.mejor(rama, buena), (desde, tras)
+    assert peores >= 3
+    # Y un final distinto para cada puesto, que firme la propia mesa: todos acaban en el mismo.
+    finales = [cadena_a_mano(conf, mesa, buena.hasta(n - 1)) for _ in range(5)]
+    for i, (c, p, _) in enumerate(finales):
+        p([], ms=1000 + i, quien=manda)
+    mejores = {min(finales, key=lambda x: sum(ca.mejor(x[0], y[0]) for y in finales if y is not x))[0].ultimo}
+    for c, *_ in finales:
+        for d, *_ in finales:
+            c = d if c is not d and ca.mejor(c, d) else c
+        mejores.add(c.ultimo)
+    assert len(mejores) == 1
+
+
 def test_copiar_los_aportes_de_otros_no_da_su_apoyo(tmp_path):
     """Muerta la mesa y elegida otra por casi todos, el que faltaba escribía su rama y metía en ella los aportes de los demás, copiados de la buena: parecía que seguían con él."""
     carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"espera_larga": 5.0, "nuevas": 99, "desde": 0})
@@ -580,6 +740,30 @@ def test_copiar_los_aportes_de_otros_no_da_su_apoyo(tmp_path):
     assert not ca.mejor(buena, mala) and ca.mejor(mala, buena)
 
 
+@pytest.mark.parametrize("votos", ["pocos", "guardados"])
+def test_copiar_todo_lo_de_los_demas_no_los_deja_sin_apoyo(tmp_path, votos):
+    """Lo que sale en las dos ramas no cuenta en ninguna, y copiarlo todo dejaba a los honrados solo con sus votos. «pocos»: la mesa cae y la releva una minoría; otra cuenta escribe después la suya.
+    «guardados»: la votaron todos en un silencio corto, la mesa volvió, y ella saca el relevo treinta pasos más tarde. Un aporte lleva firmado el apunte que abrió su paso: en otra rama no está."""
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"espera_larga": 5.0, "nuevas": 99, "desde": 0})
+    conf, k = json.loads((carpeta / "mesa.json").read_text()), [cu.Cuenta.nueva() for _ in range(9)]
+    tronco, paso, _ = cadena_a_mano(conf, mesa)
+    for _ in range(4):
+        paso(k, repasan=True, claves=k)
+    n = len(tronco.es)
+    buena, p, r = cadena_a_mano(conf, mesa, tronco.hasta(n))
+    if votos == "pocos":
+        r(k[:4], k[0], ms=5000)
+    for _ in range(25):
+        p(k[:8], quien=k[0] if votos == "pocos" else mesa, repasan=True, claves=k)
+    mala, p, r = cadena_a_mano(conf, mesa, tronco.hasta(n))
+    r(k[8:] if votos == "pocos" else k, k[8], mandato=99, ms=5000 if votos == "pocos" else 500)
+    for e in (e for e in buena.es[n:] if e.tipo == "paso"):
+        p(k[8:], quien=k[8], repasan=True, claves=k, copiados=e.c["aportes"])
+    comunes = {x["id"] for e in buena.es[n:] if e.tipo == "paso" for x in e.c["aportes"]}
+    assert len(comunes) == 25 * 8 and comunes <= set(mala.ids)
+    assert not ca.mejor(buena, mala) and ca.mejor(mala, buena)
+
+
 def test_en_una_carrera_recien_abierta_no_manda_la_mayoria(tmp_path):
     """Con cinco cuentas en el primer paso, y tres honrados, se la quedaban en el acto."""
     carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"joven": 6, "espera_larga": 5.0, "nuevas": 99, "desde": 0})
@@ -591,10 +775,14 @@ def test_en_una_carrera_recien_abierta_no_manda_la_mayoria(tmp_path):
         if cerrados < 6:
             with pytest.raises(cu.Falsa, match="faltan votos"):
                 relevo(k[:5], k[0])
+            if not otra.comprobados():  # ni esperando: se abre otra
+                with pytest.raises(cu.Falsa, match="faltan votos"):
+                    relevo(k, k[0], ms=60_000)
+                continue
             relevo(k[:5], k[0], ms=5000)
         else:
             relevo(k[:5], k[0])
-        assert otra.es[-1].pocos == (cerrados < 6)
+        assert otra.es[-1].pocos == (cerrados < 6) and cerrados > 1
 
 
 def test_una_mesa_encendida_no_deja_el_mando_a_una_minoria(sitio):  # noqa: F811
@@ -617,7 +805,7 @@ def test_una_mesa_encendida_no_deja_el_mando_a_una_minoria(sitio):  # noqa: F811
     assert a.mesa.mando and b.mesa.cad.manda == a.cuenta.dir
 
 
-def test_a_quien_acaba_de_llegar_no_lo_ata_la_primera_rama_que_ve(tmp_path, monkeypatch):
+def test_a_quien_acaba_de_llegar_no_lo_ata_la_primera_rama_que_ve(tmp_path):
     """No dejar una rama de la que uno se separó hace más de treinta apuntes es para lo que ha visto pasar. A un equipo nuevo le enseñaban antes la inventada, y ya no salía de ella."""
     from enjambre import equipo_cuenta as ec
     carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"espera_larga": 5.0, "nuevas": 99, "desde": 0})
@@ -635,8 +823,8 @@ def test_a_quien_acaba_de_llegar_no_lo_ata_la_primera_rama_que_ve(tmp_path, monk
     g = ec.Guia(conf, cu.Cuenta.nueva(), [])
     g.oigo = True
     for cad in (mala, buena, mala):
-        monkeypatch.setattr(ec.me, "rama", lambda mia, h, *_, cad=cad: (n := ca.comun(mia, cad), cad.es[n:]))
-        g._al_dia({"cuenta": cad.manda})
+        n = ca.comun(g.cad, cad)
+        g._al_dia({"cuenta": cad.manda}, g.cad, n, cad.es[n:])
         assert g.cad.ultimo == (mala if g.cad.mandato else buena).ultimo
     assert g.cad.ultimo == buena.ultimo
 
@@ -654,12 +842,12 @@ def rota(que):
          "ficha enorme": lambda: y.update(f=[1 << 31]), "ficha que es sí": lambda: y.update(f=[True]), "ficha con decimales": lambda: y.update(f=[1.0]), "demasiado larga": lambda: y.update(f=[1] * 9),
          "z no es una ficha": lambda: y.update(z="fin"), "clave de más en la respuesta": lambda: y.update(t=1), "nota 2": lambda: g.update(n=[2, 0]),
          "sin escritas": lambda: cab.pop("escritas"), "clave de más en la cabeza": lambda: cab.update(hola=1), "kl no es un número": lambda: cab.update(kl="0"), "kl infinito": lambda: cab.update(kl=1e400),
-         "hueco con más cosas": lambda: cab["huecos"][0].update(k=1)}[que]()
+         "hueco con más cosas": lambda: cab["huecos"][0].update(k=1), "ocupa demasiado": lambda: cab.update(con="x" * 600_000)}[que]()
     return estropea
 
 
 ROTAS = ["sin e", "e es un número", "una clave de más", "o no se entiende", "sin x", "x no existe", "ficha que es lista", "ficha negativa", "ficha enorme", "ficha que es sí", "ficha con decimales", "demasiado larga",
-         "z no es una ficha", "clave de más en la respuesta", "nota 2", "sin escritas", "clave de más en la cabeza", "kl no es un número", "kl infinito", "hueco con más cosas"]
+         "z no es una ficha", "clave de más en la respuesta", "nota 2", "sin escritas", "clave de más en la cabeza", "kl no es un número", "kl infinito", "ocupa demasiado", "hueco con más cosas"]
 
 
 def test_un_aporte_mal_escrito_no_deja_sin_cobrar_a_los_demas(sitio, tmp_path):  # noqa: F811
@@ -675,8 +863,8 @@ def test_un_aporte_mal_escrito_no_deja_sin_cobrar_a_los_demas(sitio, tmp_path): 
         rota(que)(c)
         b = pq.sobre(c, carga)
         with pytest.raises(cu.Falsa) as dice:
-            rl.abrir_aporte(a.mesa.cad, b, k.firmar(f"rv1/enjambre/aporte\n{cu.sha(b)}"))
-        assert not any(x in str(dice.value) for x in ("huecos no", "otra carrera", "no es de quien")), (que, str(dice.value))
+            rl.abrir_aporte(a.mesa.cad, b, k.firmar(a.mesa.cad.lo_firmado(cu.sha(b), cab["paso"])))
+        assert not any(x in str(dice.value) for x in ("huecos no", "otra carrera", "no es de quien")) and (que != "ocupa demasiado" or que in str(dice.value)), (que, str(dice.value))
     for e in es:
         e.matar()
     time.sleep(0.5)
@@ -690,7 +878,7 @@ def test_un_aporte_mal_escrito_no_deja_sin_cobrar_a_los_demas(sitio, tmp_path): 
     f = a.mesa.dir / "respuestas" / x["nombre"].replace(".sobre", ".json")
     bueno = json.loads(f.read_bytes())
     assert rg._suyas(a.mesa.dir, x, notas)
-    for que in ROTAS[:-5]:
+    for que in [x for x in ROTAS if x not in ("sin escritas", "clave de más en la cabeza", "kl no es un número", "kl infinito", "ocupa demasiado")]:  # eso no hace falta para pagar
         c = json.loads(json.dumps(bueno))
         rota(que)(c)
         f.write_text(json.dumps(c))
@@ -704,7 +892,8 @@ def test_un_aporte_mal_escrito_no_deja_sin_cobrar_a_los_demas(sitio, tmp_path): 
 def test_un_repaso_que_no_cabe_en_un_apunte_no_para_la_carrera(sitio):  # noqa: F811
     """Con un gradiente de 1e-36 la razón salía de 1e36: se admitía, y después el paso no se podía cerrar. La mesa tiraba lo de todos y perdía el mando."""
     a = sitio.crear(pasos_max=14, repasar=1.0, segundos=0.8)
-    es, armado = sitio.equipos(a, 4), []
+    es, armado, atascos, aparta = sitio.equipos(a, 4), [], [], a.mesa._apartar
+    a.mesa._apartar = lambda: (atascos.append(a.mesa.paso), aparta())
     suyo = es[3].e.taller.repasar
 
     def veneno(cab):
@@ -716,7 +905,124 @@ def test_un_repaso_que_no_cabe_en_un_apunte_no_para_la_carrera(sitio):  # noqa: 
     hasta(lambda: a.mesa.fin, "el final", 60)
     rs = [r for e in a.mesa.cad.es for r in e.c["repasos"]]
     assert any(r["por"] == es[3].cuenta.dir and r["razon"] is None and not r["bien"] for r in rs), "no le ha tocado repasar nada"
-    assert all(e.c["aportes"] for e in a.mesa.cad.es) and not a.mesa.fallos
+    assert not atascos and not a.mesa.fallos
+
+
+def test_un_mensaje_escrito_de_otra_forma_no_vale():
+    """Python entiende cosas que Go no: con un apunte firmado así, las mesas seguían la carrera y los puestos ya no la podían leer ni pagar."""
+    import base64
+    k, o = cu.Cuenta.nueva(), {"a": 1.5, "b": "año", "c": [1, None]}
+    bueno = k.sellar("enjambre/paso", o)
+    assert cu.abrir(bueno, "enjambre/paso")[1:] == (k.dir, o)
+
+    def sella(b, c=None, **mas):
+        return {"t": "enjambre/paso", "c": c or base64.urlsafe_b64encode(b).decode().rstrip("="), "f": k.firmar(f"rv1/enjambre/paso\n{cu.sha(b)}")} | mas
+    b = cu.linea(o).encode()
+    assert cu.abrir(sella(b), "enjambre/paso")[1] == k.dir
+    raros = [json.dumps(o, ensure_ascii=False).encode(), json.dumps(o, sort_keys=True, separators=(",", ":")).encode(), b'{"a":1.5,"a":1.5,"b":1}', b'{"a":NaN}', b'{"a":1e400}', b'{"b":1,"a":1}',
+             b.decode().encode("utf-16"), b"\xef\xbb\xbf" + b, b'{"a":"\\ud800"}', b'{"a":"\xed\xa0\x80"}', b + b"\n", b"[1]"]
+    corto = b'{"a":1}'  # sobran cuatro bits en la última letra: «R» dice lo mismo que «Q»
+    assert cu.abrir(sella(corto), "enjambre/paso")[2] == {"a": 1} and sella(corto)["c"][-1] == "Q" and base64.b64decode(sella(corto)["c"][:-1] + "R==") == corto
+    for x in [*map(sella, raros), sella(b, x=1), sella(corto, base64.b64encode(corto).decode()), sella(corto, sella(corto)["c"][:-1] + "R"),
+              sella('{"a":"¿¿¿"}'.encode(), base64.b64encode('{"a":"¿¿¿"}'.encode()).decode().rstrip("="))]:
+        with pytest.raises(cu.Falsa):
+            cu.abrir(x, "enjambre/paso")
+
+
+def test_lo_que_admiten_las_mesas_lo_bajan_los_puestos():
+    """Sus topes están en Go. Si una mesa admite algo mayor, los puestos no lo pueden bajar y no pagan a nadie."""
+    go = (MEJORA.parent / "interno/carreras/bajar.go").read_text(encoding="utf-8")
+    assert "tope := 1<<20 + 256*k.conf.Respuestas*(8*k.conf.MaxFichas+64)" in go and "maxRespuesta = 32 << 20" in go
+    assert "maxApunte = 16 << 20" in (MEJORA.parent / "interno/premios/registros.go").read_text(encoding="utf-8")
+    a = json.loads((MEJORA / "datos/grande/de_serie.json").read_text())["ajustes"]
+    assert ca.tope_escrito(ca.DE_UNA_VEZ, a) < (1 << 20) + 256 * a["respuestas"] * (8 * a["max_fichas"] + 64) and ca.MAYOR < 16 << 20
+    # Lo honrado cabe: las fichas de este modelo tienen seis cifras como mucho.
+    g = {"e": "gimnasio/" + "x" * 50, "n": [0] * a["respuestas"], "r": [{"f": [248_319] * a["max_fichas"], "x": "largo", "z": 248_319}] * a["respuestas"]}
+    assert len(json.dumps(g, separators=(",", ":"))) + 1 < a["respuestas"] * (8 * a["max_fichas"] + 64)
+
+
+def test_un_repaso_tampoco_se_puede_copiar(tmp_path):
+    """Al final de una carrera solo se repasa, y los repasos cuentan como seguir en una rama. Copiados en la suya, quien se guardara los votos de un silencio de última hora se quedaba el final."""
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, repasar=1.0, relevo={"espera_larga": 5.0, "nuevas": 99, "desde": 0, "hasta": int(time.time() * 1000) - 570_000})
+    conf, k = json.loads((carpeta / "mesa.json").read_text()), [cu.Cuenta.nueva() for _ in range(6)]
+    buena, paso, _ = cadena_a_mano(conf, mesa)
+    while not buena.fin:
+        paso([] if buena.solo_repasos else k, repasan=True, claves=k)
+    n = next(i for i in range(len(buena.es)) if buena.hasta(i).solo_repasos) - 1  # un paso antes de los últimos
+    mala, p, r = cadena_a_mano(conf, mesa, buena.hasta(n))
+    r(k, k[5], mandato=99, ms=100)
+    copiados = [x for e in buena.es[n:] for x in e.c["repasos"]]
+    assert copiados and not any(mala.firmado(x) for e in buena.es[n + 1:] for x in e.c["repasos"])
+    assert not ca.mejor(buena, mala) and ca.mejor(mala, buena)
+    x = copiados[-1]
+    assert buena.firmado(x) and not buena.firmado(x | {"paso": x["paso"] - 1}) and not buena.firmado({i: y for i, y in x.items() if i != "paso"})
+
+
+def test_un_voto_enorme_no_deja_el_relevo_sin_cobrar(tmp_path):
+    """Los votos van enteros en el apunte, y los puestos no leen los de más de 16 MB: con uno bastaba para que la carrera no la pudieran seguir."""
+    k, ident = cu.Cuenta.nueva(), "0" * 64
+    voto = {"v": 1, "carrera": ident, "mandato": 1, "mesa": k.dir, "anterior": ident, "ms": 1, "vales": [["x" * 100] * 8]}
+    assert ca.leer_voto(k.sellar("enjambre/voto", voto))[0] == k.dir
+    with pytest.raises(cu.Falsa, match="demasiado grande"):
+        ca.leer_voto(k.sellar("enjambre/voto", voto | {"vales": ["x" * 100_000]}))
+    with pytest.raises(cu.Falsa, match="demasiado grande"):
+        ca.leer_apunte(k.sellar("enjambre/relevo", {"v": 1, "votos": ["x" * (16 << 20)]}))
+
+
+def test_una_rama_con_firmas_de_otros_no_vale(tmp_path):
+    """A los puestos les llega solo la cadena. Una mesa podía apuntar trabajo a nombre de quien quisiera, y no se veía hasta ir a pagar: entonces no cuadraba nada."""
+    from premios import ramas
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"espera_larga": 5.0, "nuevas": 99, "desde": 0})
+    conf, k = json.loads((carpeta / "mesa.json").read_text()), [cu.Cuenta.nueva() for _ in range(4)]
+    tronco, paso, _ = cadena_a_mano(conf, mesa)
+    for _ in range(4):
+        paso(k, repasan=True)
+
+    def rama(f, n, quienes, **mas):
+        cad, p, _ = cadena_a_mano(conf, mesa, tronco.hasta(n))
+        for _ in range(3):
+            p(quienes, **mas)
+        (tmp_path / f).write_text("".join(cu.linea(e.s) + "\n" for e in cad.es))
+        return tmp_path / f
+
+    class Ajena(cu.Cuenta):
+        firmar = lambda self, texto: mesa.firmar(texto)
+    falsas = [Ajena(x._d) for x in k]
+    buena, mala = rama("buena", 3, k[:3], ms=1100), rama("mala", 3, falsas, ms=1200)
+    assert ramas.elegir(conf, mala, buena) == {"mejor": "otra", "valen": [False, True]} and ramas.elegir(conf, buena, mala) == {"mejor": "una", "valen": [True, False]}
+
+
+def test_echar_a_alguien_no_hace_volver_al_principio(sitio):  # noqa: F811
+    """Cada cuenta que se dejaba echar obligaba a todas las mesas a dar la carrera entera otra vez, aunque lo suyo no hubiera contado nunca: al final de una semana, un cuarto de hora."""
+    a = sitio.crear(repasar=1.0, segundos=0.6, copia_cada=3)
+    b = sitio.mesa("b", de=[a])
+    es = sitio.equipos(a, 4)
+    q, m = es[0].cuenta.dir, a.mesa
+    hasta(lambda: m.paso >= 7 and len(m.cad.veteranas()) == 4, "que todos tengan trabajo comprobado", 90)
+    tarde, = sitio.equipos(a, 1)
+    cuenta = lambda: next((e.c["paso"] for e in m.cad.es for x in e.c["aportes"] if x["cuenta"] == tarde.cuenta.dir and x["peso"]), None)
+    hasta(lambda: cuenta() and m.paso > cuenta() + 1, "que cuente lo de otro que llega después", 60)
+    with m.ojo:  # quitar lo suyo desde la marca de antes de que entrara da lo mismo que desde el principio
+        antes, m._suceso, pasos = (m.x, m.opt), lambda *_, **__: None, []
+        dado, m._deshacer = m._deshacer, lambda quien, desde=0, *z: (pasos.append(len(m.historia) - desde), dado(quien, desde, *z))
+        m._quitar_lo_de([tarde.cuenta.dir], {})
+        marca, m.x, m.opt = m.x, *antes
+        m._deshacer(tarde.cuenta.dir)
+        assert np.array_equal(marca, m.x) and not np.array_equal(marca, antes[0]) and 0 < pasos[0] < 9 and pasos[1] == len(m.historia), pasos
+        m.x, m.opt = antes
+        del m._suceso, m._deshacer
+    nuevo, = sitio.equipos(a, 1, mentira=1.0)  # miente desde el principio: lo suyo no llega a contar
+    hasta(lambda: a.mesa.cad.fuera(nuevo.cuenta.dir), "que echen al nuevo", 60)
+    es[0].e.taller.mentira = 1.0  # y uno de los de siempre empieza a mentir
+    hasta(lambda: a.mesa.cad.fuera(q), "que echen al de siempre", 60)
+    hasta(lambda: b.mesa.cad.fuera(q), "que la otra también", 30)
+    for x in (a, b):
+        dados = [s for s in map(json.loads, (x.mesa.dir / "sucesos.jsonl").read_text().splitlines()) if s["que"] == "deshecho"]
+        assert [s["equipo"] for s in dados] == [q] and 0 < dados[0]["pasos"] < 3 * 3, dados
+    # Una que llega después, y la da entera de nuevo, sale igual.
+    c, paso = sitio.mesa("c", de=[a]), m.paso
+    hasta(lambda: min(x.mesa.paso for x in (b, c)) > paso, "que la que llega tarde la alcance", 60)
+    assert not b.mesa.malos and not c.mesa.malos and b.mesa.cad.es[paso].id == c.mesa.cad.es[paso].id == m.cad.es[paso].id
 
 
 def test_lo_que_no_ensena_no_da_votos(tmp_path):
@@ -842,7 +1148,7 @@ def test_lo_hecho_con_el_anadido_de_otra_rama_no_se_admite(sitio, tmp_path):  # 
         cab, g = rv.TallerFalso.resolver(eq_.taller, p, [{"j": j, "i": cad.bases[p] + j} for j in js])
         c = pq.empaquetar(g, 8)
         x = pq.sobre(cab | {"carrera": cad.carrera, "equipo": k.dir, "gradiente": cu.sha(c), "ms": int(time.time() * 1000), "vale": "propio", "bytes": len(c)} | con, c)
-        return post(a.url, "/aporte", pq.sobre({"f": k.firmar(f"rv1/enjambre/aporte\n{cu.sha(x)}")}, x), k, cad.carrera)
+        return post(a.url, "/aporte", pq.sobre({"f": k.firmar(cad.lo_firmado(cu.sha(x), p))}, x), k, cad.carrera)
     for con in ({}, {"con": "0" * 64}, {"con": cad.huellas[p - 1]}):
         assert manda(con)[0] == 400, con
     assert manda({"con": cad.huellas[p]})[0] == 200

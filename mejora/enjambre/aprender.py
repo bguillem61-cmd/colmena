@@ -55,7 +55,8 @@ class Taller:
             raise SystemExit("el añadido de la mesa no es para este modelo")
         self.prohibidas = man.get("prohibidas") or []
         self.proh = torch.tensor(sorted(self.prohibidas), dtype=torch.int64, device=aparato)
-        self.a_la_vez, self.sin_ahorro, self._orden = modelos.familia(mo.leer_config(base)).a_la_vez, 0, {}
+        c = mo.leer_config(base)
+        self.a_la_vez, self.sin_ahorro, self._orden, self.hay_fichas = modelos.familia(c).a_la_vez, 0, {}, c.get("text_config", c)["vocab_size"]
         self._contar_filas()
 
     def _cargar(self, base, tipo: str, filas: int, acelerar: bool) -> None:
@@ -148,7 +149,9 @@ class Taller:
         """Rehace la cuenta de otro equipo con las respuestas que entregó: notas, fichas que habría elegido este y gradiente."""
         huecos, grupos = cab["huecos"], cab["respuestas"]
         es = [self.ejercicio(h["i"]) for h in huecos]
-        if es != [g["e"] for g in grupos] or any(len(g["r"]) != self.a["respuestas"] for g in grupos):
+        # Una ficha que no existe para el programa entero, y en una tarjeta ya no hay quien lo levante: se mira antes.
+        existen = all(max([*y["f"], y.get("z", 0)]) < self.hay_fichas for g in grupos for y in g["r"]) and all(max(o, default=0) < self.hay_fichas for g in grupos for o in g.get("o", {}).values())
+        if es != [g["e"] for g in grupos] or any(len(g["r"]) != self.a["respuestas"] for g in grupos) or not existen:
             return {"cambiadas": 1.0, "notas_iguales": 0.0}, None
         mias = [self.notas(g["e"], g["r"])[0] for g in grupos]
         iguales = sum(a == b for x, g in zip(mias, grupos) for a, b in zip(x, g["n"])) / (len(es) * self.a["respuestas"])

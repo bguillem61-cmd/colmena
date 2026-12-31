@@ -64,8 +64,8 @@ def elegir(L, mu: ru.Muestreo, sem, pos, azar=None):
 
 
 def en_bucle(f: list) -> bool:
-    """Igual que `ruido.en_bucle`: todo bloque que cabe en 96 y en 24 se repite también cada 48, y eso se mira antes."""
-    return len(f) >= ru.VENTANA_BUCLE and f[-1] == f[-49] and ru.en_bucle(f)
+    """Igual que `ruido.en_bucle`. Hasta el 31 de diciembre de 2026 miraba antes si la última ficha se repetía 48 más atrás, y se le escapaban los bucles de bloques que no dividen a 48 (de 5, de 7…)."""
+    return len(f) >= ru.VENTANA_BUCLE and ru.en_bucle(f)
 
 
 class Escritor:

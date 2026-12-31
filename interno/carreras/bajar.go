@@ -234,6 +234,18 @@ func (g *Guarda) DePuesto(ctx context.Context, base, id string) error {
 // Lista es lo que contesta un puesto a «GET /v1/carreras».
 type Lista struct {
 	Carreras []EnLista `json:"carreras"`
+	SinMesa  bool      `json:"sin_mesa,omitempty"` // no lleva mesa: ni abre carreras ni tiene copia de los gradientes
+}
+
+// NoLlevaMesa dice si el servidor de otro puesto contesta que no lleva ninguna mesa. Si no contesta no se sabe, y se da por que sí.
+func (g *Guarda) NoLlevaMesa(ctx context.Context, base string) bool {
+	h := g.c.HTTP
+	if h == nil {
+		h = http.DefaultClient
+	}
+	b, err := fuente{g: g, http: h, base: base}.pedir(ctx, "/v1/carreras", 1<<20)
+	var l Lista
+	return err == nil && json.Unmarshal(b, &l) == nil && l.SinMesa
 }
 
 type EnLista struct {

@@ -6,8 +6,20 @@ permiso.
 Las preguntas te llegan cerradas y no tienes la clave. Pero tu puerta también enseña la página web, y quien la cambiara
 podría leer lo que la gente escribe en ella. Por eso la página dice quién lleva la puerta antes de la primera pregunta.
 
-1. Necesitas un servidor con Linux, 2 GB de memoria y los puertos 80 y 443 abiertos. Si va a llevar alguno de los nueve puestos, mejor 4 GB de memoria,
-   100 GB de disco y también el puerto 8080: así lleva una copia de lo que se enseña a la IA ([poner-una-mesa.md](poner-una-mesa.md)).
+1. Necesitas un servidor con Linux y los puertos 80 y 443 abiertos. Según lo que vaya a hacer:
+
+   | Qué hace | Memoria | Disco libre | Además |
+   |---|---|---|---|
+   | Solo la puerta | 1 GB, mejor 2 | 10 GB | |
+   | También alguno de los nueve puestos | 1 GB, mejor 2 | 25 GB | |
+   | También una mesa, donde se enseña a la IA: quince equipos | 4 GB | 100 GB | el puerto 8080 |
+   | Lo mismo con cincuenta equipos | 4 GB | 200 GB | y 100 Mb/s de subida |
+   | Lo mismo con doscientos | 8 GB | 700 GB | y 500 Mb/s de subida |
+
+   No hay que elegirlo: el servidor mira lo que tiene. Si lleva un puesto y puede con una mesa, abre carreras cuando le toca y copia las de los demás
+   ([poner-una-mesa.md](poner-una-mesa.md)). Si no puede, lo dice, guarda solo los registros con los que se paga, y sus turnos para abrir carreras pasan a los demás.
+   Con 1 GB, esos registros los puede comprobar mientras no pasen de unos 60 equipos entregando en cada paso (calculado). Las mesas son lo que más falta hace para que la
+   red siga sin nosotros: [de dónde salen estos números](limites.md).
 2. Descarga el programa y arráncalo:
 
    ```bash

@@ -18,6 +18,7 @@ sys.path[:0] = [str(RAIZ / "mejora"), str(RAIZ / "mejora" / "enjambre" / "prueba
 import numpy as np  # noqa: E402
 import relevistas as rv  # noqa: E402
 from enjambre import cuentas as cu  # noqa: E402
+from enjambre import relevo as rl  # noqa: E402
 
 
 def main():
@@ -35,7 +36,8 @@ def main():
             return dice, g
         mandados.append(time.monotonic())
         return dice, (g / np.abs(g).max() * 1e-36).astype(np.float32)
-    armado = []
+    armado, atascos, aparta = [], [], rl.MesaRelevo._apartar
+    rl.MesaRelevo._apartar = lambda self: (atascos.append(self.paso), aparta(self))
     malo.e.taller.repasar = veneno
     for e in es:
         e.start()
@@ -48,8 +50,8 @@ def main():
     cad = b.mesa.cad
     vacios = [e.c["paso"] for e in cad.es if e.tipo == "paso" and e.c["paso"] >= paso - 1 and not e.c["aportes"]]
     r = next((e for e in cad.es if e.tipo == "relevo"), None)
-    print(f"en el paso {paso} entra un repaso de 1e-36. Después: pasos sin ningún aporte {vacios}; relevo: {'sí, por «' + str(r.c['motivo']) + '»' if r else 'no'}", flush=True)
-    mal = bool(r or vacios)
+    print(f"en el paso {paso} entra un repaso de 1e-36. Después: veces que no se pudo cerrar un paso, {len(atascos)}; pasos sin ningún aporte {vacios}; relevo: {'sí, por «' + str(r.c['motivo']) + '»' if r else 'no'}", flush=True)
+    mal = bool(r or atascos)  # un paso con solo repasos puede salir sin nada malo: también se cierra
     if mal:
         print("CONSEGUIDO: quien sale una vez en el sorteo de los repasos tira el paso de todos" + (" y le quita el mando a la mesa del puesto, con «prueba» de que hace trampas" if r else ""), flush=True)
     os._exit(int(mal))

@@ -29,6 +29,7 @@ const puertoMesaNormal = 8080
 func (s *servidor) llevarCarreras(ctx context.Context) {
 	red := s.o.red
 	if s.o.sinCarreras || red.Perfil.Ensenar.Parte == 0 {
+		s.sinMesa.Store(true)
 		return
 	}
 	reg := s.reg.With("pieza", "carreras")
@@ -36,7 +37,11 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 	c := ensenar.ConfigSolas{Azar: s.azar, Semana: semana, Turno: min(max(time.Duration(red.Perfil.Dia)*time.Second/288, time.Minute), 5*time.Minute),
 		Puestos: s.gestor.firmantes, Serie: func(ctx context.Context) (*ensenar.DeSerie, error) {
 			return serieDe(ctx, red, s.vig, s.traer, s.sil.Puertas)
-		}, Sigue: s.paraSeguir, Copiar: s.copiarLoMio}
+		}, Sigue: s.paraSeguir, Copiar: s.copiarLoMio,
+		Puedo: func(si bool) { s.sinMesa.Store(!si) }, NoLleva: func(ctx context.Context, i int) bool {
+			u, g := s.sil.URL(i), s.gestor.carreras
+			return u != "" && g != nil && g.NoLlevaMesa(ctx, u)
+		}}
 	dir, err := s.direccionMesa()
 	if err != nil {
 		reg.Error("no llevo ninguna carrera", "error", err)

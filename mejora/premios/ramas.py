@@ -30,9 +30,16 @@ def abrir(conf: dict, f: Path):
     return cad
 
 
+def firmada(cad, desde: int) -> bool:
+    """¿Firmó cada cual lo que dicen esos apuntes que es suyo? Las mesas lo ven con los ficheros; aquí basta la cadena."""
+    return all(cad.firmado(x) for e in cad.es[desde:] if e.tipo == "paso" for x in e.c["aportes"] + e.c["espera"] + e.c["repasos"])
+
+
 def elegir(conf: dict, una: Path, otra: Path, sabidas=()) -> dict:
     from enjambre import cadena as ca
     cads, faltan = [abrir(conf, una), abrir(conf, otra)], set()
+    k = ca.comun(*cads) if all(cads) else 0
+    cads = [cad if cad and firmada(cad, k) else None for cad in cads]  # lo de antes de separarse es lo mismo en las dos
     for i, cad in enumerate(cads):
         try:
             if cad:
@@ -44,7 +51,7 @@ def elegir(conf: dict, una: Path, otra: Path, sabidas=()) -> dict:
     if faltan:
         raise ca.Faltan(sorted(faltan))
     a, b = cads
-    tarde = a and b and len(a.es) - ca.comun(a, b) > a.r["ventana"]
+    tarde = a and b and len(a.es) - k > a.r["ventana"]
     return {"mejor": "otra" if b and not tarde and (not a or ca.mejor(a, b)) else "una", "valen": [a is not None, b is not None]}
 
 

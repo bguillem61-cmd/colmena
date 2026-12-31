@@ -39,7 +39,7 @@ def repasar_todo(cad, claves=None):
     rs = []
     while x := next(((i, q) for i, j in d.juicios.items() for q in j["orden"] or () if d.puede_repasar(i, q)), None):
         i, k = cu.sha(" ".join(x).encode()), (claves or {}).get(x[1])
-        rs.append({"id": i, "de": x[0], "por": x[1], "f": k.firmar(f"rv1/enjambre/repaso\n{i}") if k else "0x", "bien": True, "coseno": 1.0, "cambiadas": 0.0, "notas_iguales": 1.0, "razon": 1.0})
+        rs.append({"id": i, "de": x[0], "por": x[1], "paso": cad.paso, "f": k.firmar(cad.lo_firmado(i, cad.paso, "repaso")) if k else "0x", "bien": True, "coseno": 1.0, "cambiadas": 0.0, "notas_iguales": 1.0, "razon": 1.0})
         d.votar_repaso(rs[-1])
     return d, azar, rs
 
