@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "x1",
-   "numero": 1798707178,
-   "modo": "ya",
-   "orden": "export PIDE=98707177319; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -7 /w/r/verdad/ensena.log | cut -c1-260; tail -3 /w/r/verdad/mesa.log | cut -c1-200; tail -4 /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-260; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707177319\")'",
-   "paquete": "mandos/x1-1798707178.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "fc9b068816c55b56f320eb42d8dbfb144897f763c21c21045720fc21430e8346"
-  },
-  {
-   "nombre": "x1",
    "numero": 1798707263,
    "modo": "ya",
    "orden": "export PIDE=98707262137; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/ensena.log | cut -c1-260; tail -2 /w/r/verdad/mesa.log | cut -c1-200; tail -8 /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-260; tail -4 /w/ensena/registro.txt | cut -c1-240; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707262137\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/x1-1798707453.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "a9c56c030680a112d18a2f542b3086df735275fe072c1867eaccbdd40a2bbec2"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798707483,
+   "modo": "ya",
+   "orden": "export PIDE=98707482295; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; for i in 1 2 3 4 5 6; do nvidia-smi --query-gpu=memory.used,utilization.gpu,power.draw --format=csv,noheader; sleep 2; done; ps aux --sort=-%cpu | head -6 | cut -c1-200; tail -c 500 /w/ensena/ensenar/registro.txt; echo; tail -3 /w/r/verdad/ensena.log | cut -c1-200; ls -la /w/mesa/mesas/*/ | head -30' 50; python3 -c 'print(\"hecho 98707482295\")'",
+   "paquete": "mandos/x1-1798707483.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "774aed328cc1f1b4731f09d5c76279ddd5e83d148c7d4767c32a0b033b08b1f8"
   }
  ]
 }
