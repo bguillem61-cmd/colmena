@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798695015,
-   "modo": "ya",
-   "orden": "export PIDE=98695015322; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os\nd=\"/w/mesa/mesas/propia/\"\nfor l in open(d+\"repasos.jsonl\") if os.path.exists(d+\"repasos.jsonl\") else []:\n    x=json.loads(l); print({k:(round(v,3) if isinstance(v,float) else v[:10] if isinstance(v,str) else v) for k,v in x.items() if k in (\"paso\",\"coseno\",\"notas_iguales\",\"bien\",\"de\",\"por\")})\nP' 30; python3 -c 'print(\"hecho 98695015322\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "38f55cb7fa02b64814dc92b2db9cc6366686119ea639f2224247cdf25513999f"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798695192,
    "modo": "ya",
    "orden": "export PIDE=98695191585; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r])\nprint(collections.Counter(json.loads(l).get(\"cuenta\",\"\")[:8] for l in open(d+\"recibidos.jsonl\")))\nP' 30; python3 -c 'print(\"hecho 98695191585\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "7871c3be2f31253db447f3ac98a5fd469a853287701878fcec80f5c6aac809c8"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798695613,
+   "modo": "ya",
+   "orden": "export PIDE=98695613136; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-6:])\nP' 30; python3 -c 'print(\"hecho 98695613136\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "b1d6102be408eae35f02df364c2cae5fa2cd697c019b5007dfc6f2a937b26c17"
   }
  ]
 }
