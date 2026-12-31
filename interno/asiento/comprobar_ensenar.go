@@ -57,7 +57,7 @@ func (c *Comprobador) lasAspirantes(ctx context.Context, e uint32, dicen *libro.
 	}
 	if m == nil {
 		if suyo != nil {
-			l, antes = loQueDicen(suyo)
+			l, antes = loQueDicen(suyo, c.Reglas.MinCuentas())
 			return l, antes, "este programa no sabe comprobar los registros de una carrera"
 		}
 		return nil, nil, ""
@@ -75,7 +75,7 @@ func (c *Comprobador) lasAspirantes(ctx context.Context, e uint32, dicen *libro.
 		return nil, nil, ""
 	case suyo == nil: // si las cuentas todavía no se conocen, lo que tocaría
 	case q.falta != nil:
-		l, antes = loQueDicen(suyo)
+		l, antes = loQueDicen(suyo, c.Reglas.MinCuentas())
 		return l, antes, q.falta.Error()
 	case q.x == nil:
 		aviso("las cuentas pagan a la aspirante %.12s…, y no tocaba pagar a ninguna", suyo.Aspirante)
@@ -85,14 +85,17 @@ func (c *Comprobador) lasAspirantes(ctx context.Context, e uint32, dicen *libro.
 	return q.d, q.antes, ""
 }
 
-// loQueDicen inventa una sola aspirante, y una historia, con las que sale lo que dicen unas cuentas. De quién es cada parte de su respaldo no lo dicen, y da igual: con que sume lo mismo basta.
-func loQueDicen(y *libro.PagoAspirante) ([]libro.DeAspirante, *libro.Ensenaban) {
+// loQueDicen inventa una sola aspirante, y una historia, con las que sale lo que dicen unas cuentas. Quiénes le enseñaron sin cobrar no lo dicen, y da igual: basta con que haya las que hacen falta y sumen lo mismo.
+func loQueDicen(y *libro.PagoAspirante, minimo int) ([]libro.DeAspirante, *libro.Ensenaban) {
 	x := libro.DeAspirante{Aspirante: y.Aspirante, Carrera: y.Carrera, Ultimo: y.Ultimo, Nota: y.Nota, Mejora: y.Mejora, Supera: y.Mejora, Unidades: map[common.Address]int64{}}
-	h, queda := &libro.Ensenaban{Semana: y.Semana, De: map[common.Address]int64{}}, y.R
+	h, queda := &libro.Ensenaban{Semana: y.Semana, De: map[common.Address]int64{}}, y.T-y.R
 	for _, z := range y.Cuentas {
-		n := min(queda, z.Unidades)
-		x.Unidades[z.Cuenta], h.De[z.Cuenta], queda = z.Unidades, n, queda-n
+		x.Unidades[z.Cuenta], h.De[z.Cuenta] = z.Unidades, z.Unidades
 	}
+	for i := 0; len(x.Unidades) < minimo; i++ {
+		x.Unidades[common.Address{19: byte(i + 1)}], queda = 1, queda-1
+	}
+	x.Unidades[y.Cuentas[0].Cuenta] += queda // de más de lo que enseñó entonces: no cobra por ello
 	return []libro.DeAspirante{x}, h
 }
 

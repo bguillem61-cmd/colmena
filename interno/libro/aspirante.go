@@ -21,18 +21,30 @@ type DeAspirante struct {
 }
 
 // Ensenaban es lo que enseñó cada cuenta a la IA de la red en la última semana, siete o más antes, en la que alguien cobró por eso. Cuentas nuevas se hacen las que se quieran, y trabajo se puede inventar:
-// quien no ha enseñado antes a la IA de la red no añade nada a lo que se crea por una aspirante, aunque cobre su parte.
+// por enseñar a una aspirante solo cobra quien había enseñado antes a la IA de la red, y como mucho por lo que le enseñó entonces.
 type Ensenaban struct {
 	Semana uint32
 	De     map[common.Address]int64
 }
 
-// Respaldo es lo que han hecho en la carrera de una aspirante cuentas que ya enseñaban a la IA de la red, y de cada una, como mucho, lo que le enseñó entonces.
-func (h *Ensenaban) Respaldo(unidades map[common.Address]int64) (n int64) {
+// Respaldo es lo que ha hecho cada cuenta en la carrera de una aspirante, y como mucho lo que le enseñó entonces a la IA de la red. Es lo único que se paga: quien abre la carrera puede inflar lo de cuentas
+// suyas, y si no, se llevaría lo que ganan los demás.
+func (h *Ensenaban) Respaldo(unidades map[common.Address]int64) map[common.Address]int64 {
+	l := map[common.Address]int64{}
 	if h != nil {
 		for d, u := range unidades {
-			n += max(min(u, h.De[d]), 0)
+			if n := min(u, h.De[d]); n > 0 {
+				l[d] = n
+			}
 		}
+	}
+	return l
+}
+
+// Suma del respaldo de todas.
+func (h *Ensenaban) Suma(unidades map[common.Address]int64) (n int64) {
+	for _, x := range h.Respaldo(unidades) {
+		n += x
 	}
 	return n
 }
@@ -41,11 +53,11 @@ func (h *Ensenaban) Respaldo(unidades map[common.Address]int64) (n int64) {
 type PagoAspirante struct {
 	Aspirante, Carrera, Ultimo, Nota string
 	Mejora                           int64
-	T                                int64 // unidades de todos
+	T                                int64 // unidades de todos, también de quien no cobra
 	Semana                           uint32
-	R                                int64    // su respaldo
+	R                                int64    // su respaldo: lo que se paga
 	U                                *big.Int // monedas que se crean, en unidades de 20 wei
-	Cuentas                          []Ensena // por orden de dirección: las líneas «x»
+	Cuentas                          []Ensena // quiénes cobran, con su respaldo, por orden de dirección: las líneas «x»
 }
 
 // PorAspirante es cuánto se crea por enseñar a una aspirante: sin mejora, nada, y con diez puntos, tres cuartas partes de lo que toca, porque la otra es por enseñar a la IA de la red. De lo que se le ha
@@ -72,14 +84,16 @@ func (r *Reglas) cobra(presupuesto *big.Int, red *Ensenado, en *Ensenanza) (k *P
 		if x.Unidades == nil {
 			return x.Respaldo
 		}
-		return en.Antes.Respaldo(x.Unidades)
+		return en.Antes.Suma(x.Unidades)
 	}
 	mirar = -1
 	for i, x := range en.Aspirantes {
 		y := &PagoAspirante{Aspirante: x.Aspirante, Carrera: x.Carrera, Ultimo: x.Ultimo, Nota: x.Nota, Semana: en.Antes.Semana, R: respaldo(x)}
-		if y.Cuentas, y.T = porCuentas(x.Unidades); x.Unidades != nil && len(y.Cuentas) < r.MinCuentas() {
+		todas, t := porCuentas(x.Unidades)
+		if y.T = t; x.Unidades != nil && len(todas) < r.MinCuentas() {
 			continue
 		}
+		y.Cuentas, _ = porCuentas(en.Antes.Respaldo(x.Unidades))
 		var otra int64
 		for _, z := range en.Aspirantes {
 			if z.Aspirante != x.Aspirante && respaldo(z) >= y.R {

@@ -123,7 +123,7 @@ func TestEnsenarACadaPuestoOtraCosaNoParaElPago(t *testing.T) {
 	x.madurar(7)
 	x.hastaPagada(7, 60)
 	r := x.iguales(7)
-	if y := r.Aspirante; y == nil || y.Carrera != mejor.ID || y.T != 380 || len(y.Cuentas) != 3 {
+	if y := r.Aspirante; y == nil || y.Carrera != mejor.ID || y.T != 380 || len(y.Cuentas) != 1 {
 		t.Fatalf("cobra %+v", y)
 	}
 	if x.reloj.ahora().Unix() >= x.as[0].esperoHasta(7) {

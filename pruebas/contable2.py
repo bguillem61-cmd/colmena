@@ -349,16 +349,18 @@ assert keccak(b"").hex() == "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bf
 assert keccak(b"abc").hex() == "4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45"
 
 
-def respaldo(unidades, historia):
-    """Cuánto de lo hecho en una carrera es de quien ya había cobrado por enseñar a la IA de la red: de cada cuenta, hasta lo que hizo entonces. Las cuentas inventadas no dan ninguno."""
-    return sum(min(n, historia.get(c, 0)) for c, n in unidades.items())
+def respaldadas(unidades, historia):
+    """De lo hecho en una carrera, lo que es de quien ya había cobrado por enseñar a la IA de la red: de cada cuenta, hasta lo que hizo entonces. Es lo que da respaldo y lo que cobra: así, quien abre la carrera
+    no gana nada metiendo cuentas inventadas ni hinchando las suyas."""
+    return {c: m for c, n in unidades.items() if (m := min(n, historia.get(c, 0)))}
 
 
 def cual_cobra(ellas, historia, bolsa, queda, meta, pocas):
-    """De unas aspirantes, la que cobra y cuánto se crea por ella: (la aspirante con su M, su t y su respaldo, u) o (None, 0). A cada una se le resta lo que supera la mejor de las que tienen al menos su mismo respaldo, y
+    """De unas aspirantes, la que cobra y cuánto se crea por ella: (la aspirante con su M, su t, su respaldo y de quién es, u) o (None, 0). A cada una se le resta lo que supera la mejor de las que tienen al menos su mismo respaldo, y
     cobra la que más saca. Así una copia, aunque salga una décima mejor, no tapa a la buena; ni una mala con mucho apoyo, a otra mejor."""
     ellas = [y | {"unidades": {c: n for c, n in y["unidades"].items() if n}} for y in ellas]
-    con, sacan = {y["id"]: respaldo(y["unidades"], historia) for y in ellas}, []
+    ellas = [y | {"respaldadas": respaldadas(y["unidades"], historia)} for y in ellas]
+    con, sacan = {y["id"]: sum(y["respaldadas"].values()) for y in ellas}, []
     for y in ellas:
         otras = [z["supera"] for z in ellas if z["id"] != y["id"] and con[z["id"]] >= con[y["id"]]]
         M = max(0, min(y["mejora"], y["supera"] - max(otras, default=0), 10_000))
@@ -783,7 +785,7 @@ class Cuentas:
         ella, u_a = cual_cobra(x.get("aspirantes") or [], h, bolsa_e, bolsa_e - u_e, aula["meta"], pocas) if aula["parte"] else (None, 0)
         uso, gasta, pagado, nuevas, quema, u = 0, {}, {}, {}, 0, u_t + u_e + u_a
         if u:
-            for parte, pesos in ((u_t, puntos), (u_e, fichas), (u_a, ella["unidades"] if ella else {})):
+            for parte, pesos in ((u_t, puntos), (u_e, fichas), (u_a, ella["respaldadas"] if ella else {})):
                 for c, w in reparto(17 * parte, pesos).items() if parte else ():
                     nuevas[c] = nuevas.get(c, 0) + w
             uso, gasta, quema, pagado = s.usos(e, cargado or {}, gastado or {}, abierta)
@@ -798,7 +800,7 @@ class Cuentas:
         if aula["parte"]:
             lin += [f"n {x['carrera'] or '-'} {x['ultimo'] or '-'} {x['nota'] or '-'} {M} {T} {u_e}"] + [f"e {c} {n}" for c, n in sorted(fichas.items())]
         if ella:
-            lin += [f"a {ella['id']} {ella['carrera']} {ella['ultimo']} {ella['nota']} {ella['M']} {ella['t']} {epoca_h} {ella['respaldo']} {u_a}"] + [f"x {c} {n}" for c, n in sorted(ella["unidades"].items())]
+            lin += [f"a {ella['id']} {ella['carrera']} {ella['ultimo']} {ella['nota']} {ella['M']} {ella['t']} {epoca_h} {ella['respaldo']} {u_a}"] + [f"x {c} {n}" for c, n in sorted(ella["respaldadas"].items())]
         lin += [f"p {c} {cobrados.get(c, 0)} {nuevas.get(c, 0)} {pagado.get(c, 0)}" for c in cobran]
         txt = "\n".join(lin) + "\n"
         return {"u": u, "uso": uso, "quema": quema, "raiz": raiz_de(txt) if cobran else "0x" + "0" * 64, "texto": txt, "U": U, "gasta": gasta, "u_e": u_e, "T": T, "u_a": u_a, "ella": ella}
@@ -1038,7 +1040,7 @@ def main():
     if ensenanza and ensenanza["carrera"]:
         print(f"enseñado en la carrera {ensenanza['carrera'][:12]}…: {r['T']} fichas de {len(ensenanza['unidades'])} cuentas; mejora {ensenanza['mejora']} milésimas; u {r['u_e']}")
     if ella := r["ella"]:
-        print(f"enseñado a la aspirante {ella['id'][:12]}…: {ella['t']} fichas de {len(ella['unidades'])} cuentas; supera {ella['supera']} milésimas y se le cuentan {ella['M']}; u {r['u_a']}")
+        print(f"enseñado a la aspirante {ella['id'][:12]}…: {ella['t']} fichas de {len(ella['unidades'])} cuentas, y cobran {len(ella['respaldadas'])}, las que ya enseñaban, por {ella['respaldo']}; supera {ella['supera']} milésimas y se le cuentan {ella['M']}; u {r['u_a']}")
     con = [sorted({w.man["modelo"]["nombre"] for w in l}) for _, l in cu.vig if any(cu.trabajos(c["turno"]) is l for _, c in cu.recibos.values())]
     print("hecho con", " y después con ".join(" y ".join(x) for x in con) or "ningún modelo")
     if a.guardar and r:

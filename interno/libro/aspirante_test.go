@@ -42,11 +42,11 @@ func TestElEjemploHechoAMano(t *testing.T) {
 		"n " + sha("1") + " " + sha("2") + " " + sha("3") + " 4000 6000 231000",
 		"e " + l(0xa) + " 3000", "e " + l(0xb) + " 2000", "e " + l(0xc) + " 1000",
 		"a " + sha("4") + " " + sha("5") + " " + sha("6") + " " + sha("7") + " 6500 4000 1 1500 51187", // su respaldo: 500 de b y, de d, los 1.000 que hizo entonces
-		"x " + l(0xb) + " 500", "x " + l(0xd) + " 2500", "x " + l(0xe) + " 800", "x " + l(0xf) + " 200",
+		"x " + l(0xb) + " 500", "x " + l(0xd) + " 1000", // e y f no enseñaban antes a la IA de la red: no cobran
 		"p " + l(0xa) + " 0 1963500 0", // 17 · 231.000 · 3 / 6
-		"p " + l(0xb) + " 0 1417773 0", // 1.309.000 por la de la red y 108.773 por ella: lo que sobra al repartir es para las primeras
+		"p " + l(0xb) + " 0 1599060 0", // 1.309.000 por la de la red y 290.060 por ella: lo que sobra al repartir es para la primera
 		"p " + l(0xc) + " 0 654500 0",
-		"p " + l(0xd) + " 0 543862 0", "p " + l(0xe) + " 0 174036 0", "p " + l(0xf) + " 0 43508 0", ""}, "\n")
+		"p " + l(0xd) + " 0 580119 0", ""}, "\n")
 	if string(k.Resumen) != quiero {
 		t.Fatalf("sale\n%s\ny toca\n%s", k.Resumen, quiero)
 	}
@@ -54,7 +54,7 @@ func TestElEjemploHechoAMano(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if x := s.Aspirante; x == nil || x.Aspirante != sha("4") || x.T != 4000 || x.R != 1500 || x.Semana != 1 || x.U.Int64() != 51_187 || len(x.Cuentas) != 4 || s.Raiz() != k.Raiz {
+	if x := s.Aspirante; x == nil || x.Aspirante != sha("4") || x.T != 4000 || x.R != 1500 || x.Semana != 1 || x.U.Int64() != 51_187 || len(x.Cuentas) != 2 || s.Raiz() != k.Raiz {
 		t.Errorf("no se lee bien: %+v", s.Aspirante)
 	}
 	// Lo de enseñar no da el poder de repasar, tampoco a una aspirante, y su historia es solo la de la IA de la red.
@@ -77,7 +77,7 @@ func TestElEjemploHechoAMano(t *testing.T) {
 		fmt.Fprintf(&trabajos, "r %064x %s %s 7 0\n", i+1, l(1), l(1))
 	}
 	c, err := libro.LeerResumen(libro.Cola([]byte(strings.Replace(string(k.Resumen), "\nn ", "\n"+trabajos.String()+"n ", 1))))
-	if err != nil || !c.Cola || c.Aspirante == nil || c.Aspirante.U.Int64() != 51_187 || len(c.Aspirante.Cuentas) != 4 {
+	if err != nil || !c.Cola || c.Aspirante == nil || c.Aspirante.U.Int64() != 51_187 || len(c.Aspirante.Cuentas) != 2 {
 		t.Errorf("la cola no la guarda: %v %+v", err, c)
 	}
 }
@@ -176,9 +176,9 @@ func TestLeerLoDeUnaAspirante(t *testing.T) {
 		"la aspirante después de los pagos":   strings.Replace(bueno, a, "", 1) + a,
 		"delante de la IA de la red":          strings.Replace(strings.Replace(bueno, a, "", 1), "\nn ", "\n"+a+"n ", 1),
 		"quien la enseña, sin decir a cuál":   strings.Replace(bueno, a, "", 1),
-		"la suma no es el total":              strings.Replace(bueno, " 6500 4000 ", " 6500 4001 ", 1),
+		"la suma no es su respaldo":           strings.Replace(bueno, " 1500 51187", " 1501 51187", 1),
 		"una cuenta de menos":                 strings.Replace(bueno, x, "", 1),
-		"una cuenta con cero":                 strings.Replace(bueno, " 200\np", " 0\np", 1),
+		"una cuenta con cero":                 strings.Replace(bueno, " 1000\np", " 0\np", 1),
 		"no se crea nada":                     strings.Replace(bueno, " 1500 51187", " 1500 0", 1),
 		"más respaldo que trabajo":            strings.Replace(bueno, " 1500 51187", " 4001 51187", 1),
 		"nadie enseñaba antes":                strings.Replace(bueno, " 1500 51187", " 0 51187", 1),
@@ -256,7 +256,7 @@ func TestCualCobra(t *testing.T) {
 		sin := *en.Ensenanza
 		sin.Aspirantes = nil
 		for _, y := range x.hay {
-			y.Respaldo, y.Unidades = en.Ensenanza.Antes.Respaldo(y.Unidades), nil
+			y.Respaldo, y.Unidades = en.Ensenanza.Antes.Suma(y.Unidades), nil
 			sin.Aspirantes = append(sin.Aspirantes, y)
 		}
 		y, mirar := r.Cobra(en.Presupuesto, &sin)

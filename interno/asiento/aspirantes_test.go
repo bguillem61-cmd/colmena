@@ -24,6 +24,8 @@ import (
 	"colmena/interno/premios/falsa"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // conAspirantes hace que los puestos conozcan esas aspirantes, y que guarden y comprueben sus carreras.
@@ -274,7 +276,7 @@ func TestCobraLaAspiranteQueMasSaca(t *testing.T) {
 	r := x.iguales(7)
 	conf, _ := premios.LeerConf(mejor.Conf)
 	y := r.Aspirante
-	if y == nil || y.Aspirante != conf.Aspirante || y.Carrera != mejor.ID || y.Ultimo != mejor.Ultimo() || y.Nota != nota || y.Mejora != 6500 || y.T != 380 || y.Semana != 0 || y.R != 50 || len(y.Cuentas) != 3 {
+	if y == nil || y.Aspirante != conf.Aspirante || y.Carrera != mejor.ID || y.Ultimo != mejor.Ultimo() || y.Nota != nota || y.Mejora != 6500 || y.T != 380 || y.Semana != 0 || y.R != 50 || len(y.Cuentas) != 1 {
 		t.Fatalf("%+v", y)
 	}
 	if z := r.Ensenado; z == nil || z.Carrera != red.ID || z.Mejora != 4000 || z.T != 240 {
@@ -286,9 +288,9 @@ func TestCobraLaAspiranteQueMasSaca(t *testing.T) {
 	if x.reloj.ahora().Unix() >= x.as[0].esperoHasta(7) {
 		t.Error("ha hecho esperar a la semana")
 	}
-	for _, n := range []string{"b", "d", "e"} {
-		if s, err := x.mem.Saldo(t.Context(), x.dir(n)); err != nil || s.Sign() == 0 {
-			t.Errorf("%s no ha cobrado (%v)", n, err)
+	for n, cobra := range map[string]bool{"b": true, "d": false, "e": false} { // las otras dos no enseñaban antes a la IA de la red
+		if s, err := x.mem.Saldo(t.Context(), x.dir(n)); err != nil || (s.Sign() > 0) != cobra {
+			t.Errorf("%s ha cobrado %s (%v)", n, s, err)
 		}
 	}
 	if u := x.as[4].UltimoPagado(t.Context(), mejor.ID); u != mejor.Ultimo() {
@@ -477,5 +479,35 @@ func TestQueSigueAlSerLaDeLaRed(t *testing.T) {
 	x.reloj.mas(10 * time.Second)
 	if c := sigue(); c != c1.ID {
 		t.Errorf("sigue a %.12s…, que según su nota no superaba a la de la red", c)
+	}
+}
+
+// Cuando no se pueden comprobar los registros de la aspirante que cobró, se rehace todo lo demás con lo que dicen de ella las propias cuentas, y tiene que salir lo mismo. No dicen cuántos le enseñaron sin cobrar.
+func TestLoQueDicenUnasCuentasDeUnaAspirante(t *testing.T) {
+	p := perfilPrueba()
+	p.Ensenar = perfil.Ensenar{Parte: 700, Meta: 10_000}
+	r := redfalsa.Nueva(redfalsa.Opciones{Semilla: "lo que dicen", Perfil: p})
+	d, x := func(n byte) common.Address { return common.Address{0: 9, 19: n} }, func(c string) string { return strings.Repeat(c, 64) }
+	for que, hacen := range map[string]map[common.Address]int64{
+		"cobran dos de cuatro":             {d(1): 500, d(2): 2500, d(3): 800, d(4): 200},
+		"cobra una, y son justas":          {d(1): 500, d(3): 1, d(4): 1},
+		"cobran todas, y más que antes no": {d(1): 1500, d(2): 1000, d(5): 7},
+	} {
+		en := libro.Entrada{Epoca: 8, Azar: r.Azar, Presupuesto: big.NewInt(1_000_000), Ensenanza: &libro.Ensenanza{Antes: &libro.Ensenaban{Semana: 1, De: map[common.Address]int64{d(1): 1500, d(2): 1000, d(5): 7}},
+			Aspirantes: []libro.DeAspirante{{Aspirante: x("4"), Carrera: x("5"), Ultimo: x("6"), Nota: x("7"), Mejora: 6500, Supera: 7200, Unidades: hacen}}}}
+		k, err := r.Reglas.Cerrar(en)
+		if err != nil || k.Aspirante == nil {
+			t.Fatal(que, err)
+		}
+		s, err := libro.LeerResumen(k.Resumen)
+		if err != nil {
+			t.Fatal(que, err)
+		}
+		y := en
+		y.Ensenanza = &libro.Ensenanza{}
+		y.Ensenanza.Aspirantes, y.Ensenanza.Antes = loQueDicen(s.Aspirante, r.Reglas.MinCuentas())
+		if z, err := r.Reglas.Cerrar(y); err != nil || string(z.Resumen) != string(k.Resumen) {
+			t.Errorf("%s: sale otra cosa (%v)\n%s", que, err, z.Resumen)
+		}
 	}
 }

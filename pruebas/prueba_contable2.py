@@ -574,8 +574,18 @@ class Aspirante(unittest.TestCase):
         s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (231_000, 51_187, 282_187))
         s.assertEqual(e.texto[1:], [
             f"n {'b1' * 32} {'b2' * 32} {'b3' * 32} 4000 6000 231000", f"e {s.A} 3000", f"e {s.B} 2000", f"e {s.C} 1000",
-            f"a {'a1' * 32} {'a2' * 32} {'a3' * 32} {'a4' * 32} 6500 4000 1 1500 51187", f"x {s.B} 500", f"x {s.D} 2500", f"x {s.E} 800", f"x {s.F} 200",
-            f"p {s.A} 0 {17 * 115_500} 0", f"p {s.B} 0 {17 * 77_000 + 108_773} 0", f"p {s.C} 0 {17 * 38_500} 0", f"p {s.D} 0 543862 0", f"p {s.E} 0 174036 0", f"p {s.F} 0 43508 0"])
+            f"a {'a1' * 32} {'a2' * 32} {'a3' * 32} {'a4' * 32} 6500 4000 1 1500 51187", f"x {s.B} 500", f"x {s.D} 1000",
+            f"p {s.A} 0 {17 * 115_500} 0", f"p {s.B} 0 {17 * 77_000 + 290_060} 0", f"p {s.C} 0 {17 * 38_500} 0", f"p {s.D} 0 580119 0"])
+
+    def test_solo_cobra_lo_respaldado(s):
+        """Quien abre la carrera y mete cuentas suyas infladas no se lleva nada de lo de los demás: ni las que nunca cobraron por enseñar, ni la que cobró una vez y ahora dice que ha hecho muchísimo."""
+        paga = lambda e: [x for x in e.texto if x[0] == "p"]
+        de_siempre, infladas = s.cuentas(), s.cuentas({"unidades": {s.B: 500, s.D: 10**9, s.E: 10**9, s.F: 10**9}})
+        s.assertEqual(paga(infladas), paga(de_siempre))
+        s.assertEqual([x for x in infladas.texto if x[0] in "ax"], [f"a {'a1' * 32} {'a2' * 32} {'a3' * 32} {'a4' * 32} 6500 {3 * 10**9 + 500} 1 1500 51187", f"x {s.B} 500", f"x {s.D} 1000"])
+        # Las que no cobran sí cuentan para que haya al menos tres enseñándole, igual que antes.
+        s.assertEqual(paga(s.cuentas({"unidades": {s.B: 500, s.D: 2500, s.F: 1}})), paga(de_siempre))
+        s.assertEqual(s.cuentas({"unidades": {s.B: 500, s.D: 2500}, "otra": s.otra(300, {})}).i["u_a"], 0)
 
     def test_cuanto(s):
         """Manda lo menor: lo que mejora, lo que le saca a la siguiente o diez puntos; de cada cuenta, lo que enseña o lo que ya le pagaron por enseñar; y lo que queda en la bolsa."""
@@ -598,7 +608,7 @@ class Aspirante(unittest.TestCase):
         """El caso del acuerdo: una copia sale una décima mejor, pero la respaldan menos. Cobra la original, y entero."""
         gana = lambda **k: (lambda e: (next((x.split()[1][:2] for x in e.texto if x[0] == "a"), None), e.i["u_a"]))(s.cuentas(k))
         u = lambda M, r: 700_000 * r * 3 * M // 400_000_000
-        s.assertEqual(c2.respaldo({s.B: 500, s.D: 2500, s.E: 800, s.F: 200}, {s.A: 5000, s.B: 1500, s.D: 1000}), 1500)
+        s.assertEqual(c2.respaldadas({s.B: 500, s.D: 2500, s.E: 800, s.F: 200}, {s.A: 5000, s.B: 1500, s.D: 1000}), {s.B: 500, s.D: 1000})
         s.assertEqual(gana(otra=s.otra(7300, {s.B: 200, s.E: 9000, s.F: 9000})), ("a1", u(6500, 1500)))
         # Con el mismo respaldo ya cuenta: le saca una décima, y eso es lo que se paga.
         s.assertEqual(gana(otra=s.otra(7300, {s.B: 500, s.D: 1000, s.F: 1})), ("c1", u(100, 1500)))
@@ -614,7 +624,7 @@ class Aspirante(unittest.TestCase):
         for u in ({}, {s.A: 5, s.B: 5}):
             e = s.cuentas({"red": u})
             s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (0, 51_187, 51_187), u)
-            s.assertEqual(len([x for x in e.texto if x[0] == "p"]), 4)
+            s.assertEqual([x for x in e.texto if x[0] == "p"], [f"p {s.B} 0 290060 0", f"p {s.D} 0 580119 0"])
 
 
 class CualCobra(unittest.TestCase):

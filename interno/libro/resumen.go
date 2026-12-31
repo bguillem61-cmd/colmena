@@ -288,8 +288,8 @@ func LeerResumen(b []byte) (*Resumen, error) {
 	if r.Ensenado != nil && r.Ensenado.T != ensenan {
 		return nil, errors.New("resumen de cuentas: lo enseñado por cada cuenta no suma el total")
 	}
-	if r.Aspirante != nil && r.Aspirante.T != aElla {
-		return nil, errors.New("resumen de cuentas: lo enseñado a la aspirante por cada cuenta no suma el total")
+	if r.Aspirante != nil && r.Aspirante.R != aElla {
+		return nil, errors.New("resumen de cuentas: lo que se paga a cada cuenta por la aspirante no suma su respaldo")
 	}
 	if len(hojas) > 0 {
 		var err error

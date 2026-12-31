@@ -77,7 +77,7 @@ func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c 
 // masApoyada: la de más respaldo; si es el mismo, la de más trabajo. Sin lo primero, cualquiera podría abrir otra carrera de la misma aspirante con cuentas nuevas y trabajo inventado, copiar al final lo que
 // ha aprendido la buena, que es público, y cobrar en su lugar.
 func masApoyada(antes *libro.Ensenaban, a, b *carreras.Semana) bool {
-	x, y := antes.Respaldo(a.Unidades), antes.Respaldo(b.Unidades)
+	x, y := antes.Suma(a.Unidades), antes.Suma(b.Unidades)
 	return x > y || x == y && mejorQue(a, b)
 }
 
@@ -161,7 +161,7 @@ func (a *Asiento) Ensenaban(e uint32) *libro.Ensenaban {
 type DeAspirante struct {
 	Aspirante string
 	Examinable
-	Respaldo int64 // libro.Ensenaban.Respaldo: va también en su nota
+	Respaldo int64 // libro.Ensenaban.Suma: va también en su nota
 }
 
 const (
@@ -204,7 +204,7 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 	var r []DeAspirante
 	for _, k := range l[:min(len(l), maxExaminadas)] {
 		x := k.r.Cadena[len(k.r.Cadena)-1]
-		r = append(r, DeAspirante{k.r.Conf.Aspirante, Examinable{Carrera: k.r.Conf.ID, Apunte: x.ID, Huella: x.Huella, Unidades: k.s.Unidades}, h.Respaldo(k.s.Unidades)})
+		r = append(r, DeAspirante{k.r.Conf.Aspirante, Examinable{Carrera: k.r.Conf.ID, Apunte: x.ID, Huella: x.Huella, Unidades: k.s.Unidades}, h.Suma(k.s.Unidades)})
 	}
 	return r, nil
 }
@@ -221,7 +221,7 @@ func apoyos(antes *libro.Ensenaban, por map[string]candidata) map[string]int64 {
 	}
 	l := map[string]int64{}
 	for d, ia := range donde {
-		l[ia] += antes.Respaldo(map[common.Address]int64{d: por[ia].s.Unidades[d]})
+		l[ia] += antes.Suma(map[common.Address]int64{d: por[ia].s.Unidades[d]})
 	}
 	return l
 }
