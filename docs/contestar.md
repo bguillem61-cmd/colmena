@@ -5,14 +5,19 @@ desapareciera, seguirías contestando igual.
 
 ## Ponerlo en marcha
 
-Hace falta un ordenador que pueda con la IA (8 GB de memoria; con tarjeta gráfica va mucho más deprisa) y que esté encendido
-casi siempre.
+Hace falta un ordenador que esté encendido casi siempre y que pueda con la IA de la red:
+
+- 32 GB de memoria, o una tarjeta gráfica de 24 GB;
+- 24 GB libres en el disco. La IA ocupa 22,4 GB y se baja una vez.
+
+Sin tarjeta escribe unos 9 a 11 trozos de palabra por segundo; con una tarjeta de 12 GB, unos 28 (medido en máquinas alquiladas). Una respuesta de
+200 trozos tarda unos 20 segundos o unos 7.
 
 ```bash
 red contesta --responsable "Taller de Ana" --contacto "hola@taller.example" --pais ES
 ```
 
-La primera vez crea sus claves y baja la IA. Después firma un anuncio que dice quién responde de él, y las puertas de la red
+La primera vez crea sus claves y baja la IA: 22,4 GB. Después firma un anuncio que dice quién responde de él, y las puertas de la red
 se lo copian unas a otras. En unos segundos sales en la lista de quien pregunta. El anuncio vale un día y se renueva solo.
 Para dejarlo, ciérralo.
 

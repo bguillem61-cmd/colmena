@@ -3,6 +3,7 @@ package carreras
 import (
 	"bufio"
 	"bytes"
+	"compress/gzip"
 	"errors"
 	"io"
 	"os"
@@ -27,6 +28,14 @@ func escribir(ruta string, b []byte) error {
 		os.Remove(f.Name())
 	}
 	return err
+}
+
+func comprimir(b []byte) ([]byte, error) {
+	var x bytes.Buffer
+	z := gzip.NewWriter(&x)
+	_, err := z.Write(b)
+	err = errors.Join(err, z.Close()) // antes de coger lo escrito: al cerrar sale lo último
+	return x.Bytes(), err
 }
 
 // enlazar da otro nombre al mismo fichero; donde no se pueda, lo copia.

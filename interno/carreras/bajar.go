@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"colmena/interno/descarga"
 	"colmena/interno/premios"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
@@ -291,6 +292,9 @@ func (g *Guarda) cabe(n int64, otra bool) error {
 	if g.l.Total > 0 && g.ocupa+n > g.l.Total {
 		return fmt.Errorf("los registros de las carreras ya ocupan %d MB, que es el tope de este puesto", g.ocupa>>20)
 	}
+	if n, err := descarga.Libre(g.c.Dir); err == nil && g.l.Libre > 0 && int64(min(n, 1<<62)) < g.l.Libre {
+		return fmt.Errorf("al disco de este puesto le quedan %d MB: no guarda más registros de carreras", n>>20)
+	}
 	if otra && g.l.Carreras > 0 && len(g.por) >= g.l.Carreras {
 		return errMuchas
 	}
@@ -408,10 +412,13 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 			}
 			continue
 		}
+		if b, err = comprimir(b); err != nil {
+			return err
+		}
 		if err := g.cabe(int64(len(b)), false); err != nil {
 			return err
 		}
-		if err := escribir(filepath.Join(k.dir, premios.DRespuestas, x.Fichero), b); err != nil {
+		if err := escribir(filepath.Join(k.dir, premios.DRespuestas, x.Fichero+premios.Comprimido), b); err != nil {
 			return err
 		}
 		g.mu.Lock()
@@ -442,7 +449,7 @@ func (g *Guarda) limpiar() {
 				break // van por orden
 			}
 			for _, x := range (&premios.Registros{Cadena: cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1) {
-				os.Remove(filepath.Join(k.dir, premios.DRespuestas, x.Fichero))
+				os.Remove(filepath.Join(k.dir, premios.DRespuestas, x.Fichero+premios.Comprimido))
 			}
 		}
 	}

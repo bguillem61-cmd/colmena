@@ -12,6 +12,10 @@ No hace falta permiso ni tener monedas.
 El programa baja de un puesto todos los trabajos firmados de esa época, comprueba cada firma, repite el sorteo con el
 azar público y rehace el reparto. Al final lo compara con lo publicado en la cadena.
 
+Si esa época se pagó por enseñar a la IA, baja también los registros de esa carrera, comprueba su cadena de pasos y vuelve a
+poner todas las notas. Para eso necesita un ordenador con Linux y procesador Intel o AMD de 64 bits, y la primera vez baja
+120 MB más. Si no puede comprobar esa parte, lo dice y no la da por buena.
+
 Se puede hacer hasta 30 días después de que se cierre cada época. Luego los puestos borran los trabajos y guardan el resumen.
 
 Hay un segundo calculador escrito aparte, en Python y sin dependencias, en `pruebas/contable2.py`. Sirve para descubrir

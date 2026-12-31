@@ -93,8 +93,11 @@ func (b *Buscador) Buscar(ctx context.Context) ([]Mesa, tipos.Manifiesto, error)
 		return nil, tipos.Manifiesto{}, ctx.Err()
 	}
 	l, man, err := b.elegir(ctx, hay)
-	if errors.Is(err, ErrNinguna) && len(b.Fijas) > 0 && len(hay) == 0 && len(fallos) > 0 {
-		return nil, man, &Averia{Texto: "La mesa que has dicho no contesta. Lo vuelvo a intentar.", Causa: fallos[0]}
+	if errors.Is(err, ErrNinguna) && len(hay) == 0 && len(fallos) > 0 { // no es que no haya: no contestan
+		if len(b.Fijas) > 0 {
+			return nil, man, &Averia{Texto: "La mesa que has dicho no contesta. Lo vuelvo a intentar.", Causa: fallos[0]}
+		}
+		return nil, man, &Averia{Texto: "Las mesas que conozco no contestan ahora mismo. Lo vuelvo a intentar.", Causa: fallos[0]}
 	}
 	return l, man, err
 }
@@ -182,6 +185,9 @@ func (b *Buscador) preguntar(ctx context.Context, orden int, urls []string) (l [
 			turno <- struct{}{}
 			defer func() { <-turno }()
 			m, err := b.mirar(ctx, u)
+			if err != nil && ctx.Err() == nil {
+				m, err = b.mirar(ctx, u) // un corte suelto no es que no esté
+			}
 			m.orden = orden
 			mu.Lock()
 			defer mu.Unlock()
@@ -250,7 +256,7 @@ func (b *Buscador) cliente() *http.Client {
 				return nil
 			}
 		}
-		b.http = &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{DialContext: d.DialContext, MaxIdleConnsPerHost: 2, ResponseHeaderTimeout: esperaMesa},
+		b.http = &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{DialContext: d.DialContext, MaxIdleConnsPerHost: 2, IdleConnTimeout: 20 * time.Second, ResponseHeaderTimeout: esperaMesa},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	})
 	return b.http

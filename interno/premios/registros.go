@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"cmp"
+	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -389,6 +391,34 @@ func (r *Registros) Escritos(desde, hasta int64) (l []Escrito) {
 
 func (e *Apunte) todos() []entrada { return append(slices.Clone(e.aportes), e.esperan...) }
 
+// Comprimido es lo que lleva detrás el nombre de un fichero de respuestas guardado así: ocupa unas nueve veces menos. Lo que dice la cadena es el sha256 del fichero sin comprimir.
+const Comprimido = ".gz"
+
+// maxEscrito es lo más que puede ocupar, ya abierto, lo que escribió un equipo en un aporte.
+const maxEscrito = 1 << 30
+
+// LeerEscrito lee lo que escribió un equipo en un aporte, esté comprimido o no. Quien lo use tiene que mirar que sea lo que dice la cadena.
+func LeerEscrito(carpeta, fichero string) ([]byte, error) {
+	ruta := filepath.Join(carpeta, DRespuestas, fichero)
+	b, err := os.ReadFile(ruta)
+	if !errors.Is(err, os.ErrNotExist) {
+		return b, err
+	}
+	f, err := os.Open(ruta + Comprimido)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s está estropeado: %w", fichero, err)
+	}
+	if b, err = io.ReadAll(io.LimitReader(z, maxEscrito)); err != nil {
+		return nil, fmt.Errorf("%s está estropeado: %w", fichero, err)
+	}
+	return b, nil
+}
+
 func (x entrada) fichero() string { return strings.TrimSuffix(x.nombre, ".sobre") + ".json" }
 
 // ErrFaltan: sin todo lo que se escribió no se pueden hacer las cuentas.
@@ -441,7 +471,7 @@ func (r *Registros) Unidades(desde, hasta int64, falsa func(aporte string) bool,
 		if c.fuera[x.cuenta] || !cobra(x.cuenta) || !vale {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(r.Carpeta, DRespuestas, x.fichero()))
+		b, err := LeerEscrito(r.Carpeta, x.fichero())
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, fmt.Errorf("%w: no está lo que escribió %s", ErrFaltan, x.nombre)
 		} else if err != nil {

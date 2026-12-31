@@ -20,29 +20,36 @@ import json
 import math
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import numpy as np
-import torch
-
-from entrenar import entrenar as en
-from entrenar import formatos as fo
-from entrenar import modelo as mo
-from entrenar import modelos
-from entrenar import ruido as ru
-
-from . import paquetes as pq
-from .aprender import Taller
-
-M32 = 0xFFFFFFFF
 # Que Unsloth no instale nada por su cuenta, no cuente nada a nadie y haga las mismas cuentas en todas las tarjetas: en algunas pasaría solo a las de INT8.
 ENTORNO = {"UNSLOTH_AUTO_INSTALL": "0", "HF_HUB_DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1", "TOKENIZERS_PARALLELISM": "false", "UNSLOTH_GGUF_LORA_INT8": "0", "HF_HUB_OFFLINE": "1",
            # Su compilación por bloques tarda más de seis minutos en un procesador viejo y no casa con volver a calcular las capas a la vuelta (medido el 30-12-2026).
            "UNSLOTH_BLOCK_COMPILE": "0"}
+ENTORNO["UNSLOTH_COMPILE_LOCATION"] = str(Path(tempfile.gettempdir()) / "unsloth-compilado")  # si no, lo deja en la carpeta desde la que se arranca
+for _k, _v in ENTORNO.items():  # antes de abrir ninguna biblioteca: algunas lo leen una sola vez
+    os.environ.setdefault(_k, _v)
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+
+from entrenar import entrenar as en  # noqa: E402
+from entrenar import formatos as fo  # noqa: E402
+from entrenar import modelo as mo  # noqa: E402
+from entrenar import modelos  # noqa: E402
+from entrenar import ruido as ru  # noqa: E402
+
+from . import paquetes as pq  # noqa: E402
+from .aprender import Taller  # noqa: E402
+from .motor_llama import OTRA_VERSION  # noqa: E402
+
+M32 = 0xFFFFFFFF
 
 
 # --- El sorteo de llama.cpp ---
@@ -74,6 +81,34 @@ def sortear(v, i, u, mu: ru.Muestreo):
     suma = p.cumsum(-1)
     lugar = ((suma >= (u * suma[:, -1])[:, None]) & dentro).to(torch.int64).argmax(-1)
     return torch.where(dentro, i, torch.zeros_like(i)), dentro, lugar, i.gather(-1, lugar[:, None])[:, 0]
+
+
+def lejania(v, i, u, dadas, mu: ru.Muestreo):
+    """Lo lejos que queda la ficha escrita de la que saldría aquí, medido en probabilidad: 0 si es la misma; si no, cuánto habría que mover u para que saliera. 1 si aquí ni
+    entraría en el sorteo.
+
+    Dos programas no hacen las cuentas con los mismos decimales. Eso mueve un poco las fronteras entre una ficha y otra, y puede dejar fuera, o dentro, a una que está justo en el
+    corte. Por eso se prueba también quitando y poniendo las que están a menos de BORDE del corte, y vale la mejor de las tres."""
+    z = v.to(torch.float32) / mu.temp
+    corte, esta = z[:, :1] + mu.ln_corte, i == dadas[:, None]
+    entra = (esta & (z >= corte - 2 * BORDE)).any(-1)
+    i, o = torch.sort(i, dim=-1)
+    z, esta = z.gather(-1, o), esta.gather(-1, o)
+    p0, mejor = torch.exp(z - z.amax(-1, keepdim=True)).to(torch.float64), torch.ones_like(u)
+    for borde in (0.0, BORDE, -BORDE):
+        p = torch.where((z >= corte + borde) | esta, p0, torch.zeros_like(p0))
+        suma = p.cumsum(-1)
+        total, lugar = suma[:, -1], esta.to(torch.int64).argmax(-1, keepdim=True)
+        fin = suma.gather(-1, lugar)[:, 0] / total
+        ini = fin - p.gather(-1, lugar)[:, 0] / total
+        mejor = torch.minimum(mejor, torch.maximum(ini - u, u - fin).clamp(min=0))
+    return torch.where(entra, mejor, torch.ones_like(mejor))
+
+
+BORDE = 0.3  # en logaritmos: una opción que está a menos de esto del corte puede entrar en un programa y quedarse fuera en otro
+# En probabilidad. Medido el 30-12-2026 con aportes de una RTX 3090 y una 5090, de cada 10.000 fichas quedan más lejos que esto: en 13 honrados, entre 0 y 4; escribiendo sin lo
+# aprendido, 107; escribiendo con Qwen3.5-4B, 442; y las del mentiroso, 1.095. Contando sin holgura eran de 16 a 54, 221, 555 y 1.366: mucho menos separados.
+HOLGURA = 0.1
 
 
 # --- Lo aprendido, en el formato del motor ---
@@ -182,20 +217,20 @@ def comprobado(gguf, trabajo) -> str:
 
 
 class EscritorLlama:
-    """Se usa como `escribir.Escritor`. Cada `escribir` abre el motor, contesta todo y lo cierra."""
+    """Se usa como `escribir.Escritor`. Cada `escribir` abre el motor, contesta todo y lo cierra: con sus bibliotecas (motor_llama.py) o, si eso falla, con su servidor."""
 
     FIJO = 22.4e9  # lo que ocupa en la tarjeta el fichero sin la tabla de entrada, más sus cuentas: medido en una RTX 3090 y una 5090, con medio GB de margen
     POR_FICHA, POR_RANURA = 21000, 80e6  # la memoria de cada respuesta: la de atención normal, por ficha, y la de atención lineal, fija
 
-    def __init__(self, gguf, man: dict, config: dict, formas: dict, *, filas=0, max_fichas=2048, largo=4096, r=16, gpu=True, hilos=0, extra=(), clase=None, espera=900):
+    def __init__(self, gguf, man: dict, config: dict, formas: dict, *, filas=0, max_fichas=2048, largo=4096, r=16, gpu=True, hilos=0, extra=(), clase=None, espera=900, rapido=True):
         from comun.servidor import Servidor
 
         self.gguf, self.man, self.config, self.formas, self.max_fichas, self.largo, self.r, self.gpu = Path(gguf), man, config, formas, max_fichas, -(-largo // 256) * 256, r, gpu
         self.filas, self.hilos, self.extra, self.clase, self.espera = filas, hilos or min(8, os.cpu_count() or 4), ["-fit", "off", *extra], clase or Servidor, espera
         self.fin, self.mu, self.leidas, self.escritas = set(man["fin"]), ru.Muestreo.de_manifiesto(man), 0, 0
         self.carpeta = Path(tempfile.mkdtemp(prefix="anadido-", dir="/dev/shm" if Path("/dev/shm").is_dir() else None))
-        self.lora, self.tiempos = None, {}
-        self.fijas = {"samplers": ["min_p", "temperature"], "min_p": self.mu.min_p_mil / 1000, "min_keep": 0, "cache_prompt": False, "return_tokens": True, "stream": False,
+        self.lora, self.tiempos, self.rapido = None, {}, rapido
+        self.fijas = {"samplers": ["temperature", "min_p"], "min_p": self.mu.min_p_mil / 1000, "min_keep": 0, "cache_prompt": False, "return_tokens": True, "stream": False,
                       "logit_bias": [[t, False] for t in sorted(set(man.get("prohibidas") or []) - self.fin)], "response_fields": ["tokens", "stop_type", "tokens_predicted", "tokens_evaluated"]}
 
     def poner(self, plano: np.ndarray | None) -> None:
@@ -220,10 +255,62 @@ class EscritorLlama:
 
     def escribir(self, peticiones: list) -> list[dict]:
         """{"f": fichas, "x": final} de cada una, y en "z" la ficha con la que terminó."""
+        r, t0 = [None] * len(peticiones), time.monotonic()
+        if self.rapido:
+            self._con_la_biblioteca(peticiones, r)
+        if None in r:
+            self._con_el_servidor(peticiones, r)
+        self.tiempos["todo"] = round(time.monotonic() - t0, 1)
+        self.leidas += sum(len(p.entrada) for p in peticiones)
+        self.escritas += sum(len(y["f"]) for y in r)
+        return r
+
+    def _con_la_biblioteca(self, peticiones: list, r: list) -> None:
+        """Con motor_llama.py, que va varias veces más deprisa. Lo que no llegue a escribir lo hace el servidor: salen las mismas fichas."""
+        from comun.servidor import _morir_con_el_padre, carpeta_motor
+
+        d, caidas = carpeta_motor(), 0
+        while caidas < 3 and (faltan := [i for i, y in enumerate(r) if y is None]):
+            q = {"gguf": str(self.gguf), "lora": str(self.lora) if self.lora else "", "ranuras": self.filas, "largo": self.largo, "hilos": self.hilos, "gpu": self.gpu, "temperatura": self.mu.temp,
+                 "min_p": self.mu.min_p_mil / 1000, "prohibidas": [t for t, _ in self.fijas["logit_bias"]], "fin": sorted(self.fin),
+                 "peticiones": [{"x": peticiones[i].entrada, "s": semilla32(peticiones[i].semilla) if peticiones[i].azar else None, "n": peticiones[i].tope or self.max_fichas} for i in faltan]}
+            amb = os.environ | {"LLAMA_DIR": str(d), "LD_LIBRARY_PATH": f"{d}:{os.environ.get('LD_LIBRARY_PATH', '')}".rstrip(":")}
+            with tempfile.TemporaryFile() as err:
+                p = subprocess.Popen([sys.executable, "-m", "enjambre.motor_llama"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, env=amb, cwd=Path(__file__).resolve().parents[1],
+                                     start_new_session=True, preexec_fn=_morir_con_el_padre)
+                guardia, hechas = threading.Timer(self.espera + 0.2 * sum(x["n"] for x in q["peticiones"]), p.kill), 0
+                guardia.start()
+                try:
+                    with p.stdin as e:
+                        e.write(json.dumps(q).encode())
+                    for l in p.stdout:
+                        x = json.loads(l)
+                        if "i" in x:
+                            r[faltan[x["i"]]] = {k: x[k] for k in ("f", "x", "z") if k in x}
+                            hechas += 1
+                        self.tiempos = {"abrir": x["abierto"]} if "abierto" in x else self.tiempos | {"escribir": x["fin"].pop("segundos")} | x["fin"] if "fin" in x else self.tiempos
+                except (OSError, ValueError):
+                    p.kill()
+                finally:
+                    guardia.cancel()
+                if (c := p.wait()) == 0:
+                    return
+                err.seek(max(0, err.seek(0, 2) - 1500))
+                porque = (err.read().decode("utf-8", "replace").strip().splitlines() or [""])[-1][:200]
+            caidas += 1
+            print(f"el escritor rápido ha acabado con {c} ({porque}); faltan {r.count(None)} respuestas", flush=True)
+            if c == OTRA_VERSION:
+                break
+            if not hechas and self.filas > 4:  # casi siempre, que no cabe
+                self.filas = self.filas * 4 // 5
+        self.rapido = False
+        print("se sigue con el servidor del motor", flush=True)
+
+    def _con_el_servidor(self, peticiones: list, r: list) -> None:
         from comun.servidor import ErrorMotor
 
-        r, faltan, t0 = [None] * len(peticiones), list(range(len(peticiones))), time.monotonic()
         for caidas in range(4):
+            t0, faltan = time.monotonic(), [i for i, y in enumerate(r) if y is None]
             s = self._abrir()
             t1 = time.monotonic()
             try:
@@ -232,19 +319,14 @@ class EscritorLlama:
                 with ThreadPoolExecutor(self.filas) as g:
                     for x in [g.submit(una, i) for i in faltan]:
                         x.result()
-                break
+                return
             except ErrorMotor as e:  # lo ya escrito vale: cada respuesta depende solo de su semilla
-                faltan = [i for i in faltan if r[i] is None]
-                print(f"el motor se ha caído ({str(e).strip().splitlines()[-1][:200]}); faltan {len(faltan)} respuestas, van {caidas + 1} caídas", flush=True)
+                print(f"el motor se ha caído ({str(e).strip().splitlines()[-1][:200]}); faltan {r.count(None)} respuestas, van {caidas + 1} caídas", flush=True)
             finally:
                 t2 = time.monotonic()
                 s.__exit__(None, None, None)
                 self.tiempos = {"abrir": round(t1 - t0, 1), "escribir": round(t2 - t1, 1), "cerrar": round(time.monotonic() - t2, 1)}
-        else:
-            raise SystemExit("el motor no aguanta: se ha caído cuatro veces seguidas")
-        self.leidas += sum(len(p.entrada) for p in peticiones)
-        self.escritas += sum(len(y["f"]) for y in r)
-        return r
+        raise SystemExit("el motor no aguanta: se ha caído cuatro veces seguidas")
 
     def _cuerpo(self, p) -> dict:
         azar = {"temperature": self.mu.t_mil / 1000, "seed": semilla32(p.semilla)} if p.azar else {"temperature": 0.0, "samplers": ["temperature"]}
@@ -283,8 +365,6 @@ def donde_se_repite(f: list) -> int | None:
 
 def cargar(gguf: Path, objetivos: str, r: int, azar: bytes, largo: int, repartir=False):
     """El modelo con su añadido, como en la guía de Unsloth para GGUF, y con los valores de partida de la mesa. `repartir`: las capas que no quepan, en la memoria del ordenador."""
-    for k, v in ENTORNO.items():
-        os.environ.setdefault(k, v)
     from unsloth import FastLanguageModel
 
     m, _ = FastLanguageModel.from_pretrained(model_name=str(gguf.parent), gguf_file=gguf.name, gguf_packed=True, offload_layers="auto" if repartir else 0, max_seq_length=largo)
@@ -491,9 +571,24 @@ class TallerPC(Taller):
     # --- Aprender ---
 
     def _sorteo(self, g: list[dict], h):
-        """El que hizo el motor, con lo que calcula quien aprende."""
+        """El que hizo el motor, con lo que calcula quien aprende. Una ficha escrita que está a menos de HOLGURA de salir aquí se da por buena: son los decimales de otro programa."""
         u = torch.from_numpy(np.concatenate([sorteos(f["semilla"], en.posiciones(f)) for f in g])).to(h.device)
-        return sortear(*self.sal.mejores(h, self.mu.k), u, self.mu)
+        v, i = self.sal.mejores(h, self.mu.k)
+        ids, dentro, lugar, o = sortear(v, i, u, self.mu)
+        if "dadas" in g[0]:
+            dadas = torch.tensor([t for f in g for t in f["dadas"]], device=h.device)
+            o = torch.where(lejania(v, i, u, dadas, self.mu) <= HOLGURA, dadas, o)
+        return ids, dentro, lugar, o
+
+    @torch.no_grad()
+    def lejanias(self, filas: list[dict]) -> np.ndarray:
+        """La lejanía de cada ficha escrita."""
+        r = []
+        for g in en.grupos(filas, self.a_la_vez):
+            h = en.ocultos_respuesta(self.m, g, self.d)
+            u = torch.from_numpy(np.concatenate([sorteos(f["semilla"], en.posiciones(f)) for f in g])).to(h.device)
+            r.append(lejania(*self.sal.mejores(h, self.mu.k), u, torch.tensor([t for f in g for t in f["dadas"]], device=h.device), self.mu).cpu().numpy())
+        return np.concatenate(r)
 
     @torch.no_grad()
     def diferencias(self, filas: list[dict]) -> dict:

@@ -60,7 +60,7 @@ func esteEquipo(datos string) Equipo {
 	return e
 }
 
-const otraCosa = "Sí puedes ayudar contestando y examinando a la IA, o poner una mesa, que no necesita tarjeta."
+const otraCosa = "Con 32 GB de memoria sí puede contestar y examinar a la IA. Poner una mesa no pide tarjeta."
 
 // Puede aplica las reglas. El motivo es siempre una sola frase que entiende cualquiera.
 func (e Equipo) Puede() Respuesta {

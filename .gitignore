@@ -23,3 +23,4 @@ llaves-*.json
 __pycache__/
 .venv/
 *.log
+mejora/unsloth_compiled_cache/

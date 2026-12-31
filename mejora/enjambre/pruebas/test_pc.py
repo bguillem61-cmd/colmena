@@ -1,0 +1,208 @@
+"""El taller de PC, sin tarjeta. Lo que solo es cuenta va siempre. Lo que necesita el motor oficial y Unsloth se hace si están: con un Qwen3.6 minúsculo en 4 bits de verdad.
+
+    LLAMA_DIR=… LLAMA_SRC=… TOKENIZER_QWEN=…/tokenizer.json PYTHON_CON_UNSLOTH -m pytest -q enjambre/pruebas/test_pc.py
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+import diminuto as di
+from enjambre import aprender_pc as pc
+from enjambre import mesa, motor_llama
+from enjambre import paquetes as pq
+from entrenar import formatos as fo
+from entrenar import modelos
+from entrenar import ruido as ru
+
+MU = ru.Muestreo(1000, 100, 64)
+MEJORA = Path(__file__).resolve().parents[2]
+
+
+# --- El sorteo ---
+
+
+def test_los_numeros_del_sorteo_son_los_de_c():
+    """Sacados con g++: std::uniform_real_distribution<double>(0, 1) sobre std::mt19937, que es lo que usa llama_sampler_dist."""
+    for s, esperado in ((1, [0.99718480823026556, 0.93255736136816547, 0.128124447772306]), (12345, [0.89015471328273787, 0.13070729405534817, 0.039759496502559354]),
+                        (4294967294, [0.10184899170898529, 0.94789751258733013, 0.82893340139475558])):
+        assert pc.sorteos(s, 3).tolist() == esperado == motor_llama.sorteos(s, 3).tolist()
+    assert pc.semilla32(-1) == 0 and pc.semilla32((7 << 32) | 7) == 0 and pc.semilla32(M := 0xFFFFFFFF) == M - 1  # con 2^32-1 el motor elegiría él la semilla
+
+
+def _a_mano(l: list[float], u: float) -> int:
+    """Como lo hace el motor: por orden de número, con el corte, y sumando hasta llegar a u."""
+    m = max(l)
+    dentro = [(i, x) for i, x in enumerate(l) if x >= m + np.log(0.1)]
+    p = np.exp(np.array([x - m for _, x in dentro]))
+    return dentro[int(np.searchsorted(p.cumsum(), u * p.sum()))][0]
+
+
+def test_sortear_es_lo_que_hace_el_motor():
+    g = np.random.default_rng(3)
+    L = torch.from_numpy(g.normal(0, 2.5, (400, 90)).astype(np.float32))
+    L[:50] = L[:50].round()  # empates
+    u = torch.from_numpy(g.random(400))
+    v, i = L.topk(64)
+    ids, dentro, lugar, o = pc.sortear(v, i, u, MU)
+    assert o.tolist() == [_a_mano(l, float(x)) for l, x in zip(L.tolist(), u)]
+    assert torch.equal(ids.gather(1, lugar[:, None])[:, 0], o) and bool(dentro.gather(1, lugar[:, None]).all())
+
+
+def test_la_lejania_separa_un_decimal_de_otro_modelo():
+    g = torch.Generator().manual_seed(1)
+    L, u = torch.randn(8000, 200, generator=g) * 2.5, torch.rand(8000, generator=g, dtype=torch.float64)
+    v, i = L.topk(64)
+    lejos = {}
+    for ruido in (0.0, 0.05, 1.0):
+        w, j = (L + ruido * torch.randn(L.shape, generator=g)).topk(64)
+        o = pc.sortear(w, j, u, MU)[3]
+        lejos[ruido] = (float((pc.lejania(v, i, u, o, MU) > 0.02).double().mean()), float((o != pc.sortear(v, i, u, MU)[3]).double().mean()))
+    assert lejos[0.0] == (0, 0) and lejos[0.05][0] < 0.002 < 0.05 < lejos[0.05][1] and lejos[1.0][0] > 0.4, lejos
+
+
+def test_un_bucle_se_corta_donde_siempre():
+    g = np.random.default_rng(5)
+    for b in (1, 3, 5, 24):
+        f = [*g.integers(0, 50, 40).tolist(), *(g.integers(0, 50, b).tolist() * 200)][:400]
+        n = next(k for k in range(1, len(f) + 1) if ru.en_bucle(f[:k]))
+        assert pc.donde_se_repite(f) == n
+        c = motor_llama.Bucles(1)
+        c.nueva(0)
+        assert next(k for k, t in enumerate(f, 1) if c.pon(np.array([0]), np.array([t]))[0]) == n
+    assert pc.donde_se_repite(list(range(500))) is None and pc.donde_se_repite([1] * 95) is None
+
+
+# --- Lo aprendido, para el motor ---
+
+CONF = {"model_type": "qwen3_5_moe_text", "hidden_size": 256, "num_hidden_layers": 4, "num_attention_heads": 4, "num_key_value_heads": 2, "head_dim": 64, "vocab_size": 248320,
+        "linear_num_key_heads": 2, "linear_num_value_heads": 4, "linear_key_head_dim": 64, "linear_value_head_dim": 64, "linear_conv_kernel_dim": 4, "moe_intermediate_size": 256,
+        "shared_expert_intermediate_size": 256, "num_experts": 8, "num_experts_per_tok": 2, "layer_types": ["linear_attention"] * 3 + ["full_attention"], "tie_word_embeddings": False}
+
+
+def test_lo_aprendido_va_y_vuelve(tmp_path):
+    pytest.importorskip("gguf")
+    formas = modelos.tensores_peft(CONF, "todo", 16)
+    x = np.random.default_rng(1).normal(0, 1, pq.tamano(formas)).astype(np.float32)
+    f = pc.anadido_gguf(x, formas, CONF, 16, tmp_path / "a.gguf")
+    assert np.array_equal(pc.plano_de(f, formas, CONF), x)
+    pq.guardar_copia(x, formas, tmp_path / "peft", "solo-pruebas", 16, 32)
+    assert np.array_equal(pc.plano_de(tmp_path / "peft" / "adapter_model.safetensors", formas, CONF), x)
+
+
+def test_lo_aprendido_es_lo_del_conversor_oficial(tmp_path):
+    """El fichero que se publica sale del conversor de llama.cpp: el del taller tiene que llevar los mismos números en los mismos sitios."""
+    src = Path(os.environ.get("LLAMA_SRC", "/root/herr/llama-src"))
+    if not (src / "convert_lora_to_gguf.py").exists():
+        pytest.skip("falta LLAMA_SRC")
+    from entrenar.convertir import convertir, leer_gguf
+
+    formas = modelos.tensores_peft(CONF, "todo", 16)
+    x = np.random.default_rng(1).normal(0, 1, pq.tamano(formas)).astype(np.float32)
+    pq.guardar_copia(x, formas, tmp_path / "peft", "solo-pruebas", 16, 32)
+    base = tmp_path / "base"
+    fo.guardar_json(base / "config.json", CONF | {"architectures": ["Qwen3_5MoeForCausalLM"], "max_position_embeddings": 8192, "rms_norm_eps": 1e-6, "mtp_num_hidden_layers": 1,
+                                                  "rope_parameters": {"rope_type": "default", "rope_theta": 1e7, "partial_rotary_factor": 0.25, "mrope_section": [4, 2, 2]}})
+    convertir(tmp_path / "peft", base, src, tmp_path / "oficial.gguf")
+    from gguf import GGUFReader
+
+    mio = {t.name: np.array(t.data).reshape(tuple(int(d) for d in reversed(t.shape[:2]))) for t in GGUFReader(str(pc.anadido_gguf(x, formas, CONF, 16, tmp_path / "a.gguf"))).tensors}
+    oficial = leer_gguf(tmp_path / "oficial.gguf")[1]
+    assert set(mio) == set(oficial) and all(np.array_equal(mio[n].astype(np.float16), oficial[n]) for n in oficial)
+
+
+# --- Con el motor y Unsloth de verdad, y un modelo minúsculo ---
+
+SRC, LLAMA = Path(os.environ.get("LLAMA_SRC", "/root/herr/llama-src")), Path(os.environ.get("LLAMA_DIR", "/root/herr/llama/ubuntu-x64/llama-b13368"))
+TOKENIZER = Path(os.environ.get("TOKENIZER_QWEN", "/root/herr/etapa2/qwen36/tokenizer.json"))
+
+
+@pytest.fixture(scope="module")
+def enano(tmp_path_factory):
+    """Un Qwen3.6 con cuatro capas y ocho especialistas, el vocabulario de verdad y los pesos al azar, pasado a 4 bits por los programas oficiales."""
+    pytest.importorskip("unsloth")
+    for f in (SRC / "convert_hf_to_gguf.py", LLAMA / "llama-quantize", LLAMA / "llama-server", TOKENIZER):
+        if not f.exists():
+            pytest.skip(f"falta {f}")
+    d = tmp_path_factory.mktemp("enano")
+    subprocess.run([sys.executable, Path(__file__).with_name("enano_qwen36.py"), d / "hf", TOKENIZER.parent], check=True, capture_output=True)
+    amb = os.environ | {"PYTHONPATH": str(SRC / "gguf-py"), "LD_LIBRARY_PATH": str(LLAMA), "OMP_NUM_THREADS": "1"}
+    subprocess.run([sys.executable, SRC / "convert_hf_to_gguf.py", d / "hf", "--no-mtp", "--outtype", "bf16", "--outfile", d / "bf16.gguf"], check=True, capture_output=True, env=amb)
+    subprocess.run([LLAMA / "llama-quantize", d / "bf16.gguf", d / "enano.gguf", "Q4_K_M", "2"], check=True, capture_output=True, env=amb)
+    shutil.rmtree(d / "hf")
+    (d / "bf16.gguf").unlink()
+    os.environ["LLAMA_DIR"] = str(LLAMA)
+    return d
+
+
+@pytest.fixture(scope="module")
+def taller(enano):
+    base = pc.preparar_base(enano / "enano.gguf", enano / "base")
+    conf = json.loads((base / "config.json").read_text())
+    man = json.loads((MEJORA / "datos" / "grande" / "manifiesto.json").read_text())
+    banco = {x["id"]: x for x in list(fo.leer_jsonl(MEJORA / "datos" / "grande" / "practica.jsonl"))[:6]}
+    aj = mesa.AJUSTES | {"objetivo": "escrita", "formato": "q4", "max_fichas": 40, "respuestas": 4, "kl_cada": 2, "filtrar": "no", "tope_ficha": 3.0}
+    pc.TallerPC.motor = {"hilos": 2}
+    return pc.TallerPC(base, {"ajustes": aj, "azar": "5a" * 32, "formas": {n: list(f) for n, f in modelos.tensores_peft(conf, "todo", 16).items()}}, man, "ab" * 32, banco, aparato="cpu",
+                       corrector="diminuto:corregir_a_suertes", filas=4)
+
+
+def test_el_vocabulario_sale_del_propio_fichero(enano, taller):
+    from entrenar.plantilla import Fichero
+
+    a, b = Fichero(enano / "base"), Fichero(TOKENIZER)
+    for x in list(fo.leer_jsonl(MEJORA / "datos" / "grande" / "practica.jsonl"))[::40]:
+        assert a.fichas(x["enunciado"]) == b.fichas(x["enunciado"])
+    assert di.corregir_a_suertes(None, "x") is not None
+
+
+def test_escribe_aprende_y_otro_le_da_la_razon(taller):
+    t = taller
+    x = pq.plano_inicial(t.formas, t.azar) + np.random.default_rng(0).normal(0, 0.03, pq.tamano(t.formas)).astype(np.float32)
+    t.poner(x)
+    cab, g = t.resolver(0, [{"j": j, "i": j} for j in range(6)])
+    assert t.esc.rapido and cab["grupos"] and np.linalg.norm(g) > 0 and all(y["x"] != "eog" or y["z"] in t.man["fin"] for q in cab["respuestas"] for y in q["r"])
+    r, h = t.repasar(json.loads(json.dumps(cab)))
+    assert r["notas_iguales"] == 1.0 and r["cambiadas"] == cab["cambiadas"] and float(g @ h / np.linalg.norm(g) / np.linalg.norm(h)) > 0.999
+    t.poner(pq.plano_inicial(t.formas, t.azar))  # con otro añadido, lo escrito no se reconoce
+    otra, _ = t.repasar(cab)
+    assert otra["cambiadas"] > 2 * cab["cambiadas"], (otra, cab["cambiadas"])
+
+
+def test_el_escritor_rapido_y_el_servidor_escriben_lo_mismo(taller):
+    from abierto.escribir import Peticion
+
+    t = taller
+    t.poner(pq.plano_inicial(t.formas, t.azar))
+    ps = [Peticion(t.entradas[e], s) for e in t.ids for s in range(5, 9)] + [Peticion(t.entradas[t.ids[0]], 1, azar=False)]
+    a = t.esc.escribir(ps)
+    t.esc.rapido = False
+    b = t.esc.escribir(ps)
+    t.esc.rapido = True
+    # Los pesos son al azar y casi todas las fichas están empatadas: algún decimal separa alguna. Las que empiezan igual siguen igual, y son casi todas.
+    assert sum(x == y for x, y in zip(a, b)) >= 0.7 * len(ps), [(len(x["f"]), len(y["f"])) for x, y in zip(a, b)]
+    assert all(x["f"][:1] == y["f"][:1] for x, y in zip(a, b))
+
+
+def test_si_el_escritor_rapido_no_puede_sigue_el_servidor(taller, monkeypatch, capfd):
+    from abierto.escribir import Peticion
+
+    t = taller
+    monkeypatch.setattr(pc.sys, "executable", "/bin/false")
+    r = t.esc.escribir([Peticion(t.entradas[t.ids[0]], 3)])
+    assert r[0]["f"] and not t.esc.rapido and "se sigue con el servidor" in capfd.readouterr().out
+    t.esc.rapido = True
+
+
+def test_lo_pequeno_va_en_32_bits(taller):
+    from entrenar import modelo as mo
+
+    m = mo.sin_envoltorio(taller.m).model
+    assert m.layers[0].linear_attn.A_log.dtype == m.layers[3].mlp.gate.weight.dtype == m.norm.weight.dtype == torch.float32

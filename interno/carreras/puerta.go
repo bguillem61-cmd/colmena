@@ -2,12 +2,15 @@ package carreras
 
 import (
 	"bufio"
+	"compress/gzip"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"colmena/interno/premios"
 )
@@ -60,13 +63,37 @@ func (g *Guarda) getFichero(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// escrito enseña lo que escribió un equipo. El nombre lo dice quien pregunta: solo vale si es justo el de uno de esos ficheros.
+// escrito enseña lo que escribió un equipo. El nombre lo dice quien pregunta: solo vale si es justo el de uno de esos ficheros. Está comprimido: a quien lo sabe
+// abrir se le da así, y a los demás, abierto.
 func (g *Guarda) escrito(w http.ResponseWriter, r *http.Request, ruta string) {
-	if !reEscrito.MatchString(ruta) {
+	k := g.carrera(r.PathValue("id"))
+	if k == nil || !reEscrito.MatchString(ruta) {
 		noEsta(w)
 		return
 	}
-	g.servir(w, r, ruta)
+	f, err := os.Open(filepath.Join(k.dir, filepath.FromSlash(ruta)+premios.Comprimido))
+	if err != nil {
+		noEsta(w)
+		return
+	}
+	defer f.Close()
+	c := w.Header()
+	c.Set("Content-Type", "application/json; charset=utf-8")
+	c.Add("Vary", "Accept-Encoding")
+	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		c.Set("Content-Encoding", "gzip")
+		if i, err := f.Stat(); err == nil {
+			c.Set("Content-Length", strconv.FormatInt(i.Size(), 10))
+		}
+		io.Copy(w, f)
+		return
+	}
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		noEsta(w)
+		return
+	}
+	io.Copy(w, z)
 }
 
 // servir enseña un fichero de una carrera. ruta la elige este programa, nunca quien pregunta.

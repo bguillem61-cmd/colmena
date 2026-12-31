@@ -28,7 +28,9 @@ podría leer lo que la gente escribe en ella. Por eso la página dice quién lle
 Por tu puerta puede contestar cualquiera que se anuncie con su firma, esté o no en la lista que trae el programa. Tu puerta
 enseña esos anuncios y los copia de otras. Puede callarse uno, pero no inventarlo ni cambiarlo: quien pregunta comprueba la
 firma. Quien acaba de llegar tiene menos sitio, y nadie puede llenar la lista él solo. No tienes que decidir quién entra. Si
-quieres que tu servidor también conteste, mira [contestar.md](contestar.md).
+quieres que tu servidor también conteste, mira [contestar.md](contestar.md): pide mucha más memoria.
+
+Tu puerta también dice dónde hay mesas, a quien quiere [enseñar a la IA](ensenar.md). Las mesas se apuntan solas, igual que quien contesta.
 
 Todo lo que carga la página sale de tu puerta, y los datos se los pregunta primero a ella. Con ella sola funciona. A las puertas que trae
 `red.json`, que hoy son de la empresa, solo les pregunta mientras la tuya diga que contestan. También lee la cadena por sus accesos públicos, que son

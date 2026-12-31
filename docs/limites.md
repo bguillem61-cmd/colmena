@@ -4,9 +4,9 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 
 ## Control
 
-- El primer día la empresa del proyecto lleva los 9 puestos que aprueban los pagos, las puertas de entrada, los
-  equipos que contestan a personas, la web, las claves con las que se publica el programa y las que dan órdenes a sus
-  servidores. Los 9 puestos protegen de averías, no de la propia empresa.
+- El primer día la empresa del proyecto lleva los 9 puestos que aprueban los pagos, las puertas de entrada, la mesa en la que
+  se enseña a la IA, los equipos que contestan a personas, la web, las claves con las que se publica el programa y las que dan
+  órdenes a sus servidores. Los 9 puestos protegen de averías, no de la propia empresa.
 - Están en 3 servidores, con 3 puestos cada uno. Quien robara un servidor entero podría frenar los pagos durante un año o más, y
   los otros 6 puestos no podrían echarlo. Mientras no caduquen otros puestos no podría crear pagos falsos. Cuando caducan, son
   para quien más ha trabajado de quienes los pidan: si solo los pide él, acabaría mandando. Por eso, antes del
@@ -53,8 +53,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   a contestar: puede hacerlo cualquiera, y hoy nadie más lo hace. Los puestos callados se pueden ocupar a los 67 días. Con
   seis ocupados la red volvería a pagar, también lo que quedó pendiente. Lo hemos probado en una sola máquina, con programas
   nuestros haciendo de otras personas. La IA de cada ordenador seguiría funcionando todo ese tiempo.
-- Para eso hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos. Al principio nadie
-  más puede comprobarlos, y sin comprobar no cobra nadie.
+- Para eso hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA de hoy, 32 GB
+  de memoria o una tarjeta gráfica de 24 GB. Al principio nadie más puede comprobarlos, y sin comprobar no cobra nadie.
 - Cada ordenador que ayuda guarda las cuentas de todas las semanas pagadas, y basta con que las conserve uno. Si no las tuviera
   nadie, la red seguiría, pero durante unas semanas solo comprobarían los puestos, y lo que alguien hubiera gastado en esas
   semanas volvería a contar como no gastado.
@@ -137,22 +137,45 @@ cualquiera:
 - Quien lleva una puerta que no es nuestra enseña la misma lista. ¿Tiene las mismas obligaciones?
 - La edad (18 años), decir que contesta una IA y marcar los textos: ¿a quién le toca cuando contesta otro?
 - ¿Se le puede pedir a quien contesta que acepte unas normas sin que eso sea pedirnos permiso?
+- Quien enseña a la IA deja público para siempre lo que hace su ordenador, con la dirección de su cartera. ¿Qué hay que decirle antes,
+  y qué pasa si pide que se borre?
+- La mayor parte de las monedas será para quien enseña. ¿Cambia algo frente a pagar por examinar a la IA?
 
 ## La IA
 
-- Es un modelo pequeño. Se equivoca, y mucho más que los grandes servicios comerciales.
-- Más ordenadores no la hacen más rápida para quien pregunta. Permiten más ejercicios y más exámenes a la vez.
-- Una mejora solo se anuncia si gana un examen con preguntas nuevas. Si no gana, se publica igual y se queda la base.
-- El entrenamiento se hace en una tarjeta gráfica alquilada, no en los ordenadores de voluntarios.
+- Se equivoca. No la hemos comparado con los grandes servicios comerciales.
+- Lo que se le ha enseñado le sirve sobre todo para lo que practicó: cuentas, tablas y textos, en inglés. En conocimiento general y
+  español baja un poco, 0,9 puntos de cada 100 (entre 0,1 y 1,8). En 90 tipos de ejercicio en español no hay cambio claro. Está en
+  [los resultados](problema-abierto.md#5-resultados).
+- Contesta más largo que antes. En lo que practicó, de 584 a 997 trozos de palabra por respuesta: tarda más.
+- Con este modelo solo hemos hecho una carrera, en ordenadores alquilados por nosotros. No sabemos cuánto cambiaría otra. Que varios
+  equipos enseñen más que uno solo lo hemos medido con un modelo más pequeño.
+- Más ordenadores no la hacen más rápida para quien pregunta. Sirven para enseñarle y examinarla más.
+- Que lo aprendido pase a ser la IA de todos lo deciden seis de los nueve puestos, con siete días de aviso. La nota del examen se publica
+  entera, salga como salga, pero el contrato no les obliga a hacerle caso.
 - La marca que llevan los textos es una pista, no una prueba. Falla en textos cortos o reescritos.
 - Los nueve puestos podrán cambiar el modelo, con siete días de aviso. Los programas ya saben cambiar solos sin tocar lo ganado, pero en la
   moneda de verdad los puestos no lo aprobarán hasta haber hecho un cambio entre dos modelos de verdad en la de prueba. Lo hemos
   probado en una sola máquina con modelos de mentira. Con dos de verdad solo hemos probado que un servidor pasa de uno a otro.
-- Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: durante unos días hacen falta unos gigas más de disco. Si no
-  caben los dos, o el nuevo pide más memoria de la que tienes, el programa te lo dice y deja de trabajar.
+- Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: si cambia entero, durante unos días hacen falta otros 20 GB o más
+  de disco. Si no caben los dos, o el nuevo pide más memoria de la que tienes, el programa te lo dice y deja de trabajar.
 - El día del cambio, la web puede estar un rato sin contestar: los equipos cierran un modelo y abren el otro, y lo hacen todos a la vez.
 - La red puede hacer dos trabajos a la vez y los puestos deciden cuánto vale cada uno. Si se equivocan, uno saldría mejor que el otro. El
   programa los hace por turnos, pero alguien podría cambiarlo para hacer solo el que más da.
+
+## Enseñar a la IA
+
+- Solo se puede desde Linux y con una tarjeta de NVIDIA de 12 GB o más ([qué hace falta](ensenar.md)).
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, no gente que no se conoce. Cobrar por enseñar solo lo hemos probado en
+  una cadena de mentira.
+- Dos tarjetas de casa distintas, una RTX 3090 y una RTX 5090, se dieron la razón en todo lo que se repasaron. Con otras no lo hemos medido.
+- Hoy no hay ninguna mesa de otra gente. Si solo están las nuestras y se apagan, la carrera se para.
+- En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos, y hoy son de la empresa.
+- Se paga por lo que la IA escribe en los ejercicios que enseñan algo. Eso premia alargar las respuestas, mientras el repaso no lo note.
+- Quien repasa podría copiar lo que ya está publicado en vez de rehacerlo, y dos personas de acuerdo podrían avalarse si el sorteo las
+  junta. Con pocos equipos es más fácil.
+- Si se repasa poco, parte del trabajo bien hecho se queda sin cobrar.
+- Si faltan los registros de la carrera al cerrar una semana, esa semana no cobra nadie por enseñar.
 
 ## Comprobaciones
 
@@ -163,17 +186,17 @@ cualquiera:
   cobras nada de esa semana, aunque hayas trabajado bien. Al principio le pasará a más de uno. Si trabajas menos de dos horas a la
   semana y el árbitro mira 10 de cada 100 trabajos, de media cobrarás un tercio menos de lo que te toca (calculado).
 - Las respuestas muy cortas no dan monedas aunque estén bien, porque cualquiera podría tenerlas preparadas.
-- Si a quien repasa no le sale lo mismo y nadie confirma tu trabajo, ese trabajo no se paga. Entre dos ordenadores honrados
-  de tipos distintos pasó en 1 de 98 respuestas de verdad. Las de ahora son casi el doble de largas, así que puede pasar algo más.
-  Con tarjetas gráficas no lo hemos medido.
+- Si a quien repasa no le sale lo mismo y nadie confirma tu trabajo, ese trabajo no se paga. Con el modelo pequeño de antes, entre dos
+  ordenadores honrados de tipos distintos pasó en 1 de 98 respuestas. Con el de hoy lo hemos mirado muy poco: 16 respuestas escritas
+  con un procesador y repasadas con una tarjeta gráfica, y no pasó en ninguna.
 - Si el árbitro se equivoca, puede dejar sin pagar un trabajo bueno y castigar durante esa semana a quien lo repasó bien.
   Antes de decir que algo está mal repite la cuenta entera, y hoy los árbitros son de la empresa.
 - Puede haber más árbitros, con sus propios ordenadores. Se reparten los trabajos, así que casi siempre mira cada uno solo uno:
   un árbitro que mintiera podría dar por bueno trabajo inventado. Por eso solo lo será gente de confianza, y la lista va escrita
   en el programa: cambiarla pide que los nueve puestos cambien de versión a la vez.
 - Seis puestos de acuerdo mandan más que los árbitros. No es un poder nuevo: seis puestos ya pueden pagar a quien quieran.
-- Hay trampas que todavía salen mejor que trabajar bien. Las cifras son de simulaciones hechas con 96 respuestas de verdad a los
-  ejercicios con los que empezará la red; en la red no lo hemos visto. Dicen cuántas veces se cobra lo que cobraría un ordenador honrado
+- Hay trampas que todavía salen mejor que trabajar bien. Las cifras son de simulaciones hechas con 96 respuestas de verdad del modelo
+  pequeño de antes; en la red no lo hemos visto, y con el de hoy no lo hemos vuelto a medir. Dicen cuántas veces se cobra lo que cobraría un ordenador honrado
   por el mismo cálculo:
   - Cambiar una palabra donde la IA dudaba, para que siga con un texto muy repetitivo que se adivina casi sin calcular: hasta 2,8 veces.
     Con una tarjeta gráfica podría pasar de 4. No sabemos evitarlo: un ordenador honrado de otro tipo también cambia alguna palabra sin
@@ -231,12 +254,16 @@ cualquiera:
 ## Instalación
 
 - Windows y Mac avisan de que el programa no está firmado. Algunos equipos con Windows lo bloquean.
-- Hacen falta 8 GB de memoria. No funciona en móviles ni en Mac con procesador Intel.
+- Para ayudar examinando a la IA o contestando con ella hacen falta 32 GB de memoria, o una tarjeta gráfica de 24 GB. Con 8 GB, el
+  programa usa en privado una IA más pequeña y pregunta a la grande por la red, pero no puede ayudar a examinarla.
+- En Windows y en Mac no hemos probado todavía el programa con la IA grande.
+- No funciona en móviles ni en Mac con procesador Intel.
 
 ## De qué depende
 
 Arbitrum (un consejo elegido puede intervenir en emergencias), drand, Let's Encrypt, GitHub, las empresas de
-servidores y quien publicó el modelo base.
+servidores y Alibaba, que publicó el modelo base. Quien enseña depende además de Unsloth, de NVIDIA y de los sitios de los que
+se bajan sus piezas.
 
 También de sslip.io, un servicio gratuito de otra gente que da nombre a nuestros servidores mientras no tengan uno propio. Si
 falla, el programa llega igual y la página prueba con las direcciones numéricas, pero esos nombres se quedan sin renovar su

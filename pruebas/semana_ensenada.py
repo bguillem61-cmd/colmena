@@ -260,7 +260,7 @@ def poner_nota(d, red, fred, R, k, x, conf, serv, puertos):
     r.paso("quien redacta la nota ve que los puestos la firmarían", "OJO" not in buena and f"Aprueba la nota de la semana {CON_NOTA}" in buena, "sin avisos", f"{ojo(buena)}, {tarda()}")
     r.paso("una nota con una milésima más de la que sale no la firmaría nadie", "al repetir la cuenta salen" in ojo(mala), "un aviso", f"{ojo(mala)}, {tarda()}")
     for s in serv:
-        (d / s / "decisiones.json").write_text(json.dumps({"permitidas": [json.loads((d / f"accion-{q}.json").read_text()) for q in ("falsa", "nota")]}))
+        (d / s / "decisiones.json").write_text(json.dumps({"permitidas": [json.loads((d / f"accion-{q}.json").read_text()) for q in ("nota", "falsa")]}))
     firman = lambda q: sum(len(z.get("firman") or ()) for z in json.loads(r.corre([red, "silla", "accion", "ver", d / f"accion-{q}.json", *yo, "--json"]).stdout)["acciones"])
     r.espera("seis puestos repiten la cuenta y firman la nota", lambda: firman("nota") >= 6, 60)
     r.corre([red, "silla", "accion", "enviar", d / "accion-nota.json", *yo, "--paga", d / "clave-despliegue", "--si"])

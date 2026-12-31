@@ -15,7 +15,7 @@ const PERMITIDAS: [RegExp, string][] = [
   [/^http:\/\/www\.w3\.org\/2000\/svg$/, "el nombre de un formato: nadie lo visita"],
   [/^http:\/\/(127\.0\.0\.1|localhost):?(7789\/v1(\/chat\/completions)?)?$/, "este mismo ordenador"],
   [/^https:\/\/arbiscan\.io\/$/, "un enlace para quien quiera ver los contratos; no es nuestro"],
-  [/^https:\/\/huggingface\.co\/Qwen\/Qwen3\.5-4B$/, "de dónde sale el modelo base; no es nuestro"],
+  [/^https:\/\/huggingface\.co\/Qwen\/(Qwen3\.5-4B|Qwen3\.6-35B-A3B)$/, "de dónde salen los modelos base; no son nuestros"],
 ];
 
 test("no nombra ninguna dirección de fuera que no sepamos", () => {

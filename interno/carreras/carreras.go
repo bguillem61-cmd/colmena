@@ -43,17 +43,18 @@ type Config struct {
 
 // Limites que protegen al puesto.
 type Limites struct {
-	Total    int64         // bytes de todos los registros juntos
+	Total    int64         // bytes de todos los registros juntos, tal como se guardan
+	Libre    int64         // bytes que se dejan siempre libres en el disco, para lo demás que hace un puesto
 	Carreras int           // las que se guardan a la vez
 	Seguidas int           // de una misma mesa que abre, las que se guardan a la vez
 	Peticion time.Duration // lo que se espera a que alguien conteste entero
 	Vuelta   time.Duration // lo que se le dedica a cada uno en una vuelta
-	Python   time.Duration // lo que se espera a que acabe la comprobación
+	Python   time.Duration // lo que se espera a que acabe la comprobación, además de un segundo por cada 50 KB guardados
 }
 
-// LimitesNormales: diez GB son unos 2.500 millones de fichas escritas, tres veces lo que escribieron los cuatro equipos del 30 de diciembre si
-// hubieran seguido la semana entera.
-var LimitesNormales = Limites{Total: 10 << 30, Carreras: 8, Peticion: time.Minute, Vuelta: 5 * time.Minute, Python: 2 * time.Hour}
+// LimitesNormales. Con las respuestas de los cuatro equipos del 30 de diciembre, comprimidas, cada mil millones de fichas son 0,44 GB; cada equipo que no pare
+// en toda la semana escribe unos 800 millones. Manda el disco libre, y el tope es por si a alguien le da por llenarlo.
+var LimitesNormales = Limites{Total: 100 << 30, Libre: 8 << 30, Carreras: 8, Peticion: time.Minute, Vuelta: 5 * time.Minute, Python: 2 * time.Hour}
 
 // Comprobada es lo que dice «enjambre.cadena comprobar» de unos registros: que cuadran, hasta qué apunte, y qué notas no son las del corrector.
 type Comprobada struct {
@@ -367,12 +368,17 @@ func (g *Guarda) comprobar(ctx context.Context, k *carrera, r *premios.Registros
 	if err := os.Mkdir(escritos, 0o755); err != nil {
 		return nil, err
 	}
+	var ocupan int64
 	for _, x := range r.Escritos(desde, hasta) {
-		if err := enlazar(filepath.Join(k.dir, premios.DRespuestas, x.Fichero), filepath.Join(escritos, x.Fichero)); err != nil {
+		de := filepath.Join(k.dir, premios.DRespuestas, x.Fichero+premios.Comprimido)
+		if err := enlazar(de, filepath.Join(escritos, x.Fichero+premios.Comprimido)); err != nil {
 			return nil, err
 		}
+		if i, err := os.Stat(de); err == nil {
+			ocupan += i.Size()
+		}
 	}
-	c, fin := context.WithTimeout(ctx, g.l.Python)
+	c, fin := context.WithTimeout(ctx, g.l.Python+time.Duration(ocupan/lento)*time.Second)
 	defer fin()
 	dice, err := g.c.Comprobar(c, d, desde, hasta)
 	if err != nil {
@@ -411,7 +417,7 @@ func (k *carrera) leerHechas() {
 // faltan dice cuáles de esos ficheros no están aquí. Que sean los que dice la cadena se mira al guardarlos y otra vez al contar.
 func (k *carrera) faltan(l []premios.Escrito) (r []premios.Escrito) {
 	for _, x := range l {
-		if _, err := os.Stat(filepath.Join(k.dir, premios.DRespuestas, x.Fichero)); err != nil {
+		if _, err := os.Stat(filepath.Join(k.dir, premios.DRespuestas, x.Fichero+premios.Comprimido)); err != nil {
 			r = append(r, x)
 		}
 	}

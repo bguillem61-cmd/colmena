@@ -1,6 +1,7 @@
 package carreras
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"errors"
@@ -43,7 +44,7 @@ func (c *comprobadorFalso) comprobar(_ context.Context, carpeta string, desde, h
 		return r, fmt.Errorf("%w: %w", ErrNoCuadra, err)
 	}
 	for _, y := range x.Escritos(desde, hasta) {
-		b, err := os.ReadFile(filepath.Join(carpeta, premios.DRespuestas, y.Fichero))
+		b, err := premios.LeerEscrito(carpeta, y.Fichero)
 		if err != nil || sobre.ID(b) != y.Sha256 {
 			return r, fmt.Errorf("%w: falta %s", ErrNoCuadra, y.Fichero)
 		}
@@ -276,13 +277,23 @@ func TestTopes(t *testing.T) {
 	m := httptest.NewServer(grande)
 	defer m.Close()
 	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
-		x.Mesas, x.Limites = mesas(append(us, m.URL)...), &Limites{Total: 300_000, Carreras: 7, Peticion: time.Second, Vuelta: 20 * time.Second}
+		x.Mesas, x.Limites = mesas(append(us, m.URL)...), &Limites{Total: 60_000, Carreras: 7, Peticion: time.Second, Vuelta: 20 * time.Second}
 	})
 	for range 3 {
 		g.Paso(ctx)
 	}
-	if g.ocupa > 300_000 || g.ocupa < 100_000 {
+	if g.ocupa > 60_000 || g.ocupa < 20_000 {
 		t.Errorf("ocupa %d bytes", g.ocupa)
+	}
+	// Con el disco casi lleno no se guarda nada más: lo que queda es para lo demás que hace un puesto.
+	g = guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Limites = mesas(us...), &Limites{Total: 1 << 30, Libre: 1 << 60, Carreras: 7, Peticion: time.Second, Vuelta: 20 * time.Second}
+	})
+	if g.Paso(ctx); len(g.Todas()) != 0 {
+		t.Error("guarda más con el disco lleno")
+	}
+	if err := g.cabe(1, false); err == nil || !strings.Contains(err.Error(), "al disco de este puesto le quedan") {
+		t.Error(err)
 	}
 	g = guarda(t, &comprobadorFalso{}, func(x *Config) {
 		x.Mesas, x.Limites = mesas(us...), &Limites{Total: 1 << 30, Carreras: 4, Peticion: time.Second, Vuelta: 20 * time.Second}
@@ -423,8 +434,24 @@ func TestLaPuertaSoloEnsenaRegistros(t *testing.T) {
 	g.Rutas(m)
 	s := httptest.NewServer(m)
 	defer s.Close()
-	l, _ := filepath.Glob(filepath.Join(g.c.Dir, c.ID, premios.DRespuestas, "*.json"))
-	uno := filepath.Base(l[0])
+	l, _ := filepath.Glob(filepath.Join(g.c.Dir, c.ID, premios.DRespuestas, "*"))
+	uno := strings.TrimSuffix(filepath.Base(l[0]), premios.Comprimido)
+	// Se guarda comprimido, y a cada cual le llega entero: a quien sabe abrirlo y a quien no.
+	quiero, err := os.ReadFile(filepath.Join(c.Dir, premios.DRespuestas, uno))
+	if i, _ := os.Stat(l[0]); err != nil || uno == filepath.Base(l[0]) || i.Size() >= int64(len(quiero)) {
+		t.Errorf("no está comprimido: %s %v", l[0], err)
+	}
+	for _, sin := range []bool{false, true} {
+		h := &http.Client{Transport: &http.Transport{DisableCompression: sin}}
+		r, err := h.Get(s.URL + "/v1/carrera/" + c.ID + "/respuestas/" + uno)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(r.Body)
+		if r.Body.Close(); !bytes.Equal(b, quiero) || r.Uncompressed == sin {
+			t.Errorf("sin comprimir %v: llegan %d bytes de %d", sin, len(b), len(quiero))
+		}
+	}
 	for ruta, codigo := range map[string]int{
 		"/v1/carreras": 200, "/v1/carrera/" + c.ID + "/config": 200, "/v1/carrera/" + c.ID + "/apuntes.jsonl": 200, "/v1/carrera/" + c.ID + "/respuestas/" + uno: 200,
 		"/v1/carrera/" + c.ID + "/fichero?ruta=respuestas/" + uno: 200, "/v1/carrera/" + c.ID + "/apuntes?desde=2": 200, "/v1/carrera/" + c.ID + "/apuntes?desde=99999": 200, "/v1/carrera/" + c.ID + "/apuntes?desde=-4": 200,

@@ -9,6 +9,7 @@ cuál es el último apunte que entra, no queda nada que elegir: cada apunte llev
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import re
@@ -127,8 +128,9 @@ def ensenado(carpeta, ultimo: str, desde: int, hasta: int, malas=(), no_cobra=la
         if x["cuenta"] in fuera or no_cobra(x["cuenta"]) or not all(b for b, _ in dicen):
             continue
         f = Path(carpeta) / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json")
-        pide(f.exists(), f"falta lo que escribió {x['nombre']}")
-        b = f.read_bytes()
+        z = f.with_name(f.name + ".gz")  # un puesto lo guarda comprimido
+        pide(f.exists() or z.exists(), f"falta lo que escribió {x['nombre']}")
+        b = f.read_bytes() if f.exists() else gzip.decompress(z.read_bytes())
         pide(hashlib.sha256(b).hexdigest() == x["resp"], f"lo que escribió {x['nombre']} no es lo que dice la cadena")
         try:
             hechos = ejercicios(leer(b), x["cuenta"], conf["ajustes"]["respuestas"], conf["ajustes"]["max_fichas"])
@@ -158,7 +160,7 @@ def bajar(base: str, conf_id: str, ultimo: str, desde: int, hasta: int, d: Path)
         f = x["nombre"].removesuffix(".sobre") + ".json"
         b = c2.bajar(f"{raiz}/respuestas/{f}")
         pide(hashlib.sha256(b).hexdigest() == x["resp"], f"lo que escribió {x['nombre']} no es lo que dice la cadena")
-        (d / "respuestas" / f).write_bytes(b)
+        (d / "respuestas" / (f + ".gz")).write_bytes(gzip.compress(b, 6))
     return conf, es
 
 

@@ -6,7 +6,8 @@
 
 Deja en R: cruce/NOMBRE-n.sobre (aportes enteros, para que otra máquina los rehaga) y pc-NOMBRE.json con lo medido. Clases de aporte, por su letra:
     n     honrado                      b     escrito con el modelo de partida, sin lo aprendido
-    m     del mentiroso (mentiroso.py) t     escrito a otra temperatura: respuestas más seguras y más parecidas entre sí
+    m     del mentiroso (mentiroso.py) t     escrito a temperatura 0,6: respuestas más seguras y más parecidas entre sí
+    c     escrito con otro modelo, Qwen3.5-4B en 4 bits
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import numpy as np
 
 from entrenar import formatos as fo
 from entrenar import modelos
+from entrenar import ruido as ru
 from entrenar.plantilla import leer_manifiesto
 
 from . import mesa
@@ -30,21 +32,23 @@ from .aprender_pc import TallerPC, plano_de, preparar_base
 
 MANIFIESTO = Path(__file__).resolve().parents[1] / "datos" / "grande" / "manifiesto.json"
 PRACTICA = MANIFIESTO.with_name("practica.jsonl")
+OTRO = Path("/w/pc/pesos/Qwen3.5-4B-Q4_K_M.gguf")  # para hacer trampas: el modelo pequeño, que escribe mucho más deprisa y con el mismo vocabulario
 
 
 def aporte(t: TallerPC, x: np.ndarray, clase: str, paso: int, cuantos: int) -> tuple[dict, np.ndarray | None]:
-    huecos = [{"j": j, "i": 100 * paso + j} for j in range(cuantos)]
+    """El gradiente es siempre el que toca, con las respuestas entregadas: lo que cambia es quién las ha escrito y cómo."""
+    huecos, gguf, mu = [{"j": j, "i": 100 * paso + j} for j in range(cuantos)], t.esc.gguf, t.esc.mu
     t.poner(x)
-    if clase == "b":  # lo escribe el de partida, y entrega el gradiente del que toca: es lo que haría quien no quiere cambiar de modelo
+    if clase in "bc":
         t.esc.poner(None)
-    elif clase == "t":
-        cuerpo = t.esc._cuerpo
-        t.esc._cuerpo = lambda p: cuerpo(p) | {"temperature": 0.6}
+    if clase == "c":
+        t.esc.gguf = OTRO
+    if clase == "t":
+        t.esc.mu = ru.Muestreo(600, mu.min_p_mil, mu.k)
     try:
         return t.resolver(paso, huecos)
     finally:
-        if clase == "t":
-            del t.esc._cuerpo
+        t.esc.gguf, t.esc.mu = gguf, mu
 
 
 def comparar(t: TallerPC, x: np.ndarray, sobre: bytes) -> dict:

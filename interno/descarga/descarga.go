@@ -69,6 +69,9 @@ func Modelo(ctx context.Context, datos string, man tipos.Manifiesto, avance func
 	return Fichero(ctx, CarpetaModelos(datos), x.Archivo, x.Sha256, x.Bytes, x.Fuentes, avance)
 }
 
+// Libre dice cuántos bytes quedan libres en el disco de una carpeta.
+func Libre(dir string) (uint64, error) { return espacioLibre(dir) }
+
 // Parche baja la mejora del manifiesto. Devuelve "" si el modelo no lleva ninguna.
 func Parche(ctx context.Context, datos string, man tipos.Manifiesto, avance func(hechos, total int64)) (string, error) {
 	x := man.Parche

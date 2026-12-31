@@ -15,6 +15,7 @@ Solo biblioteca estándar.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import struct
@@ -181,8 +182,8 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
 def _suyas(d: Path, x: dict, notas: Notas) -> bool:
     """Las respuestas de un aporte: que sean las del apunte (si no, Falsa) y si las notas que dice son las que son."""
     f = d / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json")
-    pide(f.exists(), f"falta {f.name}")
-    b = f.read_bytes()
+    pide(f.exists() or (z := f.with_name(f.name + ".gz")).exists(), f"falta {f.name}")
+    b = f.read_bytes() if f.exists() else gzip.decompress(z.read_bytes())  # un puesto las guarda comprimidas
     pide(cu.sha(b) == x["resp"], f"{f.name} no es lo que se entregó")
     try:
         cab = json.loads(b)
