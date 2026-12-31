@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798680092,
-   "modo": "ya",
-   "orden": "export PIDE=98680082479; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv/c/*/mesas /w/serv/c/*/carreras; ls /w/serv/c/*/ | tr '\"'\"'\\n'\"'\"' '\"'\"' '\"'\"''; python3 -c 'print(\"hecho 98680082479\")'",
-   "paquete": "mandos/c4-1798680092.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "28b870dd585e39f86492f849ebac07d3233eb732993c7c737467c55be612f2de"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798680114,
    "modo": "ya",
    "orden": "export PIDE=98680114504; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://171-226-4-87.sslip.io:12940; python3 -c 'print(\"hecho 98680114504\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798681127.tgz",
    "sha": "a7d251a2158d548f0b2a892e8858fd2146ced47c147458081cb6c0094a06dbb2",
    "firma": "cf4b3040b197839a16d53273d81d2f8474133d47b1a75bc0898c47f187005153"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798681170,
+   "modo": "ya",
+   "orden": "export PIDE=98681166430; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://171-226-4-87.sslip.io:12940; python3 -c 'print(\"hecho 98681166430\")'",
+   "paquete": "mandos/c4-1798681170.tgz",
+   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
+   "firma": "1691cacfacadf903e96d0af8137a49bb02cd626b10866237a329fe222a57eb43"
   }
  ]
 }
