@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "x1",
-   "numero": 1798707061,
-   "modo": "ya",
-   "orden": "export PIDE=98707060599; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/baja.log | cut -c1-90; echo MESA; tail -4 /w/r/verdad/mesa.log | cut -c1-300; echo ENSENA; tail -6 /w/r/verdad/ensena.log | cut -c1-300; ls /w/ensena /w/ensena/ensenar 2>/dev/null; tail -5 /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; df -h /w | tail -1' 50; python3 -c 'print(\"hecho 98707060599\")'",
-   "paquete": "mandos/x1-1798707061.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "13f2e306e2631f671b8683ca7c172f91cd4f14dbb39887ad848caea72f0b8b64"
-  },
-  {
-   "nombre": "x1",
    "numero": 1798707178,
    "modo": "ya",
    "orden": "export PIDE=98707177319; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -7 /w/r/verdad/ensena.log | cut -c1-260; tail -3 /w/r/verdad/mesa.log | cut -c1-200; tail -4 /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-260; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707177319\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/x1-1798707405.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "2a80e7ed846f48cde4f5c2f08d449661a7dd02c37e8a164bfd840596d72775a5"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798707453,
+   "modo": "ya",
+   "orden": "export PIDE=98707452984; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a \"aport\\|paso\\|entreg\\|examen\\|escrib\\|antes:\\|despues:\\|dentro\" /w/r/verdad/ensena.log /w/ensena/ensenar/registro.txt /w/ensena/registro.txt /w/r/verdad/mesa.log | tail -12 | cut -c1-280; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707452984\")'",
+   "paquete": "mandos/x1-1798707453.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "a9c56c030680a112d18a2f542b3086df735275fe072c1867eaccbdd40a2bbec2"
   }
  ]
 }
