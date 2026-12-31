@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798696283,
-   "modo": "ya",
-   "orden": "export PIDE=98696277873; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://142-126-82-146.sslip.io:35153 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://142-126-82-146.sslip.io:35167 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98696277873\")'",
-   "paquete": "mandos/z2-1798696283.tgz",
-   "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
-   "firma": "be9768ba5a44df879e723c0770e20c55af161a28c21d3c2f4be919482b1a0acd"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798696317,
    "modo": "ya",
    "orden": "export PIDE=98696317405; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza mesa -- red mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://142-126-82-146.sslip.io:35167 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 60 --minutos 60 --plazo 300 --relevo '{\"hasta\": 1798699036000}'; python3 -c 'print(\"hecho 98696317405\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "70cc007fea5a04be601cc95bb3077ceba519d313e830e5d9ca3648e89aced627"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798696752,
+   "modo": "ya",
+   "orden": "export PIDE=98696751710; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"pagad\\|cuentas publ\\|pagos\" /w/r/verdad/serv-a.log | tail -2 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-240' 30; python3 -c 'print(\"hecho 98696751710\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2a4a7e7bfbecbdd499557130481b1365807f24a0f8e69561a0b39372b3e033a9"
   }
  ]
 }
