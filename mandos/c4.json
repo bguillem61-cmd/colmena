@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "c4",
+   "numero": 1798677861,
+   "modo": "ya",
+   "orden": "export PIDE=98677861168; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira; python3 -c 'print(\"hecho 98677861168\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "cc642d38f0b6d71ae24bfe17fa398bb3ebf2645fc8e09f910dbc8de254f72333"
+  }
+ ]
+}
