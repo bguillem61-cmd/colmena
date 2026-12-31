@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798676713,
-   "modo": "ya",
-   "orden": "export PIDE=98676701528; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira mesa --lineas 3; python3 -c 'print(\"hecho 98676701528\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "62a59c7414d002911b935cea12fba3bc58578461d787b03b10b5ac5938bf68bd"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798676808,
    "modo": "ya",
    "orden": "export PIDE=98676807773; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=[0-9]+\" /w/r/verdad/serv-b.log | grep -aE \"propon|publicadas|cobra nadie|pagad|cierr|puntos\" | tail -4 | cut -c1-260; tail -2 /w/r/verdad/mesa.log' 25; python3 -c 'print(\"hecho 98676807773\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2ac4c6cfc56a80b1f7b30a36b5053478226c8404ad68f47bf7ae6829b9ee3f5a"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798677032,
+   "modo": "ya",
+   "orden": "export PIDE=98676995805; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u; RED_DATOS=/w/comprueba timeout 150 red comprobar --red /w/red/red.json --epoca 2 2>&1 | tail -14; for s in a b; do grep -h \"epoca=2\\|epoca=1 \" /w/r/verdad/serv-$s.log | tail -4 | cut -c1-260; done; date -u' 170; python3 -c 'print(\"hecho 98676995805\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "3b251f935fd862508311784a0096eb6081286841301c49095eccc24b30dd7a2e"
   }
  ]
 }
