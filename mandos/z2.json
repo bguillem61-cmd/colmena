@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798695303,
-   "modo": "ya",
-   "orden": "export PIDE=98695302679; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nP' 30; python3 -c 'print(\"hecho 98695302679\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "c6482674d75626685e3fc7dd7eead8d2e9e10673b3a133aead05be0926de506a"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798695459,
    "modo": "ya",
    "orden": "export PIDE=98695458808; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-6:])\nP\ntail -2 /w/r/verdad/serv-a.log | cut -c1-200' 30; python3 -c 'print(\"hecho 98695458808\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b6be16c764ceb3520a7afe652843e1bace81aa7cd64fdb84acea5aa9ce267cf1"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798696177,
+   "modo": "ya",
+   "orden": "export PIDE=98696176619; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 maquina.py para mesa; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696176619\")'",
+   "paquete": "mandos/z2-1798696177.tgz",
+   "sha": "a6ffd239810d589e020fca5219444b0b7039e9fb408c6d3df4f966eb88f377b5",
+   "firma": "6273ee4d6e4be38676d72645f9a75721e304a4221a29045d4145371087c04d99"
   }
  ]
 }
