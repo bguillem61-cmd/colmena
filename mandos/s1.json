@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798675451,
-   "modo": "ya",
-   "orden": "export PIDE=98675439878; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira mesa serv-a serv-b --lineas 4; python3 -c 'print(\"hecho 98675439878\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e19d70f35f798fb72e0d275da5e986137c86e0af6a9e46f6c4bc37caa50e1499"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798675456,
    "modo": "ya",
    "orden": "export PIDE=98675444960; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w/mesa/ensenar; C=$(ls -d /w/mesa/ensenar/codigo* /w/mesa/ensenar/mejora* 2>/dev/null | head -1); P=$(ls -d /w/mesa/ensenar/python-ligero-*/bin/python3.12); echo \"$C $P\"; cd $C && ls | head -20; cd $C 2>/dev/null; [ -d mejora ] && cd mejora; time PYTHONDONTWRITEBYTECODE=1 nice $P -m enjambre.cadena comprobar /w/mesa/mesas/propia --vocabulario /w/red/ficheros/tokenizer.json 2>&1 | tail -c 1500' 100; python3 -c 'print(\"hecho 98675444960\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "6c1e7babdc4fc888af92bad185d525081097eda5fd8c0e0944e4a92f244cc9f6"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798675529,
+   "modo": "ya",
+   "orden": "export PIDE=98675528961; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'P=$(ls -d /w/mesa/ensenar/python-ligero-*/bin/python3.12); cd /w/mesa/ensenar/codigo/7f953787099d68a9/mejora && time PYTHONDONTWRITEBYTECODE=1 nice $P -m enjambre.cadena comprobar /w/mesa/mesas/propia --vocabulario /w/red/ficheros/tokenizer.json 2>&1 | tail -c 1500; ps aux | grep \"red servidor\" | grep -v grep | cut -c1-120; ls -la --time-sort /w/mesa/ensenar/codigo; python3 -c \"\nimport json,glob\nfor f in sorted(glob.glob(\\\"/w/mesa/mesas/propia/respuestas/*\\\")):\n    x=json.load(open(f)); print(f[-60:], x[\\\"escritas\\\"], x[\\\"cortadas\\\"], [sum(g[\\\"n\\\"]) for g in x[\\\"respuestas\\\"]])\n\"' 100; python3 -c 'print(\"hecho 98675528961\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "6dcaecd5b67acdc8185c996bc12f07b90687f9d258a0c9896ef3ce4634512cb0"
   }
  ]
 }
