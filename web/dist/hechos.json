@@ -57,8 +57,8 @@
           "en": "Each week's mark and the change of everyone's AI. The network has done it by itself on real machines, on a closed network of ours. With the real coin, that change is switched off."
         },
         {
-          "es": "Cien ordenadores enseñando a la vez, por internet. La IA era diminuta: con la grande no lo hemos probado.",
-          "en": "A hundred computers teaching at once, over the internet. The AI was tiny: we have not tried it with the big one."
+          "es": "Cien programas enseñando a la vez, por internet, en cuatro ordenadores alquilados. La IA era diminuta: con la grande no lo hemos probado.",
+          "en": "A hundred programs teaching at once, over the internet, on four rented computers. The AI was tiny: we have not tried it with the big one."
         }
       ]
     },
@@ -134,8 +134,8 @@
         "en": "The referee, who decides on doubtful work"
       },
       "hoy": {
-        "es": "Es un ordenador nuestro, y tenemos otro de reserva. Repite una parte del trabajo y lo que alguien pone en duda. Lo que da por falso no se paga.",
-        "en": "It is a computer of ours, and we keep a spare one. It repeats part of the work and anything someone questions. Work it finds false is not paid."
+        "es": "Es un ordenador nuestro. Repite una parte del trabajo y lo que alguien pone en duda. Lo que da por falso no se paga.",
+        "en": "It is a computer of ours. It repeats part of the work and anything someone questions. Work it finds false is not paid."
       },
       "si": "red",
       "fin": {
@@ -413,8 +413,8 @@
         "en": "On that same network we switched off our three servers at once and deleted their data and their keys."
       },
       "resultado": {
-        "es": "14 minutos después, alguien nuevo encontró un servidor que no está en ninguna lista, y le contestó. Al primer intento falló, y hubo que arreglarlo. Después, siete carteras nuestras hicieron de otra gente y ocuparon siete puestos. No pagaron a nadie: nadie había guardado los trabajos de enseñar. Ahora los guarda cada servidor de entrada.",
-        "en": "14 minutes later, someone new found a server that is on no list, and it answered. The first try failed, and we had to fix that. Later, seven purses of ours played other people and took seven seats. They paid nobody: no one had kept the teaching work. Now every entry server keeps it."
+        "es": "14 minutos después, alguien nuevo encontró un servidor que no viene en el programa, y le contestó. Ese servidor se había apuntado antes en la cadena. Al primer intento falló, y hubo que arreglarlo. Después, siete carteras nuestras hicieron de otra gente y ocuparon siete puestos. No pagaron a nadie: nadie había guardado los trabajos de enseñar. Ahora los guarda cada servidor de entrada.",
+        "en": "14 minutes later, someone new found a server that does not come with the program, and it answered. That server had listed itself on the chain beforehand. The first try failed, and we had to fix that. Later, seven purses of ours played other people and took seven seats. They paid nobody: no one had kept the teaching work. Now every entry server keeps it."
       }
     },
     {
@@ -435,19 +435,41 @@
         "en": "A closed network of ours, with the big AI and six cards teaching. We wiped our three servers and their nine keys at once."
       },
       "resultado": {
-        "es": "A los 5 minutos y medio, la mesa de un vecino tomó el mando y se siguió enseñando. Alguien nuevo lo encontró, y le contestó en 8 segundos. Antes, los servidores de fuera tuvieron que apuntarse en la cadena: hasta entonces nadie nuevo podía entrar. Más tarde, seis carteras que hacían de otra gente ocuparon seis puestos y pagaron una semana pendiente. Nadie les dio la orden. Todos los ordenadores los llevábamos nosotros.",
-        "en": "After 5 and a half minutes, a neighbour's hub took over and the teaching went on. Someone new found it, and it answered in 8 seconds. First, the outside servers had to list themselves on the chain: until then nobody new could get in. Later, six purses playing other people took six seats and paid a pending week. Nobody told them to. We ran all the computers ourselves."
+        "es": "A los 5 minutos y medio, la mesa de un vecino tomó el mando y se siguió enseñando. Alguien nuevo lo encontró, y le contestó en 8 segundos. Antes, los servidores de fuera tuvieron que apuntarse en la cadena: hasta entonces nadie nuevo podía entrar. Más tarde, seis carteras que hacían de otra gente ocuparon seis puestos y pagaron cinco semanas pendientes. Nadie les dio la orden. La carrera siguiente hubo que abrirla a mano. Todos los ordenadores los llevábamos nosotros.",
+        "en": "After 5 and a half minutes, a neighbour's hub took over and the teaching went on. Someone new found it, and it answered in 8 seconds. First, the outside servers had to list themselves on the chain: until then nobody new could get in. Later, six purses playing other people took six seats and paid five pending weeks. Nobody told them to. The next race had to be opened by hand. We ran all the computers ourselves."
       }
     },
     {
       "fecha": "2026-12-31",
       "texto": {
-        "es": "Cien ordenadores enseñando a la vez, con una IA diminuta. Cortamos 33 de golpe, y después la mesa que mandaba.",
-        "en": "A hundred computers teaching at once, with a tiny AI. We cut off 33 of them at once, and then the hub in charge."
+        "es": "Cien programas enseñando a la vez, en cuatro ordenadores alquilados y con una IA diminuta. Cortamos 33 de golpe, y después la mesa que mandaba.",
+        "en": "A hundred programs teaching at once, on four rented computers and with a tiny AI. We cut off 33 of them at once, and then the hub in charge."
       },
       "resultado": {
-        "es": "Otra mesa tomó el mando a los 33 segundos y no se perdió ninguna entrega. Esa semana cobraron 99. Todos los ordenadores los llevábamos nosotros.",
-        "en": "Another hub took over after 33 seconds and no work was lost. That week 99 were paid. We ran all the computers ourselves."
+        "es": "Otra mesa tomó el mando a los 33 segundos y no se perdió ninguna entrega. Esa semana cobraron 93 cuentas; la anterior, 99. Todos los ordenadores los llevábamos nosotros.",
+        "en": "Another hub took over after 33 seconds and no work was lost. That week 93 accounts were paid; the week before, 99. We ran all the computers ourselves."
+      }
+    },
+    {
+      "fecha": "2026-12-31",
+      "texto": {
+        "es": "Actualizamos el programa de nuestros tres servidores con la red encendida, de uno en uno. Mientras, cuatro ordenadores enseñaban a la IA y una persona hacía preguntas.",
+        "en": "We updated the program on our three servers with the network running, one at a time. Meanwhile, four computers taught the AI and one person asked questions."
+      },
+      "resultado": {
+        "es": "Cada uno estuvo 4 o 5 segundos sin contestar, y nunca dos a la vez. Se siguió enseñando por el mismo paso. A la persona se le contestó siempre; una vez esperó 38 segundos. Era una red cerrada, y todo lo llevábamos nosotros.",
+        "en": "Each one went 4 or 5 seconds without answering, and never two at once. Teaching carried on from the same step. The person always got an answer; once it took 38 seconds. It was a closed network, and we ran all of it."
+      }
+    },
+    {
+      "fecha": "2026-12-31",
+      "texto": {
+        "es": "Los nueve puestos, que son nuestros, aprobaron una versión nueva del programa. Les dimos nosotros la orden de firmarla, y la anunciamos nosotros. Después la quitamos del sitio donde la habíamos publicado.",
+        "en": "The nine seats, which are ours, approved a new version of the program. We gave them the order to sign it, and we announced it. Then we removed it from the place where we had published it."
+      },
+      "resultado": {
+        "es": "Un ordenador con la versión de antes la encontró y la bajó en dos segundos. Se la dio un servidor que no es de los del proyecto, igual byte a byte. Los puestos, ese servidor y ese ordenador los llevábamos nosotros.",
+        "en": "A computer with the old version found it and downloaded it in two seconds. It came from a server that is not one of the project's, identical byte for byte. We ran the seats, that server and that computer."
       }
     }
   ],

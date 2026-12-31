@@ -56,9 +56,13 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - **Para pagar a quien enseñó hacen falta los registros de lo que enseñó.** Los guardan los puestos, las mesas y cada [puerta](montar-una-puerta.md), sea de quien sea, hasta que se cobra. Con que quede una, quienes ocupen los puestos los sacan
   de ella y pagan (`pruebas/apagon.py`, en una sola máquina). Hoy todas las puertas son nuestras: mientras no haya ninguna de otra gente, si desaparecemos a la vez se pierde lo enseñado que aún no se
   haya cobrado, unas seis semanas. Los ordenadores que solo enseñan no los guardan: no basta con lo de cada uno, haría falta lo de todos, y a un ordenador de casa no se le puede visitar desde fuera.
+- **Bajar una versión nueva del programa sin nosotros ya lo hemos visto en máquinas de verdad. Aprobarla sin nosotros, no.** El 31 de diciembre de 2026, en una red cerrada nuestra, los nueve puestos bajaron una
+  versión nueva, la comprobaron y la firmaron, porque se lo permitimos con una orden nuestra, y la anunciamos nosotros. A los siete «días» quedó aprobada sola. Un ordenador de Madrid con el programa de antes, y sin poder llegar a GitHub, la encontró y la bajó en dos segundos de una puerta de Los Ángeles que no era
+  de las del proyecto. Era idéntica a la de GitHub. Las puertas, los puestos y ese ordenador los llevábamos nosotros, y cada «día» duraba 96 segundos.
+  Con puestos de otra gente solo lo hemos visto en una sola máquina (`pruebas/version_sin_nosotros.py`).
 - Contestar sin nosotros sí lo hemos visto fuera de una sola máquina, en la red de prueba de Arbitrum One. El 31 de diciembre de 2026 matamos de golpe
   nuestros tres servidores y borramos sus datos y sus llaves. 14 minutos después, alguien nuevo, solo con el programa, encontró en 9 segundos al servidor
-  que quedaba, que no está en ninguna lista, y le contestó. Los dos los llevábamos nosotros. Fue al segundo intento: en el primero no lo encontró, porque
+  que quedaba, que no viene en el programa, y le contestó. Lo encontró porque ese servidor se había apuntado antes en la cadena. Los dos los llevábamos nosotros. Fue al segundo intento: en el primero no lo encontró, porque
   ese servidor de prueba no tenía conexión segura (https) y el programa no miraba otras. La respuesta, una cuenta, llevaba una cifra mal.
 - Lo repetimos esa mañana con la versión nueva, en otra red de prueba de Arbitrum One. Al apagar nuestros tres servidores, los ordenadores que enseñaban eligieron en 32
   segundos la mesa de un vecino, y la carrera siguió. Alguien nuevo lo encontró en 2 segundos y le contestó. El vecino, sin puesto ni permiso, abrió otra carrera, y 24 minutos
@@ -73,10 +77,11 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   los nueve puestos vacíos. Eran nuestras, haciendo de otra gente. Después cerraron en la cadena
   siete semanas, sin repartir ninguna moneda: en la primera se había enseñado, pero nadie conservaba los registros, y eso ya no se cobra.
 - **Sin nosotros también se ha pagado, en máquinas de verdad.** Fue en esa tercera prueba. A los 60 «días» de silencio, seis carteras pidieron solas seis puestos, desde dos servidores de Nueva York y de
-  Tokio, y los ocuparon. Una hora y once minutos después del apagón pagaron una semana que había quedado pendiente, también a quien había enseñado, y en los 17 minutos siguientes las otras cinco. Las seis hicieron las mismas
+  Tokio, y los ocuparon. Una hora y once minutos después del apagón pagaron una semana que había quedado pendiente, también a quien había enseñado, y en los 17 minutos siguientes, otras cuatro. La sexta la cerraron sin pagar a
+  nadie: al cambiar la IA, la carrera que seguía abierta dejó de valer, y lo que se enseñó después del apagón no llegó a cobrarse. En la red definitiva no debería pasar, porque cada carrera dura una semana. Las seis hicieron las mismas
   cuentas, y nadie les dio la orden. Eran los contratos definitivos, pero en una red cerrada: la cadena era una copia, cada «día» duraba 48 segundos, y todos los ordenadores los llevábamos nosotros, haciendo de otra gente. **En la red
   definitiva esos 60 días son de verdad.**
-- Dos cosas de esa prueba no salieron solas. Los dos servidores de fuera no se habían apuntado en la cadena, y hubo que reiniciarlos con esa opción. Y ya con puesto, tardaron 18 minutos en verse entre ellos,
+- Tres cosas de esa prueba no salieron solas. Cuando acabó la carrera, la siguiente la abrimos a mano, dos veces, desde la cuenta de quien ya tenía un puesto. Los dos servidores de fuera no se habían apuntado en la cadena, y hubo que reiniciarlos con esa opción. Y ya con puesto, tardaron 18 minutos en verse entre ellos,
   porque miraban la lista una vez por hora. Ahora miran cada dos minutos si están solos.
 - **Mientras los nueve puestos callan, nadie puede rehacer las cuentas de una semana pagada.** Hay que esperar a que otra gente los ocupe: unos 65 días, como poco.
 - El primer apagón descubrió seis fallos. Las puertas no guardaban los registros de lo enseñado. Quien ocupaba un puesto cerraba enseguida las semanas viejas, sin preguntar si
@@ -149,8 +154,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   estén las nuestras, si desaparecemos no queda por dónde entrar.
 - Si el reloj de tu ordenador va atrasado más de dos minutos, no ves a nadie de fuera, solo a los que vienen en el programa.
 - Todo esto lo hemos probado en una sola máquina, con procesos nuestros haciendo de otra gente y con la IA de mentira
-  (`pruebas/contestar_abierto.py`). En la red de prueba de Arbitrum One contestó también, con la IA de verdad, un servidor en Sudáfrica que no está en
-  ninguna lista. Era alquilado y lo llevábamos nosotros.
+  (`pruebas/contestar_abierto.py`). En la red de prueba de Arbitrum One contestó también, con la IA de verdad, un servidor en Sudáfrica que no viene en
+  el programa: se había apuntado en la cadena. Era alquilado y lo llevábamos nosotros.
 
 ### Para el abogado
 
@@ -210,8 +215,9 @@ cualquiera:
 
 - Solo se puede desde Linux y con una tarjeta de NVIDIA de 24 GB ([qué hace falta](ensenar.md)). Con las de 12 GB va diez veces más lento, y está apagado.
 - Hasta hoy solo han enseñado ordenadores alquilados por nosotros, nunca gente que no se conoce. Con la IA grande, seis a la vez como mucho.
-- **Cien ordenadores a la vez lo hemos probado por internet, pero con una IA diminuta.** El programa, los servidores y los contratos eran los de verdad; la cadena, nuestra. Los cien
-  estuvieron dentro unos 28 minutos, y doscientos, solo tres. De las primeras 2.071 entregas no llegó tarde ninguna, y una semana se pagó a 99 cuentas. Apagamos de golpe 33 y después la mesa que mandaba: otra tomó el mando a los 33
+- **Cien programas a la vez los hemos probado por internet, pero en cuatro ordenadores alquilados y con una IA diminuta.** Cada uno tenía su cuenta. El programa, los servidores y los contratos eran los de verdad; la
+  cadena, nuestra. Los cien estuvieron dentro unos 28 minutos, y doscientos, en ocho ordenadores, solo tres. Mientras hubo unos cien no llegó tarde ninguna entrega. Al pasar de 180, sí: 109 de las 9.603 de toda
+  la prueba. Una semana se pagó a 99 cuentas, y la del corte, a 93. Apagamos de golpe 33 y después la mesa que mandaba: otra tomó el mando a los 33
   segundos y los demás no perdieron ninguna entrega. Con entregas de 19 MB, que es lo que pesan con la IA grande, lo hemos medido con 17 equipos.
 - **El primer día puede tocarte esperar.** En cada paso de 15 minutos entran ocho ordenadores nuevos como mucho y, desde que hay 16 con trabajo comprobado, la mitad de los que
   haya. Si llegan cien a la vez a una carrera recién abierta, los últimos esperan unas dos horas (calculado). Mientras, el programa dice que espera su turno. Pasa en cada carrera nueva.
@@ -244,7 +250,9 @@ cualquiera:
   ninguna hasta que la abra alguien a mano. Lo hemos visto en la red de prueba de Arbitrum One, con semanas de diez minutos y medio.
 - **La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y las carreras parten de ahí.** La nota mide lo que se gana sobre eso. De lo que le enseñamos
   acierta unas 87 de cada 100, y ahí casi no podía mejorar. Por eso la red practica y examina ejercicios más difíciles, elegidos el 31 de diciembre de 2026 mirando dónde falla: en 200 preguntas
-  nuevas de esos acierta 66 de cada 100 (entre 59 y 73). Que aprenda con ellos no lo hemos medido, así que las primeras semanas la mejora puede ser pequeña o cero. Con mejora cero, de lo de
+  nuevas de esos acierta 66 de cada 100 (entre 59 y 73). **Que aprenda con ellos todavía no lo hemos visto.** En nuestra última prueba le enseñaron
+  cuatro RTX 3090 durante siete semanas de once minutos, con poco trabajo comprobado: 0,9 millones de trozos de palabra. En cinco exámenes, 600 preguntas nuevas, pasó de 65,2 a 66,7, y el margen es de unos
+  5 puntos: puede ser casualidad. Hace falta mucha más enseñanza para saberlo, así que las primeras semanas la mejora puede ser pequeña o cero. Con mejora cero, de lo de
   enseñar solo se crea la cuarta parte.
 - **Esos ejercicios van dentro del programa y no cambian solos.** Son siete tareas de Reasoning Gym. Cuando la IA se las sepa, la mejora se irá acercando a cero hasta que una versión nueva
   del programa traiga otras.
@@ -252,19 +260,19 @@ cualquiera:
   las mismas preguntas nuevas, y la nota es la del medio. Con dos exámenes, la menor. Con uno no hay nota, y se crea la cuarta parte.
 - **Para que se pague por enseñar, esa semana tienen que haber enseñado al menos tres carteras,** con trabajo comprobado. Con una sola tampoco hay nota, porque nadie puede repasar
   lo suyo. Con dos hay nota si las dos contestan el examen, pero no se paga. Con tres o más puede fallar una. Para contestarlo tienen unas tres semanas. Contestarlo quita alrededor de hora y media de las 168 de una semana (calculado, con una RTX 3090), así que por examinar no se debería perder
-  ninguna. En nuestras redes de prueba, con semanas de cinco minutos y medio, sí se pierden: los que enseñaban estaban contestando el examen de la anterior.
+  ninguna. En nuestras redes de prueba, con semanas de entre cinco y once minutos, sí se pierden: los que enseñaban estaban contestando el examen de la anterior.
 - **Dos de esos tres, de acuerdo, pueden poner la nota que quieran.** Tienen más suerte en el sorteo cuanto más trabajo suyo se ha comprobado, así que al principio, con
   pocos equipos, es más fácil. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad de esa IA solo lo sabe quien tenga una
   tarjeta grande y las repita. Se puede: el 31 de diciembre de 2026, dos RTX 3090 de Ucrania y de Bulgaria contestaron lo mismo, letra por letra, las 240 veces. Con
   tarjetas distintas no lo hemos medido. Si dos exámenes no se parecen, los servidores lo apuntan en su registro para que alguien lo mire; solos no paran nada por eso.
   Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo podrían aprobar una falsa.
-- Que la nota salga sola lo hemos visto tres veces con máquinas de verdad y la IA grande, el 31 de diciembre de 2026. Fue en una cadena nuestra, no en la pública, con «días» de 48
-  segundos y 120 preguntas en vez de 1.500. La primera contó como mejora cero, que era lo correcto: la carrera solo llevaba tres pasos. Las otras dos demostraron mejora. Los exámenes de una misma
-  semana salieron idénticos, hechos en países distintos. Que salga otra cuando ya no quedan nuestros servidores, solo en una sola máquina, con las respuestas inventadas.
+- Que la nota salga sola lo hemos visto siete veces con máquinas de verdad y la IA grande, el 31 de diciembre de 2026. Fue en cadenas nuestras, no en la pública, con «días» de 48 y de 96
+  segundos y 120 preguntas en vez de 1.500. Dos demostraron mejora, partiendo de la IA de fábrica. Las otras cinco contaron como cero, y cuatro de ellas eran con los ejercicios con los que se abrirá la red. Los
+  exámenes de una misma semana salieron idénticos, hechos en países distintos. Que salga otra cuando ya no quedan nuestros servidores, solo en una sola máquina, con las respuestas inventadas.
 - **Cada mejora se paga una sola vez.** A la nota de una semana se le resta la más alta de las 40 anteriores que se comparen con la misma IA. Si la IA que contesta no cambia, para que se cree
   más de la cuarta parte cada semana tiene que superar a todas las de antes.
 - En las primeras pruebas con seis tarjetas de verdad (RTX 3090), el programa que escribe las respuestas se quedó sin memoria en uno de cada cinco lotes, más o menos. Volvía a
-  abrirse y acababa: salían bien, pero se perdía tiempo. Ahora deja más margen y, si aun así falta, escribe menos a la vez. Lo hemos comprobado con pruebas; en tarjetas, todavía no.
+  abrirse y acababa: salían bien, pero se perdía tiempo. Ahora deja más margen y, si aun así falta, escribe menos a la vez. En nuestra última prueba, con cuatro RTX 3090, no se quedó sin memoria ninguna vez.
 - En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos, y hoy son de la empresa. Quien tenga un
   puesto y haga trampas podría inventarse una y llevarse esa cuarta parte. Tendría que hacerlo a la vista: sus registros y su firma son públicos.
   También podría abrir otra con fecha de antes y llevarse a ella a los demás: se perdería lo enseñado hasta entonces en la de verdad.

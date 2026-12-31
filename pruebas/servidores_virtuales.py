@@ -916,6 +916,29 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
     LLENA = "dd if=/dev/zero of=/lleno.2 bs=1M status=none; dd if=/dev/zero of=/lleno.3 bs=4k status=none; sync; df -k / | tail -1"
     CRECER = "df -m / | tail -1; cloud-init status --long; grep -iE 'growpart|resizefs|No space' /var/log/cloud-init.log | tail -25; journalctl -b --no-pager -u red-crece -u cloud-init -u cloud-init-local | tail -30; lsblk"
 
+    @staticmethod
+    def traga(deja, protegido):
+        """Un programa que se queda la memoria y no la suelta mientras se cumpla «deja». Protegido, el sistema no lo puede cerrar para hacer sitio."""
+        return f"""systemctl stop traga; systemctl reset-failed traga; cat > /root/traga.py <<'P'
+import ctypes, time
+ctypes.CDLL("libc.so.6").mlockall(3)
+x, dice = [], lambda q: next(int(l.split()[1]) >> 10 for l in open("/proc/meminfo") if l.startswith(q))
+while True:
+    if {deja}: x.append(bytearray(b"\x5a") * (4 << 20))
+    else: time.sleep(.2)
+P
+systemd-run --unit=traga -p OOMScoreAdjust={-1000 if protegido else 0} -p LimitMEMLOCK=infinity python3 /root/traga.py; sleep 15; free -m | sed -n 2,3p"""
+
+    def colgado(s, m):
+        """Lo peor que hay: un programa que el sistema no puede cerrar se queda casi toda la memoria. El sistema se cuelga entero y, visto el 31-12-2026, sin «kernel.panic» no volvía nunca."""
+        megas = int(m.mira("awk '/MemTotal/{print int($2/1024)}' /proc/meminfo"))
+        t = time.time()
+        m.una_mirada(s.traga(f"4 * len(x) < {megas - 150}", True), 30)  # una sola vez: después de reiniciarse ya no está
+        vuelve = espera(lambda: [ok for x, ok in s.vigia.cambios[m.id] if x > t][-2:] == [False, True], 420)
+        fin = m.registro.read_text(errors="replace")
+        paso(f"{m.nombre}: colgado del todo por falta de memoria, se reinicia solo y vuelve", vuelve and "Kernel panic" in fin, f"vuelve: {vuelve}, pánico: {'Kernel panic' in fin}\n{fin[-1500:]}")
+        di(f"{m.nombre}, colgado: " + ", ".join(f"a los {x - t:.0f} s " + ("contesta" if ok else "deja de contestar") for x, ok in s.vigia.cambios[m.id] if x > t))
+
     def lleno_y_agrandado(s, i):
         """Con el disco lleno del todo, también lo que Ubuntu aparta para el administrador: ¿arranca? Y el único remedio que tiene la dueña, que es agrandarlo, ¿funciona así?"""
         m = s.viva(i)
@@ -930,6 +953,8 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
         tam = m.mira("df -m --output=size,avail / | tail -1").split()
         paso(f"nube.py agrandar {i}, con el disco lleno del todo: vuelve y tiene el sitio nuevo", ok and int(tam[0]) > 45000 and int(tam[1]) > 20000, f"{dice}\n{tam}\n" + m.mira(s.CRECER))
         print("          " + m.mira(s.CRECER).replace("\n", "\n          "), flush=True)
+        m.mira("rm -f /lleno*")
+        s.colgado(m)
 
     def lo_peor(s):
         """A c se le llena el disco entero y a b la memoria, por algo de fuera del programa. En una máquina de verdad no se puede entrar a borrar nada: lo que queda es lo que hagan ellos solos y «nube.py agrandar»."""
@@ -984,33 +1009,21 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
         paso("nube.py agrandar c, con el disco lleno del todo: vuelve y tiene el sitio nuevo", ok and int(tam[0]) > 48000 and int(tam[1]) > 25000, f"{dice}\n{tam}\n" + c.mira(s.CRECER))
         s.mira_el_conjunto("con c ya agrandada, los tres con sus nueve puestos")
         # 6. La memoria de b: primero, un programa cualquiera que se la va quedando y no la suelta.
-        traga = lambda deja, protegido: f"""cat > /root/traga.py <<'P'
-import ctypes, time
-ctypes.CDLL("libc.so.6").mlockall(3)
-x, dice = [], lambda q: next(int(l.split()[1]) >> 10 for l in open("/proc/meminfo") if l.startswith(q))
-while True:
-    if {deja}: x.append(bytearray(b"\x5a") * (4 << 20))
-    else: time.sleep(.2)
-P
-systemd-run --unit=traga -p OOMScoreAdjust={-1000 if protegido else 0} -p LimitMEMLOCK=infinity python3 /root/traga.py; sleep 15; free -m | sed -n 2,3p"""
-        print("        b: " + b.mira(traga("dice('MemAvailable') > 190", False)), flush=True)
+        print("        b: " + b.mira(s.traga("dice('MemAvailable') > 190", False)), flush=True)
         dice = avisos("con la memoria de b al 80 %")
         paso("con la memoria al 80 %, «mirar» da la orden exacta para agrandarlo", "b: SE QUEDA SIN MEMORIA: usa el" in dice and "python3 despliegue/nube.py agrandar b g6-standard-1" in dice, dice)
         # 7. Sin nada libre: el sistema tiene que cerrar algo.
-        for que, deja, protegido in (("un programa cualquiera se queda la memoria de b y no para de pedir más", "True", False), ("uno que el sistema no puede cerrar solo le deja 150 MB", "4 * len(x) < dice('MemTotal') - 150", True)):
-            b.mira("systemctl stop traga; systemctl reset-failed traga")
-            t = time.time()
-            b.mira(traga(deja, protegido), 100)
-            time.sleep(120)
-            cuenta(f"b: {que}", b, t)
-            siguen(que, t, a, c)
-            avisos(que)
+        que, t = "un programa cualquiera se queda la memoria de b y no para de pedir más", time.time()
+        b.mira(s.traga("True", False), 100)
+        time.sleep(60)
+        cuenta(f"b: {que}", b, t)
+        siguen(que, t, a, c)
+        paso("el sistema cierra ese programa, y no los servicios de la red", "traga" in b.mira("systemctl --failed --no-legend") and "red: 0 active" in como(b), como(b))
+        s.mira_el_conjunto(que + ", y no pasa nada")
         t = time.time()
-        b.mira("systemctl stop traga")
-        paso("b: al soltarse la memoria, sigue o vuelve solo", espera(lambda: va(b), 120), como(b))
-        time.sleep(20)
-        cuenta("b, al soltarse la memoria", b, t)
-        s.mira_el_conjunto("al soltarse la memoria de b, otra vez los tres con sus nueve puestos")
+        s.colgado(b)
+        siguen("b colgado del todo", t, a, c)
+        s.mira_el_conjunto("después de colgarse b, otra vez los tres con sus nueve puestos")
         ok, dice = s.nube("agrandar", "b", "g6-standard-1")
         print("          " + dice.strip().replace("\n", "\n          "), flush=True)
         tam = b.mira("df -m --output=size / | tail -1; free -m | awk '/Mem/{print $2}'").split()

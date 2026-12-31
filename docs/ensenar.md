@@ -118,7 +118,8 @@ Mientras la moneda no exista, nada. Cuando exista:
   haya abierto uno de los nueve puestos.
 - **Cada mejora se paga una sola vez.** Para que se cree más de la cuarta parte, la IA tiene que superar lo que ya se pagó en semanas anteriores.
 - **Las primeras semanas la mejora puede ser pequeña o cero.** La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y se parte de ahí. Le hemos puesto
-  ejercicios más difíciles para que tenga qué aprender, pero no hemos medido cuánto sube con ellos. Con mejora cero también se crea solo la cuarta parte.
+  ejercicios más difíciles para que tenga qué aprender, pero todavía no hemos visto que suba con ellos: en nuestra última prueba, con poca enseñanza, pasó de 65,2 a 66,7 en 600 preguntas nuevas, y eso puede ser
+  casualidad. Con mejora cero también se crea solo la cuarta parte.
 - Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar. Con una sola tampoco hay examen.
 - Cualquiera puede repetir esas cuentas en un Linux de 64 bits, con `red comprobar --epoca N`: baja los registros y vuelve a poner todas las notas.
 - No prometemos cambiar las monedas por nada. Puede que nunca valgan nada.
@@ -145,9 +146,10 @@ que lleva partes con licencia AGPL, y las piezas de NVIDIA tienen la suya. No va
 
 ## Lo que todavía no hay
 
-- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, seis a la vez como mucho. Nunca gente que no se conoce. Con cien a la vez lo hemos probado, pero con una IA diminuta.
-- Los pagos por enseñar solo se han visto con monedas de prueba, en redes en las que un «día» duraba 90 segundos o menos.
-- Que la red ponga la nota sola lo hemos visto tres veces en máquinas de verdad: en una cadena nuestra, no en la pública, y con 120 preguntas en vez de 1.500.
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, seis a la vez como mucho. Nunca gente que no se conoce. Cien programas a la vez los hemos probado, pero en cuatro ordenadores y con una IA diminuta.
+- Los pagos por enseñar solo se han visto con monedas de prueba, en redes en las que un «día» duraba 96 segundos o menos.
+- Que la red ponga la nota sola lo hemos visto siete veces en máquinas de verdad: en cadenas nuestras, no en la pública, y con 120 preguntas en vez de 1.500. Solo dos demostraron mejora, partiendo de la IA de fábrica.
+  Las otras cinco contaron como cero, y cuatro de ellas eran con los ejercicios con los que se abrirá la red.
 - Queda algo abierto de seguridad: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados ([más](limites.md#seguridad)).
 - En la moneda de verdad, lo que enseñes todavía no cambiará la IA que contesta: eso está apagado hasta una versión nueva del programa. No se pierde: cada
   semana sigue donde acabó la anterior.

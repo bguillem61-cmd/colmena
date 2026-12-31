@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"runtime"
 	"sync"
 	"testing"
@@ -88,7 +89,7 @@ func TestLosRepasosDeDesconocidosNoLlenanElDisco(t *testing.T) {
 	if n := manda(nadie, http.StatusTooManyRequests, "lleno"); n != caben {
 		t.Errorf("de quien no se conoce entran %d", n)
 	}
-	if d := ocupado(t, a) - antes; d > a.l.SinHistoria*5/4 { // el fichero crece de 4 KB en 4 KB, según caigan los identificadores: con tan pocos puede pasarse algo
+	if d := ocupado(t, a) - antes; d > a.l.SinHistoria*5/4+holgura() { // el fichero crece de 4 KB en 4 KB, según caigan los identificadores: con tan pocos puede pasarse algo
 		t.Errorf("ocupan %d bytes, y el tope es %d", d, a.l.SinHistoria)
 	}
 	a.cuotas.mu.Lock()
@@ -100,6 +101,9 @@ func TestLosRepasosDeDesconocidosNoLlenanElDisco(t *testing.T) {
 		t.Errorf("con poco disco sigue guardando %d", n)
 	}
 }
+
+// holgura: en Mac el fichero crece de 16 KB en 16 KB, y con tan pocos mensajes se nota. En los demás es 0.
+func holgura() int64 { return 8 * int64(max(0, os.Getpagesize()-4096)) }
 
 // Lo que cuenta el tope de los nuevos es lo que ocupa de verdad un recibo, también el más pequeño: antes ocupaba nueve veces más.
 func TestUnReciboPequenoCuentaLoQueOcupa(t *testing.T) {
@@ -126,7 +130,7 @@ func TestUnReciboPequenoCuentaLoQueOcupa(t *testing.T) {
 	a.cuotas.mu.Lock()
 	contado := a.cuotas.n["sin historia"]
 	a.cuotas.mu.Unlock()
-	if d := ocupado(t, a) - antes; d > int64(cuenta) || contado != int64(cuenta) {
+	if d := ocupado(t, a) - antes; d > int64(cuenta)+holgura() || contado != int64(cuenta) {
 		t.Errorf("%d recibos ocupan %d bytes; se han contado %d y son %d", cuantos, d, contado, cuenta)
 	}
 }
