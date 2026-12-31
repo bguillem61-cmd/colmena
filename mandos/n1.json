@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "n1",
-   "numero": 1798696287,
-   "modo": "ya",
-   "orden": "export PIDE=98696284016; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://142-252-100-103.sslip.io:51588 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://142-252-100-103.sslip.io:51639 --sin-carreras; python3 -c 'print(\"hecho 98696284016\")'",
-   "paquete": "mandos/n1-1798696287.tgz",
-   "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
-   "firma": "e2ef4dc6db1ece64ae620b233da504d6e4273134913b778da91c9f866cd9f958"
-  },
-  {
-   "nombre": "n1",
    "numero": 1798696404,
    "modo": "ya",
    "orden": "export PIDE=98696401452; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-c; python3 -c 'print(\"hecho 98696401452\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ac18d130e3f725a8da23c149020cd80e1257f174977d575f5c479d10788db35e"
+  },
+  {
+   "nombre": "n1",
+   "numero": 1798698448,
+   "modo": "ya",
+   "orden": "export PIDE=98698447482; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a '\"'\"'pieza=carreras'\"'\"' /w/r/verdad/serv-c.log | tail -4 | sed '\"'\"'s/time=2026-12-31T//; s/level=INFO msg=//'\"'\"' | cut -c1-220; F=$(ls -td /w/serv/c/*/mesas/registro.txt | head -1); tail -4 $F | iconv -c -t ascii//TRANSLIT | cut -c1-200' 35; python3 -c 'print(\"hecho 98698447482\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "a97887cd4730d391a13ed5a37f499bb6bc4ce0fd0a86120582ebae39830588b3"
   }
  ]
 }
