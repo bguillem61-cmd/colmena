@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798708829,
-   "modo": "ya",
-   "orden": "export PIDE=98708826324; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para calienta calienta-mesa; python3 maquina.py sh 'rm -rf /w/calienta; ls -la /w/ensena/modelos; for i in $(seq 30); do [ $(stat -c %s /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf) = 22360456160 ] && break; sleep 2; done; rm -f /w/ensena/modelos/*; ls -la /w/pesos | tail -1; date -u' 90; python3 -c 'print(\"hecho 98708826324\")'",
-   "paquete": "mandos/rf-1798708829.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "8c92fd6088973d6ea19eab7912bdd22e79cefd5a033c7079893ce8db964096b5"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798708860,
    "modo": "ya",
    "orden": "export PIDE=98708860065; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/ensena; [ -f /w/ensena/cartera.json ] || cp cartera.json /w/ensena/; chmod 600 /w/ensena/cartera.json; for i in $(seq 80); do [ $(stat -c %s /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf 2>/dev/null || echo 0) = 22360456160 ] && break; sleep 2; done; for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; tail -3 /w/r/verdad/baja.log | cut -c1-90; red ensena --puede --datos /w/ensena' 170; python3 maquina.py lanza calienta-mesa -- red mesa --abrir --url http://127.0.0.1:9500 --si --datos /w/calienta -- --segundos 120 --plazo 300; python3 maquina.py sh 'for i in $(seq 40); do curl -fs http://127.0.0.1:9500/config >/dev/null && break; sleep 2; done; echo mesa' 100; python3 maquina.py lanza calienta -- red ensena --mesa http://127.0.0.1:9500 --si --una --datos /w/ensena; python3 -c 'print(\"hecho 98708860065\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798709100.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "c947de72160f72899cc3031b078b3b83eff4bbd68a3b2887e974cc396d69d36c"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798709142,
+   "modo": "ya",
+   "orden": "export PIDE=98709138092; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 -c 'print(\"hecho 98709138092\")'",
+   "paquete": "mandos/rf-1798709142.tgz",
+   "sha": "c84f63796942c98d7d8b55ec33b02d14f5525d24d46a7d10437f6ed78e41682e",
+   "firma": "dbde1b86b76fe3578481fc3ed6b2b716a9a5596615aed2c4f306682fc8d7dcaf"
   }
  ]
 }
