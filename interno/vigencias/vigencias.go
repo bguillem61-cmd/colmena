@@ -49,7 +49,7 @@ const (
 //  2. Que de verdad contestan con lo nuevo: a la misma pregunta, dos ordenadores distintos sacan las mismas cuentas con los umbrales de la ficha, y con la IA de antes no salen. VISTO el 31-12-2026, solo en una
 //     máquina y con un modelo minúsculo (pruebas/aprendido_motor.py). NO VISTO entre ordenadores distintos con la IA grande.
 //  3. Que nadie pierde monedas: la semana del cambio la rehacen igual «red comprobar» y pruebas/contable2.py, y se cobra también lo del último turno con la de antes. VISTO el 31-12-2026, solo en una máquina
-//     y con modelos de mentira (pruebas/cambio_modelo.py). NO VISTO en máquinas de verdad.
+//     y con modelos de mentira (pruebas/cambio_modelo.py). VISTO el 31-12-2026 en máquinas de verdad, en Linux y sin tarjeta: el que contesta se baja la nueva y cambia solo.
 //  4. Que se puede volver atrás: otra vigencia que quita lo aprendido, con los mismos pasos. VISTO el 31-12-2026, solo en una máquina y con un modelo minúsculo (pruebas/aprendido_motor.py). NO VISTO en máquinas
 //     de verdad.
 //  5. Que no hace falta nada nuestro: con lo nuestro apagado, los demás puestos aprueban la nota y la mejora, y un ordenador nuevo consigue los ficheros en otra puerta. VISTO el 31-12-2026, solo en una
@@ -64,7 +64,7 @@ const (
 // Y para cambiar a otro modelo, y no solo sumarle algo: haberlo hecho entre dos modelos de verdad. VISTO el 31-12-2026, solo en una máquina, con dos modelos minúsculos que contestan ellos mismos el examen
 // (pruebas/relevo.py): una aspirante superó a la de la red en 22,3 y en 28,7 puntos dos semanas seguidas, los puestos la pusieron solos, los que enseñaban a la de antes siguieron con ella y cobraron lo pendiente.
 // NO VISTO ahí: que alguien cobre por enseñar a una aspirante antes de que gane.
-// Entre el pequeño y el grande, NO VISTO en máquinas de verdad.
+// Entre el pequeño y el grande, VISTO en máquinas de verdad el 31-12-2026, con DIA de 102 segundos y 100 preguntas de examen.
 var EnUso = true
 
 // Trabajo es una de las cosas que hacen a la vez los ordenadores que ayudan. Cada tipo tiene sus reglas.

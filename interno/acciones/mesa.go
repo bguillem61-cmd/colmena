@@ -622,7 +622,10 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 	}
 	for _, a := range d.Solas {
 		c, id, err := a.ParaElContrato(m.c.Red)
-		if k := Texto(id); err != nil || a.Vigencia == nil && a.Nota == nil || conocidas[k] || ahora > c.Caduca || d.veta(k) || slices.ContainsFunc(anunciadas, func(x cadena.Anuncio) bool { return x.ID == id }) || !m.toca(k) {
+		// Con otra anunciada sobre lo mismo no la podría firmar: que no se apunte, o sale en la lista de decisiones como si le faltaran firmas.
+		if k := Texto(id); err != nil || a.Vigencia == nil && a.Nota == nil || conocidas[k] || ahora > c.Caduca || d.veta(k) || slices.ContainsFunc(anunciadas, func(x cadena.Anuncio) bool {
+			return x.ID == id || x.EnPie(ahora, m.c.Red.Perfil.Dia) && mismoTema(x.Accion, c)
+		}) || !m.toca(k) {
 			continue
 		}
 		_, err = m.firmar(ctx, solo, a)

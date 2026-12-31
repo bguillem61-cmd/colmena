@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"net/http"
 	"os"
@@ -472,14 +473,20 @@ func (a *Asiento) conCredito(ctx context.Context, o *libro.Objeto) error {
 	if a.c.Cadena == nil {
 		return no(http.StatusServiceUnavailable, "sin_cadena", "Este puesto no puede comprobar tu saldo ahora.")
 	}
+	debe := new(big.Int).Add(a.alm.usadoAntes(o.Quien, 1<<32-1), a.alm.valesPendientes(o.Quien))
+	debe.Add(debe, new(big.Int).Mul(big.NewInt(o.Vale.Fichas), libro.WeiPorFicha))
+	if de, _ := ctx.Value(deQuien{}).(string); !a.deVales.deja(de) {
+		if debe.Cmp(a.alm.cargadoVisto(o.Quien, math.MaxInt64)) <= 0 { // lo recargado solo crece: con lo que ya se vio aquí, basta
+			return nil
+		}
+		return no(http.StatusTooManyRequests, "espera", "Este puesto está comprobando demasiados saldos a la vez.").en(5 * time.Second)
+	}
 	c, fin := context.WithTimeout(ctx, a.t.Peticion)
 	defer fin()
 	cargado, err := a.c.Cadena.Cargado(c, o.Quien)
 	if err != nil {
 		return no(http.StatusServiceUnavailable, "sin_cadena", "Este puesto no puede comprobar tu saldo ahora.").en(10 * time.Second)
 	}
-	debe := new(big.Int).Add(a.alm.usadoAntes(o.Quien, 1<<32-1), a.alm.valesPendientes(o.Quien))
-	debe.Add(debe, new(big.Int).Mul(big.NewInt(o.Vale.Fichas), libro.WeiPorFicha))
 	if debe.Cmp(cargado) > 0 {
 		return no(http.StatusPaymentRequired, "sin_saldo", "Esa cuenta no tiene recargado bastante para pagar esa respuesta.")
 	}

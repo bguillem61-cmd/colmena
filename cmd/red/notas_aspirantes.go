@@ -149,7 +149,7 @@ func (g *gestorSillas) abrirAspirantes(ctx context.Context, e uint32, p examenes
 			fallos = append(fallos, err)
 			continue
 		}
-		despues, err := g.loAprendido(ctx, y.Carrera, y.Apunte, y.Huella)
+		despues, err := g.loAprendido(ctx, y.Carrera, y.Apunte, y.Huella, true)
 		if err != nil {
 			fallos = append(fallos, fmt.Errorf("no consigo lo que aprendió la aspirante %.12s…: %w", y.Aspirante, err))
 			continue

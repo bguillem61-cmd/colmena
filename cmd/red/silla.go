@@ -1446,12 +1446,21 @@ func (s *servidor) bases(dir string) []string {
 	return strings.Split(dir, ", ")
 }
 
+// tocaApuntarse dice si hay que apuntar esta puerta otra vez. l es lo que se ha podido leer de la lista, y aMedias, si ha faltado algo. Cada anuncio inventado cuesta céntimos: con muchos puede que no se lea entera nunca, y
+// si hiciera falta, a los 90 DIA habrían desaparecido de ella todas las puertas de verdad. ultima es cuándo se apuntó desde que está encendida; 0 = ninguna vez.
+func tocaApuntarse(l []cadena.AnuncioPuerta, aMedias bool, yo cadena.AnuncioPuerta, ahora, dia, ultima int64) bool {
+	if i := slices.IndexFunc(l, func(a cadena.AnuncioPuerta) bool { return a.Quien == yo.Quien }); i >= 0 {
+		return l[i].Dominio != yo.Dominio || l[i].Clave != yo.Clave || l[i].Caduca <= ahora+30*dia
+	}
+	return !aMedias || ultima == 0 || ahora > ultima+45*dia
+}
+
 // mantenerAnuncio tiene al día el nombre de esta puerta en el contrato Registro: caduca a los 90 DIA.
 func (s *servidor) mantenerAnuncio(ctx context.Context) error {
 	dia := s.o.red.Perfil.Dia
 	var clave [32]byte
 	copy(clave[12:], crypto.PubkeyToAddress(s.claves.Puerta.PublicKey).Bytes())
-	yo := crypto.PubkeyToAddress(s.claves.Servicio.PublicKey)
+	yo, ultima := crypto.PubkeyToAddress(s.claves.Servicio.PublicKey), int64(0)
 	uno := func() error {
 		c, fin := context.WithTimeout(ctx, 3*time.Minute)
 		defer fin()
@@ -1467,15 +1476,15 @@ func (s *servidor) mantenerAnuncio(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		l, err := k.Puertas(c, 100000)
-		if err != nil {
-			return err
-		}
-		if i := slices.IndexFunc(l, func(a cadena.AnuncioPuerta) bool { return a.Quien == yo }); i >= 0 && l[i].Dominio == s.o.anunciarse && l[i].Clave == clave && l[i].Caduca > ahora+30*dia {
+		lee, basta := context.WithTimeout(c, 100*time.Second) // que quede tiempo para apuntarse
+		l, mal := k.Puertas(lee, 100000)
+		basta()
+		if !tocaApuntarse(l, mal != nil, cadena.AnuncioPuerta{Quien: yo, Clave: clave, Dominio: s.o.anunciarse}, ahora, dia, ultima) {
 			return nil
 		}
 		tx, err := k.AnunciarPuerta(c, clave, s.o.anunciarse)
 		if err == nil {
+			ultima = ahora
 			s.reg.Info("puerta apuntada en el contrato Registro", "nombre", s.o.anunciarse, "tx", tx)
 		}
 		return err

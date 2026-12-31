@@ -193,7 +193,8 @@ type Asiento struct {
 	marcha    marcha
 
 	recientes cargadoReciente // lo recargado por las cuentas que preguntan las puertas
-	pagando   porCuenta       // los vales de una misma cuenta se aceptan de uno en uno
+	deVales   lecturasDeVales
+	pagando   porCuenta // los vales de una misma cuenta se aceptan de uno en uno
 
 	firmaMu sync.Mutex // una sola propuesta ajena a la vez
 

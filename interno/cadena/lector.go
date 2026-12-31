@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -47,8 +48,16 @@ func Abrir(ctx context.Context, red perfil.Red, clave *ecdsa.PrivateKey) (Cadena
 	return c, nil
 }
 
+// variableAccesos cambia los puntos de acceso a la cadena de este programa, separados por comas. Los de red.json son de empresas, que un día los cierran o los cobran: cuando fallan más de la mitad, ningún puesto puede
+// pagar ni parar nada, y una versión nueva del programa también se aprueba por la cadena. Así cada uno pone otros sin esperar a nadie. No salen de este ordenador, porque pueden llevar una clave.
+const variableAccesos = "RED_ACCESOS"
+
 func abrir(ctx context.Context, red perfil.Red, clave *ecdsa.PrivateKey) (*Cliente, error) {
-	g, err := nuevoGrupo(red.RPC, red.CadenaID)
+	accesos := red.RPC
+	if mios := os.Getenv(variableAccesos); mios != "" {
+		accesos = strings.Split(mios, ",")
+	}
+	g, err := nuevoGrupo(accesos, red.CadenaID)
 	if err != nil {
 		return nil, err
 	}

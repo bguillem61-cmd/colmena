@@ -4,6 +4,7 @@ package main
 // redactan, firman y anuncian la nota que sale. Cada uno lo comprueba todo por su cuenta: con seis que hagan lo que deben, no cuela ninguna otra. Es un ajuste del servidor (--notas-solas).
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -210,13 +211,14 @@ func (g *gestorSillas) adelantarSabe(ctx context.Context, e uint32, ahora int64)
 	}
 	for _, u := range g.registros().DeLaSemana(r.InicioEpoca(e)*1000, r.FinEpoca(e)*1000) {
 		if x := p.UltimoPaso(u.Registros, e, ahora); x != nil && g.deNotas.sabidos[x.Huella] == "" && p.CarreraVale(ctx, u.Conf.ID, x.ID) == nil {
-			g.loAprendido(ctx, u.Conf.ID, x.ID, x.Huella) // si no, a la próxima
+			ia, err := r.Aspirante(e)
+			g.loAprendido(ctx, u.Conf.ID, x.ID, x.Huella, err != nil || u.Conf.Aspirante != ia) // si no, a la próxima
 		}
 	}
 }
 
 // loAprendido consigue lo que había aprendido una carrera en un paso, lo deja en la puerta y dice su sha256. De este disco, si la mesa está aquí; de las demás mesas; o de otro puesto que ya lo tenga.
-func (g *gestorSillas) loAprendido(ctx context.Context, carrera, apunte, huella string) (string, error) {
+func (g *gestorSillas) loAprendido(ctx context.Context, carrera, apunte, huella string, deAspirante ...bool) (string, error) {
 	s := g.s
 	if sha := g.deNotas.sabidos[huella]; sha != "" {
 		if _, err := s.aprendido.Leer(sha); err == nil {
@@ -244,7 +246,6 @@ func (g *gestorSillas) loAprendido(ctx context.Context, carrera, apunte, huella 
 			return vale(b)
 		}
 	}
-	var fallos []error
 	for _, l := range g.deNotas.listas {
 		for _, x := range l.Examenes {
 			if x.Encargo.Huella == huella {
@@ -256,23 +257,77 @@ func (g *gestorSillas) loAprendido(ctx context.Context, carrera, apunte, huella 
 			}
 		}
 	}
+	if slices.Contains(deAspirante, true) {
+		c, fin := context.WithTimeout(ctx, ratoDeAspirante)
+		defer fin()
+		ctx = c
+	}
+	b, err := s.deAlgunaMesa(ctx, carrera, apunte, huella)
+	if err != nil {
+		return "", fmt.Errorf("no lo da nadie: %w", err)
+	}
+	return vale(b)
+}
+
+// ratoDeAspirante es lo que se busca de cada vez lo aprendido por una aspirante: si no lo da nadie, lo de la IA de la red no espera detrás. Variable para probarlo.
+var ratoDeAspirante = 10 * time.Minute
+
+// Las mesas a las que se pregunta a la vez, y las que mandan a la vez lo aprendido, que son muchos MB y se quedan en la memoria hasta que llegan enteros.
+const mesasALaVez, mandanALaVez = 4, 2
+
+// deAlgunaMesa pide a las mesas anunciadas lo que había aprendido una carrera, y da lo primero que lo sea. A varias a la vez: las anuncia cualquiera, y con unas decenas que goteen no se llegaría a la buena.
+func (s *servidor) deAlgunaMesa(ctx context.Context, carrera, apunte, huella string) (sale []byte, err error) {
 	c := carreras.ClienteDeMesas(s.o.red.Perfil.Nombre == "local")
 	defer c.CloseIdleConnections()
-	for _, u := range s.mesas(ctx) {
-		u = strings.TrimRight(u, "/")
+	ctx, basta := context.WithCancel(ctx)
+	defer basta()
+	pide := func(u string, manda chan struct{}) ([]byte, error) {
 		h, err := carreras.En(ctx, c, u, carrera, apunte)
-		if err == nil {
-			var b []byte
-			if b, err = h.DeMesa(ctx, c, u); err == nil {
-				var sha string
-				if sha, err = vale(b); err == nil {
-					return sha, nil
-				}
-			}
+		if err != nil {
+			return nil, err
 		}
-		fallos = append(fallos, fmt.Errorf("%s: %w", u, err))
+		select {
+		case manda <- struct{}{}:
+			defer func() { <-manda }()
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		b, err := h.DeMesa(ctx, c, u)
+		if err != nil {
+			return nil, err
+		}
+		if x, err := aprendido.Huella(b); err != nil || x != huella {
+			return nil, errors.Join(errors.New("no es lo que había aprendido esa carrera"), err)
+		}
+		return b, nil
 	}
-	return "", fmt.Errorf("no lo da nadie: %w", errors.Join(fallos...))
+	var mu sync.Mutex
+	var w sync.WaitGroup
+	var fallos []error
+	turno, manda := make(chan struct{}, mesasALaVez), make(chan struct{}, mandanALaVez)
+	for _, u := range s.mesas(ctx) {
+		w.Go(func() {
+			turno <- struct{}{}
+			defer func() { <-turno }()
+			if ctx.Err() != nil {
+				return
+			}
+			b, err := pide(strings.TrimRight(u, "/"), manda)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				fallos = append(fallos, fmt.Errorf("%s: %w", u, err))
+			} else if sale == nil {
+				sale = b
+				basta()
+			}
+		})
+	}
+	w.Wait()
+	if sale == nil {
+		return nil, cmp.Or(errors.Join(fallos...), errors.New("no hay ninguna mesa anunciada"))
+	}
+	return sale, nil
 }
 
 // otrosServidores son las direcciones de los puestos que no lleva este, una por servidor.

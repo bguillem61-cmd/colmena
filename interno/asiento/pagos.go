@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"math"
 	"math/big"
 	"net/http"
 	"sync"
@@ -128,6 +129,39 @@ func (c *cargadoReciente) leer(ctx context.Context, d common.Address, cadena fun
 	return n, nil
 }
 
+// lecturasDeVales son las que gastan los vales. Cada uno pide una lectura de la cadena, y lo puede firmar cualquiera con una clave que se acaba de inventar: sin tope, un solo ordenador dejaba a los nueve puestos sin
+// poder leerla, ni para cerrar las cuentas ni para parar unas falsas. Una red de internet no gasta más de un trozo de las de todos.
+type lecturasDeVales struct {
+	mu    sync.Mutex
+	todas *rate.Limiter
+	redes map[string]*rate.Limiter
+}
+
+const (
+	lecturasVale, lecturasValeSeguidas = 10, 100 // por segundo, y de golpe. Los accesos públicos a la cadena dejan de contestar a quien pregunta mucho más
+	redesDeVales                       = 4       // la parte de una red de internet
+)
+
+func (l *lecturasDeVales) deja(de string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.todas == nil || len(l.redes) > 5000 {
+		if l.redes = map[string]*rate.Limiter{}; l.todas == nil {
+			l.todas = rate.NewLimiter(lecturasVale, lecturasValeSeguidas)
+		}
+	}
+	ahora := time.Now()
+	if de != "" { // vacía: la trae este mismo servidor
+		if l.redes[de] == nil {
+			l.redes[de] = rate.NewLimiter(rate.Limit(lecturasVale)/redesDeVales, lecturasValeSeguidas/redesDeVales)
+		}
+		if !l.redes[de].AllowN(ahora, 1) {
+			return false
+		}
+	}
+	return l.todas.AllowN(ahora, 1)
+}
+
 // Credito es lo que una cuenta todavía puede gastar según este puesto: lo recargado menos lo gastado en
 // épocas ya pagadas y menos los vales de las que siguen abiertas.
 func (a *Asiento) Credito(ctx context.Context, d common.Address) (*big.Int, error) {
@@ -137,6 +171,11 @@ func (a *Asiento) Credito(ctx context.Context, d common.Address) (*big.Int, erro
 	ctx, fin := context.WithTimeout(ctx, a.t.Peticion)
 	defer fin()
 	cargado, err := a.recientes.leer(ctx, d, a.c.Cadena.Cargado)
+	if errors.Is(err, errLecturas) { // alguien está preguntando por cuentas al azar. De quien ya ha pagado aquí se sabe cuánto había recargado, y eso solo crece: si no, con treinta preguntas por segundo nadie podría pagar
+		if visto := a.alm.cargadoVisto(d, math.MaxInt64); visto.Sign() > 0 {
+			cargado, err = visto, nil
+		}
+	}
 	if err != nil {
 		return nil, err
 	}

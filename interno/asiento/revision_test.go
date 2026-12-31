@@ -6,10 +6,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"colmena/interno/carreras"
 	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
 )
@@ -186,5 +188,43 @@ func TestAlVolverAEncenderNoSeTiraLaBuena(t *testing.T) {
 		if len(l) != 1 || l[0].Carrera != buena.ID {
 			t.Errorf("el puesto %d examina %+v", i, l)
 		}
+	}
+}
+
+// Quien comprueba unas cuentas desde su ordenador no baja todas las carreras que se le ocurran a cualquiera: solo las de la IA de la red y la de la aspirante que cobró. Si no, con unas decenas de inventadas no le
+// cabría la que tiene que mirar, y no podría decir si se pagó bien.
+func TestQuienCompruebaNoSeLlenaDeInventadas(t *testing.T) {
+	x, p, mejor, _, _, _ := conAspiranteQueCobra(t, nil, nil)
+	ia, us := falsa.IA("una"), slices.Clone(x.mesas[0])
+	for i, n := 0, 0; n < 12; i++ {
+		c := falsa.De(ia, t.TempDir(), fmt.Sprint("inventada ", i), x.alumno(fmt.Sprint("quien ataca ", i)), "")
+		if c.ID > mejor.ID { // en la lista de un puesto van por orden, y quien las inventa elige cuáles enseña
+			continue
+		}
+		s := httptest.NewServer(x.inventada(c, uint32(4+n%4)))
+		t.Cleanup(s.Close)
+		us, n = append(us, s.URL), n+1
+	}
+	x.todas(us...)
+	x.hastaPagada(7, 60)
+	if y := x.iguales(7).Aspirante; y == nil || y.Carrera != mejor.ID {
+		t.Fatalf("cobra %+v", y)
+	}
+	c := x.fuera(nil)
+	c.Reglas.Red.Contratos.Registro, c.Traer, c.Aspirantes = "0x"+strings.Repeat("5", 40), p.traer, x.as[0].c.Aspirantes
+	var g *carreras.Guarda
+	c.Carreras = func(d string) (*carreras.Guarda, error) {
+		l := carreras.LimitesNormales
+		l.Libre, l.Carreras = 0, 8 // de verdad son 48
+		var err error
+		g, err = carreras.Nueva(GuardaDeComprobar(c.Reglas, carreras.Config{Dir: d, Local: true, Interesa: Interesa(c.Reglas, Conocidas(c.Reglas, c.Aspirantes)), Cobra: Cobra(c.Reglas), Limites: &l, Comprobar: x.comprobar}))
+		return g, err
+	}
+	z, err := c.Epoca(t.Context(), 7)
+	if err != nil || !z.Coincide || z.SinMirar != "" || len(z.Avisos) != 0 {
+		t.Errorf("desde fuera no sale igual: %v, sin mirar %q, %q", err, z.SinMirar, z.Avisos)
+	}
+	if n, hay := len(g.Todas()), len(x.as[0].c.Carreras.Todas()); n > 5 || hay < 14 {
+		t.Errorf("ha bajado %d carreras de las %d que enseña un puesto", n, hay)
 	}
 }

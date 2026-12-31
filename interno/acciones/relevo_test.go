@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -512,5 +513,45 @@ func TestLaNotaSiguienteNoTumbaLoYaAnunciado(t *testing.T) {
 		if (vetadas == 0) != x.buena {
 			t.Errorf("%s: la veta: %v", x.que, vetadas > 0)
 		}
+	}
+}
+
+// Mientras corre el aviso de una mejora, cada puesto escribe otra vez la misma, con la fecha de la ronda siguiente. Ninguno la puede firmar, y no tiene que salir en la lista de decisiones como si le faltaran firmas.
+func TestConUnaAnunciadaNoSaleLaDeLaRondaSiguiente(t *testing.T) {
+	m, ctx := nuevoConAspirantes(t), t.Context()
+	sabe, _ := mentira.Uno(1)
+	m.nota("", 1, 30_000, 0, sabe)
+	huella, err := aprendido.Huella(sabe)
+	ok(t, err)
+	l := m.lista()
+	x, err := mejoras.De(ctx, m.traer, l.Ultima(), sabe, deFicheros)
+	ok(t, err)
+	for _, b := range x.Ficheros {
+		m.poner(b)
+	}
+	deLaRonda := func(n int64) Accion {
+		caduca := m.ahora() + 4*n*m.red.Perfil.Dia
+		v := vigencias.Vigencia{V: 1, Red: m.red.Contratos.Liquidador, N: 1, Desde: l.PrimerTurno(caduca), Trabajos: x.Trabajos}
+		sha := m.poner(v.Fichero())
+		return Accion{V: 1, Red: v.Red, Vigencia: &Vigencia{1, sha, deFicheros + "/" + sha}, Motivo: "la mejora", Caduca: time.Unix(caduca, 0).UTC()}
+	}
+	una, siguiente := deLaRonda(1), deLaRonda(2)
+	p := m.mesa(0, t.TempDir())
+	p.c.Red, p.c.Traer = m.red, m.traer
+	p.c.Paso = func(context.Context, string, string) (carreras.Visto, error) {
+		return carreras.Visto{Huella: huella}, nil
+	}
+	sale := func() bool {
+		_, err := p.Vuelta(ctx, Decisiones{MejorasSolas: true, Solas: []Accion{siguiente}}, true)
+		ok(t, err)
+		return slices.ContainsFunc(p.Apuntes(), func(y Apunte) bool { return y.ID == Texto(m.id(siguiente)) })
+	}
+	id := m.anunciar(una)
+	if sale() {
+		t.Error("con una anunciada enseña también la de la ronda siguiente")
+	}
+	m.fin[id] = 0 // la paran: ya no se pisan, y se vuelve a mirar
+	if !sale() {
+		t.Error("sin ninguna anunciada no dice qué pasa con la que toca")
 	}
 }

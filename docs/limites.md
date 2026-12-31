@@ -171,13 +171,13 @@ Los textos legales de la página son borradores. Antes de abrir nada, tampoco el
   seis firmas y siete días de aviso, y tres puestos pueden pararlo. Los programas pasan solos a la nueva sin tocar lo ganado. Va despacio: desde que acaba una semana hasta que la IA cambia pasan unas tres semanas
   (calculado). Si una sale mal, quitarla lo tienen que pedir seis puestos, y tarda más de dos semanas.
 - El 31 de diciembre de 2026 vimos en máquinas de verdad, sin que nadie tocara nada, cómo la IA sumaba lo aprendido: la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada, también el
-  ordenador de un vecino que no está en ninguna lista. Fue en una red cerrada nuestra, con «días» de 48 segundos. Pasar de un modelo a otro distinto solo lo hemos visto en una máquina, con IA diminutas.
+  ordenador de un vecino que no está en ninguna lista. Fue en una red cerrada nuestra, con «días» de 48 segundos. También la vimos pasar de un modelo a otro: el pequeño, con el que nació una red cerrada nuestra, perdió el examen dos semanas seguidas contra el grande, que había presentado otra cuenta (31 y 36 aciertos de cada 100 frente a 77 y 82). Los nueve puestos lo pusieron en su sitio y el ordenador que contestaba se lo bajó y pasó a usarlo, sin que nadie tocara nada. Los «días» duraban 102 segundos y todas las máquinas, alquiladas en varios países, las llevábamos nosotros.
 - **No todo lo que queríamos ver antes de encenderlo se ha visto.** En máquinas de verdad y con la IA grande faltan: volver a la IA de antes, cambiarla sin ningún servidor nuestro, y que dos ordenadores distintos saquen las
   mismas cuentas con la nueva. Eso solo lo hemos visto en una máquina, con IA diminutas.
 - **De que la IA cambie sola preocupan, entre otras, dos cosas. Una está a medias; la otra no se cumple:**
   - **Que alguien mire si empeora en lo demás.** El examen de cada semana lleva también 390 preguntas de lo que nadie practica, y se comparan siempre con la IA tal como la dejó quien la hizo. Si baja claramente, la nota es
     cero, dice por qué, y ese cambio no se usa. Pero con 390 preguntas solo se ve una bajada de unos cuatro puntos (calculado). En la medida grande, lo que no se practica bajó menos: 0,9 puntos en las pruebas públicas,
-    y 3,1 al seguir instrucciones escritas. Una así puede pasar sin que se vea hasta que se junte con otras. Lo hemos probado en simulación; con la IA grande y el examen entero, no.
+    y 3,1 al seguir instrucciones escritas. Una así puede pasar sin que se vea hasta que se junte con otras. Lo hemos probado en simulación. Con la IA grande se ha hecho ese examen en máquinas de verdad, pero con 20 preguntas de esas y no con las 390.
   - **Que no decida uno solo.** Quien haga la mayor parte del trabajo de enseñar decide qué se aprende, y es quien más sale en el sorteo para examinar. Podría
     cambiar a su gusto la IA de todos en unas tres semanas (calculado), si tres puestos no lo paran.
 - Cualquiera puede presentar otra IA para que ocupe el sitio de la de ahora, y la examinan los mismos que enseñan a la de ahora. Si a menos de tres les cabe en su ordenador, no tiene nota y no puede ganar,
@@ -256,6 +256,8 @@ Los textos legales de la página son borradores. Antes de abrir nada, tampoco el
 - **En una red pequeña, a una de esas se le puede quedar una semana sin nota.** Si solo hay tres personas que puedan abrirla, basta con que falle una. La página y `red aspirante ver` lo dicen: «faltan examinadores que puedan abrirla».
 - **Las siete primeras semanas es más fácil dejar a una de esas sin nota.** Solo se examinan tres por semana, primero las que más apoyo tienen, y el apoyo es lo que han cobrado antes quienes le enseñan. Al principio nadie ha cobrado aún por enseñar, así
   que todas tienen cero, y pasa delante la que tiene más trabajo, aunque sea inventado. Quien se lo inventa no cobra, pero puede quedarse el examen de otra y dejarla sin nota esa semana.
+- **Después también, si quienes te ayudan solo enseñan a la tuya.** El apoyo sale de una única semana, la última pagada de hace siete o más, y solo cuenta lo que se enseñó entonces a la IA de la red: quien lleva más de siete semanas enseñando
+  solo a la tuya ya no suma, y si nadie suma, cualquiera puede quitarle el examen con cuentas y trabajo inventados. Contra eso basta con que una de las personas que le enseñan enseñe también, cada semana, algo a la de la red.
 - **Quien examina a una de esas baja y abre en su ordenador un modelo que ha elegido un desconocido.** El programa comprueba que es el que dice ser, no tapa otro que ya tengas, no lo baja si no cabe en tu tarjeta y deja 5 GB libres en el
   disco. Pero un fichero hecho a propósito podría aprovechar un fallo del motor que lo abre, y eso no lo hemos mirado. Uno hecho para tardar puede ocupar tu tarjeta 12 horas, y hasta tres veces si da tiempo. Con
   `red ensena --sin-examen` no examinas a ninguna.
@@ -315,8 +317,9 @@ Los textos legales de la página son borradores. Antes de abrir nada, tampoco el
   semana y se repasan 10 de cada 100 trabajos, de media cobrarás un tercio menos de lo que te toca (calculado).
 - Las respuestas muy cortas no dan monedas aunque estén bien, porque cualquiera podría tenerlas preparadas.
 - Si a quien repasa no le sale lo mismo y nadie confirma tu trabajo, ese trabajo no se paga. Con el modelo pequeño de antes, entre dos
-  ordenadores honrados de tipos distintos pasó en 1 de 98 respuestas. Con el de hoy lo hemos mirado muy poco: 16 respuestas escritas
-  con un procesador y repasadas con una tarjeta gráfica, y no pasó en ninguna.
+  ordenadores honrados de tipos distintos pasó en 1 de 98 respuestas. Con el de hoy pasa más: el 31 de diciembre de 2026, en una red
+  de prueba con diez ordenadores honrados de procesadores distintos, 5 de 47 repasos salieron «duda» (ninguno «mal»), y dos trabajos buenos se quedaron sin cobrar. Con tarjeta gráfica lo hemos mirado muy poco: 16 respuestas
+  escritas con un procesador y repasadas con una, y no pasó en ninguna.
 - Una red de prueba puede llevar árbitros escritos en el programa: ordenadores de confianza que repiten trabajos. En la moneda definitiva la lista nace vacía, y cambiarla pide que los nueve puestos cambien de versión a la vez.
 - Hay trampas que todavía salen mejor que trabajar bien. Las cifras son de simulaciones hechas con 96 respuestas de verdad del modelo
   pequeño de antes; en la red no lo hemos visto, y con el de hoy no lo hemos vuelto a medir. Dicen cuántas veces se cobra lo que cobraría un ordenador honrado
@@ -413,6 +416,10 @@ Los textos legales de la página son borradores. Antes de abrir nada, tampoco el
 Arbitrum (un consejo elegido puede intervenir en emergencias), drand, Let's Encrypt, GitHub, las empresas de
 servidores y Alibaba, que publicó el modelo base. Quien enseña depende además de Unsloth, de NVIDIA y de los sitios de los que
 se bajan sus piezas.
+
+La cadena se lee por tres accesos públicos de tres empresas, y hace falta que dos digan lo mismo. Van escritos en `red.json`, y esas empresas los pueden cerrar o cobrar cuando quieran. Si cierran dos, nadie puede leer la
+cadena: los puestos no pagan ni paran nada, y tampoco se ve una versión nueva aprobada por ellos. Quien lleva un puesto, una puerta o un ordenador puede poner otros sin esperar a nadie, con la variable
+`RED_ACCESOS`: `RED_ACCESOS=https://uno.ejemplo,https://dos.ejemplo,https://tres.ejemplo red servidor …`. Con las órdenes y con el programa de ventana vale igual, pero hay que saber hacerlo.
 
 El motor que hace funcionar la IA, llama.cpp, es de otra gente, y el programa solo lo sabe bajar de GitHub. Lo demás que hace falta para contestar lo dan las puertas de la red, y el modelo, quien lo publicó. Si GitHub no
 funciona, un ordenador nuevo no puede empezar. A los que ya tienen el motor no les pasa nada.

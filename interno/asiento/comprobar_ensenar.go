@@ -46,6 +46,28 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 	return x, cmp.Or(sinMirar, porque), nil
 }
 
+// GuardaDeComprobar pone los ajustes con los que guarda registros quien solo comprueba unas cuentas. De las aspirantes, la que haga falta y ninguna más: las carreras las abre cualquiera, y con unas cuantas muy
+// grandes se le llenaría el disco y no le cabría la que tiene que mirar.
+func GuardaDeComprobar(r *libro.Reglas, x carreras.Config) carreras.Config {
+	if x.Limites == nil {
+		l := carreras.LimitesNormales
+		x.Limites = &l
+	}
+	x.Limites.Ajenas, x.Reservada, x.Aspirante = 0, Reservada(r), PesoDe(r, nil)
+	return x
+}
+
+// registrosDe trae de los puestos los registros de una carrera de la que todavía no se tiene todo. noCabe: algo no se ha guardado porque aquí falta disco, y no porque no lo den.
+func (c *Comprobador) registrosDe(ctx context.Context, g *carreras.Guarda, id string) (noCabe bool) {
+	for _, u := range c.Puestos {
+		if err := g.DePuesto(ctx, u, id); err != nil && ctx.Err() == nil {
+			c.di("%s no da los registros enteros: %v", u, err)
+			noCabe = noCabe || carreras.NoCabe(err)
+		}
+	}
+	return noCabe
+}
+
 // lasAspirantes rehace lo de la aspirante que cobró. Que no cobrara una que podía no hace malas las cuentas: a una aspirante no se la espera. Pero se dice. porque: por qué no se ha podido comprobar, y
 // entonces da lo que dicen las cuentas.
 func (c *Comprobador) lasAspirantes(ctx context.Context, e uint32, dicen *libro.Resumen, res *Comprobacion, m *miraAspirantes, red *libro.Ensenanza) (l []libro.DeAspirante, antes *libro.Ensenaban, porque string) {
@@ -65,7 +87,12 @@ func (c *Comprobador) lasAspirantes(ctx context.Context, e uint32, dicen *libro.
 	if suyo != nil {
 		m.ademas = suyo.Aspirante
 	}
-	q := m.cobra(ctx, e, red)
+	q, pedidas := m.cobra(ctx, e, red), map[string]bool{}
+	for id := laQueFalta(q.falta); id != "" && !pedidas[id] && ctx.Err() == nil; id = laQueFalta(q.falta) {
+		pedidas[id] = true
+		c.registrosDe(ctx, m.g, id)
+		q = m.cobra(ctx, e, red)
+	}
 	switch {
 	case suyo == nil && q.x != nil && dicen != nil:
 		aviso("esta época se cerró sin pagar a la aspirante %.12s…, que podía cobrar: o sus registros llegaron tarde o la dejaron fuera", q.x.ID)
@@ -155,13 +182,13 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 	}
 	desde, hasta, corte := tramoDe(c.Reglas, e)
 	g.Necesita(carreras.Necesidad{Viva: func(ms int64) bool { return desde <= ms && ms < hasta }})
-	noCabe := false
-	for _, u := range c.Puestos { // de todos: alguno puede tener una carrera, o un trozo, que los demás no
-		if err := g.DePuesto(ctx, u, ""); err != nil && ctx.Err() == nil {
-			c.di("%s no da los registros enteros: %v", u, err)
-			noCabe = noCabe || carreras.NoCabe(err)
-		}
+	if nota != nil {
+		g.Pide(nota.Carrera)
 	}
+	if suyo != nil {
+		g.Pide(suyo.Carrera)
+	}
+	noCabe := c.registrosDe(ctx, g, "") // de todos: alguno puede tener una carrera, o un trozo, que los demás no
 	inicios := comienzosCon(c.Reglas, g, Conocidas(c.Reglas, c.Aspirantes))
 	inicios.Pagada = func(ctx context.Context, w uint32) string {
 		raiz, err := c.Cadena.Raiz(ctx, w)

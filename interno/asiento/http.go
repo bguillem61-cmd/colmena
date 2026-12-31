@@ -109,16 +109,14 @@ func (a *Asiento) Rutas() http.Handler {
 			return
 		}
 		if enlace.EsDeCasa(r) || a.casa.Es(r) || a.pares.Es(r) {
-			r = r.WithContext(context.WithValue(r.Context(), deLaRed{}, true))
+			r = r.WithContext(enlace.ComoDeLaRed(r.Context()))
 		}
 		m.ServeHTTP(w, r)
 	})
 }
 
-// deLaRed marca lo que pide un servidor de esta red: este mismo, otro puesto o una de las puertas de red.json.
-type deLaRed struct{}
-
-func esDeLaRed(r *http.Request) bool { return r.Context().Value(deLaRed{}) != nil }
+// esDeLaRed dice si lo pide un servidor de esta red: este mismo, otro puesto o una de las puertas de red.json.
+func esDeLaRed(r *http.Request) bool { return enlace.EsDeLaRed(r) }
 
 // deQuien guarda en el contexto desde qué red de internet se entrega algo. Solo sirve para repartir el sitio de los nuevos: no se escribe en ningún lado.
 type deQuien struct{}

@@ -373,6 +373,9 @@ func (g *Guarda) dePuesto(ctx context.Context, base, solo string, esPuesto bool)
 		if !reID.MatchString(x.ID) || solo != "" && x.ID != solo || solo == "" && g.sobraPedir(x) {
 			continue
 		}
+		if x.DeCualquiera && g.c.Aspirante != nil && g.l.Ajenas == 0 && !g.pedida(x.ID) { // aquí solo se comprueban unas cuentas: de esas, la que se pida
+			continue
+		}
 		f := fuente{g: g, http: h, base: base + "/v1/carrera/" + x.ID, dicho: x.Primera, aparte: x.DeCualquiera}
 		if esPuesto {
 			f.puesto = base
@@ -513,7 +516,7 @@ func (f fuente) mirar(ctx context.Context, conf premios.Conf) *premios.Registros
 // yaEsHora: de una aspirante no se guarda lo que dice que se hará. Cada semana tiene sus sitios, y con las que no han llegado se llenarían todos para siempre. El reloj es el mismo con el que se sabe en qué
 // semana se está, y el margen, lo que puede ir adelantado el de una mesa.
 func (f fuente) yaEsHora(e *premios.Apunte) error {
-	if f.ajena && time.UnixMilli(e.Ms).Sub(f.g.c.Ahora()) > max(f.g.c.Dia/24, time.Minute) {
+	if f.ajena && f.g.l.Ajenas > 0 && time.UnixMilli(e.Ms).Sub(f.g.c.Ahora()) > max(f.g.c.Dia/24, time.Minute) {
 		return errors.New("dice que es de dentro de un rato")
 	}
 	return nil

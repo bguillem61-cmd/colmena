@@ -49,7 +49,8 @@ Tu puerta también dice dónde hay mesas, a quien quiere [enseñar a la IA](ense
 
 Todo lo que carga la página sale de tu puerta, y los datos se los pregunta primero a ella. Con ella sola funciona. A las puertas que trae
 el programa, que en la red de verdad serán las de los nueve puestos, solo les pregunta mientras la tuya diga que contestan. También lee la cadena por sus accesos públicos, que son
-de otras empresas.
+de otras empresas. Si un día los cierran, o quieres usar los tuyos, arranca tu servidor con la variable `RED_ACCESOS` y sus direcciones separadas por comas: tres o más, de sitios distintos,
+porque solo vale lo que digan igual más de la mitad. No salen de tu servidor, así que pueden llevar tu clave.
 
 Tu puerta guarda sola la última versión del programa que aprueben los nueve puestos y la da a quien la pida. También la que esté en sus siete días de
 aviso. Cada una ocupa unos 200 MB, y entre todas nunca pasan de 2 GB. Si prefieres decir tú qué se puede bajar en ella, pon tu `descargas.json` en la

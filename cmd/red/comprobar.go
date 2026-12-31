@@ -274,8 +274,8 @@ func nuevoComprobador(ctx context.Context, red perfil.Red, carpeta string, otras
 	return &asiento.Comprobador{Reglas: reglas, Vigencias: vig, Cadena: k, Azar: az, Puestos: puestos, HTTP: h, Aviso: di, Traer: pedir, Aspirantes: conocidas, Carreras: func(d string) (*carreras.Guarda, error) {
 		l := carreras.LimitesNormales
 		l.Libre = 1 << 30 // es una copia de paso, que se borra al acabar: no hace falta dejar tanto sitio como en un servidor
-		return carreras.Nueva(carreras.Config{Dir: d, Limites: &l, Local: red.Perfil.Nombre == "local", HTTP: h, Interesa: asiento.Interesa(reglas, asiento.Conocidas(reglas, conocidas)), Cobra: asiento.Cobra(reglas),
-			Comprobar: carreras.ConPython(entorno), Mejor: carreras.MejorConPython(entorno)})
+		return carreras.Nueva(asiento.GuardaDeComprobar(reglas, carreras.Config{Dir: d, Limites: &l, Local: red.Perfil.Nombre == "local", HTTP: h, Interesa: asiento.Interesa(reglas, asiento.Conocidas(reglas, conocidas)), Cobra: asiento.Cobra(reglas),
+			Comprobar: carreras.ConPython(entorno), Mejor: carreras.MejorConPython(entorno)}))
 	}}, k, nil
 }
 

@@ -39,7 +39,7 @@ var minimoLento = 30 * time.Second
 
 func responder(w http.ResponseWriter, r *http.Request, estado int, v any) {
 	b, _ := json.Marshal(v)
-	if !enlace.EsDeCasa(r) {
+	if !enlace.EsDeLaRed(r) {
 		soltar, cabe := enlace.SinLeer.Coger(enlace.Origen(r), int64(len(b)))
 		if !cabe {
 			w.Header().Set("Retry-After", "2")

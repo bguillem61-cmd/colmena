@@ -17,8 +17,8 @@ nuestras. Todas las máquinas las alquilamos y las llevamos nosotros.
 
 - **Enseñar y cobrar.** Enseñaron ordenadores con tarjetas de casa, en varios países. En preguntas nuevas de lo que practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2
   puntos más, como poco. Cobraron, y al rehacer las cuentas desde cero salió lo mismo. A dos tramposos los echó la red sola.
-- **Mejorar sola.** Con seis tarjetas en cinco países, la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada. Nadie tocó nada. Pasar a otra
-  IA que la supera solo lo hemos visto en una máquina, con IA diminutas.
+- **Mejorar sola.** Con seis tarjetas en cinco países, la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada. Nadie tocó nada. También pasó
+  sola de la IA pequeña a la grande, cuando la grande le ganó el examen dos semanas seguidas.
 - **Cien programas a la vez,** por internet, cada uno con su cuenta, en cuatro ordenadores alquilados. Con cien no llegó tarde ninguna entrega; al pasar de 180, alguna sí. La IA era diminuta.
 - **Seguir sin nosotros.** Apagamos de golpe nuestros servidores tres veces. Las tres, alguien nuevo acabó encontrando otro servidor, que le contestó; en dos hubo que arreglar antes algo. Las dos
   últimas, la mesa de un vecino tomó el mando y se siguió enseñando. En la última, seis carteras nuestras que hacían de otra gente ocuparon los puestos vacíos y pagaron cinco

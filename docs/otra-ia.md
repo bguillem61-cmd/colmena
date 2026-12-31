@@ -37,6 +37,8 @@ puede repetir la cuenta.
 - **Las preguntas son nuevas y las mismas para todas.** Salen de un número público que nadie conoce antes. Unas son de lo que practica la IA de la red, otras de lo que practica la aspirante, y otras de lo que no practica nadie.
 - **Examinan personas que enseñan a la IA de la red**, por sorteo. Los nueve puestos vuelven a corregirlo todo. Vale la nota del medio de tres.
 - **Tiene que ganar por cinco puntos**, contados por lo bajo, con el margen de error ya quitado. Si es otro modelo, dos semanas seguidas. Y no puede ir claramente peor en lo que no practica nadie.
+- **Lo ganado no se pierde por una semana floja.** Una nota nueva solo cuenta más que la que ganó si trae al menos la mitad de su apoyo. El apoyo es el trabajo de esa semana de quienes ya habían cobrado por enseñar a la de la red.
+  Sin eso, cualquiera podría quitarle el sitio la semana en que no estén los de siempre.
 - **El cambio se anuncia siete días antes**, y tres de los nueve puestos pueden pararlo. Va despacio: la nueva empieza a contestar unas cuatro semanas después de la segunda en que gana (calculado).
 - **No puede pedir una tarjeta de más de 24 GB:** casi nadie podría enseñarle en su casa.
 

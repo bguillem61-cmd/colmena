@@ -44,7 +44,7 @@ type Relevo struct {
 	Nota notas.Aprobada
 }
 
-// ElRelevo dice cuál toca, o nil. Tiene que superar en 5 puntos o más a la IA que usa ahora la red, también en su última nota. Si es otro modelo, dos semanas seguidas. Si hay varias, la que más
+// ElRelevo dice cuál toca, o nil. Tiene que superar en 5 puntos o más a la IA que usa ahora la red, también en su última nota, y cuenta la semana más nueva (manda). Si es otro modelo, dos semanas seguidas. Si hay varias, la que más
 // respaldo tenga: lo que aprende una es público, y si contara antes cuánto supera, bastaría con copiarlo y enseñarle un poco más para quitarle el sitio. Después, la que más la supere, y la de menor nombre. Una que ya
 // pararon tres puestos no vuelve sola. El error es que no se puede saber.
 func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, error) {
@@ -57,7 +57,8 @@ func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, erro
 		return nil, err
 	}
 	hoy := max(ahora-con.Red.Contratos.Genesis, 0) / con.Red.Perfil.Epoca()
-	yaNo := map[string]bool{} // en una semana más nueva ya no la supera
+	var ultima *Relevo         // la que gana en las semanas más nuevas que esta
+	yaNo := map[string]int64{} // en una semana más nueva ya no la supera: el respaldo que tenía entonces
 	for e := hoy; e >= 0 && e > hoy-semanasDeRelevo; e-- {
 		notas, err := con.deAspirantes(ctx, uint32(e))
 		if err != nil {
@@ -72,9 +73,10 @@ func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, erro
 				continue
 			}
 			if n.Supera < MinimoRelevo {
-				yaNo[n.Aspirante] = true
+				yaNo[n.Aspirante] = max(yaNo[n.Aspirante], n.Respaldo)
+				continue
 			}
-			if yaNo[n.Aspirante] || gana != nil && cmp.Or(cmp.Compare(gana.Nota.Respaldo, n.Respaldo), cmp.Compare(gana.Nota.Supera, n.Supera), cmp.Compare(n.Aspirante, gana.Nota.Aspirante)) > 0 {
+			if r, hay := yaNo[n.Aspirante]; hay && manda(r, n.Respaldo) || ultima != nil && manda(ultima.Nota.Respaldo, n.Respaldo) || gana != nil && cmp.Or(cmp.Compare(gana.Nota.Respaldo, n.Respaldo), cmp.Compare(gana.Nota.Supera, n.Supera), cmp.Compare(n.Aspirante, gana.Nota.Aspirante)) > 0 {
 				continue
 			}
 			a, vale, err := con.puedeRelevar(ctx, l, n, antes)
@@ -84,12 +86,16 @@ func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, erro
 				gana = &Relevo{a, n}
 			}
 		}
-		if gana != nil || len(faltan) > 0 {
-			return gana, errors.Join(faltan...)
+		if ultima = cmp.Or(gana, ultima); len(faltan) > 0 {
+			return ultima, errors.Join(faltan...)
 		}
 	}
-	return nil, nil
+	return ultima, nil
 }
+
+// manda dice si una nota más nueva cuenta más que otra de antes: si tiene al menos la mitad de su respaldo. Sin eso, en cuanto una semana no le enseñara nadie de los de siempre a la que ha ganado, cualquiera con
+// dos cuentas le quitaría lo ganado con otra carrera suya sin enseñarle nada, u ocuparía el sitio con una copia de lo que aprendió, que es público.
+func manda(nueva, vieja int64) bool { return nueva >= vieja-nueva }
 
 // seAproboDespues dice si una nota se aprobó cuando lo que se mira ya estaba anunciado: quien lo firmó no la conocía.
 func (con Config) seAproboDespues(ctx context.Context, n notas.Aprobada) (bool, error) {

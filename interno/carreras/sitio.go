@@ -191,6 +191,9 @@ func (g *Guarda) DeLaSemana(desde, hasta int64) (l []Una) {
 // sitioAjeno es haySitio para la carrera de una aspirante. Las primeras de cada semana tienen el suyo, y la que sea de ellas entra siempre, aunque esté todo lleno: así, le lleguen por el orden que le lleguen, cada
 // puesto acaba con las mismas. Las demás están de paso: al cabo de un rato dejan el sitio a otra. Las que traen trabajo de quien ya enseñaba a la IA de la red no lo dejan por ninguna que no lo traiga.
 func (g *Guarda) sitioAjeno(r *premios.Registros, p Peso) (fuera []*carrera, err error) {
+	if g.pedida(r.Conf.ID) {
+		return nil, nil
+	}
 	type suelta struct {
 		k   *carrera
 		con bool
