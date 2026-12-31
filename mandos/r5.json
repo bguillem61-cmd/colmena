@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r5",
-   "numero": 1798708757,
-   "modo": "ya",
-   "orden": "export PIDE=98708756417; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo viva; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; nproc; free -g | sed -n 2p; df -h /w | tail -1' 20; python3 -c 'print(\"hecho 98708756417\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "7730b333d37818ed07c17246965d9240ba79c09026de09414c530261fad443d2"
-  },
-  {
-   "nombre": "r5",
    "numero": 1798708779,
    "modo": "ya",
    "orden": "export PIDE=98708778855; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py lanza baja -- bash -c 'mkdir -p /w/pesos; for i in 1 2 3 4 5 6 7 8; do curl -fsSL -C - --retry 3 -o /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf && break; sleep 5; done; sha256sum /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf | cut -c1-64; ls -la /w/pesos'; python3 -c 'print(\"hecho 98708778855\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r5-1798708998.tgz",
    "sha": "2b59ceb3d96e3c98569c58661391813f0d27668d6816dd45c9ddb11b23bd650e",
    "firma": "99121f130f861f0d05a5ca297e913538459ce5909fae48d6e16de705990c42d2"
+  },
+  {
+   "nombre": "r5",
+   "numero": 1798709003,
+   "modo": "ya",
+   "orden": "export PIDE=98708993170; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos 2>/dev/null | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708993170\")'",
+   "paquete": "mandos/r5-1798709003.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "af671a064c3033e75fbb3c46d7ddcbe97cb635042ecf2ec1b68a5e4665384d94"
   }
  ]
 }
