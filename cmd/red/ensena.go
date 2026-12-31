@@ -171,7 +171,15 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 			if err != nil {
 				return nil, err
 			}
-			return ensenar.Nuevo(ensenar.Config{Datos: c.Dir, Firmante: firmanteCartera{k}, Buscador: b, Modelo: grande, Registro: c.Registro, Antes: antes})
+			e, err := ensenar.Nuevo(ensenar.Config{Datos: c.Dir, Firmante: firmanteCartera{k}, Buscador: b, Modelo: grande, Registro: c.Registro, Antes: antes})
+			if err != nil {
+				return nil, err
+			}
+			return queConserva{e, c.Dir, c.Red, func(n int) {
+				if c.Registro != nil {
+					c.Registro.Printf("los puestos no tenían las cuentas de %d semanas pagadas: se las he dado", n)
+				}
+			}}, nil
 		},
 		Borrar: func() (int64, error) {
 			_, grande, err := fichasDentro()
@@ -307,7 +315,9 @@ func correrEnsena(ctx context.Context, args []string) error {
 	fmt.Println("Para parar, Ctrl+C: entrega lo que tenga hecho y sale. Puede tardar un minuto y medio.")
 	pantalla := nuevoMarcador(os.Stdout)
 	e.Oir(pantalla.pon)
-	err = e.Correr(ctx)
+	err = queConserva{e, dir, red, func(n int) {
+		registro.Printf("los puestos no tenían las cuentas de %d semanas pagadas: se las he dado", n)
+	}}.Correr(ctx)
 	if t := e.Estado().Total; t.Carreras > 0 {
 		fmt.Printf("Llevas %d aportes dentro y %d repasos, contando todas las carreras (%d). Es lo que consta en sus registros públicos.\n", t.Dentro, t.Repasos, t.Carreras)
 	}

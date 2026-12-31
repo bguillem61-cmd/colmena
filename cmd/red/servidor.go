@@ -487,6 +487,11 @@ func (s *servidor) correr(ctx context.Context) error {
 	lanzar("versiones", s.guardarVersiones)
 	lanzar("aprendido", s.guardarAprendido)
 	g.Go(func() { s.llevarCarreras(ctx) }) // si no puede, lo demás sigue
+	g.Go(func() {
+		conservar(ctx, s.o.datos, s.o.red, s.sil.Cadena(), enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), s.sil.Puertas, func(n int) {
+			s.reg.Info("los puestos no tenían las cuentas de unas épocas pagadas: se las he dado", "epocas", n)
+		})
+	})
 	if s.ia != nil {
 		guarda := time.Duration(0)
 		if s.o.arbitro {
