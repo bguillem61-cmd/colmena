@@ -139,6 +139,13 @@ class Maquina:
 
     def mira(s, orden, plazo=60):
         """Ejecuta algo dentro. En una máquina de verdad esto no se puede hacer: no hay entrada."""
+        for n in range(8):  # el mirador tarda un segundo en volver a escuchar después de cada pregunta
+            if (r := s.una_mirada(orden, plazo)) and not r.startswith("(el mirador no contesta"):
+                break
+            time.sleep(1.5)
+        return r
+
+    def una_mirada(s, orden, plazo):
         c = socket.socket(socket.AF_UNIX)
         c.settimeout(plazo)
         try:
@@ -820,12 +827,11 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
     def por_dentro(s, ids):
         for i in ids:
             m = s.viva(i)
-            dice = m.mira("""tail -2 /var/log/red-alta.log; echo "--- cloud-init: $(cloud-init status --long | tr '\\n' ' ')"; free -m; swapon --show; df -m / | tail -1; systemctl show red.service red-cuidador.service -p Id -p ActiveState -p NRestarts -p MemoryCurrent -p MemoryPeak
+            dice = m.mira("""echo "puestas: $(systemctl is-enabled red.service red-cuidador.service red-paquetes.service nftables.service | tr '\\n' ' ')"; tail -2 /var/log/red-alta.log; echo "--- cloud-init: $(cloud-init status --long | tr '\\n' ' ')"; free -m; swapon --show; df -m / | tail -1; systemctl show red.service red-cuidador.service -p Id -p ActiveState -p NRestarts -p MemoryCurrent -p MemoryPeak
 echo "--- fallan:"; systemctl --failed --no-legend; echo "--- sin memoria:"; journalctl -k --no-pager | grep -iE 'out of memory|oom-kill|killed process' ; echo "--- escuchan:"; ss -ltnpH | awk '{print $4, $6}'; echo "--- entrada remota:"; systemctl is-active ssh.socket ssh.service; systemctl is-enabled ssh.socket ssh.service; echo "--- cortafuegos:"; nft list ruleset | head -60""")
             (s.d / f"por-dentro-{i}.txt").write_text(dice)
             print("        " + dice.replace("\n", "\n        "), flush=True)
-            if i != s.cortada:
-                paso(f"{i}: el primer arranque llegó hasta el final", "FIN" in dice.splitlines()[:3], dice[:300])
+            paso(f"{i}: el primer arranque dejó todo puesto, también después de reiniciarla", "puestas: enabled enabled enabled enabled" in dice, dice[:300])
             paso(f"{i}: tiene los paquetes que le hacen falta", espera(lambda: m.mira("dpkg -s nftables ca-certificates libgomp1 unattended-upgrades | grep -c 'ok installed'").strip() == "4", 400, 5), m.mira("journalctl -u red-paquetes --no-pager | tail -30; ps -C apt-get,dpkg -o args="))
             paso(f"{i}: nada se ha cerrado por falta de memoria", "--- sin memoria:\n--- escuchan" in dice)
             paso(f"{i}: la entrada remota está cerrada, y no solo tapada por el cortafuegos", re.search(r"--- entrada remota:\n(inactive\n){2}(masked\n){2}", dice) and ":22 " not in dice, dice[-900:])

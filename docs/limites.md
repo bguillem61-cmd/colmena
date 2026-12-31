@@ -179,6 +179,12 @@ cualquiera:
   semana sigue donde acabó la anterior. En la red de prueba, lo aprendido pasó a ser la IA de todos, también en un
   servidor que no está en ninguna lista. Lo propusieron, lo firmaron y lo anunciaron los servidores solos. El último paso, bajar un fichero, lo hicimos a
   mano. Está arreglado, y en una sola máquina ya se hace todo solo, con la nota que pone la red. En máquinas de verdad, todavía no lo hemos visto. <!-- HUECO IA --> Pasar de un modelo a otro distinto solo lo hemos probado con modelos de mentira.
+- **Antes de que la IA cambie sola en la moneda de verdad faltan, entre otras, dos cosas. Hoy no se cumple ninguna:**
+  - **Que alguien mire si empeora en lo demás.** El examen de cada semana solo pregunta lo que se practica. En la medida grande, lo que no se practica
+    bajó un poco: 0,9 puntos en las pruebas públicas, y 3,1 al seguir instrucciones escritas. Si la IA cambiara muchas veces, esas bajadas se irían sumando
+    sin que nadie las viera.
+  - **Que no decida uno solo.** Quien haga la mayor parte del trabajo de enseñar decide qué se aprende, y es quien más sale en el sorteo para examinar. Podría
+    cambiar a su gusto la IA de todos en unas tres semanas (calculado), si tres puestos no lo paran.
 - Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: si cambia entero, durante unos días hacen falta otros 20 GB o más
   de disco. Si no caben los dos, o el nuevo pide más memoria de la que tienes, el programa te lo dice y deja de trabajar.
 - El día del cambio, la web puede estar un rato sin contestar: los equipos cierran un modelo y abren el otro, y lo hacen todos a la vez. Si alguno

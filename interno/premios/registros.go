@@ -446,6 +446,21 @@ func (r *Registros) Seguir(e *Apunte) error {
 }
 
 // Ultimo es el sha256 del último apunte; si no hay ninguno, el identificador de la carrera, que es el «anterior» del primero.
+// Trabajan son las cuentas que han aportado o repasado algo en lo que se ha cerrado desde un momento.
+func (r *Registros) Trabajan(desde int64) map[common.Address]bool {
+	l := map[common.Address]bool{}
+	for i := len(r.Cadena) - 1; i >= 0 && r.Cadena[i].Ms >= desde; i-- {
+		e := r.Cadena[i]
+		for _, x := range slices.Concat(e.aportes, e.esperan) {
+			l[x.cuenta] = true
+		}
+		for _, x := range e.repasos {
+			l[x.por] = true
+		}
+	}
+	return l
+}
+
 func (r *Registros) Ultimo() string {
 	if n := len(r.Cadena); n > 0 {
 		return r.Cadena[n-1].ID

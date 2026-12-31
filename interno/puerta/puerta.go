@@ -63,6 +63,8 @@ type Config struct {
 	Recargas *ConfigRecargas
 	// Epocas da la lista de épocas de la página Estado. Si es nil, el campo no se envía.
 	Epocas func(ctx context.Context) (any, error)
+	// Ensenan dice qué cuentas enseñan ahora al modelo, por qué paso va la carrera y cuándo se cerró. Si es nil o no hay ninguna, el campo no se envía.
+	Ensenan func() (cuentas []common.Address, paso int, ms int64)
 	// Semanas dice cuántas ha cobrado una cuenta por trabajar. Guarda los últimos sitios de la lista de equipos que contestan para quien
 	// tiene alguna. nil = no se sabe de nadie.
 	Semanas func(ctx context.Context, cuenta common.Address) (uint32, error)

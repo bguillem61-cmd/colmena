@@ -251,23 +251,22 @@ def test_decir_que_ya_lo_tiene_sin_estar_en_la_cadena_es_decir_que_no(monkeypatc
     monkeypatch.setattr(rl, "pega", lambda *_: "")
     cad, x, mandados = SimpleNamespace(mandato=0, paso=7, ids={}, repasados=set()), pq.sobre({"equipo": "0x1"}, b""), []
 
-    def pasa(contesta):
+    def pasa(contesta, va=7):
         def mandar(ruta, _):
             mandados.append(ruta)
             if isinstance(contesta, int):
                 raise eq.Rechazado(contesta, "no")
             return contesta
-        return r.pasar(cad, mandar)
-    for paso, está, malos in ((8, False, 0), (8, True, 0), (7, False, 1), (10**9, False, 0)):  # por dónde dice que va; si aparece en la cadena; cuántas quejas en cuanto cierra mi paso 7
+        return r.pasar(cad, mandar, va)
+    for va, esta in ((7, False), (7, True), (8, False), (8, True)):  # por dónde va ella, y yo por el 7; y si acaba saliendo en la cadena
         r, cad.paso, cad.ids = rl.Recados(), 7, {}
         assert not r.dejar(cad, "/aporte", "f", x)
         mandados.clear()
-        assert not pasa({"ya": True, "paso": paso}) and not pasa({"ya": True, "paso": paso}) and len(mandados) == 1, "mientras no se sepa, no se manda otra vez"
-        cad.paso, cad.ids = 8, {cu.sha(x): 7} if está else {}
-        assert len(pasa({"ya": True, "paso": 9})) == (0 if está else 1 if paso <= 8 else 0), (paso, está)
-        assert bool(r.por) != está
-        cad.paso = 9
-        assert está or paso <= 8 or len(pasa({"ya": True, "paso": 9})) == 1, "un número imposible no la salva"
+        assert not pasa({"ya": True}, va) and not pasa({"ya": True}, va) and len(mandados) == 1, "mientras no se sepa, no se manda otra vez"
+        cad.paso, cad.ids = 8, {cu.sha(x): 7} if esta and va == 7 else {}
+        assert len(pasa({"ya": True}, va)) == (not esta and va == 7) and bool(r.por) == (not esta or va == 8)
+        cad.paso, cad.ids = 9, {cu.sha(x): 8} if esta else {}
+        assert len(pasa({"ya": True}, va)) == (not esta) and bool(r.por) == (not esta), (va, esta)
     r, cad.paso, cad.ids = rl.Recados(), 7, {}
     r.dejar(cad, "/aporte", "f", x)
     assert not any(pasa(429) for _ in range(4)) and not r.por[cu.sha(x)]["noes"]

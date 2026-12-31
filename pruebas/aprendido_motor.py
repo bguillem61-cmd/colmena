@@ -5,6 +5,7 @@
  2. Tres servidores, uno arbitra y contesta; dos voluntarios; una vecina que también contesta; y alguien que pregunta. Todos se bajan el modelo y lo abren con llama.cpp.
  3. Los puestos aprueban la misma IA con lo aprendido sumado. Nadie toca nada más: cada ordenador baja el fichero y, cuando toca, cambia.
  4. Se mira que todos tengan ese fichero, que su motor esté abierto con él puesto, que contesten, que la vecina diga con cuál, y que los puestos cojan los trabajos hechos ya con ella.
+ 5. Los puestos aprueban quitar lo aprendido, y todos vuelven solos a la IA de antes.
  Que el árbitro los repase no se ve aquí: solo se repasa lo que acierta algo, y este modelo no acierta nada. Eso lo mira TestRealLoAprendido (cmd/red), con el mismo motor.
 
 Es una SIMULACIÓN en una sola máquina: la cadena es una copia local (anvil), el azar es de prueba, un DIA dura unos segundos y el modelo es minúsculo y no sabe nada. El motor, los contratos y los
@@ -142,26 +143,32 @@ def main():
     hora("los voluntarios, el árbitro y los dos que contestan usan el modelo tal cual, con el motor de verdad")
 
     # --- La misma IA, con lo aprendido ---
-    g, dia, yo = d / "nueva", R["perfil"]["dia"], ["--red", fred, "--datos", d / "persona"]
-    g.mkdir()
+    dia, yo, permitidas = R["perfil"]["dia"], ["--red", fred, "--datos", d / "persona"], []
+
+    def aprobar(n, ficha, motivo):
+        """Los puestos aprueban una vigencia con esa ficha del modelo y los ejercicios de siempre. Devuelve su primer turno."""
+        g = d / f"nueva-{n}"
+        g.mkdir()
+        (g / "manifiesto.json").write_bytes(ficha)
+        (g / "campana.json").write_text(json.dumps(json.loads((d / "ficheros/campana.json").read_text()) | {"manifiesto": h(ficha)}))
+        r.corre([red, "silla", "accion", "redactar", "vigencia", *yo, "--campana", g / "campana.json", "--banco", d / "ficheros/banco.jsonl", "--manifiesto", g / "manifiesto.json", "--direccion", f"{sitio}/{n}", "--motivo", motivo,
+                 "--dias", 5, "--salida", d / f"vigencia-{n}"])
+        shutil.copytree(d / f"vigencia-{n}/publicar", publico / str(n), dirs_exist_ok=True)
+        accion = d / f"vigencia-{n}/accion.json"
+        permitidas.append(json.loads(accion.read_text()))
+        for s in serv:
+            (d / s / "decisiones.json").write_text(json.dumps({"permitidas": permitidas}))
+        r.espera("firman seis", lambda: len(json.loads(r.corre([red, "silla", "accion", "ver", accion, *yo, "--json"]).stdout)["acciones"][0]["firman"]) >= 6, 60)
+        r.corre([red, "silla", "accion", "enviar", accion, *yo, "--paga", d / "paga", "--si"])
+        r.espera("aprobada", lambda: k.aprobado(f"rv1/vigencia/{n}"), 14 * dia + 30)
+        return json.loads((d / f"vigencia-{n}/publicar/vigencia-{n}.json").read_text())["desde"]
     lora = (e / "aprendido.gguf").read_bytes()
     nuevo = json.loads(json.dumps(man)) | {"parche": {"tipo": "lora", "archivo": "red-1.gguf", "bytes": len(lora), "sha256": h(lora), "escala": "1.0", "fuentes": [f"{sitio}/1/{h(lora)}"], "etiqueta": "experimental"}}
-    (g / "manifiesto.json").write_text(json.dumps(nuevo, ensure_ascii=False))
-    camp = json.loads((d / "ficheros/campana.json").read_text()) | {"manifiesto": h((g / "manifiesto.json").read_bytes())}
-    (g / "campana.json").write_text(json.dumps(camp))
-    r.corre([red, "silla", "accion", "redactar", "vigencia", *yo, "--campana", g / "campana.json", "--banco", d / "ficheros/banco.jsonl", "--manifiesto", g / "manifiesto.json", "--direccion", f"{sitio}/1", "--motivo", "Lo aprendido",
-             "--dias", 5, "--salida", d / "vigencia-1"])
-    shutil.copytree(d / "vigencia-1/publicar", publico / "1")
+    (publico / "1").mkdir()
     (publico / "1" / h(lora)).write_bytes(lora)
-    accion = d / "vigencia-1/accion.json"
-    for s in serv:
-        (d / s / "decisiones.json").write_text(json.dumps({"permitidas": [json.loads(accion.read_text())]}))
-    r.espera("firman seis", lambda: len(json.loads(r.corre([red, "silla", "accion", "ver", accion, *yo, "--json"]).stdout)["acciones"][0]["firman"]) >= 6, 60)
-    r.corre([red, "silla", "accion", "enviar", accion, *yo, "--paga", d / "paga", "--si"])
-    r.espera("aprobada", lambda: k.aprobado("rv1/vigencia/1"), 14 * dia + 30)
-    desde = json.loads((d / "vigencia-1/publicar/vigencia-1.json").read_text())["desde"]
+    ficha = json.dumps(nuevo, ensure_ascii=False).encode()
+    desde, sha = aprobar(1, ficha, "Lo aprendido"), h(ficha)
     hora(f"aprobada la IA con lo aprendido: empieza dentro de {inicio(desde) - time.time():.0f} s. Desde aquí nadie toca nada")
-    sha = h((g / "manifiesto.json").read_bytes())
     todos = ("servidor-a", "vecina", *(f"voluntario{i}" for i in range(VOLUNTARIOS)))
     r.espera("todos bajan el fichero antes de que haga falta", lambda: all(h(f.read_bytes()) == h(lora) for q in ("a", "vecina", *(f"voluntario{i}" for i in range(VOLUNTARIOS))) for f in [d / q / "modelos/red-1.gguf"] if f.exists() or time.sleep(0.2) or True), max(60, inicio(desde) - time.time() + 30))
     r.paso("cada ordenador baja solo lo aprendido, y es ese fichero", time.time() < inicio(desde) + 30, "antes de que empiece", f"{time.time() - inicio(desde):.0f} s después")
@@ -175,8 +182,8 @@ def main():
     r.espera("los voluntarios entregan trabajos hechos con ella", lambda: all(entregan(i) > antes_van[i] for i in range(VOLUNTARIOS)), 40 * dia)
     epoca = lambda t: (inicio(t) - R["contratos"]["genesis"]) // (7 * dia)
 
-    def recibos():
-        """Los trabajos que tiene un puesto de los turnos de después: quién y con qué modelo."""
+    def recibos(desde):
+        """Los trabajos que tiene un puesto de ese turno en adelante: quién y con qué modelo."""
         base, l = R["puestos"][1]["url"], []
         for q in range(epoca(desde), epoca(turno()) + 1):
             for i in json.loads(r.get(f"{base}/v1/finales?epoca={q}&tipo=recibo"))["ids"]:
@@ -188,8 +195,8 @@ def main():
                     continue
                 l += [(x["nodo"], x["manifiesto"])] if x["turno"] >= desde else []
         return l
-    r.espera("los puestos tienen trabajos de los dos voluntarios, hechos ya con ella", lambda: len({q for q, m in recibos() if m == sha}) == VOLUNTARIOS, 40 * dia)
-    con = {m for _, m in recibos()}
+    r.espera("los puestos tienen trabajos de los dos voluntarios, hechos ya con ella", lambda: len({q for q, m in recibos(desde) if m == sha}) == VOLUNTARIOS, 40 * dia)
+    con = {m for _, m in recibos(desde)}
     r.paso("todos los trabajos que han cogido los puestos desde el cambio están hechos con lo aprendido", con == {sha}, sha[:12], con)
     # El motor de cada uno está abierto con lo aprendido puesto: se ve en su orden. El servidor que arbitra puede volver un rato a la de antes, para repasar lo que se hizo con ella: basta con verlo una vez.
     quienes, puesto = ("a", "vecina", *(f"voluntario{i}" for i in range(VOLUNTARIOS))), set()
@@ -204,6 +211,20 @@ def main():
     except SystemExit:
         pass
     r.paso("el motor de cada uno está abierto con ese fichero", len(puesto) == len(quienes), quienes, puesto)
+
+    # --- Y volver atrás: otra vigencia, con la ficha de antes ---
+    desde = aprobar(2, (d / "ficheros/manifiesto.json").read_bytes(), "Se quita lo aprendido")
+    hora(f"aprobado quitar lo aprendido: empieza dentro de {inicio(desde) - time.time():.0f} s")
+    r.espera(f"turno {desde}", lambda: turno() >= desde, max(60, inicio(desde) - time.time() + 30), 0.2)
+    dicen = r.espera("contestan otra vez con la de antes", lambda: (m := (pregunta()[0], a_la_vecina())) and set(m) == {antes[0]} and m, 180)
+    r.paso("los dos que contestan vuelven a la IA de antes, y lo dicen", set(dicen) == {antes[0]}, antes[0][:12], dicen)
+    r.espera("los dos voluntarios entregan trabajos hechos con la de antes", lambda: len({q for q, m in recibos(desde) if m == antes[0]}) == VOLUNTARIOS, 40 * dia)
+    con = {m for _, m in recibos(desde)}
+    r.paso("todos los trabajos desde ese turno están hechos sin lo aprendido", con == {antes[0]}, antes[0][:12], con)
+    ordenes = [cs.leer(f) for f in pathlib.Path("/proc").glob("[0-9]*/cmdline")]
+    quedan = [q for q in quienes if any(b"llama" in c and f"{d / q}/modelos/red-1.gguf".encode() in c for c in ordenes)]
+    r.paso("nadie tiene ya el motor abierto con lo aprendido", not [q for q in quedan if q != "a"], "ninguno", quedan)
+    hora("todos han vuelto a la IA de antes")
     malos = [x[-160:] for q in todos for x in lee(q).splitlines() if "level=ERROR" in x or "no cuadra" in x or "imposible" in x]
     r.paso("ningún error ni trabajo que no cuadre en los registros", not malos, "ninguno", malos[:5])
     log = lee("servidor-a")

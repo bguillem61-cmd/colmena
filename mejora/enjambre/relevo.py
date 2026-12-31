@@ -214,8 +214,8 @@ class Recados:
         self.por[ident] = {"ruta": ruta, "f": f, "b": b, "de": q, "acuse": None, "noes": []}
         return ""
 
-    def pasar(self, cad: ca.Cadena, mandar) -> list[tuple[str, dict]]:
-        """Una vuelta. `mandar(ruta, cuerpo)` se lo da a la que manda y contesta lo que diga. Devuelve lo que no admite sin motivo."""
+    def pasar(self, cad: ca.Cadena, mandar, va=0) -> list[tuple[str, dict]]:
+        """Una vuelta. `mandar(ruta, cuerpo)` se lo da a la que manda y contesta lo que diga. `va`: por qué paso va ella, según lo último que ha firmado. Devuelve lo que no admite sin motivo."""
         malos = []
         for i, x in list(self.por.items()):
             if x["acuse"] and x["acuse"][1] == cad.mandato and cad.paso <= x["acuse"][2]:  # lo tiene, y aún no ha cerrado ese paso
@@ -235,9 +235,8 @@ class Recados:
                 continue
             try:
                 r = mandar(x["ruta"], pq.sobre({"f": x["f"]}, x["b"]))
-                if r.get("ya") is True and not r.get("acuse"):  # que ya lo apuntó, en un paso anterior al suyo de ahora. Lo veré cuando me lleguen; mientras, no se le manda otra vez
-                    p = r.get("paso")
-                    x["dice_ya"] = cad.mandato, min(max(cad.paso, p - 1), cad.paso + 1) if ca.entero(p) else cad.paso + 1
+                if r.get("ya") is True and not r.get("acuse"):  # que ya lo apuntó, en un paso que ha cerrado. Lo veré cuando me lleguen; mientras, no se le manda otra vez
+                    x["dice_ya"] = cad.mandato, max(cad.paso, va)
                     continue
                 a = r.get("acuse")
                 _, q, c = cu.abrir(a, "enjambre/acuse")

@@ -84,6 +84,8 @@ class Guia:
         self.oidas: dict[str, str] = {}  # las quejas que ya he leído, por su firma; y si solo se atienden en la mesa de quien se queja, la cuenta de esa
         self.leidas, self.miradas = {}, set()  # cuántas llevaba cada mesa cuando se las pedí; las que ya no hay que mirar más
         self.tramposas: set[str] = set()  # mesas pilladas
+        self.niega = ""  # la que no admite lo que se le lleva, que lo he visto yo
+        self.va = 0  # por qué paso va la que manda, según lo último que ha firmado
         self.malos: set[str] = set()  # pasos que no cuadran: para mí, como si no se hubieran publicado
         self.sentencia = (-1, "")  # en qué mandato he visto yo que la que manda no vale, y por qué
         self.tardios, self.no_valen, self.sin_trabajo = 0, 0, set()  # apuntes seguidos que llegan con su azar ya conocido; respuestas seguidas que no valen; pasos en los que no me ha dado trabajo
@@ -137,6 +139,8 @@ class Guia:
         self._traer([h for h in suyas if h["cuenta"] != manda], max(1.0, self.r["calla"] / 6), time.monotonic() + me.PorDetras.TARDE)
         cad = self.cad
         for h in hs:  # la oigo si va por donde yo. La que publica cosas que no valen es como si callara
+            if h["cuenta"] == cad.manda == h["manda"]:  # si no tiene nada que yo no tenga, por donde yo, diga lo que diga
+                self.va = cad.paso if h["ultimo"] in cad.sitios else min(h["paso"], cad.paso + 2)
             if h["cuenta"] == cad.manda == h["manda"] and h["lista"] and h["ultimo"] in cad.sitios:
                 self.oida = time.monotonic()
                 if not h["recibidos"] or cad.callada(1000 * time.time()) < 3 * self.a["segundos"] + self.r["calla"]:
@@ -296,8 +300,9 @@ class Guia:
         self._probar_recados()
         if self.recados.por and (url := next(iter(self.urls()), "")):
             mandar = lambda ruta, x: me.entender(self.mesas.pedir(url, "POST", f"{ruta}?c={cad.carrera}", x, cuenta=self.cuenta, espera=max(2.0, self.r["calla"] / 2), desde=self.desde, tope=me.CORTA))
-            if self.recados.pasar(cad, mandar):
+            if self.recados.pasar(cad, mandar, self.va):
                 self.tramposas.add(cad.manda)  # si después de votar le sigo llevando lo mío, parecerá que sigo con ella, y su rama ganaría a la de la que he votado
+                self.niega = cad.manda
                 self.sentencia = (cad.mandato, "no admite lo que se le lleva, y la cadena no da ningún motivo")
                 return self.sentencia[1]
         if self.tardios >= 3:
@@ -770,8 +775,9 @@ class EquipoCuenta(eq.Equipo):
         return bool(y["acuse"]) and y["acuse"][1] == cad.mandato and cad.paso <= y["acuse"][2]
 
     def _me_lo_creo(self, y: dict) -> bool:
-        """Dice que ya lo tenía, y no da recibo: será que ya está en la cadena, y yo aún no lo he visto. Hasta que me llegue el paso siguiente. Si para entonces no está, es como si dijera que no."""
-        return self.guia.cad.paso <= y.setdefault("creido", self.guia.cad.paso)
+        """Dice que ya lo tenía, y no da recibo: será que está en un paso que ya ha cerrado, y yo aún no lo he visto. Hasta que me lleguen los que lleva cerrados. Si no está en ninguno, es como si dijera que no."""
+        g = self.guia
+        return g.cad.paso <= y.setdefault("creido", max(g.cad.paso, g.va))
 
     def _con_acuse(self, y: dict, a) -> bool:
         """Se queda con el recibo, si vale: firmado por la que manda y de lo mío."""
@@ -787,9 +793,13 @@ class EquipoCuenta(eq.Equipo):
     def _llevar(self, ruta: str, y: dict, linea: LineaCuenta) -> str:
         """Le lleva algo mío, un aporte o un repaso, a la que manda. Contesta «bien», «luego», o por qué no hay que insistir. Si dice que no sin un motivo que esté en la cadena, o no llego a
         ella, se lo dejo a otras mesas: se lo pasarán, y si tampoco se lo admite lo habrán visto ellas."""
-        g, sobre, llego = self.guia, pq.sobre({"f": y["f"]}, y["b"]), True
+        g, sobre, llego, ahora = self.guia, pq.sobre({"f": y["f"]}, y["b"]), True, (self.guia.cad.mandato, self.guia.cad.paso)
         if g.cad.manda in g.tramposas:  # nada para ella: lo que firmo después de votar contra ella haría dudar de mi voto. Será para la que venga
+            if g.niega == g.cad.manda:  # lo que no me admitió, sí: las demás tienen que verlo por sí mismas para votar
+                self._dejar(ruta, y, sobre)
             return "luego"
+        if y.get("negado") == ahora:  # en este paso ya me ha dicho que no: hasta el siguiente no se le mandan otra vez tantos megas
+            return "bien"
         try:
             try:
                 r = json.loads(linea.pedir("POST", ruta, sobre, espera=300, insiste=0))
@@ -821,19 +831,27 @@ class EquipoCuenta(eq.Equipo):
                 return "bien"
         except (Falsa, KeyError, TypeError, ValueError, AttributeError):  # contesta algo que no se entiende
             pass
-        if y["dejado"] != g.cad.paso:
-            y["dejado"], p = g.cad.paso, g.cad.pesos()
-            if llego:
-                g.recados.dejar(g.cad, ruta, y["f"], y["b"])  # y yo también se lo vuelvo a llevar: lo que vea me vale para votar
-            us, algo = sorted(g.mesas.urls(g.urls()), key=lambda u: -p.get(g.mesas.quien.get(u, ""), 0))[:3], "un aporte" if ruta == "/aporte" else "un repaso"
-            deja = lambda u: g.mesas.pedir(u, "POST", f"{ruta}?c={self.conf['id']}", sobre, cuenta=self.linea.cuenta, espera=10.0, desde=self.linea.desde, tope=me.CORTA)
-            if llego:
-                rs = me.a_la_vez(deja, us, 60.0)
-                self.avisar(f"la que manda no me admite {algo}: se lo dejo a {sum(r is not None for r in rs)} mesas para que se lo lleven")
-            else:  # con una que lo tenga basta: son muchos megas, y lo que falla puede ser mi línea
-                cogido = next((u for u in us if me.a_la_vez(deja, [u], 60.0 + len(sobre) / me.LENTO)[0]), "")
-                self.avisar(f"no llego a la que manda: {f'{algo} se lo dejo a {cogido}, para que se lo lleve' if cogido else f'guardo {algo} y lo intento otra vez enseguida'}")
+        if llego:
+            y["negado"] = ahora
+            g.recados.dejar(g.cad, ruta, y["f"], y["b"])  # y yo también se lo vuelvo a llevar: lo que vea me vale para votar
+        self._dejar(ruta, y, sobre, llego)
         return "bien"
+
+    def _dejar(self, ruta: str, y: dict, sobre: bytes, llego=True) -> None:
+        """Se lo dejo a otras mesas, una vez en cada paso, hasta que lo tengan dos: puede que aún no les haya llegado el paso en el que lo hice."""
+        g, tienen = self.guia, y.setdefault("tienen", set())
+        if y["dejado"] == g.cad.paso or len(tienen) > 1:
+            return
+        y["dejado"], p = g.cad.paso, g.cad.pesos()
+        us, algo = sorted(set(g.mesas.urls(g.urls())) - tienen, key=lambda u: -p.get(g.mesas.quien.get(u, ""), 0))[:3], "un aporte" if ruta == "/aporte" else "un repaso"
+        deja = lambda u: g.mesas.pedir(u, "POST", f"{ruta}?c={self.conf['id']}", sobre, cuenta=self.linea.cuenta, espera=10.0, desde=self.linea.desde, tope=me.CORTA)
+        if llego:
+            cogen = {u for u, r in zip(us, me.a_la_vez(deja, us, 60.0)) if r is not None}
+            self.avisar(f"la que manda no me admite {algo}: se lo dejo a {len(cogen)} mesas para que se lo lleven")
+        else:  # con una que lo tenga basta: son muchos megas, y lo que falla puede ser mi línea
+            cogen = {u for u in [next((u for u in us if me.a_la_vez(deja, [u], 60.0 + len(sobre) / me.LENTO)[0]), "")] if u}
+            self.avisar(f"no llego a la que manda: {f'{algo} se lo dejo a {[*cogen][0]}, para que se lo lleve' if cogen else f'guardo {algo} y lo intento otra vez enseguida'}")
+        tienen |= cogen
 
     def entregar(self, y: dict, linea: eq.Linea) -> bool:
         """Se lo manda a la que manda ahora. Contesta si ya no hay que insistir."""

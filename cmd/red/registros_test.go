@@ -102,7 +102,17 @@ func TestUnaPuertaSinPuestosGuardaRegistros(t *testing.T) {
 	}
 	una := pon(registrosSolos, []string{mesa.URL}, nil)
 	hasta("la puerta tiene la carrera", func() bool { return entera(una) })
+	ensenan := func(u string) string {
+		var e struct{ Ensenan json.RawMessage }
+		_, y := da(u, "/v1/estado")
+		ok(t, json.Unmarshal([]byte(y), &e))
+		return string(e.Ensenan)
+	}
+	hasta("la página Estado cuenta a los dos que enseñan", func() bool { return strings.HasPrefix(ensenan(una), `{"nuestros":0,"otros":2,"paso":2,`) })
 	apagada := pon(0, []string{mesa.URL}, nil)
+	if x := ensenan(apagada); x != "" {
+		t.Errorf("una puerta que no guarda registros no sabe cuántos enseñan, y dice %s", x)
+	}
 	mesa.Close()
 	otra := pon(registrosSolos, nil, []string{una})
 	hasta("la que llega la saca de la otra", func() bool { return entera(otra) })
