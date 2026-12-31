@@ -210,7 +210,7 @@ func (x *Ensenador) unExamen(ctx context.Context, e *Examen) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-cambio:
-		x.examenes[e.Semana]-- // la ha pausado la persona: al seguir se empieza otra vez
+		x.examenes[e.Semana]-- // la ha pausado la persona: al seguir, el examen continúa por donde iba
 		return errors.New("se ha pausado")
 	case <-tope.C:
 		return errors.New("tarda demasiado")

@@ -145,6 +145,11 @@ jobs:
           GOBIN="$RUNNER_TEMP" go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3
           sudo mkdir -p /mnt/virtuales && df -h / /mnt && free -m
           sudo env "PATH=$PATH" DESECHABLE=si RED="$RUNNER_TEMP/red" PEBBLE="$RUNNER_TEMP/pebble" python3 pruebas/servidores_virtuales.py --dir /mnt/virtuales/prueba $SOLO
+      - name: Mirar desde aquí una red en marcha
+        if: matrix.que == 'mira-red'
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/red" ./cmd/red
+          python3 pruebas/mira_red.py "$(python3 -c 'import json; print(json.load(open("herramientas/versiones.json"))["fuentes"][0].rsplit("/", 2)[0])')/ordenes-prueba/orden.json" "$RUNNER_TEMP/red"
       - name: Lo que ha quedado escrito
         if: always() && startsWith(matrix.que, 'servidores-virtuales')
         run: |

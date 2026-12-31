@@ -212,7 +212,9 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
 - **Al final solo se repasa.** En los tres últimos pasos de una carrera con hora de acabar (`relevo.hasta` o `minutos`) no entra ningún aporte nuevo: ni la mesa los reparte ni un apunte que los lleve vale
   (`Cadena.solo_repasos`). Lo que entrara entonces no daría tiempo a repasarlo, y lo que nadie ha podido repasar no se paga ([premios](../premios/LEEME.md), «La semana»). Cada equipo sabe cuánto le queda para que lo
   suyo valga (`Cadena.para_trabajar`), y no empieza lo que no llegaría a tiempo. Y los pasos siguen corriendo, aunque no llegue trabajo, mientras quede algo por sortear o repasar.
-- **Recién llegados.** Lo primero que hace una cuenta sin historia lo rehace otro equipo antes de que pese. Hay topes de cuentas nuevas por paso y por red: es una cola, no una puerta cerrada. Quien en tres
+- **Recién llegados.** Lo primero que hace una cuenta sin historia lo rehace otro equipo antes de que pese. Hay un tope de cuentas nuevas por paso: ocho al empezar y, desde
+  16 cuentas con historia, la mitad de las que haya. Es una cola por orden de llegada, no una puerta cerrada: cada red tiene dos sitios asegurados y, de lo que las demás no pidan, puede coger hasta la mitad,
+  que detrás de una dirección puede haber una universidad. El sitio dura mientras el equipo avise de que sigue ahí. Quien en tres
   pasos no entrega nada pierde el sitio y vuelve detrás de los demás, y de ejercicios a medias solo puede tener unos pocos: pedir no cuesta, pero tampoco da nada.
 - **La mesa que hace trampas.** Lo que ha firmado es prueba por sí solo: dos apuntes para el mismo paso, o el recibo de un aporte que no apunta. Si lo que pasa es que un paso no cuadra, las que siguen se
   paran ahí y lo dicen, y cada equipo rehace la carrera hasta ese paso con una mesa propia antes de votar: no se cuentan quejas, que inventarse cuentas es gratis. Y si no admite algo de alguien, ese se
@@ -243,10 +245,11 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
   dice y no acusa a nadie. La que ya está sigue sin ellos: de los tres últimos pasos y de los que tienen marca guarda en `.vueltas` cómo quedó todo (con enlaces: no ocupa dos veces), y desde ahí vuelve
   atrás al cambiar de rama o tras un apagón a mitad de un paso. Con el modelo grande, todo eso son unos 3 GB. En la memoria solo queda el añadido de ahora: los de los últimos pasos están en `.viejos`, y los números de cada aporte se leen al cerrar el paso.
 - Lo que manda cualquiera se atiende con medida (`ventana.py`): lo que pasa de 64 KB no se lee sin una firma que valga, y para eso el sha256 del cuerpo va también en la cabecera `X-Resumen`; 256 MB a la vez,
-  una cuarta parte como mucho para cada cuenta, y otra para todas las que aún no han hecho nada; 500 conexiones, y cuando se llenan se cierran las que no mueven nada; y a quien va a menos de 50 KB por segundo
+  una cuarta parte como mucho para cada cuenta, y otra para todas las que aún no han hecho nada; 1.200 conexiones, y cuando se llenan se cierran las que no mueven nada; y a quien va a menos de 50 KB por segundo
   se le corta.
 - **Quien no ha firmado nada no le quita sitio ni tiempo a quien sí.** Tiene su rincón: 120 de las conexiones, ocho por red de internet; lo que cuesta procesador, de uno en uno; y entre todos, el 6 % de un
-  procesador mientras la mesa tenga trabajo. Quien ha firmado hace poco desde esa dirección tiene más, y quien tiene trabajo comprobado, casi todo; dentro de cada grupo, a partes iguales entre los que piden. Al que se pasa se le contesta 429
+  procesador mientras la mesa tenga trabajo. Quien ha firmado hace poco desde esa dirección tiene más, y quien tiene trabajo comprobado, casi todo; dentro de cada grupo, a partes iguales entre las
+  direcciones que piden, y a la que tiene muchos equipos con trabajo comprobado le toca una parte por cada uno. Al que se pasa se le contesta 429
   sin gastar en él ni un hilo. Con trece direcciones, cinco maneras de estorbar y cuánto frenan: `pruebas/ataques-31/sin_sitio.py`. Con cientos de redes, o llenando la línea de internet, todavía se frena a una mesa.
 - Quien tuviera la mayoría del trabajo comprobado en algún momento, pasados los diez primeros pasos, puede escribir después otra rama desde allí. Engaña a quien llega de nuevas y solo le pregunta a él, y a
   todos si la enseña antes de que pasen 30 apuntes. Quien lo ha visto pasar no le sigue después: ninguna mesa, equipo ni puesto deja sola una rama en la que ha visto más de 30.

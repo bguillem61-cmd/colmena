@@ -22,5 +22,7 @@ saber por qué cambió.
 
 Se puede hacer hasta 30 días después de que se cierre cada época. Luego los puestos borran los trabajos y guardan el resumen.
 
+Hace falta que conteste algún puesto. Si los nueve callan, hay que esperar a que otra gente los ocupe: unos 65 días, como poco.
+
 Hay un segundo calculador escrito aparte, en Python y sin dependencias, en `pruebas/contable2.py`. Sirve para descubrir
 fallos del primero. Los dos deben dar el mismo resultado letra por letra.

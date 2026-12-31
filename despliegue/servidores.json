@@ -59,6 +59,7 @@
  "dominio": "",
  "cuentas_admitidas": [],
  "dia_prueba_cerrada": 60,
+ "meta_ensenar_prueba_cerrada": 200000,
  "arbitros_de_fuera": [],
  "contestadores_de_reserva": [
   {

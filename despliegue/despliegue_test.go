@@ -329,6 +329,33 @@ func TestComponerSeNiega(t *testing.T) {
 
 // Un servidor nuevo releva los tres puestos de otro con llaves nuevas: red.json sigue llevando los titulares del contrato, porque los de
 // ahora los da la cadena, y la dirección del viejo desaparece con él.
+// En la prueba cerrada también se enseña al modelo, y se paga con las mismas carreras que en la definitiva. Sin esto, ningún puesto abría ninguna.
+func TestLaPruebaCerradaTambienPagaPorEnsenar(t *testing.T) {
+	cuenta := "0x" + strings.Repeat("ab", 20)
+	red, s, err := componer(t, "ensayo-cerrado", "--admitidas", cuenta, "--meta-ensenar", "200000")
+	if err != nil {
+		t.Fatal(s)
+	}
+	como := perfil.Perfiles["definitivo"].Ensenar
+	if como.Meta = 200000; red.Perfil.Ensenar != como {
+		t.Errorf("no se pagan las mismas carreras que en la definitiva: %+v y %+v", red.Perfil.Ensenar, como)
+	}
+	if red, _, err = componer(t, "ensayo-cerrado", "--admitidas", cuenta); err != nil || red.Perfil.Ensenar != (perfil.Ensenar{}) {
+		t.Error("sin pedirlo no se paga por enseñar:", err, red.Perfil.Ensenar)
+	}
+	if _, s, err = componer(t, "ensayo-publico", "--responsable", "x", "--contacto", "x", "--meta-ensenar", "200000"); err == nil || !strings.Contains(s, "solo para una prueba cerrada") {
+		t.Error("en una red pública no se puede cambiar:", s)
+	}
+	// Y ensayo.py se lo pide con lo que dice servidores.json.
+	c, guion := leerJSON(t, "servidores.json"), ""
+	if b, err := os.ReadFile("ensayo.py"); err == nil {
+		guion = string(b)
+	}
+	if c["meta_ensenar_prueba_cerrada"].(float64) < 1 || !strings.Contains(guion, `"--meta-ensenar", c.get("meta_ensenar_prueba_cerrada", 0)`) {
+		t.Error("ensayo.py no hace la prueba cerrada pagando por enseñar")
+	}
+}
+
 func TestComponerConRelevos(t *testing.T) {
 	programa(t, "python3")
 	var contrato []perfil.Puesto

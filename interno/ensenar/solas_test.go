@@ -24,10 +24,13 @@ import (
 
 	"colmena/interno/aprendido"
 	"colmena/interno/azar"
+	"colmena/interno/premios/falsa"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 	"colmena/mejora"
 	"runtime"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 type azarFijo struct{ mal bool }
@@ -583,5 +586,49 @@ func TestSiNoQuedanPuertasSeBuscanOtras(t *testing.T) {
 	b.Puertas = func() []string { return []string{muerta.URL, vacia.URL} }
 	if l := b.dePuertas(t.Context()); len(l) != 0 || veces != 1 {
 		t.Errorf("con una que contesta: %q, %d veces", l, veces)
+	}
+}
+
+// Una carrera dura una semana. Tres fallos seguidos de su mesa dicen que no se puede seguir con ella; tres sueltos, en días distintos, no.
+func TestLosFallosDeDiasDistintosNoSeSuman(t *testing.T) {
+	s, mal := &solas{malas: map[string]int{}}, errors.New("la mesa se ha cerrado sola")
+	for range 5 {
+		s.apuntar("propia", time.Now().Add(-buenRato), mal)
+	}
+	if s.malas["propia"] != 1 {
+		t.Errorf("tras cinco fallos en días distintos cuenta %d seguidos", s.malas["propia"])
+	}
+	for range 2 {
+		s.apuntar("propia", time.Now(), mal)
+	}
+	if s.malas["propia"] != 3 {
+		t.Errorf("tras tres seguidos cuenta %d", s.malas["propia"])
+	}
+	if s.apuntar("propia", time.Now(), nil); s.malas["propia"] != 0 {
+		t.Error("una carrera que acaba bien sigue contada como mala")
+	}
+}
+
+// Un servidor que se reinicia a mitad de semana sigue con su carrera aunque ya no quede sitio para empezar otra.
+func TestLaCarreraEmpezadaPideMenosDisco(t *testing.T) {
+	clave, err := crypto.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := falsa.Nueva(t.TempDir(), "la mía", clave, "")
+	s := &solas{ConfigSolas: ConfigSolas{Mesa: ConfigMesa{Buscador: &Buscador{Paga: func(Mesa) string { return "" }}}}, malas: map[string]int{}}
+	for _, x := range []struct {
+		estado string
+		pide   int64
+	}{{`{"paso":0,"fin":false}`, discoParaEmpezar}, {`{"paso":300,"fin":false}`, discoParaSeguir}, {`{"paso":668,"fin":true}`, discoParaEmpezar}} {
+		if err := os.WriteFile(filepath.Join(c.Dir, "estado.json"), []byte(x.estado), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if n := s.discoQueHaceFalta(c.Dir); n != x.pide {
+			t.Errorf("con %s pide %d", x.estado, n)
+		}
+	}
+	if n := s.discoQueHaceFalta(t.TempDir()); n != discoParaEmpezar {
+		t.Errorf("sin carrera pide %d", n)
 	}
 }

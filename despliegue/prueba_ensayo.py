@@ -437,6 +437,34 @@ class Red(unittest.TestCase):
         self.assertIn("c: va por la orden 1 y la última es la 2", str(x.exception))
         self.assertIn("caduca pronto", str(x.exception))
 
+    def test_mirar_avisa_si_nadie_podra_ensenar(self):
+        """La red de una prueba cerrada nació sin esa parte: todo parecía bien y ningún puesto abría una carrera."""
+        red = {"perfil": {"nombre": "ensayo-cerrado"}, "contratos": {"genesis": self.reloj - 60}}
+        self.addCleanup((ensayo.D / "red-ensayo-cerrado.json").unlink)
+        mesas = {"mesas": []}
+        mock.patch.object(ensayo, "bajar", lambda u, plazo=30: json.dumps(mesas).encode()).start()
+
+        def dice(**ensenar):
+            ensayo.guardar("red-ensayo-cerrado.json", red | {"perfil": {"ensenar": ensenar}} if ensenar else red)
+            return ensayo.sin_ensenar("ensayo-cerrado", ensayo.altas())
+        self.assertIn("NO SE PAGA POR ENSEÑAR", dice())
+        self.assertIn("NO SE PAGA POR ENSEÑAR", dice(parte=0, meta=1))
+        self.assertEqual(dice(parte=700), "")  # acaba de empezar
+        red["contratos"]["genesis"] -= 3600
+        self.assertIn("ninguna puerta conoce una carrera", dice(parte=700))
+        mesas["mesas"] = ["http://192.0.2.1:8080"]
+        self.assertEqual(dice(parte=700), "")
+        # Y «mirar» lo dice.
+        ensayo.guardar("vigente.json", {"perfil": "ensayo-cerrado"})
+        mock.patch.object(ensayo, "fallos_fuera", lambda i, p: []).start()
+        mock.patch.object(ensayo, "no_contesta", lambda u: "").start()
+        mock.patch.object(ensayo, "suyos", lambda i, p: ensayo.conf()["servidores"][i]["puestos"]).start()
+        mock.patch.object(ensayo.subprocess, "run", return_value=mock.Mock(stdout="", stderr="", returncode=0)).start()
+        dice()
+        with self.assertRaises(SystemExit) as x:
+            ensayo.mirar()
+        self.assertIn("NO SE PAGA POR ENSEÑAR", str(x.exception))
+
     def test_la_direccion_de_repuesto_avisa_pero_no_frena(self):
         ensayo.guardar("vigente.json", {"perfil": "ensayo-publico"})
         ensayo.guardar("red-ensayo-publico.json", {"contratos": {"liquidador": "0xaa"}})

@@ -170,7 +170,8 @@ def probar(x: Prueba, dia: int) -> int:
         q = {m.name: t.extractfile(m).read() for m in t}
         cuentas = [f["cuenta"] for f in json.loads(q["firmas.json"])]
         suyas = {re.search(r"cuenta (0x[0-9a-f]{40})", x.texto(c))[1]: c for c in EQUIPOS}
-        x.nota("la han examinado tres de los que enseñan, cada uno una vez", len(set(cuentas)) == 3 and set(cuentas) <= set(suyas), ", ".join(suyas.get(c, c) for c in cuentas))
+        sorteo = next((y["orden"] for v in s.serv for y in s.examenes(v) if y["encargo"]["semana"] == e), EQUIPOS)  # en un ordenador muy cargado, a alguno puede no haberle comprobado nadie nada esa semana
+        x.nota("la han examinado los tres primeros del sorteo, cada uno una vez", len(set(cuentas)) == min(3, len(sorteo)) and set(cuentas) <= set(suyas), ", ".join(suyas.get(c, c) for c in cuentas) + f", de {len(sorteo)}")
         x.nota("quien exagera no la cambia: es la del medio", 0 < n["mejora"] < 60_000, f"{n['mejora'] / 1000:.2f}")
         return e
     x.hasta("los puestos dicen qué se examina y a quién le toca", lambda: all(s.examenes(n) for n in s.serv), 60 + 20 * dia, s.vivos)
@@ -201,6 +202,22 @@ def probar(x: Prueba, dia: int) -> int:
     t = r.get(f"{s.serv['b']['url']}/a2/v1/epocas/{e1}/resumen").decode()
     l = next(y for y in t.splitlines() if y.startswith("n ")).split()
     x.nota("y esa semana se creó según su nota", l[3] != "-" and int(l[4]) > 0, " ".join(l[3:]))
+    # Dos notas que se comparan con lo mismo: la segunda vuelve a medir lo de la primera, y solo paga lo que añade. Los dos programas de cuentas rehacen lo que se pagó.
+    def pareja():
+        con = {}
+        for q in range(s.semana() + 1):
+            if y := s.nota(q):
+                if (a := y.get("antes")) in con:
+                    return q, y["mejora"], max(con[a])
+                con.setdefault(a, []).append(y["mejora"])
+    e3, dice, alta = x.hasta("hay dos notas que se comparan con lo mismo", pareja, 60 + 60 * dia, s.vivos)
+    x.hasta(f"se cierran las cuentas de la semana {e3}", lambda: s.k.leer("moneda", "proximaEpoca()") > e3, 60 + 45 * dia, s.vivos)
+    t = r.get(f"{s.serv['b']['url']}/a2/v1/epocas/{e3}/resumen").decode()
+    l = next(y for y in t.splitlines() if y.startswith("n ")).split()
+    x.nota("de la segunda solo se paga lo que añade", l[3] != "-" and int(l[4]) == min(10_000, max(0, dice - alta)), f"semana {e3}: su nota dice {dice}, la de antes {alta}, y se pagan {l[4]} milésimas")
+    for que, o in (("el otro programa de cuentas", [sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", s.fred, "--puesto", f"{s.serv['b']['url']}/a2", "--epoca", e3]), ("«red comprobar»", [x.red, "comprobar", "--red", s.fred, "--epoca", e3])):
+        y = subprocess.run([str(z) for z in o], capture_output=True, text=True)
+        x.nota(f"{que} rehace esa semana y le sale lo que se pagó", y.returncode == 0, ((y.stdout + y.stderr).strip().splitlines() or [""])[-1][:200])
     suyas = [str(f.relative_to(x.d)) for f in x.d.rglob("decisiones.json")]  # ahí apunta el dueño de un servidor lo que permite a mano
     x.nota("ningún dueño de un servidor ha permitido nada a mano", not suyas, ", ".join(suyas) or "ningún permiso apuntado")
     return cs.acaba_bien(x)

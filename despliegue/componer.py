@@ -19,6 +19,7 @@ p.add_argument("--contestan", default="", help="servidores que contestan a perso
 p.add_argument("--reserva-contestan", default="[]", help="otros ordenadores de la empresa que podrán contestar cuando se enciendan («red contesta --clave»): JSON con nodo, clave_x y pais")
 p.add_argument("--arbitros", default="", help="servidores con motor para repetir trabajos, o direcciones 0x… de otros árbitros («red arbitro»), separados por comas")
 p.add_argument("--admitidas", default="", help="prueba cerrada: únicas cuentas que pueden apuntar ordenadores, separadas por comas")
+p.add_argument("--meta-ensenar", type=int, default=0, help="prueba cerrada: fichas que hay que enseñar en una semana para que se reparta toda su parte. 0 = no se paga por enseñar y nadie abre carreras")
 p.add_argument("--dominio", default="", help="dominio propio: el servidor «a» pasa a llamarse a.<dominio>")
 a = p.parse_args()
 
@@ -87,6 +88,12 @@ red.update({
     "campana": sha(a.campana),
     "azar": a.azar,
 })
+if a.meta_ensenar:
+    if perfil != "ensayo-cerrado":
+        raise SystemExit("--meta-ensenar es solo para una prueba cerrada: en las demás redes lo de enseñar va en su perfil")
+    # Lo mismo que la definitiva (interno/perfil, deSerie), con una meta a la que llegan unos pocos ordenadores.
+    x = json.loads((pathlib.Path(__file__).resolve().parent.parent / "mejora/datos/grande/receta.json").read_text())
+    red["perfil"]["ensenar"] = {"parte": 700, "meta": a.meta_ensenar, "receta": x["receta"], "vocabulario": x["vocabulario"]}
 if a.rpc:
     red["rpc"] = a.rpc
 if a.admitidas:
