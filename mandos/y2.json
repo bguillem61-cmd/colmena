@@ -17,6 +17,15 @@
    "paquete": "mandos/y2-1798700593.tgz",
    "sha": "4df81ce423f160547ee43c5a654da2c9e8c6a4f83f3b911594ae42d9d1e7832d",
    "firma": "7b709f14935c39a901fdc84b6e3c3fd0f2af5661209640adb9e5ebf852ffee20"
+  },
+  {
+   "nombre": "y2",
+   "numero": 1798700668,
+   "modo": "ya",
+   "orden": "export PIDE=98700667916; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/pulsa.mjs /w/pantalla/; rm -f /tmp/abre.txt; mkdir -p /w/persona'; python3 maquina.py lanza app DISPLAY=:9 -- red app --red /w/red/red.json --datos /w/persona; python3 maquina.py sh 'cd /w/pantalla && timeout 100 node pulsa.mjs ensena 2>&1 | tail -12' 120; python3 -c 'print(\"hecho 98700667916\")'",
+   "paquete": "mandos/y2-1798700668.tgz",
+   "sha": "f3077b8a1f6cb033401b11b4155e56647ba1e4d81b79ecf3cd3802f31142aff2",
+   "firma": "d3d95837bf46a08026c5b48b116eed11ca1a3772971613966fe94534d66080e0"
   }
  ]
 }
