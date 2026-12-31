@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q2",
-   "numero": 1798694338,
-   "modo": "ya",
-   "orden": "export PIDE=98694337714; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/pulsa.mjs /w/pantalla/; rm -f /tmp/abre.txt; mkdir -p /w/persona'; python3 maquina.py lanza app DISPLAY=:9 -- red app --red /w/red/red.json --datos /w/persona; python3 maquina.py sh 'cd /w/pantalla && timeout 100 node pulsa.mjs ensena 2>&1 | tail -12' 120; python3 -c 'print(\"hecho 98694337714\")'",
-   "paquete": "mandos/q2-1798694338.tgz",
-   "sha": "f3077b8a1f6cb033401b11b4155e56647ba1e4d81b79ecf3cd3802f31142aff2",
-   "firma": "ee2c72e31ef1a82bf4b3ac0cc916c6f0495e449c1e2d4258950429bb46a93430"
-  },
-  {
-   "nombre": "q2",
    "numero": 1798694393,
    "modo": "ya",
    "orden": "export PIDE=98694392699; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /w/pantalla/ensena-antes.png /w/pantalla/ensena-aviso.png /w/pantalla/ensena-despues.png; python3 -c 'print(\"hecho 98694392699\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "0860b5d18ec2d423929839420f7effba435a752f2739e93e6669e031cce6ef52"
+  },
+  {
+   "nombre": "q2",
+   "numero": 1798694873,
+   "modo": "ya",
+   "orden": "export PIDE=98694868464; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/web.mjs /w/pantalla/; cd /w/pantalla && PUERTAS=http://142-126-82-146.sslip.io:35153,http://1-208-108-242.sslip.io:61203,http://142-252-100-103.sslip.io:51588 timeout 170 node web.mjs http://142-126-82-146.sslip.io:35153 final '\"'\"'Escribe al revés la palabra «mariposa» y dime cuántas letras tiene.'\"'\"' 2>&1 | tail -20' 190; python3 -c 'print(\"hecho 98694868464\")'",
+   "paquete": "mandos/q2-1798694873.tgz",
+   "sha": "3d38c8d86fd4ae9e3b59b958c2af4a86f2e7303a41e3014888e2d1b77342bdff",
+   "firma": "a969b9a827834c760572522c629c05215a7cd5e97dcbdaeb0543dcf2aef6412a"
   }
  ]
 }
