@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798678823,
-   "modo": "ya",
-   "orden": "export PIDE=98678822891; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE'\"'\"' | tail -4 | cut -c1-300; ls -la /w /w/ensena /w/r /w/red 2>/dev/null | head -50; which colmena red; colmena version 2>/dev/null; red version 2>/dev/null; cat /w-orden.sh | head -60; lscpu | grep '\"'\"'Model name'\"'\"'; tail -2 /w/ensena/registro.txt | cut -c1-200' 30; python3 -c 'print(\"hecho 98678822891\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "2d35a78984d920971836e8f86d3059fab9b84058de1c3f332ae1dfc861a29a62"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798678862,
    "modo": "ya",
    "orden": "export PIDE=98678861648; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /w/red/red.json; ls -la /w/verdad /w/r/verdad; ls /w/ensena/ensenar/bajado /w/ensena/ensenar/cache | head -20; dpkg -l | grep -i '\"'\"'red\\b\\|colmena'\"'\"' | head; ls -la /usr/bin/colmena /usr/local/bin/red; df -h /w | tail -1; ps -eo pid,etimes,args | grep '\"'\"'[c]olmena\\|[r]ed ensena\\|[m]otor_llama\\|[_]taller'\"'\"' | cut -c1-200' 30; python3 -c 'print(\"hecho 98678861648\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "88dd887f22870f3fe78e8234f0ff2df72d16874eb554991f7ca99919bc99646b"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798679040,
+   "modo": "ya",
+   "orden": "export PIDE=98679040107; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 76-71-171-67.sslip.io 27018=8090 27268=8101; python3 maquina.py lanza mesa -- colmena mesa --abrir --datos /w/mesa --url http://76-71-171-67.sslip.io:27018 --puerto 8090 --si -- --minutos 90 --segundos 300; python3 maquina.py sh 'sleep 20; tail -5 /w/r/verdad/mesa.log; colmena ensena --puede; colmena --version' 60; python3 -c 'print(\"hecho 98679040107\")'",
+   "paquete": "mandos/c3-1798679040.tgz",
+   "sha": "0dab7a8e96d9605f666a1f051a863132c154cd4b04db7348cb2ec799827754b1",
+   "firma": "2217b5cc7ffc3df56ad649cba725b1f0810f1e5e6bcd5df875ef7d4910ee8622"
   }
  ]
 }
