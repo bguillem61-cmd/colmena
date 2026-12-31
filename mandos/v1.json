@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "v1",
+   "numero": 1798680275,
+   "modo": "ya",
+   "orden": "export PIDE=98680263667; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'free -g | head -2; nvidia-smi -L; df -h /w | tail -1' 20; python3 -c 'print(\"hecho 98680263667\")'",
+   "paquete": "mandos/v1-1798680275.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "598725d70d9281d53423788e475d717a2ec6291a4670cebac77af3fbf56b882b"
+  }
+ ]
+}
