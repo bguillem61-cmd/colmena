@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798678102,
-   "modo": "ya",
-   "orden": "export PIDE=98678101870; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /w/resultados/notas.txt | tail -5 | cut -c1-300; ls /w/resultados/pc1; python3 - <<P\nimport json,glob\nfor f in glob.glob(\"/w/resultados/pc1/**/diario.jsonl\",recursive=True)[:1]:\n    l=[json.loads(x) for x in open(f)]\n    print(f,len(l)); \n    for x in l[::2]+l[-1:]: print(x[\"paso\"], round(x[\"usados\"]/60,1), x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP' 25; python3 -c 'print(\"hecho 98678101870\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "da4eebc42c95a46a36ca206f5ca596f50c9f79bd66675c52595382b8ef67444f"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798678110,
    "modo": "ya",
    "orden": "export PIDE=98678109998; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/notas.txt | tail -5 | cut -c1-400' 30; python3 -c 'print(\"hecho 98678109998\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1ccbd8a84533b95bd6f2670887045d47a17975888582ea993afebac0e31a0679"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798678658,
+   "modo": "ya",
+   "orden": "export PIDE=98678658346; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/notas.txt | grep '\"'\"'^GRANDE\\|Error'\"'\"' | tail -3 | cut -c1-600' 30; python3 -c 'print(\"hecho 98678658346\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "bef1f19679e9b02a22d01a9c2edf73d3d1110eef3c8394ffc6244860a2aff8fe"
   }
  ]
 }
