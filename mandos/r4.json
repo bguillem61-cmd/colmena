@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r4",
-   "numero": 1798711693,
-   "modo": "ya",
-   "orden": "export PIDE=98711690521; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98711690521\")'",
-   "paquete": "mandos/r4-1798711693.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "1545e8ac098abbbe66d2f35f11b6ea20bd3b368b6007807c98c5e1366e13b57f"
-  },
-  {
-   "nombre": "r4",
    "numero": 1798711782,
    "modo": "ya",
    "orden": "export PIDE=98711779543; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/ensena.log | cut -c1-200'; python3 -c 'print(\"hecho 98711779543\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r4-1798712120.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "2a69a13ee3fea228f712e46ea41e82cf1be1c14b9c704704cf8797068174fe19"
+  },
+  {
+   "nombre": "r4",
+   "numero": 1798712142,
+   "modo": "ya",
+   "orden": "export PIDE=98712142305; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; L=$(grep -an \"ha acabado con -6\" /w/ensena/ensenar/registro.txt | tail -1 | cut -d: -f1); sed -n \"$((L-40)),$((L+3))p\" /w/ensena/ensenar/registro.txt | grep -a -i \"assert\\|terminate\\|what()\\|error\\|memory\\|ggml-cuda\\|failed\\|ha acabado\" | cut -c1-240 | tail -9; tail -1 /w/r/verdad/ensena.log | cut -c60-240; nvidia-smi --query-gpu=memory.used,temperature.gpu,clocks_throttle_reasons.active --format=csv,noheader; dmesg 2>/dev/null | grep -i \"xid\\|nvrm\" | tail -3' 60; python3 -c 'print(\"hecho 98712142305\")'",
+   "paquete": "mandos/r4-1798712142.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "5f4d137c76f6e8dfbc696f550305fc2ffaa893edb96c34d5c8be5cb63bf57fe8"
   }
  ]
 }
