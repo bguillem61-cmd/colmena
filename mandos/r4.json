@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r4",
-   "numero": 1798708557,
-   "modo": "ya",
-   "orden": "export PIDE=98708552137; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /sys/fs/cgroup/memory.max 2>/dev/null; cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null; red ensena --puede --datos /w/ensena; ls -la /w/pesos | tail -1 | cut -c20-70; date -u +%H:%M:%S'; python3 -c 'print(\"hecho 98708552137\")'",
-   "paquete": "mandos/r4-1798708557.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "5d569adfc0a0fdd6e0e71830f71356a6c1e2eb64152288fc5b5055fedac43a1d"
-  },
-  {
-   "nombre": "r4",
    "numero": 1798708663,
    "modo": "ya",
    "orden": "export PIDE=98708660845; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708660845\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r4-1798709006.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "6eba87fb172c76b6b024f3e5ba077a12abe6191059e531b1271d9879221e4dfb"
+  },
+  {
+   "nombre": "r4",
+   "numero": 1798709145,
+   "modo": "ya",
+   "orden": "export PIDE=98709138109; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 -c 'print(\"hecho 98709138109\")'",
+   "paquete": "mandos/r4-1798709145.tgz",
+   "sha": "c84f63796942c98d7d8b55ec33b02d14f5525d24d46a7d10437f6ed78e41682e",
+   "firma": "9a4daa4a3abd251ede5760309641eb7f17ec6d8a6acd365914c3735329ccc009"
   }
  ]
 }
