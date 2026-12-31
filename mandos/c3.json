@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798675971,
-   "modo": "ya",
-   "orden": "export PIDE=98675965858; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98675965858\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "9448f1a452148094caac39887f84188118a0ac982051020afc3aabb38ca834d2"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798676115,
    "modo": "ya",
    "orden": "export PIDE=98676114527; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 4; python3 -c 'print(\"hecho 98676114527\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "8b6de8775cc6c8bbc066926f8f921ff74e71044a9583fc0b52755193a4ac7942"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798676366,
+   "modo": "ya",
+   "orden": "export PIDE=98676365675; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w/ensena/ensenar /w/ensena/ensenar/* -d | head -40; ls -la /w/ensena/ensenar/modelo /w/ensena/motor /w/ensena/ensenar/motor 2>/dev/null | head -30; head -c 1500 /w/ensena/registro.txt; ps -eo pid,etimes,args | grep -v \"ps -eo\" | cut -c1-200 | tail -15; df -h /w | tail -1; cat /sys/fs/cgroup/memory.max' 30; python3 -c 'print(\"hecho 98676365675\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "b0e7386974bc5ebc40ff58e2f2960a77915fed9fb49e0bb37039340ea48e5919"
   }
  ]
 }
