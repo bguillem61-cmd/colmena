@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798708507,
-   "modo": "ya",
-   "orden": "export PIDE=98708506154; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/ensena; [ -f /w/ensena/cartera.json ] || cp cartera.json /w/ensena/; chmod 600 /w/ensena/cartera.json; for i in $(seq 80); do [ $(stat -c %s /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf 2>/dev/null || echo 0) = 22360456160 ] && break; sleep 2; done; for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; tail -3 /w/r/verdad/baja.log | cut -c1-90; red ensena --puede --datos /w/ensena' 170; python3 maquina.py lanza calienta-mesa -- red mesa --abrir --url http://127.0.0.1:9500 --si --datos /w/calienta -- --segundos 120 --plazo 300; python3 maquina.py sh 'for i in $(seq 40); do curl -fs http://127.0.0.1:9500/config >/dev/null && break; sleep 2; done; echo mesa' 100; python3 maquina.py lanza calienta -- red ensena --mesa http://127.0.0.1:9500 --si --una --datos /w/ensena; python3 -c 'print(\"hecho 98708506154\")'",
-   "paquete": "mandos/rf-1798708507.tgz",
-   "sha": "d2318b30d205baf2c989983342dbcafea583c59f097a3810c2e1f9d007940961",
-   "firma": "467b7eff0d91182538966135cfa1b158b47f73953633a25bdc8782cd4c233b4d"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798708512,
    "modo": "ya",
    "orden": "export PIDE=98708506681; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1; tail -2 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708506681\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798708784.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "c636800284f7fd2ddff318e1e607deff00b0a071b76991e8075642f899def5d8"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798708829,
+   "modo": "ya",
+   "orden": "export PIDE=98708826324; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para calienta calienta-mesa; python3 maquina.py sh 'rm -rf /w/calienta; ls -la /w/ensena/modelos; for i in $(seq 30); do [ $(stat -c %s /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf) = 22360456160 ] && break; sleep 2; done; rm -f /w/ensena/modelos/*; ls -la /w/pesos | tail -1; date -u' 90; python3 -c 'print(\"hecho 98708826324\")'",
+   "paquete": "mandos/rf-1798708829.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "8c92fd6088973d6ea19eab7912bdd22e79cefd5a033c7079893ce8db964096b5"
   }
  ]
 }
