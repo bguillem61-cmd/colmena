@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798681767,
-   "modo": "ya",
-   "orden": "export PIDE=98681766510; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-?.log | tail -3 | cut -c1-200' 25; python3 -c 'print(\"hecho 98681766510\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "a0eaca361d2498b7033ecb3ef7f9fa3297d423e3cf5a9f1228eba1e5ca0ff605"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798681883,
    "modo": "ya",
    "orden": "export PIDE=98681882219; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-c.log | tail -3 | cut -c1-230' 25; python3 -c 'print(\"hecho 98681882219\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798682355.tgz",
    "sha": "a29482c27bd26394c00801ac565a92ff52010d833f5e35ee3e6b6e13dbdc472e",
    "firma": "c2a49d773e0c831825d0bdad4cb348ca899c3a7f51a0ad69a89c7d1fdd976619"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798682390,
+   "modo": "ya",
+   "orden": "export PIDE=98682385283; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://171-226-4-87.sslip.io:12940 --sin-carreras; python3 -c 'print(\"hecho 98682385283\")'",
+   "paquete": "mandos/c4-1798682390.tgz",
+   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
+   "firma": "0ef4947d9c8fb96400c725aaaa94e81187372c86f1aae94fc4c465eab2d8f849"
   }
  ]
 }
