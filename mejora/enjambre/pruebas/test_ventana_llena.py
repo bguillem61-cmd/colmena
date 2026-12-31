@@ -299,7 +299,11 @@ def test_lo_de_los_desconocidos_se_reparte_por_redes(monkeypatch):
             dejan["buena"] += r.deja("buena", 1.0)
     assert dejan["buena"] == 100, dejan
     assert 1000 <= dejan["mala"] <= 100 / 2 * 20 + 100 / 2 * r.RESERVA + 1, dejan
+    # Cien que llegan a la vez no traen cien reservas enteras: serían quince segundos de procesador.
+    n = sum(r.deja(f"otra {i}", 1.0) for _ in range(300) for i in range(100))
+    assert 300 < n < 2500, n
     r.cobra("buena", 1000.0)
+    ahora[0] += 10
     assert not r.deja("buena", 1.0) and r.deja("otra", 1000.0) and not r.deja("otra", 0.1), "se le deja mientras le quede algo, y se le descuenta todo lo que gaste"
 
 

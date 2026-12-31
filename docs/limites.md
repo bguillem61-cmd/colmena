@@ -213,10 +213,16 @@ cualquiera:
   ninguna hasta que la abra alguien a mano. Lo hemos visto en la red de prueba de Arbitrum One, con semanas de diez minutos y medio.
 - Cuánto se crea por enseñar depende de la nota de un examen. Lo pone la propia red: un sorteo elige a tres de los ordenadores que han enseñado esa semana, contestan
   las mismas preguntas nuevas, y la nota es la del medio. Con dos exámenes, la menor. Con uno no hay nota, y se crea la cuarta parte.
+- **Con un solo equipo enseñando no se paga nada por enseñar esa semana,** ni hay nota: nadie puede repasar lo suyo. Con dos, los dos tienen que contestar el examen,
+  y tienen unas tres semanas. Contestarlo quita alrededor de una hora de las 168 de una semana (calculado, con una RTX 3090), así que por examinar no se debería perder
+  ninguna. En nuestras redes de prueba, con semanas de cinco minutos y medio, sí se pierden: los que enseñaban estaban contestando el examen de la anterior.
 - **Dos de esos tres, de acuerdo, pueden poner la nota que quieran.** Tienen más suerte en el sorteo cuanto más trabajo suyo se ha comprobado, así que al principio, con
   pocos equipos, es más fácil. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad de esa IA solo lo sabe quien tenga una
-  tarjeta grande y las repita. Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo podrían aprobar una falsa.
-- Que la nota salga sola, y después otra sin nuestros servidores, solo lo hemos visto en una sola máquina, con las respuestas inventadas.
+  tarjeta grande y las repita. Se puede: el 31 de diciembre de 2026, dos RTX 3090 de Ucrania y de Bulgaria contestaron lo mismo, letra por letra, las 240 veces. Con
+  tarjetas distintas no lo hemos medido. Si dos exámenes no se parecen, los servidores lo apuntan en su registro para que alguien lo mire; solos no paran nada por eso.
+  Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo podrían aprobar una falsa.
+- Que la nota salga sola lo hemos visto una vez con máquinas de verdad y la IA grande, el 31 de diciembre de 2026: salió de dos exámenes, y con mejora 0. Que salga otra
+  cuando ya no quedan nuestros servidores, solo en una sola máquina, con las respuestas inventadas.
 - En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos, y hoy son de la empresa. Quien tenga un
   puesto y haga trampas podría inventarse una y llevarse esa cuarta parte. Tendría que hacerlo a la vista: sus registros y su firma son públicos.
   También podría abrir otra con fecha de antes y llevarse a ella a los demás: se perdería lo enseñado hasta entonces en la de verdad.
@@ -292,7 +298,9 @@ cualquiera:
 - Nadie de fuera ha revisado el programa ni los contratos.
 - Una IA de las que hacen el programa lo estuvo atacando una noche entera. Encontró 25 ataques que funcionaban o podían funcionar. Los 25 están cerrados y
   repetidos contra el arreglo: `pruebas/ataques-31/correr.sh`. Que no encontrara más no quiere decir que no haya más.
-- Queda abierto: trece direcciones de internet que no firman nada frenan las mesas. En una prueba, de 45 pasos a unos 33 en el mismo rato.
+- Con pocas direcciones de internet y sin firmar nada ya casi no se frenan las mesas. En una prueba dentro de un solo ordenador, con trece direcciones se
+  cerraba al menos el 87 % de los pasos de siempre, y con cien, al menos el 83 %. Antes, con trece, el 19 %. Quien llene del todo la línea de internet de una
+  mesa sí la deja parada, como a cualquier servidor. Entonces los equipos eligen a otra.
 - Queda abierto: quien hace la mayoría del trabajo de una carrera pequeña puede echar a los honrados. En una prueba lo consiguieron cinco cuentas contra dos.
   Pedir más votos para echar no lo arregla, porque casi todos los votos son suyos. Quien queda fuera pierde lo de esa semana, y puede entrar en la carrera siguiente.
 

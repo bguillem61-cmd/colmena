@@ -25,7 +25,7 @@ from enjambre import mesas as me
 from enjambre import paquetes as pq
 from enjambre import relevo as rl
 from enjambre import ventana
-from relevistas import hasta
+from relevistas import acaban, hasta
 from test_relevo import cadena_a_mano, Cambia, de_los_vivos, sitio  # noqa: F401
 
 
@@ -242,14 +242,31 @@ class Entretiene:
                 self.send_header("Content-Length", str(len(b)))
                 self.end_headers()
                 self.wfile.write(b)
-        self.url = servidor(http.server.ThreadingHTTPServer, Atiende)
+        self.url = self.m.mesa.url = servidor(http.server.ThreadingHTTPServer, Atiende)  # también la que anuncia ella de vez en cuando
+
+
+def test_lo_que_no_se_admite_se_mira_aunque_se_haya_oido_antes_en_otra_mesa(sitio, tmp_path):  # noqa: F811
+    """Las quejas corren de una mesa a otra, y lo que no se le admite a una lo guarda ella. Si un equipo leía la queja primero en otra, ya no la miraba en la suya, y no probaba lo que se había rechazado."""
+    a, k = sitio.crear(), cu.Cuenta.nueva()
+    e = rv.Equipo([a.url], tmp_path / "x")
+    e.e.linea.empezar(a.mesa.conf, print)
+    g, leidas = e.linea.guia, []
+    q = k.sellar("enjambre/queja", {"v": 1, "carrera": a.mesa.conf["id"], "mandato": 0, "contra": a.cuenta.dir, "motivo": "no admite un aporte bueno", "ms": 1, "niega": "ab" * 32})
+    g.leer = lambda url, *_x, **_k: leidas.append(url) or {"quejas": [q]}
+    lee = lambda de, url, n: g._leer_quejas([{"cuenta": de, "url": url, "quejas": n}])
+    lee(a.cuenta.dir, "http://otra", 1)
+    lee(a.cuenta.dir, "http://otra", 2)
+    assert not g.quejas and len(leidas) == 2
+    lee(k.dir, "http://suya", 1)
+    assert [(x[0], x[1]["niega"], x[2]) for x in g.quejas.values()] == [(k.dir, "ab" * 32, "http://suya")]
 
 
 @pytest.mark.parametrize("que", ["/recado", "/quejas", "/apuntes"])
 def test_quien_entretiene_no_para_el_relevo(sitio, servidor, que, monkeypatch):  # noqa: F811
     """Un recado, una lista de quejas o una cadena que llegan a gotas, a la velocidad justa para que no se corten: mientras, cada equipo y cada mesa siguen pudiendo votar y contar los votos."""
     monkeypatch.setattr(rl, "cabe", lambda conf: 40 << 20)  # con el modelo de verdad es del orden de esto: a esa velocidad, diez minutos
-    a = sitio.crear(repasar=0.5, segundos=0.5, relevo={"calla": 2.0, "turno": 1.0, "espera_larga": 60.0, "joven": 3})
+    # `calla`: leer 150 quejas son 150 firmas que comprobar, y aquí las seis máquinas van en un solo proceso. Con dos segundos, a ratos parecía que la que manda callaba, y la cambiaban antes de tiempo.
+    a = sitio.crear(repasar=0.5, segundos=0.5, relevo={"calla": 6.0, "turno": 1.0, "espera_larga": 60.0, "joven": 3})
     b, c = sitio.mesa("b", None, [a]), sitio.mesa("c", None, [a])
     es = sitio.equipos(a, 3)
     hasta(lambda: a.mesa.paso >= 6 and len(a.mesa.cad.veteranas()) == 3 and min(b.mesa.paso, c.mesa.paso) >= 5, "que todos tengan trabajo comprobado", 60)
@@ -263,7 +280,7 @@ def test_quien_entretiene_no_para_el_relevo(sitio, servidor, que, monkeypatch): 
         hasta(lambda: all(k.dir in e.linea.guia.mesas.por for e in es), "que la conozcan", 20)
         time.sleep(2)
     a.apagar()
-    hasta(lambda: b.mesa.cad.mandato and c.mesa.cad.mandato, "que se elija a otra", 25)
+    hasta(lambda: b.mesa.cad.mandato and c.mesa.cad.mandato, "que se elija a otra", 30)
     print(f"RELEVO con {que} a gotas: {hasta.tardo:.1f} s; recados pedidos: {len(mala.abiertos)}")
     assert len(mala.abiertos) <= 3 * ec.RECADOS
     antes = b.mesa.cad.paso
@@ -444,8 +461,8 @@ class Muda(rl.MesaRelevo):
 
 
 def test_lo_que_conteste_la_que_manda_no_tumba_a_nadie(sitio):  # noqa: F811
-    """Fallo 15. Contesta cosas que no pueden ser: los equipos siguen en marcha, la cambian y acaban."""
-    a = sitio.crear(pasos_max=14, repasar=0.5)
+    """Fallo 15. Contesta cosas que no pueden ser: los equipos siguen en marcha, la cambian y acaban. Ella no se apaga: si el relevo le llega cuando ya casi ha acabado, vale su final, y lo copian las demás."""
+    a = sitio.crear(pasos_max=20, repasar=0.5)
     a.apagar()
     a = sitio.mesa(sitio.carpeta, sitio.cuenta, clase=Muda)
     kb = cu.Cuenta.nueva()
@@ -453,9 +470,9 @@ def test_lo_que_conteste_la_que_manda_no_tumba_a_nadie(sitio):  # noqa: F811
     es = sitio.equipos(a, 3, [kb])
     hasta(lambda: a.mesa.veces > 8, "que conteste mal", 60)
     hasta(lambda: b.mesa.mando, "que la cambien", 30)
-    for e in es:
-        e.join(60)
-    assert b.mesa.fin and b.mesa.cad.paso == 14 and all(e.resultado and "fuera" in e.resultado and not e.resultado["fuera"] for e in es), [e.resultado for e in es]
+    acaban(es)
+    hasta(lambda: b.mesa.fin, "que la otra también acabe", 30)
+    assert b.mesa.cad.paso == 20 and all(e.resultado and "fuera" in e.resultado and not e.resultado["fuera"] for e in es), [e.resultado for e in es]
 
 
 def test_la_clave_no_queda_a_la_vista(sitio, tmp_path):  # noqa: F811

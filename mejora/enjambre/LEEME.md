@@ -195,7 +195,8 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
   carreras de antes, sin `final` en sus ajustes, firman solo el aporte.
 - **Un repaso cuenta desde que se abrió el paso en que se hizo**, no desde que alguien lo apunta: no lleva hora, y su firma solo prueba que quien lo hizo había visto abrirse ese paso (`cadena._actos`). Si
   no, una mesa a la que acaban de quitar el mando iría metiendo los que le dieron antes del voto, y parecería que quienes votaron siguen con ella.
-- **Nada se pierde.** Cada equipo guarda sus aportes hasta verlos en la cadena, y los manda otra vez a la mesa nueva; cada uno cuenta una vez, por su sha256. Los huecos los firma la mesa que los
+- **Casi nada se pierde.** Cada equipo guarda sus aportes hasta verlos en la cadena, y los manda otra vez a la mesa nueva; cada uno cuenta una vez, por su sha256. Lo que sí se pierde es lo que un equipo haga por su
+  cuenta con un paso que no llegó a copiar nadie: si la mesa se apaga justo después de cerrarlo, ese paso se va con ella. Los huecos los firma la mesa que los
   reparte, así que valen también para la siguiente. Y la que manda no reparte trabajo de un paso nuevo hasta que otra mesa tiene el anterior. Cada aporte dice con qué añadido se hizo (`con`): si la
   mesa nueva rehízo ese paso, no se admite. Se pierde ese lote, y no se echa a nadie porque al repasarlo no cuadre.
 - **Dos ramas** (la red se partió, o vuelve una mesa vieja). Pierde la que le quita el mando a la mesa que había, con menos de la mitad del trabajo, si en la otra se ve que esa mesa seguía cerrando

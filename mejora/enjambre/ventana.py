@@ -151,20 +151,24 @@ class Reparto:
     RESERVA = 5.0  # segundos de lo suyo que puede gastar de golpe quien lleva un rato sin pedir
 
     def __init__(self, todo: float, sobra=0.0):
-        self.menos, self.todo, self.sobra, self.toca, self.redes, self.contadas, self.ojo = todo, todo, max(todo, sobra), todo / 2, {}, time.monotonic(), threading.Lock()
-        self.reserva, self.usado = todo / 2 * self.RESERVA, time.process_time()
+        self.menos, self.todo, self.sobra, self.redes, self.piden, self.contadas, self.usado, self.ojo = todo, todo, max(todo, sobra), {}, 0, time.monotonic(), time.process_time(), threading.Lock()
 
     def deja(self, red: str, cuanto: float) -> bool:
         """¿Le queda algo? Se le descuenta lo que vaya a gastar, aunque se quede debiendo: así no se gasta nada en quien no tiene para lo que pide."""
         t = time.monotonic()
         with self.ojo:
-            if t > self.contadas + 1 or len(self.redes) > 10000:  # una vez por segundo: cuántas piden, y cuánto le toca a cada una
-                self.redes = {r: x for r, x in self.redes.items() if t - x[1] < 60} if len(self.redes) <= 10000 else {}
-                uso, self.usado = (time.process_time() - self.usado) / max(0.1, t - self.contadas), time.process_time()
-                self.todo = min(self.sobra, 1.5 * self.todo) if uso < OCUPADO else max(self.menos, self.todo / 2)
-                self.contadas, self.toca = t, self.todo / max(2, sum(t - visto < 5 for _, visto in self.redes.values()))
-            tenia, visto = self.redes.get(red, (self.reserva, t))
-            tiene = min(self.reserva, tenia + (t - visto) * self.toca)
+            if t > self.contadas + 1:  # una vez por segundo: cuántas están pidiendo, y cuánto hay para todas
+                self.redes = {r: x for r, x in self.redes.items() if t - x[1] < 60}
+                if len(self.redes) > 10000:
+                    self.redes = dict(sorted(self.redes.items(), key=lambda x: -x[1][1])[:5000])
+                self.piden = sum(t - visto < 5 for _, visto in self.redes.values())
+                uso, self.usado = (time.process_time() - self.usado) / (t - self.contadas), time.process_time()
+                self.todo, self.contadas = min(self.sobra, 1.5 * self.todo) if uso < OCUPADO else max(self.menos, self.todo / 2), t
+            self.piden += red not in self.redes
+            toca = self.todo / max(2, self.piden)
+            reserva = self.RESERVA * min(toca, self.menos / 2)  # cien que llegan a la vez no traen cien reservas enteras
+            tenia, visto = self.redes.get(red, (reserva, t))
+            tiene = min(reserva, tenia + (t - visto) * toca)
             self.redes[red] = (tiene - cuanto * (tiene > 0), t)
             return tiene > 0
 

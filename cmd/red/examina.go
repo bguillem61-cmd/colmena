@@ -39,6 +39,8 @@ type examinador struct {
 	mu     sync.Mutex
 	copia  time.Time                        // cuándo se preguntó por última vez dónde está cada puesto
 	hace   map[uint32]examenes.Encargo      // lo que se está examinando, por semana
+	empezo time.Time                        // cuándo se empezó el último
+	tarda  time.Duration                    // y lo que tardó; 0 = no se sabe
 	listas [tipos.NumPuestos]examenes.Lista // lo último que dijo cada puesto
 }
 
@@ -135,6 +137,9 @@ func (x *examinador) Toca(ctx context.Context) (*ensenar.Examen, error) {
 		if toca[e] < mayoria || falta[e] == 0 {
 			continue
 		}
+		if _, _, err := x.hecho(e); err != nil && !x.daTiempo(e.Semana, ahora) {
+			continue // empezarlo solo quitaría tiempo a los que vienen detrás
+		}
 		if b, f, err := x.hecho(e); err == nil { // ya está contestado: a los que les falte, se les da
 			x.dar(ctx, e, f, b)
 			continue
@@ -143,6 +148,16 @@ func (x *examinador) Toca(ctx context.Context) (*ensenar.Examen, error) {
 		return &ensenar.Examen{Semana: e.Semana, Preguntas: e.Preguntas, Cabeza: examenes.Cabeza{Encargo: e, Cuenta: yo}.Linea(), Azar: azar[e]}, nil
 	}
 	return nil, nil
+}
+
+// daTiempo dice si un examen que se empiece ahora se puede acabar y firmar antes de que venza. Lo que tarda es lo que tardó aquí el último; si no se sabe, la mitad del plazo, y tres horas como mucho.
+func (x *examinador) daTiempo(semana uint32, ahora int64) bool {
+	p := examenes.PlazosDe(x.red, semana)
+	tarda := int64(x.tarda.Seconds())
+	if tarda == 0 {
+		tarda = min((p.Cierra-p.Abre)/2, 3*3600)
+	}
+	return ahora+tarda+x.red.Perfil.Dia <= p.Tope
 }
 
 func (x *examinador) carpeta(e examenes.Encargo) string {
@@ -189,6 +204,7 @@ func (x *examinador) dar(ctx context.Context, e examenes.Encargo, f examenes.Fir
 func (x *examinador) Preparar(ctx context.Context, q *ensenar.Examen, m tipos.Manifiesto, carpeta string) error {
 	x.mu.Lock()
 	e, ok := x.hace[q.Semana]
+	x.empezo = time.Now()
 	x.mu.Unlock()
 	if !ok {
 		return errors.New("no sé qué hay que examinar")
@@ -252,6 +268,7 @@ func (x *examinador) Entregar(ctx context.Context, q *ensenar.Examen, ruta strin
 	if err := examenes.Revisar(e, f, b); err != nil {
 		return err
 	}
+	x.tarda = max(time.Since(x.empezo), time.Second)
 	z := examenes.Comprimir(b)
 	// Se queda aquí hasta que lo tengan todos: si ahora no contestan, se les da después.
 	if err := os.MkdirAll(filepath.Dir(x.carpeta(e)), 0o700); err != nil {

@@ -1386,8 +1386,8 @@ class MesaRelevo(ms.Mesa):
         antes, self.entran = self.entran, True if si else False if no else self.entran
         if self.entran is not antes:
             texto = f"Se puede entrar en esta mesa desde fuera, por {self.url}: lo ha comprobado otra." if self.entran else (
-                f"NADIE PUEDE ENTRAR EN ESTA MESA por {self.url}: lo {'ha' if no == 1 else 'han'} probado {no} {'mesa y no le' if no == 1 else 'mesas y no les'} contesta. Abre ese puerto en el cortafuegos y en el router, o di con "
-                "--url la dirección buena. Mientras tanto copia la carrera, pero nadie contará con ella si se apaga la que manda.")
+                f"NADIE PUEDE ENTRAR EN ESTA MESA por {self.url}: lo {'ha' if no == 1 else 'han'} probado {no} {'mesa y no le' if no == 1 else 'mesas y no les'} contesta. Abre ese puerto en el cortafuegos y en el router, "
+                "y mira que la dirección sea la buena. Mientras tanto copia la carrera, pero nadie cuenta con ella.")
             print(texto, flush=True)
             self.avisa(texto)
 

@@ -123,6 +123,28 @@ func TestExaminaSoloLoQueDicenCinco(t *testing.T) {
 			t.Fatalf("con dos semanas a la vez: %+v %v", q, err)
 		}
 	}
+	// Salvo que ya no le dé tiempo a acabarla: entonces, la siguiente. Y si no le da tiempo a ninguna, sigue enseñando.
+	ana.tarda = 3 * time.Hour
+	if q, err := ana.Toca(ctx); err != nil || q == nil || q.Semana != 4 {
+		t.Errorf("sin tiempo para la vieja: %+v %v", q, err)
+	}
+	ana.tarda = 10 * time.Hour
+	nada("sin tiempo para ninguna")
+}
+
+// Cuatro semanas atrasadas con un DIA de 48 segundos y sin saber cuánto se tarda, como en la prueba de verdad del 31 de diciembre: las que ya no se pueden acabar no le quitan el sitio a la última.
+func TestNoEmpiezaUnExamenQueVaAVencer(t *testing.T) {
+	x := &examinador{red: nuevoTribunal(t, 48).red}
+	ahora := x.red.Contratos.Genesis + 6*x.red.Perfil.Epoca() + 90 // hace minuto y medio que acabó la semana 5
+	for semana, da := range map[uint32]bool{2: false, 3: false, 4: true, 5: true} {
+		if x.daTiempo(semana, ahora) != da {
+			t.Errorf("la semana %d: dice que da tiempo %v", semana, !da)
+		}
+	}
+	x.tarda = 5*time.Minute + 25*time.Second // lo que tardó una RTX 3090. Después de la 4, la 5
+	if !x.daTiempo(4, ahora) || !x.daTiempo(5, ahora+330) {
+		t.Error("no le da tiempo a hacer las dos seguidas")
+	}
 }
 
 // Lo que contesta se lo da a todos los servidores, una sola vez. Al que estaba apagado, cuando vuelve, sin contestarlo de nuevo. También si entre medias se ha cerrado el programa.

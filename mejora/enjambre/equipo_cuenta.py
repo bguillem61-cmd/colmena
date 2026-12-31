@@ -81,7 +81,7 @@ class Guia:
         self.quejas: dict[str, tuple] = {}  # contra la que manda: (quién, qué, en qué mesa la he leído, de qué clase es)
         self.trayendo, self.traidos = False, []  # los recados que me bajo para probarlos yo: si hay uno en camino, y los que ya están aquí
         self.probados, self.veces = ((-1, -1), []), Counter()  # de este mandato y estos pasos, si cada uno era de alguien con trabajo; y cuántos he probado ya de cada cual
-        self.oidas: set[str] = set()  # las quejas que ya he leído, por su firma
+        self.oidas: dict[str, str] = {}  # las quejas que ya he leído, por su firma; y si solo se atienden en la mesa de quien se queja, la cuenta de esa
         self.leidas, self.miradas = {}, set()  # cuántas llevaba cada mesa cuando se las pedí; las que ya no hay que mirar más
         self.tramposas: set[str] = set()  # mesas pilladas
         self.malos: set[str] = set()  # pasos que no cuadran: para mí, como si no se hubieran publicado
@@ -188,7 +188,7 @@ class Guia:
             self.cad, self.heredados = otra, otra.de_oidas(k, self.heredados)
         self.al_cambiar(otra)
         if otra.manda != antes:
-            self.oida, self.votado, self.leidas, self.oidas, self.tardios, self.no_valen, self.sin_trabajo = time.monotonic(), None, {}, set(), 0, 0, set()
+            self.oida, self.votado, self.leidas, self.oidas, self.tardios, self.no_valen, self.sin_trabajo = time.monotonic(), None, {}, {}, 0, 0, set()
             self.relevos.append((time.time(), otra.mandato, otra.manda))
             self.avisar(f"RELEVO: ahora manda {otra.manda}, mandato {otra.mandato}, paso {otra.paso}")
             me.colgar(self.abiertas, self.urls())
@@ -256,13 +256,16 @@ class Guia:
             self.leidas[h["cuenta"]] = h["quejas"]
             for s in qs:
                 try:
-                    if (f := str(s["f"])) in self.oidas:  # comprobar firmas tarda, y la lista se pide entera cada vez que cambia
+                    if self.oidas.get(f := str(s["f"]), h["cuenta"]) != h["cuenta"]:  # comprobar firmas tarda, y la lista se pide entera cada vez que cambia
                         continue
-                    self.oidas = {*self.oidas, f} if len(self.oidas) < 5000 else {f}
+                    if len(self.oidas) > 5000:
+                        self.oidas.clear()
+                    self.oidas[f] = ""
                     i, q, c = ca.leer_queja(s)
                     if c["carrera"] != cad.carrera or c["contra"] != cad.manda or c["mandato"] != cad.mandato:
                         continue
-                    if "niega" in c and q != h["cuenta"]:  # lo que no se le admite lo guarda quien se queja: el de otra mesa se lee en la suya
+                    if "niega" in c and q != h["cuenta"]:  # lo que no se le admite lo guarda quien se queja: el de otra mesa se lee en la suya, aunque ya se la haya oído a esta
+                        self.oidas[f] = q
                         continue
                     clase = q if q in pesos or q in self.fio or q == h["cuenta"] else "prueba" if ca.probada(cad, c) else h["url"]
                     suyas = [k for k, x in self.quejas.items() if x[3] == clase and k != i]

@@ -1,6 +1,5 @@
 """Una mesa que se anuncia y a la que nadie puede entrar: puerto cerrado, o la dirección de una casa. Las demás lo miran antes de recomendarla y de contar con ella, y quien la pone se entera."""
 
-import json
 import socket
 import time
 
@@ -24,6 +23,16 @@ def con_url(sitio, tmp_path, nombre, de, url):  # noqa: F811
     return x
 
 
+def espera(a, otra) -> bool:
+    """¿Se esperaría a que esa copiara, si acabara de cerrar un paso y solo la siguiera ella?"""
+    with a.mesa.ojo:
+        antes = a.mesa.copias, a.mesa.cerrado
+        a.mesa.copias, a.mesa.cerrado = {otra.cuenta.dir: (0, time.monotonic())}, time.monotonic()
+        r = a.mesa._falta_copia()
+        a.mesa.copias, a.mesa.cerrado = antes
+        return r
+
+
 def test_no_se_recomienda_ni_se_cuenta_con_ella(sitio, tmp_path):  # noqa: F811
     a = sitio.crear(pasos_max=40, repasar=0.5, segundos=0.6, relevo={"calla": 3.0, "copia": 5.0})
     x = con_url(sitio, tmp_path, "x", [a], cerrado())
@@ -34,13 +43,13 @@ def test_no_se_recomienda_ni_se_cuenta_con_ella(sitio, tmp_path):  # noqa: F811
     hasta(lambda: x.mesa.entran is False and dichos, "que sepa que no se puede entrar", 40)
     assert len(dichos) == 1 and dichos[0].startswith(f"NADIE PUEDE ENTRAR EN ESTA MESA por {x.mesa.url}: lo ha probado 1 mesa y no le contesta.") and "Abre ese puerto" in dichos[0], dichos
     # Copia cada paso y lo dice, pero la que manda no la espera: si se apagara, a esa no llegaría nadie.
-    assert x.cuenta.dir in a.mesa.copias or hasta(lambda: x.cuenta.dir in a.mesa.copias, "que diga lo que tiene", 20)
-    assert a.mesa.mesas.entro(x.cuenta.dir) is False and not a.mesa._falta_copia()
+    hasta(lambda: x.cuenta.dir in a.mesa.copias, "que diga lo que tiene", 20)
+    assert a.mesa.mesas.entro(x.cuenta.dir) is False and not espera(a, x)
     # Una que sí se puede. A quien pregunta se le da esa, y no la otra.
     b = sitio.mesa("b", None, [a])
     hasta(lambda: b.mesa.entran and a.mesa.mesas.entro(b.cuenta.dir), "que se vea que en esa se puede entrar", 40)
     dan = {cu.abrir(s, "enjambre/mesa")[1] for s in me.hablar_json(a.url, "GET", f"/mesas?c={a.mesa.conf['id']}")["mesas"]}
-    assert dan == {a.cuenta.dir, b.cuenta.dir}
+    assert dan == {a.cuenta.dir, b.cuenta.dir} and espera(a, b)
     c = sitio.mesa("c", None, [a])
     hasta(lambda: c.mesa.mesas.url(b.cuenta.dir) and c.mesa.paso >= 3, "que la tercera conozca a la segunda", 40)
     assert not c.mesa.mesas.url(x.cuenta.dir) and all(not e.linea.guia.mesas.url(x.cuenta.dir) for e in es)
@@ -51,8 +60,10 @@ def test_no_se_recomienda_ni_se_cuenta_con_ella(sitio, tmp_path):  # noqa: F811
     hasta(lambda: a.mesa.mesas.entro(x.cuenta.dir), "que la recomienden", 20)
 
 
-def test_se_elige_a_una_en_la_que_se_pueda_entrar(sitio, tmp_path):  # noqa: F811
+def test_se_elige_a_una_en_la_que_se_pueda_entrar(sitio, tmp_path, monkeypatch):  # noqa: F811
     """La que tiene un equipo en su casa le contesta a él y a nadie más: si votara a la suya, los votos se repartirían."""
+    votadas, sellar = set(), cu.Cuenta.sellar
+    monkeypatch.setattr(cu.Cuenta, "sellar", lambda k, t, c: (t == "enjambre/voto" and votadas.add(c["mesa"]), sellar(k, t, c))[1])
     a = sitio.crear(pasos_max=60, repasar=0.5, segundos=0.6)
     casa = [con_url(sitio, tmp_path, f"x{i}", [a], cerrado()) for i in range(3)]
     b = sitio.mesa("b", None, [a])
@@ -63,9 +74,7 @@ def test_se_elige_a_una_en_la_que_se_pueda_entrar(sitio, tmp_path):  # noqa: F81
     hasta(lambda: a.mesa.paso >= 6 and len(a.mesa.cad.veteranas()) == 3 and b.mesa.paso >= 5 and all(e.linea.guia.mesas.url(b.cuenta.dir) for e in es), "que todos tengan trabajo comprobado", 60)
     a.apagar()
     hasta(lambda: b.mesa.cad.mandato, "que se elija a otra", 40)
-    assert b.mesa.cad.manda == b.cuenta.dir
-    votadas = {json.loads(cu.base64.b64decode(v["c"] + "=" * (-len(v["c"]) % 4)))["mesa"] if isinstance(v, dict) else v for e in b.mesa.cad.es if e.tipo == "relevo" for v in e.c["votos"]}
-    assert votadas == {b.cuenta.dir}
+    assert b.mesa.cad.manda == b.cuenta.dir and votadas == {b.cuenta.dir}
 
 
 def test_que_otra_conteste_en_su_direccion_no_vale(tmp_path):

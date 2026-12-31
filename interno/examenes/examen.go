@@ -118,6 +118,36 @@ type Paquete struct {
 	Examenes map[string][]byte // por cuenta
 }
 
+// PocoParecidos: con menos preguntas de cada cien contestadas igual, conviene que alguien mire dos exámenes. Todos contestan lo mismo sin azar: el 31-12-2026, dos RTX 3090 de dos países coincidieron
+// letra por letra en todo. Con tarjetas distintas no se sabe, y por eso solo es un aviso.
+const PocoParecidos = 90
+
+// Parecido es lo que coinciden los exámenes de dos cuentas.
+type Parecido struct {
+	A, B    string
+	Iguales int // preguntas de cada cien contestadas igual, letra por letra, las dos veces
+}
+
+// Parecidos compara los exámenes de dos en dos.
+func (p Paquete) Parecidos() (l []Parecido) {
+	lineas := func(c string) [][]byte {
+		_, resto, _ := bytes.Cut(bytes.TrimSuffix(p.Examenes[c], []byte("\n")), []byte("\n"))
+		return bytes.Split(resto, []byte("\n"))
+	}
+	for i, a := range p.Firmas {
+		for _, b := range p.Firmas[i+1:] {
+			x, y, n := lineas(a.Cuenta), lineas(b.Cuenta), 0
+			for j := range min(len(x), len(y)) {
+				if bytes.Equal(x[j], y[j]) {
+					n++
+				}
+			}
+			l = append(l, Parecido{a.Cuenta, b.Cuenta, 100 * n / max(len(x), len(y))})
+		}
+	}
+	return l
+}
+
 // Fichero junta un paquete.
 func (p Paquete) Fichero() ([]byte, error) {
 	t, err := p.junto()
