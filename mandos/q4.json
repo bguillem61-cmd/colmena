@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798695960,
-   "modo": "ya",
-   "orden": "export PIDE=98695960138; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -d /w/ensena/ensenar/codigo/*/mejora'; python3 maquina.py lanza tramposo2 -- python3 /w/verdad/tramposo.py; python3 -c 'print(\"hecho 98695960138\")'",
-   "paquete": "mandos/q4-1798695960.tgz",
-   "sha": "b9d62ca49d3c098915582b0151e47ec2d64e6e5ecc875257b7a2cfc2370d874d",
-   "firma": "639aa202b395aa8004df820ffa2904261393651d8b4a53ae828ed02c12914a88"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798696016,
    "modo": "ya",
    "orden": "export PIDE=98696015812; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/tramposo2.log | iconv -c -t ascii//TRANSLIT | cut -c1-400; ps aux | grep enjambre.equip | grep -v grep | cut -c1-120' 25; python3 -c 'print(\"hecho 98696015812\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/q4-1798696490.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "5fe3795abe4bf3287276bf2bf0e0a98fab4d3bb4feaf3d6971a466b5e0eccde1"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798696503,
+   "modo": "ya",
+   "orden": "export PIDE=98696498801; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -d /w/ensena/ensenar/codigo/*/mejora'; python3 maquina.py lanza tramposo2 -- python3 /w/verdad/tramposo.py; python3 -c 'print(\"hecho 98696498801\")'",
+   "paquete": "mandos/q4-1798696503.tgz",
+   "sha": "b9d62ca49d3c098915582b0151e47ec2d64e6e5ecc875257b7a2cfc2370d874d",
+   "firma": "d31a4d2d3f70b525ef29886f90db481c79356857f05adfac84a498bd39f41f35"
   }
  ]
 }
