@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798682390,
-   "modo": "ya",
-   "orden": "export PIDE=98682385283; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://171-226-4-87.sslip.io:12940 --sin-carreras; python3 -c 'print(\"hecho 98682385283\")'",
-   "paquete": "mandos/c4-1798682390.tgz",
-   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
-   "firma": "0ef4947d9c8fb96400c725aaaa94e81187372c86f1aae94fc4c465eab2d8f849"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798683550,
    "modo": "ya",
    "orden": "export PIDE=98683538651; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=[0-9]\" /w/r/verdad/serv-?.log | tail -5 | cut -c1-260; grep -ac WARN /w/r/verdad/serv-?.log; grep -a \"WARN\\|ERROR\" /w/r/verdad/serv-?.log | tail -3 | cut -c1-260' 25; python3 -c 'print(\"hecho 98683538651\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798686080.tgz",
    "sha": "6ff8f5f2d7198baac2754216166cc1f877812e5847d01e24ff265c7ffc958595",
    "firma": "a4c4c1599264f93bb5b78ffd85bb71649711a6fd90c7a39178f86fc786d72f2d"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798686143,
+   "modo": "ya",
+   "orden": "export PIDE=98686142774; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"acci[oó]n|nota|decisi\" /w/r/verdad/serv-?.log | tail -5 | cut -c1-330' 25; python3 -c 'print(\"hecho 98686142774\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "a6e5dafd2234bf16d1146b982fccea1aa76db4af5220bcc058aab3a404788e71"
   }
  ]
 }
