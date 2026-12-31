@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798687285,
-   "modo": "ya",
-   "orden": "export PIDE=98687280751; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"acci[oó]n|nota de|aprob|vigencia|mejora\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\" | tail -4 | cut -c1-380' 25; python3 -c 'print(\"hecho 98687280751\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e591d6e60705f8936b7e02bfc45cc0db9a0676737861da0ab67210e004f408cc"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798687362,
    "modo": "ya",
    "orden": "export PIDE=98687361439; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"acci[oó]n|anunci|aprob|vigencia|mejora\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\\|me toca\" | tail -2 | cut -c1-420; for i in 1 4 7; do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones 2>/dev/null | python3 -c \"import json,sys\nfor a in json.load(sys.stdin)[\\\"acciones\\\"]: print($i, list(a[\\\"accion\\\"])[2:4], (a.get(\\\"por_que\\\") or \\\"firma\\\")[:200])\" 2>/dev/null; done' 25; python3 -c 'print(\"hecho 98687361439\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "338f1369e83150803d933883aff3c18621e450636a188f93dd2030f191f97543"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798687984,
+   "modo": "ya",
+   "orden": "export PIDE=98687983416; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=$(ls /w/r/verdad/serv-a.log /w/r/verdad/puerta.log 2>/dev/null | tail -1); [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; tail -9 $f | cut -c1-300' 25; python3 -c 'print(\"hecho 98687983416\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "7f0c45093a41e7f6eb44e6fc923f1f558456240b867b4bcf006061db503966b9"
   }
  ]
 }
