@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798709636,
-   "modo": "ya",
-   "orden": "export PIDE=98709633629; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para calienta calienta-mesa; python3 maquina.py sh 'rm -rf /w/calienta; ls /w/ensena/ensenar; du -sh /w/ensena | cut -f1; df -h /w | tail -1'; python3 -c 'print(\"hecho 98709633629\")'",
-   "paquete": "mandos/rf-1798709636.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "13215c98215acc18f01e6556e1391a4142619ededd44a89f72d20bcbcf0e0563"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798709643,
    "modo": "ya",
    "orden": "export PIDE=98709643088; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'chmod 600 paga; mkdir -p /w/red; python3 crear_red.py arbol --red red --rpc http://127.0.0.1:8103 --publico http://1-34-114-64.sslip.io:62821 --paga paga --altas altas.json --manifiesto ficheros/manifiesto.json --campana ficheros/campana.json --banco ficheros/banco.jsonl --dia 48 --salida /w/red --mesa http://171-226-4-87.sslip.io:13346 --ajuste '\"'\"'ensenar={\"parte\":700,\"meta\":200000,\"vocabulario\":\"5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42\",\"preguntas\":120}'\"'\"' && red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a 0x02f4500b524cea4764c179873982a5627e028fba,0x6e53a5ac28005ddd29a0d182c988223ee61625a9,0x46b14f5973beabe1110c24ed86aabe0ea6c75162,0x4f048e7b10abb25ca9a3b4714152c61273646bce --red /w/red/red.json --cuentas 20 --si' 200; python3 maquina.py lee /w/red/red.json; python3 -c 'print(\"hecho 98709643088\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798709761.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "0f9603f45683c708be8d02e0bccca7b3a07ae83f706bd87f73450dcf97f68519"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798709811,
+   "modo": "ya",
+   "orden": "export PIDE=98709808268; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; echo == puerta; tail -4 /w/r/verdad/puerta.log | cut -c1-330; echo == ensena; tail -2 /w/r/verdad/ensena.log | cut -c1-200'; python3 -c 'print(\"hecho 98709808268\")'",
+   "paquete": "mandos/rf-1798709811.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "72a4862afc5d9a318a7bc76783f035f5d2cab7bb03e01c17dc1540fcb1cb69f7"
   }
  ]
 }
