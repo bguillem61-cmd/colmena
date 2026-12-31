@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r5",
-   "numero": 1798708905,
-   "modo": "ya",
-   "orden": "export PIDE=98708899825; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos 2>/dev/null | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708899825\")'",
-   "paquete": "mandos/r5-1798708905.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "9f5da728440b91ed7b0cff7fcdc826607ea41878850dcad8d327e0d2fa57f1bd"
-  },
-  {
-   "nombre": "r5",
    "numero": 1798708998,
    "modo": "ya",
    "orden": "export PIDE=98708993546; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/ensena; [ -f /w/ensena/cartera.json ] || cp cartera.json /w/ensena/; chmod 600 /w/ensena/cartera.json; for i in $(seq 80); do [ $(stat -c %s /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf 2>/dev/null || echo 0) = 22360456160 ] && break; sleep 2; done; for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; tail -3 /w/r/verdad/baja.log | cut -c1-90; red ensena --puede --datos /w/ensena' 170; python3 maquina.py lanza calienta-mesa -- red mesa --abrir --url http://127.0.0.1:9500 --si --datos /w/calienta -- --segundos 120 --plazo 300; python3 maquina.py sh 'for i in $(seq 40); do curl -fs http://127.0.0.1:9500/config >/dev/null && break; sleep 2; done; echo mesa' 100; python3 maquina.py lanza calienta -- red ensena --mesa http://127.0.0.1:9500 --si --una --datos /w/ensena; python3 -c 'print(\"hecho 98708993546\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r5-1798709180.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "bfdec053d97190365548fcdcf37a283858ef9f024499733c52bca4eec4cc0b3a"
+  },
+  {
+   "nombre": "r5",
+   "numero": 1798709218,
+   "modo": "ya",
+   "orden": "export PIDE=98709218092; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'nvidia-smi --query-gpu=name,driver_version,memory.total,memory.used,compute_mode --format=csv,noheader; nvidia-smi | sed -n 3,4p; tail -5 /w/ensena/registro.txt | cut -c1-600; tail -5 /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-400; ls /dev/nvidia*; ls /usr/lib/x86_64-linux-gnu | grep -i \"cuda\\|nvidia\" | head -20; ulimit -a | grep -i \"lock\\|proc\"' 80; python3 -c 'print(\"hecho 98709218092\")'",
+   "paquete": "mandos/r5-1798709218.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "255668c8ca2d6ab92f24e2d880d401768946991e82c5eba691cc19b4e5a34f2a"
   }
  ]
 }
