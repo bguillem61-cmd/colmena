@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798688972,
-   "modo": "ya",
-   "orden": "export PIDE=98688971957; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=10\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -4 | cut -c1-300; grep -a carreras /w/r/verdad/serv-a.log | tail -2 | cut -c1-200' 25; python3 -c 'print(\"hecho 98688971957\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "57a8dabed724586cbe7b8a49e776e40ce94ba94c7fcab3f5abe463dd27e1f31e"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798689088,
    "modo": "ya",
    "orden": "export PIDE=98689087917; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=10\" /w/r/verdad/serv-a.log | grep -aE \"pagada|entregados\" | tail -4 | cut -c1-300' 25; python3 -c 'print(\"hecho 98689087917\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798689307.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "c4b3f2fae262376bceab83a1aad0ddfc434e71762d1f107f03129ecb7c7bd47d"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798689421,
+   "modo": "ya",
+   "orden": "export PIDE=98689416386; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; red claves --id fuera-s1 --datos /w/puerta > /tmp/pub.json 2>/tmp/e || tail -2 /tmp/e; N=$(python3 -c '\"'\"'import json; d=json.load(open(\"/tmp/pub.json\")); print(d[\"servicio\"])'\"'\"'); echo \"nuevo $N\"\npython3 -c '\"'\"'import json; k=json.load(open(\"/w/serv/a/claves.json\")); open(\"/tmp/k\",\"w\").write((k.get(\"servicio\") or k[\"privadas\"][\"servicio\"])+chr(10))'\"'\"'; red repartir-comision --clave-fichero /tmp/k --a $N --hasta 0,00001 --si 2>&1 | tail -2; rm -f /tmp/k' 60; python3 -c 'print(\"hecho 98689416386\")'",
+   "paquete": "mandos/s1-1798689421.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "c370c2286d6828537215ba0b1d64d81be91eb06f77153f302204c1e72f18e7fd"
   }
  ]
 }
