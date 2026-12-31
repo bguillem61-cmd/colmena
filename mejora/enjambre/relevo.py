@@ -214,8 +214,9 @@ class Recados:
         self.por[ident] = {"ruta": ruta, "f": f, "b": b, "de": q, "acuse": None, "noes": []}
         return ""
 
-    def pasar(self, cad: ca.Cadena, mandar, va=0) -> list[tuple[str, dict]]:
-        """Una vuelta. `mandar(ruta, cuerpo)` se lo da a la que manda y contesta lo que diga. `va`: por qué paso va ella, según lo último que ha firmado. Devuelve lo que no admite sin motivo."""
+    def pasar(self, cad: ca.Cadena, mandar, va=0, frenado=False) -> list[tuple[str, dict]]:
+        """Una vuelta. `mandar(ruta, cuerpo)` se lo da a la que manda y contesta lo que diga. `va`: por qué paso va ella, según lo último que ha firmado. `frenado`: a mi dirección le está diciendo que pide
+        demasiado, sea lo que sea. Devuelve lo que no admite sin motivo."""
         malos = []
         for i, x in list(self.por.items()):
             if x["acuse"] and x["acuse"][1] == cad.mandato and cad.paso <= x["acuse"][2]:  # lo tiene, y aún no ha cerrado ese paso
@@ -245,7 +246,7 @@ class Recados:
             except eq.Rechazado as e:
                 if e.codigo in (429, 503):  # que ahora no puede. Puede ser verdad: se le insiste unas cuantas vueltas antes de darlo por un «no»
                     x["ahora_no"] = x.get("ahora_no", 0) + 1
-                    if x["ahora_no"] % 5:
+                    if x["ahora_no"] % (40 if frenado else 5):  # detrás de una dirección con muchos equipos casi todo son «ahora no», y no es por lo que lleve
                         continue
                 if e.codigo != 421:
                     x["noes"].append((cad.mandato, cad.paso, e.codigo))
@@ -1015,7 +1016,8 @@ class MesaRelevo(ms.Mesa):
     def _sitio(self, nombre: str) -> None:
         """Los topes de quien no tiene historia. No es una puerta cerrada: es una cola, por orden de llegada. Un sitio se tiene mientras se trabaja: quien en tres pasos no entrega nada que enseñe
         algo lo pierde y vuelve detrás de los demás, él y su red. Así nadie cierra la entrada a base de pedir.
-        Cada red tiene `por_red` sitios asegurados. Detrás de una misma dirección puede haber un barrio o una universidad: de lo que las demás no estén pidiendo puede coger más, hasta la mitad."""
+        Cada red tiene `por_red` sitios asegurados. Detrás de una misma dirección puede haber un barrio o una universidad: de lo que las demás no estén pidiendo puede coger más, hasta la mitad de
+        todos. La cuarta parte se deja sin dar, para la red que llegue después."""
         d, ahora, red, paso = self._vista()[0], time.monotonic(), me.red_de(getattr(self.viene, "ip", "")), self.a["segundos"]
         historia = lambda q: d.cuentas.get(q, {}).get("buenos") or d.fuera(q)
         if historia(nombre) or not d.repasa:
@@ -1036,20 +1038,18 @@ class MesaRelevo(ms.Mesa):
             yo["visto"] = ahora
             por, tope, hay = self.r["por_red"], d.tope_nuevas(), Counter(x["red"] for x in self.estrenos.values())
             libres = tope - sum(q not in d.cuentas for q in self.estrenos)
-            de_mas = tope // 2 - por - sum(max(0, n - por) for n in hay.values())
             seguros, sueltos = [], []  # quién pasa con un sitio de su red y quién con uno de los que sobran: mil cuentas esperando en una red no van delante de las dos primeras de otra
             for q in sorted({**self.cola, nombre: yo}, key=lambda q: (self.plantones.get(self.cola.get(q, yo)["red"], 0), self.plantones.get(q, 0), self.cola.get(q, yo)["desde"])):
                 r = self.cola.get(q, yo)["red"]
-                (seguros if hay[r] < por else sueltos).append(q)
+                if hay[r] < max(por, tope // 2):
+                    (seguros if hay[r] < por else sueltos).append(q)
                 hay[r] += 1
             nuevas = lambda l: sum(q not in d.cuentas for q in l)
             if nombre in seguros:
-                pasa, espera = nuevas(seguros[:seguros.index(nombre)]) < libres, "están entrando muchas cuentas nuevas a la vez: espera tu turno"
-            else:
-                i = sueltos.index(nombre)
-                pasa, espera = i < de_mas and nuevas(seguros + sueltos[:i]) < libres, "ya hay otras cuentas sin historia en tu misma red: espera a que se compruebe lo suyo"
-            if not pasa and (nombre in sueltos or nombre not in d.cuentas):
-                raise No(429, espera)
+                if nombre not in d.cuentas and nuevas(seguros[:seguros.index(nombre)]) >= libres:
+                    raise No(429, "están entrando muchas cuentas nuevas a la vez: espera tu turno")
+            elif nombre not in sueltos or nuevas(seguros + sueltos[:sueltos.index(nombre)]) >= libres - max(por, tope // 4):
+                raise No(429, "ya hay otras cuentas sin historia en tu misma red: espera a que se compruebe lo suyo")
             self.cola.pop(nombre, None)
             self.estrenos[nombre] = {"red": red, "desde": ahora, "paso": self.paso}
         self.estrenos[nombre]["visto"] = ahora
@@ -1570,7 +1570,7 @@ class MesaRelevo(ms.Mesa):
         with self.ojo:
             cad = self.cad.copia()
         mandar = lambda ruta, x: me.entender(self.mesas.pedir(url, "POST", f"{ruta}?c={self.conf['id']}", x, cuenta=self.cuenta, espera=20.0, tope=me.CORTA))
-        for i, x in self.recados.pasar(cad, mandar):
+        for i, x in self.recados.pasar(cad, mandar, frenado=time.monotonic() - self.frenada < 60):
             if x.get("dicho"):
                 continue
             x["dicho"] = True

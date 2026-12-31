@@ -39,10 +39,12 @@ from . import paquetes as pq
 from . import relevo as rl
 from .cadena import Falsa, entero, pide
 from .estado import FUERA, NO_PUEDE, Estado
+from .ventana import SEGUIDAS
 
 PRISA, LIMITE = 60, 85  # segundos que se dan, cuando piden parar, para acabar lo que hay entre manos y para salir del todo
 RECADOS, PLAZO_RECADO = 3, 60.0  # lo que me bajo cada vez para probar si la que manda no admite algo bueno, y los segundos que tiene cada cosa para llegar entera
 POR_CLASE = 3  # quejas que guardo de cada cuenta que pinta algo aquí, y de todas las demás que enseñe una misma mesa
+FRENADO = 60.0  # segundos que cuenta que la que manda me haya dicho que pido demasiado
 VOTACIONES = 50  # mandatos distintos que se van votando por turnos; después se vuelve a empezar, porque las mesas no admiten uno demasiado lejano
 
 
@@ -86,6 +88,8 @@ class Guia:
         self.tramposas: set[str] = set()  # mesas pilladas
         self.niega = ""  # la que no admite lo que se le lleva, que lo he visto yo
         self.va = 0  # por qué paso va la que manda, según lo último que ha firmado
+        self.dijo = -1e9, 0, False  # y cuándo lo dijo, qué paso era y si había acabado
+        self.frenado, self.en_cola = -1e9, False  # cuándo me dijo por última vez que pido demasiado; si aún no me da trabajo por ser nuevo
         self.malos: set[str] = set()  # pasos que no cuadran: para mí, como si no se hubieran publicado
         self.sentencia = (-1, "")  # en qué mandato he visto yo que la que manda no vale, y por qué
         self.tardios, self.no_valen, self.sin_trabajo = 0, 0, set()  # apuntes seguidos que llegan con su azar ya conocido; respuestas seguidas que no valen; pasos en los que no me ha dado trabajo
@@ -140,7 +144,7 @@ class Guia:
         cad = self.cad
         for h in hs:  # la oigo si va por donde yo. La que publica cosas que no valen es como si callara
             if h["cuenta"] == cad.manda == h["manda"]:  # si no tiene nada que yo no tenga, por donde yo, diga lo que diga
-                self.va = cad.paso if h["ultimo"] in cad.sitios else min(h["paso"], cad.paso + 2)
+                self.va, self.dijo = cad.paso if h["ultimo"] in cad.sitios else min(h["paso"], cad.paso + 2), (time.monotonic(), h["paso"], h["fin"])
             if h["cuenta"] == cad.manda == h["manda"] and h["lista"] and h["ultimo"] in cad.sitios:
                 self.oida = time.monotonic()
                 if not h["recibidos"] or cad.callada(1000 * time.time()) < 3 * self.a["segundos"] + self.r["calla"]:
@@ -231,7 +235,7 @@ class Guia:
 
     def vivir(self, parar: threading.Event) -> None:
         vuelta, calla = 0, self.r["calla"]
-        while not parar.wait(min(3.0, calla / 10)):  # sin prisa, que contestar le cuesta una firma a la mesa: quien necesita saber por dónde va, mira él mismo
+        while not parar.wait(min(15.0, calla / 2) if self.en_cola else min(3.0, calla / 10)):  # sin prisa, que contestar le cuesta una firma a la mesa: quien necesita saber por dónde va, mira él mismo
             try:
                 vuelta += 1
                 todas = self.callada() > calla or vuelta % 5 == 0 or self.sentencia[0] == self.cad.mandato
@@ -300,7 +304,7 @@ class Guia:
         self._probar_recados()
         if self.recados.por and (url := next(iter(self.urls()), "")):
             mandar = lambda ruta, x: me.entender(self.mesas.pedir(url, "POST", f"{ruta}?c={cad.carrera}", x, cuenta=self.cuenta, espera=max(2.0, self.r["calla"] / 2), desde=self.desde, tope=me.CORTA))
-            if self.recados.pasar(cad, mandar, self.va):
+            if self.recados.pasar(cad, mandar, self.va, time.monotonic() - self.frenado < FRENADO):
                 self.tramposas.add(cad.manda)  # si después de votar le sigo llevando lo mío, parecerá que sigo con ella, y su rama ganaría a la de la que he votado
                 self.niega = cad.manda
                 self.sentencia = (cad.mandato, "no admite lo que se le lleva, y la cadena no da ningún motivo")
@@ -521,6 +525,8 @@ class LineaCuenta(eq.Linea):
                             g.no_valen += 1
                             raise eq.Rechazado(409, f"la mesa dice algo que no dice la cadena: {e}") from None
                     if e.codigo == 429:
+                        if g and SEGUIDAS in str(e):
+                            g.frenado = time.monotonic()
                         time.sleep(1.0)
                     raise
                 except OSError as e:
@@ -574,12 +580,14 @@ class LineaCuenta(eq.Linea):
             raise eq.Rechazado(503, "la que manda hace trampas: espero a que se elija otra")
         try:
             r = self._reparto(json.loads(self.pedir("POST", "/huecos", json.dumps({"cuantos": cuantos}).encode(), insiste=max(2.0, g.r["calla"]) if g.con_historia() else None)))
+            g.en_cola = False
         except (eq.Rechazado, SystemExit) as e:
             if r := self._propios(cuantos):
                 return r
             if isinstance(e, eq.Rechazado) and e.codigo == 429:  # a los nuevos se les hace sitio poco a poco. Con pasos de un cuarto de hora, no se pregunta cada segundo: mil a la vez tumbarían a la mesa
+                g.en_cola = not g.con_historia()
                 self.estado.fase("esperando", "turno")
-                self.parar.wait(min(15.0, self.conf["ajustes"]["segundos"] / 40))
+                self.parar.wait(min(15.0, self.conf["ajustes"]["segundos"] / 10))
             if isinstance(e, eq.Rechazado) or not g.con_historia() or time.monotonic() - g.alguna > max(self.paciencia, 3 * g.r["espera_larga"]):
                 raise
             raise eq.Rechazado(503, f"no llego a la que manda: {e}") from None
@@ -593,7 +601,10 @@ class LineaCuenta(eq.Linea):
         try:
             pide(type(r["fin"]) is bool and type(r["huecos"]) is list and len(r["huecos"]) <= 256 and entero(r["paso"]), "no se entiende")
             if r["fin"] or r["paso"] > g.cad.paso:
+                t = time.monotonic()
                 g.mirar()
+                if (r["fin"] and not g.cad.fin or r["paso"] > g.cad.paso) and (g.dijo[0] < t or g.dijo[1] >= r["paso"] and g.dijo[2] >= r["fin"]):  # dice lo mismo en lo que firma, o ni la oigo: soy yo
+                    raise eq.Rechazado(503, "no me han llegado los últimos pasos: me pongo al día")  # si nunca llegan, para mí calla
             pide(g.cad.fin or not r["fin"] and r["paso"] <= g.cad.paso, "dice que la carrera va por donde no va, o que ha acabado")
             if g.cad.fin or r.get("esperando") and not g.cad.es:
                 return self._nada(fin=g.cad.fin, esperando=0 if g.cad.fin else 1)
@@ -647,6 +658,8 @@ class SubidorCuenta(eq.Subidor):
 
 
 class EquipoCuenta(eq.Equipo):
+    en_cola = property(lambda self: self.guia.en_cola)
+
     def __init__(self, linea: LineaCuenta, conf: dict, taller, lote: int = 0, maximo: int = 0, avisar=print):
         linea.empezar(conf, avisar)
         super().__init__(linea, conf, taller, lote, maximo, avisar)

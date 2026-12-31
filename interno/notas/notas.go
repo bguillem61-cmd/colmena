@@ -111,3 +111,27 @@ func DeLaSemana(ctx context.Context, red perfil.Red, reg vigencias.Registro, tra
 	}
 	return &Aprobada{x, sha}, true, nil
 }
+
+// SemanasDeAntes son las que se miran hacia atrás para no pagar dos veces la misma mejora. Tienen tope porque hace falta el fichero de cada una, y las puertas guardan los de las últimas 60
+// (interno/mejoras, SemanasDeNota): las cuentas de una semana se cierran más de cuatro después, y así queda sitio para que se retrasen.
+const SemanasDeAntes = 40
+
+// SinLoYaDicho es lo que mejora el modelo según una nota, menos lo que ya dijo la más alta de las anteriores que se comparan con lo mismo. Cada carrera sigue donde acabó la anterior, y mientras la IA de todos no
+// cambia, cada nota vuelve a medir todo lo aprendido desde entonces: sin esto, una mejora se pagaría otra vez cada semana, aunque no se aprendiera nada más. de da la nota con la que se cerró una semana anterior,
+// o nil. Cuando se pueden cerrar las cuentas de una semana, las notas de las anteriores ya no pueden cambiar: a todos les sale lo mismo.
+func SinLoYaDicho(ctx context.Context, n *Aprobada, de func(ctx context.Context, semana uint32) (*Aprobada, error)) (int64, error) {
+	if n == nil || n.Mejora == 0 {
+		return 0, nil
+	}
+	alta := int64(0)
+	for i := uint32(1); i <= min(n.Semana, SemanasDeAntes); i++ {
+		x, err := de(ctx, n.Semana-i)
+		if err != nil {
+			return 0, err
+		}
+		if x != nil && x.Antes == n.Antes {
+			alta = max(alta, x.Mejora)
+		}
+	}
+	return max(n.Mejora-alta, 0), nil
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -73,5 +74,35 @@ func TestLaQueAcabaTardeSeExaminaEnSuFinal(t *testing.T) {
 	}
 	if e, err := y.as[5].ParaExaminar(context.Background(), 0, hora); e != nil || err != nil {
 		t.Errorf("sin carrera dice %+v %v", e, err)
+	}
+}
+
+// Un puesto malo abre otra carrera con un solo apunte, que dice seguir a una que no existe: nadie puede saber si se pagaría. A los demás se la espera unos días, como para pagar, y después se dice igual qué se examina.
+func TestUnApunteSueltoNoFrenaLaNota(t *testing.T) {
+	x := nuevaAula(t, nil)
+	ctx := context.Background()
+	c, u := x.carrera("la de verdad", x.r.Puestos[2], 0, 100)
+	nadie := falsa.Nueva(t.TempDir(), "la que nadie ha visto", x.alumno("nadie"), "")
+	g := nadie.Tras(t.TempDir(), "la del puesto malo", x.r.Puestos[8], 1)
+	g.Paso(x.ms(0, 0.3), false, nil)
+	m := httptest.NewServer(g)
+	t.Cleanup(m.Close)
+	x.todas(u, m.URL)
+	x.epoca(0, x.nodos(2))
+	dia := x.r.Red.Perfil.Dia
+	hora := x.r.Reglas.FinEpoca(0) + dia
+	for x.reloj.ahora().Unix() < hora+2*dia {
+		x.pasos(3, time.Second)
+	}
+	if e, err := x.as[1].ParaExaminar(ctx, 0, hora); !errors.Is(err, ErrTodavia) {
+		t.Errorf("no espera a la que falta: %+v %v", e, err)
+	}
+	for x.reloj.ahora().Unix() < hora+(diasRegistros+1)*dia {
+		x.pasos(3, time.Second)
+	}
+	for i := range 8 {
+		if e, err := x.as[i].ParaExaminar(ctx, 0, hora); err != nil || e == nil || e.Carrera != c.ID {
+			t.Errorf("el puesto %d: %+v %v", i, e, err)
+		}
 	}
 }

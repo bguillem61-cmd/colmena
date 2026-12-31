@@ -47,7 +47,14 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 	if c.Carreras == nil || c.Traer == nil {
 		return noPuedo(errors.New("este programa no sabe comprobar los registros de una carrera"))
 	}
-	nota, _, err := notas.DeLaSemana(ctx, c.Reglas.Red, c.Cadena, c.Traer, e, c.Reglas.Madura(e))
+	notaDe := func(ctx context.Context, w uint32) (*notas.Aprobada, error) {
+		n, _, err := notas.DeLaSemana(ctx, c.Reglas.Red, c.Cadena, c.Traer, w, c.Reglas.Madura(w))
+		return n, err
+	}
+	nota, err := notaDe(ctx, e)
+	if err == nil && nota != nil {
+		nota.Mejora, err = notas.SinLoYaDicho(ctx, nota, notaDe)
+	}
 	if err != nil {
 		return noPuedo(err)
 	}
@@ -83,10 +90,7 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 		}
 		return ""
 	}
-	inicios.Nota = func(ctx context.Context, w uint32) (*notas.Aprobada, error) {
-		n, _, err := notas.DeLaSemana(ctx, c.Reglas.Red, c.Cadena, c.Traer, w, c.Reglas.Madura(w))
-		return n, err
-	}
+	inicios.Nota = notaDe
 	hoy := elegir(ctx, g, c.Reglas, inicios, e, nota)
 	if suyo == nil {
 		switch {

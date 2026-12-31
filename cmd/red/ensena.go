@@ -169,6 +169,7 @@ func seCobraria(red perfil.Red, puestos *puestosDeLaRed) func(ensenar.Mesa) stri
 
 // ensenanzaDe es lo que necesita la página para el botón de enseñar. cual da la cartera de ahora: se puede cambiar con el programa abierto.
 func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
+	var puertas sync.Once
 	return &app.Ensenanza{
 		Puede:  func() ensenar.Respuesta { return ensenar.Puede(c.Dir) },
 		Bajado: func() int64 { return ensenar.Ocupa(c.Dir) },
@@ -180,6 +181,9 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 			b, grande, err := buscadorDe(c.Red, c.RedCruda, nil, c.Guia)
 			if err != nil {
 				return nil, err
+			}
+			if c.Guia != nil {
+				puertas.Do(func() { go aprenderPuertas(context.Background(), c.Guia) })
 			}
 			e, err := ensenar.Nuevo(ensenar.Config{Datos: c.Dir, Firmante: firmanteCartera{k}, Buscador: b, Modelo: grande, Registro: c.Registro, Antes: antes,
 				Examen: nuevoExaminador(context.Background(), c.Red, c.Dir, firmanteCartera{k})})
@@ -316,6 +320,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 	var guia *contestadores.Guia
 	if red != nil {
 		guia = guiaDe(*red, dir, slog.New(slog.NewTextHandler(registro.Writer(), nil)))
+		go aprenderPuertas(ctx, guia)
 	}
 	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia); err != nil {
 		return err

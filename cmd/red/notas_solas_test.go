@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,6 +25,7 @@ import (
 	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -96,11 +99,21 @@ func nuevoTribunal(t *testing.T, dia int64) *tribunal {
 	return b
 }
 
+// contestado son las líneas de un examen en el que a todo se contesta lo mismo.
+func contestado(e examenes.Encargo, dice string) string {
+	r := fmt.Sprintf(`{"fichas":9,"final":"fin","texto":%q}`, dice)
+	var b strings.Builder
+	for i := range e.Preguntas {
+		fmt.Fprintf(&b, `{"antes":%s,"despues":%s,"id":"%032d"}`+"\n", r, r, i)
+	}
+	return b.String()
+}
+
 // llega el examen del que ocupa ese lugar en el sorteo a unos servidores, y lo corrigen. hace: cuánto hace.
 func (b *tribunal) llega(lugar int, mejora int64, hace time.Duration, a ...int) {
 	b.t.Helper()
 	n := b.orden[lugar]
-	x := append(examenes.Cabeza{Encargo: b.e, Cuenta: cuentaDe(n)}.Linea(), []byte("\nlo de "+n+"\n")...)
+	x := append(examenes.Cabeza{Encargo: b.e, Cuenta: cuentaDe(n)}.Linea(), "\n"+contestado(b.e, "lo de "+n)...)
 	f := examenes.Firmado{Cuenta: cuentaDe(n), Sha256: sobre.ID(x)}
 	var err error
 	if f.Firma, err = sobre.FirmarTexto(llaveDe(n), examenes.TextoAFirmar(b.e, f.Sha256)); err != nil {
@@ -408,5 +421,25 @@ func TestAvisaSiDosExamenesNoSeParecen(t *testing.T) {
 	b.g[1].siNoSeParecen("otro", x)
 	if dice.Len() != 0 {
 		t.Error("avisa de dos que contestan lo mismo: ", dice.String())
+	}
+}
+
+// Un puesto malo dice que lo aprendido es otro fichero cualquiera, que sí se puede bajar. No es motivo para dejar de preguntar a los demás.
+func TestUnFicheroFalsoNoTapaElBueno(t *testing.T) {
+	b := nuevoTribunal(t, 600)
+	g, basura := b.g[0], []byte("esto no es lo que ha aprendido nadie")
+	malo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(basura) }))
+	defer malo.Close()
+	var preguntas atomic.Int64
+	mesa := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { preguntas.Add(1); http.NotFound(w, r) }))
+	defer mesa.Close()
+	g.s.o.mesas = []string{mesa.URL}
+	g.s.bajadas = &vigencias.Bajadas{HTTP: http.DefaultClient, Puertas: func() []string { return []string{malo.URL} }}
+	g.deNotas.sabidos = map[string]string{}
+	mal := b.e
+	mal.Despues = sobre.ID(basura)
+	g.deNotas.listas = map[string]examenes.Lista{"el malo": {Examenes: []examenes.EnLista{{Encargo: mal}}}}
+	if _, err := g.loAprendido(t.Context(), b.e.Carrera, b.e.Apunte, b.e.Huella); err == nil || preguntas.Load() == 0 {
+		t.Errorf("con el fichero falso ya no pregunta a ninguna mesa: %v", err)
 	}
 }

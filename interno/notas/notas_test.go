@@ -3,10 +3,13 @@ package notas
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -123,5 +126,82 @@ func TestSoloCuentaLaQueLlegaATiempo(t *testing.T) {
 	// Aprobada y sin que nadie enseñe el fichero no es lo mismo que no haberla: hay que esperar.
 	if _, _, err := DeLaSemana(t.Context(), red, registro{ahora: 950, a: con([]byte("otra cosa"), 940)}, traer, 7, madura); err == nil {
 		t.Error("sin su fichero parece que no hay nota")
+	}
+}
+
+// Una mejora se paga una sola vez, y el otro programa, en Python, resta lo mismo: unos casos escogidos y mil historias al azar.
+func TestUnaMejoraSePagaUnaVez(t *testing.T) {
+	type vista struct {
+		Semana uint32 `json:"semana"`
+		Antes  string `json:"antes,omitempty"`
+		Mejora int64  `json:"mejora"`
+	}
+	paga := func(h []vista) (l []int64) { // lo que se paga por cada nota de una historia
+		for _, v := range h {
+			m, err := SinLoYaDicho(t.Context(), &Aprobada{Nota: Nota{Semana: v.Semana, Antes: v.Antes, Mejora: v.Mejora}}, func(_ context.Context, w uint32) (*Aprobada, error) {
+				i := slices.IndexFunc(h, func(x vista) bool { return x.Semana == w })
+				if i < 0 {
+					return nil, nil
+				}
+				return &Aprobada{Nota: Nota{Semana: w, Antes: h[i].Antes, Mejora: h[i].Mejora}}, nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			l = append(l, m)
+		}
+		return l
+	}
+	casos := []struct {
+		que string
+		h   []vista
+		da  []int64
+	}{
+		{"la primera", []vista{{0, "", 5000}}, []int64{5000}},
+		{"no se aprende nada más", []vista{{5, "", 16_400}, {6, "", 17_900}, {7, "", 17_600}}, []int64{16_400, 1500, 0}},
+		{"cada semana un poco", []vista{{5, "", 2000}, {6, "", 5000}, {7, "", 9000}}, []int64{2000, 3000, 4000}},
+		{"una mala por medio no se cobra después", []vista{{5, "", 6000}, {6, "", 0}, {7, "", 6500}}, []int64{6000, 0, 500}},
+		{"la IA de todos cambia", []vista{{5, "", 6000}, {6, "x", 3000}, {7, "x", 4000}, {8, "", 7000}}, []int64{6000, 3000, 1000, 1000}},
+		{"a las 40 semanas todavía cuenta", []vista{{3, "", 6000}, {43, "", 6000}}, []int64{6000, 0}},
+		{"y a las 41, no", []vista{{3, "", 6000}, {44, "", 6000}}, []int64{6000, 6000}},
+	}
+	for _, x := range casos {
+		if da := paga(x.h); !slices.Equal(da, x.da) {
+			t.Errorf("%s: se paga %v, y toca %v", x.que, da, x.da)
+		}
+	}
+	falla := errors.New("no se consigue")
+	if _, err := SinLoYaDicho(t.Context(), &Aprobada{Nota: Nota{Semana: 4, Mejora: 1}}, func(context.Context, uint32) (*Aprobada, error) { return nil, falla }); !errors.Is(err, falla) {
+		t.Error("sin una de las anteriores da una cuenta como si no la hubiera: ", err)
+	}
+	r := rand.New(rand.NewPCG(31, 12))
+	var hs [][]vista
+	var quiero [][]int64
+	for range 1000 {
+		var h []vista
+		for w := range uint32(60) {
+			if r.IntN(4) > 0 {
+				h = append(h, vista{w, []string{"", "x", "y"}[r.IntN(3)], max(0, r.Int64N(30_000)-5000)})
+			}
+		}
+		hs, quiero = append(hs, h), append(quiero, paga(h))
+	}
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("sin Python no se puede comparar con el otro programa")
+	}
+	c := exec.Command(py, "-B", "-c", "import json, sys\nfrom premios.semana import sin_lo_ya_dicho as f\nprint(json.dumps([[f(n, {x['semana']: x for x in h}.get) for n in h] for h in json.load(sys.stdin)]))")
+	c.Dir = "../../mejora"
+	b, _ := json.Marshal(hs)
+	c.Stdin = strings.NewReader(string(b))
+	sale, err := c.CombinedOutput()
+	var suyo [][]int64
+	if err != nil || json.Unmarshal(sale, &suyo) != nil || len(suyo) != len(quiero) {
+		t.Fatalf("%v: %.500s", err, sale)
+	}
+	for i := range quiero {
+		if !slices.Equal(suyo[i], quiero[i]) {
+			t.Fatalf("no coinciden en %v: %v y %v", hs[i], quiero[i], suyo[i])
+		}
 	}
 }

@@ -27,7 +27,12 @@ de mentira, sin crear ni publicar nada, en unos 12 minutos. El 31 de diciembre d
   las etiquetas `v*`. Si solo admite la rama principal, la página no se pone al día al publicar una versión.
 - [ ] Una cartera nueva que pague, en `$RED_SECRETOS/desplegador`, con ETH en Arbitrum One. Cuánto: los pasos 6 y 8 lo dicen antes de gastar.
 - [ ] Tres sitios distintos donde guardar claves (por ejemplo dos memorias USB en dos casas y este ordenador).
-- [ ] Una cuenta en cada empresa de `servidores.json`, ya activa: Akamai revisa las nuevas y puede tardar días. Y de las dos que se manejan con órdenes, su clave:
+- [ ] Una cuenta en cada empresa de `servidores.json`, ya activa y **sin topes que estorben, una semana antes**. Las nuevas los traen y no avisan: Akamai revisa la cuenta y puede tardar días; DigitalOcean deja un
+  solo equipo; Vultr no deja pasar de cierta cantidad al mes entre todas las máquinas encendidas («You have reached the maximum monthly fee limit for this account»). Se comprueba creando de verdad una máquina de
+  cada tamaño y borrándola: cuesta céntimos. Si no deja, se pide la ampliación en la página de la empresa («request a limit increase»), que puede tardar dos días o más.
+  Si pasa el mismo día, no se ha creado nada a medias: se cambian `empresa`, `region`, `plan` e `imagen` de ese servidor en `servidores.json` por los de otra empresa y se repite `encender`, que sigue por los que falten.
+  Cada servidor tiene que quedarse en una empresa distinta.
+- [ ] De las empresas que se manejan con órdenes, su clave:
   - **Vultr:** su nombre, arriba a la derecha → «Manage User» → «API Access» → «Enable API Access». Más abajo, en «Access Control List», se apunta la dirección del ordenador desde el que se dan las órdenes
     (con `/32`): desde otra no la aceptan. **Esa clave vale para toda la cuenta:** quien la tenga puede crear, borrar y gastar. Al acabar se quita la dirección de esa lista o se pulsa «Disable API Access»; para volver a
     crear, apagar o borrar un servidor se vuelve a abrir. Los servidores ya creados no la necesitan.
@@ -108,11 +113,11 @@ las claves de la borrada. Una vez creados los contratos ya no se hace así: ver 
 **Con un servidor de OVH** (`"empresa": "ovh"`) antes hay tres pasos a mano, porque sus servidores no se crean con una orden:
 
 1. `python3 despliegue/nube.py crear a` escribe una línea larga. Lleva un código de un solo uso: no se publica.
-2. La dueña compra el servidor (Kimsufi KS-5 con 64 GB, que hoy solo queda en Fráncfort: la página trae marcados 32) con Ubuntu 24.04, entra con `ssh ubuntu@DIRECCIÓN` y la contraseña que le llega por correo, pega la línea y espera a leer «HECHO».
+2. La dueña compra el servidor (Kimsufi KS-5 con 64 GB, que hoy solo queda en Fráncfort: la página trae marcados 32) con Ubuntu 24.04, entra con `ssh ubuntu@DIRECCIÓN` y la contraseña que le llega por correo, pega la línea y espera a leer «HECHO». Si lee «NO HA SALIDO BIEN», manda lo que diga la orden que sale ahí al lado.
    Después ya no se puede entrar: la máquina cierra la entrada remota, como las demás.
 3. `python3 despliegue/nube.py ip a DIRECCIÓN`. Y se sigue con `ensayo.py encender`, que crea las otras dos.
 
-Para reiniciarlo, los guiones piden que ella pulse «Reiniciar» en la página de OVH y miran desde fuera que se apaga y vuelve.
+Para reiniciarlo, `ensayo.py reiniciar` escribe «Pulsa ahora «Reiniciar»…» y espera hasta media hora a que ella lo pulse en la página de OVH; después mira desde fuera que se apaga y vuelve.
 
 ## 5. Reiniciar cada uno y mirar desde fuera
 
@@ -188,8 +193,8 @@ python3 despliegue/ensayo.py orden
 python3 despliegue/ensayo.py mirar
 ```
 
-`orden` la da primero a un servidor. Solo si ese contesta bien desde fuera, a los otros dos. Tarda unos diez minutos, y casi todo es esperar sin que escriba nada: GitHub sigue dando la orden de antes hasta cinco
-minutos, y son dos órdenes seguidas. No hay que cortarla ni repetirla. `mirar` termina con «todo bien» o con la lista
+`orden` la da primero a un servidor. Solo si ese contesta bien desde fuera, a los otros dos. Tarda unos dos minutos. Si pasan más, no hay que cortarla ni repetirla: cuando un servidor no puede
+preguntar a GitHub cuál es la última, lee una copia que puede ser de hace cinco minutos, y son dos órdenes seguidas. `mirar` termina con «todo bien» o con la lista
 de avisos.
 
 - [ ] Dos carteras nuestras ayudan y cobran. `red cartera enviar` se niega y dice desde cuándo se podrá.
@@ -305,6 +310,10 @@ red silla accion enviar accion-version.json     # cuando «red silla accion ver�
 `python3 despliegue/ensayo.py mirar`. Avisa si algo no contesta desde fuera, si un servidor no ha aplicado la última orden, si a un puesto le
 pasa algo, si el dinero de las comisiones no llega hasta el final o ya casi no queda para entregar pagos y recargas, y si la orden vigente está a
 punto de caducar (90 días).
+
+**Los parches de Ubuntu se ponen solos** cada mañana, entre las 6 y las 7 (hora UTC), cada servidor a un minuto distinto; el primer día, en la primera hora. Si tocan algo que usa el programa, lo vuelven a arrancar: unos
+cinco segundos sin contestar, y en el que lleva la IA, lo que tarde en cargarla. Se ha visto en dos servidores de verdad y se ha medido en una máquina virtual. No se quita: sin parches sería peor, y los otros dos siguen.
+Los del núcleo del sistema solo valen después de apagar y encender: una vez al mes, `nube.py reiniciar c`; otro día, `b`; y otro, `a`.
 
 ## Volver atrás
 

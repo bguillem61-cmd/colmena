@@ -221,6 +221,7 @@ class Vuelta:
 
 class Equipo:
     descanso = 0.0  # segundos parado entre un lote y el siguiente
+    en_cola = False  # la mesa aún no le da trabajo por ser nuevo
 
     def __init__(self, linea: Linea, conf: dict, taller, lote: int = 0, maximo: int = 0, avisar=print):
         self.linea, self.conf, self.taller, self.avisar, self.acaba = linea, conf, taller, avisar, math.inf
@@ -237,6 +238,8 @@ class Equipo:
     def _latir(self) -> None:
         linea = self._otra_linea()
         while not self.parar.wait(5):
+            if self.en_cola:  # no tiene nada entre manos: cien callados le dejan sitio a los que sí
+                continue
             try:
                 linea.json("POST", "/latido", {}, espera=20)
             except (Rechazado, SystemExit):

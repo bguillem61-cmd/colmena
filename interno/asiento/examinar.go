@@ -48,7 +48,7 @@ func (a *Asiento) ParaExaminar(ctx context.Context, e uint32, hora int64) (*Exam
 	}
 	l := elegirA(ctx, a.c.Carreras, a.r, a.comienzos(), e, nil, hora*1000)
 	switch {
-	case l.falta != nil:
+	case l.falta != nil && (l.x == nil || l.s.T == 0 || a.ahora().Unix() < hora+diasRegistros*a.c.Red.Perfil.Dia): // si ya hay una buena, a la otra se la espera lo mismo que para pagar
 		return nil, errors.Join(ErrTodavia, l.falta)
 	case l.x == nil:
 		return nil, nil

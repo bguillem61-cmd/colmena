@@ -131,7 +131,7 @@ class Ovh:
 
     def crear(self, c, texto, nombre):
         t = base64.b64encode(gzip.compress(texto.encode(), 9, mtime=0)).decode()
-        print(f"\nCuando esté comprado, con Ubuntu 24.04, hay que entrar en él y pegar esta línea entera:\n\necho {t} | base64 -d | gunzip | sudo bash; echo HECHO\n\n"
+        print(f"\nCuando esté comprado, con Ubuntu 24.04, hay que entrar en él y pegar esta línea entera:\n\necho {t} | base64 -d | gunzip | sudo bash && echo HECHO || echo NO HA SALIDO BIEN: copia y manda lo que diga sudo tail -5 /var/log/red-alta.log\n\n"
               f"Lleva un código de un solo uso: no se publica. Después: nube.py ip {nombre.removeprefix('red-')} DIRECCIÓN\n")
         return nombre
 
@@ -259,7 +259,7 @@ def reiniciar(i, s):
     if emp.ver(s["id"])[1] in ENCENDIDO:  # si la vez anterior se quedó a medias, ya está apagado
         emp.apagar(s["id"])
     # Mientras se está apagando ninguna empresa deja encenderlo: hay que esperar a que lo esté del todo.
-    esperar(f"{i} no se apaga", 300, lambda: emp.ver(s["id"])[1] in APAGADO)
+    esperar(f"{i} no se apaga", 1800 if isinstance(emp, Ovh) else 300, lambda: emp.ver(s["id"])[1] in APAGADO)  # en OVH, alguien tiene que ir a pulsar el botón
     emp.encender(s["id"])
     esperar(f"{i} no contesta desde fuera tras reiniciarse", 600, lambda: any(contesta("https://" + n) for n in nombres(s["ip"])))
 

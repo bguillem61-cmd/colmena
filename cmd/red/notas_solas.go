@@ -213,7 +213,9 @@ func (g *gestorSillas) loAprendido(ctx context.Context, carrera, apunte, huella 
 		for _, x := range l.Examenes {
 			if x.Encargo.Huella == huella {
 				if b, err := s.bajadas.DeCualquiera(ctx, x.Encargo.Despues, ""); err == nil {
-					return vale(b)
+					if sha, err := vale(b); err == nil {
+						return sha, nil
+					}
 				}
 			}
 		}
@@ -226,7 +228,10 @@ func (g *gestorSillas) loAprendido(ctx context.Context, carrera, apunte, huella 
 		if err == nil {
 			var b []byte
 			if b, err = h.DeMesa(ctx, c, u); err == nil {
-				return vale(b)
+				var sha string
+				if sha, err = vale(b); err == nil {
+					return sha, nil
+				}
 			}
 		}
 		fallos = append(fallos, fmt.Errorf("%s: %w", u, err))

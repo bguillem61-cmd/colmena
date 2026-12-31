@@ -3,6 +3,7 @@ package asiento
 import (
 	"context"
 	"crypto/ecdsa"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"colmena/interno/perfil"
 	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
+	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -478,6 +480,53 @@ func TestSiSePierdeLaNotaSeCierraIgual(t *testing.T) {
 	// Ya cerrada, se sabe que esa carrera valía aunque nadie dé su nota: de lo que enseñó se puede seguir.
 	if err := x.as[3].CarreraVale(ctx, c.ID, c.Ultimo()); err != nil {
 		t.Error("una nota perdida impide seguir desde una carrera que se pagó:", err)
+	}
+}
+
+// Mientras la IA de todos no cambia, la nota de cada semana vuelve a medir lo aprendido en las anteriores. Eso ya se pagó: los nueve pagan solo lo nuevo, y desde fuera sale lo mismo.
+func TestUnaMejoraSePagaUnaSolaVez(t *testing.T) {
+	x := nuevaAula(t, nil)
+	ctx, ficheros := t.Context(), map[string][]byte{}
+	traer := func(_ context.Context, sha, _ string) ([]byte, error) {
+		if b := ficheros[sha]; b != nil {
+			return b, nil
+		}
+		return nil, errors.New("esta puerta no tiene ese fichero")
+	}
+	registro := "0x" + strings.Repeat("5", 40)
+	for _, a := range x.as {
+		a.c.Red.Contratos.Registro, a.c.Traer = registro, traer
+	}
+	dicen, pagan := []int64{6000, 8500, 8400}, []int64{6000, 2500, 0}
+	var us []string
+	nodos := x.nodos(3)
+	for i, m := range dicen {
+		e := uint32(i)
+		c, u := x.carrera(fmt.Sprint("la ", e), x.r.Puestos[i], e, 100)
+		us = append(us, u)
+		x.todas(us...)
+		x.epoca(e, nodos)
+		sha := func(que string) string { return sobre.ID([]byte(fmt.Sprint(que, e))) }
+		b := notas.Nota{V: 1, Red: strings.ToLower(x.r.Red.Contratos.Liquidador), Semana: e, Carrera: c.ID, Apunte: c.Ultimo(), Despues: sha("lo aprendido"), Ronda: 1, Examen: sha("el examen"), Donde: "https://ejemplo.invalid/x", Mejora: m}.Fichero()
+		ficheros[sobre.ID(b)] = b
+		crudo, _ := hex.DecodeString(sobre.ID(b))
+		if err := x.mem.Aprobar(ctx, notas.Clave(e), [32]byte(crudo), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range dicen {
+		e := uint32(i)
+		x.madurar(e)
+		x.hastaPagada(e, 60)
+		y := x.iguales(e).Ensenado
+		if y == nil || y.Nota == "" || y.Mejora != pagan[i] || y.T != 400 {
+			t.Fatalf("semana %d: la nota dice %d y se paga %+v", e, dicen[i], y)
+		}
+		c := x.fuera(nil)
+		c.Reglas.Red.Contratos.Registro, c.Traer = registro, traer
+		if r, err := c.Epoca(ctx, e); err != nil || !r.Coincide || r.SinMirar != "" || len(r.Avisos) != 0 {
+			t.Errorf("desde fuera, la semana %d no sale igual: %+v %v", e, r, err)
+		}
 	}
 }
 

@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdsa"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -54,12 +57,27 @@ func encargo() Encargo {
 
 // hecho es el examen de alguien, firmado.
 func hecho(t testing.TB, e Encargo, quien, dice string) (Firmado, []byte) {
-	b := append(Cabeza{e, cuenta(quien)}.Linea(), []byte("\n"+dice+"\n")...)
+	b := append(Cabeza{e, cuenta(quien)}.Linea(), "\n"+contestado(e, dice)...)
+	return firmado(t, e, quien, b), b
+}
+
+// contestado son las líneas de un examen en el que a todo se contesta lo mismo.
+func contestado(e Encargo, dice string) string {
+	j, _ := json.Marshal(dice)
+	r := fmt.Sprintf(`{"fichas":9,"final":"fin","texto":%s}`, j)
+	var b strings.Builder
+	for i := range e.Preguntas {
+		fmt.Fprintf(&b, `{"antes":%s,"despues":%s,"id":"%032d"}`+"\n", r, r, i)
+	}
+	return b.String()
+}
+
+func firmado(t testing.TB, e Encargo, quien string, b []byte) Firmado {
 	f := Firmado{Cuenta: cuenta(quien), Sha256: sobre.ID(b)}
 	var err error
 	f.Firma, err = sobre.FirmarTexto(clave(quien), TextoAFirmar(e, f.Sha256))
 	ok(t, err)
-	return f, b
+	return f
 }
 
 // Los plazos caben en la red definitiva y en una de prueba con días de 48 segundos: se examina, sobra para llamar a otros, y la nota caduca a tiempo de contar.
@@ -385,8 +403,13 @@ func TestLoQueSeExaminaDeCadaSemana(t *testing.T) {
 
 func TestCuantoSeParecenDosExamenes(t *testing.T) {
 	p := Paquete{Encargo: encargo(), Examenes: map[string][]byte{}}
-	for _, x := range []struct{ quien, dice string }{{"a", "1\n2\n3\n4"}, {"b", "1\n2\n3\n4"}, {"c", "1\nx\n3\n"}} {
-		f, b := hecho(t, p.Encargo, x.quien, x.dice)
+	p.Encargo.Preguntas = 4
+	for _, quien := range []string{"a", "b", "c"} {
+		f, b := hecho(t, p.Encargo, quien, "lo mismo")
+		if quien == "c" { // la mitad, de otra manera
+			b = bytes.Replace(b, []byte("lo mismo"), []byte("otra cosa"), 3)
+			f = firmado(t, p.Encargo, quien, b)
+		}
 		p.Firmas, p.Examenes[f.Cuenta] = append(p.Firmas, f), b
 	}
 	var n []int
@@ -448,5 +471,146 @@ func TestCadaCuentaMandaUnoCadaVez(t *testing.T) {
 	}
 	if s, _ := x.De(3); len(s.Tengo) != 1 || len(x.envian) != 0 {
 		t.Errorf("tiene %d, y %d a medias", len(s.Tengo), len(x.envian))
+	}
+}
+
+// Lo que se contesta tiene que venir con su forma antes de que nadie lo guarde: 47 MB de corchetes caben en 114 KB comprimidos, y al corregirlos ocupaban 2,5 GB.
+func TestLasRespuestasTraenSuForma(t *testing.T) {
+	e := encargo()
+	bien := contestado(e, "la respuesta, con \"comillas\"\ny un salto")
+	una, resto, _ := strings.Cut(bien, "\n")
+	for que, dice := range map[string]string{
+		"corchetes":              strings.Repeat("[", 1<<20) + strings.Repeat("]", 1<<20) + "\n" + resto,
+		"algo de más":            strings.Replace(una, `"id"`, `"otra":[[[1]]],"id"`, 1) + "\n" + resto,
+		"algo de más dentro":     strings.Replace(una, `"final"`, `"otra":{},"final"`, 1) + "\n" + resto,
+		"una sin respuesta":      strings.Replace(una, `"despues"`, `"antes"`, 1) + "\n" + resto,
+		"una línea enorme":       strings.Replace(una, "la respuesta", strings.Repeat("a", maxLinea), 1) + "\n" + resto,
+		"una pregunta de menos":  resto,
+		"una pregunta de más":    bien + una + "\n",
+		"dos cosas en una línea": una + una + "\n" + resto,
+		"vacío":                  "",
+	} {
+		b := append(Cabeza{e, cuenta("ana")}.Linea(), "\n"+dice...)
+		if Revisar(e, firmado(t, e, "ana", b), b) == nil {
+			t.Error("admite un examen con ", que)
+		}
+	}
+	b := append(Cabeza{e, cuenta("ana")}.Linea(), "\n"+bien...)
+	ok(t, Revisar(e, firmado(t, e, "ana", b), b))
+}
+
+// El que ya ha llegado entero y espera a que se abra sigue ocupando sitio: de una cuenta no se coge otro, y entre todas, cuatro. Antes esperaban todos en la memoria y un servidor de 1 GB se moría en tres segundos.
+func TestLosQueEsperanNoLlenanLaMemoria(t *testing.T) {
+	x := nuevaAula(t, 12)
+	x.abre.Lock() // hay uno abriéndose, y tarda
+	fin := make(chan error, 6)
+	manda := func(i int) {
+		f, b := hecho(t, x.e, x.orden[i], "lo mío")
+		fin <- Entregar(t.Context(), http.DefaultClient, x.url, 3, f, Comprimir(b))
+	}
+	esperan := func(n int) {
+		t.Helper()
+		for i := 0; ; i++ {
+			x.mu.Lock()
+			k := 0
+			for _, y := range x.envian {
+				if y.entero {
+					k++
+				}
+			}
+			x.mu.Unlock()
+			if k == n {
+				return
+			}
+			if i > 300 {
+				t.Fatalf("esperan %d y tenían que ser %d", k, n)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	for i := range aLaVez {
+		go manda(i)
+	}
+	esperan(aLaVez)
+	manda(0) // otra vez el mismo
+	manda(4) // y uno nuevo
+	for range 2 {
+		var no *Rechazo
+		if err := <-fin; !errors.As(err, &no) || no.Estado != http.StatusTooManyRequests {
+			t.Error("coge más de los que caben: ", err)
+		}
+	}
+	x.abre.Unlock()
+	for range aLaVez {
+		ok(t, <-fin)
+	}
+	if s, _ := x.De(3); len(s.Tengo) != aLaVez || len(x.envian) != 0 {
+		t.Errorf("tiene %d, y %d esperando", len(s.Tengo), len(x.envian))
+	}
+}
+
+// La firma de un examen no se enseña hasta que se abren todos: con ella, cualquiera empezaba una entrega a nombre de otro en los demás puestos y cortaba la buena.
+func TestLaFirmaNoSeEnsenaAntesDeTiempo(t *testing.T) {
+	x := nuevaAula(t, 4)
+	ok(t, x.entrega(t, x.orden[0], "lo mío"))
+	mira := func() string {
+		r, err := http.Get(x.url + "/v1/examenes")
+		ok(t, err)
+		defer r.Body.Close()
+		b, err := io.ReadAll(r.Body)
+		ok(t, err)
+		return string(b)
+	}
+	if l := mira(); strings.Contains(l, `"firma":"0x`) || !strings.Contains(l, cuenta(x.orden[0])) {
+		t.Error("con los exámenes cerrados enseña ", l)
+	}
+	x.ahora = x.p.Abre + x.p.Tanda
+	if l := mira(); !strings.Contains(l, `"firma":"0x`) {
+		t.Error("con los exámenes abiertos hace falta la firma, para copiarlos: ", l)
+	}
+}
+
+// Uno que no se puede corregir no deja sin nota a los que llegan con él.
+func TestUnoQueNoSePuedeCorregirNoFrenaALosDemas(t *testing.T) {
+	x := nuevaAula(t, 4)
+	for i, dice := range []string{"bien", "malo", "bien"} {
+		ok(t, x.entrega(t, x.orden[i], dice))
+	}
+	err := x.Corregir(t.Context(), func(_ context.Context, _ [32]byte, l [][]byte) (r []Corregido, _ error) {
+		for _, b := range l {
+			if bytes.Contains(b, []byte("malo")) {
+				return nil, errors.New("me he caído")
+			}
+			r = append(r, Corregido{Mejora: 7})
+		}
+		return r, nil
+	})
+	if err == nil {
+		t.Error("no dice que uno no se ha podido corregir")
+	}
+	s, _ := x.De(3)
+	if n := len(slices.DeleteFunc(slices.Clone(s.Tengo), func(r *Recibido) bool { return r.Nota == nil })); n != 2 {
+		t.Errorf("tienen nota %d de los 2 buenos", n)
+	}
+}
+
+// Uno que aquí cabe, pero que al guardarlo ocuparía más de lo que otro puesto admite, no se coge: nadie lo podría copiar.
+func TestUnoQueNadiePodriaCopiarNoEntra(t *testing.T) {
+	x := nuevaAula(t, 4)
+	e := x.e
+	azar := make([]byte, 192<<10)
+	rand.Read(azar)
+	// De letras al azar, con un compresor que solo cuenta letras: ocupa menos que con el de siempre.
+	var b bytes.Buffer
+	b.Write(append(Cabeza{e, cuenta(x.orden[0])}.Linea(), '\n'))
+	for i := range e.Preguntas {
+		rand.Read(azar[:32])
+		fmt.Fprintf(&b, `{"antes":{"fichas":1,"final":"fin","texto":"%s"},"despues":{"fichas":1,"final":"fin","texto":""},"id":"%032d"}`+"\n", base64.StdEncoding.EncodeToString(azar)[:250<<10], i)
+	}
+	if n := len(Comprimir(b.Bytes())); n > MaxComprimido {
+		f := firmado(t, e, x.orden[0], b.Bytes())
+		if err := x.Recibir(3, f, Comprimir(b.Bytes()), x.ahora); err == nil {
+			t.Errorf("coge uno que guardado ocupa %d MB", n>>20)
+		}
 	}
 }

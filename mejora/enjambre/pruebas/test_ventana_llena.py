@@ -99,6 +99,7 @@ def test_a_quien_va_a_gotas_se_le_corta(puesta, monkeypatch):
 def test_hay_sitio_para_otros(puesta, monkeypatch):
     """Tope de conexiones, en total y de cada sitio. Antes de decir que no, se cierran las que no hacen nada."""
     monkeypatch.setattr(ventana, "POR_SITIO", (3, 3, 3))
+    monkeypatch.setattr(ventana, "POR_CUENTA", 3)
     monkeypatch.setattr(ventana, "CONEXIONES", (5, 5, 5))
     w, pares = puesta.web, []
 
@@ -208,6 +209,41 @@ def test_quien_trabaja_entra_aunque_los_demas_lo_llenen(de_fuera, monkeypatch):
     assert a.lee("127.0.60.1")[0] == 429
     for s in malas:
         s.close()
+
+
+def test_muchos_equipos_detras_de_una_misma_direccion(de_fuera):
+    """La de una universidad, o la que un operador reparte entre muchos. Tenían cuarenta conexiones para todos, y cada equipo tiene siempre una puesta, esperando a que se cierre el paso: con más de cuarenta,
+    no podían ni entregar."""
+    a, w, sitio = de_fuera, de_fuera.web, "127.0.70.1"
+    ks, esperan = [cu.Cuenta.nueva() for _ in range(60)], []
+    for k in ks:
+        a.mesa.cad.cuentas[k.dir] = a.mesa.cad._cuenta(k.dir) | {"buenos": 1}
+        a.firma(sitio, k)
+    for _ in ks:
+        s = socket.create_connection(("127.0.0.1", a.puerto), source_address=(sitio, 0))
+        s.sendall(f"GET /paso?desde=0&espera=25&c={a.mesa.conf['id']} HTTP/1.1\r\nHost: x\r\n\r\n".encode())
+        esperan.append(s)
+    rv.hasta(lambda: len(w.sitios.get((ventana.TRABAJA, sitio), ())) >= 60, "que esperen todos", 10)
+    for k in ks[:20]:
+        t = time.monotonic()
+        a.firma(sitio, k)
+        assert time.monotonic() - t < 1
+    assert not select.select(esperan, [], [], 0)[0], "y a ninguno de los que esperan se le cuelga"
+    for s in esperan:
+        s.close()
+
+
+def test_a_quien_trae_muchos_equipos_le_toca_por_cada_uno(monkeypatch):
+    """Y de lo que se puede gastar, igual: una parte por equipo, no por dirección."""
+    ahora = [1000.0]
+    monkeypatch.setattr(ventana.time, "monotonic", lambda: ahora[0])
+    r, dejan = ventana.Reparto(100.0), {"una": 0, "universidad": 0}
+    for _ in range(3000):  # treinta segundos
+        ahora[0] += 0.01
+        for _ in range(3):
+            dejan["una"] += r.deja("una", 1.0)
+            dejan["universidad"] += r.deja("universidad", 1.0, 19)
+    assert 100 < dejan["una"] < 450 and 2500 < dejan["universidad"] < 3200, dejan
 
 
 def test_decir_que_ahora_no_no_gasta_un_hilo(de_fuera, monkeypatch):

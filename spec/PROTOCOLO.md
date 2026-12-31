@@ -274,7 +274,8 @@ que ya les salió el sorteo y no les tocó. Así `S` no pasa de `B` y quien trab
 apunte (`fichas`). Un aporte que no pesa nada cuenta cero, y el de un recién llegado se cuenta una vez, cuando llega. Quien paga las vuelve a contar: **si un apunte dice otras fichas, ese aporte vale cero.** Las carreras
 cuyos ajustes no traen `relevo.sin_repasar`, que son las de antes de esta regla, tienen en vez de eso la de como mucho nueve seguidos sin que toque, y se pagan con el mismo `min(S, B)`.
 Vale cero todo lo de quien la carrera haya echado, y todo lo de esa semana de quien pusiera alguna nota que no es la del corrector. No cuentan las cuentas de la empresa ni, en una prueba cerrada, las que no
-están en su lista. `M` son las milésimas de punto que mejoró el modelo según la nota de la semana, entre 0 y 10.000; sin nota, 0.
+están en su lista. `M` son las milésimas de punto que mejoró el modelo según la nota de la semana, **menos las de la nota más alta de las 40 semanas anteriores que se compare con lo mismo** (con el mismo `antes`), entre 0 y
+10.000; sin nota, 0. Así una mejora se paga una sola vez: mientras la IA de todos no cambia, cada nota vuelve a medir todo lo aprendido desde entonces.
 
     u_e = floor(L_e · min(T, meta) · (10000 + 3·M) / (40000 · meta))      y 0 si enseñaron menos de max(1, min_nodos_pago) cuentas
 
@@ -318,8 +319,8 @@ hace un momento, como con los trabajos), y que no tenga otra que tocara pagar an
 propone se la pide. Los números de la línea `n` salen de sus propias cuentas.
 
 **Si faltan registros** de una carrera que habría que pagar, se espera hasta 3 DIA más allá de la madurez o, si el puesto se ocupó después, desde que se ocupó; en ese caso se espera también si de esa semana no se conoce ninguna carrera. Con un DIA de segundos, que es solo de pruebas, son 20 DIA o un cuarto de hora, lo que sea menos. Después la semana se cierra igual, con esa parte a cero: `n - - - 0 0 0`. Un puesto recién encendido no dice
-que no hubo carrera hasta haber preguntado a todos. Con el fichero de la nota aprobada pasa lo mismo: si pasados esos 3 DIA no lo da nadie, la semana se cierra como si no tuviera nota. No conseguir la de una
-semana ya cerrada no para nada.
+que no hubo carrera hasta haber preguntado a todos. Con el fichero de la nota aprobada pasa lo mismo, y con el de cada una de las anteriores que se le pueden restar: si pasados esos 3 DIA no lo da nadie, la semana se cierra como si esa nota no
+existiera. Para saber si una carrera puede partir de otra, no conseguir la nota de una semana ya cerrada no para nada.
 
 Lo que escribieron los equipos se borra cuando se borran los trabajos de esa semana. Un servidor con poco disco no espera tanto: deja de guardar lo de una semana pagada, y lo de una que ya ha comprobado con todo
 lo que entra en ella; lo que sacó de ahí se lo queda. Ocupa unos 0,43 bytes por ficha, comprimido.
