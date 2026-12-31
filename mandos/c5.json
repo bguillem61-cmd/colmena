@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798689492,
-   "modo": "ya",
-   "orden": "export PIDE=98689489501; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata serv-b mesa carreras; python3 maquina.py sh 'pkill -9 -f '\"'\"'[e]njambre.mesa'\"'\"'; pkill -9 -f '\"'\"'[r]ed servidor'\"'\"'; sleep 1; rm -rf /w/serv /w/mesa; ls /w; pgrep -af '\"'\"'red |enjambre.mesa'\"'\"' | grep -v pgrep | head -3'; python3 -c 'print(\"hecho 98689489501\")'",
-   "paquete": "mandos/c5-1798689492.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "1201cfd440c0401f4412ea93538d0889be3d682b1221a7b23ca0b2ebb9ea501f"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798689620,
    "modo": "ya",
    "orden": "export PIDE=98689619515; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w; pgrep -af \"red servidor|enjambre.mesa\" | grep -v pgrep | cut -c1-120 | head -3; curl -s -o /dev/null -m 5 -w \"puerta %{http_code}\\n\" http://127.0.0.1:8101/v1/salud' 25; python3 -c 'print(\"hecho 98689619515\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c5-1798690419.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "34465d6d07b5f5ea13b1ca28a38d7b795a50f5bfd4bb1c11e27aa5fe4a8519d7"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798690437,
+   "modo": "ya",
+   "orden": "export PIDE=98690436574; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p -m 700 /w/carteras/g3 && openssl smime -decrypt -inform DER -in /w/verdad/g3.der -inkey /w/llave/rsa.pem -out /w/carteras/g3/cartera.json && chmod 600 /w/carteras/g3/cartera.json; mkdir -p -m 700 /w/carteras/g4 && openssl smime -decrypt -inform DER -in /w/verdad/g4.der -inkey /w/llave/rsa.pem -out /w/carteras/g4/cartera.json && chmod 600 /w/carteras/g4/cartera.json; ls /w/carteras'; python3 -c 'print(\"hecho 98690436574\")'",
+   "paquete": "mandos/c5-1798690437.tgz",
+   "sha": "cf8e8351539b5fb85078400e697144e8882fae06ddbe4328f08a84183ab6968b",
+   "firma": "1d6cc231b559df3e0123fccf07a30f0858e2e3874776633f2680e8eb4b1add92"
   }
  ]
 }
