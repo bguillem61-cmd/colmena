@@ -17,6 +17,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9d4889038898f88f96ba753d00757e39f6b50a391404e027f28530d904dadda9"
+  },
+  {
+   "nombre": "n1",
+   "numero": 1798693771,
+   "modo": "ya",
+   "orden": "export PIDE=98693767112; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'nproc; free -g | sed -n 2p; df -h /w | tail -1; nvidia-smi -L | cut -c1-40'; python3 -c 'print(\"hecho 98693767112\")'",
+   "paquete": "mandos/n1-1798693771.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "215a918337c0b8d79fbd100ed4ece800871455c4dffd571154eb6dbb9232d305"
   }
  ]
 }
