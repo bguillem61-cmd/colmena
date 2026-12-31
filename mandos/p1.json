@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798677919,
-   "modo": "ya",
-   "orden": "export PIDE=98677914221; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/resultados/mesa-pc1.txt | cut -c1-260; echo; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/equipo-pc1.txt | grep '\"'\"'^\\[ \\|escritor\\|Error\\|motor'\"'\"' | tail -3 | cut -c1-420; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98677914221\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ea0568d3b7320109fab60f30bf8b860f25266525a53d87c14eb80a6971496d37"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798677951,
    "modo": "ya",
    "orden": "export PIDE=98677951332; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -22 /w/resultados/mesa-pc1.txt | cut -c1-300; ls /w/resultados/pc1/copias | tail; ls -la /w/resultados/pc1/copias/* | tail -12; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/equipo-pc1.txt | grep '\"'\"'^\\[ .*fin: '\"'\"' | cut -c1-1500; ls /w/pc /w/resultados' 40; python3 -c 'print(\"hecho 98677951332\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "854f28d672b581a70c15fd2821a1999ec0af7cd024e85087e318490cbfd8efa2"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798678102,
+   "modo": "ya",
+   "orden": "export PIDE=98678101870; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /w/resultados/notas.txt | tail -5 | cut -c1-300; ls /w/resultados/pc1; python3 - <<P\nimport json,glob\nfor f in glob.glob(\"/w/resultados/pc1/**/diario.jsonl\",recursive=True)[:1]:\n    l=[json.loads(x) for x in open(f)]\n    print(f,len(l)); \n    for x in l[::2]+l[-1:]: print(x[\"paso\"], round(x[\"usados\"]/60,1), x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP' 25; python3 -c 'print(\"hecho 98678101870\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "da4eebc42c95a46a36ca206f5ca596f50c9f79bd66675c52595382b8ef67444f"
   }
  ]
 }
