@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798675045,
-   "modo": "ya",
-   "orden": "export PIDE=98675045098; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 9000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | grep -a \"GRANDE\\|coseno\\|Error\" | tail -4 | cut -c1-420' 20; python3 -c 'print(\"hecho 98675045098\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ac25c552af8ad7303588d9b5d04d753fd47dc684e9fda9f4ac54d9f1fe17e0d7"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798675171,
    "modo": "ya",
    "orden": "pkill -f \"[e]njambre._taller_abierto\"; pkill -f \"[e]njambre.motor_llama\"; sleep 1; bash enjambre/_carrera_pc.sh mesa pc1 --segundos 120 --minutos 40 --lr 0.0001 --max-fichas 2048 --cambiadas-max 0.003 --coseno-min 0.7 --equipos-al-empezar 2 --plazo 600; tail -3 /w/resultados/mesa-pc1.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5e5c7790ef4d77b5d00308fdd2e97e57161a97336b6bf803063d9ef364e98ee8"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798675316,
+   "modo": "ya",
+   "orden": "export PIDE=98675284596; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /w/resultados/pc/lejos-p1.json' 30; python3 -c 'print(\"hecho 98675284596\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "fad193cd396bc7d0fa5933f863be609547bffbdfcf5a173277181f20560adbab"
   }
  ]
 }
