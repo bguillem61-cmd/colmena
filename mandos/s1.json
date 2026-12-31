@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798686020,
-   "modo": "ya",
-   "orden": "export PIDE=98686019586; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/a/??????????)/ficheros; mkdir -p $D; cp /w/verdad/4dea5660ba843a006ba1062642427d48f1a4874fa94088ab37743c793e1ee83b /w/verdad/13b4fe061b750bb5e2002fe1269204db10919ce273b52a7b4708a56f0c65fe59 $D/; for x in 4dea5660ba843a006ba1062642427d48f1a4874fa94088ab37743c793e1ee83b 13b4fe061b750bb5e2002fe1269204db10919ce273b52a7b4708a56f0c65fe59 1478200797163f6eae08a0c7c5308f92ea92e11168f83e45d41bbd23dddb98b6; do curl -s -o /dev/null -w '\"'\"'%{http_code} %{size_download}\\n'\"'\"' http://136-36-139-116.sslip.io:50527/v1/ficheros/$x; done'; python3 -c 'print(\"hecho 98686019586\")'",
-   "paquete": "mandos/s1-1798686020.tgz",
-   "sha": "9615b57f8d52190e857b619ffc8490b22fe826da1b90146eccbc83c501b97216",
-   "firma": "cbc2c4662b98ef8105a21c45201ba09ca1832d4697a49ca431ffc56332b1ead2"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798686062,
    "modo": "ya",
    "orden": "export PIDE=98686062133; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for x in 4dea5660ba843a006ba1062642427d48f1a4874fa94088ab37743c793e1ee83b 13b4fe061b750bb5e2002fe1269204db10919ce273b52a7b4708a56f0c65fe59 1478200797163f6eae08a0c7c5308f92ea92e11168f83e45d41bbd23dddb98b6; do curl -s -o /dev/null -w \"%{http_code} %{size_download}\\n\" http://127.0.0.1:8101/v1/ficheros/$x; done; ls -la /w/serv/a/??????????/ficheros | cut -c1-130; ls -la /w/red/ficheros | cut -c1-130' 25; python3 -c 'print(\"hecho 98686062133\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "c16519a6c323e5daf428ec642b305ed73cf5f96004a8f05b1e884a0400e43b47"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798686245,
+   "modo": "ya",
+   "orden": "export PIDE=98686239919; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"firm|permit|decid|anunci|repit|examen\" /w/r/verdad/serv-?.log | grep -av \"coinciden con las\" | tail -4 | cut -c1-360' 25; python3 -c 'print(\"hecho 98686239919\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "dc54803648c006bb7a99d1ec42c8c3a25ffbd275a85a46717fa6990c5e2c1e10"
   }
  ]
 }
