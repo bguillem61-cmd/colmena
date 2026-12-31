@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798680023,
-   "modo": "ya",
-   "orden": "export PIDE=98680023118; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<P\nimport json,glob,time\nfor f in glob.glob(\"/w/serv/a/*/mesas/*/mesa.json\"):\n    c=json.load(open(f)); a=c[\"ajustes\"]; print(f.split(\"/\")[-2], c[\"id\"][:12], c.get(\"nombre\"), \"segundos\",a[\"segundos\"],\"minutos\",a[\"minutos\"],\"repasar\",a[\"repasar_cada\"],\"sigue\",str(c.get(\"sigue_a\"))[:12],\"hasta\",c[\"relevo\"].get(\"hasta\"), \"parte\", str(c.get(\"parte_de\"))[:12])\nprint(time.time())\nP\nls /w/serv/a/*/mesas/*/ | head -40 | tr \"\\n\" \" \"' 25; python3 -c 'print(\"hecho 98680023118\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "af4aecddf8a849b763f3267800277de09ee59e29694388369125626bcc1f078f"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798680065,
    "modo": "ya",
    "orden": "export PIDE=98680060066; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98680060066\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b8892a7f999fc77cad8410db94815756432a9955e83630170276a577013c6e9c"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798680171,
+   "modo": "ya",
+   "orden": "export PIDE=98680171026; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -5 | cut -c1-260' 25; python3 -c 'print(\"hecho 98680171026\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "f5dc930f935827a9802221bfe8d52acb0cd94a5d533ca655171a0823d1e24481"
   }
  ]
 }
