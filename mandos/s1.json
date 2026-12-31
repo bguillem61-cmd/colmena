@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798697003,
-   "modo": "ya",
-   "orden": "export PIDE=98697002750; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para puerta; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1; mv /w/verdad/red-ultimo.deb /w/verdad/red.deb' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version'; python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --anunciar p50527.136-36-139-116.sslip.io --cartera /w/carteras/g1,/w/carteras/g2 --pedir-sillas --arbitro --responsable Vecino-s1 --contacto vecino@local --pais PL --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497; python3 -c 'print(\"hecho 98697002750\")'",
-   "paquete": "mandos/s1-1798697003.tgz",
-   "sha": "685c798e94219aae74b5d8426e37e8e82897f217e652ba95b228421a561a542b",
-   "firma": "9ea107e2ffceb80f24a35a6be6033f71179496d83641e5153187d3bcabf1b9f5"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798697115,
    "modo": "ya",
    "orden": "export PIDE=98697114942; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -av \"IA no arranca\\|Comprobando\\|Bajando\" /w/r/verdad/puerta.log | tail -5 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-300' 25; python3 -c 'print(\"hecho 98697114942\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798700221.tgz",
    "sha": "217614ab028197adb8249d72d338be45b4bbe33c42ba58575f4f4c58ce59c557",
    "firma": "c34d8c4d0fb652d3a0112c0e060c9e9521d0a0f9117a71e66050c97329f248aa"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798700386,
+   "modo": "ya",
+   "orden": "export PIDE=98700386356; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 /w/verdad/dev.py' 80; python3 -c 'print(\"hecho 98700386356\")'",
+   "paquete": "mandos/s1-1798700386.tgz",
+   "sha": "664ce2ff4e048eee7ee9a5c45d1aad48d8ff5e53178e62bcd98c359fabd103d1",
+   "firma": "abac60d9fccfb5383710528ba11f712833c827de4cf3e8ccc8319ebb2758c41a"
   }
  ]
 }
