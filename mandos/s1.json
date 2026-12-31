@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798683578,
-   "modo": "ya",
-   "orden": "export PIDE=98683578267; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"epoca=1 \\|epoca=1$\" /w/r/verdad/serv-a.log | grep -av \"enseña unas cuentas\" | tail -30 | cut -c1-330' 30; python3 -c 'print(\"hecho 98683578267\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ba3f09cd2174c576f60e9d727311dc2e765e4531109a464c06cfd4f2b465dbe7"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798683596,
    "modo": "ya",
    "orden": "export PIDE=98683595499; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"enseña unas cuentas\" /w/r/verdad/serv-a.log | head -3 | cut -c1-250; grep -a \"enseña unas cuentas\" /w/r/verdad/serv-a.log | grep -o \"de=[0-9]* epoca=[0-9]*\" | sort | uniq -c' 30; python3 -c 'print(\"hecho 98683595499\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798683804.tgz",
    "sha": "aa495362bb0dc9d73a0fad8dfdff336d9a47552e01ee9831d17e749e1113a45d",
    "firma": "954bfc42bc606cdd9e8cc29a6dce08b7d24b21769379bd64def5a1b2b7f40ad5"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798683871,
+   "modo": "ya",
+   "orden": "export PIDE=98683866220; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98683866220\")'",
+   "paquete": "mandos/s1-1798683871.tgz",
+   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
+   "firma": "66fa245f3d9fc6a373496ba33a61fd01776c5a6c516ddabd04482d41815542c9"
   }
  ]
 }
