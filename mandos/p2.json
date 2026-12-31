@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798678277,
-   "modo": "ya",
-   "orden": "export PIDE=98678276408; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2n.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error'\"'\"' | tail -5 | cut -c1-400' 30; python3 -c 'print(\"hecho 98678276408\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "14337f5537c21deb204f0d7c36a6e855a56b220c096d416cfa55bf8e419db4ae"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798678310,
    "modo": "ya",
    "orden": "export PIDE=98678309967; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a -n '\"'\"'falling back\\|fla\\b\\|flash-linear\\|causal'\"'\"' /w/resultados/p2*.txt /w/resultados/equipo-pc1.txt | cut -c1-260 | head -20; ls -la /w/resultados/*.txt; ls /w/resultados/pc /w/resultados/pc/cruce | head -40' 30; python3 -c 'print(\"hecho 98678309967\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "e659e1d767a1f70556963edbfdaab4979afe3cdeb71c88d58f656c40e8c54e5b"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798678473,
+   "modo": "ya",
+   "orden": "export PIDE=98678472803; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a '\"'\"'^GRANDE.*aporte 60'\"'\"' /w/resultados/p2n.txt | cut -c1-700' 30; python3 -c 'print(\"hecho 98678472803\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c2e8980b50320b668337a0442acfff694b77c80a5c74e3bf101678b247e39667"
   }
  ]
 }
