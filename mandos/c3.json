@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798677329,
-   "modo": "ya",
-   "orden": "export PIDE=98677329341; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'top -H -b -n1 -w 150 | head -14 | tail -8; free -g | sed -n 2p; tail -2 /w/ensena/registro.txt | cut -c1-250' 30; python3 -c 'print(\"hecho 98677329341\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "1fa7e464ec114a801998c586040902631deb9f51d62f00843d28ca668d122265"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798677356,
    "modo": "ya",
    "orden": "export PIDE=98677355725; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJvcmRlbiI6ICJpbXBvcnQgdGltZVxuZnJvbSBhYmllcnRvLmVzY3JpYmlyIGltcG9ydCBQZXRpY2lvblxucj17fVxudC5wb25lcih4KTsgdC5wZXNvcy5zYWxpcigpOyBpbXBvcnQgdG9yY2g7IGxpYnJlPXRvcmNoLmN1ZGEubWVtX2dldF9pbmZvKClbMF1cbmVzPXQuaWRzWzo2NF1cbmZvciBuLGNwdSxhYnJlIGluICgoOCwwLjAsMCksKDE2LDAuMCwwKSwoMzIsMC4wLDApLCgxNiwwLjUsMCkpOlxuICAgIHQuZXNjLnJlcGFydGlyKGxpYnJlLG4pOyB0LmVzYy5jYWNoZV9jcHU9Y3B1XG4gICAgcHM9W1BldGljaW9uKHQuZW50cmFkYXNbZXNbaSU2NF1dLDEwMDAraSx0b3BlPTIwMCkgZm9yIGkgaW4gcmFuZ2UoMipuKV1cbiAgICB0MD10aW1lLnRpbWUoKTsgeXM9dC5lc2MuZXNjcmliaXIocHMpOyBzPXQuZXNjLnRpZW1wb3MuZ2V0KFwiZXNjcmliaXJcIiwwKVxuICAgIGY9c3VtKGxlbih5W1wiZlwiXSkgZm9yIHkgaW4geXMpOyByW2ZcIntufS97Y3B1fVwiXT1bcm91bmQoZi9tYXgoLjEscyksMSksIHQuZXNjLmNhY2hlLCB0LmVzYy50aWVtcG9zLCB0LmVzYy5maWxhc11cbiAgICBwcmludChcIkdSQU5ERTogcml0bW9cIixuLGNwdSxyW2ZcIntufS97Y3B1fVwiXSxmbHVzaD1UcnVlKVxudC5lc2MucmVwYXJ0aXIobGlicmUpOyB0LmVzYy5jYWNoZV9jcHU9MC4wOyB0LnBlc29zLnZvbHZlcigpXG4ifQ== | base64 -d > /w/pc/buzon/a1.tmp; mv /w/pc/buzon/a1.tmp /w/pc/buzon/a1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98677355725\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "cce12f81ad1b8a68b889f6842af418b068639dec8685ef96189f8d5a7ae77dd3"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798677518,
+   "modo": "ya",
+   "orden": "export PIDE=98677517779; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -3 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu,pcie.link.gen.current --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98677517779\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "9b0a5c7863a1d53e01457d1847e6435978d947eac0364c9901a767e602387110"
   }
  ]
 }
