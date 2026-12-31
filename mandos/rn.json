@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798710629,
-   "modo": "ya",
-   "orden": "export PIDE=98710628727; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; for s in serv-a serv-b serv-c; do echo == $s; grep -a '\"'\"'ha llegado\\|corregido\\|propongo\\|WARN\\|ERROR'\"'\"' /w/r/verdad/$s.log | tail -3 | cut -c1-330; done'; python3 -c 'print(\"hecho 98710628727\")'",
-   "paquete": "mandos/rn-1798710629.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "ac06360fefbfeeb3860edbb13bc18fb5879421b86930cf6e76439cb0902c1b6c"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798710673,
    "modo": "ya",
    "orden": "export PIDE=98710673160; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; head -14 /w/r/verdad/mesa.log | cut -c1-420; curl -s http://127.0.0.1:8090/config | cut -c1-900; ls /w/mesa /w/mesa/* | head -30; curl -s http://127.0.0.1:8101/a1/v1/examenes | cut -c1-900'; python3 -c 'print(\"hecho 98710673160\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798710831.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "28d5771d56f5a61f406b1a1a4574aeb6e7109b6af587f15e98c1545be36140d1"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798711005,
+   "modo": "ya",
+   "orden": "export PIDE=98711004758; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'H=$(curl -s http://127.0.0.1:8101/a1/v1/examenes | grep -o \"8b1083d6[0-9a-f]*\" | head -1); [ -n \"$H\" ] || H=$(grep -ao \"ficheros/8b1083d6[0-9a-f]*\" /w/r/verdad/serv-a.log | head -1 | cut -d/ -f2); echo $H; curl -s -o /w/r/nota-semana-0.bin http://127.0.0.1:8101/v1/ficheros/$H; ls -la /w/r/nota-semana-0.bin; head -c 300 /w/r/nota-semana-0.bin | od -c | head -3; grep -a \"acción\\|decisi\\|nota\" /w/r/verdad/serv-a.log | tail -3 | cut -c1-300' 80; python3 -c 'print(\"hecho 98711004758\")'",
+   "paquete": "mandos/rn-1798711005.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "e5d3435bc390fa8149a71b802530e11e41ea4affefcd06980a850a5c56b887da"
   }
  ]
 }
