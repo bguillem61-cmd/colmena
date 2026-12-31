@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798687372,
-   "modo": "ya",
-   "orden": "export PIDE=98687361412; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"acci[oó]n|anunci|aprob|vigencia|mejora\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\\|me toca\" | tail -2 | cut -c1-420; for i in 1 4 7; do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones 2>/dev/null | python3 -c \"import json,sys\nfor a in json.load(sys.stdin)[\\\"acciones\\\"]: print($i, list(a[\\\"accion\\\"])[2:4], (a.get(\\\"por_que\\\") or \\\"firma\\\")[:200])\" 2>/dev/null; done' 25; python3 -c 'print(\"hecho 98687361412\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "c302b20127873d1520c81fc8453b7ab50c808c303d3aa62e94cc2913edd9aae5"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798687408,
    "modo": "ya",
    "orden": "export PIDE=98687397129; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"anunci|vigencia\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\" | tail -2 | cut -c1-420; for i in 1 2 3 4 5 6 7 8 9; do curl -s -m 5 http://127.0.0.1:8101/a$i/v1/acciones 2>/dev/null | python3 -c \"import json,sys\nfor a in json.load(sys.stdin)[\\\"acciones\\\"]: print($i, [k for k in a[\\\"accion\\\"] if k in (\\\"nota\\\",\\\"vigencia\\\")], (a.get(\\\"por_que\\\") or \\\"firma\\\")[:220])\" 2>/dev/null; done' 25; python3 -c 'print(\"hecho 98687397129\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a98eb18522f9b0228df44189c8fc34eaac034434411c15dc1b63aa0845f69fcf"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798687585,
+   "modo": "ya",
+   "orden": "export PIDE=98687585143; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"vetad\\|he vetado\\|este puesto ha\" /w/r/verdad/serv-b.log | tail -3 | cut -c1-260; tail -3 /w/r/verdad/serv-b.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98687585143\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "010a2b97d0cbcccae17c07b395ad114d4741a6105a5c281888b52afaee2e55c0"
   }
  ]
 }
