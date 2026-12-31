@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q2",
-   "numero": 1798695325,
-   "modo": "ya",
-   "orden": "export PIDE=98695324942; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/persona/registro.txt | cut -c1-200; ls /w/persona/ensenar /w/persona/ensenar/* -d | head -30; tail -c 1500 $(ls -t /w/persona/ensenar/registro*.txt /w/persona/ensenar/*/registro.txt 2>/dev/null | head -1) | iconv -c -t ascii//TRANSLIT; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98695324942\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "1e29f6ae7d8f45a973ad23fd5fe1b7c0e2eef10f34a8e4be2207a03436216670"
-  },
-  {
-   "nombre": "q2",
    "numero": 1798696256,
    "modo": "ya",
    "orden": "export PIDE=98696237115; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para app; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 maquina.py sh 'cp /w/verdad/pulsa.mjs /w/pantalla/; rm -f /tmp/abre.txt'; python3 maquina.py lanza app DISPLAY=:9 -- red app --red /w/red/red.json --datos /w/persona; python3 -c 'print(\"hecho 98696237115\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "dcd9e1b14fe9dcc51bb7b0c5467c59a8d6b9817cb213523d736148f3be1c2a47"
+  },
+  {
+   "nombre": "q2",
+   "numero": 1798697801,
+   "modo": "ya",
+   "orden": "export PIDE=98697771702; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in 1 2; do curl -s -o /dev/null -m 20 -w '\"'\"'%{http_code} conecta %{time_connect} s, total %{time_total} s, %{speed_download} B/s\\n'\"'\"' http://142-126-82-146.sslip.io:35167/config; done; curl -s -o /dev/null -m 25 -w '\"'\"'baja parte: %{http_code} %{time_total} s %{speed_download} B/s\\n'\"'\"' '\"'\"'http://142-126-82-146.sslip.io:35167/parte.safetensors'\"'\"'' 50; python3 -c 'print(\"hecho 98697771702\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "8e40c5547ad006b2a3209090093ddeba248ac61a3af687d23f06538e7fbab0ce"
   }
  ]
 }
