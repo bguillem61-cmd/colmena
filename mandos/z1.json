@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798692837,
-   "modo": "ya",
-   "orden": "export PIDE=98692836796; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/mesa; ls -la . mesas mesas/propia 2>/dev/null | head -40; f=$(ls -t $(find . -name \"*.txt\" -o -name \"*.log\") | head -1); echo \"== $f\"; tail -c 2500 $f | iconv -c -t ascii//TRANSLIT; awk \"\\$4==\\\"0A\\\"{print \\$2}\" /proc/net/tcp /proc/net/tcp6 | sort -u | tr \"\\n\" \" \"' 30; python3 -c 'print(\"hecho 98692836796\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "98fa7f05a9b894c5bd74b3d716dda687abbd079c253d40e559aa5b043ff6e829"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798692930,
    "modo": "ya",
    "orden": "export PIDE=98692929413; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para mesa; python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98692929413\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "72fa78a22d73bf92514830540d4506cb54c06e468a65d3446b7624caeaf2a376"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798693025,
+   "modo": "ya",
+   "orden": "export PIDE=98693024545; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT' 25; python3 -c 'print(\"hecho 98693024545\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "3a0d8c78478413d4129734d89ceb73957592034cecf8d967674a55ab779d684d"
   }
  ]
 }
