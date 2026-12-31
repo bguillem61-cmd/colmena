@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "e1",
+   "numero": 1798684057,
+   "modo": "ya",
+   "orden": "export PIDE=98684056388; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza pesos -- bash pesos.sh; python3 -c 'print(\"hecho 98684056388\")'",
+   "paquete": "mandos/e1-1798684057.tgz",
+   "sha": "e044705dd1d2abfbf3a0585d237438580782c6cf2ea3978ef6e5549342b5bb34",
+   "firma": "b56dabdc65d23cd3d53db60e2884086a273ffdd93be76c365b31039279be6824"
+  }
+ ]
+}
