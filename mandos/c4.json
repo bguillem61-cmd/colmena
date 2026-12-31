@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798689494,
-   "modo": "ya",
-   "orden": "export PIDE=98689489501; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata serv-c mesa carreras; python3 maquina.py sh 'pkill -9 -f '\"'\"'[e]njambre.mesa'\"'\"'; pkill -9 -f '\"'\"'[r]ed servidor'\"'\"'; sleep 1; rm -rf /w/serv /w/mesa; ls /w; pgrep -af '\"'\"'red |enjambre.mesa'\"'\"' | grep -v pgrep | head -3'; python3 -c 'print(\"hecho 98689489501\")'",
-   "paquete": "mandos/c4-1798689494.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "38be2733d97d45d75af278f83eb6b2a5a8660263daff3d8c6bfd52d568b78e79"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798689629,
    "modo": "ya",
    "orden": "export PIDE=98689628527; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w; pgrep -af \"red servidor|enjambre.mesa\" | grep -v pgrep | cut -c1-120 | head -3; curl -s -o /dev/null -m 5 -w \"puerta %{http_code}\\n\" http://127.0.0.1:8101/v1/salud' 25; python3 -c 'print(\"hecho 98689628527\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798689768.tgz",
    "sha": "04c55ddaef96958f8055747015179909ee762d9275b0681c7cc90335bf1dcba8",
    "firma": "1585187eede444f3ba7279f0fe790193fb14bf88158b811745d97b141fa05e1a"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798689882,
+   "modo": "ya",
+   "orden": "export PIDE=98689881730; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /tmp/p3; for i in 1 2 3; do date -u +%T; timeout 60 red responsables --red /w/red/red.json --datos /tmp/p3 2>&1 | grep -v '\"'\"'^$'\"'\"' | head -8 | cut -c1-200; sleep 3; done; ls -la /tmp/p3 /tmp/p3/* | head -20; curl -s -m 8 -o /dev/null -w '\"'\"'vecino %{http_code} %{time_total}\n'\"'\"' http://197-95-150-137.sslip.io:20408/v1/salud' 130; python3 -c 'print(\"hecho 98689881730\")'",
+   "paquete": "mandos/c4-1798689882.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "9c795172ccd3a39b9c56bb44a25e4c87764c58ca6d7d1ad63eb719c5cbfe9c0c"
   }
  ]
 }
