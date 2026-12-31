@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798689149,
-   "modo": "ya",
-   "orden": "export PIDE=98689143961; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=10\" /w/r/verdad/serv-a.log | grep -aE \"pagada|entregados\" | tail -4 | cut -c1-300' 25; python3 -c 'print(\"hecho 98689143961\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "70588380d8ba4f9d92746bbe64c43cfb7d66e8fd7dcf0cd3a1562ad74a71ba98"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798689197,
    "modo": "ya",
    "orden": "export PIDE=98689196994; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-200' 25; python3 -c 'print(\"hecho 98689196994\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798689490.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "3fb0be97f3834d0d0b135dfa4e33f9e14cf85ee305f24afd7c6688feade5a99e"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798689604,
+   "modo": "ya",
+   "orden": "export PIDE=98689603332; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w; pgrep -af \"red servidor|enjambre.mesa\" | grep -v pgrep | cut -c1-120 | head -3; curl -s -o /dev/null -m 5 -w \"puerta %{http_code}\\n\" http://127.0.0.1:8101/v1/salud' 25; python3 -c 'print(\"hecho 98689603332\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "933ef6a2c25517daf3acde748ff6592c15f411fb8c636cb47bf3ae0abd172a4c"
   }
  ]
 }
