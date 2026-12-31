@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798692075,
-   "modo": "ya",
-   "orden": "export PIDE=98692074526; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"aprendido\\|nota\\|WARN\" /w/r/verdad/serv-a.log | tail -6 | cut -c1-700' 25; python3 -c 'print(\"hecho 98692074526\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "40f76f811caf97fe02983e5f9b5341e28f9b00d57c161d0683e2aff69fd93ccf"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798692392,
    "modo": "ya",
    "orden": "export PIDE=98692391920; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98692391920\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "32ae8ae547e15b6f22d233792702213161a6909bc09f3186cfc1c34df3f67686"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798692549,
+   "modo": "ya",
+   "orden": "export PIDE=98692549094; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py lanza mesa -- colmena mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://123-21-167-89.sslip.io:40813 --puerto 8103 --puesto 1 --claves /w/serv/a --si -- --segundos 60 --minutos 24 --plazo 300 --relevo '{\"hasta\": 1798694083000}'; python3 -c 'print(\"hecho 98692549094\")'",
+   "paquete": "mandos/z1-1798692549.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "51283c0e87defd39c7f509cb7ee8be705e35ef548ec8433197c317815f09c49c"
   }
  ]
 }
