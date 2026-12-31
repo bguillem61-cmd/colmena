@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "y1",
+   "numero": 1798700423,
+   "modo": "ya",
+   "orden": "export PIDE=98700422649; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 1-208-108-242.sslip.io 61293=8101 61296=8103 61285=8090; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4,5,6,7,8; python3 -c 'print(\"hecho 98700422649\")'",
+   "paquete": "mandos/y1-1798700423.tgz",
+   "sha": "e4c119677756dc4438cb43819f03bd02db60a9fa16c81e04d63eeb20db05a08d",
+   "firma": "fe40288654c577bb08268ad03f4eb382782502221af3ffff409e6b0edba9620f"
+  }
+ ]
+}
