@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798708784,
-   "modo": "ya",
-   "orden": "export PIDE=98708783855; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708783855\")'",
-   "paquete": "mandos/rf-1798708784.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "c636800284f7fd2ddff318e1e607deff00b0a071b76991e8075642f899def5d8"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798708829,
    "modo": "ya",
    "orden": "export PIDE=98708826324; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para calienta calienta-mesa; python3 maquina.py sh 'rm -rf /w/calienta; ls -la /w/ensena/modelos; for i in $(seq 30); do [ $(stat -c %s /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf) = 22360456160 ] && break; sleep 2; done; rm -f /w/ensena/modelos/*; ls -la /w/pesos | tail -1; date -u' 90; python3 -c 'print(\"hecho 98708826324\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798708994.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "d9a44d60817dafb3d3d3cf1796d085e74e6970994345d0174183f97c9fd48e81"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798709100,
+   "modo": "ya",
+   "orden": "export PIDE=98709100157; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos 2>/dev/null | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98709100157\")'",
+   "paquete": "mandos/rf-1798709100.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "c947de72160f72899cc3031b078b3b83eff4bbd68a3b2887e974cc396d69d36c"
   }
  ]
 }
