@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798686452,
-   "modo": "ya",
-   "orden": "export PIDE=98686452053; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/c/??????????)/ficheros; mkdir -p $D; for f in 4dea5660ba843a006ba1062642427d48f1a4874fa94088ab37743c793e1ee83b 13b4fe061b750bb5e2002fe1269204db10919ce273b52a7b4708a56f0c65fe59 1478200797163f6eae08a0c7c5308f92ea92e11168f83e45d41bbd23dddb98b6; do curl -s --max-time 85 -o /tmp/$f -w '\"'\"'%{http_code} %{size_download} %{time_total}s\\n'\"'\"' http://136-36-139-116.sslip.io:50527/v1/ficheros/$f && mv /tmp/$f $D/; done; ls -la $D | tail -3 | cut -c1-120' 100; python3 -c 'print(\"hecho 98686452053\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "597b546c345e50d50edae95e4d815d8b64133d762468aed05fac06aff8338e4f"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798686572,
    "modo": "ya",
    "orden": "export PIDE=98686571508; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in 7 8 9; do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones | python3 -c '\"'\"'import json,sys; [print(a.get(\"por_que\") or \"firma\") for a in json.load(sys.stdin)[\"acciones\"]]'\"'\"'; done; ps -eo pid,etimes,args | grep -E '\"'\"'premios|enjambre.cadena'\"'\"' | grep -v grep | cut -c1-160' 25; python3 -c 'print(\"hecho 98686571508\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798687012.tgz",
    "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
    "firma": "cc24bb62f6d950257e24016f68c88a3a7f331be5a6d8a750464125683d94aa60"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798687106,
+   "modo": "ya",
+   "orden": "export PIDE=98687094938; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-?.log | tail -3 | cut -c1-220; grep -aE \"pagos entregados|cuentas publicadas\" /w/r/verdad/serv-?.log | tail -2 | cut -c1-260' 25; python3 -c 'print(\"hecho 98687094938\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "aa340aa3f1442eb1d4e1040d4d7aa932b9ae270687189994ba323667e28ecd4d"
   }
  ]
 }
