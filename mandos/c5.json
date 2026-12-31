@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798680264,
-   "modo": "ya",
-   "orden": "export PIDE=98680263594; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-b --lineas 4; python3 -c 'print(\"hecho 98680263594\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "8fdcd5995e088185344fa13c4dfea45f8cc289822466d5f85b10382a5ad3cb21"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798680330,
    "modo": "ya",
    "orden": "export PIDE=98680318534; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/b/*/mesas/propia); python3 - $D <<P\nimport json,sys; c=json.load(open(sys.argv[1]+\"/mesa.json\")); a=c[\"ajustes\"]; print(\"segundos\",a[\"segundos\"],\"plazo\",a[\"plazo\"],\"huecos\",a[\"huecos\"],\"minutos\",a[\"minutos\"],\"hasta\",c[\"relevo\"].get(\"hasta\"))\nP\ncut -c1-150 $D/sucesos.jsonl | tail -5' 25; python3 -c 'print(\"hecho 98680318534\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "fb065339df5dba80894d2f7187d6bd7b767096e55f0906653619ccab552436a4"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798681129,
+   "modo": "ya",
+   "orden": "export PIDE=98681121130; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98681121130\")'",
+   "paquete": "mandos/c5-1798681129.tgz",
+   "sha": "a7d251a2158d548f0b2a892e8858fd2146ced47c147458081cb6c0094a06dbb2",
+   "firma": "1681e368da26bfa82869671e38420b9fd1acea2f8c78e1febefe83ef0d7968ad"
   }
  ]
 }
