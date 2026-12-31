@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "n1",
-   "numero": 1798694238,
-   "modo": "ya",
-   "orden": "export PIDE=98694234474; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-c; python3 -c 'print(\"hecho 98694234474\")'",
-   "paquete": "mandos/n1-1798694238.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "2e6c3edbab6e463c313c10d34b663940a2cb9e4b3187e19252e6e9eedbd89f00"
-  },
-  {
-   "nombre": "n1",
    "numero": 1798694274,
    "modo": "ya",
    "orden": "export PIDE=98694273594; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://142-252-100-103.sslip.io:51588 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://142-252-100-103.sslip.io:51639 --sin-carreras; python3 -c 'print(\"hecho 98694273594\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "67591bcbb47f8a3515d9339a9428e484d73753a26d365a5207ba82561e55bfd0"
+  },
+  {
+   "nombre": "n1",
+   "numero": 1798696184,
+   "modo": "ya",
+   "orden": "export PIDE=98696176620; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-c; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696176620\")'",
+   "paquete": "mandos/n1-1798696184.tgz",
+   "sha": "a6ffd239810d589e020fca5219444b0b7039e9fb408c6d3df4f966eb88f377b5",
+   "firma": "299b0561f7d8b6256037651d9807cc0781f3df51505893f6a869d295b9daaad2"
   }
  ]
 }
