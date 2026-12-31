@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798676342,
-   "modo": "ya",
-   "orden": "export PIDE=98676341266; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'nvidia-smi --query-gpu=name,memory.used,memory.total,utilization.gpu,driver_version,pcie.link.gen.max,pcie.link.width.current --format=csv,noheader; free -g | sed -n 2p; nproc; ls /w /w/ensena 2>/dev/null | head -20; tail -5 /w/ensena/ensenar/registro.txt' 30; python3 -c 'print(\"hecho 98676341266\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "8b6de8775cc6c8bbc066926f8f921ff74e71044a9583fc0b52755193a4ac7942"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798676366,
    "modo": "ya",
    "orden": "export PIDE=98676365675; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w/ensena/ensenar /w/ensena/ensenar/* -d | head -40; ls -la /w/ensena/ensenar/modelo /w/ensena/motor /w/ensena/ensenar/motor 2>/dev/null | head -30; head -c 1500 /w/ensena/registro.txt; ps -eo pid,etimes,args | grep -v \"ps -eo\" | cut -c1-200 | tail -15; df -h /w | tail -1; cat /sys/fs/cgroup/memory.max' 30; python3 -c 'print(\"hecho 98676365675\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c3-1798676472.tgz",
    "sha": "70738c0a944f6d26a9b871582f7cbbaaca5d531b031984058550b31ce84dfc57",
    "firma": "91280aad11d0472150244e2eab341f6d2cc0818f9c644159aa21f5af20189701"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798676561,
+   "modo": "ya",
+   "orden": "export PIDE=98676560532; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/ensena/registro.txt | cut -c1-200; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -8 | cut -c1-500; tail -3 /w/resultados/c3.txt | cut -c1-200; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98676560532\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "124409d59205c0d8ac168993abaf72885095154bed371f3cb714724cd9705acb"
   }
  ]
 }
