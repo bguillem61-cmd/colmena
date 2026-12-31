@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798680754,
-   "modo": "ya",
-   "orden": "export PIDE=98680749385; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-220; D=$(ls -d /w/serv/a/*/mesas/propia); tail -4 $D/sucesos.jsonl 2>/dev/null | cut -c1-160' 25; python3 -c 'print(\"hecho 98680749385\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "a1bcb7cd82a065514eb2c90275c4105a89636be51f5289c5dd85ab061c899308"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798680839,
    "modo": "ya",
    "orden": "export PIDE=98680834604; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/a/*/mesas/propia); tail -5 $D/sucesos.jsonl 2>/dev/null | cut -c1-160; wc -l $D/diario.jsonl' 25; python3 -c 'print(\"hecho 98680834604\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "02194b672292089d5e486a0d3de06ae045b626d0ba186e9c4e6cdc9820a3cc84"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798681059,
+   "modo": "ya",
+   "orden": "export PIDE=98681058755; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys\nfor l in open(sys.argv[1]+\"/diario.jsonl\"): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP\ngrep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-200' 25; python3 -c 'print(\"hecho 98681058755\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "0683b5a2e3427d469a7cfbd1d8360d9f103b6480cda751cc22505c68ffbc04b2"
   }
  ]
 }
