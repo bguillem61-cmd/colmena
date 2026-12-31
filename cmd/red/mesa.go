@@ -144,7 +144,13 @@ func correrMesa(ctx context.Context, args []string) error {
 			if err != nil {
 				return err
 			}
-			_, err = mesas.Anunciar(ctx, h, algunas(guia), s)
+			if _, err = mesas.Anunciar(ctx, h, algunas(guia), s); err == nil || ctx.Err() != nil {
+				return err
+			}
+			// No contesta ninguna de las que conozco: puede que ya no quede ninguna de las primeras. Otras se anuncian en el contrato Registro.
+			if guia.Mirar(ctx) == nil {
+				_, err = mesas.Anunciar(ctx, h, algunas(guia), s)
+			}
 			return err
 		}
 	}

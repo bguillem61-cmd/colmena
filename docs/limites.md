@@ -51,18 +51,24 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   ese dinero se acabara, no se crearían más monedas hasta que alguien lo repusiera.
 - Si la empresa desapareciera, durante un tiempo no se crearían monedas, y el chat solo seguiría si alguien más se ha puesto
   a contestar: puede hacerlo cualquiera, y hoy nadie más lo hace. Los puestos callados se pueden ocupar a los 67 días. Con
-  seis ocupados la red volvería a pagar, también lo que quedó pendiente. Lo hemos probado en una sola máquina, con programas
-  nuestros haciendo de otras personas. La IA de cada ordenador seguiría funcionando todo ese tiempo.
+  seis ocupados la red volvería a pagar, también lo que quedó pendiente si alguien conserva esos trabajos. Lo hemos probado en una sola máquina, con programas
+  nuestros haciendo de otras personas. **Los registros de lo que se enseña solo los guardan los puestos y las mesas.** Mientras sean todos nuestros, si desaparecemos
+  a la vez se pierde lo enseñado que aún no se haya cobrado: unas seis semanas. Lo evita que alguien más [ponga una mesa](poner-una-mesa.md). La IA de cada ordenador seguiría funcionando todo ese tiempo.
 - Contestar sin nosotros sí lo hemos visto fuera de una sola máquina, en la red de prueba de Arbitrum One. El 31 de diciembre de 2026 matamos de golpe
   nuestros tres servidores y borramos sus datos y sus llaves. 14 minutos después, alguien nuevo, solo con el programa, encontró en 9 segundos al servidor
   que quedaba, que no está en ninguna lista, y le contestó. Los dos los llevábamos nosotros. Fue al segundo intento: en el primero no lo encontró, porque
   ese servidor de prueba no tenía conexión segura (https) y el programa no miraba otras. La respuesta, una cuenta, llevaba una cifra mal.
-- Ese apagón descubrió dos fallos. La nota de una semana y su examen solo los daba nuestra puerta. Y el servidor que quedaba perdió, al reiniciarse, los ficheros
-  con los que empieza la red. Los dos se han arreglado en el programa, pero en aquella prueba se los devolvimos a mano.
+- En esa misma prueba, hora y media después del apagón (60 «días» de aquella red), siete carteras que habían cobrado por enseñar pidieron y ocuparon solas siete de
+  los nueve puestos vacíos. Eran nuestras, haciendo de otra gente. Después cerraron en la cadena la
+  primera semana pendiente, sin repartir ninguna moneda: en ella se había enseñado, pero nadie conservaba los registros, y eso ya no se cobra. **Que paguen a alguien no lo hemos visto todavía fuera de una sola máquina.**
+- Ese apagón descubrió cuatro fallos. La nota de una semana y su examen solo los daba nuestra puerta. El servidor que quedaba perdió, al reiniciarse, los ficheros con
+  los que empieza la red. Las cuentas de las semanas ya pagadas no las tenía nadie, porque los ordenadores que solo enseñan no las guardaban. Y sin ellas, los puestos
+  nuevos esperaban 12 días por cada semana perdida, una detrás de otra. Los cuatro se han arreglado en el programa, pero falta repetir la prueba entera. En aquella,
+  la nota, el examen y esos ficheros los devolvimos a mano.
 - Para volver a pagar hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA de hoy, 32 GB
   de memoria o una tarjeta gráfica de 24 GB. Al principio nadie más puede comprobarlos, y sin comprobar no cobra nadie.
-- Cada ordenador que ayuda guarda las cuentas de todas las semanas pagadas, y basta con que las conserve uno. Si no las tuviera
-  nadie, la red seguiría, pero durante unas semanas solo comprobarían los puestos, y lo que alguien hubiera gastado en esas
+- Cada ordenador que ayuda, también el que solo enseña, y cada puerta guardan las cuentas de todas las semanas pagadas. Basta con que las conserve uno. Si no las
+  tuviera nadie, la red seguiría 12 días después, pero durante unas semanas solo comprobarían los puestos, y lo que alguien hubiera gastado en esas
   semanas volvería a contar como no gastado.
 - El servidor que te enseña la página podría cambiarla y leer tus preguntas. La página publicada lleva dentro la lista de
   quién contesta por parte del proyecto y comprueba la firma de los demás, así que no basta con cambiar un dato, pero sí con
@@ -302,13 +308,13 @@ cualquiera:
 - Los trabajos firmados se borran 30 días después de cerrar cada semana. Hasta entonces, cualquiera puede rehacer sus cuentas desde el
   principio. Después queda el resumen: quién hizo qué, los puntos y los pagos.
 - Lo que hay en tu cartera está en la cadena. Lo que aún no has cobrado y lo recargado sin gastar dependen de que alguien
-  conserve las cuentas de cada semana. Las guardan nuestros servidores y todos los ordenadores que ayudan. También puede
+  conserve las cuentas de cada semana. Las guardan las puertas y todos los ordenadores que ayudan. También puede
   guardarlas cualquiera con `red cuentas`: ocupan muy poco.
 - Para pedir un puesto, un trabajo de muchas semanas cuenta como una sola si se paga de golpe, y lo que se cobra de lo que pagan
   las personas no cuenta. Quien llega tarde tiene que superar todo lo que ganó quien lo tenía.
 - Tu dirección, tus horas de trabajo y tus monedas quedan públicas para siempre.
 - Los contratos los ha escrito y revisado una IA. No ha habido auditoría externa ni revisión de un abogado.
-- Para probar usamos otras dos monedas aparte, una del 30 y otra del 31 de diciembre de 2026. Las dos se llaman «PRUEBA CERRADA SIN VALOR» (PRUEBA), y solo las
+- Para probar usamos otras tres monedas aparte, una del 30 y dos del 31 de diciembre de 2026. Las tres se llaman «PRUEBA CERRADA SIN VALOR» (PRUEBA), y solo las
   tienen carteras del proyecto y los contratos de esas pruebas. Se quedan en la cadena para siempre, porque nadie puede borrarlas. No son la de verdad y no debe usarlas nadie.
 
 ## Tamaño
