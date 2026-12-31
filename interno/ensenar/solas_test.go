@@ -132,6 +132,26 @@ func guardarCarrera(t *testing.T, datos, carpeta string, m mesaDePega, copias ..
 	return d
 }
 
+// Quien lleva una mesa por su cuenta también hace sitio al empezar otra, pero solo con las que acabaron: una que abrió y dejó a medias es suya.
+func TestUnaMesaSueltaHaceSitio(t *testing.T) {
+	datos := t.TempDir()
+	m := func(n string, fin bool) mesaDePega {
+		return mesaDePega{nombre: n, manifiesto: conocido, formato: "q4", abierta: true, fin: fin, paso: 9}
+	}
+	sigo := m("la que sigo", true)
+	acabada, aMedias, suya := guardarCarrera(t, datos, "acabada", m("acabada", true), 5, 9), guardarCarrera(t, datos, carpetaPropia, m("a medias", false), 5, 9), guardarCarrera(t, datos, "sigo", sigo, 5, 9)
+	ConfigMesa{Datos: datos}.aligerarLasDemas(sigo.id())
+	hay := func(d, f string) bool { return existeFichero(filepath.Join(d, filepath.FromSlash(f))) }
+	if hay(acabada, "aportes") || hay(acabada, "estado-3-x.npy") || hay(acabada, copiaDe(5)) || !hay(acabada, copiaDe(9)) || !hay(acabada, "apuntes.jsonl") {
+		t.Error("de la acabada quedan los registros y lo último que aprendió")
+	}
+	for _, d := range []string{aMedias, suya} {
+		if !hay(d, "aportes") || !hay(d, copiaDe(5)) {
+			t.Errorf("%s no se toca", d)
+		}
+	}
+}
+
 // Antes de otra carrera se hace sitio: de las acabadas quedan los registros y lo último que aprendieron; de las que se dejaron a medias, nada.
 func TestRecoger(t *testing.T) {
 	datos := t.TempDir()

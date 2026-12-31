@@ -449,6 +449,7 @@ export const en: Textos = {
     entrada: "You get it for checked work and spend it on the AI, so that your questions go first.",
     sinValor: "It may never be worth anything.",
     promesas: "We do not promise to exchange it for anything, money included. If someone offers it to you in our name, it is a scam.",
+    nuncaPide: "This website never asks for your 12 words. If one asks you for them, it is fake, even if it looks like this one.",
     contratosSinRevisar: "Nobody from outside has reviewed its contracts. If they have a fault, it cannot be undone.",
     hoyTitulo: "What you can do today",
     hoySi: "Today you can",

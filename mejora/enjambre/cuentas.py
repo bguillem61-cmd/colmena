@@ -228,9 +228,9 @@ def abrir(s: dict, tipo: str) -> tuple[str, str, dict]:
         raise e if isinstance(e, Falsa) else Falsa(f"mensaje mal hecho: {type(e).__name__}") from None
 
 
-def de_peticion(carrera: str, metodo: str, ruta: str, hora: str, cuerpo: bytes, para: str) -> str:
+def de_peticion(carrera: str, metodo: str, ruta: str, hora: str, cuerpo: bytes, para: str, resumen="") -> str:
     """Lo que se firma en cada petición. Lleva la carrera y la cuenta de la mesa a la que va: quien la vea pasar, o la reciba, no la puede usar en otra."""
-    return f"rv1/enjambre/peticion\n{carrera}\n{para}\n{metodo}\n{ruta}\n{hora}\n{sha(cuerpo)}"
+    return f"rv1/enjambre/peticion\n{carrera}\n{para}\n{metodo}\n{ruta}\n{hora}\n{resumen or sha(cuerpo)}"
 
 
 class Cuenta:
@@ -278,7 +278,8 @@ class Cuenta:
 
     def cabeceras(self, carrera: str, metodo: str, ruta: str, cuerpo: bytes = b"", para: str = "") -> dict:
         hora = f"{time.time():.6f}"  # con tantos decimales, dos peticiones iguales seguidas llevan firmas distintas
-        return {"X-Equipo": self.dir, "X-Hora": hora, "X-Firma": self.firmar(de_peticion(carrera, metodo, ruta, hora, cuerpo, para))}
+        resumen = sha(cuerpo)  # va también suelto: quien lo recibe mira la firma antes de leer lo demás, que pueden ser muchos MB
+        return {"X-Equipo": self.dir, "X-Hora": hora, "X-Resumen": resumen, "X-Firma": self.firmar(de_peticion(carrera, metodo, ruta, hora, b"", para, resumen))}
 
 
 class CuentaPor(Cuenta):
@@ -354,10 +355,10 @@ def cuenta_de(fichero="", firma_por="") -> Cuenta:
     return CuentaPor(firma_por) if firma_por else Cuenta.de_fichero(fichero)
 
 
-def vale(carrera: str, nombre: str, metodo: str, ruta: str, hora: str, cuerpo: bytes, firma: str, ahora: float, para: str) -> bool:
+def vale(carrera: str, nombre: str, metodo: str, ruta: str, hora: str, cuerpo: bytes, firma: str, ahora: float, para: str, resumen="") -> bool:
     """La petición la ha firmado, ahora mismo y para esta mesa, la cuenta que dice."""
     try:
-        return abs(ahora - float(hora)) <= HOLGURA and quien(de_peticion(carrera, metodo, ruta, hora, cuerpo, para), firma) == nombre
+        return abs(ahora - float(hora)) <= HOLGURA and quien(de_peticion(carrera, metodo, ruta, hora, cuerpo, para, resumen), firma) == nombre
     except ValueError:
         return False
 

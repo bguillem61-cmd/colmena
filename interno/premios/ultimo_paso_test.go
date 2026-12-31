@@ -13,7 +13,8 @@ import (
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
-// Lo que entra en el último paso no llega a sortearse, así que nadie puede repasarlo: no se paga hasta que otro paso trae el azar de su sorteo y se ve que no le tocaba.
+// Lo que entra en el último paso no llega a sortearse, así que nadie puede repasarlo: no se paga hasta que otro paso trae el azar de su sorteo, se ve que no le tocaba y pasan dos más, que es lo que se
+// tarda en echar a quien le toca y ha inventado.
 func TestLoDelUltimoPasoNoSePaga(t *testing.T) {
 	a, b, mesa := redfalsa.Clave("una"), redfalsa.Clave("otra"), redfalsa.Clave("mesa")
 	dir := func(k *ecdsa.PrivateKey) common.Address { return crypto.PubkeyToAddress(k.PublicKey) }
@@ -32,6 +33,10 @@ func TestLoDelUltimoPasoNoSePaga(t *testing.T) {
 		}
 	}
 	mira("sin el sorteo del último paso", map[common.Address]int64{dir(a): 10, dir(b): 10})
-	c.Paso(3000, true, nil)
-	mira("con él, y no les toca", map[common.Address]int64{dir(a): 30, dir(b): 40})
+	c.Paso(3000, false, nil)
+	mira("con él, y no les toca", map[common.Address]int64{dir(a): 10, dir(b): 10})
+	c.Paso(4000, false, nil)
+	mira("un paso después", map[common.Address]int64{dir(a): 10, dir(b): 10})
+	c.Paso(5000, true, nil)
+	mira("dos pasos después", map[common.Address]int64{dir(a): 30, dir(b): 40})
 }

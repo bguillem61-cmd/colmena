@@ -48,7 +48,8 @@ def test_la_carrera_entera_da_lo_mismo_por_los_dos_caminos(carrera, monkeypatch)
     assert semana.ensenado(carrera, ultimo, medio, fin, [malo["nombre"]]) == semana.ensenado(carrera, ultimo, medio, fin)
     assert not set(u) & set(semana.ensenado(carrera, ultimo, 0, fin, no_cobra=lambda c: True))
     # Sin un fichero, o con otro, no hay cuentas.
-    f = next((carrera / "respuestas").glob("*.json"))
+    cuenta = next(x["nombre"] for e in es for x in e["aportes"] if x["pesa"] and x["id"] in vistos)
+    f = carrera / "respuestas" / (cuenta.removesuffix(".sobre") + ".json")
     b = f.read_bytes()
     for x in (b + b" ", None):
         f.unlink() if x is None else f.write_bytes(x)

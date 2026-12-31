@@ -185,7 +185,7 @@ def probar(x: Prueba, dia: int) -> int:
     man = r.manifiesto_falso() | json.loads((d / "man.json").read_text())
     man["modelo"] = r.manifiesto_falso()["modelo"] | man["modelo"] | {"licencia": "MIT"}
     man["parche"] = {"tipo": "lora", "archivo": "aprendido.gguf", "bytes": 1, "sha256": "1" * 64, "escala": "1.0", "fuentes": [f"http://127.0.0.1:{P['sitio']}/aprendido.gguf"], "etiqueta": "L1", "aprendido": sabe}
-    ops = ["--config", d / "base/config.json", "--banco", d / "banco.jsonl", "--lista", d / "lista.jsonl", "--relevo", json.dumps(er.RELEVO), *[y for n, v in aj.items() for y in ("--" + n.replace("_", "-"), v)]]
+    ops = ["--config", d / "base/config.json", "--banco", d / "banco.jsonl", "--lista", d / "lista.jsonl", "--relevo", json.dumps(er.RELEVO | {"joven": 0}), *[y for n, v in aj.items() for y in ("--" + n.replace("_", "-"), v)]]
     ops = [str(o) for o in ops]
     # La receta que paga esta red: la de una carrera con esos ajustes encima de los de serie, como hace el programa.
     (d / "man-red.json").write_bytes(json.dumps(man, ensure_ascii=False).encode())

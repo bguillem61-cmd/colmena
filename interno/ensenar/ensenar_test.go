@@ -360,7 +360,7 @@ func (m mesaDePega) abrir(t *testing.T) string {
 		case "/apuntes":
 			l := []tipos.Sobre{}
 			if m.paso > 0 && m.abrio != nil {
-				l = append(l, firmado(m.abrio, "enjambre/paso", map[string]any{"anterior": m.id(), "ms": m.desde + 500, "aportes": []any{}, "espera": []any{}, "repasos": []any{}, "fuera": []any{}, "huella": conocido, "fin": false}))
+				l = append(l, firmado(m.abrio, "enjambre/paso", map[string]any{"anterior": m.id(), "ms": m.desde + 500, "aportes": []any{}, "espera": []any{}, "repasos": []any{}, "fuera": []any{}, "azar": []any{}, "ronda": 1, "huella": conocido, "fin": false}))
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"apuntes": l})
 		case "/config":

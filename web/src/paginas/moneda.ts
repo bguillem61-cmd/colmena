@@ -4,6 +4,7 @@ import { h, vaciar } from "../dom.ts";
 import { guardar, leer } from "../guardar.ts";
 import { dibujo3d, icono } from "../iconos.ts";
 import { hora, monedas, numero, t } from "../idioma.ts";
+import { local } from "../local.ts";
 import { esPrueba, gasto, PLAZOS, proxima, type Situacion, situacion } from "../moneda.ts";
 import { cabecera, corta, cuandoCambia, dato, fuera, llegaLoDeHoy, panel, proximoPago, puntos, rato, sello, tresPasos } from "../piezas.ts";
 import { type Cuentas, explorador, leerMoneda, saldos, tenedores } from "../red/cadena.ts";
@@ -113,7 +114,7 @@ export function paginaMoneda(raiz: HTMLElement): () => void {
   const m = t.moneda;
   const estado = h("p", null, sello(t.cargando));
   const avisa = h("strong", null, m.sinValor);
-  const cartel = h("div", { clase: "nota con-icono", role: "note" }, icono("aviso"), h("div", null, h("p", null, avisa), h("p", null, m.promesas), h("p", null, m.contratosSinRevisar)));
+  const cartel = h("div", { clase: "nota con-icono", role: "note" }, icono("aviso"), h("div", null, h("p", null, avisa), h("p", null, m.promesas), !local && h("p", null, h("strong", null, m.nuncaPide)), h("p", null, m.contratosSinRevisar)));
   const cifras = h("div", { clase: "recuento" });
   const hoy = h("div");
   const pagos = h("div");

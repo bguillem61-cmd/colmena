@@ -10,11 +10,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
+import socket
 import sys
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -23,6 +26,11 @@ from . import firmas
 
 MAX_CUERPO = 512 << 20
 DE_TEXTO = (".json", ".jsonl", ".md", ".txt")
+# Lo que se le aguanta a quien pregunta, que puede ser cualquiera. En una mesa con el modelo grande, un aporte son 19 MB: caben una docena a la vez.
+A_LA_VEZ, CORTO_ES = 256 << 20, 64 << 10  # bytes de lo que mandan, en memoria a la vez; y hasta cuánto se lee sin preguntar quién es
+CONEXIONES, POR_IP = 500, 40  # abiertas a la vez, en total y de cada dirección
+POR_MINUTO = (6000, 60.0)  # lecturas de una misma dirección: contestar a algunas cuesta una firma
+GRACIA, LENTO = 30.0, 50_000  # segundos para mandar o llevarse algo, y además uno por cada tantos bytes: a quien va más despacio se le corta
 
 
 class No(Exception):
@@ -95,6 +103,39 @@ class Ritmo:
             return True
 
 
+def de_aqui(ip: str) -> bool:
+    return ip.startswith("127.")
+
+
+class Cupo:
+    """Lo que ocupa en la memoria lo que está mandando la gente. Cada cual, la cuarta parte como mucho, y aquellos de los que no se sabe nada, entre todos otra: así no dejan sin sitio a los demás."""
+
+    def __init__(self, todo: int):
+        self.todo, self.hay, self.ojo = todo, {}, threading.Lock()
+
+    @contextmanager
+    def sitio(self, quien: str, n: int):
+        with self.ojo:
+            suyo = self.hay.get(quien, 0)
+            if sum(self.hay.values()) + n > self.todo or suyo and suyo + n > self.todo // 4:
+                raise No(503, "ahora mismo no me cabe: prueba otra vez en un momento")
+            self.hay[quien] = suyo + n
+        try:
+            yield
+        finally:
+            with self.ojo:
+                self.hay[quien] -= n
+                if not self.hay[quien]:
+                    del self.hay[quien]
+
+
+class Conexion:
+    """Una conexión abierta. `hasta`: cuándo se le corta si no ha acabado lo que está haciendo; None, no ha pedido nada todavía."""
+
+    def __init__(self, ip: str):
+        self.ip, self.desde, self.hasta = ip, time.monotonic(), None
+
+
 class Carpeta:
     """Unos resultados, para que se puedan recoger. Lo que se puede hacer además lo añade cada cual en `leer` y `escribir`."""
 
@@ -107,9 +148,13 @@ class Carpeta:
     def antes(self, ip: str, largo: int) -> None:
         """Antes de leer lo que manda alguien: aquí se le puede decir que no sin gastar nada en él."""
 
-    def vale(self, h, metodo: str, ruta: str, cuerpo: bytes) -> bool:
-        """Quién puede pedir algo más que leer: quien tenga la invitación. En una carrera abierta, quien firme con su cuenta (relevo.py)."""
-        return firmas.vale(self.invitacion, h.get("X-Equipo") or "", metodo, ruta, h.get("X-Hora") or "0", cuerpo, h.get("X-Firma") or "", time.time())
+    def vale(self, h, metodo: str, ruta: str, cuerpo: bytes, resumen="") -> bool:
+        """Quién puede pedir algo más que leer: quien tenga la invitación. En una carrera abierta, quien firme con su cuenta (relevo.py). `resumen`: el sha256 del cuerpo, si aún no se ha leído."""
+        return firmas.vale(self.invitacion, h.get("X-Equipo") or "", metodo, ruta, h.get("X-Hora") or "0", cuerpo, h.get("X-Firma") or "", time.time(), resumen)
+
+    def conocido(self, nombre: str) -> bool:
+        """¿Lo que manda ese equipo, que ha firmado bien, tiene su propio sitio? Con invitación, siempre."""
+        return True
 
     def leer(self, ruta: str, q: dict):
         """Lo que se contesta a una lectura: un diccionario, unos bytes o la ruta de un fichero."""
@@ -121,13 +166,26 @@ class Carpeta:
 
 
 def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServer:
-    lectura = Ritmo(*ritmo)
+    lectura, todo, cupo = Ritmo(*ritmo), Ritmo(*POR_MINUTO), Cupo(A_LA_VEZ)
 
     class Ventana(BaseHTTPRequestHandler):
         protocol_version, timeout = "HTTP/1.1", 120
 
         def log_message(self, *_):
             pass
+
+        def plazo(self, bytes_=0) -> None:
+            if c := self.server.abiertas.get(self.connection):
+                c.hasta = time.monotonic() + GRACIA + bytes_ / LENTO  # math.inf: lo que se tarde en contestarle no es culpa suya
+
+        def handle_one_request(self) -> None:
+            if c := self.server.abiertas.get(self.connection):
+                c.desde, c.hasta = time.monotonic(), None
+            super().handle_one_request()
+
+        def parse_request(self) -> bool:  # ya ha llegado la primera línea: las demás, enseguida
+            self.plazo()
+            return super().parse_request()
 
         def responder(self, codigo: int, x) -> None:
             if isinstance(x, Path):
@@ -139,6 +197,7 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
                 self.wfile.write(v[i:i + (1 << 20)])
 
         def cabeza(self, codigo: int, largo: int, tipo: str) -> None:
+            self.plazo(largo)
             self.send_response(codigo)
             self.send_header("Content-Type", tipo)
             self.send_header("Content-Length", str(largo))
@@ -158,6 +217,7 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
             self.close_connection |= bool(faltan)
 
         def atender(self, f) -> None:
+            self.plazo(math.inf)
             try:
                 f()
             except No as e:
@@ -169,8 +229,8 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
             except OSError:  # se ha ido a mitad
                 self.close_connection = True
 
-        def con_firma(self, cuerpo=b"") -> None:
-            if not casa.vale(self.headers, self.command, self.path, cuerpo):
+        def con_firma(self, cuerpo=b"", resumen="") -> None:
+            if not casa.vale(self.headers, self.command, self.path, cuerpo, resumen):
                 raise No(401, "firma no válida (¿la hora del ordenador está bien?)")
 
         def do_GET(self):
@@ -195,6 +255,8 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
                 self.con_firma()
                 (casa.publica / "recogido").write_text("si\n")
                 self.responder(200, {})
+            elif not de_aqui(self.client_address[0]) and not todo.deja(self.client_address[0]):
+                raise No(429, "demasiadas peticiones seguidas: espera un poco")
             else:
                 self.responder(200, casa.leer(ruta, q))
 
@@ -203,17 +265,63 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
             if not 0 <= largo <= MAX_CUERPO:
                 self.close_connection = True
                 raise No(413, "demasiado grande")
-            self.close_connection, sigue = True, self.close_connection
+            self.close_connection, sigue = True, self.close_connection  # si se le dice que no sin leer lo que manda, esa conexión ya no sirve
             casa.antes(self.client_address[0], largo)
-            self.close_connection = sigue
-            cuerpo = self.rfile.read(largo)
-            if len(cuerpo) != largo:
-                raise OSError("cortado")
-            self.con_firma(cuerpo)
-            self.responder(200, casa.escribir(*self.partes(), self.headers.get("X-Equipo") or "", cuerpo))
+            nombre, resumen, sitio = self.headers.get("X-Equipo") or "", self.headers.get("X-Resumen") or "", "cortos"
+            if largo > CORTO_ES:  # lo largo no se empieza a leer sin saber de quién es: la firma cubre su sha256, y ese viene en las cabeceras
+                if resumen:
+                    self.con_firma(resumen=resumen)
+                sitio = nombre if resumen and casa.conocido(nombre) else ""
+            with cupo.sitio(sitio, largo):
+                self.plazo(largo)
+                cuerpo = self.rfile.read(largo)
+                if len(cuerpo) != largo:
+                    raise OSError("cortado")
+                self.plazo(math.inf)
+                self.close_connection = sigue
+                if largo <= CORTO_ES or not resumen:
+                    self.con_firma(cuerpo)
+                elif hashlib.sha256(cuerpo).hexdigest() != resumen:
+                    raise No(401, "lo que ha llegado no es lo que dice su firma")
+                self.responder(200, casa.escribir(*self.partes(), nombre, cuerpo))
 
     class Servidor(ThreadingHTTPServer):
         daemon_threads, request_queue_size, allow_reuse_address = True, 64, True
+
+        def __init__(self, *a):
+            self.abiertas: dict = {}  # {conexión: Conexion}
+            super().__init__(*a)
+
+        def verify_request(self, peticion, de) -> bool:
+            """¿Cabe otra conexión? Antes de decir que no, se cierra la que más lleve sin pedir nada. A lo que viene de este ordenador, que es el programa que lleva la mesa, nunca se le dice que no."""
+            ip, todas = de[0], list(self.abiertas.items())
+            suyas = [x for x in todas if x[1].ip == ip]
+            if not de_aqui(ip):
+                for l, tope in ((suyas, POR_IP), (todas, CONEXIONES)):
+                    if len(l) >= tope:
+                        paradas = [x for x in l if x[1].hasta is None]
+                        if not paradas:
+                            return False
+                        self.cortar(min(paradas, key=lambda x: x[1].desde)[0])
+            self.abiertas[peticion] = Conexion(ip)
+            return True
+
+        def cortar(self, s) -> None:
+            self.abiertas.pop(s, None)
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+        def service_actions(self) -> None:  # dos veces por segundo
+            ahora = time.monotonic()
+            for s, c in list(self.abiertas.items()):
+                if c.hasta is not None and c.hasta < ahora:
+                    self.cortar(s)
+
+        def shutdown_request(self, peticion) -> None:
+            self.abiertas.pop(peticion, None)
+            super().shutdown_request(peticion)
 
         def handle_error(self, peticion, de):
             if not isinstance(sys.exception(), OSError):  # si se ha ido antes de oír la respuesta, no hay nada que contar

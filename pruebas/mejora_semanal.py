@@ -278,7 +278,7 @@ def trampas(s, conf, notas):
 
 # Lo aprendido, pasado al motor con el conversor de llama.cpp: el de aquí sale de otro programa.
 CONVERSOR = """
-import json, pathlib, sys, tempfile
+import json, os, pathlib, sys, tempfile
 from entrenar import convertir as c
 sabe, base, sale = map(pathlib.Path, sys.argv[1:])
 with tempfile.TemporaryDirectory() as t:
@@ -290,7 +290,7 @@ with tempfile.TemporaryDirectory() as t:
     r = next(x[0] for k, x in formas.items() if ".lora_A." in k)
     (t / "adapter_config.json").write_text(json.dumps({"base_model_name_or_path": "x", "bias": "none", "lora_alpha": 2 * r, "lora_dropout": 0.0, "peft_type": "LORA", "r": r,
         "target_modules": sorted({k.split(".")[-3] for k in formas}), "task_type": "CAUSAL_LM", "use_dora": False, "use_rslora": False}))
-    c.convertir(t, base, "/root/herr/llama-src", sale)
+    c.convertir(t, base, os.environ.get("LLAMA_SRC", "/root/herr/llama-src"), sale)
 """
 
 

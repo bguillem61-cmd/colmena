@@ -276,19 +276,32 @@ func (c ConfigMesa) recoger(menos string) {
 			continue
 		}
 		l = append(l, una{d, x.Desde})
-		_ = os.RemoveAll(filepath.Join(d, "aportes")) // lo que ocupa
-		sobran, _ := filepath.Glob(filepath.Join(d, "estado-*.npy"))
-		if copias := copiasDe(d); len(copias) > 0 {
-			sobran = append(sobran, copias[:len(copias)-1]...) // la última es en lo que acabó
-		}
-		for _, x := range sobran {
-			_ = os.RemoveAll(x)
-		}
+		aligerar(d)
 	}
 	slices.SortFunc(l, func(a, b una) int { return cmp.Compare(b.desde, a.desde) })
 	for i, x := range l {
 		if i >= carrerasQueQuedan {
 			_ = os.RemoveAll(x.carpeta)
+		}
+	}
+}
+
+// aligerar quita de una carrera acabada lo que ocupa. Quedan sus registros, con los que se comprueba, y en lo que acabó, desde donde se sigue.
+func aligerar(carpeta string) {
+	sobran, _ := filepath.Glob(filepath.Join(carpeta, "estado-*.npy"))
+	if copias := copiasDe(carpeta); len(copias) > 0 {
+		sobran = append(sobran, copias[:len(copias)-1]...)
+	}
+	for _, x := range append(sobran, filepath.Join(carpeta, "aportes")) {
+		_ = os.RemoveAll(x)
+	}
+}
+
+// aligerarLasDemas es lo que hace al empezar una carrera quien lleva una mesa por su cuenta: las que dejó a medias no se tocan, que son suyas.
+func (c ConfigMesa) aligerarLasDemas(menos string) {
+	for _, d := range Carreras(c.Datos) {
+		if x, err := leerCarpeta(d); err == nil && x.Fin && x.Carrera != menos {
+			aligerar(d)
 		}
 	}
 }

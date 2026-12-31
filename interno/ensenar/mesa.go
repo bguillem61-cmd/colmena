@@ -180,12 +180,16 @@ func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error
 		if err := c.abrir(ctx, python, codigo, carpeta); err != nil {
 			return err
 		}
+		if x, err := leerCarpeta(carpeta); err == nil {
+			c.aligerarLasDemas(x.Carrera)
+		}
 		return c.llevar(ctx, python, codigo, carpeta, []string{"servir"}, basta)
 	}
 	mesas, _, err := c.Buscador.Buscar(ctx)
 	if err != nil {
 		return err
 	}
+	c.aligerarLasDemas(mesas[0].Carrera)
 	return c.seguir(ctx, python, codigo, mesas, basta)
 }
 

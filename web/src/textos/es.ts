@@ -472,6 +472,7 @@ export const es = {
     // Lo que se dice siempre, esté como esté la moneda.
     sinValor: "Puede que nunca valga nada.",
     promesas: "No prometemos cambiarla por dinero ni por otra cosa. Si alguien te la ofrece en nuestro nombre, es un engaño.",
+    nuncaPide: "Esta web nunca te pide tus 12 palabras. Si una te las pide, es falsa, aunque se parezca a esta.",
     contratosSinRevisar: "Nadie de fuera ha revisado sus contratos. Si tienen un fallo, no se puede deshacer.",
     hoyTitulo: "Qué puedes hacer hoy",
     hoySi: "Hoy puedes",

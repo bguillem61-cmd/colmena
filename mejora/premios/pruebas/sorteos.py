@@ -27,7 +27,7 @@ class Testigo(ca.Cadena):
 
     def __init__(self, conf):
         super().__init__(conf)
-        self.tocados, self.sorteados = set(), set()
+        self.tocados, self.sorteados = set(), {}
 
     def _quienes(self, azar, que, menos):
         if " " not in que:  # con un espacio, es quién desempata
@@ -37,7 +37,7 @@ class Testigo(ca.Cadena):
     def sortear(self, valores):
         antes = list(self.sin_sortear)
         super().sortear(valores)
-        self.sorteados |= {x["id"] for _, x, _ in antes[:len(antes) - len(self.sin_sortear)] if "desempate" not in x and not self.fuera(x["cuenta"])}
+        self.sorteados |= {x["id"]: self.paso for _, x, _ in antes[:len(antes) - len(self.sin_sortear)] if "desempate" not in x and not self.fuera(x["cuenta"])}
 
 
 def inventa(semilla):
@@ -96,7 +96,7 @@ def inventa(semilla):
         cad.sumar(e)
         pasa |= {"nueve seguidos sin que le toque"} if any(x["sin"] >= ca.SEGUIDOS for x in cad.cuentas.values()) else set()
         pasa |= {"un repaso que no hace nadie"} if {k for k, x in cad.cuentas.items() if x["debe"]} - debian else set()
-    return conf, cad.es, cad.sorteados - cad.tocados, pasa
+    return conf, cad.es, {i for i, en in cad.sorteados.items() if i not in cad.tocados and en + ca.RESPIRO < cad.paso}, pasa
 
 
 def igual(semilla, sale=None):

@@ -92,6 +92,7 @@ const (
 	maxMesas     = 200 // a cuántas se pregunta en cada búsqueda
 	bastanMesas  = 12  // de una carrera; el equipo encuentra solo las demás
 	esperaMesa   = 6 * time.Second
+	esperaTodas  = 30 * time.Second
 	cadaRegistro = 10 * time.Minute
 )
 
@@ -279,6 +280,8 @@ func (b *Buscador) modeloDe(ctx context.Context, m Mesa) (tipos.Manifiesto, bool
 // preguntar a la vez a varias mesas.
 func (b *Buscador) preguntar(ctx context.Context, orden int, urls []string) (l []Mesa, fallos []error) {
 	urls = unicas(urls)
+	ctx, fin := context.WithTimeout(ctx, esperaTodas) // las que no contestan nunca no retrasan a las demás: se pregunta por orden, y las de los puestos van delante
+	defer fin()
 	var mu sync.Mutex
 	var g sync.WaitGroup
 	turno := make(chan struct{}, 24)

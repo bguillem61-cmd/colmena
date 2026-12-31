@@ -11,9 +11,9 @@ set -u
 aqui=$(cd "$(dirname "$0")" && pwd)
 raiz=$(cd "$aqui/../.." && pwd)
 export GOMAXPROCS=${GOMAXPROCS:-2} OMP_NUM_THREADS=1
-declare -A carpeta=([carreras]=interno/carreras [asiento]=interno/asiento [ensenar]=interno/ensenar [red]=cmd/red [mesas]=interno/mesas [notas]=interno/notas [app]=interno/app [puerta]=interno/puerta)
+declare -A carpeta=([carreras]=interno/carreras [asiento]=interno/asiento [ensenar]=interno/ensenar [red]=cmd/red [mesas]=interno/mesas [notas]=interno/notas [app]=interno/app [puerta]=interno/puerta [acciones]=interno/acciones)
 de_go() {
-  local p=$1 que=${2:-Ataque} d=${carpeta[$1]}
+  local p=$1 que=${2:-} d=${carpeta[$1]}
   local o; o=$(mktemp)
   printf '{"Replace": {"%s/%s/ataque31_test.go": "%s/go/%s.go.txt"}}\n' "$raiz" "$d" "$aqui" "$p" >"$o"
   (cd "$raiz" && nice go test -overlay "$o" -count=1 -timeout 20m -run "Ataque.*$que" -v "./$d" 2>&1 | grep -vE '^(=== (RUN|PAUSE|CONT)|time=|[0-9]{4}/)')

@@ -104,10 +104,12 @@ func (a *Asiento) historiaEstimada(ctx context.Context, e uint32) (h *libro.Refe
 func (a *Asiento) adelantarHistoria(ctx context.Context, f foto) error {
 	if h := &a.historias; f.proxima > h.pagada && a.ahora().Sub(h.mirada) >= a.t.Copiar {
 		h.mirada = a.ahora()
-		if _, err := a.cuentasPagadas(ctx, f.proxima-1); err != nil && !errors.Is(err, errPerdidas) {
+		switch _, err := a.cuentasPagadas(ctx, f.proxima-1); {
+		case err == nil || errors.Is(err, errPerdidas):
+			h.pagada = f.proxima
+		case !errors.Is(err, errSinPagar): // mientras dura su aviso, se vuelve a mirar más tarde
 			return fmt.Errorf("no consigo comprobar las cuentas de la época %d: %w", f.proxima-1, err)
 		}
-		h.pagada = f.proxima
 	}
 	actual, ok := a.r.EpocaEn(a.ahora().Unix())
 	if !ok {
@@ -179,6 +181,8 @@ func (s estadoEpoca) daHistoria() bool { return s.Estado == ePagada && !s.Minimo
 var (
 	// errNoAparecen: ningún puesto enseña unas cuentas ya pagadas. Mientras se buscan no se sabe quién repasa.
 	errNoAparecen = fmt.Errorf("ningún puesto enseña esas cuentas: %w", errSinHistoria)
+	// errSinPagar: la cadena no da la raíz de unas cuentas hasta que pasa su aviso y se pagan. No hay nada que buscar.
+	errSinPagar = fmt.Errorf("esas cuentas aún no están pagadas: %w", errSinHistoria)
 	// errPerdidas: hace 12 DIA que se buscan y siguen sin aparecer.
 	errPerdidas = errors.New("esas cuentas no las conserva nadie")
 )
@@ -198,6 +202,9 @@ func (a *Asiento) cuentasPagadas(ctx context.Context, e uint32) (*libro.Resumen,
 	fin()
 	if err != nil {
 		return nil, err
+	}
+	if raiz == ([32]byte{}) {
+		return nil, errSinPagar
 	}
 	if s.Estado == ePagada && s.Datos != "" {
 		if r, err := a.resumenPagado(e, s.Datos); err == nil && r.Raiz() == raiz {

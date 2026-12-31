@@ -517,7 +517,8 @@ def test_quien_firma_dos_apuntes_para_el_mismo_paso_no_sigue(sitio):  # noqa: F8
     """Fallo 16."""
     a, b, c, es = tramposa(sitio, Repite, pasos_max=40, relevo={"copia": 0.3, "calla": 4.0})
     hasta(lambda: b.mesa.cad.mandato and c.mesa.cad.mandato, "que la cambien", 40)
-    assert "dos apuntes" in next(e for e in b.mesa.cad.es if e.tipo == "relevo").c["motivo"]
+    motivo = next(e for e in b.mesa.cad.es if e.tipo == "relevo").c["motivo"]
+    assert "dos apuntes" in motivo or "esconde" in motivo, motivo  # en el segundo puede faltar algo de lo que ya había dado recibo: se prueba por los dos lados
 
 
 # --- Ramas inventadas, trabajo que no enseña y firmas repetidas ---
@@ -552,6 +553,12 @@ def test_las_ramas_escritas_a_solas_no_las_quieren_los_puestos():
     """Una cuenta sin trabajo, cinco que inventan, o las que trabajaron el primer día: con una rama escrita después se quedaban la carrera, y lo que se paga por ella."""
     p = subprocess.run([sys.executable, str(MEJORA.parent / "pruebas/ataques-31/ramas.py")], capture_output=True, text=True, timeout=90)
     assert p.returncode == 0 and p.stdout.count("se queda con la oficial") == 5, p.stdout + p.stderr
+
+
+def test_si_la_mesa_cae_en_los_primeros_pasos_no_gana_quien_mas_diga(tmp_path):
+    """Sin nada comprobado al separarse, las dos ramas empataban, y decidía lo que cada una contaba de sí misma."""
+    p = subprocess.run([sys.executable, str(MEJORA.parent / "pruebas/ataques-31/empate.py")], capture_output=True, text=True, timeout=90)
+    assert p.returncode == 0 and "CONSEGUIDO" not in p.stdout and p.stdout.count("el puesto se apaga") == 3, p.stdout + p.stderr
 
 
 def test_copiar_los_aportes_de_otros_no_da_su_apoyo(tmp_path):
@@ -632,6 +639,84 @@ def test_a_quien_acaba_de_llegar_no_lo_ata_la_primera_rama_que_ve(tmp_path, monk
         g._al_dia({"cuenta": cad.manda})
         assert g.cad.ultimo == (mala if g.cad.mandato else buena).ultimo
     assert g.cad.ultimo == buena.ultimo
+
+
+# --- Lo que se admite es lo que se apunta y lo que se paga ---
+
+
+def rota(que):
+    """Un aporte bien firmado y mal escrito: qué se le hace a la primera respuesta, a su ejercicio o a la cabeza entera."""
+    def estropea(cab):
+        g = cab["respuestas"][0]
+        y = g["r"][0]
+        {"sin e": lambda: g.pop("e"), "e es un número": lambda: g.update(e=7), "una clave de más": lambda: g.update(hola=1), "o no se entiende": lambda: g.update(o={"0": ["a"]}),
+         "sin x": lambda: y.pop("x"), "x no existe": lambda: y.update(x="otra"), "ficha que es lista": lambda: y.update(f=[[1], 2, 3, 4]), "ficha negativa": lambda: y.update(f=[-1]),
+         "ficha enorme": lambda: y.update(f=[1 << 31]), "ficha que es sí": lambda: y.update(f=[True]), "ficha con decimales": lambda: y.update(f=[1.0]), "demasiado larga": lambda: y.update(f=[1] * 9),
+         "z no es una ficha": lambda: y.update(z="fin"), "clave de más en la respuesta": lambda: y.update(t=1), "nota 2": lambda: g.update(n=[2, 0]),
+         "sin escritas": lambda: cab.pop("escritas"), "clave de más en la cabeza": lambda: cab.update(hola=1), "kl no es un número": lambda: cab.update(kl="0"), "kl infinito": lambda: cab.update(kl=1e400),
+         "hueco con más cosas": lambda: cab["huecos"][0].update(k=1)}[que]()
+    return estropea
+
+
+ROTAS = ["sin e", "e es un número", "una clave de más", "o no se entiende", "sin x", "x no existe", "ficha que es lista", "ficha negativa", "ficha enorme", "ficha que es sí", "ficha con decimales", "demasiado larga",
+         "z no es una ficha", "clave de más en la respuesta", "nota 2", "sin escritas", "clave de más en la cabeza", "kl no es un número", "kl infinito", "hueco con más cosas"]
+
+
+def test_un_aporte_mal_escrito_no_deja_sin_cobrar_a_los_demas(sitio, tmp_path):  # noqa: F811
+    """Las mesas miraban unas cosas al admitirlo y los puestos otras al pagar. Con lo que le faltara, la carrera entera no cuadraba, y no cobraba nadie."""
+    from enjambre import registros as rg
+    a = sitio.crear(repasar=0.3)
+    es = sitio.equipos(a, 2)
+    hasta(lambda: a.mesa.paso >= 3 and len(a.mesa.cad.veteranas()) == 2, "que la carrera vaya sola", 60)
+    cab, carga = pq.abrir_sobre(next((a.mesa.dir / "aportes").glob("*.sobre")).read_bytes())
+    k, ident = cu.Cuenta.nueva(), a.mesa.conf["id"]
+    for que in ROTAS:
+        c = json.loads(json.dumps(cab)) | {"equipo": k.dir}
+        rota(que)(c)
+        b = pq.sobre(c, carga)
+        with pytest.raises(cu.Falsa) as dice:
+            rl.abrir_aporte(a.mesa.cad, b, k.firmar(f"rv1/enjambre/aporte\n{cu.sha(b)}"))
+        assert not any(x in str(dice.value) for x in ("huecos no", "otra carrera", "no es de quien")), (que, str(dice.value))
+    for e in es:
+        e.matar()
+    time.sleep(0.5)
+    a.apagar()
+    # Y si una carrera de antes ya lleva uno, solo pierde quien lo firmó.
+    rv.vocabulario(tmp_path / "v.json")
+    mira = lambda: rg.comprobar(a.mesa.dir, vocabulario=tmp_path / "v.json", corrector="relevistas:corregir")
+    assert mira()["malas"] == []
+    notas = rg.Notas(a.mesa.conf, {x["id"]: x for x in rg.lineas(a.mesa.dir / "banco.jsonl")}, rg.Vocabulario(tmp_path / "v.json").texto, rv.corregir)
+    x = next(x for e in a.mesa.cad.es for x in e.c["aportes"])
+    f = a.mesa.dir / "respuestas" / x["nombre"].replace(".sobre", ".json")
+    bueno = json.loads(f.read_bytes())
+    assert rg._suyas(a.mesa.dir, x, notas)
+    for que in ROTAS[:-5]:
+        c = json.loads(json.dumps(bueno))
+        rota(que)(c)
+        f.write_text(json.dumps(c))
+        assert not rg._suyas(a.mesa.dir, x | {"resp": cu.sha(f.read_bytes())}, notas), que
+    f.write_text("no es ni JSON")
+    assert not rg._suyas(a.mesa.dir, x | {"resp": cu.sha(f.read_bytes())}, notas)
+    with pytest.raises(cu.Falsa, match="no es lo que se entregó"):
+        rg._suyas(a.mesa.dir, x, notas)
+
+
+def test_un_repaso_que_no_cabe_en_un_apunte_no_para_la_carrera(sitio):  # noqa: F811
+    """Con un gradiente de 1e-36 la razón salía de 1e36: se admitía, y después el paso no se podía cerrar. La mesa tiraba lo de todos y perdía el mando."""
+    a = sitio.crear(pasos_max=14, repasar=1.0, segundos=0.8)
+    es, armado = sitio.equipos(a, 4), []
+    suyo = es[3].e.taller.repasar
+
+    def veneno(cab):
+        dice, g = suyo(cab)
+        return dice, (g / np.abs(g).max() * 1e-36).astype(np.float32) if armado else g
+    es[3].e.taller.repasar = veneno
+    hasta(lambda: a.mesa.paso >= 5 and len(a.mesa.cad.veteranas()) == 4, "que todos tengan trabajo comprobado", 60)
+    armado.append(1)
+    hasta(lambda: a.mesa.fin, "el final", 60)
+    rs = [r for e in a.mesa.cad.es for r in e.c["repasos"]]
+    assert any(r["por"] == es[3].cuenta.dir and r["razon"] is None and not r["bien"] for r in rs), "no le ha tocado repasar nada"
+    assert all(e.c["aportes"] for e in a.mesa.cad.es) and not a.mesa.fallos
 
 
 def test_lo_que_no_ensena_no_da_votos(tmp_path):

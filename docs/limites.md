@@ -182,6 +182,7 @@ cualquiera:
 - Hoy ese examen lo sabemos hacer nosotros, a mano. Si una semana no lo hace nadie, no hay nota, y se crea la cuarta parte.
 - En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos, y hoy son de la empresa. Quien tenga un
   puesto y haga trampas podría inventarse una y llevarse esa cuarta parte. Tendría que hacerlo a la vista: sus registros y su firma son públicos.
+  También podría abrir otra con fecha de antes y llevarse a ella a los demás: se perdería lo enseñado hasta entonces en la de verdad.
 - Se paga por lo que la IA escribe en los ejercicios que enseñan algo. Eso premia alargar las respuestas, mientras el repaso no lo note.
 - Quien repasa podría copiar lo que ya está publicado en vez de rehacerlo, y dos personas de acuerdo podrían avalarse si el sorteo las
   junta. Con pocos equipos es más fácil.

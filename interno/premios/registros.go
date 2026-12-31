@@ -62,7 +62,7 @@ var loDeCadaVez = map[string][]string{
 	"": {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras"},
 	"ajustes": {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", // cuánto dura
 		"segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}, // y a qué ritmo
-	"relevo": {"primera", "desde", "hasta"},
+	"relevo": {"primera", "desde", "hasta", "final"},
 }
 
 // LeerConf entiende el fichero mesa.json de una carrera abierta y comprueba que su identificador sale de él.
@@ -526,7 +526,8 @@ func (x entrada) fichero() string { return strings.TrimSuffix(x.nombre, ".sobre"
 // ErrFaltan: sin todo lo que se escribió no se pueden hacer las cuentas.
 var ErrFaltan = errors.New("faltan registros de la carrera")
 
-// SinTocar son los aportes que cuentan sin que los haya repasado nadie: su sorteo ya está en la cadena y no les tocó. No están los que no llegaron a sortearse, porque la carrera acabó
+// SinTocar son los aportes que cuentan sin que los haya repasado nadie: su sorteo ya está en la cadena, no les tocó y después hubo al menos dos pasos más. Sin esos dos pasos, a quien le
+// tocara no daría tiempo a echarle, e inventar sería una lotería gratis. No están los que no llegaron a sortearse, porque la carrera acabó
 // antes o porque el apunte dice que no enseñan nada, ni los que les tocó y nadie los repasó: si contaran, lo inventado al final se pagaría sin riesgo. Es lo que hace la carrera
 // (sortear, votar_repaso y sumar, en mejora/enjambre/cadena.py), sin lo que aquí no hace falta: quién repasa y el desempate.
 func (r *Registros) SinTocar() map[string]bool {
@@ -546,7 +547,7 @@ func (r *Registros) SinTocar() map[string]bool {
 	}
 	var cola []papeleta
 	cuentas, juicios := map[common.Address]*cuenta{}, map[string]*juicio{}
-	esperan, libres := map[string]bool{}, map[string]bool{}
+	esperan, libres := map[string]bool{}, map[string]int64{} // de los libres, en qué paso salió su sorteo
 	la := func(a common.Address) *cuenta {
 		if cuentas[a] == nil {
 			cuentas[a] = &cuenta{}
@@ -580,7 +581,7 @@ func (r *Registros) SinTocar() map[string]bool {
 					delete(libres, x.id)
 				} else {
 					q.seguidos++
-					libres[x.id] = true
+					libres[x.id] = paso
 				}
 			}
 		}
@@ -633,8 +634,17 @@ func (r *Registros) SinTocar() map[string]bool {
 			}
 		}
 	}
-	return libres
+	cuentan := map[string]bool{}
+	for id, en := range libres {
+		if paso-1-en >= pasosDespues {
+			cuentan[id] = true
+		}
+	}
+	return cuentan
 }
+
+// pasosDespues son los que tiene que haber después del sorteo de un aporte para que valga que no le tocara.
+const pasosDespues = 2
 
 // suerte es el número que le sale a un aporte en el sorteo de los repasos: 52 bits.
 func suerte(azar, id string) uint64 {

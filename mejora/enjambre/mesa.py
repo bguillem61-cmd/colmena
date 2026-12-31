@@ -137,6 +137,8 @@ class Mesa(ventana.Carpeta):
         self.cambios: dict[int, bytes] = {}
         self.viejos: dict[int, tuple[np.ndarray, str]] = {}
         self.repartidos: dict[int, dict[int, dict]] = {}
+        self.montados, self.montando = {}, threading.Lock()  # lo ya empaquetado para mandar
+        self.midiendo = threading.RLock()  # abrir un aporte ocupa medio GB un momento: de uno en uno
         self.repasos: list[dict] = []
         self.sorteos: dict[str, tuple[int, int]] = {}  # de cada equipo, cuántos aportes lleva y cuál del grupo se repasa
         self.normas: deque = deque(maxlen=32)
@@ -258,9 +260,14 @@ class Mesa(ventana.Carpeta):
     # --- Recibir ---
 
     def _medir(self, cab: dict, carga: bytes, archivo: str) -> dict:
-        g = pq.desempaquetar(carga, self.n, self.a["bits_subida"]) if carga else None
-        norma = float(np.sqrt(np.dot(g.astype(np.float64), g))) if g is not None else 0.0
-        return {"cab": cab, "g": g, "norma": norma, "archivo": archivo, "vale": True, "raro": False}
+        """Comprueba los números de un aporte y saca su norma. No se quedan en la memoria, que son 150 MB de cada uno: al cerrar el paso se leen del disco uno a uno."""
+        norma = 0.0
+        if carga:
+            with self.midiendo:
+                g = pq.desempaquetar(carga, self.n, self.a["bits_subida"])
+                norma = math.sqrt(pq.punto(g, g))
+                del g
+        return {"cab": cab, "g": bool(carga), "norma": norma, "archivo": archivo, "vale": True, "raro": False}
 
     def aportar(self, nombre: str, cab: dict, carga: bytes) -> dict:
         p, js = cab["paso"], [h["j"] for h in cab["huecos"]]
@@ -324,12 +331,13 @@ class Mesa(ventana.Carpeta):
         vivos = set(self.vivos())
         return not any(not h["hecho"] and h["equipo"] in vivos for hs in self.repartidos.values() for h in hs.values())
 
-    def _sumar(self, xs: list[tuple[np.ndarray, float, float, int]]) -> tuple[np.ndarray | None, float]:
-        """Media por posición de unos gradientes. De cada uno: (gradiente, lo que pesa su equipo, por cuánto se multiplica, posiciones)."""
+    def _sumar(self, xs: list[tuple[str, float, float, int]]) -> tuple[np.ndarray | None, float]:
+        """Media por posición de unos gradientes. De cada uno: (el fichero de su aporte, lo que pesa su equipo, por cuánto se multiplica, posiciones)."""
         suma, n = None, 0.0
-        for g, w, v, posiciones in xs:
+        for f, w, v, posiciones in xs:
+            g = pq.desempaquetar(pq.abrir_sobre((self.dir / "aportes" / f).read_bytes())[1], self.n, self.a["bits_subida"])
             g = g if v == 1 else g * np.float32(v)
-            suma, n = g.copy() if suma is None else np.add(suma, g, out=suma), n + w * posiciones
+            suma, n = g if suma is None else np.add(suma, g, out=suma), n + w * posiciones
         return (suma / np.float32(n) if n else None), n
 
     def _avanzar(self, x: np.ndarray, opt: pq.Adam, g: np.ndarray | None, ejercicios: int, lr: float, norma=None) -> tuple[np.ndarray, float, float]:
@@ -337,7 +345,7 @@ class Mesa(ventana.Carpeta):
         k = min(self.a["k_max"], ejercicios / self.a["ejercicios_base"])
         if g is None or not k:
             return x, 0.0, k
-        norma = float(np.sqrt(np.dot(g.astype(np.float64), g))) if norma is None else norma
+        norma = math.sqrt(pq.punto(g, g)) if norma is None else norma
         return opt.paso(x, g * np.float32(min(1.0, self.a["recorte"] / (norma + 1e-6))), lr, k), norma, k
 
     def _deshacer(self, quien: str) -> None:
@@ -351,7 +359,7 @@ class Mesa(ventana.Carpeta):
                     cab, carga = pq.abrir_sobre((self.dir / "aportes" / f).read_bytes())
                     ejercicios += self._cuentan(cab)
                     if carga:
-                        xs.append((pq.desempaquetar(carga, self.n, self.a["bits_subida"]), w, v, cab["posiciones"]))
+                        xs.append((f, w, v, cab["posiciones"]))
             x = self._avanzar(x, opt, self._sumar(xs)[0], ejercicios, h["lr"])[0]
         self.x, self.opt = x, opt
         for n in estaban:  # mientras tanto nadie ha podido decir que sigue ahí
@@ -360,7 +368,7 @@ class Mesa(ventana.Carpeta):
 
     def _juntar(self) -> tuple[np.ndarray | None, int, int, list]:
         """Suma de lo que vale, posiciones y ejercicios. Aparta lo que se sale y limita lo que pesa cada equipo."""
-        con = [x for x in self.aportes if x["g"] is not None]
+        con = [x for x in self.aportes if x["g"]]
         por = lambda x: x["norma"] / math.sqrt(max(1, x["cab"]["grupos"]))
         mediana = float(np.median([*self.normas, *map(por, con)])) if con else 0.0
         cuantos = self.cuantos()  # uno solo no tiene de quién protegerse, y entre dos no se sabe quién es el raro: solo se recorta
@@ -375,11 +383,11 @@ class Mesa(ventana.Carpeta):
             pesos[x["cab"]["equipo"]] = pesos.get(x["cab"]["equipo"], 0) + x["cab"]["posiciones"]
         mayor = max(pesos, key=pesos.get, default=None)
         baja = {mayor: (total - pesos[mayor]) / pesos[mayor]} if len(pesos) >= 3 and pesos[mayor] > total / 2 else {}
-        xs, usados = [], [[x["archivo"], 1.0, 1.0] for x in self.aportes if x["g"] is None]
+        xs, usados = [], [[x["archivo"], 1.0, 1.0] for x in self.aportes if not x["g"]]
         for x in sorted(buenos, key=lambda x: x["archivo"]):
             w = baja.get(x["cab"]["equipo"], 1.0)
             v = w * (tope / por(x) if x["raro"] else 1.0)
-            xs.append((x["g"], w, v, x["cab"]["posiciones"]))
+            xs.append((x["archivo"], w, v, x["cab"]["posiciones"]))
             usados.append([x["archivo"], w, v])
         g, n = self._sumar(xs)
         return g, int(round(n)), sum(self._cuentan(x["cab"]) for x in self.aportes if x["vale"]), usados
@@ -464,7 +472,7 @@ class Mesa(ventana.Carpeta):
     def _quiza_repasar(self, x: dict) -> None:
         """A suertes, los raros siempre, y también mientras un equipo no tenga ninguno bueno: sin un repaso bueno no se le puede pagar nada."""
         c, q, azar, cada = x["cab"], self.equipos[x["cab"]["equipo"]], random.SystemRandom(), self.a["repasar_cada"]
-        if x["g"] is None:
+        if not x["g"]:
             return
         falta = self.a["repasar"] > 0 and not q.get("buenos") and not any(r["equipo"] == c["equipo"] for r in self.repasos)
         if cada:  # uno de cada tantos seguidos de cada equipo. Cuál, solo se sabe aquí dentro: ni en el estado, que lo puede leer cualquiera
@@ -550,6 +558,16 @@ class Mesa(ventana.Carpeta):
 
     # --- Por la red ---
 
+    def _montado(self, clave: tuple, montar) -> bytes:
+        """Lo grande que se lleva cualquiera se monta una vez, y todas las conexiones mandan lo mismo: son 77 MB, y una copia para cada una llenaría la memoria."""
+        with self.montando:
+            if clave not in self.montados:
+                viejo = [k for k in self.montados if k[0] == clave[0]]
+                for k in viejo[:max(0, len(viejo) - (1 if clave[0] == "anadido" else self.a["atraso"]))]:
+                    del self.montados[k]
+                self.montados[clave] = montar()
+            return self.montados[clave]
+
     def _es_esta(self, q: dict) -> None:
         """Quien venía de la carrera anterior tiene que enterarse de que aquí ya hay otra."""
         if q.get("c", self.conf["id"]) != self.conf["id"]:
@@ -567,13 +585,14 @@ class Mesa(ventana.Carpeta):
                 if p not in self.viejos:
                     raise No(404, "ese paso ya no se guarda")
                 x, h = self.viejos[p]
-            return pq.sobre({"paso": p, "huella": h}, pq.empaquetar(x, 32))
+            return self._montado(("anadido", p, h), lambda: pq.sobre({"paso": p, "huella": h}, pq.empaquetar(x, 32)))
         if ruta == "/cambio":
             with self.ojo:
                 p = int(q["paso"])
                 if p not in self.cambios or p + 1 not in self.viejos:
                     raise No(404, "ese cambio ya no se guarda")
-                return pq.sobre({"paso": p + 1, "huella": self.viejos[p + 1][1]}, self.cambios[p])
+                h, b = self.viejos[p + 1][1], self.cambios[p]
+            return self._montado(("cambio", p + 1, h), lambda: pq.sobre({"paso": p + 1, "huella": h}, b))
         if ruta == "/respuestas":
             return self.respuestas(q["id"])
         if ruta == "/estado":

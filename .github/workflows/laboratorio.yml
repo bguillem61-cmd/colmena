@@ -145,7 +145,7 @@ jobs:
             mejora-entrenar) $ent -m pytest -q entrenar/pruebas;;
             mejora-enjambre) $gra -m pytest -q enjambre/pruebas --ignore enjambre/pruebas/test_relevo.py --ignore enjambre/pruebas/test_relevo_ataques.py;;
             mejora-relevo) $gra -m pytest -q enjambre/pruebas/test_relevo.py enjambre/pruebas/test_relevo_ataques.py;;
-            mejora-demas) $gra -m pytest -q premios/pruebas abierto/pruebas pruebas; $ent -m pytest -q veredicto/pruebas;;
+            mejora-demas) for d in premios/pruebas abierto/pruebas abierto/pruebas_medida proxima/pruebas pruebas; do $gra -m pytest -q "$d"; done; $ent -m pytest -q veredicto/pruebas;;
           esac
       - name: Carreras, premios y mejoras, de principio a fin
         if: contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "sin-nosotros", "encadenar", "ataques"]'), matrix.que)

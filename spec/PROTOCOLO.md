@@ -267,8 +267,8 @@ dice qué aportes entran, qué dijeron los repasos, a quién se echa y, de cada 
 `inicio(e+1) + 10 DIA`, cuando se cierra también la entrega de lo demás: así se paga con lo que se supo después, y en los otros 20 DIA los puestos tienen tiempo de juntarlo y comprobarlo.
 
 **Unidades de una cuenta.** `B + min(S, 9·B)`, con `B` las fichas que enseñan de sus aportes repasados y buenos y `S` las de los que no hacía falta repasar (`mejora/premios/LEEME.md`, reglas 1 a 4). `T` es la suma.
-En `S` solo entra un aporte sin repasar si la cadena, hasta `ultimo`, lleva ya el azar de su sorteo y no le tocó. Si no llegó a sortearse, o le tocó y nadie lo repasó, vale cero: si no, lo inventado en los últimos
-pasos se pagaría sin que nadie pudiera mirarlo. El sorteo es el de la carrera, en el orden de la cadena: le toca si su número (los 52 primeros bits de `SHA-256("rv1/enjambre/suerte\n" ‖ azar ‖ "\nrepaso\n" ‖ id)`) es
+En `S` solo entra un aporte sin repasar si la cadena, hasta `ultimo`, lleva ya el azar de su sorteo, no le tocó y después del apunte con ese azar hay al menos dos pasos más. Si no, vale cero, igual que si le tocó y
+nadie lo repasó: lo inventado en los últimos pasos se pagaría sin riesgo, porque no daría tiempo a que uno dijera que no cuadra y otro lo confirmara. El sorteo es el de la carrera, en el orden de la cadena: le toca si su número (los 52 primeros bits de `SHA-256("rv1/enjambre/suerte\n" ‖ azar ‖ "\nrepaso\n" ‖ id)`) es
 menor que `repasar · 2^52`, si su peso va recortado, si la cuenta no tiene nada repasado y bueno (o se le pasó el plazo a un repaso) y no espera otro, o si lleva nueve seguidos sin que le toque.
 Vale cero todo lo de quien la carrera haya echado, y todo lo de esa semana de quien pusiera alguna nota que no es la del corrector. No cuentan las cuentas de la empresa ni, en una prueba cerrada, las que no
 están en su lista. `M` son las milésimas de punto que mejoró el modelo según la nota de la semana, entre 0 y 10.000; sin nota, 0.
@@ -278,7 +278,7 @@ están en su lista. `M` son las milésimas de punto que mejoró el modelo según
 Si el modelo no mejora se crea la cuarta parte; con 10 puntos o más, todo.
 
 **Qué carrera se paga.** Tiene que seguir la receta: el sha256 de sus ajustes sin lo que puede cambiar cada vez, en JSON sin espacios y con los nombres por orden. Lo que se quita: `id`, `azar`, `nombre`, `banco`,
-`ejercicios`, `parte_de`, `sigue_a`, `huella`, `carreras`, `extras`, `relevo.primera` y `relevo.desde`; de `ajustes`, cuánto dura (`minutos`, `pasos_max`, `equipos_al_empezar`, `espera_equipos`) y a qué ritmo (`segundos`, `vuelta`, `huecos`, `atraso`,
+`ejercicios`, `parte_de`, `sigue_a`, `huella`, `carreras`, `extras`, `relevo.primera`, `relevo.desde`, `relevo.hasta` y `relevo.final`; de `ajustes`, cuánto dura (`minutos`, `pasos_max`, `equipos_al_empezar`, `espera_equipos`) y a qué ritmo (`segundos`, `vuelta`, `huecos`, `atraso`,
 `silencio`, `plazo`, `lr`, `subida`, `pasos`, `apartar`, `copia_cada`, `guardar`). Queda fijo lo que decide qué se paga: respuestas y su tamaño, cuánto se repasa y con qué se da por bueno, y el modelo. Y tiene que partir de donde puede (abajo).
 - Si la semana tiene nota aprobada, es la carrera de la nota, y su cadena tiene que pasar por el apunte que se examinó.
 - Si no la tiene, solo vale una que abriera uno de los nueve puestos: su primer apunte cierra un paso y lo firma una cuenta que entonces ocupaba uno. De esas, la de más unidades; en empate, la de
@@ -293,9 +293,18 @@ aprende mientras se decide cambiar el modelo de todos, que lleva semanas. Entonc
 
 Que el fichero de `parte_de` dé esa `huella` lo comprueban al empezar la mesa y cada equipo, que lo tienen. Quien no tiene los registros de `sigue_a` no dice que no: los pide, y mientras espera.
 
+**El final de una carrera.** Si tiene hora de acabar (`ajustes.minutos` o `relevo.hasta`) y dura al menos `5 · relevo.final` pasos, en un paso que empieza cuando le quedan menos de `final + 1` pasos de `ajustes.segundos`
+no entra ningún aporte nuevo, venga de donde venga: solo los que ya esperaban a que se les comprobara. Un apunte que lleve otro no vale. `final` son 3. No cuenta para la receta, y a las carreras que no lo traen, que son
+de antes de esta regla, no se les exige. La mesa sigue cerrando pasos aunque no llegue trabajo, mientras quede algo por sortear, algo por repasar o los dos pasos de después de un sorteo.
+
 **Los registros.** Cada puesto los baja, sin que se lo pida nadie, de las mesas que conoce (`mesas` de `red.json` y `--mesas`) y de los demás puestos, y los enseña por su puerta. Comprueba los enlaces, las firmas y
 los sha256; con `python -m enjambre.cadena comprobar`, que cada apunte cumple las reglas de la carrera, y vuelve a poner **todas** las notas. Si la cadena de otro se separa de la suya, se queda con la buena
-según la regla de la propia carrera, que es la misma para todos (`python -m premios.ramas`). Hay topes: 10 GB en total, 8 carreras, y un plazo para cada respuesta.
+según la regla de la propia carrera, que es la misma para todos (`python -m premios.ramas`), salvo que se separara hace más de 30 apuntes: entonces no cambia. El azar que publica cada apunte tiene que ser el
+de drand, que cada puesto baja y comprueba por su cuenta. Hay topes: 100 GB en total, 32 carreras y un plazo para cada respuesta; de las que no abrió un puesto ni nombra una nota, solo la cadena, cuatro a la vez.
+
+**En cuál se está.** Si hay varias en marcha, servidores y equipos van a la misma. Que la abrió un puesto lo prueba una firma suya: la de su primer paso o, si todavía no ha dado ninguno, la de su mesa cuando
+contesta a `GET /cabeza?reto=…`. Lo que digan sus ajustes (`relevo.primera`, `relevo.desde`) no prueba nada. Entre las que se pagarían no cuentan las que llevan menos de la mitad de pasos que otra, según las
+mesas de los puestos; de las demás, primero las que ya avanzan, la que cerró antes su primer paso; después, la que se abrió antes. A la hora que dice `relevo.hasta`, la carrera ha acabado, conteste su mesa o no.
 
 **Antes de firmar**, un puesto mira que la nota sea la aprobada, que esa carrera se pueda pagar, que `ultimo` sea de antes del cierre y que no le falte ningún apunte que él conociera (se perdona lo que supo
 hace un momento, como con los trabajos), y que no tenga otra que tocara pagar antes. Si a la propuesta le falta algo que él tiene, contesta 409 `faltan_registros` con el identificador de la carrera, y quien

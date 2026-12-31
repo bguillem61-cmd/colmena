@@ -74,9 +74,10 @@ Lo que hace la red de verdad. El protocolo ([sección 5](../../spec/PROTOCOLO.md
   el sha256 del anterior y el de lo que escribió cada equipo, así que dicho cuál es el último, no queda nada que elegir.
 - De una semana son los pasos cerrados en ella. Los repasos y las expulsiones cuentan hasta ese último apunte, que es de como mucho diez días después: así se paga con lo que se supo después.
 - **Lo que nadie ha podido repasar no cuenta.** El sorteo de los repasos de un paso sale después de cerrarlo, así que lo que entra en el último no se sortea nunca, y era gratis inventarlo. Un aporte sin ningún
-  repaso que valga solo suma en S si su sorteo ya está en la cadena y no le tocó. Vale cero si no llegó a sortearse (tampoco se sortea si su apunte dice que no enseña nada, `utiles` = 0) o si le tocó y
-  nadie lo repasó. A quién le toca lo dicen las reglas de la carrera (`sortear` en `enjambre/cadena.py`), y los dos contadores las siguen, cada uno por su lado. Para que los honrados no pierdan el final, en los tres
-  últimos pasos de una carrera con hora de acabar ya no se reparte trabajo: solo se repasa.
+  repaso que valga solo suma en S si su sorteo ya está en la cadena, no le tocó y **después hubo al menos dos pasos más**. Vale cero si no llegó a sortearse (tampoco se sortea si su apunte dice que no enseña nada,
+  `utiles` = 0) o si le tocó y nadie lo repasó. Los dos pasos son lo que se tarda en echar a quien inventa: uno dice que no cuadra y otro, que también sale a suertes, lo confirma. Sin ellos, a quien le tocara no le
+  pasaría nada, y entregar lo inventado al final sería una lotería gratis. A quién le toca lo dicen las reglas de la carrera (`sortear` en `enjambre/cadena.py`), y los dos contadores las siguen, cada uno por su lado.
+  Los honrados no pierden el final: en los últimos pasos de una carrera con hora de acabar no entra ningún aporte nuevo, solo se repasa, y cada equipo sabe cuánto le queda para que lo suyo valga.
 - Antes de contar se vuelven a poner **todas** las notas (`python3 -m enjambre.cadena comprobar`). Quien puso alguna que no es no cobra nada esa semana.
 - T, M y lo que cobra cada cual van en las líneas `n` y `e` del resumen de siempre, y se suma a lo que cada cuenta gane por lo demás.
 

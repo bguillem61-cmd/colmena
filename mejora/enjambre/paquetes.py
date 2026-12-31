@@ -107,6 +107,11 @@ def desempaquetar(b: bytes, n: int, bits: int) -> np.ndarray:
     return x
 
 
+def punto(a: np.ndarray, b: np.ndarray, trozo=1 << 20) -> float:
+    """El producto de dos gradientes, en doble precisión. A trozos: enteros, con el modelo grande, ocupan más de medio GB cada vez, y a una mesa le llegan varios a la vez."""
+    return sum(float(np.dot(a[i:i + trozo].astype(np.float64), b[i:i + trozo].astype(np.float64))) for i in range(0, len(a), trozo))
+
+
 # --- El paso ---
 
 

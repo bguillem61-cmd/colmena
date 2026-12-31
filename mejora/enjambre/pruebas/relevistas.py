@@ -70,8 +70,8 @@ def corregir(_ejercicio, texto):
 
 
 def vocabulario(f):
-    """Una letra por ficha."""
-    f.write_text(json.dumps({"model": {"vocab": {chr(0xE000 + i): i for i in range(6000)}}, "decoder": {"type": "Fuse"}, "added_tokens": []}))
+    """Una letra por ficha, también para los huecos que se coge cada cual, que van de 32768 en adelante."""
+    f.write_text(json.dumps({"model": {"vocab": {chr((0xE000 if i < 6000 else 0x10000) + i): i for i in range(1 << 16)}}, "decoder": {"type": "Fuse"}, "added_tokens": []}))
 
 
 def amb(*rutas) -> dict:

@@ -518,13 +518,13 @@ def test_se_acaba_el_tiempo_con_la_ultima_vuelta_a_medias(puesta):
 def test_uno_de_cada_tantos_de_cada_equipo_y_sin_decir_cual(puesta):
     """Con `repasar_cada`, a nadie le toca de menos por mala suerte, y desde fuera no se sabe qué aporte se va a mirar."""
     p = puesta(huecos=1, repasar=0.0, repasar_cada=5)
-    m, g = p.mesa, np.ones(p.mesa.n, np.float32)
+    m = p.mesa
     for q in "ab":
         m._equipo(q)
     cuales = []
     for i in range(50):
         antes = len(m.repasos)
-        m._quiza_repasar({"cab": {"equipo": "a", "paso": 0}, "g": g, "raro": False, "archivo": f"x{i}"})
+        m._quiza_repasar({"cab": {"equipo": "a", "paso": 0}, "g": True, "raro": False, "archivo": f"x{i}"})
         cuales.append(len(m.repasos) > antes)
     assert all(sum(cuales[i:i + 5]) == 1 for i in range(0, 50, 5)) and len({tuple(cuales[i:i + 5]) for i in range(0, 50, 5)}) > 1
     assert not {"van", "toca", "sorteos"} & set(json.dumps(m.estado()).replace('"', " ").split())

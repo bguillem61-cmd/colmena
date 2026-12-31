@@ -13,6 +13,7 @@ estuviera la nuestra y se apagara, la carrera se pararía.
 - Que se pueda entrar en él desde internet, por un puerto que elijas.
 - Sitio en el disco: 20 GB libres para empezar, y mejor 100. Cada paso ocupa unos 20 MB, y cada entrega de un equipo, otros 20. En una semana son
   unos 16 GB, más unos 8 por cada equipo que enseñe sin parar. Si quedan menos de 10 GB libres, la mesa se cierra sola y lo dice.
+  Cuando empieza otra carrera, de la que acabó borra lo que ocupa y guarda los registros y lo aprendido.
 - Una buena línea de subida: las demás mesas copian de la que manda.
 
 Mejor un servidor que tu casa, porque su dirección de internet la verá cualquiera.

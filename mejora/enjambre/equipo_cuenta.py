@@ -153,7 +153,7 @@ class Guia:
         otra = cad.copia() if sigue else cad.hasta(k)
         for e in es:
             otra.comprobar(e)
-            if e.pocos and self.viva > e.c["ms"] / 1000 - cad.larga / 2 and time.time() - self.viva < 2 * cad.larga:
+            if e.pocos and otra.manda == antes and self.viva > e.c["ms"] / 1000 - cad.larga / 2 and time.time() - self.viva < 2 * cad.larga:
                 raise rl.Paciencia("un relevo que votan pocos, y yo sí he oído a la que manda")
             otra.sumar(e)
         if not sigue and (len(cad.es) - max(k, self.heredados) > self.r["ventana"] or not ca.mejor(cad, otra) or not self.oigo and time.monotonic() - self.oida < self.r["calla"]):
@@ -492,18 +492,17 @@ class LineaCuenta(eq.Linea):
 
     def _nada(self, **mas) -> dict:
         """Lo que contestaría una mesa sin trabajo que dar, con lo que sé yo. Lo que queda de carrera también sale de la cadena."""
-        cad, a, quedan = self.guia.cad, self.conf["ajustes"], None
-        if a["minutos"]:
-            quedan = max(0.0, 60 * a["minutos"] - cad.usados - (max(0.0, self.guia.hora() - cad.ms / 1000) if cad.es else 0.0))
-        if cad.r["hasta"]:
-            quedan = max(0.0, min(math.inf if quedan is None else quedan, cad.r["hasta"] / 1000 - self.guia.hora()))
-        return {"fin": False, "paso": cad.paso, "huecos": [], "repaso": None, "quedan": quedan, "huella": cad.huella or None} | mas
+        cad = self.guia.cad
+        return {"fin": False, "paso": cad.paso, "huecos": [], "repaso": None, "quedan": cad.para_trabajar(self.guia.hora()), "huella": cad.huella or None} | mas
 
     def _huecos(self, cuantos: int) -> dict:
         """Lo siguiente que hacer: un repaso que me ha tocado, lo que me dé la mesa o, si tengo historia y ella no me da nada, mis propios huecos."""
         g = self.guia
         if r := g.repaso():
             return self._nada(repaso=r)
+        if g.cad.solo_repasos and not g.cad.fin:
+            self.guia.dice("final", "la carrera está acabando: ya no se reparte trabajo, solo se comprueba lo hecho")
+            return self._nada()
         if g.cad.manda in g.tramposas:
             raise eq.Rechazado(503, "la que manda hace trampas: espero a que se elija otra")
         try:
@@ -514,7 +513,7 @@ class LineaCuenta(eq.Linea):
             if isinstance(e, eq.Rechazado) or not g.con_historia() or time.monotonic() - g.alguna > max(self.paciencia, 3 * g.r["espera_larga"]):
                 raise
             raise eq.Rechazado(503, f"no llego a la que manda: {e}") from None
-        if cuantos and not (r["huecos"] or r["fin"] or r.get("esperando") or g.cad.solo_repasos(r["quedan"])) and g.me_deja_sin(r["paso"]):
+        if cuantos and not (r["huecos"] or r["fin"] or r.get("esperando") or r["quedan"] == 0) and g.me_deja_sin(r["paso"]):
             return self._propios(cuantos) or r
         return r
 
@@ -544,7 +543,7 @@ class LineaCuenta(eq.Linea):
     def _propios(self, cuantos: int) -> dict | None:
         """Los huecos que me tocan sin que me los dé nadie, una vez en cada paso: la que manda no puede dejar parado a quien tiene historia."""
         cad = self.guia.cad
-        if cuantos < 1 or cad.fin or cad.paso in self.solos or not self.guia.con_historia() or cad.solo_repasos(self._nada()["quedan"]):
+        if cuantos < 1 or cad.fin or cad.paso in self.solos or not self.guia.con_historia() or self._nada()["quedan"] == 0:
             return None
         self.solos.add(cad.paso)
         js = list(ca.propios(self.carrera, self.nombre, cad.paso))[:cuantos]

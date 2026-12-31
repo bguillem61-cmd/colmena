@@ -125,7 +125,10 @@ class Notas:
         self.puestas += 1
         if y["x"] != "eog" or not y["f"]:
             return 0
-        n = self.corregir(self.banco[e], self.texto(y["f"]))
+        try:
+            n = self.corregir(self.banco[e], self.texto(y["f"]))
+        except Exception:  # noqa: BLE001  una respuesta que el corrector no puede ni leer no está bien, y no para lo de los demás
+            return 0
         return int(bool(n.robusta) and bool(n.limpia))
 
     def verdad(self, cab: dict) -> bool:
@@ -187,17 +190,18 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
 
 
 def _suyas(d: Path, x: dict, notas: Notas) -> bool:
-    """Las respuestas de un aporte: que sean las del apunte (si no, Falsa) y si las notas que dice son las que son."""
+    """Las respuestas de un aporte: que el fichero sea el del apunte (si no, Falsa), y si son de quien dice, se entienden y llevan las notas que son. Lo que esté mal dentro es cosa de quien lo firmó:
+    si por eso no cuadrara la carrera entera, un solo aporte mal escrito dejaría sin cobrar a todos."""
     f = d / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json")
     pide(f.exists() or (z := f.with_name(f.name + ".gz")).exists(), f"falta {f.name}")
     b = f.read_bytes() if f.exists() else gzip.decompress(z.read_bytes())  # un puesto las guarda comprimidas
     pide(cu.sha(b) == x["resp"], f"{f.name} no es lo que se entregó")
     try:
         cab = json.loads(b)
-        pide(cab["equipo"] == x["cuenta"] and cab["paso"] == x["paso"] and [h["j"] for h in cab["huecos"]] == x["js"], f"{f.name} no es de quien dice, o es de otros ejercicios")
-        return notas.verdad(cab)
-    except (KeyError, TypeError, IndexError, ValueError) as e:  # las que siguen no lo habrían admitido
-        raise e if isinstance(e, Falsa) else Falsa(f"{f.name} no se entiende: {type(e).__name__}") from None
+        ca.leer_respuestas(cab, notas.a)
+        return cab["equipo"] == x["cuenta"] and cab["paso"] == x["paso"] and [h["j"] for h in cab["huecos"]] == x["js"] and notas.verdad(cab)
+    except Exception:  # noqa: BLE001  sea lo que sea lo que haya escrito
+        return False
 
 
 def main() -> int:

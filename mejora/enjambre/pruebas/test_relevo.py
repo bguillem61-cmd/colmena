@@ -112,10 +112,23 @@ def test_al_final_solo_se_repasa(sitio):
     for e in es:
         e.join(40)
     cad = a.mesa.cad
-    ultimos = [e.c for antes, e in zip(cad.es, cad.es[1:]) if antes.c["ms"] >= fin - 1000 * ca.FINAL * cad.a["segundos"]]
-    assert cad.fin and len(ultimos) >= 2 and not any(c["repartidos"] or any(x["paso"] >= c["paso"] for x in c["aportes"] + c["espera"]) for c in ultimos)
+    ultimos = [(cad.hasta(n), e) for n, e in enumerate(cad.es) if cad.hasta(n).solo_repasos]
+    assert cad.fin and len(ultimos) >= 3 and ultimos[-1][1] is cad.es[-1] and not any(e.c["repartidos"] or e.c["aportes"] or e.c["espera"] for _, e in ultimos)
+    # Aunque la mesa quisiera: con un aporte nuevo dentro, el apunte no vale. En una carrera de antes de esta regla, sí.
+    antes, e = ultimos[0]
+    x = next(y for z in cad.es for y in z.c["aportes"]) | {"id": "5" * 64, "paso": antes.paso - 1, "js": [ca.propios(cad.carrera, es[0].cuenta.dir, antes.paso - 1)[-1]], "mv": -1, "utiles": 1, "cuenta": es[0].cuenta.dir, "ms": e.c["ms"]}
+    malo = ca.leer_apunte(sitio.cuenta.sellar("enjambre/paso", e.c | {"aportes": [x | {"nombre": ca.nombre_de(antes.paso, x["cuenta"], e.c["ms"], x["id"])}]}))
+    with pytest.raises(cu.Falsa, match="en los últimos pasos solo se repasa"):
+        antes.comprobar(malo)
+    antes.conf = cad.conf | {"relevo": {k: v for k, v in cad.conf["relevo"].items() if k != "final"}}
+    antes.comprobar(malo)
     assert all(x["mv"] >= 0 for e in cad.es for x in e.c["aportes"] + e.c["espera"]) and not a.mesa.quejas
     assert not cad.sin_sortear and not cad.juicios and not cad.esperan and len(cad.ids) > 20
+    # Y los honrados no pierden nada: todo lo que enseña algo se paga, porque alguien lo repasó o porque no le tocó y después hubo tiempo de sobra.
+    from premios import semana
+    apuntes = [semana.eslabon(l) for l in (a.mesa.dir / "apuntes.jsonl").read_bytes().split(b"\n") if l]
+    pagan = semana.sin_tocar(semana.ajustes((a.mesa.dir / "mesa.json").read_bytes()), apuntes) | {r[0] for e in apuntes for r in e["repasos"]}
+    assert not [x["nombre"] for e in apuntes for x in e["aportes"] if x["utiles"] and x["id"] not in pagan]
 
 
 def test_una_carrera_sigue_desde_lo_ya_aprendido(sitio, tmp_path):

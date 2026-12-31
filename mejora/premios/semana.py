@@ -24,7 +24,7 @@ APORTE = re.compile(r"[0-9]{6,9}-(0x[0-9a-f]{40})-([0-9]{18})\.sobre")
 # qué se da por bueno, y con qué modelo.
 APARTE = {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras"}
 APARTE_AJUSTES = {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", "segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}
-APARTE_RELEVO = {"primera", "desde", "hasta"}
+APARTE_RELEVO = {"primera", "desde", "hasta", "final"}
 
 
 class NoVale(ValueError):
@@ -123,9 +123,10 @@ def cadena(carpeta, ultimo: str) -> tuple[dict, list[dict]]:
 
 
 def sin_tocar(conf: dict, es: list[dict]) -> set[str]:
-    """Los aportes que cuentan sin que los haya repasado nadie: los que ya entraron en un sorteo de la cadena y no les tocó. Lo del final, que no llega a sortearse, y lo que tocaba repasar y
-    no repasó nadie, no: se pagaría lo que nadie ha podido mirar. Es el sorteo de enjambre/cadena.py, con lo justo para esto."""
-    urna, abiertos, limpias, seguidos, fuera, esperan, salvados, paso = [], {}, set(), {}, set(), set(), set(), 0
+    """Los aportes que cuentan sin que los haya repasado nadie: los que ya entraron en un sorteo de la cadena, no les tocó, y después hubo al menos dos pasos más. Lo del final, que no llega a
+    sortearse, y lo que tocaba repasar y no repasó nadie, no: se pagaría lo que nadie ha podido mirar. Y sin esos dos pasos, a quien le tocara no le habría pasado nada: no habría dado tiempo a
+    echarle, y sería una lotería gratis. Es el sorteo de enjambre/cadena.py, con lo justo para esto."""
+    urna, abiertos, limpias, seguidos, fuera, esperan, salvados, paso = [], {}, set(), {}, set(), set(), {}, 0
     for e in (e for e in es if e["paso"]):
         for ronda, azar in e["azar"]:
             while urna and urna[0][0] == ronda:
@@ -137,10 +138,10 @@ def sin_tocar(conf: dict, es: list[dict]) -> set[str]:
                 numero = int(hashlib.sha256(f"rv1/enjambre/suerte\n{azar}\nrepaso\n{i}".encode()).hexdigest()[:13], 16)
                 if siempre or primero or seguidos.get(q, 0) >= 9 or numero < conf["repasa"] * 2**52:
                     abiertos[i], seguidos[q] = {"cuenta": q, "paso": x["paso"], "dicen": {}}, 0
-                    salvados.discard(i)
+                    salvados.pop(i, None)
                 else:
                     seguidos[q] = seguidos.get(q, 0) + 1
-                    salvados.add(i)
+                    salvados[i] = paso
         for de, por, bien, _ in e["repasos"]:
             if j := abiertos.get(de):
                 j["dicen"][por] = bien
@@ -167,7 +168,7 @@ def sin_tocar(conf: dict, es: list[dict]) -> set[str]:
             if j["paso"] < paso - conf["vence"]:
                 limpias.discard(j["cuenta"])
                 del abiertos[i]
-    return salvados
+    return {i for i, en in salvados.items() if paso - en > 2}
 
 
 def ensenado(carpeta, ultimo: str, desde: int, hasta: int, malas=(), no_cobra=lambda c: False) -> dict[str, int]:
