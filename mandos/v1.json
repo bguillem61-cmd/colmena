@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798694985,
-   "modo": "ya",
-   "orden": "export PIDE=98694965926; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"firm|cuentas|pagad|puestos no|pagos|ocup\" /w/r/verdad/puerta.log | tail -4 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-260' 25; python3 -c 'print(\"hecho 98694965926\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "11673521b856b9032038bdf570c16fea424f459cfda580d8f6b8364622ed020c"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798695058,
    "modo": "ya",
    "orden": "export PIDE=98695058316; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"pagadas)\" /w/r/verdad/puerta.log | tail -1 | cut -c1-1500; echo; grep -a \"historia)\" /w/r/verdad/puerta.log | tail -1 | cut -c1-900; echo; ls /w/puerta/04d618c579 /w/puerta/04d618c579/* -d | head -40; du -sh /w/puerta/04d618c579/* | sort -h | tail -12' 35; python3 -c 'print(\"hecho 98695058316\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "4e91ce034df27cd1dafacb4f2afdddc5d7412b872cca6474e129c305266695d0"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798695858,
+   "modo": "ya",
+   "orden": "export PIDE=98695854249; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -av \"IA no arranca\\|Comprobando\" /w/r/verdad/puerta.log | tail -2 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-260' 25; python3 -c 'print(\"hecho 98695854249\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "761e03ef4fc7c9440fb38a0412ef42d58f1641aba98f78c6b30697e95e90ba3e"
   }
  ]
 }
