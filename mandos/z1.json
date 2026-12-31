@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798698937,
-   "modo": "ya",
-   "orden": "export PIDE=98698932343; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/sigue.log | iconv -c -t ascii//TRANSLIT; tail -4 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-220' 30; python3 -c 'print(\"hecho 98698932343\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "81d5b6fc5cb7f2426b363ffc3d3aad30185e185ff82ffc03bfa2774c6ca38e88"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798699146,
    "modo": "ya",
    "orden": "export PIDE=98699145974; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/sigue.log | iconv -c -t ascii//TRANSLIT; tail -3 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-220; tail -c 300 /w/mesa/mesas/*/diario.jsonl | head -c 600' 30; python3 -c 'print(\"hecho 98699145974\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "0fcc1338eb7c5f7cd3b75f8823c5a1bfef0e77a4063410553b17753dfd2a9d8f"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798699408,
+   "modo": "ya",
+   "orden": "export PIDE=98699408460; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py sh 'cp /w/verdad/red-mesa /w/red-mesa; chmod 755 /w/red-mesa'; python3 maquina.py lanza mesa -- /w/red-mesa mesa --red /w/red/red.json --datos /w/mesa2 --url http://123-21-167-89.sslip.io:40559 --puerto 8090 --si; python3 -c 'print(\"hecho 98699408460\")'",
+   "paquete": "mandos/z1-1798699408.tgz",
+   "sha": "b76e0d02e27a20900acb0bc59b43b7a7c0f082f74e3f199bc0c93e7a8beccf07",
+   "firma": "7f5fa5f12c679ffa2feac37d28f42d1c4114d9de8ad88e0169f7697cc7d9ebd4"
   }
  ]
 }
