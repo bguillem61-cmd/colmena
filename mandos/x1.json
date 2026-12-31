@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "x1",
-   "numero": 1798707405,
-   "modo": "ya",
-   "orden": "export PIDE=98707404262; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -5 /w/r/verdad/ensena.log | cut -c1-260; tail -3 /w/r/verdad/mesa.log | cut -c1-240; tail -c 700 /w/ensena/ensenar/registro.txt; echo; tail -4 /w/ensena/registro.txt | cut -c1-240; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707404262\")'",
-   "paquete": "mandos/x1-1798707405.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "2a80e7ed846f48cde4f5c2f08d449661a7dd02c37e8a164bfd840596d72775a5"
-  },
-  {
-   "nombre": "x1",
    "numero": 1798707453,
    "modo": "ya",
    "orden": "export PIDE=98707452984; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a \"aport\\|paso\\|entreg\\|examen\\|escrib\\|antes:\\|despues:\\|dentro\" /w/r/verdad/ensena.log /w/ensena/ensenar/registro.txt /w/ensena/registro.txt /w/r/verdad/mesa.log | tail -12 | cut -c1-280; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707452984\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/x1-1798707637.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "978e8832afa76f77269d1697e7707b4696069b6fd3b163865e199212f19db3b5"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798707715,
+   "modo": "ya",
+   "orden": "export PIDE=98707714423; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/ensena.log | cut -c1-240; tail -2 /w/r/verdad/mesa.log | cut -c1-240; tail -c 900 /w/ensena/ensenar/registro.txt; echo; tail -3 /w/ensena/registro.txt | cut -c1-240; nvidia-smi --query-gpu=memory.used,utilization.gpu,power.draw --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707714423\")'",
+   "paquete": "mandos/x1-1798707715.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "5c7ff45ad6a2c7e8cc27fdf9901f533b8f111dbc92e638fe9135aff2e5df0a5e"
   }
  ]
 }
