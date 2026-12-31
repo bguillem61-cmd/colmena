@@ -484,6 +484,9 @@ func (azarDeRonda) Pedir(_ context.Context, r uint64) (azar.Valor, error) {
 // Con el puerto ocupado por otro programa no se lanza nada: se dice cuál es y qué hacer, y en cuanto queda libre se sigue. Un servidor, además, avisa a los demás de que ahora no lleva mesa: su turno
 // de abrir lo coge otro, y no se dan por malas las carreras que ya tenía.
 func TestElPuertoDeLaMesaEstaOcupado(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("fuera de Linux no se lanza ninguna mesa, y en un Mac dos programas pueden escuchar a la vez en el mismo puerto")
+	}
 	var otro net.Listener
 	puerto := 20000 // de los que el sistema no da a cualquiera que salga a internet: si no, al soltarlo se lo puede quedar otro
 	for ; otro == nil && puerto < 32000; puerto++ {

@@ -283,7 +283,7 @@ def poner_nota(d, red, fred, R, k, x, conf, serv, puertos):
 def firmada(que, f, R):
     """Espera a que haya firmas bastantes. Si no llegan, dice por qué no firma cada puesto."""
     try:
-        r.espera(que, f, 60)
+        r.espera(que, f, 240)
     except SystemExit:
         for p in R["puestos"]:
             print(f"    {p['url']}: {[(a.get('por_que') or 'firma') for a in json.loads(r.get(p['url'] + '/v1/acciones'))['acciones']]}", flush=True)
