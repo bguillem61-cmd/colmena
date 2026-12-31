@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798686339,
-   "modo": "ya",
-   "orden": "export PIDE=98686338166; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"asunto=acciones\\|decisiones de los puestos\" /w/r/verdad/serv-?.log | tail -3 | cut -c1-700; ps -o args= -C red | cut -c1-600 | head -2; grep -ac . /w/r/verdad/serv-?.log' 25; python3 -c 'print(\"hecho 98686338166\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "6078a46fd512b3053749fb383b0efa783b603c02ca4ba1b7cfa9db10ea62cce0"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798686382,
    "modo": "ya",
    "orden": "export PIDE=98686381375; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w/serv/b/04d618c579/puesto4 | head; cd /w/serv/b/04d618c579/puesto4; ls -la; python3 - <<P\nimport sqlite3,glob\nfor f in glob.glob(\"/w/serv/b/04d618c579/puesto4/*\"):\n    try:\n        c=sqlite3.connect(\"file:\"+f+\"?mode=ro\",uri=True); print(f,[r[0] for r in c.execute(\"select name from sqlite_master where type=\\\"table\\\"\")][:30])\n    except Exception as e: print(f,e)\nP' 25; python3 -c 'print(\"hecho 98686381375\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "309e918938cb80617b4e9449544c35e83ff9ca3bfeafd434fc7e69cfc7bb4a1a"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798686978,
+   "modo": "ya",
+   "orden": "export PIDE=98686976052; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98686976052\")'",
+   "paquete": "mandos/c5-1798686978.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "be022638e27a3ff0ca8a8984bcdba53db9b084a1314d3ff18d3c3595b78c3b3d"
   }
  ]
 }
