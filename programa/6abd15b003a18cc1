@@ -1,0 +1,3 @@
+#!/bin/bash
+echo 'soy un programa que no arranca'
+exit 1
