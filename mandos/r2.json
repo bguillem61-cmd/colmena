@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r2",
-   "numero": 1798712152,
-   "modo": "ya",
-   "orden": "export PIDE=98712151603; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/r/verdad/ensena.log | cut -c1-200; grep -a \"aprendido:\\|acabado\" /w/ensena/ensenar/registro.txt | tail -3 | cut -c1-200' 60; python3 -c 'print(\"hecho 98712151603\")'",
-   "paquete": "mandos/r2-1798712152.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "dcfe39a3432dac89df65e79bef7af4a5506ade52f7ddac083e3e85a7f7116f26"
-  },
-  {
-   "nombre": "r2",
    "numero": 1798712208,
    "modo": "ya",
    "orden": "export PIDE=98712208036; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'L=$(grep -an \"ha acabado con -6\" /w/ensena/ensenar/registro.txt | tail -1 | cut -d: -f1); echo linea $L; grep -an \"ha acabado con\" /w/ensena/ensenar/registro.txt | cut -c1-60; sed -n \"$((L-24)),$((L+1))p\" /w/ensena/ensenar/registro.txt | cut -c1-105 | tac | head -24; ls -t /w/ensena/ensenar | head -12 | tr \"\\n\" \" \"' 60; python3 -c 'print(\"hecho 98712208036\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r2-1798712438.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "1492ac1e59c0bc7f8d5533ea3257c4644c6d0eab05ea598dd6257dcdee4a4baa"
+  },
+  {
+   "nombre": "r2",
+   "numero": 1798712464,
+   "modo": "ya",
+   "orden": "export PIDE=98712463658; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -laR /w/ensena/ensenar/examen /w/ensena/ensenar/examenes | tail -14 | cut -c1-140; ls -lat /w/ensena/ensenar/trabajo /w/ensena/ensenar/bajado /w/ensena/ensenar/tmp 2>/dev/null | head -16 | cut -c1-140; (ss -tnp 2>/dev/null || cat /proc/net/tcp) | grep -i \"colmena\\|red\\|10009\" | head -5 | cut -c1-160; P=$(cat /proc/10009/net/dev | grep -v lo: | tail -1); sleep 3; echo \"$P\"; cat /proc/10009/net/dev | grep -v lo: | tail -1' 60; python3 -c 'print(\"hecho 98712463658\")'",
+   "paquete": "mandos/r2-1798712464.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "735c9b37f77a14821198c64e4837258d2dd99f5faf65d544e586122bdac36de5"
   }
  ]
 }
