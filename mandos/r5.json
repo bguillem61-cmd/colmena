@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r5",
-   "numero": 1798708779,
-   "modo": "ya",
-   "orden": "export PIDE=98708778855; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py lanza baja -- bash -c 'mkdir -p /w/pesos; for i in 1 2 3 4 5 6 7 8; do curl -fsSL -C - --retry 3 -o /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf && break; sleep 5; done; sha256sum /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf | cut -c1-64; ls -la /w/pesos'; python3 -c 'print(\"hecho 98708778855\")'",
-   "paquete": "mandos/r5-1798708779.tgz",
-   "sha": "c84f63796942c98d7d8b55ec33b02d14f5525d24d46a7d10437f6ed78e41682e",
-   "firma": "f74115d5e0cf5d7ca443c9a87776e90ab0f7327f76e535c8f6a5010c316f787d"
-  },
-  {
-   "nombre": "r5",
    "numero": 1798708791,
    "modo": "ya",
    "orden": "export PIDE=98708783862; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708783862\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r5-1798709003.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "af671a064c3033e75fbb3c46d7ddcbe97cb635042ecf2ec1b68a5e4665384d94"
+  },
+  {
+   "nombre": "r5",
+   "numero": 1798709105,
+   "modo": "ya",
+   "orden": "export PIDE=98709100159; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos 2>/dev/null | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98709100159\")'",
+   "paquete": "mandos/r5-1798709105.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "f5bc10dc6f5c3faac04849fd3f6c03999fed9d3d09078273e226cd3827787978"
   }
  ]
 }
