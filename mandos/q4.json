@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798698932,
-   "modo": "ya",
-   "orden": "export PIDE=98698932364; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; mkdir -p /w/ensena'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98698932364\")'",
-   "paquete": "mandos/q4-1798698932.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "55d2f36f31934bc8bbfcb930bdaeafc1eb6fd1396f131db51b9bbb1e718fe4b6"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798699240,
    "modo": "ya",
    "orden": "export PIDE=98699239670; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 25; python3 -c 'print(\"hecho 98699239670\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "e2fab9cef8628f902222b8902a7e09e3823e43626068980357bc6d84e38bf87b"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798699790,
+   "modo": "ya",
+   "orden": "export PIDE=98699790567; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/ensena/registro.txt /w/ensena/ensenar.log 2>/dev/null | cut -c1-400; ls /w/ensena | head -20; F=$(ls -t /w/ensena/*.txt /w/ensena/ensenar/*.txt | head -2); echo $F; tail -4 /w/ensena/registro.txt | cut -c1-600' 25; python3 -c 'print(\"hecho 98699790567\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "6fb88372d3249c894c9e86455158faef816dcf07c8d39760a55af3269094c12c"
   }
  ]
 }
