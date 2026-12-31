@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798678668,
-   "modo": "ya",
-   "orden": "export PIDE=98678668138; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | tail -4 | cut -c1-300; ls -t /w/resultados | head -6 | tr \"\\n\" \" \"; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 20; python3 -c 'print(\"hecho 98678668138\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "f2813cea962f006f7fce9abec1e52a18ebc0ce3e4d36144b09ce37050ca4c603"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798678882,
    "modo": "ya",
    "orden": "export PIDE=98678881449; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/resultados && tar czf /tmp/pc1.tgz pc1-notas.json notas.txt mesa-pc1.txt equipo-pc1.txt pc/pc-p1.json pc1/mesa.json pc1/estado.json pc1/manifiesto.json pc1/historia.jsonl pc1/apuntes.jsonl pc1/diario.jsonl pc1/repartos.jsonl pc1/recibidos.jsonl pc1/repasos.jsonl pc1/sucesos.jsonl 2>&1 | tail -2; ls -la /tmp/pc1.tgz; ls -la pc1/copias/*/ | tail -4'; python3 -c 'print(\"hecho 98678881449\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p1-1798678985.tgz",
    "sha": "c59cb559852143b39ac42a4852bf337c25b15b2f5f71ab238575eb33b1538335",
    "firma": "6364058ced825bf155a3b0d4a5adaa961ef048b6c55fa06a9fcedcf96d57c10c"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798679196,
+   "modo": "ya",
+   "orden": "export PIDE=98679188309; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; mkdir -p /w/ensena'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98679188309\")'",
+   "paquete": "mandos/p1-1798679196.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "30a1e7d26480dd15b015f2113fc81edfc61df4ad33b24017eded36cfc3d081c6"
   }
  ]
 }
