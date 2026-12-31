@@ -193,6 +193,8 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
 - **Lo firmado no se copia.** Lo que firma un equipo de cada aporte lleva el apunte que abrió su paso (`Cadena.lo_firmado`), y de cada repaso, el que abrió el paso en el que lo hace: en otra rama ese
   apunte no está. Sin eso, una mesa sin trabajo metía en la suya lo de los demás, y parecía que seguían con ella. Lo hecho en el paso en que se separan sí vale en las dos, que un relevo no lo tira. Las
   carreras de antes, sin `final` en sus ajustes, firman solo el aporte.
+- **Un repaso cuenta desde que se abrió el paso en que se hizo**, no desde que alguien lo apunta: no lleva hora, y su firma solo prueba que quien lo hizo había visto abrirse ese paso (`cadena._actos`). Si
+  no, una mesa a la que acaban de quitar el mando iría metiendo los que le dieron antes del voto, y parecería que quienes votaron siguen con ella.
 - **Nada se pierde.** Cada equipo guarda sus aportes hasta verlos en la cadena, y los manda otra vez a la mesa nueva; cada uno cuenta una vez, por su sha256. Los huecos los firma la mesa que los
   reparte, así que valen también para la siguiente. Y la que manda no reparte trabajo de un paso nuevo hasta que otra mesa tiene el anterior. Cada aporte dice con qué añadido se hizo (`con`): si la
   mesa nueva rehízo ese paso, no se admite. Se pierde ese lote, y no se echa a nadie porque al repasarlo no cuadre.
@@ -230,7 +232,8 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
 - Una mesa que se une rehace la carrera desde el principio: tiene que bajarse todos los aportes (unos 20 MB cada uno con el modelo grande). Y todas se los piden a la que manda: con muchas
   siguiéndola, lo que frena es su línea de subida.
 - Con menos de 30 GB libres (`relevo.POCO`), una mesa borra los gradientes de antes de la marca más vieja: desde entonces nadie puede unirse a esa carrera pidiéndoselos solo a ella. Quien llega tarde lo
-  dice y no acusa a nadie. En la memoria solo queda el añadido de ahora: los de los últimos pasos están en `.viejos`, y los números de cada aporte se leen al cerrar el paso.
+  dice y no acusa a nadie. La que ya está sigue sin ellos: de los tres últimos pasos y de los que tienen marca guarda en `.vueltas` cómo quedó todo (con enlaces: no ocupa dos veces), y desde ahí vuelve
+  atrás al cambiar de rama o tras un apagón a mitad de un paso. Con el modelo grande, todo eso son unos 3 GB. En la memoria solo queda el añadido de ahora: los de los últimos pasos están en `.viejos`, y los números de cada aporte se leen al cerrar el paso.
 - Lo que manda cualquiera se atiende con medida (`ventana.py`): lo que pasa de 64 KB no se lee sin una firma que valga, y para eso el sha256 del cuerpo va también en la cabecera `X-Resumen`; 256 MB a la vez,
   una cuarta parte como mucho para cada cuenta, y otra para todas las que aún no han hecho nada; 500 conexiones, 40 por dirección, y cuando se llenan se cierran
   las que no mueven nada; y a quien va a menos de 50 KB por segundo se le corta.
@@ -264,11 +267,14 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
 
 ## Qué no está demostrado
 
-- **Nada de esto ha corrido todavía en una tarjeta gráfica.** Las pruebas usan un modelo minúsculo con pesos al azar.
+- **Con tarjetas se ha visto, pero solo con ordenadores nuestros:** la carrera de cuatro equipos de 96 GB del 30 de diciembre de 2026 y, el 31, dos carreras seguidas en la red de
+  prueba de Arbitrum One, con una RTX 5090 y tres RTX 3090 en cuatro países, repasos entre ellos y un tramposo echado ([los números](../../docs/problema-abierto.md#5-resultados)).
+  Nunca con gente que no se conoce ni con muchos equipos a la vez. Las demás pruebas usan un modelo minúsculo con pesos al azar.
 - La invitación compartida vale para una carrera nuestra, no para una red abierta: para eso están las carreras abiertas, de más arriba.
 - Con invitación, quien monta la mesa podría apuntar cosas que no han pasado. Para descubrirlo están las respuestas y los cambios, que son públicos: cualquiera puede volver a sumar. En una
   carrera abierta lo hacen las demás mesas en cada paso.
-- El relevo se ha probado en una sola máquina, con el modelo minúsculo: no entre países ni con tarjetas.
+- El relevo se ha probado en una sola máquina, con el modelo minúsculo. Entre países y con tarjetas no tenemos ninguna prueba apuntada.
+- En una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados: en una prueba lo consiguieron cinco cuentas contra dos.
 
 ## Pruebas
 

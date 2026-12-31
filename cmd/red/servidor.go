@@ -232,9 +232,10 @@ type servidor struct {
 	// las versiones del programa que da la puerta; nil si la red no tiene Registro
 	custodia *versiones.Custodia
 	// lo que ha aprendido la red, que también da la puerta; nil si la red no tiene Registro
-	aprendido *mejoras.Custodia
-	vistas    notasVistas // las notas aprobadas de cada semana
-	memoria   memoria     // lo que se le ha querido sumar al modelo
+	aprendido  *mejoras.Custodia
+	vistas     notasVistas      // las notas aprobadas de cada semana
+	enRegistro notasRegistradas // y las que constan en el Registro, se tengan o no
+	memoria    memoria          // lo que se le ha querido sumar al modelo
 	// puertas apuntadas en el contrato Registro
 	registradas puertasRegistradas
 	enMarcha    chan struct{} // cerrado cuando los puertos están abiertos
@@ -292,7 +293,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if o.detalle {
 		nivel = slog.LevelDebug
 	}
-	s.reg = slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, s.diario), &slog.HandlerOptions{Level: nivel}))
+	s.reg = slog.New(callaAlApagar{slog.NewTextHandler(io.MultiWriter(os.Stderr, s.diario), &slog.HandlerOptions{Level: nivel}), ctx})
 	local := o.red.Perfil.Nombre == "local"
 	cl, copia, err := s.o.maquina.abrir(o.datos, nil, func(t string, err error) { s.reg.Error(t, "error", err) })
 	if err != nil {
@@ -383,7 +384,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	s.abrirCustodia()
 	s.abrirAprendido()
 	if f := s.puerta.FaltanFicheros(); len(f) > 0 {
-		s.reg.Warn("a esta puerta le faltan ficheros de la red; los demás los pedirán a otra", "faltan", strings.Join(f, ", "))
+		s.reg.Info("aquí faltan ficheros de la red: los copio de otra puerta", "faltan", strings.Join(f, ", "))
 	}
 	mirarModelos(ctx, s.vig, s.reg)
 	s.ofrecerVigencias()

@@ -127,6 +127,17 @@ func leerSerie() (s serie, err error) {
 	return s, err
 }
 
+// Aprendido dice dónde puede estar un fichero con lo aprendido: los que dejan en este disco las carreras que se han abierto aquí, y de dónde lo bajaría el programa.
+func Aprendido(datos, sha string) (ficheros, sitios []string) {
+	if len(sha) != 64 {
+		return nil, nil
+	}
+	if s, err := leerSerie(); err == nil {
+		sitios = s.Aprendido[sha].Fuentes
+	}
+	return []string{filepath.Join(CarpetaMesas(datos), "aprendido-"+sha[:16]+".safetensors")}, sitios
+}
+
 const (
 	carpetaPropia = "propia"
 	maxAprendido  = 1 << 30
@@ -233,12 +244,12 @@ func (c ConfigMesa) abrir(ctx context.Context, python, codigo, carpeta string) e
 	}
 	switch {
 	case len(c.Crear) > 0 && !c.Serie.Exige: // la persona lo ha pedido a sabiendas: es suya y la puede abrir
-		c.Dice(fmt.Sprintf("Ojo: con esos ajustes, la red no paga por enseñar en esta carrera. Su receta es %.12s… y la de la red, %.12s….", receta, c.Serie.Receta))
+		c.Dice(fmt.Sprintf("Ojo: con esos ajustes, la red no paga por enseñar en esta carrera. Los tuyos son los %.12s…, y los que paga, los %.12s….", receta, c.Serie.Receta))
 		return os.Rename(nueva, carpeta)
 	case len(c.Crear) > 0:
 		return fijo("Con esos ajustes la red no paga esta carrera, y no la abro. Si la quieres igual, añade --sin-premio.", nil)
 	}
-	return fijo(fmt.Sprintf("No abro la carrera: con lo que trae este programa sale la receta %.12s…, y la red solo paga la %.12s…. Actualiza el programa.", receta, c.Serie.Receta), nil)
+	return fijo(fmt.Sprintf("No abro la carrera: los ajustes que trae este programa ya no son los que paga la red. Actualiza el programa. Detalle: %.12s… en vez de %.12s….", receta, c.Serie.Receta), nil)
 }
 
 func recetaDe(carpeta string) (string, error) {

@@ -53,7 +53,13 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   a contestar: puede hacerlo cualquiera, y hoy nadie más lo hace. Los puestos callados se pueden ocupar a los 67 días. Con
   seis ocupados la red volvería a pagar, también lo que quedó pendiente. Lo hemos probado en una sola máquina, con programas
   nuestros haciendo de otras personas. La IA de cada ordenador seguiría funcionando todo ese tiempo.
-- Para eso hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA de hoy, 32 GB
+- Contestar sin nosotros sí lo hemos visto fuera de una sola máquina, en la red de prueba de Arbitrum One. El 31 de diciembre de 2026 matamos de golpe
+  nuestros tres servidores y borramos sus datos y sus llaves. 14 minutos después, alguien nuevo, solo con el programa, encontró en 9 segundos al servidor
+  que quedaba, que no está en ninguna lista, y le contestó. Los dos los llevábamos nosotros. Fue al segundo intento: en el primero no lo encontró, porque
+  ese servidor de prueba no tenía conexión segura (https) y el programa no miraba otras. La respuesta, una cuenta, llevaba una cifra mal.
+- Ese apagón descubrió dos fallos. La nota de una semana y su examen solo los daba nuestra puerta. Y el servidor que quedaba perdió, al reiniciarse, los ficheros
+  con los que empieza la red. Los dos se han arreglado en el programa, pero en aquella prueba se los devolvimos a mano.
+- Para volver a pagar hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA de hoy, 32 GB
   de memoria o una tarjeta gráfica de 24 GB. Al principio nadie más puede comprobarlos, y sin comprobar no cobra nadie.
 - Cada ordenador que ayuda guarda las cuentas de todas las semanas pagadas, y basta con que las conserve uno. Si no las tuviera
   nadie, la red seguiría, pero durante unas semanas solo comprobarían los puestos, y lo que alguien hubiera gastado en esas
@@ -118,8 +124,9 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - Hoy no hay ninguna puerta de otra gente apuntada en el `Registro`. **Antes de abrir la red tiene que haber varias**: mientras solo
   estén las nuestras, si desaparecemos no queda por dónde entrar.
 - Si el reloj de tu ordenador va atrasado más de dos minutos, no ves a nadie de fuera, solo a los que vienen en el programa.
-- Lo hemos probado en una sola máquina, con procesos nuestros haciendo de otra gente y con la IA de mentira
-  (`pruebas/contestar_abierto.py`). En una red de verdad, todavía no.
+- Todo esto lo hemos probado en una sola máquina, con procesos nuestros haciendo de otra gente y con la IA de mentira
+  (`pruebas/contestar_abierto.py`). En la red de prueba de Arbitrum One contestó también, con la IA de verdad, un servidor en Sudáfrica que no está en
+  ninguna lista. Era alquilado y lo llevábamos nosotros.
 
 ### Para el abogado
 
@@ -148,15 +155,19 @@ cualquiera:
   español baja un poco, 0,9 puntos de cada 100 (entre 0,1 y 1,8). En 90 tipos de ejercicio en español no hay cambio claro. Está en
   [los resultados](problema-abierto.md#5-resultados).
 - Contesta más largo que antes. En lo que practicó, de 584 a 997 trozos de palabra por respuesta: tarda más.
-- Con este modelo solo hemos hecho una carrera, en ordenadores alquilados por nosotros. No sabemos cuánto cambiaría otra. Que varios
-  equipos enseñen más que uno solo lo hemos medido con un modelo más pequeño.
+- Todo lo que ha aprendido este modelo se lo han enseñado ordenadores alquilados por nosotros, y solo hay dos exámenes de lo aprendido. El de la carrera
+  de cuatro tarjetas de 96 GB subió 39,5 puntos (de 36,8 a 42,1) en lo que practicó. El de la red de prueba, con tarjetas de casa, pasó de 52,3 a 75,8
+  aciertos de cada 100, 19,2 puntos más como poco. No sabemos cuánto cambiaría otra vez. Que varios equipos enseñen más que uno solo lo hemos medido con un
+  modelo más pequeño.
 - Más ordenadores no la hacen más rápida para quien pregunta. Sirven para enseñarle y examinarla más.
 - Que lo aprendido pase a ser la IA de todos lo deciden seis de los nueve puestos, con siete días de aviso. La nota del examen se publica
   entera, salga como salga, pero el contrato no les obliga a hacerle caso.
 - La marca que llevan los textos es una pista, no una prueba. Falla en textos cortos o reescritos.
-- Los nueve puestos podrán cambiar el modelo, con siete días de aviso. Los programas ya saben cambiar solos sin tocar lo ganado, pero en la
-  moneda de verdad los puestos no lo aprobarán hasta haber hecho un cambio entre dos modelos de verdad en la de prueba. Lo hemos
-  probado en una sola máquina con modelos de mentira. Con dos de verdad solo hemos probado que un servidor pasa de uno a otro.
+- Los nueve puestos podrán cambiar la IA, con siete días de aviso, y los programas saben pasar solos a la nueva sin tocar lo ganado. En la moneda de verdad
+  eso viene apagado: encenderlo pide una versión nueva en los nueve puestos. Hasta entonces, la IA que contesta no cambia, pero lo enseñado no se pierde: cada
+  semana sigue donde acabó la anterior. En la red de prueba, lo aprendido pasó a ser la IA de todos, también en un
+  servidor que no está en ninguna lista. Lo propusieron, lo firmaron y lo anunciaron los servidores solos. El último paso, bajar un fichero, lo hicimos a
+  mano: está arreglado, pero no lo hemos visto hacerse solo. Pasar de un modelo a otro distinto solo lo hemos probado con modelos de mentira.
 - Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: si cambia entero, durante unos días hacen falta otros 20 GB o más
   de disco. Si no caben los dos, o el nuevo pide más memoria de la que tienes, el programa te lo dice y deja de trabajar.
 - El día del cambio, la web puede estar un rato sin contestar: los equipos cierran un modelo y abren el otro, y lo hacen todos a la vez. Si alguno
@@ -166,11 +177,12 @@ cualquiera:
 
 ## Enseñar a la IA
 
-- Solo se puede desde Linux y con una tarjeta de NVIDIA de 24 GB ([qué hace falta](ensenar.md)). Con las de 12 GB todavía no funciona.
-- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, no gente que no se conoce.
-- En máquinas de verdad, dos ordenadores recién instalados, en Polonia y Argentina, enseñaron, se comprobaron uno a otro y cobraron por ello. Fue con los contratos
-  definitivos, pero con monedas que no valen nada y en una cadena de mentira nuestra. En la red pública todavía no lo hemos visto.
-- Entre dos tarjetas iguales (RTX 3090) o distintas (RTX 3090 y 5090) salió siempre lo mismo. Con otras no lo hemos medido.
+- Solo se puede desde Linux y con una tarjeta de NVIDIA de 24 GB ([qué hace falta](ensenar.md)). Con las de 12 GB va diez veces más lento, y está apagado.
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, y unos pocos a la vez. Nunca gente que no se conoce, ni muchos ordenadores.
+- El 31 de diciembre de 2026, en una red de prueba en Arbitrum One, con los contratos definitivos y monedas que no valen nada, enseñaron, se repasaron y
+  cobraron ordenadores en Corea, Polonia, Argentina y España. A uno que se inventaba las respuestas lo echó la red sola y no cobró. Dos servidores más
+  rehicieron las cuentas desde cero y les salió lo mismo. En esa red un «día» duraba 90 segundos: con días de verdad no lo hemos visto nunca.
+- Entre dos tarjetas iguales (RTX 3090) o distintas (RTX 3090 y 5090) salió siempre lo mismo. Con otras, casi nada: dos entregas rehechas en una de 12 GB, y también salieron.
 - Hoy no hay ninguna mesa de otra gente. Si solo están las nuestras y se apagan, la carrera se para.
 - **En cada carrera caben decenas de equipos, no miles.** Lo que manda es el disco de las mesas. Esto necesita cada una con el modelo grande, si cada equipo
   entrega una vez por paso, que son 15 minutos (una RTX 3090 entrega dos veces cada tres pasos, y una 5090, tres cada dos):
@@ -187,12 +199,12 @@ cualquiera:
   8.192 ejercicios: dan para unos 180 equipos con una RTX 3090, o para 60 con una 5090. Con más, cada uno tiene menos y espera ratos sin hacer nada. Si le quedan menos de 30 GB libres en el
   disco, borra lo que ocupa de hace más de unas 14 horas; desde entonces, una mesa nueva ya no puede entrar en esa carrera y espera a la siguiente. Y si aun así
   quedan menos de 10 GB, se cierra, y si mandaba, otra toma el mando. Si les pasa a todas, la carrera se para hasta la semana siguiente.
-- **Al empezar, las carreras las llevará un solo servidor nuestro.** Para eso hacen falta 4 GB de memoria, 20 GB libres para empezar y 100 o más para aguantar la semana
+- **Al empezar, las carreras las llevará un solo servidor nuestro,** el mismo que contesta a las personas y comprueba el trabajo. Para llevarlas hacen falta 4 GB de memoria, 20 GB libres para empezar y 100 o más para aguantar la semana
   ([qué máquina hace falta](montar-una-puerta.md)). Los demás servidores con puestos solo guardan los registros con los que se paga. Si ese se apaga y nadie más pone
-  una mesa, se deja de enseñar hasta que vuelva: contestar y pagar siguen. Quien quiera que la red no dependa de nosotros, lo que más ayuda es que
-  [ponga una mesa](poner-una-mesa.md).
+  una mesa ni se ofrece a contestar, se deja de enseñar y de contestar hasta que vuelva. Lo que ya estaba comprobado se sigue pagando. Quien quiera que la red
+  no dependa de nosotros, lo que más ayuda es que [ponga una mesa](poner-una-mesa.md) o [conteste](contestar.md).
 - Las carreras las abren solos los servidores que llevan puestos y pueden con una mesa. Si ninguno puede, o si se apagan todos, no sale
-  ninguna hasta que la abra alguien a mano. Lo hemos probado en una sola máquina, con una cadena de mentira, un modelo minúsculo y semanas de minuto y medio.
+  ninguna hasta que la abra alguien a mano. Lo hemos visto en la red de prueba de Arbitrum One, con semanas de diez minutos y medio.
 - Cuánto se crea por enseñar depende de la nota de un examen. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad
   de esa IA solo lo sabe quien tenga una tarjeta grande y las repita. Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo
   podrían aprobar una falsa.
@@ -264,6 +276,14 @@ cualquiera:
   mayores son el 10 % del trabajo. Con 600, el 1,2 % (calculado). Con siete puestos decidiría quién cobra, y solo la podría sacar una
   mayoría que firmara a tiempo. Es la consecuencia de no elegir nosotros quién entra.
 
+## Seguridad
+
+- Nadie de fuera ha revisado el programa ni los contratos.
+- Una IA de las que hacen el programa lo estuvo atacando una noche entera. Encontró 25 ataques que funcionaban o podían funcionar. Los 25 están cerrados y
+  repetidos contra el arreglo: `pruebas/ataques-31/correr.sh`. Que no encontrara más no quiere decir que no haya más.
+- Queda abierto: trece direcciones de internet que no firman nada frenan las mesas. En una prueba, de 45 pasos a unos 33 en el mismo rato.
+- Queda abierto: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados. En una prueba lo consiguieron cinco cuentas contra dos.
+
 ## La moneda
 
 - Mientras la página «Estado» no enseñe sus contratos, la moneda todavía no existe. Lo que sigue es cómo será.
@@ -288,15 +308,15 @@ cualquiera:
   las personas no cuenta. Quien llega tarde tiene que superar todo lo que ganó quien lo tenía.
 - Tu dirección, tus horas de trabajo y tus monedas quedan públicas para siempre.
 - Los contratos los ha escrito y revisado una IA. No ha habido auditoría externa ni revisión de un abogado.
-- Para probar los envíos entre personas usamos otra moneda aparte, «PRUEBA CERRADA SIN VALOR» (PRUEBA), solo con carteras del
-  proyecto: sus puestos no admiten otras. Se queda en la cadena para siempre porque nadie puede borrarla. No es la
-  de verdad y no debe usarla nadie.
+- Para probar usamos otras dos monedas aparte, una del 30 y otra del 31 de diciembre de 2026. Las dos se llaman «PRUEBA CERRADA SIN VALOR» (PRUEBA), y solo las
+  tienen carteras del proyecto y los contratos de esas pruebas. Se quedan en la cadena para siempre, porque nadie puede borrarlas. No son la de verdad y no debe usarlas nadie.
 
 ## Tamaño
 
 - Millones de ordenadores solo se han simulado. Con los discos y repasos de hoy el límite real está entre cientos y
   unos pocos miles.
 - Los nueve puestos usan el mismo programa: un fallo suyo afectaría a todos a la vez.
+- Los servidores con los que se quiere abrir, en DigitalOcean, en Akamai y en OVH, no se han encendido nunca. La red de prueba iba en máquinas alquiladas por horas.
 
 ## Instalación
 

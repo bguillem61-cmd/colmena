@@ -16,6 +16,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -23,6 +24,7 @@ import (
 	"time"
 
 	"colmena/interno/cadena"
+	"colmena/interno/descarga"
 	"colmena/interno/motor"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
@@ -642,6 +644,9 @@ func TestPaquetesDeLasDosListas(t *testing.T) {
 
 // guion escribe un programa de Python que hace de equipo. Sin Python en el ordenador, la prueba se salta.
 func guion(t *testing.T, codigo string) (python, carpeta string) {
+	if runtime.GOOS != "linux" {
+		t.Skip("fuera de Linux no se lanza el proceso que enseña: lo que se dice entonces lo mira proceso_otros_test.go")
+	}
 	python = "/usr/bin/python3"
 	if !existeFichero(python) {
 		if python = "/usr/local/bin/python3"; !existeFichero(python) {
@@ -869,5 +874,36 @@ func TestRutasEnteras(t *testing.T) {
 	}
 	if x := ultima("Traceback…\n  File \"x.py\"\n    ^^^^\nFileNotFoundError: no está c.json\n"); x != "FileNotFoundError: no está c.json" {
 		t.Fatal(x)
+	}
+}
+
+// Desde la segunda vez el modelo ya está en el disco, y lo que tarda es repasarlo entero. Decir que se baja, con 22 GB, asusta a cualquiera.
+func TestNoDiceQueBajaLoQueYaEsta(t *testing.T) {
+	var man tipos.Manifiesto
+	man.Modelo.Archivo, man.Modelo.Bytes, man.Modelo.Sha256 = "m.gguf", 1000, strings.Repeat("a", 64)
+	for _, c := range []struct {
+		hay   int
+		fases string
+	}{{0, Bajando}, {500, Bajando}, {1000, Comprobando}} {
+		d := t.TempDir()
+		if err := errors.Join(os.MkdirAll(descarga.CarpetaModelos(d), 0o755), os.WriteFile(filepath.Join(descarga.CarpetaModelos(d), "m.gguf"), make([]byte, c.hay), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+		x := &Ensenador{cambio: make(chan struct{})}
+		ctx, fin := context.WithCancel(t.Context())
+		fin()
+		nuevoPreparador(d, x.avance, x.fase).todo(ctx, man)
+		if e := x.Estado(); e.Fase != c.fases {
+			t.Errorf("con %d de 1000 dice «%s»", c.hay, Frase(e))
+		}
+	}
+	x := &Ensenador{cambio: make(chan struct{})}
+	x.avance(5, 10)
+	if e := x.Estado(); e.Fase != Bajando || e.Progreso == nil {
+		t.Errorf("%+v", e)
+	}
+	x.avance(10, 10)
+	if e := x.Estado(); e.Fase != Comprobando {
+		t.Errorf("ya está todo, y dice «%s»", Frase(e))
 	}
 }

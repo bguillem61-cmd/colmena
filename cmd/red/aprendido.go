@@ -6,6 +6,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,14 +40,14 @@ func (s *servidor) abrirAprendido() {
 		return
 	}
 	s.aprendido = mejoras.NuevaCustodia(mejoras.ConfigCustodia{Red: s.o.red, Dir: filepath.Join(s.carpetaRed(), "aprendido"), Cadena: s.cadena, Puerta: s.puerta, Puertas: s.sil.Puertas,
-		HTTP: enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), Traer: s.traer, Bajar: s.bajadas.Fichero, Lista: s.vig.Lista, Permitidas: s.vigenciasPermitidas, Nota: s.notaSinUsar, Mesas: s.mesas,
+		HTTP: enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), Traer: s.traer, Bajar: s.bajadas.Fichero, Lista: s.vig.Lista, Permitidas: s.vigenciasPermitidas, Nota: s.notaSinUsar, Notas: s.notasAprobadas, Mesas: s.mesas,
 		Finales: func(ctx context.Context) map[string]string {
 			m := map[string]string{}
 			for _, f := range ensenar.Finales(ctx, s.carpetaRed()) {
 				m[f.Sha256] = f.Ruta
 			}
 			return m
-		}, Registro: s.reg})
+		}, Sabe: func(sha string) ([]string, []string) { return ensenar.Aprendido(s.carpetaRed(), sha) }, Registro: s.reg})
 }
 
 func (s *servidor) guardarAprendido(ctx context.Context) error {
@@ -81,6 +82,50 @@ func (s *servidor) notaSinUsar(ctx context.Context) (*notas.Aprobada, error) {
 		return nil, nil
 	}
 	return n, err
+}
+
+// notasRegistradas recuerda lo que ya no puede cambiar de las notas que hay en el Registro.
+type notasRegistradas struct {
+	mu sync.Mutex
+	m  map[int64]mejoras.Donde
+}
+
+// notasAprobadas son las notas de las semanas que todavía se miran, de la más nueva a la más vieja, con dónde se publicaron. No hace falta haber conseguido su fichero.
+func (s *servidor) notasAprobadas(ctx context.Context) (l []mejoras.Donde, err error) {
+	c, p, v := s.o.red.Contratos, s.o.red.Perfil, &s.enRegistro
+	if p.Ensenar.Parte == 0 {
+		return nil, nil
+	}
+	ahora, err := s.cadena.Ahora(ctx) // antes que lo demás: hasta entonces no falta nada
+	if err != nil {
+		return nil, err
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.m == nil {
+		v.m = map[int64]mejoras.Donde{}
+	}
+	hoy := max(ahora-c.Genesis, 0) / p.Epoca()
+	for e := hoy; e >= 0 && e > hoy-mejoras.SemanasDeNota; e-- {
+		d, sabida := v.m[e]
+		if !sabida {
+			a, err := s.cadena.Aprobado(ctx, notas.Clave(uint32(e)))
+			if err != nil {
+				return l, err
+			}
+			madura := c.Genesis + (e+1)*p.Epoca() + libro.DiasMadurez*p.Dia
+			if a.Cuando != 0 && a.Cuando < madura {
+				d = mejoras.Donde{Sha256: hex.EncodeToString(a.SHA256[:]), Direccion: a.URI}
+			}
+			if a.Cuando != 0 || ahora >= madura {
+				v.m[e] = d
+			}
+		}
+		if d.Sha256 != "" {
+			l = append(l, d)
+		}
+	}
+	return l, nil
 }
 
 // notasVistas de cada semana. Lo que ya no puede cambiar no se vuelve a preguntar a la cadena, y lo demás, solo de vez en cuando.

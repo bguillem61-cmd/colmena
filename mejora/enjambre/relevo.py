@@ -60,6 +60,7 @@ DUROS = (400, 403, 404, 409, 410, 413)  # con estos códigos la mesa dice que al
 CLAVES = Path.home() / ".colmena" / "claves"  # donde nace la clave de una mesa si no se dice otro sitio: lejos de los resultados, que se publican
 DE_LA_CADENA = ("aporte", "fuera", "deshecho", "relevo")  # sucesos que salen de los apuntes: al rehacer se vuelven a escribir
 MARCAS = 3  # cada `copia_cada` pasos se guarda cómo iba todo, y se guardan estas: para quitar lo de un echado sin volver al principio
+VUELTAS = 3  # de los últimos pasos se guarda, además, todo lo que hace falta para seguir desde ahí
 POCO, BASTANTE = 30_000_000_000, 40_000_000_000  # bytes libres en el disco: con menos de lo primero se borra lo que ocupa de lo más viejo, hasta tener lo segundo
 UNA_VEZ = ("entra", "listo", "empieza")  # los ve la que manda; las que siguen los deducen del primer aporte
 
@@ -264,6 +265,7 @@ class MesaRelevo(ms.Mesa):
         self.lista = self.cambiando = False  # hasta no mirar si hay una cadena mejor que la mía, y mientras me paso a otra, no mando
         for x in ("repasos", "cambios", "previos"):
             (d / "aportes" / x).mkdir(parents=True, exist_ok=True)
+        self.vueltas = d / ".vueltas"
         super().__init__(carpeta, "", publica)
         self._leer_disco()
 
@@ -357,23 +359,88 @@ class MesaRelevo(ms.Mesa):
                 self.sobres[r["id"]] = self.dir / "aportes" / "repasos" / f"{r['id']}.sobre"
             self.sobres[e.c["cambio"]] = self.dir / "aportes" / "cambios" / e.c["cambio"]
 
+    def _guardar(self) -> None:
+        """El estado de siempre y, aparte, cómo quedó todo después de este paso: de los últimos y de los que tienen marca. Volver atrás un apunte, al dejar una rama por otra o tras un apagón a mitad de
+        un paso, no puede ser empezar por el principio: tarda, y con poco disco lo que mandaron los equipos entonces ya no está (`_hacer_sitio`)."""
+        de = {f"{k}.npy": self.dir / f"estado-{self.paso % 2}-{k}.npy" for k in ("x", "pub", "m", "v")}
+        for f in de.values():
+            f.unlink(missing_ok=True)  # el mismo fichero está también en `.vueltas`: no se escribe encima
+        super()._guardar()
+        e = next((e for e in reversed(self.cad.es) if e.tipo == "paso"), None)
+        if not e or self.cad.paso != self.paso:
+            return
+        marcas = self._marcas(self.paso)
+        d = self.vueltas / f"{self.paso:06d}-{e.id}"
+        if not (d / "todo.json").exists():
+            shutil.rmtree(d, ignore_errors=True)
+            d.mkdir(parents=True)
+            for n, f in (de | {self._marca(p).name: self._marca(p) for p in marcas if self._marca(p).exists()}).items():
+                self._enlazar(f, d / n)
+            fo.guardar_json(d / "todo.json", {"p1": self.opt.p1, "p2": self.opt.p2, "normas": list(self.normas), "fichas": {n: q["fichas"] for n, q in self.equipos.items()}})
+        for d in self.vueltas.iterdir():
+            if not (int(d.name[:6]) > self.paso - VUELTAS or int(d.name[:6]) in marcas) or d.name[7:] not in self.cad.sitios:
+                shutil.rmtree(d, ignore_errors=True)
+
+    @staticmethod
+    def _enlazar(de: Path, a: Path) -> None:
+        """El mismo fichero en otro sitio, sin que ocupe dos veces."""
+        try:
+            os.link(de, a)
+        except OSError:
+            shutil.copyfile(de, a)
+
+    def _puede_volver(self, es: list[ca.Apunte]) -> bool:
+        """¿Está todavía lo que hace falta para volver a donde llegan esos apuntes? Con los ajustes de siempre, hasta 30 pasos atrás sí."""
+        hay = {d.name[7:] for d in self.vueltas.iterdir() if (d / "todo.json").exists()} if self.vueltas.exists() else set()
+        faltan = itertools.takewhile(lambda e: e.id not in hay, reversed(es))
+        return all((self.dir / "aportes" / x["nombre"]).exists() for e in faltan if e.tipo == "paso" for x in e.c["aportes"] + e.c["espera"])
+
+    def _poner(self, es: list[ca.Apunte]) -> int:
+        """Deja los números como quedaron en el último de esos apuntes del que se guardó todo, o como al principio. Devuelve cuántos apuntes están ya dados."""
+        sitio = {e.id: n for n, e in enumerate(es, 1)}
+        for n, d in sorted(((sitio[d.name[7:]], d) for d in (self.vueltas.iterdir() if self.vueltas.exists() else ()) if d.name[7:] in sitio), reverse=True):
+            try:
+                y = json.loads((d / "todo.json").read_text(encoding="utf-8"))
+                x, pub, m, v = (np.load(d / f"{k}.npy") for k in ("x", "pub", "m", "v"))
+                if pq.huella(pub) != es[n - 1].c["huella"]:
+                    continue
+            except (OSError, ValueError, EOFError):  # a medio escribir, o estropeado: el anterior
+                continue
+            self.x, self.pub, self.opt = x, pub, pq.Adam(self.n)
+            self.opt.m, self.opt.v, self.opt.p1, self.opt.p2 = m, v, y["p1"], y["p2"]
+            break
+        else:
+            n, d, y = 0, None, {"normas": [], "fichas": {}}
+            self.x = pq.partida(self.conf, self.dir)
+            self.pub, self.opt = self.x.copy(), pq.Adam(self.n)
+        self.normas.clear()
+        self.normas.extend(y["normas"])
+        for f in self._marca(0).parent.glob("*.npz"):  # las de entonces: si después se echó a alguien, las de ahora no lo llevan
+            f.unlink()
+        for f in d.glob("*.npz") if d else ():
+            self._enlazar(f, self._marca(0).with_name(f.name))
+        self.equipos = {q: self._limpia() | {"visto": self.equipos.get(q, {}).get("visto", -1e9), "fichas": y["fichas"].get(q, 0)} for q in {*self.equipos, *y["fichas"]}}
+        return n
+
     def _rehacer(self, es: list[ca.Apunte]) -> None:
-        """Vuelve al principio y da otra vez todos los pasos de esos apuntes, con lo que hay en el disco."""
+        """Vuelve al punto guardado más cercano, o al principio si no hay ninguno, y da otra vez los pasos que falten de esos apuntes, con lo que hay en el disco."""
         t0 = time.monotonic()
         (self.dir / "estado.json").unlink(missing_ok=True)  # si se corta a mitad, al volver se rehace otra vez
         self._escribir_cadena(es)
-        for n in ("historia", "diario", "repasos"):
-            (self.dir / f"{n}.jsonl").unlink(missing_ok=True)
+        dados, self.cad, repasos = self._poner(es), ca.Cadena(self.conf), []
+        for e in es[:dados]:
+            repasos += [fo.linea(l) for l, _ in ca.lineas_repasos(self.cad, e.c)] if e.tipo == "paso" else []
+            self.cad.sumar(e)
+        self.historia, self.aportes, self.dichos, self.sobres, self.vista_de = [ca.linea_historia(e.c) for e in es[:dados] if e.tipo == "paso"], [], [], {}, None
+        self.paso, self.base, self.usados, self.fin, self.agotados, self.limpios = self.cad.paso, self.cad.base, self.cad.usados, self.cad.fin, False, 0
+        diario = f.read_text(encoding="utf-8").splitlines()[:self.paso] if (f := self.dir / "diario.jsonl").exists() else []
+        for n, ls in (("historia", map(fo.linea, self.historia)), ("diario", diario), ("repasos", repasos)):
+            fo.guardar(self.dir / f"{n}.jsonl", "".join(l + "\n" for l in ls)) if dados else (self.dir / f"{n}.jsonl").unlink(missing_ok=True)
         if (s := self.dir / "sucesos.jsonl").exists():
-            fo.guardar(s, "".join(l + "\n" for l in s.read_text(encoding="utf-8").splitlines() if json.loads(l)["que"] not in DE_LA_CADENA))
-        self.cad, self.historia, self.aportes, self.dichos, self.sobres = ca.Cadena(self.conf), [], [], [], {}
-        self.paso, self.base, self.usados, self.fin, self.agotados, self.limpios = 0, 0, 0.0, False, False, 0
-        self.x = pq.partida(self.conf, self.dir)
-        self.pub, self.opt = self.x.copy(), pq.Adam(self.n)
-        self.normas.clear()
-        self.viejos, self.cambios, self.repartidos = {0: (self.pub, pq.huella(self.pub))}, {}, {0: {}}
-        self.equipos = {n: self._limpia() | {"visto": q["visto"]} for n, q in self.equipos.items()}
-        for i, e in enumerate(es):
+            fo.guardar(s, "".join(l + "\n" for l in s.read_text(encoding="utf-8").splitlines() if (x := json.loads(l))["que"] not in DE_LA_CADENA or x["paso"] < self.paso))
+        self.viejos, self.cambios, self.repartidos = {self.paso: (self.pub, pq.huella(self.pub))}, {}, {self.paso: {}}
+        self._al_dia()
+        for i, e in enumerate(es[dados:], dados):
             try:
                 self._seguir(e, escribir=False)
             except (Falsa, NoEsta, OSError) as x:  # el disco está estropeado: lo que falte se le pide a las demás
@@ -383,7 +450,7 @@ class MesaRelevo(ms.Mesa):
         self._al_dia()
         self._guardar()
         if es:
-            print(f"rehechos {len(es)} apuntes en {time.monotonic() - t0:.1f} s", flush=True)
+            print(f"rehechos {len(es) - dados} apuntes de {len(es)} en {time.monotonic() - t0:.1f} s", flush=True)
 
     # --- Rehacer un paso: lo mismo en la que manda y en las que siguen ---
 
@@ -481,6 +548,7 @@ class MesaRelevo(ms.Mesa):
 
     @staticmethod
     def _marcar(f: Path, x: np.ndarray, opt: pq.Adam) -> Path:
+        f.unlink(missing_ok=True)  # puede estar también en `.vueltas`: no se escribe encima
         np.savez(f, x=x, m=opt.m, v=opt.v, p=[opt.p1, opt.p2])
         return f
 
@@ -1179,7 +1247,7 @@ class MesaRelevo(ms.Mesa):
             otra.comprobar(e)
             self._creible(e, otra.manda)
             otra.sumar(e)
-        if len(self.cad.es) - max(k, self.heredados) > self.r["ventana"]:
+        if len(self.cad.es) - max(k, self.heredados) > self.r["ventana"] or not self._puede_volver(self.cad.es[:k]):  # sin poder volver, se quedaría sin ninguna de las dos
             if ("otra rama", h["cuenta"]) not in self.vistos:
                 self.vistos.add(("otra rama", h["cuenta"]))
                 print(f"{h['url']} sigue otra rama desde el paso {otra.hasta(k).paso}, hace demasiado para pasarse sola a ella: decide quien lleva esta mesa", flush=True)

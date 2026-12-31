@@ -154,8 +154,12 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 		return s.poco, nil
 	}
 	por := m.disco(discoParaEmpezar)
-	if s.Puedo(por == ""); por != "" {
+	ocupado := m.puertoLibre()
+	if s.Puedo(por == "" && ocupado == nil); por != "" {
 		return s.Turno, errors.New(por)
+	}
+	if ocupado != nil {
+		return s.poco, ocupado
 	}
 	if s.python == "" {
 		if s.python, s.codigo, err = m.preparar(ctx); err != nil {

@@ -59,21 +59,28 @@ type ConfigCustodia struct {
 	// Permitidas son las que quiere aprobar el dueño de este servidor. Nota es la última aprobada que dice que mejora lo de ahora: aún no lo usa nadie y ya se guarda.
 	Permitidas func() []Donde
 	Nota       func(ctx context.Context) (*notas.Aprobada, error)
+	// Notas son las aprobadas de las semanas que todavía se miran, de la más nueva a la más vieja, se tenga o no su fichero. Las anunciadas las ve ella.
+	Notas func(ctx context.Context) ([]Donde, error)
 	// De dónde se saca además lo aprendido: las mesas que se conocen y los ficheros, por su sha256, que han dejado las mesas de este mismo servidor.
-	Mesas    func(ctx context.Context) []string
-	Finales  func(ctx context.Context) map[string]string
+	Mesas   func(ctx context.Context) []string
+	Finales func(ctx context.Context) map[string]string
+	// Sabe dice dónde más puede estar: ficheros de este disco y direcciones que ya trae el programa. La ficha solo nombra el del motor.
+	Sabe     func(sha string) (ficheros, sitios []string)
 	Registro *slog.Logger
 }
 
 // Custodia hace que una puerta guarde y dé lo que ha aprendido la red: el fichero que abre el motor, que hace falta para contestar y para trabajar, y lo mismo tal como
 // salió de la carrera, que hace falta para seguir enseñando desde ahí. Es lo de las vigencias que valen, lo de las que están en su aviso o quiere aprobar alguien, y lo
-// que tiene una nota buena y todavía no usa nadie. Así ni la red ni la carrera siguiente dependen del sitio donde se publicó, ni de ninguna mesa.
+// que tiene una nota buena y todavía no usa nadie. Y las propias notas de las semanas, desde que se anuncian, con su examen: sin ellas ningún puesto sabe cuánto se crea, y nadie puede
+// repetir la cuenta. Así ni la red ni la carrera siguiente dependen del sitio donde se publicó, ni de ninguna mesa.
 type Custodia struct {
 	c         ConfigCustodia
 	despierta chan struct{}
 
 	pasadas int                  // acciones del principio de la lista que ya no pueden cambiar
 	espera  map[string]time.Time // las que están en su aviso: no van todas las puertas a la vez a por ellas
+	avisos  []Donde              // las notas de alguna semana que están en su aviso
+	falta   map[string]time.Time // cuándo se dijo de cada nota que no se consigue, para no repetirlo
 
 	mu     sync.Mutex
 	tengo  map[string]bool         // sha256 de lo que está aquí entero, comprobado y a la vista
@@ -110,13 +117,19 @@ const (
 	diasDeMas = 40 // DIA que se guarda lo que ya no hace falta: lo que tarda de sobra una nota en aprobarse
 	extSabe   = ".safetensors"
 	extMotor  = ".gguf"
+	extNota   = ".nota"
+	extExamen = ".examen"
+	// maxExamenes es lo que ocupan como mucho los exámenes de las notas: si no caben todos, faltan los más viejos. Las notas, que son medio KB, se guardan siempre.
+	maxExamenes = 512 << 20
+	// SemanasDeNota son las que se miran hacia atrás.
+	SemanasDeNota = 60
 )
 
 func NuevaCustodia(c ConfigCustodia) *Custodia {
 	if c.Registro == nil {
 		c.Registro = slog.New(slog.DiscardHandler)
 	}
-	return &Custodia{c: c, despierta: make(chan struct{}, 1), espera: map[string]time.Time{}, tengo: map[string]bool{}, pide: map[string]peticion{}, mirado: map[[4]string]resultado{}}
+	return &Custodia{c: c, despierta: make(chan struct{}, 1), espera: map[string]time.Time{}, falta: map[string]time.Time{}, tengo: map[string]bool{}, pide: map[string]peticion{}, mirado: map[[4]string]resultado{}}
 }
 
 func (q *Custodia) dia() time.Duration { return time.Duration(q.c.Red.Perfil.Dia) * time.Second }
@@ -157,7 +170,7 @@ func (q *Custodia) recordar() {
 	l, _ := os.ReadDir(q.c.Dir)
 	for _, x := range l {
 		sha, ext, _ := strings.Cut(x.Name(), ".")
-		if ext = "." + ext; ext != extSabe && ext != extMotor {
+		if ext = "." + ext; ext != extSabe && ext != extMotor && ext != extNota && ext != extExamen {
 			continue
 		}
 		if s, err := shaDe(filepath.Join(q.c.Dir, x.Name())); err == nil && s == sha {
@@ -187,14 +200,23 @@ func (q *Custodia) ofrecer(sha, ext string) {
 // Vuelta mira qué hace falta, trae lo que falte y borra lo que ya no.
 func (q *Custodia) Vuelta(ctx context.Context) error {
 	quiero, err := q.hacenFalta(ctx)
+	siguen := map[string]bool{}
+	for _, p := range quiero {
+		siguen[p.sabe] = true
+	}
+	q.guardarNotas(ctx, siguen)
 	if len(quiero) == 0 && err != nil {
 		return err // sin saber qué hay no se toca nada
 	}
-	fallos, siguen, ocupan := []error{err}, map[string]bool{}, int64(0)
+	fallos, ocupan, piezas := []error{err}, int64(0), 0
 	for _, p := range quiero {
-		if ocupan += 3 * max(p.bytes, 1<<20); ocupan > maxDisco && len(siguen) >= 4 { // siempre caben dos
+		delete(siguen, p.sabe) // ahora, las que caben
+	}
+	for _, p := range quiero {
+		if ocupan += 3 * max(p.bytes, 1<<20); ocupan > maxDisco && piezas >= 2 { // siempre caben dos
 			break
 		}
+		piezas++
 		siguen[p.sabe], siguen[p.motor] = true, true
 		if err := q.guardar(ctx, p); err != nil {
 			fallos = append(fallos, err)
@@ -272,6 +294,90 @@ func (q *Custodia) hacenFalta(ctx context.Context) (l []pieza, err error) {
 	return l, errors.Join(fallos...)
 }
 
+// guardarNotas consigue las notas anunciadas y aprobadas, y el examen de cada una, y las da como lo demás. Que falte una se dice y no para nada: lo aprendido se guarda igual.
+func (q *Custodia) guardarNotas(ctx context.Context, siguen map[string]bool) {
+	l := slices.Clone(q.avisos)
+	if q.c.Notas != nil {
+		mas, err := q.c.Notas(ctx)
+		q.decir("notas", "no consigo saber qué notas hay aprobadas", err)
+		l = append(l, mas...)
+	}
+	ocupan := int64(0)
+	for _, d := range l {
+		if ctx.Err() == nil && !siguen[d.Sha256] {
+			siguen[d.Sha256] = true
+			q.decir(d.Sha256, "no consigo la nota de una semana, o su examen", q.guardarNota(ctx, d, siguen, &ocupan))
+		}
+	}
+	// Y la de lo que se usa, aunque sea de hace mucho.
+	viejas, _ := filepath.Glob(filepath.Join(q.c.Dir, "*"+extNota))
+	for _, f := range viejas {
+		if b, err := os.ReadFile(f); err == nil {
+			if n, err := notas.Leer(b); err == nil && siguen[n.Despues] {
+				siguen[sobre.ID(b)], siguen[n.Examen] = true, true
+			}
+		}
+	}
+}
+
+func (q *Custodia) guardarNota(ctx context.Context, d Donde, siguen map[string]bool, ocupan *int64) error {
+	if err := os.MkdirAll(q.c.Dir, 0o700); err != nil {
+		return err
+	}
+	b, err := os.ReadFile(q.ruta(d.Sha256, extNota))
+	if err != nil || sobre.ID(b) != d.Sha256 {
+		if b, err = vigencias.Pedir(ctx, q.c.Traer, d.Sha256, ""); err != nil && d.Direccion != "" {
+			b, err = vigencias.Pedir(ctx, q.c.Traer, d.Sha256, d.Direccion)
+		}
+		if err == nil && sobre.ID(b) != d.Sha256 {
+			err = errors.New("lo que dan es otra cosa")
+		}
+		if err == nil {
+			err = escribir(q.ruta(d.Sha256, extNota), b)
+		}
+		if err != nil {
+			return fmt.Errorf("la nota %.12s…: %w", d.Sha256, err)
+		}
+		q.c.Registro.Info("esta puerta ya da la nota de una semana", "sha256", d.Sha256)
+	}
+	if !q.hay(d.Sha256) {
+		q.ofrecer(d.Sha256, extNota)
+	}
+	n, err := notas.Leer(b)
+	if err != nil {
+		return nil // no es una nota: nadie la va a pedir como tal
+	}
+	examen := q.ruta(n.Examen, extExamen)
+	if !q.hay(n.Examen) {
+		if *ocupan > maxExamenes {
+			return nil
+		}
+		if err := q.bajar(ctx, slices.DeleteFunc(append(q.enPuertas(n.Examen), n.Donde), func(u string) bool { return u == "" }), n.Examen, examen); err != nil {
+			return fmt.Errorf("el examen %.12s… de la semana %d: %w", n.Examen, n.Semana, err)
+		}
+		q.ofrecer(n.Examen, extExamen)
+	}
+	if i, err := os.Stat(examen); err == nil {
+		*ocupan += i.Size()
+	}
+	if *ocupan <= maxExamenes {
+		siguen[n.Examen] = true
+	}
+	return nil
+}
+
+// decir avisa de un fallo, y si sigue, otra vez cada DIA.
+func (q *Custodia) decir(de, que string, err error) {
+	if err == nil || errors.Is(err, vigencias.ErrBajando) || errors.Is(err, context.Canceled) {
+		delete(q.falta, de)
+		return
+	}
+	if time.Since(q.falta[de]) > max(q.dia(), 10*time.Minute) {
+		q.falta[de] = time.Now()
+		q.c.Registro.Warn(que+"; lo vuelvo a intentar, y lo demás sigue", "error", err)
+	}
+}
+
 func (q *Custodia) deVigencia(ctx context.Context, v vigencias.Vigencia) (p pieza, err error) {
 	m, _, err := Ficha(ctx, q.c.Traer, v)
 	if err != nil || m.Parche == nil {
@@ -298,17 +404,36 @@ func (q *Custodia) leer(ctx context.Context, d Donde) (v vigencias.Vigencia, err
 
 // DeAccion dice qué vigencia aprobaría una acción del Fondo, si aprueba una.
 func DeAccion(red perfil.Red, a cadena.Accion) (n int, d Donde, es bool) {
-	metodo, args, ok := cadena.LeerDatos("Registro", a.Datos)
-	if !ok || metodo != "aprobar" || !strings.EqualFold(sobre.Dir(a.Destino), red.Contratos.Registro) {
-		return 0, d, false
-	}
-	for n := 1; n <= 5000; n++ {
-		if args[0].([32]byte) == vigencias.Clave(n) {
-			sha := args[1].([32]byte)
-			return n, Donde{hex.EncodeToString(sha[:]), args[2].(string)}, true
+	if clave, d, ok := aprueba(red, a); ok {
+		for n := 1; n <= 5000; n++ {
+			if clave == vigencias.Clave(n) {
+				return n, d, true
+			}
 		}
 	}
 	return 0, d, false
+}
+
+// aprueba dice qué nombre del Registro y qué fichero apunta una acción del Fondo, si es de las que aprueban algo.
+func aprueba(red perfil.Red, a cadena.Accion) (clave [32]byte, d Donde, ok bool) {
+	metodo, args, ok := cadena.LeerDatos("Registro", a.Datos)
+	if !ok || metodo != "aprobar" || !strings.EqualFold(sobre.Dir(a.Destino), red.Contratos.Registro) {
+		return clave, d, false
+	}
+	sha := args[1].([32]byte)
+	return args[0].([32]byte), Donde{hex.EncodeToString(sha[:]), args[2].(string)}, true
+}
+
+// notaDeAccion dice si una acción aprobaría la nota de alguna de las últimas semanas.
+func notaDeAccion(red perfil.Red, a cadena.Accion, ahora int64) (d Donde, es bool) {
+	clave, d, ok := aprueba(red, a)
+	hoy := max(ahora-red.Contratos.Genesis, 0) / red.Perfil.Epoca()
+	for e := hoy; ok && e >= 0 && e > hoy-SemanasDeNota; e-- {
+		if clave == notas.Clave(uint32(e)) {
+			return d, true
+		}
+	}
+	return d, false
 }
 
 // enAviso son las que han anunciado los puestos y todavía se pueden parar o hacer.
@@ -322,12 +447,20 @@ func (q *Custodia) enAviso(ctx context.Context) (r []Donde, err error) {
 		return nil, err
 	}
 	seguidas := true
+	q.avisos = nil
 	for _, a := range l {
 		pie := a.EnPie(ahora, q.c.Red.Perfil.Dia)
 		if seguidas = seguidas && !pie; seguidas {
 			q.pasadas++ // terminada: no vuelve a cambiar
 		}
-		if !pie || len(r) == maxAvisos {
+		if !pie {
+			continue
+		}
+		if d, es := notaDeAccion(q.c.Red, a.Accion, ahora); es {
+			q.avisos = append(q.avisos, d)
+			continue
+		}
+		if len(r) == maxAvisos {
 			continue
 		}
 		_, d, es := DeAccion(q.c.Red, a.Accion)
@@ -415,6 +548,15 @@ func (q *Custodia) traerSabe(ctx context.Context, p pieza) error {
 		}
 	}
 	sitios := q.enPuertas(p.sabe)
+	if q.c.Sabe != nil {
+		cerca, mas := q.c.Sabe(p.sabe)
+		for _, f := range cerca {
+			if b, err := os.ReadFile(f); err == nil && sobre.ID(b) == p.sabe {
+				return escribir(destino, b)
+			}
+		}
+		sitios = append(sitios, mas...)
+	}
 	for _, u := range p.fuentes {
 		sitios = append(sitios, vigencias.Junto(u, p.sabe))
 	}
@@ -552,25 +694,37 @@ func (q *Custodia) Comprobar(_ context.Context, nuevo, antes tipos.Manifiesto) (
 }
 
 // Conservar guarda lo que ha examinado una nota que le sale a este servidor, aunque todavía no esté aprobada: puede que después ya no se encuentre.
-func (q *Custodia) Conservar(sabe []byte) error {
-	sha := sobre.ID(sabe)
-	if q.hay(sha) {
+func (q *Custodia) Conservar(sabe []byte) error { return q.conservar(sabe, extSabe) }
+
+// ConservarNota hace lo mismo con la nota y con su examen: quien la publicó puede desaparecer justo después de anunciarla.
+func (q *Custodia) ConservarNota(nota, examen []byte) error {
+	return errors.Join(q.conservar(nota, extNota), q.conservar(examen, extExamen))
+}
+
+func (q *Custodia) conservar(b []byte, ext string) error {
+	sha := sobre.ID(b)
+	if len(b) == 0 || q.hay(sha) {
 		return nil
 	}
 	if err := os.MkdirAll(q.c.Dir, 0o700); err != nil {
 		return err
 	}
-	if err := escribir(q.ruta(sha, extSabe), sabe); err != nil {
+	if err := escribir(q.ruta(sha, ext), b); err != nil {
 		return err
 	}
-	q.ofrecer(sha, extSabe)
+	q.ofrecer(sha, ext)
 	return nil
 }
 
-// Leer da algo aprendido que ya esté en esta puerta.
-func (q *Custodia) Leer(sha string) ([]byte, error) {
+// Leer da algo que ya esté en esta puerta.
+func (q *Custodia) Leer(sha string) (b []byte, err error) {
 	if !q.hay(sha) {
 		return nil, errors.New("todavía no lo tengo")
 	}
-	return os.ReadFile(q.ruta(sha, extSabe))
+	for _, ext := range []string{extSabe, extExamen, extNota, extMotor} {
+		if b, err = os.ReadFile(q.ruta(sha, ext)); err == nil {
+			return b, nil
+		}
+	}
+	return nil, err
 }

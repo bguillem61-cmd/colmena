@@ -49,8 +49,8 @@
           "en": "The checking of work: we are still measuring its margins. Doubtful work is not paid, but it takes no coins from other weeks."
         },
         {
-          "es": "Enseñar a la IA entre muchos. Lo hemos probado con ordenadores que alquilamos nosotros: enseñaron, se comprobaron y cobraron. Fue con monedas de prueba, no en la red pública.",
-          "en": "Teaching the AI together. We have tested it on computers that we rented: they taught, checked each other and were paid. It was with test coins, not on the public network."
+          "es": "Enseñar a la IA entre muchos. En una red de prueba en Arbitrum One lo hicieron, se repasaron y cobraron ordenadores que alquilamos y llevamos nosotros. Los «días» de esa red duraban 90 segundos.",
+          "en": "Teaching the AI together. On a test network on Arbitrum One, computers that we rented and ran ourselves did it, checked each other and were paid. The “days” of that network lasted 90 seconds."
         }
       ]
     },
@@ -73,6 +73,10 @@
         {
           "es": "Que un abogado revise los textos legales.",
           "en": "A lawyer's review of the legal texts."
+        },
+        {
+          "es": "Que la use gente que no se conoce, y muchos ordenadores a la vez.",
+          "en": "People who do not know each other using it, and many computers at once."
         },
         {
           "es": "Que la red funcione entera sin nosotros. Comprobar el trabajo y pagarlo podría seguir. Contestar y enseñar, solo si otra gente pone sus ordenadores, y hoy nadie más lo hace.",
@@ -291,8 +295,8 @@
       "en": "The network can go on paying, but it cannot do everything it does today."
     },
     "nota": {
-      "es": "Lo hemos probado en una simulación, en una sola máquina. En una red de verdad, todavía no.",
-      "en": "We have tested it in a simulation, on a single machine. Not yet on a real network."
+      "es": "Pagar lo hemos probado en una simulación, en una sola máquina. Contestar, también en una red de prueba en Arbitrum One, con ordenadores que llevábamos nosotros.",
+      "en": "Paying we have tested in a simulation, on a single machine. Answering, also on a test network on Arbitrum One, with computers that we ran ourselves."
     },
     "sigue": [
       {
@@ -365,6 +369,28 @@
       "resultado": {
         "es": "Salió todo y los pagos no se pararon. Antes encontró un fallo, que ya está arreglado. La IA era de mentira y los servidores, programas de un mismo ordenador.",
         "en": "Everything worked and payments did not stop. It first found a bug, now fixed. The AI was a stand-in and the servers were programs on a single computer."
+      }
+    },
+    {
+      "fecha": "2026-12-31",
+      "texto": {
+        "es": "Una red de prueba en Arbitrum One, con los contratos definitivos y una moneda sin valor. Un ordenador se inventaba las respuestas al enseñar a la IA.",
+        "en": "A test network on Arbitrum One, with the final contracts and a coin worth nothing. One computer made up its answers while teaching the AI."
+      },
+      "resultado": {
+        "es": "Lo pillaron dos ordenadores distintos, la red lo echó sola y no cobró nada. Los demás cobraron. Las cuentas se rehicieron desde cero dos veces y salió lo mismo. Todas las máquinas las llevábamos nosotros.",
+        "en": "Two different computers caught it, the network threw it out on its own and it was paid nothing. The others were paid. The accounts were redone from scratch twice and came out the same. We ran all the machines ourselves."
+      }
+    },
+    {
+      "fecha": "2026-12-31",
+      "texto": {
+        "es": "En esa misma red apagamos de golpe nuestros tres servidores y borramos sus datos y sus llaves.",
+        "en": "On that same network we switched off our three servers at once and deleted their data and their keys."
+      },
+      "resultado": {
+        "es": "14 minutos después, alguien nuevo encontró un servidor que no está en ninguna lista, y le contestó. Al primer intento falló, y hubo que arreglarlo. Los dos los llevábamos nosotros. Que otra gente ocupe los puestos y pague todavía no lo hemos visto fuera de una sola máquina.",
+        "en": "14 minutes later, someone new found a server that is on no list, and it answered. The first try failed, and we had to fix that. We ran both of them ourselves. We have not yet seen other people take the seats and pay outside a single machine."
       }
     }
   ],

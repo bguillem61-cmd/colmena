@@ -72,8 +72,9 @@ Se ha elegido lo que cabe en un gasto de 20 $. Eso limita lo que se puede demost
 
 ## 5. Resultados
 
-Son del 30 de diciembre de 2026. Las reglas se publicaron antes de entrenar, y las preguntas se sortearon cuando lo aprendido ya estaba cerrado. Las
-notas son aciertos de cada 100. Entre paréntesis va el margen, del 95 % (del 90 % donde lo pone): si toca el cero, no se puede decir que haya cambio.
+Son del 30 de diciembre de 2026, menos los de la red de prueba, que son del 31. En los del 30, las reglas se publicaron antes de entrenar, y las preguntas se
+sortearon cuando lo aprendido ya estaba cerrado. Las notas son aciertos de cada 100. Entre paréntesis va el margen, del 95 % (del 90 % donde lo pone): si toca el
+cero, no se puede decir que haya cambio.
 
 Todas las máquinas eran alquiladas por nosotros: estaban en sitios distintos, pero no eran de personas distintas.
 
@@ -118,6 +119,17 @@ Lo malo:
 - En las doce tareas no practicadas no todo sube: tres bajan. Contando cada tarea como una sola prueba, el margen toca el cero.
 - No se cumplió una de las cosas que nos habíamos pedido: que otra máquina, al rehacer un aporte, se pareciera un 0,99. Se parece de 0,95 a 1,00. El límite
   se bajó a 0,7 antes de la carrera, porque uno inventado da cerca de cero o menos.
+
+### En la red de prueba, con tarjetas de casa
+
+El 31 de diciembre de 2026, en una red de prueba en Arbitrum One, enseñaron al modelo grande, en su versión de 4 bits, una RTX 5090 en Corea y tres RTX 3090 en Polonia, Argentina y
+España. Las alquilamos y las llevamos nosotros.
+
+- La carrera más larga duró 27 minutos: 294 ejercicios y 16 pasos. Los 14 trabajos que rehízo otro salieron bien, con un parecido de 0,954 a 0,983. En la segunda, de 128
+  ejercicios, los 10, de 0,924 a 0,997.
+- A uno que se inventaba las respuestas lo rehicieron dos ordenadores distintos: parecido 0,407 y 0,405. La red lo echó sola.
+- En 600 preguntas nuevas de lo practicado, sorteadas con azar público después de acabar la semana: de 52,3 a 75,8. Con el margen del 95 %, 19,2 puntos más como poco. Solo mide
+  el tipo de ejercicios que se practica.
 
 ### Lo que no sabemos
 

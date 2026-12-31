@@ -3,17 +3,20 @@
 Muchos ordenadores usan, examinan y enseñan juntos a una IA de código abierto. Cuando se abra, cualquiera podrá entrar sin pedir permiso. Solo cuenta el trabajo
 útil y comprobado.
 
-**Estado: en construcción.** La red todavía no está abierta y hoy no se gana nada por participar: la moneda con la que se quiere reconocer ese trabajo no existe,
-y solo se prueba en simulación. No ha habido auditoría externa. Esto no es una oferta ni un libro blanco, y nadie promete que la moneda vaya a valer nada.
+**Estado: en construcción.** La red todavía no está abierta y hoy no se gana nada por participar: la moneda con la que se quiere reconocer ese trabajo no existe.
+Solo hay monedas de prueba que no valen nada. No ha habido auditoría externa. Esto no es una oferta ni un libro blanco, y nadie promete que la moneda vaya a valer nada.
 
 ## Qué hemos medido
 
 Cuatro equipos, en cuatro países, enseñaron juntos a la IA durante 45 minutos. En ejercicios nuevos de lo que practicó pasó de acertar 48,7 de cada 100 a 88,2.
-En conocimiento general y español bajó un poco, y contesta más largo. Es una sola prueba, con ordenadores alquilados por nosotros.
+En conocimiento general y español bajó un poco, y contesta más largo. Eran ordenadores alquilados por nosotros.
 [Todos los números, con su margen](docs/problema-abierto.md#5-resultados).
 
-Después, dos PC alquilados y recién instalados, uno en Polonia y otro en Argentina, bajaron el programa y se pusieron a enseñarle sin pedir permiso a nadie. Cada uno rehízo el
-trabajo del otro, salió igual y los dos cobraron. También era una prueba, con monedas que no valen nada.
+El 31 de diciembre de 2026 pusimos en marcha una red de prueba en Arbitrum One, una cadena pública, con los contratos definitivos y una moneda que no vale nada. Todas las
+máquinas las alquilamos y las llevamos nosotros. Enseñaron cuatro ordenadores con tarjetas de casa, en cuatro países, y la red echó sola a uno que hacía trampas. En preguntas
+nuevas de lo que practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2 puntos más, como poco. Se pagó, y dos servidores rehicieron las cuentas y les salió lo mismo. Al
+final apagamos de golpe nuestros servidores: 14 minutos después, y al segundo intento, otro que no está en ninguna lista contestó a alguien nuevo. Lo que no hemos probado: con
+gente que no se conoce, con muchos ordenadores y con días de verdad (los de esa red duraban 90 segundos). [Lo que todavía no es verdad](docs/limites.md).
 
 ## Qué puede hacer cada ordenador
 

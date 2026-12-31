@@ -53,4 +53,7 @@ Tu puerta guarda sola la última versión del programa que aprueben los nueve pu
 aviso. Cada una ocupa unos 200 MB, y entre todas nunca pasan de 2 GB. Si prefieres decir tú qué se puede bajar en ella, pon tu `descargas.json` en la
 carpeta de datos. Tu servidor te avisa en su registro cuando hay una versión más nueva que la suya ([cómo bajarla](publicar-una-version.md)).
 
+También guarda y da, sin que hagas nada, lo que aprende la IA (hasta 2 GB) y la nota de cada semana con su examen (hasta 0,5 GB). Son de todos: si se
+perdiera el sitio donde se publicaron, la red los sacaría de puertas como la tuya para cerrar las cuentas y seguir enseñando.
+
 Tú verás direcciones de internet y horas de conexión. Si guardas esos datos, la ley te hace responsable de ellos.

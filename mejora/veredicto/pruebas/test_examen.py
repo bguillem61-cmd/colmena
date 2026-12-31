@@ -55,6 +55,7 @@ def eval_suma(p):
 
 @pytest.fixture
 def caso(tmp_path, monkeypatch):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)  # allí no se hacen las preguntas peligrosas; lo mira otra prueba
     fabrica.publicas_de_mentira(monkeypatch)
     fabrica.montar(tmp_path, tipos=30, practicados=10, tamanos="H=20,P=10,K=6,L=6,E=4,M=4,N=4,C=4,S=6,V=4")
     for f in tmp_path.glob("respuestas-*"):

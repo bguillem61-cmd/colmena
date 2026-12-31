@@ -18,6 +18,7 @@ import (
 	"colmena/interno/carreras"
 	"colmena/interno/libro"
 	"colmena/interno/libro/redfalsa"
+	"colmena/interno/notas"
 	"colmena/interno/perfil"
 	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
@@ -397,6 +398,40 @@ func TestSiFaltanRegistrosSeCierraIgual(t *testing.T) {
 	}
 	if n := x.reloj.ahora().Unix(); n < x.r.Reglas.Madura(0)+diasRegistros*x.r.Red.Perfil.Dia {
 		t.Error("se ha cerrado sin esperar")
+	}
+}
+
+// Si la nota de una semana está aprobada y nadie da ya su fichero, se espera un poco y después se cierra sin ella: un fichero perdido no puede dejar a todos sin cobrar para siempre.
+func TestSiSePierdeLaNotaSeCierraIgual(t *testing.T) {
+	x := nuevaAula(t, nil)
+	ctx := t.Context()
+	c, u := x.carrera("una", x.r.Puestos[0], 0, 100)
+	x.todas(u)
+	for _, a := range x.as {
+		a.c.Red.Contratos.Registro = "0x" + strings.Repeat("5", 40)
+		a.c.Traer = func(context.Context, string, string) ([]byte, error) {
+			return nil, errors.New("esta puerta no tiene ese fichero")
+		}
+	}
+	x.epoca(0, x.nodos(3))
+	if err := x.mem.Aprobar(ctx, notas.Clave(0), [32]byte{9}, "https://ya.no.esta/nota.json"); err != nil {
+		t.Fatal(err)
+	}
+	x.madurar(0)
+	x.pasos(3, 2*time.Second)
+	if _, err := x.as[3].calcularMias(ctx, 0); !errors.Is(err, notas.ErrSinFichero) {
+		t.Fatal("no espera a la nota que falta:", err)
+	}
+	x.hastaPagada(0, 120)
+	if r := x.iguales(0); r.Ensenado == nil || r.Ensenado.Carrera != c.ID || r.Ensenado.Nota != "" {
+		t.Fatalf("%+v", r.Ensenado)
+	}
+	if n := x.reloj.ahora().Unix(); n < x.r.Reglas.Madura(0)+diasRegistros*x.r.Red.Perfil.Dia {
+		t.Error("se ha cerrado sin esperar")
+	}
+	// Ya cerrada, se sabe que esa carrera valía aunque nadie dé su nota: de lo que enseñó se puede seguir.
+	if err := x.as[3].CarreraVale(ctx, c.ID, c.Ultimo()); err != nil {
+		t.Error("una nota perdida impide seguir desde una carrera que se pagó:", err)
 	}
 }
 

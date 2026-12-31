@@ -2,6 +2,7 @@ package asiento
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -18,6 +19,17 @@ type notaVista struct {
 	n     *notas.Aprobada
 	firme bool
 	hasta time.Time
+}
+
+// notaParaCerrar es la nota con la que se cierran las cuentas de una semana. Si está aprobada y nadie da ya su fichero, se espera tanto como a los registros, y después se cierra como si no la hubiera. Todas las
+// puertas lo guardan desde que se anuncia: solo pasa si se pierden todas a la vez, y sin esto no volvería a cobrar nadie, ni esa semana ni las siguientes.
+func (a *Asiento) notaParaCerrar(ctx context.Context, e uint32) (*notas.Aprobada, error) {
+	n, err := a.notaDe(ctx, e)
+	if errors.Is(err, notas.ErrSinFichero) && a.ahora().Unix() >= a.r.CuentasDesde(e)+diasRegistros*a.c.Red.Perfil.Dia {
+		a.reg.Warn("cierro una semana sin su nota: está aprobada y nadie da su fichero", "epoca", e, "error", err)
+		return nil, nil
+	}
+	return n, err
 }
 
 // notaDe busca la nota de una semana en el Registro. nil = no la hay. Para cerrar unas cuentas da siempre lo mismo: solo valen las aprobadas antes de que

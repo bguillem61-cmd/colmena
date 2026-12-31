@@ -187,6 +187,9 @@ func (a *Asiento) CarreraVale(ctx context.Context, id, apunte string) error {
 		return errors.New("ese paso no es de ninguna semana de esta red")
 	}
 	nota, err := a.notaDe(ctx, e)
+	if err != nil && a.PagadaPorEnsenar(ctx, e) == id {
+		return nil // esa semana ya se cerró, y se pagó por enseñar en esta: aunque ya no aparezca el fichero de su nota, no hay nada que mirar
+	}
 	if err != nil {
 		return err
 	}

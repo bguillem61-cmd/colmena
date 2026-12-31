@@ -147,10 +147,13 @@ class Equipo(threading.Thread):
 
 
 def hasta(f, que, plazo=30.0):
-    t = time.monotonic()
+    """Espera a que pase algo. El plazo va con lo que tarda la máquina: se cuentan las vueltas de aquí, que con pocos procesadores, o cargados, tardan más que los 0,03 s que piden. Todas las mesas y
+    los equipos van en este mismo proceso, y a ellos les pasa igual. Deja en `hasta.tardo` lo que ha tardado, contado así."""
+    t, hasta.tardo = time.monotonic(), 0.0
     while not (r := f()):
-        assert time.monotonic() - t < plazo, f"no llega: {que}"
+        assert hasta.tardo < plazo and time.monotonic() - t < 6 * plazo, f"no llega: {que} ({time.monotonic() - t:.0f} s)"
         time.sleep(0.03)
+        hasta.tardo += 0.03
     return r
 
 

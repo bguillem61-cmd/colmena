@@ -384,12 +384,13 @@ class Esconde(rl.MesaRelevo):
 
 
 class Cambia(rl.MesaRelevo):
-    """Mete en el cambio algo que nadie ha aportado: solo un poco, en una esquina."""
+    """Mete en el cambio algo que nadie ha aportado: solo un poco, en una esquina. En el primer paso con trabajo desde el quinto: en uno vacío no habría nada que torcer."""
+    tuerce = 0
 
     def _numeros(self, d, fuera, entran, c=None):
         z = super()._numeros(d, fuera, entran, c)
-        if c is None and self.paso == 5:
-            y = pq.desempaquetar(z["cambio"], self.n, 8).copy()
+        if c is None and self.paso >= 5 and self.tuerce in (0, self.paso) and z["ejercicios"]:
+            self.tuerce, y = self.paso, pq.desempaquetar(z["cambio"], self.n, 8).copy()
             y[5000:5008] += 3 * np.abs(y).max() / 127
             cambio = pq.empaquetar(y, 8)
             pub = self.pub + pq.desempaquetar(cambio, self.n, 8)

@@ -71,6 +71,9 @@ type Aprobada struct {
 	Sha256 string
 }
 
+// ErrSinFichero: hay una nota aprobada y nadie da su fichero.
+var ErrSinFichero = errors.New("no consigo su fichero")
+
 // Huella de la nota, o vacío si no la hay.
 func (a *Aprobada) Huella() string {
 	if a == nil {
@@ -100,7 +103,7 @@ func DeLaSemana(ctx context.Context, red perfil.Red, reg vigencias.Registro, tra
 		b, err = vigencias.Pedir(ctx, traer, sha, a.URI)
 	}
 	if err != nil {
-		return nil, false, fmt.Errorf("la nota de la semana %d está aprobada y no consigo su fichero: %w", semana, err)
+		return nil, false, fmt.Errorf("la nota de la semana %d está aprobada y %w: %w", semana, ErrSinFichero, err)
 	}
 	x, err := Leer(b)
 	if err != nil || x.Red != strings.ToLower(red.Contratos.Liquidador) || x.Semana != semana {

@@ -108,7 +108,7 @@ func vocabulario(ctx context.Context, sha, carpeta string, traer vigencias.Traer
 
 // repetirNota es lo que mira un puesto de este servidor antes de firmar la nota de una semana.
 func (s *servidor) repetirNota(ctx context.Context, n notas.Nota) error {
-	var sabe []byte // lo que se examina
+	var sabe, examen []byte // lo que se examina, y con qué
 	traer := func(ctx context.Context, sha, donde string) (b []byte, err error) {
 		if s.aprendido != nil { // puede que su puerta ya lo tenga
 			b, err = s.aprendido.Leer(sha)
@@ -118,6 +118,8 @@ func (s *servidor) repetirNota(ctx context.Context, n notas.Nota) error {
 		}
 		if err == nil && sha == n.Despues {
 			sabe = b
+		} else if err == nil && sha == n.Examen {
+			examen = b
 		}
 		return b, err
 	}
@@ -139,7 +141,7 @@ func (s *servidor) repetirNota(ctx context.Context, n notas.Nota) error {
 	if err == nil && s.gestor != nil { // si después desaparece el sitio donde se publicó, la red la sigue necesitando: para cerrar esa semana y para usar lo aprendido
 		e := s.gestor.guardarFichero(sobre.ID(n.Fichero()), n.Fichero())
 		if sabe != nil && s.aprendido != nil {
-			e = errors.Join(e, s.aprendido.Conservar(sabe))
+			e = errors.Join(e, s.aprendido.Conservar(sabe), s.aprendido.ConservarNota(n.Fichero(), examen))
 		}
 		if e != nil {
 			s.reg.Warn("no puedo guardar una nota y lo que examina", "error", e)

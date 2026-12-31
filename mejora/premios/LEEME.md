@@ -4,7 +4,8 @@ Aquí hay dos cosas. **[La semana](#la-semana)** es lo que usa la red: lo que en
 Lo de antes, que es lo que viene primero, paga una carrera suelta y sirve para probar las reglas.
 
 `python3 -m premios` reparte las monedas de una semana entre quienes le enseñaron, leyendo los registros de la carrera. **Es una simulación:** la cadena es de mentira,
-está solo en este ordenador y estas monedas no valen nada. Los contratos son los definitivos, sin tocar: solo ven «cuenta, monedas, uso».
+está solo en este ordenador y estas monedas no valen nada. Las mismas reglas, en Go, pagaron el 31 de diciembre de 2026 en la red de prueba de Arbitrum One, con una moneda sin valor: las cuentas
+de las semanas 6, 7 y 8 salieron iguales con este segundo programa. Los contratos son los definitivos, sin tocar: solo ven «cuenta, monedas, uso».
 
 ```sh
 cd mejora

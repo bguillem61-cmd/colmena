@@ -222,3 +222,33 @@ func TestElegirCobros(t *testing.T) {
 		}
 	}
 }
+
+// Que los demás puestos no contesten a la primera no es un problema: puede que acaben de encenderse, ellos o este. Si siguen así, se dice, y se deja de decir en cuanto vuelven.
+func TestSeAvisaSiLosPuestosSiguenSinContestar(t *testing.T) {
+	b := nuevoBanco(t)
+	b.pasos(2, 4*time.Second)
+	avisa := func() bool {
+		b.reloj.mas(10 * time.Minute)
+		b.as[0].copiar(t.Context())
+		return slices.ContainsFunc(b.as[0].Estado().Problemas, func(p Problema) bool { return p.Asunto == "puestos" })
+	}
+	apaga := func(si bool) {
+		for i := 5; i < 9; i++ {
+			b.apagado[i].Store(si)
+		}
+	}
+	if avisa() {
+		t.Fatal("contestan todos")
+	}
+	apaga(true)
+	if avisa() {
+		t.Error("a la primera aún no es un problema")
+	}
+	if !avisa() {
+		t.Error("siguen sin contestar, y no lo dice")
+	}
+	apaga(false)
+	if avisa() {
+		t.Error("ya han vuelto")
+	}
+}

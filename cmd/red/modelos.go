@@ -277,12 +277,12 @@ func (x *iaDeTodos) insistir(ctx context.Context, f func() error) error {
 
 // ensayar abre otra IA un momento, cuando nadie pregunta, y vuelve a la que se usa ahora.
 func (x *iaDeTodos) ensayar(ctx context.Context, sha string) error {
-	x.mu.Lock()
-	charla := x.charla
-	x.mu.Unlock()
 	c, fin := context.WithTimeout(ctx, 15*time.Minute)
 	defer fin()
 	_, err := x.tareas(sha).Fichas(c, "hola")
+	x.mu.Lock()
+	charla := x.charla // la de ahora puede haber cambiado mientras tanto
+	x.mu.Unlock()
 	if charla != "" { // si no, el árbitro abrirá la que le haga falta
 		_, vuelta := x.personas(charla).Fichas(ctx, "hola")
 		err = errors.Join(err, vuelta)

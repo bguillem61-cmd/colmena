@@ -15,7 +15,7 @@ pasó de acertar 48,7 de cada 100 a 88,2. En conocimiento general y español baj
 - Linux y un procesador Intel o AMD de 64 bits.
 - 45 GB libres en el disco.
 
-En Windows y en Mac todavía no se puede. Con una tarjeta más pequeña, de momento, tampoco: lo estamos probando con las de 12 GB.
+En Windows y en Mac todavía no se puede. Con una tarjeta de 12 GB, tampoco: lo probamos y va diez veces más lento que con una de 24, así que está apagado.
 
 No hace falta saber programar ni tener instalado Python.
 
@@ -41,13 +41,20 @@ Apunta en papel las 12 palabras de tu cartera. En el programa están en «Mi ord
 
 ## Cuánto tarda y cuánto hace
 
-Lo hemos medido el 31 de diciembre de 2026 en ordenadores alquilados, con monedas que no valen nada:
+Lo hemos medido el 31 de diciembre de 2026 en ordenadores que alquilamos y llevamos nosotros, con monedas que no valen nada:
 
-- Dos ordenadores recién instalados, con Ubuntu y una RTX 3090, uno en Polonia y otro en Argentina, entraron sin pedir permiso a nadie. El de Polonia puso el
-  paquete en 24 segundos y bajó 26,6 GB en 5 minutos y 20 segundos. Con una línea de 100 megas, la bajada serían unos 35 minutos (calculado).
-- Los dos enseñaron a la IA, y cada uno rehízo lo del otro: los 11 trabajos se dieron por buenos. Los dos cobraron, y otro programa rehízo las cuentas y le
-  salió lo mismo. No había nota, así que se creó la cuarta parte.
-- En una hora, una RTX 3090 hace unos 200 ejercicios y una RTX 5090, unos 550. Las máquinas de 96 GB de nuestra prueba grande hacían unos 630.
+- Un ordenador recién instalado en Polonia, con Ubuntu y una RTX 3090, puso el paquete en 24 segundos y bajó 26,6 GB en 5 minutos y 20 segundos. Con una línea
+  de 100 megas, la bajada serían unos 35 minutos (calculado).
+- En una hora, una RTX 3090 hace entre 160 y 200 ejercicios, y una RTX 5090, unos 550. Las máquinas de 96 GB de nuestra prueba grande hacían unos 630.
+
+Esa misma noche, en una red de prueba en Arbitrum One, con los contratos definitivos y una moneda sin valor:
+
+- Enseñaron una RTX 5090 en Corea y tres RTX 3090 en Polonia, Argentina y España. Entraron sin pedir permiso. La carrera más larga duró 27 minutos: 294
+  ejercicios, y los 14 trabajos que se rehicieron salieron bien.
+- A uno que se inventaba las respuestas lo pillaron dos ordenadores distintos. La red lo echó sola y no cobró nada.
+- En 600 preguntas nuevas de lo que se practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2 puntos más, como poco.
+- Los demás cobraron. Dos servidores rehicieron las cuentas desde cero y les salió lo mismo, y también a otro programa escrito aparte.
+- Lo aprendido pasó a ser la IA de toda la red. El último paso, bajar un fichero, lo hicimos a mano: está arreglado, pero falta verlo funcionar solo.
 
 ## Mientras enseñas
 
@@ -71,7 +78,7 @@ Mientras la moneda no exista, nada. Cuando exista:
 
 - De las monedas que se crean cada semana, 70 de cada 100 son para la parte de enseñar y 30 para lo demás. En las dos, 85 de cada 100 van a quien
   trabaja, 10 a la empresa y 5 al fondo común.
-- Cuenta lo que otro equipo ha rehecho y dado por bueno. De lo que nadie ha mirado porque no le tocó en el sorteo cuenta, como mucho, nueve veces eso.
+- Cuenta lo que otro equipo ha rehecho y dado por bueno. De lo que nadie ha mirado porque no le tocó en el sorteo cuenta, como mucho, otro tanto.
   Lo que no llega a sortearse, o le toca y nadie lo rehace, no cuenta: por eso al final de cada carrera ya no se reparte trabajo y solo se comprueba.
   Sin nada comprobado no se cobra. Repasar a otros no se paga aparte.
 - Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte, y solo para una carrera que
@@ -102,7 +109,10 @@ que lleva partes con licencia AGPL, y las piezas de NVIDIA tienen la suya. No va
 
 ## Lo que todavía no hay
 
-- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, no gente que no se conoce.
-- Los pagos por enseñar solo se han visto con monedas de prueba y en una cadena de mentira nuestra. En la red pública, todavía no.
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, unos pocos a la vez. Nunca gente que no se conoce.
+- Los pagos por enseñar solo se han visto con una moneda de prueba, en una red en la que un «día» duraba 90 segundos.
+- Queda algo abierto de seguridad: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados ([más](limites.md#seguridad)).
+- En la moneda de verdad, lo que enseñes todavía no cambiará la IA que contesta: eso está apagado hasta una versión nueva del programa. No se pierde: cada
+  semana sigue donde acabó la anterior.
 - Con tarjetas de menos de 24 GB no funciona.
-- Si eres la única persona que enseña, nadie puede repasar lo tuyo.
+- Si eres la única persona que enseña, nadie puede repasar lo tuyo. Entonces solo cobras lo que ya te habían repasado y, como mucho, otro tanto.

@@ -446,7 +446,13 @@ func (p *preparador) todo(ctx context.Context, man tipos.Manifiesto) (r Preparad
 	x := man.Modelo
 	modelo := pieza{Nombre: x.Archivo, Bytes: x.Bytes, Sha256: x.Sha256}
 	p.c.sumar(modelo) // antes de empezar, para que el total no crezca a mitad
-	p.dice("bajando", "")
+	// Desde la segunda vez casi todo está ya aquí, y lo que tarda es repasar entero el modelo: que no parezca que se baja otra vez.
+	if f, err := os.Stat(filepath.Join(descarga.CarpetaModelos(p.datos), x.Archivo)); err == nil && f.Size() == x.Bytes {
+		p.dice(Comprobando, "")
+		p.c.de(modelo)(x.Bytes, x.Bytes) // si falta algo más, que solo se cuente eso
+	} else {
+		p.dice(Bajando, "")
+	}
 	err = aLaVez(ctx, 3,
 		func(ctx context.Context) (err error) { r.Python, err = p.python(ctx, pleno); return err },
 		func(ctx context.Context) (err error) { r.Motor, err = p.motor(ctx); return err },

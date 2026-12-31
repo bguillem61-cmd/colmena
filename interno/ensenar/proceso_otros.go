@@ -2,14 +2,11 @@
 
 package ensenar
 
-import (
-	"errors"
-	"os/exec"
-)
+import "os/exec"
 
-// En Windows y en Mac todavía no se enseña: Puede lo dice antes de llegar aquí.
+// En Windows y en Mac todavía no se enseña: Puede lo dice antes de llegar aquí. Insistir no lo arregla, así que quien lo intente no se queda esperando.
 func lanzar(orden) (*proceso, error) {
-	return nil, errors.New("en este sistema todavía no se puede enseñar")
+	return nil, &Averia{Texto: "Enseñar y poner una mesa todavía es solo para ordenadores con Linux.", Fija: true}
 }
 
 func (p *proceso) apartar() {}

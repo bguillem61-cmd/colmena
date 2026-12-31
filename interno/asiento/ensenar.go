@@ -119,7 +119,7 @@ func (a *Asiento) elegir(ctx context.Context, e uint32) (l eleccion, err error) 
 	if a.c.Carreras == nil {
 		return l, errors.New("este puesto no puede comprobar lo que se ha enseñado")
 	}
-	nota, err := a.notaDe(ctx, e)
+	nota, err := a.notaParaCerrar(ctx, e)
 	if err != nil {
 		return l, err
 	}
@@ -176,7 +176,7 @@ func (a *Asiento) revisarEnsenado(ctx context.Context, e uint32, x *tipos.Ensena
 	if !libro.EsID(x.Carrera) || !libro.EsID(x.Ultimo) || x.Nota != "" && !libro.EsID(x.Nota) {
 		return nil, no(http.StatusBadRequest, "ensenado", "La propuesta no dice bien qué carrera se paga.")
 	}
-	nota, err := a.notaDe(ctx, e)
+	nota, err := a.notaParaCerrar(ctx, e)
 	if err != nil {
 		return nil, noPuedo(err)
 	}

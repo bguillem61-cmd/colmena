@@ -82,6 +82,7 @@ type taller struct {
 	anuncia []cadena.Anuncio
 	hora    int64
 	nota    *notas.Aprobada
+	notas   []Donde
 	quiere  []Donde
 }
 
@@ -140,7 +141,8 @@ func (x *taller) abrir(d string) {
 			l, err := vigencias.Cargar(x.t.Context(), x.red, x, x.traer)
 			ok(x.t, err)
 			return l
-		}, Permitidas: func() []Donde { return x.quiere }, Nota: func(context.Context) (*notas.Aprobada, error) { return x.nota, nil }})
+		}, Permitidas: func() []Donde { return x.quiere }, Nota: func(context.Context) (*notas.Aprobada, error) { return x.nota, nil },
+		Notas: func(context.Context) ([]Donde, error) { return x.notas, nil }})
 }
 
 // mejora de lo que haya, con todo publicado en x.origen. Los ficheros grandes solo están allí.
@@ -220,6 +222,16 @@ func TestUnaPuertaGuardaLoAprendido(t *testing.T) {
 	if x.ofrece[p.Aprendido] != "" {
 		t.Error("ofrece lo que no tiene")
 	}
+	// Una carrera que se abrió en este mismo disco lo dejó aquí: vale, si es justo ese contenido.
+	f := filepath.Join(t.TempDir(), "dejado")
+	x.q.c.Sabe = func(string) ([]string, []string) { return []string{f}, nil }
+	ok(t, os.WriteFile(f, []byte("otra cosa"), 0o600))
+	if x.q.Vuelta(ctx) == nil || x.ofrece[p.Aprendido] != "" {
+		t.Error("da por bueno otro contenido")
+	}
+	ok(t, os.WriteFile(f, sabe, 0o600))
+	ok(t, x.q.Vuelta(ctx))
+	x.da("el que dejó una carrera", p.Aprendido, p.Sha256)
 }
 
 // Un fichero del motor que no es el que sale de lo aprendido no pasa, lo tenga o no la puerta. Y lo que da alguien solo vale si es justo ese contenido.
@@ -300,6 +312,59 @@ func TestLaPuertaSabeQueHaceFalta(t *testing.T) {
 	x.da("lo que examina una nota sin aprobar", sobre.ID(s3))
 	if b, err := x.q.Leer(sobre.ID(s3)); err != nil || sobre.ID(b) != sobre.ID(s3) {
 		t.Error(err)
+	}
+}
+
+// La nota de una semana y su examen los guarda y los da cualquier puerta desde que se anuncia, y siguen ahí cuando desaparece quien los publicó. Que no se consiga una no para lo demás.
+func TestUnaPuertaGuardaLasNotas(t *testing.T) {
+	x := nuevoTaller(t)
+	ctx := t.Context()
+	x.red.Contratos.Genesis = x.hora - 3*x.red.Perfil.Epoca() - 5
+	x.abrir(x.q.c.Dir)
+	nota := func(semana uint32, despues string) (Donde, string) {
+		examen := x.origen.poner([]byte("el examen de la semana " + string(rune('0'+semana))))
+		n := notas.Nota{V: 1, Red: x.red.Contratos.Liquidador, Semana: semana, Carrera: strings.Repeat("c", 64), Apunte: strings.Repeat("d", 64), Despues: despues, Ronda: 7, Examen: examen, Donde: x.origen.URL + "/" + examen, Mejora: 5}
+		return Donde{x.chico(n.Fichero()), x.origen.URL + "/nota.json"}, examen
+	}
+	sabe, _ := mentira.Uno(1)
+	h, mejora := x.mejora(sabe, 1, x.q.c.Lista().TurnoDesde(x.hora+5*x.red.Perfil.Dia))
+	dos, examen2 := nota(2, strings.Repeat("e", 64))
+	uno, examen1 := nota(1, h.Modelo.Parche.Aprendido)
+	b, _ := hex.DecodeString(dos.Sha256)
+	x.anuncia = []cadena.Anuncio{{Accion: cadena.Accion{Destino: common.HexToAddress(x.red.Contratos.Registro), Datos: cadena.DatosDeAprobar(notas.Clave(2), [32]byte(b), dos.Direccion)}, Cuando: x.hora + 5*x.red.Perfil.Dia}}
+	perdida := Donde{strings.Repeat("9", 64), "http://127.0.0.1:1/nota.json"}
+	x.notas, x.quiere = []Donde{perdida, uno}, []Donde{mejora}
+	ok(t, x.q.Vuelta(ctx))
+	x.da("la anunciada y la aprobada, con su examen, y lo aprendido aunque falte otra nota", dos.Sha256, examen2, uno.Sha256, examen1, h.Modelo.Parche.Aprendido, h.Modelo.Parche.Sha256)
+	if x.ofrece[perdida.Sha256] != "" {
+		t.Error("ofrece una nota que no tiene")
+	}
+	// La que acaba de firmar un puesto de este servidor se guarda en ese momento, sin esperar a que se anuncie.
+	otra, examen := []byte(`{"v":1}`), []byte("otro examen")
+	ok(t, x.q.ConservarNota(otra, examen))
+	x.da("la que se firma", sobre.ID(otra), sobre.ID(examen))
+	if b, err := x.q.Leer(sobre.ID(examen)); err != nil || string(b) != string(examen) {
+		t.Error(string(b), err)
+	}
+	// Desaparece quien las publicó, y esta puerta se vuelve a arrancar.
+	x.origen.Close()
+	delete(x.chicos, uno.Sha256)
+	delete(x.chicos, dos.Sha256)
+	x.abrir(x.q.c.Dir)
+	x.q.recordar()
+	ok(t, x.q.Vuelta(ctx))
+	x.da("sin quien las publicó", dos.Sha256, examen2, uno.Sha256, examen1)
+	// Pasa el tiempo y ya no se miran esas semanas: queda la de la mejora que se usa.
+	x.anuncia, x.notas, x.quiere = nil, nil, nil
+	x.aprobar(mejora, 1)
+	hace := time.Now().Add(-41 * x.q.dia())
+	for _, r := range x.ofrece {
+		ok(t, os.Chtimes(r, hace, hace))
+	}
+	ok(t, x.q.Vuelta(ctx))
+	x.da("la de la mejora que se usa", uno.Sha256, examen1, h.Modelo.Parche.Aprendido)
+	if x.ofrece[dos.Sha256] != "" || x.ofrece[examen2] != "" {
+		t.Error("sigue guardando la que ya no hace falta")
 	}
 }
 

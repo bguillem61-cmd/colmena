@@ -152,7 +152,8 @@ func (a *App) encenderEnsenar() error {
 	}
 	var fase atomic.Value
 	x.Oir(func(e ensenar.Estado) {
-		if antes := fase.Swap(e.Fase); antes == ensenar.Bajando && e.Fase != ensenar.Bajando {
+		bajando := e.Fase == ensenar.Bajando || e.Fase == ensenar.Comprobando
+		if antes := fase.Swap(bajando); antes == true && !bajando {
 			select {
 			case a.puedeYa <- struct{}{}: // que se vuelva a mirar lo que hay en el disco
 			default:

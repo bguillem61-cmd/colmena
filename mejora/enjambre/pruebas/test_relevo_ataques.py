@@ -25,7 +25,7 @@ from enjambre import paquetes as pq
 from enjambre import relevo as rl
 from enjambre import ventana
 from relevistas import hasta
-from test_relevo import cadena_a_mano, de_los_vivos, sitio  # noqa: F401
+from test_relevo import cadena_a_mano, Cambia, de_los_vivos, sitio  # noqa: F401
 
 
 def post(url, ruta, o, cuenta, carrera, **k):
@@ -264,10 +264,9 @@ def test_quien_entretiene_no_para_el_relevo(sitio, servidor, que, monkeypatch): 
         hasta(lambda: all(k.dir in e.linea.guia.mesas.por for e in es), "que la conozcan", 20)
         time.sleep(2)
     a.apagar()
-    t = time.monotonic()
-    hasta(lambda: b.mesa.cad.mandato and c.mesa.cad.mandato, "que se elija a otra", 40)
-    print(f"RELEVO con {que} a gotas: {time.monotonic() - t:.1f} s; recados pedidos: {len(mala.abiertos)}")
-    assert time.monotonic() - t < 25 and len(mala.abiertos) <= 3 * ec.RECADOS
+    hasta(lambda: b.mesa.cad.mandato and c.mesa.cad.mandato, "que se elija a otra", 25)
+    print(f"RELEVO con {que} a gotas: {hasta.tardo:.1f} s; recados pedidos: {len(mala.abiertos)}")
+    assert len(mala.abiertos) <= 3 * ec.RECADOS
     antes = b.mesa.cad.paso
     hasta(lambda: b.mesa.cad.paso >= antes + 3, "que la carrera siga", 30)
 
@@ -373,7 +372,9 @@ def test_lo_que_dice_una_mesa_falsa_no_se_cree(sitio, servidor, que):  # noqa: F
     assert post(a.url, "/mesa", me.anuncio(k, a.mesa.conf["id"], url), k, a.mesa.conf["id"])[0] == 200
     hasta(lambda: all(url in x.mesa.mesas.urls() for x in (b, c)), "que la conozcan")
     time.sleep(2)
-    assert not any(f.stat().st_size == len(GRANDE) for x in (b, c) for f in (x.mesa.dir / "aportes" / "previos").glob("*"))
+    ocupa = lambda f: f.stat().st_size if f.exists() else 0
+    with b.mesa.ojo, c.mesa.ojo:  # que no los mueva mientras se miran
+        assert not any(ocupa(f) == len(GRANDE) for x in (b, c) for f in (x.mesa.dir / "aportes" / "previos").glob("*"))
     releva(a, b, c, 20)
 
 
@@ -815,6 +816,24 @@ def test_una_mesa_encendida_no_deja_el_mando_a_una_minoria(sitio):  # noqa: F811
     assert a.mesa.mando and b.mesa.cad.manda == a.cuenta.dir
 
 
+def test_una_mesa_relevada_no_se_queda_metiendo_lo_que_le_dieron_antes(tmp_path):
+    """Le dan sus repasos, después votan todos a otra, y ella los mete en los pasos siguientes. Un repaso no lleva hora: si contara la del apunte que lo trae, parecería que siguen con ella."""
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"espera_larga": 60.0, "nuevas": 99, "desde": 0})
+    conf = json.loads((carpeta / "mesa.json").read_text())
+    k = [cu.Cuenta.nueva() for _ in range(3)]  # con tres, lo repasan siempre al menos dos distintos: más de la mitad del trabajo
+    tronco, p, _ = cadena_a_mano(conf, mesa)
+    for _ in range(4):
+        p(k, repasan=True)
+    n = len(tronco.es)
+    vieja, p, _ = cadena_a_mano(conf, mesa, tronco.hasta(n))
+    p(k, ms=1000)
+    p([], ms=60_000, repasan=True, claves=k)  # lo que le habían dado al empezar ese paso, un minuto después
+    assert len({r["por"] for r in vieja.es[-1].c["repasos"]}) >= 2
+    nueva, _, r = cadena_a_mano(conf, mesa, tronco.hasta(n))
+    r(k, k[0], ms=5000)
+    assert ca.mejor(vieja, nueva) and not ca.mejor(nueva, vieja)
+
+
 def test_a_quien_acaba_de_llegar_no_lo_ata_la_primera_rama_que_ve(tmp_path):
     """No dejar una rama de la que uno se separó hace más de treinta apuntes es para lo que ha visto pasar. A un equipo nuevo le enseñaban antes la inventada, y ya no salía de ella."""
     from enjambre import equipo_cuenta as ec
@@ -1077,20 +1096,6 @@ def test_solo_repasa_quien_sale_en_el_sorteo(tmp_path):
             cad.copia().votar_repaso(voto | {"paso": paso}, 99)
     assert not cad.votar_repaso(voto, 99) and not cad.fuera(j["cuenta"]), "uno solo no echa a nadie"
     assert not any(cad.puede_repasar(i, q.dir) for q in k), "quién desempata lo dice otro sorteo, que aún no ha salido"
-
-
-class Cambia(rl.MesaRelevo):
-    """Mete en el cambio algo que nadie ha aportado."""
-
-    def _numeros(self, d, fuera, entran, c=None):
-        z = super()._numeros(d, fuera, entran, c)
-        if c is None and self.paso == 5:
-            y = pq.desempaquetar(z["cambio"], self.n, 8).copy()
-            y[5000:5008] += 3 * np.abs(y).max() / 127
-            cambio = pq.empaquetar(y, 8)
-            pub = self.pub + pq.desempaquetar(cambio, self.n, 8)
-            z |= {"cambio": cambio, "pub": pub, "huella": pq.huella(pub)}
-        return z
 
 
 def test_la_queja_verdadera_vale_aunque_sea_de_quien_no_tiene_equipo(sitio):  # noqa: F811

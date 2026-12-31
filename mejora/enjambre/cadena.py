@@ -756,8 +756,11 @@ def _actos(cad: Cadena, otra: Cadena, k: int, de: dict, ahora: int) -> dict[str,
     su paso siguiente, copiarlo es gratis."""
     r: dict[str, int] = {}
     ajenos = _entradas(otra.es[k:])
+    # Un repaso no lleva hora. Su firma prueba que quien lo hizo ya había visto abrirse ese paso, y nada más: si contara la del apunte que lo trae, una mesa a la que acaban de quitar el mando iría
+    # metiendo los que le dieron antes, y parecería que quienes votaron siguen con ella.
+    abierto = lambda paso: cad.es[n - 1].c["ms"] if (n := cad.sitios.get(cad.abren.get(paso), 0)) else cad.r["desde"]
     for e in reversed(cad.es[k:]):
-        suyo = [(q, v["ms"], None) for q, v in e.votos] if e.tipo == "relevo" else [(x["cuenta"], x["ms"], x) for x in e.c["aportes"] + e.c["espera"]] + [(x["por"], e.c["ms"], x) for x in e.c["repasos"]]
+        suyo = [(q, v["ms"], None) for q, v in e.votos] if e.tipo == "relevo" else [(x["cuenta"], x["ms"], x) for x in e.c["aportes"] + e.c["espera"]] + [(x["por"], abierto(x["paso"]) if cad.atada else e.c["ms"], x) for x in e.c["repasos"]]
         for q, ms, x in suyo:
             if q in de and (ms := min(ms, e.c["ms"], ahora)) > r.get(q, 0) and (not x or cad.firmado(x) and not (x["id"] in ajenos and otra.firmado(ajenos[x["id"]]))):
                 r[q] = ms

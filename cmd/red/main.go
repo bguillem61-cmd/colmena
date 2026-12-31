@@ -203,7 +203,7 @@ Uso: red ORDEN [opciones]
 	}
 	sort.Strings(n)
 	for _, k := range n {
-		fmt.Fprintf(w, "  %-12s %s\n", k, ordenes[k].ayuda)
+		fmt.Fprintf(w, "  %-17s %s\n", k, ordenes[k].ayuda)
 	}
 	fmt.Fprint(w, `
 Opciones comunes: --red FICHERO (otra red.json) y --datos CARPETA.

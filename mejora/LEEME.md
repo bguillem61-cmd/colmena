@@ -8,6 +8,9 @@ Esta carpeta sirve para tres cosas:
 
 Todo es público y se puede repetir. No hace falta creernos: cada paso deja su resumen (sha256) y sus cuentas.
 
+**Esta página cuenta la primera etapa, del 29 de diciembre de 2026, con modelos pequeños.** La IA de hoy es Qwen3.6-35B-A3B, y se le enseña entre
+varios ordenadores con [`enjambre/`](enjambre/LEEME.md). Cuánto ha aprendido está en [los resultados](../docs/problema-abierto.md#5-resultados).
+
 ## Qué hay hecho y qué no
 
 | Parte | Cómo está |
@@ -21,7 +24,7 @@ Todo es público y se puede repetir. No hace falta creernos: cada paso deja su r
 | Preguntas generales para no olvidar | 600, escritas por voluntarios |
 | Control de copias | Pasa la prueba de trampas: caza las 50 copias iguales, las 50 reescritas y 98 de 100 traducidas |
 | Examen para elegir el modelo | Hecho con 615 preguntas. Resultado más abajo |
-| Versión mejorada del modelo | **No existe todavía.** Los programas están en `entrenar/` y `veredicto/`; falta alquilar la gráfica |
+| Versión mejorada del modelo | Hecha con [`enjambre/`](enjambre/LEEME.md) en tarjetas alquiladas: de Qwen3.5-4B, en experimentos, y de Qwen3.6-35B-A3B, el de hoy ([los números](../docs/problema-abierto.md#5-resultados)) |
 
 ## Qué dice el examen de modelos
 
@@ -72,6 +75,8 @@ El informe completo está en `examen_base/resultados/2026-12-29.md` y las notas 
 | `examen_base/` | Examen para elegir el modelo de partida |
 | `entrenar/` | Intentos, repaso, entrenamiento y conversión del añadido (tiene su propia explicación) |
 | `veredicto/` | Examen final con preguntas sorteadas y decisión automática (tiene su propia explicación) |
+| `enjambre/` | Enseñar a la IA entre varios ordenadores (tiene su propia explicación) |
+| `premios/` | Las cuentas de lo que cobra quien enseña (tiene su propia explicación) |
 | `pruebas/` | Pruebas automáticas |
 
 ## Cómo repetirlo
@@ -140,7 +145,7 @@ relacione el examen con el valor de la moneda.
 Lo más probable en un primer ciclo es mejorar en lo practicado y no poder demostrar nada en lo demás. Es un resultado
 normal y se publica igual.
 
-El modelo de partida es Qwen 3.5 4B, del equipo Qwen de Alibaba Cloud, con licencia Apache 2.0. Si algún día se publica una
+El modelo de partida de esta etapa es Qwen 3.5 4B, del equipo Qwen de Alibaba Cloud, con licencia Apache 2.0. Si algún día se publica una
 versión modificada, llevará otro nombre y dirá de cuál sale.
 
 ## Límites que conviene saber

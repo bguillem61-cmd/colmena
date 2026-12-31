@@ -184,6 +184,9 @@ func (x *Ensenador) avance(hechos, total int64) {
 		}
 		if e.Fase != Preparando || hechos < total { // mientras se instala un entorno, otra bajada puede seguir
 			e.Fase, e.Progreso = Bajando, p
+			if hechos >= total { // ya está todo: falta ver que es lo que tiene que ser
+				e.Fase = Comprobando
+			}
 		}
 	})
 }

@@ -148,6 +148,9 @@ func (g *gestorSillas) vueltaDecisiones(ctx context.Context) error {
 			c, fin := context.WithTimeout(ctx, 10*time.Minute)
 			r, err = a.mesa.Vuelta(c, d, g.s.o.vetar)
 			fin()
+			if ctx.Err() != nil { // el servidor se está apagando
+				return nil
+			}
 		}
 		if err != nil {
 			fallos = append(fallos, err)

@@ -64,7 +64,7 @@ func correrMesa(ctx context.Context, args []string) error {
 	case op.NArg() > 0:
 		return malUso("sobra «%s»", op.Arg(0))
 	case *dir == "":
-		return malUso("falta --url http://IP:PUERTO: cómo se llega a esta mesa desde internet")
+		return malUso("falta --url: cómo se llega a esta mesa desde internet. Es la dirección pública de este ordenador, con un puerto que tu router y tu cortafuegos dejen pasar. Por ejemplo: red mesa --url http://203.0.113.7:9500")
 	case err != nil || !mesas.Direccion(u.String(), true):
 		return malUso("esa --url no vale: tiene que ser como http://1.2.3.4:8080")
 	case len(crear) > 0 && !*abrir:

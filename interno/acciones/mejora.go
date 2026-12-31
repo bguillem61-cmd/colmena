@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"colmena/interno/aprendido"
 	"colmena/interno/mejoras"
@@ -14,7 +15,7 @@ import (
 )
 
 // semanasDeNota son las que se miran hacia atrás para encontrar la nota de lo que se quiere sumar al modelo.
-const semanasDeNota = 60
+const semanasDeNota = mejoras.SemanasDeNota
 
 // ErrSinNota: lo que se quiere sumar al modelo no lo ha examinado nadie.
 var ErrSinNota = errors.New("eso no lo ha examinado nadie: hace falta que los puestos aprueben antes su nota")
@@ -171,6 +172,18 @@ func NotaDe(ctx context.Context, con Config, es func(notas.Nota) bool) (*notas.A
 	}
 	c, p := con.Red.Contratos, con.Red.Perfil
 	hoy := max(ahora-c.Genesis, 0) / p.Epoca()
+	// Las cuentas de una semana cerrada ya no dependen de su nota. Si no aparece su fichero, se mira en las demás: que lo perdiera quien lo publicó no puede parar todo lo que viene después.
+	cerradas := sync.OnceValue(func() int64 {
+		if x, sabe := con.Cadena.(interface {
+			ProximaEpoca(context.Context) (uint32, error)
+		}); sabe {
+			if n, err := x.ProximaEpoca(ctx); err == nil {
+				return int64(n)
+			}
+		}
+		return 0
+	})
+	var faltan []error
 	for e := hoy; e >= 0 && e > hoy-semanasDeNota; e-- {
 		var n *notas.Aprobada
 		var err error
@@ -179,12 +192,19 @@ func NotaDe(ctx context.Context, con Config, es func(notas.Nota) bool) (*notas.A
 		} else {
 			n, _, err = notas.DeLaSemana(ctx, con.Red, con.Cadena, con.Traer, uint32(e), c.Genesis+(e+1)*p.Epoca()+diasMadurez*p.Dia)
 		}
+		if err != nil && ctx.Err() == nil && e < cerradas() {
+			faltan = append(faltan, err)
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
 		if n != nil && es(n.Nota) {
 			return n, nil
 		}
+	}
+	if len(faltan) > 0 {
+		return nil, fmt.Errorf("%w (y no consigo todas: %w)", ErrSinNota, errors.Join(faltan...))
 	}
 	return nil, ErrSinNota
 }

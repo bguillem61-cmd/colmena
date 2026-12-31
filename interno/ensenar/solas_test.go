@@ -8,6 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -476,4 +479,59 @@ type azarDeRonda struct{}
 
 func (azarDeRonda) Pedir(_ context.Context, r uint64) (azar.Valor, error) {
 	return azar.Valor{Ronda: r, Azar: sha256.Sum256(fmt.Append(nil, r))}, nil
+}
+
+// Con el puerto ocupado por otro programa no se lanza nada: se dice cuál es y qué hacer, y en cuanto queda libre se sigue. Un servidor, además, avisa a los demás de que ahora no lleva mesa: su turno
+// de abrir lo coge otro, y no se dan por malas las carreras que ya tenía.
+func TestElPuertoDeLaMesaEstaOcupado(t *testing.T) {
+	var otro net.Listener
+	puerto := 20000 // de los que el sistema no da a cualquiera que salga a internet: si no, al soltarlo se lo puede quedar otro
+	for ; otro == nil && puerto < 32000; puerto++ {
+		otro, _ = net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", puerto))
+	}
+	if puerto--; otro == nil {
+		t.Skip("no hay ningún puerto libre")
+	}
+	c := ConfigMesa{Datos: t.TempDir(), Puerto: puerto, Prueba: &Prueba{Python: "/no/hay", Disco: 1}, Dice: func(string) {}, Buscador: &Buscador{}, Registro: log.New(io.Discard, "", 0)}
+	quiere := fmt.Sprintf("el puerto %d ya lo usa otro programa. Cierra ese programa o elige otro con --puerto", puerto)
+	if err := c.unaCarrera(t.Context(), "/no/hay", "/no/hay"); err == nil || err.Error() != quiere || !errors.Is(err, errPuerto) {
+		t.Errorf("%v", err)
+	}
+	c.Opcion = "--puerto-mesa"
+	puede := true
+	s := &solas{ConfigSolas: ConfigSolas{Mesa: c, Turno: time.Hour, Puestos: func() map[int]Firmante { return map[int]Firmante{0: nadie{}} }, Puedo: func(si bool) { puede = si }}, malas: map[string]int{}, poco: time.Second}
+	if espera, err := s.vuelta(t.Context()); err == nil || err.Error() != quiere+"-mesa" || puede || espera != time.Second || len(s.malas) != 0 {
+		t.Errorf("%v %v %v", espera, err, puede)
+	}
+	otro.Close()
+	if err := c.puertoLibre(); err != nil {
+		t.Error("ya está libre: ", err)
+	}
+}
+
+// Si la mesa se cierra sola, lo último que ha dicho queda en el registro del programa, y a la persona se le dice dónde está el resto.
+func TestQueDiceUnaMesaQueSeCierraSola(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("fuera de Linux no se lanza ninguna mesa")
+	}
+	d := t.TempDir()
+	guion := filepath.Join(d, "python")
+	if err := os.WriteFile(guion, []byte("#!/bin/sh\necho antes; echo 'OSError: se ha roto algo' >&2; exit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var reg strings.Builder
+	c := ConfigMesa{Datos: d, Firmante: nadie{}, Prueba: &Prueba{Python: guion, Disco: 1}, Dice: func(string) {}, Registro: log.New(&reg, "", 0)}
+	if err := os.MkdirAll(CarpetaMesas(d), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		reg.Reset()
+		err := c.llevar(t.Context(), guion, d, filepath.Join(d, "x"), []string{"servir"}, func(Mesa, time.Duration) string { return "" })
+		if err == nil || !strings.Contains(err.Error(), "se ha cerrado sola") || !strings.Contains(err.Error(), filepath.Join("mesas", "registro.txt")) {
+			t.Fatal(err)
+		}
+		if s := reg.String(); !strings.Contains(s, "ha salido con 1") || strings.Count(s, "OSError: se ha roto algo") != 1 || strings.Contains(s, "===") {
+			t.Errorf("%q", s)
+		}
+	}
 }

@@ -2,6 +2,7 @@ package ensenar
 
 import (
 	"fmt"
+	"time"
 
 	"colmena/interno/descarga"
 	"colmena/interno/motor"
@@ -42,5 +43,17 @@ func pocoDisco(libre, hace int64) string {
 	if libre == 0 || libre >= hace { // 0 = no se sabe
 		return ""
 	}
-	return fmt.Sprintf("en el disco quedan %s libres y para llevar una carrera hacen falta %s", descarga.Tamano(libre), descarga.Tamano(hace))
+	return fmt.Sprintf("en el disco quedan %s libres y para llevar una carrera hacen falta %s: haz sitio, o pon los datos en otro disco con --datos", descarga.Tamano(libre), descarga.Tamano(hace))
+}
+
+// enLetra es un rato, para leerlo: «30 segundos», «1 minuto».
+func enLetra(d time.Duration) string {
+	n, que := int(d.Round(time.Second)/time.Second), "segundo"
+	if n >= 60 {
+		n, que = int(d.Round(time.Minute)/time.Minute), "minuto"
+	}
+	if n != 1 {
+		que += "s"
+	}
+	return fmt.Sprintf("%d %s", n, que)
 }

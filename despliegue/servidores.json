@@ -27,12 +27,12 @@
    ],
    "contesta": true,
    "arbitro": true,
-   "pais": "FR"
+   "pais": "DE"
   },
   "b": {
    "empresa": "linode",
    "region": "se-sto",
-   "plan": "g6-standard-1",
+   "plan": "g6-nanode-1",
    "imagen": "linode/ubuntu24.04",
    "puestos": [
     1,
@@ -44,7 +44,7 @@
   "c": {
    "empresa": "digitalocean",
    "region": "ams3",
-   "plan": "s-1vcpu-2gb",
+   "plan": "s-1vcpu-1gb",
    "imagen": "ubuntu-24-04-x64",
    "puestos": [
     2,

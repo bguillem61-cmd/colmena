@@ -314,9 +314,11 @@ hace un momento, como con los trabajos), y que no tenga otra que tocara pagar an
 propone se la pide. Los números de la línea `n` salen de sus propias cuentas.
 
 **Si faltan registros** de una carrera que habría que pagar, se espera hasta 3 DIA más allá de la madurez. Después la semana se cierra igual, con esa parte a cero: `n - - - 0 0 0`. Un puesto recién encendido no dice
-que no hubo carrera hasta haber preguntado a todos.
+que no hubo carrera hasta haber preguntado a todos. Con el fichero de la nota aprobada pasa lo mismo: si pasados esos 3 DIA no lo da nadie, la semana se cierra como si no tuviera nota. No conseguir la de una
+semana ya cerrada no para nada.
 
-Lo que escribieron los equipos se borra cuando se borran los trabajos de esa semana. Ocupa unos 4 bytes por ficha.
+Lo que escribieron los equipos se borra cuando se borran los trabajos de esa semana. Un servidor con poco disco no espera tanto: deja de guardar lo de una semana pagada, y lo de una que ya ha comprobado con todo
+lo que entra en ella; lo que sacó de ahí se lo queda. Ocupa unos 0,43 bytes por ficha, comprimido.
 
 ## 6. Preguntas de personas
 
@@ -670,7 +672,8 @@ Desde ahí todo es como siempre: 7 DIA de aviso, y 3 puestos la paran. En la mon
 
 **Quién guarda lo aprendido.** Cada puerta guarda y da por su sha256 (`GET /v1/ficheros/<sha256>`) los dos ficheros de cada mejora, `parche.sha256` y `parche.aprendido`: primero los de la vigencia de ahora y las que
 vienen; después los de las permitidas y las anunciadas, lo examinado por una nota buena que aún no se usa, y los de antes; 2 GB como mucho. Los busca en las otras puertas, junto a las `fuentes` de la ficha, junto al examen
-de la nota y en las mesas. Un servidor que firma una nota guarda desde ese momento la nota y lo que examina. Quien baja un modelo prueba primero las `fuentes` y después las puertas que conoce.
+de la nota y en las mesas. Un servidor que firma una nota guarda desde ese momento la nota y lo que examina. Y cada puerta, lleve puestos o no, guarda y da igual **la nota de cada semana y su examen** desde que se
+anuncia: las de las últimas 60 semanas y la de la mejora que se usa; de exámenes, 512 MB como mucho, y faltan antes los más viejos. Así se puede cerrar esa semana, y repetir la nota, aunque desaparezca quien la publicó. Quien baja un modelo prueba primero las `fuentes` y después las puertas que conoce.
 
 **Las cuentas de una vigencia.** Todo lo del turno T sale de la suya: qué ejercicio toca, cómo se hace y se repite cada intento, cuántas fichas
 caben y los números con los que se juzga. Da igual que se repase, se arbitre o se cobre cuando ya vale otra. Un recibo de T vale si su `campana`

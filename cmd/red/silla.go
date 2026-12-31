@@ -110,7 +110,7 @@ func nuevoGestor(s *servidor) (*gestorSillas, error) {
 		g.llaves[k.Cuenta()] = llaveSilla{clave: k.ClaveCuenta(), numero: -1, cartera: dir}
 	}
 	if s.o.pedirSillas && len(s.o.carteras) == 0 {
-		s.reg.Warn("no puedo pedir ningún puesto libre: hace falta la cartera de alguien que haya cobrado trabajando, con --cartera o dentro de la carpeta «carteras» de los datos")
+		s.reg.Warn("no puedo pedir ningún puesto libre: hace falta la cartera de alguien que haya cobrado trabajando, con --cartera o dentro de la carpeta «carteras» de los datos. Lo demás de este servidor funciona igual")
 	}
 	return g, nil
 }
@@ -1272,7 +1272,7 @@ func (s *servidor) mantenerAnuncio(ctx context.Context) error {
 	for ctx.Err() == nil {
 		espera := min(max(time.Duration(dia)*time.Second, 30*time.Second), 24*time.Hour)
 		if err := uno(); err != nil && ctx.Err() == nil {
-			s.reg.Warn("no puedo anunciar esta puerta en el contrato Registro; lo vuelvo a intentar", "error", err)
+			s.reg.Warn("no puedo apuntar esta puerta en la lista pública de la red; lo vuelvo a intentar", "error", err)
 			espera = min(espera, 10*time.Minute)
 		}
 		select {

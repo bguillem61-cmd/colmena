@@ -359,3 +359,41 @@ func TestLosPuestosFirmanSolosLaMejoraQueLoCumpleTodo(t *testing.T) {
 		t.Errorf("con el ajuste: %v y %v; sin él: %v y %v", veta(con, buena), veta(con, sinNota), veta(sin, buena), veta(sin, sinNota))
 	}
 }
+
+// cerrada es una cadena en la que ya se han pagado las semanas de antes de hasta.
+type cerrada struct {
+	Cadena
+	ahora int64
+	hasta uint32
+}
+
+func (c cerrada) Ahora(context.Context) (int64, error)         { return c.ahora, nil }
+func (c cerrada) ProximaEpoca(context.Context) (uint32, error) { return c.hasta, nil }
+
+// Que nadie dé ya la nota de una semana cerrada no impide mirar las demás. La de una sin cerrar sí hace falta: de ella depende lo que se paga.
+func TestUnaNotaPerdidaDeUnaSemanaCerradaNoParaNada(t *testing.T) {
+	m := nuevoMundo(t)
+	red := m.red
+	con := Config{Red: red, DeLaSemana: func(_ context.Context, e uint32) (*notas.Aprobada, error) {
+		switch e {
+		case 3:
+			return nil, notas.ErrSinFichero
+		case 1:
+			return &notas.Aprobada{Nota: notas.Nota{Semana: 1, Despues: "lo que se busca"}}, nil
+		}
+		return nil, nil
+	}}
+	busca := func(cerradas uint32, que string) (*notas.Aprobada, error) {
+		con.Cadena = cerrada{ahora: red.Contratos.Genesis + 5*red.Perfil.Epoca() + 1, hasta: cerradas}
+		return NotaDe(t.Context(), con, func(n notas.Nota) bool { return n.Despues == que })
+	}
+	if n, err := busca(4, "lo que se busca"); err != nil || n == nil || n.Nota.Semana != 1 {
+		t.Error("una nota perdida de una semana cerrada lo para todo:", n, err)
+	}
+	if _, err := busca(4, "otra cosa"); !errors.Is(err, ErrSinNota) || !errors.Is(err, notas.ErrSinFichero) {
+		t.Error("no dice que falta una:", err)
+	}
+	if _, err := busca(3, "lo que se busca"); errors.Is(err, ErrSinNota) || !errors.Is(err, notas.ErrSinFichero) {
+		t.Error("sigue sin la nota de una semana que todavía no se ha cerrado:", err)
+	}
+}

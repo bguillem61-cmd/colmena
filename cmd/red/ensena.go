@@ -195,6 +195,9 @@ func separadas(s string) (l []string) {
 // abrirRedOpcional da la red o nil si este programa no trae ninguna.
 func abrirRedOpcional(ruta string) (*perfil.Red, json.RawMessage, error) { return abrirRedCruda(ruta) }
 
+// conQueOrden va detrás de lo que se puede hacer sin una tarjeta de las grandes.
+const conQueOrden = "Para lo primero, «red nodo». Para lo segundo, «red mesa»."
+
 func correrEnsena(ctx context.Context, args []string) error {
 	op := opciones("ensena")
 	datos := op.String("datos", "", "carpeta de datos; en ella está tu cartera, y ahí se guarda lo que se baja")
@@ -228,7 +231,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 		r := ensenar.Puede(dir)
 		fmt.Println(r.Motivo)
 		if !r.Puede {
-			fmt.Println(r.Otra)
+			fmt.Println(r.Otra + " " + conQueOrden)
 			return errors.New("este ordenador no puede enseñar")
 		}
 		return nil
@@ -272,7 +275,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 			return err
 		}
 	} else if r := ensenar.Puede(dir); !r.Puede {
-		return errors.New(r.Motivo + " " + r.Otra)
+		return errors.New(r.Motivo + " " + r.Otra + " " + conQueOrden)
 	} else {
 		fmt.Println(r.Motivo)
 	}

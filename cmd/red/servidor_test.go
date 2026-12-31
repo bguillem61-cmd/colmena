@@ -191,6 +191,22 @@ func TestUnaSolaIAEnMemoria(t *testing.T) {
 	if err := x.ensayar(context.Background(), vieja); err != nil || x.cual != nueva || veces.Load() != antes+2 {
 		t.Fatal(err, x.cual, veces.Load()-antes)
 	}
+	// Si el cambio llega mientras se ensaya, se queda abierta la nueva: volver a la de antes haría esperar a la siguiente persona a que se cargue otra vez.
+	abrir := x.listas[vieja]
+	x.mu.Lock()
+	x.hablo = time.Time{}
+	x.listas[vieja] = func(ctx context.Context) (motor.Motor, error) {
+		x.mu.Lock()
+		x.charla = vieja
+		x.mu.Unlock()
+		return abrir(ctx)
+	}
+	x.mu.Unlock()
+	antes = veces.Load()
+	if err := x.ensayar(context.Background(), vieja); err != nil || x.cual != vieja || veces.Load() != antes+1 {
+		t.Fatal("vuelve a la de antes: ", err, x.cual, veces.Load()-antes)
+	}
+	x.listas[vieja] = abrir
 
 	// Si una no arranca, a la persona se le dice enseguida; el árbitro espera, porque un fallo le haría dar el trabajo por imposible.
 	rota := strings.Repeat("c", 64)

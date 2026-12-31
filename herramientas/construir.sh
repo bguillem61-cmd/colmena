@@ -107,6 +107,10 @@ cp -Rp "$codigo" "$tmp/arbol"
 cd "$tmp/arbol"
 
 export CGO_ENABLED=0 GOFLAGS="-trimpath -buildvcs=false -mod=readonly"
+# El ensamblador de una biblioteca (gnark-crypto) mete en el programa la ruta de sus ficheros, y -trimpath no la quita. Con la misma ruta en todos los
+# ordenadores sale el mismo programa, byte a byte. Lo ya compilado con otra ruta no sirve: por eso se guarda aparte.
+modulos=$(go env GOMODCACHE); mkdir -p "$modulos"; [ "$modulos" = /tmp/red-modulos ] || ln -sfn "$modulos" /tmp/red-modulos
+export GOMODCACHE=/tmp/red-modulos GOCACHE="$(go env GOCACHE)-red"
 go build -o "$tmp/paquete" ./herramientas/paquete
 "$tmp/paquete" iconos "$tmp/iconos"
 "$tmp/paquete" licencias "$tmp/LICENCIAS.txt"

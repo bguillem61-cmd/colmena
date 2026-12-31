@@ -54,8 +54,8 @@ LLAMA_DIR=/app python3 -m abierto.grande gemma-4-26b-a4b --preguntas examen-1.pr
 
 ## Qué no está demostrado
 
-- **Nada de esto ha corrido todavía en una tarjeta gráfica.** Las pruebas usan un modelo minúsculo con pesos al azar; `grande` se ha
-  probado con el motor de verdad y un modelo minúsculo. Las velocidades y la memoria están calculadas, no medidas.
+- Lo que se ha corrido en tarjetas alquiladas, `aprender` y `cuaderno`, está con sus notas en [los resultados](../../docs/problema-abierto.md#5-resultados).
+  `variaciones` y `grande` no se han corrido en ninguna: solo con un modelo minúsculo.
 - El cuaderno reconoce el tipo de ejercicio por su instrucción: acierta 584 de 588 enunciados nuevos del banco y 155 de 176 dichos con
   otras palabras. Una de cada ocho preguntas de tipos que no conoce recibe ejemplos que no le tocan.
 - Los ejercicios son mecánicos. Mejorar en ellos no significa conversar mejor ni saber más cosas.

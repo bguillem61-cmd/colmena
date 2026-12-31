@@ -5,6 +5,7 @@
  2. Una carrera abierta, con la mesa de uno de nuestros puestos y otra de alguien de fuera. Enseñan tres equipos.
  3. Se examina lo aprendido en dos semanas: en la primera mejora y en la segunda no. Los puestos repiten las dos cuentas y aprueban las dos notas.
  4. Se apaga de golpe todo lo nuestro, y el sitio donde se había publicado todo, y se borra. Quedan los otros dos servidores, con seis puestos.
+    Las notas y sus exámenes los siguen dando las otras puertas, y también una que llega nueva.
  5. Cualquiera redacta la mejora con el identificador de la carrera. Los seis puestos la comprueban y la firman. Tres trampas no cuelan: un fichero con un byte cambiado, lo que
     aprendió la carrera después y no ha examinado nadie, y lo de la nota que dice que no mejora.
  6. Pasa su aviso y los voluntarios, el árbitro y quien contesta bajan lo nuevo y pasan solos a trabajar y a contestar con ello. Una vecina que contesta no puede guardar el fichero: sigue contestando con
@@ -132,6 +133,7 @@ class Red:
         x = [y["id"] for y in l if y["nombre"] == "Vecina"]
         y = r.corre([s.red, "preguntar", *o, "--responsable", x[0], "--json", "--fichas", 20, "uno dos tres"], mal=True) if x else None
         z = json.loads(y.stdout) if y and y.stdout else {}
+        s.dijo = f"nada. Responsables que se ven: {[y['nombre'] for y in l]}; {z}; {y.stderr[-300:] if y else ''}"  # por qué no, si no contesta
         return z.get("modelo", "") if z.get("texto") else ""
 
     def accion(s, *o, mal=False):
@@ -214,6 +216,17 @@ def main():
     hora(f"en el paso {pasos}, apagado y borrado todo lo nuestro: el servidor con tres puestos, la mesa y el sitio donde se publicaron las notas y lo aprendido")
     r.espera("aprobadas las dos notas", lambda: all(k.aprobado(f"rv1/nota/{n['semana']}") for n in notas), 90)
     hora("aprobadas las dos notas: el aviso acaba igual, y las hacen los puestos que quedan")
+    # Sin el fichero de una nota no se sabe cuánto se crea esa semana, y sin su examen nadie puede repetir la cuenta. Solo estaban en el sitio que se ha apagado.
+    estan = lambda url: all(h(r.get(f"{url}/v1/ficheros/{q}")) == q for n in notas for q in (n["sha"], n["examen"]))
+    r.espera("las otras dos puertas dan las notas y sus exámenes", lambda: all(estan(s.serv[n]["url"]) for n in "bc"), 30)
+    r.paso("las notas y sus exámenes los siguen dando las puertas que quedan", True, "", "")
+    url = s.serv["b"]["url"].rsplit(":", 1)[0] + f":{s.a.puertos + 3}"
+    r.corre([s.red, "claves", "--id", "nueva", "--datos", d / "nueva"])
+    nueva = r.lanza("servidor-nueva", [s.red, "servidor", "--red", s.fred, "--datos", d / "nueva", "--escucha", url.split("//")[1], "--ficheros", d / "ficheros", "--sin-carreras"], d)
+    r.espera("una puerta que llega ahora consigue de las otras las notas y sus exámenes", lambda: estan(url), 60)
+    r.paso("una puerta nueva, sin puestos, los consigue de las otras y los da también", True, "", "")
+    nueva.adrede = True
+    r.para(nueva)
     trampas(s, conf, notas)
     mejorar(s, conf, notas[0], antes)
     r.fin(d, a.conservar, sem.t0, ["cadena local", "azar de prueba", "respuestas de los exámenes, inventadas", "modelo que se enseña, minúsculo y al azar", "IA que contesta, de mentira", "un DIA de 3 segundos"])
@@ -236,11 +249,11 @@ def examinar(s, conf, ls, semana, mal):
     if y.returncode:
         raise SystemExit("no se puede preparar la nota: " + y.stderr)
     accion = d / f"accion-nota-{semana}.json"
-    t = s.accion("redactar", "nota", *s.yo, "--nota", nota, "--direccion", f"{sitio}/nota.json", "--motivo", f"El examen de la semana {semana}", "--dias", 7, "--salida", accion)
+    t = s.accion("redactar", "nota", *s.yo, "--nota", nota, "--direccion", f"{sitio}/nota.json", "--motivo", f"El examen de la semana {semana}", "--dias", 12, "--salida", accion)
     if "OJO" in t:
         raise SystemExit("los puestos no firmarían la nota: " + t)
     s.permitir(accion)
-    return json.loads(nota.read_bytes()) | {"accion": accion, "sabe": sabe.read_bytes()}
+    return json.loads(nota.read_bytes()) | {"accion": accion, "sabe": sabe.read_bytes(), "sha": h(nota.read_bytes())}
 
 
 def redactar(s, donde, *mas, mal=False):
@@ -368,7 +381,7 @@ def mejorar(s, conf, buena, antes):
     hora("quien contesta a personas ya lo hace con la mejorada")
     r.espera("la vecina se entera de que la red usa ya otra", lambda: "mientras, contesto con la de antes" in s.lee("vecina"), 60)
     dice = s.a_la_vecina()
-    r.paso("a quien no ha podido bajarla no se le corta: contesta con la de antes, y dice que es esa", dice == antes[0], antes[0], dice)
+    r.paso("a quien no ha podido bajarla no se le corta: contesta con la de antes, y dice que es esa", dice == antes[0], antes[0], dice or s.dijo)
     (d / "vecina/modelos").unlink()
     r.espera("la vecina pasa a la nueva en cuanto puede", lambda: s.a_la_vecina() == ahora[0], 90)
     hora("la vecina ya contesta también con la mejorada")

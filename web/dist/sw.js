@@ -1,7 +1,7 @@
 // La página se abre aunque no haya conexión. Solo guarda ficheros de la propia página: nunca
 // preguntas, respuestas ni nada que venga de /v1/ o /local/.
-const VERSION = "5e85f6d6535e272e";
-const LISTA = ["./","./assets/antes-daa1828ae237.js","./assets/app-628a550fda62.css","./assets/app-785931dd43a5.js","./dibujos/candado.webp","./dibujos/celda.webp","./dibujos/moneda.webp","./dibujos/ordenador.webp","./dibujos/panal.webp","./hechos.json","./icono-180.png","./icono-192.png","./icono-512-lleno.png","./icono-512.png","./icono.svg","./letras/eudoxus-500.woff2","./letras/geist.woff2","./manifest.webmanifest"];
+const VERSION = "f99684611d31257f";
+const LISTA = ["./","./assets/antes-daa1828ae237.js","./assets/app-628a550fda62.css","./assets/app-6ffec75f41f3.js","./dibujos/candado.webp","./dibujos/celda.webp","./dibujos/moneda.webp","./dibujos/ordenador.webp","./dibujos/panal.webp","./hechos.json","./icono-180.png","./icono-192.png","./icono-512-lleno.png","./icono-512.png","./icono.svg","./letras/eudoxus-500.woff2","./letras/geist.woff2","./manifest.webmanifest"];
 const NOMBRE = `pagina-${VERSION}`;
 
 self.addEventListener("install", (e) => {

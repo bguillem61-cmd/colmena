@@ -1,12 +1,14 @@
 package ensenar
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -31,6 +33,7 @@ type ConfigMesa struct {
 	Buscador *Buscador // dónde está la carrera que se sigue
 	URL      string    // cómo se llega a esta mesa desde fuera: http://IP:PUERTO
 	Puerto   int       // en el que escucha aquí
+	Opcion   string    // con qué opción se elige ese puerto; vacío = --puerto
 	Crear    []string  // opciones de «mesa crear»: si las hay, la carrera la abre esta mesa y no sigue a ninguna
 	Serie    *DeSerie  // lo que hace falta para abrirla sin esas opciones; si está, también la abre esta mesa
 
@@ -86,9 +89,12 @@ func LlevarMesa(ctx context.Context, c ConfigMesa) error {
 				fallos = 0
 			}
 			espera = esperas[min(fallos, len(esperas)-1)]
+			if errors.Is(err, errPuerto) { // en cuanto quede libre
+				espera = min(espera, time.Minute)
+			}
 			fallos++
 			c.Registro.Printf("fallo de la mesa: %v; se vuelve a intentar en %s", err, espera)
-			c.Dice(fmt.Sprintf("%s Lo vuelvo a intentar en %s.", mayuscula(err.Error()), espera))
+			c.Dice(fmt.Sprintf("%s Lo vuelvo a intentar en %s.", mayuscula(err.Error()), enLetra(espera)))
 		}
 		select {
 		case <-time.After(espera):
@@ -149,6 +155,9 @@ func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error
 	if por := c.disco(discoParaEmpezar); por != "" {
 		return errors.New(por)
 	}
+	if err := c.puertoLibre(); err != nil {
+		return err
+	}
 	// Al acabar se sigue enseñando lo que se hizo hasta que haya otra en marcha.
 	mira := time.Now()
 	basta := func(m Mesa, acabada time.Duration) string {
@@ -193,6 +202,44 @@ func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error
 	return c.seguir(ctx, python, codigo, mesas, basta)
 }
 
+// errPuerto: el puerto de la mesa no se puede usar.
+var errPuerto = errors.New("puerto")
+
+type falloPuerto string
+
+func (f falloPuerto) Error() string          { return string(f) }
+func (f falloPuerto) Is(objetivo error) bool { return objetivo == errPuerto }
+
+// puertoLibre prueba a escuchar donde escuchará la mesa. Si no, el proceso se cierra nada más empezar y nadie sabe por qué.
+func (c ConfigMesa) puertoLibre() error {
+	if c.Puerto == 0 {
+		return nil
+	}
+	l, err := net.Listen("tcp4", fmt.Sprintf(":%d", c.Puerto))
+	if err == nil {
+		return l.Close()
+	}
+	opcion := cmp.Or(c.Opcion, "--puerto")
+	if errors.Is(err, os.ErrPermission) {
+		return falloPuerto(fmt.Sprintf("este ordenador no me deja usar el puerto %d. Elige uno de 1024 en adelante con %s", c.Puerto, opcion))
+	}
+	return falloPuerto(fmt.Sprintf("el puerto %d ya lo usa otro programa. Cierra ese programa o elige otro con %s", c.Puerto, opcion))
+}
+
+// finalDe da lo último de un fichero, como mucho n bytes, de lo escrito desde un sitio.
+func finalDe(ruta string, desde, n int64) string {
+	f, err := os.Open(ruta)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	if i, err := f.Stat(); err == nil {
+		desde = max(desde, i.Size()-n)
+	}
+	b, _ := io.ReadAll(io.NewSectionReader(f, desde, n))
+	return cola(b, int(n))
+}
+
 // seguir copia y comprueba la carrera de otras mesas.
 func (c ConfigMesa) seguir(ctx context.Context, python, codigo string, mesas []Mesa, basta func(Mesa, time.Duration) string) error {
 	carpeta := filepath.Join(CarpetaMesas(c.Datos), mesas[0].Carrera[:16])
@@ -226,6 +273,10 @@ func (c ConfigMesa) llevar(ctx context.Context, python, codigo, carpeta string, 
 	}
 	defer reg.Close()
 	fmt.Fprintf(reg, "\n=== %s: %s\n", time.Now().UTC().Format(time.RFC3339), strings.Join(args, " "))
+	var desde int64 // lo de detrás es lo que diga esta
+	if i, err := reg.Stat(); err == nil {
+		desde = i.Size()
+	}
 	var mu sync.Mutex
 	var ultimoError string
 	paso := -1
@@ -251,6 +302,7 @@ func (c ConfigMesa) llevar(ctx context.Context, python, codigo, carpeta string, 
 	aqui := fmt.Sprintf("http://127.0.0.1:%d", c.Puerto)
 	var id string
 	var acabo time.Time
+	sabida := ""                                               // si la red sabe ya de esta mesa: «si», «no» o aún no se ha probado
 	anuncio, mira := time.Now(), time.NewTicker(latidoMesa/10) // hasta que conteste, más a menudo: cuanto antes se anuncie, mejor
 	defer mira.Stop()
 	for {
@@ -260,8 +312,11 @@ func (c ConfigMesa) llevar(ctx context.Context, python, codigo, carpeta string, 
 			t := ultimoError
 			mu.Unlock()
 			c.Registro.Printf("la mesa ha salido con %d", p.codigo)
+			if dijo := finalDe(reg.Name(), desde, 1500); p.codigo != 0 && dijo != "" {
+				c.Registro.Printf("lo último que ha dicho la mesa:\n%s", dijo)
+			}
 			if t == "" {
-				t = "la mesa se ha cerrado sola"
+				t = "la mesa se ha cerrado sola. Lo que decía está en " + reg.Name()
 			}
 			return errors.New(t)
 		case <-ctx.Done():
@@ -284,13 +339,21 @@ func (c ConfigMesa) llevar(ctx context.Context, python, codigo, carpeta string, 
 		if id == "" {
 			id = m.Carrera
 			mira.Reset(latidoMesa)
-			c.Dice(fmt.Sprintf("Mesa abierta en el puerto %d: carrera %s, paso %d. Desde fuera se entra por %s", c.Puerto, id[:12], m.Paso, c.URL))
+			c.Dice(fmt.Sprintf("Mesa abierta en el puerto %d: carrera %s, paso %d.", c.Puerto, id[:12], m.Paso))
+			c.Dice(fmt.Sprintf("Para que sirva, cualquiera tiene que poder entrar por %s. Pruébalo desde otra conexión, como el móvil sin la wifi: %s/config tiene que enseñar un texto.", c.URL, c.URL))
 		}
 		if c.Anunciar != nil && !m.Fin && time.Now().After(anuncio) {
 			anuncio = time.Now().Add(c.Cada)
 			if err := c.Anunciar(ctx, id); err != nil {
 				anuncio = time.Now().Add(c.Cada / 10)
 				c.Registro.Printf("no se ha podido anunciar la mesa: %v", err)
+				if sabida != "no" {
+					sabida = "no"
+					c.Dice("Todavía no he podido decirle a la red que esta mesa existe. Lo sigo intentando. " + mayuscula(err.Error()))
+				}
+			} else if sabida != "si" {
+				sabida = "si"
+				c.Dice("La red ya sabe que esta mesa existe.")
 			}
 		}
 		acabada := time.Duration(-1)
