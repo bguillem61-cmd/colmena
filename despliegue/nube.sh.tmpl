@@ -98,9 +98,12 @@ table inet f {
   }
 }
 J
-systemctl disable --now ssh.socket ssh.service sshd.service 2>/dev/null || true
+# De una en una: si se nombra junto a las demás una que no existe, systemctl no quita ninguna. Tapadas, no las vuelve a encender una actualización.
+for u in ssh.socket ssh.service sshd.service; do systemctl disable --now $u || true; systemctl mask $u || true; done
 systemctl enable --now nftables; nft -f /etc/nftables.conf
 { echo 'net.core.somaxconn=4096'; echo 'net.ipv4.tcp_max_syn_backlog=8192'; } > /etc/sysctl.d/90-red.conf; sysctl -q --system || true
 if [ "$(free -m | awk '/Mem/{print $2}')" -lt 3000 ] && [ ! -f /swap ]; then fallocate -l 1G /swap && chmod 600 /swap && mkswap /swap && swapon /swap && echo '/swap none swap sw 0 0' >> /etc/fstab; fi
-systemctl daemon-reload; systemctl enable --now red.service red-cuidador.service
+systemctl daemon-reload; systemctl enable red.service red-cuidador.service
+sync # en cuanto conteste se la puede apagar de golpe (reiniciar): para entonces, todo lo de arriba tiene que estar en el disco
+systemctl start red.service red-cuidador.service
 echo FIN

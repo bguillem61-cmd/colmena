@@ -96,8 +96,13 @@ class DigitalOcean:
         return next((n["ip_address"] for n in x["networks"]["v4"] if n["type"] == "public"), ""), x["status"]
 
     def precios(s): return {x["slug"]: x["price_monthly"] for x in pedir("GET", "https://api.digitalocean.com/v2/sizes?per_page=200")["sizes"]}
-    def apagar(s, i): pedir("POST", f"{s.base}/{i}/actions", {"type": "power_off"})
-    def encender(s, i): pedir("POST", f"{s.base}/{i}/actions", {"type": "power_on"})
+    def accion(s, i, que):
+        # Hasta que acaba lo anterior («locked») contesta que no a lo siguiente, y puede decir que está apagada antes de haber acabado de apagarla.
+        esperar(f"DigitalOcean no acaba lo anterior con {i}", 300, lambda: not pedir("GET", f"{s.base}/{i}")["droplet"].get("locked"))
+        pedir("POST", f"{s.base}/{i}/actions", {"type": que})
+
+    def apagar(s, i): s.accion(i, "power_off")
+    def encender(s, i): s.accion(i, "power_on")
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
 
 

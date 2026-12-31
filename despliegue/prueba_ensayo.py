@@ -680,6 +680,19 @@ class Nube(unittest.TestCase):
         with mock.patch.object(nube, "contesta", lambda u: False):
             self.assertEqual(nube.EMPRESAS["ovh"].ver("red-a"), ("51.38.1.2", "off"))
 
+    def test_en_digitalocean_se_espera_a_que_acabe_lo_anterior(self):
+        """Su documentación: con otra acción a medias, «locked» es cierto y la siguiente se rechaza con un 422."""
+        pasos, ocupada = [], [True, True, False]
+
+        def pedir(metodo, url, cuerpo=None):
+            if metodo == "GET":
+                return {"droplet": {"locked": ocupada.pop(0), "status": "off"}}
+            self.assertEqual(ocupada, [], "se le pide otra cosa sin haber acabado la anterior")
+            pasos.append(cuerpo["type"])
+        with mock.patch.object(nube, "pedir", pedir), mock.patch.object(nube.time, "sleep", lambda s: None):
+            nube.DigitalOcean().encender(7)
+        self.assertEqual(pasos, ["power_on"])
+
     def test_en_una_cuenta_nueva_de_akamai(self):
         """Las abiertas desde el 9-4-2026 dan otra tarjeta de red si no se pide la de siempre, y sin describirla no crean nada. Y pueden tener un cortafuegos puesto para todo lo nuevo."""
         with mock.patch.object(nube, "pedir", return_value={"id": 7}) as p:

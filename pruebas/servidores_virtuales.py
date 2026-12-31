@@ -596,6 +596,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", required=True, type=pathlib.Path)
     ap.add_argument("--solo", default="", help="solo este servidor (a, b o c), hasta que se reinicia y vuelve")
+    ap.add_argument("--quita", default="", help="quita del primer arranque las líneas que tengan esto: para ver que la prueba falla sin ellas")
     a = ap.parse_args()
     if os.environ.get("DESECHABLE") != "si" or os.geteuid():
         sys.exit("Esto cambia la máquina entera. Solo en una desechable, como administrador y con DESECHABLE=si.")
@@ -643,7 +644,7 @@ class Prueba:
         (d / "pebble.json").write_text(json.dumps({"pebble": {"listenAddress": "127.0.0.1:14000", "managementListenAddress": "127.0.0.1:15000", "certificate": str(d / "sitio.crt"), "privateKey": str(d / "sitio.key"), "httpPort": 80, "tlsPort": 443,
                                                               "ocspResponderURL": "", "externalAccountBindingRequired": False, "retryAfter": {"authz": 3, "order": 5}, "profiles": {"default": {"description": "90 días", "validityPeriod": 7776000}, "shortlived": {"description": "6 días", "validityPeriod": 518400}}}}))
         s.lanza("pebble", os.environ["PEBBLE"], "-config", d / "pebble.json", env=os.environ | {"PEBBLE_VA_NOSLEEP": "1", "PEBBLE_WFE_NONCEREJECT": "0"})
-        s.lanza("anvil", ANVIL, "--port", 8545, "--chain-id", 42161, "--block-time", 1, "--silent", "--gas-price", 10_000_000, "--base-fee", 10_000_000)
+        s.lanza("anvil", ANVIL, "--port", 8545, "--chain-id", 42161, "--block-time", 1, "--silent", "--base-fee", 20_000_000, "--disable-min-priority-fee")
         nadie = ssl._create_unverified_context()
         raiz = espera(lambda: urllib.request.urlopen("https://127.0.0.1:15000/roots/0", timeout=3, context=nadie).read().decode(), 30) or sys.exit("pebble no arranca: " + (d / "pebble.log").read_text()[-900:])
         autoridades = [(d / "ca.crt").read_text(), raiz]
@@ -656,6 +657,11 @@ class Prueba:
         corre("git", "init", "-q", "--bare", bare)
         corre("git", "clone", "-q", RAIZ, s.A)
         corre("git", "-C", s.A, "remote", "set-url", "origin", bare)
+        if s.a.quita:
+            f = s.A / "despliegue/nube.sh.tmpl"
+            quedan = [l for l in f.read_text().splitlines(True) if s.a.quita not in l]
+            di(f"OJO: quito del primer arranque {len(f.read_text().splitlines()) - len(quedan)} líneas con «{s.a.quita}»")
+            f.write_text("".join(quedan))
         # La versión candidata, publicada en una página de GitHub de mentira.
         v = d / "publicadas/v0.1.0-rc1"
         v.mkdir(parents=True)
@@ -693,10 +699,14 @@ class Prueba:
         corre(s.red, "cartera", "crear", "--datos", s.d / "copia", "--sin-contrasena")
         codigo = re.search(r"(?:[0-9A-Z]{4}-){13}[0-9A-Z]{4}", corre(s.red, "cartera", "codigo-copia", "--datos", s.d / "copia"))[0]
         c = s.conf(servidores=c["servidores"], codigo_copia=codigo, llaves={"publicas": {}, "solo_hasta": 0}, programa={"url": "", "sha256": ""}, ordenes=[])
-        for o in (["claves"], ["version", "v0.1.0-rc1"], ["encender"]):
-            ok, dice = s.ensayo(*o, plazo=420)
-            if not paso(f"ensayo.py {' '.join(o)}", ok, dice):
+        for o in (["claves"], ["version", "v0.1.0-rc1"]):
+            if not paso(f"ensayo.py {' '.join(o)}", *s.ensayo(*o)):
                 return s.fin()
+        corta = s.corte("red-" + ("c" if "c" in c["servidores"] else s.a.solo))
+        ok, dice = s.ensayo("encender", plazo=600)
+        if not paso("ensayo.py encender", ok, dice):
+            return s.fin()
+        corta.join(120)
         s.cuenta_nacer()
         t = time.time()
         ok, dice = s.ensayo("reiniciar")
@@ -707,7 +717,69 @@ class Prueba:
             print(f"        {i} ({m.empresa}): contesta a los {s.vigia.tras(m, m.encendida)} s de volver a encenderse", flush=True)
         s.por_dentro(list(c["servidores"]))
         s.cortafuegos(list(c["servidores"]))
+        if not s.a.solo and not mal:
+            s.en_la_red(c)
         return s.fin()
+
+    def corte(s, nombre):
+        """En cuanto una máquina contesta por primera vez se le corta la luz. Al volver tiene que ser la misma: lo que no estuviera ya en el disco se habrá perdido."""
+        def hace():
+            m = espera(lambda: next((m for m in s.sitio.nacidas if m.nombre == nombre), None), 60)
+            if not m or not espera(lambda: s.vigia.cambios.get(m.id), 400, .2):
+                return paso(f"{nombre}: contesta para poder cortarle la luz", False)
+            t = time.time()
+            m.apagar(False)
+            time.sleep(1)
+            m.encender()
+            vuelve = espera(lambda: s.vigia.tras(m, m.encendida), 120)
+            vacios = m.mira("find /etc/red /opt/red /etc/nftables.conf /etc/systemd/system/red.service /etc/systemd/system/red-cuidador.service /etc/sysctl.d/90-red.conf /etc/fstab -type f -size 0; nft list ruleset | grep -c 'policy drop'; systemctl is-enabled red.service red-cuidador.service nftables.service") if vuelve else ""
+            paso(f"{nombre}: con un corte de luz {t - s.vigia.cambios[m.id][0][0]:.1f} s después de contestar por primera vez, vuelve entera y con su cortafuegos", vuelve and vacios.split() == ["1", "enabled", "enabled", "enabled"], f"vuelve: {vuelve}\n{vacios}")
+        h = threading.Thread(target=hace, daemon=True)
+        h.start()
+        return h
+
+    def en_la_red(s, c):
+        """Los pasos 5 y 6 de PASOS.md: la copia de las llaves, el dinero de las comisiones, los contratos y la orden firmada."""
+        rpc = lambda m, *p: json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8545", json.dumps({"jsonrpc": "2.0", "id": 1, "method": m, "params": p}).encode(), {"Content-Type": "application/json"}), timeout=20))["result"]
+        ok, dice = s.ensayo("copia-llaves")
+        paso("ensayo.py copia-llaves: los nueve puestos, cerrados para la dueña", ok, dice)
+        palabras = re.findall(r"^\s*\d+\.\s+([a-z]+)\s*$", corre(s.red, "cartera", "exportar", "--datos", s.d / "copia", "--si"), re.M)
+        cop = next((s.S / "despliegue").glob("copia-llaves-*.json"), "no-hay")
+        dice = corre(s.red, "silla", "copia", "probar", cop, entra=" ".join(palabras) + "\n", vale=(0, 1, 2))
+        paso("sus 12 palabras abren las nueve llaves", "abren las llaves de los nueve puestos" in dice, dice)
+        # El dinero es de mentira: la cartera que paga se rellena en la cadena de aquí.
+        amiga = re.search(r"donde se cobra: +(0x[0-9a-fA-F]{40})", corre(s.red, "cartera", "crear", "--datos", s.d / "amiga", "--sin-contrasena"))[1]
+        s.conf(cuentas_admitidas=[amiga])
+        clave = secrets.token_hex(32)
+        (s.S / "desplegador").write_text(clave + "\n")
+        (s.S / "desplegador").chmod(0o600)
+        rpc("anvil_setBalance", corre(pathlib.Path(ANVIL).with_name("cast"), "wallet", "address", "--private-key", "0x" + clave).strip(), hex(10**18))
+        for o in (["comisiones", "ensayo-cerrado", "--si"], ["contratos", "ensayo-cerrado", "--si"], ["orden"]):
+            ok, dice = s.ensayo(*o)
+            if not paso(f"ensayo.py {' '.join(o)}", ok, dice):
+                return
+        for x in json.loads((s.S / "despliegue/altas.json").read_text()).values():  # la cadena de mentira cobra más que la de verdad: que no se queden sin saldo
+            rpc("anvil_setBalance", x["publicas"]["servicio"], hex(10**17))
+        s.mira_el_conjunto("los tres están en la red y los nueve puestos contestan")
+        time.sleep(180)  # que trabajen un rato: dos o tres días de los de esta prueba
+        for i in c["servidores"]:
+            m = s.viva(i)
+            dice = m.mira("""echo "disco $(df -m --output=used,avail / | tail -1)"; free -m | sed -n 2,3p; for u in red.service red-cuidador.service; do echo "$u $(systemctl show $u -p NRestarts -p MemoryCurrent -p MemoryPeak --value | tr '\\n' ' ')"; done
+ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/log /var/cache/apt /var/lib/apt /snap /usr 2>/dev/null | tr '\\n' ' '; echo; echo "sin memoria: $(journalctl -k --no-pager | grep -ciE 'out of memory|oom-kill')"; journalctl -u red --no-pager -o cat | grep -E 'level=(ERROR|WARN)|panic' | cut -c1-260 | sort | uniq -c | sort -rn | head -12""")
+            (s.d / f"en-la-red-{i}.txt").write_text(dice)
+            print(f"        {i}, en la red:\n          " + dice.replace("\n", "\n          "), flush=True)
+            paso(f"{i}: en la red, nada se cierra por falta de memoria", "sin memoria: 0" in dice, dice)
+        t = time.time()
+        r = subprocess.run([sys.executable, "despliegue/nube.py", "reiniciar", "b"], cwd=s.A, text=True, capture_output=True, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
+        paso("uno de los tres se reinicia ya en la red y vuelve", r.returncode == 0, r.stdout + r.stderr)
+        print(f"        b: {time.time() - t:.0f} s entre pedirlo y que vuelva a contestar", flush=True)
+        s.mira_el_conjunto("y sigue con sus puestos")
+
+    def mira_el_conjunto(s, que):
+        def bien_todo():
+            s.dice = s.ensayo("mirar")
+            return s.dice[0]
+        paso(f"ensayo.py mirar: {que}", espera(bien_todo, 420, 15), s.dice[1])
 
     def cuenta_nacer(s):
         e = json.loads((s.S / "servidores.json").read_text())
@@ -724,7 +796,7 @@ echo "--- fallan:"; systemctl --failed --no-legend; echo "--- sin memoria:"; jou
             print("        " + dice.replace("\n", "\n        "), flush=True)
             paso(f"{i}: el primer arranque llegó hasta el final", "FIN" in dice.splitlines()[:3], dice[:300])
             paso(f"{i}: nada se ha cerrado por falta de memoria", "--- sin memoria:\n--- escuchan" in dice)
-            paso(f"{i}: la entrada remota está cerrada", re.search(r"--- entrada remota:\n(inactive\n){2}", dice), dice[-900:])
+            paso(f"{i}: la entrada remota está cerrada, y no solo tapada por el cortafuegos", re.search(r"--- entrada remota:\n(inactive\n){2}(masked\n){2}", dice) and ":22 " not in dice, dice[-900:])
 
     def cortafuegos(s, ids):
         for i in ids:
