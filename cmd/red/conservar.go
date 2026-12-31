@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"math/rand/v2"
 	"net/http"
 	"strings"
 	"time"
@@ -21,13 +20,13 @@ func conservar(ctx context.Context, datos string, red perfil.Red, cadena any, h 
 	if !hay || red.Contratos.Liquidador == "" {
 		return
 	}
-	liquidador, cada := strings.ToLower(red.Contratos.Liquidador), guarda.Cada(red.Perfil.Dia)
+	liquidador := strings.ToLower(red.Contratos.Liquidador)
 	g := &guarda.Guarda{Dir: guarda.Carpeta(datos, liquidador), Red: liquidador, Cadena: k, HTTP: h, Puertas: puertas}
-	for {
+	for vuelta := 0; ; vuelta++ {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(cada/2 + rand.N(cada)): // cada uno a su hora: miles a la vez tumbarían a las puertas
+		case <-time.After(guarda.Espera(red.Perfil.Dia, vuelta)):
 		}
 		if v, _ := g.Dar(ctx); v.Devueltas > 0 { // lo que no se pueda guardar ahora se vuelve a pedir a la siguiente
 			dadas(v.Devueltas)

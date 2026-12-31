@@ -81,6 +81,9 @@ func Modelo(ctx context.Context, datos string, man tipos.Manifiesto, avance func
 // Libre dice cuántos bytes quedan libres en el disco de una carpeta.
 func Libre(dir string) (uint64, error) { return espacioLibre(dir) }
 
+// Total dice cuántos bytes tiene ese disco.
+func Total(dir string) (uint64, error) { return tamanoDisco(dir) }
+
 // Reserva es lo que los registros de lo que se enseña dejan siempre libre en ese disco: la octava parte, y entre 5 y 8 GB. Con menos de 4 libres un puesto ya no admite a gente nueva
 // (asiento.Limites), y eso no puede pasar por culpa de lo que se guarda aquí.
 func Reserva(dir string) int64 {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/rand/v2"
 	"net/http"
 	"os"
 	"strconv"
@@ -19,13 +18,12 @@ import (
 // guardarLoDeTodos conserva lo que haría falta si se perdieran los nueve puestos: las cuentas de todas las épocas pagadas y
 // lo que dicen los árbitros de los trabajos hechos aquí. Con eso y las pruebas de cada uno, los puestos nuevos siguen.
 func (n *Nodo) guardarLoDeTodos(ctx context.Context) {
-	cada := guarda.Cada(n.c.Red.Perfil.Dia)
 	var g *guarda.Guarda
 	if c, si := n.sil.Cadena().(guarda.Cadena); si {
 		g = &guarda.Guarda{Dir: guarda.Carpeta(n.c.Datos, n.red), Red: n.reglas.TextoRed(), Cadena: c, HTTP: n.http, Puertas: n.puertas.todas}
 	}
 	desde := map[uint32]int64{}
-	for n.dormir(ctx, cada/2+rand.N(cada)) { // cada ordenador a su hora: miles a la vez tumbarían a las puertas
+	for vuelta := 0; n.dormir(ctx, guarda.Espera(n.c.Red.Perfil.Dia, vuelta)); vuelta++ {
 		if g != nil {
 			v, err := g.Dar(ctx)
 			if err != nil && ctx.Err() == nil {

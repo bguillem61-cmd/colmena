@@ -285,7 +285,11 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 			if err := a.hayDisco(true); err != nil {
 				return 0, err
 			}
-			if !a.cuotas.deja(actual, "sin historia", int64(bytes), a.l.SinHistoria) {
+			if t := a.topeNuevos(); !a.cuotas.deja(actual, "sin historia", int64(bytes), t) {
+				if t < a.l.SinHistoria {
+					a.disco.lleno.Store(actual)
+					a.problema("avalancha", "llega más trabajo de ordenadores nuevos del que cabe en el disco de este servidor, y se rechaza parte. Si es gente de verdad, hace falta un disco mayor", nil)
+				}
 				return 0, no(http.StatusTooManyRequests, "lleno", "En este turno han entregado trabajo demasiados ordenadores nuevos a la vez.").en(time.Minute)
 			}
 		}
@@ -587,8 +591,28 @@ func (a *Asiento) traer(ctx context.Context, id, tipo string, primero []int) (ti
 
 type discoVisto struct {
 	cuando atomic.Int64
-	poco   atomic.Bool // para todos
-	justo  atomic.Bool // para quien no tiene trabajo pagado
+	poco   atomic.Bool   // para todos
+	justo  atomic.Bool   // para quien no tiene trabajo pagado
+	libre  atomic.Int64  // bytes; 0 = no se sabe
+	lleno  atomic.Uint64 // el último turno en el que se rechazó trabajo de ordenadores nuevos porque no cabe en este disco; 0 = ninguno
+}
+
+// diasDeNuevos son los DIA que tiene que durar, como poco, el disco de un servidor aunque una avalancha de ordenadores nuevos entregue todo lo que se les deja.
+const diasDeNuevos = 20
+
+// topeNuevos es lo que pueden ocupar en un turno, entre todos, quienes todavía no tienen trabajo pagado: lo normal, o menos si el disco es pequeño. Las primeras seis semanas de una red no lo tiene nadie, y cuando
+// queda poco disco no se guarda nada de ordenadores nuevos: con el tope normal, que son 9 GB al día por cada puesto, una avalancha llenaba en medio día los servidores de 25 GB, que llevan tres, y dejaba a todos sin
+// cobrar. Siempre cabe un recibo entero.
+func (a *Asiento) topeNuevos() int64 {
+	t, libre := a.l.SinHistoria, a.disco.libre.Load()
+	if t <= 0 || libre == 0 {
+		return t
+	}
+	a.vecMu.Lock()
+	puestos := int64(1 + len(a.vecinos)) // los de este servidor comparten el disco, y cada uno guarda lo suyo
+	a.vecMu.Unlock()
+	turnos := max(1, diasDeNuevos*a.c.Red.Perfil.Dia/(int64(a.c.Red.Perfil.RondasTurno)*azar.Periodo))
+	return min(t, max(tipos.MaxRecibo, (libre-int64(a.l.MinNuevos))/(turnos*puestos)))
 }
 
 // hayDisco: el último sitio que queda se guarda para quien ya trabaja; nuevos dice que esto no es suyo.
@@ -601,6 +625,11 @@ func (a *Asiento) hayDisco(nuevos bool) error {
 		if n, err := bytesLibres(a.c.Datos); err == nil {
 			a.disco.poco.Store(n < a.l.MinLibre)
 			a.disco.justo.Store(n < a.l.MinNuevos)
+			a.disco.libre.Store(int64(min(n, 1<<62)))
+			if t := a.disco.lleno.Load(); t != 0 && a.r.TurnoEn(a.ahora().Unix()) > t+6 {
+				a.disco.lleno.Store(0)
+				a.resuelto("avalancha")
+			}
 		}
 	}
 	if nuevos {

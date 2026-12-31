@@ -37,6 +37,8 @@ Después busca solo un entrenamiento en marcha, se pone al día con lo que han a
 entrenamiento lo llamamos **carrera**, y lo lleva una **mesa**: el ordenador que reparte los ejercicios y junta lo que llega. Cualquiera puede
 [poner una](poner-una-mesa.md).
 
+Si sois muchos los que llegáis a la vez, puede que esperes tu turno: al empezar una carrera entran ocho carteras nuevas cada 15 minutos. El programa te lo dice, y no hace falta que hagas nada.
+
 Apunta en papel las 12 palabras de tu cartera. En el programa están en «Mi ordenador»; en un terminal, `red cartera exportar`.
 
 ## Cuánto tarda y cuánto hace
@@ -55,10 +57,13 @@ Esa misma noche, en una red de prueba en Arbitrum One, con los contratos definit
 - A uno que se inventaba las respuestas lo pillaron dos ordenadores distintos. La red lo echó sola y no cobró nada.
 - En 600 preguntas nuevas de lo que se practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2 puntos más, como poco.
 - Los demás cobraron. Dos servidores rehicieron las cuentas desde cero y les salió lo mismo, y también a otro programa escrito aparte.
-- Lo aprendido pasó a ser la IA de toda la red. El último paso, bajar un fichero, lo hicimos a mano: está arreglado, pero falta verlo funcionar solo en máquinas de verdad. <!-- HUECO IA -->
+- Lo aprendido pasó a ser la IA de toda la red. El último paso, bajar un fichero, lo hicimos a mano.
 
 Esa mañana lo repetimos con el paquete que instala la gente. En un ordenador de Portugal se abrió el programa y se pulsó «Enseñar»: 5 minutos después ya estaba en la carrera. Los tres
 que enseñaron cobraron monedas de prueba. A otro que se inventaba lo aprendido lo echó la red sola.
+
+Después, en una red cerrada nuestra, enseñaron a la vez seis RTX 3090 en cinco países, partiendo de la IA de fábrica. La red hizo el resto sola: puso la nota (de 50 a 67,5 aciertos de cada
+100, 9,8 más como poco), aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada. Los seis cobraron monedas de prueba.
 
 ## Qué practica
 
@@ -108,8 +113,10 @@ Mientras la moneda no exista, nada. Cuando exista:
 - Cuenta lo que otro equipo ha rehecho y dado por bueno. De lo que nadie ha mirado porque no le tocó en el sorteo cuenta, como mucho, otro tanto.
   Lo que no llega a sortearse, o le toca y nadie lo rehace, no cuenta: por eso al final de cada carrera ya no se reparte trabajo y solo se comprueba.
   Sin nada comprobado no se cobra. Repasar a otros no se paga aparte.
+- Una mejora se paga una sola vez. La nota de una semana cuenta por lo que añade a las anteriores: si no se aprende nada nuevo, se crea la cuarta parte.
 - Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte, y solo para una carrera que
   haya abierto uno de los nueve puestos.
+- **Cada mejora se paga una sola vez.** Para que se cree más de la cuarta parte, la IA tiene que superar lo que ya se pagó en semanas anteriores.
 - **Las primeras semanas la mejora puede ser pequeña o cero.** La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y se parte de ahí. Le hemos puesto
   ejercicios más difíciles para que tenga qué aprender, pero no hemos medido cuánto sube con ellos. Con mejora cero también se crea solo la cuarta parte.
 - Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar. Con una sola tampoco hay examen.
@@ -138,9 +145,9 @@ que lleva partes con licencia AGPL, y las piezas de NVIDIA tienen la suya. No va
 
 ## Lo que todavía no hay
 
-- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, unos pocos a la vez. Nunca gente que no se conoce.
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, seis a la vez como mucho. Nunca gente que no se conoce. Con cien a la vez lo hemos probado, pero con una IA diminuta.
 - Los pagos por enseñar solo se han visto con monedas de prueba, en redes en las que un «día» duraba 90 segundos o menos.
-- Que la red ponga la nota sola lo hemos visto una vez en máquinas de verdad: en una cadena nuestra, no en la pública, y con 120 preguntas en vez de 1.500.
+- Que la red ponga la nota sola lo hemos visto tres veces en máquinas de verdad: en una cadena nuestra, no en la pública, y con 120 preguntas en vez de 1.500.
 - Queda algo abierto de seguridad: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados ([más](limites.md#seguridad)).
 - En la moneda de verdad, lo que enseñes todavía no cambiará la IA que contesta: eso está apagado hasta una versión nueva del programa. No se pierde: cada
   semana sigue donde acabó la anterior.

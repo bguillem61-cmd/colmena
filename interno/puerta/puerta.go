@@ -53,6 +53,7 @@ type Config struct {
 
 	Registro        *slog.Logger
 	Diario          func() []string // últimas líneas del registro, para el diagnóstico firmado
+	Maquina         func() any      // cuánto disco y memoria tiene y le queda a este ordenador, para el diagnóstico firmado
 	Administradores []string        // direcciones que pueden pedir el diagnóstico
 	Responsable     string          // quién lleva esta puerta, para la página Estado
 	Pais            string

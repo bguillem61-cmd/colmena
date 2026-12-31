@@ -548,3 +548,66 @@ func TestSitioParaNuevos(t *testing.T) {
 		}
 	}
 }
+
+// Las primeras seis semanas de una red todos los ordenadores son nuevos. Una avalancha no puede llenar en medio día el disco de un servidor pequeño: tiene que dar tiempo a poner uno mayor.
+func TestUnaAvalanchaNoLlenaElDiscoEnUnDia(t *testing.T) {
+	b := nuevoBanco(t)
+	a, p := b.as[0], perfil.Perfiles["definitivo"]
+	a.c.Red.Perfil.Dia, a.c.Red.Perfil.RondasTurno, a.l = p.Dia, p.RondasTurno, LimitesNormales(p)
+	const GB = int64(1 << 30)
+	dura := func(libre int64, puestos int) (dias int) {
+		a.vecMu.Lock()
+		clear(a.vecinos)
+		for i := 1; i < puestos; i++ {
+			a.vecinos[i] = nil
+		}
+		a.vecMu.Unlock()
+		for ; libre >= int64(a.l.MinNuevos) && dias < 1000; dias++ {
+			a.disco.libre.Store(libre)
+			libre -= a.topeNuevos() * int64(puestos) * 144
+		}
+		return dias
+	}
+	if d := dura(19*GB, 3); d < 15 {
+		t.Errorf("un servidor de 25 GB con tres puestos se llena en %d días", d)
+	}
+	if d := dura(19*GB, 1); d < 15 {
+		t.Errorf("con uno solo, en %d", d)
+	}
+	if d := dura(380*GB, 3); d < 15 {
+		t.Errorf("uno de 400 GB, en %d", d)
+	}
+	for libre, quiero := range map[int64]int64{0: a.l.SinHistoria, 2000 * GB: a.l.SinHistoria, 5 * GB: tipos.MaxRecibo, GB: tipos.MaxRecibo} {
+		if a.disco.libre.Store(libre); a.topeNuevos() != quiero {
+			t.Errorf("con %d bytes libres deja %d por turno", libre, a.topeNuevos())
+		}
+	}
+	a.l.SinHistoria = 0
+	if a.topeNuevos() != 0 {
+		t.Error("sin tope, pone uno")
+	}
+	// Y cuando no cabe más lo dice, y se le olvida al rato.
+	c := nuevoBanco(t)
+	nodos := c.nodos(2)
+	desde, _ := c.r.Reglas.Turnos(0)
+	x := c.as[0]
+	x.l.MinLibre, x.l.MinNuevos, x.l.SinHistoria = 1, 0, 64<<20
+	x.disco.cuando.Store(1 << 62) // que no lo mida: el disco de esta prueba es de mentira
+	x.disco.libre.Store(1)
+	c.reloj.en(c.r.Reglas.InicioTurno(desde+1)-1, 0)
+	x.cuotas.deja(desde, "sin historia", tipos.MaxRecibo, 0)
+	x.cuotas.deja(desde, "sin historia", tipos.MaxRecibo, 1<<40)
+	if n, z := c.post(0, "/v1/objetos", cuerpoSobre{nodos[0].Recibo(desde, 1)}, nil); n != http.StatusTooManyRequests || z.Error != "lleno" {
+		t.Fatalf("%d %+v", n, z)
+	}
+	dice := func() bool { return strings.Contains(string(js(x.Estado().Problemas)), "hace falta un disco mayor") }
+	if !dice() {
+		t.Error("no avisa de que no cabe: ", string(js(x.Estado().Problemas)))
+	}
+	c.reloj.en(c.r.Reglas.InicioTurno(desde+10), 0)
+	x.disco.cuando.Store(0)
+	x.hayDisco(true)
+	if dice() {
+		t.Error("lo sigue diciendo cuando ya ha pasado")
+	}
+}

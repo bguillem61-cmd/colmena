@@ -132,6 +132,8 @@ España. Las alquilamos y las llevamos nosotros.
   el tipo de ejercicios que se practica.
 - La primera nota que ha puesto la propia red, sin que nadie hiciera nada, salió ese mismo día en una cadena nuestra, con dos RTX 3090 de Ucrania y de Bulgaria. Con 120 preguntas y una
   carrera de solo tres pasos: de 52,5 a 56,7. El margen toca el cero, así que contó como mejora cero. Las dos tarjetas contestaron lo mismo, letra por letra.
+- Después enseñaron a la vez seis RTX 3090, en EE. UU., Serbia, Ucrania, Nueva Zelanda y Chequia, también en una cadena nuestra y partiendo de la IA de fábrica. Con 120 preguntas nuevas cada
+  vez, la red puso dos notas sola: de 50 a 67,5 (9,8 puntos más, como poco) y de 54,2 a 70 (7,1 más, como poco). Los exámenes de una misma semana salieron idénticos en países distintos.
 
 ### Con qué practica la red desde el primer día
 

@@ -261,7 +261,10 @@ def test_se_apaga_a_mitad_y_sigue_por_donde_iba(base, tmp_path):
     assert diario.read_text().startswith(antes) and [x["paso"] for x in d] == list(range(len(d))) and len(d) > len(antes.splitlines()) + 2
     # Se mira lo usado, no la suma del diario: van redondeados, y lo que queda desde el último paso hasta que acaba el tiempo no tiene línea.
     assert 30 <= json.loads((diario.parent / "estado.json").read_text())["usados"] < 36 and sum(x["segundos"] for x in d) < 36 and cerrada() == una and len(una) == 1
-    assert he.hechos(tmp_path / "r" / "otra")["pagado_igual_que_aceptado"]
+    # Lo que entró después de la última vez que la mesa guardó su resumen está en los registros, que es con lo que se paga, y en el resumen ya no: nunca al revés, y como mucho lo de un paso.
+    de = tmp_path / "r" / "otra"
+    pagado, resumen = he.cuentas(de)["s1"], json.loads((de / "estado.json").read_text())["equipos"]["s1"]
+    assert 0 <= pagado["aportes"] - resumen["aportes"] <= 4 and 0 <= pagado["ejercicios"] - resumen["huecos"] <= 16, (pagado, resumen)
 
 
 def test_la_misma_orden_dos_veces(base, tmp_path):

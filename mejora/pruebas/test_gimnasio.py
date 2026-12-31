@@ -1,6 +1,7 @@
 """El gimnasio: que las soluciones valgan, que una respuesta a mala idea no haga nada, que salga siempre lo mismo y que lo del examen no se practique."""
 
 import builtins
+import hashlib
 import json
 import os
 import random
@@ -204,7 +205,11 @@ def test_la_primera_ronda_no_cambia_nunca(tmp_path):
 def test_la_segunda_ronda_tampoco_cambia(tmp_path):
     """Los niveles del 4 al 6 (y el 7 de path_star) son los que se eligieron para la prueba grande y para lo que ya sabe la IA de la red."""
     r = _orden("fabricar", "calibrar2", "--semilla", 11, "--salida", tmp_path / "c.jsonl", semilla="3")
-    assert r.returncode == 0 and "sha256 c88c1e8abc87122ab8f9452b15cce85eff3b80064e672cc7c3c23f69c5909fff" in r.stdout
+    por = {}
+    for l in (tmp_path / "c.jsonl").read_text(encoding="utf-8").splitlines():
+        e = json.loads(l)
+        por.setdefault(f"{e['tipo']}/{e['nivel']}", hashlib.sha256()).update(l.encode())
+    assert r.returncode == 0 and "sha256 c88c1e8abc87122ab8f9452b15cce85eff3b80064e672cc7c3c23f69c5909fff" in r.stdout, str({k: h.hexdigest()[:8] for k, h in por.items()})
 
 
 @pytest.fixture(scope="module")

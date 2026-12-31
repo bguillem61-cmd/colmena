@@ -4,6 +4,7 @@
     y con LLAMA_DIR, TOKENIZER_QWEN y un Python que tenga además torch, transformers y gguf, también con llama.cpp de verdad y un modelo minúsculo (la misma forma que test_pc.py)
 """
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -123,6 +124,31 @@ def test_dos_tarjetas_iguales_escriben_las_mismas_a_la_vez():
     assert [es.a_la_vez(n) for n in (1, 3, 4, 5, 8, 20, 21, 22, 23, 64)] == [1, 3, 4, 4, 8, 20, 20, 20, 20, 64]
 
 
+def test_si_se_corta_sigue_por_donde_iba(tmp_path):
+    """Un examen de 1.500 dura una hora. Si se apaga el ordenador, lo contestado se queda, y el examen sale igual que sin cortes."""
+    pedidos, cuantas = [], 2 * es.BLOQUE + 7
+
+    def escribe(desde, hasta, cae=False):
+        pedidos.append(desde)
+        if cae and desde:
+            raise KeyboardInterrupt
+        return [{"texto": f"r{i}", "final": "eog", "fichas": 1} for i in range(desde, hasta)]
+    m = es.a_medias(tmp_path, b"la cabeza", b"el azar")
+    entero = escribe(0, cuantas)
+    pedidos.clear()
+    with pytest.raises(KeyboardInterrupt):
+        es.por_bloques(cuantas, lambda a, b: escribe(a, b, True), m, "antes")
+    assert pedidos == [0, es.BLOQUE]
+    pedidos.clear()
+    assert es.a_medias(tmp_path, b"la cabeza", b"el azar") == m
+    assert es.por_bloques(cuantas, escribe, m, "antes") == (entero, es.BLOQUE) and pedidos == [es.BLOQUE, 2 * es.BLOQUE]
+    assert es.por_bloques(cuantas, escribe, m, "despues")[1] == 0  # lo de una vez no vale para la otra
+    (m / "antes-0.json").write_text("[1, 2")  # a medio escribir
+    assert es.por_bloques(cuantas, escribe, m, "antes") == (entero, cuantas - es.BLOQUE)
+    otro = es.a_medias(tmp_path, b"la cabeza de la semana siguiente", b"el azar")
+    assert otro != m and not m.exists() and es.por_bloques(cuantas, escribe, otro, "antes")[1] == 0
+
+
 def test_sin_la_ficha_o_sin_lo_aprendido_no_empieza(tmp_path):
     examen(tmp_path, "0xana")
     o = ["--cabeza", str(tmp_path / "cabeza-0xana.json"), "--azar", AZAR, "--salida", str(tmp_path / "otra.jsonl"), "--inventar", "0.3,0.8"]
@@ -174,3 +200,12 @@ def test_contesta_las_dos_veces_con_llama(tmp_path):
     assert len(xs) == 4 and all(x[v]["texto"] and 0 < x[v]["fichas"] <= 48 for x in xs for v in ("antes", "despues"))
     assert any(x["antes"]["texto"] != x["despues"]["texto"] for x in xs)  # lo aprendido se está usando
     assert "no_vale" not in pn.corregir([tmp_path / "sale0.jsonl"], AZAR, ensayo=True)[0]
+
+
+def test_en_cualquier_ordenador_salen_las_mismas_preguntas():
+    """Cada puesto las fabrica otra vez para corregir: si en uno salieran distintas, ningún examen le cuadraría. El 31-12-2026, iguales en cinco máquinas de cinco países, con Python 3.12 y 3.13."""
+    q = es.preguntas("ab" * 32, 1500)
+    por = {}
+    for i, x in enumerate(q):
+        por.setdefault(i // 100, hashlib.sha256()).update(json.dumps(x, sort_keys=True, ensure_ascii=False).encode())
+    assert len(q) == 1500 and hashlib.sha256(json.dumps(q, sort_keys=True, ensure_ascii=False).encode()).hexdigest() == "036eb7cb743dad5d8697fc79748ad033de285fbede1d99f4b97866946cbd6bca", str({k: h.hexdigest()[:8] for k, h in por.items()})

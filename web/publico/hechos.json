@@ -53,8 +53,12 @@
           "en": "Teaching the AI together. On two test networks on Arbitrum One, computers that we rented and ran ourselves did it, checked each other and were paid. The “days” of those networks lasted 90 seconds or less."
         },
         {
-          "es": "La nota de cada semana, que pone la propia red. Lo hemos visto una vez con máquinas de verdad, en una cadena nuestra.",
-          "en": "Each week's mark, which the network sets by itself. We have seen it once on real machines, on a chain of our own."
+          "es": "La nota de cada semana y el cambio de la IA de todos. La red lo ha hecho sola con máquinas de verdad, en una red cerrada nuestra. En la moneda de verdad, ese cambio está apagado.",
+          "en": "Each week's mark and the change of everyone's AI. The network has done it by itself on real machines, on a closed network of ours. With the real coin, that change is switched off."
+        },
+        {
+          "es": "Cien ordenadores enseñando a la vez, por internet. La IA era diminuta: con la grande no lo hemos probado.",
+          "en": "A hundred computers teaching at once, over the internet. The AI was tiny: we have not tried it with the big one."
         }
       ]
     },
@@ -66,12 +70,12 @@
           "en": "Running with thousands of computers: it has only been worked out with made-up computers."
         },
         {
-          "es": "El día de la apertura: solo se ha ensayado en una sola máquina, con una cadena de mentira.",
-          "en": "Opening day: it has only been rehearsed on a single machine, with a fake chain."
+          "es": "El día de la apertura: solo se ha ensayado, con una cadena nuestra. Los servidores los hemos encendido de verdad en una de las tres empresas.",
+          "en": "Opening day: it has only been rehearsed, with a chain of our own. We have switched the servers on for real at one of the three companies."
         },
         {
-          "es": "Que otra gente pague si desaparecemos, y que la IA que contesta cambie sola con lo aprendido. En máquinas de verdad todavía no lo hemos visto.",
-          "en": "Other people paying if we disappear, and the AI that answers changing by itself with what was learned. We have not yet seen it on real machines."
+          "es": "Que otra gente pague si desaparecemos. En máquinas de verdad todavía no lo hemos visto.",
+          "en": "Other people paying if we disappear. We have not yet seen it on real machines."
         }
       ]
     },
@@ -87,8 +91,8 @@
           "en": "A lawyer's review of the legal texts."
         },
         {
-          "es": "Que la use gente que no se conoce, y muchos ordenadores a la vez.",
-          "en": "People who do not know each other using it, and many computers at once."
+          "es": "Que la use gente que no se conoce, durante semanas de verdad. Las de las pruebas duraban minutos.",
+          "en": "People who do not know each other using it, for real weeks. The ones in the tests lasted minutes."
         },
         {
           "es": "Que la red funcione entera sin nosotros. Comprobar el trabajo y pagarlo podría seguir. Contestar y enseñar, solo si otra gente pone sus ordenadores, y hoy nadie más lo hace.",
@@ -354,6 +358,10 @@
       {
         "es": "Enseñar a la IA, si nadie más ha puesto una mesa. Si la hay, los equipos siguen en ella. Hoy nadie más la ha puesto.",
         "en": "Teaching the AI, if nobody else runs a hub. If there is one, the teams carry on there. Today nobody else runs one."
+      },
+      {
+        "es": "Que entre gente nueva, si nadie más ha puesto un servidor de entrada y lo ha apuntado en la cadena. Hoy nadie más lo ha hecho.",
+        "en": "New people coming in, if nobody else has set up an entry server and listed it on the chain. Today nobody else has."
       }
     ]
   },
@@ -422,6 +430,28 @@
       "resultado": {
         "es": "En 32 segundos, los ordenadores pasaron a la mesa de un vecino y siguieron enseñando. Alguien nuevo encontró a ese vecino, y le contestó. Todos los ordenadores los llevábamos nosotros.",
         "en": "In 32 seconds, the computers moved to a neighbour's hub and carried on teaching. Someone new found that neighbour, and it answered. We ran all the computers ourselves."
+      }
+    },
+    {
+      "fecha": "2026-12-31",
+      "texto": {
+        "es": "Una red cerrada nuestra, con la IA grande y seis tarjetas enseñando. Borramos de golpe nuestros tres servidores y sus nueve llaves.",
+        "en": "A closed network of ours, with the big AI and six cards teaching. We wiped our three servers and their nine keys at once."
+      },
+      "resultado": {
+        "es": "A los 5 minutos y medio, la mesa de un vecino tomó el mando y se siguió enseñando. Alguien nuevo lo encontró, y le contestó en 8 segundos. Antes, los servidores de fuera tuvieron que apuntarse en la cadena: hasta entonces nadie nuevo podía entrar. Todos los ordenadores los llevábamos nosotros.",
+        "en": "After 5 and a half minutes, a neighbour's hub took over and the teaching went on. Someone new found it, and it answered in 8 seconds. First, the outside servers had to list themselves on the chain: until then nobody new could get in. We ran all the computers ourselves."
+      }
+    },
+    {
+      "fecha": "2026-12-31",
+      "texto": {
+        "es": "Cien ordenadores enseñando a la vez, con una IA diminuta. Cortamos 33 de golpe, y después la mesa que mandaba.",
+        "en": "A hundred computers teaching at once, with a tiny AI. We cut off 33 of them at once, and then the hub in charge."
+      },
+      "resultado": {
+        "es": "Otra mesa tomó el mando a los 33 segundos y no se perdió ninguna entrega. Esa semana cobraron 99. Todos los ordenadores los llevábamos nosotros.",
+        "en": "Another hub took over after 33 seconds and no work was lost. That week 99 were paid. We ran all the computers ourselves."
       }
     }
   ],

@@ -14,16 +14,18 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
 
-from comun.ficheros import leer_json, linea_json
+from comun.ficheros import guardar_json, leer_json, linea_json
 
 RAIZ = Path(__file__).resolve().parents[1]
 TAREAS = RAIZ / leer_json(RAIZ / "datos" / "grande" / "de_serie.json")["tareas"]  # se examina de lo mismo que se practica: es la lista con la que se fabrican los ejercicios de las carreras
 TOPE = 2048
 FINALES = ("eog", "largo", "bucle")
+BLOQUE = 500  # preguntas que se contestan de una vez y se guardan. Con 1.500 dos veces, el examen dura alrededor de una hora: si el ordenador se apaga, se pierde como mucho un bloque
 
 
 def preguntas(azar: str, cuantas: int, procesos=1) -> list[dict]:
@@ -56,8 +58,38 @@ def a_la_vez(caben: int) -> int:
     return caben - caben % 4 if caben > 4 else max(1, caben)
 
 
-def contestar(a, man: dict, filas: list[dict], dice, fase) -> list[str]:
-    """Las dos veces, con el mismo motor y los mismos ajustes."""
+def por_bloques(cuantas: int, escribe, carpeta: Path, que: str) -> tuple[list[dict], int]:
+    """Lo que contesta `escribe(desde, hasta)` a todas, de `BLOQUE` en `BLOQUE`, y cuántas ya estaban contestadas de otra vez. Los bloques son los mismos para todos: el que se corta y sigue escribe lo mismo que el que no."""
+    r, ya = [], 0
+    for i in range(0, cuantas, BLOQUE):
+        n, f = min(BLOQUE, cuantas - i), carpeta / f"{que}-{i}.json"
+        try:
+            xs = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            xs = None
+        if type(xs) is list and len(xs) == n:
+            ya += n
+        else:
+            guardar_json(f, xs := escribe(i, i + n))
+        r += xs
+    return r, ya
+
+
+def a_medias(trabajo: Path, *de) -> Path:
+    """La carpeta de lo ya contestado de este examen, que sale de todo lo que decide sus respuestas. Lo de otros exámenes se borra."""
+    h = hashlib.sha256()
+    for x in de:
+        h.update(hashlib.sha256(x.read_bytes() if isinstance(x, Path) else x).digest())
+    d = trabajo / "examen-a-medias"
+    for x in d.glob("*"):
+        if x.name != h.hexdigest():
+            shutil.rmtree(x, ignore_errors=True)
+    (d / h.hexdigest()).mkdir(parents=True, exist_ok=True)
+    return d / h.hexdigest()
+
+
+def contestar(a, man: dict, filas: list[dict], dice, fase, medias: Path) -> list[str]:
+    """Las dos veces, con el mismo motor y los mismos ajustes. Lo que se va contestando se guarda en `medias`."""
     from enjambre.aprender_pc import EscritorLlama, preparar_base
     from entrenar import modelo as mo
     from entrenar.plantilla import Fichero, Plantilla
@@ -81,9 +113,13 @@ def contestar(a, man: dict, filas: list[dict], dice, fase) -> list[str]:
             fase("lo de antes" if cual == "antes" else "lo que se ha aprendido")
             t = time.monotonic()
             esc.lora = lora
-            ys = esc.escribir([Peticion(e, 0, azar=False, tope=x["max"]) for e, x in zip(entradas, filas)])
-            r.append([{"texto": f.texto(y["f"]), "final": y["x"], "fichas": len(y["f"])} for y in ys])
-            dice(f"{cual}: {len(filas)} preguntas en {time.monotonic() - t:.0f} s, {esc.filas} a la vez; {sum(y['x'] != 'eog' for y in ys)} cortadas")
+
+            def escribe(desde: int, hasta: int) -> list[dict]:
+                ys = esc.escribir([Peticion(e, 0, azar=False, tope=x["max"]) for e, x in zip(entradas[desde:hasta], filas[desde:hasta])])
+                return [{"texto": f.texto(y["f"]), "final": y["x"], "fichas": len(y["f"])} for y in ys]
+            ys, ya = por_bloques(len(filas), escribe, medias, cual)
+            r.append(ys)
+            dice(f"{cual}: {len(filas)} preguntas en {time.monotonic() - t:.0f} s, {esc.filas} a la vez; {sum(y['final'] != 'eog' for y in ys)} cortadas" + (f"; {ya} ya estaban contestadas de antes" if ya else ""))
     finally:
         esc.cerrar()
     if all(x["texto"] == y["texto"] for x, y in zip(*r)):
@@ -129,11 +165,13 @@ def main(argv=None) -> int:
     else:
         if not a.modelo:
             ap.error("hace falta --modelo")
-        ls = contestar(a, man, filas, dice, fase)
+        medias = a_medias(a.trabajo, primera, a.azar.encode(), a.manifiesto, *(x for x in (a.antes, a.despues) if x))
+        ls = contestar(a, man, filas, dice, fase, medias)
     a.salida.parent.mkdir(parents=True, exist_ok=True)
     nuevo = a.salida.with_name(a.salida.name + ".nuevo")
     nuevo.write_bytes(primera + b"\n" + "".join(l + "\n" for l in ls).encode())
     nuevo.replace(a.salida)
+    shutil.rmtree(a.trabajo / "examen-a-medias", ignore_errors=True)
     dice(f"examen acabado: {a.salida.stat().st_size / 1e6:.1f} MB")
     e.cerrar()
     return 0

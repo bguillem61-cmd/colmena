@@ -82,3 +82,4 @@ sigue igual: guarda los registros con los que se paga, y sus turnos para abrir c
 
 - Una mesa que empieza tarde tiene que bajarse todo lo anterior.
 - Hoy no hay ninguna mesa de otra gente.
+- Una mesa sola no basta si se apagan todas las puertas que trae el programa: quien llegue de nuevas no la encontraría. Pon también [una puerta](montar-una-puerta.md) y apúntala en la cadena.
