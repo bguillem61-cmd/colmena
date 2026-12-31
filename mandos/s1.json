@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798682385,
-   "modo": "ya",
-   "orden": "export PIDE=98682385173; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98682385173\")'",
-   "paquete": "mandos/s1-1798682385.tgz",
-   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
-   "firma": "537fc246079278791decedac70198c81f5642698f2a8653033034155c8a64f9f"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798682470,
    "modo": "ya",
    "orden": "export PIDE=98682465409; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/mesa.log | cut -c1-230' 25; python3 -c 'print(\"hecho 98682465409\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "f04e8205117a0ecb4fe58b74d126e8ee4c2b0c9e7a7b35519f483750cdb20694"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798682636,
+   "modo": "ya",
+   "orden": "export PIDE=98682625419; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py sh 'rm -rf /w/mesa/mesas; echo hecho'; python3 maquina.py lanza mesa -- colmena mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://136-36-139-116.sslip.io:50497 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 90 --minutos 25 --plazo 300; python3 -c 'print(\"hecho 98682625419\")'",
+   "paquete": "mandos/s1-1798682636.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "f927b8c7c628221de11aaf82200e20af70b6a0a55dca2e8cc4f3d4963ac7af15"
   }
  ]
 }
