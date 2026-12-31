@@ -1,0 +1,133 @@
+{
+ "v": 1,
+ "perfil": {
+  "nombre": "ensayo-cerrado",
+  "dia": 96,
+  "rondas_turno": 112,
+  "duracion_dias": 0,
+  "cerrada_dia": 365,
+  "aviso": "PRUEBA CERRADA SIN VALOR, solo con carteras del proyecto",
+  "meta_fichas": 2000,
+  "min_nodos_pago": 2
+ },
+ "cadena_id": 42161,
+ "rpc": [
+  "https://64-177-199-170.sslip.io",
+  "https://64-177-199-170.nip.io",
+  "https://rpc.64-177-199-170.sslip.io"
+ ],
+ "contratos": {
+  "liquidador": "0x0664bd2fd75493cc3ffb17627108ef0c25ce2d3e",
+  "moneda": "0xf0a81f273e46e7e3836bfe1caa24315946b2b9b5",
+  "caja": "0xc32c6ca79fa36947c244dbe17cd90a31a65e20b2",
+  "boveda": "0x755a19c4de2f66e2fabb1af40b52c176c1be10c9",
+  "fondo": "0x9777e206da0221a105f9ac71fd98c9daea07da45",
+  "registro": "0xd9c6863047479fdfe5988624399591e28a4421e2",
+  "genesis": 1798717526,
+  "fin": 0,
+  "apertura_maxima": 1798752566
+ },
+ "puestos": [
+  {
+   "dir": "0xe0558734f18a3a2f3ba13acf940027d7516b8d19",
+   "url": "https://45-77-52-31.sslip.io/a1"
+  },
+  {
+   "dir": "0x379ca02a0adbd8199497a764ac39462fd0dde43c",
+   "url": "https://65-20-118-93.sslip.io/a2"
+  },
+  {
+   "dir": "0xc73abb3159ba2a6e1ab01f2e89089c3a293ced4a",
+   "url": "https://45-77-139-82.nip.io/a3"
+  },
+  {
+   "dir": "0x2cc1797a422ab94484b3399ec9ae1ab6fd821ff8",
+   "url": "https://45-77-52-31.sslip.io/a4"
+  },
+  {
+   "dir": "0x6c9fc0b931f9f2d6cbc31b2a59fbd1e720a3e2a9",
+   "url": "https://65-20-118-93.sslip.io/a5"
+  },
+  {
+   "dir": "0x29173c86022713cddcba111d4d5cabacf66266af",
+   "url": "https://45-77-139-82.nip.io/a6"
+  },
+  {
+   "dir": "0x7f732fcb49e6ca36a9395d84b23cf397c631f155",
+   "url": "https://45-77-52-31.sslip.io/a7"
+  },
+  {
+   "dir": "0xa7f8cd7671607eb3d86811c03d433148544fae37",
+   "url": "https://65-20-118-93.sslip.io/a8"
+  },
+  {
+   "dir": "0xfe56454c5755098f2c7f18667ffc6657e4446937",
+   "url": "https://45-77-139-82.nip.io/a9"
+  }
+ ],
+ "puertas": [
+  "https://45-77-52-31.sslip.io",
+  "https://65-20-118-93.sslip.io",
+  "https://45-77-139-82.nip.io",
+  "https://45.77.52.31",
+  "https://65.20.118.93",
+  "https://45.77.139.82"
+ ],
+ "contestadores": [
+  {
+   "nodo": "0xd568bc0287ee454e8e9b9f81f631edca50509991",
+   "clave_x": "UXHBjBW9_UVBABfjv77xTC8Qf1LnJVgCd44kWMQnwi8",
+   "responsable": "Prueba cerrada",
+   "contacto": "prueba@ejemplo.org",
+   "pais": "EU"
+  },
+  {
+   "nodo": "0x7bfb7c5e7e244d6891fb0412c3d1055bb9b399a0",
+   "clave_x": "2IJOlKu1d_bOZl71Hidt-KGNNAvjAwgiZbUGAwKVPk0",
+   "responsable": "Prueba cerrada",
+   "contacto": "prueba@ejemplo.org",
+   "pais": "EU"
+  },
+  {
+   "nodo": "0xdd60797ecfff6e1ae0d3a9acbd3fdcbbef4c43f0",
+   "clave_x": "YjZhyTfIL571KfKIGYGPMy5thuP4tfawLGmLKqs40FM",
+   "responsable": "Prueba cerrada",
+   "contacto": "prueba@ejemplo.org",
+   "pais": "EU"
+  }
+ ],
+ "cuentas_empresa": [
+  "0x0e9c8aaf80aeac0fb6b4070e8b6899d511e86ae7",
+  "0x2956daac1514f9b3d548120710d0eb7986f0e5ed",
+  "0x39cca82848aed231a374d26f90c40432381e862e",
+  "0x42b6908cb30a7e88e70738ee2eb46fc4c134bc48",
+  "0x4c89a01c6a7680368845aacce6a74e8164ef7afb",
+  "0x7bfb7c5e7e244d6891fb0412c3d1055bb9b399a0",
+  "0x80f975c74fea1ca47771a0c798f59a9838aca685",
+  "0xad412af7f00c2450ffabd6cadadca1d3c4077272",
+  "0xbbac32e92f259dd2c5fd60246f436f25c4f580b9",
+  "0xbc41ced6f5a066d6bca160b483a0c6a75da2c490",
+  "0xc1024051fdf497ffb9ffbbb53973016187c85279",
+  "0xd568bc0287ee454e8e9b9f81f631edca50509991",
+  "0xdd60797ecfff6e1ae0d3a9acbd3fdcbbef4c43f0",
+  "0xf49b4f4820f2c04d12ad0f24cef80f775b296f4e",
+  "0xf5b297e6f67b8b3a1e7d817629adaef653b2a3f2",
+  "0xfbc3dcef3f41398360acfbfa586e7d51ca2d7cd9"
+ ],
+ "arbitros": [],
+ "manifiesto": "f3cd671b0d8291abe57006d89071fba2e2c6a61f3444e46c332df35b7e285d67",
+ "campana": "7efee740e591ee67c532276a953fd034b33893bd3f3d77f3863b858c2cff4b99",
+ "azar": "drand",
+ "cuentas_admitidas": [
+  "0x07f9bea1872f92c8f57dc6180aab0a492874d8b7",
+  "0x225fab65f1dfb941662b8c1d4b923e800e3770c1",
+  "0x39a559143a2c51cd613e625895cbc874b2e6f971",
+  "0x40b17260c5f1809d39930538b2113dfe078bdbcc",
+  "0x98e3fba9cb7f133dc1fafb1799385161ee72777e",
+  "0xb368954bbf6bccf1cbde8f9fa709fda143a96173",
+  "0xbf86e14ed887818e0608003087814ee058aa64d6",
+  "0xc5377ac49cd7c553eb5ffb22cdddc52c335d4027",
+  "0xd1252799db56533cda49622b74a587a76c69dd1d",
+  "0xe4d90341b55b5e0e763da467ff8ad81ce617d4aa"
+ ]
+}
