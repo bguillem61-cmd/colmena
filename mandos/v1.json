@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798689740,
-   "modo": "ya",
-   "orden": "export PIDE=98689740170; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira sigue puerta --lineas 3; python3 -c 'print(\"hecho 98689740170\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "310bbbee4e76cb33626a9e58843e1b52ba29f1fd1258079219e1948632588e32"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798690397,
    "modo": "ya",
    "orden": "export PIDE=98690392859; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/llave && cd /w/llave && [ -f rsa.pem ] || openssl req -x509 -newkey rsa:3072 -nodes -keyout /w/llave/rsa.pem -out /w/llave/rsa.crt -days 30 -subj /CN=fuera 2>/dev/null; cp /w/llave/rsa.crt /tmp/fuera.crt; ls /w/llave'; python3 -c 'print(\"hecho 98690392859\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/v1-1798690441.tgz",
    "sha": "74a7ba4d46e0ccccd5015466cd22af8af2f8c97ee7ef719fefd61ba2b847e587",
    "firma": "25a99104b9399aa3267376c0bbf6ee3d4bfb0748b7a9b8e3a65ed857a5d1aeec"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798690520,
+   "modo": "ya",
+   "orden": "export PIDE=98690519507; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/puerta.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98690519507\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "35367c56a3e85675cc98862154676ac52f01469eafec32ff0fcb3ff366d07050"
   }
  ]
 }
