@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q2",
-   "numero": 1798696256,
-   "modo": "ya",
-   "orden": "export PIDE=98696237115; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para app; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 maquina.py sh 'cp /w/verdad/pulsa.mjs /w/pantalla/; rm -f /tmp/abre.txt'; python3 maquina.py lanza app DISPLAY=:9 -- red app --red /w/red/red.json --datos /w/persona; python3 -c 'print(\"hecho 98696237115\")'",
-   "paquete": "mandos/q2-1798696256.tgz",
-   "sha": "446d2f6964a6185179ef7ce17876965d693b4451237f7d0e27a2ba0de2a6fdbf",
-   "firma": "05362cd758a21cd12e5ced0d7575a2bff6dbb3662cc00730e5d615240065001f"
-  },
-  {
-   "nombre": "q2",
    "numero": 1798696279,
    "modo": "ya",
    "orden": "export PIDE=98696278616; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/pantalla && timeout 100 node pulsa.mjs ensena 2>&1 | tail -4' 120; python3 -c 'print(\"hecho 98696278616\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "8e40c5547ad006b2a3209090093ddeba248ac61a3af687d23f06538e7fbab0ce"
+  },
+  {
+   "nombre": "q2",
+   "numero": 1798698513,
+   "modo": "ya",
+   "orden": "export PIDE=98698509397; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'head -c 19000000 /dev/urandom > /tmp/x; for i in 1 2; do curl -s -o /dev/null -m 60 -w '\"'\"'sube %{size_upload} en %{time_total} s, %{speed_upload} B/s, codigo %{http_code}\\n'\"'\"' --data-binary @/tmp/x http://142-126-82-146.sslip.io:35196/; done' 130; python3 -c 'print(\"hecho 98698509397\")'",
+   "paquete": "mandos/q2-1798698513.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "b1e645b2e794c4b6e816a2d820dd9cd9a62731c34836ba84f36b72ad56ce0e29"
   }
  ]
 }
