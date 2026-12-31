@@ -35,6 +35,15 @@
    "paquete": "mandos/v1-1798680364.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "0bd972ee106662155ccd44cf6108171f10a903ff56a38b527daf7b86c60da817"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798680424,
+   "modo": "ya",
+   "orden": "export PIDE=98680420019; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira puerta sigue --lineas 5; python3 -c 'print(\"hecho 98680420019\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "5dad6a45b0a9ae7d83389410bafcd770f9565670cfaedbac4c90fd65069225d3"
   }
  ]
 }
