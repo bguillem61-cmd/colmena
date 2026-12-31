@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798696767,
-   "modo": "ya",
-   "orden": "export PIDE=98696767400; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"pagad\\|cuentas publ\\|pagos\" /w/r/verdad/serv-a.log | tail -2 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-240' 30; python3 -c 'print(\"hecho 98696767400\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "d9f282c9df881b9102cb6b3e9514c1df4c21d87eff9ec0d416850a42ccbbdf03"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798696783,
    "modo": "ya",
    "orden": "export PIDE=98696782618; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"pagad\\|cuentas publ\\|pagos\" /w/r/verdad/serv-a.log | tail -2 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-240' 30; python3 -c 'print(\"hecho 98696782618\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "19df0f5aff02a6311524d2b9dbee4b84eb7adffb596a92949b7d07b5c44dd1c3"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798697146,
+   "modo": "ya",
+   "orden": "export PIDE=98697145562; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-5:])\nprint(json.load(open(d+\"estado.json\")).get(\"fuera\"))\nP' 30; python3 -c 'print(\"hecho 98697145562\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "68e05efec719b4e942432c42aea789b62dd39a8e022e067b4386696ff1747f7b"
   }
  ]
 }
