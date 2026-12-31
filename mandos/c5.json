@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798680125,
-   "modo": "ya",
-   "orden": "export PIDE=98680120819; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://220-86-159-73.sslip.io:17089 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://220-86-159-73.sslip.io:17018; python3 -c 'print(\"hecho 98680120819\")'",
-   "paquete": "mandos/c5-1798680125.tgz",
-   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
-   "firma": "1d2a16e000251b15f570a99dfb760ed1e9bfd2765bf014f7aa2de5ee8e20299f"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798680213,
    "modo": "ya",
    "orden": "export PIDE=98680213239; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-b --lineas 4; python3 -c 'print(\"hecho 98680213239\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "aaa55461eac3804dbf2d42e31911d2de648423b9223d9fee1f4519cfb1dbcb00"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798680466,
+   "modo": "ya",
+   "orden": "export PIDE=98680466193; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/b/*/mesas/propia); python3 - $D <<P\nimport json,sys,os\nd=sys.argv[1]; f=d+\"/diario.jsonl\"\nprint(sum(1 for _ in open(f)) if os.path.exists(f) else \"sin pasos\")\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP\ngrep -a carreras /w/r/verdad/serv-b.log | tail -4 | cut -c1-240' 25; python3 -c 'print(\"hecho 98680466193\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "61348732dfe76bc8636ec6f24ed58797fe7aafa890b6e4e8995cddd4f66bb4e6"
   }
  ]
 }
