@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798689307,
-   "modo": "ya",
-   "orden": "export PIDE=98689307179; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; python3 -c '\"'\"'import json; k=json.load(open(\"/w/serv/a/claves.json\")); open(\"/tmp/k\",\"w\").write((k.get(\"servicio\") or k[\"privadas\"][\"servicio\"])+chr(10))'\"'\"'; red repartir-comision --clave-fichero /tmp/k --a 0xE56b937EC8693E858250bdA00Dfa2aB10810b4b1 --hasta 0,0030932 --si 2>&1 | tail -2; rm -f /tmp/k' 60; python3 -c 'print(\"hecho 98689307179\")'",
-   "paquete": "mandos/s1-1798689307.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "c4b3f2fae262376bceab83a1aad0ddfc434e71762d1f107f03129ecb7c7bd47d"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798689421,
    "modo": "ya",
    "orden": "export PIDE=98689416386; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; red claves --id fuera-s1 --datos /w/puerta > /tmp/pub.json 2>/tmp/e || tail -2 /tmp/e; N=$(python3 -c '\"'\"'import json; d=json.load(open(\"/tmp/pub.json\")); print(d[\"servicio\"])'\"'\"'); echo \"nuevo $N\"\npython3 -c '\"'\"'import json; k=json.load(open(\"/w/serv/a/claves.json\")); open(\"/tmp/k\",\"w\").write((k.get(\"servicio\") or k[\"privadas\"][\"servicio\"])+chr(10))'\"'\"'; red repartir-comision --clave-fichero /tmp/k --a $N --hasta 0,00001 --si 2>&1 | tail -2; rm -f /tmp/k' 60; python3 -c 'print(\"hecho 98689416386\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1636be506112ce6f403f8a0da1f5ff7083c2a96246b8aa673c1628424dbd1954"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798690393,
+   "modo": "ya",
+   "orden": "export PIDE=98690392850; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/llave && cd /w/llave && [ -f rsa.pem ] || openssl req -x509 -newkey rsa:3072 -nodes -keyout /w/llave/rsa.pem -out /w/llave/rsa.crt -days 30 -subj /CN=fuera 2>/dev/null; cp /w/llave/rsa.crt /tmp/fuera.crt; ls /w/llave'; python3 -c 'print(\"hecho 98690392850\")'",
+   "paquete": "mandos/s1-1798690393.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "a7ae1a35315e7ca0a751338784c1ac3f7396e362b0fc297dd74beaf4174be4ea"
   }
  ]
 }
