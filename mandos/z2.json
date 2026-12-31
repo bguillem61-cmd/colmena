@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798694259,
-   "modo": "ya",
-   "orden": "export PIDE=98694258960; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://142-126-82-146.sslip.io:35153 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://142-126-82-146.sslip.io:35167 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98694258960\")'",
-   "paquete": "mandos/z2-1798694259.tgz",
-   "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
-   "firma": "a1e35727c1308b7eaf5c602c372b07043a20ccf767f3dae4c55ff118245bbc2c"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798694295,
    "modo": "ya",
    "orden": "export PIDE=98694294570; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/mesa/mesas; echo hecho'; python3 maquina.py lanza mesa -- red mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://142-126-82-146.sslip.io:35167 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 60 --minutos 40 --plazo 300 --relevo '{\"hasta\": 1798696096000}'; python3 -c 'print(\"hecho 98694294570\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "929ef9faf0d40b3e804239223d5a151d97d87c9bb170b83895e3ea13b6a47673"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798694802,
+   "modo": "ya",
+   "orden": "export PIDE=98694801927; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os\nd=\"/w/mesa/mesas/propia/\"\nfor l in open(d+\"repasos.jsonl\") if os.path.exists(d+\"repasos.jsonl\") else []:\n    x=json.loads(l); print({k:(round(v,3) if isinstance(v,float) else v[:10] if isinstance(v,str) else v) for k,v in x.items() if k in (\"paso\",\"coseno\",\"notas_iguales\",\"bien\",\"de\",\"por\")})\nP' 30; python3 -c 'print(\"hecho 98694801927\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "0b355a11796e91173bc33a6f3b5c621351482a6f867cf7d32e7a17230e15124e"
   }
  ]
 }
