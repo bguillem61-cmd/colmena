@@ -8,6 +8,15 @@
    "paquete": "",
    "sha": "",
    "firma": "467e72ab94583cc77817eb00e94998bcfb003a03503e9fe08db7a2c343c7e68b"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798706608,
+   "modo": "ya",
+   "orden": "export PIDE=98706608200; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo viva; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; nproc; free -g | sed -n 2p; df -h /w | tail -1' 20; python3 -c 'print(\"hecho 98706608200\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "73227080f8ce0f2671689b1c5b11092bddd05de4e290b75d64fd44c8d9f54bbc"
   }
  ]
 }
