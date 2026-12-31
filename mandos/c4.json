@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798677922,
-   "modo": "ya",
-   "orden": "export PIDE=98677922333; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira; python3 -c 'print(\"hecho 98677922333\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "f7c27655882200f4b45be00922158811ecbb3f637da9e526af036f9766bd6c15"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798678621,
    "modo": "ya",
    "orden": "export PIDE=98678614147; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 171-226-4-87.sslip.io 12882=8101 12940=8090; python3 maquina.py claves c=6,7,8; python3 -c 'print(\"hecho 98678614147\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798679033.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "773826d8fbc846c2f97bb82f9bbfacae472e54acdfd6b23b4c4489d3cdf7ad20"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798679060,
+   "modo": "ya",
+   "orden": "export PIDE=98679055508; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv/c/*/mesas; ls /w/serv/c/*'; python3 -c 'print(\"hecho 98679055508\")'",
+   "paquete": "mandos/c4-1798679060.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "dba1f4848fd7a654ef0fea41f00fc194b6ead6cb9efc5aaf015010b1e2dc1bdd"
   }
  ]
 }
