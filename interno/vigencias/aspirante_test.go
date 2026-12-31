@@ -180,6 +180,34 @@ func TestUnaIAQueNoSeEntiende(t *testing.T) {
 	}
 }
 
+// Si la IA con la que nace la red no viene en el programa, sus reglas tienen que llevar su fichero: el 31-12-2026, sin él, los puestos no guardaban su carrera y nadie habría cobrado por enseñarle.
+func TestSeConoceLaIAConLaQueNaceLaRed(t *testing.T) {
+	m := nuevoMundo(t)
+	m.red.Perfil.Nombre = "ensayo-cerrado"
+	ia := falsa.IA("la primera")
+	m.red.Aspirante = ia.ID()
+	s, r := NuevoSeguidor(m.red, m, m.traer, "", nil), m.reglas()
+	s.Seguir(r)
+	if err := s.Refrescar(t.Context()); err != nil || r.Vigencias()[0].Suyo.Receta != "" {
+		t.Fatal("las puertas aún no lo dan, y eso no para lo demás:", err)
+	}
+	m.poner(ia.Fichero())
+	m.aprobar(1, m.conIA(1, m.semana(3), falsa.IA("la segunda")).Fichero())
+	if err := s.Refrescar(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	despues := m.reglas()
+	s.Seguir(despues)
+	for _, x := range []*libro.Reglas{r, despues} {
+		if l := x.Vigencias(); len(l) != 2 || l[0].Suyo.ID() != ia.ID() || l[0].Aspirante != ia.ID() || l[1].Suyo.Nombre != "la segunda" {
+			t.Errorf("no la conocen: %d vigencias", len(l))
+		}
+		if a, err := x.Aspirante(0); a != ia.ID() || err != nil {
+			t.Error(a, err)
+		}
+	}
+}
+
 // Una red puede nacer con una IA que tiene nombre. Una vigencia que no diga otra sigue con ella.
 func TestLaIAConLaQueNaceLaRed(t *testing.T) {
 	m := nuevoMundo(t)

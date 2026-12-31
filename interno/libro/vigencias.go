@@ -135,6 +135,13 @@ func (r *Reglas) PonerVigencias(siguen []Vigencia) {
 	r.vigencias.Store(&l)
 }
 
+// PonerIA dice cómo es la IA con la que nació la red, si tiene nombre («aspirante» en red.json). Sin su fichero no se puede saber si una carrera es de ella: ni se guardaría, ni se pagaría.
+func (r *Reglas) PonerIA(a aspirantes.Aspirante) {
+	l := slices.Clone(r.Vigencias())
+	l[0].Aspirante, l[0].Suyo = a.ID(), a
+	r.vigencias.Store(&l)
+}
+
 // Vigencia de un turno.
 func (r *Reglas) Vigencia(turno uint64) Vigencia {
 	l := r.Vigencias()

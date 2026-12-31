@@ -35,7 +35,8 @@ type Seguidor struct {
 
 	mu       sync.Mutex
 	lista    Lista
-	hechas   []libro.Vigencia // de la 1 en adelante, solo las que valen
+	hechas   []libro.Vigencia     // de la 1 en adelante, solo las que valen
+	nacio    aspirantes.Aspirante // la IA con la que nació la red, si tiene nombre y ya se ha conseguido su fichero
 	reglas   []*libro.Reglas
 	avisar   []func()
 	adelanta time.Duration // lo que va la hora de la red por delante de la de este ordenador
@@ -157,6 +158,30 @@ func (s *Seguidor) Seguir(r *libro.Reglas) {
 	defer s.mu.Unlock()
 	s.reglas = append(s.reglas, r)
 	r.PonerVigencias(s.hechas)
+	if s.nacio.Receta != "" {
+		r.PonerIA(s.nacio)
+	}
+}
+
+// ponerIA consigue el fichero de la IA con la que nació la red. La trae casi siempre el programa; si no, lo dan las puertas. Si ahora no se puede, se vuelve a intentar.
+func (s *Seguidor) ponerIA(ctx context.Context) {
+	s.mu.Lock()
+	falta := s.red.Aspirante != "" && s.nacio.Receta == ""
+	s.mu.Unlock()
+	if !falta {
+		return
+	}
+	a, err := LaAspirante(ctx, s.traer, s.red.Aspirante)
+	if err != nil {
+		s.log.Warn("sin el fichero de la IA con la que nació la red no se sabe qué carreras son de ella; lo vuelvo a intentar", "error", err)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.nacio = a
+	for _, r := range s.reglas {
+		r.PonerIA(a)
+	}
 }
 
 // AlCambiar llama a f cada vez que se sepa de una vigencia nueva.
@@ -203,6 +228,7 @@ func (s *Seguidor) AlMenos(ctx context.Context, turno uint64) error {
 
 // Refrescar lee el Registro y prepara lo que haya de nuevo. Si algo falla sigue valiendo lo de antes.
 func (s *Seguidor) Refrescar(ctx context.Context) error {
+	s.ponerIA(ctx)
 	if s.reg == nil {
 		return nil
 	}
