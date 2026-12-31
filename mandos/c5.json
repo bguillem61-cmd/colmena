@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798680062,
-   "modo": "ya",
-   "orden": "export PIDE=98680060066; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98680060066\")'",
-   "paquete": "mandos/c5-1798680062.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "41cf84056a5496560e3df8f442135c37a261b3056ba9f1107f50dc6099d74cd2"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798680087,
    "modo": "ya",
    "orden": "export PIDE=98680082477; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv/b/*/mesas /w/serv/b/*/carreras; ls /w/serv/b/*/ | tr '\"'\"'\\n'\"'\"' '\"'\"' '\"'\"''; python3 -c 'print(\"hecho 98680082477\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "8fdcd5995e088185344fa13c4dfea45f8cc289822466d5f85b10382a5ad3cb21"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798680330,
+   "modo": "ya",
+   "orden": "export PIDE=98680318534; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/b/*/mesas/propia); python3 - $D <<P\nimport json,sys; c=json.load(open(sys.argv[1]+\"/mesa.json\")); a=c[\"ajustes\"]; print(\"segundos\",a[\"segundos\"],\"plazo\",a[\"plazo\"],\"huecos\",a[\"huecos\"],\"minutos\",a[\"minutos\"],\"hasta\",c[\"relevo\"].get(\"hasta\"))\nP\ncut -c1-150 $D/sucesos.jsonl | tail -5' 25; python3 -c 'print(\"hecho 98680318534\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "3cd587cc9450fe206e046ae71ef623951d938fb797bb500993903bfd32333aec"
   }
  ]
 }
