@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798687397,
-   "modo": "ya",
-   "orden": "export PIDE=98687397128; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"anunci|vigencia\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\" | tail -2 | cut -c1-420; for i in 1 2 3 4 5 6 7 8 9; do curl -s -m 5 http://127.0.0.1:8101/a$i/v1/acciones 2>/dev/null | python3 -c \"import json,sys\nfor a in json.load(sys.stdin)[\\\"acciones\\\"]: print($i, [k for k in a[\\\"accion\\\"] if k in (\\\"nota\\\",\\\"vigencia\\\")], (a.get(\\\"por_que\\\") or \\\"firma\\\")[:220])\" 2>/dev/null; done' 25; python3 -c 'print(\"hecho 98687397128\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "233766901859e9130364d34a87ada9e041fcd6b2200297d1503bf87d7d498d88"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798687554,
    "modo": "ya",
    "orden": "export PIDE=98687548963; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=(7|8)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -7 | cut -c1-330; grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-220' 25; python3 -c 'print(\"hecho 98687548963\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9ee5168b871019bdb2608d508e74d049825b9a6ae6d1dbe3fb1c6588878d08fe"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798688272,
+   "modo": "ya",
+   "orden": "export PIDE=98688260794; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -d /w/serv/a/*/carreras/9b2839* 2>&1 | tail -1; ls -la /w/serv/a/*/carreras/9b2839*/ 2>/dev/null | head -12 | cut -c1-110; grep -a 9b2839 /w/r/verdad/serv-?.log | tail -4 | cut -c1-260; df -h /w | tail -1; for i in 1 2 3 4 5 6 7 8 9; do curl -s -o /dev/null -m 5 -w \"a$i %{http_code}\\n\" http://127.0.0.1:8101/a$i/v1/carrera/9b2839f3b46fd9d1f6abb45e0b0786ad8393c7c8e586bac87e0325f7692ddf35/cabeza; done | grep -v 404' 25; python3 -c 'print(\"hecho 98688260794\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "a44157b1a9989f71d395e77919f5884f02528518147ac08955d1ac442de1f244"
   }
  ]
 }
