@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c2",
-   "numero": 1798674353,
-   "modo": "ya",
-   "orden": "export PIDE=98674341576; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -5' 60; python3 -c 'print(\"hecho 98674341576\")'",
-   "paquete": "mandos/c2-1798674353.tgz",
-   "sha": "b551970695c84f73bedc3b61d5776869ceb843d256f50743f0c5a81615575301",
-   "firma": "e50b71cb062430b81115f630c5ca90b97c3b322208fb7f1f5338d51369a8b66b"
-  },
-  {
-   "nombre": "c2",
    "numero": 1798674481,
    "modo": "ya",
    "orden": "export PIDE=98674473249; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/ensena/modelos; f=/w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf; [ -f $f ] && [ ! -f /w/ensena/modelos/qwen3.6-35b-a3b-q4_k_xl.gguf ] && ln $f /w/ensena/modelos/qwen3.6-35b-a3b-q4_k_xl.gguf; ls -la /w/ensena/modelos'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98674473249\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "72c7322b82c1e0f6e84e1aa4e0fed28a7baa00d700a15edddbce0162a13957b2"
+  },
+  {
+   "nombre": "c2",
+   "numero": 1798675291,
+   "modo": "ya",
+   "orden": "export PIDE=98675285652; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 2; python3 -c 'print(\"hecho 98675285652\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "b51f1e08c6c5c5aa6218c202a715b4c820a28990f1295a4f741da2f09c06c6aa"
   }
  ]
 }
