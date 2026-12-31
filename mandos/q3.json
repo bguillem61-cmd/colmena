@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q3",
-   "numero": 1798697731,
-   "modo": "ya",
-   "orden": "export PIDE=98697730883; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/ensena/ensenar/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-260; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,power.draw --format=csv,noheader' 25; python3 -c 'print(\"hecho 98697730883\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "3b3e1ee546e48d75a3e7a9365049f3d38f5cbe27217324376ab3912949e8301c"
-  },
-  {
-   "nombre": "q3",
    "numero": 1798697772,
    "modo": "ya",
    "orden": "export PIDE=98697771677; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in 1 2; do curl -s -o /dev/null -m 20 -w '\"'\"'%{http_code} conecta %{time_connect} s, total %{time_total} s, %{speed_download} B/s\\n'\"'\"' http://142-126-82-146.sslip.io:35167/config; done; curl -s -o /dev/null -m 25 -w '\"'\"'baja parte: %{http_code} %{time_total} s %{speed_download} B/s\\n'\"'\"' '\"'\"'http://142-126-82-146.sslip.io:35167/parte.safetensors'\"'\"'' 50; python3 -c 'print(\"hecho 98697771677\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "da12acea8fa361782d342edd4f745ae11891d1954bb2beae0260709f31cf1977"
+  },
+  {
+   "nombre": "q3",
+   "numero": 1798698222,
+   "modo": "ya",
+   "orden": "export PIDE=98698218034; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/ensena/ensenar/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-240; nvidia-smi --query-gpu=utilization.gpu,power.draw --format=csv,noheader' 25; python3 -c 'print(\"hecho 98698218034\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "358fb725e7604dad5232d2332156658265489c4f07c75a6f2ab264b29483a9cb"
   }
  ]
 }
