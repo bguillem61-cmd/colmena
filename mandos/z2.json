@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798693677,
-   "modo": "ya",
-   "orden": "export PIDE=98693676778; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo \"$(nproc) hilos; $(free -g | sed -n 2p | tr -s \" \"); $(df -h /w | tail -1 | tr -s \" \"); $(nvidia-smi -L | cut -c1-40)\"' 50; python3 -c 'print(\"hecho 98693676778\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "144e5bf50b9dd7942723e9cce17948d3f1213f53c6a53a287d66f14ea8b83b84"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798693767,
    "modo": "ya",
    "orden": "export PIDE=98693767111; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'nproc; free -g | sed -n 2p; df -h /w | tail -1; nvidia-smi -L | cut -c1-40'; python3 -c 'print(\"hecho 98693767111\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z2-1798694166.tgz",
    "sha": "73705782c7fb1a0437dc5f0c76b6aa88b72723f53c673280028e141cd1f3aedd",
    "firma": "23dbb4e7ddbf23a48aef9d7a8eded849f7cb6bfde1c63cc0d9f01662108cdc94"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798694207,
+   "modo": "ya",
+   "orden": "export PIDE=98694206952; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://142-126-82-146.sslip.io:35153 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://142-126-82-146.sslip.io:35167 --arbitro --contesta; python3 -c 'print(\"hecho 98694206952\")'",
+   "paquete": "mandos/z2-1798694207.tgz",
+   "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
+   "firma": "4a77e5b5a34f8a1822c4b13c8401a98fa9bcc5bdae8ab966d989057b4dfaff63"
   }
  ]
 }
