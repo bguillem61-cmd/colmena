@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798712909,
-   "modo": "ya",
-   "orden": "export PIDE=98712906217; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/mesa.log; grep -a '\"'\"'corregido\\|propongo\\|toca=\\|ERROR\\|WARN\\|hecha\\|Reparto\\|reparto'\"'\"' /w/r/verdad/serv-a.log | tail -4 | cut -c12-300'; python3 -c 'print(\"hecho 98712906217\")'",
-   "paquete": "mandos/rn-1798712909.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "5e782e0ed9a9da3d39718e351a329a1c5e120c1b0053b6125e759ac8a7fa17d1"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798712993,
    "modo": "ya",
    "orden": "export PIDE=98712984587; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w; mkdir -p g; cp /w/r/verdad/*.log g/; cp /w/mesa/mesas/*/historia.jsonl /w/mesa/mesas/*/mesa.json /w/mesa/mesas/*/apuntes.jsonl g/ 2>/dev/null; tar czf /w/r/guarda-rn.tgz -C /w g; ls -la /w/r/guarda-rn.tgz; date -u +%H:%M:%S; grep -a corregido /w/r/verdad/serv-a.log | tail -3 | cut -c12-300'; python3 -c 'print(\"hecho 98712984587\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798713129.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "2d4ead252c2a61aa715c3adc39934c9f581c1e8892e10922d3b642bee7c0f654"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798713147,
+   "modo": "ya",
+   "orden": "export PIDE=98713140014; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /w/r/guarda-rn.tgz; python3 -c 'print(\"hecho 98713140014\")'",
+   "paquete": "mandos/rn-1798713147.tgz",
+   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
+   "firma": "58d7b7301e60d2baef69840f0def7284685c8fbaf604618c18b66b9b84447621"
   }
  ]
 }
