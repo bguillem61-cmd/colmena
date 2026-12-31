@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798698892,
-   "modo": "ya",
-   "orden": "export PIDE=98698891974; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /tmp/persona /tmp/red3; mkdir -p /tmp/red3; cp /w/verdad/red.json /tmp/red3/; red --version; date -u +%T\nred responsables --red /tmp/red3/red.json --datos /tmp/persona 2>&1 | grep -v '\"'\"'^$'\"'\"' | tail -12 | cut -c1-220; date -u +%T\nred responsables elegir 0xf55ba609a9e6b866d7dcce3f86dfb647f924152f --red /tmp/red3/red.json --datos /tmp/persona --si 2>&1 | tail -2 | cut -c1-260; date -u +%T; timeout 100 python3 /w/verdad/pregunta.py /tmp/red3/red.json '\"'\"'¿Cuánto es 4.817 por 296? Da solo el resultado.'\"'\"' 600 2>&1 | head -6 | cut -c1-600; date -u +%T' 170; python3 -c 'print(\"hecho 98698891974\")'",
-   "paquete": "mandos/q4-1798698892.tgz",
-   "sha": "1e4609aa73f245e6d22a7eb9347c3457b039a5bc11f28e0dc7b31fb03319d5d3",
-   "firma": "d56e4110139b1e8ddffa4e672cd7c23994bf2f0f43209b0a43e14979e7a0bea0"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798698932,
    "modo": "ya",
    "orden": "export PIDE=98698932364; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; mkdir -p /w/ensena'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98698932364\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "70e437f90e6b062b28a35937bbe07995c539f57bf97580821ace51d18d6a5271"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798699763,
+   "modo": "ya",
+   "orden": "export PIDE=98699744833; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98699744833\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "e2fab9cef8628f902222b8902a7e09e3823e43626068980357bc6d84e38bf87b"
   }
  ]
 }
