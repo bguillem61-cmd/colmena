@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798688790,
-   "modo": "ya",
-   "orden": "export PIDE=98688789721; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=/w/r/verdad/puerta.log; [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; grep -a \"la IA no arranca\" $f | tail -1 | cut -c200-900; ls -la /w/serv/a/modelos /w/puerta/modelos 2>/dev/null | cut -c1-140; ls /w/serv/a/??????????/ficheros /w/puerta/??????????/ 2>/dev/null | head -20' 25; python3 -c 'print(\"hecho 98688789721\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ecd938b9b7eb229649fd5196035f576d4903afe83b244fc6ccefe5ab757bae98"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798688829,
    "modo": "ya",
    "orden": "export PIDE=98688829103; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ln /w/serv/a/04d618c579/ficheros/03fa71761bfca314234ef0db9326640dbde0da381ce7a67b8dd28dfabfc06be7 /w/serv/a/modelos/red-1.gguf; rm -f /w/serv/a/modelos/*.parcial; ls -la /w/serv/a/modelos | tail -3 | cut -c1-120' 25; python3 -c 'print(\"hecho 98688829103\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "dfe0997a6a6f89011899c1bab811861638ac1e0dafc88ca6146c12cf8ef1b955"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798689149,
+   "modo": "ya",
+   "orden": "export PIDE=98689143961; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=10\" /w/r/verdad/serv-a.log | grep -aE \"pagada|entregados\" | tail -4 | cut -c1-300' 25; python3 -c 'print(\"hecho 98689143961\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "70588380d8ba4f9d92746bbe64c43cfb7d66e8fd7dcf0cd3a1562ad74a71ba98"
   }
  ]
 }
