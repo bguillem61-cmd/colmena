@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798684461,
-   "modo": "ya",
-   "orden": "export PIDE=98684460987; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        n=0\n        for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n        print(\"total\",n)\nP\ngrep -aE \"epoca=(3|4)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -5 | cut -c1-300' 25; python3 -c 'print(\"hecho 98684460987\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "cf213c1fb01ce48d67c5fa5f878bd6d6586978c537f94d3fd31fff9be8c8bfdc"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798684522,
    "modo": "ya",
    "orden": "export PIDE=98684521713; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        n=0\n        for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n        print(\"total\",n)\nP' 25; python3 -c 'print(\"hecho 98684521713\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "6932fb9e06e5dc9789f545a236ddffd36a7db058598a5a5b018a66cd1c0f01c0"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798684873,
+   "modo": "ya",
+   "orden": "export PIDE=98684873106; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 saca.py a 1798684866 http://136-36-139-116.sslip.io:50527/v1/ficheros /w/mejora-8 2>&1' 150; python3 -c 'print(\"hecho 98684873106\")'",
+   "paquete": "mandos/s1-1798684873.tgz",
+   "sha": "f9b2b7f94ceced80f3dbbd72dbeb8e0305aba48e9795a9b7204c5e62e0eb1db7",
+   "firma": "3bd44fc63fb82c193e6645be89d3f8b564986d8fb31dfde87d5f7a13d6e6861b"
   }
  ]
 }
