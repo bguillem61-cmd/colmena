@@ -282,6 +282,9 @@ func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
 		return err
 	}
 	var l Lista
+	if bytes.Count(b, []byte{','}) > 5000 { // con cuarenta y tantas carreras son unos cientos
+		return errNoSeEntiende
+	}
 	if err := json.Unmarshal(b, &l); err != nil {
 		return err
 	}
@@ -594,14 +597,12 @@ func (f fuente) apuntes(ctx context.Context, id string, desde int) ([]*premios.A
 	if err != nil {
 		return nil, err
 	}
-	var x struct {
-		Apuntes []json.RawMessage `json:"apuntes"`
-	}
-	if err := json.Unmarshal(b, &x); err != nil {
-		return nil, errors.New("la cadena no se entiende")
+	ys, err := primeros(b, porVez)
+	if err != nil {
+		return nil, err
 	}
 	var l []*premios.Apunte
-	for _, y := range x.Apuntes[:min(len(x.Apuntes), porVez)] {
+	for _, y := range ys {
 		e, err := premios.LeerSuelto(json.NewDecoder(bytes.NewReader(y)))
 		if err != nil {
 			return nil, err
@@ -609,6 +610,41 @@ func (f fuente) apuntes(ctx context.Context, id string, desde int) ([]*premios.A
 		l = append(l, e)
 	}
 	return l, nil
+}
+
+var errNoSeEntiende = errors.New("la cadena no se entiende")
+
+// primeros saca de {"apuntes":[…]} los que se han pedido. El resto ni se mira: contesta quien quiera decir que tiene una mesa, y una lista de ceros de 32 MB, que comprimida son 32 KB, pedía al leerla entera más de medio giga.
+func primeros(b []byte, n int) (l []json.RawMessage, err error) {
+	d := json.NewDecoder(bytes.NewReader(b))
+	if t, err := d.Token(); err != nil || t != json.Delim('{') {
+		return nil, errNoSeEntiende
+	}
+	for d.More() {
+		k, err := d.Token()
+		if err != nil {
+			return nil, errNoSeEntiende
+		}
+		if k != "apuntes" {
+			var otro json.RawMessage
+			if d.Decode(&otro) != nil {
+				return nil, errNoSeEntiende
+			}
+			continue
+		}
+		if t, err := d.Token(); err != nil || t != json.Delim('[') {
+			return nil, errNoSeEntiende
+		}
+		for len(l) < n && d.More() {
+			var y json.RawMessage
+			if d.Decode(&y) != nil {
+				return nil, errNoSeEntiende
+			}
+			l = append(l, y)
+		}
+		return l, nil
+	}
+	return nil, nil
 }
 
 // alargar pone detrás de la cadena los apuntes que falten. Si la del otro se separa de esta, se queda con la buena (rama).

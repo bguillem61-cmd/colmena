@@ -1,6 +1,7 @@
 package sobre
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -44,6 +45,36 @@ func TestCamposDesconocidosYMaleables(t *testing.T) {
 	for _, f := range []string{"", "0x", "0x" + strings.Repeat("00", 65), "0x" + strings.Repeat("ff", 65), strings.Repeat("a", 132)} {
 		if _, err := QuienFirmoTexto("hola", f); err == nil {
 			t.Fatalf("firma imposible aceptada: %q", f)
+		}
+	}
+}
+
+// Tres megas de ceros, que comprimidos son tres KB, no pueden pedir cientos de megas de memoria.
+func TestUnCuerpoPequenoNoLlenaLaMemoria(t *testing.T) {
+	una := func(f string) string { return `{"f":[` + f + `],"w":123456,"x":"eog"}` }
+	fichas := strings.TrimSuffix(strings.Repeat("7,", 1024), ",")
+	tarea := `{"j":0,"e":"mates/00001","r":[` + strings.TrimSuffix(strings.Repeat(una(fichas)+",", 15), ",") + `]}`
+	entero := `{"v":1,"tareas":[` + strings.TrimSuffix(strings.Repeat(tarea+",", 64), ",") + `]}`
+	vacias := `{"v":1,"tareas":[` + strings.TrimSuffix(strings.Repeat(`{"j":0,"e":"m","r":[`+strings.TrimSuffix(strings.Repeat(una("")+",", 256), ",")+`]},`, 64), ",") + `]}`
+	ids := `{"finales":[` + strings.TrimSuffix(strings.Repeat(`"`+strings.Repeat("a", 64)+`",`, 200_000), ",") + `]}`
+	for que, b := range map[string]string{"un trabajo de los más grandes": entero, "con muchas respuestas vacías": vacias, "una propuesta": ids} {
+		if DeMas([]byte(b)) {
+			t.Errorf("%s, de %d KB, no pasa", que, len(b)>>10)
+		}
+	}
+	k, _ := crypto.HexToECDSA(strings.Repeat("0", 63) + "1")
+	for _, x := range []string{"0,", "null,", "{},", `"",`} {
+		b := []byte(`{"v":1,"tareas":[` + strings.Repeat(x, 2<<20/len(x)) + `0],"f":[1,2]}`)
+		s, err := CerrarBytes(k, tipos.TRecibo, b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var antes, luego runtime.MemStats
+		runtime.ReadMemStats(&antes)
+		var r tipos.Recibo
+		_, err = AbrirEn(s, tipos.TRecibo, &r)
+		if runtime.ReadMemStats(&luego); err == nil || luego.TotalAlloc-antes.TotalAlloc > 24<<20 {
+			t.Errorf("con %q: pide %d MB (%v)", x, (luego.TotalAlloc-antes.TotalAlloc)>>20, err)
 		}
 	}
 }

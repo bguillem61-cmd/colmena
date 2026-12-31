@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/sobre"
+
 	"golang.org/x/time/rate"
 )
 
@@ -262,6 +264,9 @@ func (c *Cuerpo) abrir(ctx context.Context, b []byte, gz bool) error {
 			return ErrComprimido
 		}
 		b = o
+	}
+	if sobre.DeMas(b) {
+		return ErrGrande
 	}
 	c.B = b
 	e := c.e

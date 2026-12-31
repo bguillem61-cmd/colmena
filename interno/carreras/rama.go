@@ -1,6 +1,7 @@
 package carreras
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -85,8 +86,8 @@ func (f fuente) ids(ctx context.Context, id string) ([]string, error) {
 	var x struct {
 		IDs []string `json:"ids"`
 	}
-	if err := json.Unmarshal(b, &x); err != nil {
-		return nil, errors.New("la cadena no se entiende")
+	if bytes.Count(b, []byte{','}) > len(b)/60+10 || json.Unmarshal(b, &x) != nil { // cada identificador son 67 letras: con más comas no es una lista de ellos, y leerla ocuparía muchas veces más
+		return nil, errNoSeEntiende
 	}
 	return x.IDs, nil
 }
