@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798692517,
-   "modo": "ya",
-   "orden": "export PIDE=98692516729; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"pieza=carreras\\|mesa\" /w/r/verdad/serv-a.log | tail -6 | cut -c1-240' 25; python3 -c 'print(\"hecho 98692516729\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "32ae8ae547e15b6f22d233792702213161a6909bc09f3186cfc1c34df3f67686"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798692549,
    "modo": "ya",
    "orden": "export PIDE=98692549094; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py lanza mesa -- colmena mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://123-21-167-89.sslip.io:40813 --puerto 8103 --puesto 1 --claves /w/serv/a --si -- --segundos 60 --minutos 24 --plazo 300 --relevo '{\"hasta\": 1798694083000}'; python3 -c 'print(\"hecho 98692549094\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "095b5b590b4816b1a5f72cf52f03d5dca38ba73d99ee82360e226a259c0f1172"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798692789,
+   "modo": "ya",
+   "orden": "export PIDE=98692789031; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/mesa; find . -maxdepth 4 -newermt \"2026-12-31 04:51:00\" -type f | head -30; for f in $(find . -name \"*.log\" -o -name \"registro.txt\" -o -name \"*error*\" | head -5); do echo \"== $f\"; tail -25 $f | cut -c1-300; done; cat /proc/net/tcp /proc/net/tcp6 | awk \"\\$4==\\\"0A\\\"{print \\$2}\" | sort -u' 30; python3 -c 'print(\"hecho 98692789031\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "d1707aabec0b329e1ff919a21dea4b6beb2d2e3b508fcfd59ba5cc804b959aeb"
   }
  ]
 }
