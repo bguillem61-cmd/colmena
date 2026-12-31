@@ -82,16 +82,14 @@ class Maquina:
         corre("qemu-img", "create", "-q", "-f", "qcow2", "-b", base, "-F", "raw", s.disco, "25G")
         for o in (["tuntap", "add", s.tap, "mode", "tap"], ["addr", "add", s.puerta + "/24", "dev", s.tap], ["link", "set", s.tap, "up"], *([["route", "replace", "169.254.0.0/16", "dev", s.tap]] if empresa == "digitalocean" else [])):
             corre("ip", *o)
-        s.nombrar(nombre in sitio.atascadas)
-
-    def nombrar(s, atascado):
-        """Quien le da su dirección y le dice dónde está cada nombre. Con atascado, el almacén de paquetes de Ubuntu es un sitio que acepta la visita y no acaba nunca de contestar."""
-        if s.dns:
-            s.dns.terminate()
-            s.dns.wait()
+        if nombre in sitio.atascadas:
+            s.atascar("-I")
         s.dns = subprocess.Popen(["dnsmasq", "--keep-in-foreground", "--conf-file=/dev/null", f"--interface={s.tap}", "--except-interface=lo", "--bind-interfaces", "--no-ping", "--log-dhcp", "--log-facility=-", "--pid-file=",
-                                  f"--dhcp-leasefile={s.d}/dhcp", "--dhcp-authoritative", f"--dhcp-range={s.ip},static,255.255.255.0,12h", f"--dhcp-host={s.mac},id:*,{s.ip}", *([f"--address=/ubuntu.com/{SITIO}"] if atascado else [])],
-                                 stdout=open(s.sitio.d / f"red-{s.nombre}-{s.id}.log", "ab"), stderr=subprocess.STDOUT)
+                                  f"--dhcp-leasefile={s.d}/dhcp", "--dhcp-authoritative", f"--dhcp-range={s.ip},static,255.255.255.0,12h", f"--dhcp-host={s.mac},id:*,{s.ip}"], stdout=open(sitio.d / f"red-{nombre}-{id}.log", "ab"), stderr=subprocess.STDOUT)
+
+    def atascar(s, que):
+        """El almacén de paquetes de Ubuntu, el único al que se va por http, pasa a ser un sitio que acepta la visita y no acaba nunca de contestar (-I), o deja de serlo (-D)."""
+        corre("iptables", "-t", "nat", que, "PREROUTING", "-i", s.tap, "-p", "tcp", "--dport", "80", "!", "-d", DATOS, "-j", "DNAT", "--to-destination", f"{SITIO}:80")
 
     def encender(s):
         placa = {"linode": ("Akamai", "Compute Instance"), "digitalocean": ("DigitalOcean", "Droplet"), "vultr": ("Vultr", "VC2")}[s.empresa]
@@ -745,7 +743,7 @@ class Prueba:
         if s.atascada:
             m = s.viva(s.atascada)
             paso(f"{s.atascada}: nace igual con el almacén de paquetes de Ubuntu atascado", s.vigia.tras(m, m.encendida) < 90 and "red-paquetes" in m.mira("systemctl list-units --state=activating --no-legend"), m.mira("systemctl status red-paquetes --no-pager; tail -5 /var/log/red-alta.log"))
-            m.nombrar(False)
+            m.atascar("-D")
         t = time.time()
         ok, dice = s.ensayo("reiniciar")
         if not paso("ensayo.py reiniciar: se apagan del todo, se encienden y vuelven solos", ok, dice):
