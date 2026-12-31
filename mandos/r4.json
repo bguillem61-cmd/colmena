@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r4",
-   "numero": 1798711348,
-   "modo": "ya",
-   "orden": "export PIDE=98711342788; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; grep -a '\"'\"'paso [0-9]*:'\"'\"' /w/ensena/ensenar/registro.txt | tail -1 | cut -c1-220'; python3 -c 'print(\"hecho 98711342788\")'",
-   "paquete": "mandos/r4-1798711348.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "a34a331662177c6d2b0d7a90eb842ade87df2a9050fde1e1cbd2352d4806763b"
-  },
-  {
-   "nombre": "r4",
    "numero": 1798711451,
    "modo": "ya",
    "orden": "export PIDE=98711442436; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 -c 'print(\"hecho 98711442436\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r4-1798711693.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "1545e8ac098abbbe66d2f35f11b6ea20bd3b368b6007807c98c5e1366e13b57f"
+  },
+  {
+   "nombre": "r4",
+   "numero": 1798711782,
+   "modo": "ya",
+   "orden": "export PIDE=98711779543; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/ensena.log | cut -c1-200'; python3 -c 'print(\"hecho 98711779543\")'",
+   "paquete": "mandos/r4-1798711782.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "cc2913282a505824dba16583de2c28a9e86274c9d8c0f051b510f005b75fde93"
   }
  ]
 }
