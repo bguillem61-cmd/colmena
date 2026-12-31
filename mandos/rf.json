@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798709915,
-   "modo": "ya",
-   "orden": "export PIDE=98709912507; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/puerta.log | cut -c1-300; echo == ensena; tail -2 /w/r/verdad/ensena.log | cut -c1-200'; python3 -c 'print(\"hecho 98709912507\")'",
-   "paquete": "mandos/rf-1798709915.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "7f3c1dce8049f785bf4139494b143977f3138b946681f83392558ae17fbb2d7a"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798709956,
    "modo": "ya",
    "orden": "export PIDE=98709956143; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza vigia -- python3 -B -u mira_apagon.py /w/red/red.json --fuera http://1-34-114-64.sslip.io:62120 --carteras 0x46078ca2497f664647c15b84cbc7cf1b6736a80d,0xff127517f1883a80a87e781007173ff0fed530b9,0x5bb1d7c053bcb35420a62e502dcdbd3618fb7fdb,0x63f6d44beae434731a2b41d9ab2852b804a38053,0x5144c4c4a847051a6561e4cbdef722a33aae5422,0xac43e5eec786d002f861f0cd4675b557e3dc2ec3 --cada 20 ; python3 -c 'print(\"hecho 98709956143\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798710125.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "ed87504529f15778296dcfd7749c4bf71266ebfd45fb241eb8b9b6e6f0cb94ad"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798710208,
+   "modo": "ya",
+   "orden": "export PIDE=98710201614; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; tail -1 /w/ensena/ensenar/registro.txt | cut -c1-260; tail -3 /w/r/verdad/vigia.log | cut -c1-260'; python3 -c 'print(\"hecho 98710201614\")'",
+   "paquete": "mandos/rf-1798710208.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "af3cd5866090c4334a55a18a1fb29925ceb42f23ef377d28f6accbd902340291"
   }
  ]
 }
