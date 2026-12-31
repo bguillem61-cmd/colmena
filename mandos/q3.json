@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q3",
-   "numero": 1798697571,
-   "modo": "ya",
-   "orden": "export PIDE=98697566276; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200; tail -8 $(ls -t /w/ensena/ensenar/registro.txt | head -1) | iconv -c -t ascii//TRANSLIT | cut -c1-300' 25; python3 -c 'print(\"hecho 98697566276\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "d74bf993031f8b40c87e54570a45c69e22c29db225f858b1c459fcfc049a9f35"
-  },
-  {
-   "nombre": "q3",
    "numero": 1798697634,
    "modo": "ya",
    "orden": "export PIDE=98697633462; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/ensena/ensenar/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-260; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,memory.used,power.draw --format=csv,noheader; ps axww -o pid,etimes,args | grep -E \"llama|equipo\" | grep -v grep | cut -c1-130' 25; python3 -c 'print(\"hecho 98697633462\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "c94157bb503e65a35c7d6bb39d369df534ff8bfe87b9801aea01dbbc946809e8"
+  },
+  {
+   "nombre": "q3",
+   "numero": 1798698088,
+   "modo": "ya",
+   "orden": "export PIDE=98698087579; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; python3 /w/verdad/tcp.py | head -40'; python3 -c 'print(\"hecho 98698087579\")'",
+   "paquete": "mandos/q3-1798698088.tgz",
+   "sha": "9903a2fde150c008b209606e69ebc44ebb573aecf18f701dd1dd6847ec2653f1",
+   "firma": "42c943a5266277c388a6ecc10364ee3afd38f31f91ed95905af89ffbeb57f5db"
   }
  ]
 }
