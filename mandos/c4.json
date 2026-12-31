@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798688935,
-   "modo": "ya",
-   "orden": "export PIDE=98688935358; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'Escribe el palíndromo más largo que puedas con todas estas letras: a, a, c, c, e, e, r. Contesta solo con el palíndromo.'\"'\"' 700 2>&1 | cut -c1-900; grep -a '\"'\"'elig\\|leen\\|contesta'\"'\"' /tmp/puente.log | tail -2 | cut -c1-250' 110; python3 -c 'print(\"hecho 98688935358\")'",
-   "paquete": "mandos/c4-1798688935.tgz",
-   "sha": "04c55ddaef96958f8055747015179909ee762d9275b0681c7cc90335bf1dcba8",
-   "firma": "18702c44d418234ae1c8e731433ef6873cdbc4a1736133641106eae75db16f28"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798688983,
    "modo": "ya",
    "orden": "export PIDE=98688971958; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"COINCIDE|sale [0-9]\" /w/r/verdad/compr.log | tail -8 | cut -c1-200' 25; python3 -c 'print(\"hecho 98688971958\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798689494.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "38be2733d97d45d75af278f83eb6b2a5a8660263daff3d8c6bfd52d568b78e79"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798689629,
+   "modo": "ya",
+   "orden": "export PIDE=98689628527; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w; pgrep -af \"red servidor|enjambre.mesa\" | grep -v pgrep | cut -c1-120 | head -3; curl -s -o /dev/null -m 5 -w \"puerta %{http_code}\\n\" http://127.0.0.1:8101/v1/salud' 25; python3 -c 'print(\"hecho 98689628527\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "331f71818e7b028c3be6558560f410e5caa5a0132d78338d0c79b61a2a7ca739"
   }
  ]
 }
