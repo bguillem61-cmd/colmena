@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "e1",
-   "numero": 1798684445,
-   "modo": "ya",
-   "orden": "export PIDE=98684444875; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/pesos.log | cut -c1-200; ls -la /w/pesos | head -12; ls /w/verdad | head' 25; python3 -c 'print(\"hecho 98684444875\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "f5ed4ef2dd5f6dda5fdfbdf99574d2ab847d6a465885dc4ecb111779ea1eac38"
-  },
-  {
-   "nombre": "e1",
    "numero": 1798684500,
    "modo": "ya",
    "orden": "export PIDE=98684499751; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/pesos.log | cut -c1-200; du -sh /w/pesos' 25; python3 -c 'print(\"hecho 98684499751\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "09549ff8902003f84f260b59470e69d56950a0b8706ff786b0cd39bfeb91b54c"
+  },
+  {
+   "nombre": "e1",
+   "numero": 1798684896,
+   "modo": "ya",
+   "orden": "export PIDE=98684895973; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/pesos.log | cut -c1-200; ls -la /w/pesos | tail -2' 25; python3 -c 'print(\"hecho 98684895973\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "1a30db5870d048177fbab8b6d0063a25765046bccda8f0e3229583e05264645d"
   }
  ]
 }
