@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798710700,
-   "modo": "ya",
-   "orden": "export PIDE=98710700018; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; for s in serv-a serv-b serv-c; do echo == $s; grep -a '\"'\"'ha llegado\\|corregido\\|propongo\\|WARN\\|ERROR'\"'\"' /w/r/verdad/$s.log | tail -2 | cut -c1-330; done; tail -2 /w/r/verdad/mesa.log'; python3 -c 'print(\"hecho 98710700018\")'",
-   "paquete": "mandos/rn-1798710700.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "8ebbded8b0ec262c96c47e5fd07249300415bbd3570f71fcbd421e2d24fa1f3e"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798710754,
    "modo": "ya",
    "orden": "export PIDE=98710751449; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; for s in serv-a; do echo == $s; tail -5 /w/r/verdad/$s.log | cut -c1-360; done; tail -2 /w/r/verdad/mesa.log'; python3 -c 'print(\"hecho 98710751449\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798711017.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "d6ff239e994db297385434966cecf3490658a7c69c92276cb51a183c92d7b56a"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798711051,
+   "modo": "ya",
+   "orden": "export PIDE=98711050941; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'curl -s -o /w/r/examen-semana-0.bin http://127.0.0.1:8101/v1/ficheros/0e10e0aa49e1fd60a246b5c51c0fda92f73231cce75aff96d808b8bfb928fd3b; ls -la /w/r/examen-semana-0.bin; grep -a '\"'\"'acción del Fondo\\|hecha\\|aprobad'\"'\"' /w/r/verdad/serv-*.log | tail -4 | cut -c1-360; tail -3 /w/r/verdad/mesa.log' 80; python3 -c 'print(\"hecho 98711050941\")'",
+   "paquete": "mandos/rn-1798711051.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "5db308bb0429db2ec928f92e62c6b5151344f7720f0644d114fa3eff44a0aa9e"
   }
  ]
 }
