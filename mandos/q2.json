@@ -17,6 +17,15 @@
    "paquete": "mandos/q2-1798694221.tgz",
    "sha": "ac8d92135a5ed71a4967ebd0f71dc4531d96390cf011b9cbbf801c93e5b52854",
    "firma": "7485956bb425075c12571a2c3085c92e55ad98a59df5ab66ea56c7fb967fd78a"
+  },
+  {
+   "nombre": "q2",
+   "numero": 1798694302,
+   "modo": "ya",
+   "orden": "export PIDE=98694302026; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash /w/verdad/prepara.sh 2>&1 | tail -3' 280; python3 -c 'print(\"hecho 98694302026\")'",
+   "paquete": "mandos/q2-1798694302.tgz",
+   "sha": "4df81ce423f160547ee43c5a654da2c9e8c6a4f83f3b911594ae42d9d1e7832d",
+   "firma": "7b77633fc22a12f1e00d367a9d855763425a83f8f15b9f34487ef0d30fa385b8"
   }
  ]
 }
