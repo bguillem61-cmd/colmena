@@ -934,10 +934,9 @@ systemd-run --unit=traga -p OOMScoreAdjust={-1000 if protegido else 0} -p LimitM
         megas = int(m.mira("awk '/MemTotal/{print int($2/1024)}' /proc/meminfo"))
         t = time.time()
         m.una_mirada(s.traga(f"4 * len(x) < {megas - 150}", True), 30)  # una sola vez: después de reiniciarse ya no está
-        cae = espera(lambda: not s.vigia.cambios[m.id][-1][1], 120)
-        vuelve = cae and espera(lambda: s.vigia.cambios[m.id][-1][1], 300)
+        vuelve = espera(lambda: [ok for x, ok in s.vigia.cambios[m.id] if x > t][-2:] == [False, True], 420)
         fin = m.registro.read_text(errors="replace")
-        paso(f"{m.nombre}: colgado del todo por falta de memoria, se reinicia solo y vuelve", cae and vuelve and "Kernel panic" in fin, f"cae: {cae}, vuelve: {vuelve}, pánico: {'Kernel panic' in fin}\n{fin[-1500:]}")
+        paso(f"{m.nombre}: colgado del todo por falta de memoria, se reinicia solo y vuelve", vuelve and "Kernel panic" in fin, f"vuelve: {vuelve}, pánico: {'Kernel panic' in fin}\n{fin[-1500:]}")
         di(f"{m.nombre}, colgado: " + ", ".join(f"a los {x - t:.0f} s " + ("contesta" if ok else "deja de contestar") for x, ok in s.vigia.cambios[m.id] if x > t))
 
     def lleno_y_agrandado(s, i):
