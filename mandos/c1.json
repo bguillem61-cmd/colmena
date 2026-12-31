@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c1",
-   "numero": 1798674870,
-   "modo": "ya",
-   "orden": "export PIDE=98674869292; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -30 /w/ensena/ensenar/registro.txt | cut -c1-300; python3 - <<P\nimport json,urllib.request as u\nb=\"http://136-36-139-116.sslip.io:50497\"\nfor r in (\"/mesa.json\",\"/estado\",\"/estado.json\",\"/mesas\"):\n    try: x=u.urlopen(b+r,timeout=8).read(); print(r,len(x),x[:900])\n    except Exception as e: print(r,e)\nP' 30; python3 -c 'print(\"hecho 98674869292\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "21ff1a0e73954dc6e278887f3013b6816f027c872a87b355f9e7210ea439f51b"
-  },
-  {
-   "nombre": "c1",
    "numero": 1798674901,
    "modo": "ya",
    "orden": "export PIDE=98674901151; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<P\nimport json,urllib.request as u\nb=\"http://136-36-139-116.sslip.io:50497\"\nx=json.loads(u.urlopen(b+\"/config\",timeout=8).read()); print({k:(v if len(str(v))<200 else str(v)[:200]) for k,v in x.items()})\nP\npython3 -c \"\nimport json; r=json.load(open(\\\"/w/red/red.json\\\")); print(r.get(\\\"mesas\\\"), r[\\\"puertas\\\"], r[\\\"perfil\\\"][\\\"nombre\\\"])\"; ls -la /w/ensena /w/ensena/ensenar | head -30; find /w/ensena -name \"*.txt\" -size -200k | head; tail -5 /w/ensena/*.log 2>/dev/null; colmena ensena --help 2>&1 | head -30' 40; python3 -c 'print(\"hecho 98674901151\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "532c39f49cb966a1088af101a010f735a5e2c47dc36aefd066b70ce9700c51c8"
+  },
+  {
+   "nombre": "c1",
+   "numero": 1798675232,
+   "modo": "ya",
+   "orden": "export PIDE=98675213856; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 5; python3 -c 'print(\"hecho 98675213856\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "184dbc3ac0d2679098593078e5e1b6a56f905a102e7c07d4e15fba125d846ed5"
   }
  ]
 }
