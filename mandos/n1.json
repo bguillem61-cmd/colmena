@@ -8,6 +8,15 @@
    "paquete": "",
    "sha": "",
    "firma": "927af1f703587e778601b51aaf6bf066a9239501301dad5a587c4f11eb1c79f6"
+  },
+  {
+   "nombre": "n1",
+   "numero": 1798693681,
+   "modo": "ya",
+   "orden": "export PIDE=98693676777; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo \"$(nproc) hilos; $(free -g | sed -n 2p | tr -s \" \"); $(df -h /w | tail -1 | tr -s \" \"); $(nvidia-smi -L | cut -c1-40)\"' 50; python3 -c 'print(\"hecho 98693676777\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "9d4889038898f88f96ba753d00757e39f6b50a391404e027f28530d904dadda9"
   }
  ]
 }
