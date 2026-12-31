@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798679781,
-   "modo": "ya",
-   "orden": "export PIDE=98679777734; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98679777734\")'",
-   "paquete": "mandos/c5-1798679781.tgz",
-   "sha": "d71f502019ac1ceebd954bb8ac4a5c157e271390c625619c014811f9cfa354b1",
-   "firma": "7497863e801100b77d11602773c6a281076b81d70f3d51546259cba60df24cf4"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798679815,
    "modo": "ya",
    "orden": "export PIDE=98679815153; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://220-86-159-73.sslip.io:17089 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://220-86-159-73.sslip.io:17018; python3 -c 'print(\"hecho 98679815153\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c5-1798680062.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "41cf84056a5496560e3df8f442135c37a261b3056ba9f1107f50dc6099d74cd2"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798680087,
+   "modo": "ya",
+   "orden": "export PIDE=98680082477; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv/b/*/mesas /w/serv/b/*/carreras; ls /w/serv/b/*/ | tr '\"'\"'\\n'\"'\"' '\"'\"' '\"'\"''; python3 -c 'print(\"hecho 98680082477\")'",
+   "paquete": "mandos/c5-1798680087.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "f10fe0701d82c32737cffec44cc49ca780de122f7d30cfbec5a81478b722695c"
   }
  ]
 }
