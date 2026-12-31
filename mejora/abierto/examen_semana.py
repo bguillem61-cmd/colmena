@@ -50,6 +50,12 @@ def inventar(filas: list[dict], cabeza: dict, suerte: tuple[float, float]) -> li
     return [linea(f["id"], una(f, "antes", suerte[0]), una(f, "despues", suerte[1])) for f in filas]
 
 
+def a_la_vez(caben: int) -> int:
+    """Cuántas respuestas a la vez, de las que caben: de cuatro en cuatro. Así dos tarjetas iguales escriben las mismas aunque a una le quede un poco menos de sitio, y no se apura la memoria: el
+    31-12-2026, con las 22 justas, el motor abortó en dos RTX 3090 al escribir con lo aprendido. Se terminó igual, pero hubo que abrirlo otra vez."""
+    return caben - caben % 4 if caben > 4 else max(1, caben)
+
+
 def contestar(a, man: dict, filas: list[dict], dice, fase) -> list[str]:
     """Las dos veces, con el mismo motor y los mismos ajustes."""
     from enjambre.aprender_pc import EscritorLlama, preparar_base
@@ -68,6 +74,7 @@ def contestar(a, man: dict, filas: list[dict], dice, fase) -> list[str]:
         if not a.cpu:
             import torch
             esc.repartir(torch.cuda.mem_get_info()[0], a.filas)
+            esc.filas = a.filas or a_la_vez(esc.filas)
         esc.filas = esc.filas or 4
         r = []
         for cual, lora in (("antes", a.antes), ("despues", a.despues)):

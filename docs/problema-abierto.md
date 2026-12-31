@@ -130,6 +130,8 @@ España. Las alquilamos y las llevamos nosotros.
 - A uno que se inventaba las respuestas lo rehicieron dos ordenadores distintos: parecido 0,407 y 0,405. La red lo echó sola.
 - En 600 preguntas nuevas de lo practicado, sorteadas con azar público después de acabar la semana: de 52,3 a 75,8. Con el margen del 95 %, 19,2 puntos más como poco. Solo mide
   el tipo de ejercicios que se practica.
+- La primera nota que ha puesto la propia red, sin que nadie hiciera nada, salió ese mismo día en una cadena nuestra, con dos RTX 3090 de Ucrania y de Bulgaria. Con 120 preguntas y una
+  carrera de solo tres pasos: de 52,5 a 56,7. El margen toca el cero, así que contó como mejora cero. Las dos tarjetas contestaron lo mismo, letra por letra.
 
 ### Lo que no sabemos
 

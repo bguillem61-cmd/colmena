@@ -385,3 +385,28 @@ func TestUnPuestoMaloNoRetrasaLaNota(t *testing.T) {
 		}
 	}
 }
+
+// Si dos exámenes de una nota no se parecen, el servidor lo dice una vez. La nota se firma igual.
+func TestAvisaSiDosExamenesNoSeParecen(t *testing.T) {
+	b := nuevoTribunal(t, 600)
+	for i := range 3 {
+		b.llega(i, 700, time.Hour, 0, 1)
+	}
+	var dice strings.Builder
+	b.g[1].s.reg = slog.New(slog.NewTextHandler(&dice, nil))
+	n, a := b.propone(0, 1, b.p.Abre+60, 0, 1, 2)
+	for range 3 { // sus tres puestos
+		if d := b.dice(1, n, a, b.p.Abre+60, false); d != "" {
+			t.Fatal(d)
+		}
+	}
+	if k := strings.Count(dice.String(), "no se parecen"); k != 3 { // de tres, tres parejas
+		t.Errorf("avisa %d veces: %s", k, dice.String())
+	}
+	dice.Reset()
+	x := examenes.Paquete{Encargo: b.e, Firmas: []examenes.Firmado{{Cuenta: "a"}, {Cuenta: "b"}}, Examenes: map[string][]byte{"a": []byte("de a\nlo mismo\n"), "b": []byte("de b\nlo mismo\n")}}
+	b.g[1].siNoSeParecen("otro", x)
+	if dice.Len() != 0 {
+		t.Error("avisa de dos que contestan lo mismo: ", dice.String())
+	}
+}

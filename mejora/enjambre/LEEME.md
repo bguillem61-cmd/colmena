@@ -195,7 +195,8 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
   carreras de antes, sin `final` en sus ajustes, firman solo el aporte.
 - **Un repaso cuenta desde que se abrió el paso en que se hizo**, no desde que alguien lo apunta: no lleva hora, y su firma solo prueba que quien lo hizo había visto abrirse ese paso (`cadena._actos`). Si
   no, una mesa a la que acaban de quitar el mando iría metiendo los que le dieron antes del voto, y parecería que quienes votaron siguen con ella.
-- **Nada se pierde.** Cada equipo guarda sus aportes hasta verlos en la cadena, y los manda otra vez a la mesa nueva; cada uno cuenta una vez, por su sha256. Los huecos los firma la mesa que los
+- **Casi nada se pierde.** Cada equipo guarda sus aportes hasta verlos en la cadena, y los manda otra vez a la mesa nueva; cada uno cuenta una vez, por su sha256. Lo que sí se pierde es lo que un equipo haga por su
+  cuenta con un paso que no llegó a copiar nadie: si la mesa se apaga justo después de cerrarlo, ese paso se va con ella. Los huecos los firma la mesa que los
   reparte, así que valen también para la siguiente. Y la que manda no reparte trabajo de un paso nuevo hasta que otra mesa tiene el anterior. Cada aporte dice con qué añadido se hizo (`con`): si la
   mesa nueva rehízo ese paso, no se admite. Se pierde ese lote, y no se echa a nadie porque al repasarlo no cuadre.
 - **Dos ramas** (la red se partió, o vuelve una mesa vieja). Pierde la que le quita el mando a la mesa que había, con menos de la mitad del trabajo, si en la otra se ve que esa mesa seguía cerrando
@@ -215,7 +216,7 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
   pasos no entrega nada pierde el sitio y vuelve detrás de los demás, y de ejercicios a medias solo puede tener unos pocos: pedir no cuesta, pero tampoco da nada.
 - **La mesa que hace trampas.** Lo que ha firmado es prueba por sí solo: dos apuntes para el mismo paso, o el recibo de un aporte que no apunta. Si lo que pasa es que un paso no cuadra, las que siguen se
   paran ahí y lo dicen, y cada equipo rehace la carrera hasta ese paso con una mesa propia antes de votar: no se cuentan quejas, que inventarse cuentas es gratis. Y si no admite algo de alguien, ese se
-  lo deja a tres mesas, que se lo llevan ellas; si la cadena no da un motivo para el «no», lo han visto ellas mismas. A quien tiene historia le tocan además 32 ejercicios suyos por paso, sin que se los dé nadie.
+  lo deja a tres mesas, que se lo llevan ellas; si la cadena no da un motivo para el «no», lo han visto ellas mismas. Decir que ya lo tenía, sin recibo y sin que salga en la cadena, es decir que no. A quien tiene historia le tocan además 32 ejercicios suyos por paso, sin que se los dé nadie.
 - **Nunca dos firmas para el mismo paso.** Antes de firmar se guarda todo lo que podría no caber en el disco; después, el apunte; y solo entonces lo ve alguien. Si no cabe, no se firma: a la quinta vez la mesa lo
   dice y se cierra. Si algo falla con el apunte ya guardado, se cierra, y al volver sigue desde él. Y si el disco se estropea y pierde un paso suyo, se acuerda de que lo firmó (`firmados.jsonl`): espera a que se lo
   dé otra, o a que elijan a otra.

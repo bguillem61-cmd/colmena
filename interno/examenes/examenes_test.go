@@ -383,6 +383,21 @@ func TestLoQueSeExaminaDeCadaSemana(t *testing.T) {
 	}
 }
 
+func TestCuantoSeParecenDosExamenes(t *testing.T) {
+	p := Paquete{Encargo: encargo(), Examenes: map[string][]byte{}}
+	for _, x := range []struct{ quien, dice string }{{"a", "1\n2\n3\n4"}, {"b", "1\n2\n3\n4"}, {"c", "1\nx\n3\n"}} {
+		f, b := hecho(t, p.Encargo, x.quien, x.dice)
+		p.Firmas, p.Examenes[f.Cuenta] = append(p.Firmas, f), b
+	}
+	var n []int
+	for _, x := range p.Parecidos() {
+		n = append(n, x.Iguales)
+	}
+	if !slices.Equal(n, []int{100, 50, 50}) {
+		t.Error("a y b, a y c, b y c: ", n)
+	}
+}
+
 // Una cuenta manda un examen cada vez. Si vuelve a empezar, porque se le cortó la línea o para llenar la memoria del puesto, lo de antes se deja y vale lo nuevo.
 func TestCadaCuentaMandaUnoCadaVez(t *testing.T) {
 	x := nuevaAula(t, 4)

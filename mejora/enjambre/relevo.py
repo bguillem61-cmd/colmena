@@ -223,17 +223,31 @@ class Recados:
             if i in cad.ids or i in cad.repasados or pega(cad, x["ruta"], x["f"], x["b"]):
                 del self.por[i]
                 continue
+            if (y := x.get("dice_ya")) and y[0] == cad.mandato:
+                if cad.paso <= y[1]:
+                    continue
+                x["noes"].append((*y, 409))  # ya me han llegado esos pasos, y no está en ninguno
+            x["dice_ya"] = None
             noes = {p: c for m, p, c in x["noes"] if m == cad.mandato and p < cad.paso}  # aquellos pasos ya están cerrados, y la cadena no da ningún motivo
             if x["acuse"] and x["acuse"][1] == cad.mandato or len(noes) > 1 or any(c in DUROS for c in noes.values()):
                 malos.append((i, x))
             if x["noes"] and x["noes"][-1][:2] == (cad.mandato, cad.paso):
                 continue
             try:
-                a = mandar(x["ruta"], pq.sobre({"f": x["f"]}, x["b"])).get("acuse")
+                r = mandar(x["ruta"], pq.sobre({"f": x["f"]}, x["b"]))
+                if r.get("ya") is True and not r.get("acuse"):  # que ya lo apuntó, en un paso anterior al suyo de ahora. Lo veré cuando me lleguen; mientras, no se le manda otra vez
+                    p = r.get("paso")
+                    x["dice_ya"] = cad.mandato, min(max(cad.paso, p - 1), cad.paso + 1) if ca.entero(p) else cad.paso + 1
+                    continue
+                a = r.get("acuse")
                 _, q, c = cu.abrir(a, "enjambre/acuse")
                 if q == cad.manda and c["id"] == i:
                     x["acuse"] = (a, c["mandato"], c["paso"])
             except eq.Rechazado as e:
+                if e.codigo in (429, 503):  # que ahora no puede. Puede ser verdad: se le insiste unas cuantas vueltas antes de darlo por un «no»
+                    x["ahora_no"] = x.get("ahora_no", 0) + 1
+                    if x["ahora_no"] % 5:
+                        continue
                 if e.codigo != 421:
                     x["noes"].append((cad.mandato, cad.paso, e.codigo))
             except (OSError, Falsa, KeyError, TypeError, AttributeError):  # no llego a ella, o contesta algo que no vale: no prueba nada
@@ -242,6 +256,8 @@ class Recados:
 
 
 class MesaRelevo(ms.Mesa):
+    abierta = True
+
     def __init__(self, carpeta, cuenta: cu.Cuenta, url="", de=(), publica=None):
         d = Path(carpeta)
         self._sanear(d)
@@ -1386,8 +1402,8 @@ class MesaRelevo(ms.Mesa):
         antes, self.entran = self.entran, True if si else False if no else self.entran
         if self.entran is not antes:
             texto = f"Se puede entrar en esta mesa desde fuera, por {self.url}: lo ha comprobado otra." if self.entran else (
-                f"NADIE PUEDE ENTRAR EN ESTA MESA por {self.url}: lo {'ha' if no == 1 else 'han'} probado {no} {'mesa y no le' if no == 1 else 'mesas y no les'} contesta. Abre ese puerto en el cortafuegos y en el router, o di con "
-                "--url la dirección buena. Mientras tanto copia la carrera, pero nadie contará con ella si se apaga la que manda.")
+                f"NADIE PUEDE ENTRAR EN ESTA MESA por {self.url}: lo {'ha' if no == 1 else 'han'} probado {no} {'mesa y no le' if no == 1 else 'mesas y no les'} contesta. Abre ese puerto en el cortafuegos y en el router, "
+                "y mira que la dirección sea la buena. Mientras tanto copia la carrera, pero nadie cuenta con ella.")
             print(texto, flush=True)
             self.avisa(texto)
 
@@ -1624,9 +1640,11 @@ class MesaRelevo(ms.Mesa):
         return nombre in self.con_huecos[1]
 
     def clase(self, nombre: str) -> int:
-        """Quien tiene trabajo comprobado; quien está empezando, y las mesas a las que he llegado yo en la dirección que anuncian; o nadie."""
-        q = self.cad.cuentas.get(nombre)
-        return ventana.TRABAJA if q and q["buenos"] and not q["fuera"] else ventana.EMPIEZA if nombre in self.mesas.relojes or self.conocido(nombre) else ventana.NADIE
+        """Quien tiene trabajo comprobado; quien está empezando, y las mesas a las que he llegado yo en la dirección que anuncian; o nadie. Empieza quien tiene ejercicios por entregar, y lo sigue haciendo
+        mientras lo que ha entregado espera a que alguien lo compruebe."""
+        if q := self.cad.cuentas.get(nombre):
+            return ventana.NADIE if q["fuera"] else ventana.TRABAJA if q["buenos"] else ventana.EMPIEZA
+        return ventana.EMPIEZA if nombre in self.mesas.relojes or self.conocido(nombre) or any(nombre in f.name for f in list(self.abiertos.values())) else ventana.NADIE
 
     def cabeza(self, reto="") -> dict:
         """Por dónde voy, firmado. Lleva dentro el número que manda quien pregunta: así no sirve para otro, ni para más tarde."""
@@ -1766,13 +1784,13 @@ def bajar_carrera(urls: list[str], carpeta: Path, carrera="") -> dict:
     """Los ajustes y los ejercicios de una carrera, de la primera mesa que los dé enteros. Todo va atado a su identificador, así que da igual quién los dé."""
     for u in urls:
         try:
-            conf = me.hablar_json(u, "GET", "/config")
+            conf = me.entender(me.con_calma(u, "GET", "/config", tope=me.LARGA))
             mio = hashlib.sha256(fo.linea({k: v for k, v in conf.items() if k != "id"}).encode()).hexdigest()
             if not conf.get("relevo") or conf["id"] != mio or carrera not in ("", mio):
                 print(f"{u}: no es una carrera abierta, o no es la que se pide", flush=True)
                 continue
             for n, sha in (("manifiesto.json", conf["manifiesto"]), ("banco.jsonl", conf["banco"]), *([(pq.PARTE, conf["parte_de"])] if conf.get("parte_de") else [])):
-                b = me.hablar(u, "GET", f"/{n}?c={mio}", espera=60.0)
+                b = me.con_calma(u, "GET", f"/{n}?c={mio}", espera=60.0)
                 if cu.sha(b) != sha:
                     raise ConnectionError(f"{n} no es el de la carrera")
                 carpeta.mkdir(parents=True, exist_ok=True)
@@ -1781,6 +1799,8 @@ def bajar_carrera(urls: list[str], carpeta: Path, carrera="") -> dict:
             return conf
         except me.FALLOS as e:
             print(f"{u}: {type(e).__name__} {e}", flush=True)
+            if no_cabe(e):
+                raise SystemExit(NO_CABE) from None
     raise SystemExit("ninguna de esas direcciones da la carrera")
 
 

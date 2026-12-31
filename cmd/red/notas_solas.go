@@ -34,6 +34,7 @@ type deNotas struct {
 	escrita map[string]*acciones.Accion // la que propone este, por semana y ronda
 	desde   map[string]time.Time        // desde cuándo se puede proponer
 	repaso  map[uint32]time.Time        // cuándo se volvió a mirar una semana en la que otro puesto dice otra cosa
+	mirados map[string]bool             // los paquetes en los que ya se ha mirado si los exámenes se parecen. Solo de quien firma
 }
 
 func (s *servidor) abrirExamenes() {
@@ -483,6 +484,23 @@ func (g *gestorSillas) escribirNota(s examenes.Semana, entran []*examenes.Recibi
 	return laAccion(n, base, caduca), nil
 }
 
+// siNoSeParecen avisa, una vez por paquete, si dos exámenes de una nota contestan cosas distintas. No cambia lo que se firma: quien lo lea tiene los días de aviso para mirarlo, y los puestos, para pararla.
+func (g *gestorSillas) siNoSeParecen(sha string, p examenes.Paquete) {
+	if g.deNotas.mirados == nil || len(g.deNotas.mirados) > 100 {
+		g.deNotas.mirados = map[string]bool{}
+	}
+	if g.deNotas.mirados[sha] {
+		return
+	}
+	g.deNotas.mirados[sha] = true
+	for _, x := range p.Parecidos() {
+		if x.Iguales < examenes.PocoParecidos {
+			g.s.reg.Warn("dos exámenes de una nota no se parecen: puede que sus tarjetas sean distintas, o que alguien se haya inventado el suyo. Quien tenga una tarjeta como esas puede repetirlos",
+				"semana", p.Encargo.Semana, "cuentas", x.A+" "+x.B, "preguntas_iguales_de_cada_100", x.Iguales, "paquete", sha)
+		}
+	}
+}
+
 // esLaNotaQueToca es lo que mira un puesto antes de firmar una nota que nadie ha permitido, además de repetir su cuenta. ya: otros la firmaron y la anunciaron a esa hora, y se mira si hay algo que vetar:
 // seis puestos que se pongan de acuerdo no pueden callarse un examen que otros tres conocen.
 func (g *gestorSillas) esLaNotaQueToca(ctx context.Context, n notas.Nota, a acciones.Accion, ahora int64, ya bool) error {
@@ -511,6 +529,7 @@ func (g *gestorSillas) esLaNotaQueToca(ctx context.Context, n notas.Nota, a acci
 	if p.Encargo != e {
 		return errors.New("los exámenes no son de lo que toca esa semana")
 	}
+	g.siNoSeParecen(n.Examen, p)
 	z := examenes.PlazosDe(red, n.Semana)
 	dentro, ultimo := map[string]bool{}, 0
 	for _, f := range p.Firmas {

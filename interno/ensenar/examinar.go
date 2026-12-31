@@ -30,6 +30,8 @@ type Examen struct {
 type Examinador interface {
 	// Toca dice si a esta cuenta le toca examinar ahora. nil si no, o si ya lo ha entregado.
 	Toca(ctx context.Context) (*Examen, error)
+	// Listo dice si ya está en este ordenador lo que hay que examinar. Si no, lo va bajando por su cuenta: hay que volver a preguntar. va, por dónde va, para la persona.
+	Listo(ctx context.Context, e *Examen) (ya bool, va string)
 	// Preparar deja en una carpeta lo que hay que sumarle al modelo.
 	Preparar(ctx context.Context, e *Examen, m tipos.Manifiesto, carpeta string) error
 	// Entregar firma lo contestado y se lo da a los puestos.
@@ -58,10 +60,68 @@ func (x *Ensenador) tocaExamen(ctx context.Context) *Examen {
 	return e
 }
 
-// examinar hace el que toque. Dice si había alguno.
+// Bajar lo que hay que examinar puede tardar, y mientras tanto la tarjeta puede enseñar. Variables para poder probarlo.
+var (
+	esperaParado = time.Minute      // lo que se espera sin hacer nada, si no se está enseñando: cargar el modelo cuesta dos minutos, y otros dos volver
+	cadaDecir    = 30 * time.Second // cada cuánto se apunta por dónde va
+)
+
+// listo dice si ya se puede empezar un examen sin esperar a la red, y apunta de vez en cuando por dónde va.
+func (x *Ensenador) listo(ctx context.Context, e *Examen) bool {
+	c, fin := context.WithTimeout(ctx, 30*time.Second)
+	defer fin()
+	ya, va := x.cfg.Examen.Listo(c, e)
+	if x.bajo == nil || x.bajo.semana != e.Semana {
+		x.bajo = &bajandoExamen{semana: e.Semana}
+		if !ya {
+			x.cfg.Registro.Printf("me toca examinar a la IA: semana %d. Antes bajo lo que hay que examinar", e.Semana)
+		}
+	}
+	switch b := x.bajo; {
+	case ya && !b.dicho.IsZero():
+		x.cfg.Registro.Printf("ya está aquí lo que hay que examinar")
+		b.dicho = time.Time{}
+	case !ya && time.Since(b.dicho) >= cadaDecir:
+		b.dicho = time.Now()
+		x.cfg.Registro.Printf("bajo lo que hay que examinar: %s", va)
+	}
+	x.bajo.va = va
+	return ya
+}
+
+type bajandoExamen struct {
+	semana uint32
+	dicho  time.Time // cuándo se apuntó por última vez
+	va     string
+}
+
+// esperarLoDelExamen, diciéndolo en la pantalla, como mucho ese rato. 0 = lo que haga falta.
+func (x *Ensenador) esperarLoDelExamen(ctx context.Context, e *Examen, max time.Duration) bool {
+	_, cambio := x.mirarPausa()
+	var puesto time.Time
+	for ini := time.Now(); !x.listo(ctx, e); {
+		if max > 0 && time.Since(ini) >= max {
+			return false
+		}
+		if time.Since(puesto) >= cadaDecir/2 {
+			puesto = time.Now()
+			x.fase(Examinando, "bajo lo que hay que examinar ("+x.bajo.va+")")
+		}
+		select {
+		case <-time.After(min(5*time.Second, cadaDecir)):
+		case <-cambio:
+			return false
+		case <-ctx.Done():
+			return false
+		}
+	}
+	return true
+}
+
+// examinar hace el que toque. Dice si había alguno. Si tarda en bajar lo que hay que examinar, mientras se enseña.
 func (x *Ensenador) examinar(ctx context.Context) bool {
 	e := x.tocaExamen(ctx)
-	if e == nil {
+	if e == nil || !x.esperarLoDelExamen(ctx, e, esperaParado) {
 		return false
 	}
 	if x.examenes == nil {
@@ -108,6 +168,9 @@ func (x *Ensenador) unExamen(ctx context.Context, e *Examen) error {
 	}
 	defer os.RemoveAll(d)
 	x.fase(Examinando, "")
+	if !x.esperarLoDelExamen(ctx, e, 0) { // ya estaba; por si se ha borrado
+		return errors.New("se ha parado mientras bajaba lo que hay que examinar")
+	}
 	if err := x.cfg.Examen.Preparar(ctx, e, x.cfg.Modelo, d); err != nil {
 		return fmt.Errorf("no consigo lo que hay que examinar: %w", err)
 	}

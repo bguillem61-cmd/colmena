@@ -191,9 +191,19 @@ def main():
     r.espera("los puestos tienen trabajos de los dos voluntarios, hechos ya con ella", lambda: len({q for q, m in recibos() if m == sha}) == VOLUNTARIOS, 40 * dia)
     con = {m for _, m in recibos()}
     r.paso("todos los trabajos que han cogido los puestos desde el cambio están hechos con lo aprendido", con == {sha}, sha[:12], con)
-    # El motor de cada uno está abierto con lo aprendido puesto: se ve en su orden.
-    puesto = {q: any(b"llama" in c and f"{d / q}/modelos/red-1.gguf".encode() in c for f in pathlib.Path("/proc").glob("[0-9]*/cmdline") for c in [cs.leer(f)]) for q in ("a", "vecina", *(f"voluntario{i}" for i in range(VOLUNTARIOS)))}
-    r.paso("el motor de cada uno está abierto con ese fichero", all(puesto.values()), "los cuatro", puesto)
+    # El motor de cada uno está abierto con lo aprendido puesto: se ve en su orden. El servidor que arbitra puede volver un rato a la de antes, para repasar lo que se hizo con ella: basta con verlo una vez.
+    quienes, puesto = ("a", "vecina", *(f"voluntario{i}" for i in range(VOLUNTARIOS))), set()
+
+    def abiertos():
+        pregunta()  # si alguien pregunta, el servidor vuelve a la de ahora
+        ordenes = [cs.leer(f) for f in pathlib.Path("/proc").glob("[0-9]*/cmdline")]
+        puesto.update(q for q in quienes if any(b"llama" in c and f"{d / q}/modelos/red-1.gguf".encode() in c for c in ordenes))
+        return len(puesto) == len(quienes)
+    try:
+        r.espera("el motor de cada uno abierto con ese fichero", abiertos, 60)
+    except SystemExit:
+        pass
+    r.paso("el motor de cada uno está abierto con ese fichero", len(puesto) == len(quienes), quienes, puesto)
     malos = [x[-160:] for q in todos for x in lee(q).splitlines() if "level=ERROR" in x or "no cuadra" in x or "imposible" in x]
     r.paso("ningún error ni trabajo que no cuadre en los registros", not malos, "ninguno", malos[:5])
     log = lee("servidor-a")

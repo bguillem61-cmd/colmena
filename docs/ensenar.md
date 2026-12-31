@@ -54,7 +54,10 @@ Esa misma noche, en una red de prueba en Arbitrum One, con los contratos definit
 - A uno que se inventaba las respuestas lo pillaron dos ordenadores distintos. La red lo echó sola y no cobró nada.
 - En 600 preguntas nuevas de lo que se practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2 puntos más, como poco.
 - Los demás cobraron. Dos servidores rehicieron las cuentas desde cero y les salió lo mismo, y también a otro programa escrito aparte.
-- Lo aprendido pasó a ser la IA de toda la red. El último paso, bajar un fichero, lo hicimos a mano: está arreglado, pero falta verlo funcionar solo.
+- Lo aprendido pasó a ser la IA de toda la red. El último paso, bajar un fichero, lo hicimos a mano: está arreglado, pero falta verlo funcionar solo en máquinas de verdad. <!-- HUECO IA -->
+
+Esa mañana lo repetimos con el paquete que instala la gente. En un ordenador de Portugal se abrió el programa y se pulsó «Enseñar»: 5 minutos después ya estaba en la carrera. Los tres
+que enseñaron cobraron monedas de prueba. A otro que se inventaba lo aprendido lo echó la red sola.
 
 ## Mientras enseñas
 
@@ -76,7 +79,8 @@ intención, por ejemplo con una tarjeta que falla: el programa te lo dice y para
 
 Cada semana la red mide cuánto ha mejorado la IA. De los ordenadores que han enseñado, un sorteo elige a tres; cuanto más trabajo tuyo se haya comprobado, más
 fácil es que salgas. Si te toca, el programa deja un rato de enseñar, contesta unas preguntas nuevas dos veces, con la IA de antes y con lo aprendido, y lo entrega.
-Con la red de verdad son 1.500 preguntas: con una RTX 3090, alrededor de una hora (calculado). Después sigue enseñando solo.
+Antes se baja lo que hay que examinar, unos 150 MB como mucho, y mientras tanto sigue enseñando. En nuestra prueba, una RTX 3090 contestó 120 preguntas en 5 minutos y 25
+segundos. Con la red de verdad son 1.500: alrededor de una hora (calculado). Después sigue enseñando solo.
 
 - No se cobra aparte. De esa nota depende cuánto se crea por enseñar esa semana, también para ti.
 - Lo que contesta tu ordenador se publica, con la dirección de tu cartera y su firma, para que cualquiera pueda repetir la cuenta.
@@ -93,7 +97,9 @@ Mientras la moneda no exista, nada. Cuando exista:
   Sin nada comprobado no se cobra. Repasar a otros no se paga aparte.
 - Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte, y solo para una carrera que
   haya abierto uno de los nueve puestos.
-- Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar.
+- **Las primeras semanas la mejora puede ser pequeña o cero.** La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y se parte de ahí: queda menos por
+  ganar. Con mejora cero también se crea solo la cuarta parte.
+- Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar. Con una sola tampoco hay examen.
 - Cualquiera puede repetir esas cuentas en un Linux de 64 bits, con `red comprobar --epoca N`: baja los registros y vuelve a poner todas las notas.
 - No prometemos cambiar las monedas por nada. Puede que nunca valgan nada.
 
@@ -120,9 +126,10 @@ que lleva partes con licencia AGPL, y las piezas de NVIDIA tienen la suya. No va
 ## Lo que todavía no hay
 
 - Hasta hoy solo han enseñado ordenadores alquilados por nosotros, unos pocos a la vez. Nunca gente que no se conoce.
-- Los pagos por enseñar solo se han visto con una moneda de prueba, en una red en la que un «día» duraba 90 segundos.
+- Los pagos por enseñar solo se han visto con monedas de prueba, en redes en las que un «día» duraba 90 segundos o menos.
+- Que la red ponga la nota sola lo hemos visto una vez en máquinas de verdad: en una cadena nuestra, no en la pública, y con 120 preguntas en vez de 1.500.
 - Queda algo abierto de seguridad: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados ([más](limites.md#seguridad)).
 - En la moneda de verdad, lo que enseñes todavía no cambiará la IA que contesta: eso está apagado hasta una versión nueva del programa. No se pierde: cada
   semana sigue donde acabó la anterior.
 - Con tarjetas de menos de 24 GB no funciona.
-- Si eres la única persona que enseña, nadie puede repasar lo tuyo. Entonces solo cobras lo que ya te habían repasado y, como mucho, otro tanto.
+- Si te quedas a solas a mitad de semana, nadie puede repasar lo que hagas desde entonces. Solo cuenta lo que ya te habían repasado y, como mucho, otro tanto.

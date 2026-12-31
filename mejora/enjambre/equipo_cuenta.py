@@ -81,7 +81,7 @@ class Guia:
         self.quejas: dict[str, tuple] = {}  # contra la que manda: (quién, qué, en qué mesa la he leído, de qué clase es)
         self.trayendo, self.traidos = False, []  # los recados que me bajo para probarlos yo: si hay uno en camino, y los que ya están aquí
         self.probados, self.veces = ((-1, -1), []), Counter()  # de este mandato y estos pasos, si cada uno era de alguien con trabajo; y cuántos he probado ya de cada cual
-        self.oidas: set[str] = set()  # las quejas que ya he leído, por su firma
+        self.oidas: dict[str, str] = {}  # las quejas que ya he leído, por su firma; y si solo se atienden en la mesa de quien se queja, la cuenta de esa
         self.leidas, self.miradas = {}, set()  # cuántas llevaba cada mesa cuando se las pedí; las que ya no hay que mirar más
         self.tramposas: set[str] = set()  # mesas pilladas
         self.malos: set[str] = set()  # pasos que no cuadran: para mí, como si no se hubieran publicado
@@ -188,7 +188,7 @@ class Guia:
             self.cad, self.heredados = otra, otra.de_oidas(k, self.heredados)
         self.al_cambiar(otra)
         if otra.manda != antes:
-            self.oida, self.votado, self.leidas, self.oidas, self.tardios, self.no_valen, self.sin_trabajo = time.monotonic(), None, {}, set(), 0, 0, set()
+            self.oida, self.votado, self.leidas, self.oidas, self.tardios, self.no_valen, self.sin_trabajo = time.monotonic(), None, {}, {}, 0, 0, set()
             self.relevos.append((time.time(), otra.mandato, otra.manda))
             self.avisar(f"RELEVO: ahora manda {otra.manda}, mandato {otra.mandato}, paso {otra.paso}")
             me.colgar(self.abiertas, self.urls())
@@ -256,13 +256,16 @@ class Guia:
             self.leidas[h["cuenta"]] = h["quejas"]
             for s in qs:
                 try:
-                    if (f := str(s["f"])) in self.oidas:  # comprobar firmas tarda, y la lista se pide entera cada vez que cambia
+                    if self.oidas.get(f := str(s["f"]), h["cuenta"]) != h["cuenta"]:  # comprobar firmas tarda, y la lista se pide entera cada vez que cambia
                         continue
-                    self.oidas = {*self.oidas, f} if len(self.oidas) < 5000 else {f}
+                    if len(self.oidas) > 5000:
+                        self.oidas.clear()
+                    self.oidas[f] = ""
                     i, q, c = ca.leer_queja(s)
                     if c["carrera"] != cad.carrera or c["contra"] != cad.manda or c["mandato"] != cad.mandato:
                         continue
-                    if "niega" in c and q != h["cuenta"]:  # lo que no se le admite lo guarda quien se queja: el de otra mesa se lee en la suya
+                    if "niega" in c and q != h["cuenta"]:  # lo que no se le admite lo guarda quien se queja: el de otra mesa se lee en la suya, aunque ya se la haya oído a esta
+                        self.oidas[f] = q
                         continue
                     clase = q if q in pesos or q in self.fio or q == h["cuenta"] else "prueba" if ca.probada(cad, c) else h["url"]
                     suyas = [k for k, x in self.quejas.items() if x[3] == clase and k != i]
@@ -294,6 +297,7 @@ class Guia:
         if self.recados.por and (url := next(iter(self.urls()), "")):
             mandar = lambda ruta, x: me.entender(self.mesas.pedir(url, "POST", f"{ruta}?c={cad.carrera}", x, cuenta=self.cuenta, espera=max(2.0, self.r["calla"] / 2), desde=self.desde, tope=me.CORTA))
             if self.recados.pasar(cad, mandar):
+                self.tramposas.add(cad.manda)  # si después de votar le sigo llevando lo mío, parecerá que sigo con ella, y su rama ganaría a la de la que he votado
                 self.sentencia = (cad.mandato, "no admite lo que se le lleva, y la cadena no da ningún motivo")
                 return self.sentencia[1]
         if self.tardios >= 3:
@@ -503,7 +507,7 @@ class LineaCuenta(eq.Linea):
                     return hablar(u)
                 except eq.Rechazado as e:
                     cambiados, fallo = cambiados + (e.codigo == 401), str(e)
-                    if e.codigo in (421, 401) and (g or cambiados < 3) or e.codigo >= 500 or metodo == "GET" and e.codigo in (404, 410, 429) and i + 1 < len(donde):
+                    if e.codigo in (421, 401) and (g or cambiados < 3) or e.codigo >= 500 or metodo == "GET" and (e.codigo == 429 or e.codigo in (404, 410) and i + 1 < len(donde)):  # 429 a una lectura: que espere
                         no = e if e.codigo in (404, 410) else no
                         continue
                     if g and e.codigo in (403, 410):  # que estoy fuera, o que esto ha acabado, lo dice la cadena
@@ -765,6 +769,10 @@ class EquipoCuenta(eq.Equipo):
         cad = self.guia.cad
         return bool(y["acuse"]) and y["acuse"][1] == cad.mandato and cad.paso <= y["acuse"][2]
 
+    def _me_lo_creo(self, y: dict) -> bool:
+        """Dice que ya lo tenía, y no da recibo: será que ya está en la cadena, y yo aún no lo he visto. Hasta que me llegue el paso siguiente. Si para entonces no está, es como si dijera que no."""
+        return self.guia.cad.paso <= y.setdefault("creido", self.guia.cad.paso)
+
     def _con_acuse(self, y: dict, a) -> bool:
         """Se queda con el recibo, si vale: firmado por la que manda y de lo mío."""
         try:
@@ -789,7 +797,7 @@ class EquipoCuenta(eq.Equipo):
                 r = json.loads(linea.pedir("POST", "/tienes", json.dumps({"ids": [y["id"]]}).encode(), espera=20, insiste=0))
                 suyo = next((s for s in r["acuses"] if cu.abrir(s, "enjambre/acuse")[2].get("id") == y["id"]), None)
                 r = {"acuse": suyo, "ya": True} if suyo or y["id"] not in r["faltan"] else json.loads(linea.pedir("POST", ruta, sobre, espera=300, insiste=0))
-            if self._con_acuse(y, r.get("acuse")) or r.get("ya") and not r.get("acuse"):
+            if self._con_acuse(y, r.get("acuse")) or r.get("ya") and not r.get("acuse") and self._me_lo_creo(y):
                 return "bien"
         except eq.Rechazado as e:
             if e.codigo in (425, 429):  # va por turnos, o mi hora va por delante: se manda otra vez
@@ -863,7 +871,7 @@ class EquipoCuenta(eq.Equipo):
             elif y["paso"] < cad.paso - self.atraso:
                 self._denunciar(y, "aporte")
                 self._soltar_mio(y, f"tarde: era del paso {y['paso']} y va por el {cad.paso}")
-            elif y["acuse"] and not self._lo_tiene(y) or not y["acuse"] and y["dejado"] >= 0:
+            elif y["acuse"] and not self._lo_tiene(y) or not y["acuse"] and (y["dejado"] >= 0 or "creido" in y and not self._me_lo_creo(y)):
                 self._denunciar(y, "aporte")
                 otra_vez.append(("/aporte", y))
         for ident, y in list(self.repasos.items()):  # y los repasos: esconder uno que no cuadra es tapar a un tramposo
@@ -898,7 +906,7 @@ class EquipoCuenta(eq.Equipo):
                     for ruta, y in ys:
                         if y["id"] in acuses and self._con_acuse(y, acuses[y["id"]]) or self._lo_tiene(y):
                             continue
-                        if type(faltan) is list and y["id"] not in faltan and self.guia.cad.paso <= y.setdefault("creido", self.guia.cad.paso) + 1:  # dice que ya está en la cadena: lo veré al llegarme lo siguiente
+                        if type(faltan) is list and y["id"] not in faltan and self._me_lo_creo(y):
                             continue
                         if ruta == "/repaso":
                             self._llevar(ruta, y, linea)

@@ -145,7 +145,7 @@ def parada(sitio):  # noqa: F811
     a = sitio.crear(pasos_max=60, repasar=0.5, segundos=0.4, copia_cada=3, relevo={"calla": 60.0, "espera_larga": 300.0})
     b = sitio.mesa("b", None, [a])
     es = sitio.equipos(a, 2)
-    hasta(lambda: a.mesa.paso >= 5 and a.mesa.cad.es[-1].c["aportes"] and a.mesa.cad.es[-1].id in b.mesa.cad.sitios, "unos pasos, y que la otra tenga el último", 40)
+    hasta(lambda: a.mesa.paso >= 5 and len(a.mesa.cad.es[-1].c["aportes"]) > 1 and a.mesa.cad.es[-1].id in b.mesa.cad.sitios, "unos pasos, y que la otra tenga el último", 40)
     a.apagar()
     n = len(a.mesa.cad.es)
     for f in [a.mesa.dir / "estado.json", a.mesa.dir / "mesas.json", *a.mesa.vueltas.glob(f"{a.mesa.paso:06d}-*/todo.json")]:
@@ -162,9 +162,16 @@ def test_con_el_reloj_atrasado_no_olvida_lo_que_firmo(sitio, monkeypatch):  # no
     assert [e.id for e in m.cad.es] == ids and len(ids) == n and not m.firmados
 
 
-def test_si_se_pierde_un_fichero_no_firma_otra_cosa(sitio):  # noqa: F811
-    """Tras un apagón falta un aporte del último paso, y no lo puede rehacer. No firma otro en su lugar: espera a que se lo dé otra mesa, y entonces sigue."""
+def test_si_se_pierde_un_fichero_no_firma_otra_cosa(sitio, monkeypatch):  # noqa: F811
+    """Tras un apagón falta un aporte del último paso, y no lo puede rehacer. No firma otro en su lugar: espera a que se lo dé otra mesa, y entonces sigue. Los demás aportes de ese paso los tenía esperando:
+    al llegar el paso ya no pueden ir en otro."""
     a, b, _, n = parada(sitio)
+    repes, seguir = [], rl.MesaRelevo._seguir
+
+    def sigue(m, e, escribir=True):
+        seguir(m, e, escribir)
+        repes.extend(x["suyo"]["id"] for x in m.aportes if x["suyo"]["id"] in m.cad.ids)
+    monkeypatch.setattr(rl.MesaRelevo, "_seguir", sigue)
     ultimo = a.mesa.cad.es[-1]
     (a.mesa.dir / "aportes" / ultimo.c["aportes"][-1]["nombre"]).unlink()
     a = otra_vez(sitio, a)
@@ -173,8 +180,10 @@ def test_si_se_pierde_un_fichero_no_firma_otra_cosa(sitio):  # noqa: F811
     time.sleep(2.0)
     assert len(a.mesa.cad.es) == n - 1 and not a.mesa.mando and not a.mesa.cabeza()["lista"], "si no hay quien se lo dé, no firma"
     assert ultimo.id in b.mesa.cad.sitios, "la otra lo había copiado"
+    assert a.mesa.aportes, "los demás siguen esperando"
     a = otra_vez(sitio, a, [b.url])
     hasta(lambda: len(a.mesa.cad.es) > n + 1, "que lo recupere y siga", 40)
+    assert not repes
     assert a.mesa.cad.es[n - 1].id == ultimo.id and a.mesa.cad.mandato == 0 and not b.mesa.probadas and not b.mesa.malos
 
 

@@ -174,6 +174,11 @@ def hasta(f, que, plazo=30.0):
     return r
 
 
+def acaban(es, plazo=90.0) -> None:
+    """Que acaben esos equipos, con el plazo de `hasta`."""
+    hasta(lambda: not any(e.is_alive() for e in es), "que acaben los equipos", plazo)
+
+
 def en_disco(carpeta) -> dict:
     """Lo que hace falta para calcular los premios y lo que dice la cadena, de una carpeta: tiene que ser igual en todas las mesas."""
     ls = lambda n: (carpeta / f"{n}.jsonl").read_text() if (carpeta / f"{n}.jsonl").exists() else ""

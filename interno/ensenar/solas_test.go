@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -538,6 +539,30 @@ func TestQueDiceUnaMesaQueSeCierraSola(t *testing.T) {
 		if s := reg.String(); !strings.Contains(s, "ha salido con 1") || strings.Count(s, "OSError: se ha roto algo") != 1 || strings.Contains(s, "===") {
 			t.Errorf("%q", s)
 		}
+	}
+}
+
+// Lo que tiene que saber quien pone una mesa, como que nadie puede entrar en ella, se lo dice el programa.
+func TestLoQueAvisaLaMesaLlegaAQuienLaPone(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("fuera de Linux no se lanza ninguna mesa")
+	}
+	d := t.TempDir()
+	guion := filepath.Join(d, "python")
+	if err := os.WriteFile(guion, []byte("#!/bin/sh\necho '{\"t\": \"aviso\", \"texto\": \"NADIE PUEDE ENTRAR\"}' >&4; sleep 0.3; exit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var dicho []string
+	c := ConfigMesa{Datos: d, Firmante: nadie{}, Prueba: &Prueba{Python: guion, Disco: 1}, Registro: log.New(io.Discard, "", 0), Dice: func(s string) { mu.Lock(); defer mu.Unlock(); dicho = append(dicho, s) }}
+	if err := os.MkdirAll(CarpetaMesas(d), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.llevar(t.Context(), guion, d, filepath.Join(d, "x"), []string{"servir"}, func(Mesa, time.Duration) string { return "" })
+	mu.Lock()
+	defer mu.Unlock()
+	if len(dicho) != 1 || dicho[0] != "NADIE PUEDE ENTRAR" {
+		t.Errorf("%q", dicho)
 	}
 }
 

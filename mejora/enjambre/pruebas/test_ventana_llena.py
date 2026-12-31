@@ -11,10 +11,13 @@ import tracemalloc
 import numpy as np
 import pytest
 import relevistas as rv
+from test_relevo import sitio  # noqa: F401
 
 from enjambre import cuentas as cu
+from enjambre import equipo_cuenta as ec
 from enjambre import mesas as me
 from enjambre import paquetes as pq
+from enjambre import relevo as rl
 from enjambre import ventana
 
 MB = 1 << 20
@@ -268,6 +271,96 @@ def test_mandar_firmas_falsas_sin_parar_no_gasta_el_ordenador(de_fuera, monkeypa
     assert 10 <= len(vistas) <= tope, (len(vistas), tope)
 
 
+def test_quien_llega_de_nuevas_a_una_mesa_ocupada_espera_y_entra(sitio, monkeypatch, tmp_path):  # noqa: F811
+    """Dos equipos desde internet, cada uno en su red, a una mesa que tiene mucho que hacer. Al bajarse lo de la carrera se pasan de lo que les toca, que aquí es veinte veces menos que de verdad, y se les dice
+    que esperen. Esperan, entran, y en cuanto trabajan se les atiende como a los demás."""
+    monkeypatch.setattr(ventana, "OCUPADO", -1.0)
+    monkeypatch.setattr(ventana, "GASTO", (3.0, 120.0, 400.0))
+    monkeypatch.setattr(ventana, "de_aqui", lambda ip: ip == "127.0.0.1")
+    noes, hablar = [], me.hablar
+
+    def cuenta(url, metodo, ruta, *x, **k):
+        try:
+            return hablar(url, metodo, ruta, *x, **k)
+        except me.Rechazado as e:
+            noes.append((e.codigo, metodo, ruta.partition("?")[0]))
+            raise
+    monkeypatch.setattr(me, "hablar", cuenta)
+    a = sitio.crear(repasar=0.5, segundos=0.8, relevo={"calla": 30.0, "espera_larga": 300.0})
+    es = [rv.Equipo([a.url], tmp_path / f"e{i}", desde=f"127.0.{91 + i}.1") for i in range(2)]
+    sitio.cosas += es
+    for e in es:
+        e.start()
+    rv.hasta(lambda: a.mesa.paso >= 6 and len(a.mesa.cad.veteranas()) == 2, "que entren los dos y trabajen", 60)
+    assert any(c == 429 for c, _, _ in noes), noes
+    assert all(e.is_alive() for e in es) and [a.web.quienes.clase(f"127.0.{91 + i}.1") for i in range(2)] == [ventana.TRABAJA] * 2
+
+
+def test_a_una_lectura_que_dice_que_espere_se_insiste(puesta, tmp_path, monkeypatch):
+    """Lo primero que pide un equipo son los ajustes y los ejercicios. Un «espera un poco» ahí lo sacaba del programa."""
+    veces, hablar = [], me.hablar
+
+    def frena(url, metodo, ruta, *x, **k):
+        veces.append(ruta)
+        if len(veces) < 4:
+            raise me.Rechazado(429, "espera un poco")
+        return hablar(url, metodo, ruta, *x, **k)
+    monkeypatch.setattr(me, "hablar", frena)
+    l = ec.LineaCuenta([f"http://127.0.0.1:{puesta.puerto}"], cu.Cuenta.nueva(), 30.0, tmp_path)
+    assert l.json("GET", "/config")["id"] == puesta.mesa.conf["id"] and len(veces) == 4
+
+
+def test_una_mesa_nueva_se_baja_la_carrera_aunque_la_frenen(puesta, tmp_path, monkeypatch):
+    """Antes de tenerla no puede firmar nada, así que es una desconocida más. Si se saliera al primer «espera un poco», al volver empezaría otra vez por el principio, y no entraría nunca."""
+    monkeypatch.setattr(ventana, "OCUPADO", -1.0)
+    monkeypatch.setattr(ventana, "GASTO", (1.0, 1.0, 1.0))
+    monkeypatch.setattr(ventana, "de_aqui", lambda ip: False)
+    a = rv.Puesta(puesta.mesa.dir, puesta.cuenta)
+    noes, dormir = [], time.sleep
+    monkeypatch.setattr(me.time, "sleep", lambda s: noes.append(s) or dormir(s))
+    assert rl.bajar_carrera([a.url], tmp_path / "nueva")["id"] == a.mesa.conf["id"] and 2.0 in noes
+    assert (tmp_path / "nueva" / "banco.jsonl").read_bytes() == (a.mesa.dir / "banco.jsonl").read_bytes()
+    a.apagar()
+
+
+def test_con_invitacion_no_hay_limites_nuevos(tmp_path, monkeypatch):
+    """La carrera de siempre: quien recoge los resultados no firma nada, y se lleva cientos de ficheros seguidos desde una sola dirección."""
+    monkeypatch.setattr(ventana, "OCUPADO", -1.0)
+    monkeypatch.setattr(ventana, "GASTO", (1.0, 1.0, 1.0))
+    monkeypatch.setattr(ventana, "de_aqui", lambda ip: False)
+    (tmp_path / "x.txt").write_text("hola")
+    w = ventana.servidor(ventana.Carpeta(tmp_path, "x" * 20), 0, (3000, 60.0))
+    threading.Thread(target=w.serve_forever, daemon=True).start()
+    paradas = [socket.create_connection(("127.0.0.1", w.server_port), source_address=("127.0.80.1", 0)) for _ in range(30)]
+    assert all(me.hablar(f"http://127.0.0.1:{w.server_port}", "GET", "/fichero?ruta=x.txt", desde="127.0.80.1") == b"hola" for _ in range(200)) and len(w.abiertas) >= 30
+    for s in paradas:
+        s.close()
+    w.shutdown()
+    w.server_close()
+
+
+def test_si_se_le_corta_el_grifo_avanza_con_lo_que_tiene(monkeypatch):
+    """Una cadena larga va por páginas. Si a mitad se le dice que pide demasiado deprisa, lo que ya ha llegado sirve."""
+    from types import SimpleNamespace
+    monkeypatch.setattr(me.ca, "leer_apunte", lambda s: s)
+    ids = [f"{i}" for i in range(1000)]
+
+    def pide(url, metodo, ruta, **_):
+        q = dict(x.split("=") for x in ruta.partition("?")[2].split("&"))
+        if "solo" in q:
+            return {"ids": ids}
+        if int(q["desde"]) >= desde_no:
+            raise me.Rechazado(429, "espera un poco")
+        return {"apuntes": ids[int(q["desde"]):int(q["desde"]) + me.POR_VEZ]}
+    monkeypatch.setattr(me, "hablar_json", pide)
+    cad = SimpleNamespace(carrera="x", es=[])
+    desde_no = me.POR_VEZ
+    assert me.rama(cad, {"url": "", "apuntes": 1000}) == (0, ids[:me.POR_VEZ])
+    desde_no = 0
+    with pytest.raises(me.Rechazado):
+        me.rama(cad, {"url": "", "apuntes": 1000})
+
+
 def test_lo_que_dice_una_firma_de_una_direccion():
     """Tres direcciones por cuenta, media hora, y si la echan ya no dice nada."""
     q = ventana.Quienes()
@@ -286,6 +379,20 @@ def test_lo_que_dice_una_firma_de_una_direccion():
     assert "3.3.3.3" not in q.por and [*q.de["a"]] == ["4.4.4.4"] and q.clase("4.4.4.4") == ventana.TRABAJA, "lo caducado se olvida"
 
 
+def test_de_que_clase_es_cada_cuenta(puesta):
+    m, k = puesta.mesa, cu.Cuenta.nueva().dir
+    assert m.clase(k) == ventana.NADIE
+    m.abiertos = {"0" * 64: m.dir / "aportes" / f"000000-{k}-179871000000000001.sobre"}
+    m.aportes = [{"nombre": "mientras se cierra un paso, aquí hay otra cosa"}]
+    assert m.clase(k) == ventana.EMPIEZA, "ha entregado, y todavía no se ha cerrado el paso"
+    m.aportes, m.abiertos, m.cad.cuentas[k] = [], {}, m.cad._cuenta(k)
+    assert m.clase(k) == ventana.EMPIEZA, "lo suyo espera a que alguien lo compruebe"
+    m.cad.cuentas[k]["buenos"] = 1
+    assert m.clase(k) == ventana.TRABAJA
+    m.cad.cuentas[k]["fuera"] = "un repaso no cuadra"
+    assert m.clase(k) == ventana.NADIE
+
+
 def test_lo_de_los_desconocidos_se_reparte_por_redes(monkeypatch):
     """La que pide sin parar gasta lo suyo, y no lo de quien acaba de llegar."""
     ahora = [1000.0]
@@ -299,7 +406,11 @@ def test_lo_de_los_desconocidos_se_reparte_por_redes(monkeypatch):
             dejan["buena"] += r.deja("buena", 1.0)
     assert dejan["buena"] == 100, dejan
     assert 1000 <= dejan["mala"] <= 100 / 2 * 20 + 100 / 2 * r.RESERVA + 1, dejan
+    # Cien que llegan a la vez no traen cien reservas enteras: serían quince segundos de procesador.
+    n = sum(r.deja(f"otra {i}", 1.0) for _ in range(300) for i in range(100))
+    assert 300 < n < 2500, n
     r.cobra("buena", 1000.0)
+    ahora[0] += 10
     assert not r.deja("buena", 1.0) and r.deja("otra", 1000.0) and not r.deja("otra", 0.1), "se le deja mientras le quede algo, y se le descuenta todo lo que gaste"
 
 
@@ -320,6 +431,10 @@ def test_si_no_hay_nada_que_hacer_hay_para_todos(monkeypatch):
         return n / segundos
     van(10)
     assert van(10) > 400
+    ahora[0] += 3600  # una hora sin que pida nadie: a quien llega no se le hace esperar a que vuelva a crecer
+    r = ventana.Reparto(60.0, 1000.0)
+    ahora[0] += 3600
+    assert van(1) > 400
     uso[0] = 0.8
     van(6)
     assert 25 < van(10) < 35

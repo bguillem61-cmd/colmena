@@ -49,8 +49,12 @@
           "en": "The checking of work: we are still measuring its margins. Doubtful work is not paid, but it takes no coins from other weeks."
         },
         {
-          "es": "Enseñar a la IA entre muchos. En una red de prueba en Arbitrum One lo hicieron, se repasaron y cobraron ordenadores que alquilamos y llevamos nosotros. Los «días» de esa red duraban 90 segundos.",
-          "en": "Teaching the AI together. On a test network on Arbitrum One, computers that we rented and ran ourselves did it, checked each other and were paid. The “days” of that network lasted 90 seconds."
+          "es": "Enseñar a la IA entre muchos. En dos redes de prueba en Arbitrum One lo hicieron, se repasaron y cobraron ordenadores que alquilamos y llevamos nosotros. Los «días» de esas redes duraban 90 segundos o menos.",
+          "en": "Teaching the AI together. On two test networks on Arbitrum One, computers that we rented and ran ourselves did it, checked each other and were paid. The “days” of those networks lasted 90 seconds or less."
+        },
+        {
+          "es": "La nota de cada semana, que pone la propia red. Lo hemos visto una vez con máquinas de verdad, en una cadena nuestra.",
+          "en": "Each week's mark, which the network sets by itself. We have seen it once on real machines, on a chain of our own."
         }
       ]
     },
@@ -60,6 +64,14 @@
         {
           "es": "El funcionamiento con miles de ordenadores: solo se ha calculado con ordenadores inventados.",
           "en": "Running with thousands of computers: it has only been worked out with made-up computers."
+        },
+        {
+          "es": "El día de la apertura: solo se ha ensayado en una sola máquina, con una cadena de mentira.",
+          "en": "Opening day: it has only been rehearsed on a single machine, with a fake chain."
+        },
+        {
+          "es": "Que otra gente pague si desaparecemos, y que la IA que contesta cambie sola con lo aprendido. En máquinas de verdad todavía no lo hemos visto.",
+          "en": "Other people paying if we disappear, and the AI that answers changing by itself with what was learned. We have not yet seen it on real machines."
         }
       ]
     },
@@ -217,8 +229,8 @@
         "en": "The mark that says whether the AI has improved"
       },
       "hoy": {
-        "es": "La aprueban 6 de los 9 puestos, con 7 días de aviso. Antes de firmar, cada uno vuelve a corregir las respuestas publicadas.",
-        "en": "6 of the 9 seats approve it, with 7 days of notice. Before signing, each one marks the published answers again."
+        "es": "La pone la propia red. Un sorteo elige a tres de los ordenadores que enseñan, y vale la nota del medio. La aprueban 6 de los 9 puestos, con 7 días de aviso. Antes de firmar, cada uno vuelve a corregir las respuestas publicadas.",
+        "en": "The network sets it by itself. Three of the computers that teach are drawn by lot, and the middle mark counts. 6 of the 9 seats approve it, with 7 days of notice. Before signing, each one marks the published answers again."
       },
       "si": "red",
       "fin": {
@@ -295,17 +307,25 @@
       "en": "The network can go on paying, but it cannot do everything it does today."
     },
     "nota": {
-      "es": "Pagar lo hemos probado en una simulación, en una sola máquina. Contestar, también en una red de prueba en Arbitrum One, con ordenadores que llevábamos nosotros.",
-      "en": "Paying we have tested in a simulation, on a single machine. Answering, also on a test network on Arbitrum One, with computers that we ran ourselves."
+      "es": "Contestar y seguir enseñando lo hemos visto en redes de prueba en Arbitrum One, con ordenadores que llevábamos nosotros. Que otra gente pague todavía no lo hemos visto en máquinas de verdad: solo en una simulación.",
+      "en": "Answering and carrying on teaching we have seen on test networks on Arbitrum One, with computers that we ran ourselves. Other people paying we have not yet seen on real machines: only in a simulation."
     },
     "sigue": [
       {
-        "es": "Los pagos. Pasado un tiempo sin señales nuestras, seis personas que ya hayan cobrado pueden ocupar los puestos. Sus ordenadores tienen que poder con la IA grande, porque comprueban el trabajo de los demás. Pagan también lo que quedó pendiente, si alguien ha guardado esos trabajos. Los de enseñar solo los guardan los puestos y las mesas, y hoy son nuestros.",
-        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. Their computers must be able to run the big AI, because they check everyone else's work. They also pay what was left pending, if someone has kept that work. Teaching work is only kept by the seats and the hubs, and today those are ours."
+        "es": "Los pagos. Pasado un tiempo sin señales nuestras, seis personas que ya hayan cobrado pueden ocupar los puestos. Para pagar a quien examina, sus ordenadores tienen que poder con la IA grande. Para pagar a quien enseña basta un servidor pequeño.",
+        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. To pay those who examine, their computers must be able to run the big AI. To pay those who teach, a small server is enough."
+      },
+      {
+        "es": "Lo que quedó sin pagar, si alguien ha guardado esos trabajos. Los de enseñar los guardan los puestos, las mesas y los servidores de entrada. Hoy todos son nuestros.",
+        "en": "What was left unpaid, if someone has kept that work. Teaching work is kept by the seats, the hubs and the entry servers. Today they are all ours."
       },
       {
         "es": "Las cuentas de todas las semanas. Las guarda cada ordenador que ayuda, y basta con que las conserve uno.",
         "en": "The accounts of every week. Each computer that helps keeps them, and one copy is enough."
+      },
+      {
+        "es": "La nota de cada semana. La pone la propia red, si queda gente enseñando.",
+        "en": "Each week's mark. The network sets it by itself, if people are still teaching."
       },
       {
         "es": "La IA de cada ordenador. Quien tenga el programa puede seguir usándola.",
@@ -389,8 +409,19 @@
         "en": "On that same network we switched off our three servers at once and deleted their data and their keys."
       },
       "resultado": {
-        "es": "14 minutos después, alguien nuevo encontró un servidor que no está en ninguna lista, y le contestó. Al primer intento falló, y hubo que arreglarlo. Los dos los llevábamos nosotros. Que otra gente ocupe los puestos y pague todavía no lo hemos visto fuera de una sola máquina.",
-        "en": "14 minutes later, someone new found a server that is on no list, and it answered. The first try failed, and we had to fix that. We ran both of them ourselves. We have not yet seen other people take the seats and pay outside a single machine."
+        "es": "14 minutos después, alguien nuevo encontró un servidor que no está en ninguna lista, y le contestó. Al primer intento falló, y hubo que arreglarlo. Después, siete carteras nuestras hicieron de otra gente y ocuparon siete puestos. No pagaron a nadie: nadie había guardado los trabajos de enseñar. Ahora los guarda cada servidor de entrada.",
+        "en": "14 minutes later, someone new found a server that is on no list, and it answered. The first try failed, and we had to fix that. Later, seven purses of ours played other people and took seven seats. They paid nobody: no one had kept the teaching work. Now every entry server keeps it."
+      }
+    },
+    {
+      "fecha": "2026-12-31",
+      "texto": {
+        "es": "Otra red de prueba en Arbitrum One, con la versión nueva. Volvimos a apagar de golpe nuestros tres servidores mientras se enseñaba a la IA.",
+        "en": "Another test network on Arbitrum One, with the new version. We switched off our three servers at once again while the AI was being taught."
+      },
+      "resultado": {
+        "es": "En 32 segundos, los ordenadores pasaron a la mesa de un vecino y siguieron enseñando. Alguien nuevo encontró a ese vecino, y le contestó. Todos los ordenadores los llevábamos nosotros.",
+        "en": "In 32 seconds, the computers moved to a neighbour's hub and carried on teaching. Someone new found that neighbour, and it answered. We ran all the computers ourselves."
       }
     }
   ],

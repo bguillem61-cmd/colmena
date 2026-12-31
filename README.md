@@ -12,11 +12,20 @@ Cuatro equipos, en cuatro países, enseñaron juntos a la IA durante 45 minutos.
 En conocimiento general y español bajó un poco, y contesta más largo. Eran ordenadores alquilados por nosotros.
 [Todos los números, con su margen](docs/problema-abierto.md#5-resultados).
 
-El 31 de diciembre de 2026 pusimos en marcha una red de prueba en Arbitrum One, una cadena pública, con los contratos definitivos y una moneda que no vale nada. Todas las
-máquinas las alquilamos y las llevamos nosotros. Enseñaron cuatro ordenadores con tarjetas de casa, en cuatro países, y la red echó sola a uno que hacía trampas. En preguntas
-nuevas de lo que practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2 puntos más, como poco. Se pagó, y dos servidores rehicieron las cuentas y les salió lo mismo. Al
-final apagamos de golpe nuestros servidores: 14 minutos después, y al segundo intento, otro que no está en ninguna lista contestó a alguien nuevo. Lo que no hemos probado: con
-gente que no se conoce, con muchos ordenadores y con días de verdad (los de esa red duraban 90 segundos). [Lo que todavía no es verdad](docs/limites.md).
+El 31 de diciembre de 2026 hicimos dos pruebas en Arbitrum One, una cadena pública, con los contratos definitivos y monedas que no valen nada. Todas las máquinas las alquilamos y
+las llevamos nosotros.
+
+- **Enseñar y cobrar.** Enseñaron ordenadores con tarjetas de casa, en varios países. En preguntas nuevas de lo que practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2
+  puntos más, como poco. Cobraron, y al rehacer las cuentas desde cero salió lo mismo. A dos tramposos los echó la red sola.
+- **Apagar de golpe nuestros servidores.** Las dos veces, alguien nuevo encontró un servidor que no está en ninguna lista y le contestó; la primera, al segundo intento. La segunda vez,
+  los que enseñaban pasaron en 32 segundos a la mesa de un vecino y siguieron.
+- **Lo que salió mal.** Siete carteras ocuparon los puestos vacíos, pero no pagaron a nadie: nadie había guardado los registros de lo enseñado. Ahora los guarda cada puerta, y en una sola
+  máquina ya pagan. En máquinas de verdad, todavía no lo hemos visto. <!-- HUECO PAGO -->
+
+La nota de cada semana, que dice cuánto ha mejorado la IA, la pone la propia red. Lo hemos visto una vez en máquinas de verdad, en una cadena nuestra.
+
+Lo que no hemos probado: con gente que no se conoce, con muchos ordenadores y con días de verdad (los de esas redes duraban 90 segundos o menos).
+[Lo que todavía no es verdad](docs/limites.md).
 
 ## Qué puede hacer cada ordenador
 

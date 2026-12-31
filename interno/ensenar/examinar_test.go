@@ -21,7 +21,9 @@ type deTurno struct {
 	empezo  bool
 	falla   error // al entregar
 	intento int
-	hecho   string // lo que ha entregado
+	hecho   string   // lo que ha entregado
+	bajando int      // cuántas veces dice todavía que lo está bajando
+	fases   []string // en qué estaba el equipo cada vez que lo dijo
 }
 
 func (x *deTurno) Cada() time.Duration { return 20 * time.Millisecond }
@@ -34,6 +36,18 @@ func (x *deTurno) Toca(context.Context) (*Examen, error) {
 		return nil, nil
 	}
 	return &Examen{Semana: 3, Preguntas: 2, Cabeza: []byte(`{"v":1,"semana":3}` + "\n"), Azar: "abcd"}, nil
+}
+
+func (x *deTurno) Listo(context.Context, *Examen) (bool, string) {
+	fase := x.estado().Fase
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.bajando > 0 {
+		x.bajando--
+		x.fases = append(x.fases, fase)
+		return false, "van 3 MB de 77 MB"
+	}
+	return true, ""
 }
 
 func (x *deTurno) Preparar(_ context.Context, e *Examen, _ tipos.Manifiesto, carpeta string) error {
@@ -91,7 +105,10 @@ print("contestadas")
 func TestDejaLaCarreraParaExaminar(t *testing.T) {
 	x, e, veces := conExamen(t)
 	var fases []string
+	var mu sync.Mutex
 	x.Oir(func(e Estado) {
+		mu.Lock()
+		defer mu.Unlock()
 		if len(fases) == 0 || fases[len(fases)-1] != e.Fase {
 			fases = append(fases, e.Fase)
 		}
@@ -127,5 +144,60 @@ func TestUnExamenQueNoSaleNoParaLaCarrera(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(x.cfg.Datos, "ensenar", "registro.txt"))
 	if strings.Count(string(b), "contestadas") != intentosExamen {
 		t.Errorf("%s", b)
+	}
+}
+
+// Mientras se baja lo que hay que examinar se sigue enseñando, y se dice por dónde va. Solo se para cuando ya está aquí.
+func TestMientrasBajaLoDelExamenSigueEnsenando(t *testing.T) {
+	antes := cadaDecir
+	cadaDecir = 30 * time.Millisecond
+	defer func() { cadaDecir = antes }()
+	x, e, veces := conExamen(t)
+	e.bajando = 10
+	if err := x.Correr(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.fases) != 10 || slices.ContainsFunc(e.fases, func(f string) bool { return f != Escribiendo }) {
+		t.Errorf("mientras lo bajaba estaba: %v", e.fases)
+	}
+	if e.hecho == "" || veces() != "2" {
+		t.Errorf("ha entregado %q y ha enseñado %s veces", e.hecho, veces())
+	}
+}
+
+// Si le toca antes de ponerse a enseñar, espera un rato, diciéndolo en la pantalla. Si tarda más, se pone a enseñar mientras.
+func TestAntesDeEnsenarEsperaUnRatoLoDelExamen(t *testing.T) {
+	d, p := cadaDecir, esperaParado
+	cadaDecir = 20 * time.Millisecond
+	defer func() { cadaDecir, esperaParado = d, p }()
+	for _, tarda := range []bool{false, true} {
+		x, e, veces := conExamen(t)
+		e.empezo, e.bajando, esperaParado = true, 5, 5*time.Second
+		if tarda {
+			e.bajando, esperaParado = 25, 60*time.Millisecond
+		}
+		var dice []string
+		ctx, basta := context.WithCancel(context.Background())
+		x.Oir(func(s Estado) {
+			e.mu.Lock()
+			defer e.mu.Unlock()
+			if s.Fase == Examinando || s.Fase == Escribiendo {
+				dice = append(dice, s.Fase+" "+s.Detalle)
+			}
+			if s.Fase == Escribiendo && e.hecho != "" { // ya lo ha entregado y vuelve a enseñar: no hay más que ver
+				basta()
+			}
+		})
+		if err := x.Correr(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+		basta()
+		if len(dice) == 0 || dice[0] != Examinando+" bajo lo que hay que examinar (van 3 MB de 77 MB)" {
+			t.Errorf("no lo dice en la pantalla: %q", dice)
+		}
+		primero := slices.IndexFunc(dice, func(s string) bool { return strings.HasPrefix(s, Escribiendo) })
+		if entrega := slices.Index(dice, Examinando+" la entrega"); (primero < entrega) != tarda || e.hecho == "" {
+			t.Errorf("si tarda (%v), enseña en el %d y entrega en el %d: %q; ha enseñado %s", tarda, primero, entrega, dice, veces())
+		}
 	}
 }
