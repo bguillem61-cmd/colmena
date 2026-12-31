@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798690530,
-   "modo": "ya",
-   "orden": "export PIDE=98690519500; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/puerta.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98690519500\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0ceba93d20e4035c855000958a6e34ad1ab4fc843e2a32a5aa0c1d5c0632b585"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798690567,
    "modo": "ya",
    "orden": "export PIDE=98690562010; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /w/puerta/claves.json 2>/dev/null | python3 -c '\"'\"'import json,sys; print(json.load(sys.stdin).get(\"publicas\",{}))'\"'\"' 2>/dev/null; grep -aoE '\"'\"'0x[0-9a-fA-F]{40}[^ ]* no tiene bastante|cartera 0x[0-9a-fA-F]{40}'\"'\"' /w/r/verdad/puerta.log | sort | uniq -c | head -4; tail -3 /w/r/verdad/puerta.log | cut -c1-250'; python3 -c 'print(\"hecho 98690562010\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "304c40309a88d596aa6f9496587b9f5e2d8093adfe5df04b8c9a1faaed1ffec8"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798691145,
+   "modo": "ya",
+   "orden": "export PIDE=98691140821; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -av \"Bajando\\|Comprobando\" /w/r/verdad/puerta.log | tail -3 | cut -c1-230; ls /w/puerta/04d618c579/ | tr \"\\n\" \" \"' 25; python3 -c 'print(\"hecho 98691140821\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "bbfa7a61bdd5eaf4392757bb9e5f580d71487ea369df56eb90d19254b89fd22d"
   }
  ]
 }
