@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798678862,
-   "modo": "ya",
-   "orden": "export PIDE=98678861648; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /w/red/red.json; ls -la /w/verdad /w/r/verdad; ls /w/ensena/ensenar/bajado /w/ensena/ensenar/cache | head -20; dpkg -l | grep -i '\"'\"'red\\b\\|colmena'\"'\"' | head; ls -la /usr/bin/colmena /usr/local/bin/red; df -h /w | tail -1; ps -eo pid,etimes,args | grep '\"'\"'[c]olmena\\|[r]ed ensena\\|[m]otor_llama\\|[_]taller'\"'\"' | cut -c1-200' 30; python3 -c 'print(\"hecho 98678861648\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0ef1a50ea657a669f990ac5f90cea51a350752a857b3f2f43a0f48f8f9465f7f"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798678905,
    "modo": "ya",
    "orden": "export PIDE=98678904641; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -3 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu,pcie.link.gen.current --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98678904641\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c3-1798679040.tgz",
    "sha": "0dab7a8e96d9605f666a1f051a863132c154cd4b04db7348cb2ec799827754b1",
    "firma": "2217b5cc7ffc3df56ad649cba725b1f0810f1e5e6bcd5df875ef7d4910ee8622"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798679112,
+   "modo": "ya",
+   "orden": "export PIDE=98679111962; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -4 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu,pcie.link.gen.current --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98679111962\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "6e21358661fa95fc774a6e142323b05d300d949f0a5fa8ba441a40ab0bd25004"
   }
  ]
 }
