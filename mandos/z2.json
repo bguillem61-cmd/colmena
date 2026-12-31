@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697833,
-   "modo": "ya",
-   "orden": "export PIDE=98697832818; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -5 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-200' 30; python3 -c 'print(\"hecho 98697832818\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "81baa200e09f8dee299cde2ca7bea116152a9f3194ab088e744b3055aa305c8c"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697898,
    "modo": "ya",
    "orden": "export PIDE=98697898464; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json\nd=\"/w/mesa/mesas/propia/\"\nfor l in open(d+\"repartos.jsonl\").readlines()[-6:]:\n    x=json.loads(l); print({k:(v[:10] if isinstance(v,str) else (len(v) if isinstance(v,list) else v)) for k,v in x.items()})\nfor l in open(d+\"sucesos.jsonl\").readlines()[-6:]:\n    x=json.loads(l); print({k:(v[:10] if isinstance(v,str) else v) for k,v in x.items() if k in (\"que\",\"paso\",\"de\",\"equipo\",\"por\",\"hora\",\"motivo\",\"reloj\")})\nP\ndate +%s; ls /w/mesa/mesas/propia/aportes | tail -5; ls /w/mesa/mesas/propia/ | tr \"\\n\" \" \"' 30; python3 -c 'print(\"hecho 98697898464\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "091ce611dad95aa7f94decb8f72ae69d119d568e040132d748a327e3a122a5e6"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798698174,
+   "modo": "ya",
+   "orden": "export PIDE=98698173910; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-200' 30; python3 -c 'print(\"hecho 98698173910\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "68f948b83872c2d5a87a47ae07111a646cb28a47876ed9acbaf35ec7aded7db2"
   }
  ]
 }
