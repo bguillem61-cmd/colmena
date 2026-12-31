@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798675484,
-   "modo": "ya",
-   "orden": "export PIDE=98675483629; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/mesa/mesas/propia; ls | head -40; tail -3 apuntes.jsonl | cut -c1-900; tail -5 sucesos.jsonl | cut -c1-300; ls /w/serv/b/*/carreras/* 2>/dev/null | head -30; tail -4 /w/r/verdad/serv-a.log | cut -c1-300' 30; python3 -c 'print(\"hecho 98675483629\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0ef4e9f129724be795306f0adc49712ed0584cff7c934342ae5e0aa2e75738e8"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798675488,
    "modo": "ya",
    "orden": "export PIDE=98675487445; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'P=$(ls -d /w/mesa/ensenar/python-ligero-*/bin/python3.12); for C in /w/mesa/ensenar/codigo/*; do ls $C | head -5 | tr \"\\n\" \" \"; cd $C; [ -d mejora ] && cd mejora; grep -c \"def corregir\" enjambre/registros.py; done; pwd; time PYTHONDONTWRITEBYTECODE=1 nice $P -m enjambre.cadena comprobar /w/mesa/mesas/propia --vocabulario /w/red/ficheros/tokenizer.json 2>&1 | tail -c 1500' 100; python3 -c 'print(\"hecho 98675487445\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "0d3aad98bbc5671b094b5b784ffe51faf03b68217ed556db1ec6380ec454f1f7"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798675586,
+   "modo": "ya",
+   "orden": "export PIDE=98675581159; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira mesa --lineas 3; python3 -c 'print(\"hecho 98675581159\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "5723e43ffb38f86c2521de3fba76c5ee4ce8ad175fb694069a470f0c4d11664f"
   }
  ]
 }
