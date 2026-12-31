@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "x1",
-   "numero": 1798707341,
-   "modo": "ya",
-   "orden": "export PIDE=98707341219; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/ensena.log | cut -c1-260; tail -2 /w/r/verdad/mesa.log | cut -c1-240; tail -c 900 /w/ensena/ensenar/registro.txt; echo; tail -4 /w/ensena/registro.txt | cut -c1-240; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707341219\")'",
-   "paquete": "mandos/x1-1798707341.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "4295a55e52de6632a502d45a4b4293e5f96cd2ffb592050c632498d55e1c9ba6"
-  },
-  {
-   "nombre": "x1",
    "numero": 1798707405,
    "modo": "ya",
    "orden": "export PIDE=98707404262; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -5 /w/r/verdad/ensena.log | cut -c1-260; tail -3 /w/r/verdad/mesa.log | cut -c1-240; tail -c 700 /w/ensena/ensenar/registro.txt; echo; tail -4 /w/ensena/registro.txt | cut -c1-240; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707404262\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/x1-1798707560.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "759ae52af2cdc59b45edd40641d87cb09516df6939d5e5ee75b77c4c28141381"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798707637,
+   "modo": "ya",
+   "orden": "export PIDE=98707636660; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/ensena.log | cut -c1-240; tail -2 /w/r/verdad/mesa.log | cut -c1-240; tail -c 500 /w/ensena/ensenar/registro.txt; echo; tail -3 /w/ensena/registro.txt | cut -c1-240; nvidia-smi --query-gpu=memory.used,utilization.gpu,power.draw --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707636660\")'",
+   "paquete": "mandos/x1-1798707637.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "978e8832afa76f77269d1697e7707b4696069b6fd3b163865e199212f19db3b5"
   }
  ]
 }
