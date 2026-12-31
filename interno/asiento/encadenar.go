@@ -186,6 +186,9 @@ func (c Comienzos) deAspirante(r *premios.Registros) (string, error) {
 	if r.Conf.Receta != x.Receta {
 		return "no sigue la receta de su aspirante", nil
 	}
+	if !r.Conf.Atada { // lo que firmó alguien en otra se podría copiar en esta, y cobrar con su historia
+		return "lo que se firma en ella no vale solo para ella", nil
+	}
 	if _, _, ok := r.Abrio(); !ok {
 		return "su primer paso no lo cerró quien la abrió", nil
 	}

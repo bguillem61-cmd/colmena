@@ -57,9 +57,9 @@ if "-" not in version:  # las que llevan guion (0.1.0-rc1, 0.0.0-<revisión>) so
     solo_puestos = not claves and not v["fuentes"]
     if solo_puestos and not (perfil and red["contratos"].get("registro")):
         malos.append("herramientas/versiones.json no lleva claves y cmd/red/red.json no tiene un contrato Registro donde los puestos aprueben "
-                     "versiones: quien instale esta no recibiría nunca un aviso de seguridad. Cómo crear las claves: despliegue/PASOS.md")
+                     "versiones: quien instale esta no recibiría nunca un aviso de seguridad. Cómo crear las claves: despliegue/REDES-DE-PRUEBA.md")
     if not solo_puestos and (len(set(claves)) != 3 or len(claves) != 3 or not all(re.fullmatch(r"[0-9a-f]{64}", x) for x in claves)):
-        malos.append("herramientas/versiones.json necesita las tres claves públicas de versión, distintas, o ninguna. Cómo crearlas: despliegue/PASOS.md")
+        malos.append("herramientas/versiones.json necesita las tres claves públicas de versión, distintas, o ninguna. Cómo crearlas: despliegue/REDES-DE-PRUEBA.md")
     if not solo_puestos and (not v["fuentes"] or not all(x.startswith("https://") for x in v["fuentes"])):
         malos.append("herramientas/versiones.json necesita en «fuentes» la dirección https donde se publicarán los avisos de versión")
     if "@" not in v["contacto"]:
@@ -73,6 +73,11 @@ if "-" not in version:  # las que llevan guion (0.1.0-rc1, 0.0.0-<revisión>) so
         malos.append("en los textos legales falta rellenar: " + ", ".join(huecos))
     elif any(x in f.read_text() for f in pathlib.Path("web/dist/assets").glob("*.js") for x in ("[EMPRESA]", "[COMPANY]", "[CORREO", "E-MAIL]")):
         malos.append("web/dist está construida con los textos legales de antes: hay que volver a construirla")
+    pagina = pathlib.Path("web/dist/index.html")
+    if perfil and pagina.exists():  # sin ella, la página se fiaría de la lista de puestos y puertas que le diera quien la enseñara
+        dentro = re.search(r'<script id="red" type="application/json">(.*?)</script>', pagina.read_text(), re.S)
+        if not dentro or json.loads(dentro[1]) != red:
+            malos.append("la página no lleva dentro esta red: (cd web && npm run publicar)")
 if malos:
     sys.exit(f"construir: la versión {version} no se puede hacer:\n  - " + "\n  - ".join(malos))
 REVISAR

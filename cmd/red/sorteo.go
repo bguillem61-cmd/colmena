@@ -47,6 +47,9 @@ const (
 
 // --- Presentarse ---
 
+// horaDeQuienSePresenta es la de este ordenador. Solo en las pruebas va atrasada (atraso_pruebas.go).
+var horaDeQuienSePresenta = time.Now
+
 func sillaPresentarse(ctx context.Context, args []string) error {
 	op := opciones("silla presentarse")
 	datos := op.String("datos", "", "carpeta de datos con tu cartera")
@@ -95,10 +98,11 @@ func sillaPresentarse(ctx context.Context, args []string) error {
 	if p, err := leerPapeles(carpeta); err == nil && es(p, r, u, sobre.Dir(w.Cuenta())) {
 		fmt.Println("Ya te habías presentado con esta cuenta y este servidor: tu candidatura sigue valiendo.")
 	} else {
-		if time.Now().Unix() >= r.Corte {
+		ahora := horaDeQuienSePresenta()
+		if ahora.Unix() >= r.Corte {
 			return fmt.Errorf("llegas tarde: las candidaturas se cerraron el %s", fechaCorta(r.Corte))
 		}
-		s, err := nacer.Presentarse(w, r, u, time.Now().UnixMilli())
+		s, err := nacer.Presentarse(w, r, u, ahora.UnixMilli())
 		if err != nil {
 			return err
 		}

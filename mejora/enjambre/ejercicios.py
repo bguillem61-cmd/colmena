@@ -11,9 +11,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from comun import azar_publico as ap
@@ -22,6 +23,7 @@ from entrenar import formatos as fo
 
 RATO = 900  # segundos que puede tener ya la ronda al abrir: fabricar 24.000 ejercicios en un servidor pequeño tarda minutos
 SERIE = Path(__file__).resolve().parents[1] / "datos" / "grande"
+NO = "NO SON: "
 
 
 class NoSon(Exception):
@@ -78,6 +80,23 @@ def comprobar(conf: dict, aspirante=None, procesos=1) -> int:
     return n
 
 
+def aparte(conf: dict, aspirante: str, trabajo: Path):
+    """Lo mismo en otro proceso, que tarda alrededor de medio minuto y mientras se puede ir abriendo la IA. Devuelve con qué se espera a lo que diga: lanza NoSon si no son los que tocan."""
+    f = trabajo / "mirar.json"
+    f.write_text(json.dumps(conf), encoding="utf-8")
+    p = subprocess.Popen([sys.executable, "-s", "-m", "enjambre.ejercicios", str(f), "--de", aspirante, "--procesos", str(min(4, os.cpu_count() or 1))],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", cwd=SERIE.parents[1])
+
+    def dice() -> str:
+        t = p.communicate()[0].strip().rpartition("\n")[2]
+        if p.returncode == 1 and t.startswith(NO):
+            raise NoSon(t.removeprefix(NO))
+        if p.returncode:
+            raise RuntimeError(f"no he podido mirar si los ejercicios son los que tocan: {t}")
+        return t
+    return dice
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("carpeta", type=Path, help="la de una carrera, o su mesa.json")
@@ -88,7 +107,7 @@ def main() -> int:
     try:
         n = comprobar(json.loads(f.read_text(encoding="utf-8")), a.de, a.procesos)
     except NoSon as e:
-        print(f"NO SON: {e}", file=sys.stderr)
+        print(f"{NO}{e}", file=sys.stderr)
         return 1
     print(f"son los que salen de la ronda {n}")
     return 0

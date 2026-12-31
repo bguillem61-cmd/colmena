@@ -14,13 +14,17 @@ import (
 
 	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
-// deAspirantes: en estas pruebas son de aspirantes las que se llaman «aspirante N», y N es lo que pesan. De las que se llaman «aspirante conocida N», lo que hicieron cuentas que ya enseñaban a la IA de la red.
+// deAspirantes: en estas pruebas son de aspirantes las que se llaman «aspirante N», y N es lo que pesan. De las que se llaman «aspirante conocida N», lo que hizo la cuenta que la abrió, que ya enseñaba a la IA de
+// la red.
 func deAspirantes(r *premios.Registros) (p Peso, si bool) {
 	n, si := strings.CutPrefix(r.Conf.Nombre, "aspirante ")
 	if x, con := strings.CutPrefix(n, "conocida "); con {
-		p.Con, _ = strconv.ParseInt(x, 10, 64)
+		n, _ := strconv.ParseInt(x, 10, 64)
+		p.Ya = map[common.Address]int64{r.Cadena[0].Quien: n}
 	} else {
 		p.Todas, _ = strconv.ParseInt(n, 10, 64)
 	}
@@ -229,5 +233,85 @@ func TestComprobarAUnaAspiranteCedeElTurno(t *testing.T) {
 	}
 	if s, err := g.Hecha(suya.ID, suya.Ultimo(), 0, 9999); err != nil || s.T == 0 {
 		t.Error("y no se recuerda:", err)
+	}
+}
+
+// Ataque: una cuenta que sí enseñaba antes a la IA de la red abre muchas carreras de aspirantes para llenar los sitios y que no quepa la de los demás. Solo le cuenta la que más pesa.
+func TestUnaCuentaNoLlenaLosSitios(t *testing.T) {
+	var us []string
+	for i := range 6 {
+		us = append(us, vigilar(t, abiertaPor(t, fmt.Sprint("aspirante conocida ", 1000+i), quien("quien ataca"), 1)).URL)
+	}
+	buena := abiertaPor(t, "aspirante conocida 5", quien("de verdad"), 1)
+	us = append(us, vigilar(t, buena).URL)
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Limites, x.Aspirante = mesas(us...), &Limites{Total: 1 << 30, Carreras: 9, Suelta: 1 << 20, Ajenas: 2, Peticion: 5 * time.Second, Vuelta: 20 * time.Second}, deAspirantes
+	})
+	g.Paso(t.Context())
+	g.Paso(t.Context())
+	if g.escritosDe(buena.ID) == 0 {
+		t.Error("la buena se ha quedado sin sitio")
+	}
+	enteras := 0
+	for _, u := range g.Todas() {
+		if g.escritosDe(u.Conf.ID) > 0 {
+			enteras++
+		}
+	}
+	if enteras != 2 {
+		t.Errorf("se guardan enteras %d", enteras)
+	}
+}
+
+// Ataque: muchas carreras inventadas con cadenas largas. Las cadenas se tienen en la memoria, y en un servidor de 1 GB no cabrían: entre las de las aspirantes no pasan de un tope, y se quedan las que más pesan.
+func TestLasCadenasDeAspirantesNoLlenanLaMemoria(t *testing.T) {
+	ctx := t.Context()
+	var us []string
+	ids := map[string]string{}
+	var una int64 // lo que ocupa la cadena de una
+	pon := func(nombre, abre string, pasos int) {
+		c := abiertaPor(t, nombre, quien(abre), pasos)
+		us, ids[nombre] = append(us, vigilar(t, c).URL), c.ID
+		if i, err := os.Stat(filepath.Join(c.Dir, premios.FApuntes)); err == nil && pasos == 30 {
+			una = max(una, i.Size())
+		}
+	}
+	for i := range 6 {
+		pon(fmt.Sprint("aspirante ", 100+i), fmt.Sprint("cualquiera ", i), 30)
+	}
+	pon("aspirante conocida 5", "de verdad", 30)
+	pon("de la red", "puesto 1", 60)
+	l := &Limites{Total: 1 << 30, Carreras: 9, Suelta: 1 << 20, Ajenas: 5, CadenasAjenas: una * 5 / 2, Peticion: 5 * time.Second, Vuelta: 20 * time.Second}
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Limites, x.Reservada, x.Aspirante = mesas(us...), l, delPuesto("puesto 1"), deAspirantes
+	})
+	ocupa := func(id string) int64 {
+		i, err := os.Stat(filepath.Join(g.c.Dir, id, premios.FApuntes))
+		if err != nil {
+			return 0
+		}
+		return i.Size()
+	}
+	for vuelta := range 4 {
+		g.Paso(ctx)
+		n := int64(0)
+		for nombre, id := range ids {
+			if strings.HasPrefix(nombre, "aspirante") {
+				n += ocupa(id)
+			}
+		}
+		if n > l.CadenasAjenas+una/3 { // el primer apunte de cada una entra siempre
+			t.Fatalf("vuelta %d: ocupan %d, y el tope es %d", vuelta, n, l.CadenasAjenas)
+		}
+	}
+	entera := func(nombre string) bool {
+		u, ok := g.La(ids[nombre])
+		return ok && len(u.Registros.Cadena) >= 30
+	}
+	if !entera("aspirante conocida 5") || !entera("aspirante 105") || entera("aspirante 100") {
+		t.Errorf("no se quedan las que más pesan (cada cadena ocupa %d): %v %v %v", una, entera("aspirante conocida 5"), entera("aspirante 105"), entera("aspirante 100"))
+	}
+	if u, ok := g.La(ids["de la red"]); !ok || len(u.Registros.Cadena) != 60 {
+		t.Error("la de la IA de la red no está entera")
 	}
 }

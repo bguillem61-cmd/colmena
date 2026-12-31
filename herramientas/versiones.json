@@ -1,5 +1,5 @@
 {
-  "aviso": "Solo datos públicos. claves: las tres claves públicas ed25519 (hex) que firman los avisos de versión, y fuentes: direcciones https de version-firmada.json. Están vacías a propósito: así el programa solo ofrece las versiones que aprueban los nueve puestos de su red, y nadie más puede publicar una. Quien las rellene tiene que poner las tres y al menos una fuente. contacto: correo de quien publica. Sin contacto, o con las claves a medias, construir.sh se niega a hacer una versión pública. Cómo crear las claves: despliegue/PASOS.md.",
+  "aviso": "Solo datos públicos. claves: las tres claves públicas ed25519 (hex) que firman los avisos de versión, y fuentes: direcciones https de version-firmada.json. Están vacías a propósito: así el programa solo ofrece las versiones que aprueban los nueve puestos de su red, y nadie más puede publicar una. Quien las rellene tiene que poner las tres y al menos una fuente. contacto: correo de quien publica. Sin contacto, o con las claves a medias, construir.sh se niega a hacer una versión pública. Cómo crear las claves: despliegue/REDES-DE-PRUEBA.md.",
   "claves": [],
   "fuentes": [],
   "contacto": ""

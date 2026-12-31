@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"colmena/interno/carreras"
 	"colmena/interno/libro"
@@ -176,7 +177,11 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 		if c.Reglas.Red.Contratos.Registro == "" {
 			return nil, nil
 		}
-		return conNota(ctx, c.Reglas, c.Cadena, c.Traer, g, &anunciadas{}, e)
+		v := anunciadas{}
+		if err := v.leer(ctx, c.Cadena, time.Now(), 0); err != nil {
+			return nil, err
+		}
+		return v.conNota(ctx, c.Reglas, c.Traer, g, e), nil
 	}}
 	hoy := elegir(ctx, g, c.Reglas, inicios, e, nota)
 	if suyo == nil {

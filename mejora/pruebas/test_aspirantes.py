@@ -21,8 +21,8 @@ def test_sale_la_que_trae_el_programa(cual, tmp_path):
     o += ["--vocabulario", a["vocabulario"], "--nombre", a["nombre"], "--tarjeta", str(a["pide"]["tarjeta_gb"]), "--memoria", str(a["pide"]["memoria_gb"])]
     assert asp.main(["preparar", *o, "--salida", str(tmp_path / "asp.json")]) == 0
     assert (tmp_path / "asp.json").read_bytes() == b
-    # Los niveles que elige «gimnasio elegir», y los ajustes de siempre, son los de la grande.
-    assert asp.tareas_de(MEJORA / "datos" / "grande" / "elegidas-red.json") == json.loads(a["tareas"])
+    # Los niveles que elige «gimnasio elegir», y los ajustes de siempre, son los de la grande. La pequeña practica cosas más fáciles.
+    assert (asp.tareas_de(MEJORA / "datos" / "grande" / "elegidas-red.json") == json.loads(a["tareas"])) == (cual == "qwen3.6-35b-a3b")
 
 
 @pytest.mark.parametrize("tareas", [{"n_queens": [1]}, {"shortest_path": [1]}, {"palindrome_generation": [77]}, {"no_existe": [1]}])

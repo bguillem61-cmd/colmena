@@ -53,26 +53,28 @@ type Config struct {
 
 // Limites que protegen al puesto.
 type Limites struct {
-	Total    int64         // bytes de todos los registros juntos, tal como se guardan
-	Prestado int64         // lo mismo mientras nadie de este servidor firme cuentas con ellos y solo se guarden por si hacen falta; 0 = Total
-	Cadenas  int64         // y entonces, bytes de las cadenas de todas: se tienen también en la memoria, donde ocupan algo más de la mitad; 0 = sin tope
-	Libre    int64         // bytes que se dejan siempre libres en el disco, para lo demás que hace un puesto
-	Carreras int           // las que se guardan a la vez, con todo
-	Seguidas int           // de las que abre una misma cuenta; 0 = sin tope
-	Sueltas  int           // las que no tienen sitio reservado: de esas solo se guarda la cadena
-	Suelta   int64         // bytes de la cadena de una suelta
-	Ajenas   int           // las de aspirantes que se guardan con todo, por semana; las demás, como las sueltas, y tres veces más. 0 = ninguna
-	Ajeno    int64         // bytes de todas las de aspirantes juntas; 0 = sin tope
-	EnBalde  int64         // bytes que se le aguantan en un DIA a una misma red sin que sirvan para nada; 0 = sin tope
-	Peticion time.Duration // lo que se espera a que alguien conteste entero
-	Vuelta   time.Duration // lo que se le dedica a cada uno en una vuelta
-	Tanteo   time.Duration // y a quien todavía no ha enseñado ninguna que valga; 0 = lo mismo que a los demás
-	Python   time.Duration // lo que se espera a que acabe la comprobación, además de un segundo por cada 50 KB guardados
+	Total    int64 // bytes de todos los registros juntos, tal como se guardan
+	Prestado int64 // lo mismo mientras nadie de este servidor firme cuentas con ellos y solo se guarden por si hacen falta; 0 = Total
+	Cadenas  int64 // y entonces, bytes de las cadenas de todas: se tienen también en la memoria, donde ocupan algo más de la mitad; 0 = sin tope
+	Libre    int64 // bytes que se dejan siempre libres en el disco, para lo demás que hace un puesto
+	Carreras int   // las que se guardan a la vez, con todo
+	Seguidas int   // de las que abre una misma cuenta; 0 = sin tope
+	Sueltas  int   // las que no tienen sitio reservado: de esas solo se guarda la cadena
+	Suelta   int64 // bytes de la cadena de una suelta
+	Ajenas   int   // las de aspirantes que se guardan con todo, por semana; las demás, como las sueltas, y tres veces más. 0 = ninguna
+	Ajeno    int64 // bytes de todas las de aspirantes juntas; 0 = sin tope
+	// CadenasAjenas son los bytes de las cadenas de todas las de aspirantes, que están también en la memoria; 0 = sin tope. Si se sabe cuánta hay, no pasan de la dieciseisava parte.
+	CadenasAjenas int64
+	EnBalde       int64         // bytes que se le aguantan en un DIA a una misma red sin que sirvan para nada; 0 = sin tope
+	Peticion      time.Duration // lo que se espera a que alguien conteste entero
+	Vuelta        time.Duration // lo que se le dedica a cada uno en una vuelta
+	Tanteo        time.Duration // y a quien todavía no ha enseñado ninguna que valga; 0 = lo mismo que a los demás
+	Python        time.Duration // lo que se espera a que acabe la comprobación, además de un segundo por cada 50 KB guardados
 }
 
 // LimitesNormales. Con las respuestas de los cuatro equipos del 30 de diciembre, comprimidas, cada mil millones de fichas son 0,44 GB; cada equipo que no pare
 // en toda la semana escribe unos 800 millones. Manda el disco libre, y el tope es por si a alguien le da por llenarlo.
-var LimitesNormales = Limites{Total: 100 << 30, Libre: 8 << 30, Carreras: 48, Seguidas: 12, Sueltas: 4, Suelta: 32 << 20, Ajenas: 10, Ajeno: 25 << 30, EnBalde: 64 << 20,
+var LimitesNormales = Limites{Total: 100 << 30, Libre: 8 << 30, Carreras: 48, Seguidas: 12, Sueltas: 4, Suelta: 32 << 20, Ajenas: 10, Ajeno: 25 << 30, CadenasAjenas: 256 << 20, EnBalde: 64 << 20,
 	Peticion: time.Minute, Vuelta: 5 * time.Minute, Tanteo: 20 * time.Second, Python: 2 * time.Hour}
 
 // Comprobada es lo que dice «enjambre.cadena comprobar» de unos registros: que cuadran, hasta qué apunte, y qué notas no son las del corrector.
@@ -231,6 +233,9 @@ func Nueva(c Config) (*Guarda, error) {
 	}
 	if c.Memoria > 0 {
 		g.l.Cadenas = c.Memoria / 8
+		if g.l.CadenasAjenas > 0 {
+			g.l.CadenasAjenas = min(g.l.CadenasAjenas, c.Memoria/16)
+		}
 	}
 	if libre, err := descarga.Libre(c.Dir); g.l.Prestado < 0 {
 		if g.l.Prestado = (int64(min(libre, 1<<60)) + g.ocupa) / -g.l.Prestado; err != nil || g.l.Total > 0 && g.l.Prestado > g.l.Total {

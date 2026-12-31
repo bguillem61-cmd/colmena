@@ -120,13 +120,12 @@ func PesoDe(r *libro.Reglas, ensenaban func(e uint32) *libro.Ensenaban) func(*pr
 			antes = ensenaban(e)
 		}
 		p.Semana = e
-		dichas, con := x.Dichas(), map[common.Address]int64{}
-		for d, n := range dichas {
-			if p.Todas += n; antes != nil && antes.De[d] > 0 && x.Firmo(d) { // quien abre una carrera puede escribir en ella que han enseñado otros
-				con[d] = n
+		p.Ya = map[common.Address]int64{}
+		for d, n := range x.Dichas() {
+			if p.Todas += n; antes != nil && min(n, antes.De[d]) > 0 && x.Firmo(d) { // quien abre una carrera puede escribir en ella que han enseñado otros
+				p.Ya[d] = min(n, antes.De[d])
 			}
 		}
-		p.Con = antes.Respaldo(con)
 		return p, true
 	}
 }
@@ -176,11 +175,11 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 	if len(falta) > 0 && a.ahora().Unix() < hora+diasRegistros*a.c.Red.Perfil.Dia {
 		return nil, errors.Join(append(slices.Collect(maps.Values(falta)), ErrTodavia)...)
 	}
-	l := slices.Collect(maps.Values(por))
-	l = slices.DeleteFunc(l, func(k candidata) bool { return falta[k.r.Conf.Aspirante] != nil || len(k.s.Unidades) < minCuentas })
+	maps.DeleteFunc(por, func(ia string, k candidata) bool { return falta[ia] != nil || len(k.s.Unidades) < minCuentas })
+	l, apoyan := slices.Collect(maps.Values(por)), apoyos(h, por)
 	slices.SortFunc(l, func(a, b candidata) int {
-		x, y := a.s, b.s
-		return cmp.Or(cmp.Compare(h.Respaldo(y.Unidades), h.Respaldo(x.Unidades)), cmp.Compare(y.T, x.T), cmp.Compare(a.r.Conf.Aspirante, b.r.Conf.Aspirante))
+		x, y := a.r.Conf.Aspirante, b.r.Conf.Aspirante
+		return cmp.Or(cmp.Compare(apoyan[y], apoyan[x]), cmp.Compare(b.s.T, a.s.T), cmp.Compare(x, y))
 	})
 	var r []DeAspirante
 	for _, k := range l[:min(len(l), maxExaminadas)] {
@@ -188,6 +187,23 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 		r = append(r, DeAspirante{k.r.Conf.Aspirante, Examinable{Carrera: k.r.Conf.ID, Apunte: x.ID, Huella: x.Huella, Unidades: k.s.Unidades}, h.Respaldo(k.s.Unidades)})
 	}
 	return r, nil
+}
+
+// apoyos es el respaldo de cada una si lo de cada cuenta contara solo en la que más ha enseñado. Si contara en todas, una sola cuenta con historia llenaría con las suyas los sitios del examen.
+func apoyos(antes *libro.Ensenaban, por map[string]candidata) map[string]int64 {
+	donde := map[common.Address]string{}
+	for ia, k := range por {
+		for d, n := range k.s.Unidades {
+			if y, hay := donde[d]; !hay || n > por[y].s.Unidades[d] || n == por[y].s.Unidades[d] && ia < y {
+				donde[d] = ia
+			}
+		}
+	}
+	l := map[string]int64{}
+	for d, ia := range donde {
+		l[ia] += antes.Respaldo(map[common.Address]int64{d: por[ia].s.Unidades[d]})
+	}
+	return l
 }
 
 // --- La que cobra ---
@@ -244,7 +260,7 @@ func (m miraAspirantes) notasDe(ctx context.Context, e uint32) (l []*notas.Aprob
 	return l, nil
 }
 
-// cobra dice cuál cobra una semana y con qué (libro.Reglas.Cobra). red es lo que se paga por enseñar a la IA de la red.
+// cobra dice cuál cobra una semana y con qué (libro.Reglas.Cobra). red es lo que se paga por enseñar a la IA de la red. Cuál es sale de las notas, y solo se miran los registros de esa.
 func (m miraAspirantes) cobra(ctx context.Context, e uint32, red *libro.Ensenanza) (q laQueCobra) {
 	l, err := m.notasDe(ctx, e)
 	if err != nil || len(l) == 0 {
@@ -258,51 +274,61 @@ func (m miraAspirantes) cobra(ctx context.Context, e uint32, red *libro.Ensenanz
 		return laQueCobra{falta: err}
 	}
 	for _, n := range l {
-		x, visto, err := m.loDe(ctx, e, n)
+		mejora, err := notas.SinLoYaDicho(ctx, n, func(ctx context.Context, w uint32) (*notas.Aprobada, error) { return m.c.NotaDe(ctx, n.Aspirante, w) })
 		if err != nil {
 			return laQueCobra{falta: err}
 		}
-		if x != nil {
-			con.Aspirantes, q.visto = append(con.Aspirantes, *x), max(q.visto, visto)
-		}
+		con.Aspirantes = append(con.Aspirantes, libro.DeAspirante{Aspirante: n.Aspirante, Carrera: n.Carrera, Ultimo: n.Apunte, Nota: n.Sha256, Mejora: mejora, Supera: n.Supera, Respaldo: n.Respaldo})
 	}
 	p, err := m.presupuesto(ctx, e)
 	if err != nil {
 		return laQueCobra{falta: err}
 	}
-	k := m.r.Cobra(p, &con)
-	if k == nil {
-		return laQueCobra{}
+	for {
+		k, i := m.r.Cobra(p, &con)
+		if k == nil {
+			return laQueCobra{}
+		}
+		if i < 0 {
+			q.x, q.d, q.antes = &tipos.EnsenadoAspirante{ID: k.Aspirante, Carrera: k.Carrera, Ultimo: k.Ultimo, Nota: k.Nota}, con.Aspirantes, con.Antes
+			return q
+		}
+		unidades, visto, err := m.unidades(ctx, e, con.Aspirantes[i])
+		if err != nil {
+			return laQueCobra{falta: err}
+		}
+		if q.visto = max(q.visto, visto); unidades == nil {
+			con.Aspirantes = slices.Delete(con.Aspirantes, i, i+1)
+		} else {
+			con.Aspirantes[i].Unidades = unidades
+		}
 	}
-	q.x = &tipos.EnsenadoAspirante{ID: k.Aspirante, Carrera: k.Carrera, Ultimo: k.Ultimo, Nota: k.Nota}
-	q.d, q.antes = con.Aspirantes, con.Antes
-	return q
 }
 
-// loDe es lo que se enseñó a una aspirante en la carrera de su nota, y desde cuándo se tiene. Solo hasta lo que se examinó: lo que venga detrás lo escribe quien lleva la carrera, y podría enseñar a cada
+// unidades es lo que se enseñó a una aspirante en la carrera de su nota, y desde cuándo se tiene. Solo hasta lo que se examinó: lo que venga detrás lo escribe quien lleva la carrera, y podría enseñar a cada
 // puesto un final distinto. nil: esa carrera no vale.
-func (m miraAspirantes) loDe(ctx context.Context, e uint32, n *notas.Aprobada) (*libro.DeAspirante, int64, error) {
-	mejora, err := notas.SinLoYaDicho(ctx, n, func(ctx context.Context, w uint32) (*notas.Aprobada, error) { return m.c.NotaDe(ctx, n.Aspirante, w) })
-	if err != nil {
-		return nil, 0, err
-	}
+func (m miraAspirantes) unidades(ctx context.Context, e uint32, x libro.DeAspirante) (map[common.Address]int64, int64, error) {
 	desde, hasta, corte := tramoDe(m.r, e)
-	u, ok := m.g.La(n.Carrera)
+	m.g.Pide(x.Carrera) // tiene una nota: que no le falte sitio
+	u, ok := m.g.La(x.Carrera)
 	if ok {
-		u.Registros, ok = u.Registros.Hasta(n.Apunte)
+		u.Registros, ok = u.Registros.Hasta(x.Ultimo)
 	}
 	if !ok {
-		return nil, 0, sinRegistros{n.Carrera}
+		return nil, 0, sinRegistros{x.Carrera}
 	}
 	r := u.Registros
-	if r.Conf.Aspirante != n.Aspirante || r.Cadena[len(r.Cadena)-1].Ms >= corte {
+	if r.Conf.Aspirante != x.Aspirante || r.Cadena[len(r.Cadena)-1].Ms >= corte {
 		return nil, 0, nil
 	}
 	s, err := semanaDe(ctx, m.c, r, e, desde, hasta, m.semana)
 	if err != nil || s == nil {
 		return nil, 0, err
 	}
-	return &libro.DeAspirante{Aspirante: n.Aspirante, Carrera: s.Carrera, Ultimo: s.Ultimo, Nota: n.Sha256, Mejora: mejora, Supera: n.Supera, Unidades: s.Unidades}, max(s.Visto, u.VistoHasta(len(r.Cadena))), nil
+	if s.Unidades == nil {
+		return nil, 0, nil
+	}
+	return s.Unidades, max(s.Visto, u.VistoHasta(len(r.Cadena))), nil
 }
 
 // sinRegistros: aquí no están enteros los registros de la carrera de una nota.
@@ -329,7 +355,10 @@ func (a *Asiento) miraAspirantes() miraAspirantes {
 		if a.c.Red.Contratos.Registro == "" || a.c.Cadena == nil || a.c.Traer == nil {
 			return nil, nil // en esta red no hay notas
 		}
-		return conNota(ctx, a.r, a.c.Cadena, a.c.Traer, a.c.Carreras, &a.anunciadas, e)
+		if err := a.anunciadas.leer(ctx, a.c.Cadena, a.ahora(), a.t.Copiar); err != nil {
+			return nil, err
+		}
+		return a.anunciadas.conNota(ctx, a.r, a.c.Traer, a.c.Carreras, e), nil
 	}, presupuesto: func(ctx context.Context, e uint32) (*big.Int, error) {
 		c, fin := context.WithTimeout(ctx, a.t.Peticion)
 		defer fin()
@@ -337,10 +366,12 @@ func (a *Asiento) miraAspirantes() miraAspirantes {
 	}}
 }
 
-// anunciadas son las aprobaciones que se han anunciado en la cadena, por orden, y lo que se sabe de las que son la nota de una aspirante.
+// anunciadas son las aprobaciones que se han anunciado en la cadena, por orden, y lo que se sabe de las que son la nota de una aspirante. Una nota no se aprueba sin anunciarla antes: preguntar por cada
+// aspirante de la que alguien abra una carrera sería dejar que cualquiera agotase las consultas a la cadena de los puestos.
 type anunciadas struct {
-	mu sync.Mutex
-	l  []anunciada
+	mu    sync.Mutex
+	leido time.Time
+	l     []anunciada
 }
 
 type anunciada struct {
@@ -349,24 +380,21 @@ type anunciada struct {
 	sha, uri  string
 	leida     bool
 	aspirante string // vacío si es otra cosa
+	semana    uint32
 }
 
-// conNota da los nombres de las aspirantes que pueden tener una nota aprobada de una semana: las que tienen aquí alguna carrera de esa semana y las de las aprobaciones que se anunciaron entonces. Con lo segundo
-// a todos les sale la misma lista, conozcan o no a esas aspirantes.
-func conNota(ctx context.Context, r *libro.Reglas, k cadena.Lector, traer vigencias.Traer, g *carreras.Guarda, v *anunciadas, e uint32) (l []string, err error) {
-	desde, hasta, _ := tramoDe(r, e)
-	for _, u := range g.Todas() {
-		if u.Conf.Aspirante != "" && u.Registros.Tiene(desde, hasta) {
-			l = append(l, u.Conf.Aspirante)
-		}
-	}
+// leer las que falten, si hace rato de la última vez.
+func (v *anunciadas) leer(ctx context.Context, k cadena.Lector, ahora time.Time, cada time.Duration) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if !v.leido.IsZero() && ahora.Sub(v.leido) < cada {
+		return nil
+	}
 	c, fin := context.WithTimeout(ctx, time.Minute)
 	defer fin()
 	nuevas, err := k.Acciones(c, len(v.l))
 	if err != nil {
-		return nil, fmt.Errorf("no puedo leer qué notas se han aprobado: %w", err)
+		return fmt.Errorf("no puedo leer qué notas se han aprobado: %w", err)
 	}
 	for _, x := range nuevas {
 		y := anunciada{caduca: x.Caduca, leida: true}
@@ -376,12 +404,32 @@ func conNota(ctx context.Context, r *libro.Reglas, k cadena.Lector, traer vigenc
 		}
 		v.l = append(v.l, y)
 	}
+	v.leido = ahora
+	return nil
+}
+
+// tiene dice si se ha anunciado la nota de una aspirante en una semana, aunque no se consiga su fichero.
+func (v *anunciadas) tiene(aspirante string, e uint32) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	clave := notas.ClaveDe(aspirante, e)
+	return slices.ContainsFunc(v.l, func(x anunciada) bool { return x.clave == clave })
+}
+
+// conNota da los nombres de las aspirantes que pueden tener una nota aprobada de una semana. El de cada una va en el fichero de su nota; si no se consigue, quizá sea de una de la que aquí hay registros.
+func (v *anunciadas) conNota(ctx context.Context, r *libro.Reglas, traer vigencias.Traer, g *carreras.Guarda, e uint32) (l []string) {
+	for _, u := range g.Todas() {
+		if u.Conf.Aspirante != "" && v.tiene(u.Conf.Aspirante, e) {
+			l = append(l, u.Conf.Aspirante)
+		}
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	c, fin := context.WithTimeout(ctx, time.Minute)
+	defer fin()
 	for i := range v.l {
 		x := &v.l[i]
-		if x.caduca < r.FinEpoca(e) || x.caduca >= r.Madura(e) {
-			continue // la nota de una semana se anuncia cuando ha acabado y se aprueba antes de cerrar sus cuentas
-		}
-		if !x.leida {
+		if !x.leida && x.caduca >= r.FinEpoca(e) && x.caduca < r.Madura(e+4) { // la nota de una semana se anuncia cuando ha acabado, y se aprueba antes de cerrar sus cuentas
 			b, err := vigencias.Pedir(c, traer, x.sha, "")
 			if err != nil && x.uri != "" {
 				b, err = vigencias.Pedir(c, traer, x.sha, x.uri)
@@ -390,15 +438,15 @@ func conNota(ctx context.Context, r *libro.Reglas, k cadena.Lector, traer vigenc
 				continue // de lo que no aparece no se sabe ni lo que era. Si llegó a aprobarse, lo tienen las puertas de quienes lo firmaron
 			}
 			if n, err := notas.Leer(b); err == nil && x.clave == notas.ClaveDe(n.Aspirante, n.Semana) {
-				x.aspirante = n.Aspirante
+				x.aspirante, x.semana = n.Aspirante, n.Semana
 			}
 			x.leida = true
 		}
-		if x.aspirante != "" {
+		if x.aspirante != "" && x.semana == e {
 			l = append(l, x.aspirante)
 		}
 	}
-	return l, nil
+	return l
 }
 
 // miAspirante es la que cobra una semana según este puesto. Si falta algo para saberlo, espera lo mismo que a los registros de la IA de la red, y después se cierra sin ella: lo de la IA de la red no espera a
@@ -533,6 +581,17 @@ func (a *Asiento) historiaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensen
 }
 
 func (a *Asiento) buscarHistoriaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensenaban, error) {
+	if e < libro.EpocasHistoria {
+		return nil, nil
+	}
+	c, fin := context.WithTimeout(ctx, a.t.Peticion)
+	proxima, err := a.c.Cadena.ProximaEpoca(c)
+	if fin(); err != nil {
+		return nil, err
+	}
+	if proxima <= e-libro.EpocasHistoria { // con la de una semana anterior saldría otra cosa que al hacer las cuentas
+		return nil, fmt.Errorf("la época %d, que dice quién enseñaba, todavía no se ha cerrado", e-libro.EpocasHistoria)
+	}
 	return historiaDeEnsenar(e, func(w uint32) (*libro.Resumen, error) {
 		r, err := a.cuentasPagadas(ctx, w)
 		if errors.Is(err, errSinPagar) {

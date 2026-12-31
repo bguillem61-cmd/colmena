@@ -77,3 +77,15 @@ def test_la_de_siempre():
     """Sin aspirante, lo que practica la IA con la que nació la red."""
     nombre, tareas, cuantos = ej.de_quien()
     assert nombre == "" and cuantos == 24000 and tareas == asp.tareas_de(MEJORA / "datos" / "grande" / "elegidas-red.json")
+
+
+def test_en_otro_proceso_mientras_se_abre_la_ia(suya, tmp_path):
+    """El equipo no espera a que acabe para ir abriendo la IA, pero no empieza sin saber lo que dice. Que no se haya podido mirar no es que la carrera esté mal."""
+    c = abrir(suya, tmp_path)
+    bien = ej.aparte(c, str(suya / "asp.json"), tmp_path)
+    assert bien() == f"son los que salen de la ronda {c['nombre'].split()[1]}"
+    mal = ej.aparte(c | {"azar": "7a" * 32}, str(suya / "asp.json"), tmp_path)
+    with pytest.raises(ej.NoSon, match="no son los que salen de su azar"):
+        mal()
+    with pytest.raises(RuntimeError, match="no he podido mirar"):
+        ej.aparte(c, str(tmp_path / "no está.json"), tmp_path)()

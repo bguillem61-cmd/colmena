@@ -79,18 +79,20 @@ def probar(x: Prueba, dia: int, equipos: int) -> int:
             x.nota("a Ana se le va la luz, y la carrera sigue con la mesa de Luis", True, f"del paso {p} al {mira(u['luis'])['paso']}")
 
     # Los puestos comprueban las carreras con las que pagan: también que lo que practican salga de la de antes.
-    una = van[3]  # la de la aspirante en la segunda semana
+    una = van[2]  # la de la IA de la red en la segunda semana. De las aspirantes solo guardan lo que escribieron los equipos si les sobra disco, y en una máquina apurada no se comprueban
     comprobada = lambda c: next((n for n in s.serv for l in x.texto(n).splitlines() if "registros de una carrera comprobados" in l and c["id"] in l), None)
-    x.hasta("los puestos comprueban las de la segunda semana", lambda: comprobada(van[2]) and comprobada(una), 7 * dia, s.vivos)
+    x.hasta("los puestos comprueban la de la segunda semana", lambda: comprobada(una), 7 * dia, s.vivos)
     x.nota("ninguna deja de cuadrar", not any("no cuadran" in x.texto(n) for n in s.serv))
     d = next(x.d.glob(f"{comprobada(una)}/**/carreras/{una['id']}"))
     x.nota("queda apuntado que sus ejercicios son los que tocan", json.loads((d / "ejercicios.json").read_text()) == una["banco"])
+    miden = [json.loads(f.read_text()) for f in x.d.glob(f"[abc]/**/carreras/{una['id']}/niveles.json")]
+    x.nota("y los puestos que la han comprobado han medido lo mismo", miden and all(m == miden[0] for m in miden), f"{len(miden)} servidores, {miden[0]['pasos']} pasos: " + ", ".join(f"{t} {n}, {100 * b // r} de cada 100" for t, n, r, b, _ in miden[0]["medidas"] if r >= 64))
     otra = x.d / "cambiada" / una["id"]
     shutil.copytree(d, otra)
     shutil.copytree(d.parent / una["sigue_a"], otra.parent / una["sigue_a"])
     mira_lista = ("import json,sys; from pathlib import Path; from enjambre import registros as g; d=Path(sys.argv[1]); c=json.loads((d/'mesa.json').read_text()); exec(sys.argv[4]); "
                   "(d/'ejercicios.json').unlink(missing_ok=True); g._los_que_tocan(d, c, sys.argv[2], None, sys.argv[3])")
-    prueba = lambda cambio: subprocess.run([sys.executable, "-c", mira_lista, otra, x.d / "aspirante" / "asp.json", f"{s.gen}:{7 * dia}:{dia}", cambio], cwd=dv.MEJORA, capture_output=True, text=True)
+    prueba = lambda cambio: subprocess.run([sys.executable, "-c", mira_lista, otra, x.d / "red" / "asp.json", f"{s.gen}:{7 * dia}:{dia}", cambio], cwd=dv.MEJORA, capture_output=True, text=True)
     bien, mal = prueba("pass"), prueba("t = next(iter(c['sondeo'])); c['tareas'][t] = c['sondeo'].pop(t)")
     x.nota("con la lista que sale de la anterior cuadra, y con otra no", bien.returncode == 0 and "OJO" not in bien.stderr and "no es lo que sale" in mal.stderr, (mal.stderr.strip().splitlines() or [""])[-1][-120:] + bien.stderr[-300:])
     return cs.acaba_bien(x)

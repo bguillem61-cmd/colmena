@@ -69,6 +69,14 @@ func (a *Asiento) notaDeIA(ctx context.Context, aspirante string, e uint32) (*no
 	if hay && (v.firme || a.ahora().Before(v.hasta)) && (v.firme || a.ahora().Unix() < a.r.Madura(e)) {
 		return v.n, nil
 	}
+	if aspirante != "" {
+		if err := a.anunciadas.leer(ctx, a.c.Cadena, a.ahora(), a.t.Copiar); err != nil {
+			return nil, err
+		}
+		if !a.anunciadas.tiene(aspirante, e) {
+			return nil, nil
+		}
+	}
 	c, fin := context.WithTimeout(ctx, 4*a.t.Peticion)
 	defer fin()
 	n, firme, err := notas.DeLaSemana(c, a.c.Red, a.c.Cadena, a.c.Traer, e, a.r.Madura(e), aspirante)

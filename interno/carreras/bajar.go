@@ -908,6 +908,9 @@ func (g *Guarda) hacerHueco(n, ms int64) error {
 // cabeCadena mira que las cadenas quepan en la memoria, para que un servidor pequeño no se caiga por hacer un favor. Si no caben se van primero las que puede abrir cualquiera y después las más viejas de las que
 // ya están pagadas enteras; y si no queda ninguna de esas, lo que no se guarda es lo nuevo: lo más viejo es lo primero que se va a pagar. Las que puede abrir cualquiera no pasan entre todas de la cuarta parte.
 func (g *Guarda) cabeCadena(k *carrera, r *premios.Registros, n int64) error {
+	if _, ajena := g.deAspirante(r); ajena {
+		return g.cabeCadenaAjena(k, r, n)
+	}
 	if g.l.Cadenas <= 0 || !g.prestado() {
 		return nil
 	}
@@ -926,7 +929,7 @@ func (g *Guarda) cabeCadena(k *carrera, r *premios.Registros, n int64) error {
 	suelta, sueltas := !g.reservada(r), n
 	for _, u := range g.Todas() {
 		x := g.carrera(u.Conf.ID)
-		if x == nil {
+		if _, ajena := g.deAspirante(u.Registros); x == nil || ajena {
 			continue
 		}
 		i, err := os.Stat(filepath.Join(x.dir, premios.FApuntes))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Los servidores, en máquinas virtuales como las que alquilan Akamai, DigitalOcean y Vultr: nacen con el primer arranque de verdad, contestan, se apagan y vuelven solos.
 
-Se siguen los pasos de despliegue/PASOS.md con despliegue/ensayo.py y despliegue/nube.py TAL COMO SON: no se cambia ni una línea ni una dirección. Lo que cambia es adónde llevan los
+Se siguen los pasos de despliegue/REDES-DE-PRUEBA.md con despliegue/ensayo.py y despliegue/nube.py TAL COMO SON: no se cambia ni una línea ni una dirección. Lo que cambia es adónde llevan los
 nombres: en esta máquina y en las virtuales, api.linode.com, api.digitalocean.com, api.vultr.com, github.com, raw.githubusercontent.com, los tres accesos a Arbitrum y el servidor de
 certificados de Let's Encrypt son sitios de aquí, con un certificado de una autoridad inventada que solo conocen estas máquinas.
 
@@ -680,7 +680,7 @@ class Prueba:
         s.procesos.append(subprocess.Popen([str(x) for x in o], stdout=open(s.d / f"{nombre}.log", "ab"), stderr=subprocess.STDOUT, **k))
 
     def ensayo(s, *o, plazo=2400, vale=(0,)):
-        """Las órdenes de PASOS.md, tal como están escritas allí."""
+        """Las órdenes de REDES-DE-PRUEBA.md, tal como están escritas allí."""
         t, sale = time.time(), []
         p = subprocess.Popen([sys.executable, "despliegue/ensayo.py", *map(str, o)], cwd=s.A, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
         corta = threading.Timer(plazo, p.kill)
@@ -814,7 +814,7 @@ class Prueba:
         return r.returncode == 0, r.stdout + r.stderr
 
     def comprar_a_mano(s, i):
-        """PASOS.md, «Con un servidor de OVH»: quien despliega saca una línea; la dueña compra la máquina, entra en ella, pega la línea y espera a leer HECHO; y se apunta la dirección."""
+        """REDES-DE-PRUEBA.md, «Con un servidor de OVH»: quien despliega saca una línea; la dueña compra la máquina, entra en ella, pega la línea y espera a leer HECHO; y se apunta la dirección."""
         ok, dice = s.nube("crear", i)
         linea = next((l for l in dice.splitlines() if l.startswith("echo ")), "")
         if not paso(f"nube.py crear {i}: da la línea que hay que pegar, de {len(linea)} letras", ok and linea, dice):
@@ -860,7 +860,7 @@ class Prueba:
         return h
 
     def en_la_red(s, c):
-        """Los pasos 5 y 6 de PASOS.md: la copia de las llaves, el dinero de las comisiones, los contratos y la orden firmada."""
+        """Los pasos 5 y 6 de REDES-DE-PRUEBA.md: la copia de las llaves, el dinero de las comisiones, los contratos y la orden firmada."""
         rpc = lambda m, *p: json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8545", json.dumps({"jsonrpc": "2.0", "id": 1, "method": m, "params": p}).encode(), {"Content-Type": "application/json"}), timeout=20))["result"]
         ok, dice = s.ensayo("copia-llaves")
         paso("ensayo.py copia-llaves: los nueve puestos, cerrados para la dueña", ok, dice)

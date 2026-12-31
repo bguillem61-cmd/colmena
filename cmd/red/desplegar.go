@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math/big"
 	"net"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -23,6 +25,7 @@ import (
 	"colmena/interno/libro"
 	"colmena/interno/perfil"
 	"colmena/interno/sobre"
+	"colmena/web"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -82,7 +85,7 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	dura := fs.Int64("dura-dias", 0, "solo con --perfil local: simula una moneda de ensayo que termina a los tantos días")
 	cerrada := fs.Int64("cerrada-dias", 0, "solo con --perfil local: la moneda nace cerrada y se abre sola a los tantos días del contrato, como mucho 365")
 	dia := fs.Int64("dia", 0, "cuántos segundos dura un día del contrato. Con --perfil ensayo-cerrado, de 12 (normal) a 600 y múltiplo de 6; con --perfil local, de 3 (normal) a 60 y múltiplo de 3")
-	rutaCopia := fs.String("copia", "", "copia de las llaves de los nueve puestos (ensayo.py copia-llaves); obligatoria para el definitivo")
+	rutaCopia := fs.String("copia", "", "copia de las llaves de los nueve puestos (ensayo.py copia-llaves); obligatoria para el definitivo si no es con --aceptan")
 	trabajo := fs.String("trabajo", "", "el manifiesto, la campaña y el banco de ejercicios de la red, separados por comas (con --ia, solo la campaña y el banco): si con ellos no se abriera un puesto, no se crea nada; obligatorio para el definitivo")
 	si := fs.Bool("si", false, "no preguntar antes de gastar")
 	estimar := fs.Bool("solo-estimar", false, "dice lo que costaría y no envía nada")
@@ -249,6 +252,11 @@ func correrDesplegar(ctx context.Context, args []string) error {
 		}
 		contarEstimacion(cfg, e)
 		return nil
+	}
+	if definitivo {
+		if l := huecosLegales(web.Dist); len(l) > 0 {
+			return fmt.Errorf("la página que lleva este programa, la que enseñarán los servidores de la red, no dice quién responde: le falta %s. No se ha creado nada", strings.Join(l, ", "))
+		}
 	}
 	// El fichero se reserva antes de gastar: descubrir después que no se puede escribir saldría caro.
 	if err := reservar(*salida); err != nil {
@@ -496,6 +504,23 @@ func seAbrenCon(b [3][]byte) error {
 		return fmt.Errorf("con esos ejercicios no se abriría ninguno de los nueve puestos: %w. No se ha creado nada", err)
 	}
 	return nil
+}
+
+var reHueco = regexp.MustCompile(`\[(?:EMPRESA|COMPANY|NIF|TAX|DIRECCIÓN|ADDRESS|REGISTR|TELÉFONO|PHONE|CORREO|E-MAIL|PRIVACY E|SECURITY E)[A-ZÁÉÍÓÚÑ ,-]*\]`)
+
+// huecosLegales son los datos de quién responde que siguen sin rellenar en una página construida.
+func huecosLegales(dist fs.FS) (l []string) {
+	fs.WalkDir(dist, ".", func(ruta string, _ fs.DirEntry, err error) error {
+		if err == nil && strings.HasSuffix(ruta, ".js") {
+			b, _ := fs.ReadFile(dist, ruta)
+			for _, x := range reHueco.FindAll(b, -1) {
+				l = append(l, string(x))
+			}
+		}
+		return nil
+	})
+	slices.Sort(l)
+	return slices.Compact(l)
 }
 
 func servidoresDistintos(l []string) int {

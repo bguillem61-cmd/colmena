@@ -9,12 +9,15 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// DeAspirante es lo que se enseñó esa semana a una aspirante que supera a la IA de la red, ya comprobado (interno/asiento). Cuenta lo que hay hasta el apunte que se examinó: hasta ahí lo tienen todos
-// los puestos, y a todos les sale lo mismo.
+// DeAspirante es lo que se enseñó esa semana a una aspirante que supera a la IA de la red. Cuenta lo que hay hasta el apunte que se examinó: hasta ahí lo tienen todos los puestos, y a todos les sale lo
+// mismo.
 type DeAspirante struct {
 	Aspirante, Carrera, Ultimo, Nota string
-	Mejora, Supera                   int64                    // las de su nota, en milésimas de punto. La mejora, sin lo que ya dijeron sus notas anteriores
-	Unidades                         map[common.Address]int64 // por cuenta
+	Mejora, Supera                   int64 // las de su nota, en milésimas de punto. La mejora, sin lo que ya dijeron sus notas anteriores
+	Respaldo                         int64 // el que dice su nota; se usa solo si no se saben sus unidades
+	// Unidades por cuenta, ya comprobadas (interno/asiento). nil: no se han mirado. Solo hacen falta las de la que cobra: para saber cuál es basta con las notas, que las firmaron seis puestos. Así, quien
+	// esconda los registros de la suya no deja sin cobrar a otra.
+	Unidades map[common.Address]int64
 }
 
 // Ensenaban es lo que enseñó cada cuenta a la IA de la red en la última semana, siete o más antes, en la que alguien cobró por eso. Cuentas nuevas se hacen las que se quieran, y trabajo se puede inventar:
@@ -57,38 +60,47 @@ func PorAspirante(presupuesto, ue *big.Int, respaldo, meta, mejora int64) *big.I
 	return u
 }
 
-// aspirante hace las cuentas de la que cobra, que es la que más saca. nil si ninguna saca nada.
+// cobra dice qué aspirante cobra, que es la que más saca, y qué. nil: ninguna. mirar es el sitio de una de la que hacen falta las unidades para saberlo, o -1.
 //
 // De cada una se paga lo que ha mejorado con lo que se le ha enseñado aquí, y solo por lo que supera a las que tienen al menos su respaldo. Lo que aprende una es público: así, quien lo copia en otra no
 // cobra por ello, y tampoco se lo quita a la primera, aunque a la copia le salga una nota algo mejor.
-func (r *Reglas) aspirante(presupuesto *big.Int, red *Ensenado, en *Ensenanza) (k *PagoAspirante) {
+func (r *Reglas) cobra(presupuesto *big.Int, red *Ensenado, en *Ensenanza) (k *PagoAspirante, mirar int) {
 	if en == nil || en.Antes == nil || red == nil {
-		return nil
+		return nil, -1
 	}
-	for _, x := range en.Aspirantes {
-		y := &PagoAspirante{Aspirante: x.Aspirante, Carrera: x.Carrera, Ultimo: x.Ultimo, Nota: x.Nota, Semana: en.Antes.Semana, R: en.Antes.Respaldo(x.Unidades)}
-		if y.Cuentas, y.T = porCuentas(x.Unidades); len(y.Cuentas) < r.MinCuentas() {
+	respaldo := func(x DeAspirante) int64 {
+		if x.Unidades == nil {
+			return x.Respaldo
+		}
+		return en.Antes.Respaldo(x.Unidades)
+	}
+	mirar = -1
+	for i, x := range en.Aspirantes {
+		y := &PagoAspirante{Aspirante: x.Aspirante, Carrera: x.Carrera, Ultimo: x.Ultimo, Nota: x.Nota, Semana: en.Antes.Semana, R: respaldo(x)}
+		if y.Cuentas, y.T = porCuentas(x.Unidades); x.Unidades != nil && len(y.Cuentas) < r.MinCuentas() {
 			continue
 		}
 		var otra int64
 		for _, z := range en.Aspirantes {
-			if z.Aspirante != x.Aspirante && en.Antes.Respaldo(z.Unidades) >= y.R {
+			if z.Aspirante != x.Aspirante && respaldo(z) >= y.R {
 				otra = max(otra, z.Supera)
 			}
 		}
 		y.Mejora = min(max(min(x.Mejora, x.Supera-otra), 0), MaxMejora)
 		y.U = PorAspirante(presupuesto, red.U, y.R, r.Red.Perfil.Ensenar.Meta, y.Mejora)
 		if y.U.Sign() > 0 && (k == nil || y.U.Cmp(k.U) > 0 || y.U.Cmp(k.U) == 0 && y.Aspirante < k.Aspirante) {
-			k = y
+			if k, mirar = y, -1; x.Unidades == nil {
+				mirar = i
+			}
 		}
 	}
-	return k
+	return k, mirar
 }
 
-// Cobra dice qué aspirante cobraría con lo que se puede crear esa semana. nil si ninguna.
-func (r *Reglas) Cobra(presupuesto *big.Int, en *Ensenanza) *PagoAspirante {
+// Cobra dice qué aspirante cobraría con lo que se puede crear esa semana. mirar: ver cobra.
+func (r *Reglas) Cobra(presupuesto *big.Int, en *Ensenanza) (k *PagoAspirante, mirar int) {
 	ensenar, _ := r.partir(presupuesto)
-	return r.aspirante(ensenar, r.ensenado(ensenar, en), en)
+	return r.cobra(ensenar, r.ensenado(ensenar, en), en)
 }
 
 // porCuentas ordena por dirección las cuentas que han enseñado algo, y suma lo de todas.

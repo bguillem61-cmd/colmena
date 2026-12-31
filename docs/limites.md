@@ -4,13 +4,14 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 
 ## Control
 
-- El primer día la empresa del proyecto lleva los 9 puestos que aprueban los pagos, las puertas de entrada, la mesa en la que
-  se enseña a la IA, los equipos que contestan a personas, la web, las claves con las que se publica el programa y las que dan
-  órdenes a sus servidores. Los 9 puestos protegen de averías, no de la propia empresa.
-- Están en 3 servidores, con 3 puestos cada uno. Quien robara un servidor entero podría frenar los pagos durante un año o más, y
-  los otros 6 puestos no podrían echarlo. Mientras no caduquen otros puestos no podría crear pagos falsos. Cuando caducan, son
-  para quien más ha trabajado de quienes los pidan: si solo los pide él, acabaría mandando. Por eso, antes del
-  primer pago se reparten en 5 servidores, 2 como mucho en cada uno.
+- Los 9 puestos que aprueban los pagos salen de un sorteo entre quienes ya habían trabajado. Lo que se sortea es una cuenta, no una persona:
+  quien haya enseñado con varias cuentas y un servidor en cada una puede sacar varios puestos. Con tres frena los pagos; con seis, manda.
+  Para que le salgan más hace falta más trabajo de verdad, pero nadie puede comprobar que las nueve sean personas distintas.
+- Quien lanza la red pone las reglas de ese sorteo: desde cuándo cuenta el trabajo, qué carreras y qué cuentas quedan fuera. Se publican
+  antes y después no se tocan. También hace la primera versión del programa, y responde de la página.
+- Si alguno de los nueve deja su servidor apagado los primeros 40 días, nadie puede ocupar su sitio hasta el primer pago. La red aguanta que
+  falten tres. Con cuatro, los pagos esperan.
+- Todavía no ha nacido ninguna red así con gente de fuera. En las de prueba, las personas del sorteo éramos nosotros.
 - Desde el día 372, tres personas que hayan trabajado cada una un poco más que las demás pueden frenar los pagos, y desde el 555, siete
   pueden quedarse con la red. La salida es la mayoría, y solo desde el día 548: si firman cuentas que suman más de la mitad de todo lo
   ganado trabajando, cambian los nueve puestos en el momento (`red silla rescate`).
@@ -208,6 +209,8 @@ cualquiera:
     y 3,1 al seguir instrucciones escritas. Una así puede pasar sin que se vea hasta que se junte con otras. Lo hemos probado en simulación, no con la IA grande.
   - **Que no decida uno solo.** Quien haga la mayor parte del trabajo de enseñar decide qué se aprende, y es quien más sale en el sorteo para examinar. Podría
     cambiar a su gusto la IA de todos en unas tres semanas (calculado), si tres puestos no lo paran.
+- Cualquiera puede presentar otra IA para que ocupe el sitio de la de ahora, y la examinan los mismos que enseñan a la de ahora. Si a menos de dos les cabe en su ordenador, no tiene nota y no puede ganar,
+  aunque sea mejor. Examinarla son hasta cuatro veces más respuestas que examinar a la de ahora (calculado), y solo se examinan tres por semana.
 - Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: si cambia entero, durante unos días hacen falta otros 20 GB o más
   de disco. Si no caben los dos, o el nuevo pide más memoria de la que tienes, el programa te lo dice y deja de trabajar.
 - El día del cambio, la web puede estar un rato sin contestar: los equipos cierran un modelo y abren el otro, y lo hacen todos a la vez. Si alguno
@@ -298,7 +301,7 @@ cualquiera:
   carrera de cuatro equipos del 30 de diciembre, y multiplicado). Con el disco casi lleno no esperan tanto: borran lo de las semanas pagadas y lo de las que ya han
   comprobado con todo lo que entra en ellas, y para rehacer esas cuentas hay que pedírselo a un puesto con más sitio. Así, un servidor de 25 GB aguanta los tres puestos,
   veinte ordenadores trabajando y diez equipos enseñando sin parar, que son unos treinta a ocho horas al día; uno de 50 GB, unos treinta y seis sin parar (calculado; la
-  cuenta, en [PASOS.md](../despliegue/PASOS.md)). Si aun así no cabe, lo dice en su registro y sus puestos no pueden hacer esas cuentas. Y si eso les pasa a cuatro de los
+  cuenta, en [REDES-DE-PRUEBA.md](../despliegue/REDES-DE-PRUEBA.md)). Si aun así no cabe, lo dice en su registro y sus puestos no pueden hacer esas cuentas. Y si eso les pasa a cuatro de los
   nueve, por enseñar no cobra nadie hasta que se arregle.
 - Una puerta sin puestos guarda esos registros mientras estén por cobrar, unas siete semanas: 2,5 GB por equipo que no pare. Usa como mucho la mitad del disco que tenía libre al arrancar, o la cuarta parte si contesta.
   Si no cabe todo, guarda lo más viejo, que es lo primero que se paga: con 25 GB de disco, lo de unos cuatro equipos sin parar; con 100, lo de unos dieciocho. También tiene un
@@ -404,10 +407,11 @@ cualquiera:
 - Millones de ordenadores solo se han simulado. Con los discos y repasos de hoy el límite real está entre cientos y
   unos pocos miles.
 - Los nueve puestos usan el mismo programa: un fallo suyo afectaría a todos a la vez.
-- **Los servidores con los que se quiere abrir irán en OVH, Akamai y Vultr.** El 31 de diciembre de 2026 los encendimos de verdad en Vultr, los tres: nacieron solos y contestaron en 89 a 131 segundos. Uno
+- **Los servidores de nuestras redes de prueba van en OVH, Akamai y Vultr.** El 31 de diciembre de 2026 los encendimos de verdad en Vultr, los tres: nacieron solos y contestaron en 89 a 131 segundos. Uno
   perdido del todo se recuperó desde la copia de las llaves. En OVH y en Akamai no se ha encendido ninguno: el reparto definitivo solo se ha probado en máquinas virtuales.
-- El día de la apertura solo se ha ensayado. Todos los pasos, con los ajustes definitivos, en una sola máquina (`pruebas/dia_de_la_apertura.py`). Y los de los servidores, también en Vultr. Siempre con una
-  cadena nuestra, no con la pública. El ensayo encontró dos fallos que habrían dejado inservible una moneda ya creada. Están arreglados.
+- El día en que nace la red solo se ha ensayado: todos los pasos, con los ajustes definitivos, en una sola máquina y con una cadena de mentira
+  (`pruebas/dia_de_la_apertura.py`). El sorteo, la aceptación y la señal de los nueve se han visto además en servidores alquilados por nosotros en
+  nueve países, con una moneda de prueba.
 
 ## Instalación
 

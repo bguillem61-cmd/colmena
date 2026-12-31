@@ -200,48 +200,55 @@ func (x *aula) conNotas(p *publicos) {
 	}
 }
 
-// aprobarNota apunta en el Registro la de una semana: de la IA de la red, o de una aspirante.
-func (x *aula) aprobarNota(p *publicos, e uint32, c *falsa.Carrera, mejora, supera int64) string {
+// aprobarNota apunta en el Registro la de una semana: de la IA de la red, o de una aspirante. Se examinó hasta ese apunte; si no se dice, hasta el último.
+func (x *aula) aprobarNota(p *publicos, e uint32, c *falsa.Carrera, mejora, supera, respaldo int64, apunte ...string) string {
 	x.t.Helper()
 	conf, err := premios.LeerConf(c.Conf)
 	if err != nil {
 		x.t.Fatal(err)
 	}
 	de := func(que string) string { return sobre.ID([]byte(que + c.ID)) }
-	n := notas.Nota{V: 1, Red: strings.ToLower(x.r.Red.Contratos.Liquidador), Semana: e, Carrera: c.ID, Apunte: c.Ultimo(), Despues: de("lo aprendido"), Ronda: 1, Examen: de("el examen"), Donde: "https://ejemplo.invalid/x",
-		Mejora: mejora, Aspirante: conf.Aspirante, Supera: supera}
+	n := notas.Nota{V: 1, Red: strings.ToLower(x.r.Red.Contratos.Liquidador), Semana: e, Carrera: c.ID, Apunte: append(apunte, c.Ultimo())[0], Despues: de("lo aprendido"), Ronda: 1, Examen: de("el examen"), Donde: "https://ejemplo.invalid/x",
+		Mejora: mejora, Aspirante: conf.Aspirante, Supera: supera, Respaldo: respaldo}
 	if _, err := notas.Leer(n.Fichero()); err != nil {
 		x.t.Fatal(err)
 	}
 	p.poner(n.Fichero())
 	sha, _ := hex.DecodeString(sobre.ID(n.Fichero()))
-	if err := x.mem.Aprobar(x.t.Context(), notas.ClaveDe(conf.Aspirante, e), [32]byte(sha), ""); err != nil {
+	clave := notas.ClaveDe(conf.Aspirante, e)
+	if err := errors.Join(x.mem.Anunciar(x.t.Context(), cadena.Accion{Valor: new(big.Int), Datos: cadena.DatosDeAprobar(clave, [32]byte(sha), ""), Caduca: x.reloj.ahora().Unix() + x.r.Red.Perfil.Dia}),
+		x.mem.Aprobar(x.t.Context(), clave, [32]byte(sha), "")); err != nil {
 		x.t.Fatal(err)
 	}
 	return sobre.ID(n.Fichero())
 }
 
-// conAspiranteQueCobra es una red en la que en la semana 7 hay una carrera de la IA de la red y dos de aspirantes con nota. En la 0 cobraron por enseñar a la de la red dos cuentas, y una de ellas enseña ahora
-// a la mejor aspirante.
-func conAspiranteQueCobra(t *testing.T, ciegos, rotos []int) (x *aula, p *publicos, mejor, otra, red *falsa.Carrera, nota string) {
-	una, dos := falsa.IA("una"), falsa.IA("dos")
+// enLaSemana7 es una red en la que por enseñar a su IA cobraron en la semana 0 dos cuentas, a (300) y b (100), y que en la 7 le enseña otra vez.
+func enLaSemana7(t *testing.T, ciegos, rotos []int, ias ...aspirantes.Aspirante) (x *aula, p *publicos, red *falsa.Carrera, u string) {
 	p = &publicos{m: map[string][]byte{}}
-	x = nuevaAula(t, func(y *perfil.Perfil) { y.Ensenar.Receta = recetaDeSiempre(t) }, conAspirantesMenos(&x, ciegos, rotos, una, dos))
+	x = nuevaAula(t, func(y *perfil.Perfil) { y.Ensenar.Receta = recetaDeSiempre(t) }, conAspirantesMenos(&x, ciegos, rotos, ias...))
 	x.conNotas(p)
-	_, u := x.carrera("la de la semana 0", x.r.Puestos[0], 0, 100) // a 300 y b 100
-	x.todas(u)
+	_, u0 := x.carrera("la de la semana 0", x.r.Puestos[0], 0, 100)
+	x.todas(u0)
 	x.epoca(0, x.nodos(3))
 	x.madurar(0)
 	x.hastaPagada(0, 60)
-	red, u0 := x.carrera("de la red", x.r.Puestos[1], 7, 60) // a 180 y b 60
+	red, u = x.carrera("de la red", x.r.Puestos[1], 7, 60) // a 180 y b 60
+	return x, p, red, u
+}
+
+// conAspiranteQueCobra es una red en la que en la semana 7 hay una carrera de la IA de la red y dos de aspirantes con nota. Una de las cuentas que cobraron antes enseña ahora a la mejor aspirante.
+func conAspiranteQueCobra(t *testing.T, ciegos, rotos []int) (x *aula, p *publicos, mejor, otra, red *falsa.Carrera, nota string) {
+	una, dos := falsa.IA("una"), falsa.IA("dos")
+	x, p, red, u0 := enLaSemana7(t, ciegos, rotos, una, dos)
 	mejor, u1 := x.ponen(una, "la mejor", 7, map[string]int{"b": 50, "d": 250, "e": 80})
 	otra, u2 := x.ponen(dos, "la otra", 7, map[string]int{"a": 500, "d": 500})
 	x.todas(u0, u1, u2)
 	x.reloj.en(max(x.r.Reglas.FinEpoca(7)+1, x.reloj.ahora().Unix()), 0)
 	x.pasos(2, time.Second)
-	x.aprobarNota(p, 7, red, 4000, 0)
-	nota = x.aprobarNota(p, 7, mejor, 6500, 7200)
-	x.aprobarNota(p, 7, otra, 300, 300)
+	x.aprobarNota(p, 7, red, 4000, 0, 0)
+	nota = x.aprobarNota(p, 7, mejor, 6500, 7200, 50) // de b, que entonces hizo 100
+	x.aprobarNota(p, 7, otra, 300, 300, 300)          // de a, que entonces hizo 300
 	x.alCorte(7)
 	x.alDia(7)
 	x.madurar(7)
@@ -454,12 +461,12 @@ func TestQueSigueAlSerLaDeLaRed(t *testing.T) {
 	if c := sigue(); c != "" {
 		t.Errorf("sin ninguna nota sigue a %.12s…", c)
 	}
-	x.aprobarNota(p, 1, c1, 5000, 6000)
+	x.aprobarNota(p, 1, c1, 5000, 6000, 0)
 	x.reloj.mas(10 * time.Second)
 	if c := sigue(); c != c1.ID {
 		t.Errorf("sigue a %.12s…, y la que tiene nota es %.12s…", c, c1.ID)
 	}
-	x.aprobarNota(p, 2, c2, 0, 0) // no superó a nadie
+	x.aprobarNota(p, 2, c2, 0, 0, 0) // no superó a nadie
 	x.reloj.mas(10 * time.Second)
 	if c := sigue(); c != c1.ID {
 		t.Errorf("sigue a %.12s…, que según su nota no superaba a la de la red", c)

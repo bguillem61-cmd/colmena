@@ -439,9 +439,10 @@ def correr(a) -> int:
         (trabajo / n).write_bytes(linea.pedir("GET", "/" + n))
         if fo.sha_fichero(trabajo / n) != sha:
             raise SystemExit(f"{n} no es el de la mesa")
+    mira = None
     if a.ejercicios_de is not None:
-        from .ejercicios import comprobar
-        dice(f"los ejercicios son los que salen de la ronda pública {comprobar(conf, a.ejercicios_de, min(4, os.cpu_count() or 1))}")
+        from .ejercicios import aparte
+        mira = aparte(conf, a.ejercicios_de, trabajo)
     man = json.loads((trabajo / "manifiesto.json").read_text(encoding="utf-8"))
     base, q4 = Path(a.base) if a.base else trabajo / "base", conf["ajustes"].get("formato") == "q4"
     if a.motor:
@@ -472,6 +473,8 @@ def correr(a) -> int:
               corrector=a.corrector or ("banco.gimnasio:corregir" if q4 else "comun.correctores:corregir"), filas=a.filas)
     if not aprender.igual_que_la_mesa(t, conf):
         raise SystemExit("el añadido de partida no sale igual que en la mesa")
+    if mira:
+        dice(f"los ejercicios {mira()}")
     t.afinar(dice)
     if a.medir:
         from . import primera_grande

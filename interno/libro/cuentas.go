@@ -232,6 +232,9 @@ func (r *Reglas) Cerrar(en Entrada) (*Cuentas, error) {
 		if err := en.Ensenanza.valen(en.Epoca); err != nil {
 			return nil, err
 		}
+		if _, mirar := r.Cobra(en.Presupuesto, en.Ensenanza); mirar >= 0 {
+			return nil, errors.New("no se sabe qué se enseñó a la aspirante que cobra")
+		}
 	}
 	if err := r.sabeJuzgar(en.Epoca); err != nil {
 		return nil, err
@@ -348,7 +351,7 @@ func (c *cierre) repartir() (*Cuentas, error) {
 		u.SetInt64(0)
 	}
 	hayEnsenado := k.Ensenado != nil && k.Ensenado.U.Sign() > 0
-	k.Aspirante = r.aspirante(ensenar, k.Ensenado, c.en.Ensenanza)
+	k.Aspirante, _ = r.cobra(ensenar, k.Ensenado, c.en.Ensenanza)
 	switch {
 	case u.Sign() > 0 || hayEnsenado || k.Aspirante != nil:
 	case k.Nodos < r.MinCuentas():

@@ -121,7 +121,7 @@ func TestCuantoCobraUnaAspirante(t *testing.T) {
 		if err != nil {
 			t.Fatal(que, err)
 		}
-		if (r.Cobra(en.Presupuesto, en.Ensenanza) != nil) != (x.u > 0) {
+		if y, mirar := r.Cobra(en.Presupuesto, en.Ensenanza); (y != nil) != (x.u > 0) || mirar >= 0 {
 			t.Errorf("%s: no se sabe de antemano si cobraría", que)
 		}
 		en.Ensenanza.Aspirantes = nil
@@ -251,6 +251,34 @@ func TestCualCobra(t *testing.T) {
 				t.Errorf("%s: %+v", que, y)
 			}
 			slices.Reverse(en.Ensenanza.Aspirantes)
+		}
+		// Con lo que dicen las notas sale lo mismo, y no hay que mirar los registros de ninguna otra.
+		sin := *en.Ensenanza
+		sin.Aspirantes = nil
+		for _, y := range x.hay {
+			y.Respaldo, y.Unidades = en.Ensenanza.Antes.Respaldo(y.Unidades), nil
+			sin.Aspirantes = append(sin.Aspirantes, y)
+		}
+		y, mirar := r.Cobra(en.Presupuesto, &sin)
+		if x.cobra == "" {
+			if y != nil || mirar >= 0 {
+				t.Errorf("%s, solo con las notas: %+v %d", que, y, mirar)
+			}
+			continue
+		}
+		if y == nil || y.Aspirante != sha(x.cobra) || y.Mejora != x.mejora || mirar != slices.IndexFunc(x.hay, func(z libro.DeAspirante) bool { return z.Aspirante == sha(x.cobra) }) {
+			t.Errorf("%s, solo con las notas: %+v %d", que, y, mirar)
+			continue
+		}
+		en.Ensenanza = &sin
+		if _, err := r.Cerrar(en); err == nil {
+			t.Errorf("%s: se hacen cuentas sin saber qué se le enseñó", que)
+		}
+		if sin.Aspirantes[mirar].Unidades = x.hay[mirar].Unidades; func() bool {
+			k, err := r.Cerrar(en)
+			return err != nil || k.Aspirante == nil || k.Aspirante.Aspirante != sha(x.cobra)
+		}() {
+			t.Errorf("%s: no basta con mirar los registros de la que cobra", que)
 		}
 	}
 }
