@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q3",
-   "numero": 1798691775,
-   "modo": "ya",
-   "orden": "export PIDE=98691774960; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo viva; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; nproc; free -g | sed -n 2p; df -h /w | tail -1' 20; python3 -c 'print(\"hecho 98691774960\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "2f124fde02afd95ec12eab1303401497e7b6be4396d3cf7b42e982f0f65b908a"
-  },
-  {
-   "nombre": "q3",
    "numero": 1798691873,
    "modo": "ya",
    "orden": "export PIDE=98691867301; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 86-125-131-3.sslip.io 60113=8101 60293=8090; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -3' 60; python3 -c 'print(\"hecho 98691867301\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b6ad4258f25459e85686b5f7f9850ffae1ab4ac6eb7b472ce813437b231d506a"
+  },
+  {
+   "nombre": "q3",
+   "numero": 1798692021,
+   "modo": "ya",
+   "orden": "export PIDE=98692021030; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 5; python3 -c 'print(\"hecho 98692021030\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "fe52a91ac4909f89762dfbf6f21e4fd7354d52edf08aea047aebbb87f06dac82"
   }
  ]
 }
