@@ -26,6 +26,15 @@
    "paquete": "",
    "sha": "",
    "firma": "90d599aeaec05ca49feec8eb451ce04d20122e7770a4ca3c197b554d1225f374"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798706766,
+   "modo": "ya",
+   "orden": "export PIDE=98706765112; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader; nproc; free -g | sed -n 2p; df -h /w | tail -1'; python3 maquina.py lanza baja -- bash baja.sh; python3 -c 'print(\"hecho 98706765112\")'",
+   "paquete": "mandos/x1-1798706766.tgz",
+   "sha": "a6b16c94c49d8a33d5c5aa56292527b78be29771a86b3243202ffc4dea3af500",
+   "firma": "f41e51d514e751bcbd9dc809cad9ecb00d6f097be731275cc585569e28c5a836"
   }
  ]
 }
