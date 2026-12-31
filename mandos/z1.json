@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798699525,
-   "modo": "ya",
-   "orden": "export PIDE=98699524859; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -5 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-260; tail -2 /w/mesa2/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-260' 30; python3 -c 'print(\"hecho 98699524859\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "269944a26baf5180967c600cef8ce325d316fd50a14edb3795019e549a7a0daf"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798699782,
    "modo": "ya",
    "orden": "export PIDE=98699781854; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'curl -s http://127.0.0.1:8101/v1/mesas | python3 -c \"\nimport json,sys,base64\nfor s in json.load(sys.stdin)[\\\"sobres\\\"]:\n    c=json.loads(base64.urlsafe_b64decode(s[\\\"c\\\"]+\\\"==\\\")); print(c[\\\"carrera\\\"][:12],c[\\\"url\\\"],c[\\\"ms\\\"])\n\"; date +%s; curl -s -m 5 http://127.0.0.1:8090/config | head -c 300; tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 30; python3 -c 'print(\"hecho 98699781854\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z1-1798700262.tgz",
    "sha": "217614ab028197adb8249d72d338be45b4bbe33c42ba58575f4f4c58ce59c557",
    "firma": "693fb17dcb483b66b2d72396c42f51e0b6ea458e90d76729cdc91a13f0c7995b"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798700307,
+   "modo": "ya",
+   "orden": "export PIDE=98700307106; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 /w/verdad/dev.py' 80; python3 -c 'print(\"hecho 98700307106\")'",
+   "paquete": "mandos/z1-1798700307.tgz",
+   "sha": "664ce2ff4e048eee7ee9a5c45d1aad48d8ff5e53178e62bcd98c359fabd103d1",
+   "firma": "47f0548690728f960523e8902e1e6258f9d95af704cdb056fb80bda1a3572a40"
   }
  ]
 }
