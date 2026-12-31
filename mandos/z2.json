@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798695811,
-   "modo": "ya",
-   "orden": "export PIDE=98695811206; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-6:])\nP' 30; python3 -c 'print(\"hecho 98695811206\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "9604d9cd428ef2e16fe0e8764650eee0c54733f994b8247799658d7132a57c9d"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798695932,
    "modo": "ya",
    "orden": "export PIDE=98695931688; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-4:])\nP' 30; python3 -c 'print(\"hecho 98695931688\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z2-1798696237.tgz",
    "sha": "a6ffd239810d589e020fca5219444b0b7039e9fb408c6d3df4f966eb88f377b5",
    "firma": "583f3faa457e4f39c5d31e1cdb10f42cf12e606e892c86f1848cfcd4f1ad5b8e"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798696283,
+   "modo": "ya",
+   "orden": "export PIDE=98696277873; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://142-126-82-146.sslip.io:35153 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://142-126-82-146.sslip.io:35167 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98696277873\")'",
+   "paquete": "mandos/z2-1798696283.tgz",
+   "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
+   "firma": "be9768ba5a44df879e723c0770e20c55af161a28c21d3c2f4be919482b1a0acd"
   }
  ]
 }
