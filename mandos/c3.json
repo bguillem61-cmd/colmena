@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798676729,
-   "modo": "ya",
-   "orden": "export PIDE=98676729327; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -5 | cut -c1-600; tail -3 /w/resultados/c3.txt | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98676729327\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "86d016adc5bb27fe5bfe66d6db1083beed3c7cb3b536b1bd5903afc32790ee8d"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798676846,
    "modo": "ya",
    "orden": "export PIDE=98676845711; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/ensena/registro.txt | cut -c1-260; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/ensena/ensenar/registro.txt | grep '\"'\"'^\\[ \\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -8 | cut -c1-400; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98676845711\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c3-1798676995.tgz",
    "sha": "b9c75468994f6f87f4cb61574f8b1db2a6122c31db9ccb31fce199d9fc103dbf",
    "firma": "a5ab7c9f2c9827554a9f58ce90d8c8446c396144f90e4b828e5f2e50284ddd8b"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798677113,
+   "modo": "ya",
+   "orden": "export PIDE=98677084957; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -6 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu,pcie.link.gen.current --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98677084957\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "4f5531b1ee33c449f0a005baaa6b318d2ec5d7ffb5d674f613d4c6bad63497f7"
   }
  ]
 }
