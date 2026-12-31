@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697199,
-   "modo": "ya",
-   "orden": "export PIDE=98697198795; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE '\"'\"'pagad|pagos|cuentas publ|WARN|ERROR'\"'\"' /w/r/verdad/serv-a.log | tail -3 | sed '\"'\"'s/time=2026-12-31T//; s/level=INFO msg=//'\"'\"' | cut -c1-260' 30; python3 -c 'print(\"hecho 98697198795\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "a9a68da4f61c66648811235a196b8637c2720a86c1fccb79254bdcd4d3651e82"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697260,
    "modo": "ya",
    "orden": "export PIDE=98697259492; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-5:])\nprint([json.loads(l) for l in open(d+\"sucesos.jsonl\") if \"echa\" in l or \"fuera\" in l][-2:])\nP' 30; python3 -c 'print(\"hecho 98697259492\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b0028974d8e855e622106e2a414330e85bb4487a680934b0ead5a10eff9e3cb1"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798697647,
+   "modo": "ya",
+   "orden": "export PIDE=98697646831; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json,time\nd=\"/w/mesa/mesas/propia/\"\nfor l in open(d+\"repartos.jsonl\").readlines()[-14:]:\n    x=json.loads(l); print({k:(v[:10] if isinstance(v,str) else (len(v) if isinstance(v,list) else v)) for k,v in x.items()})\nP\ndate +%s' 30; python3 -c 'print(\"hecho 98697646831\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "eb004a26d667d594d36c5b5a4e4ccc09f8c4bfc59b26a17eaa3674a6afcdd09c"
   }
  ]
 }
