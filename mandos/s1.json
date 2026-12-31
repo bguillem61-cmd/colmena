@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798684788,
-   "modo": "ya",
-   "orden": "export PIDE=98684787824; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'find /w/serv/a -maxdepth 4 -type d | head -40; for d in $(find /w/serv/a -name apuntes.jsonl -printf \"%h\\n\" | head -12); do echo \"$d $(wc -l < $d/apuntes.jsonl) $(ls $d | wc -l) $(du -sh $d | cut -f1)\"; done; ls -la /w/serv/a/*/ | head -30 | cut -c1-110' 25; python3 -c 'print(\"hecho 98684787824\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "c765725df4b8d6a7855ed953addd8b4637b00da1eb88a5c48d8f834fc0af5291"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798684807,
    "modo": "ya",
    "orden": "export PIDE=98684806527; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        n=0\n        for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n        print(\"total\",n)\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP\ntail -2 /w/r/verdad/mesa.log | cut -c1-200' 25; python3 -c 'print(\"hecho 98684806527\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "fc7993e22c15cf7eae4b422048ae3f6f54a5ffc3254264e0d58401a8ac195c7c"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798685051,
+   "modo": "ya",
+   "orden": "export PIDE=98685050366; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    c=json.load(open(m)); print(m, c[\"id\"][:12],\"sigue\",str(c.get(\"sigue_a\"))[:12],\"minutos\",c[\"ajustes\"][\"minutos\"], \"final\", c[\"relevo\"].get(\"final\") if \"relevo\" in c else c[\"ajustes\"].get(\"relevo\",{}).get(\"final\"))\nP\ngrep -aE \"epoca=(4|5)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -5 | cut -c1-300' 25; python3 -c 'print(\"hecho 98685050366\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "879c0f012f6181266865c51c6a8e94007ebaa1ee203e140989ca91e091117c48"
   }
  ]
 }
