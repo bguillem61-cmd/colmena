@@ -33,6 +33,7 @@ type Buscador struct {
 	Fijas    []string                                              // las que dice la persona: si hay, solo esas
 	DeRed    []string                                              // «mesas» de red.json
 	Puertas  func() []string                                       // a las que se pregunta por más; nil = no se pregunta
+	Otras    func(context.Context) []string                        // si de esas no contesta ninguna: las que se anuncian en el contrato
 	Registro func(context.Context) ([]cadena.AnuncioPuerta, error) // las apuntadas en el contrato; nil = no se mira
 	Local    bool                                                  // pruebas en una sola máquina: valen las direcciones de aquí
 	Conocido func(sha string) (tipos.Manifiesto, bool)             // los modelos que trae este programa, por el sha256 de su manifiesto
@@ -495,11 +496,18 @@ func (b *Buscador) traer(ctx context.Context, u string, max int64) ([]byte, erro
 }
 
 // dePuertas pregunta a unas cuantas puertas qué mesas conocen.
-func (b *Buscador) dePuertas(ctx context.Context) (l []string) {
+func (b *Buscador) dePuertas(ctx context.Context) []string {
 	if b.Puertas == nil {
 		return nil
 	}
-	ps := b.Puertas()
+	l, contestan := b.preguntarPuertas(ctx, b.Puertas())
+	if !contestan && b.Otras != nil && ctx.Err() == nil {
+		l, _ = b.preguntarPuertas(ctx, b.Otras(ctx))
+	}
+	return l
+}
+
+func (b *Buscador) preguntarPuertas(ctx context.Context, ps []string) (l []string, contestan bool) {
 	h := enlace.NuevoHTTP(b.Local)
 	defer h.CloseIdleConnections()
 	ctx, fin := context.WithTimeout(ctx, 10*time.Second)
@@ -520,12 +528,13 @@ func (b *Buscador) dePuertas(ctx context.Context) (l []string) {
 			rand.Shuffle(len(r.Mesas), func(i, j int) { r.Mesas[i], r.Mesas[j] = r.Mesas[j], r.Mesas[i] })
 			mu.Lock()
 			defer mu.Unlock()
+			contestan = true
 			primero = append(primero, suyas...)
 			l = append(l, r.Mesas[:min(len(r.Mesas), 50)]...) // ninguna puerta puede llenar la lista ella sola
 		})
 	}
 	g.Wait()
-	return unicas(primero, l)
+	return unicas(primero, l), contestan
 }
 
 // dePuestos son las direcciones que anuncian, con su firma, las cuentas de los nueve puestos. Van delante: así nadie las tapa con cientos de mesas inventadas.

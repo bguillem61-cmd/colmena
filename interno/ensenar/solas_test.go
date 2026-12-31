@@ -11,6 +11,8 @@ import (
 	"io"
 	"log"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -536,5 +538,25 @@ func TestQueDiceUnaMesaQueSeCierraSola(t *testing.T) {
 		if s := reg.String(); !strings.Contains(s, "ha salido con 1") || strings.Count(s, "OSError: se ha roto algo") != 1 || strings.Contains(s, "===") {
 			t.Errorf("%q", s)
 		}
+	}
+}
+
+// Si ya no contesta ninguna de las puertas que se conocen, se pregunta a otras: las que se anuncian en el contrato. Mientras conteste una, no.
+func TestSiNoQuedanPuertasSeBuscanOtras(t *testing.T) {
+	da := func(s string) *httptest.Server {
+		x := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, s) }))
+		t.Cleanup(x.Close)
+		return x
+	}
+	muerta, vecina, vacia := da("{}"), da(`{"mesas":["http://203.0.113.7:8090"]}`), da(`{"mesas":[]}`)
+	muerta.Close()
+	veces := 0
+	b := &Buscador{Local: true, Puertas: func() []string { return []string{muerta.URL} }, Otras: func(context.Context) []string { veces++; return []string{muerta.URL, vecina.URL} }}
+	if l := b.dePuertas(t.Context()); len(l) != 1 || l[0] != "http://203.0.113.7:8090" || veces != 1 {
+		t.Errorf("%q, %d veces", l, veces)
+	}
+	b.Puertas = func() []string { return []string{muerta.URL, vacia.URL} }
+	if l := b.dePuertas(t.Context()); len(l) != 0 || veces != 1 {
+		t.Errorf("con una que contesta: %q, %d veces", l, veces)
 	}
 }

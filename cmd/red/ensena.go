@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"os"
 	"strings"
 	"sync"
@@ -95,6 +96,14 @@ func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *conte
 			return algunas(g)
 		}
 		return red.Puertas
+	}
+	if g != nil {
+		b.Otras = func(ctx context.Context) []string {
+			if g.Mirar(ctx) != nil {
+				return nil
+			}
+			return algunas(g)
+		}
 	}
 	if red.Perfil.Ensenar.Parte > 0 {
 		p := nuevosPuestos(*red)
@@ -300,7 +309,11 @@ func correrEnsena(ctx context.Context, args []string) error {
 	registro, cerrar := abrirSoloRegistro(dir)
 	defer cerrar()
 	cfg.Firmante, cfg.Registro = firmanteCartera{k}, registro
-	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, nil); err != nil {
+	var guia *contestadores.Guia
+	if red != nil {
+		guia = guiaDe(*red, dir, slog.New(slog.NewTextHandler(registro.Writer(), nil)))
+	}
+	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia); err != nil {
 		return err
 	}
 	if cfg.Prueba != nil {
