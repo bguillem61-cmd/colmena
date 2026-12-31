@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798696699,
-   "modo": "ya",
-   "orden": "export PIDE=98696698684; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")] if os.path.exists(d+\"recibidos.jsonl\") else []; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")] if os.path.exists(d+\"repasos.jsonl\") else []; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-6:])\nP\ngrep -a \"pagad\\|cuentas publ\\|pagos\" /w/r/verdad/serv-a.log | tail -3 | cut -c1-260' 30; python3 -c 'print(\"hecho 98696698684\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "70cc007fea5a04be601cc95bb3077ceba519d313e830e5d9ca3648e89aced627"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798696752,
    "modo": "ya",
    "orden": "export PIDE=98696751710; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"pagad\\|cuentas publ\\|pagos\" /w/r/verdad/serv-a.log | tail -2 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-240' 30; python3 -c 'print(\"hecho 98696751710\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "dcd02f0cc47ba562eeca52634a840cee2c103a701d0398b7914057bcd3a47dc4"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798697036,
+   "modo": "ya",
+   "orden": "export PIDE=98697035906; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-6:])\nP' 30; python3 -c 'print(\"hecho 98697035906\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "66e24f20f2fe62c40f247311e626861b3dded70fb2f3e0f4c1a91f3d1fd50def"
   }
  ]
 }
