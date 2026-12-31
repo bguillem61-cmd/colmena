@@ -1,0 +1,88 @@
+{
+  "v": 1,
+  "version": "0.0.0-b41ded9d",
+  "caduca": 1806502697,
+  "notas": "Una persona sola ya no deja sin sitio a los ordenadores nuevos, y una puerta mala no tumba a las demás",
+  "ficheros": [
+    {
+      "sistema": "codigo",
+      "clase": "codigo",
+      "nombre": "red-0.0.0-b41ded9d-codigo.tar.gz",
+      "bytes": 11927663,
+      "sha256": "93b30b4c81f75cf9a1c88c41f9d2f72eb9c2ab53d60fd12259bb391a9e0834c9",
+      "fuentes": [
+        "https://raw.githubusercontent.com/bguillem61-cmd/colmena/ordenes-prueba/versiones/0.0.0-b41ded9d/red-0.0.0-b41ded9d-codigo.tar.gz"
+      ]
+    },
+    {
+      "sistema": "linux-arm64",
+      "clase": "deb",
+      "nombre": "red-0.0.0-b41ded9d-linux-arm64.deb",
+      "bytes": 21009952,
+      "sha256": "d15eaf38ac5fe9afd6e33065eb0681257a662756bc624168f484546e4452f0dd",
+      "fuentes": [
+        "https://raw.githubusercontent.com/bguillem61-cmd/colmena/ordenes-prueba/versiones/0.0.0-b41ded9d/red-0.0.0-b41ded9d-linux-arm64.deb"
+      ]
+    },
+    {
+      "sistema": "linux-arm64",
+      "clase": "tgz",
+      "nombre": "red-0.0.0-b41ded9d-linux-arm64.tar.gz",
+      "bytes": 29771341,
+      "sha256": "523d0702faf5c5194e56b0ce396c629d44094feaa114b1086b307a97e7bbb164",
+      "fuentes": [
+        "https://raw.githubusercontent.com/bguillem61-cmd/colmena/ordenes-prueba/versiones/0.0.0-b41ded9d/red-0.0.0-b41ded9d-linux-arm64.tar.gz"
+      ]
+    },
+    {
+      "sistema": "linux-amd64",
+      "clase": "deb",
+      "nombre": "red-0.0.0-b41ded9d-linux-x64.deb",
+      "bytes": 23743736,
+      "sha256": "d2a1abb106a2e1c2fc639f8776abada014a505a83d87999f22fc23951d50bcc4",
+      "fuentes": [
+        "https://raw.githubusercontent.com/bguillem61-cmd/colmena/ordenes-prueba/versiones/0.0.0-b41ded9d/red-0.0.0-b41ded9d-linux-x64.deb"
+      ]
+    },
+    {
+      "sistema": "linux-amd64",
+      "clase": "tgz",
+      "nombre": "red-0.0.0-b41ded9d-linux-x64.tar.gz",
+      "bytes": 34843796,
+      "sha256": "b93c33755e4557240b4e0692c3f01bd89b542813390d1988be5d3a29710ce39a",
+      "fuentes": [
+        "https://raw.githubusercontent.com/bguillem61-cmd/colmena/ordenes-prueba/versiones/0.0.0-b41ded9d/red-0.0.0-b41ded9d-linux-x64.tar.gz"
+      ]
+    },
+    {
+      "sistema": "darwin-arm64",
+      "clase": "app",
+      "nombre": "red-0.0.0-b41ded9d-mac-arm64.zip",
+      "bytes": 28163877,
+      "sha256": "e6a54ca8bf1018872dd5530526302c648758130c24fec9cb11fceaf38350e975",
+      "fuentes": [
+        "https://raw.githubusercontent.com/bguillem61-cmd/colmena/ordenes-prueba/versiones/0.0.0-b41ded9d/red-0.0.0-b41ded9d-mac-arm64.zip"
+      ]
+    },
+    {
+      "sistema": "windows-amd64",
+      "clase": "instalador",
+      "nombre": "red-0.0.0-b41ded9d-windows-x64.exe",
+      "bytes": 36244782,
+      "sha256": "31046d085a97ad4cd78ff3681ba5823e44bf7e4e70695f27590af01de9589b02",
+      "fuentes": [
+        "https://raw.githubusercontent.com/bguillem61-cmd/colmena/ordenes-prueba/versiones/0.0.0-b41ded9d/red-0.0.0-b41ded9d-windows-x64.exe"
+      ]
+    },
+    {
+      "sistema": "windows-amd64",
+      "clase": "zip",
+      "nombre": "red-0.0.0-b41ded9d-windows-x64.zip",
+      "bytes": 51285572,
+      "sha256": "713bee10d31082ce8f4c66f82ffa15ec02fd5744046e5395a53a9f7a0a51c92b",
+      "fuentes": [
+        "https://raw.githubusercontent.com/bguillem61-cmd/colmena/ordenes-prueba/versiones/0.0.0-b41ded9d/red-0.0.0-b41ded9d-windows-x64.zip"
+      ]
+    }
+  ]
+}
