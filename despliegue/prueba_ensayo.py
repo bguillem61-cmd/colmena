@@ -462,8 +462,22 @@ class Red(unittest.TestCase):
         self.assertIn("b: SE QUEDA SIN MEMORIA: usa el 74 % de su memoria", ensayo.lo_que_queda("b", "x")[0])
         m["disco_libre"] = 1000
         self.assertIn("SE QUEDA SIN DISCO NI MEMORIA", ensayo.lo_que_queda("b", "x")[0])
+        # Y si ya no contesta, se acuerda de lo último que dijo.
+        mock.patch.object(ensayo, "no_contesta", lambda u: "").start()
         m.clear()
         self.assertIn("no dice cuánto disco", ensayo.lo_que_queda("b", "x")[0])
+        ensayo.no_contesta = lambda u: u + " no contesta"
+        [x] = ensayo.lo_que_queda("b", "x")
+        self.assertRegex(x, r"b: NO CONTESTA\. La última vez que contestó, el \d\d-\d\d a las \d\d:\d\d, usaba el 96 % de su disco y el 74 % de su memoria: se habrá quedado sin sitio\. Agrándalo ya")
+        self.assertTrue(x.endswith("python3 despliegue/nube.py agrandar b g6-standard-1"), x)
+        [x] = ensayo.lo_que_queda("a", "x")
+        self.assertIn("hay que pasar sus puestos a un servidor mayor", x)
+        ensayo.guardar("mirado.json", {"b": {"disco": 30, "memoria": 50, "s": 1}})
+        for i, sabe in ("b", "usaba el 30 % de su disco"), ("c", "No se sabe cuánto disco"):
+            [x] = ensayo.lo_que_queda(i, "x")
+            self.assertIn(sabe, x)
+            self.assertIn(f"Prueba a reiniciarlo: python3 despliegue/nube.py reiniciar {i}. Si no vuelve, agrándalo, por si se ha llenado", x)
+        (ensayo.D / "mirado.json").unlink()
         # Los planes que recomienda son de los que la empresa agranda, y van de menos a más.
         self.assertEqual({e for e in nube.ESCALONES if hasattr(nube.EMPRESAS[e], "agrandar")}, {"vultr", "linode"})
         c["servidores"]["c"]["plan"] = nube.ESCALONES["vultr"][-1]

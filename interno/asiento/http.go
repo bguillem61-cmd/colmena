@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"runtime/debug"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,29 +29,41 @@ const (
 // Rutas del puesto sin prefijo. El servidor las pone bajo /a1 … /a9.
 func (a *Asiento) Rutas() http.Handler {
 	m := http.NewServeMux()
-	grandes := enlace.NuevasGrandes()
+	grandes, paquetes := enlace.NuevasGrandes(), make(enlace.Grandes, 4)
+	ocupado := func(w http.ResponseWriter, r *http.Request) {
+		a.negar(w, r, no(http.StatusServiceUnavailable, "ocupado", "Este puesto está atendiendo a demasiados a la vez.").en(2*time.Second))
+	}
+	// Lo que ocupa megas solo de prepararlo. Los servidores de la red lo piden sin parar y no esperan detrás de desconocidos, que con unas pocas peticiones sin leer dejaban sin memoria a un servidor pequeño.
+	pesada := func(g enlace.Grandes, h http.HandlerFunc) http.HandlerFunc {
+		deFuera := g.Pasa(h, ocupado)
+		return func(w http.ResponseWriter, r *http.Request) {
+			if esDeLaRed(r) {
+				h(w, r)
+				return
+			}
+			deFuera(w, r)
+		}
+	}
 	m.HandleFunc("POST /v1/objetos", a.postObjetos)
 	m.HandleFunc("GET /v1/objetos/{id}", a.getObjeto)
 	m.HandleFunc("POST /v1/finales", a.postFinales)
-	m.HandleFunc("GET /v1/finales", a.getFinales)
+	m.HandleFunc("GET /v1/finales", pesada(grandes, a.getFinales))
 	m.HandleFunc("GET /v1/finales/{id}", a.getFinal)
-	m.HandleFunc("GET /v1/acuses", a.getAcuses)
+	m.HandleFunc("GET /v1/acuses", pesada(grandes, a.getAcuses))
 	m.HandleFunc("GET /v1/repasos/{turno}/{nodo}", a.getRepasos)
-	m.HandleFunc("GET /v1/altas", a.getAltas)
+	m.HandleFunc("GET /v1/altas", pesada(grandes, a.getAltas))
 	m.HandleFunc("GET /v1/sillas", a.getSillas)
 	m.HandleFunc("POST /v1/sillas", a.postSillas)
 	m.HandleFunc("POST /v1/propuestas", a.postPropuestas)
 	m.HandleFunc("POST /v1/vetos", a.postVetos)
 	m.HandleFunc("GET /v1/epocas", a.getEpocas)
-	m.HandleFunc("GET /v1/epocas/{e}/resumen", a.getResumen)
+	m.HandleFunc("GET /v1/epocas/{e}/resumen", pesada(grandes, a.getResumen))
 	m.HandleFunc("GET /v1/epocas/{e}/cola", a.getCola)
 	m.HandleFunc("POST /v1/epocas/{e}/cola", a.postCola)
 	m.HandleFunc("GET /v1/colas", a.getColas)
-	m.HandleFunc("GET /v1/arbitrajes/{e}/{nodo}", grandes.Pasa(a.getArbitrajes, func(w http.ResponseWriter, r *http.Request) {
-		a.negar(w, r, no(http.StatusServiceUnavailable, "ocupado", "Este puesto está atendiendo a demasiados a la vez.").en(2*time.Second))
-	}))
-	m.HandleFunc("GET /v1/epocas/{e}/propuesta", a.getPropuesta)
-	m.HandleFunc("GET /v1/epocas/{e}/paquete", a.getPaquete)
+	m.HandleFunc("GET /v1/arbitrajes/{e}/{nodo}", grandes.Pasa(a.getArbitrajes, ocupado))
+	m.HandleFunc("GET /v1/epocas/{e}/propuesta", pesada(grandes, a.getPropuesta))
+	m.HandleFunc("GET /v1/epocas/{e}/paquete", pesada(paquetes, a.getPaquete))
 	m.HandleFunc("GET /v1/cuentas/{dir}", a.getCuenta)
 	m.HandleFunc("GET /v1/creditos/{dir}", a.getCredito)
 	m.HandleFunc("GET /v1/vales/{cuenta}/{pregunta}", a.getVale)
@@ -97,9 +108,20 @@ func (a *Asiento) Rutas() http.Handler {
 			a.negar(w, r, no(estado, codigo, "%s", texto))
 			return
 		}
+		if enlace.EsDeCasa(r) || a.casa.Es(r) || a.pares.Es(r) {
+			r = r.WithContext(context.WithValue(r.Context(), deLaRed{}, true))
+		}
 		m.ServeHTTP(w, r)
 	})
 }
+
+// deLaRed marca lo que pide un servidor de esta red: este mismo, otro puesto o una de las puertas de red.json.
+type deLaRed struct{}
+
+func esDeLaRed(r *http.Request) bool { return r.Context().Value(deLaRed{}) != nil }
+
+// lecturaMinima son los bytes por segundo a los que tiene que leer, como poco, quien pide algo: hay pocos sitios.
+const lecturaMinima = 256 << 10
 
 func otro(m string) string {
 	if m == http.MethodGet {
@@ -129,6 +151,20 @@ func escribirBytes(w http.ResponseWriter, r *http.Request, estado int, tipo stri
 		c.Set("Content-Encoding", "gzip")
 		b = comprimirGzip(b)
 	}
+	if !esDeLaRed(r) {
+		soltar, cabe := enlace.SinLeer.Coger(enlace.Origen(r), int64(len(b)))
+		if !cabe {
+			c.Del("Content-Encoding")
+			c.Set("Content-Type", "application/json; charset=utf-8")
+			c.Set("Retry-After", "2")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			io.WriteString(w, `{"error":"ocupado","detalle":"Este puesto está atendiendo a demasiados a la vez."}`)
+			return
+		}
+		defer soltar()
+	}
+	// El plazo general es de minutos, para quien espera a que se rehagan unas cuentas. Una vez hecha la respuesta, quien no la lee pierde la conexión.
+	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30*time.Second + time.Duration(len(b)/lecturaMinima)*time.Second))
 	c.Set("Content-Length", strconv.Itoa(len(b)))
 	w.WriteHeader(estado)
 	if r.Method != http.MethodHead {
@@ -310,12 +346,16 @@ func (a *Asiento) getFinales(w http.ResponseWriter, r *http.Request) {
 		ids = todos
 	}
 	if t := r.URL.Query().Get("tipo"); t != "" {
-		regs, err := a.alm.registros(ids)
-		if err != nil {
+		quedan := ids[:0]
+		if err := a.porTandas(ids, func(id string, g *registro) {
+			if g != nil && g.O.Tipo == t {
+				quedan = append(quedan, id)
+			}
+		}); err != nil {
 			a.negar(w, r, a.averiado(err))
 			return
 		}
-		ids = slices.DeleteFunc(ids, func(id string) bool { return regs[id] == nil || regs[id].O.Tipo != t })
+		ids = quedan
 	}
 	if ids == nil {
 		ids = []string{}
@@ -344,20 +384,34 @@ func (a *Asiento) getAcuses(w http.ResponseWriter, r *http.Request) {
 	}
 	desde, _ := numero(r, "desde", 64)
 	ids, sigue := a.alm.lista(bMios, uint32(e), desde, porLista)
-	regs, err := a.alm.registros(ids)
-	if err != nil {
-		a.negar(w, r, a.averiado(err))
-		return
-	}
 	l := listaAcuses{Acuses: []acusePublico{}, Sigue: sigue}
-	for _, id := range ids {
-		if g := regs[id]; g != nil {
+	if err := a.porTandas(ids, func(id string, g *registro) {
+		if g != nil {
 			if v := g.de(a.yo); v != nil {
 				l.Acuses = append(l.Acuses, acusePublico{ID: id, T: g.O.Tipo, Ms: v.Ms, F: v.F})
 			}
 		}
+	}); err != nil {
+		a.negar(w, r, a.averiado(err))
+		return
 	}
 	escribir(w, r, http.StatusOK, l)
+}
+
+// porTandas lee muchos registros sin tenerlos todos a la vez en la memoria: una semana de cien ordenadores son cien mil, y cada uno ocupa kilos.
+func (a *Asiento) porTandas(ids []string, f func(id string, g *registro)) error {
+	for len(ids) > 0 {
+		n := min(len(ids), 1000)
+		regs, err := a.alm.registros(ids[:n])
+		if err != nil {
+			return err
+		}
+		for _, id := range ids[:n] {
+			f(id, regs[id])
+		}
+		ids = ids[n:]
+	}
+	return nil
 }
 
 func (a *Asiento) getRepasos(w http.ResponseWriter, r *http.Request) {
@@ -582,7 +636,7 @@ func (a *Asiento) getPaquete(w http.ResponseWriter, r *http.Request) {
 		defer z.Close()
 		salida = z
 	}
-	ctl := http.NewResponseController(w)
+	ctl, ini, van := http.NewResponseController(w), time.Now(), 0
 	for _, id := range ids {
 		if r.Context().Err() != nil {
 			return
@@ -599,7 +653,12 @@ func (a *Asiento) getPaquete(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		ctl.SetWriteDeadline(time.Now().Add(time.Minute))
+		if plazo := time.Now().Add(time.Minute); esDeLaRed(r) {
+			ctl.SetWriteDeadline(plazo)
+		} else { // quien va a menos de 32 KB por segundo pierde el sitio: hay pocos
+			ctl.SetWriteDeadline(ini.Add(time.Minute + time.Duration(van>>15)*time.Second))
+		}
+		van += len(b)
 		if _, err := salida.Write(append(b, '\n')); err != nil {
 			return
 		}

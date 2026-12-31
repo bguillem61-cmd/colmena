@@ -2,6 +2,7 @@ package asiento
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"math/big"
@@ -118,6 +119,21 @@ func (a *Asiento) rehacerViva(ctx context.Context, e uint32) error {
 	}
 	a.vivas.m[e] = v
 	return nil
+}
+
+// cuantosFinales hay de una época, sin contarlos uno a uno: van numerados según llegan, así que puede dar alguno de más si a la vez llegaba lo de otra.
+func (m *almacen) cuantosFinales(e uint32) (n int64) {
+	ultimo := m.ultimoFinal(e)
+	if ultimo == 0 {
+		return 0
+	}
+	m.db.View(func(tx *bolt.Tx) error {
+		if k, _ := tx.Bucket(bFinales).Cursor().Seek(n32(e)); len(k) == 12 {
+			n = int64(ultimo-binary.BigEndian.Uint64(k[4:])) + 1
+		}
+		return nil
+	})
+	return n
 }
 
 func (m *almacen) ultimoFinal(e uint32) (n uint64) {

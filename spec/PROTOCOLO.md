@@ -153,7 +153,8 @@ preferencia a quien aún no tiene nada confirmado: si lo hiciera, bastaría con 
 vez. Si se corta, sigue por donde iba (MOTOR, sección 6); lo que no llega a terminar no dice nada de nadie: el trabajo queda sin avalar, nunca «bueno». Castigos mayores (perder lo pendiente de otras épocas) apagados mientras `umbrales.castigos = false`.
 
 **Entrada.** Todo el mundo puede darse de alta, pero lo que ocupa quien no tiene historia tiene un tope por turno en cada puesto (altas nuevas y bytes de recibos), para que
-una avalancha de identidades nuevas no deje sin sitio a quien ya trabaja. Va con lo que dura el turno: en uno de 10 minutos, 500 altas nuevas, 2.000 cambios de alta y 64 MB de recibos sin comprimir. Cuando
+una avalancha de identidades nuevas no deje sin sitio a quien ya trabaja. Va con lo que dura el turno: en uno de 10 minutos, 500 altas nuevas, 2.000 cambios de alta y 64 MB de recibos sin comprimir. Cada puesto los
+baja si el disco o la memoria de su servidor no dan para tanto, y las altas de quien ya tiene historia llevan su propio tope, más alto. Cuando
 al puesto le queda poco disco, el último sitio es solo de quien ya tiene historia. Un puesto no da acuse al dictamen de quien sabe que no tiene historia.
 
 **Acuses.** Un puesto da acuse a lo primero que ve de cada clave única y nunca a dos objetos distintos con la misma:

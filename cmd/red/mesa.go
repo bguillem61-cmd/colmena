@@ -14,11 +14,13 @@ import (
 	"time"
 
 	"colmena/interno/claves"
+	"colmena/interno/contestadores"
 	"colmena/interno/ensenar"
 	"colmena/interno/mesas"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/crypto"
 )
@@ -128,13 +130,14 @@ func correrMesa(ctx context.Context, args []string) error {
 			fmt.Printf("%s  %s\n", time.Now().Format("15:04:05"), s)
 		}
 	}
+	var guia *contestadores.Guia
 	if red == nil {
 		if c.Buscador, _, err = buscadorDe(nil, nil, fijas, nil); err != nil {
 			return err
 		}
 	} else {
 		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
-		guia := guiaDe(*red, carpeta, reg)
+		guia = guiaDe(*red, carpeta, reg)
 		go aprenderPuertas(ctx, guia)
 		if c.Buscador, _, err = buscadorDe(red, cruda, fijas, guia); err != nil {
 			return err
@@ -160,11 +163,15 @@ func correrMesa(ctx context.Context, args []string) error {
 		if red == nil {
 			c.Serie, err = serieSinRed()
 		} else {
-			// Con las puertas que están vivas, y no solo las de red.json: si no contesta ninguna de esas, se abriría con la IA de antes.
-			amplia := conMasPuertas(ctx, *red, guiaDe(*red, carpeta, reg))
-			vig := nuevoSeguidorDe(amplia, carpeta, reg)
-			mirarModelos(ctx, vig, reg)
-			c.Serie, err = serieDe(ctx, amplia, vig, traerDe(amplia, carpeta, reg), puertasSabidas(amplia, carpeta, reg))
+			// Con las puertas que están vivas por delante, y no solo las de red.json, que pueden haberse apagado todas.
+			amplia := conMasPuertas(ctx, *red, guia)
+			sabe := func() []string { return algunas(guia) }
+			traer := vigencias.DePuertas(enlace.NuevoHTTP(red.Perfil.Nombre == "local"), sabe)
+			vig := nuevoSeguidorCon(amplia, carpeta, reg, traer)
+			if err := saberQueIA(ctx, vig); err != nil {
+				return err
+			}
+			c.Serie, err = serieDe(ctx, amplia, vig, traer, sabe)
 		}
 		if err != nil {
 			return err
@@ -187,4 +194,16 @@ func correrMesa(ctx context.Context, args []string) error {
 		return errors.New(a.Texto)
 	}
 	return err
+}
+
+// saberQueIA mira qué IA usa ahora la red antes de abrir una carrera. Si no se consigue saber no se abre: una que parte de otra no la paga nadie (visto el 31-12-2026, con tres puertas muertas de
+// cinco: en los 30 segundos de antes no daba tiempo a traer los ficheros, y se abría con la de antes).
+func saberQueIA(ctx context.Context, vig *vigencias.Seguidor) error {
+	c, fin := context.WithTimeout(ctx, 3*time.Minute)
+	defer fin()
+	err := vig.Refrescar(c)
+	if err == nil || ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return fmt.Errorf("no abro la carrera: no consigo saber qué IA usa ahora la red, y si partiera de otra nadie cobraría por enseñar en ella. Prueba dentro de un rato. Detalle: %w", err)
 }

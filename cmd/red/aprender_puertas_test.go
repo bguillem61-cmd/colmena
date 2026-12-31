@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -10,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"colmena/interno/cadena"
 	"colmena/interno/contestadores"
+	"colmena/interno/vigencias"
 )
 
 // Quien enseña o lleva una mesa aprende qué otras puertas hay mientras las de siempre contestan. Si después se apagan todas a la vez, sabe por dónde seguir, aunque las otras no estén en la cadena.
@@ -71,5 +74,26 @@ func TestUnaPuertaSolaVuelveAMirarPronto(t *testing.T) {
 		if n := cadaRegistro(x.l, x.yo, false); n != x.toca {
 			t.Errorf("con %v, siendo %q, mira cada %v y tocaba %v", x.l, x.yo, n, x.toca)
 		}
+	}
+}
+
+// cadenaMuda no dice qué ha aprobado la red.
+type cadenaMuda struct{ err error }
+
+func (c cadenaMuda) Ahora(context.Context) (int64, error) { return time.Now().Unix(), c.err }
+func (c cadenaMuda) Aprobado(context.Context, [32]byte) (cadena.Aprobacion, error) {
+	return cadena.Aprobacion{}, c.err
+}
+
+// Sin saber qué IA usa ahora la red no se abre una carrera: partiría de la de antes y nadie cobraría.
+func TestSinSaberQueIAUsaLaRedNoSeAbreUnaCarrera(t *testing.T) {
+	red, reg := nuevoTribunal(t, 600).red, slog.New(slog.DiscardHandler)
+	red.Contratos.Registro = red.Contratos.Liquidador
+	nada := func(context.Context, string, string) ([]byte, error) { return nil, errors.New("no lo tengo") }
+	if err := saberQueIA(t.Context(), vigencias.NuevoSeguidor(red, cadenaMuda{errors.New("no contesta")}, nada, "", reg)); err == nil {
+		t.Error("abre la carrera sin saberlo")
+	}
+	if err := saberQueIA(t.Context(), vigencias.NuevoSeguidor(red, cadenaMuda{}, nada, "", reg)); err != nil {
+		t.Error("la red usa la de siempre, y no abre: ", err)
 	}
 }

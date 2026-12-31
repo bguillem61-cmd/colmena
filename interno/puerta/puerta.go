@@ -339,7 +339,7 @@ func (p *Puerta) Cerrar() { p.cerrarUna.Do(func() { close(p.cerrada) }) }
 // conexiones por dirección.
 func Servidor(h http.Handler, reg *slog.Logger) *http.Server {
 	s := &http.Server{
-		Handler:           h,
+		Handler:           nuevasEnVuelo(enVueloPorRed, enVueloTotal).poner(h),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       75 * time.Second,
 		MaxHeaderBytes:    16 << 10,

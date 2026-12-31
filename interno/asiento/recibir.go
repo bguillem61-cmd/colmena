@@ -218,6 +218,20 @@ func (a *Asiento) cuentaDe(nodo common.Address, turno uint64) (c common.Address,
 	return c, false
 }
 
+// cuentasDe son las cuentas de las que puede ser un ordenador en un turno: la de su alta de entonces o, si ninguna de las que conoce este puesto ha empezado, las de todas. Con un alta para dentro de una semana, quien no
+// había cobrado nunca se saltaba la regla de quién repasa y llenaba el disco en unas horas.
+func (a *Asiento) cuentasDe(nodo common.Address, turno uint64) (l []common.Address) {
+	if c, hay := a.cuentaDe(nodo, turno); hay {
+		return []common.Address{c}
+	}
+	a.altasMu.RLock()
+	defer a.altasMu.RUnlock()
+	for _, o := range a.altas.De(nodo) {
+		l = append(l, o.Alta.Cuenta)
+	}
+	return l
+}
+
 // admisible decide si se guarda algo que está bien firmado y a tiempo. Solo dice que no cuando es
 // seguro que no valdrá, o cuando alguien pide demasiado. Lo dudoso se guarda: deciden las cuentas.
 func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, bytes int) (uint32, error) {
@@ -271,8 +285,8 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 			}
 			return 0, no(http.StatusUnprocessableEntity, "no_vale", "El recibo no vale: %s.", m)
 		}
-		if !a.conocido(o.Quien) && !a.cuotas.deja(actual, "desconocidos", 1, int64(a.l.Desconocido)) {
-			return 0, no(http.StatusTooManyRequests, "sin_alta", "Este puesto no conoce el alta de ese ordenador.").en(time.Minute)
+		if err := a.deDesconocido(actual, o.Quien); err != nil {
+			return 0, err
 		}
 		c, fin := context.WithTimeout(ctx, 1500*time.Millisecond)
 		defer fin()
@@ -283,15 +297,8 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 		}
 		// Lo último, para que lo que no vale no gaste sitio: quien aún no tiene trabajo pagado comparte un tope.
 		if cuenta, _ := a.cuentaDe(o.Quien, o.Turno); !a.yaTrabaja(cuenta, o.Turno) {
-			if err := a.hayDisco(true); err != nil {
+			if err := a.sitioNuevos(actual, epoca, bytes); err != nil {
 				return 0, err
-			}
-			if t := a.topeNuevos(); !a.cuotas.deja(actual, "sin historia", int64(bytes), t) {
-				if t < a.l.SinHistoria {
-					a.disco.lleno.Store(actual)
-					a.problema("avalancha", "llega más trabajo de ordenadores nuevos del que cabe en el disco de este servidor, y se rechaza parte. Si es gente de verdad, hace falta un disco mayor", nil)
-				}
-				return 0, no(http.StatusTooManyRequests, "lleno", "En este turno han entregado trabajo demasiados ordenadores nuevos a la vez.").en(time.Minute)
 			}
 		}
 		return epoca, nil
@@ -303,13 +310,13 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 		if !empezada {
 			return 0, no(http.StatusConflict, "sin_empezar", "La red todavía no ha empezado a contar trabajo.")
 		}
-		if !a.conocido(o.Quien) && !a.cuotas.deja(actual, "desconocidos", 1, int64(a.l.Desconocido)) {
-			return 0, no(http.StatusTooManyRequests, "sin_alta", "Este puesto no conoce el alta de ese ordenador.").en(time.Minute)
+		if err := a.deDesconocido(actual, o.Quien); err != nil {
+			return 0, err
 		}
-		if cuenta, hay := a.cuentaDe(o.Quien, o.Turno+1); hay {
-			if si, sabe := a.conHistoria(cuenta, o.Turno); sabe && !si {
-				return 0, no(http.StatusForbidden, "sin_historia", "Repasa quien ya tiene trabajo pagado de épocas anteriores: a ese ordenador no le tocaba.")
-			}
+		cuentas := a.cuentasDe(o.Quien, o.Turno+1)
+		con := slices.ContainsFunc(cuentas, func(c common.Address) bool { return a.yaTrabaja(c, o.Turno) })
+		if _, sabe := a.conHistoria(common.Address{}, o.Turno); sabe && len(cuentas) > 0 && !con {
+			return 0, no(http.StatusForbidden, "sin_historia", "Repasa quien ya tiene trabajo pagado de épocas anteriores: a ese ordenador no le tocaba.")
 		}
 		if !a.cuotas.deja(actual, "repasos"+string(o.Quien[:]), 1, maxRepasoNodo) {
 			return 0, no(http.StatusTooManyRequests, "muchos", "Ese ordenador ha entregado demasiados repasos en este turno.").en(time.Minute)
@@ -317,6 +324,11 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 		if g, err := a.alm.registro(o.Dictamen.Recibo); err == nil {
 			if r := g.O; r.Tipo != tipos.TRecibo || r.Turno != o.Turno || r.Quien == o.Quien {
 				return 0, no(http.StatusUnprocessableEntity, "recibo", "El repaso no cuadra con el recibo del que habla.")
+			}
+		}
+		if !con { // no se sabe de quién es, o si ha cobrado alguna vez: comparte el sitio de los nuevos
+			if err := a.sitioNuevos(actual, epoca, bytes); err != nil {
+				return 0, err
 			}
 		}
 		return epoca, nil
@@ -348,6 +360,20 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 		return epoca, a.conCredito(ctx, o)
 	}
 	return 0, no(http.StatusBadRequest, "tipo", "Los puestos no guardan mensajes de este tipo.")
+}
+
+// deDesconocido: lo de un ordenador del que este puesto no conoce ningún alta se guarda, por si llega después. Pero poco, y sin gastar el último sitio del disco.
+func (a *Asiento) deDesconocido(actual uint64, nodo common.Address) error {
+	if a.conocido(nodo) {
+		return nil
+	}
+	if err := a.hayDisco(true); err != nil {
+		return err
+	}
+	if !a.cuotas.deja(actual, "desconocidos", 1, int64(a.l.Desconocido)) {
+		return no(http.StatusTooManyRequests, "sin_alta", "Este puesto no conoce el alta de ese ordenador.").en(time.Minute)
+	}
+	return nil
 }
 
 // conCredito comprueba que quien firma un vale tiene recargado bastante para pagarlo, contando los
@@ -596,10 +622,36 @@ type discoVisto struct {
 	justo  atomic.Bool   // para quien no tiene trabajo pagado
 	libre  atomic.Int64  // bytes; 0 = no se sabe
 	lleno  atomic.Uint64 // el último turno en el que se rechazó trabajo de ordenadores nuevos porque no cabe en este disco; 0 = ninguno
+	muchos atomic.Uint64 // lo mismo, porque no caben en las cuentas de la semana
 }
 
 // diasDeNuevos son los DIA que tiene que durar, como poco, el disco de un servidor aunque una avalancha de ordenadores nuevos entregue todo lo que se les deja.
 const diasDeNuevos = 20
+
+// porGuardado es lo que ocupa en el disco un mensaje además de su cuerpo: su ficha, los acuses de los nueve puestos y su sitio en las listas. Sin contarlo, los más pequeños ocupaban nueve veces lo que decía el tope.
+const porGuardado = 4000
+
+// sitioNuevos le hace sitio en este turno a un mensaje de quien no se sabe que tenga trabajo pagado.
+func (a *Asiento) sitioNuevos(actual uint64, epoca uint32, bytes int) error {
+	if err := a.hayDisco(true); err != nil {
+		return err
+	}
+	lleno := no(http.StatusTooManyRequests, "lleno", "En este turno han entregado trabajo demasiados ordenadores nuevos a la vez.").en(time.Minute)
+	if t := a.topeTrabajos(epoca); t > 0 && !a.cuotas.deja(actual, "trabajos sin historia", 1, t) {
+		a.disco.muchos.Store(actual)
+		a.problema("muchos_trabajos", "llegan más trabajos de ordenadores nuevos de los que caben en las cuentas de una semana con la memoria de este servidor, y se rechaza parte. Si es gente de verdad, hace falta más memoria", nil)
+		return lleno
+	}
+	t := a.topeNuevos()
+	if a.cuotas.deja(actual, "sin historia", int64(bytes)+porGuardado, t) {
+		return nil
+	}
+	if t < a.l.SinHistoria {
+		a.disco.lleno.Store(actual)
+		a.problema("avalancha", "llega más trabajo de ordenadores nuevos del que cabe en el disco de este servidor, y se rechaza parte. Si es gente de verdad, hace falta un disco mayor", nil)
+	}
+	return lleno
+}
 
 const (
 	memoriaPorAlta = 700 // bytes que ocupa cada una en cada puesto, contando lo que la memoria tiene de más: 469 medidos el 31-12-2026
@@ -626,6 +678,9 @@ func (a *Asiento) topeAltas(trabaja bool) int64 {
 	a.vecMu.Unlock()
 	cada := memoriaPorAlta * puestos
 	if n*cada < parte {
+		if !trabaja {
+			a.resuelto("muchas_altas")
+		}
 		return normal
 	}
 	a.problema("muchas_altas", "las altas de ordenadores ya ocupan su parte de la memoria de este servidor: las nuevas entran despacio. Si es gente de verdad, hace falta más memoria", nil)
@@ -677,6 +732,26 @@ func (a *Asiento) faltanAltas() bool {
 	return n > 0
 }
 
+// memoriaPorTrabajo son los bytes que hacen falta por cada trabajo, repaso o arbitraje de una semana en un servidor con tres puestos que firman a la vez. Medido el 31-12-2026: 598 MB con 42.336, y 1.839 con 127.008.
+const memoriaPorTrabajo = 24 << 10
+
+// topeTrabajos son los trabajos que se cogen en un turno, entre todos, de quienes todavía no tienen trabajo pagado: cada día, como mucho, los que faltan para llenar las cuentas de esa semana, que hay que tener enteras en
+// la memoria. Pasarse no era solo cosa de tramposos: un servidor al que le llegaba más gente de la que aguanta se caía al hacer las cuentas, arrancaba, las volvía a hacer y se volvía a caer. 0 = no se sabe la memoria.
+func (a *Asiento) topeTrabajos(epoca uint32) int64 {
+	if a.c.Memoria <= 0 {
+		return 0
+	}
+	a.vecMu.Lock()
+	puestos := int64(1 + len(a.vecinos))
+	a.vecMu.Unlock()
+	caben := a.c.Memoria / memoriaPorTrabajo * (tipos.NumPuestos / 3) / puestos
+	a.altasMu.RLock()
+	altas := int64(a.altas.Cuantas()) // todas las que valen entran en las cuentas de cada semana, y piden la mitad
+	a.altasMu.RUnlock()
+	alDia := max(1, a.c.Red.Perfil.Dia/(int64(a.c.Red.Perfil.RondasTurno)*azar.Periodo))
+	return max(1, (caben-a.alm.cuantosFinales(epoca)-altas/2)/alDia)
+}
+
 // topeNuevos es lo que pueden ocupar en un turno, entre todos, quienes todavía no tienen trabajo pagado: lo normal, o menos si el disco es pequeño. Las primeras seis semanas de una red no lo tiene nadie, y cuando
 // queda poco disco no se guarda nada de ordenadores nuevos: con el tope normal, que son 9 GB al día por cada puesto, una avalancha llenaba en medio día los servidores de 25 GB, que llevan tres, y dejaba a todos sin
 // cobrar. Siempre cabe un recibo entero.
@@ -689,7 +764,7 @@ func (a *Asiento) topeNuevos() int64 {
 	puestos := int64(1 + len(a.vecinos)) // los de este servidor comparten el disco, y cada uno guarda lo suyo
 	a.vecMu.Unlock()
 	turnos := max(1, diasDeNuevos*a.c.Red.Perfil.Dia/(int64(a.c.Red.Perfil.RondasTurno)*azar.Periodo))
-	return min(t, max(tipos.MaxRecibo, (libre-int64(a.l.MinNuevos))/(turnos*puestos)))
+	return min(t, max(tipos.MaxRecibo+porGuardado, (libre-int64(a.l.MinNuevos))/(turnos*puestos)))
 }
 
 // hayDisco: el último sitio que queda se guarda para quien ya trabaja; nuevos dice que esto no es suyo.
@@ -706,6 +781,10 @@ func (a *Asiento) hayDisco(nuevos bool) error {
 			if t := a.disco.lleno.Load(); t != 0 && a.r.TurnoEn(a.ahora().Unix()) > t+6 {
 				a.disco.lleno.Store(0)
 				a.resuelto("avalancha")
+			}
+			if t := a.disco.muchos.Load(); t != 0 && a.r.TurnoEn(a.ahora().Unix()) > t+6 {
+				a.disco.muchos.Store(0)
+				a.resuelto("muchos_trabajos")
 			}
 		}
 	}

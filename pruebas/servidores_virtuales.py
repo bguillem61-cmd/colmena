@@ -76,6 +76,7 @@ class Maquina:
         s.mac = ("f2:3c:95:%02x:%02x:%02x" if empresa == "linode" else "0a:58:%02x:%02x:%02x:01" if empresa == "digitalocean" else "fa:16:3e:%02x:%02x:%02x" if empresa == "ovh" else "56:00:04:%02x:%02x:%02x") % tuple(secrets.token_bytes(3))
         s.d = sitio.d / f"{nombre}-{id}"
         s.d.mkdir()
+        s.megas = 1024
         s.registro, s.disco, s.apagada, s.estado = sitio.d / f"consola-{nombre}-{id}.log", s.d / "disco.qcow2", threading.Event(), "nueva"
         s.apagada.set()
         base = sitio.d / ("vultr.raw" if empresa == "vultr" else "base.raw")
@@ -97,7 +98,7 @@ class Maquina:
             (s.d / x).unlink(missing_ok=True)
         s.apagada.clear()
         s.encendida = time.time()
-        s.p = subprocess.Popen(["qemu-system-x86_64", "-name", s.nombre, "-machine", "q35,accel=" + ("kvm" if os.path.exists("/dev/kvm") else "tcg"), *(["-cpu", "host"] if os.path.exists("/dev/kvm") else []), "-smp", "1", "-m", "1024",
+        s.p = subprocess.Popen(["qemu-system-x86_64", "-name", s.nombre, "-machine", "q35,accel=" + ("kvm" if os.path.exists("/dev/kvm") else "tcg"), *(["-cpu", "host"] if os.path.exists("/dev/kvm") else []), "-smp", "1", "-m", str(s.megas),
                                 "-nodefaults", "-display", "none", "-chardev", f"file,id=s,path={s.registro},append=on", "-serial", "chardev:s", "-drive", f"file={s.disco},if=virtio,format=qcow2,discard=unmap", "-netdev", f"tap,id=r,ifname={s.tap},script=no,downscript=no",
                                 "-device", f"virtio-net-pci,netdev=r,mac={s.mac}", "-smbios", f"type=1,manufacturer={placa[0]},product={placa[1]},serial=" + (f"ds=nocloud;s=http://{DATOS}/ovh/" if s.empresa == "ovh" else s.id), "-device", "virtio-rng-pci", "-device", "virtio-serial-pci",
                                 "-chardev", f"socket,id=m,path={s.d}/mirador,server=on,wait=off", "-device", "virtserialport,chardev=m,name=mirador", "-qmp", f"unix:{s.d}/qmp,server=on,wait=off"],
@@ -128,6 +129,13 @@ class Maquina:
         s.p.kill()
         s.apagada.wait(20)
 
+    def crecer(s, gigas, megas):
+        """Otro plan, con más disco y más memoria: se para, crece el disco por fuera y se vuelve a encender. Lo de dentro lo tiene que hacer el propio Ubuntu."""
+        s.apagar(True)
+        corre("qemu-img", "resize", "-q", s.disco, f"{gigas}G")
+        s.megas = megas
+        s.encender()
+
     def borrar(s):
         s.apagar(False)
         s.dns.terminate()
@@ -138,7 +146,8 @@ class Maquina:
     def mira(s, orden, plazo=60):
         """Ejecuta algo dentro. En una máquina de verdad esto no se puede hacer: no hay entrada."""
         for n in range(8):  # el mirador tarda un segundo en volver a escuchar después de cada pregunta
-            if (r := s.una_mirada(orden, plazo)) and not r.startswith("(el mirador no contesta"):
+            r = s.una_mirada(orden, plazo)
+            if not r.startswith("(el mirador no contesta"):  # si no dice nada, es que la orden no escribe nada: repetirla no es lo mismo que hacerla una vez
                 break
             time.sleep(1.5)
         return r
@@ -153,7 +162,7 @@ class Maquina:
             while not b.endswith(b"\n"):
                 x = c.recv(1 << 16)
                 if not x:
-                    return ""
+                    return "(el mirador no contesta: ha cerrado)"
                 b += x
             return base64.b64decode(b).decode(errors="replace")
         except OSError as e:
@@ -172,7 +181,7 @@ while :; do
   sleep 1
 done
 """
-SERVICIO_MIRADOR = "[Unit]\nDescription=Mirador de la prueba\n[Service]\nExecStart=/usr/local/sbin/mirador\nRestart=always\nRestartSec=2\n[Install]\nWantedBy=multi-user.target\n"
+SERVICIO_MIRADOR = "[Unit]\nDescription=Mirador de la prueba\n[Service]\nExecStart=/usr/local/sbin/mirador\nOOMScoreAdjust=-1000\nRestart=always\nRestartSec=2\n[Install]\nWantedBy=multi-user.target\n"
 
 
 def preparar_imagen(d, autoridades):
@@ -261,7 +270,8 @@ class Linode(Empresa):
 
     def atiende(s, metodo, camino, c):
         if (metodo, camino) == ("GET", "/v4/linode/types"):
-            return 200, {"data": [{"id": "g6-nanode-1", "label": "Nanode 1GB", "price": {"hourly": .0075, "monthly": 5.0}, "region_prices": [], "memory": 1024, "disk": 25600, "vcpus": 1}], "page": 1, "pages": 1, "results": 1}
+            return 200, {"data": [{"id": "g6-nanode-1", "label": "Nanode 1GB", "price": {"hourly": .0075, "monthly": 5.0}, "region_prices": [], "memory": 1024, "disk": 25600, "vcpus": 1},
+                                 {"id": "g6-standard-1", "label": "Linode 2GB", "price": {"hourly": .018, "monthly": 12.0}, "region_prices": [], "memory": 2048, "disk": 51200, "vcpus": 1}], "page": 1, "pages": 1, "results": 2}
         if (metodo, camino) == ("POST", "/v4/linode/instances"):
             for k in ("region", "type"):
                 if not c.get(k):
@@ -288,7 +298,7 @@ class Linode(Empresa):
                     m.estado = "offline"
             s.detras(nace)
             return 200, s.ficha(m)
-        if not (x := re.fullmatch(r"/v4/linode/instances/(\d+)(?:/(shutdown|boot))?", camino)):
+        if not (x := re.fullmatch(r"/v4/linode/instances/(\d+)(?:/(shutdown|boot|resize))?", camino)):
             raise s.no_esta()
         m = s.de(x[1])
         if metodo == "GET" and not x[2]:
@@ -299,6 +309,17 @@ class Linode(Empresa):
             return 200, {}
         if m.estado not in ("running", "offline"):
             raise s.falla(400, "Linode busy.")
+        if x[2] == "resize":  # post-resize-linode-instance: con «warm» sigue encendida mientras la copian, y al acabar la reinician
+            if c.get("type") != "g6-standard-1" or c.get("migration_type") not in ("warm", "cold"):
+                raise s.falla(400, "A valid plan type by that ID was not found", "type")
+            m.estado = "resizing"
+
+            def crece():
+                time.sleep(15)
+                m.crecer(50 if c.get("allow_auto_disk_resize", True) else 25, 2048)
+                m.estado = "running"
+            s.detras(crece)
+            return 200, {}
         if x[2] == "shutdown":
             m.estado = "shutting_down"
 
@@ -393,7 +414,8 @@ class Vultr(Empresa):
 
     def atiende(s, metodo, camino, c):
         if (metodo, camino) == ("GET", "/v2/plans"):
-            return 200, {"plans": [{"id": "vc2-1c-1gb", "vcpu_count": 1, "ram": 1024, "disk": 25, "bandwidth": 1024, "monthly_cost": 5, "type": "vc2", "locations": ["ams"]}], "meta": {"total": 1, "links": {"next": "", "prev": ""}}}
+            return 200, {"plans": [{"id": "vc2-1c-1gb", "vcpu_count": 1, "ram": 1024, "disk": 25, "bandwidth": 1024, "monthly_cost": 5, "type": "vc2", "locations": ["ams"]},
+                                   {"id": "vc2-1c-2gb", "vcpu_count": 1, "ram": 2048, "disk": 55, "bandwidth": 2048, "monthly_cost": 10, "type": "vc2", "locations": ["ams"]}], "meta": {"total": 2, "links": {"next": "", "prev": ""}}}
         if (metodo, camino) == ("POST", "/v2/instances"):
             if (c.get("region"), c.get("plan"), c.get("os_id")) != ("ams", "vc2-1c-1gb", 2284):
                 raise s.falla(400, "no es la máquina de la prueba")
@@ -426,6 +448,11 @@ class Vultr(Empresa):
             del s.maquinas[x[1]]
             m.borrar()
             return 204, None
+        if metodo == "PATCH" and not x[2]:  # update-instance: cambiar de plan. Visto de verdad el 31-12-2026: tarda unos segundos en pararla y vuelve sola
+            if c.get("plan") != "vc2-1c-2gb":
+                raise s.falla(400, "Invalid plan.")
+            s.detras(lambda: (time.sleep(5), m.crecer(55, 2048)))
+            return 202, s.ficha(m)
         if m.apagada.is_set():
             m.encender()
         m.estado = "running"
@@ -542,7 +569,7 @@ def manejador(sitio, seguro):
                                   "cloud_interfaces": {"version": 1, "config": [{"type": "nameserver", "address": [m.puerta]}, {"type": "physical", "mac_address": m.mac, "accept-ra": 1, "subnets": [{"type": "dhcp", "control": "auto"}]}]}})
             return s.da(404, b"{}")
 
-        do_GET = do_POST = do_PUT = do_DELETE = do_HEAD = atiende
+        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = atiende
     return M
 
 
@@ -629,6 +656,7 @@ def main():
     ap.add_argument("--dir", required=True, type=pathlib.Path)
     ap.add_argument("--solo", default="", help="solo este servidor (a, b o c), hasta que se reinicia y vuelve")
     ap.add_argument("--sin-c", type=int, default=0, help="ya en la red, borra el servidor c y mira durante estos minutos que los otros dos no se caen ni una vez")
+    ap.add_argument("--lleno", action="store_true", help="ya en la red, llena desde dentro el disco de c y la memoria de b: qué les pasa, qué dice «mirar», si los demás siguen y si vuelven solos")
     ap.add_argument("--a", default="ovh", choices=["ovh", "digitalocean", "vultr"], help="en qué empresa está el servidor a; en OVH, como el de verdad, se compra a mano y se le pega una línea")
     ap.add_argument("--quita", default="", help="quita del primer arranque las líneas que tengan esto: para ver que la prueba falla sin ellas")
     a = ap.parse_args()
@@ -766,6 +794,9 @@ class Prueba:
         for i in c["servidores"]:
             m = s.viva(i)
             print(f"        {i} ({m.empresa}): contesta a los {s.vigia.tras(m, m.encendida)} s de volver a encenderse", flush=True)
+        if s.a.lleno:  # lo demás ya lo miran las otras pasadas
+            s.lleno_y_agrandado(s.a.solo) if s.a.solo else s.en_la_red(c)
+            return s.fin()
         s.por_dentro(list(c["servidores"]))
         s.cortafuegos(list(c["servidores"]))
         # Si no hay forma de bajar los paquetes, se insiste solo hasta que se pueda. Aquí, cada 5 segundos en vez de cada 5 minutos.
@@ -773,7 +804,7 @@ class Prueba:
         m.mira("mkdir -p /run/systemd/system/red-paquetes.service.d; printf '[Service]\\nRestartSec=5\\n' > /run/systemd/system/red-paquetes.service.d/x.conf; cp -p /opt/red/paquetes.sh /root/bueno.sh; printf '#!/bin/bash\\nexit 1\\n' > /opt/red/paquetes.sh; systemctl daemon-reload; systemctl start --no-block red-paquetes")
         time.sleep(8)
         antes = m.mira("systemctl show red-paquetes -p ActiveState -p NRestarts --value | tr '\\n' ' '; cp -p /root/bueno.sh /opt/red/paquetes.sh")
-        paso(f"{m.nombre}: si no puede bajar los paquetes, insiste solo hasta que puede", "activating" in antes and espera(lambda: set(m.mira("systemctl show red-paquetes -p Result -p ActiveState --value | tr '\\n' ' '").split()) == {"success", "inactive"}, 60, 3), antes)
+        paso(f"{m.nombre}: si no puede bajar los paquetes, insiste solo hasta que puede", "activating" in antes and espera(lambda: set(m.mira("systemctl show red-paquetes -p Result -p ActiveState --value | tr '\\n' ' '").split()) == {"success", "inactive"}, 60, 3), antes + m.mira("systemctl status red-paquetes --no-pager; tail -4 /opt/red/paquetes.sh"))
         if not s.a.solo:
             s.en_la_red(c)
         return s.fin()
@@ -851,6 +882,8 @@ class Prueba:
         for x in json.loads((s.S / "despliegue/altas.json").read_text()).values():  # la cadena de mentira cobra más que la de verdad: que no se queden sin saldo
             rpc("anvil_setBalance", x["publicas"]["servicio"], hex(10**17))
         s.mira_el_conjunto("los tres están en la red y los nueve puestos contestan")
+        if s.a.lleno:
+            return s.lo_peor()
         s.parches("a")
         if s.a.sin_c:
             r = subprocess.run([sys.executable, "despliegue/nube.py", "borrar", "c"], cwd=s.A, text=True, capture_output=True, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
@@ -879,6 +912,110 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
         paso("uno de los tres se reinicia ya en la red y vuelve", r.returncode == 0, r.stdout + r.stderr)
         print(f"        b: {time.time() - t:.0f} s entre pedirlo y que vuelva a contestar", flush=True)
         s.mira_el_conjunto("y sigue con sus puestos")
+
+    LLENA = "dd if=/dev/zero of=/lleno.2 bs=1M status=none; dd if=/dev/zero of=/lleno.3 bs=4k status=none; sync; df -k / | tail -1"
+    CRECER = "df -m / | tail -1; cloud-init status --long; grep -iE 'growpart|resizefs|No space' /var/log/cloud-init.log | tail -25; journalctl -b --no-pager -u red-crece -u cloud-init -u cloud-init-local | tail -30; lsblk"
+
+    def lleno_y_agrandado(s, i):
+        """Con el disco lleno del todo, también lo que Ubuntu aparta para el administrador: ¿arranca? Y el único remedio que tiene la dueña, que es agrandarlo, ¿funciona así?"""
+        m = s.viva(i)
+        print("        " + m.mira("n=$(( $(df -k --output=avail / | tail -1) - 1500000 )); fallocate -l ${n}K /lleno; " + s.LLENA, 100), flush=True)
+        m.apagar(False)
+        m.encender()
+        vuelve = espera(lambda: s.vigia.tras(m, m.encendida), 150)
+        paso(f"{i}: con el disco lleno del todo, después de un corte de luz arranca igual", vuelve, m.mira("systemctl status red --no-pager; journalctl -b -u red --no-pager | tail -20"))
+        di(f"{i}, lleno del todo: contesta a los {vuelve} s de encenderse")
+        ok, dice = s.nube("agrandar", i, {"c": "vc2-1c-2gb", "b": "g6-standard-1"}[i])
+        print("          " + dice.strip().replace("\n", "\n          "), flush=True)
+        tam = m.mira("df -m --output=size,avail / | tail -1").split()
+        paso(f"nube.py agrandar {i}, con el disco lleno del todo: vuelve y tiene el sitio nuevo", ok and int(tam[0]) > 45000 and int(tam[1]) > 20000, f"{dice}\n{tam}\n" + m.mira(s.CRECER))
+        print("          " + m.mira(s.CRECER).replace("\n", "\n          "), flush=True)
+
+    def lo_peor(s):
+        """A c se le llena el disco entero y a b la memoria, por algo de fuera del programa. En una máquina de verdad no se puede entrar a borrar nada: lo que queda es lo que hagan ellos solos y «nube.py agrandar»."""
+        a, b, c = (s.viva(i) for i in "abc")
+        sale = lambda m, t: [f"a los {x - t:.0f} s " + ("contesta" if ok else "deja de contestar") for x, ok in s.vigia.cambios[m.id] if x > t] or ["ni un cambio"]
+        va = lambda m: s.vigia.cambios[m.id][-1][1]
+        como = lambda m: m.mira("echo \"red: $(systemctl show red -p ActiveState -p NRestarts --value | tr '\\n' ' ') cuidador: $(systemctl show red-cuidador -p ActiveState -p NRestarts --value | tr '\\n' ' ')\"; df -m / | tail -1; free -m | sed -n 2,3p; "
+                                "journalctl -u red -u red-cuidador --no-pager -o short --since '-5 min' | grep -E 'level=(ERROR|WARN)|panic|fatal|Main process|Failed|space|memory' | cut -c1-300 | tail -14; journalctl -k --no-pager | grep -iE 'killed process|panic' | cut -c1-200 | tail -5")
+
+        def avisos(que):
+            _, dice = s.ensayo("mirar", vale=(0, 1))
+            print(f"        «mirar», {que}:\n          " + (dice.partition("AVISOS:")[2].strip() or "todo bien").replace("\n", "\n          "), flush=True)
+            return dice
+
+        def cuenta(que, m, t):
+            di(f"{que}. " + "; ".join(f"{x.nombre}: {', '.join(sale(x, t))}" for x in (a, b, c)))
+            print("          " + como(m).replace("\n", "\n          "), flush=True)
+
+        def siguen(que, t, *ms): paso(f"{que}: los otros dos no fallan ni un segundo", not any(ok is False for m in ms for x, ok in s.vigia.cambios[m.id] if x > t), [(m.nombre, sale(m, t)) for m in ms])
+        llena = lambda hasta: f"n=$(( $(df -k --output=size / | tail -1) * {hasta} / 100 - $(df -k --output=used / | tail -1) )); [ $n -gt 0 ] && fallocate -l ${{n}}K /lleno; df -m / | tail -1"
+        # 1. El disco: primero, a tres cuartos.
+        print("        c: " + c.mira(llena(80)), flush=True)
+        dice = avisos("con el disco de c al 80 %")
+        paso("con el disco al 80 %, «mirar» da la orden exacta para agrandarlo", "c: SE QUEDA SIN DISCO: usa el 8" in dice and "python3 despliegue/nube.py agrandar c vc2-1c-2gb" in dice, dice)
+        # 2. Lleno del todo, también lo que Ubuntu aparta para el administrador.
+        t = time.time()
+        print("        c: " + c.mira(s.LLENA, 100), flush=True)
+        time.sleep(200)
+        cuenta("c, con el disco lleno del todo", c, t)
+        siguen("c con el disco lleno", t, a, b)
+        avisos("con el disco de c lleno")
+        # 3. Se hace sitio: ¿vuelve sin que nadie toque el programa?
+        t = time.time()
+        c.mira("rm -f /lleno /lleno.2 /lleno.3; sync")
+        paso("c: al hacer sitio, sigue o vuelve solo", espera(lambda: va(c), 120), como(c))
+        time.sleep(30)
+        cuenta("c, al hacer sitio", c, t)
+        s.mira_el_conjunto("al hacer sitio en el disco de c, otra vez los tres con sus nueve puestos")
+        # 4. Lleno otra vez, y se reinicia así: como si se pusieran los parches o se fuera la luz.
+        c.mira(llena(80))
+        c.mira(s.LLENA, 100)
+        t = time.time()
+        c.apagar(False)
+        c.encender()
+        vuelve = espera(lambda: s.vigia.tras(c, c.encendida), 150)
+        cuenta(f"c, reiniciada con el disco lleno: {'contesta a los ' + str(vuelve) + ' s' if vuelve else 'NO vuelve en 150 s'}", c, t)
+        avisos("con c reiniciada y el disco lleno")
+        # 5. El remedio, el único que tiene la dueña: agrandarlo.
+        ok, dice = s.nube("agrandar", "c", "vc2-1c-2gb")
+        print("          " + dice.strip().replace("\n", "\n          "), flush=True)
+        tam = c.mira("df -m --output=size,avail / | tail -1").split()
+        paso("nube.py agrandar c, con el disco lleno del todo: vuelve y tiene el sitio nuevo", ok and int(tam[0]) > 48000 and int(tam[1]) > 25000, f"{dice}\n{tam}\n" + c.mira(s.CRECER))
+        s.mira_el_conjunto("con c ya agrandada, los tres con sus nueve puestos")
+        # 6. La memoria de b: primero, un programa cualquiera que se la va quedando y no la suelta.
+        traga = lambda deja, protegido: f"""cat > /root/traga.py <<'P'
+import ctypes, time
+ctypes.CDLL("libc.so.6").mlockall(3)
+x, libre = [], lambda: next(int(l.split()[1]) >> 10 for l in open("/proc/meminfo") if l.startswith("MemAvailable"))
+while True:
+    if libre() > {deja}: x.append(bytearray(b"\x5a") * (4 << 20))
+    else: time.sleep(.2)
+P
+systemd-run --unit=traga -p OOMScoreAdjust={-1000 if protegido else 0} -p LimitMEMLOCK=infinity python3 /root/traga.py; sleep 15; free -m | sed -n 2,3p"""
+        print("        b: " + b.mira(traga(190, False)), flush=True)
+        dice = avisos("con la memoria de b al 80 %")
+        paso("con la memoria al 80 %, «mirar» da la orden exacta para agrandarlo", "b: SE QUEDA SIN MEMORIA: usa el" in dice and "python3 despliegue/nube.py agrandar b g6-standard-1" in dice, dice)
+        # 7. Sin nada libre: el sistema tiene que cerrar algo.
+        for que, deja, protegido in (("un programa cualquiera se queda toda la memoria de b", 0, False), ("y lo mismo con uno que el sistema no puede cerrar", 25, True)):
+            b.mira("systemctl stop traga; systemctl reset-failed traga")
+            t = time.time()
+            b.mira(traga(deja, protegido), 100)
+            time.sleep(120)
+            cuenta(f"b: {que}", b, t)
+            siguen(que, t, a, c)
+            avisos(que)
+        t = time.time()
+        b.mira("systemctl stop traga")
+        paso("b: al soltarse la memoria, sigue o vuelve solo", espera(lambda: va(b), 120), como(b))
+        time.sleep(20)
+        cuenta("b, al soltarse la memoria", b, t)
+        s.mira_el_conjunto("al soltarse la memoria de b, otra vez los tres con sus nueve puestos")
+        ok, dice = s.nube("agrandar", "b", "g6-standard-1")
+        print("          " + dice.strip().replace("\n", "\n          "), flush=True)
+        tam = b.mira("df -m --output=size / | tail -1; free -m | awk '/Mem/{print $2}'").split()
+        paso("nube.py agrandar b: en Akamai también vuelve, con su disco y su memoria nuevos", ok and int(tam[0]) > 45000 and int(tam[1]) > 1800, f"{dice}\n{tam}")
+        s.mira_el_conjunto("con b ya agrandada, los tres con sus nueve puestos")
 
     def parches(s, i):
         """Los parches de seguridad que Ubuntu pone solo cada día: al acabar, needrestart vuelve a arrancar los servicios que usan lo que ha cambiado."""
@@ -916,7 +1053,7 @@ echo "--- fallan:"; systemctl --failed --no-legend; echo "--- sin memoria:"; jou
             paso(f"{i}: el primer arranque dejó todo puesto, también después de reiniciarla", "puestas: enabled enabled enabled enabled" in dice, dice[:300])
             paso(f"{i}: tiene los paquetes que le hacen falta", espera(lambda: m.mira("dpkg -s nftables ca-certificates libgomp1 unattended-upgrades | grep -c 'ok installed'").strip() == "4", 400, 5), m.mira("journalctl -u red-paquetes --no-pager | tail -30; ps -C apt-get,dpkg -o args="))
             paso(f"{i}: nada se ha cerrado por falta de memoria", "--- sin memoria:\n--- escuchan" in dice)
-            paso(f"{i}: la entrada remota está cerrada, y no solo tapada por el cortafuegos", re.search(r"--- entrada remota:\n(inactive\n){2}(masked\n){2}", dice) and ":22 " not in dice, dice[-900:])
+            paso(f"{i}: la entrada remota está cerrada, y no solo tapada por el cortafuegos", re.search(r"--- entrada remota:\n(inactive\n){2}(masked\n){2}", dice) and ":22 " not in dice.partition("--- escuchan:")[2].partition("--- entrada")[0], dice[-900:])
 
     def cortafuegos(s, ids):
         for i in ids:

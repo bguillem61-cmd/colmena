@@ -21,7 +21,8 @@ nuestras. Todas las máquinas las alquilamos y las llevamos nosotros.
   verdad, ese cambio está apagado.
 - **Cien ordenadores a la vez,** por internet: 98 dentro a los 22 minutos, y ninguna entrega tarde. La IA era diminuta: con la grande no lo hemos probado.
 - **Seguir sin nosotros.** Apagamos de golpe nuestros servidores tres veces. Las tres, alguien nuevo acabó encontrando otro servidor, que le contestó; en dos hubo que arreglar antes algo. Las dos
-  últimas, la mesa de un vecino tomó el mando y se siguió enseñando. Siete carteras ocuparon los puestos vacíos y cerraron semanas. Que además paguen a alguien, en máquinas de verdad, todavía no lo hemos visto. <!-- HUECO PAGO -->
+  últimas, la mesa de un vecino tomó el mando y se siguió enseñando. En la última, seis carteras nuestras que hacían de otra gente ocuparon los puestos vacíos y pagaron lo que
+  había quedado pendiente, sin que nadie les diera la orden.
 
 Lo que no hemos probado: con gente que no se conoce, con cien ordenadores y la IA grande a la vez, y con días de verdad (los de esas redes duraban 90 segundos o menos).
 [Lo que todavía no es verdad](docs/limites.md).

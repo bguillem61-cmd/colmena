@@ -490,7 +490,7 @@ func TestAvalanchaDeNuevos(t *testing.T) {
 	for _, x := range nuevos {
 		s := x.Recibo(desde, 4)
 		if c, z := b.post(0, "/v1/objetos", cuerpoSobre{s}, nil); c == 200 {
-			bytes += len(s.C) / 4 * 3
+			bytes += len(s.C)/4*3 + porGuardado
 		} else if negados++; c != http.StatusTooManyRequests || z.Error != "lleno" {
 			t.Fatalf("%d %+v", c, z)
 		}
@@ -531,6 +531,10 @@ func TestAvalanchaDeNuevos(t *testing.T) {
 	o := b.r.Leer(nodos[1].Recibo(desde, 4))
 	q := b.r.Sorteado(o)
 	if c, z := b.post(0, "/v1/objetos", cuerpoSobre{b.r.Repaso(nuevos[0].K, tipos.TDictamen, o, q.J, q.A, libro.Bien)}, nil); c != http.StatusForbidden || z.Error != "sin_historia" {
+		t.Fatalf("%d %+v", c, z)
+	}
+	// Los repasos de quien no está ni apuntado tampoco gastan el último sitio: se inventan sin trabajar.
+	if c, z := b.post(0, "/v1/objetos", cuerpoSobre{b.r.Repaso(b.r.Nodo("nadie").K, tipos.TDictamen, o, q.J, q.A, libro.Bien)}, nil); c != http.StatusTooManyRequests || z.Error != "lleno" {
 		t.Fatalf("%d %+v", c, z)
 	}
 }
@@ -577,7 +581,7 @@ func TestUnaAvalanchaNoLlenaElDiscoEnUnDia(t *testing.T) {
 	if d := dura(380*GB, 3); d < 15 {
 		t.Errorf("uno de 400 GB, en %d", d)
 	}
-	for libre, quiero := range map[int64]int64{0: a.l.SinHistoria, 2000 * GB: a.l.SinHistoria, 5 * GB: tipos.MaxRecibo, GB: tipos.MaxRecibo} {
+	for libre, quiero := range map[int64]int64{0: a.l.SinHistoria, 2000 * GB: a.l.SinHistoria, 5 * GB: tipos.MaxRecibo + porGuardado, GB: tipos.MaxRecibo + porGuardado} {
 		if a.disco.libre.Store(libre); a.topeNuevos() != quiero {
 			t.Errorf("con %d bytes libres deja %d por turno", libre, a.topeNuevos())
 		}
@@ -659,6 +663,9 @@ func TestLasAltasNoLlenanLaMemoria(t *testing.T) {
 	if a.c.Memoria = mucha * n / 2; a.topeAltas(true) >= normal*altasDeSobra {
 		t.Error("quien ha cobrado una vez puede mandar altas sin tope")
 	}
+	if a.c.Memoria = mucha*n + mucha; a.topeAltas(false) != normal || avisa() {
+		t.Error("ya hay sitio otra vez y lo sigue diciendo")
+	}
 	a.c.Memoria = mucha * n * 2
 	a.vecMu.Lock()
 	a.vecinos[4], a.vecinos[7] = nil, nil
@@ -668,6 +675,70 @@ func TestLasAltasNoLlenanLaMemoria(t *testing.T) {
 	}
 	if a.c.Memoria = 0; a.topeAltas(false) != normal {
 		t.Error("sin saber la memoria, van despacio")
+	}
+}
+
+// Las cuentas de una semana se hacen con todos sus trabajos en la memoria. Si llega más gente de la que aguanta el servidor, se rechazan los que sobran y se dice, en vez de caerse una y otra vez. A quien ya trabaja no se
+// le rechaza nada.
+func TestLosTrabajosCabenEnLaMemoria(t *testing.T) {
+	b := nuevoBanco(t)
+	nodos, e := b.conHistoria(3)
+	desde, _ := b.r.Reglas.Turnos(e)
+	alDia := b.r.Red.Perfil.Dia / (int64(b.r.Red.Perfil.RondasTurno) * azar.Periodo)
+	var nuevos []*redfalsa.Nodo
+	for i := range 12 {
+		x := b.r.Nodo(fmt.Sprint("nuevo", i))
+		if f := b.entregar(x.Alta(desde, 4)); len(f.Acuses) != 9 {
+			t.Fatalf("el alta %d no entra", i)
+		}
+		nuevos = append(nuevos, x)
+	}
+	a := b.as[0]
+	conSitioPara := func(n int64) int64 { // deja sitio en la memoria para que cada día entren n por turno
+		a.c.Memoria = (a.alm.cuantosFinales(e) + int64(a.altas.Cuantas())/2 + n*alDia) * memoriaPorTrabajo / (tipos.NumPuestos / 3)
+		return a.topeTrabajos(e)
+	}
+	avisa := func() bool { return strings.Contains(string(js(a.Estado().Problemas)), "hace falta más memoria") }
+	if n := conSitioPara(5); n != 5 || avisa() {
+		t.Fatalf("caben 5 por turno y sale %d", n)
+	}
+	b.reloj.en(b.r.Reglas.InicioTurno(desde+1)-1, 0)
+	entran := 0
+	for _, x := range nuevos {
+		if c, z := b.post(0, "/v1/objetos", cuerpoSobre{x.Recibo(desde, 1)}, nil); c == http.StatusOK {
+			entran++
+		} else if c != http.StatusTooManyRequests || z.Error != "lleno" {
+			t.Fatalf("%d %+v", c, z)
+		}
+	}
+	if entran != 5 || !avisa() {
+		t.Errorf("caben 5 por turno y entran %d; avisa: %v", entran, avisa())
+	}
+	for _, x := range nodos {
+		if c, z := b.post(0, "/v1/objetos", cuerpoSobre{x.Recibo(desde, 1)}, nil); c != http.StatusOK {
+			t.Fatalf("a quien ya trabaja se le rechaza: %d %+v", c, z)
+		}
+	}
+	// Cuando deja de pasar, deja de decirse.
+	a.l.MinLibre = 1
+	b.reloj.en(b.r.Reglas.InicioTurno(desde+9), 0)
+	if a.disco.cuando.Store(0); a.hayDisco(false) != nil || avisa() {
+		t.Error("ya no se rechaza nada y lo sigue diciendo: ", string(js(a.Estado().Problemas)))
+	}
+	b.reloj.en(b.r.Reglas.InicioTurno(desde+1)-1, 0)
+	// Los que ya están cuentan: cada vez entran menos, y nunca 0, que sería no poner tope.
+	antes := a.alm.cuantosFinales(e)
+	for _, x := range nodos {
+		b.entregar(x.Recibo(desde, 1))
+	}
+	if n := a.alm.cuantosFinales(e); n != antes+int64(len(nodos)) {
+		t.Errorf("había %d, llegan %d y dice que hay %d", antes, len(nodos), n)
+	}
+	if a.c.Memoria = memoriaPorTrabajo; a.topeTrabajos(e) != 1 {
+		t.Error("sin sitio, el tope es ", a.topeTrabajos(e))
+	}
+	if a.c.Memoria = 0; a.topeTrabajos(e) != 0 {
+		t.Error("sin saber la memoria hay tope")
 	}
 }
 
