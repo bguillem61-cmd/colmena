@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "q2",
+   "numero": 1798693581,
+   "modo": "ya",
+   "orden": "export PIDE=98693580542; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo \"$(nproc) hilos; $(free -g | sed -n 2p | cut -c1-60); $(df -h /w | tail -1); $(nvidia-smi -L | cut -c1-40)\"' 40; python3 -c 'print(\"hecho 98693580542\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "e0046b4683b8eabacf85f61108fb01941be7c99643005fb8033ebefbde5768ec"
+  }
+ ]
+}
