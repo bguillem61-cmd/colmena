@@ -1,0 +1,124 @@
+{
+ "v": 1,
+ "perfil": {
+  "nombre": "ensayo-cerrado",
+  "dia": 60,
+  "rondas_turno": 70,
+  "duracion_dias": 0,
+  "cerrada_dia": 365,
+  "aviso": "PRUEBA CERRADA SIN VALOR, solo con carteras del proyecto",
+  "meta_fichas": 2000,
+  "min_nodos_pago": 2
+ },
+ "cadena_id": 42161,
+ "rpc": [
+  "https://64-177-199-170.sslip.io",
+  "https://64-177-199-170.nip.io",
+  "https://rpc.64-177-199-170.sslip.io"
+ ],
+ "contratos": {
+  "liquidador": "0xfb1b10ae7a91c825bb5f9a342fa51d057bdace25",
+  "moneda": "0xae6e21e02fb061dce1c74fc449ebb30e7d579134",
+  "caja": "0x7bd8c750857b6e1fe4e3e5dfd67f0a0c77f4a8d0",
+  "boveda": "0x0c1e34a749475670310bd394b8f5171be2d1c778",
+  "fondo": "0x818c3a42e84ec972f54ddf49b45ec9f57dd63f59",
+  "registro": "0x6647f0476dd427e6bdc0be41aac67f9002b4c9b6",
+  "genesis": 1798713953,
+  "fin": 0,
+  "apertura_maxima": 1798735853
+ },
+ "puestos": [
+  {
+   "dir": "0xef941a9d77b15de1dc9278570b1a9cbadd10e832",
+   "url": "https://64-177-197-133.sslip.io/a1"
+  },
+  {
+   "dir": "0xb387e7525146a962f0627616d6882f884435f51b",
+   "url": "https://65-20-118-144.sslip.io/a2"
+  },
+  {
+   "dir": "0xbc9534928970b72b54c8702dafa4fda91c7038bd",
+   "url": "https://78-141-218-234.sslip.io/a3"
+  },
+  {
+   "dir": "0x171c54618317c097329ef1060db5fa224f27ade1",
+   "url": "https://64-177-197-133.sslip.io/a4"
+  },
+  {
+   "dir": "0x8fef70097a3ee655cd05bc479b1e5ccd61d22a1c",
+   "url": "https://65-20-118-144.sslip.io/a5"
+  },
+  {
+   "dir": "0x60259e7741c19a8ce916d1a8be10dfeafd9fd1c4",
+   "url": "https://78-141-218-234.sslip.io/a6"
+  },
+  {
+   "dir": "0x6e74dff48c8ca53b6e611d3c31a3d3d5f7fc13e5",
+   "url": "https://64-177-197-133.sslip.io/a7"
+  },
+  {
+   "dir": "0x3c89e8cd63ddc7de979f6ea0ceb3b498ef469e70",
+   "url": "https://65-20-118-144.sslip.io/a8"
+  },
+  {
+   "dir": "0xc2adda449fc91d8aa80a5b4b79f854ef03bea9e2",
+   "url": "https://78-141-218-234.sslip.io/a9"
+  }
+ ],
+ "puertas": [
+  "https://64-177-197-133.sslip.io",
+  "https://65-20-118-144.sslip.io",
+  "https://78-141-218-234.sslip.io",
+  "https://64.177.197.133",
+  "https://65.20.118.144",
+  "https://78.141.218.234"
+ ],
+ "contestadores": [
+  {
+   "nodo": "0xd568bc0287ee454e8e9b9f81f631edca50509991",
+   "clave_x": "UXHBjBW9_UVBABfjv77xTC8Qf1LnJVgCd44kWMQnwi8",
+   "responsable": "Prueba cerrada",
+   "contacto": "prueba@local",
+   "pais": "EU"
+  },
+  {
+   "nodo": "0x7bfb7c5e7e244d6891fb0412c3d1055bb9b399a0",
+   "clave_x": "2IJOlKu1d_bOZl71Hidt-KGNNAvjAwgiZbUGAwKVPk0",
+   "responsable": "Prueba cerrada",
+   "contacto": "prueba@local",
+   "pais": "EU"
+  },
+  {
+   "nodo": "0xdd60797ecfff6e1ae0d3a9acbd3fdcbbef4c43f0",
+   "clave_x": "YjZhyTfIL571KfKIGYGPMy5thuP4tfawLGmLKqs40FM",
+   "responsable": "Prueba cerrada",
+   "contacto": "prueba@local",
+   "pais": "EU"
+  }
+ ],
+ "cuentas_empresa": [
+  "0x0546c65d9ec83e20904d75ef6fd7a55a30927fda",
+  "0x12a87eec60769f3cc6f39956cb262b01330a9e11",
+  "0x3e3328978ff2a8761d06122c50693aaa976a560b",
+  "0x42b6908cb30a7e88e70738ee2eb46fc4c134bc48",
+  "0x51b07d7415d4fe6098eb4361c86ee1e40b3191d8",
+  "0x5ee941094638e65ac8aa2d46258ee487d222d11d",
+  "0x7bfb7c5e7e244d6891fb0412c3d1055bb9b399a0",
+  "0x7e112c00277b0440d4e0c135482f0afd6de93341",
+  "0x85c1a3b394ae45d335663af05d4afc5d5e96be55",
+  "0xa41f681c04e31011168ebbf87caa6f483cbcd7f1",
+  "0xaa2ed981eadc29516ca3402ee35333dff95a437d",
+  "0xaec0dc1b802ae9aa0f7ec1965d2bcb23f0a662bb",
+  "0xd568bc0287ee454e8e9b9f81f631edca50509991",
+  "0xdd1ad8f0c59745956d11075ca16cbb8fc890dfca",
+  "0xdd60797ecfff6e1ae0d3a9acbd3fdcbbef4c43f0",
+  "0xe8010a9b316fc3e8d398fc5ef554114163abfdb7"
+ ],
+ "arbitros": [],
+ "manifiesto": "f3cd671b0d8291abe57006d89071fba2e2c6a61f3444e46c332df35b7e285d67",
+ "campana": "7efee740e591ee67c532276a953fd034b33893bd3f3d77f3863b858c2cff4b99",
+ "azar": "drand",
+ "cuentas_admitidas": [
+  "0x6f8a56e6cf75a6bcaffe30a6b802e4b79f404381"
+ ]
+}
