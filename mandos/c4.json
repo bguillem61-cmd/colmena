@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798679951,
-   "modo": "ya",
-   "orden": "export PIDE=98679946835; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://171-226-4-87.sslip.io:12940; python3 -c 'print(\"hecho 98679946835\")'",
-   "paquete": "mandos/c4-1798679951.tgz",
-   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
-   "firma": "89fe8b448a867068cedda9ce403378936950f00c1a31ec7209c4384c2ef1161d"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798680060,
    "modo": "ya",
    "orden": "export PIDE=98680060065; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-c; python3 -c 'print(\"hecho 98680060065\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5b9c0ababebfa101b9c37eccb83c631c806238ab7af73e9d6e7b5be7f10e3b52"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798680420,
+   "modo": "ya",
+   "orden": "export PIDE=98680420002; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-c --lineas 3; python3 -c 'print(\"hecho 98680420002\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2892f92564d92092bc38c29c77c8fef8b100401932c02094c378806a68d7dc12"
   }
  ]
 }
