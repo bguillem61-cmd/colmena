@@ -127,6 +127,11 @@ func En(ctx context.Context, h *http.Client, base, id, apunte string) (Hasta, er
 		return Hasta{}, err
 	}
 	conf, err := premios.LeerConf(b)
+	if err == nil && id != "" && conf.ID != id { // esa mesa va ya por otra carrera, pero puede que guarde la que se busca
+		if b, err = f.pedir(ctx, "/config?c="+id, maxAjustes); err == nil {
+			conf, err = premios.LeerConf(b)
+		}
+	}
 	if err != nil || id != "" && conf.ID != id {
 		return Hasta{}, errors.Join(errors.New("eso no es la carrera que dice"), err)
 	}
@@ -161,7 +166,7 @@ func (h Hasta) DeMesa(ctx context.Context, c *http.Client, base string) ([]byte,
 		}
 		return h.vale(b[4+binary.LittleEndian.Uint32(b):])
 	}
-	b, err2 := f.pedir(ctx, "/fichero?ruta="+h.copia(), max) // de los pasos de hace rato solo quedan las copias
+	b, err2 := f.pedir(ctx, "/fichero?ruta="+h.copia()+"&c="+h.Conf.ID, max) // de los pasos de hace rato, y de las carreras de antes, solo quedan las copias
 	if err2 != nil {
 		return nil, errors.Join(err, err2)
 	}

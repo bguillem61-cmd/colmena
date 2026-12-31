@@ -72,7 +72,7 @@ def main():
         return carreras(*(int(x) for x in [*sys.argv[2:4], *["200", "1"][len(sys.argv) - 2:]]))
     n, base = int(sys.argv[1]) if len(sys.argv) > 1 else 200, int(sys.argv[2]) if len(sys.argv) > 2 else 1
     p = subprocess.Popen(["go", "run", "./pruebas/diferencial", str(n), str(base)], cwd=RAIZ, stdout=subprocess.PIPE)
-    mal, filas, repasos, ceros, pagan, cambian, ajenos, historias, dobles, estados, clases, cambios, aulas, ambas, nacen, ellas = 0, 0, 0, 0, 0, 0, 0, 0, 0, {}, {}, {}, {}, 0, 0, 0
+    mal, filas, repasos, ceros, pagan, cambian, ajenos, historias, dobles, estados, clases, cambios, aulas, ambas, nacen, ellas, ya = 0, 0, 0, 0, 0, 0, 0, 0, 0, {}, {}, {}, {}, 0, 0, 0, 0
     for l in p.stdout:
         k = json.loads(l)
         cu = c2.Cuentas(k["red"], k["manifiesto"], k["campana"], k["banco"], lambda ro, a=k["azar"]: bytes.fromhex(a[str(ro)]), [(o["t"], o["s"], o["acuses"]) for o in k["objetos"]],
@@ -90,6 +90,7 @@ def main():
         r = cu.informe(k["epoca"], int(k["presupuesto"]), k["u_anterior"], *({c: int(v) for c, v in k[x].items()} for x in ("cargado", "gastado")), k["historia"] | ({"ref": "h"} if k["historia"]["inicial"] else {}), k["abierta"], k["ensenanza"])
         historias += bool(k["historia"]["puntos"])
         ellas += "\na " in k["resumen"]
+        ya += bool((k["ensenanza"] or {}).get("ya_pagado"))
         nacen += k["historia"]["inicial"]
         for x, v in cu.cuantos.items():
             estados[x] = estados.get(x, 0) + v
@@ -121,7 +122,7 @@ def main():
           f"Recibos: {filas} ({ceros} valen 0): {c2.contar(estados)}. Épocas con repasadores: {historias}; con los del principio de la red: {nacen}. Repasos pagados: {repasos}. Cuentas que pagan: {pagan}. "
           f"Puestos que cambian de manos: {cambian}. Acuses de quien no lo ocupaba a esa hora: {ajenos}. "
           f"Épocas que cobran por lo hecho con un solo modelo: {cambios.get(1, 0)}; con dos: {cambios.get(2, 0)}; con tres o más: {sum(v for x, v in cambios.items() if x > 2)}; "
-          f"con dos trabajos a la vez: {dobles}. Lo de enseñar: {'; '.join(f'{k}: {v}' for k, v in sorted(aulas.items()))}; cuentas que cobran por las dos cosas: {ambas}. Épocas en las que cobra una aspirante: {ellas}.")
+          f"con dos trabajos a la vez: {dobles}. Lo de enseñar: {'; '.join(f'{k}: {v}' for k, v in sorted(aulas.items()))}; cuentas que cobran por las dos cosas: {ambas}. Épocas en las que cobra una aspirante: {ellas}; en las que ya se había pagado algo por superar a la IA de la red: {ya}.")
     sys.exit(1 if mal else 0)
 
 

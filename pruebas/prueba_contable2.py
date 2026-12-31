@@ -563,7 +563,7 @@ class Aspirante(unittest.TestCase):
             if k == "otra":
                 x["aspirantes"][1] = v
             else:
-                (x if k in ("red", "historia_e") else ella)[{"red": "unidades"}.get(k, k)] = v
+                (x if k in ("red", "red_mejora", "historia_e", "ya_pagado") else ella)[{"red": "unidades", "red_mejora": "mejora"}.get(k, k)] = v
         return e.cuentas(presupuesto=presupuesto, ensenanza=x)
 
     def otra(s, supera, unidades, id="c1"):
@@ -618,6 +618,19 @@ class Aspirante(unittest.TestCase):
         for i, sale in (("99", "99"), ("d9", "a1")):
             l = [s.otra(9000, {s.B: 499, s.D: 2500, s.E: 800}, "a1"), s.otra(5000, {s.B: 500, s.D: 2500, s.E: 800}, i)]
             s.assertEqual([c2.cual_cobra(x, {s.B: 1500, s.D: 1000}, 700_000, 1000, 10_000, 3)[0]["id"][:2] for x in (l, l[::-1])], [sale, sale])
+
+    def test_lo_que_ya_se_pago(s):
+        """Por encima de la IA de la red no se paga dos veces lo mismo, aunque se presente con otro nombre. El primer caso es el del acuerdo: la semana 7 pagó 6.500 por una, y en la 8 otra supera 7.200."""
+        nueva = {"mejora": 7200, "supera": 7200, "otra": s.otra(300, {}), "red": {}, "red_mejora": 0, "ya_pagado": 6500}
+        M = lambda **k: next((int(x.split()[5]) for x in s.cuentas(nueva | k).texto if x[0] == "a"), 0)
+        s.assertEqual((M(), s.cuentas(nueva).i["u_a"]), (700, 700_000 * 1500 * 3 * 700 // 400_000_000))
+        s.assertEqual(M(ya_pagado=0), 7200)
+        # Lo que mejora esa semana la IA de la red la acerca a lo que ya se pagó, y vuelve a haber sitio.
+        s.assertEqual([M(red_mejora=m, mejora=9500) for m in (4000, 6500, 9000)], [4700, 7200, 7200])
+        # Manda lo mayor de las dos cosas, lo ya pagado o lo que supera otra; no se suman.
+        s.assertEqual([M(ya_pagado=ya, otra=s.otra(6200, {s.B: 500, s.D: 1000})) for ya in (3000, 6500)], [1000, 700])
+        # Si no llega a lo ya pagado, las cuentas son las mismas que sin ella.
+        s.assertEqual(s.cuentas(nueva | {"ya_pagado": 7200}).texto, s.cuentas(nueva | {"unidades": {}}).texto)
 
     def test_sin_carrera_de_la_red(s):
         """Aunque esa semana nadie enseñara a la IA de la red, o fueran pocos."""
@@ -709,6 +722,45 @@ class CualCobra(unittest.TestCase):
             with s.assertRaises(SystemExit) as x:  # de la 6 no tiene las cuentas: no se sabe
                 c2.historia_de_ensenar(cad, "http://puesto", 13)
             s.assertIn("no puedo comprobar", str(x.exception))
+
+    @contextlib.contextmanager
+    def pagadas(s, semanas, perdidas=()):
+        """Una cadena con esas semanas pagadas, {semana: (milésimas de la IA de la red, las de una aspirante)}, y un puesto que enseña sus cuentas menos las `perdidas`."""
+        pag = {k: f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} - {n} 7 5\ne {dirn(7)} 7\n" + (f"a {s.ELLA} {'c' * 64} {'c' * 64} {'c' * 64} {a} 9 0 8 5\n" if a else "") + f"p {dirn(7)} 0 85 0\n"
+               for k, (n, a) in semanas.items()}
+        raices = {k: c2.raiz_de(t) for k, t in pag.items()} | {k: "0x" + "9" * 64 for k in perdidas}
+
+        def bajar(u):
+            if (k := int(u.split("/")[-2])) not in pag:
+                raise c2.urllib.error.HTTPError(u, 404, "", {}, None)
+            return pag[k].encode()
+        with unittest.mock.patch.object(c2, "bajar", bajar), contextlib.redirect_stdout(io.StringIO()):
+            yield type("Cad", (), {"raiz": lambda _, e: raices.get(e), "aprobado": lambda *_: None})()
+
+    def test_lo_ya_pagado_por_encima(s):
+        """Semana a semana y por orden: suma lo que se pagó por una aspirante y resta lo que mejoró la IA de la red, sin bajar de cero. Solo desde que es la misma, y como mucho las 40 de antes."""
+        def ya(e, semanas, manda=lambda w: "", **k):
+            with s.pagadas(semanas, **k) as cad:
+                return c2.ya_pagado(cad, "http://puesto", e, manda)
+        s.assertEqual(ya(8, {7: (0, 6500)}), 6500)  # el del acuerdo
+        pagan = {2: (1000, 0), 3: (0, 6500), 5: (2000, 500), 6: (100, 0), 8: (9000, 300)}  # la 4 y la 7 no se pagaron
+        s.assertEqual([ya(e, pagan) for e in range(2, 10)], [0, 0, 6500, 6500, 5000, 4900, 4900, 300])
+        # Con otra IA en la red se empieza de cero, también si es una que ya estuvo antes.
+        s.assertEqual(ya(8, pagan, lambda w: s.ELLA if w >= 5 else ""), 400)
+        s.assertEqual(ya(8, pagan, lambda w: s.ELLA if w == 4 else ""), 400)
+        s.assertEqual([ya(e, {9: (0, 700), 10: (0, 40)}) for e in (49, 50, 51)], [740, 40, 0])
+        with s.assertRaises(SystemExit) as x:  # de la 4 nadie tiene las cuentas: no se sabe, que no es lo mismo que nada
+            ya(8, pagan, perdidas=(4,))
+        s.assertIn("no puedo comprobar", str(x.exception))
+        s.assertEqual(ya(8, pagan, lambda w: s.ELLA if w >= 5 else "", perdidas=(4,)), 400)  # si no hace falta, no estorba
+
+    def test_llega_a_las_cuentas(s):
+        """De las cuentas publicadas de las semanas de antes salen quién ya enseñaba y lo que ya se pagó por superar a la IA de la red."""
+        s.red["perfil"]["ensenar"] = {"parte": 700, "meta": 10_000}
+        ella = {"id": s.OTRA, "supera": 7200, "mejora": 7200, "unidades": {}}
+        with s.pagadas({1: (0, 0), 7: (0, 6500)}) as cad, unittest.mock.patch.object(c2, "las_aspirantes", lambda *_: [ella]):
+            x = c2.lo_ensenado(s.red, cad, None, "http://puesto", None, "n - - - 0 0 0\n", 8, None, lambda w: "", None, None)
+        s.assertEqual({k: x[k] for k in ("carrera", "aspirantes", "historia_e", "ya_pagado")}, {"carrera": None, "aspirantes": [ella], "historia_e": (1, {dirn(7): 7}), "ya_pagado": 6500})
 
     def test_en_una_vigencia(s):
         """El nombre va en el primer trabajo, detrás de todo lo demás. Sin él, la IA es la de red.json, que también puede tener nombre."""

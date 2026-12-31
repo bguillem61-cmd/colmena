@@ -434,6 +434,9 @@ Arbitrum (un consejo elegido puede intervenir en emergencias), drand, Let's Encr
 servidores y Alibaba, que publicó el modelo base. Quien enseña depende además de Unsloth, de NVIDIA y de los sitios de los que
 se bajan sus piezas.
 
+El motor que hace funcionar la IA, llama.cpp, es de otra gente, y el programa solo lo sabe bajar de GitHub. Lo demás que hace falta para contestar lo dan las puertas de la red, y el modelo, quien lo publicó. Si GitHub no
+funciona, un ordenador nuevo no puede empezar. A los que ya tienen el motor no les pasa nada.
+
 También de sslip.io, un servicio gratuito de otra gente que da nombre a nuestros servidores mientras no tengan uno propio. Si
 falla, el programa llega igual y la página prueba con las direcciones numéricas, pero esos nombres se quedan sin renovar su
 certificado. Quien lleva ese servicio podría hacerse pasar por una de nuestras entradas ante quien abra la página con ese nombre.

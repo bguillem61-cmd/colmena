@@ -44,7 +44,7 @@ type Relevo struct {
 	Nota notas.Aprobada
 }
 
-// ElRelevo dice cuál toca, o nil. Tiene que superar en 5 puntos o más a la IA que usa ahora la red. Si es otro modelo, dos semanas seguidas. Si hay varias, la que más
+// ElRelevo dice cuál toca, o nil. Tiene que superar en 5 puntos o más a la IA que usa ahora la red, también en su última nota. Si es otro modelo, dos semanas seguidas. Si hay varias, la que más
 // respaldo tenga: lo que aprende una es público, y si contara antes cuánto supera, bastaría con copiarlo y enseñarle un poco más para quitarle el sitio. Después, la que más la supere, y la de menor nombre. Una que ya
 // pararon tres puestos no vuelve sola. El error es que no se puede saber.
 func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, error) {
@@ -57,6 +57,7 @@ func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, erro
 		return nil, err
 	}
 	hoy := max(ahora-con.Red.Contratos.Genesis, 0) / con.Red.Perfil.Epoca()
+	yaNo := map[string]bool{} // en una semana más nueva ya no la supera
 	for e := hoy; e >= 0 && e > hoy-semanasDeRelevo; e-- {
 		notas, err := con.deAspirantes(ctx, uint32(e))
 		if err != nil {
@@ -65,7 +66,10 @@ func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, erro
 		var gana *Relevo
 		var faltan []error
 		for _, n := range notas {
-			if n.Supera < MinimoRelevo || gana != nil && cmp.Or(cmp.Compare(gana.Nota.Respaldo, n.Respaldo), cmp.Compare(gana.Nota.Supera, n.Supera), cmp.Compare(n.Aspirante, gana.Nota.Aspirante)) > 0 {
+			if n.Supera < MinimoRelevo {
+				yaNo[n.Aspirante] = true
+			}
+			if yaNo[n.Aspirante] || gana != nil && cmp.Or(cmp.Compare(gana.Nota.Respaldo, n.Respaldo), cmp.Compare(gana.Nota.Supera, n.Supera), cmp.Compare(n.Aspirante, gana.Nota.Aspirante)) > 0 {
 				continue
 			}
 			a, vale, err := con.puedeRelevar(ctx, l, n, antes)
@@ -94,16 +98,26 @@ func (con Config) puedeRelevar(ctx context.Context, l vigencias.Lista, n notas.A
 	if err != nil || a.Pide.Tarjeta > aspirantes.MaxTarjeta {
 		return a, false, nil
 	}
-	if !strings.EqualFold(m.Modelo.Sha256, antes.Modelo.Sha256) {
+	tambienAntes := func() (bool, error) { // si la semana anterior también la superó
 		if n.Semana == 0 {
-			return a, false, nil
+			return false, nil
 		}
-		previa, err := con.notaDeIA(ctx, n.Aspirante, n.Semana-1)
-		if err != nil || previa == nil || previa.Supera < MinimoRelevo {
+		p, err := con.notaDeIA(ctx, n.Aspirante, n.Semana-1)
+		return p != nil && p.Supera >= MinimoRelevo, err
+	}
+	if !strings.EqualFold(m.Modelo.Sha256, antes.Modelo.Sha256) {
+		if dos, err := tambienAntes(); err != nil || !dos {
 			return a, false, err
 		}
 	}
-	if con, err := con.comparadaConLaDeAhora(ctx, l, n.Semana, antes); err != nil || !con {
+	if vale, err = con.comparadaConLaDeAhora(ctx, l, n.Semana, antes); err == nil && !vale {
+		// Entre un examen y el siguiente, la red puede haber pasado a usar lo que aprendió la semana anterior: a eso ya lo superó en aquel examen. Sin esto, una red que mejorase cada poco tardaría mucho más en
+		// dejar su sitio a otra mejor.
+		if vale, err = tambienAntes(); err == nil && vale {
+			vale, err = con.comparadaConLaDeAhora(ctx, l, n.Semana-1, antes)
+		}
+	}
+	if err != nil || !vale {
 		return a, false, err
 	}
 	if len(con.Paradas) > 0 {

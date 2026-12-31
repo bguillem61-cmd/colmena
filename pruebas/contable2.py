@@ -355,15 +355,15 @@ def respaldadas(unidades, historia):
     return {c: m for c, n in unidades.items() if (m := min(n, historia.get(c, 0)))}
 
 
-def cual_cobra(ellas, historia, bolsa, queda, meta, pocas):
+def cual_cobra(ellas, historia, bolsa, queda, meta, pocas, ya=0):
     """De unas aspirantes, la que cobra y cuánto se crea por ella: (la aspirante con su M, su t, su respaldo y de quién es, u) o (None, 0). A cada una se le resta lo que supera la mejor de las que tienen al menos su mismo respaldo, y
-    cobra la que más saca. Así una copia, aunque salga una décima mejor, no tapa a la buena; ni una mala con mucho apoyo, a otra mejor."""
+    cobra la que más saca. Así una copia, aunque salga una décima mejor, no tapa a la buena; ni una mala con mucho apoyo, a otra mejor. `ya`: lo que ya se pagó por superar a la IA de la red (ver ya_pagado)."""
     ellas = [y | {"unidades": {c: n for c, n in y["unidades"].items() if n}} for y in ellas]
     ellas = [y | {"respaldadas": respaldadas(y["unidades"], historia)} for y in ellas]
     con, sacan = {y["id"]: sum(y["respaldadas"].values()) for y in ellas}, []
     for y in ellas:
         otras = [z["supera"] for z in ellas if z["id"] != y["id"] and con[z["id"]] >= con[y["id"]]]
-        M = max(0, min(y["mejora"], y["supera"] - max(otras, default=0), 10_000))
+        M = max(0, min(y["mejora"], y["supera"] - max([ya, *otras]), 10_000))
         u = min(bolsa * con[y["id"]] * 3 * M // (40_000 * meta), queda) if len(y["unidades"]) >= pocas else 0
         if u:
             sacan.append((-u, y["id"], y | {"M": M, "t": sum(y["unidades"].values()), "respaldo": con[y["id"]]}))
@@ -761,7 +761,8 @@ class Cuentas:
     def informe(s, e, presupuesto, u_antes, cargado=None, gastado=None, historia=None, abierta=False, ensenanza=None):
         """historia: {"ref": época de referencia, "h" si es la historia con la que nació la red, o None, "puntos": {cuenta: puntos pagados en ella}, "perdida": nadie enseña sus cuentas}.
         ensenanza: lo que se enseñó al modelo, {"carrera", "ultimo", "nota" o None, "mejora", "unidades": {cuenta: fichas}}, o None si no hay nada que pagar. Puede llevar "aspirantes", lo que se enseñó a
-        las que superan a la IA de la red: [{"id", "carrera", "ultimo", "nota", "mejora", "supera", "unidades"}], e "historia_e", de dónde sale quién ya enseñaba: (época, {cuenta: unidades})."""
+        las que superan a la IA de la red: [{"id", "carrera", "ultimo", "nota", "mejora", "supera", "unidades"}]; "historia_e", de dónde sale quién ya enseñaba: (época, {cuenta: unidades}); y "ya_pagado", las
+        milésimas que se habían pagado ya por superarla antes de esta época."""
         historia = historia or {"ref": None, "puntos": {}}
         ref = "-" if historia["ref"] is None else f"{'-' * historia.get('perdida', False)}{historia['ref']}"
         vale, rep = s.de_la_epoca(e, {c.lower(): p for c, p in historia["puntos"].items()})
@@ -782,7 +783,8 @@ class Cuentas:
             u_e = bolsa_e * min(T, aula["meta"]) * (10_000 + 3 * M) // (40_000 * aula["meta"])
         # Una aspirante cobra de lo que sobra en la bolsa de enseñar, y solo hasta donde le dedican los suyos lo que ya cobraron por enseñar a la IA de la red.
         epoca_h, h = x.get("historia_e") or (None, {})
-        ella, u_a = cual_cobra(x.get("aspirantes") or [], h, bolsa_e, bolsa_e - u_e, aula["meta"], pocas) if aula["parte"] else (None, 0)
+        ya = max(0, x.get("ya_pagado", 0) - M)  # lo que esta época mejora la IA de la red ya no le falta
+        ella, u_a = cual_cobra(x.get("aspirantes") or [], h, bolsa_e, bolsa_e - u_e, aula["meta"], pocas, ya) if aula["parte"] else (None, 0)
         uso, gasta, pagado, nuevas, quema, u = 0, {}, {}, {}, 0, u_t + u_e + u_a
         if u:
             for parte, pesos in ((u_t, puntos), (u_e, fichas), (u_a, ella["respaldadas"] if ella else {})):
@@ -860,16 +862,35 @@ def historia_inicial(b):
     return {"ref": "h", "puntos": p}
 
 
+def lo_de_ensenar(cad, base, k):
+    """De las cuentas con las que se pagó una época: lo que enseñó cada cuenta a la IA de la red, lo que se creó por eso, las milésimas que mejoró y las que se pagaron por una aspirante. Todo a cero si no se pagó."""
+    t = resumen_pagado(cad, base, k)
+    if not t and cad.raiz(k):
+        sys.exit(f"no puedo comprobar lo que cobra la aspirante: ese puesto no tiene las cuentas de la época {k}")
+    l = {x[0]: x for x in map(str.split, (t or "").splitlines()) if x[0] in "na"}
+    n, a = l.get("n", [0] * 7), l.get("a", [0] * 10)
+    return columna(t or "", "e", 2), int(n[6]), int(n[4]), int(a[5])
+
+
 def historia_de_ensenar(cad, base, e):
     """Lo que enseñó cada cuenta a la IA de la red en la última época pagada, de número e - 7 o menor, en la que alguien cobró por eso. Lo que se cobra por una aspirante no cuenta."""
     for k in range(e - 7, -1, -1):
-        t = resumen_pagado(cad, base, k)
-        if not t and cad.raiz(k):
-            sys.exit(f"no puedo comprobar lo que cobra la aspirante: ese puesto no tiene las cuentas de la época {k}")
-        n = next((x.split() for x in (t or "").splitlines() if x[:2] == "n "), None)
-        if n and int(n[6]) > 0:
-            return k, columna(t, "e", 2)
+        suyas, u, _, _ = lo_de_ensenar(cad, base, k)
+        if u:
+            return k, suyas
     return None, {}
+
+
+def ya_pagado(cad, base, e, manda):
+    """Las milésimas que se han pagado ya por superar a la IA de la red, menos las que ella ha mejorado después. Cuentan las épocas de antes en las que la IA de la red ya era la de ahora, y como mucho 40.
+    Sin restarlas, los mismos cobrarían cada semana por lo mismo con solo presentarlo con otro nombre."""
+    desde, ya = e, 0
+    while desde > max(0, e - 40) and manda(desde - 1) == manda(e):
+        desde -= 1
+    for k in range(desde, e):
+        _, _, mejora, pagadas = lo_de_ensenar(cad, base, k)
+        ya = max(0, ya - mejora) + pagadas
+    return ya
 
 
 def bajar_objetos(base, e):
@@ -951,7 +972,7 @@ def lo_ensenado(red, cad, semana_de, base, puerta_da, texto, e, sentado, manda, 
     def contar_carrera(carrera, ultimo, nota, ia):
         return semana.de_un_puesto(red, cad, base, puerta_da, e, carrera, ultimo, None if nota == "-" else nota, lambda w: semana.parten([x.man for x in semana_de(w)]), pagada, sentado, ia, manda, azar)
     ellas = las_aspirantes(red, cad, base, puerta_da, hay, texto, e, manda, contar_carrera)
-    mas = {"aspirantes": ellas, "historia_e": historia_de_ensenar(cad, base, e)} if ellas else {}
+    mas = {"aspirantes": ellas, "historia_e": historia_de_ensenar(cad, base, e), "ya_pagado": ya_pagado(cad, base, e, manda)} if ellas else {}
     if linea[1] == "-":
         nota = semana.nota_de(red, cad, puerta_da, e)
         print("esa época se cerró sin ninguna carrera que pagar" + (f". OJO: tiene una nota aprobada, de la carrera {nota['carrera'][:12]}…: faltarían sus registros" if nota else ""))

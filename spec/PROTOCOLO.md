@@ -768,7 +768,8 @@ con el nombre `rv1/nota/<aspirante>/<semana>`: ninguna para a la de la red ni a 
 
 **El relevo de la IA.** Con `--mejoras-solas si`, los puestos hacen que una aspirante pase a ser la IA de la red. No lo decide nadie: sale de las notas aprobadas de las últimas 8 semanas, empezando por la más nueva. Gana la que tenga más
 `respaldo`; después, mayor `supera`, y después, menor nombre, entre las que cumplen esto: `supera` ≥ 5.000; si es otro modelo (otro sha256 de los pesos), también en la semana anterior; pide como mucho 24 GB de tarjeta; se la comparó con lo que usa
-ahora la red, o con lo que aprendió esa misma semana su carrera si es eso lo que usa ahora; y tres puestos no la han parado antes. La vigencia lleva `"aspirante"` en su primer trabajo de `intentos`, la ficha de ella con lo aprendido
+ahora la red, o con lo que aprendió esa misma semana su carrera si es eso lo que usa ahora, y si no, así fue en el examen de la semana anterior, en el que también superó por 5.000 o más: una red que mejora cada poco no tapa a otra IA que es
+mejor; en ninguna nota más nueva baja de 5.000; y tres puestos no la han parado antes. La vigencia lleva `"aspirante"` en su primer trabajo de `intentos`, la ficha de ella con lo aprendido
 en `parche`, en un fichero que se llama `red-<8 letras de su nombre>-1.gguf`, y los mismos trabajos de antes. Empieza en el primer turno de una semana, la primera que dé tiempo. Lo demás, como las mejoras: por turnos, letra por
 letra, 7 DIA de aviso y 3 vetos. Antes de proponer nada se espera a la nota de las aspirantes de esa semana, y como mucho 2 DIA desde la que ya hay; los turnos cuentan desde
 que acaba la espera.

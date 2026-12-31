@@ -311,6 +311,59 @@ func TestLosPuestosFirmanSolosElRelevo(t *testing.T) {
 	}
 }
 
+// Una red que mejora cada semana no puede tapar a otra IA que es mejor: la supera dos semanas seguidas, y la releva aunque entre un examen y otro la red haya pasado a usar lo que aprendió.
+func TestAunqueLaRedMejoreLaRelevaUnaMejor(t *testing.T) {
+	uno, _ := mentira.Uno(1)
+	dos, _ := mentira.Uno(2)
+	suyo, _ := mentira.Uno(3)
+	for _, x := range []struct {
+		que     string
+		notas   func(m *conAspirantes, ella string)
+		adopta  []byte // lo que ha pasado a usar la red después de abrirse el segundo examen
+		releva  bool
+		semanas uint32
+	}{
+		{"la supera las dos semanas, y la red usa ya lo de la primera", func(m *conAspirantes, ella string) {
+			m.nota(ella, 1, 0, 9000, suyo)
+			m.nota(ella, 2, 0, 8000, suyo)
+		}, uno, true, 2},
+		{"y la red usa ya lo de la segunda", func(m *conAspirantes, ella string) {
+			m.nota(ella, 1, 0, 9000, suyo)
+			m.nota(ella, 2, 0, 8000, suyo)
+		}, dos, true, 2},
+		{"solo la superó la segunda", func(m *conAspirantes, ella string) {
+			m.nota(ella, 1, 0, 4000, suyo)
+			m.nota(ella, 2, 0, 8000, suyo)
+		}, uno, false, 0},
+		{"la superó dos semanas, pero la red ha aprendido y en la última ya no", func(m *conAspirantes, ella string) {
+			m.nota(ella, 0, 0, 9000, suyo)
+			m.nota(ella, 1, 0, 9000, suyo)
+			m.nota(ella, 2, 0, 1000, suyo)
+		}, uno, false, 0},
+	} {
+		m := nuevoConAspirantes(t)
+		ok(t, m.PonerHora(m.red.Contratos.Genesis+3*m.red.Perfil.Epoca()+2*m.red.Perfil.Dia)) // ya se ha abierto el examen de la semana 2: en él contestó la red de antes
+		m.nota("", 1, 6000, 0, uno)
+		m.nota("", 2, 12_000, 0, dos) // sigue aprendiendo, y se la compara todavía con la de antes
+		ella := m.ella("mejor", "", 24)
+		x.notas(m, ella.ID())
+		l := m.lista()
+		h, err := mejoras.De(t.Context(), m.traer, l.Ultima(), x.adopta, deFicheros)
+		ok(t, err)
+		for _, b := range h.Ficheros {
+			m.poner(b)
+		}
+		v := vigencias.Vigencia{V: 1, Red: m.red.Contratos.Liquidador, N: 1, Desde: l.PrimerTurno(m.ahora()), Trabajos: h.Trabajos}
+		sha, _ := hex.DecodeString(m.poner(v.Fichero()))
+		ok(t, m.Aprobar(t.Context(), vigencias.Clave(1), [32]byte(sha), deFicheros+"/"+hex.EncodeToString(sha)))
+		r, err := ElRelevo(t.Context(), Config{Red: m.red, Cadena: m, Traer: m.traer}, m.lista())
+		ok(t, err)
+		if (r != nil) != x.releva || r != nil && (r.Ella.Nombre != "mejor" || r.Nota.Semana != x.semanas) {
+			t.Errorf("%s: la releva: %v", x.que, r != nil)
+		}
+	}
+}
+
 // Lo que cuenta es superar a la IA que usa ahora la red. Si entre medias ha pasado a usar lo que aprendió otra semana, el examen de antes ya no lo dice. Si es lo que aprendió esa misma semana, sí: también se la
 // comparó con eso.
 func TestLoExaminadoContraOtraNoVale(t *testing.T) {
