@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q2",
-   "numero": 1798694873,
-   "modo": "ya",
-   "orden": "export PIDE=98694868464; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/web.mjs /w/pantalla/; cd /w/pantalla && PUERTAS=http://142-126-82-146.sslip.io:35153,http://1-208-108-242.sslip.io:61203,http://142-252-100-103.sslip.io:51588 timeout 170 node web.mjs http://142-126-82-146.sslip.io:35153 final '\"'\"'Escribe al revés la palabra «mariposa» y dime cuántas letras tiene.'\"'\"' 2>&1 | tail -20' 190; python3 -c 'print(\"hecho 98694868464\")'",
-   "paquete": "mandos/q2-1798694873.tgz",
-   "sha": "3d38c8d86fd4ae9e3b59b958c2af4a86f2e7303a41e3014888e2d1b77342bdff",
-   "firma": "a969b9a827834c760572522c629c05215a7cd5e97dcbdaeb0543dcf2aef6412a"
-  },
-  {
-   "nombre": "q2",
    "numero": 1798694944,
    "modo": "ya",
    "orden": "export PIDE=98694915045; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /w/pantalla/final-portada.png /w/pantalla/final-antes.png /w/pantalla/final-despues.png; python3 -c 'print(\"hecho 98694915045\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/q2-1798696256.tgz",
    "sha": "446d2f6964a6185179ef7ce17876965d693b4451237f7d0e27a2ba0de2a6fdbf",
    "firma": "05362cd758a21cd12e5ced0d7575a2bff6dbb3662cc00730e5d615240065001f"
+  },
+  {
+   "nombre": "q2",
+   "numero": 1798696279,
+   "modo": "ya",
+   "orden": "export PIDE=98696278616; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/pantalla && timeout 100 node pulsa.mjs ensena 2>&1 | tail -4' 120; python3 -c 'print(\"hecho 98696278616\")'",
+   "paquete": "mandos/q2-1798696279.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "90f3cabde6d1f1bef2c4837f6c76fbfba86a232fcb892808ff9776855b87784a"
   }
  ]
 }
