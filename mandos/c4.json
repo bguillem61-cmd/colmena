@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798688369,
-   "modo": "ya",
-   "orden": "export PIDE=98688364181; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -6 /w/r/verdad/compr.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98688364181\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "44a73788538c9e14f870cc45e01dfa50325c8608e3da729e833de3b327ffe0d2"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798688431,
    "modo": "ya",
    "orden": "export PIDE=98688426344; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/compr.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98688426344\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798688588.tgz",
    "sha": "04c55ddaef96958f8055747015179909ee762d9275b0681c7cc90335bf1dcba8",
    "firma": "df72e0c910db62f734d6817788e9ace8973671316e375c089e1259e49c2161f7"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798688935,
+   "modo": "ya",
+   "orden": "export PIDE=98688935358; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'Escribe el palíndromo más largo que puedas con todas estas letras: a, a, c, c, e, e, r. Contesta solo con el palíndromo.'\"'\"' 700 2>&1 | cut -c1-900; grep -a '\"'\"'elig\\|leen\\|contesta'\"'\"' /tmp/puente.log | tail -2 | cut -c1-250' 110; python3 -c 'print(\"hecho 98688935358\")'",
+   "paquete": "mandos/c4-1798688935.tgz",
+   "sha": "04c55ddaef96958f8055747015179909ee762d9275b0681c7cc90335bf1dcba8",
+   "firma": "18702c44d418234ae1c8e731433ef6873cdbc4a1736133641106eae75db16f28"
   }
  ]
 }
