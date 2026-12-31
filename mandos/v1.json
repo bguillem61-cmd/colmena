@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798680364,
-   "modo": "ya",
-   "orden": "export PIDE=98680364028; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza sigue -- colmena mesa --red /w/red/red.json --datos /w/mesa --url http://197-95-150-137.sslip.io:20416 --puerto 8090 --si; python3 -c 'print(\"hecho 98680364028\")'",
-   "paquete": "mandos/v1-1798680364.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "0bd972ee106662155ccd44cf6108171f10a903ff56a38b527daf7b86c60da817"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798680424,
    "modo": "ya",
    "orden": "export PIDE=98680420019; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira puerta sigue --lineas 5; python3 -c 'print(\"hecho 98680420019\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "936d8f07df8d05c770d86476e0f8255f0512916722cd97d3d47f452c58d6d4ff"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798682764,
+   "modo": "ya",
+   "orden": "export PIDE=98682763446; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para sigue; python3 maquina.py para puerta; python3 -c 'print(\"hecho 98682763446\")'",
+   "paquete": "mandos/v1-1798682764.tgz",
+   "sha": "a29482c27bd26394c00801ac565a92ff52010d833f5e35ee3e6b6e13dbdc472e",
+   "firma": "6b2062ce77628c40936bbd3a01525c303f2790b080509fd06dd286d483be4f44"
   }
  ]
 }
