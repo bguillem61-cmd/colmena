@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c2",
-   "numero": 1798675651,
-   "modo": "ya",
-   "orden": "export PIDE=98675646418; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98675646418\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ced6dca8d4c59741c1bcf3783b12544b1cbb4e4aafa58d22837d0beee19026a6"
-  },
-  {
-   "nombre": "c2",
    "numero": 1798675693,
    "modo": "ya",
    "orden": "export PIDE=98675692843; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 8; python3 -c 'print(\"hecho 98675692843\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "d632dfda14d3bea90b6273ce3b56a3592c03a5e659d497b0e464976a520e606f"
+  },
+  {
+   "nombre": "c2",
+   "numero": 1798676047,
+   "modo": "ya",
+   "orden": "export PIDE=98676035850; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para ensena; python3 -c 'print(\"hecho 98676035850\")'",
+   "paquete": "mandos/c2-1798676047.tgz",
+   "sha": "654d989545c2f23e29e2b44d3688696a1c881b94d4959e789f1ae5017450fc83",
+   "firma": "d0ebcd64abc16b933842105d79ccd38e4e0038ac14c94baa062556ff7b927568"
   }
  ]
 }
