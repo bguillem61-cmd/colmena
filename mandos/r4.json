@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r4",
-   "numero": 1798709994,
-   "modo": "ya",
-   "orden": "export PIDE=98709986725; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/calienta.log | cut -c1-200'; python3 -c 'print(\"hecho 98709986725\")'",
-   "paquete": "mandos/r4-1798709994.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "1043b47b765f22c7e2d807f7009ee232b10056c077893ccf9617e69bf8c7d831"
-  },
-  {
-   "nombre": "r4",
    "numero": 1798710018,
    "modo": "ya",
    "orden": "export PIDE=98710017985; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para calienta calienta-mesa; python3 maquina.py sh 'rm -rf /w/calienta; ls /w/ensena/ensenar; du -sh /w/ensena | cut -f1; df -h /w | tail -1'; python3 -c 'print(\"hecho 98710017985\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r4-1798710130.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "6a15b69b5d6d12b3e8beb04a863705d182ee47908fc79810e2cb832263df57f6"
+  },
+  {
+   "nombre": "r4",
+   "numero": 1798710206,
+   "modo": "ya",
+   "orden": "export PIDE=98710201614; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; tail -1 /w/ensena/ensenar/registro.txt | cut -c1-260'; python3 -c 'print(\"hecho 98710201614\")'",
+   "paquete": "mandos/r4-1798710206.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "73eb805426f49b0cfff99ac4bee52890dc23de7ea063f6b1d7e4dab69da1ac4a"
   }
  ]
 }
