@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798710831,
-   "modo": "ya",
-   "orden": "export PIDE=98710830494; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a '\"'\"'toca=\\|falta=\\|anunciada\\|propongo\\|WARN\\|ERROR'\"'\"' /w/r/verdad/serv-a.log | tail -5 | cut -c1-400; tail -2 /w/r/verdad/mesa.log'; python3 -c 'print(\"hecho 98710830494\")'",
-   "paquete": "mandos/rn-1798710831.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "28d5771d56f5a61f406b1a1a4574aeb6e7109b6af587f15e98c1545be36140d1"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798711005,
    "modo": "ya",
    "orden": "export PIDE=98711004758; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'H=$(curl -s http://127.0.0.1:8101/a1/v1/examenes | grep -o \"8b1083d6[0-9a-f]*\" | head -1); [ -n \"$H\" ] || H=$(grep -ao \"ficheros/8b1083d6[0-9a-f]*\" /w/r/verdad/serv-a.log | head -1 | cut -d/ -f2); echo $H; curl -s -o /w/r/nota-semana-0.bin http://127.0.0.1:8101/v1/ficheros/$H; ls -la /w/r/nota-semana-0.bin; head -c 300 /w/r/nota-semana-0.bin | od -c | head -3; grep -a \"acción\\|decisi\\|nota\" /w/r/verdad/serv-a.log | tail -3 | cut -c1-300' 80; python3 -c 'print(\"hecho 98711004758\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798711061.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "6180e79947786aded0d0d0b1ec4c51df1d836dcb9bbc75a646536f9e43ed5543"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798711152,
+   "modo": "ya",
+   "orden": "export PIDE=98711149562; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/mesa.log | cut -c1-200; grep -a '\"'\"'toca=\\|falta=\\|WARN\\|ERROR'\"'\"' /w/r/verdad/serv-a.log | tail -2 | cut -c1-420'; python3 -c 'print(\"hecho 98711149562\")'",
+   "paquete": "mandos/rn-1798711152.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "43ae198d6514468885870294e0b759479b503d9997d4a51d47a479a11a167d26"
   }
  ]
 }
