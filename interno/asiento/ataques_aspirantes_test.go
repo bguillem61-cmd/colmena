@@ -1,14 +1,23 @@
 package asiento
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"colmena/interno/aspirantes"
+	"colmena/interno/cadena"
+	"colmena/interno/libro"
+	"colmena/interno/perfil"
 	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
+	"colmena/interno/sobre"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Cómo cobrar sin enseñar, quitarle a otros lo suyo o parar los pagos con una aspirante. Cada prueba es un intento que antes salía.
@@ -90,7 +99,22 @@ func TestEnsenarACadaPuestoOtraCosaNoParaElPago(t *testing.T) {
 		}
 	}
 	x.reloj.en(max(x.r.Reglas.FinEpoca(7)+1, x.reloj.ahora().Unix()), 0)
+	for i := range x.as { // cada cual, lo que le enseña su mesa, antes de que se copien unos a otros
+		x.apagado[i].Store(true)
+	}
+	for i := range x.as {
+		x.as[i].pasoEnsenar(t.Context())
+	}
+	for i := range x.as {
+		x.apagado[i].Store(false)
+	}
 	x.pasos(2, time.Second)
+	for i, a := range x.as {
+		u, _ := a.c.Carreras.La(otra.ID)
+		if _, esta := u.Registros.Hasta(otra.Ultimo()); esta == (i%2 == 1) {
+			t.Fatalf("el puesto %d no tiene la rama que le tocaba", i)
+		}
+	}
 	x.aprobarNota(p, 7, red, 4000, 0, 0)
 	x.aprobarNota(p, 7, mejor, 6500, 7200, 50, examinado)
 	x.aprobarNota(p, 7, otra, 300, 300, 300)
@@ -104,5 +128,92 @@ func TestEnsenarACadaPuestoOtraCosaNoParaElPago(t *testing.T) {
 	}
 	if x.reloj.ahora().Unix() >= x.as[0].esperoHasta(7) {
 		t.Error("ha hecho esperar a la semana")
+	}
+}
+
+// Lo que pesa una carrera, que decide cuáles se guardan, sale de lo que dice su cadena sin comprobar. Quien la abre puede escribir en ella que ha enseñado alguien con historia: sin su firma no cuenta.
+func TestNadiePesaConLaHistoriaDeOtro(t *testing.T) {
+	ia := falsa.IA("una")
+	x := nuevaAula(t, nil)
+	mia := func(id string) string { // la de quien ataca, donde tendría que ir la de b
+		f, err := sobre.FirmarTexto(x.alumno("quien ataca"), "rv1/enjambre/aporte\n"+id+"\nx")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	c := falsa.De(ia, t.TempDir(), "la suya", x.alumno("quien ataca"), "")
+	c.Paso(x.ms(0, 0.3), true, []falsa.Aporte{{Quien: x.alumno("a"), Fichas: 500}, {Quien: x.alumno("b"), Fichas: 500, Firma: mia}, {Quien: x.alumno("nueva"), Fichas: 1000}})
+	r, err := premios.Abrir(c.Dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	antes := &libro.Ensenaban{De: map[common.Address]int64{x.dir("a"): 300, x.dir("b"): 300}}
+	p, suya := PesoDe(x.r.Reglas, func(uint32) *libro.Ensenaban { return antes })(r)
+	if dichas := r.Dichas(); !suya || len(p.Ya) != 1 || p.Ya[x.dir("a")] != min(300, dichas[x.dir("a")]) || p.Todas != dichas[x.dir("a")]+dichas[x.dir("b")]+dichas[x.dir("nueva")] {
+		t.Errorf("pesa %+v, y la cadena dice %v", p, dichas)
+	}
+}
+
+// cuentaNotas cuenta las veces que se pregunta a la cadena por una nota.
+type cuentaNotas struct {
+	cadena.Cadena
+	n atomic.Int64
+}
+
+func (c *cuentaNotas) Aprobado(ctx context.Context, que [32]byte) (cadena.Aprobacion, error) {
+	c.n.Add(1)
+	return c.Cadena.Aprobado(ctx, que)
+}
+
+// Quien presente muchas aspirantes y abra una carrera de cada una no puede agotar las consultas a la cadena de los puestos: de las que no tienen ninguna nota anunciada no se pregunta nada.
+func TestLasInventadasNoGastanConsultas(t *testing.T) {
+	var ias []aspirantes.Aspirante
+	for i := range 8 {
+		ias = append(ias, falsa.IA(fmt.Sprint("la ", i)))
+	}
+	x, p, _, u := enLaSemana7(t, nil, nil, ias...)
+	us := []string{u}
+	var una *falsa.Carrera
+	for i, ia := range ias {
+		c, u := x.ponen(ia, fmt.Sprint("la de ", i), 7, map[string]int{"b": 50, "d": 250})
+		us, una = append(us, u), c
+	}
+	x.todas(us...)
+	x.reloj.en(max(x.r.Reglas.FinEpoca(7)+1, x.reloj.ahora().Unix()), 0)
+	x.aprobarNota(p, 7, una, 6500, 7200, 50)
+	a := x.as[4]
+	cuenta := &cuentaNotas{Cadena: a.c.Cadena}
+	a.c.Cadena = cuenta
+	x.alCorte(7)
+	for range 5 {
+		a.pasoEnsenar(t.Context())
+		a.pasoAspirantes(t.Context())
+		x.reloj.mas(time.Second)
+	}
+	q := a.miraAspirantes().cobra(t.Context(), 7, nil)
+	if q.falta != nil || q.x == nil || q.x.Carrera != una.ID {
+		t.Fatalf("no sabe cuál cobra: %+v", q)
+	}
+	if n := cuenta.n.Load(); n > 20 { // la de la red y la de una aspirante, en las semanas que no son firmes
+		t.Errorf("ha preguntado %d veces", n)
+	}
+}
+
+// Si la semana que dice quién enseñaba antes todavía no se ha cerrado, no se examina a ninguna aspirante con la historia de otra anterior: al hacer las cuentas saldría otro respaldo.
+func TestLaHistoriaEsperaASuSemana(t *testing.T) {
+	ia := falsa.IA("una")
+	var x *aula
+	x = nuevaAula(t, func(y *perfil.Perfil) { y.Ensenar.Receta = recetaDeSiempre(t) }, conAspirantes(&x, ia))
+	_, u := x.ponen(ia, "la suya", 7, map[string]int{"b": 50, "d": 250})
+	x.todas(u)
+	hora := x.r.Reglas.FinEpoca(7) + x.r.Red.Perfil.Dia
+	x.reloj.en(hora+1, 0)
+	x.as[0].pasoEnsenar(t.Context())
+	if l, err := x.as[0].ParaExaminarAspirantes(t.Context(), 7, hora); !errors.Is(err, ErrTodavia) || len(l) > 0 {
+		t.Errorf("la semana 0 no se ha cerrado, y ya dice cuáles: %v %v", l, err)
+	}
+	if _, err := x.as[0].historiaDeEnsenar(t.Context(), 7); err == nil {
+		t.Error("da por buena la historia que haya")
 	}
 }

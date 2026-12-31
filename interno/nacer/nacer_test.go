@@ -153,6 +153,33 @@ func TestQuienEntraEnElSorteo(t *testing.T) {
 	}
 }
 
+// Ataque: firmar con cuentas nuevas, que son gratis, que los servidores de los demás son tuyos. Si con eso quedaran fuera, en el sorteo solo entraría quien ataca. Decide lo que enseña cada servidor.
+func TestDecirQueUnServidorEsTuyoNoEchaASuDueno(t *testing.T) {
+	ws, r := gente(t, 6), regla(t)
+	hacen := trabajo(ws[:4]) // las dos últimas no han hecho nada
+	es := map[string]string{}
+	var ss []tipos.Sobre
+	for i := range 3 {
+		es[url(i)] = sobre.Dir(ws[i].Cuenta())
+		ss = append(ss, presentar(t, ws[i], r, url(i), 1000*hora+1))
+	}
+	ss = append(ss, presentar(t, ws[3], r, url(0), 1000*hora+2), presentar(t, ws[4], r, url(1), 1000*hora+2), presentar(t, ws[5], r, url(2), 1000*hora+2))
+	l, err := NuevaLista(r, hacen, ss, func(c Candidatura) error {
+		if es[c.URL] != c.Cuenta {
+			return errors.New("enseña la candidatura de otra cuenta")
+		}
+		return nil
+	})
+	if err != nil || len(l.Candidatos) != 3 || len(l.Fuera) != 3 {
+		t.Fatalf("%v: entran %+v, y quedan fuera %+v", err, l.Candidatos, l.Fuera)
+	}
+	for _, x := range l.Candidatos {
+		if es[x.URL] != x.Cuenta {
+			t.Errorf("entra %s con el servidor de otro", x.Cuenta)
+		}
+	}
+}
+
 // Una por cuenta: vale la última que firmó, llegue en el orden que llegue.
 func TestUnaPorCuenta(t *testing.T) {
 	ws, r := gente(t, 1), regla(t)

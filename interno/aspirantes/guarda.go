@@ -56,6 +56,7 @@ type EnLista struct {
 	Nombre string      `json:"nombre"`
 	Cuenta string      `json:"cuenta"`
 	Ms     int64       `json:"ms"`
+	Usada  int64       `json:"usada,omitempty"` // cuándo supo esa puerta por última vez de una carrera suya, en milésimas
 	Sobre  tipos.Sobre `json:"sobre"`
 }
 
@@ -174,7 +175,16 @@ func (g *Guarda) ruta(id string) string { return filepath.Join(g.Dir, id+".json"
 func (g *Guarda) dia() time.Duration { return time.Duration(g.Red.Perfil.Dia) * time.Second }
 
 // Poner guarda una que llega desde origen. Dice si es nueva aquí.
-func (g *Guarda) Poner(p Presentacion, origen string) (bool, error) {
+func (g *Guarda) Poner(p Presentacion, origen string) (bool, error) { return g.poner(p, origen, 0) }
+
+// copia es Poner una que enseña otra puerta. A una puerta nueva le hacen falta también las que se presentaron hace mucho y todavía tienen gente.
+func (g *Guarda) copia(x EnLista, fichero []byte, origen string) error {
+	_, err := g.poner(Presentacion{x.Sobre, string(fichero)}, origen, x.Usada)
+	return err
+}
+
+// usada: cuándo se supo por última vez de una carrera suya; 0 si no se sabe.
+func (g *Guarda) poner(p Presentacion, origen string, usada int64) (bool, error) {
 	if len(p.Fichero) > MaxFichero {
 		return false, no(http.StatusRequestEntityTooLarge, "tamano", "Una aspirante ocupa como mucho %d KB.", MaxFichero>>10)
 	}
@@ -192,7 +202,10 @@ func (g *Guarda) Poner(p Presentacion, origen string) (bool, error) {
 		return false, nil
 	}
 	g.limpiar(ahora)
-	if ahora.Sub(time.UnixMilli(x.Ms)) >= olvido*g.dia() {
+	if usada > ahora.Add(adelanto).UnixMilli() {
+		usada = 0
+	}
+	if ahora.Sub(time.UnixMilli(max(x.Ms, usada))) >= olvido*g.dia() {
 		return false, no(http.StatusConflict, "caducada", "Esa presentación tiene más de %d días. Preséntala otra vez.", olvido)
 	}
 	de, tope := 0, porRed
@@ -222,7 +235,7 @@ func (g *Guarda) Poner(p Presentacion, origen string) (bool, error) {
 			return false, fmt.Errorf("no puedo guardar esa aspirante: %w", err)
 		}
 	}
-	g.m[x.ID] = &guardada{x, p, origen, x.Ms}
+	g.m[x.ID] = &guardada{x, p, origen, max(x.Ms, usada)}
 	return true, nil
 }
 
@@ -257,11 +270,15 @@ func (g *Guarda) quitar(id string) {
 	}
 }
 
-// hacerSitio quita la que lleva más tiempo sin que nadie le enseñe, si no es de las que se usan ahora. Así llenar la lista no echa a ninguna con gente.
+// hacerSitio quita una de las que nadie enseña ahora: de quien más haya traído, la que lleva más tiempo así. Con eso, llenar la lista no echa a ninguna con gente, ni a la única que ha presentado alguien.
 func (g *Guarda) hacerSitio(ahora time.Time) bool {
+	trajo := map[string]int{}
+	for _, y := range g.m {
+		trajo[y.origen]++
+	}
 	var peor *guardada
 	for _, y := range g.m {
-		if y.usada < ahora.UnixMilli() && (peor == nil || cmp.Or(cmp.Compare(max(y.usada, y.Ms), max(peor.usada, peor.Ms)), cmp.Compare(y.ID, peor.ID)) < 0) {
+		if y.usada < ahora.UnixMilli() && (peor == nil || cmp.Or(cmp.Compare(trajo[peor.origen], trajo[y.origen]), cmp.Compare(max(y.usada, y.Ms), max(peor.usada, peor.Ms)), cmp.Compare(y.ID, peor.ID)) < 0) {
 			peor = y
 		}
 	}
@@ -311,7 +328,7 @@ func (g *Guarda) Ver() Respuesta {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, y := range g.m {
-		r.Aspirantes = append(r.Aspirantes, EnLista{y.ID, y.Nombre, y.Cuenta, y.Ms, y.p.Sobre})
+		r.Aspirantes = append(r.Aspirantes, EnLista{y.ID, y.Nombre, y.Cuenta, y.Ms, y.usada, y.p.Sobre})
 	}
 	slices.SortFunc(r.Aspirantes, func(a, b EnLista) int { return cmp.Compare(a.ID, b.ID) })
 	return r
@@ -363,7 +380,7 @@ func (g *Guarda) Copiar(ctx context.Context) {
 				}
 				b, err := Bajar(c, g.HTTP, u, x.ID)
 				if err == nil {
-					_, err = g.Poner(Presentacion{x.Sobre, string(b)}, origen)
+					err = g.copia(x, b, origen)
 				}
 				if err == nil {
 					continue

@@ -110,7 +110,16 @@ func IA(nombre string) aspirantes.Aspirante {
 	return a
 }
 
-func deIA(a aspirantes.Aspirante) mapa { return mapa{"aspirante": a.ID(), "manifiesto": a.Manifiesto} }
+func deIA(a aspirantes.Aspirante) mapa {
+	return mapa{"aspirante": a.ID(), "manifiesto": a.Manifiesto, "final": 3}
+}
+
+// SinAtar es como De, desde cero, pero en ella nadie firma lo suyo solo para esa carrera: como en las de antes de esa regla.
+func SinAtar(ia aspirantes.Aspirante, donde, nombre string, abre *ecdsa.PrivateKey) *Carrera {
+	suya := deIA(ia)
+	delete(suya, "final")
+	return nueva(donde, nombre, abre, mapa{}, suya)
+}
 
 // De crea una carrera que enseña a esa IA. parteDe, como en Nueva.
 func De(ia aspirantes.Aspirante, donde, nombre string, abre *ecdsa.PrivateKey, parteDe string) *Carrera {
@@ -140,7 +149,9 @@ func ajustes(nombre string, abre *ecdsa.PrivateKey, mas, suya mapa) (conf mapa, 
 	maps.Copy(conf, mas)
 	if suya != nil {
 		conf["aspirante"], man = suya["aspirante"], []byte(suya["manifiesto"].(string))
-		conf["relevo"].(mapa)["final"] = 3 // cada equipo firma para esta carrera, como en las de verdad
+		if n, hay := suya["final"]; hay { // cada equipo firma para esta carrera, como en las de verdad
+			conf["relevo"].(mapa)["final"] = n
+		}
 	}
 	conf["manifiesto"] = sobre.ID(man)
 	conf["id"] = sobre.ID(Linea(conf))

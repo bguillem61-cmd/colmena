@@ -167,11 +167,12 @@ func TestDeDondeParteLaDeUnaAspirante(t *testing.T) {
 	conLoSuyo := pasos(falsa.De(dos, d, "con lo suyo", abre, dos.ParteDe), 0, 0.1)
 	deCero := pasos(falsa.De(dos, d, "de cero", abre, ""), 0, 0.1) // su fichero dice que parte de otra cosa
 	otra := pasos(falsa.De(una, d, "de otra cosa", abre, dos.ParteDe), 0, 0.1)
+	sinAtar := pasos(falsa.SinAtar(una, d, "sin atar", abre), 0, 0.1)
 	sigueALaRed := pasos(red.TrasOtra(&una, d, "sigue a la de la red", abre, 3), 1, 0.1)
 	yLaRedAElla := pasos(primera.TrasOtra(nil, d, "la de la red sigue a la suya", x.r.Puestos[0], 3), 1, 0.1)
 	pronto := pasos(primera.Tras(d, "sigue a algo de después", abre, 3), 0, 0.05)
 	var us []string
-	for _, c := range []*falsa.Carrera{red, primera, segunda, tercera, conLoSuyo, deCero, otra, sigueALaRed, yLaRedAElla, pronto} {
+	for _, c := range []*falsa.Carrera{red, primera, segunda, tercera, conLoSuyo, deCero, otra, sinAtar, sigueALaRed, yLaRedAElla, pronto} {
 		s := httptest.NewServer(c)
 		t.Cleanup(s.Close)
 		us = append(us, s.URL)
@@ -184,7 +185,7 @@ func TestDeDondeParteLaDeUnaAspirante(t *testing.T) {
 		vale bool
 	}{
 		"la de la red": {red, true}, "la primera, desde el modelo tal como es": {primera, true}, "la que la sigue": {segunda, true}, "la que sigue a esa": {tercera, true}, "la que parte de lo que dice su fichero": {conLoSuyo, true},
-		"la que no parte de eso": {deCero, false}, "la que parte de lo de otra": {otra, false}, "la que sigue a la de la red": {sigueALaRed, false}, "la de la red que sigue a la de una aspirante": {yLaRedAElla, false},
+		"la que no parte de eso": {deCero, false}, "la que parte de lo de otra": {otra, false}, "una en la que valen firmas copiadas de otra": {sinAtar, false}, "la que sigue a la de la red": {sigueALaRed, false}, "la de la red que sigue a la de una aspirante": {yLaRedAElla, false},
 		"la que sigue a algo que pasó después": {pronto, false},
 	} {
 		if err := x.as[0].CarreraVale(t.Context(), y.c.ID, y.c.Ultimo()); (err == nil) != y.vale {

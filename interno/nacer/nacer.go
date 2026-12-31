@@ -266,9 +266,7 @@ func NuevaLista(r Regla, unidades []byte, ss []tipos.Sobre, contesta func(Candid
 			}
 		}
 	}
-	for _, x := range suyas {
-		usan[x.URL]++
-	}
+	var contestan []Candidato
 	for _, x := range suyas {
 		n := Candidato{Cuenta: x.Cuenta, URL: x.URL, Repasos: t.Repasos[x.Cuenta], Candidatura: x.id}
 		var cabe bool
@@ -276,10 +274,16 @@ func NuevaLista(r Regla, unidades []byte, ss []tipos.Sobre, contesta func(Candid
 			fuera(x.Cuenta, x.URL, "su trabajo no cabe en un número")
 		} else if por := r.noVale(n); por != "" {
 			fuera(x.Cuenta, x.URL, por)
-		} else if usan[x.URL] > 1 {
-			fuera(x.Cuenta, x.URL, "varias cuentas dicen que ese servidor es suyo")
 		} else if err := contesta(x.Candidatura); err != nil {
 			fuera(x.Cuenta, x.URL, "su servidor no contesta bien: "+err.Error())
+		} else {
+			usan[x.URL]++
+			contestan = append(contestan, n)
+		}
+	}
+	for _, n := range contestan { // solo cuentan las que enseña el propio servidor: si no, con decir que el de otro es tuyo bastaría para dejarle fuera
+		if usan[n.URL] > 1 {
+			fuera(n.Cuenta, n.URL, "varias cuentas dicen que ese servidor es suyo")
 		} else {
 			l.Candidatos = append(l.Candidatos, n)
 		}

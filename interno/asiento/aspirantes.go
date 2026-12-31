@@ -416,12 +416,11 @@ func (v *anunciadas) tiene(aspirante string, e uint32) bool {
 	return slices.ContainsFunc(v.l, func(x anunciada) bool { return x.clave == clave })
 }
 
-// conNota da los nombres de las aspirantes que pueden tener una nota aprobada de una semana. El de cada una va en el fichero de su nota; si no se consigue, quizá sea de una de la que aquí hay registros.
+// conNota da los nombres de las aspirantes de las que hay que mirar si tienen una nota aprobada de una semana. El de cada una va en el fichero de su nota; si no se consigue, quizá sea de una de la que aquí hay
+// registros. No pregunta por ellas a la cadena: eso, solo de las que tengan alguna anunciada (tiene).
 func (v *anunciadas) conNota(ctx context.Context, r *libro.Reglas, traer vigencias.Traer, g *carreras.Guarda, e uint32) (l []string) {
 	for _, u := range g.Todas() {
-		if u.Conf.Aspirante != "" && v.tiene(u.Conf.Aspirante, e) {
-			l = append(l, u.Conf.Aspirante)
-		}
+		l = append(l, u.Conf.Aspirante)
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()

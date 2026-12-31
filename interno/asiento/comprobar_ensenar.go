@@ -169,7 +169,11 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 		return ""
 	}
 	inicios.Nota = notaDe
+	anuncios := &anunciadas{}
 	inicios.NotaDe = func(ctx context.Context, ia string, w uint32) (*notas.Aprobada, error) {
+		if err := anuncios.leer(ctx, c.Cadena, time.Now(), time.Hour); err != nil || !anuncios.tiene(ia, w) {
+			return nil, err
+		}
 		n, _, err := notas.DeLaSemana(ctx, c.Reglas.Red, c.Cadena, c.Traer, w, c.Reglas.Madura(w), ia)
 		return n, err
 	}
@@ -177,11 +181,10 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 		if c.Reglas.Red.Contratos.Registro == "" {
 			return nil, nil
 		}
-		v := anunciadas{}
-		if err := v.leer(ctx, c.Cadena, time.Now(), 0); err != nil {
+		if err := anuncios.leer(ctx, c.Cadena, time.Now(), time.Hour); err != nil {
 			return nil, err
 		}
-		return v.conNota(ctx, c.Reglas, c.Traer, g, e), nil
+		return anuncios.conNota(ctx, c.Reglas, c.Traer, g, e), nil
 	}}
 	hoy := elegir(ctx, g, c.Reglas, inicios, e, nota)
 	if suyo == nil {
