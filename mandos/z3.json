@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z3",
-   "numero": 1798696291,
-   "modo": "ya",
-   "orden": "export PIDE=98696284344; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://1-208-108-242.sslip.io:61203 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://1-208-108-242.sslip.io:61267 --sin-carreras; python3 -c 'print(\"hecho 98696284344\")'",
-   "paquete": "mandos/z3-1798696291.tgz",
-   "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
-   "firma": "87c836ed6b9d316f4428b4fe113f06b80f8d7734b65944eb3e496b35524fd39f"
-  },
-  {
-   "nombre": "z3",
    "numero": 1798696402,
    "modo": "ya",
    "orden": "export PIDE=98696401452; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98696401452\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "22c0d6e46d7758d851a6847c564d432234e13ebe6d0995b421c784157cbbd32a"
+  },
+  {
+   "nombre": "z3",
+   "numero": 1798698466,
+   "modo": "ya",
+   "orden": "export PIDE=98698447482; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a '\"'\"'pieza=carreras'\"'\"' /w/r/verdad/serv-b.log | tail -4 | sed '\"'\"'s/time=2026-12-31T//; s/level=INFO msg=//'\"'\"' | cut -c1-220; F=$(ls -td /w/serv/b/*/mesas/registro.txt | head -1); tail -4 $F | iconv -c -t ascii//TRANSLIT | cut -c1-200' 35; python3 -c 'print(\"hecho 98698447482\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "d6e6127d3b7d7a8601bb94167a9ec03d288cd4466eed011e0c5b204e1c59ce02"
   }
  ]
 }
