@@ -122,6 +122,10 @@ def test_con_los_registros_de_un_puesto(tmp_path):
         f.with_name(f.name + ".gz").write_bytes(gzip.compress(f.read_bytes()))
         f.unlink()
     assert cc.cuaderno([d], texto, corregir) == (filas, r)
+    justo = sum(len(fo.linea(f).encode()) + 1 for f in filas[:4])
+    assert cc.cuaderno([d], texto, corregir, cabe=justo)[0] == filas[:4] and len(cc.cuaderno([d], texto, corregir, cabe=justo - 1)[0]) == 3, "no pasa de lo que cabe, y se van las últimas"
+    fo.guardar_jsonl(tmp_path / "f", filas[:4])
+    assert (tmp_path / "f").stat().st_size <= justo
     ultimas, _ = cc.cuaderno([d], texto, corregir, respuestas=5)
     assert {f["paso"] for f in ultimas} == {3, 4, 5}, "tres aportes de dos respuestas: los últimos"
 

@@ -390,11 +390,9 @@ func aspirantePreparar(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	python, codigo := os.Getenv("RED_PYTHON"), os.Getenv("RED_MEJORA")
-	if python == "" || codigo == "" {
-		if python, codigo, err = ensenar.Ligero(ctx, dir); err != nil {
-			return err
-		}
+	python, codigo, err := pythonLigero(ctx, dir)
+	if err != nil {
+		return err
 	}
 	o := []string{"--vocabulario", shaVocabularioDentro}
 	for _, x := range [][2]string{{"--manifiesto", *manifiesto}, {"--config", *config}, {"--tareas", *tareas}, {"--serie", *serie}, {"--parte-de", *parte}, {"--salida", *salida}} {

@@ -86,7 +86,7 @@ func ConPython(preparar func(context.Context) (Entorno, error)) func(context.Con
 var largos, cortos, sinPrisa = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 
 // respuestasDeCuaderno son las que se leen como mucho para hacer un cuaderno: con más, no cabría en la memoria de un servidor pequeño.
-const respuestasDeCuaderno = 40_000
+const respuestasDeCuaderno = 20_000
 
 // HechoCuaderno es lo que dice el programa que hace un cuaderno.
 type HechoCuaderno struct {
@@ -98,8 +98,9 @@ type HechoCuaderno struct {
 // ErrDespues: se ha dejado a medias porque hay que comprobar una semana, que es con lo que se paga.
 var ErrDespues = errors.New("primero hay que comprobar una carrera")
 
-// Cuaderno saca las soluciones buenas de una carrera ya comprobada (mejora/enjambre/cuaderno_comun.py) y las deja en salida. Se quita de en medio en cuanto hay que comprobar otra: ErrDespues.
-func (e Entorno) Cuaderno(ctx context.Context, carpeta, aspirante, salida string) (h HechoCuaderno, err error) {
+// Cuaderno saca las soluciones buenas de una carrera ya comprobada (mejora/enjambre/cuaderno_comun.py) y las deja en salida, que no pasa de esos bytes. Se quita de en medio en cuanto hay que comprobar otra:
+// ErrDespues.
+func (e Entorno) Cuaderno(ctx context.Context, carpeta, aspirante, salida string, cabe int) (h HechoCuaderno, err error) {
 	if e.VocabularioDe != nil {
 		if e.Vocabulario, err = e.VocabularioDe(ctx, aspirante); err != nil {
 			return h, err
@@ -114,7 +115,7 @@ func (e Entorno) Cuaderno(ctx context.Context, carpeta, aspirante, salida string
 			}
 		}
 	}()
-	a := []string{"-m", "enjambre.cuaderno_comun", carpeta, "--fichero", e.Vocabulario, "--salida", salida, "--respuestas", strconv.Itoa(respuestasDeCuaderno)}
+	a := []string{"-m", "enjambre.cuaderno_comun", carpeta, "--fichero", e.Vocabulario, "--salida", salida, "--respuestas", strconv.Itoa(respuestasDeCuaderno), "--cabe", strconv.Itoa(cabe)}
 	if e.Corrector != "" {
 		a = append(a, "--corrector", e.Corrector)
 	}
@@ -132,8 +133,10 @@ type Revisado struct {
 	PorQue     []string `json:"por_que"` // de las primeras que no valen
 }
 
-// RevisarCuaderno fabrica otra vez cada ejercicio, corrige cada solución y deja en salida las que valen.
+// RevisarCuaderno fabrica otra vez cada ejercicio, corrige cada solución y deja en salida las que valen. Son segundos: si tarda mucho más, es que está hecho para que no acabe.
 func (e Entorno) RevisarCuaderno(ctx context.Context, fichero, salida string) (r Revisado, err error) {
+	ctx, fin := context.WithTimeout(ctx, 10*time.Minute)
+	defer fin()
 	return r, e.correr(ctx, sinPrisa, &r, "\x00", nil, "-m", "enjambre.cuaderno_comun", "revisar", fichero, "--salida", salida)
 }
 

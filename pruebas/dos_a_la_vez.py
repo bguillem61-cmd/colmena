@@ -10,7 +10,7 @@
 Es una SIMULACIÓN en una sola máquina: la cadena es una copia local (anvil), el azar es de prueba, un DIA dura unos segundos y toda la gente son procesos nuestros. Las dos IA son diminutas, pero aprenden de
 verdad: los ejercicios son del gimnasio, con su corrector, y las notas no son inventadas (mejora/entrenar/pruebas/aprendiz.py).
 
-  /root/herr/venv-qwen4/bin/python pruebas/dos_a_la_vez.py [--programa RED] [--dir CARPETA] [--dia 24] [--equipos 2]
+  /root/herr/venv-qwen4/bin/python pruebas/dos_a_la_vez.py [--programa RED] [--dir CARPETA] [--dia 60] [--equipos 2]
 """
 from __future__ import annotations
 
@@ -82,7 +82,8 @@ class Red:
         s.vivos.append(nombre)
 
     def orden(s, *que, datos: str) -> str:
-        return r.corre([s.x.red, *que[:2], "--red", s.fred, "--datos", s.x.d / datos, *que[2:]], 120).stdout
+        n = 1 if str(que[1]).startswith("--") else 2  # «aspirante ver» son dos palabras
+        return r.corre([s.x.red, *que[:n], "--red", s.fred, "--datos", s.x.d / datos, *que[n:]], 120).stdout
 
 
 def lo_aprendido(carpeta: Path):
@@ -147,11 +148,34 @@ def probar(x: Prueba, dia: int, equipos: int) -> int:
     e = s.semana()
     x.hasta("acaba la semana", lambda: time.time() > s.gen + (e + 1) * 7 * dia - 3, 7 * dia + 30, s.vivos)
     for n in s.ia:
-        plano, paso = lo_aprendido(carpeta_de(x.d, h(s.ia[n])))
-        despues = aprendiz.examen(x.d / n, plano)
-        m = suelta([100 * (b - a) for a, b in zip(antes[n], despues)])
-        x.nota(f"{s.man[n]['modelo']['nombre']} aprende", m.bajo() > 0, f"de {100 * sum(antes[n]) / len(despues):.1f} a {100 * sum(despues) / len(despues):.1f} aciertos de cada 100 en {len(despues)} preguntas que no ha visto nunca; seguro, {float(m.bajo()):.1f} puntos más, en {paso} pasos")
+        aprende(s, n, antes[n], carpeta_de(x.d, h(s.ia[n])))
+    el_cuaderno(s, [h(s.ia["red"])])
     return cs.acaba_bien(x)
+
+
+def aprende(s: Red, n: str, antes: list[bool], carpeta: Path) -> None:
+    """Una de las dos IA hace el examen con los números que guarda una mesa en esa carpeta. Lo que mejora depende de cuánto haya practicado, y por eso se cuenta."""
+    plano, paso = lo_aprendido(carpeta)
+    despues = aprendiz.examen(s.x.d / n, plano)
+    m = suelta([100 * (b - a) for a, b in zip(antes, despues)])
+    hechas = sum(len(g["n"]) for f in (carpeta / "respuestas").glob("*.json") for g in json.loads(f.read_text())["respuestas"])
+    s.x.nota(f"{s.man[n]['modelo']['nombre']} aprende", m.bajo() > 0, f"de {100 * sum(antes) / len(despues):.1f} a {100 * sum(despues) / len(despues):.1f} aciertos de cada 100 en {len(despues)} preguntas que no ha visto nunca; "
+             f"seguro, {float(m.bajo()):.1f} puntos más, en {paso} pasos y {hechas} respuestas de práctica en su última carrera")
+
+
+def el_cuaderno(s: Red, de: list[str]) -> None:
+    """La red comprueba la semana y quedan guardadas sus soluciones buenas: cualquiera las baja y las corrige otra vez. `de`: las IA de las que tiene que haber alguno. De una aspirante no lo hay si a los servidores
+    no les sobra disco para sus registros."""
+    x, urls = s.x, [v["url"] for v in s.serv.values()]
+    hay = lambda u: json.loads(pide(u + "/v1/cuadernos") or b"{}").get("cuadernos") or []
+    una = lambda: next(c for c in hay(urls[0]) if c.get("aspirante", "") == de[0])
+    suyos = lambda: [m[1] for n in s.serv if (m := re.search(f"cuaderno de una carrera hecho.*carrera={una()['carrera']}.*sha256=(\\w+)", x.texto(n)))]
+    x.hasta("la red comprueba la semana y las tres puertas tienen su cuaderno", lambda: all({c.get("aspirante", "") for c in hay(u)} >= {*de} for u in urls), 7 * s.dia, s.vivos)
+    x.hasta("lo hacen dos servidores por lo menos", lambda: len(suyos()) >= 2, 7 * s.dia, s.vivos)
+    x.nota("a cada servidor le sale el mismo, byte a byte", len({*suyos()}) == 1, f"{len(suyos())} servidores, sha256 {suyos()[0][:12]}…")
+    dice = s.orden("cuaderno", "--salida", x.d / "cuadernos", datos="otra-gente")
+    filas = [json.loads(l) for f in sorted((x.d / "cuadernos").glob("*.jsonl")) for l in f.read_text().splitlines()]
+    x.nota("cualquiera baja el cuaderno de la semana, y todas sus soluciones están bien al corregirlas otra vez", len(filas) > 20 and "OJO" not in dice and "no lo consigo" not in dice, " ".join(dice.split("\n")[1:]))
 
 
 def pide(u: str) -> bytes:
@@ -171,7 +195,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--programa", type=Path, help="el programa ya hecho con -tags pruebas; si no se dice, se compila")
     p.add_argument("--dir", type=Path)
-    p.add_argument("--dia", type=int, default=24, help="segundos de un DIA de los contratos, múltiplo de 3 y 60 como mucho; una semana son siete")
+    p.add_argument("--dia", type=int, default=60, help="segundos de un DIA de los contratos, múltiplo de 3 y 60 como mucho; una semana son siete. La carrera de una aspirante empieza con la semana, y en dos minutos no le da tiempo a que se note lo que aprende")
     p.add_argument("--equipos", type=int, default=2, help="los que enseñan a cada una")
     a = p.parse_args()
     d = (a.dir or Path(f"/tmp/dos-a-la-vez-{int(time.time())}")).resolve()

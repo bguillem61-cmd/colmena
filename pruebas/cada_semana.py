@@ -30,6 +30,7 @@ from ensenar import Prueba, mira  # noqa: E402
 
 def probar(x: Prueba, dia: int, equipos: int) -> int:
     s = dv.Red(x, dia)
+    antes = {n: dv.aprendiz.examen(x.d / n) for n in s.ia}
     suya, roja = dv.h(s.ia["aspirante"]), dv.h(s.ia["red"])
     x.dice(f"tres servidores con los nueve puestos. Una semana dura {7 * dia} s y va por la {s.semana()}")
     s.orden("aspirante", "presentar", x.d / "aspirante" / "asp.json", datos="ana")
@@ -95,6 +96,9 @@ def probar(x: Prueba, dia: int, equipos: int) -> int:
     prueba = lambda cambio: subprocess.run([sys.executable, "-c", mira_lista, otra, x.d / "red" / "asp.json", f"{s.gen}:{7 * dia}:{dia}", cambio], cwd=dv.MEJORA, capture_output=True, text=True)
     bien, mal = prueba("pass"), prueba("t = next(iter(c['sondeo'])); c['tareas'][t] = c['sondeo'].pop(t)")
     x.nota("con la lista que sale de la anterior cuadra, y con otra no", bien.returncode == 0 and "OJO" not in bien.stderr and "no es lo que sale" in mal.stderr, (mal.stderr.strip().splitlines() or [""])[-1][-120:] + bien.stderr[-300:])
+    for n, c in (("red", van[-2]), ("aspirante", van[-1])):  # con los números de la tercera: lo de las dos anteriores sigue ahí
+        dv.aprende(s, n, antes[n], max((m.parent for m in x.d.glob("*/**/mesas/*/mesa.json") if json.loads(m.read_text())["id"] == c["id"] and (m.parent / "estado.json").exists()), key=lambda d: json.loads((d / "estado.json").read_text())["paso"]))
+    dv.el_cuaderno(s, [roja])
     return cs.acaba_bien(x)
 
 

@@ -70,7 +70,7 @@ func TestElCuadernoDejaPasar(t *testing.T) {
 	}
 	e := Entorno{Python: python, Codigo: d}
 	hecho := make(chan error, 1)
-	go func() { _, err := e.Cuaderno(t.Context(), d, "", "sale"); hecho <- err }()
+	go func() { _, err := e.Cuaderno(t.Context(), d, "", "sale", 1000); hecho <- err }()
 	pid := func() []byte { b, _ := os.ReadFile(filepath.Join(d, "pid")); return b }
 	for len(pid()) == 0 {
 		time.Sleep(10 * time.Millisecond)
@@ -96,7 +96,7 @@ func TestElCuadernoDejaPasar(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(d, "deprisa"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if h, err := e.Cuaderno(t.Context(), d, "", "sale"); err != nil || h.Soluciones != 7 {
+	if h, err := e.Cuaderno(t.Context(), d, "", "sale", 1000); err != nil || h.Soluciones != 7 {
 		t.Error("después no lo hace", h, err)
 	}
 }

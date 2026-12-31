@@ -78,13 +78,18 @@ func (s *servidor) entornoPython(ctx context.Context) (carreras.Entorno, error) 
 // ficheroAzares guarda las rondas de azar público que ya se han pedido para comprobar carreras.
 const ficheroAzares = "azar-de-carreras.json"
 
+// pythonLigero: el programa trae el código y baja, una vez, un Python con lo justo para lo que no pide tarjeta.
+func pythonLigero(ctx context.Context, datos string) (python, codigo string, err error) {
+	if p, m := os.Getenv("RED_PYTHON"), os.Getenv("RED_MEJORA"); p != "" && m != "" {
+		return p, m, nil
+	}
+	return ensenar.Ligero(ctx, datos)
+}
+
 // entornoPython da con qué se comprueban los registros de una carrera y la nota de una semana. En carpeta se queda lo que haya que bajar.
 func entornoPython(ctx context.Context, red perfil.Red, carpeta string, traer vigencias.Traer) (e carreras.Entorno, err error) {
-	e.Python, e.Codigo = os.Getenv("RED_PYTHON"), os.Getenv("RED_MEJORA")
-	if e.Python == "" || e.Codigo == "" { // lo normal: el programa trae el código y baja, una vez, un Python con lo justo
-		if e.Python, e.Codigo, err = ensenar.Ligero(ctx, carpeta); err != nil {
-			return e, fmt.Errorf("no consigo lo que hace falta para comprobar las carreras: %w", err)
-		}
+	if e.Python, e.Codigo, err = pythonLigero(ctx, carpeta); err != nil {
+		return e, fmt.Errorf("no consigo lo que hace falta para comprobar las carreras: %w", err)
 	}
 	if red.Perfil.Nombre == "local" { // solo en las pruebas de una máquina: el modelo diminuto tiene su corrector y su vocabulario
 		e.Corrector, e.Vocabulario = os.Getenv("RED_CORRECTOR"), os.Getenv("RED_VOCABULARIO")

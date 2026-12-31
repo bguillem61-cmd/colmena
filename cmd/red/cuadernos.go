@@ -17,7 +17,6 @@ import (
 	"colmena/interno/premios"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/tipos"
-	"colmena/interno/vigencias"
 )
 
 // El cuaderno de la red: las soluciones buenas de cada carrera, para que las estudie cualquier IA (interno/cuadernos). Cada servidor hace el de las que comprueba, con los mismos registros con los que paga y por
@@ -109,7 +108,7 @@ func (s *servidor) hacerCuaderno(ctx context.Context, d string) (c cuadernos.Cua
 		return c, err
 	}
 	salida := filepath.Join(d, "cuaderno.jsonl")
-	h, err := e.Cuaderno(ctx, d, conf.Aspirante, salida)
+	h, err := e.Cuaderno(ctx, d, conf.Aspirante, salida, cuadernos.MaxFichero)
 	if err != nil {
 		return c, err
 	}
@@ -151,8 +150,11 @@ func correrCuaderno(ctx context.Context, args []string) error {
 		fmt.Println("Todavía no hay ninguno: sale uno por cada carrera, cuando los puestos comprueban su semana.")
 		return nil
 	}
-	e, err := entornoPython(ctx, *red, dir, vigencias.DePuertas(h, func() []string { return puertas }))
-	if err != nil {
+	var e carreras.Entorno
+	if e.Python, e.Codigo, err = pythonLigero(ctx, dir); err != nil {
+		return err
+	}
+	if *salida, err = filepath.Abs(*salida); err != nil { // Python arranca en otra carpeta
 		return err
 	}
 	if err := os.MkdirAll(*salida, 0o755); err != nil {
@@ -175,6 +177,11 @@ func correrCuaderno(ctx context.Context, args []string) error {
 		}
 		r, err := e.RevisarCuaderno(ctx, tmp, f)
 		os.Remove(tmp)
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			mal++
+			fmt.Printf("%s: OJO, tarda demasiado en corregirse y no lo guardo\n", quien)
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("no puedo corregir los cuadernos: %w", err)
 		}

@@ -840,6 +840,11 @@ qué se da por bueno un trabajo. A los modelos minúsculos de las pruebas, de `o
 firmado por quien la presenta. `GET /v1/aspirantes` da la lista, y el fichero sale en `/v1/ficheros/{sha}`. `GET /v1/ias` es para la página: de la IA que contesta y de cada una que aspira, su modelo, qué pide, qué practica, quién le enseña y su última nota. Una por cuenta y DIA, 200 como mucho; se olvida la que lleva 28 DIA sin carrera, menos las que nombre una vigencia. La lista dice
 de cada una cuándo se supo por última vez de una carrera suya (`usada`): así llega a una puerta nueva la que tiene gente aunque se presentara hace más. Con la lista llena se quita, de las que nadie enseña, la más vieja de quien más haya traído.
 
+**Los cuadernos.** De cada carrera que un servidor comprueba, cuando ha acabado su semana, saca las soluciones que se dieron por buenas y lo son (`mejora/enjambre/cuaderno_comun.py`): JSON por líneas, 4 MB como mucho, y su nombre es su
+sha256. `GET /v1/cuadernos` da `{"cuadernos":[{"semana":…,"carrera":"…","aspirante":"…","modelo":"…","sha256":"…","soluciones":…,"ejercicios":…,"bytes":…}]}`, el más nuevo el primero, y `GET /v1/cuadernos/{sha}`, uno. Las puertas se los
+copian: de otras se admiten cuatro por semana, y ninguno de una carrera de la que ya se tiene uno hecho aquí; 300 MB en total, y antes se tiran los de otras y los más viejos. No cambia ningún pago. Una puerta no responde de lo que dice uno:
+cada línea lleva `tarea`, `nivel` y `semilla`, con los que quien lo baja fabrica el ejercicio y corrige la solución.
+
 **Cuál es la IA de la red.** La dice la vigencia en vigor en el primer turno de cada semana: `trabajos[0].aspirante`, su nombre. Sin ese campo es la de `red.json`, que también puede llevar `aspirante` si la red nació con una. Una vigencia que
 cambia ese campo empieza en el primer turno de una semana. La receta y el vocabulario con los que se paga y se corrige una semana son los de la IA de la red **de esa semana**: si la red cambia de IA, lo enseñado y sin cobrar se paga igual.
 

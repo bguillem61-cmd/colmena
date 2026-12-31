@@ -40,7 +40,21 @@ puede repetir la cuenta.
 - **El cambio se anuncia siete días antes**, y tres de los nueve puestos pueden pararlo.
 - **No puede pedir una tarjeta de más de 24 GB:** casi nadie podría enseñarle en su casa.
 
-Al cambiar, nadie pierde monedas: lo que se enseñó a la de antes y estaba sin cobrar se paga igual. Lo que había aprendido no se borra. No se puede pasar tal cual a otro modelo, porque por dentro son distintos.
+Al cambiar, nadie pierde monedas: lo que se enseñó a la de antes y estaba sin cobrar se paga igual. Lo que había aprendido no se borra. No se puede pasar tal cual a otro modelo, porque por dentro son distintos. Para eso está el cuaderno.
+
+## El cuaderno: que la siguiente no empiece de cero
+
+Cada semana, cuando los puestos comprueban una carrera, guardan en texto las soluciones que acertaron quienes enseñaban: es su **cuaderno**. Las puertas se lo copian unas a otras. Lo baja cualquiera con `red cuaderno --salida CARPETA`.
+El programa no se fía de la puerta que se lo da: fabrica otra vez cada ejercicio y corrige cada solución. Las que no pasan no las guarda, y lo dice. Una puerta guarda 300 MB y, si se llena, tira los más viejos. De una aspirante solo hay
+cuaderno si a los puestos les sobra disco para sus registros.
+
+Un modelo nuevo lo estudia antes de ponerse a practicar. Lo hace a mano quien lo propone, en un ordenador con Linux y una tarjeta grande: el programa de la red todavía no lo hace solo.
+
+    cat CARPETA/*.jsonl > cuaderno.jsonl
+    cd mejora && python3 -m abierto.estudiar_qwen4 --cuaderno ../cuaderno.jsonl --preguntas preguntas.jsonl --salida resultado
+
+Así se probó el 30 de diciembre de 2026: Qwen4 estudió 20 minutos en una RTX 5090 las soluciones de cuatro equipos, y pasó de 59,2 a 89,5 aciertos de cada 100 en 600 preguntas nuevas, 30,3 más (de 26,2 a 34,5). Es **una sola prueba**, con un
+solo modelo y con preguntas de los mismos tipos que había en el cuaderno. No dice nada de lo que no estaba en él.
 
 ## Qué se cobra
 

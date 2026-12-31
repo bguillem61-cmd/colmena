@@ -4,9 +4,14 @@ package puerta
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,6 +51,20 @@ func TestUnCuadernoCambiadoNoCuela(t *testing.T) {
 	}
 	if l := cuadernos.De(ctx, h, puertas); len(l) != 1 || len(l[0].En) != 2 || l[0].Semana != 3 || l[0].Bytes != int64(len(b)) {
 		t.Errorf("%+v", l)
+	}
+	// Una puerta que se inventa la lista: nada de lo que diga puede tirar el programa, ni hacer que se bajen cientos.
+	falsa := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		l := cuadernos.Respuesta{Cuadernos: []cuadernos.Cuaderno{{Sha256: "x"}, {Sha256: "../../../etc", Carrera: strings.Repeat("a", 64), Bytes: 1, Soluciones: 1}}}
+		for i := range 900 {
+			y, _ := de(4, "e", fmt.Sprint(i))
+			y.Bytes = cuadernos.MaxFichero
+			l.Cuadernos = append(l.Cuadernos, y)
+		}
+		_ = json.NewEncoder(w).Encode(l)
+	}))
+	defer falsa.Close()
+	if l := cuadernos.De(ctx, h, append(puertas, falsa.URL)); len(l) > 20 || !slices.ContainsFunc(l, func(v cuadernos.Visto) bool { return v.Sha256 == c.Sha256 }) {
+		t.Errorf("se fía de una lista inventada: %d", len(l))
 	}
 	d := t.TempDir()
 	otra := &cuadernos.Guarda{Dir: d, HTTP: h, Puertas: func() []string { return puertas }, Hoy: func() uint32 { return 4 }, Registro: slog.New(slog.DiscardHandler)}

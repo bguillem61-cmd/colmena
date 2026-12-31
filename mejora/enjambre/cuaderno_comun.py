@@ -41,7 +41,7 @@ TOPE, POR_EJERCICIO = 1500, 2
 # mediana: si la mitad son así, la mediana ya no las distingue.
 PARTE = 0.5
 CAMPOS = ("id", "tarea", "nivel", "sistema", "enunciado", "respuesta", "nota", "modelo", "hueco", "autor", "paso", "corrector", "fichas", "mezclado", "fuente", "semilla")
-MAX_LETRAS = 40_000
+MAX_LETRAS, MAX_FILAS = 40_000, 2 * TOPE
 BASTANTES = 3  # con tantas buenas, la media es la del propio ejercicio; si no, la de su tarea y su nivel
 
 
@@ -152,8 +152,8 @@ def elegir(casos: dict, banco: dict, tope=TOPE, por_ejercicio=POR_EJERCICIO, cue
     return [x for ronda in zip_longest(*(colas[t] for t in orden)) for x in ronda if x][:tope]
 
 
-def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, bancos=(), respuestas=0) -> tuple[list[dict], dict]:
-    """(filas, resumen)."""
+def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, bancos=(), respuestas=0, cabe=0) -> tuple[list[dict], dict]:
+    """(filas, resumen). Con `cabe`, el fichero no pasa de esos bytes: las últimas, que son las que menos interesan, se quedan fuera."""
     cuenta, casos, banco, carreras = Counter(), {}, {}, []
     for c in map(Path, carpetas):
         b, m = [c / "banco.jsonl"] if (c / "banco.jsonl").exists() else list(bancos), c / "mesa.json"
@@ -169,13 +169,17 @@ def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, 
             banco[e] = suyo[e]
             for k in y:
                 y[k] += x[k]
-    filas, vistas = [], Counter()
+    filas, vistas, van = [], Counter(), 0
     for e, s in elegir(casos, banco, tope, por_ejercicio, cuenta):
         x, p = banco[e], banco[e].get("procedencia") or {}
-        vistas[e] += 1
-        filas.append({"id": e, "tarea": tarea_de(x), "nivel": x.get("nivel"), "sistema": x.get("sistema") or "", "enunciado": x["enunciado"], "respuesta": s["texto"], "nota": 1,
+        fila = ({"id": e, "tarea": tarea_de(x), "nivel": x.get("nivel"), "sistema": x.get("sistema") or "", "enunciado": x["enunciado"], "respuesta": s["texto"], "nota": 1,
                       "modelo": s["modelo"], "hueco": s["hueco"], "autor": s["autor"], "paso": s["paso"], "corrector": x["corrector"], "fichas": s["largo"],
                       "mezclado": s["mezclado"], "fuente": p.get("fuente") or p.get("generador") or ""} | ({"semilla": p["semilla"]} if "semilla" in p else {}))  # con ella cualquiera lo fabrica otra vez
+        van += len(fo.linea(fila).encode()) + 1
+        if cabe and van > cabe:
+            break
+        vistas[e] += 1
+        filas.append(fila)
     largo = sorted(f["fichas"] for f in filas) or [0]
     return filas, {
         "v": 1, "soluciones": len(filas), "ejercicios": len(vistas), "con_dos": sum(n > 1 for n in vistas.values()), "de_ejercicios_mezclados": sum(f["mezclado"] for f in filas),
@@ -203,6 +207,9 @@ def revisar(filas) -> tuple[list[dict], list[str]]:
 
     bien, no = [], []
     for i, f in enumerate(filas):
+        if i >= MAX_FILAS:
+            no.append(f"línea {i + 1}: tiene demasiadas")
+            break
         try:
             m = mal(f)
         except (KeyError, TypeError, ValueError, ArithmeticError, LookupError) as e:
@@ -236,11 +243,12 @@ def main() -> None:
     p.add_argument("--tope", type=int, default=TOPE, help="soluciones")
     p.add_argument("--por-ejercicio", type=int, default=POR_EJERCICIO)
     p.add_argument("--respuestas", type=int, default=0, help="se leen como mucho tantas, las últimas de cada carrera; 0, todas")
+    p.add_argument("--cabe", type=int, default=0, help="lo que puede ocupar, en bytes; 0, lo que salga")
     p.add_argument("--salida", type=Path, required=True)
     a = p.parse_args()
     modulo, _, funcion = a.corrector.partition(":")  # como grpo.cargar_corrector, que necesita PyTorch
     m = importlib.import_module(modulo)
-    filas, r = cuaderno(a.carreras, Fichero(a.fichero).texto, getattr(m, funcion), a.tope, a.por_ejercicio, a.banco, a.respuestas)
+    filas, r = cuaderno(a.carreras, Fichero(a.fichero).texto, getattr(m, funcion), a.tope, a.por_ejercicio, a.banco, a.respuestas, a.cabe)
     sha = fo.guardar_jsonl(a.salida, filas)
     r |= {"corrector": {"nombre": a.corrector, "sha256": fo.sha_fichero(m.__file__)}, "tokenizer_sha256": fo.sha_fichero(a.fichero / "tokenizer.json" if a.fichero.is_dir() else a.fichero),
           "tope": a.tope, "por_ejercicio": a.por_ejercicio, "sha256": sha}

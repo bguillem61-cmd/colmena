@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	MaxFichero   = 4 << 20 // 1.500 soluciones son menos de 1 MB
+	MaxFichero   = 4 << 20 // 1.500 soluciones de las de ahora son menos de 1 MB
 	maxTodos     = 300 << 20
 	maxGuardados = 1000
 	porSemana    = 4  // de otras puertas: la de la IA de la red y las de las tres aspirantes que se examinan
@@ -278,7 +278,7 @@ type Visto struct {
 	En []string
 }
 
-// De junta los que dan unas cuantas puertas: primero los más nuevos y, de los de una semana, los que dan más.
+// De junta los que dan unas cuantas puertas: primero los más nuevos y, de los de una semana, los que dan más. Una puerta que se los invente no puede hacer que se baje cualquier cantidad.
 func De(ctx context.Context, h *http.Client, puertas []string) (r []Visto) {
 	var mu sync.Mutex
 	var w sync.WaitGroup
@@ -294,6 +294,9 @@ func De(ctx context.Context, h *http.Client, puertas []string) (r []Visto) {
 			mu.Lock()
 			defer mu.Unlock()
 			for _, y := range x.Cuadernos[:min(len(x.Cuadernos), maxGuardados)] {
+				if y.mal(math.MaxUint32) != nil {
+					continue
+				}
 				if m[y] == nil {
 					m[y] = &Visto{Cuaderno: y}
 				}
@@ -309,7 +312,15 @@ func De(ctx context.Context, h *http.Client, puertas []string) (r []Visto) {
 	slices.SortFunc(r, func(a, b Visto) int {
 		return cmp.Or(cmp.Compare(b.Semana, a.Semana), cmp.Compare(len(b.En), len(a.En)), strings.Compare(a.Sha256, b.Sha256))
 	})
-	return r
+	deUna, van := map[uint32]int{}, int64(0)
+	return slices.DeleteFunc(r, func(v Visto) bool {
+		deUna[v.Semana]++
+		if deUna[v.Semana] > 2*porSemana || van+v.Bytes > maxTodos {
+			return true
+		}
+		van += v.Bytes
+		return false
+	})
 }
 
 // Bajar pide uno a esas puertas, por orden, hasta que una dé el de verdad: el que tiene ese sha256.
