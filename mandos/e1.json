@@ -26,6 +26,15 @@
    "paquete": "",
    "sha": "",
    "firma": "8f96931c1c1578efcc7f40b2575bdcc982d11cf8b2040f641f551926a57a7b9a"
+  },
+  {
+   "nombre": "e1",
+   "numero": 1798684410,
+   "modo": "ya",
+   "orden": "export PIDE=98684410013; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza pesos -- bash pesos.sh; python3 -c 'print(\"hecho 98684410013\")'",
+   "paquete": "mandos/e1-1798684410.tgz",
+   "sha": "d3f09efc5e24d5340baa01b4e9d36b0636c3fa06ff88c01f2616dd64a47c8da7",
+   "firma": "1d65df3848c661224e38e0253d4a49c4573f6da03b210a650a9aa0becfc0adbb"
   }
  ]
 }
