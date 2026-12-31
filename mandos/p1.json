@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798682548,
-   "modo": "ya",
-   "orden": "export PIDE=98682536986; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98682536986\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "f39f736965b621632663e5e224228dad9b007056bc2215b9fcbe0f02765a9e05"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798682555,
    "modo": "ya",
    "orden": "export PIDE=98682548377; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; mkdir -p /w/ensena'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98682548377\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2dd08e8bbc3a1dfae59fcb52ad51886c76b75894342689642bfa8ac87b01f95f"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798683103,
+   "modo": "ya",
+   "orden": "export PIDE=98683098900; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/ensena/registro.txt | cut -c1-250; tail -c 1200 /w/ensena/ensenar/registro.txt | tr \"\\r\" \"\\n\" | tail -7 | cut -c1-250; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 25; python3 -c 'print(\"hecho 98683098900\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "4182f540cd24a674a43c827c1ace04e617bd327b8a029aedaa073810d579c118"
   }
  ]
 }
