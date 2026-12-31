@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798695932,
-   "modo": "ya",
-   "orden": "export PIDE=98695931688; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-4:])\nP' 30; python3 -c 'print(\"hecho 98695931688\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b6be16c764ceb3520a7afe652843e1bace81aa7cd64fdb84acea5aa9ce267cf1"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798696177,
    "modo": "ya",
    "orden": "export PIDE=98696176619; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 maquina.py para mesa; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696176619\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z2-1798696283.tgz",
    "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
    "firma": "be9768ba5a44df879e723c0770e20c55af161a28c21d3c2f4be919482b1a0acd"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798696317,
+   "modo": "ya",
+   "orden": "export PIDE=98696317405; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza mesa -- red mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://142-126-82-146.sslip.io:35167 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 60 --minutos 60 --plazo 300 --relevo '{\"hasta\": 1798699036000}'; python3 -c 'print(\"hecho 98696317405\")'",
+   "paquete": "mandos/z2-1798696317.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "f70f28b8a17941de63029bd04c5d16cd4bdc4e4ac3434b9011b2e03a311931e0"
   }
  ]
 }
