@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798689685,
-   "modo": "ya",
-   "orden": "export PIDE=98689685167; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'¿Cuánto es 1.638 × 4.471? Contesta solo con el número.'\"'\"' 300 2>&1 | cut -c1-900; grep -a '\"'\"'elig\\|leen\\|contesta'\"'\"' /tmp/puente.log | tail -2 | cut -c1-250' 110; python3 -c 'print(\"hecho 98689685167\")'",
-   "paquete": "mandos/c4-1798689685.tgz",
-   "sha": "04c55ddaef96958f8055747015179909ee762d9275b0681c7cc90335bf1dcba8",
-   "firma": "3759b538542765fbfb79aa0c4615270794952807051400117f5adf1bc8080e18"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798689768,
    "modo": "ya",
    "orden": "export PIDE=98689767887; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /tmp/persona; red responsables --red /w/red/red.json --datos /tmp/persona 2>&1 | tail -14 | cut -c1-240; red responsables elegir Vecino --red /w/red/red.json --datos /tmp/persona --si 2>&1 | tail -4 | cut -c1-300; timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'¿Cuánto es 1.638 × 4.471? Contesta solo con el número.'\"'\"' 300 2>&1 | head -5 | cut -c1-600' 150; python3 -c 'print(\"hecho 98689767887\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798690344.tgz",
    "sha": "32dce4afe95e82a12c2fc140b3981bedb74c58b3b23f4d388f6c725dcbee0219",
    "firma": "6326473c707bdcc6424dffe815c042d8a403c0766c5635052f6af580b5a95283"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798690399,
+   "modo": "ya",
+   "orden": "export PIDE=98690392859; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/llave && cd /w/llave && [ -f rsa.pem ] || openssl req -x509 -newkey rsa:3072 -nodes -keyout /w/llave/rsa.pem -out /w/llave/rsa.crt -days 30 -subj /CN=fuera 2>/dev/null; cp /w/llave/rsa.crt /tmp/fuera.crt; ls /w/llave'; python3 -c 'print(\"hecho 98690392859\")'",
+   "paquete": "mandos/c4-1798690399.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "8723478ff1145f1fd9070a8416aad0ec000ea8e8c799fe56486e3aff77a08ae2"
   }
  ]
 }
