@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798688983,
-   "modo": "ya",
-   "orden": "export PIDE=98688971958; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"COINCIDE|sale [0-9]\" /w/r/verdad/compr.log | tail -8 | cut -c1-200' 25; python3 -c 'print(\"hecho 98688971958\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "2dd043dd990a22c8070c4863160b9c9e0afdb0b33b70835b84f3d38a4127d006"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798689339,
    "modo": "ya",
    "orden": "export PIDE=98689339110; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; python3 -c '\"'\"'import json; k=json.load(open(\"/w/serv/c/claves.json\")); open(\"/tmp/k\",\"w\").write((k.get(\"servicio\") or k[\"privadas\"][\"servicio\"])+chr(10))'\"'\"'; red repartir-comision --clave-fichero /tmp/k --a 0xE56b937EC8693E858250bdA00Dfa2aB10810b4b1 --hasta 0,0037463 --si 2>&1 | tail -2; rm -f /tmp/k' 60; python3 -c 'print(\"hecho 98689339110\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "331f71818e7b028c3be6558560f410e5caa5a0132d78338d0c79b61a2a7ca739"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798689658,
+   "modo": "ya",
+   "orden": "export PIDE=98689657706; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv /w/mesa /w/mejora-8; ls /w | tr \"\\n\" \" \"; pgrep -af \"servidor --red\" | grep -v pgrep | wc -l' 45; python3 -c 'print(\"hecho 98689657706\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "0ca7acc828ea4f54702da6a9a0353c5a570282f34ace4360c32da472a7e25727"
   }
  ]
 }
