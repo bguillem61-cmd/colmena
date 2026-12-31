@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798689604,
-   "modo": "ya",
-   "orden": "export PIDE=98689603332; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w; pgrep -af \"red servidor|enjambre.mesa\" | grep -v pgrep | cut -c1-120 | head -3; curl -s -o /dev/null -m 5 -w \"puerta %{http_code}\\n\" http://127.0.0.1:8101/v1/salud' 25; python3 -c 'print(\"hecho 98689603332\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "933ef6a2c25517daf3acde748ff6592c15f411fb8c636cb47bf3ae0abd172a4c"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798689663,
    "modo": "ya",
    "orden": "export PIDE=98689657739; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv /w/mesa /w/mejora-8; ls /w | tr \"\\n\" \" \"; pgrep -af \"servidor --red\" | grep -v pgrep | wc -l' 45; python3 -c 'print(\"hecho 98689657739\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798690433.tgz",
    "sha": "8d7070fa908e485b317ed967a76a37685bdde9e4c17c148ccb40c90d2ac1c8c6",
    "firma": "f8017965b31a4b3bf7d309b27a44aab57249eb6cc7e62d41630f0b203711062f"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798690450,
+   "modo": "ya",
+   "orden": "export PIDE=98690449650; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para puerta; python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --anunciar p50527.136-36-139-116.sslip.io --cartera /w/carteras/g1,/w/carteras/g2 --pedir-sillas --arbitro --responsable Vecino-s1 --contacto vecino@local --pais PL --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497; python3 -c 'print(\"hecho 98690449650\")'",
+   "paquete": "mandos/s1-1798690450.tgz",
+   "sha": "74a7ba4d46e0ccccd5015466cd22af8af2f8c97ee7ef719fefd61ba2b847e587",
+   "firma": "15d467976faa9b2da90b55b71fac1f52cfe991dccdcb272378140de42e89c0e5"
   }
  ]
 }
