@@ -270,6 +270,7 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 			"v": 1, "version": "prueba", "ahora_ms": ah, "turno": 123456, "epoca": semana,
 			"puerta":        map[string]any{"dir": dir(0xf1 + yo), "responsable": "Prueba", "pais": "ES", "desde_ms": ah - 7200_000},
 			"ordenadores":   map[string]any{"nuestros": 2, "otros": 3 + yo},
+			"ensenan":       map[string]any{"nuestros": 0, "otros": 4 + yo, "paso": 40 + yo, "ms": 1767023900000},
 			"hoy":           map[string]any{"tareas": 120, "repasos": 30, "fichas": 402110, "preguntas": 14},
 			"contestadores": []any{map[string]any{"nodo": dir(0xc1), "en_linea": true}, map[string]any{"nodo": dir(0xc2), "en_linea": false}},
 			"puestos":       l.puestos(yo, ah),
