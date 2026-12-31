@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798677861,
-   "modo": "ya",
-   "orden": "export PIDE=98677861168; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira; python3 -c 'print(\"hecho 98677861168\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "cc642d38f0b6d71ae24bfe17fa398bb3ebf2645fc8e09f910dbc8de254f72333"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798677922,
    "modo": "ya",
    "orden": "export PIDE=98677922333; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira; python3 -c 'print(\"hecho 98677922333\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "f0b881238e97d6103c0583455a88a41a7808e7b7297d6b2fea5b3af40f98347e"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798679033,
+   "modo": "ya",
+   "orden": "export PIDE=98679028221; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-c; python3 -c 'print(\"hecho 98679028221\")'",
+   "paquete": "mandos/c4-1798679033.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "773826d8fbc846c2f97bb82f9bbfacae472e54acdfd6b23b4c4489d3cdf7ad20"
   }
  ]
 }
