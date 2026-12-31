@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798694063,
-   "modo": "ya",
-   "orden": "export PIDE=98694062760; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json,glob\nd=\"/w/mesa/mesas/propia/\"\nfor l in open(d+\"repasos.jsonl\") if __import__(\"os\").path.exists(d+\"repasos.jsonl\") else []:\n    x=json.loads(l); print({k:(round(v,3) if isinstance(v,float) else v) for k,v in x.items() if k in (\"paso\",\"coseno\",\"notas_iguales\",\"bien\",\"de\",\"por\",\"veredicto\",\"cuenta\",\"repasa\")})\nP\nls /w/mesa/mesas/propia | head -40 | tr \"\\n\" \" \"' 30; python3 -c 'print(\"hecho 98694062760\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0d09b666c199d6f4492e5c45ac333fe5dc0409fc42a152de9498232dbb5581dc"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798694332,
    "modo": "ya",
    "orden": "export PIDE=98694321106; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py para serv-a; python3 maquina.py para anvil; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1; mkdir -p /w/puerta/modelos; find /w/serv/a -name '\"'\"'*.gguf'\"'\"' -size +1G | head; ln -f $(find /w/serv/a -name '\"'\"'*.gguf'\"'\"' -size +1G | head -1) /w/puerta/modelos/ ; ls -la /w/puerta/modelos; ls /w/serv/a' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; sha256sum /w/verdad/red.deb | cut -c1-16; red --version' 30; python3 -c 'print(\"hecho 98694321106\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "032889f2339ffef3d6cc574cd9b3de8d7e8000b7543597c58090526b8abd7fdc"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798696258,
+   "modo": "ya",
+   "orden": "export PIDE=98696237115; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para puerta; python3 maquina.py para sigue; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696237115\")'",
+   "paquete": "mandos/z1-1798696258.tgz",
+   "sha": "446d2f6964a6185179ef7ce17876965d693b4451237f7d0e27a2ba0de2a6fdbf",
+   "firma": "c7510efc2ce9cedd97f671888ffe445e703db80da2c5d15d8b2e2bc4c61a178d"
   }
  ]
 }
