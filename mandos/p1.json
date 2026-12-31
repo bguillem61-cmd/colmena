@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798679980,
-   "modo": "ya",
-   "orden": "export PIDE=98679975665; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena app; python3 -c 'print(\"hecho 98679975665\")'",
-   "paquete": "mandos/p1-1798679980.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "bc5c875b0a11e3ac4ddb0530d456f7935f73a6cf08db9604b9d00065f75ed5a3"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798680102,
    "modo": "ya",
    "orden": "export PIDE=98680079541; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 61-32-91-194.sslip.io ; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -3' 60; python3 -c 'print(\"hecho 98680079541\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "45ef4e6da64fc39a8af2c89d56294f12f2a5c66c61d22d569c4d6a6d429c193c"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798680431,
+   "modo": "ya",
+   "orden": "export PIDE=98680420028; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98680420028\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "22f5834d9d591d8e16a0519c4c734f721851cc976e885f563cee259a45d71816"
   }
  ]
 }
