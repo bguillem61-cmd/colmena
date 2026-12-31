@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798709741,
-   "modo": "ya",
-   "orden": "export PIDE=98709737069; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; true'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:13253 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --sin-carreras --mejoras-solas si; python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; true'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8102 --url http://171-226-4-87.sslip.io:13228 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --sin-carreras --mejoras-solas si; python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; true'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8104 --url http://171-226-4-87.sslip.io:13344 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --sin-carreras --mejoras-solas si; python3 -c 'print(\"hecho 98709737069\")'",
-   "paquete": "mandos/rn-1798709741.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "261717419ba5541cd4b751a357e99ed5902152a15774fdfd90f87c2821955bf3"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798709752,
    "modo": "ya",
    "orden": "export PIDE=98709751379; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza mesa -- colmena mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://171-226-4-87.sslip.io:13346 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 90 --minutos 65 --relevo '{\"hasta\": 1798713589000}' ; python3 -c 'print(\"hecho 98709751379\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798709913.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "a89dd1aa11474f413b174f6704b48465f01050b195ab0e93e828853c138b02bc"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798709987,
+   "modo": "ya",
+   "orden": "export PIDE=98709986724; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/mesa.log | cut -c1-200'; python3 -c 'print(\"hecho 98709986724\")'",
+   "paquete": "mandos/rn-1798709987.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "929b5eaedb13e1c5dff0f15303f7ca52c7a302d6375e1790d8776526811518c0"
   }
  ]
 }
