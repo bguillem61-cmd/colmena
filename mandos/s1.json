@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798686671,
-   "modo": "ya",
-   "orden": "export PIDE=98686670526; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=(5|6|7)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -12 | cut -c1-330' 25; python3 -c 'print(\"hecho 98686670526\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "551918093b8cfd304b1ffceacdd1f56899adbf4c0e972119d3c99f56ea07ae96"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798686741,
    "modo": "ya",
    "orden": "export PIDE=98686740811; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/propia/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    n=0\n    for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n    print(\"total\",n)\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP\ntail -2 /w/r/verdad/mesa.log | cut -c1-200' 25; python3 -c 'print(\"hecho 98686740811\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "56e6fdfa082069aadaa78b2339974e5d555b21bca76118e59a0d891b95a52448"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798686988,
+   "modo": "ya",
+   "orden": "export PIDE=98686977020; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=(6|7)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -5 | cut -c1-330' 25; python3 -c 'print(\"hecho 98686977020\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "f7e2bcfdb598ce874b00a30d9a2c6f4e1e17efe79b7f5ab3edbb619bacc96ab9"
   }
  ]
 }
