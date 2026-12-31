@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798677387,
-   "modo": "ya",
-   "orden": "export PIDE=98677387033; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/resultados/mesa-pc1.txt | cut -c1-260; echo; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/equipo-pc1.txt | grep '\"'\"'^\\[ \\|escritor\\|Error\\|motor'\"'\"' | tail -2 | cut -c1-420; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98677387033\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "38f0b97a0ddcb2bd98b20b898bf43b58b49cc8b2a92af3267794d415876996e0"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798677424,
    "modo": "ya",
    "orden": "export PIDE=98677423598; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -25 /w/resultados/mesa-pc1.txt | cut -c1-260; tail -5 /w/resultados/pc1/sucesos.jsonl | cut -c1-300; ls -la /w/resultados/pc1 | head -40' 30; python3 -c 'print(\"hecho 98677423598\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ea0568d3b7320109fab60f30bf8b860f25266525a53d87c14eb80a6971496d37"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798677951,
+   "modo": "ya",
+   "orden": "export PIDE=98677951332; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -22 /w/resultados/mesa-pc1.txt | cut -c1-300; ls /w/resultados/pc1/copias | tail; ls -la /w/resultados/pc1/copias/* | tail -12; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/equipo-pc1.txt | grep '\"'\"'^\\[ .*fin: '\"'\"' | cut -c1-1500; ls /w/pc /w/resultados' 40; python3 -c 'print(\"hecho 98677951332\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2bc33011f50cbb355fb267757aeca6518c6f29d23322a06b1d011147257cf4df"
   }
  ]
 }
