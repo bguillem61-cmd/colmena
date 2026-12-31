@@ -215,9 +215,13 @@ func (r *respuestas) correr(ctx context.Context) {
 			}
 		}
 		r.limpiar()
+		espera := time.Second
+		if len(sondeando) == 0 { // acaba de empezar: en cuanto salude una puerta, puede haber alguien esperando en ella
+			espera = 50 * time.Millisecond
+		}
 		select {
 		case <-ctx.Done():
-		case <-time.After(time.Second):
+		case <-time.After(espera):
 		}
 	}
 }

@@ -45,6 +45,9 @@ var errMuchas = errors.New("este puesto ya guarda todas las carreras que puede")
 // errLleno: no queda sitio para más registros.
 var errLleno = errors.New("no hay sitio")
 
+// errNoLoTiene: contesta, pero eso no lo guarda.
+var errNoLoTiene = errors.New("contesta 404")
+
 var errNoInteresa = errors.New("esa carrera no se paga en esta red")
 
 // clienteDeMesas: una mesa va por http y con su número, así que no vale el cliente de las puertas. Fuera de las pruebas no se conecta con direcciones
@@ -96,6 +99,9 @@ func (f fuente) abrir(ctx context.Context, ruta string, max int64, leer func(con
 		return err
 	}
 	defer x.Body.Close()
+	if x.StatusCode == http.StatusNotFound {
+		return errNoLoTiene
+	}
 	if x.StatusCode != http.StatusOK {
 		return fmt.Errorf("contesta %d", x.StatusCode)
 	}
@@ -636,32 +642,39 @@ func (g *Guarda) crecer(k *carrera, l []*premios.Apunte) error {
 	return nil
 }
 
-// escritos baja lo que escribieron los equipos en los pasos que están por pagar.
+// escritos baja lo que escribieron los equipos: primero lo que está por pagar, de lo más viejo a lo más nuevo, y después lo demás.
 func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
-	var quiero []premios.Escrito
+	var quiero, pagados []premios.Escrito
 	cuando := map[string]int64{}
 	r := k.registros()
 	g.mu.Lock()
 	pide := g.pide
 	g.mu.Unlock()
+	l, _ := g.necesidades()
+	pagado := func(ms int64) bool {
+		return len(l) > 0 && !slices.ContainsFunc(l, func(n Necesidad) bool { return n.Pagada == nil || !n.Pagada(ms) })
+	}
 	desde := g.revisado(k, r)
 	for i, e := range r.Cadena {
-		if i < desde {
+		if i < desde || !g.guarda(k, e.Ms) {
 			continue
 		}
-		if g.guarda(k, e.Ms) {
-			for _, x := range (&premios.Registros{Conf: r.Conf, Cadena: r.Cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1) {
-				quiero, cuando[x.Fichero] = append(quiero, x), e.Ms
-			}
+		va := &quiero
+		if pagado(e.Ms) {
+			va = &pagados
+		}
+		for _, x := range (&premios.Registros{Conf: r.Conf, Cadena: r.Cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1) {
+			*va, cuando[x.Fichero] = append(*va, x), e.Ms
 		}
 	}
-	quiero = k.faltan(quiero)
+	quiero, pagados = k.faltan(quiero), k.faltan(pagados)
 	// Lo más que cabe en un aporte: 256 ejercicios. Cada ficha son menos de ocho letras.
 	tope := 1<<20 + 256*k.conf.Respuestas*(8*k.conf.MaxFichas+64)
-	fallos := 0
-	for _, x := range quiero {
+	fallos, faltan := 0, 0
+	// uno baja uno. Si no lo tiene, quizá lo tenga otro sitio.
+	uno := func(x premios.Escrito) (hay bool, err error) {
 		if err := ctx.Err(); err != nil {
-			return err
+			return false, err
 		}
 		b, err := f.deBalde(func() ([]byte, error) {
 			b, err := f.pedir(ctx, "/fichero?ruta="+premios.DRespuestas+"/"+x.Fichero, tope)
@@ -670,29 +683,78 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 			}
 			return b, err
 		})
-		if err != nil { // quizá otro sitio sí lo tenga
-			if fallos++; fallos >= 5 {
-				return fmt.Errorf("lo que escribió %s: %w", x.Aporte, err)
+		if err != nil {
+			if faltan++; errors.Is(err, errNoLoTiene) && faltan < maxFaltan {
+				return false, nil
 			}
-			continue
+			if fallos++; fallos >= 5 || faltan >= maxFaltan {
+				return false, fmt.Errorf("lo que escribió %s: %w", x.Aporte, err)
+			}
+			return false, nil
 		}
 		if b, err = comprimir(b); err != nil {
-			return err
+			return false, err
 		}
 		if err := g.hacerHueco(int64(len(b)), cuando[x.Fichero]); err != nil {
-			return err
+			return false, err
 		}
 		if err := escribir(filepath.Join(k.dir, premios.DRespuestas, x.Fichero+premios.Comprimido), b); err != nil {
-			return err
+			return false, err
 		}
 		g.mu.Lock()
 		g.ocupa += int64(len(b))
 		g.mu.Unlock()
+		return true, nil
 	}
-	if fallos == 0 {
+	if err := cadaUno(quiero, uno); err != nil {
+		return err
+	}
+	if err := cadaUno(pagados, uno); err != nil {
+		return err
+	}
+	if faltan == 0 {
 		g.mu.Lock()
 		k.tiene = tenido{r, pide}
 		g.mu.Unlock()
+	}
+	return nil
+}
+
+// maxFaltan es a cuántas cosas que no tiene se le aguanta a un sitio en una visita.
+const maxFaltan = 200
+
+// cadaUno pide una lista, por orden, a quien puede que no la tenga entera: una puerta quita lo que ya se ha pagado, y quien empezó tarde no tiene lo primero. No se le pregunta por todo lo que le falta: tras tres
+// seguidos se salta hacia delante, cada vez más lejos, y cuando aparece uno que sí tiene se vuelve hacia atrás hasta donde deje de tener.
+func cadaUno[T any](l []T, uno func(T) (bool, error)) error {
+	seguidos := 0
+	for i := 0; i < len(l); i++ {
+		hay, err := uno(l[i])
+		if err != nil {
+			return err
+		}
+		if hay {
+			seguidos = 0
+			continue
+		}
+		if seguidos++; seguidos < 3 {
+			continue
+		}
+		j := i
+		for salto := 1; !hay; salto *= 2 {
+			if j == len(l)-1 {
+				return nil
+			}
+			j = min(j+salto, len(l)-1)
+			if hay, err = uno(l[j]); err != nil {
+				return err
+			}
+		}
+		for v := j - 1; v > i && hay; v-- {
+			if hay, err = uno(l[v]); err != nil {
+				return err
+			}
+		}
+		i, seguidos = j, 0
 	}
 	return nil
 }

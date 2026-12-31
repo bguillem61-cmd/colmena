@@ -263,7 +263,7 @@ def poner_nota(d, red, fred, R, k, x, conf, serv, puertos):
     r.lanza("publico", [sys.executable, "-m", "http.server", puertos + 46, "--bind", "127.0.0.1", "--directory", publico], d)
     r.espera("publicada", lambda: r.get(url + "/nota/nota.json"), 20)
     yo, tarda = ["--red", fred, "--datos", d / "persona"], lambda: f"{(time.time() - fin) / dia:.0f} DIA después de acabar la semana"
-    redacta = lambda q, por: (r.corre([red, "silla", "accion", "redactar", "nota", *yo, "--nota", publico / f"nota/{q}.json", "--direccion", f"{url}/nota/{q}.json", "--motivo", por, "--dias", 7,
+    redacta = lambda q, por: (r.corre([red, "silla", "accion", "redactar", "nota", *yo, "--nota", publico / f"nota/{q}.json", "--direccion", f"{url}/nota/{q}.json", "--motivo", por, "--dias", 14,  # siete son 21 segundos, y en una máquina con cuatro procesadores no siempre bastan
                                        "--salida", d / f"accion-{q}.json"]).stdout)
     with ThreadPoolExecutor(2) as dos:
         buena, mala = dos.map(redacta, ("nota", "falsa"), ("El examen de la semana", "Una nota hinchada"))
@@ -296,7 +296,7 @@ def oficial(d, red, fred, R, k, x, serv, puertos, quien):
     yo, epoca = ["--red", fred, "--datos", d / "persona"], lambda t: int(t - gen) // (7 * dia)
     sabe = (d / "aprendido.safetensors").read_bytes()
     nota = json.loads((d / "publico/nota/nota.json").read_text())
-    r.corre([red, "silla", "accion", "redactar", "mejora", *yo, "--carrera", nota["carrera"], "--direccion", url + "/vigencias/1", "--motivo", "Lo que ha aprendido la red", "--dias", 8, "--salida", d / "vigencia-1"])
+    r.corre([red, "silla", "accion", "redactar", "mejora", *yo, "--carrera", nota["carrera"], "--direccion", url + "/vigencias/1", "--motivo", "Lo que ha aprendido la red", "--dias", 12, "--salida", d / "vigencia-1"])
     accion = d / "vigencia-1/accion.json"
     shutil.copytree(d / "vigencia-1/publicar", d / "publico/vigencias/1")
     vig = json.loads(accion.read_text())["vigencia"]

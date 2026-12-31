@@ -24,6 +24,7 @@ import (
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/puerta/falsos"
 	"colmena/interno/sobre"
+	"colmena/interno/vigencias"
 )
 
 // mandado es una IA que no acaba una respuesta hasta que se le dice. Apunta en qué orden empieza las preguntas.
@@ -216,6 +217,23 @@ func TestAlCerrarSeContestaLoQueVenia(t *testing.T) {
 	}
 	if l.veces(id) != 1 {
 		t.Errorf("se ha dado %d veces", l.veces(id))
+	}
+}
+
+// Al pasar a otra IA sigue otro nodo, y empieza con la hora que sabía el de antes. Con el reloj del ordenador unos segundos atrasado creería que aún no ha llegado el
+// cambio, y que la IA que acaba de abrir no es la que toca: estaba diez segundos sin contestar.
+func TestEmpiezaConLaHoraDelDeAntes(t *testing.T) {
+	c := nuevoCampo(t, 1, 200, 1, 60, 1)
+	cf := c.config(c.red.Contestador, falsos.Clave(), t.TempDir(), 1, 0)
+	cf.SoloContesta, cf.ClaveX, cf.Cuenta, cf.FirmaCuenta = true, c.red.X, "", ""
+	cf.Vigencias = vigencias.NuevoSeguidor(c.red.Red, nil, nil, "", nil)
+	cf.Vigencias.PonerHora(7 * time.Second)
+	n, err := Nuevo(cf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := n.ahora().Sub(n.rel.Ahora()).Round(time.Second); d != 7*time.Second || n.puertas.sabeHora() {
+		t.Errorf("empieza con %s, y dice que ya se la ha dicho una puerta: %v", d, n.puertas.sabeHora())
 	}
 }
 

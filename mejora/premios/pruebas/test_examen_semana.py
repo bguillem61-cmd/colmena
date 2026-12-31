@@ -19,13 +19,15 @@ from banco import gimnasio as gim  # noqa: E402
 from premios import nota as pn  # noqa: E402
 
 AZAR, N = "ab" * 32, 60
+FICHA = es.RAIZ.parent / "spec" / "manifiestos" / "qwen3.6-35b-a3b.json"
 ENC = {"v": 1, "red": "0x" + "a1" * 20, "semana": 3, "carrera": "c" * 64, "apunte": "d" * 64, "huella": "e" * 64, "despues": "2" * 64, "ronda": 77, "preguntas": N}
 
 
 def examen(d: Path, quien: str, inventa="0.3,0.8", **cambia) -> Path:
     c = d / f"cabeza-{quien}.json"
     c.write_text(json.dumps(ENC | cambia | {"cuenta": quien}, separators=(",", ":")))
-    assert es.main(["--cabeza", str(c), "--azar", AZAR, "--salida", str(d / f"{quien}.jsonl"), "--inventar", inventa]) == 0
+    (d / "despues.gguf").write_bytes(b"GGUF de mentira")
+    assert es.main(["--cabeza", str(c), "--azar", AZAR, "--manifiesto", str(FICHA), "--despues", str(d / "despues.gguf"), "--salida", str(d / f"{quien}.jsonl"), "--inventar", inventa]) == 0
     return d / f"{quien}.jsonl"
 
 
@@ -106,6 +108,18 @@ def test_el_paquete_entero_lo_repite_cualquiera(tmp_path):
         pn.varios(d, 78, AZAR)
 
 
+def test_sin_la_ficha_o_sin_lo_aprendido_no_empieza(tmp_path):
+    examen(tmp_path, "0xana")
+    o = ["--cabeza", str(tmp_path / "cabeza-0xana.json"), "--azar", AZAR, "--salida", str(tmp_path / "otra.jsonl"), "--inventar", "0.3,0.8"]
+    mala = tmp_path / "mala.json"
+    mala.write_text(json.dumps({"modelo": {}}))
+    (tmp_path / "vacio.gguf").write_bytes(b"")
+    for ficha, despues in ((mala, tmp_path / "despues.gguf"), (FICHA, tmp_path / "vacio.gguf")):
+        with pytest.raises(SystemExit, match="no son lo que tienen que ser"):
+            es.main([*o, "--manifiesto", str(ficha), "--despues", str(despues)])
+    assert not (tmp_path / "otra.jsonl").exists()
+
+
 # --- Con el motor de verdad ---
 
 LLAMA, TOKENIZER = Path(os.environ.get("LLAMA_DIR", "/root/herr/llama/ubuntu-x64/llama-b13368")), Path(os.environ.get("TOKENIZER_QWEN", "/root/herr/etapa2/qwen36/tokenizer.json"))
@@ -138,7 +152,7 @@ def test_contesta_las_dos_veces_con_llama(tmp_path):
     salidas = []
     for i in range(2):
         s = tmp_path / f"sale{i}.jsonl"
-        assert es.main(["--cabeza", str(c), "--azar", AZAR, "--modelo", str(tmp_path / "enano.gguf"), "--motor", str(LLAMA), "--despues", str(lora), "--trabajo", str(tmp_path / "trabajo"), "--salida", str(s), "--cpu", "--filas", "2"]) == 0
+        assert es.main(["--cabeza", str(c), "--azar", AZAR, "--modelo", str(tmp_path / "enano.gguf"), "--manifiesto", str(FICHA), "--motor", str(LLAMA), "--despues", str(lora), "--trabajo", str(tmp_path / "trabajo"), "--salida", str(s), "--cpu", "--filas", "2"]) == 0
         salidas.append(s.read_bytes())
     xs = [json.loads(l) for l in salidas[0].splitlines()[1:]]
     assert salidas[0] == salidas[1]  # sin azar: sale igual

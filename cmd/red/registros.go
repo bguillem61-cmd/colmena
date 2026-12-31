@@ -20,7 +20,7 @@ import (
 // /v1/carreras y /v1/carrera/<id>/, igual que un puesto (interno/carreras).
 
 const (
-	registrosSolos  = -1 // lo que se presta de disco lo decide el programa: la cuarta parte de lo libre
+	registrosSolos  = -2 // lo que se presta de disco lo decide el programa: la mitad de lo libre, o la cuarta parte si este servidor contesta, que necesita sitio para la IA siguiente
 	semanasDeCadena = 5  // semanas que se guarda la cadena de una carrera después de pagada: la que la sigue tiene que poder demostrar de dónde parte
 	puertasPorVez   = 12 // a cuántas se les pregunta en cada vuelta, además de a los puestos
 )
@@ -44,6 +44,14 @@ func leerRegistros(t string) (int64, error) {
 		n *= 1000
 	}
 	return n, nil
+}
+
+// prestaDisco es lo que se presta para los registros mientras este servidor no lleve ningún puesto (carreras.Config.Prestado).
+func (o opcionesServidor) prestaDisco() int64 {
+	if o.registros < 0 && o.contesta {
+		return 2 * registrosSolos
+	}
+	return o.registros
 }
 
 // guardarRegistros los guarda mientras viva el servidor.
@@ -89,7 +97,7 @@ func (s *servidor) guardarRegistros(ctx context.Context) {
 	}
 }
 
-// tenerPython deja listo en este servidor lo que hace falta para comprobar una carrera: unos 120 MB, una vez.
+// tenerPython deja listo en este servidor lo que hace falta para comprobar una carrera: unos 120 MB que bajar y 500 en el disco, una vez.
 func (s *servidor) tenerPython(ctx context.Context) {
 	for espera := 10 * time.Second; ; espera = min(2*espera, time.Hour) {
 		_, err := s.entornoPython(ctx)

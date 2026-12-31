@@ -212,6 +212,9 @@ func (n *Nodo) vigilarModelo(ctx context.Context) {
 			}
 			n.resp.terminar(ctx)
 			n.c.Vigencias.PonerHora(n.puertas.desfase())
+			if n.c.Relevo != nil {
+				n.c.Relevo(ctx)
+			}
 			n.romper(ErrOtroModelo)
 			return
 		}

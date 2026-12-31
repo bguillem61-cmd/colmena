@@ -246,6 +246,8 @@ lo que manda es el disco. En qué se van los GB, por servidor con tres puestos:
 | Cada equipo que enseña sin parar | 355 MB por semana: 818 millones de fichas a 0,43 bytes, una copia para los tres puestos | dos semanas y media, o diez si sobra sitio |
 | Los ejercicios y la cadena de cada carrera | 32 MB y unos 2 por equipo y semana | diez semanas |
 
+Una puerta sin puestos guarda lo mismo mientras esté por cobrar, unas siete semanas: 2,5 GB por equipo que no pare, hasta la mitad de lo que tuviera libre al arrancar (`--registros`). Con 25 GB son unos cuatro equipos.
+
 Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. **Antes de pasar de unos diez equipos hay que subir b y c** al tamaño siguiente (`g6-standard-1` y `s-1vcpu-2gb`: 2 GB y 50 GB, unos 13 $ más al mes entre los dos, y subir `tope_mes`): si a dos servidores les falta sitio, no hay seis firmas y esa semana no se paga lo de enseñar. `mirar` avisa antes de que se llene. Para ampliarlo se cambia
 el plan en la página de la empresa que lo alquila: no se pierde nada.
 

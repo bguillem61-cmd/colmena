@@ -40,7 +40,7 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 				}
 			}
 			return append(l, s.puertasConRegistros(l)...)
-		}, Cada: s.cadaRegistros(), Prestado: s.o.registros, Memoria: app.MemoriaTotal(), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg,
+		}, Cada: s.cadaRegistros(), Prestado: s.o.prestaDisco(), Memoria: app.MemoriaTotal(), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg,
 		Pagado: func(ctx context.Context, id string) string {
 			if p := s.gestor.uno(); p != nil {
 				return p.UltimoPagado(ctx, id)

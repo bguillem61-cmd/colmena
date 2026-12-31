@@ -9,10 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"colmena/interno/descarga"
 	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
 	"colmena/interno/sobre"
@@ -100,6 +103,20 @@ func TestUnaPuertaPrestaSuDisco(t *testing.T) {
 	llega.Paso(ctx)
 	if s, err := llega.Semana(ctx, vieja.ID, vieja.Ultimo(), 0, 1<<60); err != nil || s.T == 0 {
 		t.Errorf("el que llega no puede hacer las cuentas: %+v %v", s, err)
+	}
+}
+
+// Sin decir cuánto, una parte de lo que haya libre.
+func TestSePrestaUnaParteDeLoLibre(t *testing.T) {
+	libre, err := descarga.Libre(t.TempDir())
+	if err != nil {
+		t.Skip(err)
+	}
+	for n, parte := range map[int64]int64{-2: int64(libre) / 2, -4: int64(libre) / 4} {
+		g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Prestado, x.Limites.Total = n, 0 })
+		if d := g.l.Prestado - parte; d < -(2<<30) || d > 2<<30 { // el disco lo usan otros a la vez
+			t.Errorf("%d: presta %d y tocaban %d", n, g.l.Prestado, parte)
+		}
 	}
 }
 
@@ -310,5 +327,48 @@ func TestLoQueYaEstaNoSePideOtraVez(t *testing.T) {
 	g.Paso(t.Context())
 	if _, err := g.Semana(t.Context(), c.ID, u.Registros.Ultimo(), 0, 100); err != nil {
 		t.Error("no lo ha vuelto a bajar:", err)
+	}
+}
+
+// A quien se le pide puede que le falte lo de una semana entera: la que se pagó, o la primera, si empezó tarde. Eso no puede impedir que dé lo que sí tiene, que quizá no lo tenga nadie más.
+func TestLoQueLeFaltaAOtroNoTapaLoQueTiene(t *testing.T) {
+	a, b := quien("a"), quien("b")
+	c := falsa.Nueva(t.TempDir(), "una", quien("mesa"), "")
+	for p := range 60 {
+		c.Paso(int64(p+1), false, []falsa.Aporte{{Quien: a, Fichas: 4, Por: b}, {Quien: b, Fichas: 4, Por: a}})
+	}
+	for _, x := range []struct {
+		que            string
+		faltan, pagada func(paso int) bool
+		quiere, piden  int // cuántos pasos llegan, y a cuántas cosas que no tiene se le pregunta como mucho
+	}{
+		{"ya ha quitado lo pagado", func(p int) bool { return p < 20 }, func(p int) bool { return p < 20 }, 40, 25},
+		{"empezó tarde", func(p int) bool { return p < 33 }, func(int) bool { return false }, 27, 25},
+		{"le falta un trozo", func(p int) bool { return p >= 11 && p < 40 }, func(int) bool { return false }, 31, 25},
+		{"no le cabía lo último", func(p int) bool { return p >= 47 }, func(int) bool { return false }, 47, 25},
+		{"no tiene ninguno", func(int) bool { return true }, func(int) bool { return false }, 0, 25},
+	} {
+		no := 0
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if f, es := strings.CutPrefix(r.URL.Query().Get("ruta"), premios.DRespuestas+"/"); es {
+				if p, _ := strconv.Atoi(f[:6]); x.faltan(p) {
+					no++
+					http.NotFound(w, r)
+					return
+				}
+			}
+			c.ServeHTTP(w, r)
+		}))
+		g := guarda(t, &comprobadorFalso{}, func(y *Config) { y.Mesas = mesas(s.URL) })
+		quitar := g.Necesita(Necesidad{Viva: func(int64) bool { return true }, Pagada: func(ms int64) bool { return x.pagada(int(ms - 1)) }})
+		g.Paso(t.Context())
+		if n := len(g.tiene(c.ID)); n != x.quiere {
+			t.Errorf("%s: llegan %d pasos y tienen que llegar %d", x.que, n, x.quiere)
+		}
+		if no > x.piden {
+			t.Errorf("%s: se le ha preguntado %d veces por lo que no tiene", x.que, no)
+		}
+		quitar()
+		s.Close()
 	}
 }

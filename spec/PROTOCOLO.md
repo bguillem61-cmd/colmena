@@ -348,7 +348,8 @@ lo que entra en ella; lo que sacó de ahí se lo queda. Ocupa unos 0,43 bytes po
    quedar libre, se quedaría con lo primero que le diera una de sus puertas, y podría ser una sin pagar. Guarda una pagada como mucho; tras tres seguidas dice
    `pagadas: 0` hasta contestar una sin pagar. Que está pagada lo dice la puerta, así que a las que no son fijas no se les pide otra mientras contesta una pagada.
    Cuando cambia lo que le cabe, el equipo vuelve a pedir sin cortar la petición de antes: la puerta la cierra al llegarle la nueva, y si ya traía una pregunta, se
-   contesta. También al cerrar, o al pasar a otra IA: antes termina las que tiene y las que le estuvieran dando.
+   contesta. También al cerrar, o al pasar a otra IA: antes termina las que tiene y las que le estuvieran dando. Mientras abre la nueva sigue pidiendo con
+   `libres: 0`: las preguntas esperan en las puertas, tres minutos como mucho.
 5. `GET /v1/preguntas/{id}/flujo?nodo=<equipo>&desde=n` (SSE). Sin `nodo` se da la que entró por esa puerta o, si no, la primera que llegó con ese número.
    Eventos: `sal {"sal"}`, `trozo {"n","ct","fin"}`, `error {"codigo"}`, `espera {"segundos"}`; comentario `: sigo` cada segundo. Los trozos cifrados se guardan 5 minutos.
    Texto claro de cada trozo: `{"t":"texto","fichas":n}` (las escritas hasta ahí); el último, `{"fin":"eog|largo|bucle","modelo":"…","fichas":n}` o, si el equipo
@@ -500,7 +501,7 @@ registro.
   `GET /v1/creditos/{dir}` → `{"credito"}`; `GET /v1/vales/{cuenta}/{pregunta}` → `{"id","final","turno","fichas"}` o 404;
   `GET /v1/acciones` → `{"acciones":[{"id","accion","firma","veto","por_que"}]}` (sección 10).
   `GET /v1/colas` → `{"epocas":[…]}`; `GET` y `POST /v1/epocas/{e}/cola` y `GET /v1/arbitrajes/{e}/{nodo}`, como la puerta.
-  `GET /v1/carreras` → `{"carreras":[{"id","nombre","apuntes","ultimo","fin"}]}`: las que guarda. Bajo `/v1/carrera/{id}/` contesta como una mesa que solo se lee: `config`, `manifiesto.json`,
+  `GET /v1/carreras` → `{"carreras":[{"id","nombre","apuntes","ultimo","fin"}]}`: las que guarda. Lo mismo contesta cualquier puerta, lleve puestos o no, en `/v1/carreras`. Bajo `/v1/carrera/{id}/` contesta como una mesa que solo se lee: `config`, `manifiesto.json`,
   `banco.jsonl`, `apuntes?desde=n[&solo=ids]` (200 de una vez), `fichero?ruta=respuestas/<nombre>.json`, y también `mesa.json`, `apuntes.jsonl` y `respuestas/<nombre>.json`.
   Un arbitraje con `puesto` solo entra si quien lo firma lo ocupa y el recibo del que habla ya es final aquí: 403 `arbitro`, 409 `sin_recibo`.
 

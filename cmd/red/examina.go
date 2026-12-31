@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"colmena/interno/aprendido"
+	"colmena/interno/descarga"
 	"colmena/interno/ensenar"
 	"colmena/interno/examenes"
 	"colmena/interno/perfil"
@@ -205,6 +206,10 @@ func (x *examinador) Preparar(ctx context.Context, q *ensenar.Examen, m tipos.Ma
 	if err != nil {
 		return err
 	}
+	q.Ficha = filepath.Join(carpeta, "ficha.json")
+	if err := os.WriteFile(q.Ficha, b, 0o600); err != nil {
+		return err
+	}
 	for _, y := range []struct {
 		sha, nombre string
 		ruta        *string
@@ -271,4 +276,57 @@ func (x *examinador) limpiar(semana uint32) {
 			os.Remove(f)
 		}
 	}
+}
+
+// examenDeEnsayo hace como que a este ordenador le toca examinar, una vez, en cuanto ha entregado algo en la carrera. Sirve para ver con una tarjeta de verdad que para, contesta y vuelve a enseñar. Lo que
+// contesta se queda en este ordenador: no lo ve ningún puesto.
+type examenDeEnsayo struct {
+	preguntas int
+	datos     string
+	cuenta    string
+	estado    func() ensenar.Estado
+	toca      bool
+	hecho     bool
+}
+
+func (x *examenDeEnsayo) Cada() time.Duration { return 5 * time.Second }
+
+func (x *examenDeEnsayo) Toca(context.Context) (*ensenar.Examen, error) {
+	if c := x.estado().Carrera; c != nil && c.Aportes > 0 {
+		x.toca = true
+	}
+	if !x.toca || x.hecho {
+		return nil, nil
+	}
+	e := examenes.Encargo{V: 1, Red: "0x" + strings.Repeat("0", 40), Carrera: sobre.ID([]byte("ensayo")), Apunte: sobre.ID([]byte("ensayo")), Huella: sobre.ID([]byte("ensayo")), Despues: sobre.ID([]byte("ensayo")), Ronda: 1, Preguntas: x.preguntas}
+	return &ensenar.Examen{Preguntas: x.preguntas, Cabeza: examenes.Cabeza{Encargo: e, Cuenta: strings.ToLower(x.cuenta)}.Linea(), Azar: sobre.ID([]byte("ensayo"))}, nil
+}
+
+// Preparar baja lo último que ha aprendido la red, que es lo que se compara con el modelo tal como es.
+func (x *examenDeEnsayo) Preparar(ctx context.Context, q *ensenar.Examen, _ tipos.Manifiesto, carpeta string) error {
+	b, err := manifiestosDentro.ReadFile("manifiestos/" + manifiestoAprendido)
+	if err != nil {
+		return err
+	}
+	var m tipos.Manifiesto
+	if err := json.Unmarshal(b, &m); err != nil {
+		return err
+	}
+	q.Ficha = filepath.Join(carpeta, "ficha.json")
+	if err := os.WriteFile(q.Ficha, b, 0o600); err != nil {
+		return err
+	}
+	q.Despues, err = descarga.PorSha(ctx, http.DefaultClient, carpeta, "despues.gguf", m.Parche.Sha256, m.Parche.Bytes, m.Parche.Fuentes, nil)
+	return err
+}
+
+func (x *examenDeEnsayo) Entregar(_ context.Context, q *ensenar.Examen, ruta string) error {
+	b, err := os.ReadFile(ruta)
+	if err != nil {
+		return err
+	}
+	x.hecho = true
+	sal := filepath.Join(x.datos, "examen-de-ensayo.jsonl")
+	fmt.Printf("ENSAYO: %d preguntas contestadas dos veces, en %s. Para ponerle nota, desde mejora/: python -m premios.nota corregir --ensayo --azar %s FICHERO\n", q.Preguntas, sal, q.Azar)
+	return os.WriteFile(sal, b, 0o600)
 }

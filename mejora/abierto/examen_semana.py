@@ -1,6 +1,6 @@
 """El examen de una semana, en el ordenador de alguien que enseña y al que le ha tocado: contesta las mismas preguntas con la IA que usa la red y con lo que ha aprendido la carrera.
 
-    python -m abierto.examen_semana --cabeza cabeza.json --azar HEX --modelo F.gguf --motor DIR [--antes A.gguf] --despues B.gguf --trabajo T --salida examen.jsonl
+    python -m abierto.examen_semana --cabeza cabeza.json --azar HEX --modelo F.gguf --manifiesto FICHA.json --motor DIR [--antes A.gguf] --despues B.gguf --trabajo T --salida examen.jsonl
 
 Las preguntas salen del azar público: a todos les salen las mismas, y nadie las sabía cuando se acabó de aprender. Se contestan sin azar, con el motor con el que contesta la gente (llama.cpp), y lo
 único que cambia de una vez a la otra es lo aprendido. Aquí no se pone ninguna nota: eso lo hace cada puesto, desde los textos (premios/nota.py).
@@ -50,7 +50,7 @@ def inventar(filas: list[dict], cabeza: dict, suerte: tuple[float, float]) -> li
     return [linea(f["id"], una(f, "antes", suerte[0]), una(f, "despues", suerte[1])) for f in filas]
 
 
-def contestar(a, filas: list[dict], dice, fase) -> list[str]:
+def contestar(a, man: dict, filas: list[dict], dice, fase) -> list[str]:
     """Las dos veces, con el mismo motor y los mismos ajustes."""
     from enjambre.aprender_pc import EscritorLlama, preparar_base
     from entrenar import modelo as mo
@@ -60,7 +60,7 @@ def contestar(a, filas: list[dict], dice, fase) -> list[str]:
     from .escribir import Peticion
 
     base = preparar_base(a.modelo, a.trabajo / "base")
-    man, f = json.loads(a.manifiesto.read_text(encoding="utf-8")), Fichero(base)
+    f = Fichero(base)
     pl = Plantilla(man, f.fichas)
     entradas = [pl.entrada(x) for x in eg.sin_solucion(filas)]
     esc = EscritorLlama(a.modelo, man, mo.leer_config(base), {}, filas=a.filas, max_fichas=TOPE, largo=max(map(len, entradas)) + TOPE + 1, gpu=not a.cpu)
@@ -91,9 +91,9 @@ def main(argv=None) -> int:
     ap.add_argument("--salida", type=Path, required=True)
     ap.add_argument("--modelo", type=Path)
     ap.add_argument("--motor", default="", help="la carpeta de llama.cpp; si no se dice, LLAMA_DIR")
-    ap.add_argument("--manifiesto", type=Path, default=RAIZ / "datos" / "grande" / "manifiesto.json")
+    ap.add_argument("--manifiesto", type=Path, required=True, help="la ficha del modelo: cómo se le pregunta y con qué acaba")
     ap.add_argument("--antes", type=Path, help="lo aprendido que usa la red, en el formato del motor; si falta, el modelo tal como es")
-    ap.add_argument("--despues", type=Path)
+    ap.add_argument("--despues", type=Path, required=True)
     ap.add_argument("--trabajo", type=Path, default=Path("examen-trabajo"))
     ap.add_argument("--filas", type=int, default=0, help="respuestas a la vez; 0: las que quepan")
     ap.add_argument("--estado-por", default="")
@@ -107,6 +107,10 @@ def main(argv=None) -> int:
     dice = lambda t: print(f"[{time.monotonic() - ini:6.0f} s] {t}", flush=True)
     primera = a.cabeza.read_bytes().rstrip(b"\n")
     cabeza = json.loads(primera)
+    # También en las pruebas sin modelo: que esté todo lo que hará falta, y que sea lo que dice ser.
+    man = json.loads(a.manifiesto.read_text(encoding="utf-8"))
+    if not all(man.get(k) for k in ("plantilla", "fin", "muestreo")) or any(f.open("rb").read(4) != b"GGUF" for f in (a.antes, a.despues) if f):
+        raise SystemExit("la ficha del modelo o lo aprendido no son lo que tienen que ser")
     fase("las preguntas")
     filas = preguntas(a.azar, cabeza["preguntas"])
     dice(f"{len(filas)} preguntas de la ronda {cabeza['ronda']}")
@@ -116,9 +120,9 @@ def main(argv=None) -> int:
     if a.inventar:
         ls = inventar(filas, cabeza, tuple(float(x) for x in a.inventar.split(",")))
     else:
-        if not a.modelo or not a.despues:
-            ap.error("hacen falta --modelo y --despues")
-        ls = contestar(a, filas, dice, fase)
+        if not a.modelo:
+            ap.error("hace falta --modelo")
+        ls = contestar(a, man, filas, dice, fase)
     a.salida.parent.mkdir(parents=True, exist_ok=True)
     nuevo = a.salida.with_name(a.salida.name + ".nuevo")
     nuevo.write_bytes(primera + b"\n" + "".join(l + "\n" for l in ls).encode())

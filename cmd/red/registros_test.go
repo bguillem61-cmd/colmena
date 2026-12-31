@@ -16,7 +16,15 @@ import (
 )
 
 func TestCuantoDiscoSePresta(t *testing.T) {
-	for t1, quiere := range map[string]int64{"": -1, "no": 0, "0": 0, "10GB": 10e9, "500 mb": 500e6, " 2gb ": 2e9, "10": -9, "-1GB": -9, "mucho": -9, "1.5GB": -9} {
+	for _, x := range []struct {
+		o      opcionesServidor
+		quiere int64
+	}{{opcionesServidor{registros: registrosSolos}, -2}, {opcionesServidor{registros: registrosSolos, contesta: true}, -4}, {opcionesServidor{registros: 5e9, contesta: true}, 5e9}, {opcionesServidor{contesta: true}, 0}} {
+		if n := x.o.prestaDisco(); n != x.quiere {
+			t.Errorf("%+v: %d", x.quiere, n)
+		}
+	}
+	for t1, quiere := range map[string]int64{"": registrosSolos, "no": 0, "0": 0, "10GB": 10e9, "500 mb": 500e6, " 2gb ": 2e9, "10": -9, "-1GB": -9, "mucho": -9, "1.5GB": -9} {
 		n, err := leerRegistros(t1)
 		if (err != nil) != (quiere == -9) || err == nil && n != quiere {
 			t.Errorf("%q: %d %v", t1, n, err)

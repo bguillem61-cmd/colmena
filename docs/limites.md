@@ -52,8 +52,10 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - Si la empresa desapareciera, durante un tiempo no se crearían monedas, y el chat solo seguiría si alguien más se ha puesto
   a contestar: puede hacerlo cualquiera, y hoy nadie más lo hace. Los puestos callados se pueden ocupar a los 67 días. Con
   seis ocupados la red volvería a pagar, también lo que quedó pendiente si alguien conserva esos trabajos. Lo hemos probado en una sola máquina, con programas
-  nuestros haciendo de otras personas. **Los registros de lo que se enseña solo los guardan los puestos y las mesas.** Mientras sean todos nuestros, si desaparecemos
-  a la vez se pierde lo enseñado que aún no se haya cobrado: unas seis semanas. Lo evita que alguien más [ponga una mesa](poner-una-mesa.md). La IA de cada ordenador seguiría funcionando todo ese tiempo.
+  nuestros haciendo de otras personas. La IA de cada ordenador seguiría funcionando todo ese tiempo.
+- **Para pagar a quien enseñó hacen falta los registros de lo que enseñó.** Los guardan los puestos, las mesas y cada [puerta](montar-una-puerta.md), sea de quien sea, hasta que se cobra. Con que quede una, quienes ocupen los puestos los sacan
+  de ella y pagan (`pruebas/apagon.py`, en una sola máquina). Hoy todas las puertas son nuestras: mientras no haya ninguna de otra gente, si desaparecemos a la vez se pierde lo enseñado que aún no se
+  haya cobrado, unas seis semanas. Los ordenadores que solo enseñan no los guardan: no basta con lo de cada uno, haría falta lo de todos, y a un ordenador de casa no se le puede visitar desde fuera.
 - Contestar sin nosotros sí lo hemos visto fuera de una sola máquina, en la red de prueba de Arbitrum One. El 31 de diciembre de 2026 matamos de golpe
   nuestros tres servidores y borramos sus datos y sus llaves. 14 minutos después, alguien nuevo, solo con el programa, encontró en 9 segundos al servidor
   que quedaba, que no está en ninguna lista, y le contestó. Los dos los llevábamos nosotros. Fue al segundo intento: en el primero no lo encontró, porque
@@ -61,9 +63,9 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - En esa misma prueba, hora y media después del apagón (60 «días» de aquella red), siete carteras que habían cobrado por enseñar pidieron y ocuparon solas siete de
   los nueve puestos vacíos. Eran nuestras, haciendo de otra gente. Después cerraron en la cadena la
   primera semana pendiente, sin repartir ninguna moneda: en ella se había enseñado, pero nadie conservaba los registros, y eso ya no se cobra. **Que paguen a alguien no lo hemos visto todavía fuera de una sola máquina.**
-- Ese apagón descubrió cuatro fallos. La nota de una semana y su examen solo los daba nuestra puerta. El servidor que quedaba perdió, al reiniciarse, los ficheros con
+- Ese apagón descubrió seis fallos. Las puertas no guardaban los registros de lo enseñado. Quien ocupaba un puesto cerraba enseguida las semanas viejas, sin preguntar si alguien los tenía. La nota de una semana y su examen solo los daba nuestra puerta. El servidor que quedaba perdió, al reiniciarse, los ficheros con
   los que empieza la red. Las cuentas de las semanas ya pagadas no las tenía nadie, porque los ordenadores que solo enseñan no las guardaban. Y sin ellas, los puestos
-  nuevos esperaban 12 días por cada semana perdida, una detrás de otra. Los cuatro se han arreglado en el programa, pero falta repetir la prueba entera. En aquella,
+  nuevos esperaban 12 días por cada semana perdida, una detrás de otra. Los seis se han arreglado en el programa, pero falta repetir la prueba entera. En aquella,
   la nota, el examen y esos ficheros los devolvimos a mano.
 - Para volver a pagar hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA de hoy, 32 GB
   de memoria o una tarjeta gráfica de 24 GB. Al principio nadie más puede comprobarlos, y sin comprobar no cobra nadie.
@@ -238,6 +240,8 @@ cualquiera:
   veinte ordenadores trabajando y diez equipos enseñando sin parar, que son unos treinta a ocho horas al día; uno de 50 GB, unos treinta y seis sin parar (calculado; la
   cuenta, en [PASOS.md](../despliegue/PASOS.md)). Si aun así no cabe, lo dice en su registro y sus puestos no pueden hacer esas cuentas. Y si eso les pasa a cuatro de los
   nueve, por enseñar no cobra nadie hasta que se arregle.
+- Una puerta sin puestos guarda esos registros mientras estén por cobrar, unas siete semanas: 2,5 GB por equipo que no pare. Usa como mucho la mitad del disco que tenía libre al arrancar, o la cuarta parte si contesta.
+  Si no cabe todo, guarda lo más viejo, que es lo primero que se paga: una de 25 GB, lo de unos cuatro equipos sin parar; una de 100 GB, lo de unos veinte. También tiene un tope de memoria: con 1 GB, unas 24 semanas de equipo.
 - Comprobar una semana de veinte equipos le cuesta a un servidor unas cuatro horas de procesador y 180 MB de memoria, una vez (medido con seis pasos y calculado para la semana).
 - Si a cuatro puestos les faltan los registros de la carrera al cerrar una semana, esa semana no cobra nadie por enseñar. Lo demás se paga igual.
 - `red comprobar` rehace también esta parte, pero solo en Linux de 64 bits. En los demás ordenadores dice que no la ha comprobado.

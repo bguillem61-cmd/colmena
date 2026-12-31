@@ -20,8 +20,10 @@ type Examen struct {
 	Preguntas int
 	Cabeza    []byte // la primera línea de lo que se entrega: qué se examina y quién
 	Azar      string // de donde salen las preguntas, en hexadecimal
-	Antes     string // lo aprendido que usa la red, en el formato del motor; vacío = el modelo tal como es
-	Despues   string // y lo que ha aprendido la carrera
+	// Los ficheros que deja Preparar:
+	Ficha   string // la ficha del modelo: cómo se le pregunta
+	Antes   string // lo aprendido que usa la red, en el formato del motor; vacío = el modelo tal como es
+	Despues string // y lo que ha aprendido la carrera
 }
 
 // Examinador habla con los puestos.
@@ -114,7 +116,7 @@ func (x *Ensenador) unExamen(ctx context.Context, e *Examen) error {
 		return err
 	}
 	a := []string{"-m", "abierto.examen_semana", "--cabeza", cabeza, "--azar", e.Azar, "--salida", sale, "--estado-por", descriptorEstado, "--trabajo", filepath.Join(Carpeta(x.cfg.Datos), "trabajo")}
-	for _, o := range [][2]string{{"--modelo", pre.Modelo}, {"--motor", pre.Motor}, {"--antes", e.Antes}, {"--despues", e.Despues}} {
+	for _, o := range [][2]string{{"--modelo", pre.Modelo}, {"--motor", pre.Motor}, {"--manifiesto", e.Ficha}, {"--antes", e.Antes}, {"--despues", e.Despues}} {
 		if o[1] != "" {
 			a = append(a, o[0], o[1])
 		}
@@ -153,6 +155,6 @@ func (x *Ensenador) unExamen(ctx context.Context, e *Examen) error {
 	if p.codigo != saleBien {
 		return fmt.Errorf("el programa que examina ha salido con %d; lo que dijo está en registro.txt", p.codigo)
 	}
-	x.fase(Entregando, "")
+	x.fase(Examinando, "la entrega")
 	return x.cfg.Examen.Entregar(ctx, e, sale)
 }

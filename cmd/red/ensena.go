@@ -231,6 +231,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 	una := op.Bool("una", false, "termina cuando acabe la carrera, en vez de esperar a la siguiente")
 	descanso := op.Int("descanso", 0, "segundos de descanso entre lote y lote, para que haga menos ruido y calor")
 	sinExamen := op.Bool("sin-examen", false, "no examina a la IA aunque le toque por sorteo. Entonces le toca a otro")
+	ensayar := op.Int("ensayar-examen", 0, "solo para probar: en cuanto entrega algo, hace como que le ha tocado ponerle nota a la IA con tantas preguntas (120, por ejemplo) y después sigue enseñando. Lo que contesta no se manda a nadie")
 	prueba := op.String("prueba", "", "solo para pruebas sin tarjeta: fichero JSON con el Python y las opciones del equipo")
 	if err := leer(op, args); err != nil {
 		return err
@@ -326,8 +327,11 @@ func correrEnsena(ctx context.Context, args []string) error {
 	if !*sinExamen {
 		cfg.Examen = nuevoExaminador(ctx, red, dir, cfg.Firmante)
 	}
-	e, err := ensenar.Nuevo(cfg)
-	if err != nil {
+	var e *ensenar.Ensenador
+	if *ensayar > 0 {
+		cfg.Examen = &examenDeEnsayo{preguntas: *ensayar, datos: dir, cuenta: cfg.Firmante.Cuenta(), estado: func() ensenar.Estado { return e.Estado() }}
+	}
+	if e, err = ensenar.Nuevo(cfg); err != nil {
 		return err
 	}
 	fmt.Printf("Enseño con la cuenta %s, que se guarda en %s.\n", cfg.Firmante.Cuenta(), dir)

@@ -535,6 +535,7 @@ type enUso struct {
 
 func (x *iaDeTodos) contestar(ctx context.Context, c nodo.Config, s enUso, correr func(context.Context, nodo.Config) error, reg *slog.Logger) {
 	antes, fallos, otraVez := "", 0, time.Duration(0) // con cuál se ha contestado hasta ahora; y lo que se espera para intentar otra vez abrir una que está aquí y no arranca
+	probada, salio := "", error(nil)                  // la que se ha abierto en el relevo, y cómo ha ido
 	un := max(time.Duration(x.red.Perfil.Dia)*time.Second/144, time.Second)
 	for f := (freno{}); ctx.Err() == nil; {
 		toca := modeloDe(s.ahora())
@@ -544,7 +545,11 @@ func (x *iaDeTodos) contestar(ctx context.Context, c nodo.Config, s enUso, corre
 		c.Motor, c.Con, c.Basta = x.personas(toca), "", nil
 		este, soltar := context.WithCancel(ctx)
 		if antes != "" && antes != toca {
-			if err := x.abrirSiEsta(ctx, toca); err != nil && ctx.Err() == nil && x.abrirSiEsta(ctx, antes) == nil {
+			if probada != toca {
+				salio = x.abrirSiEsta(ctx, toca)
+			}
+			probada = ""
+			if err := salio; err != nil && ctx.Err() == nil && x.abrirSiEsta(ctx, antes) == nil {
 				reg.Warn("la red usa ya otra IA y aquí no se puede abrir todavía: mientras, contesto con la de antes", "error", err)
 				if otraVez = 0; x.esta(toca) { // está aquí y no arranca: cada intento deja un rato sin contestar
 					fallos++
@@ -561,6 +566,14 @@ func (x *iaDeTodos) contestar(ctx context.Context, c nodo.Config, s enUso, corre
 			}
 			x.suplir("")
 			antes, fallos = toca, 0
+		}
+		c.Relevo = func(ctx context.Context) { // mientras se abre la otra, el equipo de ahora sigue en línea
+			if probada = modeloDe(s.ahora()); probada == antes {
+				return
+			}
+			if salio = x.abrirSiEsta(ctx, probada); salio != nil && ctx.Err() == nil {
+				_ = x.abrirSiEsta(ctx, antes)
+			}
 		}
 		err := correr(ctx, c)
 		soltar()

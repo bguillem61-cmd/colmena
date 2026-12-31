@@ -40,7 +40,7 @@ type Config struct {
 	Cobra     func(common.Address) bool            // si una cuenta puede ganar algo
 	HTTP      *http.Client                         // para los demás puestos; por defecto, uno propio
 	Limites   *Limites                             // por defecto, los normales
-	Prestado  int64                                // Limites.Prestado; -1 = la cuarta parte de lo que haya libre al empezar
+	Prestado  int64                                // Limites.Prestado; si es negativo, una parte de lo que haya libre al empezar: -2, la mitad; -4, la cuarta parte
 	Memoria   int64                                // la que tiene este ordenador; de ahí sale Limites.Cadenas. 0 = no se sabe
 	Ahora     func() time.Time                     // solo para pruebas
 	Registro  *slog.Logger                         //
@@ -225,7 +225,7 @@ func Nueva(c Config) (*Guarda, error) {
 		g.l.Cadenas = c.Memoria / 8
 	}
 	if libre, err := descarga.Libre(c.Dir); g.l.Prestado < 0 {
-		if g.l.Prestado = (int64(min(libre, 1<<60)) + g.ocupa) / 4; err != nil || g.l.Total > 0 && g.l.Prestado > g.l.Total {
+		if g.l.Prestado = (int64(min(libre, 1<<60)) + g.ocupa) / -g.l.Prestado; err != nil || g.l.Total > 0 && g.l.Prestado > g.l.Total {
 			g.l.Prestado = g.l.Total
 		}
 	}

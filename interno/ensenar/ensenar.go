@@ -278,6 +278,8 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 		espera := time.Duration(0)
 		var a *Averia
 		switch {
+		case errors.Is(err, errAMedias):
+			fallos, ultima = 0, time.Now()
 		case err == nil: // la carrera ha acabado, o se ha pausado
 			fallos, ultima = 0, time.Now()
 			if si, _ := x.mirarPausa(); x.cfg.Una && !si {
@@ -320,6 +322,9 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 	}
 	return ctx.Err()
 }
+
+// errAMedias: se deja la carrera sin que haya acabado, para examinar a la IA o para pasar a otra. Quien solo quiere enseñar en una, sigue.
+var errAMedias = errors.New("dejo la carrera a medias")
 
 // unaVuelta: preparar, buscar una carrera y enseñar en ella hasta que acabe. nil si acaba bien.
 func (x *Ensenador) unaVuelta(ctx context.Context) error {
@@ -468,7 +473,7 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 		defer t.Stop()
 		examen = t.C
 	}
-	parado := false
+	parado, medias := false, false
 	for sigue := true; sigue; {
 		select {
 		case <-acaba:
@@ -489,13 +494,13 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 			x.fase(Parando, "Entrego lo que tengo hecho y paro.")
 		case <-examen:
 			if x.tocaExamen(ctx) != nil {
-				parado, sigue = true, false
+				parado, medias, sigue = true, true, false
 				x.fase(Parando, "Entrego lo que tengo hecho: toca ponerle nota a la IA.")
 				x.cfg.Registro.Printf("dejo un rato la carrera %s: me toca examinar a la IA", mesas[0].Carrera[:12])
 			}
 		case <-vigila.C:
 			if x.hayOtraMejor(ctx, mesas, &sinVer) {
-				parado, sigue = true, false
+				parado, medias, sigue = true, true, false
 				x.cfg.Registro.Printf("dejo la carrera %s: hay otra en la que conviene estar", mesas[0].Carrera[:12])
 			}
 		}
@@ -506,6 +511,9 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 	x.guardarHechas()
 	x.cambiar(func(e *Estado) { e.Fase, e.Detalle, e.Carrera = Buscando, "", nil })
 	x.cfg.Registro.Printf("el proceso que enseña ha salido con %d", p.codigo)
+	if medias {
+		return errAMedias
+	}
 	if parado {
 		return nil
 	}

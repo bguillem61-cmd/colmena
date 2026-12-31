@@ -166,7 +166,9 @@ def probar(x: Prueba, dia: int) -> int:
     n = s.x.hasta("los que quedan ponen otra nota, comparada ya con lo nuevo", lambda: next((n for q in range(e, s.semana() + 1) if (n := s.nota(q)) and n["mejora"] > 0 and n.get("antes") == v["aprendido"]), None), 60 + 45 * dia, s.vivos)
     e2 = comprobar(n)
     dos = x.hasta("y la IA de todos vuelve a cambiar", lambda: (y := s.pregunta()) != uno and y, 60 + 25 * dia, s.vivos)
-    x.nota("con lo que se ha aprendido después", json.loads(s.fichero(dos))["parche"]["aprendido"] == s.nota(e2)["despues"] != v["aprendido"], "")
+    nuevo = json.loads(s.fichero(dos))["parche"]["aprendido"]
+    de = next((q for q in range(e1 + 1, s.semana() + 1) if (y := s.nota(q)) and y["despues"] == nuevo and y.get("antes") == v["aprendido"] and y["mejora"] > 0), None)
+    x.nota("con lo aprendido después, que mejora a lo que ya usaba la red según la nota de su semana", de is not None and nuevo != v["aprendido"], f"semana {de}")
     # Cuánto se crea: la parte entera que dice la nota, y no la cuarta parte.
     x.hasta(f"se cierran las cuentas de la semana {e1}", lambda: s.k.leer("moneda", "proximaEpoca()") > e1, 60 + 35 * dia, s.vivos)
     t = r.get(f"{s.serv['b']['url']}/a2/v1/epocas/{e1}/resumen").decode()
