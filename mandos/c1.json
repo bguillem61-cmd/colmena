@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c1",
-   "numero": 1798677866,
-   "modo": "ya",
-   "orden": "export PIDE=98677861141; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 2; python3 -c 'print(\"hecho 98677861141\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "8c9b641463a00ecefd041d1ad51ddfcf38436779fb728fea4bcb691a7cbe4d5a"
-  },
-  {
-   "nombre": "c1",
    "numero": 1798678940,
    "modo": "ya",
    "orden": "export PIDE=98678939200; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para; python3 maquina.py sh 'mkdir -p /w/pesos; for f in $(find /w/pc /w/ensena/modelos /w/datos -name '\"'\"'*.gguf'\"'\"' -size +30M 2>/dev/null); do n=$(basename $f | tr A-Z a-z); n=${n/qwen3.6-35b-a3b-ud-/qwen3.6-35b-a3b-}; [ -f /w/pesos/$n ] || ln $f /w/pesos/$n; done; ls -la /w/pesos | tail -3; df -h /w | tail -1'; python3 -c 'print(\"hecho 98678939200\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "44e4c71812da9e5251bfb18a081b42198203a19a880d6aa4d8c4eb887aa1271f"
+  },
+  {
+   "nombre": "c1",
+   "numero": 1798679395,
+   "modo": "ya",
+   "orden": "export PIDE=98679383778; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98679383778\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "1e4d4002840e82039fcfaa8bd693eece23dff1a406d32676ea4d624c832d8874"
   }
  ]
 }
