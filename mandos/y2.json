@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "y2",
-   "numero": 1798701169,
-   "modo": "ya",
-   "orden": "export PIDE=98701168568; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/persona/registro.txt | cut -c1-200; du -sh /w/persona | cut -f1; ls /w/persona/ensenar; tail -3 /w/persona/ensenar/registro.txt 2>/dev/null | iconv -c -t ascii//TRANSLIT | cut -c1-160; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader; df -h /w | tail -1' 25; python3 -c 'print(\"hecho 98701168568\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "d6ce6da4f1bd61f3c9832299a3a78daafa5c4b5340cf0af6d9d3b203b720bc93"
-  },
-  {
-   "nombre": "y2",
    "numero": 1798701216,
    "modo": "ya",
    "orden": "export PIDE=98701216129; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/persona/registro.txt | cut -c1-200; tail -2 /w/persona/ensenar/registro.txt 2>/dev/null | iconv -c -t ascii//TRANSLIT | cut -c1-160; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98701216129\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "eadd6c28c346ce329e698bfcd9540f7acede379237f45a43e1e4379044b31327"
+  },
+  {
+   "nombre": "y2",
+   "numero": 1798701343,
+   "modo": "ya",
+   "orden": "export PIDE=98701342916; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/pantalla; rm -f /tmp/abre.txt; DISPLAY=:9 timeout 20 red app --red /w/red/red.json --datos /w/persona >/tmp/segunda.log 2>&1; cat /tmp/segunda.log | tail -2 | cut -c1-200; [ -f /tmp/abre.txt ] && timeout 60 node pulsa.mjs mira 2>&1 | tail -3 | cut -c1-900' 100; python3 -c 'print(\"hecho 98701342916\")'",
+   "paquete": "mandos/y2-1798701343.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "c57139de4b3c2cad4d6fb1828db6af777885695ee63643282fdf8fb5e7913793"
   }
  ]
 }
