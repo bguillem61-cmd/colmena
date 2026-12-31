@@ -2,7 +2,9 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"math/big"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +12,8 @@ import (
 	"colmena/interno/libro"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Comparar dos calculadores solo dice algo si las épocas inventadas pasan de verdad por cada regla.
@@ -179,4 +183,85 @@ func TestSinParteDeEnsenarNoCambiaNiUnByte(t *testing.T) {
 	if x := fmt.Sprintf("%x", h.Sum(nil)); x != "a468e798fced78281e5842fd50e3bd81179af1255a6ad079e5360ab11efc9ae5" {
 		t.Fatalf("las cuentas sin parte de enseñar han cambiado: %s", x)
 	}
+}
+
+// Algunas redes nacen con la historia de quienes ya trabajaban antes: en ellas cobra quien repasa, desde la primera semana, y sin que haya nada pagado.
+func TestNacenConHistoria(t *testing.T) {
+	nacen, cobran := 0, 0
+	for i := range 120 {
+		c, k, _ := uno(1000 + i)
+		r, err := libro.LeerResumen(k.Resumen)
+		if err != nil || r.Inicial != c.Historia.Inicial || r.Inicial != strings.Contains(strings.SplitN(c.Resumen, "\n", 2)[0], " ref=h") {
+			t.Fatalf("%v %+v", err, r)
+		}
+		if r.Inicial {
+			nacen++
+			cobran += min(1, r.Repasos)
+		}
+	}
+	if nacen < 10 || cobran < 3 {
+		t.Fatalf("de 120 redes, %d nacen con historia, y en %d cobra algún repaso", nacen, cobran)
+	}
+}
+
+// Con aspirantes, en épocas de todo tipo: los pagos suman justo lo que se crea, no se pasa de lo que hay para enseñar, y las líneas de lo demás son, una a una, las de las mismas épocas sin ellas.
+func TestLasAspirantesNoCambianLoDeLosDemas(t *testing.T) {
+	defer func() { comoSinAspirantes = false }()
+	lineas := func(s, letras string) (r string) {
+		for _, l := range strings.Split(s, "\n") {
+			if len(l) > 2 && l[1] == ' ' && strings.Contains(letras, l[:1]) {
+				r += l + "\n"
+			}
+		}
+		return r
+	}
+	cobran, solas, juntas := 0, 0, 0
+	for i := range 300 {
+		comoSinAspirantes = true
+		_, sin, _ := uno(9000 + i)
+		comoSinAspirantes = false
+		c, k, _ := uno(9000 + i)
+		if lineas(c.Resumen, "rdcne") != lineas(string(sin.Resumen), "rdcne") {
+			t.Fatalf("%s: cambian las líneas de los demás", c.Semilla)
+		}
+		x := k.Aspirante
+		if x == nil {
+			if c.Resumen != string(sin.Resumen) {
+				t.Fatalf("%s: no cobra ninguna y las cuentas cambian", c.Semilla)
+			}
+			continue
+		}
+		cobran++
+		s, err := libro.LeerResumen([]byte(c.Resumen))
+		if err != nil || s.Aspirante == nil || s.Aspirante.U.Cmp(x.U) != 0 || "0x"+hex.EncodeToString(k.Raiz[:]) != c.Raiz || s.Raiz() != k.Raiz {
+			t.Fatalf("%s: no se lee lo que se ha escrito: %v", c.Semilla, err)
+		}
+		suma, antes := new(big.Int), map[common.Address]*big.Int{}
+		for _, p := range sin.Pagos {
+			antes[p.Cuenta] = p.Nuevas
+		}
+		for _, p := range k.Pagos {
+			suma.Add(suma, p.Nuevas)
+			if a := antes[p.Cuenta]; sin.Motivo == "" && a != nil && p.Nuevas.Cmp(a) < 0 {
+				t.Errorf("%s: %s cobra menos", c.Semilla, p.Cuenta)
+			}
+		}
+		if suma.Cmp(new(big.Int).Mul(k.Unidades, big.NewInt(17))) != 0 {
+			t.Errorf("%s: los pagos no suman", c.Semilla)
+		}
+		tope := new(big.Int).Mul(k.Presupuesto, big.NewInt(c.Red.Perfil.Ensenar.Parte))
+		if new(big.Int).Mul(new(big.Int).Add(k.Ensenado.U, x.U), big.NewInt(1000)).Cmp(tope) > 0 {
+			t.Errorf("%s: entre las dos se crea más de lo que hay para enseñar", c.Semilla)
+		}
+		if sin.Motivo != "" {
+			solas++
+		}
+		if k.Ensenado.U.Sign() > 0 {
+			juntas++
+		}
+	}
+	if cobran < 40 || solas < 3 || juntas < 20 {
+		t.Errorf("la prueba apenas mira nada: cobran %d, %d sin nadie más y %d junto a la de la red", cobran, solas, juntas)
+	}
+	t.Logf("cobran %d, %d sin nadie más y %d junto a la de la red", cobran, solas, juntas)
 }

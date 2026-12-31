@@ -4,8 +4,9 @@ import { dialogo } from "../dialogo.ts";
 import { h, ponTexto, vaciar } from "../dom.ts";
 import { icono } from "../iconos.ts";
 import { duracion, idioma, numero, t, tamano } from "../idioma.ts";
-import type { EstadoLocal } from "../local.ts";
+import type { Ensenable, EnsenarLocal, EstadoLocal } from "../local.ts";
 import { aparte, dato, panel } from "../piezas.ts";
+import { loQuePide } from "./ias.ts";
 
 export const AVISO_ENSENAR = "2026-12-30";
 const ICONOS = ["enchufe", "bajar", "ordenador", "libro", "moneda", "ojo", "documento", "info"]; // en el orden de t.mio.ensenar.antes.puntos
@@ -23,6 +24,9 @@ export interface VistaEnsenar {
   mal: boolean;
 }
 
+/** A cuál se enseña, de las que se pueden elegir. */
+export const elegida = (x: EnsenarLocal): Ensenable | undefined => x.cuales?.find((c) => c.id === (x.a ?? "")) ?? x.cuales?.[0];
+
 /** Qué se dice y qué se puede pulsar en cada momento. null: este programa no enseña, o aún no se sabe si el ordenador puede. */
 export function vistaEnsenar(e: EstadoLocal): VistaEnsenar | null {
   const x = e.ensenar;
@@ -39,7 +43,8 @@ export function vistaEnsenar(e: EstadoLocal): VistaEnsenar | null {
   const borrar: OrdenEnsenar[] = x.bajado > 1e9 ? ["borrar"] : [];
   if (!x.puede && !x.encendido) {
     if (e.sistema && e.sistema !== "linux") return v(m.soloLinux, [m.otraCosa], [], { cuenta });
-    return v(m.noPuede, [m.haceFalta, m.otraCosa], borrar, { detalle: x.motivo, cuenta });
+    const pide = x.cuales && x.cuales.length > 1 ? "" : loQuePide(elegida(x)?.pide ?? { tarjeta_gb: 24, memoria_gb: 32 }); // si se puede elegir, ya lo dice la lista
+    return v(m.noPuede, [pide, m.otraCosa], borrar, { detalle: x.motivo, cuenta });
   }
   if (x.fase === "parando") return v(m.fases.parando!, [m.despues.parando!], [], { cuenta });
   if (!x.encendido) {
@@ -69,7 +74,7 @@ export async function avisoEnsenar(): Promise<boolean> {
 }
 
 /** El panel. Los botones son siempre los mismos y solo se enseñan o se esconden: así lo demás puede cambiar aunque uno tenga el foco. */
-export function montarEnsenar(al: (o: OrdenEnsenar) => void) {
+export function montarEnsenar(al: (o: OrdenEnsenar) => void, elegir: (id: string) => void) {
   const m = t.mio.ensenar;
   const iconos: Record<OrdenEnsenar, string> = { empezar: "libro", seguir: "seguir", pausar: "pausa", parar: "parar", borrar: "mal" };
   const dice = h("div", { role: "status" });
@@ -83,7 +88,10 @@ export function montarEnsenar(al: (o: OrdenEnsenar) => void) {
     return { o, b, texto };
   });
   const fila = h("div", { clase: "botones" }, botones.map((x) => x.b));
-  const caja = panel(m.titulo, { id: "ensenar", justo: true }, h("div", { clase: "cuerpo" }, dice, avance, fallo, fila, nota), cuenta);
+  const lista = h("select", { id: "ensenar-a", onchange: () => elegir(lista.value) });
+  const pide = h("small");
+  const aCual = h("p", { clase: "a-cual", hidden: true }, h("label", { for: "ensenar-a" }, m.aCual), lista, pide, h("a", { href: "#/ias" }, m.verlas));
+  const caja = panel(m.titulo, { id: "ensenar", justo: true }, h("div", { clase: "cuerpo" }, dice, avance, fallo, aCual, fila, nota), cuenta);
   caja.hidden = true;
   const antes = new Map<HTMLElement, string>();
   const pon = (en: HTMLElement, datos: unknown, hijos: () => Parameters<typeof vaciar>[1]) => {
@@ -106,6 +114,19 @@ export function montarEnsenar(al: (o: OrdenEnsenar) => void) {
       const razon = v.detalle && (idioma === "es" || v.mal || !x.puede) ? v.detalle : "";
       pon(dice, [v.titular, v.texto, razon, v.mal], () => [h("p", null, h("strong", null, v.titular)),
         razon && h("p", { lang: "es", clase: v.mal ? "senal mal" : undefined }, v.mal && icono("mal", "icono pequeno"), h("span", null, razon)), v.texto.map((y) => h("p", { clase: "tenue" }, y))]);
+      const cuales = x.cuales ?? [];
+      const suya = elegida(x);
+      aCual.hidden = cuales.length < 2 || !suya;
+      if (suya && document.activeElement !== lista) {
+        const clave = JSON.stringify(cuales.map((c) => [c.id, c.nombre]));
+        if (lista.dataset.son !== clave) {
+          lista.dataset.son = clave;
+          vaciar(lista, cuales.map((c) => h("option", { value: c.id }, c.id ? c.nombre : m.laDeLaRed(c.nombre))));
+        }
+        lista.value = suya.id;
+      }
+      lista.disabled = ocupado || x.encendido || x.fase === "parando";
+      if (suya) ponTexto(pide, [loQuePide(suya.pide), suya.bytes ? m.ocupa(tamano(suya.bytes)) : "", suya.id ? t.ias.cobra : ""].filter(Boolean).join(" "));
       pon(avance, p, () => (p?.total ? h("progress", { max: 100, value: String((100 * p.hechos) / p.total), "aria-label": v.titular }) : null));
       pon(fallo, mal, () => mal && h("p", { clase: "nota mal" }, mal));
       pon(nota, x.encendido, () => x.encendido && aparte(m.tarjeta));

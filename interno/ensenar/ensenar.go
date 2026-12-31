@@ -385,6 +385,9 @@ func (x *Ensenador) unaVuelta(ctx context.Context) error {
 	return x.ensenar(ctx, pre, mesas)
 }
 
+// EsteEquipo es lo que tiene este ordenador: con él se mira a la vez para varias IA si se les puede enseñar.
+func EsteEquipo(datos string) Equipo { return esteEquipo(datos) }
+
 func (x *Ensenador) cualEs() string { return x.cfg.Buscador.cual().Aspirante }
 
 // pide es lo que hace falta para enseñar a la IA de ahora.

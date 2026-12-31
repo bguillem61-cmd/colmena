@@ -323,19 +323,26 @@ func aspirantePresentar(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	f := firmanteCartera{k}
-	p, err := aspirantes.Presentar(*red, a, time.Now(), f.FirmarTexto)
+	puertas := conMasPuertas(ctx, *red, guiaDe(*red, dir, slog.New(slog.DiscardHandler))).Puertas
+	n, err := presentar(ctx, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), *red, puertas, firmanteCartera{k}, a)
 	if err != nil {
 		return err
 	}
-	puertas := conMasPuertas(ctx, *red, guiaDe(*red, dir, slog.New(slog.DiscardHandler))).Puertas
-	n, err := aspirantes.Mandar(ctx, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), puertas, p)
-	if err != nil {
-		return fmt.Errorf("no la ha cogido ninguna puerta: %w", err)
-	}
-	fmt.Printf("Presentada en %d puertas, que se la pasan a las demás: %s\n  %s\n", n, a.Nombre, a.ID())
-	fmt.Println(sigue)
+	fmt.Printf("Presentada en %d puertas, que se la pasan a las demás: %s\n  %s\n%s\n", n, a.Nombre, a.ID(), sigue)
 	return nil
+}
+
+// presentar da a conocer una aspirante, firmada, y dice cuántas puertas la han cogido.
+func presentar(ctx context.Context, h *http.Client, red perfil.Red, puertas []string, f firmanteCartera, a aspirantes.Aspirante) (int, error) {
+	p, err := aspirantes.Presentar(red, a, time.Now(), f.FirmarTexto)
+	if err != nil {
+		return 0, err
+	}
+	n, err := aspirantes.Mandar(ctx, h, puertas, p)
+	if err != nil {
+		return 0, fmt.Errorf("no la ha cogido ninguna puerta: %w", err)
+	}
+	return n, nil
 }
 
 func aspirantePreparar(ctx context.Context, args []string) error {

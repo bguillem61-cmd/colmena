@@ -48,7 +48,7 @@ class Red:
         s.ia = {n: aprendiz.aspirante(d / n, n, "falso:solas:1") for n in ("red", "aspirante")}
         s.man = {n: json.loads((d / n / "man.json").read_text()) for n in s.ia}
         libres = er.puertos_libres()
-        P = s.P = {n: next(libres) for n in ("cadena", *PUESTOS, "mesa-a", "mesa-b", "mesa-otra")}
+        P = s.P = {n: next(libres) for n in ("cadena", *PUESTOS, "mesa-a", "mesa-b", "mesa-otra", "mesa-copia")}
         r.RPC = f"http://127.0.0.1:{P['cadena']}"
         r.lanza("anvil", [r.ANVIL, "--port", P["cadena"], "--chain-id", "42161", "--block-time", "1", "--silent"], d)
         r.espera("cadena local", lambda: r.rpc("eth_chainId") == "0xa4b1", 30)

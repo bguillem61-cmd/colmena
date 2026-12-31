@@ -226,7 +226,7 @@ def probar(x: Prueba, dia: int) -> int:
     # Dos notas que se comparan con lo mismo: la segunda vuelve a medir lo de la primera, y solo paga lo que añade. Los dos programas de cuentas rehacen lo que se pagó.
     def pareja():
         con = {}
-        for q in range(s.semana() + 1):
+        for q in range(e1, s.semana() + 1):  # las de antes no mejoran nada, y de esas semanas los puestos ya han borrado los trabajos
             if y := s.nota(q):
                 if (a := y.get("antes")) in con:
                     return q, y["mejora"], max(con[a])

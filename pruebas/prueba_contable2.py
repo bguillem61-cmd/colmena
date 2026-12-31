@@ -556,14 +556,18 @@ class Aspirante(unittest.TestCase):
     def cuentas(s, cambia=(), presupuesto=10**6, minimo=3):
         e = Epoca(minimo=minimo)
         e.c.red["perfil"]["ensenar"] = {"parte": 700, "meta": 10_000}
-        ella = {"id": "a1" * 32, "carrera": "a2" * 32, "ultimo": "a3" * 32, "nota": "a4" * 32, "mejora": 6500, "supera": 7200, "siguiente": 300,
-                "unidades": {s.B: 500, s.D: 2500, s.E: 800, s.F: 200}, "historia": (1, {s.A: 5000, s.B: 1500, s.D: 1000})}
-        x = {"carrera": "b1" * 32, "ultimo": "b2" * 32, "nota": "b3" * 32, "mejora": 4000, "unidades": {s.A: 3000, s.B: 2000, s.C: 1000}, "aspirante": ella}
+        ella = {"id": "a1" * 32, "carrera": "a2" * 32, "ultimo": "a3" * 32, "nota": "a4" * 32, "mejora": 6500, "supera": 7200, "unidades": {s.B: 500, s.D: 2500, s.E: 800, s.F: 200}}
+        otra = s.otra(300, {s.B: 500, s.D: 1000})
+        x = {"carrera": "b1" * 32, "ultimo": "b2" * 32, "nota": "b3" * 32, "mejora": 4000, "unidades": {s.A: 3000, s.B: 2000, s.C: 1000}, "aspirantes": [ella, otra], "historia_e": (1, {s.A: 5000, s.B: 1500, s.D: 1000})}
         for k, v in dict(cambia).items():
-            (x if k in ("mejora_red", "red") else ella)[{"mejora_red": "mejora", "red": "unidades"}.get(k, k)] = v
+            if k == "otra":
+                x["aspirantes"][1] = v
+            else:
+                (x if k in ("red", "historia_e") else ella)[{"red": "unidades"}.get(k, k)] = v
         return e.cuentas(presupuesto=presupuesto, ensenanza=x)
 
-    def ella(s, *a, **k): return [x for x in s.cuentas(*a, **k).texto if x[0] in "ax"]
+    def otra(s, supera, unidades, id="c1"):
+        return {"id": id * 32, "carrera": "c2" * 32, "ultimo": "c3" * 32, "nota": "c4" * 32, "mejora": supera, "supera": supera, "unidades": unidades}
 
     def test_el_del_acuerdo(s):
         e = s.cuentas()
@@ -576,23 +580,40 @@ class Aspirante(unittest.TestCase):
     def test_cuanto(s):
         """Manda lo menor: lo que mejora, lo que le saca a la siguiente o diez puntos; lo que enseñan o lo que ya les pagaron por enseñar; y lo que queda en la bolsa."""
         de = lambda **k: s.cuentas(k).i["u_a"]
-        s.assertEqual(de(siguiente=6200), 700_000 * 2500 * 3 * 1000 // 400_000_000)
+        s.assertEqual(de(otra=s.otra(6200, {s.B: 500, s.D: 1000})), 700_000 * 2500 * 3 * 1000 // 400_000_000)
         s.assertEqual(de(mejora=90_000, supera=95_000), 700_000 * 2500 * 3 * 10_000 // 400_000_000)
-        s.assertEqual(de(historia=(1, {s.D: 9000})), 700_000 * 4000 * 3 * 6500 // 400_000_000)  # no pasa de lo que han enseñado
-        s.assertEqual(de(historia=(1, {s.B: 10**7, s.D: 10**7}), unidades={s.B: 10**7, s.D: 10**7, s.E: 1}), 469_000)  # lo que sobra de la bolsa: 700.000 − 231.000
+        s.assertEqual(de(historia_e=(1, {s.D: 9000})), 700_000 * 4000 * 3 * 6500 // 400_000_000)  # no pasa de lo que han enseñado
+        s.assertEqual(de(historia_e=(1, {s.B: 10**7, s.D: 10**7}), unidades={s.B: 10**7, s.D: 10**7, s.E: 1}), 469_000)  # lo que sobra de la bolsa: 700.000 − 231.000
 
     def test_no_cobra(s):
         """Sin una línea de más: las cuentas son las mismas que si no hubiera aspirante."""
-        sin = s.cuentas({"unidades": {}}).texto
+        nada = {"otra": s.otra(300, {})}
+        sin = s.cuentas({"unidades": {}} | nada).texto
         s.assertEqual(sin[-1], f"p {s.C} 0 {17 * 38_500} 0")
-        for k in ({"mejora": 0}, {"siguiente": 7200}, {"historia": (None, {})}, {"historia": (1, {s.A: 5000, s.C: 5000})}, {"unidades": {s.B: 500, s.D: 2500, s.E: 0}}):
-            s.assertEqual(s.cuentas(k).texto, sin, k)
+        for k in ({"mejora": 0}, {"historia_e": (None, {})}, {"historia_e": (1, {s.A: 5000, s.C: 5000})}, {"unidades": {s.B: 500, s.D: 2500, s.E: 0}}):
+            s.assertEqual(s.cuentas(nada | k).texto, sin, k)
+        s.assertEqual(s.cuentas({"otra": s.otra(7200, {s.B: 500, s.D: 1000})}).texto, sin)  # dos iguales con el mismo respaldo: ninguna
+
+    def test_cual(s):
+        """El caso del acuerdo: una copia sale una décima mejor, pero la respaldan menos. Cobra la original, y entero."""
+        gana = lambda **k: (lambda e: (next((x.split()[1][:2] for x in e.texto if x[0] == "a"), None), e.i["u_a"]))(s.cuentas(k))
+        u = lambda M, r: 700_000 * r * 3 * M // 400_000_000
+        s.assertEqual(c2.respaldo({s.B: 500, s.D: 2500, s.E: 800, s.F: 200}, {s.A: 5000, s.B: 1500, s.D: 1000}), 1500)
+        s.assertEqual(gana(otra=s.otra(7300, {s.B: 200, s.E: 9000, s.F: 9000})), ("a1", u(6500, 2500)))
+        # Con el mismo respaldo ya cuenta: le saca una décima, y eso es lo que se paga.
+        s.assertEqual(gana(otra=s.otra(7300, {s.B: 500, s.D: 1000, s.F: 1})), ("c1", u(100, 1501)))
+        # Una mala con mucho apoyo no tapa a otra mejor: a la buena se le resta lo que supera la mala, y sigue sacando más.
+        s.assertEqual(gana(otra=s.otra(900, {s.A: 5000, s.B: 1500, s.D: 1000})), ("a1", u(6300, 2500)))
+        # Si sacan lo mismo (aquí, todo lo que queda en la bolsa), la de nombre menor.
+        for i, sale in (("99", "99"), ("d9", "a1")):
+            l = [s.otra(9000, {s.B: 499, s.D: 2500, s.E: 800}, "a1"), s.otra(5000, {s.B: 500, s.D: 2500, s.E: 800}, i)]
+            s.assertEqual([c2.cual_cobra(x, {s.B: 1500, s.D: 1000}, 700_000, 1000, 10_000, 3)[0]["id"][:2] for x in (l, l[::-1])], [sale, sale])
 
     def test_sin_carrera_de_la_red(s):
         """Aunque esa semana nadie enseñara a la IA de la red, o fueran pocos."""
         for u in ({}, {s.A: 5, s.B: 5}):
             e = s.cuentas({"red": u})
-            s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (0, 85_312, 85_312))
+            s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (0, 85_312, 85_312), u)
             s.assertEqual(len([x for x in e.texto if x[0] == "p"]), 4)
 
 
@@ -614,51 +635,53 @@ class CualCobra(unittest.TestCase):
         i = hashlib.sha256(b).hexdigest()
         s.ficheros[i], s.aprobado[f"rv1/nota/{ia}/{e}"] = b, (i, cuando or 1000 + (7 * 9 + 30) * 10 - 1, "")
 
-    def paga(s, a=None):
-        """Lo que sale de unas cuentas que pagan a `a`, y lo que se avisa."""
+    def hay(s, a=None, faltan=()):
+        """Entre cuáles se elige en unas cuentas que pagan a `a`, {aspirante: lo que supera}, y lo que se avisa. `faltan`: {aspirante: lo que pasa al contar su carrera}."""
         def fichero(h, donde=""):
             if h not in s.ficheros:
                 raise OSError("no lo tiene nadie")
             return s.ficheros[h]
+
+        def cuenta(carrera, ultimo, nota, ia):
+            if ia in faltan:
+                raise faltan[ia]
+            s.assertEqual((carrera, ultimo, nota), ("carrera", "ultimo", "nota") if ia == a else ("a2" * 32, None, s.aprobado[f"rv1/nota/{ia}/8"][0]))
+            return {"unidades": {dirn(7): 5}}
         cad = type("Cad", (), {"aprobado": lambda _, n: s.aprobado.get(n)})()
         texto = "rv1/resumen e=8\nn - - - 0 0 0\n" + (f"a {a} carrera ultimo nota 1 2 3 4 5\n" if a else "")
-        with contextlib.redirect_stdout(io.StringIO()) as sal, unittest.mock.patch.object(c2, "historia_de_ensenar", lambda *_: (1, {})):
-            y = c2.lo_de_la_aspirante(s.red, cad, "http://puesto", fichero, lambda: {s.ELLA, s.OTRA, s.DE_LA_RED}, texto, 8, lambda e: s.DE_LA_RED, lambda *k: {"cuenta": k})
-        return y, sal.getvalue()
+        with contextlib.redirect_stdout(io.StringIO()) as sal:
+            l = c2.las_aspirantes(s.red, cad, "http://puesto", fichero, lambda: {s.ELLA, s.OTRA, s.DE_LA_RED}, texto, 8, lambda e: s.DE_LA_RED, cuenta)
+        return {y["id"]: y["supera"] for y in l}, sal.getvalue()
 
-    def no(s, a):
-        with s.assertRaises(SystemExit) as x:
-            s.paga(a)
-        s.assertIn("NO COINCIDE", str(x.exception))
-
-    def test_la_que_mas_supera(s):
-        y, dice = s.paga(s.ELLA)
-        s.assertEqual((y, dice), ({"cuenta": ("carrera", "ultimo", "nota", s.ELLA), "id": s.ELLA, "supera": 7200, "siguiente": 300, "historia": (1, {})}, ""))
-        s.no(s.OTRA)
-        s.no("99" * 32)  # una que no tiene nota
-        s.poner(s.OTRA, 200, 7201)
-        s.no(s.ELLA)
-        s.poner(s.OTRA, 200, 7200)  # empatan: no se paga a ninguna
-        s.no(s.ELLA)
-        s.no(s.OTRA)
-
-    def test_las_que_no_cuentan(s):
-        """Una nota que llega tarde, una que no supera nada, la de otra escrita en su sitio y la de la IA que ya es la de la red."""
+    def test_las_que_cuentan(s):
+        """Todas las que tienen su nota aprobada a tiempo y superan algo, diga lo que diga quien publica las cuentas."""
+        s.assertEqual(s.hay(s.ELLA), ({s.ELLA: 7200, s.OTRA: 300}, ""))
+        s.assertEqual(s.hay(s.OTRA), ({s.ELLA: 7200, s.OTRA: 300}, ""))
+        s.assertEqual(s.hay("99" * 32)[0], {s.ELLA: 7200, s.OTRA: 300})  # una que no tiene nota: no saldrán las mismas cuentas
+        # No cuentan una nota que llega tarde, una que no supera nada, la de otra escrita en su sitio, ni la de la IA que ya es la de la red.
         for k in ({"cuando": 1000 + (7 * 9 + 30) * 10}, {"supera": 0, "mejora": 0}, {"dice": s.ELLA}):
             s.poner(s.OTRA, **{"mejora": 1, "supera": 9000} | k)
-            s.assertEqual(s.paga(s.ELLA)[0]["siguiente"], 0, k)
+            s.assertEqual(s.hay(s.ELLA)[0], {s.ELLA: 7200}, k)
         s.poner(s.DE_LA_RED, 9000, 9000)
-        s.assertEqual(s.paga(s.ELLA)[0]["supera"], 7200)
+        s.assertEqual(s.hay(s.ELLA)[0], {s.ELLA: 7200})
 
     def test_lo_que_no_se_sabe_se_dice(s):
+        """Sin la nota o sin los registros de otra, no se sabe. Si su carrera no se podía pagar, no cuenta. Y sin los de la que cobra, no se comprueba nada."""
+        from premios import semana
+        for x, dice in ((OSError("no los da nadie"), "no puedo saber"), (semana.NoVale("no sigue la receta"), "no sigue la receta")):
+            l, t = s.hay(s.ELLA, {s.OTRA: x})
+            s.assertEqual(l, {s.ELLA: 7200})
+            s.assertIn(dice, t)
+            with s.assertRaises(type(x)):
+                s.hay(s.ELLA, {s.ELLA: x})
         del s.ficheros[s.aprobado[f"rv1/nota/{s.OTRA}/8"][0]]
-        y, dice = s.paga(s.ELLA)
-        s.assertEqual(y["siguiente"], 0)
-        s.assertIn("no puedo saber si superaba más", dice)
-        # Los puestos pueden cerrar sin ella, para no parar a la red; pero eso se ve.
-        y, dice = s.paga()
-        s.assertIsNone(y)
-        s.assertIn(f"la aspirante {s.ELLA[:12]}… tenía una nota aprobada", dice)
+        l, t = s.hay(s.ELLA)
+        s.assertEqual(l, {s.ELLA: 7200})
+        s.assertIn("no puedo saber", t)
+        # Los puestos pueden cerrar sin pagar por ninguna, para no parar a la red; pero eso se ve.
+        l, t = s.hay()
+        s.assertEqual(l, {})
+        s.assertIn(f"la aspirante {s.ELLA[:12]}… tenía una nota aprobada", t)
 
     def test_quien_ya_ensenaba(s):
         """La última época pagada en la que alguien cobró por enseñar a la IA de la red: ni una en la que no llegaron a cobrar, ni una en la que solo se cobró por una aspirante."""
@@ -788,6 +811,19 @@ class EnLinea(unittest.TestCase):
             h = c2.historia_para(s.cad, "http://puesto", e)
             s.assertEqual(h["ref"], ref, e)
             s.assertEqual(h["puntos"], {} if ref is None else {dirn(8): 40 + ref, dirn(9): 0})
+
+    def test_la_del_principio(s):
+        """La historia con la que nació la red, en la única forma en que vale. En las cuentas pone «ref=h»."""
+        b = f'{{"v":1,"puntos":{{"{dirn(8)}":40,"{dirn(9)}":7}}}}'.encode()
+        h = c2.historia_inicial(b)
+        s.assertEqual(h, {"ref": "h", "puntos": {dirn(8): 40, dirn(9): 7}})
+        e = Epoca({22: 5}).alta(101, 1).cuentas()
+        s.assertIn(" ref=- ", e.texto[0] + " ")
+        s.assertTrue(e.c.informe(0, 1000, 0, historia=h)["texto"].split("\n")[0].endswith(" ref=h"))
+        for mal in (b + b" ", b.replace(b'"v":1', b'"v":2'), b.replace(b":40", b":0"), b.replace(b":40", b":4.0"), b.replace(b"0x", b"0X"), b'{"v":1,"puntos":{}}', b"[]", b"x",
+                    f'{{"v":1,"puntos":{{"{dirn(9)}":7,"{dirn(8)}":40}}}}'.encode()):
+            with s.assertRaises(SystemExit, msg=mal):
+                c2.historia_inicial(mal)
 
     def test_gastado(s):
         for e, v in ((0, {}), (1, {dirn(6): 1, dirn(7): 0}), (3, {dirn(6): 4, dirn(7): 0}), (9, {dirn(6): 10, dirn(7): 0})):

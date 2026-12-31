@@ -882,7 +882,7 @@ func (a *Asiento) faltanTrabajos(epoca uint32, actual uint64) (n int64, sabe boo
 // pagó. Nunca con más de lo que tienen reservado entre todos: ahí entra también lo que se inventara cualquiera.
 func (a *Asiento) esperados(epoca uint32, actual uint64, caben int64) int64 {
 	h, _ := a.historiaSabida(epoca)
-	if h == nil {
+	if h == nil || epoca == 0 {
 		return 0
 	}
 	x := &a.esperan
@@ -890,7 +890,7 @@ func (a *Asiento) esperados(epoca uint32, actual uint64, caben int64) int64 {
 	defer x.mu.Unlock()
 	if x.epoca != epoca || actual > x.turno { // de un turno al siguiente llegan mezclados los de los dos
 		x.turno, x.epoca = actual, epoca
-		if x.n = a.alm.gastadoPorTodos(epoca - 1); epoca == libro.EpocasHistoria {
+		if x.n = a.alm.gastadoPorTodos(epoca - 1); epoca == libro.EpocasHistoria && !h.Inicial {
 			x.n = a.alm.cuantosFinales(h.Epoca)
 		}
 		x.n = min(x.n, caben/deTodas)
@@ -977,8 +977,15 @@ const reciboCorriente = 40 << 10
 // puntosPagados son los de una cuenta, y los de todas, en la época de la que sale la historia de ese turno. Si todavía no se sabe cuál es, en cualquier otra que conozca este puesto. 0 = no ha cobrado.
 func (a *Asiento) puntosPagados(cuenta common.Address, turno uint64) (suyos, todos int64) {
 	e, _ := a.r.EpocaDeTurno(turno)
-	if e < libro.EpocasHistoria {
-		return 0, 0
+	if e < libro.EpocasHistoria { // la historia con la que nació la red, si la tiene
+		h := a.r.Inicial()
+		if !h.Tiene(cuenta) {
+			return 0, 0
+		}
+		for _, n := range h.Puntos {
+			todos += n
+		}
+		return h.Puntos[cuenta], todos
 	}
 	a.historias.mu.Lock()
 	defer a.historias.mu.Unlock()

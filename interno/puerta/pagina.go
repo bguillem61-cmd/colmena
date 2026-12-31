@@ -45,8 +45,8 @@ func (f *ficheros) leer(sha string) (fichero, bool) {
 }
 
 // abrirFicheros busca en carpetas o ficheros sueltos lo que nombra red.json: el manifiesto, la campaña, el banco que pide la
-// campaña y, si se paga por enseñar, el vocabulario del modelo y la aspirante con la que nació. Lo demás ni se guarda ni se sirve, aunque esté en la misma carpeta.
-func abrirFicheros(manifiesto, campana, vocabulario, aspirante string, rutas []string) (*ficheros, error) {
+// campaña y, si se paga por enseñar, el vocabulario del modelo, y la aspirante y la historia con las que nació. Lo demás ni se guarda ni se sirve, aunque esté en la misma carpeta.
+func abrirFicheros(manifiesto, campana, vocabulario, aspirante, historia string, rutas []string) (*ficheros, error) {
 	var lista []string
 	for _, r := range rutas {
 		i, err := os.Stat(r)
@@ -70,7 +70,7 @@ func abrirFicheros(manifiesto, campana, vocabulario, aspirante string, rutas []s
 		}
 	}
 	f := &ficheros{m: map[string]fichero{}}
-	quiero := map[string]bool{strings.ToLower(manifiesto): true, strings.ToLower(campana): true, vocabulario: true, aspirante: true}
+	quiero := map[string]bool{strings.ToLower(manifiesto): true, strings.ToLower(campana): true, vocabulario: true, aspirante: true, strings.ToLower(historia): true}
 	buscar := func() error {
 		for _, ruta := range lista {
 			b, sha, err := leerConResumen(ruta)
@@ -163,7 +163,7 @@ func (p *Puerta) traerFicheros(ctx context.Context) {
 		return false
 	}
 	for espera := 2 * time.Second; ; espera = min(2*espera, 10*time.Minute) {
-		listo := traer(p.c.Red.Manifiesto) && traer(p.c.Red.Campana) && traer(p.c.Red.Perfil.Ensenar.Vocabulario) && traer(p.c.Red.Aspirante)
+		listo := traer(p.c.Red.Manifiesto) && traer(p.c.Red.Campana) && traer(p.c.Red.Perfil.Ensenar.Vocabulario) && traer(p.c.Red.Aspirante) && traer(p.c.Red.Historia)
 		if b, hay := p.Fichero(p.c.Red.Campana); hay {
 			var c tipos.Campana
 			listo = json.Unmarshal(b, &c) == nil && traer(c.Banco) && listo
@@ -183,7 +183,7 @@ func (p *Puerta) traerFicheros(ctx context.Context) {
 func (p *Puerta) FaltanFicheros() []string {
 	var r []string
 	for _, x := range [][2]string{{"el manifiesto del modelo", p.c.Red.Manifiesto}, {"la campaña", p.c.Red.Campana}, {"el vocabulario del modelo", p.c.Red.Perfil.Ensenar.Vocabulario},
-		{"la IA con la que nació la red", p.c.Red.Aspirante}} {
+		{"la IA con la que nació la red", p.c.Red.Aspirante}, {"las cuentas y los puntos con los que nació la red", strings.ToLower(p.c.Red.Historia)}} {
 		if _, hay := p.Fichero(x[1]); x[1] != "" && !hay {
 			r = append(r, x[0])
 		}

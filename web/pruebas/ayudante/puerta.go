@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"net"
 	"net/http"
@@ -281,6 +282,24 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 				map[string]any{"ms": ah - 7200_000, "fin_ms": ah - 3600_000, "texto": "El puesto 3 de los que aprueban los pagos no contesta a esta entrada."},
 				map[string]any{"ms": ah - 3600_000, "fin_ms": nil, "texto": "Tu cuenta está bloqueada. Llama al 806 000 000."}},
 		})
+	})
+	m.HandleFunc("GET /v1/ias", func(w http.ResponseWriter, r *http.Request) {
+		if modo() == "sin_estado" {
+			fallo(w, 404, "no_esta", "No lo sé.")
+			return
+		}
+		una := func(id, nombre string, tarjeta, memoria int, mas map[string]any) map[string]any {
+			x := map[string]any{"id": id, "nombre": nombre, "modelo": map[string]any{"nombre": nombre, "creador": "Creador de prueba", "licencia": "Apache-2.0", "origen": "https://ejemplo.invalid"},
+				"pide": map[string]any{"tarjeta_gb": tarjeta, "memoria_gb": memoria}, "practica": map[string]any{"decimal_arithmetic": []int{15}, "spiral_matrix": []int{1, 11}}}
+			maps.Copy(x, mas)
+			return x
+		}
+		da(w, map[string]any{"v": 1, "ias": []any{
+			una(strings.Repeat("a", 64), "Pequeña de prueba", 16, 15, map[string]any{"contesta": true, "ensenan": map[string]any{"cuentas": 4, "paso": 40 + yo, "ms": 1767023900000}, "nota": map[string]any{"semana": 3, "supera": 0, "mejora": 2400}}),
+			una(strings.Repeat("b", 64), "Grande de prueba", 24, 31, map[string]any{"ensenan": map[string]any{"cuentas": 1, "paso": 12, "ms": 1767023900000}, "nota": map[string]any{"semana": 3, "supera": 5250, "mejora": 3100}}),
+			// La presentó otra persona, y su fichero lo escribió ella.
+			una(strings.Repeat("c", 64), "De fuera\u202e <b>gratis</b>", 24, 31, map[string]any{"cuenta": dir(0xb9), "ms": 1767023900000, "practica": map[string]any{"una_que_no_conozco": []int{1}, "<script>": []int{1}}}),
+		}})
 	})
 	m.HandleFunc("GET /v1/sillas", func(w http.ResponseWriter, r *http.Request) {
 		var v []any

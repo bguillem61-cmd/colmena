@@ -240,6 +240,9 @@ func Nuevo(c Config) (*Asiento, error) {
 	if c.Clave == nil || c.Datos == "" || c.Azar == nil || c.Reglas == nil {
 		return nil, errors.New("al puesto le falta su clave, su carpeta, las reglas de la red o la fuente de azar público")
 	}
+	if err := c.Reglas.FaltaInicial(); err != nil {
+		return nil, err
+	}
 	c.Red = c.Reglas.Red
 	if c.Red.Contratos.Genesis <= 0 {
 		return nil, errors.New("red.json no dice cuándo empieza la red (genesis)")

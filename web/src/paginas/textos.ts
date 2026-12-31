@@ -305,7 +305,7 @@ export function paginaMas(raiz: HTMLElement): () => void {
   raiz.append(
     cabecera(m.titulo),
     h("div", { clase: "dos" },
-      indice(t.pie.saber, [["como", "info"], ["empresas", "codigo"], ["comprobar", "lupa"]]),
+      indice(t.pie.saber, [["ias", "libro"], ["como", "info"], ["empresas", "codigo"], ["comprobar", "lupa"]]),
       indice(t.pie.legal, [["privacidad", "candado"], ["aviso", "empresa"], ["condiciones", "documento"]])),
     panel(m.ajustes, { justo: true }, h("ul", { clase: "indice" },
       h("li", null, h("button", { type: "button", lang: idioma === "es" ? "en" : "es", onclick: cambiarIdioma }, fila("globo", t.otroIdioma, t.otroIdiomaAyuda))),

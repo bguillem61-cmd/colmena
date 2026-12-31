@@ -182,6 +182,8 @@ type Red struct {
 	Mesas []string `json:"mesas,omitempty"`
 	// Aspirante es la IA con la que nace la red (interno/aspirantes), si no es la de siempre: el sha256 de su fichero. Su receta y su vocabulario van también en perfil.ensenar. Después manda la vigencia.
 	Aspirante string `json:"aspirante,omitempty"`
+	// Historia es el sha256 del fichero con las cuentas y los puntos con los que nace la red (libro/inicial.go): de ahí sale quién repasa a los voluntarios hasta que haya una época pagada.
+	Historia string `json:"historia,omitempty"`
 	// CuentasAdmitidas son las únicas cuentas de cobro que pueden apuntar ordenadores en una prueba cerrada. Vacío =
 	// cualquiera. En una red pública no se admite.
 	CuentasAdmitidas []string `json:"cuentas_admitidas,omitempty"`
@@ -214,6 +216,9 @@ func Interpretar(b []byte) (Red, error) {
 	}
 	if r.Aspirante != "" && (!reSha.MatchString(r.Aspirante) || r.Perfil.Ensenar.Receta == "" || r.Perfil.Ensenar.Vocabulario == "") {
 		return r, errors.New("red.json: «aspirante» es el sha256 de la IA con la que nace la red, y su receta y su vocabulario van en «ensenar»")
+	}
+	if r.Historia != "" && !reSha.MatchString(r.Historia) {
+		return r, errors.New("red.json: «historia» es el sha256 de un fichero")
 	}
 	if len(r.Puestos) != 9 {
 		return r, errors.New("red.json: deben ser 9 puestos")

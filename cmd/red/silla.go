@@ -255,6 +255,13 @@ func (g *gestorSillas) preparar() error {
 	if err != nil {
 		return err
 	}
+	if h := strings.ToLower(s.o.red.Historia); h != "" {
+		if b, hay := s.puerta.Fichero(h); !hay {
+			return errors.New("para llevar puestos hacen falta las cuentas y los puntos con los que nació la red (--ficheros)")
+		} else if err := reglas.Empezar(b); err != nil {
+			return err
+		}
+	}
 	s.sil.AlCambiar(reglas.PonerSillas)
 	s.vig.Seguir(reglas)
 	c2, err := s.abrirCarreras(reglas)

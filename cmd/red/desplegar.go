@@ -420,7 +420,7 @@ func dejarFicheros(dir string, b [3][]byte) error {
 }
 
 // nacerCon pone en red.json a los nueve que han aceptado su puesto, sus servidores como primeras puertas y las cuentas que quedaron fuera del sorteo por ser de la empresa. Nadie tiene ningún otro papel:
-// ni árbitros, ni equipos que contesten puestos a dedo.
+// ni árbitros, ni equipos que contesten puestos a dedo. Desde la semana 0 se repasan unos a otros los que entraron en el sorteo, les tocara puesto o no: esa historia sale entera de su lista.
 func nacerCon(ctx context.Context, carpeta string, red *perfil.Red) error {
 	n, puestos, puertas, err := nacidos(ctx, carpeta)
 	if err != nil {
@@ -438,7 +438,20 @@ func nacerCon(ctx context.Context, carpeta string, red *perfil.Red) error {
 			red.CuentasEmpresa = append(red.CuentasEmpresa, x)
 		}
 	}
-	return nil
+	puntos := map[string]int64{}
+	for _, x := range n.Datos.Candidatos {
+		puntos[x.Cuenta] = x.Unidades
+	}
+	b, err := libro.EscribirInicial(puntos)
+	if err != nil {
+		return err
+	}
+	red.Historia = sobre.ID(b)
+	dir := filepath.Join(carpeta, "ficheros")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return escribirBytes(filepath.Join(dir, "historia.json"), b)
 }
 
 // iaDeNacer busca, entre las que trae el programa, la IA con la que va a nacer la red. nil = la de siempre.

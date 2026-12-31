@@ -87,7 +87,8 @@ una parte del recibo se descubre con la misma probabilidad que lo que se pretend
 
 **Quién repasa.** Personas con trabajo ya pagado, y con más peso quien más ha hecho: crear mil identidades no da ni un repaso.
 `H(e)`, la historia para la época `e`, son los `puntos` de las líneas `p` del resumen de la época de referencia: la última pagada de número `<= e − 7` que no se cerrara con un
-informe mínimo (sección 5). Así, unas semanas sin gente no borran la historia de quien ya trabajó. Si no hay ninguna, o si sus cuentas se han perdido, `H` está vacía y repasa solo el árbitro. Con `S` = suma de `H` y las cuentas en orden de dirección, para `i = 0..255` y hasta tener tres:
+informe mínimo (sección 5). Así, unas semanas sin gente no borran la historia de quien ya trabajó. Si no hay ninguna, `H` es la historia con la que nació la red: el fichero cuyo sha256 dice `red.json` en `historia`, `{"v":1,"puntos":{"<cuenta>":n}}` por orden de cuenta y sin espacios.
+Lo escribe `red desplegar --aceptan` con las unidades de todos los que entraron en el sorteo de los puestos. Si la red no trae ese fichero, o si las cuentas de la época de referencia se han perdido, `H` está vacía y repasa solo quien arbitra. Con `S` = suma de `H` y las cuentas en orden de dirección, para `i = 0..255` y hasta tener tres:
 `h = SHA-256("rv1/repaso" ‖ azar ‖ id ‖ u16(i))`; sale la primera cuenta cuya suma acumulada pasa de `u64(h[0:8]) mod S`. Se salta si es la cuenta del recibo
 (la de su alta en T), si ya salió o si no tiene nodos de alta en T+1 con huecos > 0. De esos nodos, en orden de dirección, toca el número `u64(h[8:16]) mod cuántos`.
 
@@ -178,7 +179,7 @@ manos: sección 9). Se cierran **todas**, también las que no tienen nada que pa
 
 1. El puesto `(e + intento) mod 9` propone. Antes pide a los demás su lista de finales de la época y la une.
 2. Resumen canónico, texto UTF‑8 con líneas terminadas en `\n`:
-   - línea 1: `rv1/resumen e=<e> red=<liquidador> u=<u> uso=<uso> meta=<D> ref=<k>`, con `k` = época de referencia de la historia; `-` si no hay, `-<k>` si sus cuentas se han perdido
+   - línea 1: `rv1/resumen e=<e> red=<liquidador> u=<u> uso=<uso> meta=<D> ref=<k>`, con `k` = época de referencia de la historia; `h` si es la historia con la que nació la red, `-` si no hay, `-<k>` si sus cuentas se han perdido
    - una línea por recibo final, en orden de id: `r <id> <nodo> <cuenta> <turno> <puntos>`
    - una línea por dictamen que cobra, en orden de id: `d <id> <nodo> <cuenta> <turno> <puntos>`
    - una línea por cuenta con vales finales, en orden de dirección: `c <cuenta> <cargado> <gastado>`
@@ -345,6 +346,12 @@ lo que entra en ella; lo que sacó de ahí se lo queda. Ocupa unos 0,43 bytes po
    redes que ya lo han tenido, las guarda de uno a cuatro segundos desde que el equipo queda libre, por si en otra puerta espera alguien que no. Quien pregunta
    mucho espera; no quita el sitio a los demás. Las puertas no se dicen unas a otras quién pregunta: la primera vez, quien lo hace por todas a la vez puede
    tener una respuesta seguida por cada una.
+   **Por qué puerta.** La elige quien pregunta. No usa las que el equipo dice que son suyas (`suyas`, en su anuncio) ni las que solo nombra él. De las demás, la primera vez una al azar, y después la misma
+   mientras conteste. Que el equipo espere en una no la descarta: si contara, le bastaría con anunciarlas todas menos la suya. Por una suya, quien contesta sabría qué se pregunta y además desde qué conexión:
+   si no queda otra, el programa lo dice antes de mandar nada y hace falta que la persona diga que sí.
+   **El relevo.** Si el equipo no espera en esa puerta, ella lleva la pregunta, cerrada como le ha llegado, a una de las de su anuncio: `POST /v1/preguntas?relevo=1`, a tres como mucho, y copia de vuelta el
+   flujo (`GET …/flujo?relevo=1`). Con `relevo=1` no se lleva a una tercera. La primera puerta sabe desde dónde se pregunta y no qué; la segunda, ni una cosa ni la otra. De una puerta conocida se admiten
+   ocho veces más preguntas que de una persona. A la que contesta `equipo_desconocido`, quien pregunta le enseña el anuncio y repite.
 4. El contestador la recoge por sondeo, la abre, elige `sal` y devuelve trozos cifrados numerados. El sondeo dice en `puerta` el nombre con el que ha
    llegado a ella (el de su dirección, con puerto si lo lleva) y ninguna puerta admite el que es para otra: si no, una puerta tramposa repetiría en
    las honradas los que recibe y se quedaría con sus preguntas. Una puerta sabe su nombre por la conexión cifrada (el que se pidió al abrirla o, sin
@@ -383,7 +390,7 @@ lo que entra en ella; lo que sacó de ahí se lo queda. Ocupa unos 0,43 bytes po
 
 ### Quién contesta
 
-**El anuncio.** `contestador {"v":1,"red","nodo","cuenta"?,"firma_cuenta"?,"clave_x","responsable","contacto","pais","puertas"?,"ms"}`, firmado por la clave del equipo.
+**El anuncio.** `contestador {"v":1,"red","nodo","cuenta"?,"firma_cuenta"?,"clave_x","responsable","contacto","pais","puertas"?,"suyas"?,"ms"}`, firmado por la clave del equipo.
 Los campos van en ese orden, sin espacios, y los opcionales no se escriben si están vacíos. Vale si lo cumple todo (`contestadores.Revisar`):
 - quien firma es `nodo`, y `red` es esta;
 - `ms` no va más de 2 minutos por delante ni tiene 24 h;
@@ -394,7 +401,8 @@ Los campos van en ese orden, sin espacios, y los opcionales no se escriben si es
 - si dice `cuenta`, `firma_cuenta` es su firma de `rv1/cuenta\n<nodo>`, la misma que en un alta. Es donde cobra lo que gastan las personas en sus respuestas. Sin esa
   firma, cualquiera presumiría del trabajo de otro;
 - `puertas`, doce como mucho, son `https`, públicas y sin carpetas (`https://nombre` o `https://nombre:puerto`, en minúsculas): en las que espera preguntas ahora y le admiten. Está firmado para que se le encuentre sin preguntar a todas, y para
-  que una puerta no pueda decir que está donde no está.
+  que una puerta no pueda decir que está donde no está;
+- `suyas`, tres como mucho y con la misma forma: las puertas que lleva quien responde del equipo. Quien pregunta no entra por ellas sin que la persona lo acepte. No se puede comprobar que las diga todas.
 
 En una prueba cerrada, además, la cuenta tiene que estar en `cuentas_admitidas`. El de `ms` mayor sustituye al anterior. El equipo firma otro cada 8 h o cuando cambian
 sus puertas, y lo entrega a cada una en la que espera. Los de `red.json` se anuncian igual, y para ellos no es obligatorio.
@@ -823,13 +831,22 @@ supera con claridad, ocupa su sitio. Mientras no haya ninguna, todo lo de las se
 programa sabe enseñar; una clase nueva pide otra versión.
 
 **Dónde están.** Dos viajan dentro del programa. Las demás las guardan las puertas y se las copian: `POST /v1/aspirantes` con `{"sobre":…,"fichero":"…"}`, y el sobre, de tipo `aspirante`, lleva `{"v":1,"red":"…","aspirante":"<sha256>","ms":…}`
-firmado por quien la presenta. `GET /v1/aspirantes` da la lista, y el fichero sale en `/v1/ficheros/{sha}`. Una por cuenta y DIA, 200 como mucho; se olvida la que lleva 28 DIA sin carrera, menos las que nombre una vigencia.
+firmado por quien la presenta. `GET /v1/aspirantes` da la lista, y el fichero sale en `/v1/ficheros/{sha}`. `GET /v1/ias` es para la página: de la IA que contesta y de cada una que aspira, su modelo, qué pide, qué practica, quién le enseña y su última nota. Una por cuenta y DIA, 200 como mucho; se olvida la que lleva 28 DIA sin carrera, menos las que nombre una vigencia.
 
 **Cuál es la IA de la red.** La dice la vigencia en vigor en el primer turno de cada semana: `trabajos[0].aspirante`, su nombre. Sin ese campo es la de `red.json`, que también puede llevar `aspirante` si la red nació con una. Una vigencia que
 cambia ese campo empieza en el primer turno de una semana. La receta y el vocabulario con los que se paga y se corrige una semana son los de la IA de la red **de esa semana**: si la red cambia de IA, lo enseñado y sin cobrar se paga igual.
 
 **Sus carreras** llevan `aspirante` en sus ajustes; no cambia la receta. La puede abrir cualquier cuenta. Si una semana hay dos de la misma, cuenta la de más unidades y, en empate, la de identificador menor. Cada una sigue solo a otra de la misma, y la
-primera parte de `parte_de` o del modelo tal como es.
+primera parte de `parte_de` o del modelo tal como es. La mesa que abre una abre también la de cada semana (`red mesa --abrir --aspirante`); si se va, la abre otra de las que la copiaban cuando pasan entre 20 y 40 minutos sin que nadie lo haga.
+
+**Con qué se practica**, en cualquier carrera, no lo elige quien la abre. Lo miran cada equipo antes de entrar y cada puesto antes de pagar (`mejora/enjambre/ejercicios.py`, `niveles.py`):
+- El azar de los ejercicios es el de la ronda pública que dice el nombre de la carrera («ronda N»), que tiene como mucho 15 minutos al abrirla. Con ese azar y la lista de lo que practica se fabrican otra vez, y tienen que ser los mismos (`banco`).
+- La lista es la de su IA (`tareas` de su fichero) en una carrera que no sigue a otra. Si sigue a otra, los ajustes llevan la suya: `tareas` y `sondeo`, `{"tarea":[niveles]}`, que tampoco cambian la receta. Sale de las respuestas de la carrera a la que
+  sigue, contando solo las de aportes que otro equipo rehízo y dio por buenos con todas las notas iguales, en pasos cerrados dentro de su semana, hasta un DIA antes de que acabe y no después del paso del que se parte. Cuentas con enteros.
+- De lo que ya se practicaba se quita el nivel que se acierta más de 85 veces de cada 100 o se corta 10 o más. De lo que se sondeaba entra el que se acierta entre 15 y 75 y se corta menos de 10. Con menos de 64 respuestas no se cambia nada de lo que se
+  practicaba, ni entra nada. Si quedan menos de tres tareas, sigue la lista de antes.
+- Se sondean ocho parejas de tarea y nivel de las que ni se practican ni se acaban de sondear, sin las reservadas para el examen: las de menor `sha256("rv1/niveles\n<azar>\n<tarea>\n<nivel>")`. Uno de cada diez ejercicios es de sondeo. El examen no pregunta por ellas.
+- El puesto que ya no tiene los registros de la carrera anterior lo dice y no lo mira. Los que los tienen no pagan una lista que no sea la que sale.
 
 **El examen.** El de la red es el de siempre y no sabe nada de aspirantes. El de una aspirante es otro encargo de la misma semana y de la misma ronda, con `aspirante`. Sus preguntas: `P`, las mismas que contesta la red; `Q`, de las tareas y niveles que ella
 practica y la red no, `round(preguntas · tareas de más / tareas de la red)` y como mucho `preguntas`; y `fuera`, de lo que nadie practica. Quien examina contesta con cuatro IA en su ordenador, a cada pregunta con todas: *suya*, lo que ella ha aprendido;

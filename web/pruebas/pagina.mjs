@@ -22,7 +22,7 @@ const aqui = fileURLToPath(new URL(".", import.meta.url));
 const FOTOS = process.env.FOTOS;
 if (FOTOS) mkdirSync(FOTOS, { recursive: true });
 
-const PAGINAS = ["preguntar", "ayudar", "estado", "moneda", "mas", "como", "empresas", "comprobar", "privacidad", "aviso", "condiciones"];
+const PAGINAS = ["preguntar", "ayudar", "estado", "moneda", "mas", "ias", "como", "empresas", "comprobar", "privacidad", "aviso", "condiciones"];
 const MOVIL = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, locale: "es-ES" };
 const MESA = { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1, locale: "es-ES" };
 
@@ -1121,6 +1121,81 @@ test("programa: enseñar a la IA, con su aviso, su avance, la pausa y el borrado
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "la página se sale por un lado");
     await p.cerrar();
   }
+});
+
+test("las IA: cuál contesta, cuáles aspiran, quién les enseña, qué nota sacaron y qué practican", async () => {
+  await modos("normal", "normal");
+  for (const [n, o] of [["movil", MOVIL], ["mesa", MESA]]) {
+    const p = await abrir(o, `${puertas[0]}/#/ias`);
+    await p.locator(".ia").first().waitFor();
+    const texto = await p.locator("main").innerText();
+    for (const x of [/La que contesta ahora\s+Pequeña de prueba\s+La creó Creador de prueba, con licencia Apache-2\.0\./, /Le enseñan 4 ordenadores\. Van por el paso 41\./, /En el examen de la semana 3 contestó mejor que antes\. De cada 100 preguntas acertó al menos 2,4 más\./,
+      /una tarjeta de NVIDIA de 16\sGB y 16\sGB de memoria/, /Grande de prueba[\s\S]*Le enseña 1 ordenador\. Va por el paso 12\.\s+En el examen de la semana 3 superó a la que contestaba\. De cada 100 preguntas acertó al menos 5,3 más\./,
+      /Ahora no le enseña nadie\.\s+Todavía no tiene la nota de ningún examen\./, /solo da monedas las semanas en que supera a la que contesta\./, /La presentó la cartera 0x[0-9a-f]{6}…[0-9a-f]{6} el/]) assert.match(texto, x);
+    // Lo que escribe quien presenta una es texto, y solo texto.
+    assert.equal(await p.locator(".ia h3 b").count(), 0);
+    assert.match(texto, /De fuera <b>gratis<\/b>/);
+    const grande = p.locator(".ia", { hasText: "Grande de prueba" });
+    await grande.getByText("Qué practica").click();
+    assert.match(await grande.innerText(), /Cuentas con decimales\s+Leer una tabla en espiral/);
+    // En internet no se le puede enseñar: se dice la orden. A la que contesta, desde la página de ayudar.
+    await grande.getByText("Enseñarle", { exact: true }).click();
+    assert.match(await grande.innerText(), /red ensena --a bbbbbbbbbbbb/);
+    assert.match(await p.locator("main").innerText(), /red aspirante presentar asp\.json/);
+    assert.equal(await p.locator("input[type=file]").count(), 0);
+    await p.foto(`ias-${n}`, { fullPage: true });
+    await p.cerrar();
+  }
+  // Si ninguna puerta lo sabe, se dice.
+  await modos("sin_estado", "sin_estado");
+  const p = await abrir(MESA, `${puertas[0]}/#/ias`);
+  await p.getByText("Ahora no contesta ningún servidor que lo sepa.").waitFor();
+  assert.equal(await p.locator(".ia").count(), 0);
+  await p.cerrar();
+  await modos("normal", "normal");
+});
+
+test("programa: elegir a qué IA se enseña, con lo que pide cada una, y presentar otra desde su fichero", async () => {
+  const red = (await (await fetch(`${puertas[0]}/v1/red`)).json()).red;
+  const prog = await nuevoPrograma(dist, red);
+  prog.ajustes.aviso_aceptado = "2026-12-29";
+  const en = prog.estado.ensenar;
+  const no = "Tu tarjeta (RTX 4060 Ti) tiene 16 GB y para enseñar hace falta una de 24.";
+  en.cuales = [["", "Pequeña de prueba", 2.7e9, 16, 15, true], ["b".repeat(64), "Grande de prueba", 22.4e9, 24, 31, false]].map(([id, nombre, bytes, tarjeta_gb, memoria_gb, puede]) => ({ id, nombre, bytes, pide: { tarjeta_gb, memoria_gb }, puede, motivo: puede ? "Puede." : no }));
+  const p = await abrir(MESA, `${prog.url}/`, [prog.url, ...puertas]);
+  const caja = p.locator("#ensenar");
+  const lista = caja.getByLabel("A qué IA enseñas");
+  await lista.waitFor();
+  assert.deepEqual(await lista.locator("option").allInnerTexts(), ["La que contesta ahora: Pequeña de prueba", "Grande de prueba"]);
+  assert.match(await caja.innerText(), /una tarjeta de NVIDIA de 16\sGB y 16\sGB de memoria\. Baja 2,7 GB\./);
+  assert.doesNotMatch(await caja.innerText(), /solo da monedas/);
+  await p.foto("elegir-ia", { fullPage: true });
+  // La grande no cabe en esta tarjeta: se dice por qué, y se puede volver a la otra.
+  await lista.selectOption({ label: "Grande de prueba" });
+  await hasta(async () => /Este ordenador no puede enseñar\.[\s\S]*hace falta una de 24\.\s+Si tiene memoria[\s\S]*24\sGB y 32\sGB de memoria\. Baja 22,4 GB\. Enseñar a una que aspira solo da monedas/.test(await caja.innerText()), "no dice qué pide la grande");
+  assert.deepEqual(prog.pedidos.findLast(([, r]) => r === "/local/ensenar/elegir")[2], { a: "b".repeat(64) });
+  assert.equal(await caja.getByRole("button", { name: "Enseñar", exact: true }).isVisible(), false);
+  await p.foto("elegir-ia-no-cabe", { fullPage: true });
+  await lista.selectOption({ index: 0 });
+  await caja.getByRole("button", { name: "Enseñar", exact: true }).click();
+  await p.getByRole("button", { name: "Entendido, enseñar" }).click();
+  await hasta(async () => lista.isDisabled(), "se puede cambiar de IA mientras se enseña");
+  Object.assign(en, { encendido: false, fase: "parado", progreso: null });
+  // Desde la página de las IA se elige con un botón.
+  en.cuales[1].puede = true;
+  await caja.getByRole("link", { name: "Ver las IA que hay" }).click();
+  await p.locator(".ia", { hasText: "Grande de prueba" }).getByRole("button", { name: "Enseñarle" }).click();
+  await hasta(async () => (await lista.inputValue().catch(() => "")) === "b".repeat(64), "no ha elegido la que se ha pulsado");
+  // Y se presenta otra desde su fichero.
+  await p.ir("ias");
+  await p.locator("input[type=file]").setInputFiles({ name: "asp.json", mimeType: "application/json", buffer: Buffer.from('{"nombre":"La mía"}') });
+  await p.getByText("Presentada: La mía.").waitFor();
+  assert.match(await p.locator("main").innerText(), /red mesa --abrir --aspirante dddddddddddd/);
+  await p.foto("presentar-ia", { fullPage: true });
+  await p.locator("input[type=file]").setInputFiles({ name: "foto.json", mimeType: "application/json", buffer: Buffer.from("no") });
+  await p.getByText("Ese fichero no es el de una aspirante.").waitFor();
+  assert.deepEqual(prog.pedidos.filter(([, r]) => r === "/local/aspirantes/presentar").map((x) => x[2].fichero), ['{"nombre":"La mía"}', "no"]);
+  await p.cerrar();
 });
 
 test("programa: la página pregunta ella misma a las puertas con https, y dice que la red contesta", async () => {

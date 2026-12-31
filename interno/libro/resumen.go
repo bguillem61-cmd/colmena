@@ -28,6 +28,7 @@ type Resumen struct {
 	Uso       *big.Int
 	Divisor   int64
 	Ref       int64 // época de la que salió quién repasaba; -1 = ninguna
+	Inicial   bool  // salió de la historia con la que nació la red
 	Perdida   bool  // las cuentas de esa época no aparecían en ningún sitio
 	Recibos   int
 	Repasos   int
@@ -162,7 +163,7 @@ func LeerResumen(b []byte) (*Resumen, error) {
 				return nil, malo(n)
 			}
 			r.Epoca, r.Red, r.Unidades, r.Uso, r.Divisor = uint32(e), v[1], u, x, m
-			if v[5] != "-" {
+			if r.Inicial = v[5] == "h"; !r.Inicial && v[5] != "-" {
 				ref, perdida := strings.CutPrefix(v[5], "-")
 				k, err := strconv.ParseUint(ref, 10, 32)
 				if err != nil || k+EpocasHistoria > e {

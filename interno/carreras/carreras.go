@@ -453,25 +453,41 @@ func (g *Guarda) Todas() (l []Una) {
 // Ensenando dice quién enseña ahora a la IA de la red: las cuentas con algo dentro de lo cerrado en la última hora de la carrera que va por delante, por qué paso va y cuándo lo cerró.
 // Un paso dura un cuarto de hora: quien no sale en cuatro seguidos ya no está. Nada si no hay ninguna en marcha.
 func (g *Guarda) Ensenando(ahora time.Time) (cuentas []common.Address, paso int, ms int64) {
+	x := g.comoVa(ahora, func(u Una) bool { _, ajena := g.deAspirante(u.Registros); return !ajena })
+	return x.Cuentas, x.Paso, x.Ms
+}
+
+// ComoVa la carrera de una IA que va por delante.
+type ComoVa struct {
+	Cuentas []common.Address
+	Paso    int
+	Ms      int64  // cuándo cerró ese paso; 0 si no hay ninguna en marcha
+	Tareas  string // lo que practica, si no es lo de siempre de esa IA
+}
+
+// EnsenandoA es lo mismo de una IA cualquiera, por su nombre.
+func (g *Guarda) EnsenandoA(ia string, ahora time.Time) ComoVa {
+	return g.comoVa(ahora, func(u Una) bool { return u.Conf.Aspirante == ia })
+}
+
+func (g *Guarda) comoVa(ahora time.Time, vale func(Una) bool) (x ComoVa) {
 	desde := ahora.Add(-time.Hour).UnixMilli()
 	var r *premios.Registros
 	for _, u := range g.Todas() {
-		if _, ajena := g.deAspirante(u.Registros); ajena {
-			continue
-		}
-		if n := len(u.Registros.Cadena); n > 0 && !u.Registros.Cadena[n-1].Fin && u.Registros.Cadena[n-1].Ms >= max(desde, ms+1) {
-			r, ms = u.Registros, u.Registros.Cadena[n-1].Ms
+		if n := len(u.Registros.Cadena); n > 0 && !u.Registros.Cadena[n-1].Fin && u.Registros.Cadena[n-1].Ms >= max(desde, x.Ms+1) && vale(u) {
+			r, x.Ms, x.Tareas = u.Registros, u.Registros.Cadena[n-1].Ms, u.Conf.Tareas
 		}
 	}
 	if r == nil {
-		return nil, 0, 0
+		return x
 	}
 	for _, e := range r.Cadena {
 		if e.Paso {
-			paso++
+			x.Paso++
 		}
 	}
-	return slices.SortedFunc(maps.Keys(r.Trabajan(desde)), common.Address.Cmp), paso, ms
+	x.Cuentas = slices.SortedFunc(maps.Keys(r.Trabajan(desde)), common.Address.Cmp)
+	return x
 }
 
 func (k *carrera) una() Una {

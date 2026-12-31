@@ -67,7 +67,7 @@ type Trabajo struct {
 	Campana    string `json:"campana"`    // sha256
 	Manifiesto string `json:"manifiesto"` // sha256
 	FactorMil  int64  `json:"factor_mil"` // pone los puntos de todos los tipos en la misma escala; 1000 = tal cual
-	// Aspirante es a qué IA se enseña desde entonces, por su nombre (interno/aspirantes). Sin él, a la de red.json. Lo lleva solo el primer trabajo de tipo «intentos»: la red no tiene más que una.
+	// Aspirante es a qué IA se enseña desde entonces, por su nombre (interno/aspirantes). Sin él, a la de red.json. Lo lleva solo el primer trabajo: la red no tiene más que una.
 	Aspirante string `json:"aspirante,omitempty"`
 }
 
@@ -104,10 +104,10 @@ func Leer(b []byte) (Vigencia, error) {
 	if v.V != 1 || !enlace.EsDir(v.Red) || v.N < 1 || v.Desde < 1 || v.Desde > maxTurno || len(v.Trabajos) < 1 || len(v.Trabajos) > maxTrabajos {
 		return Vigencia{}, errors.New("a la vigencia le falta algo o lleva un número imposible")
 	}
-	vistas, primero := map[string]bool{}, slices.IndexFunc(v.Trabajos, func(t Trabajo) bool { return t.Tipo == Intentos })
+	vistas := map[string]bool{}
 	for i, t := range v.Trabajos {
 		if !reTipo.MatchString(t.Tipo) || !enlace.EsID(t.Campana) || !enlace.EsID(t.Manifiesto) || t.FactorMil < 1 || t.FactorMil > maxFactor ||
-			t.Aspirante != "" && (i != primero || !enlace.EsID(t.Aspirante)) {
+			t.Aspirante != "" && (i > 0 || !enlace.EsID(t.Aspirante)) {
 			return Vigencia{}, fmt.Errorf("el trabajo %d de la vigencia está mal escrito", i+1)
 		}
 		if vistas[t.Campana] {
@@ -120,12 +120,10 @@ func Leer(b []byte) (Vigencia, error) {
 
 // Aspirante es el nombre de la IA a la que se enseña con esta vigencia, si lo dice.
 func (v Vigencia) Aspirante() string {
-	for _, t := range v.Trabajos {
-		if t.Aspirante != "" {
-			return t.Aspirante
-		}
+	if len(v.Trabajos) == 0 {
+		return ""
 	}
-	return ""
+	return v.Trabajos[0].Aspirante
 }
 
 // Clave es el nombre con el que se aprueba en el Registro la vigencia n.

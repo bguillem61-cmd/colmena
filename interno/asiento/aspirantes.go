@@ -257,12 +257,11 @@ func (m miraAspirantes) cobra(ctx context.Context, e uint32, red *libro.Ensenanz
 	if len(l) > 1 {
 		otra = l[1].Supera
 	}
-	// Se paga lo que ha aprendido aquí, y solo por encima de la siguiente: así copiar lo de otra no da nada.
 	mejora, err := notas.SinLoYaDicho(ctx, n, func(ctx context.Context, w uint32) (*notas.Aprobada, error) { return m.c.NotaDe(ctx, n.Aspirante, w) })
 	if err != nil {
 		return laQueCobra{falta: err}
 	}
-	if mejora = min(mejora, n.Supera-otra, libro.MaxMejora); mejora <= 0 {
+	if mejora = libro.MejoraQueCobra(mejora, n.Supera, otra); mejora == 0 {
 		return q
 	}
 	h, err := m.historia(ctx, e)

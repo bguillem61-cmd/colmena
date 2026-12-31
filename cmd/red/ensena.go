@@ -10,8 +10,10 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"colmena/interno/app"
@@ -190,7 +192,7 @@ func seCobraria(ia *iaDe, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
 // ensenanzaDe es lo que necesita la página para el botón de enseñar. cual da la cartera de ahora: se puede cambiar con el programa abierto.
 func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 	var puertas sync.Once
-	ia := sync.OnceValue(func() *iaDe { // a la de la red, que puede cambiar con el programa abierto
+	deLaRed := sync.OnceValue(func() *iaDe { // puede cambiar con el programa abierto
 		x := &iaDe{red: c.Red}
 		if c.Red != nil {
 			x.traer = vigencias.DePuertas(enlace.NuevoHTTP(c.Red.Perfil.Nombre == "local"), func() []string {
@@ -208,7 +210,95 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 		}
 		return x
 	})
+	var elegida atomic.Pointer[aspirantes.Aspirante] // nil: la de la red
+	ia := func() *iaDe {
+		if a := elegida.Load(); a != nil {
+			return &iaDe{red: c.Red, fija: a}
+		}
+		return deLaRed()
+	}
+	sabe := func() []string {
+		if c.Guia != nil {
+			return algunas(c.Guia)
+		}
+		if c.Red != nil {
+			return c.Red.Puertas
+		}
+		return nil
+	}
+	h := enlace.NuevoHTTP(c.Red != nil && c.Red.Perfil.Nombre == "local")
 	return &app.Ensenanza{
+		Cuales: func() (l []app.Ensenable) {
+			equipo := ensenar.EsteEquipo(c.Dir)
+			pon := func(id, nombre string, x ensenar.Ensenada) {
+				l = append(l, app.Ensenable{ID: id, Nombre: limpio(nombre), Bytes: x.Modelo.Modelo.Bytes, Pide: x.Pide, Respuesta: equipo.Puede(x.Pide)})
+			}
+			suya, vistas := deLaRed().ensenada(), map[string]bool{}
+			vistas[suya.Aspirante] = true
+			if a, hay := deLaRed().ella(); hay {
+				pon("", a.Nombre, suya)
+			} else {
+				_, grande, _ := fichasDentro()
+				suya.Modelo = grande
+				pon("", grande.Modelo.Nombre, suya)
+			}
+			otra := func(a aspirantes.Aspirante) {
+				if m, err := a.Modelo(); err == nil && !vistas[a.ID()] {
+					vistas[a.ID()] = true
+					pon(a.ID(), a.Nombre, ensenar.Ensenada{Modelo: m, Pide: a.Pide})
+				}
+			}
+			for _, a := range aspirantes.Dentro() {
+				otra(a)
+			}
+			ctx, fin := context.WithTimeout(context.Background(), time.Minute)
+			defer fin()
+			for _, x := range aspirantesDe(ctx, h, sabe()) {
+				if vistas[x.ID] || len(l) >= masEnsenables {
+					continue
+				}
+				if b, err := aspirantes.Bajar(ctx, h, x.puerta, x.ID); err == nil {
+					if a, err := aspirantes.Leer(b); err == nil {
+						otra(a)
+					}
+				}
+			}
+			return l
+		},
+		Elige: func(id string) error {
+			if id == "" {
+				elegida.Store(nil)
+				return nil
+			}
+			guardada := filepath.Join(c.Dir, "ensenar-a.json") // para seguir con ella aunque al abrir el programa no conteste ninguna puerta
+			a, err := buscarAspirante(context.Background(), h, nil, guardada)
+			if err != nil || a.ID() != id {
+				ctx, fin := context.WithTimeout(context.Background(), time.Minute)
+				defer fin()
+				if a, err = buscarAspirante(ctx, h, sabe(), id); err != nil {
+					return err
+				}
+				if err := os.WriteFile(guardada, a.Fichero(), 0o600); err != nil {
+					return err
+				}
+			}
+			elegida.Store(&a)
+			return nil
+		},
+		Presenta: func(ctx context.Context, fichero []byte) (id, nombre string, err error) {
+			k := cual()
+			if k == nil || c.Red == nil {
+				return "", "", errSinRed
+			}
+			a, err := aspirantes.Leer(fichero)
+			if err != nil {
+				return "", "", err
+			}
+			if _, dentro := aspirantes.Dentro().De(a.ID()); !dentro { // las que viajan con el programa ya las conocen todos
+				_, err = presentar(ctx, h, *c.Red, sabe(), firmanteCartera{k}, a)
+			}
+			return a.ID(), limpio(a.Nombre), err
+		},
 		Puede:  func() ensenar.Respuesta { return ensenar.Puede(c.Dir, ia().ensenada().Pide) },
 		Bajado: func() int64 { return ensenar.Ocupa(c.Dir) },
 		Nuevo: func(antes func(context.Context) error) (app.Ensenante, error) {
@@ -245,6 +335,9 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 		},
 	}
 }
+
+// masEnsenables son las que salen para elegir en la página, como mucho.
+const masEnsenables = 40
 
 func separadas(s string) (l []string) {
 	for _, x := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {

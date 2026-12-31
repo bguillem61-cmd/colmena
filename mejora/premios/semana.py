@@ -301,7 +301,7 @@ def ia_de(red: dict, fichero, nombre: str) -> dict:
     return {"parte_de": ""} | leer_aspirante(fichero(nombre))
 
 
-def de_un_puesto(red: dict, cad, base: str, fichero, e: int, carrera: str, ultimo: str, nota: str | None, parches, pagada, sentado, ia="", manda=lambda w: "", azar=None) -> dict:
+def de_un_puesto(red: dict, cad, base: str, fichero, e: int, carrera: str, ultimo: str | None, nota: str | None, parches, pagada, sentado, ia="", manda=lambda w: "", azar=None) -> dict:
     """Lo que hay que pagar por enseñar en una época, para contable2: comprueba que esa carrera se podía pagar y vuelve a poner todas las notas.
     `fichero`: da un fichero de la red por su sha256. `parches` y `pagada`: ver mal_comienzo. `sentado`: qué puesto ocupaba una cuenta en un segundo, o None.
     `ia`: a cuál se enseñaba, por su nombre. `manda`: cuál era la de la red en una época. Si es otra, `ia` es una aspirante: sus carreras las abre quien quiera, siguen solo a las suyas y tienen su propia nota.
@@ -320,6 +320,8 @@ def de_un_puesto(red: dict, cad, base: str, fichero, e: int, carrera: str, ultim
     pide(aprobada or not suya(e), "a una aspirante no se le paga sin su nota")
     with tempfile.TemporaryDirectory(prefix="carrera-") as t:
         d = Path(t)
+        if ultimo is None:  # de una que no cobra no lo dicen las cuentas: lo último que se podía contar
+            ultimo = next((x["id"] for x in reversed(solo_cadena(base, carrera)[1]) if x["ms"] < corte), carrera)
         conf, es = bajar(base, carrera, ultimo, desde, hasta, d)
         pide(es and es[-1]["ms"] < corte, "el último apunte es de después del cierre de esa semana")
         pide((conf.get("aspirante") or "") == ia, "en esa carrera se enseña a otra IA")

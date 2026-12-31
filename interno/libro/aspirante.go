@@ -32,6 +32,12 @@ type PagoAspirante struct {
 	Cuentas                          []Ensena // por orden de dirección: las líneas «x»
 }
 
+// MejoraQueCobra es lo que se paga de la nota de una aspirante, en milésimas de punto: lo que ha mejorado con lo que se le ha enseñado aquí, sin lo que ya dijeron sus notas anteriores, y solo por lo que
+// supera a la siguiente. Así copiar lo de otra no da nada a ninguna.
+func MejoraQueCobra(mejora, supera, siguiente int64) int64 {
+	return min(max(min(mejora, supera-siguiente), 0), MaxMejora)
+}
+
 // PorAspirante es cuánto se crea por enseñar a una aspirante: sin mejora, nada, y con diez puntos, tres cuartas partes de lo que toca, porque la otra es por enseñar a la IA de la red. Cuentan las unidades que
 // caben en r, y entre las dos no se pasa del presupuesto: ue es lo que ya se crea por la de la red.
 func PorAspirante(presupuesto, ue *big.Int, t, r, meta, mejora int64) *big.Int {

@@ -222,7 +222,10 @@ func (r *Reglas) Cerrar(en Entrada) (*Cuentas, error) {
 	if en.Azar == nil || en.Presupuesto == nil || en.Presupuesto.Sign() < 0 || en.UAnterior < 0 {
 		return nil, errors.New("faltan datos para hacer las cuentas")
 	}
-	if h := en.Referencia; h != nil && uint64(h.Epoca)+EpocasHistoria > uint64(en.Epoca) {
+	if err := r.FaltaInicial(); err != nil {
+		return nil, err
+	}
+	if h := en.Referencia; h != nil && !h.Inicial && uint64(h.Epoca)+EpocasHistoria > uint64(en.Epoca) {
 		return nil, fmt.Errorf("la época %d no puede decidir quién repasa en la %d", h.Epoca, en.Epoca)
 	}
 	if x := en.Ensenanza; x != nil && x.Aspirante != nil {

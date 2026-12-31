@@ -19,6 +19,18 @@ func (p *Puerta) getAspirantes(w http.ResponseWriter, r *http.Request) {
 	escribirBytes(w, r, http.StatusOK, "application/json; charset=utf-8", b)
 }
 
+// getIas es para la página: de cada IA, lo que una persona querría saber.
+func (p *Puerta) getIas(w http.ResponseWriter, r *http.Request) {
+	b := p.verIas.dar(p.ahora(), 3*time.Second, func() any {
+		var l any
+		if p.c.Ias != nil {
+			l = p.c.Ias()
+		}
+		return map[string]any{"v": 1, "ias": l}
+	})
+	escribirBytes(w, r, http.StatusOK, "application/json; charset=utf-8", b)
+}
+
 func (p *Puerta) postAspirantes(w http.ResponseWriter, r *http.Request) {
 	var c aspirantes.Presentacion
 	if !p.leerJSON(w, r, 3*aspirantes.MaxFichero, &c) { // el fichero va como texto dentro de otro JSON: cada comilla ocupa el doble

@@ -91,6 +91,19 @@ export function programa(dist, red = null) {
       if (o === "POST ensenar/seguir") return Object.assign(en, { pausado: false, fase: "preparando" }), da(202, { ok: true });
       if (o === "POST ensenar/parar") return Object.assign(en, { encendido: false, pausado: false, fase: "parando", progreso: null }), da(202, { ok: true });
       if (o === "POST ensenar/borrar") return (en.bajado = 0), da(200, { libres: 31e9 });
+      if (o === "POST ensenar/elegir") {
+        const x = en.cuales.find((c) => c.id === j.a);
+        if (en.encendido) return da(409, { error: "ensenando", detalle: "Este ordenador está enseñando a la IA y su tarjeta no se comparte. Para primero" });
+        if (!x) return da(500, { error: "fallo", detalle: "No encuentro ninguna aspirante que empiece por ahí." });
+        return Object.assign(en, { a: x.id, puede: x.puede, motivo: x.motivo }), da(202, { ok: true });
+      }
+      if (o === "POST aspirantes/presentar") {
+        try {
+          return da(200, { id: "d".repeat(64), nombre: JSON.parse(j.fichero).nombre });
+        } catch {
+          return da(400, { error: "aspirante", detalle: "Ese fichero no es el de una aspirante." });
+        }
+      }
       if (o === "POST ajustes") {
         Object.assign(p.ajustes, j);
         return da(200, p.ajustes);

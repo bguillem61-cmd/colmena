@@ -30,7 +30,7 @@ func (m *mundo) semana(e int64) uint64 {
 	return m.cargar().TurnoDesde(m.red.Contratos.Genesis + e*m.red.Perfil.Epoca())
 }
 
-// A qué IA se enseña va escrito de una sola forma, en el primer trabajo de resolver ejercicios y en ningún otro.
+// A qué IA se enseña va escrito de una sola forma, en el primer trabajo y en ningún otro.
 func TestSoloUnTrabajoDiceAQuienSeEnsena(t *testing.T) {
 	m := nuevoMundo(t)
 	v := m.conIA(1, 77, falsa.IA("otra"))
@@ -47,12 +47,12 @@ func TestSoloUnTrabajoDiceAQuienSeEnsena(t *testing.T) {
 		l    []Trabajo
 		vale bool
 	}{
-		"en el segundo":                   {[]Trabajo{uno, con(Intentos, v.Aspirante())}, false},
-		"en uno de otro tipo":             {[]Trabajo{dos}, false},
-		"en el primero de los suyos":      {[]Trabajo{{"aprender", strings.Repeat("e", 64), strings.Repeat("f", 64), 1000, ""}, con(Intentos, v.Aspirante())}, true},
-		"algo que no es un nombre":        {[]Trabajo{con(Intentos, "la buena")}, false},
-		"un nombre con letras en grande":  {[]Trabajo{con(Intentos, strings.ToUpper(v.Aspirante()))}, false},
-		"los dos primeros, y el que toca": {[]Trabajo{v.Trabajos[0], con(Intentos, v.Aspirante())}, false},
+		"en el segundo": {[]Trabajo{uno, con(Intentos, v.Aspirante())}, false},
+		"en el primero, aunque no sea de los que conoce este programa": {[]Trabajo{dos}, true},
+		"en uno que no es el primero":                                  {[]Trabajo{{"aprender", strings.Repeat("e", 64), strings.Repeat("f", 64), 1000, ""}, con(Intentos, v.Aspirante())}, false},
+		"algo que no es un nombre":                                     {[]Trabajo{con(Intentos, "la buena")}, false},
+		"un nombre con letras en grande":                               {[]Trabajo{con(Intentos, strings.ToUpper(v.Aspirante()))}, false},
+		"los dos primeros, y el que toca":                              {[]Trabajo{v.Trabajos[0], con(Intentos, v.Aspirante())}, false},
 	} {
 		y := v
 		y.Trabajos = x.l

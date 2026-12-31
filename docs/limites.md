@@ -132,6 +132,10 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   que se ha preguntado; quien tenga tantos, engaña. Una puerta que se reinicia empieza a contar de nuevo. A veces no se sabe.
 - Una pregunta pagada a alguien que contesta de más cuesta más: nunca más de lo que has recibido ni de 1.024 fichas (media
   moneda).
+- Quien contesta lee tu pregunta. Si además entraras por una puerta suya, sabría desde qué conexión la haces. Por eso tu programa y la
+  página entran por una de otra gente, que se la pasa cerrada. Si solo queda alguna suya, te lo dicen antes de mandar nada. Pero
+  quien contesta puede llevar otra puerta y no decirlo: eso no lo puede comprobar nadie.
+- Pagar para pasar antes le enseña tu cartera a quien contesta y a las puertas por las que pasa la pregunta.
 - Tu programa y tu navegador hablan con puertas de gente que no conocemos, para que nadie pueda esconderte a otros. Esas
   puertas ven tu dirección de internet y a qué hora preguntas y a quién. No ven qué preguntas.
 - Quien lleve puertas tramposas puede ocupar cuatro de los doce sitios en los que un equipo espera preguntas, y hacerle

@@ -264,6 +264,7 @@ type servidor struct {
 	azares      *carreras.Azares   // el azar público con el que se comprueban las carreras
 	bajadas     *vigencias.Bajadas // lo que se baja por su sha256, una vez para todo el servidor
 	sinMesa     atomic.Bool        // este servidor no lleva ninguna mesa: no puede, o no quiere su dueño
+	ias         atomic.Pointer[[]unaIA]
 	mux         *http.ServeMux
 	limites     *puerta.Defensa
 }
@@ -422,6 +423,9 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 		}
 		return nil, 0, 0
 	}
+	if s.o.red.Perfil.Ensenar.Parte > 0 {
+		cp.Ias = func() any { return s.ias.Load() }
+	}
 	s.puerta, err = puerta.Nuevo(cp)
 	if err != nil {
 		return nil, err
@@ -564,6 +568,9 @@ func (s *servidor) correr(ctx context.Context) error {
 	lanzar("vigencias", s.vig.Correr)
 	lanzar("versiones", s.guardarVersiones)
 	lanzar("aprendido", s.guardarAprendido)
+	if s.o.red.Perfil.Ensenar.Parte > 0 {
+		g.Go(func() { s.contarIAs(ctx) })
+	}
 	g.Go(func() { s.llevarCarreras(ctx) }) // si no puede, lo demás sigue
 	g.Go(func() { s.guardarRegistros(ctx) })
 	g.Go(func() {

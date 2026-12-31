@@ -305,7 +305,7 @@ func preparar(ctx context.Context, v Vigencia, traer Traer) (libro.Vigencia, err
 	if err != nil {
 		return r, err
 	}
-	if r.Aspirante = conocidos.Aspirante(); r.Aspirante != "" {
+	if r.Aspirante = v.Aspirante(); r.Aspirante != "" && r.NoSe == "" {
 		if r.Suyo, err = aspirantes.Leer(f[r.Aspirante]); err != nil { // lo mismo: de esas semanas no se hacen cuentas
 			r.NoSe = err.Error()
 		}

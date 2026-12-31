@@ -403,7 +403,7 @@ func (c *Comprobador) historia(ctx context.Context, e uint32, res *Comprobacion)
 		// Puede que aparecieran después de cerrar esta época: entonces se pagó sin ellas, y sus cuentas lo dicen.
 		return append(l, &libro.Referencia{Epoca: k, Perdida: true}), nil
 	}
-	return []*libro.Referencia{nil}, nil // todavía no repasa ningún voluntario, solo el árbitro
+	return []*libro.Referencia{c.Reglas.Inicial()}, nil // la historia con la que nació la red; si no tiene, todavía no repasa ningún voluntario
 }
 
 // recargas da lo que cada cuenta que firmó vales tenía recargado y lo que ya había gastado al empezar la época.
@@ -616,7 +616,9 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 		return nil, err
 	}
 	r.poner(k)
-	if ref != nil && !ref.Perdida {
+	if ref != nil && ref.Inicial {
+		c.di("Quién repasaba sale de la historia con la que nació la red: aún no había una época pagada siete antes")
+	} else if ref != nil && !ref.Perdida {
 		c.di("Quién repasaba sale de lo que cobró cada cuenta en la época %d", ref.Epoca)
 	}
 	c.di("Sorteos repetidos con el azar público y cuentas rehechas: %d recibos, %d repasos pagados, %d cuentas, %d puntos", r.Recibos, r.Repasos, k.Nodos, k.Puntos)

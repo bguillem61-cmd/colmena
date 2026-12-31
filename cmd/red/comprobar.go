@@ -213,6 +213,15 @@ func nuevoComprobador(ctx context.Context, red perfil.Red, carpeta string, otras
 	if err != nil {
 		return nil, nil, err
 	}
+	if red.Historia != "" {
+		b, err := traer("las cuentas y los puntos con los que nació la red", red.Historia)
+		if err == nil {
+			err = reglas.Empezar(b)
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+	}
 	vig := vigencias.NuevoSeguidor(red, k, func(ctx context.Context, sha, donde string) ([]byte, error) {
 		if donde != "" {
 			return vigencias.DePuertas(h, nil)(ctx, sha, donde)

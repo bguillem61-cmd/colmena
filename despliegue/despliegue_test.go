@@ -301,7 +301,7 @@ func TestComponerSeNiega(t *testing.T) {
 	if red, s, err = componer(t, "ensayo-cerrado", "--admitidas", cuenta+", "+cuenta); err != nil {
 		t.Fatal(s)
 	}
-	if len(red.CuentasAdmitidas) != 1 || !red.Admite(strings.ToLower(cuenta)) || red.Admite("0x0000000000000000000000000000000000000009") {
+	if len(red.CuentasAdmitidas) != 1 || !red.Admite(strings.ToLower(cuenta)) || red.Admite("0x0000000000000000000000000000000000000f09") {
 		t.Errorf("admitidas: %v", red.CuentasAdmitidas)
 	}
 	// Los que podrán contestar más adelante van ya en la lista, con quién responde de ellos, y son de la empresa.

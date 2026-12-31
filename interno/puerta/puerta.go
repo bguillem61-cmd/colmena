@@ -72,6 +72,8 @@ type Config struct {
 	Epocas func(ctx context.Context) (any, error)
 	// Ensenan dice qué cuentas enseñan ahora al modelo, por qué paso va la carrera y cuándo se cerró. Si es nil o no hay ninguna, el campo no se envía.
 	Ensenan func() (cuentas []common.Address, paso int, ms int64)
+	// Ias son las IA de la red: la que contesta y las que aspiran, con quién les enseña y su última nota (cmd/red/ias.go). nil = no se cuenta nada.
+	Ias func() any
 	// Semanas dice cuántas ha cobrado una cuenta por trabajar. Guarda los últimos sitios de la lista de equipos que contestan para quien
 	// tiene alguna. nil = no se sabe de nadie.
 	Semanas func(ctx context.Context, cuenta common.Address) (uint32, error)
@@ -181,6 +183,7 @@ type Puerta struct {
 	contesta      guardadoUnPoco // GET /v1/contestadores
 	verMesas      guardadoUnPoco // GET /v1/mesas
 	verAspirantes guardadoUnPoco // GET /v1/aspirantes
+	verIas        guardadoUnPoco // GET /v1/ias
 
 	flujos, sinProbar, sondeos atomic.Int64
 	bajadas                    atomic.Int64 // de ficheros grandes: ofrecer.go
@@ -225,7 +228,7 @@ func Nuevo(c Config) (*Puerta, error) {
 		p.http = enlace.NuevoHTTP(c.Red.Perfil.Nombre == "local")
 	}
 	var err error
-	if p.fich, err = abrirFicheros(c.Red.Manifiesto, c.Red.Campana, c.Red.Perfil.Ensenar.Vocabulario, c.Red.Aspirante, c.Ficheros); err != nil {
+	if p.fich, err = abrirFicheros(c.Red.Manifiesto, c.Red.Campana, c.Red.Perfil.Ensenar.Vocabulario, c.Red.Aspirante, c.Red.Historia, c.Ficheros); err != nil {
 		return nil, err
 	}
 	p.pagina = &pagina{incluida: c.Web, disco: c.WebDisco, max: 64 << 20}
@@ -310,6 +313,7 @@ func (p *Puerta) Rutas() http.Handler {
 	m.HandleFunc("GET /v1/mesas", p.getMesas)
 	m.HandleFunc("POST /v1/mesas", p.postMesas)
 	m.HandleFunc("GET /v1/aspirantes", p.getAspirantes)
+	m.HandleFunc("GET /v1/ias", p.getIas)
 	m.HandleFunc("POST /v1/aspirantes", p.postAspirantes)
 	m.HandleFunc("GET /v1/sillas", p.getSillas)
 	m.HandleFunc("POST /v1/sillas", p.postSillas)
