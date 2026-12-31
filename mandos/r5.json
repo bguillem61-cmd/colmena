@@ -17,6 +17,15 @@
    "paquete": "",
    "sha": "",
    "firma": "7730b333d37818ed07c17246965d9240ba79c09026de09414c530261fad443d2"
+  },
+  {
+   "nombre": "r5",
+   "numero": 1798708779,
+   "modo": "ya",
+   "orden": "export PIDE=98708778855; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py lanza baja -- bash -c 'mkdir -p /w/pesos; for i in 1 2 3 4 5 6 7 8; do curl -fsSL -C - --retry 3 -o /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf && break; sleep 5; done; sha256sum /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf | cut -c1-64; ls -la /w/pesos'; python3 -c 'print(\"hecho 98708778855\")'",
+   "paquete": "mandos/r5-1798708779.tgz",
+   "sha": "c84f63796942c98d7d8b55ec33b02d14f5525d24d46a7d10437f6ed78e41682e",
+   "firma": "f74115d5e0cf5d7ca443c9a87776e90ab0f7327f76e535c8f6a5010c316f787d"
   }
  ]
 }
