@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798680547,
-   "modo": "ya",
-   "orden": "export PIDE=98680535450; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-b.log | tail -3 | cut -c1-220' 25; python3 -c 'print(\"hecho 98680535450\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "fb065339df5dba80894d2f7187d6bd7b767096e55f0906653619ccab552436a4"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798681129,
    "modo": "ya",
    "orden": "export PIDE=98681121130; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98681121130\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "7890e5aa20faddcd7355e1e082900cec14d9205a8ed5bbb6365785dba13738fc"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798681771,
+   "modo": "ya",
+   "orden": "export PIDE=98681766492; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-?.log | tail -3 | cut -c1-200' 25; python3 -c 'print(\"hecho 98681766492\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "dbe8d6b205e3e6d5a1232591cd97c12ac7ef11b9e5ab5087f9dfff93f7b299da"
   }
  ]
 }
