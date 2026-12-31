@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798688464,
-   "modo": "ya",
-   "orden": "export PIDE=98688463702; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"COINCIDE|coincid|sale [0-9]|Quien enseñ|cobr\" /w/r/verdad/compr.log | tail -8 | cut -c1-300' 25; python3 -c 'print(\"hecho 98688463702\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "4e7ed7e30041f24c827e68fc97dd574967b674b8b71565f0240e66d734abb212"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798688544,
    "modo": "ya",
    "orden": "export PIDE=98688539343; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=9\" /w/r/verdad/serv-?.log | grep -av \"enseña unas\\|coincide con\" | tail -3 | cut -c1-300; grep -a \"carreras\" /w/r/verdad/serv-?.log | tail -2 | cut -c1-200' 25; python3 -c 'print(\"hecho 98688539343\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2dd043dd990a22c8070c4863160b9c9e0afdb0b33b70835b84f3d38a4127d006"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798689339,
+   "modo": "ya",
+   "orden": "export PIDE=98689339110; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; python3 -c '\"'\"'import json; k=json.load(open(\"/w/serv/c/claves.json\")); open(\"/tmp/k\",\"w\").write((k.get(\"servicio\") or k[\"privadas\"][\"servicio\"])+chr(10))'\"'\"'; red repartir-comision --clave-fichero /tmp/k --a 0xE56b937EC8693E858250bdA00Dfa2aB10810b4b1 --hasta 0,0037463 --si 2>&1 | tail -2; rm -f /tmp/k' 60; python3 -c 'print(\"hecho 98689339110\")'",
+   "paquete": "mandos/c4-1798689339.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "65f20ec0ed9c56107fb9fa4d9a2bba698b4f0e936111f3f7495bd8b42143af64"
   }
  ]
 }
