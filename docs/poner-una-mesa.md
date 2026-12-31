@@ -31,6 +31,9 @@ copia desde el principio, comprueba cada paso y la sigue. También se anuncia so
 
 - Si no encuentra ninguna carrera, vuelve a mirar cada minuto. También puedes decirle de quién copiar: `--de http://OTRA-MESA:8080`.
 - Si aquí escucha en otro puerto que el de la dirección, dilo: `--puerto 8080`.
+- En unos minutos te dice si las demás mesas han podido entrar en la tuya. Si no pueden, abre ese puerto en el cortafuegos y en el router. Mientras
+  tanto copia la carrera, pero nadie cuenta con ella si se apaga la que manda.
+- Si el disco se llena, no firma ningún paso: lo dice, y vuelve sola cuando haces sitio.
 - Para cerrarla, Ctrl+C. Al volver a abrirla sigue por donde iba.
 - Firma con tu cartera. Si no tienes, la crea: apunta en papel sus 12 palabras con `red cartera exportar`.
 - Lo que guarda está en `mesas`, dentro de la carpeta de datos. `red ensena --borrar` no lo toca.

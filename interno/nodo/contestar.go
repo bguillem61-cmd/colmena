@@ -32,8 +32,9 @@ const (
 	sinOyentes      = 30 * time.Second      // nadie lee la respuesta: se deja de escribir
 	maxPorEnvio     = 200                   // trozos en una petición
 	maxRespuesta    = 15 * time.Minute      // tope de una respuesta
-	preguntasEnCasa = 8                     // recogidas a la vez como mucho
+	preguntasEnCasa = 12                    // recogidas a la vez como mucho: una de cada puerta en las que espera, si se la dan todas a la vez
 	sueltaSondeo    = 5 * time.Second       // lo que se escucha todavía a una puerta después de volver a pedirle
+	nadieEspera     = 5 * time.Second       // libre este tiempo, es que no esperaba nadie en ninguna puerta: las pagadas de antes no se han adelantado a nadie
 )
 
 // respuesta en curso o recién terminada. El texto claro solo existe mientras se genera; lo que se
@@ -70,6 +71,7 @@ type respuestas struct {
 	en       int           // en marcha o en cola
 	vienen   int           // sondeos sin contestar que pueden traer una
 	seguidas int           // pagadas que se han empezado seguidas
+	libre    time.Time     // desde cuándo no tiene ninguna
 	de       string        // la puerta de la que salió la última pregunta
 	ultima   bool          // va a cerrar: no coge más
 	muda     chan struct{} // se cierra cuando cambia lo que cabe
@@ -88,7 +90,9 @@ func (r *respuestas) avisar() {
 
 func (r *respuestas) sumar(d int) {
 	r.mu.Lock()
-	r.en += d
+	if r.en += d; r.en == 0 {
+		r.libre = time.Now()
+	}
 	r.avisar()
 	r.mu.Unlock()
 }
@@ -455,6 +459,9 @@ func (r *respuestas) recibir(u string, q enlace.Pregunta, pagada bool) {
 	x.conv, x.fallo = leerConversacion(claro)
 	clear(claro)
 	r.m[q.ID], r.de, r.cola = x, u, append(r.cola, x)
+	if r.en == 0 && time.Since(r.libre) > nadieEspera {
+		r.seguidas = 0
+	}
 	r.en++
 	r.avisar()
 	r.mu.Unlock()

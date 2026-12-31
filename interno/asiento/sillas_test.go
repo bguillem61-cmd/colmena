@@ -180,6 +180,14 @@ func TestLosMudosNoRetrasanAlNuevo(t *testing.T) {
 	if n := b.esperan[7].Load() - antes; n > 4 {
 		t.Errorf("a uno que no contesta se le ha esperado %d veces", n)
 	}
+	// A quien se le acaba el tiempo a él no le han dejado de contestar los demás.
+	b.reloj.mas(time.Duration(b.r.Red.Perfil.Dia) * time.Second)
+	c, fin := context.WithTimeout(t.Context(), time.Nanosecond)
+	b.as[2].copiarEpoca(c, 0)
+	fin()
+	if n := b.as[2].copiarEpoca(t.Context(), 0); n != 5 {
+		t.Errorf("contestan cinco y cuenta %d", n)
+	}
 	// Y si vuelve, se le vuelve a preguntar enseguida.
 	for _, i := range []int{6, 7, 8} {
 		b.mudo[i].Store(false)

@@ -1,6 +1,6 @@
 """Las mesas que hay en una carrera abierta, cómo se encuentran y cómo se les habla. Lo usan las propias mesas (relevo.py) y los equipos (equipo_cuenta.py).
 
-Cada mesa se anuncia con su firma y las demás se pasan los anuncios. Nadie puede anunciar a otra, y esconder una no sirve de nada: la dan las demás. Las
+Cada mesa se anuncia con su firma y las demás se pasan los anuncios de aquellas a las que han podido entrar. Nadie puede anunciar a otra, y esconder una no sirve de nada: la dan las demás. Las
 direcciones con las que uno empieza son solo una primera pista. Lo aprendido se guarda en el disco: la próxima vez no hace falta ninguna de las primeras.
 
 De una mesa ajena no se cree nada que no vaya firmado, y se le da un plazo para contestar entero: la que mienta, calle o conteste a gotas no estorba a nadie más que a sí misma.
@@ -28,23 +28,15 @@ from . import cadena as ca
 from . import cuentas as cu
 from .cadena import Falsa
 from .equipo import Rechazado
+from .ventana import red_de
 
 CADUCA = 24 * 3600  # segundos que vale un anuncio; cada mesa renueva el suyo
+ENTRO = 1800.0  # segundos que se da por buena una dirección desde la última vez que contestó en ella la mesa que la anuncia
 TOPE, POR_RED = 64, 4  # anuncios que se guardan, y de una misma red
 POR_VEZ, POR_VUELTA = 200, 1000  # apuntes en cada respuesta, y en cada vuelta: si faltan más, en la siguiente
 LENTO = 50_000  # bytes por segundo: la respuesta que, pasado su plazo, llega más despacio se corta
 PARADA, LLAMAR = 20.0, 10.0  # segundos sin que avance ni un byte: por esa conexión ya no va a pasar nada; y los que se espera a que cojan la llamada
 CORTA, LARGA = 1 << 18, 1 << 24  # lo más que puede ocupar lo que contesta una mesa: un mensaje, o una lista
-
-
-def red_de(ip: str) -> str:
-    """La red de una dirección: las de una misma casa u oficina van juntas."""
-    try:
-        x = ipaddress.ip_address(ip.split("%")[0])
-    except ValueError:
-        return ip
-    x = getattr(x, "ipv4_mapped", None) or x
-    return str(ipaddress.ip_network(f"{x}/{24 if x.version == 4 else 48}", strict=False))
 
 
 def ips(url: str) -> list[str]:
@@ -251,6 +243,7 @@ class Mesas:
         self.malas: dict[str, tuple] = {}  # {dirección: (fallos seguidos, hasta cuándo no se le pregunta)}
         self.quien: dict[str, str] = {}  # de qué cuenta es la mesa de cada dirección, según lo que ella misma firma
         self.relojes: dict[str, float] = {}  # segundos que mi hora va por delante de la suya
+        self.contesta: dict[str, tuple] = {}  # {dirección: (qué cuenta ha contestado en ella, cuándo la última vez)}
         self.sueltas, self.fichero, self.ojo = [], Path(fichero) if fichero else None, threading.RLock()
         guardado = {}
         try:
@@ -291,7 +284,7 @@ class Mesas:
     def guardar(self) -> None:
         if self.fichero:
             from entrenar import formatos as fo
-            with self.ojo:
+            with self.ojo, suppress(OSError):  # es para la próxima vez: si no cabe, no se para nada
                 fo.guardar_json(self.fichero, {"anuncios": [x["s"] for x in self.por.values()], "sueltas": self.sueltas})
 
     def url(self, cuenta: str) -> str:
@@ -317,8 +310,18 @@ class Mesas:
         for u, h in zip(urls, hs):
             self.resultado(u, bool(h))
             if h:
-                self.quien[u], self.relojes[h["cuenta"]] = h["cuenta"], h["reloj"]
+                self.quien[u], self.relojes[h["cuenta"]], self.contesta[u] = h["cuenta"], h["reloj"], (h["cuenta"], time.monotonic())
         return [h for h in hs if h]
+
+    def entro(self, cuenta: str) -> bool | None:
+        """¿He podido entrar hace poco en la dirección que anuncia esa mesa, y estaba ella? Anunciarse es gratis: puede tener el puerto cerrado, o dar la dirección de su casa. None: aún no lo sé, que fallar
+        dos o tres veces seguidas le pasa a cualquiera."""
+        if not (u := self.url(cuenta)):
+            return None
+        q, t = self.contesta.get(u, ("", -math.inf))
+        if q == cuenta and time.monotonic() - t < ENTRO:
+            return True
+        return False if self.malas.get(u, (0,))[0] > 3 or q and q != cuenta else None
 
     def adelanto(self) -> float:
         """Segundos que mi hora va por delante de la de las demás mesas: la de en medio de todas, para que una sola no pueda engañar."""
@@ -339,9 +342,10 @@ class Mesas:
         b = cu.linea(o).encode()
         return a_la_vez(lambda u: entender(self.pedir(u, "POST", f"{ruta}?c={self.carrera}", b, cuenta=cuenta, espera=espera, desde=desde, tope=LARGA)), urls, 3 * espera)
 
-    def anuncios(self) -> list[dict]:
+    def anuncios(self, yo="") -> list[dict]:
+        """Las que se recomiendan a los demás: aquellas en las que he podido entrar yo, y la mía."""
         with self.ojo:
-            return [x["s"] for x in self.por.values()]
+            return [x["s"] for q, x in self.por.items() if q == yo or self.entro(q)]
 
 
 def cabeza(url: str, carrera: str, espera=3.0, desde="") -> dict:

@@ -12,11 +12,14 @@
  segundo, en las semanas en que las pone); y que una semana sin carrera se cierra igual, con esa parte a cero.
 
 Es una SIMULACIÓN en una sola máquina: la cadena es una copia local (anvil), el azar es de prueba, la IA de los voluntarios es de mentira, el modelo al que se enseña es minúsculo y con pesos al azar,
-las respuestas del examen también son inventadas, un DIA dura 3 segundos y un paso de la carrera, 2. Los contratos y los programas son los de verdad.
+las respuestas del examen también son inventadas, un DIA dura 3 segundos (o los que se digan) y un paso de la carrera, 2. Los contratos y los programas son los de verdad.
 
-  /root/herr/venv-entrenar/bin/python pruebas/semana_ensenada.py [--red PROGRAMA] [--puertos 9701] [--dir CARPETA] [--conservar]
+  /root/herr/venv-entrenar/bin/python pruebas/semana_ensenada.py [--oficial] [--dia 3] [--red PROGRAMA] [--puertos 9701] [--dir CARPETA] [--conservar]
+
+La nota tiene un plazo: desde que acaba la semana hasta que se cierra hay 30 DIA, y en ellos se hace el examen, lo repiten los nueve puestos, firman y pasan los 7 de aviso. En un ordenador lento o
+muy ocupado, 90 segundos no bastan y no se firma: con --dia 6 hay el doble, y la prueba dura el doble.
 """
-import argparse, hashlib, hmac, importlib.util, json, os, pathlib, re, shutil, signal, subprocess, sys, time
+import argparse, datetime, hashlib, hmac, importlib.util, json, os, pathlib, re, shutil, signal, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -75,7 +78,10 @@ def main():
     ap.add_argument("--dir", default="")
     ap.add_argument("--conservar", action="store_true")
     ap.add_argument("--oficial", action="store_true", help="además, lo aprendido pasa a ser el modelo de todos y se enseña otra vez desde ahí. Tarda unos tres minutos más")
+    ap.add_argument("--dia", type=int, default=3, help="segundos que dura un DIA de los contratos: 3 (normal), 6, 9… hasta 60. Con más, un ordenador lento llega a los plazos")
     a = ap.parse_args()
+    global META, MINUTOS
+    META, MINUTOS = META * a.dia // 3, MINUTOS * a.dia / 3  # las mismas semanas de carrera, y las mismas fichas por DIA
     d = pathlib.Path(a.dir or f"/tmp/semana-ensenada-{int(t0)}").resolve()
     d.mkdir(parents=True)
     r.BASE, r.RPC = a.puertos, f"http://127.0.0.1:{a.puertos + 44}"
@@ -101,7 +107,7 @@ def main():
     falso = r.manifiesto_falso()
     falso["modelo"] |= {"licencia": "MIT", "origen": "solo-pruebas", "sha256": h(b"el de siempre"), "archivo": "falso.gguf"}  # como uno de verdad: si no, los puestos no dejarían cambiarle nada
     r.manifiesto_falso = lambda: falso | {"prohibidas": [0, 2, 105]}
-    R, fred = se.red_de_empresa(d, red, serv)
+    R, fred = se.red_de_empresa(d, red, serv, a.dia)
     (d / "ficheros/vocabulario.json").write_bytes(vocabulario)
     x.puertos = {"oficial": a.puertos + 21, "de-fuera": a.puertos + 22}
     R["perfil"]["ensenar"] = {"parte": 700, "meta": META, "receta": receta, "vocabulario": h(vocabulario)}
@@ -233,7 +239,7 @@ def main():
         print(f"        {m:12s} {debe[q] / 1e18:12.2f} monedas de mentira; {por} fichas enseñando")
     if a.oficial and nota:
         oficial(d, red, fred, R, k, x, serv, a.puertos, quien)
-    r.fin(d, a.conservar, t0, ["cadena local", "azar de prueba", "IA de los voluntarios, de mentira", "modelo que se enseña, minúsculo y al azar", "un DIA de 3 segundos"])
+    r.fin(d, a.conservar, t0, ["cadena local", "azar de prueba", "IA de los voluntarios, de mentira", "modelo que se enseña, minúsculo y al azar", f"un DIA de {a.dia} segundos"])
 
 
 def poner_nota(d, red, fred, R, k, x, conf, serv, puertos):
@@ -263,7 +269,7 @@ def poner_nota(d, red, fred, R, k, x, conf, serv, puertos):
     r.lanza("publico", [sys.executable, "-m", "http.server", puertos + 46, "--bind", "127.0.0.1", "--directory", publico], d)
     r.espera("publicada", lambda: r.get(url + "/nota/nota.json"), 20)
     yo, tarda = ["--red", fred, "--datos", d / "persona"], lambda: f"{(time.time() - fin) / dia:.0f} DIA después de acabar la semana"
-    redacta = lambda q, por: (r.corre([red, "silla", "accion", "redactar", "nota", *yo, "--nota", publico / f"nota/{q}.json", "--direccion", f"{url}/nota/{q}.json", "--motivo", por, "--dias", 14,  # siete son 21 segundos, y en una máquina con cuatro procesadores no siempre bastan
+    redacta = lambda q, por: (r.corre([red, "silla", "accion", "redactar", "nota", *yo, "--nota", publico / f"nota/{q}.json", "--direccion", f"{url}/nota/{q}.json", "--motivo", por, "--dias", 14,
                                        "--salida", d / f"accion-{q}.json"]).stdout)
     with ThreadPoolExecutor(2) as dos:
         buena, mala = dos.map(redacta, ("nota", "falsa"), ("El examen de la semana", "Una nota hinchada"))
@@ -273,21 +279,23 @@ def poner_nota(d, red, fred, R, k, x, conf, serv, puertos):
     for s in serv:
         (d / s / "decisiones.json").write_text(json.dumps({"permitidas": [json.loads((d / f"accion-{q}.json").read_text()) for q in ("nota", "falsa")]}))
     firman = lambda q: sum(len(z.get("firman") or ()) for z in json.loads(r.corre([red, "silla", "accion", "ver", d / f"accion-{q}.json", *yo, "--json"]).stdout)["acciones"])
-    firmada("seis puestos repiten la cuenta y firman la nota", lambda: firman("nota") >= 6, R)
+    firmada("seis puestos repiten la cuenta y firman la nota", d / "accion-nota.json", lambda: firman("nota"), R)
     r.corre([red, "silla", "accion", "enviar", d / "accion-nota.json", *yo, "--paga", d / "clave-despliegue", "--si"])
     r.paso("y la hinchada, ninguno", firman("falsa") == 0, 0, firman("falsa"))
     hora(f"los puestos han repetido la cuenta de la nota de la semana {semana} y está anunciada, {tarda()}: mejora {nota['mejora'] / 1000:.2f} puntos")
     return nota
 
 
-def firmada(que, f, R):
-    """Espera a que haya firmas bastantes. Si no llegan, dice por qué no firma cada puesto."""
-    try:
-        r.espera(que, f, 240)
-    except SystemExit:
-        for p in R["puestos"]:
-            print(f"    {p['url']}: {[(a.get('por_que') or 'firma') for a in json.loads(r.get(p['url'] + '/v1/acciones'))['acciones']]}", flush=True)
-        raise
+def firmada(que, accion, firman, R):
+    """Espera a que seis puestos firmen una decisión antes de que caduque: después ya no la firma ninguno, y no dicen nada. Si no llegan, dice por qué no firma cada uno."""
+    desde, caduca = time.time(), datetime.datetime.fromisoformat(json.loads(accion.read_text())["caduca"].replace("Z", "+00:00")).timestamp()
+    while firman() < 6:
+        if time.time() > caduca:
+            for p in R["puestos"]:
+                print(f"    {p['url']}: {[(a.get('por_que') or 'firma') for a in json.loads(r.get(p['url'] + '/v1/acciones'))['acciones']]}", flush=True)
+            raise SystemExit(f"no llega a tiempo: {que}. Tenían {caduca - desde:.0f} s; en un ordenador lento, prueba con --dia 6 o más")
+        time.sleep(0.5)
+    hora(f"{que}: han tardado {time.time() - desde:.0f} s y tenían {caduca - desde:.0f}")
 
 
 def oficial(d, red, fred, R, k, x, serv, puertos, quien):
@@ -296,7 +304,7 @@ def oficial(d, red, fred, R, k, x, serv, puertos, quien):
     yo, epoca = ["--red", fred, "--datos", d / "persona"], lambda t: int(t - gen) // (7 * dia)
     sabe = (d / "aprendido.safetensors").read_bytes()
     nota = json.loads((d / "publico/nota/nota.json").read_text())
-    r.corre([red, "silla", "accion", "redactar", "mejora", *yo, "--carrera", nota["carrera"], "--direccion", url + "/vigencias/1", "--motivo", "Lo que ha aprendido la red", "--dias", 12, "--salida", d / "vigencia-1"])
+    r.corre([red, "silla", "accion", "redactar", "mejora", *yo, "--carrera", nota["carrera"], "--direccion", url + "/vigencias/1", "--motivo", "Lo que ha aprendido la red", "--dias", 14, "--salida", d / "vigencia-1"])
     accion = d / "vigencia-1/accion.json"
     shutil.copytree(d / "vigencia-1/publicar", d / "publico/vigencias/1")
     vig = json.loads(accion.read_text())["vigencia"]
@@ -305,7 +313,7 @@ def oficial(d, red, fred, R, k, x, serv, puertos, quien):
         f = d / s / "decisiones.json"
         f.write_text(json.dumps({"permitidas": json.loads(f.read_text())["permitidas"] + [json.loads(accion.read_text())]}))
     firman = lambda: sum(len(z.get("firman") or ()) for z in json.loads(r.corre([red, "silla", "accion", "ver", accion, *yo, "--json"]).stdout)["acciones"])
-    firmada("seis puestos firman el cambio", lambda: firman() >= 6, R)
+    firmada("seis puestos firman el cambio", accion, firman, R)
     r.corre([red, "silla", "accion", "enviar", accion, *yo, "--paga", d / "clave-despliegue", "--si"])
     v = json.loads((d / "vigencia-1/publicar" / vig["sha256"]).read_text())
     man = json.loads((d / "vigencia-1/publicar" / v["trabajos"][0]["manifiesto"]).read_text())
@@ -318,7 +326,7 @@ def oficial(d, red, fred, R, k, x, serv, puertos, quien):
     # --- Otra carrera, desde lo aprendido ---
     x.ps.clear()
     x.puertos = {"segunda": puertos + 21}
-    conf = crear(x.d, x.d / "segunda", cu.Cuenta.de_fichero(x.d / "oficial.clave").dir, minutos=0.8, anadido=str(d / "aprendido.safetensors"))
+    conf = crear(x.d, x.d / "segunda", cu.Cuenta.de_fichero(x.d / "oficial.clave").dir, minutos=0.8 * dia / 3, anadido=str(d / "aprendido.safetensors"))
     x.mesa("segunda", "oficial")
     x.hasta("la mesa abre", lambda: x.mira("segunda", "/cabeza"), 30)
     for i, n in enumerate(HONRADOS):

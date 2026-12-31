@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/netip"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -401,12 +402,18 @@ func (b *buzon) sacarSiguiente() *pregunta {
 	q := b.cola[i]
 	b.cola = append(b.cola[:i:i], b.cola[i+1:]...)
 	b.vuelta[q.clase()] = max(b.vuelta[q.clase()], q.vuelta)
-	if q.vuelve = false; q.paga != "" {
-		b.seguidas++
-	} else {
-		b.seguidas = 0
-	}
+	q.vuelve = false
+	b.seguidas = trasSalir(q, b.cola, b.seguidas)
 	return q
+}
+
+// trasSalir lleva la cuenta de las pagadas seguidas que se han adelantado a alguien. Si no queda ninguna sin pagar esperando, no se han adelantado a nadie: sin eso, tres pagadas
+// de hace una hora harían esperar a la de ahora.
+func trasSalir(q *pregunta, quedan []*pregunta, seguidas int) int {
+	if q.paga != "" && slices.ContainsFunc(quedan, func(x *pregunta) bool { return x.paga == "" }) {
+		return seguidas + 1
+	}
+	return 0
 }
 
 // turnoDe dice en qué lugar saldría una pregunta si no llegara ninguna más. 0 = no está en la cola.
@@ -418,12 +425,8 @@ func (b *buzon) turnoDe(q *pregunta) int {
 		if x == q {
 			return n
 		}
-		if x.paga != "" {
-			seguidas++
-		} else {
-			seguidas = 0
-		}
 		cola = append(cola[:i], cola[i+1:]...)
+		seguidas = trasSalir(x, cola, seguidas)
 	}
 	return 0
 }

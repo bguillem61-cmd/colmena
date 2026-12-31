@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -65,8 +66,9 @@ func TestUnaPuertaPrestaSuDisco(t *testing.T) {
 			escritos += i.Size()
 		}
 	}
+	var dice bytes.Buffer
 	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
-		x.Mesas, x.Prestado = mesas(m2.URL, m1.URL), entera.ocupa-escritos/2
+		x.Mesas, x.Prestado, x.Registro = mesas(m2.URL, m1.URL), entera.ocupa-escritos/2, slog.New(slog.NewTextHandler(&dice, nil))
 	})
 	defer g.Necesita(presta)()
 	for range 4 {
@@ -79,6 +81,9 @@ func TestUnaPuertaPrestaSuDisco(t *testing.T) {
 		if u, ok := g.La(c.ID); !ok || u.Registros.Ultimo() != c.Ultimo() {
 			t.Error("las cadenas van antes que nada")
 		}
+	}
+	if s := dice.String(); strings.Count(s, "guardo lo más viejo") != 1 || strings.Contains(s, "SIN SITIO") {
+		t.Errorf("lo dice una vez, y no como si fuera una avería: %s", s)
 	}
 	v, n := g.tiene(vieja.ID), g.tiene(nueva.ID)
 	if len(v) < 4 || !slices.Equal(v, []int{0, 1, 2, 3, 4, 5}[:len(v)]) || len(n) > 0 && len(v) < 6 || len(v)+len(n) > 6 {
@@ -195,6 +200,75 @@ func TestUnFicheroGrandeSigueDondeIba(t *testing.T) {
 	}
 	if l, _ := filepath.Glob(filepath.Join(d, "*")); len(l) != 1 {
 		t.Errorf("sobra algo: %v", l)
+	}
+}
+
+// Quien gotea no se queda con el turno de los demás. Lo que haya dado sirve para la próxima vez.
+func TestQuienGoteaNoSeQuedaConElTurno(t *testing.T) {
+	bueno := bytes.Repeat([]byte("una línea de ejercicios\n"), 1<<12)
+	var pide atomic.Int64
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if pide.Add(1) > 1 {
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(bueno))
+			return
+		}
+		for _, x := range bueno {
+			if _, err := w.Write([]byte{x}); err != nil || r.Context().Err() != nil {
+				return
+			}
+			w.(http.Flusher).Flush()
+			time.Sleep(5 * time.Millisecond)
+		}
+	}))
+	defer s.Close()
+	g := guarda(t, &comprobadorFalso{}, func(c *Config) { c.Limites.Peticion = 300 * time.Millisecond })
+	d := t.TempDir()
+	baja := func() error {
+		return fuente{g: g, http: http.DefaultClient, base: s.URL}.traer(t.Context(), "/banco.jsonl", filepath.Join(d, "banco.jsonl"), sobre.ID(bueno), 4<<20)
+	}
+	t0 := time.Now()
+	if err := baja(); err == nil || time.Since(t0) > 3*time.Second {
+		t.Fatalf("%v, a los %v", err, time.Since(t0))
+	}
+	if l, _ := filepath.Glob(filepath.Join(d, ".mitad-*")); len(l) != 1 {
+		t.Errorf("lo que ha dado no se queda: %v", l)
+	}
+	if err := baja(); err != nil {
+		t.Error(err)
+	}
+}
+
+// Quien da un trozo malo de un fichero grande y se calla no estropea lo que dan los demás, ni les echa la culpa.
+func TestUnTrozoMaloNoEstropeaLoDeOtro(t *testing.T) {
+	bueno := bytes.Repeat([]byte("una línea de ejercicios\n"), 1<<14)
+	malo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", fmt.Sprint(len(bueno)))
+		w.Write([]byte("esto no es"))
+		w.(http.Flusher).Flush()
+		panic(http.ErrAbortHandler)
+	}))
+	defer malo.Close()
+	otro := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(bueno))
+	}))
+	defer otro.Close()
+	g := guarda(t, &comprobadorFalso{}, nil)
+	d := t.TempDir()
+	destino := filepath.Join(d, "banco.jsonl")
+	for i := range 6 { // seis sitios malos, uno detrás de otro: no se queda un trozo de cada uno
+		if err := (fuente{g: g, http: http.DefaultClient, base: fmt.Sprint(malo.URL, "/", i)}).traer(t.Context(), "/banco.jsonl", destino, sobre.ID(bueno), 4<<20); err == nil {
+			t.Fatal("eso no vale")
+		}
+	}
+	if l, _ := filepath.Glob(filepath.Join(d, ".mitad-*")); len(l) > maxMitades+1 {
+		t.Errorf("guarda %d trozos", len(l))
+	}
+	va := &bajado{}
+	if err := (fuente{g: g, http: http.DefaultClient, base: otro.URL, va: va}).traer(t.Context(), "/banco.jsonl", destino, sobre.ID(bueno), 4<<20); err != nil || va.enVano != 0 {
+		t.Errorf("el bueno: %v; se le apuntan %d bytes en balde", err, va.enVano)
+	}
+	if l, _ := filepath.Glob(filepath.Join(d, ".*")); len(l) > 0 {
+		t.Errorf("quedan trozos: %v", l)
 	}
 }
 

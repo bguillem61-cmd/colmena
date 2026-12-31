@@ -93,7 +93,7 @@ const perdidaEn = 2 * time.Second
 // buzon de un equipo que contesta.
 type buzon struct {
 	cola     []*pregunta // por orden de llegada; cuál sale lo dice elegir (pagos.go)
-	seguidas int         // pagadas que han salido seguidas
+	seguidas int         // pagadas que han salido seguidas delante de alguna sin pagar
 	vuelta   [2]int      // por cuál va, sin pagar y pagadas
 	en       *espera
 	origen   netip.Prefix // la conexión desde la que espera

@@ -5,8 +5,8 @@
     además enseñan a la IA; y dos puertas suyas encendidas desde el principio: una guarda los registros de lo que se enseña y la otra no quiere («--registros no»). Al lado, una mesa que copia la nuestra y que
     pasa a la carrera siguiente. Con --solo-puerta, una sola puerta, y ninguna mesa. Con --solo-ensenan, las personas son seis, las seis enseñan y no hacen nada más, y no hay ningún árbitro en toda la red: es lo
     justo para que siga, porque hacen falta seis puestos y cada persona solo puede ocupar uno.
- 2. Cuando ya hay semanas pagadas y varias enseñadas sin pagar, SIGKILL a la vez a TODO lo nuestro, y se borran sus datos y sus llaves. No vuelve, y con --dia 12 o más sus direcciones se quedan mudas, como las
-    de una máquina que ya no existe. Desde ahí nadie toca nada: ni red.json, ni una dirección. Solo se le va la luz un momento a la puerta de fuera que tiene los registros.
+ 2. Cuando ya hay semanas pagadas y varias enseñadas sin pagar, SIGKILL a la vez a TODO lo nuestro, y se borran sus datos y sus llaves. No vuelve, y en sus direcciones contesta otra cosa, como cuando le dan esa
+    máquina a otro; con --dia 12 o más se quedan mudas, como las de una que ya no existe. Desde ahí nadie toca nada: ni red.json, ni una dirección. Solo se le va la luz un momento a la puerta de fuera que tiene los registros.
  3. A los 60 DIA de silencio la gente de fuera pide los puestos y 7 DIA después los ocupa. Pagan lo que quedó pendiente, también lo enseñado.
  4. Se lee en los contratos quién ha cobrado y cuánto, y dos programas escritos aparte («red comprobar» y contable2.py) rehacen esas semanas desde cero.
 
@@ -15,7 +15,7 @@ un DIA dura unos segundos, un paso de la carrera, menos, y la gente de fuera son
 
   /root/herr/venv-entrenar/bin/python pruebas/apagon.py [--solo-puerta] [--solo-ensenan] [--red PROGRAMA] [--puertos 9801] [--dir CARPETA] [--dia 3] [--conservar]
 """
-import argparse, hashlib, importlib.util, json, os, pathlib, shutil, signal, socket, subprocess, sys, threading, time
+import argparse, hashlib, http.server, importlib.util, json, os, pathlib, shutil, signal, socket, subprocess, sys, threading, time
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 ENTRENAR = os.environ.get("ENTRENAR", "/root/herr/venv-entrenar/bin/python")  # el Python que trae lo que pide mejora/: numpy, torch, transformers y peft
@@ -111,9 +111,10 @@ def main():
     pendientes = [e for e in range(v.proxima(), v.epoca(muerte) + 1) if e not in antes]
     deben = [e for e in pendientes if len(semanas.get(e, ())) >= R["perfil"]["min_nodos_pago"] and e < v.epoca(muerte)]
     hora(f"TODO lo nuestro muerto de golpe, y sus datos y sus llaves borrados. Pagadas: {antes}. Sin pagar: {pendientes}; enseñadas de ellas, enteras: {deben}")
-    muerto = lambda: not nuestros(d) and not (d / "empresa").exists() and not any(se.vive(u) for u in R["puertas"] + [p["url"] for p in R["puestos"]])
+    muerto = lambda: not nuestros(d) and not (d / "empresa").exists() and not any(contesta(u) for u in R["puertas"] + [p["url"] for p in R["puestos"]])
     nota("de lo nuestro no queda ningún proceso, ninguna dirección que conteste ni ningún fichero", muerto(), nuestros(d) or "")
-    ya_no_estan = mudas([b, b + 1, b + 2, b + 21, b + 22]) if dia >= 12 else []  # noqa: F841  hasta el final. Se tarda 6 s en ver que nadie contesta, y con un DIA de 3 s eso serían dos días
+    # Hasta el final. Se tarda 6 s en ver que nadie contesta, y con un DIA de 3 s eso serían dos días.
+    ya_no_estan = (mudas if dia >= 12 else otro_inquilino)([b, b + 1, b + 2, b + 21, b + 22])  # noqa: F841
     nota("quedan varias semanas enseñadas sin pagar", len(deben) >= 3, str(deben))
     ocupan = {n: sum(f.stat().st_size for f in (d / n).rglob("*") if f.is_file() and "/carreras/" in str(f)) for n in ("fuera1", "fuera2") if (d / n).exists()}
     print(f"        lo que ocupan los registros en cada puerta de fuera: {ocupan} bytes", flush=True)
@@ -331,6 +332,39 @@ def mudas(puertos):
         s.listen(0)
         l.append(s)
     return l
+
+
+class Ajeno(http.server.BaseHTTPRequestHandler):
+    """La página de otra persona: dice que sí a todo, y no sabe nada de esta red."""
+
+    def do_GET(self):
+        b = b"<html><title>Mi tienda</title>Bienvenido</html>"
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    do_POST = do_GET
+
+    def log_message(self, *_):
+        pass
+
+
+def otro_inquilino(puertos):
+    """La dirección de una máquina alquilada que se deja se la dan a otro. Que conteste algo no quiere decir que sea de los nuestros."""
+    l = [http.server.ThreadingHTTPServer(("127.0.0.1", p), Ajeno) for p in puertos]
+    for s in l:
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    return l
+
+
+def contesta(u):
+    try:
+        return r.get(u + "/v1/salud").strip() == b"ok"
+    except OSError:
+        return False
 
 
 def se_reinicia(d, nombre):

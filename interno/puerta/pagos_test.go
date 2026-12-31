@@ -155,6 +155,23 @@ func TestPagadaPasaAntes(t *testing.T) {
 	if !slices.Equal(salen, quiero) {
 		t.Fatalf("orden:\n%v\nse esperaba\n%v", salen, quiero)
 	}
+	// Tres pagadas cuando no espera nadie no se adelantan a nadie: la cuarta va antes que una sin pagar.
+	for range 3 {
+		k := falsos.Clave()
+		red.Recargar(falsos.Dir(k), veces(2))
+		pon(k)
+		if id := e.recoge(); id != pagadas[len(pagadas)-1] {
+			t.Fatal(id)
+		}
+		e.acaba(pagadas[len(pagadas)-1], true)
+	}
+	k := falsos.Clave()
+	red.Recargar(falsos.Dir(k), veces(2))
+	pon(nil)
+	pon(k)
+	if id := e.recoge(); id != pagadas[len(pagadas)-1] {
+		t.Error("las pagadas de antes, sin nadie esperando, hacen esperar a la de ahora")
+	}
 }
 
 // Al equipo que está contestando y le cabe una pagada se le da en cuanto llega, y ninguna otra. Una que no llegó a recibir sale la primera de las suyas, pero no antes

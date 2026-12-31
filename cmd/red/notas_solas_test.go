@@ -318,3 +318,70 @@ func TestLasRondasDeUnaNota(t *testing.T) {
 		}
 	}
 }
+
+// Si otro puesto examina otra cosa, se vuelve a mirar aquí, de vez en cuando. No se copia lo del otro.
+func TestSiOtroPuestoExaminaOtraCosaSeVuelveAMirar(t *testing.T) {
+	b := nuevoTribunal(t, 600)
+	g := b.g[0]
+	dice := func(e examenes.Encargo) {
+		g.deNotas.listas, g.deNotas.repaso = map[string]examenes.Lista{"otro": {Examenes: []examenes.EnLista{{Encargo: e}}}}, map[uint32]time.Time{}
+	}
+	dice(b.e)
+	if g.discrepa(4) {
+		t.Error("dicen lo mismo")
+	}
+	otra := b.e
+	otra.Despues = strings.Repeat("9", 64)
+	dice(otra)
+	if g.discrepa(3) || !g.discrepa(4) {
+		t.Error("no ve que en la semana 4 se examina otra cosa")
+	}
+	if g.discrepa(4) {
+		t.Error("lo mira sin parar")
+	}
+	g.deNotas.repaso[4] = time.Now().Add(-time.Hour)
+	if !g.discrepa(4) {
+		t.Error("no lo vuelve a mirar nunca")
+	}
+	otra.Semana = 5 // una de la que aquí no consta nada
+	dice(otra)
+	if !g.discrepa(5) {
+		t.Error("no hace caso de una semana que examinan otros")
+	}
+	if s, _ := g.s.examenes.De(4); s.Encargo != b.e {
+		t.Error("copia lo de otro puesto")
+	}
+}
+
+// Un puesto malo que enseña firmada una nota distinta cada vez no hace esperar a los demás más que un rato, ni les hace repetir una cuenta por cada una.
+func TestUnPuestoMaloNoRetrasaLaNota(t *testing.T) {
+	b := nuevoTribunal(t, 600)
+	r := rondaDeNota(b.p, b.p.Abre+60, 600)
+	ensena := func(quien int, caduca int64, base string, mejoras ...int64) (v acciones.Visto) {
+		for _, m := range mejoras {
+			n := notas.Nota{V: 1, Red: b.e.Red, Semana: 4, Carrera: b.e.Carrera, Apunte: b.e.Apunte, Despues: b.e.Despues, Ronda: b.e.Ronda, Examen: strings.Repeat("7", 64), Donde: base + "/x", Mejora: m}
+			v.Acciones = append(v.Acciones, acciones.Apunte{Accion: laAccion(n, base, caduca), Firma: "0x1"})
+		}
+		return v
+	}
+	base := func(i int) string { return b.g[0].baseDe(i) }
+	var vistos [tipos.NumPuestos]acciones.Visto
+	vistos[1] = ensena(1, r.caduca, base(1), 1, 2, 3, 4, 5, 6, 7) // el malo
+	vistos[2] = ensena(2, r.caduca, base(2), 700)
+	vistos[5] = ensena(5, r.caduca, base(2), 700)              // firma la misma
+	vistos[7] = ensena(7, r.caduca-1, base(7), 8)              // de otra ronda
+	vistos[8] = ensena(8, r.caduca, "https://otro.example", 9) // en un sitio que no es de ningún puesto
+	l := b.g[0].deOtros(vistos, 4, r)
+	if len(l) != 2 {
+		t.Errorf("mira %d notas, y son dos: una de cada puesto que enseña alguna que valga", len(l))
+	}
+	if q := []int{r.lugar(4, 1), r.lugar(4, 2)}; len(l) == 2 && (l[0].Nota.Direccion[:len(base(1))] == base(1)) != (q[0] < q[1]) {
+		t.Error("no va primero la del que propone antes en esta ronda")
+	}
+	for lugar := range tipos.NumPuestos {
+		toca := time.Duration(lugar) * r.turno
+		if r.propone(lugar, false, toca-1) || !r.propone(lugar, false, toca) || r.propone(lugar, true, toca) || !r.propone(lugar, true, toca+3*r.turno) {
+			t.Errorf("en el lugar %d no propone cuando le toca", lugar)
+		}
+	}
+}

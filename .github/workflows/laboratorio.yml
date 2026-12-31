@@ -76,8 +76,8 @@ jobs:
           ANVIL: anvil
         run: >
           ./pruebas/humo.sh --conservar --dir "$RUNNER_TEMP/recorrido" --reloj ensayo-cerrado
-          --modelo spec/manifiestos/prueba-qwen3-0.6b.json --nodos 2 --huecos 1
-          --dia 24 --campana despliegue/campanas/definitiva.json --recorta --intentos 1 --fichas 160
+          --modelo spec/manifiestos/prueba-qwen3-0.6b.json --nodos 2 --huecos 4
+          --dia 24 --campana despliegue/campanas/definitiva.json --recorta --intentos 2 --fichas 160
       - name: Perder dos servidores antes del primer pago y recuperar sus llaves
         if: matrix.que == 'recorrido-copia'
         env:
@@ -180,7 +180,7 @@ jobs:
         with:
           name: ${{ matrix.que }}
           path: |
-            ${{ runner.temp }}/recorrido/*.log
+            ${{ runner.temp }}/recorrido/**/*.log
             ${{ runner.temp }}/recorrido/*.txt
             ${{ runner.temp }}/recorrido/*.png
           if-no-files-found: ignore

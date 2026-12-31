@@ -810,6 +810,79 @@ sys.exit([3, 1, 0][n])
 	}
 }
 
+// Una tarjeta que ya ha enseñado puede enseñar: si le falta memoria porque la usa otro programa, se vuelve a intentar. Si no hay manera, se dice y se para.
+func TestSiFallaUnaTarjetaQueYaHaEnsenadoSeInsiste(t *testing.T) {
+	antes := esperas
+	esperas = []time.Duration{10 * time.Millisecond}
+	defer func() { esperas = antes }()
+	corre := func(cuando string) (error, string, *Ensenador) {
+		f := filepath.Join(t.TempDir(), "veces")
+		x, _ := ensenador(t, `
+n = int(open("`+f+`").read()) if os.path.exists("`+f+`") else 0
+open("`+f+`", "w").write(str(n + 1))
+if `+cuando+`: di(t="cuenta", carrera=CARRERA, paso=1, aportes=1, dentro=0, repasos=0, fichas=100, huella="ff")
+if n == 3: sys.exit(0)
+di(t="error", texto="este ordenador no puede: CUDA out of memory", grave=True)
+sys.exit(4)
+`)
+		err := x.Correr(context.Background())
+		b, _ := os.ReadFile(f)
+		return err, string(b), x
+	}
+	if err, veces, _ := corre("n == 0"); err != nil || veces != "4" {
+		t.Errorf("ha enseñado una vez y después falla dos: %v, %s veces", err, veces)
+	}
+	var a *Averia
+	if err, veces, _ := corre("False"); !errors.As(err, &a) || !a.Fija || veces != "1" {
+		t.Errorf("no ha enseñado nunca: %v, %s veces", err, veces)
+	}
+	x, _ := ensenador(t, `
+di(t="error", texto="CUDA out of memory", grave=True)
+sys.exit(4)
+`)
+	x.hechas = map[string]Suma{strings.Repeat("b", 64): {Carreras: 1, Dentro: 2}} // de otro día
+	x.e.Total = x.suma()
+	if err := x.Correr(context.Background()); !errors.As(err, &a) || !a.Fija || x.noPudo != maxNoPudo {
+		t.Errorf("falla siempre: %v, %d veces", err, x.noPudo)
+	}
+}
+
+// Al parar, un fallo de quien enseña no se queda puesto: al volver a empezar se empieza limpio.
+func TestUnFalloAlPararNoCuenta(t *testing.T) {
+	x, _ := ensenador(t, `
+def fuera(*_):
+    di(t="error", texto="este ordenador no puede: CUDA out of memory", grave=True)
+    sys.exit(4)
+signal.signal(signal.SIGTERM, fuera)
+di(t="fase", fase="escribiendo", detalle="")
+time.sleep(60)
+`)
+	hasta := func(f string) {
+		t.Helper()
+		for i := 0; x.Estado().Fase != f; i++ {
+			if i > 200 {
+				t.Fatalf("no llega a %s: %+v", f, x.Estado())
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+	}
+	ctx, parar := context.WithCancel(context.Background())
+	fin := make(chan error, 1)
+	go func() { fin <- x.Correr(ctx) }()
+	hasta(Escribiendo)
+	x.Pausar()
+	hasta(Pausado)
+	if e := x.Estado(); e.Error != "" {
+		t.Error("en pausa dice: ", e.Error)
+	}
+	x.Seguir()
+	hasta(Escribiendo)
+	parar()
+	if err := <-fin; !errors.Is(err, context.Canceled) || x.Estado().Fase != Parado || x.Estado().Error != "" {
+		t.Errorf("al parar: %v %+v", err, x.Estado())
+	}
+}
+
 func TestPausar(t *testing.T) {
 	x, _ := ensenador(t, `
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))

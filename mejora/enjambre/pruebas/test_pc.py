@@ -6,6 +6,7 @@
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -116,6 +117,41 @@ def test_lo_aprendido_es_lo_del_conversor_oficial(tmp_path):
     mio = {t.name: np.array(t.data).reshape(tuple(int(d) for d in reversed(t.shape[:2]))) for t in GGUFReader(str(pc.anadido_gguf(x, formas, CONF, 16, tmp_path / "a.gguf"))).tensors}
     oficial = leer_gguf(tmp_path / "oficial.gguf")[1]
     assert set(mio) == set(oficial) and all(np.array_equal(mio[n].astype(np.float16), oficial[n]) for n in oficial)
+
+
+def test_si_se_para_a_mitad_de_escribir_la_tarjeta_queda_libre(monkeypatch):
+    """Quien aprende vuelve a la tarjeta en cuanto se deja de escribir. Si el escritor sigue vivo no cabe, y el programa creía que este ordenador no podía enseñar: visto en una RTX 3090."""
+    from abierto.escribir import Peticion
+
+    class Parar(BaseException):
+        pass
+
+    escritores = []
+
+    class Lento(subprocess.Popen):
+        def __init__(self, _orden, **k):
+            super().__init__(["sleep", "60"], **k)
+            escritores.append(self)
+
+    man = json.loads((MEJORA / "datos" / "grande" / "manifiesto.json").read_text())
+    e = pc.EscritorLlama("no-hay.gguf", man, {}, {}, filas=2, max_fichas=8, clase=object)
+    monkeypatch.setattr("comun.servidor.carpeta_motor", lambda: Path("/"))
+    monkeypatch.setattr(pc.subprocess, "Popen", Lento)
+
+    def corta(*_):
+        raise Parar
+    antes = signal.signal(signal.SIGALRM, corta)
+    try:
+        signal.setitimer(signal.ITIMER_REAL, 0.5)
+        with pytest.raises(Parar):
+            e.escribir([Peticion([1, 2, 3], 7)])
+        assert len(escritores) == 1 and escritores[0].returncode == -signal.SIGKILL
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, antes)
+        for p in escritores:
+            p.kill()
+        e.cerrar()
 
 
 # --- Con el motor y Unsloth de verdad, y un modelo minúsculo ---

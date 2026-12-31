@@ -293,10 +293,11 @@ func (g *Guarda) guarda(k *carrera, ms int64) bool {
 	g.mu.Lock()
 	techo := g.techo
 	g.mu.Unlock()
+	firma := slices.ContainsFunc(l, func(n Necesidad) bool { return !n.Prestado })
 	return len(l) == 0 || slices.ContainsFunc(l, func(n Necesidad) bool {
 		pagada := n.Pagada != nil && n.Pagada(ms)
-		if n.Prestado {
-			return n.Viva(ms) && !pagada && (techo == 0 || ms < techo)
+		if n.Prestado { // si queda poco disco y aquí hay puestos, el sitio es para lo que ellos tienen que firmar
+			return n.Viva(ms) && !pagada && (techo == 0 || ms < techo) && !(apurada && firma)
 		}
 		return n.Viva(ms) && !(apurada && (pagada || n.Corte != nil && k.cerrada(ms, n.Corte(ms), g.c.Ahora())))
 	})
@@ -371,7 +372,9 @@ func (g *Guarda) avisarLleno(err error) {
 		g.lleno = g.c.Ahora()
 	}
 	g.mu.Unlock()
-	if toca {
+	if toca && g.prestado() {
+		g.log.Info("no cabe todo lo que se enseña en lo que presta este servidor: guardo lo más viejo sin pagar, que es lo primero que se paga. Para prestar más disco, --registros", "motivo", err)
+	} else if toca {
 		g.log.Error("SIN SITIO: este servidor no puede guardar más registros de lo que se enseña, y sin ellos sus puestos no pueden hacer esas cuentas. Hace falta más disco", "motivo", err)
 	}
 }

@@ -319,6 +319,10 @@ class EscritorLlama:
                         self.tiempos = {"abrir": x["abierto"]} if "abierto" in x else self.tiempos | {"escribir": x["fin"].pop("segundos")} | x["fin"] if "fin" in x else self.tiempos
                 except (OSError, ValueError):
                     p.kill()
+                except BaseException:  # se para a mitad: quien aprende va a volver a la tarjeta, y tiene que estar libre
+                    p.kill()
+                    p.wait()
+                    raise
                 finally:
                     guardia.cancel()
                 if (c := p.wait()) == 0:

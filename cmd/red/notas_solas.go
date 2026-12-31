@@ -33,7 +33,7 @@ type deNotas struct {
 	listas  map[string]examenes.Lista   // lo que enseña cada uno de los otros servidores
 	escrita map[string]*acciones.Accion // la que propone este, por semana y ronda
 	desde   map[string]time.Time        // desde cuándo se puede proponer
-	vistas  map[string]time.Time        // cuándo se vio por primera vez cada una ya firmada
+	repaso  map[uint32]time.Time        // cuándo se volvió a mirar una semana en la que otro puesto dice otra cosa
 }
 
 func (s *servidor) abrirExamenes() {
@@ -69,28 +69,48 @@ func (g *gestorSillas) vueltaExamenes(ctx context.Context, ahora int64) error {
 		return nil // sin puestos no hay con qué comprobar qué se enseñó
 	}
 	if g.deNotas.sin == nil {
-		g.deNotas.sin, g.deNotas.sabidos, g.deNotas.listas = map[uint32]bool{}, map[string]string{}, map[string]examenes.Lista{}
+		g.deNotas.sin, g.deNotas.sabidos, g.deNotas.listas, g.deNotas.repaso = map[uint32]bool{}, map[string]string{}, map[string]examenes.Lista{}, map[uint32]time.Time{}
 	}
 	red := g.s.o.red
 	var fallos []error
-	abiertos := false
+	alguna := false // semana que se puede estar examinando
 	for e := (ahora-red.Contratos.Genesis)/red.Perfil.Epoca() - 1; e >= 0; e-- {
 		p := examenes.PlazosDe(red, uint32(e))
 		if ahora >= p.Tope {
 			break
 		}
-		if _, ya := g.s.examenes.De(uint32(e)); ya {
-			abiertos = true
-		} else if ahora < p.Abre {
+		if ahora < p.Abre {
 			g.adelantarSabe(ctx, uint32(e), ahora)
-		} else if !g.deNotas.sin[uint32(e)] {
+			continue
+		}
+		alguna = true
+		if _, ya := g.s.examenes.De(uint32(e)); !ya && !g.deNotas.sin[uint32(e)] || g.discrepa(uint32(e)) {
 			fallos = append(fallos, g.abrirExamen(ctx, uint32(e), p))
 		}
 	}
-	if abiertos || len(fallos) > 0 {
+	if alguna {
 		g.copiarExamenes(ctx, ahora)
 	}
 	return errors.Join(append(fallos, g.s.examenes.Corregir(ctx, g.s.corregir))...)
+}
+
+// discrepa dice si hay que volver a mirar qué se examina de una semana, porque otro puesto dice otra cosa: puede que aquí faltara una carrera cuando se fijó. Al otro no se le hace caso, sino a lo que
+// salga aquí. Sin esto, un servidor con tres puestos que se equivocara una vez pararía la nota buena.
+func (g *gestorSillas) discrepa(e uint32) bool {
+	mia, ya := g.s.examenes.De(e)
+	cada := min(max(time.Duration(g.s.o.red.Perfil.Dia)*time.Second/8, 5*time.Second), time.Hour)
+	if time.Since(g.deNotas.repaso[e]) < cada {
+		return false
+	}
+	for _, l := range g.deNotas.listas {
+		for _, x := range l.Examenes {
+			if x.Encargo.Semana == e && !(ya && x.Encargo == mia.Encargo) {
+				g.deNotas.repaso[e] = time.Now()
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // abrirExamen fija qué se examina de una semana. A todos los puestos les sale lo mismo.
@@ -104,8 +124,8 @@ func (g *gestorSillas) abrirExamen(ctx context.Context, e uint32, p examenes.Pla
 	if err != nil {
 		return fmt.Errorf("semana %d: %w", e, err)
 	}
-	if x == nil {
-		g.deNotas.sin[e] = true
+	if x == nil { // aquí no consta ninguna: hasta que se cierra la entrega puede aparecer, y si no se mira más, este puesto pararía la nota de los que sí la conocen
+		g.deNotas.sin[e] = time.Now().Unix() >= g.libroDeReglas().CierreEntrega(e)
 		return nil
 	}
 	if err := s.vig.Refrescar(ctx); err != nil { // lo que se usaba a esa hora solo se sabe leyéndolo después
@@ -133,10 +153,17 @@ func (g *gestorSillas) abrirExamen(ctx context.Context, e uint32, p examenes.Pla
 		return err
 	}
 	enc := examenes.Encargo{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), Semana: e, Carrera: x.Carrera, Apunte: x.Apunte, Huella: x.Huella, Antes: antes, Despues: despues, Ronda: p.Ronda(), Preguntas: red.Perfil.Cuantas()}
+	q, ya := s.examenes.De(e)
+	if ya && q.Encargo == enc {
+		return nil
+	}
 	if err := s.examenes.Poner(enc, v.Azar, x.Unidades); err != nil {
 		return err
 	}
-	q, _ := s.examenes.De(e)
+	if ya {
+		s.reg.Warn("lo que se examina de una semana era otra cosa: aquí faltaba algo cuando se miró", "semana", e, "carrera_de_antes", q.Encargo.Carrera)
+	}
+	q, _ = s.examenes.De(e)
 	s.reg.Info("ya se sabe qué se examina de una semana, y a quién le toca", "semana", e, "carrera", x.Carrera, "ronda", enc.Ronda, "preguntas", enc.Preguntas, "toca", strings.Join(q.Orden[:min(len(q.Orden), examenes.PorTanda)], " "))
 	return nil
 }
@@ -337,6 +364,40 @@ func (g *gestorSillas) notasSolas(ctx context.Context, vistos [tipos.NumPuestos]
 	return l, errors.Join(fallos...)
 }
 
+// propone dice si a un servidor le toca ya proponer la suya: hace tanto que tiene los exámenes. Si hay otra a la vista espera algo más, por si se puede firmar esa; pero solo eso, porque un puesto malo podría
+// enseñar una distinta cada vez.
+func (r rondaNota) propone(lugar int, hayOtra bool, hace time.Duration) bool {
+	if hayOtra {
+		lugar += 3
+	}
+	return hace >= time.Duration(lugar)*r.turno
+}
+
+// deOtros son las que ya enseñan firmadas los puestos para esta ronda, primero la del que va antes. De cada puesto, una: en una ronda no firma más, y repetir la cuenta de cada una cuesta.
+func (g *gestorSillas) deOtros(vistos [tipos.NumPuestos]acciones.Visto, semana uint32, r rondaNota) (l []acciones.Accion) {
+	lugar := map[string]int{}
+	for _, v := range vistos {
+		for _, x := range v.Acciones {
+			if x.Firma == "" || x.Accion == nil || x.Accion.Nota == nil || x.Accion.Nota.Semana != semana || x.Accion.Caduca.Unix() != r.caduca {
+				continue
+			}
+			es := string(x.Accion.Fichero())
+			for i := range tipos.NumPuestos {
+				if b := g.baseDe(i); b != "" && strings.HasPrefix(x.Accion.Nota.Direccion, b+"/") {
+					if _, ya := lugar[es]; !ya {
+						lugar[es] = r.lugar(semana, i)
+						l = append(l, *x.Accion)
+					}
+					break
+				}
+			}
+			break
+		}
+	}
+	slices.SortStableFunc(l, func(a, b acciones.Accion) int { return lugar[string(a.Fichero())] - lugar[string(b.Fichero())] })
+	return l
+}
+
 func (g *gestorSillas) notaDeSemana(ctx context.Context, s examenes.Semana, ahora int64, vistos [tipos.NumPuestos]acciones.Visto, abiertas [tipos.NumPuestos]*sillaAbierta) (l []acciones.Accion, err error) {
 	red, semana := g.s.o.red, s.Encargo.Semana
 	p := examenes.PlazosDe(red, semana)
@@ -364,40 +425,9 @@ func (g *gestorSillas) notaDeSemana(ctx context.Context, s examenes.Semana, ahor
 	}
 	d, clave := &g.deNotas, fmt.Sprint(semana, " ", r.n)
 	if d.escrita == nil {
-		d.escrita, d.desde, d.vistas = map[string]*acciones.Accion{}, map[string]time.Time{}, map[string]time.Time{}
+		d.escrita, d.desde = map[string]*acciones.Accion{}, map[string]time.Time{}
 	}
-	// Las que ya enseña firmadas algún puesto, primero la del que va antes en esta ronda.
-	type vista struct {
-		a     acciones.Accion
-		lugar int
-	}
-	var hay []vista
-	esperar := false
-	for _, v := range vistos {
-		for _, x := range v.Acciones {
-			if x.Firma == "" || x.Accion == nil || x.Accion.Nota == nil || x.Accion.Nota.Semana != semana || x.Accion.Caduca.Unix() != r.caduca {
-				continue
-			}
-			es := string(x.Accion.Fichero())
-			if slices.ContainsFunc(hay, func(y vista) bool { return string(y.a.Fichero()) == es }) {
-				continue
-			}
-			for i := range tipos.NumPuestos {
-				if b := g.baseDe(i); b != "" && strings.HasPrefix(x.Accion.Nota.Direccion, b+"/") {
-					if _, ya := d.vistas[es]; !ya {
-						d.vistas[es] = time.Now()
-					}
-					esperar = esperar || time.Since(d.vistas[es]) < 3*r.turno
-					hay = append(hay, vista{*x.Accion, r.lugar(semana, i)})
-					break
-				}
-			}
-		}
-	}
-	slices.SortStableFunc(hay, func(a, b vista) int { return a.lugar - b.lugar })
-	for _, x := range hay {
-		l = append(l, x.a)
-	}
+	l = g.deOtros(vistos, semana, r)
 	// La de este servidor.
 	entran := s.Cierre(p, ahora)
 	if entran == nil {
@@ -412,7 +442,7 @@ func (g *gestorSillas) notaDeSemana(ctx context.Context, s examenes.Semana, ahor
 			base, lugar = g.baseDe(i), q
 		}
 	}
-	if base == "" || esperar || time.Since(d.desde[clave]) < time.Duration(lugar)*r.turno {
+	if base == "" || !r.propone(lugar, len(l) > 0, time.Since(d.desde[clave])) {
 		return l, nil
 	}
 	if d.escrita[clave] == nil {

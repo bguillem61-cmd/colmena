@@ -283,6 +283,19 @@ func (g *gestorSillas) registros() *carreras.Guarda {
 	return g.carreras
 }
 
+// faltanPorAbrir dice si alguna de las llaves de este servidor ocupa un puesto que aquí todavía no está abierto.
+func (g *gestorSillas) faltanPorAbrir() bool {
+	h := g.s.sil.Historia()
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	for d := range g.llaves {
+		if i, si := h.Silla(d); si && g.abiertas[i] == nil {
+			return true
+		}
+	}
+	return false
+}
+
 // libroDeReglas son las de la red, o nil si a este servidor todavía le falta algún fichero para prepararlas.
 func (g *gestorSillas) libroDeReglas() *libro.Reglas {
 	g.mu.RLock()

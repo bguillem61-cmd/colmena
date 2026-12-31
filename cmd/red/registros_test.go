@@ -32,6 +32,23 @@ func TestCuantoDiscoSePresta(t *testing.T) {
 	}
 }
 
+// Un acceso a la cadena puede mentir. Si dice que está pagado lo que todavía no ha podido pagarse, no se borra nada.
+func TestNoSeDaPorPagadoLoQueNoHaPodidoPagarse(t *testing.T) {
+	x := nuevaRedDePrueba(t, "pagado", nil)
+	s, _ := x.servidor(t.TempDir(), nil)
+	ok(t, s.gestor.preparar())
+	l := s.gestor.libroDeReglas()
+	for _, y := range []struct {
+		dice   uint32
+		ahora  int64
+		quiere int64
+	}{{0, l.Madura(5), 0}, {3, l.Madura(5), 3}, {6, l.Madura(5), 6}, {7, l.Madura(5), 6}, {1<<32 - 1, l.Madura(5), 6}, {1<<32 - 1, l.Madura(0) - 1, 0}, {9, x.red.Contratos.Genesis - 100, 0}} {
+		if n := primeraSinPagar(l, y.dice, y.ahora); n != y.quiere {
+			t.Errorf("dice %d: sale %d y es %d", y.dice, n, y.quiere)
+		}
+	}
+}
+
 // Una puerta sin ningún puesto guarda los registros de lo que se enseña y los da a cualquiera. Y a otra que llega cuando de la mesa y de los puestos no queda nada, le basta con ella.
 func TestUnaPuertaSinPuestosGuardaRegistros(t *testing.T) {
 	x := nuevaRedDePrueba(t, "registros", nil, func(p *perfil.Perfil) { p.Ensenar = perfil.Ensenar{Parte: 700, Meta: 1000} })
@@ -62,10 +79,18 @@ func TestUnaPuertaSinPuestosGuardaRegistros(t *testing.T) {
 		y, _ := io.ReadAll(r.Body)
 		return r.StatusCode, string(y)
 	}
-	entera := func(u string) bool {
+	entera := func(u string) bool { // con lo que escribió cada equipo, que es lo que hace falta para las cuentas
 		_, y := da(u, "/v1/carreras")
 		var l carreras.Lista
-		return json.Unmarshal([]byte(y), &l) == nil && len(l.Carreras) == 1 && l.Carreras[0].ID == c.ID && l.Carreras[0].Apuntes == 2
+		if json.Unmarshal([]byte(y), &l) != nil || len(l.Carreras) != 1 || l.Carreras[0].ID != c.ID || l.Carreras[0].Apuntes != 2 {
+			return false
+		}
+		for _, f := range c.Escritos() {
+			if n, y := da(u, "/v1/carrera/"+c.ID+"/fichero?ruta=respuestas/"+f); n != 200 || y == "" {
+				return false
+			}
+		}
+		return true
 	}
 	hasta := func(que string, f func() bool) {
 		t.Helper()
@@ -81,19 +106,10 @@ func TestUnaPuertaSinPuestosGuardaRegistros(t *testing.T) {
 	mesa.Close()
 	otra := pon(registrosSolos, nil, []string{una})
 	hasta("la que llega la saca de la otra", func() bool { return entera(otra) })
-	// Con lo que escribió cada equipo, que es lo que hace falta para las cuentas.
 	_, l := da(otra, "/v1/carrera/"+c.ID+"/apuntes.jsonl")
 	if n := strings.Count(l, "\n"); n != 2 {
 		t.Errorf("da %d apuntes", n)
 	}
-	hasta("y lo que escribieron los equipos", func() bool {
-		for _, f := range c.Escritos() {
-			if n, y := da(otra, "/v1/carrera/"+c.ID+"/fichero?ruta=respuestas/"+f); n != 200 || y == "" {
-				return false
-			}
-		}
-		return true
-	})
 	if n, _ := da(apagada, "/v1/carreras"); n != http.StatusNotFound {
 		t.Errorf("con «--registros no» contesta %d", n)
 	}

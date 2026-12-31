@@ -7,12 +7,14 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"colmena/interno/azar"
 	"colmena/interno/perfil"
@@ -355,13 +357,21 @@ func TestCuandoSeCierra(t *testing.T) {
 	es("con uno solo no hay nota", x.p.Tope-1)
 }
 
-func TestUnaSemanaAbiertaNoCambia(t *testing.T) {
+func TestLoQueSeExaminaDeCadaSemana(t *testing.T) {
 	x := nuevaAula(t, 4)
+	ok(t, x.entrega(t, x.orden[0], "algo"))
+	ok(t, x.Poner(x.e, [32]byte{9}, nil)) // lo mismo otra vez: no cambia ni el sorteo ni lo que ya ha llegado
+	if s, _ := x.De(3); s.Encargo != x.e || len(s.Orden) != 4 || len(s.Tengo) != 1 {
+		t.Errorf("al mirar lo mismo otra vez queda %+v", s)
+	}
 	otra := x.e
 	otra.Apunte = strings.Repeat("f", 64)
-	ok(t, x.Poner(otra, [32]byte{1}, nil))
-	if s, _ := x.De(3); s.Encargo != x.e || len(s.Orden) != 4 {
-		t.Error("lo que llega después cambia lo que se examina")
+	ok(t, x.Poner(otra, [32]byte{1}, map[common.Address]int64{common.HexToAddress(cuenta("ana")): 1}))
+	if s, _ := x.De(3); s.Encargo != otra || len(s.Orden) != 1 || len(s.Tengo) != 0 {
+		t.Errorf("con otra cosa queda %+v", s)
+	}
+	if _, err := x.Leer(3, cuenta(x.orden[0])); err == nil {
+		t.Error("guarda un examen de lo que ya no se examina")
 	}
 	for i := range uint32(6) {
 		e := x.e
@@ -370,5 +380,58 @@ func TestUnaSemanaAbiertaNoCambia(t *testing.T) {
 	}
 	if l := x.Todas(); len(l) != semanasGuardadas || l[0].Encargo.Semana != 8 {
 		t.Error("no olvida las viejas: ", len(l))
+	}
+}
+
+// Una cuenta manda un examen cada vez. Si vuelve a empezar, porque se le cortó la línea o para llenar la memoria del puesto, lo de antes se deja y vale lo nuevo.
+func TestCadaCuentaMandaUnoCadaVez(t *testing.T) {
+	x := nuevaAula(t, 4)
+	f, b := hecho(t, x.e, x.orden[0], "lo mío")
+	u := fmt.Sprintf("%s/v1/examenes/3?cuenta=%s&sha256=%s&firma=%s", x.url, f.Cuenta, f.Sha256, f.Firma)
+	const colgados = 5
+	fin := make(chan error, colgados)
+	for range colgados {
+		lee, escribe := io.Pipe() // empieza a mandarlo y se queda a medias
+		defer escribe.Close()
+		go escribe.Write([]byte{0x1f, 0x8b, 8, 0})
+		q, err := http.NewRequest(http.MethodPost, u, lee)
+		ok(t, err)
+		go func() {
+			r, err := http.DefaultTransport.(*http.Transport).Clone().RoundTrip(q)
+			if err == nil {
+				r.Body.Close()
+				if r.StatusCode == http.StatusOK {
+					err = errors.New("coge un examen a medias")
+				}
+			}
+			fin <- err
+		}()
+	}
+	for i := 0; ; i++ {
+		x.mu.Lock()
+		n := len(x.envian)
+		x.mu.Unlock()
+		if n == 1 {
+			break
+		}
+		if i > 200 {
+			t.Fatal("no llegan")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(200 * time.Millisecond)
+	ok(t, Entregar(t.Context(), http.DefaultClient, x.url, 3, f, Comprimir(b)))
+	for range colgados {
+		select {
+		case err := <-fin:
+			if err != nil && strings.Contains(err.Error(), "a medias") {
+				t.Error(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("uno a medias sigue ocupando sitio")
+		}
+	}
+	if s, _ := x.De(3); len(s.Tengo) != 1 || len(x.envian) != 0 {
+		t.Errorf("tiene %d, y %d a medias", len(s.Tengo), len(x.envian))
 	}
 }

@@ -54,9 +54,9 @@ aviso. Cada una ocupa unos 200 MB, y entre todas nunca pasan de 2 GB. Si prefier
 carpeta de datos. Tu servidor te avisa en su registro cuando hay una versión más nueva que la suya ([cómo bajarla](publicar-una-version.md)).
 
 También guarda los registros de lo que se enseña a la IA hasta que se cobra, unas siete semanas. Sin ellos no se puede pagar a quien enseñó. Los tienen los nueve puestos, pero si
-desaparecieran todos a la vez, quien ocupara su sitio los sacaría de puertas como la tuya. Cada equipo que no pare hace bajar 0,36 GB a la semana y ocupa unos 2,5 GB. Usa como mucho la mitad
-del disco que haya libre al arrancar, o la cuarta parte si tu servidor también contesta, y si no cabe todo guarda lo más viejo, que es lo primero que se paga. Para cambiarlo, `--registros 20GB`;
-para no guardar ninguno, `--registros no`. Si pones carteras para pedir un puesto (`--pedir-sillas`), baja además el programa con el que se comprueban: 120 MB, que ocupan 500.
+desaparecieran todos a la vez, quien ocupara su sitio los sacaría de puertas como la tuya. Cada equipo que no pare ocupa unos 2,5 GB. Hace bajar 0,36 GB a la semana, y subir otro tanto por
+cada puerta que los copie de la tuya. Usa como mucho la mitad del disco que haya libre al arrancar, o la cuarta parte si tu servidor también contesta, y si no cabe todo guarda lo más viejo,
+que es lo primero que se paga. Para cambiarlo, `--registros 20GB`; para no guardar ninguno, `--registros no`. Si pones carteras para pedir un puesto (`--pedir-sillas`), baja además el programa con el que se comprueban: 120 MB, que ocupan 500.
 
 También guarda y da, sin que hagas nada, lo que aprende la IA (hasta 2 GB) y la nota de cada semana con su examen (hasta 0,5 GB). Son de todos: si se
 perdiera el sitio donde se publicaron, la red los sacaría de puertas como la tuya para cerrar las cuentas y seguir enseñando.

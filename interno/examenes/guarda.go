@@ -38,8 +38,10 @@ type Guarda struct {
 	red perfil.Red
 	reg *slog.Logger
 
+	abre    sync.Mutex // un examen abierto a la vez
 	mu      sync.Mutex
 	semanas map[uint32]*Semana
+	envian  map[string]*http.ResponseController // quién está mandando el suyo ahora mismo
 }
 
 // Semana es lo que se sabe del examen de una semana.
@@ -61,7 +63,7 @@ const semanasGuardadas = 4
 
 // NuevaGuarda abre la carpeta de un servidor.
 func NuevaGuarda(dir string, red perfil.Red, reg *slog.Logger) *Guarda {
-	g := &Guarda{dir: dir, red: red, reg: reg, semanas: map[uint32]*Semana{}}
+	g := &Guarda{dir: dir, red: red, reg: reg, semanas: map[uint32]*Semana{}, envian: map[string]*http.ResponseController{}}
 	l, _ := filepath.Glob(filepath.Join(dir, "*", "semana.json"))
 	for _, f := range l {
 		var s Semana
@@ -102,15 +104,21 @@ func escribir(ruta string, b []byte) error {
 	return err
 }
 
-// Poner abre el examen de una semana. Una vez puesto no cambia: lo que llegue después a los registros de la carrera no cuenta.
+// Poner lo que se examina de una semana. Si ya estaba lo mismo, no hace nada. Si estaba otra cosa, es que faltaba alguna carrera cuando se miró, y los exámenes que hubiera de aquello se olvidan.
 func (g *Guarda) Poner(e Encargo, az [32]byte, unidades map[common.Address]int64) error {
 	if err := e.vale(); err != nil {
 		return err
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.semanas[e.Semana] != nil {
-		return nil
+	if s := g.semanas[e.Semana]; s != nil {
+		if s.Encargo == e {
+			return nil
+		}
+		delete(g.semanas, e.Semana)
+		if err := os.RemoveAll(g.carpeta(e.Semana)); err != nil {
+			return err
+		}
 	}
 	s := &Semana{Encargo: e, Azar: hex.EncodeToString(az[:]), Orden: []string{}, Tengo: []*Recibido{}}
 	for _, c := range Orden(az, e, unidades) {
@@ -249,6 +257,8 @@ func (g *Guarda) Recibir(semana uint32, f Firmado, b []byte, ahora int64) error 
 	if err := f.Es(e); err != nil {
 		return no(http.StatusForbidden, "firma", mayuscula(err.Error())+".")
 	}
+	g.abre.Lock() // abiertos ocupan mucho: de uno en uno
+	defer g.abre.Unlock()
 	x, err := Abrir(b)
 	if err == nil {
 		err = Revisar(e, f, x)
@@ -404,7 +414,7 @@ func (g *Guarda) Rutas(m *http.ServeMux, hora func() int64) {
 			fallar(w, err)
 			return
 		}
-		http.NewResponseController(w).SetReadDeadline(time.Now().Add(15 * time.Minute)) // con una línea de casa, unos megas tardan
+		defer g.mandando(f.Cuenta, http.NewResponseController(w))()
 		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxComprimido))
 		if err != nil {
 			fallar(w, no(http.StatusRequestEntityTooLarge, "tamano", "El examen no ha llegado entero, u ocupa demasiado."))
@@ -428,16 +438,41 @@ func (g *Guarda) Rutas(m *http.ServeMux, hora func() int64) {
 			fallar(w, no(http.StatusForbidden, "cerrado", "Todavía hay quien está contestando: se podrá leer cuando acaben los primeros."))
 			return
 		}
-		b, err := os.ReadFile(g.ruta(uint32(n), cuenta))
+		// Del disco a la línea, sin pasar entero por la memoria: lo puede pedir cualquiera, y muchos a la vez.
+		x, err := os.Open(g.ruta(uint32(n), cuenta))
 		if err != nil {
 			fallar(w, no(http.StatusNotFound, "no_esta", "Este puesto no tiene ese examen."))
 			return
 		}
-		http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30*time.Second + time.Duration(len(b)/50_000)*time.Second))
+		defer x.Close()
+		i, err := x.Stat()
+		if err != nil {
+			fallar(w, err)
+			return
+		}
+		http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30*time.Second + time.Duration(i.Size()/50_000)*time.Second))
 		w.Header().Set("Content-Type", "application/gzip")
-		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
-		w.Write(b)
+		w.Header().Set("Content-Length", strconv.FormatInt(i.Size(), 10))
+		io.Copy(w, x)
 	})
+}
+
+// mandando apunta que una cuenta está mandando su examen. Cada una, uno cada vez: si vuelve a empezar, lo de antes se corta. Así no llena la memoria, y quien ha perdido la línea no se espera a sí mismo.
+func (g *Guarda) mandando(cuenta string, c *http.ResponseController) (acaba func()) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if x := g.envian[cuenta]; x != nil {
+		x.SetReadDeadline(time.Now())
+	}
+	g.envian[cuenta] = c
+	c.SetReadDeadline(time.Now().Add(15 * time.Minute)) // con una línea de casa, unos megas tardan
+	return func() {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		if g.envian[cuenta] == c {
+			delete(g.envian, cuenta)
+		}
+	}
 }
 
 func responder(w http.ResponseWriter, estado int, v any) {

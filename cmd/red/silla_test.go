@@ -146,8 +146,15 @@ func TestPuestoSeAbreYSeCierraSolo(t *testing.T) {
 	if err := x.mem.Sentar(ctx, 5, cuenta); err != nil {
 		t.Fatal(err)
 	}
+	if s.gestor.faltanPorAbrir() {
+		t.Error("todavía no sabe que es suyo")
+	}
+	ok(t, s.sil.Refrescar(ctx))
+	if !s.gestor.faltanPorAbrir() { // mientras tanto no se le aplica el tope de disco de una puerta (registros.go)
+		t.Error("sabe que es suyo y que aún no lo ha abierto")
+	}
 	x.poner(s)
-	if c, _ := pedir(); !s.lleva(5) || c != 200 {
+	if c, _ := pedir(); !s.lleva(5) || c != 200 || s.gestor.faltanPorAbrir() {
 		t.Fatal("la cadena dice que es suyo y no lo ha abierto")
 	}
 	// Los datos van en la carpeta de esta red y de este titular.
@@ -177,7 +184,7 @@ func TestPuestoSeAbreYSeCierraSolo(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.poner(s)
-	if c, _ := pedir(); s.lleva(5) || c != 503 || !dijo(s, "otra cuenta ocupa ahora este puesto") {
+	if c, _ := pedir(); s.lleva(5) || c != 503 || !dijo(s, "otra cuenta ocupa ahora este puesto") || s.gestor.faltanPorAbrir() {
 		t.Fatal("ya no es suyo y sigue abierto, o no lo ha dicho")
 	}
 }

@@ -442,13 +442,17 @@ func (g *Guarda) completar(ctx context.Context, f fuente, k *carrera) error {
 	return nil
 }
 
-// parado es lo que se espera a que sigan llegando bytes de un fichero grande. No hay otro plazo: en una línea lenta puede tardar lo que haga falta. Variable para probarlo.
+// parado es lo que se espera a que sigan llegando bytes de un fichero grande. Variable para probarlo.
 var parado = 30 * time.Second
 
-// traer baja un fichero entero al disco. Lo que se lleva se guarda, y si se corta se sigue por ahí la vez siguiente, también con otro que lo tenga: los ejercicios son unos megas, y por una línea mala no
-// llegan de una vez.
+// traer baja un fichero entero al disco. Lo que se lleva se guarda, y si se corta se sigue por ahí la vez siguiente: los ejercicios son unos megas, y por una línea mala no llegan de una vez. Lo de cada sitio va
+// aparte: si no, bastaría con que uno diera un trozo malo y se callara para que lo que dan los demás no valiera, y encima pareciera culpa suya.
 func (f fuente) traer(ctx context.Context, ruta, destino, sha string, max int64) error {
-	mitad := filepath.Join(filepath.Dir(destino), ".mitad-"+filepath.Base(destino))
+	mitad := filepath.Join(filepath.Dir(destino), ".mitad-"+sobre.ID([]byte(f.base))[:12]+"-"+filepath.Base(destino))
+	otras, _ := filepath.Glob(filepath.Join(filepath.Dir(destino), ".mitad-*-"+filepath.Base(destino)))
+	if otras = slices.DeleteFunc(otras, func(x string) bool { return x == mitad }); len(otras) >= maxMitades {
+		_ = os.Remove(otras[rand.IntN(len(otras))])
+	}
 	van, tiene, err := f.aMedias(ctx, ruta, mitad, max)
 	switch { // con el fichero ya cerrado: en Windows, si no, ni se puede borrar ni cambiar de nombre
 	case errors.Is(err, errDemasiado):
@@ -464,11 +468,17 @@ func (f fuente) traer(ctx context.Context, ruta, destino, sha string, max int64)
 	if err := os.Rename(mitad, destino); err != nil {
 		return err
 	}
+	for _, x := range otras {
+		_ = os.Remove(x)
+	}
 	f.g.mu.Lock()
 	f.g.ocupa += van
 	f.g.mu.Unlock()
 	return nil
 }
+
+// maxMitades son los trozos de un mismo fichero que se guardan, uno por sitio.
+const maxMitades = 3
 
 var errDemasiado = errors.New("contesta con demasiado")
 
@@ -513,9 +523,12 @@ func (f fuente) aMedias(ctx context.Context, ruta, mitad string, max int64) (van
 		return 0, "", fmt.Errorf("contesta %d", x.StatusCode)
 	}
 	if x.StatusCode != http.StatusRequestedRangeNotSatisfiable {
-		trozo := make([]byte, 64<<10)
+		t0, bajados, trozo := time.Now(), 0, make([]byte, 64<<10)
 		for cuerpo := f.va.contar(x.Body); ; {
 			n, err := cuerpo.Read(trozo)
+			if bajados += n; time.Since(t0) > f.g.l.Peticion+time.Duration(bajados/lento)*time.Second { // mientras gotea, los demás esperan su turno. Lo que ha dado se queda, y se sigue en la próxima vuelta
+				return 0, "", errors.New("contesta demasiado despacio")
+			}
 			if n > 0 {
 				calla.Reset(parado)
 				if van += int64(n); van > max {

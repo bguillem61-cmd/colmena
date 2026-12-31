@@ -162,8 +162,13 @@ func (r Repetidor) deVarios(ctx context.Context, n notas.Nota, huella string, az
 	return nil
 }
 
+// maxCorregir es de sobra: tres exámenes de 1.500 preguntas son unos segundos. Detrás esperan las demás notas.
+const maxCorregir = 15 * time.Minute
+
 // Corregir pone nota a unos exámenes con el corrector de la red, desde los textos. Las preguntas se fabrican otra vez con el azar público.
 func Corregir(ctx context.Context, e Entorno, azar [32]byte, l [][]byte, ensayo bool) ([]examenes.Corregido, error) {
+	ctx, fin := context.WithTimeout(ctx, maxCorregir)
+	defer fin()
 	d, err := os.MkdirTemp("", "examenes-")
 	if err != nil {
 		return nil, err

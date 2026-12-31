@@ -235,7 +235,7 @@ def test_mueren_la_mesa_y_sus_equipos_y_los_demas_acaban(sitio):
     b, c = sitio.mesa("b", kb, [a]), sitio.mesa("c", kc, [a])
     nuestros, otros = sitio.equipos(a, 2), sitio.equipos(a, 3, [kb, kc])
     hasta(lambda: a.mesa.paso >= 6 and len(a.mesa.cad.veteranas()) == 5, "que todos tengan trabajo comprobado", 60)
-    a.apagar()
+    a.apagar([b, c])
     for e in nuestros:
         e.matar()
     t, antes = time.monotonic(), a.mesa.cad.paso
@@ -319,7 +319,7 @@ def test_si_se_va_mas_de_la_mitad_basta_esperar_mas(sitio):
     b = sitio.mesa("b", kb, [a])
     grandes, chico = sitio.equipos(a, 3), sitio.equipos(a, 1, [kb])[0]
     hasta(lambda: a.mesa.paso >= 5 and len(a.mesa.cad.veteranas()) == 4, "que todos tengan trabajo comprobado", 60)
-    a.apagar()
+    a.apagar([b])
     for e in grandes:
         e.matar()
     t = time.monotonic()
@@ -482,7 +482,8 @@ def test_un_tramposo_queda_fuera_en_todas_las_mesas(sitio):
 def test_la_red_partida_en_dos_y_vuelta_a_unir(sitio, tmp_path, monkeypatch):
     """Cada mitad sigue por su cuenta. Al juntarse gana la que tenía detrás más trabajo comprobado, la otra se pasa sola y se dice cuánto deja."""
     corte = {"a": set(), "b": set()}
-    a = sitio.crear(pasos_max=40, repasar=1.0, relevo={"calla": 3.0, "turno": 3.0, "espera_larga": 5.0})
+    # `copia`: al partirse, la grande sigue un rato esperando a que la otra copie. Si es mucho, la pequeña se aleja más de 30 apuntes, y entonces ya no se pasa sola.
+    a = sitio.crear(pasos_max=40, repasar=1.0, relevo={"calla": 5.0, "turno": 3.0, "espera_larga": 8.0, "copia": 0.5})
     kb = cu.Cuenta.nueva()
     b = sitio.mesa("b", kb, [a])
     muchos, pocos = sitio.equipos(a, 3), sitio.equipos(a, 1, [kb])
@@ -517,7 +518,7 @@ def test_la_red_partida_en_dos_y_vuelta_a_unir(sitio, tmp_path, monkeypatch):
         e.join(60)
     todas_iguales([a, b])
     assert any(json.loads(l)["que"] == "cambia de rama" for l in (b.mesa.dir / "sucesos.jsonl").read_text().splitlines()) and not de_los_vivos(muchos, a.mesa.cad)
-    assert any(x["cuenta"] == kb.dir and x["paso"] > antes + 3 for e in a.mesa.cad.es for x in e.c["aportes"]), "el equipo de la mitad pequeña vuelve a aportar"
+    assert any(x["cuenta"] == kb.dir and x["paso"] > antes + 3 for e in a.mesa.cad.es if e.tipo == "paso" for x in e.c["aportes"]), "el equipo de la mitad pequeña vuelve a aportar"
 
 
 def _quien_habla():

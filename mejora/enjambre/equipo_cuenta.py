@@ -60,6 +60,12 @@ class Perito(rl.MesaRelevo):
     def _quejarse(self, motivo: str, **en) -> None:
         pass
 
+    rota = False
+
+    def morir(self) -> None:
+        """Se ha quedado a medias de un paso, y ya nada le cuadraría. Va dentro del programa del equipo, así que no lo cierra: se tira y se empieza con otra (`Guia._peritar`)."""
+        self.rota = True
+
 
 class Guia:
     """Lo que sabe un equipo de quién manda: las mesas que hay, la cadena y su voto."""
@@ -344,7 +350,7 @@ class Guia:
     def _cuadra(self, apunte: str) -> bool | None:
         """¿Sale ese paso de los aportes que nombra? Lo rehago yo desde el principio, con una mesa propia: contar cuántos se quejan no sirve, que montar mesas es gratis. None: aún no lo sé."""
         m = self.perito
-        if m and (apunte in m.malos or apunte in m.cad.sitios and not m.por_mirar):  # el azar publicado puede tardar un rato en poderse comprobar
+        if m and not m.rota and (apunte in m.malos or apunte in m.cad.sitios and not m.por_mirar):  # el azar publicado puede tardar un rato en poderse comprobar
             return apunte not in m.malos
         if not self.peritando:
             self.peritando = True
@@ -353,13 +359,16 @@ class Guia:
 
     def _peritar(self, apunte: str, mandato: int) -> None:
         try:
+            if self.perito and self.perito.rota:
+                shutil.rmtree(self.perito.dir, ignore_errors=True)
+                self.perito = None
             if not self.perito:
                 d = Path(tempfile.mkdtemp(prefix="perito-", dir=self.trabajo))
                 rl.bajar_carrera(self.mesas.urls(), d, self.conf["id"])
                 self.perito = Perito(d, cu.Cuenta.nueva(), "", self.mesas.urls())
                 self.dice("perito", "una mesa dice que un paso no cuadra: rehago la carrera para comprobarlo")
             m = self.perito
-            while apunte not in m.malos and (apunte not in m.cad.sitios or m.por_mirar) and self.cad.mandato == mandato and not self.cad.fin and not m.parar.is_set():
+            while apunte not in m.malos and (apunte not in m.cad.sitios or m.por_mirar) and self.cad.mandato == mandato and not self.cad.fin and not m.parar.is_set() and not m.rota:
                 for s in self.mesas.anuncios():
                     m.mesas.apuntar(s, guardar=False)
                 m.mirar()
@@ -383,6 +392,8 @@ class Guia:
     def _votar(self, motivo: str, hs: list[dict]) -> None:
         cad, sitios = self.cad, self.cad.sitios
         vivas = {h["cuenta"]: sitios[h["ultimo"]] for h in hs if h["ultimo"] in sitios and h["lista"] and h["cuenta"] not in {cad.manda, *self.tramposas}}
+        # Una mesa que hay en mi casa puede contestarme a mí y a nadie más: se elige entre las que contestan en la dirección que anuncian, si hay alguna.
+        vivas = {q: n for q, n in vivas.items() if self.mesas.entro(q)} or vivas
         if not vivas:
             return self.dice("votar", f"la mesa que manda no vale ({motivo}) y no encuentro otra que siga la carrera")
         base = cad if max(vivas.values()) == len(cad.es) else cad.hasta(max(vivas.values()))
@@ -786,6 +797,10 @@ class EquipoCuenta(eq.Equipo):
             if e.codigo == 403 and ruta == "/aporte":
                 self.subidor.fuera = str(e)
             g.mirar()
+            antes = y["firmado"]
+            self._firmar_en(y, ruta[1:])
+            if y["firmado"] != antes:  # entretanto se ha cambiado de rama, y mi firma era para la otra: va otra vez, con la de esta
+                return "luego"
             if motivo := rl.pega(g.cad, ruta, y["f"], y["b"]):
                 return str(e) if "va por el" in str(e) else motivo
             if ruta == "/repaso" and y["dejado"] < 0:  # lo normal es que otro lo haya hecho antes: se verá al cerrar el paso. Un aporte no puede esperar, que caduca

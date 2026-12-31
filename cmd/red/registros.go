@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"colmena/interno/carreras"
+	"colmena/interno/libro"
 )
 
 // Los registros de lo que se enseña, en cualquier puerta. Sin ellos no se le puede pagar a nadie por enseñar, y si solo los guardaran los nueve puestos se perderían con ellos: cuando otra gente los
@@ -59,7 +60,8 @@ func (s *servidor) guardarRegistros(ctx context.Context) {
 	if s.o.red.Perfil.Ensenar.Parte == 0 || s.o.registros == 0 {
 		return
 	}
-	for espera := time.Second; s.gestor.preparar() != nil; espera = min(2*espera, time.Minute) { // una puerta nueva todavía está copiando de otra los ficheros de la red
+	// Una puerta nueva todavía está copiando de otra los ficheros de la red. Y mientras no se abra un puesto que es de este servidor, esto no es un préstamo: con el tope de una puerta se borraría lo que necesita.
+	for espera := time.Second; s.gestor.preparar() != nil || s.gestor.faltanPorAbrir(); espera = min(2*espera, time.Minute) {
 		select {
 		case <-ctx.Done():
 			return
@@ -86,7 +88,7 @@ func (s *servidor) guardarRegistros(ctx context.Context) {
 	for ctx.Err() == nil {
 		c, fin := context.WithTimeout(ctx, 20*time.Second)
 		if e, err := s.cadena.ProximaEpoca(c); err == nil {
-			proxima.Store(int64(e))
+			proxima.Store(primeraSinPagar(l, e, time.Now().Unix()))
 		}
 		fin()
 		g.Paso(ctx)
@@ -95,6 +97,18 @@ func (s *servidor) guardarRegistros(ctx context.Context) {
 		case <-time.After(s.cadaRegistros()):
 		}
 	}
+}
+
+// primeraSinPagar es la primera semana sin pagar, según un acceso a la cadena, pero nunca una que todavía no ha podido pagarse. De los accesos no nos podemos fiar del todo, y lo que se da por pagado se borra.
+func primeraSinPagar(l *libro.Reglas, dice uint32, ahora int64) int64 {
+	n := uint32(0)
+	if e, ok := l.EpocaEn(ahora); ok {
+		n = min(dice, e)
+	}
+	for n > 0 && l.Madura(n-1) > ahora {
+		n--
+	}
+	return int64(n)
 }
 
 // tenerPython deja listo en este servidor lo que hace falta para comprobar una carrera: unos 120 MB que bajar y 500 en el disco, una vez.

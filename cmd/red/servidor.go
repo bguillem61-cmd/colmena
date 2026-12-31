@@ -121,7 +121,7 @@ type opcionesServidor struct {
 	vetar           bool     // vetar las acciones del Fondo que no conozca
 	cerrarVacias    bool     // ver asiento.Config
 	mesas           []string // dónde preguntar por carreras, además de las mesas de red.json
-	registros       int64    // disco que se presta para los registros de lo que se enseña, en bytes; -1 = lo decide el programa, 0 = nada
+	registros       int64    // disco que se presta para los registros de lo que se enseña, en bytes; negativo = lo decide el programa, 0 = nada
 	sinCarreras     bool     // no abrir carreras ni seguir las de otros
 	mejorasSolas    bool     // firmar sin preguntar las mejoras del modelo que lo cumplen todo
 	notasSolas      bool     // poner sin preguntar la nota de cada semana, con los exámenes de quienes enseñan
@@ -159,7 +159,7 @@ func correrServidor(ctx context.Context, args []string) error {
 	op.BoolVar(&o.cerrarVacias, "cerrar-vacias", false, "cerrar las semanas sin trabajo aunque otros puestos no dejen pagar una anterior que sí lo tiene. Esas ya no se pagarían nunca y, mientras se haga, solo la mayoría del trabajo podrá cambiar a quien lo impide, y puede que ni ella si es gente que lleva pocas semanas. Lo decide una persona")
 	mesas := op.String("mesas", "", "direcciones de mesas en las que se enseña al modelo, separadas por comas, además de las de red.json: los puestos de este servidor copian y comprueban sus registros")
 	solas := op.String("mejoras-solas", "", "si o no: los puestos de este servidor firman, sin que se las permitas una a una, las mejoras del modelo que lo cumplen todo: lo aprendido en una carrera que han comprobado, con una nota aprobada que diga que mejora lo de ahora y sin cambiar nada más. Vacío = sí, menos en la moneda definitiva")
-	deNotas := op.String("notas-solas", "", "si o no: los puestos de este servidor ponen la nota de cada semana sin que se la permitas: reparten el examen por sorteo entre los ordenadores que enseñan, corrigen lo que contestan y firman solo la que sale de ahí. De ella depende cuánto se crea por enseñar. Vacío = sí, en todas las redes")
+	deNotas := op.String("notas-solas", "", "si o no: los puestos de este servidor ponen la nota de cada semana sin que se la permitas: reparten el examen por sorteo entre los ordenadores que enseñan, corrigen lo que contestan y firman solo la que sale de ahí. De ella depende cuánto se crea por enseñar. Con «no», las paran, como cualquier decisión que no les permitas. Vacío = sí, en todas las redes")
 	op.BoolVar(&o.sinCarreras, "sin-carreras", false, "no llevar ninguna carrera de las que enseñan al modelo. Sin esto, si este servidor tiene algún puesto y en la red se paga por enseñar, abre una cuando le toque y copia las de los demás; hacen falta 4 GB de memoria y 20 GB libres")
 	registros := op.String("registros", "", "cuánto disco se presta para guardar los registros de lo que se enseña, aunque este servidor no lleve ningún puesto: 10GB, 500MB o no. Con ellos se les paga a quienes enseñaron, también si desaparecen todos los que los guardaban. Vacío = la mitad de lo libre, o la cuarta parte si además contesta")
 	op.IntVar(&o.puertoMesa, "puerto-mesa", puertoMesaNormal, "en qué puerto escucha la mesa de la carrera; tiene que poder entrarse desde internet")

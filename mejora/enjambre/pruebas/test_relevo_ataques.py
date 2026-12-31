@@ -4,6 +4,7 @@ Mesas, equipos y HTTP de verdad en un solo proceso; el modelo es de mentira (rel
 import http.server
 import json
 import os
+import shutil
 import socketserver
 import subprocess
 import sys
@@ -55,13 +56,6 @@ def releva(a, b, c, plazo=15.0) -> float:
     return time.monotonic() - t
 
 
-def anuncia(a, url):
-    """Una cuenta que no ha hecho nada anuncia una mesa suya."""
-    k = cu.Cuenta.nueva()
-    assert post(a.url, "/mesa", me.anuncio(k, a.mesa.conf["id"], url), k, a.mesa.conf["id"])[0] == 200
-    return k
-
-
 @pytest.fixture
 def servidor():
     """Abre servidores de mentira, y los cierra al acabar."""
@@ -105,7 +99,10 @@ def test_uno_solo_no_se_queda_con_el_mando(sitio):  # noqa: F811
         time.sleep(3)
         assert [x.mesa.cad.manda for x in (a, b, c)] == [a.cuenta.dir] * 3 and {e.cad.manda for e in es} == {a.cuenta.dir}
         m.apagar()
-        m = sitio.mesa(f"malo{adelanto}{antes}{n}", malo, [a])
+        otra = c.mesa.dir.parent / f"malo{adelanto}{antes}{n}"
+        with c.mesa.ojo:  # empieza con lo que ya tiene otra: copiarlo todo desde el principio, con la máquina cargada, va más despacio que la carrera
+            shutil.copytree(c.mesa.dir, otra, ignore=shutil.ignore_patterns("previos", ".*.parte"))
+        m = sitio.mesa(otra.name, malo, [a])
         hasta(lambda: m.mesa.lista and m.mesa.paso, "que vuelva a seguir", 60)
     assert a.mesa.paso > antes + 3
 
@@ -195,8 +192,10 @@ def test_una_mesa_que_contesta_a_gotas_no_cuelga_a_las_demas(sitio, servidor):  
     h.join(3)
     assert not h.is_alive(), "se queda esperando para siempre"
     a, b, c, es = carrera(sitio)
-    anuncia(a, gotas)
-    hasta(lambda: all(gotas in x.mesa.mesas.urls() for x in (b, c)) and all(gotas in e.linea.guia.mesas.urls() for e in es), "que la conozcan todos", 20)
+    k = cu.Cuenta.nueva()  # se lo dice ella a todos: las demás no recomiendan a una en la que no han podido entrar
+    s = me.anuncio(k, a.mesa.conf["id"], gotas)
+    assert all(post(x.url, "/mesa", s, k, a.mesa.conf["id"])[0] == 200 for x in (a, b, c)) and all(e.linea.guia.mesas.apuntar(s) for e in es)
+    assert all(gotas in x.mesa.mesas.urls() for x in (b, c)) and all(gotas in e.linea.guia.mesas.urls() for e in es), "la conocen todos"
     antes = a.mesa.paso
     time.sleep(6)
     assert a.mesa.paso >= antes + 3 and min(b.mesa.paso, c.mesa.paso) >= antes + 2

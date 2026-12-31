@@ -156,7 +156,12 @@ func (c *campo) pregunta(puerta int, texto string, paga *ecdsa.PrivateKey) strin
 // Quien paga va antes que todas las que esperan, también las de otras puertas. Antes, al quedar libre, el equipo cogía la primera que le llegara: con tres puertas, la
 // pagada pasaba la primera una vez de cada tres, y si no, aún se le adelantaban las demás mientras su puerta la daba por perdida.
 func TestLaPagadaAdelantaEnTodasLasPuertas(t *testing.T) {
-	c, _, m, l := aLoLejos(t, 3, 30*time.Millisecond)
+	c, v, m, l := aLoLejos(t, 3, 30*time.Millisecond)
+	laTiene := func(id string) bool {
+		v.n.resp.mu.Lock()
+		defer v.n.resp.mu.Unlock()
+		return v.n.resp.m[id] != nil
+	}
 	for vez := range 6 {
 		n := len(m.empezadas())
 		c.pregunta(vez%3, "primera", nil)
@@ -168,7 +173,9 @@ func TestLaPagadaAdelantaEnTodasLasPuertas(t *testing.T) {
 		k := falsos.Clave()
 		c.red.Recargar(falsos.Dir(k), new(big.Int).Exp(big.NewInt(10), big.NewInt(19), nil))
 		ids = append(ids, c.pregunta(vez%3, "pagada", k))
-		time.Sleep(300 * time.Millisecond) // lo que queda de la primera
+		for ini := time.Now(); !laTiene(ids[3]) && time.Since(ini) < 3*time.Second; { // lo que queda de la primera: de sobra para que la pagada llegue al equipo, si se la dan
+			time.Sleep(10 * time.Millisecond)
+		}
 		for range 5 {
 			m.sigue <- struct{}{}
 		}
@@ -295,5 +302,14 @@ func TestElOrdenEnCasa(t *testing.T) {
 	}
 	if pagada = true; !errors.Is(r.pedir(t.Context(), s.URL, m, r.sitio(fija)), errOtraVez) || len(r.cola) != 1 || !r.cola[0].pagada || r.en != 2 {
 		t.Error("no ha cogido la pagada")
+	}
+	// Tres pagadas de hace un rato, sin nadie esperando, no se han adelantado a nadie.
+	id = strings.Repeat("cd", 32)
+	enc, ct, _, _ = cifrado.Cerrar(c.red.X.PublicKey().Bytes(), id, []byte(`{"mensajes":[{"rol":"usuario","texto":"hola"}]}`))
+	for _, libre := range []time.Duration{0, nadieEspera + time.Second} {
+		r.m, r.cola, r.en, r.seguidas, r.libre = map[string]*respuesta{}, nil, 0, enlace.PagadasSeguidas, time.Now().Add(-libre)
+		if r.pedir(t.Context(), s.URL, m, r.sitio(fija)); len(r.cola) != 1 || (r.seguidas == 0) != (libre > 0) {
+			t.Errorf("libre desde hace %s: %d seguidas", libre, r.seguidas)
+		}
 	}
 }

@@ -627,7 +627,8 @@ func TestSiFaltaSitioSeVaLoComprobado(t *testing.T) {
 	defer mesa.Close()
 	f := &comprobadorFalso{}
 	g := guarda(t, f, func(x *Config) { x.Mesas = mesas(mesa.URL) })
-	corte := int64(4000) // en las cuentas de los pasos de 1000 y 2000 entra lo de antes de 4000
+	corte := int64(4000)                                                                                                     // en las cuentas de los pasos de 1000 y 2000 entra lo de antes de 4000
+	g.Necesita(Necesidad{Prestado: true, Viva: func(int64) bool { return true }, Pagada: func(int64) bool { return false }}) // un servidor con puestos es también una puerta: prestar no puede quitarles el sitio a ellos
 	g.Necesita(Necesidad{Viva: func(int64) bool { return true }, Corte: func(ms int64) int64 {
 		if ms < 3000 {
 			return corte

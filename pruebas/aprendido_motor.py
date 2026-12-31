@@ -13,7 +13,7 @@ programas son los de verdad.
   aprendido_motor.py [--red PROGRAMA] [--puertos 9201] [--dia 9] [--conservar] [--dir CARPETA]
 Pide LLAMA_DIR (llama.cpp ya compilado), LLAMA_SRC (su código), TOKENIZER_QWEN y PYTHON_ENANO (un Python con torch, transformers y gguf).
 """
-import argparse, functools, hashlib, http.server, json, os, pathlib, shutil, signal, subprocess, sys, threading, time
+import argparse, functools, hashlib, http.server, json, os, pathlib, shutil, signal, subprocess, sys, threading, time, urllib.error
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True
@@ -180,7 +180,12 @@ def main():
         base, l = R["puestos"][1]["url"], []
         for q in range(epoca(desde), epoca(turno()) + 1):
             for i in json.loads(r.get(f"{base}/v1/finales?epoca={q}&tipo=recibo"))["ids"]:
-                x = json.loads(c2.b64(json.loads(r.get(f"{base}/v1/objetos/{i}"))["c"]))
+                try:
+                    x = json.loads(c2.b64(json.loads(r.get(f"{base}/v1/objetos/{i}"))["c"]))
+                except urllib.error.HTTPError as e:
+                    if e.code != 425:  # los del turno que acaba de pasar no se enseñan todavía
+                        raise
+                    continue
                 l += [(x["nodo"], x["manifiesto"])] if x["turno"] >= desde else []
         return l
     r.espera("los puestos tienen trabajos de los dos voluntarios, hechos ya con ella", lambda: len({q for q, m in recibos() if m == sha}) == VOLUNTARIOS, 40 * dia)

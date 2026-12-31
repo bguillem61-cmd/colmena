@@ -49,7 +49,7 @@ func (r unaAprobada) traer(_ context.Context, sha, _ string) ([]byte, error) {
 // La red pasa a otra IA y la gente pregunta justo entonces: antes, en ese mismo instante y mientras se abre la nueva, que tarda más de lo que una puerta espera a un equipo
 // que calla. Todas las preguntas se contestan: esperan en las puertas. Antes, el equipo desaparecía mientras la abría, y las que esperaban fallaban.
 func TestPreguntarMientrasCambiaLaIA(t *testing.T) {
-	const rondas, tarda, ausente = 1, 4 * time.Second, 1500 * time.Millisecond // turnos de tres segundos
+	const rondas, tarda, ausente = 1, 6 * time.Second, 2500 * time.Millisecond // turnos de tres segundos
 	red := falsos.NuevaRed(1, rondas, 2, 20)
 	red.Red.Contratos.Registro = "0x" + strings.Repeat("ee", 20)
 	man, camp := red.Manifiesto, red.Campana
