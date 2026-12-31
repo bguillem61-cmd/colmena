@@ -12,7 +12,7 @@ El orden y cómo saber que cada uno ha salido bien están en PASOS.md.
   ensayo.py contratos PERFIL [--si]     crea los contratos y junta la red
   ensayo.py contratos definitivo [--huella H --frase "…" --si]    la moneda de verdad: sin --si dice lo que falta y lo que costaría
   ensayo.py orden [--simulacro S=TIPO:SEGUNDOS] [--firman K2,K3] [--primero S] [--permitir ACCION.json [--aunque-no-cumpla]] [--vetar 0x…]
-                                        firma la orden, la da a un servidor y, si contesta bien, a los demás. Con --permitir sus puestos
+                                        firma la orden y la da de uno en uno: al siguiente, si el anterior contesta bien. Con --permitir sus puestos
                                         pueden firmar esa decisión, y con --vetar la paran (red silla accion)
   ensayo.py mirar                       salud, orden, puestos, pagos y si llega el dinero de las comisiones
 
@@ -589,7 +589,7 @@ def esperar_bien(i, num, perfil):
 
 
 def orden(simulacros, firman, primero, permitir=(), vetar=(), sin_cumplir=False):
-    """Primero a un solo servidor. Solo si ese contesta bien desde fuera, a los demás."""
+    """De uno en uno: al siguiente solo cuando el anterior la ha aplicado y contesta bien desde fuera. Con dos parados a la vez no quedarían los seis puestos que hacen falta para firmar."""
     c, perfil = conf(), leer("vigente.json", {}).get("perfil")
     if set(altas()) != set(c["servidores"]):
         sys.exit("todavía no contestan todos los servidores: ensayo.py encender")
@@ -600,16 +600,19 @@ def orden(simulacros, firman, primero, permitir=(), vetar=(), sin_cumplir=False)
         if not m or m[1] not in c["servidores"] or m[2] not in AVERIAS or not 0 < int(m[3]) <= 3600:
             sys.exit(f"no entiendo la avería «{x}»: es SERVIDOR=TIPO:SEGUNDOS, de hasta 3600 segundos. Tipos: " + ", ".join(AVERIAS))
         averias[m[1]] = (m[2], int(m[3]))
-    # Se empieza por uno que no conteste a personas: si algo va mal, nadie se queda a medias.
-    primero = primero or next((i for i, s in c["servidores"].items() if not s.get("contesta")), next(iter(c["servidores"])))
+    if primero and primero not in c["servidores"]:
+        sys.exit(f"no hay ningún servidor «{primero}»")
+    # El que contesta a personas, el último: si algo va mal, nadie se queda a medias.
+    cola = sorted(c["servidores"], key=lambda i: (i != primero, bool(c["servidores"][i].get("contesta"))))
     mas = decidir(permitir, vetar, sin_cumplir)
     o, fich = base_orden()
-    num = dar(o, fich | mas, [primero], {}, firman)
-    if por := esperar_bien(primero, num, perfil):
-        sys.exit(f"la orden {num} no ha ido bien en {primero}: {por}.\nNo se ha dado a los demás, que siguen como estaban.")
-    print(primero, "va bien con la orden", num)
-    num = dar(o, fich, [], {i: {"tipo": t, "desde": int(time.time()) + 180, "segundos": seg} for i, (t, seg) in averias.items()}, firman)
-    mal = {i: por for i in c["servidores"] if (por := esperar_bien(i, num, perfil))}
+    for n, i in enumerate(cola, 1):
+        t, todos = time.time(), n == len(cola)
+        num = dar(o, fich | mas, [] if todos else cola[:n], {x: {"tipo": q, "desde": int(t) + 180, "segundos": seg} for x, (q, seg) in averias.items()} if todos else {}, firman)
+        if por := esperar_bien(i, num, perfil):
+            sys.exit(f"la orden {num} no ha ido bien en {i}: {por}." + (f"\nYa la llevan bien: {', '.join(cola[:n - 1])}." if n > 1 else "") + ("" if todos else "\nNo se ha dado a los demás, que siguen como estaban."))
+        print(f"{i} va bien con la orden {num}: {time.time() - t:.0f} s", flush=True)
+    mal = {i: por for i in cola[:-1] if (por := esperar_bien(i, num, perfil))}  # que todos sepan ya cuál es la última
     if mal:
         sys.exit("\n".join(f"{i}: {x}" for i, x in mal.items()))
     print("todos van bien con la orden", num)

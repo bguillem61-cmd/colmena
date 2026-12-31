@@ -85,12 +85,34 @@ class Red(unittest.TestCase):
             raise OSError("no contesta (simulado)")
         return b"ok" if u.endswith("/v1/salud") else json.dumps({"problemas": [], "version": "x"}).encode()
 
-    def test_primero_a_uno_y_luego_a_todos(self):
+    def test_de_uno_en_uno(self):
+        """Con dos servidores parados a la vez no quedan los seis puestos que hacen falta para firmar."""
         ensayo.orden(["a=parar:60"], [], "")
-        self.assertEqual([o["solo"] for o in self.dadas], [["b"], []])  # «a» contesta a personas: nunca es el primero
-        self.assertEqual([o["num"] for o in self.dadas], [1, 2])
-        self.assertEqual([list(o["simulacro"]) for o in self.dadas], [[], ["a"]])  # la avería, una sola vez
-        self.assertEqual(self.dadas[0] | {"num": 0, "solo": 0, "simulacro": 0, "caduca": 0}, self.dadas[1] | {"num": 0, "solo": 0, "simulacro": 0, "caduca": 0})
+        self.assertEqual([o["solo"] for o in self.dadas], [["b"], ["b", "c"], []])  # «a» contesta a personas: siempre el último
+        self.assertEqual([o["num"] for o in self.dadas], [1, 2, 3])
+        self.assertEqual([list(o["simulacro"]) for o in self.dadas], [[], [], ["a"]])  # la avería, una sola vez
+        igual = [o | {"num": 0, "solo": 0, "simulacro": 0, "caduca": 0} for o in self.dadas]
+        self.assertEqual(igual, [igual[0]] * 3)
+        self.dadas.clear()
+        ensayo.orden([], [], "c")
+        self.assertEqual([o["solo"] for o in self.dadas], [["c"], ["c", "b"], []])
+        with self.assertRaises(SystemExit) as x:
+            ensayo.orden([], [], "z")
+        self.assertIn("no hay ningún servidor «z»", str(x.exception))
+
+    def test_si_falla_uno_los_que_quedan_no_se_tocan(self):
+        self.rotos.add("c")
+        with self.assertRaises(SystemExit) as x:
+            ensayo.orden([], [], "")
+        self.assertIn("la orden 2 no ha ido bien en c: la versión nueva no arranca ahí", str(x.exception))
+        self.assertIn("Ya la llevan bien: b.\nNo se ha dado a los demás", str(x.exception))
+        self.assertEqual((self.van["a"], self.van["b"]), (0, 2))
+        self.dadas.clear()
+        self.rotos = {"a"}
+        with self.assertRaises(SystemExit) as x:
+            ensayo.orden([], [], "")
+        self.assertIn("Ya la llevan bien: b, c.", str(x.exception))
+        self.assertNotIn("los demás", str(x.exception))
 
     def test_todos_piden_los_puestos_que_queden_libres(self):
         ensayo.guardar("vigente.json", {"perfil": "ensayo-publico"})
@@ -314,7 +336,7 @@ class Red(unittest.TestCase):
         ensayo.orden([], [], "", [str(TMP / "vigencia-1/accion.json")])
         self.assertIn("lo que hará si se hace", self.sale.getvalue())  # quien da la orden ve lo que permite
         self.assertEqual(corre.call_args.args[1:4], ("silla", "accion", "ver"))
-        self.assertEqual([o["decisiones"] for o in self.dadas], [{"permitidas": [vig], "vetar": []}] * 2)
+        self.assertEqual([o["decisiones"] for o in self.dadas], [{"permitidas": [vig], "vetar": []}] * 3)
         self.assertEqual({n: b for n, b in publicado.items() if n.startswith("vigencias/")}, {"vigencias/1/vigencia-1.json": b"la vigencia", "vigencias/1/cd": "la campaña".encode()})
         for a in self.ultima["args"].values():
             self.assertIn("--vetar-lo-que-no-conozca", a)
@@ -437,7 +459,7 @@ class Red(unittest.TestCase):
         self.reloj += 75 * 86400
         with self.assertRaises(SystemExit) as x:
             ensayo.mirar()
-        self.assertIn("c: va por la orden 1 y la última es la 2", str(x.exception))
+        self.assertIn("c: va por la orden 1 y la última es la 3", str(x.exception))
         self.assertIn("caduca pronto", str(x.exception))
 
     def test_mirar_avisa_antes_de_que_un_servidor_se_llene(self):
@@ -519,7 +541,7 @@ class Red(unittest.TestCase):
         otra, self.sin_numero = ensayo.bajar, True
         mock.patch.object(ensayo, "bajar", lambda u, p=30: b'{"red":{"contratos":{"liquidador":"0xAA"}}}' if u.endswith("/v1/red") else otra(u, p)).start()
         ensayo.orden([], [], "")
-        self.assertEqual(len(self.dadas), 2)
+        self.assertEqual(len(self.dadas), 3)
         with self.assertRaises(SystemExit) as x:
             ensayo.mirar()
         self.assertIn("a: sin repuesto si fallan los nombres", str(x.exception))
@@ -755,6 +777,25 @@ class Nube(unittest.TestCase):
         self.assertEqual(pedido, [("POST", nube.Linode.base + "/b/resize", {"type": "medio", "migration_type": "warm", "allow_auto_disk_resize": True})])
         self.assertEqual(json.loads(f.read_text())["servidores"]["b"]["plan"], "medio")
 
+    def test_reiniciar_uno_recien_creado(self):
+        """Visto el 31-12-2026 con uno de Vultr: al crearlo todavía no tiene dirección, y reiniciarlo sin haberla mirado antes acababa en un error que no se entiende."""
+        self.addCleanup(mock.patch.stopall)
+        guardado = {"b": {"empresa": "linode", "id": "7", "ip": ""}}
+        mock.patch.object(nube, "leer", lambda: json.loads(json.dumps(guardado))).start()
+        mock.patch.object(nube, "guardar", guardado.update).start()
+        mock.patch.object(nube, "CONF", C).start()
+        mock.patch.object(nube.Linode, "ver", lambda s, i: ("", "provisioning")).start()
+        hecho = []
+        mock.patch.object(nube, "reiniciar", lambda i, s: hecho.append((i, s["ip"]))).start()
+        mock.patch.object(sys, "argv", ["nube.py", "reiniciar", "b"]).start()
+        with self.assertRaises(SystemExit) as x:
+            nube.main()
+        self.assertIn("b todavía no tiene dirección", str(x.exception))
+        nube.Linode.ver = lambda s, i: ("192.0.2.7", "running")
+        with contextlib.redirect_stdout(io.StringIO()):
+            nube.main()
+        self.assertEqual((hecho, guardado["b"]["ip"]), ([("b", "192.0.2.7")], "192.0.2.7"))
+
     def test_un_servidor_comprado_a_mano(self):
         """En OVH no hay orden que lo cree: se da una línea para pegar, y lleva dentro el mismo primer arranque que los demás."""
         self.addCleanup(mock.patch.stopall)
@@ -772,7 +813,7 @@ class Nube(unittest.TestCase):
         linea = next(x for x in "\n".join(dicho).splitlines() if x.startswith("echo "))
         self.assertTrue(linea.split(" ", 2)[2].startswith("| base64 -d | gunzip | sudo bash && echo HECHO || echo NO HA SALIDO BIEN") and "'" not in linea and '"' not in linea)
         self.assertEqual(gzip.decompress(base64.b64decode(linea.split()[1])).decode(), nube.texto("a", guardado["a"]["codigo"]))
-        self.assertLess(len(linea), 4096, "una ventana de órdenes corta las líneas más largas")
+        self.assertLess(len(linea), 4096 - 262, "una ventana de órdenes corta las líneas de 4096 letras, y con las claves y las direcciones de verdad esta ocupa unas 262 más")
         for mala in ("10.0.0.1", "hola"):
             with self.assertRaises((SystemExit, ValueError)):
                 manda("ip", "a", mala)
