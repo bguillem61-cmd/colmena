@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798683959,
-   "modo": "ya",
-   "orden": "export PIDE=98683959046; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; mkdir -p /w/ensena'; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98683959046\")'",
-   "paquete": "mandos/p2-1798683959.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "95b166e3ba5cac4f7d03e9693783fee53fff24d6b25fd30f5e2e24dd780916fd"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798684716,
    "modo": "ya",
    "orden": "export PIDE=98684707549; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'openssl smime -encrypt -aes256 -binary -outform DER -in /w/ensena/cartera.json -out /tmp/g4.der /w/verdad/rsa.crt && ls -la /tmp/g4.der'; python3 -c 'print(\"hecho 98684707549\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798684992.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "8645ce8aeea60a784bc104ecd348a9a013986b29482ef7abc9fade13b5444258"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798685072,
+   "modo": "ya",
+   "orden": "export PIDE=98685066650; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 2; python3 -c 'print(\"hecho 98685066650\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "d0664baa552fe97f434108b16f7c22ac95199662bccab908ab1b2811e96ce10c"
   }
  ]
 }
