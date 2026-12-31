@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798687002,
-   "modo": "ya",
-   "orden": "export PIDE=98687001628; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497 --arbitro --contesta; python3 -c 'print(\"hecho 98687001628\")'",
-   "paquete": "mandos/s1-1798687002.tgz",
-   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
-   "firma": "33e02a2fcee0c9450cc0aa1838c2d2a0d12e89a46bc6d64d9be34b33b24d0fc5"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798687100,
    "modo": "ya",
    "orden": "export PIDE=98687094956; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-?.log | tail -3 | cut -c1-220; grep -aE \"pagos entregados|cuentas publicadas\" /w/r/verdad/serv-?.log | tail -2 | cut -c1-260' 25; python3 -c 'print(\"hecho 98687094956\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "5440eb3e98fccb05c4accb3c2dc33724e2b1ee62ac9f0b1637674e00c83d710e"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798687397,
+   "modo": "ya",
+   "orden": "export PIDE=98687397128; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"anunci|vigencia\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\" | tail -2 | cut -c1-420; for i in 1 2 3 4 5 6 7 8 9; do curl -s -m 5 http://127.0.0.1:8101/a$i/v1/acciones 2>/dev/null | python3 -c \"import json,sys\nfor a in json.load(sys.stdin)[\\\"acciones\\\"]: print($i, [k for k in a[\\\"accion\\\"] if k in (\\\"nota\\\",\\\"vigencia\\\")], (a.get(\\\"por_que\\\") or \\\"firma\\\")[:220])\" 2>/dev/null; done' 25; python3 -c 'print(\"hecho 98687397128\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "233766901859e9130364d34a87ada9e041fcd6b2200297d1503bf87d7d498d88"
   }
  ]
 }
