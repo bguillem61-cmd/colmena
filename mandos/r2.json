@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r2",
-   "numero": 1798712524,
-   "modo": "ya",
-   "orden": "export PIDE=98712524213; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in 1 2 3; do date -u +%H:%M:%S; ls -la /w/ensena/bajadas | grep cea55 | cut -c20-90; sleep 5; done; tail -2 /w/r/verdad/ensena.log | cut -c1-200; for u in http://171-226-4-87.sslip.io:13253 http://1-34-114-64.sslip.io:62120; do curl -s -o /dev/null -m 6 -w \"$u %{speed_download}\\n\" $u/v1/ficheros/cea55eb444a85270baeb66d9887392a48353b219edaeea3572a159d13edf2590; done' 60; python3 -c 'print(\"hecho 98712524213\")'",
-   "paquete": "mandos/r2-1798712524.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "6328cd1a73646e61a73c287c826f118a7037f46373a31211a2b5c97d2fcd65d3"
-  },
-  {
-   "nombre": "r2",
    "numero": 1798712575,
    "modo": "ya",
    "orden": "export PIDE=98712574894; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; tail -1 /w/ensena/ensenar/registro.txt | cut -c1-160; ls -la /w/ensena/bajadas 2>/dev/null | grep -a parcial | cut -c20-60'; python3 -c 'print(\"hecho 98712574894\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r2-1798712987.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "586d47acd0ea6f6f83978bfa823aeec05e324db049edf8580e11e900fd210403"
+  },
+  {
+   "nombre": "r2",
+   "numero": 1798713053,
+   "modo": "ya",
+   "orden": "export PIDE=98713037172; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /w/r/guarda-r2.tgz; python3 -c 'print(\"hecho 98713037172\")'",
+   "paquete": "mandos/r2-1798713053.tgz",
+   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
+   "firma": "489908f50eb65bd5716a10c8d019b7405d7f04c8859ec225a20c960a4c37602e"
   }
  ]
 }
