@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798697676,
-   "modo": "ya",
-   "orden": "export PIDE=98697675748; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -34 /w/r/verdad/cont3.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 30; python3 -c 'print(\"hecho 98697675748\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e83e31d1253904607ca5bd8943bbf61bf9ad13497abb03d22d6413ea77c404f3"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798697790,
    "modo": "ya",
    "orden": "export PIDE=98697771704; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in 1 2; do curl -s -o /dev/null -m 20 -w '\"'\"'%{http_code} conecta %{time_connect} s, total %{time_total} s, %{speed_download} B/s\\n'\"'\"' http://142-126-82-146.sslip.io:35167/config; done; curl -s -o /dev/null -m 25 -w '\"'\"'baja parte: %{http_code} %{time_total} s %{speed_download} B/s\\n'\"'\"' '\"'\"'http://142-126-82-146.sslip.io:35167/parte.safetensors'\"'\"'' 50; python3 -c 'print(\"hecho 98697771704\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z1-1798698270.tgz",
    "sha": "721a96167135bc9a95c0a6b48eae21208f76b99ac6d2306e058d25d60706ffc3",
    "firma": "fb4a4e627fc0a05a2c2b253b859056d0bbf5fe38b346db5a4dc0cb791ba19da1"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798698289,
+   "modo": "ya",
+   "orden": "export PIDE=98698286589; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in $(seq 25); do curl -s -o /dev/null -m 5 -w '\"'\"'%{http_code}:%{time_total} '\"'\"' http://142-126-82-146.sslip.io:35167/config; sleep 1; done' 170; python3 -c 'print(\"hecho 98698286589\")'",
+   "paquete": "mandos/z1-1798698289.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "19eae78a19ea1186d4017a82fc3d91d5732b9f35d96e90db10635f4f88e2992d"
   }
  ]
 }
