@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798712847,
-   "modo": "ya",
-   "orden": "export PIDE=98712838040; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/mesa.log; grep -a '\"'\"'corregido\\|propongo\\|toca=\\|ERROR\\|WARN\\|hecha'\"'\"' /w/r/verdad/serv-a.log | tail -3 | cut -c12-300'; python3 -c 'print(\"hecho 98712838040\")'",
-   "paquete": "mandos/rn-1798712847.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "94af6782af1055949f91cab40401923b74a8ae3f1417ceed610f892bb3b7c739"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798712909,
    "modo": "ya",
    "orden": "export PIDE=98712906217; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/mesa.log; grep -a '\"'\"'corregido\\|propongo\\|toca=\\|ERROR\\|WARN\\|hecha\\|Reparto\\|reparto'\"'\"' /w/r/verdad/serv-a.log | tail -4 | cut -c12-300'; python3 -c 'print(\"hecho 98712906217\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798713091.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "62af6c6d223318395e9166eeb2fc5cf066f00c73e0df610afb9cd417af5a7fc4"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798713129,
+   "modo": "ya",
+   "orden": "export PIDE=98713128587; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a corregido /w/r/verdad/serv-a.log | tail -1 | cut -c12-300; rm -rf /w/g; mkdir -p /w/g; cp /w/r/verdad/*.log /w/g/; cp /w/mesa/mesas/*/historia.jsonl /w/mesa/mesas/*/mesa.json /w/mesa/mesas/*/apuntes.jsonl /w/mesa/mesas/*/sucesos.jsonl /w/g/ 2>/dev/null; tar czf /w/r/guarda-rn.tgz -C /w g; ls -la /w/r/guarda-rn.tgz' 60; python3 -c 'print(\"hecho 98713128587\")'",
+   "paquete": "mandos/rn-1798713129.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "2d4ead252c2a61aa715c3adc39934c9f581c1e8892e10922d3b642bee7c0f654"
   }
  ]
 }
