@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697089,
-   "modo": "ya",
-   "orden": "export PIDE=98697088971; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-5:])\ns=[l for l in open(d+\"sucesos.jsonl\")][-4:]; print([x[:220] for x in s])\nP' 30; python3 -c 'print(\"hecho 98697088971\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "19df0f5aff02a6311524d2b9dbee4b84eb7adffb596a92949b7d07b5c44dd1c3"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697146,
    "modo": "ya",
    "orden": "export PIDE=98697145562; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-5:])\nprint(json.load(open(d+\"estado.json\")).get(\"fuera\"))\nP' 30; python3 -c 'print(\"hecho 98697145562\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "81683c56a0b30a605dfb57a034a9b4565677da3a77befe441a5820f6fa0cc63b"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798697520,
+   "modo": "ya",
+   "orden": "export PIDE=98697520395; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,urllib.request\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-4:])\ne=json.loads(urllib.request.urlopen(\"http://127.0.0.1:8090/estado\").read()); print(e[\"paso\"],{k[:8]:(v[\"aportes\"],v[\"repasos\"],v[\"fuera\"],v[\"buenos\"]) for k,v in e[\"equipos\"].items()})\nP' 30; python3 -c 'print(\"hecho 98697520395\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "bd1c4aacff5ff9cc46b6fb14e5c48de3dbde15395d920e973e8f25d6d5eb9de5"
   }
  ]
 }
