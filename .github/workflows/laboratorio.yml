@@ -18,7 +18,7 @@ jobs:
       matrix:
         que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "servidor", "servidores-virtuales", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "encadenar", "ataques", "apagon", "apagon-solo-puerta"]') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.que == 'apagon-despacio' && 200 || 60 }}
+    timeout-minutes: ${{ matrix.que == 'apagon-despacio' && 200 || matrix.que == 'relevo' && 110 || 60 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -192,7 +192,7 @@ jobs:
               curl -fsSL --retry 5 -o "$RUNNER_TEMP/motor.tgz" https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-x64.tar.gz
               echo "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83  $RUNNER_TEMP/motor.tgz" | sha256sum -c
               mkdir "$RUNNER_TEMP/motor" && tar -xzf "$RUNNER_TEMP/motor.tgz" -C "$RUNNER_TEMP/motor"
-              LLAMA_DIR=$(dirname "$(find "$RUNNER_TEMP/motor" -name 'libllama.so*' | head -1)") $gra pruebas/relevo.py --dir "$SITIO";;
+              LLAMA_DIR=$(dirname "$(find "$RUNNER_TEMP/motor" -name 'libllama.so*' | head -1)") $gra pruebas/relevo.py --dia 36 --dir "$SITIO";;  # con días de 24 s, cuatro procesadores no dan para comprobar y corregir cada semana a tiempo, y a veces no salen dos exámenes seguidos
             dos-a-la-vez) $gra pruebas/dos_a_la_vez.py --dir "$SITIO";;
             cada-semana) $gra pruebas/cada_semana.py --dia 36 --dir "$SITIO";;
             nacer) $gra pruebas/nacer.py --conservar --dir "$SITIO";;
