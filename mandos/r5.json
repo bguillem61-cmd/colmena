@@ -35,6 +35,15 @@
    "paquete": "mandos/r5-1798708791.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "a6d7ece4ab39f264f0c11fda52f8df6b66789786e8381144829c20e04ea70e94"
+  },
+  {
+   "nombre": "r5",
+   "numero": 1798708905,
+   "modo": "ya",
+   "orden": "export PIDE=98708899825; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos 2>/dev/null | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708899825\")'",
+   "paquete": "mandos/r5-1798708905.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "9f5da728440b91ed7b0cff7fcdc826607ea41878850dcad8d327e0d2fa57f1bd"
   }
  ]
 }
