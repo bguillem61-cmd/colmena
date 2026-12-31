@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798697058,
-   "modo": "ya",
-   "orden": "export PIDE=98697057942; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/tramposo2.log | iconv -c -t ascii//TRANSLIT | cut -c1-250' 25; python3 -c 'print(\"hecho 98697057942\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e3183408602e5810f10322940d64941a9a0260f2db00b037e289f089b695c82d"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798698741,
    "modo": "ya",
    "orden": "export PIDE=98698741145; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py para tramposo2; python3 maquina.py sh 'rm -rf /tmp/persona /tmp/red3; mkdir -p /tmp/red3; cp /w/verdad/red.json /tmp/red3/; date -u +%H:%M:%S; python3 /w/verdad/pregunta.py /tmp/red3/red.json '\"'\"'¿Cuánto es 4.817 por 296? Da solo el resultado.'\"'\"' 600; date -u +%H:%M:%S; grep -a '\"'\"'puerta'\"'\"' /tmp/puente.log | tail -5 | cut -c1-200' 200; python3 -c 'print(\"hecho 98698741145\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "6079088fae78265ddca852ae7a59c0006106f503f461d1869d7232828fe0fe8e"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798699333,
+   "modo": "ya",
+   "orden": "export PIDE=98699329016; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 25; python3 -c 'print(\"hecho 98699329016\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "9612a3cc72a72889f0efd272b25d37cc6edb120938ce3a50316728b2f323e168"
   }
  ]
 }
