@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798692691,
-   "modo": "ya",
-   "orden": "export PIDE=98692690794; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py sh 'rm -rf /w/mesa/mesas; echo hecho'; python3 maquina.py lanza mesa -- colmena mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://123-21-167-89.sslip.io:40875 --puerto 8080 --puesto 1 --claves /w/serv/a --si -- --segundos 60 --minutos 24 --plazo 300 --relevo '{\"hasta\": 1798694083000}'; python3 -c 'print(\"hecho 98692690794\")'",
-   "paquete": "mandos/z1-1798692691.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "cb282bd9035b091be954f9434d3ccc2035596eb01fb00ea60840a4b0dfd24d4e"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798692758,
    "modo": "ya",
    "orden": "export PIDE=98692758032; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -5 /w/r/verdad/mesa.log | cut -c1-300' 25; python3 -c 'print(\"hecho 98692758032\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z1-1798692930.tgz",
    "sha": "aed162f5cfb6f75f0bc6a271938b6371199c9f871a1a21465fc9c6d2d121a132",
    "firma": "147fc8175422b2249657323ead616d9ccb7bdd3c97838866ba17c0d132e192e9"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798692956,
+   "modo": "ya",
+   "orden": "export PIDE=98692956379; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://123-21-167-89.sslip.io:40647 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://123-21-167-89.sslip.io:40559 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98692956379\")'",
+   "paquete": "mandos/z1-1798692956.tgz",
+   "sha": "a0b36cf541a73b7d43666b10441b1dc64f747a017e25b432487769b52fa77929",
+   "firma": "9b3768e8282baec16c6cc15cc726ac2bd9ba0bfab289b7fd77cfb8963a8d2da3"
   }
  ]
 }
