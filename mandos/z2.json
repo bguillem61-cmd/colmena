@@ -26,6 +26,15 @@
    "paquete": "mandos/z2-1798693767.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "1491b7165ce366d66cd0463784116ea1787dc7acfc43ab17b2ee45611efc401f"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798693867,
+   "modo": "ya",
+   "orden": "export PIDE=98693866852; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 142-126-82-146.sslip.io 35153=8101 35196=8103 35167=8090; python3 maquina.py claves a=0,1,2; python3 -c 'print(\"hecho 98693866852\")'",
+   "paquete": "mandos/z2-1798693867.tgz",
+   "sha": "c539402f2444b0842f945ccc655376837f1d5a63f90f3f73abb4f27d84415538",
+   "firma": "6066c96c8cf99a36811b50564f371a8f2158c58f2a96e3bfe234295d40cbd7ae"
   }
  ]
 }
