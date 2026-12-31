@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798681895,
-   "modo": "ya",
-   "orden": "export PIDE=98681882171; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-230; python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys,os\nc=json.load(open(sys.argv[1]+\"/mesa.json\")); print(c[\"id\"][:12],\"sigue\",str(c.get(\"sigue_a\"))[:12],\"minutos\",c[\"ajustes\"][\"minutos\"])\nf=sys.argv[1]+\"/diario.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, [y[:20] for y in x[\"apartados\"]])\nf=sys.argv[1]+\"/repasos.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP' 25; python3 -c 'print(\"hecho 98681882171\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "cc1177ac2f06eff5c8a8e207725b2434121109e717e116b3ed71f42c092a21a8"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798682189,
    "modo": "ya",
    "orden": "export PIDE=98682188773; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98682188773\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798682385.tgz",
    "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
    "firma": "537fc246079278791decedac70198c81f5642698f2a8653033034155c8a64f9f"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798682470,
+   "modo": "ya",
+   "orden": "export PIDE=98682465409; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/mesa.log | cut -c1-230' 25; python3 -c 'print(\"hecho 98682465409\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "8faa945435b13eef396b0011ae64cfa377f383641995f4fc390203a8fe2563b9"
   }
  ]
 }
