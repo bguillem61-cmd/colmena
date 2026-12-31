@@ -24,7 +24,8 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
   "puertas": ["https://…"],
   "puestos": [{"silla": 0, "dir": "0x…", "en_linea": true, "visto_ms": 1767023990000, "empresa": true,
                "desde_ms": 1767000000000, "caduca_ms": 1798536000000, "merito": false, "callado_desde_ms": 1767000000000}],
-  "epocas": [{"epoca": 12, "estado": "pagada", "u": "…", "cuentas": 3, "tareas": 120, "comprobado": 37, "ms": 1767023000000}],
+  "epocas": [{"epoca": 12, "estado": "pagada", "u": "…", "cuentas": 3, "tareas": 120, "comprobado": 37, "ms": 1767023000000,
+               "ensenar": {"u": "…", "cuentas": 3, "fichas": 14627591, "mejora": 4210}}],
   "control": {"puestos_ajenos": 0, "puestos": 9, "para_publicar": 6, "para_frenar": 3, "aviso": "…"},
   "incidencias": [{"ms": 1767010000000, "fin_ms": null, "texto": "El puesto 3 …"}]
 }
@@ -36,6 +37,8 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
   puede frenar), `pagada`, `sin_informe` (no cobró nadie: menos cuentas con trabajo comprobado que el mínimo. La semana se
   cierra igual, y lo de esa semana ya no se paga). `comprobado`: de cada 100 puntos que se podían cobrar en ese periodo, cuántos
   son de trabajos que un árbitro u otro ordenador ha repetido. Falta si no se sabe o si no hubo trabajo. En los que siguen abiertos aún puede subir.
+  `ensenar`: la parte de la semana que se crea por enseñar al modelo. `u`, cuántas de las `u` de la semana; `cuentas`, cuántas enseñaron; `mejora`, lo que mejoró según la nota, en
+  milésimas de punto, y falta si no la hubo. Falta entera si nadie enseñó o en esa red no se paga. Solo se enseña de las semanas publicadas o pagadas.
 - `puerta.responsable`: si la dirección que sirve la página no está en `red.puertas`, la web lo dice antes de la primera
   pregunta, entre comillas. Vacío: «no dice quién lo lleva». Solo cuenta la dirección: `dir` es pública y un intermediario la copia.
 - `puertas`: las demás puertas que le han contestado a esta en los últimos minutos, 50 como mucho. Si falta (un programa anterior), se pregunta a

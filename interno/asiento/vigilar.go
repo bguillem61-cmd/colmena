@@ -337,7 +337,7 @@ func (a *Asiento) apuntarTexto(e uint32, datos []byte, estado string) error {
 			s.Ms = a.ahora().UnixMilli()
 		}
 		s.Estado, s.Puntos, s.Datos, s.U, s.Cuentas, s.Motivo = estado, r.Puntos, hex.EncodeToString(datos), r.Unidades.String(), len(r.Pagos), ""
-		s.SinPuntos = r.SinPuntos()
+		s.SinPuntos, s.Ensenar = r.SinPuntos(), deEnsenar(r.Ensenado)
 		if s.Minimo = r.Minimo(); s.Minimo {
 			s.Cuentas, s.Motivo = 0, "no llegó a haber bastantes cuentas con trabajo comprobado"
 		}

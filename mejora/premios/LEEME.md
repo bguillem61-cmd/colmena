@@ -1,6 +1,9 @@
 # Premiar a quien enseña al modelo
 
-Reparte las monedas de una semana entre quienes le enseñaron, leyendo los registros de la carrera. **Es una simulación:** la cadena es de mentira,
+Aquí hay dos cosas. **[La semana](#la-semana)** es lo que usa la red: lo que enseñó cada cuenta sale de la cadena de una carrera abierta y entra en las mismas cuentas que lo demás.
+Lo de antes, que es lo que viene primero, paga una carrera suelta y sirve para probar las reglas.
+
+`python3 -m premios` reparte las monedas de una semana entre quienes le enseñaron, leyendo los registros de la carrera. **Es una simulación:** la cadena es de mentira,
 está solo en este ordenador y estas monedas no valen nada. Los contratos son los definitivos, sin tocar: solo ven «cuenta, monedas, uso».
 
 ```sh
@@ -63,21 +66,46 @@ la dirección de un examen oculto, entre −1 y 1. Negativo o sin medir vale 0. 
 Solo se recomienda si en dos medidas distintas (`--casos`) ordena bien cuatro aportes conocidos: el bueno, por encima de cero; el hecho al azar, el copiado y el falso, sin llegar a
 la décima parte del bueno.
 
+## La semana
+
+Lo que hace la red de verdad. El protocolo ([sección 5](../../spec/PROTOCOLO.md), «Lo que se enseña al modelo») dice qué fija la propuesta y qué mira cada puesto. Lo que cambia respecto a las reglas de arriba:
+
+- Los equipos firman con su cuenta y se llaman como ella: no hay lista. Los aportes, los repasos y a quién se echa salen de `apuntes.jsonl` (`enjambre/cadena.py`), no de los otros ficheros. Cada apunte lleva
+  el sha256 del anterior y el de lo que escribió cada equipo, así que dicho cuál es el último, no queda nada que elegir.
+- De una semana son los pasos cerrados en ella. Los repasos y las expulsiones cuentan hasta ese último apunte, que es de como mucho diez días después: así se paga con lo que se supo después.
+- Antes de contar se vuelven a poner **todas** las notas (`python3 -m enjambre.cadena comprobar`). Quien puso alguna que no es no cobra nada esa semana.
+- T, M y lo que cobra cada cual van en las líneas `n` y `e` del resumen de siempre, y se suma a lo que cada cuenta gane por lo demás.
+
+```sh
+cd mejora
+python3 -m premios.semana CARPETA ÚLTIMO DESDE HASTA [malas.json]      # {cuenta: unidades}, contadas desde la cadena
+python3 -m premios.semana receta mesa.json                             # el sha256 que dice qué carreras se pagan: va en red.json, perfil.ensenar.receta
+python3 -m premios.ramas mesa.json UNA/apuntes.jsonl OTRA/apuntes.jsonl   # si la carrera se partió en dos, cuál es la buena
+python3 -m premios.nota preparar | comprobar                           # la nota de una semana: del examen a «mejora» (con --help se explica)
+```
+
+El otro contador está en Go (`interno/premios/registros.go`), escrito aparte. `python3 pruebas/diferencial.py carreras 5000 1` los compara con carreras inventadas y estropeadas al azar, y
+`python3 pruebas/diferencial.py 3000 1`, con semanas enteras. `pruebas/semana_ensenada.py` lo hace todo en una cadena local con los contratos definitivos: nueve puestos, tres equipos honrados, uno que hace trampas
+y uno que pone notas falsas; con `--oficial`, además, lo aprendido pasa a ser el modelo de todos y se enseña otra vez desde ahí.
+
+**Lo que ocupa.** Lo que escriben los equipos son 3,9 bytes por ficha, y 0,44 comprimido (carrera de cuatro equipos del 30 de diciembre: 14,6 millones de fichas, 57 MB, 6,5 comprimidos). Los puestos lo guardan comprimido. Volver a poner
+las notas cuesta 0,4 milésimas de segundo cada una: 5.352 notas de esa carrera, en 2,2 segundos y ninguna distinta.
+
 ## Sin nosotros
 
 Nada de esto pide una clave, un servidor ni una cuenta nuestra: los registros son públicos, cualquiera rehace las cuentas con cualquiera de los dos programas, las publican seis de los nueve
-puestos, que se ganan trabajando, y cobrar lo puede enviar cualquiera. La lista sobra en cuanto cada equipo firme con su cuenta y se llame como ella, que hoy el enjambre no lo hace. Mientras la haya,
-cada línea tiene que llevar la firma de esa cuenta: si no, alguien podría apuntar a otro como suyo y hacer trampas para que le expulsen.
+puestos, que se ganan trabajando, y cobrar lo puede enviar cualquiera. En una carrera abierta la lista sobra: cada equipo firma con su cuenta y se llama como ella. En las de antes, cada línea de la lista
+tendría que llevar la firma de esa cuenta: si no, alguien podría apuntar a otro como suyo y hacer trampas para que le expulsen.
 
 ## Lo que esto no arregla
 
 - **La suerte del repaso.** Con menos del 10 % repasado se pierde trabajo bien hecho. Sorteando uno de cada diez con los aportes de las carreras de hoy, un honrado cobra de media dos tercios, y uno
   de cada cinco, nada. Con el plan de la siguiente (uno seguro y un 15 % al azar), el 89 %. Repasando uno de cada cinco aportes seguidos de cada equipo, el 99,7 %.
-- **Las notas las pone cada equipo.** Aquí no se vuelven a corregir: quien las cambia solo cae cuando le repasan.
+- **Las notas las pone cada equipo.** `python3 -m premios` no las vuelve a corregir: quien las cambia solo cae cuando le repasan. En «La semana» sí se corrigen todas.
 - **Se paga por ficha,** así que compensa alargar las respuestas mientras el repaso no lo note. Y repasar a otros no se paga: es un rato que no se cobra.
 - **Repartirse en varias cuentas** no da más que el redondeo (unos pocos wei), pero si pillan a una las demás siguen. Y dos cuentas de la misma persona pueden tocarse al repasar.
-- **Una raíz por semana.** El contrato solo admite una: para pagar esto a la vez que el trabajo de ahora hay que juntar los dos en las mismas cuentas y decidir cómo se parten las monedas.
-- **La meta y la cuarta parte sin mejora** son propuestas. Las decide la persona dueña antes de abrir nada.
+- **Una raíz por semana.** El contrato solo admite una. Por eso en «La semana» esto va en las mismas cuentas que el trabajo de siempre: 700 de cada 1.000 partes, y lo que no se crea en una no pasa a la otra.
+- **La meta, las 700 partes y la cuarta parte sin mejora** son propuestas. Las decide la persona dueña antes de abrir nada.
 
 ## Cada programa por su lado
 

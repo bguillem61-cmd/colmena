@@ -274,8 +274,9 @@ están en su lista. `M` son las milésimas de punto que mejoró el modelo según
 
 Si el modelo no mejora se crea la cuarta parte; con 10 puntos o más, todo.
 
-**Qué carrera se paga.** Tiene que seguir la receta: el sha256 de sus ajustes sin lo que cambia cada vez (`id`, `azar`, `nombre`, `banco`, `ejercicios`, `parte_de`, `carreras`, `extras`, `ajustes.minutos`,
-`ajustes.pasos_max`, `ajustes.equipos_al_empezar`, `ajustes.espera_equipos`, `relevo.primera` y `relevo.desde`), en JSON sin espacios y con los nombres por orden. Y partir (`parte_de`) de lo ya aprendido que
+**Qué carrera se paga.** Tiene que seguir la receta: el sha256 de sus ajustes sin lo que puede cambiar cada vez, en JSON sin espacios y con los nombres por orden. Lo que se quita: `id`, `azar`, `nombre`, `banco`,
+`ejercicios`, `parte_de`, `carreras`, `extras`, `relevo.primera` y `relevo.desde`; de `ajustes`, cuánto dura (`minutos`, `pasos_max`, `equipos_al_empezar`, `espera_equipos`) y a qué ritmo (`segundos`, `vuelta`, `huecos`, `atraso`,
+`silencio`, `plazo`, `lr`, `subida`, `pasos`, `apartar`, `copia_cada`, `guardar`). Queda fijo lo que decide qué se paga: respuestas y su tamaño, cuánto se repasa y con qué se da por bueno, y el modelo. Y partir (`parte_de`) de lo ya aprendido que
 se usara en algún turno de la época: el `parche` de un manifiesto en vigor, o nada si no lleva. El motor abre un fichero (`parche.sha256`) y una carrera sigue desde otro con los mismos números, el que
 salió de entrenar: su sha256 va en `parche.aprendido`.
 - Si la semana tiene nota aprobada, es la carrera de la nota, y su cadena tiene que pasar por el apunte que se examinó.

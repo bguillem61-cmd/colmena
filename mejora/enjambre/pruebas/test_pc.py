@@ -171,9 +171,12 @@ def test_escribe_aprende_y_otro_le_da_la_razon(taller):
     assert t.esc.rapido and cab["grupos"] and np.linalg.norm(g) > 0 and all(y["x"] != "eog" or y["z"] in t.man["fin"] for q in cab["respuestas"] for y in q["r"])
     r, h = t.repasar(json.loads(json.dumps(cab)))
     assert r["notas_iguales"] == 1.0 and r["cambiadas"] == cab["cambiadas"] and float(g @ h / np.linalg.norm(g) / np.linalg.norm(h)) > 0.999
+    filas = t._filas(0, cab["huecos"], cab["respuestas"])
+    suyas = (t.lejanias(filas) > pc.HOLGURA).mean()
+    assert cab["cambiadas"] == pytest.approx(min(1, pc.VECES * max(0, round(suyas * cab["posiciones"]) - pc.PERDONADAS) / cab["posiciones"]), abs=1e-4)
     t.poner(pq.plano_inicial(t.formas, t.azar))  # con otro añadido, lo escrito no se reconoce
     otra, _ = t.repasar(cab)
-    assert otra["cambiadas"] > 2 * cab["cambiadas"], (otra, cab["cambiadas"])
+    assert (t.lejanias(filas) > pc.HOLGURA).mean() > 5 * suyas and otra["cambiadas"] == 1.0, (otra, suyas)
 
 
 def test_el_escritor_rapido_y_el_servidor_escriben_lo_mismo(taller):

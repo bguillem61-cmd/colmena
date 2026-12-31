@@ -52,7 +52,7 @@ func correrMesa(ctx context.Context, args []string) error {
 	de := op.String("de", "", "de qué mesa copiar, o varias separadas por comas. Sin esto, las busca sola")
 	puesto := op.Int("puesto", 0, "firma con la llave de este puesto, del 1 al 9, en vez de con tu cartera")
 	carpetaClaves := op.String("claves", "", "con --puesto: la carpeta del servidor donde está claves.json")
-	abrir := op.Bool("abrir", false, "abre una carrera nueva en vez de seguir otra. Sus opciones van detrás de «--»: red mesa --abrir --url … -- --config … --manifiesto … --banco … --azar …")
+	abrir := op.Bool("abrir", false, "abre una carrera nueva en vez de seguir otra. Todo lo demás lo pone el programa: el modelo de la red, lo que ya ha aprendido, ejercicios nuevos y los ajustes con los que se paga. Para cambiar algo, escríbelo detrás de «--»: red mesa --abrir --url … -- --minutos 60")
 	si := op.Bool("si", false, "acepta el aviso sin preguntar")
 	prueba := op.String("prueba", "", "solo para pruebas: fichero JSON con otro Python")
 	if err := leer(op, args); err != nil {
@@ -66,8 +66,8 @@ func correrMesa(ctx context.Context, args []string) error {
 		return malUso("falta --url http://IP:PUERTO: cómo se llega a esta mesa desde internet")
 	case err != nil || !mesas.Direccion(u.String(), true):
 		return malUso("esa --url no vale: tiene que ser como http://1.2.3.4:8080")
-	case *abrir != (len(crear) > 0):
-		return malUso("«--abrir» y las opciones de la carrera detrás de «--» van juntas")
+	case len(crear) > 0 && !*abrir:
+		return malUso("lo que va detrás de «--» son opciones para una carrera nueva: hace falta también --abrir")
 	case *puesto < 0 || *puesto > tipos.NumPuestos || (*puesto > 0) != (*carpetaClaves != ""):
 		return malUso("«--puesto», del 1 al %d, y «--claves CARPETA» van juntos", tipos.NumPuestos)
 	}
@@ -130,7 +130,8 @@ func correrMesa(ctx context.Context, args []string) error {
 			return err
 		}
 	} else {
-		guia := guiaDe(*red, carpeta, slog.New(slog.NewTextHandler(registro.Writer(), nil)))
+		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
+		guia := guiaDe(*red, carpeta, reg)
 		if c.Buscador, _, err = buscadorDe(red, cruda, fijas, guia); err != nil {
 			return err
 		}
@@ -141,6 +142,19 @@ func correrMesa(ctx context.Context, args []string) error {
 				return err
 			}
 			_, err = mesas.Anunciar(ctx, h, algunas(guia), s)
+			return err
+		}
+	}
+	if *abrir {
+		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
+		if red == nil {
+			c.Serie, err = serieSinRed()
+		} else {
+			vig := nuevoSeguidorDe(*red, carpeta, reg)
+			mirarModelos(ctx, vig, reg)
+			c.Serie, err = serieDe(ctx, *red, vig, traerDe(*red, carpeta, reg), puertasSabidas(*red, carpeta, reg))
+		}
+		if err != nil {
 			return err
 		}
 	}

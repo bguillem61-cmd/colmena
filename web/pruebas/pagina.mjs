@@ -1095,7 +1095,7 @@ test("programa: enseñar a la IA, con su aviso, su avance, la pausa y el borrado
     // Donde no se puede, el sitio del botón dice por qué.
     prog.estado.sistema = "windows";
     Object.assign(en, { puede: false, motivo: "Enseñar todavía es solo para ordenadores con Linux y una tarjeta gráfica de NVIDIA.", otra: "x" });
-    await di(/Enseñar todavía es solo para ordenadores con Linux y una tarjeta gráfica de NVIDIA\.\s+Sí puedes ayudar de la otra forma/);
+    await di(/Enseñar todavía es solo para ordenadores con Linux y una tarjeta gráfica de NVIDIA\.\s+Si tiene memoria bastante, sí puedes ayudar de la otra forma/);
     assert.equal(await caja.getByRole("button").count(), 0);
     await p.foto(`ensenar-windows-${n}`, { fullPage: true });
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "la página se sale por un lado");

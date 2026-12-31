@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "revisado": "2026-12-30",
+  "revisado": "2026-12-31",
   "nota": "Escrito a mano. Solo hechos comprobados y con fecha. simulacros e incidencias: {fecha, texto:{es,en}, resultado:{es,en}}. Si algo no se ha hecho, no se pone. «si» dice qué dato hace falta para afirmar algo: «red» (hay una red abierta), «definitiva» (y no es una prueba), «puestos» (los servidores dicen que los 9 son nuestros), «cerrada» (el contrato dice que la moneda aún no se puede enviar y nadie ha anunciado cuándo), «sin_pagos» (dice que aún no se ha pagado ninguna semana) o «claves» (hay 3 claves de firma; lo pone construir.mjs en «datos»). Si ese dato dice que no, se enseña «no»; si no se sabe, «sin datos» o «todavía no hay ninguna red abierta». sin_empresa: qué seguiría y qué se pararía si faltáramos, y cómo lo sabemos.",
   "clases": [
     {
@@ -19,6 +19,11 @@
         {
           "es": "Cualquiera puede repetir las cuentas y el trabajo de otro ordenador.",
           "en": "Anyone can repeat the accounts and another computer's work.",
+          "si": "red"
+        },
+        {
+          "es": "Cualquiera puede enseñar a la IA, contestar o poner un servidor, sin pedir permiso.",
+          "en": "Anyone can teach the AI, answer questions or run a server, without asking permission.",
           "si": "red"
         },
         {
@@ -42,6 +47,10 @@
         {
           "es": "La revisión del trabajo: aún medimos sus márgenes. Un trabajo dudoso no se paga, pero no quita monedas de otras semanas.",
           "en": "The checking of work: we are still measuring its margins. Doubtful work is not paid, but it takes no coins from other weeks."
+        },
+        {
+          "es": "Enseñar a la IA entre muchos. Lo hemos probado con ordenadores que alquilamos nosotros, no con gente que no se conoce.",
+          "en": "Teaching the AI together. We have tested it on computers that we rented, not with people who do not know each other."
         }
       ]
     },
@@ -66,8 +75,8 @@
           "en": "A lawyer's review of the legal texts."
         },
         {
-          "es": "Que la red funcione entera sin nosotros. Comprobar el trabajo y pagarlo podría seguir. Contestar preguntas de otras personas, no.",
-          "en": "The whole network running without us. Checking and paying for work could go on. Answering other people’s questions could not."
+          "es": "Que la red funcione entera sin nosotros. Comprobar el trabajo y pagarlo podría seguir. Contestar y enseñar, solo si otra gente pone sus ordenadores, y hoy nadie más lo hace.",
+          "en": "The whole network running without us. Checking and paying for work could go on. Answering and teaching, only if other people put in their computers, and today nobody else does."
         }
       ]
     }
@@ -185,6 +194,36 @@
     },
     {
       "parte": {
+        "es": "Enseñar a la IA",
+        "en": "Teaching the AI"
+      },
+      "hoy": {
+        "es": "Puede hacerlo cualquiera que tenga la tarjeta gráfica que hace falta. Lo que sabe hoy se lo enseñaron cuatro ordenadores que alquilamos. La mesa que junta lo aprendido es nuestra. Cualquiera puede poner otra.",
+        "en": "Anyone with the graphics card it takes can do it. What it knows today was taught by four computers that we rented. The hub that puts together what is learned is ours. Anyone can run another."
+      },
+      "si": "red",
+      "fin": {
+        "es": "casi todo se lo enseñe gente de fuera y haya mesas de otras personas.",
+        "en": "outsiders do most of the teaching and other people run hubs."
+      }
+    },
+    {
+      "parte": {
+        "es": "La nota que dice si la IA ha mejorado",
+        "en": "The mark that says whether the AI has improved"
+      },
+      "hoy": {
+        "es": "La aprueban 6 de los 9 puestos, con 7 días de aviso. Antes de firmar, cada uno vuelve a corregir las respuestas publicadas.",
+        "en": "6 of the 9 seats approve it, with 7 days of notice. Before signing, each one marks the published answers again."
+      },
+      "si": "red",
+      "fin": {
+        "es": "la mayoría de los puestos sea de fuera.",
+        "en": "most of the seats belong to outsiders."
+      }
+    },
+    {
+      "parte": {
         "es": "Las versiones nuevas del programa",
         "en": "New versions of the program"
       },
@@ -242,8 +281,8 @@
     },
     "sigue": [
       {
-        "es": "Los pagos. Pasado un tiempo sin señales nuestras, seis personas que ya hayan cobrado pueden ocupar los puestos. Pagan también lo que quedó pendiente. Sus ordenadores tienen que poder con la IA, porque comprueban el trabajo de los demás.",
-        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. They also pay what was left pending. Their computers must be able to run the AI, because they check everyone else's work."
+        "es": "Los pagos. Pasado un tiempo sin señales nuestras, seis personas que ya hayan cobrado pueden ocupar los puestos. Pagan también lo que quedó pendiente. Sus ordenadores tienen que poder con la IA grande, porque comprueban el trabajo de los demás.",
+        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. They also pay what was left pending. Their computers must be able to run the big AI, because they check everyone else's work."
       },
       {
         "es": "Las cuentas de todas las semanas. Las guarda cada ordenador que ayuda, y basta con que las conserve uno.",
@@ -272,6 +311,10 @@
       {
         "es": "Contestar preguntas de otras personas, si nadie más se ha ofrecido. Cualquiera puede hacerlo sin nosotros, pero hoy nadie más lo hace.",
         "en": "Answering other people's questions, if nobody else has offered to. Anyone can do it without us, but today nobody else does."
+      },
+      {
+        "es": "Enseñar a la IA, si nadie más ha puesto una mesa. Si la hay, los equipos siguen en ella. Hoy nadie más la ha puesto.",
+        "en": "Teaching the AI, if nobody else runs a hub. If there is one, the teams carry on there. Today nobody else runs one."
       }
     ]
   },

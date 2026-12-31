@@ -13,12 +13,12 @@
   "solo_hasta": 1798928466
  },
  "codigo_copia": "",
- "tope_mes": 25,
+ "tope_mes": 45,
  "servidores": {
   "a": {
    "empresa": "ovh",
    "region": "",
-   "plan": "vps-2025-model4",
+   "plan": "24sk50-v1+ram-64g-ecc-2400-24sk50-v1",
    "imagen": "Ubuntu 24.04",
    "puestos": [
     0,

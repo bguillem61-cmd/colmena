@@ -521,13 +521,21 @@ func Borrar(datos string, conModelo bool) (int64, error) {
 	if ocupado {
 		return 0, errors.New("ahora mismo se está enseñando: para primero")
 	}
-	if err == nil {
-		defer soltar()
-	} else if !errors.Is(err, os.ErrNotExist) {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return 0, err
 	}
 	antes := Ocupa(datos)
-	fallos := []error{os.RemoveAll(Carpeta(datos))}
+	var fallos []error
+	l, _ := os.ReadDir(Carpeta(datos))
+	for _, x := range l {
+		if x.Name() != ficheroCerrojo { // el cerrojo, al final y ya suelto: Windows no deja borrar un fichero abierto
+			fallos = append(fallos, os.RemoveAll(filepath.Join(Carpeta(datos), x.Name())))
+		}
+	}
+	if soltar != nil {
+		soltar()
+	}
+	fallos = append(fallos, os.RemoveAll(Carpeta(datos)))
 	for i := range ficha().Motor.Juegos {
 		fallos = append(fallos, os.RemoveAll(carpetaCUDA(datos, i)))
 	}

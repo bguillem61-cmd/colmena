@@ -102,7 +102,8 @@ type Estado struct {
 type Pago struct {
 	Epoca    uint32 `json:"epoca"`
 	Cantidad string `json:"cantidad"`
-	Estado   string `json:"estado"` // pendiente, listo, cobrado
+	Ensenar  string `json:"ensenar,omitempty"` // de esa cantidad, lo que es por enseñar al modelo
+	Estado   string `json:"estado"`            // pendiente, listo, cobrado
 	Ms       *int64 `json:"ms"`
 }
 

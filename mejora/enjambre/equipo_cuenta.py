@@ -71,7 +71,8 @@ class Guia:
         self.quejas: dict[str, tuple] = {}  # contra la que manda: (quién, qué, en qué mesa la he leído)
         self.oidas: set[str] = set()  # las quejas que ya he leído, por su firma
         self.leidas, self.miradas = {}, set()  # cuántas llevaba cada mesa cuando se las pedí; las que ya no hay que mirar más
-        self.tramposas: dict[str, int] = {}  # mesas pilladas, y cuántos apuntes de los suyos valen
+        self.tramposas: set[str] = set()  # mesas pilladas
+        self.malos: set[str] = set()  # pasos que no cuadran: para mí, como si no se hubieran publicado
         self.sentencia = (-1, "")  # en qué mandato he visto yo que la que manda no vale, y por qué
         self.tardios, self.no_valen, self.sin_trabajo = 0, 0, set()  # apuntes seguidos que llegan con su azar ya conocido; respuestas seguidas que no valen; pasos en los que no me ha dado trabajo
         self.recados, self.perito, self.peritando, self.oigo = rl.Recados(), None, False, False
@@ -136,12 +137,16 @@ class Guia:
         if not es:
             return
         if k < len(cad.es) and ca.doble(cad, cad.es[k].s, es[0].s):  # a la que firma dos veces lo mismo no se la sigue en la segunda, y se dice
-            if es[0].quien == cad.manda and es[0].c["mandato"] == cad.mandato and not self.tramposas.get(cad.manda):
-                self.tramposas[cad.manda], self.sentencia = len(cad.es), (cad.mandato, "firma dos apuntes para el mismo paso")
+            if es[0].quien == cad.manda and es[0].c["mandato"] == cad.mandato and cad.manda not in self.tramposas:
+                self.tramposas.add(cad.manda)
+                self.sentencia = (cad.mandato, "firma dos apuntes para el mismo paso")
                 self.quejarse(self.sentencia[1], dos=[cad.es[k].s, es[0].s])
             if not any(e.tipo == "relevo" for e in es):
                 return
-        if cad.manda in self.tramposas and es[0].c["mandato"] == cad.mandato and not any(e.tipo == "relevo" for e in es):  # lo que haga con lo que publique ya no valdrá con la que venga
+        if any(e.id in self.malos for e in es):
+            raise Falsa("lleva un paso que no cuadra")
+        # Lo que haga con lo que publique ella ya no valdrá con la que venga. Lo que hayan copiado las demás, sí: hay que ir por donde ellas para votar todos a la misma.
+        if h["cuenta"] == cad.manda and cad.manda in self.tramposas:
             raise rl.Paciencia("no sigo a una mesa que hace trampas: espero a la que se elija")
         antes, sigue, directo = cad.manda, k == len(cad.es), time.monotonic() - self.oida < self.r["margen"] / 2
         otra = cad.copia() if sigue else cad.hasta(k)
@@ -245,19 +250,18 @@ class Guia:
             if i in self.miradas:
                 continue
             if x := ca.probada(cad, c):
-                self.tramposas[cad.manda], self.sentencia = len(cad.es), (cad.mandato, x)
+                self.tramposas.add(cad.manda)
+                self.sentencia = (cad.mandato, x)
                 return x
             if "niega" in c:
                 self.miradas.add(i)
                 self._recado(c["niega"], url)
-            if c.get("apunte") in cad.sitios:
-                n = cad.sitios[c["apunte"]]
-                cuadra = False if q in self.fio else self._cuadra(c["apunte"])
+            if n := cad.sitios.get(c.get("apunte")):
+                cuadra = cad.es[n - 1].quien != cad.manda or (False if q in self.fio else self._cuadra(c["apunte"]))
                 if cuadra:
                     self.miradas.add(i)
                 elif cuadra is False:
-                    self.tramposas[cad.manda], self.sentencia = n - 1, (cad.mandato, "un paso no cuadra")
-                    return self.sentencia[1]
+                    return self._descartar(c["apunte"], n)
         if self.recados.por and (url := next(iter(self.urls()), "")):
             mandar = lambda ruta, x: me.entender(self.mesas.pedir(url, "POST", f"{ruta}?c={cad.carrera}", x, cuenta=self.cuenta, espera=max(2.0, self.r["calla"] / 2), desde=self.desde, tope=me.CORTA))
             if self.recados.pasar(cad, mandar):
@@ -266,6 +270,18 @@ class Guia:
         if self.tardios >= 3:
             return "publica sus pasos cuando ya se conoce el azar que los sortea"
         return "no contesta lo que tiene que contestar" if self.no_valen >= 3 else ""
+
+    def _descartar(self, apunte: str, n: int) -> str:
+        """Ese paso no vale. Vuelvo al último bueno, que es donde se han parado las mesas honradas: de ahí saldrá la rama de la que se elija, y si me quedara en la otra no la seguiría."""
+        with self.una:
+            cad = self.cad
+            self.malos.add(apunte)
+            self.tramposas.add(cad.manda)
+            self.sentencia = (cad.mandato, "un paso no cuadra")
+            self.cad = cad.hasta(n - 1)
+        self.avisar(f"el paso {self.cad.paso} no cuadra: dejo {len(cad.es) - n + 1} apuntes de la que manda y espero a la que se elija")
+        self.al_cambiar(self.cad)
+        return self.sentencia[1]
 
     def _recado(self, ident: str, url: str) -> None:
         """Otra mesa dice que la que manda no le admite algo que vale. Me lo bajo para llevárselo yo."""
@@ -318,8 +334,7 @@ class Guia:
 
     def _votar(self, motivo: str, hs: list[dict]) -> None:
         cad, sitios = self.cad, self.cad.sitios
-        tope = self.tramposas.get(cad.manda, len(cad.es))
-        vivas = {h["cuenta"]: sitios[h["ultimo"]] for h in hs if h["ultimo"] in sitios and h["lista"] and h["cuenta"] not in {cad.manda, *self.tramposas} and sitios[h["ultimo"]] <= tope}
+        vivas = {h["cuenta"]: sitios[h["ultimo"]] for h in hs if h["ultimo"] in sitios and h["lista"] and h["cuenta"] not in {cad.manda, *self.tramposas}}
         if not vivas:
             return self.dice("votar", f"la mesa que manda no vale ({motivo}) y no encuentro otra que siga la carrera")
         base = cad if max(vivas.values()) == len(cad.es) else cad.hasta(max(vivas.values()))
@@ -546,9 +561,13 @@ class SubidorCuenta(eq.Subidor):
         while (x := self.cola.get()) is not None:
             t = time.monotonic()
             self.linea.estado.entregando(True)
-            y = self.equipo.firmar(x)
-            while not self.equipo.entregar(y, self.linea) and not self.equipo.parar.is_set():
-                time.sleep(1.0)
+            try:
+                y = self.equipo.firmar(x)
+                while not self.equipo.entregar(y, self.linea) and not self.equipo.parar.is_set():
+                    time.sleep(1.0)
+            except Exception as e:  # noqa: BLE001  si este hilo se muriera, el equipo se quedaría parado sin decir nada
+                self.perdidos += 1
+                self.avisar(f"aporte perdido ({type(e).__name__}: {e})")
             self.linea.estado.entregando(False)
             self.segundos += time.monotonic() - t
             self.cola.task_done()
@@ -662,7 +681,8 @@ class EquipoCuenta(eq.Equipo):
 
     def firmar(self, x: bytes) -> dict:
         cab, carga = pq.abrir_sobre(x)
-        vale = self.linea.vales.pop((cab["paso"], tuple(h["j"] for h in cab["huecos"])))
+        if not (vale := self.linea.vales.pop((cab["paso"], tuple(h["j"] for h in cab["huecos"])), None)):  # ha tardado tanto que el reparto ya se ha olvidado (_repartos)
+            raise eq.Rechazado(409, f"tarde: era del paso {cab['paso']} y va por el {self.guia.cad.paso}")
         cab |= {"carrera": self.conf["id"], "equipo": self.linea.nombre, "gradiente": cu.sha(carga) if carga else "", "ms": int(1000 * self.guia.hora()), "vale": vale}
         b = pq.sobre(cab, carga)
         ident = cu.sha(b)
@@ -691,6 +711,8 @@ class EquipoCuenta(eq.Equipo):
         """Le lleva algo mío, un aporte o un repaso, a la que manda. Contesta «bien», «luego», o por qué no hay que insistir. Si dice que no sin un motivo que esté en la cadena, o no llego a
         ella, se lo dejo a otras mesas: se lo pasarán, y si tampoco se lo admite lo habrán visto ellas."""
         g = self.guia
+        if g.cad.manda in g.tramposas:  # nada para ella: lo que firmo después de votar contra ella haría dudar de mi voto. Será para la que venga
+            return "luego"
         try:
             r = json.loads(linea.pedir("POST", ruta, pq.sobre({"f": y["f"]}, y["b"]), espera=300, insiste=max(2.0, g.r["calla"])))
             if self._con_acuse(y, r.get("acuse")) or r.get("ya") and not r.get("acuse"):

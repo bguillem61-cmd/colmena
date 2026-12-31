@@ -99,12 +99,13 @@ function bloque(s: Sistema, l: Archivo[], mio: boolean): HTMLElement {
 
 export function paginaAyudar(raiz: HTMLElement): () => void {
   const a = t.ayudar;
-  const iconos = ["casa", "ayudar", "bien"];
+  const iconos = ["casa", "ayudar", "libro"];
   const caja = h("div", { clase: "bajar" }, cargando());
   const descargar = h("div");
   const internet = h("p");
   const sitio = h("p");
   const equipo = h("li");
+  const menos = h("li");
   const enviar = h("p", null, t.cargando);
   const espera = h("p", null, t.cargando);
   /** Una mitad de «lo que cuesta y lo que recibes»: la cifra que manda y sus razones. */
@@ -117,6 +118,9 @@ export function paginaAyudar(raiz: HTMLElement): () => void {
     ponTexto(internet, a.internet(junto(p.baja)));
     ponTexto(sitio, a.sitio(p.libres));
     ponTexto(equipo, a.equipo(p.memoria, p.libres));
+    // La IA pequeña que trae el programa cabe en 8 GB: si la de la red pide más, quien tenga menos solo puede usarla.
+    menos.hidden = p.memoria <= 8;
+    ponTexto(menos, a.menos(8));
   };
   medidas(modeloNormal());
   const [luz, ...resto] = a.cuesta;
@@ -134,7 +138,7 @@ export function paginaAyudar(raiz: HTMLElement): () => void {
       h("div", { clase: "asuntos" },
         asunto("reloj", a.paraTitulo, h("p", null, a.para)),
         asunto("ordenador", a.necesitasTitulo,
-          h("ul", { clase: "lista" }, h("li", null, a.necesitas[0]), equipo, h("li", null, a.necesitas[1])), h("p", { clase: "tenue" }, a.necesitasNo)),
+          h("ul", { clase: "lista" }, h("li", null, a.necesitas[0]), equipo, h("li", null, a.ensenar), menos, h("li", null, a.necesitas[1])), h("p", { clase: "tenue" }, a.necesitasNo)),
         asunto("ojo", a.publicoTitulo, h("p", null, a.publico)),
         asunto("mal", a.quitarTitulo, h("p", null, a.quitar)))),
     descargar,

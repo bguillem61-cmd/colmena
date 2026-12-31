@@ -359,6 +359,7 @@ func (l *lectorDinero) pendiente(ctx context.Context, k *cartera.Cartera, d *app
 		Pagos    []struct {
 			Epoca   uint32 `json:"epoca"`
 			Nuevas  string `json:"nuevas"`
+			Ensenar string `json:"ensenar"`
 			Uso     string `json:"uso"`
 			Cobrada bool   `json:"cobrada"`
 		} `json:"pagos"`
@@ -389,7 +390,7 @@ func (l *lectorDinero) pendiente(ctx context.Context, k *cartera.Cartera, d *app
 		if x.Cobrada {
 			e = "cobrado"
 		}
-		d.Pagos = append(d.Pagos, app.Pago{Epoca: x.Epoca, Cantidad: n, Estado: e})
+		d.Pagos = append(d.Pagos, app.Pago{Epoca: x.Epoca, Cantidad: n, Ensenar: x.Ensenar, Estado: e})
 	}
 	return nil
 }

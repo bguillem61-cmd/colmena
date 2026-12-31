@@ -3,8 +3,8 @@ import { h, ponTexto, s, vaciar } from "../dom.ts";
 import { dibujo3d, icono } from "../iconos.ts";
 import { deIdioma, fechaIso, idioma, numero, pais, ponIdioma, t } from "../idioma.ts";
 import { local, pedirLocal, verLocal, type EstadoLocal } from "../local.ts";
-import { esquiva, modeloDeHoy } from "../modelo.ts";
-import { cabecera, flecha, orden, panel, sello } from "../piezas.ts";
+import { esquiva, modeloDeHoy, modeloNormal, pide } from "../modelo.ts";
+import { aparte, cabecera, flecha, fuera, orden, panel, sello } from "../piezas.ts";
 import { directorio } from "../red/directorio.ts";
 import { Fallo, json } from "../red/pedir.ts";
 import type { Modelo } from "../red/tipos.ts";
@@ -60,6 +60,27 @@ function dibujo(): Node {
   ));
 }
 
+/** Donde están publicadas las reglas, las preguntas y las respuestas de los exámenes. */
+const DATOS = "https://github.com/bguillem61-cmd/colmena/tree/experimentos";
+
+/** Lo medido: una fila por examen, con sus dos notas, lo que cambia y su margen; y, debajo, lo que no está tan bien o no se sabe. */
+function medido(): HTMLElement {
+  const m = t.como.medido;
+  const [que, antes, despues, cambio] = m.columnas as [string, string, string, string];
+  const nota = (nombre: string, x: string, clase = "") => {
+    const i = h("i");
+    i.style.width = `${Number(x.replace(",", "."))}%`; // la raya es adorno: el número va escrito
+    return h("td", { "data-nombre": `${nombre}: ` }, h("strong", null, x), h("span", { clase: `medidor ${clase}`.trim(), "aria-hidden": "true" }, i));
+  };
+  return panel(m.titulo, { justo: true },
+    h("p", { clase: "entradilla" }, m.entrada),
+    h("table", { clase: "control medido" },
+      h("thead", null, h("tr", null, [que, antes, despues, cambio].map((x) => h("th", { scope: "col" }, x)))),
+      h("tbody", null, m.filas.map(([a, b, c, d]) => h("tr", null, h("th", { scope: "row" }, a!), nota(antes, b!, "antes"), nota(despues, c!), h("td", null, d!))))),
+    h("div", { clase: "cuerpo pero" }, h("h3", null, m.peroTitulo), conIconos(m.pero, "info")),
+    aparte([m.margen, " ", fuera(DATOS, m.ver)]));
+}
+
 export function paginaComo(raiz: HTMLElement): () => void {
   const c = t.como;
   const modelo = h("span", null, t.cargando);
@@ -74,7 +95,11 @@ export function paginaComo(raiz: HTMLElement): () => void {
         h("ol", { clase: "camino" }, c.paradas.map(([a, b], i) => h("li", null, icono(["ordenador", "nube", "ojo"][i]!), h("div", null, h("h3", null, a), h("p", null, b))))),
         conIconos(c.preguntas, ["aviso", "casa", "moneda"])),
       dibujo3d("candado")),
-    panel(c.iaTitulo, { justo: true }, renglones([...c.ia as [string, string][], [c.modeloHoy, modelo], [c.mejoraTitulo, c.mejora], [c.masTitulo, c.mas]])),
+    panel(c.aprendeTitulo, { clase: "aprende", justo: true }, h("div", { clase: "partido" },
+      h("ol", { clase: "pasos-grandes" }, conTitulo(c.aprende)),
+      h("div", { clase: "quien" }, h("h3", null, c.quienTitulo), [c.quien, c.quienPrueba, c.quienRitmo].map((x) => h("p", null, x)), flecha("#/ayudar", c.quienEnlace)))),
+    medido(),
+    panel(c.iaTitulo, { justo: true }, renglones([...c.ia as [string, string][], [c.modeloHoy, modelo], [c.masTitulo, c.mas]])),
     h("section", { clase: "panel destaca esq aun-no" }, h("div", { clase: "partido" },
       h("div", null, h("h2", null, c.faltaTitulo), h("p", { clase: "gran-frase" }, c.faltaFrase), h("p", null, c.falta), flecha("#/estado", c.verEstado)),
       pendiente)),
@@ -133,6 +158,9 @@ export function paginaEmpresas(raiz: HTMLElement): () => void {
   const e = t.empresas;
   const tres = h("div");
   const prueba = h("div");
+  const pideLocal = h("p", { clase: "tenue" });
+  const medidas = (m: Modelo) => ponTexto(pideLocal, e.pideLocal(pide(m).memoria, pide(m).baja));
+  medidas(modeloNormal());
   const poner = (modelo: string) => {
     vaciar(tres, codigo(e.tuPrograma, `base_url = "http://127.0.0.1:7789/v1"\napi_key  = "${e.claveAqui}"\nmodel    = "${modelo}"`));
     vaciar(prueba, codigo(e.prueba, `curl http://127.0.0.1:7789/v1/chat/completions \\
@@ -147,13 +175,17 @@ export function paginaEmpresas(raiz: HTMLElement): () => void {
   }'`));
   };
   poner(e.modeloAqui);
-  void directorio().then(modeloDeHoy).then((m) => m && poner(nombreCorto(m.nombre)));
+  void directorio().then(modeloDeHoy).then((m) => {
+    if (!m) return;
+    poner(nombreCorto(m.nombre));
+    if (m.bytes) medidas(m);
+  });
   const paso = (i: number, ...c: Contenido[]) => h("li", null, h("div", null, h("h3", null, e.pasos[i]![0]), h("p", null, e.pasos[i]![1])), h("div", null, c));
   raiz.append(cabecera(e.titulo, e.entrada));
   return conIndice(raiz, [
     panel(e.pasosTitulo, { clase: "esq", justo: true }, h("ol", { clase: "pasos-doc" },
       paso(0, h("a", { href: "#/ayudar", clase: "boton" }, icono("bajar"), t.descargarPrograma)),
-      paso(1, codigo(e.terminal, "red puente --local"), enDebian(), h("p", { clase: "nota" }, e.sinLocal)),
+      paso(1, codigo(e.terminal, "red puente --local"), enDebian(), pideLocal, h("p", { clase: "nota" }, e.sinLocal)),
       paso(2, tres, prueba))),
     panel(e.haceTitulo, { justo: true },
       h("div", { clase: "partido" },

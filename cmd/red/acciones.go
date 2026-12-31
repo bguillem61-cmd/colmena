@@ -9,9 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -311,21 +309,11 @@ func ficherosDe(ctx context.Context, aqui func(string) ([]byte, bool), traer vig
 		return nil, err
 	}
 	f, err := v.Ficheros(ctx, func(ctx context.Context, sha, _ string) ([]byte, error) {
-		return buscar(ctx, sha, junto(a.Direccion, sha))
+		return buscar(ctx, sha, vigencias.Junto(a.Direccion, sha))
 	})
 	if err != nil {
 		return nil, err
 	}
 	f[a.Sha256] = b
 	return f, nil
-}
-
-// junto da la dirección de otro fichero de la misma carpeta.
-func junto(direccion, nombre string) string {
-	u, err := url.Parse(direccion)
-	if err != nil {
-		return ""
-	}
-	u.Path, u.RawPath, u.RawQuery = path.Join(path.Dir(u.Path), nombre), "", ""
-	return u.String()
 }

@@ -109,6 +109,9 @@ BORDE = 0.3  # en logaritmos: una opción que está a menos de esto del corte pu
 # En probabilidad. Medido el 30-12-2026 con aportes de una RTX 3090 y una 5090, de cada 10.000 fichas quedan más lejos que esto: en 13 honrados, entre 0 y 4; escribiendo sin lo
 # aprendido, 107; escribiendo con Qwen3.5-4B, 442; y las del mentiroso, 1.095. Contando sin holgura eran de 16 a 54, 221, 555 y 1.366: mucho menos separados.
 HOLGURA = 0.1
+# Una ficha lejana cuenta por muchas, y las tres primeras de un aporte no cuentan. Así el tope de siempre de la mesa (`cambiadas_max`, 0,08) son 32 lejanas de cada 10.000, y no hay
+# que cambiarlo: quien tenga un programa que cuenta las distintas de una en una sigue quedando muy por debajo cuando repasa a un honrado (como mucho, 0,009).
+VECES, PERDONADAS = 25, 3
 
 
 # --- Lo aprendido, en el formato del motor ---
@@ -219,7 +222,7 @@ def comprobado(gguf, trabajo) -> str:
 class EscritorLlama:
     """Se usa como `escribir.Escritor`. Cada `escribir` abre el motor, contesta todo y lo cierra: con sus bibliotecas (motor_llama.py) o, si eso falla, con su servidor."""
 
-    FIJO = 22.4e9  # lo que ocupa en la tarjeta el fichero sin la tabla de entrada, más sus cuentas: medido en una RTX 3090 y una 5090, con medio GB de margen
+    FIJO, FIJO_SERVIDOR = 22.0e9, 22.4e9  # lo que ocupa en la tarjeta el fichero sin la tabla de entrada, más sus cuentas: medido en una RTX 3090 y una 5090, con 0,3 GB de margen
     POR_FICHA, POR_RANURA = 21000, 80e6  # la memoria de cada respuesta: la de atención normal, por ficha, y la de atención lineal, fija
 
     def __init__(self, gguf, man: dict, config: dict, formas: dict, *, filas=0, max_fichas=2048, largo=4096, r=16, gpu=True, hilos=0, extra=(), clase=None, espera=900, rapido=True):
@@ -239,7 +242,7 @@ class EscritorLlama:
 
     def caben(self, libre: int) -> int:
         """Respuestas a la vez con esa memoria de tarjeta libre."""
-        return max(1, min(64, int((libre - self.FIJO) / (self.POR_RANURA + self.POR_FICHA * self.largo))))
+        return max(1, min(64, int((libre - (self.FIJO if self.rapido else self.FIJO_SERVIDOR)) / (self.POR_RANURA + self.POR_FICHA * self.largo))))
 
     def _abrir(self):
         from comun.servidor import ErrorMotor
@@ -303,7 +306,7 @@ class EscritorLlama:
                 break
             if not hechas and self.filas > 4:  # casi siempre, que no cabe
                 self.filas = self.filas * 4 // 5
-        self.rapido = False
+        self.rapido, self.filas = False, max(1, self.filas * 5 // 6)  # el servidor ocupa algo más
         print("se sigue con el servidor del motor", flush=True)
 
     def _con_el_servidor(self, peticiones: list, r: list) -> None:
@@ -579,6 +582,12 @@ class TallerPC(Taller):
             dadas = torch.tensor([t for f in g for t in f["dadas"]], device=h.device)
             o = torch.where(lejania(v, i, u, dadas, self.mu) <= HOLGURA, dadas, o)
         return ids, dentro, lugar, o
+
+    def gradiente(self, filas: list[dict]):
+        """`cambiadas` sale de las fichas lejanas (_sorteo solo cambia esas)."""
+        g, z = super().gradiente(filas)
+        n = max(1, z["posiciones"])
+        return g, z | {"cambiadas": min(1.0, VECES * max(0.0, round(z["cambiadas"] * n) - PERDONADAS) / n)}
 
     @torch.no_grad()
     def lejanias(self, filas: list[dict]) -> np.ndarray:

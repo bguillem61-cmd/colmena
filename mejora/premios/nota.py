@@ -1,7 +1,8 @@
 """La nota de una semana: cuánto ha mejorado el modelo en un examen nuevo, para que la aprueben los puestos y salga de ahí cuánto se crea por enseñarle.
 
-    python -m premios.nota preparar EXAMEN SALIDA --red red.json --semana N --carrera ID --apunte ID --despues SHA [--antes SHA] --donde https://…/carpeta
-        junta el examen y todas las respuestas en un paquete y escribe nota.json. Las dos cosas se publican en esa carpeta de internet, con esos nombres
+    python -m premios.nota preparar EXAMEN SALIDA --red red.json --semana N --carrera ID --apunte ID --despues adapter_model.safetensors [--antes SHA] --donde https://…/carpeta
+        junta el examen y todas las respuestas en un paquete, escribe nota.json y pone al lado lo aprendido, con su sha256 por nombre. Todo se publica en esa carpeta de internet, con esos nombres.
+        `--apunte`: el paso de la carrera del que es lo aprendido (cada puesto mira que su huella sea la de ese paso). `--antes`: de lo que partió la carrera, su parte_de; nada si empezó de cero
     python -m premios.nota comprobar PAQUETE_ABIERTO --ronda R --azar HEX
         lo que hace cada puesto antes de firmar: fabrica otra vez el examen con ese azar público, vuelve a poner todas las notas y rehace la cuenta. Escribe un JSON con la mejora
 
@@ -112,15 +113,17 @@ def main() -> int:
         if a.que == "comprobar":
             print(json.dumps(cuenta(a.examen, a.ronda, a.azar, a.ensayo)))
             return 0
-        c, paquete = cuenta(a.examen, ensayo=a.ensayo), empaquetar(a.examen)
-        n = escribir({"v": 1, "red": json.loads(Path(a.red).read_text(encoding="utf-8"))["contratos"]["liquidador"].lower(), "semana": a.semana, "carrera": a.carrera, "apunte": a.apunte, "antes": a.antes, "despues": a.despues,
+        c, paquete, sabe = cuenta(a.examen, ensayo=a.ensayo), empaquetar(a.examen), Path(a.despues).read_bytes()
+        despues = hashlib.sha256(sabe).hexdigest()
+        n = escribir({"v": 1, "red": json.loads(Path(a.red).read_text(encoding="utf-8"))["contratos"]["liquidador"].lower(), "semana": a.semana, "carrera": a.carrera, "apunte": a.apunte, "antes": a.antes, "despues": despues,
                       "ronda": c["ronda"], "examen": hashlib.sha256(paquete).hexdigest(), "donde": a.donde.rstrip("/") + "/examen.tar.gz", "mejora": c["mejora"]})
         pide(leer(n), "falta algún sha256, o está mal escrito")
         a.salida.mkdir(parents=True, exist_ok=True)
         (a.salida / "examen.tar.gz").write_bytes(paquete)
         (a.salida / "nota.json").write_bytes(n)
+        (a.salida / despues).write_bytes(sabe)
         print(f"{c['preguntas']} preguntas nuevas: de {c['antes']:.1f} a {c['despues']:.1f} aciertos de cada 100. Mejora de la nota: {c['mejora'] / 1000:.3f} puntos\n"
-              f"Publica {a.salida / 'examen.tar.gz'} y {a.salida / 'nota.json'} en {a.donde} y pide a los puestos que la aprueben: red silla accion redactar nota --nota {a.salida / 'nota.json'} --direccion "
+              f"Publica en {a.donde} los tres ficheros de {a.salida}, con esos mismos nombres, y pide a los puestos que la aprueben: red silla accion redactar nota --nota {a.salida / 'nota.json'} --direccion "
               f"{a.donde.rstrip('/')}/nota.json --motivo …")
         return 0
     except (NoSale, OSError, KeyError, TypeError, ValueError) as e:

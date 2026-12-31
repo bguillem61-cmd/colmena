@@ -1095,7 +1095,7 @@ class MesaRelevo(ms.Mesa):
         try:
             if e.tipo == "paso" and e.quien == self.cad.manda and e.c["paso"] == self.paso:  # aunque no lo siga: cuántos ejercicios había repartido hay que saberlo si me toca seguir a mí
                 self.oido = (self.paso, min(e.c["repartidos"], self.a["huecos"]))
-            if e.tipo == "paso" and self.cad.mandato in self.probadas and e.c["mandato"] == self.cad.mandato:
+            if e.tipo == "paso" and self.cad.mandato in self.probadas and e.c["mandato"] == self.cad.mandato and h["cuenta"] == self.cad.manda:  # lo que ya copió otra, sí: hay que ir a la par
                 raise Paciencia(f"no sigo a una mesa que {self.probadas[self.cad.mandato]}")
             with self.ojo:
                 self.cad.comprobar(e)  # antes de bajar nada

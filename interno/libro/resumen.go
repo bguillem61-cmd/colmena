@@ -336,6 +336,19 @@ func leerEnsenado(c []string) *Ensenado {
 	return x
 }
 
+// PorEnsenar dice cuántas de las monedas nuevas de una cuenta son por enseñar al modelo. Sale del propio texto, con el mismo reparto.
+func (r *Resumen) PorEnsenar(d common.Address) *big.Int {
+	x := r.Ensenado
+	if x == nil || x.U.Sign() == 0 {
+		return new(big.Int)
+	}
+	i := slices.IndexFunc(x.Cuentas, func(e Ensena) bool { return e.Cuenta == d })
+	if i < 0 {
+		return new(big.Int)
+	}
+	return repartir(new(big.Int).Mul(big.NewInt(17), x.U), len(x.Cuentas), func(i int) *big.Int { return big.NewInt(x.Cuentas[i].Unidades) })[i]
+}
+
 // Referencia convierte unas cuentas pagadas en la historia que usan las épocas siguientes: los puntos de sus
 // líneas «p».
 func (r *Resumen) Referencia() *Referencia {

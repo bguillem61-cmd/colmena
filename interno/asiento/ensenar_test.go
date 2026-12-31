@@ -23,6 +23,7 @@ import (
 	"colmena/interno/tipos"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 // aula es un banco de pruebas en una red que paga por enseñar. Cada puesto guarda los registros por su cuenta y pregunta a las mesas que se le digan.
@@ -144,6 +145,31 @@ func TestUnaSemanaPagaTambienPorEnsenar(t *testing.T) {
 	// De lo enseñado no salen puntos: no da el poder de repasar.
 	if h := r.Referencia(); h.Puntos[x.dir("a")] != 0 || len(h.Puntos) != 3 {
 		t.Errorf("puntos: %v", h.Puntos)
+	}
+	// Lo que se enseña a la gente: cuánto de la semana, y de lo de cada cual, es por enseñar.
+	es, err := x.as[6].Epocas(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range es.([]EpocaVista) {
+		if v.Epoca == 0 && (v.Ensenar == nil || *v.Ensenar != (EnsenarVista{U: y.U.String(), Cuentas: 2, Fichas: 400})) {
+			t.Errorf("la página Estado diría %+v", v.Ensenar)
+		}
+	}
+	porEnsenar := new(big.Int)
+	for _, n := range []string{"a", "b"} {
+		v, err := x.as[6].Cuenta(ctx, x.dir(n))
+		if err != nil || len(v.Pagos) != 1 || v.Pagos[0].Ensenar == "" || v.Pagos[0].Ensenar != v.Pagos[0].Nuevas {
+			t.Fatalf("%s ve %+v %v", n, v.Pagos, err)
+		}
+		z, _ := new(big.Int).SetString(v.Pagos[0].Ensenar, 10)
+		porEnsenar.Add(porEnsenar, z)
+	}
+	if porEnsenar.Cmp(new(big.Int).Mul(y.U, big.NewInt(17))) != 0 {
+		t.Errorf("lo de cada cual por enseñar suma %s", porEnsenar)
+	}
+	if v, err := x.as[6].Cuenta(ctx, crypto.PubkeyToAddress(nodos[0].Cuenta.PublicKey)); err != nil || len(v.Pagos) != 1 || v.Pagos[0].Ensenar != "" {
+		t.Errorf("quien no enseña ve %+v %v", v.Pagos, err)
 	}
 	x.desdeFuera(c.ID)
 }

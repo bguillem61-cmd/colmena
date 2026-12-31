@@ -1,7 +1,8 @@
 # Enseñar a la IA con tu tarjeta gráfica
 
 La IA de la red aprende haciendo ejercicios que fabrica y corrige un programa público. Tu tarjeta hace unos cuantos, mira cuáles salen bien y
-calcula qué hay que cambiar en la IA para acertar más. Eso es lo que entrega, y se junta con lo de los demás. No hay que pedirnos permiso.
+calcula qué hay que cambiar en la IA para acertar más. Lo entrega junto con lo que ha escrito, para que otros puedan comprobarlo, y se suma a lo
+de los demás. No hay que pedirnos permiso.
 
 En una prueba nuestra, cuatro equipos en cuatro países lo hicieron a la vez durante 45 minutos. En ejercicios nuevos de lo que practicó, la IA
 pasó de acertar 48,7 de cada 100 a 88,2. En conocimiento general y español bajó un poco. Todos los números, también los malos, están en
@@ -42,6 +43,14 @@ entrenamiento lo llamamos **carrera**, y lo lleva una **mesa**: el ordenador que
 
 Apunta en papel las 12 palabras de tu cartera. En el programa están en «Mi ordenador»; en un terminal, `red cartera exportar`.
 
+## Cuánto tarda y cuánto hace
+
+Lo hemos medido en ordenadores alquilados, en una prueba con monedas que no valen nada:
+
+- Un ordenador recién instalado, con Ubuntu y una RTX 3090, puso el paquete en 24 segundos y bajó los 26,6 GB en 5 minutos y 20 segundos. Después se puso
+  a enseñar, sin pedir permiso a nadie. Con una línea de 100 megas, la bajada serían unos 35 minutos (calculado).
+- En una hora, una RTX 3090 hace unos 200 ejercicios y una RTX 5090, unos 550. Las máquinas de 96 GB de nuestra prueba grande hacían unos 630.
+
 ## Mientras enseñas
 
 - **La tarjeta no se comparte.** Este ordenador no sirve para jugar ni para usar aquí la IA. A la red puedes seguir preguntándole.
@@ -66,8 +75,10 @@ Mientras la moneda no exista, nada. Cuando exista:
   trabaja, 10 a la empresa y 5 al fondo común.
 - Cuenta lo que otro equipo ha rehecho y dado por bueno. De lo que nadie ha mirado cuenta, como mucho, nueve veces eso. Sin nada comprobado no se
   cobra. Repasar a otros no se paga aparte.
-- Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte.
+- Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte, y solo para una carrera que
+  haya abierto uno de los nueve puestos.
 - Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar.
+- Cualquiera puede repetir esas cuentas en un Linux de 64 bits, con `red comprobar --epoca N`: baja los registros y vuelve a poner todas las notas.
 - No prometemos cambiar las monedas por nada. Puede que nunca valgan nada.
 
 ## Qué se publica
@@ -92,6 +103,5 @@ que lleva partes con licencia AGPL, y las piezas de NVIDIA tienen la suya. No va
 
 ## Lo que todavía no hay
 
-- Hasta hoy solo han enseñado ordenadores alquilados por nosotros. Con tarjetas de casa hemos medido que una rehace bien el trabajo de otra, no
-  una carrera entera entre personas distintas.
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, no gente que no se conoce.
 - Si eres la única persona que enseña, nadie puede repasar lo tuyo.

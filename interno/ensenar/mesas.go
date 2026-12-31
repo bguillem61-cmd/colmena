@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"colmena/interno/cadena"
+	"colmena/interno/premios"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
@@ -53,6 +54,10 @@ type Mesa struct {
 	Nombre     string
 	Manifiesto string // sha256
 	Formato    string // q4 o fp8
+	Receta     string // sha256 de sus ajustes, sin lo que cambia de una semana a otra
+	ParteDe    string // sha256 de lo ya aprendido de lo que partió; vacío, de cero
+	Primera    string // la cuenta que la abrió
+	Desde      int64  // cuándo la abrió, en milésimas, según ella
 	Paso       int
 	Fin        bool
 	Equipos    int
@@ -100,6 +105,14 @@ func (b *Buscador) Buscar(ctx context.Context) ([]Mesa, tipos.Manifiesto, error)
 		return nil, man, &Averia{Texto: "Las mesas que conozco no contestan ahora mismo. Lo vuelvo a intentar.", Causa: fallos[0]}
 	}
 	return l, man, err
+}
+
+// Conocidas son todas las direcciones de mesas de las que se sabe algo, estén o no en marcha.
+func (b *Buscador) Conocidas(ctx context.Context) []string {
+	l := slices.Concat(b.Fijas, b.DeRed, b.dePuertas(ctx), b.delRegistro(ctx))
+	slices.Sort(l)
+	l = slices.Compact(l)
+	return l[:min(len(l), maxMesas)]
 }
 
 // elegir se queda con una carrera abierta, en marcha y del modelo que conoce este programa. Si hay varias, la de más confianza y, después, la que
@@ -211,23 +224,10 @@ func (b *Buscador) mirar(ctx context.Context, u string) (Mesa, error) {
 	if err != nil {
 		return m, err
 	}
-	var c struct {
-		ID         string          `json:"id"`
-		Nombre     string          `json:"nombre"`
-		Manifiesto string          `json:"manifiesto"`
-		Relevo     json.RawMessage `json:"relevo"`
-		Ajustes    struct {
-			Formato string `json:"formato"`
-		} `json:"ajustes"`
+	if err := m.leer(x); err != nil {
+		return m, err
 	}
-	if err := json.Unmarshal(x, &c); err != nil || !reCarrera.MatchString(c.ID) {
-		return m, errors.New("eso no es una mesa")
-	}
-	if len(c.Relevo) == 0 || string(c.Relevo) == "null" || string(c.Relevo) == "{}" {
-		return m, errors.New("esa carrera es de las de invitación")
-	}
-	m.Carrera, m.Nombre, m.Manifiesto, m.Formato = c.ID, frase(c.Nombre), c.Manifiesto, c.Ajustes.Formato
-	if x, err = b.traer(ctx, u+"/estado?c="+c.ID, 16<<20); err != nil {
+	if x, err = b.traer(ctx, u+"/estado?c="+m.Carrera, 16<<20); err != nil {
 		return m, err
 	}
 	var e struct {
@@ -240,6 +240,30 @@ func (b *Buscador) mirar(ctx context.Context, u string) (Mesa, error) {
 	}
 	m.Paso, m.Fin, m.Equipos = e.Paso, e.Fin, len(e.Equipos)
 	return m, nil
+}
+
+// leer los ajustes de una carrera. Su identificador sale de ellos: una mesa no puede enseñar otros con el mismo.
+func (m *Mesa) leer(x []byte) error {
+	var c struct {
+		ID     string `json:"id"`
+		Relevo struct {
+			Primera string `json:"primera"`
+			Desde   int64  `json:"desde"`
+		} `json:"relevo"`
+		Ajustes struct {
+			Formato string `json:"formato"`
+		} `json:"ajustes"`
+	}
+	if err := json.Unmarshal(x, &c); err != nil || !reCarrera.MatchString(c.ID) {
+		return errors.New("eso no es una mesa")
+	}
+	conf, err := premios.LeerConf(x)
+	if err != nil {
+		return err
+	}
+	m.Carrera, m.Nombre, m.Manifiesto, m.Formato, m.Receta, m.ParteDe = conf.ID, frase(conf.Nombre), conf.Manifiesto, c.Ajustes.Formato, conf.Receta, conf.ParteDe
+	m.Primera, m.Desde = strings.ToLower(c.Relevo.Primera), c.Relevo.Desde
+	return nil
 }
 
 // cliente: una mesa va por http y con su número, así que no vale el de las puertas. Fuera de las pruebas no se conecta con direcciones internas,

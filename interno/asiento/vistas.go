@@ -144,6 +144,7 @@ type PagoCuenta struct {
 	Epoca   uint32   `json:"epoca"`
 	Puntos  int64    `json:"puntos"`
 	Nuevas  string   `json:"nuevas"`
+	Ensenar string   `json:"ensenar,omitempty"` // de las nuevas, las que son por enseñar al modelo
 	Uso     string   `json:"uso"`
 	Cobrada bool     `json:"cobrada"`
 	Prueba  []string `json:"prueba"`
@@ -263,6 +264,9 @@ func (a *Asiento) Cuenta(ctx context.Context, d common.Address) (CuentaVista, er
 		}
 		p.Prueba = []string{}
 		if r, err := a.resumenPagado(p.Epoca, datos[i]); err == nil {
+			if n := r.PorEnsenar(d); n.Sign() > 0 {
+				p.Ensenar = n.String()
+			}
 			if _, h, ok := r.Prueba(d); ok {
 				for _, y := range h {
 					p.Prueba = append(p.Prueba, "0x"+hex.EncodeToString(y[:]))
@@ -327,6 +331,27 @@ type EpocaVista struct {
 	Datos   string `json:"datos,omitempty"`
 	// Comprobado: de cada 100 puntos que se podían cobrar, cuántos son de trabajos que alguien repitió. Falta si no se sabe.
 	Comprobado *int `json:"comprobado,omitempty"`
+	// Ensenar: lo que se paga por enseñar al modelo. Falta si nadie enseñó, o si en esta red no se paga.
+	Ensenar *EnsenarVista `json:"ensenar,omitempty"`
+}
+
+// EnsenarVista es la parte de enseñar de una semana.
+type EnsenarVista struct {
+	U       string `json:"u"` // de las unidades de la semana, las que se crean por esto
+	Cuentas int    `json:"cuentas"`
+	Fichas  int64  `json:"fichas"`
+	Mejora  *int64 `json:"mejora,omitempty"` // lo que mejoró el modelo según la nota, en milésimas de punto. Falta si no la hubo
+}
+
+func deEnsenar(x *libro.Ensenado) *EnsenarVista {
+	if x == nil || x.Carrera == "" {
+		return nil
+	}
+	v := &EnsenarVista{U: x.U.String(), Cuentas: len(x.Cuentas), Fichas: x.T}
+	if x.Nota != "" {
+		v.Mejora = &x.Mejora
+	}
+	return v
 }
 
 // Epocas da las últimas veinte, de la más nueva a la más vieja. Tiene la forma de puerta.Config.Epocas.
@@ -343,7 +368,7 @@ func (a *Asiento) Epocas(context.Context) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		v := EpocaVista{Epoca: uint32(e), U: s.U, Cuentas: s.Cuentas, Tareas: s.Tareas, Ms: s.Ms, Motivo: s.Motivo, Datos: s.Datos, Comprobado: s.Comprobado}
+		v := EpocaVista{Epoca: uint32(e), U: s.U, Cuentas: s.Cuentas, Tareas: s.Tareas, Ms: s.Ms, Motivo: s.Motivo, Datos: s.Datos, Comprobado: s.Comprobado, Ensenar: s.Ensenar}
 		switch {
 		case s.Minimo || s.Estado == eSinInforme || s.Estado == eSaltada: // no cobra nadie
 			v.Estado, v.U = "sin_informe", ""

@@ -186,7 +186,7 @@ func TestNadaMasEmpiezaIgual(t *testing.T) {
 	}
 	re := regexp.MustCompile(`"(enjambre[^"]*)"`)
 	err := filepath.WalkDir("..", func(f string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(f, ".go") || strings.HasSuffix(f, "_test.go") || strings.Contains(f, "ensenar") {
+		if err != nil || d.IsDir() || !strings.HasSuffix(f, ".go") || strings.HasSuffix(f, "_test.go") || strings.Contains(f, "ensenar") || strings.Contains(f, "premios") { // premios los lee, y los firma solo para sus pruebas
 			return err
 		}
 		b, err := os.ReadFile(f)
@@ -269,21 +269,35 @@ func TestEntornoSinSecretos(t *testing.T) {
 // --- Encontrar una carrera ---
 
 type mesaDePega struct {
-	id, manifiesto, formato string
-	abierta, fin            bool
-	paso, equipos           int
-	man                     []byte
+	nombre, manifiesto, formato, primera, parteDe string
+	abierta, fin                                  bool
+	paso, equipos                                 int
+	desde                                         int64
+	man                                           []byte
 }
+
+// conf son los ajustes de la carrera, con el identificador que sale de ellos.
+func (m mesaDePega) conf() []byte {
+	c := map[string]any{"nombre": m.nombre, "manifiesto": m.manifiesto, "banco": strings.Repeat("b", 64), "ajustes": map[string]any{"formato": m.formato, "respuestas": 8, "max_fichas": 64}}
+	if m.parteDe != "" {
+		c["parte_de"] = m.parteDe
+	}
+	if m.abierta {
+		c["relevo"] = map[string]any{"calla": 30, "primera": m.primera, "desde": m.desde}
+	}
+	b, _ := json.Marshal(c)
+	c["id"] = sobre.ID(b)
+	b, _ = json.Marshal(c)
+	return b
+}
+
+var conocido = strings.Repeat("c", 64)
 
 func (m mesaDePega) abrir(t *testing.T) string {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/config":
-			c := map[string]any{"id": m.id, "nombre": "de pega", "manifiesto": m.manifiesto, "ajustes": map[string]any{"formato": m.formato}}
-			if m.abierta {
-				c["relevo"] = map[string]any{"calla": 30}
-			}
-			_ = json.NewEncoder(w).Encode(c)
+			_, _ = w.Write(m.conf())
 		case "/estado":
 			q := map[string]any{}
 			for i := range m.equipos {
@@ -301,9 +315,8 @@ func (m mesaDePega) abrir(t *testing.T) string {
 func TestBuscarCarrera(t *testing.T) {
 	bueno := tipos.Manifiesto{}
 	bueno.Modelo.Sha256, bueno.Modelo.Archivo, bueno.Modelo.Fuentes = strings.Repeat("7", 64), modeloGrande, []string{"https://bueno"}
-	id := func(s string) string { return strings.Repeat(s, 64) }
-	conoce := func(sha string) (tipos.Manifiesto, bool) { return bueno, sha == "conocido" }
-	normal := mesaDePega{id: id("a"), manifiesto: "conocido", formato: "q4", abierta: true, paso: 5, equipos: 3}
+	conoce := func(sha string) (tipos.Manifiesto, bool) { return bueno, sha == conocido }
+	normal := mesaDePega{nombre: "a", manifiesto: conocido, formato: "q4", abierta: true, paso: 5, equipos: 3}
 	con := func(f func(*mesaDePega)) mesaDePega { m := normal; f(&m); return m }
 	buscar := func(ms ...mesaDePega) (string, tipos.Manifiesto, error) {
 		b := &Buscador{Conocido: conoce, Modelos: []tipos.Manifiesto{bueno}}
@@ -314,7 +327,7 @@ func TestBuscarCarrera(t *testing.T) {
 		if err != nil {
 			return "", man, err
 		}
-		return l[0].Carrera[:1], man, nil
+		return l[0].Nombre, man, nil
 	}
 	if c, man, err := buscar(normal); c != "a" || man.Modelo.Archivo != modeloGrande || err != nil {
 		t.Fatal(c, err)
@@ -329,11 +342,11 @@ func TestBuscarCarrera(t *testing.T) {
 	if _, _, err := buscar(con(func(m *mesaDePega) { m.formato = "fp8" })); !errors.As(err, &a) || !strings.Contains(a.Texto, "máquinas grandes") {
 		t.Errorf("una de 96 GB: %v", err)
 	}
-	if _, _, err := buscar(con(func(m *mesaDePega) { m.manifiesto = "otro" })); !errors.As(err, &a) || !strings.Contains(a.Texto, "Actualiza") {
+	if _, _, err := buscar(con(func(m *mesaDePega) { m.manifiesto = strings.Repeat("e", 64) })); !errors.As(err, &a) || !strings.Contains(a.Texto, "Actualiza") {
 		t.Errorf("una de otro modelo: %v", err)
 	}
 	// La que tiene más equipos, aunque vaya por un paso anterior.
-	if c, _, err := buscar(normal, con(func(m *mesaDePega) { m.id, m.equipos, m.paso = id("b"), 9, 2 })); c != "b" || err != nil {
+	if c, _, err := buscar(normal, con(func(m *mesaDePega) { m.nombre, m.equipos, m.paso = "b", 9, 2 })); c != "b" || err != nil {
 		t.Error(c, err)
 	}
 	// Otra ficha del mismo modelo vale, pero lo que se baja sale siempre de la que trae el programa: una mesa no puede cambiar las direcciones.
@@ -349,7 +362,7 @@ func TestBuscarCarrera(t *testing.T) {
 }
 
 func TestDondeSeBusca(t *testing.T) {
-	buena := mesaDePega{id: strings.Repeat("a", 64), manifiesto: "c", formato: "q4", abierta: true}
+	buena := mesaDePega{nombre: "a", manifiesto: conocido, formato: "q4", abierta: true}
 	conoce := func(string) (tipos.Manifiesto, bool) { return tipos.Manifiesto{}, true }
 	u := buena.abrir(t)
 	var pedidas []string
@@ -591,7 +604,7 @@ CARRERA = "` + strings.Repeat("a", 64) + `"
 func ensenador(t *testing.T, codigo string) (*Ensenador, string) {
 	t.Helper()
 	python, d := guion(t, codigo)
-	u := mesaDePega{id: strings.Repeat("a", 64), manifiesto: "c", formato: "q4", abierta: true}.abrir(t)
+	u := mesaDePega{nombre: "a", manifiesto: conocido, formato: "q4", abierta: true}.abrir(t)
 	datos := t.TempDir()
 	x, err := Nuevo(Config{Datos: datos, Firmante: deMentira{}, Una: true, Prueba: &Prueba{Python: python, Codigo: d},
 		Buscador: &Buscador{Fijas: []string{u}, Local: true, Conocido: func(string) (tipos.Manifiesto, bool) { return tipos.Manifiesto{}, true }}})
@@ -701,7 +714,7 @@ func TestCodigosDeSalida(t *testing.T) {
 		codigo string
 		dice   string
 	}{
-		{`di(t="error", texto="no cabe en la tarjeta", grave=True); sys.exit(4)`, "no cabe en la tarjeta Sí puedes ayudar"},
+		{`di(t="error", texto="no cabe en la tarjeta", grave=True); sys.exit(4)`, "no cabe en la tarjeta Con 32 GB de memoria"},
 		{`di(t="fuera", motivo="un repaso no cuadra"); sys.exit(5)`, "ha dejado fuera a este ordenador: un repaso no cuadra"},
 	} {
 		x, _ := ensenador(t, c.codigo)
@@ -781,8 +794,9 @@ func TestRutasEnteras(t *testing.T) {
 	t.Chdir(d)
 	d, _ = filepath.EvalSymlinks(d)
 	aqui, _ := os.Getwd()
+	entera, _ := filepath.Abs("/b/x.jsonl") // en Windows lleva delante la letra del disco
 	r := rutasEnteras([]string{"-m", "enjambre.mesa", "crear", "--config", "c.json", "--banco", "a.jsonl", "/b/x.jsonl", "--minutos", "30", "--anadido=x/y.safetensors", "--nombre", "c.json"})
-	q := []string{"-m", "enjambre.mesa", "crear", "--config", filepath.Join(aqui, "c.json"), "--banco", filepath.Join(aqui, "a.jsonl"), "/b/x.jsonl", "--minutos", "30", "--anadido=" + filepath.Join(aqui, "x/y.safetensors"), "--nombre", "c.json"}
+	q := []string{"-m", "enjambre.mesa", "crear", "--config", filepath.Join(aqui, "c.json"), "--banco", filepath.Join(aqui, "a.jsonl"), entera, "--minutos", "30", "--anadido=" + filepath.Join(aqui, "x/y.safetensors"), "--nombre", "c.json"}
 	if !slices.Equal(r, q) {
 		t.Fatalf("%q", r)
 	}

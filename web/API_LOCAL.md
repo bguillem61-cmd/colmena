@@ -210,7 +210,7 @@ Que la ventana esté abierta no cambia nada: la bajada y el trabajo siguen aunqu
   "credito": "0",
   "pendientes": "3200000000000000000",
   "proximo_pago_ms": 1767110400000,
-  "pagos": [{"epoca": 12, "cantidad": "1000000000000000000", "estado": "pendiente", "ms": 1767110400000}],
+  "pagos": [{"epoca": 12, "cantidad": "1000000000000000000", "ensenar": "700000000000000000", "estado": "pendiente", "ms": 1767110400000}],
   "palabras_apuntadas": false,
   "codigo_copia": "14 grupos de 4 letras y números separados por guiones"
 }

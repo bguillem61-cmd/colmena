@@ -91,17 +91,17 @@ func vocabulario(ctx context.Context, sha, carpeta string, traer vigencias.Traer
 
 // repetirNota es lo que mira un puesto de este servidor antes de firmar la nota de una semana.
 func (s *servidor) repetirNota(ctx context.Context, n notas.Nota) error {
-	return s.notas.Repetir(ctx, carreras.Repetidor{Preparar: s.entornoPython, Azar: s.azar, Traer: s.traer, Ensayo: s.o.red.Perfil.Nombre == "local", Apunte: func(ctx context.Context, id, apunte string) (int64, error) {
+	return s.notas.Repetir(ctx, carreras.Repetidor{Preparar: s.entornoPython, Azar: s.azar, Traer: s.traer, Ensayo: s.o.red.Perfil.Nombre == "local", Paso: func(ctx context.Context, id, apunte string) (carreras.Visto, error) {
 		if g := s.gestor.carreras; g != nil {
-			if ms, ok := g.HoraDe(id, apunte); ok {
-				return ms, nil
+			if v, ok := g.PasoDe(id, apunte); ok {
+				return v, nil
 			}
 		}
 		var l []string
 		for i := range tipos.NumPuestos {
 			l = append(l, s.sil.URL(i))
 		}
-		return horaEn(ctx, enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), l, id, apunte)
+		return pasoEn(ctx, enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), l, id, apunte)
 	}}, n)
 }
 
@@ -115,29 +115,29 @@ func (d *decisor) repetirNota(ctx context.Context, n notas.Nota) error {
 		Preparar: func(ctx context.Context) (carreras.Entorno, error) {
 			return entornoPython(ctx, d.red, d.datos, d.traer())
 		},
-		Apunte: func(ctx context.Context, id, apunte string) (int64, error) {
+		Paso: func(ctx context.Context, id, apunte string) (carreras.Visto, error) {
 			if err := d.sil.Refrescar(ctx); err != nil {
-				return 0, err
+				return carreras.Visto{}, err
 			}
 			d.sil.Copiar(ctx)
 			var l []string
 			for i := range tipos.NumPuestos {
 				l = append(l, d.sil.URL(i))
 			}
-			return horaEn(ctx, d.h, l, id, apunte)
+			return pasoEn(ctx, d.h, l, id, apunte)
 		}}.Repetir(ctx, n)
 }
 
-// horaEn pregunta a los puestos cuándo se cerró un paso de una carrera.
-func horaEn(ctx context.Context, h *http.Client, puestos []string, id, apunte string) (ms int64, err error) {
+// pasoEn pregunta a los puestos por un paso de una carrera.
+func pasoEn(ctx context.Context, h *http.Client, puestos []string, id, apunte string) (v carreras.Visto, err error) {
 	err = errors.New("no conozco la dirección de ningún puesto")
 	for _, u := range puestos {
 		if u == "" {
 			continue
 		}
-		if ms, err = carreras.HoraEn(ctx, h, u, id, apunte); err == nil {
-			return ms, nil
+		if v, err = carreras.PasoEn(ctx, h, u, id, apunte); err == nil {
+			return v, nil
 		}
 	}
-	return 0, err
+	return v, err
 }

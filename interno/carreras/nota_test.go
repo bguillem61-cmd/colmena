@@ -5,8 +5,10 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"colmena/interno/aprendido"
 	"colmena/interno/azar"
 	"colmena/interno/notas"
 	"colmena/interno/premios"
@@ -44,7 +47,25 @@ func paquete(ficheros ...string) []byte {
 	return b.Bytes()
 }
 
-// Una nota solo sale si las preguntas son de después de lo aprendido, el examen es el que se publicó y la cuenta da lo mismo.
+// unAprendido es un añadido de una sola matriz con esos números.
+func unAprendido(n ...float32) []byte {
+	h := fmt.Sprintf(`{"base_model.model.model.layers.0.mlp.gate_proj.lora_A.weight":{"dtype":"F32","shape":[1,%d],"data_offsets":[0,%d]}}`, len(n), 4*len(n))
+	b := append(binary.LittleEndian.AppendUint64(nil, uint64(len(h))), h...)
+	for _, x := range n {
+		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(x))
+	}
+	return b
+}
+
+func huellaDe(b []byte) string {
+	h, err := aprendido.Huella(b)
+	if err != nil {
+		panic(err)
+	}
+	return h
+}
+
+// Una nota solo sale si se examina lo que aprendió esa carrera, las preguntas son de después de lo aprendido, el examen es el que se publicó y la cuenta da lo mismo.
 func TestRepetirUnaNota(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("el programa de mentira es un guion de sh")
@@ -65,11 +86,17 @@ cat %s/dice; cat %s/error >&2; exit $(cat %s/sale)
 		}
 	}
 	bueno := paquete(deUnExamen...)
-	da, ms := bueno, azar.Instante(100)*1000-1
+	da, sabe := bueno, unAprendido(1, 2)
+	v := Visto{azar.Instante(100)*1000 - 1, huellaDe(sabe), strings.Repeat("c", 64)}
 	r := Repetidor{Azar: azarFijo{}, Preparar: func(context.Context) (Entorno, error) { return Entorno{Python: guion, Codigo: d}, nil },
-		Traer:  func(context.Context, string, string) ([]byte, error) { return da, nil },
-		Apunte: func(context.Context, string, string) (int64, error) { return ms, nil }}
-	n := notas.Nota{Ronda: 100, Examen: sobre.ID(bueno), Mejora: 4210}
+		Traer: func(_ context.Context, sha, donde string) ([]byte, error) {
+			if donde == "https://red.ejemplo/notas/7/"+sobre.ID(sabe) {
+				return sabe, nil
+			}
+			return da, nil
+		},
+		Paso: func(context.Context, string, string) (Visto, error) { return v, nil }}
+	n := notas.Nota{Ronda: 100, Examen: sobre.ID(bueno), Mejora: 4210, Antes: v.ParteDe, Despues: sobre.ID(sabe), Donde: "https://red.ejemplo/notas/7/examen.tar.gz"}
 	mira := func(que, dice string) {
 		t.Helper()
 		err := r.Repetir(t.Context(), n)
@@ -79,9 +106,21 @@ cat %s/dice; cat %s/error >&2; exit $(cat %s/sale)
 	}
 	contesta("Preparando…\n"+`{"mejora": 4210, "preguntas": 1500}`+"\n", "", "0")
 	mira("la buena", "")
-	ms++
+	v.Ms++
 	mira("la ronda sale justo al acabar", "antes de acabar lo que se examina")
-	ms--
+	v.Ms--
+	v.ParteDe = ""
+	mira("compara con otra cosa", "lo de antes no es de lo que partió esa carrera")
+	v.ParteDe = n.Antes
+	v.Huella = huellaDe(unAprendido(1, 3))
+	mira("examina algo que no salió de la carrera", "no es lo que había aprendido esa carrera en ese paso")
+	v.Huella = huellaDe(sabe)
+	sabe = append(sabe, 0)
+	mira("da otro fichero", "no consigo lo que se ha examinado")
+	n.Despues = sobre.ID(sabe)
+	mira("no es un añadido", "no es un añadido como los que salen de una carrera")
+	sabe = sabe[:len(sabe)-1]
+	n.Despues = sobre.ID(sabe)
 	contesta(`{"mejora": 4209}`, "", "0")
 	mira("sale otra mejora", "dice que mejora 4210 milésimas, y al repetir la cuenta salen 4209")
 	contesta(`{}`, "", "0")
@@ -92,7 +131,12 @@ cat %s/dice; cat %s/error >&2; exit $(cat %s/sale)
 	}
 	var m Memoria
 	veces, traer := 0, r.Traer
-	r.Traer = func(ctx context.Context, sha, donde string) ([]byte, error) { veces++; return traer(ctx, sha, donde) }
+	r.Traer = func(ctx context.Context, sha, donde string) ([]byte, error) {
+		if sha == n.Examen {
+			veces++
+		}
+		return traer(ctx, sha, donde)
+	}
 	for range 3 {
 		if err := m.Repetir(t.Context(), r, n); !errors.Is(err, ErrNota) {
 			t.Error(err)
@@ -131,8 +175,8 @@ cat %s/dice; cat %s/error >&2; exit $(cat %s/sale)
 	}
 }
 
-// La hora de un paso se puede mirar en la puerta de cualquier puesto, y no vale que se la invente.
-func TestLaHoraDeUnPasoEnLaPuertaDeOtro(t *testing.T) {
+// Un paso se puede mirar en la puerta de cualquier puesto, y no vale que se lo invente.
+func TestUnPasoEnLaPuertaDeOtro(t *testing.T) {
 	c := deTresPasos(t, "una")
 	mesa := httptest.NewServer(c)
 	defer mesa.Close()
@@ -144,17 +188,18 @@ func TestLaHoraDeUnPasoEnLaPuertaDeOtro(t *testing.T) {
 	defer s.Close()
 	u, _ := g.La(c.ID)
 	dos := u.Registros.Cadena[1].ID
-	if ms, err := HoraEn(t.Context(), http.DefaultClient, s.URL, c.ID, dos); err != nil || ms != 2000 {
-		t.Error(ms, err)
+	quiero := Visto{2000, u.Registros.Cadena[1].Huella, ""}
+	if v, err := PasoEn(t.Context(), http.DefaultClient, s.URL, c.ID, dos); err != nil || v != quiero || len(v.Huella) != 64 {
+		t.Error(v, err)
 	}
-	if ms, ok := g.HoraDe(c.ID, dos); !ok || ms != 2000 {
-		t.Error(ms, ok)
+	if v, ok := g.PasoDe(c.ID, dos); !ok || v != quiero {
+		t.Error(v, ok)
 	}
-	if _, err := HoraEn(t.Context(), http.DefaultClient, s.URL, c.ID, strings.Repeat("a", 64)); !errors.Is(err, premios.ErrOtraCadena) {
+	if _, err := PasoEn(t.Context(), http.DefaultClient, s.URL, c.ID, strings.Repeat("a", 64)); !errors.Is(err, premios.ErrOtraCadena) {
 		t.Error(err)
 	}
 	otra := falsa.Nueva(t.TempDir(), "otra", quien("x"), "")
-	if _, err := HoraEn(t.Context(), http.DefaultClient, s.URL, otra.ID, dos); err == nil {
-		t.Error("da la hora de una carrera que no tiene")
+	if _, err := PasoEn(t.Context(), http.DefaultClient, s.URL, otra.ID, dos); err == nil {
+		t.Error("da un paso de una carrera que no tiene")
 	}
 }

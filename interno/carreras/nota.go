@@ -17,10 +17,12 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/aprendido"
 	"colmena/interno/azar"
 	"colmena/interno/notas"
 	"colmena/interno/premios"
 	"colmena/interno/sobre"
+	"colmena/interno/vigencias"
 )
 
 // ErrNota: la cuenta de una nota no sale.
@@ -39,18 +41,33 @@ type Repetidor struct {
 	Preparar func(context.Context) (Entorno, error)
 	Azar     azar.Fuente
 	Traer    func(ctx context.Context, sha, donde string) ([]byte, error)
-	Apunte   func(ctx context.Context, carrera, apunte string) (ms int64, err error) // cuándo se cerró ese paso
-	Ensayo   bool                                                                    // solo en pruebas: vale un examen que no es de los de verdad
+	Paso     func(ctx context.Context, carrera, apunte string) (Visto, error) // lo que dice la cadena de ese paso
+	Ensayo   bool                                                             // solo en pruebas: vale un examen que no es de los de verdad
 }
 
-// Repetir dice si la nota sale: las preguntas son las de esa ronda de azar público, que es posterior a lo aprendido, y con las respuestas publicadas la mejora
-// es la que dice. Lo que no puede saber nadie sin una tarjeta grande es si las respuestas son de verdad de ese modelo: cualquiera que la tenga puede repetirlas.
+// Repetir dice si la nota sale: lo que se examinó es justo lo que había en ese paso de la carrera, y lo de antes, de donde partió; las preguntas son las de esa
+// ronda de azar público, que es posterior; y con las respuestas publicadas la mejora es la que dice. Lo que no puede saber nadie sin una tarjeta grande es si las respuestas son de verdad de ese modelo: cualquiera que la tenga puede repetirlas.
 func (r Repetidor) Repetir(ctx context.Context, n notas.Nota) error {
-	ms, err := r.Apunte(ctx, n.Carrera, n.Apunte)
+	p, err := r.Paso(ctx, n.Carrera, n.Apunte)
 	if err != nil {
 		return fmt.Errorf("no consigo ver hasta dónde llegó esa carrera: %w", err)
 	}
-	if sale := azar.Instante(n.Ronda); sale*1000 <= ms {
+	if n.Antes != p.ParteDe {
+		return fmt.Errorf("%w: lo de antes no es de lo que partió esa carrera", ErrNota)
+	}
+	a, err := r.Traer(ctx, n.Despues, vigencias.Junto(n.Donde, n.Despues))
+	if err == nil && sobre.ID(a) != n.Despues {
+		err = errors.New("lo que hay ahí es otra cosa: su sha256 es otro")
+	}
+	if err != nil {
+		return fmt.Errorf("no consigo lo que se ha examinado: %w", err)
+	}
+	if h, err := aprendido.Huella(a); err != nil {
+		return fmt.Errorf("%w: %w", ErrNota, err)
+	} else if h != p.Huella {
+		return fmt.Errorf("%w: lo que se ha examinado no es lo que había aprendido esa carrera en ese paso", ErrNota)
+	}
+	if sale := azar.Instante(n.Ronda); sale*1000 <= p.Ms {
 		return fmt.Errorf("%w: las preguntas salieron el %s, antes de acabar lo que se examina", ErrNota, time.Unix(sale, 0).UTC().Format("02-01-2006 15:04:05"))
 	}
 	v, err := r.Azar.Pedir(ctx, n.Ronda)
@@ -76,14 +93,14 @@ func (r Repetidor) Repetir(ctx context.Context, n notas.Nota) error {
 	if err != nil {
 		return err
 	}
-	a := []string{"-m", "premios.nota", "comprobar", d, "--ronda", strconv.FormatUint(n.Ronda, 10), "--azar", hex.EncodeToString(v.Azar[:])}
+	orden := []string{"-m", "premios.nota", "comprobar", d, "--ronda", strconv.FormatUint(n.Ronda, 10), "--azar", hex.EncodeToString(v.Azar[:])}
 	if r.Ensayo {
-		a = append(a, "--ensayo")
+		orden = append(orden, "--ensayo")
 	}
 	var dice struct {
 		Mejora *int64 `json:"mejora"`
 	}
-	if err := e.correr(ctx, &dice, "NO SALE: ", ErrNota, a...); err != nil {
+	if err := e.correr(ctx, &dice, "NO SALE: ", ErrNota, orden...); err != nil {
 		return err
 	}
 	if dice.Mejora == nil {
@@ -161,43 +178,51 @@ func abrirExamen(b []byte, d string) error {
 	return nil
 }
 
-// HoraDe dice cuándo se cerró un apunte de una carrera, según lo que se guarda aquí.
-func (g *Guarda) HoraDe(id, apunte string) (int64, bool) {
-	if u, ok := g.La(id); ok {
-		if r, ok := u.Registros.Hasta(apunte); ok {
-			return r.Cadena[len(r.Cadena)-1].Ms, true
-		}
-	}
-	return 0, false
+// Visto es lo que se sabe de un paso de una carrera, para examinar lo que había aprendido entonces.
+type Visto struct {
+	Ms      int64  // cuándo se cerró
+	Huella  string // de lo aprendido hasta ahí
+	ParteDe string // sha256 de lo aprendido del que partió la carrera; vacío si empezó de cero
 }
 
-// HoraEn lo mira en la puerta de alguien que guarde esa carrera: baja la cadena hasta ese apunte, comprobando que cada uno siga al anterior.
-func HoraEn(ctx context.Context, h *http.Client, base, id, apunte string) (int64, error) {
+// PasoDe mira un apunte de una carrera en lo que se guarda aquí.
+func (g *Guarda) PasoDe(id, apunte string) (Visto, bool) {
+	if u, ok := g.La(id); ok {
+		if r, ok := u.Registros.Hasta(apunte); ok {
+			e := r.Cadena[len(r.Cadena)-1]
+			return Visto{e.Ms, e.Huella, u.Conf.ParteDe}, true
+		}
+	}
+	return Visto{}, false
+}
+
+// PasoEn lo mira en la puerta de alguien que guarde esa carrera: baja la cadena hasta ese apunte, comprobando que cada uno siga al anterior.
+func PasoEn(ctx context.Context, h *http.Client, base, id, apunte string) (Visto, error) {
 	g := &Guarda{l: LimitesNormales}
 	f := fuente{g, h, base + "/v1/carrera/" + id}
 	b, err := f.pedir(ctx, "/config", maxAjustes)
 	if err != nil {
-		return 0, err
+		return Visto{}, err
 	}
 	conf, err := premios.LeerConf(b)
 	if err != nil || conf.ID != id {
-		return 0, errors.Join(errors.New("eso no es la carrera que dice"), err)
+		return Visto{}, errors.Join(errors.New("eso no es la carrera que dice"), err)
 	}
 	r := &premios.Registros{Conf: conf}
 	for {
 		l, err := f.apuntes(ctx, id, len(r.Cadena))
 		if err != nil {
-			return 0, err
+			return Visto{}, err
 		}
 		if len(l) == 0 {
-			return 0, premios.ErrOtraCadena
+			return Visto{}, premios.ErrOtraCadena
 		}
 		for _, e := range l {
 			if err := r.Seguir(e); err != nil {
-				return 0, err
+				return Visto{}, err
 			}
 			if e.ID == apunte {
-				return e.Ms, nil
+				return Visto{e.Ms, e.Huella, conf.ParteDe}, nil
 			}
 		}
 	}

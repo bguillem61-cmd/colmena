@@ -2,7 +2,6 @@ package ensenar
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -30,6 +29,7 @@ type ConfigMesa struct {
 	URL      string    // cómo se llega a esta mesa desde fuera: http://IP:PUERTO
 	Puerto   int       // en el que escucha aquí
 	Crear    []string  // opciones de «mesa crear»: si las hay, la carrera la abre esta mesa y no sigue a ninguna
+	Serie    *DeSerie  // lo que hace falta para abrirla sin esas opciones; si está, también la abre esta mesa
 
 	Anunciar func(ctx context.Context, carrera string) error // da a conocer la mesa; nil = no se anuncia
 	Cada     time.Duration                                   // cada cuánto se anuncia; 0 = diez minutos
@@ -115,6 +115,8 @@ func (c ConfigMesa) preparar(ctx context.Context) (python, codigo string, err er
 	}, func(_, detalle string) { c.Dice(detalle) })
 }
 
+func (c ConfigMesa) abre() bool { return len(c.Crear) > 0 || c.Serie != nil }
+
 func (c ConfigMesa) marca() string { return "RED_MESA_EN=" + CarpetaMesas(c.Datos) }
 
 func (c ConfigMesa) entorno() []string {
@@ -125,66 +127,10 @@ func (c ConfigMesa) entorno() []string {
 	return v
 }
 
-// abrir crea la carrera de esta mesa, si no está ya creada en su carpeta. La cuenta que la abre es la que firma su primer paso.
-func (c ConfigMesa) abrir(ctx context.Context, python, codigo, carpeta string) error {
-	if _, err := os.Stat(filepath.Join(carpeta, "mesa.json")); err == nil {
-		return nil
-	}
-	relevo, args := map[string]any{}, []string{"-s", "-m", "enjambre.mesa", "crear", "--carpeta", carpeta}
-	for i := 0; i < len(c.Crear); i++ {
-		if c.Crear[i] == "--relevo" && i+1 < len(c.Crear) {
-			if err := json.Unmarshal([]byte(c.Crear[i+1]), &relevo); err != nil {
-				return &Averia{Texto: "Lo que va detrás de --relevo tiene que ser un JSON.", Causa: err, Fija: true}
-			}
-			i++
-			continue
-		}
-		args = append(args, c.Crear[i])
-	}
-	args = rutasEnteras(args)
-	relevo["primera"] = strings.ToLower(c.Firmante.Cuenta())
-	b, err := json.Marshal(relevo)
-	if err != nil {
-		return err
-	}
-	// Con «primera» dicho, --cuenta solo dice que la carrera es abierta: no se abre ningún fichero de clave.
-	args = append(args, "--cuenta", "la-que-firma", "--relevo", string(b))
-	c.Dice("Abro la carrera.")
-	s, err := correrUna(ctx, python, codigo, args, c.entorno())
-	if err != nil {
-		return &Averia{Texto: "No se ha podido abrir la carrera: " + ultima(s), Causa: err, Fija: true}
-	}
-	c.Dice(frase(s))
-	return nil
-}
-
-// conFichero son las opciones de «mesa crear» que llevan rutas.
-var conFichero = map[string]bool{"--config": true, "--manifiesto": true, "--banco": true, "--lista": true, "--anadido": true}
-
-// rutasEnteras escribe enteras las rutas que se den a medias: el programa que abre la carrera trabaja en otra carpeta que quien da la orden.
-func rutasEnteras(args []string) []string {
-	r, ruta := make([]string, len(args)), false
-	for i, a := range args {
-		if r[i] = a; strings.HasPrefix(a, "--") {
-			nombre, valor, junto := strings.Cut(a, "=")
-			if ruta = conFichero[nombre]; ruta && junto {
-				if e, err := filepath.Abs(valor); err == nil {
-					r[i] = nombre + "=" + e
-				}
-			}
-		} else if ruta && a != "" {
-			if e, err := filepath.Abs(a); err == nil {
-				r[i] = e
-			}
-		}
-	}
-	return r
-}
-
 func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error {
 	args, carpeta := []string{"-m", "enjambre.mesa"}, ""
-	if c.Crear != nil {
-		carpeta = filepath.Join(CarpetaMesas(c.Datos), "propia")
+	if c.abre() {
+		carpeta = filepath.Join(CarpetaMesas(c.Datos), carpetaPropia)
 		if err := c.abrir(ctx, python, codigo, carpeta); err != nil {
 			return err
 		}
@@ -281,7 +227,7 @@ func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error
 			c.Dice("La carrera ha acabado. Sigo enseñando sus registros y, si empieza otra, paso a ella.")
 			mira.Reset(max(latidoMesa, cadaBusqueda))
 		}
-		if c.Crear != nil {
+		if c.abre() {
 			continue
 		}
 		if l, _, err := c.Buscador.Buscar(ctx); err == nil && l[0].Carrera != id {

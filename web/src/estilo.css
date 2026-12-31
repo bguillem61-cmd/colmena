@@ -713,6 +713,15 @@ main.charla { max-width: 85rem; padding-top: 0; padding-bottom: calc(var(--alto-
   .semanas th, .semanas td:nth-child(2) { grid-column: 1 / -1; }
   .semanas [data-nombre]::before { content: attr(data-nombre); }
 }
+/* Lo medido: dos notas con su raya, lo que cambia y, debajo, lo que no se sabe */
+.medido strong { font-variant-numeric: tabular-nums; }
+.medido .medidor { max-width: 12rem; }
+.medido .antes i { background: var(--l4); }
+.pero { border-top: 1px solid var(--l1); }
+.pero .puntos { margin-top: .8rem; }
+.pero li { max-width: 46rem; color: var(--tinta2); }
+.quien > p { margin-top: .6rem; color: var(--tinta2); text-wrap: pretty; }
+.quien .flecha-enlace { margin-top: .9rem; }
 .aun-no .puntos + h3 { margin-top: 1.4rem; }
 .aun-no h3 + .puntos { margin-top: .8rem; }
 @media (min-width: 46rem) {
@@ -728,6 +737,10 @@ main.charla { max-width: 85rem; padding-top: 0; padding-bottom: calc(var(--alto-
   .entradilla { padding-inline: 1.25rem; }
   .control th:first-child { width: 23%; }
   .control td, .control th + th { width: 38.5%; }
+  .medido th:first-child { width: 32%; }
+  .medido td, .medido th + th { width: 17%; }
+  .medido td:last-child, .medido th:last-child { width: 34%; }
+  .aprende .partido { grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); }
 }
 @media (min-width: 60rem) {
   .puestos { grid-template-columns: repeat(3, minmax(0, 1fr)); }

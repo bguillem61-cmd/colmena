@@ -20,9 +20,11 @@ from .reparto import NADIE, c2, contar, ejercicios, leer, unidades
 
 SHA, CUENTA = re.compile("[0-9a-f]{64}"), re.compile("0x[0-9a-f]{40}")
 APORTE = re.compile(r"[0-9]{6,9}-(0x[0-9a-f]{40})-([0-9]{18})\.sobre")
-# Lo que cambia de una carrera a otra sin que cambie cómo se enseña.
+# Lo que puede cambiar de una carrera a otra sin tocar red.json: qué ejercicios, cuánto dura y a qué ritmo. Lo demás decide qué se paga: cuántas respuestas y de qué tamaño, cuánto se repasa y con
+# qué se da por bueno, y con qué modelo.
 APARTE = {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "carreras", "extras"}
-APARTE_AJUSTES, APARTE_RELEVO = {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos"}, {"primera", "desde"}
+APARTE_AJUSTES = {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", "segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}
+APARTE_RELEVO = {"primera", "desde"}
 
 
 class NoVale(ValueError):

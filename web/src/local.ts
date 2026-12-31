@@ -123,7 +123,7 @@ export interface CarteraLocal {
   credito?: string | null;
   pendientes: string | null;
   proximo_pago_ms: number | null;
-  pagos: { epoca: number; cantidad: string; estado: string; ms: number | null }[];
+  pagos: { epoca: number; cantidad: string; ensenar?: string; estado: string; ms: number | null }[];
   palabras_apuntadas: boolean;
   codigo_copia?: string;
 }

@@ -510,6 +510,7 @@ func (a *Asiento) apuntar(k *libro.Cuentas, estado string) error {
 		}
 		s.Estado, s.Puntos, s.Motivo, s.Tareas, s.Comprobado = estado, k.Puntos, k.Motivo, tareas, k.Comprobado
 		s.Datos, s.U, s.Cuentas = hex.EncodeToString(k.Datos[:]), k.Unidades.String(), len(k.Pagos)
+		s.Ensenar = deEnsenar(k.Ensenado)
 	})
 }
 

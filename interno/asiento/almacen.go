@@ -683,6 +683,8 @@ type estadoEpoca struct {
 	Minimo    bool `json:"minimo,omitempty"` // se cerró sin pagar a nadie
 	// SinPuntos: no cobró nadie, o solo quien enseña al modelo. De ella no sale quién repasa.
 	SinPuntos bool `json:"sin_puntos,omitempty"`
+	// Ensenar es la parte de la semana que se paga por enseñar al modelo
+	Ensenar *EnsenarVista `json:"ensenar,omitempty"`
 	// Comprobado: de cada 100 puntos que se podían cobrar, cuántos son de trabajos que alguien repitió
 	Comprobado *int `json:"comprobado,omitempty"`
 	Intentos   int  `json:"intentos,omitempty"` // intentos en los que este puesto ha querido cerrarla y no se ha cerrado

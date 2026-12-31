@@ -52,7 +52,8 @@ type Conf struct {
 // loDeCadaVez son los ajustes que cambian de una carrera a otra sin que cambie cómo se enseña: no cuentan para la receta.
 var loDeCadaVez = map[string][]string{
 	"":        {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "carreras", "extras"},
-	"ajustes": {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos"},
+	"ajustes": {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", // cuánto dura
+		"segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}, // y a qué ritmo
 	"relevo":  {"primera", "desde"},
 }
 
@@ -166,6 +167,7 @@ type Apunte struct {
 	Quien    common.Address // la mesa que lo firma
 	Ms       int64          // cuándo se cerró el paso: dice de qué semana es
 	Fin      bool           // con él acaba la carrera
+	Huella   string         // de lo aprendido después de este paso (paquete aprendido)
 	Linea    []byte         // tal como está escrito
 
 	aportes []entrada // los que entran en el modelo
@@ -212,7 +214,7 @@ func LeerApunte(l []byte) (*Apunte, error) {
 	if !e.Paso {
 		return e, nil
 	}
-	e.Fin = string(c["fin"]) == "true"
+	e.Fin, e.Huella = string(c["fin"]) == "true", palabra(c["huella"])
 	for _, k := range []struct {
 		de string
 		a  *[]entrada

@@ -32,6 +32,9 @@ func init() {
 // manifiestoGrande es la ficha del modelo que se enseña, de las que viajan dentro del programa.
 const manifiestoGrande = "qwen3.6-35b-a3b.json"
 
+// manifiestoAprendido es la del mismo modelo con lo último que ha aprendido.
+const manifiestoAprendido = "qwen3.6-35b-a3b-red-1.json"
+
 const avisoEnsena = `Vas a enseñar a la IA con este ordenador:
   - Tu tarjeta gráfica trabaja sin parar: gasta luz, hace ruido y da calor. Mientras tanto no sirve para jugar ni para usar aquí la IA.
   - La primera vez baja unos 27 GB y ocupa unos 32 GB del disco. Se borra todo con «red ensena --borrar».

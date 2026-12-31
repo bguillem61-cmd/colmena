@@ -16,7 +16,7 @@ las respuestas del examen también son inventadas, un DIA dura 3 segundos y un p
 
   /root/herr/venv-entrenar/bin/python pruebas/semana_ensenada.py [--red PROGRAMA] [--puertos 9701] [--dir CARPETA] [--conservar]
 """
-import argparse, hashlib, hmac, importlib.util, json, os, pathlib, re, shutil, signal, subprocess, sys, time
+import argparse, hashlib, hmac, importlib.util, json, os, pathlib, re, shutil, signal, struct, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -38,7 +38,7 @@ from premios import semana as ps  # noqa: E402
 
 # El Python de los puestos, para comprobar registros y notas. Para las notas tiene que traer Reasoning Gym.
 PUESTOS = os.environ.get("RED_PYTHON") or next(p for p in ("/root/herr/venv-grande/bin/python", sys.executable) if os.path.exists(p))
-VOLUNTARIOS, MINUTOS, CON_NOTA = 4, 1.2, 1  # la semana que tiene nota es la primera entera de la carrera
+VOLUNTARIOS, MINUTOS = 4, 1.2
 HONRADOS, MALOS = ("ana", "luis", "eva"), ("tramposo", "falsario")
 META = 6000  # fichas a la semana: con un modelo minúsculo, para que se vea dinero y no se llegue siempre al tope
 h = lambda b: hashlib.sha256(b).hexdigest()
@@ -63,9 +63,9 @@ class Carrera(er.Ensayo):
 
 
 def crear(d, donde, primera, **mas):
-    """Una carrera con los ajustes de la prueba."""
+    """Una carrera con los ajustes de la prueba. `anadido`: lo ya aprendido, para seguir desde ahí."""
     return ms.crear(donde, json.loads((d / "base/config.json").read_text()), d / "man.json", [d / "banco.jsonl"], d / "lista.jsonl", h(b"semana"), "la de esta semana",
-                    relevo=cad.AJUSTES | er.RELEVO | {"primera": primera, "desde": int(time.time() * 1000)}, **er.AJUSTES | {"minutos": MINUTOS, "equipos_al_empezar": 3, "repasar_cada": 2} | mas)  # con semanas de diez pasos, uno de cada dos: así a cada cual le repasan algo en todas
+                    relevo=cad.AJUSTES | er.RELEVO | {"primera": primera, "desde": int(time.time() * 1000)}, **er.AJUSTES | {"minutos": MINUTOS, "equipos_al_empezar": 3, "repasar_cada": 2, "copia_cada": 1} | mas)  # con semanas de diez pasos, uno de cada dos: así a cada cual le repasan algo en todas
 
 
 def main():
@@ -74,6 +74,7 @@ def main():
     ap.add_argument("--puertos", type=int, default=9701)
     ap.add_argument("--dir", default="")
     ap.add_argument("--conservar", action="store_true")
+    ap.add_argument("--oficial", action="store_true", help="además, lo aprendido pasa a ser el modelo de todos y se enseña otra vez desde ahí. Tarda unos tres minutos más")
     a = ap.parse_args()
     d = pathlib.Path(a.dir or f"/tmp/semana-ensenada-{int(t0)}").resolve()
     d.mkdir(parents=True)
@@ -97,6 +98,9 @@ def main():
     vocabulario = (x.d / "base/tokenizer.json").read_bytes()
     receta = crear(x.d, x.d / "patron", "0x" + "0" * 40, minutos=9.0)  # cualquiera que siga la receta vale, dure lo que dure y la abra quien la abra
     receta = ps.ajustes((x.d / "patron/mesa.json").read_bytes())["receta"]
+    falso = r.manifiesto_falso()
+    falso["modelo"] |= {"licencia": "MIT", "sha256": h(b"el de siempre"), "archivo": "falso.gguf"}  # como uno de verdad: si no, los puestos no dejarían cambiarle nada
+    r.manifiesto_falso = lambda: falso | {"prohibidas": [0, 2, 105]}
     R, fred = se.red_de_empresa(d, red, serv)
     (d / "ficheros/vocabulario.json").write_bytes(vocabulario)
     x.puertos = {"oficial": a.puertos + 21, "de-fuera": a.puertos + 22}
@@ -201,11 +205,12 @@ def main():
     r.paso("las semanas de la carrera pagan por enseñar, y todas con la misma carrera", [e for e in n if n[e][1] != "-"] == con and {n[e][1] for e in con} == {conf["id"]} and any(int(n[e][6]) for e in con), con, {e: x[1:] for e, x in n.items()})
     # Con menos cuentas de las que pide la red (dos, en esta), esa semana no cobra nadie por enseñar.
     toca = lambda e, m: presupuesto(k, e) * 700 // 1000 * min(int(n[e][5]), META) * (10_000 + 3 * m) // (40_000 * META) if len(ensenan[e]) >= R["perfil"]["min_nodos_pago"] else 0
-    r.paso("sin nota la mejora es cero: se crea la cuarta parte de lo que tocaría", all(n[e][3:5] == ["-", "0"] and int(n[e][6]) == toca(e, 0) for e in con if not nota or e != CON_NOTA), "la regla", n)
+    r.paso("sin nota la mejora es cero: se crea la cuarta parte de lo que tocaría", all(n[e][3:5] == ["-", "0"] and int(n[e][6]) == toca(e, 0) for e in con if not nota or e != nota["semana"]), "la regla", n)
     if nota:
-        r.espera("aprobada", lambda: k.aprobado(f"rv1/nota/{CON_NOTA}"), 5)
-        r.paso(f"en la semana {CON_NOTA}, que tiene nota, se crea según lo que ha mejorado: {nota['mejora'] / 1000:.2f} puntos", n[CON_NOTA][3:5] == [nota["sha256"], str(nota["mejora"])] and
-               int(n[CON_NOTA][6]) == toca(CON_NOTA, nota["mejora"]) > 2 * toca(CON_NOTA, 0) > 0, "la regla", (n[CON_NOTA], nota))
+        e = nota["semana"]
+        r.espera("aprobada", lambda: k.aprobado(f"rv1/nota/{e}"), 5)
+        r.paso(f"en la semana {e}, que tiene nota, se crea según lo que ha mejorado: {nota['mejora'] / 1000:.2f} puntos", n[e][3:5] == [nota["sha256"], str(nota["mejora"])] and
+               int(n[e][6]) == toca(e, nota["mejora"]) > 2 * toca(e, 0) > 0, "la regla", (n[e], nota))
     cobran = {quien.get(q, q) for v in ensenan.values() for q in v}
     r.paso("cobran los tres equipos honrados", set(HONRADOS) <= cobran, HONRADOS, cobran)
     r.paso("quien hace trampas no cobra nada", "tramposo" not in cobran and not k.leer("caja", "ganado(address)", dir_de["tramposo"]), "nada", cobran)
@@ -226,23 +231,29 @@ def main():
     for q, m in sorted(todos.items(), key=lambda z: -debe[z[0]]):
         por = sum(ensenan[e].get(q, 0) for e in ensenan)
         print(f"        {m:12s} {debe[q] / 1e18:12.2f} monedas de mentira; {por} fichas enseñando")
+    if a.oficial and nota:
+        oficial(d, red, fred, R, k, x, serv, a.puertos, quien)
     r.fin(d, a.conservar, t0, ["cadena local", "azar de prueba", "IA de los voluntarios, de mentira", "modelo que se enseña, minúsculo y al azar", "un DIA de 3 segundos"])
 
 
 def poner_nota(d, red, fred, R, k, x, conf, serv, puertos):
-    """Lo que hace quien examina: prepara el examen de lo aprendido en la semana CON_NOTA, lo publica y pide a los puestos que aprueben su nota. Los dueños de los tres servidores lo permiten."""
-    dia, gen = R["perfil"]["dia"], R["contratos"]["genesis"]
-    fin = gen + (CON_NOTA + 1) * 7 * dia
-    ls = lambda: [ps.eslabon(l) for l in (x.d / "oficial/apuntes.jsonl").read_bytes().split(b"\n")[:-1]]
-    es = r.espera(f"acaba la semana {CON_NOTA}", lambda: time.time() > fin and (y := ls()) and y[-1]["ms"] >= 1000 * fin and y, 7 * dia * (CON_NOTA + 2) + 60)
-    apunte = [e for e in es if e["ms"] < 1000 * fin][-1]
+    """Lo que hace quien examina: prepara el examen de lo aprendido en la primera semana entera de la carrera, lo publica y pide a los puestos que aprueben su nota. Los dueños de los tres servidores
+    lo permiten."""
+    dia, gen, f = R["perfil"]["dia"], R["contratos"]["genesis"], x.d / "oficial/apuntes.jsonl"
+    ls = lambda: [ps.eslabon(l) for l in f.read_bytes().split(b"\n")[:-1]] if f.exists() else []
+    semana = int(r.espera("se cierra el primer paso", ls, 120)[0]["ms"] / 1000 - gen) // (7 * dia) + 1
+    fin = gen + (semana + 1) * 7 * dia
+    es = r.espera(f"acaba la semana {semana}", lambda: time.time() > fin and (y := ls()) and y[-1]["ms"] >= 1000 * fin and y, 14 * dia + 60)
+    suyos = [e for e in es if e["ms"] < 1000 * fin]
+    apunte, sabe = suyos[-1], x.d / f"oficial/copias/paso-{sum(e['paso'] for e in suyos):05d}/anadido/adapter_model.safetensors"  # lo que había aprendido al acabar ese paso
+    shutil.copy(sabe, d / "aprendido.safetensors")
     ronda = int((fin - c2.GEN_DRAND) // c2.PERIODO) + 2  # la primera que sale con la semana ya acabada: las preguntas tienen que ser de después de lo aprendido
     r.espera("sale el azar de las preguntas", lambda: time.time() > c2.GEN_DRAND + (ronda - 1) * c2.PERIODO, 30)
     azar = hashlib.sha256(f"rv1/azar-falso\n{R['azar'][6:]}\n{ronda}".encode()).hexdigest()  # el de esta red de prueba
     r.corre([PUESTOS, "-B", RAIZ / "pruebas/examen_de_mentira.py", d / "examen", ronda, azar, 120], 120)
     publico, url = d / "publico", f"http://127.0.0.1:{puertos + 46}"
-    y = subprocess.run([PUESTOS, "-B", "-m", "premios.nota", "preparar", d / "examen", publico / "nota", "--red", fred, "--semana", str(CON_NOTA), "--carrera", conf["id"], "--apunte", apunte["id"],
-                        "--despues", h(b"lo aprendido"), "--donde", url + "/nota", "--ensayo"], cwd=RAIZ / "mejora", capture_output=True, text=True)
+    y = subprocess.run([PUESTOS, "-B", "-m", "premios.nota", "preparar", d / "examen", publico / "nota", "--red", fred, "--semana", str(semana), "--carrera", conf["id"], "--apunte", apunte["id"],
+                        "--despues", d / "aprendido.safetensors", "--donde", url + "/nota", "--ensayo"], cwd=RAIZ / "mejora", capture_output=True, text=True)
     if y.returncode:
         raise SystemExit("no se puede preparar la nota: " + y.stderr)
     b = (publico / "nota/nota.json").read_bytes()
@@ -257,16 +268,102 @@ def poner_nota(d, red, fred, R, k, x, conf, serv, puertos):
     with ThreadPoolExecutor(2) as dos:
         buena, mala = dos.map(redacta, ("nota", "falsa"), ("El examen de la semana", "Una nota hinchada"))
     ojo = lambda t: next((l for l in t.splitlines() if "OJO" in l), "ningún aviso")
-    r.paso("quien redacta la nota ve que los puestos la firmarían", "OJO" not in buena and f"Aprueba la nota de la semana {CON_NOTA}" in buena, "sin avisos", f"{ojo(buena)}, {tarda()}")
+    r.paso("quien redacta la nota ve que los puestos la firmarían", "OJO" not in buena and f"Aprueba la nota de la semana {semana}" in buena, "sin avisos", f"{ojo(buena)}, {tarda()}")
     r.paso("una nota con una milésima más de la que sale no la firmaría nadie", "al repetir la cuenta salen" in ojo(mala), "un aviso", f"{ojo(mala)}, {tarda()}")
     for s in serv:
         (d / s / "decisiones.json").write_text(json.dumps({"permitidas": [json.loads((d / f"accion-{q}.json").read_text()) for q in ("nota", "falsa")]}))
     firman = lambda q: sum(len(z.get("firman") or ()) for z in json.loads(r.corre([red, "silla", "accion", "ver", d / f"accion-{q}.json", *yo, "--json"]).stdout)["acciones"])
-    r.espera("seis puestos repiten la cuenta y firman la nota", lambda: firman("nota") >= 6, 60)
+    firmada("seis puestos repiten la cuenta y firman la nota", lambda: firman("nota") >= 6, R)
     r.corre([red, "silla", "accion", "enviar", d / "accion-nota.json", *yo, "--paga", d / "clave-despliegue", "--si"])
     r.paso("y la hinchada, ninguno", firman("falsa") == 0, 0, firman("falsa"))
-    hora(f"los puestos han repetido la cuenta de la nota de la semana {CON_NOTA} y está anunciada, {tarda()}: mejora {nota['mejora'] / 1000:.2f} puntos")
+    hora(f"los puestos han repetido la cuenta de la nota de la semana {semana} y está anunciada, {tarda()}: mejora {nota['mejora'] / 1000:.2f} puntos")
     return nota
+
+
+def firmada(que, f, R):
+    """Espera a que haya firmas bastantes. Si no llegan, dice por qué no firma cada puesto."""
+    try:
+        r.espera(que, f, 60)
+    except SystemExit:
+        for p in R["puestos"]:
+            print(f"    {p['url']}: {[(a.get('por_que') or 'firma') for a in json.loads(r.get(p['url'] + '/v1/acciones'))['acciones']]}", flush=True)
+        raise
+
+
+def oficial(d, red, fred, R, k, x, serv, puertos, quien):
+    """Lo aprendido, ya con su nota aprobada, pasa a ser el modelo de todos con la acción de siempre. La carrera siguiente parte de ahí, y se paga."""
+    dia, gen, url = R["perfil"]["dia"], R["contratos"]["genesis"], f"http://127.0.0.1:{puertos + 46}"
+    yo, epoca = ["--red", fred, "--datos", d / "persona"], lambda t: int(t - gen) // (7 * dia)
+    sabe = (d / "aprendido.safetensors").read_bytes()
+    (d / "red-2.gguf").write_bytes(a_gguf(sabe))
+    # Con otros números en el fichero del motor no se puede ni redactar.
+    malo = bytearray(a_gguf(sabe))
+    malo[-40] ^= 1
+    (d / "malo.gguf").write_bytes(malo)
+    redacta = lambda f, a: r.corre([red, "silla", "accion", "redactar", "vigencia", *yo, "--mejora", d / f, "--aprendido", d / "aprendido.safetensors", "--direccion", url + "/vigencias/1", "--motivo", "Lo que ha aprendido la red",
+                                    "--dias", 8, "--salida", d / a], mal=f != "red-2.gguf")
+    t = redacta("malo.gguf", "vigencia-mala")
+    r.paso("si el fichero del motor no lleva justo lo que se aprendió, los puestos no lo admiten", t.returncode and "no son los que se aprendieron" in t.stdout + t.stderr, "se niega", (t.stdout + t.stderr)[-300:])
+    redacta("red-2.gguf", "vigencia-1")
+    accion = d / "vigencia-1/accion.json"
+    shutil.copytree(d / "vigencia-1/publicar", d / "publico/vigencias/1")
+    r.espera("publicada", lambda: r.get(url + "/vigencias/1/vigencia-1.json"), 20)
+    for s in serv:
+        f = d / s / "decisiones.json"
+        f.write_text(json.dumps({"permitidas": json.loads(f.read_text())["permitidas"] + [json.loads(accion.read_text())]}))
+    firman = lambda: sum(len(z.get("firman") or ()) for z in json.loads(r.corre([red, "silla", "accion", "ver", accion, *yo, "--json"]).stdout)["acciones"])
+    firmada("seis puestos firman el cambio", lambda: firman() >= 6, R)
+    r.corre([red, "silla", "accion", "enviar", accion, *yo, "--paga", d / "clave-despliegue", "--si"])
+    v = json.loads((d / "vigencia-1/publicar/vigencia-1.json").read_text())
+    man = json.loads((d / "vigencia-1/publicar" / v["trabajos"][0]["manifiesto"]).read_text())
+    hora(f"anunciado el cambio: desde el turno {v['desde']}, el modelo de todos lleva lo aprendido ({man['parche']['archivo']})")
+    r.espera("aprobado", lambda: k.aprobado("rv1/vigencia/1"), 20 * dia)
+    r.espera("la red usa ya el modelo nuevo", lambda: json.loads(r.get(serv["a"]["url"] + "/v1/red"))["modelo"] == v["trabajos"][0]["manifiesto"], 40 * dia)
+    cambio = epoca(time.time())
+    hora(f"la red usa el modelo nuevo desde la época {cambio}")
+
+    # --- Otra carrera, desde lo aprendido ---
+    x.ps.clear()
+    x.puertos = {"segunda": puertos + 21}
+    conf = crear(x.d, x.d / "segunda", cu.Cuenta.de_fichero(x.d / "oficial.clave").dir, minutos=0.8, anadido=str(d / "aprendido.safetensors"))
+    x.mesa("segunda", "oficial")
+    x.hasta("la mesa abre", lambda: x.mira("segunda", "/cabeza"), 30)
+    for i, n in enumerate(HONRADOS):
+        shutil.rmtree(x.d / f"equipo-{n}", ignore_errors=True)
+        x.equipo(n, "segunda", 10 + i)
+    hora(f"empieza otra carrera, {conf['id'][:12]}…, desde lo aprendido en la primera")
+    x.hasta("la segunda carrera acaba", lambda: x.mira("segunda").get("fin"), 240)
+    es = [ps.eslabon(l) for l in (x.d / "segunda/apuntes.jsonl").read_bytes().strip().split(b"\n")]
+    con, url0 = sorted({epoca(e["ms"] / 1000) for e in es if e["paso"]}), R["puestos"][0]["url"]
+    hora(f"acaba, con {len(es)} apuntes en las épocas {con}")
+    textos = {}
+    for e in con:
+        r.espera(f"se cierra la época {e}", lambda: k.leer("moneda", "proximaEpoca()") > e, 45 * dia + 7 * dia + 240, 0.5)
+        textos[e] = r.get(f"{url0}/v1/epocas/{e}/resumen").decode()
+        y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puesto", R["puestos"][e % 9]["url"], "--epoca", e], mal=True, plazo=600)
+        z = r.corre([red, "comprobar", "--red", fred, "--epoca", e], mal=True, plazo=600)
+        r.paso(f"la época {e}, ya con el modelo nuevo, la rehacen el otro programa y «red comprobar»", not y.returncode and not z.returncode, "lo de la cadena", (y.stdout + y.stderr)[-500:] + (z.stdout + z.stderr)[-500:])
+    n = {e: next(y for y in t.splitlines() if y.startswith("n ")).split() for e, t in textos.items()}
+    r.paso("la carrera que sigue desde lo aprendido se paga", all(v[1] == conf["id"] for v in n.values()) and any(int(v[6]) for v in n.values()) and conf["parte_de"] == man["parche"]["aprendido"] == h(sabe), conf["id"], n)
+    r.paso("y los voluntarios siguen trabajando después del cambio", any("\nr " in t for e, t in textos.items() if e > cambio), "trabajos", {e: t.count("\nr ") for e, t in textos.items()})
+    cobran = {quien.get(q, q) for t in textos.values() for q in c2.columna(t, "e", 2)}
+    r.paso("cobran quienes han enseñado en ella", cobran and cobran <= set(HONRADOS), HONRADOS, cobran)
+
+
+def a_gguf(b):
+    """Lo aprendido, como lo abre el motor: lo que hace convert_lora_to_gguf.py con un modelo de verdad (mejora/entrenar/convertir.py), en pequeño."""
+    import numpy as np
+    n = struct.unpack_from("<Q", b)[0]
+    cab, s = json.loads(b[8:8 + n]), lambda t: struct.pack("<Q", len(t.encode())) + t.encode()
+    ts, info, datos = {k: v for k, v in cab.items() if k != "__metadata__"}, b"", b""
+    rango = next(v["shape"][0] for k, v in ts.items() if ".lora_A." in k)
+    for k, v in ts.items():
+        capa, pieza, mitad = re.fullmatch(r".*\.layers\.(\d+)\.(.+)\.lora_([AB])\.weight", k).groups()
+        m = np.frombuffer(b[8 + n:], "<f4")[v["data_offsets"][0] // 4:v["data_offsets"][1] // 4].astype("<f2").tobytes()
+        info += s(f"blk.{capa}.{pieza}.weight.lora_{mitad.lower()}") + struct.pack("<IQQIQ", 2, v["shape"][1], v["shape"][0], 1, len(datos))
+        datos += m + b"\0" * (-len(m) % 32)
+    cabeza = b"GGUF" + struct.pack("<IQQ", 3, len(ts), 2) + s("adapter.type") + struct.pack("<I", 8) + s("lora") + s("adapter.lora.alpha") + struct.pack("<If", 6, 2.0 * rango) + info
+    return cabeza + b"\0" * (-len(cabeza) % 32) + datos
 
 
 def clave_de(red, datos):

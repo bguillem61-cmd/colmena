@@ -13,6 +13,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -257,3 +259,13 @@ func (l Lista) Siguiente() int { return len(l.aprobadas) + 1 }
 
 // Valen son todas las que valen, por orden, desde la de red.json.
 func (l Lista) Valen() []Vigencia { return append([]Vigencia(nil), l.valen...) }
+
+// Junto da la dirección de otro fichero de la misma carpeta de internet: lo que se aprueba se publica así, cada cosa con su sha256 por nombre.
+func Junto(direccion, nombre string) string {
+	u, err := url.Parse(direccion)
+	if err != nil {
+		return ""
+	}
+	u.Path, u.RawPath, u.RawQuery = path.Join(path.Dir(u.Path), nombre), "", ""
+	return u.String()
+}

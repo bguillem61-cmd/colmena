@@ -36,6 +36,7 @@ function reparto(ahora: HTMLElement[]): Node {
       PARTES.map((p, i) => h("span", { clase: `parte p${i + 1}`, title: `${m.reparto[i]![0]}: ${p}\u00a0%` }, p))),
     h("ul", { clase: "zonas leyenda" }, m.reparto.map(([n, d], i) => h("li", { clase: `p${i + 1}` },
       h("div", null, h("h3", null, clave(), `${PARTES[i]} · ${n}`), h("p", null, d)), ahora[i]))),
+    h("p", { clase: "remate" }, icono("libro"), m.ensenarNota),
     h("p", { clase: "remate" }, icono("info"), m.ritmo));
 }
 

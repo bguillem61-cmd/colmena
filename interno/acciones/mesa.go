@@ -339,7 +339,7 @@ func revisar(ctx context.Context, con Config, a Accion) error {
 	}
 	switch {
 	case a.Vigencia != nil:
-		return revisarVigencia(ctx, red, k, traer, *a.Vigencia, c.Caduca)
+		return revisarVigencia(ctx, con, *a.Vigencia, c.Caduca)
 	case a.Version != nil:
 		_, err := versiones.Examen{Registro: k, Traer: traer, Hay: con.Hay, SinAnterior: con.SinAnterior}.Revisar(ctx, a.Version.Aprobada())
 		return err
@@ -355,8 +355,9 @@ func revisar(ctx context.Context, con Config, a Accion) error {
 	return err
 }
 
-func revisarVigencia(ctx context.Context, red perfil.Red, k Cadena, traer vigencias.Traer, a Vigencia, caduca int64) error {
-	l, err := vigencias.Cargar(ctx, red, k, traer)
+func revisarVigencia(ctx context.Context, con Config, a Vigencia, caduca int64) error {
+	traer := con.Traer
+	l, err := vigencias.Cargar(ctx, con.Red, con.Cadena, traer)
 	if err != nil {
 		return err
 	}
@@ -375,8 +376,11 @@ func revisarVigencia(ctx context.Context, red perfil.Red, k Cadena, traer vigenc
 	if v.N != a.Numero {
 		return fmt.Errorf("el fichero es de la vigencia %d y la acción aprueba la %d", v.N, a.Numero)
 	}
-	_, err = l.Revisar(ctx, v, caduca, traer)
-	return err
+	x, err := l.Revisar(ctx, v, caduca, traer)
+	if err != nil {
+		return err
+	}
+	return RevisarMejora(ctx, con, l, x[0].Manifiesto) // todos los trabajos de una vigencia usan el mismo modelo
 }
 
 // revisarNota mira que la nota sea de una semana que ya ha acabado, que llegue a tiempo de contar y que la cuenta salga igual al repetirla.

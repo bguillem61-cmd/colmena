@@ -161,7 +161,8 @@ func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.Priv
 		fs = append(fs, dir(k))
 	}
 	c.paso++
-	return c.apuntar("enjambre/paso", c.manda, mapa{"v": 1, "carrera": c.ID, "mandato": 0, "paso": c.paso - 1, "anterior": c.ultimo(), "ms": ms, "repasos": rs, "fuera": fs, "aportes": xs, "espera": []any{}, "fin": fin}), nombres
+	return c.apuntar("enjambre/paso", c.manda, mapa{"v": 1, "carrera": c.ID, "mandato": 0, "paso": c.paso - 1, "anterior": c.ultimo(), "ms": ms, "repasos": rs, "fuera": fs, "aportes": xs, "espera": []any{}, "fin": fin,
+		"huella": sobre.ID(fmt.Appendf(nil, "%s hasta %d", c.ID, c.paso))}), nombres
 }
 
 // ServeHTTP contesta como una mesa a quien solo lee.

@@ -1,18 +1,17 @@
-package aprendido
+package aprendido_test
 
 import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
-	"fmt"
 	"math"
-	"math/rand/v2"
 	"os"
 	"slices"
-	"strings"
 	"testing"
+
+	"colmena/interno/aprendido"
+	"colmena/interno/aprendido/mentira"
 )
 
 func deF16aF32(h uint16) float32 {
@@ -40,8 +39,8 @@ func TestRedondeaComoElConversor(t *testing.T) {
 		if f == 0 && h&0x8000 != 0 {
 			f = float32(math.Copysign(0, -1))
 		}
-		if AF16(f) != h {
-			t.Fatalf("%04x → %g → %04x", h, f, AF16(f))
+		if aprendido.AF16(f) != h {
+			t.Fatalf("%04x → %g → %04x", h, f, aprendido.AF16(f))
 		}
 	}
 	// Entre dos seguidos, el punto medio va al par, y lo que se mueve un pelo, a su lado.
@@ -49,150 +48,63 @@ func TestRedondeaComoElConversor(t *testing.T) {
 		h := uint16(i)
 		a, b := float64(deF16aF32(h)), float64(deF16aF32(h+1))
 		m := float32((a + b) / 2)
-		if q := AF16(m); q != h+h&1 {
+		if q := aprendido.AF16(m); q != h+h&1 {
 			t.Fatalf("el medio de %04x y el siguiente da %04x", h, q)
 		}
-		if lo, hi := AF16(math.Nextafter32(m, -1)), AF16(math.Nextafter32(m, 1e9)); lo != h || hi != h+1 {
+		if lo, hi := aprendido.AF16(math.Nextafter32(m, -1)), aprendido.AF16(math.Nextafter32(m, 1e9)); lo != h || hi != h+1 {
 			t.Fatalf("junto al medio de %04x: %04x y %04x", h, lo, hi)
 		}
 	}
 	for f, h := range map[float32]uint16{65504: 0x7bff, 65519.996: 0x7bff, 65520: 0x7c00, 1e30: 0x7c00, -1e30: 0xfc00, 1e-30: 0, 1. / 3: 0x3555} {
-		if AF16(f) != h {
-			t.Errorf("%g → %04x y toca %04x", f, AF16(f), h)
+		if aprendido.AF16(f) != h {
+			t.Errorf("%g → %04x y toca %04x", f, aprendido.AF16(f), h)
 		}
 	}
-}
-
-type pieza struct {
-	nombre, motor string
-	filas, cols   int
-	n             []float32
-}
-
-func piezas(azar *rand.Rand, rango int) (l []pieza) {
-	for capa := range 3 {
-		for _, x := range [][2]string{{"self_attn.q_proj", "attn_q"}, {"mlp.gate_proj", "ffn_gate"}} {
-			for _, m := range []string{"A", "B"} {
-				p := pieza{fmt.Sprintf("base_model.model.model.layers.%d.%s.lora_%s.weight", capa, x[0], m), fmt.Sprintf("blk.%d.%s.weight.lora_%s", capa, x[1], strings.ToLower(m)), rango, 24, nil}
-				if m == "B" {
-					p.filas, p.cols = 24, rango
-				}
-				for range p.filas * p.cols {
-					p.n = append(p.n, float32(azar.NormFloat64()*0.02))
-				}
-				l = append(l, p)
-			}
-		}
-	}
-	return l
-}
-
-func enSafetensors(l []pieza) []byte {
-	l = slices.Clone(l)
-	slices.SortFunc(l, func(a, b pieza) int { return strings.Compare(a.nombre, b.nombre) })
-	cab, datos := map[string]any{"__metadata__": map[string]string{"format": "pt"}}, []byte{}
-	for _, p := range l {
-		i := len(datos)
-		for _, x := range p.n {
-			datos = binary.LittleEndian.AppendUint32(datos, math.Float32bits(x))
-		}
-		cab[p.nombre] = map[string]any{"dtype": "F32", "shape": []int{p.filas, p.cols}, "data_offsets": []int{i, len(datos)}}
-	}
-	h, _ := json.Marshal(cab)
-	return slices.Concat(binary.LittleEndian.AppendUint64(nil, uint64(len(h))), h, datos)
-}
-
-func enGGUF(l []pieza, alfa float32, tipo uint32) []byte {
-	var b bytes.Buffer
-	n := func(v any) { binary.Write(&b, binary.LittleEndian, v) }
-	s := func(x string) { n(uint64(len(x))); b.WriteString(x) }
-	b.WriteString("GGUF")
-	n(uint32(3))
-	n(uint64(len(l)))
-	n(uint64(5))
-	s("general.architecture")
-	n(uint32(8))
-	s("qwen")
-	s("adapter.type")
-	n(uint32(8))
-	s("lora")
-	s("adapter.lora.alpha")
-	n(uint32(6))
-	n(alfa)
-	s("unos.numeros")
-	n(uint32(9))
-	n(uint32(4))
-	n(uint64(2))
-	n(uint32(7))
-	n(uint32(8))
-	s("unos.textos")
-	n(uint32(9))
-	n(uint32(8))
-	n(uint64(2))
-	s("a")
-	s("bc")
-	var datos []byte
-	for _, p := range l {
-		s(p.motor)
-		n(uint32(2))
-		n(uint64(p.cols))
-		n(uint64(p.filas))
-		n(tipo)
-		n(uint64(len(datos)))
-		for _, x := range p.n {
-			datos = binary.LittleEndian.AppendUint16(datos, AF16(x))
-		}
-		datos = append(datos, make([]byte, -len(datos)&31)...)
-	}
-	b.Write(make([]byte, -b.Len()&31))
-	b.Write(datos)
-	return b.Bytes()
 }
 
 // El fichero del motor tiene que llevar los números de lo aprendido, cada uno en su capa, y sumarlos con la misma fuerza.
 func TestElFicheroDelMotorLlevaLoAprendido(t *testing.T) {
-	azar := rand.New(rand.NewPCG(1, 2))
-	l := piezas(azar, 4)
-	st, bueno := enSafetensors(l), enGGUF(l, 8, deF16)
-	if err := Iguales(st, bueno); err != nil {
+	l := mentira.Piezas(1, 4)
+	st, bueno := mentira.EnSafetensors(l), mentira.EnGGUF(l, 8, 1)
+	if err := aprendido.Iguales(st, bueno); err != nil {
 		t.Fatal(err)
 	}
 	h := sha256.Sum256(st[8+binary.LittleEndian.Uint64(st):])
-	if x, err := Huella(st); err != nil || x != hex.EncodeToString(h[:]) {
+	if x, err := aprendido.Huella(st); err != nil || x != hex.EncodeToString(h[:]) {
 		t.Error(x, err)
 	}
-	cambia := func(f func([]pieza)) []byte {
+	cambia := func(f func([]mentira.Pieza)) []byte {
 		c := slices.Clone(l)
 		for i := range c {
-			c[i].n = slices.Clone(c[i].n)
+			c[i].N = slices.Clone(c[i].N)
 		}
 		f(c)
-		return enGGUF(c, 8, deF16)
+		return mentira.EnGGUF(c, 8, 1)
 	}
 	// El conversor puede cambiar de sitio las filas de una matriz: eso vale.
-	if err := Iguales(st, cambia(func(c []pieza) { slices.Reverse(c[1].n) })); err != nil {
+	if err := aprendido.Iguales(st, cambia(func(c []mentira.Pieza) { slices.Reverse(c[1].N) })); err != nil {
 		t.Error("no deja cambiar el orden dentro de una matriz:", err)
 	}
 	for que, b := range map[string][]byte{
-		"un número cambiado":     cambia(func(c []pieza) { c[2].n[5] += 0.01 }),
-		"dos capas cambiadas":    cambia(func(c []pieza) { c[0].motor, c[4].motor = c[4].motor, c[0].motor }),
-		"la mitad A por la B":    cambia(func(c []pieza) { c[0].motor, c[1].motor = c[1].motor, c[0].motor }),
-		"falta una matriz":       enGGUF(l[1:], 8, deF16),
-		"otra fuerza":            enGGUF(l, 16, deF16),
-		"otro formato":           enGGUF(l, 8, 0),
-		"cambia otra cosa":       cambia(func(c []pieza) { c[0].motor = "token_embd.weight" }),
+		"un número cambiado":     cambia(func(c []mentira.Pieza) { c[2].N[5] += 0.01 }),
+		"dos capas cambiadas":    cambia(func(c []mentira.Pieza) { c[0].Motor, c[4].Motor = c[4].Motor, c[0].Motor }),
+		"la mitad A por la B":    cambia(func(c []mentira.Pieza) { c[0].Motor, c[1].Motor = c[1].Motor, c[0].Motor }),
+		"falta una matriz":       mentira.EnGGUF(l[1:], 8, 1),
+		"otra fuerza":            mentira.EnGGUF(l, 16, 1),
+		"otro formato":           mentira.EnGGUF(l, 8, 0),
+		"cambia otra cosa":       cambia(func(c []mentira.Pieza) { c[0].Motor = "token_embd.weight" }),
 		"cortado":                bueno[:len(bueno)-40],
 		"cortado en la cabecera": bueno[:90],
 		"vacío":                  nil,
 		"lo aprendido tal cual":  st,
 	} {
-		if Iguales(st, b) == nil {
+		if aprendido.Iguales(st, b) == nil {
 			t.Errorf("vale con %s", que)
 		}
 	}
 	roto := bytes.Replace(st, []byte(`"F32"`), []byte(`"F16"`), 1)
 	for que, b := range map[string][]byte{"otro tipo de número": roto, "cortado": st[:len(st)-4], "con algo detrás": append(slices.Clone(st), 0, 0, 0, 0), "vacío": nil, "una cabecera enorme": bytes.Repeat([]byte{255}, 64)} {
-		if _, err := Huella(b); err == nil || Iguales(b, bueno) == nil {
+		if _, err := aprendido.Huella(b); err == nil || aprendido.Iguales(b, bueno) == nil {
 			t.Errorf("se admite lo aprendido con %s", que)
 		}
 	}
@@ -211,16 +123,16 @@ func TestRealLoAprendido(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Iguales(a, m); err != nil {
+	if err := aprendido.Iguales(a, m); err != nil {
 		t.Error(err)
 	}
-	h, err := Huella(a)
+	h, err := aprendido.Huella(a)
 	if q := os.Getenv("RED_APRENDIDO_HUELLA"); err != nil || q != "" && h != q {
 		t.Error(h, err)
 	}
 	t.Log("huella", h)
 	m[len(m)-9000] ^= 1
-	if Iguales(a, m) == nil {
+	if aprendido.Iguales(a, m) == nil {
 		t.Error("no nota un número cambiado")
 	}
 }

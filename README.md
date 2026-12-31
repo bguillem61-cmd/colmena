@@ -9,7 +9,8 @@ y solo se prueba en simulación. No ha habido auditoría externa. Esto no es una
 ## Qué hemos medido
 
 Cuatro equipos, en cuatro países, enseñaron juntos a la IA durante 45 minutos. En ejercicios nuevos de lo que practicó pasó de acertar 48,7 de cada 100 a 88,2.
-En conocimiento general y español bajó un poco, y contesta más largo. Es una sola prueba, con ordenadores alquilados por nosotros.
+En conocimiento general y español bajó un poco, y contesta más largo. Es una sola prueba, con ordenadores alquilados por nosotros. Después, un PC recién
+instalado con una RTX 3090 bajó el programa y se puso a enseñarle sin pedir permiso a nadie, también en una prueba y con monedas que no valen nada.
 [Todos los números, con su margen](docs/problema-abierto.md#5-resultados).
 
 ## Qué puede hacer cada ordenador

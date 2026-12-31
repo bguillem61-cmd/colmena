@@ -410,7 +410,7 @@ class Niega(rl.MesaRelevo):
 @pytest.mark.parametrize("que", ["tarde", "sin trabajo"])
 def test_la_que_manda_no_puede_dejar_fuera_a_nadie(sitio, que):  # noqa: F811
     """Fallo 8."""
-    a, b, c, es = tramposa(sitio, Niega)
+    a, b, c, es = tramposa(sitio, Niega, relevo={"calla": 3.0, "turno": 2.0})
     v = es[2]
     a.mesa.a_quien, a.mesa.que = v.cuenta.dir, que
     hasta(lambda: a.mesa.paso >= 5, "unos pasos")
@@ -686,3 +686,21 @@ def test_un_no_vale_aunque_las_demas_no_contesten(sitio, tmp_path):  # noqa: F81
     with pytest.raises(eq.Rechazado, match="404"):
         e.linea.pedir("GET", f"/sobre?id={'0' * 64}")
     assert time.monotonic() - t < 5
+
+
+def test_un_lote_que_no_se_puede_firmar_no_para_al_equipo(sitio, tmp_path):  # noqa: F811
+    """Pasó el 31-12-2026: un lote que tardó demasiado no encontraba su reparto, el hilo que entrega se moría y el equipo se quedaba parado para siempre."""
+    a = sitio.crear()
+    e = rv.Equipo([a.url], tmp_path / "x")
+    sitio.cosas.append(e)
+    e.e.subidor.start()
+    e.e.subidor.cola.put(pq.sobre({"paso": 0, "huecos": [{"j": 0, "i": 0}]}))
+    e.e.subidor.cola.put(b"cualquier cosa")
+    e.e.subidor.cola.join()
+    assert e.e.subidor.is_alive() and e.e.subidor.perdidos == 2
+    r = e.linea.json("POST", "/huecos", {"cuantos": 2})
+    e.e._poner(r["paso"], r["huella"])
+    cab, g = e.e.taller.resolver(r["paso"], r["huecos"])
+    e.e.subidor.cola.put(pq.sobre(cab | {"bytes": 0}, pq.empaquetar(g, 8)))
+    e.e.subidor.cola.join()
+    assert len(e.e.mios) == 1 and next(iter(e.e.mios.values()))["acuse"]

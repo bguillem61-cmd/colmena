@@ -346,7 +346,7 @@ def test_mesa_que_hace_trampas(sitio, clase):
     print(relevo.c["motivo"], [q["c"]["motivo"] for q in b.mesa.quejas.values()])
     assert relevo.c["motivo"] == ("esconde lo que recibe" if clase is Esconde else "un paso no cuadra")
     # Hasta que cada equipo sabe que la mesa hace trampas, sigue trabajando con lo que publica: lo de esos pasos no vale en la rama buena. Lo de antes no se pierde.
-    antes = {l["id"] for e in es for l in map(json.loads, (e.linea.trabajo / "mis-aportes.jsonl").read_text().splitlines()) if l["que"] == "hecho" and l["paso"] <= relevo.c["paso"]}
+    antes = {l["id"] for e in es for l in map(json.loads, (e.linea.trabajo / "mis-aportes.jsonl").read_text().splitlines()) if l["que"] == "hecho" and l["paso"] < relevo.c["paso"]}
     assert not {i: x for i, x in de_los_vivos(es, cad).items() if i in antes}
     assert cad.manda in (kb.dir, kc.dir) and all(e.quien != sitio.cuenta.dir for e in cad.es[cad.es.index(relevo):])
     if clase is not Esconde:  # el paso torcido no está en la cadena buena

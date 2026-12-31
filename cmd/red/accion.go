@@ -280,7 +280,9 @@ func accionRedactar(ctx context.Context, args []string) error {
 			texto("factor", "cuánto vale cada punto de cada campaña, en milésimas y en el mismo orden; vacío = 1000 para todas"),
 			texto("manifiesto", "fichero con el manifiesto del modelo"), texto("banco", "fichero con el banco de ejercicios, uno por campaña"),
 			texto("direccion", "carpeta de internet donde vas a publicar sus ficheros, p. ej. https://red.ejemplo/vigencias/1"),
-			texto("desde", "día en que empieza, como 2027-01-31 (hora UTC); vacío = lo antes posible")}
+			texto("desde", "día en que empieza, como 2027-01-31 (hora UTC); vacío = lo antes posible"),
+			texto("mejora", "para que el modelo de ahora lleve lo que ha aprendido en una carrera: el fichero .gguf que abre el motor. Antes, los puestos tienen que haber aprobado su nota"),
+			texto("aprendido", "con --mejora, lo mismo tal como salió de la carrera: su adapter_model.safetensors")}
 	}
 	if err := leer(o.fs, args); err != nil {
 		return err
@@ -365,6 +367,54 @@ func accionRedactar(ctx context.Context, args []string) error {
 	return nil
 }
 
+// conLoAprendido hace la ficha del modelo de ahora con lo que acaba de aprender, y las mismas campañas para ella. motor es el fichero que abre el motor y sabe, lo mismo
+// tal como salió de la carrera. Lo que haya que publicar lo deja en ficheros.
+func (d *decisor) conLoAprendido(ctx context.Context, l vigencias.Lista, motor, sabe, donde string, ficheros map[string][]byte) ([]vigencias.Trabajo, error) {
+	m, err := os.ReadFile(motor)
+	if err != nil {
+		return nil, err
+	}
+	s, err := os.ReadFile(sabe)
+	if err != nil {
+		return nil, err
+	}
+	ficheros[sobre.ID(m)], ficheros[sobre.ID(s)] = m, s
+	// Se cambia solo lo que toca: lo demás de cada fichero se queda como está, también lo que este programa no conozca.
+	cambiar := func(sha, campo string, valor any) (string, error) {
+		b, err := vigencias.Pedir(ctx, d.traer(), sha, "")
+		if err != nil {
+			return "", err
+		}
+		x := map[string]json.RawMessage{}
+		if err := json.Unmarshal(b, &x); err != nil {
+			return "", err
+		}
+		if x[campo], err = json.Marshal(valor); err != nil {
+			return "", err
+		}
+		if b, err = json.Marshal(x); err != nil {
+			return "", err
+		}
+		ficheros[sobre.ID(b)] = b
+		return sobre.ID(b), nil
+	}
+	u := l.Ultima().Trabajos
+	man, err := cambiar(u[0].Manifiesto, "parche", tipos.Parche{Tipo: "lora", Archivo: filepath.Base(motor), Bytes: int64(len(m)), Sha256: sobre.ID(m), Escala: "1.0",
+		Fuentes: []string{donde + "/" + sobre.ID(m)}, Etiqueta: "experimental", Aprendido: sobre.ID(s)})
+	if err != nil {
+		return nil, err
+	}
+	var r []vigencias.Trabajo
+	for _, t := range u {
+		if t.Campana, err = cambiar(t.Campana, "manifiesto", man); err != nil {
+			return nil, err
+		}
+		t.Manifiesto = man
+		r = append(r, t)
+	}
+	return r, nil
+}
+
 func comoSigue(ruta string) {
 	fmt.Printf(`Está en %s. No se ha enviado nada. Ahora:
   - Quien lleva los servidores del proyecto la permite en una orden: ensayo.py orden --permitir %s
@@ -373,44 +423,58 @@ func comoSigue(ruta string) {
 `, ruta, ruta, ruta, ruta)
 }
 
-// nuevaVigencia son las opciones con las que se hace una.
-type nuevaVigencia struct{ campana, factor, manifiesto, banco, direccion, desde *string }
+// nuevaVigencia son las opciones con las que se hace una: o los ficheros de un modelo y sus ejercicios, o lo que ha aprendido el de ahora.
+type nuevaVigencia struct{ campana, factor, manifiesto, banco, direccion, desde, mejora, aprendido *string }
 
 // redactarVigencia escribe la vigencia que toca y deja juntos los ficheros que hay que publicar. Comprueba aquí lo mismo que
 // comprobará cada puesto.
 func (d *decisor) redactarVigencia(ctx context.Context, x acciones.Accion, o nuevaVigencia, salida string) error {
 	campanas, factores := porComas(*o.campana), porComas(*o.factor)
 	switch {
+	case *o.mejora != "" || *o.aprendido != "":
+		if *o.mejora == "" || *o.aprendido == "" || *o.direccion == "" {
+			return malUso("para que el modelo de ahora lleve lo aprendido hacen falta --mejora, --aprendido y --direccion")
+		}
+		if len(campanas)+len(factores) != 0 || *o.manifiesto != "" || *o.banco != "" {
+			return malUso("con --mejora, el modelo y los ejercicios son los de ahora: sobran --campana, --factor, --manifiesto y --banco")
+		}
 	case len(campanas) == 0 || *o.manifiesto == "" || *o.banco == "" || *o.direccion == "":
-		return malUso("para una vigencia hacen falta --campana, --manifiesto, --banco y --direccion")
+		return malUso("para una vigencia hacen falta --campana, --manifiesto, --banco y --direccion; o --mejora, --aprendido y --direccion")
 	case len(factores) != 0 && len(factores) != len(campanas):
 		return malUso("--factor lleva un número por campaña")
-	}
-	ficheros := map[string][]byte{} // por su sha256
-	var shas []string
-	for _, f := range slices.Concat([]string{*o.manifiesto}, campanas, porComas(*o.banco)) {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			return err
-		}
-		shas = append(shas, sobre.ID(b))
-		ficheros[sobre.ID(b)] = b
-	}
-	var trabajos []vigencias.Trabajo
-	for i := range campanas {
-		t := vigencias.Trabajo{Tipo: vigencias.Intentos, Campana: shas[1+i], Manifiesto: shas[0], FactorMil: 1000}
-		if len(factores) > 0 {
-			n, err := strconv.ParseInt(factores[i], 10, 64)
-			if err != nil {
-				return malUso("--factor: «%s» no es un número", factores[i])
-			}
-			t.FactorMil = n
-		}
-		trabajos = append(trabajos, t)
 	}
 	l, err := vigencias.Cargar(ctx, d.red, d.c, d.traer())
 	if err != nil {
 		return err
+	}
+	donde := strings.TrimRight(*o.direccion, "/")
+	ficheros := map[string][]byte{} // por su sha256
+	var trabajos []vigencias.Trabajo
+	if *o.mejora != "" {
+		if trabajos, err = d.conLoAprendido(ctx, l, *o.mejora, *o.aprendido, donde, ficheros); err != nil {
+			return err
+		}
+	} else {
+		var shas []string
+		for _, f := range slices.Concat([]string{*o.manifiesto}, campanas, porComas(*o.banco)) {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				return err
+			}
+			shas = append(shas, sobre.ID(b))
+			ficheros[sobre.ID(b)] = b
+		}
+		for i := range campanas {
+			t := vigencias.Trabajo{Tipo: vigencias.Intentos, Campana: shas[1+i], Manifiesto: shas[0], FactorMil: 1000}
+			if len(factores) > 0 {
+				n, err := strconv.ParseInt(factores[i], 10, 64)
+				if err != nil {
+					return malUso("--factor: «%s» no es un número", factores[i])
+				}
+				t.FactorMil = n
+			}
+			trabajos = append(trabajos, t)
+		}
 	}
 	v := vigencias.Vigencia{V: 1, Red: x.Red, N: l.Siguiente(), Desde: l.PrimerTurno(x.Caduca.Unix()), Trabajos: trabajos}
 	if *o.desde != "" {
@@ -420,20 +484,24 @@ func (d *decisor) redactarVigencia(ctx context.Context, x acciones.Accion, o nue
 		}
 		v.Desde = l.TurnoDesde(t.Unix())
 	}
-	k, err := l.Revisar(ctx, v, x.Caduca.Unix(), func(ctx context.Context, sha, _ string) ([]byte, error) {
+	// Lo que se va a publicar todavía no está en internet. Lo que no es nuevo ya lo dan las puertas.
+	traer := func(ctx context.Context, sha, donde string) ([]byte, error) {
 		if b, hay := ficheros[sha]; hay {
 			return b, nil
 		}
-		if sha == l.Ultima().Trabajos[0].Manifiesto {
-			return d.traer()(ctx, sha, "") // el de ahora ya lo dan las puertas
+		if *o.mejora != "" || sha == l.Ultima().Trabajos[0].Manifiesto {
+			return d.traer()(ctx, sha, donde)
 		}
 		return nil, errors.New("no es ninguno de los que has indicado")
-	})
+	}
+	k, err := l.Revisar(ctx, v, x.Caduca.Unix(), traer)
+	if err == nil {
+		err = acciones.RevisarMejora(ctx, acciones.Config{Red: d.red, Cadena: d.c, Traer: traer}, l, k[0].Manifiesto)
+	}
 	if err != nil {
 		return fmt.Errorf("los puestos no firmarían esa vigencia: %w", err)
 	}
 	nombre := fmt.Sprintf("vigencia-%d", v.N)
-	donde := strings.TrimRight(*o.direccion, "/")
 	x.Vigencia = &acciones.Vigencia{Numero: v.N, Sha256: sobre.ID(v.Fichero()), Direccion: donde + "/" + nombre + ".json"}
 	t, err := x.Explicar(d.red)
 	if err != nil {

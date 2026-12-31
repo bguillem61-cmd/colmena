@@ -321,7 +321,7 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
         c && mira && h("details", { clase: "pie-panel", open: abierto }, h("summary", null, m.pagos), h("p", { clase: "tenue" }, p.solas),
           c.pagos.length
             ? h("ul", { clase: "filas" }, c.pagos.slice(0, 20).map((x) => h("li", null,
-                h("span", { clase: "crece" }, `${t.estado.semana} ${numero(x.epoca)}`, h("small", null, m.estadosPago[x.estado] ?? x.estado, x.ms ? ` · ${fechaHora(x.ms)}` : "")),
+                h("span", { clase: "crece" }, `${t.estado.semana} ${numero(x.epoca)}`, h("small", null, m.estadosPago[x.estado] ?? x.estado, x.ms ? ` · ${fechaHora(x.ms)}` : "", x.ensenar ? ` · ${m.porEnsenar(monedas(x.ensenar))}` : "")),
                 h("strong", null, monedas(x.cantidad)))))
             : h("p", { clase: "tenue" }, m.sinPagos)));
     });
