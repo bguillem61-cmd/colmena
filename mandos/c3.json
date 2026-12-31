@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798679208,
-   "modo": "ya",
-   "orden": "export PIDE=98679208300; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a '\"'\"'^GRANDE.*rehecho'\"'\"' /w/resultados/c3.txt | cut -c1-400; cd /w/verdad; python3 maquina.py para mesa eco ensena >/dev/null 2>&1; pkill -f '\"'\"'[e]njambre._taller_abierto'\"'\"'; pkill -f '\"'\"'[e]njambre.motor_llama'\"'\"'; sleep 3; ps -eo pid,etimes,args | grep '\"'\"'[c]olmena\\|[e]njambre\\.\\(equipo\\|motor\\|_taller\\|mesa\\)\\|[m]aquina.py reenvia'\"'\"' | cut -c1-140; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 60; python3 -c 'print(\"hecho 98679208300\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "a5dced5cdc641ad2bed87f57561bb052ff809e630c0288ac7a2b7ef74c9260eb"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798680619,
    "modo": "ya",
    "orden": "export PIDE=98680608659; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash /w/verdad/prepara.sh 2>&1 | tail -4' 280; python3 -c 'print(\"hecho 98680608659\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c3-1798680870.tgz",
    "sha": "3d38c8d86fd4ae9e3b59b958c2af4a86f2e7303a41e3014888e2d1b77342bdff",
    "firma": "a2db3d463a9e01b8b941f46694fab1b7594c7444e6a768f1d50e582c409a51f6"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798680906,
+   "modo": "ya",
+   "orden": "export PIDE=98680905975; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /w/pantalla/web1-portada.png /w/pantalla/web1-antes.png /w/pantalla/web1-despues.png; python3 -c 'print(\"hecho 98680905975\")'",
+   "paquete": "mandos/c3-1798680906.tgz",
+   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
+   "firma": "bb7eb2cb88bfb1a01c7dbc31f15aaef15588b0f9fa5b06cb482735f8ff433d59"
   }
  ]
 }
