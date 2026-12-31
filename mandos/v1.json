@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798695387,
-   "modo": "ya",
-   "orden": "export PIDE=98695387415; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/puerta.log | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-260' 25; python3 -c 'print(\"hecho 98695387415\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "4e91ce034df27cd1dafacb4f2afdddc5d7412b872cca6474e129c305266695d0"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798695858,
    "modo": "ya",
    "orden": "export PIDE=98695854249; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -av \"IA no arranca\\|Comprobando\" /w/r/verdad/puerta.log | tail -2 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-260' 25; python3 -c 'print(\"hecho 98695854249\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "673418e091c98245ff0fc4fd3b26f117bb6312547fcd93cdeba87ef16f2c824c"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798696980,
+   "modo": "ya",
+   "orden": "export PIDE=98696979910; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para puerta; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1; mv /w/verdad/red-ultimo.deb /w/verdad/red.deb' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version'; python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://197-95-150-137.sslip.io:20408 --anunciar p20408.197-95-150-137.sslip.io --cartera /w/carteras/g7 --pedir-sillas --arbitro --responsable Vecino-v1 --contacto vecino@local --pais PL --contesta --sin-carreras; python3 -c 'print(\"hecho 98696979910\")'",
+   "paquete": "mandos/v1-1798696980.tgz",
+   "sha": "685c798e94219aae74b5d8426e37e8e82897f217e652ba95b228421a561a542b",
+   "firma": "94ec1f11fa67655189f320b62f50aea8fa444783cb177ba1eac1dcb478c1692c"
   }
  ]
 }
