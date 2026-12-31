@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798689417,
-   "modo": "ya",
-   "orden": "export PIDE=98689416386; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; red claves --id fuera-c4 --datos /w/puerta > /tmp/pub.json 2>/tmp/e || tail -2 /tmp/e; N=$(python3 -c '\"'\"'import json; d=json.load(open(\"/tmp/pub.json\")); print(d[\"servicio\"])'\"'\"'); echo \"nuevo $N\"\npython3 -c '\"'\"'import json; k=json.load(open(\"/w/serv/c/claves.json\")); open(\"/tmp/k\",\"w\").write((k.get(\"servicio\") or k[\"privadas\"][\"servicio\"])+chr(10))'\"'\"'; red repartir-comision --clave-fichero /tmp/k --a $N --hasta 0,00064 --si 2>&1 | tail -2; rm -f /tmp/k' 60; python3 -c 'print(\"hecho 98689416386\")'",
-   "paquete": "mandos/c4-1798689417.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "b70a69a3b67c84c46978d670b1607c295c3e22451c13008ab943550033a0ad6d"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798689494,
    "modo": "ya",
    "orden": "export PIDE=98689489501; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata serv-c mesa carreras; python3 maquina.py sh 'pkill -9 -f '\"'\"'[e]njambre.mesa'\"'\"'; pkill -9 -f '\"'\"'[r]ed servidor'\"'\"'; sleep 1; rm -rf /w/serv /w/mesa; ls /w; pgrep -af '\"'\"'red |enjambre.mesa'\"'\"' | grep -v pgrep | head -3'; python3 -c 'print(\"hecho 98689489501\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798689685.tgz",
    "sha": "04c55ddaef96958f8055747015179909ee762d9275b0681c7cc90335bf1dcba8",
    "firma": "3759b538542765fbfb79aa0c4615270794952807051400117f5adf1bc8080e18"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798689768,
+   "modo": "ya",
+   "orden": "export PIDE=98689767887; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /tmp/persona; red responsables --red /w/red/red.json --datos /tmp/persona 2>&1 | tail -14 | cut -c1-240; red responsables elegir Vecino --red /w/red/red.json --datos /tmp/persona --si 2>&1 | tail -4 | cut -c1-300; timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'¿Cuánto es 1.638 × 4.471? Contesta solo con el número.'\"'\"' 300 2>&1 | head -5 | cut -c1-600' 150; python3 -c 'print(\"hecho 98689767887\")'",
+   "paquete": "mandos/c4-1798689768.tgz",
+   "sha": "04c55ddaef96958f8055747015179909ee762d9275b0681c7cc90335bf1dcba8",
+   "firma": "1585187eede444f3ba7279f0fe790193fb14bf88158b811745d97b141fa05e1a"
   }
  ]
 }
