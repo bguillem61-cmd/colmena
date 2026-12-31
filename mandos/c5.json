@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798681300,
-   "modo": "ya",
-   "orden": "export PIDE=98681289058; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-b.log | tail -3 | cut -c1-240' 25; python3 -c 'print(\"hecho 98681289058\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "7890e5aa20faddcd7355e1e082900cec14d9205a8ed5bbb6365785dba13738fc"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798681771,
    "modo": "ya",
    "orden": "export PIDE=98681766492; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-?.log | tail -3 | cut -c1-200' 25; python3 -c 'print(\"hecho 98681766492\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c5-1798682346.tgz",
    "sha": "a29482c27bd26394c00801ac565a92ff52010d833f5e35ee3e6b6e13dbdc472e",
    "firma": "9bae5d47bb1ecc80f240147b39463e3adabc74dafa9a88b8bcf4bf3871a24f37"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798682395,
+   "modo": "ya",
+   "orden": "export PIDE=98682391650; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://220-86-159-73.sslip.io:17089 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://220-86-159-73.sslip.io:17018 --sin-carreras; python3 -c 'print(\"hecho 98682391650\")'",
+   "paquete": "mandos/c5-1798682395.tgz",
+   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
+   "firma": "41a6854fca6506389de7a96b28e9da9726dac336dcd1ae256034aed33bde1217"
   }
  ]
 }
