@@ -90,8 +90,6 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   que hacerlo personas con su propia cartera y `--sin-anterior`.
 - Si lo publicado cambia después de firmado, los servidores no hacen la aprobación, pero puede hacerla cualquier otra persona. Entonces nadie puede
   instalar esa versión, y la siguiente tarda otros 7 días. Para que no pase, 3 puestos tienen que pararla durante el aviso.
-- En el terminal, `red cartera cobrar` y la entrega de una recarga sin comisión solo preguntan a las puertas de `red.json`. Si no queda ninguna, hay que
-  poner otra en ese fichero (`--red`). Falta que busquen también las del `Registro`, como hace ya `red versiones`.
 - Quien apunte cientos de puertas suyas en el Registro puede retrasar una descarga: cada una que diga que tiene la versión y luego gotee cuesta 10
   segundos. Con 12 malas y 4 buenas son dos minutos como mucho; con 500 malas y 4 buenas, en las cuentas, un cuarto de hora de media y hora y media
   en el peor caso, y el programa lo deja a la media hora: hay que volver a pulsar. Si contestan las que ya conocías, van antes.

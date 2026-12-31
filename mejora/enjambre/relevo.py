@@ -1516,8 +1516,9 @@ class MesaRelevo(ms.Mesa):
                     return {"nueva": self._apuntar_queja(json.loads(cuerpo))}
             if ruta == "/tienes":  # de lo que tengo sin apuntar, otra vez el recibo: el primero pudo perderse por el camino
                 with self.ojo:
-                    ids, de = [i for i in json.loads(cuerpo)["ids"] if type(i) is str][:200], {x["suyo"]["id"]: x["suyo"]["cuenta"] for x in self.aportes}
-                    return {"faltan": [i for i in ids if i not in de and i not in self.cad.ids], "acuses": [self._acuse(i, de[i]) for i in ids if i in de] if self.mando else []}
+                    ids = [i for i in json.loads(cuerpo)["ids"] if type(i) is str][:200]
+                    de = {x["suyo"]["id"]: (x["suyo"]["cuenta"], {}) for x in self.aportes} | {r["id"]: (r["por"], {"repasa": r["de"]}) for r in self.dichos}
+                    return {"faltan": [i for i in ids if i not in de and i not in self.cad.ids and i not in self.cad.repasados], "acuses": [self._acuse(i, de[i][0], **de[i][1]) for i in ids if i in de] if self.mando else []}
             if ruta == "/tengo":
                 n = self.cad.sitios.get(json.loads(cuerpo)["ultimo"], 0)
                 if n and nombre != self.cuenta.dir:

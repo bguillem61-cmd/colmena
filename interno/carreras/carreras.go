@@ -113,6 +113,7 @@ type carrera struct {
 
 	juzgadas map[string]bool // ramas peores que la de aquí, ya miradas; con mu
 	tiene    tenido          // con Guarda.mu
+	fallo    error           // lo que pasó la última vez que se pidió lo que faltaba; con Guarda.mu
 }
 
 // tenido recuerda hasta dónde se miró que no falte nada de lo que escribieron los equipos. Son decenas de miles de ficheros: en un servidor pequeño no se pueden repasar todos a cada vuelta y con cada sitio.
@@ -450,6 +451,17 @@ func (g *Guarda) La(id string) (Una, bool) {
 
 // --- Comprobar una semana ---
 
+// porque dice qué pasó la última vez que se pidió lo que le falta a una carrera. Que falten registros es lo que se ve; la causa puede estar en este mismo ordenador.
+func (g *Guarda) porque(k *carrera) string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if k.fallo == nil {
+		return ""
+	}
+	t := []rune(strings.ReplaceAll(k.fallo.Error(), "\n", "; "))
+	return " (la última vez que los pedí: " + string(t[:min(len(t), 300)]) + ")"
+}
+
 func claveDe(ultimo string, desde, hasta int64) string {
 	return fmt.Sprintf("%s-%d-%d", ultimo, desde, hasta)
 }
@@ -475,13 +487,13 @@ func (g *Guarda) Semana(ctx context.Context, id, ultimo string, desde, hasta int
 		return nil, fmt.Errorf("%w: %w", premios.ErrFaltan, premios.ErrOtraCadena)
 	}
 	if !k.completa() {
-		return nil, fmt.Errorf("%w: no están la ficha del modelo o los ejercicios", premios.ErrFaltan)
+		return nil, fmt.Errorf("%w: no están la ficha del modelo o los ejercicios%s", premios.ErrFaltan, g.porque(k))
 	}
 	if f := k.faltan(r.Escritos(desde, hasta)); len(f) > 0 {
 		g.mu.Lock()
 		k.tiene = tenido{} // aunque se creyera que estaba todo: que se vuelva a buscar
 		g.mu.Unlock()
-		return nil, fmt.Errorf("%w: de lo que escribieron los equipos faltan %d ficheros", premios.ErrFaltan, len(f))
+		return nil, fmt.Errorf("%w: de lo que escribieron los equipos faltan %d ficheros%s", premios.ErrFaltan, len(f), g.porque(k))
 	}
 	select {
 	case g.python <- struct{}{}:

@@ -256,7 +256,8 @@ def main():
         for n, x in orden["extras"].items():
             (d / n).write_bytes(fich[x["url"].split("/", 6)[6]])
         lanza(f"servidor-{i}", D, prog, "servidor", "--red", ensayo.D / "red-definitivo.json", "--datos", d, "--id", i, "--codigo", D / f"serv-{i}/codigo", "--codigo-copia", codigo,
-              *[x for x in orden["args"][i] if x not in ("--arbitro", "--contesta")], "--escucha", f"127.0.0.1:{PUERTA[i]}", "--local", f"127.0.0.1:{LOCAL[i]}", "--ip", "no", "--puerto-mesa", P + 30 + "abc".index(i))
+              *[x for x in orden["args"][i] if x not in ("--arbitro", "--contesta")], "--escucha", f"127.0.0.1:{PUERTA[i]}", "--local", f"127.0.0.1:{LOCAL[i]}", "--ip", "no", "--puerto-mesa", P + 30 + "abc".index(i),
+              "--url-mesa", f"http://{altas[i]['ip']}:{P + 30 + 'abc'.index(i)}")  # un servidor de verdad la sabe por su dirección pública; este ordenador puede no tenerla
     paso("van con las mismas opciones que les darán las órdenes, menos la IA, que aquí no cabe", all("--pedir-sillas" in orden["args"][i] for i in altas), orden["args"])
     abiertos = lambda: sum((D / f"servidor-{i}.log").read_text().count('msg="puesto en marcha"') for i in altas) == 9
     if not paso("los nueve puestos se abren", espera(abiertos, 180), "\n".join((D / f"servidor-{i}.log").read_text()[-500:] for i in altas)):

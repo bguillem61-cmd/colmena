@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -129,8 +131,8 @@ func (x *examinador) Toca(ctx context.Context) (*ensenar.Examen, error) {
 			}
 		}
 	}
-	for e, n := range toca {
-		if n < mayoria || falta[e] == 0 {
+	for _, e := range slices.SortedFunc(maps.Keys(toca), func(a, b examenes.Encargo) int { return cmp.Compare(a.Semana, b.Semana) }) { // primero el que vence antes
+		if toca[e] < mayoria || falta[e] == 0 {
 			continue
 		}
 		if b, f, err := x.hecho(e); err == nil { // ya está contestado: a los que les falte, se les da

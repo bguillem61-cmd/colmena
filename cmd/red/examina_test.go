@@ -1,0 +1,179 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"colmena/interno/examenes"
+	"colmena/interno/perfil"
+	vivas "colmena/interno/sillas"
+	"colmena/interno/sobre"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+// escuela son tres servidores de verdad, con los nueve puestos, en una semana que se está examinando ahora mismo.
+type escuela struct {
+	red     perfil.Red
+	e       examenes.Encargo
+	g       [3]*examenes.Guarda
+	apagado [3]atomic.Bool
+	unid    map[common.Address]int64
+}
+
+func nuevaEscuela(t *testing.T) *escuela {
+	b := nuevoTribunal(t, 600)
+	x := &escuela{red: b.red, unid: map[common.Address]int64{}}
+	x.red.Contratos.Genesis = time.Now().Unix() - 5*x.red.Perfil.Epoca() - 2*x.red.Perfil.Dia // la semana 4 acabó hace dos DIA
+	for i := range 3 {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if x.apagado[i].Load() {
+				http.Error(w, "apagado", http.StatusServiceUnavailable)
+				return
+			}
+			if k := strings.Index(r.URL.Path, "/v1/"); k >= 0 {
+				r.URL.Path = r.URL.Path[k:]
+			}
+			conExamenes(http.NotFoundHandler(), x.g[i]).ServeHTTP(w, r)
+		}))
+		t.Cleanup(s.Close)
+		for j := i; j < len(x.red.Puestos); j += 3 {
+			x.red.Puestos[j].URL = s.URL + b.red.Puestos[j].URL[strings.LastIndex(b.red.Puestos[j].URL, "/"):]
+		}
+	}
+	x.e = b.e
+	x.e.Ronda = examenes.PlazosDe(x.red, 4).Ronda()
+	for _, n := range []string{"ana", "luis", "eva"} {
+		x.unid[common.HexToAddress(cuentaDe(n))] = 100
+	}
+	for i := range 3 {
+		x.g[i] = examenes.NuevaGuarda(t.TempDir(), x.red, slog.New(slog.DiscardHandler))
+	}
+	return x
+}
+
+func (x *escuela) dicen(t *testing.T, i int, e examenes.Encargo) {
+	t.Helper()
+	if err := x.g[i].Poner(e, sha256.Sum256([]byte("azar")), x.unid); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (x *escuela) alumno(t *testing.T, n string) *examinador {
+	t.Helper()
+	sil, err := vivas.Fijas(x.red)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &examinador{red: x.red, datos: t.TempDir(), firma: firmanteClave{llaveDe(n)}, h: http.DefaultClient, sil: sil, hace: map[uint32]examenes.Encargo{}}
+}
+
+func (x *escuela) tienen() (n [3]int) {
+	for i, g := range x.g {
+		s, _ := g.De(4)
+		n[i] = len(s.Tengo)
+	}
+	return n
+}
+
+// Se examina lo que dicen cinco de los nueve puestos, y nada más: con menos no se deja de enseñar.
+func TestExaminaSoloLoQueDicenCinco(t *testing.T) {
+	x, ctx := nuevaEscuela(t), context.Background()
+	ana := x.alumno(t, "ana")
+	nada := func(que string) {
+		t.Helper()
+		if q, err := ana.Toca(ctx); q != nil || err != nil {
+			t.Errorf("%s: %+v %v", que, q, err)
+		}
+	}
+	nada("nadie dice nada")
+	x.dicen(t, 0, x.e)
+	nada("solo lo dicen tres puestos")
+	otra := x.e
+	otra.Despues = strings.Repeat("9", 64)
+	x.dicen(t, 1, otra)
+	nada("tres dicen una cosa y tres, otra")
+	x.dicen(t, 2, x.e)
+	q, err := ana.Toca(ctx)
+	if err != nil || q == nil || q.Semana != 4 || q.Preguntas != x.e.Preguntas || string(q.Cabeza) != string(examenes.Cabeza{Encargo: x.e, Cuenta: cuentaDe("ana")}.Linea()) {
+		t.Fatalf("lo dicen seis: %+v %v", q, err)
+	}
+	if q, _ := x.alumno(t, "quien no ha enseñado").Toca(ctx); q != nil {
+		t.Error("le toca a quien no ha salido en el sorteo")
+	}
+	x.apagado[0].Store(true)
+	nada("de los seis solo contestan tres")
+	x.apagado[0].Store(false)
+	// Si le tocan dos semanas, primero la más vieja, que vence antes.
+	vieja := x.e
+	vieja.Semana, vieja.Ronda = 3, examenes.PlazosDe(x.red, 3).Ronda()
+	x.dicen(t, 0, vieja)
+	x.dicen(t, 2, vieja)
+	for range 20 {
+		if q, err := ana.Toca(ctx); err != nil || q == nil || q.Semana != 3 {
+			t.Fatalf("con dos semanas a la vez: %+v %v", q, err)
+		}
+	}
+}
+
+// Lo que contesta se lo da a todos los servidores, una sola vez. Al que estaba apagado, cuando vuelve, sin contestarlo de nuevo. También si entre medias se ha cerrado el programa.
+func TestEntregaElExamenATodosUnaVez(t *testing.T) {
+	x, ctx := nuevaEscuela(t), context.Background()
+	for i := range 3 {
+		x.dicen(t, i, x.e)
+	}
+	ana := x.alumno(t, "ana")
+	q, err := ana.Toca(ctx)
+	if err != nil || q == nil {
+		t.Fatal(q, err)
+	}
+	f := filepath.Join(t.TempDir(), "examen.jsonl")
+	if err := os.WriteFile(f, append(q.Cabeza, "\nlo que contesta\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	x.apagado[1].Store(true)
+	if err := ana.Entregar(ctx, q, f); err != nil {
+		t.Fatal(err)
+	}
+	if n := x.tienen(); n != [3]int{1, 0, 1} {
+		t.Error("lo tienen ", n)
+	}
+	if q, err := ana.Toca(ctx); q != nil || err != nil {
+		t.Error("le vuelve a tocar: ", q, err)
+	}
+	x.apagado[1].Store(false)
+	otraVez := x.alumno(t, "ana")
+	otraVez.datos = ana.datos
+	if q, err := otraVez.Toca(ctx); q != nil || err != nil {
+		t.Error("lo quiere contestar otra vez: ", q, err)
+	}
+	if n := x.tienen(); n != [3]int{1, 1, 1} {
+		t.Error("al que volvió no se lo ha dado: ", n)
+	}
+	s, _ := x.g[1].De(4)
+	if err := s.Tengo[0].Firmado.Es(x.e); err != nil || s.Tengo[0].Sha256 != sobre.ID(append(q.Cabeza, "\nlo que contesta\n"...)) {
+		t.Error(err, s.Tengo[0])
+	}
+	// Otro distinto de la misma persona no entra en ningún sitio.
+	if err := os.WriteFile(f, append(q.Cabeza, "\nmejor esto\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, fi, err := ana.hecho(x.e); err != nil || len(b) == 0 || fi.Cuenta != cuentaDe("ana") {
+		t.Error("no guarda lo que entregó: ", err)
+	}
+	ana.Entregar(ctx, q, f)
+	for i, g := range x.g {
+		if s, _ := g.De(4); len(s.Tengo) != 1 || s.Tengo[0].Sha256 != sobre.ID(append(q.Cabeza, "\nlo que contesta\n"...)) {
+			t.Errorf("el servidor %d ha cambiado de examen", i)
+		}
+	}
+}

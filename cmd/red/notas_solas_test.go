@@ -250,13 +250,24 @@ func TestSoloSeFirmaLaNotaQueToca(t *testing.T) {
 	mala := n
 	mala.Donde = "https://otro.example/" + n.Examen
 	espera("con el examen en otro sitio", b.dice(1, mala, a, pronto, false), "no está escrita como")
-	// Ya anunciada por los demás, no hay nada que vetar aunque aquí falte algo.
-	espera("anunciada, sin haberla visto antes", b.dice(1, n, acciones.Accion{Nota: a.Nota}, pronto, true), "")
+	// Ya anunciada por los demás. Da igual cómo esté escrita, pero no lo que dice: ni en eso pueden ponerse de acuerdo seis.
+	anunciada := func(x notas.Nota) acciones.Accion {
+		return acciones.Accion{Nota: &acciones.Nota{Semana: x.Semana, Sha256: sobre.ID(x.Fichero()), Direccion: "https://otro.example/n"}}
+	}
+	espera("anunciada, sin haberla visto antes", b.dice(1, n, anunciada(n), pronto, true), "")
 	x = n
 	x.Ronda++
-	if b.dice(1, x, acciones.Accion{Nota: a.Nota}, pronto, true) == "" {
-		t.Error("da por buena una anunciada que no toca")
-	}
+	espera("anunciada, y no es la que toca", b.dice(1, x, anunciada(x), pronto, true), "no se ha examinado lo que toca")
+	x, _ = b.propone(0, 1, b.p.Cierra, 1, 2)
+	espera("anunciada, callándose uno que aquí se conocía de hace mucho", b.dice(1, x, anunciada(x), b.p.Cierra, true), "le falta el examen de "+cuentaDe(b.orden[0]))
+	d := nuevoTribunal(t, dia)
+	d.llega(1, 5, time.Hour, 0, 1)
+	d.llega(2, 6, time.Hour, 0, 1)
+	x, _ = d.propone(0, 1, pronto, 1, 2)
+	espera("anunciada antes de tiempo", d.dice(1, x, anunciada(x), pronto, true), "todavía hay que esperar")
+	d.llega(0, 7, time.Since(time.Unix(d.p.Cierra-dia/2, 0)), 0, 1)
+	espera("anunciada cuando el que falta llevaba aquí medio DIA", d.dice(1, x, anunciada(x), d.p.Cierra, true), "")
+	espera("y cuando llevaba dos", d.dice(1, x, anunciada(x), d.p.Cierra+2*dia, true), "le falta el examen de "+cuentaDe(d.orden[0]))
 }
 
 // Un examen de alguien a quien no le ha llegado el turno no entra en ninguna nota.

@@ -26,7 +26,7 @@ def pide(u, plazo=8):
 
 def vive(u):
     try:
-        return bool(pide(u + "/v1/salud", 6))
+        return pide(u + "/v1/salud", 6).strip() == b"ok"  # en la dirección de una máquina alquilada que ya no es nuestra puede contestar otra cosa cualquiera
     except OSError:
         return False
 
@@ -39,15 +39,20 @@ class Red:
     def en(s, dias):
         return s.gen + dias * s.dia
 
-    def foto(s):
+    def foto(s, antes, puestos):
+        """Lo que se ve ahora. A la cadena se le pregunta lo justo: los accesos públicos se cansan. Los puestos, solo cuando hacen falta."""
         k = s.k
-        f = {"ahora": time.time(), "proxima": k.leer("moneda", "proximaEpoca()"), "cobradas": {x: k.leer("caja", "semanas(address)", x) for x in s.carteras}, "saldo": {x: k.leer("moneda", "balanceOf(address)", x) for x in s.carteras}}
-        quien = {}
-        for i, _, q in k.cambios():
-            quien[i] = q.lower()
-        f["puestos"] = [quien[i] for i in range(9)]
-        f["senal"] = [int(k.crudo("liquidador", "asiento(uint256)", i)[2 + 128:2 + 192], 16) for i in range(9)]
-        f["piden"] = [int(k.crudo("liquidador", "aspirante(uint256)", i)[2:66], 16) != 0 for i in range(9)]
+        f = {"ahora": time.time(), "proxima": k.leer("moneda", "proximaEpoca()"), "cobradas": {x: k.leer("caja", "semanas(address)", x) for x in s.carteras}}
+        f["saldo"] = {x: antes["saldo"][x] if antes and antes["cobradas"][x] == n else k.leer("moneda", "balanceOf(address)", x) for x, n in f["cobradas"].items()}
+        if puestos or not antes:
+            quien = {}
+            for i, _, q in k.cambios():
+                quien[i] = q.lower()
+            f["puestos"] = [quien[i] for i in range(9)]
+            f["senal"] = [int(k.crudo("liquidador", "asiento(uint256)", i)[2 + 128:2 + 192], 16) for i in range(9)]
+            f["piden"] = [int(k.crudo("liquidador", "aspirante(uint256)", i)[2:66], 16) != 0 for i in range(9)]
+        else:
+            f |= {x: antes[x] for x in ("puestos", "senal", "piden")}
         f["guardan"] = {}
         for u in s.fuera:
             try:
@@ -111,7 +116,8 @@ def main():
     if not d.fuera or len(d.carteras) < 6:
         sys.exit("faltan --fuera o --carteras (seis como poco)")
     nuestras = {u.rstrip("/") for u in d.R["puertas"] + [p["url"].rsplit("/a", 1)[0] for p in d.R["puestos"]]}
-    antes = muerte = calla = suyos = desde = hasta = None
+    antes = muerte = calla = desde = hasta = None
+    suyos = [p["dir"].lower() for p in d.R["puestos"]]  # los nueve del principio
     mudas, dicho, crece = 0, set(), time.time()
 
     def una(clave, que):
@@ -120,7 +126,7 @@ def main():
             di(que)
     while True:
         try:
-            f = d.foto()
+            f = d.foto(antes, muerte or mudas)
         except (OSError, ValueError, RuntimeError, KeyError) as x:
             di(f"no consigo leer la cadena: {str(x)[:120]}")
             time.sleep(a.cada)
@@ -154,13 +160,13 @@ def main():
             if any(vive(u) for u in nuestras):
                 mudas, calla = 0, None
             else:
-                mudas, calla = mudas + 1, calla or (f["ahora"] if antes else max(f["senal"]))  # si ya callaban al empezar a mirar, cuenta su última señal en la cadena
+                mudas, calla = mudas + 1, calla or (f["ahora"] if antes else max([x for x, q, s in zip(f["senal"], f["puestos"], suyos) if q == s] or [f["ahora"]]))  # si ya callaban al empezar a mirar, cuenta su última señal en la cadena
             if con >= 6 and f["proxima"] >= 1:
                 una("ya", f"YA SE PUEDE matar lo nuestro: han cobrado {con} carteras de fuera, y están sin pagar las semanas {f['proxima']} a {int(dias // 7)}")
             elif f["proxima"] >= 2:
                 una(("faltan", f["proxima"]), f"OJO: todavía no se puede matar lo nuestro: solo han cobrado {con} carteras de fuera y hacen falta 6")
             if mudas >= 2:
-                muerte, suyos, desde = calla, f["puestos"], f["proxima"]
+                muerte, desde = calla, f["proxima"]
                 hasta = max(desde, int((muerte - d.gen) / d.dia // 7))
                 di(f"APAGÓN a las {hora(muerte)}: no contesta ninguna dirección nuestra. Quedan sin pagar las semanas {desde} a {hasta}, la última a medias. Lo que viene:")
                 escribe([x for x in guion(d, muerte) if x[0] >= muerte])
@@ -172,7 +178,8 @@ def main():
             for i in range(9):
                 if f["piden"][i] and not (antes and antes["piden"][i]):
                     di(f"alguien de fuera pide el puesto {i + 1}")
-                if f["puestos"][i] != g["puestos"][i]:
+                if f["puestos"][i] != g["puestos"][i] or f["puestos"][i] != suyos[i] and i not in dicho:
+                    dicho.add(i)
                     di(f"puesto {i + 1} OCUPADO por {f['puestos'][i][:10]}…" + ("" if f["puestos"][i] in d.carteras else "  OJO: no es una de las carteras de --carteras"))
             nuevos = sum(x != y for x, y in zip(f["puestos"], suyos))
             if nuevos >= 6:

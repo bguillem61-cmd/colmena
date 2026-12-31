@@ -515,7 +515,13 @@ func (g *pagosApp) Recargar(ctx context.Context, monedas int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	tx, err := cliente.EntregarRecarga(ctx, enlace.NuevoHTTP(g.red.Perfil.Nombre == "local"), lasDe(g.puertas, g.red), e)
+	g.dinero.mu.Lock()
+	c, err := g.dinero.cadena(ctx)
+	g.dinero.mu.Unlock()
+	if err != nil {
+		return "", err
+	}
+	tx, err := cliente.EntregarRecarga(ctx, enlace.NuevoHTTP(g.red.Perfil.Nombre == "local"), lasDe(g.puertas, g.red), e, recargaHecha(c, e))
 	var f *enlace.Fallo
 	if errors.As(err, &f) {
 		return "", &app.ErrRecarga{Codigo: f.Codigo, Detalle: f.Error()}

@@ -768,11 +768,16 @@ class EquipoCuenta(eq.Equipo):
     def _llevar(self, ruta: str, y: dict, linea: LineaCuenta) -> str:
         """Le lleva algo mío, un aporte o un repaso, a la que manda. Contesta «bien», «luego», o por qué no hay que insistir. Si dice que no sin un motivo que esté en la cadena, o no llego a
         ella, se lo dejo a otras mesas: se lo pasarán, y si tampoco se lo admite lo habrán visto ellas."""
-        g = self.guia
+        g, sobre, llego = self.guia, pq.sobre({"f": y["f"]}, y["b"]), True
         if g.cad.manda in g.tramposas:  # nada para ella: lo que firmo después de votar contra ella haría dudar de mi voto. Será para la que venga
             return "luego"
         try:
-            r = json.loads(linea.pedir("POST", ruta, pq.sobre({"f": y["f"]}, y["b"]), espera=300, insiste=max(2.0, g.r["calla"])))
+            try:
+                r = json.loads(linea.pedir("POST", ruta, sobre, espera=300, insiste=0))
+            except SystemExit:  # se ha cortado. Mandarlo otra vez pueden ser minutos: antes se le pregunta si le llegó, que puede haberse perdido solo su respuesta
+                r = json.loads(linea.pedir("POST", "/tienes", json.dumps({"ids": [y["id"]]}).encode(), espera=20, insiste=0))
+                suyo = next((s for s in r["acuses"] if cu.abrir(s, "enjambre/acuse")[2].get("id") == y["id"]), None)
+                r = {"acuse": suyo, "ya": True} if suyo or y["id"] not in r["faltan"] else json.loads(linea.pedir("POST", ruta, sobre, espera=300, insiste=0))
             if self._con_acuse(y, r.get("acuse")) or r.get("ya") and not r.get("acuse"):
                 return "bien"
         except eq.Rechazado as e:
@@ -787,15 +792,24 @@ class EquipoCuenta(eq.Equipo):
                 y["dejado"] = g.cad.paso
                 return "bien"
         except SystemExit as e:
+            llego = False
             if time.monotonic() - g.alguna > max(self.linea.paciencia, 3 * g.r["espera_larga"]):  # no contesta ninguna
                 self.subidor.fuera = str(e)
                 return "bien"
+        except (Falsa, KeyError, TypeError, ValueError, AttributeError):  # contesta algo que no se entiende
+            pass
         if y["dejado"] != g.cad.paso:
             y["dejado"], p = g.cad.paso, g.cad.pesos()
-            g.recados.dejar(g.cad, ruta, y["f"], y["b"])  # y yo también se lo vuelvo a llevar: lo que vea me vale para votar
-            us = sorted(g.mesas.urls(g.urls()), key=lambda u: -p.get(g.mesas.quien.get(u, ""), 0))[:3]
-            rs = me.a_la_vez(lambda u: g.mesas.pedir(u, "POST", f"{ruta}?c={self.conf['id']}", pq.sobre({"f": y["f"]}, y["b"]), cuenta=self.linea.cuenta, espera=10.0, desde=self.linea.desde, tope=me.CORTA), us, 60.0)
-            self.avisar(f"la que manda no me admite {'un aporte' if ruta == '/aporte' else 'un repaso'}: se lo dejo a {sum(r is not None for r in rs)} mesas para que se lo lleven")
+            if llego:
+                g.recados.dejar(g.cad, ruta, y["f"], y["b"])  # y yo también se lo vuelvo a llevar: lo que vea me vale para votar
+            us, algo = sorted(g.mesas.urls(g.urls()), key=lambda u: -p.get(g.mesas.quien.get(u, ""), 0))[:3], "un aporte" if ruta == "/aporte" else "un repaso"
+            deja = lambda u: g.mesas.pedir(u, "POST", f"{ruta}?c={self.conf['id']}", sobre, cuenta=self.linea.cuenta, espera=10.0, desde=self.linea.desde, tope=me.CORTA)
+            if llego:
+                rs = me.a_la_vez(deja, us, 60.0)
+                self.avisar(f"la que manda no me admite {algo}: se lo dejo a {sum(r is not None for r in rs)} mesas para que se lo lleven")
+            else:  # con una que lo tenga basta: son muchos megas, y lo que falla puede ser mi línea
+                cogido = next((u for u in us if me.a_la_vez(deja, [u], 60.0 + len(sobre) / me.LENTO)[0]), "")
+                self.avisar(f"no llego a la que manda: {f'{algo} se lo dejo a {cogido}, para que se lo lleve' if cogido else f'guardo {algo} y lo intento otra vez enseguida'}")
         return "bien"
 
     def entregar(self, y: dict, linea: eq.Linea) -> bool:
@@ -841,7 +855,7 @@ class EquipoCuenta(eq.Equipo):
             if ident in cad.repasados:
                 if cad.fin or cad.paso > y["paso"] + self.atraso + 1:
                     del self.repasos[ident]
-            elif not self._lo_tiene(y):
+            elif not self._lo_tiene(y) and not y.get("de_camino"):
                 self._denunciar(y, "repaso")
                 self._firmar_en(y, "repaso")
                 if rl.pega(cad, "/repaso", y["f"], y["b"]):
@@ -865,9 +879,11 @@ class EquipoCuenta(eq.Equipo):
             try:
                 if ys := self._repasar_mios():
                     r = linea.json("POST", "/tienes", {"ids": [y["id"] for _, y in ys]}, espera=20)
-                    acuses = {a.get("id"): s for s in r.get("acuses", []) if (a := cu.abrir(s, "enjambre/acuse")[2])}
+                    acuses, faltan = {a.get("id"): s for s in r.get("acuses", []) if (a := cu.abrir(s, "enjambre/acuse")[2])}, r.get("faltan")
                     for ruta, y in ys:
                         if y["id"] in acuses and self._con_acuse(y, acuses[y["id"]]) or self._lo_tiene(y):
+                            continue
+                        if type(faltan) is list and y["id"] not in faltan and self.guia.cad.paso <= y.setdefault("creido", self.guia.cad.paso) + 1:  # dice que ya está en la cadena: lo veré al llegarme lo siguiente
                             continue
                         if ruta == "/repaso":
                             self._llevar(ruta, y, linea)
@@ -892,8 +908,12 @@ class EquipoCuenta(eq.Equipo):
             ident = cu.sha(x)
             y = {"id": ident, "b": x, "f": "", "firmado": "", "paso": paso, "acuse": None, "desde": 0.0, "dejado": -1}
             self._firmar_en(y, "repaso")
-            self.repasos[ident] = y
-            if (como := self._llevar("/repaso", y, self.linea)) not in ("bien", "luego"):
+            y["de_camino"], self.repasos[ident] = True, y  # que no lo mande también quien repesca
+            try:
+                como = self._llevar("/repaso", y, self.linea)
+            finally:
+                y["de_camino"] = False
+            if como not in ("bien", "luego"):
                 self.repasos.pop(ident, None)
                 self.avisar(f"repaso que ya no hace falta: {como}")
         except (eq.Rechazado, Falsa, KeyError, ValueError) as e:

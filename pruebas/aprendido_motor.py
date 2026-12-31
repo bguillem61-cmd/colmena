@@ -4,7 +4,8 @@
  1. Se fabrica un Qwen3.6 enano, con el vocabulario de verdad y los pesos al azar, en un fichero de 4 bits. Y algo «aprendido» para él, también al azar, en el formato del motor.
  2. Tres servidores, uno arbitra y contesta; dos voluntarios; una vecina que también contesta; y alguien que pregunta. Todos se bajan el modelo y lo abren con llama.cpp.
  3. Los puestos aprueban la misma IA con lo aprendido sumado. Nadie toca nada más: cada ordenador baja el fichero y, cuando toca, cambia.
- 4. Se mira que todos tengan ese fichero, que su motor esté abierto con él puesto, que contesten y sigan entregando trabajos, y que la vecina diga con cuál contesta.
+ 4. Se mira que todos tengan ese fichero, que su motor esté abierto con él puesto, que contesten, que la vecina diga con cuál, y que los puestos cojan los trabajos hechos ya con ella.
+ Que el árbitro los repase no se ve aquí: solo se repasa lo que acierta algo, y este modelo no acierta nada. Eso lo mira TestRealLoAprendido (cmd/red), con el mismo motor.
 
 Es una SIMULACIÓN en una sola máquina: la cadena es una copia local (anvil), el azar es de prueba, un DIA dura unos segundos y el modelo es minúsculo y no sabe nada. El motor, los contratos y los
 programas son los de verdad.
@@ -86,6 +87,7 @@ def main():
     os.link(e / "enano.gguf", publico / "enano.gguf") if e.stat().st_dev == d.stat().st_dev else shutil.copy(e / "enano.gguf", publico / "enano.gguf")
     sitio = f"http://127.0.0.1:{a.puertos + 45}"
     web = http.server.ThreadingHTTPServer(("127.0.0.1", a.puertos + 45), functools.partial(cs.Callado, directory=str(publico)))
+    web.handle_error = lambda *_: None  # quien baja puede cortar a mitad
     threading.Thread(target=web.serve_forever, daemon=True).start()
     man = json.loads((RAIZ / "spec/manifiestos/qwen3.6-35b-a3b.json").read_text())
     b = (e / "enano.gguf").read_bytes()
@@ -166,12 +168,24 @@ def main():
     r.espera(f"turno {desde}", lambda: turno() >= desde, max(60, inicio(desde) - time.time() + 30), 0.2)
     ahora = r.espera("contesta la IA mejorada", lambda: (y := pregunta())[0] == sha and y[1] and y, 120)
     hora("quien contesta a personas ya lo hace con lo aprendido")
-    r.espera("y la vecina", lambda: a_la_vecina() == sha, 120)
-    r.paso("la vecina contesta también con ella, y lo dice", True, "", "")
+    dice = r.espera("y la vecina", lambda: (m := a_la_vecina()) and m != antes[0] and m, 120)
+    r.paso("la vecina contesta también con ella, y lo dice", dice == sha, sha[:12], dice[:12])
     r.espera("todos la han abierto", lambda: all(sha[:12] in lee(q) or "la red usa ya otra IA" in lee(q) for q in todos), 60)
     antes_van = [entregan(i) for i in range(VOLUNTARIOS)]
     r.espera("los voluntarios entregan trabajos hechos con ella", lambda: all(entregan(i) > antes_van[i] for i in range(VOLUNTARIOS)), 40 * dia)
-    r.paso("los voluntarios siguen entregando después del cambio", True, "", "")
+    epoca = lambda t: (inicio(t) - R["contratos"]["genesis"]) // (7 * dia)
+
+    def recibos():
+        """Los trabajos que tiene un puesto de los turnos de después: quién y con qué modelo."""
+        base, l = R["puestos"][1]["url"], []
+        for q in range(epoca(desde), epoca(turno()) + 1):
+            for i in json.loads(r.get(f"{base}/v1/finales?epoca={q}&tipo=recibo"))["ids"]:
+                x = json.loads(c2.b64(json.loads(r.get(f"{base}/v1/objetos/{i}"))["c"]))
+                l += [(x["nodo"], x["manifiesto"])] if x["turno"] >= desde else []
+        return l
+    r.espera("los puestos tienen trabajos de los dos voluntarios, hechos ya con ella", lambda: len({q for q, m in recibos() if m == sha}) == VOLUNTARIOS, 40 * dia)
+    con = {m for _, m in recibos()}
+    r.paso("todos los trabajos que han cogido los puestos desde el cambio están hechos con lo aprendido", con == {sha}, sha[:12], con)
     # El motor de cada uno está abierto con lo aprendido puesto: se ve en su orden.
     puesto = {q: any(b"llama" in c and f"{d / q}/modelos/red-1.gguf".encode() in c for f in pathlib.Path("/proc").glob("[0-9]*/cmdline") for c in [cs.leer(f)]) for q in ("a", "vecina", *(f"voluntario{i}" for i in range(VOLUNTARIOS)))}
     r.paso("el motor de cada uno está abierto con ese fichero", all(puesto.values()), "los cuatro", puesto)

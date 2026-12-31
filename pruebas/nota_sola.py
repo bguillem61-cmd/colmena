@@ -15,15 +15,19 @@ notas son los de verdad.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -34,7 +38,8 @@ sys.dont_write_bytecode = True
 import carreras_solas as cs  # noqa: E402
 import contable2 as c2  # noqa: E402
 import recorrido as r  # noqa: E402
-from ensenar import Prueba  # noqa: E402
+from ensenar import Prueba, abre  # noqa: E402
+from enjambre import cuentas as cu  # noqa: E402
 from enjambre import ensayo_relevo as er  # noqa: E402
 from enjambre import mesa as ms  # noqa: E402
 from premios import semana as ps  # noqa: E402
@@ -121,6 +126,25 @@ class Red:
         a = s.k.aprobado(f"rv1/nota/{e}")
         return a and json.loads(s.fichero(a if isinstance(a, str) else a[0]))
 
+    def examenes(s, n):
+        """Lo que dice un servidor de los exámenes de estas semanas."""
+        return json.loads(r.get(f"{s.serv[n]['url']}/a{int(PUESTOS[n][0]) + 1}/v1/examenes"))["examenes"]
+
+    def intruso(s):
+        """Alguien que no ha enseñado nada manda a todos los puestos un examen perfecto, con su nombre y con el de otra persona. Dice qué le contestan."""
+        yo, dicen = cu.Cuenta(secrets.randbelow(cu.N - 1) + 1), []
+        for n in s.serv:
+            e = s.examenes(n)[0]
+            enc = e["encargo"]
+            for quien in (yo.dir, e["orden"][0]):
+                b = json.dumps(enc | {"cuenta": quien}, separators=(",", ":")).encode() + b"\n{}\n"
+                f = yo.firmar(f"rv1/examen\nred: {enc['red']}\nsemana: {enc['semana']}\ncarrera: {enc['carrera']}\nsha256: {h(b)}")
+                try:
+                    dicen.append(abre(urllib.request.Request(f"{s.serv[n]['url']}/a{int(PUESTOS[n][0]) + 1}/v1/examenes/{enc['semana']}?cuenta={quien}&sha256={h(b)}&firma={f}", gzip.compress(b), method="POST"), timeout=20).status)
+                except urllib.error.HTTPError as x:
+                    dicen.append(json.loads(x.read())["error"])
+        return dicen
+
     def otra_nota(s, desde, plazo):
         """La primera semana, desde una, que tiene nota aprobada que mejora."""
         def mira():
@@ -149,6 +173,9 @@ def probar(x: Prueba, dia: int) -> int:
         x.nota("la han examinado tres de los que enseñan, cada uno una vez", len(set(cuentas)) == 3 and set(cuentas) <= set(suyas), ", ".join(suyas.get(c, c) for c in cuentas))
         x.nota("quien exagera no la cambia: es la del medio", 0 < n["mejora"] < 60_000, f"{n['mejora'] / 1000:.2f}")
         return e
+    x.hasta("los puestos dicen qué se examina y a quién le toca", lambda: all(s.examenes(n) for n in s.serv), 60 + 20 * dia, s.vivos)
+    dicen = s.intruso()
+    x.nota("a quien no ha enseñado no le cogen un examen, ni con el nombre de otra persona", len(dicen) == 6 and dicen[::2] == ["sorteo"] * 3 and set(dicen[1::2]) <= {"firma", "repetido"}, " ".join(map(str, dicen)))
     e1 = comprobar(s.otra_nota(0, 60 + 30 * dia))
     uno = x.hasta("la IA de todos pasa a ser la nueva", lambda: (y := s.pregunta()) != antes and y, 60 + 25 * dia, s.vivos)
     x.dice("quien contesta a personas ya lo hace con lo aprendido")
@@ -174,7 +201,8 @@ def probar(x: Prueba, dia: int) -> int:
     t = r.get(f"{s.serv['b']['url']}/a2/v1/epocas/{e1}/resumen").decode()
     l = next(y for y in t.splitlines() if y.startswith("n ")).split()
     x.nota("y esa semana se creó según su nota", l[3] != "-" and int(l[4]) > 0, " ".join(l[3:]))
-    x.nota("en la cadena no hay más decisiones que las que han tomado solos los puestos", True, "")
+    suyas = [str(f.relative_to(x.d)) for f in x.d.rglob("decisiones.json")]  # ahí apunta el dueño de un servidor lo que permite a mano
+    x.nota("ningún dueño de un servidor ha permitido nada a mano", not suyas, ", ".join(suyas) or "ningún permiso apuntado")
     return cs.acaba_bien(x)
 
 

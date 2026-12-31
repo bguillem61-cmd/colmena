@@ -475,7 +475,7 @@ func repetirla(ctx context.Context, con Config, a Nota) (n notas.Nota, err error
 	// La dirección se queda para siempre en la cadena. Y los puestos la pedirán a las puertas al cerrar las cuentas.
 	b, err := vigencias.Pedir(ctx, con.Traer, a.Sha256, a.Direccion)
 	if err != nil {
-		return n, fmt.Errorf("la nota no se puede bajar de su dirección: %w", err)
+		return n, AunNo(fmt.Errorf("la nota no se puede bajar de su dirección: %w", err))
 	}
 	n, err = notas.Leer(b)
 	switch {
@@ -486,11 +486,24 @@ func repetirla(ctx context.Context, con Config, a Nota) (n notas.Nota, err error
 	case con.Nota == nil:
 		return n, errors.New("este programa no puede repetir la cuenta de una nota: para eso hace falta el de un servidor con puestos")
 	}
-	if err := con.Nota(ctx, n); err != nil {
+	if err := con.Nota(ctx, n); errors.Is(err, carreras.ErrNota) {
 		return n, fmt.Errorf("la nota no sale al repetir la cuenta: %w", err)
+	} else if err != nil {
+		return n, AunNo(fmt.Errorf("no consigo repetir la cuenta de la nota: %w", err))
 	}
 	return n, nil
 }
+
+// ErrAunNo: a este puesto le falta algo para comprobar una nota. No quiere decir que la nota esté mal.
+var ErrAunNo = errors.New("este puesto todavía no puede comprobarla")
+
+type aunNo struct{ error }
+
+func (aunNo) Is(e error) bool { return e == ErrAunNo }
+func (a aunNo) Unwrap() error { return a.error }
+
+// AunNo marca un error de esos.
+func AunNo(err error) error { return aunNo{err} }
 
 // NotaDeAccion dice de qué semana es la nota que aprobaría una acción del Fondo, entre las que se pueden aprobar ahora.
 func NotaDeAccion(red perfil.Red, a cadena.Accion, ahora int64) (n Nota, es bool) {
@@ -615,10 +628,14 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 				m.cumplen[k] = revisarVigencia(ctx, solo, Vigencia{n, donde.Sha256, donde.Direccion}, a.Caduca) == nil
 			}
 		}
+		aun := false
 		if d.NotasSolas && solo.NotaSola != nil && !conocidas[k] && x.Firma == "" && !m.cumplen[k] {
 			if q, es := NotaDeAccion(m.c.Red, a.Accion, ahora); es { // lo mismo con la nota de una semana
 				n, err := repetirla(ctx, solo, q)
-				m.cumplen[k] = err == nil && solo.NotaSola(ctx, n, Accion{Nota: &q}, a.Cuando-cadena.DiasAviso*m.c.Red.Perfil.Dia, true) == nil
+				if err == nil {
+					err = solo.NotaSola(ctx, n, Accion{Nota: &q}, a.Cuando-cadena.DiasAviso*m.c.Red.Perfil.Dia, true)
+				}
+				m.cumplen[k], aun = err == nil, errors.Is(err, ErrAunNo)
 			}
 		}
 		conocidas[k] = conocidas[k] || m.cumplen[k]
@@ -629,6 +646,9 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 			continue
 		}
 		espera := m.esperaVeto(a, ahora)
+		if aun { // que aquí falte algo no es que esté mal: se vuelve a mirar hasta el último DIA de aviso
+			espera = max(espera, a.Cuando-m.c.Red.Perfil.Dia)
+		}
 		if x.Veto == "" && (d.veta(k) || vetar && !a.Firme && ahora >= espera) {
 			if x.Veto, err = m.Vetar(ctx, a.ID); err != nil {
 				r.Avisos = append(r.Avisos, fmt.Sprintf("no puedo vetar la acción %s: %v", k, err))

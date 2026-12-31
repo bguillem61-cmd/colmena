@@ -300,9 +300,10 @@ func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
 // sobraPedir dice si de una carrera ya está aquí todo lo que otro dice que tiene: su cadena, hasta ese apunte, y lo que escribieron los equipos. En cada vuelta se pregunta a muchos, y casi siempre es así.
 func (g *Guarda) sobraPedir(x EnLista) bool {
 	k := g.carrera(x.ID)
-	if k == nil || !k.mu.TryLock() { // la está copiando otro ahora mismo
-		return k != nil
+	if k == nil {
+		return false
 	}
+	k.mu.Lock() // si la está copiando otro, se espera a ver qué ha traído: puede ser poco, y a propósito
 	defer k.mu.Unlock()
 	r := k.registros()
 	_, esta := r.Hasta(x.Ultimo)
@@ -366,7 +367,11 @@ func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 	if !reservada {
 		return err
 	}
-	return errors.Join(err, g.completar(ctx, f, k), g.escritos(ctx, f, k)) // aunque su cadena no valga, puede tener lo que aquí falta
+	err = errors.Join(err, g.completar(ctx, f, k), g.escritos(ctx, f, k)) // aunque su cadena no valga, puede tener lo que aquí falta
+	g.mu.Lock()
+	k.fallo = err
+	g.mu.Unlock()
+	return err
 }
 
 // primero da el primer apunte de una carrera, ya comprobado: su firma, y que va detrás de esos ajustes. Los demás ni se leen.
@@ -444,83 +449,17 @@ var parado = 30 * time.Second
 // llegan de una vez.
 func (f fuente) traer(ctx context.Context, ruta, destino, sha string, max int64) error {
 	mitad := filepath.Join(filepath.Dir(destino), ".mitad-"+filepath.Base(destino))
-	w, err := os.OpenFile(mitad, os.O_CREATE|os.O_RDWR, 0o644)
-	if err != nil {
-		return err
-	}
-	defer w.Close()
-	van, err := w.Seek(0, io.SeekEnd)
-	if err != nil {
-		return err
-	}
-	ctx, corta := context.WithCancel(ctx)
-	defer corta()
-	calla := time.AfterFunc(parado, corta)
-	defer calla.Stop()
-	r, err := http.NewRequestWithContext(f.va.oir(ctx), http.MethodGet, strings.TrimRight(f.base, "/")+ruta, nil)
-	if err != nil {
-		return err
-	}
-	r.Header.Set("Accept-Encoding", "identity") // comprimido, no se sabría por dónde seguir
-	if van > 0 {
-		r.Header.Set("Range", fmt.Sprintf("bytes=%d-", van))
-	}
-	x, err := f.http.Do(r)
-	if err != nil {
-		return err
-	}
-	defer x.Body.Close()
-	if err := f.g.aguanta(f.va); err != nil {
-		return err
-	}
-	switch {
-	case x.StatusCode == http.StatusPartialContent && van > 0:
-	case x.StatusCode == http.StatusOK: // lo da desde el principio
-		if van, err = 0, errors.Join(w.Truncate(0), rebobinar(w)); err != nil {
-			return err
-		}
-	case x.StatusCode == http.StatusRequestedRangeNotSatisfiable: // ya estaba todo, o lo que había no era
-	default:
-		return fmt.Errorf("contesta %d", x.StatusCode)
-	}
-	if x.StatusCode != http.StatusRequestedRangeNotSatisfiable {
-		trozo := make([]byte, 64<<10)
-		for cuerpo := f.va.contar(x.Body); ; {
-			n, err := cuerpo.Read(trozo)
-			if n > 0 {
-				calla.Reset(parado)
-				if van += int64(n); van > max {
-					_ = os.Remove(mitad)
-					return errors.New("contesta con demasiado")
-				}
-				if err := f.g.hacerHueco(int64(n), 0); err != nil {
-					return err
-				}
-				if _, err := w.Write(trozo[:n]); err != nil {
-					return err
-				}
-			}
-			if err == io.EOF {
-				break
-			}
-			if err != nil {
-				return err // lo que ha llegado se queda para la próxima vez
-			}
-		}
-	}
-	h := sha256.New()
-	if err := errors.Join(w.Sync(), rebobinar(w)); err != nil {
-		return err
-	}
-	if _, err := io.Copy(h, w); err != nil {
-		return err
-	}
-	if hex.EncodeToString(h.Sum(nil)) != sha {
+	van, tiene, err := f.aMedias(ctx, ruta, mitad, max)
+	switch { // con el fichero ya cerrado: en Windows, si no, ni se puede borrar ni cambiar de nombre
+	case errors.Is(err, errDemasiado):
+		return errors.Join(err, os.Remove(mitad))
+	case err != nil:
+		return err // lo que ha llegado se queda para la próxima vez
+	case tiene != sha:
 		if f.va != nil {
 			f.va.enVano += van
 		}
-		_ = os.Remove(mitad)
-		return errors.New("el manifiesto o los ejercicios no son los de la carrera")
+		return errors.Join(errors.New("el manifiesto o los ejercicios no son los de la carrera"), os.Remove(mitad))
 	}
 	if err := os.Rename(mitad, destino); err != nil {
 		return err
@@ -529,6 +468,82 @@ func (f fuente) traer(ctx context.Context, ruta, destino, sha string, max int64)
 	f.g.ocupa += van
 	f.g.mu.Unlock()
 	return nil
+}
+
+var errDemasiado = errors.New("contesta con demasiado")
+
+// aMedias sigue bajando un fichero por donde iba, y dice cuánto ocupa y cuál es cuando ha llegado entero.
+func (f fuente) aMedias(ctx context.Context, ruta, mitad string, max int64) (van int64, sha string, err error) {
+	w, err := os.OpenFile(mitad, os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() { err = errors.Join(err, w.Close()) }()
+	if van, err = w.Seek(0, io.SeekEnd); err != nil {
+		return 0, "", err
+	}
+	ctx, corta := context.WithCancel(ctx)
+	defer corta()
+	calla := time.AfterFunc(parado, corta)
+	defer calla.Stop()
+	r, err := http.NewRequestWithContext(f.va.oir(ctx), http.MethodGet, strings.TrimRight(f.base, "/")+ruta, nil)
+	if err != nil {
+		return 0, "", err
+	}
+	r.Header.Set("Accept-Encoding", "identity") // comprimido, no se sabría por dónde seguir
+	if van > 0 {
+		r.Header.Set("Range", fmt.Sprintf("bytes=%d-", van))
+	}
+	x, err := f.http.Do(r)
+	if err != nil {
+		return 0, "", err
+	}
+	defer x.Body.Close()
+	if err := f.g.aguanta(f.va); err != nil {
+		return 0, "", err
+	}
+	switch {
+	case x.StatusCode == http.StatusPartialContent && van > 0:
+	case x.StatusCode == http.StatusOK: // lo da desde el principio
+		if van, err = 0, errors.Join(w.Truncate(0), rebobinar(w)); err != nil {
+			return 0, "", err
+		}
+	case x.StatusCode == http.StatusRequestedRangeNotSatisfiable: // ya estaba todo, o lo que había no era
+	default:
+		return 0, "", fmt.Errorf("contesta %d", x.StatusCode)
+	}
+	if x.StatusCode != http.StatusRequestedRangeNotSatisfiable {
+		trozo := make([]byte, 64<<10)
+		for cuerpo := f.va.contar(x.Body); ; {
+			n, err := cuerpo.Read(trozo)
+			if n > 0 {
+				calla.Reset(parado)
+				if van += int64(n); van > max {
+					return 0, "", errDemasiado
+				}
+				if err := f.g.hacerHueco(int64(n), 0); err != nil {
+					return 0, "", err
+				}
+				if _, err := w.Write(trozo[:n]); err != nil {
+					return 0, "", err
+				}
+			}
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return 0, "", err
+			}
+		}
+	}
+	h := sha256.New()
+	if err := errors.Join(w.Sync(), rebobinar(w)); err != nil {
+		return 0, "", err
+	}
+	if _, err := io.Copy(h, w); err != nil {
+		return 0, "", err
+	}
+	return van, hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func rebobinar(f *os.File) error { _, err := f.Seek(0, io.SeekStart); return err }
@@ -820,8 +835,8 @@ func (g *Guarda) hacerHueco(n, ms int64) error {
 	return err
 }
 
-// cabeCadena mira que las cadenas quepan en la memoria, para que un servidor pequeño no se caiga por hacer un favor. Si no caben se van las carreras más viejas de las que ya están pagadas enteras; y si no
-// queda ninguna de esas, lo que no se guarda es lo nuevo: lo más viejo es lo primero que se va a pagar.
+// cabeCadena mira que las cadenas quepan en la memoria, para que un servidor pequeño no se caiga por hacer un favor. Si no caben se van primero las que puede abrir cualquiera y después las más viejas de las que
+// ya están pagadas enteras; y si no queda ninguna de esas, lo que no se guarda es lo nuevo: lo más viejo es lo primero que se va a pagar. Las que puede abrir cualquiera no pasan entre todas de la cuarta parte.
 func (g *Guarda) cabeCadena(k *carrera, r *premios.Registros, n int64) error {
 	if g.l.Cadenas <= 0 || !g.prestado() {
 		return nil
@@ -835,8 +850,10 @@ func (g *Guarda) cabeCadena(k *carrera, r *premios.Registros, n int64) error {
 	type vieja struct {
 		k         *carrera
 		ms, ocupa int64
+		suelta    bool
 	}
 	var l []vieja
+	suelta, sueltas := !g.reservada(r), n
 	for _, u := range g.Todas() {
 		x := g.carrera(u.Conf.ID)
 		if x == nil {
@@ -847,20 +864,32 @@ func (g *Guarda) cabeCadena(k *carrera, r *premios.Registros, n int64) error {
 			continue
 		}
 		n += i.Size()
-		if x != k && pagada(u.Registros) {
-			l = append(l, vieja{x, u.Registros.Cadena[len(u.Registros.Cadena)-1].Ms, i.Size()})
+		de := !g.reservada(u.Registros)
+		if de {
+			sueltas += i.Size()
 		}
+		if x != k && (de || pagada(u.Registros)) {
+			l = append(l, vieja{x, u.Registros.Cadena[len(u.Registros.Cadena)-1].Ms, i.Size(), de})
+		}
+	}
+	if suelta && sueltas > g.l.Cadenas/4 {
+		return errLleno
 	}
 	if n <= g.l.Cadenas {
 		return nil
 	}
-	if pagada(r) { // no se quita una vieja para poner otra
+	if suelta || pagada(r) { // no se quita una vieja para poner otra
 		return errLleno
 	}
-	slices.SortFunc(l, func(a, b vieja) int { return cmp.Compare(a.ms, b.ms) })
+	slices.SortFunc(l, func(a, b vieja) int {
+		if a.suelta != b.suelta {
+			return cmp.Compare(btoi(b.suelta), btoi(a.suelta))
+		}
+		return cmp.Compare(a.ms, b.ms)
+	})
 	for _, x := range l {
 		g.mu.Lock()
-		g.echar(x.k, "ya está pagada y hace falta su memoria")
+		g.echar(x.k, "hace falta su memoria")
 		g.sobran[x.k.conf.ID] = true
 		g.mu.Unlock()
 		if n -= x.ocupa; n <= g.l.Cadenas {
@@ -868,6 +897,13 @@ func (g *Guarda) cabeCadena(k *carrera, r *premios.Registros, n int64) error {
 		}
 	}
 	return errLleno
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // limpiar quita lo que ya no hace falta: lo escrito en semanas ya pagadas y las carreras enteras en las que no queda nada por pagar.

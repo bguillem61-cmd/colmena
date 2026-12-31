@@ -714,7 +714,8 @@ repetirlas: hay 7 DIA para pararla.
    no hay nota. El paquete lleva `encargo.json`, `firmas.json` y los exámenes; la cuenta la repite `python -m premios.nota comprobar`.
 5. *Quién la firma.* Los puestos la proponen por turnos, en rondas de 4 DIA que empiezan en `F + 1 DIA`. Uno firma sin permiso de su dueño solo si es la de este encargo, sale la cuenta, a todos los que
    examinan les tocaba, se ha esperado a quien había que esperar, no falta ningún examen que él conociera y que fuera antes, y está escrita letra por letra como la escribiría el programa. Se aprueba con el mismo
-   aviso y el mismo veto que las demás. La que prepara una persona sigue valiendo si la permite el dueño de seis puestos.
+   aviso y el mismo veto que las demás. Los otros tres vetan la que no cumpla lo mismo a la hora en que se anunció; ahí solo cuenta como callado un examen que conocieran un DIA antes. A quien le
+   falte algo para comprobarla la vuelve a mirar, y no la veta hasta el último DIA de aviso. La que prepara una persona sigue valiendo si la permite el dueño de seis puestos.
 
 `--notas-solas no` lo apaga en un servidor. Viene encendido en todas las redes: la nota solo decide cuánto se crea. Que lo aprendido pase a ser la IA de todos es otra decisión, la de `--mejoras-solas`.
 

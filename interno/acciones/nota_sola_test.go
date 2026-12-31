@@ -3,10 +3,12 @@ package acciones
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"colmena/interno/carreras"
 	"colmena/interno/notas"
 	"colmena/interno/perfil"
 	"colmena/interno/sobre"
@@ -39,7 +41,7 @@ func TestLosPuestosFirmanSolosLaNotaQueToca(t *testing.T) {
 			return nil, errors.New("no está")
 		}, Nota: func(_ context.Context, n notas.Nota) error {
 			if n == malCuenta {
-				return errors.New("sale otra")
+				return fmt.Errorf("%w: sale otra", carreras.ErrNota)
 			}
 			return nil
 		}, NotaSola: func(_ context.Context, n notas.Nota, _ Accion, _ int64, anunciada bool) error {
@@ -102,4 +104,61 @@ func TestLosPuestosFirmanSolosLaNotaQueToca(t *testing.T) {
 			t.Error("mira una anunciada como si fuera nueva")
 		}
 	}
+}
+
+// Un puesto al que le falta algo para comprobar una nota anunciada no la veta enseguida: lo vuelve a mirar hasta el último DIA de aviso. Entonces, si sigue sin poder, sí.
+func TestQuienNoPuedeComprobarUnaNotaEsperaAVetarla(t *testing.T) {
+	m, ctx := nuevoMundo(t), t.Context()
+	m.red.Perfil.Ensenar = perfil.Ensenar{Parte: 700, Meta: 1000, Receta: strings.Repeat("a", 64)}
+	s, dia := func(c string) string { return strings.Repeat(c, 64) }, m.red.Perfil.Dia
+	const url = "https://red.ejemplo.org/nota"
+	ok(t, m.PonerHora(m.red.Contratos.Genesis+3*m.red.Perfil.Epoca()+2*dia))
+	n := notas.Nota{V: 1, Red: m.red.Contratos.Liquidador, Semana: 2, Carrera: s("1"), Apunte: s("2"), Despues: s("3"), Ronda: 9, Examen: s("4"), Donde: url, Mejora: 4210}
+	a := Accion{V: 1, Red: m.red.Contratos.Liquidador, Nota: &Nota{2, sobre.ID(n.Fichero()), url}, Motivo: "la nota", Caduca: time.Unix(m.ahora()+3*dia, 0).UTC()}
+	m.anunciar(a)
+	falla := map[string]error{"no se baja": errors.New("no contesta"), "no puede contar": errors.New("aquí no hay Python"), "no sabe qué toca": AunNo(errors.New("faltan registros")), "no es la que toca": errors.New("falta un examen")}
+	mesas := map[string]*Mesa{}
+	i := 0
+	for que := range falla {
+		p, err := NuevaMesa(Config{Red: m.red, Clave: m.k[i], Dir: t.TempDir(), Cadena: m,
+			Traer: func(context.Context, string, string) ([]byte, error) {
+				if que == "no se baja" && falla[que] != nil {
+					return nil, falla[que]
+				}
+				return n.Fichero(), nil
+			},
+			Nota: func(context.Context, notas.Nota) error {
+				if que == "no puede contar" {
+					return falla[que]
+				}
+				return nil
+			},
+			NotaSola: func(context.Context, notas.Nota, Accion, int64, bool) error {
+				if que == "no sabe qué toca" || que == "no es la que toca" {
+					return falla[que]
+				}
+				return nil
+			}})
+		ok(t, err)
+		mesas[que] = p
+		i++
+	}
+	vuelta := func(quiero map[string]bool) {
+		t.Helper()
+		for que, p := range mesas {
+			_, err := p.Vuelta(ctx, Decisiones{NotasSolas: true}, true)
+			ok(t, err)
+			if veta := p.apunte(Texto(m.id(a))).Veto != ""; veta != quiero[que] {
+				t.Errorf("%s: veta %v", que, veta)
+			}
+		}
+	}
+	vuelta(nil)
+	ok(t, m.PonerHora(m.ahora()+dia+1))
+	vuelta(map[string]bool{"no es la que toca": true})
+	ok(t, m.PonerHora(m.ahora()+3*dia))
+	falla["no se baja"] = nil // ya contesta
+	vuelta(map[string]bool{"no es la que toca": true})
+	ok(t, m.PonerHora(m.ahora()+2*dia))
+	vuelta(map[string]bool{"no es la que toca": true, "no puede contar": true, "no sabe qué toca": true})
 }

@@ -453,14 +453,15 @@ func (g *gestorSillas) escribirNota(s examenes.Semana, entran []*examenes.Recibi
 	return laAccion(n, base, caduca), nil
 }
 
-// esLaNotaQueToca es lo que mira un puesto antes de firmar una nota que nadie ha permitido, además de repetir su cuenta. ya: está anunciada desde ahora, y solo se mira si hay algo que vetar.
+// esLaNotaQueToca es lo que mira un puesto antes de firmar una nota que nadie ha permitido, además de repetir su cuenta. ya: otros la firmaron y la anunciaron a esa hora, y se mira si hay algo que vetar:
+// seis puestos que se pongan de acuerdo no pueden callarse un examen que otros tres conocen.
 func (g *gestorSillas) esLaNotaQueToca(ctx context.Context, n notas.Nota, a acciones.Accion, ahora int64, ya bool) error {
 	if g.s.examenes == nil {
 		return errors.New("este servidor no sigue los exámenes de cada semana")
 	}
 	s, ok := g.s.examenes.De(n.Semana)
 	if !ok {
-		return fmt.Errorf("este puesto todavía no sabe qué se examina de la semana %d", n.Semana)
+		return acciones.AunNo(fmt.Errorf("este puesto todavía no sabe qué se examina de la semana %d", n.Semana))
 	}
 	e, red := s.Encargo, g.s.o.red
 	if n.Carrera != e.Carrera || n.Apunte != e.Apunte || n.Antes != e.Antes || n.Despues != e.Despues || n.Ronda != e.Ronda {
@@ -471,7 +472,7 @@ func (g *gestorSillas) esLaNotaQueToca(ctx context.Context, n notas.Nota, a acci
 		b, err = g.s.bajadas.DeCualquiera(ctx, n.Examen, n.Donde)
 	}
 	if err != nil {
-		return err
+		return acciones.AunNo(err)
 	}
 	p, err := examenes.LeerPaquete(b)
 	if err != nil {
@@ -490,10 +491,14 @@ func (g *gestorSillas) esLaNotaQueToca(ctx context.Context, n notas.Nota, a acci
 		dentro[f.Cuenta], ultimo = true, max(ultimo, i)
 		g.s.examenes.Recibir(n.Semana, f, examenes.Comprimir(p.Examenes[f.Cuenta]), ahora) // si aquí faltaba, ya no
 	}
-	// ¿Falta alguno que aquí ya estaba? Lo que ha llegado hace un momento no se le puede exigir a nadie.
-	gracia := time.Duration(min(max(red.Perfil.Dia/24, 5), 600)) * time.Second
+	// ¿Falta alguno que aquí ya estaba? Lo que ha llegado hace un momento no se le puede exigir a nadie. A la que ya está anunciada, solo lo que se conocía un DIA antes de anunciarla: para entonces lo
+	// tienen todos, porque los puestos se los copian.
+	conocido := time.Now().Add(-time.Duration(min(max(red.Perfil.Dia/24, 5), 600)) * time.Second)
+	if ya {
+		conocido = time.Unix(ahora-red.Perfil.Dia, 0)
+	}
 	for _, r := range s.Mejores() {
-		if !dentro[r.Cuenta] && time.Since(time.UnixMilli(r.Visto)) > gracia && !ya && (len(p.Firmas) < examenes.PorTanda || s.Lugar(r.Cuenta) < ultimo) {
+		if !dentro[r.Cuenta] && time.UnixMilli(r.Visto).Before(conocido) && (len(p.Firmas) < examenes.PorTanda || s.Lugar(r.Cuenta) < ultimo) {
 			return fmt.Errorf("a la nota le falta el examen de %s, que este puesto conocía y va antes", r.Cuenta)
 		}
 	}
@@ -501,7 +506,7 @@ func (g *gestorSillas) esLaNotaQueToca(ctx context.Context, n notas.Nota, a acci
 	const relojes = 5
 	primeros := min(examenes.PorTanda, len(s.Orden))
 	switch {
-	case ya, ultimo < primeros && len(p.Firmas) == primeros:
+	case ultimo < primeros && len(p.Firmas) == primeros:
 	case len(p.Firmas) == examenes.PorTanda && ahora+relojes >= z.Abre+z.Tanda:
 	case ahora+relojes >= z.Cierra:
 	default:

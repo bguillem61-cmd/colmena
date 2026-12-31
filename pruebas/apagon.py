@@ -11,7 +11,7 @@
  4. Se lee en los contratos quién ha cobrado y cuánto, y dos programas escritos aparte («red comprobar» y contable2.py) rehacen esas semanas desde cero.
 
 Es una SIMULACIÓN en una sola máquina: la cadena es una copia local (anvil), el azar es de prueba, la IA de los voluntarios es de mentira, el modelo al que se enseña es minúsculo y con pesos al azar,
-un DIA dura unos segundos, un paso de la carrera, dos, y la gente de fuera son procesos nuestros. Los contratos y los programas son los de verdad.
+un DIA dura unos segundos, un paso de la carrera, menos, y la gente de fuera son procesos nuestros. Los contratos y los programas son los de verdad.
 
   /root/herr/venv-entrenar/bin/python pruebas/apagon.py [--solo-puerta] [--solo-ensenan] [--red PROGRAMA] [--puertos 9801] [--dir CARPETA] [--dia 3] [--conservar]
 """
@@ -160,7 +160,8 @@ def main():
         return dicho >= set(pendientes)
     r.espera("se cierran las semanas pendientes", cerradas, 40 * dia * len(pendientes) + 240, 1)
     urls, pag = puestos_de_fuera(), v.pagadas()
-    nota("se pagan todas las semanas que dejamos sin pagar", all(e in pag for e in pendientes), str(pendientes) if all(e in pag for e in pendientes) else str(pag), pendientes)
+    toca_pagar = deben if a.solo_ensenan else pendientes  # si solo se enseña, en una semana sin clase no hay a quién pagar: se cierra, y nada más
+    nota("se pagan todas las semanas que dejamos sin pagar", all(e in pag for e in toca_pagar), str(toca_pagar) if all(e in pag for e in toca_pagar) else str(pag), toca_pagar)
     lineas = {e: linea_n(urls, e) for e in pendientes}
     nota("y en las que se había enseñado, se paga también por enseñar", bool(deben) and all(lineas[e] and lineas[e][1] == carreras[toca[e]]["id"] and int(lineas[e][5]) for e in deben), {e: lineas[e][5:6] for e in deben}, {e: carreras[toca[e]]["id"] for e in deben})
     pagan = {e: c2.columna(resumen(urls, e), "e", 2) for e in deben}
@@ -199,6 +200,7 @@ def lo_nuestro(d, red, b, dia, arbitra):
     er.modelo(d / "carrera")
     serie = json.loads((MEJORA / "datos/grande/de_serie.json").read_text())["ajustes"]
     aj = {k: ms.AJUSTES[k] for k in serie} | {k: x for k, x in er.AJUSTES.items() if k != "minutos"} | {"equipos_al_empezar": 1, "repasar_cada": 2, "copia_cada": 5, "lr": 3e-6}  # lo de serie es para el modelo grande
+    aj |= {k: aj[k] * dia / 3 for k in ("segundos", "silencio")}  # unos diez pasos por semana, dure lo que dure
     ops = [str(o) for o in ["--config", d / "carrera/base/config.json", "--manifiesto", d / "carrera/man.json", "--banco", d / "carrera/banco.jsonl", "--lista", d / "carrera/lista.jsonl", "--azar", h(b"apagon"), "--nombre", "la-del-apagon",
                             "--relevo", json.dumps(er.RELEVO | {"joven": 0}), *[y for n, x in aj.items() for y in ("--" + n.replace("_", "-"), x)]]]
     patron = [json.dumps(json.loads(o) | {"primera": "0x" + "0" * 40}) if o.startswith("{") else o for o in ops]

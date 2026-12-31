@@ -3,6 +3,7 @@ package carreras
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -280,6 +281,44 @@ func TestLasCadenasCabenEnLaMemoria(t *testing.T) {
 	}
 }
 
+// Una carrera la puede abrir cualquiera, y su cadena puede ser tan larga como quiera: con eso no se le puede quitar el sitio a la que se paga.
+func TestUnaCadenaDeCualquieraNoTapaLaBuena(t *testing.T) {
+	a, b := quien("a"), quien("b")
+	llena := func(nombre string, abre string, pasos int) *falsa.Carrera {
+		c := falsa.Nueva(t.TempDir(), nombre, quien(abre), "")
+		for p := range pasos {
+			c.Paso(int64(p+1), false, []falsa.Aporte{{Quien: a, Fichas: 4, Por: b}, {Quien: b, Fichas: 4, Por: a}})
+		}
+		return c
+	}
+	buena, mala := llena("la buena", "mesa", 40), llena("la de cualquiera", "nadie", 40)
+	i, err := os.Stat(filepath.Join(buena.Dir, premios.FApuntes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m1, m2 := httptest.NewServer(mala), httptest.NewServer(buena)
+	defer m1.Close()
+	defer m2.Close()
+	us := []string{m1.URL}
+	g := guarda(t, &comprobadorFalso{}, func(c *Config) {
+		c.Memoria, c.Limites.Prestado = 8*(i.Size()+i.Size()/8), 1<<30 // cabe una y un poco más
+		c.Mesas = func(context.Context) []string { return us }
+		c.Reservada = func(r *premios.Registros) bool { return r.Conf.Nombre == "la buena" }
+	})
+	defer g.Necesita(Necesidad{Prestado: true, Viva: func(int64) bool { return true }, Pagada: func(int64) bool { return false }})()
+	g.Paso(t.Context())
+	if u, ok := g.La(mala.ID); ok && len(u.Registros.Cadena) > 10 {
+		t.Errorf("de la de cualquiera guarda %d apuntes: más de la cuarta parte", len(u.Registros.Cadena))
+	}
+	us = append(us, m2.URL)
+	for range 2 {
+		g.Paso(t.Context())
+	}
+	if u, ok := g.La(buena.ID); !ok || len(u.Registros.Cadena) != 40 {
+		t.Error("la buena no cabe")
+	}
+}
+
 // En cada vuelta se pregunta a muchos y casi nunca hay nada nuevo: con la lista basta. Pero si desaparece un fichero del disco, se echa en falta y se vuelve a bajar.
 func TestLoQueYaEstaNoSePideOtraVez(t *testing.T) {
 	a, b := quien("a"), quien("b")
@@ -370,5 +409,23 @@ func TestLoQueLeFaltaAOtroNoTapaLoQueTiene(t *testing.T) {
 		}
 		quitar()
 		s.Close()
+	}
+}
+
+// «Faltan registros» es lo que se ve. Por qué no llegan hay que decirlo: puede ser cosa de este ordenador, y si no nadie lo encontraría.
+func TestSeDicePorQueFaltanRegistros(t *testing.T) {
+	c := deTresPasos(t, "una")
+	mesa := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/banco.jsonl") {
+			http.Error(w, "", http.StatusTeapot)
+			return
+		}
+		c.ServeHTTP(w, r)
+	}))
+	defer mesa.Close()
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas = mesas(mesa.URL) })
+	g.Paso(t.Context())
+	if _, err := g.Semana(t.Context(), c.ID, c.Ultimo(), 0, 1<<60); !errors.Is(err, premios.ErrFaltan) || !strings.Contains(err.Error(), "contesta 418") {
+		t.Errorf("no dice la causa: %v", err)
 	}
 }
