@@ -18,10 +18,10 @@ import sys
 import time
 from pathlib import Path
 
-from comun.ficheros import linea_json
+from comun.ficheros import leer_json, linea_json
 
 RAIZ = Path(__file__).resolve().parents[1]
-TAREAS = RAIZ / "datos" / "grande" / "elegidas.json"
+TAREAS = RAIZ / leer_json(RAIZ / "datos" / "grande" / "de_serie.json")["tareas"]  # se examina de lo mismo que se practica: es la lista con la que se fabrican los ejercicios de las carreras
 TOPE = 2048
 FINALES = ("eog", "largo", "bucle")
 

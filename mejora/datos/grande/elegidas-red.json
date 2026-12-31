@@ -1,0 +1,1988 @@
+{
+ "avisos": [
+  "son de 3 grupos, y la regla pide 4"
+ ],
+ "calibrar_sha256": [
+  "30af38f1642665287410e50bc4bcc88bc1fe3b08c125162c1b4b3f8d0ec19f3f",
+  "1b3578fb00a3d8807e8bab1721d56406629e553c43beed82f2686aff1f7dc0e7"
+ ],
+ "cuantas": [
+  {
+   "ab": {
+    "4": 8,
+    "7": 8,
+    "8": 8
+   },
+   "binary_alternation": {
+    "7": 8,
+    "8": 8
+   },
+   "binary_matrix": {
+    "4": 8,
+    "7": 8,
+    "8": 8,
+    "9": 8
+   },
+   "bitwise_arithmetic": {
+    "1": 8
+   },
+   "complex_arithmetic": {
+    "10": 8,
+    "11": 8,
+    "12": 24,
+    "6": 24,
+    "7": 8,
+    "8": 8,
+    "9": 8
+   },
+   "count_bits": {
+    "1": 8,
+    "7": 8,
+    "8": 8
+   },
+   "count_primes": {
+    "1": 8,
+    "2": 8,
+    "7": 8,
+    "8": 8
+   },
+   "decimal_arithmetic": {
+    "10": 24,
+    "11": 8,
+    "12": 8,
+    "13": 8,
+    "14": 60,
+    "15": 60,
+    "16": 8,
+    "17": 24,
+    "18": 8,
+    "2": 8,
+    "3": 8,
+    "7": 8,
+    "8": 8,
+    "9": 8
+   },
+   "futoshiki": {
+    "7": 8
+   },
+   "game_of_life": {
+    "1": 8,
+    "7": 24,
+    "8": 8
+   },
+   "largest_island": {
+    "1": 8,
+    "7": 8
+   },
+   "mahjong_puzzle": {
+    "4": 8,
+    "7": 8
+   },
+   "manipulate_matrix": {
+    "10": 60,
+    "11": 24,
+    "12": 24,
+    "13": 60,
+    "4": 8,
+    "7": 24,
+    "8": 8,
+    "9": 8
+   },
+   "palindrome_generation": {
+    "1": 60,
+    "7": 8,
+    "8": 8,
+    "9": 60
+   },
+   "path_star": {
+    "4": 8,
+    "5": 8,
+    "6": 8
+   },
+   "polynomial_multiplication": {
+    "10": 8,
+    "11": 8,
+    "12": 24,
+    "13": 24,
+    "7": 8,
+    "8": 8,
+    "9": 8
+   },
+   "pool_matrix": {
+    "3": 8,
+    "7": 8,
+    "8": 8,
+    "9": 8
+   },
+   "power_function": {
+    "10": 60,
+    "11": 60,
+    "12": 60,
+    "13": 60,
+    "7": 8,
+    "8": 8,
+    "9": 8
+   },
+   "puzzle24": {
+    "2": 8,
+    "7": 8
+   },
+   "rotate_matrix": {
+    "10": 24,
+    "11": 24,
+    "5": 24,
+    "7": 8,
+    "8": 8
+   },
+   "rotten_oranges": {
+    "7": 8,
+    "8": 8
+   },
+   "spiral_matrix": {
+    "1": 60,
+    "10": 60,
+    "11": 60,
+    "2": 8,
+    "7": 24,
+    "8": 8,
+    "9": 8
+   },
+   "string_insertion": {
+    "7": 8,
+    "8": 8,
+    "9": 8
+   },
+   "string_manipulation": {
+    "10": 60,
+    "11": 8,
+    "12": 24,
+    "13": 24,
+    "14": 24,
+    "15": 60,
+    "16": 60,
+    "17": 60,
+    "2": 8,
+    "7": 24,
+    "8": 60,
+    "9": 24
+   },
+   "string_splitting": {
+    "7": 8,
+    "8": 8
+   },
+   "string_synthesis": {
+    "2": 8
+   },
+   "tsumego": {
+    "4": 8
+   }
+  },
+  {
+   "complex_arithmetic": {
+    "4": 38,
+    "5": 37
+   },
+   "decimal_arithmetic": {
+    "1": 25,
+    "5": 25,
+    "6": 25
+   },
+   "manipulate_matrix": {
+    "1": 38,
+    "5": 37
+   },
+   "palindrome_generation": {
+    "4": 25,
+    "5": 25,
+    "6": 25
+   },
+   "polynomial_multiplication": {
+    "4": 25,
+    "5": 25,
+    "6": 25
+   },
+   "pool_matrix": {
+    "1": 38,
+    "2": 37
+   },
+   "spiral_matrix": {
+    "4": 38,
+    "6": 37
+   },
+   "string_manipulation": {
+    "4": 75
+   }
+  }
+ ],
+ "descartes": {
+  "ab": "nivel 4: solo hay 4 respuestas de 8: 2 bien y 2 cortadas; nivel 7: solo hay 5 respuestas de 8: 5 bien y 0 cortadas; nivel 8: solo hay 3 respuestas de 8: 2 bien y 1 cortadas",
+  "binary_alternation": "nivel 7: solo hay 3 respuestas de 8: 3 bien y 0 cortadas; nivel 8: solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+  "binary_matrix": "nivel 4: solo hay 1 respuestas de 8: 0 bien y 1 cortadas; nivel 7: solo hay 3 respuestas de 8: 3 bien y 0 cortadas; nivel 8: solo hay 8 respuestas de 8: 6 bien y 2 cortadas; nivel 9: solo hay 8 respuestas de 8: 1 bien y 7 cortadas",
+  "bitwise_arithmetic": "nivel 1: solo hay 3 respuestas de 8: 1 bien y 2 cortadas",
+  "complex_arithmetic": "nivel 4: acierta el 97 %, demasiado fácil; nivel 5: acierta el 100 %, demasiado fácil; nivel 6: acierta el 83 %, demasiado fácil; nivel 7: solo hay 6 respuestas de 8: 5 bien y 1 cortadas; nivel 8: solo hay 4 respuestas de 8: 0 bien y 4 cortadas; nivel 9: solo hay 4 respuestas de 8: 4 bien y 0 cortadas; nivel 10: solo hay 5 respuestas de 8: 1 bien y 3 cortadas; nivel 11: solo hay 6 respuestas de 8: 1 bien y 3 cortadas; nivel 12: solo hay 6 respuestas de 24: 4 bien y 2 cortadas",
+  "count_bits": "nivel 1: solo hay 8 respuestas de 8: 7 bien y 0 cortadas; nivel 7: solo hay 1 respuestas de 8: 1 bien y 0 cortadas; nivel 8: solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+  "count_primes": "nivel 1: solo hay 3 respuestas de 8: 3 bien y 0 cortadas; nivel 2: solo hay 8 respuestas de 8: 3 bien y 5 cortadas; nivel 7: solo hay 4 respuestas de 8: 4 bien y 0 cortadas; nivel 8: solo hay 8 respuestas de 8: 2 bien y 6 cortadas",
+  "futoshiki": "nivel 7: solo hay 8 respuestas de 8: 2 bien y 3 cortadas",
+  "game_of_life": "nivel 1: solo hay 3 respuestas de 8: 0 bien y 3 cortadas; nivel 7: acierta el 4 %, demasiado difícil; se corta el 96 %; nivel 8: solo hay 1 respuestas de 8: 1 bien y 0 cortadas",
+  "largest_island": "nivel 1: solo hay 3 respuestas de 8: 3 bien y 0 cortadas; nivel 7: solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+  "mahjong_puzzle": "nivel 4: solo hay 8 respuestas de 8: 7 bien y 0 cortadas; nivel 7: solo hay 1 respuestas de 8: 1 bien y 0 cortadas",
+  "path_star": "nivel 4: solo hay 8 respuestas de 8: 8 bien y 0 cortadas; nivel 5: solo hay 8 respuestas de 8: 8 bien y 0 cortadas; nivel 6: solo hay 1 respuestas de 8: 1 bien y 0 cortadas",
+  "pool_matrix": "nivel 1: acierta el 97 %, demasiado fácil; nivel 2: acierta el 86 %, demasiado fácil; nivel 3: solo hay 3 respuestas de 8: 1 bien y 2 cortadas; nivel 7: solo hay 3 respuestas de 8: 3 bien y 0 cortadas; nivel 8: solo hay 3 respuestas de 8: 3 bien y 0 cortadas; nivel 9: solo hay 3 respuestas de 8: 2 bien y 1 cortadas",
+  "puzzle24": "nivel 2: solo hay 2 respuestas de 8: 2 bien y 0 cortadas; nivel 7: solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+  "rotate_matrix": "nivel 5: solo hay 11 respuestas de 24: 8 bien y 2 cortadas; nivel 7: solo hay 7 respuestas de 8: 4 bien y 3 cortadas; nivel 8: solo hay 4 respuestas de 8: 0 bien y 4 cortadas; nivel 10: solo hay 15 respuestas de 24: 10 bien y 3 cortadas; nivel 11: solo hay 9 respuestas de 24: 8 bien y 1 cortadas",
+  "rotten_oranges": "nivel 7: solo hay 1 respuestas de 8: 1 bien y 0 cortadas; nivel 8: solo hay 3 respuestas de 8: 0 bien y 3 cortadas",
+  "string_insertion": "nivel 7: solo hay 2 respuestas de 8: 2 bien y 0 cortadas; nivel 8: solo hay 3 respuestas de 8: 3 bien y 0 cortadas; nivel 9: solo hay 5 respuestas de 8: 4 bien y 1 cortadas",
+  "string_splitting": "nivel 7: solo hay 4 respuestas de 8: 4 bien y 0 cortadas; nivel 8: solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+  "string_synthesis": "nivel 2: solo hay 2 respuestas de 8: 2 bien y 0 cortadas",
+  "tsumego": "nivel 4: solo hay 1 respuestas de 8: 0 bien y 1 cortadas"
+ },
+ "grupos": [
+  "cuentas",
+  "tablas",
+  "textos"
+ ],
+ "parejas": {
+  "ab": {
+   "4": {
+    "acierta": 50.0,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 4,
+    "corta": 50.0,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1599,
+    "por_que": "solo hay 4 respuestas de 8: 2 bien y 2 cortadas",
+    "preguntas": 8
+   },
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 5,
+    "azar": 7.3,
+    "contestadas": 5,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 881,
+    "por_que": "solo hay 5 respuestas de 8: 5 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 66.7,
+    "aciertos": 2,
+    "azar": 4.7,
+    "contestadas": 3,
+    "corta": 33.3,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1202,
+    "por_que": "solo hay 3 respuestas de 8: 2 bien y 1 cortadas",
+    "preguntas": 8
+   }
+  },
+  "binary_alternation": {
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 35.3,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1065,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 33.7,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1302,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "binary_matrix": {
+   "4": {
+    "acierta": 0.0,
+    "aciertos": 0,
+    "azar": 12.5,
+    "contestadas": 1,
+    "corta": 100.0,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 2048,
+    "por_que": "solo hay 1 respuestas de 8: 0 bien y 1 cortadas",
+    "preguntas": 8
+   },
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 827,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 75.0,
+    "aciertos": 6,
+    "azar": 12.5,
+    "contestadas": 8,
+    "corta": 25.0,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1575,
+    "por_que": "solo hay 8 respuestas de 8: 6 bien y 2 cortadas",
+    "preguntas": 8
+   },
+   "9": {
+    "acierta": 12.5,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 8,
+    "corta": 87.5,
+    "cortadas": 7,
+    "entra": false,
+    "fichas": 1984,
+    "por_que": "solo hay 8 respuestas de 8: 1 bien y 7 cortadas",
+    "preguntas": 8
+   }
+  },
+  "bitwise_arithmetic": {
+   "1": {
+    "acierta": 33.3,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 66.7,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1758,
+    "por_que": "solo hay 3 respuestas de 8: 1 bien y 2 cortadas",
+    "preguntas": 8
+   }
+  },
+  "complex_arithmetic": {
+   "10": {
+    "acierta": 20.0,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 5,
+    "corta": 60.0,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 1643,
+    "por_que": "solo hay 5 respuestas de 8: 1 bien y 3 cortadas",
+    "preguntas": 8
+   },
+   "11": {
+    "acierta": 16.7,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 6,
+    "corta": 50.0,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 1884,
+    "por_que": "solo hay 6 respuestas de 8: 1 bien y 3 cortadas",
+    "preguntas": 8
+   },
+   "12": {
+    "acierta": 66.7,
+    "aciertos": 4,
+    "azar": 4.2,
+    "contestadas": 6,
+    "corta": 33.3,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1691,
+    "por_que": "solo hay 6 respuestas de 24: 4 bien y 2 cortadas",
+    "preguntas": 24
+   },
+   "4": {
+    "acierta": 97.4,
+    "aciertos": 37,
+    "azar": 2.6,
+    "contestadas": 38,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1255,
+    "por_que": "acierta el 97 %, demasiado fácil",
+    "preguntas": 38,
+    "repaso": true
+   },
+   "5": {
+    "acierta": 100.0,
+    "aciertos": 37,
+    "azar": 2.7,
+    "contestadas": 37,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1350,
+    "por_que": "acierta el 100 %, demasiado fácil",
+    "preguntas": 37,
+    "repaso": true
+   },
+   "6": {
+    "acierta": 83.3,
+    "aciertos": 20,
+    "azar": 4.2,
+    "contestadas": 24,
+    "corta": 4.2,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1605,
+    "por_que": "acierta el 83 %, demasiado fácil",
+    "preguntas": 24
+   },
+   "7": {
+    "acierta": 83.3,
+    "aciertos": 5,
+    "azar": 12.5,
+    "contestadas": 6,
+    "corta": 16.7,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1827,
+    "por_que": "solo hay 6 respuestas de 8: 5 bien y 1 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 0.0,
+    "aciertos": 0,
+    "azar": 12.5,
+    "contestadas": 4,
+    "corta": 100.0,
+    "cortadas": 4,
+    "entra": false,
+    "fichas": 2048,
+    "por_que": "solo hay 4 respuestas de 8: 0 bien y 4 cortadas",
+    "preguntas": 8
+   },
+   "9": {
+    "acierta": 100.0,
+    "aciertos": 4,
+    "azar": 12.5,
+    "contestadas": 4,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1176,
+    "por_que": "solo hay 4 respuestas de 8: 4 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "count_bits": {
+   "1": {
+    "acierta": 87.5,
+    "aciertos": 7,
+    "azar": 17.3,
+    "contestadas": 8,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1588,
+    "por_que": "solo hay 8 respuestas de 8: 7 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 1,
+    "azar": 24.7,
+    "contestadas": 1,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 609,
+    "por_que": "solo hay 1 respuestas de 8: 1 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 19.7,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1091,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "count_primes": {
+   "1": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 7.0,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 780,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "2": {
+    "acierta": 37.5,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 8,
+    "corta": 62.5,
+    "cortadas": 5,
+    "entra": false,
+    "fichas": 1856,
+    "por_que": "solo hay 8 respuestas de 8: 3 bien y 5 cortadas",
+    "preguntas": 8
+   },
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 4,
+    "azar": 17.7,
+    "contestadas": 4,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 616,
+    "por_que": "solo hay 4 respuestas de 8: 4 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 25.0,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 8,
+    "corta": 75.0,
+    "cortadas": 6,
+    "entra": false,
+    "fichas": 1821,
+    "por_que": "solo hay 8 respuestas de 8: 2 bien y 6 cortadas",
+    "preguntas": 8
+   }
+  },
+  "decimal_arithmetic": {
+   "1": {
+    "acierta": 96.0,
+    "aciertos": 24,
+    "azar": 4.0,
+    "contestadas": 25,
+    "corta": 4.0,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 583,
+    "por_que": "acierta el 96 %, demasiado fácil",
+    "preguntas": 25,
+    "repaso": true
+   },
+   "10": {
+    "acierta": 79.2,
+    "aciertos": 19,
+    "azar": 4.2,
+    "contestadas": 24,
+    "corta": 8.3,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1031,
+    "por_que": "acierta el 79 %, demasiado fácil",
+    "preguntas": 24
+   },
+   "11": {
+    "acierta": 66.7,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1006,
+    "por_que": "solo hay 3 respuestas de 8: 2 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "12": {
+    "acierta": 87.5,
+    "aciertos": 7,
+    "azar": 12.5,
+    "contestadas": 8,
+    "corta": 12.5,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 892,
+    "por_que": "solo hay 8 respuestas de 8: 7 bien y 1 cortadas",
+    "preguntas": 8
+   },
+   "13": {
+    "acierta": 50.0,
+    "aciertos": 4,
+    "azar": 12.5,
+    "contestadas": 8,
+    "corta": 25.0,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1204,
+    "por_que": "solo hay 8 respuestas de 8: 4 bien y 2 cortadas",
+    "preguntas": 8
+   },
+   "14": {
+    "acierta": 43.3,
+    "aciertos": 26,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 11.7,
+    "cortadas": 7,
+    "entra": false,
+    "fichas": 1105,
+    "por_que": "se corta el 12 %",
+    "preguntas": 60
+   },
+   "15": {
+    "acierta": 58.3,
+    "aciertos": 35,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 5.0,
+    "cortadas": 3,
+    "entra": true,
+    "fichas": 952,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "16": {
+    "acierta": 33.3,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 33.3,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1436,
+    "por_que": "solo hay 3 respuestas de 8: 1 bien y 1 cortadas",
+    "preguntas": 8
+   },
+   "17": {
+    "acierta": 30.0,
+    "aciertos": 6,
+    "azar": 4.2,
+    "contestadas": 20,
+    "corta": 15.0,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 1284,
+    "por_que": "solo hay 20 respuestas de 24: 6 bien y 3 cortadas",
+    "preguntas": 24
+   },
+   "18": {
+    "acierta": 100.0,
+    "aciertos": 4,
+    "azar": 12.5,
+    "contestadas": 4,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 995,
+    "por_que": "solo hay 4 respuestas de 8: 4 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "2": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 921,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "3": {
+    "acierta": 75.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 4,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1404,
+    "por_que": "solo hay 4 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "5": {
+    "acierta": 88.0,
+    "aciertos": 22,
+    "azar": 4.0,
+    "contestadas": 25,
+    "corta": 4.0,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 723,
+    "por_que": "acierta el 88 %, demasiado fácil",
+    "preguntas": 25,
+    "repaso": true
+   },
+   "6": {
+    "acierta": 100.0,
+    "aciertos": 25,
+    "azar": 4.0,
+    "contestadas": 25,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 656,
+    "por_que": "acierta el 100 %, demasiado fácil",
+    "preguntas": 25,
+    "repaso": true
+   },
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 425,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 797,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "9": {
+    "acierta": 100.0,
+    "aciertos": 4,
+    "azar": 12.5,
+    "contestadas": 4,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 788,
+    "por_que": "solo hay 4 respuestas de 8: 4 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "futoshiki": {
+   "7": {
+    "acierta": 25.0,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 8,
+    "corta": 37.5,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 1813,
+    "por_que": "solo hay 8 respuestas de 8: 2 bien y 3 cortadas",
+    "preguntas": 8
+   }
+  },
+  "game_of_life": {
+   "1": {
+    "acierta": 0.0,
+    "aciertos": 0,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 100.0,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 2048,
+    "por_que": "solo hay 3 respuestas de 8: 0 bien y 3 cortadas",
+    "preguntas": 8
+   },
+   "7": {
+    "acierta": 4.2,
+    "aciertos": 1,
+    "azar": 4.2,
+    "contestadas": 24,
+    "corta": 95.8,
+    "cortadas": 23,
+    "entra": false,
+    "fichas": 2047,
+    "por_que": "acierta el 4 %, demasiado difícil; se corta el 96 %",
+    "preguntas": 24
+   },
+   "8": {
+    "acierta": 100.0,
+    "aciertos": 1,
+    "azar": 54.7,
+    "contestadas": 1,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1612,
+    "por_que": "solo hay 1 respuestas de 8: 1 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "largest_island": {
+   "1": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 8.3,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1473,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1218,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "mahjong_puzzle": {
+   "4": {
+    "acierta": 87.5,
+    "aciertos": 7,
+    "azar": 37.0,
+    "contestadas": 8,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1381,
+    "por_que": "solo hay 8 respuestas de 8: 7 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 1,
+    "azar": 34.0,
+    "contestadas": 1,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1470,
+    "por_que": "solo hay 1 respuestas de 8: 1 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "manipulate_matrix": {
+   "1": {
+    "acierta": 50.0,
+    "aciertos": 19,
+    "azar": 2.6,
+    "contestadas": 38,
+    "corta": 15.8,
+    "cortadas": 6,
+    "entra": true,
+    "fichas": 1205,
+    "por_que": "ya se practicaba, y no llega al 85 %",
+    "preguntas": 38,
+    "repaso": true
+   },
+   "10": {
+    "acierta": 65.0,
+    "aciertos": 39,
+    "azar": 3.3,
+    "contestadas": 60,
+    "corta": 6.7,
+    "cortadas": 4,
+    "entra": true,
+    "fichas": 1277,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "11": {
+    "acierta": 83.3,
+    "aciertos": 5,
+    "azar": 4.2,
+    "contestadas": 6,
+    "corta": 16.7,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1422,
+    "por_que": "solo hay 6 respuestas de 24: 5 bien y 1 cortadas",
+    "preguntas": 24
+   },
+   "12": {
+    "acierta": 63.6,
+    "aciertos": 7,
+    "azar": 4.2,
+    "contestadas": 11,
+    "corta": 18.2,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1496,
+    "por_que": "solo hay 11 respuestas de 24: 7 bien y 2 cortadas",
+    "preguntas": 24
+   },
+   "13": {
+    "acierta": 63.3,
+    "aciertos": 38,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 5.0,
+    "cortadas": 3,
+    "entra": true,
+    "fichas": 1229,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "4": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 702,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "5": {
+    "acierta": 70.3,
+    "aciertos": 26,
+    "azar": 2.7,
+    "contestadas": 37,
+    "corta": 5.4,
+    "cortadas": 2,
+    "entra": true,
+    "fichas": 1133,
+    "por_que": "",
+    "preguntas": 37,
+    "repaso": true
+   },
+   "7": {
+    "acierta": 33.3,
+    "aciertos": 3,
+    "azar": 4.2,
+    "contestadas": 9,
+    "corta": 22.2,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1470,
+    "por_que": "solo hay 9 respuestas de 24: 3 bien y 2 cortadas",
+    "preguntas": 24
+   },
+   "8": {
+    "acierta": 33.3,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 33.3,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1486,
+    "por_que": "solo hay 3 respuestas de 8: 1 bien y 1 cortadas",
+    "preguntas": 8
+   },
+   "9": {
+    "acierta": 33.3,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 33.3,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1815,
+    "por_que": "solo hay 3 respuestas de 8: 1 bien y 1 cortadas",
+    "preguntas": 8
+   }
+  },
+  "palindrome_generation": {
+   "1": {
+    "acierta": 62.5,
+    "aciertos": 20,
+    "azar": 1.7,
+    "contestadas": 32,
+    "corta": 12.5,
+    "cortadas": 4,
+    "entra": false,
+    "fichas": 1325,
+    "por_que": "se corta el 12 %",
+    "preguntas": 60
+   },
+   "4": {
+    "acierta": 96.0,
+    "aciertos": 24,
+    "azar": 4.0,
+    "contestadas": 25,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 634,
+    "por_que": "acierta el 96 %, demasiado fácil",
+    "preguntas": 25,
+    "repaso": true
+   },
+   "5": {
+    "acierta": 76.0,
+    "aciertos": 19,
+    "azar": 4.0,
+    "contestadas": 25,
+    "corta": 4.0,
+    "cortadas": 1,
+    "entra": true,
+    "fichas": 905,
+    "por_que": "ya se practicaba, y no llega al 85 %",
+    "preguntas": 25,
+    "repaso": true
+   },
+   "6": {
+    "acierta": 72.0,
+    "aciertos": 18,
+    "azar": 4.0,
+    "contestadas": 25,
+    "corta": 16.0,
+    "cortadas": 4,
+    "entra": true,
+    "fichas": 1028,
+    "por_que": "ya se practicaba, y no llega al 85 %",
+    "preguntas": 25,
+    "repaso": true
+   },
+   "7": {
+    "acierta": 60.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 5,
+    "corta": 40.0,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1364,
+    "por_que": "solo hay 5 respuestas de 8: 3 bien y 2 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 37.5,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 8,
+    "corta": 37.5,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 1441,
+    "por_que": "solo hay 8 respuestas de 8: 3 bien y 3 cortadas",
+    "preguntas": 8
+   },
+   "9": {
+    "acierta": 56.2,
+    "aciertos": 18,
+    "azar": 1.7,
+    "contestadas": 32,
+    "corta": 18.8,
+    "cortadas": 6,
+    "entra": false,
+    "fichas": 1345,
+    "por_que": "se corta el 19 %",
+    "preguntas": 60
+   }
+  },
+  "path_star": {
+   "4": {
+    "acierta": 100.0,
+    "aciertos": 8,
+    "azar": 12.5,
+    "contestadas": 8,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 942,
+    "por_que": "solo hay 8 respuestas de 8: 8 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "5": {
+    "acierta": 100.0,
+    "aciertos": 8,
+    "azar": 12.5,
+    "contestadas": 8,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1348,
+    "por_que": "solo hay 8 respuestas de 8: 8 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "6": {
+    "acierta": 100.0,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 1,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1948,
+    "por_que": "solo hay 1 respuestas de 8: 1 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "polynomial_multiplication": {
+   "10": {
+    "acierta": 50.0,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 2,
+    "corta": 50.0,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1802,
+    "por_que": "solo hay 2 respuestas de 8: 1 bien y 1 cortadas",
+    "preguntas": 8
+   },
+   "11": {
+    "acierta": 33.3,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 6,
+    "corta": 66.7,
+    "cortadas": 4,
+    "entra": false,
+    "fichas": 1878,
+    "por_que": "solo hay 6 respuestas de 8: 2 bien y 4 cortadas",
+    "preguntas": 8
+   },
+   "12": {
+    "acierta": 55.6,
+    "aciertos": 5,
+    "azar": 4.2,
+    "contestadas": 9,
+    "corta": 33.3,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 1602,
+    "por_que": "solo hay 9 respuestas de 24: 5 bien y 3 cortadas",
+    "preguntas": 24
+   },
+   "13": {
+    "acierta": 75.0,
+    "aciertos": 6,
+    "azar": 4.2,
+    "contestadas": 8,
+    "corta": 25.0,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1660,
+    "por_que": "solo hay 8 respuestas de 24: 6 bien y 2 cortadas",
+    "preguntas": 24
+   },
+   "4": {
+    "acierta": 96.0,
+    "aciertos": 24,
+    "azar": 4.0,
+    "contestadas": 25,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1292,
+    "por_que": "acierta el 96 %, demasiado fácil",
+    "preguntas": 25,
+    "repaso": true
+   },
+   "5": {
+    "acierta": 76.0,
+    "aciertos": 19,
+    "azar": 4.0,
+    "contestadas": 25,
+    "corta": 24.0,
+    "cortadas": 6,
+    "entra": true,
+    "fichas": 1520,
+    "por_que": "ya se practicaba, y no llega al 85 %",
+    "preguntas": 25,
+    "repaso": true
+   },
+   "6": {
+    "acierta": 84.0,
+    "aciertos": 21,
+    "azar": 4.0,
+    "contestadas": 25,
+    "corta": 16.0,
+    "cortadas": 4,
+    "entra": true,
+    "fichas": 1366,
+    "por_que": "ya se practicaba, y no llega al 85 %",
+    "preguntas": 25,
+    "repaso": true
+   },
+   "7": {
+    "acierta": 33.3,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 6,
+    "corta": 50.0,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 1429,
+    "por_que": "solo hay 6 respuestas de 8: 2 bien y 3 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1197,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "9": {
+    "acierta": 100.0,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 1,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1783,
+    "por_que": "solo hay 1 respuestas de 8: 1 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "pool_matrix": {
+   "1": {
+    "acierta": 97.4,
+    "aciertos": 37,
+    "azar": 2.6,
+    "contestadas": 38,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 952,
+    "por_que": "acierta el 97 %, demasiado fácil",
+    "preguntas": 38,
+    "repaso": true
+   },
+   "2": {
+    "acierta": 86.5,
+    "aciertos": 32,
+    "azar": 2.7,
+    "contestadas": 37,
+    "corta": 8.1,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 1422,
+    "por_que": "acierta el 86 %, demasiado fácil",
+    "preguntas": 37,
+    "repaso": true
+   },
+   "3": {
+    "acierta": 33.3,
+    "aciertos": 1,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 66.7,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1741,
+    "por_que": "solo hay 3 respuestas de 8: 1 bien y 2 cortadas",
+    "preguntas": 8
+   },
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1373,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1208,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "9": {
+    "acierta": 66.7,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 33.3,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1628,
+    "por_que": "solo hay 3 respuestas de 8: 2 bien y 1 cortadas",
+    "preguntas": 8
+   }
+  },
+  "power_function": {
+   "10": {
+    "acierta": 68.3,
+    "aciertos": 41,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": true,
+    "fichas": 863,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "11": {
+    "acierta": 35.0,
+    "aciertos": 21,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": true,
+    "fichas": 826,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "12": {
+    "acierta": 56.7,
+    "aciertos": 34,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": true,
+    "fichas": 850,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "13": {
+    "acierta": 41.7,
+    "aciertos": 25,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 1.7,
+    "cortadas": 1,
+    "entra": true,
+    "fichas": 927,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "7": {
+    "acierta": 60.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 5,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 875,
+    "por_que": "solo hay 5 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 83.3,
+    "aciertos": 5,
+    "azar": 12.5,
+    "contestadas": 6,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 840,
+    "por_que": "solo hay 6 respuestas de 8: 5 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "9": {
+    "acierta": 85.7,
+    "aciertos": 6,
+    "azar": 12.5,
+    "contestadas": 7,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 807,
+    "por_que": "solo hay 7 respuestas de 8: 6 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "puzzle24": {
+   "2": {
+    "acierta": 100.0,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 2,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1036,
+    "por_que": "solo hay 2 respuestas de 8: 2 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1274,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "rotate_matrix": {
+   "10": {
+    "acierta": 66.7,
+    "aciertos": 10,
+    "azar": 4.2,
+    "contestadas": 15,
+    "corta": 20.0,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 1585,
+    "por_que": "solo hay 15 respuestas de 24: 10 bien y 3 cortadas",
+    "preguntas": 24
+   },
+   "11": {
+    "acierta": 88.9,
+    "aciertos": 8,
+    "azar": 4.2,
+    "contestadas": 9,
+    "corta": 11.1,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1407,
+    "por_que": "solo hay 9 respuestas de 24: 8 bien y 1 cortadas",
+    "preguntas": 24
+   },
+   "5": {
+    "acierta": 72.7,
+    "aciertos": 8,
+    "azar": 4.2,
+    "contestadas": 11,
+    "corta": 18.2,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1591,
+    "por_que": "solo hay 11 respuestas de 24: 8 bien y 2 cortadas",
+    "preguntas": 24
+   },
+   "7": {
+    "acierta": 57.1,
+    "aciertos": 4,
+    "azar": 12.5,
+    "contestadas": 7,
+    "corta": 42.9,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 1701,
+    "por_que": "solo hay 7 respuestas de 8: 4 bien y 3 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 0.0,
+    "aciertos": 0,
+    "azar": 12.5,
+    "contestadas": 4,
+    "corta": 100.0,
+    "cortadas": 4,
+    "entra": false,
+    "fichas": 2048,
+    "por_que": "solo hay 4 respuestas de 8: 0 bien y 4 cortadas",
+    "preguntas": 8
+   }
+  },
+  "rotten_oranges": {
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 1,
+    "azar": 37.3,
+    "contestadas": 1,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 307,
+    "por_que": "solo hay 1 respuestas de 8: 1 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 0.0,
+    "aciertos": 0,
+    "azar": 26.7,
+    "contestadas": 3,
+    "corta": 100.0,
+    "cortadas": 3,
+    "entra": false,
+    "fichas": 2048,
+    "por_que": "solo hay 3 respuestas de 8: 0 bien y 3 cortadas",
+    "preguntas": 8
+   }
+  },
+  "spiral_matrix": {
+   "1": {
+    "acierta": 71.7,
+    "aciertos": 43,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": true,
+    "fichas": 1216,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "10": {
+    "acierta": 76.7,
+    "aciertos": 46,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 1.7,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1396,
+    "por_que": "acierta el 77 %, demasiado fácil",
+    "preguntas": 60
+   },
+   "11": {
+    "acierta": 36.7,
+    "aciertos": 22,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 5.0,
+    "cortadas": 3,
+    "entra": true,
+    "fichas": 1405,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "2": {
+    "acierta": 0.0,
+    "aciertos": 0,
+    "azar": 12.5,
+    "contestadas": 1,
+    "corta": 100.0,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 2048,
+    "por_que": "solo hay 1 respuestas de 8: 0 bien y 1 cortadas",
+    "preguntas": 8
+   },
+   "4": {
+    "acierta": 100.0,
+    "aciertos": 38,
+    "azar": 2.6,
+    "contestadas": 38,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 629,
+    "por_que": "acierta el 100 %, demasiado fácil",
+    "preguntas": 38,
+    "repaso": true
+   },
+   "6": {
+    "acierta": 100.0,
+    "aciertos": 37,
+    "azar": 2.7,
+    "contestadas": 37,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 768,
+    "por_que": "acierta el 100 %, demasiado fácil",
+    "preguntas": 37,
+    "repaso": true
+   },
+   "7": {
+    "acierta": 10.0,
+    "aciertos": 2,
+    "azar": 4.2,
+    "contestadas": 20,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1318,
+    "por_que": "solo hay 20 respuestas de 24: 2 bien y 0 cortadas",
+    "preguntas": 24
+   },
+   "8": {
+    "acierta": 0.0,
+    "aciertos": 0,
+    "azar": 12.5,
+    "contestadas": 1,
+    "corta": 100.0,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 2048,
+    "por_que": "solo hay 1 respuestas de 8: 0 bien y 1 cortadas",
+    "preguntas": 8
+   },
+   "9": {
+    "acierta": 0.0,
+    "aciertos": 0,
+    "azar": 12.5,
+    "contestadas": 6,
+    "corta": 33.3,
+    "cortadas": 2,
+    "entra": false,
+    "fichas": 1818,
+    "por_que": "solo hay 6 respuestas de 8: 0 bien y 2 cortadas",
+    "preguntas": 8
+   }
+  },
+  "string_insertion": {
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 2,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1037,
+    "por_que": "solo hay 2 respuestas de 8: 2 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 12.5,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 892,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "9": {
+    "acierta": 80.0,
+    "aciertos": 4,
+    "azar": 12.5,
+    "contestadas": 5,
+    "corta": 20.0,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1462,
+    "por_que": "solo hay 5 respuestas de 8: 4 bien y 1 cortadas",
+    "preguntas": 8
+   }
+  },
+  "string_manipulation": {
+   "10": {
+    "acierta": 63.3,
+    "aciertos": 38,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 8.3,
+    "cortadas": 5,
+    "entra": true,
+    "fichas": 1097,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "11": {
+    "acierta": 40.0,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 5,
+    "corta": 20.0,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 1532,
+    "por_que": "solo hay 5 respuestas de 8: 2 bien y 1 cortadas",
+    "preguntas": 8
+   },
+   "12": {
+    "acierta": 50.0,
+    "aciertos": 11,
+    "azar": 4.2,
+    "contestadas": 22,
+    "corta": 22.7,
+    "cortadas": 5,
+    "entra": false,
+    "fichas": 1434,
+    "por_que": "solo hay 22 respuestas de 24: 11 bien y 5 cortadas",
+    "preguntas": 24
+   },
+   "13": {
+    "acierta": 56.5,
+    "aciertos": 13,
+    "azar": 4.2,
+    "contestadas": 23,
+    "corta": 26.1,
+    "cortadas": 6,
+    "entra": false,
+    "fichas": 1037,
+    "por_que": "solo hay 23 respuestas de 24: 13 bien y 6 cortadas",
+    "preguntas": 24
+   },
+   "14": {
+    "acierta": 45.8,
+    "aciertos": 11,
+    "azar": 4.2,
+    "contestadas": 24,
+    "corta": 25.0,
+    "cortadas": 6,
+    "entra": false,
+    "fichas": 1362,
+    "por_que": "se corta el 25 %",
+    "preguntas": 24
+   },
+   "15": {
+    "acierta": 55.0,
+    "aciertos": 33,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 13.3,
+    "cortadas": 8,
+    "entra": false,
+    "fichas": 1131,
+    "por_que": "se corta el 13 %",
+    "preguntas": 60
+   },
+   "16": {
+    "acierta": 41.7,
+    "aciertos": 10,
+    "azar": 5.0,
+    "contestadas": 24,
+    "corta": 33.3,
+    "cortadas": 8,
+    "entra": false,
+    "fichas": 1519,
+    "por_que": "se corta el 33 %",
+    "preguntas": 60
+   },
+   "17": {
+    "acierta": 51.1,
+    "aciertos": 23,
+    "azar": 1.7,
+    "contestadas": 45,
+    "corta": 15.6,
+    "cortadas": 7,
+    "entra": false,
+    "fichas": 1116,
+    "por_que": "se corta el 16 %",
+    "preguntas": 60
+   },
+   "2": {
+    "acierta": 0.0,
+    "aciertos": 0,
+    "azar": 12.5,
+    "contestadas": 2,
+    "corta": 50.0,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 2030,
+    "por_que": "solo hay 2 respuestas de 8: 0 bien y 1 cortadas",
+    "preguntas": 8
+   },
+   "4": {
+    "acierta": 88.0,
+    "aciertos": 66,
+    "azar": 2.7,
+    "contestadas": 75,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 642,
+    "por_que": "acierta el 88 %, demasiado fácil",
+    "preguntas": 75,
+    "repaso": true
+   },
+   "7": {
+    "acierta": 50.0,
+    "aciertos": 10,
+    "azar": 4.2,
+    "contestadas": 20,
+    "corta": 25.0,
+    "cortadas": 5,
+    "entra": false,
+    "fichas": 1142,
+    "por_que": "solo hay 20 respuestas de 24: 10 bien y 5 cortadas",
+    "preguntas": 24
+   },
+   "8": {
+    "acierta": 70.0,
+    "aciertos": 42,
+    "azar": 1.7,
+    "contestadas": 60,
+    "corta": 8.3,
+    "cortadas": 5,
+    "entra": true,
+    "fichas": 848,
+    "por_que": "",
+    "preguntas": 60
+   },
+   "9": {
+    "acierta": 41.7,
+    "aciertos": 10,
+    "azar": 4.2,
+    "contestadas": 24,
+    "corta": 33.3,
+    "cortadas": 8,
+    "entra": false,
+    "fichas": 1434,
+    "por_que": "se corta el 33 %",
+    "preguntas": 24
+   }
+  },
+  "string_splitting": {
+   "7": {
+    "acierta": 100.0,
+    "aciertos": 4,
+    "azar": 12.5,
+    "contestadas": 4,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1189,
+    "por_que": "solo hay 4 respuestas de 8: 4 bien y 0 cortadas",
+    "preguntas": 8
+   },
+   "8": {
+    "acierta": 100.0,
+    "aciertos": 3,
+    "azar": 4.3,
+    "contestadas": 3,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1487,
+    "por_que": "solo hay 3 respuestas de 8: 3 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "string_synthesis": {
+   "2": {
+    "acierta": 100.0,
+    "aciertos": 2,
+    "azar": 12.5,
+    "contestadas": 2,
+    "corta": 0.0,
+    "cortadas": 0,
+    "entra": false,
+    "fichas": 1613,
+    "por_que": "solo hay 2 respuestas de 8: 2 bien y 0 cortadas",
+    "preguntas": 8
+   }
+  },
+  "tsumego": {
+   "4": {
+    "acierta": 0.0,
+    "aciertos": 0,
+    "azar": 8.5,
+    "contestadas": 1,
+    "corta": 100.0,
+    "cortadas": 1,
+    "entra": false,
+    "fichas": 2048,
+    "por_que": "solo hay 1 respuestas de 8: 0 bien y 1 cortadas",
+    "preguntas": 8
+   }
+  }
+ },
+ "regla": {
+  "centro": 45,
+  "cortes": 10,
+  "grupos_min": 4,
+  "maximo": 75,
+  "minimo": 15,
+  "repaso": 85,
+  "respuestas_min": 24,
+  "tareas": 99,
+  "tareas_min": 6,
+  "tareas_parar": 3
+ },
+ "respuestas_sha256": [
+  "265390f1dd59c51402229dda3769906c77a3a15641871ec2921b2bae99e6a7a6",
+  "12dd7ac52fc9f70843c4a7f9aa103d1c52f3d2a717bf881a3eb3b49b7d65fd44"
+ ],
+ "tareas": {
+  "decimal_arithmetic": {
+   "grupo": "cuentas",
+   "niveles": [
+    15
+   ],
+   "repaso": []
+  },
+  "manipulate_matrix": {
+   "grupo": "tablas",
+   "niveles": [
+    1,
+    5,
+    10,
+    13
+   ],
+   "repaso": [
+    1,
+    5
+   ]
+  },
+  "palindrome_generation": {
+   "grupo": "textos",
+   "niveles": [
+    5,
+    6
+   ],
+   "repaso": [
+    5,
+    6
+   ]
+  },
+  "polynomial_multiplication": {
+   "grupo": "cuentas",
+   "niveles": [
+    5,
+    6
+   ],
+   "repaso": [
+    5,
+    6
+   ]
+  },
+  "power_function": {
+   "grupo": "cuentas",
+   "niveles": [
+    10,
+    11,
+    12,
+    13
+   ],
+   "repaso": []
+  },
+  "spiral_matrix": {
+   "grupo": "tablas",
+   "niveles": [
+    1,
+    11
+   ],
+   "repaso": []
+  },
+  "string_manipulation": {
+   "grupo": "textos",
+   "niveles": [
+    8,
+    10
+   ],
+   "repaso": []
+  }
+ }
+}

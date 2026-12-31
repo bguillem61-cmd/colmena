@@ -1,7 +1,7 @@
 """El gimnasio: ejercicios para que practique un modelo grande, hechos con Reasoning Gym, y el corrector que les pone nota.
 
-  python -m banco.gimnasio fabricar practica|calibrar|calibrar2|control --semilla N [--n N] [--tareas tareas.json] --salida F.jsonl
-  python -m banco.gimnasio elegir RESPUESTAS.jsonl CALIBRAR.jsonl [RESPUESTAS2.jsonl CALIBRAR2.jsonl] --salida tareas.json
+  python -m banco.gimnasio fabricar practica|calibrar|calibrar2|calibrar3|control --semilla N [--n N] [--tareas tareas.json] --salida F.jsonl
+  python -m banco.gimnasio elegir RESPUESTAS.jsonl CALIBRAR.jsonl [RESPUESTAS2.jsonl CALIBRAR2.jsonl] [--repaso tareas-de-antes.json] --salida tareas.json
   python -m banco.gimnasio ver [tarea] [nivel]                         enseña ejemplos por pantalla
 
 Los enunciados y las instrucciones son, letra por letra, los de la biblioteca pública reasoning-gym 0.1.25 (Apache-2.0). Aquí solo se eligen
@@ -151,10 +151,50 @@ SEGUNDA = {
     },
 }
 CALIBRAR2 = {t: list(range(4, 4 + len(ns))) for ts in SEGUNDA.values() for t, ns in ts.items()}  # 41 parejas
-GRUPO = {t: g for r in (NIVELES, SEGUNDA) for g, ts in r.items() for t in ts} | dict.fromkeys(RESERVADAS, "reservadas")
+# La tercera ronda, para la IA con la que se abre la red (la de 4 bits más red-grande-1), que ya acierta casi todo lo que se practicaba. Van del 7 en adelante. Se fueron añadiendo el
+# 31-12-2026 según salía la medida, buscando que se equivoque sin quedarse sin sitio; los que sobran siguen aquí porque los números no se reutilizan. Lo que contestó a cada uno, y con cuáles
+# se quedó la red, está en datos/grande/elegidas-red.json; las mismas preguntas salen con «fabricar calibrar3 --semilla 1 --como» ese fichero.
+TERCERA = {
+    "cuentas": {
+        "complex_arithmetic": tuple(dict(min_real=-r, max_real=r, min_imag=-r, max_imag=r, operations_weights=[0.0, 0.0, 1.0 - d, d]) for r, d in ((300000, 0.0), (1000000, 0.0), (3000, 1.0), (10000, 1.0), (30000, 1.0), (200000, 0.0))),
+        "decimal_arithmetic": tuple(dict(min_num_decimal_places=d, max_num_decimal_places=d, min_terms=n, max_terms=n) for d, n in ((3, 4), (3, 5), (4, 3), (4, 4), (2, 6), (5, 3), (6, 3), (5, 4), (4, 5), (4, 6), (5, 5), (3, 7))),
+        "polynomial_multiplication": (_polinomios((2, 2), (100000, 999999), 3, 2), _polinomios((3, 3), (1000, 9999), 3, 2), _polinomios((2, 2), (100, 999), 3, 3), _polinomios((2, 2), (10, 99), 3, 4),
+                                      _polinomios((3, 3), (10000, 99999), 3, 2), _polinomios((2, 2), (50000, 500000), 3, 2), _polinomios((2, 3), (10000, 99999), 3, 2)),
+        "power_function": tuple(dict(min_base=-1000, max_base=1000, min_exponent=c, max_exponent=d) for c, d in ((8, 12), (15, 20), (25, 35), (45, 60), (70, 99), (60, 72), (80, 99))),
+        "count_bits": _entre("n", (10**3, 10**4), (10**4, 10**5)),
+        "count_primes": _entre("n", (1, 100), (1, 600)),
+    },
+    "textos": {
+        "string_manipulation": tuple(dict(min_string_length=a, max_string_length=b, min_num_rules=c, max_num_rules=d) for a, b, c, d in ((8, 12, 7, 9), (10, 15, 5, 8), (15, 20, 5, 7), (6, 10, 9, 12), (10, 14, 9, 12), (8, 12, 9, 12), (12, 16, 6, 8), (10, 14, 7, 9), (10, 15, 6, 8), (6, 10, 10, 13), (10, 15, 6, 7))),
+        "palindrome_generation": _entre("length", (13, 15), (15, 18), (18, 22)),
+        "string_insertion": _entre("string_length", (5, 8), (8, 12), (12, 18)),
+        "string_splitting": _entre("initial_machines", (0, 3), (2, 6)),
+        "binary_alternation": _entre("n", (6, 10), (9, 13)),
+    },
+    "tablas": {
+        "spiral_matrix": _entre("n", (7, 7), (10, 10), (8, 8), (6, 6), (6, 7)),
+        "manipulate_matrix": tuple(x | dict(min_transforms=a, max_transforms=b) | _POCO_RECORTE for x, (a, b) in zip(_lados((3, 4), (4, 5), (5, 6), (3, 3), (4, 4), (3, 3), (3, 4)), ((5, 6), (4, 5), (2, 3), (6, 8), (3, 4), (9, 10), (4, 5)))),
+        "game_of_life": tuple(dict(grid_size_x=x, grid_size_y=y, filled_cells=c, filled_cells_weights=round(c / (x * y), 2), simulation_steps=p) for x, y, c, p in ((4, 4, 6, 1), (3, 3, 4, 2))),
+        "pool_matrix": _lados((8, 10), (9, 12), (10, 14), min_pool_size=(4, 3, 5), max_pool_size=(5, 3, 6)),
+        "rotate_matrix": tuple(dict(min_n=a, max_n=b, min_rotations=1, max_rotations=r) for a, b, r in ((8, 9, 5), (10, 11, 5), (12, 13, 5), (8, 8, 5), (7, 7, 5))),
+    },
+    "mapas": {
+        "binary_matrix": tuple(dict(min_n=n, max_n=n, p_zero=p) for n, p in ((3, 0.2), (4, 0.4), (5, 0.5))),
+        "largest_island": _lados((4, 5), min_num_islands=(2,), max_num_islands=(4,), min_island_size=(2,), max_island_size=(6,)),
+        "rotten_oranges": tuple(x | {"p_oranges": 0.9} for x in _entre("n", (3, 4), (4, 5))),
+    },
+    "lógica": {
+        "ab": tuple({"length": n} for n in (4, 5)),
+        "mahjong_puzzle": _entre("num_rounds", (6, 8)),
+        "puzzle24": _entre("value", (6, 10)),
+        "futoshiki": (dict(min_board_size=4, max_board_size=4, min_difficulty=0, max_difficulty=0),),
+    },
+}
+CALIBRAR3 = {t: list(range(7, 7 + len(ns))) for ts in TERCERA.values() for t, ns in ts.items()}
+GRUPO = {t: g for r in (NIVELES, SEGUNDA, TERCERA) for g, ts in r.items() for t in ts} | dict.fromkeys(RESERVADAS, "reservadas")
 CANDIDATAS = tuple(t for ts in NIVELES.values() for t in ts)  # las de la primera ronda
 AJUSTES: dict[str, dict[int, dict]] = {t: {} for t in (*CANDIDATAS, *CALIBRAR2, *RESERVADAS)}  # {tarea: {nivel: parámetros}}
-for _desde, _ts in ((1, RESERVADAS), *((1, x) for x in NIVELES.values()), *((4, x) for x in SEGUNDA.values())):
+for _desde, _ts in ((1, RESERVADAS), *((1, x) for x in NIVELES.values()), *((4, x) for x in SEGUNDA.values()), *((7, x) for x in TERCERA.values())):
     for _t, _ns in _ts.items():
         AJUSTES[_t] |= dict(enumerate(_ns, _desde))
 # Entraron en la primera ronda y no se pueden practicar. Sus niveles siguen aquí para que calibrar.jsonl se pueda repetir.
@@ -178,7 +218,7 @@ SUSTITUTAS = ("count_primes", "string_splitting", "palindrome_generation", "bina
 
 # --- Qué se practica y qué queda para examinar ---
 
-PARTES = {"practica": range(12), "calibrar": range(12), "calibrar2": range(12), "control": range(12, 13), "examen": range(13, 16), "reservadas": range(16)}  # las reservadas valen todas: nunca se practican
+PARTES = {"practica": range(12), "calibrar": range(12), "calibrar2": range(12), "calibrar3": range(12), "control": range(12, 13), "examen": range(13, 16), "reservadas": range(16)}  # las reservadas valen todas: nunca se practican
 AGOTADO = 400  # intentos seguidos sin nada nuevo para dar un nivel por agotado: con uno de cada 16 que vale, por azar no pasa
 
 
@@ -312,6 +352,13 @@ def segunda_ronda(etiqueta: str, cada=24, procesos=2) -> list[dict]:
     with ProcessPoolExecutor(procesos) as g:
         salen = g.map(_de_una, [(t, ns, cada * len(ns), etiqueta, PARTES["calibrar2"]) for t, ns in CALIBRAR2.items()])
         return sorted((e for x in salen for e in x), key=lambda e: semilla("gimnasio/mezcla/1", etiqueta, e["enunciado"]))
+
+
+def tercera_ronda(etiqueta: str, cuantas=None, procesos=2) -> list[dict]:
+    """Las de la tercera. `cuantas`: {tarea: {nivel: número}}; si no se dice, 24 de cada nivel nuevo. Son las primeras de cada pareja y no dependen de las demás: pedir más no cambia las ya contestadas."""
+    pedidos = [(t, [n], k, etiqueta, PARTES["calibrar3"]) for t, ns in (cuantas or {t: dict.fromkeys(ns, 24) for t, ns in CALIBRAR3.items()}).items() for n, k in ns.items()]
+    with ProcessPoolExecutor(procesos) as g:
+        return sorted((e for x in g.map(_de_una, pedidos) for e in x), key=lambda e: semilla("gimnasio/mezcla/1", etiqueta, e["enunciado"]))
 
 
 # --- Corregir sin ejecutar nada ---
@@ -500,6 +547,9 @@ def funciona(ejercicios) -> None:
 # --- Elegir qué se practica ---
 
 REGLA = {"minimo": 15, "maximo": 75, "cortes": 10, "tareas": 8, "tareas_min": 6, "tareas_parar": 3, "grupos_min": 4, "respuestas_min": 12, "centro": 45}
+# La misma, para la IA con la que se abre la red: con el doble de respuestas y todas las tareas que valgan, no solo ocho. Y de lo que ya se practicaba se quedan, como repaso, los niveles
+# en los que acierta menos de 85 de cada 100, para que no los olvide.
+REGLA_RED = REGLA | {"tareas": 99, "respuestas_min": 24, "repaso": 85}
 
 
 def medir(ejercicios: list[dict], respuestas: list[dict]) -> dict:
@@ -527,12 +577,12 @@ def _azar(tipo: str, nivel: int, c: dict) -> float:
     return 100 * max(s.values()) / sum(s.values())
 
 
-def _pareja(tipo: str, nivel: int, c: dict) -> dict:
+def _pareja(tipo: str, nivel: int, c: dict, R: dict) -> dict:
     """Una pareja tarea-nivel con su porcentaje y, si no entra, por qué."""
-    n, R = c["contestadas"], REGLA
+    n = c["contestadas"]
     p, corta, azar = 100 * c["aciertos"] / max(1, n), 100 * c["cortadas"] / max(1, n), _azar(tipo, nivel, c)
-    if n < min(R["respuestas_min"], c["preguntas"]):
-        no = [f"solo hay {n} respuestas de {c['preguntas']}"]
+    if n < (R["respuestas_min"] if "repaso" in R else min(R["respuestas_min"], c["preguntas"])):
+        no = [f"solo hay {n} respuestas de {c['preguntas']}: {c['aciertos']} bien y {c['cortadas']} cortadas"]
     else:
         no = [f"acierta el {p:.0f} %, demasiado difícil"] if p < R["minimo"] else [f"acierta el {p:.0f} %, demasiado fácil"] if p > R["maximo"] else []
         no += [f"se corta el {corta:.0f} %"] if corta >= R["cortes"] else []
@@ -541,25 +591,32 @@ def _pareja(tipo: str, nivel: int, c: dict) -> dict:
             "azar": round(azar, 1), "fichas": round(c["fichas"] / max(1, n)), "entra": not no, "por_que": "; ".join(no)} | aviso
 
 
-def elegir(medidas: dict) -> dict:
+def elegir(medidas: dict, R=REGLA, repaso: dict[str, list[int]] | None = None) -> dict:
     """Entran las parejas que cumplen la regla, y se quedan 8 tareas de 4 grupos o más: primero, la mejor de cada grupo; después, las siguientes.
 
-    Es mejor la que tiene un nivel más cerca del 45 %, donde hay más aciertos y fallos que comparar. Las que se acertarían casi igual a suertes van detrás."""
-    parejas = defaultdict(dict)
+    Es mejor la que tiene un nivel más cerca del 45 %, donde hay más aciertos y fallos que comparar. Las que se acertarían casi igual a suertes van detrás.
+    `repaso` es lo que ya se practicaba: de ahí se quedan también los niveles en los que todavía acierta menos de R["repaso"], aunque para entrar nuevos fueran demasiado fáciles o se cortaran."""
+    parejas, repaso = defaultdict(dict), repaso or {}
     for (t, n), c in sorted(medidas.items()):
-        parejas[t][n] = _pareja(t, n, c)
+        x = parejas[t][n] = _pareja(t, n, c, R)
+        if n in repaso.get(t, ()):
+            x["repaso"] = True
+            if not x["entra"] and x["contestadas"] >= R["respuestas_min"] and x["acierta"] < R["repaso"]:
+                x |= {"entra": True, "por_que": f"ya se practicaba, y no llega al {R['repaso']} %"}
+    if sin_medir := [f"{t} {n}" for t, ns in repaso.items() for n in ns if n not in parejas[t]]:
+        raise SystemExit(f"falta medir algo de lo que ya se practicaba: {', '.join(sin_medir)}")
     valen = {t: [n for n, x in ns.items() if x["entra"] and t not in VETADAS] for t, ns in parejas.items()}
-    orden = sorted((t for t in valen if valen[t]), key=lambda t: min(("aviso" in parejas[t][n], abs(parejas[t][n]["acierta"] - REGLA["centro"]), t) for n in valen[t]))
+    orden = sorted((t for t in valen if valen[t]), key=lambda t: min(("aviso" in parejas[t][n], abs(parejas[t][n]["acierta"] - R["centro"]), t) for n in valen[t]))
     primeras = [t for i, t in enumerate(orden) if GRUPO[t] not in {GRUPO[u] for u in orden[:i]}]
-    elegidas = [*primeras, *(t for t in orden if t not in primeras)][:REGLA["tareas"]]
+    elegidas = [*primeras, *(t for t in orden if t not in primeras)][:R["tareas"]]
     grupos, avisos = sorted({GRUPO[t] for t in elegidas}), []
-    if len(elegidas) < REGLA["tareas_min"]:
-        avisos.append(f"QUEDAN MENOS DE {REGLA['tareas_min']} TAREAS: solo {len(elegidas)}")
-    elif len(elegidas) < REGLA["tareas"]:
-        avisos.append(f"solo valen {len(elegidas)} tareas, y la regla pide {REGLA['tareas']}")
-    if len(grupos) < REGLA["grupos_min"]:
-        avisos.append(f"son de {len(grupos)} grupos, y la regla pide {REGLA['grupos_min']}")
-    return {"regla": REGLA, "tareas": {t: {"grupo": GRUPO[t], "niveles": valen[t]} for t in sorted(elegidas)}, "grupos": grupos, "avisos": avisos,
+    if len(elegidas) < R["tareas_min"]:
+        avisos.append(f"QUEDAN MENOS DE {R['tareas_min']} TAREAS: solo {len(elegidas)}")
+    elif len(elegidas) < R["tareas"] and not repaso:
+        avisos.append(f"solo valen {len(elegidas)} tareas, y la regla pide {R['tareas']}")
+    if len(grupos) < R["grupos_min"]:
+        avisos.append(f"son de {len(grupos)} grupos, y la regla pide {R['grupos_min']}")
+    return {"regla": R, "tareas": {t: {"grupo": GRUPO[t], "niveles": valen[t]} | ({"repaso": [n for n in valen[t] if n in repaso.get(t, ())]} if repaso else {}) for t in sorted(elegidas)}, "grupos": grupos, "avisos": avisos,
             "parejas": {t: {str(n): x for n, x in ns.items()} for t, ns in sorted(parejas.items())},
             "descartes": {t: VETADAS[t] if t in VETADAS else "cumple la regla, pero ya hay 8 mejores" if valen[t] else "; ".join(f"nivel {n}: {x['por_que']}" for n, x in ns.items()) for t, ns in sorted(parejas.items()) if t not in elegidas}}
 
@@ -567,6 +624,11 @@ def elegir(medidas: dict) -> dict:
 def leer_tareas(ruta) -> dict[str, list[int]]:
     """{tarea: [niveles]} de lo que escribe «elegir»; sin fichero, las candidatas con sus tres niveles."""
     return {t: x["niveles"] for t, x in leer_json(ruta)["tareas"].items()} if ruta else {t: [1, 2, 3] for t in CANDIDATAS}
+
+
+def parte_nueva(tareas: dict) -> float:
+    """De cada 100 ejercicios, cuántos son de niveles que antes no se practicaban: a todas las tareas les tocan los mismos y, dentro de cada una, a todos sus niveles."""
+    return 100 * sum(1 - len(x.get("repaso", ())) / len(x["niveles"]) for x in tareas.values()) / max(1, len(tareas))
 
 
 def contar(ejercicios: list[dict]) -> str:
@@ -577,7 +639,13 @@ def contar(ejercicios: list[dict]) -> str:
 def _escribir_eleccion(a) -> int:
     respuestas, preguntas = a.ficheros[::2], a.ficheros[1::2]
     juntar = lambda fs: [x for f in fs for x in leer_jsonl(f)]
-    r = elegir(medir(juntar(preguntas), juntar(respuestas))) | {"calibrar_sha256": [sha256_fichero(f) for f in preguntas], "respuestas_sha256": [sha256_fichero(f) for f in respuestas]}
+    def cuantas(f):  # cuántas preguntas de cada pareja lleva un fichero
+        r = defaultdict(dict)
+        for (t, n), k in sorted(Counter((e["tipo"], e["nivel"]) for e in leer_jsonl(f)).items()):
+            r[t][str(n)] = k
+        return dict(r)
+    r = elegir(medir(juntar(preguntas), juntar(respuestas)), *((REGLA_RED, leer_tareas(a.repaso)) if a.repaso else ()))
+    r |= {"cuantas": [cuantas(f) for f in preguntas], "calibrar_sha256": [sha256_fichero(f) for f in preguntas], "respuestas_sha256": [sha256_fichero(f) for f in respuestas]}
     guardar_json(a.salida, r)
     for t, x in r["tareas"].items():
         ns = [(n, r["parejas"][t][str(n)]) for n in x["niveles"]]
@@ -587,7 +655,8 @@ def _escribir_eleccion(a) -> int:
         print(f"FUERA  {GRUPO[t]:8s} {t:26s} {x}")
     for x in r["avisos"]:
         print(f"\n!!!!!! {x} !!!!!!")
-    print(f"\n{len(r['tareas'])} tareas de {len(r['grupos'])} grupos; sha256 {sha256_fichero(a.salida)}")
+    nuevos = f" {parte_nueva(r['tareas']):.0f} de cada 100 ejercicios son nuevos;" if a.repaso else ""
+    print(f"\n{len(r['tareas'])} tareas de {len(r['grupos'])} grupos;{nuevos} sha256 {sha256_fichero(a.salida)}")
     return 0 if len(r["tareas"]) >= REGLA["tareas_parar"] else 1
 
 
@@ -595,14 +664,16 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = ap.add_subparsers(dest="orden", required=True)
     f = s.add_parser("fabricar")
-    f.add_argument("parte", choices=("practica", "calibrar", "calibrar2", "control"))
+    f.add_argument("parte", choices=("practica", "calibrar", "calibrar2", "calibrar3", "control"))
     f.add_argument("--semilla", required=True, help="un número o cualquier texto: con el mismo sale el mismo fichero")
-    f.add_argument("--n", type=int, help="ejercicios en total: 5.000 de práctica, 16 por tarea y nivel para calibrar (24 en calibrar2), 800 de control")
+    f.add_argument("--n", type=int, help="ejercicios en total: 5.000 de práctica, 16 por tarea y nivel para calibrar (24 en calibrar2 y calibrar3), 800 de control")
     f.add_argument("--tareas", type=Path, help="lo que escribe «elegir»; sin él, las 24 candidatas y sus tres niveles")
+    f.add_argument("--como", type=Path, help="solo con calibrar3: las mismas preguntas con las que se hizo esa elección (las del primer fichero que se le dio)")
     f.add_argument("--salida", type=Path, required=True)
     f.add_argument("--procesos", type=int, default=2)
     g = s.add_parser("elegir", help="sale con 1 si quedan menos de 3 tareas; escribe tareas.json en todo caso")
     g.add_argument("ficheros", type=Path, nargs="+", metavar="RESPUESTAS CALIBRAR", help="de dos en dos: las respuestas de una ronda y sus preguntas; se juntan todas las rondas")
+    g.add_argument("--repaso", type=Path, help="para la red: lo que se practica hoy. Se quedan todas las tareas que valgan y, de lo de hoy, lo que todavía no se sabe")
     g.add_argument("--salida", type=Path, required=True)
     v = s.add_parser("ver")
     v.add_argument("tarea", nargs="?")
@@ -623,7 +694,9 @@ def main(argv=None) -> int:
         if a.tareas:
             raise SystemExit(f"no se pueden practicar: {', '.join(sorted(malas))}")
         tareas = {t: ns for t, ns in tareas.items() if t not in malas}
-    if a.parte == "calibrar2":
+    if a.parte == "calibrar3":
+        es = tercera_ronda(f"{a.parte}/{a.semilla}", {t: {int(n): k for n, k in ns.items()} for t, ns in leer_json(a.como)["cuantas"][0].items()} if a.como else None, a.procesos)
+    elif a.parte == "calibrar2":
         es = segunda_ronda(f"{a.parte}/{a.semilla}", (a.n or 24 * sum(map(len, CALIBRAR2.values()))) // sum(map(len, CALIBRAR2.values())), a.procesos)
     else:
         total = a.n or {"practica": 5000, "calibrar": 16 * sum(map(len, tareas.values())), "control": 800}[a.parte]
