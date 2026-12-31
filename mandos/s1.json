@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798679056,
-   "modo": "ya",
-   "orden": "export PIDE=98679055507; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv/a/*/mesas; ls /w/serv/a/*'; python3 -c 'print(\"hecho 98679055507\")'",
-   "paquete": "mandos/s1-1798679056.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "63a731131d8f57f474f2f2787a36107c0ee3d2c7f216fe8e111d2c984c9ed929"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798679074,
    "modo": "ya",
    "orden": "export PIDE=98679069637; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://136-36-139-116.sslip.io:50527 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://136-36-139-116.sslip.io:50497 --arbitro --contesta; python3 -c 'print(\"hecho 98679069637\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "71130eb878b1577d4b87b6af6c03141672863f8fb0fbe2dcbff28ce184be73fc"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798679480,
+   "modo": "ya",
+   "orden": "export PIDE=98679478523; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/a/*/mesas/propia); tail -3 $D/sucesos.jsonl | cut -c1-200; wc -l $D/diario.jsonl; grep -a carreras /w/r/verdad/serv-a.log | tail -4 | cut -c1-240' 25; python3 -c 'print(\"hecho 98679478523\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "e2096d7c55c30b7c09036f6cd1905be739e32162ba957d079af2e348c8d4e69e"
   }
  ]
 }
