@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"os"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -95,7 +96,7 @@ func (a *Asiento) recibir(ctx context.Context, s tipos.Sobre, llegada time.Time)
 	if o.Tipo == tipos.TVale { // hasta que quede guardado: si no, muchos a la vez pasarían todos la misma comprobación
 		defer a.pagando.tomar(o.Quien)()
 	}
-	epoca, err := a.admisible(ctx, o, ms, len(s.C)/4*3)
+	epoca, suyo, err := a.admisible(ctx, o, ms, ocupa(s))
 	if err != nil {
 		return nada, err
 	}
@@ -106,7 +107,7 @@ func (a *Asiento) recibir(ctx context.Context, s tipos.Sobre, llegada time.Time)
 	if err != nil {
 		return nada, a.averiado(err)
 	}
-	vale, primera, err := a.alm.guardarMio(o, s, nuevo, epoca, a.ahora().UnixMilli())
+	vale, primera, err := a.alm.guardarMio(o, s, nuevo, epoca, a.ahora().UnixMilli(), suyo)
 	switch {
 	case errors.Is(err, errRepetido):
 		return nada, errOtro
@@ -184,6 +185,75 @@ func (c *cuotas) deja(turno uint64, clave string, n, max int64) bool {
 	return true
 }
 
+// --- El reparto del sitio de los nuevos ---
+//
+// Una sola persona se inventa los ordenadores que quiera, pero no las redes de internet desde las que llama. Con el sitio entero para quien llega antes, 280 ordenadores inventados y cinco peticiones por segundo dejaban fuera
+// a todos los demás. Mientras sobra sitio no se mira quién lo usa: cabe un barrio entero que salga por la misma dirección. Cuando va escaso, cada red coge un trozo pequeño.
+//
+// De la red solo se sabe una marca, distinta en cada puerta. Una persona junta como mucho ocho: las tres puertas de red.json y los puestos mismos, por IPv4 y por IPv6.
+
+const (
+	libreDeNuevos = 4  // del disco de cada turno, la parte que se lleva quien llegue antes: una de cada cuatro
+	discoPorRed   = 32 // y lo que coge cada red cuando esa se ha acabado
+	ritmoPorRed   = 16 // de los trabajos que se pueden coger en cada turno sin que se acabe la semana, y de las altas de cada DIA
+)
+
+// cuota es algo que se gasta. Hasta libre, lo gasta cualquiera; desde ahí y hasta max, cada red solo hasta porRed. max 0 = sin tope.
+type cuota struct {
+	clave                 string
+	n, max, libre, porRed int64
+}
+
+// van es lo que se lleva gastado de algo en un turno.
+func (c *cuotas) van(turno uint64, clave string) int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.turno != turno {
+		return 0
+	}
+	return c.n[clave]
+}
+
+// mira dice lo mismo que reparte, sin gastar nada.
+func (c *cuotas) mira(turno uint64, de string, l ...cuota) (falta int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, x := range l {
+		if x.max > 0 && c.turno == turno && (c.n[x.clave]+x.n > x.max || de != "" && c.n[x.clave]+x.n > x.libre && c.n[x.clave+"|"+de]+x.n > x.porRed) {
+			return i
+		}
+	}
+	return -1
+}
+
+// reparte gasta de varias a la vez, o de ninguna. de es la red de quien lo pide; vacía, no se sabe y solo cuenta el tope de todos. falta es la primera que no deja, o -1.
+func (c *cuotas) reparte(turno uint64, de string, l ...cuota) (falta int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.turno != turno || c.n == nil {
+		c.turno, c.n = turno, map[string]int64{}
+	}
+	for i, x := range l {
+		if x.max <= 0 {
+			continue
+		}
+		van := c.n[x.clave] + x.n
+		if van > x.max || de != "" && van > x.libre && c.n[x.clave+"|"+de]+x.n > x.porRed {
+			return i
+		}
+	}
+	for _, x := range l {
+		if x.max <= 0 {
+			continue
+		}
+		c.n[x.clave] += x.n
+		if de != "" && c.n[x.clave] > x.libre {
+			c.n[x.clave+"|"+de] += x.n
+		}
+	}
+	return -1
+}
+
 // conHistoria dice si esa cuenta ya tiene trabajo pagado y contado para la época de un turno. sabe es false si
 // este puesto todavía no lo puede saber.
 func (a *Asiento) conHistoria(cuenta common.Address, turno uint64) (si, sabe bool) {
@@ -234,9 +304,17 @@ func (a *Asiento) cuentasDe(nodo common.Address, turno uint64) (l []common.Addre
 
 // admisible decide si se guarda algo que está bien firmado y a tiempo. Solo dice que no cuando es
 // seguro que no valdrá, o cuando alguien pide demasiado. Lo dudoso se guarda: deciden las cuentas.
-func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, bytes int) (uint32, error) {
+//
+// Dice también a qué cuenta se le apunta lo que ocupa: la suya, si ya tiene trabajo pagado y le cabe en su sitio, o ninguna.
+func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, bytes int64) (epoca uint32, suyo common.Address, err error) {
+	epoca, err = a.admite(ctx, o, ms, bytes, &suyo)
+	return epoca, suyo, err
+}
+
+func (a *Asiento) admite(ctx context.Context, o *libro.Objeto, ms int64, bytes int64, suyo *common.Address) (uint32, error) {
 	actual := a.r.TurnoEn(ms / 1000)
 	epoca, empezada := a.r.EpocaDeTurno(o.Turno)
+	de, _ := ctx.Value(deQuien{}).(string)
 	switch o.Tipo {
 	case tipos.TNodo:
 		if !a.c.Red.Admite(texto(o.Alta.Cuenta)) {
@@ -257,18 +335,29 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 		if futuras >= maxAltasNodo {
 			return 0, no(http.StatusTooManyRequests, "muchas", "Ese ordenador ha pedido demasiados cambios seguidos.").en(time.Minute)
 		}
-		trabaja := a.yaTrabaja(o.Alta.Cuenta, o.Turno)
+		dia := uint64(ms / 1000 / a.c.Red.Perfil.Dia)
+		hoy, suyas := a.altasDeHoy(), a.altasDeCuenta(o.Alta.Cuenta, o.Turno)
+		trabaja := len(suyas) > 0 && a.porDia.mira(dia, "", suyas...) < 0 // con su propio sitio, si aún le queda hoy
 		que, tope := "altas", a.topeAltas(trabaja)
 		if conocido { // encender, apagar o cambiar de cuenta: también se guarda para siempre
 			que, tope = "cambios de alta", tope*cambiosPorAlta
 		}
-		if trabaja { // con su propio sitio. Pero con tope: basta con haber cobrado una semana, y una cuenta puede aceptar todos los ordenadores que quiera
+		if trabaja {
 			que += " de quien ya trabaja"
 		} else if err := a.hayDisco(true); err != nil {
 			return 0, err
 		}
+		// Se guardan siempre, así que lo que se reparte es el sitio de cada DIA: una sola persona no puede acabar con él, ni en semanas.
+		if !trabaja && a.porDia.mira(dia, de, hoy) >= 0 {
+			return 0, no(http.StatusTooManyRequests, "lleno", "Desde tu red de internet se han apuntado hoy muchos ordenadores nuevos, y no sobra sitio. Prueba mañana.").en(time.Hour)
+		}
 		if !a.cuotas.deja(actual, que, 1, tope) {
 			return 0, no(http.StatusTooManyRequests, "lleno", "Se están dando de alta demasiados ordenadores a la vez. Prueba dentro de un rato.").en(5 * time.Minute)
+		}
+		if trabaja { // solo las que entran
+			a.porDia.reparte(dia, "", suyas...)
+		} else {
+			a.porDia.reparte(dia, de, hoy)
 		}
 		return epoca, nil
 
@@ -285,7 +374,7 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 			}
 			return 0, no(http.StatusUnprocessableEntity, "no_vale", "El recibo no vale: %s.", m)
 		}
-		if err := a.deDesconocido(actual, o.Quien); err != nil {
+		if err := a.deDesconocido(actual, de, o.Quien); err != nil {
 			return 0, err
 		}
 		c, fin := context.WithTimeout(ctx, 1500*time.Millisecond)
@@ -295,11 +384,11 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 				return 0, no(http.StatusUnprocessableEntity, "ejercicio", "Las tareas no son las que le tocaban.")
 			}
 		}
-		// Lo último, para que lo que no vale no gaste sitio: quien aún no tiene trabajo pagado comparte un tope.
-		if cuenta, _ := a.cuentaDe(o.Quien, o.Turno); !a.yaTrabaja(cuenta, o.Turno) {
-			if err := a.sitioNuevos(actual, epoca, bytes); err != nil {
-				return 0, err
-			}
+		// Lo último, para que lo que no vale no gaste sitio: quien aún no tiene trabajo pagado, o ya ha gastado el suyo, comparte un tope.
+		if cuenta, _ := a.cuentaDe(o.Quien, o.Turno); a.sitioPropio(cuenta, o.Turno, actual, bytes) {
+			*suyo = cuenta
+		} else if err := a.sitioNuevos(actual, o.Turno, de, bytes); err != nil {
+			return 0, err
 		}
 		return epoca, nil
 
@@ -310,7 +399,7 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 		if !empezada {
 			return 0, no(http.StatusConflict, "sin_empezar", "La red todavía no ha empezado a contar trabajo.")
 		}
-		if err := a.deDesconocido(actual, o.Quien); err != nil {
+		if err := a.deDesconocido(actual, de, o.Quien); err != nil {
 			return 0, err
 		}
 		cuentas := a.cuentasDe(o.Quien, o.Turno+1)
@@ -326,10 +415,11 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 				return 0, no(http.StatusUnprocessableEntity, "recibo", "El repaso no cuadra con el recibo del que habla.")
 			}
 		}
-		if !con { // no se sabe de quién es, o si ha cobrado alguna vez: comparte el sitio de los nuevos
-			if err := a.sitioNuevos(actual, epoca, bytes); err != nil {
-				return 0, err
-			}
+		// Si no se sabe de quién es, no ha cobrado nunca o ya ha gastado su sitio, comparte el de los nuevos.
+		if i := slices.IndexFunc(cuentas, func(c common.Address) bool { return a.sitioPropio(c, o.Turno, actual, bytes) }); i >= 0 {
+			*suyo = cuentas[i]
+		} else if err := a.sitioNuevos(actual, o.Turno, de, bytes); err != nil {
+			return 0, err
 		}
 		return epoca, nil
 
@@ -363,14 +453,14 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 }
 
 // deDesconocido: lo de un ordenador del que este puesto no conoce ningún alta se guarda, por si llega después. Pero poco, y sin gastar el último sitio del disco.
-func (a *Asiento) deDesconocido(actual uint64, nodo common.Address) error {
+func (a *Asiento) deDesconocido(actual uint64, de string, nodo common.Address) error {
 	if a.conocido(nodo) {
 		return nil
 	}
 	if err := a.hayDisco(true); err != nil {
 		return err
 	}
-	if !a.cuotas.deja(actual, "desconocidos", 1, int64(a.l.Desconocido)) {
+	if n := int64(a.l.Desconocido); a.cuotas.reparte(actual, de, cuota{"desconocidos", 1, n, n / libreDeNuevos, max(1, n/ritmoPorRed)}) >= 0 {
 		return no(http.StatusTooManyRequests, "sin_alta", "Este puesto no conoce el alta de ese ordenador.").en(time.Minute)
 	}
 	return nil
@@ -621,6 +711,7 @@ type discoVisto struct {
 	poco   atomic.Bool   // para todos
 	justo  atomic.Bool   // para quien no tiene trabajo pagado
 	libre  atomic.Int64  // bytes; 0 = no se sabe
+	mio    atomic.Int64  // lo que ocupa ya este puesto
 	lleno  atomic.Uint64 // el último turno en el que se rechazó trabajo de ordenadores nuevos porque no cabe en este disco; 0 = ninguno
 	muchos atomic.Uint64 // lo mismo, porque no caben en las cuentas de la semana
 }
@@ -632,25 +723,24 @@ const diasDeNuevos = 20
 const porGuardado = 4000
 
 // sitioNuevos le hace sitio en este turno a un mensaje de quien no se sabe que tenga trabajo pagado.
-func (a *Asiento) sitioNuevos(actual uint64, epoca uint32, bytes int) error {
+func (a *Asiento) sitioNuevos(actual, turno uint64, de string, bytes int64) error {
 	if err := a.hayDisco(true); err != nil {
 		return err
 	}
-	lleno := no(http.StatusTooManyRequests, "lleno", "En este turno han entregado trabajo demasiados ordenadores nuevos a la vez.").en(time.Minute)
-	if t := a.topeTrabajos(epoca); t > 0 && !a.cuotas.deja(actual, "trabajos sin historia", 1, t) {
-		a.disco.muchos.Store(actual)
-		a.problema("muchos_trabajos", "llegan más trabajos de ordenadores nuevos de los que caben en las cuentas de una semana con la memoria de este servidor, y se rechaza parte. Si es gente de verdad, hace falta más memoria", nil)
-		return lleno
-	}
 	t := a.topeNuevos()
-	if a.cuotas.deja(actual, "sin historia", int64(bytes)+porGuardado, t) {
+	switch a.cuotas.reparte(actual, de, a.trabajosDeAhora(turno), cuota{"sin historia", bytes, t, t / libreDeNuevos, t / discoPorRed}) {
+	case -1:
 		return nil
+	case 0:
+		a.disco.muchos.Store(actual)
+		a.problema("muchos_trabajos", "llegan más trabajos de los que caben en las cuentas de una semana con la memoria de este servidor, y se rechaza parte. Si es gente de verdad, hace falta más memoria", nil)
+	default:
+		if t < a.l.SinHistoria {
+			a.disco.lleno.Store(actual)
+			a.problema("avalancha", "llega más trabajo de ordenadores nuevos del que cabe en el disco de este servidor, y se rechaza parte. Si es gente de verdad, hace falta un disco mayor", nil)
+		}
 	}
-	if t < a.l.SinHistoria {
-		a.disco.lleno.Store(actual)
-		a.problema("avalancha", "llega más trabajo de ordenadores nuevos del que cabe en el disco de este servidor, y se rechaza parte. Si es gente de verdad, hace falta un disco mayor", nil)
-	}
-	return lleno
+	return no(http.StatusTooManyRequests, "lleno", "En este turno han entregado trabajo demasiados ordenadores nuevos a la vez.").en(time.Minute)
 }
 
 const (
@@ -686,6 +776,39 @@ func (a *Asiento) topeAltas(trabaja bool) int64 {
 	a.problema("muchas_altas", "las altas de ordenadores ya ocupan su parte de la memoria de este servidor: las nuevas entran despacio. Si es gente de verdad, hace falta más memoria", nil)
 	turnos := max(1, diasDeAltas*a.c.Red.Perfil.Dia/(int64(a.c.Red.Perfil.RondasTurno)*azar.Periodo))
 	return min(normal, max(1, (2*parte-n*cada)/cada/(turnos*(1+cambiosPorAlta)))) // 1 y no 0, que sería no poner tope
+}
+
+// altasDeCuenta son las que puede gastar cada DIA una cuenta que ya ha cobrado, y las de todas esas cuentas juntas: cada vez que enciende o apaga un ordenador gasta una. Con tope, porque una cuenta puede aceptar todos los
+// ordenadores que quiera. Vacío = no ha cobrado.
+func (a *Asiento) altasDeCuenta(cuenta common.Address, turno uint64) []cuota {
+	suyos, todos := a.puntosPagados(cuenta, turno)
+	if suyos <= 0 || todos <= 0 {
+		return nil
+	}
+	n, m := int64(1<<40), int64(1<<40) // si no se sabe la memoria, solo cuenta el tope de cada turno
+	if a.c.Memoria > 0 {
+		m = max(pocasAltas, a.c.Memoria/4/(memoriaPorAlta*a.puestosAqui())/diasDeAltas) // a este paso, lo que cabe de quien ya ha cobrado dura cuarenta días: ver topeAltas
+		n = max(pocasAltas, reservado(deTodas*m, suyos, todos))
+	}
+	return []cuota{{"altas de " + string(cuenta[:]), 1, n, n, n}, {"altas de quien ya ha cobrado", 1, m, m, m}}
+}
+
+// pocasAltas son las que puede gastar cualquiera de esas cuentas en un DIA, por pocos puntos que tenga.
+const pocasAltas = 16
+
+// altasDeHoy reparte las de un DIA entre las redes: a este paso, las que caben en la memoria durarían diasDeAltas. Hasta la mitad cabe quien sea; desde ahí, cada red unas cuantas.
+func (a *Asiento) altasDeHoy() cuota {
+	paso := int64(a.l.AltasTurno) // si no se sabe la memoria, las de un turno
+	if parte := a.c.Memoria / 16; parte > 0 {
+		a.altasMu.RLock()
+		n := int64(a.altas.Cuantas())
+		a.altasMu.RUnlock()
+		a.vecMu.Lock()
+		puestos := int64(1 + len(a.vecinos))
+		a.vecMu.Unlock()
+		paso = max(0, 2*parte/(memoriaPorAlta*puestos)-n) / diasDeAltas
+	}
+	return cuota{"altas", 1, 1 << 40, paso / 2, max(8, paso/(2*ritmoPorRed))}
 }
 
 // altasQueCaben se cargan como mucho al arrancar: las que ocupan la mitad de la memoria con tres puestos en el servidor. 0 = no se sabe. Con los topes de arriba no se llega nunca; es por si el servidor se
@@ -736,19 +859,153 @@ const memoriaPorTrabajo = 24 << 10
 
 // topeTrabajos son los trabajos que se cogen en un turno, entre todos, de quienes todavía no tienen trabajo pagado: cada día, como mucho, los que faltan para llenar las cuentas de esa semana, que hay que tener enteras en
 // la memoria. Pasarse no era solo cosa de tramposos: un servidor al que le llegaba más gente de la que aguanta se caía al hacer las cuentas, arrancaba, las volvía a hacer y se volvía a caer. 0 = no se sabe la memoria.
-func (a *Asiento) topeTrabajos(epoca uint32) int64 {
-	if a.c.Memoria <= 0 {
+//
+// Antes se quita lo que falta por llegar de quien ya lo tiene: así la gente nueva no llena la memoria antes que él.
+func (a *Asiento) topeTrabajos(epoca uint32, actual uint64) int64 {
+	n, sabe := a.faltanTrabajos(epoca, actual)
+	if !sabe {
 		return 0
 	}
-	a.vecMu.Lock()
-	puestos := int64(1 + len(a.vecinos))
-	a.vecMu.Unlock()
-	caben := a.c.Memoria / memoriaPorTrabajo * (tipos.NumPuestos / 3) / puestos
+	return max(1, n/max(1, a.c.Red.Perfil.Dia/(int64(a.c.Red.Perfil.RondasTurno)*azar.Periodo)))
+}
+
+// faltanTrabajos son los que faltan para llenar las cuentas de una semana, sin los que se esperan de quien ya trabaja. sabe es false si no se sabe la memoria que hay.
+func (a *Asiento) faltanTrabajos(epoca uint32, actual uint64) (n int64, sabe bool) {
+	caben := a.cabenTrabajos()
+	if caben == 0 {
+		return 0, false
+	}
+	return max(0, caben-a.enLasCuentas(epoca)-a.esperados(epoca, actual, caben)), true
+}
+
+// esperados son los mensajes que faltan por llegar esta semana de quien ya ha cobrado, si entrega lo mismo que la pasada. La primera semana que hay quien lo haya hecho no se sabe: se cuenta con lo que hubo en la que se le
+// pagó. Nunca con más de lo que tienen reservado entre todos: ahí entra también lo que se inventara cualquiera.
+func (a *Asiento) esperados(epoca uint32, actual uint64, caben int64) int64 {
+	h, _ := a.historiaSabida(epoca)
+	if h == nil {
+		return 0
+	}
+	x := &a.esperan
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.epoca != epoca || actual > x.turno { // de un turno al siguiente llegan mezclados los de los dos
+		x.turno, x.epoca = actual, epoca
+		if x.n = a.alm.gastadoPorTodos(epoca - 1); epoca == libro.EpocasHistoria {
+			x.n = a.alm.cuantosFinales(h.Epoca)
+		}
+		x.n = min(x.n, caben/deTodas)
+	}
+	desde, hasta := a.r.Turnos(epoca)
+	quedan := min(max(int64(hasta)-int64(actual), 0), int64(hasta-desde))
+	return x.n * quedan / int64(hasta-desde)
+}
+
+// cabenTrabajos son los mensajes de una semana, de todos, con los que este servidor puede hacer las cuentas. 0 = no se sabe cuánta memoria tiene.
+func (a *Asiento) cabenTrabajos() int64 {
+	return max(0, a.c.Memoria) * (tipos.NumPuestos / 3) / memoriaPorTrabajo / a.puestosAqui()
+}
+
+// enLasCuentas son los que ya hay de esa semana. Todas las altas que valen entran en las de cada una, y piden la mitad.
+func (a *Asiento) enLasCuentas(epoca uint32) int64 {
 	a.altasMu.RLock()
-	altas := int64(a.altas.Cuantas()) // todas las que valen entran en las cuentas de cada semana, y piden la mitad
+	altas := int64(a.altas.Cuantas())
 	a.altasMu.RUnlock()
-	alDia := max(1, a.c.Red.Perfil.Dia/(int64(a.c.Red.Perfil.RondasTurno)*azar.Periodo))
-	return max(1, (caben-a.alm.cuantosFinales(epoca)-altas/2)/alDia)
+	return a.alm.cuantosFinales(epoca) + altas/2
+}
+
+// puestosAqui son los de este servidor. Comparten su memoria y su disco, y cada uno guarda lo suyo.
+func (a *Asiento) puestosAqui() int64 {
+	a.vecMu.Lock()
+	defer a.vecMu.Unlock()
+	return int64(1 + len(a.vecinos))
+}
+
+// semanasEnElDisco son las que hay que guardar enteras a la vez: hasta el pago pasan casi seis, más la que está en marcha.
+const semanasEnElDisco = 7
+
+// Lo que pueden gastar en su propio sitio las cuentas que ya han cobrado: entre todas, la mitad del servidor; y una sola, la cuarta parte, aunque en la semana de la que sale su historia cobraran dos o tres.
+const (
+	deTodas = 2
+	deUna   = 4
+)
+
+// reservado es la parte de algo del servidor que le toca a una cuenta según los puntos con los que cobró.
+func reservado(todo, suyos, todos int64) int64 {
+	return min(todo/deUna, int64(float64(todo)/deTodas*float64(suyos)/float64(todos)))
+}
+
+// sitioPropio dice si un mensaje de una cuenta que ya ha cobrado cabe en el sitio que tiene reservado esa semana, y si cabe lo gasta: la misma parte de la mitad del servidor que le tocó de los puntos pagados en la semana de
+// la que sale su historia. Nadie se lo puede quitar con ordenadores inventados. Y ella tampoco puede quitárselo a los demás: sin tope, bastaba con haber cobrado una semana para dejar sin disco y sin memoria a los servidores
+// pequeños. En cada turno, como la gente nueva: lo que falta, repartido en un día, para que no gaste la semana en un rato. Lo que pase de ahí se mira como lo de los nuevos.
+func (a *Asiento) sitioPropio(cuenta common.Address, turno, actual uint64, bytes int64) bool {
+	suyos, todos := a.puntosPagados(cuenta, turno)
+	if suyos <= 0 || todos <= 0 {
+		return false
+	}
+	epoca, _ := a.r.EpocaDeTurno(turno)
+	_, hasta := a.r.Turnos(epoca)
+	entre := max(1, min(int64(hasta)-int64(turno), a.c.Red.Perfil.Dia/(int64(a.c.Red.Perfil.RondasTurno)*azar.Periodo)))
+	ahora := func(clave string, n, falta, uno int64) cuota { // de lo que le faltaba al empezar este turno, lo que toca: como poco, lo de un ordenador normal
+		clave += string(cuenta[:])
+		falta += a.cuotas.van(actual, clave)
+		m := min(falta, max(uno, falta/entre))
+		return cuota{clave, n, m, m, m}
+	}
+	n, guardados := a.alm.gastado(epoca, cuenta)
+	var l []cuota
+	if t := a.cabenTrabajos(); t > 0 {
+		falta := reservado(t, suyos, todos) - n
+		if falta < 1 || a.enLasCuentas(epoca) >= t+t/4 { // con una cuarta parte más de lo que se deja a la gente nueva, el servidor todavía aguanta
+			return false
+		}
+		l = append(l, ahora("trabajos de ", 1, falta, 2)) // su trabajo y un repaso
+	}
+	if libre := a.disco.libre.Load(); libre > 0 {
+		hay := (libre-int64(a.l.MinLibre))/a.puestosAqui() + a.disco.mio.Load() // para este puesto, lo libre y lo que ya ocupa
+		falta := reservado(hay/semanasEnElDisco, suyos, todos) - guardados
+		if falta < bytes {
+			return false
+		}
+		l = append(l, ahora("disco de ", bytes, falta, reciboCorriente))
+	}
+	return a.cuotas.reparte(actual, "", l...) < 0
+}
+
+// reciboCorriente es lo que ocupan en un turno el trabajo de un ordenador normal y un repaso, con lo que se guarda además del cuerpo.
+const reciboCorriente = 40 << 10
+
+// puntosPagados son los de una cuenta, y los de todas, en la época de la que sale la historia de ese turno. Si todavía no se sabe cuál es, en cualquier otra que conozca este puesto. 0 = no ha cobrado.
+func (a *Asiento) puntosPagados(cuenta common.Address, turno uint64) (suyos, todos int64) {
+	e, _ := a.r.EpocaDeTurno(turno)
+	if e < libro.EpocasHistoria {
+		return 0, 0
+	}
+	a.historias.mu.Lock()
+	defer a.historias.mu.Unlock()
+	if x := a.historias.m[e]; x != nil {
+		if x.h.Tiene(cuenta) {
+			return x.h.Puntos[cuenta], x.todos
+		}
+		return 0, 0
+	}
+	for _, x := range a.historias.m {
+		if x.h.Tiene(cuenta) {
+			return x.h.Puntos[cuenta], x.todos
+		}
+	}
+	return 0, 0
+}
+
+// trabajosDeAhora reparte los de un turno. El ritmo es lo que se puede coger en cada turno sin que se acabe antes que la semana. Hasta la mitad, que con su arbitraje cada uno es el ritmo entero, cabe quien sea; lo que pase de
+// ahí va por redes. Así una sola persona no gasta la semana de todos en tres días.
+func (a *Asiento) trabajosDeAhora(turno uint64) cuota {
+	e, _ := a.r.EpocaDeTurno(turno)
+	faltan, _ := a.faltanTrabajos(e, turno)
+	_, hasta := a.r.Turnos(e)
+	quedan := max(1, int64(hasta)-int64(turno))
+	ritmo := faltan / quedan
+	// En las últimas horas de la semana quedan menos turnos que los de un día. El tope de todos no puede bajar del doble del ritmo: si no, lo llena una persona sola.
+	return cuota{"trabajos sin historia", 1, max(a.topeTrabajos(e, turno), faltan/max(1, quedan/2)), max(1, ritmo/2), max(1, ritmo/ritmoPorRed)}
 }
 
 // topeNuevos es lo que pueden ocupar en un turno, entre todos, quienes todavía no tienen trabajo pagado: lo normal, o menos si el disco es pequeño. Las primeras seis semanas de una red no lo tiene nadie, y cuando
@@ -777,6 +1034,9 @@ func (a *Asiento) hayDisco(nuevos bool) error {
 			a.disco.poco.Store(n < a.l.MinLibre)
 			a.disco.justo.Store(n < a.l.MinNuevos)
 			a.disco.libre.Store(int64(min(n, 1<<62)))
+			if f, err := os.Stat(a.alm.ruta); err == nil {
+				a.disco.mio.Store(f.Size())
+			}
 			if t := a.disco.lleno.Load(); t != 0 && a.r.TurnoEn(a.ahora().Unix()) > t+6 {
 				a.disco.lleno.Store(0)
 				a.resuelto("avalancha")

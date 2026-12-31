@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 
 from . import cadena as ca
 from . import cuentas as cu
+from . import firmas
 from .cadena import Falsa
 from .equipo import Rechazado
 from .ventana import red_de
@@ -196,7 +197,7 @@ def colgar(abiertas: dict, menos: list[str]) -> None:
 
 def entender(b: bytes) -> dict:
     try:
-        r = json.loads(b)
+        r = firmas.leer_json(b)
     except (ValueError, RecursionError) as e:
         raise ConnectionError(f"contesta algo que no se entiende: {type(e).__name__}") from e
     if type(r) is not dict:

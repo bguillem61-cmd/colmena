@@ -4,8 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 
 HOLGURA = 300  # segundos que puede ir mal un reloj
+
+
+def leer_json(b: bytes):
+    """`json.loads`, si no trae muchas más listas y grupos que un mensaje bueno de su tamaño. Cada «{}» son tres letras y 72 bytes de memoria: sesenta megas de ellos, de una cuenta recién inventada, dejaban a una mesa con
+    1,8 GB. En los de verdad hay uno por cada cincuenta letras o más."""
+    if b.count(b"{") + b.count(b"[") > 20_000 + len(b) // 40:
+        raise ValueError("trae más cosas de las que caben en un mensaje")
+    return json.loads(b)
 
 
 def clave_de(invitacion: str, nombre: str) -> bytes:

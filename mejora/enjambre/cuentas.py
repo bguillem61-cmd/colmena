@@ -26,6 +26,8 @@ import threading
 import time
 from pathlib import Path
 
+from . import firmas
+
 DIRECCION = re.compile(r"0x[0-9a-f]{40}")
 HOLGURA = 300  # segundos que puede ir mal un reloj, como en firmas.py
 
@@ -223,7 +225,7 @@ def abrir(s: dict, tipo: str) -> tuple[str, str, dict]:
         if s["t"] != tipo:
             raise Falsa(f"es de tipo {s['t']!r}, y se esperaba {tipo}")
         c = base64.b64decode(s["c"] + "=" * (-len(s["c"]) % 4), b"-_", validate=True)
-        o = json.loads(c)
+        o = firmas.leer_json(c)
         if type(o) is not dict or tipo.startswith("enjambre/") and (linea(o).encode() != c or base64.urlsafe_b64encode(c).rstrip(b"=").decode() != s["c"]):
             raise Falsa("el cuerpo no se entiende, o no está escrito como toca")
         return sha(c), quien(f"rv1/{tipo}\n{sha(c)}", s["f"]), o

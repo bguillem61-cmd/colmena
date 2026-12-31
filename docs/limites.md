@@ -73,8 +73,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   los nueve puestos vacíos. Eran nuestras, haciendo de otra gente. Después cerraron en la cadena
   siete semanas, sin repartir ninguna moneda: en la primera se había enseñado, pero nadie conservaba los registros, y eso ya no se cobra.
 - **Sin nosotros también se ha pagado, en máquinas de verdad.** Fue en esa tercera prueba. A los 60 «días» de silencio, seis carteras pidieron solas seis puestos, desde dos servidores de Nueva York y de
-  Tokio, y los ocuparon. Una hora y once minutos después del apagón pagaron una semana que había quedado pendiente, también a quien había enseñado. Las seis hicieron las mismas cuentas, y nadie les dio la
-  orden. Eran los contratos definitivos, pero en una red cerrada: la cadena era una copia, cada «día» duraba 48 segundos, y todos los ordenadores los llevábamos nosotros, haciendo de otra gente. **En la red
+  Tokio, y los ocuparon. Una hora y once minutos después del apagón pagaron una semana que había quedado pendiente, también a quien había enseñado, y en los 17 minutos siguientes las otras cinco. Las seis hicieron las mismas
+  cuentas, y nadie les dio la orden. Eran los contratos definitivos, pero en una red cerrada: la cadena era una copia, cada «día» duraba 48 segundos, y todos los ordenadores los llevábamos nosotros, haciendo de otra gente. **En la red
   definitiva esos 60 días son de verdad.**
 - Dos cosas de esa prueba no salieron solas. Los dos servidores de fuera no se habían apuntado en la cadena, y hubo que reiniciarlos con esa opción. Y ya con puesto, tardaron 18 minutos en verse entre ellos,
   porque miraban la lista una vez por hora. Ahora miran cada dos minutos si están solos.
@@ -330,9 +330,12 @@ cualquiera:
     trampa, más de 7 veces lo que él. Entonces también compensa inventarse la mitad del trabajo y repartirlo entre muchas identidades:
     1,6 veces. Con 10 de cada 100, inventar ya no compensa.
 - Quien lleva una puerta de entrada ve pasar los repasos y podría copiar uno en vez de hacer el suyo.
-- Una avalancha de ordenadores nuevos puede dejar sin sitio, durante un rato, a otros nuevos. A quien ya tiene trabajo
-  pagado se le guarda el suyo. **Hasta que se paga la primera semana, hacia el día 40, todos son nuevos:** una avalancha puede dejar entonces
-  a los demás sin sitio en muchos turnos.
+- **Hasta que alguien ha cobrado, todos los ordenadores son nuevos, y para los nuevos hay poco sitio.** Se reparte por redes de internet: si sobra, cabe un barrio; si va escaso, a cada red le toca un trozo pequeño. Así
+  una persona sola no deja fuera a las demás. En un servidor de 1 GB de memoria y 25 GB de disco caben en cada turno unos 68 trabajos de ordenadores nuevos, y unos 42 mientras alguien ataca desde su casa. Con tarjeta
+  gráfica, solo dos. Está calculado con el programa, sin máquinas de por medio. **Quien ataque a la vez desde unas seis redes, que se alquilan o salen gratis con Tor, sí puede llenarlo:** mientras dure no entra el trabajo de
+  nadie nuevo, y las primeras siete semanas eso es todo el mundo. Después, quien ya ha cobrado tiene su propio sitio y sigue cobrando. Si muchos vecinos salís por la misma red, en una residencia por ejemplo, y va
+  escaso, os toca un trozo entre todos.
+- Quien ya ha cobrado tiene reservada la misma parte de la mitad del servidor que le tocó de lo que se pagó, y nunca más de la cuarta parte. Lo que entregue de más compite con lo de la gente nueva.
 - Los servidores pequeños aguantan pocos ordenadores hasta ese primer pago. Encendidos sin parar: unos 20 con 1 GB de memoria y 25 GB de disco, unos 45 con 2 GB y 55 GB, y unos 110 con 4 GB y 80 GB. Está medido
   con 20 y con 60, y calculado lo demás. Con más, rechazan parte del trabajo hasta que se agranden. La página «Estado» lo avisa. Agrandar uno en marcha lo hemos probado en Vultr: un minuto sin contestar.
 - Una persona con paciencia y varias identidades puede llegar a ocupar varios puestos. No necesita trabajar más que todos los demás

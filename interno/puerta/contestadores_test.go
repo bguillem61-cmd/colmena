@@ -386,3 +386,30 @@ func TestUnaPuertaNuevaSeDaAConocer(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 }
+
+// Un trozo vacío también ocupa. Sin contarlo, unos equipos que mandaran miles sin nada dentro pasaban de lo que les toca.
+func TestLosTrozosVaciosTambienOcupan(t *testing.T) {
+	x := montar(t, falsos.NuevaRed(1, 200, 2, 20), publico(nil))
+	c, red := x.p.correo, netip.MustParsePrefix("203.0.113.0/24")
+	manda := func(i int) (int, error) {
+		q := pregunta{id: fmt.Sprintf("%064x", i), nodo: fmt.Sprint("nuevo", i/extranasPorNuevo), dueno: red}
+		n, _, err := c.sumaTrozos(q, enlace.CuerpoTrozos{ID: q.id, Sal: strings.Repeat("ab", 16), Trozos: make([]enlace.TrozoCifrado, enlace.MaxTrozos)}, x.p.ahora())
+		return n, err
+	}
+	if n, err := manda(0); err != nil || n != enlace.MaxTrozos || c.bytes < enlace.MaxTrozos*24 {
+		t.Fatalf("%d trozos vacíos cuentan %d bytes: %v", n, c.bytes, err)
+	}
+	for i := range 128 {
+		manda(i)
+	}
+	if usa, tope := c.porRed[red].sueltas, c.p.l.MaxMemoria/parteSueltasPorRed; usa > tope {
+		t.Errorf("una sola red ocupa %d bytes con trozos vacíos, y el tope es %d", usa, tope)
+	}
+	vivos := 0
+	for _, q := range c.preguntas {
+		vivos += len(q.trozos)
+	}
+	if int64(vivos)*24 > c.p.l.MaxMemoria/parteSueltasPorRed {
+		t.Errorf("quedan %d trozos vacíos en la memoria", vivos)
+	}
+}

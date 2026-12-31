@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 )
 
@@ -126,7 +127,7 @@ func (a *Asiento) pedir(ctx context.Context, i int, metodo, ruta string, cuerpo,
 		*d = b
 		return nil
 	}
-	if err := json.Unmarshal(b, destino); err != nil {
+	if sobre.DeMas(b) || json.Unmarshal(b, destino) != nil {
 		return errors.New("respuesta ilegible de otro puesto")
 	}
 	return nil

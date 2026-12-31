@@ -154,7 +154,11 @@ vez. Si se corta, sigue por donde iba (MOTOR, sección 6); lo que no llega a ter
 
 **Entrada.** Todo el mundo puede darse de alta, pero lo que ocupa quien no tiene historia tiene un tope por turno en cada puesto (altas nuevas y bytes de recibos), para que
 una avalancha de identidades nuevas no deje sin sitio a quien ya trabaja. Va con lo que dura el turno: en uno de 10 minutos, 500 altas nuevas, 2.000 cambios de alta y 64 MB de recibos sin comprimir. Cada puesto los
-baja si el disco o la memoria de su servidor no dan para tanto, y las altas de quien ya tiene historia llevan su propio tope, más alto. Cuando
+baja si el disco o la memoria de su servidor no dan para tanto, y las altas de quien ya tiene historia llevan su propio tope, más alto, y otro por cuenta y DIA. Entre todas las
+cuentas con historia tienen reservada cada semana la mitad del servidor (memoria y disco), cada una la parte que le tocó de los puntos de la época de la que sale su historia, sin pasar de la cuarta parte del servidor; y en
+cada turno, como mucho, lo que le falta repartido entre los de un día. Lo que pase de ahí va al sitio de los demás, que se reparte por redes de origen: la puerta le dice al puesto una marca de la red (`POST /v1/objetos?de=<16 cifras hexadecimales>`), que no dice cuál es y
+solo vale si viene de una puerta de `red.json`; lo de cualquier otro cuenta como de la suya. Son topes de cada puesto y no cambian las cuentas: un objeto que seis acusan es final para todos, y los que lo rechazaron lo
+copian. Cuando
 al puesto le queda poco disco, el último sitio es solo de quien ya tiene historia. Un puesto no da acuse al dictamen de quien sabe que no tiene historia.
 
 **Acuses.** Un puesto da acuse a lo primero que ve de cada clave única y nunca a dos objetos distintos con la misma:

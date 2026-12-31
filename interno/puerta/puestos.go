@@ -229,11 +229,15 @@ func (p *Puerta) postObjetos(w http.ResponseWriter, r *http.Request) {
 	var rechazos []enlace.Rechazo
 	if ac.Numero() < tipos.NumPuestos {
 		cuerpo, _ := json.Marshal(s) // solo el sobre: lo que venga de más no sigue adelante
+		ruta := "/v1/objetos"
+		if m := enlace.Marca(p.sal[:], enlace.Origen(r)); m != "" { // para que el puesto reparta el sitio de los nuevos entre las redes, sin saber cuáles son
+			ruta += "?de=" + m
+		}
 		p.repartir(r.Context(), p.l.Puestos, func(ctx context.Context, i int) (any, error) {
 			var x struct {
 				Acuse tipos.Sobre `json:"acuse"`
 			}
-			err := p.pedir(ctx, i, http.MethodPost, "/v1/objetos", cuerpo, &x, enlace.MaxCuerpo)
+			err := p.pedir(ctx, i, http.MethodPost, ruta, cuerpo, &x, enlace.MaxCuerpo)
 			return x.Acuse, err
 		}, func(i int, v any, err error) bool {
 			var f *enlace.Fallo

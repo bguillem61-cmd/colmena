@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"colmena/interno/puerta/enlace"
+
+	"golang.org/x/time/rate"
 )
 
 // Conexiones abiertas que admite un servidor. En los móviles miles de personas comparten una dirección, así que
@@ -15,6 +17,10 @@ import (
 const (
 	conexionesPorDireccion = 256
 	conexionesTotal        = 8000
+
+	// Cada conexión nueva cuesta un saludo cifrado. Abrir y colgar 2.400 por segundo desde una sola dirección gastaba tres cuartas partes de un procesador. A la que pasa de aquí se le cuelga antes de saludar.
+	llamadasSeguidas = 600
+	llamadasPorSeg   = 30
 )
 
 // conexiones lleva la cuenta de las abiertas por dirección, solo en memoria.
@@ -23,6 +29,8 @@ type conexiones struct {
 	mu                  sync.Mutex
 	de                  map[netip.Prefix]*suyas
 	n                   int
+	ritmos              map[netip.Prefix]*rate.Limiter // de cuántas nuevas abre cada una
+	ahora               func() time.Time
 }
 
 type suyas struct {
@@ -31,7 +39,7 @@ type suyas struct {
 }
 
 func nuevasConexiones(porDireccion, total int) *conexiones {
-	return &conexiones{porDireccion: porDireccion, total: total, de: map[netip.Prefix]*suyas{}}
+	return &conexiones{porDireccion: porDireccion, total: total, de: map[netip.Prefix]*suyas{}, ritmos: map[netip.Prefix]*rate.Limiter{}, ahora: time.Now}
 }
 
 // cambia es el aviso de http.Server de que una conexión empieza, trabaja, descansa o termina.
@@ -48,7 +56,7 @@ func (x *conexiones) apunta(d netip.Prefix, c net.Conn, s http.ConnState) {
 	defer x.mu.Unlock()
 	l := x.de[d]
 	if s == http.StateNew {
-		if !x.haceSitio(d) {
+		if !x.llama(d) || !x.haceSitio(d) {
 			go c.Close() // cerrar puede tardar, y aquí espera quien acepta las demás
 			return
 		}
@@ -79,6 +87,29 @@ func (x *conexiones) apunta(d netip.Prefix, c net.Conn, s http.ConnState) {
 	default:
 		x.quita(d, c)
 	}
+}
+
+// llama dice si esa dirección puede abrir otra ahora. Con x.mu cogido.
+func (x *conexiones) llama(d netip.Prefix) bool {
+	ahora := x.ahora()
+	l := x.ritmos[d]
+	if l == nil {
+		if len(x.ritmos) >= 20_000 {
+			for k, y := range x.ritmos {
+				if y.TokensAt(ahora) >= llamadasSeguidas {
+					delete(x.ritmos, k)
+				}
+			}
+			if len(x.ritmos) >= 20_000 { // desde muchas a la vez: comparten una sola cuenta
+				d = netip.Prefix{}
+			}
+		}
+		if l = x.ritmos[d]; l == nil {
+			l = rate.NewLimiter(llamadasPorSeg, llamadasSeguidas)
+			x.ritmos[d] = l
+		}
+	}
+	return l.AllowN(ahora, 1)
 }
 
 func (x *conexiones) quita(d netip.Prefix, c net.Conn) {

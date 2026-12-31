@@ -2,10 +2,14 @@ package enlace
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
+	"slices"
 	"sync"
 	"time"
 )
@@ -32,6 +36,20 @@ func RedDe(a netip.Addr) netip.Prefix {
 	p, _ := a.Prefix(n)
 	return p
 }
+
+// Marca es lo que le dice una puerta a un puesto de la red de quien entrega algo: siempre lo mismo para la misma red mientras no cambie la sal, y nada más. Vacía si es esta misma máquina.
+func Marca(sal []byte, red netip.Prefix) string {
+	if !red.IsValid() || red.Addr().IsLoopback() {
+		return ""
+	}
+	h := sha256.Sum256(append(slices.Clone(sal), red.String()...))
+	return hex.EncodeToString(h[:8])
+}
+
+var reMarca = regexp.MustCompile(`^[0-9a-f]{16}$`)
+
+// EsMarca dice si un texto puede ser una.
+func EsMarca(s string) bool { return reMarca.MatchString(s) }
 
 // EsDeCasa dice si la petición viene de esta misma máquina.
 func EsDeCasa(r *http.Request) bool { return direccion(r).IsLoopback() }

@@ -35,6 +35,7 @@ type historias struct {
 // historiaDe es lo que se sabe de quién repasa en una época.
 type historiaDe struct {
 	h       *libro.Referencia // nil = no hay ninguna época pagada a la que mirar
+	todos   int64             // la suma de sus puntos
 	firme   bool              // ya no puede cambiar
 	perdida time.Time         // nadie conserva esas cuentas: cuándo se preguntó por última vez
 }
@@ -86,6 +87,11 @@ func (a *Asiento) historia(ctx context.Context, e uint32) (*libro.Referencia, er
 	defer a.historias.mu.Unlock()
 	if a.historias.m == nil || len(a.historias.m) > 64 {
 		a.historias.m = map[uint32]*historiaDe{}
+	}
+	if x.h != nil {
+		for _, n := range x.h.Puntos {
+			x.todos += n
+		}
 	}
 	a.historias.m[e] = x
 	return x.h, nil

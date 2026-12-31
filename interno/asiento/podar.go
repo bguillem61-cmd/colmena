@@ -121,12 +121,14 @@ func (m *almacen) podarParte(e uint32, max int) (n int, err error) {
 				}
 			}
 		}
-		c := tx.Bucket(bDeNodo).Cursor()
-		for k, _ := c.Seek(p); bytes.HasPrefix(k, p) && n < max; k, _ = c.Seek(p) {
-			if err := c.Delete(); err != nil {
-				return err
+		for _, cajon := range [][]byte{bDeNodo, bGastos} {
+			c := tx.Bucket(cajon).Cursor()
+			for k, _ := c.Seek(p); bytes.HasPrefix(k, p) && n < max; k, _ = c.Seek(p) {
+				if err := c.Delete(); err != nil {
+					return err
+				}
+				n++
 			}
-			n++
 		}
 		return nil
 	})

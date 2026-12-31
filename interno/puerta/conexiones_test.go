@@ -174,3 +174,35 @@ func TestPeticionesQueNoSeDejanContestar(t *testing.T) {
 		t.Error("no se suelta el sitio al acabar: ", n)
 	}
 }
+
+// Quien abre y cuelga conexiones sin parar no gasta el procesador en saludos: pasado el tope se le cuelga antes. A los demás no les quita nada.
+func TestQuienLlamaSinParar(t *testing.T) {
+	x := nuevasConexiones(conexionesPorDireccion, conexionesTotal)
+	ahora := time.Now()
+	x.ahora = func() time.Time { return ahora }
+	una, otra := netip.MustParsePrefix("203.0.113.7/32"), netip.MustParsePrefix("198.51.100.7/32")
+	llama := func(d netip.Prefix, veces int) (entran int) {
+		for range veces {
+			c, lejos := net.Pipe()
+			x.apunta(d, c, http.StateNew)
+			if l := x.de[d]; l != nil && len(l.desde) > 0 {
+				entran++
+			}
+			x.apunta(d, c, http.StateClosed)
+			lejos.Close()
+		}
+		return entran
+	}
+	if n := llama(una, 3000); n != llamadasSeguidas {
+		t.Errorf("de 3.000 seguidas entran %d", n)
+	}
+	if n := llama(otra, 100); n != 100 {
+		t.Errorf("a otra dirección le entran %d de 100", n)
+	}
+	if ahora = ahora.Add(time.Second); llama(una, 100) != llamadasPorSeg {
+		t.Error("un segundo después no le entran las que le tocan")
+	}
+	if x.n != 0 {
+		t.Error("quedan apuntadas ", x.n)
+	}
+}

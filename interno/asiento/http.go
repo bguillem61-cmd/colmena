@@ -120,6 +120,21 @@ type deLaRed struct{}
 
 func esDeLaRed(r *http.Request) bool { return r.Context().Value(deLaRed{}) != nil }
 
+// deQuien guarda en el contexto desde qué red de internet se entrega algo. Solo sirve para repartir el sitio de los nuevos: no se escribe en ningún lado.
+type deQuien struct{}
+
+// redDeQuien es la red de quien entrega. Si lo trae este mismo servidor o una puerta de red.json, la marca que le ha puesto ella, que no dice cuál es; vacío, no se sabe. A las demás puertas, y a los otros puestos, no se les
+// cree: lo que traen cuenta como de su propia red, digan lo que digan. Así una que mienta no gasta más que su parte.
+func (a *Asiento) redDeQuien(r *http.Request) string {
+	if !enlace.EsDeCasa(r) && !a.casa.Es(r) {
+		return enlace.Origen(r).String()
+	}
+	if m := r.URL.Query().Get("de"); enlace.EsMarca(m) {
+		return m
+	}
+	return ""
+}
+
 // lecturaMinima son los bytes por segundo a los que tiene que leer, como poco, quien pide algo: hay pocos sitios.
 const lecturaMinima = 256 << 10
 
@@ -251,7 +266,7 @@ func (a *Asiento) postObjetos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer soltar()
-	s, err := a.Recibir(r.Context(), c.Sobre, llegada)
+	s, err := a.Recibir(context.WithValue(r.Context(), deQuien{}, a.redDeQuien(r)), c.Sobre, llegada)
 	if err != nil {
 		a.negar(w, r, err)
 		return

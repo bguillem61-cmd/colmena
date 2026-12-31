@@ -194,8 +194,8 @@ python3 despliegue/ensayo.py orden
 python3 despliegue/ensayo.py mirar
 ```
 
-`orden` la da primero a un servidor. Solo si ese contesta bien desde fuera, a los otros dos. Tarda unos dos minutos. Si pasan más, no hay que cortarla ni repetirla: cuando un servidor no puede
-preguntar a GitHub cuál es la última, lee una copia que puede ser de hace cinco minutos, y son dos órdenes seguidas. `mirar` termina con «todo bien» o con la lista
+`orden` la da de uno en uno, y al siguiente solo cuando el anterior ya contesta bien desde fuera. Tarda unos tres minutos. Si pasan más, no hay que cortarla ni repetirla: cuando un servidor no puede
+preguntar a GitHub cuál es la última, lee una copia que puede ser de hace cinco minutos, y son tres órdenes seguidas. `mirar` termina con «todo bien» o con la lista
 de avisos.
 
 - [ ] Dos carteras nuestras ayudan y cobran. `red cartera enviar` se niega y dice desde cuándo se podrá.
@@ -248,8 +248,8 @@ python3 despliegue/ensayo.py mirar
 - [ ] La página de los tres servidores se abre desde un móvil, también con la dirección numérica.
 - [ ] Apuntado en un calendario: primer pago, hacia el día 40 (7 de trabajo, 30 de espera y 3 para frenarlo); ese día, `red comprobar --epoca 0`.
 
-Los dos servidores pequeños (b y c) nacen con 1 GB de memoria y 25 GB de disco. La memoria basta para unos 20 ordenadores trabajando todo el día, o unos 60 a ocho horas (600 MB);
-lo que manda es el disco. En qué se van los GB, por servidor con tres puestos:
+**Lo primero que se acaba en `b` y `c` es la memoria.** Con tres puestos, cada ordenador encendido todo el día pide unos 30 MB para hacer las cuentas de una semana: con 1 GB caben unos 20; con 2 GB, unos 45; con 4 GB, unos
+110. Está medido con ordenadores normales, no con tarjetas gráficas. Uno que se enciende ocho horas cuenta como la tercera parte. El disco da para más. En qué se van sus GB, por servidor con tres puestos:
 
 | Qué | Cuánto | Durante |
 |---|---|---|
@@ -263,31 +263,33 @@ Una puerta sin puestos guarda lo mismo mientras esté por cobrar, unas siete sem
 
 Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. **Antes de pasar de unos diez equipos hay que subir b y c** al tamaño siguiente (`g6-standard-1` y `vc2-1c-2gb`: 2 GB y 50 GB, unos 12 $ más al mes entre los dos, y subir `tope_mes`): si a dos servidores les falta sitio, no hay seis firmas y esa semana no se paga lo de enseñar. `mirar` avisa antes de que se llene.
 
-### Cuando se queda corto el disco
+### Cuando un servidor se queda corto
 
-Se nota en `mirar` y en la página Estado, en los puestos de ese servidor: «llega más trabajo de ordenadores nuevos del que cabe en el disco de este servidor… hace falta un disco mayor». Se agranda con la red en
-marcha, primero uno y, cuando vuelva a contestar, el otro:
+Se nota en `mirar`, a partir del 70 %, y en la página Estado, en los puestos de ese servidor: «hace falta más memoria» o «hace falta un disco mayor». Las dos cosas se arreglan igual. Se agranda con la red en marcha, primero uno
+y, cuando vuelva a contestar, el otro:
 
 ```bash
 python3 despliegue/nube.py agrandar c vc2-1c-2gb       # y después: agrandar b g6-standard-1
 ```
 
-Está parado un rato y vuelve solo, con todo lo suyo, la misma dirección y el sitio nuevo ya en uso. Probado con dos servidores de Vultr (de 25 a 55 GB): 30 y 67 segundos sin contestar. También sirve si ya se ha llenado
-del todo, visto en una máquina virtual: sigue contestando, y al agrandarlo ocupa el sitio nuevo. En Akamai está sin probar: su
-documentación dice que copia la máquina mientras sigue funcionando y la reinicia al acabar. No se puede volver a un disco menor. Si pasa de `tope_mes`, dice qué número hay que poner y no toca nada. El `a` no lo necesita: el KS-5 de OVH trae dos
+Está parado un rato y vuelve solo, con todo lo suyo, la misma dirección, y la memoria y el sitio nuevos ya en uso. Probado con tres servidores de Vultr (de 1 a 2 GB de memoria y de 25 a 55 GB de disco): entre 30 y 67 segundos sin
+contestar. También sirve si el disco ya se ha llenado del todo, visto en una máquina virtual: sigue contestando, y al agrandarlo ocupa el sitio nuevo. En Akamai está sin probar: su documentación dice que copia la máquina
+mientras sigue funcionando y la reinicia al acabar. No se puede volver a un plan menor. Si pasa de `tope_mes`, dice qué número hay que poner y no toca nada. El `a` no lo necesita: el KS-5 de OVH tiene 64 GB de memoria y dos
 discos de 2 TB, uno copia del otro.
 
-| Disco | Vultr (c) | Akamai (b) | Libre al empezar | Ordenadores encendidos sin parar hasta el primer pago | Nuevos que admite a la vez, recién puesta la red |
-|---|---|---|---|---|---|
-| 25 GB | `vc2-1c-1gb`, 5 $ | `g6-nanode-1`, 5 $ | 16 GB | 42 | 85 |
-| 50 GB | `vc2-1c-2gb` (55), 10 $ | `g6-standard-1`, 12 $ | 44 GB | 140 | 280 |
-| 80 GB | `vc2-2c-4gb`, 20 $ | `g6-standard-2`, 24 $ | 67 GB | 220 | 440 |
-| 100 GB | `vhp-2c-4gb-intel`, 24 $ | no hay | 85 GB | 285 | 570 |
-| 160 GB | `vc2-4c-8gb`, 40 $ | `g6-standard-4`, 48 $ | 140 GB | 480 | 960 |
+| Memoria y disco | Vultr (c) | Akamai (b) | Ordenadores encendidos sin parar, hasta el primer pago | El disco daría para |
+|---|---|---|---|---|
+| 1 GB y 25 GB | `vc2-1c-1gb`, 5 $ | `g6-nanode-1`, 5 $ | **20** | 42 |
+| 2 GB y 50 GB | `vc2-1c-2gb` (55 GB), 10 $ | `g6-standard-1`, 12 $ | **45** | 140 |
+| 4 GB y 80 GB | `vc2-2c-4gb`, 20 $ | `g6-standard-2`, 24 $ | **110** | 220 |
+| 4 GB y 100 GB | `vhp-2c-4gb-intel`, 24 $ | no hay | **110** | 285 |
+| 8 GB y 160 GB | `vc2-4c-8gb`, 40 $ | `g6-standard-4`, 48 $ | unos 230, calculado | 480 |
 
-Precios al mes y sin impuestos, leídos de las dos empresas el 31-12-2026. Lo libre está medido en 25 y en 55 GB con servidores de verdad, y calculado en los demás. Las dos últimas columnas son cuentas: 51 MB por ordenador
-y semana hasta el día 40, dejando 4 GB sin usar, y lo que se deja por turno a quien todavía no ha cobrado para que el disco dure 20 días. Un equipo que enseña sin parar ocupa como tres ordenadores. Si b y c son de
-distinto tamaño, manda el menor.
+**Lo mejor es que `b` y `c` nazcan ya con el segundo escalón**, 2 GB de memoria y 50 GB de disco: así se ha hecho la última prueba. Son 12 $ más: 53,19 $ al mes entre los tres, sin impuestos. Antes de encenderlos, en
+`servidores.json`: `"plan": "g6-standard-1"` en `b`, `"plan": "vc2-1c-2gb"` en `c` y `"tope_mes": 54`. Esto último lo decide quien paga.
+
+Precios al mes y sin impuestos, leídos de las dos empresas el 31-12-2026. Lo de la memoria sale de medir las cuentas de una semana con 20, 60 y 120 ordenadores: 598, 1.839 y 3.656 MB. Lo del disco es una cuenta: 51 MB por
+ordenador y semana hasta el día 40, dejando 4 GB sin usar; un equipo que enseña sin parar ocupa como tres ordenadores. Si `b` y `c` son de distinto tamaño, manda el menor.
 
 ## 9. El programa y la página, para todo el mundo
 
@@ -342,6 +344,26 @@ pregunta nace sola en `$RED_SECRETOS/mirar.hex`; solo deja leer.
 **Los parches de Ubuntu se ponen solos** cada mañana, entre las 6 y las 7 (hora UTC), cada servidor a un minuto distinto; el primer día, en la primera hora. Si tocan algo que usa el programa, lo vuelven a arrancar: unos
 cinco segundos sin contestar, y en el que lleva la IA, lo que tarde en cargarla. Se ha visto en dos servidores de verdad y se ha medido en una máquina virtual. No se quita: sin parches sería peor, y los otros dos siguen.
 Los del núcleo del sistema solo valen después de apagar y encender: una vez al mes, `nube.py reiniciar c`; otro día, `b`; y otro, `a`.
+
+## Actualizar los servidores
+
+Con la red en marcha y sin avisar a nadie. Primero la versión nueva tiene que estar publicada en GitHub (paso 3 o paso 9). Después:
+
+```bash
+python3 despliegue/ensayo.py mirar               # tiene que decir «todo bien». Con un servidor caído no se actualiza: primero se arregla
+python3 despliegue/ensayo.py version v0.1.1      # la baja de GitHub, comprueba su suma y la apunta en servidores.json. Todavía no cambia nada
+python3 despliegue/ensayo.py orden               # la firma con las claves que haya aquí y la da. Pasados tres días hacen falta dos: antes se trae K2 o K3 (paso 7)
+python3 despliegue/ensayo.py mirar
+```
+
+La orden va **de uno en uno**: primero los que no contestan a personas (`b`, `c`) y `a` el último. Al siguiente no se le da hasta que el anterior contesta bien desde fuera con la versión nueva: así nunca hay dos parados, y
+siempre quedan los seis puestos que hacen falta para firmar. Cada servidor mira una vez por minuto si hay orden nueva, baja el programa, comprueba que es el que dice la orden y solo entonces se reinicia. `orden` escribe los
+segundos de cada uno.
+
+Mientras tanto, para la gente: los trabajos se entregan a los otros puestos. Cuando le toca a `a`, la IA tarda un rato en cargarse y la carrera se para y sigue por el mismo paso.
+
+**Si la versión nueva no arranca** en un servidor, vuelve solo a la de antes, con todos sus ficheros, y no lo repite. `orden` se para ahí, dice en cuál ha sido y a los que faltan no se la da. Los que ya la llevaban bien siguen
+con ella: conviven sin problema mientras se arregla, y para que todos vuelvan a la de antes se hace lo de «Volver atrás».
 
 ## Volver atrás
 
