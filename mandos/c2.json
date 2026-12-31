@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c2",
-   "numero": 1798675291,
-   "modo": "ya",
-   "orden": "export PIDE=98675285652; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 2; python3 -c 'print(\"hecho 98675285652\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b51f1e08c6c5c5aa6218c202a715b4c820a28990f1295a4f741da2f09c06c6aa"
-  },
-  {
-   "nombre": "c2",
    "numero": 1798675440,
    "modo": "ya",
    "orden": "export PIDE=98675439847; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 4; python3 -c 'print(\"hecho 98675439847\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ebdf48e04695de4751d349a7eb3009aeffef95cb20397fb9ea46f1d97cab8759"
+  },
+  {
+   "nombre": "c2",
+   "numero": 1798675651,
+   "modo": "ya",
+   "orden": "export PIDE=98675646418; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98675646418\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ced6dca8d4c59741c1bcf3783b12544b1cbb4e4aafa58d22837d0beee19026a6"
   }
  ]
 }
