@@ -416,7 +416,7 @@ def contratos(perfil, si, suya="", frase=""):
     lista = lambda k: ",".join(i for i, s in c["servidores"].items() if s.get(k))
     corre(sys.executable, "-B", AQUI / "componer.py", "--contratos", f, "--servidores", D / "altas.json", "--manifiesto", man, "--campana", camp,
           "--empresa", c["cuenta_empresa"], "--responsable", c["responsable"], "--contacto", c["contacto"], "--contestan", lista("contesta"), "--reserva-contestan", json.dumps(c.get("contestadores_de_reserva", [])), "--arbitros", ",".join(filter(None, [lista("arbitro"), *c.get("arbitros_de_fuera", [])])),
-          "--dominio", c["dominio"], "--admitidas", ",".join(c["cuentas_admitidas"]) if perfil == "ensayo-cerrado" else "",
+          "--dominio", c["dominio"], *(["--admitidas", ",".join(c["cuentas_admitidas"]), "--meta-ensenar", c.get("meta_ensenar_prueba_cerrada", 0)] if perfil == "ensayo-cerrado" else []),
           *[x for r in RPC for x in ("--rpc", r)], "--salida", D / f"red-{perfil}.json")
     if not any(suyos(i, perfil) for i in hay):
         sys.exit("ninguno de los nueve puestos de esa red lo ocupa una llave de estos servidores: o son los de otra red, o se han hecho de nuevo y les faltan las suyas")
@@ -605,6 +605,22 @@ def orden(simulacros, firman, primero, permitir=(), vetar=(), sin_cumplir=False)
     print("Falta mirar el conjunto: ensayo.py mirar")
 
 
+def sin_ensenar(perfil, hay):
+    """Si quien venga a enseñar a la IA no tendría nada que hacer en esa red, por qué. Vacío = hay una carrera, o todavía no toca."""
+    red = json.loads((D / f"red-{perfil}.json").read_text())
+    if not red.get("perfil", {}).get("ensenar", {}).get("parte"):
+        return "en esta red NO SE PAGA POR ENSEÑAR a la IA y ningún puesto abrirá una carrera. En una prueba cerrada: «meta_ensenar_prueba_cerrada» en servidores.json, y otra vez contratos y orden"
+    if time.time() < red["contratos"]["genesis"] + 600:
+        return ""  # la primera se abre sola unos minutos después de empezar la red
+    for i in hay:
+        try:
+            if json.loads(bajar(direcciones(i)[0] + "/v1/mesas", 15)).get("mesas"):
+                return ""
+        except (OSError, ValueError):
+            pass  # si no contesta, ya se dice en su sitio
+    return "ninguna puerta conoce una carrera en marcha. Entre una y otra pasan unos minutos; si sigue así, ningún servidor puede llevarla: hacen falta 4 GB de memoria y 20 GB libres"
+
+
 def mirar():
     avisos, perfil = [], leer("vigente.json", {}).get("perfil")
     hay, o = altas(), leer("orden.json", {})
@@ -633,6 +649,8 @@ def mirar():
                 avisos += [f"puesto {n + 1}: {p['texto']}" for p in json.loads(bajar(f"{u}/a{n + 1}/v1/estado", 15)).get("problemas", [])]
             except (OSError, ValueError):
                 pass  # ya está dicho arriba que no contesta
+    if perfil and hay and (x := sin_ensenar(perfil, hay)):
+        avisos.append(x)
     if perfil and hay:
         # Lo mismo que calculan los puestos, para cada cartera y hasta el final del ensayo, o para un año. En la prueba cerrada solo cobramos nosotros.
         r = subprocess.run([RED, "repartir-comision", "--mirar", "--rpc", ",".join(RPC), "--red", str(D / f"red-{perfil}.json"),

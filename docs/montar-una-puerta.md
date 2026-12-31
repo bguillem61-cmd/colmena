@@ -34,9 +34,10 @@ podría leer lo que la gente escribe en ella. Por eso la página dice quién lle
    direcciones que comparten su red, cada puerta recuerda tres como mucho: a las demás se las encuentra por el paso 5.
    No le pongas otro servidor delante (nginx, Cloudflare…): tu puerta vería a todo el mundo como una sola conexión, y los topes que
    frenan a quien molesta dejarían fuera a casi todos.
-5. Para que la encuentre también quien no conozca ninguna, apúntala en el contrato `Registro` con
-   `--anunciar puerta.tu-dominio.example`. Cuesta una comisión pequeña de la cadena, y otra cada dos meses al renovarlo: la
-   cartera de servicio necesita algo de ETH.
+5. **No te saltes este paso:** apúntala en el contrato `Registro` con `--anunciar puerta.tu-dominio.example`. Es lo único que
+   encuentra quien acaba de instalar el programa si un día se apagan a la vez todas las puertas que trae. Lo vimos al apagar las
+   nuestras: hasta que las de fuera se apuntaron, nadie nuevo podía entrar. Cuesta una comisión pequeña de la cadena, y otra cada
+   dos meses al renovarlo: la cartera de servicio necesita algo de ETH.
 
 Por tu puerta puede contestar cualquiera que se anuncie con su firma, esté o no en la lista que trae el programa. Tu puerta
 enseña esos anuncios y los copia de otras. Puede callarse uno, pero no inventarlo ni cambiarlo: quien pregunta comprueba la

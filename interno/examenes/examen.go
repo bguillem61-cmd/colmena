@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,7 +21,7 @@ import (
 
 const (
 	// MaxExamen es lo que ocupa como mucho un examen abierto, y MaxComprimido, por el camino. Con 1.500 preguntas contestadas dos veces y todas las respuestas largas son unos 25 MB.
-	MaxExamen     = 48 << 20
+	MaxExamen     = 32 << 20
 	MaxComprimido = 16 << 20
 	maxCabeza     = 4 << 10
 )
@@ -78,7 +79,46 @@ func Revisar(e Encargo, f Firmado, b []byte) error {
 	if !hay || !bytes.Equal(l, Cabeza{e, f.Cuenta}.Linea()) {
 		return errors.New("ese examen no es de lo que se ha encargado: dice otra semana, otra carrera, otras preguntas u otra cuenta")
 	}
+	if err := lineas(e, b[len(l)+1:]); err != nil {
+		return err
+	}
 	return f.Es(e)
+}
+
+// maxLinea es de sobra para las dos respuestas a una pregunta: 2.048 fichas cada una.
+const maxLinea = 256 << 10
+
+// lineas mira la forma de lo que contesta, antes de dárselo a nadie: una línea por pregunta y en cada una lo que toca, sin nada dentro de nada. Es lo mismo para todos los puestos.
+func lineas(e Encargo, b []byte) error {
+	mal := errors.New("ese examen no tiene una respuesta bien escrita por pregunta")
+	type respuesta struct {
+		Fichas *int64  `json:"fichas"`
+		Final  *string `json:"final"`
+		Texto  *string `json:"texto"`
+	}
+	n := 0
+	for l := range bytes.Lines(b) {
+		var x struct {
+			Antes   *respuesta `json:"antes"`
+			Despues *respuesta `json:"despues"`
+			ID      *string    `json:"id"`
+		}
+		if n++; n > e.Preguntas || len(l) > maxLinea {
+			return mal
+		}
+		d := json.NewDecoder(bytes.NewReader(l))
+		d.DisallowUnknownFields()
+		if d.Decode(&x) != nil || x.Antes == nil || x.Despues == nil || x.ID == nil {
+			return mal
+		}
+		if _, err := d.Token(); err != io.EOF {
+			return mal
+		}
+	}
+	if n != e.Preguntas {
+		return mal
+	}
+	return nil
 }
 
 // Comprimir y Abrir, para el camino y para el disco.
@@ -150,28 +190,24 @@ func (p Paquete) Parecidos() (l []Parecido) {
 
 // Fichero junta un paquete.
 func (p Paquete) Fichero() ([]byte, error) {
-	t, err := p.junto()
-	if err != nil {
-		return nil, err
-	}
 	var b bytes.Buffer
 	z, _ := gzip.NewWriterLevel(&b, gzip.BestCompression)
-	if _, err = z.Write(t); err == nil {
-		err = z.Close()
+	if err := p.junto(z); err != nil {
+		return nil, err
 	}
+	err := z.Close()
 	return b.Bytes(), err
 }
 
-// junto es el paquete sin comprimir: de los mismos exámenes salen siempre los mismos bytes. Comprimido puede cambiar de una versión del programa a otra.
-func (p Paquete) junto() ([]byte, error) {
+// junto escribe el paquete sin comprimir: de los mismos exámenes salen siempre los mismos bytes. Comprimido puede cambiar de una versión del programa a otra.
+func (p Paquete) junto(a io.Writer) error {
 	firmas := slices.Clone(p.Firmas)
 	slices.SortFunc(firmas, func(a, b Firmado) int { return strings.Compare(a.Cuenta, b.Cuenta) })
 	fb, err := json.Marshal(firmas)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var b bytes.Buffer
-	t := tar.NewWriter(&b)
+	t := tar.NewWriter(a)
 	poner := func(nombre string, x []byte) {
 		if err == nil {
 			err = t.WriteHeader(&tar.Header{Name: nombre, Mode: 0o644, Size: int64(len(x)), Format: tar.FormatUSTAR})
@@ -185,14 +221,11 @@ func (p Paquete) junto() ([]byte, error) {
 	for _, f := range firmas {
 		x, hay := p.Examenes[f.Cuenta]
 		if !hay {
-			return nil, errors.New("falta el examen de una de las firmas")
+			return errors.New("falta el examen de una de las firmas")
 		}
 		poner(dExamen+f.Cuenta+".jsonl", x)
 	}
-	if err = errors.Join(err, t.Close()); err != nil {
-		return nil, err
-	}
-	return b.Bytes(), nil
+	return errors.Join(err, t.Close())
 }
 
 // EsPaquete dice si un paquete es de estos, sin abrirlo entero. Los otros llevan el examen que ha preparado una persona.
@@ -208,7 +241,7 @@ func EsPaquete(b []byte) bool {
 // maxEnPaquete: en una nota entran tres exámenes como mucho.
 const maxEnPaquete = PorTanda
 
-// LeerPaquete abre uno y mira que cuadre: cada examen, del encargo y de quien lo firma, y uno por cuenta.
+// LeerPaquete abre uno y mira que cuadre: cada examen, del encargo y de quien lo firma, y uno por cuenta. En la memoria solo están los exámenes, una vez cada uno: lo hace también un servidor de 1 GB.
 func LeerPaquete(b []byte) (p Paquete, err error) {
 	mal := errors.New("el paquete del examen no viene bien")
 	z, err := gzip.NewReader(bytes.NewReader(b))
@@ -216,11 +249,9 @@ func LeerPaquete(b []byte) (p Paquete, err error) {
 		return p, mal
 	}
 	p.Examenes = map[string][]byte{}
-	entero, err := io.ReadAll(io.LimitReader(z, (maxEnPaquete+1)*MaxExamen))
-	if err != nil {
-		return p, mal
-	}
-	for t, n := tar.NewReader(bytes.NewReader(entero)), 0; ; n++ {
+	entero := sha256.New()
+	todo := io.TeeReader(io.LimitReader(z, (maxEnPaquete+1)*MaxExamen), entero)
+	for t, n := tar.NewReader(todo), 0; ; n++ {
 		h, err := t.Next()
 		if err == io.EOF {
 			break
@@ -228,8 +259,8 @@ func LeerPaquete(b []byte) (p Paquete, err error) {
 		if err != nil || h.Typeflag != tar.TypeReg || h.Size > MaxExamen || n >= maxEnPaquete+2 {
 			return Paquete{}, mal
 		}
-		x, err := io.ReadAll(t)
-		if err != nil {
+		x := make([]byte, h.Size)
+		if _, err := io.ReadFull(t, x); err != nil {
 			return Paquete{}, mal
 		}
 		cuenta, es := strings.CutPrefix(h.Name, dExamen)
@@ -261,9 +292,9 @@ func LeerPaquete(b []byte) (p Paquete, err error) {
 			return Paquete{}, fmt.Errorf("el examen de %s: %w", f.Cuenta, err)
 		}
 	}
-	// Solo hay una forma de juntar cada uno: nadie mete nada más.
-	otra, err := p.junto()
-	if err != nil || !bytes.Equal(otra, entero) {
+	// Solo hay una forma de juntar cada uno: nadie mete nada más. Lo que quede detrás también cuenta.
+	otra := sha256.New()
+	if _, err := io.Copy(io.Discard, todo); err != nil || p.junto(otra) != nil || !bytes.Equal(otra.Sum(nil), entero.Sum(nil)) {
 		return Paquete{}, mal
 	}
 	return p, nil

@@ -1289,13 +1289,26 @@ def test_un_barrio_entero_detras_de_una_misma_direccion(sitio):  # noqa: F811
     # La red ya es grande: caben todas a la vez, y todavía queda sitio para otros.
     de_nuevo(100)
     assert all(map(pide, barrio)) and all(map(pide, [f"{r}0" for r in "cdefghijklmnopqrstuvwxy"]))
+    # Cuatro barrios a la vez: uno coge la mitad, y los demás lo que queda menos la cuarta parte, que es para quien llegue después.
+    de_nuevo(100)
+    son = [sum(map(pide, [f"{r}{i:02d}" for i in range(25)])) for r in "bcde"]
+    assert son[0] == 25 and 40 <= sum(son) <= 45 and min(son) >= 2 and pide("f0") and pide("g0"), son
     # La red acaba de empezar: la mitad de los ocho sitios, y la otra mitad es para los demás, lleguen cuando lleguen.
     d = de_nuevo(0)
     assert [q for q in barrio if pide(q)] == barrio[:4] and not any(map(pide, barrio[4:]))
     assert pide("c0") and pide("c1") and not pide("c2") and pide("d0") and pide("e0") and not pide("f0")
-    # Se comprueba lo de esas cuatro, y quedan cuatro sitios. Uno es para la f, que espera. En los otros tres entran las que llegaron antes, aunque pregunten las últimas.
+    # Se comprueba lo de esas cuatro, y quedan cuatro sitios. Uno es para la f, que espera. Del barrio entran las que llegaron antes, aunque pregunten las últimas.
     d.cuentas |= {q: {"buenos": 1} for q in barrio[:4]}
-    assert [q for q in reversed(barrio[4:]) if pide(q)][::-1] == barrio[4:7] == sorted(dentro("b")) and pide("f0")
+    assert [q for q in reversed(barrio[4:]) if pide(q)][::-1] == barrio[4:6] == sorted(dentro("b")) and pide("f0")
+    # Quien tiene un lote entre manos no pide otro en minutos, y avisa de que sigue ahí. Conserva su sitio: si no, entrarían más de los que caben en el paso, y se tiraría lo que hicieran.
+    de_nuevo(0)
+    assert all(map(pide, [f"{r}{i}" for r in "bcde" for i in range(2)])) and not pide("f0")
+    for q, x in m.estrenos.items():
+        x["visto"] -= 100 * m.a["silencio"]
+        m.equipos[q] = {"visto": time.monotonic()}
+    assert not pide("f0") and len(m.estrenos) == 8
+    m.equipos["b0"]["visto"] = -1e9
+    assert pide("f0") and not pide("g0"), "el de quien se ha ido, no"
     # Primero van las dos primeras de cada dirección: mil de una no tapan a nadie.
     de_nuevo(0)
     assert sum(map(pide, [f"b{i}" for i in range(1000)])) == 4 and all(map(pide, ("c0", "d0", "e0", "f0"))) and not pide("g0")
@@ -1312,4 +1325,67 @@ def test_a_quien_espera_turno_se_le_dice_y_no_pregunta_cada_segundo():
                         estado=SimpleNamespace(fase=lambda *a: fases.append(a)), parar=SimpleNamespace(wait=esperas.append))
     with pytest.raises(eq.Rechazado):
         ec.LineaCuenta._huecos(x, 3)
-    assert fases == [("esperando", "turno")] and esperas == [15.0]
+    assert fases == [("esperando", "turno")] and esperas == [15.0] and x.guia.en_cola
+
+
+def test_a_quien_va_por_detras_no_le_parece_que_la_que_manda_mienta():
+    """Con cien equipos nuevos de golpe, la mesa les decía «ahora no» a casi todo. Iban por detrás, les parecía que la mesa mentía al decir por dónde iba, votaban contra ella y se quedaban parados."""
+    def reparto(paso, fin, dijo):
+        g = SimpleNamespace(cad=SimpleNamespace(paso=5, fin=False, es=[1]), no_valen=0, dijo=(-1e9, 0, False))
+        g.mirar = lambda: dijo and setattr(g, "dijo", (time.monotonic(), *dijo))
+        with pytest.raises(eq.Rechazado) as e:
+            ec.LineaCuenta._reparto(SimpleNamespace(guia=g), {"fin": fin, "huecos": [], "paso": paso})
+        return e.value.codigo, g.no_valen
+    assert reparto(7, False, (7, False)) == (503, 0), "lo firma también: voy yo por detrás"
+    assert reparto(7, False, None) == (503, 0), "no consigo oírla: si sigue así, para mí calla"
+    assert reparto(5, True, (6, True)) == (503, 0), "ha acabado, y aún no me ha llegado"
+    assert reparto(7, False, (5, False)) == (409, 1), "a mí me dice una cosa y firma otra"
+    assert reparto(10**9, False, (6, False)) == (409, 1) and reparto(5, True, (5, False)) == (409, 1)
+
+
+def test_que_no_le_de_tiempo_a_nada_no_es_negarse_a_lo_mio(monkeypatch):
+    """Detrás de una dirección con muchos equipos, casi todo son «ahora no». Que también lo sea lo que dejo no dice nada; si solo es eso, sí."""
+    monkeypatch.setattr(rl, "pega", lambda *_: "")
+
+    def niega(frenado, vueltas):
+        r, cad = rl.Recados(), SimpleNamespace(mandato=0, paso=0, ids={}, repasados=set(), manda="m")
+        assert not r.dejar(cad, "/aporte", "f", pq.sobre({"equipo": "0x1"}, b""))
+
+        def mandar(*_):
+            raise eq.Rechazado(429, ventana.SEGUIDAS)
+        for cad.paso in range(3):
+            for _ in range(vueltas):
+                if r.pasar(cad, mandar, frenado=frenado):
+                    return True
+        return False
+    assert niega(False, 6) and not niega(True, 20) and niega(True, 50)
+
+
+def test_quien_espera_turno_no_dice_que_sigue_ahi():
+    """No tiene nada entre manos. Entre avisos y preguntas, veinte que esperaban detrás de una dirección gastaban lo de los cinco que ya trabajaban en ella."""
+    dichos = []
+
+    def late(en_cola):
+        dichos.clear()
+        vueltas = iter([False, False, True])
+        eq.Equipo._latir(SimpleNamespace(en_cola=en_cola, parar=SimpleNamespace(wait=lambda s: next(vueltas)), _otra_linea=lambda: SimpleNamespace(json=lambda *a, **k: dichos.append(a[1]))))
+        return len(dichos)
+    assert late(True) == 0 and late(False) == 2
+
+
+def test_lo_que_va_por_turnos_no_se_manda_sin_parar():
+    """La mesa admite unas pocas cuentas nuevas en cada paso, y a las demás les dice que lo manden otra vez. Lo mandaban cada dos segundos, y con el modelo grande son 19 MB cada vez."""
+    veces, dice = [], ["lo de las cuentas nuevas va por turnos: mándalo otra vez dentro de un rato"]
+
+    def pedir(*_, **__):
+        veces.append(1)
+        raise eq.Rechazado(429, dice[0])
+    g = SimpleNamespace(cad=SimpleNamespace(mandato=0, paso=3, manda="m"), tramposas=set(), niega="")
+    x, y = SimpleNamespace(guia=g, conf={"ajustes": {"segundos": 900.0}}), {"id": "a", "f": "f", "b": b"b"}
+    for _ in range(50):
+        assert ec.EquipoCuenta._llevar(x, "/aporte", y, SimpleNamespace(pedir=pedir)) == "luego"
+    assert len(veces) == 1
+    g.cad.paso, dice[0] = 4, ventana.SEGUIDAS
+    for _ in range(50):
+        assert ec.EquipoCuenta._llevar(x, "/aporte", y, SimpleNamespace(pedir=pedir)) == "luego"
+    assert len(veces) == 2 and 3 < y["espera"][1] - time.monotonic() < 6, "en el paso siguiente, otra vez; y si es que pide demasiado, unos segundos"

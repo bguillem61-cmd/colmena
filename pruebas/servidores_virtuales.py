@@ -773,7 +773,7 @@ class Prueba:
         m.mira("mkdir -p /run/systemd/system/red-paquetes.service.d; printf '[Service]\\nRestartSec=5\\n' > /run/systemd/system/red-paquetes.service.d/x.conf; cp -p /opt/red/paquetes.sh /root/bueno.sh; printf '#!/bin/bash\\nexit 1\\n' > /opt/red/paquetes.sh; systemctl daemon-reload; systemctl start --no-block red-paquetes")
         time.sleep(8)
         antes = m.mira("systemctl show red-paquetes -p ActiveState -p NRestarts --value | tr '\\n' ' '; cp -p /root/bueno.sh /opt/red/paquetes.sh")
-        paso(f"{m.nombre}: si no puede bajar los paquetes, insiste solo hasta que puede", antes.startswith("activating") and espera(lambda: m.mira("systemctl show red-paquetes -p Result -p ActiveState --value | tr '\\n' ' '").split() == ["success", "inactive"], 60, 3), antes)
+        paso(f"{m.nombre}: si no puede bajar los paquetes, insiste solo hasta que puede", "activating" in antes and espera(lambda: set(m.mira("systemctl show red-paquetes -p Result -p ActiveState --value | tr '\\n' ' '").split()) == {"success", "inactive"}, 60, 3), antes)
         if not s.a.solo:
             s.en_la_red(c)
         return s.fin()

@@ -222,12 +222,16 @@ cualquiera:
   no dependa de nosotros, lo que más ayuda es que [ponga una mesa](poner-una-mesa.md) o [conteste](contestar.md).
 - Las carreras las abren solos los servidores que llevan puestos y pueden con una mesa. Si ninguno puede, o si se apagan todos, no sale
   ninguna hasta que la abra alguien a mano. Lo hemos visto en la red de prueba de Arbitrum One, con semanas de diez minutos y medio.
-- **La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y las carreras parten de ahí.** La nota mide lo que se gana sobre eso. En lo que se practica ya acierta
-  unas 87 de cada 100, así que las primeras semanas la mejora puede ser pequeña o cero. Con mejora cero, de lo de enseñar solo se crea la cuarta parte.
+- **La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y las carreras parten de ahí.** La nota mide lo que se gana sobre eso. De lo que le enseñamos
+  acierta unas 87 de cada 100, y ahí casi no podía mejorar. Por eso la red practica y examina ejercicios más difíciles, elegidos el 31 de diciembre de 2026 mirando dónde falla: en 200 preguntas
+  nuevas de esos acierta 66 de cada 100 (entre 59 y 73). Que aprenda con ellos no lo hemos medido, así que las primeras semanas la mejora puede ser pequeña o cero. Con mejora cero, de lo de
+  enseñar solo se crea la cuarta parte.
+- **Esos ejercicios van dentro del programa y no cambian solos.** Son siete tareas de Reasoning Gym. Cuando la IA se las sepa, la mejora se irá acercando a cero hasta que una versión nueva
+  del programa traiga otras.
 - Cuánto se crea por enseñar depende de la nota de un examen. Lo pone la propia red: un sorteo elige a tres de los ordenadores que han enseñado esa semana, contestan
   las mismas preguntas nuevas, y la nota es la del medio. Con dos exámenes, la menor. Con uno no hay nota, y se crea la cuarta parte.
 - **Para que se pague por enseñar, esa semana tienen que haber enseñado al menos tres carteras,** con trabajo comprobado. Con una sola tampoco hay nota, porque nadie puede repasar
-  lo suyo. Con dos hay nota si las dos contestan el examen, pero no se paga. Con tres o más puede fallar una. Para contestarlo tienen unas tres semanas. Contestarlo quita alrededor de una hora de las 168 de una semana (calculado, con una RTX 3090), así que por examinar no se debería perder
+  lo suyo. Con dos hay nota si las dos contestan el examen, pero no se paga. Con tres o más puede fallar una. Para contestarlo tienen unas tres semanas. Contestarlo quita alrededor de hora y media de las 168 de una semana (calculado, con una RTX 3090), así que por examinar no se debería perder
   ninguna. En nuestras redes de prueba, con semanas de cinco minutos y medio, sí se pierden: los que enseñaban estaban contestando el examen de la anterior.
 - **Dos de esos tres, de acuerdo, pueden poner la nota que quieran.** Tienen más suerte en el sorteo cuanto más trabajo suyo se ha comprobado, así que al principio, con
   pocos equipos, es más fácil. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad de esa IA solo lo sabe quien tenga una

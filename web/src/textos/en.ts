@@ -407,7 +407,7 @@ export const en: Textos = {
       `Each week lasts ${semana} and the first one is number 0. When it ends, there is a wait of ${espera} to check it. Then ${freno} are left to stop mistakes.`,
     semana: "Week",
     porEnsenar: (parte, carteras, mejora) =>
-      `For teaching the AI: ${parte} out of every 100 new coins, for ${carteras === 1 ? "one purse" : `${carteras} purses`}. ${mejora === null ? "No exam that week" : `It gained ${mejora} points in the exam`}.`,
+      `For teaching the AI: ${parte} out of every 100 new coins, for ${carteras === 1 ? "one purse" : `${carteras} purses`}. ${mejora === null ? "No exam that week" : `That week's mark pays for ${mejora} points of improvement not paid for before`}.`,
     sinPorEnsenar: "Someone taught the AI, but fewer purses than needed: that is why it was not paid.",
     verMoneda: "See the coin",
     situacion: "Situation",

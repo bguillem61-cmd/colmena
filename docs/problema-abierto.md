@@ -133,6 +133,36 @@ España. Las alquilamos y las llevamos nosotros.
 - La primera nota que ha puesto la propia red, sin que nadie hiciera nada, salió ese mismo día en una cadena nuestra, con dos RTX 3090 de Ucrania y de Bulgaria. Con 120 preguntas y una
   carrera de solo tres pasos: de 52,5 a 56,7. El margen toca el cero, así que contó como mejora cero. Las dos tarjetas contestaron lo mismo, letra por letra.
 
+### Con qué practica la red desde el primer día
+
+Las ocho tareas de la prueba grande se eligieron mirando dónde fallaba la IA de fábrica. La red empieza con la IA que ya las aprendió, así que el 31 de diciembre de 2026 las elegimos
+otra vez mirando dónde falla ella: la versión de 4 bits con `red-grande-1`, contestando igual que en el examen de cada semana, en una RTX 3090 alquilada.
+
+Le hicimos 1.595 preguntas de 114 niveles, de 27 tareas, todas de Reasoning Gym: unas pocas de cada uno para cribar, y 60 de los que prometían. La regla es la de la otra
+vez: que acierte entre 15 y 75 de cada 100 y que se corten menos de 10. De lo que ya se practicaba se quedan los niveles en los que no llega a 85, según un examen de 600 preguntas del
+día anterior. Quedan siete tareas:
+
+| Tarea | Qué parte | Aciertos de cada 100 | Cortadas de cada 100 | Largo medio, en trozos de palabra |
+|---|---|---|---|---|
+| Cuentas con decimales | nuevo | 58 | 5 | 952 |
+| Multiplicar polinomios | repaso | 80 | 20 | 1.443 |
+| Potencias enormes, con tres cifras exactas | 4 niveles nuevos | 50 | 0 | 866 |
+| Girar, dar la vuelta y recortar una tabla | 2 niveles nuevos | 64 | 6 | 1.253 |
+| Girar, dar la vuelta y recortar una tabla | repaso | 60 | 11 | 1.169 |
+| Leer una tabla en espiral | 2 niveles nuevos | 54 | 2 | 1.310 |
+| Hacer un palíndromo con unas letras dadas | repaso | 74 | 10 | 966 |
+| Cambiar un texto siguiendo reglas, hasta que ya no cambie | 2 niveles nuevos | 67 | 8 | 972 |
+
+- **El «antes» de la primera semana:** en 200 preguntas nuevas, sorteadas con azar público cuando la lista ya estaba cerrada, acierta 66 de cada 100 (entre 59 y 73). En los
+  niveles nuevos, 58, y en el repaso, 79. Se quedan cortadas 14 de las 200. La de fábrica, en las mismas preguntas, acierta 48,5.
+- **Dos tareas parece hacerlas peor que antes de enseñarle:** las potencias, que no había practicado nunca, y cambiar textos. En 57 preguntas de esas dos acierta 25, y la de fábrica, 35:
+  17,5 puntos menos de cada 100 (entre 3 y 32).
+- De cada 100 ejercicios, 64 son de niveles que no había practicado nunca.
+- **Lo que no salió bien:** solo cinco tareas tienen niveles nuevos que cumplan la regla, y queríamos ocho. En las demás, cuando la respuesta le cabe en 2.048 trozos, esta IA casi
+  siempre acierta, y cuando no le cabe, se corta. Las que quedan son de tres grupos, y la regla pedía cuatro.
+- Los niveles se fueron buscando según salía la medida, así que los números de la tabla pueden estar algo tocados por la suerte. Los del examen, no: son preguntas nuevas.
+- Que mejore practicando estas no lo hemos medido todavía. Y en pocas preguntas cuesta verlo: con 1.500 hace falta subir 2 o 3 puntos para que cuente como mejora; con 120, de 7 a 9 (calculado).
+
 ### Lo que no sabemos
 
 - Cuánto cambiaría la nota si se repitiera la carrera con el modelo grande.

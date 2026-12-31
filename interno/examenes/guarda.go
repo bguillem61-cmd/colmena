@@ -41,7 +41,7 @@ type Guarda struct {
 	abre    sync.Mutex // un examen abierto a la vez
 	mu      sync.Mutex
 	semanas map[uint32]*Semana
-	envian  map[string]*http.ResponseController // quién está mandando el suyo ahora mismo
+	envian  map[string]*envio // quién está mandando el suyo ahora mismo, o esperando a que se le abra
 }
 
 // Semana es lo que se sabe del examen de una semana.
@@ -63,7 +63,7 @@ const semanasGuardadas = 4
 
 // NuevaGuarda abre la carpeta de un servidor.
 func NuevaGuarda(dir string, red perfil.Red, reg *slog.Logger) *Guarda {
-	g := &Guarda{dir: dir, red: red, reg: reg, semanas: map[uint32]*Semana{}, envian: map[string]*http.ResponseController{}}
+	g := &Guarda{dir: dir, red: red, reg: reg, semanas: map[uint32]*Semana{}, envian: map[string]*envio{}}
 	l, _ := filepath.Glob(filepath.Join(dir, "*", "semana.json"))
 	for _, f := range l {
 		var s Semana
@@ -266,13 +266,17 @@ func (g *Guarda) Recibir(semana uint32, f Firmado, b []byte, ahora int64) error 
 	if err != nil {
 		return no(http.StatusUnprocessableEntity, "examen", mayuscula(err.Error())+".")
 	}
+	z := Comprimir(x) // comprimido aquí: lo que venga detrás no se guarda
+	if len(z) > MaxComprimido {
+		return no(http.StatusRequestEntityTooLarge, "tamano", "El examen ocupa demasiado: los demás puestos no lo podrían copiar.")
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	s := g.semanas[semana]
 	if s == nil || slices.ContainsFunc(s.Tengo, func(r *Recibido) bool { return r.Cuenta == f.Cuenta }) {
 		return nil // ha llegado dos veces a la vez
 	}
-	if err := escribir(g.ruta(semana, f.Cuenta), Comprimir(x)); err != nil { // comprimido aquí: lo que venga detrás no se guarda
+	if err := escribir(g.ruta(semana, f.Cuenta), z); err != nil {
 		return err
 	}
 	s.Tengo = append(s.Tengo, &Recibido{Firmado: f, Visto: time.Now().UnixMilli()})
@@ -315,6 +319,13 @@ func (g *Guarda) Corregir(ctx context.Context, corregir func(ctx context.Context
 			continue
 		}
 		cs, err := corregir(ctx, s.AzarDe(), l)
+		if err != nil && len(l) > 1 && ctx.Err() == nil { // que uno malo no deje sin nota a los demás: de uno en uno
+			for i := range l {
+				if c, e := corregir(ctx, s.AzarDe(), l[i:i+1]); e == nil && len(c) == 1 {
+					fallos = append(fallos, g.apuntar(s.Encargo.Semana, cuentas[i], c[0]))
+				}
+			}
+		}
 		if err != nil {
 			fallos = append(fallos, fmt.Errorf("no puedo corregir los exámenes de la semana %d: %w", s.Encargo.Semana, err))
 			continue
@@ -390,7 +401,11 @@ func (g *Guarda) Rutas(m *http.ServeMux, hora func() int64) {
 			}
 			x := EnLista{Encargo: s.Encargo, Azar: s.Azar, Orden: s.Orden, Abre: p.Abre, Tanda: p.Tanda, Tope: p.Tope, Tengo: []Firmado{}, Abierto: s.Abiertos(p, hora())}
 			for _, r := range s.Tengo {
-				x.Tengo = append(x.Tengo, r.Firmado)
+				f := r.Firmado
+				if !x.Abierto { // con ella, cualquiera puede empezar una entrega a su nombre en otro puesto
+					f.Firma = ""
+				}
+				x.Tengo = append(x.Tengo, f)
 			}
 			l.Examenes = append(l.Examenes, x)
 		}
@@ -414,8 +429,14 @@ func (g *Guarda) Rutas(m *http.ServeMux, hora func() int64) {
 			fallar(w, err)
 			return
 		}
-		defer g.mandando(f.Cuenta, http.NewResponseController(w))()
+		este, hay := g.mandando(f.Cuenta, http.NewResponseController(w))
+		if !hay {
+			fallar(w, no(http.StatusTooManyRequests, "espera", "Este puesto está abriendo otros exámenes. Prueba dentro de un rato."))
+			return
+		}
+		defer g.acaba(f.Cuenta, este)
 		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxComprimido))
+		g.entero(este)
 		if err != nil {
 			fallar(w, no(http.StatusRequestEntityTooLarge, "tamano", "El examen no ha llegado entero, u ocupa demasiado."))
 			return
@@ -457,21 +478,39 @@ func (g *Guarda) Rutas(m *http.ServeMux, hora func() int64) {
 	})
 }
 
-// mandando apunta que una cuenta está mandando su examen. Cada una, uno cada vez: si vuelve a empezar, lo de antes se corta. Así no llena la memoria, y quien ha perdido la línea no se espera a sí mismo.
-func (g *Guarda) mandando(cuenta string, c *http.ResponseController) (acaba func()) {
+// envio es un examen que está llegando, o que ya ha llegado y espera a que se abra: todo ese rato ocupa memoria.
+type envio struct {
+	c      *http.ResponseController
+	entero bool
+}
+
+// aLaVez son los que se admiten llegando o esperando, entre todas las cuentas: 16 MB cada uno.
+const aLaVez = 4
+
+// mandando le hace sitio a una cuenta. Cada una, uno cada vez hasta que se acaba con él: si todavía estaba llegando, lo de antes se corta; si ya se está abriendo, no se coge otro.
+func (g *Guarda) mandando(cuenta string, c *http.ResponseController) (*envio, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if x := g.envian[cuenta]; x != nil {
-		x.SetReadDeadline(time.Now())
+	x := g.envian[cuenta]
+	if x != nil && x.entero || x == nil && len(g.envian) >= aLaVez {
+		return nil, false
 	}
-	g.envian[cuenta] = c
+	if x != nil {
+		x.c.SetReadDeadline(time.Now())
+	}
+	y := &envio{c: c}
+	g.envian[cuenta] = y
 	c.SetReadDeadline(time.Now().Add(15 * time.Minute)) // con una línea de casa, unos megas tardan
-	return func() {
-		g.mu.Lock()
-		defer g.mu.Unlock()
-		if g.envian[cuenta] == c {
-			delete(g.envian, cuenta)
-		}
+	return y, true
+}
+
+func (g *Guarda) entero(x *envio) { g.mu.Lock(); defer g.mu.Unlock(); x.entero = true }
+
+func (g *Guarda) acaba(cuenta string, x *envio) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.envian[cuenta] == x {
+		delete(g.envian, cuenta)
 	}
 }
 

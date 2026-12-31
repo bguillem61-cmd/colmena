@@ -46,6 +46,7 @@ Lo hemos medido el 31 de diciembre de 2026 en ordenadores que alquilamos y lleva
 - Un ordenador recién instalado en Polonia, con Ubuntu y una RTX 3090, puso el paquete en 24 segundos y bajó 26,6 GB en 5 minutos y 20 segundos. Con una línea
   de 100 megas, la bajada serían unos 35 minutos (calculado).
 - En una hora, una RTX 3090 hace entre 160 y 200 ejercicios, y una RTX 5090, unos 550. Las máquinas de 96 GB de nuestra prueba grande hacían unos 630.
+  Eso era con los ejercicios de antes. [Los de ahora](#qué-practica) piden respuestas más largas, así que serán menos: todavía no lo hemos medido.
 
 Esa misma noche, en una red de prueba en Arbitrum One, con los contratos definitivos y una moneda sin valor:
 
@@ -58,6 +59,18 @@ Esa misma noche, en una red de prueba en Arbitrum One, con los contratos definit
 
 Esa mañana lo repetimos con el paquete que instala la gente. En un ordenador de Portugal se abrió el programa y se pulsó «Enseñar»: 5 minutos después ya estaba en la carrera. Los tres
 que enseñaron cobraron monedas de prueba. A otro que se inventaba lo aprendido lo echó la red sola.
+
+## Qué practica
+
+Ejercicios en inglés que fabrica y corrige un programa público, [Reasoning Gym](https://github.com/open-thought/reasoning-gym). Los de nuestra prueba grande la IA ya se los sabe
+casi todos: acierta unas 87 de cada 100. Por eso, antes de abrir, le buscamos otros más difíciles, preguntándole a ella: nos quedamos con los que falla sin quedarse sin
+sitio para contestar. Son siete tareas, de cuentas, tablas y textos.
+
+- En 200 preguntas nuevas de esas acierta 66 de cada 100 (entre 59 y 73). De ahí parte la primera semana.
+- De cada 100 ejercicios, 64 son de niveles que no había practicado nunca. Los demás son repaso, para que no los olvide.
+- La lista va dentro del programa y no cambia sola. Cuando la IA se la sepa, hará falta una versión nueva con otra.
+
+Cuáles son, y cuánto acierta en cada una, está en [los resultados](problema-abierto.md#con-qué-practica-la-red-desde-el-primer-día).
 
 ## Mientras enseñas
 
@@ -79,8 +92,8 @@ intención, por ejemplo con una tarjeta que falla: el programa te lo dice y para
 
 Cada semana la red mide cuánto ha mejorado la IA. De los ordenadores que han enseñado, un sorteo elige a tres; cuanto más trabajo tuyo se haya comprobado, más
 fácil es que salgas. Si te toca, el programa deja un rato de enseñar, contesta unas preguntas nuevas dos veces, con la IA de antes y con lo aprendido, y lo entrega.
-Antes se baja lo que hay que examinar, unos 150 MB como mucho, y mientras tanto sigue enseñando. En nuestra prueba, una RTX 3090 contestó 120 preguntas en 5 minutos y 25
-segundos. Con la red de verdad son 1.500: alrededor de una hora (calculado). Después sigue enseñando solo.
+Antes se baja lo que hay que examinar, unos 150 MB como mucho, y mientras tanto sigue enseñando. En una RTX 3090, con los ejercicios de ahora, contestar 200 preguntas
+una vez costó 6 minutos. Con la red de verdad son 1.500, y dos veces: alrededor de hora y media (calculado). Después sigue enseñando solo.
 
 - No se cobra aparte. De esa nota depende cuánto se crea por enseñar esa semana, también para ti.
 - Lo que contesta tu ordenador se publica, con la dirección de tu cartera y su firma, para que cualquiera pueda repetir la cuenta.
@@ -97,8 +110,8 @@ Mientras la moneda no exista, nada. Cuando exista:
   Sin nada comprobado no se cobra. Repasar a otros no se paga aparte.
 - Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte, y solo para una carrera que
   haya abierto uno de los nueve puestos.
-- **Las primeras semanas la mejora puede ser pequeña o cero.** La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y se parte de ahí: queda menos por
-  ganar. Con mejora cero también se crea solo la cuarta parte.
+- **Las primeras semanas la mejora puede ser pequeña o cero.** La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y se parte de ahí. Le hemos puesto
+  ejercicios más difíciles para que tenga qué aprender, pero no hemos medido cuánto sube con ellos. Con mejora cero también se crea solo la cuarta parte.
 - Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar. Con una sola tampoco hay examen.
 - Cualquiera puede repetir esas cuentas en un Linux de 64 bits, con `red comprobar --epoca N`: baja los registros y vuelve a poner todas las notas.
 - No prometemos cambiar las monedas por nada. Puede que nunca valgan nada.

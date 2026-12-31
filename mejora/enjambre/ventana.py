@@ -34,12 +34,12 @@ A_LA_VEZ, CORTO_ES = 256 << 20, 64 << 10  # bytes de lo que mandan, en memoria a
 # Lo que se sabe de quien llama desde una dirección, por lo que ha firmado desde ella hace poco (`Carpeta.clase`): nada; que está empezando, o que es otra mesa; o que tiene trabajo comprobado. Llamar es gratis
 # y contestar no: quien no ha firmado nada tiene su rincón, y ni quita conexiones, ni procesador, ni línea a los demás.
 NADIE, EMPIEZA, TRABAJA = 0, 1, 2
-CONEXIONES = (120, 250, 500)  # abiertas a la vez de los de cada clase, con los de las anteriores: la última es el total
-POR_SITIO = (8, 16, 40)  # y de cada sitio: de quien no se sabe nada, una red de internet entera; de los demás, una dirección
+CONEXIONES = (120, 250, 1200)  # abiertas a la vez de los de cada clase, con los de las anteriores: la última es el total. Un equipo tiene una o dos
+POR_SITIO, POR_CUENTA = (8, 16, 40), 4  # y de cada sitio: de quien no se sabe nada, una red de internet entera; de los demás, una dirección, y más si hay muchas cuentas detrás (`Quienes.cuantas`)
 APARCADAS = 1500, 30.0  # a cuántos se deja sin colgar después de decirles que ahora no, y cuántos segundos: colgarles es darles ocasión de volver a llamar al momento
 # Lo que se gasta en cada clase, en milésimas de procesador por segundo, más o menos, y a partes iguales entre los sitios que estén pidiendo. Es lo que hay cuando este programa tiene trabajo; si está
 # desocupado, hasta `DE_SOBRA`: así un puesto que llega tarde se baja los registros de una carrera en unos minutos.
-GASTO, DE_SOBRA, OCUPADO = (60.0, 120.0, 400.0), 1000.0, 0.3  # `OCUPADO`: procesadores que está usando
+GASTO, DE_SOBRA, OCUPADO = (60.0, 120.0, 700.0), 1000.0, 0.3  # `OCUPADO`: procesadores que está usando
 CUESTA = {"/cabeza": 2.0, "/apuntes": 3.0, "/ficheros": 10.0}  # las demás lecturas, una; y si hay que escribirla para quien pregunta, como una lista de apuntes, otra por cada 100 KB
 LLAMAR, FIRMA = 0.4, 3.0  # abrir una conexión; comprobar una firma
 POR_MINUTO = (6000, 60.0)  # lecturas de una misma dirección
@@ -125,6 +125,16 @@ class Quienes:
         t = time.monotonic()
         return TRABAJA if not self.abierta or de_aqui(ip) else max((k for k, hasta in list(self.por.get(ip, {}).values()) if hasta > t), default=NADIE)
 
+    def cuantas(self, sitio: str, clase: int) -> int:
+        """Cuántas cuentas de esa clase, o de más, hay detrás de una dirección: por ellas va lo que le toca de todo. Detrás de la de una universidad puede haber cien equipos."""
+        t = time.monotonic()
+        return max(1, sum(k >= clase and hasta > t for k, hasta in list(self.por.get(sitio, {}).values()))) if clase else 1
+
+    def partes(self, sitio: str, clase: int) -> int:
+        """Cuántas le tocan de lo que se puede gastar. Por cuentas, solo a los que ya trabajan: entre los que empiezan está también la mesa que copia, que es una sola, y cien recién llegados la dejaban
+        diez pasos atrás."""
+        return self.cuantas(sitio, clase) if clase == TRABAJA else 1
+
     def firma(self, ip: str, cuenta: str, clase: int) -> None:
         t = time.monotonic()
         with self.ojo:
@@ -149,13 +159,14 @@ class Quienes:
 
 
 class Reparto:
-    """Tanto por segundo para todos, a partes iguales entre las redes que estén pidiendo: la que pide sin parar no gasta lo de quien acaba de llegar. Mientras el programa está desocupado, crece."""
+    """Tanto por segundo para todos, a partes iguales entre las redes que estén pidiendo: la que pide sin parar no gasta lo de quien acaba de llegar. A la que tiene muchos equipos detrás le toca una
+    parte por cada uno. Mientras el programa está desocupado, crece."""
     RESERVA = 5.0  # segundos de lo suyo que puede gastar de golpe quien lleva un rato sin pedir
 
     def __init__(self, todo: float, sobra=0.0):
         self.menos, self.todo, self.sobra, self.redes, self.piden, self.contadas, self.usado, self.ojo = todo, todo, max(todo, sobra), {}, 0, time.monotonic(), time.process_time(), threading.Lock()
 
-    def deja(self, red: str, cuanto: float) -> bool:
+    def deja(self, red: str, cuanto: float, partes=1) -> bool:
         """¿Le queda algo? Se le descuenta lo que vaya a gastar, aunque se quede debiendo: así no se gasta nada en quien no tiene para lo que pide."""
         t = time.monotonic()
         with self.ojo:
@@ -163,22 +174,22 @@ class Reparto:
                 self.redes = {r: x for r, x in self.redes.items() if t - x[1] < 60}
                 if len(self.redes) > 10000:
                     self.redes = dict(sorted(self.redes.items(), key=lambda x: -x[1][1])[:5000])
-                self.piden = sum(t - visto < 5 for _, visto in self.redes.values())
+                self.piden = sum(n for _, visto, n in self.redes.values() if t - visto < 5)
                 uso, self.usado = (time.process_time() - self.usado) / (t - self.contadas), time.process_time()
                 self.todo, self.contadas = min(self.sobra, self.todo * 1.5 ** min(20.0, t - self.contadas)) if uso < OCUPADO else max(self.menos, self.todo / 2), t
-            self.piden += red not in self.redes
-            toca = self.todo / max(2, self.piden)
+            self.piden += partes * (red not in self.redes)
+            toca = self.todo * partes / max(2, self.piden)
             reserva = self.RESERVA * min(toca, self.menos / 2)  # cien que llegan a la vez no traen cien reservas enteras
-            tenia, visto = self.redes.get(red, (reserva, t))
+            tenia, visto, _ = self.redes.get(red, (reserva, t, 0))
             tiene = min(reserva, tenia + (t - visto) * toca)
-            self.redes[red] = (tiene - cuanto * (tiene > 0), t)
+            self.redes[red] = (tiene - cuanto * (tiene > 0), t, partes)
             return tiene > 0
 
     def cobra(self, red: str, cuanto: float) -> None:
         """Lo que ya se ha gastado, y no se sabía: se le descuenta aunque se quede debiendo."""
         with self.ojo:
             if red in self.redes:
-                self.redes[red] = (self.redes[red][0] - cuanto, self.redes[red][1])
+                self.redes[red] = (self.redes[red][0] - cuanto, *self.redes[red][1:])
 
 
 class Linea:
@@ -328,7 +339,8 @@ class Carpeta:
 
 def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServer:
     lectura, todo, cupo, salida = Ritmo(*ritmo), Ritmo(*POR_MINUTO), Cupo(A_LA_VEZ), Cupo(A_LA_VEZ)
-    aparcan = max(0, min(APARCADAS[0], caben_abiertas() - CONEXIONES[-1] - 300))  # sin quedarse sin ficheros para lo demás
+    hay = caben_abiertas()
+    todas, aparcan = lambda: min(CONEXIONES[-1], max(100, hay - 300)), max(0, min(APARCADAS[0], hay - CONEXIONES[-1] - 300))  # sin quedarse sin ficheros para lo demás
     quienes, gasto, linea, turno, listando = Quienes(casa.abierta), [Reparto(x, DE_SOBRA) for x in GASTO], Linea(), threading.Lock(), threading.Lock()
     ahora_no = b"HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nContent-Length: %d\r\nRetry-After: 5\r\nConnection: close\r\n\r\n%s" % (len(ESPERA := json.dumps({"error": SEGUIDAS}).encode()), ESPERA)
 
@@ -357,7 +369,7 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
         def cobrar(self, cuanto: float) -> None:
             """Cada cual gasta de lo que hay para todos los que están como él. Si a su sitio ya no le queda, se le dice que no, y hasta que le quede tampoco puede llamar (`verify_request`)."""
             k = quienes.clase(ip := self.client_address[0])
-            if casa.abierta and not de_aqui(ip) and not gasto[k].deja(ip if k else red_de(ip), cuanto):
+            if casa.abierta and not de_aqui(ip) and not gasto[k].deja(ip if k else red_de(ip), cuanto, quienes.partes(ip, k)):
                 self.close_connection = True
                 raise No(429, SEGUIDAS)
 
@@ -588,16 +600,17 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
             que no."""
             c = Conexion(ip := de[0], quienes.clase(ip))
             with self.puerta:
-                suyas, tope = self.sitios.get((c.clase, c.sitio), {}), CONEXIONES[c.clase]
+                suyas, tope, partes = self.sitios.get((c.clase, c.sitio), {}), min(CONEXIONES[c.clase], todas()), quienes.cuantas(ip, c.clase)
+                caben = max(POR_SITIO[c.clase], POR_CUENTA * partes)
                 if not de_aqui(ip):
-                    if casa.abierta and not gasto[c.clase].deja(c.sitio, LLAMAR):
+                    if casa.abierta and not gasto[c.clase].deja(c.sitio, LLAMAR, quienes.partes(ip, c.clase)):
                         return False
-                    if len(suyas) >= POR_SITIO[c.clase] and not self._hacer_sitio(suyas, POR_SITIO[c.clase] // 10 + 1):
+                    if len(suyas) >= caben and not self._hacer_sitio(suyas, caben // 10 + 1):
                         return False
-                    if sum(self.cuantas[:c.clase + 1]) >= tope or len(self.abiertas) >= CONEXIONES[-1]:
-                        iguales = sum(k <= c.clase for k, _ in self.sitios)
+                    if sum(self.cuantas[:c.clase + 1]) >= tope or len(self.abiertas) >= todas():
+                        iguales = sum(quienes.cuantas(s, k) for k, s in self.sitios if k <= c.clase)
                         # Con todo lleno, quien ya tiene lo que le toca no echa a nadie.
-                        if len(suyas) >= max(POR_SITIO[0] // 4, tope // max(1, iguales)) or not self._hacer_sitio({s: x for s, x in self.abiertas.items() if x.clase <= c.clase}, tope // 10 + 1):
+                        if len(suyas) >= max(POR_SITIO[0] // 4, tope * partes // max(1, iguales)) or not self._hacer_sitio({s: x for s, x in self.abiertas.items() if x.clase <= c.clase}, tope // 10 + 1):
                             return False
                 self._apuntar(peticion, c)
             return True

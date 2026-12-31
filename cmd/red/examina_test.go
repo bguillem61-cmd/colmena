@@ -164,7 +164,7 @@ func TestEntregaElExamenATodosUnaVez(t *testing.T) {
 		t.Fatal(q, err)
 	}
 	f := filepath.Join(t.TempDir(), "examen.jsonl")
-	if err := os.WriteFile(f, append(q.Cabeza, "\nlo que contesta\n"...), 0o600); err != nil {
+	if err := os.WriteFile(f, append(q.Cabeza, "\n"+contestado(x.e, "lo que contesta")...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	x.apagado[1].Store(true)
@@ -187,7 +187,7 @@ func TestEntregaElExamenATodosUnaVez(t *testing.T) {
 		t.Error("al que volvió no se lo ha dado: ", n)
 	}
 	s, _ := x.g[1].De(4)
-	if err := s.Tengo[0].Firmado.Es(x.e); err != nil || s.Tengo[0].Sha256 != sobre.ID(append(q.Cabeza, "\nlo que contesta\n"...)) {
+	if err := s.Tengo[0].Firmado.Es(x.e); err != nil || s.Tengo[0].Sha256 != sobre.ID(append(q.Cabeza, "\n"+contestado(x.e, "lo que contesta")...)) {
 		t.Error(err, s.Tengo[0])
 	}
 	// Otro distinto de la misma persona no entra en ningún sitio.
@@ -199,7 +199,7 @@ func TestEntregaElExamenATodosUnaVez(t *testing.T) {
 	}
 	ana.Entregar(ctx, q, f)
 	for i, g := range x.g {
-		if s, _ := g.De(4); len(s.Tengo) != 1 || s.Tengo[0].Sha256 != sobre.ID(append(q.Cabeza, "\nlo que contesta\n"...)) {
+		if s, _ := g.De(4); len(s.Tengo) != 1 || s.Tengo[0].Sha256 != sobre.ID(append(q.Cabeza, "\n"+contestado(x.e, "lo que contesta")...)) {
 			t.Errorf("el servidor %d ha cambiado de examen", i)
 		}
 	}

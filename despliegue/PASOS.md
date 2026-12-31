@@ -183,7 +183,8 @@ Primero, sin servidores: `pruebas/ensayo_real.py` hace todo el camino de la mone
 Aquí se repite con los servidores y con la IA de verdad.
 
 Crea en la cadena de verdad la moneda «PRUEBA CERRADA SIN VALOR» (PRUEBA). Nace cerrada, como la definitiva, para probar el candado y, una vez
-abierta, envíos reales entre carteras nuestras. Un día del contrato dura un minuto (`dia_prueba_cerrada` en `servidores.json`): se cobra a los 40. Se queda ahí para siempre. Antes, poner en `cuentas_admitidas` de `servidores.json` las cuentas de cobro que van a entrar: las
+abierta, envíos reales entre carteras nuestras. Un día del contrato dura un minuto (`dia_prueba_cerrada` en `servidores.json`): se cobra a los 40. Se paga también por enseñar, con las mismas
+carreras que en la definitiva y una meta pequeña (`meta_ensenar_prueba_cerrada`; con 0, ningún puesto abre carreras). Se queda ahí para siempre. Antes, poner en `cuentas_admitidas` de `servidores.json` las cuentas de cobro que van a entrar: las
 demás no podrán apuntarse.
 
 ```bash

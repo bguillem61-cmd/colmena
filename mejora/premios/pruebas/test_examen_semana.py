@@ -56,6 +56,17 @@ def test_la_cuenta_es_la_de_siempre(tmp_path):
     assert pn.cuenta(d, ensayo=True)["mejora"] == suya["mejora"]
 
 
+def test_se_examina_de_lo_que_se_practica():
+    """La misma lista con la que se fabrican los ejercicios de las carreras (de_serie.json), con todas sus parejas y ninguna otra, y sin una sola pregunta que se haya podido practicar."""
+    serie = json.loads((es.RAIZ / "datos" / "grande" / "de_serie.json").read_text(encoding="utf-8"))
+    tareas = gim.leer_tareas(es.RAIZ / serie["tareas"])
+    parejas = {(t, n) for t, ns in tareas.items() for n in ns}
+    filas, practica = es.preguntas(AZAR, 400), gim.pedir(tareas, 400, f"practica/{AZAR}", "practica", procesos=1)
+    assert {(f["t"], f["n"]) for f in filas} == parejas == {(e["tipo"], e["nivel"]) for e in practica}
+    assert all(gim.apartado(f["ej"]["enunciado"]) for f in filas) and not any(gim.apartado(e["enunciado"]) for e in practica)
+    assert es.preguntas(AZAR, 400) == filas  # cada puesto las fabrica otra vez
+
+
 @pytest.mark.parametrize("que,f", {
     "faltan respuestas": lambda xs: xs[:-1],
     "sobran": lambda xs: [*xs, xs[0]],
