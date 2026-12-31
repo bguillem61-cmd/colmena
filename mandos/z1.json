@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798692392,
-   "modo": "ya",
-   "orden": "export PIDE=98692391920; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98692391920\")'",
-   "paquete": "mandos/z1-1798692392.tgz",
-   "sha": "0d50c404255e9de62c9b8d0e88e74931f307dc17a50b3f3905e6f7ce7f6ba031",
-   "firma": "b34028daf803b7fc07d96b1b1bfd457ec37815ba1fc641a55f0c4f7599ab8a98"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798692419,
    "modo": "ya",
    "orden": "export PIDE=98692419215; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://123-21-167-89.sslip.io:40647 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://123-21-167-89.sslip.io:40559 --arbitro --contesta; python3 -c 'print(\"hecho 98692419215\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z1-1798692549.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "51283c0e87defd39c7f509cb7ee8be705e35ef548ec8433197c317815f09c49c"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798692630,
+   "modo": "ya",
+   "orden": "export PIDE=98692629208; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -5 /w/r/verdad/mesa.log | cut -c1-300; (ss -ltnp 2>/dev/null || netstat -ltnp) | cut -c1-120 | head; tail -4 /w/r/verdad/serv-a.log | cut -c1-240' 25; python3 -c 'print(\"hecho 98692629208\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ac557293039b23932177031044785254012f44a0961be7a9834edbe5d75621b7"
   }
  ]
 }
