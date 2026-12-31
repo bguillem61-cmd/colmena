@@ -25,7 +25,7 @@ type notaVista struct {
 // puertas lo guardan desde que se anuncia: solo pasa si se pierden todas a la vez, y sin esto no volvería a cobrar nadie, ni esa semana ni las siguientes.
 func (a *Asiento) notaParaCerrar(ctx context.Context, e uint32) (*notas.Aprobada, error) {
 	n, err := a.notaDe(ctx, e)
-	if errors.Is(err, notas.ErrSinFichero) && a.ahora().Unix() >= a.r.CuentasDesde(e)+diasRegistros*a.c.Red.Perfil.Dia {
+	if errors.Is(err, notas.ErrSinFichero) && a.ahora().Unix() >= a.esperoHasta(e) {
 		a.reg.Warn("cierro una semana sin su nota: está aprobada y nadie da su fichero", "epoca", e, "error", err)
 		return nil, nil
 	}

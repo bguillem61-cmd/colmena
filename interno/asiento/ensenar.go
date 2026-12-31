@@ -25,7 +25,7 @@ import (
 const (
 	// codRegistros: a la propuesta le falta una carrera, o su final, y este puesto los tiene. Quien propone se los pide y vuelve a empezar.
 	codRegistros = "faltan_registros"
-	// diasRegistros: DIA que se espera, pasada la madurez, a tener enteros los registros de una carrera que habría que pagar. Después se cierra sin ella.
+	// diasRegistros: DIA que se espera, pasada la madurez, a tener enteros los registros de una carrera que habría que pagar. Después se cierra sin ella (esperoHasta).
 	diasRegistros = 3
 )
 
@@ -75,7 +75,13 @@ func pagable(ctx context.Context, c Comienzos, r *premios.Registros, e uint32, n
 
 // elegir busca, entre las carreras guardadas, la que toca pagar por una semana. Las que no se conocen, o de las que falta algo, no se pueden pagar.
 func elegir(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, nota *notas.Aprobada) (l eleccion) {
-	desde, hasta, corte := tramoDe(reglas, e)
+	_, _, corte := tramoDe(reglas, e)
+	return elegirA(ctx, g, reglas, c, e, nota, corte)
+}
+
+// elegirA es lo mismo, contando de cada carrera solo lo cerrado hasta una hora, en milésimas.
+func elegirA(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, nota *notas.Aprobada, corte int64) (l eleccion) {
+	desde, hasta, _ := tramoDe(reglas, e)
 	for _, u := range g.Todas() {
 		r := u.Registros.Antes(corte)
 		if !r.Tiene(desde, hasta) {
@@ -129,14 +135,26 @@ func (a *Asiento) elegir(ctx context.Context, e uint32) (l eleccion, err error) 
 	l = elegir(ctx, a.c.Carreras, a.r, a.comienzos(), e, nota)
 	if _, _, corte := tramoDe(a.r, e); l.x == nil && l.falta == nil && a.c.Carreras.Mirado() < corte {
 		l.falta = errors.New("acabo de arrancar y todavía no he preguntado a todos si hay alguna carrera")
+	} else if l.x == nil && l.falta == nil && corte < 1000*a.abierto { // quien lo ocupaba antes la habría visto
+		l.falta = errors.New("este puesto es nuevo y no conoce ninguna carrera de esa semana: puede que otro puesto o alguna puerta la tenga")
 	}
 	return l, nil
 }
 
+// esperoHasta es hasta cuándo se niega este puesto a cerrar una semana sin una carrera de la que aún le faltan registros. A quien acaba de ocupar un puesto le esperan semanas que maduraron hace mucho, y
+// todavía los está copiando: su plazo empieza con él. Si no, seis recién llegados cerrarían a toda prisa, y sin pagar a nadie, lo que un séptimo sí tiene.
+func (a *Asiento) esperoHasta(e uint32) int64 {
+	return max(a.r.CuentasDesde(e), a.abierto) + esperaRegistros(a.c.Red.Perfil.Dia)
+}
+
+// esperaRegistros son diasRegistros, en segundos. Donde un DIA dura segundos, que es solo en las redes de prueba, un cuarto de hora: bajar los registros, y el programa con el que se comprueban, tarda minutos
+// de verdad.
+func esperaRegistros(dia int64) int64 { return max(diasRegistros*dia, min(15*60, 20*dia)) }
+
 // miEnsenado es lo que este puesto pondría en una propuesta. Si hay una carrera que pagar y aún faltan registros, espera unos días antes de cerrar sin ella.
 func (a *Asiento) miEnsenado(ctx context.Context, e uint32) (eleccion, error) {
 	l, err := a.elegir(ctx, e)
-	if err == nil && l.x == nil && l.falta != nil && a.ahora().Unix() < a.r.CuentasDesde(e)+diasRegistros*a.c.Red.Perfil.Dia {
+	if err == nil && l.x == nil && l.falta != nil && a.ahora().Unix() < a.esperoHasta(e) {
 		err = fmt.Errorf("espero a tener enteros los registros de lo que se enseñó en la época %d: %w", e, l.falta)
 	}
 	return l, err
@@ -168,7 +186,7 @@ func (a *Asiento) revisarEnsenado(ctx context.Context, e uint32, x *tipos.Ensena
 		switch {
 		case mia.x != nil && mia.visto <= exigible:
 			return nil, falta(mia.x.Carrera, "La propuesta no paga a quien enseñó, y aquí están enteros los registros de la carrera %.12s….", mia.x.Carrera)
-		case mia.x == nil && mia.falta != nil && cuando.Unix() < a.r.CuentasDesde(e)+diasRegistros*a.c.Red.Perfil.Dia:
+		case mia.x == nil && mia.falta != nil && cuando.Unix() < a.esperoHasta(e):
 			return nil, noPuedo(mia.falta)
 		}
 		return nil, nil

@@ -19,8 +19,35 @@ import (
 	"time"
 
 	"colmena/interno/cuidador"
+	"colmena/interno/libro"
 	"colmena/interno/perfil"
+	"colmena/interno/sobre"
 )
+
+// Los nueve puestos tienen que poder abrirse con los ejercicios de cada red. Los de la definitiva pedían respuestas más largas de lo que admite el programa: solo se habría visto con la moneda ya creada.
+func TestLosPuestosSeAbrenConLosEjerciciosDeCadaRed(t *testing.T) {
+	var c struct {
+		Manifiesto       string
+		Campanas, Bancos map[string]string
+	}
+	lee := func(ruta string) []byte {
+		b, err := os.ReadFile(filepath.Join("..", ruta))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	if err := json.Unmarshal(lee("despliegue/servidores.json"), &c); err != nil {
+		t.Fatal(err)
+	}
+	man := lee(c.Manifiesto)
+	for _, red := range []string{"ensayo-cerrado", "definitivo"} { // la del ensayo público no está hecha
+		camp := lee(c.Campanas[red])
+		if _, err := libro.CargarTrabajo(sobre.ID(camp), sobre.ID(man), 1000, camp, man, lee(c.Bancos[red])); err != nil {
+			t.Errorf("%s: %v", red, err)
+		}
+	}
+}
 
 func programa(t *testing.T, nombre string) {
 	t.Helper()

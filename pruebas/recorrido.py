@@ -8,6 +8,10 @@ Con el reloj local dura unos 6 minutos: sigue hasta que cobran los voluntarios q
 del primer trabajo pagado. Uno de los voluntarios inventa sus respuestas y no debe cobrar nada.
 
   recorrido.py [--modelo falso|spec/manifiestos/X.json] [--conservar] [--nodos 4] [--campana despliegue/campanas/definitiva.json]
+
+Con dos voluntarios no se paga una época hasta que los dos tienen en ella algún trabajo que dé puntos, y con una IA pequeña de verdad solo los da una respuesta de cada cuatro (37 de 150,
+medido con la campaña definitiva y qwen3-0.6b): lo corto no se paga. Con una respuesta por turno, el primer pago es una lotería. Con ocho (--huecos 4 --intentos 2) cobran nueve de cada
+diez recibos, y las que no dé tiempo a hacer no estorban.
 """
 import argparse, hashlib, json, os, pathlib, secrets, shutil, signal, subprocess, sys, time, urllib.error, urllib.request
 

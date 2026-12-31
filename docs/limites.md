@@ -52,8 +52,10 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - Si la empresa desapareciera, durante un tiempo no se crearían monedas, y el chat solo seguiría si alguien más se ha puesto
   a contestar: puede hacerlo cualquiera, y hoy nadie más lo hace. Los puestos callados se pueden ocupar a los 67 días. Con
   seis ocupados la red volvería a pagar, también lo que quedó pendiente si alguien conserva esos trabajos. Lo hemos probado en una sola máquina, con programas
-  nuestros haciendo de otras personas. **Los registros de lo que se enseña solo los guardan los puestos y las mesas.** Mientras sean todos nuestros, si desaparecemos
-  a la vez se pierde lo enseñado que aún no se haya cobrado: unas seis semanas. Lo evita que alguien más [ponga una mesa](poner-una-mesa.md). La IA de cada ordenador seguiría funcionando todo ese tiempo.
+  nuestros haciendo de otras personas. La IA de cada ordenador seguiría funcionando todo ese tiempo.
+- **Para pagar a quien enseñó hacen falta los registros de lo que enseñó.** Los guardan los puestos, las mesas y cada [puerta](montar-una-puerta.md), sea de quien sea, hasta que se cobra. Con que quede una, quienes ocupen los puestos los sacan
+  de ella y pagan (`pruebas/apagon.py`, en una sola máquina). Hoy todas las puertas son nuestras: mientras no haya ninguna de otra gente, si desaparecemos a la vez se pierde lo enseñado que aún no se
+  haya cobrado, unas seis semanas. Los ordenadores que solo enseñan no los guardan: no basta con lo de cada uno, haría falta lo de todos, y a un ordenador de casa no se le puede visitar desde fuera.
 - Contestar sin nosotros sí lo hemos visto fuera de una sola máquina, en la red de prueba de Arbitrum One. El 31 de diciembre de 2026 matamos de golpe
   nuestros tres servidores y borramos sus datos y sus llaves. 14 minutos después, alguien nuevo, solo con el programa, encontró en 9 segundos al servidor
   que quedaba, que no está en ninguna lista, y le contestó. Los dos los llevábamos nosotros. Fue al segundo intento: en el primero no lo encontró, porque
@@ -61,12 +63,12 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - En esa misma prueba, hora y media después del apagón (60 «días» de aquella red), siete carteras que habían cobrado por enseñar pidieron y ocuparon solas siete de
   los nueve puestos vacíos. Eran nuestras, haciendo de otra gente. Después cerraron en la cadena la
   primera semana pendiente, sin repartir ninguna moneda: en ella se había enseñado, pero nadie conservaba los registros, y eso ya no se cobra. **Que paguen a alguien no lo hemos visto todavía fuera de una sola máquina.**
-- Ese apagón descubrió cuatro fallos. La nota de una semana y su examen solo los daba nuestra puerta. El servidor que quedaba perdió, al reiniciarse, los ficheros con
-  los que empieza la red. Las cuentas de las semanas ya pagadas no las tenía nadie, porque los ordenadores que solo enseñan no las guardaban. Y sin ellas, los puestos
-  nuevos esperaban 12 días por cada semana perdida, una detrás de otra. Los cuatro se han arreglado en el programa, pero falta repetir la prueba entera. En aquella,
+- Ese apagón descubrió seis fallos. Las puertas no guardaban los registros de lo enseñado. Quien ocupaba un puesto cerraba enseguida las semanas viejas, sin preguntar si
+  alguien los tenía. La nota de una semana y su examen solo los daba nuestra puerta. El servidor que quedaba perdió, al reiniciarse, los ficheros con los que empieza la red. Las cuentas de las semanas ya pagadas no las tenía nadie, porque los ordenadores que solo enseñan no las guardaban. Y sin ellas, los puestos
+  nuevos esperaban 12 días por cada semana perdida, una detrás de otra. Los seis se han arreglado en el programa, pero falta repetir la prueba entera. En aquella,
   la nota, el examen y esos ficheros los devolvimos a mano.
-- Para volver a pagar hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA de hoy, 32 GB
-  de memoria o una tarjeta gráfica de 24 GB. Al principio nadie más puede comprobarlos, y sin comprobar no cobra nadie.
+- Para volver a pagar a quien ayuda examinando o contestando hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA de hoy, 32 GB
+  de memoria o una tarjeta gráfica de 24 GB. Al principio nadie más puede comprobarlos, y sin comprobar no cobra nadie. Lo enseñado se comprueba sin la IA: para pagarlo basta un servidor pequeño.
 - Cada ordenador que ayuda, también el que solo enseña, y cada puerta guardan las cuentas de todas las semanas pagadas. Basta con que las conserve uno. Si no las
   tuviera nadie, la red seguiría 12 días después, pero durante unas semanas solo comprobarían los puestos, y lo que alguien hubiera gastado en esas
   semanas volvería a contar como no gastado.
@@ -88,8 +90,6 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   que hacerlo personas con su propia cartera y `--sin-anterior`.
 - Si lo publicado cambia después de firmado, los servidores no hacen la aprobación, pero puede hacerla cualquier otra persona. Entonces nadie puede
   instalar esa versión, y la siguiente tarda otros 7 días. Para que no pase, 3 puestos tienen que pararla durante el aviso.
-- En el terminal, `red cartera cobrar` y la entrega de una recarga sin comisión solo preguntan a las puertas de `red.json`. Si no queda ninguna, hay que
-  poner otra en ese fichero (`--red`). Falta que busquen también las del `Registro`, como hace ya `red versiones`.
 - Quien apunte cientos de puertas suyas en el Registro puede retrasar una descarga: cada una que diga que tiene la versión y luego gotee cuesta 10
   segundos. Con 12 malas y 4 buenas son dos minutos como mucho; con 500 malas y 4 buenas, en las cuentas, un cuarto de hora de media y hora y media
   en el peor caso, y el programa lo deja a la media hora: hay que volver a pulsar. Si contestan las que ya conocías, van antes.
@@ -211,10 +211,12 @@ cualquiera:
   no dependa de nosotros, lo que más ayuda es que [ponga una mesa](poner-una-mesa.md) o [conteste](contestar.md).
 - Las carreras las abren solos los servidores que llevan puestos y pueden con una mesa. Si ninguno puede, o si se apagan todos, no sale
   ninguna hasta que la abra alguien a mano. Lo hemos visto en la red de prueba de Arbitrum One, con semanas de diez minutos y medio.
-- Cuánto se crea por enseñar depende de la nota de un examen. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad
-  de esa IA solo lo sabe quien tenga una tarjeta grande y las repita. Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo
-  podrían aprobar una falsa.
-- Hoy ese examen lo sabemos hacer nosotros, a mano. Si una semana no lo hace nadie, no hay nota, y se crea la cuarta parte.
+- Cuánto se crea por enseñar depende de la nota de un examen. Lo pone la propia red: un sorteo elige a tres de los ordenadores que han enseñado esa semana, contestan
+  las mismas preguntas nuevas, y la nota es la del medio. Con dos exámenes, la menor. Con uno no hay nota, y se crea la cuarta parte.
+- **Dos de esos tres, de acuerdo, pueden poner la nota que quieran.** Tienen más suerte en el sorteo cuanto más trabajo suyo se ha comprobado, así que al principio, con
+  pocos equipos, es más fácil. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad de esa IA solo lo sabe quien tenga una
+  tarjeta grande y las repita. Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo podrían aprobar una falsa.
+- Que la nota salga sola, y después otra sin nuestros servidores, solo lo hemos visto en una sola máquina, con las respuestas inventadas.
 - En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos, y hoy son de la empresa. Quien tenga un
   puesto y haga trampas podría inventarse una y llevarse esa cuarta parte. Tendría que hacerlo a la vista: sus registros y su firma son públicos.
   También podría abrir otra con fecha de antes y llevarse a ella a los demás: se perdería lo enseñado hasta entonces en la de verdad.
@@ -236,6 +238,9 @@ cualquiera:
   veinte ordenadores trabajando y diez equipos enseñando sin parar, que son unos treinta a ocho horas al día; uno de 50 GB, unos treinta y seis sin parar (calculado; la
   cuenta, en [PASOS.md](../despliegue/PASOS.md)). Si aun así no cabe, lo dice en su registro y sus puestos no pueden hacer esas cuentas. Y si eso les pasa a cuatro de los
   nueve, por enseñar no cobra nadie hasta que se arregle.
+- Una puerta sin puestos guarda esos registros mientras estén por cobrar, unas siete semanas: 2,5 GB por equipo que no pare. Usa como mucho la mitad del disco que tenía libre al arrancar, o la cuarta parte si contesta.
+  Si no cabe todo, guarda lo más viejo, que es lo primero que se paga: con 25 GB de disco, lo de unos cuatro equipos sin parar; con 100, lo de unos dieciocho. También tiene un
+  tope de memoria: con 1 GB, lo de unos nueve (calculado con lo que ocuparon las carreras de verdad).
 - Comprobar una semana de veinte equipos le cuesta a un servidor unas cuatro horas de procesador y 180 MB de memoria, una vez (medido con seis pasos y calculado para la semana).
 - Si a cuatro puestos les faltan los registros de la carrera al cerrar una semana, esa semana no cobra nadie por enseñar. Lo demás se paga igual.
 - `red comprobar` rehace también esta parte, pero solo en Linux de 64 bits. En los demás ordenadores dice que no la ha comprobado.
@@ -288,7 +293,8 @@ cualquiera:
 - Una IA de las que hacen el programa lo estuvo atacando una noche entera. Encontró 25 ataques que funcionaban o podían funcionar. Los 25 están cerrados y
   repetidos contra el arreglo: `pruebas/ataques-31/correr.sh`. Que no encontrara más no quiere decir que no haya más.
 - Queda abierto: trece direcciones de internet que no firman nada frenan las mesas. En una prueba, de 45 pasos a unos 33 en el mismo rato.
-- Queda abierto: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados. En una prueba lo consiguieron cinco cuentas contra dos.
+- Queda abierto: quien hace la mayoría del trabajo de una carrera pequeña puede echar a los honrados. En una prueba lo consiguieron cinco cuentas contra dos.
+  Pedir más votos para echar no lo arregla, porque casi todos los votos son suyos. Quien queda fuera pierde lo de esa semana, y puede entrar en la carrera siguiente.
 
 ## La moneda
 

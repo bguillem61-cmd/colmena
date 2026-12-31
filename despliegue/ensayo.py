@@ -92,7 +92,17 @@ def claves():
     ll["solo_hasta"] = ll["solo_hasta"] or int(time.time()) + 3 * 86400
     guardar_conf(c)
     print("claves públicas en servidores.json:", ", ".join(f"{n} {ll['publicas'][n][:12]}…" for n in CLAVES))
-    print("las privadas están en", S, "- antes de tres días, guarda K2 y K3 en dos sitios distintos (PASOS.md)")
+    aqui, fuera = sin_privada()
+    if aqui:
+        print("aquí están las privadas de", ", ".join(aqui), "en", S, "- antes de tres días, guarda K2 y K3 en dos sitios distintos (PASOS.md)")
+    if fuera:
+        print("AVISO: aquí NO está la parte privada de", ", ".join(fuera) + ". Si no la tiene nadie, ningún servidor nuevo podrá recibir órdenes: hay que apartar esas claves de servidores.json y hacer otras")
+
+
+def sin_privada():
+    """Qué claves de las órdenes tienen aquí su parte privada, y cuáles no."""
+    l = list(conf()["llaves"]["publicas"])
+    return [n for n in l if fichero_clave(n).exists()], [n for n in l if not fichero_clave(n).exists()]
 
 
 def firmar(o, quienes):
@@ -202,6 +212,9 @@ def recuperadas(i, a):
 
 
 def encender(recuperar=False):
+    faltan = sin_privada()[1]
+    if faltan and not recuperar and set(conf()["servidores"]) - set(maquinas()):
+        sys.exit(f"no enciendo nada: aquí ({S}) no está la parte privada de {', '.join(faltan)}. Un servidor nace obedeciendo a esas tres claves y ya no se le pueden cambiar. Tráelas, o haz otras con «ensayo.py claves»")
     for i in conf()["servidores"]:
         if i not in maquinas():
             print(corre(sys.executable, AQUI / "nube.py", "crear", i, *(["--sin-llaves"] if recuperar else [])).strip())
@@ -341,6 +354,8 @@ def falta_para_la_definitiva(c, hay, suya):
         f.append(f"la prueba cerrada en la cadena de verdad, entera y bien ({p.relative_to(RAIZ)})")
     elif r.get("contratos") != {x.stem: sha(x.read_bytes()) for x in sorted((RAIZ / "contratos/abi").glob("*.bin"))}:
         f.append("repetir la prueba cerrada: se hizo con otros contratos")
+    if not (RAIZ / "contratos/node_modules/@openzeppelin").is_dir():
+        f.append("las piezas con las que se publica el código de los contratos: (cd contratos && npm ci)")
     return f
 
 
@@ -391,7 +406,7 @@ def contratos(perfil, si, suya="", frase=""):
         print(corre(RED, "silla", "copia", "ver", copia))
         if perfil == "definitivo":
             de_verdad = ["--nombre", c["moneda"]["nombre"], "--simbolo", c["moneda"]["simbolo"], "--confirmo-definitivo", frase]
-        print(corre(RED, "desplegar", "--perfil", perfil, "--rpc", ",".join(RPC), "--clave-fichero", S / "desplegador", "--asientos", ",".join(sillas), "--copia", copia,
+        print(corre(RED, "desplegar", "--perfil", perfil, "--rpc", ",".join(RPC), "--clave-fichero", S / "desplegador", "--asientos", ",".join(sillas), "--copia", copia, "--trabajo", f"{man},{camp},{banco}",
                     "--empresa", c["cuenta_empresa"], *(de_verdad if perfil == "definitivo" else ["--dia", str(c["dia_prueba_cerrada"])] if perfil == "ensayo-cerrado" else []), "--salida", f, "--si" if si else "--solo-estimar"))
     if not f.exists():
         return
@@ -518,6 +533,15 @@ def suyos(i, perfil):
     return [n for n, x in enumerate(json.loads(r.stdout)["sillas"]) if llaves.get(str(n)) == x["titular"]]
 
 
+def tiene(u, s):
+    """Si esa puerta da ese fichero, sin bajarlo."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"{u}/v1/ficheros/{s}", method="HEAD", headers={"User-Agent": "despliegue/1"}), timeout=15):
+            return True
+    except OSError:
+        return False
+
+
 def fallos_fuera(i, perfil):
     """Lo que no está bien en un servidor visto desde fuera. Vacío = todo bien."""
     u = direcciones(i)[0]
@@ -530,6 +554,9 @@ def fallos_fuera(i, perfil):
             return [f"{u} no enseña en qué red está: {str(e)[:100]}"]
         if suya.lower() != red["contratos"]["liquidador"].lower():
             malos.append(f"{i} está en otra red")
+        # Sin el último nadie puede comprobar lo que se enseña, y no se cobra: no se notaría hasta el primer pago.
+        malos += [f"{i} no tiene {que}" for que, s in (("la ficha del modelo", red.get("manifiesto")), ("la campaña", red.get("campana")), ("el vocabulario del modelo", red.get("perfil", {}).get("ensenar", {}).get("vocabulario")))
+                  if s and not tiene(u, s)]
         for n in suyos(i, perfil):
             try:
                 bajar(f"{u}/a{n + 1}/v1/salud", 15)

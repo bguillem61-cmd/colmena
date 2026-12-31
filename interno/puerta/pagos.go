@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/netip"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -26,7 +27,6 @@ import (
 
 const (
 	abiertasPorCuenta = 2 // preguntas pagadas sin terminar de una misma cuenta
-	pagadasSeguidas   = 3 // después pasa una sin pagar, para que nadie espere siempre
 	sinLeerPorHora    = 2 // respuestas pagadas que se pueden abandonar sin leer nada
 	abiertaMaxima     = 30 * time.Minute
 )
@@ -372,21 +372,22 @@ func (b *buzon) suyas(o netip.Prefix, paga bool) (n int) {
 	return n
 }
 
-// elegir dice cuál sale ahora: primero la que el equipo no llegó a recibir; después las pagadas; y tras tres
-// pagadas seguidas, una sin pagar. Entre iguales, la de la vuelta más baja; en la misma vuelta, la de quien aún
-// no ha tenido turno, y después la que antes llegó. -1 si no hay ninguna.
+// elegir dice cuál sale ahora: las pagadas antes, y tras tres pagadas seguidas, una sin pagar. Entre iguales, primero
+// la que el equipo no llegó a recibir; después la de la vuelta más baja; en la misma vuelta, la de quien aún no ha
+// tenido turno, y después la que antes llegó. -1 si no hay ninguna.
 func elegir(cola []*pregunta, seguidas int) int {
 	va := [2]int{-1, -1}
 	for i, q := range cola {
-		if q.vuelve {
-			return i
+		j := va[q.clase()]
+		if j >= 0 && cola[j].vuelve {
+			continue
 		}
-		if j := va[q.clase()]; j < 0 || q.vuelta < cola[j].vuelta || q.vuelta == cola[j].vuelta && !q.repite && cola[j].repite {
+		if j < 0 || q.vuelve || q.vuelta < cola[j].vuelta || q.vuelta == cola[j].vuelta && !q.repite && cola[j].repite {
 			va[q.clase()] = i
 		}
 	}
 	gratis, paga := va[0], va[1]
-	if paga >= 0 && (gratis < 0 || seguidas < pagadasSeguidas) {
+	if paga >= 0 && (gratis < 0 || seguidas < enlace.PagadasSeguidas) {
 		return paga
 	}
 	return gratis
@@ -401,12 +402,18 @@ func (b *buzon) sacarSiguiente() *pregunta {
 	q := b.cola[i]
 	b.cola = append(b.cola[:i:i], b.cola[i+1:]...)
 	b.vuelta[q.clase()] = max(b.vuelta[q.clase()], q.vuelta)
-	if q.vuelve = false; q.paga != "" {
-		b.seguidas++
-	} else {
-		b.seguidas = 0
-	}
+	q.vuelve = false
+	b.seguidas = trasSalir(q, b.cola, b.seguidas)
 	return q
+}
+
+// trasSalir lleva la cuenta de las pagadas seguidas que se han adelantado a alguien. Si no queda ninguna sin pagar esperando, no se han adelantado a nadie: sin eso, tres pagadas
+// de hace una hora harían esperar a la de ahora.
+func trasSalir(q *pregunta, quedan []*pregunta, seguidas int) int {
+	if q.paga != "" && slices.ContainsFunc(quedan, func(x *pregunta) bool { return x.paga == "" }) {
+		return seguidas + 1
+	}
+	return 0
 }
 
 // turnoDe dice en qué lugar saldría una pregunta si no llegara ninguna más. 0 = no está en la cola.
@@ -418,12 +425,8 @@ func (b *buzon) turnoDe(q *pregunta) int {
 		if x == q {
 			return n
 		}
-		if x.paga != "" {
-			seguidas++
-		} else {
-			seguidas = 0
-		}
 		cola = append(cola[:i], cola[i+1:]...)
+		seguidas = trasSalir(x, cola, seguidas)
 	}
 	return 0
 }

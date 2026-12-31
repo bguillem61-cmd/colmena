@@ -163,7 +163,7 @@ func (s *servidor) notaDe(ctx context.Context, e uint32) (*notas.Aprobada, error
 
 // pasoComprobado dice lo que había aprendido una carrera en un paso, según los registros que tiene y ha comprobado este servidor.
 func (s *servidor) pasoComprobado(ctx context.Context, carrera, apunte string) (carreras.Visto, error) {
-	g := s.gestor.carreras
+	g := s.gestor.registros()
 	if g == nil {
 		return carreras.Visto{}, errors.New("aquí no se guardan")
 	}
@@ -564,10 +564,10 @@ func (g *gestorSillas) anunciarMejora(ctx context.Context, a acciones.Accion, vi
 	}
 	tx, err := g.s.cadena.Programar(ctx, c, f.De)
 	if err != nil {
-		return fmt.Errorf("no puedo anunciar una mejora que ya está firmada: %w", err)
+		return fmt.Errorf("no puedo anunciar una decisión que ya está firmada: %w", err)
 	}
 	if tx != "" {
-		g.s.reg.Info("mejora anunciada", "que", acciones.Describir(g.s.o.red, c), "firman", fmt.Sprint(f.Puestos()), "tx", tx)
+		g.s.reg.Info("anunciada una decisión que han tomado solos los puestos", "que", acciones.Describir(g.s.o.red, c), "firman", fmt.Sprint(f.Puestos()), "tx", tx)
 	}
 	return nil
 }

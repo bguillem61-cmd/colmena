@@ -57,7 +57,7 @@ export interface EstadoLocal {
   equipo?: { fichas_s_mil: number | null; memoria_bytes: number | null; huecos: number; huecos_max: number };
   hoy?: { tareas: number; repasos: number; fichas: number; segundos: number };
   monedas?: { simbolo: string; pendientes: string | null; recibidas: string | null; proximo_pago_ms: number | null } | null;
-  red?: { perfil: string; aviso: string; conectado: boolean; puerta: string | null; turno: number | null } | null;
+  red?: { perfil: string; aviso: string; conectado: boolean; no_cabe?: string; puerta: string | null; turno: number | null } | null;
   actualizacion?: VersionLocal | null;
   /** Si los nueve puestos y quien hizo el programa responden de dos versiones distintas, la segunda. */
   otra_version?: VersionLocal | null;

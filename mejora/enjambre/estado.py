@@ -4,6 +4,7 @@
     {"t": "cuenta", "carrera": "…", "paso": 12, "aportes": 3, "dentro": 2, "repasos": 1, "fichas": 12345, "huella": "…"}      lo que se ve en la cadena, no lo que uno cree
     {"t": "fuera", "motivo": "…"}
     {"t": "error", "texto": "…", "grave": true}
+    {"t": "aviso", "texto": "…"}      algo que tiene que saber la persona, y que no para nada
 
 `fichas`: las de los aportes que ya cuentan. Si nadie escucha, o escucha despacio, se tira lo que no quepa: contar cómo va no puede frenar el trabajo.
 """

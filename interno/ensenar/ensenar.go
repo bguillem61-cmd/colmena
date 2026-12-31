@@ -41,6 +41,9 @@ type Config struct {
 	Descanso int              // segundos entre lote y lote; 0 = sin parar
 	Una      bool             // al acabar una carrera, no esperar a la siguiente
 
+	// Examen: si a este ordenador le toca examinar a la IA alguna semana, y a quién se lo entrega. nil = no se examina.
+	Examen Examinador
+
 	// Antes de poner la tarjeta a trabajar: cerrar la IA de contestar. nil = no hay nada que cerrar.
 	Antes func(context.Context) error
 
@@ -50,20 +53,26 @@ type Config struct {
 
 // Prueba cambia lo que no se puede tener sin tarjeta: el Python y el modelo, que es uno minúsculo.
 type Prueba struct {
-	Python string   // el ejecutable
-	Codigo string   // vacío = el que viaja en el programa
-	Args   []string // más opciones para el equipo
-	Env    []string
-	Crear  []string // y para la carrera, cuando la abre un servidor solo
-	Turno  float64  // segundos que tiene cada puesto para abrirla
-	Busca  float64  // segundos entre dos búsquedas, para quien enseña; 0 = lo normal
-	Disco  int64    // bytes que tienen que quedar libres para llevar una mesa; 0 = no se mira
+	Python  string   // el ejecutable
+	Codigo  string   // vacío = el que viaja en el programa
+	Args    []string // más opciones para el equipo
+	Env     []string
+	Crear   []string // y para la carrera, cuando la abre un servidor solo
+	Examen  []string // y para examinar a la IA, cuando toca
+	Corrige string   // otro ejecutable para examinar, si el de enseñar no trae Reasoning Gym
+	Turno   float64  // segundos que tiene cada puesto para abrirla
+	Busca   float64  // segundos entre dos búsquedas, para quien enseña; 0 = lo normal
+	Disco   int64    // bytes que tienen que quedar libres para llevar una mesa; 0 = no se mira
 }
 
 // Ensenador es quien enseña con este ordenador. Uno por carpeta de datos.
 type Ensenador struct {
 	cfg    Config
 	equipo Equipo // lo mira Correr al empezar
+	// Los exámenes que se han intentado, por semana, y hasta cuándo no se intenta otro. Solo los toca Correr.
+	examenes  map[uint32]int
+	noExamino time.Time
+	noPudo    int // cuántas veces seguidas ha dicho que no puede, sin entregar nada entre medias. También solo de Correr
 
 	mu      sync.Mutex
 	e       Estado
@@ -259,6 +268,9 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 			}
 			continue
 		}
+		if x.examinar(ctx) {
+			continue
+		}
 		empezo := time.Now()
 		err := x.unaVuelta(ctx)
 		if ctx.Err() != nil {
@@ -267,6 +279,8 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 		espera := time.Duration(0)
 		var a *Averia
 		switch {
+		case errors.Is(err, errAMedias):
+			fallos, ultima = 0, time.Now()
 		case err == nil: // la carrera ha acabado, o se ha pausado
 			fallos, ultima = 0, time.Now()
 			if si, _ := x.mirarPausa(); x.cfg.Una && !si {
@@ -309,6 +323,9 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 	}
 	return ctx.Err()
 }
+
+// errAMedias: se deja la carrera sin que haya acabado, para examinar a la IA o para pasar a otra. Quien solo quiere enseñar en una, sigue.
+var errAMedias = errors.New("dejo la carrera a medias")
 
 // unaVuelta: preparar, buscar una carrera y enseñar en ella hasta que acabe. nil si acaba bien.
 func (x *Ensenador) unaVuelta(ctx context.Context) error {
@@ -451,7 +468,13 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 		defer t.Stop()
 		acaba = t.C
 	}
-	parado := false
+	var examen <-chan time.Time
+	if x.cfg.Examen != nil {
+		t := time.NewTicker(x.cfg.Examen.Cada())
+		defer t.Stop()
+		examen = t.C
+	}
+	parado, medias := false, false
 	for sigue := true; sigue; {
 		select {
 		case <-acaba:
@@ -470,9 +493,15 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 		case <-cambio:
 			parado, sigue = true, false
 			x.fase(Parando, "Entrego lo que tengo hecho y paro.")
+		case <-examen:
+			if x.tocaExamen(ctx) != nil {
+				parado, medias, sigue = true, true, false
+				x.fase(Parando, "Entrego lo que tengo hecho: toca ponerle nota a la IA.")
+				x.cfg.Registro.Printf("dejo un rato la carrera %s: me toca examinar a la IA", mesas[0].Carrera[:12])
+			}
 		case <-vigila.C:
 			if x.hayOtraMejor(ctx, mesas, &sinVer) {
-				parado, sigue = true, false
+				parado, medias, sigue = true, true, false
 				x.cfg.Registro.Printf("dejo la carrera %s: hay otra en la que conviene estar", mesas[0].Carrera[:12])
 			}
 		}
@@ -481,8 +510,18 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 		p.parar()
 	}
 	x.guardarHechas()
-	x.cambiar(func(e *Estado) { e.Fase, e.Detalle, e.Carrera = Buscando, "", nil })
+	entrego := false
+	x.cambiar(func(e *Estado) {
+		entrego = e.Carrera != nil && e.Carrera.Aportes+e.Carrera.Repasos > 0
+		e.Fase, e.Detalle, e.Carrera = Buscando, "", nil
+	})
+	if entrego {
+		x.noPudo = 0
+	}
 	x.cfg.Registro.Printf("el proceso que enseña ha salido con %d", p.codigo)
+	if medias {
+		return errAMedias
+	}
 	if parado {
 		return nil
 	}
@@ -494,6 +533,10 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 	case saleNoPuede:
 		if grave == "" {
 			grave = "Este ordenador no puede enseñar."
+		}
+		// Si aquí ya se ha enseñado, sí puede: lo normal es que otro programa haya ocupado la tarjeta. Se insiste, pero no sin fin.
+		if x.noPudo++; x.noPudo < maxNoPudo && (entrego || x.Estado().Total.Carreras > 0) {
+			return &Averia{Texto: "La tarjeta ha fallado, o le falta memoria porque la usa otro programa. Lo vuelvo a intentar solo.", Causa: errors.New(grave)}
 		}
 		return &Averia{Texto: grave + " " + otraCosa, Fija: true}
 	case saleFuera:
@@ -507,6 +550,9 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 	}
 	return fmt.Errorf("el proceso que enseña se ha cerrado (%v)", p.err)
 }
+
+// maxNoPudo son las veces seguidas que puede fallar una tarjeta que ya ha enseñado antes de darla por perdida.
+const maxNoPudo = 5
 
 // cadaVigia es cada cuánto se mira si conviene pasar a otra carrera.
 const cadaVigia = 5 * time.Minute
@@ -601,7 +647,11 @@ func (x *Ensenador) oirSuceso(s suceso) {
 	case "error":
 		x.cfg.Registro.Printf("dice el que enseña: %s", s.Texto)
 		if s.Texto != "" {
-			x.cambiar(func(e *Estado) { e.Error = s.Texto })
+			x.cambiar(func(e *Estado) {
+				if e.Fase != Parando { // lo que falle mientras se para no quiere decir nada
+					e.Error = s.Texto
+				}
+			})
 		}
 	case "fuera":
 		x.cfg.Registro.Printf("fuera de la carrera: %s", s.Motivo)

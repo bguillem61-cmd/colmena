@@ -63,6 +63,9 @@ type Config struct {
 	// contesta a personas. Dura hasta que Basta dice que sí.
 	Con   string
 	Basta func() bool
+	// Relevo se llama cuando toca contestar con otra IA, ya contestado todo lo de antes y antes de que Correr acabe: es el momento de abrirla. Una grande tarda minutos, y mientras tanto el equipo sigue en
+	// línea sin coger nada: las preguntas esperan en las puertas. Si no, a los 45 segundos lo darían por ausente. Puede ser nil.
+	Relevo func(context.Context)
 
 	Vigencias *vigencias.Seguidor // con qué modelo y qué ejercicios se trabaja en cada turno; nil = siempre los de red.json
 
@@ -241,6 +244,9 @@ func Nuevo(c Config) (*Nodo, error) {
 		}
 	}
 	n.puertas = nuevasPuertas(n)
+	if c.Vigencias != nil { // la hora que sabía el nodo de antes. Con el reloj de aquí atrasado, uno que empieza justo en el cambio creería que aún vale la IA de antes
+		n.puertas.mediana = c.Vigencias.Hora()
+	}
 	n.taller = nuevoTaller()
 	n.resp = nuevasRespuestas(n)
 	if n.c.Contesta {

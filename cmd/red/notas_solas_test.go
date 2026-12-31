@@ -1,0 +1,387 @@
+package main
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"colmena/interno/acciones"
+	"colmena/interno/examenes"
+	"colmena/interno/mejoras"
+	"colmena/interno/notas"
+	"colmena/interno/perfil"
+	vivas "colmena/interno/sillas"
+	"colmena/interno/sobre"
+	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
+)
+
+type puertaSorda struct{}
+
+func (puertaSorda) OfrecerDeDisco(string, string, string) {}
+func (puertaSorda) DejarDeOfrecer(string)                 {}
+
+func llaveDe(n string) *ecdsa.PrivateKey {
+	h := sha256.Sum256([]byte(n))
+	k, err := crypto.ToECDSA(h[:])
+	if err != nil {
+		panic(err)
+	}
+	return k
+}
+
+func cuentaDe(n string) string {
+	return strings.ToLower(sobre.Dir(crypto.PubkeyToAddress(llaveDe(n).PublicKey)))
+}
+
+// tribunal son tres servidores con los nueve puestos, que ya saben qué se examina de una semana.
+type tribunal struct {
+	t     *testing.T
+	red   perfil.Red
+	e     examenes.Encargo
+	p     examenes.Plazos
+	g     []*gestorSillas
+	orden []string // quién examina, por el orden del sorteo
+}
+
+func nuevoTribunal(t *testing.T, dia int64) *tribunal {
+	x := func(c string) string { return strings.Repeat(c, 64) }
+	b := &tribunal{t: t, red: perfil.Red{V: 1, Perfil: perfil.Perfiles["local"], CadenaID: 42161, Contratos: perfil.Contratos{Liquidador: "0x" + strings.Repeat("a1", 20), Genesis: 1_800_000_000}}}
+	b.red.Perfil.Dia = dia
+	b.red.Perfil.Ensenar = perfil.Ensenar{Parte: 700, Meta: 1000}
+	for i := range tipos.NumPuestos {
+		b.red.Puestos = append(b.red.Puestos, perfil.Puesto{Dir: cuentaDe(fmt.Sprint("puesto", i)), URL: fmt.Sprintf("http://127.0.0.1:%d/a%d", 1001+i%3, i+1)})
+	}
+	b.p = examenes.PlazosDe(b.red, 4)
+	b.e = examenes.Encargo{V: 1, Red: b.red.Contratos.Liquidador, Semana: 4, Carrera: x("c"), Apunte: x("d"), Huella: x("e"), Despues: x("2"), Ronda: b.p.Ronda(), Preguntas: 40}
+	u, por := map[common.Address]int64{}, map[string]string{}
+	for i := range 9 {
+		n := fmt.Sprint("equipo", i)
+		u[common.HexToAddress(cuentaDe(n))], por[cuentaDe(n)] = int64(100+i), n
+	}
+	for i := range 3 {
+		s := &servidor{reg: slog.New(slog.DiscardHandler)}
+		s.o.red, s.o.datos, s.o.notasSolas = b.red, t.TempDir(), true
+		var err error
+		if s.sil, err = vivas.Fijas(b.red); err != nil {
+			t.Fatal(err)
+		}
+		s.aprendido = mejoras.NuevaCustodia(mejoras.ConfigCustodia{Red: b.red, Dir: t.TempDir(), Puerta: puertaSorda{}, HTTP: http.DefaultClient, Puertas: func() []string { return nil }, Registro: s.reg})
+		s.abrirExamenes()
+		if err := s.examenes.Poner(b.e, sha256.Sum256([]byte("azar")), u); err != nil {
+			t.Fatal(err)
+		}
+		g := &gestorSillas{s: s}
+		for j := i; j < tipos.NumPuestos; j += 3 {
+			g.abiertas[j] = &sillaAbierta{}
+		}
+		b.g = append(b.g, g)
+	}
+	q, _ := b.g[0].s.examenes.De(4)
+	for _, c := range q.Orden {
+		b.orden = append(b.orden, por[c])
+	}
+	return b
+}
+
+// llega el examen del que ocupa ese lugar en el sorteo a unos servidores, y lo corrigen. hace: cuánto hace.
+func (b *tribunal) llega(lugar int, mejora int64, hace time.Duration, a ...int) {
+	b.t.Helper()
+	n := b.orden[lugar]
+	x := append(examenes.Cabeza{Encargo: b.e, Cuenta: cuentaDe(n)}.Linea(), []byte("\nlo de "+n+"\n")...)
+	f := examenes.Firmado{Cuenta: cuentaDe(n), Sha256: sobre.ID(x)}
+	var err error
+	if f.Firma, err = sobre.FirmarTexto(llaveDe(n), examenes.TextoAFirmar(b.e, f.Sha256)); err != nil {
+		b.t.Fatal(err)
+	}
+	for _, i := range a {
+		q := b.g[i].s.examenes
+		if err := q.Recibir(4, f, examenes.Comprimir(x), b.p.Abre+int64(lugar/3)*b.p.Tanda+1); err != nil {
+			b.t.Fatal(err)
+		}
+		if err := q.Corregir(b.t.Context(), func(_ context.Context, _ [32]byte, l [][]byte) (r []examenes.Corregido, _ error) {
+			for range l {
+				r = append(r, examenes.Corregido{Mejora: mejora})
+			}
+			return r, nil
+		}); err != nil {
+			b.t.Fatal(err)
+		}
+		// Cuánto hace que llegó se cambia en su fichero, y se vuelve a abrir.
+		f := filepath.Join(b.g[i].s.carpetaRed(), "examenes", "4", "semana.json")
+		var s examenes.Semana
+		c, err := os.ReadFile(f)
+		if err == nil {
+			err = json.Unmarshal(c, &s)
+		}
+		for _, r := range s.Tengo {
+			if r.Cuenta == cuentaDe(n) {
+				r.Visto = time.Now().Add(-hace).UnixMilli()
+			}
+		}
+		if c, _ = json.Marshal(s); err == nil {
+			err = os.WriteFile(f, c, 0o600)
+		}
+		if err != nil {
+			b.t.Fatal(err)
+		}
+		b.g[i].s.abrirExamenes()
+	}
+}
+
+// propone una nota el servidor i, con los exámenes de esos lugares, y la deja a mano del servidor j.
+func (b *tribunal) propone(i, j int, ahora int64, lugares ...int) (notas.Nota, acciones.Accion) {
+	b.t.Helper()
+	s, _ := b.g[i].s.examenes.De(4)
+	var l []*examenes.Recibido
+	for _, k := range lugares {
+		l = append(l, s.Tengo[slices.IndexFunc(s.Tengo, func(r *examenes.Recibido) bool { return s.Lugar(r.Cuenta) == k })])
+	}
+	base := fmt.Sprintf("http://127.0.0.1:%d", 1001+i)
+	a, err := b.g[i].escribirNota(s, l, base, rondaDeNota(b.p, ahora, b.red.Perfil.Dia).caduca)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	x, err := b.g[i].s.aprendido.Leer(a.Nota.Sha256)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	n, err := notas.Leer(x)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	p, err := b.g[i].s.aprendido.Leer(n.Examen)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if err := b.g[j].s.aprendido.ConservarNota(x, p); err != nil {
+		b.t.Fatal(err)
+	}
+	return n, *a
+}
+
+func (b *tribunal) dice(j int, n notas.Nota, a acciones.Accion, ahora int64, ya bool) string {
+	if err := b.g[j].esLaNotaQueToca(b.t.Context(), n, a, ahora, ya); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// Un puesto firma sin que se la permitan la nota que sale de los exámenes que tocan, y ninguna otra: ni callándose uno, ni antes de tiempo, ni de otra cosa, ni escrita de otra manera.
+func TestSoloSeFirmaLaNotaQueToca(t *testing.T) {
+	const dia = 600
+	b := nuevoTribunal(t, dia)
+	pronto, tarde := b.p.Abre+60, b.p.Abre+b.p.Tanda+60
+	espera := func(que, dice, quiero string) {
+		t.Helper()
+		if quiero == "" && dice != "" || !strings.Contains(dice, quiero) {
+			t.Errorf("%s: dice «%s» y se esperaba «%s»", que, dice, quiero)
+		}
+	}
+	for i, m := range []int64{500, 100_000, 700} {
+		b.llega(i, m, time.Hour, 0, 1)
+	}
+	n, a := b.propone(0, 1, pronto, 0, 1, 2)
+	if n.Mejora != 700 {
+		t.Error("la nota no es la del medio: ", n.Mejora)
+	}
+	espera("la que toca", b.dice(1, n, a, pronto, false), "")
+	// Se calla uno, para que salga más.
+	x, y := b.propone(0, 1, pronto, 1, 2)
+	espera("con dos, antes de tiempo", b.dice(1, x, y, pronto, false), "le falta el examen")
+	x, y = b.propone(0, 1, b.p.Cierra, 1, 2)
+	espera("con dos, al final, habiendo tres", b.dice(1, x, y, b.p.Cierra, false), "le falta el examen de "+cuentaDe(b.orden[0]))
+	b.llega(4, 90_000, time.Hour, 0, 1)
+	x, y = b.propone(0, 1, tarde, 1, 2, 4)
+	espera("cambiando uno por otro que va detrás", b.dice(1, x, y, tarde, false), "le falta el examen de "+cuentaDe(b.orden[0]))
+	// A quien no sabía de ese examen no se le puede pedir que lo eche en falta, pero sí que se haya esperado.
+	c := nuevoTribunal(t, dia)
+	c.llega(1, 5, time.Hour, 0, 1)
+	c.llega(2, 6, time.Hour, 0, 1)
+	x, y = c.propone(0, 1, pronto, 1, 2)
+	espera("con dos y sin esperar al tercero", c.dice(1, x, y, pronto, false), "todavía hay que esperar")
+	espera("pasado el plazo, con dos", c.dice(1, x, y, tarde, false), "todavía hay que esperar")
+	x, y = c.propone(0, 1, c.p.Cierra, 1, 2)
+	espera("al final, con dos", c.dice(1, x, y, c.p.Cierra, false), "")
+	c.llega(0, 7, 0, 1)
+	espera("el que acaba de llegar no se exige", c.dice(1, x, y, c.p.Cierra, false), "")
+	c.llega(5, 7, time.Hour, 0, 1)
+	x, y = c.propone(0, 1, tarde, 1, 2, 5)
+	espera("pasado el plazo, los tres que hay", c.dice(1, x, y, tarde, false), "")
+	// De otra cosa.
+	for que, cambia := range map[string]func(*notas.Nota){
+		"de otra carrera":                func(n *notas.Nota) { n.Carrera = strings.Repeat("9", 64) },
+		"hasta otro paso":                func(n *notas.Nota) { n.Apunte = strings.Repeat("9", 64) },
+		"con otras preguntas":            func(n *notas.Nota) { n.Ronda++ },
+		"comparada con otra cosa":        func(n *notas.Nota) { n.Antes = strings.Repeat("9", 64) },
+		"de lo que ha aprendido otro":    func(n *notas.Nota) { n.Despues = strings.Repeat("9", 64) },
+		"de una semana que nadie espera": func(n *notas.Nota) { n.Semana = 7 },
+	} {
+		mala := n
+		cambia(&mala)
+		if b.dice(1, mala, a, pronto, false) == "" {
+			t.Error("firma una ", que)
+		}
+	}
+	// Escrita de otra manera.
+	for que, cambia := range map[string]func(*acciones.Accion){
+		"con otro motivo":      func(a *acciones.Accion) { a.Motivo = "entra en mi página" },
+		"que caduca más tarde": func(a *acciones.Accion) { a.Caduca = a.Caduca.Add(time.Hour) },
+		"tras un veto":         func(a *acciones.Accion) { a.TrasVeto = true },
+	} {
+		mala := a
+		cambia(&mala)
+		if b.dice(1, n, mala, pronto, false) == "" {
+			t.Error("firma una ", que)
+		}
+	}
+	mala := n
+	mala.Donde = "https://otro.example/" + n.Examen
+	espera("con el examen en otro sitio", b.dice(1, mala, a, pronto, false), "no está escrita como")
+	// Ya anunciada por los demás. Da igual cómo esté escrita, pero no lo que dice: ni en eso pueden ponerse de acuerdo seis.
+	anunciada := func(x notas.Nota) acciones.Accion {
+		return acciones.Accion{Nota: &acciones.Nota{Semana: x.Semana, Sha256: sobre.ID(x.Fichero()), Direccion: "https://otro.example/n"}}
+	}
+	espera("anunciada, sin haberla visto antes", b.dice(1, n, anunciada(n), pronto, true), "")
+	x = n
+	x.Ronda++
+	espera("anunciada, y no es la que toca", b.dice(1, x, anunciada(x), pronto, true), "no se ha examinado lo que toca")
+	x, _ = b.propone(0, 1, b.p.Cierra, 1, 2)
+	espera("anunciada, callándose uno que aquí se conocía de hace mucho", b.dice(1, x, anunciada(x), b.p.Cierra, true), "le falta el examen de "+cuentaDe(b.orden[0]))
+	d := nuevoTribunal(t, dia)
+	d.llega(1, 5, time.Hour, 0, 1)
+	d.llega(2, 6, time.Hour, 0, 1)
+	x, _ = d.propone(0, 1, pronto, 1, 2)
+	espera("anunciada antes de tiempo", d.dice(1, x, anunciada(x), pronto, true), "todavía hay que esperar")
+	d.llega(0, 7, time.Since(time.Unix(d.p.Cierra-dia/2, 0)), 0, 1)
+	espera("anunciada cuando el que falta llevaba aquí medio DIA", d.dice(1, x, anunciada(x), d.p.Cierra, true), "")
+	espera("y cuando llevaba dos", d.dice(1, x, anunciada(x), d.p.Cierra+2*dia, true), "le falta el examen de "+cuentaDe(d.orden[0]))
+}
+
+// Un examen de alguien a quien no le ha llegado el turno no entra en ninguna nota.
+func TestNoEntraQuienNoTocaba(t *testing.T) {
+	b := nuevoTribunal(t, 600)
+	for _, i := range []int{0, 1, 2} {
+		b.llega(i, 5, time.Hour, 0)
+	}
+	// Uno de más atrás, que solo ha cogido el servidor que propone.
+	b.llega(8, 5, time.Hour, 0)
+	n, a := b.propone(0, 1, b.p.Abre+60, 0, 1, 8)
+	if d := b.dice(1, n, a, b.p.Abre+60, false); !strings.Contains(d, "no le tocaba") {
+		t.Error("admite uno al que no le tocaba: ", d)
+	}
+	// Los que faltaban aquí se cogen del propio paquete de la nota.
+	n, a = b.propone(0, 2, b.p.Abre+60, 0, 1, 2)
+	if d := b.dice(2, n, a, b.p.Abre+60, false); d != "" {
+		t.Error("no firma la buena por no haber visto antes los exámenes: ", d)
+	}
+	if s, _ := b.g[2].s.examenes.De(4); len(s.Tengo) != 3 {
+		t.Error("no se queda con los exámenes que traía la nota: ", len(s.Tengo))
+	}
+}
+
+func TestLasRondasDeUnaNota(t *testing.T) {
+	for _, dia := range []int64{48, 86400} {
+		b := nuevoTribunal(t, dia)
+		primeros, antes := map[int]bool{}, int64(0)
+		for ahora := b.p.Abre; ahora < b.p.Tope; ahora += dia {
+			r := rondaDeNota(b.p, ahora, dia)
+			if r.caduca > b.p.Tope || r.caduca <= ahora || r.caduca < antes {
+				t.Fatalf("a los %d DIA la ronda es %+v", (ahora-b.p.Abre)/dia, r)
+			}
+			antes = r.caduca
+			ocupados := map[int]bool{}
+			for i := range tipos.NumPuestos {
+				ocupados[r.lugar(4, i)] = true
+				if r.lugar(4, i) == 0 {
+					primeros[i] = true
+				}
+			}
+			if len(ocupados) != tipos.NumPuestos {
+				t.Fatal("dos puestos con el mismo lugar")
+			}
+		}
+		if len(primeros) < 5 {
+			t.Error("empieza casi siempre el mismo: ", primeros)
+		}
+	}
+}
+
+// Si otro puesto examina otra cosa, se vuelve a mirar aquí, de vez en cuando. No se copia lo del otro.
+func TestSiOtroPuestoExaminaOtraCosaSeVuelveAMirar(t *testing.T) {
+	b := nuevoTribunal(t, 600)
+	g := b.g[0]
+	dice := func(e examenes.Encargo) {
+		g.deNotas.listas, g.deNotas.repaso = map[string]examenes.Lista{"otro": {Examenes: []examenes.EnLista{{Encargo: e}}}}, map[uint32]time.Time{}
+	}
+	dice(b.e)
+	if g.discrepa(4) {
+		t.Error("dicen lo mismo")
+	}
+	otra := b.e
+	otra.Despues = strings.Repeat("9", 64)
+	dice(otra)
+	if g.discrepa(3) || !g.discrepa(4) {
+		t.Error("no ve que en la semana 4 se examina otra cosa")
+	}
+	if g.discrepa(4) {
+		t.Error("lo mira sin parar")
+	}
+	g.deNotas.repaso[4] = time.Now().Add(-time.Hour)
+	if !g.discrepa(4) {
+		t.Error("no lo vuelve a mirar nunca")
+	}
+	otra.Semana = 5 // una de la que aquí no consta nada
+	dice(otra)
+	if !g.discrepa(5) {
+		t.Error("no hace caso de una semana que examinan otros")
+	}
+	if s, _ := g.s.examenes.De(4); s.Encargo != b.e {
+		t.Error("copia lo de otro puesto")
+	}
+}
+
+// Un puesto malo que enseña firmada una nota distinta cada vez no hace esperar a los demás más que un rato, ni les hace repetir una cuenta por cada una.
+func TestUnPuestoMaloNoRetrasaLaNota(t *testing.T) {
+	b := nuevoTribunal(t, 600)
+	r := rondaDeNota(b.p, b.p.Abre+60, 600)
+	ensena := func(quien int, caduca int64, base string, mejoras ...int64) (v acciones.Visto) {
+		for _, m := range mejoras {
+			n := notas.Nota{V: 1, Red: b.e.Red, Semana: 4, Carrera: b.e.Carrera, Apunte: b.e.Apunte, Despues: b.e.Despues, Ronda: b.e.Ronda, Examen: strings.Repeat("7", 64), Donde: base + "/x", Mejora: m}
+			v.Acciones = append(v.Acciones, acciones.Apunte{Accion: laAccion(n, base, caduca), Firma: "0x1"})
+		}
+		return v
+	}
+	base := func(i int) string { return b.g[0].baseDe(i) }
+	var vistos [tipos.NumPuestos]acciones.Visto
+	vistos[1] = ensena(1, r.caduca, base(1), 1, 2, 3, 4, 5, 6, 7) // el malo
+	vistos[2] = ensena(2, r.caduca, base(2), 700)
+	vistos[5] = ensena(5, r.caduca, base(2), 700)              // firma la misma
+	vistos[7] = ensena(7, r.caduca-1, base(7), 8)              // de otra ronda
+	vistos[8] = ensena(8, r.caduca, "https://otro.example", 9) // en un sitio que no es de ningún puesto
+	l := b.g[0].deOtros(vistos, 4, r)
+	if len(l) != 2 {
+		t.Errorf("mira %d notas, y son dos: una de cada puesto que enseña alguna que valga", len(l))
+	}
+	if q := []int{r.lugar(4, 1), r.lugar(4, 2)}; len(l) == 2 && (l[0].Nota.Direccion[:len(base(1))] == base(1)) != (q[0] < q[1]) {
+		t.Error("no va primero la del que propone antes en esta ronda")
+	}
+	for lugar := range tipos.NumPuestos {
+		toca := time.Duration(lugar) * r.turno
+		if r.propone(lugar, false, toca-1) || !r.propone(lugar, false, toca) || r.propone(lugar, true, toca) || !r.propone(lugar, true, toca+3*r.turno) {
+			t.Errorf("en el lugar %d no propone cuando le toca", lugar)
+		}
+	}
+}

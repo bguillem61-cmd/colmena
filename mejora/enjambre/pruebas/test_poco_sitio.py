@@ -21,7 +21,7 @@ def test_borra_los_aportes_viejos_y_sigue(sitio, monkeypatch):  # noqa: F811
     poco = {"si": False}
     de_verdad = shutil.disk_usage
     monkeypatch.setattr(rl, "POCO", 1 << 40)
-    monkeypatch.setattr(rl.shutil, "disk_usage", lambda d: SimpleNamespace(free=1 if poco["si"] else 1 << 50) if poco else de_verdad(d))
+    monkeypatch.setattr(rl.shutil, "disk_usage", lambda d: SimpleNamespace(free=1 << 30 if poco["si"] else 1 << 50) if poco else de_verdad(d))
     a = sitio.crear(pasos_max=400, segundos=0.25, copia_cada=2, atraso=1, repasar=1.0, relevo={"repaso_plazo": PLAZO, "copia": 0.1})
     b = sitio.mesa("b", de=[a])
     es = sitio.equipos(a, 2)
@@ -69,7 +69,7 @@ def test_de_un_aporte_no_queda_en_la_memoria_lo_que_ocupa(sitio):  # noqa: F811
 def con_poco_disco(sitio, monkeypatch, pasos):
     """Una mesa que sigue a otra y que ya ha borrado lo que mandaron los equipos al principio. Parada, para tocarla por dentro."""
     monkeypatch.setattr(rl, "POCO", 1 << 40)
-    monkeypatch.setattr(rl.shutil, "disk_usage", lambda d: SimpleNamespace(free=1))
+    monkeypatch.setattr(rl.shutil, "disk_usage", lambda d: SimpleNamespace(free=1 << 30))
     a = sitio.crear(pasos_max=60, segundos=0.25, copia_cada=2, atraso=1, repasar=1.0, relevo={"repaso_plazo": 2, "copia": 0.1})
     b, es = sitio.mesa("b", de=[a]), sitio.equipos(a, 2)
     hasta(lambda: b.mesa.paso >= pasos, f"{pasos} pasos", 60)

@@ -42,7 +42,7 @@ def sha_fichero(ruta) -> str:
 
 
 def guardar(ruta, texto: str) -> None:
-    """Escribe entero o nada: primero en un fichero aparte y luego lo cambia de nombre.
+    """Escribe entero o nada: primero en un fichero aparte y luego lo cambia de nombre. Si no cabe, lo que había se queda como estaba.
 
     Las carpetas montadas de una máquina alquilada pueden no saber cambiar nombres: entonces se escribe directamente.
     """
@@ -52,6 +52,10 @@ def guardar(ruta, texto: str) -> None:
     try:
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             f.write(texto)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+    try:
         os.replace(tmp, ruta)
     except OSError:
         with open(ruta, "w", encoding="utf-8", newline="\n") as f:

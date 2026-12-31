@@ -169,15 +169,19 @@ class Mesa(ventana.Carpeta):
             for x in fo.leer_jsonl(self.dir / "repartos.jsonl"):
                 if self.paso - self.a["atraso"] <= x["paso"] <= self.paso:
                     self.repartidos.setdefault(x["paso"], {}).update({j: {"equipo": x["equipo"], "hecho": False, "desde": time.monotonic()} for j in x["js"]})
-        for f in sorted((self.dir / "aportes").glob(f"{self.paso:06d}-*.sobre")):  # lo que ya había llegado de este paso antes de apagarse
-            cab, carga = pq.abrir_sobre(f.read_bytes())
-            self.aportes.append(self._medir(cab, carga, f.name))
-            for h in cab["huecos"]:
-                self.repartidos.setdefault(cab["paso"], {})[h["j"]] = {"equipo": cab["equipo"], "hecho": True, "desde": 0.0}
+        self._lo_que_habia()
         if self.paso or self.repartidos[self.paso]:  # ya había empezado: el reloj sigue
             self.abierto = time.monotonic()
         if not e.exists():
             self._guardar()
+
+    def _lo_que_habia(self) -> None:
+        """Lo que ya había llegado de este paso antes de apagarse."""
+        for f in sorted((self.dir / "aportes").glob(f"{self.paso:06d}-*.sobre")):
+            cab, carga = pq.abrir_sobre(f.read_bytes())
+            self.aportes.append(self._medir(cab, carga, f.name))
+            for h in cab["huecos"]:
+                self.repartidos.setdefault(cab["paso"], {})[h["j"]] = {"equipo": cab["equipo"], "hecho": True, "desde": 0.0}
 
     # --- Quién está ---
 
@@ -192,11 +196,14 @@ class Mesa(ventana.Carpeta):
             self._suceso("entra" if nuevo else "vuelve", nombre)
         return q
 
+    def _linea_en(self, fichero: str, o: dict) -> None:
+        with open(self.dir / f"{fichero}.jsonl", "a", encoding="utf-8") as f:
+            f.write(fo.linea(o) + "\n")
+
     def _suceso(self, que: str, nombre: str, **mas) -> None:
         """Todo lo que pasa, con su hora: de aquí sale después si algo se paró, quién aportó y cuándo (hechos.py)."""
         ya = self.usados + (time.monotonic() - self.abierto if self.abierto else 0.0)
-        with open(self.dir / "sucesos.jsonl", "a", encoding="utf-8") as f:
-            f.write(fo.linea({"hora": round(time.time(), 2), "reloj": round(ya, 1), "paso": self.paso, "que": que, "equipo": nombre} | mas) + "\n")
+        self._linea_en("sucesos", {"hora": round(time.time(), 2), "reloj": round(ya, 1), "paso": self.paso, "que": que, "equipo": nombre} | mas)
         if que != "aporte":
             print(f"{nombre}: {que}{' ' + str(mas) if mas else ''} (minuto {ya / 60:.1f})", flush=True)
 
@@ -237,8 +244,7 @@ class Mesa(ventana.Carpeta):
                 ya[j] = {"equipo": nombre, "hecho": False, "desde": ahora}
                 dados.append({"j": j, "i": self.base + j})
             if dados:
-                with open(self.dir / "repartos.jsonl", "a", encoding="utf-8") as f:
-                    f.write(fo.linea({"paso": self.paso, "base": self.base, "equipo": nombre, "js": [h["j"] for h in dados]}) + "\n")
+                self._linea_en("repartos", {"paso": self.paso, "base": self.base, "equipo": nombre, "js": [h["j"] for h in dados]})
             acaba = max(0.0, 60 * self.a["minutos"] - self.usados - (ahora - self.abierto)) if self.a["minutos"] else None
             return {"fin": False, "paso": self.paso, "huecos": dados, "repaso": repaso, "quedan": acaba} | self._huella()
 
@@ -417,8 +423,7 @@ class Mesa(ventana.Carpeta):
         lr = pq.ritmo(self.paso, self.usados, a)
         self.x, norma, k = self._avanzar(self.x, self.opt, g, ejercicios, lr)
         self.historia.append({"lr": lr, "aportes": usados})
-        with open(self.dir / "historia.jsonl", "a", encoding="utf-8") as f:
-            f.write(fo.linea(self.historia[-1]) + "\n")
+        self._linea_en("historia", self.historia[-1])
         cambio = pq.empaquetar(self.x if a["bits_bajada"] == 32 else self.x - self.pub, a["bits_bajada"])
         d = pq.desempaquetar(cambio, self.n, a["bits_bajada"])
         self.pub = d if a["bits_bajada"] == 32 else self.pub + d
@@ -440,8 +445,7 @@ class Mesa(ventana.Carpeta):
             self._copiar()
         linea |= {"huella": self.viejos[self.paso][1], "mesa": round(time.monotonic() - t0, 2)}
         self._guardar()
-        with open(self.dir / "diario.jsonl", "a", encoding="utf-8") as f:
-            f.write(fo.linea(linea) + "\n")
+        self._linea_en("diario", linea)
         self.abierto = time.monotonic()
         print(f"paso {linea['paso']}: {ejercicios} ejercicios de {len(linea['equipos'])} equipos en {t:.0f} s, aciertos {linea['aciertos']:.2f}, "
               f"k {k:.2f}, huella {linea['huella'][:12]}{', APARTADO: ' + str(linea['apartados']) if linea['apartados'] else ''}", flush=True)
@@ -532,9 +536,8 @@ class Mesa(ventana.Carpeta):
                 self.aportes = [x for x in self.aportes if x["cab"]["equipo"] != fuera]
                 if self.a["deshacer"] == "si":
                     self._deshacer(fuera)
-            with open(self.dir / "repasos.jsonl", "a", encoding="utf-8") as f:
-                f.write(fo.linea({"id": r["id"], "de": r["equipo"], "por": nombre, "bien": bien, "coseno": round(coseno, 5), "razon": round(razon, 4) if nh else None,
-                                  "cambiadas": cab["cambiadas"], "notas_iguales": cab["notas_iguales"], "fuera": fuera}) + "\n")
+            self._linea_en("repasos", {"id": r["id"], "de": r["equipo"], "por": nombre, "bien": bien, "coseno": round(coseno, 5), "razon": round(razon, 4) if nh else None,
+                                       "cambiadas": cab["cambiadas"], "notas_iguales": cab["notas_iguales"], "fuera": fuera})
             print(f"repaso de {r['equipo']} por {nombre}: {'bien' if bien else 'NO CUADRA'}, coseno {coseno:.4f}, fichas cambiadas {cab['cambiadas']:.3f}"
                   + (f". FUERA: {fuera}" if fuera else ""), flush=True)
             return {"bien": True}
@@ -546,8 +549,11 @@ class Mesa(ventana.Carpeta):
             e = self.esperar_paso(-1, 0)
         return e | super().ficheros()
 
-    def esperar_paso(self, desde: int, espera: float, sigue=lambda: True) -> dict:
-        """`sigue`: si quien pregunta sigue ahí."""
+    def esperar_paso(self, desde: int, espera: float, sigue=lambda: True, prisa=True) -> dict:
+        """`sigue`: si quien pregunta sigue ahí. Sin `prisa` no se le avisa: mira una vez, al rato. Cien que esperan, despertándose a la vez con cada cosa que pasa, frenan a los demás."""
+        if not prisa and self.paso <= desde and espera > 0:
+            time.sleep(min(espera, 5.0))
+            espera = 0.0
         fin = time.monotonic() + min(espera, 25)
         with self.ojo:
             while not self.fin and self.paso <= desde and (queda := fin - time.monotonic()) > 0 and sigue():
@@ -583,7 +589,7 @@ class Mesa(ventana.Carpeta):
         if ruta == "/config":
             return self.conf
         if ruta == "/paso":
-            return self.esperar_paso(int(q.get("desde", -1)), float(q.get("espera", 0)), q.get("sigue", lambda: True))
+            return self.esperar_paso(int(q.get("desde", -1)), float(q.get("espera", 0)), q.get("sigue", lambda: True), q.get("prisa", True))
         if ruta == "/anadido":
             with self.ojo:
                 p = int(q.get("paso", self.paso))

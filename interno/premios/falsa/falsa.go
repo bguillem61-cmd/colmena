@@ -227,3 +227,12 @@ func (c *Carrera) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	}
 }
+
+// Escritos son los nombres de los ficheros con lo que escribieron los equipos.
+func (c *Carrera) Escritos() (l []string) {
+	es, _ := os.ReadDir(filepath.Join(c.Dir, premios.DRespuestas))
+	for _, e := range es {
+		l = append(l, e.Name())
+	}
+	return l
+}

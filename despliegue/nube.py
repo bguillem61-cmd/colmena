@@ -17,7 +17,7 @@ se guarda fuera del repositorio.
 import base64, gzip, hashlib, hmac, ipaddress, json, os, pathlib, re, secrets, ssl, sys, time, urllib.error, urllib.request
 
 AQUI = pathlib.Path(__file__).resolve().parent
-ESTADO = pathlib.Path(os.environ.get("RED_ESTADO", "/root/herr/secretos/servidores.json"))
+ESTADO = pathlib.Path(os.environ.get("RED_ESTADO") or pathlib.Path(os.environ.get("RED_SECRETOS", "/root/herr/secretos"), "servidores.json"))  # donde lo busca ensayo.py
 CONF = json.loads(pathlib.Path(os.environ.get("RED_CONF", AQUI / "servidores.json")).read_text())
 
 

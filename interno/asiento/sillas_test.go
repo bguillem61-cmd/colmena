@@ -155,6 +155,49 @@ func TestPuestoCambiaEnMediaEpoca(t *testing.T) {
 	}
 }
 
+// Quien ocupa un puesto dos meses después de que se fuera su dueño compara con los demás todas las semanas que hay sin pagar. Los que ya no existen no rechazan: no contestan. Se espera a cada uno una vez, no
+// una por semana.
+func TestLosMudosNoRetrasanAlNuevo(t *testing.T) {
+	b := nuevoBanco(t, reglasPropias)
+	b.conf = func(_ int, c *Config) { c.Tiempos.Firmar, c.Tiempos.Peticion = time.Second, time.Second }
+	nodos := b.nodos(3)
+	b.epoca(0, nodos)
+	desde, _ := b.r.Reglas.Turnos(9)
+	b.reloj.en(b.r.Reglas.InicioTurno(desde)+2, 0)
+	for _, i := range []int{6, 7, 8} {
+		b.mudo[i].Store(true)
+	}
+	b.ocupar(2, "nueva")
+	b.anunciar(2)
+	antes := b.esperan[7].Load()
+	f, err := b.as[2].mirarCadena(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.as[2].preparar(t.Context(), f); err != nil || !b.as[2].lista.Load() {
+		t.Fatalf("no se ha puesto al día: %v %s", err, js(b.as[2].Estado().Problemas))
+	}
+	if n := b.esperan[7].Load() - antes; n > 4 {
+		t.Errorf("a uno que no contesta se le ha esperado %d veces", n)
+	}
+	// A quien se le acaba el tiempo a él no le han dejado de contestar los demás.
+	b.reloj.mas(time.Duration(b.r.Red.Perfil.Dia) * time.Second)
+	c, fin := context.WithTimeout(t.Context(), time.Nanosecond)
+	b.as[2].copiarEpoca(c, 0)
+	fin()
+	if n := b.as[2].copiarEpoca(t.Context(), 0); n != 5 {
+		t.Errorf("contestan cinco y cuenta %d", n)
+	}
+	// Y si vuelve, se le vuelve a preguntar enseguida.
+	for _, i := range []int{6, 7, 8} {
+		b.mudo[i].Store(false)
+	}
+	b.reloj.mas(time.Duration(b.r.Red.Perfil.Dia) * time.Second)
+	if n := b.as[2].copiarEpoca(t.Context(), 0); n != 8 {
+		t.Errorf("han vuelto todos y contestan %d", n)
+	}
+}
+
 // Con menos de otros cinco puestos contestando, el recién sentado no puede saber si le falta algo: no firma.
 func TestPuestoNuevoEsperaALosDemas(t *testing.T) {
 	b := nuevoBanco(t, reglasPropias)
