@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"time"
 
@@ -315,6 +316,16 @@ func (a *Asiento) pagada(ms int64) bool {
 	}
 	s, _, err := a.alm.epoca(e)
 	return err == nil && s.Estado == ePagada
+}
+
+// corte dice, en milésimas, desde cuándo no entra nada más en las cuentas de la semana de ese momento.
+func (a *Asiento) corte(ms int64) int64 {
+	e, ok := a.r.EpocaEn(ms / 1000)
+	if !ok {
+		return math.MaxInt64
+	}
+	_, _, corte := tramoDe(a.r, e)
+	return corte
 }
 
 // Cobra dice si una cuenta puede ganar algo por enseñar.

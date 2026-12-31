@@ -252,20 +252,21 @@ func (a *Asiento) ParaSeguir(ctx context.Context) (carrera, huella string, paso 
 // diasParaSeguir son los DIA que puede llevar parada una carrera para que la siguiente parta de ella.
 const diasParaSeguir = 14
 
-// EnsenadoPagadoHasta es hasta qué momento, en milésimas, están pagados los pasos de una carrera, según las últimas semanas cerradas. 0 si no se le ha pagado ninguno.
-func (a *Asiento) EnsenadoPagadoHasta(ctx context.Context, id string) int64 {
+// UltimoPagado es el último apunte con el que se ha pagado una carrera, según las cuentas de las últimas semanas cerradas. Vacío si no se le ha pagado nada, o si no se consigue saber.
+func (a *Asiento) UltimoPagado(ctx context.Context, id string) string {
 	if a.c.Cadena == nil {
-		return 0
+		return ""
 	}
 	c, fin := context.WithTimeout(ctx, a.t.Peticion)
 	e, err := a.c.Cadena.ProximaEpoca(c)
 	fin()
 	for n := 0; err == nil && e > 0 && n < semanasFirmes; n++ {
-		if e--; a.PagadaPorEnsenar(ctx, e) == id {
-			return 1000 * a.r.FinEpoca(e)
+		e--
+		if r, err := a.cuentasPagadas(ctx, e); err == nil && r.Ensenado != nil && r.Ensenado.Carrera == id {
+			return r.Ensenado.Ultimo
 		}
 	}
-	return 0
+	return ""
 }
 
 // semanasFirmes son las que se miran: los registros de una carrera se guardan un mes.

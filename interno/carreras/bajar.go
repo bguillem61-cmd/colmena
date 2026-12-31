@@ -529,7 +529,7 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 	var quiero []premios.Escrito
 	r := k.registros()
 	for i, e := range r.Cadena {
-		if g.guarda(e.Ms) {
+		if g.guarda(k, e.Ms) {
 			quiero = append(quiero, (&premios.Registros{Conf: r.Conf, Cadena: r.Cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1)...)
 		}
 	}
@@ -586,7 +586,7 @@ func (g *Guarda) limpiar() {
 			continue
 		}
 		for i, e := range cadena {
-			if g.guarda(e.Ms) {
+			if g.guarda(k, e.Ms) {
 				break // van por orden
 			}
 			for _, x := range (&premios.Registros{Cadena: cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1) {

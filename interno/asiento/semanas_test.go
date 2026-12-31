@@ -284,22 +284,28 @@ func TestTrasUnApagonLargo(t *testing.T) {
 	}
 }
 
-// Los trabajos firmados se guardan 30 DIA desde que se cierra la semana. Su resumen, siempre: también el de las semanas sin nadie.
+// Los trabajos firmados se guardan 30 DIA desde que se cierra la semana, o uno si queda poco disco. Su resumen, siempre: también el de las semanas sin nadie.
 func TestLosResumenesNoSeBorran(t *testing.T) {
+	t.Run("con sitio", func(t *testing.T) { losResumenesNoSeBorran(t, false, 30, 32) })
+	t.Run("con poco disco", func(t *testing.T) { losResumenesNoSeBorran(t, true, 1, 5) })
+}
+
+func losResumenesNoSeBorran(t *testing.T, poco bool, desde, hasta float64) {
 	b := nuevoBanco(t)
+	b.poco.Store(poco)
 	dia := b.r.Red.Perfil.Dia
 	b.epoca(0, b.nodos(3))
 	b.madurar(1)
 	b.alDia(2)
 	cerrada, _, _ := b.as[0].alm.epoca(0)
-	if quedan, _ := b.as[0].alm.lista(bFinales, 0, 0, 1000); len(quedan) < 21 {
+	if quedan, _ := b.as[0].alm.lista(bFinales, 0, 0, 1000); len(quedan) < 21 && !poco {
 		t.Fatal("la época 0 aún se puede rehacer entera")
 	}
 	for i := 0; ; i++ {
 		b.pasos(1, time.Duration(dia/2)*time.Second)
 		s, _, _ := b.as[0].alm.epoca(0)
 		pasados := float64(b.reloj.ahora().UnixMilli()-cerrada.Ms) / 1000 / float64(dia)
-		if s.Borrada && pasados < 30 || !s.Borrada && pasados > 32 {
+		if s.Borrada && pasados < desde || !s.Borrada && pasados > hasta || s.Borrada && s.Estado != ePagada {
 			t.Fatalf("borrada %v a los %.1f DIA", s.Borrada, pasados)
 		}
 		if s.Borrada {

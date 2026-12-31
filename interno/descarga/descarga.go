@@ -72,6 +72,22 @@ func Modelo(ctx context.Context, datos string, man tipos.Manifiesto, avance func
 // Libre dice cuántos bytes quedan libres en el disco de una carpeta.
 func Libre(dir string) (uint64, error) { return espacioLibre(dir) }
 
+// Reserva es lo que los registros de lo que se enseña dejan siempre libre en ese disco: la octava parte, y entre 5 y 8 GB. Con menos de 4 libres un puesto ya no admite a gente nueva
+// (asiento.Limites), y eso no puede pasar por culpa de lo que se guarda aquí.
+func Reserva(dir string) int64 {
+	const menos, mas = 5 << 30, 8 << 30
+	if t, err := tamanoDisco(dir); err == nil && t > 0 {
+		return int64(min(max(t/8, menos), mas))
+	}
+	return mas
+}
+
+// QuedaPoco dice si a ese disco le falta poco para llegar a la reserva: es hora de borrar antes lo que ya no hace falta aquí.
+func QuedaPoco(dir string) bool {
+	n, err := espacioLibre(dir)
+	return err == nil && n < uint64(Reserva(dir)/2*3)
+}
+
 // Parche baja la mejora del manifiesto. Devuelve "" si el modelo no lleva ninguna.
 func Parche(ctx context.Context, datos string, man tipos.Manifiesto, avance func(hechos, total int64)) (string, error) {
 	return ParcheDe(ctx, nuevoHTTP(), datos, man, nil, avance)

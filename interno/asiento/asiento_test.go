@@ -82,6 +82,7 @@ type banco struct {
 	dir     string
 	cerrada int64 // DIA hasta que la moneda se abre sola; 0 = nace abierta
 	conf    func(i int, c *Config)
+	poco    atomic.Bool // queda poco disco
 	reg     *slog.Logger
 	diario  *bytes.Buffer
 }
@@ -170,7 +171,7 @@ func (b *banco) abrir(i int) {
 	ti.Paso = 50 * time.Millisecond
 	l := LimitesNormales(b.r.Red.Perfil)
 	l.MinLibre = 0
-	c := Config{Clave: b.r.Puestos[i], Reglas: b.r.Reglas, Datos: filepath.Join(b.dir, fmt.Sprintf("puesto%d", i+1)), Azar: b.azar, Cadena: b.mem.Como(redfalsa.Dir(b.r.Puestos[i])),
+	c := Config{PocoDisco: b.poco.Load, Clave: b.r.Puestos[i], Reglas: b.r.Reglas, Datos: filepath.Join(b.dir, fmt.Sprintf("puesto%d", i+1)), Azar: b.azar, Cadena: b.mem.Como(redfalsa.Dir(b.r.Puestos[i])),
 		Tiempos: &ti, Limites: &l, Registro: b.reg, Ahora: func() time.Time { return b.reloj.ahora().Add(b.desfase[i]) }}
 	if b.conf != nil {
 		b.conf(i, &c)

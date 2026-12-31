@@ -228,9 +228,19 @@ python3 despliegue/ensayo.py mirar
 - [ ] La página de los tres servidores se abre desde un móvil, también con la dirección numérica.
 - [ ] Apuntado en un calendario: primer pago, hacia el día 40 (7 de trabajo, 30 de espera y 3 para frenarlo); ese día, `red comprobar --epoca 0`.
 
-Un servidor pequeño, de 1 GB, aguanta tres puestos con unos 20 ordenadores trabajando todo el día, o unos 60 a ocho horas: usa 600 MB de memoria y guarda 41 MB por ordenador
-y semana, durante unas diez semanas: 8 GB con esos 20. Lo que se enseña ocupa además 0,4 GB por equipo y semana, durante las seis semanas que tarda en pagarse: en los 25 GB de disco de
-los dos servidores pequeños caben esos 20 ordenadores y dos equipos que enseñen sin parar; con 50 GB, unos trece. `mirar` avisa antes de que se llene. Para ampliarlo se cambia el plan en la página de la empresa que lo alquila: no se pierde nada.
+Los dos servidores pequeños (b y c) son de 2 GB de memoria y 50 GB de disco. Con 1 GB de memoria bastaría para unos 20 ordenadores trabajando todo el día, o unos 60 a ocho horas (600 MB);
+lo que manda es el disco. En qué se van los GB, por servidor con tres puestos:
+
+| Qué | Cuánto | Durante |
+|---|---|---|
+| Sistema, programa y su Python | 4 GB | siempre |
+| Libre, para que los puestos no se paren | 5 GB, o la octava parte del disco | siempre |
+| Cada ordenador que trabaja todo el día | 51 MB por semana: 17 por puesto, y cada puesto lleva los suyos | seis semanas, o diez si sobra sitio |
+| Cada equipo que enseña sin parar | 355 MB por semana: 818 millones de fichas a 0,43 bytes, una copia para los tres puestos | dos semanas y media, o diez si sobra sitio |
+| Los ejercicios y la cadena de cada carrera | 32 MB y unos 2 por equipo y semana | diez semanas |
+
+Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. `mirar` avisa antes de que se llene. Para ampliarlo se cambia
+el plan en la página de la empresa que lo alquila: no se pierde nada.
 
 ## 9. El programa y la página, para todo el mundo
 

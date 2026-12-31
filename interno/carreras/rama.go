@@ -60,12 +60,9 @@ func MejorConPython(preparar func(context.Context) (Entorno, error)) Mejor {
 	}
 }
 
-// firme dice si lo que hay aquí de una carrera desde un apunte ya no se cambia por otra rama, porque hay algo apoyado en ello: una semana pagada, u otra carrera que partió
-// de uno de esos pasos. Que alguien diga que la sigue no basta: tiene que haberla abierto un puesto. Si no, cualquiera ataría a los puestos a la rama mala.
-func (g *Guarda) firme(ctx context.Context, mia *premios.Registros, n int) bool {
-	if g.c.Pagado != nil && mia.Cadena[n].Ms < g.c.Pagado(ctx, mia.Conf.ID) {
-		return true
-	}
+// seguida dice si otra carrera partió de uno de los pasos de esta que hay aquí desde un apunte: ya no se cambian por otra rama. Que alguien diga que la sigue no basta: tiene
+// que haberla abierto un puesto. Si no, cualquiera ataría a los puestos a la rama mala.
+func (g *Guarda) seguida(mia *premios.Registros, n int) bool {
 	if g.c.Reservada == nil {
 		return false
 	}
@@ -109,11 +106,17 @@ func (g *Guarda) rama(ctx context.Context, f fuente, k *carrera) error {
 	if n == len(ids) {
 		return nil // es la misma, y va por detrás
 	}
-	if n < len(mia.Cadena) && g.firme(ctx, mia, n) {
+	// Si con una de las dos ya se ha pagado, esa es la buena, pese lo que pese la otra. Puede no ser la de aquí: si este puesto estaba apagado, la eligieron los demás sin él.
+	pagada := ""
+	if g.c.Pagado != nil && n < len(mia.Cadena) {
+		pagada = g.c.Pagado(ctx, mia.Conf.ID)
+	}
+	esSuya := pagada != "" && slices.Contains(ids[n:], pagada)
+	if !esSuya && n < len(mia.Cadena) && (pagada != "" && slices.ContainsFunc(mia.Cadena[n:], func(e *premios.Apunte) bool { return e.ID == pagada }) || g.seguida(mia, n)) {
 		return errOtraRama
 	}
 	cabeza := ids[len(ids)-1] + mia.Ultimo()
-	if g.c.Mejor == nil || k.juzgadas[cabeza] || k.vistos(n, g.c.Dia/8) > maxAtras {
+	if !esSuya && (g.c.Mejor == nil || k.juzgadas[cabeza] || k.vistos(n, g.c.Dia/8) > maxAtras) {
 		return errOtraRama
 	}
 	otra := &premios.Registros{Conf: mia.Conf, Carpeta: mia.Carpeta, Cadena: slices.Clip(mia.Cadena[:n])}
@@ -137,6 +140,9 @@ func (g *Guarda) rama(ctx context.Context, f fuente, k *carrera) error {
 			return err
 		}
 	}
+	if _, esta := otra.Hasta(pagada); esSuya && !esta {
+		return errors.New("dice que tiene la rama que se ha pagado, y no la da")
+	}
 	d, err := os.MkdirTemp(k.dir, "corte-")
 	if err != nil {
 		return err
@@ -149,9 +155,11 @@ func (g *Guarda) rama(ctx context.Context, f fuente, k *carrera) error {
 	if err := anadirEn(nueva, n, ls); err != nil {
 		return err
 	}
-	mejor, err := g.c.Mejor(ctx, filepath.Join(k.dir, premios.FAjustes), una, nueva)
-	if err != nil {
-		return err
+	mejor := esSuya
+	if !esSuya {
+		if mejor, err = g.c.Mejor(ctx, filepath.Join(k.dir, premios.FAjustes), una, nueva); err != nil {
+			return err
+		}
 	}
 	if k.juzgadas == nil || len(k.juzgadas) > 200 {
 		k.juzgadas = map[string]bool{}
@@ -163,7 +171,7 @@ func (g *Guarda) rama(ctx context.Context, f fuente, k *carrera) error {
 		}
 		return errOtraRama
 	}
-	g.log.Warn("dejo una rama de una carrera por otra mejor", "carrera", k.conf.ID, "se_separan_en", n, "tenia", len(mia.Cadena), "ahora", len(otra.Cadena), "de", f.base)
+	g.log.Warn("dejo una rama de una carrera por otra mejor", "carrera", k.conf.ID, "se_separan_en", n, "tenia", len(mia.Cadena), "ahora", len(otra.Cadena), "ya_se_ha_pagado", esSuya, "de", f.base)
 	k.ojo.Lock()
 	defer k.ojo.Unlock()
 	if err := os.Rename(nueva, filepath.Join(k.dir, premios.FApuntes)); err != nil {

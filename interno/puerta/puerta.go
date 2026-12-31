@@ -36,6 +36,9 @@ type Config struct {
 	Clave    *ecdsa.PrivateKey
 	Version  string
 	Ficheros []string // carpetas o ficheros con el manifiesto, la campaña y el banco
+	// Guardar, si se da, recibe cada fichero de la red que se copia de otra puerta. Sin él solo están en la memoria: si ya no queda ninguna de las
+	// primeras puertas, reiniciar esta los perdería para todos.
+	Guardar func(sha string, b []byte)
 	// Modelo da el sha256 del manifiesto con el que se trabaja y se contesta ahora. nil = siempre el de red.json.
 	Modelo func() string
 

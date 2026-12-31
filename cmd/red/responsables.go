@@ -363,7 +363,11 @@ func correrPreguntar(ctx context.Context, args []string) error {
 		return err
 	}
 	if b.Len() > 0 {
-		fmt.Printf("\n\nEscrito por una IA. Contestó un ordenador de %s (%s, %s).\n", r.Responsable, r.Contacto, r.Pais)
+		cual := ""
+		if len(r.Modelo) == 64 {
+			cual = fmt.Sprintf(" (manifiesto %.12s…)", r.Modelo)
+		}
+		fmt.Printf("\n\nEscrito por una IA%s. Contestó un ordenador de %s (%s, %s).\n", cual, r.Responsable, r.Contacto, r.Pais)
 	}
 	return err
 }

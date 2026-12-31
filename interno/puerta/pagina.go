@@ -132,7 +132,7 @@ func (p *Puerta) Fichero(sha string) ([]byte, bool) {
 }
 
 // traerFicheros pide a otras puertas los ficheros de la red que falten: quien monta una puerta nueva no
-// tiene que copiar nada a mano. Solo vale el contenido exacto que dice red.json. Quedan en memoria.
+// tiene que copiar nada a mano. Solo vale el contenido exacto que dice red.json. Config.Guardar los deja en el disco.
 func (p *Puerta) traerFicheros(ctx context.Context) {
 	traer := func(sha string) bool {
 		sha = strings.ToLower(sha)
@@ -152,6 +152,9 @@ func (p *Puerta) traerFicheros(ctx context.Context) {
 				continue
 			}
 			p.fich.poner(sha, b)
+			if p.c.Guardar != nil {
+				p.c.Guardar(sha, b)
+			}
 			p.reg.Info("fichero de la red copiado de otra puerta", "sha256", sha[:12], "bytes", len(b))
 			return true
 		}

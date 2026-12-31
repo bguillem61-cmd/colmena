@@ -40,11 +40,11 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 			}
 			return l
 		}, Cada: min(max(dia/6, 2*time.Second), 10*time.Minute), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg,
-		Pagado: func(ctx context.Context, id string) int64 {
+		Pagado: func(ctx context.Context, id string) string {
 			if p := s.gestor.uno(); p != nil {
-				return p.EnsenadoPagadoHasta(ctx, id)
+				return p.UltimoPagado(ctx, id)
 			}
-			return 0
+			return ""
 		}})
 }
 

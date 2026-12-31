@@ -66,7 +66,7 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 		return nil, "", err
 	}
 	desde, hasta, corte := tramoDe(c.Reglas, e)
-	defer g.Necesita(func(ms int64) bool { return desde <= ms && ms < hasta }, nil)()
+	defer g.Necesita(carreras.Necesidad{Viva: func(ms int64) bool { return desde <= ms && ms < hasta }})()
 	for _, u := range c.Puestos { // de todos: alguno puede tener una carrera, o un trozo, que los demás no
 		if err := g.DePuesto(ctx, u, ""); err != nil && ctx.Err() == nil {
 			c.di("%s no da los registros enteros: %v", u, err)

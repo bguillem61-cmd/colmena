@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdsa"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -395,24 +397,27 @@ func TestLoFirmeNoCambiaDeRama(t *testing.T) {
 	ctx, a, b := t.Context(), quien("a"), quien("b")
 	for _, c := range []struct {
 		que    string
-		pagado int64
+		pagado string // con qué apunte: el que tienen las dos, el último de aquí o el último de la otra
 		sigue  int    // de tras cuántos pasos parte otra; 0 = ninguna
 		abre   string // y quién la abrió
 		si     bool
 	}{
-		{"sin nada apoyado encima", 0, 0, "", true},
-		{"pagada hasta después de separarse", 1601, 0, "", false},
-		{"pagada solo hasta antes", 1600, 0, "", true},
-		{"otra de un puesto parte de lo de después", 0, 2, "puesto", false},
-		{"otra de un puesto parte de lo que tienen las dos", 0, 1, "puesto", true},
-		{"cualquiera dice que parte de lo de después", 0, 2, "listo", true},
+		{"sin nada apoyado encima", "", 0, "", true},
+		{"pagada hasta después de separarse", "aquí", 0, "", false},
+		{"pagada solo hasta antes", "las dos", 0, "", true},
+		{"otra de un puesto parte de lo de después", "", 2, "puesto", false},
+		{"otra de un puesto parte de lo que tienen las dos", "", 1, "puesto", true},
+		{"cualquiera dice que parte de lo de después", "", 2, "listo", true},
+		{"pagada la otra, aunque de la de aquí parta una de un puesto", "la otra", 2, "puesto", true},
 	} {
 		una := falsa.Nueva(t.TempDir(), "una", quien("puesto"), "")
 		una.Paso(1000, false, []falsa.Aporte{{Quien: a, Fichas: 100, Por: b}})
+		pagado := map[string]string{"las dos": una.Ultimo()}
 		rama := una.Rama(t.TempDir())
 		una.Paso(1600, false, []falsa.Aporte{{Quien: a, Fichas: 10, Por: b}})
 		una.Paso(1700, true, []falsa.Aporte{{Quien: a, Fichas: 10, Por: b}})
 		rama.Paso(1500, false, []falsa.Aporte{{Quien: b, Fichas: 500, Por: a}})
+		pagado["aquí"], pagado["la otra"] = una.Ultimo(), rama.Ultimo()
 		m1, m2 := httptest.NewServer(una), httptest.NewServer(rama)
 		us := []string{m1.URL}
 		if c.sigue > 0 {
@@ -424,7 +429,7 @@ func TestLoFirmeNoCambiaDeRama(t *testing.T) {
 		}
 		g := guarda(t, &comprobadorFalso{}, func(x *Config) {
 			x.Mesas, x.Mejor = mesas(us...), func(context.Context, string, string, string) (bool, error) { return true, nil }
-			x.Reservada, x.Pagado = delPuesto("puesto"), func(context.Context, string) int64 { return c.pagado }
+			x.Reservada, x.Pagado = delPuesto("puesto"), func(context.Context, string) string { return pagado[c.pagado] }
 			var pasa atomic.Int64
 			x.Ahora = func() time.Time { return time.UnixMilli(2000 + pasa.Add(1)) }
 		})
@@ -440,6 +445,54 @@ func TestLoFirmeNoCambiaDeRama(t *testing.T) {
 		m1.Close()
 		m2.Close()
 	}
+}
+
+// Un puesto que estaba apagado mientras los demás elegían una rama y la pagaban se pasa a ella al volver, pese lo que pese la suya y tenga lo larga que la tenga. Y no le basta con que alguien diga
+// que la tiene: tiene que darla.
+func TestSePasaALaRamaPagada(t *testing.T) {
+	ctx, a, b := t.Context(), quien("a"), quien("b")
+	una := falsa.Nueva(t.TempDir(), "una", quien("puesto"), "")
+	una.Paso(1000, false, []falsa.Aporte{{Quien: a, Fichas: 100, Por: b}})
+	primero, pagada, mentira := una.Ultimo(), una.Rama(t.TempDir()), una.Rama(t.TempDir())
+	pagada.Paso(1500, false, []falsa.Aporte{{Quien: b, Fichas: 10, Por: a}})
+	pagado := pagada.Ultimo()
+	pagada.Paso(1600, false, []falsa.Aporte{{Quien: b, Fichas: 10, Por: a}})
+	mentira.Paso(1500, false, []falsa.Aporte{{Quien: b, Fichas: 9000, Por: a}})
+	for i := range maxAtras + 5 {
+		una.Paso(int64(2000+i), false, []falsa.Aporte{{Quien: a, Fichas: 100, Por: b}})
+	}
+	m1, m2 := httptest.NewServer(una), httptest.NewServer(pagada)
+	m3 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/apuntes" && r.URL.Query().Get("solo") == "ids" {
+			json.NewEncoder(w).Encode(map[string]any{"ids": []string{primero, mentira.Ultimo(), pagado}})
+			return
+		}
+		mentira.ServeHTTP(w, r)
+	}))
+	defer m1.Close()
+	defer m2.Close()
+	defer m3.Close()
+	sabe := "" // al principio aún no se ha pagado
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Mejor = mesas(m1.URL), func(context.Context, string, string, string) (bool, error) { return false, nil }
+		x.Reservada, x.Pagado = delPuesto("puesto"), func(context.Context, string) string { return sabe }
+		var pasa atomic.Int64
+		x.Ahora = func() time.Time { return time.UnixMilli(3000 + pasa.Add(1)) }
+	})
+	mira := func(que string, mesa *httptest.Server, quiere string) {
+		t.Helper()
+		g.c.Mesas = mesas(mesa.URL)
+		g.Paso(ctx)
+		if u, ok := g.La(una.ID); !ok || u.Registros.Ultimo() != quiere {
+			t.Fatal(que)
+		}
+	}
+	mira("el andamio no copia la suya", m1, una.Ultimo())
+	mira("sin pagar nada, la que ya tenía", m2, una.Ultimo())
+	sabe = pagado
+	mira("quien dice que tiene la pagada y da otra no la cambia", m3, una.Ultimo())
+	mira("no se pasa a la que se ha pagado", m2, pagada.Ultimo())
+	mira("y ya no vuelve a la suya", m1, pagada.Ultimo())
 }
 
 // Una rama que se separa mucho antes no sustituye nunca a la que ya se tenía, diga lo que diga quien las compara: se puede escribir a solas después. Pero a quien
@@ -485,7 +538,7 @@ func TestSeQuitaLoPagado(t *testing.T) {
 	defer mesa.Close()
 	g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas = mesas(mesa.URL) })
 	pagado := int64(0)
-	quitar := g.Necesita(func(ms int64) bool { return ms >= pagado }, nil)
+	quitar := g.Necesita(Necesidad{Viva: func(ms int64) bool { return ms >= pagado }})
 	escritos := func() int {
 		l, _ := filepath.Glob(filepath.Join(g.c.Dir, c.ID, premios.DRespuestas, "*"))
 		return len(l)
@@ -520,7 +573,7 @@ func TestSiFaltaSitioSeVaAntesLoPagado(t *testing.T) {
 	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
 		x.Mesas, x.Registro = func(context.Context) []string { return sitios }, slog.New(slog.NewTextHandler(&dice, nil))
 	})
-	g.Necesita(func(int64) bool { return true }, func(ms int64) bool { return ms < 3000 })
+	g.Necesita(Necesidad{Viva: func(int64) bool { return true }, Pagada: func(ms int64) bool { return ms < 3000 }})
 	escritos := func() int {
 		l, _ := filepath.Glob(filepath.Join(g.c.Dir, c.ID, premios.DRespuestas, "*"))
 		return len(l)
@@ -545,6 +598,54 @@ func TestSiFaltaSitioSeVaAntesLoPagado(t *testing.T) {
 	}
 	if n := strings.Count(dice.String(), "SIN SITIO"); n != 1 {
 		t.Errorf("dice %d veces que no cabe más: %s", n, &dice)
+	}
+}
+
+// Con poco sitio tampoco se guarda lo de una semana que este servidor ya ha comprobado con todo lo que entra en ella: lo que sale se queda apuntado, y vuelve a servir para firmar sin tener los ficheros.
+func TestSiFaltaSitioSeVaLoComprobado(t *testing.T) {
+	ctx, c := t.Context(), deTresPasos(t, "una")
+	mesa := httptest.NewServer(c)
+	defer mesa.Close()
+	f := &comprobadorFalso{}
+	g := guarda(t, f, func(x *Config) { x.Mesas = mesas(mesa.URL) })
+	corte := int64(4000) // en las cuentas de los pasos de 1000 y 2000 entra lo de antes de 4000
+	g.Necesita(Necesidad{Viva: func(int64) bool { return true }, Corte: func(ms int64) int64 {
+		if ms < 3000 {
+			return corte
+		}
+		return math.MaxInt64
+	}})
+	escritos := func() int {
+		l, _ := filepath.Glob(filepath.Join(g.c.Dir, c.ID, premios.DRespuestas, "*"))
+		return len(l)
+	}
+	g.Paso(ctx)
+	u, _ := g.La(c.ID)
+	g.l.Total = g.ocupa + g.ocupa/20
+	if g.Paso(ctx); escritos() != 4 {
+		t.Fatalf("quedan %d: lo que no se ha comprobado no se puede borrar", escritos())
+	}
+	antes := u.Registros.Hasta
+	uno, _ := antes(u.Registros.Cadena[0].ID)
+	if _, err := g.Semana(ctx, c.ID, uno.Ultimo(), 0, 3000); err != nil { // comprobada a medias, sin lo último que entra
+		t.Fatal(err)
+	}
+	if g.Paso(ctx); escritos() != 4 {
+		t.Fatalf("quedan %d: está comprobado, pero no hasta donde llegan las cuentas", escritos())
+	}
+	bueno := u.Registros.Antes(corte).Ultimo()
+	s, err := g.Semana(ctx, c.ID, bueno, 0, 3000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if g.Paso(ctx); escritos() != 1 {
+			t.Fatalf("quedan %d, y es 1: el de la semana siguiente", escritos())
+		}
+	}
+	veces := f.veces.Load()
+	if otra, err := g.Semana(ctx, c.ID, bueno, 0, 3000); err != nil || otra.T != s.T || f.veces.Load() != veces {
+		t.Errorf("para firmar tiene que valer lo ya comprobado: %v %v", otra, err)
 	}
 }
 

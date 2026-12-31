@@ -212,10 +212,12 @@ cualquiera:
 - Hasta 70 de cada 100 monedas de quienes trabajan son para quien enseña, y los contratos solo miran cuánto ha cobrado cada cuenta. Con el tiempo, quien enseñe
   pesará más para pedir un puesto y para cambiar a los nueve. Hace falta una tarjeta de 24 GB: pesarán más quienes tengan máquinas potentes. Lo que no da
   enseñar es el poder de repasar el trabajo de los demás.
-- Los servidores con puestos guardan lo que escriben los equipos hasta un mes después de pagarlo: unos 0,4 GB por semana y por cada equipo que no pare
-  (calculado con la carrera de cuatro equipos del 30 de diciembre). Entre que se escribe y se paga pasan unas seis semanas. Si queda poco disco, lo de las semanas ya
-  pagadas se borra antes. Si aun así no cabe, el servidor lo dice en su registro y sus puestos no pueden hacer esas cuentas: con 25 GB de disco y veinte ordenadores
-  trabajando, eso pasa con más de dos equipos enseñando sin parar, y con 50 GB, con más de unos trece.
+- Los servidores con puestos guardan lo que escriben los equipos hasta un mes después de pagarlo: 0,36 GB por semana y por cada equipo que no pare (medido en la
+  carrera de cuatro equipos del 30 de diciembre, y multiplicado). Con el disco casi lleno no esperan tanto: borran lo de las semanas pagadas y lo de las que ya han
+  comprobado con todo lo que entra en ellas, y para rehacer esas cuentas hay que pedírselo a un puesto con más sitio. Así, un servidor de 25 GB aguanta los tres puestos,
+  veinte ordenadores trabajando y diez equipos enseñando sin parar, que son unos treinta a ocho horas al día; uno de 50 GB, unos treinta y seis sin parar (calculado; la
+  cuenta, en [PASOS.md](../despliegue/PASOS.md)). Si aun así no cabe, lo dice en su registro y sus puestos no pueden hacer esas cuentas. Y si eso les pasa a cuatro de los
+  nueve, por enseñar no cobra nadie hasta que se arregle.
 - Comprobar una semana de veinte equipos le cuesta a un servidor unas cuatro horas de procesador y 180 MB de memoria, una vez (medido con seis pasos y calculado para la semana).
 - Si a cuatro puestos les faltan los registros de la carrera al cerrar una semana, esa semana no cobra nadie por enseñar. Lo demás se paga igual.
 - `red comprobar` rehace también esta parte, pero solo en Linux de 64 bits. En los demás ordenadores dice que no la ha comprobado.

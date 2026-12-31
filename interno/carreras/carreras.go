@@ -30,21 +30,21 @@ import (
 // Config de quien guarda registros. Son obligatorios Dir, Interesa, Cobra y Comprobar.
 type Config struct {
 	Dir       string
-	Local     bool                                // pruebas en una sola máquina: valen las direcciones de aquí
-	Mesas     func(context.Context) []string      // direcciones de mesas a las que preguntar
-	Puestos   func() []string                     // direcciones de los demás puestos, que también los guardan
-	SinMesa   func() bool                         // si este servidor no lleva ninguna mesa: se les dice a los demás, que así no esperan a que abra una carrera
-	Interesa  func(premios.Conf) bool             // si una carrera se podría pagar en esta red. Las demás ni se bajan
-	Reservada func(*premios.Registros) bool       // si hay que guardarle sitio pase lo que pase, según quién cerró su primer paso (sitio.go); nil = a todas
-	Dia       time.Duration                       // lo que dura un DIA de la red; 0 = 24 horas
-	Cobra     func(common.Address) bool           // si una cuenta puede ganar algo
-	HTTP      *http.Client                        // para los demás puestos; por defecto, uno propio
-	Limites   *Limites                            // por defecto, los normales
-	Ahora     func() time.Time                    // solo para pruebas
-	Registro  *slog.Logger                        //
-	Cada      time.Duration                       // entre dos vueltas
-	Mejor     Mejor                               // cuál de dos ramas es la buena; nil = la primera que se conoció
-	Pagado    func(context.Context, string) int64 // hasta qué momento, en milésimas, están pagados los pasos de una carrera; 0 si ninguno. nil = no se sabe
+	Local     bool                                 // pruebas en una sola máquina: valen las direcciones de aquí
+	Mesas     func(context.Context) []string       // direcciones de mesas a las que preguntar
+	Puestos   func() []string                      // direcciones de los demás puestos, que también los guardan
+	SinMesa   func() bool                          // si este servidor no lleva ninguna mesa: se les dice a los demás, que así no esperan a que abra una carrera
+	Interesa  func(premios.Conf) bool              // si una carrera se podría pagar en esta red. Las demás ni se bajan
+	Reservada func(*premios.Registros) bool        // si hay que guardarle sitio pase lo que pase, según quién cerró su primer paso (sitio.go); nil = a todas
+	Dia       time.Duration                        // lo que dura un DIA de la red; 0 = 24 horas
+	Cobra     func(common.Address) bool            // si una cuenta puede ganar algo
+	HTTP      *http.Client                         // para los demás puestos; por defecto, uno propio
+	Limites   *Limites                             // por defecto, los normales
+	Ahora     func() time.Time                     // solo para pruebas
+	Registro  *slog.Logger                         //
+	Cada      time.Duration                        // entre dos vueltas
+	Mejor     Mejor                                // cuál de dos ramas es la buena; nil = la primera que se conoció
+	Pagado    func(context.Context, string) string // el último apunte con el que se ha pagado una carrera, según la cadena; vacío si no se le ha pagado nada, o no se consigue saber. nil = no se sabe
 	Comprobar func(ctx context.Context, carpeta string, desde, hasta int64) (Comprobada, error)
 }
 
@@ -125,7 +125,7 @@ type Guarda struct {
 	mu     sync.Mutex
 	mirado int64 // cuándo empezó la última vuelta en la que se preguntó a todos, en milésimas
 	por    map[string]*carrera
-	hacen  map[int]necesidad // quiénes las necesitan, y para qué
+	hacen  map[int]Necesidad // quiénes las necesitan, y para qué
 	turno  int
 	ocupa  int64
 	ultima time.Time
@@ -157,7 +157,7 @@ func Nueva(c Config) (*Guarda, error) {
 	if c.Cada <= 0 {
 		c.Cada = 10 * time.Minute
 	}
-	g := &Guarda{c: c, l: LimitesNormales, log: c.Registro, por: map[string]*carrera{}, hacen: map[int]necesidad{}, python: make(chan struct{}, 1), mesa: clienteDeMesas(c.Local),
+	g := &Guarda{c: c, l: LimitesNormales, log: c.Registro, por: map[string]*carrera{}, hacen: map[int]Necesidad{}, python: make(chan struct{}, 1), mesa: clienteDeMesas(c.Local),
 		buenas: map[string]time.Time{}, gastos: map[string]*gasto{}, redes: map[string]string{}}
 	if g.c.Dia <= 0 {
 		g.c.Dia = 24 * time.Hour
@@ -167,6 +167,9 @@ func Nueva(c Config) (*Guarda, error) {
 	}
 	if err := os.MkdirAll(c.Dir, 0o755); err != nil {
 		return nil, err
+	}
+	if c.Limites == nil {
+		g.l.Libre = descarga.Reserva(c.Dir)
 	}
 	ds, err := os.ReadDir(c.Dir)
 	if err != nil {
@@ -225,19 +228,20 @@ func (g *Guarda) medir() {
 	g.mu.Unlock()
 }
 
-// necesidad es lo que dice de un momento, en milésimas, alguien que usa los registros.
-type necesidad struct {
-	viva   func(ms int64) bool // está todavía por pagar o se pagó hace poco: lo que no necesite nadie se borra
-	pagada func(ms int64) bool // ya se pagó: solo se guarda por si alguien quiere repetir las cuentas, y si falta sitio es lo primero que se va. nil, nunca
+// Necesidad es lo que dice de un momento, en milésimas, alguien que usa los registros.
+type Necesidad struct {
+	Viva   func(ms int64) bool  // está todavía por pagar o se pagó hace poco: lo que no necesite nadie se borra
+	Pagada func(ms int64) bool  // ya se pagó: solo se guarda por si alguien quiere repetir las cuentas. nil, nunca
+	Corte  func(ms int64) int64 // desde cuándo no entra nada más en las cuentas de su semana. nil, no se sabe
 }
 
 // Necesita apunta que alguien usa estos registros. Hay que llamar a quitar al dejar de usarlos.
-func (g *Guarda) Necesita(viva, pagada func(ms int64) bool) (quitar func()) {
+func (g *Guarda) Necesita(x Necesidad) (quitar func()) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.turno++
 	n := g.turno
-	g.hacen[n] = necesidad{viva, pagada}
+	g.hacen[n] = x
 	return func() {
 		g.mu.Lock()
 		defer g.mu.Unlock()
@@ -248,17 +252,35 @@ func (g *Guarda) Necesita(viva, pagada func(ms int64) bool) (quitar func()) {
 // viva dice si alguien necesita lo de ese momento. Si aún no ha dicho nada nadie, por si acaso, sí.
 func (g *Guarda) viva(ms int64) bool {
 	l, _ := g.necesidades()
-	return len(l) == 0 || slices.ContainsFunc(l, func(n necesidad) bool { return n.viva(ms) })
+	return len(l) == 0 || slices.ContainsFunc(l, func(n Necesidad) bool { return n.Viva(ms) })
 }
 
-// guarda dice si hay que tener lo que escribieron los equipos en ese momento. Es lo que más ocupa: cuando queda poco disco, lo de las semanas ya pagadas no se guarda. Otros puestos lo tienen, y la cadena, que
-// dice lo que cobró cada uno, se queda.
-func (g *Guarda) guarda(ms int64) bool {
+// guarda dice si hay que tener lo que escribieron los equipos en ese momento de una carrera. Es lo que más ocupa. Cuando queda poco disco se va lo de las semanas ya pagadas y lo de las que este servidor ya ha
+// comprobado con todo lo que entra en sus cuentas: lo que sale de ahí se queda apuntado, y para firmar no hace falta volver a mirarlo. Quien quiera repetirlo lo tiene en los puestos con más sitio.
+func (g *Guarda) guarda(k *carrera, ms int64) bool {
 	l, apurada := g.necesidades()
-	return len(l) == 0 || slices.ContainsFunc(l, func(n necesidad) bool { return n.viva(ms) && !(apurada && n.pagada != nil && n.pagada(ms)) })
+	return len(l) == 0 || slices.ContainsFunc(l, func(n Necesidad) bool {
+		return n.Viva(ms) && !(apurada && (n.Pagada != nil && n.Pagada(ms) || n.Corte != nil && k.cerrada(ms, n.Corte(ms), g.c.Ahora())))
+	})
 }
 
-func (g *Guarda) necesidades() ([]necesidad, bool) {
+// cerrada dice si lo de ese momento está ya comprobado aquí, contando todo lo que llegó hasta el corte.
+func (k *carrera) cerrada(ms, corte int64, ahora time.Time) bool {
+	if ahora.UnixMilli() < corte {
+		return false
+	}
+	k.ojo.RLock()
+	defer k.ojo.RUnlock()
+	ultimo := k.reg.Antes(corte).Ultimo()
+	for _, s := range k.hechas {
+		if s.Ultimo == ultimo && s.Desde <= ms && ms < s.Hasta {
+			return true
+		}
+	}
+	return false
+}
+
+func (g *Guarda) necesidades() ([]Necesidad, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return slices.Collect(maps.Values(g.hacen)), g.apurada
@@ -272,7 +294,7 @@ func (g *Guarda) verSitio() {
 	poco := g.l.Total > 0 && g.ocupa > g.l.Total/10*9 || err == nil && g.l.Libre > 0 && int64(min(libre, 1<<62)) < g.l.Libre/2*3
 	if poco && !g.apurada {
 		g.apurada = true
-		g.log.Warn("queda poco disco para los registros de lo que se enseña: dejo de guardar lo que escribieron los equipos en semanas ya pagadas", "ocupan_mb", g.ocupa>>20, "libres_mb", libre>>20)
+		g.log.Warn("queda poco disco para los registros de lo que se enseña: dejo de guardar lo que escribieron los equipos en semanas ya comprobadas o pagadas", "ocupan_mb", g.ocupa>>20, "libres_mb", libre>>20)
 	}
 }
 

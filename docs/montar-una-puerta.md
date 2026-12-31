@@ -11,7 +11,7 @@ podría leer lo que la gente escribe en ella. Por eso la página dice quién lle
    | Qué hace | Memoria | Disco libre | Además |
    |---|---|---|---|
    | Solo la puerta | 1 GB, mejor 2 | 10 GB | |
-   | También alguno de los nueve puestos | 1 GB, mejor 2 | 25 GB | |
+   | También alguno de los nueve puestos | 1 GB, mejor 2 | 25 GB, mejor 50 | |
    | También una mesa, donde se enseña a la IA: quince equipos | 4 GB | 100 GB | el puerto 8080 |
    | Lo mismo con cincuenta equipos | 4 GB | 200 GB | y 100 Mb/s de subida |
    | Lo mismo con doscientos | 8 GB | 700 GB | y 500 Mb/s de subida |

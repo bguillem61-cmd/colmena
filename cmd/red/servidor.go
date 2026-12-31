@@ -257,7 +257,7 @@ type piezaPuesto interface {
 	Epocas(ctx context.Context) (any, error)
 	CarreraVale(ctx context.Context, id, apunte string) error
 	ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool)
-	EnsenadoPagadoHasta(ctx context.Context, carrera string) int64
+	UltimoPagado(ctx context.Context, carrera string) string
 	Atras(id, apunte, huella string, f func(huella string) (sigue bool)) error
 	Vecino(i int, h http.Handler)
 	Avisar(asunto, texto string)
@@ -344,7 +344,21 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if s.gestor, err = nuevoGestor(s); err != nil {
 		return nil, err
 	}
-	cp := puerta.Config{Modelo: func() string { return modeloDeAhora(s.vig) }, Red: o.red, Clave: s.claves.Puerta, Version: version, Ficheros: o.ficheros, Web: http.FS(dist), WebDisco: disco,
+	base := filepath.Join(s.carpetaRed(), "base")
+	if err := os.MkdirAll(base, 0o755); err != nil {
+		return nil, err
+	}
+	guardar := func(sha string, b []byte) {
+		ruta := filepath.Join(base, sha)
+		err := os.WriteFile(ruta+".nuevo", b, 0o644)
+		if err == nil {
+			err = os.Rename(ruta+".nuevo", ruta)
+		}
+		if err != nil {
+			s.reg.Warn("no puedo guardar en el disco un fichero de la red; si se reinicia este servidor habrá que volver a pedirlo", "error", err)
+		}
+	}
+	cp := puerta.Config{Modelo: func() string { return modeloDeAhora(s.vig) }, Red: o.red, Clave: s.claves.Puerta, Version: version, Ficheros: append(slices.Clone(o.ficheros), base), Guardar: guardar, Web: http.FS(dist), WebDisco: disco,
 		Semanas: s.cadena.Semanas, Sillas: s.sil, Registro: s.reg, Diario: s.diario.lineas, Administradores: o.administradores, Responsable: o.responsable, Pais: o.pais}
 	if !o.sinRecargas {
 		cp.Recargas = &puerta.ConfigRecargas{Cadena: s.cadena, Moneda: s.cadena.paraRecargar, Comision: s.comisionLibre}

@@ -21,6 +21,7 @@ import (
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
+	"colmena/interno/descarga"
 	"colmena/interno/libro"
 	"colmena/interno/motor"
 	"colmena/interno/perfil"
@@ -37,6 +38,8 @@ type Config struct {
 	Clave *ecdsa.PrivateKey // la de la silla: su dirección debe estar en red.puestos
 	Red   perfil.Red
 	Datos string // carpeta solo de este puesto
+
+	PocoDisco func() bool // si queda poco sitio en el disco. nil, se mira en el de esa carpeta
 
 	Reglas *libro.Reglas
 	// Vigencias tiene al día con qué modelo y qué ejercicios se trabaja en cada turno. nil = siempre los de red.json.
@@ -203,6 +206,7 @@ type Asiento struct {
 	devueltas   devueltas // cuentas que entrega cualquiera
 	colas       sync.Map  // sha256 de unas cuentas → su cola, para no recortarla cada vez que alguien la pide
 	podado      int64
+	apurado     bool // ya ha dicho que borra antes de tiempo porque queda poco disco
 	dinero      dinero
 	mirados     mirados
 	arb         *arbitro
@@ -228,6 +232,9 @@ func Nuevo(c Config) (*Asiento, error) {
 	}
 	if c.Registro == nil {
 		c.Registro = slog.Default()
+	}
+	if c.PocoDisco == nil {
+		c.PocoDisco = func() bool { return descarga.QuedaPoco(c.Datos) }
 	}
 	a := &Asiento{c: c, r: c.Reglas, dir: direccion(c.Clave), t: TiemposNormales(c.Red.Perfil), l: LimitesNormales(c.Red.Perfil),
 		vecinos: map[int]http.Handler{}, azares: map[uint64][32]byte{}, azarEn: map[uint64]*pedido{}}
@@ -286,7 +293,7 @@ func Nuevo(c Config) (*Asiento, error) {
 		return nil, err
 	}
 	if c.Carreras != nil && a.yo != SinPuesto {
-		a.sueltaCarreras = c.Carreras.Necesita(a.viva, a.pagada)
+		a.sueltaCarreras = c.Carreras.Necesita(carreras.Necesidad{Viva: a.viva, Pagada: a.pagada, Corte: a.corte})
 	}
 	return a, nil
 }

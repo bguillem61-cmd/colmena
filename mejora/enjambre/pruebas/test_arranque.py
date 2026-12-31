@@ -67,7 +67,7 @@ def test_maquinas_nuevas_de_principio_a_fin(tmp_path):
     con_vocabulario(di.crear(d / "base", conf=di.config_qwen35(vocab=di.VOCAB, capas=4)))
     fo.guardar_json(d / "base" / "base.json", {})
     fo.guardar_json(d / "man.json", CORTAS | {"plantilla": CORTAS["plantilla"] | {"sistema": "", "usuario": "", "asistente": "="}, "fin": [1, 106, *range(330, 390)]})
-    fo.guardar_jsonl(d / "bolsa.jsonl", [di.ejercicio(i) for i in range(400)])
+    fo.guardar_jsonl(d / "bolsa.jsonl", [di.ejercicio(i) for i in range(1000)])  # seis pasos de 100 como mucho: con menos, una máquina rápida los acaba y la carrera termina antes
     with pytest.raises(SystemExit, match="no es el fijado"):
         paquete.codigo(d / "man.json", SRC)
     s = [paquete.empaquetar(paquete.codigo(d / "man.json", SRC, fo.sha_fichero(d / "man.json")), d / f"{n}.tgz") for n in "ab"]
@@ -113,7 +113,7 @@ def test_maquinas_nuevas_de_principio_a_fin(tmp_path):
         nace("equipo", "a2", mesa=aqui, datos_sha="")  # esta se baja el código de la mesa
         o = hasta("a1", "todavía no: examen.jsonl")  # la red ya está cerrada y las preguntas aún no existen
         cerrado, antes = o.split("CERRADA a1 ")[1][:64], resumen.leer(o)
-        fo.guardar_jsonl(d / "examen.jsonl", [di.ejercicio(i) for i in range(500, 506)])
+        fo.guardar_jsonl(d / "examen.jsonl", [di.ejercicio(i) for i in range(2000, 2006)])
         o = hasta("a1", "LISTO")
         x = resumen.leer(o)
         rc.recoger(aqui, d / "r", INV, acabar=True)
@@ -131,7 +131,7 @@ def test_maquinas_nuevas_de_principio_a_fin(tmp_path):
     fin = d / "r" / "a1" / "copias" / "paso-00006"
     assert (fin / "anadido.gguf").exists() and json.loads((fin / "conversion.json").read_text())["tensores"]
     e = [x for f in fin.glob("examen*/**/*.jsonl") for x in fo.leer_jsonl(f)]
-    assert len(e) >= 6 and {x["q"] for x in e} == {di.ejercicio(i)["id"] for i in range(500, 506)}
+    assert len(e) >= 6 and {x["q"] for x in e} == {di.ejercicio(i)["id"] for i in range(2000, 2006)}
 
 
 def test_sin_modelo_basta_con_python(tmp_path):

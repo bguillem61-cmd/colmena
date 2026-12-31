@@ -159,6 +159,33 @@ func TestCopiaLosFicherosDeOtra(t *testing.T) {
 	}
 }
 
+// Lo copiado de otra puerta se guarda: si después se apagan las demás y esta se reinicia, lo sigue dando. Si no, se perdería para todos.
+func TestLoCopiadoSobreviveAUnReinicio(t *testing.T) {
+	red, dir := falsos.NuevaRed(1, 200, 2, 20), t.TempDir()
+	a := montar(t, red, nil)
+	con := func(puertas ...string) func(*Config) {
+		return func(c *Config) {
+			c.Ficheros, c.Red.Puertas = []string{dir}, puertas
+			c.Guardar = func(sha string, b []byte) {
+				if err := os.WriteFile(filepath.Join(dir, sha), b, 0o600); err != nil {
+					t.Error(err)
+				}
+			}
+		}
+	}
+	b := montar(t, red, con(a.s.URL))
+	for i := 0; len(b.p.FaltanFicheros()) > 0; i++ {
+		if i > 100 {
+			t.Fatal(b.p.FaltanFicheros())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	a.s.Close()
+	if otra := montar(t, red, con("http://127.0.0.1:1")); len(otra.p.FaltanFicheros()) > 0 {
+		t.Fatal("al reiniciarse, le faltan", otra.p.FaltanFicheros())
+	}
+}
+
 // En la carpeta puede haber claves: nunca se sirve nada que red.json no nombre.
 func TestNoSirveClaves(t *testing.T) {
 	red := falsos.NuevaRed(1, 200, 2, 20)

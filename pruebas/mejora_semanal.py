@@ -7,7 +7,8 @@
  4. Se apaga de golpe todo lo nuestro, y el sitio donde se había publicado todo, y se borra. Quedan los otros dos servidores, con seis puestos.
  5. Cualquiera redacta la mejora con el identificador de la carrera. Los seis puestos la comprueban y la firman. Tres trampas no cuelan: un fichero con un byte cambiado, lo que
     aprendió la carrera después y no ha examinado nadie, y lo de la nota que dice que no mejora.
- 6. Pasa su aviso y los voluntarios, el árbitro y quien contesta bajan lo nuevo y pasan solos a trabajar y a contestar con ello.
+ 6. Pasa su aviso y los voluntarios, el árbitro y quien contesta bajan lo nuevo y pasan solos a trabajar y a contestar con ello. Una vecina que contesta no puede guardar el fichero: sigue contestando con
+    la IA de antes, y dice que es esa, hasta que puede.
 
 Es una SIMULACIÓN en una sola máquina: la cadena es una copia local (anvil), el azar es de prueba, un DIA dura 3 segundos, las respuestas de los exámenes son inventadas, el modelo al que se enseña
 es minúsculo y con pesos al azar, y la IA que contesta es de mentira, aunque contesta distinto según lo que se le suma y no abre si le falta el fichero. La carrera, lo que aprende, los ficheros, las
@@ -94,6 +95,10 @@ class Red:
             r.corre([red, "cartera", "crear", "--datos", d / f"voluntario{i}", "--sin-contrasena"])
             r.lanza(f"voluntario{i}", [red, "nodo", "--red", s.fred, "--datos", d / f"voluntario{i}", "--huecos", 1, "--estado", "2s"], d)
         r.lanza("puente", [red, "puente", "--red", s.fred, "--datos", d / "cliente", "--puerto", r.BASE + 500], d)
+        # Contesta también una vecina, y donde irían los modelos en su ordenador hay otra cosa: no se va a poder guardar nada ahí.
+        r.corre([red, "contesta", "--clave", "--datos", d / "vecina"])
+        (d / "vecina/modelos").write_text("ocupado")
+        r.lanza("vecina", [red, "contesta", "--red", s.fred, "--datos", d / "vecina", "--responsable", "Vecina", "--contacto", "vecina@example.org", "--pais", "ES"], d)
         s.clave = r.espera("puente", lambda: next((x.split("=")[1].strip() for x in (d / "puente.log").read_text().splitlines() if "api_key" in x), None), 60)
 
     def servidor(s, n, solas):
@@ -119,6 +124,15 @@ class Red:
         f = json.loads(r.pedir_puente("GET", "/v1/models", s.clave).read())["data"][0]
         x = json.loads(r.pedir_puente("POST", "/v1/chat/completions", s.clave, {"model": f["id"], "max_tokens": 20, "messages": [{"role": "user", "content": "uno dos tres"}]}).read())
         return f["red"]["manifiesto"], x["choices"][0]["message"]["content"]
+
+    def a_la_vecina(s):
+        """El sha256 del manifiesto con el que contesta la vecina, según ella; vacío si no contesta."""
+        o = ["--red", s.fred, "--datos", s.d / "cliente"]
+        l = json.loads(r.corre([s.red, "responsables", "ver", "--json", *o], mal=True).stdout or "{}").get("responsables") or []
+        x = [y["id"] for y in l if y["nombre"] == "Vecina"]
+        y = r.corre([s.red, "preguntar", *o, "--responsable", x[0], "--json", "--fichas", 20, "uno dos tres"], mal=True) if x else None
+        z = json.loads(y.stdout) if y and y.stdout else {}
+        return z.get("modelo", "") if z.get("texto") else ""
 
     def accion(s, *o, mal=False):
         x = r.corre([s.red, "silla", "accion", *o], mal=mal)
@@ -163,6 +177,7 @@ def main():
     s.montar()
     d, x, k = s.d, s.x, s.k
     antes = r.espera("contesta la IA de ahora", s.pregunta, 60)
+    r.espera("contesta la vecina", lambda: s.a_la_vecina() == antes[0], 60)
     hora("tres servidores con los nueve puestos, tres voluntarios y alguien que pregunta")
 
     # --- La carrera ---
@@ -351,6 +366,12 @@ def mejorar(s, conf, buena, antes):
     r.espera("aprobada la mejora", lambda: k.aprobado("rv1/vigencia/1"), 60)
     ahora = r.espera("contesta la IA mejorada", lambda: (y := s.pregunta())[0] != antes[0] and y, 120)
     hora("quien contesta a personas ya lo hace con la mejorada")
+    r.espera("la vecina se entera de que la red usa ya otra", lambda: "mientras, contesto con la de antes" in s.lee("vecina"), 60)
+    dice = s.a_la_vecina()
+    r.paso("a quien no ha podido bajarla no se le corta: contesta con la de antes, y dice que es esa", dice == antes[0], antes[0], dice)
+    (d / "vecina/modelos").unlink()
+    r.espera("la vecina pasa a la nueva en cuanto puede", lambda: s.a_la_vecina() == ahora[0], 90)
+    hora("la vecina ya contesta también con la mejorada")
     man = json.loads(r.get(f"{s.serv['b']['url']}/v1/ficheros/{ahora[0]}"))
     p = man["parche"]
     r.paso("lo que se le ha sumado al modelo es lo que examinó la nota buena", p["aprendido"] == buena["despues"], buena["despues"], p)

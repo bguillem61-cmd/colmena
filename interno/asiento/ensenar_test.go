@@ -132,6 +132,11 @@ func TestUnaSemanaPagaTambienPorEnsenar(t *testing.T) {
 		t.Errorf("por enseñar se crean %s y tocan %s", y.U, v)
 	}
 	ctx, suma := context.Background(), new(big.Int)
+	for i, p := range x.as { // si la carrera tiene dos ramas, la que pasa por ahí es la buena
+		if p != nil && (p.UltimoPagado(ctx, c.ID) != c.Ultimo() || p.UltimoPagado(ctx, strings.Repeat("a", 64)) != "") {
+			t.Errorf("el puesto %d no sabe con qué apunte se pagó", i)
+		}
+	}
 	for _, p := range r.Pagos {
 		v, err := x.mem.Saldo(ctx, p.Cuenta)
 		if err != nil || v.Cmp(p.Nuevas) != 0 {
