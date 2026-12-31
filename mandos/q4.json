@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798696503,
-   "modo": "ya",
-   "orden": "export PIDE=98696498801; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -d /w/ensena/ensenar/codigo/*/mejora'; python3 maquina.py lanza tramposo2 -- python3 /w/verdad/tramposo.py; python3 -c 'print(\"hecho 98696498801\")'",
-   "paquete": "mandos/q4-1798696503.tgz",
-   "sha": "b9d62ca49d3c098915582b0151e47ec2d64e6e5ecc875257b7a2cfc2370d874d",
-   "firma": "d31a4d2d3f70b525ef29886f90db481c79356857f05adfac84a498bd39f41f35"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798696708,
    "modo": "ya",
    "orden": "export PIDE=98696707894; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/tramposo2.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 25; python3 -c 'print(\"hecho 98696707894\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/q4-1798698741.tgz",
    "sha": "1e4609aa73f245e6d22a7eb9347c3457b039a5bc11f28e0dc7b31fb03319d5d3",
    "firma": "a5c346238227c9a3b525d19a42ae9b5f3713b5c9fa748bafd13192e398fdc3a4"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798698892,
+   "modo": "ya",
+   "orden": "export PIDE=98698891974; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /tmp/persona /tmp/red3; mkdir -p /tmp/red3; cp /w/verdad/red.json /tmp/red3/; red --version; date -u +%T\nred responsables --red /tmp/red3/red.json --datos /tmp/persona 2>&1 | grep -v '\"'\"'^$'\"'\"' | tail -12 | cut -c1-220; date -u +%T\nred responsables elegir 0xf55ba609a9e6b866d7dcce3f86dfb647f924152f --red /tmp/red3/red.json --datos /tmp/persona --si 2>&1 | tail -2 | cut -c1-260; date -u +%T; timeout 100 python3 /w/verdad/pregunta.py /tmp/red3/red.json '\"'\"'¿Cuánto es 4.817 por 296? Da solo el resultado.'\"'\"' 600 2>&1 | head -6 | cut -c1-600; date -u +%T' 170; python3 -c 'print(\"hecho 98698891974\")'",
+   "paquete": "mandos/q4-1798698892.tgz",
+   "sha": "1e4609aa73f245e6d22a7eb9347c3457b039a5bc11f28e0dc7b31fb03319d5d3",
+   "firma": "d56e4110139b1e8ddffa4e672cd7c23994bf2f0f43209b0a43e14979e7a0bea0"
   }
  ]
 }
