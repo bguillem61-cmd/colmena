@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798677638,
-   "modo": "ya",
-   "orden": "export PIDE=98677618701; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/resultados/mesa-pc1.txt | cut -c1-260; echo; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/equipo-pc1.txt | grep '\"'\"'^\\[ \\|escritor\\|Error\\|motor'\"'\"' | tail -2 | cut -c1-420; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98677618701\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "f4fb1ddf6099a51293933ce2d7be80f4752f6b43e2b36029b503a7e8a1ff3d25"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798677739,
    "modo": "ya",
    "orden": "export PIDE=98677738794; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/resultados/mesa-pc1.txt | cut -c1-260; echo; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/equipo-pc1.txt | grep '\"'\"'^\\[ \\|escritor\\|Error\\|motor'\"'\"' | tail -3 | cut -c1-420; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98677738794\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2dc47a72e8f22b61725dd4f6d7e37b9b5bd2cdb9c9d4b07b2946fa41ea707cf1"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798678068,
+   "modo": "ya",
+   "orden": "export LLAMA_DIR=/app OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore\n/w/pc/venv/bin/python -m enjambre._antes_despues /w/resultados/pc1 /w/pc/pesos/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf /w/pc/base $(ls /w/resultados/pc1/copias/paso-00018/anadido/*.safetensors | head -1) /w/resultados/pc1-notas.json 400 > /w/resultados/notas.txt 2>&1; tail -c 1500 /w/resultados/notas.txt",
+   "paquete": "mandos/p1-1798678068.tgz",
+   "sha": "788e45f0a75ced2fdcfa6e7c90318912760c4edceecc6b9660b8eb9e304b9c82",
+   "firma": "59baf50b89de3e04b4f6af830d894f89708219fe5f3d1376576ad35488add07e"
   }
  ]
 }
