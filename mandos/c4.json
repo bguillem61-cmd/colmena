@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798688431,
-   "modo": "ya",
-   "orden": "export PIDE=98688426344; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/compr.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98688426344\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "1de7957b625e0a1d3e883fec1392dd66856c406df87c13b5b7d8be7c85a3fd1f"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798688464,
    "modo": "ya",
    "orden": "export PIDE=98688463702; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"COINCIDE|coincid|sale [0-9]|Quien enseñ|cobr\" /w/r/verdad/compr.log | tail -8 | cut -c1-300' 25; python3 -c 'print(\"hecho 98688463702\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798688935.tgz",
    "sha": "04c55ddaef96958f8055747015179909ee762d9275b0681c7cc90335bf1dcba8",
    "firma": "18702c44d418234ae1c8e731433ef6873cdbc4a1736133641106eae75db16f28"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798688983,
+   "modo": "ya",
+   "orden": "export PIDE=98688971958; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"COINCIDE|sale [0-9]\" /w/r/verdad/compr.log | tail -8 | cut -c1-200' 25; python3 -c 'print(\"hecho 98688971958\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2dd043dd990a22c8070c4863160b9c9e0afdb0b33b70835b84f3d38a4127d006"
   }
  ]
 }
