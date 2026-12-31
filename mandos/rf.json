@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798708552,
-   "modo": "ya",
-   "orden": "export PIDE=98708552121; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /sys/fs/cgroup/memory.max 2>/dev/null; cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null; red ensena --puede --datos /w/ensena; ls -la /w/pesos | tail -1 | cut -c20-70; date -u +%H:%M:%S'; python3 -c 'print(\"hecho 98708552121\")'",
-   "paquete": "mandos/rf-1798708552.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "52bab21841a50876127d9f97e5c6592bfd5d1658c891e0cf599b97c20cbdb87f"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798708661,
    "modo": "ya",
    "orden": "export PIDE=98708660843; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708660843\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798708860.tgz",
    "sha": "d2318b30d205baf2c989983342dbcafea583c59f097a3810c2e1f9d007940961",
    "firma": "7988ab7928005f2a99b5c5fdd7d179fe0b96904b9545acbee6806394e19047f0"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798708900,
+   "modo": "ya",
+   "orden": "export PIDE=98708899817; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos 2>/dev/null | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708899817\")'",
+   "paquete": "mandos/rf-1798708900.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "39f78bd6c3add35fa8151eb9937ee9fea493af965374dd899345dec742d9f1d7"
   }
  ]
 }
