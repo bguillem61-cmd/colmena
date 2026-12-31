@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798686245,
-   "modo": "ya",
-   "orden": "export PIDE=98686239919; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"firm|permit|decid|anunci|repit|examen\" /w/r/verdad/serv-?.log | grep -av \"coinciden con las\" | tail -4 | cut -c1-360' 25; python3 -c 'print(\"hecho 98686239919\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "dc54803648c006bb7a99d1ec42c8c3a25ffbd275a85a46717fa6990c5e2c1e10"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798686295,
    "modo": "ya",
    "orden": "export PIDE=98686294165; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ps -eo pid,etimes,time,rss,args | grep -E \"premios|enjambre.cadena\" | grep -v grep | cut -c1-230; uptime' 25; python3 -c 'print(\"hecho 98686294165\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ae265bd1dfa4482190e41d1eeff140a4e0d717ebeee4ca0e3540170cd7378dde"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798686623,
+   "modo": "ya",
+   "orden": "export PIDE=98686622574; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; python3 -c '\"'\"'import json; d=json.load(open(\"/w/serv/a/claves.json\")); k=d.get(\"servicio\") or d.get(\"privadas\",{}).get(\"servicio\"); open(\"/tmp/paga\",\"w\").write(k+\"\\n\")'\"'\"'; red silla accion enviar /w/verdad/accion-nota.json --red /w/red/red.json --datos /tmp/yo --paga /tmp/paga --si 2>&1 | tail -12; rm -f /tmp/paga' 45; python3 -c 'print(\"hecho 98686622574\")'",
+   "paquete": "mandos/s1-1798686623.tgz",
+   "sha": "ec2fde925ac6d07d27cbac875626de0fb11975996dd81cd7cfb46fae1fb5e52a",
+   "firma": "8d2b4f5ea2675b37c25f3e97f5460c409ba4b7187a6cdb6e4e4af193c584a654"
   }
  ]
 }
