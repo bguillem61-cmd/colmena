@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798687585,
-   "modo": "ya",
-   "orden": "export PIDE=98687585143; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"vetad\\|he vetado\\|este puesto ha\" /w/r/verdad/serv-b.log | tail -3 | cut -c1-260; tail -3 /w/r/verdad/serv-b.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98687585143\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "010a2b97d0cbcccae17c07b395ad114d4741a6105a5c281888b52afaee2e55c0"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798688266,
    "modo": "ya",
    "orden": "export PIDE=98688260764; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -d /w/serv/b/*/carreras/9b2839* 2>&1 | tail -1; ls -la /w/serv/b/*/carreras/9b2839*/ 2>/dev/null | head -12 | cut -c1-110; grep -a 9b2839 /w/r/verdad/serv-?.log | tail -4 | cut -c1-260; df -h /w | tail -1; for i in 1 2 3 4 5 6 7 8 9; do curl -s -o /dev/null -m 5 -w \"a$i %{http_code}\\n\" http://127.0.0.1:8101/a$i/v1/carrera/9b2839f3b46fd9d1f6abb45e0b0786ad8393c7c8e586bac87e0325f7692ddf35/cabeza; done | grep -v 404' 25; python3 -c 'print(\"hecho 98688260764\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c5-1798689492.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "1201cfd440c0401f4412ea93538d0889be3d682b1221a7b23ca0b2ebb9ea501f"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798689620,
+   "modo": "ya",
+   "orden": "export PIDE=98689619515; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w; pgrep -af \"red servidor|enjambre.mesa\" | grep -v pgrep | cut -c1-120 | head -3; curl -s -o /dev/null -m 5 -w \"puerta %{http_code}\\n\" http://127.0.0.1:8101/v1/salud' 25; python3 -c 'print(\"hecho 98689619515\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "4747c81836c3e5398741d07adb3707bcd7e32c9b2657e4910ea7abab0e3109a4"
   }
  ]
 }
