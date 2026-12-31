@@ -23,7 +23,6 @@ import (
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
 	"colmena/interno/ensenar"
-	"colmena/interno/examenes"
 	"colmena/interno/libro"
 	"colmena/interno/mejoras"
 	"colmena/interno/notas"
@@ -72,57 +71,89 @@ func (s *servidor) vigenciasPermitidas() (l []mejoras.Donde) {
 // notaSinUsar es la nota que dice qué tiene que pasar a usar la red y todavía no usa: la de la aspirante que la ha superado (acciones.ElRelevo) o, si no hay ninguna, la última que dice que mejora ella lo
 // suficiente. nil si no hay.
 func (s *servidor) notaSinUsar(ctx context.Context) (*notas.Aprobada, error) {
+	n, _, err := s.notaDecidida(ctx)
+	return n, err
+}
+
+// notaDecidida dice además desde cuándo se sabe que es esa.
+func (s *servidor) notaDecidida(ctx context.Context) (n *notas.Aprobada, desde int64, err error) {
 	if s.o.red.Perfil.Ensenar.Parte == 0 {
-		return nil, nil
+		return nil, 0, nil
 	}
 	con := acciones.Config{Red: s.o.red, Cadena: s.cadena, Traer: s.traer}
 	s.conLoAprendido(&con)
 	paradas, err := s.vetadas(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	con.Paradas = slices.Collect(maps.Values(paradas))
 	r, noSeSabe := acciones.ElRelevo(ctx, con, s.vig.Lista())
 	if r != nil {
-		return &r.Nota, nil
+		n = &r.Nota
+	} else {
+		m, _, err := mejoras.Ficha(ctx, s.traer, s.vig.Lista().Ultima())
+		if err != nil {
+			return nil, 0, err
+		}
+		n, err = acciones.NotaDe(ctx, con, func(n notas.Nota) bool {
+			return n.Mejora >= acciones.MinimoMejora(s.o.red.Perfil) && n.Antes == m.Parche.Sigue()
+		})
+		if errors.Is(err, acciones.ErrSinNota) {
+			return nil, 0, nil
+		}
+		if err != nil {
+			return nil, 0, err
+		}
 	}
-	m, _, err := mejoras.Ficha(ctx, s.traer, s.vig.Lista().Ultima())
+	otras := map[string]bool{}
+	if s.examenes != nil {
+		for _, g := range s.examenes.Guardas()[1:] {
+			if q, hay := g.De(n.Semana); hay {
+				otras[q.Encargo.Aspirante] = true
+			}
+		}
+	}
+	l, err := s.notasDeAspirantes(ctx, n.Semana)
 	if err != nil {
-		return nil, err
+		noSeSabe = err
 	}
-	n, err := acciones.NotaDe(ctx, con, func(n notas.Nota) bool {
-		return n.Mejora >= acciones.MinimoMejora(s.o.red.Perfil) && n.Antes == m.Parche.Sigue()
-	})
-	if errors.Is(err, acciones.ErrSinNota) {
-		return nil, nil
+	for _, x := range l {
+		otras[x.Aspirante] = true
 	}
-	if err != nil || noSeSabe == nil && !s.faltaAlgunaAspirante(ctx, n.Semana) {
-		return n, err
+	if desde, err = desdeCuandoSeSabe(n, otras, noSeSabe == nil, s.o.red.Perfil.Dia, func(clave [32]byte) (int64, error) {
+		x, err := s.cadena.Aprobado(ctx, clave)
+		return x.Cuando, err
+	}); err != nil {
+		return nil, 0, err
 	}
-	// Si esa semana ha ganado una aspirante, va ella. Se espera un poco a saberlo, y no más: por una aspirante no se para a la red.
-	x, err := s.cadena.Aprobado(ctx, notas.Clave(n.Semana))
-	if err != nil {
-		return nil, err
+	if ahora, err := s.cadena.Ahora(ctx); err != nil || ahora < desde {
+		return nil, 0, err
 	}
-	if ahora, err := s.cadena.Ahora(ctx); err != nil || ahora < x.Cuando+2*s.o.red.Perfil.Dia {
-		return nil, err
-	}
-	return n, nil
+	return n, desde, nil
 }
 
-// faltaAlgunaAspirante dice si aquí se está examinando de esa semana a alguna que todavía no tiene nota.
-func (s *servidor) faltaAlgunaAspirante(ctx context.Context, semana uint32) bool {
-	if s.examenes == nil {
-		return false
+// desdeCuandoSeSabe dice cuándo se puede decidir ya con una nota: cuando tienen la suya las aspirantes que se examinaron esa semana, porque puede ganar otra. Se espera 2 DIA, y no más: por una aspirante no se
+// para a la red. cuando es la hora a la que se aprobó cada una; 0 = todavía no.
+func desdeCuandoSeSabe(n *notas.Aprobada, otras map[string]bool, seSabe bool, dia int64, cuando func(clave [32]byte) (int64, error)) (int64, error) {
+	desde, err := cuando(notas.ClaveDe(n.Aspirante, n.Semana))
+	if err != nil {
+		return 0, err
 	}
-	return slices.ContainsFunc(s.examenes.Guardas()[1:], func(g *examenes.Guarda) bool {
-		q, hay := g.De(semana)
-		if !hay {
-			return false
+	tope := desde + 2*dia
+	for a := range otras {
+		x, err := cuando(notas.ClaveDe(a, n.Semana))
+		if err != nil {
+			return 0, err
 		}
-		x, err := s.cadena.Aprobado(ctx, notas.ClaveDe(q.Encargo.Aspirante, semana))
-		return err == nil && x.Cuando == 0
-	})
+		if x == 0 {
+			x = tope
+		}
+		desde = max(desde, min(x, tope))
+	}
+	if !seSabe {
+		desde = tope
+	}
+	return desde, nil
 }
 
 // conLoAprendido añade a lo que necesita quien decide lo que ya sabe este servidor de lo aprendido.
@@ -499,6 +530,13 @@ func rondaDe(aprobada, ahora, dia int64) ronda {
 	return ronda{n, empieza, max(dia/4, 3), empieza + diasMejora*dia}
 }
 
+// desde da la misma ronda si no se ha podido proponer nada hasta esa hora: a nadie le ha llegado el turno mientras tanto. Si no, al acabar la espera les llegaría a todos a la vez, y con tres propuestas distintas
+// ninguna junta seis firmas.
+func (r ronda) desde(hora int64) ronda {
+	r.empieza = max(r.empieza, hora)
+	return r
+}
+
 // lesToca son los puestos, contados desde 0, a los que ya les ha llegado el turno, por orden.
 func (r ronda) lesToca(ahora int64) (l []int) {
 	for i := int64(0); i < tipos.NumPuestos && ahora >= r.empieza+i*r.turno; i++ {
@@ -514,7 +552,7 @@ func (g *gestorSillas) solas(ctx context.Context, vistos [tipos.NumPuestos]accio
 	if !g.s.o.mejorasSolas || g.s.aprendido == nil || g.s.o.red.Perfil.Ensenar.Parte == 0 {
 		return nil, nil
 	}
-	n, err := g.s.notaSinUsar(ctx)
+	n, desde, err := g.s.notaDecidida(ctx)
 	if err != nil || n == nil {
 		return nil, err
 	}
@@ -527,7 +565,7 @@ func (g *gestorSillas) solas(ctx context.Context, vistos [tipos.NumPuestos]accio
 		return nil, err
 	}
 	dia, numero := g.s.o.red.Perfil.Dia, g.s.vig.Lista().Siguiente()
-	r := rondaDe(x.Cuando, ahora, dia)
+	r := rondaDe(x.Cuando, ahora, dia).desde(desde)
 	if ahora > r.caduca-dia/2 {
 		return nil, nil // ya no da tiempo: en la siguiente
 	}

@@ -39,6 +39,8 @@ type Ensenar struct {
 	Preguntas int `json:"preguntas,omitempty"`
 	// Fuera son las que lleva además de lo que no se practica nunca, para ver si la IA empeora en lo demás. 0 = las de siempre para esa clase de red.
 	Fuera int `json:"fuera,omitempty"`
+	// Minimo es lo que tiene que decir la nota de la IA de la red, en milésimas de punto, para que los puestos usen ellos solos lo que ha aprendido. 0 = 5.000 en una red pública, y en las demás, cualquier mejora.
+	Minimo int64 `json:"minimo,omitempty"`
 }
 
 // MaxPreguntas que puede tener un examen.
@@ -76,6 +78,8 @@ func (e Ensenar) revisar(p Perfil) error {
 		return errors.New("red.json: en «ensenar», la parte va de 0 a 1.000 y la meta es de una ficha o más")
 	case e.Preguntas < 0 || e.Preguntas > MaxPreguntas || e.Preguntas > 0 && e.Preguntas < 20:
 		return errors.New("red.json: en «ensenar», las preguntas del examen van de 20 a 3.000")
+	case e.Minimo < 0 || e.Minimo > 100_000:
+		return errors.New("«ensenar»: lo que tiene que mejorar la IA de la red para que se use lo que ha aprendido son milésimas de punto, de 1 a 100.000")
 	case e.Fuera < 0 || e.Fuera > MaxPreguntas || e.Fuera > 0 && e.Fuera < 20:
 		return errors.New("red.json: en «ensenar», las preguntas de fuera van de 20 a 3.000")
 	case e.Receta != "" && !reSha.MatchString(e.Receta) || e.Vocabulario != "" && !reSha.MatchString(e.Vocabulario):

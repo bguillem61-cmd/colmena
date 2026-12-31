@@ -45,6 +45,10 @@ func (c ConfigMesa) unaSemana(ctx context.Context, python, codigo string) error 
 		c.hacerSitio(hay[0].Carrera)
 		return c.seguir(ctx, python, codigo, hay, c.hastaOtra(ctx))
 	}
+	if c.YaEsLaDeLaRed != nil && c.YaEsLaDeLaRed() {
+		c.Dice("Esta IA ya es la que contesta en la red: sus carreras las abren los nueve puestos. Copio la que haya.")
+		return ErrNinguna
+	}
 	antes, desde := c.laDeAntes()
 	if antes.Carrera == "" { // si aquí no hay ninguna de otra semana, puede que la tenga otra mesa
 		if l := c.acabadas(ctx); len(l) > 0 {
@@ -136,11 +140,14 @@ func (c ConfigMesa) laDeAntes() (m Mesa, p *Paso) {
 	var aprendio int64
 	for _, d := range Carreras(c.Datos) {
 		x, err := leerCarpeta(d)
-		if err != nil || c.Buscador.mala(x.Carrera) || c.Buscador.Paga != nil && c.Buscador.Paga(x) != "" {
+		if err != nil || c.Buscador.Paga != nil && c.Buscador.Paga(x) != "" {
 			continue
 		}
 		if x.Desde > m.Desde {
 			m = x
+		}
+		if c.Buscador.mala(x.Carrera) { // se quedó sin nadie en los primeros pasos: la siguiente parte de otra
+			continue
 		}
 		var e struct {
 			Huella string `json:"huella"`

@@ -178,9 +178,9 @@ func seCobraria(ia *iaDe, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
 			return "enseña a otra IA"
 		case x != "" && m.Receta != x:
 			return "no tiene los ajustes que paga la red"
-		case ia.fija != nil && m.SigueA == "" && m.ParteDe != ia.fija.ParteDe:
+		case ia.aspira() && m.SigueA == "" && m.ParteDe != ia.fija.ParteDe:
 			return "no parte de donde dice esa IA"
-		case ia.fija != nil: // la abre cualquiera
+		case ia.aspira(): // la abre cualquiera
 			return ""
 		case m.Abre == "" || !puestos.es(m.Abre): // lo que digan sus ajustes no prueba nada: hace falta una firma
 			return "no la ha abierto ninguno de los nueve puestos"
@@ -213,7 +213,7 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 	var elegida atomic.Pointer[aspirantes.Aspirante] // nil: la de la red
 	ia := func() *iaDe {
 		if a := elegida.Load(); a != nil {
-			return &iaDe{red: c.Red, fija: a}
+			return &iaDe{red: c.Red, fija: a, vig: deLaRed().vig}
 		}
 		return deLaRed()
 	}
@@ -460,7 +460,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 	} else {
 		fmt.Println(r.Motivo)
 	}
-	if ia.fija != nil {
+	if ia.aspira() {
 		fmt.Printf("Vas a enseñar a «%s» (%.12s), que todavía no es la IA que contesta en la red. Solo se cobra si supera a la que contesta.\n", limpio(ia.fija.Nombre), ia.fija.ID())
 	}
 	if !*si {
@@ -480,12 +480,10 @@ func correrEnsena(ctx context.Context, args []string) error {
 		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
 		guia = guiaDe(*red, dir, reg)
 		go aprenderPuertas(ctx, guia)
-		if ia.fija == nil { // la de la red puede cambiar de una semana a otra
-			ia.traer = vigencias.DePuertas(enlace.NuevoHTTP(red.Perfil.Nombre == "local"), func() []string { return algunas(guia) })
-			ia.vig = nuevoSeguidorCon(*red, dir, reg, ia.traer)
-			mirarModelos(ctx, ia.vig, reg)
-			go ia.vig.Correr(ctx)
-		}
+		ia.traer = vigencias.DePuertas(enlace.NuevoHTTP(red.Perfil.Nombre == "local"), func() []string { return algunas(guia) })
+		ia.vig = nuevoSeguidorCon(*red, dir, reg, ia.traer) // la de la red puede cambiar de una semana a otra
+		mirarModelos(ctx, ia.vig, reg)
+		go ia.vig.Correr(ctx)
 	}
 	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia, ia); err != nil {
 		return err

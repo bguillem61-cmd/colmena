@@ -105,6 +105,17 @@ func (m *conAspirantes) gana(paradas ...Vigencia) string {
 	return r.Ella.Nombre
 }
 
+func TestCuantoTieneQueMejorarLaDeLaRed(t *testing.T) {
+	for _, x := range []struct {
+		p perfil.Perfil
+		n int64
+	}{{perfil.Perfiles["definitivo"], 5000}, {perfil.Perfiles["local"], 1}, {perfil.Perfil{Nombre: "local", Ensenar: perfil.Ensenar{Minimo: 800}}, 800}} {
+		if n := MinimoMejora(x.p); n != x.n {
+			t.Errorf("en «%s» son %d milésimas", x.p.Nombre, n)
+		}
+	}
+}
+
 // Quién tiene que ocupar el sitio de la IA de la red: la que más la supera, con 5 puntos o más, que quepa en una tarjeta de 24 GB y, si es otro modelo, dos semanas seguidas.
 func TestQueAspiranteGana(t *testing.T) {
 	sabe, _ := mentira.Uno(1)

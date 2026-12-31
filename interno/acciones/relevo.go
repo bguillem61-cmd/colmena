@@ -26,7 +26,10 @@ const MinimoRelevo = 5_000
 // MinimoMejora es lo que tiene que mejorar la IA de la red para que los puestos propongan ellos solos usar lo que ha aprendido. Cada cambio borra lo que aún no se había pagado, porque el margen del examen se
 // vuelve a restar: con muchos cambios pequeños se paga mucho menos. En las redes que son pruebas nuestras basta con cualquier mejora: duran poco.
 func MinimoMejora(p perfil.Perfil) int64 {
-	if p.Publico() {
+	switch {
+	case p.Ensenar.Minimo > 0:
+		return p.Ensenar.Minimo
+	case p.Publico():
 		return MinimoRelevo
 	}
 	return 1

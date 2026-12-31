@@ -151,13 +151,14 @@ func correrMesa(ctx context.Context, args []string) error {
 			if ia.fija, err = laQueDice(ctx, red, guia, *cual); err != nil {
 				return err
 			}
-			c.Dice(fmt.Sprintf("Mesa de «%s» (%.12s), que todavía no es la IA de la red.", limpio(ia.fija.Nombre), ia.fija.ID()))
-		} else {
-			ia.vig = nuevoSeguidorCon(conMasPuertas(ctx, *red, guia), carpeta, reg, ia.traer)
-			if err := saberQueIA(ctx, ia.vig); err != nil && *abrir {
-				return err
-			}
-			go ia.vig.Correr(ctx)
+		}
+		ia.vig = nuevoSeguidorCon(conMasPuertas(ctx, *red, guia), carpeta, reg, ia.traer)
+		if err := saberQueIA(ctx, ia.vig); err != nil && *abrir {
+			return err
+		}
+		go ia.vig.Correr(ctx)
+		if ia.fija != nil {
+			c.Dice(fmt.Sprintf("Mesa de «%s» (%.12s).", limpio(ia.fija.Nombre), ia.fija.ID()))
 		}
 		if c.Buscador, _, err = buscadorDe(red, cruda, fijas, guia, ia); err != nil {
 			return err
@@ -180,7 +181,7 @@ func correrMesa(ctx context.Context, args []string) error {
 	}
 	if c.CadaSemana = red != nil && ia.fija != nil; c.CadaSemana || *abrir {
 		sabe := func() []string { return algunas(guia) }
-		c.SoloSigue = !*abrir
+		c.SoloSigue, c.YaEsLaDeLaRed = !*abrir, func() bool { return !ia.aspira() }
 		switch {
 		case ia.fija != nil:
 			c.Serie, err = serieDeAspirante(red, *ia.fija, sabe)

@@ -690,7 +690,7 @@ Quien lleva el servidor puede permitir una que no lo cumpla, pero tiene que deci
 **Sin que la pida nadie.** Con `--mejoras-solas si`, los puestos de un servidor firman también una que nadie les ha permitido. Tiene que cumplir más cosas: que tengan los registros de la carrera comprobados, que la carrera
 se pudiera pagar, que de la vigencia anterior a esta no cambie nada más que `parche`, que le sume algo nuevo al modelo, que tres puestos no hayan vetado antes sumarle eso mismo ni algo por lo que pasó mientras se
 aprendía (se compara la huella de los números, no el fichero, y se mira también en las carreras a las que sigue, hasta llegar a lo que usa ahora la red), y no ser de las que confirman algo vetado (`tras_veto`). Si esa
-semana u otra después ha ganado una aspirante, va ella (más abajo, «El relevo de la IA»). Y en una red pública los puestos no proponen ni firman solos una con menos de 5.000 milésimas en su nota: cada cambio borra lo que aún no
+semana u otra después ha ganado una aspirante, va ella (más abajo, «El relevo de la IA»). Y en una red pública los puestos no proponen ni firman solos una con menos de 5.000 milésimas en su nota (`ensenar.minimo` del perfil lo cambia): cada cambio borra lo que aún no
 se había pagado. Lo
 demás solo lo permite una persona, y también si no se puede saber: cada servidor apunta qué sumaba cada cambio en cuanto se anuncia, por si después quitan los ficheros. Y tiene que ser, letra por letra, la que escribiría el propio programa. La propone un puesto cada vez, en su puerta: cada 4 DIA desde que se aprobó la nota hay una `ronda`, empieza el puesto
 `(−ronda) mod 9`, y cada DIA/4 le toca al siguiente. Sus firmas caducan cuando acaba la ronda y empieza a valer en cuanto se puede. Quien la recibe la escribe por su cuenta y compara. Así nadie elige ni el motivo ni
@@ -767,7 +767,8 @@ con el nombre `rv1/nota/<aspirante>/<semana>`: ninguna para a la de la red ni a 
 `respaldo`; después, mayor `supera`, y después, menor nombre, entre las que cumplen esto: `supera` ≥ 5.000; si es otro modelo (otro sha256 de los pesos), también en la semana anterior; pide como mucho 24 GB de tarjeta; se la comparó con lo que usa
 ahora la red, o con lo que aprendió esa misma semana su carrera si es eso lo que usa ahora; y tres puestos no la han parado antes. La vigencia lleva `"aspirante"` en su primer trabajo de `intentos`, la ficha de ella con lo aprendido
 en `parche`, en un fichero que se llama `red-<8 letras de su nombre>-1.gguf`, y los mismos trabajos de antes. Empieza en el primer turno de una semana, la primera que dé tiempo. Lo demás, como las mejoras: por turnos, letra por
-letra, 7 DIA de aviso y 3 vetos. Por una aspirante no se espera más de 2 DIA a usar lo que ha aprendido la propia red.
+letra, 7 DIA de aviso y 3 vetos. Antes de proponer nada se espera a la nota de las aspirantes de esa semana, y como mucho 2 DIA desde la que ya hay; los turnos cuentan desde
+que acaba la espera.
 
 **Versiones del programa.** Cada una se cuenta en un fichero público, su *ficha*, que escribe `herramientas/paquete publicar`:
 

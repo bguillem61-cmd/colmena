@@ -143,6 +143,15 @@ func (x *iaDe) nombre() string {
 	return ""
 }
 
+// aspira es falso si es la de la red: también si se eligió cuando aspiraba y ya ha pasado a contestar. Entonces sus carreras las abren los puestos, y en otra no se cobra.
+func (x *iaDe) aspira() bool {
+	if x.fija == nil {
+		return false
+	}
+	de := &iaDe{red: x.red, vig: x.vig}
+	return de.nombre() != x.fija.ID()
+}
+
 // ella es su fichero. No está si es la de siempre, o si todavía no se ha conseguido.
 func (x *iaDe) ella() (a aspirantes.Aspirante, hay bool) {
 	n := x.nombre()

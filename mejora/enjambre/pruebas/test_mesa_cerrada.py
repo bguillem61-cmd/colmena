@@ -55,7 +55,7 @@ def test_no_se_recomienda_ni_se_cuenta_con_ella(sitio, tmp_path):  # noqa: F811
     assert not c.mesa.mesas.url(x.cuenta.dir) and all(not e.linea.guia.mesas.url(x.cuenta.dir) for e in es)
     # Y si se arregla, se nota sola.
     x.mesa.url = x.url
-    hasta(lambda: x.mesa.entran, "que ahora se pueda", 40)
+    hasta(lambda: x.mesa.entran and len(dichos) > 1, "que ahora se pueda, y que se diga", 40)  # lo apunta y después lo dice
     assert len(dichos) == 2 and dichos[1].startswith("Se puede entrar en esta mesa desde fuera")
     hasta(lambda: a.mesa.mesas.entro(x.cuenta.dir), "que la recomienden", 20)
 

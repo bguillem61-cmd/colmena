@@ -63,7 +63,7 @@ func (s *servidor) contarIAs(ctx context.Context) {
 		l := s.lasIA(c)
 		fin()
 		s.ias.Store(&l)
-		if !dormir(ctx, s.cadaNota()/3) {
+		if !dormir(ctx, max(s.cadaNota()/3, 3*time.Second)) {
 			return
 		}
 	}

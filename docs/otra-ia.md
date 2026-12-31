@@ -23,10 +23,14 @@ Presentarla no cuesta nada y no pide permiso.
 
    En `tareas.json` va qué practica: `{"decimal_arithmetic":[1,5],"spiral_matrix":[4]}`. Como modelo tienes las dos que trae el programa, en `mejora/datos/aspirantes`.
 2. Preséntala: `red aspirante presentar mi-ia.json`. Las puertas de la red se la copian unas a otras.
-3. Abre su mesa: `red mesa --abrir --aspirante NOMBRE --url http://TU-IP:8080`. El nombre son las ocho primeras letras que enseña `red aspirante ver`.
+3. Abre su mesa: `red mesa --abrir --aspirante NOMBRE --url http://TU-IP:8080`. El nombre son las ocho primeras letras que enseña `red aspirante ver`. Déjala encendida: cada semana abre una carrera nueva, que sigue donde acabó la anterior.
+   Si alguien pone otra igual sin `--abrir`, copia lo que hace la tuya y, si la tuya se va, sigue ella.
 4. Pide a la gente que le enseñe: `red ensena --a NOMBRE`.
 
-Para ver las que hay, quién les enseña y sus notas: `red aspirante ver`.
+Para ver las que hay, quién les enseña y sus notas: `red aspirante ver`, o «Las IA» en la página. Desde la ventana del programa se puede también presentar un fichero ya escrito y elegir a cuál enseñas.
+
+Lo que practica cada una cambia solo con las semanas. Se quita lo que ya acierta casi siempre, se prueban niveles nuevos y se quedan los que le cuestan pero no le sobran. Sale de lo que se acertó la semana anterior, y cualquiera
+puede repetir la cuenta.
 
 ## Cómo se decide
 

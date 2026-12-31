@@ -38,6 +38,7 @@ type ConfigMesa struct {
 	Serie    *DeSerie  // lo que hace falta para abrirla sin esas opciones; si está, también la abre esta mesa
 	// CadaSemana: es la mesa de una aspirante, y abre la carrera de cada semana (semanas.go). Con SoloSigue, únicamente si quien la abría se ha ido.
 	CadaSemana, SoloSigue bool
+	YaEsLaDeLaRed         func() bool // la aspirante ha pasado a contestar: sus carreras las abren los puestos, y esta mesa solo las copia. Puede faltar
 
 	Anunciar func(ctx context.Context, carrera string) error // da a conocer la mesa; nil = no se anuncia
 	Cada     time.Duration                                   // cada cuánto se anuncia; 0 = diez minutos

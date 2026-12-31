@@ -10,7 +10,7 @@
 Es una SIMULACIÓN en una sola máquina: la cadena es una copia local (anvil), el azar es de prueba, un DIA dura unos segundos y toda la gente son procesos nuestros. Las dos IA son diminutas, pero aprenden de
 verdad, y los exámenes también son de verdad: los contestan ellas con el motor (llama.cpp), sin tarjeta, y los corrige el corrector de la red. Las respuestas se cortan a las 64 fichas.
 
-  /root/herr/venv-qwen4/bin/python pruebas/relevo.py [--programa RED] [--dir CARPETA] [--dia 24] [--sin-cobro]
+  /root/herr/venv-qwen4/bin/python pruebas/relevo.py [--programa RED] [--dir CARPETA] [--dia 24] [--sin-cobro] [--inventado]
 """
 from __future__ import annotations
 
@@ -40,19 +40,23 @@ MOTOR = os.environ.get("LLAMA_DIR") or "/root/herr/llama/ubuntu-x64/llama-b13368
 class Solos(Prueba):
     """Los servidores, con las mejoras solas; y los equipos, con examen."""
 
+    examen = ["--cpu", "--filas", "16", "--tope", "64", "--motor", MOTOR]
+
     def lanza(s, nombre: str, *args):
         args = [str(a) for a in args if a != "--sin-examen"]
         if "--mejoras-solas" in args:
             args[args.index("--mejoras-solas") + 1] = "si"
         if "--prueba" in args and args[0] == "ensena":
             f = Path(args[args.index("--prueba") + 1])
-            f.write_text(json.dumps(json.loads(f.read_text()) | {"Examen": ["--cpu", "--filas", "16", "--tope", "64", "--motor", MOTOR], "Corrige": sys.executable}))
+            f.write_text(json.dumps(json.loads(f.read_text()) | {"Examen": s.examen, "Corrige": sys.executable}))
         return super().lanza(nombre, *args)
 
 
 class Red(dos.Red):
     def __init__(s, x, dia):
-        super().__init__(x, dia, preguntas=120, fuera=20)  # a los modelos diminutos, que leen byte a byte, lo de fuera les cuesta mucho y no aciertan ninguna
+        # A los modelos diminutos, que leen byte a byte, lo de fuera les cuesta mucho, y no aciertan ninguna. El mínimo es el de la red definitiva: si la IA de la red cambiara por cualquier mejora suya, habría que
+        # volver a comparar a la aspirante con lo nuevo, y el relevo llegaría unas tres semanas después.
+        super().__init__(x, dia, preguntas=120, fuera=20, minimo=5000)
         s.k = c2.Cadena(s.R)
         s.ella = dos.h(s.ia["aspirante"])
 
@@ -153,6 +157,7 @@ def main() -> int:
     p.add_argument("--dir", type=Path)
     p.add_argument("--dia", type=int, default=24, help="segundos de un DIA de los contratos, múltiplo de 3 y 60 como mucho; una semana son siete")
     p.add_argument("--sin-cobro", action="store_true", help="acaba cuando ya se enseña a la nueva, sin esperar a que se pague lo de la de antes")
+    p.add_argument("--inventado", action="store_true", help="las respuestas de los exámenes, inventadas: para un ordenador muy cargado, donde contestarlas no cabe en su plazo")
     a = p.parse_args()
     d = (a.dir or Path(f"/tmp/relevo-{int(time.time())}")).resolve()
     d.mkdir(parents=True)
@@ -161,6 +166,9 @@ def main() -> int:
         red = d / "programa"
         subprocess.run(["go", "build", "-tags", "pruebas", "-o", red, "./cmd/red"], cwd=RAIZ, check=True)
     x = Solos(d, red)
+    if a.inventado:
+        print("OJO: con --inventado, los exámenes no los contesta ninguna IA. Lo demás es igual", flush=True)
+        x.examen = ["--inventar", "0.3,0.4", "--inventar-aspirante", "0.8,0.3,0.4,0.5"]
     try:
         return probar(x, a.dia, not a.sin_cobro)
     finally:

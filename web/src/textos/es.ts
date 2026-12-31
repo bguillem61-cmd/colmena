@@ -354,7 +354,8 @@ export const es = {
     necesitas: ["Windows 10 u 11 de 64 bits, un Mac con chip M1 o posterior, o Linux.", "Ser mayor de 18 años."],
     equipo: (memoria: number, libres: number) => `Para examinar a la IA: ${memoria}\u00a0GB de memoria y ${libres}\u00a0GB libres en el disco.`,
     // Lo que pide enseñar lo dice interno/ensenar/puede.go.
-    ensenar: "Para enseñarle, además: Linux y una tarjeta de NVIDIA de 24\u00a0GB. Con una más pequeña todavía no funciona.",
+    ensenar: "Para enseñarle, además: Linux y una tarjeta de NVIDIA. De cuántos GB, depende de la IA.",
+    ensenarCual: "Ver qué pide cada una",
     menos: (gb: number) => `Con menos memoria, desde ${gb}\u00a0GB, usas una IA pequeña en privado y la grande por la red. Pero no puedes examinarla.`,
     necesitasNo: "No funciona en móviles ni en Mac con procesador Intel.",
     publicoTitulo: "Lo que quedará a la vista",

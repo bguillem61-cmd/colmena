@@ -69,6 +69,8 @@ def probar(x: Prueba, dia: int, equipos: int) -> int:
             era[ia] = c
         x.dice(f"semana {e + k}: las dos carreras en marcha")
         if k == 1:
+            # Antes de que haya trabajo comprobado de alguien, una carrera no la puede tomar otra mesa: Luis la dejaría y abriría otra.
+            x.hasta("los dos equipos de la aspirante tienen trabajo comprobado", lambda: (q := mira(u["luis"])).get("paso", 0) >= 20 and sum(y.get("aportes", 0) >= 3 for y in q.get("equipos", {}).values()) >= equipos, 5 * dia, s.vivos)
             x.ps["mesa-ana"].kill()
             x.ps["mesa-ana"].wait()
             s.vivos.remove("mesa-ana")

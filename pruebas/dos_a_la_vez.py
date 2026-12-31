@@ -124,6 +124,14 @@ def probar(x: Prueba, dia: int, equipos: int) -> int:
     x.dice(f"a la vez: la de la red va por el paso {va('red')['paso']}, y la aspirante, por el {va('aspirante')['paso']}")
     print(s.orden("aspirante", "ver", datos="otra-gente"), flush=True)
 
+    # Lo que enseña la página «Las IA», que se lo pregunta a las puertas.
+    def cuentan():
+        l = {i["id"]: i for i in json.loads(pide(s.serv["b"]["url"] + "/v1/ias") or b"{}").get("ias") or []}
+        r, a = l.get(h(s.ia["red"]), {}), l.get(suya, {})
+        return r.get("contesta") and not a.get("contesta") and all((i.get("ensenan") or {}).get("cuentas", 0) >= equipos for i in (r, a)) and l
+    l = x.hasta("las puertas cuentan cuál contesta y quién enseña a cada una", cuentan, 60, s.vivos)
+    x.nota("las puertas cuentan cuál contesta y quién enseña a cada una", set(l[suya]["practica"]) == set(json.loads(json.loads(s.ia["aspirante"])["tareas"])), ", ".join(f"{i['nombre']}, {i['ensenan']['cuentas']}" for i in l.values() if i.get("ensenan")))
+
     # Se rompe la aspirante: la de la red sigue como si nada.
     p0 = va("red")["paso"]
     x.ps["mesa-otra"].kill()

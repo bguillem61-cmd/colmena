@@ -168,3 +168,37 @@ func TestLaDeUnaAspiranteSeAbreCadaSemana(t *testing.T) {
 		t.Error(m, err)
 	}
 }
+
+// De las carreras que hay guardadas se parte de la última en la que se aprendió algo. Una que se quedó sin nadie en los primeros pasos no sirve para eso, pero sí dice que esta mesa copiaba a esa IA.
+func TestDeCualSeSigue(t *testing.T) {
+	a := aspirantes.Dentro()[1]
+	c := ConfigMesa{Datos: t.TempDir(), Buscador: &Buscador{Paga: func(m Mesa) string {
+		if m.Aspirante != a.ID() {
+			return "es de otra IA"
+		}
+		return ""
+	}}, Serie: &DeSerie{Aspirante: &a, Semana: Semana{Genesis: 1, Dura: 7}}}
+	if m, p := c.laDeAntes(); m.Carrera != "" || p != nil {
+		t.Fatal("sin ninguna guardada", m, p)
+	}
+	de := func(nombre, asp string, desde int64, paso int) mesaDePega {
+		return mesaDePega{nombre: nombre, aspirante: asp, manifiesto: conocido, formato: "q4", abierta: true, desde: desde, paso: paso}
+	}
+	buena, sinNada, perdida, otra := de("buena", a.ID(), 1000, 30), de("sin nada", a.ID(), 2000, 0), de("perdida", a.ID(), 3000, 2), de("de otra", "", 9000, 90)
+	guardarCarrera(t, c.Datos, "1", buena, 0, 15, 30)
+	guardarCarrera(t, c.Datos, "2", sinNada, 0)
+	guardarCarrera(t, c.Datos, "3", perdida, 0, 1)
+	guardarCarrera(t, c.Datos, "4", otra, 90)
+	c.Buscador.Descartar(perdida.id())
+	m, p := c.laDeAntes()
+	if m.Carrera != perdida.id() || p == nil || p.Carrera != buena.id() || p.Paso != 30 {
+		t.Errorf("la última es %s, y se sigue de %+v", m.Nombre, p)
+	}
+	// Al empezar otra se hace sitio, y las de otra IA no se tocan.
+	c.hacerSitio("")
+	for f, queda := range map[string]bool{"1/copias/paso-00015": false, "1/copias/paso-00030": true, "1/apuntes.jsonl": true, "1/aportes": false, "4/aportes": true} {
+		if existeFichero(filepath.Join(CarpetaMesas(c.Datos), f)) != queda {
+			t.Errorf("%s: queda %v", f, !queda)
+		}
+	}
+}
