@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798709761,
-   "modo": "ya",
-   "orden": "export PIDE=98709752015; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98709752015\")'",
-   "paquete": "mandos/rf-1798709761.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "0f9603f45683c708be8d02e0bccca7b3a07ae83f706bd87f73450dcf97f68519"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798709811,
    "modo": "ya",
    "orden": "export PIDE=98709808268; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; echo == puerta; tail -4 /w/r/verdad/puerta.log | cut -c1-330; echo == ensena; tail -2 /w/r/verdad/ensena.log | cut -c1-200'; python3 -c 'print(\"hecho 98709808268\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798709956.tgz",
    "sha": "050ddfa15af037ff51d84578ce0e2fb81def62ad09f7e3d3ac40522965f9c4af",
    "firma": "59fd2b7c22d15938119f8d5b694f4a23cad468fc1c29db6bb7c5d4b89b81f33f"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798709978,
+   "modo": "ya",
+   "orden": "export PIDE=98709977455; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -5 /w/r/verdad/vigia.log | cut -c1-240; tail -2 /w/r/verdad/ensena.log | cut -c1-160; date -u +%H:%M:%S' 50; python3 -c 'print(\"hecho 98709977455\")'",
+   "paquete": "mandos/rf-1798709978.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "da01a50ad1f5c9f96a547b3ba53f12fc6cc0e698826c464a4d2eec19e6f39d4e"
   }
  ]
 }
