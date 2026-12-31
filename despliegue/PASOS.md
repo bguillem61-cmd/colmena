@@ -362,6 +362,10 @@ segundos de cada uno.
 
 Mientras tanto, para la gente: los trabajos se entregan a los otros puestos. Cuando le toca a `a`, la IA tarda un rato en cargarse y la carrera se para y sigue por el mismo paso.
 
+Visto el 31-12-2026 con una red encendida en tres servidores alquilados y cuatro tarjetas gráficas enseñando: 3 minutos y 37 segundos en total. Desde que se le da la orden, 71 s en `b`, 85 s en `c` y 39 s en `a`; sin contestar,
+entre 4 y 5 segundos cada uno. La IA volvió a los 36 segundos y la carrera, a los 4, por el mismo paso. Con `--permitir`, la misma orden dejó que los puestos aprobaran el programa nuevo para la gente: firmaron los nueve en menos de
+medio minuto cada uno, se anunció, y acabado el aviso la hicieron solos los servidores. El programa de antes la bajó de las puertas, con los paquetes ya borrados de GitHub.
+
 **Si la versión nueva no arranca** en un servidor, vuelve solo a la de antes, con todos sus ficheros, y no lo repite. `orden` se para ahí, dice en cuál ha sido y a los que faltan no se la da. Los que ya la llevaban bien siguen
 con ella: conviven sin problema mientras se arregla, y para que todos vuelvan a la de antes se hace lo de «Volver atrás».
 
