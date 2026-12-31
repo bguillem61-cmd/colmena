@@ -35,6 +35,15 @@
    "paquete": "mandos/c4-1798678830.tgz",
    "sha": "28d4733d7dfadf647736671e4caa977353f3018d1ae203f9f5f541e77e391826",
    "firma": "fdb3638f83e318b8c8d9c76dcce610afdce77f841b330b40fd994cea290433b4"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798678954,
+   "modo": "ya",
+   "orden": "export PIDE=98678953709; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-c --lineas 4; python3 -c 'print(\"hecho 98678953709\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "f0b881238e97d6103c0583455a88a41a7808e7b7297d6b2fea5b3af40f98347e"
   }
  ]
 }
