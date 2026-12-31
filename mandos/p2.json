@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798678957,
-   "modo": "ya",
-   "orden": "export PIDE=98678939203; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para; python3 maquina.py sh 'mkdir -p /w/pesos; for f in $(find /w/pc /w/ensena/modelos /w/datos -name '\"'\"'*.gguf'\"'\"' -size +30M 2>/dev/null); do n=$(basename $f | tr A-Z a-z); n=${n/qwen3.6-35b-a3b-ud-/qwen3.6-35b-a3b-}; [ -f /w/pesos/$n ] || ln $f /w/pesos/$n; done; ls -la /w/pesos | tail -3; df -h /w | tail -1'; python3 -c 'print(\"hecho 98678939203\")'",
-   "paquete": "mandos/p2-1798678957.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "1a10d65e7a80098ecdb705b210c7943e4021158123b809c922ccff0073a8554d"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798678982,
    "modo": "ya",
    "orden": "export PIDE=98678974239; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 88-5-80-243.sslip.io ; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -3' 60; python3 -c 'print(\"hecho 98678974239\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798679982.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "f12ed84efd1ad5b0676e8e3360a88660a021d29a21021140c4db58272e31425a"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798680085,
+   "modo": "ya",
+   "orden": "export PIDE=98680079394; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 88-5-80-243.sslip.io ; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -3' 60; python3 -c 'print(\"hecho 98680079394\")'",
+   "paquete": "mandos/p2-1798680085.tgz",
+   "sha": "97005eb07026c1a296f5093452515c2b5ca4ae63b0b2c3cc0161e6612268f984",
+   "firma": "681394aa5f7d6d6813e7489acba8be78e35199119b38fa1b2c5c6492f3056a56"
   }
  ]
 }
