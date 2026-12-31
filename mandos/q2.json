@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q2",
-   "numero": 1798694793,
-   "modo": "ya",
-   "orden": "export PIDE=98694793000; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/app.log | cut -c1-200; ls -la /w/persona | head -20; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98694793000\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0860b5d18ec2d423929839420f7effba435a752f2739e93e6669e031cce6ef52"
-  },
-  {
-   "nombre": "q2",
    "numero": 1798694873,
    "modo": "ya",
    "orden": "export PIDE=98694868464; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/web.mjs /w/pantalla/; cd /w/pantalla && PUERTAS=http://142-126-82-146.sslip.io:35153,http://1-208-108-242.sslip.io:61203,http://142-252-100-103.sslip.io:51588 timeout 170 node web.mjs http://142-126-82-146.sslip.io:35153 final '\"'\"'Escribe al revés la palabra «mariposa» y dime cuántas letras tiene.'\"'\"' 2>&1 | tail -20' 190; python3 -c 'print(\"hecho 98694868464\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1e29f6ae7d8f45a973ad23fd5fe1b7c0e2eef10f34a8e4be2207a03436216670"
+  },
+  {
+   "nombre": "q2",
+   "numero": 1798696256,
+   "modo": "ya",
+   "orden": "export PIDE=98696237115; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para app; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 maquina.py sh 'cp /w/verdad/pulsa.mjs /w/pantalla/; rm -f /tmp/abre.txt'; python3 maquina.py lanza app DISPLAY=:9 -- red app --red /w/red/red.json --datos /w/persona; python3 -c 'print(\"hecho 98696237115\")'",
+   "paquete": "mandos/q2-1798696256.tgz",
+   "sha": "446d2f6964a6185179ef7ce17876965d693b4451237f7d0e27a2ba0de2a6fdbf",
+   "firma": "05362cd758a21cd12e5ced0d7575a2bff6dbb3662cc00730e5d615240065001f"
   }
  ]
 }
