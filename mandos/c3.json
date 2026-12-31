@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798676665,
-   "modo": "ya",
-   "orden": "export PIDE=98676660088; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -5 | cut -c1-600; tail -2 /w/resultados/c3.txt | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; ps aux --sort=-%cpu | head -5 | cut -c1-160; du -sh /w/pc/triton /w/pc/inductor; date -u' 30; python3 -c 'print(\"hecho 98676660088\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b7f109fe763abc05fea878a66daf8b046e5c6aaeeed248f4d096bd628b9f048e"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798676729,
    "modo": "ya",
    "orden": "export PIDE=98676729327; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -5 | cut -c1-600; tail -3 /w/resultados/c3.txt | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98676729327\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "bf7a23ea9325b28f29369e25d455a73fda8363bbbb40d89218162d87aa809241"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798676995,
+   "modo": "ya",
+   "orden": "export LLAMA_DIR=$(ls -d /w/ensena/motor/llama-*) OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado TRITON_CACHE_DIR=/w/pc/triton TORCHINDUCTOR_CACHE_DIR=/w/pc/inductor\nPY=$(ls -d /w/ensena/ensenar/python-pleno-*/bin/python | head -1); [ -x \"$PY\" ] || PY=$(find /w/ensena/ensenar/python-pleno-* -name python3.12 -path '*bin*' | head -1); mkdir -p /w/pc/buzon; rm -f /w/pc/buzon/*\n[ -s /w/pc/red-grande-1.safetensors ] || python3 -c \"import urllib.request as u; open('/w/pc/red-grande-1.safetensors','wb').write(u.urlopen('https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors',timeout=120).read())\"\necho \"$PY $LLAMA_DIR\"; $PY -m enjambre._taller_abierto --gguf $(ls /w/ensena/ensenar/modelo/*.gguf) --base /w/pc/base --salida /w/resultados/pc --nombre c3 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 2 --desde 60 > /w/resultados/c3.txt 2>&1; tail -c 1500 /w/resultados/c3.txt",
+   "paquete": "mandos/c3-1798676995.tgz",
+   "sha": "b9c75468994f6f87f4cb61574f8b1db2a6122c31db9ccb31fce199d9fc103dbf",
+   "firma": "a5ab7c9f2c9827554a9f58ce90d8c8446c396144f90e4b828e5f2e50284ddd8b"
   }
  ]
 }
