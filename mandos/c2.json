@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c2",
-   "numero": 1798676370,
-   "modo": "ya",
-   "orden": "export PIDE=98676369350; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98676369350\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "6ee0ac4ee5a0f53b9cfff970d28b01a71367f87c43ee8ad7e8d812dc766a18da"
-  },
-  {
-   "nombre": "c2",
    "numero": 1798676478,
    "modo": "ya",
    "orden": "export PIDE=98676473541; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 4; python3 -c 'print(\"hecho 98676473541\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "55ff6142df1b285692f348ba15ed765c62475275abdcf6c8890ca01f25f3b328"
+  },
+  {
+   "nombre": "c2",
+   "numero": 1798677623,
+   "modo": "ya",
+   "orden": "export PIDE=98677623175; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash /w/verdad/prepara.sh 2>&1 | tail -4' 280; python3 -c 'print(\"hecho 98677623175\")'",
+   "paquete": "mandos/c2-1798677623.tgz",
+   "sha": "9334bbbbdd439a8e6da2e7ab8d7f7fa65adf1bae951dc534a7ee6ceb246128fc",
+   "firma": "1366a3bbf5395132361169ab879ab3f57a60bfae1e20bb00cbeabb69dc55cfb0"
   }
  ]
 }
