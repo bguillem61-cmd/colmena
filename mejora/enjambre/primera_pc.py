@@ -132,7 +132,7 @@ def main(despues=None) -> None:
         except Exception as e:  # noqa: BLE001 - que un fallo no deje sin medir lo demás: la máquina ya está pagada
             traceback.print_exc()
             z = {"fallo": f"{type(e).__name__}: {e}"[:600]}
-            t.mudanza.volver()
+            t.pesos.volver()
         dice(f"{nombre}: {json.dumps(z, ensure_ascii=False)[:420]}")
         return z
 

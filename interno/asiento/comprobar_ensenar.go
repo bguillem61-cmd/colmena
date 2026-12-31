@@ -72,7 +72,22 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 			c.di("%s no da los registros enteros: %v", u, err)
 		}
 	}
-	hoy := elegir(ctx, g, c.Reglas, e, nota)
+	inicios := comienzosCon(c.Reglas, g)
+	inicios.Pagada = func(ctx context.Context, w uint32) string {
+		raiz, err := c.Cadena.Raiz(ctx, w)
+		if err != nil {
+			return ""
+		}
+		if x := c.publicado(ctx, w, raiz); x != nil && x.Ensenado != nil {
+			return x.Ensenado.Carrera
+		}
+		return ""
+	}
+	inicios.Nota = func(ctx context.Context, w uint32) (*notas.Aprobada, error) {
+		n, _, err := notas.DeLaSemana(ctx, c.Reglas.Red, c.Cadena, c.Traer, w, c.Reglas.Madura(w))
+		return n, err
+	}
+	hoy := elegir(ctx, g, c.Reglas, inicios, e, nota)
 	if suyo == nil {
 		switch {
 		case hoy.x != nil && publicado:
@@ -100,7 +115,9 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 		aviso("las cuentas llegan hasta un apunte de después del cierre de la semana")
 		return nil, "", nil
 	}
-	if por := pagable(c.Reglas, r, e, nota); por != "" {
+	if por, err := pagable(ctx, inicios, r, e, nota); err != nil {
+		return noPuedo(err)
+	} else if por != "" {
 		aviso("esa carrera no se podía pagar: %s", por)
 		return nil, "", nil
 	}

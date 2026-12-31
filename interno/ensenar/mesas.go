@@ -58,6 +58,8 @@ type Mesa struct {
 	Formato    string // q4 o fp8
 	Receta     string // sha256 de sus ajustes, sin lo que cambia de una semana a otra
 	ParteDe    string // sha256 de lo ya aprendido de lo que partió; vacío, de cero
+	SigueA     string // la carrera a la que sigue, si no parte de lo que usa la red
+	Huella     string // la de los números con los que empezó
 	Primera    string // la cuenta que la abrió
 	Desde      int64  // cuándo la abrió, en milésimas, según ella
 	Paso       int
@@ -154,7 +156,7 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 		slices.SortFunc(l, func(a, b Mesa) int {
 			return cmp.Or(cmp.Compare(a.orden, b.orden), cmp.Compare(b.Paso, a.Paso), cmp.Compare(a.URL, b.URL))
 		})
-		if mejor == nil || cmp.Or(cmp.Compare(min(1, len(l[0].NoPaga)), min(1, len(mejor[0].NoPaga))), cmp.Compare(l[0].orden, mejor[0].orden), cmp.Compare(mejor[0].Equipos, l[0].Equipos), cmp.Compare(len(mejor), len(l)), cmp.Compare(mejor[0].Paso, l[0].Paso)) < 0 {
+		if mejor == nil || b.antes(l, mejor) {
 			mejor = l
 		}
 	}
@@ -167,6 +169,20 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 		return nil, tipos.Manifiesto{}, &Averia{Texto: "La carrera que hay ahora es solo para máquinas grandes. Espero a la siguiente."}
 	}
 	return nil, tipos.Manifiesto{}, ErrNinguna
+}
+
+// antes dice si conviene más la primera de dos carreras.
+func (b *Buscador) antes(l, m []Mesa) bool {
+	if b.Paga != nil && l[0].NoPaga == "" && m[0].NoPaga == "" { // de cada semana se paga una: todos tienen que ir a la misma, y esto lo ven todos igual
+		return l[0].abiertaAntes(m[0])
+	}
+	return cmp.Or(cmp.Compare(min(1, len(l[0].NoPaga)), min(1, len(m[0].NoPaga))), cmp.Compare(l[0].orden, m[0].orden), cmp.Compare(m[0].Equipos, l[0].Equipos),
+		cmp.Compare(len(m), len(l)), cmp.Compare(m[0].Paso, l[0].Paso)) < 0
+}
+
+// abiertaAntes ordena las carreras por cuándo se abrieron. Eso no cambia mientras duran.
+func (m Mesa) abiertaAntes(otra Mesa) bool {
+	return cmp.Or(cmp.Compare(m.Desde, otra.Desde), cmp.Compare(m.Carrera, otra.Carrera)) < 0
 }
 
 // modeloDe dice qué modelo se enseña en una carrera, si lo conoce este programa. El fichero que se baja sale siempre de la ficha que trae el
@@ -270,6 +286,7 @@ func (m *Mesa) leer(x []byte) error {
 		return err
 	}
 	m.Carrera, m.Nombre, m.Manifiesto, m.Formato, m.Receta, m.ParteDe = conf.ID, frase(conf.Nombre), conf.Manifiesto, c.Ajustes.Formato, conf.Receta, conf.ParteDe
+	m.SigueA, m.Huella = conf.SigueA, conf.Huella
 	m.Primera, m.Desde = strings.ToLower(c.Relevo.Primera), c.Relevo.Desde
 	return nil
 }

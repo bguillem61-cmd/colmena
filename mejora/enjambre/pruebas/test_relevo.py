@@ -83,6 +83,26 @@ def test_las_que_siguen_acaban_igual(sitio):
     assert hechos.hechos(c.mesa.dir)["pagado_igual_que_aceptado"] and hechos.hechos(c.mesa.dir)["mismo_sha256"]
 
 
+def test_acaba_a_su_hora(sitio):
+    """El reloj de una carrera no corre hasta que llega el primer equipo. Si además tiene hora de acabar, acaba entonces, y ninguna mesa puede cortarla antes ni alargarla."""
+    fin = int(1000 * time.time()) + 4000
+    a = sitio.crear(minutos=60.0, relevo={"hasta": fin})
+    b = sitio.mesa("b", de=[a])
+    time.sleep(1.0)
+    es = sitio.equipos(a, 2)
+    for e in es:
+        e.join(30)
+    todas_iguales([a, b])
+    cad = a.mesa.cad
+    assert cad.fin and cad.es[-1].c["ms"] >= fin and cad.usados < 10 and all(e.c["ms"] < fin for e in cad.es[:-1])
+    n, u = len(cad.es), cad.es[-1]
+    with pytest.raises(cu.Falsa, match="acaba la carrera cuando no toca"):
+        cad.hasta(n - 1).comprobar(ca.leer_apunte(sitio.cuenta.sellar("enjambre/paso", u.c | {"fin": False})))
+    p = cad.es[-2]
+    with pytest.raises(cu.Falsa, match="acaba la carrera cuando no toca"):
+        cad.hasta(n - 2).comprobar(ca.leer_apunte(sitio.cuenta.sellar("enjambre/paso", p.c | {"fin": True})))
+
+
 def test_una_carrera_sigue_desde_lo_ya_aprendido(sitio, tmp_path):
     """Empieza con el añadido de otra carrera. Las mesas y los equipos que se unen lo bajan y lo comprueban, y quien llega tarde lo rehace todo desde ahí."""
     a = sitio.crear(pasos_max=3)
@@ -98,7 +118,7 @@ def test_una_carrera_sigue_desde_lo_ya_aprendido(sitio, tmp_path):
     conf = json.loads((carpeta / "mesa.json").read_text())
     m = sitio.mesa(carpeta, cuenta)
     b = sitio.mesa("otra-b", de=[m])
-    assert conf["parte_de"] == cu.sha(f.read_bytes()) and m.mesa.viejos[0][1] == b.mesa.viejos[0][1] == aprendido
+    assert conf["parte_de"] == cu.sha(f.read_bytes()) and conf["huella"] == m.mesa.viejos[0][1] == b.mesa.viejos[0][1] == aprendido
     nuevos = []
     for i in range(2):
         c = tmp_path / f"n{i}"

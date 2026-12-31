@@ -73,6 +73,7 @@ type Carrera struct {
 	Repasos int    `json:"repasos"` // de aportes de otros
 	Fichas  int64  `json:"fichas"`
 	Huella  string `json:"huella"`
+	NoPaga  string `json:"no_paga,omitempty"` // por qué quizá no se cobre en ella
 }
 
 // Estado es lo que se enseña a la persona.

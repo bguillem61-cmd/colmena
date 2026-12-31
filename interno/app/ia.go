@@ -16,6 +16,7 @@ import (
 
 	"colmena/interno/descarga"
 	"colmena/interno/motor"
+	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 )
@@ -25,7 +26,8 @@ type IALocal struct {
 	Datos   string
 	Sha     string   // sha256 del manifiesto que pide la red; vacío = vale el incluido
 	Dentro  [][]byte // manifiestos que viajan dentro del programa
-	Puertas []string // de dónde bajar el manifiesto si no viaja dentro
+	Puertas []string // de dónde bajar el manifiesto si no viaja dentro, y lo que ha aprendido si ya no está donde se publicó
+	Local   bool     // pruebas en una sola máquina: valen las puertas de aquí
 	Carpeta string   // carpeta del motor; vacía = la del paquete o la bajada
 	Hilos   int
 	Aviso   func(string)
@@ -222,7 +224,7 @@ func (i *IALocal) Bajar(ctx context.Context, avance func(string, int64, int64)) 
 	if _, err := descarga.Modelo(ctx, i.Datos, m, paso); err != nil {
 		return averiaDescarga(err)
 	}
-	if _, err := descarga.Parche(ctx, i.Datos, m, paso); err != nil {
+	if _, err := descarga.ParcheDe(ctx, enlace.NuevoHTTP(i.Local), i.Datos, m, i.Puertas, paso); err != nil {
 		return averiaDescarga(err)
 	}
 	return nil

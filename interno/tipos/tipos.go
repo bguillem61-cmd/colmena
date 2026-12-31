@@ -309,6 +309,14 @@ type Parche struct {
 	Aprendido string `json:"aprendido,omitempty"`
 }
 
+// Huella es el sha256 del fichero que abre el motor, o vacío si el modelo no lleva nada aprendido.
+func (p *Parche) Huella() string {
+	if p == nil {
+		return ""
+	}
+	return strings.ToLower(p.Sha256)
+}
+
 // Sigue es de dónde parte una carrera que siga enseñando desde aquí.
 func (p *Parche) Sigue() string {
 	switch {

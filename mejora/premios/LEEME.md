@@ -88,6 +88,11 @@ El otro contador está en Go (`interno/premios/registros.go`), escrito aparte. `
 `python3 pruebas/diferencial.py 3000 1`, con semanas enteras. `pruebas/semana_ensenada.py` lo hace todo en una cadena local con los contratos definitivos: nueve puestos, tres equipos honrados, uno que hace trampas
 y uno que pone notas falsas; con `--oficial`, además, lo aprendido pasa a ser el modelo de todos y se enseña otra vez desde ahí.
 
+**De dónde parte una carrera.** De lo aprendido que usa la red esa semana, o de un paso de otra carrera que ya se podía pagar: así lo que se aprende una semana no se pierde mientras se decide cambiar la IA de todos,
+que tarda. La que sigue a otra dice a cuál (`sigue_a`) y la `huella` con la que empieza. La anterior tiene que haberse pagado en su semana o, si no, ser como las que se pagan y partir ella misma de donde puede
+([protocolo](../../spec/PROTOCOLO.md), «De dónde puede partir una carrera»). Los dos contadores miran los mismos casos escritos a mano (`pruebas/comienzos.json`), y `python3 pruebas/encadenar.py --casos 5000` los
+compara con miles al azar.
+
 **Lo que ocupa.** Lo que escriben los equipos son 3,9 bytes por ficha, y 0,44 comprimido (carrera de cuatro equipos del 30 de diciembre: 14,6 millones de fichas, 57 MB, 6,5 comprimidos). Los puestos lo guardan comprimido. Volver a poner
 las notas cuesta 0,4 milésimas de segundo cada una: 5.352 notas de esa carrera, en 2,2 segundos y ninguna distinta.
 

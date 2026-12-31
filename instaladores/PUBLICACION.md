@@ -10,7 +10,7 @@ Versión de prueba. Puede fallar y no la ha revisado nadie de fuera.
 
 - Con 8 GB de memoria: usar una IA pequeña en privado (2,7 GB) y la grande a través de la red.
 - Con 32 GB de memoria: además, ayudar a examinar a la grande (22,4 GB).
-- Con Linux y una tarjeta de NVIDIA de 24 GB, o de 12 GB y 60 GB de memoria: además, enseñarle. Ocupa unos 32 GB y pide 45 GB libres.
+- Con Linux y una tarjeta de NVIDIA de 24 GB: además, enseñarle. Ocupa unos 32 GB y pide 45 GB libres.
 
 **Tu ordenador avisará**, porque el programa aún no está firmado por ninguna empresa certificadora. No quites
 nunca la protección de tu ordenador por nosotros: si no te deja abrirlo, espera a la versión firmada.

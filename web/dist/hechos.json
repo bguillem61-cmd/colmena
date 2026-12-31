@@ -49,8 +49,8 @@
           "en": "The checking of work: we are still measuring its margins. Doubtful work is not paid, but it takes no coins from other weeks."
         },
         {
-          "es": "Enseñar a la IA entre muchos. Lo hemos probado con ordenadores que alquilamos nosotros, no con gente que no se conoce.",
-          "en": "Teaching the AI together. We have tested it on computers that we rented, not with people who do not know each other."
+          "es": "Enseñar a la IA entre muchos. Lo hemos probado con ordenadores que alquilamos nosotros: enseñaron, se comprobaron y cobraron. Fue con monedas de prueba, no en la red pública.",
+          "en": "Teaching the AI together. We have tested it on computers that we rented: they taught, checked each other and were paid. It was with test coins, not on the public network."
         }
       ]
     },
@@ -258,8 +258,23 @@
     },
     {
       "parte": {
-        "es": "El máximo y el reparto de las monedas",
-        "en": "The maximum and the sharing of the coins"
+        "es": "Cuánto es para enseñar a la IA",
+        "en": "How much is for teaching the AI"
+      },
+      "hoy": {
+        "es": "70 de cada 100 monedas de cada semana. Lo dice el programa, y cambiarlo pide que los 9 puestos usen otra versión a la vez. Lo que cobra quien enseña cuenta para pedir un puesto. Con el tiempo pesarán más quienes tengan máquinas potentes.",
+        "en": "70 of every 100 coins each week. The program says so, and changing it takes all 9 seats using another version at once. What people collect for teaching counts when asking for a seat. Over time, those with powerful machines will weigh more."
+      },
+      "si": "red",
+      "fin": {
+        "es": "la mayoría de los puestos sea de fuera.",
+        "en": "most of the seats belong to outsiders."
+      }
+    },
+    {
+      "parte": {
+        "es": "El máximo de monedas y su reparto: 85, 10 y 5",
+        "en": "The maximum of coins and how they are shared: 85, 10 and 5"
       },
       "hoy": {
         "es": "Nadie los puede cambiar. Están escritos en el contrato.",

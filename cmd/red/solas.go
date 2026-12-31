@@ -33,10 +33,10 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 	}
 	reg := s.reg.With("pieza", "carreras")
 	local, semana := red.Perfil.Nombre == "local", ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}
-	c := ensenar.ConfigSolas{Azar: s.azar, Semana: semana, Turno: min(max(time.Duration(red.Perfil.Dia)*time.Second/288, 20*time.Second), 5*time.Minute),
+	c := ensenar.ConfigSolas{Azar: s.azar, Semana: semana, Turno: min(max(time.Duration(red.Perfil.Dia)*time.Second/288, time.Minute), 5*time.Minute),
 		Puestos: s.gestor.firmantes, Serie: func(ctx context.Context) (*ensenar.DeSerie, error) {
 			return serieDe(ctx, red, s.vig, s.traer, s.sil.Puertas)
-		}}
+		}, Sigue: s.paraSeguir, Copiar: s.copiarLoMio}
 	dir, err := s.direccionMesa()
 	if err != nil {
 		reg.Error("no llevo ninguna carrera", "error", err)
@@ -87,6 +87,20 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 			reg.Error("no llevo ninguna carrera", "error", err)
 		}
 	}
+}
+
+// copiarLoMio pasa a los puestos de este servidor el final de la carrera que ha llevado su mesa. nil cuando ya lo tienen: con eso se paga y se puede seguir desde ahí.
+func (s *servidor) copiarLoMio(ctx context.Context, carrera string) error {
+	if s.gestor.libroDeReglas() == nil || s.gestor.carreras == nil {
+		return errors.New("los puestos de este servidor no guardan registros")
+	}
+	if err := s.gestor.carreras.DeAqui(ctx, s.o.puertoMesa, carrera); err != nil {
+		return err
+	}
+	if u, ok := s.gestor.carreras.La(carrera); !ok || len(u.Registros.Cadena) == 0 || !u.Registros.Cadena[len(u.Registros.Cadena)-1].Fin {
+		return errors.New("todavía les falta el final")
+	}
+	return nil
 }
 
 // pruebaDeCarreras: en una red de una sola máquina, con qué Python y con qué modelo minúsculo se abren.
@@ -153,16 +167,37 @@ func (s *servidor) sePaga(semana ensenar.Semana) func(ensenar.Mesa) string {
 				}
 			}
 		}
-		return sePaga(r, semana, m)
+		return sePaga(r, semana, m, s.sigueBien)
 	}
 }
 
-func sePaga(r *libro.Reglas, semana ensenar.Semana, m ensenar.Mesa) string {
+// sigueBien dice si la carrera a la que dice que sigue otra pasó de verdad por donde empieza esta y se podía pagar. Si aquí no están sus registros no se sabe,
+// y no se le niega: la ha abierto un puesto, y al pagar se mira todo.
+func (s *servidor) sigueBien(m ensenar.Mesa) bool {
+	p, g := s.gestor.uno(), s.gestor.carreras
+	if p == nil || g == nil {
+		return true
+	}
+	u, ok := g.La(m.SigueA)
+	if !ok {
+		return true
+	}
+	for _, e := range u.Registros.Cadena {
+		if e.Paso && e.Huella == m.Huella {
+			ctx, fin := context.WithTimeout(context.Background(), 20*time.Second)
+			defer fin()
+			return p.CarreraVale(ctx, m.SigueA, e.ID) == nil
+		}
+	}
+	return false
+}
+
+func sePaga(r *libro.Reglas, semana ensenar.Semana, m ensenar.Mesa, sigueBien func(ensenar.Mesa) bool) string {
 	if x := r.Red.Perfil.Ensenar.Receta; x != "" && m.Receta != x {
 		return "no sigue la receta de esta red"
 	}
-	if !slices.Contains(r.Parches(uint32(semana.De(m.Desde/1000))), m.ParteDe) {
-		return "no parte de lo aprendido que usa la red esa semana"
+	if !slices.Contains(r.Parches(uint32(semana.De(m.Desde/1000))), m.ParteDe) && (m.SigueA == "" || !sigueBien(m)) {
+		return "no parte de lo aprendido que usa la red esa semana, ni de donde acabó otra que se pague"
 	}
 	if _, ok := r.Sillas().De(common.HexToAddress(m.Primera), m.Desde/1000); !ok {
 		return "no la abrió ninguno de los nueve puestos"

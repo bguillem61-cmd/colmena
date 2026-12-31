@@ -11,12 +11,14 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"colmena/interno/app"
 	"colmena/interno/motor"
 	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 	"colmena/web"
@@ -76,8 +78,10 @@ func iaLocal(datos, fichero string, red *perfil.Red, aviso func(string)) (*app.I
 	} else if red != nil {
 		i.Sha = red.Manifiesto
 	}
-	if red != nil {
-		i.Puertas = red.Puertas
+	if red != nil { // también las que se conocen de otros días: puede que ya no quede ninguna de red.json
+		i.Local = red.Perfil.Nombre == "local"
+		mano, _ := enlace.LeerPuertas(datos)
+		i.Puertas = slices.Concat(red.Puertas, mano, enlace.PuertasVistas(datos, i.Local))
 	}
 	return i, nil
 }
@@ -145,7 +149,7 @@ func (i iaFalsa) Abrir(ctx context.Context) (motor.Motor, error) {
 	if err != nil {
 		return nil, err
 	}
-	return motor.FalsoDe(m.Modelo.Sha256)
+	return motor.FalsoDe(m.Modelo.Sha256, m.Parche.Huella())
 }
 
 func correrApp(ctx context.Context, args []string) error {

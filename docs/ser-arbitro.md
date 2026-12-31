@@ -27,7 +27,8 @@ día callados. Solo cuenta lo que digan igual seis puestos.
 - Si es pequeño, hazlo desde tu ordenador con la misma cartera: `red arbitro --cartera CARPETA`.
 
 Lo que se enseña a la IA lo comprueba otro programa, que no necesita tarjeta: vuelve a poner todas las notas de las respuestas. Cada servidor con
-puestos lo hace solo.
+puestos lo hace solo. Además abre carreras cuando le toca y copia las de los demás ([qué es una carrera](poner-una-mesa.md)). Para eso hacen falta 4 GB de
+memoria, 20 GB libres y que se pueda entrar en él por el puerto de la mesa (`--puerto-mesa`). Si no quieres, arráncalo con `--sin-carreras`.
 
 ## Qué ves y qué no
 

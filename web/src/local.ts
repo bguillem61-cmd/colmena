@@ -81,7 +81,7 @@ export interface EnsenarLocal {
   detalle: string;
   progreso: { hechos: number; total: number; quedan_s: number | null } | null;
   /** En la que está ahora, según su registro público. */
-  carrera: { id: string; paso: number; aportes: number; dentro: number; repasos: number; fichas: number } | null;
+  carrera: { id: string; paso: number; aportes: number; dentro: number; repasos: number; fichas: number; no_paga?: string } | null;
   /** De todas las carreras de esta cartera. */
   total: { carreras: number; dentro: number; repasos: number; fichas: number };
   error: string;

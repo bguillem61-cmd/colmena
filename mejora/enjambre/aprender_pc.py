@@ -1,15 +1,17 @@
 """El taller de un PC de casa: escribe llama.cpp y aprende Unsloth, por turnos y en la misma tarjeta, los dos con el mismo fichero GGUF de 4 bits.
 
-Es `aprender.Taller` con cuatro cosas distintas:
+Es `aprender.Taller` con cinco cosas distintas:
 
-- **Escribir.** `llama-server` con lo aprendido puesto (--lora). Se abre para cada lote y se cierra: en 24 GB no caben a la vez el que escribe y el que aprende.
-- **El sorteo de cada ficha.** Lo hace el propio motor, con una semilla que sale del azar público, y otro puede repetirlo: ficha n = la primera, por número de ficha, en la que
-  la suma de probabilidades llega a u(n). u(n) es el número n de un Mersenne Twister puesto con esa semilla: `llama_sampler_dist` de llama.cpp b13368 (src/llama-sampler.cpp). Las
-  opciones van por número de ficha y no de más a menos probable, porque con el filtro min_p solo, el motor no las ordena: así, que dos casi iguales cambien de puesto en otra
-  tarjeta no cambia nada.
+- **Escribir.** El motor de llama.cpp con lo aprendido puesto, en otro proceso (motor_llama.py; de reserva, `llama-server`). Se abre para cada lote y se cierra: en 24 GB no caben a
+  la vez el que escribe y el que aprende.
+- **El sorteo de cada ficha** lo puede repetir cualquiera: con una semilla que sale del azar público, la ficha n es la primera, por orden de número, en la que la suma de
+  probabilidades llega a u(n). u(n) es el número n de un Mersenne Twister puesto con esa semilla: es lo que hace `llama_sampler_dist` de llama.cpp b13368 (src/llama-sampler.cpp).
+  Van por número de ficha y no de más a menos probable, porque con solo el filtro min_p el motor no las ordena: así, que dos casi iguales cambien de puesto en otra tarjeta no
+  cambia nada.
+- **Quien repasa** no pide la misma ficha, sino que la escrita no esté lejos de la que saldría en su tarjeta (`lejania`). Lo medido está en medidas_pc.json.
 - **La tabla de salida,** abierta por trozos: entera, en 32 bits, serían 2 GB.
 - **La mudanza.** Los pesos salen de la tarjeta mientras se escribe y vuelven para aprender. Los especialistas, que son casi todo, se releen del propio fichero, que ya está en la
-  memoria del ordenador porque el motor también lo usa: así no hacen falta 22 GB más.
+  memoria del ordenador porque el motor también lo usa.
 
 Unsloth (partes AGPL) se baja en el ordenador de cada cual; aquí solo se le llama.
 """
@@ -45,6 +47,7 @@ from entrenar import modelo as mo  # noqa: E402
 from entrenar import modelos  # noqa: E402
 from entrenar import ruido as ru  # noqa: E402
 
+from . import abrir_pc  # noqa: E402
 from . import paquetes as pq  # noqa: E402
 from .aprender import Taller  # noqa: E402
 from .motor_llama import OTRA_VERSION  # noqa: E402
@@ -106,7 +109,7 @@ def lejania(v, i, u, dadas, mu: ru.Muestreo):
 
 
 BORDE = 0.3  # en logaritmos: una opción que está a menos de esto del corte puede entrar en un programa y quedarse fuera en otro
-# En probabilidad. Medido el 30-12-2026 con aportes de una RTX 3090 y una 5090, de cada 10.000 fichas quedan más lejos que esto: en 13 honrados, entre 0 y 4; escribiendo sin lo
+# En probabilidad. Medido el 30-12-2026 con aportes de una RTX 3090 y una 5090, de cada 10.000 fichas quedan más lejos que esto: en 12 honrados, entre 0 y 4; escribiendo sin lo
 # aprendido, 107; escribiendo con Qwen3.5-4B, 442; y las del mentiroso, 1.095. Contando sin holgura eran de 16 a 54, 221, 555 y 1.366: mucho menos separados.
 HOLGURA = 0.1
 # Una ficha lejana cuenta por muchas, y las tres primeras de un aporte no cuentan. Así el tope de siempre de la mesa (`cambiadas_max`, 0,08) son 32 lejanas de cada 10.000, y no hay
@@ -187,7 +190,9 @@ def config_gguf(campos: dict, vocab: int) -> dict:
             "num_experts_per_tok": v("expert_used_count"), "moe_intermediate_size": v("expert_feed_forward_length"), "shared_expert_intermediate_size": v("expert_shared_feed_forward_length"),
             "linear_conv_kernel_dim": v("ssm.conv_kernel"), "linear_key_head_dim": v("ssm.state_size"), "linear_num_key_heads": v("ssm.group_count"), "linear_num_value_heads": v("ssm.time_step_rank"),
             "linear_value_head_dim": v("ssm.inner_size") // v("ssm.time_step_rank"), "layer_types": ["linear_attention" if (i + 1) % cada else "full_attention" for i in range(n)],
-            "tie_word_embeddings": False, "rms_norm_eps": round(v("attention.layer_norm_rms_epsilon"), 12), "hidden_act": "silu", "max_position_embeddings": v("context_length")}
+            "tie_word_embeddings": False, "rms_norm_eps": round(v("attention.layer_norm_rms_epsilon"), 12), "hidden_act": "silu", "max_position_embeddings": v("context_length"),
+            "rope_parameters": {"rope_type": "default", "rope_theta": v("rope.freq_base"), "partial_rotary_factor": v("rope.dimension_count") / v("attention.key_length"),
+                                "mrope_section": v("rope.dimension_sections")[:3], "mrope_interleaved": True}}
 
 
 def preparar_base(gguf, carpeta, sha="") -> Path:
@@ -196,7 +201,7 @@ def preparar_base(gguf, carpeta, sha="") -> Path:
 
     carpeta, gguf = Path(carpeta), Path(gguf).resolve()
     b = carpeta / "base.json"
-    if not b.exists() or (ya := json.loads(b.read_text())).get("gguf") != str(gguf) or sha and ya.get("modelo_sha256") != sha:
+    if not b.exists() or (ya := json.loads(b.read_text())).get("gguf") != str(gguf) or sha and ya.get("modelo_sha256") != sha or "rope_parameters" not in (carpeta / "config.json").read_text():
         lector, campos = _leer(gguf)
         vocab = next(int(t.shape[1]) for t in lector.tensors if t.name == "output.weight")
         fo.guardar_json(carpeta / "config.json", config_gguf(campos, vocab))
@@ -224,6 +229,7 @@ class EscritorLlama:
 
     FIJO, FIJO_SERVIDOR = 22.0e9, 22.4e9  # lo que ocupa en la tarjeta el fichero sin la tabla de entrada, más sus cuentas: medido en una RTX 3090 y una 5090, con 0,3 GB de margen
     POR_FICHA, POR_RANURA = 21000, 80e6  # la memoria de cada respuesta: la de atención normal, por ficha, y la de atención lineal, fija
+    FIJO_FUERA, FILAS_FUERA = 3.3e9, 8  # lo mismo, sin los especialistas; y las respuestas a la vez, que con ellos fuera cunden menos
 
     def __init__(self, gguf, man: dict, config: dict, formas: dict, *, filas=0, max_fichas=2048, largo=4096, r=16, gpu=True, hilos=0, extra=(), clase=None, espera=900, rapido=True):
         from comun.servidor import Servidor
@@ -232,7 +238,7 @@ class EscritorLlama:
         self.filas, self.hilos, self.extra, self.clase, self.espera = filas, hilos or min(8, os.cpu_count() or 4), ["-fit", "off", *extra], clase or Servidor, espera
         self.fin, self.mu, self.leidas, self.escritas = set(man["fin"]), ru.Muestreo.de_manifiesto(man), 0, 0
         self.carpeta = Path(tempfile.mkdtemp(prefix="anadido-", dir="/dev/shm" if Path("/dev/shm").is_dir() else None))
-        self.lora, self.tiempos, self.rapido = None, {}, rapido
+        self.lora, self.tiempos, self.rapido, self.cache, self.cache_cpu = None, {}, rapido, 0, 0.0
         self.fijas = {"samplers": ["temperature", "min_p"], "min_p": self.mu.min_p_mil / 1000, "min_keep": 0, "cache_prompt": False, "return_tokens": True, "stream": False,
                       "logit_bias": [[t, False] for t in sorted(set(man.get("prohibidas") or []) - self.fin)], "response_fields": ["tokens", "stop_type", "tokens_predicted", "tokens_evaluated"]}
 
@@ -240,21 +246,39 @@ class EscritorLlama:
         """Lo aprendido con lo que se escribe a partir de ahora; None: el modelo de partida."""
         self.lora = None if plano is None else anadido_gguf(plano, self.formas, self.config, self.r, self.carpeta / "anadido.gguf")
 
-    def caben(self, libre: int) -> int:
-        """Respuestas a la vez con esa memoria de tarjeta libre."""
-        return max(1, min(64, int((libre - (self.FIJO if self.rapido else self.FIJO_SERVIDOR)) / (self.POR_RANURA + self.POR_FICHA * self.largo))))
+    def repartir(self, libre: int, filas=0) -> None:
+        """Con esa memoria de tarjeta libre, cuántas respuestas a la vez. Si no cabe el modelo entero, los especialistas se quedan en la memoria del ordenador y en la tarjeta van los
+        más usados: entonces son menos respuestas y lo demás se le da a ellos."""
+        una = self.POR_RANURA + self.POR_FICHA * self.largo
+        caben = int((libre - (self.FIJO if self.rapido else self.FIJO_SERVIDOR)) / una)
+        if caben >= 4:
+            self.filas, self.cache = filas or min(64, caben), 0
+        else:
+            self.filas = filas or self.FILAS_FUERA
+            self.cache = int((libre - self.FIJO_FUERA - self.filas * una) / (1 << 20))
+            if self.cache < 1024:
+                raise SystemExit("en esta tarjeta no cabe ni lo imprescindible para escribir")
 
     def _abrir(self):
         from comun.servidor import ErrorMotor
 
         while True:
             try:
-                return self.clase(self.gguf, contexto=self.largo, ranuras=self.filas, hilos=self.hilos, gpu=self.gpu, lora=self.lora, extra=self.extra, espera=self.espera).__enter__()
+                return self.clase(self.gguf, contexto=self.largo, ranuras=self.filas, hilos=self.hilos, gpu=self.gpu, lora=self.lora,
+                                  extra=[*self.extra, *(["-cmoe", "-lm", "none", "--moe-cache-mib", str(self.cache), "--moe-cache-cpu-share", str(self.cache_cpu)] if self.cache else [])], espera=self.espera).__enter__()
             except ErrorMotor as e:
-                if self.filas <= 2:
+                antes = (self.filas, self.cache)
+                self._menos()
+                if antes == (self.filas, self.cache):
                     raise SystemExit(f"llama-server no arranca: {str(e)[-1500:]}") from e
-                print(f"el motor no arranca con {self.filas} respuestas a la vez ({str(e).strip().splitlines()[-1][:160]}); se prueba con {self.filas * 2 // 3}", flush=True)
-                self.filas = self.filas * 2 // 3
+                print(f"el motor no arranca con {antes[0]} respuestas a la vez ({str(e).strip().splitlines()[-1][:160]}); se prueba con {self.filas}", flush=True)
+
+    def _menos(self) -> None:
+        """Casi siempre que no arranca es que no cabe."""
+        if self.cache > 3000:
+            self.cache -= 1024
+        elif self.filas > 2:
+            self.filas = self.filas * 4 // 5
 
     def escribir(self, peticiones: list) -> list[dict]:
         """{"f": fichas, "x": final} de cada una, y en "z" la ficha con la que terminó."""
@@ -275,6 +299,7 @@ class EscritorLlama:
         d, caidas = carpeta_motor(), 0
         while caidas < 3 and (faltan := [i for i, y in enumerate(r) if y is None]):
             q = {"gguf": str(self.gguf), "lora": str(self.lora) if self.lora else "", "ranuras": self.filas, "largo": self.largo, "hilos": self.hilos, "gpu": self.gpu, "temperatura": self.mu.temp,
+                 "cache_mib": self.cache, "cache_cpu": self.cache_cpu,
                  "min_p": self.mu.min_p_mil / 1000, "prohibidas": [t for t, _ in self.fijas["logit_bias"]], "fin": sorted(self.fin),
                  "peticiones": [{"x": peticiones[i].entrada, "s": semilla32(peticiones[i].semilla) if peticiones[i].azar else None, "n": peticiones[i].tope or self.max_fichas} for i in faltan]}
             amb = os.environ | {"LLAMA_DIR": str(d), "LD_LIBRARY_PATH": f"{d}:{os.environ.get('LD_LIBRARY_PATH', '')}".rstrip(":")}
@@ -304,8 +329,8 @@ class EscritorLlama:
             print(f"el escritor rápido ha acabado con {c} ({porque}); faltan {r.count(None)} respuestas", flush=True)
             if c == OTRA_VERSION:
                 break
-            if not hechas and self.filas > 4:  # casi siempre, que no cabe
-                self.filas = self.filas * 4 // 5
+            if not hechas:
+                self._menos()
         self.rapido, self.filas = False, max(1, self.filas * 5 // 6)  # el servidor ocupa algo más
         print("se sigue con el servidor del motor", flush=True)
 
@@ -366,13 +391,13 @@ def donde_se_repite(f: list) -> int | None:
 # --- Los pesos: abrirlos, sacarlos de la tarjeta y volverlos a poner ---
 
 
-def cargar(gguf: Path, objetivos: str, r: int, azar: bytes, largo: int, repartir=False):
-    """El modelo con su añadido, como en la guía de Unsloth para GGUF, y con los valores de partida de la mesa. `repartir`: las capas que no quepan, en la memoria del ordenador."""
+def cargar(gguf: Path, objetivos: str, r: int, azar: bytes, largo: int):
+    """El modelo entero en la tarjeta, con su añadido, como en la guía de Unsloth para GGUF, y con los valores de partida de la mesa."""
     from unsloth import FastLanguageModel
 
-    m, _ = FastLanguageModel.from_pretrained(model_name=str(gguf.parent), gguf_file=gguf.name, gguf_packed=True, offload_layers="auto" if repartir else 0, max_seq_length=largo)
+    m, _ = FastLanguageModel.from_pretrained(model_name=str(gguf.parent), gguf_file=gguf.name, gguf_packed=True, offload_layers=0, max_seq_length=largo)
     piezas = list(modelos.familia(m.config.to_dict()).conjuntos[objetivos])
-    m = FastLanguageModel.get_peft_model(m, r=r, target_modules=piezas, lora_alpha=2 * r, lora_dropout=0, bias="none", use_gradient_checkpointing="unsloth" if repartir else False, random_state=0)
+    m = FastLanguageModel.get_peft_model(m, r=r, target_modules=piezas, lora_alpha=2 * r, lora_dropout=0, bias="none", use_gradient_checkpointing=False, random_state=0)
     with torch.no_grad():
         for n, p in mo.parametros(m).items():
             p.data = p.data.to(torch.float32)
@@ -523,7 +548,7 @@ LARGO, MAXIMAS = 700, 16384  # al medir: fichas de una respuesta normal, y como 
 
 class TallerPC(Taller):
     motor: dict = {}  # opciones para EscritorLlama; las pone quien arranca o una prueba
-    ENTERO = 23.5e9  # con esta tarjeta cabe el modelo entero y queda sitio para aprender
+    ENTERO = 23.5e9  # con esta tarjeta cabe el modelo entero. Con menos se abre de otra forma (abrir_pc.py), que hoy el programa no ofrece: interno/ensenar/puede.go
 
     def _cargar(self, base, _tipo: str, filas: int, _acelerar: bool) -> None:
         a = self.a
@@ -532,22 +557,23 @@ class TallerPC(Taller):
         t, self.config = time.time(), mo.leer_config(base)
         gguf = Path(json.loads((Path(base) / "base.json").read_text())["gguf"])
         largo = max(map(len, self.entradas.values())) + a["max_fichas"] + 1
-        self.m = self._abrir_modelo(gguf, largo)
+        if self.d == "cpu" or torch.cuda.mem_get_info()[1] >= self.ENTERO:
+            self.m = cargar(gguf, a["objetivos"], a["r"], self.azar, largo)
+            en_32_bits(self.m, gguf, self.config)
+            self.pesos = Mudanza(self.m, gguf)
+        else:
+            self.m, self.pesos = abrir_pc.abrir(gguf, self.config, a["objetivos"], a["r"], self.azar, self.d)
         mo.poner_tope(self.m, a.get("tope_ficha") or 0.0)
-        self.sal, self.mudanza = SalidaQ4(self.m, self.man.get("prohibidas") or []), Mudanza(self.m, gguf)
+        self.sal = SalidaQ4(self.m, self.man.get("prohibidas") or [])
         formas = {n: tuple(p.shape) for n, p in mo.parametros(self.m).items()}
         self.esc = EscritorLlama(gguf, self.man, self.config, formas, filas=filas, max_fichas=a["max_fichas"], largo=largo, r=a["r"], gpu=self.d != "cpu", **self.motor)
-        if not filas:
-            self.mudanza.salir()
-            self.esc.filas = self.esc.caben(torch.cuda.mem_get_info()[0]) if self.d != "cpu" else 4
-            self.mudanza.volver()
-        print(f"PC: abierto en {time.time() - t:.0f} s{self._memoria()}; al escribir salen {self.mudanza.bytes() / 1e9:.1f} GB y caben {self.esc.filas} respuestas a la vez", flush=True)
-
-    def _abrir_modelo(self, gguf: Path, largo: int):
-        self.repartido = self.d != "cpu" and torch.cuda.mem_get_info()[1] < self.ENTERO
-        m = cargar(gguf, self.a["objetivos"], self.a["r"], self.azar, largo, self.repartido)
-        en_32_bits(m, gguf, self.config)
-        return m
+        if self.d != "cpu":
+            self.pesos.salir()
+            self.esc.repartir(torch.cuda.mem_get_info()[0], filas)
+            self.pesos.volver()
+        self.esc.filas = self.esc.filas or 4
+        print(f"PC: abierto en {time.time() - t:.0f} s{self._memoria()}; al escribir salen {self.pesos.bytes() / 1e9:.1f} GB y caben {self.esc.filas} respuestas a la vez"
+              + (f", con {self.esc.cache} MiB para los especialistas más usados" if self.esc.cache else ""), flush=True)
 
     def _memoria(self) -> str:
         if self.d == "cpu":
@@ -561,11 +587,11 @@ class TallerPC(Taller):
 
     def _escribir(self, ps) -> list[dict]:
         self._soltar()
-        self.mudanza.salir()
+        self.pesos.salir()
         try:
             return self.esc.escribir(ps)
         finally:
-            self.mudanza.volver()
+            self.pesos.volver()
 
     def _contar_filas(self) -> int:
         self.llena = max(1, self.esc.filas // self.a["respuestas"])

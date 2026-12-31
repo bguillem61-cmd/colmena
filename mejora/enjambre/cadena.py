@@ -27,6 +27,8 @@ from .cuentas import Falsa
 AJUSTES = {
     # La cuenta de la mesa que empieza. Solo es la primera: en cuanto calle, los equipos eligen otra. Y cuándo se creó la carrera, en milésimas: su silencio se cuenta desde ahí.
     "primera": "", "desde": 0,
+    # Cuándo tiene que haber acabado, en milésimas, aunque a su reloj le quede cuerda: no empieza a contar hasta que llega el primer equipo, y la red paga por semanas. 0: solo su reloj.
+    "hasta": 0,
     # El azar de los sorteos: «drand», como en el resto de la red, o «falso:semilla:segundos» para las pruebas.
     "azar": "drand",
     # Segundos sin noticias de la que manda para votar a otra, lo que se espera a la votada antes de votar otra vez, y lo que hay que esperar para que, si con
@@ -440,7 +442,7 @@ class Cadena:
             hechos += len(x["js"])
         pide(len(nuevas) <= self.tope_nuevas(), "deja entrar a demasiadas cuentas nuevas a la vez")
         # Repartir no acaba nada, que decirlo es gratis: para cerrar antes de hora tienen que estar hechos, y para que se acabe la carrera por falta de ejercicios, la mitad.
-        reloj, pasos = a["minutos"] and c["usados"] >= 60 * a["minutos"], a["pasos_max"] and self.paso + 1 >= a["pasos_max"]
+        reloj, pasos = a["minutos"] and c["usados"] >= 60 * a["minutos"] or self.r["hasta"] and c["ms"] >= self.r["hasta"], a["pasos_max"] and self.paso + 1 >= a["pasos_max"]
         agotados = a["repetir"] != "si" and self.base + c["repartidos"] >= self.conf["ejercicios"] and self.bastantes(hechos)
         pide(bool(reloj or pasos) <= c["fin"] <= bool(reloj or pasos or agotados), "acaba la carrera cuando no toca")
         pide(a["segundos"] and c["segundos"] >= a["segundos"] - 0.01 or c["fin"] or de_ahora >= a["huecos"], "cierra el paso antes de tiempo")  # con prisas, lo de los demás llegaría tarde

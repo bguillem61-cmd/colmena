@@ -494,6 +494,8 @@ class LineaCuenta(eq.Linea):
         cad, a, quedan = self.guia.cad, self.conf["ajustes"], None
         if a["minutos"]:
             quedan = max(0.0, 60 * a["minutos"] - cad.usados - (max(0.0, self.guia.hora() - cad.ms / 1000) if cad.es else 0.0))
+        if cad.r["hasta"]:
+            quedan = max(0.0, min(math.inf if quedan is None else quedan, cad.r["hasta"] / 1000 - self.guia.hora()))
         return {"fin": False, "paso": cad.paso, "huecos": [], "repaso": None, "quedan": quedan, "huella": cad.huella or None} | mas
 
     def _huecos(self, cuantos: int) -> dict:

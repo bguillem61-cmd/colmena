@@ -96,12 +96,47 @@ func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *conte
 		}
 		return red.Puertas
 	}
+	if red.Perfil.Ensenar.Parte > 0 {
+		b.Paga = seCobraria(*red)
+	}
 	if c, ok := vivas.AbrirPerezosa(*red).(interface {
 		Puertas(context.Context, int) ([]cadena.AnuncioPuerta, error)
 	}); ok {
 		b.Registro = func(ctx context.Context) ([]cadena.AnuncioPuerta, error) { return c.Puertas(ctx, 3000) }
 	}
 	return b, grande, nil
+}
+
+// seCobraria dice por qué en una carrera quizá no se cobre, con lo que puede mirar quien solo va a enseñar: sus ajustes y quién la abrió. Los puestos miran
+// más (solas.go, sePaga). Vacío si no se ve ningún motivo.
+func seCobraria(red perfil.Red) func(ensenar.Mesa) string {
+	var mu sync.Mutex
+	var leido time.Time
+	lee, puestos := vivas.AbrirPerezosa(red), map[string]bool{}
+	for _, p := range red.Puestos {
+		puestos[strings.ToLower(p.Dir)] = true
+	}
+	return func(m ensenar.Mesa) string {
+		if x := red.Perfil.Ensenar.Receta; x != "" && m.Receta != x {
+			return "no tiene los ajustes que paga la red"
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if !puestos[m.Primera] && lee != nil && time.Since(leido) > 10*time.Minute { // los puestos pueden haber cambiado de manos
+			leido = time.Now()
+			ctx, fin := context.WithTimeout(context.Background(), 10*time.Second)
+			defer fin()
+			if l, err := lee.Cambios(ctx); err == nil {
+				for _, c := range l {
+					puestos[strings.ToLower(sobre.Dir(c.Quien))] = true
+				}
+			}
+		}
+		if !puestos[m.Primera] {
+			return "no la ha abierto ninguno de los nueve puestos"
+		}
+		return ""
+	}
 }
 
 // ensenanzaDe es lo que necesita la página para el botón de enseñar. cual da la cartera de ahora: se puede cambiar con el programa abierto.
@@ -298,6 +333,7 @@ type marcador struct {
 	w      io.Writer
 	ultima string
 	cuando time.Time
+	avisa  string // de qué carrera se ha dicho ya que quizá no se cobre
 }
 
 func nuevoMarcador(w io.Writer) *marcador { return &marcador{w: w} }
@@ -314,6 +350,10 @@ func (m *marcador) pon(e ensenar.Estado) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if c := e.Carrera; c != nil && c.NoPaga != "" && c.ID != m.avisa {
+		m.avisa = c.ID
+		fmt.Fprintf(m.w, "%s  Ojo: en esta carrera puede que no se cobre, porque %s. Es la única que encuentro.\n", time.Now().Format("15:04:05"), c.NoPaga)
+	}
 	if t == "" || clave == m.ultima && (cada == 0 || time.Since(m.cuando) < cada) {
 		return
 	}

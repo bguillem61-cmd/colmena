@@ -372,6 +372,31 @@ con voluntarios en ordenadores distintos, en la prueba cerrada. Encenderlo pide 
 En el registro de cada servidor sale «la red va a usar otra IA: la bajo ya». Entonces la abre un momento, comprueba que calcula bien y vuelve a la de ahora. El día del cambio sale «la red usa ya otra IA». Si antes
 sale «no funciona en este servidor» o «un trabajo que este programa no conoce», ese servidor no podrá contestar, o sus puestos no firmarán: hay que arreglarlo antes de esa fecha.
 
+**Que lo aprendido pase a ser la IA de todos.** Es un cambio de modelo más, con el mismo aviso, y no pide preparar nada a mano: el modelo es el de siempre y se le suma un fichero de 38 MB.
+
+1. La carrera tiene que tener su nota aprobada (`premios.nota preparar` y `redactar nota`), y la nota, decir que mejora lo que usa ahora la red.
+2. Una orden lo prepara todo, y la puede dar cualquiera:
+
+   ```bash
+   red silla accion redactar mejora --red RED --carrera ID --motivo "…" --direccion https://…/mejoras/2 --salida mejora-2
+   ```
+
+   `ID` es el identificador de la carrera, la carpeta de una de sus mesas o la dirección de una mesa. Saca lo aprendido de las puertas o de una mesa, lo pasa al fichero del motor y escribe la ficha, la campaña, la
+   vigencia y la acción. Si algo no cumple, lo dice en la línea «OJO».
+3. Se publican los cinco ficheros de `mejora-2/publicar`, con esos mismos nombres, en esa `--direccion`. Sin `--direccion` vale la primera puerta que conteste. Si es de un servidor nuestro, basta con copiarlos en
+   `DATOS/<diez primeras cifras del Liquidador>/ficheros` de ese servidor: en un minuto los da su puerta.
+4. Desde ahí, los pasos 2 a 6 de arriba: `ensayo.py orden --permitir mejora-2/accion.json`, `ver`, `enviar`. Cada puesto vuelve a hacer el fichero del motor y no firma si cambia un solo byte, si no hay nota o si
+   no mejora.
+
+**Sin dar ninguna orden.** Los servidores hacen ellos solos los pasos 2 a 4 en cuanto se aprueba una nota buena, si se arrancan con `--mejoras-solas si`. En las pruebas viene encendido. **En la moneda definitiva viene
+apagado, y encenderlo lo decide la dueña** (además de `EnUso`). Para apagarlo en una prueba, `--mejoras-solas no`.
+
+**Si se quiere una que no cumple** (por ejemplo, para probar sin haber hecho el examen): `ensayo.py orden --permitir mejora-2/accion.json --aunque-no-cumpla`. Quien firma con su cartera, `red silla accion firmar
+--aunque-no-cumpla`. Todo el mundo contestará con eso: solo en pruebas.
+
+**Volver atrás.** Se aprueba otra vigencia con la ficha y la campaña de antes: `redactar vigencia` con sus ficheros. Si la de antes llevaba otra cosa sumada, hace falta `--aunque-no-cumpla`, porque ninguna nota dice que
+mejore a la de ahora.
+
 Para parar una ya anunciada: `ensayo.py orden --vetar 0x…`. Si `mirar` avisa de «una acción que no conozco» y nadie la ha pedido, alguien tiene llaves de seis
 puestos: hay que dejar que la veten y cambiar las llaves de los servidores robados.
 

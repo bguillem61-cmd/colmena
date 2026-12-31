@@ -55,7 +55,7 @@ func TestMesasQueSeApuntanSolas(t *testing.T) {
 	}
 	// En esa dirección no hay ninguna mesa: que una puerta la diga no basta.
 	b := &ensenar.Buscador{Local: true, Puertas: func() []string { return []string{x.s.URL} }}
-	if _, _, err := b.Buscar(context.Background()); err != ensenar.ErrNinguna {
-		t.Errorf("%v", err)
+	if l, _, err := b.Buscar(context.Background()); err == nil || len(l) > 0 || !strings.Contains(err.Error(), "no contestan") {
+		t.Errorf("%v %v", l, err)
 	}
 }

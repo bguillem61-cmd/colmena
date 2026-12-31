@@ -2,7 +2,8 @@
 
     python -m premios.nota preparar EXAMEN SALIDA --red red.json --semana N --carrera ID --apunte ID --despues adapter_model.safetensors [--antes SHA] --donde https://…/carpeta
         junta el examen y todas las respuestas en un paquete, escribe nota.json y pone al lado lo aprendido, con su sha256 por nombre. Todo se publica en esa carpeta de internet, con esos nombres.
-        `--apunte`: el paso de la carrera del que es lo aprendido (cada puesto mira que su huella sea la de ese paso). `--antes`: de lo que partió la carrera, su parte_de; nada si empezó de cero
+        `--apunte`: el paso de la carrera del que es lo aprendido (cada puesto mira que su huella sea la de ese paso). `--antes`: lo aprendido que usaba la red esa semana (parche.aprendido de su ficha), que es con lo que
+        se compara; nada si usaba el modelo tal como es
     python -m premios.nota comprobar PAQUETE_ABIERTO --ronda R --azar HEX
         lo que hace cada puesto antes de firmar: fabrica otra vez el examen con ese azar público, vuelve a poner todas las notas y rehace la cuenta. Escribe un JSON con la mejora
 

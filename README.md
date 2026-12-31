@@ -1,6 +1,6 @@
 # Una IA abierta que mejora con los ordenadores de todos
 
-Muchos ordenadores usan, examinan y enseñan juntos a una IA de código abierto. Cualquiera puede entrar, sin pedir permiso. Solo cuenta el trabajo
+Muchos ordenadores usan, examinan y enseñan juntos a una IA de código abierto. Cuando se abra, cualquiera podrá entrar sin pedir permiso. Solo cuenta el trabajo
 útil y comprobado.
 
 **Estado: en construcción.** La red todavía no está abierta y hoy no se gana nada por participar: la moneda con la que se quiere reconocer ese trabajo no existe,
@@ -9,9 +9,11 @@ y solo se prueba en simulación. No ha habido auditoría externa. Esto no es una
 ## Qué hemos medido
 
 Cuatro equipos, en cuatro países, enseñaron juntos a la IA durante 45 minutos. En ejercicios nuevos de lo que practicó pasó de acertar 48,7 de cada 100 a 88,2.
-En conocimiento general y español bajó un poco, y contesta más largo. Es una sola prueba, con ordenadores alquilados por nosotros. Después, un PC recién
-instalado con una RTX 3090 bajó el programa y se puso a enseñarle sin pedir permiso a nadie, también en una prueba y con monedas que no valen nada.
+En conocimiento general y español bajó un poco, y contesta más largo. Es una sola prueba, con ordenadores alquilados por nosotros.
 [Todos los números, con su margen](docs/problema-abierto.md#5-resultados).
+
+Después, dos PC alquilados y recién instalados, uno en Polonia y otro en Argentina, bajaron el programa y se pusieron a enseñarle sin pedir permiso a nadie. Cada uno rehízo el
+trabajo del otro, salió igual y los dos cobraron. También era una prueba, con monedas que no valen nada.
 
 ## Qué puede hacer cada ordenador
 
@@ -20,8 +22,8 @@ instalado con una RTX 3090 bajó el programa y se puso a enseñarle sin pedir pe
 | preguntar a la IA de la red | un navegador, también en el móvil |
 | usar una IA pequeña sin que nada salga de tu ordenador | 8 GB de memoria |
 | examinar a la IA de la red, o contestar a otras personas | 32 GB de memoria, o una tarjeta gráfica de 24 GB |
-| [enseñarle](docs/ensenar.md) | Linux y una tarjeta de NVIDIA: de 24 GB con 32 GB de memoria, o de 12 GB con 60 GB de memoria |
-| [llevar una mesa](docs/poner-una-mesa.md), donde se enseña | Linux, siempre encendido y con entrada desde internet. No hace falta tarjeta |
+| [enseñarle](docs/ensenar.md) | Linux, 32 GB de memoria y una tarjeta de NVIDIA de 24 GB |
+| [llevar una mesa](docs/poner-una-mesa.md), donde se enseña | Linux, 4 GB de memoria, siempre encendido y con entrada desde internet. No hace falta tarjeta |
 
 ## Lo que hay aquí
 

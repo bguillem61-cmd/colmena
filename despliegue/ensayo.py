@@ -11,7 +11,7 @@ El orden y cómo saber que cada uno ha salido bien están en PASOS.md.
   ensayo.py comisiones PERFIL [--cuentas N] [--si]    reparte el dinero de las comisiones: para todo el ensayo, o para un año
   ensayo.py contratos PERFIL [--si]     crea los contratos y junta la red
   ensayo.py contratos definitivo [--huella H --frase "…" --si]    la moneda de verdad: sin --si dice lo que falta y lo que costaría
-  ensayo.py orden [--simulacro S=TIPO:SEGUNDOS] [--firman K2,K3] [--primero S] [--permitir ACCION.json] [--vetar 0x…]
+  ensayo.py orden [--simulacro S=TIPO:SEGUNDOS] [--firman K2,K3] [--primero S] [--permitir ACCION.json [--aunque-no-cumpla]] [--vetar 0x…]
                                         firma la orden, la da a un servidor y, si contesta bien, a los demás. Con --permitir sus puestos
                                         pueden firmar esa decisión, y con --vetar la paran (red silla accion)
   ensayo.py mirar                       salud, orden, puestos, pagos y si llega el dinero de las comisiones
@@ -411,7 +411,7 @@ def contratos(perfil, si, suya="", frase=""):
 
 # --- Las órdenes ---
 
-def decidir(permitir, vetar):
+def decidir(permitir, vetar, sin_cumplir=False):
     """Apunta lo que la dueña permite firmar, o manda parar, a los puestos de sus servidores. Va en todas las órdenes desde entonces, hasta
     que ya no puede quedar nada por hacer. Devuelve los ficheros que hay que publicar con la orden."""
     d, fich = leer("decisiones.json", {"permitidas": [], "vetar": []}), {}
@@ -423,6 +423,8 @@ def decidir(permitir, vetar):
         a = json.loads(f.read_text())
         if a not in d["permitidas"]:
             d["permitidas"].append(a)
+        if sin_cumplir and a.get("vigencia"):  # una mejora del modelo sin nota, o que no es lo que aprendió una carrera: la dueña lo sabe y la quiere igual
+            d["aunque_no_cumpla"] = sorted({*d.get("aunque_no_cumpla", []), a["vigencia"]["sha256"]})
         donde = a.get("vigencia", {}).get("direccion", "")
         if donde.startswith(crudo("vigencias/")):  # se publica aquí mismo, al lado de las órdenes
             carpeta = donde.removeprefix(crudo("")).rsplit("/", 1)[0]
@@ -434,6 +436,8 @@ def decidir(permitir, vetar):
         r = json.loads(red.read_text())  # lo de una red anterior no cuenta en esta
         dia, liq = r["perfil"]["dia"], r["contratos"]["liquidador"].lower()
         d["permitidas"] = [a for a in d["permitidas"] if a["red"] == liq and datetime.datetime.fromisoformat(a["caduca"]).timestamp() + 40 * dia > time.time()]
+    if quedan := sorted({*d.pop("aunque_no_cumpla", [])} & {a["vigencia"]["sha256"] for a in d["permitidas"] if a.get("vigencia")}):
+        d["aunque_no_cumpla"] = quedan
     guardar("decisiones.json", d)
     return fich
 
@@ -544,7 +548,7 @@ def esperar_bien(i, num, perfil):
     return "; ".join(malos)
 
 
-def orden(simulacros, firman, primero, permitir=(), vetar=()):
+def orden(simulacros, firman, primero, permitir=(), vetar=(), sin_cumplir=False):
     """Primero a un solo servidor. Solo si ese contesta bien desde fuera, a los demás."""
     c, perfil = conf(), leer("vigente.json", {}).get("perfil")
     if set(altas()) != set(c["servidores"]):
@@ -558,7 +562,7 @@ def orden(simulacros, firman, primero, permitir=(), vetar=()):
         averias[m[1]] = (m[2], int(m[3]))
     # Se empieza por uno que no conteste a personas: si algo va mal, nadie se queda a medias.
     primero = primero or next((i for i, s in c["servidores"].items() if not s.get("contesta")), next(iter(c["servidores"])))
-    mas = decidir(permitir, vetar)
+    mas = decidir(permitir, vetar, sin_cumplir)
     o, fich = base_orden()
     num = dar(o, fich | mas, [primero], {}, firman)
     if por := esperar_bien(primero, num, perfil):
@@ -626,6 +630,7 @@ def main():
     p.add_argument("--firman", default="", help="claves que firman, separadas por comas; sin esto, todas las que haya aquí")
     p.add_argument("--primero", default="", help="servidor que recibe la orden antes que los demás")
     p.add_argument("--permitir", action="append", default=[], help="con orden: fichero de una decisión que pueden firmar los puestos de los servidores")
+    p.add_argument("--aunque-no-cumpla", action="store_true", help="con --permitir y una mejora del modelo: que la firmen aunque no tenga nota, o no sea lo que aprendió una carrera")
     p.add_argument("--vetar", action="append", default=[], help="con orden: identificador de una decisión anunciada que deben parar")
     p.add_argument("--huella", default="", help="con «contratos definitivo»: la que ve la dueña al probar la copia de las llaves")
     p.add_argument("--frase", default="", help="con «contratos definitivo»: la que pide «red desplegar», exacta")
@@ -634,7 +639,7 @@ def main():
         p.error(f"{a.paso}: falta decir cuál")
     {"claves": claves, "version": lambda: version(a.que), "encender": lambda: encender(a.recuperar), "reiniciar": reiniciar, "copia-llaves": copia_llaves,
      "comisiones": lambda: comisiones(a.que, a.cuentas, a.si), "contratos": lambda: contratos(a.que, a.si, a.huella, a.frase),
-     "orden": lambda: orden(a.simulacro, [x for x in a.firman.split(",") if x], a.primero, a.permitir, a.vetar), "mirar": mirar}[a.paso]()
+     "orden": lambda: orden(a.simulacro, [x for x in a.firman.split(",") if x], a.primero, a.permitir, a.vetar, a.aunque_no_cumpla), "mirar": mirar}[a.paso]()
 
 
 if __name__ == "__main__":

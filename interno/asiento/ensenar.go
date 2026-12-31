@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"time"
 
 	"colmena/interno/carreras"
@@ -57,41 +56,34 @@ func (l eleccion) ensenanza() *libro.Ensenanza {
 // mejorQue: más unidades; si son las mismas, la de identificador menor.
 func mejorQue(a, b *carreras.Semana) bool { return a.T > b.T || a.T == b.T && a.Carrera < b.Carrera }
 
-// pagable dice por qué no se puede pagar una carrera en una semana, o "" si se puede. r llega al menos hasta el corte.
-func pagable(l *libro.Reglas, r *premios.Registros, e uint32, nota *notas.Aprobada) string {
-	if x := l.Red.Perfil.Ensenar.Receta; x != "" && r.Conf.Receta != x {
-		return "no sigue la receta de esta red"
+// pagable dice por qué no se puede pagar una carrera en una semana, o "" si se puede. r llega al menos hasta el corte. El error es que no se puede saber.
+func pagable(ctx context.Context, c Comienzos, r *premios.Registros, e uint32, nota *notas.Aprobada) (string, error) {
+	if nota != nil && r.Conf.ID != nota.Carrera {
+		return "la nota de esa semana es de otra carrera", nil
 	}
-	if !slices.Contains(l.Parches(e), r.Conf.ParteDe) {
-		return "no parte de lo aprendido que se usaba esa semana"
+	if por := c.abierta(r, nota); por != "" {
+		return por, nil
 	}
-	if nota != nil {
-		if r.Conf.ID != nota.Carrera {
-			return "la nota de esa semana es de otra carrera"
-		}
-		if _, ok := r.Hasta(nota.Apunte); !ok {
-			return "no pasa por lo que se examinó"
-		}
-		return ""
+	if err := c.Vale(ctx, r, e); errors.Is(err, ErrFaltaLaAnterior) {
+		return "", err
+	} else if err != nil {
+		return err.Error(), nil
 	}
-	// Sin nota nadie ha mirado si de verdad enseñó algo, y unas cuentas nuevas se pueden avalar entre sí. Que la haya abierto uno de los nueve puestos no se
-	// puede inventar.
-	quien, ms, ok := r.Abrio()
-	if !ok {
-		return "su primer paso no lo cerró quien la abrió"
-	}
-	if _, ok := l.Sillas().De(quien, ms/1000); !ok {
-		return "no tiene nota y no la abrió ninguno de los nueve puestos"
-	}
-	return ""
+	return "", nil
 }
 
 // elegir busca, entre las carreras guardadas, la que toca pagar por una semana. Las que no se conocen, o de las que falta algo, no se pueden pagar.
-func elegir(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, e uint32, nota *notas.Aprobada) (l eleccion) {
+func elegir(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, nota *notas.Aprobada) (l eleccion) {
 	desde, hasta, corte := tramoDe(reglas, e)
 	for _, u := range g.Todas() {
 		r := u.Registros.Antes(corte)
-		if pagable(reglas, r, e, nota) != "" || !r.Tiene(desde, hasta) {
+		if !r.Tiene(desde, hasta) {
+			continue
+		}
+		if por, err := pagable(ctx, c, r, e, nota); err != nil {
+			l.falta = fmt.Errorf("la carrera %.12s…: %w", u.Conf.ID, err)
+			continue
+		} else if por != "" {
 			continue
 		}
 		s, err := g.Semana(ctx, u.Conf.ID, r.Ultimo(), desde, hasta)
@@ -130,7 +122,7 @@ func (a *Asiento) elegir(ctx context.Context, e uint32) (l eleccion, err error) 
 	if err != nil {
 		return l, err
 	}
-	l = elegir(ctx, a.c.Carreras, a.r, e, nota)
+	l = elegir(ctx, a.c.Carreras, a.r, a.comienzos(), e, nota)
 	if _, _, corte := tramoDe(a.r, e); l.x == nil && l.falta == nil && a.c.Carreras.Mirado() < corte {
 		l.falta = errors.New("acabo de arrancar y todavía no he preguntado a todos si hay alguna carrera")
 	}
@@ -197,7 +189,20 @@ func (a *Asiento) revisarEnsenado(ctx context.Context, e uint32, x *tipos.Ensena
 	if n := len(r.Cadena); n == 0 || r.Cadena[n-1].Ms >= corte {
 		return nil, no(http.StatusConflict, "ensenado", "El último apunte de la propuesta es de después del cierre de esa semana.")
 	}
-	if por := pagable(a.r, r, e, nota); por != "" {
+	por, err := pagable(ctx, a.comienzos(), r, e, nota)
+	for _, i := range ordenDesde(quien) { // si sigue a otra que aquí no está, la tendrá quien propone, o los demás
+		var f laAnterior
+		if !errors.As(err, &f) {
+			break
+		}
+		if i != a.yo && a.pedirCarrera(ctx, i, f.carrera) == nil {
+			por, err = pagable(ctx, a.comienzos(), r, e, nota)
+		}
+	}
+	if err != nil {
+		return nil, noPuedo(err)
+	}
+	if por != "" {
 		return nil, no(http.StatusConflict, "ensenado", "Esa carrera no se paga: %s.", por)
 	}
 	// ¿Es ese el último? Lo que he sabido hace un momento no es motivo para negarse, como con los trabajos.

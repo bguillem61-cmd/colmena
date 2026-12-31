@@ -74,11 +74,23 @@ func Libre(dir string) (uint64, error) { return espacioLibre(dir) }
 
 // Parche baja la mejora del manifiesto. Devuelve "" si el modelo no lleva ninguna.
 func Parche(ctx context.Context, datos string, man tipos.Manifiesto, avance func(hechos, total int64)) (string, error) {
+	return ParcheDe(ctx, nuevoHTTP(), datos, man, nil, avance)
+}
+
+// ParcheDe es lo mismo y, si no la da nadie de los que dice el manifiesto, la pide a unas puertas de la red por su sha256: la guardan mientras se usa. Así no depende de que
+// siga en marcha el sitio donde se publicó. h no debe visitar direcciones internas: una puerta la pone cualquiera.
+func ParcheDe(ctx context.Context, h *http.Client, datos string, man tipos.Manifiesto, puertas []string, avance func(hechos, total int64)) (string, error) {
 	x := man.Parche
 	if x == nil {
 		return "", nil
 	}
-	return Fichero(ctx, CarpetaModelos(datos), x.Archivo, x.Sha256, x.Bytes, x.Fuentes, avance)
+	l := slices.Clone(x.Fuentes)
+	for _, p := range puertas {
+		if u := strings.TrimRight(p, "/") + "/v1/ficheros/" + strings.ToLower(x.Sha256); !slices.Contains(l, u) {
+			l = append(l, u)
+		}
+	}
+	return FicheroDe(ctx, h, CarpetaModelos(datos), x.Archivo, x.Sha256, x.Bytes, l, avance)
 }
 
 // Quitar borra ficheros de modelos que ya no hacen falta. No es un error que no estén.

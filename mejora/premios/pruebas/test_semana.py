@@ -58,7 +58,7 @@ def test_la_receta_no_cambia_con_lo_de_cada_semana(carrera):
         x = {n: v for n, v in c.items() if n != "id"} | k
         return semana.ajustes(json.dumps(x | {"id": semana.huella(x)}, indent=1).encode())["receta"]
     igual = con()
-    assert igual == con(nombre="otra", azar="ab" * 32, banco="b" * 64, ejercicios=9, parte_de="c" * 64, ajustes=c["ajustes"] | {"minutos": 7.5, "segundos": 900.0, "lr": 1e-5, "huecos": 3}, relevo=c["relevo"] | {"primera": "0x" + "9" * 40, "desde": 5})
+    assert igual == con(nombre="otra", azar="ab" * 32, banco="b" * 64, ejercicios=9, parte_de="c" * 64, sigue_a="d" * 64, huella="e" * 64, ajustes=c["ajustes"] | {"minutos": 7.5, "segundos": 900.0, "lr": 1e-5, "huecos": 3}, relevo=c["relevo"] | {"primera": "0x" + "9" * 40, "desde": 5})
     for k, v in (("repasar_cada", 50), ("respuestas", 16), ("max_fichas", 9999), ("repetir", "si" if c["ajustes"]["repetir"] == "no" else "no"), ("cambiadas_max", 1.0), ("objetivo", "otro")):
         assert igual != con(ajustes=c["ajustes"] | {k: v}), k
     assert igual != con(ajustes=c["ajustes"] | {"coseno_min": 0.1}) and igual != con(manifiesto="d" * 64) and igual != con(relevo=c["relevo"] | {"ventana": 1})
@@ -72,6 +72,14 @@ def test_de_donde_parte_una_carrera():
     p = red1["parche"]
     assert p["aprendido"] != p["sha256"] and semana.parten([red1]) == {p["aprendido"]}
     assert semana.parten([{}, {"parche": None}, {"parche": {"sha256": "AB"}}]) == {"", "ab"}
+
+
+def test_de_donde_puede_seguir_una_carrera():
+    """Los mismos casos que mira el calculador de Go. Miles más, al azar: pruebas/encadenar.py."""
+    sys.path.append(str(Path(__file__).parent))
+    import comienzos
+    l = comienzos.hechos()
+    assert len(l) >= 30 and [x["nombre"] for x in l if comienzos.decide(x) != x["sale"]] == []
 
 
 def test_dos_ramas(carrera, tmp_path):

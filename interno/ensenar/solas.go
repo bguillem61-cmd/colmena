@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -29,9 +30,14 @@ type ConfigSolas struct {
 	Mesa    ConfigMesa                              // sin Firmante, Crear ni Serie; su Buscador, con Paga
 	Serie   func(context.Context) (*DeSerie, error) // lo que se sabe de la red en este momento
 	Puestos func() map[int]Firmante                 // los que lleva ahora este servidor, por su número desde 0
-	Azar    azar.Fuente
-	Semana  Semana
-	Turno   time.Duration // lo que tiene cada puesto para abrirla
+	// Sigue da la última carrera de la que puede partir la siguiente, con la huella y el número de su último paso: así lo que se aprende una semana no se pierde
+	// aunque la IA de todos tarde en cambiar. ok es falso si no hay ninguna. Puede faltar.
+	Sigue func(context.Context) (carrera, huella string, paso int, ok bool)
+	// Copiar pasa a los puestos de aquí el final de la carrera que lleva esta mesa. nil cuando ya lo tienen. Puede faltar.
+	Copiar func(ctx context.Context, carrera string) error
+	Azar   azar.Fuente
+	Semana Semana
+	Turno  time.Duration // lo que tiene cada puesto para abrirla
 }
 
 // leToca dice cuál de los nueve puestos tiene que abrir una carrera en ese momento, si no hay ninguna. Cada nueve turnos se sortea otro orden, con la
@@ -86,7 +92,7 @@ func LlevarSolas(ctx context.Context, c ConfigSolas) error {
 		espera, err := s.vuelta(ctx)
 		if err != nil && ctx.Err() == nil {
 			c.Mesa.Registro.Printf("fallo de la mesa: %v", err)
-			c.Mesa.Dice(mayuscula(err.Error()) + ". Lo vuelvo a intentar.")
+			c.Mesa.Dice(strings.TrimRight(mayuscula(err.Error()), ".") + ". Lo vuelvo a intentar.")
 		}
 		select {
 		case <-ctx.Done():
@@ -100,7 +106,9 @@ type solas struct {
 	ConfigSolas
 	poco           time.Duration // cada cuánto se mira
 	python, codigo string
-	nadie          time.Time      // desde cuándo no se conoce ninguna carrera
+	nadie          time.Time // desde cuándo no se conoce ninguna carrera
+	ultima         string    // la última que se ha visto acabar aquí, y cuándo
+	acabo          time.Time
 	malas          map[string]int // veces seguidas que no se ha podido seguir con lo que hay en una carpeta
 }
 
@@ -120,29 +128,28 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 		}
 	}
 	propia := filepath.Join(CarpetaMesas(m.Datos), carpetaPropia)
-	// La mía, si el servidor se ha apagado a mitad.
-	if x, err := leerCarpeta(propia); err == nil && s.sirve(x, propia) {
+	l, _, err := m.Buscador.Buscar(ctx)
+	if err == nil && !s.vive(l[0]) {
+		err = ErrNinguna
+	}
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	// La mía, si el servidor se ha apagado a mitad, y mientras no haya otra abierta antes: de cada semana se paga una sola.
+	if x, mal := leerCarpeta(propia); mal == nil && s.sirve(x, propia) && (err != nil || !l[0].abiertaAntes(x)) {
 		for _, k := range suyos {
 			if strings.EqualFold(k.Cuenta(), x.Primera) {
 				m.Firmante, s.nadie = k, time.Time{}
 				m.Dice(fmt.Sprintf("Sigo con la carrera que abrí: %.12s, paso %d.", x.Carrera, x.Paso))
-				return s.poco, s.apuntar(propia, m.llevar(ctx, s.python, s.codigo, propia, []string{"servir"}, s.basta))
+				return s.poco, s.apuntar(propia, m.llevar(ctx, s.python, s.codigo, propia, []string{"servir"}, s.bastaDe(ctx)))
 			}
 		}
 	}
 	m.Firmante = suyos[slices.Min(slices.Collect(maps.Keys(suyos)))]
-	// La de otro.
-	l, _, err := m.Buscador.Buscar(ctx)
-	if err == nil && !s.deAhora(l[0]) {
-		err = ErrNinguna
-	}
-	if err == nil {
+	if err == nil { // la de otro
 		s.nadie = time.Time{}
 		m.recoger(l[0].Carrera)
-		return s.poco, m.seguir(ctx, s.python, s.codigo, l, s.basta)
-	}
-	if ctx.Err() != nil {
-		return 0, ctx.Err()
+		return s.poco, m.seguir(ctx, s.python, s.codigo, l, s.bastaDe(ctx))
 	}
 	if !errors.Is(err, ErrNinguna) {
 		m.Registro.Printf("al buscar una carrera: %v", err)
@@ -151,7 +158,7 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 	for _, d := range Carreras(m.Datos) {
 		if x, err := leerCarpeta(d); err == nil && d != propia && s.sirve(x, d) {
 			s.nadie = time.Time{}
-			return s.poco, s.apuntar(d, m.seguir(ctx, s.python, s.codigo, []Mesa{x}, s.basta))
+			return s.poco, s.apuntar(d, m.seguir(ctx, s.python, s.codigo, []Mesa{x}, s.bastaDe(ctx)))
 		}
 	}
 	// Ninguna. Antes de abrir otra se espera un turno entero, por si es que ahora no llego a la que hay.
@@ -174,21 +181,40 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 	if m.Serie, err = s.Serie(ctx); err != nil {
 		return s.poco, err
 	}
+	if s.Sigue != nil {
+		if c, h, n, ok := s.Sigue(ctx); ok {
+			m.Serie.Sigue = &Paso{Carrera: c, Huella: h, Paso: n}
+		}
+	}
+	// Lo que se ha aprendido en la que acaba de terminar no se tira: si aquí falta algo para seguir desde ella, se deja pasar el turno, que otro puesto lo tendrá.
+	if f, _ := m.loDe(ctx, m.Serie.Sigue); s.ultima != "" && time.Since(s.acabo) < tipos.NumPuestos*s.Turno && (f == "" || m.Serie.Sigue.Carrera != s.ultima) {
+		m.Dice("Le toca abrir la siguiente carrera a un puesto de este servidor, pero todavía no puede seguir desde donde acabó la anterior: espero.")
+		return s.poco, nil
+	}
 	m.Firmante, m.Serie.Exige = k, true
 	m.Dice(fmt.Sprintf("No hay ninguna carrera en marcha y le toca abrirla al puesto %d.", n+1))
-	m.recoger("")
+	m.archivar()
 	delete(s.malas, propia)
-	if err := m.abrir(ctx, s.python, s.codigo, propia); err != nil {
+	err = m.abrir(ctx, s.python, s.codigo, propia)
+	if err != nil && ctx.Err() == nil && m.Serie.Sigue != nil { // mejor desde lo que usa la red que ninguna
+		m.Registro.Printf("no se puede seguir desde la carrera anterior: %v", err)
+		m.Serie.Sigue = nil
+		err = m.abrir(ctx, s.python, s.codigo, propia)
+	}
+	if err != nil {
 		return s.Turno, err
 	}
+	m.recoger(carpetaPropia)
 	s.nadie = time.Time{}
-	return s.poco, m.llevar(ctx, s.python, s.codigo, propia, []string{"servir"}, s.basta)
+	return s.poco, m.llevar(ctx, s.python, s.codigo, propia, []string{"servir"}, s.bastaDe(ctx))
 }
 
 // sirve dice si se puede seguir con lo que hay guardado de una carrera.
 func (s *solas) sirve(x Mesa, carpeta string) bool {
-	return !x.Fin && s.deAhora(x) && s.malas[carpeta] < 3 && s.Mesa.Buscador.Paga(x) == ""
+	return !x.Fin && s.vive(x) && s.malas[carpeta] < 3 && s.Mesa.Buscador.Paga(x) == ""
 }
+
+func (s *solas) vive(x Mesa) bool { return s.Semana.Vive(x.Desde/1000, time.Now().Unix()) }
 
 func (s *solas) apuntar(carpeta string, err error) error {
 	if s.malas[carpeta]++; err == nil {
@@ -197,27 +223,41 @@ func (s *solas) apuntar(carpeta string, err error) error {
 	return err
 }
 
-// deAhora dice si una carrera es de esta semana. Una de otra, aunque siga abierta, ya no cuenta: de cada semana se paga una sola.
-func (s *solas) deAhora(m Mesa) bool {
-	return s.Semana.De(m.Desde/1000) >= s.Semana.De(time.Now().Unix())
-}
-
-func (s *solas) basta(m Mesa, acabada time.Duration) string {
-	switch {
-	case acabada >= 2*s.poco: // a las demás mesas y a los equipos les ha dado tiempo a copiar el final
-		return "Dejo la carrera que ha acabado y busco la siguiente."
-	case !s.deAhora(m):
-		return "Ha empezado otra semana de la red: dejo esta carrera y paso a la siguiente."
+// bastaDe dice cuándo hay que dejar una carrera: cuando acaba, cuando acaba su semana o si hay otra que se abrió antes. Esto último pasa si dos puestos
+// abren una cada uno porque todavía no se veían: así acaban todos en la misma, sin hablar entre ellos.
+func (s *solas) bastaDe(ctx context.Context) func(Mesa, time.Duration) string {
+	mirado, copiada := time.Now(), s.Copiar == nil
+	return func(m Mesa, acabada time.Duration) string {
+		switch {
+		case acabada >= 0:
+			s.ultima, s.acabo = m.Carrera, time.Now().Add(-acabada)
+			if !copiada {
+				err := s.Copiar(ctx, m.Carrera)
+				if copiada = err == nil; !copiada {
+					s.Mesa.Registro.Printf("los puestos de aquí todavía no tienen el final de la carrera: %v", err)
+				}
+			}
+			// Se espera a que lo tengan los puestos, que con eso pagan, y a que a las demás mesas y a los equipos les dé tiempo a copiar el final.
+			if (copiada || acabada > 20*time.Minute) && (acabada >= 2*s.poco || !s.vive(m)) {
+				return "Dejo la carrera que ha acabado y busco la siguiente."
+			}
+		case !s.vive(m):
+			return "Se ha acabado la semana de esta carrera: la dejo y paso a la siguiente."
+		case acabada < 0 && time.Since(mirado) >= s.poco:
+			mirado = time.Now()
+			if l, _, err := s.Mesa.Buscador.Buscar(ctx); err == nil && l[0].Carrera != m.Carrera && s.vive(l[0]) && l[0].abiertaAntes(m) {
+				return "Hay otra carrera que se abrió antes que esta: paso a ella."
+			}
+		}
+		return ""
 	}
-	return ""
 }
 
 // recoger deja sitio antes de empezar otra carrera: de las que acabaron solo queda lo que hace falta para comprobarlas y para seguir desde ellas.
-// menos es la que se va a seguir, que no se toca.
+// menos es la que se va a seguir, o la carpeta de la propia, que no se toca.
 func (c ConfigMesa) recoger(menos string) {
-	propia := filepath.Join(CarpetaMesas(c.Datos), carpetaPropia)
-	if x, err := leerCarpeta(propia); err == nil {
-		_ = os.Rename(propia, filepath.Join(CarpetaMesas(c.Datos), x.Carrera[:16]))
+	if menos != carpetaPropia {
+		c.archivar()
 	}
 	type una struct {
 		carpeta string
@@ -226,7 +266,7 @@ func (c ConfigMesa) recoger(menos string) {
 	var l []una
 	for _, d := range Carreras(c.Datos) {
 		x, err := leerCarpeta(d)
-		if err != nil || x.Carrera == menos {
+		if err != nil || x.Carrera == menos || filepath.Base(d) == menos {
 			continue
 		}
 		if !x.Fin { // se dejó a medias, y ya nadie la sigue
@@ -251,6 +291,14 @@ func (c ConfigMesa) recoger(menos string) {
 	}
 }
 
+// archivar la carrera que abrió este ordenador, para poder abrir otra.
+func (c ConfigMesa) archivar() {
+	propia := filepath.Join(CarpetaMesas(c.Datos), carpetaPropia)
+	if x, err := leerCarpeta(propia); err == nil {
+		_ = os.Rename(propia, filepath.Join(CarpetaMesas(c.Datos), x.Carrera[:16]))
+	}
+}
+
 // carrerasQueQuedan de las acabadas: cinco semanas, más de lo que tarda la red en pagar una y en examinar lo que se aprendió.
 const carrerasQueQuedan = 5
 
@@ -259,6 +307,25 @@ func copiasDe(carpeta string) []string {
 	l, _ := filepath.Glob(filepath.Join(carpeta, "copias", "paso-*"))
 	slices.SortFunc(l, func(a, b string) int { return cmp.Or(cmp.Compare(len(a), len(b)), cmp.Compare(a, b)) })
 	return l
+}
+
+// UltimaAcabada da de dónde puede partir la carrera siguiente con lo que guarda este ordenador: de donde acabó la última de las que se pagan. Quien la llevó
+// ya rehízo y comprobó cada paso. nil si no hay ninguna.
+func UltimaAcabada(datos string, paga func(Mesa) string) (p *Paso) {
+	var desde int64
+	for _, d := range Carreras(datos) {
+		x, err := leerCarpeta(d)
+		if err != nil || !x.Fin || x.Paso == 0 || x.Desde <= desde || paga(x) != "" || !existeFichero(filepath.Join(d, filepath.FromSlash(copiaDe(x.Paso)))) {
+			continue
+		}
+		var e struct {
+			Huella string `json:"huella"`
+		}
+		if b, err := os.ReadFile(filepath.Join(d, "estado.json")); err == nil && json.Unmarshal(b, &e) == nil && reCarrera.MatchString(e.Huella) {
+			desde, p = x.Desde, &Paso{Carrera: x.Carrera, Huella: e.Huella, Paso: x.Paso}
+		}
+	}
+	return p
 }
 
 // Final es en lo que acabó una carrera: lo aprendido, tal como lo pide la siguiente.
@@ -276,7 +343,7 @@ func Finales(ctx context.Context, datos string) (r []Final) {
 		if err != nil || !x.Fin {
 			continue
 		}
-		f := Final{Carrera: x.Carrera, Paso: x.Paso, Ruta: filepath.Join(d, "copias", fmt.Sprintf("paso-%05d", x.Paso), "anadido", "adapter_model.safetensors")}
+		f := Final{Carrera: x.Carrera, Paso: x.Paso, Ruta: filepath.Join(d, filepath.FromSlash(copiaDe(x.Paso)))}
 		if f.Sha256, err = descarga.Sha256(ctx, f.Ruta); err == nil {
 			r = append(r, f)
 		}

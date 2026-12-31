@@ -61,7 +61,7 @@ function dibujo(): Node {
 }
 
 /** Donde están publicadas las reglas, las preguntas y las respuestas de los exámenes. */
-const DATOS = "https://github.com/bguillem61-cmd/colmena/tree/experimentos";
+const DATOS = "https://github.com/bguillem61-cmd/colmena/tree/experimentos/resultados-2";
 
 /** Lo medido: una fila por examen, con sus dos notas, lo que cambia y su margen; y, debajo, lo que no está tan bien o no se sabe. */
 function medido(): HTMLElement {

@@ -17,7 +17,7 @@ const (
 
 // memoria dice por qué este ordenador no puede llevar una mesa, o vacío si puede. En las pruebas, con un modelo minúsculo, siempre puede.
 func (c ConfigMesa) memoria() string {
-	if c.Prueba != nil {
+	if c.minuscula() {
 		return ""
 	}
 	return pocaMemoria(motor.EsteEquipo().RAM)
@@ -32,7 +32,7 @@ func pocaMemoria(hay uint64) string {
 
 // disco dice por qué no hay sitio, o vacío si lo hay.
 func (c ConfigMesa) disco(hace int64) string {
-	if c.Prueba != nil {
+	if c.minuscula() {
 		hace = c.Prueba.Disco
 	}
 	return pocoDisco(int64(descarga.EspacioLibre(c.Datos)), hace)

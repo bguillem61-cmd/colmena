@@ -58,8 +58,8 @@ func TestPuede(t *testing.T) {
 		{"una 3060 de 12 GB con 64 GB", con(func(e *Equipo) {
 			e.Tarjeta = motor.Grafica{Texto: "RTX 3060", Total: 12288 << 20}
 			e.Memoria = 62 * gib
-		}), true, "parte de su memoria"},
-		{"una 3060 de 12 GB con 32 GB", con(func(e *Equipo) { e.Tarjeta = motor.Grafica{Texto: "RTX 3060", Total: 12288 << 20} }), false, "60 GB de memoria"},
+		}), false, "Tu tarjeta (RTX 3060) tiene 12 GB y para enseñar hace falta una de 24."},
+		{"una de 16 GB", con(func(e *Equipo) { e.Tarjeta.Total = 16376 << 20 }), false, "tiene 16 GB"},
 		{"una de 8 GB", con(func(e *Equipo) { e.Tarjeta.Total = 8192 << 20 }), false, "tiene 8 GB"},
 		{"sin tarjeta", con(func(e *Equipo) { e.Tarjeta = motor.Grafica{} }), false, "No encuentro ninguna tarjeta"},
 		{"16 GB de memoria", con(func(e *Equipo) { e.Memoria = 16e9 }), false, "16 GB de memoria"},
@@ -80,8 +80,17 @@ func TestPuede(t *testing.T) {
 			t.Errorf("%s: tiene que decir por qué y qué otra cosa puede hacer: %+v", c.nombre, r)
 		}
 	}
-	if !con(func(e *Equipo) { e.Tarjeta.Total = 12 * gib; e.Memoria = 64e9 }).Puede().ConMemoria || bueno.Puede().ConMemoria {
-		t.Error("con_memoria solo con las tarjetas en las que no cabe entero")
+	// El camino de las de 12 GB, que está apagado.
+	conChicas = true
+	defer func() { conChicas = false }()
+	chica := func(memoria uint64) Respuesta {
+		return con(func(e *Equipo) { e.Tarjeta.Total, e.Memoria = 12*gib, memoria }).Puede()
+	}
+	if r := chica(64e9); !r.Puede || !r.ConMemoria || bueno.Puede().ConMemoria {
+		t.Errorf("con_memoria solo con las tarjetas en las que no cabe entero: %+v", r)
+	}
+	if r := chica(33e9); r.Puede || !strings.Contains(r.Motivo, "60 GB de memoria") {
+		t.Errorf("con 12 GB de tarjeta hace falta más memoria: %+v", r)
 	}
 }
 
@@ -441,8 +450,6 @@ func TestCodigoEnSuSitio(t *testing.T) {
 		}
 	}
 }
-
-func existeFichero(f string) bool { _, err := os.Stat(f); return err == nil }
 
 var (
 	reImport = regexp.MustCompile(`(?m)^[ \t]*import[ \t]+([^\n#]+)`)

@@ -106,21 +106,25 @@ Lo bueno:
 
 - Mejora en las ocho tareas practicadas. La que menos, 5,9 puntos; la que más, 57,4.
 - No bastaba con pedirle que razonara paso a paso. Así llega a 58,1, y el enseñado le saca 30,1 (de 27,5 a 32,7).
-- La versión que usa la gente, de 4 bits, conserva la mejora: 35,3 puntos (de 30,9 a 39,7) en 600 preguntas nuevas.
+- La versión que usa la gente, de 4 bits, conserva la mejora: de 52,2 a 87,5, que son 35,3 puntos (de 30,9 a 39,7) en 600 preguntas nuevas.
+- Lo aprendido se puede pasar a otro modelo. Qwen4 estudió 20 minutos las soluciones que dejaron los cuatro equipos y pasó de 59,2 a 89,5: 30,3 puntos
+  (de 26,2 a 34,5) en 600 preguntas nuevas.
+- Se comprueba el trabajo de los demás. Los 14 aportes que rehízo otro equipo salieron bien. En una carrera corta, a quien mintió a propósito se le echó.
 
 Lo malo:
 
 - Baja un poco en lo que no practica. Donde más, al seguir instrucciones escritas: 3,1 puntos menos.
 - **Contesta más largo.** En lo practicado, sus respuestas pasan de 584 a 997 trozos de palabra: tarda más y gasta más.
 - En las doce tareas no practicadas no todo sube: tres bajan. Contando cada tarea como una sola prueba, el margen toca el cero.
+- No se cumplió una de las cosas que nos habíamos pedido: que otra máquina, al rehacer un aporte, se pareciera un 0,99. Se parece de 0,95 a 1,00. El límite
+  se bajó a 0,7 antes de la carrera, porque uno inventado da cerca de cero o menos.
 
 ### Lo que no sabemos
 
 - Cuánto cambiaría la nota si se repitiera la carrera con el modelo grande.
-- Si con el grande también enseñan más cuatro equipos que uno. Solo lo hemos medido con el pequeño.
+- Si con el grande también enseñan más cuatro equipos que uno. Solo lo hemos medido con el pequeño: la carrera de un equipo solo se paró a medias, para ahorrar.
 - Si conversa mejor. Practica con ejercicios en inglés que corrige un programa: mejorar en ellos no quiere decir que sepa más cosas.
 - Las pruebas públicas podían estar entre lo que el modelo leyó al crearse. Solo sirven para ver si algo empeora.
 
-Las reglas, las preguntas, las respuestas y lo aprendido están en la rama
-[`experimentos`](https://github.com/bguillem61-cmd/colmena/tree/experimentos). Las notas se pueden volver a calcular con
-[`mejora/abierto/decidir_grande.py`](../mejora/abierto/decidir_grande.py).
+Las preguntas, las respuestas, los registros y lo aprendido están publicados en
+[`experimentos/resultados-2`](https://github.com/bguillem61-cmd/colmena/tree/experimentos/resultados-2), que explica también cómo repetir la cuenta.

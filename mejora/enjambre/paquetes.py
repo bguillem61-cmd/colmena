@@ -57,7 +57,10 @@ def partida(conf: dict, carpeta) -> np.ndarray:
     f = Path(carpeta) / PARTE
     if not f.exists() or hashlib.sha256(f.read_bytes()).hexdigest() != conf["parte_de"]:
         raise SystemExit(f"{f} no es el añadido del que parte la carrera")
-    return leer_copia(f, formas)
+    x = leer_copia(f, formas)
+    if conf.get("huella", h := huella(x)) != h:  # con ella se demuestra que sigue a otra carrera: que no diga la que no es
+        raise SystemExit(f"{f} no tiene la huella que dice la carrera")
+    return x
 
 
 def huella(plano: np.ndarray) -> str:

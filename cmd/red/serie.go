@@ -48,6 +48,11 @@ func serieDe(ctx context.Context, red perfil.Red, vig *vigencias.Seguidor, traer
 	}
 	s := &ensenar.DeSerie{Receta: red.Perfil.Ensenar.Receta, Parte: man.Parche.Sigue(), Azar: ultimaRonda(fuente), Puertas: puertas, HTTP: enlace.NuevoHTTP(red.Perfil.Nombre == "local"),
 		Semana: ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}}
+	if p := man.Parche; p != nil && s.Parte != "" { // quien publica algo aprendido lo deja junto al fichero del motor, con su sha256 por nombre
+		for _, u := range p.Fuentes {
+			s.Fuentes = append(s.Fuentes, vigencias.Junto(u, s.Parte))
+		}
+	}
 	if x, falso := strings.CutPrefix(red.Azar, "falso:"); falso { // solo en las pruebas de una máquina
 		s.Relevo = "falso:" + x + ":1"
 	}

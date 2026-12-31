@@ -105,8 +105,18 @@ func EnGGUF(l []Pieza, alfa float32, tipo uint32) []byte {
 	return b.Bytes()
 }
 
-// Uno da los dos ficheros de un mismo añadido.
+// Origen es el del modelo de estos añadidos: lo dice su ficha.
+const Origen = "solo-pruebas"
+
+// Uno da los dos ficheros de un mismo añadido, para un modelo de Origen.
 func Uno(semilla uint64) (sabe, motor []byte) {
-	l := Piezas(semilla, 4)
-	return EnSafetensors(l), EnGGUF(l, 8, 1)
+	sabe = EnSafetensors(Piezas(semilla, 4))
+	m, err := aprendido.DeOrigen(Origen)
+	if err == nil {
+		motor, err = aprendido.EnMotor(sabe, m)
+	}
+	if err != nil {
+		panic(err)
+	}
+	return sabe, motor
 }

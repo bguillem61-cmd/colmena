@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
@@ -35,9 +36,22 @@ const (
 	maxFactor   = 1_000_000
 )
 
-// EnUso dice si los puestos firman vigencias en la moneda definitiva. En las de prueba, siempre. Todos los programas saben ya seguir una, así
-// que encenderlo solo pedirá poner al día los nueve puestos. Se enciende cuando se haya cambiado entre dos modelos de verdad con voluntarios en
-// ordenadores distintos, y otra vez en la prueba cerrada de la cadena de verdad: una aprobada no se puede borrar.
+// EnUso dice si los puestos firman vigencias en la moneda definitiva, también las que solo suman al modelo lo que ha aprendido la red. En las de prueba, siempre.
+// Todos los programas saben ya seguir una, así que encenderlo solo pide poner al día los nueve puestos. Pero una aprobada no se puede borrar: solo se arregla con
+// otra, y tarda más de dos semanas. Antes de encenderlo hay que haber visto todo esto en la prueba cerrada, con la cadena de verdad, el modelo grande y
+// ordenadores distintos, y haber apuntado cuándo y en cuáles:
+//
+//  1. Una mejora entera. Acaba una carrera, se aprueba su nota y, desde el turno que dice la vigencia, el servidor que contesta, el árbitro y voluntarios de dos
+//     sistemas distintos bajan el fichero y siguen con lo nuevo sin que nadie toque nada.
+//  2. Que de verdad contestan con lo nuevo: a la misma pregunta, dos ordenadores distintos sacan las mismas cuentas con los umbrales de la ficha, y con la IA de
+//     antes no salen.
+//  3. Que nadie pierde monedas: la semana del cambio la rehacen igual «red comprobar» y pruebas/contable2.py, y se cobra también lo del último turno con la de antes.
+//  4. Que se puede volver atrás: otra vigencia que quita lo aprendido, con los mismos pasos.
+//  5. Que no hace falta nada nuestro: con nuestro servidor y el sitio donde se publicó apagados desde que se aprueba la nota, los demás puestos la firman, y un
+//     ordenador nuevo consigue los ficheros en otra puerta. En una sola máquina lo prueba pruebas/mejora_semanal.py.
+//  6. Que las trampas no pasan: las de esa misma prueba, intentadas en la red de verdad.
+//
+// Para cambiar a otro modelo, y no solo sumarle algo, hace falta además haberlo hecho entre dos modelos de verdad.
 var EnUso = false
 
 // Trabajo es una de las cosas que hacen a la vez los ordenadores que ayudan. Cada tipo tiene sus reglas.
@@ -239,6 +253,11 @@ func cargar(ctx context.Context, red perfil.Red, reg Registro, traer Traer, ante
 
 // Inicio es la hora a la que empieza un turno.
 func (l Lista) Inicio(turno uint64) int64 { return sorteo.InicioTurno(turno, l.red.Perfil.RondasTurno) }
+
+// Turno que corre en un momento.
+func (l Lista) Turno(t time.Time) uint64 {
+	return sorteo.TurnoDe(azar.Ronda(t.Unix()), l.red.Perfil.RondasTurno)
+}
 
 // LaDe da la vigencia con la que se hace y se juzga el trabajo de un turno. segura es falso si todavía se podría aprobar otra
 // que lo cambie: antes de decidir nada que no tenga vuelta atrás hay que volver a cargar la lista.

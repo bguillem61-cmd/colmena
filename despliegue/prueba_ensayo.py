@@ -291,10 +291,13 @@ class Red(unittest.TestCase):
         self.reloj += 3 * 44  # la del pago caducó hace 41 días de la red: ni aunque se anunciara el último se puede hacer ya
         ensayo.orden([], [], "")
         self.assertEqual(self.ultima["decisiones"], {"permitidas": [vig], "vetar": ["0x12"]})
+        # Permitir una mejora que no cumple lo que se les pide hay que decirlo aparte, y deja de valer con ella.
+        ensayo.orden([], [], "", [str(TMP / "vigencia-1/accion.json")], sin_cumplir=True)
+        self.assertEqual(self.ultima["decisiones"], {"permitidas": [vig], "vetar": ["0x12"], "aunque_no_cumpla": ["ab"]})
         # Lo que se permitió en una red anterior no pasa a la siguiente: allí haría que los puestos no supieran qué vetar.
         ensayo.guardar("red-local.json", {"perfil": {"dia": 3}, "contratos": {"liquidador": "0xBB"}})
         self.assertEqual(ensayo.decidir([], []), {})
-        self.assertEqual(ensayo.leer("decisiones.json")["permitidas"], [])
+        self.assertEqual(ensayo.leer("decisiones.json"), {"permitidas": [], "vetar": ["0x12"]})
 
     def test_una_vigencia_solo_escribe_en_su_carpeta(self):
         """La dirección de una vigencia dice dónde se guardan sus ficheros: aquí y en la rama de las órdenes. Solo vale la suya."""

@@ -54,6 +54,7 @@ export function vistaEnsenar(e: EstadoLocal): VistaEnsenar | null {
   return v(m.fases[x.fase] ?? m.fases.preparando!, [
     p?.total ? `${t.mio.bajado(tamano(p.hechos), tamano(p.total))}. ${p.quedan_s ? t.mio.faltan(duracion(p.quedan_s)) : ""}`.trim() : "",
     m.despues[x.fase] ?? "",
+    c?.no_paga ? m.noPaga : "",
   ], botones, { cuenta });
 }
 

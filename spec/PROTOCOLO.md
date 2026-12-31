@@ -275,13 +275,20 @@ están en su lista. `M` son las milésimas de punto que mejoró el modelo según
 Si el modelo no mejora se crea la cuarta parte; con 10 puntos o más, todo.
 
 **Qué carrera se paga.** Tiene que seguir la receta: el sha256 de sus ajustes sin lo que puede cambiar cada vez, en JSON sin espacios y con los nombres por orden. Lo que se quita: `id`, `azar`, `nombre`, `banco`,
-`ejercicios`, `parte_de`, `carreras`, `extras`, `relevo.primera` y `relevo.desde`; de `ajustes`, cuánto dura (`minutos`, `pasos_max`, `equipos_al_empezar`, `espera_equipos`) y a qué ritmo (`segundos`, `vuelta`, `huecos`, `atraso`,
-`silencio`, `plazo`, `lr`, `subida`, `pasos`, `apartar`, `copia_cada`, `guardar`). Queda fijo lo que decide qué se paga: respuestas y su tamaño, cuánto se repasa y con qué se da por bueno, y el modelo. Y partir (`parte_de`) de lo ya aprendido que
-se usara en algún turno de la época: el `parche` de un manifiesto en vigor, o nada si no lleva. El motor abre un fichero (`parche.sha256`) y una carrera sigue desde otro con los mismos números, el que
-salió de entrenar: su sha256 va en `parche.aprendido`.
+`ejercicios`, `parte_de`, `sigue_a`, `huella`, `carreras`, `extras`, `relevo.primera` y `relevo.desde`; de `ajustes`, cuánto dura (`minutos`, `pasos_max`, `equipos_al_empezar`, `espera_equipos`) y a qué ritmo (`segundos`, `vuelta`, `huecos`, `atraso`,
+`silencio`, `plazo`, `lr`, `subida`, `pasos`, `apartar`, `copia_cada`, `guardar`). Queda fijo lo que decide qué se paga: respuestas y su tamaño, cuánto se repasa y con qué se da por bueno, y el modelo. Y tiene que partir de donde puede (abajo).
 - Si la semana tiene nota aprobada, es la carrera de la nota, y su cadena tiene que pasar por el apunte que se examinó.
 - Si no la tiene, solo vale una que abriera uno de los nueve puestos: su primer apunte cierra un paso y lo firma una cuenta que entonces ocupaba uno. De esas, la de más unidades; en empate, la de
   identificador menor. Sin nota nadie ha mirado si enseñó algo, y unas cuentas nuevas pueden avalarse entre sí: así, para cobrar la cuarta parte por una carrera inventada hace falta un puesto.
+
+**De dónde puede partir una carrera.** De lo ya aprendido que se usara en algún turno de la época (`parte_de`): el `parche` de un manifiesto en vigor, o nada si no lleva. El motor abre un fichero
+(`parche.sha256`) y una carrera sigue desde otro con los mismos números, el que salió de entrenar: su sha256 va en `parche.aprendido`. O de donde llegó otra carrera que se podía pagar: así no se pierde lo que se
+aprende mientras se decide cambiar el modelo de todos, que lleva semanas. Entonces dice a cuál sigue (`sigue_a`) y la `huella` con la que empieza, y vale si, en este orden:
+1. En la cadena de `sigue_a` hay un paso con esa `huella`, cerrado antes que el primero de esta. Si hay varios, cuenta el primero. Sea `w` la época de ese paso.
+2. La de `sigue_a` es la que se pagó en `w`: lo dice la línea `n` de sus cuentas, si ya están cerradas. **O**, si no, sigue la receta, la abrió uno de los nueve puestos (o es la de la nota de `w` y su cadena pasa por
+   lo que se examinó), y ella misma parte en `w` de donde puede. Se miran así 8 carreras seguidas como mucho.
+
+Que el fichero de `parte_de` dé esa `huella` lo comprueban al empezar la mesa y cada equipo, que lo tienen. Quien no tiene los registros de `sigue_a` no dice que no: los pide, y mientras espera.
 
 **Los registros.** Cada puesto los baja, sin que se lo pida nadie, de las mesas que conoce (`mesas` de `red.json` y `--mesas`) y de los demás puestos, y los enseña por su puerta. Comprueba los enlaces, las firmas y
 los sha256; con `python -m enjambre.cadena comprobar`, que cada apunte cumple las reglas de la carrera, y vuelve a poner **todas** las notas. Si la cadena de otro se separa de la suya, se queda con la buena
@@ -576,7 +583,8 @@ anunciada y en pie; quien entra no lo ha aceptado (`presente`, vale 60 DIA); no 
 cerrada cuando toque pagar. Guarda la firma en su disco antes de enseñarla. Si lo guardado está dañado, no firma nada más.
 
 **Quién decide.** Los puestos de un servidor firman solo lo que lleva `decisiones` en la última orden firmada por su dueño:
-`{"permitidas":[<fichero>…],"vetar":["0x<id>"…]}`. El cuidador lo deja en `decisiones.json` y el servidor lo lee sin reiniciarse.
+`{"permitidas":[<fichero>…],"vetar":["0x<id>"…],"aunque_no_cumpla":["<sha256 de una vigencia>"…]}`. El cuidador lo deja en `decisiones.json` y el servidor lo lee sin reiniciarse.
+Hay una excepción, «Mejoras» (abajo), y se puede apagar.
 Con `--vetar-lo-que-no-conozca`, sus puestos vetan cualquier acción que no esté ahí un DIA después de verla por primera vez, o antes si a su
 aviso le queda menos. Un servidor hace solo las acciones que conoce cuando acaba su aviso, y si una de sus llaves es la que entra en
 un puesto, lo acepta. Quien tiene su propio puesto firma con `red silla accion firmar FICHERO`.
@@ -628,6 +636,24 @@ sea el siguiente, que empiece entre 9 y 60 DIA después de caducar las firmas, q
 conocida, y que la campaña, el manifiesto y el banco se bajen de las puertas y cuadren entre sí. Si hace varios trabajos a la vez, todos tienen
 que usar el mismo modelo: el sorteo de los repasos no mira cuál tiene cada ordenador.
 
+**Mejoras.** Una vigencia con el mismo modelo que la anterior y otro `parche` hace que lo aprendido en una carrera pase a ser el modelo de todos. La escribe cualquiera con `red silla accion redactar mejora
+--carrera ID`: saca lo aprendido de las puertas o de una mesa, lo pasa al fichero que abre el motor (`interno/aprendido`: los mismos bytes en cualquier ordenador, y los mismos que `convert_lora_to_gguf.py` de
+llama.cpp b13368 con números de 16 bits) y deja hechos la ficha, las campañas, la vigencia y la acción. En una red que paga por enseñar, un puesto no la firma si no se cumple todo esto:
+1. Hay una nota aprobada de justo ese `parche.aprendido`, con `mejora` mayor que cero, y su `antes` es lo que usa ahora la red.
+2. Haciendo otra vez el fichero del motor a partir de `parche.aprendido` sale `parche.sha256`, byte a byte. La puerta de ese servidor tiene ya los dos.
+3. La huella de lo aprendido es la que dice la cadena de esa carrera en el apunte de la nota, si el puesto conserva los registros.
+
+Quien lleva el servidor puede permitir una que no lo cumpla, pero tiene que decirlo aparte (`aunque_no_cumpla`).
+
+**Sin que la pida nadie.** Con `--mejoras-solas si`, los puestos de un servidor firman también las que nadie les ha permitido, si además tienen los registros de la carrera comprobados, la carrera se podía pagar y de
+la vigencia anterior a esta no cambia nada más que `parche`. Si hay una nota buena sin usar y nadie ha redactado su mejora, la redactan: empieza el puesto `(−ronda) mod 9`, y cada DIA/4 le toca al siguiente; una
+`ronda` son 4 DIA desde que se aprobó la nota. Con seis firmas, la anuncian ellos. Y no vetan una así que haya anunciado otro. Desde ahí todo es como siempre: 7 DIA de aviso, y 3 puestos la paran. En la moneda
+definitiva viene apagado, y en las demás, encendido.
+
+**Quién guarda lo aprendido.** Cada puerta guarda y da por su sha256 (`GET /v1/ficheros/<sha256>`) los dos ficheros de cada mejora, `parche.sha256` y `parche.aprendido`: primero los de la vigencia de ahora y las que
+vienen; después los de las permitidas y las anunciadas, lo examinado por una nota buena que aún no se usa, y los de antes; 2 GB como mucho. Los busca en las otras puertas, junto a las `fuentes` de la ficha, junto al examen
+de la nota y en las mesas. Un servidor que firma una nota guarda desde ese momento la nota y lo que examina. Quien baja un modelo prueba primero las `fuentes` y después las puertas que conoce.
+
 **Las cuentas de una vigencia.** Todo lo del turno T sale de la suya: qué ejercicio toca, cómo se hace y se repite cada intento, cuántas fichas
 caben y los números con los que se juzga. Da igual que se repase, se arbitre o se cobre cuando ya vale otra. Un recibo de T vale si su `campana`
 es la de uno de los trabajos de esa vigencia y su `manifiesto`, el de ese mismo trabajo, letra por letra. Cada intento vale
@@ -637,9 +663,10 @@ trabaja en los turnos que empiezan antes de `h + 1 DIA`. Un puesto no firma una 
 tipo de trabajo que no conoce: mejor parar que pagar mal.
 
 **La nota de una semana.** `{"v":1,"red":"…","semana":7,"carrera":"…","apunte":"…","antes":"…","despues":"…","ronda":R,"examen":"…","donde":"https://…","mejora":M}`, en ese orden, sin espacios ni campos
-de más; `antes` solo aparece si se partió de algo ya aprendido. `examen` es el sha256 de un paquete con las preguntas y **todas** las respuestas, y `donde`, dónde está. Solo cuenta la que se aprueba antes de que madure
+de más; `antes` es lo aprendido con lo que se compara, y falta si es el modelo tal como lo dejó quien lo hizo. `examen` es el sha256 de un paquete con las preguntas y **todas** las respuestas, y `donde`, dónde está. Solo cuenta la que se aprueba antes de que madure
 su época: desde entonces a todos les sale la misma. Lo escribe `python -m premios.nota preparar`.
-Antes de firmarla, un puesto mira que la semana haya acabado y no tenga ya nota, que dé tiempo a aprobarla (`caduca + 8 DIA ≤ madurez`), que la ronda de drand sea posterior al apunte que se examina, y repite la
+Antes de firmarla, un puesto mira que la semana haya acabado y no tenga ya nota, que dé tiempo a aprobarla (`caduca + 8 DIA ≤ madurez`), que `antes` sea lo que usaba la red en algún turno de esa semana, o lo que ya se
+haya aprobado que use después; que la ronda de drand sea posterior al apunte que se examina, y repite la
 cuenta: fabrica otra vez las preguntas con el azar de esa ronda, vuelve a corregir todas las respuestas y la mejora tiene que salir igual. `M` es el extremo bajo del margen del 95 % en lo que se practica, con
 preguntas nuevas, en milésimas de punto y sin decimales; si no pasa de cero, 0. Lo que un puesto sin tarjeta no puede ver es si las respuestas son de verdad de ese modelo. Están publicadas, y quien tenga una puede
 repetirlas: hay 7 DIA para pararla.

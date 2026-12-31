@@ -836,9 +836,9 @@ def gastado_antes(cad, base, e):
     return suma
 
 
-def lo_ensenado(red, cad, vig, base, puerta_da, texto, e, sentado):
+def lo_ensenado(red, cad, semana_de, base, puerta_da, texto, e, sentado):
     """Lo que se enseñó al modelo en una época, contado otra vez desde los registros que enseña el puesto. De las cuentas publicadas solo se toma qué carrera se paga y hasta qué apunte; todo lo demás se
-    comprueba o se vuelve a contar. None si no hay carrera que pagar."""
+    comprueba o se vuelve a contar. None si no hay carrera que pagar. `semana_de`: los trabajos que se hacían en una época."""
     if not (red["perfil"].get("ensenar") or {}).get("parte"):
         return None
     from pathlib import Path
@@ -851,7 +851,13 @@ def lo_ensenado(red, cad, vig, base, puerta_da, texto, e, sentado):
         nota = semana.nota_de(red, cad, puerta_da, e)
         print("esa época se cerró sin ninguna carrera que pagar" + (f". OJO: tiene una nota aprobada, de la carrera {nota['carrera'][:12]}…: faltarían sus registros" if nota else ""))
         return None
-    return semana.de_un_puesto(red, cad, base, puerta_da, e, linea[1], linea[2], None if linea[3] == "-" else linea[3], semana.parten([w.man for w in vig]), sentado)
+
+    def pagada(w):
+        """La carrera que se pagó en una semana ya cerrada."""
+        t = resumen_pagado(cad, base, w) if cad.leer("moneda", "proximaEpoca()") > w else None
+        x = next((x.split() for x in (t or "").splitlines() if x[:2] == "n "), [""] * 2)[1]
+        return None if x in ("", "-") else x
+    return semana.de_un_puesto(red, cad, base, puerta_da, e, linea[1], linea[2], None if linea[3] == "-" else linea[3], lambda w: semana.parten([x.man for x in semana_de(w)]), pagada, sentado)
 
 
 def main():
@@ -904,9 +910,11 @@ def main():
     if cab.get("ref") == f"-{historia['ref']}":  # se cerró sin ellas, aunque después hayan aparecido
         print(f"aviso: esta época se cerró sin las cuentas de la {historia['ref']}: solo cuenta lo que dijeron los árbitros")
         historia = {"ref": historia["ref"], "puntos": {}, "perdida": True}
-    ini, fin = (cu.primer_turno(cu.gen + e * 7 * cu.dia) for e in (a.epoca, a.epoca + 1))
-    de_la_semana = [w for i, (d, l) in enumerate(cu.vig) if d < fin and (i + 1 == len(cu.vig) or cu.vig[i + 1][0] > ini) for w in l or ()]
-    ensenanza = lo_ensenado(red, cad, de_la_semana, base, fijado, texto, a.epoca, cu.silla)
+
+    def semana_de(e):
+        ini, fin = (cu.primer_turno(cu.gen + x * 7 * cu.dia) for x in (e, e + 1))
+        return [w for i, (d, l) in enumerate(cu.vig) if d < fin and (i + 1 == len(cu.vig) or cu.vig[i + 1][0] > ini) for w in l or ()]
+    ensenanza = lo_ensenado(red, cad, semana_de, base, fijado, texto, a.epoca, cu.silla)
     r = cu.informe(a.epoca, pres, antes, cargado, gastado, historia, abierta, ensenanza)
     if r["quema"] != cad.leer("caja", "quemaDe(uint32,uint256)", a.epoca, r["uso"]):
         sys.exit("NO COINCIDE: la Caja no destruiría lo mismo de lo gastado")

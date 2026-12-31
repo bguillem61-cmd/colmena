@@ -41,18 +41,23 @@ type Repetidor struct {
 	Azar     azar.Fuente
 	Traer    func(ctx context.Context, sha, donde string) ([]byte, error)
 	Paso     func(ctx context.Context, carrera, apunte string) (Visto, error) // lo que dice la cadena de ese paso
-	Ensayo   bool                                                             // solo en pruebas: vale un examen que no es de los de verdad
+	// Usaba son los sha256 de lo aprendido que llevaba el modelo de todos en una semana, y de lo que ya se ha aprobado que lleve después: con eso se compara. «» es
+	// el modelo tal como lo dejó quien lo hizo.
+	Usaba  func(ctx context.Context, semana uint32) ([]string, error)
+	Ensayo bool // solo en pruebas: vale un examen que no es de los de verdad
 }
 
-// Repetir dice si la nota sale: lo que se examinó es justo lo que había en ese paso de la carrera, y lo de antes, de donde partió; las preguntas son las de esa
+// Repetir dice si la nota sale: lo que se examinó es justo lo que había en ese paso de la carrera, y lo de antes, lo que usaba la red; las preguntas son las de esa
 // ronda de azar público, que es posterior; y con las respuestas publicadas la mejora es la que dice. Lo que no puede saber nadie sin una tarjeta grande es si las respuestas son de verdad de ese modelo: cualquiera que la tenga puede repetirlas.
 func (r Repetidor) Repetir(ctx context.Context, n notas.Nota) error {
 	p, err := r.Paso(ctx, n.Carrera, n.Apunte)
 	if err != nil {
 		return fmt.Errorf("no consigo ver hasta dónde llegó esa carrera: %w", err)
 	}
-	if n.Antes != p.ParteDe {
-		return fmt.Errorf("%w: lo de antes no es de lo que partió esa carrera", ErrNota)
+	if usaba, err := r.Usaba(ctx, n.Semana); err != nil {
+		return fmt.Errorf("no consigo saber qué usaba la red esa semana: %w", err)
+	} else if !slices.Contains(usaba, n.Antes) {
+		return fmt.Errorf("%w: lo de antes no es lo que usaba la red esa semana", ErrNota)
 	}
 	a, err := r.Traer(ctx, n.Despues, vigencias.Junto(n.Donde, n.Despues))
 	if err == nil && sobre.ID(a) != n.Despues {
@@ -193,6 +198,27 @@ func (g *Guarda) PasoDe(id, apunte string) (Visto, bool) {
 		}
 	}
 	return Visto{}, false
+}
+
+// PasoComprobado es lo mismo, y dice además si los registros de la semana de ese paso ya se han comprobado aquí enteros: las reglas de la carrera y todas sus notas.
+func (g *Guarda) PasoComprobado(id, apunte string) (v Visto, comprobado, ok bool) {
+	if v, ok = g.PasoDe(id, apunte); !ok {
+		return v, false, false
+	}
+	k := g.carrera(id)
+	if k == nil {
+		return v, false, false
+	}
+	k.ojo.RLock()
+	defer k.ojo.RUnlock()
+	for _, s := range k.hechas {
+		if s.Desde <= v.Ms && v.Ms < s.Hasta {
+			if r, esta := k.reg.Hasta(s.Ultimo); esta && r.Cadena[len(r.Cadena)-1].Ms >= v.Ms {
+				return v, true, true
+			}
+		}
+	}
+	return v, false, true
 }
 
 // PasoEn lo mira en la puerta de alguien que guarde esa carrera: baja la cadena hasta ese apunte, comprobando que cada uno siga al anterior.

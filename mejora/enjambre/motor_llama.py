@@ -48,11 +48,14 @@ class Lote(C.Structure):  # llama_batch
                 ("seq_id", C.POINTER(C.POINTER(C.c_int32))), ("logits", C.POINTER(C.c_int8))]
 
 
+class Sitio(C.Structure):  # llama_model_tensor_buft_override
+    _fields_ = [("pattern", C.c_char_p), ("buft", C.c_void_p)]
+
+
 def biblioteca(carpeta: Path):
     """libllama con los tipos de lo que se usa. Las piezas de la tarjeta (libggml-cuda.so) se cargan solas desde la misma carpeta."""
-    for n in ("libggml-base.so", "libggml.so"):
-        C.CDLL(str(carpeta / n), mode=C.RTLD_GLOBAL)
-    g, l = C.CDLL(str(carpeta / "libggml.so")), C.CDLL(str(carpeta / "libllama.so"), mode=C.RTLD_GLOBAL)
+    base = C.CDLL(str(carpeta / "libggml-base.so"), mode=C.RTLD_GLOBAL)
+    g, l = C.CDLL(str(carpeta / "libggml.so"), mode=C.RTLD_GLOBAL), C.CDLL(str(carpeta / "libllama.so"), mode=C.RTLD_GLOBAL)
     g.ggml_backend_load_all_from_path.argtypes = [C.c_char_p]
     for f, vuelve, pide in (("llama_model_default_params", Modelo, []), ("llama_context_default_params", Contexto, []), ("llama_backend_init", None, []),
                             ("llama_model_load_from_file", C.c_void_p, [C.c_char_p, Modelo]), ("llama_init_from_model", C.c_void_p, [C.c_void_p, Contexto]),
@@ -63,6 +66,8 @@ def biblioteca(carpeta: Path):
                             ("llama_vocab_n_tokens", C.c_int32, [C.c_void_p])):
         h = getattr(l, f)
         h.restype, h.argtypes = vuelve, pide
+    l.ggml_backend_cpu_buffer_type = base.ggml_backend_cpu_buffer_type
+    l.ggml_backend_cpu_buffer_type.restype, l.ggml_backend_cpu_buffer_type.argtypes = C.c_void_p, []
     m, c = l.llama_model_default_params(), l.llama_context_default_params()
     bien = (m.n_gpu_layers, m.split_mode, m.load_mode, m.lazy_mode, m.main_gpu, m.use_extra_bufts, m.vocab_only) == (-1, 1, -1, 1, 0, True, False) and (
         c.n_ctx, c.n_batch, c.n_ubatch, c.n_seq_max, c.n_outputs_max_per_seq, c.flash_attn_type, c.yarn_beta_slow, c.type_k, c.type_v, c.moe_cache_size, c.embeddings, c.offload_kqv, c.swa_full,
@@ -81,6 +86,10 @@ class Motor:
         self.n, self.largo = q["ranuras"], q["largo"]
         m = l.llama_model_default_params()
         m.n_gpu_layers, m.load_mode = 999 if q.get("gpu", True) else 0, 1
+        if q.get("cache_mib"):  # los especialistas, en la memoria del ordenador (fija: load_mode 0) y, en la tarjeta, los más usados (docs/moe-cache.md de llama.cpp)
+            m.load_mode = q.get("abrir", 0)
+            self.fuera = (Sitio * 2)(Sitio(rb"\.ffn_(up|down|gate|gate_up)_(ch|)exps", l.ggml_backend_cpu_buffer_type()), Sitio(None, None))
+            m.tensor_buft_overrides = C.cast(self.fuera, C.c_void_p)
         if not (modelo := l.llama_model_load_from_file(q["gguf"].encode(), m)):
             raise SystemExit("no se puede abrir el modelo")
         c = l.llama_context_default_params()
@@ -88,6 +97,7 @@ class Motor:
         c.n_outputs_max = self.n  # solo hace falta sitio para una salida por respuesta: con las 512 de siempre se van 0,5 GB de tarjeta
         c.n_threads = c.n_threads_batch = q.get("hilos", 8)
         c.offload_kqv = c.op_offload = q.get("gpu", True)
+        c.moe_cache_size, c.moe_cache_cpu_share = q.get("cache_mib", 0) << 20, q.get("cache_cpu", 0.0)
         if not (ctx := l.llama_init_from_model(modelo, c)):
             raise SystemExit("no cabe con tantas respuestas a la vez")
         if q.get("lora"):

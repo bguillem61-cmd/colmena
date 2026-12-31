@@ -165,11 +165,17 @@ cualquiera:
 
 ## Enseñar a la IA
 
-- Solo se puede desde Linux y con una tarjeta de NVIDIA de 12 GB o más ([qué hace falta](ensenar.md)).
-- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, no gente que no se conoce. Cobrar por enseñar solo lo hemos probado con
-  monedas que no valen nada.
-- Dos tarjetas de casa distintas, una RTX 3090 y una RTX 5090, se dieron la razón en todo lo que se repasaron. Con otras no lo hemos medido.
+- Solo se puede desde Linux y con una tarjeta de NVIDIA de 24 GB ([qué hace falta](ensenar.md)). Con las de 12 GB todavía no funciona.
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, no gente que no se conoce.
+- En máquinas de verdad, dos ordenadores recién instalados, en Polonia y Argentina, enseñaron, se comprobaron uno a otro y cobraron por ello. Fue con los contratos
+  definitivos, pero con monedas que no valen nada y en una cadena de mentira nuestra. En la red pública todavía no lo hemos visto.
+- Entre dos tarjetas iguales (RTX 3090) o distintas (RTX 3090 y 5090) salió siempre lo mismo. Con otras no lo hemos medido.
 - Hoy no hay ninguna mesa de otra gente. Si solo están las nuestras y se apagan, la carrera se para.
+- **En cada carrera caben unas decenas de equipos, no miles.** Cada mesa guarda todo lo que entregan, unos 8 GB por equipo y semana, más 16 GB fijos: con
+  diez equipos son unos 100 GB y con cien, unos 800 (calculado). No borra nada hasta que acaba la carrera, porque una mesa nueva tiene que rehacerla desde el
+  principio. Si a una mesa le quedan menos de 10 GB, se cierra; si les pasa a todas, la carrera se para hasta la semana siguiente.
+- Las carreras las abren solos los servidores que llevan puestos, si tienen 4 GB de memoria y 20 GB libres. Si ninguno los tiene, o si se apagan todos, no sale
+  ninguna hasta que la abra alguien a mano. Lo hemos probado en una sola máquina, con una cadena de mentira, un modelo minúsculo y semanas de minuto y medio.
 - Cuánto se crea por enseñar depende de la nota de un examen. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad
   de esa IA solo lo sabe quien tenga una tarjeta grande y las repita. Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo
   podrían aprobar una falsa.
@@ -182,8 +188,9 @@ cualquiera:
 - Si en una semana nadie repasa nada tuyo, no cobras por enseñar esa semana. A quien entrega diez veces o más siempre le toca algún repaso; con una o dos,
   puede que no. Y lo que se entrega en los últimos minutos de una carrera ya no lo repasa nadie.
 - Los puestos vuelven a poner todas las notas. Si alguna de las tuyas no es la que toca, esa semana no cobras nada por enseñar, aunque fuera un fallo de tu ordenador.
-- Quien enseña se lleva más que quien contesta o repasa. Los contratos solo miran cuánto ha cobrado cada cuenta, así que también tendrá más peso para pedir un
-  puesto y para cambiar a los nueve. Lo que no da enseñar es el poder de repasar el trabajo de los demás.
+- Hasta 70 de cada 100 monedas de quienes trabajan son para quien enseña, y los contratos solo miran cuánto ha cobrado cada cuenta. Con el tiempo, quien enseñe
+  pesará más para pedir un puesto y para cambiar a los nueve. Hace falta una tarjeta de 24 GB: pesarán más quienes tengan máquinas potentes. Lo que no da
+  enseñar es el poder de repasar el trabajo de los demás.
 - Los servidores con puestos guardan lo que escriben los equipos hasta un mes después de pagarlo: unos 0,4 GB por cada equipo que no pare en toda la semana
   (calculado con la carrera de cuatro equipos del 30 de diciembre). Con cientos de equipos a un servidor corriente no le cabría.
 - Si a cuatro puestos les faltan los registros de la carrera al cerrar una semana, esa semana no cobra nadie por enseñar. Lo demás se paga igual.

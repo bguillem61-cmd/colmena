@@ -112,7 +112,7 @@ func (c ConfigMesa) tomar() (soltar func(), err error) {
 }
 
 func (c ConfigMesa) preparar(ctx context.Context) (python, codigo string, err error) {
-	if t := c.Prueba; t != nil {
+	if t := c.Prueba; c.minuscula() {
 		if codigo = t.Codigo; codigo == "" {
 			codigo, err = ponerCodigo(c.Datos)
 		}
@@ -128,6 +128,9 @@ func (c ConfigMesa) preparar(ctx context.Context) (python, codigo string, err er
 }
 
 func (c ConfigMesa) abre() bool { return len(c.Crear) > 0 || c.Serie != nil }
+
+// minuscula: es una prueba con un modelo de mentira, que no gasta nada.
+func (c ConfigMesa) minuscula() bool { return c.Prueba != nil && c.Prueba.Python != "" }
 
 func (c ConfigMesa) marca() string { return "RED_MESA_EN=" + CarpetaMesas(c.Datos) }
 
@@ -158,6 +161,9 @@ func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error
 	}
 	if c.abre() {
 		carpeta := filepath.Join(CarpetaMesas(c.Datos), carpetaPropia)
+		if x, err := leerCarpeta(carpeta); err == nil && x.Fin { // la de la otra vez ya acabó: se guarda y se abre otra
+			c.archivar()
+		}
 		if err := c.abrir(ctx, python, codigo, carpeta); err != nil {
 			return err
 		}
@@ -228,7 +234,7 @@ func (c ConfigMesa) llevar(ctx context.Context, python, codigo, carpeta string, 
 	aqui := fmt.Sprintf("http://127.0.0.1:%d", c.Puerto)
 	var id string
 	var acabo time.Time
-	anuncio, mira := time.Now(), time.NewTicker(latidoMesa)
+	anuncio, mira := time.Now(), time.NewTicker(latidoMesa/10) // hasta que conteste, más a menudo: cuanto antes se anuncie, mejor
 	defer mira.Stop()
 	for {
 		select {
@@ -258,6 +264,7 @@ func (c ConfigMesa) llevar(ctx context.Context, python, codigo, carpeta string, 
 		}
 		if id == "" {
 			id = m.Carrera
+			mira.Reset(latidoMesa)
 			c.Dice(fmt.Sprintf("Mesa abierta en el puerto %d: carrera %s, paso %d. Desde fuera se entra por %s", c.Puerto, id[:12], m.Paso, c.URL))
 		}
 		if c.Anunciar != nil && !m.Fin && time.Now().After(anuncio) {

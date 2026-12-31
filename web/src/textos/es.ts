@@ -342,7 +342,7 @@ export const es = {
     necesitas: ["Windows 10 u 11 de 64 bits, un Mac con chip M1 o posterior, o Linux.", "Ser mayor de 18 años."],
     equipo: (memoria: number, libres: number) => `Para examinar a la IA: ${memoria}\u00a0GB de memoria y ${libres}\u00a0GB libres en el disco.`,
     // Lo que pide enseñar lo dice interno/ensenar/puede.go.
-    ensenar: "Para enseñarle, además: Linux y una tarjeta de NVIDIA de 24\u00a0GB. Vale una de 12\u00a0GB si hay 60\u00a0GB de memoria.",
+    ensenar: "Para enseñarle, además: Linux y una tarjeta de NVIDIA de 24\u00a0GB. Con una más pequeña todavía no funciona.",
     menos: (gb: number) => `Con menos memoria, desde ${gb}\u00a0GB, usas una IA pequeña en privado y la grande por la red. Pero no puedes examinarla.`,
     necesitasNo: "No funciona en móviles ni en Mac con procesador Intel.",
     publicoTitulo: "Lo que quedará a la vista",
@@ -621,8 +621,8 @@ export const es = {
     ],
     quienTitulo: "Quién puede enseñarle",
     quien: "Cualquiera que tenga la tarjeta gráfica que hace falta. No hay que pedir permiso a nadie.",
-    quienPrueba: "Lo hemos probado con un ordenador alquilado y recién instalado, con una RTX 3090. Puso el programa en 24 segundos y bajó 26,6\u00a0GB en 5 minutos y 20 segundos. Después se puso a enseñarle. Las monedas de esa prueba no valen nada.",
-    quienRitmo: "En una hora, esa tarjeta hace unos 200 ejercicios. Una RTX 5090, unos 550.",
+    quienPrueba: "Lo hemos probado con dos ordenadores alquilados y recién instalados, uno en Polonia y otro en Argentina. Entraron solos, le enseñaron y cada uno rehízo el trabajo del otro. Salió igual y los dos cobraron. Las monedas de esa prueba no valen nada.",
+    quienRitmo: "En una hora, una tarjeta RTX 3090 hace unos 200 ejercicios. Una RTX 5090, unos 550.",
     quienEnlace: "Ver qué hace falta",
     medido: {
       titulo: "Lo que hemos medido",
@@ -887,7 +887,7 @@ export const es = {
       despacio: "Con tu tarjeta irá más despacio que con una de 24 GB: parte de la IA se queda en la memoria del ordenador.",
       soloLinux: "Enseñar todavía es solo para ordenadores con Linux y una tarjeta gráfica de NVIDIA.",
       noPuede: "Este ordenador no puede enseñar.",
-      haceFalta: "Hace falta Linux, 32\u00a0GB de memoria y una tarjeta de NVIDIA de 24\u00a0GB. Vale una de 12\u00a0GB si hay 60\u00a0GB de memoria.",
+      haceFalta: "Hace falta Linux, 32\u00a0GB de memoria y una tarjeta de NVIDIA de 24\u00a0GB. Con una más pequeña todavía no funciona.",
       otraCosa: "Si tiene memoria bastante, sí puedes ayudar de la otra forma: examinando a la IA.",
       botones: { empezar: "Enseñar", pausar: "Pausar", seguir: "Seguir", parar: "Parar" },
       borrar: (t: string) => `Borrar lo bajado (${t})`,
@@ -897,6 +897,7 @@ export const es = {
       tarjeta: "La tarjeta no se comparte. Para usar la IA en este ordenador, pausa. A la red puedes preguntarle siempre.",
       sinCarrera: "Ahora no hay ningún entrenamiento en marcha.",
       sinCarreraTexto: "Empiezo en cuanto salga uno. No hace falta que hagas nada.",
+      noPaga: "Por enseñar en este entrenamiento puede que no se den monedas: no lo han abierto los puestos de la red. Es el único que encuentro.",
       fases: {
         parado: "Pulsa «Enseñar» cuando quieras.",
         mirando: "Miro si este ordenador puede enseñar.",

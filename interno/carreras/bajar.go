@@ -171,6 +171,12 @@ func limpias(us []string) (l []string) {
 	return l
 }
 
+// DeAqui baja ahora mismo lo que falte de una carrera de la mesa que lleva este mismo servidor, en ese puerto. Así, cuando acaba, sus registros no
+// dependen de que nadie más los dé.
+func (g *Guarda) DeAqui(ctx context.Context, puerto int, id string) error {
+	return g.copiar(ctx, fuente{g, clienteDeMesas(true), fmt.Sprintf("http://127.0.0.1:%d", puerto)}, id)
+}
+
 // DePuesto baja ahora mismo una carrera de otro puesto: cuando dice que a unas cuentas les falta algo que él tiene.
 func (g *Guarda) DePuesto(ctx context.Context, base, id string) error {
 	c, fin := context.WithTimeout(ctx, g.l.Vuelta)

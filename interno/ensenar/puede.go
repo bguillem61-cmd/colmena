@@ -23,6 +23,10 @@ const (
 	memoriaMucha  = 58e9     // con la chica, «60 GB»
 )
 
+// conChicas deja enseñar con tarjetas de 12 GB. Está apagado: funciona, y una RTX 3060 da los mismos resultados que las grandes, pero escribe a 48 fichas
+// por segundo, diez veces menos que una de 24 GB (medido el 31-12-2026, mejora/enjambre/LEEME.md), y el programa instalado no se ha probado así.
+var conChicas = false
+
 // Equipo es lo que importa de un ordenador para saber si puede enseñar.
 type Equipo struct {
 	SO, Arq     string
@@ -74,7 +78,9 @@ func (e Equipo) Puede() Respuesta {
 	case e.Arq != "amd64":
 		return no("Enseñar todavía es solo para ordenadores con procesador Intel o AMD de 64 bits y una tarjeta gráfica de NVIDIA.")
 	case t.Total == 0:
-		return no("No encuentro ninguna tarjeta gráfica de NVIDIA con su controlador en marcha: hace falta una de 12 GB o más.")
+		return no("No encuentro ninguna tarjeta gráfica de NVIDIA con su controlador en marcha: hace falta una de 24 GB.")
+	case t.Total < tarjetaGrande && !conChicas:
+		return no("Tu tarjeta (%s) tiene %d GB y para enseñar hace falta una de 24.", t.Texto, redondo(t.Total))
 	case t.Total < tarjetaChica:
 		return no("Tu tarjeta (%s) tiene %d GB y hacen falta 12 o más.", t.Texto, redondo(t.Total))
 	case e.Controlador > 0 && e.Controlador < hace.Controlador:

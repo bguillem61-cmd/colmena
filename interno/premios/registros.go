@@ -43,6 +43,8 @@ type Conf struct {
 	Nombre     string
 	Receta     string // sha256 de lo que no cambia de una semana a otra
 	ParteDe    string // sha256 de lo ya aprendido de lo que parte; vacío si parte de cero
+	SigueA     string // la carrera a la que sigue, si no parte de lo que usa la red
+	Huella     string // de los números con los que empieza
 	Manifiesto string
 	Banco      string
 	Respuestas int64 // por ejercicio
@@ -51,10 +53,10 @@ type Conf struct {
 
 // loDeCadaVez son los ajustes que cambian de una carrera a otra sin que cambie cómo se enseña: no cuentan para la receta.
 var loDeCadaVez = map[string][]string{
-	"": {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "carreras", "extras"},
+	"": {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras"},
 	"ajustes": {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", // cuánto dura
 		"segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}, // y a qué ritmo
-	"relevo": {"primera", "desde"},
+	"relevo": {"primera", "desde", "hasta"},
 }
 
 // LeerConf entiende el fichero mesa.json de una carrera abierta y comprueba que su identificador sale de él.
@@ -71,6 +73,7 @@ func LeerConf(b []byte) (Conf, error) {
 	c := Conf{}
 	texto := func(k string) string { s, _ := o[k].(string); return s }
 	c.ID, c.Nombre, c.ParteDe, c.Manifiesto, c.Banco = texto("id"), texto("nombre"), texto("parte_de"), texto("manifiesto"), texto("banco")
+	c.SigueA, c.Huella = texto("sigue_a"), texto("huella")
 	delete(o, "id")
 	if c.ID != sobre.ID(justo(nil, o)) {
 		return mal("su identificador no es el que sale de ellos")
@@ -88,7 +91,7 @@ func LeerConf(b []byte) (Conf, error) {
 	if c.Respuestas, c.MaxFichas = entero("respuestas"), entero("max_fichas"); c.Respuestas < 1 || c.MaxFichas < 1 {
 		return mal("no dicen cuántas respuestas lleva un ejercicio o cuántas fichas caben en una")
 	}
-	if !esSha(c.Manifiesto) || !esSha(c.Banco) || c.ParteDe != "" && !esSha(c.ParteDe) {
+	if !esSha(c.Manifiesto) || !esSha(c.Banco) || c.ParteDe != "" && !esSha(c.ParteDe) || c.Huella != "" && !esSha(c.Huella) || c.SigueA != "" && !(esSha(c.SigueA) && esSha(c.Huella) && esSha(c.ParteDe)) {
 		return mal("falta un sha256")
 	}
 	for donde, ks := range loDeCadaVez {

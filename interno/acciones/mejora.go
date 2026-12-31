@@ -2,12 +2,11 @@ package acciones
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
-	"colmena/interno/aprendido"
+	"colmena/interno/mejoras"
 	"colmena/interno/notas"
 	"colmena/interno/tipos"
 	"colmena/interno/vigencias"
@@ -16,63 +15,66 @@ import (
 // semanasDeNota son las que se miran hacia atrás para encontrar la nota de lo que se quiere sumar al modelo.
 const semanasDeNota = 60
 
+// ErrSinNota: lo que se quiere sumar al modelo no lo ha examinado nadie.
+var ErrSinNota = errors.New("eso no lo ha examinado nadie: hace falta que los puestos aprueben antes su nota")
+
+// ErrSinRegistros: quien lo mira no tiene los registros de la carrera, o aún no los ha comprobado.
+var ErrSinRegistros = errors.New("este puesto no tiene los registros de esa carrera, o todavía no los ha comprobado")
+
 // RevisarMejora mira lo que un cambio de modelo le suma al de todos. En una red que paga por enseñar solo puede ser algo que haya aprendido ella: con una nota
-// aprobada que diga que mejora, y con el fichero que abre el motor llevando justo esos números. La nota ya comprobó que salió de una carrera (carreras.Repetidor).
-func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, nuevo tipos.Manifiesto) error {
-	p := nuevo.Parche
-	if con.Red.Perfil.Ensenar.Parte == 0 || p == nil {
+// aprobada que diga que mejora lo que se usa ahora, que sea lo que había en ese paso de su carrera, y con el fichero que abre el motor igual, byte a byte, que el que
+// sale de ahí. v es la vigencia nueva y nuevo, la ficha de su modelo.
+func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigencias.Vigencia, nuevo tipos.Manifiesto) error {
+	if con.Red.Perfil.Ensenar.Parte == 0 {
 		return nil
 	}
-	b, err := vigencias.Pedir(ctx, con.Traer, l.Ultima().Trabajos[0].Manifiesto, "")
+	antes, _, err := mejoras.Ficha(ctx, con.Traer, l.Ultima())
 	if err != nil {
-		return fmt.Errorf("no consigo la ficha del modelo de ahora: %w", err)
-	}
-	var antes tipos.Manifiesto
-	if err := json.Unmarshal(b, &antes); err != nil {
 		return err
 	}
-	q := antes.Parche
-	mismo := strings.EqualFold(antes.Modelo.Sha256, nuevo.Modelo.Sha256)
-	switch {
-	case q != nil && mismo && strings.EqualFold(q.Sha256, p.Sha256) && q.Tipo == p.Tipo && q.Escala == p.Escala && q.Sigue() == p.Sigue():
-		return nil // sigue la misma
-	case !mismo:
+	switch p := nuevo.Parche; {
+	case !mejoras.Suma(nuevo, antes):
+		return nil // suma lo mismo que ahora, o no suma nada
+	case !strings.EqualFold(antes.Modelo.Sha256, nuevo.Modelo.Sha256):
 		return errors.New("cambia a la vez el modelo y lo aprendido, que era para el de antes: primero uno y después lo otro")
 	case p.Aprendido == "":
 		return errors.New("la ficha no dice de qué fichero salió lo que se le suma al modelo")
-	case p.Tipo != "lora" || p.Escala != "1" && p.Escala != "1.0":
-		return errors.New("lo aprendido se suma tal cual, y la ficha dice otra cosa")
-	case q != nil && p.Archivo == q.Archivo: // durante el cambio hacen falta los dos: uno taparía al otro
-		return fmt.Errorf("lo aprendido se llama igual que lo de ahora, «%s»: hay que ponerle otro nombre", p.Archivo)
 	}
-	n, err := notaDe(ctx, con, strings.ToLower(p.Aprendido))
+	n, err := NotaDe(ctx, con, func(n notas.Nota) bool { return n.Despues == strings.ToLower(nuevo.Parche.Aprendido) })
+	switch {
+	case err != nil:
+		return err
+	case n.Mejora <= 0:
+		return fmt.Errorf("según la nota de la semana %d, con eso el modelo no mejora", n.Semana)
+	case n.Antes != antes.Parche.Sigue():
+		return fmt.Errorf("la nota de la semana %d dice que mejora otra cosa, no lo que usa ahora la red: esa carrera partió de antes", n.Semana)
+	}
+	comprobar := con.Mejora
+	if comprobar == nil {
+		comprobar = func(ctx context.Context, nuevo, antes tipos.Manifiesto) (string, error) {
+			return mejoras.Comprobar(ctx, con.Traer, nuevo, antes)
+		}
+	}
+	huella, err := comprobar(ctx, nuevo, antes)
 	if err != nil {
 		return err
 	}
-	if n.Mejora <= 0 {
-		return fmt.Errorf("según la nota de la semana %d, con eso el modelo no mejora", n.Semana)
-	}
-	err = errors.New("la ficha no dice de dónde bajarlo")
-	var motor, suyo []byte
-	for _, u := range p.Fuentes {
-		var e1, e2 error
-		motor, e1 = vigencias.Pedir(ctx, con.Traer, strings.ToLower(p.Sha256), u)
-		suyo, e2 = vigencias.Pedir(ctx, con.Traer, strings.ToLower(p.Aprendido), vigencias.Junto(u, strings.ToLower(p.Aprendido)))
-		if err = errors.Join(e1, e2); err == nil {
-			break
+	// La nota ya comprobó que salió de esa carrera, y los registros de una carrera pagada se borran al mes: que falten no es motivo para negarse. Que digan otra cosa, sí.
+	if con.Paso != nil {
+		if p, err := con.Paso(ctx, n.Carrera, n.Apunte); err == nil && p.Huella != huella {
+			return errors.New("eso no es lo que había aprendido esa carrera en el paso que dice su nota")
+		} else if err != nil && con.Solo {
+			return fmt.Errorf("%w (%w)", ErrSinRegistros, err)
 		}
 	}
-	if err != nil {
-		return fmt.Errorf("no consigo lo aprendido, o el fichero del motor: %w", err)
+	if !con.Solo {
+		return nil
 	}
-	if int64(len(motor)) != p.Bytes {
-		return fmt.Errorf("la ficha dice que el fichero del motor ocupa %d bytes y son %d", p.Bytes, len(motor))
-	}
-	return aprendido.Iguales(suyo, motor)
+	return mejoras.SoloEso(ctx, con.Traer, l.Ultima(), v)
 }
 
-// notaDe busca la nota aprobada en la que se examinó un fichero.
-func notaDe(ctx context.Context, con Config, sha string) (*notas.Aprobada, error) {
+// NotaDe busca la última nota aprobada que cumpla algo.
+func NotaDe(ctx context.Context, con Config, es func(notas.Nota) bool) (*notas.Aprobada, error) {
 	ahora, err := con.Cadena.Ahora(ctx)
 	if err != nil {
 		return nil, err
@@ -80,13 +82,19 @@ func notaDe(ctx context.Context, con Config, sha string) (*notas.Aprobada, error
 	c, p := con.Red.Contratos, con.Red.Perfil
 	hoy := max(ahora-c.Genesis, 0) / p.Epoca()
 	for e := hoy; e >= 0 && e > hoy-semanasDeNota; e-- {
-		n, _, err := notas.DeLaSemana(ctx, con.Red, con.Cadena, con.Traer, uint32(e), c.Genesis+(e+1)*p.Epoca()+diasMadurez*p.Dia)
+		var n *notas.Aprobada
+		var err error
+		if con.DeLaSemana != nil {
+			n, err = con.DeLaSemana(ctx, uint32(e))
+		} else {
+			n, _, err = notas.DeLaSemana(ctx, con.Red, con.Cadena, con.Traer, uint32(e), c.Genesis+(e+1)*p.Epoca()+diasMadurez*p.Dia)
+		}
 		if err != nil {
 			return nil, err
 		}
-		if n != nil && n.Despues == sha {
+		if n != nil && es(n.Nota) {
 			return n, nil
 		}
 	}
-	return nil, errors.New("eso no lo ha examinado nadie: hace falta que los puestos aprueben antes su nota")
+	return nil, ErrSinNota
 }

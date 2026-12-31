@@ -16,7 +16,7 @@ las respuestas del examen también son inventadas, un DIA dura 3 segundos y un p
 
   /root/herr/venv-entrenar/bin/python pruebas/semana_ensenada.py [--red PROGRAMA] [--puertos 9701] [--dir CARPETA] [--conservar]
 """
-import argparse, hashlib, hmac, importlib.util, json, os, pathlib, re, shutil, signal, struct, subprocess, sys, time
+import argparse, hashlib, hmac, importlib.util, json, os, pathlib, re, shutil, signal, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -99,7 +99,7 @@ def main():
     receta = crear(x.d, x.d / "patron", "0x" + "0" * 40, minutos=9.0)  # cualquiera que siga la receta vale, dure lo que dure y la abra quien la abra
     receta = ps.ajustes((x.d / "patron/mesa.json").read_bytes())["receta"]
     falso = r.manifiesto_falso()
-    falso["modelo"] |= {"licencia": "MIT", "sha256": h(b"el de siempre"), "archivo": "falso.gguf"}  # como uno de verdad: si no, los puestos no dejarían cambiarle nada
+    falso["modelo"] |= {"licencia": "MIT", "origen": "solo-pruebas", "sha256": h(b"el de siempre"), "archivo": "falso.gguf"}  # como uno de verdad: si no, los puestos no dejarían cambiarle nada
     r.manifiesto_falso = lambda: falso | {"prohibidas": [0, 2, 105]}
     R, fred = se.red_de_empresa(d, red, serv)
     (d / "ficheros/vocabulario.json").write_bytes(vocabulario)
@@ -111,7 +111,7 @@ def main():
     k, dia, gen = c2.Cadena(R), R["perfil"]["dia"], R["contratos"]["genesis"]
     os.environ |= {"RED_PYTHON": PUESTOS, "RED_MEJORA": str(RAIZ / "mejora"), "RED_CORRECTOR": "diminuto:corregir_a_suertes", "RED_PYTHONPATH": str(RAIZ / "mejora/entrenar/pruebas")}
     for s, v in serv.items():
-        r.lanza("servidor-" + s, [red, "servidor", "--red", fred, "--datos", d / s, "--escucha", v["url"].split("//")[1], "--ficheros", d / "ficheros", *(["--arbitro"] if s == "a" else [])], d)
+        r.lanza("servidor-" + s, [red, "servidor", "--red", fred, "--datos", d / s, "--escucha", v["url"].split("//")[1], "--ficheros", d / "ficheros", "--sin-carreras", "--mejoras-solas", "no", *(["--arbitro"] if s == "a" else [])], d)
     for s, v in serv.items():
         r.espera(f"servidor {s}", lambda: r.get(v["url"] + "/v1/salud") == b"ok", 90)
     cuentas = []
@@ -295,26 +295,19 @@ def oficial(d, red, fred, R, k, x, serv, puertos, quien):
     dia, gen, url = R["perfil"]["dia"], R["contratos"]["genesis"], f"http://127.0.0.1:{puertos + 46}"
     yo, epoca = ["--red", fred, "--datos", d / "persona"], lambda t: int(t - gen) // (7 * dia)
     sabe = (d / "aprendido.safetensors").read_bytes()
-    (d / "red-2.gguf").write_bytes(a_gguf(sabe))
-    # Con otros números en el fichero del motor no se puede ni redactar.
-    malo = bytearray(a_gguf(sabe))
-    malo[-40] ^= 1
-    (d / "malo.gguf").write_bytes(malo)
-    redacta = lambda f, a: r.corre([red, "silla", "accion", "redactar", "vigencia", *yo, "--mejora", d / f, "--aprendido", d / "aprendido.safetensors", "--direccion", url + "/vigencias/1", "--motivo", "Lo que ha aprendido la red",
-                                    "--dias", 8, "--salida", d / a], mal=f != "red-2.gguf")
-    t = redacta("malo.gguf", "vigencia-mala")
-    r.paso("si el fichero del motor no lleva justo lo que se aprendió, los puestos no lo admiten", t.returncode and "no son los que se aprendieron" in t.stdout + t.stderr, "se niega", (t.stdout + t.stderr)[-300:])
-    redacta("red-2.gguf", "vigencia-1")
+    nota = json.loads((d / "publico/nota/nota.json").read_text())
+    r.corre([red, "silla", "accion", "redactar", "mejora", *yo, "--carrera", nota["carrera"], "--direccion", url + "/vigencias/1", "--motivo", "Lo que ha aprendido la red", "--dias", 8, "--salida", d / "vigencia-1"])
     accion = d / "vigencia-1/accion.json"
     shutil.copytree(d / "vigencia-1/publicar", d / "publico/vigencias/1")
-    r.espera("publicada", lambda: r.get(url + "/vigencias/1/vigencia-1.json"), 20)
+    vig = json.loads(accion.read_text())["vigencia"]
+    r.espera("publicada", lambda: r.get(vig["direccion"]), 20)
     for s in serv:
         f = d / s / "decisiones.json"
         f.write_text(json.dumps({"permitidas": json.loads(f.read_text())["permitidas"] + [json.loads(accion.read_text())]}))
     firman = lambda: sum(len(z.get("firman") or ()) for z in json.loads(r.corre([red, "silla", "accion", "ver", accion, *yo, "--json"]).stdout)["acciones"])
     firmada("seis puestos firman el cambio", lambda: firman() >= 6, R)
     r.corre([red, "silla", "accion", "enviar", accion, *yo, "--paga", d / "clave-despliegue", "--si"])
-    v = json.loads((d / "vigencia-1/publicar/vigencia-1.json").read_text())
+    v = json.loads((d / "vigencia-1/publicar" / vig["sha256"]).read_text())
     man = json.loads((d / "vigencia-1/publicar" / v["trabajos"][0]["manifiesto"]).read_text())
     hora(f"anunciado el cambio: desde el turno {v['desde']}, el modelo de todos lleva lo aprendido ({man['parche']['archivo']})")
     r.espera("aprobado", lambda: k.aprobado("rv1/vigencia/1"), 20 * dia)
@@ -348,22 +341,6 @@ def oficial(d, red, fred, R, k, x, serv, puertos, quien):
     r.paso("y los voluntarios siguen trabajando después del cambio", any("\nr " in t for e, t in textos.items() if e > cambio), "trabajos", {e: t.count("\nr ") for e, t in textos.items()})
     cobran = {quien.get(q, q) for t in textos.values() for q in c2.columna(t, "e", 2)}
     r.paso("cobran quienes han enseñado en ella", cobran and cobran <= set(HONRADOS), HONRADOS, cobran)
-
-
-def a_gguf(b):
-    """Lo aprendido, como lo abre el motor: lo que hace convert_lora_to_gguf.py con un modelo de verdad (mejora/entrenar/convertir.py), en pequeño."""
-    import numpy as np
-    n = struct.unpack_from("<Q", b)[0]
-    cab, s = json.loads(b[8:8 + n]), lambda t: struct.pack("<Q", len(t.encode())) + t.encode()
-    ts, info, datos = {k: v for k, v in cab.items() if k != "__metadata__"}, b"", b""
-    rango = next(v["shape"][0] for k, v in ts.items() if ".lora_A." in k)
-    for k, v in ts.items():
-        capa, pieza, mitad = re.fullmatch(r".*\.layers\.(\d+)\.(.+)\.lora_([AB])\.weight", k).groups()
-        m = np.frombuffer(b[8 + n:], "<f4")[v["data_offsets"][0] // 4:v["data_offsets"][1] // 4].astype("<f2").tobytes()
-        info += s(f"blk.{capa}.{pieza}.weight.lora_{mitad.lower()}") + struct.pack("<IQQIQ", 2, v["shape"][1], v["shape"][0], 1, len(datos))
-        datos += m + b"\0" * (-len(m) % 32)
-    cabeza = b"GGUF" + struct.pack("<IQQ", 3, len(ts), 2) + s("adapter.type") + struct.pack("<I", 8) + s("lora") + s("adapter.lora.alpha") + struct.pack("<If", 6, 2.0 * rango) + info
-    return cabeza + b"\0" * (-len(cabeza) % 32) + datos
 
 
 def clave_de(red, datos):

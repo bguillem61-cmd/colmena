@@ -64,6 +64,9 @@ test("lo que se cuenta sale del registro público, y los fallos van en una frase
   const v = vistaEnsenar(con({ encendido: true, fase: "escribiendo", carrera: { id: "a", paso: 3, aportes: 5, dentro: 4, repasos: 1, fichas: 9 }, total: { carreras: 2, dentro: 1204, repasos: 31, fichas: 5_400_000 } }))!;
   assert.deepEqual(v.cuenta, [["Aportes que ya cuentan", "1.204"], ["Entregados, por contar", "1"], ["Repasos a otros", "31"], ["Trozos de palabra aprendidos", "5.400.000"]]);
   assert.match(vistaEnsenar(con({ encendido: true, fase: "bajando", progreso: { hechos: 12e9, total: 26.7e9, quedan_s: 720 } }))!.texto.join(" "), /^12 GB de 26,7 GB\. Faltan unos 12 minutos\. Si se corta/);
+  const dudosa = (no_paga?: string) => vistaEnsenar(con({ encendido: true, fase: "aprendiendo", carrera: { id: "a", paso: 3, aportes: 5, dentro: 4, repasos: 1, fichas: 9, no_paga } }))!.texto.join(" ");
+  assert.match(dudosa("no la ha abierto ninguno de los nueve puestos"), /puede que no se den monedas/);
+  assert.doesNotMatch(dudosa(), /puede que no se den monedas/);
   const mal = vistaEnsenar(con({ error: "El motor no ve tu tarjeta." }))!;
   assert.deepEqual([mal.mal, mal.detalle, mal.botones], [true, "El motor no ve tu tarjeta.", ["empezar"]]);
   assert.equal(vistaEnsenar(con({ encendido: true, fase: "esperando" }))!.titular, "Ahora no hay ningún entrenamiento en marcha.");

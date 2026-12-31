@@ -27,7 +27,9 @@ import (
 	"colmena/interno/cartera"
 	"colmena/interno/claves"
 	"colmena/interno/cuidador"
+	"colmena/interno/descarga"
 	"colmena/interno/libro"
+	"colmena/interno/mejoras"
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
 	"colmena/interno/perfil"
@@ -117,6 +119,7 @@ type opcionesServidor struct {
 	cerrarVacias    bool     // ver asiento.Config
 	mesas           []string // dónde preguntar por carreras, además de las mesas de red.json
 	sinCarreras     bool     // no abrir carreras ni seguir las de otros
+	mejorasSolas    bool     // firmar sin preguntar las mejoras del modelo que lo cumplen todo
 	puertoMesa      int      // en qué puerto escucha la mesa de la carrera
 	urlMesa         string   // cómo se llega a ella desde fuera; vacío = la dirección de este servidor y ese puerto
 	url             string   // con qué dirección se llega a este servidor desde fuera
@@ -150,6 +153,7 @@ func correrServidor(ctx context.Context, args []string) error {
 	op.BoolVar(&o.vetar, "vetar-lo-que-no-conozca", false, "los puestos de este servidor vetan, un día después de verla, cualquier acción del Fondo que su dueño no haya permitido")
 	op.BoolVar(&o.cerrarVacias, "cerrar-vacias", false, "cerrar las semanas sin trabajo aunque otros puestos no dejen pagar una anterior que sí lo tiene. Esas ya no se pagarían nunca y, mientras se haga, solo la mayoría del trabajo podrá cambiar a quien lo impide, y puede que ni ella si es gente que lleva pocas semanas. Lo decide una persona")
 	mesas := op.String("mesas", "", "direcciones de mesas en las que se enseña al modelo, separadas por comas, además de las de red.json: los puestos de este servidor copian y comprueban sus registros")
+	solas := op.String("mejoras-solas", "", "si o no: los puestos de este servidor firman, sin que se las permitas una a una, las mejoras del modelo que lo cumplen todo: lo aprendido en una carrera que han comprobado, con una nota aprobada que diga que mejora lo de ahora y sin cambiar nada más. Vacío = sí, menos en la moneda definitiva")
 	op.BoolVar(&o.sinCarreras, "sin-carreras", false, "no llevar ninguna carrera de las que enseñan al modelo. Sin esto, si este servidor tiene algún puesto y en la red se paga por enseñar, abre una cuando le toque y copia las de los demás; hacen falta 4 GB de memoria y 20 GB libres")
 	op.IntVar(&o.puertoMesa, "puerto-mesa", puertoMesaNormal, "en qué puerto escucha la mesa de la carrera; tiene que poder entrarse desde internet")
 	op.StringVar(&o.urlMesa, "url-mesa", "", "cómo se llega desde internet a la mesa de la carrera, si no es por la dirección de este servidor y --puerto-mesa: http://IP:PUERTO")
@@ -174,6 +178,9 @@ func correrServidor(ctx context.Context, args []string) error {
 	}
 	if o.datos, err = carpetaDatos(*datos); err != nil {
 		return err
+	}
+	if o.mejorasSolas = *solas == "si" || *solas == "" && o.red.Perfil.Nombre != "definitivo"; !slices.Contains([]string{"", "si", "no"}, *solas) {
+		return malUso("--mejoras-solas es si o no")
 	}
 	o.nombres, o.administradores, o.mesas = porComas(*nombres), porComas(*admin), porComas(*mesas)
 	if o.ficheros = porComas(*ficheros); len(o.ficheros) == 0 {
@@ -223,6 +230,9 @@ type servidor struct {
 	gestor *gestorSillas   // los puestos de este servidor
 	// las versiones del programa que da la puerta; nil si la red no tiene Registro
 	custodia *versiones.Custodia
+	// lo que ha aprendido la red, que también da la puerta; nil si la red no tiene Registro
+	aprendido *mejoras.Custodia
+	vistas    notasVistas // las notas aprobadas de cada semana
 	// puertas apuntadas en el contrato Registro
 	registradas puertasRegistradas
 	enMarcha    chan struct{} // cerrado cuando los puertos están abiertos
@@ -240,6 +250,8 @@ type piezaPuesto interface {
 	Correr(ctx context.Context) error
 	Cuentas(ctx context.Context, dir string) (any, error)
 	Epocas(ctx context.Context) (any, error)
+	CarreraVale(ctx context.Context, id, apunte string) error
+	ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool)
 	Vecino(i int, h http.Handler)
 	Avisar(asunto, texto string)
 	Cerrar() error
@@ -346,6 +358,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 		return nil, err
 	}
 	s.abrirCustodia()
+	s.abrirAprendido()
 	if f := s.puerta.FaltanFicheros(); len(f) > 0 {
 		s.reg.Warn("a esta puerta le faltan ficheros de la red; los demás los pedirán a otra", "faltan", strings.Join(f, ", "))
 	}
@@ -448,6 +461,7 @@ func (s *servidor) correr(ctx context.Context) error {
 	}
 	lanzar("vigencias", s.vig.Correr)
 	lanzar("versiones", s.guardarVersiones)
+	lanzar("aprendido", s.guardarAprendido)
 	g.Go(func() { s.llevarCarreras(ctx) }) // si no puede, lo demás sigue
 	if s.ia != nil {
 		guarda := time.Duration(0)
@@ -551,14 +565,28 @@ func (s *servidor) contestar(ctx context.Context, dir string, g *sync.WaitGroup)
 }
 
 // ofrecerVigencias hace que esta puerta dé también los ficheros con los que se trabaja después de los de red.json.
-func (s *servidor) ofrecerVigencias() { ofrecerCarpeta(s.puerta, carpetaVigencias(s.o.datos, s.o.red)) }
+func (s *servidor) ofrecerVigencias() {
+	ofrecerCarpeta(s.puerta, carpetaVigencias(s.o.datos, s.o.red), map[string]bool{})
+}
 
-// ofrecerCarpeta da los ficheros de una carpeta que se llaman como su sha256.
-func ofrecerCarpeta(p *puerta.Puerta, dir string) {
+// ofrecerCarpeta da los ficheros de una carpeta que se llaman como su sha256, menos los que ya se han mirado. Los grandes no se tienen en la memoria.
+func ofrecerCarpeta(p *puerta.Puerta, dir string, vistos map[string]bool) {
+	const grande = 4 << 20
 	l, _ := os.ReadDir(dir)
 	for _, x := range l {
-		if b, err := os.ReadFile(filepath.Join(dir, x.Name())); err == nil && sobre.ID(b) == x.Name() {
+		ruta := filepath.Join(dir, x.Name())
+		if i, err := x.Info(); err != nil || !enlace.EsID(x.Name()) || vistos[x.Name()] {
+			continue
+		} else if i.Size() > grande {
+			if descarga.Comprobar(context.Background(), ruta, x.Name(), i.Size()) == nil {
+				p.OfrecerDeDisco(x.Name(), ruta, x.Name()[:16])
+				vistos[x.Name()] = true
+			}
+			continue
+		}
+		if b, err := os.ReadFile(ruta); err == nil && sobre.ID(b) == x.Name() {
 			p.Ofrecer(b)
+			vistos[x.Name()] = true
 		}
 	}
 }
@@ -799,6 +827,9 @@ func (p *cadenaPerezosa) SePuedeAnunciar(ctx context.Context, a cadena.Accion) e
 func (p *cadenaPerezosa) ProbarAccion(ctx context.Context, a cadena.Accion) error {
 	_, err := conAcciones(p, ctx, func(c *cadena.Cliente) (any, error) { return nil, c.ProbarAccion(ctx, a) })
 	return err
+}
+func (p *cadenaPerezosa) Programar(ctx context.Context, a cadena.Accion, f [9][]byte) (string, error) {
+	return conAcciones(p, ctx, func(c *cadena.Cliente) (string, error) { return c.Programar(ctx, a, f) })
 }
 func (p *cadenaPerezosa) VetarAccion(ctx context.Context, id [32]byte, f [9][]byte) (string, error) {
 	return conAcciones(p, ctx, func(c *cadena.Cliente) (string, error) { return c.VetarAccion(ctx, id, f) })

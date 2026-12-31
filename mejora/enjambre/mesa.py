@@ -79,11 +79,11 @@ AJUSTES = {
 }
 
 
-def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", carreras=(), extras=None, relevo=None, anadido="", **ajustes) -> dict:
+def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", carreras=(), extras=None, relevo=None, anadido="", sigue_a="", huella="", **ajustes) -> dict:
     """Escribe la carpeta de la mesa: ajustes, ejercicios y el añadido de partida. Después nada de esto cambia.
 
     `carreras`: los nombres de todas las que se van a hacer en esta dirección, por orden (turnos.py). `extras`: {equipo: opciones} solo para esta.
-    `anadido`: el fichero de lo ya aprendido, para seguir desde ahí y no de cero.
+    `anadido`: el fichero de lo ya aprendido, para seguir desde ahí y no de cero. `sigue_a`: si es de otra carrera, el identificador de esa. `huella`: la que tiene que tener, si se sabe.
     `relevo`: los ajustes de una carrera abierta, donde cada cual firma con su cuenta y cualquier mesa puede seguirla y relevar a esta (relevo.py).
     """
     c = Path(carpeta)
@@ -111,9 +111,13 @@ def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", c
     conf = {"ajustes": a, "azar": azar, "formas": formas, "manifiesto": fo.sha_fichero(c / "manifiesto.json"), "banco": fo.sha_fichero(c / "banco.jsonl"),
             "ejercicios": len(ids), "origen": man["modelo"]["origen"], "nombre": nombre, "carreras": list(carreras), "extras": extras or {}}
     if anadido:
-        pq.leer_copia(anadido, {n: tuple(f) for n, f in formas.items()})  # que sirva para este modelo
+        suya = pq.huella(pq.leer_copia(anadido, {n: tuple(f) for n, f in formas.items()}))  # y que sirva para este modelo
+        if huella and suya != huella:
+            raise SystemExit("ese fichero no es el del paso que se quiere seguir: su huella es otra")
         shutil.copyfile(anadido, c / pq.PARTE)
-        conf["parte_de"] = fo.sha_fichero(c / pq.PARTE)
+        conf |= {"parte_de": fo.sha_fichero(c / pq.PARTE), "huella": suya} | ({"sigue_a": sigue_a} if sigue_a else {})
+    elif sigue_a:
+        raise SystemExit("para seguir a otra carrera hace falta el fichero de lo que aprendió: --anadido")
     if relevo:
         conf["relevo"] = relevo
     conf["id"] = hashlib.sha256(fo.linea(conf).encode()).hexdigest()[:64 if relevo else 12]  # con doce cifras se podría fabricar otra que diera lo mismo
@@ -624,6 +628,8 @@ def main() -> None:
     q.add_argument("--banco", nargs="+", required=True)
     q.add_argument("--nombre", default="")
     q.add_argument("--anadido", default="", metavar="FICHERO.safetensors", help="lo ya aprendido, para que la carrera siga desde ahí; su sha256 queda en mesa.json, en parte_de")
+    q.add_argument("--sigue-a", default="", metavar="ID", help="con --anadido: la carrera en la que se aprendió eso, para poder demostrar que esta la continúa")
+    q.add_argument("--huella", default="", help="con --anadido: la huella que tiene que tener, que es la del paso de la cadena en que se quedó")
     q.add_argument("--carreras", type=lambda t: [x for x in t.split(",") if x], default=[], help="los nombres de todas las que se harán en esta dirección, por orden")
     q.add_argument("--extras", type=json.loads, default={}, help='JSON {equipo: opciones} solo para esta carrera, por ejemplo {"a3": "--salir-a 12"}')
     for n, v in AJUSTES.items():
@@ -642,7 +648,7 @@ def main() -> None:
         aj = {n: getattr(a, n) for n in AJUSTES if getattr(a, n) is not None}
         if a.cuenta or a.relevo.get("primera"):  # basta con saber la cuenta de la mesa que empieza: su clave puede tenerla otro
             aj = {"guardar": "si"} | aj | {"relevo": relevo.ajustes(a)}
-        c = crear(a.carpeta, json.loads(Path(a.config).read_text()), a.manifiesto, a.banco, a.lista, a.azar, a.nombre, a.carreras, a.extras, anadido=a.anadido, **aj)
+        c = crear(a.carpeta, json.loads(Path(a.config).read_text()), a.manifiesto, a.banco, a.lista, a.azar, a.nombre, a.carreras, a.extras, anadido=a.anadido, sigue_a=a.sigue_a, huella=a.huella, **aj)
         print(f"{c['ejercicios']} ejercicios; añadido de {sum(x * y for x, y in c['formas'].values()) / 1e6:.1f} millones de números")
         return
     m = Mesa(a.carpeta, ventana.invitacion(), a.publica)

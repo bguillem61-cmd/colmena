@@ -84,6 +84,7 @@ var Perfiles = map[string]Perfil{
 	"ensayo-cerrado": {Nombre: "ensayo-cerrado", Dia: 12, RondasTurno: 14, DuracionDias: 0, CerradaDia: 365, Aviso: "PRUEBA CERRADA SIN VALOR, solo con carteras del proyecto", MetaFichas: 2000, MinNodosPago: 2},
 	"ensayo-publico": {Nombre: "ensayo-publico", Dia: 1800, RondasTurno: 200, DuracionDias: 180, Aviso: "ENSAYO SIN VALOR: no se puede enviar y deja de funcionar en una fecha fija", MetaFichas: 2_000_000, MinNodosPago: 3},
 	// Con esta meta, un portátil que ayuda ocho horas al día gana lo mismo sean tres o cinco mil: unas 26 monedas la primera semana.
+	// Eso era antes de apartar lo de enseñar: con tres de cada diez partes para lo demás, unas 8.
 	// El tope de cada semana solo se reparte entero con unos diez mil. Así los primeros no se quedan con todo por casi ningún trabajo.
 	"definitivo": {Nombre: "definitivo", Dia: 86400, RondasTurno: 200, DuracionDias: 0, CerradaDia: 365, Aviso: "La moneda nace cerrada: se gana y se gasta en la IA, y no se puede enviar hasta que se abra", MetaFichas: 6_500_000_000, MinNodosPago: 3, Ensenar: deSerie()},
 }

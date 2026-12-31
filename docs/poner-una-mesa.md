@@ -9,9 +9,10 @@ estuviera la nuestra y se apagara, la carrera se pararía.
 
 ## Qué hace falta
 
-- Un ordenador con Linux y procesador Intel o AMD de 64 bits, que esté siempre encendido.
+- Un ordenador con Linux y procesador Intel o AMD de 64 bits, con 4 GB de memoria y siempre encendido.
 - Que se pueda entrar en él desde internet, por un puerto que elijas.
-- Sitio en el disco. Cada entrega de un equipo ocupa unos 20 MB. En nuestra prueba, cuatro equipos llenaron 1,2 GB en 45 minutos.
+- Sitio en el disco: 20 GB libres para empezar, y mejor 100. Cada paso ocupa unos 20 MB, y cada entrega de un equipo, otros 20. En una semana son
+  unos 16 GB, más unos 8 por cada equipo que enseñe sin parar. Si quedan menos de 10 GB libres, la mesa se cierra sola y lo dice.
 - Una buena línea de subida: las demás mesas copian de la que manda.
 
 Mejor un servidor que tu casa, porque su dirección de internet la verá cualquiera.
@@ -47,10 +48,30 @@ Llevar una mesa no da monedas por sí sola. Lo que da monedas es el trabajo comp
 
 ## Abrir una carrera nueva
 
-También puede hacerlo cualquiera: `red mesa --abrir --url … --` y, detrás, las opciones de `mesa crear`, que cuenta
-[mejora/enjambre/LEEME.md](../mejora/enjambre/LEEME.md). Hay un límite, puesto a propósito: si la semana no tiene una nota aprobada, por enseñar solo
-se paga en una carrera que haya abierto uno de los nueve puestos. Si no, alguien podría inventarse una y cobrarla con cuentas suyas. Quien ocupa un
-puesto la firma con su llave: `--puesto 4 --claves CARPETA`.
+Casi nunca hace falta. Los servidores que llevan alguno de los nueve puestos procuran que siempre haya una: si no ven ninguna en marcha, la abre el
+puesto al que le toca por sorteo, y los demás la copian. Cada carrera acaba con su semana, y entonces sale la siguiente.
+
+También puede abrirla cualquiera:
+
+```bash
+red mesa --abrir --url http://1.2.3.4:8080
+```
+
+El programa pone lo demás: el modelo, lo que ya ha aprendido la red, 24.000 ejercicios nuevos fabricados con un azar público que nadie conocía antes,
+y los mismos ajustes que usan los puestos. Para cambiar algo, escríbelo detrás de `--`: `red mesa --abrir --url … -- --minutos 60`. Las demás opciones
+están en [mejora/enjambre/LEEME.md](../mejora/enjambre/LEEME.md).
+
+Hay un límite, puesto a propósito: si la semana no tiene una nota aprobada, por enseñar solo se paga en una carrera que haya abierto uno de los nueve
+puestos. Si no, alguien podría inventarse una y cobrarla con cuentas suyas. Quien ocupa un puesto la firma con su llave: `--puesto 4 --claves CARPETA`.
+
+## En un servidor con puestos
+
+No hay que hacer nada: `red servidor` lleva la mesa él solo si tiene algún puesto, 4 GB de memoria y 20 GB libres. Si no puede, lo dice y lo demás
+sigue igual.
+
+- Tiene que poder entrarse por el puerto 8080. Si es otro: `--puerto-mesa 8090`. Si desde fuera se llega por otra dirección: `--url-mesa http://IP:PUERTO`.
+- Para que no lleve ninguna carrera: `--sin-carreras`.
+- De las carreras que acaban guarda los registros y lo aprendido, y borra lo que ocupa. Quedan las cinco últimas.
 
 ## Lo que todavía no hay
 

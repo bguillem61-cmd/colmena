@@ -56,6 +56,7 @@ type Prueba struct {
 	Env    []string
 	Crear  []string // y para la carrera, cuando la abre un servidor solo
 	Turno  float64  // segundos que tiene cada puesto para abrirla
+	Busca  float64  // segundos entre dos búsquedas, para quien enseña; 0 = lo normal
 	Disco  int64    // bytes que tienen que quedar libres para llevar una mesa; 0 = no se mira
 }
 
@@ -273,6 +274,9 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 				e.Fase, e.Detalle, e.Error = Esperando, "Ahora no hay ninguna carrera en marcha. Empiezo en cuanto salga una.", ""
 			})
 			espera = cadaBusqueda
+			if p := x.cfg.Prueba; p != nil && p.Busca > 0 {
+				espera = time.Duration(p.Busca * float64(time.Second))
+			}
 		case errors.As(err, &a) && a.Fija:
 			x.cfg.Registro.Printf("no se puede enseñar: %v", err)
 			return err
@@ -408,7 +412,7 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 	}
 	x.cambiar(func(e *Estado) {
 		e.Fase, e.Detalle, e.Error = Preparando, "", ""
-		e.Carrera = &Carrera{ID: mesas[0].Carrera}
+		e.Carrera = &Carrera{ID: mesas[0].Carrera, NoPaga: mesas[0].NoPaga}
 	})
 	x.cfg.Registro.Printf("entro en la carrera %s «%s», por %d mesas", mesas[0].Carrera[:12], mesas[0].Nombre, len(mesas))
 	var fuera, grave string
@@ -512,6 +516,9 @@ func (x *Ensenador) oirSuceso(s suceso) {
 	case "cuenta":
 		x.cambiar(func(e *Estado) {
 			c := Carrera{ID: s.Carrera, Paso: s.Paso, Aportes: s.Aportes, Dentro: s.Dentro, Repasos: s.Repasos, Fichas: s.Fichas, Huella: s.Huella}
+			if e.Carrera != nil {
+				c.NoPaga = e.Carrera.NoPaga
+			}
 			if e.Carrera == nil || !reCarrera.MatchString(c.ID) {
 				return
 			}

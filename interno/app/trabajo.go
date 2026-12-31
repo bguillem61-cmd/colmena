@@ -26,6 +26,12 @@ func (a *App) trabajar(ctx context.Context) {
 			return
 		}
 		if errors.Is(err, ErrOtroModelo) {
+			if d := 5*time.Second - time.Since(empezo); d > 0 { // si la que se acaba de abrir tampoco es la que toca, no se insiste sin parar
+				select {
+				case <-time.After(d):
+				case <-ctx.Done():
+				}
+			}
 			continue
 		}
 		a.ponerAveria(err)

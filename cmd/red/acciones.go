@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -55,6 +56,9 @@ func conMesa(h http.Handler, m *acciones.Mesa) http.Handler {
 // nuevaMesa prepara la de un puesto. Si lo que firmó no se puede leer, el puesto sigue con los pagos pero no firma nada más.
 func (g *gestorSillas) nuevaMesa(i int, k llaveSilla, datos string) *acciones.Mesa {
 	c := acciones.Config{Red: g.s.o.red, Clave: k.clave, Dir: g.carpetaDecisiones(k, datos), Cadena: g.s.cadena, Traer: g.traer(), Nota: g.s.repetirNota}
+	if q := g.s.aprendido; q != nil { // y de lo aprendido, lo mismo
+		c.Mejora, c.Paso, c.DeLaSemana = q.Comprobar, g.s.pasoComprobado, g.s.notaDe
+	}
 	if q := g.s.custodia; q != nil { // de una versión, lo que ha conseguido su propia puerta: así no se baja todo otra vez por cada puesto
 		c.Traer, c.Hay = q.Traer(c.Traer), q.Hay
 	}
@@ -114,7 +118,14 @@ func (g *gestorSillas) vueltaDecisiones(ctx context.Context) error {
 	g.mu.RUnlock()
 	d, err := leerDecisiones(g.s.o.datos)
 	var fallos []error
+	var vistos [tipos.NumPuestos]acciones.Visto
 	if err == nil {
+		if d.MejorasSolas = g.s.o.mejorasSolas; d.MejorasSolas {
+			vistos = acciones.Preguntar(ctx, enlace.NuevoHTTP(g.s.o.red.Perfil.Nombre == "local"), g.s.sil.URL)
+			var e error
+			d.Solas, e = g.solas(ctx, vistos)
+			fallos = append(fallos, e)
+		}
 		fallos = append(fallos, g.ofrecerFicheros(ctx, d), g.aceptarPuestos(ctx, d))
 	}
 	vetadas, listas := map[[32]byte]bool{}, map[[32]byte]cadena.Accion{}
@@ -151,6 +162,9 @@ func (g *gestorSillas) vueltaDecisiones(ctx context.Context) error {
 	}
 	for _, a := range listas {
 		fallos = append(fallos, g.hacer(ctx, a))
+	}
+	for _, a := range d.Solas {
+		fallos = append(fallos, g.anunciarMejora(ctx, a, vistos, abiertas))
 	}
 	return errors.Join(fallos...)
 }
@@ -257,13 +271,18 @@ func (g *gestorSillas) enviarVeto(ctx context.Context, id [32]byte, abiertas [ti
 func (g *gestorSillas) ofrecerFicheros(ctx context.Context, d acciones.Decisiones) error {
 	dir := filepath.Join(g.s.carpetaRed(), "ficheros")
 	if g.ofrecidos == nil {
-		g.ofrecidos = map[string]bool{}
-		ofrecerCarpeta(g.s.puerta, dir)
+		g.ofrecidos, g.deCarpeta = map[string]bool{}, map[string]bool{}
 	}
+	ofrecerCarpeta(g.s.puerta, dir, g.deCarpeta) // también lo que haya dejado ahí su dueño: así una puerta sirve para publicar
 	var fallos []error
+	quiero := slices.Clone(d.Solas)
 	for _, b := range d.Permitidas {
-		a, err := acciones.Leer(b)
-		if err != nil || a.Vigencia == nil || g.ofrecidos[a.Vigencia.Sha256] {
+		if a, err := acciones.Leer(b); err == nil {
+			quiero = append(quiero, a)
+		}
+	}
+	for _, a := range quiero {
+		if a.Vigencia == nil || g.ofrecidos[a.Vigencia.Sha256] {
 			continue
 		}
 		f, err := ficherosDe(ctx, g.s.puerta.Fichero, g.traer(), *a.Vigencia)

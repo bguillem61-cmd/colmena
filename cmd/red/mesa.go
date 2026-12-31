@@ -157,6 +157,9 @@ func correrMesa(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
+		if c.Buscador.Paga != nil {
+			c.Serie.Sigue = ensenar.UltimaAcabada(carpeta, c.Buscador.Paga)
+		}
 	}
 	c.Buscador.Todas = true
 	if c.Prueba != nil {

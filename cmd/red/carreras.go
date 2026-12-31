@@ -14,6 +14,7 @@ import (
 	"colmena/interno/carreras"
 	"colmena/interno/ensenar"
 	"colmena/interno/libro"
+	"colmena/interno/mejoras"
 	"colmena/interno/notas"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
@@ -91,7 +92,18 @@ func vocabulario(ctx context.Context, sha, carpeta string, traer vigencias.Traer
 
 // repetirNota es lo que mira un puesto de este servidor antes de firmar la nota de una semana.
 func (s *servidor) repetirNota(ctx context.Context, n notas.Nota) error {
-	return s.notas.Repetir(ctx, carreras.Repetidor{Preparar: s.entornoPython, Azar: s.azar, Traer: s.traer, Ensayo: s.o.red.Perfil.Nombre == "local", Paso: func(ctx context.Context, id, apunte string) (carreras.Visto, error) {
+	var sabe []byte // lo que se examina
+	traer := func(ctx context.Context, sha, donde string) ([]byte, error) {
+		b, err := s.traer(ctx, sha, donde)
+		if err == nil && sha == n.Despues {
+			sabe = b
+		}
+		return b, err
+	}
+	usaba := func(ctx context.Context, semana uint32) ([]string, error) {
+		return mejoras.Usaba(ctx, s.o.red, s.vig.Lista(), s.traer, semana)
+	}
+	err := s.notas.Repetir(ctx, carreras.Repetidor{Preparar: s.entornoPython, Azar: s.azar, Traer: traer, Ensayo: s.o.red.Perfil.Nombre == "local", Usaba: usaba, Paso: func(ctx context.Context, id, apunte string) (carreras.Visto, error) {
 		if g := s.gestor.carreras; g != nil {
 			if v, ok := g.PasoDe(id, apunte); ok {
 				return v, nil
@@ -103,6 +115,16 @@ func (s *servidor) repetirNota(ctx context.Context, n notas.Nota) error {
 		}
 		return pasoEn(ctx, enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), l, id, apunte)
 	}}, n)
+	if err == nil && s.gestor != nil { // si después desaparece el sitio donde se publicó, la red la sigue necesitando: para cerrar esa semana y para usar lo aprendido
+		e := s.gestor.guardarFichero(sobre.ID(n.Fichero()), n.Fichero())
+		if sabe != nil && s.aprendido != nil {
+			e = errors.Join(e, s.aprendido.Conservar(sabe))
+		}
+		if e != nil {
+			s.reg.Warn("no puedo guardar una nota y lo que examina", "error", e)
+		}
+	}
+	return err
 }
 
 // repetirNota es lo mismo para una persona que la redacta o que la firma con su cartera.
@@ -112,6 +134,13 @@ func (d *decisor) repetirNota(ctx context.Context, n notas.Nota) error {
 		return err
 	}
 	return carreras.Repetidor{Azar: az, Traer: d.traer(), Ensayo: d.red.Perfil.Nombre == "local",
+		Usaba: func(ctx context.Context, semana uint32) ([]string, error) {
+			l, err := vigencias.Cargar(ctx, d.red, d.c, d.traer())
+			if err != nil {
+				return nil, err
+			}
+			return mejoras.Usaba(ctx, d.red, l, d.traer(), semana)
+		},
 		Preparar: func(ctx context.Context) (carreras.Entorno, error) {
 			return entornoPython(ctx, d.red, d.datos, d.traer())
 		},

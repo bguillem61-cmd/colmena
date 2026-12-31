@@ -6,7 +6,8 @@ permiso.
 Las preguntas te llegan cerradas y no tienes la clave. Pero tu puerta también enseña la página web, y quien la cambiara
 podría leer lo que la gente escribe en ella. Por eso la página dice quién lleva la puerta antes de la primera pregunta.
 
-1. Necesitas un servidor con Linux, 2 GB de memoria y los puertos 80 y 443 abiertos.
+1. Necesitas un servidor con Linux, 2 GB de memoria y los puertos 80 y 443 abiertos. Si va a llevar alguno de los nueve puestos, mejor 4 GB de memoria,
+   100 GB de disco y también el puerto 8080: así lleva una copia de lo que se enseña a la IA ([poner-una-mesa.md](poner-una-mesa.md)).
 2. Descarga el programa y arráncalo:
 
    ```bash

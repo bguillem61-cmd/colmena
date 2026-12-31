@@ -88,7 +88,8 @@ cat %s/dice; cat %s/error >&2; exit $(cat %s/sale)
 	bueno := paquete(deUnExamen...)
 	da, sabe := bueno, unAprendido(1, 2)
 	v := Visto{azar.Instante(100)*1000 - 1, huellaDe(sabe), strings.Repeat("c", 64)}
-	r := Repetidor{Azar: azarFijo{}, Preparar: func(context.Context) (Entorno, error) { return Entorno{Python: guion, Codigo: d}, nil },
+	usaba := []string{"", strings.Repeat("d", 64)} // esa semana cambió: antes, el modelo tal cual. La carrera seguía a otra y partió de algo que no usaba la red
+	r := Repetidor{Azar: azarFijo{}, Usaba: func(context.Context, uint32) ([]string, error) { return usaba, nil }, Preparar: func(context.Context) (Entorno, error) { return Entorno{Python: guion, Codigo: d}, nil },
 		Traer: func(_ context.Context, sha, donde string) ([]byte, error) {
 			if donde == "https://red.ejemplo/notas/7/"+sobre.ID(sabe) {
 				return sabe, nil
@@ -96,7 +97,7 @@ cat %s/dice; cat %s/error >&2; exit $(cat %s/sale)
 			return da, nil
 		},
 		Paso: func(context.Context, string, string) (Visto, error) { return v, nil }}
-	n := notas.Nota{Ronda: 100, Examen: sobre.ID(bueno), Mejora: 4210, Antes: v.ParteDe, Despues: sobre.ID(sabe), Donde: "https://red.ejemplo/notas/7/examen.tar.gz"}
+	n := notas.Nota{Ronda: 100, Examen: sobre.ID(bueno), Mejora: 4210, Antes: usaba[1], Despues: sobre.ID(sabe), Donde: "https://red.ejemplo/notas/7/examen.tar.gz"}
 	mira := func(que, dice string) {
 		t.Helper()
 		err := r.Repetir(t.Context(), n)
@@ -109,9 +110,11 @@ cat %s/dice; cat %s/error >&2; exit $(cat %s/sale)
 	v.Ms++
 	mira("la ronda sale justo al acabar", "antes de acabar lo que se examina")
 	v.Ms--
-	v.ParteDe = ""
-	mira("compara con otra cosa", "lo de antes no es de lo que partió esa carrera")
-	v.ParteDe = n.Antes
+	n.Antes = v.ParteDe
+	mira("compara con algo que no usaba la red", "lo de antes no es lo que usaba la red esa semana")
+	n.Antes = ""
+	mira("compara con lo que se usaba al empezar la semana", "")
+	n.Antes = usaba[1]
 	v.Huella = huellaDe(unAprendido(1, 3))
 	mira("examina algo que no salió de la carrera", "no es lo que había aprendido esa carrera en ese paso")
 	v.Huella = huellaDe(sabe)

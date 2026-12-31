@@ -697,7 +697,7 @@ func TestCambiaElModeloAMediaRespuesta(t *testing.T) {
 	hecho := make(chan error, 1)
 	go func() {
 		for sha := strings.Repeat("0", 64); ; sha = otro {
-			m, _ := motor.FalsoDe(sha)
+			m, _ := motor.FalsoDe(sha, "")
 			n, err := nodo.Nuevo(nodo.Config{Red: red, Datos: c.datos, Clave: c.red.Contestador, SoloContesta: true, ClaveX: c.red.X, Motor: lento{m, c.pausa}, Azar: c.red.Azar, Vigencias: seg})
 			if err == nil {
 				err = n.Correr(ctx)

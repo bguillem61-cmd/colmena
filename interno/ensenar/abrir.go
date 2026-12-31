@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/aprendido"
 	"colmena/interno/descarga"
 	"colmena/interno/premios"
 	"colmena/mejora"
@@ -31,12 +32,20 @@ type DeSerie struct {
 	Fichas  [][]byte                                                     // las del modelo con las que se podría abrir, por orden. Vale la primera con la que salga la receta
 	Receta  string                                                       // la que paga la red (perfil.ensenar.receta); vacía = vale cualquiera
 	Parte   string                                                       // sha256 de lo ya aprendido que usa la red: de ahí tiene que partir. Vacío = del modelo tal como es
+	Sigue   *Paso                                                        // si se puede, mejor desde donde se quedó esta otra carrera: así lo aprendido se acumula
 	Azar    func(context.Context) (ronda uint64, azar []byte, err error) // la última ronda pública
 	Relevo  string                                                       // de dónde sale el azar de los sorteos de la carrera; vacío = drand
 	Semana  Semana                                                       // las semanas en las que paga la red; si no se sabe, dura siete días
 	Exige   bool                                                         // si la red no la pagaría, no se abre
+	Fuentes []string                                                     // direcciones donde quizá esté eso de lo que hay que partir
 	Puertas func() []string                                              // dan ficheros de la red por su sha256
 	HTTP    *http.Client                                                 // para las puertas
+}
+
+// Paso de una carrera: por dónde se quedó. La huella es la que consta en su cadena.
+type Paso struct {
+	Carrera, Huella string
+	Paso            int
 }
 
 // Semana es el reloj de los pagos: cada semana se paga una sola carrera, y por eso cada carrera acaba con su semana.
@@ -59,8 +68,24 @@ func (s Semana) Acaba(ahora int64) int64 {
 	if s.Dura <= 0 {
 		return ahora + 7*24*3600
 	}
-	return s.Genesis + (s.De(ahora)+1)*s.Dura - min(s.Dura/50, 3600)
+	return s.fin(ahora) - min(s.Dura/50, 3600)
 }
+
+// paso es lo que dura uno: el normal, o menos si la semana es corta. Con el modelo grande, en menos de un minuto no da tiempo a nada.
+func (s Semana) paso(normal float64) float64 {
+	if s.Dura <= 0 {
+		return normal
+	}
+	return min(normal, max(60, float64(s.Dura)/600))
+}
+
+func numero(x float64) string { return strconv.FormatFloat(x, 'f', 2, 64) }
+
+// fin de la semana de una carrera abierta en ese momento.
+func (s Semana) fin(unix int64) int64 { return s.Genesis + (s.De(unix)+1)*s.Dura }
+
+// Vive dice si a una carrera le queda semana. Después, aunque siga abierta, ya no cuenta: de cada semana se paga una sola.
+func (s Semana) Vive(desde, ahora int64) bool { return s.Dura <= 0 || ahora < s.fin(desde) }
 
 // serie es lo que dice datos/grande/de_serie.json.
 type serie struct {
@@ -114,6 +139,9 @@ func (c ConfigMesa) abrir(ctx context.Context, python, codigo, carpeta string) e
 	dichas, relevo, args := c.dichas(), map[string]any{}, []string{}
 	if c.Serie != nil {
 		relevo = s.Relevo
+		if x := c.Serie.Semana; x.Dura > 0 { // su reloj no corre hasta que llega el primer equipo: así acaba con la semana, llegue cuando llegue
+			relevo["hasta"] = 1000 * x.Acaba(time.Now().Unix())
+		}
 		if c.Serie.Relevo != "" {
 			relevo["azar"] = c.Serie.Relevo
 		}
@@ -131,7 +159,9 @@ func (c ConfigMesa) abrir(ctx context.Context, python, codigo, carpeta string) e
 			continue
 		}
 		var suyo map[string]any
-		if err := json.Unmarshal([]byte(x), &suyo); err != nil {
+		n := json.NewDecoder(strings.NewReader(x))
+		n.UseNumber() // un 4.0 se queda como está: escrito 4 sería otra receta
+		if err := n.Decode(&suyo); err != nil {
 			return fijo("Lo que va detrás de --relevo tiene que ser un JSON.", err)
 		}
 		maps.Copy(relevo, suyo)
@@ -203,9 +233,16 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 	for _, k := range slices.Sorted(maps.Keys(s.Ajustes)) {
 		args = append(args, "--"+strings.ReplaceAll(k, "_", "-"), strings.Trim(string(s.Ajustes[k]), `"`))
 	}
+	// En una red de prueba, con semanas cortas, también tienen que caber pasos de sobra.
+	var normal float64
+	if json.Unmarshal(s.Ajustes["segundos"], &normal) == nil && normal > 0 {
+		if paso := c.Serie.Semana.paso(normal); paso < normal {
+			args = append(args, "--segundos", numero(paso), "--plazo", numero(2.5*paso))
+		}
+	}
 	ahora := time.Now()
 	minutos := float64(c.Serie.Semana.Acaba(ahora.Unix())-ahora.Unix()) / 60
-	args = append(args, "--minutos", strconv.FormatFloat(minutos, 'f', 2, 64), "--config", filepath.Join(codigo, filepath.FromSlash(s.Config)))
+	args = append(args, "--minutos", numero(minutos), "--config", filepath.Join(codigo, filepath.FromSlash(s.Config)))
 	azar := dichas["--azar"]
 	if falta("--azar") {
 		ronda, b, err := c.Serie.Azar(ctx)
@@ -218,12 +255,16 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 			args = append(args, "--nombre", fmt.Sprintf("ronda %d", ronda))
 		}
 	}
-	if falta("--anadido") && c.Serie.Parte != "" {
-		f, err := c.aprendido(ctx, s, c.Serie.Parte)
-		if err != nil {
-			return nil, nil, err
+	if falta("--anadido") {
+		if f, p := c.loDe(ctx, c.Serie.Sigue); f != "" {
+			c.Dice(fmt.Sprintf("Sigue a la carrera %.12s, desde su paso %d.", p.Carrera, p.Paso))
+			args = append(args, "--anadido", f, "--sigue-a", p.Carrera, "--huella", p.Huella)
+		} else if c.Serie.Parte != "" {
+			if f, err = c.aprendido(ctx, s, c.Serie.Parte); err != nil {
+				return nil, nil, err
+			}
+			args = append(args, "--anadido", f)
 		}
-		args = append(args, "--anadido", f)
 	}
 	if falta("--banco") {
 		c.Dice(fmt.Sprintf("Fabrico %d ejercicios nuevos. Tarda alrededor de un minuto.", s.Ejercicios))
@@ -253,6 +294,62 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 		}
 	}
 	return args, fichas, nil
+}
+
+func existeFichero(f string) bool { _, err := os.Stat(f); return err == nil }
+
+// copiaDe es donde una carrera guarda lo aprendido en un paso, dentro de su carpeta. Con ese nombre lo da también su mesa.
+func copiaDe(paso int) string {
+	return fmt.Sprintf("copias/paso-%05d/anadido/adapter_model.safetensors", paso)
+}
+
+// loDe consigue lo que había aprendido otra carrera en un paso: de aquí o de una mesa que todavía la enseñe. Si aquí no hay copia de ese paso, vale la más
+// nueva que haya, con su huella: se puede seguir desde cualquier paso de la otra. Vacío si no se encuentra nada.
+func (c ConfigMesa) loDe(ctx context.Context, p *Paso) (string, *Paso) {
+	if p == nil {
+		return "", nil
+	}
+	for _, d := range Carreras(c.Datos) {
+		if x, err := leerCarpeta(d); err != nil || x.Carrera != p.Carrera {
+			continue
+		}
+		if f := filepath.Join(d, filepath.FromSlash(copiaDe(p.Paso))); huellaDe(f) == p.Huella {
+			return f, p
+		}
+		l := copiasDe(d)
+		for i := len(l) - 1; i >= 0; i-- {
+			f := filepath.Join(l[i], "anadido", "adapter_model.safetensors")
+			if n, err := strconv.Atoi(strings.TrimPrefix(filepath.Base(l[i]), "paso-")); err == nil && n > 0 && n <= p.Paso {
+				if h := huellaDe(f); h != "" {
+					return f, &Paso{Carrera: p.Carrera, Huella: h, Paso: n}
+				}
+			}
+		}
+	}
+	if c.Buscador == nil {
+		return "", nil
+	}
+	for _, u := range c.Buscador.Conocidas(ctx) {
+		m, err := c.Buscador.mirar(ctx, strings.TrimRight(u, "/"))
+		if err != nil || m.Carrera != p.Carrera {
+			continue
+		}
+		f := filepath.Join(CarpetaMesas(c.Datos), "sigue.safetensors")
+		if bajarFichero(ctx, c.Buscador.cliente(), m.URL+"/fichero?ruta="+url.QueryEscape(copiaDe(p.Paso)), f) == nil && huellaDe(f) == p.Huella {
+			return f, p
+		}
+	}
+	return "", nil
+}
+
+// huellaDe un fichero con algo aprendido: la que consta en la cadena de su carrera. Vacía si no lo es.
+func huellaDe(ruta string) string {
+	b, err := os.ReadFile(ruta)
+	if err != nil {
+		return ""
+	}
+	h, _ := aprendido.Huella(b)
+	return h
 }
 
 // aprendido consigue el fichero del que tiene que partir la carrera. Da igual quién lo dé: solo vale el que tenga ese sha256.
@@ -286,6 +383,11 @@ func (c ConfigMesa) aprendido(ctx context.Context, s serie, sha string) (string,
 		}
 		return err == nil
 	}
+	for _, u := range c.Serie.Fuentes {
+		if c.Serie.HTTP != nil && baja(c.Serie.HTTP, u) {
+			return guardado, nil
+		}
+	}
 	if c.Serie.Puertas != nil && c.Serie.HTTP != nil {
 		for _, p := range c.Serie.Puertas() {
 			if baja(c.Serie.HTTP, strings.TrimRight(p, "/")+"/v1/ficheros/"+sha) {
@@ -299,7 +401,7 @@ func (c ConfigMesa) aprendido(ctx context.Context, s serie, sha string) (string,
 			if err != nil {
 				continue
 			}
-			ruta := "/fichero?ruta=" + url.QueryEscape(fmt.Sprintf("copias/paso-%05d/anadido/adapter_model.safetensors", m.Paso))
+			ruta := "/fichero?ruta=" + url.QueryEscape(copiaDe(m.Paso))
 			if m.ParteDe == sha {
 				ruta = "/parte.safetensors?c=" + m.Carrera
 			} else if !m.Fin {
@@ -318,6 +420,19 @@ func (c ConfigMesa) aprendido(ctx context.Context, s serie, sha string) (string,
 
 // bajarPorHuella deja en ruta lo que hay en u, si es justo ese contenido.
 func bajarPorHuella(ctx context.Context, h *http.Client, u, sha, ruta string) error {
+	tmp := ruta + ".bajando"
+	defer os.Remove(tmp)
+	if err := bajarFichero(ctx, h, u, tmp); err != nil {
+		return err
+	}
+	if descarga.Comprobar(ctx, tmp, sha, 0) != nil {
+		return errors.New("lo que da no es ese fichero")
+	}
+	return os.Rename(tmp, ruta)
+}
+
+// bajarFichero deja en ruta lo que hay en u, sea lo que sea.
+func bajarFichero(ctx context.Context, h *http.Client, u, ruta string) error {
 	ctx, fin := context.WithTimeout(ctx, 10*time.Minute)
 	defer fin()
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -332,22 +447,15 @@ func bajarPorHuella(ctx context.Context, h *http.Client, u, sha, ruta string) er
 	if q.StatusCode != http.StatusOK {
 		return fmt.Errorf("contesta %d", q.StatusCode)
 	}
-	f, err := os.CreateTemp(filepath.Dir(ruta), ".bajando-*")
+	f, err := os.OpenFile(ruta, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
 	n, err := io.Copy(f, io.LimitReader(q.Body, maxAprendido+1))
-	if err = errors.Join(err, f.Close()); err != nil {
-		return err
+	if err = errors.Join(err, f.Close()); err == nil && n > maxAprendido {
+		err = errors.New("contesta demasiado largo")
 	}
-	if n > maxAprendido {
-		return errors.New("contesta demasiado largo")
-	}
-	if err := descarga.Comprobar(ctx, f.Name(), sha, 0); err != nil {
-		return errors.New("lo que da no es ese fichero")
-	}
-	return os.Rename(f.Name(), ruta)
+	return err
 }
 
 // conFichero son las opciones de «mesa crear» que llevan rutas.

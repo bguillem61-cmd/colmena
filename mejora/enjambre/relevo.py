@@ -581,7 +581,7 @@ class MesaRelevo(ms.Mesa):
         if self.fin or self.abierto is None or not self.mando:
             return
         t, a = time.monotonic() - self.abierto, self.a
-        hechos, acaba = self._entran(lambda x: x["paso"] == self.paso and x["mv"] >= 0), bool(a["minutos"]) and self.usados + t >= 60 * a["minutos"]
+        hechos, acaba = self._entran(lambda x: x["paso"] == self.paso and x["mv"] >= 0), bool(a["minutos"]) and self.usados + t >= 60 * a["minutos"] or 0 < self.r["hasta"] <= 1000 * time.time()
         if not acaba and self._agotados():
             acaba = self.agotados = True
         # También se cierra sin nada que juntar si hay algo a la espera: los pasos tienen que correr para que se resuelva, o para ver que ya no queda quien lo compruebe.
@@ -639,9 +639,9 @@ class MesaRelevo(ms.Mesa):
         z = self._numeros(d, fuera, entran)
         t = round(t, 3)
         usados, repartidos = round(self.usados + t, 3), len(self.repartidos[self.paso])
-        fin = bool((a["minutos"] and usados >= 60 * a["minutos"]) or (a["pasos_max"] and self.paso + 1 >= a["pasos_max"]) or self.agotados)
         # Si el reloj de la anterior iba adelantado, se sigue desde el suyo. Y nunca antes que lo que lleva dentro: el azar que lo sorteará tiene que ser posterior.
         hora = max(int(time.time() * 1000), self.cad.ms + math.ceil(1000 * t) if self.cad.ms else 0, *(max(y["ms"], int(y["nombre"].split("-")[2][:13])) for y in [*(y for y, _ in entran), *espera]))
+        fin = bool((a["minutos"] and usados >= 60 * a["minutos"]) or 0 < self.r["hasta"] <= hora or (a["pasos_max"] and self.paso + 1 >= a["pasos_max"]) or self.agotados)
         c = {"v": 1, "carrera": self.conf["id"], "mandato": self.cad.mandato, "paso": self.paso, "anterior": self.cad.ultimo, "ms": hora, "segundos": t, "usados": usados,
              "azar": azar, "ronda": self.cad.azar.tras(hora + int(1000 * self.r["margen"])), "repasos": repasos, "fuera": fuera,
              "aportes": [y | dict(zip(("peso", "factor"), z["pesos"].get(y["nombre"], (0.0, 0.0)))) for y, _ in entran], "espera": espera, "base": self.cad.base, "repartidos": repartidos,
@@ -771,6 +771,8 @@ class MesaRelevo(ms.Mesa):
             self._solo_si_mando()
             cuantos = min(cuantos, self._tope(nombre) - self._pendientes(nombre))
             r = super().pedir_huecos(nombre, max(0, min(cuantos, self.r["de_prueba"]) if self._vista()[0].a_prueba(nombre) else cuantos))
+            if self.r["hasta"] and not r["fin"]:
+                r["quedan"] = max(0.0, min(math.inf if r.get("quedan") is None else r["quedan"], self.r["hasta"] / 1000 - time.time()))
             if r["huecos"]:
                 r["vale"] = self.cuenta.sellar("enjambre/reparto", {"v": 1, "carrera": self.conf["id"], "mandato": self.cad.mandato, "paso": self.paso, "base": self.base, "equipo": nombre,
                                                                     "js": [h["j"] for h in r["huecos"]]})

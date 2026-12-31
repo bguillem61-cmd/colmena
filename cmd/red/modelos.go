@@ -452,7 +452,7 @@ func (iaPrestada) Cerrar() error { return nil } // la cierra el servidor
 
 // contestarSiempre mantiene en marcha el equipo que responde a personas, siempre con el modelo que usa la red en cada momento.
 func contestarSiempre(ctx context.Context, c nodo.Config, x *iaDeTodos, reg *slog.Logger) {
-	for ctx.Err() == nil {
+	for f := (freno{}); ctx.Err() == nil; {
 		c.Motor = x.personas(modeloDeAhora(c.Vigencias))
 		if x.abrirYa(ctx, c.Motor) != nil {
 			return
@@ -466,6 +466,7 @@ func contestarSiempre(ctx context.Context, c nodo.Config, x *iaDeTodos, reg *slo
 		case ctx.Err() != nil:
 		case errors.Is(err, nodo.ErrOtroModelo):
 			reg.Info("la red usa ya otra IA: desde ahora contesto con ella")
+			f.esperar(ctx)
 		default:
 			reg.Error("el equipo que contesta se ha parado; lo vuelvo a poner en marcha", "error", err)
 			dormir(ctx, 10*time.Second)

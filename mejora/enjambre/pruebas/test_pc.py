@@ -136,6 +136,7 @@ def enano(tmp_path_factory):
     amb = os.environ | {"PYTHONPATH": str(SRC / "gguf-py"), "LD_LIBRARY_PATH": str(LLAMA), "OMP_NUM_THREADS": "1"}
     subprocess.run([sys.executable, SRC / "convert_hf_to_gguf.py", d / "hf", "--no-mtp", "--outtype", "bf16", "--outfile", d / "bf16.gguf"], check=True, capture_output=True, env=amb)
     subprocess.run([LLAMA / "llama-quantize", d / "bf16.gguf", d / "enano.gguf", "Q4_K_M", "2"], check=True, capture_output=True, env=amb)
+    shutil.move(d / "hf" / "config.json", d / "config.json")
     shutil.rmtree(d / "hf")
     (d / "bf16.gguf").unlink()
     os.environ["LLAMA_DIR"] = str(LLAMA)
@@ -202,6 +203,99 @@ def test_si_el_escritor_rapido_no_puede_sigue_el_servidor(taller, monkeypatch, c
     r = t.esc.escribir([Peticion(t.entradas[t.ids[0]], 3)])
     assert r[0]["f"] and not t.esc.rapido and "se sigue con el servidor" in capfd.readouterr().out
     t.esc.rapido = True
+
+
+@pytest.fixture(scope="module")
+def a_mano(enano, taller):
+    """(modelo, sus pesos) como se abre en una tarjeta de 12 GB."""
+    from entrenar import modelo as mo
+
+    m, pesos = pc.abrir_pc.abrir(enano / "enano.gguf", taller.config, "todo", 16, taller.azar, "cpu")
+    mo.poner_tope(m, taller.a["tope_ficha"])
+    return m, pesos
+
+
+def _de_golpe(m, filas, ahorra=False):
+    """(lo que sale del modelo, el gradiente de lo aprendido) con unas fichas y una pérdida cualquiera."""
+    import contextlib
+
+    from entrenar import modelo as mo
+
+    ps = mo.parametros(m)
+    for p in ps.values():
+        p.grad = None
+    with mo.ahorrando_memoria(m) if ahorra else contextlib.nullcontext():
+        h = mo.oculto(m, torch.tensor(filas), use_cache=False).last_hidden_state
+    (h.float() * torch.randn(h.shape, generator=torch.Generator().manual_seed(0))).sum().backward()
+    g = torch.cat([ps[n].grad.flatten() for n in sorted(ps)])
+    for p in ps.values():
+        p.grad = None
+    return h.detach(), g
+
+
+FILAS = np.random.default_rng(1).integers(1000, 60000, (2, 60)).tolist()
+
+
+def test_se_abre_lo_que_hay_en_el_fichero(enano, taller, a_mano):
+    """De las dos formas, contra el modelo de Transformers con su configuración de origen y los mismos pesos abiertos del todo en 32 bits."""
+    from entrenar import desempaquetar as de
+    from gguf import GGUFReader, quants
+    from transformers.models.qwen3_5_moe.configuration_qwen3_5_moe import Qwen3_5MoeTextConfig
+    from transformers.models.qwen3_5_moe.modeling_qwen3_5_moe import Qwen3_5MoeForCausalLM
+
+    suya, mia = json.loads((enano / "config.json").read_text()), taller.config
+    assert not [(k, v, suya[k]) for k, v in mia.items() if k in suya and v != suya[k]] and {"rope_parameters", "layer_types", "num_experts_per_tok", "rms_norm_eps"} <= set(suya) & set(mia)
+    c = Qwen3_5MoeTextConfig(**{k: v for k, v in suya.items() if k not in ("dtype", "architectures", "transformers_version", "model_type")})
+    c._attn_implementation = "sdpa"
+    r, puestos = Qwen3_5MoeForCausalLM(c).float().eval(), set()
+    ps, junta = dict(r.named_parameters()), {}
+    for t in GGUFReader(str(enano / "enano.gguf")).tensors:
+        x = quants.dequantize(np.asarray(t.data), t.tensor_type).astype(np.float32)
+        if t.name.endswith("_exps.weight"):
+            junta[t.name] = x.reshape(x.shape[-3:])
+            continue
+        i, resto = t.name.split(".", 2)[1:] if t.name.startswith("blk.") else ("", t.name)
+        n = f"model.layers.{i}.{pc.abrir_pc.CAPA[resto]}" if i else {"token_embd.weight": "model.embed_tokens.weight", "output_norm.weight": "model.norm.weight", "output.weight": "lm_head.weight"}[resto]
+        ps[n].data = torch.from_numpy(np.array(de.deshacer_qwen35(n, x.reshape([k for k in x.shape if k > 1]), suya))).reshape(ps[n].shape)
+        puestos.add(n)
+    for i in range(c.num_hidden_layers):
+        e = f"model.layers.{i}.mlp.experts."
+        ps[e + "gate_up_proj"].data = torch.from_numpy(np.concatenate([junta[f"blk.{i}.ffn_{a}_exps.weight"] for a in ("gate", "up")], 1))
+        ps[e + "down_proj"].data = torch.from_numpy(junta[f"blk.{i}.ffn_down_exps.weight"])
+        puestos |= {e + "gate_up_proj", e + "down_proj"}
+    assert puestos == set(ps)
+    with torch.no_grad():
+        a = r.model(torch.tensor(FILAS), use_cache=False).last_hidden_state
+    taller.poner(pq.plano_inicial(taller.formas, taller.azar))
+    x, y = (_de_golpe(m, FILAS) for m in (taller.m, a_mano[0]))
+    assert torch.equal(x[0], y[0]) and float(x[1] @ y[1] / x[1].norm() / y[1].norm()) > 0.9999
+    d = (a - x[0].float()).norm(dim=-1) / a.norm(dim=-1)
+    assert float(d.median()) < 0.1, d.median()
+
+
+def test_los_especialistas_van_y_vienen(taller, a_mano):
+    """En una tarjeta de 12 GB pasan capa a capa. Tiene que dar lo mismo que con todos dentro, también si a la vuelta se calcula cada capa otra vez."""
+    from entrenar import modelo as mo
+
+    m, e = a_mano[0], a_mano[1].especialistas
+    ts = pq.repartir(pq.plano_inicial(taller.formas, taller.azar) + np.random.default_rng(2).normal(0, 0.03, pq.tamano(taller.formas)).astype(np.float32), taller.formas)
+    with torch.no_grad():
+        for n, p in mo.parametros(m).items():
+            p.copy_(torch.from_numpy(ts[n]))
+    traidas, traer = [], e._traer
+    e._traer = lambda i: (traidas.append(i), traer(i))[1]
+    try:
+        h, g = _de_golpe(m, FILAS, ahorra=True)
+        assert traidas == [0, 1, 2, 3, 3, 2, 1, 0] and not e.puestas  # de ida y de vuelta, y al acabar no queda ninguna
+        traidas.clear()
+        e.entrar(4)
+        h2, g2 = _de_golpe(m, FILAS)
+        assert sorted(traidas) == [0, 1, 2, 3] and len(e.puestas) == 4
+    finally:
+        e._traer = traer
+        e.salir()
+    assert torch.equal(h, h2) and float(g @ g2 / g.norm() / g2.norm()) > 0.9999 and not e.puestas
+    assert all(p.numel() == 0 for c in mo.sin_envoltorio(m).model.layers for p in c.mlp.experts._parameters.values())
 
 
 def test_lo_pequeno_va_en_32_bits(taller):

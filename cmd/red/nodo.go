@@ -13,9 +13,11 @@ import (
 
 	"colmena/interno/app"
 	"colmena/interno/cartera"
+	"colmena/interno/descarga"
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
 	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 )
@@ -72,12 +74,32 @@ func correrNodo(ctx context.Context, args []string) error {
 	c := nodo.Config{Red: red, Datos: dir, Clave: k.ClaveNodo(), Cuenta: sobre.Dir(k.Cuenta()), FirmaCuenta: firma, ClaveX: x, Registro: reg,
 		Vigencias: seguirModelos(ctx, red, dir, reg)}
 	go adelantar(ctx, c.Vigencias, red, dir, 0, nil, reg)
-	for {
+	for f := (freno{}); ; {
 		if err := unModelo(ctx, c, *modelo, *huecos, *cada); !errors.Is(err, nodo.ErrOtroModelo) {
 			return err
 		}
 		reg.Info("la red usa ya otra IA: la abro y sigo")
+		f.esperar(ctx)
 	}
+}
+
+// freno para no insistir sin parar: si la IA que se acaba de abrir tampoco es la que usa la red, cada vez se espera más.
+type freno struct {
+	antes  time.Time
+	espera time.Duration
+}
+
+func (f *freno) esperar(ctx context.Context) {
+	if time.Since(f.antes) > 2*time.Minute {
+		f.espera = 0
+	} else {
+		f.espera = min(max(2*f.espera, time.Second), time.Minute)
+		select {
+		case <-ctx.Done():
+		case <-time.After(f.espera):
+		}
+	}
+	f.antes = time.Now()
 }
 
 // unModelo ayuda a la red con la IA que usa ahora, hasta que pase a usar otra.
@@ -165,7 +187,16 @@ func prepararIA(ctx context.Context, dir, manifiesto string, red perfil.Red, avi
 	if red.Perfil.Nombre == "local" { // solo en la red de pruebas puede haber un modelo de mentira
 		if man, e := manifiestoCrudo(ctx, dir, red, dentro); e == nil && man.Motor == "falso" { // no trae ni nombre ni tamaño
 			aviso("AVISO: modelo de mentira, solo para pruebas.")
-			return func(context.Context) (motor.Motor, error) { return motor.FalsoDe(man.Modelo.Sha256) }, man, nil
+			if man.Parche == nil {
+				return func(context.Context) (motor.Motor, error) { return motor.FalsoDe(man.Modelo.Sha256, "") }, man, nil
+			}
+			ruta, err := descarga.ParcheDe(ctx, enlace.NuevoHTTP(true), dir, man, ia.Puertas, nil) // lo que se le suma sí es de verdad
+			return func(ctx context.Context) (motor.Motor, error) {
+				if err := descarga.Comprobar(ctx, ruta, man.Parche.Sha256, man.Parche.Bytes); err != nil {
+					return nil, err
+				}
+				return motor.FalsoDe(man.Modelo.Sha256, man.Parche.Huella())
+			}, man, err
 		}
 	}
 	man, _, err := ia.Manifiesto(ctx)

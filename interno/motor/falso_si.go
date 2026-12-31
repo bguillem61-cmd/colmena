@@ -18,6 +18,7 @@ type Falso struct {
 	Base
 	Variante int    // distinta de 0 imita a quien usa otro modelo
 	Modelo   string // sha256 del que dice ser; vacío = todo ceros
+	Parche   string // sha256 de lo aprendido que dice llevar; vacío = nada
 }
 
 func NuevoFalso(variante int) (*Falso, error) {
@@ -26,14 +27,21 @@ func NuevoFalso(variante int) (*Falso, error) {
 	return f, nil
 }
 
-// FalsoDe da un modelo de mentira distinto para cada sha256.
-func FalsoDe(sha string) (Motor, error) {
-	n, err := strconv.ParseUint(sha[:min(4, len(sha))], 16, 16)
-	if err != nil {
-		return nil, err
+// FalsoDe da un modelo de mentira distinto para cada sha256, y otro si además lleva algo aprendido.
+func FalsoDe(sha, parche string) (Motor, error) {
+	n := 0
+	for _, s := range []string{sha, parche} {
+		if s == "" {
+			continue
+		}
+		x, err := strconv.ParseUint(s[:min(4, len(s))], 16, 16)
+		if err != nil {
+			return nil, err
+		}
+		n ^= int(x)
 	}
-	f, err := NuevoFalso(int(n))
-	f.Modelo = sha
+	f, err := NuevoFalso(n)
+	f.Modelo, f.Parche = sha, strings.ToLower(parche)
 	return f, err
 }
 
@@ -69,7 +77,7 @@ func (f *Falso) Siguientes(ctx context.Context, x []int32) ([]Paso, error) {
 }
 
 func (f *Falso) Info() Info {
-	i := Info{Motor: "falso", Clase: "falso", Modelo: f.Modelo, Falso: true, MaxCtx: 4096}
+	i := Info{Motor: "falso", Clase: "falso", Modelo: f.Modelo, Parche: f.Parche, Falso: true, MaxCtx: 4096}
 	if i.Modelo == "" {
 		i.Modelo = strings.Repeat("0", 64)
 	}

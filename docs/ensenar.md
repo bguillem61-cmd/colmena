@@ -10,16 +10,12 @@ pasó de acertar 48,7 de cada 100 a 88,2. En conocimiento general y español baj
 
 ## Qué hace falta
 
-| | Tarjeta de 24 GB o más | Tarjeta más pequeña, desde 12 GB |
-|---|---|---|
-| Memoria del ordenador | 32 GB | 60 GB |
-| Cómo va | La IA cabe entera en la tarjeta | Una parte se queda en la memoria del ordenador, y va más despacio |
+- Una tarjeta gráfica de NVIDIA de **24 GB**, con el controlador 580 o uno más nuevo.
+- 32 GB de memoria.
+- Linux y un procesador Intel o AMD de 64 bits.
+- 45 GB libres en el disco.
 
-En los dos casos:
-
-- la tarjeta es de NVIDIA, con el controlador 580 o uno más nuevo;
-- el ordenador lleva Linux y un procesador Intel o AMD de 64 bits. En Windows y en Mac todavía no se puede enseñar;
-- quedan 45 GB libres en el disco.
+En Windows y en Mac todavía no se puede. Con una tarjeta más pequeña, de momento, tampoco: lo estamos probando con las de 12 GB.
 
 No hace falta saber programar ni tener instalado Python.
 
@@ -45,10 +41,12 @@ Apunta en papel las 12 palabras de tu cartera. En el programa están en «Mi ord
 
 ## Cuánto tarda y cuánto hace
 
-Lo hemos medido en ordenadores alquilados, en una prueba con monedas que no valen nada:
+Lo hemos medido el 31 de diciembre de 2026 en ordenadores alquilados, con monedas que no valen nada:
 
-- Un ordenador recién instalado, con Ubuntu y una RTX 3090, puso el paquete en 24 segundos y bajó los 26,6 GB en 5 minutos y 20 segundos. Después se puso
-  a enseñar, sin pedir permiso a nadie. Con una línea de 100 megas, la bajada serían unos 35 minutos (calculado).
+- Dos ordenadores recién instalados, con Ubuntu y una RTX 3090, uno en Polonia y otro en Argentina, entraron sin pedir permiso a nadie. El de Polonia puso el
+  paquete en 24 segundos y bajó 26,6 GB en 5 minutos y 20 segundos. Con una línea de 100 megas, la bajada serían unos 35 minutos (calculado).
+- Los dos enseñaron a la IA, y cada uno rehízo lo del otro: los 11 trabajos se dieron por buenos. Los dos cobraron, y otro programa rehízo las cuentas y le
+  salió lo mismo. No había nota, así que se creó la cuarta parte.
 - En una hora, una RTX 3090 hace unos 200 ejercicios y una RTX 5090, unos 550. Las máquinas de 96 GB de nuestra prueba grande hacían unos 630.
 
 ## Mientras enseñas
@@ -104,4 +102,6 @@ que lleva partes con licencia AGPL, y las piezas de NVIDIA tienen la suya. No va
 ## Lo que todavía no hay
 
 - Hasta hoy solo han enseñado ordenadores alquilados por nosotros, no gente que no se conoce.
+- Los pagos por enseñar solo se han visto con monedas de prueba y en una cadena de mentira nuestra. En la red pública, todavía no.
+- Con tarjetas de menos de 24 GB no funciona.
 - Si eres la única persona que enseña, nadie puede repasar lo tuyo.

@@ -18,8 +18,8 @@ QUÉ NECESITA
   Si falta alguna biblioteca:  sudo apt install libgomp1 libssl3
 
 ENSEÑAR A LA IA
-  Hace falta una tarjeta de NVIDIA de 24 GB y 32 GB de memoria, o una de 12 GB y 60 GB de memoria. Además,
-  45 GB libres en el disco. En el programa: «Mi ordenador», botón «Enseñar». Sin ventana:  ./red ensena
+  Hace falta una tarjeta de NVIDIA de 24 GB, 32 GB de memoria y 45 GB libres en el disco. En el programa:
+  «Mi ordenador», botón «Enseñar». Sin ventana:  ./red ensena
   Para saber si el tuyo puede:  ./red ensena --puede
   La primera vez baja 27 GB. Para borrarlos:  ./red ensena --borrar --con-modelo
 

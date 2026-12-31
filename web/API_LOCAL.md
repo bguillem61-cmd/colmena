@@ -402,6 +402,7 @@ ayudar de la otra forma y cierra su IA de contestar. Mientras tanto `empezar` y 
 - `fase`: `parado`, `mirando`, `bajando` (con `progreso`), `comprobando`, `preparando`, `buscando`, `al_dia`, `escribiendo`, `aprendiendo`,
   `repasando`, `entregando`, `esperando` (sin `carrera`: no hay ninguna en marcha), `parando`, `pausado`, `error`. La web pone la frase de cada
   una; `pruebas/ensenar.test.ts` mira que no falte ninguna. `error` es una frase en español ya lista.
+- `carrera.no_paga` solo está si quizá no se cobre en esa carrera, y dice por qué: no la abrió un puesto, o no tiene los ajustes que paga la red.
 - `carrera` es en la que está ahora y `total`, todas las de esta cartera. Los números salen del registro público de cada carrera, no de lo que uno cree
   haber hecho: `aportes` entregados, `dentro` los que ya cuentan, `repasos` hechos a otros, `fichas` de los aportes que cuentan.
 - `bajado`: bytes que ocupa lo bajado para enseñar, contando el modelo grande.

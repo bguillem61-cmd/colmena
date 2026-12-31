@@ -84,9 +84,15 @@ type gestorSillas struct {
 	reglas    *libro.Reglas
 	carreras  *carreras.Guarda // la comparten los puestos de este servidor
 	ofrecidos map[string]bool  // vigencias cuyos ficheros ya da esta puerta
-	avisado   map[string]string
-	pedirEn   time.Time // cuándo toca volver a mirar si hay puestos libres, o si ya se puede ocupar el pedido
-	vueltas   int
+	deCarpeta map[string]bool  // y los que se han encontrado en su carpeta «ficheros»
+	redactada struct {         // la mejora que propone este servidor
+		clave string
+		a     *acciones.Accion
+	}
+	reunidas map[[32]byte]time.Time // cuándo se vieron firmas bastantes para una mejora
+	avisado  map[string]string
+	pedirEn  time.Time // cuándo toca volver a mirar si hay puestos libres, o si ya se puede ocupar el pedido
+	vueltas  int
 }
 
 func nuevoGestor(s *servidor) (*gestorSillas, error) {

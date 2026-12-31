@@ -104,6 +104,44 @@ La primera máquina conviene que solo mida: `--papel orden --ajustes 'python3 -m
 En unos diez minutos de tarjeta dice cuánto tarda en estar lista, las fichas por segundo escribiendo (con 64, 128 y 256 filas) y
 aprendiendo, la memoria que usa, cómo va una carrera corta y si el añadido cambia lo que contesta el modelo.
 
+## En un PC de casa: el modelo grande en 4 bits
+
+Con `formato = q4`, un ordenador con una tarjeta de 24 GB enseña al modelo grande (`aprender_pc.py`): escribe con llama.cpp y aprende con Unsloth, por
+turnos y con el mismo fichero de 22 GB que usa la gente. Medido el 30 y el 31 de diciembre de 2026 en máquinas alquiladas; los números enteros están en
+`medidas_pc.json`.
+
+| Tarjeta | Escribe | Aprende | Ejercicios por hora |
+|---|---|---|---|
+| RTX 5090, 32 GB | 1.470 fichas/s | 4.100 a 4.700 fichas/s | unos 550 |
+| RTX 3090, 24 GB | 460 a 575 fichas/s | 1.300 a 1.500 fichas/s | 160 a 200 |
+| RTX 3060, 12 GB (apagado) | 48 fichas/s | 265 a 400 fichas/s | unos 19 |
+
+**¿Le sale lo mismo a otra tarjeta?** Un aporte se da por bueno si otra lo rehace y se parece (coseno de 0,7 o más; 1 es idéntico).
+
+| Qué se comparó | Coseno | Tamaño | Notas iguales |
+|---|---|---|---|
+| 7 aportes honrados entre la 5090 y la 3090, en los dos sentidos | 0,959 a 0,982 | 0,986 a 1,009 | todas |
+| Los 7 repasos de la carrera de abajo | 0,954 a 0,967 | | |
+| 2 de esos aportes, rehechos en la 3060 | 0,975 y 0,977 | 0,991 y 1,001 | todas |
+| Uno inventado (`mentiroso.py`) | no llega a mirarse | | la mitad |
+
+**Fichas lejanas.** El coseno no basta: quien escriba sin lo aprendido saca 0,952. Por eso se mira también, ficha a ficha, si lo escrito está lejos de lo
+que saldría con el azar público. De cada 10.000 fichas quedan lejos:
+
+| Honrados (12 aportes, 860.000 fichas) | A temperatura 0,6 | Sin lo aprendido | Con Qwen3.5-4B | Inventado |
+|---|---|---|---|---|
+| 0 a 4 | 11 a 14 | 107 | 442 | 1.095 |
+
+El tope son unas 32. **Escribir a menos temperatura no se descubre**: queda por debajo.
+
+**Una carrera de 40 minutos** entre la 5090 y la 3090, desde el modelo de partida: 18 pasos y 491 ejercicios. En 400 ejercicios de la misma clase que la
+carrera no repartió, pasa de 194 bien a 297: **+25,8 puntos, con un margen de ±5,3**. Los dos equipos acabaron con el mismo añadido. No es un examen
+aparte: las preguntas son de los mismos tipos que se practican.
+
+**Tarjetas de 12 GB: apagado.** El camino está hecho (`abrir_pc.py`: los especialistas pasan por la tarjeta capa a capa) y en una RTX 3060 hizo un aporte
+de 2 ejercicios en 378 segundos. Es diez veces más lento que una 3090, y con el programa instalado no se ha probado. Se enciende con `conChicas` en
+`interno/ensenar/puede.go`.
+
 ## Carreras abiertas: cualquiera entra y cualquiera releva a la mesa
 
 Lo de arriba tiene dueño: quien da la invitación y quien lleva la mesa. Una carrera abierta no. Nadie da permiso para entrar, cualquiera puede poner una mesa que la siga, y si la que manda
