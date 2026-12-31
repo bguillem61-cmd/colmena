@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798686981,
-   "modo": "ya",
-   "orden": "export PIDE=98686976055; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-c; python3 -c 'print(\"hecho 98686976055\")'",
-   "paquete": "mandos/c4-1798686981.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "4ffe2b3f90138bd56756f4df74e502cb301936fe48a9e843bb63fb5690cc1338"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798687012,
    "modo": "ya",
    "orden": "export PIDE=98687008200; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://171-226-4-87.sslip.io:12940; python3 -c 'print(\"hecho 98687008200\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "927fa427c558a541254280e41024a452629bc803c66d4fa0bf3c3642983df0e8"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798687366,
+   "modo": "ya",
+   "orden": "export PIDE=98687361472; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"acci[oó]n|anunci|aprob|vigencia|mejora\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\\|me toca\" | tail -2 | cut -c1-420; for i in 1 4 7; do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones 2>/dev/null | python3 -c \"import json,sys\nfor a in json.load(sys.stdin)[\\\"acciones\\\"]: print($i, list(a[\\\"accion\\\"])[2:4], (a.get(\\\"por_que\\\") or \\\"firma\\\")[:200])\" 2>/dev/null; done' 25; python3 -c 'print(\"hecho 98687361472\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "b697e9c83d7513bf1a978d70fcc42c43d63cadb484026241c4e9caec7b881295"
   }
  ]
 }
