@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798678884,
-   "modo": "ya",
-   "orden": "export PIDE=98678881450; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'pkill -f '\"'\"'[e]njambre._taller_abierto'\"'\"'; cd /w/resultados && tar czf /tmp/pc2.tgz equipo-pc1.txt p2n.txt pc/pc-p2.json 2>&1 | tail -2; ls -la /tmp/pc2.tgz; sleep 3; nvidia-smi --query-gpu=memory.used --format=csv,noheader'; python3 -c 'print(\"hecho 98678881450\")'",
-   "paquete": "mandos/p2-1798678884.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "52007d689b27d8d02bf9290283187a32a6ae98ab2d9db6279592733e745bccfd"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798678897,
    "modo": "ya",
    "orden": "export PIDE=98678893738; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /tmp/pc2.tgz; python3 -c 'print(\"hecho 98678893738\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798679199.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "4c61cf6b6d31ff3cdbcb1f417dae8076e05d562d9f2cd41f5393850f3d791d5a"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798679403,
+   "modo": "ya",
+   "orden": "export PIDE=98679383859; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 4; python3 -c 'print(\"hecho 98679383859\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "93ea94f52b82aff905d8c8769a6b9be51f1b086ecc441e749cebfab72517dae4"
   }
  ]
 }
