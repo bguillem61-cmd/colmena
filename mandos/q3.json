@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q3",
-   "numero": 1798698511,
-   "modo": "ya",
-   "orden": "export PIDE=98698509397; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'head -c 19000000 /dev/urandom > /tmp/x; for i in 1 2; do curl -s -o /dev/null -m 60 -w '\"'\"'sube %{size_upload} en %{time_total} s, %{speed_upload} B/s, codigo %{http_code}\\n'\"'\"' --data-binary @/tmp/x http://142-126-82-146.sslip.io:35196/; done' 130; python3 -c 'print(\"hecho 98698509397\")'",
-   "paquete": "mandos/q3-1798698511.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "00efd7cbaa69e55faca37f474fc592b68a0731bb926b20b91ae3ed2fc4fd33fd"
-  },
-  {
-   "nombre": "q3",
    "numero": 1798698621,
    "modo": "ya",
    "orden": "export PIDE=98698616287; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/ensena/ensenar/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-240; nvidia-smi --query-gpu=utilization.gpu,power.draw --format=csv,noheader' 25; python3 -c 'print(\"hecho 98698616287\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "89fbc050aedc642773611b320605be0bfffe91c3e503f31f0291e1592e61c534"
+  },
+  {
+   "nombre": "q3",
+   "numero": 1798699250,
+   "modo": "ya",
+   "orden": "export PIDE=98699239672; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 25; python3 -c 'print(\"hecho 98699239672\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "b29ddbe91d3c08a02719a7d1a3262e954d7d7a0f974e6337b5dd138d1ecc7720"
   }
  ]
 }
