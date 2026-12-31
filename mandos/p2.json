@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798674969,
-   "modo": "ya",
-   "orden": "export PIDE=98674968698; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nfor k,x in json.load(open('\"'\"'/w/resultados/pc/lejos-p2.json'\"'\"')).items(): print(k,x)\n\" 2>/dev/null; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep -v '\"'\"'it/s'\"'\"' | tail -3 | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98674968698\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "38f29c4d4f2a8eb572ce7e89d432ecbfc45b9e67d736898649bc4802c49aa6bf"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798675027,
    "modo": "ya",
    "orden": "export PIDE=98675027021; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nfor k,x in json.load(open('\"'\"'/w/resultados/pc/lejos-p2.json'\"'\"')).items(): print(k,x)\n\" 2>/dev/null; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE'\"'\"' | tail -1 | cut -c1-200' 30; python3 -c 'print(\"hecho 98675027021\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798675179.tgz",
    "sha": "20869d6fb59a391372f2a696ea9cccc19fe7caa1f8c10ad9828aae059566281a",
    "firma": "c1d49309cfa9cf225ca8357fda44459d73f97fefd72e5b0b23b60f64189f2303"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798675224,
+   "modo": "ya",
+   "orden": "export PIDE=98675211994; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/resultados/mesa-pc1.txt; tail -c 600 /w/resultados/equipo-pc1.txt | tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' | tail -5 | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98675211994\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ae00a393944c864b1a0f8091d1c559679b9215abf3772cae39d541f83b423f0a"
   }
  ]
 }
