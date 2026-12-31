@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798678351,
-   "modo": "ya",
-   "orden": "export PIDE=98678351065; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a '\"'\"'aprender con\\|PC: '\"'\"' /w/resultados/p2.txt /w/resultados/equipo-pc1.txt | cut -c1-240; echo; grep -a '\"'\"'^GRANDE'\"'\"' /w/resultados/p2n.txt | tail -4 | cut -c1-500' 30; python3 -c 'print(\"hecho 98678351065\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "142ebcf2fce88e1d625399ed0bb3dc3e6b6a17bab4fb3d7307da76bcd995e13f"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798678438,
    "modo": "ya",
    "orden": "export PIDE=98678437574; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2n.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error'\"'\"' | tail -3 | cut -c1-600' 30; python3 -c 'print(\"hecho 98678437574\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1cbc798e54a141545926b4ef780a4876894551c738069de386f1388844c246d5"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798678683,
+   "modo": "ya",
+   "orden": "export PIDE=98678682794; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a '\"'\"'^GRANDE'\"'\"' /w/resultados/p2n.txt | tail -8 | cut -c1-300' 30; python3 -c 'print(\"hecho 98678682794\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "789b9ee82ca1637dd49a2ba8d7bd97c13b8bdb46ba58f81216f5008fd7dc9bd1"
   }
  ]
 }
