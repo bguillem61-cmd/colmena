@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798688520,
-   "modo": "ya",
-   "orden": "export PIDE=98688520242; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata compr; python3 maquina.py lanza compr2 -- bash compr2.sh; python3 -c 'print(\"hecho 98688520242\")'",
-   "paquete": "mandos/v1-1798688520.tgz",
-   "sha": "82eb227776804c46e97d944d01d34b93458fa6c80a78ed8a6141b3703441bf6f",
-   "firma": "700c43dd3fe8a255443576772b349fe9a0f7d0caea0f1dbc86654a8cc49c3ec7"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798688747,
    "modo": "ya",
    "orden": "export PIDE=98688746892; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=/w/r/verdad/puerta.log; [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; grep -a \"pieza=contesta\\|contesta\\|motor\\|modelo\\|vigencia\" $f | tail -5 | cut -c1-330; ps -eo args | grep -a \"llama\" | grep -v grep | head -2 | cut -c1-420' 25; python3 -c 'print(\"hecho 98688746892\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "c2f2a74f5de6b0303c025a9d4485a6d013741aed4ff10d7d088cb017663b0924"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798688892,
+   "modo": "ya",
+   "orden": "export PIDE=98688887491; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=/w/r/verdad/puerta.log; [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; grep -a \"IA\\|motor\\|contesta\" $f | tail -4 | cut -c1-260; ps -eo etimes,args | grep -a \"llama-server\" | grep -v grep | head -2 | grep -oE \"^ *[0-9]+|--lora[^ ]* [^ ]+|-m [^ ]+\"' 25; python3 -c 'print(\"hecho 98688887491\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "75220b65a9566d73d16062f0f28b4642263c050076ec820c1cdfa334ded7e17a"
   }
  ]
 }
