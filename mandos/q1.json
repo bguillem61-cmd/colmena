@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q1",
-   "numero": 1798698040,
-   "modo": "ya",
-   "orden": "export PIDE=98698039864; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; P=$(pgrep -f \"enjambre.equipo --mesa\" | head -1); for t in $(ls /proc/$P/task); do cat /proc/$P/task/$t/wchan 2>/dev/null; echo; done | sort | uniq -c; cat /proc/net/tcp | awk \"\\$4==\\\"01\\\"{split(\\$3,b,\\\":\\\"); print b[1],strtonum(\\\"0x\\\" b[2])}\" | sort | uniq -c | sort -rn | head -8; ls -la /w/ensena/ensenar/trabajo 2>/dev/null | tail -12; ls -t /w/ensena/ensenar/trabajo/* -d | head; tail -5 /w/ensena/ensenar/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-200' 40; python3 -c 'print(\"hecho 98698039864\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0358235359e79935948fdfc0a1493b988f31041668ff9e07e043f5d8c7883994"
-  },
-  {
-   "nombre": "q1",
    "numero": 1798698077,
    "modo": "ya",
    "orden": "export PIDE=98698077038; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; python3 /w/verdad/tcp.py | head -40'; python3 -c 'print(\"hecho 98698077038\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/q1-1798698287.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "c83015f9b5f79f00a69ff0c6745c5910e4682b0195ccafe8e696e9d23a2aaefd"
+  },
+  {
+   "nombre": "q1",
+   "numero": 1798698452,
+   "modo": "ya",
+   "orden": "export PIDE=98698447482; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/ensena/ensenar/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-240; nvidia-smi --query-gpu=utilization.gpu,power.draw --format=csv,noheader' 25; python3 -c 'print(\"hecho 98698447482\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "aeafa7411690a2c09749d80320fdad7da93afb96d687ba62acb2f33f2df361de"
   }
  ]
 }
