@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798679188,
-   "modo": "ya",
-   "orden": "export PIDE=98679187913; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -3 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu,pcie.link.gen.current --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98679187913\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "07f0e999fc85f634bcc8f0dc127b7ef1e83ddd35c92c32c453ad62bc058466c9"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798679208,
    "modo": "ya",
    "orden": "export PIDE=98679208300; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a '\"'\"'^GRANDE.*rehecho'\"'\"' /w/resultados/c3.txt | cut -c1-400; cd /w/verdad; python3 maquina.py para mesa eco ensena >/dev/null 2>&1; pkill -f '\"'\"'[e]njambre._taller_abierto'\"'\"'; pkill -f '\"'\"'[e]njambre.motor_llama'\"'\"'; sleep 3; ps -eo pid,etimes,args | grep '\"'\"'[c]olmena\\|[e]njambre\\.\\(equipo\\|motor\\|_taller\\|mesa\\)\\|[m]aquina.py reenvia'\"'\"' | cut -c1-140; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 60; python3 -c 'print(\"hecho 98679208300\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c3-1798680821.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "8bbe0183eb06a11bbeebc69bc9d47acb0580a1b47a62b1d17a94ef33a6c67b9e"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798680870,
+   "modo": "ya",
+   "orden": "export PIDE=98680869237; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/web.mjs /w/pantalla/; cd /w/pantalla && PUERTAS=http://136-36-139-116.sslip.io:50527,http://220-86-159-73.sslip.io:17089,http://171-226-4-87.sslip.io:12882 timeout 170 node web.mjs http://136-36-139-116.sslip.io:50527 web1 '\"'\"'¿Cuánto es 1.638 × 4.471? Contesta en una frase.'\"'\"' 2>&1 | tail -20' 190; python3 -c 'print(\"hecho 98680869237\")'",
+   "paquete": "mandos/c3-1798680870.tgz",
+   "sha": "3d38c8d86fd4ae9e3b59b958c2af4a86f2e7303a41e3014888e2d1b77342bdff",
+   "firma": "a2db3d463a9e01b8b941f46694fab1b7594c7444e6a768f1d50e582c409a51f6"
   }
  ]
 }
