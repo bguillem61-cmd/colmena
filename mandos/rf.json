@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798712583,
-   "modo": "ya",
-   "orden": "export PIDE=98712574901; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; tail -1 /w/ensena/ensenar/registro.txt | cut -c1-160; ls -la /w/ensena/bajadas 2>/dev/null | grep -a parcial | cut -c20-60; tail -2 /w/r/verdad/vigia.log'; python3 -c 'print(\"hecho 98712574901\")'",
-   "paquete": "mandos/rf-1798712583.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "5f00da31beebda2f13c15497d037e0d56099310b3d47a43852dc9ae5903781c0"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798712737,
    "modo": "ya",
    "orden": "export PIDE=98712728466; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-180; tail -7 /w/r/verdad/vigia.log; grep -a '\"'\"'WARN\\|ERROR'\"'\"' /w/r/verdad/puerta.log | tail -3 | cut -c1-300'; python3 -c 'print(\"hecho 98712728466\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798712991.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "7dff2d9ae5b5163464a79a10ac7eb08158f6031edfc36cfbc875350d25975ec7"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798713020,
+   "modo": "ya",
+   "orden": "export PIDE=98713019382; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/r/verdad/ensena.log | cut -c1-180; ls /w/ensena/ensenar/examenes 2>/dev/null; rm -rf /w/g; mkdir -p /w/g; cp -r /w/ensena/ensenar/examenes /w/g/ 2>/dev/null; cp /w/r/verdad/*.log /w/g/; tail -c 300000 /w/ensena/ensenar/registro.txt > /w/g/registro.txt; tar czf /w/r/guarda-rf.tgz -C /w g; ls -la /w/r/guarda-rf.tgz' 60; python3 -c 'print(\"hecho 98713019382\")'",
+   "paquete": "mandos/rf-1798713020.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "bb23db207b1754ea5e90aa34fc3405e78ece5f7f0a3bdc3f06e52b9fd4c176f7"
   }
  ]
 }
