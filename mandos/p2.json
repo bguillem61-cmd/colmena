@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798678627,
-   "modo": "ya",
-   "orden": "export PIDE=98678627268; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJvcmRlbiI6ICJpbXBvcnQgdG9yY2gsIHRpbWVcbnI9W11cbmZvciBuIGluICg4LDgsOCw0LDgpOlxuICAgIG8sdj10Ll9wcm9iYXIobik7IHIuYXBwZW5kKFtuKjcwMCwgTm9uZSBpZiBvIGlzIE5vbmUgZWxzZSByb3VuZChvLzFlOSwyKSwgcm91bmQodildKVxuICAgIHByaW50KFwiR1JBTkRFOiBzb25kYVwiLHJbLTFdLFwicmVzZXJ2YWRhXCIscm91bmQodG9yY2guY3VkYS5tZW1vcnlfcmVzZXJ2ZWQoKS8xZTksMiksXCJsaWJyZVwiLHJvdW5kKHRvcmNoLmN1ZGEubWVtX2dldF9pbmZvKClbMF0vMWU5LDIpLGZsdXNoPVRydWUpXG50MD10aW1lLnRpbWUoKTsgdC5fc29sdGFyKCk7IHQucGVzb3Muc2FsaXIoKTsgdDE9dGltZS50aW1lKCk7IHQucGVzb3Mudm9sdmVyKCk7IHByaW50KFwiR1JBTkRFOiBzYWxpclwiLHJvdW5kKHQxLXQwLDEpLFwidm9sdmVyXCIscm91bmQodGltZS50aW1lKCktdDEsMSksXCJkZW50cm9cIix0LnBlc29zLmN1YW50YXMsZmx1c2g9VHJ1ZSlcbiJ9 | base64 -d > /w/pc/buzon/s1.tmp; mv /w/pc/buzon/s1.tmp /w/pc/buzon/s1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98678627268\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "dd7a6c989139f9549ee5d04d68115996f1ecc1bb610df1a015e194999315f77a"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798678672,
    "modo": "ya",
    "orden": "export PIDE=98678668145; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 3000 $(ls -t /w/resultados/*.txt | head -1) | tr \"\\r\" \"\\n\" | tail -4 | cut -c1-300; ls -t /w/resultados | head -6 | tr \"\\n\" \" \"; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 20; python3 -c 'print(\"hecho 98678668145\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798678897.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "c55d519f5001b57341cae3a3a183508ca9555f5119236a12ba1ba158aa638f55"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798678957,
+   "modo": "ya",
+   "orden": "export PIDE=98678939203; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para; python3 maquina.py sh 'mkdir -p /w/pesos; for f in $(find /w/pc /w/ensena/modelos /w/datos -name '\"'\"'*.gguf'\"'\"' -size +30M 2>/dev/null); do n=$(basename $f | tr A-Z a-z); n=${n/qwen3.6-35b-a3b-ud-/qwen3.6-35b-a3b-}; [ -f /w/pesos/$n ] || ln $f /w/pesos/$n; done; ls -la /w/pesos | tail -3; df -h /w | tail -1'; python3 -c 'print(\"hecho 98678939203\")'",
+   "paquete": "mandos/p2-1798678957.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "1a10d65e7a80098ecdb705b210c7943e4021158123b809c922ccff0073a8554d"
   }
  ]
 }
