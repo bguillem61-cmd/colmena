@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z3",
-   "numero": 1798694268,
-   "modo": "ya",
-   "orden": "export PIDE=98694267495; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://1-208-108-242.sslip.io:61203 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://1-208-108-242.sslip.io:61267 --sin-carreras; python3 -c 'print(\"hecho 98694267495\")'",
-   "paquete": "mandos/z3-1798694268.tgz",
-   "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
-   "firma": "69137399f11120818841d2d8b7ef280dd5b6afb814b944ec9c88ecc03510b30d"
-  },
-  {
-   "nombre": "z3",
    "numero": 1798694402,
    "modo": "ya",
    "orden": "export PIDE=98694402201; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98694402201\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z3-1798696182.tgz",
    "sha": "a6ffd239810d589e020fca5219444b0b7039e9fb408c6d3df4f966eb88f377b5",
    "firma": "b866d11196f3a1bb2d642271fefa1aec3a2c3891263d333fef60b1f524c0767b"
+  },
+  {
+   "nombre": "z3",
+   "numero": 1798696230,
+   "modo": "ya",
+   "orden": "export PIDE=98696226120; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://1-208-108-242.sslip.io:61203 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://1-208-108-242.sslip.io:61267 --sin-carreras; python3 -c 'print(\"hecho 98696226120\")'",
+   "paquete": "mandos/z3-1798696230.tgz",
+   "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
+   "firma": "f3cbeb91aff574fa2b0b69b622336031e75cf9cbe9dfbe514bb9182b21cbc658"
   }
  ]
 }
