@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798680297,
-   "modo": "ya",
-   "orden": "export PIDE=98680297152; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 197-95-150-137.sslip.io 20408=8101 20416=8090; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -3' 60; python3 -c 'print(\"hecho 98680297152\")'",
-   "paquete": "mandos/v1-1798680297.tgz",
-   "sha": "97005eb07026c1a296f5093452515c2b5ca4ae63b0b2c3cc0161e6612268f984",
-   "firma": "80e4245e3c6325800df3995b45ff86900716b8a26673a060fa9dc24547a05668"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798680348,
    "modo": "ya",
    "orden": "export PIDE=98680347810; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://197-95-150-137.sslip.io:20408 --anunciar p20408.197-95-150-137.sslip.io --contesta --responsable Vecino --contacto vecino@local --pais PL; python3 -c 'print(\"hecho 98680347810\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ccec75db16578825f01483715953156dbf2a0f193bf7efe296dfaf9d9443311d"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798681293,
+   "modo": "ya",
+   "orden": "export PIDE=98681289059; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira puerta sigue --lineas 2; python3 -c 'print(\"hecho 98681289059\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c80fc88466de034fa8223a1b1ae7908bbf43b643ca5bd0e68cc708ba1fb92f71"
   }
  ]
 }
