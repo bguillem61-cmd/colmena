@@ -83,7 +83,7 @@ class Maquina:
         for o in (["tuntap", "add", s.tap, "mode", "tap"], ["addr", "add", s.puerta + "/24", "dev", s.tap], ["link", "set", s.tap, "up"], *([["route", "replace", "169.254.0.0/16", "dev", s.tap]] if empresa == "digitalocean" else [])):
             corre("ip", *o)
         s.dns = subprocess.Popen(["dnsmasq", "--keep-in-foreground", "--conf-file=/dev/null", f"--interface={s.tap}", "--except-interface=lo", "--bind-interfaces", "--no-ping", "--log-dhcp", "--log-facility=-", "--pid-file=",
-                                  f"--dhcp-leasefile={s.d}/dhcp", "--dhcp-authoritative", f"--dhcp-range={s.ip},{s.ip},255.255.255.0,12h"], stdout=open(sitio.d / f"red-{nombre}-{id}.log", "ab"), stderr=subprocess.STDOUT)
+                                  f"--dhcp-leasefile={s.d}/dhcp", "--dhcp-authoritative", f"--dhcp-range={s.ip},static,255.255.255.0,12h", f"--dhcp-host={s.mac},id:*,{s.ip}"], stdout=open(sitio.d / f"red-{nombre}-{id}.log", "ab"), stderr=subprocess.STDOUT)
 
     def encender(s):
         placa = {"linode": ("Akamai", "Compute Instance"), "digitalocean": ("DigitalOcean", "Droplet"), "vultr": ("Vultr", "VC2")}[s.empresa]
@@ -92,17 +92,11 @@ class Maquina:
         s.apagada.clear()
         s.encendida = time.time()
         s.p = subprocess.Popen(["qemu-system-x86_64", "-name", s.nombre, "-machine", "q35,accel=" + ("kvm" if os.path.exists("/dev/kvm") else "tcg"), *(["-cpu", "host"] if os.path.exists("/dev/kvm") else []), "-smp", "1", "-m", "1024",
-                                "-nodefaults", "-display", "none", "-serial", f"file:{s.d}/serie", "-drive", f"file={s.disco},if=virtio,format=qcow2,discard=unmap", "-netdev", f"tap,id=r,ifname={s.tap},script=no,downscript=no",
+                                "-nodefaults", "-display", "none", "-chardev", f"file,id=s,path={s.registro},append=on", "-serial", "chardev:s", "-drive", f"file={s.disco},if=virtio,format=qcow2,discard=unmap", "-netdev", f"tap,id=r,ifname={s.tap},script=no,downscript=no",
                                 "-device", f"virtio-net-pci,netdev=r,mac={s.mac}", "-smbios", f"type=1,manufacturer={placa[0]},product={placa[1]},serial={s.id}", "-device", "virtio-rng-pci", "-device", "virtio-serial-pci",
                                 "-chardev", f"socket,id=m,path={s.d}/mirador,server=on,wait=off", "-device", "virtserialport,chardev=m,name=mirador", "-qmp", f"unix:{s.d}/qmp,server=on,wait=off"],
-                               stdin=subprocess.DEVNULL, stdout=open(s.registro, "ab"), stderr=subprocess.STDOUT)
-        threading.Thread(target=s.vigila, args=(s.p,), daemon=True).start()
-
-    def vigila(s, p):
-        p.wait()
-        with open(s.registro, "ab") as f:  # la consola de cada encendido, una detrás de otra
-            f.write((s.d / "serie").read_bytes() + b"\n--- apagada ---\n")
-        s.apagada.set()
+                               stdin=subprocess.DEVNULL, stdout=open(s.sitio.d / "qemu.log", "ab"), stderr=subprocess.STDOUT)
+        threading.Thread(target=lambda p: (p.wait(), s.apagada.set()), args=(s.p,), daemon=True).start()
 
     def qmp(s, orden):
         c = socket.socket(socket.AF_UNIX)
@@ -265,6 +259,8 @@ class Linode(Empresa):
                 raise s.falla(400, "Label is not valid", "label")
             if not 11 <= len(c.get("root_pass", "")) <= 128 or re.search(r"[\\\"']", c["root_pass"]):
                 raise s.falla(400, "Password does not meet strength requirement", "root_pass")
+            if c.get("interface_generation", "linode") == "linode" and c.get("booted", True) and not c.get("interfaces"):  # así nacen las cuentas desde el 9-4-2026: «linode_default_but_legacy_config_allowed»
+                raise s.falla(400, "At least one interface is required when the Linode uses Linode interfaces and booted is true", "interfaces")
             u = c.get("metadata", {}).get("user_data", "")
             if len(u) > s.tope:
                 raise s.falla(400, "user_data must be less than 65535 bytes when encoded", "metadata.user_data")
@@ -623,7 +619,10 @@ class Prueba:
     def ensayo(s, *o, plazo=2400, vale=(0,)):
         """Las órdenes de PASOS.md, tal como están escritas allí."""
         t = time.time()
-        r = subprocess.run([sys.executable, "despliegue/ensayo.py", *map(str, o)], cwd=s.A, text=True, capture_output=True, timeout=plazo, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
+        try:
+            r = subprocess.run([sys.executable, "despliegue/ensayo.py", *map(str, o)], cwd=s.A, text=True, capture_output=True, timeout=plazo, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
+        except subprocess.TimeoutExpired as e:
+            r = subprocess.CompletedProcess(e.cmd, -1, (e.stdout or b"").decode(), f"(lo corto a los {plazo} s)" + (e.stderr or b"").decode())
         with open(s.d / "ordenes.txt", "a") as f:
             f.write(f"\n$ python3 despliegue/ensayo.py {' '.join(map(str, o))}    ({time.time() - t:.0f} s, sale {r.returncode})\n{r.stdout}{r.stderr}")
         di(f"ensayo.py {' '.join(map(str, o))}: {time.time() - t:.0f} s, sale {r.returncode}")
@@ -695,7 +694,7 @@ class Prueba:
         codigo = re.search(r"(?:[0-9A-Z]{4}-){13}[0-9A-Z]{4}", corre(s.red, "cartera", "codigo-copia", "--datos", s.d / "copia"))[0]
         c = s.conf(servidores=c["servidores"], codigo_copia=codigo, llaves={"publicas": {}, "solo_hasta": 0}, programa={"url": "", "sha256": ""}, ordenes=[])
         for o in (["claves"], ["version", "v0.1.0-rc1"], ["encender"]):
-            ok, dice = s.ensayo(*o)
+            ok, dice = s.ensayo(*o, plazo=420)
             if not paso(f"ensayo.py {' '.join(o)}", ok, dice):
                 return s.fin()
         s.cuenta_nacer()
@@ -736,6 +735,8 @@ echo "--- fallan:"; systemctl --failed --no-legend; echo "--- sin memoria:"; jou
 
     def fin(s):
         for m in getattr(s, "sitio", None) and s.sitio.nacidas or []:
+            if mal and m.registro.exists():
+                print(f"--- lo último en la consola de {m.nombre}:\n" + m.registro.read_text(errors="replace")[-3500:], flush=True)
             if mal and not m.apagada.is_set():
                 (s.d / f"dentro-{m.nombre}-{m.id}.log").write_text(m.mira("cat /var/log/red-alta.log; journalctl --no-pager -u red -u red-cuidador | tail -150; cloud-init status --long; tail -60 /var/log/cloud-init-output.log; journalctl --no-pager -p warning | tail -80; df -m /; free -m", 100))
         print(f"\n{bien} de {bien + len(mal)} pruebas bien en {time.time() - t0:.0f} s. Es una prueba en máquinas virtuales: no prueba que Akamai, DigitalOcean o Vultr hagan lo mismo.")

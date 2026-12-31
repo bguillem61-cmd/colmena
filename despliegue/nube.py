@@ -68,8 +68,10 @@ class Linode:
 
     def crear(s, c, texto, et):
         # La contraseña es obligatoria en su API. Se tira: la entrada remota queda cerrada en el primer arranque.
+        # La tarjeta de red, la de siempre: las cuentas abiertas desde el 9-4-2026 dan otra si no se dice, y con esa hay que describirla o no crean nada.
+        # Y sin su cortafuegos (-1): si la cuenta tiene uno puesto para todo lo nuevo, cerraría el 80 y el 443. El nuestro va en el primer arranque.
         return pedir("POST", s.base, {"region": c["region"], "type": c["plan"], "image": c["imagen"], "label": et, "tags": ["red"],
-                                      "root_pass": secrets.token_urlsafe(40), "booted": True,
+                                      "interface_generation": "legacy_config", "firewall_id": -1, "root_pass": secrets.token_urlsafe(40), "booted": True,
                                       "metadata": {"user_data": base64.b64encode(texto.encode()).decode()}})["id"]
 
     def ver(s, i):

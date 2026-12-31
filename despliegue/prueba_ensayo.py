@@ -680,6 +680,14 @@ class Nube(unittest.TestCase):
         with mock.patch.object(nube, "contesta", lambda u: False):
             self.assertEqual(nube.EMPRESAS["ovh"].ver("red-a"), ("51.38.1.2", "off"))
 
+    def test_en_una_cuenta_nueva_de_akamai(self):
+        """Las abiertas desde el 9-4-2026 dan otra tarjeta de red si no se pide la de siempre, y sin describirla no crean nada. Y pueden tener un cortafuegos puesto para todo lo nuevo."""
+        with mock.patch.object(nube, "pedir", return_value={"id": 7}) as p:
+            self.assertEqual(nube.Linode().crear({"region": "r", "plan": "p", "imagen": "i"}, "#!/bin/bash", "red-b"), 7)
+        c = p.call_args.args[2]
+        self.assertEqual((c.get("interface_generation"), c.get("firewall_id")), ("legacy_config", -1))
+        self.assertEqual(base64.b64decode(c["metadata"]["user_data"]), b"#!/bin/bash")
+
     def test_los_dos_guiones_apuntan_las_maquinas_en_el_mismo_sitio(self):
         """PASOS.md solo pide RED_SECRETOS. Lo que apunta nube.py al crear una máquina lo tiene que encontrar ensayo.py."""
         import subprocess
