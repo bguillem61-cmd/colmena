@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798683031,
-   "modo": "ya",
-   "orden": "export PIDE=98683031031; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"])\nP' 25; python3 -c 'print(\"hecho 98683031031\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "506b069cb5b0b7e719b1d4485630c75002e87127786374f4ca089482505d7894"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798683069,
    "modo": "ya",
    "orden": "export PIDE=98683068416; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"])\nP\nls -la /w/mesa/mesas/*/ | head -30' 25; python3 -c 'print(\"hecho 98683068416\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b160b8ff109d950cdfc57880f9da9bf5ce86bc7550885566ace87c7008eceb71"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798683364,
+   "modo": "ya",
+   "orden": "export PIDE=98683363871; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"])\nP' 25; python3 -c 'print(\"hecho 98683363871\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "f3b5b1b438e0560c57bf670fc161721c6880fca40d8d804efcc92c82eb6e2884"
   }
  ]
 }
