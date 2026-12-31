@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "y1",
-   "numero": 1798700516,
-   "modo": "ya",
-   "orden": "export PIDE=98700515944; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://1-208-108-242.sslip.io:61293 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://1-208-108-242.sslip.io:61285 --arbitro --contesta; python3 -c 'print(\"hecho 98700515944\")'",
-   "paquete": "mandos/y1-1798700516.tgz",
-   "sha": "dc807983c355d6fc32aa116f5f2ee468f4da6c580d3bcdb2b8427631bb2ca804",
-   "firma": "b3ac48b2846461f201823722883de3ecd9c5f628dd06f96dd9e1ccaee09c582e"
-  },
-  {
-   "nombre": "y1",
    "numero": 1798700723,
    "modo": "ya",
    "orden": "export PIDE=98700718411; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a \"pieza=carreras\" /w/r/verdad/serv-a.log | tail -4 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-200; grep -a \"la IA est\" /w/r/verdad/serv-a.log | tail -1 | cut -c1-160' 30; python3 -c 'print(\"hecho 98700718411\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/y1-1798700808.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "040426a73307f58de8b704344025151ea691a056df51ff4fddf74ac7c680c54f"
+  },
+  {
+   "nombre": "y1",
+   "numero": 1798700883,
+   "modo": "ya",
+   "orden": "export PIDE=98700883456; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-160' 30; python3 -c 'print(\"hecho 98700883456\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "26045f54ff5c72fc45359f625987a45d3d10e44424c1a7e078504663fc330b5f"
   }
  ]
 }
