@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798682593,
-   "modo": "ya",
-   "orden": "export PIDE=98682589114; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98682589114\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "37c0d94aaef795517cf4abdb2283b39a1cf656f58a6a8bd5b7fec891b490ab81"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798682631,
    "modo": "ya",
    "orden": "export PIDE=98682624665; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata ensena; python3 -c 'print(\"hecho 98682624665\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p2-1798682941.tgz",
    "sha": "75f8eebff06198ad449a0dbb202d693c944ef185dce150112c9b8913da13ab75",
    "firma": "0223c07e72fba09ec5985725815241fd8fb2bb97d41af9b3c690e36d7450f0c0"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798682989,
+   "modo": "ya",
+   "orden": "export PIDE=98682984228; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 500 /w/r/verdad/tramposo.log | tr \"\\r\" \"\\n\" | tail -2 | cut -c1-200' 25; python3 -c 'print(\"hecho 98682984228\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "d484be45f91c2cc19dff621c86a01c8976622c5613f3cbff2a05b95c685acfd5"
   }
  ]
 }
