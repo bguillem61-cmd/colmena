@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c1",
-   "numero": 1798674925,
-   "modo": "ya",
-   "orden": "export PIDE=98674924889; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -6 /w/r/verdad/ensena.log; cat /w/ensena/registro.txt; date -u; curl -s -m 5 -o /dev/null -w \"%{http_code} %{time_total}\\n\" http://136-36-139-116.sslip.io:50497/config; timeout 20 colmena ensena --red /w/red/red.json --datos /tmp/otra --mesa http://136-36-139-116.sslip.io:50497 --si --una 2>&1 | tail -5' 45; python3 -c 'print(\"hecho 98674924889\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0dbfefa7ecdd009dd6296cfd5466e1903a310dfe7fe1aaefe27308a56d45d40e"
-  },
-  {
-   "nombre": "c1",
    "numero": 1798675032,
    "modo": "ya",
    "orden": "export PIDE=98675031515; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 8; python3 -c 'print(\"hecho 98675031515\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1223e32b4bb77b6bc72ede97eb996975c2f8373304e0410f7c9f018e35f2f5dc"
+  },
+  {
+   "nombre": "c1",
+   "numero": 1798675264,
+   "modo": "ya",
+   "orden": "export PIDE=98675264311; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 6000 /w/ensena/ensenar/registro.txt | cut -c1-420; date -u' 30; python3 -c 'print(\"hecho 98675264311\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ce6666bc18cc1a90c6772d47a979f672c896387d02166eca1db6e89f0925c264"
   }
  ]
 }
