@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798678882,
-   "modo": "ya",
-   "orden": "export PIDE=98678881449; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/resultados && tar czf /tmp/pc1.tgz pc1-notas.json notas.txt mesa-pc1.txt equipo-pc1.txt pc/pc-p1.json pc1/mesa.json pc1/estado.json pc1/manifiesto.json pc1/historia.jsonl pc1/apuntes.jsonl pc1/diario.jsonl pc1/repartos.jsonl pc1/recibidos.jsonl pc1/repasos.jsonl pc1/sucesos.jsonl 2>&1 | tail -2; ls -la /tmp/pc1.tgz; ls -la pc1/copias/*/ | tail -4'; python3 -c 'print(\"hecho 98678881449\")'",
-   "paquete": "mandos/p1-1798678882.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "f300574358e662a8fddeb3cfff874f3d3e89e4d577f20d99365e438e02c69da0"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798678891,
    "modo": "ya",
    "orden": "export PIDE=98678890966; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /tmp/pc1.tgz; python3 -c 'print(\"hecho 98678890966\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/p1-1798679196.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "30a1e7d26480dd15b015f2113fc81edfc61df4ad33b24017eded36cfc3d081c6"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798679255,
+   "modo": "ya",
+   "orden": "export PIDE=98679250239; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 5; python3 -c 'print(\"hecho 98679250239\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "5d43865afda0fa81e525c1857bd453a21efdf980a97d512fa60f3dd1f69dc9e5"
   }
  ]
 }
