@@ -187,7 +187,7 @@ def contestar(ias: dict[str, Ia], cabeza: dict, filas: list[dict], a, dice, fase
         entradas = {n: [Plantilla(x.man, f.fichas).entrada(y) for y in eg.sin_solucion(filas)] for n, x in suyas.items()}
         largo = max(len(y) for l in entradas.values() for y in l) + TOPE + 1
         for n, x in suyas.items():
-            esc = EscritorLlama(modelo, x.man, mo.leer_config(base), {}, filas=a.filas, max_fichas=TOPE, largo=largo, gpu=not a.cpu)
+            esc = EscritorLlama(modelo, x.man, mo.leer_config(base), {}, filas=a.filas, max_fichas=TOPE, largo=largo, gpu=not a.cpu, hilos=int(a.cpu))  # sin tarjeta, en las pruebas, examinan varios en el mismo ordenador: con más hilos se estorban
             try:
                 if not a.cpu:
                     import torch
