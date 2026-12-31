@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798678542,
-   "modo": "ya",
-   "orden": "export PIDE=98678541398; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para; python3 maquina.py sh 'mkdir -p /w/pesos; for f in $(find /w/datos /w/serv /w/ensena /w/pc -name '\"'\"'*.gguf'\"'\"' -size +30M 2>/dev/null); do n=$(basename $f | tr A-Z a-z); n=${n/qwen3.6-35b-a3b-ud-/qwen3.6-35b-a3b-}; [ -f /w/pesos/$n ] || ln $f /w/pesos/$n; done; rm -rf /w/serv /w/red /w/mesa /w/ensena /w/r/verdad/anvil.json /w/r/verdad/*.log /w/r/verdad/*.pid; ls -la /w/pesos'; python3 -c 'print(\"hecho 98678541398\")'",
-   "paquete": "mandos/s1-1798678542.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "a1f25ccc1c0c4b1254b1cf670a26e55a2afae4bf89451822303cdda909fef44c"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798678623,
    "modo": "ya",
    "orden": "export PIDE=98678614155; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 136-36-139-116.sslip.io 50527=8101 50536=8103 50497=8090; python3 maquina.py claves a=0,1,2; python3 -c 'print(\"hecho 98678614155\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9c96377880f778025f5d313050cae44f601c80dd5b09d9391642bd241e6ccace"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798679028,
+   "modo": "ya",
+   "orden": "export PIDE=98679028220; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98679028220\")'",
+   "paquete": "mandos/s1-1798679028.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "1e40a1ff22ca58a5668531b856714fcb75e27269a6abf9d4f7427e8ea84a63b2"
   }
  ]
 }
