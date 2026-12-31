@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "y1",
-   "numero": 1798700423,
-   "modo": "ya",
-   "orden": "export PIDE=98700422649; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 1-208-108-242.sslip.io 61293=8101 61296=8103 61285=8090; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4,5,6,7,8; python3 -c 'print(\"hecho 98700422649\")'",
-   "paquete": "mandos/y1-1798700423.tgz",
-   "sha": "e4c119677756dc4438cb43819f03bd02db60a9fa16c81e04d63eeb20db05a08d",
-   "firma": "fe40288654c577bb08268ad03f4eb382782502221af3ffff409e6b0edba9620f"
-  },
-  {
-   "nombre": "y1",
    "numero": 1798700490,
    "modo": "ya",
    "orden": "export PIDE=98700490127; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'chmod 600 paga; mkdir -p /w/red; python3 crear_red.py arbol --red red --rpc http://127.0.0.1:8103 --publico http://1-208-108-242.sslip.io:61296 --paga paga --altas altas.json --manifiesto ficheros/manifiesto.json --campana ficheros/campana.json --banco ficheros/banco.jsonl --dia 60 --salida /w/red --mesa http://1-208-108-242.sslip.io:61285 --ajuste '\"'\"'ensenar={\"parte\":700,\"meta\":200000,\"vocabulario\":\"5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42\"}'\"'\"' && red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a 0x7583f9ca981a690fe7674a9734139357528b5ac2 --red /w/red/red.json --cuentas 20 --si' 200; python3 maquina.py lee /w/red/red.json; python3 -c 'print(\"hecho 98700490127\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/y1-1798700774.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "fe6e4b37720417006adf36aea2dfa4f6eeaa0548310fce171deeafbc01a1b0de"
+  },
+  {
+   "nombre": "y1",
+   "numero": 1798700790,
+   "modo": "ya",
+   "orden": "export PIDE=98700790482; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://1-208-108-242.sslip.io:61293 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://1-208-108-242.sslip.io:61285 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98700790482\")'",
+   "paquete": "mandos/y1-1798700790.tgz",
+   "sha": "dc807983c355d6fc32aa116f5f2ee468f4da6c580d3bcdb2b8427631bb2ca804",
+   "firma": "0dc6936cd798da6a15270135c2d0db329b8dc3ee36dbecba877bcd2950e59813"
   }
  ]
 }
