@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r2",
-   "numero": 1798711204,
-   "modo": "ya",
-   "orden": "export PIDE=98711200205; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; grep -a '\"'\"'paso [0-9]*:'\"'\"' /w/ensena/ensenar/registro.txt | tail -2 | cut -c1-220'; python3 -c 'print(\"hecho 98711200205\")'",
-   "paquete": "mandos/r2-1798711204.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "fdeac942276048de30cf9624409c4c1f982ed1d8018e3f3720394f7c571b471d"
-  },
-  {
-   "nombre": "r2",
    "numero": 1798711352,
    "modo": "ya",
    "orden": "export PIDE=98711342788; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; grep -a '\"'\"'paso [0-9]*:'\"'\"' /w/ensena/ensenar/registro.txt | tail -1 | cut -c1-220'; python3 -c 'print(\"hecho 98711342788\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r2-1798711550.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "df07c2f9e68683569e9b32a4b23d459f84b5d1f2c882297664e837e3346912ef"
+  },
+  {
+   "nombre": "r2",
+   "numero": 1798711646,
+   "modo": "ya",
+   "orden": "export PIDE=98711640649; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/r/verdad/ensena.log | cut -c1-200; grep -a '\"'\"'paso [0-9]*:'\"'\"' /w/ensena/ensenar/registro.txt | tail -1 | cut -c1-220'; python3 -c 'print(\"hecho 98711640649\")'",
+   "paquete": "mandos/r2-1798711646.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "4816f1e056af818cd4a3fe4ccb223c3bd2cbd132ead324d956c44dd54e78da55"
   }
  ]
 }
