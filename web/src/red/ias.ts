@@ -31,6 +31,8 @@ export interface Ia {
   /** dice: solo lo dice su mesa. Esa puerta no guarda los registros con los que se comprueba. */
   ensenan: { cuentas: number; paso: number; dice?: true } | null;
   nota: Nota | null;
+  /** Su último examen, si le faltan examinadores que puedan abrirla: cuántos han contestado, de tres. cerrado: esa semana ya se queda sin nota. */
+  examen: { semana: number; hay: number; cerrado: boolean } | null;
 }
 
 const num = (x: unknown, tope: number): number | null => (typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= tope ? x : null);
@@ -43,6 +45,7 @@ function una(x: any): Ia | null {
   if (typeof x?.id !== "string" || !/^([0-9a-f]{64})?$/.test(x.id) || !nombre || !pide.tarjeta_gb || !pide.memoria_gb) return null;
   const [semana, supera, mejora] = [num(x.nota?.semana, 1e6), num(x.nota?.supera, 100_000), num(x.nota?.mejora, 100_000)];
   const [cuentas, paso] = [num(x.ensenan?.cuentas, 1e6), num(x.ensenan?.paso, 1e7)];
+  const [faltan, hay] = [num(x.examen?.semana, 1e6), num(x.examen?.hay, 2)];
   return {
     id: x.id, nombre, contesta: x.contesta === true, pide: pide as Pide,
     modelo: { nombre: texto(x.modelo?.nombre, 80), creador: texto(x.modelo?.creador, 80), licencia: texto(x.modelo?.licencia, 40) },
@@ -50,6 +53,7 @@ function una(x: any): Ia | null {
     cuenta: /^0x[0-9a-f]{40}$/i.test(x.cuenta) ? x.cuenta : "", ms: num(x.ms, 8.64e15) ?? 0,
     ensenan: cuentas !== null && paso !== null ? { cuentas, paso, ...(x.ensenan.dice_su_mesa === true ? { dice: true as const } : {}) } : null,
     nota: semana !== null && supera !== null && mejora !== null ? { semana, supera, mejora } : null,
+    examen: faltan !== null && hay !== null ? { semana: faltan, hay, cerrado: x.examen.cerrado === true } : null,
   };
 }
 
@@ -70,9 +74,10 @@ export function juntar(l: Ia[][]): Ia[] {
     for (const { nota } of v) if (nota) notas.set(JSON.stringify(nota), { n: nota, veces: (notas.get(JSON.stringify(nota))?.veces ?? 0) + 1 });
     const nota = [...notas.values()].sort((a, b) => b.n.semana - a.n.semana || b.veces - a.veces || a.n.supera - b.n.supera)[0]?.n ?? null;
     const ensenan = v.map((x) => x.ensenan).filter((x) => x !== null).sort((a, b) => Number(a.dice ?? false) - Number(b.dice ?? false) || b.paso - a.paso)[0] ?? null; // antes la que lo ha comprobado
+    const examen = v.map((x) => x.examen).filter((x) => x !== null && x.semana > (nota?.semana ?? -1)).sort((a, b) => b!.semana - a!.semana || b!.hay - a!.hay)[0] ?? null; // si alguna sabe ya la nota, no faltó nadie
     const es = !dicha && contesta > 0 && votos(v) === contesta;
     dicha ||= es;
-    return { ...v[0]!, contesta: es, nota, ensenan };
+    return { ...v[0]!, contesta: es, nota, examen, ensenan };
   });
   const peso = (x: Ia) => (x.contesta ? 2 : x.ensenan ? 1 : 0);
   return r.sort((a, b) => peso(b) - peso(a) || (b.nota?.supera ?? -1) - (a.nota?.supera ?? -1) || a.nombre.localeCompare(b.nombre));

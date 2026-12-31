@@ -399,6 +399,8 @@ export const en: Textos = {
     mejora: (semana, puntos) => `In the exam of week ${semana} it answered better than before. Out of every 100 questions it got at least ${puntos} more right.`,
     noMejora: (semana) => `In the exam of week ${semana} it did not answer better than before.`,
     sinExamen: "It does not have a mark from any exam yet.",
+    faltan: (semana, hay) => `There are not enough examiners who can open it. The exam of week ${semana} has ${hay} and needs 3.`,
+    faltaron: (semana) => `Week ${semana} ended without a mark: there were not enough examiners who could open it.`,
     pide: (tarjeta, memoria) => `To teach it you need Linux, an NVIDIA card with ${tarjeta}\u00a0GB and ${memoria}\u00a0GB of memory.`,
     practica: "What it practises",
     ensenarle: "Teach it",

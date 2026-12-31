@@ -290,6 +290,14 @@ func (s Semana) Cierre(p Plazos, ahora int64) []*Recibido {
 	return l[:min(len(l), PorTanda)]
 }
 
+// Faltan dice cuántos exámenes que valgan faltan para que haya nota, cuando ya se ha acabado el plazo de los primeros a los que se llamó. Antes, 0: es pronto para decirlo.
+func (s Semana) Faltan(p Plazos, ahora int64) int {
+	if ahora < p.Abre+p.Tanda {
+		return 0
+	}
+	return max(s.Encargo.Minimo()-len(s.Mejores()), 0)
+}
+
 // Abiertos dice si ya se puede enseñar lo que contestó cada uno. Antes no: quien no ha acabado el suyo lo copiaría.
 func (s Semana) Abiertos(p Plazos, ahora int64) bool {
 	n := 0

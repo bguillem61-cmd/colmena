@@ -221,7 +221,12 @@ func TestLasAspirantesNoCambianLoDeLosDemas(t *testing.T) {
 		_, sin, _ := uno(9000 + i)
 		comoSinAspirantes = false
 		c, k, _ := uno(9000 + i)
-		if lineas(c.Resumen, "rdcne") != lineas(string(sin.Resumen), "rdcne") {
+		// Si sin ella no había bastantes cuentas para pagar, la semana se cerraba en blanco, sin apuntar lo gastado (c). Con ella se cierra de verdad, y se apunta.
+		letras := "rdcne"
+		if sin.Motivo != "" {
+			letras = "rdne"
+		}
+		if lineas(c.Resumen, letras) != lineas(string(sin.Resumen), letras) {
 			t.Fatalf("%s: cambian las líneas de los demás", c.Semilla)
 		}
 		x := k.Aspirante

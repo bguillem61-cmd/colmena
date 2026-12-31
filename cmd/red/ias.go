@@ -6,13 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"colmena/interno/aspirantes"
 	"colmena/interno/ensenar"
+	"colmena/interno/examenes"
 	"colmena/interno/notas"
+	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/tipos"
 	"colmena/interno/vigencias"
@@ -32,6 +35,14 @@ type unaIA struct {
 	Ms       int64            `json:"ms,omitempty"`     // y cuándo
 	Ensenan  *quienEnsena     `json:"ensenan,omitempty"`
 	Nota     *notaDeIA        `json:"nota,omitempty"` // la última aprobada
+	Examen   *examenDeIA      `json:"examen,omitempty"`
+}
+
+// examenDeIA es el último examen de una aspirante, si le faltan examinadores: puede que los demás a los que les ha tocado no tengan sitio para abrirla.
+type examenDeIA struct {
+	Semana  uint32 `json:"semana"`
+	Hay     int    `json:"hay"`               // exámenes que valen, de los tres que hacen falta
+	Cerrado bool   `json:"cerrado,omitempty"` // ya no puede llegar ninguno más: esa semana se queda sin nota
 }
 
 type modeloDeIA struct {
@@ -123,7 +134,27 @@ func (s *servidor) lasIA(ctx context.Context) (l []unaIA) {
 		}
 	}
 	s.ponerNotas(ctx, l)
+	if s.examenes != nil {
+		faltanExaminadores(s.o.red, s.examenes, l, time.Now().Unix())
+	}
 	return l
+}
+
+// faltanExaminadores lo apunta en las aspirantes que han llegado a su último examen con menos de tres.
+func faltanExaminadores(red perfil.Red, g *examenes.Guarda, l []unaIA, ahora int64) {
+	for _, los := range g.Guardas()[1:] {
+		todas := los.Todas()
+		if len(todas) == 0 {
+			continue
+		}
+		s := todas[0] // la última semana
+		p := examenes.PlazosDe(red, s.Encargo.Semana)
+		i := slices.IndexFunc(l, func(x unaIA) bool { return x.ID == s.Encargo.Aspirante })
+		if i < 0 || s.Faltan(p, ahora) == 0 || l[i].Nota != nil && l[i].Nota.Semana >= s.Encargo.Semana {
+			continue
+		}
+		l[i].Examen = &examenDeIA{s.Encargo.Semana, len(s.Mejores()), ahora >= p.Tope}
+	}
 }
 
 func mismoModelo(a, b aspirantes.Aspirante) bool {
@@ -145,8 +176,19 @@ func lasQueCuenta(ctx context.Context, h *http.Client, puertas []string) []unaIA
 	return nil
 }
 
-// frase de su última nota, para la terminal.
+// frase de sus exámenes, para la terminal.
 func (x unaIA) frase() string {
+	switch e := x.Examen; {
+	case e == nil:
+		return x.deSuNota()
+	case e.Cerrado:
+		return fmt.Sprintf("%s; en la semana %d se quedó sin nota porque faltaron examinadores que pudieran abrirla: hubo %d y hacen falta %d", x.deSuNota(), e.Semana, e.Hay, examenes.PorTanda)
+	default:
+		return fmt.Sprintf("%s; faltan examinadores que puedan abrirla: en la semana %d hay %d y hacen falta %d", x.deSuNota(), e.Semana, e.Hay, examenes.PorTanda)
+	}
+}
+
+func (x unaIA) deSuNota() string {
 	switch n := x.Nota; {
 	case n == nil:
 		return "sin nota"

@@ -22,6 +22,9 @@ export function deExamen(x: Ia): string {
   return x.nota.supera >= 50 ? m.supera(s, puntos(x.nota.supera)) : m.noSupera(s);
 }
 
+/** Si le faltan examinadores: a los demás que les ha tocado puede que no les quepa. */
+export const quienFalta = (x: Ia): string => (x.examen ? (x.examen.cerrado ? t.ias.faltaron(numero(x.examen.semana)) : t.ias.faltan(numero(x.examen.semana), numero(x.examen.hay))) : "");
+
 /** Los nombres de lo que practica, para una persona. Uno que esta página no conozca sale como lo llama el programa. */
 export const loQuePractica = (x: Ia): string[] => x.practica.map((k) => (t.ias.tareas as Record<string, string>)[k] ?? k.replace(/_/g, " "));
 
@@ -35,6 +38,7 @@ function pintarUna(x: Ia, ensenarle: (x: Ia) => Node | null): Node {
     h("ul", { clase: "puntos" },
       linea("libro", x.ensenan ? (x.ensenan.dice ? m.diceSuMesa : m.ensenan)(x.ensenan.cuentas, numero(x.ensenan.cuentas), numero(x.ensenan.paso)) : m.nadie),
       linea("bandera", deExamen(x)),
+      !!quienFalta(x) && linea("bandera", quienFalta(x)),
       linea("ordenador", loQuePide(x.pide))),
     x.practica.length > 0 && h("details", null, h("summary", null, m.practica), h("ul", { clase: "lista" }, loQuePractica(x).map((y) => h("li", null, y)))),
     ensenarle(x));

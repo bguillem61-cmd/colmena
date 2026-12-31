@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { ponIdioma } from "../src/idioma.ts";
 import type { EnsenarLocal } from "../src/local.ts";
 import { elegida } from "../src/paginas/ensenar.ts";
-import { deExamen, loQuePide, loQuePractica } from "../src/paginas/ias.ts";
+import { deExamen, loQuePide, loQuePractica, quienFalta } from "../src/paginas/ias.ts";
 import { type Ia, juntar, leerIas } from "../src/red/ias.ts";
 import { en } from "../src/textos/en.ts";
 import { es } from "../src/textos/es.ts";
@@ -50,6 +50,18 @@ test("cada una dice cómo le fue en su último examen, en los dos idiomas", () =
   ponIdioma("en");
   assert.equal(con(false, { semana: 3, supera: 40, mejora: 0 }), "In the exam of week 3 it did not beat the one that was answering.");
   ponIdioma("es");
+});
+
+test("se dice cuándo le faltan examinadores que puedan abrirla, y no si alguna puerta sabe ya su nota", () => {
+  const con = (examen: unknown, nota?: unknown) => lee(de({ examen, nota }));
+  ponIdioma("es");
+  assert.equal(quienFalta(con({ semana: 7, hay: 2 })[0]!), "Faltan examinadores que puedan abrirla. En el examen de la semana 7 hay 2 y hacen falta 3.");
+  assert.equal(quienFalta(con({ semana: 7, hay: 1, cerrado: true })[0]!), "La semana 7 se quedó sin nota: faltaron examinadores que pudieran abrirla.");
+  for (const malo of [undefined, null, 3, { semana: 7 }, { semana: 7, hay: 3 }, { semana: -1, hay: 0 }]) assert.equal(quienFalta(con(malo)[0]!), "");
+  const falta = con({ semana: 7, hay: 2 });
+  assert.deepEqual(juntar([falta, con(null), con({ semana: 7, hay: 1 })])[0]!.examen, { semana: 7, hay: 2, cerrado: false });
+  assert.equal(juntar([falta, con(null, { semana: 7, supera: 0, mejora: 0 })])[0]!.examen, null);
+  assert.equal(juntar([falta, con(null, { semana: 6, supera: 0, mejora: 0 })])[0]!.examen!.semana, 7);
 });
 
 test("lo que practican las que trae el programa, y lo que pueden llegar a practicar, tiene un nombre que se entiende", () => {

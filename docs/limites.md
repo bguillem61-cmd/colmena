@@ -273,6 +273,10 @@ cualquiera:
   pocos equipos, es más fácil. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad de esa IA solo lo sabe quien tenga una
   tarjeta grande y las repita. Se puede: el 31 de diciembre de 2026, dos RTX 3090 de Ucrania y de Bulgaria contestaron lo mismo, letra por letra, las 240 veces. Con
   tarjetas distintas no lo hemos medido. Si dos exámenes no se parecen, los servidores lo apuntan en su registro para que alguien lo mire; solos no paran nada por eso.
+- **A una IA que aspira a contestar también la pueden examinar dos de acuerdo, y es más fácil si casi nadie puede abrirla.** Por eso solo cuentan los doce primeros del sorteo y hacen falta tres exámenes. Lo hemos calculado con una
+  simulación de 40 personas honradas y una que hace trampas. Si no la puede abrir nadie más, quien hace el 5 % del trabajo pone él solo la nota 2 semanas de cada 100, y con el 10 %, 13. Si la puede abrir la mitad de la gente, 3 y 9. Para
+  ocupar el sitio de la que contesta hay que ganar dos semanas seguidas si es otro modelo, y tres de los nueve puestos lo pueden parar.
+- **En una red pequeña, a una de esas se le puede quedar una semana sin nota.** Si solo hay tres personas que puedan abrirla, basta con que falle una. La página y `red aspirante ver` lo dicen: «faltan examinadores que puedan abrirla».
   Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo podrían aprobar una falsa.
 - Que la nota salga sola lo hemos visto siete veces con máquinas de verdad y la IA grande, el 31 de diciembre de 2026. Fue en cadenas nuestras, no en la pública, con «días» de 48 y de 96
   segundos y 120 preguntas en vez de 1.500. Dos demostraron mejora, partiendo de la IA de fábrica. Las otras cinco contaron como cero, y cuatro de ellas eran con los ejercicios con los que se abrirá la red. Los

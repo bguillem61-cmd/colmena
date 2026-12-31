@@ -1,12 +1,16 @@
 package main
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 
 	"colmena/interno/aspirantes"
 	"colmena/interno/ensenar"
+	"colmena/interno/examenes"
 	"colmena/interno/perfil"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // La nota de una aspirante dice cuánto supera a la que contesta; la de esa, cuánto ha mejorado ella.
@@ -19,6 +23,8 @@ func TestLoQueSeDiceDeUnaNota(t *testing.T) {
 		{unaIA{Nota: &notaDeIA{Semana: 3, Mejora: 4000}}, "en la semana 3 no superó a la que contestaba"},
 		{unaIA{Nota: &notaDeIA{Semana: 3, Supera: 5250, Mejora: 900}}, "en la semana 3 superó a la que contestaba por 5,2 puntos"},
 		{unaIA{Contesta: true, Nota: &notaDeIA{Semana: 0, Mejora: 2400}}, "en la semana 0 mejoró 2,4 puntos"},
+		{unaIA{Examen: &examenDeIA{7, 2, false}}, "sin nota; faltan examinadores que puedan abrirla: en la semana 7 hay 2 y hacen falta 3"},
+		{unaIA{Nota: &notaDeIA{Semana: 3}, Examen: &examenDeIA{7, 1, true}}, "en la semana 3 no superó a la que contestaba; en la semana 7 se quedó sin nota porque faltaron examinadores que pudieran abrirla: hubo 1 y hacen falta 3"},
 	} {
 		if s := c.x.frase(); s != c.dice {
 			t.Errorf("%q en vez de %q", s, c.dice)
@@ -63,6 +69,37 @@ func TestDondeSeCobra(t *testing.T) {
 	} {
 		if por := seCobraria(c.ia, puestos)(c.m); (por == "") != c.si {
 			t.Errorf("%s: %q", c.que, por)
+		}
+	}
+}
+
+// A una aspirante que casi nadie puede abrir le faltan examinadores. Se dice cuando ya se ha esperado a los primeros, y se deja de decir si hay nota.
+func TestSeDiceQueFaltanExaminadores(t *testing.T) {
+	red := perfil.Red{Perfil: perfil.Perfiles["local"], Contratos: perfil.Contratos{Liquidador: "0x" + strings.Repeat("a1", 20), Genesis: 1_800_000_000}}
+	red.Perfil.Dia = 86400
+	g := examenes.NuevaGuarda(t.TempDir(), red, slog.New(slog.DiscardHandler))
+	x := func(c string) string { return strings.Repeat(c, 64) }
+	e := examenes.Encargo{V: 1, Red: red.Contratos.Liquidador, Semana: 7, Carrera: x("c"), Apunte: x("d"), Huella: x("e"), Despues: x("2"), Ronda: 77, Preguntas: 40, Aspirante: x("5")}
+	u := map[common.Address]int64{{1}: 10, {2}: 10, {3}: 10}
+	if err := g.Para(e.Aspirante).Poner(e, [32]byte{1}, u); err != nil {
+		t.Fatal(err)
+	}
+	p := examenes.PlazosDe(red, 7)
+	for _, c := range []struct {
+		que    string
+		ahora  int64
+		nota   *notaDeIA
+		quiero *examenDeIA
+	}{
+		{"todavía es pronto", p.Abre + p.Tanda - 1, nil, nil},
+		{"se ha esperado a los primeros", p.Abre + p.Tanda, nil, &examenDeIA{7, 0, false}},
+		{"y tiene la nota de otra semana", p.Abre + p.Tanda, &notaDeIA{Semana: 6}, &examenDeIA{7, 0, false}},
+		{"ya tiene nota", p.Abre + p.Tanda, &notaDeIA{Semana: 7}, nil},
+		{"se acabó el tiempo", p.Tope, nil, &examenDeIA{7, 0, true}},
+	} {
+		l := []unaIA{{ID: ""}, {ID: x("5"), Nota: c.nota}, {ID: x("6")}}
+		if faltanExaminadores(red, g, l, c.ahora); l[0].Examen != nil || l[2].Examen != nil || (l[1].Examen == nil) != (c.quiero == nil) || c.quiero != nil && *l[1].Examen != *c.quiero {
+			t.Errorf("%s: %+v", c.que, l[1].Examen)
 		}
 	}
 }

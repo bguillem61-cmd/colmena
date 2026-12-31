@@ -420,6 +420,8 @@ export const es = {
     mejora: (semana: string, puntos: string) => `En el examen de la semana ${semana} contestó mejor que antes. De cada 100 preguntas acertó al menos ${puntos} más.`,
     noMejora: (semana: string) => `En el examen de la semana ${semana} no contestó mejor que antes.`,
     sinExamen: "Todavía no tiene la nota de ningún examen.",
+    faltan: (semana: string, hay: string) => `Faltan examinadores que puedan abrirla. En el examen de la semana ${semana} hay ${hay} y hacen falta 3.`,
+    faltaron: (semana: string) => `La semana ${semana} se quedó sin nota: faltaron examinadores que pudieran abrirla.`,
     pide: (tarjeta: string, memoria: string) => `Para enseñarle hace falta Linux, una tarjeta de NVIDIA de ${tarjeta}\u00a0GB y ${memoria}\u00a0GB de memoria.`,
     practica: "Qué practica",
     ensenarle: "Enseñarle",
