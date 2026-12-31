@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798685218,
-   "modo": "ya",
-   "orden": "export PIDE=98685217774; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'free -m | head -2; for p in $(pgrep -f \"red servidor|enjambre|premios\"); do echo \"$p $(tr \"\\0\" \" \" < /proc/$p/cmdline | cut -c1-90) $(grep -E \"VmHWM|VmRSS\" /proc/$p/status | tr -s \"\\t \" \" \" | tr \"\\n\" \";\")\"; done; ls -d /w/serv/b/*/ensenar/python-ligero-*/bin; ls -d /w/serv/b/*/ensenar/codigo/*; du -sh /w/serv/b/*/* | cut -c1-120 | head -20; python3 -c \"import resource\" && which time' 30; python3 -c 'print(\"hecho 98685217774\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b2ef59805c9ef7c5652f1163409950b939f479aa7f041c0848ee613484672f0b"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798686082,
    "modo": "ya",
    "orden": "export PIDE=98686078145; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/decisiones.json /w/serv/b/decisiones.json; ls -la /w/serv/b/decisiones.json'; python3 -c 'print(\"hecho 98686078145\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "cab833d241e7c8a13b5458a7ae67444631deb12676507c49954a0a125d5dffc7"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798686299,
+   "modo": "ya",
+   "orden": "export PIDE=98686294148; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ps -eo pid,etimes,time,rss,args | grep -E \"premios|enjambre.cadena\" | grep -v grep | cut -c1-230; uptime' 25; python3 -c 'print(\"hecho 98686294148\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "562d56dcdd6cd50216c6b763041cf2a18e7f5f8bec27399ed8a83af8e12cde77"
   }
  ]
 }
