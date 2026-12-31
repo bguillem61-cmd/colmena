@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p2",
-   "numero": 1798675064,
-   "modo": "ya",
-   "orden": "export PIDE=98675064122; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 -c \"\nimport json\nfor k,x in json.load(open('\"'\"'/w/resultados/pc/lejos-p2.json'\"'\"')).items(): print(k,x)\n\" 2>/dev/null; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/p2.txt | grep '\"'\"'^GRANDE'\"'\"' | tail -1 | cut -c1-200' 30; python3 -c 'print(\"hecho 98675064122\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "02689207f10ca925051e4be1d00c19e53dacfc3cd0b838a27e4a9d4734524224"
-  },
-  {
-   "nombre": "p2",
    "numero": 1798675179,
    "modo": "ya",
    "orden": "sleep 12; bash enjambre/_carrera_pc.sh equipo pc1 http://61.32.91.194:17552; tail -5 /w/resultados/equipo-pc1.txt",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "94ec1073d12aa73348990e6f6d1ddbe167a9844a74c8961d2b25b885cd7a76ca"
+  },
+  {
+   "nombre": "p2",
+   "numero": 1798675345,
+   "modo": "ya",
+   "orden": "export PIDE=98675344717; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/resultados/mesa-pc1.txt | cut -c1-200; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/equipo-pc1.txt | grep '\"'\"'^\\[ \\|PC:\\|escritor\\|Error\\|aprender con'\"'\"' | tail -5 | cut -c1-300' 30; python3 -c 'print(\"hecho 98675344717\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "5cc277daae1dc1457c2cab737db46bb1aed1120d2d4c56f66c759ac7e47c0976"
   }
  ]
 }
