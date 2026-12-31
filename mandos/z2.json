@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798696814,
-   "modo": "ya",
-   "orden": "export PIDE=98696814127; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"pagad\\|cuentas publ\\|pagos\" /w/r/verdad/serv-a.log | tail -3 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-240; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")] if os.path.exists(d+\"repasos.jsonl\") else []; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-6:])\nP' 30; python3 -c 'print(\"hecho 98696814127\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "dcd02f0cc47ba562eeca52634a840cee2c103a701d0398b7914057bcd3a47dc4"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697036,
    "modo": "ya",
    "orden": "export PIDE=98697035906; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(collections.Counter(x[\"nombre\"].split(\"-\")[1][:8] for x in l))\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-6:])\nP' 30; python3 -c 'print(\"hecho 98697035906\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a9a68da4f61c66648811235a196b8637c2720a86c1fccb79254bdcd4d3651e82"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798697260,
+   "modo": "ya",
+   "orden": "export PIDE=98697259492; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-5:])\nprint([json.loads(l) for l in open(d+\"sucesos.jsonl\") if \"echa\" in l or \"fuera\" in l][-2:])\nP' 30; python3 -c 'print(\"hecho 98697259492\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "7b58b6f521cc43e5961b085b095ae6c6c260a52ab30649a62845a268ec99e78e"
   }
  ]
 }
