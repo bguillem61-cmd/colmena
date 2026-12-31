@@ -258,8 +258,9 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
 - **Quien manda puede hacer esperar a cuentas sin historia** sin que quede prueba, porque a ellas se les puede decir «espera tu turno». Y quien tenga cuentas en cientos de redes puede retrasar a los nuevos.
 - Quien tenga mesas en muchas redes distintas, y todas contesten a gotas, puede alargar hasta un tercio de `calla` cada vuelta de los equipos y de las mesas que siguen.
 - Una mesa puede tener abiertas muchas conexiones de quien mande a gotas: hay plazo para lo que se pregunta, pero no un tope de conexiones a la vez.
-- `cadena comprobar` sale con 1 si la carrera no cuadra, y con 3 si es este ordenador el que no puede saberlo: falta el corrector, la memoria o el disco, no saca buena ni la solución de cada tarea, o
-  le salen falsos más de la mitad de los aportes que otros equipos repasaron enteros y dieron por buenos. Entonces no dice que nadie mienta, y el puesto no firma esa semana hasta que se arregle.
+- `cadena comprobar` sale con 1 si la carrera no cuadra, y con 3 si es este ordenador el que no puede saberlo: falta el corrector, la memoria o el disco, o no saca buena ni la solución de cada tarea. Entonces
+  no dice que nadie mienta, y el puesto no firma esa semana hasta que se arregle. Si salen falsos más de la mitad de los aportes que otros equipos dieron por buenos, avisa y sigue: pararse ahí dejaría que
+  unas cuentas que se avalan entre ellas dejaran a todos sin cobrar.
 - El azar que publica la que manda lo comprueban las mesas que siguen, contra drand. `cadena comprobar` y `premios.ramas`, que trabajan sin red, contra el que les den con `--azar-de` ({ronda: azar}, con
   su firma ya comprobada). Si falta alguna ronda, no dan nada por bueno: salen con 7 y dicen cuáles.
 - La clave de cobro está en la máquina que trabaja. En una alquilada, mejor una cuenta solo para eso.

@@ -264,11 +264,12 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
                 malas.append({"nombre": x["nombre"], "cuenta": x["cuenta"]})
         except Falsa as y:
             raise Falsa(f"apunte {n}: {y}") from None
-    # Lo que otro equipo dio por bueno y aquí sale falso: si es más de la mitad, lo más fácil es que falle este ordenador, no que mientan todos. Solo se cuenta lo repasado: de lo demás cualquiera
-    # puede mandar todo lo falso que quiera, y así dejaría sin cobrar al resto.
+    # Lo que otro equipo dio por bueno y aquí sale falso, si es más de la mitad, se dice, pero no para el pago: unas cuentas que mientan y se den por buenas entre ellas dejarían a todos sin cobrar esa
+    # semana. Que falle este ordenador ya se ha mirado: antes de empezar (`funciona`) y otra vez antes de cada nota que sale falsa (`Notas._otra_vez`).
     repasados, falsos = {x["nombre"] for _, x in suyas if x["id"] in buenos}, {x["nombre"] for x in malas}
     if 2 * len(repasados & falsos) > len(repasados):
-        raise Roto(f"de {len(repasados)} aportes que otros equipos repasaron enteros y dieron por buenos, aquí salen con notas falsas {len(repasados & falsos)}: algo falla en este ordenador")
+        print(f"OJO: de {len(repasados)} aportes que otros equipos repasaron enteros y dieron por buenos, aquí salen con notas falsas {len(repasados & falsos)}: mienten también quienes los repasaron",
+              file=sys.stderr)
     for n, sale in (("historia", historia), ("repasos", repasos)):
         pide(not con[n] or lineas(d / f"{n}.jsonl") == sale, f"{n}.jsonl no dice lo que dice la cadena")
     if (d / "estado.json").exists():

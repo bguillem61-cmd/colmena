@@ -134,13 +134,13 @@ def test_si_aqui_no_se_puede_corregir_no_es_que_mientan(sitio, tmp_path):  # noq
     rv.vocabulario(tmp_path / "v.json")
     mira = lambda f: rg.comprobar(a.mesa.dir, vocabulario=tmp_path / "v.json", corrector=f"relevistas:{f}")
     assert mira("corregir")["malas"] == []
-    with pytest.raises(rg.Roto, match="algo falla en este ordenador"):
-        mira("corregir_roto")
     corre = lambda *mas: subprocess.run([sys.executable, "-m", "enjambre.cadena", "comprobar", str(a.mesa.dir), "--vocabulario", str(tmp_path / "v.json"), *mas], cwd=MEJORA, env=rv.amb(AQUI),
                                         capture_output=True, text=True, timeout=60)
-    for mas in (("--corrector", "relevistas:corregir_roto"), ("--corrector", "no_existe:corregir")):
-        p = corre(*mas)
-        assert p.returncode == 3 and not p.stdout and p.stderr.strip().splitlines()[-1].startswith("NO PUEDO COMPROBARLA: "), (p.returncode, p.stderr)
+    p = corre("--corrector", "no_existe:corregir")
+    assert p.returncode == 3 and not p.stdout and p.stderr.strip().splitlines()[-1].startswith("NO PUEDO COMPROBARLA: "), (p.returncode, p.stderr)
+    # Que salga falso casi todo lo que otros dieron por bueno se dice, pero no para el pago: unas cuentas que mientan y se avalen entre ellas dejarían a todos sin cobrar esa semana.
+    p = corre("--corrector", "relevistas:corregir_roto")
+    assert p.returncode == 0 and json.loads(p.stdout)["malas"] and p.stderr.startswith("OJO: "), (p.returncode, p.stderr)
     # Una respuesta que el corrector no sabe leer es un cero. Que falte el corrector, la memoria o el disco, no.
     banco = {x["id"]: x for x in rg.lineas(a.mesa.dir / "banco.jsonl")}
     x = next(x for e in a.mesa.cad.es for x in e.c["aportes"])
