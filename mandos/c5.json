@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798691879,
-   "modo": "ya",
-   "orden": "export PIDE=98691860434; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -av \"Bajando\\|Comprobando\\|la IA no arranca\" /w/r/verdad/puerta.log | tail -2 | cut -c1-230' 25; python3 -c 'print(\"hecho 98691860434\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "8187c98d67120757f3c6c819e77206459ce3f0e1e5e9ab8e815f9600aa81e819"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798694531,
    "modo": "ya",
    "orden": "export PIDE=98694531265; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -av \"Bajando\\|Comprobando\\|la IA no arranca\" /w/r/verdad/puerta.log | tail -2 | cut -c1-260' 25; python3 -c 'print(\"hecho 98694531265\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "54535a845a4eddbcba07a6ead019258924e7103aa8faa383daa296f0e106108b"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798694966,
+   "modo": "ya",
+   "orden": "export PIDE=98694965925; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"firm|cuentas|pagad|puestos no|pagos|ocup\" /w/r/verdad/puerta.log | tail -4 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-260' 25; python3 -c 'print(\"hecho 98694965925\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "cf370daff5aad008df28cb93ce5b644d68d3168e0cb25e5e5f8b1339831625d8"
   }
  ]
 }
