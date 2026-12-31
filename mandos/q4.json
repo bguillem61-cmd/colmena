@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798666592,
-   "modo": "luego",
-   "orden": "true; export LLAMA_DIR=/app; python3 -m abierto.estudiar_qwen4 --cuaderno datos/grande/estudio/cuaderno.jsonl --preguntas datos/grande/estudio/preguntas.jsonl --salida $SALIDA/estudia --trabajo /w/q4 --minutos 20",
-   "paquete": "mandos/q4-1798666592.tgz",
-   "sha": "6b0503d015f077bc756b6ee6b4a700147f975e05d4fe18800033c2099f2b7940",
-   "firma": "bc05aa7fc693b41d4a0ec3f536e2cc75d4a312ed121966e54d88fd0f1c623b6b"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798667831,
    "modo": "luego",
    "orden": "true; export LLAMA_DIR=/app; mkdir -p $SALIDA/qwen4 && cp $SALIDA/estudia/anadido.gguf $SALIDA/estudia/estudio.json $SALIDA/qwen4/ && python3 -m abierto.estudiar_qwen4 --cuaderno datos/grande/estudio/cuaderno.jsonl --preguntas datos/grande/estudio/preguntas600.jsonl --salida $SALIDA/qwen4 --trabajo /w/q4 --minutos 20; python3 -m enjambre.al_registro q4fin $SALIDA qwen4/antes.jsonl qwen4/despues.jsonl qwen4/resumen.json qwen4/estudio.json estudia/resumen.json; PYTHONPATH=. python3 datos/grande/estudio/frase_q4.py; python3 -m enjambre.al_registro q4pas $SALIDA qwen4-pasos/antes.jsonl qwen4-pasos/antes.json",
@@ -44,6 +35,15 @@
    "paquete": "mandos/q4-1798694326.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "695b7de00345435c77e730bffd17bcd129faafec259bca855f21bb5c1c0fec19"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798694483,
+   "modo": "ya",
+   "orden": "export PIDE=98694472959; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 4; python3 -c 'print(\"hecho 98694472959\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "4a99ff187bd6edb78ac5127d954f40a90c1d7355faf555ed3c1594c972593faf"
   }
  ]
 }
