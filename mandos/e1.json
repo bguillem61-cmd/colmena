@@ -35,6 +35,15 @@
    "paquete": "mandos/e1-1798684410.tgz",
    "sha": "d3f09efc5e24d5340baa01b4e9d36b0636c3fa06ff88c01f2616dd64a47c8da7",
    "firma": "1d65df3848c661224e38e0253d4a49c4573f6da03b210a650a9aa0becfc0adbb"
+  },
+  {
+   "nombre": "e1",
+   "numero": 1798684445,
+   "modo": "ya",
+   "orden": "export PIDE=98684444875; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/pesos.log | cut -c1-200; ls -la /w/pesos | head -12; ls /w/verdad | head' 25; python3 -c 'print(\"hecho 98684444875\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "f5ed4ef2dd5f6dda5fdfbdf99574d2ab847d6a465885dc4ecb111779ea1eac38"
   }
  ]
 }
