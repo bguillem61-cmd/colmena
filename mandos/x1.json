@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "x1",
-   "numero": 1798707560,
-   "modo": "ya",
-   "orden": "export PIDE=98707559932; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/ensena.log | cut -c1-240; tail -3 /w/r/verdad/mesa.log | cut -c1-240; tail -c 600 /w/ensena/ensenar/registro.txt; echo; tail -3 /w/ensena/registro.txt | cut -c1-240; ls /w/mesa/mesas/propia/ | head -30 | tr \"\\n\" \" \"' 50; python3 -c 'print(\"hecho 98707559932\")'",
-   "paquete": "mandos/x1-1798707560.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "759ae52af2cdc59b45edd40641d87cb09516df6939d5e5ee75b77c4c28141381"
-  },
-  {
-   "nombre": "x1",
    "numero": 1798707637,
    "modo": "ya",
    "orden": "export PIDE=98707636660; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/ensena.log | cut -c1-240; tail -2 /w/r/verdad/mesa.log | cut -c1-240; tail -c 500 /w/ensena/ensenar/registro.txt; echo; tail -3 /w/ensena/registro.txt | cut -c1-240; nvidia-smi --query-gpu=memory.used,utilization.gpu,power.draw --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707636660\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/x1-1798707777.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "5cef944128666b5eb282f696ded798deb9b9077802da9fe8ef1eb862e14d02c6"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798707813,
+   "modo": "ya",
+   "orden": "export PIDE=98707812730; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/ensena/ensenar/registro.txt /tmp/equipo.txt; nvidia-smi --query-compute-apps=pid,used_memory,name --format=csv,noheader; date -u'; python3 -c 'print(\"hecho 98707812730\")'",
+   "paquete": "mandos/x1-1798707813.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "9e6fc2816e9d70796ca0658caa1a1300e27bdb1fb5ac5f9cd39ef3d4bf399d2b"
   }
  ]
 }
