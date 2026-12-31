@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "n1",
-   "numero": 1798696067,
-   "modo": "ya",
-   "orden": "export PIDE=98696067297; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/serv-c.log | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-260' 25; python3 -c 'print(\"hecho 98696067297\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "67591bcbb47f8a3515d9339a9428e484d73753a26d365a5207ba82561e55bfd0"
-  },
-  {
-   "nombre": "n1",
    "numero": 1798696184,
    "modo": "ya",
    "orden": "export PIDE=98696176620; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-c; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696176620\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/n1-1798696287.tgz",
    "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
    "firma": "e2ef4dc6db1ece64ae620b233da504d6e4273134913b778da91c9f866cd9f958"
+  },
+  {
+   "nombre": "n1",
+   "numero": 1798696404,
+   "modo": "ya",
+   "orden": "export PIDE=98696401452; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-c; python3 -c 'print(\"hecho 98696401452\")'",
+   "paquete": "mandos/n1-1798696404.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "3707ab16402d9b5be048a2ba9fb5ab0586a2b9a58b45090143e2fb098072c013"
   }
  ]
 }
