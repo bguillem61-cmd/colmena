@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798680143,
-   "modo": "ya",
-   "orden": "export PIDE=98680138710; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -5 | cut -c1-260' 25; python3 -c 'print(\"hecho 98680138710\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b8892a7f999fc77cad8410db94815756432a9955e83630170276a577013c6e9c"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798680171,
    "modo": "ya",
    "orden": "export PIDE=98680171026; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -5 | cut -c1-260' 25; python3 -c 'print(\"hecho 98680171026\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "e173e85a67929356e3177d211d0d4457f92b06661e5e5ae5eff97649ac6a9c98"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798680754,
+   "modo": "ya",
+   "orden": "export PIDE=98680749385; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-220; D=$(ls -d /w/serv/a/*/mesas/propia); tail -4 $D/sucesos.jsonl 2>/dev/null | cut -c1-160' 25; python3 -c 'print(\"hecho 98680749385\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "a1bcb7cd82a065514eb2c90275c4105a89636be51f5289c5dd85ab061c899308"
   }
  ]
 }
