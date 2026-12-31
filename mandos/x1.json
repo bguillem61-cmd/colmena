@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "x1",
-   "numero": 1798707453,
-   "modo": "ya",
-   "orden": "export PIDE=98707452984; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a \"aport\\|paso\\|entreg\\|examen\\|escrib\\|antes:\\|despues:\\|dentro\" /w/r/verdad/ensena.log /w/ensena/ensenar/registro.txt /w/ensena/registro.txt /w/r/verdad/mesa.log | tail -12 | cut -c1-280; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707452984\")'",
-   "paquete": "mandos/x1-1798707453.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "a9c56c030680a112d18a2f542b3086df735275fe072c1867eaccbdd40a2bbec2"
-  },
-  {
-   "nombre": "x1",
    "numero": 1798707483,
    "modo": "ya",
    "orden": "export PIDE=98707482295; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; for i in 1 2 3 4 5 6; do nvidia-smi --query-gpu=memory.used,utilization.gpu,power.draw --format=csv,noheader; sleep 2; done; ps aux --sort=-%cpu | head -6 | cut -c1-200; tail -c 500 /w/ensena/ensenar/registro.txt; echo; tail -3 /w/r/verdad/ensena.log | cut -c1-200; ls -la /w/mesa/mesas/*/ | head -30' 50; python3 -c 'print(\"hecho 98707482295\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/x1-1798707715.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "5c7ff45ad6a2c7e8cc27fdf9901f533b8f111dbc92e638fe9135aff2e5df0a5e"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798707748,
+   "modo": "ya",
+   "orden": "export PIDE=98707747809; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a -v \"Loading weights\\|publisher trust\\|^$\" /w/ensena/ensenar/registro.txt | tail -c 5200; echo; nvidia-smi; tail -3 /w/r/verdad/ensena.log | cut -c1-200' 50; python3 -c 'print(\"hecho 98707747809\")'",
+   "paquete": "mandos/x1-1798707748.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "460bc3cf5e9f46790c3de8cc58f098bfe5e17cde91c50c0c79797466506a1152"
   }
  ]
 }
