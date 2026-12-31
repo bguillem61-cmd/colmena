@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798696258,
-   "modo": "ya",
-   "orden": "export PIDE=98696237115; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para puerta; python3 maquina.py para sigue; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696237115\")'",
-   "paquete": "mandos/z1-1798696258.tgz",
-   "sha": "446d2f6964a6185179ef7ce17876965d693b4451237f7d0e27a2ba0de2a6fdbf",
-   "firma": "c7510efc2ce9cedd97f671888ffe445e703db80da2c5d15d8b2e2bc4c61a178d"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798696301,
    "modo": "ya",
    "orden": "export PIDE=98696300687; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://123-21-167-89.sslip.io:40647 --anunciar p40647.123-21-167-89.sslip.io --contesta --responsable Vecino --contacto vecino@local --pais PL; python3 -c 'print(\"hecho 98696300687\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z1-1798697292.tgz",
    "sha": "ab64f389848970fcd8df1544eef3f2e222345babc75649251a6a84a40be71c58",
    "firma": "8ae7584a323c9daae2bbae3da113b14d092e27d8e847fa8f62b95c698a95d036"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798697340,
+   "modo": "ya",
+   "orden": "export PIDE=98697339865; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -30 /w/r/verdad/cont3.log | iconv -c -t ascii//TRANSLIT | cut -c1-240' 30; python3 -c 'print(\"hecho 98697339865\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "fe3db360efdcfbe14aa2d06c207b6d9343e7e57b797a08627716f03c587afb6a"
   }
  ]
 }
