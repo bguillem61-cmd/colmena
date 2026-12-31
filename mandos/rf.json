@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798711983,
-   "modo": "ya",
-   "orden": "export PIDE=98711982200; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/vigia.log; date -u' 60; python3 -c 'print(\"hecho 98711982200\")'",
-   "paquete": "mandos/rf-1798711983.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "070b9145d626ad228296f207e6bd56fcf77c2ac2c91610d17edc7cbfb75af501"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798712051,
    "modo": "ya",
    "orden": "export PIDE=98712051078; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for a in 0x02f4500b524cea4764c179873982a5627e028fba 0x6e53a5ac28005ddd29a0d182c988223ee61625a9 0x46b14f5973beabe1110c24ed86aabe0ea6c75162 0x4f048e7b10abb25ca9a3b4714152c61273646bce; do curl -s -X POST -H '\"'\"'content-type: application/json'\"'\"' -d '\"'\"'{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_getBalance\",\"params\":[\"'\"'\"'$a'\"'\"'\",\"latest\"]}'\"'\"' http://127.0.0.1:8103; curl -s -X POST -H '\"'\"'content-type: application/json'\"'\"' -d '\"'\"'{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"anvil_setBalance\",\"params\":[\"'\"'\"'$a'\"'\"'\",\"0x16345785D8A0000\"]}'\"'\"' http://127.0.0.1:8103; echo; done; date -u' 60; python3 -c 'print(\"hecho 98712051078\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798712403.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "0a8042abc6c0919620abb7bc00494966f58b78589189684bca04dd8af05dc866"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798712583,
+   "modo": "ya",
+   "orden": "export PIDE=98712574901; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; tail -1 /w/ensena/ensenar/registro.txt | cut -c1-160; ls -la /w/ensena/bajadas 2>/dev/null | grep -a parcial | cut -c20-60; tail -2 /w/r/verdad/vigia.log'; python3 -c 'print(\"hecho 98712574901\")'",
+   "paquete": "mandos/rf-1798712583.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "5f00da31beebda2f13c15497d037e0d56099310b3d47a43852dc9ae5903781c0"
   }
  ]
 }
