@@ -667,7 +667,7 @@ class Nube(unittest.TestCase):
                 nube.main()
         manda("crear", "a")
         linea = next(x for x in "\n".join(dicho).splitlines() if x.startswith("echo "))
-        self.assertTrue(linea.endswith("| base64 -d | gunzip | sudo bash; echo HECHO") and "'" not in linea and '"' not in linea)
+        self.assertTrue(linea.split(" ", 2)[2].startswith("| base64 -d | gunzip | sudo bash && echo HECHO || echo NO HA SALIDO BIEN") and "'" not in linea and '"' not in linea)
         self.assertEqual(gzip.decompress(base64.b64decode(linea.split()[1])).decode(), nube.texto("a", guardado["a"]["codigo"]))
         self.assertLess(len(linea), 4096, "una ventana de órdenes corta las líneas más largas")
         for mala in ("10.0.0.1", "hola"):
@@ -725,6 +725,21 @@ class Nube(unittest.TestCase):
         # Y ese sitio no puede ser el de la configuración: al crear la primera máquina se mezclarían.
         r = subprocess.run([sys.executable, "-B", "nube.py", "estado"], cwd=AQUI, env=e | {"RED_CONF": str(TMP / "conf.json"), "RED_ESTADO": str(TMP / "." / "conf.json")}, capture_output=True, text=True)
         self.assertEqual((r.returncode, "en otro fichero" in r.stderr), (1, True), r.stderr)
+
+    def test_al_reiniciar_se_ve_lo_que_pide_mientras_espera(self):
+        """Con OVH hay que pulsar un botón en su página. Si el aviso saliera al final, nadie lo pulsaría."""
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "servidores.json").write_text(json.dumps({"a": {"id": 1}}))
+            (d / "conf.json").write_text(json.dumps({"servidores": {"a": {}}}))
+            (d / "nube.py").write_text("import pathlib, sys, time\nprint('Pulsa ahora «Reiniciar»', flush=True)\nfor _ in range(60):\n    if pathlib.Path(__file__).with_name('pulsado').exists(): sys.exit(0)\n    time.sleep(.1)\nsys.exit('nadie lo ha pulsado')\n")
+            p = subprocess.Popen([sys.executable, "-B", "-c", f"import ensayo, pathlib; ensayo.AQUI = pathlib.Path({str(d)!r}); ensayo.reiniciar()"], cwd=AQUI, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                 env=os.environ | {"RED_SECRETOS": str(d), "RED_CONF": str(d / "conf.json")})
+            self.assertIn("Pulsa ahora", p.stdout.readline())
+            (d / "pulsado").touch()
+            resto = p.communicate(timeout=20)[0]
+            self.assertEqual(p.returncode, 0, resto)
 
     def test_reiniciar_apaga_de_verdad_y_mira_desde_fuera(self):
         pasos, estado = [], ["active"]

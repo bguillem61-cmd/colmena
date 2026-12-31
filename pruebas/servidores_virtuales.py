@@ -71,9 +71,9 @@ class Maquina:
         Maquina.cuantas += 1
         n = Maquina.cuantas
         s.sitio, s.empresa, s.id, s.nombre, s.primer_arranque, s.p, s.dns = sitio, empresa, id, nombre, primer_arranque, None, None
-        red = {"linode": 20, "digitalocean": 30, "vultr": 10}[empresa]
+        red = {"linode": 20, "digitalocean": 30, "vultr": 10, "ovh": 40}[empresa]
         s.ip, s.puerta, s.tap = f"11.{red}.{n}.10", f"11.{red}.{n}.1", f"vm{n}"
-        s.mac = ("f2:3c:95:%02x:%02x:%02x" if empresa == "linode" else "0a:58:%02x:%02x:%02x:01" if empresa == "digitalocean" else "56:00:04:%02x:%02x:%02x") % tuple(secrets.token_bytes(3))
+        s.mac = ("f2:3c:95:%02x:%02x:%02x" if empresa == "linode" else "0a:58:%02x:%02x:%02x:01" if empresa == "digitalocean" else "fa:16:3e:%02x:%02x:%02x" if empresa == "ovh" else "56:00:04:%02x:%02x:%02x") % tuple(secrets.token_bytes(3))
         s.d = sitio.d / f"{nombre}-{id}"
         s.d.mkdir()
         s.registro, s.disco, s.apagada, s.estado = sitio.d / f"consola-{nombre}-{id}.log", s.d / "disco.qcow2", threading.Event(), "nueva"
@@ -92,14 +92,14 @@ class Maquina:
         corre("iptables", "-t", "nat", que, "PREROUTING", "-i", s.tap, "-p", "tcp", "--dport", "80", "!", "-d", DATOS, "-j", "DNAT", "--to-destination", f"{SITIO}:80")
 
     def encender(s):
-        placa = {"linode": ("Akamai", "Compute Instance"), "digitalocean": ("DigitalOcean", "Droplet"), "vultr": ("Vultr", "VC2")}[s.empresa]
+        placa = {"linode": ("Akamai", "Compute Instance"), "digitalocean": ("DigitalOcean", "Droplet"), "vultr": ("Vultr", "VC2"), "ovh": ("OVHcloud", "KS-5")}[s.empresa]
         for x in ("mirador", "qmp"):
             (s.d / x).unlink(missing_ok=True)
         s.apagada.clear()
         s.encendida = time.time()
         s.p = subprocess.Popen(["qemu-system-x86_64", "-name", s.nombre, "-machine", "q35,accel=" + ("kvm" if os.path.exists("/dev/kvm") else "tcg"), *(["-cpu", "host"] if os.path.exists("/dev/kvm") else []), "-smp", "1", "-m", "1024",
                                 "-nodefaults", "-display", "none", "-chardev", f"file,id=s,path={s.registro},append=on", "-serial", "chardev:s", "-drive", f"file={s.disco},if=virtio,format=qcow2,discard=unmap", "-netdev", f"tap,id=r,ifname={s.tap},script=no,downscript=no",
-                                "-device", f"virtio-net-pci,netdev=r,mac={s.mac}", "-smbios", f"type=1,manufacturer={placa[0]},product={placa[1]},serial={s.id}", "-device", "virtio-rng-pci", "-device", "virtio-serial-pci",
+                                "-device", f"virtio-net-pci,netdev=r,mac={s.mac}", "-smbios", f"type=1,manufacturer={placa[0]},product={placa[1]},serial=" + (f"ds=nocloud;s=http://{DATOS}/ovh/" if s.empresa == "ovh" else s.id), "-device", "virtio-rng-pci", "-device", "virtio-serial-pci",
                                 "-chardev", f"socket,id=m,path={s.d}/mirador,server=on,wait=off", "-device", "virtserialport,chardev=m,name=mirador", "-qmp", f"unix:{s.d}/qmp,server=on,wait=off"],
                                stdin=subprocess.DEVNULL, stdout=open(s.sitio.d / "qemu.log", "ab"), stderr=subprocess.STDOUT)
         threading.Thread(target=lambda p: (p.wait(), s.apagada.set()), args=(s.p,), daemon=True).start()
@@ -534,6 +534,9 @@ def manejador(sitio, seguro):
                 return s.da(200, {"droplet_id": int(m.id), "hostname": m.nombre, "user_data": m.primer_arranque.decode(), "vendor_data": "#cloud-config\n{}\n", "public_keys": [], "region": "ams3", "features": {"dhcp_enabled": False},
                                   "interfaces": {"public": [{"ipv4": {"ip_address": m.ip, "netmask": "255.255.255.0", "gateway": m.puerta}, "anchor_ipv4": {"ip_address": "10.18.0.9", "netmask": "255.255.0.0", "gateway": "10.18.0.1"}, "mac": m.mac, "type": "public"}]},
                                   "dns": {"nameservers": [m.puerta]}})
+            if m.empresa == "ovh" and camino.startswith("/ovh/"):  # un Ubuntu recién comprado, sin nada nuestro: solo deja entrar a su dueña
+                quien = "#cloud-config\nssh_authorized_keys: [" + json.dumps((sitio.d / "duena.pub").read_text().strip()) + "]\n"
+                return s.da(200, {"meta-data": f"instance-id: {m.id}\nlocal-hostname: ns31\n", "user-data": quien}.get(camino.split("/")[-1], "").encode(), "text/plain")
             if m.empresa == "vultr" and camino == "/v1.json":
                 return s.da(200, {"instance-v2-id": m.id, "instanceid": m.id, "hostname": m.nombre, "region": {"regioncode": "AMS", "countrycode": "NL"}, "public-keys": [], "user-data": m.primer_arranque.decode(), "vendor-data": "#cloud-config\n{}\n",
                                   "cloud_interfaces": {"version": 1, "config": [{"type": "nameserver", "address": [m.puerta]}, {"type": "physical", "mac_address": m.mac, "accept-ra": 1, "subnets": [{"type": "dhcp", "control": "auto"}]}]}})
@@ -626,6 +629,7 @@ def main():
     ap.add_argument("--dir", required=True, type=pathlib.Path)
     ap.add_argument("--solo", default="", help="solo este servidor (a, b o c), hasta que se reinicia y vuelve")
     ap.add_argument("--sin-c", type=int, default=0, help="ya en la red, borra el servidor c y mira durante estos minutos que los otros dos no se caen ni una vez")
+    ap.add_argument("--a", default="ovh", choices=["ovh", "digitalocean", "vultr"], help="en qué empresa está el servidor a; en OVH, como el de verdad, se compra a mano y se le pega una línea")
     ap.add_argument("--quita", default="", help="quita del primer arranque las líneas que tengan esto: para ver que la prueba falla sin ellas")
     a = ap.parse_args()
     if os.environ.get("DESECHABLE") != "si" or os.geteuid():
@@ -642,18 +646,23 @@ class Prueba:
         s.a, s.d = a, a.dir.resolve()
         s.d.mkdir(parents=True, exist_ok=True)
         s.red, s.S, s.A = pathlib.Path(os.environ["RED"]).resolve(), s.d / "secretos", s.d / "codigo"
-        s.procesos = []
+        s.procesos, s.al_leer = [], None
 
     def lanza(s, nombre, *o, **k):
         s.procesos.append(subprocess.Popen([str(x) for x in o], stdout=open(s.d / f"{nombre}.log", "ab"), stderr=subprocess.STDOUT, **k))
 
     def ensayo(s, *o, plazo=2400, vale=(0,)):
         """Las órdenes de PASOS.md, tal como están escritas allí."""
-        t = time.time()
-        try:
-            r = subprocess.run([sys.executable, "despliegue/ensayo.py", *map(str, o)], cwd=s.A, text=True, capture_output=True, timeout=plazo, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
-        except subprocess.TimeoutExpired as e:
-            r = subprocess.CompletedProcess(e.cmd, -1, (e.stdout or b"").decode(), f"(lo corto a los {plazo} s)" + (e.stderr or b"").decode())
+        t, sale = time.time(), []
+        p = subprocess.Popen([sys.executable, "despliegue/ensayo.py", *map(str, o)], cwd=s.A, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
+        corta = threading.Timer(plazo, p.kill)
+        corta.start()
+        for l in p.stdout:  # según se va escribiendo, como lo lee una persona
+            sale.append(l)
+            if s.al_leer and s.al_leer[0] in l:
+                threading.Thread(target=s.al_leer[1], daemon=True).start()
+        r = subprocess.CompletedProcess(o, p.wait(), "".join(sale), "")
+        corta.cancel()
         with open(s.d / "ordenes.txt", "a") as f:
             f.write(f"\n$ python3 despliegue/ensayo.py {' '.join(map(str, o))}    ({time.time() - t:.0f} s, sale {r.returncode})\n{r.stdout}{r.stderr}")
         di(f"ensayo.py {' '.join(map(str, o))}: {time.time() - t:.0f} s, sale {r.returncode}")
@@ -722,8 +731,9 @@ class Prueba:
     def todo(s):
         s.preparar()
         c = s.conf()
-        # «a» será una máquina con 64 GB que se compra a mano en OVH. Aquí es una pequeña más, en DigitalOcean, y no lleva la IA: no cabe.
-        c["servidores"]["a"] |= {"empresa": "digitalocean", "region": "ams3", "plan": "s-1vcpu-1gb", "imagen": "ubuntu-24-04-x64", "pais": "NL", "contesta": False, "arbitro": False}
+        # «a» es una máquina con 64 GB que se compra a mano en OVH. Aquí es una pequeña más y no lleva la IA: no cabe.
+        c["servidores"]["a"] |= {"contesta": False, "arbitro": False} | {"ovh": {}, "digitalocean": {"empresa": "digitalocean", "region": "ams3", "plan": "s-1vcpu-1gb", "imagen": "ubuntu-24-04-x64"},
+                                                                         "vultr": {"empresa": "vultr", "region": "ams", "plan": "vc2-1c-1gb", "imagen": 2284}}[s.a.a]
         if s.a.solo:
             c["servidores"] = {s.a.solo: c["servidores"][s.a.solo]}
         corre(s.red, "cartera", "crear", "--datos", s.d / "copia", "--sin-contrasena")
@@ -735,6 +745,8 @@ class Prueba:
         s.cortada, s.atascada = ("c", "b") if not s.a.solo else (s.a.solo, "")
         s.sitio.atascadas = {"red-" + s.atascada}
         corta = s.corte("red-" + s.cortada)
+        if "a" in c["servidores"] and s.a.a == "ovh" and not s.comprar_a_mano("a"):
+            return s.fin()
         ok, dice = s.ensayo("encender", plazo=600)
         if not paso("ensayo.py encender", ok, dice):
             return s.fin()
@@ -745,6 +757,9 @@ class Prueba:
             paso(f"{s.atascada}: nace igual con el almacén de paquetes de Ubuntu atascado", s.vigia.tras(m, m.encendida) < 90 and "red-paquetes" in m.mira("systemctl list-units --state=activating --no-legend"), m.mira("systemctl status red-paquetes --no-pager; tail -5 /var/log/red-alta.log"))
             m.atascar("-D")
         t = time.time()
+        if "a" in c["servidores"] and s.a.a == "ovh":  # la dueña está atenta a lo que escribe el guion, y pulsa el botón de la página de OVH cuando se lo pide
+            m = s.viva("a")
+            s.al_leer = ("Pulsa ahora «Reiniciar»", lambda: (time.sleep(3), m.apagar(True), m.encender()))
         ok, dice = s.ensayo("reiniciar")
         if not paso("ensayo.py reiniciar: se apagan del todo, se encienden y vuelven solos", ok, dice):
             return s.fin()
@@ -756,6 +771,39 @@ class Prueba:
         if not s.a.solo:
             s.en_la_red(c)
         return s.fin()
+
+    def nube(s, *o):
+        r = subprocess.run([sys.executable, "despliegue/nube.py", *o], cwd=s.A, text=True, capture_output=True, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
+        return r.returncode == 0, r.stdout + r.stderr
+
+    def comprar_a_mano(s, i):
+        """PASOS.md, «Con un servidor de OVH»: quien despliega saca una línea; la dueña compra la máquina, entra en ella, pega la línea y espera a leer HECHO; y se apunta la dirección."""
+        ok, dice = s.nube("crear", i)
+        linea = next((l for l in dice.splitlines() if l.startswith("echo ")), "")
+        if not paso(f"nube.py crear {i}: da la línea que hay que pegar, de {len(linea)} letras", ok and linea, dice):
+            return False
+        corre("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", s.d / "duena")
+        m = Maquina(s.sitio, "ovh", "red-" + i, "red-" + i, linea.encode())
+        s.sitio.nacidas.append(m)
+        m.estado = "running"
+        m.encender()
+        ssh = ["ssh", "-tt", "-i", str(s.d / "duena"), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=5", "ubuntu@" + m.ip]
+        if not paso(f"{i}: la dueña entra en su máquina recién comprada", espera(lambda: subprocess.run([*ssh, "true"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0, 180, 3)):
+            return False
+        t, dentro = time.time(), subprocess.Popen(ssh, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        visto = bytearray()
+        threading.Thread(target=lambda: [visto.extend(b) for b in iter(lambda: dentro.stdout.read1(4096), b"")], daemon=True).start()
+        espera(lambda: b"$ " in visto, 30)
+        desde = len(visto)
+        dentro.stdin.write(linea.encode() + b"\n")
+        dentro.stdin.flush()
+        sale = lambda: re.search(rb"\n(HECHO|NO HA SALIDO BIEN)", bytes(visto[desde:]))
+        espera(sale, 300)
+        ok = paso(f"{i}: pega la línea y lee HECHO", sale() and sale()[1] == b"HECHO", visto[-1500:].decode(errors="replace"))
+        di(f"{i}: desde que la pega hasta que lee HECHO pasan {time.time() - t:.0f} s")
+        dentro.kill()
+        paso(f"{i}: después ya no se puede entrar", subprocess.run([*ssh, "true"], capture_output=True, stdin=subprocess.DEVNULL).returncode != 0)
+        return ok and paso(f"nube.py ip {i} DIRECCIÓN", *s.nube("ip", i, m.ip))
 
     def corte(s, nombre):
         """En cuanto una máquina contesta por primera vez se le corta la luz. Al volver tiene que ser la misma: lo que no estuviera ya en el disco se habrá perdido."""

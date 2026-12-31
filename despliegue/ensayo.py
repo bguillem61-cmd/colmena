@@ -246,7 +246,9 @@ def reiniciar():
         if hechos.get(i) == m["id"]:
             print(i, "ya se había probado")
             continue
-        print(corre(sys.executable, AQUI / "nube.py", "reiniciar", i).strip())
+        # Lo que diga se tiene que ver mientras espera: con OVH pide que alguien pulse «Reiniciar» en su página.
+        if subprocess.run([sys.executable, str(AQUI / "nube.py"), "reiniciar", i]).returncode:
+            sys.exit(f"{i} no ha vuelto bien. Se puede repetir: sigue por donde iba")
         hechos[i] = m["id"]
         guardar("reiniciados.json", hechos)
 
