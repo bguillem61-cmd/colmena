@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q3",
-   "numero": 1798696373,
-   "modo": "ya",
-   "orden": "export PIDE=98696373441; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 2; python3 -c 'print(\"hecho 98696373441\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e97eec51365858959e20351170b8ff5b86854360f7031fc1ace5b443040c7d29"
-  },
-  {
-   "nombre": "q3",
    "numero": 1798696499,
    "modo": "ya",
    "orden": "export PIDE=98696494577; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 2; python3 -c 'print(\"hecho 98696494577\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "3b3e1ee546e48d75a3e7a9365049f3d38f5cbe27217324376ab3912949e8301c"
+  },
+  {
+   "nombre": "q3",
+   "numero": 1798697772,
+   "modo": "ya",
+   "orden": "export PIDE=98697771677; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in 1 2; do curl -s -o /dev/null -m 20 -w '\"'\"'%{http_code} conecta %{time_connect} s, total %{time_total} s, %{speed_download} B/s\\n'\"'\"' http://142-126-82-146.sslip.io:35167/config; done; curl -s -o /dev/null -m 25 -w '\"'\"'baja parte: %{http_code} %{time_total} s %{speed_download} B/s\\n'\"'\"' '\"'\"'http://142-126-82-146.sslip.io:35167/parte.safetensors'\"'\"'' 50; python3 -c 'print(\"hecho 98697771677\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "68688b00f2b355f279e2485090036c28c7a4ba27d25378b0745fc2a6a3020aa0"
   }
  ]
 }
