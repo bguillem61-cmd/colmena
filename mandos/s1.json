@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798675296,
-   "modo": "ya",
-   "orden": "export PIDE=98675285633; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira mesa --lineas 3; python3 -c 'print(\"hecho 98675285633\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "5368be5e43c3a9d26566e8ccbc3340769f9ec5ef75b426c83c3e3b33bf3e36c2"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798675354,
    "modo": "ya",
    "orden": "export PIDE=98675349909; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo aW1wb3J0IGpzb24sdGltZSx1cmxsaWIucmVxdWVzdCBhcyB1LG9zLGdsb2IKZGVmIGcoeCk6CiAgICB0cnk6IHJldHVybiBqc29uLmxvYWRzKHUudXJsb3BlbigiaHR0cDovLzEyNy4wLjAuMToiK3gsdGltZW91dD04KS5yZWFkKCkpCiAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGU6IHJldHVybiB7ImZhbGxvIjpzdHIoZSlbOjEyMF19CnI9anNvbi5sb2FkKG9wZW4oIi93L3JlZC9yZWQuanNvbiIpKTsgZD1yWyJwZXJmaWwiXVsiZGlhIl07IEc9clsiY29udHJhdG9zIl1bImdlbmVzaXMiXTsgdD10aW1lLnRpbWUoKQpwcmludCgiaG9yYSIsdGltZS5zdHJmdGltZSgiJUg6JU06JVMiLHRpbWUuZ210aW1lKHQpKSwic2VtYW5hICUuMmYiJSgodC1HKS83L2QpKQplPWcoIjgxMDEvdjEvZXN0YWRvIik7IHByaW50KCJlcG9jYXMiLFsoeFsiZXBvY2EiXSx4WyJlc3RhZG8iXSx4LmdldCgidSIpLHhbImN1ZW50YXMiXSx4WyJ0YXJlYXMiXSx4LmdldCgibW90aXZvIiwiIilbOjYwXSkgZm9yIHggaW4gZS5nZXQoImVwb2NhcyIsW10pXSBvciBlKQpmb3IgcCBpbiAoIjgxMDEvYTEiLCI4MTAyL2E2Iik6CiAgICBjPWcocCsiL3YxL2NhcnJlcmFzIik7IHByaW50KHAsWyh4WyJpZCJdWzo4XSx4WyJhcHVudGVzIl0seFsiZmluIl0pIGZvciB4IGluIGMuZ2V0KCJjYXJyZXJhcyIsW10pXSBvciBjKQogICAgej1nKHArIi92MS9lc3RhZG8iKTsgcHJpbnQoIiAgIHByb2JsZW1hcyIsWyh5LmdldCgiYXN1bnRvIikseS5nZXQoInRleHRvIiwiIilbOjE1MF0pIGZvciB5IGluIHouZ2V0KCJwcm9ibGVtYXMiLFtdKV1bOjRdKQpmPSIvdy9tZXNhL21lc2FzL3Byb3BpYS9hcHVudGVzLmpzb25sIgppZiBvcy5wYXRoLmV4aXN0cyhmKToKICAgIGZvciBsIGluIG9wZW4oZik6CiAgICAgICAgYz1qc29uLmxvYWRzKGpzb24ubG9hZHMobClbImMiXSk7IHByaW50KCJwYXNvIixjLmdldCgicGFzbyIpLHRpbWUuc3RyZnRpbWUoIiVIOiVNOiVTIix0aW1lLmdtdGltZShjWyJtcyJdLzEwMDApKSwic2VtICUuMmYiJSgoY1sibXMiXS8xMDAwLUcpLzcvZCksImFwb3J0ZXMiLFsoYVsiY3VlbnRhIl1bOjZdLGFbInV0aWxlcyJdLGxlbihhWyJqcyJdKSxhWyJwYXNvIl0pIGZvciBhIGluIGMuZ2V0KCJhcG9ydGVzIixbXSldLCJlc3BlcmEiLGxlbihjLmdldCgiZXNwZXJhIixbXSkpLCJyZXBhc29zIixbKHhbInBvciJdWzo2XSx4WyJiaWVuIl0pIGZvciB4IGluIGMuZ2V0KCJyZXBhc29zIixbXSldLCJmdWVyYSIsYy5nZXQoImZ1ZXJhIiksImZpbiIsYy5nZXQoImZpbiIpKQplbHNlOiBwcmludCgibGEgbWVzYSBhw7puIG5vIHRpZW5lIGFwdW50ZXMiKQpmb3IgcyBpbiAiYWIiOgogICAgcHJpbnQocyxbb3MucGF0aC5iYXNlbmFtZSh4KSBmb3IgeCBpbiBnbG9iLmdsb2IoZiIvdy9zZXJ2L3tzfS8qL2NhcnJlcmFzLyovc2VtYW5hLSoiKV0sIFtvcy5wYXRoLmJhc2VuYW1lKHgpIGZvciB4IGluIGdsb2IuZ2xvYihmIi93L3NlcnYve3N9LyovZW5zZW5hci9weXRob24tKiIpXSkK | base64 -d | python3 -' 40; python3 -c 'print(\"hecho 98675349909\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "0152d43265b0b88c858b165176e37cdeb982962529700afbfe80130ab0e4a4b2"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798675451,
+   "modo": "ya",
+   "orden": "export PIDE=98675439878; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira mesa serv-a serv-b --lineas 4; python3 -c 'print(\"hecho 98675439878\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "e19d70f35f798fb72e0d275da5e986137c86e0af6a9e46f6c4bc37caa50e1499"
   }
  ]
 }
