@@ -385,6 +385,13 @@ func (a *Asiento) pagadas(ctx context.Context, f foto) error {
 	}
 	for e := uint32(desde); e < f.proxima; e++ {
 		if err := a.apuntarPagada(ctx, e); err != nil {
+			if errors.Is(err, errNoAparecen) { // quien las guarde las devuelve todas a la vez: el plazo corre ya para todas, y no el de cada una detrás del de la anterior
+				for otra := e + 1; otra < f.proxima; otra++ {
+					if s, _, err := a.alm.epoca(otra); err == nil && (s.Estado != ePagada || s.Datos == "") {
+						a.yaNoAparecen(otra)
+					}
+				}
+			}
 			return err
 		}
 		if err := a.alm.ponerContador("pagadas", uint64(e)+1); err != nil {

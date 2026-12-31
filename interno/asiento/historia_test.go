@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"colmena/interno/azar"
+	"colmena/interno/cadena"
 	"colmena/interno/libro"
 	"colmena/interno/libro/redfalsa"
 	"colmena/interno/perfil"
@@ -314,6 +315,34 @@ func TestNoSePierdenDeGolpe(t *testing.T) {
 	b.apagado[4].Store(false)
 	b.apagado[5].Store(false)
 	mirar("a los 13 DIA, con seis", errPerdidas)
+}
+
+// conRaiz es una cadena en la que todas las épocas están pagadas con unas cuentas que no tiene nadie.
+type conRaiz struct{ cadena.Cadena }
+
+func (conRaiz) Raiz(context.Context, uint32) ([32]byte, error) { return [32]byte{1}, nil }
+
+// Si faltan las cuentas de varias épocas, el plazo corre a la vez para todas: son 12 DIA en total y no 12 por cada una. Si no, tras perderlo todo se
+// tardaría meses en volver a pagar.
+func TestVariasPerdidasALaVez(t *testing.T) {
+	b := nuevoBanco(t)
+	b.conHistoria(3)
+	b.vaciar(0, todos()...)
+	a, ctx, dia := b.as[2], context.Background(), time.Duration(b.r.Red.Perfil.Dia)*time.Second
+	a.c.Cadena = conRaiz{a.c.Cadena}
+	a.alm.ponerContador("pagadas", 0)
+	if err := a.pagadas(ctx, foto{proxima: 4}); !errors.Is(err, errNoAparecen) {
+		t.Fatalf("al momento: %v", err)
+	}
+	b.reloj.mas(12*dia + time.Second)
+	if err := a.pagadas(ctx, foto{proxima: 4}); err != nil {
+		t.Fatalf("a los 12 DIA: %v", err)
+	}
+	for e := range uint32(4) {
+		if s, _, err := a.alm.epoca(e); err != nil || s.Estado != ePagada || s.Motivo != "sus cuentas no las conserva nadie" {
+			t.Fatalf("época %d: %+v %v", e, s, err)
+		}
+	}
 }
 
 // Si contestan pocos no se decide nada: mejor no saberlo que equivocarse.
