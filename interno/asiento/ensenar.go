@@ -271,6 +271,11 @@ func (a *Asiento) pasoEnsenar(ctx context.Context) {
 		return
 	}
 	a.seguro("carreras", func() error { a.c.Carreras.Paso(ctx); return nil })
+	if err := a.c.Carreras.SinSitio(); err != nil { // sin los registros, estos puestos no firman lo que se paga por enseñar: que se vea
+		a.problema("disco_carreras", "este puesto no puede guardar lo que hace falta para pagar por enseñar", err)
+	} else {
+		a.resuelto("disco_carreras")
+	}
 	if a.c.Cadena == nil || !a.lista.Load() {
 		return
 	}
@@ -300,6 +305,16 @@ func (a *Asiento) viva(ms int64) bool {
 	}
 	s, _, err := a.alm.epoca(e)
 	return err != nil || !s.Borrada
+}
+
+// pagada dice si lo que se cerró en un momento ya se pagó.
+func (a *Asiento) pagada(ms int64) bool {
+	e, ok := a.r.EpocaEn(ms / 1000)
+	if !ok {
+		return false
+	}
+	s, _, err := a.alm.epoca(e)
+	return err == nil && s.Estado == ePagada
 }
 
 // Cobra dice si una cuenta puede ganar algo por enseñar.

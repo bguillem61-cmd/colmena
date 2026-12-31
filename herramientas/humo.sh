@@ -11,7 +11,7 @@ dicho=$("$programa" version)
 echo "$dicho"
 case "$dicho" in "red $version "*) ;; *) echo "humo: se esperaba la versión $version" >&2; exit 1 ;; esac
 
-"$programa" ayuda | grep -q "puente"
+case "$("$programa" ayuda)" in *puente*) ;; *) echo "humo: la ayuda no enseña las órdenes" >&2; exit 1 ;; esac # sin tubería: a veces grep acababa antes que el programa
 codigo=0
 "$programa" orden-que-no-existe >/dev/null 2>&1 || codigo=$?
 if [ "$codigo" -ne 2 ]; then echo "humo: una orden desconocida debe salir con 2 y sale con $codigo" >&2; exit 1; fi

@@ -82,6 +82,10 @@ func iaLocal(datos, fichero string, red *perfil.Red, aviso func(string)) (*app.I
 		i.Local = red.Perfil.Nombre == "local"
 		mano, _ := enlace.LeerPuertas(datos)
 		i.Puertas = slices.Concat(red.Puertas, mano, enlace.PuertasVistas(datos, i.Local))
+		if l := red.Contratos.Liquidador; len(l) == 42 { // lo que guarda para los demás la puerta de este mismo servidor, si lo es
+			suya := filepath.Dir(deCartera(datos, l))
+			i.Cerca = []string{filepath.Join(suya, "aprendido"), filepath.Join(suya, "ficheros")}
+		}
 	}
 	return i, nil
 }

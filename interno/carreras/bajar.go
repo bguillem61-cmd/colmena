@@ -39,6 +39,9 @@ const (
 
 var errMuchas = errors.New("este puesto ya guarda todas las carreras que puede")
 
+// errLleno: no queda sitio para más registros.
+var errLleno = errors.New("no hay sitio")
+
 var errNoInteresa = errors.New("esa carrera no se paga en esta red")
 
 // clienteDeMesas: una mesa va por http y con su número, así que no vale el cliente de las puertas. Fuera de las pruebas no se conecta con direcciones
@@ -178,6 +181,7 @@ func (g *Guarda) Paso(ctx context.Context) {
 		g.mirado = g.ultima.UnixMilli()
 		g.mu.Unlock()
 	}
+	g.verSitio()
 	g.limpiar()
 	g.medir()
 }
@@ -200,7 +204,9 @@ func (g *Guarda) preguntar(ctx context.Context, l []sitio, aLaVez int, plazo tim
 			}
 			c, fin := context.WithTimeout(ctx, plazo)
 			defer fin()
-			if err := s.pedir(c); err != nil && !errors.Is(err, errNoInteresa) {
+			if err := s.pedir(c); errors.Is(err, errLleno) {
+				g.avisarLleno(err)
+			} else if err != nil && !errors.Is(err, errNoInteresa) {
 				g.log.Debug("un sitio no da una carrera", "error", err)
 			}
 		})
@@ -417,15 +423,18 @@ func (k *carrera) completa() bool {
 	return a == nil && b == nil
 }
 
+// SinSitio dice por qué ya no se guarda nada más, si es por falta de disco. nil = se puede.
+func (g *Guarda) SinSitio() error { return g.cabe(0, false) }
+
 // cabe dice si hay sitio para n bytes más, o para otra carrera.
 func (g *Guarda) cabe(n int64, otra bool) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.l.Total > 0 && g.ocupa+n > g.l.Total {
-		return fmt.Errorf("los registros de las carreras ya ocupan %d MB, que es el tope de este puesto", g.ocupa>>20)
+		return fmt.Errorf("%w: los registros de las carreras ya ocupan %d MB, que es el tope de este puesto", errLleno, g.ocupa>>20)
 	}
 	if n, err := descarga.Libre(g.c.Dir); err == nil && g.l.Libre > 0 && int64(min(n, 1<<62)) < g.l.Libre {
-		return fmt.Errorf("al disco de este puesto le quedan %d MB: no guarda más registros de carreras", n>>20)
+		return fmt.Errorf("%w: al disco de este puesto le quedan %d GB libres y hacen falta %d: no guarda más registros de carreras", errLleno, n>>30, g.l.Libre>>30)
 	}
 	if otra && g.l.Carreras > 0 && len(g.por) >= g.l.Carreras {
 		return errMuchas
@@ -520,7 +529,7 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 	var quiero []premios.Escrito
 	r := k.registros()
 	for i, e := range r.Cadena {
-		if g.viva(e.Ms) {
+		if g.guarda(e.Ms) {
 			quiero = append(quiero, (&premios.Registros{Conf: r.Conf, Cadena: r.Cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1)...)
 		}
 	}
@@ -577,7 +586,7 @@ func (g *Guarda) limpiar() {
 			continue
 		}
 		for i, e := range cadena {
-			if g.viva(e.Ms) {
+			if g.guarda(e.Ms) {
 				break // van por orden
 			}
 			for _, x := range (&premios.Registros{Cadena: cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1) {

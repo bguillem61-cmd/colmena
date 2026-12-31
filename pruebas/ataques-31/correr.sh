@@ -14,6 +14,7 @@ set -u
 aqui=$(cd "$(dirname "$0")" && pwd)
 raiz=$(cd "$aqui/../.." && pwd)
 sitio=$(mktemp -d) && trap 'rm -rf "$sitio"' EXIT
+export TMPDIR=$sitio # lo que escriban los guiones se borra al acabar: son varios GB si se repiten muchas veces
 export GOMAXPROCS=${GOMAXPROCS:-2} OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 export ATAQUE_PYTHON=${ATAQUE_PYTHON:-/root/herr/venv-grande/bin/python} # el que sabe corregir respuestas
 export ATAQUE_VOCABULARIO=${ATAQUE_VOCABULARIO:-/root/herr/etapa3/verdad/red1/ficheros/tokenizer.json}

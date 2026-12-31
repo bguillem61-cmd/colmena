@@ -3,6 +3,7 @@ package asiento
 import (
 	"context"
 	"crypto/ecdsa"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -29,15 +30,17 @@ import (
 // aula es un banco de pruebas en una red que paga por enseñar. Cada puesto guarda los registros por su cuenta y pregunta a las mesas que se le digan.
 type aula struct {
 	*banco
-	mesas [9][]string
-	g     [9]*carreras.Guarda
-	malas map[string]bool // aportes con una nota falsa, para quien comprueba
-	no    error           // lo que dice quien comprueba de todas las carreras
+	limites carreras.Limites
+	mesas   [9][]string
+	g       [9]*carreras.Guarda
+	malas   map[string]bool // aportes con una nota falsa, para quien comprueba
+	no      error           // lo que dice quien comprueba de todas las carreras
 }
 
 func nuevaAula(t *testing.T, cambiar func(*perfil.Perfil), ops ...opcion) *aula {
 	t.Helper()
-	x := &aula{malas: map[string]bool{}}
+	x := &aula{malas: map[string]bool{}, limites: carreras.LimitesNormales}
+	x.limites.Libre = 0 // que la prueba no dependa de lo lleno que esté este disco
 	p := perfilPrueba()
 	p.MinNodosPago, p.Ensenar = 2, perfil.Ensenar{Parte: 700, Meta: 1000}
 	if cambiar != nil {
@@ -46,7 +49,7 @@ func nuevaAula(t *testing.T, cambiar func(*perfil.Perfil), ops ...opcion) *aula 
 	x.banco = nuevoBanco(t, append([]opcion{func(o *redfalsa.Opciones, b *banco) {
 		o.Perfil = p
 		b.conf = func(i int, c *Config) {
-			g, err := carreras.Nueva(carreras.Config{Dir: filepath.Join(b.dir, fmt.Sprintf("carreras%d", i)), Local: true, Interesa: Interesa(c.Reglas), Reservada: Reservada(c.Reglas), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora,
+			g, err := carreras.Nueva(carreras.Config{Dir: filepath.Join(b.dir, fmt.Sprintf("carreras%d", i)), Local: true, Interesa: Interesa(c.Reglas), Reservada: Reservada(c.Reglas), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora, Limites: &x.limites,
 				Mesas: func(context.Context) []string { return x.mesas[i] }, Comprobar: x.comprobar, Registro: b.reg,
 				Puestos: func() (l []string) {
 					for j := range b.srv {
@@ -172,6 +175,31 @@ func TestUnaSemanaPagaTambienPorEnsenar(t *testing.T) {
 		t.Errorf("quien no enseña ve %+v %v", v.Pagos, err)
 	}
 	x.desdeFuera(c.ID)
+}
+
+// Un servidor con el disco casi lleno no guarda carreras, y sus puestos no firman lo que se paga por enseñar. Eso se dice; y cuando vuelve a haber sitio, se quita.
+func TestSinDiscoParaCarrerasSeAvisa(t *testing.T) {
+	x := nuevaAula(t, nil)
+	dice := func() bool {
+		x.as[3].pasoEnsenar(context.Background())
+		j, _ := json.Marshal(x.as[3].Estado().Problemas)
+		return strings.Contains(string(j), "no puede guardar lo que hace falta para pagar por enseñar") && strings.Contains(string(j), "GB libres y hacen falta")
+	}
+	if dice() {
+		t.Fatal("se queja con sitio de sobra")
+	}
+	x.cerrar(3)
+	x.limites.Libre = 1 << 60
+	x.abrir(3)
+	if !dice() {
+		t.Fatalf("no dice que le falta disco: %+v", x.as[3].Estado().Problemas)
+	}
+	x.cerrar(3)
+	x.limites.Libre = 0
+	x.abrir(3)
+	if dice() {
+		t.Fatal("sigue diciéndolo con sitio")
+	}
 }
 
 // fuera es quien rehace las cuentas sin ser de la red. no: por qué no puede volver a poner las notas; nil si puede.

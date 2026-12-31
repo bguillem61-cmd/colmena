@@ -22,6 +22,8 @@ se lo copian unas a otras. En unos segundos sales en la lista de quien pregunta.
 Para dejarlo, ciérralo.
 
 - Si no encuentra ninguna puerta, dile una: `--puerta https://puerta.ejemplo`.
+- Cuando la red pasa a usar otra IA, la baja antes y cambia solo. Si todavía no la ha podido bajar, o no arranca, sigue contestando con la
+  de antes y lo vuelve a intentar. Debajo de cada respuesta se ve con cuál se ha hecho.
 - Para ver si funciona, desde otro ordenador: `red responsables ver`, y luego
   `red preguntar --responsable CÓDIGO "¿Me lees?"`.
 - Si llevas una puerta, el mismo servidor puede contestar: `red servidor --contesta --responsable … --contacto … --pais …`.

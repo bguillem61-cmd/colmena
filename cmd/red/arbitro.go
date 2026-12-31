@@ -96,7 +96,7 @@ func correrArbitro(ctx context.Context, args []string) error {
 	defer a.Cerrar()
 	go c.Sillas.Correr(ctx)
 	go c.Vigencias.Correr(ctx)
-	go adelantar(ctx, c.Vigencias, red, dir, guardaArbitro(red), ia.ensayar, c.Registro)
+	go adelantar(ctx, c.Vigencias, red, dir, guardaArbitro(red), ia, c.Registro)
 	if *cada > 0 {
 		go func() {
 			t := time.NewTicker(*cada)

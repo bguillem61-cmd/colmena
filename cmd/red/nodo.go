@@ -17,7 +17,6 @@ import (
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
 	"colmena/interno/perfil"
-	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 )
@@ -74,12 +73,28 @@ func correrNodo(ctx context.Context, args []string) error {
 	c := nodo.Config{Red: red, Datos: dir, Clave: k.ClaveNodo(), Cuenta: sobre.Dir(k.Cuenta()), FirmaCuenta: firma, ClaveX: x, Registro: reg,
 		Vigencias: seguirModelos(ctx, red, dir, reg)}
 	go adelantar(ctx, c.Vigencias, red, dir, 0, nil, reg)
+	return siempre(ctx, func() error { return unModelo(ctx, c, *modelo, *huecos, *cada) }, 10*time.Second, reg)
+}
+
+// siempre sigue trabajando aunque la red cambie de IA. Si la nueva no se puede bajar o abrir todavía, lo vuelve a intentar: la red puede tardar en tenerla en todas partes. Si lo que falla es lo primero
+// que se intenta, lo dice y acaba: algo le falta a este ordenador.
+func siempre(ctx context.Context, una func() error, empieza time.Duration, reg *slog.Logger) error {
+	cambio, espera := false, empieza
 	for f := (freno{}); ; {
-		if err := unModelo(ctx, c, *modelo, *huecos, *cada); !errors.Is(err, nodo.ErrOtroModelo) {
+		switch err := una(); {
+		case errors.Is(err, nodo.ErrOtroModelo):
+			cambio, espera = true, empieza
+			reg.Info("la red usa ya otra IA: la abro y sigo")
+			f.esperar(ctx)
+		case err == nil || ctx.Err() != nil || !cambio:
 			return err
+		default:
+			reg.Error("todavía no puedo trabajar con la IA que usa ahora la red; lo vuelvo a intentar", "error", err, "reintento", espera.String())
+			if !dormir(ctx, espera) {
+				return nil
+			}
+			espera = min(2*espera, 10*time.Minute)
 		}
-		reg.Info("la red usa ya otra IA: la abro y sigo")
-		f.esperar(ctx)
 	}
 }
 
@@ -190,7 +205,7 @@ func prepararIA(ctx context.Context, dir, manifiesto string, red perfil.Red, avi
 			if man.Parche == nil {
 				return func(context.Context) (motor.Motor, error) { return motor.FalsoDe(man.Modelo.Sha256, "") }, man, nil
 			}
-			ruta, err := descarga.ParcheDe(ctx, enlace.NuevoHTTP(true), dir, man, ia.Puertas, nil) // lo que se le suma sí es de verdad
+			ruta, err := ia.Parche(ctx, man, nil) // lo que se le suma sí es de verdad
 			return func(ctx context.Context) (motor.Motor, error) {
 				if err := descarga.Comprobar(ctx, ruta, man.Parche.Sha256, man.Parche.Bytes); err != nil {
 					return nil, err

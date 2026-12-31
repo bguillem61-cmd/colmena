@@ -76,7 +76,31 @@ func (a *App) ponerAlDia(ctx context.Context) (no *Averia, err error) {
 	a.mu.Lock()
 	a.oficial = sha
 	a.mu.Unlock()
+	if err := a.traerAntes(ctx, sha); err != nil {
+		return nil, err
+	}
 	return nil, a.cambiarIA(ctx, func() string { return sha })
+}
+
+// traerAntes baja la IA que pasa a usar la red sin quitar la que hay: hasta que la nueva no está entera aquí, la de antes sigue sirviendo para las preguntas de la persona.
+func (a *App) traerAntes(ctx context.Context, sha string) error {
+	x, sabe := a.cfg.IA.(interface{ Otra(string) Preparacion })
+	a.mu.Lock()
+	quedarse := !a.listo || a.manifB == nil || sobre.ID(a.manifB) == sha // no hay otra que conservar, o es la misma
+	a.mu.Unlock()
+	if !sabe || quedarse {
+		return nil
+	}
+	otra := x.Otra(sha)
+	if otra == nil || otra.Listo() {
+		return nil
+	}
+	err := a.bajarDe(ctx, otra)
+	var v *Averia
+	if ctx.Err() == nil && errors.As(err, &v) && v.Motivo == "descarga" {
+		return &Averia{Motivo: "descarga", Detalle: "La red usa ya otra IA y todavía no la puedo bajar. Lo vuelvo a intentar solo. Mientras, para tus preguntas sigue aquí la de antes.", Causa: err}
+	}
+	return err
 }
 
 // ponerLaElegida abre, mientras no se ayuda, la IA que la persona quiere para sus preguntas: la de siempre o la mejorada.
@@ -329,14 +353,20 @@ func (c Config) duraVelocidad() time.Duration {
 // bajar espera a que la IA esté en el disco. Todos los que la necesitan comparten la misma bajada.
 func (a *App) bajar(ctx context.Context) error {
 	a.mu.Lock()
-	if a.listo {
-		a.mu.Unlock()
+	listo := a.listo
+	a.mu.Unlock()
+	if listo {
 		return nil
 	}
+	return a.bajarDe(ctx, a.cfg.IA)
+}
+
+func (a *App) bajarDe(ctx context.Context, ia Preparacion) error {
+	a.mu.Lock()
 	p := a.prep
 	if p == nil {
 		c, cortar := context.WithCancel(a.ctx)
-		p = &preparando{motivo: "bajando", hecho: make(chan struct{}), cortar: cortar}
+		p = &preparando{ia: ia, motivo: "bajando", hecho: make(chan struct{}), cortar: cortar}
 		a.prep, a.averia = p, nil
 		go a.hacerBajada(c, p)
 	}
@@ -351,6 +381,9 @@ func (a *App) bajar(ctx context.Context) error {
 	}()
 	select {
 	case <-p.hecho:
+		if p.err == nil && p.ia != ia { // se estaba bajando otra
+			return a.bajarDe(ctx, ia)
+		}
 		return p.err
 	case <-ctx.Done():
 		return ctx.Err()
@@ -358,9 +391,9 @@ func (a *App) bajar(ctx context.Context) error {
 }
 
 func (a *App) hacerBajada(ctx context.Context, p *preparando) {
-	err := a.faltaSitio(ctx)
+	err := a.faltaSitio(ctx, p.ia)
 	if err == nil {
-		err = a.cfg.IA.Bajar(ctx, func(motivo string, hechos, total int64) { a.avance(p, motivo, hechos, total) })
+		err = p.ia.Bajar(ctx, func(motivo string, hechos, total int64) { a.avance(p, motivo, hechos, total) })
 	}
 	if err != nil && ctx.Err() == nil {
 		var v *Averia
@@ -370,7 +403,7 @@ func (a *App) hacerBajada(ctx context.Context, p *preparando) {
 	}
 	a.mu.Lock()
 	p.err, a.prep = err, nil
-	if err == nil {
+	if err == nil && p.ia == a.cfg.IA {
 		a.listo = true
 	}
 	a.mu.Unlock()
@@ -381,8 +414,8 @@ func (a *App) hacerBajada(ctx context.Context, p *preparando) {
 // margenDisco que debe quedar libre después de bajar la IA.
 const margenDisco = 1 << 30
 
-func (a *App) faltaSitio(ctx context.Context) error {
-	man, _, err := a.cfg.IA.Manifiesto(ctx)
+func (a *App) faltaSitio(ctx context.Context, ia Preparacion) error {
+	man, _, err := ia.Manifiesto(ctx)
 	if err != nil {
 		return err
 	}

@@ -731,4 +731,7 @@ lo abre un momento, para saber a tiempo si allí funciona. En el primer turno co
 cuarto a los repasos del turno anterior, que se hacen con el de antes; después lo cierra, abre el nuevo y hace sus tareas. Nunca hay dos en la memoria.
 Quien contesta termina la respuesta que tiene a medias, cambia y sigue. El modelo viejo se borra del disco; un árbitro lo guarda hasta que se cierran las
 cuentas de lo que se hizo con él, y mientras le quede trabajo de los dos no cambia de uno a otro más de una vez por hora (DIA/24). Si el nuevo no cabe en un ordenador, el
-programa lo dice, se da de baja y solo entrega lo que quedara por entregar. Para contestar se usa el modelo de la vigencia del turno en que se pregunta.
+programa lo dice, se da de baja y solo entrega lo que quedara por entregar. Para contestar se usa el modelo de la vigencia del turno en que se pregunta. Quien todavía no lo puede abrir, porque no lo
+ha podido bajar o porque no arranca, sigue contestando con el de antes, que no borra, y lo intenta otra vez; cada respuesta lleva el sha256 del manifiesto con el que se ha hecho. Trabajar con el de antes no
+vale: quien trabaja espera. Un servidor coge lo aprendido de lo que guarda su propia puerta, si ya lo tiene, con su sha256 comprobado. Se baja solo por https; en una red de prueba, donde las puertas pueden no
+tener certificado, también por http.

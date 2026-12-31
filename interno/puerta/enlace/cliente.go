@@ -149,6 +149,9 @@ func (v *vigilado) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func (v *vigilado) CloseIdleConnections() { v.base.CloseIdleConnections() }
 
+// SinCertificado dice si vale una puerta sin https: solo en una red de prueba (interno/descarga lo pregunta).
+func (v *vigilado) SinCertificado() bool { return v.local }
+
 func resolver(ctx context.Context, nombre string) error {
 	if _, err := netip.ParseAddr(nombre); err == nil {
 		return nil // ya la ha mirado ComprobarURL

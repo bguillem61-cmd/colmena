@@ -103,6 +103,7 @@ type iaDePrueba struct {
 	errAbrir  error
 	manifiest tipos.Manifiesto
 	cambia    func(sha string) // con mu tomado: pone el motor y el manifiesto del otro modelo
+	otra      Preparacion      // la siguiente, para bajarla sin tocar esta
 }
 
 func manifiestoDePrueba() tipos.Manifiesto {
@@ -122,7 +123,8 @@ func (i *iaDePrueba) Manifiesto(context.Context) (tipos.Manifiesto, []byte, erro
 	defer i.mu.Unlock()
 	return i.manifiest, jsonDe(i.manifiest), nil
 }
-func (i *iaDePrueba) Listo() bool { i.mu.Lock(); defer i.mu.Unlock(); return i.listo }
+func (i *iaDePrueba) Otra(string) Preparacion { return i.otra }
+func (i *iaDePrueba) Listo() bool             { i.mu.Lock(); defer i.mu.Unlock(); return i.listo }
 func (i *iaDePrueba) Cambiar(sha string) {
 	i.mu.Lock()
 	defer i.mu.Unlock()

@@ -229,7 +229,8 @@ python3 despliegue/ensayo.py mirar
 - [ ] Apuntado en un calendario: primer pago, hacia el día 40 (7 de trabajo, 30 de espera y 3 para frenarlo); ese día, `red comprobar --epoca 0`.
 
 Un servidor pequeño, de 1 GB, aguanta tres puestos con unos 20 ordenadores trabajando todo el día, o unos 60 a ocho horas: usa 600 MB de memoria y guarda 41 MB por ordenador
-y semana, durante unas diez semanas: 8 GB con esos 20. `mirar` avisa antes de que se llene. Para ampliarlo se cambia el plan en la página de la empresa que lo alquila: no se pierde nada.
+y semana, durante unas diez semanas: 8 GB con esos 20. Lo que se enseña ocupa además 0,4 GB por equipo y semana, durante las seis semanas que tarda en pagarse: en los 25 GB de disco de
+los dos servidores pequeños caben esos 20 ordenadores y dos equipos que enseñen sin parar; con 50 GB, unos trece. `mirar` avisa antes de que se llene. Para ampliarlo se cambia el plan en la página de la empresa que lo alquila: no se pierde nada.
 
 ## 9. El programa y la página, para todo el mundo
 

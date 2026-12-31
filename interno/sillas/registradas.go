@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +31,9 @@ const (
 	maxMudas      = 20000
 )
 
+// dePrueba: en una red de prueba, con máquinas alquiladas que no tienen certificado, «p8101.1-2-3-4.sslip.io» es http://1-2-3-4.sslip.io:8101.
+var dePrueba = regexp.MustCompile(`^p([0-9]{2,5})\.([0-9]{1,3}(?:-[0-9]{1,3}){3}\.sslip\.io)$`)
+
 // anunciadas da las direcciones https de las puertas del Registro, si hay cadena. En la red de pruebas de una sola máquina no hay nombres ni
 // certificados: «p8101.127-0-0-1.local» es http://127.0.0.1:8101.
 func (s *Seguidor) anunciadas(ctx context.Context) ([]string, error) {
@@ -50,6 +54,8 @@ func (s *Seguidor) anunciadas(ctx context.Context) ([]string, error) {
 		u := "https://" + x.Dominio
 		if p, es := strings.CutSuffix(x.Dominio, ".127-0-0-1.local"); es && s.local {
 			u = "http://127.0.0.1:" + strings.TrimPrefix(p, "p")
+		} else if m := dePrueba.FindStringSubmatch(x.Dominio); m != nil && s.local {
+			u = "http://" + m[2] + ":" + m[1]
 		}
 		if u, err := enlace.LimpiarPuerta(u, s.local); err == nil && x.Dominio != "" {
 			r = append(r, u)

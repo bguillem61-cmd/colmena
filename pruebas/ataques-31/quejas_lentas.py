@@ -71,7 +71,7 @@ def mala(a, d, cuantas=300):
             self.end_headers()
             self.wfile.write(b)
     w = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Atiende)
-    w.daemon_threads = True
+    w.daemon_threads, w.handle_error = True, lambda *_: None  # cuando le cortan, que no llene el registro
     m.url = f"http://127.0.0.1:{w.server_address[1]}"
     threading.Thread(target=w.serve_forever, daemon=True).start()
     threading.Thread(target=m.reloj, daemon=True).start()

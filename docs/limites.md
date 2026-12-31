@@ -159,7 +159,8 @@ cualquiera:
   probado en una sola máquina con modelos de mentira. Con dos de verdad solo hemos probado que un servidor pasa de uno a otro.
 - Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: si cambia entero, durante unos días hacen falta otros 20 GB o más
   de disco. Si no caben los dos, o el nuevo pide más memoria de la que tienes, el programa te lo dice y deja de trabajar.
-- El día del cambio, la web puede estar un rato sin contestar: los equipos cierran un modelo y abren el otro, y lo hacen todos a la vez.
+- El día del cambio, la web puede estar un rato sin contestar: los equipos cierran un modelo y abren el otro, y lo hacen todos a la vez. Si alguno
+  no ha podido bajar el nuevo, contesta un tiempo con el de antes: debajo de la respuesta se ve cuál ha sido.
 - La red puede hacer dos trabajos a la vez y los puestos deciden cuánto vale cada uno. Si se equivocan, uno saldría mejor que el otro. El
   programa los hace por turnos, pero alguien podría cambiarlo para hacer solo el que más da.
 
@@ -211,8 +212,11 @@ cualquiera:
 - Hasta 70 de cada 100 monedas de quienes trabajan son para quien enseña, y los contratos solo miran cuánto ha cobrado cada cuenta. Con el tiempo, quien enseñe
   pesará más para pedir un puesto y para cambiar a los nueve. Hace falta una tarjeta de 24 GB: pesarán más quienes tengan máquinas potentes. Lo que no da
   enseñar es el poder de repasar el trabajo de los demás.
-- Los servidores con puestos guardan lo que escriben los equipos hasta un mes después de pagarlo: unos 0,4 GB por cada equipo que no pare en toda la semana
-  (calculado con la carrera de cuatro equipos del 30 de diciembre). Con cientos de equipos a un servidor corriente no le cabría.
+- Los servidores con puestos guardan lo que escriben los equipos hasta un mes después de pagarlo: unos 0,4 GB por semana y por cada equipo que no pare
+  (calculado con la carrera de cuatro equipos del 30 de diciembre). Entre que se escribe y se paga pasan unas seis semanas. Si queda poco disco, lo de las semanas ya
+  pagadas se borra antes. Si aun así no cabe, el servidor lo dice en su registro y sus puestos no pueden hacer esas cuentas: con 25 GB de disco y veinte ordenadores
+  trabajando, eso pasa con más de dos equipos enseñando sin parar, y con 50 GB, con más de unos trece.
+- Comprobar una semana de veinte equipos le cuesta a un servidor unas cuatro horas de procesador y 180 MB de memoria, una vez (medido con seis pasos y calculado para la semana).
 - Si a cuatro puestos les faltan los registros de la carrera al cerrar una semana, esa semana no cobra nadie por enseñar. Lo demás se paga igual.
 - `red comprobar` rehace también esta parte, pero solo en Linux de 64 bits. En los demás ordenadores dice que no la ha comprobado.
 - Lo aprendido solo pasa a ser la IA de todos si lo aprueban seis puestos, y tarda más de una semana. El programa comprueba que tenga nota, que mejore y que sea justo

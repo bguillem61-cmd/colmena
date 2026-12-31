@@ -93,6 +93,47 @@ func ParcheDe(ctx context.Context, h *http.Client, datos string, man tipos.Manif
 	return FicheroDe(ctx, h, CarpetaModelos(datos), x.Archivo, x.Sha256, x.Bytes, l, avance)
 }
 
+// DeAqui deja en la carpeta de los modelos algo que otra pieza de este mismo programa ya tiene guardado con su sha256 por nombre, y dice si lo ha encontrado: así no se baja de internet lo que ya está
+// aquí. Se compara entero antes de darlo por bueno.
+func DeAqui(ctx context.Context, datos, nombre, sha string, bytes int64, carpetas ...string) bool {
+	sha, ruta := strings.ToLower(sha), filepath.Join(CarpetaModelos(datos), nombre)
+	if !NombreValido(nombre) || !reSha.MatchString(sha) || Comprobar(ctx, ruta, sha, bytes) == nil {
+		return false // ya está, o no se puede
+	}
+	for _, d := range carpetas {
+		for _, n := range []string{sha, sha + filepath.Ext(nombre)} {
+			de := filepath.Join(d, n)
+			if Comprobar(ctx, de, sha, bytes) != nil || os.MkdirAll(filepath.Dir(ruta), 0o755) != nil {
+				continue
+			}
+			nueva := ruta + ".aqui"
+			_ = os.Remove(nueva)
+			if (os.Link(de, nueva) == nil || copiar(de, nueva) == nil) && Comprobar(ctx, nueva, sha, bytes) == nil && os.Rename(nueva, ruta) == nil {
+				return true
+			}
+			_ = os.Remove(nueva)
+		}
+	}
+	return false
+}
+
+func copiar(de, a string) (err error) {
+	f, err := os.Open(de)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	g, err := os.Create(a)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, g.Close()) }()
+	if _, err = io.Copy(g, f); err != nil {
+		return err
+	}
+	return g.Sync()
+}
+
 // Quitar borra ficheros de modelos que ya no hacen falta. No es un error que no estén.
 func Quitar(datos string, nombres ...string) error {
 	var fallos []error
@@ -619,7 +660,7 @@ func (d *bajada) fuente(ctx context.Context, u string, minimo float64, cada time
 	partes := strings.Split(u, "|")
 	for i := range partes {
 		partes[i] = strings.TrimSpace(partes[i])
-		if err := direccionValida(partes[i]); err != nil {
+		if err := direccionValida(partes[i], sinCertificado(d.http)); err != nil {
 			return errorFuente{err}
 		}
 	}
@@ -731,12 +772,23 @@ func (d *bajada) tramo(ctx context.Context, c *cliente, partes []string, tam []i
 
 type errorDisco struct{ error }
 
-func direccionValida(u string) error {
+// sinCertificado dice si es el cliente de una red de prueba, donde las puertas pueden no tener certificado.
+func sinCertificado(h *http.Client) bool {
+	if h == nil {
+		return false
+	}
+	x, sabe := h.Transport.(interface{ SinCertificado() bool })
+	return sabe && x.SinCertificado()
+}
+
+// direccionValida: solo https, menos hacia este mismo ordenador. En una red de prueba vale también http hacia fuera: lo que se baja se compara siempre con su sha256, así que nadie puede cambiarlo por
+// el camino. Lo que se perdería es que nadie vea qué se baja, y en la red definitiva eso se mantiene.
+func direccionValida(u string, prueba bool) error {
 	p, err := url.Parse(u)
 	if err != nil || p.Host == "" {
 		return fmt.Errorf("dirección no válida: %q", u)
 	}
-	if p.Scheme == "https" {
+	if p.Scheme == "https" || prueba && p.Scheme == "http" {
 		return nil
 	}
 	ip := net.ParseIP(p.Hostname())
@@ -762,7 +814,7 @@ func nuevoHTTP() *http.Client {
 		if len(via) > 10 {
 			return errors.New("demasiados saltos de una dirección a otra")
 		}
-		return direccionValida(r.URL.String())
+		return direccionValida(r.URL.String(), false)
 	}}
 }
 
@@ -809,7 +861,7 @@ func (c *cliente) pase(ctx context.Context, host, reto string) error {
 			v.Set(x[1], x[2])
 		}
 	}
-	if err := direccionValida(realm); err != nil {
+	if err := direccionValida(realm, false); err != nil {
 		return errorFuente{err}
 	}
 	q, err := http.NewRequestWithContext(ctx, http.MethodGet, realm+"?"+v.Encode(), nil)

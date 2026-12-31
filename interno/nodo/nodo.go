@@ -57,8 +57,13 @@ type Config struct {
 	Huecos      int    // tareas por turno, 1..64
 
 	// Motor es la IA abierta. nil = este ordenador no puede con la de ahora: solo entrega lo que ya hizo, y SinIA dice por qué.
-	Motor     motor.Motor
-	SinIA     string
+	Motor motor.Motor
+	SinIA string
+	// Con es el manifiesto de la IA que está abierta cuando no es la que usa la red ahora: esa todavía no se puede abrir aquí, y se contesta con la de antes, que se dice en cada respuesta. Solo para quien
+	// contesta a personas. Dura hasta que Basta dice que sí.
+	Con   string
+	Basta func() bool
+
 	Vigencias *vigencias.Seguidor // con qué modelo y qué ejercicios se trabaja en cada turno; nil = siempre los de red.json
 
 	Contesta     bool             // equipo identificado: contesta preguntas de personas

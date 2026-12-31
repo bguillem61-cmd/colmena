@@ -477,7 +477,7 @@ func (s *servidor) correr(ctx context.Context) error {
 		if s.o.arbitro {
 			guarda = guardaArbitro(s.o.red)
 		}
-		g.Go(func() { adelantar(ctx, s.vig, s.o.red, s.o.datos, guarda, s.ia.ensayar, s.reg) })
+		g.Go(func() { adelantar(ctx, s.vig, s.o.red, s.o.datos, guarda, s.ia, s.reg) })
 	}
 	if s.ia != nil && !s.o.contesta {
 		g.Go(func() { s.ia.abrirYa(ctx, s.ia.tareas(modeloDeAhora(s.vig))) })

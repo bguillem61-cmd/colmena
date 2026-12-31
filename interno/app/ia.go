@@ -28,6 +28,7 @@ type IALocal struct {
 	Dentro  [][]byte // manifiestos que viajan dentro del programa
 	Puertas []string // de dónde bajar el manifiesto si no viaja dentro, y lo que ha aprendido si ya no está donde se publicó
 	Local   bool     // pruebas en una sola máquina: valen las puertas de aquí
+	Cerca   []string // carpetas de este ordenador donde otra pieza del programa puede tener ya lo que ha aprendido la red (la puerta de un servidor lo guarda para los demás)
 	Carpeta string   // carpeta del motor; vacía = la del paquete o la bajada
 	Hilos   int
 	Aviso   func(string)
@@ -73,6 +74,13 @@ func (i *IALocal) Cambiar(manifiesto string) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	i.Sha, i.man, i.crud = manifiesto, nil, nil
+}
+
+// Otra es para bajar la IA de otro manifiesto sin tocar la que hay.
+func (i *IALocal) Otra(manifiesto string) Preparacion {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return &IALocal{Datos: i.Datos, Sha: manifiesto, Dentro: i.Dentro, Puertas: i.Puertas, Local: i.Local, Cerca: i.Cerca, Carpeta: i.Carpeta, Hilos: i.Hilos, Aviso: i.Aviso}
 }
 
 // PonerPuertas cambia de dónde se baja un manifiesto que no viaje dentro.
@@ -234,10 +242,18 @@ func (i *IALocal) Bajar(ctx context.Context, avance func(string, int64, int64)) 
 	if _, err := descarga.Modelo(ctx, i.Datos, m, paso); err != nil {
 		return averiaDescarga(err)
 	}
-	if _, err := descarga.ParcheDe(ctx, enlace.NuevoHTTP(i.Local), i.Datos, m, i.Puertas, paso); err != nil {
+	if _, err := i.Parche(ctx, m, paso); err != nil {
 		return averiaDescarga(err)
 	}
 	return nil
+}
+
+// Parche deja aquí lo aprendido que se le suma al modelo, y dice dónde: si ya lo tiene otra pieza de este programa, de ahí; si no, de donde se publicó o de cualquier puerta.
+func (i *IALocal) Parche(ctx context.Context, m tipos.Manifiesto, avance func(hechos, total int64)) (string, error) {
+	if p := m.Parche; p != nil && len(i.Cerca) > 0 {
+		descarga.DeAqui(ctx, i.Datos, p.Archivo, p.Sha256, p.Bytes, i.Cerca...)
+	}
+	return descarga.ParcheDe(ctx, enlace.NuevoHTTP(i.Local), i.Datos, m, i.Puertas, avance)
 }
 
 func averiaDescarga(err error) error {

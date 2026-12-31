@@ -15,7 +15,7 @@ notas, los contratos y los programas son los de verdad.
 
   /root/herr/venv-entrenar/bin/python pruebas/mejora_semanal.py [--red PROGRAMA] [--puertos 9601] [--dir CARPETA] [--conservar]
 """
-import argparse, json, os, pathlib, shutil, signal, subprocess, sys, time
+import argparse, json, os, pathlib, shutil, signal, socket, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -31,6 +31,16 @@ from premios import semana as ps  # noqa: E402
 
 h, hora = sem.h, sem.hora
 MINUTOS, VOLUNTARIOS, EQUIPOS = 2.0, 3, ("ana", "luis", "eva")
+
+
+def hacia_fuera() -> str:
+    """Una dirección de este ordenador que no sea 127.0.0.1. Con ella las puertas son como las de una red de prueba de verdad, sin https y sin ser de casa: lo aprendido se tiene que poder bajar igual."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as x:
+            x.connect(("203.0.113.1", 9))  # no manda nada: solo se mira por dónde saldría
+            return x.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
 
 
 class Red:
@@ -50,10 +60,10 @@ class Red:
         d, red, a = s.d, s.red, s.a
         r.lanza("anvil", [r.ANVIL, "--port", a.puertos + 44, "--chain-id", "42161", "--block-time", "1", "--silent"], d)
         r.espera("cadena local", lambda: r.rpc("eth_chainId") == "0xa4b1", 30)
-        s.serv = {}
+        s.serv, sitio = {}, hacia_fuera()
         for i, (n, p) in enumerate({"a": "0,3,6", "b": "1,4,7", "c": "2,5,8"}.items()):
             x = r.corre([red, "claves", "--id", n, "--datos", d / n, "--puestos", p])
-            s.serv[n] = {"url": f"http://127.0.0.1:{a.puertos + i}", "publicas": json.loads(x.stdout), "pais": "ES"}
+            s.serv[n] = {"url": f"http://{sitio}:{a.puertos + i}", "publicas": json.loads(x.stdout), "pais": "ES"}
             r.rpc("anvil_setBalance", s.serv[n]["publicas"]["servicio"], hex(10**18))
         (d / "carrera").mkdir()
         s.x = sem.Carrera(d / "carrera")

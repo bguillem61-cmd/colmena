@@ -286,7 +286,7 @@ func Nuevo(c Config) (*Asiento, error) {
 		return nil, err
 	}
 	if c.Carreras != nil && a.yo != SinPuesto {
-		a.sueltaCarreras = c.Carreras.Necesita(a.viva)
+		a.sueltaCarreras = c.Carreras.Necesita(a.viva, a.pagada)
 	}
 	return a, nil
 }

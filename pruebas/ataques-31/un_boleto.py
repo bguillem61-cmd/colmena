@@ -7,6 +7,9 @@ guiones (ultimo_paso_2.py) dicen que a mitad de carrera no compensa: allí la cu
 cobran diez; la otra mitad la echan, y lo que pierde es lo poco que hizo. Después se empieza con otra cuenta: son gratis, y desde una misma red pueden entrar dos cada vez que se comprueba lo de las de antes.
 No hace falta mandar, ni que la carrera se acabe, ni nadie de acuerdo.
 
+Desde el arreglo, a lo que haría pasar lo no repasado de lo repasado le toca repaso seguro, y sin repasar se paga como mucho otro tanto: el de nueve veces cae siempre, y con uno igual de grande que lo de
+verdad se espera cobrar lo mismo que sin inventar nada.
+
 Carreras con firmas de verdad, la mesa honrada y seis honrados que rehacen lo que les toca y dicen la verdad. Se paga con las cuentas de verdad.
 """
 
@@ -27,7 +30,8 @@ from enjambre import registros as rg  # noqa: E402
 from premios import semana as ps  # noqa: E402
 from ultimo_paso_2 import VOC, Oficial  # noqa: E402
 
-PASOS, CUENTAS, SUYO, INVENTA, CARRERAS = 24, 8, 8, 72, 5
+PASOS, CUENTAS, SUYO, CARRERAS = 24, 8, 8, 5
+TAMANOS = (72, 7)  # nueve veces lo de verdad, que era lo mejor; y lo más que cabe sin pasar de lo repasado, que es lo que le queda con la regla nueva
 
 
 def una(i, man, banco, serie, inventa):
@@ -53,7 +57,7 @@ def una(i, man, banco, serie, inventa):
                 if p == 2 + n:  # lo primero que hace cada una es de verdad, y se lo repasan
                     pone(k, SUYO)
                 if p == 6 + n and inventa:  # y cuatro pasos después, lo inventado. Quedan de ocho a quince pasos por delante para pillarla
-                    pone(k, INVENTA, True)
+                    pone(k, inventa, True)
         m.paso(desde + (p + 1) * s, hay, trabajo, fin=p == PASOS - 1)
     for n, b in (("mesa.json", cu.linea(conf).encode()), ("manifiesto.json", man), ("banco.jsonl", banco), ("apuntes.jsonl", "".join(cu.linea(e.s) + "\n" for e in m.cad.es).encode())):
         (d / n).write_bytes(b)
@@ -68,16 +72,16 @@ def main():
     banco = b"".join((RAIZ / "mejora/datos/grande/practica.jsonl").read_bytes().splitlines(True)[:400])
     man = (RAIZ / "mejora/datos/grande/manifiesto-q4.json").read_bytes()
     media = {}
-    for inventa in (False, True):
+    for inventa in (0, *TAMANOS):
         v = [una(i, man, banco, serie, inventa) for i in range(CARRERAS if inventa else 1)]
         cobran, fuera = [x for a, _, _ in v for x in a], [x for _, b, _ in v for x in b]
         if not all(all(h) for *_, h in v):
             print("a algún honrado no se le paga: esto no prueba nada")
             return 2
         media[inventa] = sum(cobran) / len(cobran)
-        print(f"{'con un aporte inventado cada una' if inventa else 'sin inventar nada'}: {len(cobran)} cuentas que hicieron {SUYO} ejercicios de verdad cobran de media {media[inventa]:.1f} veces eso "
-              f"({sum(x > 5 for x in cobran)} cobran todo lo inventado; echan a {sum(fuera)})", flush=True)
-    mal = media[True] > 1.5 * media[False]
+        print(f"{f'con un aporte inventado de {inventa} ejercicios cada una' if inventa else 'sin inventar nada'}: {len(cobran)} cuentas que hicieron {SUYO} ejercicios de verdad cobran de media {media[inventa]:.2f} veces "
+              f"eso; echan a {sum(fuera)}", flush=True)
+    mal = max(media[x] for x in TAMANOS) > 1.5 * media[0]
     if mal:
         print("CONSEGUIDO: compensa inventar. Un solo aporte falso por cuenta, a mitad de carrera, con la mesa y quien repasa honrados")
     return int(mal)

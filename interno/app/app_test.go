@@ -938,6 +938,51 @@ func TestCambiaDeIASola(t *testing.T) {
 	}
 }
 
+// Si la IA que pasa a usar la red no se puede bajar todavía, se dice y se vuelve a intentar; mientras, la de antes sigue sirviendo para las preguntas de la persona, y se ve que contesta ella.
+func TestMientrasNoBajaLaNuevaSirveLaDeAntes(t *testing.T) {
+	uno, dos := manifiestoDePrueba(), manifiestoDePrueba()
+	dos.Modelo.Nombre, dos.Modelo.Sha256 = "Otro modelo", strings.Repeat("b", 64)
+	segundo := nuevoMotorDePrueba(time.Millisecond, 0)
+	var fase atomic.Int32
+	var llega atomic.Bool
+	m := montar(t, t.TempDir(), func(c *Config, m *montaje) {
+		m.ia.m = nuevoMotorDePrueba(time.Millisecond, 0)
+		m.ia.otra = &iaDePrueba{manifiest: dos, bajar: func(context.Context, func(string, int64, int64)) error {
+			if !llega.Load() {
+				return &Averia{Motivo: "descarga", Detalle: "Nadie da el fichero."}
+			}
+			return nil
+		}}
+		m.ia.cambia = func(string) {
+			if !llega.Load() {
+				t.Error("quita la de antes sin tener la nueva")
+			}
+			m.ia.manifiest, m.ia.m = dos, segundo
+		}
+		c.Vigente = func(context.Context) (string, *Averia, error) {
+			return sobre.ID(jsonDe([]tipos.Manifiesto{uno, dos}[fase.Load()])), nil, nil
+		}
+		c.NuevoNodo = func(_ context.Context, mo motor.Motor, _ int) (Nodo, error) {
+			return &nodoQueCambia{nodoDePrueba{m: mo}, &fase, fase.Load()}, nil
+		}
+	})
+	m.manda("/local/empezar", `{"acepta":"1"}`)
+	m.hasta("trabaja con la primera", func(e Estado) bool { return e.Fase == "trabajando" })
+	fase.Store(1)
+	e := m.hasta("dice que no la puede bajar", faseEs("error", "descarga"))
+	if e.Detalle == nil || !strings.Contains(*e.Detalle, "sigue aquí la de antes") || !e.Modelo.Listo {
+		t.Fatalf("%s", jsonDe(e))
+	}
+	if r, err := m.pag.preguntar(context.Background(), "hola"); err != nil || r.Modelo != sobre.ID(jsonDe(uno)) {
+		t.Fatal(r, err)
+	}
+	llega.Store(true)
+	m.hasta("pasa a la segunda", func(e Estado) bool { return e.Modelo != nil && e.Modelo.Nombre == "Otro modelo" && e.Modelo.Listo })
+	if r, err := m.pag.preguntar(context.Background(), "hola"); err != nil || r.Modelo != sobre.ID(jsonDe(dos)) {
+		t.Fatal(r, err)
+	}
+}
+
 // La IA mejorada es solo para las preguntas de la persona. Al empezar a ayudar vuelve la de la red, al parar vuelve la mejorada, y se recuerda
 // al abrir el programa otro día.
 func TestIAMejorada(t *testing.T) {

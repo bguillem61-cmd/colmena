@@ -130,7 +130,7 @@ func correrContesta(ctx context.Context, args []string) error {
 	ia := nuevaIADeTodos(amplia, dir, *modelo, func(string) [][]byte { return nil }, reg)
 	defer ia.Cerrar()
 	c.Vigencias = seguirModelos(ctx, amplia, dir, reg)
-	go adelantar(ctx, c.Vigencias, amplia, dir, 0, ia.ensayar, reg)
+	go adelantar(ctx, c.Vigencias, amplia, dir, 0, ia, reg)
 	contestarSiempre(ctx, c, ia, reg)
 	return nil
 }

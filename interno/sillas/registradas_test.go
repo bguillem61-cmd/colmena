@@ -109,3 +109,19 @@ func TestRegistroLlenoDeFalsas(t *testing.T) {
 		t.Fatal(err, l)
 	}
 }
+
+// En una red de prueba, una máquina alquilada no tiene certificado y su nombre lleva dentro el puerto. En las de verdad, siempre https.
+func TestPuertaDePruebaSinCertificado(t *testing.T) {
+	for nombre, quiero := range map[string]string{"local": "http://1-2-3-4.sslip.io:8101", "definitivo": "https://p8101.1-2-3-4.sslip.io"} {
+		red := perfil.Red{V: 1, Perfil: perfil.Perfiles[nombre]}
+		red.Contratos.Liquidador = "0x00000000000000000000000000000000000000aa"
+		for i := range 9 {
+			red.Puestos = append(red.Puestos, perfil.Puesto{Dir: fmt.Sprintf("0x%040x", i+1)})
+		}
+		s := &Seguidor{c: Config{Red: red, Cadena: &registroFalso{l: []cadena.AnuncioPuerta{{Quien: common.Address{1}, Dominio: "p8101.1-2-3-4.sslip.io"}}}}, local: nombre == "local"}
+		l, err := s.anunciadas(t.Context())
+		if err != nil || len(l) != 1 || l[0] != quiero {
+			t.Errorf("%s: %v %v, y quería %s", nombre, l, err, quiero)
+		}
+	}
+}

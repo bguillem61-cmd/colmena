@@ -228,6 +228,7 @@ type App struct {
 
 // preparando es una bajada en marcha; todos los que la necesitan esperan a la misma.
 type preparando struct {
+	ia      Preparacion // la que se baja: la que se usa, o la siguiente
 	motivo  string
 	p       Progreso
 	muestra []muestraBajada

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"colmena/interno/app"
@@ -66,8 +68,9 @@ func mirarModelos(ctx context.Context, s *vigencias.Seguidor, reg *slog.Logger) 
 	}
 }
 
-// modeloDeAhora da el sha256 del manifiesto con el que se trabaja y se contesta en este momento.
-func modeloDeAhora(s *vigencias.Seguidor) string { return s.DeAhora().Trabajos[0].Manifiesto }
+// modeloDe da el sha256 del manifiesto de una vigencia, y modeloDeAhora, el de la que vale en este momento: con él se trabaja y se contesta.
+func modeloDe(v vigencias.Vigencia) string       { return strings.ToLower(v.Trabajos[0].Manifiesto) }
+func modeloDeAhora(s *vigencias.Seguidor) string { return modeloDe(s.DeAhora()) }
 
 // redCon es red.json con el modelo y los ejercicios de otra vigencia: es lo único que mira quien abre la IA.
 func redCon(red perfil.Red, v vigencias.Vigencia) perfil.Red {
@@ -105,9 +108,9 @@ func noPuede(ctx context.Context, s *vigencias.Seguidor, v vigencias.Vigencia, r
 }
 
 // adelantar baja cada modelo antes de que empiece a usarse y borra los que ya no hacen falta. guarda es cuánto se conserva uno
-// después de su último turno: a quien arbitra le hace falta hasta que se cierran las cuentas. ensayar es para servidores: en vez de
-// calcular si el nuevo cabe, lo abre un momento y se sabe a tiempo si funciona.
-func adelantar(ctx context.Context, s *vigencias.Seguidor, red perfil.Red, dir string, guarda time.Duration, ensayar func(context.Context, string) error, reg *slog.Logger) {
+// después de su último turno: a quien arbitra le hace falta hasta que se cierran las cuentas. ia es para servidores: en vez de
+// calcular si el nuevo cabe, lo abre un momento y se sabe a tiempo si funciona; y no se borra el de antes mientras siga contestando con él.
+func adelantar(ctx context.Context, s *vigencias.Seguidor, red perfil.Red, dir string, guarda time.Duration, ia *iaDeTodos, reg *slog.Logger) {
 	dia := time.Duration(red.Perfil.Dia) * time.Second
 	guarda += time.Duration(red.Perfil.RondasTurno) * 3 * time.Second // en el primer turno con otra aún se repasa lo último de la de antes
 	hechos, dicho := map[int]bool{}, ""
@@ -125,7 +128,7 @@ func adelantar(ctx context.Context, s *vigencias.Seguidor, red perfil.Red, dir s
 				}
 				reg.Info("la red va a usar otra IA: la bajo ya", "desde", empieza.UTC().Format("02-01-2006 15:04 UTC"))
 				q := ""
-				if ensayar == nil {
+				if ia == nil {
 					if q, err = noPuede(ctx, s, v, red, dir); q != "" {
 						reg.Warn(q)
 					}
@@ -133,12 +136,12 @@ func adelantar(ctx context.Context, s *vigencias.Seguidor, red perfil.Red, dir s
 				if err == nil && q == "" {
 					err = bajarModelo(ctx, v, red, dir, reg)
 				}
-				if hechos[v.N] = err == nil; err == nil && ensayar != nil {
-					if e := ensayar(ctx, v.Trabajos[0].Manifiesto); e != nil && ctx.Err() == nil {
+				if hechos[v.N] = err == nil; err == nil && ia != nil {
+					if e := ia.ensayar(ctx, v.Trabajos[0].Manifiesto); e != nil && ctx.Err() == nil {
 						reg.Error("la IA que va a usar la red no funciona en este servidor: hay que arreglarlo antes de esa fecha", "desde", empieza.UTC().Format("02-01-2006 15:04 UTC"), "error", e)
 					}
 				}
-			case v.N < usa.N && time.Since(time.Unix(l.Inicio(valen[i+1].Desde), 0)) > guarda:
+			case v.N < usa.N && time.Since(time.Unix(l.Inicio(valen[i+1].Desde), 0)) > guarda && !ia.hace(v.Trabajos[0].Manifiesto):
 				err = quitarModelo(ctx, v, valen[i+1:], red, dir)
 				hechos[v.N] = err == nil
 			}
@@ -230,6 +233,9 @@ type iaDeTodos struct {
 	info   map[string]motor.Info
 	charla string // con cuál se ha contestado la última vez, y cuándo
 	hablo  time.Time
+	suple  string // la de antes, si se contesta con ella porque la que toca no se puede abrir
+
+	empieza time.Duration // la primera espera al insistir; cero, la normal. Se cambia en las pruebas
 }
 
 func nuevaIADeTodos(red perfil.Red, dir, fichero string, dentro func(string) [][]byte, reg *slog.Logger) *iaDeTodos {
@@ -254,7 +260,7 @@ var errNoAbre = errors.New("la IA no arranca")
 
 // insistir repite f mientras la IA no arranque. El resto del servidor sigue funcionando.
 func (x *iaDeTodos) insistir(ctx context.Context, f func() error) error {
-	for espera := 10 * time.Second; ; espera = min(2*espera, 10*time.Minute) {
+	for espera := cmp.Or(x.empieza, 10*time.Second); ; espera = min(2*espera, 10*time.Minute) {
 		err := f()
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -450,18 +456,114 @@ func (p iaPrestada) Revisar(ctx context.Context, q motor.Peticion, s motor.Respu
 }
 func (iaPrestada) Cerrar() error { return nil } // la cierra el servidor
 
-// contestarSiempre mantiene en marcha el equipo que responde a personas, siempre con el modelo que usa la red en cada momento.
+// hace dice si se está contestando con esa IA en lugar de la que toca.
+func (x *iaDeTodos) hace(sha string) bool {
+	if x == nil {
+		return false
+	}
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.suple != "" && x.suple == strings.ToLower(sha)
+}
+
+func (x *iaDeTodos) suplir(sha string) { x.mu.Lock(); x.suple = sha; x.mu.Unlock() }
+
+// esta dice si la IA de un manifiesto está entera en el disco.
+func (x *iaDeTodos) esta(sha string) bool {
+	x.mu.Lock()
+	lista := x.listas[sha] != nil
+	x.mu.Unlock()
+	if lista {
+		return true
+	}
+	r := x.red
+	r.Manifiesto = sha
+	ia, err := iaLocal(x.dir, x.fichero, &r, nil)
+	return err == nil && ia.Listo()
+}
+
+// abrirSiEsta intenta una vez abrir una IA que ya está entera en el disco. No espera a que se baje.
+func (x *iaDeTodos) abrirSiEsta(ctx context.Context, sha string) error {
+	if !x.esta(sha) {
+		return fmt.Errorf("%w: todavía no está aquí", errNoAbre)
+	}
+	_, err := x.personas(sha).Fichas(ctx, "hola")
+	return err
+}
+
+// deAntes da la IA con la que se contestaba antes de la que toca, si sus ficheros siguen aquí: al volver a encenderse con un cambio a medias, es la que sirve.
+func (x *iaDeTodos) deAntes(s enUso) string {
+	usa := s.ahora()
+	for _, v := range slices.Backward(s.todas()) {
+		if v.N < usa.N && x.esta(modeloDe(v)) {
+			return modeloDe(v)
+		}
+	}
+	return ""
+}
+
+// hastaQue trae una IA sin estorbar a la que contesta, y dice cuándo se puede intentar abrirla: cuando está aquí y ha pasado la espera. También basta con que la red pase a usar otra.
+func (x *iaDeTodos) hastaQue(ctx context.Context, s enUso, sha string, espera time.Duration) func() bool {
+	var ya atomic.Bool
+	go func() {
+		if dormir(ctx, espera) && x.insistir(ctx, func() error { _, err := x.traer(ctx, sha); return err }) == nil {
+			ya.Store(true)
+		}
+	}()
+	return func() bool { return ya.Load() || modeloDe(s.ahora()) != sha }
+}
+
+// contestarSiempre mantiene en marcha el equipo que responde a personas, con el modelo que usa la red en cada momento. Si ese no se puede abrir todavía aquí (no se ha podido bajar, o no arranca), se sigue
+// contestando con el de antes: cada respuesta dice con cuál se ha hecho.
 func contestarSiempre(ctx context.Context, c nodo.Config, x *iaDeTodos, reg *slog.Logger) {
-	for f := (freno{}); ctx.Err() == nil; {
-		c.Motor = x.personas(modeloDeAhora(c.Vigencias))
-		if x.abrirYa(ctx, c.Motor) != nil {
-			return
-		}
+	s := enUso{c.Vigencias.DeAhora, func() []vigencias.Vigencia { return c.Vigencias.Lista().Valen() }}
+	x.contestar(ctx, c, s, func(ctx context.Context, c nodo.Config) error {
 		n, err := nodo.Nuevo(c)
-		if err == nil {
-			reg.Info("contesto preguntas de personas", "equipo", n.Dir())
-			err = n.Correr(ctx)
+		if err != nil {
+			return err
 		}
+		reg.Info("contesto preguntas de personas", "equipo", n.Dir())
+		return n.Correr(ctx)
+	}, reg)
+}
+
+// enUso es lo que hace falta saber de las vigencias para contestar: la de ahora, y todas las que valen, por orden.
+type enUso struct {
+	ahora func() vigencias.Vigencia
+	todas func() []vigencias.Vigencia
+}
+
+func (x *iaDeTodos) contestar(ctx context.Context, c nodo.Config, s enUso, correr func(context.Context, nodo.Config) error, reg *slog.Logger) {
+	antes, fallos, otraVez := "", 0, time.Duration(0) // con cuál se ha contestado hasta ahora; y lo que se espera para intentar otra vez abrir una que está aquí y no arranca
+	un := max(time.Duration(x.red.Perfil.Dia)*time.Second/144, time.Second)
+	for f := (freno{}); ctx.Err() == nil; {
+		toca := modeloDe(s.ahora())
+		if antes == "" {
+			antes = x.deAntes(s)
+		}
+		c.Motor, c.Con, c.Basta = x.personas(toca), "", nil
+		este, soltar := context.WithCancel(ctx)
+		if antes != "" && antes != toca {
+			if err := x.abrirSiEsta(ctx, toca); err != nil && ctx.Err() == nil && x.abrirSiEsta(ctx, antes) == nil {
+				reg.Warn("la red usa ya otra IA y aquí no se puede abrir todavía: mientras, contesto con la de antes", "error", err)
+				if otraVez = 0; x.esta(toca) { // está aquí y no arranca: cada intento deja un rato sin contestar
+					fallos++
+					otraVez = min(time.Duration(fallos)*un, 12*un)
+				}
+				x.suplir(antes)
+				c.Motor, c.Con, c.Basta = x.personas(antes), antes, x.hastaQue(este, s, toca, otraVez)
+			}
+		}
+		if c.Con == "" {
+			if x.abrirYa(ctx, c.Motor) != nil {
+				soltar()
+				return
+			}
+			x.suplir("")
+			antes, fallos = toca, 0
+		}
+		err := correr(ctx, c)
+		soltar()
 		switch {
 		case ctx.Err() != nil:
 		case errors.Is(err, nodo.ErrOtroModelo):

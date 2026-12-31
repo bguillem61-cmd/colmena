@@ -161,7 +161,7 @@ func quienTiene(ctx context.Context, h *http.Client, fuentes []string, max int64
 }
 
 func cuantoOcupa(ctx context.Context, h *http.Client, u string, max int64) (int64, error) {
-	if err := direccionValida(u); err != nil {
+	if err := direccionValida(u, sinCertificado(h)); err != nil {
 		return 0, err
 	}
 	ctx, fin := context.WithTimeout(ctx, plazoSaber)

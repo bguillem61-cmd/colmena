@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/descarga"
 	"colmena/interno/premios"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -123,7 +125,7 @@ type Guarda struct {
 	mu     sync.Mutex
 	mirado int64 // cuándo empezó la última vuelta en la que se preguntó a todos, en milésimas
 	por    map[string]*carrera
-	hacen  map[int]func(ms int64) bool // quiénes las necesitan, y para qué
+	hacen  map[int]necesidad // quiénes las necesitan, y para qué
 	turno  int
 	ocupa  int64
 	ultima time.Time
@@ -135,6 +137,8 @@ type Guarda struct {
 	gastos  map[string]*gasto    // de cada red, lo que se ha bajado en balde
 	redes   map[string]string    // desde qué red contestó la última vez cada dirección
 	python  chan struct{}        // comprobar una semana es pesado: una a la vez
+	apurada bool                 // queda poco sitio
+	lleno   time.Time            // cuándo se dijo que ya no cabe más
 }
 
 var reID = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -153,7 +157,7 @@ func Nueva(c Config) (*Guarda, error) {
 	if c.Cada <= 0 {
 		c.Cada = 10 * time.Minute
 	}
-	g := &Guarda{c: c, l: LimitesNormales, log: c.Registro, por: map[string]*carrera{}, hacen: map[int]func(int64) bool{}, python: make(chan struct{}, 1), mesa: clienteDeMesas(c.Local),
+	g := &Guarda{c: c, l: LimitesNormales, log: c.Registro, por: map[string]*carrera{}, hacen: map[int]necesidad{}, python: make(chan struct{}, 1), mesa: clienteDeMesas(c.Local),
 		buenas: map[string]time.Time{}, gastos: map[string]*gasto{}, redes: map[string]string{}}
 	if g.c.Dia <= 0 {
 		g.c.Dia = 24 * time.Hour
@@ -221,14 +225,19 @@ func (g *Guarda) medir() {
 	g.mu.Unlock()
 }
 
-// Necesita apunta que alguien usa estos registros. viva dice si lo que se cerró en un momento, en milésimas, está todavía por pagar o se pagó hace
-// poco: lo que no necesite nadie se borra. Hay que llamar a quitar al dejar de usarlos.
-func (g *Guarda) Necesita(viva func(ms int64) bool) (quitar func()) {
+// necesidad es lo que dice de un momento, en milésimas, alguien que usa los registros.
+type necesidad struct {
+	viva   func(ms int64) bool // está todavía por pagar o se pagó hace poco: lo que no necesite nadie se borra
+	pagada func(ms int64) bool // ya se pagó: solo se guarda por si alguien quiere repetir las cuentas, y si falta sitio es lo primero que se va. nil, nunca
+}
+
+// Necesita apunta que alguien usa estos registros. Hay que llamar a quitar al dejar de usarlos.
+func (g *Guarda) Necesita(viva, pagada func(ms int64) bool) (quitar func()) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.turno++
 	n := g.turno
-	g.hacen[n] = viva
+	g.hacen[n] = necesidad{viva, pagada}
 	return func() {
 		g.mu.Lock()
 		defer g.mu.Unlock()
@@ -238,13 +247,46 @@ func (g *Guarda) Necesita(viva func(ms int64) bool) (quitar func()) {
 
 // viva dice si alguien necesita lo de ese momento. Si aún no ha dicho nada nadie, por si acaso, sí.
 func (g *Guarda) viva(ms int64) bool {
+	l, _ := g.necesidades()
+	return len(l) == 0 || slices.ContainsFunc(l, func(n necesidad) bool { return n.viva(ms) })
+}
+
+// guarda dice si hay que tener lo que escribieron los equipos en ese momento. Es lo que más ocupa: cuando queda poco disco, lo de las semanas ya pagadas no se guarda. Otros puestos lo tienen, y la cadena, que
+// dice lo que cobró cada uno, se queda.
+func (g *Guarda) guarda(ms int64) bool {
+	l, apurada := g.necesidades()
+	return len(l) == 0 || slices.ContainsFunc(l, func(n necesidad) bool { return n.viva(ms) && !(apurada && n.pagada != nil && n.pagada(ms)) })
+}
+
+func (g *Guarda) necesidades() ([]necesidad, bool) {
 	g.mu.Lock()
-	l := make([]func(int64) bool, 0, len(g.hacen))
-	for _, f := range g.hacen {
-		l = append(l, f)
+	defer g.mu.Unlock()
+	return slices.Collect(maps.Values(g.hacen)), g.apurada
+}
+
+// verSitio mira si queda poco. Una vez que falta, así se queda hasta que se vuelva a encender: si no, se bajaría otra vez lo que se acaba de borrar.
+func (g *Guarda) verSitio() {
+	libre, err := descarga.Libre(g.c.Dir)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	poco := g.l.Total > 0 && g.ocupa > g.l.Total/10*9 || err == nil && g.l.Libre > 0 && int64(min(libre, 1<<62)) < g.l.Libre/2*3
+	if poco && !g.apurada {
+		g.apurada = true
+		g.log.Warn("queda poco disco para los registros de lo que se enseña: dejo de guardar lo que escribieron los equipos en semanas ya pagadas", "ocupan_mb", g.ocupa>>20, "libres_mb", libre>>20)
+	}
+}
+
+// avisarLleno dice, como mucho una vez por hora, que ya no se puede guardar más.
+func (g *Guarda) avisarLleno(err error) {
+	g.mu.Lock()
+	toca := g.c.Ahora().Sub(g.lleno) >= time.Hour
+	if toca {
+		g.lleno = g.c.Ahora()
 	}
 	g.mu.Unlock()
-	return len(l) == 0 || slices.ContainsFunc(l, func(f func(int64) bool) bool { return f(ms) })
+	if toca {
+		g.log.Error("SIN SITIO: este servidor no puede guardar más registros de lo que se enseña, y sin ellos sus puestos no pueden hacer esas cuentas. Hace falta más disco", "motivo", err)
+	}
 }
 
 func (g *Guarda) carrera(id string) *carrera {

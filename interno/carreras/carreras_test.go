@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -484,7 +485,7 @@ func TestSeQuitaLoPagado(t *testing.T) {
 	defer mesa.Close()
 	g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas = mesas(mesa.URL) })
 	pagado := int64(0)
-	quitar := g.Necesita(func(ms int64) bool { return ms >= pagado })
+	quitar := g.Necesita(func(ms int64) bool { return ms >= pagado }, nil)
 	escritos := func() int {
 		l, _ := filepath.Glob(filepath.Join(g.c.Dir, c.ID, premios.DRespuestas, "*"))
 		return len(l)
@@ -506,6 +507,44 @@ func TestSeQuitaLoPagado(t *testing.T) {
 	quitar()
 	if !g.viva(1) {
 		t.Error("si no lo necesita nadie en concreto, no se borra")
+	}
+}
+
+// Cuando queda poco sitio, lo primero que se va es lo que escribieron los equipos en semanas ya pagadas, y no se vuelve a bajar. Lo que está por pagar se queda. Y si aun así no cabe, se dice bien alto.
+func TestSiFaltaSitioSeVaAntesLoPagado(t *testing.T) {
+	ctx, c := t.Context(), deTresPasos(t, "una")
+	mesa := httptest.NewServer(c)
+	defer mesa.Close()
+	var dice bytes.Buffer
+	sitios := []string{mesa.URL}
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Registro = func(context.Context) []string { return sitios }, slog.New(slog.NewTextHandler(&dice, nil))
+	})
+	g.Necesita(func(int64) bool { return true }, func(ms int64) bool { return ms < 3000 })
+	escritos := func() int {
+		l, _ := filepath.Glob(filepath.Join(g.c.Dir, c.ID, premios.DRespuestas, "*"))
+		return len(l)
+	}
+	if g.Paso(ctx); escritos() != 4 {
+		t.Fatal("habiendo sitio se guarda todo", escritos())
+	}
+	g.l.Total = g.ocupa + g.ocupa/20
+	for range 3 {
+		if g.Paso(ctx); escritos() != 1 {
+			t.Fatalf("quedan %d de los que están por pagar, y es 1", escritos())
+		}
+	}
+	if n := strings.Count(dice.String(), "queda poco disco"); n != 1 || strings.Contains(dice.String(), "SIN SITIO") {
+		t.Errorf("lo dice %d veces: %s", n, &dice)
+	}
+	otra := httptest.NewServer(deTresPasos(t, "otra"))
+	defer otra.Close()
+	g.l.Total, sitios = 1, append(sitios, otra.URL)
+	for range 2 {
+		g.Paso(ctx)
+	}
+	if n := strings.Count(dice.String(), "SIN SITIO"); n != 1 {
+		t.Errorf("dice %d veces que no cabe más: %s", n, &dice)
 	}
 }
 
