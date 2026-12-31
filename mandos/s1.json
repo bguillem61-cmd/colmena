@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798681466,
-   "modo": "ya",
-   "orden": "export PIDE=98681461475; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys,os\nf=sys.argv[1]+\"/diario.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:1])\nf=sys.argv[1]+\"/repasos.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP' 25; python3 -c 'print(\"hecho 98681461475\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "efa3d238cf14516c0b3befa2f8f95f33ceddc545c02b546bfda218750d53bb0f"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798681533,
    "modo": "ya",
    "orden": "export PIDE=98681532820; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys,os\nf=sys.argv[1]+\"/diario.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, [y[:20] for y in x[\"apartados\"]])\nf=sys.argv[1]+\"/repasos.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP' 25; python3 -c 'print(\"hecho 98681532820\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "cc1177ac2f06eff5c8a8e207725b2434121109e717e116b3ed71f42c092a21a8"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798682189,
+   "modo": "ya",
+   "orden": "export PIDE=98682188773; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98682188773\")'",
+   "paquete": "mandos/s1-1798682189.tgz",
+   "sha": "1b34a56c4737ab7b29172a2f1e94cbab17dc77fce452eabe5e417c4ad652828b",
+   "firma": "f52415b8361a1487af72558b808d55704a3ae6422f69374cd72aca7e1f1fc715"
   }
  ]
 }
