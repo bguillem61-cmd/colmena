@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798681007,
-   "modo": "ya",
-   "orden": "export PIDE=98681006761; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys\nfor l in open(sys.argv[1]+\"/diario.jsonl\"): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP' 25; python3 -c 'print(\"hecho 98681006761\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "02194b672292089d5e486a0d3de06ae045b626d0ba186e9c4e6cdc9820a3cc84"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798681059,
    "modo": "ya",
    "orden": "export PIDE=98681058755; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys\nfor l in open(sys.argv[1]+\"/diario.jsonl\"): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP\ngrep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-200' 25; python3 -c 'print(\"hecho 98681058755\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "c71dc0e1fe803dec066f7244e37ff9ddd543d7f6e2052b1ea3456954b1798ff9"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798681419,
+   "modo": "ya",
+   "orden": "export PIDE=98681418383; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -2 | cut -c1-200; python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys,os\nc=json.load(open(sys.argv[1]+\"/mesa.json\")); print(c[\"id\"][:12],\"sigue\",str(c.get(\"sigue_a\"))[:12],\"minutos\",c[\"ajustes\"][\"minutos\"]); f=sys.argv[1]+\"/diario.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP' 25; python3 -c 'print(\"hecho 98681418383\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2e6de7f6b5563bf91764cf554272e16bf925355bf82a1dae501bd549e1230da2"
   }
  ]
 }
