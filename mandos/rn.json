@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798711545,
-   "modo": "ya",
-   "orden": "export PIDE=98711544575; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; cd /w/mesa/mesas/*/ 2>/dev/null; ls | head -20; f=$(ls */sucesos.jsonl sucesos.jsonl 2>/dev/null | head -1); tail -14 $f | cut -c1-210; curl -s http://127.0.0.1:8090/estado | python3 -c '\"'\"'import sys,json; d=json.load(sys.stdin); print(json.dumps(d)[:900])'\"'\"''; python3 -c 'print(\"hecho 98711544575\")'",
-   "paquete": "mandos/rn-1798711545.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "0a6e4b4029d95febabc22ee23b9769842a0811fee8986ae7a78f6ccafcee7c17"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798711641,
    "modo": "ya",
    "orden": "export PIDE=98711640641; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/mesa.log | cut -c1-200; grep -a '\"'\"'toca=\\|WARN\\|ERROR'\"'\"' /w/r/verdad/serv-a.log | tail -1 | cut -c1-420'; python3 -c 'print(\"hecho 98711640641\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798711972.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "e37b853b5486a3a730ba873f291f89b438248dc8b34231b86af9c79a4f2b6372"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798712014,
+   "modo": "ya",
+   "orden": "export PIDE=98712013957; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for s in serv-a serv-b serv-c; do echo == $s; grep -a \"2026-12-31T10:\\(0[6-9]\\|1[0-2]\\)\" /w/r/verdad/$s.log | grep -a \"epoca=0\\|propuesta\\|informe\\|publi\\|WARN\\|ERROR\\|error\" | head -14 | cut -c12-250; done' 60; python3 -c 'print(\"hecho 98712013957\")'",
+   "paquete": "mandos/rn-1798712014.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "2231e5201983f3086c23ec13ff8aa41a3d5708aa8575b790d6ff696be81a526a"
   }
  ]
 }
