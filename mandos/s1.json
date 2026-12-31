@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798677121,
-   "modo": "ya",
-   "orden": "export PIDE=98677090918; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log; grep -aE \"epoca=[0-9]+\" /w/r/verdad/serv-*.log | grep -aE \"publicadas|cobra nadie|cuentas de\" | tail -3 | cut -c1-260' 25; python3 -c 'print(\"hecho 98677090918\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "eb90635e35205be923555cfe4a8363841e5cf1d94a0812ba2fccddd15b0b7e92"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798677198,
    "modo": "ya",
    "orden": "export PIDE=98677189417; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log; grep -aE \"epoca=[0-9]+\" /w/r/verdad/serv-*.log | grep -aE \"publicadas|cobra nadie|cuentas de\" | tail -3 | cut -c1-260' 25; python3 -c 'print(\"hecho 98677189417\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "31d2adacd223db9342293120aaab14e7fb9f05f2d833f0d6da2e47598e0b455e"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798677292,
+   "modo": "ya",
+   "orden": "export PIDE=98677292044; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo aW1wb3J0IGpzb24scmUsdXJsbGliLnJlcXVlc3QgYXMgdQpkZWYgcihtLCpwKTogcmV0dXJuIGpzb24ubG9hZHModS51cmxvcGVuKHUuUmVxdWVzdCgiaHR0cDovLzEyNy4wLjAuMTo4MTAzIixqc29uLmR1bXBzKHsianNvbnJwYyI6IjIuMCIsImlkIjoxLCJtZXRob2QiOm0sInBhcmFtcyI6bGlzdChwKX0pLmVuY29kZSgpLHsiY29udGVudC10eXBlIjoiYXBwbGljYXRpb24vanNvbiJ9KSx0aW1lb3V0PTkpLnJlYWQoKSlbInJlc3VsdCJdCnByaW50KCJwcm9waW5hIixpbnQocigiZXRoX21heFByaW9yaXR5RmVlUGVyR2FzIiksMTYpLzFlOSwiZ3dlaTsgYmFzZSIsaW50KHIoImV0aF9nZXRCbG9ja0J5TnVtYmVyIiwibGF0ZXN0IixGYWxzZSlbImJhc2VGZWVQZXJHYXMiXSwxNikvMWU5KQp0PSIiLmpvaW4ob3BlbihmIi93L3IvdmVyZGFkL3NlcnYte3N9LmxvZyIpLnJlYWQoKSBmb3IgcyBpbiAiYWIiKQpmb3IgbCBpbiB0LnNwbGl0bGluZXMoKToKICAgIG09cmUuc2VhcmNoKHIndHg9KDB4WzAtOWEtZl17NjR9KScsbCkKICAgIGlmIG06CiAgICAgICAgeD1yKCJldGhfZ2V0VHJhbnNhY3Rpb25SZWNlaXB0IixtWzFdKTsgZz1pbnQoeFsiZ2FzVXNlZCJdLDE2KTsgcD1pbnQoeFsiZWZmZWN0aXZlR2FzUHJpY2UiXSwxNik7IHByaW50KHJlLnNlYXJjaChyJ21zZz0iPyhbXiJdKiknLGwpWzFdWzo0MF0scmUuc2VhcmNoKHInZXBvY2E9XGQrJyxsKVswXSwiZ2FzIixnLCJhIixyb3VuZChwLzFlOSwzKSwiZ3dlaSA9IixnKnAvMWUxOCkK | base64 -d | python3 -' 30; python3 -c 'print(\"hecho 98677292044\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "16417cf9c19f6de80b8921db9286210802eab4714849e6a6a18f1c1d85bfc77d"
   }
  ]
 }
