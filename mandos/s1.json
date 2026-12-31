@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798680949,
-   "modo": "ya",
-   "orden": "export PIDE=98680949175; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cut -c1-170 $(ls -d /w/serv/a/*/mesas/propia)/diario.jsonl 2>/dev/null | tail -4' 25; python3 -c 'print(\"hecho 98680949175\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "cc5a33e058facaa9a2451515240ea7ebc00dac9a3f7d379d169528d9e5280cd1"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798681007,
    "modo": "ya",
    "orden": "export PIDE=98681006761; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys\nfor l in open(sys.argv[1]+\"/diario.jsonl\"): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP' 25; python3 -c 'print(\"hecho 98681006761\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798681166.tgz",
    "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
    "firma": "9d710c47108614d2cd181029353c9b8db5c3b857dc5f5529cba592c061a5f2a7"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798681217,
+   "modo": "ya",
+   "orden": "export PIDE=98681216659; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-240' 25; python3 -c 'print(\"hecho 98681216659\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c71dc0e1fe803dec066f7244e37ff9ddd543d7f6e2052b1ea3456954b1798ff9"
   }
  ]
 }
