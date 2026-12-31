@@ -59,3 +59,17 @@ func TestSeAprendenPuertasMientrasTodoVaBien(t *testing.T) {
 		t.Error("sin la nuestra no pregunta a la de fuera: ", b.Puertas())
 	}
 }
+
+// Una puerta que en el Registro no ve a nadie más que a sí misma vuelve a mirar enseguida, y no una hora después.
+func TestUnaPuertaSolaVuelveAMirarPronto(t *testing.T) {
+	const yo = "a.ejemplo.org"
+	for _, x := range []struct {
+		l    []string
+		yo   string
+		toca time.Duration
+	}{{nil, yo, 2 * time.Minute}, {nil, "", 2 * time.Minute}, {[]string{"https://" + yo}, yo, 2 * time.Minute}, {[]string{"https://" + yo, "https://b.ejemplo.org"}, yo, time.Hour}, {[]string{"https://b.ejemplo.org"}, "", time.Hour}} {
+		if n := cadaRegistro(x.l, x.yo, false); n != x.toca {
+			t.Errorf("con %v, siendo %q, mira cada %v y tocaba %v", x.l, x.yo, n, x.toca)
+		}
+	}
+}

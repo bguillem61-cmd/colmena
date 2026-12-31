@@ -245,6 +245,12 @@ func Nuevo(c Config) (*Puerta, error) {
 // Dir es la dirección con la que firma esta puerta.
 func (p *Puerta) Dir() string { return p.dir }
 
+// OtrasPuertas son unas cuantas de las que se han presentado a esta y siguen contestando.
+func (p *Puerta) OtrasPuertas() []string {
+	l := p.quienes.Puertas()
+	return l[:min(len(l), 12)]
+}
+
 func (p *Puerta) ahora() time.Time { return p.c.Ahora() }
 
 func (p *Puerta) turno() uint64 {

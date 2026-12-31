@@ -22,6 +22,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"colmena/interno/app"
 	"colmena/interno/asiento"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
@@ -411,6 +412,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.registradas.conPuerta(s.puerta)
 	s.abrirCustodia()
 	s.abrirAprendido()
 	s.abrirExamenes()
@@ -938,7 +940,7 @@ func leerCampanaDe(b []byte) (c tipos.Campana, err error) {
 
 // abrirPuesto une la pieza de los puestos (interno/asiento) con el servidor.
 func abrirPuesto(c confPuesto) (piezaPuesto, error) {
-	a, err := asiento.Nuevo(asiento.Config{Clave: c.clave, Red: c.red, Datos: c.datos, Reglas: c.reglas, Vigencias: c.vigencias,
+	a, err := asiento.Nuevo(asiento.Config{Clave: c.clave, Red: c.red, Datos: c.datos, Reglas: c.reglas, Vigencias: c.vigencias, Memoria: app.MemoriaTotal(),
 		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, CerrarVacias: c.vacias, Carreras: c.carreras, Traer: c.traer, Registro: c.registro})
 	if err != nil {
 		return nil, err // un *Asiento nulo dentro de la interfaz parecería un puesto que funciona

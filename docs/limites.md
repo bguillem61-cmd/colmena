@@ -112,6 +112,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 
 ## Quién contesta
 
+- Si el ordenador que contesta se reinicia con tu pregunta a medias, como cuando se ponen los parches de cada día, puedes esperar hasta tres minutos antes de que el programa te pida que
+  lo intentes otra vez. Al repetirla, contesta en segundos.
 - Cualquiera puede ofrecerse a contestar. El nombre, el contacto y el país los escribe él: no comprobamos quién es, ni qué IA
   usa, ni qué hace con lo que lee. La página lo dice antes de la primera pregunta a cada uno, y eliges tú.
 - Si dos nombres se leen casi igual se marcan los dos, porque no sabemos cuál es el bueno. Quien quiera molestar puede hacer que
@@ -204,8 +206,8 @@ cualquiera:
 
 - Solo se puede desde Linux y con una tarjeta de NVIDIA de 24 GB ([qué hace falta](ensenar.md)). Con las de 12 GB va diez veces más lento, y está apagado.
 - Hasta hoy solo han enseñado ordenadores alquilados por nosotros, nunca gente que no se conoce. Con la IA grande, seis a la vez como mucho.
-- **Cien ordenadores a la vez lo hemos probado por internet, pero con una IA diminuta.** El programa, los servidores y los contratos eran los de verdad; la cadena, nuestra. A los 22 minutos había 98
-  dentro a la vez unos 28 minutos, y luego doscientos, solo tres. De 2.071 entregas no llegó tarde ninguna, y una semana se pagó a 99 cuentas. Apagamos de golpe 33 y después la mesa que mandaba: otra tomó el mando a los 33
+- **Cien ordenadores a la vez lo hemos probado por internet, pero con una IA diminuta.** El programa, los servidores y los contratos eran los de verdad; la cadena, nuestra. Los cien
+  estuvieron dentro unos 28 minutos, y doscientos, solo tres. De las primeras 2.071 entregas no llegó tarde ninguna, y una semana se pagó a 99 cuentas. Apagamos de golpe 33 y después la mesa que mandaba: otra tomó el mando a los 33
   segundos y los demás no perdieron ninguna entrega. Con entregas de 19 MB, que es lo que pesan con la IA grande, lo hemos medido con 17 equipos.
 - **El primer día puede tocarte esperar.** En cada paso de 15 minutos entran ocho ordenadores nuevos como mucho y, desde que hay 16 con trabajo comprobado, la mitad de los que
   haya. Si llegan cien a la vez a una carrera recién abierta, los últimos esperan unas dos horas (calculado). Mientras, el programa dice que espera su turno. Pasa en cada carrera nueva.

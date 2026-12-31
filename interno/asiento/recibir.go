@@ -243,17 +243,18 @@ func (a *Asiento) admisible(ctx context.Context, o *libro.Objeto, ms int64, byte
 		if futuras >= maxAltasNodo {
 			return 0, no(http.StatusTooManyRequests, "muchas", "Ese ordenador ha pedido demasiados cambios seguidos.").en(time.Minute)
 		}
-		if !a.yaTrabaja(o.Alta.Cuenta, o.Turno) {
-			if err := a.hayDisco(true); err != nil {
-				return 0, err
-			}
-			que, tope := "altas", int64(a.l.AltasTurno)
-			if conocido { // encender, apagar o cambiar de cuenta: también se guarda para siempre
-				que, tope = "cambios de alta", tope*cambiosPorAlta
-			}
-			if !a.cuotas.deja(actual, que, 1, tope) {
-				return 0, no(http.StatusTooManyRequests, "lleno", "Se están dando de alta demasiados ordenadores a la vez. Prueba dentro de un rato.").en(5 * time.Minute)
-			}
+		trabaja := a.yaTrabaja(o.Alta.Cuenta, o.Turno)
+		que, tope := "altas", a.topeAltas(trabaja)
+		if conocido { // encender, apagar o cambiar de cuenta: también se guarda para siempre
+			que, tope = "cambios de alta", tope*cambiosPorAlta
+		}
+		if trabaja { // con su propio sitio. Pero con tope: basta con haber cobrado una semana, y una cuenta puede aceptar todos los ordenadores que quiera
+			que += " de quien ya trabaja"
+		} else if err := a.hayDisco(true); err != nil {
+			return 0, err
+		}
+		if !a.cuotas.deja(actual, que, 1, tope) {
+			return 0, no(http.StatusTooManyRequests, "lleno", "Se están dando de alta demasiados ordenadores a la vez. Prueba dentro de un rato.").en(5 * time.Minute)
 		}
 		return epoca, nil
 
@@ -599,6 +600,82 @@ type discoVisto struct {
 
 // diasDeNuevos son los DIA que tiene que durar, como poco, el disco de un servidor aunque una avalancha de ordenadores nuevos entregue todo lo que se les deja.
 const diasDeNuevos = 20
+
+const (
+	memoriaPorAlta = 700 // bytes que ocupa cada una en cada puesto, contando lo que la memoria tiene de más: 469 medidos el 31-12-2026
+	diasDeAltas    = 40  // los DIA en los que se reparte el sitio que queda cuando ya ocupan su parte
+	altasDeSobra   = 8   // cuántas veces más se cogen de quien ya tiene trabajo pagado
+)
+
+// topeAltas son las altas nuevas que se cogen en un turno: las normales hasta que entre todas ocupan su parte de la memoria del servidor, un dieciseisavo, y desde ahí cada vez menos, sin pasar nunca del doble. Para quien
+// ya tiene trabajo pagado hay sitio aparte, con una parte el doble de grande: lo que llene gente nueva no le frena. Las altas se guardan siempre y se cargan enteras al arrancar: con el tope normal, unos pocos mensajes
+// por segundo llenaban en un día la memoria de un servidor de 1 GB con tres puestos, y ya no se volvía a levantar.
+func (a *Asiento) topeAltas(trabaja bool) int64 {
+	normal, parte := int64(a.l.AltasTurno), a.c.Memoria/16
+	if trabaja {
+		normal, parte = normal*altasDeSobra, parte*2
+	}
+	if normal <= 0 || parte <= 0 {
+		return normal // sin tope, o sin saber la memoria que hay
+	}
+	a.altasMu.RLock()
+	n := int64(a.altas.Cuantas())
+	a.altasMu.RUnlock()
+	a.vecMu.Lock()
+	puestos := int64(1 + len(a.vecinos)) // los de este servidor comparten la memoria, y cada uno tiene las suyas
+	a.vecMu.Unlock()
+	cada := memoriaPorAlta * puestos
+	if n*cada < parte {
+		return normal
+	}
+	a.problema("muchas_altas", "las altas de ordenadores ya ocupan su parte de la memoria de este servidor: las nuevas entran despacio. Si es gente de verdad, hace falta más memoria", nil)
+	turnos := max(1, diasDeAltas*a.c.Red.Perfil.Dia/(int64(a.c.Red.Perfil.RondasTurno)*azar.Periodo))
+	return min(normal, max(1, (2*parte-n*cada)/cada/(turnos*(1+cambiosPorAlta)))) // 1 y no 0, que sería no poner tope
+}
+
+// altasQueCaben se cargan como mucho al arrancar: las que ocupan la mitad de la memoria con tres puestos en el servidor. 0 = no se sabe. Con los topes de arriba no se llega nunca; es por si el servidor se
+// cambia por uno más pequeño: vale más un puesto que contesta y no firma cuentas que un servidor que no arranca.
+func (a *Asiento) altasQueCaben() int {
+	return int(a.c.Memoria / 2 / (memoriaPorAlta * tipos.NumPuestos / 3))
+}
+
+// cargarAltas las lee del disco, sin las que ya no hacen falta para ninguna época que siga aquí.
+func (a *Asiento) cargarAltas() error {
+	altas, fuera, err := a.alm.leerAltas(a.altasQueCaben())
+	if err != nil {
+		return err
+	}
+	altas.Olvidar(a.altasDesde())
+	a.altasMu.Lock()
+	a.altas, a.altasFuera = altas, fuera
+	a.altasMu.Unlock()
+	a.altasV.Add(1)
+	a.faltanAltas()
+	return nil
+}
+
+// altasDesde es el primer turno de la primera época cuyos mensajes no se han borrado: nadie pide ya las altas que dejaron de valer antes.
+func (a *Asiento) altasDesde() uint64 {
+	e := uint32(0)
+	for ; ; e++ {
+		if s, hay, err := a.alm.epoca(e); err != nil || !hay || !s.Borrada {
+			break
+		}
+	}
+	desde, _ := a.r.Turnos(e)
+	return desde
+}
+
+// faltanAltas dice si alguna no cupo al arrancar. Así no se firman cuentas ni se frenan las de otros: saldrían mal, y a alguien no se le pagaría.
+func (a *Asiento) faltanAltas() bool {
+	a.altasMu.RLock()
+	n := a.altasFuera
+	a.altasMu.RUnlock()
+	if n > 0 {
+		a.problema("altas_fuera", fmt.Sprintf("a este servidor le falta memoria: no caben %d altas de ordenadores. Sigue contestando, pero no firma cuentas hasta que tenga más", n), nil)
+	}
+	return n > 0
+}
 
 // topeNuevos es lo que pueden ocupar en un turno, entre todos, quienes todavía no tienen trabajo pagado: lo normal, o menos si el disco es pequeño. Las primeras seis semanas de una red no lo tiene nadie, y cuando
 // queda poco disco no se guarda nada de ordenadores nuevos: con el tope normal, que son 9 GB al día por cada puesto, una avalancha llenaba en medio día los servidores de 25 GB, que llevan tres, y dejaba a todos sin

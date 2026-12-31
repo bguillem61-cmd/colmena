@@ -334,7 +334,9 @@ red silla accion enviar accion-version.json     # cuando «red silla accion ver�
 
 `python3 despliegue/ensayo.py mirar`. Avisa si algo no contesta desde fuera, si un servidor no ha aplicado la última orden, si a un puesto le
 pasa algo, si el dinero de las comisiones no llega hasta el final o ya casi no queda para entregar pagos y recargas, y si la orden vigente está a
-punto de caducar (90 días).
+punto de caducar (90 días). También si en una red nadie lleva una carrera, y **si a un servidor se le acaba el disco o la memoria**: a partir del 70 % escribe «SE QUEDA SIN DISCO» o «SE QUEDA SIN MEMORIA» y la orden
+exacta que lo arregla, para copiarla tal cual (`python3 despliegue/nube.py agrandar b …`). Hay que hacerlo ese día: con menos de 4 GB libres un puesto ya no admite a gente nueva, y con menos de 1, a nadie. La clave con la que se lo
+pregunta nace sola en `$RED_SECRETOS/mirar.hex`; solo deja leer.
 
 **Los parches de Ubuntu se ponen solos** cada mañana, entre las 6 y las 7 (hora UTC), cada servidor a un minuto distinto; el primer día, en la primera hora. Si tocan algo que usa el programa, lo vuelven a arrancar: unos
 cinco segundos sin contestar, y en el que lleva la IA, lo que tarde en cargarla. Se ha visto en dos servidores de verdad y se ha medido en una máquina virtual. No se quita: sin parches sería peor, y los otros dos siguen.

@@ -75,6 +75,10 @@ func (a *Asiento) podar(ctx context.Context) error {
 			return err
 		}
 		a.reg.Info("mensajes antiguos borrados", "epoca", e, "cuantos", n)
+		desde := a.altasDesde()
+		a.altasMu.Lock()
+		a.altas.Olvidar(desde)
+		a.altasMu.Unlock()
 	}
 	return nil
 }

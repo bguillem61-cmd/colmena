@@ -618,10 +618,15 @@ func (m *almacen) delTurno(t uint64, tipo string, copiados bool) (ids []string) 
 	return ids
 }
 
-func (m *almacen) leerAltas() (*libro.Altas, error) {
-	a := libro.NuevasAltas()
-	err := m.db.View(func(tx *bolt.Tx) error {
+// leerAltas carga las altas finales, pero no más de las que caben (0 = todas), y dice cuántas se quedan fuera.
+func (m *almacen) leerAltas(caben int) (a *libro.Altas, fuera int, err error) {
+	a = libro.NuevasAltas()
+	err = m.db.View(func(tx *bolt.Tx) error {
 		return tx.Bucket(bAltas).ForEach(func(k, _ []byte) error {
+			if caben > 0 && a.Cuantas() >= caben {
+				fuera++
+				return nil
+			}
 			var g registro
 			hay, err := m.leerFicha(tx, k, &g)
 			if err != nil {
@@ -633,7 +638,7 @@ func (m *almacen) leerAltas() (*libro.Altas, error) {
 			return nil
 		})
 	})
-	return a, err
+	return a, fuera, err
 }
 
 // --- Azar ---

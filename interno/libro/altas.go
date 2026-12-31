@@ -9,6 +9,22 @@ import (
 // Altas guarda las altas finales de cada ordenador, por orden de su primer turno.
 type Altas struct {
 	por map[common.Address][]*Objeto
+	n   int
+}
+
+// Cuantas hay aquí, entre todos los ordenadores.
+func (a *Altas) Cuantas() int { return a.n }
+
+// Olvidar quita de aquí las que ya no valían al empezar ese turno, porque su ordenador había mandado otra después. Dice cuántas. La que vale se queda siempre, tenga los años que tenga.
+func (a *Altas) Olvidar(turno uint64) (quitadas int) {
+	for n, l := range a.por {
+		if i := sort.Search(len(l), func(i int) bool { return l[i].Turno > turno }); i > 1 {
+			a.por[n] = append([]*Objeto(nil), l[i-1:]...)
+			quitadas += i - 1
+		}
+	}
+	a.n -= quitadas
+	return quitadas
 }
 
 func NuevasAltas() *Altas { return &Altas{por: map[common.Address][]*Objeto{}} }
@@ -23,6 +39,7 @@ func (a *Altas) Poner(o *Objeto) {
 		}
 		return
 	}
+	a.n++
 	l = append(l, nil)
 	copy(l[i+1:], l[i:])
 	l[i] = o

@@ -459,6 +459,16 @@ def decidir(permitir, vetar, sin_cumplir=False):
     return fich
 
 
+def clave_de_mirar():
+    """Con ella se pide a cada servidor cuánto disco y memoria le quedan y su registro («red diagnostico»). No deja entrar en él ni cambiar nada. Nace aquí la primera vez."""
+    d, f = S / "mirar", S / "mirar.hex"
+    cuenta = json.loads(corre(RED, "claves", "--id", "mirar", "--datos", d))["servicio"]
+    if not f.exists():
+        f.touch(mode=0o600)
+        f.write_text(json.loads((d / "claves.json").read_text())["servicio"])
+    return cuenta, f
+
+
 def base_orden():
     """Todo lo que lleva la orden menos su número, para quién es y las averías."""
     c, v, hay = conf(), leer("vigente.json", {}), altas()
@@ -477,6 +487,7 @@ def base_orden():
                             *(["--nombres", ",".join([f"{i}.{c['dominio']}", *nombres(hay[i]["ip"])])] if c["dominio"] else [])]
             # Cada servidor pide solo los puestos que queden libres, con las carteras que haya en la carpeta «carteras» de sus datos.
             o["args"][i] += ["--pedir-sillas", *(["--cerrar-vacias"] if c.get("cerrar_vacias") else [])]  # lo segundo, solo si mirar avisa de un atasco y se decide
+            o["args"][i] += ["--administradores", clave_de_mirar()[0]]
     for i, a in hay.items():
         if b := recuperadas(i, a):
             n = f"{sha(b)[:16]}-llaves-{i}.json"
@@ -605,6 +616,26 @@ def orden(simulacros, firman, primero, permitir=(), vetar=(), sin_cumplir=False)
     print("Falta mirar el conjunto: ensayo.py mirar")
 
 
+LLENO = 70  # por ciento. Con menos de 4 GB libres un puesto ya no admite a gente nueva, y con menos de 1, a nadie
+
+
+def lo_que_queda(i, perfil):
+    """Avisa de que a un servidor se le acaba el disco o la memoria, y de qué orden lo arregla, mientras todavía funciona."""
+    r = subprocess.run([RED, "diagnostico", "--red", str(D / f"red-{perfil}.json"), "--puerta", direcciones(i)[0], "--clave-fichero", str(clave_de_mirar()[1])], capture_output=True, text=True)
+    try:
+        m = json.JSONDecoder().raw_decode(r.stdout)[0]["maquina"]
+        usa = {q: round(100 - 100 * m[q + "_libre"] / m[q]) for q in ("disco", "memoria")}
+    except (ValueError, KeyError, TypeError, ZeroDivisionError):
+        return [f"{i}: no dice cuánto disco y memoria le quedan. Si contesta, le falta la clave con la que se le pregunta, o lleva un programa anterior al 31-12-2026: da otra orden, ensayo.py orden"]
+    print(f"{i} usa el {usa['disco']} % de su disco ({m['disco'] / 1024:.0f} GB) y el {usa['memoria']} % de su memoria ({m['memoria'] / 1024:.1f} GB)")
+    if not (mal := [q for q in usa if usa[q] >= LLENO]):
+        return []
+    plan = nube.siguiente(i) if i in conf()["servidores"] else ""
+    haz = f"Agrándalo hoy, tarda un minuto y no se pierde nada: python3 despliegue/nube.py agrandar {i} {plan}" if plan else \
+        "En su empresa no se agranda con una orden: hay que pasar sus puestos a un servidor mayor (PASOS.md, «De tres servidores a cinco»)"
+    return [f"{i}: SE QUEDA SIN {' NI '.join(q.upper() for q in mal)}: " + " y ".join(f"usa el {usa[q]} % de su {q} y le quedan {m[q + '_libre'] / 1024:.1f} GB" for q in mal) + f". Si se acaba, ese servidor deja de funcionar. {haz}"]
+
+
 def sin_ensenar(perfil, hay):
     """Si quien venga a enseñar a la IA no tendría nada que hacer en esa red, por qué. Vacío = hay una carrera, o todavía no toca."""
     red = json.loads((D / f"red-{perfil}.json").read_text())
@@ -651,6 +682,8 @@ def mirar():
                 pass  # ya está dicho arriba que no contesta
     if perfil and hay and (x := sin_ensenar(perfil, hay)):
         avisos.append(x)
+    if perfil:
+        avisos += [x for i in hay for x in lo_que_queda(i, perfil)]
     if perfil and hay:
         # Lo mismo que calculan los puestos, para cada cartera y hasta el final del ensayo, o para un año. En la prueba cerrada solo cobramos nosotros.
         r = subprocess.run([RED, "repartir-comision", "--mirar", "--rpc", ",".join(RPC), "--red", str(D / f"red-{perfil}.json"),
