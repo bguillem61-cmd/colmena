@@ -26,18 +26,31 @@ if "cuerpo" in x:  # una orden firmada: dentro dice dónde está el red.json
     x = json.loads(pide(json.loads(base64.urlsafe_b64decode(x["cuerpo"] + "=="))["red"]["url"]))
 semana = 7 * x["perfil"]["dia"]
 print(f"Red {x['contratos']['liquidador']}, perfil {x['perfil']['nombre']}, una semana dura {semana} s, por enseñar {x['perfil'].get('ensenar')}")
-mesas = set()
 for u in x["puertas"]:
     try:
         paso(f"{u} contesta y su certificado vale", pide(u + "/v1/salud") == b"ok")
-        mesas |= set(json.loads(pide(u + "/v1/mesas"))["mesas"])
     except OSError as e:
         paso(f"{u} contesta y su certificado vale", False, e)
-paso("las puertas dicen dónde está la mesa de la carrera", mesas, mesas)
-for m in mesas:
-    c = json.loads(pide(m + "/config"))
+
+
+def abierta():
+    """La mesa que está en marcha, según las puertas. Entre una semana y la siguiente pasan unos minutos sin ninguna."""
+    for u in x["puertas"]:
+        try:
+            for m in json.loads(pide(u + "/v1/mesas"))["mesas"]:
+                return m, json.loads(pide(m + "/config"))
+        except (OSError, ValueError):
+            pass
+
+
+fin, c = time.time() + 420, None
+while time.time() < fin and not (c := abierta()):
+    time.sleep(5)
+paso("las puertas dicen dónde está la mesa de una carrera, y contesta", c)
+if c:
+    m, c = c
     a = c.get("ajustes", c)
-    print(f"        {m}: " + json.dumps({k: v for k, v in a.items() if k in ("segundos", "plazo", "formato", "respuestas", "max_fichas", "huecos", "minutos", "pasos", "acaba", "hasta")}, ensure_ascii=False))
+    print(f"        {m}: " + json.dumps({k: v for k, v in {**c, **a}.items() if not isinstance(v, (dict, list)) and k not in ("clave",)}, ensure_ascii=False)[:1500])
     paso(f"cada paso dura {a.get('segundos')} s: caben varios en una semana de {semana} s", a.get("segundos") and a["segundos"] * 4 <= semana, json.dumps(c, ensure_ascii=False)[:900])
 with tempfile.TemporaryDirectory() as d:
     f = pathlib.Path(d) / "red.json"
