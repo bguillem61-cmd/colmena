@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "v1",
-   "numero": 1798685449,
-   "modo": "ya",
-   "orden": "export PIDE=98685448918; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira sigue puerta --lineas 3; python3 -c 'print(\"hecho 98685448918\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "7e45bef164e8a07b41b694c1dc2e3b8b972deb6673e3b30f562356fa5e23ebd0"
-  },
-  {
-   "nombre": "v1",
    "numero": 1798687699,
    "modo": "ya",
    "orden": "export PIDE=98687698748; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira puerta sigue --lineas 2; python3 -c 'print(\"hecho 98687698748\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "c15dc25918adc12bc704efa37a34fd1359e1e42353b714849643c886fa21fd62"
+  },
+  {
+   "nombre": "v1",
+   "numero": 1798688163,
+   "modo": "ya",
+   "orden": "export PIDE=98688163383; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'RED_DATOS=/w/comprueba timeout 70 red comprobar --red /w/red/red.json --epoca 8 > /tmp/c8.txt 2>&1; echo \"sale $?\"; tail -22 /tmp/c8.txt | cut -c1-260' 90; python3 -c 'print(\"hecho 98688163383\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "14eee449bc5b39a1d2f6067c59bd3986079f993713c6b386aaa0d3a8759ac35f"
   }
  ]
 }
