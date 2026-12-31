@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798676604,
-   "modo": "ya",
-   "orden": "export PIDE=98676603639; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -8 | cut -c1-600; tail -2 /w/resultados/c3.txt | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98676603639\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "946af68b226e3226ba9f2eccd8bf2743e0ef3ae86f8d2e5b40abf2de54133792"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798676665,
    "modo": "ya",
    "orden": "export PIDE=98676660088; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -5 | cut -c1-600; tail -2 /w/resultados/c3.txt | cut -c1-300; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; ps aux --sort=-%cpu | head -5 | cut -c1-160; du -sh /w/pc/triton /w/pc/inductor; date -u' 30; python3 -c 'print(\"hecho 98676660088\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b1e81871e912f6da85fc8b0ccdcb0fcbee4615705a8626edf46a945f3aa79ff2"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798676950,
+   "modo": "ya",
+   "orden": "export PIDE=98676949922; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/ensena/registro.txt | cut -c1-300; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/ensena/ensenar/registro.txt | tail -12 | cut -c1-300; date -u; dmesg 2>/dev/null | tail -3; cat /sys/fs/cgroup/memory.events; cat /sys/fs/cgroup/memory.peak' 30; python3 -c 'print(\"hecho 98676949922\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "bf7a23ea9325b28f29369e25d455a73fda8363bbbb40d89218162d87aa809241"
   }
  ]
 }
