@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r3",
-   "numero": 1798708261,
-   "modo": "ya",
-   "orden": "export PIDE=98708254089; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo viva; nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader; nproc; free -g | sed -n 2p; df -h /w | tail -1'; python3 -c 'print(\"hecho 98708254089\")'",
-   "paquete": "mandos/r3-1798708261.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "f5268a1f608f8d321e2642b5874ec6dbecb7da2bd583fc76a47debc49195f25a"
-  },
-  {
-   "nombre": "r3",
    "numero": 1798708306,
    "modo": "ya",
    "orden": "export PIDE=98708305584; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py lanza baja -- bash -c 'mkdir -p /w/pesos; for i in 1 2 3 4 5 6 7 8; do curl -fsSL -C - --retry 3 -o /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf && break; sleep 5; done; sha256sum /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf | cut -c1-64; ls -la /w/pesos'; python3 -c 'print(\"hecho 98708305584\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r3-1798708458.tgz",
    "sha": "2b59ceb3d96e3c98569c58661391813f0d27668d6816dd45c9ddb11b23bd650e",
    "firma": "0f1432b901d94ea000e8425dd70eb90cd202870f6add2cea98e99ffe08d37609"
+  },
+  {
+   "nombre": "r3",
+   "numero": 1798708517,
+   "modo": "ya",
+   "orden": "export PIDE=98708506686; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1; tail -2 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708506686\")'",
+   "paquete": "mandos/r3-1798708517.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "44fdf02362739c7e4fc294432043d2d7b7367a01d13c5d82ec2d6c4620f0e564"
   }
  ]
 }
