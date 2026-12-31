@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q1",
-   "numero": 1798694473,
-   "modo": "ya",
-   "orden": "export PIDE=98694472959; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 4; python3 -c 'print(\"hecho 98694472959\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "99a9c021c4aacdb9fd712f281277ca483c63676c6a041cd236f1616acaf147b9"
-  },
-  {
-   "nombre": "q1",
    "numero": 1798694646,
    "modo": "ya",
    "orden": "export PIDE=98694635661; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 4; python3 -c 'print(\"hecho 98694635661\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "cb2613f83b5762d99989fa791be7c04b32cc7a982dc15d140ec4da87bf6a4460"
+  },
+  {
+   "nombre": "q1",
+   "numero": 1798696249,
+   "modo": "ya",
+   "orden": "export PIDE=98696237115; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696237115\")'",
+   "paquete": "mandos/q1-1798696249.tgz",
+   "sha": "446d2f6964a6185179ef7ce17876965d693b4451237f7d0e27a2ba0de2a6fdbf",
+   "firma": "a1f15a5add08fb85ffa52f4807dbc5ef4fabee7c1995fa2efa8dfac3873bd06a"
   }
  ]
 }
