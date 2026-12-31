@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798686192,
-   "modo": "ya",
-   "orden": "export PIDE=98686191672; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -la /w/serv/a/ | cut -c1-120; cat /w/serv/a/decisiones.json | cut -c1-600; echo; tail -6 /w/r/verdad/serv-a.log | cut -c1-300; date -u' 25; python3 -c 'print(\"hecho 98686191672\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "c16519a6c323e5daf428ec642b305ed73cf5f96004a8f05b1e884a0400e43b47"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798686245,
    "modo": "ya",
    "orden": "export PIDE=98686239919; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"firm|permit|decid|anunci|repit|examen\" /w/r/verdad/serv-?.log | grep -av \"coinciden con las\" | tail -4 | cut -c1-360' 25; python3 -c 'print(\"hecho 98686239919\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "d63be531b4fb26eb8c397266a91f840de7e60294e6a5ef61e0690eccf9bcf83a"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798686464,
+   "modo": "ya",
+   "orden": "export PIDE=98686452171; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in 1 2 3; do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones | cut -c1-1200; echo; done; ps -eo pid,etimes,args | grep -E '\"'\"'premios|enjambre.cadena'\"'\"' | grep -v grep | cut -c1-160' 25; python3 -c 'print(\"hecho 98686452171\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ae265bd1dfa4482190e41d1eeff140a4e0d717ebeee4ca0e3540170cd7378dde"
   }
  ]
 }
