@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r4",
-   "numero": 1798708434,
-   "modo": "ya",
-   "orden": "export PIDE=98708427306; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1; red --version'; python3 -c 'print(\"hecho 98708427306\")'",
-   "paquete": "mandos/r4-1798708434.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "f29ea093afc6908a7a1554f91ad886ff36f6f693199afef39cebf6b94d7f7183"
-  },
-  {
-   "nombre": "r4",
    "numero": 1798708509,
    "modo": "ya",
    "orden": "export PIDE=98708505091; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/ensena; [ -f /w/ensena/cartera.json ] || cp cartera.json /w/ensena/; chmod 600 /w/ensena/cartera.json; for i in $(seq 80); do [ $(stat -c %s /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf 2>/dev/null || echo 0) = 22360456160 ] && break; sleep 2; done; for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; tail -3 /w/r/verdad/baja.log | cut -c1-90; red ensena --puede --datos /w/ensena' 170; python3 maquina.py lanza calienta-mesa -- red mesa --abrir --url http://127.0.0.1:9500 --si --datos /w/calienta -- --segundos 120 --plazo 300; python3 maquina.py sh 'for i in $(seq 40); do curl -fs http://127.0.0.1:9500/config >/dev/null && break; sleep 2; done; echo mesa' 100; python3 maquina.py lanza calienta -- red ensena --mesa http://127.0.0.1:9500 --si --una --datos /w/ensena; python3 -c 'print(\"hecho 98708505091\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r4-1798708663.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "7285a053a91ca699edca61e14d7eddd67d00745b538e62dfa5b3a9643902cdd7"
+  },
+  {
+   "nombre": "r4",
+   "numero": 1798708789,
+   "modo": "ya",
+   "orden": "export PIDE=98708783862; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708783862\")'",
+   "paquete": "mandos/r4-1798708789.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "e400b41aa94ab94a81a352d5c4b20aff945d50b6efb17222d8a99fa7abab08fd"
   }
  ]
 }
