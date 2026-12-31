@@ -72,7 +72,8 @@ type Ensenador struct {
 	// Los exámenes que se han intentado, por semana, y hasta cuándo no se intenta otro. Solo los toca Correr.
 	examenes  map[uint32]int
 	noExamino time.Time
-	noPudo    int // cuántas veces seguidas ha dicho que no puede, sin entregar nada entre medias. También solo de Correr
+	bajo      *bajandoExamen // lo que se está bajando para examinar. También solo de Correr
+	noPudo    int            // cuántas veces seguidas ha dicho que no puede, sin entregar nada entre medias. También solo de Correr
 
 	mu      sync.Mutex
 	e       Estado
@@ -494,7 +495,7 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 			parado, sigue = true, false
 			x.fase(Parando, "Entrego lo que tengo hecho y paro.")
 		case <-examen:
-			if x.tocaExamen(ctx) != nil {
+			if e := x.tocaExamen(ctx); e != nil && x.listo(ctx, e) { // mientras se baja lo que hay que examinar, se sigue enseñando
 				parado, medias, sigue = true, true, false
 				x.fase(Parando, "Entrego lo que tengo hecho: toca ponerle nota a la IA.")
 				x.cfg.Registro.Printf("dejo un rato la carrera %s: me toca examinar a la IA", mesas[0].Carrera[:12])

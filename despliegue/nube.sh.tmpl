@@ -81,8 +81,31 @@ RestartSec=20
 [Install]
 WantedBy=multi-user.target
 J
+# Lo que falte se baja por detrás y se repite en cada arranque hasta que esté: el almacén de Ubuntu a veces se atasca, y el servidor no tiene que
+# esperarlo. Con lo que ya trae la imagen puede empezar.
+cat > /opt/red/paquetes.sh <<'J'
+#!/bin/bash
+export DEBIAN_FRONTEND=noninteractive
+a() { timeout $1 apt-get -y -q -o DPkg::Lock::Timeout=300 "${@:2}"; }; P=(nftables ca-certificates libgomp1 unattended-upgrades)
+for i in 1 2 3 4 5 6 7 8; do
+  dpkg --configure -a; dpkg -s "${P[@]}" >/dev/null 2>&1 && exit 0
+  a 300 update; a 300 install -d "${P[@]}" && a 1800 install "${P[@]}" && exit 0; sleep $((i*15))
+done; exit 1
+J
+chmod 0755 /opt/red/paquetes.sh
+cat > /etc/systemd/system/red-paquetes.service <<'J'
+[Unit]
+Description=Paquetes que necesita el servidor de la red
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/opt/red/paquetes.sh
+[Install]
+WantedBy=multi-user.target
+J
+command -v nft >/dev/null || /opt/red/paquetes.sh
 # 80 y 443, y 8080 para la mesa de la carrera en la que se enseña al modelo, que va por http y con su número. Sin entrada remota.
-for i in 1 2 3 4; do apt-get update -q && apt-get install -y -q nftables ca-certificates libgomp1 unattended-upgrades && break; sleep $((i*15)); done
 # Algunas empresas traen puesto su propio cortafuegos (ufw) con solo la entrada remota abierta. Al reiniciar se cargaría
 # después del nuestro y cerraría el 80 y el 443: se quita antes de poner el nuestro.
 ufw --force disable || true; systemctl disable --now ufw.service || true; systemctl mask ufw.service || true
@@ -98,9 +121,12 @@ table inet f {
   }
 }
 J
-systemctl disable --now ssh.socket ssh.service sshd.service 2>/dev/null || true
+# De una en una: si se nombra junto a las demás una que no existe, systemctl no quita ninguna. Tapadas, no las vuelve a encender una actualización.
+for u in ssh.socket ssh.service sshd.service; do systemctl disable --now $u || true; systemctl mask $u || true; done
 systemctl enable --now nftables; nft -f /etc/nftables.conf
 { echo 'net.core.somaxconn=4096'; echo 'net.ipv4.tcp_max_syn_backlog=8192'; } > /etc/sysctl.d/90-red.conf; sysctl -q --system || true
 if [ "$(free -m | awk '/Mem/{print $2}')" -lt 3000 ] && [ ! -f /swap ]; then fallocate -l 1G /swap && chmod 600 /swap && mkswap /swap && swapon /swap && echo '/swap none swap sw 0 0' >> /etc/fstab; fi
-systemctl daemon-reload; systemctl enable --now red.service red-cuidador.service
+systemctl daemon-reload; systemctl enable red.service red-cuidador.service red-paquetes.service
+sync # en cuanto conteste se la puede apagar de golpe (reiniciar): para entonces, todo lo de arriba tiene que estar en el disco
+systemctl start red.service red-cuidador.service; systemctl start --no-block red-paquetes.service
 echo FIN

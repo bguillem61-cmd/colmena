@@ -402,7 +402,20 @@ class Favorece(rl.MesaRelevo):
         return z
 
 
-@pytest.mark.parametrize("clase", [Esconde, Cambia, Favorece])
+class SeLoCalla(rl.MesaRelevo):
+    """A una cuenta le dice que ya tiene lo suyo, y no lo tiene ni le da recibo. También si se lo lleva otro. A una con trabajo comprobado: a las demás se les puede decir que esperen, y no prueba nada."""
+    a_quien = ""
+
+    def escribir(self, ruta, q, nombre, cuerpo):
+        calla = self.paso >= 4 and self.cad.cuentas.get(self.a_quien, {}).get("buenos")
+        if calla and ruta == "/tienes" and nombre == self.a_quien:
+            return {"faltan": [], "acuses": []}
+        if calla and ruta == "/aporte" and self.mando and pq.abrir_sobre(pq.abrir_sobre(cuerpo)[1])[0]["equipo"] == self.a_quien:
+            return {"paso": self.paso, "bien": True, "ya": True, "acuse": None}
+        return super().escribir(ruta, q, nombre, cuerpo)
+
+
+@pytest.mark.parametrize("clase", [Esconde, Cambia, Favorece, SeLoCalla])
 def test_mesa_que_hace_trampas(sitio, clase):
     """Se la descubre, se la releva y lo que tocó no queda: los demás siguen desde el último paso bueno y el aporte escondido entra."""
     a = sitio.crear(pasos_max=12 if clase is Esconde else 40, repasar=1.0, segundos=1.2, atraso=6 if clase is Esconde else 40, relevo={"copia": 0.5, "calla": 3.0, "turno": 3.0, "espera_larga": 60.0})
@@ -420,12 +433,12 @@ def test_mesa_que_hace_trampas(sitio, clase):
     cad = b.mesa.cad
     relevo = next(e for e in cad.es if e.tipo == "relevo")
     print(relevo.c["motivo"], [q["c"]["motivo"] for q in b.mesa.quejas.values()])
-    assert relevo.c["motivo"] == ("esconde lo que recibe" if clase is Esconde else "un paso no cuadra")
+    assert relevo.c["motivo"] == {Esconde: "esconde lo que recibe", SeLoCalla: "no admite lo que se le lleva, y la cadena no da ningún motivo"}.get(clase, "un paso no cuadra")
     # Hasta que cada equipo sabe que la mesa hace trampas, sigue trabajando con lo que publica: lo de esos pasos no vale en la rama buena. Lo de antes no se pierde.
     antes = {l["id"] for e in es for l in map(json.loads, (e.linea.trabajo / "mis-aportes.jsonl").read_text().splitlines()) if l["que"] == "hecho" and l["paso"] < relevo.c["paso"]}
     assert not {i: x for i, x in de_los_vivos(es, cad).items() if i in antes}
     assert cad.manda in (kb.dir, kc.dir) and all(e.quien != sitio.cuenta.dir for e in cad.es[cad.es.index(relevo):])
-    if clase is not Esconde:  # el paso torcido no está en la cadena buena
+    if clase in (Cambia, Favorece):  # el paso torcido no está en la cadena buena
         assert not set(b.mesa.malos) & {e.id for e in cad.es}
 
 

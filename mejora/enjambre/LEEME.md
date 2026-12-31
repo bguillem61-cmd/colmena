@@ -216,7 +216,7 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
   pasos no entrega nada pierde el sitio y vuelve detrás de los demás, y de ejercicios a medias solo puede tener unos pocos: pedir no cuesta, pero tampoco da nada.
 - **La mesa que hace trampas.** Lo que ha firmado es prueba por sí solo: dos apuntes para el mismo paso, o el recibo de un aporte que no apunta. Si lo que pasa es que un paso no cuadra, las que siguen se
   paran ahí y lo dicen, y cada equipo rehace la carrera hasta ese paso con una mesa propia antes de votar: no se cuentan quejas, que inventarse cuentas es gratis. Y si no admite algo de alguien, ese se
-  lo deja a tres mesas, que se lo llevan ellas; si la cadena no da un motivo para el «no», lo han visto ellas mismas. A quien tiene historia le tocan además 32 ejercicios suyos por paso, sin que se los dé nadie.
+  lo deja a tres mesas, que se lo llevan ellas; si la cadena no da un motivo para el «no», lo han visto ellas mismas. Decir que ya lo tenía, sin recibo y sin que salga en la cadena, es decir que no. A quien tiene historia le tocan además 32 ejercicios suyos por paso, sin que se los dé nadie.
 - **Nunca dos firmas para el mismo paso.** Antes de firmar se guarda todo lo que podría no caber en el disco; después, el apunte; y solo entonces lo ve alguien. Si no cabe, no se firma: a la quinta vez la mesa lo
   dice y se cierra. Si algo falla con el apunte ya guardado, se cierra, y al volver sigue desde él. Y si el disco se estropea y pierde un paso suyo, se acuerda de que lo firmó (`firmados.jsonl`): espera a que se lo
   dé otra, o a que elijan a otra.

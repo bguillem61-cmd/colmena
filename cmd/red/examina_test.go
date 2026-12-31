@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -13,10 +15,13 @@ import (
 	"testing"
 	"time"
 
+	"colmena/interno/ensenar"
 	"colmena/interno/examenes"
 	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
 	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
+	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -197,5 +202,57 @@ func TestEntregaElExamenATodosUnaVez(t *testing.T) {
 		if s, _ := g.De(4); len(s.Tengo) != 1 || s.Tengo[0].Sha256 != sobre.ID(append(q.Cabeza, "\nlo que contesta\n"...)) {
 			t.Errorf("el servidor %d ha cambiado de examen", i)
 		}
+	}
+}
+
+// Lo que hay que examinar se baja sin que nadie lo espere: mientras, dice por dónde va. Una vez aquí, ya no hace falta ninguna puerta.
+func TestBajaLoQueHayQueExaminarSinEsperar(t *testing.T) {
+	x := nuevaEscuela(t)
+	ficha, sabe := []byte(`{"v":1}`), bytes.Repeat([]byte("aprendido "), 300_000) // 3 MB
+	da := map[string][]byte{sobre.ID(ficha): ficha, sobre.ID(sabe): sabe}
+	sigue := make(chan struct{})
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, hay := da[strings.TrimPrefix(r.URL.Path, "/v1/ficheros/")]
+		if !hay {
+			http.NotFound(w, r)
+			return
+		}
+		if len(b) > 1<<20 && r.Header.Get("Range") != "bytes=0-0" { // manda un trozo y se queda pensando
+			w.Header().Set("Content-Length", fmt.Sprint(len(b)))
+			w.Write(b[:1_000_000])
+			w.(http.Flusher).Flush()
+			<-sigue
+			w.Write(b[1_000_000:])
+			return
+		}
+		http.ServeContent(w, r, "x", time.Time{}, bytes.NewReader(b))
+	}))
+	defer s.Close()
+	ana := x.alumno(t, "ana")
+	ana.red.Manifiesto = sobre.ID(ficha)
+	ana.traer = &vigencias.Bajadas{HTTP: enlace.NuevoHTTP(true), Puertas: func() []string { return []string{s.URL} }, Dir: t.TempDir(), Vive: t.Context()}
+	e := x.e
+	e.Despues = sobre.ID(sabe)
+	ana.hace[4] = e
+	q := &ensenar.Examen{Semana: 4}
+	ini := time.Now()
+	ya, va := ana.Listo(t.Context(), q)
+	if ya || !strings.Contains(va, "lo que ha aprendido la carrera: van ") || !strings.Contains(va, " de 3") || time.Since(ini) > 10*time.Second {
+		t.Errorf("a mitad dice %v «%s», en %s", ya, va, time.Since(ini))
+	}
+	close(sigue)
+	for ini = time.Now(); !ya && time.Since(ini) < 10*time.Second; {
+		ya, va = ana.Listo(t.Context(), q)
+	}
+	if !ya {
+		t.Fatal("no acaba: ", va)
+	}
+	s.Close()
+	if b, err := ana.traer.DeCualquiera(t.Context(), e.Despues, ""); err != nil || !bytes.Equal(b, sabe) {
+		t.Error("con la puerta apagada no lo tiene: ", err)
+	}
+	ana.hace[4] = x.e // algo que no tiene nadie
+	if ya, va = ana.Listo(t.Context(), q); ya || !strings.Contains(va, "lo que ha aprendido la carrera: ") {
+		t.Errorf("sin nadie que lo tenga dice %v «%s»", ya, va)
 	}
 }

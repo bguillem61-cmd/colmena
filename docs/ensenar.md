@@ -79,7 +79,8 @@ intención, por ejemplo con una tarjeta que falla: el programa te lo dice y para
 
 Cada semana la red mide cuánto ha mejorado la IA. De los ordenadores que han enseñado, un sorteo elige a tres; cuanto más trabajo tuyo se haya comprobado, más
 fácil es que salgas. Si te toca, el programa deja un rato de enseñar, contesta unas preguntas nuevas dos veces, con la IA de antes y con lo aprendido, y lo entrega.
-Con la red de verdad son 1.500 preguntas: con una RTX 3090, alrededor de una hora (calculado). Después sigue enseñando solo.
+Antes se baja lo que hay que examinar, unos 150 MB como mucho, y mientras tanto sigue enseñando. En nuestra prueba, una RTX 3090 contestó 120 preguntas en 5 minutos y 25
+segundos. Con la red de verdad son 1.500: alrededor de una hora (calculado). Después sigue enseñando solo.
 
 - No se cobra aparte. De esa nota depende cuánto se crea por enseñar esa semana, también para ti.
 - Lo que contesta tu ordenador se publica, con la dirección de tu cartera y su firma, para que cualquiera pueda repetir la cuenta.

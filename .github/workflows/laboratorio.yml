@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "servidor", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "sin-nosotros", "encadenar", "ataques", "apagon", "apagon-solo-puerta"]') }}
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "servidor", "servidores-virtuales", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "sin-nosotros", "encadenar", "ataques", "apagon", "apagon-solo-puerta"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.que == 'apagon-despacio' && 200 || 60 }}
     steps:
@@ -25,7 +25,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Herramientas
-        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "ataques"]'), matrix.que)
+        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido') || startsWith(matrix.que, 'servidores-virtuales') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "ataques"]'), matrix.que)
         run: |
           f="$RUNNER_TEMP/f.tgz"  # fuera del repositorio: «codigo.sh» no empaqueta nada que no esté en su lista
           curl -fsSL -o "$f" https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz
@@ -135,6 +135,21 @@ jobs:
         run: |
           go build -trimpath -o "$RUNNER_TEMP/red" ./cmd/red
           sudo DESECHABLE=si pruebas/servidor_real.sh "$RUNNER_TEMP/red"
+      - name: Los servidores en máquinas virtuales, con el primer arranque de verdad
+        if: startsWith(matrix.que, 'servidores-virtuales')
+        env:
+          SOLO: ${{ matrix.que == 'servidores-virtuales-uno' && '--solo b' || matrix.que == 'servidores-virtuales-sin-sync' && '--solo c --quita sync' || '' }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils dnsmasq-base
+          go build -trimpath -ldflags "-s -w -X main.version=0.1.0-rc1" -o "$RUNNER_TEMP/red" ./cmd/red
+          GOBIN="$RUNNER_TEMP" go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3
+          sudo mkdir -p /mnt/virtuales && df -h / /mnt && free -m
+          sudo env "PATH=$PATH" DESECHABLE=si RED="$RUNNER_TEMP/red" PEBBLE="$RUNNER_TEMP/pebble" python3 pruebas/servidores_virtuales.py --dir /mnt/virtuales/prueba $SOLO
+      - name: Lo que ha quedado escrito
+        if: always() && startsWith(matrix.que, 'servidores-virtuales')
+        run: |
+          mkdir -p "$RUNNER_TEMP/recorrido"
+          sudo find /mnt/virtuales/prueba -maxdepth 1 \( -name '*.log' -o -name '*.txt' \) -exec cp {} "$RUNNER_TEMP/recorrido/" \; && sudo chown -R "$USER" "$RUNNER_TEMP/recorrido"
       - name: Los Python con los que se enseña
         if: startsWith(matrix.que, 'mejora') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "nota-sola", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
         run: |

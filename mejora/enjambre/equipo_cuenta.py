@@ -297,6 +297,7 @@ class Guia:
         if self.recados.por and (url := next(iter(self.urls()), "")):
             mandar = lambda ruta, x: me.entender(self.mesas.pedir(url, "POST", f"{ruta}?c={cad.carrera}", x, cuenta=self.cuenta, espera=max(2.0, self.r["calla"] / 2), desde=self.desde, tope=me.CORTA))
             if self.recados.pasar(cad, mandar):
+                self.tramposas.add(cad.manda)  # si después de votar le sigo llevando lo mío, parecerá que sigo con ella, y su rama ganaría a la de la que he votado
                 self.sentencia = (cad.mandato, "no admite lo que se le lleva, y la cadena no da ningún motivo")
                 return self.sentencia[1]
         if self.tardios >= 3:
@@ -768,6 +769,10 @@ class EquipoCuenta(eq.Equipo):
         cad = self.guia.cad
         return bool(y["acuse"]) and y["acuse"][1] == cad.mandato and cad.paso <= y["acuse"][2]
 
+    def _me_lo_creo(self, y: dict) -> bool:
+        """Dice que ya lo tenía, y no da recibo: será que ya está en la cadena, y yo aún no lo he visto. Hasta que me llegue el paso siguiente. Si para entonces no está, es como si dijera que no."""
+        return self.guia.cad.paso <= y.setdefault("creido", self.guia.cad.paso)
+
     def _con_acuse(self, y: dict, a) -> bool:
         """Se queda con el recibo, si vale: firmado por la que manda y de lo mío."""
         try:
@@ -792,7 +797,7 @@ class EquipoCuenta(eq.Equipo):
                 r = json.loads(linea.pedir("POST", "/tienes", json.dumps({"ids": [y["id"]]}).encode(), espera=20, insiste=0))
                 suyo = next((s for s in r["acuses"] if cu.abrir(s, "enjambre/acuse")[2].get("id") == y["id"]), None)
                 r = {"acuse": suyo, "ya": True} if suyo or y["id"] not in r["faltan"] else json.loads(linea.pedir("POST", ruta, sobre, espera=300, insiste=0))
-            if self._con_acuse(y, r.get("acuse")) or r.get("ya") and not r.get("acuse"):
+            if self._con_acuse(y, r.get("acuse")) or r.get("ya") and not r.get("acuse") and self._me_lo_creo(y):
                 return "bien"
         except eq.Rechazado as e:
             if e.codigo in (425, 429):  # va por turnos, o mi hora va por delante: se manda otra vez
@@ -866,7 +871,7 @@ class EquipoCuenta(eq.Equipo):
             elif y["paso"] < cad.paso - self.atraso:
                 self._denunciar(y, "aporte")
                 self._soltar_mio(y, f"tarde: era del paso {y['paso']} y va por el {cad.paso}")
-            elif y["acuse"] and not self._lo_tiene(y) or not y["acuse"] and y["dejado"] >= 0:
+            elif y["acuse"] and not self._lo_tiene(y) or not y["acuse"] and (y["dejado"] >= 0 or "creido" in y and not self._me_lo_creo(y)):
                 self._denunciar(y, "aporte")
                 otra_vez.append(("/aporte", y))
         for ident, y in list(self.repasos.items()):  # y los repasos: esconder uno que no cuadra es tapar a un tramposo
@@ -901,7 +906,7 @@ class EquipoCuenta(eq.Equipo):
                     for ruta, y in ys:
                         if y["id"] in acuses and self._con_acuse(y, acuses[y["id"]]) or self._lo_tiene(y):
                             continue
-                        if type(faltan) is list and y["id"] not in faltan and self.guia.cad.paso <= y.setdefault("creido", self.guia.cad.paso) + 1:  # dice que ya está en la cadena: lo veré al llegarme lo siguiente
+                        if type(faltan) is list and y["id"] not in faltan and self._me_lo_creo(y):
                             continue
                         if ruta == "/repaso":
                             self._llevar(ruta, y, linea)

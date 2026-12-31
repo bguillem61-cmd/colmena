@@ -327,8 +327,8 @@ class EscritorLlama:
                     guardia.cancel()
                 if (c := p.wait()) == 0:
                     return
-                err.seek(max(0, err.seek(0, 2) - 1500))
-                porque = (err.read().decode("utf-8", "replace").strip().splitlines() or [""])[-1][:200]
+                err.seek(max(0, err.seek(0, 2) - 20_000))
+                porque = por_que_ha_caido(err.read().decode("utf-8", "replace"))
             caidas += 1
             print(f"el escritor rápido ha acabado con {c} ({porque}); faltan {r.count(None)} respuestas", flush=True)
             if c == OTRA_VERSION:
@@ -375,6 +375,13 @@ class EscritorLlama:
 
     def cerrar(self) -> None:
         shutil.rmtree(self.carpeta, ignore_errors=True)
+
+
+def por_que_ha_caido(dice: str) -> str:
+    """De lo último que dijo el motor, lo que explica la caída. Cuando aborta, escribe la causa y detrás por dónde iba el programa, que no dice nada."""
+    ls = [l.strip() for l in dice.splitlines() if l.strip()]
+    causas = [l for l in ls if any(x in l for x in ("GGML_ASSERT", "ggml_abort", "CUDA error", "out of memory", "failed", "terminate called", "what():", "Error"))]
+    return " / ".join(dict.fromkeys(causas[-3:] or ls[-1:]))[:400]
 
 
 def donde_se_repite(f: list) -> int | None:

@@ -680,6 +680,37 @@ class Nube(unittest.TestCase):
         with mock.patch.object(nube, "contesta", lambda u: False):
             self.assertEqual(nube.EMPRESAS["ovh"].ver("red-a"), ("51.38.1.2", "off"))
 
+    def test_en_digitalocean_se_espera_a_que_acabe_lo_anterior(self):
+        """Su documentación: con otra acción a medias, «locked» es cierto y la siguiente se rechaza con un 422."""
+        pasos, ocupada = [], [True, True, False]
+
+        def pedir(metodo, url, cuerpo=None):
+            if metodo == "GET":
+                return {"droplet": {"locked": ocupada.pop(0), "status": "off"}}
+            self.assertEqual(ocupada, [], "se le pide otra cosa sin haber acabado la anterior")
+            pasos.append(cuerpo["type"])
+        with mock.patch.object(nube, "pedir", pedir), mock.patch.object(nube.time, "sleep", lambda s: None):
+            nube.DigitalOcean().encender(7)
+        self.assertEqual(pasos, ["power_on"])
+
+    def test_en_una_cuenta_nueva_de_akamai(self):
+        """Las abiertas desde el 9-4-2026 dan otra tarjeta de red si no se pide la de siempre, y sin describirla no crean nada. Y pueden tener un cortafuegos puesto para todo lo nuevo."""
+        with mock.patch.object(nube, "pedir", return_value={"id": 7}) as p:
+            self.assertEqual(nube.Linode().crear({"region": "r", "plan": "p", "imagen": "i"}, "#!/bin/bash", "red-b"), 7)
+        c = p.call_args.args[2]
+        self.assertEqual((c.get("interface_generation"), c.get("firewall_id")), ("legacy_config", -1))
+        self.assertEqual(base64.b64decode(c["metadata"]["user_data"]), b"#!/bin/bash")
+
+    def test_los_dos_guiones_apuntan_las_maquinas_en_el_mismo_sitio(self):
+        """PASOS.md solo pide RED_SECRETOS. Lo que apunta nube.py al crear una máquina lo tiene que encontrar ensayo.py."""
+        import subprocess
+        e = {k: v for k, v in os.environ.items() if k != "RED_ESTADO"} | {"RED_SECRETOS": "/otro/sitio"}
+        r = subprocess.run([sys.executable, "-B", "-c", "import ensayo, nube; print(nube.ESTADO, ensayo.S / 'servidores.json')"], cwd=AQUI, env=e, capture_output=True, text=True)
+        self.assertEqual(r.stdout.split(), ["/otro/sitio/servidores.json"] * 2, r.stderr)
+        # Y ese sitio no puede ser el de la configuración: al crear la primera máquina se mezclarían.
+        r = subprocess.run([sys.executable, "-B", "nube.py", "estado"], cwd=AQUI, env=e | {"RED_CONF": str(TMP / "conf.json"), "RED_ESTADO": str(TMP / "." / "conf.json")}, capture_output=True, text=True)
+        self.assertEqual((r.returncode, "en otro fichero" in r.stderr), (1, True), r.stderr)
+
     def test_reiniciar_apaga_de_verdad_y_mira_desde_fuera(self):
         pasos, estado = [], ["active"]
 

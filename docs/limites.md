@@ -231,6 +231,8 @@ cualquiera:
 - Que la nota salga sola lo hemos visto una vez con máquinas de verdad y la IA grande, el 31 de diciembre de 2026. Fue en una cadena nuestra, no en la pública, con «días» de 48
   segundos y 120 preguntas en vez de 1.500. Salió de dos exámenes y contó como mejora cero, que era lo correcto: la carrera solo llevaba tres pasos. Que salga otra
   cuando ya no quedan nuestros servidores, solo en una sola máquina, con las respuestas inventadas.
+- En dos de los primeros exámenes con máquinas de verdad, el programa que escribe se cerró solo a mitad, volvió a abrirse y acabó. Las respuestas salieron bien, pero no sabemos
+  todavía por qué se cerró.
 - En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos, y hoy son de la empresa. Quien tenga un
   puesto y haga trampas podría inventarse una y llevarse esa cuarta parte. Tendría que hacerlo a la vista: sus registros y su firma son públicos.
   También podría abrir otra con fecha de antes y llevarse a ella a los demás: se perdería lo enseñado hasta entonces en la de verdad.
@@ -307,8 +309,8 @@ cualquiera:
 - Una IA de las que hacen el programa lo estuvo atacando una noche entera. Encontró 25 ataques que funcionaban o podían funcionar. Los 25 están cerrados y
   repetidos contra el arreglo: `pruebas/ataques-31/correr.sh`. Que no encontrara más no quiere decir que no haya más.
 - Con pocas direcciones de internet y sin firmar nada ya casi no se frenan las mesas. En una prueba dentro de un solo ordenador, con trece direcciones se
-  cerraba al menos el 87 % de los pasos de siempre, y con cien, al menos el 83 %. Antes, con trece, el 19 %. Quien llene del todo la línea de internet de una
-  mesa sí la deja parada, como a cualquier servidor. Entonces los equipos eligen a otra.
+  cerraba al menos el 87 % de los pasos de siempre, y con cien, al menos el 78 %. Antes, con trece, en el peor caso se quedaba en el 19 %. Quien llene del
+  todo la línea de internet de una mesa sí la deja parada, como a cualquier servidor. Entonces los equipos eligen a otra.
 - Queda abierto: quien hace la mayoría del trabajo de una carrera pequeña puede echar a los honrados. En una prueba lo consiguieron cinco cuentas contra dos.
   Pedir más votos para echar no lo arregla, porque casi todos los votos son suyos. Quien queda fuera pierde lo de esa semana, y puede entrar en la carrera siguiente.
 

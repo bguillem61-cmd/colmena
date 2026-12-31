@@ -382,9 +382,10 @@ def test_lo_que_dice_una_firma_de_una_direccion():
 def test_de_que_clase_es_cada_cuenta(puesta):
     m, k = puesta.mesa, cu.Cuenta.nueva().dir
     assert m.clase(k) == ventana.NADIE
-    m.aportes = [{"suyo": {"cuenta": k}}]
+    m.abiertos = {"0" * 64: m.dir / "aportes" / f"000000-{k}-179871000000000001.sobre"}
+    m.aportes = [{"nombre": "mientras se cierra un paso, aquí hay otra cosa"}]
     assert m.clase(k) == ventana.EMPIEZA, "ha entregado, y todavía no se ha cerrado el paso"
-    m.aportes, m.cad.cuentas[k] = [], m.cad._cuenta(k)
+    m.aportes, m.abiertos, m.cad.cuentas[k] = [], {}, m.cad._cuenta(k)
     assert m.clase(k) == ventana.EMPIEZA, "lo suyo espera a que alguien lo compruebe"
     m.cad.cuentas[k]["buenos"] = 1
     assert m.clase(k) == ventana.TRABAJA

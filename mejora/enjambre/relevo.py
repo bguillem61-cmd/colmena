@@ -223,17 +223,31 @@ class Recados:
             if i in cad.ids or i in cad.repasados or pega(cad, x["ruta"], x["f"], x["b"]):
                 del self.por[i]
                 continue
+            if (y := x.get("dice_ya")) and y[0] == cad.mandato:
+                if cad.paso <= y[1]:
+                    continue
+                x["noes"].append((*y, 409))  # ya me han llegado esos pasos, y no está en ninguno
+            x["dice_ya"] = None
             noes = {p: c for m, p, c in x["noes"] if m == cad.mandato and p < cad.paso}  # aquellos pasos ya están cerrados, y la cadena no da ningún motivo
             if x["acuse"] and x["acuse"][1] == cad.mandato or len(noes) > 1 or any(c in DUROS for c in noes.values()):
                 malos.append((i, x))
             if x["noes"] and x["noes"][-1][:2] == (cad.mandato, cad.paso):
                 continue
             try:
-                a = mandar(x["ruta"], pq.sobre({"f": x["f"]}, x["b"])).get("acuse")
+                r = mandar(x["ruta"], pq.sobre({"f": x["f"]}, x["b"]))
+                if r.get("ya") is True and not r.get("acuse"):  # que ya lo apuntó, en un paso anterior al suyo de ahora. Lo veré cuando me lleguen; mientras, no se le manda otra vez
+                    p = r.get("paso")
+                    x["dice_ya"] = cad.mandato, min(max(cad.paso, p - 1), cad.paso + 1) if ca.entero(p) else cad.paso + 1
+                    continue
+                a = r.get("acuse")
                 _, q, c = cu.abrir(a, "enjambre/acuse")
                 if q == cad.manda and c["id"] == i:
                     x["acuse"] = (a, c["mandato"], c["paso"])
             except eq.Rechazado as e:
+                if e.codigo in (429, 503):  # que ahora no puede. Puede ser verdad: se le insiste unas cuantas vueltas antes de darlo por un «no»
+                    x["ahora_no"] = x.get("ahora_no", 0) + 1
+                    if x["ahora_no"] % 5:
+                        continue
                 if e.codigo != 421:
                     x["noes"].append((cad.mandato, cad.paso, e.codigo))
             except (OSError, Falsa, KeyError, TypeError, AttributeError):  # no llego a ella, o contesta algo que no vale: no prueba nada
@@ -1630,7 +1644,7 @@ class MesaRelevo(ms.Mesa):
         mientras lo que ha entregado espera a que alguien lo compruebe."""
         if q := self.cad.cuentas.get(nombre):
             return ventana.NADIE if q["fuera"] else ventana.TRABAJA if q["buenos"] else ventana.EMPIEZA
-        return ventana.EMPIEZA if nombre in self.mesas.relojes or self.conocido(nombre) or any(x["suyo"]["cuenta"] == nombre for x in list(self.aportes)) else ventana.NADIE
+        return ventana.EMPIEZA if nombre in self.mesas.relojes or self.conocido(nombre) or any(nombre in f.name for f in list(self.abiertos.values())) else ventana.NADIE
 
     def cabeza(self, reto="") -> dict:
         """Por dónde voy, firmado. Lleva dentro el número que manda quien pregunta: así no sirve para otro, ni para más tarde."""

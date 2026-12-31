@@ -119,6 +119,14 @@ def test_lo_aprendido_es_lo_del_conversor_oficial(tmp_path):
     assert set(mio) == set(oficial) and all(np.array_equal(mio[n].astype(np.float16), oficial[n]) for n in oficial)
 
 
+def test_se_dice_por_que_ha_caido_el_motor():
+    """El 31-12-2026, en dos RTX 3090, el motor abortó en los exámenes, y del porqué solo quedó «python3.12 _start»."""
+    aborta = "sched_reserve: reserve took 0.86 ms\n/w/ggml/src/ggml-cuda/ggml-cuda.cu:3511: CUDA error\nggml_cuda_compute_forward: MUL_MAT failed\nlibggml-base.so.0(+0x1a) [0x7f]\npython3.12(_start+0x25) [0x62]\n"
+    assert pc.por_que_ha_caido(aborta) == "/w/ggml/src/ggml-cuda/ggml-cuda.cu:3511: CUDA error / ggml_cuda_compute_forward: MUL_MAT failed"
+    assert pc.por_que_ha_caido("el motor no ha podido con un lote de 22 fichas (código 1)\n") == "el motor no ha podido con un lote de 22 fichas (código 1)"
+    assert pc.por_que_ha_caido("") == ""
+
+
 def test_si_se_para_a_mitad_de_escribir_la_tarjeta_queda_libre(monkeypatch):
     """Quien aprende vuelve a la tarjeta en cuanto se deja de escribir. Si el escritor sigue vivo no cabe, y el programa creía que este ordenador no podía enseñar: visto en una RTX 3090."""
     from abierto.escribir import Peticion

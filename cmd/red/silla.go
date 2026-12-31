@@ -1230,10 +1230,12 @@ func (s *servidor) otrasPuertas() []string {
 	if local {
 		cada = 30 * time.Second
 	}
-	if s.sil != nil && !r.leyendo && time.Since(r.cuando) > cada { // sin esperar: la lista nueva vale para la próxima vez
-		r.leyendo = true
-		go func() {
-			c, fin := context.WithTimeout(context.Background(), 2*time.Minute)
+	if s.sil != nil && !r.leyendo && !r.cerrada && time.Since(r.cuando) > cada { // sin esperar: la lista nueva vale para la próxima vez
+		if r.leyendo = true; r.vive == nil {
+			r.vive, r.parar = context.WithCancel(context.Background())
+		}
+		r.g.Go(func() {
+			c, fin := context.WithTimeout(r.vive, 2*time.Minute)
 			defer fin()
 			n, err := s.sil.PuertasAnunciadas(c)
 			r.mu.Lock()
@@ -1244,12 +1246,12 @@ func (s *servidor) otrasPuertas() []string {
 				return
 			}
 			r.l = n
-		}()
-		go func() { // y se recuerdan las que contestan ahora: si un día no se encuentran otras, quedan esas
+		})
+		r.g.Go(func() { // y se recuerdan las que contestan ahora: si un día no se encuentran otras, quedan esas
 			if err := enlace.ApuntarVistas(s.o.datos, time.Now().Unix(), s.sil.Contestan()...); err != nil {
 				s.reg.Debug("no puedo recordar las puertas que contestan", "error", err)
 			}
-		}()
+		})
 	}
 	return append(l, r.l...)
 }
@@ -1259,6 +1261,21 @@ type puertasRegistradas struct {
 	l       []string
 	cuando  time.Time
 	leyendo bool
+
+	vive    context.Context // lo que dura el servidor
+	parar   context.CancelFunc
+	cerrada bool
+	g       sync.WaitGroup
+}
+
+// cerrar deja de buscar y espera a que se suelten los ficheros: en Windows no se puede borrar una carpeta con alguno abierto.
+func (r *puertasRegistradas) cerrar() {
+	r.mu.Lock()
+	if r.cerrada = true; r.parar != nil {
+		r.parar()
+	}
+	r.mu.Unlock()
+	r.g.Wait()
 }
 
 // bases son las direcciones con las que se llega a este servidor desde fuera. Ninguna si no se sabe.

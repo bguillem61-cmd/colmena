@@ -245,6 +245,36 @@ class Entretiene:
         self.url = self.m.mesa.url = servidor(http.server.ThreadingHTTPServer, Atiende)  # también la que anuncia ella de vez en cuando
 
 
+def test_decir_que_ya_lo_tiene_sin_estar_en_la_cadena_es_decir_que_no(monkeypatch):
+    """Una mesa podía callarse para siempre lo de alguien contestando «ya lo tenía», sin recibo. Y «ahora no puedo» solo es un «no» si lo repite."""
+    from types import SimpleNamespace
+    monkeypatch.setattr(rl, "pega", lambda *_: "")
+    cad, x, mandados = SimpleNamespace(mandato=0, paso=7, ids={}, repasados=set()), pq.sobre({"equipo": "0x1"}, b""), []
+
+    def pasa(contesta):
+        def mandar(ruta, _):
+            mandados.append(ruta)
+            if isinstance(contesta, int):
+                raise eq.Rechazado(contesta, "no")
+            return contesta
+        return r.pasar(cad, mandar)
+    for paso, está, malos in ((8, False, 0), (8, True, 0), (7, False, 1), (10**9, False, 0)):  # por dónde dice que va; si aparece en la cadena; cuántas quejas en cuanto cierra mi paso 7
+        r, cad.paso, cad.ids = rl.Recados(), 7, {}
+        assert not r.dejar(cad, "/aporte", "f", x)
+        mandados.clear()
+        assert not pasa({"ya": True, "paso": paso}) and not pasa({"ya": True, "paso": paso}) and len(mandados) == 1, "mientras no se sepa, no se manda otra vez"
+        cad.paso, cad.ids = 8, {cu.sha(x): 7} if está else {}
+        assert len(pasa({"ya": True, "paso": 9})) == (0 if está else 1 if paso <= 8 else 0), (paso, está)
+        assert bool(r.por) != está
+        cad.paso = 9
+        assert está or paso <= 8 or len(pasa({"ya": True, "paso": 9})) == 1, "un número imposible no la salva"
+    r, cad.paso, cad.ids = rl.Recados(), 7, {}
+    r.dejar(cad, "/aporte", "f", x)
+    assert not any(pasa(429) for _ in range(4)) and not r.por[cu.sha(x)]["noes"]
+    pasa(429)
+    assert r.por[cu.sha(x)]["noes"] == [(0, 7, 429)]
+
+
 def test_lo_que_no_se_admite_se_mira_aunque_se_haya_oido_antes_en_otra_mesa(sitio, tmp_path):  # noqa: F811
     """Las quejas corren de una mesa a otra, y lo que no se le admite a una lo guarda ella. Si un equipo leía la queja primero en otra, ya no la miraba en la suya, y no probaba lo que se había rechazado."""
     a, k = sitio.crear(), cu.Cuenta.nueva()

@@ -453,6 +453,7 @@ func contieneDir(l []string, k *ecdsa.PrivateKey) bool {
 
 func (s *servidor) cerrar() {
 	s.gestor.cerrar()
+	s.registradas.cerrar()
 	if s.ia != nil {
 		s.ia.Cerrar()
 	}

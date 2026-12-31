@@ -108,6 +108,10 @@ def test_el_paquete_entero_lo_repite_cualquiera(tmp_path):
         pn.varios(d, 78, AZAR)
 
 
+def test_dos_tarjetas_iguales_escriben_las_mismas_a_la_vez():
+    assert [es.a_la_vez(n) for n in (1, 3, 4, 5, 8, 20, 21, 22, 23, 64)] == [1, 3, 4, 4, 8, 20, 20, 20, 20, 64]
+
+
 def test_sin_la_ficha_o_sin_lo_aprendido_no_empieza(tmp_path):
     examen(tmp_path, "0xana")
     o = ["--cabeza", str(tmp_path / "cabeza-0xana.json"), "--azar", AZAR, "--salida", str(tmp_path / "otra.jsonl"), "--inventar", "0.3,0.8"]

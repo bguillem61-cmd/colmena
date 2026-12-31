@@ -17,8 +17,11 @@ se guarda fuera del repositorio.
 import base64, gzip, hashlib, hmac, ipaddress, json, os, pathlib, re, secrets, ssl, sys, time, urllib.error, urllib.request
 
 AQUI = pathlib.Path(__file__).resolve().parent
-ESTADO = pathlib.Path(os.environ.get("RED_ESTADO", "/root/herr/secretos/servidores.json"))
-CONF = json.loads(pathlib.Path(os.environ.get("RED_CONF", AQUI / "servidores.json")).read_text())
+ESTADO = pathlib.Path(os.environ.get("RED_ESTADO") or pathlib.Path(os.environ.get("RED_SECRETOS", "/root/herr/secretos"), "servidores.json"))  # donde lo busca ensayo.py
+RUTA_CONF = pathlib.Path(os.environ.get("RED_CONF", AQUI / "servidores.json"))
+if RUTA_CONF.resolve() == ESTADO.resolve():
+    sys.exit(f"RED_CONF es {ESTADO}, donde apunto las máquinas creadas y sus códigos: pon la configuración en otro fichero")
+CONF = json.loads(RUTA_CONF.read_text())
 
 
 def leer():
@@ -68,8 +71,10 @@ class Linode:
 
     def crear(s, c, texto, et):
         # La contraseña es obligatoria en su API. Se tira: la entrada remota queda cerrada en el primer arranque.
+        # La tarjeta de red, la de siempre: las cuentas abiertas desde el 9-4-2026 dan otra si no se dice, y con esa hay que describirla o no crean nada.
+        # Y sin su cortafuegos (-1): si la cuenta tiene uno puesto para todo lo nuevo, cerraría el 80 y el 443. El nuestro va en el primer arranque.
         return pedir("POST", s.base, {"region": c["region"], "type": c["plan"], "image": c["imagen"], "label": et, "tags": ["red"],
-                                      "root_pass": secrets.token_urlsafe(40), "booted": True,
+                                      "interface_generation": "legacy_config", "firewall_id": -1, "root_pass": secrets.token_urlsafe(40), "booted": True,
                                       "metadata": {"user_data": base64.b64encode(texto.encode()).decode()}})["id"]
 
     def ver(s, i):
@@ -94,8 +99,13 @@ class DigitalOcean:
         return next((n["ip_address"] for n in x["networks"]["v4"] if n["type"] == "public"), ""), x["status"]
 
     def precios(s): return {x["slug"]: x["price_monthly"] for x in pedir("GET", "https://api.digitalocean.com/v2/sizes?per_page=200")["sizes"]}
-    def apagar(s, i): pedir("POST", f"{s.base}/{i}/actions", {"type": "power_off"})
-    def encender(s, i): pedir("POST", f"{s.base}/{i}/actions", {"type": "power_on"})
+    def accion(s, i, que):
+        # Hasta que acaba lo anterior («locked») contesta que no a lo siguiente, y puede decir que está apagada antes de haber acabado de apagarla.
+        esperar(f"DigitalOcean no acaba lo anterior con {i}", 300, lambda: not pedir("GET", f"{s.base}/{i}")["droplet"].get("locked"))
+        pedir("POST", f"{s.base}/{i}/actions", {"type": que})
+
+    def apagar(s, i): s.accion(i, "power_off")
+    def encender(s, i): s.accion(i, "power_on")
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
 
 
@@ -178,7 +188,7 @@ def texto(i, codigo, sin_llaves=False):
             sys.exit("falta «programa» en servidores.json: primero hay que publicar una versión")
     cui = {"id": i, "dir": "/opt/red", "datos": "/var/lib/red", "ordenes": CONF["ordenes"], "llaves": llaves(),
            "servicio": "red.service", "salud": "http://127.0.0.1:8088/v1/salud", "cada": 60}
-    t = (AQUI / "nube.sh.tmpl").read_text()
+    t = re.sub(r"(?m)^ *# .*\n", "", (AQUI / "nube.sh.tmpl").read_text())  # las explicaciones son para quien lee la plantilla: el de OVH tiene que caber en una línea
     for k, v in {"ID": i, "PUESTOS": "" if sin_llaves else ",".join(map(str, c["puestos"])), "COPIA": codigo_copia(), "URL": CONF["programa"]["url"], "SHA": CONF["programa"]["sha256"],
                  "CODIGO": codigo, "CUIDADOR": json.dumps(cui, indent=1)}.items():
         t = t.replace("{{" + k + "}}", v)

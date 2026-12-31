@@ -384,6 +384,88 @@ func TestConexionLenta(t *testing.T) {
 	}
 }
 
+// aEsePaso da el fichero a tantos bytes por segundo, según los segundos que lleve. enviados son los que ha mandado.
+func aEsePaso(t *testing.T, b []byte, enviados *atomic.Int64, paso func(lleva time.Duration) int) string {
+	var empezo atomic.Int64
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") != "bytes=0-0" {
+			empezo.CompareAndSwap(0, time.Now().UnixNano())
+		}
+		desde, hasta := 0, len(b)-1
+		fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-%d", &desde, &hasta)
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", desde, hasta, len(b)))
+		w.Header().Set("Content-Length", strconv.Itoa(hasta+1-desde))
+		w.WriteHeader(http.StatusPartialContent)
+		for i := desde; i <= hasta && r.Context().Err() == nil; {
+			n := max(1, paso(time.Duration(time.Now().UnixNano()-empezo.Load()))/100)
+			k, err := w.Write(b[i:min(hasta+1, i+n)])
+			if err != nil {
+				return
+			}
+			enviados.Add(int64(k))
+			i += k
+			w.(http.Flusher).Flush()
+			time.Sleep(10 * time.Millisecond)
+		}
+	}))
+	t.Cleanup(s.Close)
+	return s.URL
+}
+
+func siempre(n int) func(time.Duration) int { return func(time.Duration) int { return n } }
+
+// Lo que pasó el 31-12-2026 en la prueba de verdad: quien daba 77 MB iba a 130 KB por segundo, y nadie probó con otro. Si a ese paso se tarda más de la cuenta, se prueba con los demás, y lo bajado vale.
+func TestSiUnaVaDespacioSePruebaConOtra(t *testing.T) {
+	conVentana(t, 200*time.Millisecond)
+	antes := buenPlazo
+	buenPlazo = time.Second
+	defer func() { buenPlazo = antes }()
+	b, sha := datos(2 << 20)
+	var deLenta, deBuena atomic.Int64
+	lenta, buena := aEsePaso(t, b, &deLenta, siempre(200_000)), aEsePaso(t, b, &deBuena, siempre(40_000_000))
+	ini := time.Now()
+	ruta, err := Fichero(context.Background(), t.TempDir(), "m", sha, int64(len(b)), []string{lenta, buena}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	comprueba(t, ruta, b)
+	if d := time.Since(ini); d > 4*time.Second { // con la lenta sola, diez segundos
+		t.Error("se ha quedado con la lenta: ", d)
+	}
+	if x, y := deLenta.Load(), deBuena.Load(); x < 10_000 || y >= int64(len(b)) || x+y > int64(len(b))+500_000 {
+		t.Errorf("no ha aprovechado lo que llevaba: %d de la lenta y %d de la buena", x, y)
+	}
+}
+
+// Si todas van despacio se sigue con la que más da, y se cambia si empeora. Nunca se deja de bajar por eso.
+func TestSiTodasVanDespacioNoSeRinde(t *testing.T) {
+	conVentana(t, 100*time.Millisecond)
+	antes := buenPlazo
+	buenPlazo = 100 * time.Millisecond
+	defer func() { buenPlazo = antes }()
+	b, sha := datos(400_000)
+	var x, y, z atomic.Int64
+	empeora := aEsePaso(t, b, &x, func(d time.Duration) int { // empieza siendo la mejor y se queda en nada
+		if d < 700*time.Millisecond {
+			return 150_000
+		}
+		return 5_000
+	})
+	regular, peor := aEsePaso(t, b, &y, siempre(100_000)), aEsePaso(t, b, &z, siempre(20_000))
+	ini := time.Now()
+	ruta, err := Fichero(context.Background(), t.TempDir(), "m", sha, int64(len(b)), []string{peor, empeora, regular}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	comprueba(t, ruta, b)
+	if d := time.Since(ini); d > 9*time.Second || y.Load() < 150_000 {
+		t.Errorf("no ha seguido con la que más daba: %s, y de la regular solo %d", d, y.Load())
+	}
+	if n := x.Load() + y.Load() + z.Load(); n > int64(len(b))+200_000 {
+		t.Error("ha tirado lo que llevaba: ", n)
+	}
+}
+
 func TestEnPartes(t *testing.T) {
 	b, sha := datos(3<<20 + 17)
 	uno, dos, tres := servidorDe(t, b[:1<<20], nil), servidorDe(t, b[1<<20:1<<20+5], nil), servidorDe(t, b[1<<20+5:], nil)
