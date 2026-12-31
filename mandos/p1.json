@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798677424,
-   "modo": "ya",
-   "orden": "export PIDE=98677423598; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -25 /w/resultados/mesa-pc1.txt | cut -c1-260; tail -5 /w/resultados/pc1/sucesos.jsonl | cut -c1-300; ls -la /w/resultados/pc1 | head -40' 30; python3 -c 'print(\"hecho 98677423598\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "40c97b68dcc392c8d432ac596039ac5800e8296fc61b88ac51db76baed09f326"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798677638,
    "modo": "ya",
    "orden": "export PIDE=98677618701; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/resultados/mesa-pc1.txt | cut -c1-260; echo; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/equipo-pc1.txt | grep '\"'\"'^\\[ \\|escritor\\|Error\\|motor'\"'\"' | tail -2 | cut -c1-420; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 30; python3 -c 'print(\"hecho 98677618701\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2bc33011f50cbb355fb267757aeca6518c6f29d23322a06b1d011147257cf4df"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798677992,
+   "modo": "ya",
+   "orden": "export PIDE=98677991448; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/resultados/pc1; head -c 600 repartos.jsonl; echo; ls respuestas | head -5; ls aportes | head; head -c 300 respuestas/$(ls respuestas | head -1); python3 -c \"\nimport json\nm=json.load(open('\"'\"'mesa.json'\"'\"')); print([ (k, (v if len(str(v))<200 else str(type(v))+str(len(v)))) for k,v in m.items()])\"' 40; python3 -c 'print(\"hecho 98677991448\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2dc47a72e8f22b61725dd4f6d7e37b9b5bd2cdb9c9d4b07b2946fa41ea707cf1"
   }
  ]
 }
