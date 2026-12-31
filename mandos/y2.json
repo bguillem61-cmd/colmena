@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "y2",
-   "numero": 1798701126,
-   "modo": "ya",
-   "orden": "export PIDE=98701125403; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/persona/registro.txt | cut -c1-200; du -sh /w/persona | cut -f1; tail -2 /w/persona/ensenar/registro.txt 2>/dev/null | iconv -c -t ascii//TRANSLIT | cut -c1-160; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98701125403\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "1bc2e0c36820b4f97b879fb95ec3a37b541dacf70f382ea81cd50d24a927f3aa"
-  },
-  {
-   "nombre": "y2",
    "numero": 1798701169,
    "modo": "ya",
    "orden": "export PIDE=98701168568; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/persona/registro.txt | cut -c1-200; du -sh /w/persona | cut -f1; ls /w/persona/ensenar; tail -3 /w/persona/ensenar/registro.txt 2>/dev/null | iconv -c -t ascii//TRANSLIT | cut -c1-160; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader; df -h /w | tail -1' 25; python3 -c 'print(\"hecho 98701168568\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "02a35e16d006b1c5377e925fff21f9335d6a8687815e831200783d1fb0ac5b2c"
+  },
+  {
+   "nombre": "y2",
+   "numero": 1798701326,
+   "modo": "ya",
+   "orden": "export PIDE=98701325671; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ps axww -o pid,etimes,pcpu,stat,args --sort=-pcpu | grep -v \"ps axww\" | head -8 | cut -c1-190; ls -la /w/persona/ensenar /w/persona/modelos | cut -c1-120; du -sh /w/persona/ensenar/* | sort -h | tail -5; uptime; cat /proc/pressure/io 2>/dev/null | head -2' 35; python3 -c 'print(\"hecho 98701325671\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "eadd6c28c346ce329e698bfcd9540f7acede379237f45a43e1e4379044b31327"
   }
  ]
 }
