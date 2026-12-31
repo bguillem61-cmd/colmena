@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798684967,
-   "modo": "ya",
-   "orden": "export PIDE=98684959448; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py lanza mesa -- colmena mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://136-36-139-116.sslip.io:50497 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 90 --minutos 30 --plazo 300 --relevo '{\"hasta\": 1798686756000}'; python3 -c 'print(\"hecho 98684959448\")'",
-   "paquete": "mandos/s1-1798684967.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "31fd95dea3d6ce24a297bdf1290bc00fa44f05b9f501d2f1bfcdb21dbd5c78df"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798685009,
    "modo": "ya",
    "orden": "export PIDE=98685008696; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/mesa.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98685008696\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b10574767490b0f6a7fbeabc9332590a578902db099ccd57a7b2f3e431e60cec"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798685581,
+   "modo": "ya",
+   "orden": "export PIDE=98685581025; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=(5|6)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -6 | cut -c1-330; python3 - /w/mesa/mesas/propia/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    n=0\n    for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n    print(\"total\",n)\nP' 25; python3 -c 'print(\"hecho 98685581025\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "63f5992f2437abb5cc1fa352aca08763a3c70856f4f30ab6bc05fe7b1544027d"
   }
  ]
 }
