@@ -7,8 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/motor"
+	"colmena/interno/perfil"
 	"colmena/interno/sobre"
 	"colmena/interno/sorteo"
 	"colmena/interno/tipos"
@@ -34,6 +36,9 @@ type Vigencia struct {
 	Desde    uint64
 	Trabajos []*Trabajo
 	NoSe     string // por qué este programa no sabe juzgarla; vacío si sabe
+	// Aspirante es a qué IA se enseña desde entonces, por su nombre, y Suyo, lo que dice su fichero. Vacíos: la de red.json.
+	Aspirante string
+	Suyo      aspirantes.Aspirante
 }
 
 func nuevoTrabajo(shaCampana, shaManifiesto string, factor int64, c tipos.Campana, man tipos.Manifiesto, banco []string) (*Trabajo, error) {
@@ -149,6 +154,46 @@ func (r *Reglas) Trabajo(turno uint64, campana string) *Trabajo {
 		}
 	}
 	return nil
+}
+
+// Ensena dice, para una red, a qué IA se enseña con esta vigencia, por su nombre, y con qué ajustes: los de red.json, con la receta y el vocabulario de ella. Falla si este programa no la entiende.
+func (v Vigencia) Ensena(red perfil.Red) (ia string, x perfil.Ensenar, err error) {
+	x = red.Perfil.Ensenar
+	switch {
+	case v.Aspirante == "" || v.Aspirante == red.Aspirante:
+		return red.Aspirante, x, nil
+	case v.Suyo.Receta == "":
+		return v.Aspirante, x, fmt.Errorf("este programa no entiende la IA a la que se enseña (%.12s…): quizá haya que actualizarlo", v.Aspirante)
+	}
+	x.Receta, x.Vocabulario = v.Suyo.Receta, v.Suyo.Vocabulario
+	return v.Aspirante, x, nil
+}
+
+// deSemana da la vigencia que valía en el primer turno de una semana. Es la que dice a qué IA se enseña toda esa semana: lo de una semana se paga más de un mes después, y si se mirara con la receta de
+// entonces, al pasar a otra IA lo enseñado antes y aún sin pagar valdría cero.
+func (r *Reglas) deSemana(e uint32) Vigencia {
+	desde, _ := r.Turnos(e)
+	return r.Vigencia(desde)
+}
+
+// Ensenar son los ajustes de enseñar de una semana.
+func (r *Reglas) Ensenar(e uint32) (perfil.Ensenar, error) {
+	_, x, err := r.deSemana(e).Ensena(r.Red)
+	return x, err
+}
+
+// Aspirante es el nombre de la IA de la red en una semana: el sha256 de su fichero, o vacío si es la de siempre.
+func (r *Reglas) Aspirante(e uint32) (string, error) {
+	ia, _, err := r.deSemana(e).Ensena(r.Red)
+	return ia, err
+}
+
+// Ensenada dice si esa ha sido alguna semana la IA de la red, con esa receta, o ya se sabe que lo será.
+func (r *Reglas) Ensenada(aspirante, receta string) bool {
+	return slices.ContainsFunc(r.Vigencias(), func(v Vigencia) bool {
+		ia, x, err := v.Ensena(r.Red)
+		return err == nil && ia == aspirante && (x.Receta == "" || x.Receta == receta)
+	})
 }
 
 // Parches son los sha256 de lo aprendido que se usaba en algún turno de una época: de ahí tiene que partir una carrera para que esa semana se

@@ -216,8 +216,9 @@ def olvidar(e: ca.Apunte) -> None:
     e.s, e.votos, e.c = {}, [], {k: e.c[k] for k in ("ms", "azar", "paso") if k in e.c}
 
 
-def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corrector=CORRECTOR, sabidas=None) -> dict:
-    """Lanza Falsa si algo no cuadra. `sabidas`: {ronda: azar} de drand, para comparar el que publica la carrera; si falta alguna, lanza cadena.Faltan. None: eso no se mira."""
+def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corrector=CORRECTOR, sabidas=None, ejercicios_de=None) -> dict:
+    """Lanza Falsa si algo no cuadra. `sabidas`: {ronda: azar} de drand, para comparar el que publica la carrera; si falta alguna, lanza cadena.Faltan. None: eso no se mira.
+    `ejercicios_de`: el fichero de la aspirante a la que se enseña, o vacío si es la IA con la que nació la red; los ejercicios tienen que ser los que salen de lo que practica y de una ronda pública. None: no se mira."""
     d = Path(carpeta)
     conf = json.loads((d / "mesa.json").read_text(encoding="utf-8"))
     ident = cu.sha(cu.linea({k: v for k, v in conf.items() if k != "id"}).encode())
@@ -225,6 +226,8 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
     pide(carrera in ("", ident), f"es otra carrera: {ident}")
     for n in ("manifiesto.json", "banco.jsonl"):
         pide(cu.sha((d / n).read_bytes()) == conf[n.split(".")[0]], f"{n} no es el de la carrera")
+    if ejercicios_de is not None:
+        _los_que_tocan(d, conf, ejercicios_de, sabidas)
     voc = vocabulario or (d if (d / "tokenizer.json").exists() else "")
     pide(voc, "falta el vocabulario del modelo, para leer las respuestas: --vocabulario tokenizer.json, o el modelo en GGUF")
     mod, _, f = corrector.partition(":")
@@ -278,6 +281,27 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
     return {"carrera": ident, "apuntes": len(cad.es), "ultimo": cad.ultimo, "malas": malas, "pasos": cad.paso, "fin": cad.fin, "aportes": len(vistos), "notas": notas.puestas, "azares": sum(len(e.c["azar"]) for e in cad.es if e.tipo == "paso")}
 
 
+def _los_que_tocan(d: Path, conf: dict, de: str, sabidas) -> None:
+    """Fabricarlos otra vez tarda alrededor de un minuto, y de una carrera no cambian: se hace una vez, y se apunta. Un puesto comprueba cada semana en una carpeta de paso, dentro de la de la carrera."""
+    from . import ejercicios
+
+    hecho = (d.parent if d.name.startswith("corte-") else d) / "ejercicios.json"
+    try:
+        n = ejercicios.ronda(conf)
+        if sabidas is not None:
+            if str(n) not in sabidas:
+                raise ca.Faltan([n])
+            pide(sabidas[str(n)] == conf["azar"], f"el azar de sus ejercicios no es el de la ronda {n}")
+        if not hecho.exists() or json.loads(hecho.read_text(encoding="utf-8")) != conf["banco"]:
+            ejercicios.comprobar(conf, de)
+            try:
+                hecho.write_text(json.dumps(conf["banco"]), encoding="utf-8")
+            except OSError:  # se volverá a mirar
+                pass
+    except ejercicios.NoSon as e:
+        raise Falsa(str(e)) from None
+
+
 def _suyas(d: Path, x: dict, notas: Notas) -> bool:
     """Las respuestas de un aporte: que el fichero sea el del apunte (si no, Falsa), y si son de quien dice, se entienden y llevan las notas que son. Lo que esté mal dentro es cosa de quien lo firmó:
     si por eso no cuadrara la carrera entera, un solo aporte mal escrito dejaría sin cobrar a todos."""
@@ -304,11 +328,12 @@ def main() -> int:
     q.add_argument("--hasta", type=int, default=1 << 62, metavar="MS", help="y de antes de esta")
     q.add_argument("--vocabulario", default="", help="tokenizer.json, su carpeta, o el modelo en GGUF; si no se dice, el de la carpeta")
     q.add_argument("--corrector", default=CORRECTOR, help="modulo:funcion, en vez del de cada ejercicio")
+    q.add_argument("--ejercicios-de", metavar="ASP.json", help="mira también que los ejercicios sean los que salen de una ronda pública y de lo que practica esa aspirante; vacío, la IA con la que nació la red")
     q.add_argument("--azar-de", type=Path, metavar="FICHERO", help="{ronda: azar} de drand, con su firma ya comprobada. Si falta alguna, sale con 7 y dice cuáles: {\"faltan_rondas\": […]}")
     a = p.parse_args()
     try:
         sabidas = json.loads(a.azar_de.read_text(encoding="utf-8")) if a.azar_de else {}
-        print(json.dumps(comprobar(a.carpeta, a.carrera, a.desde, a.hasta, a.vocabulario, a.corrector, sabidas), ensure_ascii=False))
+        print(json.dumps(comprobar(a.carpeta, a.carrera, a.desde, a.hasta, a.vocabulario, a.corrector, sabidas, a.ejercicios_de), ensure_ascii=False))
         return 0
     except ca.Faltan as x:
         print(json.dumps({"faltan_rondas": x.args[0]}))

@@ -56,9 +56,14 @@ func De(ctx context.Context, traer vigencias.Traer, u vigencias.Vigencia, sabe [
 	if err != nil {
 		return h, err
 	}
+	return h, h.poner(ctx, traer, u, man)
+}
+
+// poner la ficha de un modelo a los trabajos de una vigencia.
+func (h *Hecha) poner(ctx context.Context, traer vigencias.Traer, u vigencias.Vigencia, man []byte) error {
 	h.Ficheros[sobre.ID(man)] = man
 	if err := json.Unmarshal(man, &h.Modelo); err != nil {
-		return h, err
+		return err
 	}
 	for _, t := range u.Trabajos {
 		c, err := vigencias.Pedir(ctx, traer, t.Campana, "")
@@ -66,13 +71,13 @@ func De(ctx context.Context, traer vigencias.Traer, u vigencias.Vigencia, sabe [
 			c, err = cambiar(c, "manifiesto", sobre.ID(man))
 		}
 		if err != nil {
-			return h, fmt.Errorf("la campaña de ahora: %w", err)
+			return fmt.Errorf("la campaña de ahora: %w", err)
 		}
 		t.Campana, t.Manifiesto = sobre.ID(c), sobre.ID(man)
 		h.Ficheros[t.Campana] = c
 		h.Trabajos = append(h.Trabajos, t)
 	}
-	return h, nil
+	return nil
 }
 
 // Ficha del modelo de una vigencia: todos sus trabajos usan el mismo.

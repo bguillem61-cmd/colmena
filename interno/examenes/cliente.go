@@ -53,14 +53,21 @@ func Ver(ctx context.Context, h *http.Client, base string) (l Lista, err error) 
 	return l, err
 }
 
-// Bajar el examen de una cuenta, comprimido.
-func Bajar(ctx context.Context, h *http.Client, base string, semana uint32, cuenta string) ([]byte, error) {
-	return pedir(ctx, h, http.MethodGet, fmt.Sprintf("%s/v1/examenes/%d/%s", strings.TrimRight(base, "/"), semana, cuenta), nil, MaxComprimido)
+// Bajar el examen de una cuenta, comprimido. aspirante: el de una, si no es el de la IA de la red.
+func Bajar(ctx context.Context, h *http.Client, base string, semana uint32, cuenta string, aspirante ...string) ([]byte, error) {
+	u := fmt.Sprintf("%s/v1/examenes/%d/%s", strings.TrimRight(base, "/"), semana, cuenta)
+	if a := strings.Join(aspirante, ""); a != "" {
+		u += "?aspirante=" + url.QueryEscape(a)
+	}
+	return pedir(ctx, h, http.MethodGet, u, nil, MaxComprimido)
 }
 
 // Entregar uno a un puesto. b va comprimido.
-func Entregar(ctx context.Context, h *http.Client, base string, semana uint32, f Firmado, b []byte) error {
+func Entregar(ctx context.Context, h *http.Client, base string, semana uint32, f Firmado, b []byte, aspirante ...string) error {
 	q := url.Values{"cuenta": {f.Cuenta}, "sha256": {f.Sha256}, "firma": {f.Firma}}
+	if a := strings.Join(aspirante, ""); a != "" {
+		q.Set("aspirante", a)
+	}
 	_, err := pedir(ctx, h, http.MethodPost, fmt.Sprintf("%s/v1/examenes/%d?%s", strings.TrimRight(base, "/"), semana, q.Encode()), b, 1<<16)
 	return err
 }

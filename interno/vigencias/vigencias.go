@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/perfil"
@@ -66,6 +67,8 @@ type Trabajo struct {
 	Campana    string `json:"campana"`    // sha256
 	Manifiesto string `json:"manifiesto"` // sha256
 	FactorMil  int64  `json:"factor_mil"` // pone los puntos de todos los tipos en la misma escala; 1000 = tal cual
+	// Aspirante es a qué IA se enseña desde entonces, por su nombre (interno/aspirantes). Sin él, a la de red.json. Lo lleva solo el primer trabajo de tipo «intentos»: la red no tiene más que una.
+	Aspirante string `json:"aspirante,omitempty"`
 }
 
 // Intentos es el único tipo que hay hoy: resolver ejercicios varias veces cada uno.
@@ -101,9 +104,10 @@ func Leer(b []byte) (Vigencia, error) {
 	if v.V != 1 || !enlace.EsDir(v.Red) || v.N < 1 || v.Desde < 1 || v.Desde > maxTurno || len(v.Trabajos) < 1 || len(v.Trabajos) > maxTrabajos {
 		return Vigencia{}, errors.New("a la vigencia le falta algo o lleva un número imposible")
 	}
-	vistas := map[string]bool{}
+	vistas, primero := map[string]bool{}, slices.IndexFunc(v.Trabajos, func(t Trabajo) bool { return t.Tipo == Intentos })
 	for i, t := range v.Trabajos {
-		if !reTipo.MatchString(t.Tipo) || !enlace.EsID(t.Campana) || !enlace.EsID(t.Manifiesto) || t.FactorMil < 1 || t.FactorMil > maxFactor {
+		if !reTipo.MatchString(t.Tipo) || !enlace.EsID(t.Campana) || !enlace.EsID(t.Manifiesto) || t.FactorMil < 1 || t.FactorMil > maxFactor ||
+			t.Aspirante != "" && (i != primero || !enlace.EsID(t.Aspirante)) {
 			return Vigencia{}, fmt.Errorf("el trabajo %d de la vigencia está mal escrito", i+1)
 		}
 		if vistas[t.Campana] {
@@ -114,13 +118,23 @@ func Leer(b []byte) (Vigencia, error) {
 	return v, nil
 }
 
+// Aspirante es el nombre de la IA a la que se enseña con esta vigencia, si lo dice.
+func (v Vigencia) Aspirante() string {
+	for _, t := range v.Trabajos {
+		if t.Aspirante != "" {
+			return t.Aspirante
+		}
+	}
+	return ""
+}
+
 // Clave es el nombre con el que se aprueba en el Registro la vigencia n.
 func Clave(n int) [32]byte { return cadena.Version("rv1/vigencia", n) }
 
 // deRed es la vigencia 0.
 func deRed(red perfil.Red) Vigencia {
 	return Vigencia{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), Trabajos: []Trabajo{
-		{Tipo: Intentos, Campana: strings.ToLower(red.Campana), Manifiesto: strings.ToLower(red.Manifiesto), FactorMil: 1000}}}
+		{Tipo: Intentos, Campana: strings.ToLower(red.Campana), Manifiesto: strings.ToLower(red.Manifiesto), FactorMil: 1000, Aspirante: red.Aspirante}}}
 }
 
 // Registro es lo que hace falta leer de la cadena.
@@ -241,6 +255,18 @@ func Pedir(ctx context.Context, traer Traer, sha, donde string) ([]byte, error) 
 		err = errOtro
 	}
 	return b, err
+}
+
+// LaAspirante consigue una por su nombre: de las que trae el programa o, si no, de donde los demás ficheros.
+func LaAspirante(ctx context.Context, traer Traer, nombre string) (aspirantes.Aspirante, error) {
+	if a, dentro := aspirantes.Dentro().De(nombre); dentro {
+		return a, nil
+	}
+	b, err := Pedir(ctx, traer, nombre, "")
+	if err != nil {
+		return aspirantes.Aspirante{}, fmt.Errorf("no consigo el fichero de la aspirante %.12s…: %w", nombre, err)
+	}
+	return aspirantes.Leer(b)
 }
 
 // Lista son las vigencias que valen, tal como estaba el Registro en un momento.

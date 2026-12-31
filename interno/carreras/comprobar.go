@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"colmena/interno/premios"
 )
 
 // Entorno es con qué se comprueban los registros: el programa de la carrera, que está en Python (mejora/enjambre/registros.py).
@@ -21,6 +24,11 @@ type Entorno struct {
 	Corrector   string   // «modulo:funcion»; vacío, el de siempre. Otro, solo en pruebas
 	Rutas       []string // más sitios donde buscar módulos; solo en pruebas
 	Azares      *Azares  // el azar público, para compararlo con el que lleva escrito la carrera; nil solo en pruebas
+	// VocabularioDe da el de la IA a la que enseña una carrera: no todas tienen el mismo. nil = siempre Vocabulario.
+	VocabularioDe func(ctx context.Context, aspirante string) (string, error)
+	// EjerciciosDe da el fichero de la IA a la que enseña una carrera: con él se vuelven a fabricar sus ejercicios, que no los puede elegir quien la abre. Vacío si es la IA con la que nació la red. mirar
+	// es falso si en esta red eso no se mira. nil = no se mira.
+	EjerciciosDe func(ctx context.Context, aspirante string) (fichero string, mirar bool, err error)
 }
 
 // maxSalida de lo que dice el programa: con miles de notas falsas la lista es larga.
@@ -33,6 +41,31 @@ func ConPython(preparar func(context.Context) (Entorno, error)) func(context.Con
 		if err != nil {
 			return r, fmt.Errorf("no puedo preparar con qué comprobar una carrera: %w", err)
 		}
+		var suyos []string
+		if e.VocabularioDe != nil || e.EjerciciosDe != nil {
+			b, err := os.ReadFile(filepath.Join(carpeta, premios.FAjustes))
+			if err != nil {
+				return r, err
+			}
+			c, err := premios.LeerConf(b)
+			if err != nil {
+				return r, err
+			}
+			if e.VocabularioDe != nil {
+				if e.Vocabulario, err = e.VocabularioDe(ctx, c.Aspirante); err != nil { // que no se consiga no quiere decir que la carrera esté mal
+					return r, err
+				}
+			}
+			if e.EjerciciosDe != nil {
+				f, mirar, err := e.EjerciciosDe(ctx, c.Aspirante)
+				if err != nil {
+					return r, err
+				}
+				if mirar {
+					suyos = []string{"--ejercicios-de", f}
+				}
+			}
+		}
 		a := []string{"-m", "enjambre.cadena", "comprobar", carpeta, "--desde", strconv.FormatInt(desde, 10), "--hasta", strconv.FormatInt(hasta, 10)}
 		if e.Vocabulario != "" {
 			a = append(a, "--vocabulario", e.Vocabulario)
@@ -40,7 +73,7 @@ func ConPython(preparar func(context.Context) (Entorno, error)) func(context.Con
 		if e.Corrector != "" {
 			a = append(a, "--corrector", e.Corrector)
 		}
-		err = e.correrConAzar(ctx, largos, &r, "NO CUADRA: ", ErrNoCuadra, a...)
+		err = e.correrConAzar(ctx, largos, &r, "NO CUADRA: ", ErrNoCuadra, append(a, suyos...)...)
 		return r, err
 	}
 }

@@ -1,6 +1,7 @@
 package carreras
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -23,6 +24,9 @@ import (
 //
 // De las demás solo se guarda la cadena, por si después se examina lo que enseñaron, y pocas; pasada una hora dejan el sitio a otra que lo quiera. Los
 // ejercicios y lo que escribieron los equipos, que es lo que ocupa, solo se bajan de las que tienen su sitio.
+//
+// Las de las aspirantes las puede abrir cualquiera, así que van aparte y nunca quitan sitio a las de la IA de la red. De cada semana se guarda todo de las diez con más trabajo, contando primero el de quienes ya
+// enseñaban a la IA de la red, y de unas cuantas más, la cadena: así una que empieza puede subir.
 
 const (
 	echada     = ".echada-" // en el nombre de una carpeta que se está borrando
@@ -50,7 +54,78 @@ func (g *Guarda) reservada(r *premios.Registros) bool {
 	g.mu.Lock()
 	pedida := slices.Contains(g.pedidas, r.Conf.ID)
 	g.mu.Unlock()
+	if p, si := g.deAspirante(r); si {
+		return pedida || g.entra(r.Conf.ID, p)
+	}
 	return pedida || g.c.Reservada == nil || g.c.Reservada(r)
+}
+
+// Peso es cuánto trabajo dice que lleva una carrera de una aspirante, y de qué semana es. Con es el de las cuentas que ya enseñaban a la IA de la red.
+type Peso struct {
+	Semana     uint32
+	Con, Todas int64
+}
+
+// pesada es lo último que se supo de una carrera: sumarlo cada vez que se pregunta sería lento.
+type pesada struct {
+	ultimo string
+	cuando time.Time
+	p      Peso
+	si     bool
+}
+
+// deAspirante dice si una carrera no es de la IA de la red, sino de una aspirante, y lo que pesa.
+func (g *Guarda) deAspirante(r *premios.Registros) (Peso, bool) {
+	if g.c.Aspirante == nil || len(r.Cadena) == 0 {
+		return Peso{}, false
+	}
+	g.pesa.Lock()
+	defer g.pesa.Unlock()
+	x, hay := g.pesadas[r.Conf.ID]
+	if hay && x.ultimo == r.Ultimo() && g.c.Ahora().Sub(x.cuando) < g.c.Cada {
+		return x.p, x.si
+	}
+	if len(g.pesadas) > 500 {
+		clear(g.pesadas)
+	}
+	x = pesada{ultimo: r.Ultimo(), cuando: g.c.Ahora()}
+	x.p, x.si = g.c.Aspirante(r)
+	g.pesadas[r.Conf.ID] = x
+	return x.p, x.si
+}
+
+// entra dice si una carrera de una aspirante es de las primeras de su semana.
+func (g *Guarda) entra(id string, p Peso) bool {
+	delante := 0
+	for _, u := range g.Todas() {
+		if q, si := g.deAspirante(u.Registros); si && q.Semana == p.Semana && u.Conf.ID != id &&
+			cmp.Or(cmp.Compare(q.Con, p.Con), cmp.Compare(q.Todas, p.Todas), cmp.Compare(id, u.Conf.ID)) > 0 {
+			delante++
+		}
+	}
+	return delante < g.l.Ajenas
+}
+
+// sitioAjeno es haySitio para la carrera de una aspirante.
+func (g *Guarda) sitioAjeno(l []*carrera) (fuera []*carrera, err error) {
+	var sobran []*carrera
+	n := 0
+	for _, k := range l {
+		r := k.registros()
+		if p, si := g.deAspirante(r); si && !g.entra(r.Conf.ID, p) {
+			sobran = append(sobran, k)
+		} else if si {
+			n++
+		}
+	}
+	if len(sobran) < 3*g.l.Ajenas && n+len(sobran) < 9*g.l.Ajenas { // hasta que se cierran las cuentas pasan unas cinco semanas, y los registros se guardan otras cuatro
+		return nil, nil
+	}
+	slices.SortFunc(sobran, func(a, b *carrera) int { return a.visto.Compare(b.visto) })
+	if len(sobran) == 0 || g.c.Ahora().Sub(sobran[0].visto) < g.c.Dia/24 {
+		return nil, errMuchas
+	}
+	return sobran[:1], nil
 }
 
 // haySitio dice si cabe una carrera nueva y a cuáles hay que echar para que quepa.
@@ -61,6 +136,10 @@ func (g *Guarda) haySitio(r *premios.Registros) (fuera []*carrera, err error) {
 		l = append(l, k)
 	}
 	g.mu.Unlock()
+	if _, si := g.deAspirante(r); si {
+		return g.sitioAjeno(l)
+	}
+	l = slices.DeleteFunc(l, func(k *carrera) bool { _, si := g.deAspirante(k.registros()); return si })
 	var sueltas []*carrera
 	suyas := 0
 	quien, _, _ := r.Abrio()
@@ -108,9 +187,66 @@ func (g *Guarda) echar(k *carrera, por string) {
 	os.RemoveAll(fuera)
 }
 
-// cabeSuelta: de una carrera sin sitio reservado se guarda la cadena, y hasta un tope.
+// cabeAjeno es hacerHueco para una carrera de una aspirante: tienen su propio tope, y no quitan nada a nadie.
+func (g *Guarda) cabeAjeno(n, _ int64) error {
+	g.mu.Lock()
+	ocupan, apurada := g.ajeno, g.apurada
+	g.mu.Unlock()
+	if g.l.Ajeno > 0 && ocupan+n > g.l.Ajeno || apurada {
+		return fmt.Errorf("%w: las carreras de aspirantes ya ocupan %d MB, y este servidor no les deja más", errLleno, ocupan>>20)
+	}
+	return g.cabe(n+g.tope()/10, false) // si llenaran hasta el borde, cada poco habría que quitar lo suyo
+}
+
+// quitarAjenas hace sitio para n bytes de la IA de la red con lo que escribieron los equipos de las aspirantes: primero, los de las que tienen menos trabajo.
+func (g *Guarda) quitarAjenas(n int64) (algo bool) {
+	type una struct {
+		k *carrera
+		p Peso
+	}
+	var l []una
+	for _, u := range g.Todas() {
+		if p, si := g.deAspirante(u.Registros); si {
+			if k := g.carrera(u.Conf.ID); k != nil {
+				l = append(l, una{k, p})
+			}
+		}
+	}
+	slices.SortFunc(l, func(a, b una) int { return cmp.Or(cmp.Compare(a.p.Con, b.p.Con), cmp.Compare(a.p.Todas, b.p.Todas)) })
+	for _, x := range l {
+		if n <= 0 {
+			break
+		}
+		quitado := g.vaciar(x.k)
+		if n -= quitado; quitado > 0 {
+			algo = true
+			g.log.Warn("quito lo que escribieron los equipos de una aspirante: hace falta el sitio para la IA de la red", "carrera", x.k.conf.ID, "mb", quitado>>20)
+		}
+	}
+	return algo
+}
+
+// vaciar quita de una carrera de una aspirante lo que escribieron los equipos, y dice cuánto ocupaba. La cadena se queda.
+func (g *Guarda) vaciar(k *carrera) (quitado int64) {
+	d := filepath.Join(k.dir, premios.DRespuestas)
+	l, _ := os.ReadDir(d)
+	for _, x := range l {
+		if i, err := x.Info(); err == nil && os.Remove(filepath.Join(d, x.Name())) == nil {
+			quitado += i.Size()
+		}
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if quitado > 0 {
+		k.tiene = tenido{}
+	}
+	g.ocupa, g.ajeno = g.ocupa-quitado, g.ajeno-quitado
+	return quitado
+}
+
+// cabeSuelta: de una carrera sin sitio reservado se guarda la cadena, y hasta un tope. El mismo tienen las de las aspirantes, todas.
 func (g *Guarda) cabeSuelta(k *carrera, r *premios.Registros, n int64) error {
-	if g.l.Suelta <= 0 || g.reservada(r) {
+	if _, ajena := g.deAspirante(r); g.l.Suelta <= 0 || !ajena && g.reservada(r) {
 		return nil
 	}
 	if i, err := os.Stat(filepath.Join(k.dir, premios.FApuntes)); err == nil && i.Size()+n > g.l.Suelta {

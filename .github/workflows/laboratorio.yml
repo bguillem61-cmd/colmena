@@ -149,7 +149,7 @@ jobs:
         if: matrix.que == 'mira-red'
         run: |
           go build -trimpath -o "$RUNNER_TEMP/red" ./cmd/red
-          python3 pruebas/mira_red.py "$(python3 -c 'import json; print(json.load(open("herramientas/versiones.json"))["fuentes"][0].rsplit("/", 2)[0])')/ordenes-prueba/orden.json" "$RUNNER_TEMP/red"
+          python3 pruebas/mira_red.py "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/ordenes-prueba/orden.json" "$RUNNER_TEMP/red"
       - name: Lo que ha quedado escrito
         if: always() && startsWith(matrix.que, 'servidores-virtuales')
         run: |

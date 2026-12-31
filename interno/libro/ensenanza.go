@@ -9,11 +9,13 @@ import (
 // Ensenanza es lo que se enseñó al modelo en una semana, ya comprobado (interno/premios): qué carrera se paga, hasta qué apunte de su cadena, con
 // qué nota y cuántas fichas que enseñan tiene cada cuenta. nil: no hubo ninguna que pagar, o faltan sus registros.
 type Ensenanza struct {
-	Carrera  string                   // sha256 de sus ajustes
+	Carrera  string                   // sha256 de sus ajustes; vacío si solo cobra una aspirante
 	Ultimo   string                   // sha256 del último apunte que entra
 	Nota     string                   // sha256 de la nota aprobada; vacío si no la hay
 	Mejora   int64                    // lo que mejoró según esa nota, en milésimas de punto; sin nota, 0
 	Unidades map[common.Address]int64 // por cuenta
+
+	Aspirante *DeAspirante // la aspirante que cobra esa semana; nil = ninguna
 }
 
 // Ensenado es lo que sale: va en el resumen, en la línea «n».
@@ -25,7 +27,7 @@ type Ensenado struct {
 	Cuentas               []Ensena // por orden de dirección
 }
 
-// Ensena es una línea «e».
+// Ensena es una línea «e», o una «x», que es lo mismo para una aspirante.
 type Ensena struct {
 	Cuenta   common.Address
 	Unidades int64
@@ -55,24 +57,14 @@ func (r *Reglas) ensenado(presupuesto *big.Int, x *Ensenanza) *Ensenado {
 		return nil
 	}
 	k := &Ensenado{U: new(big.Int)}
-	if x == nil {
+	if x == nil || x.Carrera == "" {
 		return k
 	}
 	if k.Carrera, k.Ultimo, k.Nota = x.Carrera, x.Ultimo, x.Nota; x.Nota != "" {
 		k.Mejora = min(max(x.Mejora, 0), MaxMejora)
 	}
-	var l []common.Address
-	for d, n := range x.Unidades {
-		if n > 0 {
-			l = append(l, d)
-			k.T += n
-		}
-	}
-	ordenarDirs(l)
-	for _, d := range l {
-		k.Cuentas = append(k.Cuentas, Ensena{d, x.Unidades[d]})
-	}
-	if len(l) >= r.MinCuentas() { // como en lo demás: con menos cuentas no cobra nadie
+	k.Cuentas, k.T = porCuentas(x.Unidades)
+	if len(k.Cuentas) >= r.MinCuentas() { // como en lo demás: con menos cuentas no cobra nadie
 		k.U = PorEnsenar(presupuesto, k.T, p.Meta, k.Mejora)
 	}
 	return k

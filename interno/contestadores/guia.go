@@ -1,6 +1,7 @@
 package contestadores
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -41,7 +42,8 @@ const (
 	deRed           // de red.json
 	aMano           // la ha apuntado la persona
 	enCadena        // del contrato Registro
-	dicha           // la nombra otra puerta o un equipo que contesta
+	dicha           // la nombra otra puerta
+	deEquipo        // solo la nombra un equipo que contesta: no se entra por ella si hay otras (ParaEntrar)
 )
 
 // Caben es cuántos se enseñan de una vez, además de los de red.json.
@@ -236,7 +238,7 @@ func (g *Guia) conocer(clase int, l []string) (nuevas int) {
 // otra ya se la ha probado. Con mu tomado.
 func (g *Guia) olvidarUna(clase int) bool {
 	for u, v := range g.puertas {
-		if v.clase == dicha && v.visto.IsZero() && (clase < dicha || v.fallos > 0) {
+		if v.clase >= dicha && v.visto.IsZero() && (clase < dicha || v.fallos > 0) {
 			delete(g.puertas, u)
 			return true
 		}
@@ -473,6 +475,7 @@ func (g *Guia) apuntar(u string, r Respuesta, servidor string, err error) {
 	g.mu.Unlock()
 	dichas := enlace.Variadas(r.Puertas[:min(len(r.Puertas), 10*maxDichas)], nil)
 	dichas = dichas[:min(len(dichas), maxDichas)]
+	var deEquipos []string
 	for _, v := range r.Contestadores[:min(len(r.Contestadores), maxPorPuerta)] {
 		n := strings.ToLower(v.Nodo)
 		if v.Sobre != nil {
@@ -481,7 +484,7 @@ func (g *Guia) apuntar(u string, r Respuesta, servidor string, err error) {
 				continue
 			}
 			n = a.Nodo
-			dichas = append(dichas, a.Puertas...)
+			deEquipos = append(deEquipos, a.Puertas...)
 		}
 		g.mu.Lock()
 		if e := g.equipos[n]; e != nil {
@@ -496,7 +499,8 @@ func (g *Guia) apuntar(u string, r Respuesta, servidor string, err error) {
 		}
 		g.mu.Unlock()
 	}
-	g.conocer(dicha, dichas[:min(len(dichas), 2*maxDichas)])
+	g.conocer(dicha, dichas)
+	g.conocer(deEquipo, deEquipos[:min(len(deEquipos), maxDichas)])
 }
 
 // creer comprueba un anuncio que enseña un servidor y, si es el más nuevo de ese equipo, lo apunta.
@@ -774,6 +778,10 @@ type VistaEquipo struct {
 	Nodo    string   `json:"nodo"`
 	ClaveX  string   `json:"clave_x"`
 	Puertas []string `json:"puertas"` // por dónde buscarlo
+	// Por dónde preguntarle (ParaEntrar): las que no son suyas y las que sí.
+	Entradas []string     `json:"entradas"`
+	Suyas    []string     `json:"suyas"`
+	Sobre    *tipos.Sobre `json:"sobre,omitempty"` // su anuncio, para la puerta que no lo conozca
 }
 
 func (g *Guia) Vista() VistaGuia {
@@ -781,7 +789,12 @@ func (g *Guia) Vista() VistaGuia {
 	for _, r := range g.Responsables() {
 		x := VistaResponsable{Responsable: r, Codigo: r.Codigo()}
 		for _, c := range g.Suyos(r) {
-			x.Son = append(x.Son, VistaEquipo{c.Nodo, c.ClaveX, g.PuertasDe(c.Nodo)})
+			e := VistaEquipo{Nodo: c.Nodo, ClaveX: c.ClaveX, Puertas: g.PuertasDe(c.Nodo)}
+			e.Entradas, e.Suyas = g.ParaEntrar(c.Nodo)
+			if s, hay := g.Anuncio(c.Nodo); hay {
+				e.Sobre = &s
+			}
+			x.Son = append(x.Son, e)
 		}
 		v.Responsables = append(v.Responsables, x)
 	}
@@ -867,6 +880,16 @@ func (g *Guia) Suyos(r Responsable) []perfil.Contestador {
 	return l
 }
 
+// Anuncio firmado de un equipo, si se tiene y sigue valiendo. Con él, una puerta que aún no lo conoce le puede llevar preguntas.
+func (g *Guia) Anuncio(nodo string) (tipos.Sobre, bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if e := g.equipos[strings.ToLower(nodo)]; e != nil && e.a != nil && e.a.Vigente(g.c.Ahora()) {
+		return e.a.Sobre, true
+	}
+	return tipos.Sobre{}, false
+}
+
 // Contesta dice si un equipo es de red.json o tiene un anuncio vigente.
 func (g *Guia) Contesta(nodo string) bool {
 	nodo = strings.ToLower(nodo)
@@ -877,6 +900,46 @@ func (g *Guia) Contesta(nodo string) bool {
 	defer g.mu.Unlock()
 	e := g.equipos[nodo]
 	return e != nil && e.a != nil && e.a.Vigente(g.c.Ahora())
+}
+
+// ParaEntrar da por qué puertas mandarle una pregunta a un equipo, por orden. La elige quien pregunta, no quien contesta: si él no espera en ella, se la lleva cerrada a una en la que sí. ajenas no son de quien
+// contesta. suyas son las que dice que lleva él: por esas sabría, además de qué se pregunta, desde dónde.
+//
+//   - La primera vez sale al azar, una de cada servidor. Después se sigue por la misma mientras conteste: con una distinta cada vez, tarde o temprano tocaría una que él lleve sin decirlo.
+//   - No cuenta en cuáles dice que espera. Si se evitaran, le bastaría con decirlas todas menos la suya para que todo el mundo entrara por ella.
+//   - Las que solo nombra un equipo que contesta no se usan: podría nombrar doce suyas.
+func (g *Guia) ParaEntrar(nodo string) (ajenas, suyas []string) {
+	ahora := g.c.Ahora()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	de := map[string]bool{}
+	e := g.equipos[strings.ToLower(nodo)]
+	if e != nil && e.a != nil && e.a.Vigente(ahora) {
+		for _, u := range e.a.Suyas {
+			de[enlace.Servidor(u, netip.Addr{})] = true
+		}
+	}
+	servidor := func(u string) string {
+		if p := g.puertas[u]; p != nil && p.servidor != "" {
+			return p.servidor
+		}
+		return enlace.Servidor(u, netip.Addr{})
+	}
+	for _, u := range enlace.Variadas(g.enOrden(), servidor) {
+		switch {
+		case de[servidor(u)] || de[enlace.Servidor(u, netip.Addr{})]:
+			suyas = append(suyas, u)
+		case g.puertas[u].clase != deEquipo:
+			ajenas = append(ajenas, u)
+		case e != nil && e.a != nil && contiene(e.a.Puertas, u): // solo lo dice él: a falta de otras, como si fuera suya
+			suyas = append(suyas, u)
+		}
+	}
+	slices.SortStableFunc(ajenas, func(a, b string) int {
+		x, y := g.puertas[a], g.puertas[b]
+		return cmp.Or(min(x.fallos, 1)-min(y.fallos, 1), cmp.Compare(y.sirvio, x.sirvio))
+	})
+	return ajenas[:min(len(ajenas), paraUna)], suyas[:min(len(suyas), MaxSuyas)]
 }
 
 // PuertasDe dice por dónde buscar a un equipo. Manda lo que dice él con su firma. Si no dice nada, o ninguna de esas contesta, las que cuentan

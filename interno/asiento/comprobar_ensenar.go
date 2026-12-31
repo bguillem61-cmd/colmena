@@ -1,6 +1,7 @@
 package asiento
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -24,6 +25,71 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 	if c.Reglas.Red.Perfil.Ensenar.Parte == 0 {
 		return nil, "", nil
 	}
+	var m *miraAspirantes
+	if x, sinMirar, err = c.laDeLaRed(ctx, e, dicen, res, &m); err != nil {
+		return x, sinMirar, err
+	}
+	if m != nil {
+		defer os.RemoveAll(m.dir)
+	}
+	y, porque := c.laAspirante(ctx, e, dicen, res, m, x)
+	if ctx.Err() != nil {
+		return nil, "", ctx.Err()
+	}
+	if y != nil {
+		if x == nil {
+			x = &libro.Ensenanza{}
+		}
+		x.Aspirante = y
+	}
+	return x, cmp.Or(sinMirar, porque), nil
+}
+
+// laAspirante rehace lo de la aspirante que cobró. Que no cobrara una que podía no hace malas las cuentas: a una aspirante no se la espera. Pero se dice. porque: por qué no se ha podido comprobar, y entonces
+// da lo que dicen las cuentas.
+func (c *Comprobador) laAspirante(ctx context.Context, e uint32, dicen *libro.Resumen, res *Comprobacion, m *miraAspirantes, red *libro.Ensenanza) (x *libro.DeAspirante, porque string) {
+	aviso := func(f string, v ...any) { res.Avisos = append(res.Avisos, fmt.Sprintf(f, v...)) }
+	var suyo *libro.DeAspirante
+	ultimo := ""
+	if dicen != nil && dicen.Aspirante != nil {
+		y := dicen.Aspirante
+		suyo = &libro.DeAspirante{Aspirante: y.Aspirante, Carrera: y.Carrera, Ultimo: y.Ultimo, Nota: y.Nota, Mejora: y.Mejora, Semana: y.Semana, Unidades: map[common.Address]int64{}, Antes: map[common.Address]int64{}}
+		for i, z := range y.Cuentas { // de quién es cada parte de lo de antes no lo dicen: con la suma basta para que salgan las mismas cuentas
+			if suyo.Unidades[z.Cuenta] = z.Unidades; i == 0 {
+				suyo.Antes[z.Cuenta] = y.R
+			}
+		}
+		ultimo = y.Ultimo
+		c.di("La época %d paga también por enseñar a la aspirante %.12s…: compruebo sus registros y su nota", e, y.Aspirante)
+	}
+	if m == nil {
+		if suyo != nil {
+			return suyo, "este programa no sabe comprobar los registros de una carrera"
+		}
+		return nil, ""
+	}
+	q := m.cobra(ctx, e, red, ultimo)
+	switch {
+	case suyo == nil && q.x != nil && dicen != nil:
+		aviso("esta época se cerró sin pagar a la aspirante %.12s…, que podía cobrar: o sus registros llegaron tarde o la dejaron fuera", q.x.ID)
+		return nil, ""
+	case suyo == nil && q.falta != nil:
+		aviso("no puedo saber si tocaba pagar a alguna aspirante: %v", q.falta)
+		return nil, ""
+	case suyo == nil:
+		return q.d, "" // las cuentas todavía no se conocen
+	case q.falta != nil:
+		return suyo, q.falta.Error()
+	case q.x == nil:
+		aviso("las cuentas pagan a la aspirante %.12s…, y no tocaba pagar a ninguna", suyo.Aspirante)
+	case q.x.ID != suyo.Aspirante || q.x.Carrera != suyo.Carrera || q.x.Nota != suyo.Nota:
+		aviso("las cuentas pagan a la aspirante %.12s…, y la que cobra esa semana es la %.12s…", suyo.Aspirante, q.x.ID)
+	}
+	return q.d, ""
+}
+
+// laDeLaRed es la parte de la IA de la red. En m deja con qué mirar lo de las aspirantes; nil si no se puede.
+func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resumen, res *Comprobacion, m **miraAspirantes) (x *libro.Ensenanza, sinMirar string, err error) {
 	aviso := func(f string, v ...any) { res.Avisos = append(res.Avisos, fmt.Sprintf(f, v...)) }
 	publicado := dicen != nil && dicen.Ensenado != nil
 	var suyo *libro.Ensenanza
@@ -67,19 +133,23 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 	if err != nil {
 		return nil, "", err
 	}
-	defer os.RemoveAll(d)
+	defer func() {
+		if *m == nil {
+			os.RemoveAll(d)
+		}
+	}()
 	g, err := c.Carreras(d)
 	if err != nil {
 		return nil, "", err
 	}
 	desde, hasta, corte := tramoDe(c.Reglas, e)
-	defer g.Necesita(carreras.Necesidad{Viva: func(ms int64) bool { return desde <= ms && ms < hasta }})()
+	g.Necesita(carreras.Necesidad{Viva: func(ms int64) bool { return desde <= ms && ms < hasta }})
 	for _, u := range c.Puestos { // de todos: alguno puede tener una carrera, o un trozo, que los demás no
 		if err := g.DePuesto(ctx, u, ""); err != nil && ctx.Err() == nil {
 			c.di("%s no da los registros enteros: %v", u, err)
 		}
 	}
-	inicios := comienzosCon(c.Reglas, g)
+	inicios := comienzosCon(c.Reglas, g, Conocidas(c.Reglas, c.Aspirantes))
 	inicios.Pagada = func(ctx context.Context, w uint32) string {
 		raiz, err := c.Cadena.Raiz(ctx, w)
 		if err != nil {
@@ -91,6 +161,16 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 		return ""
 	}
 	inicios.Nota = notaDe
+	inicios.NotaDe = func(ctx context.Context, ia string, w uint32) (*notas.Aprobada, error) {
+		n, _, err := notas.DeLaSemana(ctx, c.Reglas.Red, c.Cadena, c.Traer, w, c.Reglas.Madura(w), ia)
+		return n, err
+	}
+	*m = &miraAspirantes{dir: d, r: c.Reglas, g: g, c: inicios, presupuesto: c.Cadena.Presupuesto, historia: c.historiaDeEnsenar, conNota: func(ctx context.Context, e uint32) ([]string, error) {
+		if c.Reglas.Red.Contratos.Registro == "" {
+			return nil, nil
+		}
+		return conNota(ctx, c.Reglas, c.Cadena, c.Traer, g, &anunciadas{}, e)
+	}}
 	hoy := elegir(ctx, g, c.Reglas, inicios, e, nota)
 	if suyo == nil {
 		switch {
@@ -144,4 +224,18 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 	}
 	c.di("Registros de la carrera comprobados: %d apuntes, %d cuentas que enseñaron, %d fichas que cuentan y %d aportes con alguna nota falsa", len(r.Cadena), len(s.Unidades), s.T, len(s.Malas))
 	return l.ensenanza(), "", nil
+}
+
+// historiaDeEnsenar es la misma que la de un puesto, con las cuentas que enseñan ellos: solo valen las que dan la raíz de la cadena.
+func (c *Comprobador) historiaDeEnsenar(ctx context.Context, e uint32) (quienEnsenaba, error) {
+	return historiaDeEnsenar(e, func(w uint32) (*libro.Resumen, error) {
+		raiz, err := c.Cadena.Raiz(ctx, w)
+		if err != nil || raiz == ([32]byte{}) {
+			return nil, err
+		}
+		if r := c.publicado(ctx, w, raiz); r != nil {
+			return r, nil
+		}
+		return nil, errors.New("no las enseña nadie")
+	})
 }

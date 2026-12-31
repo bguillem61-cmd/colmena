@@ -47,7 +47,7 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 		reg.Error("no llevo ninguna carrera", "error", err)
 		return
 	}
-	b, _, err := buscadorDe(&red, nil, nil, nil)
+	b, _, err := buscadorDe(&red, nil, nil, nil, &iaDe{red: &red, vig: s.vig, traer: s.traer})
 	if err != nil {
 		reg.Error("no llevo ninguna carrera", "error", err)
 		return
@@ -205,10 +205,15 @@ func (s *servidor) sigueBien(m ensenar.Mesa) bool {
 }
 
 func sePaga(r *libro.Reglas, semana ensenar.Semana, m ensenar.Mesa, sigueBien func(ensenar.Mesa) bool) string {
-	if x := r.Red.Perfil.Ensenar.Receta; x != "" && m.Receta != x {
-		return "no sigue la receta de esta red"
+	e := uint32(semana.De(m.Desde / 1000))
+	ia, err := r.Aspirante(e)
+	if err != nil {
+		return err.Error()
 	}
-	if !slices.Contains(r.Parches(uint32(semana.De(m.Desde/1000))), m.ParteDe) && (m.SigueA == "" || !sigueBien(m)) {
+	if x, err := r.Ensenar(e); err != nil || ia != m.Aspirante || x.Receta != "" && m.Receta != x.Receta {
+		return "no sigue la receta de esta red, o enseña a otra IA"
+	}
+	if !slices.Contains(r.Parches(e), m.ParteDe) && (m.SigueA == "" || !sigueBien(m)) {
 		return "no parte de lo aprendido que usa la red esa semana, ni de donde acabó otra que se pague"
 	}
 	if m.Abre == "" {

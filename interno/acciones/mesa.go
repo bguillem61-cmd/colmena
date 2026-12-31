@@ -65,6 +65,8 @@ type Config struct {
 	SinAnterior bool
 	// DeLaSemana da la nota aprobada de una semana, o nil. nil = se pregunta cada vez a la cadena.
 	DeLaSemana func(ctx context.Context, semana uint32) (*notas.Aprobada, error)
+	// DeAspirantes da las aprobadas de las aspirantes en una semana, por orden de su nombre. nil = se buscan cada vez en la cadena.
+	DeAspirantes func(ctx context.Context, semana uint32) ([]notas.Aprobada, error)
 	// Mejora consigue lo aprendido que nombra una ficha y mira que el fichero del motor sea, byte a byte, el que sale de ahí. Da su huella. nil = se baja cada vez.
 	Mejora func(ctx context.Context, nuevo, antes tipos.Manifiesto) (huella string, err error)
 	// Paso dice qué había aprendido una carrera al cerrar un paso. nil = no se mira.
@@ -436,7 +438,11 @@ func revisarVigencia(ctx context.Context, con Config, a Vigencia, caduca int64) 
 		return nil
 	}
 	// Con la fecha lejos no se podría cambiar nada hasta entonces.
-	if tope := l.TurnoDesde(l.Inicio(l.PrimerTurno(caduca)) + diasDeSobra*con.Red.Perfil.Dia); con.Solo && v.Desde > tope {
+	tope := l.TurnoDesde(l.Inicio(l.PrimerTurno(caduca)) + diasDeSobra*con.Red.Perfil.Dia)
+	if l.IA(v) != l.IA(l.Ultima()) { // a otra IA solo se pasa al empezar una semana
+		tope = l.PrimeroDeSemana(l.PrimerTurno(caduca))
+	}
+	if con.Solo && v.Desde > tope {
 		return fmt.Errorf("sin que lo pida nadie, tiene que empezar en cuanto se pueda: como muy tarde, en el turno %d", tope)
 	}
 	return RevisarMejora(ctx, con, l, v, x[0].Manifiesto) // todos los trabajos de una vigencia usan el mismo modelo
@@ -455,7 +461,7 @@ func revisarNota(ctx context.Context, con Config, entera Accion, caduca, ahora i
 	case caduca+(cadena.DiasAviso+1)*red.Perfil.Dia > madura:
 		return fmt.Errorf("llega tarde: para contar tiene que estar aprobada antes del %s, y desde que se anuncia pasan %s", Fecha(madura), Dias(red.Perfil, cadena.DiasAviso))
 	}
-	if x, err := con.Cadena.Aprobado(ctx, notas.Clave(a.Semana)); err != nil {
+	if x, err := con.Cadena.Aprobado(ctx, notas.ClaveDe(a.Aspirante(), a.Semana)); err != nil {
 		return err
 	} else if x.Cuando != 0 {
 		return fmt.Errorf("la semana %d ya tiene nota, y solo puede haber una", a.Semana)
@@ -483,6 +489,8 @@ func repetirla(ctx context.Context, con Config, a Nota) (n notas.Nota, err error
 		return n, err
 	case n.Red != strings.ToLower(con.Red.Contratos.Liquidador) || n.Semana != a.Semana:
 		return n, errors.New("esa nota es de otra red o de otra semana")
+	case n.Aspirante != a.Aspirante():
+		return n, errors.New("esa nota es de otra IA: su dirección tiene que decir de qué aspirante es")
 	case con.Nota == nil:
 		return n, errors.New("este programa no puede repetir la cuenta de una nota: para eso hace falta el de un servidor con puestos")
 	}
@@ -505,7 +513,7 @@ func (a aunNo) Unwrap() error { return a.error }
 // AunNo marca un error de esos.
 func AunNo(err error) error { return aunNo{err} }
 
-// NotaDeAccion dice de qué semana es la nota que aprobaría una acción del Fondo, entre las que se pueden aprobar ahora.
+// NotaDeAccion dice de qué semana y de cuál es la nota que aprobaría una acción del Fondo, entre las que se pueden aprobar ahora.
 func NotaDeAccion(red perfil.Red, a cadena.Accion, ahora int64) (n Nota, es bool) {
 	d, semana, es := mejoras.NotaDeAccion(red, a, ahora)
 	return Nota{semana, d.Sha256, d.Direccion}, es

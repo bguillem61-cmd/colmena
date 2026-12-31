@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"colmena/interno/descarga"
 	"colmena/interno/tipos"
 )
 
@@ -17,13 +18,38 @@ import (
 // Examen es el que hay que hacer.
 type Examen struct {
 	Semana    uint32
+	Aspirante string // de cuál es, si no es el de la IA de la red (interno/aspirantes)
 	Preguntas int
 	Cabeza    []byte // la primera línea de lo que se entrega: qué se examina y quién
 	Azar      string // de donde salen las preguntas, en hexadecimal
+	// Lo sabe Listo cuando dice que sí:
+	Modelo  *tipos.Manifiesto // el modelo de la IA de la red, si no es el de este programa
+	Suyo    *tipos.Manifiesto // y el de la aspirante, si es otro
+	Tarjeta int               // GB que hacen falta en la tarjeta, si alguno pide más de lo de siempre; 0 = no se sabe
 	// Los ficheros que deja Preparar:
 	Ficha   string // la ficha del modelo: cómo se le pregunta
 	Antes   string // lo aprendido que usa la red, en el formato del motor; vacío = el modelo tal como es
-	Despues string // y lo que ha aprendido la carrera
+	Despues string // y lo que ha aprendido la que se examina
+	Ia      string // el fichero de la IA de la red, si no es la de siempre: dice qué practica
+	Ella    string // el de la aspirante
+	Carrera string // con una aspirante, lo que ha aprendido la carrera de la red
+	Partida string // y lo ya aprendido de lo que partió ella; vacío = su modelo tal como es
+}
+
+// cualExamen es de qué semana y de cuál es uno.
+type cualExamen struct {
+	semana    uint32
+	aspirante string
+}
+
+func (e *Examen) cual() cualExamen { return cualExamen{e.Semana, e.Aspirante} }
+
+// que se examina, para la persona.
+func (e *Examen) que() string {
+	if e.Aspirante != "" {
+		return fmt.Sprintf("a la aspirante %.8s…", e.Aspirante)
+	}
+	return "a la IA"
 }
 
 // Examinador habla con los puestos.
@@ -54,7 +80,7 @@ func (x *Ensenador) tocaExamen(ctx context.Context) *Examen {
 	c, fin := context.WithTimeout(ctx, time.Minute)
 	defer fin()
 	e, err := x.cfg.Examen.Toca(c)
-	if err != nil || e == nil || x.examenes[e.Semana] >= intentosExamen {
+	if err != nil || e == nil || x.examenes[e.cual()] >= intentosExamen {
 		return nil
 	}
 	return e
@@ -71,10 +97,10 @@ func (x *Ensenador) listo(ctx context.Context, e *Examen) bool {
 	c, fin := context.WithTimeout(ctx, 30*time.Second)
 	defer fin()
 	ya, va := x.cfg.Examen.Listo(c, e)
-	if x.bajo == nil || x.bajo.semana != e.Semana {
-		x.bajo = &bajandoExamen{semana: e.Semana}
+	if x.bajo == nil || x.bajo.cual != e.cual() {
+		x.bajo = &bajandoExamen{cual: e.cual()}
 		if !ya {
-			x.cfg.Registro.Printf("me toca examinar a la IA: semana %d. Antes bajo lo que hay que examinar", e.Semana)
+			x.cfg.Registro.Printf("me toca examinar %s: semana %d. Antes bajo lo que hay que examinar", e.que(), e.Semana)
 		}
 	}
 	switch b := x.bajo; {
@@ -90,9 +116,9 @@ func (x *Ensenador) listo(ctx context.Context, e *Examen) bool {
 }
 
 type bajandoExamen struct {
-	semana uint32
-	dicho  time.Time // cuándo se apuntó por última vez
-	va     string
+	cual  cualExamen
+	dicho time.Time // cuándo se apuntó por última vez
+	va    string
 }
 
 // esperarLoDelExamen, diciéndolo en la pantalla, como mucho ese rato. 0 = lo que haga falta.
@@ -125,11 +151,16 @@ func (x *Ensenador) examinar(ctx context.Context) bool {
 		return false
 	}
 	if x.examenes == nil {
-		x.examenes = map[uint32]int{}
+		x.examenes = map[cualExamen]int{}
 	}
-	x.noExamino = time.Now().Add(esperas[min(x.examenes[e.Semana], len(esperas)-1)]) // si falla, no se insiste enseguida
-	x.examenes[e.Semana]++
-	x.cfg.Registro.Printf("me toca examinar a la IA: semana %d, %d preguntas", e.Semana, e.Preguntas)
+	if x.cfg.Prueba == nil && x.equipo.Tarjeta.Total > 0 && x.equipo.Tarjeta.Total>>30 < int64(e.Tarjeta-1) { // las tarjetas dicen siempre algo menos de lo que pone en la caja
+		x.examenes[e.cual()] = intentosExamen
+		x.cfg.Registro.Printf("no puedo examinar %s: pide una tarjeta de %d GB. Lo hará otro", e.que(), e.Tarjeta)
+		return true
+	}
+	x.noExamino = time.Now().Add(esperas[min(x.examenes[e.cual()], len(esperas)-1)]) // si falla, no se insiste enseguida
+	x.examenes[e.cual()]++
+	x.cfg.Registro.Printf("me toca examinar %s: semana %d, %d preguntas", e.que(), e.Semana, e.Preguntas)
 	ini := time.Now()
 	if err := x.unExamen(ctx, e); err != nil && ctx.Err() == nil {
 		x.cfg.Registro.Printf("no he podido hacer el examen: %v", err)
@@ -145,7 +176,19 @@ func (x *Ensenador) examinar(ctx context.Context) bool {
 
 func (x *Ensenador) unExamen(ctx context.Context, e *Examen) error {
 	x.cambiar(func(s *Estado) { s.Fase, s.Detalle, s.Error, s.Carrera = Examinando, "", "", nil })
-	pre, err := x.preparar(ctx, x.cfg.Modelo)
+	man, suyo := x.cfg.Modelo, ""
+	if e.Modelo != nil {
+		man = *e.Modelo
+	}
+	if t := x.cfg.Prueba; e.Suyo != nil && t != nil {
+		suyo = t.Modelos[e.Suyo.Modelo.Sha256]
+	} else if e.Suyo != nil {
+		var err error
+		if suyo, err = descarga.Modelo(ctx, x.cfg.Datos, *e.Suyo, nil); err != nil { // ya lo bajó Listo: aquí solo se repasa
+			return fmt.Errorf("no consigo el modelo de la aspirante: %w", err)
+		}
+	}
+	pre, err := x.preparar(ctx, man)
 	if err != nil {
 		return err
 	}
@@ -155,7 +198,7 @@ func (x *Ensenador) unExamen(ctx context.Context, e *Examen) error {
 		}
 	}
 	if x.cfg.Prueba == nil {
-		if err := sitioEnLaTarjeta(x.equipo, libreEn(ctx, x.equipo.Cual)); err != nil {
+		if err := sitioEnLaTarjeta(x.equipo, libreEn(ctx, x.equipo.Cual), x.pide()); err != nil {
 			return err
 		}
 	}
@@ -179,7 +222,8 @@ func (x *Ensenador) unExamen(ctx context.Context, e *Examen) error {
 		return err
 	}
 	a := []string{"-m", "abierto.examen_semana", "--cabeza", cabeza, "--azar", e.Azar, "--salida", sale, "--estado-por", descriptorEstado, "--trabajo", filepath.Join(Carpeta(x.cfg.Datos), "trabajo")}
-	for _, o := range [][2]string{{"--modelo", pre.Modelo}, {"--motor", pre.Motor}, {"--manifiesto", e.Ficha}, {"--antes", e.Antes}, {"--despues", e.Despues}} {
+	for _, o := range [][2]string{{"--modelo", pre.Modelo}, {"--motor", pre.Motor}, {"--manifiesto", e.Ficha}, {"--antes", e.Antes}, {"--despues", e.Despues}, {"--ia", e.Ia}, {"--aspirante", e.Ella}, {"--suyo", suyo},
+		{"--carrera", e.Carrera}, {"--partida", e.Partida}} {
 		if o[1] != "" {
 			a = append(a, o[0], o[1])
 		}
@@ -191,12 +235,13 @@ func (x *Ensenador) unExamen(ctx context.Context, e *Examen) error {
 			pre.Python = t.Corrige
 		}
 	}
+	a = append(a, "--conservar") // lo que ya ha contestado una IA vale para los demás exámenes de la semana
 	reg, err := abrirRegistroEn(filepath.Join(Carpeta(x.cfg.Datos), "registro.txt"))
 	if err != nil {
 		return err
 	}
 	defer reg.Close()
-	fmt.Fprintf(reg, "\n=== %s: examen de la semana %d, %d preguntas\n", time.Now().UTC().Format(time.RFC3339), e.Semana, e.Preguntas)
+	fmt.Fprintf(reg, "\n=== %s: examen de la semana %d, %s, %d preguntas\n", time.Now().UTC().Format(time.RFC3339), e.Semana, e.que(), e.Preguntas)
 	p, err := lanzar(orden{Python: pre.Python, Carpeta: pre.Codigo, Args: a, Entorno: env, Marca: x.marca(), Salida: reg, Firmante: x.cfg.Firmante, Suceso: x.oirSuceso})
 	if err != nil {
 		return fmt.Errorf("no arranca el Python que examina: %w", err)
@@ -210,7 +255,7 @@ func (x *Ensenador) unExamen(ctx context.Context, e *Examen) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-cambio:
-		x.examenes[e.Semana]-- // la ha pausado la persona: al seguir, el examen continúa por donde iba
+		x.examenes[e.cual()]-- // la ha pausado la persona: al seguir, el examen continúa por donde iba
 		return errors.New("se ha pausado")
 	case <-tope.C:
 		return errors.New("tarda demasiado")

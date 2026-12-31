@@ -1,7 +1,7 @@
 // Paquete mesas: dónde hay una mesa de una carrera abierta. Lo dice la propia mesa en un anuncio firmado, sin pedir permiso a nadie, y las
 // puertas se lo copian unas a otras, igual que hacen con quien contesta a personas (interno/contestadores), pero más sencillo:
 //
-//   - El anuncio lo firma la cuenta de la mesa. Vale 40 minutos, se renueva cada diez y el más nuevo sustituye al anterior.
+//   - El anuncio lo firma la cuenta de la mesa. Vale 40 minutos, se renueva cada diez y el más nuevo de la misma carrera sustituye al anterior: una cuenta puede llevar varias, cada una de una IA.
 //   - Lleva el identificador de su carrera, que es el resumen de sus ajustes: quien entra comprueba que la mesa enseña justo esa.
 //   - Que una mesa esté en la lista no la hace de fiar. Nadie decide por ella: solo ahorra buscarla en el contrato Registro.
 package mesas
@@ -37,6 +37,7 @@ const (
 	adelanto      = 2 * time.Minute
 	maxTodas      = 400
 	porRed        = 4   // cuentas distintas anunciadas desde una misma red
+	porCuenta     = 4   // carreras de una misma cuenta: la de la red y las de unas cuantas aspirantes
 	porPuerta     = 100 // copiadas de un mismo servidor
 	maxRespuesta  = 1 << 20
 	copiasALaVez  = 6
@@ -150,8 +151,10 @@ type Lista struct {
 	Ahora   func() time.Time
 
 	mu sync.Mutex
-	m  map[string]ficha // por cuenta
+	m  map[string]ficha // por cuenta y carrera
 }
+
+func (a Anuncio) clave() string { return a.Cuenta + " " + a.Carrera }
 
 // Poner apunta un anuncio que llega desde origen. Dice si ha cambiado algo.
 func (l *Lista) Poner(s tipos.Sobre, origen string) (bool, error) {
@@ -165,7 +168,7 @@ func (l *Lista) Poner(s tipos.Sobre, origen string) (bool, error) {
 	if l.m == nil {
 		l.m = map[string]ficha{}
 	}
-	v, ya := l.m[a.Cuenta]
+	v, ya := l.m[a.clave()]
 	if ya && v.a.Ms >= a.Ms {
 		if v.a.Sobre == s {
 			return false, nil
@@ -181,26 +184,34 @@ func (l *Lista) Poner(s tipos.Sobre, origen string) (bool, error) {
 				delete(l.m, c)
 			}
 		}
-		de, tope := 0, porRed
+		de, tope := map[string]bool{}, porRed
 		if esCopia(origen) {
 			tope = porPuerta
 		}
 		if l.Red.Perfil.Nombre == "local" {
 			tope = maxTodas
 		}
+		suyas, vieja := 0, ""
 		for c, f := range l.m {
-			if f.origen == origen && c != a.Cuenta {
-				de++
+			if f.a.Cuenta == a.Cuenta {
+				if suyas++; vieja == "" || f.a.Ms < l.m[vieja].a.Ms {
+					vieja = c
+				}
+			} else if f.origen == origen {
+				de[f.a.Cuenta] = true
 			}
 		}
+		if !ya && suyas >= porCuenta {
+			delete(l.m, vieja)
+		}
 		switch {
-		case de >= tope:
+		case len(de) >= tope:
 			return false, no(http.StatusTooManyRequests, "por_red", "Desde ahí ya hay apuntadas todas las mesas que se admiten.")
 		case len(l.m) >= maxTodas && !ya && !l.hacerSitio(origen):
 			return false, no(http.StatusTooManyRequests, "lista_llena", "Esta puerta ya tiene todas las mesas que le caben. Prueba en otra o más tarde.")
 		}
 	}
-	l.m[a.Cuenta] = ficha{a, origen}
+	l.m[a.clave()] = ficha{a, origen}
 	return true, nil
 }
 

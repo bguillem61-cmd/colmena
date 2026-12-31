@@ -309,7 +309,8 @@ func correrPreguntar(ctx context.Context, args []string) error {
 	puerta := op.String("puerta", "", "otra puerta de la red (o varias separadas por comas)")
 	quien := op.String("responsable", "", "quién contesta solo esta vez: su código, como sale en «red responsables», o el nombre que viene en el programa. Vacío = el que hayas elegido")
 	fichas := op.Int("fichas", tipos.MaxFichas, "largo máximo de la respuesta")
-	pagar := op.Bool("pagar", false, "gasta tus monedas recargadas para que la pregunta pase antes en la cola")
+	pagar := op.Bool("pagar", false, "gasta tus monedas recargadas para que la pregunta pase antes en la cola. Quien contesta sabrá qué cartera la hace")
+	ajenas := op.Bool("solo-puertas-ajenas", false, "si solo se llega a quien contesta por una puerta suya, no preguntar: sabría también desde qué conexión a internet lo haces")
 	enJSON := op.Bool("json", false, "escribe la respuesta y quién la ha dado para otros programas")
 	s, err := leerMezcladas(op, args)
 	if err != nil {
@@ -345,9 +346,9 @@ func correrPreguntar(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	o := cliente.Opciones{MaxFichas: *fichas, Responsable: id, Avisar: func(e cliente.Estado) {
-		if e.Paso == "cola" || e.Paso == "sin_pagar" {
-			fmt.Fprintln(os.Stderr, map[string]string{"cola": fmt.Sprintf("En la cola: faltan unos %d segundos.", e.Segundos), "sin_pagar": "Va sin pagar: " + e.Detalle}[e.Paso])
+	o := cliente.Opciones{MaxFichas: *fichas, Responsable: id, SoloAjenas: *ajenas, Avisar: func(e cliente.Estado) {
+		if s := map[string]string{"cola": fmt.Sprintf("En la cola: faltan unos %d segundos.", e.Segundos), "sin_pagar": "Va sin pagar: " + e.Detalle, "puerta_suya": "OJO: " + e.Detalle}[e.Paso]; s != "" {
+			fmt.Fprintln(os.Stderr, s)
 		}
 	}}
 	if *pagar {

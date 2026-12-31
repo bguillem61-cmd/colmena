@@ -99,7 +99,7 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
   red: parado es `false` y no es un fallo (la web dice «Se conecta al trabajar»). Mientras se enseña, la web dice «Conectado» si está en una carrera, y no habla de velocidad ni de tareas a la vez.
 - `actualizacion`: `null` o `{"version":"0.1.1","bytes":31000000,"notas":"…","estado":"disponible","aprueban":["puestos"],"sha256":"64 hex"}`;
   `estado`: `disponible`, `bajando`, `lista`, `error`. `aprueban` dice quién responde de ella, y la web lo enseña siempre: `puestos` (los nueve, en la
-  cadena), `claves` (dos de las tres que lleva el programa) o los dos. `de_casa`: cuántos de los nueve eran entonces los de `red.json`, que puso quien hizo el
+  cadena), `claves` (dos de las tres que lleva el programa) o los dos. `de_casa`: cuántos de los nueve eran entonces de las cuentas que `red.json` declara de quien hizo el
   programa (con nueve, los dos caminos son el mismo); no está si no se sabe. `sha256` es el del paquete para este ordenador.
 - `otra_version`: lo mismo, cuando los puestos y las claves responden de dos distintas. La de los puestos va siempre en `actualizacion`. Se enseñan
   las dos, cada una con su botón: ninguna tapa a la otra.

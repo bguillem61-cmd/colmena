@@ -1,0 +1,79 @@
+"""Los ejercicios de una carrera son los que salen de una ronda pública y de lo que practica su IA, o no se entra en ella ni se paga."""
+
+import json
+import time
+
+import pytest
+
+gim = pytest.importorskip("banco.gimnasio", reason="pide Reasoning Gym")
+import aspirantes as asp
+from comun import azar_publico as ap
+from comun.ficheros import guardar_jsonl
+from enjambre import cadena as ca
+from enjambre import ejercicios as ej
+from enjambre import mesa, registros
+
+MEJORA = ej.SERIE.parents[1]
+AZAR, CUANTOS = "5e" * 32, 60
+
+
+@pytest.fixture(scope="module")
+def suya(tmp_path_factory):
+    """Una aspirante que practica dos cosas, y lo que hace falta para abrir una carrera suya."""
+    d = tmp_path_factory.mktemp("suya")
+    a = asp.leer((MEJORA / "datos" / "aspirantes" / "qwen3.5-4b.json").read_bytes())
+    serie = json.loads(a["serie"])
+    a |= {"tareas": asp.practica({"binary_matrix": [4], "count_bits": [7]}), "serie": asp.compacto(serie | {"ejercicios": CUANTOS, "ajustes": serie["ajustes"] | {"apartar": 5}})}
+    (d / "asp.json").write_bytes(asp.escribir(a))
+    for f in ("manifiesto", "config"):
+        (d / f).write_text(a[f], encoding="utf-8")
+    return d
+
+
+def abrir(d, carpeta, azar=AZAR, banco=None, hace=60, nombre=None, **mas) -> dict:
+    """Como la abre el programa. `banco`: otros ejercicios; `hace`: los segundos que tenía ya la ronda."""
+    _, tareas, _ = ej.de_quien(d / "asp.json")
+    guardar_jsonl(carpeta / "bolsa.jsonl", banco or gim.pedir(tareas, CUANTOS, f"practica/{azar}", "practica", 1))
+    ahora = time.time()
+    aj = json.loads(json.loads((d / "asp.json").read_text())["serie"])["ajustes"]
+    return mesa.crear(carpeta / "m", json.loads((d / "config").read_text()), d / "manifiesto", [carpeta / "bolsa.jsonl"], None, azar, nombre or f"ronda {ap.ronda_en(ahora - hace)}",
+                      relevo={"azar": "drand", "primera": "0x" + "1" * 40, "desde": int(ahora * 1000)}, aspirante=mas.pop("aspirante", asp.nombre((d / "asp.json").read_bytes())), **aj | mas)
+
+
+def test_los_que_tocan(suya, tmp_path):
+    c = abrir(suya, tmp_path)
+    assert c["ejercicios"] == CUANTOS - 5 and ej.comprobar(c, suya / "asp.json") == int(c["nombre"].split()[1])
+
+
+@pytest.mark.parametrize("que", ["regalados", "otro azar", "ronda vieja", "ronda que no ha salido", "sin ronda", "otra IA", "menos"])
+def test_los_que_no(suya, tmp_path, que):
+    _, tareas, _ = ej.de_quien(suya / "asp.json")
+    buenos = lambda n=CUANTOS, azar=AZAR: gim.pedir(tareas, n, f"practica/{azar}", "practica", 1)
+    c = abrir(suya, tmp_path, **{
+        "regalados": {"banco": [*buenos()[1:], gim.pedir(tareas, 1, "a mi gusto", "practica", 1)[0]]}, "otro azar": {"banco": buenos(azar="7a" * 32)}, "ronda vieja": {"hace": ej.RATO + 60},
+        "ronda que no ha salido": {"hace": -30}, "sin ronda": {"nombre": "la mía"}, "otra IA": {"aspirante": "ab" * 32}, "menos": {"banco": buenos(30)}}[que])
+    with pytest.raises(ej.NoSon):
+        ej.comprobar(c, suya / "asp.json")
+
+
+def test_quien_paga_lo_mira_una_vez(suya, tmp_path, monkeypatch):
+    """Primero que el azar sea el de esa ronda, que cuesta poco; y fabricarlos, solo la primera vez."""
+    c = abrir(suya, tmp_path)
+    n, m = c["nombre"].split()[1], tmp_path / "m"
+    mira = lambda sabidas: registros._los_que_tocan(m, c, suya / "asp.json", sabidas)
+    with pytest.raises(ca.Faltan) as e:
+        mira({})
+    assert e.value.args[0] == [int(n)]
+    with pytest.raises(ca.Falsa, match="ronda"):
+        mira({n: "00" * 32})
+    mira({n: AZAR})
+    monkeypatch.setattr(ej, "comprobar", lambda *_: pytest.fail("los fabrica otra vez"))
+    mira({n: AZAR})
+    with pytest.raises(ca.Falsa):
+        registros._los_que_tocan(m, c | {"nombre": "x"}, suya / "asp.json", {n: AZAR})
+
+
+def test_la_de_siempre():
+    """Sin aspirante, lo que practica la IA con la que nació la red."""
+    nombre, tareas, cuantos = ej.de_quien()
+    assert nombre == "" and cuantos == 24000 and tareas == asp.tareas_de(MEJORA / "datos" / "grande" / "elegidas-red.json")

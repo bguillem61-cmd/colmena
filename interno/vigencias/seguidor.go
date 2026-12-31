@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/libro"
@@ -126,6 +127,29 @@ func (s *Seguidor) Turno() uint64 {
 
 // DeAhora es la vigencia de este momento.
 func (s *Seguidor) DeAhora() Vigencia { v, _ := s.Lista().LaDe(s.Turno()); return v }
+
+// deSemana es la que valía en el primer turno de una semana, sin sus trabajos si es la de red.json.
+func (s *Seguidor) deSemana(e uint32) (v libro.Vigencia) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	turno := s.lista.TurnoDesde(s.red.Contratos.Genesis + int64(e)*s.red.Perfil.Epoca())
+	for _, x := range s.hechas {
+		if x.Desde <= turno {
+			v = x
+		}
+	}
+	return v
+}
+
+// Ensenar y Aspirante son como los de libro.Reglas, para quien no tiene unas: con qué ajustes se enseña una semana, y a qué IA.
+func (s *Seguidor) Ensenar(e uint32) (perfil.Ensenar, error) {
+	_, x, err := s.deSemana(e).Ensena(s.red)
+	return x, err
+}
+func (s *Seguidor) Aspirante(e uint32) (string, error) {
+	ia, _, err := s.deSemana(e).Ensena(s.red)
+	return ia, err
+}
 
 // Seguir da a unas reglas las vigencias que se saben y las que se vayan sabiendo.
 func (s *Seguidor) Seguir(r *libro.Reglas) {
@@ -280,6 +304,11 @@ func preparar(ctx context.Context, v Vigencia, traer Traer) (libro.Vigencia, err
 	}
 	if err != nil {
 		return r, err
+	}
+	if r.Aspirante = conocidos.Aspirante(); r.Aspirante != "" {
+		if r.Suyo, err = aspirantes.Leer(f[r.Aspirante]); err != nil { // lo mismo: de esas semanas no se hacen cuentas
+			r.NoSe = err.Error()
+		}
 	}
 	for _, t := range conocidos.Trabajos {
 		var c tipos.Campana

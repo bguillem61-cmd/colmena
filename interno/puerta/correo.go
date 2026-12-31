@@ -458,9 +458,19 @@ func (p *Puerta) postPreguntas(w http.ResponseWriter, r *http.Request) {
 		escribirJSON(w, r, http.StatusAccepted, map[string]any{"id": q.ID, "segundos": seg, "puesto": lugar})
 		return
 	}
+	c.mu.Unlock()
+	if l := p.pasarA(r, q.Nodo); len(l) > 0 {
+		p.pasar(w, r, q, l, de, ahora)
+		return
+	}
+	muchas, porRed := p.traeMuchas(r), p.l.ColaPorRed
+	if muchas {
+		porRed = max(porRed, p.l.ColaPorEquipo/2) // la mitad de la cola, para que siempre quede sitio a los demás
+	}
 	// Se mira ya, y otra vez al entrar: volver a probar mientras esperan las de otros no gasta el límite por minuto.
+	c.mu.Lock()
 	b := c.buzones[q.Nodo]
-	esperan := b != nil && b.suyas(de, q.Paga != nil) >= p.l.ColaPorRed
+	esperan := b != nil && b.suyas(de, q.Paga != nil) >= porRed
 	c.mu.Unlock()
 	yaEsperan := func() {
 		w.Header().Set("Retry-After", "20")
@@ -472,7 +482,11 @@ func (p *Puerta) postPreguntas(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Si un momento antes no se la dejó pagar, puede volver enseguida sin pagar.
-	if _, vuelve := p.sinPagar.leer(q.ID, ahora); !vuelve && !p.redes.pasaPregunta(de, ahora) {
+	pasa := p.redes.pasaPregunta
+	if muchas {
+		pasa = p.redes.pasaTraida
+	}
+	if _, vuelve := p.sinPagar.leer(q.ID, ahora); !vuelve && !pasa(de, ahora) {
 		w.Header().Set("Retry-After", "20")
 		p.falla(w, r, http.StatusTooManyRequests, "espera", "Has hecho varias preguntas seguidas. Espera unos segundos.")
 		return
@@ -503,7 +517,7 @@ func (p *Puerta) postPreguntas(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", "15")
 		p.falla(w, r, http.StatusServiceUnavailable, "sin_equipos", "Ahora no hay ordenadores libres para contestar.")
 		return
-	case b.suyas(de, paga != "") >= p.l.ColaPorRed:
+	case b.suyas(de, paga != "") >= porRed:
 		c.mu.Unlock()
 		yaEsperan()
 		return
@@ -847,13 +861,21 @@ func (p *Puerta) getFlujo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer p.flujos.Add(-1)
-	soltar, ok := p.redes.ocupar(enlace.Origen(r), p.ahora(), true)
+	veces := 1
+	if p.traeMuchas(r) {
+		veces = p.l.Relevo
+	}
+	soltar, ok := p.redes.ocuparHasta(enlace.Origen(r), p.ahora(), true, veces)
 	if !ok {
 		lleno()
 		return
 	}
 	defer soltar()
 
+	if v, llevada := p.llevada(r, id, nodo); llevada {
+		p.traerFlujo(w, r, v, id, nodo, n)
+		return
+	}
 	esta, hay := p.esperarPregunta(r, id, nodo)
 	if !hay {
 		p.falla(w, r, http.StatusNotFound, "no_encontrada", detalles["no_encontrada"])

@@ -66,8 +66,8 @@ if "-" not in version:  # las que llevan guion (0.1.0-rc1, 0.0.0-<revisión>) so
         malos.append("herramientas/versiones.json necesita en «contacto» un correo al que escribir")
     if not perfil:
         malos.append("cmd/red/red.json dice que todavía no hay red: quien instale esta versión no podría unirse a ninguna")
-    elif not red["contestadores"] or not all(c["responsable"] and c["contacto"] for c in red["contestadores"]):
-        malos.append("cmd/red/red.json no dice quién responde de los equipos que contestan, o su contacto")
+    elif not all(c["responsable"] and c["contacto"] for c in red["contestadores"]):  # puede no traer ninguno: entonces elige siempre quien pregunta
+        malos.append("cmd/red/red.json no dice quién responde de algún equipo que contesta, o su contacto")
     huecos = sorted(set(re.findall(r"\[[A-ZÁÉÍÓÚÑ][^]\n]*]", pathlib.Path("web/src/textos/legal.ts").read_text())))
     if huecos:
         malos.append("en los textos legales falta rellenar: " + ", ".join(huecos))

@@ -34,6 +34,9 @@ func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigenci
 	if err != nil {
 		return err
 	}
+	if l.IA(v) != l.IA(l.Ultima()) {
+		return revisarRelevo(ctx, con, l, v, nuevo, antes)
+	}
 	switch p := nuevo.Parche; {
 	case !mejoras.Suma(nuevo, antes) && con.Solo:
 		return errors.New("no le suma nada nuevo al modelo: es otro cambio, y lo tiene que permitir una persona")
@@ -50,34 +53,23 @@ func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigenci
 		return err
 	case n.Mejora <= 0:
 		return fmt.Errorf("según la nota de la semana %d, con eso el modelo no mejora", n.Semana)
+	case con.Solo && n.Mejora < MinimoMejora(con.Red.Perfil):
+		return fmt.Errorf("según la nota de la semana %d, mejora %d milésimas de punto: para cambiar la IA de todos sin que lo pida nadie hacen falta %d", n.Semana, n.Mejora, MinimoMejora(con.Red.Perfil))
 	case n.Antes != antes.Parche.Sigue():
 		return fmt.Errorf("la nota de la semana %d dice que mejora otra cosa, no lo que usa ahora la red: esa carrera partió de antes", n.Semana)
 	}
-	comprobar := con.Mejora
-	if comprobar == nil {
-		comprobar = func(ctx context.Context, nuevo, antes tipos.Manifiesto) (string, error) {
-			return mejoras.Comprobar(ctx, con.Traer, nuevo, antes)
-		}
-	}
-	huella, err := comprobar(ctx, nuevo, antes)
+	huella, parteDe, err := con.esLoQueAprendio(ctx, *n, nuevo, antes)
 	if err != nil {
 		return err
-	}
-	// La nota ya comprobó que salió de esa carrera, y los registros de una carrera pagada se borran al mes: que falten no es motivo para negarse. Que digan otra cosa, sí.
-	parteDe := ""
-	if con.Paso != nil {
-		p, err := con.Paso(ctx, n.Carrera, n.Apunte)
-		if parteDe = p.ParteDe; err == nil && p.Huella != huella {
-			return errors.New("eso no es lo que había aprendido esa carrera en el paso que dice su nota")
-		} else if err != nil && con.Solo {
-			return fmt.Errorf("%w (%w)", ErrSinRegistros, err)
-		}
 	}
 	if !con.Solo {
 		return nil
 	}
 	if err := mejoras.SoloEso(ctx, con.Traer, l.Ultima(), v); err != nil {
 		return err
+	}
+	if r, err := ElRelevo(ctx, con, l); err == nil && r != nil && r.Nota.Semana >= n.Semana { // si no se puede saber, por una aspirante no se para a la red
+		return fmt.Errorf("a la IA de la red la ha superado la aspirante %.12s…: es ella la que tiene que ocupar su sitio", r.Ella.ID())
 	}
 	return pararon(ctx, con, *n, huella, parteDe, antes)
 }

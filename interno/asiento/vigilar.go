@@ -99,6 +99,18 @@ func (a *Asiento) juzgar(ctx context.Context, p cadena.Pendiente) (bien bool, mo
 	if mismo(inf, k.Cuentas) {
 		return true, "", a.alm.ponerTexto(k.Epoca, k.Datos, k.Resumen)
 	}
+	if k.sinElla != nil {
+		return false, "", fmt.Errorf("el informe no coincide con mis cuentas, y puede que sea por la aspirante que cobra, que no puedo comprobar: %w", k.sinElla)
+	}
+	if k.Aspirante != nil { // que falte una aspirante no es motivo para dejar a todos los demás sin cobrar
+		x, err := a.calcularMias(ctx, inf.Epoca, true)
+		if err != nil {
+			return false, "", err
+		}
+		if mismo(inf, x.Cuentas) {
+			return true, "", a.alm.ponerTexto(x.Epoca, x.Datos, x.Resumen)
+		}
+	}
 	// Una recarga posterior no hace falso un informe: con lo que ya sabía entonces, ¿sale justo lo publicado?
 	if len(k.Usados) > 0 {
 		x, err := a.conLoSabido(ctx, inf.Epoca)

@@ -22,7 +22,7 @@ SHA, CUENTA = re.compile("[0-9a-f]{64}"), re.compile("0x[0-9a-f]{40}")
 APORTE = re.compile(r"[0-9]{6,9}-(0x[0-9a-f]{40})-([0-9]{18})\.sobre")
 # Lo que puede cambiar de una carrera a otra sin tocar red.json: qué ejercicios, cuánto dura y a qué ritmo. Lo demás decide qué se paga: cuántas respuestas y de qué tamaño, cuánto se repasa y con
 # qué se da por bueno, y con qué modelo.
-APARTE = {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras"}
+APARTE = {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras", "aspirante"}
 APARTE_AJUSTES = {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", "segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}
 APARTE_RELEVO = {"primera", "desde", "hasta", "final"}
 SEMANAS_DE_ANTES = 40  # las que se miran hacia atrás para no pagar dos veces la misma mejora (interno/notas)
@@ -56,7 +56,7 @@ def ajustes(b: bytes) -> dict:
     pide(type(c.get("ajustes")) is dict and type(c.get("relevo")) is dict, "no es una carrera de las abiertas")
     a = c["ajustes"]
     pide(all(type(a.get(k)) is int and 0 < a[k] < 2**31 for k in ("respuestas", "max_fichas")), "los ajustes no dicen el tamaño de un ejercicio")
-    pide(es_sha(c.get("manifiesto")) and es_sha(c.get("banco")) and all(not c.get(k) or es_sha(c[k]) for k in ("parte_de", "sigue_a", "huella")), "falta un sha256 en los ajustes")
+    pide(es_sha(c.get("manifiesto")) and es_sha(c.get("banco")) and all(not c.get(k) or es_sha(c[k]) for k in ("parte_de", "sigue_a", "huella", "aspirante")), "falta un sha256 en los ajustes")
     pide(not c.get("sigue_a") or c.get("parte_de") and c.get("huella"), "una carrera que sigue a otra dice de qué fichero parte y con qué huella")
     r = [a.get("repasar", 0), a.get("repasar_cada", 0), a.get("atraso", 0), c["relevo"].get("repaso_plazo", 8)]
     pide(all(type(x) in (int, float) and x >= 0 for x in r), "no se entiende cuánto se repasa")

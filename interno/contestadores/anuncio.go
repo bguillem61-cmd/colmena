@@ -28,6 +28,8 @@ const (
 	Vale       = 24 * time.Hour
 	Renovar    = 8 * time.Hour // dos intentos de sobra antes de que caduque
 	MaxPuertas = 12            // las que puede decir un anuncio
+	// MaxSuyas son las que puede decir que lleva él. Pocas: quien pregunta las evita, y con muchas quien contesta volvería a elegir por dónde se entra.
+	MaxSuyas = 3
 
 	maxAnuncio    = 2 << 10 // con doce puertas de nombre corriente sobra; más grande, unos cientos de falsos harían lenta la lista de todos
 	maxNombre     = 80      // letras
@@ -54,6 +56,7 @@ type Anuncio struct {
 	perfil.Contestador
 	Cuenta  string // la que avala al equipo con su firma; vacía = ninguna
 	Puertas []string
+	Suyas   []string // las que lleva él
 	Ms      int64
 	Sobre   tipos.Sobre
 }
@@ -111,17 +114,19 @@ func Revisar(red perfil.Red, s tipos.Sobre, ahora time.Time) (Anuncio, error) {
 	if len(red.CuentasAdmitidas) > 0 && !red.Admite(t.Cuenta) {
 		return Anuncio{}, no(http.StatusForbidden, "cerrada", "Esta es una prueba cerrada: solo contestan las cuentas de su lista.")
 	}
-	if len(t.Puertas) > MaxPuertas {
+	if len(t.Puertas) > MaxPuertas || len(t.Suyas) > MaxSuyas {
 		return Anuncio{}, no(http.StatusUnprocessableEntity, "puertas", "Ese anuncio dice demasiadas puertas.")
 	}
 	local := red.Perfil.Nombre == "local"
-	for i, u := range t.Puertas {
-		if l, err := enlace.LimpiarPuerta(u, local); err != nil || l != u || contiene(t.Puertas[:i], u) {
-			return Anuncio{}, no(http.StatusUnprocessableEntity, "puertas", "Ese anuncio dice una puerta que no se puede visitar.")
+	for _, us := range [][]string{t.Puertas, t.Suyas} {
+		for i, u := range us {
+			if l, err := enlace.LimpiarPuerta(u, local); err != nil || l != u || contiene(us[:i], u) {
+				return Anuncio{}, no(http.StatusUnprocessableEntity, "puertas", "Ese anuncio dice una puerta que no se puede visitar.")
+			}
 		}
 	}
 	return Anuncio{Contestador: perfil.Contestador{Nodo: t.Nodo, ClaveX: t.ClaveX, Responsable: t.Responsable, Contacto: t.Contacto, Pais: t.Pais},
-		Cuenta: t.Cuenta, Puertas: t.Puertas, Ms: t.Ms, Sobre: s}, nil
+		Cuenta: t.Cuenta, Puertas: t.Puertas, Suyas: t.Suyas, Ms: t.Ms, Sobre: s}, nil
 }
 
 func contiene(l []string, x string) bool {

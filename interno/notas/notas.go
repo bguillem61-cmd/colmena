@@ -33,6 +33,11 @@ type Nota struct {
 	Examen  string `json:"examen"`          // sha256 del paquete con las preguntas y todas las respuestas
 	Donde   string `json:"donde"`           // dónde está ese paquete
 	Mejora  int64  `json:"mejora"`          // extremo bajo del margen de la mejora, en milésimas de punto; si no mejora, 0
+	// Las de una aspirante (interno/aspirantes) se aprueban aparte: ninguna para a la de la red ni a las otras. Su «antes» es aquello de lo que partió.
+	Aspirante string `json:"aspirante,omitempty"` // su nombre; vacío: la nota es de la IA de la red
+	Supera    int64  `json:"supera,omitempty"`    // y cuánto supera a la IA de la red, en milésimas de punto; si no la supera, 0
+	// Empeora dice por qué no mejora nada: en lo que nadie practica contesta claramente peor.
+	Empeora bool `json:"empeora,omitempty"`
 }
 
 // MaxMejora: cien puntos.
@@ -56,7 +61,8 @@ func Leer(b []byte) (Nota, error) {
 		return Nota{}, errors.New("la nota no está escrita en la forma acordada")
 	}
 	if n.V != 1 || !enlace.EsDir(n.Red) || !enlace.EsID(n.Carrera) || !enlace.EsID(n.Apunte) || n.Antes != "" && !enlace.EsID(n.Antes) || !enlace.EsID(n.Despues) || n.Ronda < 1 || !enlace.EsID(n.Examen) ||
-		len(n.Donde) > 300 || n.Mejora < 0 || n.Mejora > MaxMejora {
+		len(n.Donde) > 300 || n.Mejora < 0 || n.Mejora > MaxMejora || n.Supera < 0 || n.Supera > MaxMejora || n.Aspirante != "" && !enlace.EsID(n.Aspirante) ||
+		n.Aspirante == "" && n.Supera > 0 || n.Aspirante != "" && n.Mejora > n.Supera || n.Empeora && n.Mejora+n.Supera > 0 {
 		return Nota{}, errors.New("a la nota le falta algo o lleva un número imposible")
 	}
 	return n, nil
@@ -64,6 +70,33 @@ func Leer(b []byte) (Nota, error) {
 
 // Clave es el nombre con el que se aprueba en el Registro la nota de una semana.
 func Clave(semana uint32) [32]byte { return cadena.Version("rv1/nota", int(semana)) }
+
+// ClaveDe una aspirante; «» es la IA de la red.
+func ClaveDe(aspirante string, semana uint32) [32]byte {
+	if aspirante == "" {
+		return Clave(semana)
+	}
+	return cadena.Version("rv1/nota/"+aspirante, int(semana))
+}
+
+// conAspirante es lo último que lleva la dirección en la que se publica la nota de una aspirante. Queda en la cadena para siempre: con ella, cualquiera sabe de cuál es sin conocerlas todas.
+const conAspirante = "?aspirante="
+
+// Direccion de una nota: base es la carpeta en la que está, y sha, el sha256 de su fichero.
+func Direccion(base, sha, aspirante string) string {
+	if aspirante != "" {
+		sha += conAspirante + aspirante
+	}
+	return base + "/" + sha
+}
+
+// AspiranteDe dice de qué aspirante es la nota que está en esa dirección; vacío si es de la IA de la red.
+func AspiranteDe(direccion string) string {
+	if _, a, hay := strings.Cut(direccion, conAspirante); hay && enlace.EsID(a) {
+		return a
+	}
+	return ""
+}
 
 // Aprobada es una nota que ya está en el Registro.
 type Aprobada struct {
@@ -84,13 +117,14 @@ func (a *Aprobada) Huella() string {
 
 // DeLaSemana busca la nota aprobada de una semana. madura es cuándo se pueden cerrar sus cuentas: una aprobada después no cuenta. nil si no la hay, o si
 // lo aprobado no es la nota de esa semana en esta red. firme dice si eso ya no puede cambiar. Si está aprobada y no se consigue su fichero, falla: no es lo
-// mismo que no haberla.
-func DeLaSemana(ctx context.Context, red perfil.Red, reg vigencias.Registro, traer vigencias.Traer, semana uint32, madura int64) (n *Aprobada, firme bool, err error) {
+// mismo que no haberla. aspirante: de cuál; si no se dice, o es «», de la IA de la red.
+func DeLaSemana(ctx context.Context, red perfil.Red, reg vigencias.Registro, traer vigencias.Traer, semana uint32, madura int64, aspirante ...string) (n *Aprobada, firme bool, err error) {
+	de := strings.Join(aspirante, "")
 	ahora, err := reg.Ahora(ctx) // primero la hora: así es seguro que hasta entonces no falta nada
 	if err != nil {
 		return nil, false, err
 	}
-	a, err := reg.Aprobado(ctx, Clave(semana))
+	a, err := reg.Aprobado(ctx, ClaveDe(de, semana))
 	if err != nil {
 		return nil, false, err
 	}
@@ -106,7 +140,7 @@ func DeLaSemana(ctx context.Context, red perfil.Red, reg vigencias.Registro, tra
 		return nil, false, fmt.Errorf("la nota de la semana %d está aprobada y %w: %w", semana, ErrSinFichero, err)
 	}
 	x, err := Leer(b)
-	if err != nil || x.Red != strings.ToLower(red.Contratos.Liquidador) || x.Semana != semana {
+	if err != nil || x.Red != strings.ToLower(red.Contratos.Liquidador) || x.Semana != semana || x.Aspirante != de {
 		return nil, true, nil
 	}
 	return &Aprobada{x, sha}, true, nil

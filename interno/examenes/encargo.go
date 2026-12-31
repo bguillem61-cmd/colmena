@@ -51,8 +51,19 @@ type Encargo struct {
 	Antes     string `json:"antes,omitempty"` // sha256 de lo aprendido que usaba la red; vacío = el modelo tal como lo dejó quien lo hizo
 	Despues   string `json:"despues"`         // y de lo que había aprendido la carrera
 	Ronda     uint64 `json:"ronda"`           // la de drand de la que salen las preguntas y el sorteo
-	Preguntas int    `json:"preguntas"`
+	Preguntas int    `json:"preguntas"`       // de lo que se practica: dicen cuánto mejora
+	Fuera     int    `json:"fuera,omitempty"` // y de lo que no se practica nunca, detrás: dicen si empeora en lo demás
+	Ia        string `json:"ia,omitempty"`    // la IA de la red esa semana, si fue una aspirante (interno/aspirantes): su sha256; vacío, la de siempre
+	// El examen de una aspirante es otro encargo, con las mismas preguntas. Entonces la carrera, lo de antes, que es de lo que partió, y lo de después son de ella.
+	Aspirante string `json:"aspirante,omitempty"`
+	Suyas     int    `json:"suyas,omitempty"`      // preguntas de lo que practica ella y la IA de la red no
+	Usa       string `json:"usa,omitempty"`        // lo aprendido que usa la IA de la red; vacío = el modelo tal como lo dejó quien lo hizo
+	DeLaRed   string `json:"de_la_red,omitempty"`  // y lo que ha aprendido su carrera esa semana, si es otra cosa
+	PartidaEs string `json:"partida_es,omitempty"` // si aquello de lo que partió la aspirante es lo mismo que contesta otra, cuál: «red» o «carrera». No se contesta dos veces
 }
+
+// Total de preguntas que hay que contestar.
+func (e Encargo) Total() int { return e.Preguntas + e.Suyas + e.Fuera }
 
 // Fichero son los bytes exactos de un encargo: solo hay una forma de escribir cada uno.
 func (e Encargo) Fichero() []byte {
@@ -75,10 +86,33 @@ func LeerEncargo(b []byte) (e Encargo, err error) {
 
 func (e Encargo) vale() error {
 	if e.V != 1 || !enlace.EsDir(e.Red) || !enlace.EsID(e.Carrera) || !enlace.EsID(e.Apunte) || !enlace.EsID(e.Huella) || e.Antes != "" && !enlace.EsID(e.Antes) || !enlace.EsID(e.Despues) || e.Ronda < 1 ||
-		e.Preguntas < 1 || e.Preguntas > perfil.MaxPreguntas {
+		e.Preguntas < 1 || e.Preguntas > perfil.MaxPreguntas || e.Fuera < 0 || e.Fuera > perfil.MaxPreguntas || e.Suyas < 0 || e.Suyas > e.Preguntas || e.Ia != "" && !enlace.EsID(e.Ia) {
 		return errors.New("al encargo del examen le falta algo o lleva un número imposible")
 	}
+	si := func(x string) bool { return x == "" || enlace.EsID(x) }
+	if e.Aspirante == "" && (e.Suyas > 0 || e.Usa+e.DeLaRed+e.PartidaEs != "") || !si(e.Aspirante) || !si(e.Usa) || !si(e.DeLaRed) || e.PartidaEs != "" && e.PartidaEs != "red" && (e.PartidaEs != "carrera" || e.DeLaRed == "") {
+		return errors.New("el encargo del examen no dice bien de qué aspirante es, o con qué se compara")
+	}
 	return nil
+}
+
+// Suyas dice cuántas preguntas se le hacen a una aspirante de lo que practica ella y la IA de la red no: las mismas por tarea que de lo que practica la red, y en total no más. Son los niveles de cada tarea.
+func Suyas(preguntas int, ella, red map[string][]int) int {
+	n := 0
+	for t, niveles := range ella {
+		if slices.ContainsFunc(niveles, func(k int) bool { return !slices.Contains(red[t], k) }) {
+			n++
+		}
+	}
+	return min((2*preguntas*n+len(red))/(2*max(len(red), 1)), preguntas) // al más cercano
+}
+
+// Llamados son cuántos del sorteo tienen que contestar este a una hora. Los de una aspirante, el doble cada vez: hará falta quien tenga sitio para otro modelo. Valen igual los tres primeros.
+func (e Encargo) Llamados(p Plazos, ahora int64) int {
+	if e.Aspirante != "" {
+		return min(2*p.Llamados(ahora), maxOrden)
+	}
+	return p.Llamados(ahora)
 }
 
 // Plazos del examen de una semana, en segundos Unix.

@@ -24,6 +24,7 @@ import (
 
 	"colmena/interno/app"
 	"colmena/interno/asiento"
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
@@ -35,6 +36,7 @@ import (
 	"colmena/interno/libro"
 	"colmena/interno/mejoras"
 	"colmena/interno/motor"
+	"colmena/interno/nacer"
 	"colmena/interno/nodo"
 	"colmena/interno/perfil"
 	"colmena/interno/premios"
@@ -275,6 +277,8 @@ type piezaPuesto interface {
 	ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool)
 	UltimoPagado(ctx context.Context, carrera string) string
 	ParaExaminar(ctx context.Context, e uint32, hora int64) (*asiento.Examinable, error)
+	ParaExaminarAspirantes(ctx context.Context, e uint32, hora int64) ([]asiento.DeAspirante, error)
+	Ensenaban(e uint32) map[common.Address]int64
 	UltimoPaso(r *premios.Registros, e uint32, hora int64) *premios.Apunte
 	Atras(id, apunte, huella string, f func(huella string) (sigue bool)) error
 	Vecino(i int, h http.Handler)
@@ -284,24 +288,25 @@ type piezaPuesto interface {
 
 // confPuesto es lo que un puesto recibe del servidor.
 type confPuesto struct {
-	numero    int
-	clave     *ecdsa.PrivateKey
-	red       perfil.Red
-	datos     string
-	reglas    *libro.Reglas
-	vigencias *vigencias.Seguidor
-	azar      azar.Fuente
-	cadena    cadena.Cadena
-	presente  func(ctx context.Context) (string, error)
-	motor     func(*libro.Trabajo) motor.Motor // solo en un puesto del servidor: hace de árbitro
-	arbitro   *ecdsa.PrivateKey                // su clave, si está en red.json
-	puestos   func() []*ecdsa.PrivateKey       // las de los puestos de este servidor
-	sillas    *vivas.Seguidor
-	vecinos   map[int]http.Handler
-	vacias    bool             // cerrar las semanas sin trabajo pase lo que pase
-	carreras  *carreras.Guarda // los registros de las que enseñan al modelo; nil si en esta red no se paga por eso
-	traer     vigencias.Traer
-	registro  *slog.Logger
+	numero     int
+	clave      *ecdsa.PrivateKey
+	red        perfil.Red
+	datos      string
+	reglas     *libro.Reglas
+	vigencias  *vigencias.Seguidor
+	azar       azar.Fuente
+	cadena     cadena.Cadena
+	presente   func(ctx context.Context) (string, error)
+	motor      func(*libro.Trabajo) motor.Motor // solo en un puesto del servidor: hace de árbitro
+	arbitro    *ecdsa.PrivateKey                // su clave, si está en red.json
+	puestos    func() []*ecdsa.PrivateKey       // las de los puestos de este servidor
+	sillas     *vivas.Seguidor
+	vecinos    map[int]http.Handler
+	vacias     bool             // cerrar las semanas sin trabajo pase lo que pase
+	carreras   *carreras.Guarda // los registros de las que enseñan al modelo; nil si en esta red no se paga por eso
+	aspirantes aspirantes.Fuente
+	traer      vigencias.Traer
+	registro   *slog.Logger
 }
 
 func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
@@ -402,6 +407,14 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 		}
 		return nil, puerta.ErrSinPuesto
 	}
+	cp.Aspirantes, cp.AspirantesEnUso = filepath.Join(s.carpetaRed(), "aspirantes"), func() (l []string) {
+		if g := s.gestor.registros(); g != nil {
+			for _, u := range g.Todas() {
+				l = append(l, u.Conf.Aspirante)
+			}
+		}
+		return l
+	}
 	cp.Ensenan = func() ([]common.Address, int, int64) {
 		if g := s.gestor.registros(); g != nil {
 			return g.Ensenando(time.Now())
@@ -448,6 +461,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if copia != nil {
 		s.mux.Handle("GET /"+cuidador.FicheroCopia, s.limites.Poner(cuidador.RutaCopia(s.o.codigo, copia)))
 	}
+	s.mux.Handle("GET "+nacer.Ruta, s.limites.Poner(darPapeles(o.carteras)))
 	for _, r := range []string{"GET /v1/carreras", "GET /v1/carrera/"} {
 		s.mux.Handle(r, s.limites.Poner(http.HandlerFunc(s.darRegistros)))
 	}
@@ -643,7 +657,7 @@ func (s *servidor) contestar(ctx context.Context, dir string, g *sync.WaitGroup)
 		return err
 	}
 	c := nodo.Config{Red: s.o.red, Datos: filepath.Join(s.o.datos, "contesta"), Clave: s.claves.Nodo, ClaveX: s.claves.X, SoloContesta: true, Responde: r,
-		OtrasPuertas: slices.Concat(s.bases(dir), s.o.otras, mano), Vigencias: s.vig, Azar: s.azar, Registro: s.reg.With("pieza", "contesta")}
+		Suyas: s.bases(dir), OtrasPuertas: slices.Concat(s.bases(dir), s.o.otras, mano), Vigencias: s.vig, Azar: s.azar, Registro: s.reg.With("pieza", "contesta")}
 	if s.o.red.Contratos.Fin == 0 {
 		// En una moneda normal, el 70 % de lo que se gasta en sus respuestas va a la cuenta de este equipo. Se
 		// apunta con un alta sin huecos. En un ensayo no hace falta: lo gastado se destruye entero.
@@ -941,7 +955,7 @@ func leerCampanaDe(b []byte) (c tipos.Campana, err error) {
 // abrirPuesto une la pieza de los puestos (interno/asiento) con el servidor.
 func abrirPuesto(c confPuesto) (piezaPuesto, error) {
 	a, err := asiento.Nuevo(asiento.Config{Clave: c.clave, Red: c.red, Datos: c.datos, Reglas: c.reglas, Vigencias: c.vigencias, Memoria: app.MemoriaTotal(),
-		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, CerrarVacias: c.vacias, Carreras: c.carreras, Traer: c.traer, Registro: c.registro})
+		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, CerrarVacias: c.vacias, Carreras: c.carreras, Aspirantes: c.aspirantes, Traer: c.traer, Registro: c.registro})
 	if err != nil {
 		return nil, err // un *Asiento nulo dentro de la interfaz parecería un puesto que funciona
 	}

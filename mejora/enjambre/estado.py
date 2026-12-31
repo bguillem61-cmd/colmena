@@ -17,7 +17,7 @@ import threading
 
 from . import cuentas as cu
 
-FUERA, NO_PUEDE = 5, 4  # códigos de salida: fuera de la carrera; este ordenador no puede
+FUERA, NO_PUEDE, NO_VALE = 5, 4, 8  # códigos de salida: fuera de la carrera; este ordenador no puede; esa carrera no vale, por cómo es
 
 
 class Estado:

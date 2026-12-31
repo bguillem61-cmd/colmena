@@ -374,6 +374,7 @@ def main() -> int:
     p.add_argument("--tipo", default="bf16")
     p.add_argument("--corrector", default="", help="módulo:función; si no se dice, el de los ejercicios de esa carrera")
     p.add_argument("--motor", default="", help="carrera en 4 bits: la carpeta de llama-server; si no se dice, LLAMA_DIR")
+    p.add_argument("--ejercicios-de", default=None, metavar="ASP.json", help="antes de empezar, mira que los ejercicios de la carrera sean los que salen de su azar y de lo que practica esa aspirante; vacío, la IA con la que nació la red")
     p.add_argument("--cpu", action="store_true", help="sin tarjeta: solo para pruebas")
     p.add_argument("--vllm", type=json.loads, default={}, help='con el modelo grande, opciones para vLLM en JSON, por ejemplo {"memoria_gb": 12}')
     p.add_argument("--medir", default="", metavar="PARTES:CARPETA", help="con el modelo grande, lo que se mide antes de empezar (primera_grande.py)")
@@ -438,11 +439,14 @@ def correr(a) -> int:
         (trabajo / n).write_bytes(linea.pedir("GET", "/" + n))
         if fo.sha_fichero(trabajo / n) != sha:
             raise SystemExit(f"{n} no es el de la mesa")
+    if a.ejercicios_de is not None:
+        from .ejercicios import comprobar
+        dice(f"los ejercicios son los que salen de la ronda pública {comprobar(conf, a.ejercicios_de, min(4, os.cpu_count() or 1))}")
     man = json.loads((trabajo / "manifiesto.json").read_text(encoding="utf-8"))
     base, q4 = Path(a.base) if a.base else trabajo / "base", conf["ajustes"].get("formato") == "q4"
     if a.motor:
         os.environ["LLAMA_DIR"] = a.motor
-    if not a.modelo and (q4 or not (base / "base.json").exists() and not a.base):
+    if not a.modelo and (q4 or not a.base):
         raise SystemExit("falta --modelo: el fichero del modelo que se enseña en esta carrera")
     if q4:
         from .aprender_pc import comprobado, preparar_base
@@ -450,7 +454,7 @@ def correr(a) -> int:
         if comprobado(a.modelo, trabajo) != man["modelo"]["sha256"]:
             raise SystemExit("el modelo no es el del manifiesto")
         preparar_base(a.modelo, base, man["modelo"]["sha256"])
-    elif not a.base and not (base / "base.json").exists():
+    elif not a.base and (not (base / "base.json").exists() or json.loads((base / "base.json").read_text()).get("modelo_sha256") != man["modelo"]["sha256"]):  # la de antes podía ser de otra IA
         from entrenar.desempaquetar import desempaquetar
         if (sha := fo.sha_fichero(a.modelo)) != man["modelo"]["sha256"]:
             raise SystemExit("el modelo no es el del manifiesto")

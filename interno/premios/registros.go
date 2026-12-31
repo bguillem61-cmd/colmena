@@ -44,6 +44,7 @@ const (
 type Conf struct {
 	ID         string
 	Nombre     string
+	Aspirante  string // a cuál se enseña (interno/aspirantes); vacío: la IA con la que nació la red
 	Receta     string // sha256 de lo que no cambia de una semana a otra
 	ParteDe    string // sha256 de lo ya aprendido de lo que parte; vacío si parte de cero
 	SigueA     string // la carrera a la que sigue, si no parte de lo que usa la red
@@ -60,7 +61,7 @@ type Conf struct {
 
 // loDeCadaVez son los ajustes que cambian de una carrera a otra sin que cambie cómo se enseña: no cuentan para la receta.
 var loDeCadaVez = map[string][]string{
-	"": {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras"},
+	"": {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras", "aspirante"},
 	"ajustes": {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", // cuánto dura
 		"segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}, // y a qué ritmo
 	"relevo": {"primera", "desde", "hasta", "final"},
@@ -80,7 +81,7 @@ func LeerConf(b []byte) (Conf, error) {
 	c := Conf{}
 	texto := func(k string) string { s, _ := o[k].(string); return s }
 	c.ID, c.Nombre, c.ParteDe, c.Manifiesto, c.Banco = texto("id"), texto("nombre"), texto("parte_de"), texto("manifiesto"), texto("banco")
-	c.SigueA, c.Huella = texto("sigue_a"), texto("huella")
+	c.SigueA, c.Huella, c.Aspirante = texto("sigue_a"), texto("huella"), texto("aspirante")
 	delete(o, "id")
 	if c.ID != sobre.ID(justo(nil, o)) {
 		return mal("su identificador no es el que sale de ellos")
@@ -118,7 +119,7 @@ func LeerConf(b []byte) (Conf, error) {
 	if !ok {
 		return mal("no se entiende cuánto se repasa")
 	}
-	if !esSha(c.Manifiesto) || !esSha(c.Banco) || c.ParteDe != "" && !esSha(c.ParteDe) || c.Huella != "" && !esSha(c.Huella) || c.SigueA != "" && !(esSha(c.SigueA) && esSha(c.Huella) && esSha(c.ParteDe)) {
+	if !esSha(c.Manifiesto) || !esSha(c.Banco) || c.Aspirante != "" && !esSha(c.Aspirante) || c.ParteDe != "" && !esSha(c.ParteDe) || c.Huella != "" && !esSha(c.Huella) || c.SigueA != "" && !(esSha(c.SigueA) && esSha(c.Huella) && esSha(c.ParteDe)) {
 		return mal("falta un sha256")
 	}
 	if x, hay := relevo["sin_repasar"]; hay {
@@ -456,6 +457,19 @@ func (r *Registros) Trabajan(desde int64) map[common.Address]bool {
 		}
 		for _, x := range e.repasos {
 			l[x.por] = true
+		}
+	}
+	return l
+}
+
+// Dichas son las fichas que enseñan, por cuenta, según lo que apuntó la mesa: sin comprobar nada. Sirven para decidir qué merece la pena bajar, no para pagar. En las carreras que no lo dicen, sus ejercicios.
+func (r *Registros) Dichas() map[common.Address]int64 {
+	l := map[common.Address]int64{}
+	for _, e := range r.Cadena {
+		for _, x := range e.aportes {
+			if l[x.cuenta] += x.fichas; r.Conf.veces == 0 {
+				l[x.cuenta] += x.utiles
+			}
 		}
 	}
 	return l

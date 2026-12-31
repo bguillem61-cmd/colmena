@@ -7,14 +7,18 @@ import { guardar, leer } from "../guardar.ts";
 import { type EstadoLocal, local, pedirLocal, verLocal } from "../local.ts";
 import { aHex, aTexto, deB64, deTexto, sha256Hex } from "./bytes.ts";
 import { CONFUNDIBLES } from "./confundibles.ts";
-import type { Directorio } from "./directorio.ts";
+import { base, type Directorio } from "./directorio.ts";
 import { json, jsonLargo } from "./pedir.ts";
 import { siguen } from "./puertas.ts";
-import { type Contestador, puertaBuena, type Red, servidorDe, variadas } from "./tipos.ts";
+import { type Contestador, type Entrada, puertaBuena, type Red, servidorDe, variadas } from "./tipos.ts";
 
 export interface Equipo extends Contestador {
   /** Por dónde buscarlo: lo dice él con su firma. */
   puertas: string[];
+  /** De todas las de la red, las que dice que lleva él. */
+  suyas: string[];
+  /** Por dónde entrar, si lo ha elegido el programa. */
+  entradas?: string[];
   enLinea: boolean;
 }
 
@@ -78,6 +82,7 @@ export interface Anuncio extends Contestador {
   /** La cuenta que lo avala o, si no dice ninguna, el propio equipo. */
   quien: string;
   puertas: string[];
+  suyas: string[];
   ms: number;
 }
 
@@ -103,8 +108,8 @@ export async function leerAnuncio(sobre: any, red: Red, ahora = Date.now()): Pro
     if (!Number.isSafeInteger(c.ms) || c.ms > ahora + ADELANTO || ahora - c.ms >= VALE) return null;
     if (!limpio(c.responsable, 80) || !limpio(c.contacto, 160) || !/^[A-Z]{2}$/.test(c.pais) || deB64(c.clave_x).length !== 32) return null;
     if ((c.cuenta || c.firma_cuenta) && quienFirmo(`rv1/cuenta\n${nodo}`, String(c.firma_cuenta)) !== c.cuenta) return null;
-    const puertas = Array.isArray(c.puertas) ? c.puertas.slice(0, 12).map(puertaBuena).filter((x: string | null): x is string => x !== null) : [];
-    return { nodo, clave_x: c.clave_x, responsable: c.responsable, contacto: c.contacto, pais: c.pais, quien: c.cuenta || nodo, puertas, ms: c.ms };
+    const buenas = (l: unknown, max: number) => (Array.isArray(l) ? l.slice(0, max).map(puertaBuena).filter((x: string | null): x is string => x !== null) : []);
+    return { nodo, clave_x: c.clave_x, responsable: c.responsable, contacto: c.contacto, pais: c.pais, quien: c.cuenta || nodo, puertas: buenas(c.puertas, 12), suyas: buenas(c.suyas, 3), ms: c.ms, sobre };
   } catch {
     return null;
   }
@@ -184,7 +189,8 @@ export async function juntar(red: Red, dicen: { puerta: string; v: any }[], ahor
     const d = [...(w?.desde.values() ?? [])].sort((a, b) => a - b)[mayoria] ?? 0;
     if (d && (!x.desde || d < x.desde)) x.desde = d;
     x.enLinea ||= !!w?.en.size;
-    x.equipos.push({ ...c, nodo: c.nodo.toLowerCase(), puertas: puertas.length ? puertas : [...new Set([...(w?.en ?? []), ...(r.deRed ? red.puertas : [])])], enLinea: !!w?.en.size });
+    const a = anuncios.get(c.nodo.toLowerCase());
+    x.equipos.push({ ...c, nodo: c.nodo.toLowerCase(), suyas: a?.suyas ?? [], sobre: a?.sobre, puertas: puertas.length ? puertas : [...new Set([...(w?.en ?? []), ...(r.deRed ? red.puertas : [])])], enLinea: !!w?.en.size });
     por.set(r.id, x);
   };
   const fijos = new Set(red.contestadores.map((c) => c.nodo.toLowerCase()));
@@ -256,7 +262,9 @@ async function buscar(d: Directorio): Promise<Responsable[]> {
   const hay = await juntar(d.red, bien, Date.now(), leer<Elegido>("responsable")?.id);
   // Por si otro día no contesta ninguna de las que vienen en la página.
   const buenas = (l: unknown[]) => variadas([...new Set(l.map(puertaBuena).filter((x): x is string => x !== null))]);
-  const otrasMas = buenas([...bien.flatMap((x) => (Array.isArray(x.v?.puertas) ? x.v.puertas.slice(0, 300) : [])), ...hay.flatMap((r) => r.equipos.flatMap((e) => e.puertas))]);
+  const dichas = bien.flatMap((x) => (Array.isArray(x.v?.puertas) ? x.v.puertas.slice(0, 300) : []));
+  const deEquipos = hay.flatMap((r) => r.equipos.flatMap((e) => e.puertas));
+  const otrasMas = buenas([...dichas, ...deEquipos]);
   const van = new Map<string, number>();
   const pocas = [...new Set([...buenas(bien.map((x) => x.puerta)), ...otrasMas])].filter((u) => {
     const s = servidorDe(u);
@@ -264,6 +272,8 @@ async function buscar(d: Directorio): Promise<Responsable[]> {
     return van.get(s)! <= POR_SERVIDOR;
   });
   if (pocas.length) guardar("puertas", pocas.slice(0, 40));
+  const deOtros = new Set([...buenas(dichas), ...bien.map((x) => x.puerta), ...d.red.puertas]);
+  guardar("soloDeEquipos", deEquipos.filter((u) => !deOtros.has(u)).slice(0, 100)); // no se entra por ellas: podrían ser todas de quien contesta (porDonde)
   return hay;
 }
 
@@ -273,6 +283,7 @@ function delPrograma(v: any): Lista {
     enLinea: r.en_linea === true, parecido: r.parecido === true, codigo: String(r.codigo ?? ""),
     equipos: (Array.isArray(r.equipos) ? r.equipos : []).map((e: any): Equipo => ({
       nodo: String(e.nodo), clave_x: String(e.clave_x), responsable: String(r.nombre), contacto: String(r.contacto), pais: String(r.pais), puertas: (e.puertas ?? []).map(String), enLinea: r.en_linea === true,
+      suyas: (e.suyas ?? []).map(String), sobre: e.sobre, entradas: Array.isArray(e.entradas) ? e.entradas.map(String) : undefined,
     })),
   }));
   return { hay, elegido: v.elegido ?? null };
@@ -292,8 +303,22 @@ export async function elegir(r: Responsable): Promise<void> {
   guardar("responsable", e);
 }
 
-/** Por qué puertas se busca a los equipos de un responsable. */
-export const puertasDe = (r: Responsable, d: Directorio): string[] => {
-  const l = [...new Set(r.equipos.flatMap((e) => e.puertas))].slice(0, 12);
-  return l.length ? l : d.puertas;
-};
+/**
+ * Por dónde se le manda una pregunta a un equipo. Lo elige quien pregunta, no quien contesta: si él no espera en esa puerta, ella se la lleva cerrada a una en la que sí. Por una suya sabría, además de qué se
+ * pregunta, desde dónde. Son las mismas reglas que ParaEntrar en Go (interno/contestadores):
+ *   - Primero la que enseña esta página, que ya sabe desde dónde se entra. Después, la que sirvió la última vez: con una distinta cada vez, tarde o temprano tocaría una que él lleve sin decirlo.
+ *   - No cuenta en cuáles dice él que espera. Si se evitaran, le bastaría con decirlas todas menos la suya para que todo el mundo entrara por ella.
+ */
+export function porDonde(e: Equipo, d: Pick<Directorio, "puertas">, pagina = base()): Entrada {
+  if (e.entradas) return { ajenas: e.entradas, suyas: e.suyas };
+  const lleva = new Set(e.suyas.map(servidorDe));
+  const suya = (u: string) => lleva.has(servidorDe(u));
+  const nombradas = new Set([leer<unknown>("soloDeEquipos")].flatMap((l) => (Array.isArray(l) ? l : [])));
+  const ultima = leer<string>("entrada");
+  const antes = (u: string) => (u === pagina ? 0 : u === ultima ? 1 : 2);
+  const ajenas = d.puertas.filter((u) => !suya(u) && !nombradas.has(u)).sort((a, b) => antes(a) - antes(b));
+  return { ajenas: ajenas.slice(0, 12), suyas: [...new Set([...d.puertas.filter(suya), ...e.suyas, ...e.puertas])].filter((u) => !ajenas.includes(u)).slice(0, 12) };
+}
+
+/** Recuerda por qué puerta ha llegado una respuesta. */
+export const sirvio = (puerta: string): void => guardar("entrada", puerta);

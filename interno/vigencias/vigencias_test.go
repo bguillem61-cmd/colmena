@@ -83,7 +83,7 @@ func (m *mundo) campana(man tipos.Manifiesto, nombre string, cambia func(*tipos.
 
 func (m *mundo) vigencia(n int, desde uint64) Vigencia {
 	c, man := m.campana(m.man, fmt.Sprint("campaña de la ", n), nil)
-	return Vigencia{V: 1, Red: m.red.Contratos.Liquidador, N: n, Desde: desde, Trabajos: []Trabajo{{Intentos, c, man, 1000}}}
+	return Vigencia{V: 1, Red: m.red.Contratos.Liquidador, N: n, Desde: desde, Trabajos: []Trabajo{{Intentos, c, man, 1000, ""}}}
 }
 
 // aprobar apunta unos bytes en el Registro a la hora de ahora, valgan o no.
@@ -146,7 +146,7 @@ func TestLeerSoloAdmiteUnaForma(t *testing.T) {
 			v := v
 			v.Trabajos = nil
 			for i := range maxTrabajos + 1 {
-				v.Trabajos = append(v.Trabajos, Trabajo{Intentos, fmt.Sprintf("%064x", i), strings.Repeat("0", 64), 1})
+				v.Trabajos = append(v.Trabajos, Trabajo{Intentos, fmt.Sprintf("%064x", i), strings.Repeat("0", 64), 1, ""})
 			}
 			return string(v.Fichero())
 		},
@@ -160,7 +160,7 @@ func TestLeerSoloAdmiteUnaForma(t *testing.T) {
 		}
 	}
 	// Un tipo que este programa no conoce se lee: lo sabrán hacer otros.
-	v.Trabajos = append(v.Trabajos, Trabajo{"aprender", strings.Repeat("c", 64), strings.Repeat("d", 64), 250})
+	v.Trabajos = append(v.Trabajos, Trabajo{"aprender", strings.Repeat("c", 64), strings.Repeat("d", 64), 250, ""})
 	if x, err := Leer(v.Fichero()); err != nil || len(x.Trabajos) != 2 {
 		t.Fatal(x, err)
 	}
@@ -357,7 +357,7 @@ func TestRevisarAntesDeFirmar(t *testing.T) {
 			otro := m.man
 			otro.Modelo.Sha256 = strings.Repeat("2", 64)
 			c, man := m.campana(otro, "a la vez", nil)
-			v.Trabajos = append(v.Trabajos, Trabajo{Intentos, c, man, 1000})
+			v.Trabajos = append(v.Trabajos, Trabajo{Intentos, c, man, 1000, ""})
 		}},
 	} {
 		v := m.vigencia(2, bueno)

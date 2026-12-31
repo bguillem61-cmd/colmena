@@ -22,6 +22,8 @@ import (
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 	"colmena/interno/vigencias"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // abrirCarreras prepara quien guarda los registros de las carreras en las que se enseña al modelo: uno para este servidor, con puestos o sin ellos (registros.go). nil si en esta red no se paga por
@@ -32,7 +34,14 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 	}
 	local := r.Red.Perfil.Nombre == "local"
 	dia := time.Duration(r.Red.Perfil.Dia) * time.Second
-	return carreras.Nueva(carreras.Config{Dir: filepath.Join(s.carpetaRed(), "carreras"), Local: local, SinMesa: s.sinMesa.Load, Interesa: asiento.Interesa(r), Reservada: asiento.Reservada(r), Dia: dia, Cobra: asiento.Cobra(r), HTTP: enlace.NuevoHTTP(local),
+	ensenaban := func(e uint32) map[common.Address]int64 {
+		if p := s.gestor.uno(); p != nil {
+			return p.Ensenaban(e)
+		}
+		return nil
+	}
+	return carreras.Nueva(carreras.Config{Dir: filepath.Join(s.carpetaRed(), "carreras"), Local: local, SinMesa: s.sinMesa.Load, Interesa: asiento.Interesa(r, asiento.Conocidas(r, s.puerta.Aspirantes())), Reservada: asiento.Reservada(r),
+		Aspirante: asiento.PesoDe(r, ensenaban), Dia: dia, Cobra: asiento.Cobra(r), HTTP: enlace.NuevoHTTP(local),
 		Mesas: s.mesas, Puestos: func() (l []string) {
 			for i := range tipos.NumPuestos {
 				if !s.gestor.lleva(i) { // los de este servidor ya la comparten
@@ -87,6 +96,35 @@ func entornoPython(ctx context.Context, red perfil.Red, carpeta string, traer vi
 	e.Azares = &carreras.Azares{Fuente: fuente, Fichero: filepath.Join(carpeta, ficheroAzares)}
 	if sha := red.Perfil.Ensenar.Vocabulario; sha != "" {
 		e.Vocabulario, err = vocabulario(ctx, sha, carpeta, traer)
+	}
+	propio := e.Vocabulario
+	e.VocabularioDe = func(ctx context.Context, ia string) (string, error) {
+		if ia == red.Aspirante {
+			return propio, nil
+		}
+		a, err := vigencias.LaAspirante(ctx, traer, ia)
+		if err != nil {
+			return "", err
+		}
+		if b, err := os.ReadFile(propio); err == nil && sobre.ID(b) == a.Vocabulario {
+			return propio, nil
+		}
+		return vocabulario(ctx, a.Vocabulario, carpeta, traer)
+	}
+	// Los ejercicios los fabrica otra vez cada puesto. En las pruebas de una máquina, las carreras de la IA sin nombre llevan los que ponga la prueba.
+	e.EjerciciosDe = func(ctx context.Context, ia string) (string, bool, error) {
+		if ia == "" {
+			return "", red.Perfil.Nombre != "local", nil
+		}
+		ruta := filepath.Join(carpeta, "aspirante-"+ia[:12]+".json")
+		if b, err := os.ReadFile(ruta); err == nil && sobre.ID(b) == ia {
+			return ruta, true, nil
+		}
+		a, err := vigencias.LaAspirante(ctx, traer, ia)
+		if err != nil {
+			return "", false, err
+		}
+		return ruta, true, os.WriteFile(ruta, a.Fichero(), 0o644)
 	}
 	return e, err
 }

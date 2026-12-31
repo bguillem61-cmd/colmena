@@ -251,8 +251,9 @@ cualquiera:
 - **La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y las carreras parten de ahí.** La nota mide lo que se gana sobre eso. De lo que le enseñamos
   acierta unas 87 de cada 100, y ahí casi no podía mejorar. Por eso la red practica y examina ejercicios más difíciles, elegidos el 31 de diciembre de 2026 mirando dónde falla: en 200 preguntas
   nuevas de esos acierta 66 de cada 100 (entre 59 y 73). **Que aprenda con ellos todavía no lo hemos visto.** En nuestra última prueba le enseñaron
-  cuatro RTX 3090 durante siete semanas de once minutos, con poco trabajo comprobado: 0,9 millones de trozos de palabra. En cinco exámenes, 600 preguntas nuevas, pasó de 65,2 a 66,7, y el margen es de unos
-  5 puntos: puede ser casualidad. Hace falta mucha más enseñanza para saberlo, así que las primeras semanas la mejora puede ser pequeña o cero. Con mejora cero, de lo de
+  cuatro RTX 3090 durante siete semanas de once minutos. En cinco exámenes, 600 preguntas nuevas, pasó de 65,2 a 66,7, y el margen es de unos 5 puntos: puede ser casualidad. **Esa prueba no
+  podía ver más:** fue corta y partida en siete, y con ese trabajo tocaba mejorar de 3 a 5 puntos (calculado). Lo que sí se vio de madrugada, 23 puntos partiendo de la IA de fábrica, fue casi todo perder dos malas costumbres, sobre todo
+  la de contestar de golpe, y esta IA ya no las tiene. Así que las primeras semanas la mejora puede ser pequeña o cero. Con mejora cero, de lo de
   enseñar solo se crea la cuarta parte.
 - **Esos ejercicios van dentro del programa y no cambian solos.** Son siete tareas de Reasoning Gym. Cuando la IA se las sepa, la mejora se irá acercando a cero hasta que una versión nueva
   del programa traiga otras.

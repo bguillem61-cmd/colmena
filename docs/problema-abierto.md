@@ -166,6 +166,10 @@ día anterior. Quedan siete tareas:
 - **Que mejore practicando estas todavía no lo hemos visto.** El 31 de diciembre de 2026, en una red cerrada nuestra, le enseñaron cuatro RTX 3090 en Ucrania, Chequia, EE. UU. y Canadá. Fueron siete semanas de once
   minutos, y gran parte del tiempo se fue en exámenes: 0,9 millones de trozos de palabra comprobados. Los cinco exámenes, de 120 preguntas nuevas cada uno: de 65 a 70, de 65,8 a 62,5, de 61,7 a 64,2, de 66,7 a 70 y
   de 66,7 a 66,7. Juntos, de 65,2 a 66,7, con un margen de unos 5 puntos. En los cinco la mejora demostrada es cero, y eso es lo que apunta la red.
+- **Esa prueba no podía ver una mejora pequeña.** Fue corta y partida en siete, y con ese trabajo tocaba mejorar de 3 a 5 puntos (calculado con la carrera de los cuatro equipos). Aquí dijimos otra cosa, y estaba mal: comparamos con los 0,5
+  millones de trozos de la semana de madrugada que se pagó, pero aquella carrera entera fueron 1,1 millones y 298 ejercicios. Además, nueve de cada diez puntos de los que ganó entonces la IA de fábrica fueron dos costumbres: dejar de contestar
+  de golpe, y una regla de los bordes en una sola tarea. La IA con la que se abre ya las tiene. Los ejercicios nuevos no son demasiado difíciles: en lo que se conserva acierta 64 de cada 100, y más de la mitad enseñan algo.
+- **Una IA ya enseñada sí siguió aprendiendo,** con los ejercicios de antes, en una carrera de un tirón de esa mañana: de 65,0 a 77,5 en 240 preguntas nuevas.
 - En pocas preguntas cuesta verlo: con 1.500 hace falta subir 2 o 3 puntos para que cuente como mejora; con 120, de 7 a 9 (calculado).
 
 ### Lo que no sabemos

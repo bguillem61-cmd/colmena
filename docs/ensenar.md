@@ -118,8 +118,8 @@ Mientras la moneda no exista, nada. Cuando exista:
   haya abierto uno de los nueve puestos.
 - **Cada mejora se paga una sola vez.** Para que se cree más de la cuarta parte, la IA tiene que superar lo que ya se pagó en semanas anteriores.
 - **Las primeras semanas la mejora puede ser pequeña o cero.** La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y se parte de ahí. Le hemos puesto
-  ejercicios más difíciles para que tenga qué aprender, pero todavía no hemos visto que suba con ellos: en nuestra última prueba, con poca enseñanza, pasó de 65,2 a 66,7 en 600 preguntas nuevas, y eso puede ser
-  casualidad. Con mejora cero también se crea solo la cuarta parte.
+  ejercicios más difíciles para que tenga qué aprender, pero todavía no hemos visto que suba con ellos: en nuestra última prueba pasó de 65,2 a 66,7 en 600 preguntas nuevas, y eso puede ser
+  casualidad. Esa prueba era demasiado corta para ver una mejora pequeña. Con mejora cero también se crea solo la cuarta parte.
 - Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar. Con una sola tampoco hay examen.
 - Cualquiera puede repetir esas cuentas en un Linux de 64 bits, con `red comprobar --epoca N`: baja los registros y vuelve a poner todas las notas.
 - No prometemos cambiar las monedas por nada. Puede que nunca valgan nada.

@@ -12,7 +12,13 @@ import (
 // notasVistas recuerda la nota de cada semana. Lo que ya no puede cambiar no se vuelve a preguntar nunca; lo demás, de vez en cuando.
 type notasVistas struct {
 	mu sync.Mutex
-	m  map[uint32]notaVista
+	m  map[claveNota]notaVista
+}
+
+// claveNota es la nota: de una semana y de una aspirante, o de la IA de la red si va vacío.
+type claveNota struct {
+	aspirante string
+	e         uint32
 }
 
 type notaVista struct {
@@ -48,26 +54,32 @@ func (a *Asiento) notaParaCerrar(ctx context.Context, e uint32) (*notas.Aprobada
 // notaDe busca la nota de una semana en el Registro. nil = no la hay. Para cerrar unas cuentas da siempre lo mismo: solo valen las aprobadas antes de que
 // se pudieran cerrar.
 func (a *Asiento) notaDe(ctx context.Context, e uint32) (*notas.Aprobada, error) {
+	return a.notaDeIA(ctx, "", e)
+}
+
+// notaDeIA es lo mismo para una aspirante.
+func (a *Asiento) notaDeIA(ctx context.Context, aspirante string, e uint32) (*notas.Aprobada, error) {
+	de := claveNota{aspirante, e}
 	if a.c.Red.Contratos.Registro == "" || a.c.Cadena == nil || a.c.Traer == nil {
 		return nil, nil // en esta red no hay notas
 	}
 	a.notas.mu.Lock()
-	v, hay := a.notas.m[e]
+	v, hay := a.notas.m[de]
 	a.notas.mu.Unlock()
 	if hay && (v.firme || a.ahora().Before(v.hasta)) && (v.firme || a.ahora().Unix() < a.r.Madura(e)) {
 		return v.n, nil
 	}
 	c, fin := context.WithTimeout(ctx, 4*a.t.Peticion)
 	defer fin()
-	n, firme, err := notas.DeLaSemana(c, a.c.Red, a.c.Cadena, a.c.Traer, e, a.r.Madura(e))
+	n, firme, err := notas.DeLaSemana(c, a.c.Red, a.c.Cadena, a.c.Traer, e, a.r.Madura(e), aspirante)
 	if err != nil {
 		return nil, err
 	}
 	a.notas.mu.Lock()
 	defer a.notas.mu.Unlock()
 	if a.notas.m == nil || len(a.notas.m) > 500 {
-		a.notas.m = map[uint32]notaVista{}
+		a.notas.m = map[claveNota]notaVista{}
 	}
-	a.notas.m[e] = notaVista{n, firme, a.ahora().Add(a.t.Copiar)}
+	a.notas.m[de] = notaVista{n, firme, a.ahora().Add(a.t.Copiar)}
 	return n, nil
 }

@@ -37,6 +37,8 @@ type Ensenar struct {
 	Vocabulario string `json:"vocabulario,omitempty"`
 	// Preguntas son las que tiene el examen de cada semana, del que sale su nota (interno/examenes). 0 = las de siempre para esa clase de red.
 	Preguntas int `json:"preguntas,omitempty"`
+	// Fuera son las que lleva además de lo que no se practica nunca, para ver si la IA empeora en lo demás. 0 = las de siempre para esa clase de red.
+	Fuera int `json:"fuera,omitempty"`
 }
 
 // MaxPreguntas que puede tener un examen.
@@ -53,6 +55,17 @@ func (p Perfil) Cuantas() int {
 	return 120
 }
 
+// CuantasFuera son las preguntas de lo que nadie practica. Con 390 se ve una bajada de unos cuatro puntos, y el examen se alarga una cuarta parte.
+func (p Perfil) CuantasFuera() int {
+	switch {
+	case p.Ensenar.Fuera > 0:
+		return p.Ensenar.Fuera
+	case p.Publico():
+		return 390
+	}
+	return 60
+}
+
 var reSha = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func (e Ensenar) revisar(p Perfil) error {
@@ -63,6 +76,8 @@ func (e Ensenar) revisar(p Perfil) error {
 		return errors.New("red.json: en «ensenar», la parte va de 0 a 1.000 y la meta es de una ficha o más")
 	case e.Preguntas < 0 || e.Preguntas > MaxPreguntas || e.Preguntas > 0 && e.Preguntas < 20:
 		return errors.New("red.json: en «ensenar», las preguntas del examen van de 20 a 3.000")
+	case e.Fuera < 0 || e.Fuera > MaxPreguntas || e.Fuera > 0 && e.Fuera < 20:
+		return errors.New("red.json: en «ensenar», las preguntas de fuera van de 20 a 3.000")
 	case e.Receta != "" && !reSha.MatchString(e.Receta) || e.Vocabulario != "" && !reSha.MatchString(e.Vocabulario):
 		return errors.New("red.json: en «ensenar», la receta o el vocabulario no son un sha256")
 	case (e.Receta == "" || e.Vocabulario == "") && e.Parte > 0 && p.Publico():
@@ -165,6 +180,8 @@ type Red struct {
 	// Mesas son las primeras direcciones en las que se busca una carrera de las que enseñan al modelo. Las demás las dan ellas, las puertas y el contrato
 	// Registro: basta con que conteste una.
 	Mesas []string `json:"mesas,omitempty"`
+	// Aspirante es la IA con la que nace la red (interno/aspirantes), si no es la de siempre: el sha256 de su fichero. Su receta y su vocabulario van también en perfil.ensenar. Después manda la vigencia.
+	Aspirante string `json:"aspirante,omitempty"`
 	// CuentasAdmitidas son las únicas cuentas de cobro que pueden apuntar ordenadores en una prueba cerrada. Vacío =
 	// cualquiera. En una red pública no se admite.
 	CuentasAdmitidas []string `json:"cuentas_admitidas,omitempty"`
@@ -194,6 +211,9 @@ func Interpretar(b []byte) (Red, error) {
 	}
 	if err := r.Perfil.Ensenar.revisar(r.Perfil); err != nil {
 		return r, err
+	}
+	if r.Aspirante != "" && (!reSha.MatchString(r.Aspirante) || r.Perfil.Ensenar.Receta == "" || r.Perfil.Ensenar.Vocabulario == "") {
+		return r, errors.New("red.json: «aspirante» es el sha256 de la IA con la que nace la red, y su receta y su vocabulario van en «ensenar»")
 	}
 	if len(r.Puestos) != 9 {
 		return r, errors.New("red.json: deben ser 9 puestos")

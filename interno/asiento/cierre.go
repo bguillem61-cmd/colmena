@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"net/http"
 	"slices"
@@ -157,9 +158,11 @@ type mias struct {
 	ids      []string
 	cargados []tipos.Cargado
 	ensenado *tipos.Ensenado
+	sinElla  error // por qué no se sabe qué aspirante cobraría; nil si se sabe
 }
 
-func (a *Asiento) calcularMias(ctx context.Context, e uint32) (m mias, err error) {
+// calcularMias las hace sin mirar qué aspirante cobra si se dice sinElla.
+func (a *Asiento) calcularMias(ctx context.Context, e uint32, sinElla ...bool) (m mias, err error) {
 	l, ids, err := a.misCerrados(e)
 	if err != nil {
 		return m, err
@@ -168,11 +171,11 @@ func (a *Asiento) calcularMias(ctx context.Context, e uint32) (m mias, err error
 	if m.cargados, err = a.leerCargados(ctx, e, l); err != nil {
 		return m, err
 	}
-	x, err := a.miEnsenado(ctx, e)
+	x, err := a.miEnsenado(ctx, e, sinElla...)
 	if err != nil {
 		return m, err
 	}
-	m.ensenado = x.x
+	m.ensenado, m.sinElla = x.propone(), x.ella.falta
 	m.Cuentas, err = a.calcular(ctx, e, l, m.cargados, x.ensenanza())
 	return m, err
 }
@@ -574,8 +577,9 @@ func (a *Asiento) proponer(ctx context.Context, e, k uint32) error {
 		return err
 	}
 	var motivos []string
+	sinElla := false
 	for vuelta := range 3 {
-		c, err := a.calcularMias(ctx, e)
+		c, err := a.calcularMias(ctx, e, sinElla)
 		if err != nil {
 			return err
 		}
@@ -618,8 +622,17 @@ func (a *Asiento) proponer(ctx context.Context, e, k uint32) error {
 		}
 		// Si a alguno le constan finales que yo no tenía, o registros de una carrera, se los pido y vuelvo a empezar.
 		nuevos := 0
+		if plazo := a.ahora().Unix() >= a.esperoHasta(e); plazo && c.ensenado != nil && c.ensenado.Aspirante != nil {
+			// No se juntan seis firmas con lo de esa aspirante. Ya se ha esperado bastante: sin ella, que lo demás se cobre.
+			if sinElla = slices.ContainsFunc(slices.Collect(maps.Values(faltan)), func(z *Rechazo) bool { return z.Codigo == codAspirante }); sinElla {
+				continue
+			}
+		}
 		for i, z := range faltan {
-			if z.Codigo == codRegistros {
+			if len(z.IDs) == 0 {
+				continue
+			}
+			if z.Codigo == codRegistros || z.Codigo == codAspirante {
 				if err := a.pedirCarrera(ctx, i, z.IDs[0]); err != nil {
 					motivos = append(motivos, fmt.Sprintf("puesto %d: no me da los registros que dice tener: %v", i+1, err))
 				} else {
@@ -745,7 +758,7 @@ func (a *Asiento) reunirFirmas(ctx context.Context, s tipos.Sobre, inf cadena.In
 		}
 		if e != nil {
 			var z *Rechazo
-			if errors.As(e, &z) && len(z.IDs) > 0 {
+			if errors.As(e, &z) && (len(z.IDs) > 0 || z.Codigo == codAspirante) {
 				faltan[i] = z
 			}
 			porque = append(porque, fmt.Sprintf("puesto %d: %v", i+1, e))
@@ -857,7 +870,7 @@ func (a *Asiento) FirmarPropuesta(ctx context.Context, s tipos.Sobre, firme bool
 // demás y, si con eso sí hay a quien pagar, se niega y dice qué falta en la propuesta.
 func (a *Asiento) seguroQueNadie(ctx context.Context, p tipos.Propuesta) error {
 	contestan := a.copiarEpoca(ctx, p.Epoca)
-	k, err := a.calcularMias(ctx, p.Epoca)
+	k, err := a.calcularMias(ctx, p.Epoca, a.ahora().Unix() >= a.esperoHasta(p.Epoca))
 	if err == nil && k.Motivo != "" {
 		err = a.nadieCobra(p.Epoca, contestan)
 	}

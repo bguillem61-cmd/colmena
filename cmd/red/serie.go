@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/ensenar"
 	"colmena/interno/perfil"
@@ -46,6 +47,23 @@ func serieDe(ctx context.Context, red perfil.Red, vig *vigencias.Seguidor, traer
 	if err := json.Unmarshal(ahora, &man); err != nil {
 		return nil, fmt.Errorf("no se entiende la ficha del modelo que usa ahora la red: %w", err)
 	}
+	if n := vig.DeAhora().Aspirante(); n != "" { // la de la red fue una aspirante, o nació con una: lo suyo sale de su fichero, y se sigue desde lo que usa la red
+		a, err := vigencias.LaAspirante(ctx, traer, n)
+		if err != nil {
+			return nil, err
+		}
+		s, err := serieDeAspirante(&red, a, puertas)
+		if err != nil {
+			return nil, err
+		}
+		s.Equipos, s.Parte, s.Fuentes = 0, man.Parche.Sigue(), nil
+		if p := man.Parche; p != nil && s.Parte != "" {
+			for _, u := range p.Fuentes {
+				s.Fuentes = append(s.Fuentes, vigencias.Junto(u, s.Parte))
+			}
+		}
+		return s, nil
+	}
 	s := &ensenar.DeSerie{Receta: red.Perfil.Ensenar.Receta, Parte: man.Parche.Sigue(), Azar: ultimaRonda(fuente), Puertas: puertas, HTTP: enlace.NuevoHTTP(red.Perfil.Nombre == "local"),
 		Semana: ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}}
 	if p := man.Parche; p != nil && s.Parte != "" { // quien publica algo aprendido lo deja junto al fichero del motor, con su sha256 por nombre
@@ -64,6 +82,26 @@ func serieDe(ctx context.Context, red perfil.Red, vig *vigencias.Seguidor, traer
 	}
 	if !igualQue(s.Fichas, ahora) {
 		s.Fichas = append(s.Fichas, ahora)
+	}
+	return s, nil
+}
+
+// equiposDeAspirante son con los que empieza su carrera: con menos, nadie comprueba el trabajo de los demás.
+const equiposDeAspirante = 3
+
+// serieDeAspirante es lo que hace falta para abrir una carrera de una aspirante: todo sale de su fichero. red puede faltar.
+func serieDeAspirante(red *perfil.Red, a aspirantes.Aspirante, puertas func() []string) (*ensenar.DeSerie, error) {
+	s := &ensenar.DeSerie{Aspirante: &a, Receta: a.Receta, Parte: a.ParteDe, Fuentes: a.Fuentes, Fichas: [][]byte{[]byte(a.Manifiesto)}, Equipos: equiposDeAspirante, Azar: ultimaRonda(azar.Nuevo())}
+	if red == nil {
+		return s, nil
+	}
+	fuente, err := enlace.AbrirAzar(*red)
+	if err != nil {
+		return nil, err
+	}
+	s.Azar, s.Puertas, s.HTTP, s.Semana = ultimaRonda(fuente), puertas, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}
+	if x, falso := strings.CutPrefix(red.Azar, "falso:"); falso { // solo en las pruebas de una máquina
+		s.Relevo = "falso:" + x + ":1"
 	}
 	return s, nil
 }

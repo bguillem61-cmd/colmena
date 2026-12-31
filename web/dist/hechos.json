@@ -1,7 +1,7 @@
 {
   "v": 1,
   "revisado": "2026-12-31",
-  "nota": "Escrito a mano. Solo hechos comprobados y con fecha. simulacros e incidencias: {fecha, texto:{es,en}, resultado:{es,en}}. Si algo no se ha hecho, no se pone. «si» dice qué dato hace falta para afirmar algo: «red» (hay una red abierta), «definitiva» (y no es una prueba), «puestos» (los servidores dicen que los 9 son nuestros), «cerrada» (el contrato dice que la moneda aún no se puede enviar y nadie ha anunciado cuándo), «sin_pagos» (dice que aún no se ha pagado ninguna semana) o «claves» (hay 3 claves de firma; lo pone construir.mjs en «datos»). Si ese dato dice que no, se enseña «no»; si no se sabe, «sin datos» o «todavía no hay ninguna red abierta». sin_empresa: qué seguiría y qué se pararía si faltáramos, y cómo lo sabemos.",
+  "nota": "Escrito a mano. Solo hechos comprobados y con fecha. simulacros e incidencias: {fecha, texto:{es,en}, resultado:{es,en}}. Si algo no se ha hecho, no se pone. «si» dice qué dato hace falta para afirmar algo: «red» (hay una red abierta), «definitiva» (y no es una prueba), «puestos» (los servidores dicen que los 9 son nuestros), «copia» (es la definitiva y alguno es nuestro), «servidores» (alguno es nuestro), «arbitro» y «equipos» (los trae la red puestos a dedo), «cerrada» (el contrato dice que la moneda aún no se puede enviar y nadie ha anunciado cuándo), «sin_pagos» (dice que aún no se ha pagado ninguna semana, y alguno de los 9 es nuestro) o «claves» (hay 3 claves de firma; lo pone construir.mjs en «datos»). Si ese dato dice que no, se enseña «no»; si no se sabe, «sin datos» o «todavía no hay ninguna red abierta». sin_empresa: qué seguiría y qué se pararía si faltáramos, y cómo lo sabemos.",
   "clases": [
     {
       "clase": "real",
@@ -122,7 +122,11 @@
         "es": "Existe una, cifrada, por si se pierden servidores. La guarda una persona de la empresa y solo la abren sus 12 palabras.",
         "en": "There is one, encrypted, in case servers are lost. A person at the company keeps it, and only their 12 words open it."
       },
-      "si": "definitiva",
+      "si": "copia",
+      "no": {
+        "es": "De las llaves de otras personas no hay copia. Cada una guarda la suya.",
+        "en": "There is no copy of other people's keys. Each person keeps their own."
+      },
       "fin": {
         "es": "los puestos los ocupe otra gente. De las llaves de otras personas no hay copia.",
         "en": "other people take the seats. There is no copy of other people's keys."
@@ -137,7 +141,11 @@
         "es": "Es un ordenador nuestro. Repite una parte del trabajo y lo que alguien pone en duda. Lo que da por falso no se paga.",
         "en": "It is a computer of ours. It repeats part of the work and anything someone questions. Work it finds false is not paid."
       },
-      "si": "red",
+      "si": "arbitro",
+      "no": {
+        "es": "Nadie lo ha puesto a dedo. Lo que alguien pone en duda lo repiten quienes ocupan los 9 puestos. Lo que dan por falso no se paga.",
+        "en": "Nobody was appointed. What someone questions is repeated by those who hold the 9 seats. Work they find false is not paid."
+      },
       "fin": {
         "es": "haya también árbitros de otra gente. Si los nuestros callan un día, comprueban los 9 puestos.",
         "en": "other people run referees too. If ours go silent for a day, the 9 seats do the checking."
@@ -186,7 +194,11 @@
         "es": "Los que ves arriba son nuestros. Cualquiera puede montar otro. El que te enseña esta página podría cambiarla y leer tus preguntas.",
         "en": "The ones you see above are ours. Anyone can run another. The one that shows you this page could change it and read your questions."
       },
-      "si": "red",
+      "si": "servidores",
+      "no": {
+        "es": "Son de quien los lleva: los 9 puestos y quien quiera montar otro. El que te enseña esta página podría cambiarla y leer tus preguntas.",
+        "en": "They belong to whoever runs them: the 9 seats and anyone who sets up another. The one that shows you this page could change it and read your questions."
+      },
       "fin": {
         "es": "5 servidores de fuera pasen las pruebas durante 30 días y los nuestros lleven menos de un tercio.",
         "en": "5 outside servers pass the tests for 30 days and ours carry less than a third."
@@ -201,7 +213,11 @@
         "es": "Los que trae la página son nuestros. Cualquiera puede ofrecer el suyo sin pedirnos permiso, y eliges tú. Antes de tu primera pregunta a cada uno te decimos quién responde de él y en qué país está.",
         "en": "The ones that come with the page are ours. Anyone can offer theirs without asking us, and you choose. Before your first question to each one we tell you who answers for it and in which country it is."
       },
-      "si": "red",
+      "si": "equipos",
+      "no": {
+        "es": "La página no trae ninguno. Cualquiera puede ofrecer el suyo sin pedir permiso, y eliges tú. Antes de tu primera pregunta a cada uno te decimos quién responde de él y en qué país está.",
+        "en": "The page comes with none. Anyone can offer theirs without asking permission, and you choose. Before your first question to each one we tell you who answers for it and in which country it is."
+      },
       "fin": null,
       "sin_fin": {
         "es": "La ley nos hace responsables de esta página. Cada ordenador que contesta dice quién responde de él.",
@@ -249,8 +265,8 @@
       },
       "si": "claves",
       "no": {
-        "es": "Todavía no hay claves para firmarlas. Con la red abierta, también pueden aprobarlas 6 de los 9 puestos. Nada se instala sin tu clic.",
-        "en": "There are no keys to sign them yet. Once the network is open, 6 of the 9 seats can approve them too. Nothing is installed without your click."
+        "es": "Todavía no hay claves para firmarlas, ni hacen falta. Con la red abierta, las aprueban 6 de los 9 puestos, con 7 días de aviso. Un programa sin red dentro no avisa de ellas. Nada se instala sin tu clic.",
+        "en": "There are no keys to sign them yet, and none are needed. Once the network is open, 6 of the 9 seats approve them, with 7 days of notice. A program with no network inside does not announce them. Nothing is installed without your click."
       },
       "fin": {
         "es": "7 de los 9 puestos sean de gente de fuera. Entonces publican versiones sin nosotros y no podemos pararlas.",
@@ -475,6 +491,6 @@
   ],
   "incidencias": [],
   "datos": {
-    "claves_version": 3
+    "claves_version": 0
   }
 }

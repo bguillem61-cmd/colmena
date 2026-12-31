@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
@@ -38,8 +39,9 @@ type Comprobador struct {
 	HTTP      *http.Client
 	Aviso     func(string) // cómo va; puede ser nil
 	// Para la parte de enseñar: con qué se guardan, en esa carpeta, y se comprueban los registros de una carrera, y de dónde sale la nota de una semana.
-	Carreras func(carpeta string) (*carreras.Guarda, error)
-	Traer    vigencias.Traer
+	Carreras   func(carpeta string) (*carreras.Guarda, error)
+	Traer      vigencias.Traer
+	Aspirantes aspirantes.Fuente // las que se conocen; nil = las que trae el programa y las que ha nombrado una vigencia
 }
 
 // Estados de lo comprobado en la cadena.

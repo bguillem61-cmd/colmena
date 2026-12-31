@@ -34,7 +34,7 @@ test("cuánto de una semana es por enseñar: solo si la puerta lo dice bien", ()
 });
 
 const dir = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
-const red = leerRed({ perfil: { dia: 1800, rondas_turno: 200 }, cuentas_empresa: [dir(0xe1)], puestos: Array.from({ length: 9 }, (_, i) => ({ dir: dir(0x901 + i), url: `https://a${i}.ejemplo` })) });
+const red = leerRed({ perfil: { dia: 1800, rondas_turno: 200 }, cuentas_empresa: [dir(0xe1), ...Array.from({ length: 9 }, (_, i) => dir(0x901 + i))], puestos: Array.from({ length: 9 }, (_, i) => ({ dir: dir(0x901 + i), url: `https://a${i}.ejemplo` })) });
 const cuenta = (puestos: unknown, aviso?: string) => ({ url: "x", ms: 5, v: { puestos, control: { aviso } } });
 const lleno = (cambia: Record<number, object> = {}) => Array.from({ length: 9 }, (_, i) => ({ silla: i, dir: dir(0x901 + i), en_linea: true, empresa: true, desde_ms: 1000, caduca_ms: 2000, callado_desde_ms: 1500, ...cambia[i] }));
 const deFuera = { dir: dir(0xf1), empresa: false, merito: true };

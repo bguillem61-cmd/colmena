@@ -30,23 +30,24 @@ import (
 // Config de quien guarda registros. Son obligatorios Dir, Interesa, Cobra y Comprobar.
 type Config struct {
 	Dir       string
-	Local     bool                                 // pruebas en una sola máquina: valen las direcciones de aquí
-	Mesas     func(context.Context) []string       // direcciones de mesas a las que preguntar
-	Puestos   func() []string                      // direcciones de los demás puestos, que también los guardan
-	SinMesa   func() bool                          // si este servidor no lleva ninguna mesa: se les dice a los demás, que así no esperan a que abra una carrera
-	Interesa  func(premios.Conf) bool              // si una carrera se podría pagar en esta red. Las demás ni se bajan
-	Reservada func(*premios.Registros) bool        // si hay que guardarle sitio pase lo que pase, según quién cerró su primer paso (sitio.go); nil = a todas
-	Dia       time.Duration                        // lo que dura un DIA de la red; 0 = 24 horas
-	Cobra     func(common.Address) bool            // si una cuenta puede ganar algo
-	HTTP      *http.Client                         // para los demás puestos; por defecto, uno propio
-	Limites   *Limites                             // por defecto, los normales
-	Prestado  int64                                // Limites.Prestado; si es negativo, una parte de lo que haya libre al empezar: -2, la mitad; -4, la cuarta parte
-	Memoria   int64                                // la que tiene este ordenador; de ahí sale Limites.Cadenas. 0 = no se sabe
-	Ahora     func() time.Time                     // solo para pruebas
-	Registro  *slog.Logger                         //
-	Cada      time.Duration                        // entre dos vueltas
-	Mejor     Mejor                                // cuál de dos ramas es la buena; nil = la primera que se conoció
-	Pagado    func(context.Context, string) string // el último apunte con el que se ha pagado una carrera, según la cadena; vacío si no se le ha pagado nada, o no se consigue saber. nil = no se sabe
+	Local     bool                                  // pruebas en una sola máquina: valen las direcciones de aquí
+	Mesas     func(context.Context) []string        // direcciones de mesas a las que preguntar
+	Puestos   func() []string                       // direcciones de los demás puestos, que también los guardan
+	SinMesa   func() bool                           // si este servidor no lleva ninguna mesa: se les dice a los demás, que así no esperan a que abra una carrera
+	Interesa  func(premios.Conf) bool               // si una carrera se podría pagar en esta red. Las demás ni se bajan
+	Reservada func(*premios.Registros) bool         // si hay que guardarle sitio pase lo que pase, según quién cerró su primer paso (sitio.go); nil = a todas
+	Aspirante func(*premios.Registros) (Peso, bool) // si no es de la IA de la red, sino de una aspirante, y cuánto trabajo dice que lleva (sitio.go); nil = no hay
+	Dia       time.Duration                         // lo que dura un DIA de la red; 0 = 24 horas
+	Cobra     func(common.Address) bool             // si una cuenta puede ganar algo
+	HTTP      *http.Client                          // para los demás puestos; por defecto, uno propio
+	Limites   *Limites                              // por defecto, los normales
+	Prestado  int64                                 // Limites.Prestado; si es negativo, una parte de lo que haya libre al empezar: -2, la mitad; -4, la cuarta parte
+	Memoria   int64                                 // la que tiene este ordenador; de ahí sale Limites.Cadenas. 0 = no se sabe
+	Ahora     func() time.Time                      // solo para pruebas
+	Registro  *slog.Logger                          //
+	Cada      time.Duration                         // entre dos vueltas
+	Mejor     Mejor                                 // cuál de dos ramas es la buena; nil = la primera que se conoció
+	Pagado    func(context.Context, string) string  // el último apunte con el que se ha pagado una carrera, según la cadena; vacío si no se le ha pagado nada, o no se consigue saber. nil = no se sabe
 	Comprobar func(ctx context.Context, carpeta string, desde, hasta int64) (Comprobada, error)
 }
 
@@ -60,6 +61,8 @@ type Limites struct {
 	Seguidas int           // de las que abre una misma cuenta; 0 = sin tope
 	Sueltas  int           // las que no tienen sitio reservado: de esas solo se guarda la cadena
 	Suelta   int64         // bytes de la cadena de una suelta
+	Ajenas   int           // las de aspirantes que se guardan con todo, por semana; las demás, como las sueltas, y tres veces más. 0 = ninguna
+	Ajeno    int64         // bytes de todas las de aspirantes juntas; 0 = sin tope
 	EnBalde  int64         // bytes que se le aguantan en un DIA a una misma red sin que sirvan para nada; 0 = sin tope
 	Peticion time.Duration // lo que se espera a que alguien conteste entero
 	Vuelta   time.Duration // lo que se le dedica a cada uno en una vuelta
@@ -69,7 +72,7 @@ type Limites struct {
 
 // LimitesNormales. Con las respuestas de los cuatro equipos del 30 de diciembre, comprimidas, cada mil millones de fichas son 0,44 GB; cada equipo que no pare
 // en toda la semana escribe unos 800 millones. Manda el disco libre, y el tope es por si a alguien le da por llenarlo.
-var LimitesNormales = Limites{Total: 100 << 30, Libre: 8 << 30, Carreras: 48, Seguidas: 12, Sueltas: 4, Suelta: 32 << 20, EnBalde: 64 << 20,
+var LimitesNormales = Limites{Total: 100 << 30, Libre: 8 << 30, Carreras: 48, Seguidas: 12, Sueltas: 4, Suelta: 32 << 20, Ajenas: 10, Ajeno: 25 << 30, EnBalde: 64 << 20,
 	Peticion: time.Minute, Vuelta: 5 * time.Minute, Tanteo: 20 * time.Second, Python: 2 * time.Hour}
 
 // Comprobada es lo que dice «enjambre.cadena comprobar» de unos registros: que cuadran, hasta qué apunte, y qué notas no son las del corrector.
@@ -139,11 +142,14 @@ type Guarda struct {
 	por    map[string]*carrera
 	hacen  map[int]Necesidad // quiénes las necesitan, y para qué
 	turno  int
-	pide   int // sube cada vez que puede hacer falta algo que antes no: alguien más usa los registros, o vuelve a haber sitio
+	ajeno  int64 // lo que ocupan las de aspirantes; va dentro de ocupa
+	pide   int   // sube cada vez que puede hacer falta algo que antes no: alguien más usa los registros, o vuelve a haber sitio
 	ocupa  int64
 	ultima time.Time
 	vuelta sync.Mutex
 
+	pesa    sync.Mutex // de pesadas
+	pesadas map[string]pesada
 	estrena sync.Mutex           // para guardar una carrera nueva
 	hueco   sync.Mutex           // para quitar algo y que quepa otra cosa
 	pedidas []string             // las que hacen falta aunque no las abriera un puesto: la de una nota, la de una propuesta
@@ -174,7 +180,7 @@ func Nueva(c Config) (*Guarda, error) {
 		c.Cada = 10 * time.Minute
 	}
 	g := &Guarda{c: c, l: LimitesNormales, log: c.Registro, por: map[string]*carrera{}, hacen: map[int]Necesidad{}, python: make(chan struct{}, 1), mesa: clienteDeMesas(c.Local),
-		buenas: map[string]time.Time{}, gastos: map[string]*gasto{}, redes: map[string]string{}, sobran: map[string]bool{}}
+		buenas: map[string]time.Time{}, gastos: map[string]*gasto{}, redes: map[string]string{}, sobran: map[string]bool{}, pesadas: map[string]pesada{}}
 	if g.c.Dia <= 0 {
 		g.c.Dia = 24 * time.Hour
 	}
@@ -241,17 +247,23 @@ func (k *carrera) soltarLineas() {
 
 // medir cuánto ocupa todo.
 func (g *Guarda) medir() {
-	var n int64
-	filepath.WalkDir(g.c.Dir, func(_ string, d os.DirEntry, err error) error {
+	var n, ajeno int64
+	de := map[string]bool{}
+	for _, u := range g.Todas() {
+		_, de[u.Conf.ID] = g.deAspirante(u.Registros)
+	}
+	filepath.WalkDir(g.c.Dir, func(ruta string, d os.DirEntry, err error) error {
 		if err == nil && d.Type().IsRegular() {
 			if i, err := d.Info(); err == nil {
-				n += i.Size()
+				if n += i.Size(); len(ruta) > len(g.c.Dir)+65 && de[ruta[len(g.c.Dir)+1:len(g.c.Dir)+65]] {
+					ajeno += i.Size()
+				}
 			}
 		}
 		return nil
 	})
 	g.mu.Lock()
-	g.ocupa = n
+	g.ocupa, g.ajeno = n, ajeno
 	g.mu.Unlock()
 }
 

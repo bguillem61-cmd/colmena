@@ -2,6 +2,7 @@
 
     python -m enjambre.ensayo_relevo [--dir CARPETA]        desde mejora/; minuto y medio
     python -m enjambre.ensayo_relevo --partida              en vez del apagón, la red se parte en dos y se vuelve a unir
+    python -m enjambre.ensayo_relevo --aprende sumas,restas [--minutos 3]     sin apagón: dos IA diminutas que aprenden de verdad, a la vez, cada una con su mesa y su examen
 
 Todo son procesos de verdad que hablan por la red de este ordenador, cada uno con su clave y su carpeta, y se matan con SIGKILL. Qué es de mentira, y lo dice al
 empezar: una sola máquina; el modelo es minúsculo, con pesos al azar; el azar de los sorteos es de prueba, no el de drand; los pasos duran dos segundos en vez de un
@@ -51,12 +52,21 @@ AJUSTES = {"segundos": 2.0, "minutos": MINUTOS, "huecos": 500, "ejercicios_base"
            "repasar_cada": 5, "equipos_al_empezar": 5, "espera_equipos": 1.0, "guardar": "si"}
 
 
+# Para que las que aprenden de verdad lo hagan en unos minutos. Con una tasa cuatro veces mayor olvidan en quince pasos lo que sabían (medido).
+APRENDE = {"lr": 5e-4, "kl": 0.02, "max_fichas": 64, "filtrar": "no", "repasar_cada": 0, "subida": 3}
+
 NUESTROS, VIVOS = ("nuestra", "nuestro1", "nuestro2"), ("ana", "luis", "eva", "nuevo")
 LADO = {n: "b" for n in ("m-luis", "luis", "eva")}  # al partir la red, en qué lado queda cada uno; los demás, en el otro
 
 
-def modelo(d: Path) -> None:
-    """Un modelo de mentira y su vocabulario de una letra por ficha: el programa entero corre igual que con uno de verdad."""
+def modelo(d: Path, sabe="") -> None:
+    """Un modelo de mentira y su vocabulario de una letra por ficha: el programa entero corre igual que con uno de verdad.
+
+    `sabe`: en vez de números al azar, una que aprende (entrenar/pruebas/aprendiz.py): «sumas», «restas»… Entonces el corrector es el normal, y los ajustes, AJUSTES | APRENDE."""
+    if sabe:
+        import aprendiz
+        aprendiz.poner(d, sabe)
+        return
     import diminuto as di
     from tokenizers import Regex, Tokenizer, decoders, models, pre_tokenizers
 
@@ -182,15 +192,18 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--dir", type=Path, help="dónde se deja todo; si no se dice, en una carpeta que se borra al acabar")
     p.add_argument("--partida", action="store_true", help="en vez del apagón, la red se parte en dos y se vuelve a unir")
+    p.add_argument("--aprende", default="", metavar="MATERIAS", help="sin apagón: una carrera por materia (entrenar/pruebas/aprendiz.py), todas a la vez, y lo que mejora cada una en su examen")
+    p.add_argument("--minutos", type=float, default=3.0, help="con --aprende, lo que dura cada carrera")
     a = p.parse_args()
     d = a.dir or Path(tempfile.mkdtemp(prefix="ensayo-relevo-"))
     d.mkdir(parents=True, exist_ok=True)
     x = Ensayo(d.resolve())
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # si lo paran, que no deje nada en marcha
+    xs = [Ensayo(x.d / n) for n in a.aprende.split(",")] if a.aprende else [x]
     try:
-        return ensayar(x, a.partida)
+        return aprenden(xs, a.minutos) if a.aprende else ensayar(x, a.partida)
     finally:
-        for q in x.ps.values():
+        for q in [q for y in xs for q in y.ps.values()]:
             q.kill()
         if not a.dir:
             shutil.rmtree(d, ignore_errors=True)
@@ -217,6 +230,37 @@ def ensayar(x: Ensayo, partida: bool) -> int:
     print("\nLo que ha quedado:", flush=True)
     comprobar(x, quien, VIVOS, muerte)
     return resumen(x)
+
+
+def aprenden(xs: list[Ensayo], minutos: float) -> int:
+    """Varias IA diminutas que aprenden de verdad, a la vez: cada una con su mesa, dos equipos y su examen, el mismo antes y después. Una carpeta por materia."""
+    import aprendiz
+    import numpy as np
+    from abierto.cuentas import suelta
+
+    print("SIMULACIÓN en una sola máquina, con procesos de verdad. De mentira: el azar de los sorteos y que la gente de fuera son procesos nuestros. Lo que se aprende y las notas son de verdad.", flush=True)
+    libres = puertos_libres()
+    for x in xs:
+        x.materia, x.puertos, x.ajustes = x.d.name, {"nuestra": next(libres)}, AJUSTES | APRENDE | {"minutos": minutos, "equipos_al_empezar": 2}
+        modelo(x.d, x.materia)
+        x.antes = aprendiz.examen(x.d)
+        ms.crear(x.d / "nuestra", json.loads((x.d / "base" / "config.json").read_text()), x.d / "man.json", [x.d / "banco.jsonl"], x.d / "lista.jsonl", hashlib.sha256(x.materia.encode()).hexdigest(), x.materia,
+                 relevo=ca.AJUSTES | RELEVO | {"primera": cu.Cuenta.de_fichero(x.d / "nuestra.clave").dir}, **x.ajustes)
+        x.dice(f"{x.materia}: antes de practicar acierta {100 * sum(x.antes) / len(x.antes):.1f} de cada 100")
+    for x in xs:
+        x.mesa("nuestra", "nuestra")
+        x.hasta("la mesa abre", lambda: x.mira("nuestra", "/cabeza"), 30)
+        for i, n in enumerate(("ana", "luis")):
+            x.equipo(n, "nuestra", 10 + i, mas=("--corrector", "enjambre.registros:corregir", "--filas", 128, "--maximo", 32, "--lote", 16))
+    for x in xs:
+        acabar(x, ("ana", "luis"))
+        s = json.loads((x.d / "nuestra" / "estado.json").read_text())
+        despues = aprendiz.examen(x.d, np.load(x.d / "nuestra" / f"{s['archivo']}-pub.npy"))
+        m, r = suelta([100 * (b - a) for a, b in zip(x.antes, despues)]), registros_mod.comprobar(x.d / "nuestra", vocabulario=x.d / "base", corrector="")
+        x.nota(f"{x.materia}: aprende", m.bajo() > 0, f"de {100 * sum(x.antes) / len(despues):.1f} a {100 * sum(despues) / len(despues):.1f} aciertos de cada 100 en {len(despues)} preguntas nunca vistas; mejora segura, {float(m.bajo()):.1f} puntos, en {s['paso']} pasos")
+        x.nota(f"{x.materia}: cualquiera comprueba su carrera, y todas las notas son las que tocan", not r["malas"] and r["notas"], f"{r['aportes']} aportes, {r['notas']} notas")
+    xs[0].notas = [n for x in xs for n in x.notas]
+    return resumen(xs[0])
 
 
 def montar(x: Ensayo, relevo=None, **ajustes) -> dict:

@@ -12,7 +12,7 @@ import { pintar } from "../marcado.ts";
 import { modeloDeHoy, modeloNormal, pide } from "../modelo.ts";
 import { ficha, fichaModelo, flecha, panel, sello } from "../piezas.ts";
 import { sePuedeCifrar } from "../red/cifrado.ts";
-import { aQuien, CABEN, elegir, type Lista, puertasDe, quienes, type Responsable } from "../red/contestadores.ts";
+import { aQuien, CABEN, elegir, type Equipo, type Lista, porDonde, quienes, type Responsable, sirvio } from "../red/contestadores.ts";
 import { type Directorio, directorio, modeloDe } from "../red/directorio.ts";
 import { dormir, Fallo, json } from "../red/pedir.ts";
 import { type Estado, NoContesta, preguntar } from "../red/preguntar.ts";
@@ -115,6 +115,21 @@ async function pedirAviso(e: Responsable, ajena: string | null): Promise<boolean
   return r === true;
 }
 
+/** A quiénes ha dejado la persona, mientras no cierre la página, que le contesten entrando por una puerta suya. */
+const porLaSuyaVale = new Set<string>();
+
+/** Antes de mandarla por una puerta de quien contesta se pregunta: sabría qué se le pregunta y también desde dónde. */
+async function pedirPorLaSuya(e: Responsable): Promise<boolean> {
+  const a = t.preguntar.porLaSuya;
+  if (porLaSuyaVale.has(e.id)) return true;
+  const si = await dialogo<boolean>(a.titulo, () => [h("p", null, a.texto(e.nombre || t.sinDatos)), h("p", { clase: "tenue" }, a.otra)], [
+    { texto: t.cancelar, valor: false, clase: "principal" },
+    { texto: a.mandar, valor: true },
+  ]);
+  if (si) porLaSuyaVale.add(e.id);
+  return si === true;
+}
+
 /** Devuelve el texto que se puede enviar, o null si la persona quiere cambiarlo. */
 async function pasarFiltro(texto: string): Promise<string | null> {
   const f = t.preguntar.filtro;
@@ -211,8 +226,9 @@ async function enviar(textoOriginal: string, salio: () => void): Promise<void> {
     const m = await Promise.race([manifiesto, new Promise<null>((r) => setTimeout(() => r(null), 1500))]);
     const f = await preguntar(
       { mensajes, max_fichas: MAX_FICHAS, t_mil: Math.min(1200, Math.max(500, m?.t_mil ?? 1000)) },
-      quien!.equipos, puertasDe(quien!, d!),
+      quien!.equipos, (e) => porDonde(e as Equipo, d!),
       {
+        porLaSuya: () => pedirPorLaSuya(quien!),
         texto: pon,
         estado: (e) => di(fraseEstado(e)),
         pagado: (n) => {
@@ -226,6 +242,7 @@ async function enviar(textoOriginal: string, salio: () => void): Promise<void> {
     );
     x.id = f.id;
     x.equipo = f.equipo;
+    if (!porDonde(f.equipo as Equipo, d!).suyas.includes(f.puerta)) sirvio(f.puerta);
     x.modeloTexto = f.modelo;
     x.modelo = /^[0-9a-f]{64}$/.test(f.modelo) ? await modeloDe(f.modelo, d!.puertas) : await manifiesto;
     acabar(x, f.fin === "largo" || f.fin === "bucle" ? f.fin : "eog");
@@ -440,6 +457,8 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
   }
 
   let lee: Responsable | null = null; // a quién iría una pregunta ahora; null = todavía no se sabe o hay que elegir
+  let hayQueElegir = false;
+  let soloSuyas = false; // solo se llega a él por puertas suyas
 
   /** La persona cambia quién contesta. La lista se vuelve a pedir. */
   async function cambiarQuien(): Promise<void> {
@@ -452,6 +471,8 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
     const d = local && soloAqui ? null : await directorio();
     const l = d && !d.contradice ? await quienes(d) : null;
     lee = l && aQuien(l);
+    hayQueElegir = l !== null && l.hay.length > 0 && !lee;
+    soloSuyas = d !== null && lee !== null && lee.equipos.length > 0 && lee.equipos.every((e) => !porDonde(e, d).ajenas.length);
     if (!repintar) return;
     eleccion.hidden = !l?.hay.length || (local !== null && soloAqui);
     ponTexto(eleccionTexto, lee ? p.quienes.boton(lee.nombre) : p.quienes.sinElegir);
@@ -461,8 +482,8 @@ export function paginaPreguntar(raiz: HTMLElement): () => void {
 
   function pintarPie(): void {
     const aqui = local && soloAqui;
-    vaciar(pie, icono(aqui ? "casa" : "ojo"), h("span", null, aqui ? p.pieLocal : !lee || lee.deRed ? p.pieRed : p.pieOtro(lee.nombre)));
-    if (local) ponTexto(explica, soloAqui ? p.soloAquiEncendido : !lee || lee.deRed ? p.soloAquiApagado : p.soloAquiOtro(lee.nombre));
+    vaciar(pie, icono(aqui ? "casa" : "ojo"), h("span", null, aqui ? p.pieLocal : hayQueElegir ? p.pieSinElegir : !lee || lee.deRed ? p.pieRed : p.pieOtro(lee.nombre), !aqui && lee && soloSuyas && ` ${p.porLaSuya.pie}`));
+    if (local) ponTexto(explica, soloAqui ? p.soloAquiEncendido : hayQueElegir ? p.soloAquiSinElegir : !lee || lee.deRed ? p.soloAquiApagado : p.soloAquiOtro(lee.nombre));
   }
 
   /** A la derecha de la conversación, y en una línea en el móvil: quién lee la pregunta y qué IA contesta. */

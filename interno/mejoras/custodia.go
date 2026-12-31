@@ -430,12 +430,13 @@ func notaDeAccion(red perfil.Red, a cadena.Accion, ahora int64) (d Donde, es boo
 	return d, es
 }
 
-// NotaDeAccion dice además de cuál.
+// NotaDeAccion dice además de qué semana. De cuál es, si no es de la IA de la red, lo dice su dirección (notas.AspiranteDe).
 func NotaDeAccion(red perfil.Red, a cadena.Accion, ahora int64) (d Donde, semana uint32, es bool) {
 	clave, d, ok := aprueba(red, a)
+	aspirante := notas.AspiranteDe(d.Direccion)
 	hoy := max(ahora-red.Contratos.Genesis, 0) / red.Perfil.Epoca()
 	for e := hoy; ok && e >= 0 && e > hoy-SemanasDeNota; e-- {
-		if clave == notas.Clave(uint32(e)) {
+		if clave == notas.ClaveDe(aspirante, uint32(e)) {
 			return d, uint32(e), true
 		}
 	}

@@ -99,6 +99,7 @@ func (l *laboratorio) red() perfil.Red {
 	}
 	for i := 1; i <= 9; i++ {
 		r.Puestos = append(r.Puestos, perfil.Puesto{Dir: dir(0x900 + i), URL: fmt.Sprintf("%s/a%d", l.urls[i%len(l.urls)], i)})
+		r.CuentasEmpresa = append(r.CuentasEmpresa, dir(0x900+i)) // esta red dice que los nueve son suyos
 	}
 	for _, n := range []string{dir(0xc1), dir(0xc2), dir(0xc3)} {
 		r.Contestadores = append(r.Contestadores, l.equipos[n].datos)

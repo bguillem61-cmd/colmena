@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/cerrojo"
 	"colmena/interno/motor"
 	"colmena/interno/tipos"
@@ -37,6 +38,7 @@ type Config struct {
 	Firmante Firmante // la cartera de la persona
 	Buscador *Buscador
 	Modelo   tipos.Manifiesto // el que se baja mientras no se sabe de ninguna carrera
+	Pide     aspirantes.Pide  // lo que hace falta para enseñarle; vacío = lo de la IA de siempre
 	Registro *log.Logger      // lo que pasa, en pocas líneas. Lo que dice el proceso va aparte, a registro.txt
 	Descanso int              // segundos entre lote y lote; 0 = sin parar
 	Una      bool             // al acabar una carrera, no esperar a la siguiente
@@ -57,20 +59,22 @@ type Prueba struct {
 	Codigo  string   // vacío = el que viaja en el programa
 	Args    []string // más opciones para el equipo
 	Env     []string
-	Crear   []string // y para la carrera, cuando la abre un servidor solo
-	Examen  []string // y para examinar a la IA, cuando toca
-	Corrige string   // otro ejecutable para examinar, si el de enseñar no trae Reasoning Gym
-	Turno   float64  // segundos que tiene cada puesto para abrirla
-	Busca   float64  // segundos entre dos búsquedas, para quien enseña; 0 = lo normal
-	Disco   int64    // bytes que tienen que quedar libres para llevar una mesa; 0 = no se mira
+	Crear   []string          // y para la carrera, cuando la abre un servidor solo
+	Examen  []string          // y para examinar a la IA, cuando toca
+	Corrige string            // otro ejecutable para examinar, si el de enseñar no trae Reasoning Gym
+	Turno   float64           // segundos que tiene cada puesto para abrirla
+	Busca   float64           // segundos entre dos búsquedas, para quien enseña; 0 = lo normal
+	Disco   int64             // bytes que tienen que quedar libres para llevar una mesa; 0 = no se mira
+	Modelos map[string]string // los minúsculos, por el sha256 de su fichero: se le da al equipo el de la IA a la que se enseña. Sin esto, lo dicen sus Args
 }
 
 // Ensenador es quien enseña con este ordenador. Uno por carpeta de datos.
 type Ensenador struct {
 	cfg    Config
 	equipo Equipo // lo mira Correr al empezar
-	// Los exámenes que se han intentado, por semana, y hasta cuándo no se intenta otro. Solo los toca Correr.
-	examenes  map[uint32]int
+	para   string // a qué IA se enseñaba en la vuelta anterior. Solo de Correr
+	// Los exámenes que se han intentado y hasta cuándo no se intenta otro. Solo los toca Correr.
+	examenes  map[cualExamen]int
 	noExamino time.Time
 	bajo      *bajandoExamen // lo que se está bajando para examinar. También solo de Correr
 	noPudo    int            // cuántas veces seguidas ha dicho que no puede, sin entregar nada entre medias. También solo de Correr
@@ -255,10 +259,11 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 	x.cambiar(func(e *Estado) { e.Fase, e.Detalle, e.Error = Mirando, "", "" })
 	if x.cfg.Prueba == nil {
 		x.equipo = esteEquipo(x.cfg.Datos)
-		if r := x.equipo.Puede(); !r.Puede {
+		if r := x.equipo.Puede(x.pide()); !r.Puede {
 			return &Averia{Texto: r.Motivo + " " + r.Otra, Fija: true}
 		}
 	}
+	x.para = x.cualEs()
 	fallos, ultima := 0, time.Time{}
 	for ctx.Err() == nil {
 		if si, cambio := x.mirarPausa(); si {
@@ -335,10 +340,22 @@ func (x *Ensenador) unaVuelta(ctx context.Context) error {
 			e.Fase, e.Detalle = Buscando, "Busco una carrera."
 		}
 	})
+	if ahora := x.cualEs(); ahora != x.para { // la red ha pasado a otra IA, y puede que con este ordenador no se le pueda enseñar
+		x.para = ahora
+		x.cfg.Registro.Printf("la red enseña ahora a otra IA: %.12s", ahora)
+		if x.cfg.Prueba == nil {
+			x.equipo = esteEquipo(x.cfg.Datos)
+			if r := x.equipo.Puede(x.pide()); !r.Puede {
+				return &Averia{Texto: "La red ha pasado a otra IA, y con este ordenador no se le puede enseñar. " + r.Motivo + " Sí puedes seguir con la de antes, o con otra: «red aspirante ver».", Fija: true}
+			}
+		}
+	}
 	mesas, man, err := x.cfg.Buscador.Buscar(ctx)
 	hay := err == nil
 	if errors.Is(err, ErrNinguna) {
-		man, err = x.cfg.Modelo, nil // mientras sale una, se va bajando lo que hará falta
+		if man, err = x.cfg.Modelo, nil; x.cfg.Buscador.Cual != nil { // mientras sale una, se va bajando lo que hará falta
+			man = x.cfg.Buscador.cual().Modelo
+		}
 	}
 	if err != nil {
 		return err
@@ -356,7 +373,7 @@ func (x *Ensenador) unaVuelta(ctx context.Context) error {
 		}
 	}
 	if x.cfg.Prueba == nil {
-		if err := sitioEnLaTarjeta(x.equipo, libreEn(ctx, x.equipo.Cual)); err != nil {
+		if err := sitioEnLaTarjeta(x.equipo, libreEn(ctx, x.equipo.Cual), x.pide()); err != nil {
 			return err
 		}
 	}
@@ -368,12 +385,23 @@ func (x *Ensenador) unaVuelta(ctx context.Context) error {
 	return x.ensenar(ctx, pre, mesas)
 }
 
+func (x *Ensenador) cualEs() string { return x.cfg.Buscador.cual().Aspirante }
+
+// pide es lo que hace falta para enseñar a la IA de ahora.
+func (x *Ensenador) pide() aspirantes.Pide {
+	if x.cfg.Buscador.Cual != nil {
+		return x.cfg.Buscador.cual().Pide
+	}
+	return x.cfg.Pide
+}
+
 func (x *Ensenador) preparar(ctx context.Context, man tipos.Manifiesto) (r Preparado, err error) {
 	if t := x.cfg.Prueba; t != nil {
 		r = Preparado{Python: t.Python, Codigo: t.Codigo}
 		if r.Codigo == "" {
 			r.Codigo, err = ponerCodigo(x.cfg.Datos)
 		}
+		r.Modelo = t.Modelos[man.Modelo.Sha256]
 		return r, err
 	}
 	return nuevoPreparador(x.cfg.Datos, x.avance, func(fase, detalle string) { x.fase(fase, detalle) }).todo(ctx, man)
@@ -424,6 +452,16 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 	}
 	if x.cfg.Descanso > 0 {
 		a = append(a, "--descanso", strconv.Itoa(x.cfg.Descanso))
+	}
+	switch ia := x.cfg.Buscador.cual(); {
+	case ia.Fichero != nil:
+		f := filepath.Join(trabajo, "aspirante.json")
+		if err := os.WriteFile(f, ia.Fichero, 0o600); err != nil {
+			return err
+		}
+		a = append(a, "--ejercicios-de", f)
+	case x.cfg.Prueba == nil && mesas[0].NoPaga == "": // la de siempre. Una que no paga la red puede llevar los ejercicios que quiera quien la abre
+		a = append(a, "--ejercicios-de", "")
 	}
 	env := x.entorno(pre)
 	if t := x.cfg.Prueba; t != nil {
@@ -540,6 +578,9 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 			return &Averia{Texto: "La tarjeta ha fallado, o le falta memoria porque la usa otro programa. Lo vuelvo a intentar solo.", Causa: errors.New(grave)}
 		}
 		return &Averia{Texto: grave + " " + otraCosa, Fija: true}
+	case saleNoVale:
+		x.cfg.Buscador.Descartar(mesas[0].Carrera)
+		return &Averia{Texto: "Dejo esta carrera, que no la pagaría la red: " + grave + ". Busco otra.", Causa: errors.New(grave)}
 	case saleFuera:
 		if fuera == "" {
 			fuera = "un repaso no cuadra"

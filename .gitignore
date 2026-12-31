@@ -24,3 +24,5 @@ __pycache__/
 .venv/
 *.log
 mejora/unsloth_compiled_cache/
+# Las IA diminutas de las pruebas (mejora/entrenar/pruebas/aprendiz.py): 1,8 MB cada una, y fabricarlas cuesta minutos
+!/mejora/entrenar/pruebas/aprendices/*.gguf

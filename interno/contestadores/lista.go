@@ -165,6 +165,19 @@ func (l *Lista) Esta(nodo string) bool {
 	return f != nil && f.a.Vigente(l.c.Ahora())
 }
 
+// EsperaEn dice en qué puertas espera preguntas un equipo, según su anuncio, y cuál es esta. De uno de red.json que no se anuncia, las de red.json.
+func (l *Lista) EsperaEn(nodo string) (puertas []string, soy string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if f := l.m[nodo]; f != nil && f.a.Vigente(l.c.Ahora()) {
+		return slices.Clone(f.a.Puertas), l.soy
+	}
+	if l.deRed[nodo] {
+		return slices.Clone(l.c.Red.Puertas), l.soy
+	}
+	return nil, l.soy
+}
+
 // DeRed dice si un equipo está escrito en red.json.
 func (l *Lista) DeRed(nodo string) bool { return l.deRed[nodo] }
 

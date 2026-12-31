@@ -46,6 +46,11 @@ func nuevoAnunciante(n *Nodo) (*anunciante, error) {
 		}
 	}
 	a := &anunciante{n: n, admiten: map[string]bool{}, c: tipos.Contestador{ClaveX: yo, Cuenta: n.c.Cuenta, FirmaCuenta: n.c.FirmaCuenta, Responsable: r.Responsable, Contacto: r.Contacto, Pais: r.Pais}}
+	for _, u := range n.c.Suyas {
+		if u, err := enlace.LimpiarPuerta(u, n.c.Red.Perfil.Nombre == "local"); err == nil && !slices.Contains(a.c.Suyas, u) && len(a.c.Suyas) < contestadores.MaxSuyas {
+			a.c.Suyas = append(a.c.Suyas, u)
+		}
+	}
 	if err := contestadores.Datos(r.Responsable, r.Contacto, r.Pais); err != nil {
 		if i >= 0 { // red.json ya dice quién es, aunque esté escrito de otra manera
 			n.reg.Info("este equipo está en red.json y no se anuncia", "motivo", err)

@@ -91,17 +91,17 @@ func (b *buscadorVersiones) ultima(ctx context.Context, desde int) (v app.Versio
 	return v, err
 }
 
-// deCasa cuenta los puestos que tenían todavía los titulares de red.json cuando la firmaron. No se sabe el día exacto, solo entre cuáles: si
-// cambió alguno en medio, vale el número más alto. No se presume de haber soltado más de lo que se soltó. -1 si no se puede saber.
+// deCasa cuenta los puestos que tenían cuentas de la empresa, las que declara red.json, cuando la firmaron. No se sabe el día exacto, solo entre
+// cuáles: si cambió alguno en medio, vale el número más alto. No se presume de haber soltado más de lo que se soltó. -1 si no se puede saber.
 func (b *buscadorVersiones) deCasa(ctx context.Context, desde, hasta int64) (n int) {
 	l, err := b.c.Cambios(ctx)
-	if err != nil || len(b.red.Puestos) != tipos.NumPuestos {
+	if err != nil {
 		return -1
 	}
 	var quien [tipos.NumPuestos]string
 	contar := func() (n int) {
-		for i, q := range quien {
-			if strings.EqualFold(q, b.red.Puestos[i].Dir) {
+		for _, q := range quien {
+			if slices.ContainsFunc(b.red.CuentasEmpresa, func(x string) bool { return strings.EqualFold(x, q) }) {
 				n++
 			}
 		}
@@ -185,7 +185,7 @@ type vistaVersion struct {
 	Nueva    bool                `json:"nueva"` // más alta que esta
 	Aprueban []string            `json:"aprueban"`
 	Aprobada *versiones.Aprobada `json:"aprobada,omitempty"` // por los nueve puestos
-	DeCasa   *int                `json:"de_casa,omitempty"`  // de los nueve, cuántos eran todavía los de red.json
+	DeCasa   *int                `json:"de_casa,omitempty"`  // de los nueve, cuántos eran de la empresa
 	Ficha    versiones.Ficha     `json:"ficha"`
 }
 
@@ -257,7 +257,16 @@ func correrVersiones(ctx context.Context, args []string) error {
 	}
 	fmt.Printf("Este programa es la versión %s.\n", version)
 	if len(l) == 0 && len(fallos) == 0 {
-		fmt.Println("Los nueve puestos no han aprobado ninguna otra, y las claves que trae este programa no firman ninguna.")
+		switch claves := app.ClavesVersion != "" && app.FuentesVersion != ""; {
+		case b != nil && claves:
+			fmt.Println("Los nueve puestos no han aprobado ninguna otra, y las claves que trae este programa no firman ninguna.")
+		case b != nil:
+			fmt.Println("Los nueve puestos no han aprobado ninguna otra. Este programa no trae claves de nadie: solo ellos pueden aprobar una.")
+		case claves:
+			fmt.Println("Las claves que trae este programa no firman ninguna otra. No trae ninguna red con puestos que puedan aprobarla.")
+		default:
+			fmt.Println("No puedo saber si hay otra: este programa no trae ninguna red ni claves de nadie. Míralo donde lo bajaste, o di qué red con --red.")
+		}
 	}
 	for _, x := range l {
 		quien := "La firman 2 de las 3 claves de quien hizo este programa. No la han aprobado los nueve puestos"

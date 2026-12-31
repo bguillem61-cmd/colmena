@@ -78,7 +78,7 @@ export interface Puesto {
  * lo mismo, se enseña la nuestra: no se presume de más. Las puertas antiguas solo dicen la dirección.
  */
 export function puestosDe(red: Red, l: Leido[]): Puesto[] {
-  const propias = new Set([...red.cuentas_empresa, ...red.puestos.map((p) => p.dir)]);
+  const propias = new Set(red.cuentas_empresa); // los nueve primeros no son nuestros por ser los primeros: pueden haber salido de un sorteo
   const alDia = l.filter((x) => x.v && !x.v.control?.aviso);
   const dichos = (alDia.length ? alDia : l)
     .flatMap((x) => pocos(x.v?.puestos, 9))
@@ -247,10 +247,13 @@ export function paginaEstado(raiz: HTMLElement): () => void {
   function pintarMano() {
     // Solo se afirma lo que dice un dato. Sin él, «todavía no»; y si no se sabe (undefined), «sin datos».
     const fuera = ajenos(vivos);
+    const algunoNuestro = fuera === null ? undefined : fuera < 9; // una red puede nacer con los nueve de otra gente
     const hay: Record<string, boolean | undefined> = {
       red: red !== null, definitiva: red !== null && !esPrueba(red), puestos: fuera === 0, claves: hechos?.datos?.claves_version === 3,
       cerrada: moneda?.estado === "cerrada" || (moneda && ["anunciada", "abierta"].includes(moneda.estado) ? false : undefined),
-      sin_pagos: moneda?.ultima === undefined ? undefined : moneda.ultima === null,
+      sin_pagos: moneda?.ultima === undefined ? undefined : moneda.ultima === null && algunoNuestro !== false,
+      copia: algunoNuestro && !(red && !esPrueba(red)) ? undefined : algunoNuestro, servidores: algunoNuestro,
+      arbitro: red ? red.arbitros.length > 0 : undefined, equipos: red ? red.contestadores.length > 0 : undefined,
     };
     const deHoy = (c: any): string => {
       if (!c.si || hay[c.si]) return deIdioma(c.hoy);
@@ -273,8 +276,9 @@ export function paginaEstado(raiz: HTMLElement): () => void {
     };
     const clases = Array.isArray(hechos?.clases) ? hechos.clases : [];
     const control = Array.isArray(hechos?.control) ? hechos.control : [];
-    // Con la fecha de la moneda ya decidida, ese control se ha terminado.
-    const finDe = (c: any) => (c.si === "cerrada" && hay.cerrada === false ? null : c.fin);
+    // Lo que ya no controla nadie en especial, o ya no es nuestro, se ha terminado: no se dice cuándo terminará.
+    const acabado = (c: any): boolean => (c.si === "puestos" ? fuera === 9 : hay[c.si] === false && Boolean(c.no) && (c.si !== "claves" || (fuera ?? 0) >= 7));
+    const finDe = (c: any) => (acabado(c) ? null : c.fin);
     const termina = (c: any): Contenido => (finDe(c) ? deIdioma(c.fin) : c.sin_fin ? [h("strong", null, `${e.noTermina}. `), deIdioma(c.sin_fin)] : e.deNadie);
     vaciar(mano,
       clases.length > 0 && panel(e.realTitulo, { justo: true, extra: hechos.revisado && h("span", { clase: "tenue" }, e.revisado(fechaIso(hechos.revisado))) },

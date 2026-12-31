@@ -1,11 +1,13 @@
 package asiento
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/carreras"
 	"colmena/interno/libro"
 	"colmena/interno/notas"
@@ -28,6 +30,7 @@ const maxEslabones = 8
 // Comienzos es con qué se mira de dónde parte una carrera.
 type Comienzos struct {
 	Receta  string                                     // de las carreras que paga la red; vacía = vale cualquiera
+	DeLaRed func(e uint32) (string, string, error)     // a qué IA enseñaba la red una semana, y con qué receta; nil = a la de siempre, con Receta
 	Parches func(e uint32) []string                    // lo aprendido que usaba la red en algún turno de una semana
 	EpocaEn func(seg int64) (uint32, bool)             // de qué semana es un momento
 	Sentado func(quien common.Address, seg int64) bool // si una cuenta ocupaba entonces uno de los nueve puestos
@@ -37,10 +40,16 @@ type Comienzos struct {
 	Pagada func(ctx context.Context, e uint32) string
 	// Nota aprobada de una semana.
 	Nota func(ctx context.Context, e uint32) (*notas.Aprobada, error)
+	// Conoce da una aspirante por su nombre, y NotaDe, la nota de una en una semana. nil = no hay ninguna.
+	Conoce func(nombre string) (aspirantes.Aspirante, bool)
+	NotaDe func(ctx context.Context, aspirante string, e uint32) (*notas.Aprobada, error)
 }
 
 // ErrFaltaLaAnterior: una carrera sigue a otra de la que no se tienen los registros. No quiere decir que no valga.
 var ErrFaltaLaAnterior = errors.New("faltan los registros de la carrera a la que sigue")
+
+// errNoSeSabe: no se ha podido mirar algo de lo que depende. Tampoco quiere decir que no valga.
+var errNoSeSabe = errors.New("no se puede saber si vale")
 
 // laAnterior es ErrFaltaLaAnterior con su identificador, para pedírselos a otro puesto.
 type laAnterior struct{ carrera string }
@@ -54,7 +63,9 @@ func (c Comienzos) Vale(ctx context.Context, r *premios.Registros, e uint32) err
 }
 
 func (c Comienzos) vale(ctx context.Context, r *premios.Registros, e uint32, van int) error {
-	if slices.Contains(c.Parches(e), r.Conf.ParteDe) {
+	if l, err := c.partidas(r, e); err != nil {
+		return errors.Join(errNoSeSabe, err)
+	} else if slices.Contains(l, r.Conf.ParteDe) {
 		return nil
 	}
 	if r.Conf.SigueA == "" {
@@ -66,6 +77,9 @@ func (c Comienzos) vale(ctx context.Context, r *premios.Registros, e uint32, van
 	a, ok := c.Registros(r.Conf.SigueA)
 	if !ok {
 		return laAnterior{r.Conf.SigueA}
+	}
+	if a.Conf.Aspirante != r.Conf.Aspirante {
+		return errors.New("la carrera a la que dice que sigue enseña a otra IA")
 	}
 	_, empieza, ok := r.Abrio()
 	if !ok {
@@ -84,23 +98,98 @@ func (c Comienzos) vale(ctx context.Context, r *premios.Registros, e uint32, van
 	if !ok || w > e {
 		return errors.New("la carrera a la que dice que sigue no es de ninguna semana de esta red")
 	}
-	if w < e && c.Pagada != nil && c.Pagada(ctx, w) == a.Conf.ID {
-		return nil
-	}
-	var nota *notas.Aprobada
-	if c.Nota != nil {
-		var err error
-		if nota, err = c.Nota(ctx, w); err != nil {
-			return err
-		}
-	}
-	if por := c.abierta(a, nota); por != "" {
+	por, certificada, err := c.sola(ctx, a, w, w < e)
+	switch {
+	case err != nil:
+		return errors.Join(errNoSeSabe, err)
+	case por != "":
 		return errors.New("la carrera a la que sigue no se podía pagar: " + por)
+	case certificada:
+		return nil
 	}
 	if err := c.vale(ctx, a, w, van+1); err != nil {
 		return fmt.Errorf("la carrera a la que sigue: %w", err)
 	}
 	return nil
+}
+
+// sola dice por qué una carrera a la que sigue otra no valía en su semana, sin mirar de dónde partía. certificada: eso ya lo miraron seis puestos, porque se pagó o, si es la de una aspirante, porque
+// aprobaron su nota. A las de las aspirantes no se les suele pagar, y si hubiera que llegar hasta la primera, al cabo de un mes ya nadie tendría sus registros.
+func (c Comienzos) sola(ctx context.Context, a *premios.Registros, w uint32, cerrada bool) (por string, certificada bool, err error) {
+	ia, _, err := c.deLaRed(w)
+	if err != nil {
+		return "", false, err
+	}
+	var nota *notas.Aprobada
+	if a.Conf.Aspirante != ia {
+		if c.NotaDe != nil {
+			if nota, err = c.NotaDe(ctx, a.Conf.Aspirante, w); err != nil {
+				return "", false, err
+			}
+		}
+		if nota != nil && nota.Carrera == a.Conf.ID {
+			if _, pasa := a.Hasta(nota.Apunte); pasa {
+				return "", true, nil
+			}
+		}
+		por, err = c.deAspirante(a)
+		return por, false, err
+	}
+	if cerrada && c.Pagada != nil && c.Pagada(ctx, w) == a.Conf.ID {
+		return "", true, nil
+	}
+	if c.Nota != nil {
+		if nota, err = c.Nota(ctx, w); err != nil {
+			return "", false, err
+		}
+	}
+	por, err = c.abierta(a, w, nota)
+	return por, false, err
+}
+
+// deLaRed dice a qué IA enseñaba la red una semana, y con qué receta.
+func (c Comienzos) deLaRed(e uint32) (ia, receta string, err error) {
+	if c.DeLaRed == nil {
+		return "", c.Receta, nil
+	}
+	return c.DeLaRed(e)
+}
+
+// partidas es de lo que puede partir una carrera que no sigue a otra. La de la red, de lo que usaba la red esa semana; la de una aspirante, de lo que dice su fichero.
+func (c Comienzos) partidas(r *premios.Registros, e uint32) ([]string, error) {
+	ia, _, err := c.deLaRed(e)
+	if err != nil {
+		return nil, err
+	}
+	if r.Conf.Aspirante == ia {
+		return c.Parches(e), nil
+	}
+	x, err := c.conoce(r.Conf.Aspirante)
+	return []string{x.ParteDe}, err
+}
+
+func (c Comienzos) conoce(nombre string) (aspirantes.Aspirante, error) {
+	if c.Conoce != nil && nombre != "" {
+		if x, ok := c.Conoce(nombre); ok {
+			return x, nil
+		}
+	}
+	return aspirantes.Aspirante{}, fmt.Errorf("aquí no está el fichero de la aspirante %.12s…", nombre)
+}
+
+// deAspirante dice por qué una carrera no vale como la de su aspirante por cómo es. La puede abrir cualquiera: por ella solo se paga lo que diga su nota.
+func (c Comienzos) deAspirante(r *premios.Registros) (string, error) {
+	x, err := c.conoce(r.Conf.Aspirante)
+	if err != nil {
+		return "", err
+	}
+	if r.Conf.Receta != x.Receta {
+		return "no sigue la receta de su aspirante", nil
+	}
+	if _, _, ok := r.Abrio(); !ok {
+		return "su primer paso no lo cerró quien la abrió", nil
+	}
+	return "", nil
 }
 
 // Atras recorre las huellas por las que pasó lo que había aprendido una carrera al final de esos registros: de la última a la primera, y después las de las carreras a las que sigue, hasta una que
@@ -129,32 +218,46 @@ func (c Comienzos) Atras(r *premios.Registros, f func(huella string) (sigue bool
 	}
 }
 
-// abierta dice por qué una carrera no se podría pagar por cómo es y por quién la abrió, o "" si por eso sí.
-func (c Comienzos) abierta(r *premios.Registros, nota *notas.Aprobada) string {
-	if c.Receta != "" && r.Conf.Receta != c.Receta {
-		return "no sigue la receta de esta red"
+// abierta dice por qué una carrera no se podría pagar una semana por cómo es y por quién la abrió, o "" si por eso sí.
+func (c Comienzos) abierta(r *premios.Registros, e uint32, nota *notas.Aprobada) (string, error) {
+	ia, receta, err := c.deLaRed(e)
+	if err != nil {
+		return "", err
+	}
+	if r.Conf.Aspirante != ia {
+		return "no enseña a la IA que tenía la red esa semana", nil
+	}
+	if receta != "" && r.Conf.Receta != receta {
+		return "no sigue la receta de esta red", nil
 	}
 	if nota != nil && r.Conf.ID == nota.Carrera {
 		if _, ok := r.Hasta(nota.Apunte); !ok {
-			return "no pasa por lo que se examinó"
+			return "no pasa por lo que se examinó", nil
 		}
-		return ""
+		return "", nil
 	}
 	// Sin nota nadie ha mirado si de verdad enseñó algo, y unas cuentas nuevas se pueden avalar entre sí. Que la haya abierto uno de los nueve puestos no se
 	// puede inventar.
 	quien, ms, ok := r.Abrio()
 	if !ok {
-		return "su primer paso no lo cerró quien la abrió"
+		return "su primer paso no lo cerró quien la abrió", nil
 	}
 	if !c.Sentado(quien, ms/1000) {
-		return "no tiene nota y no la abrió ninguno de los nueve puestos"
+		return "no tiene nota y no la abrió ninguno de los nueve puestos", nil
 	}
-	return ""
+	return "", nil
 }
 
-// comienzosCon son los de una red, con los registros que hay en g.
-func comienzosCon(l *libro.Reglas, g *carreras.Guarda) Comienzos {
-	return Comienzos{Receta: l.Red.Perfil.Ensenar.Receta, Parches: l.Parches, EpocaEn: l.EpocaEn,
+// comienzosCon son los de una red, con los registros que hay en g y las aspirantes que se conocen.
+func comienzosCon(l *libro.Reglas, g *carreras.Guarda, conoce func(string) (aspirantes.Aspirante, bool)) Comienzos {
+	return Comienzos{Conoce: conoce, DeLaRed: func(e uint32) (string, string, error) {
+		ia, err := l.Aspirante(e)
+		if err != nil {
+			return "", "", err
+		}
+		x, err := l.Ensenar(e)
+		return ia, x.Receta, err
+	}, Parches: l.Parches, EpocaEn: l.EpocaEn,
 		Sentado: func(quien common.Address, seg int64) bool { _, ok := l.Sillas().De(quien, seg); return ok },
 		Registros: func(id string) (*premios.Registros, bool) {
 			if g == nil {
@@ -167,8 +270,9 @@ func comienzosCon(l *libro.Reglas, g *carreras.Guarda) Comienzos {
 
 // comienzos es con qué lo mira este puesto.
 func (a *Asiento) comienzos() Comienzos {
-	c := comienzosCon(a.r, a.c.Carreras)
-	c.Pagada, c.Nota = a.PagadaPorEnsenar, a.notaDe
+	c := comienzosCon(a.r, a.c.Carreras, Conocidas(a.r, a.c.Aspirantes))
+	c.Pagada, c.NotaDe = a.PagadaPorEnsenar, a.notaDeIA
+	c.Nota = a.notaDe
 	return c
 }
 
@@ -185,6 +289,17 @@ func (a *Asiento) CarreraVale(ctx context.Context, id, apunte string) error {
 	e, ok := a.r.EpocaEn(r.Cadena[len(r.Cadena)-1].Ms / 1000)
 	if !ok {
 		return errors.New("ese paso no es de ninguna semana de esta red")
+	}
+	if err := a.sabeIA(ctx, e); err != nil {
+		return err
+	}
+	if ia, err := a.r.Aspirante(e); err != nil {
+		return err
+	} else if r.Conf.Aspirante != ia { // entonces no era la de la red
+		if por, err := c.deAspirante(r); err != nil || por != "" {
+			return cmp.Or(err, errors.New(por))
+		}
+		return c.Vale(ctx, r, e)
 	}
 	nota, err := a.notaDe(ctx, e)
 	if err != nil && a.PagadaPorEnsenar(ctx, e) == id {
@@ -221,13 +336,22 @@ func (a *Asiento) Atras(id, apunte, huella string, f func(huella string) (sigue 
 }
 
 // ParaSeguir da la última carrera de la que puede partir la siguiente, con la huella y el número de su último paso: así lo que se aprende una semana no se pierde aunque la IA
-// de todos tarde en cambiar. ok es falso si no hay ninguna, o si la nota de la última dice que no mejora: entonces se vuelve a partir de lo que usa la red.
+// de todos tarde en cambiar. ok es falso si no hay ninguna, o si la nota de la última dice que no mejora: entonces se vuelve a partir de lo que usa la red. Las de otra IA no cuentan: si esta semana la red
+// enseña a otra, la primera carrera parte de lo que dice la vigencia.
 func (a *Asiento) ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool) {
 	if a.c.Carreras == nil {
 		return "", "", 0, false
 	}
+	hoy, _ := a.r.EpocaEn(a.ahora().Unix())
+	ia, err := a.r.Aspirante(hoy)
+	if err != nil {
+		return "", "", 0, false
+	}
 	var mejor *premios.Apunte
 	for _, u := range a.c.Carreras.Todas() {
+		if u.Conf.Aspirante != ia {
+			continue
+		}
 		var x *premios.Apunte
 		n := 0
 		for _, y := range u.Registros.Cadena {
@@ -265,8 +389,12 @@ func (a *Asiento) UltimoPagado(ctx context.Context, id string) string {
 	fin()
 	for n := 0; err == nil && e > 0 && n < semanasFirmes; n++ {
 		e--
-		if r, err := a.cuentasPagadas(ctx, e); err == nil && r.Ensenado != nil && r.Ensenado.Carrera == id {
+		if r, err := a.cuentasPagadas(ctx, e); err != nil {
+			continue
+		} else if r.Ensenado != nil && r.Ensenado.Carrera == id {
 			return r.Ensenado.Ultimo
+		} else if r.Aspirante != nil && r.Aspirante.Carrera == id {
+			return r.Aspirante.Ultimo
 		}
 	}
 	return ""

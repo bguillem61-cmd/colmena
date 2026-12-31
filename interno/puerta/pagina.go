@@ -45,8 +45,8 @@ func (f *ficheros) leer(sha string) (fichero, bool) {
 }
 
 // abrirFicheros busca en carpetas o ficheros sueltos lo que nombra red.json: el manifiesto, la campaña, el banco que pide la
-// campaña y, si se paga por enseñar, el vocabulario del modelo. Lo demás ni se guarda ni se sirve, aunque esté en la misma carpeta.
-func abrirFicheros(manifiesto, campana, vocabulario string, rutas []string) (*ficheros, error) {
+// campaña y, si se paga por enseñar, el vocabulario del modelo y la aspirante con la que nació. Lo demás ni se guarda ni se sirve, aunque esté en la misma carpeta.
+func abrirFicheros(manifiesto, campana, vocabulario, aspirante string, rutas []string) (*ficheros, error) {
 	var lista []string
 	for _, r := range rutas {
 		i, err := os.Stat(r)
@@ -70,7 +70,7 @@ func abrirFicheros(manifiesto, campana, vocabulario string, rutas []string) (*fi
 		}
 	}
 	f := &ficheros{m: map[string]fichero{}}
-	quiero := map[string]bool{strings.ToLower(manifiesto): true, strings.ToLower(campana): true, vocabulario: true}
+	quiero := map[string]bool{strings.ToLower(manifiesto): true, strings.ToLower(campana): true, vocabulario: true, aspirante: true}
 	buscar := func() error {
 		for _, ruta := range lista {
 			b, sha, err := leerConResumen(ruta)
@@ -127,8 +127,10 @@ func (f *ficheros) poner(sha string, b []byte) {
 
 // Fichero da un fichero de la red que tenga esta puerta.
 func (p *Puerta) Fichero(sha string) ([]byte, bool) {
-	x, ok := p.fich.leer(sha)
-	return x.claro, ok
+	if x, ok := p.fich.leer(sha); ok {
+		return x.claro, true
+	}
+	return p.aspirantes.Fichero(strings.ToLower(sha))
 }
 
 // traerFicheros pide a otras puertas los ficheros de la red que falten: quien monta una puerta nueva no
@@ -161,7 +163,7 @@ func (p *Puerta) traerFicheros(ctx context.Context) {
 		return false
 	}
 	for espera := 2 * time.Second; ; espera = min(2*espera, 10*time.Minute) {
-		listo := traer(p.c.Red.Manifiesto) && traer(p.c.Red.Campana) && traer(p.c.Red.Perfil.Ensenar.Vocabulario)
+		listo := traer(p.c.Red.Manifiesto) && traer(p.c.Red.Campana) && traer(p.c.Red.Perfil.Ensenar.Vocabulario) && traer(p.c.Red.Aspirante)
 		if b, hay := p.Fichero(p.c.Red.Campana); hay {
 			var c tipos.Campana
 			listo = json.Unmarshal(b, &c) == nil && traer(c.Banco) && listo
@@ -180,7 +182,8 @@ func (p *Puerta) traerFicheros(ctx context.Context) {
 // FaltanFicheros dice qué ficheros de red.json no tiene esta puerta. No es obligatorio, pero conviene avisar.
 func (p *Puerta) FaltanFicheros() []string {
 	var r []string
-	for _, x := range [][2]string{{"el manifiesto del modelo", p.c.Red.Manifiesto}, {"la campaña", p.c.Red.Campana}, {"el vocabulario del modelo", p.c.Red.Perfil.Ensenar.Vocabulario}} {
+	for _, x := range [][2]string{{"el manifiesto del modelo", p.c.Red.Manifiesto}, {"la campaña", p.c.Red.Campana}, {"el vocabulario del modelo", p.c.Red.Perfil.Ensenar.Vocabulario},
+		{"la IA con la que nació la red", p.c.Red.Aspirante}} {
 		if _, hay := p.Fichero(x[1]); x[1] != "" && !hay {
 			r = append(r, x[0])
 		}

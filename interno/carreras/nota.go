@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"colmena/interno/aprendido"
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/examenes"
 	"colmena/interno/notas"
@@ -48,6 +49,25 @@ type Repetidor struct {
 	Ensayo bool // solo en pruebas: vale un examen que no es de los de verdad
 	// Corregir pone nota a los exámenes de una nota de la propia red. nil = cada vez.
 	Corregir func(ctx context.Context, azar [32]byte, l [][]byte) ([]examenes.Corregido, error)
+	// Aspirante da el fichero de una por su nombre (interno/aspirantes). nil = se le pide a Traer.
+	Aspirante func(ctx context.Context, id string) (aspirantes.Aspirante, error)
+}
+
+func (r Repetidor) aspirante(ctx context.Context, id string) (a aspirantes.Aspirante, err error) {
+	if r.Aspirante != nil {
+		return r.Aspirante(ctx, id)
+	}
+	if a, dentro := aspirantes.Dentro().De(id); dentro {
+		return a, nil
+	}
+	b, err := r.Traer(ctx, id, "")
+	if err == nil && sobre.ID(b) != id {
+		err = errors.New("lo que hay ahí es otra cosa: su sha256 es otro")
+	}
+	if err != nil {
+		return a, err
+	}
+	return aspirantes.Leer(b)
 }
 
 // Repetir dice si la nota sale: lo que se examinó es justo lo que había en ese paso de la carrera, y lo de antes, lo que usaba la red; las preguntas son las de esa
@@ -57,8 +77,16 @@ func (r Repetidor) Repetir(ctx context.Context, n notas.Nota) error {
 	if err != nil {
 		return fmt.Errorf("no consigo ver hasta dónde llegó esa carrera: %w", err)
 	}
-	if usaba, err := r.Usaba(ctx, n.Semana); err != nil {
+	usaba, err := r.Usaba(ctx, n.Semana)
+	if err != nil {
 		return fmt.Errorf("no consigo saber qué usaba la red esa semana: %w", err)
+	}
+	if n.Aspirante != "" {
+		if a, err := r.aspirante(ctx, n.Aspirante); err != nil {
+			return fmt.Errorf("no consigo el fichero de la aspirante: %w", err)
+		} else if a.ParteDe != n.Antes {
+			return fmt.Errorf("%w: lo de antes no es aquello de lo que partió la aspirante", ErrNota)
+		}
 	} else if !slices.Contains(usaba, n.Antes) {
 		return fmt.Errorf("%w: lo de antes no es lo que usaba la red esa semana", ErrNota)
 	}
@@ -89,7 +117,10 @@ func (r Repetidor) Repetir(ctx context.Context, n notas.Nota) error {
 		return fmt.Errorf("no consigo el examen de %s: %w", n.Donde, err)
 	}
 	if examenes.EsPaquete(b) {
-		return r.deVarios(ctx, n, p.Huella, v.Azar, b)
+		return r.deVarios(ctx, n, p.Huella, usaba, v.Azar, b)
+	}
+	if n.Aspirante != "" {
+		return fmt.Errorf("%w: la de una aspirante sale siempre de los exámenes de los que enseñan", ErrNota)
 	}
 	d, err := os.MkdirTemp("", "nota-")
 	if err != nil {
@@ -123,13 +154,15 @@ func (r Repetidor) Repetir(ctx context.Context, n notas.Nota) error {
 }
 
 // deVarios repite la cuenta de una nota que ha puesto la propia red, con los exámenes de varios ordenadores (interno/examenes): cada uno firmado, todos de lo mismo, y la mejora, la del medio.
-func (r Repetidor) deVarios(ctx context.Context, n notas.Nota, huella string, azar [32]byte, b []byte) error {
+func (r Repetidor) deVarios(ctx context.Context, n notas.Nota, huella string, usaba []string, azar [32]byte, b []byte) error {
 	p, err := examenes.LeerPaquete(b)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrNota, err)
 	}
-	if e := p.Encargo; e.Red != n.Red || e.Semana != n.Semana || e.Carrera != n.Carrera || e.Apunte != n.Apunte || e.Huella != huella || e.Antes != n.Antes || e.Despues != n.Despues || e.Ronda != n.Ronda {
+	if e := p.Encargo; e.Red != n.Red || e.Semana != n.Semana || e.Carrera != n.Carrera || e.Apunte != n.Apunte || e.Huella != huella || e.Antes != n.Antes || e.Despues != n.Despues || e.Ronda != n.Ronda || e.Aspirante != n.Aspirante {
 		return fmt.Errorf("%w: los exámenes no son de lo que dice la nota", ErrNota)
+	} else if e.Aspirante != "" && !slices.Contains(usaba, e.Usa) {
+		return fmt.Errorf("%w: a la aspirante no se la compara con lo que usaba la red esa semana", ErrNota)
 	}
 	corregir := r.Corregir
 	if corregir == nil {
@@ -138,7 +171,10 @@ func (r Repetidor) deVarios(ctx context.Context, n notas.Nota, huella string, az
 			if err != nil {
 				return nil, err
 			}
-			return Corregir(ctx, e, azar, l, r.Ensayo)
+			return Corregir(ctx, e, azar, l, r.Ensayo, func(ctx context.Context, id string) ([]byte, error) {
+				a, err := r.aspirante(ctx, id)
+				return a.Fichero(), err
+			})
 		}
 	}
 	var l [][]byte
@@ -149,15 +185,19 @@ func (r Repetidor) deVarios(ctx context.Context, n notas.Nota, huella string, az
 	if err != nil {
 		return err
 	}
-	var ms []int64
 	for i, c := range cs {
 		if c.NoVale != "" {
 			return fmt.Errorf("%w: el examen de %s %s", ErrNota, p.Firmas[i].Cuenta, c.NoVale)
 		}
-		ms = append(ms, c.Mejora)
 	}
-	if m, hay := examenes.Nota(ms); !hay || m != n.Mejora {
-		return fmt.Errorf("%w: dice que mejora %d milésimas, y de esos exámenes salen %d", ErrNota, n.Mejora, m)
+	m, hay := examenes.Sale(cs)
+	switch {
+	case !hay || m.Mejora != n.Mejora:
+		return fmt.Errorf("%w: dice que mejora %d milésimas, y de esos exámenes salen %d", ErrNota, n.Mejora, m.Mejora)
+	case m.Supera != n.Supera:
+		return fmt.Errorf("%w: dice que supera a la IA de la red en %d milésimas, y de esos exámenes salen %d", ErrNota, n.Supera, m.Supera)
+	case m.Empeora != n.Empeora:
+		return fmt.Errorf("%w: no dice bien si empeora en lo que nadie practica", ErrNota)
 	}
 	return nil
 }
@@ -165,8 +205,9 @@ func (r Repetidor) deVarios(ctx context.Context, n notas.Nota, huella string, az
 // maxCorregir es de sobra: tres exámenes de 1.500 preguntas son unos segundos. Detrás esperan las demás notas.
 const maxCorregir = 15 * time.Minute
 
-// Corregir pone nota a unos exámenes con el corrector de la red, desde los textos. Las preguntas se fabrican otra vez con el azar público.
-func Corregir(ctx context.Context, e Entorno, azar [32]byte, l [][]byte, ensayo bool) ([]examenes.Corregido, error) {
+// Corregir pone nota a unos exámenes de lo mismo con el corrector de la red, desde los textos. Las preguntas se fabrican otra vez con el azar público. aspirante da el fichero de una por su nombre: lo que
+// practican la que se examina y la IA de la red dice qué se pregunta. nil si no las hay.
+func Corregir(ctx context.Context, e Entorno, azar [32]byte, l [][]byte, ensayo bool, aspirante func(ctx context.Context, id string) ([]byte, error)) ([]examenes.Corregido, error) {
 	ctx, fin := context.WithTimeout(ctx, maxCorregir)
 	defer fin()
 	d, err := os.MkdirTemp("", "examenes-")
@@ -177,6 +218,23 @@ func Corregir(ctx context.Context, e Entorno, azar [32]byte, l [][]byte, ensayo 
 	orden := []string{"-m", "premios.nota", "corregir", "--azar", hex.EncodeToString(azar[:])}
 	if ensayo {
 		orden = append(orden, "--ensayo")
+	}
+	if len(l) > 0 && aspirante != nil {
+		de, _ := examenes.LeerCabeza(l[0])
+		for _, x := range [][2]string{{"--ia", de.Ia}, {"--aspirante", de.Aspirante}} {
+			if x[1] == "" {
+				continue
+			}
+			b, err := aspirante(ctx, x[1])
+			if err != nil {
+				return nil, fmt.Errorf("no consigo el fichero de la aspirante %.12s…: %w", x[1], err)
+			}
+			f := filepath.Join(d, x[0][2:]+".json")
+			if err := os.WriteFile(f, b, 0o600); err != nil {
+				return nil, err
+			}
+			orden = append(orden, x[0], f)
+		}
 	}
 	for i, b := range l {
 		f := filepath.Join(d, strconv.Itoa(i)+".jsonl")

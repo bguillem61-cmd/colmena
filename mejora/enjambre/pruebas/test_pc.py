@@ -210,17 +210,16 @@ SRC, LLAMA = Path(os.environ.get("LLAMA_SRC", "/root/herr/llama-src")), Path(os.
 TOKENIZER = Path(os.environ.get("TOKENIZER_QWEN", "/root/herr/etapa2/qwen36/tokenizer.json"))
 
 
-@pytest.fixture(scope="module")
-def enano(tmp_path_factory):
-    """Un Qwen3.6 con cuatro capas y ocho especialistas, el vocabulario de verdad y los pesos al azar, pasado a 4 bits por los programas oficiales."""
+def _enano(d: Path, *clase) -> Path:
     pytest.importorskip("unsloth")
     for f in (SRC / "convert_hf_to_gguf.py", LLAMA / "llama-quantize", LLAMA / "llama-server", TOKENIZER):
         if not f.exists():
             pytest.skip(f"falta {f}")
-    d = tmp_path_factory.mktemp("enano")
-    subprocess.run([sys.executable, Path(__file__).with_name("enano_qwen36.py"), d / "hf", TOKENIZER.parent], check=True, capture_output=True)
+    subprocess.run([sys.executable, Path(__file__).with_name("enano_qwen36.py"), d / "hf", TOKENIZER.parent, *clase], check=True, capture_output=True)
     amb = os.environ | {"PYTHONPATH": str(SRC / "gguf-py"), "LD_LIBRARY_PATH": str(LLAMA), "OMP_NUM_THREADS": "1"}
-    subprocess.run([sys.executable, SRC / "convert_hf_to_gguf.py", d / "hf", "--no-mtp", "--outtype", "bf16", "--outfile", d / "bf16.gguf"], check=True, capture_output=True, env=amb)
+    # El conversor de hoy junta en una dos piezas de los que no tienen especialistas. En el fichero publicado de Qwen3.5-4B, que es de antes, van sueltas, y así se prueba.
+    suelto = "import sys, runpy; sys.path.insert(0, sys.argv[1]); from conversion import qwen; qwen.Qwen3_5TextModel._SHARED_INPUT_MERGES = (); sys.argv = sys.argv[2:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+    subprocess.run([sys.executable, "-c", suelto, SRC, SRC / "convert_hf_to_gguf.py", d / "hf", "--no-mtp", "--outtype", "bf16", "--outfile", d / "bf16.gguf"], check=True, capture_output=True, env=amb)
     subprocess.run([LLAMA / "llama-quantize", d / "bf16.gguf", d / "enano.gguf", "Q4_K_M", "2"], check=True, capture_output=True, env=amb)
     shutil.move(d / "hf" / "config.json", d / "config.json")
     shutil.rmtree(d / "hf")
@@ -230,7 +229,28 @@ def enano(tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
+def enano(tmp_path_factory):
+    """Un Qwen3.6 con cuatro capas y ocho especialistas, el vocabulario de verdad y los pesos al azar, pasado a 4 bits por los programas oficiales."""
+    return _enano(tmp_path_factory.mktemp("enano"))
+
+
+@pytest.fixture(scope="module")
+def denso(tmp_path_factory):
+    """Lo mismo, como Qwen3.5-4B: sin especialistas, y con la tabla de salida igual que la de entrada."""
+    return _enano(tmp_path_factory.mktemp("denso"), "denso")
+
+
+@pytest.fixture(scope="module")
 def taller(enano):
+    return _taller(enano)
+
+
+@pytest.fixture(scope="module")
+def taller_denso(denso):
+    return _taller(denso)
+
+
+def _taller(enano):
     base = pc.preparar_base(enano / "enano.gguf", enano / "base")
     conf = json.loads((base / "config.json").read_text())
     man = json.loads((MEJORA / "datos" / "grande" / "manifiesto.json").read_text())
@@ -389,3 +409,56 @@ def test_lo_pequeno_va_en_32_bits(taller):
 
     m = mo.sin_envoltorio(taller.m).model
     assert m.layers[0].linear_attn.A_log.dtype == m.layers[3].mlp.gate.weight.dtype == m.norm.weight.dtype == torch.float32
+
+
+# --- Los que no tienen especialistas, como Qwen3.5-4B ---
+
+
+def test_el_denso_se_abre_como_es(denso, taller_denso):
+    """Contra el modelo de Transformers con su configuración de origen y los mismos pesos abiertos del todo en 32 bits."""
+    from entrenar import desempaquetar as de
+    from gguf import GGUFReader, quants
+    from transformers.models.qwen3_5.configuration_qwen3_5 import Qwen3_5TextConfig
+    from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5ForCausalLM
+
+    suya, mia = json.loads((denso / "config.json").read_text()), taller_denso.config
+    assert not [(k, v, suya[k]) for k, v in mia.items() if k in suya and v != suya[k] and k != "mtp_num_hidden_layers"] and {"rope_parameters", "layer_types", "intermediate_size", "rms_norm_eps"} <= set(suya) & set(mia)
+    c = Qwen3_5TextConfig(**{k: v for k, v in suya.items() if k not in ("dtype", "architectures", "transformers_version", "model_type")})
+    c._attn_implementation = "sdpa"
+    r, puestos = Qwen3_5ForCausalLM(c).float().eval(), set()
+    ps, ts = dict(r.named_parameters()), {t.name: t for t in GGUFReader(str(denso / "enano.gguf")).tensors}
+    assert "output.weight" not in ts
+    for t in ts.values():
+        x = quants.dequantize(np.asarray(t.data), t.tensor_type).astype(np.float32)
+        i, resto = t.name.split(".", 2)[1:] if t.name.startswith("blk.") else ("", t.name)
+        n = f"model.layers.{i}.{pc.abrir_pc.CAPA[resto]}" if i else {"token_embd.weight": "model.embed_tokens.weight", "output_norm.weight": "model.norm.weight"}[resto]
+        ps[n].data = torch.from_numpy(np.array(de.deshacer_qwen35(n, x.reshape([k for k in x.shape if k > 1]), suya))).reshape(ps[n].shape)
+        puestos.add(n)
+    assert puestos == set(ps)
+    t = taller_denso
+    t.poner(pq.plano_inicial(t.formas, t.azar))
+    with torch.no_grad():
+        a = r.model(torch.tensor(FILAS), use_cache=False).last_hidden_state
+    b, _ = _de_golpe(t.m, FILAS)
+    assert float(((a - b.float()).norm(dim=-1) / a.norm(dim=-1)).median()) < 0.1
+    with torch.no_grad():  # la tabla de salida, desde los bloques de la de entrada
+        l = r.lm_head(a[0])
+        l[:, t.sal.proh] = -torch.inf
+        v, i = t.sal.mejores(a[0], 5)
+    assert torch.allclose(l.topk(5).values, v, atol=1e-3) and torch.equal(l.argmax(-1), i[:, 0])
+
+
+def test_con_el_denso_se_escribe_se_aprende_y_otro_le_da_la_razon(taller_denso):
+    test_escribe_aprende_y_otro_le_da_la_razon(taller_denso)
+    n = [k for k in taller_denso.formas if ".mlp." in k]
+    assert len(n) == 4 * 3 * 2, "también aprende el MLP"
+
+
+def test_cuantas_respuestas_caben_del_pequeno():
+    """Qwen3.5-4B en 16 GB: la memoria de cada respuesta sale de sus medidas, y las del grande salen como las que se midieron."""
+    grande = CONF | {"model_type": "qwen3_5_moe_text", "num_key_value_heads": 2, "head_dim": 256, "linear_num_key_heads": 16, "linear_num_value_heads": 32, "linear_key_head_dim": 128, "linear_value_head_dim": 128,
+                     "layer_types": (["linear_attention"] * 3 + ["full_attention"]) * 10}
+    _, _, ficha, ranura = pc.lo_que_ocupa(grande, 0)
+    assert 20_000 < ficha < 22_000 and 65e6 < ranura < 85e6
+    fijo, _, ficha, ranura = pc.lo_que_ocupa(grande | {"num_key_value_heads": 4, "layer_types": (["linear_attention"] * 3 + ["full_attention"]) * 8}, 2_740_937_888)
+    assert (15.3e9 - fijo) / (ranura + ficha * 3072) > 60

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
 	"colmena/interno/copia"
@@ -68,6 +69,11 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	fs.Var(&rpc, "rpc", "direcciones para hablar con la cadena, separadas por comas (normal: tres públicas)")
 	clave := fs.String("clave-fichero", "", "fichero con la clave que paga la comisión; no conserva ningún permiso")
 	asientos := fs.String("asientos", "", "las nueve cuentas de los puestos, en orden y separadas por comas, o un fichero con una por línea")
+	aceptan := fs.String("aceptan", "", "en vez de --asientos: carpeta con el resultado de «red silla sorteo». Los puestos son de los nueve primeros que lo han aceptado con su firma y cuyo servidor contesta ahora; sus llaves solo las tienen ellos, así que no hay --copia")
+	empieza := fs.Int64("empieza-en", 0, "dentro de cuántos días del contrato empieza la primera semana, de 1 a 60: lo que tienen los nueve para dar su primera señal. Normal: en unos minutos")
+	presencia := fs.String("comprobar-presencia", "", "red.json de una red recién creada: no crea nada, solo dice si sus nueve puestos han dado señal desde entonces")
+	ia := fs.String("ia", "", "con qué IA nace la red, de las que trae el programa: su nombre o el principio de su sha256. Normal: la de siempre")
+	meta := fs.Int64("meta-ensenar", 0, "solo en una prueba: fichas que hay que enseñar en una semana para que se reparta toda su parte. 0 = en esa prueba no se paga por enseñar")
 	empresa := fs.String("empresa", "", "cuenta que recibe lo que libera la bóveda y puede adelantar la apertura; en el definitivo, una cartera de contrato")
 	salida := fs.String("salida", "", "fichero nuevo donde se guardan las direcciones (formato red.json)")
 	confirmo := fs.String("confirmo-definitivo", "", "frase exacta, solo para --perfil definitivo")
@@ -77,7 +83,7 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	cerrada := fs.Int64("cerrada-dias", 0, "solo con --perfil local: la moneda nace cerrada y se abre sola a los tantos días del contrato, como mucho 365")
 	dia := fs.Int64("dia", 0, "cuántos segundos dura un día del contrato. Con --perfil ensayo-cerrado, de 12 (normal) a 600 y múltiplo de 6; con --perfil local, de 3 (normal) a 60 y múltiplo de 3")
 	rutaCopia := fs.String("copia", "", "copia de las llaves de los nueve puestos (ensayo.py copia-llaves); obligatoria para el definitivo")
-	trabajo := fs.String("trabajo", "", "el manifiesto, la campaña y el banco de ejercicios de la red, separados por comas: si con ellos no se abriera un puesto, no se crea nada; obligatorio para el definitivo")
+	trabajo := fs.String("trabajo", "", "el manifiesto, la campaña y el banco de ejercicios de la red, separados por comas (con --ia, solo la campaña y el banco): si con ellos no se abriera un puesto, no se crea nada; obligatorio para el definitivo")
 	si := fs.Bool("si", false, "no preguntar antes de gastar")
 	estimar := fs.Bool("solo-estimar", false, "dice lo que costaría y no envía nada")
 	seguir := fs.String("liquidador", "", "sigue un despliegue que se quedó a medias, desde este Liquidador")
@@ -94,6 +100,9 @@ func correrDesplegar(ctx context.Context, args []string) error {
 			return malUso("--contratos solo sirve con --publicar-fuente")
 		}
 		return publicarFuente(ctx, *fuente, *ya)
+	}
+	if *presencia != "" {
+		return comprobarPresencia(ctx, *presencia)
 	}
 	p, hay := perfil.Perfiles[*nombrePerfil]
 	if !hay {
@@ -135,6 +144,13 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	case !definitivo:
 		*nombre, *simbolo = p.Moneda() // ya dice que no vale nada
 	}
+	deCual, err := iaDeNacer(*ia)
+	if err != nil {
+		return err
+	}
+	if err := ponerEnsenar(&p, *meta, deCual); err != nil {
+		return err
+	}
 	cfg := cadena.ConfigDespliegue{Perfil: p, RPC: rpc, CadenaID: cadena.CadenaArbitrum, Nombre: *nombre, Simbolo: *simbolo,
 		Avisar: func(s string) { fmt.Println(s) }}
 	if len(cfg.RPC) == 0 {
@@ -156,7 +172,16 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	if *fuente != "" && p.Nombre == "local" {
 		return malUso("no se publica el código de una simulación local")
 	}
-	for _, f := range [][2]string{{*clave, "--clave-fichero"}, {*asientos, "--asientos"}, {*empresa, "--empresa"}} {
+	switch {
+	case *aceptan != "" && (*asientos != "" || *rutaCopia != ""):
+		return malUso("con --aceptan sobran --asientos y --copia: los nueve salen del sorteo, y sus llaves solo las tienen ellos")
+	case *empieza < 0 || *empieza > 60:
+		return malUso("--empieza-en va de 1 a 60 días del contrato")
+	case *empieza > 0: // se cuenta desde ahora: lo que tarde en crearse no se lo quita a nadie
+		cfg.Genesis = time.Now().Unix() + *empieza*p.Dia
+	}
+	quienes := *asientos + *aceptan
+	for _, f := range [][2]string{{*clave, "--clave-fichero"}, {quienes, "--asientos o --aceptan"}, {*empresa, "--empresa"}} {
 		if f[0] == "" {
 			return malUso("falta %s", f[1])
 		}
@@ -164,28 +189,51 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	if *salida == "" && !*estimar {
 		return malUso("falta --salida: sin guardar las direcciones, el gasto se perdería")
 	}
-	var err error
 	if cfg.Clave, err = leerClave(*clave, definitivo); err != nil {
 		return err
 	}
 	if cfg.Empresa, err = direccionEscrita(*empresa); err != nil {
 		return malUso("--empresa: %v", err)
 	}
-	puestos, err := leerAsientos(*asientos)
+	red := perfil.Red{V: 1, Perfil: p, CadenaID: cfg.CadenaID, RPC: cfg.RPC,
+		Puertas: []string{}, Contestadores: []perfil.Contestador{}, CuentasEmpresa: []string{sobre.Dir(cfg.Empresa)}, Arbitros: []string{}, Azar: "drand"}
+	if deCual != nil {
+		red.Aspirante = deCual.ID()
+	}
+	if *aceptan != "" {
+		err = nacerCon(ctx, *aceptan, &red)
+	} else {
+		red.Puestos, err = leerAsientos(*asientos)
+		for _, x := range red.Puestos { // los elige quien crea la red, no un sorteo: que se diga
+			if !slices.Contains(red.CuentasEmpresa, x.Dir) {
+				red.CuentasEmpresa = append(red.CuentasEmpresa, x.Dir)
+			}
+		}
+	}
 	if err != nil {
 		return err
 	}
-	for i, x := range puestos {
+	for i, x := range red.Puestos {
 		cfg.Asientos[i] = common.HexToAddress(x.Dir)
 	}
-	if *rutaCopia != "" || definitivo && !*estimar {
-		if err := copiaDe(*rutaCopia, puestos); err != nil {
+	if *rutaCopia != "" || definitivo && !*estimar && *aceptan == "" {
+		if err := copiaDe(*rutaCopia, red.Puestos); err != nil {
 			return err
 		}
 	}
-	if *trabajo != "" || definitivo && !*estimar {
-		if err := seAbrenCon(*trabajo); err != nil {
+	if *trabajo != "" || (definitivo || *aceptan != "") && !*estimar {
+		b, err := leerTrabajoDeRed(*trabajo, deCual)
+		if err == nil {
+			err = seAbrenCon(b)
+		}
+		if err != nil {
 			return err
+		}
+		if *aceptan != "" { // nadie más va a completar red.json, y los nueve necesitan estos ficheros para abrir su puesto
+			red.Manifiesto, red.Campana = sobre.ID(b[0]), sobre.ID(b[1])
+			if err := dejarFicheros(filepath.Join(*aceptan, "ficheros"), b); err != nil {
+				return err
+			}
 		}
 	}
 	if *seguir != "" {
@@ -226,8 +274,7 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	if len(inf.Transacciones) > 0 {
 		fmt.Printf("Coste real: %s\n", cadena.Ether(inf.Coste))
 	}
-	red := perfil.Red{V: 1, Perfil: p, CadenaID: cfg.CadenaID, RPC: cfg.RPC, Contratos: k, Puestos: puestos,
-		Puertas: []string{}, Contestadores: []perfil.Contestador{}, CuentasEmpresa: []string{sobre.Dir(cfg.Empresa)}, Arbitros: []string{}, Azar: "drand"}
+	red.Contratos = k
 	if err != nil {
 		if k.Liquidador != "" { // algo se ha creado ya: que no se pierda
 			medias := *salida + ".a-medias"
@@ -249,6 +296,13 @@ func correrDesplegar(ctx context.Context, args []string) error {
 		return fmt.Errorf("los contratos están creados pero no puedo guardar sus direcciones: %w\nApúntalas: %+v", err, k)
 	}
 	fmt.Printf("Guardado en %s\n", *salida)
+	if *aceptan != "" {
+		fmt.Printf(`Falta que los nueve estén de verdad. Cada uno, con ese fichero y los de %s:
+  red servidor --red red.json --ficheros ficheros --cartera CARPETA     (manda él la primera señal del puesto)
+Antes del %s, mira si la han dado los nueve: red desplegar --comprobar-presencia %s
+Si falta alguno, no uses esta red: crea otra con el siguiente del sorteo.
+`, filepath.Join(*aceptan, "ficheros"), fechaCorta(k.Genesis), *salida)
+	}
 	if *fuente != "" {
 		return publicarFuente(ctx, *fuente, *salida)
 	}
@@ -316,22 +370,115 @@ func publicarFuente(ctx context.Context, dir, fichero string) error {
 
 // --- Piezas pequeñas que usan también las órdenes de la cartera ---
 
-// seAbrenCon mira que un puesto pueda abrirse con el modelo y los ejercicios que va a llevar la red. Los contratos no se pueden corregir, y esto solo se notaba después.
-func seAbrenCon(rutas string) error {
+// leerTrabajoDeRed da el manifiesto, la campaña y el banco. Con --ia el manifiesto es el de esa IA, y la campaña se escribe para él: los ejercicios valen para cualquier modelo.
+func leerTrabajoDeRed(rutas string, ia *aspirantes.Aspirante) (b [3][]byte, err error) {
 	if rutas == "" {
-		return errors.New("falta --trabajo: el manifiesto, la campaña y el banco de ejercicios de la red. Hay que ver que los puestos se abren con ellos antes de crear algo que no se puede corregir")
+		return b, errors.New("falta --trabajo: el manifiesto, la campaña y el banco de ejercicios de la red. Hay que ver que los puestos se abren con ellos antes de crear algo que no se puede corregir")
 	}
 	l := strings.Split(rutas, ",")
-	if len(l) != 3 {
-		return malUso("--trabajo necesita tres ficheros separados por comas: el manifiesto, la campaña y el banco de ejercicios")
+	if ia != nil {
+		if len(l) != 2 {
+			return b, malUso("con --ia, --trabajo son dos ficheros separados por comas: la campaña y el banco de ejercicios")
+		}
+		b[0], l = []byte(ia.Manifiesto), append([]string{""}, l...)
+	} else if len(l) != 3 {
+		return b, malUso("--trabajo necesita tres ficheros separados por comas: el manifiesto, la campaña y el banco de ejercicios")
 	}
-	var b [3][]byte
 	for i, r := range l {
-		var err error
+		if b[i] != nil {
+			continue
+		}
 		if b[i], err = os.ReadFile(strings.TrimSpace(r)); err != nil {
-			return fmt.Errorf("--trabajo: %w", err)
+			return b, fmt.Errorf("--trabajo: %w", err)
 		}
 	}
+	if ia != nil {
+		c, err := leerCampanaDe(b[1])
+		if err != nil {
+			return b, err
+		}
+		if c.Manifiesto != sobre.ID(b[0]) {
+			c.Manifiesto = sobre.ID(b[0])
+			if b[1], err = json.MarshalIndent(c, "", " "); err != nil {
+				return b, err
+			}
+		}
+	}
+	return b, nil
+}
+
+// dejarFicheros los escribe con el nombre con el que los busca un servidor.
+func dejarFicheros(dir string, b [3][]byte) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	var fallos []error
+	for i, n := range []string{"manifiesto.json", "campana.json", "banco.jsonl"} {
+		fallos = append(fallos, escribirBytes(filepath.Join(dir, n), b[i]))
+	}
+	return errors.Join(fallos...)
+}
+
+// nacerCon pone en red.json a los nueve que han aceptado su puesto, sus servidores como primeras puertas y las cuentas que quedaron fuera del sorteo por ser de la empresa. Nadie tiene ningún otro papel:
+// ni árbitros, ni equipos que contesten puestos a dedo.
+func nacerCon(ctx context.Context, carpeta string, red *perfil.Red) error {
+	n, puestos, puertas, err := nacidos(ctx, carpeta)
+	if err != nil {
+		return err
+	}
+	if de := n.Datos.Regla.Perfil; de != red.Perfil.Nombre {
+		return fmt.Errorf("ese sorteo es para una red «%s», y se iba a crear una «%s»", de, red.Perfil.Nombre)
+	}
+	if e := red.CuentasEmpresa[0]; slices.ContainsFunc(puestos, func(p perfil.Puesto) bool { return strings.EqualFold(p.Dir, e) }) {
+		return errors.New("la cuenta de la empresa está entre los sorteados: tenía que estar en las «excluidas» de las reglas")
+	}
+	red.Puestos, red.Puertas, red.Azar = puestos, puertas, n.Datos.Regla.Azar
+	for _, x := range n.Datos.Regla.Excluidas {
+		if !slices.Contains(red.CuentasEmpresa, x) {
+			red.CuentasEmpresa = append(red.CuentasEmpresa, x)
+		}
+	}
+	return nil
+}
+
+// iaDeNacer busca, entre las que trae el programa, la IA con la que va a nacer la red. nil = la de siempre.
+func iaDeNacer(cual string) (*aspirantes.Aspirante, error) {
+	if cual == "" {
+		return nil, nil
+	}
+	var hay []string
+	for _, a := range aspirantes.Dentro() {
+		if strings.EqualFold(a.Nombre, cual) || len(cual) >= 8 && strings.HasPrefix(a.ID(), strings.ToLower(cual)) {
+			return &a, nil
+		}
+		hay = append(hay, fmt.Sprintf("«%s» (%.8s)", a.Nombre, a.ID()))
+	}
+	return nil, malUso("--ia: este programa no trae «%s». Trae %s", cual, strings.Join(hay, " y "))
+}
+
+// ponerEnsenar deja escrito en el perfil qué carreras se pagan. En una red pública la parte y la meta son las suyas; en una prueba, la meta la dice quien la hace.
+func ponerEnsenar(p *perfil.Perfil, meta int64, ia *aspirantes.Aspirante) error {
+	switch {
+	case meta < 0 || meta > 0 && p.Publico():
+		return malUso("--meta-ensenar es solo para una prueba: en las demás redes la meta va en su perfil")
+	case meta == 0 && ia == nil:
+		return nil
+	case meta == 0 && !p.Publico():
+		return malUso("en una prueba, --ia va con --meta-ensenar")
+	}
+	x := perfil.Perfiles["definitivo"].Ensenar
+	if !p.Publico() {
+		p.Ensenar.Parte, p.Ensenar.Meta = x.Parte, meta
+		p.Ensenar.Receta, p.Ensenar.Vocabulario = x.Receta, x.Vocabulario
+	}
+	if ia != nil {
+		p.Ensenar.Receta, p.Ensenar.Vocabulario = ia.Receta, ia.Vocabulario
+	}
+	return nil
+}
+
+// seAbrenCon mira que un puesto pueda abrirse con el modelo y los ejercicios que va a llevar la red. Los contratos no se pueden corregir, y esto solo se notaba después.
+func seAbrenCon(b [3][]byte) error {
 	if _, err := libro.CargarTrabajo(sobre.ID(b[1]), sobre.ID(b[0]), 1000, b[1], b[0], b[2]); err != nil {
 		return fmt.Errorf("con esos ejercicios no se abriría ninguno de los nueve puestos: %w. No se ha creado nada", err)
 	}

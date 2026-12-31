@@ -48,7 +48,7 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
   todas las de `red.puertas`.
 - `puerta.dir`: dos direcciones de `red.puertas` con la misma son un solo servidor, y en la página Estado cuentan una vez.
 - `puestos`: los nueve, con quien los ocupa **ahora**: cambian de manos. `silla` va de 0 a 8 (en la página, del 1 al 9), `dir` es la
-  cuenta que lo ocupa y `empresa` dice si es de la empresa: de `cuentas_empresa` o de los nueve primeros de `red.puestos`.
+  cuenta que lo ocupa y `empresa` dice si es de la empresa: si está en `cuentas_empresa`. Los nueve primeros de `red.puestos` pueden haber salido de un sorteo.
   `desde_ms` y `caduca_ms`: desde y hasta cuándo. `merito`: lo pidió con su trabajo. `callado_desde_ms`: su última señal en la
   cadena; pasados 60 días de la red (`perfil.dia`), la web dice que ya se puede pedir. Menos `dir`, todo puede faltar: lo que falte
   no se dice, y sin `dir` sale «sin datos». Si una puerta antigua no manda `silla`, se busca por `dir` en `red.puestos`. Si dos

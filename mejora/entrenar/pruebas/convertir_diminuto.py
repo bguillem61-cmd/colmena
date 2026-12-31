@@ -3,7 +3,7 @@
 Dos cambios en memoria, sin tocar el conversor: el vocabulario se copia (no hace falta tokenizer.json) y, en Qwen3.5, las piezas
 de la atención lineal se dejan separadas, como en el fichero publicado que se sirve (el conversor v1.2.0 las fundiría en una).
 
-    python convertir_diminuto.py LLAMA_SRC VOCABULARIO.gguf CARPETA SALIDA.gguf [fundido]
+    python convertir_diminuto.py LLAMA_SRC VOCABULARIO.gguf CARPETA SALIDA.gguf [fundido] [bf16]
 """
 
 import runpy
@@ -33,5 +33,5 @@ if hasattr(clase, "no_mtp"):
     clase.no_mtp = True
 if hasattr(clase, "_SHARED_INPUT_MERGES") and "fundido" not in resto:
     clase._SHARED_INPUT_MERGES = ()
-sys.argv = ["convert_hf_to_gguf.py", "--outtype", "f32", "--outfile", salida, carpeta]
+sys.argv = ["convert_hf_to_gguf.py", "--outtype", "bf16" if "bf16" in resto else "f32", "--outfile", salida, carpeta]
 runpy.run_path(str(Path(src) / "convert_hf_to_gguf.py"), run_name="__main__")

@@ -59,15 +59,7 @@ func (g *gestorSillas) nuevaMesa(i int, k llaveSilla, datos string) *acciones.Me
 		NoFirma: func(id, que string, porque error) {
 			g.s.reg.Warn(fmt.Sprintf("el puesto %d todavía no firma una decisión; lo vuelve a intentar solo", i+1), "decision", que, "porque", porque, "id", id)
 		}}
-	if q := g.s.aprendido; q != nil { // y de lo aprendido, lo mismo
-		c.Mejora, c.Paso, c.DeLaSemana, c.Suma, c.HuellaDe = q.Comprobar, g.s.pasoComprobado, g.s.notaDe, g.s.queSuma, g.s.huellaDe
-		c.Atras = func(_ context.Context, carrera, apunte string, f func(string) bool) error {
-			if p := g.uno(); p != nil {
-				return p.Atras(carrera, apunte, "", f)
-			}
-			return errors.New("no hay ningún puesto abierto")
-		}
-	}
+	g.s.conLoAprendido(&c)
 	if g.s.examenes != nil {
 		c.NotaSola = g.esLaNotaQueToca
 	}

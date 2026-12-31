@@ -97,7 +97,10 @@ func (a *Asiento) ParaExaminar(ctx context.Context, e uint32, hora int64) (*Exam
 	if !a.ensena() || a.c.Carreras == nil {
 		return nil, nil
 	}
-	if a.c.Carreras.Mirado() < hora*1000 { // hay que haber preguntado a todos después de esa hora
+	if err := a.sabeIA(ctx, e); err != nil {
+		return nil, errors.Join(ErrTodavia, err)
+	}
+	if a.c.Carreras.Mirado() < a.preguntarDesde(hora*1000) { // hay que haber preguntado a todos después de esa hora
 		return nil, ErrTodavia
 	}
 	l := elegirA(ctx, a.c.Carreras, a.r, a.comienzos(), e, nil, hora*1000)

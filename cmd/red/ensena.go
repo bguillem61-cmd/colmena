@@ -15,15 +15,18 @@ import (
 	"time"
 
 	"colmena/interno/app"
+	"colmena/interno/aspirantes"
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
 	"colmena/interno/contestadores"
 	"colmena/interno/descarga"
 	"colmena/interno/ensenar"
 	"colmena/interno/perfil"
+	"colmena/interno/puerta/enlace"
 	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 )
 
 func init() {
@@ -74,13 +77,24 @@ func fichasDentro() (por map[string]tipos.Manifiesto, grande tipos.Manifiesto, e
 	return por, grande, err
 }
 
-// buscadorDe dice dónde buscar una carrera: donde diga la persona, en red.json, en las puertas o en el contrato Registro. red puede faltar.
-func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *contestadores.Guia) (*ensenar.Buscador, tipos.Manifiesto, error) {
+// buscadorDe dice dónde buscar una carrera: donde diga la persona, en red.json, en las puertas o en el contrato Registro. red puede faltar. ia es a cuál se enseña; nil = a la de siempre.
+func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *contestadores.Guia, ia *iaDe) (*ensenar.Buscador, tipos.Manifiesto, error) {
 	fichas, grande, err := fichasDentro()
 	if err != nil {
 		return nil, grande, err
 	}
-	b := &ensenar.Buscador{Fijas: fijas, Conocido: func(sha string) (tipos.Manifiesto, bool) { m, ok := fichas[sha]; return m, ok }}
+	if ia == nil {
+		ia = &iaDe{red: red}
+	}
+	ia.grande = grande
+	b := &ensenar.Buscador{Fijas: fijas, Cual: ia.ensenada, Conocido: func(sha string) (tipos.Manifiesto, bool) {
+		if a, hay := ia.ella(); hay && sobre.ID([]byte(a.Manifiesto)) == sha {
+			m, err := a.Modelo()
+			return m, err == nil
+		}
+		m, ok := fichas[sha]
+		return m, ok
+	}}
 	for _, m := range fichas {
 		b.Modelos = append(b.Modelos, m)
 	}
@@ -108,7 +122,7 @@ func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *conte
 	}
 	if red.Perfil.Ensenar.Parte > 0 {
 		p := nuevosPuestos(*red)
-		b.Paga, b.EsPuesto = seCobraria(*red, p), p.es
+		b.Paga, b.EsPuesto = seCobraria(ia, p), p.es
 		if s := (ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}); s.Genesis > 0 {
 			b.Vive = func(m ensenar.Mesa) bool { return s.Vive(m.Desde/1000, time.Now().Unix()) }
 		}
@@ -155,11 +169,15 @@ func (p *puestosDeLaRed) es(cuenta string) bool {
 
 // seCobraria dice por qué en una carrera quizá no se cobre, con lo que puede mirar quien solo va a enseñar: sus ajustes y quién la abrió. Los puestos miran
 // más (solas.go, sePaga). Vacío si no se ve ningún motivo.
-func seCobraria(red perfil.Red, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
+func seCobraria(ia *iaDe, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
 	return func(m ensenar.Mesa) string {
-		switch x := red.Perfil.Ensenar.Receta; {
+		switch x := ia.receta(); {
+		case m.Aspirante != ia.nombre(): // con el mismo modelo y otros ejercicios, la receta es la misma
+			return "enseña a otra IA"
 		case x != "" && m.Receta != x:
 			return "no tiene los ajustes que paga la red"
+		case ia.fija != nil: // la de una aspirante la abre cualquiera
+			return ""
 		case m.Abre == "" || !puestos.es(m.Abre): // lo que digan sus ajustes no prueba nada: hace falta una firma
 			return "no la ha abierto ninguno de los nueve puestos"
 		}
@@ -170,15 +188,33 @@ func seCobraria(red perfil.Red, puestos *puestosDeLaRed) func(ensenar.Mesa) stri
 // ensenanzaDe es lo que necesita la página para el botón de enseñar. cual da la cartera de ahora: se puede cambiar con el programa abierto.
 func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 	var puertas sync.Once
+	ia := sync.OnceValue(func() *iaDe { // a la de la red, que puede cambiar con el programa abierto
+		x := &iaDe{red: c.Red}
+		if c.Red != nil {
+			x.traer = vigencias.DePuertas(enlace.NuevoHTTP(c.Red.Perfil.Nombre == "local"), func() []string {
+				if c.Guia != nil {
+					return algunas(c.Guia)
+				}
+				return c.Red.Puertas
+			})
+			reg := slog.New(slog.DiscardHandler)
+			if c.Registro != nil {
+				reg = slog.New(slog.NewTextHandler(c.Registro.Writer(), nil))
+			}
+			x.vig = nuevoSeguidorCon(*c.Red, c.Dir, reg, x.traer)
+			go x.vig.Correr(context.Background())
+		}
+		return x
+	})
 	return &app.Ensenanza{
-		Puede:  func() ensenar.Respuesta { return ensenar.Puede(c.Dir) },
+		Puede:  func() ensenar.Respuesta { return ensenar.Puede(c.Dir, ia().ensenada().Pide) },
 		Bajado: func() int64 { return ensenar.Ocupa(c.Dir) },
 		Nuevo: func(antes func(context.Context) error) (app.Ensenante, error) {
 			k := cual()
 			if k == nil {
 				return nil, errors.New("la cartera no está abierta")
 			}
-			b, grande, err := buscadorDe(c.Red, c.RedCruda, nil, c.Guia)
+			b, grande, err := buscadorDe(c.Red, c.RedCruda, nil, c.Guia, ia())
 			if err != nil {
 				return nil, err
 			}
@@ -232,6 +268,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 	probar := op.Bool("probar", false, "baja 120 MB y mira que lo que sirve para llevar una mesa y repasar registros arranca en este ordenador. No hace falta tarjeta")
 	borrar := op.Bool("borrar", false, "borra lo que se ha bajado para enseñar. Tu cartera no se toca")
 	conModelo := op.Bool("con-modelo", false, "con --borrar: quita también el modelo grande, que sirve además para contestar")
+	cual := op.String("a", "", "a qué IA enseñas: el nombre de una aspirante, o sus ocho primeras letras (red aspirante ver). Sin esto, a la de la red")
 	una := op.Bool("una", false, "termina cuando acabe la carrera, en vez de esperar a la siguiente")
 	descanso := op.Int("descanso", 0, "segundos de descanso entre lote y lote, para que haga menos ruido y calor")
 	sinExamen := op.Bool("sin-examen", false, "no examina a la IA aunque le toque por sorteo. Entonces le toca a otro")
@@ -253,7 +290,16 @@ func correrEnsena(ctx context.Context, args []string) error {
 		return err
 	}
 	if *puede {
-		r := ensenar.Puede(dir)
+		ia := &iaDe{}
+		if ia.red, _, err = abrirRedOpcional(*rutaRed); err != nil {
+			return err
+		}
+		if *cual != "" {
+			if ia.fija, err = laQueDice(ctx, ia.red, guiaSiHay(ia.red, dir), *cual); err != nil {
+				return err
+			}
+		}
+		r := ensenar.Puede(dir, ia.ensenada().Pide)
 		fmt.Println(r.Motivo)
 		if !r.Puede {
 			fmt.Println(r.Otra + " " + conQueOrden)
@@ -294,15 +340,25 @@ func correrEnsena(ctx context.Context, args []string) error {
 	if red == nil && len(fijas) == 0 {
 		return fmt.Errorf("%w, o di en qué mesa con --mesa http://IP:PUERTO", errSinRed)
 	}
+	guia := guiaSiHay(red, dir)
+	ia := &iaDe{red: red}
+	if *cual != "" {
+		if ia.fija, err = laQueDice(ctx, red, guia, *cual); err != nil {
+			return err
+		}
+	}
 	cfg := ensenar.Config{Datos: dir, Una: *una, Descanso: *descanso}
 	if *prueba != "" {
 		if cfg.Prueba, err = leerPrueba(*prueba, true); err != nil {
 			return err
 		}
-	} else if r := ensenar.Puede(dir); !r.Puede {
+	} else if r := ensenar.Puede(dir, ia.ensenada().Pide); !r.Puede {
 		return errors.New(r.Motivo + " " + r.Otra + " " + conQueOrden)
 	} else {
 		fmt.Println(r.Motivo)
+	}
+	if ia.fija != nil {
+		fmt.Printf("Vas a enseñar a «%s» (%.12s), que todavía no es la IA que contesta en la red. Solo se cobra si supera a la que contesta.\n", limpio(ia.fija.Nombre), ia.fija.ID())
 	}
 	if !*si {
 		fmt.Println(avisoEnsena)
@@ -317,17 +373,23 @@ func correrEnsena(ctx context.Context, args []string) error {
 	registro, cerrar := abrirSoloRegistro(dir)
 	defer cerrar()
 	cfg.Firmante, cfg.Registro = firmanteCartera{k}, registro
-	var guia *contestadores.Guia
 	if red != nil {
-		guia = guiaDe(*red, dir, slog.New(slog.NewTextHandler(registro.Writer(), nil)))
+		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
+		guia = guiaDe(*red, dir, reg)
 		go aprenderPuertas(ctx, guia)
+		if ia.fija == nil { // la de la red puede cambiar de una semana a otra
+			ia.traer = vigencias.DePuertas(enlace.NuevoHTTP(red.Perfil.Nombre == "local"), func() []string { return algunas(guia) })
+			ia.vig = nuevoSeguidorCon(*red, dir, reg, ia.traer)
+			mirarModelos(ctx, ia.vig, reg)
+			go ia.vig.Correr(ctx)
+		}
 	}
-	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia); err != nil {
+	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia, ia); err != nil {
 		return err
 	}
 	if cfg.Prueba != nil {
 		cfg.Buscador.Local = true
-		cfg.Buscador.Conocido = func(string) (tipos.Manifiesto, bool) { return tipos.Manifiesto{}, true }
+		cfg.Buscador.Conocido = func(string) (tipos.Manifiesto, bool) { return ia.ensenada().Modelo, true }
 	}
 	if !*sinExamen {
 		cfg.Examen = nuevoExaminador(ctx, red, dir, cfg.Firmante)
@@ -354,6 +416,23 @@ func correrEnsena(ctx context.Context, args []string) error {
 		return errors.New(a.Texto)
 	}
 	return err
+}
+
+func guiaSiHay(red *perfil.Red, dir string) *contestadores.Guia {
+	if red == nil {
+		return nil
+	}
+	return guiaDe(*red, dir, slog.New(slog.DiscardHandler))
+}
+
+// laQueDice es la aspirante que ha elegido la persona.
+func laQueDice(ctx context.Context, red *perfil.Red, g *contestadores.Guia, cual string) (*aspirantes.Aspirante, error) {
+	var puertas []string
+	if red != nil {
+		puertas = conMasPuertas(ctx, *red, g).Puertas
+	}
+	a, err := buscarAspirante(ctx, enlace.NuevoHTTP(red != nil && red.Perfil.Nombre == "local"), puertas, cual)
+	return &a, err
 }
 
 func leerPrueba(ruta string, conPython bool) (*ensenar.Prueba, error) {

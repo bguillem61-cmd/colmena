@@ -149,6 +149,8 @@ class Pesos:
 
     def repartir(self) -> int:
         """Cuántas capas de especialistas caben siempre en la tarjeta."""
+        if not self.especialistas.capas:
+            return 0
         n, una = len(self.especialistas.capas), self.especialistas.bytes / len(self.especialistas.capas)
         self.especialistas.salir()
         torch.cuda.empty_cache()
@@ -159,26 +161,30 @@ class Pesos:
 
 
 def abrir(gguf: Path, config: dict, objetivos: str, r: int, azar: bytes, aparato="cuda"):
-    """(modelo con su añadido y los valores de partida de la mesa, sus pesos)."""
+    """(modelo con su añadido y los valores de partida de la mesa, sus pesos). Vale también para los de la misma familia sin especialistas, como Qwen3.5-4B: esos van enteros en la tarjeta."""
     import unsloth  # noqa: F401 - cambia Transformers y PEFT al abrirse, y tiene que ir antes
     from gguf import GGMLQuantizationType, GGUFReader
-    from transformers.models.qwen3_5_moe import modeling_qwen3_5_moe as mod
-    from transformers.models.qwen3_5_moe.configuration_qwen3_5_moe import Qwen3_5MoeTextConfig
     from unsloth.models.gguf_packed import UnslothGGUFLinear, gguf_expert_param_class
-    from unsloth_zoo.temporary_patches.qwen3_5_moe import patch_qwen3_5_moe
 
-    t0 = time.time()
-    patch_qwen3_5_moe()
-    clase, ts = gguf_expert_param_class(), {t.name: t for t in GGUFReader(str(gguf)).tensors}
-    if clase is None:
+    t0, con_ellos = time.time(), config["model_type"] == "qwen3_5_moe_text"
+    if con_ellos:
+        from transformers.models.qwen3_5_moe.configuration_qwen3_5_moe import Qwen3_5MoeTextConfig as Conf
+        from transformers.models.qwen3_5_moe.modeling_qwen3_5_moe import Qwen3_5MoeForCausalLM as Modelo
+        from unsloth_zoo.temporary_patches.qwen3_5_moe import patch_qwen3_5_moe
+        patch_qwen3_5_moe()
+    else:
+        from transformers.models.qwen3_5.configuration_qwen3_5 import Qwen3_5TextConfig as Conf
+        from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5ForCausalLM as Modelo
+    clase, ts = gguf_expert_param_class() if con_ellos else None, {t.name: t for t in GGUFReader(str(gguf)).tensors}
+    if con_ellos and clase is None:
         raise SystemExit("esta versión de Unsloth no sabe calcular con especialistas de 4 bits sin abrirlos")
-    conf = Qwen3_5MoeTextConfig(**{k: v for k, v in config.items() if k not in ("architectures", "dtype", "model_type")})
+    conf = Conf(**{k: v for k, v in config.items() if k not in ("architectures", "dtype", "model_type")} | {"tie_word_embeddings": False})  # si la tabla de salida es la de entrada, se abre dos veces
     conf._attn_implementation = "sdpa"
     antes = torch.get_default_dtype()
     try:
         torch.set_default_dtype(torch.bfloat16)
         with torch.device("meta"):
-            m = mod.Qwen3_5MoeForCausalLM(conf)
+            m = Modelo(conf)
     finally:
         torch.set_default_dtype(antes)
     datos = lambda t: np.asarray(t.data).reshape([int(x) for x in np.asarray(t.data).shape if x > 1] or [1])
@@ -218,13 +224,15 @@ def abrir(gguf: Path, config: dict, objetivos: str, r: int, azar: bytes, aparato
         if n == "token_embd.weight":
             m.model.embed_tokens = Entrada(datos(t), int(t.tensor_type), int(t.shape[0]), aparato)
             faltan.discard(nombre)
+            if "output.weight" not in ts:  # la de salida es la misma
+                lineal("lm_head.weight", t)
         elif t.tensor_type == GGMLQuantizationType.F32:
             suelto(nombre, t)
         else:
             lineal(nombre, t, orden.to(aparato) if nombre.endswith("linear_attn.out_proj.weight") else None)
     if faltan:
         raise SystemExit(f"en el fichero faltan pesos: {sorted(faltan)[:4]}")
-    for i, c in enumerate(m.model.layers):
+    for i, c in enumerate(m.model.layers if con_ellos else ()):
         ps = {}
         for pieza, de in (("gate_up_proj", ("gate", "up")), ("down_proj", ("down",))):
             x = [ts[f"blk.{i}.ffn_{a}_exps.weight"] for a in de]
@@ -248,5 +256,5 @@ def abrir(gguf: Path, config: dict, objetivos: str, r: int, azar: bytes, aparato
     p = Pesos(m, e)
     if str(aparato) != "cpu":
         p.repartir()
-    print(f"PC: modelo abierto en {time.time() - t0:.0f} s; {p.cuantas} de {len(capas)} capas de especialistas se quedan en la tarjeta", flush=True)
+    print(f"PC: modelo abierto en {time.time() - t0:.0f} s" + (f"; {p.cuantas} de {len(capas)} capas de especialistas se quedan en la tarjeta" if capas else ""), flush=True)
     return m, p

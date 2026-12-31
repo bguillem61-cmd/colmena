@@ -7,6 +7,8 @@ export interface Contestador {
   responsable: string;
   contacto: string;
   pais: string;
+  /** Su anuncio firmado, para enseñárselo a la puerta que todavía no lo conozca. */
+  sobre?: unknown;
 }
 
 export interface Red {
@@ -28,6 +30,7 @@ export interface Red {
   puertas: string[];
   contestadores: Contestador[];
   cuentas_empresa: string[];
+  arbitros: string[];
   manifiesto: string;
   campana: string;
   azar: string;
@@ -36,6 +39,12 @@ export interface Red {
 export interface Mensaje {
   rol: "sistema" | "usuario" | "asistente";
   texto: string;
+}
+
+/** Por dónde se le manda una pregunta a quien contesta: por puertas que no son suyas y, solo si la persona lo acepta, por las que sí. */
+export interface Entrada {
+  ajenas: string[];
+  suyas: string[];
 }
 
 export interface Modelo {
@@ -144,6 +153,7 @@ export function leerRed(v: unknown): Red {
         : [];
     }),
     cuentas_empresa: lista(r.cuentas_empresa).map(dir).filter(Boolean),
+    arbitros: lista(r.arbitros).map(dir).filter(Boolean),
     manifiesto: texto(r.manifiesto),
     campana: texto(r.campana),
     azar: texto(r.azar),
