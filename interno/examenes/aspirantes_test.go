@@ -29,6 +29,9 @@ func contestadoPorElla(e Encargo, dice string) string {
 		if i >= e.Fuera && e.DeLaRed != "" {
 			mas += `"carrera":` + r + ","
 		}
+		if i >= e.Fuera && e.ConFabrica() {
+			mas += `"fabrica":` + r + ","
+		}
 		mas += fmt.Sprintf(`"id":"%032d",`, i)
 		if i >= e.Fuera && e.PartidaEs == "" {
 			mas += `"partida":` + r + ","
@@ -121,6 +124,12 @@ func TestLasRespuestasDeUnaAspiranteTraenSuForma(t *testing.T) {
 	sola := igual
 	sola.DeLaRed = "" // y la red no ha aprendido nada
 	ok(t, mira(sola, contestadoPorElla(sola, "algo")))
+	aprendida := e // partió de algo ya aprendido: contesta también su modelo tal como es
+	aprendida.Antes = strings.Repeat("4", 64)
+	ok(t, mira(aprendida, contestadoPorElla(aprendida, "algo")))
+	comoLaRed := aprendida // que ya lo contesta la IA de la red
+	comoLaRed.Usa, comoLaRed.FabricaEs, comoLaRed.Respaldo = "", "red", 1<<40
+	ok(t, mira(comoLaRed, contestadoPorElla(comoLaRed, "algo")))
 	for que, x := range map[string]struct {
 		e    Encargo
 		dice string
@@ -128,6 +137,8 @@ func TestLasRespuestasDeUnaAspiranteTraenSuForma(t *testing.T) {
 		"falta lo de la carrera de la red": {e, strings.ReplaceAll(bien, `"carrera"`, `"antes"`)},
 		"como las de la red":               {e, contestado(e, "algo")},
 		"una partida que no toca":          {igual, bien},
+		"sin su modelo tal como es":        {aprendida, bien},
+		"con uno que no toca":              {e, contestadoPorElla(aprendida, "algo")},
 		"una de menos":                     {e, bien[strings.Index(bien, "\n")+1:]},
 		"todas de fuera":                   {e, strings.Repeat(bien[:strings.Index(bien, "\n")+1], e.Total())},
 	} {
@@ -141,6 +152,8 @@ func TestLasRespuestasDeUnaAspiranteTraenSuForma(t *testing.T) {
 	for que, f := range map[string]func(*Encargo){
 		"de nadie y con lo que usa la red": func(e *Encargo) { e.Aspirante = "" }, "un nombre que no lo es": func(e *Encargo) { e.Aspirante = "ella" }, "más suyas que de todos": func(e *Encargo) { e.Suyas = e.Preguntas + 1 },
 		"parte de la carrera, y no la hay": func(e *Encargo) { e.DeLaRed, e.PartidaEs = "", "carrera" }, "parte de nadie": func(e *Encargo) { e.PartidaEs = "otra" },
+		"con un modelo que ya contesta la red, y usa algo aprendido": func(e *Encargo) { e.Antes, e.FabricaEs = e.Usa, "red" }, "que partió de su modelo tal como es, y lo dice dos veces": func(e *Encargo) { e.Usa, e.FabricaEs = "", "red" },
+		"con un respaldo imposible": func(e *Encargo) { e.Respaldo = -1 }, "de la red y con respaldo": func(e *Encargo) { *e = encargo(); e.Respaldo = 1 },
 		"con una lista mal escrita": func(e *Encargo) { e.Tareas = `{"b":[1], "a":[2]}` }, "con una lista vacía": func(e *Encargo) { e.Tareas = "{}" }, "con las suyas mal": func(e *Encargo) { e.SusTareas = "nada" },
 	} {
 		mal := e

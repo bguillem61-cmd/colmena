@@ -543,7 +543,7 @@ func (g *gestorSillas) escribirNota(s examenes.Semana, entran []*examenes.Recibi
 	if !hay {
 		return nil, errors.New("con esos exámenes no hay nota")
 	}
-	n := notas.Nota{V: 1, Red: e.Red, Semana: e.Semana, Carrera: e.Carrera, Apunte: e.Apunte, Antes: e.Antes, Despues: e.Despues, Ronda: e.Ronda, Examen: sobre.ID(b), Donde: base + "/v1/ficheros/" + sobre.ID(b), Mejora: m.Mejora, Aspirante: e.Aspirante, Supera: m.Supera, Empeora: m.Empeora}
+	n := notas.Nota{V: 1, Red: e.Red, Semana: e.Semana, Carrera: e.Carrera, Apunte: e.Apunte, Antes: e.Antes, Despues: e.Despues, Ronda: e.Ronda, Examen: sobre.ID(b), Donde: base + "/v1/ficheros/" + sobre.ID(b), Mejora: m.Mejora, Aspirante: e.Aspirante, Supera: m.Supera, Respaldo: e.Respaldo, Empeora: m.Empeora}
 	if err := g.s.aprendido.ConservarNota(n.Fichero(), b); err != nil {
 		return nil, err
 	}
@@ -589,7 +589,7 @@ func (g *gestorSillas) esLaNotaQueToca(ctx context.Context, n notas.Nota, a acci
 		return acciones.AunNo(fmt.Errorf("este puesto todavía no sabe qué se examina de la semana %d", n.Semana))
 	}
 	e, red := s.Encargo, g.s.o.red
-	if n.Carrera != e.Carrera || n.Apunte != e.Apunte || n.Antes != e.Antes || n.Despues != e.Despues || n.Ronda != e.Ronda {
+	if n.Carrera != e.Carrera || n.Apunte != e.Apunte || n.Antes != e.Antes || n.Despues != e.Despues || n.Ronda != e.Ronda || n.Respaldo != e.Respaldo {
 		return errors.New("no se ha examinado lo que toca esa semana, o no con las preguntas que tocan")
 	}
 	b, err := g.s.aprendido.Leer(n.Examen) // al repetir la cuenta se ha quedado aquí

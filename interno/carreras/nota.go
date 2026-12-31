@@ -159,7 +159,7 @@ func (r Repetidor) deVarios(ctx context.Context, n notas.Nota, huella string, us
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrNota, err)
 	}
-	if e := p.Encargo; e.Red != n.Red || e.Semana != n.Semana || e.Carrera != n.Carrera || e.Apunte != n.Apunte || e.Huella != huella || e.Antes != n.Antes || e.Despues != n.Despues || e.Ronda != n.Ronda || e.Aspirante != n.Aspirante {
+	if e := p.Encargo; e.Red != n.Red || e.Semana != n.Semana || e.Carrera != n.Carrera || e.Apunte != n.Apunte || e.Huella != huella || e.Antes != n.Antes || e.Despues != n.Despues || e.Ronda != n.Ronda || e.Aspirante != n.Aspirante || e.Respaldo != n.Respaldo {
 		return fmt.Errorf("%w: los exámenes no son de lo que dice la nota", ErrNota)
 	} else if e.Aspirante != "" && !slices.Contains(usaba, e.Usa) {
 		return fmt.Errorf("%w: a la aspirante no se la compara con lo que usaba la red esa semana", ErrNota)

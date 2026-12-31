@@ -129,6 +129,7 @@ func (a *Asiento) Ensenaban(e uint32) map[common.Address]int64 {
 type DeAspirante struct {
 	Aspirante string
 	Examinable
+	Respaldo int64 // de cada cuenta de su carrera, sus unidades en ella, y como mucho las que hizo en la historia de enseñar
 }
 
 const (
@@ -165,7 +166,7 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 	}
 	type una struct {
 		DeAspirante
-		conHistoria, todas int64
+		todas int64
 	}
 	var l []una
 	for ia, k := range por {
@@ -174,16 +175,14 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 		if falta[ia] != nil || x == nil || len(k.s.Unidades) < minCuentas {
 			continue
 		}
-		y := una{DeAspirante{ia, Examinable{Carrera: k.r.Conf.ID, Apunte: x.ID, Huella: x.Huella, Unidades: k.s.Unidades}}, 0, k.s.T}
+		y := una{DeAspirante{ia, Examinable{Carrera: k.r.Conf.ID, Apunte: x.ID, Huella: x.Huella, Unidades: k.s.Unidades}, 0}, k.s.T}
 		for d, n := range k.s.Unidades {
-			if h.de[d] > 0 {
-				y.conHistoria += n
-			}
+			y.Respaldo += min(n, h.de[d])
 		}
 		l = append(l, y)
 	}
 	slices.SortFunc(l, func(a, b una) int {
-		return cmp.Or(cmp.Compare(b.conHistoria, a.conHistoria), cmp.Compare(b.todas, a.todas), cmp.Compare(a.Aspirante, b.Aspirante))
+		return cmp.Or(cmp.Compare(b.Respaldo, a.Respaldo), cmp.Compare(b.todas, a.todas), cmp.Compare(a.Aspirante, b.Aspirante))
 	})
 	var r []DeAspirante
 	for _, x := range l[:min(len(l), maxExaminadas)] {

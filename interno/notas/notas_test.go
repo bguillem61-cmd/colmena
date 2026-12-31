@@ -223,6 +223,8 @@ func TestLaDeUnaAspirante(t *testing.T) {
 		{"la buena", de(func(*Nota) {}), true}, {"no supera a nadie", de(func(n *Nota) { n.Mejora, n.Supera = 0, 0 }), true}, {"empeora", de(func(n *Nota) { n.Mejora, n.Supera, n.Empeora = 0, 0, true }), true},
 		{"supera sin haber mejorado", de(func(n *Nota) { n.Mejora = 0 }), true}, {"mejora más de lo que supera", de(func(n *Nota) { n.Supera = n.Mejora - 1 }), false},
 		{"la de la red no supera a nadie", de(func(n *Nota) { n.Aspirante = "" }), false}, {"empeora y mejora a la vez", de(func(n *Nota) { n.Empeora = true }), false},
+		{"con respaldo", de(func(n *Nota) { n.Respaldo = 1 << 40 }), true}, {"un respaldo imposible", de(func(n *Nota) { n.Respaldo = -1 }), false},
+		{"la de la red no lleva respaldo", de(func(n *Nota) { n.Aspirante, n.Supera, n.Respaldo = "", 0, 5 }), false},
 		{"supera lo imposible", de(func(n *Nota) { n.Supera = MaxMejora + 1 }), false}, {"un nombre que no lo es", de(func(n *Nota) { n.Aspirante = "ella" }), false},
 	} {
 		_, err := Leer(x.n.Fichero())

@@ -104,6 +104,24 @@ def test_tiene_que_superar_a_la_ia_de_la_red_y_a_su_carrera(tmp_path):
     assert (f["supera"], f["mejora"], f["empeora"]) == (0, 0, True)  # peor en lo que nadie practica
 
 
+def test_partir_de_algo_estropeado_no_da_nada(tmp_path, monkeypatch):
+    """Quien presenta una elige de qué parte. Si parte de algo que no acierta nada, contesta también su modelo tal como es, y de lo que ya sabía ese no se paga."""
+    de = {"antes": "4" * 64}
+    #                 suya red  carr partida
+    r = "0.9,0.3,0.5,0.0"
+    f = examen(tmp_path, "0.1,0.1", aspirante=otra(tmp_path, IGUAL), inventa_ella=r, **de)
+    assert [set(json.loads(l)) - {"id"} for l in f.read_text().splitlines()[1:]].count({"suya", "red", "partida", "fabrica"}) == 120
+    assert (honrada := nota(tmp_path, r, **de))["mejora"] == honrada["supera"] > 40_000  # al inventar, el modelo tal como es contesta como aquello de lo que partió
+    una = es.quienes
+    monkeypatch.setattr(es, "inventar", lambda filas, cabeza, suerte, inventar=es.inventar: [  # la estropeada: su modelo ya acertaba casi lo mismo
+        linea.replace('"fabrica":' + json.dumps(json.loads(linea)["partida"], separators=(",", ":")), '"fabrica":' + json.dumps(json.loads(linea)["suya"], separators=(",", ":")))
+        if "fabrica" in una(cabeza, f) else linea for f, linea in zip(filas, inventar(filas, cabeza, suerte))])
+    mala = nota(tmp_path, r, **de)
+    assert mala["supera"] == honrada["supera"] and mala["mejora"] == 0
+    # Si la red usa ese mismo modelo tal como es, ya lo ha contestado ella.
+    assert nota(tmp_path, r, fabrica_es="red", **de)["mejora"] == honrada["mejora"]
+
+
 def test_lo_que_practica_ella_y_la_red_no(tmp_path):
     """Contesta lo mismo que la IA de la red, y además lo suyo. Lo que practican las dos no sale dos veces, y ninguna pregunta se pudo practicar."""
     tareas = IGUAL | {"spiral_matrix": [1, 4], "ab": [6]}

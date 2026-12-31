@@ -63,7 +63,13 @@ type Encargo struct {
 	Usa       string `json:"usa,omitempty"`        // lo aprendido que usa la IA de la red; vacío = el modelo tal como lo dejó quien lo hizo
 	DeLaRed   string `json:"de_la_red,omitempty"`  // y lo que ha aprendido su carrera esa semana, si es otra cosa
 	PartidaEs string `json:"partida_es,omitempty"` // si aquello de lo que partió la aspirante es lo mismo que contesta otra, cuál: «red» o «carrera». No se contesta dos veces
+	// Si partió de algo ya aprendido, contesta también su modelo tal como es: si no, bastaría con partir de algo estropeado para mejorar mucho. Es «red» si ya lo contesta la IA de la red.
+	FabricaEs string `json:"fabrica_es,omitempty"`
+	Respaldo  int64  `json:"respaldo,omitempty"` // el de su carrera (interno/asiento): no se examina, pasa a la nota
 }
+
+// ConFabrica dice si contesta aparte el modelo de la aspirante tal como es.
+func (e Encargo) ConFabrica() bool { return e.Aspirante != "" && e.Antes != "" && e.FabricaEs == "" }
 
 // Total de preguntas que hay que contestar.
 func (e Encargo) Total() int { return e.Preguntas + e.Suyas + e.Fuera }
@@ -96,7 +102,8 @@ func (e Encargo) vale() error {
 		return errors.New("el encargo del examen no dice bien qué se practicaba")
 	}
 	si := func(x string) bool { return x == "" || enlace.EsID(x) }
-	if e.Aspirante == "" && (e.Suyas > 0 || e.SusTareas+e.Usa+e.DeLaRed+e.PartidaEs != "") || !si(e.Aspirante) || !si(e.Usa) || !si(e.DeLaRed) || e.PartidaEs != "" && e.PartidaEs != "red" && (e.PartidaEs != "carrera" || e.DeLaRed == "") {
+	if e.Aspirante == "" && (e.Suyas > 0 || e.Respaldo != 0 || e.SusTareas+e.Usa+e.DeLaRed+e.PartidaEs+e.FabricaEs != "") || e.Respaldo < 0 || !si(e.Aspirante) || !si(e.Usa) || !si(e.DeLaRed) || e.PartidaEs != "" && e.PartidaEs != "red" && (e.PartidaEs != "carrera" || e.DeLaRed == "") ||
+		e.FabricaEs != "" && (e.FabricaEs != "red" || e.Antes == "" || e.Usa != "") {
 		return errors.New("el encargo del examen no dice bien de qué aspirante es, o con qué se compara")
 	}
 	return nil

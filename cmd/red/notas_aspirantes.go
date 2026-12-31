@@ -147,7 +147,7 @@ func (g *gestorSillas) abrirAspirantes(ctx context.Context, e uint32, p examenes
 			continue
 		}
 		enc := examenes.Encargo{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), Semana: e, Carrera: y.Carrera, Apunte: y.Apunte, Huella: y.Huella, Antes: a.ParteDe, Despues: despues, Ronda: p.Ronda(),
-			Preguntas: red.Perfil.Cuantas(), Fuera: red.Perfil.CuantasFuera(), Ia: ia, Tareas: g.practicaba(x.Carrera), Aspirante: y.Aspirante, SusTareas: g.practicaba(y.Carrera), Usa: usa, DeLaRed: deLaRed}
+			Preguntas: red.Perfil.Cuantas(), Fuera: red.Perfil.CuantasFuera(), Ia: ia, Tareas: g.practicaba(x.Carrera), Aspirante: y.Aspirante, SusTareas: g.practicaba(y.Carrera), Usa: usa, DeLaRed: deLaRed, Respaldo: y.Respaldo}
 		enc.Suyas = examenes.Suyas(enc.Preguntas, examenes.Practica(cmp.Or(enc.SusTareas, a.Tareas)), examenes.Practica(cmp.Or(enc.Tareas, laRed.Tareas)))
 		if mismaIA(a, laRed) { // y si además partió de lo mismo, no hace falta preguntarle dos veces
 			switch a.ParteDe {
@@ -155,6 +155,9 @@ func (g *gestorSillas) abrirAspirantes(ctx context.Context, e uint32, p examenes
 				enc.PartidaEs = "red"
 			case deLaRed:
 				enc.PartidaEs = "carrera"
+			}
+			if a.ParteDe != "" && usa == "" {
+				enc.FabricaEs = "red"
 			}
 		}
 		n++
@@ -167,7 +170,7 @@ func (g *gestorSillas) abrirAspirantes(ctx context.Context, e uint32, p examenes
 			continue
 		}
 		q, _ := los.De(e)
-		s.reg.Info("ya se sabe qué se examina de una aspirante, y a quién le toca", "semana", e, "aspirante", y.Aspirante, "nombre", a.Nombre, "carrera", y.Carrera, "preguntas", enc.Total(), "suyas", enc.Suyas, "partida_es", enc.PartidaEs,
+		s.reg.Info("ya se sabe qué se examina de una aspirante, y a quién le toca", "semana", e, "aspirante", y.Aspirante, "nombre", a.Nombre, "carrera", y.Carrera, "preguntas", enc.Total(), "suyas", enc.Suyas, "partida_es", enc.PartidaEs, "respaldo", enc.Respaldo,
 			"toca", strings.Join(q.Orden[:min(len(q.Orden), 2*examenes.PorTanda)], " "))
 	}
 	return n, errors.Join(fallos...)

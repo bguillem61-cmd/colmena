@@ -41,8 +41,9 @@ type Relevo struct {
 	Nota notas.Aprobada
 }
 
-// ElRelevo dice cuál toca, o nil. Tiene que superar en 5 puntos o más a la IA que usa ahora la red. Si es otro modelo, dos semanas seguidas. Si hay varias, la que más la supere, y si empatan, la de menor nombre. Una
-// que ya pararon tres puestos no vuelve sola. El error es que no se puede saber.
+// ElRelevo dice cuál toca, o nil. Tiene que superar en 5 puntos o más a la IA que usa ahora la red. Si es otro modelo, dos semanas seguidas. Si hay varias, la que más
+// respaldo tenga: lo que aprende una es público, y si contara antes cuánto supera, bastaría con copiarlo y enseñarle un poco más para quitarle el sitio. Después, la que más la supere, y la de menor nombre. Una que ya
+// pararon tres puestos no vuelve sola. El error es que no se puede saber.
 func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, error) {
 	ahora, err := con.Cadena.Ahora(ctx)
 	if err != nil {
@@ -61,7 +62,7 @@ func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, erro
 		var gana *Relevo
 		var faltan []error
 		for _, n := range notas {
-			if n.Supera < MinimoRelevo || gana != nil && cmp.Or(cmp.Compare(gana.Nota.Supera, n.Supera), cmp.Compare(n.Aspirante, gana.Nota.Aspirante)) > 0 {
+			if n.Supera < MinimoRelevo || gana != nil && cmp.Or(cmp.Compare(gana.Nota.Respaldo, n.Respaldo), cmp.Compare(gana.Nota.Supera, n.Supera), cmp.Compare(n.Aspirante, gana.Nota.Aspirante)) > 0 {
 				continue
 			}
 			a, vale, err := con.puedeRelevar(ctx, l, n, antes)

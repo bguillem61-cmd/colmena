@@ -24,7 +24,7 @@ const (
 	MaxExamen     = 32 << 20
 	MaxComprimido = 16 << 20
 	maxCabeza     = 16 << 10
-	// maxDeAspirante: en el suyo contestan cuatro en vez de dos.
+	// maxDeAspirante: en el suyo contestan cuatro o cinco en vez de dos.
 	maxDeAspirante = 2 * MaxExamen
 )
 
@@ -37,7 +37,7 @@ func (e Encargo) max() int {
 }
 
 // Cabeza es la primera línea de un examen: el encargo que se contesta y quién lo contesta. Detrás va una línea por pregunta, por orden, con lo que contesta el modelo antes y después. En las de fuera, en vez de
-// antes, tal como lo dejó quien lo hizo. En el de una aspirante, lo que contestan ella, la IA de la red, su carrera y aquello de lo que partió ella (mejora/abierto/examen_semana.py).
+// antes, tal como lo dejó quien lo hizo. En el de una aspirante, lo que contestan ella, la IA de la red, su carrera, aquello de lo que partió ella y su modelo tal como es (mejora/abierto/examen_semana.py).
 type Cabeza struct {
 	Encargo
 	Cuenta string `json:"cuenta"` // de cobro, en minúsculas
@@ -142,7 +142,7 @@ func lineas(e Encargo, b []byte) error {
 		type quienes struct{ antes, despues, fabrica, suya, red, carrera, partida bool }
 		dentro, deFuera := quienes{antes: true, despues: true}, quienes{fabrica: true, despues: true}
 		if e.Aspirante != "" {
-			dentro, deFuera = quienes{suya: true, red: true, carrera: e.DeLaRed != "", partida: e.PartidaEs == ""}, quienes{suya: true, red: true}
+			dentro, deFuera = quienes{suya: true, red: true, carrera: e.DeLaRed != "", partida: e.PartidaEs == "", fabrica: e.ConFabrica()}, quienes{suya: true, red: true}
 		}
 		switch (quienes{x.Antes != nil, x.Despues != nil, x.Fabrica != nil, x.Suya != nil, x.Red != nil, x.Carrera != nil, x.Partida != nil}) {
 		case dentro: // si a lo de dentro y a lo de fuera contestan los mismos, cuántas hay de cada lo mira el corrector

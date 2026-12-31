@@ -9,14 +9,14 @@ Las preguntas salen del azar público: a todos les salen las mismas, y nadie las
 Son de dos clases. Las P, de lo que se practica, dicen cuánto mejora: se comparan con la IA que usa la red. Las de fuera son de lo que no se practica nunca, y dicen si empeora en lo demás: 12 tareas
 reservadas (R) y 90 tipos en español (E). Se comparan siempre con el modelo tal como lo dejó quien lo hizo: si se comparasen con la IA de ahora, muchas bajadas pequeñas seguidas no se verían nunca.
 
-Una aspirante contesta las mismas, y además unas Q de lo que ella practica y la IA de la red no. A su lado contestan la IA de la red, lo que ha aprendido su carrera esa semana y el modelo del que partió
-la aspirante, para saber cuánto ha aprendido ella y cuánto traía. Lo de fuera se compara con la IA de la red, que es a la que sustituiría.
+Una aspirante contesta las mismas, y además unas Q de lo que ella practica y la IA de la red no. A su lado contestan la IA de la red, lo que ha aprendido su carrera esa semana y aquello de lo que partió
+la aspirante, para saber cuánto ha aprendido ella y cuánto traía; y si partió de algo ya aprendido, también su modelo tal como es. Lo de fuera se compara con la IA de la red, que es a la que sustituiría.
 
 La salida: la primera línea es la cabeza, tal como la da quien lo encarga (interno/examenes). Detrás, una por pregunta, por orden:
     {"id": "E-0001", "fabrica": {"texto": "…", "final": "eog|largo|bucle", "fichas": 12}, "despues": {…}}
     {"id": "P-0001", "antes": {…}, "despues": {…}}
-y en el de una aspirante, {"id": "P-0001", "suya": {…}, "red": {…}, "carrera": {…}, "partida": {…}}, y en lo de fuera solo «suya» y «red». «carrera» falta si la red no ha aprendido nada nuevo esa
-semana, y «partida», si es lo mismo que contesta otra: lo dice la cabeza.
+y en el de una aspirante, {"id": "P-0001", "suya": {…}, "red": {…}, "carrera": {…}, "partida": {…}, "fabrica": {…}}, y en lo de fuera solo «suya» y «red». «carrera» falta si la red no ha aprendido nada
+nuevo esa semana; «partida» y «fabrica», si son lo mismo que contesta otra: lo dice la cabeza.
 """
 
 from __future__ import annotations
@@ -81,7 +81,8 @@ def quienes(cabeza: dict, f: dict) -> tuple[str, ...]:
     dentro = f["b"] in "PQ"
     if not cabeza.get("aspirante"):
         return ("antes" if dentro else "fabrica", "despues")
-    return ("suya", "red", *(["carrera"] if dentro and cabeza.get("de_la_red") else []), *(["partida"] if dentro and not cabeza.get("partida_es") else []))
+    otras = {"carrera": cabeza.get("de_la_red"), "partida": not cabeza.get("partida_es"), "fabrica": cabeza.get("antes") and not cabeza.get("fabrica_es")}
+    return ("suya", "red", *(q for q, hay in otras.items() if dentro and hay))
 
 
 def linea(f: dict, dicen: dict[str, dict]) -> str:
@@ -98,9 +99,10 @@ def buena(f: dict) -> str:
 
 def inventar(filas: list[dict], cabeza: dict, suerte: tuple[float, ...]) -> list[str]:
     """Solo para pruebas en una sola máquina: sin modelo. Cada pregunta sale bien con esa probabilidad, casi igual en todos los ordenadores. suerte: antes y después en lo que se practica; y si trae
-    dos más, el de fábrica y después en lo de fuera. En el de una aspirante: suya, red, carrera y partida, y si trae dos más, suya y red en lo de fuera. Sin ellas, lo de fuera se contesta igual."""
+    dos más, el de fábrica y después en lo de fuera. En el de una aspirante: suya, red, carrera y partida, y si trae dos más, suya y red en lo de fuera. Sin ellas, lo de fuera se contesta igual. Su modelo tal
+    como es contesta como aquello de lo que partió."""
     if cabeza.get("aspirante"):
-        dentro, fuera = dict(zip(("suya", "red", "carrera", "partida"), suerte)), dict(zip(("suya", "red"), (*suerte[4:], 0.7, 0.7)))
+        dentro, fuera = dict(zip(("suya", "red", "carrera", "partida", "fabrica"), (*suerte[:4], suerte[3]))), dict(zip(("suya", "red"), (*suerte[4:], 0.7, 0.7)))
     else:
         dentro, fuera = dict(zip(("antes", "despues"), suerte)), dict(zip(("fabrica", "despues"), (*suerte[2:], 0.7, 0.7)))
 
@@ -265,7 +267,7 @@ def main(argv=None) -> int:
             ap.error("hace falta --modelo")
         if a.aspirante:
             ias = {"red": Ia(a.modelo, man, a.antes, "la IA de la red"), "carrera": Ia(a.modelo, man, a.carrera, "lo que ha aprendido la red"),
-                   "suya": Ia(a.suyo or a.modelo, suyo, a.despues, "la aspirante"), "partida": Ia(a.suyo or a.modelo, suyo, a.partida, "de lo que partió la aspirante")}
+                   "suya": Ia(a.suyo or a.modelo, suyo, a.despues, "la aspirante"), "partida": Ia(a.suyo or a.modelo, suyo, a.partida, "de lo que partió la aspirante"), "fabrica": Ia(a.suyo or a.modelo, suyo, None, "el modelo de la aspirante tal como es")}
         else:
             ias = {"fabrica": Ia(a.modelo, man, None, "el modelo de fábrica"), "antes": Ia(a.modelo, man, a.antes, "lo de antes"), "despues": Ia(a.modelo, man, a.despues, "lo que se ha aprendido")}
         ls = contestar({n: x for n, x in ias.items() if any(n in quienes(cabeza, f) for f in filas)}, cabeza, filas, a, dice, fase, a_medias(a.trabajo, a.azar.encode()))

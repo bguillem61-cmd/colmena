@@ -36,6 +36,7 @@ type Nota struct {
 	// Las de una aspirante (interno/aspirantes) se aprueban aparte: ninguna para a la de la red ni a las otras. Su «antes» es aquello de lo que partió.
 	Aspirante string `json:"aspirante,omitempty"` // su nombre; vacío: la nota es de la IA de la red
 	Supera    int64  `json:"supera,omitempty"`    // y cuánto supera a la IA de la red, en milésimas de punto; si no la supera, 0
+	Respaldo  int64  `json:"respaldo,omitempty"`  // lo que le han enseñado cuentas que ya enseñaban a la IA de la red (interno/asiento). Si la superan varias, pasa delante la que más tenga
 	// Empeora dice por qué no mejora nada: contesta claramente peor en lo que nadie practica o, si es una aspirante, en lo que practica la IA de la red.
 	Empeora bool `json:"empeora,omitempty"`
 }
@@ -62,7 +63,7 @@ func Leer(b []byte) (Nota, error) {
 	}
 	if n.V != 1 || !enlace.EsDir(n.Red) || !enlace.EsID(n.Carrera) || !enlace.EsID(n.Apunte) || n.Antes != "" && !enlace.EsID(n.Antes) || !enlace.EsID(n.Despues) || n.Ronda < 1 || !enlace.EsID(n.Examen) ||
 		len(n.Donde) > 300 || n.Mejora < 0 || n.Mejora > MaxMejora || n.Supera < 0 || n.Supera > MaxMejora || n.Aspirante != "" && !enlace.EsID(n.Aspirante) ||
-		n.Aspirante == "" && n.Supera > 0 || n.Aspirante != "" && n.Mejora > n.Supera || n.Empeora && n.Mejora+n.Supera > 0 {
+		n.Aspirante == "" && n.Supera+n.Respaldo != 0 || n.Respaldo < 0 || n.Aspirante != "" && n.Mejora > n.Supera || n.Empeora && n.Mejora+n.Supera > 0 {
 		return Nota{}, errors.New("a la nota le falta algo o lleva un número imposible")
 	}
 	return n, nil

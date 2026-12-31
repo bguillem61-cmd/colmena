@@ -30,8 +30,8 @@ from decimal import ROUND_FLOOR
 from pathlib import Path
 
 FICHEROS = ("examen-grande.jsonl", "examen-grande.meta.json", "tareas.json", "respuestas/base/respuestas.jsonl", "respuestas/ensenado/respuestas.jsonl")
-CAMPOS = ("v", "red", "semana", "carrera", "apunte", "antes", "despues", "ronda", "examen", "donde", "mejora", "aspirante", "supera", "empeora")  # en este orden: solo hay una forma de escribir cada nota (interno/notas)
-QUIZA = ("antes", "aspirante", "supera", "empeora")  # sin valor, no se escriben
+CAMPOS = ("v", "red", "semana", "carrera", "apunte", "antes", "despues", "ronda", "examen", "donde", "mejora", "aspirante", "supera", "respaldo", "empeora")  # en este orden: solo hay una forma de escribir cada nota (interno/notas)
+QUIZA = ("antes", "aspirante", "supera", "respaldo", "empeora")  # sin valor, no se escriben
 
 
 class NoSale(ValueError):
@@ -141,9 +141,11 @@ def _corregir(filas: list[dict], cabeza: dict, ls: list[bytes]) -> dict:
     cien = lambda l, q: round(float(100 * F(sum(x[q] for x in l), len(l))), 2)
     r = {"cuenta": cabeza["cuenta"], "preguntas": len(dentro)}
     if cabeza.get("aspirante"):
-        # Tiene que superar a la IA de la red y también a lo que ha aprendido su carrera esta semana. Lo que traía de fábrica no es mejora suya. Si no se contestó aparte, partió de lo mismo que otra.
+        # Tiene que superar a la IA de la red y también a lo que ha aprendido su carrera esta semana. Lo que ya traía no es mejora suya: ni aquello de lo que partió, ni su modelo tal como es, por si partió de
+        # algo estropeado a propósito. Si no se contestó aparte, es lo mismo que contesta otra.
+        traia = [cabeza.get("partida_es") or "partida", *([cabeza.get("fabrica_es") or "fabrica"] if cabeza.get("antes") else [])]
         supera = min(bajo("red", "suya"), *([bajo("carrera", "suya")] if cabeza.get("de_la_red") else []), 100_000)
-        r |= {"mejora": min(supera, bajo(cabeza.get("partida_es") or "partida", "suya")), "supera": supera, "antes": cien(dentro, "red"), "despues": cien(dentro, "suya")}
+        r |= {"mejora": min(supera, *(bajo(q, "suya") for q in traia)), "supera": supera, "antes": cien(dentro, "red"), "despues": cien(dentro, "suya")}
         antes, despues = "red", "suya"
     else:
         r |= {"mejora": bajo("antes", "despues"), "antes": cien(dentro, "antes"), "despues": cien(dentro, "despues")}
@@ -193,7 +195,7 @@ def leer(b: bytes) -> dict | None:
         n = json.loads(b)
         bien = type(n) is dict and set(n) <= set(CAMPOS) and escribir(n) == b and n["v"] == 1 and all(type(n[k]) is int for k in ("semana", "ronda", "mejora"))
         bien = bien and 0 <= n["semana"] < 2**32 and 1 <= n["ronda"] < 2**64 and 0 <= n["mejora"] <= 100_000 and all(es_sha(n[k]) for k in ("carrera", "apunte", "despues", "examen", *(k for k in ("antes", "aspirante") if k in n)))
-        bien = bien and type(s := n.get("supera", 0)) is int and 0 <= s <= 100_000 and (n["mejora"] <= s if "aspirante" in n else not s) and n.get("empeora", True) is True and not ("empeora" in n and n["mejora"] + s)
+        bien = bien and type(s := n.get("supera", 0)) is int and 0 <= s <= 100_000 and type(p := n.get("respaldo", 0)) is int and 0 <= p < 2**63 and (n["mejora"] <= s if "aspirante" in n else not s + p) and n.get("empeora", True) is True and not ("empeora" in n and n["mejora"] + s)
         return n if bien and type(n["red"]) is str and type(n["donde"]) is str and len(n["donde"].encode()) <= 300 else None
     except (ValueError, KeyError, TypeError):
         return None

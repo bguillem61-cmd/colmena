@@ -75,9 +75,12 @@ func (m *conAspirantes) ella(nombre, pesos string, tarjeta int) aspirantes.Aspir
 }
 
 // nota aprobada de una semana. La de la IA de la red, si no se dice de quién.
-func (m *conAspirantes) nota(de string, semana uint32, mejora, supera int64, sabe []byte) notas.Nota {
+func (m *conAspirantes) nota(de string, semana uint32, mejora, supera int64, sabe []byte, respaldo ...int64) notas.Nota {
 	n := notas.Nota{V: 1, Red: m.red.Contratos.Liquidador, Semana: semana, Carrera: strings.Repeat("1", 64), Apunte: strings.Repeat("2", 64), Despues: m.poner(sabe), Ronda: 9, Examen: strings.Repeat("4", 64),
 		Donde: deFicheros + "/examen", Mejora: mejora, Aspirante: de, Supera: supera}
+	if len(respaldo) > 0 {
+		n.Respaldo = respaldo[0]
+	}
 	sha := m.poner(n.Fichero())
 	a := Accion{V: 1, Red: n.Red, Nota: &Nota{semana, sha, notas.Direccion(deFicheros, sha, de)}, Motivo: "la nota", Caduca: time.Unix(m.ahora()+1000, 0).UTC()}
 	m.fin[m.anunciar(a)] = 1 // hecha
@@ -129,6 +132,15 @@ func TestQueAspiranteGana(t *testing.T) {
 			m.nota(m.ella("una", pesos, 24).ID(), 1, 0, 7000, sabe)
 			m.nota(m.ella("dos", pesos, 16).ID(), 1, 0, 7001, sabe)
 			m.nota(m.ella("tres", pesos, 24).ID(), 1, 0, 6000, sabe)
+		}, "dos"},
+		{"copiar lo de otra no le quita el sitio", func(m *conAspirantes) { // lo aprendido es público: con enseñarle un poco más ya la supera. A la primera le enseñaron los de siempre
+			m.nota(m.ella("una", pesos, 24).ID(), 1, 0, 7000, sabe, 900)
+			m.nota(m.ella("copia", pesos, 24).ID(), 1, 0, 9000, sabe, 899)
+			m.nota(m.ella("sin nadie", pesos, 24).ID(), 1, 0, 30_000, sabe)
+		}, "una"},
+		{"el respaldo no basta si no la supera", func(m *conAspirantes) {
+			m.nota(m.ella("una", pesos, 24).ID(), 1, 0, 4999, sabe, 1_000_000)
+			m.nota(m.ella("dos", pesos, 24).ID(), 1, 0, 5000, sabe, 1)
 		}, "dos"},
 		{"la que más supera no cabe en una tarjeta de 24", func(m *conAspirantes) {
 			m.nota(m.ella("una", pesos, 24).ID(), 1, 0, 7000, sabe)
