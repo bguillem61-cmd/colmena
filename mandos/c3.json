@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798676846,
-   "modo": "ya",
-   "orden": "export PIDE=98676845711; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/ensena/registro.txt | cut -c1-260; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/ensena/ensenar/registro.txt | grep '\"'\"'^\\[ \\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -8 | cut -c1-400; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98676845711\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "418eba5533760fdd9e347cf9b42fc6b96176ceab949eefcd8e3bb5edca94ca2f"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798676908,
    "modo": "ya",
    "orden": "export PIDE=98676907714; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/ensena/ensenar/registro.txt | grep '\"'\"'^\\[ \\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -6 | cut -c1-400; nvidia-smi --query-gpu=memory.used,utilization.gpu,pcie.link.gen.current,pcie.link.width.current --format=csv,noheader; top -b -n1 | head -10 | tail -4; date -u' 30; python3 -c 'print(\"hecho 98676907714\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "4f5531b1ee33c449f0a005baaa6b318d2ec5d7ffb5d674f613d4c6bad63497f7"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798677217,
+   "modo": "ya",
+   "orden": "export PIDE=98677213596; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -5 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu,pcie.link.gen.current --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98677213596\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "7d56ec235088f50a0664b1f304382256bef5c70ec0fe261aff0a6be35dee54d0"
   }
  ]
 }
