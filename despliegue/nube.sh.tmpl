@@ -98,9 +98,13 @@ cat > /etc/systemd/system/red-paquetes.service <<'J'
 Description=Paquetes que necesita el servidor de la red
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=0
 [Service]
 Type=oneshot
 ExecStart=/opt/red/paquetes.sh
+# Sin libgomp1 la IA no arranca: se insiste hasta que esté, sin esperar a que alguien reinicie la máquina.
+Restart=on-failure
+RestartSec=300
 [Install]
 WantedBy=multi-user.target
 J

@@ -904,6 +904,8 @@ export const es = {
       tarjeta: "La tarjeta no se comparte. Para usar la IA en este ordenador, pausa. A la red puedes preguntarle siempre.",
       sinCarrera: "Ahora no hay ningún entrenamiento en marcha.",
       sinCarreraTexto: "Empiezo en cuanto salga uno. No hace falta que hagas nada.",
+      turno: "Espero mi turno para empezar.",
+      turnoTexto: "A los ordenadores nuevos se les da trabajo poco a poco, según se comprueba lo primero que hacen. No hace falta que hagas nada.",
       noPaga: "Por enseñar en este entrenamiento puede que no se den monedas: no lo han abierto los puestos de la red. Es el único que encuentro.",
       fases: {
         parado: "Pulsa «Enseñar» cuando quieras.",

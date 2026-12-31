@@ -193,8 +193,8 @@ python3 despliegue/ensayo.py orden
 python3 despliegue/ensayo.py mirar
 ```
 
-`orden` la da primero a un servidor. Solo si ese contesta bien desde fuera, a los otros dos. Tarda unos diez minutos, y casi todo es esperar sin que escriba nada: GitHub sigue dando la orden de antes hasta cinco
-minutos, y son dos órdenes seguidas. No hay que cortarla ni repetirla. `mirar` termina con «todo bien» o con la lista
+`orden` la da primero a un servidor. Solo si ese contesta bien desde fuera, a los otros dos. Tarda unos dos minutos. Si pasan más, no hay que cortarla ni repetirla: cuando un servidor no puede
+preguntar a GitHub cuál es la última, lee una copia que puede ser de hace cinco minutos, y son dos órdenes seguidas. `mirar` termina con «todo bien» o con la lista
 de avisos.
 
 - [ ] Dos carteras nuestras ayudan y cobran. `red cartera enviar` se niega y dice desde cuándo se podrá.

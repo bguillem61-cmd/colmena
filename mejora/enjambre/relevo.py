@@ -1013,8 +1013,9 @@ class MesaRelevo(ms.Mesa):
     # --- Repartir y recibir ---
 
     def _sitio(self, nombre: str) -> None:
-        """Los topes de quien no tiene historia. No es una puerta cerrada: es una cola. Un sitio se tiene mientras se trabaja: quien en tres pasos no entrega nada que enseñe algo lo pierde y
-        vuelve detrás de los demás, él y su red. Así nadie cierra la entrada a base de pedir."""
+        """Los topes de quien no tiene historia. No es una puerta cerrada: es una cola, por orden de llegada. Un sitio se tiene mientras se trabaja: quien en tres pasos no entrega nada que enseñe
+        algo lo pierde y vuelve detrás de los demás, él y su red. Así nadie cierra la entrada a base de pedir.
+        Cada red tiene `por_red` sitios asegurados. Detrás de una misma dirección puede haber un barrio o una universidad: de lo que las demás no estén pidiendo puede coger más, hasta la mitad."""
         d, ahora, red, paso = self._vista()[0], time.monotonic(), me.red_de(getattr(self.viene, "ip", "")), self.a["segundos"]
         historia = lambda q: d.cuentas.get(q, {}).get("buenos") or d.fuera(q)
         if historia(nombre) or not d.repasa:
@@ -1033,14 +1034,22 @@ class MesaRelevo(ms.Mesa):
         if nombre not in self.estrenos:
             yo = self.cola.setdefault(nombre, {"red": red, "desde": ahora}) if len(self.cola) < 5000 else {"red": red, "desde": ahora}
             yo["visto"] = ahora
-            if sum(x["red"] == red for x in self.estrenos.values()) >= self.r["por_red"]:
-                raise No(429, "ya hay otras cuentas sin historia en tu misma red: espera a que se compruebe lo suyo")
-            puesto = lambda q: (self.plantones.get(self.cola[q]["red"], 0), self.plantones.get(q, 0), self.cola[q]["desde"]) if q in self.cola else (1e9, 0, ahora)
-            libres = d.tope_nuevas() - sum(q not in d.cuentas for q in self.estrenos)
-            delante = Counter(self.cola[q]["red"] for q in self.cola if q not in d.cuentas and puesto(q) < puesto(nombre))
-            caben = Counter(x["red"] for x in self.estrenos.values())  # de cada red solo cuentan las que podrían entrar: mil cuentas esperando en una no quitan más sitio que dos
-            if nombre not in d.cuentas and sum(min(n, max(0, self.r["por_red"] - caben[r])) for r, n in delante.items()) >= libres:
-                raise No(429, "están entrando muchas cuentas nuevas a la vez: espera tu turno")
+            por, tope, hay = self.r["por_red"], d.tope_nuevas(), Counter(x["red"] for x in self.estrenos.values())
+            libres = tope - sum(q not in d.cuentas for q in self.estrenos)
+            de_mas = tope // 2 - por - sum(max(0, n - por) for n in hay.values())
+            seguros, sueltos = [], []  # quién pasa con un sitio de su red y quién con uno de los que sobran: mil cuentas esperando en una red no van delante de las dos primeras de otra
+            for q in sorted({**self.cola, nombre: yo}, key=lambda q: (self.plantones.get(self.cola.get(q, yo)["red"], 0), self.plantones.get(q, 0), self.cola.get(q, yo)["desde"])):
+                r = self.cola.get(q, yo)["red"]
+                (seguros if hay[r] < por else sueltos).append(q)
+                hay[r] += 1
+            nuevas = lambda l: sum(q not in d.cuentas for q in l)
+            if nombre in seguros:
+                pasa, espera = nuevas(seguros[:seguros.index(nombre)]) < libres, "están entrando muchas cuentas nuevas a la vez: espera tu turno"
+            else:
+                i = sueltos.index(nombre)
+                pasa, espera = i < de_mas and nuevas(seguros + sueltos[:i]) < libres, "ya hay otras cuentas sin historia en tu misma red: espera a que se compruebe lo suyo"
+            if not pasa and (nombre in sueltos or nombre not in d.cuentas):
+                raise No(429, espera)
             self.cola.pop(nombre, None)
             self.estrenos[nombre] = {"red": red, "desde": ahora, "paso": self.paso}
         self.estrenos[nombre]["visto"] = ahora

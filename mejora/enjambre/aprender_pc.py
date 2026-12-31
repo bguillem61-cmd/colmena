@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -224,10 +225,14 @@ def comprobado(gguf, trabajo) -> str:
 # --- Escribir ---
 
 
+SIN_MEMORIA = re.compile(r"out of memory|alloc|no se puede abrir lo aprendido|no cabe", re.I)
+
+
 class EscritorLlama:
     """Se usa como `escribir.Escritor`. Cada `escribir` abre el motor, contesta todo y lo cierra: con sus bibliotecas (motor_llama.py) o, si eso falla, con su servidor."""
 
-    FIJO, FIJO_SERVIDOR = 22.0e9, 22.4e9  # lo que ocupa en la tarjeta el fichero sin la tabla de entrada, más sus cuentas: medido en una RTX 3090 y una 5090, con 0,3 GB de margen
+    FIJO, FIJO_SERVIDOR = 22.5e9, 22.9e9  # lo que ocupa en la tarjeta el fichero sin la tabla de entrada, más sus cuentas (21,7 en una RTX 3090 y una 5090) y 0,8 GB de margen.
+    # Con 0,3 no bastaba: el 31-12-2026, en seis RTX 3090, el escritor se quedó sin memoria en uno de cada cinco lotes, y volver a abrirlo cuesta más que escribir cuatro menos a la vez.
     POR_FICHA, POR_RANURA = 21000, 80e6  # la memoria de cada respuesta: la de atención normal, por ficha, y la de atención lineal, fija
     FIJO_FUERA, FILAS_FUERA = 3.3e9, 8  # lo mismo, sin los especialistas; y las respuestas a la vez, que con ellos fuera cunden menos
 
@@ -333,7 +338,7 @@ class EscritorLlama:
             print(f"el escritor rápido ha acabado con {c} ({porque}); faltan {r.count(None)} respuestas", flush=True)
             if c == OTRA_VERSION:
                 break
-            if not hechas:
+            if not hechas or SIN_MEMORIA.search(porque):  # con las mismas a la vez volvería a pasar
                 self._menos()
         self.rapido, self.filas = False, max(1, self.filas * 5 // 6)  # el servidor ocupa algo más
         print("se sigue con el servidor del motor", flush=True)

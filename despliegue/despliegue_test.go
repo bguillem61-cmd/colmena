@@ -198,6 +198,9 @@ func TestPrimerArranque(t *testing.T) {
 	if x := regexp.MustCompile(`(?s)> /opt/red/paquetes\.sh <<'J'\n(.*?)\nJ\n`).FindString(s); strings.Count(s, "apt-get") != 1 || !strings.Contains(x, "apt-get") || !strings.Contains(x, "timeout") {
 		t.Error("los paquetes solo se bajan en su propio guion, por detrás y con un plazo")
 	}
+	if x := regexp.MustCompile(`(?s)> /etc/systemd/system/red-paquetes\.service <<'J'\n(.*?)\nJ\n`).FindString(s); !strings.Contains(x, "\nRestart=on-failure\n") || !strings.Contains(x, "\nStartLimitIntervalSec=0\n") {
+		t.Error("si no puede bajarlos, tiene que insistir: sin libgomp1 la IA no arranca")
+	}
 	servicio := regexp.MustCompile(`(?s)> /etc/systemd/system/red\.service <<'J'\n(.*?)\nJ\n`).FindString(s)
 	for _, x := range []string{"LimitCORE=0", "MemorySwapMax=0"} {
 		if i := strings.Index(servicio, "\n"+x+"\n"); i < strings.Index(servicio, "[Service]") {

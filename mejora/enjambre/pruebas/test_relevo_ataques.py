@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import urllib.request
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -247,7 +248,6 @@ class Entretiene:
 
 def test_decir_que_ya_lo_tiene_sin_estar_en_la_cadena_es_decir_que_no(monkeypatch):
     """Una mesa podía callarse para siempre lo de alguien contestando «ya lo tenía», sin recibo. Y «ahora no puedo» solo es un «no» si lo repite."""
-    from types import SimpleNamespace
     monkeypatch.setattr(rl, "pega", lambda *_: "")
     cad, x, mandados = SimpleNamespace(mandato=0, paso=7, ids={}, repasados=set()), pq.sobre({"equipo": "0x1"}, b""), []
 
@@ -1246,3 +1246,70 @@ def test_un_lote_que_no_se_puede_firmar_no_para_al_equipo(sitio, tmp_path):  # n
     e.e.subidor.cola.put(pq.sobre(cab | {"bytes": 0}, pq.empaquetar(g, 8)))
     e.e.subidor.cola.join()
     assert len(e.e.mios) == 1 and next(iter(e.e.mios.values()))["acuse"]
+
+
+class CadenaFalsa:
+    """Lo que mira `_sitio` de una cadena: tantas cuentas con historia, y nada más."""
+    repasa, esperan, juicios = True, {}, {}
+
+    def __init__(self, veteranas):
+        self.cuentas = {f"vieja{i}": {"buenos": 1} for i in range(veteranas)}
+
+    def fuera(self, q):
+        return ""
+
+    def tope_nuevas(self):
+        return max(8, len(self.cuentas) // 2)
+
+    def a_prueba(self, q):
+        return False
+
+
+def test_un_barrio_entero_detras_de_una_misma_direccion(sitio):  # noqa: F811
+    """Veinticinco personas que comparten dirección de internet. Entraban de dos en dos, cada dos pasos o tres y en cualquier orden: con pasos de un cuarto de hora, la última esperaba seis horas."""
+    a = sitio.crear(silencio=30.0, relevo={"por_red": 2, "nuevas": 8})
+    m, dentro = a.mesa, lambda red: [q for q in m.estrenos if q.startswith(red)]
+    a.apagar()
+
+    def pide(q):
+        """La red de cada cuenta es su primera letra."""
+        m.viene.ip = f"{ord(q[0])}.1.1.1"
+        try:
+            m._sitio(q)
+        except rl.No as e:
+            assert e.codigo == 429
+            return False
+        return True
+
+    def de_nuevo(veteranas):
+        d = CadenaFalsa(veteranas)
+        m.estrenos, m.cola, m.plantones, m._vista = {}, {}, {}, lambda: (d,)
+        return d
+    barrio = [f"b{i:02d}" for i in range(25)]
+    # La red ya es grande: caben todas a la vez, y todavía queda sitio para otros.
+    de_nuevo(100)
+    assert all(map(pide, barrio)) and all(map(pide, [f"{r}0" for r in "cdefghijklmnopqrstuvwxy"]))
+    # La red acaba de empezar: la mitad de los ocho sitios, y la otra mitad es para los demás, lleguen cuando lleguen.
+    d = de_nuevo(0)
+    assert [q for q in barrio if pide(q)] == barrio[:4] and not any(map(pide, barrio[4:]))
+    assert pide("c0") and pide("c1") and not pide("c2") and pide("d0") and pide("e0") and not pide("f0")
+    # Se comprueba lo de esas cuatro, y quedan cuatro sitios. Uno es para la f, que espera. En los otros tres entran las que llegaron antes, aunque pregunten las últimas.
+    d.cuentas |= {q: {"buenos": 1} for q in barrio[:4]}
+    assert [q for q in reversed(barrio[4:]) if pide(q)][::-1] == barrio[4:7] == sorted(dentro("b")) and pide("f0")
+    # Primero van las dos primeras de cada dirección: mil de una no tapan a nadie.
+    de_nuevo(0)
+    assert sum(map(pide, [f"b{i}" for i in range(1000)])) == 4 and all(map(pide, ("c0", "d0", "e0", "f0"))) and not pide("g0")
+
+
+def test_a_quien_espera_turno_se_le_dice_y_no_pregunta_cada_segundo():
+    """Ponía «me pongo al día con los demás» durante toda la cola, y cada uno preguntaba cada segundo y medio: con cien esperando, la mesa gastaba en decir que no medio procesador."""
+    fases, esperas = [], []
+    cad = SimpleNamespace(solo_repasos=False, fin=False, manda="m", es=[1])
+
+    def pedir(*_, **__):
+        raise eq.Rechazado(429, "espera tu turno")
+    x = SimpleNamespace(guia=SimpleNamespace(repaso=lambda: None, cad=cad, tramposas=set(), con_historia=lambda: False), pedir=pedir, _reparto=dict, _propios=lambda n: None, conf={"ajustes": {"segundos": 900.0}},
+                        estado=SimpleNamespace(fase=lambda *a: fases.append(a)), parar=SimpleNamespace(wait=esperas.append))
+    with pytest.raises(eq.Rechazado):
+        ec.LineaCuenta._huecos(x, 3)
+    assert fases == [("esperando", "turno")] and esperas == [15.0]
