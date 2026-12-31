@@ -795,7 +795,7 @@ class Prueba:
             m = s.viva(i)
             print(f"        {i} ({m.empresa}): contesta a los {s.vigia.tras(m, m.encendida)} s de volver a encenderse", flush=True)
         if s.a.lleno:  # lo demás ya lo miran las otras pasadas
-            s.en_la_red(c)
+            s.lleno_y_agrandado(s.a.solo) if s.a.solo else s.en_la_red(c)
             return s.fin()
         s.por_dentro(list(c["servidores"]))
         s.cortafuegos(list(c["servidores"]))
@@ -913,6 +913,24 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
         print(f"        b: {time.time() - t:.0f} s entre pedirlo y que vuelva a contestar", flush=True)
         s.mira_el_conjunto("y sigue con sus puestos")
 
+    LLENA = "dd if=/dev/zero of=/lleno.2 bs=1M status=none; dd if=/dev/zero of=/lleno.3 bs=4k status=none; sync; df -k / | tail -1"
+    CRECER = "df -m / | tail -1; cloud-init status --long; grep -iE 'growpart|resizefs|No space' /var/log/cloud-init.log | tail -25; journalctl -b --no-pager -u red-crece -u cloud-init -u cloud-init-local | tail -30; lsblk"
+
+    def lleno_y_agrandado(s, i):
+        """Con el disco lleno del todo, también lo que Ubuntu aparta para el administrador: ¿arranca? Y el único remedio que tiene la dueña, que es agrandarlo, ¿funciona así?"""
+        m = s.viva(i)
+        print("        " + m.mira("n=$(( $(df -k --output=avail / | tail -1) - 1500000 )); fallocate -l ${n}K /lleno; " + s.LLENA, 100), flush=True)
+        m.apagar(False)
+        m.encender()
+        vuelve = espera(lambda: s.vigia.tras(m, m.encendida), 150)
+        paso(f"{i}: con el disco lleno del todo, después de un corte de luz arranca igual", vuelve, m.mira("systemctl status red --no-pager; journalctl -b -u red --no-pager | tail -20"))
+        di(f"{i}, lleno del todo: contesta a los {vuelve} s de encenderse")
+        ok, dice = s.nube("agrandar", i, {"c": "vc2-1c-2gb", "b": "g6-standard-1"}[i])
+        print("          " + dice.strip().replace("\n", "\n          "), flush=True)
+        tam = m.mira("df -m --output=size,avail / | tail -1").split()
+        paso(f"nube.py agrandar {i}, con el disco lleno del todo: vuelve y tiene el sitio nuevo", ok and int(tam[0]) > 45000 and int(tam[1]) > 20000, f"{dice}\n{tam}\n" + m.mira(s.CRECER))
+        print("          " + m.mira(s.CRECER).replace("\n", "\n          "), flush=True)
+
     def lo_peor(s):
         """A c se le llena el disco entero y a b la memoria, por algo de fuera del programa. En una máquina de verdad no se puede entrar a borrar nada: lo que queda es lo que hagan ellos solos y «nube.py agrandar»."""
         a, b, c = (s.viva(i) for i in "abc")
@@ -932,14 +950,13 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
 
         def siguen(que, t, *ms): paso(f"{que}: los otros dos no fallan ni un segundo", not any(ok is False for m in ms for x, ok in s.vigia.cambios[m.id] if x > t), [(m.nombre, sale(m, t)) for m in ms])
         llena = lambda hasta: f"n=$(( $(df -k --output=size / | tail -1) * {hasta} / 100 - $(df -k --output=used / | tail -1) )); [ $n -gt 0 ] && fallocate -l ${{n}}K /lleno; df -m / | tail -1"
-        entero = "dd if=/dev/zero of=/lleno.2 bs=1M status=none; dd if=/dev/zero of=/lleno.3 bs=4k status=none; sync; df -k / | tail -1"
         # 1. El disco: primero, a tres cuartos.
         print("        c: " + c.mira(llena(80)), flush=True)
         dice = avisos("con el disco de c al 80 %")
         paso("con el disco al 80 %, «mirar» da la orden exacta para agrandarlo", "c: SE QUEDA SIN DISCO: usa el 8" in dice and "python3 despliegue/nube.py agrandar c vc2-1c-2gb" in dice, dice)
         # 2. Lleno del todo, también lo que Ubuntu aparta para el administrador.
         t = time.time()
-        print("        c: " + c.mira(entero, 100), flush=True)
+        print("        c: " + c.mira(s.LLENA, 100), flush=True)
         time.sleep(200)
         cuenta("c, con el disco lleno del todo", c, t)
         siguen("c con el disco lleno", t, a, b)
@@ -953,7 +970,7 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
         s.mira_el_conjunto("al hacer sitio en el disco de c, otra vez los tres con sus nueve puestos")
         # 4. Lleno otra vez, y se reinicia así: como si se pusieran los parches o se fuera la luz.
         c.mira(llena(80))
-        c.mira(entero, 100)
+        c.mira(s.LLENA, 100)
         t = time.time()
         c.apagar(False)
         c.encender()
@@ -964,7 +981,7 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
         ok, dice = s.nube("agrandar", "c", "vc2-1c-2gb")
         print("          " + dice.strip().replace("\n", "\n          "), flush=True)
         tam = c.mira("df -m --output=size,avail / | tail -1").split()
-        paso("nube.py agrandar c, con el disco lleno del todo: vuelve y tiene el sitio nuevo", ok and int(tam[0]) > 48000 and int(tam[1]) > 25000, f"{dice}\n{tam}\n" + c.mira("cloud-init status --long; grep -iE 'growpart|resizefs|No space' /var/log/cloud-init.log | tail -25; tail -15 /var/log/cloud-init-output.log; lsblk"))
+        paso("nube.py agrandar c, con el disco lleno del todo: vuelve y tiene el sitio nuevo", ok and int(tam[0]) > 48000 and int(tam[1]) > 25000, f"{dice}\n{tam}\n" + c.mira(s.CRECER))
         s.mira_el_conjunto("con c ya agrandada, los tres con sus nueve puestos")
         # 6. La memoria de b: primero, un programa cualquiera que se la va quedando y no la suelta.
         traga = lambda deja, protegido: f"""cat > /root/traga.py <<'P'

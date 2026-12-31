@@ -108,6 +108,14 @@ RestartSec=300
 [Install]
 WantedBy=multi-user.target
 J
+# Si la empresa agranda el disco, Ubuntu ocupa solo el sitio nuevo al encenderse. Pero antes escribe en él, y lleno del todo no puede: justo cuando hace falta. Esto lo hace sin escribir.
+cat > /opt/red/crece.sh <<'J'
+#!/bin/bash
+r=$(findmnt -no SOURCE /); d=$(lsblk -no PKNAME "$r" | head -1); n=$(cat "/sys/class/block/${r##*/}/partition")
+[ "$d" ] && [ "$n" ] && growpart "/dev/$d" "$n"; resize2fs "$r"
+J
+chmod 0755 /opt/red/crece.sh
+printf '[Unit]\nBefore=red.service\n[Service]\nType=oneshot\nTimeoutStartSec=60\nTemporaryFileSystem=/tmp\nExecStart=/opt/red/crece.sh\n[Install]\nWantedBy=multi-user.target\n' > /etc/systemd/system/red-crece.service; systemctl enable red-crece.service
 command -v nft >/dev/null || /opt/red/paquetes.sh
 # 80 y 443, y 8080 para la mesa de la carrera en la que se enseña al modelo, que va por http y con su número. Sin entrada remota.
 # Algunas empresas traen puesto su propio cortafuegos (ufw) con solo la entrada remota abierta. Al reiniciar se cargaría
