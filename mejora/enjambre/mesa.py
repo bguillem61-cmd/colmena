@@ -36,6 +36,7 @@ import numpy as np
 from entrenar import filtro, modelos
 from entrenar import formatos as fo
 
+from . import firmas
 from . import paquetes as pq
 from . import ventana
 from .ventana import No
@@ -617,7 +618,7 @@ class Mesa(ventana.Carpeta):
     def escribir(self, ruta: str, q: dict, nombre: str, cuerpo: bytes) -> dict:
         self._es_esta(q)
         if ruta == "/huecos":
-            return self.pedir_huecos(nombre, int(json.loads(cuerpo)["cuantos"]))
+            return self.pedir_huecos(nombre, int(firmas.leer_json(cuerpo)["cuantos"]))
         if ruta == "/aporte":
             return self.aportar(nombre, *pq.abrir_sobre(cuerpo))
         if ruta == "/repaso":
@@ -628,7 +629,7 @@ class Mesa(ventana.Carpeta):
                 if ruta == "/adios":  # dice con qué añadido se queda: así se ve que todos acaban con el mismo
                     q["visto"] = -1e9
                     self.callados.add(nombre)
-                    self._suceso("adios", nombre, **{k: v for k, v in json.loads(cuerpo).items() if k in ("con", "huella")})
+                    self._suceso("adios", nombre, **{k: v for k, v in firmas.leer_json(cuerpo).items() if k in ("con", "huella")})
             return {"paso": self.paso, "fin": self.fin}
         return super().escribir(ruta, q, nombre, cuerpo)
 

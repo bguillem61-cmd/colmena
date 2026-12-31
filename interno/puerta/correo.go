@@ -625,6 +625,9 @@ func (c *correo) oir(esta cual, n int) {
 	}
 }
 
+// porTrozo es lo que ocupa cada uno aunque venga vacío. Sin contarlo, unos equipos que mandaran miles sin nada dentro ocupaban lo que quisieran sin gastar su parte.
+const porTrozo = 48
+
 func (c *correo) sumar(de pregunta, cu enlace.CuerpoTrozos, ahora time.Time) (int, error) {
 	nodo, q := de.nodo, c.preguntas[de.cual()]
 	if q == nil {
@@ -685,10 +688,11 @@ func (c *correo) sumar(de pregunta, cu enlace.CuerpoTrozos, ahora time.Time) (in
 			break
 		}
 		tam := int64(len(t.Ct))
-		if tam > enlace.MaxCuerpo || q.bytes+tam > enlace.MaxBytesFlujo {
+		if tam > enlace.MaxCuerpo || q.bytes-porTrozo*int64(len(q.trozos))+tam > enlace.MaxBytesFlujo {
 			c.fallar(q, "demasiado_larga", ahora)
 			return len(q.trozos), &enlace.Fallo{Estado: http.StatusRequestEntityTooLarge, Codigo: "tamano", Detalle: "La respuesta es demasiado larga."}
 		}
+		tam += porTrozo
 		if !c.cabe(q, tam) {
 			c.fallar(q, "demasiado_larga", ahora)
 			return len(q.trozos), sinSitio()

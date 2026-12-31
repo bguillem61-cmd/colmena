@@ -18,6 +18,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"colmena/interno/sobre"
 )
 
 // ErrInterna: una dirección que ningún programa de la red debe visitar por encargo de otro.
@@ -322,7 +324,8 @@ func Interpretar(estado int, cab http.Header, b []byte, destino any) error {
 		if estado == http.StatusNoContent {
 			return nil
 		}
-		if err := json.Unmarshal(b, destino); err != nil {
+		// Las puertas preguntan a otras que no conocen. Una que contestaba dos megas de ceros, cuatro KB por la línea, hacía ocupar 150 al leerlos.
+		if sobre.DeMas(b) || json.Unmarshal(b, destino) != nil {
 			return errors.New("respuesta ilegible del servidor")
 		}
 	}

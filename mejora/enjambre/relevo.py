@@ -46,6 +46,7 @@ from entrenar import formatos as fo
 from . import cadena as ca
 from . import cuentas as cu
 from . import equipo as eq
+from . import firmas
 from . import mesa as ms
 from . import mesas as me
 from . import paquetes as pq
@@ -1710,22 +1711,22 @@ class MesaRelevo(ms.Mesa):
             if ruta == "/mesa":
                 donde = lambda: {q: x["url"] for q, x in list(self.mesas.por.items())}
                 antes = donde()
-                if self.mesas.apuntar(json.loads(cuerpo), self.cad.pesos()) and donde() != antes:  # si solo lo renueva, no: se estarían saludando las dos sin parar
+                if self.mesas.apuntar(firmas.leer_json(cuerpo), self.cad.pesos()) and donde() != antes:  # si solo lo renueva, no: se estarían saludando las dos sin parar
                     self.avisado = 0.0  # que ella también sepa de mí
                     self.despierta.set()  # y a ver si se puede entrar en la suya
                 return {"mesas": self.mesas.anuncios(self.cuenta.dir), "entro": self.mesas.entro(nombre)}
             if ruta == "/voto":
-                return self.recibir_voto(json.loads(cuerpo))
+                return self.recibir_voto(firmas.leer_json(cuerpo))
             if ruta == "/queja":
                 with self.ojo:
-                    return {"nueva": self._apuntar_queja(json.loads(cuerpo))}
+                    return {"nueva": self._apuntar_queja(firmas.leer_json(cuerpo))}
             if ruta == "/tienes":  # de lo que tengo sin apuntar, otra vez el recibo: el primero pudo perderse por el camino
                 with self.ojo:
-                    ids = [i for i in json.loads(cuerpo)["ids"] if type(i) is str][:200]
+                    ids = [i for i in firmas.leer_json(cuerpo)["ids"] if type(i) is str][:200]
                     de = {x["suyo"]["id"]: (x["suyo"]["cuenta"], {}) for x in self.aportes} | {r["id"]: (r["por"], {"repasa": r["de"]}) for r in self.dichos}
                     return {"faltan": [i for i in ids if i not in de and i not in self.cad.ids and i not in self.cad.repasados], "acuses": [self._acuse(i, de[i][0], **de[i][1]) for i in ids if i in de] if self.mando else []}
             if ruta == "/tengo":
-                n = self.cad.sitios.get(json.loads(cuerpo)["ultimo"], 0)
+                n = self.cad.sitios.get(firmas.leer_json(cuerpo)["ultimo"], 0)
                 if n and nombre != self.cuenta.dir:
                     self._copiada(nombre, n)
                 return {"bien": bool(n)}
@@ -1734,7 +1735,7 @@ class MesaRelevo(ms.Mesa):
                     if nombre in self.equipos:
                         self.equipos[nombre]["visto"] = -1e9
                         self.callados.add(nombre)
-                        self._suceso("adios", nombre, **{k: v for k, v in json.loads(cuerpo).items() if k in ("con", "huella")})
+                        self._suceso("adios", nombre, **{k: v for k, v in firmas.leer_json(cuerpo).items() if k in ("con", "huella")})
                 return {"paso": self.paso, "fin": self.fin}
             if ruta == "/huecos" and self.fin:
                 return {"fin": True, "paso": self.paso, "huecos": [], "repaso": None}

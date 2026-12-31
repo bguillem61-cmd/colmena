@@ -171,6 +171,13 @@ type Asiento struct {
 	pares   *enlace.Servidores // los nueve puestos, los lleve quien los lleve
 	limite  *porIP
 	cuotas  cuotas
+	esperan struct { // ver esperados
+		mu    sync.Mutex
+		turno uint64
+		epoca uint32
+		n     int64
+	}
+	porDia  cuotas // las altas de cada DIA
 	disco   discoVisto
 	cuar    *cuarentena
 	copias  *copias

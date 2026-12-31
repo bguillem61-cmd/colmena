@@ -444,10 +444,14 @@ servidores no podría cambiar nada mientras el tercero funcione.
    red silla accion redactar pago --red RED --a 0x… --monedas 1200,5 --motivo "…"
    red silla accion redactar vigencia --red RED --campana C --manifiesto M --banco B --motivo "…" \
        --direccion https://raw.githubusercontent.com/CUENTA/REPOSITORIO/ordenes/vigencias/1
+   red silla accion redactar version --red RED --ficha dist/version.json --motivo "…" \
+       --direccion https://…/version.json      # el programa nuevo para la gente, aprobado por los puestos: docs/publicar-una-version.md
    ```
 
    `RED` es `$RED_SECRETOS/despliegue/red-PERFIL.json`. Con esa `--direccion`, los ficheros de la vigencia los publica la propia orden. Para hacer dos trabajos a la vez con el mismo modelo:
    `--campana C1,C2 --banco B1,B2 --factor 1000,500`. Con ese `--factor`, los puntos del segundo valen la mitad. Lo aprobado no se puede borrar ni corregir: se arregla con otra vigencia.
+   Para una versión, los paquetes y su ficha tienen que estar ya publicados: antes de firmar, cada servidor los baja y los comprueba, unos 240 MB. Su número tiene que ser más alto que el que tiene la gente, o su programa
+   no la ofrecerá.
 2. **La dueña lee la explicación y dice que sí.**
 3. `ensayo.py orden --permitir puesto-9.json` (se puede repetir la opción). Sus puestos la comprueban y la firman en unos minutos.
 4. `red silla accion ver puesto-9.json --red RED` dice quién ha firmado y, si alguno no, por qué.

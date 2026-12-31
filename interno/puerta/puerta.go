@@ -8,6 +8,7 @@ package puerta
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/rand"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -140,6 +141,7 @@ type Puerta struct {
 	l       Limites
 	red     string // dirección del contrato, en minúsculas
 	dir     string
+	sal     [16]byte // de las marcas (enlace.Marca): otra cada vez que se arranca, y no sale de aquí
 	sil     *sillas.Seguidor
 	puestos enlace.Titulares // el mismo sil: con él se comprueban los acuses
 	desde   time.Time
@@ -189,6 +191,7 @@ func Nuevo(c Config) (*Puerta, error) {
 		return nil, errors.New("red.json no dice cuál es el contrato Liquidador")
 	}
 	p := &Puerta{c: c, red: red, dir: sobre.Dir(crypto.PubkeyToAddress(c.Clave.PublicKey)), sil: c.Sillas, cerrada: make(chan struct{})}
+	rand.Read(p.sal[:])
 	if p.sil == nil {
 		var err error
 		if p.sil, err = sillas.Fijas(c.Red); err != nil {

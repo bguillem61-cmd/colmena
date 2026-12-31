@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -415,5 +416,52 @@ func TestPagina(t *testing.T) {
 	}
 	if r = ir("/no"); r.Header.Get("Content-Type") != "text/plain; charset=utf-8" {
 		t.Fatal(r.Header)
+	}
+}
+
+// A los puestos se les dice de qué red llega cada trabajo con una marca: la misma para la misma red, para que repartan el sitio de los nuevos, y nada que diga cuál es.
+func TestLaMarcaDeQuienEntrega(t *testing.T) {
+	red := falsos.NuevaRed(1, 200, 2, 20)
+	var mu sync.Mutex
+	vistas := map[string]bool{}
+	apunta := publico(func(c *Config) {
+		for i, h := range c.Puestos {
+			c.Puestos[i] = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/v1/objetos" {
+					mu.Lock()
+					vistas[r.URL.Query().Get("de")] = true
+					mu.Unlock()
+				}
+				h.ServeHTTP(w, r)
+			})
+		}
+	})
+	entrega := func(x *prueba, dir string) string {
+		t.Helper()
+		b, _ := json.Marshal(enlace.ConSobre{Sobre: x.alta(4, x.p.turno()+2)})
+		if n, d := x.desde(dir, "/v1/objetos?de=0123456789abcdef", b, false); n != http.StatusOK { // lo que diga quien entrega no llega a los puestos
+			t.Fatal(n, d)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if len(vistas) != 1 {
+			t.Fatalf("a unos puestos se les dice una cosa y a otros otra: %v", vistas)
+		}
+		for m := range vistas {
+			clear(vistas)
+			return m
+		}
+		return ""
+	}
+	x := montar(t, red, apunta)
+	una, vecina, otra, seis, misma := entrega(x, "203.0.113.5:1"), entrega(x, "203.0.113.77:2"), entrega(x, "198.51.100.5:1"), entrega(x, "[2001:db9:1:2::3]:1"), entrega(x, "[2001:db9:1:ffff::9]:1")
+	if !enlace.EsMarca(una) || una != vecina || una == otra || seis != misma || seis == una || una == "0123456789abcdef" {
+		t.Errorf("marcas: %q %q %q %q %q", una, vecina, otra, seis, misma)
+	}
+	if m := entrega(x, "127.0.0.1:1"); m != "" {
+		t.Errorf("lo de la propia máquina lleva marca: %q", m)
+	}
+	if m := entrega(montar(t, red, apunta), "203.0.113.5:1"); m == una || !enlace.EsMarca(m) {
+		t.Error("dos puertas le ponen a la misma red la misma marca: se podría saber cuál es probando todas")
 	}
 }

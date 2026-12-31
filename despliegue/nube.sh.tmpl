@@ -136,7 +136,8 @@ J
 # De una en una: si se nombra junto a las demás una que no existe, systemctl no quita ninguna. Tapadas, no las vuelve a encender una actualización.
 for u in ssh.socket ssh.service sshd.service; do systemctl disable --now $u || true; systemctl mask $u || true; done
 systemctl enable --now nftables; nft -f /etc/nftables.conf
-{ echo 'net.core.somaxconn=4096'; echo 'net.ipv4.tcp_max_syn_backlog=8192'; } > /etc/sysctl.d/90-red.conf; sysctl -q --system || true
+# Si el sistema entero se cuelga, que se reinicie solo a los 10 segundos: si no, se queda parado hasta que alguien lo reinicia desde la página de la empresa.
+{ echo 'net.core.somaxconn=4096'; echo 'net.ipv4.tcp_max_syn_backlog=8192'; echo 'kernel.panic=10'; } > /etc/sysctl.d/90-red.conf; sysctl -q --system || true
 # Con poca memoria hace falta un sitio aparte en el disco. Vultr ya trae el suyo, de 2,4 GB: con dos se perdería un giga.
 # Y Ubuntu aparta para el administrador la vigésima parte del disco, que aquí es más de un giga y no lo usa nadie: con la centésima basta.
 tune2fs -m 1 "$(findmnt -no SOURCE /)" || true

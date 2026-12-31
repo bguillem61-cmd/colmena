@@ -3,13 +3,16 @@
 package contestadores
 
 import (
+	"colmena/interno/puerta/enlace"
 	"context"
 	"crypto/ecdsa"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -958,5 +961,23 @@ func TestLosFalsosNoTapanALosDemas(t *testing.T) {
 	}
 	if g.conocer(enCadena, []string{"https://registro.example.org"}) != 1 || g.conocer(dicha, []string{"https://una-mas.example.org"}) != 0 || len(g.Puertas()) != maxConocidas {
 		t.Fatal(len(g.Puertas()))
+	}
+}
+
+// Cualquiera puede decir que tiene una puerta, y a las que se conocen se les pregunta cada minuto. Una que conteste dos megas de ceros, cuatro KB por la línea, no puede hacer ocupar cientos de megas.
+func TestUnaPuertaQueContestaCerosNoLlenaLaMemoria(t *testing.T) {
+	for _, x := range []string{"0,", "{},", "null,"} {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			io.WriteString(w, `{"puertas":[],"contestadores":[`+strings.Repeat(x, (MaxRespuesta-100)/len(x))+`0]}`)
+		}))
+		l := NuevaLista(Config{Red: perfil.Red{Perfil: perfil.Perfiles["local"]}, HTTP: enlace.NuevoHTTP(true)})
+		var antes, luego runtime.MemStats
+		runtime.ReadMemStats(&antes)
+		err := l.copiarDe(t.Context(), s.URL, "")
+		runtime.ReadMemStats(&luego)
+		s.Close()
+		if pide := luego.TotalAlloc - antes.TotalAlloc; err == nil || pide > 40<<20 {
+			t.Errorf("con %q pide %d MB: %v", x, pide>>20, err)
+		}
 	}
 }

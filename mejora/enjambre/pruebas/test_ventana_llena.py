@@ -1,5 +1,6 @@
 """Una mesa la puede llamar cualquiera, y tiene que aguantar que le manden sin parar: ni la memoria ni las conexiones se las lleva quien no ha hecho nada."""
 
+import base64
 import http.client
 import json
 import select
@@ -15,6 +16,7 @@ from test_relevo import sitio  # noqa: F401
 
 from enjambre import cuentas as cu
 from enjambre import equipo_cuenta as ec
+from enjambre import firmas
 from enjambre import mesas as me
 from enjambre import paquetes as pq
 from enjambre import relevo as rl
@@ -560,3 +562,24 @@ def test_punto_a_trozos():
     pq.punto(a, b, 1000)
     assert tracemalloc.get_traced_memory()[1] < 60_000
     tracemalloc.stop()
+
+
+def test_un_mensaje_lleno_de_nada_no_llena_la_memoria(puesta):
+    """Cada «{}» son tres letras y 72 bytes de memoria. Con sesenta megas de ellos, una cuenta recién inventada dejaba a una mesa de 228 MB con 1.797."""
+    ident, k, para = puesta.mesa.conf["id"], cu.Cuenta.nueva(), puesta.cuenta.dir
+    nada = b'{"ids":[],"x":[' + b"{}," * (12 * MB // 3) + b"0]}"
+    casos = [("/tienes", nada), ("/huecos", nada.replace(b'"ids":[]', b'"cuantos":1')), ("/aporte", len(nada).to_bytes(4, "little") + nada),
+             ("/queja", json.dumps({"t": "enjambre/queja", "c": base64.urlsafe_b64encode(nada).rstrip(b"=").decode(), "f": "0x" + "0" * 130}).encode())]
+    for ruta, b in casos:
+        ruta += f"?c={ident}"
+        c = empieza(puesta, ruta, len(b), k.cabeceras(ident, "POST", ruta, b, para))
+        tracemalloc.start()
+        c.send(b)
+        assert dice(c) == 400, ruta
+        assert tracemalloc.get_traced_memory()[1] < 6 * len(b), ruta
+        tracemalloc.stop()
+    # Lo de verdad pasa: un aporte de los más grandes que caben en un lote, y una lista de apuntes.
+    respuestas = [{"e": "x", "r": [{"f": [12345] * 1024, "w": 1, "x": "eog"} for _ in range(8)]} for _ in range(40)]
+    lista = {"apuntes": [{"t": "enjambre/paso", "c": "e" * 300, "f": "0x" + "0" * 130}] * 30_000}
+    for x in ({"grupos": respuestas}, lista, {"unidades": [["0x" + "a" * 40, 123456]] * 300_000}):
+        assert firmas.leer_json(json.dumps(x, separators=(",", ":")).encode()) == x
