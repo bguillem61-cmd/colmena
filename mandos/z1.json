@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798698270,
-   "modo": "ya",
-   "orden": "export PIDE=98698270181; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza cont3 -- bash cont3.sh; python3 -c 'print(\"hecho 98698270181\")'",
-   "paquete": "mandos/z1-1798698270.tgz",
-   "sha": "721a96167135bc9a95c0a6b48eae21208f76b99ac6d2306e058d25d60706ffc3",
-   "firma": "fb4a4e627fc0a05a2c2b253b859056d0bbf5fe38b346db5a4dc0cb791ba19da1"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798698289,
    "modo": "ya",
    "orden": "export PIDE=98698286589; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in $(seq 25); do curl -s -o /dev/null -m 5 -w '\"'\"'%{http_code}:%{time_total} '\"'\"' http://142-126-82-146.sslip.io:35167/config; sleep 1; done' 170; python3 -c 'print(\"hecho 98698286589\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "8ae0861c1bd5b431a72af8297c53bcb67353f1caf106d5d50c76bd676ee50d06"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798698781,
+   "modo": "ya",
+   "orden": "export PIDE=98698781126; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/sigue.log | iconv -c -t ascii//TRANSLIT; grep -a \"MANDO\\|paso 2[4-9]\\|paso 3\" /w/mesa/mesas/registro.txt | tail -6 | iconv -c -t ascii//TRANSLIT | cut -c1-220' 30; python3 -c 'print(\"hecho 98698781126\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "8a84a6bf665fd301c7f9296e0d606cdcc7f72b90933db65c15fbb748694770f0"
   }
  ]
 }
