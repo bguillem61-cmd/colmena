@@ -620,20 +620,27 @@ LLENO = 70  # por ciento. Con menos de 4 GB libres un puesto ya no admite a gent
 
 
 def lo_que_queda(i, perfil):
-    """Avisa de que a un servidor se le acaba el disco o la memoria, y de qué orden lo arregla, mientras todavía funciona."""
+    """Avisa de que a un servidor se le acaba el disco o la memoria, y de qué orden lo arregla, mientras todavía funciona. Si ya no contesta, dice qué hacer por lo último que contó."""
+    plan = nube.siguiente(i) if i in conf()["servidores"] else ""
+    agranda = f"tarda un minuto y no se pierde nada: python3 despliegue/nube.py agrandar {i} {plan}" if plan else \
+        "en su empresa no se agranda con una orden: hay que pasar sus puestos a un servidor mayor (PASOS.md, «De tres servidores a cinco»)"
     r = subprocess.run([RED, "diagnostico", "--red", str(D / f"red-{perfil}.json"), "--puerta", direcciones(i)[0], "--clave-fichero", str(clave_de_mirar()[1])], capture_output=True, text=True)
     try:
         m = json.JSONDecoder().raw_decode(r.stdout)[0]["maquina"]
         usa = {q: round(100 - 100 * m[q + "_libre"] / m[q]) for q in ("disco", "memoria")}
     except (ValueError, KeyError, TypeError, ZeroDivisionError):
+        if no_contesta(direcciones(i)[0]):
+            v = leer("mirado.json", {}).get(i)
+            antes = f"La última vez que contestó, el {time.strftime('%d-%m a las %H:%M', time.localtime(v['s']))}, usaba el {v['disco']} % de su disco y el {v['memoria']} % de su memoria" if v else "No se sabe cuánto disco y memoria le quedaban"
+            if v and max(v["disco"], v["memoria"]) >= LLENO:
+                return [f"{i}: NO CONTESTA. {antes}: se habrá quedado sin sitio. Agrándalo ya, {agranda}"]
+            return [f"{i}: NO CONTESTA. {antes}. Prueba a reiniciarlo: python3 despliegue/nube.py reiniciar {i}. Si no vuelve, " + (f"agrándalo, por si se ha llenado; {agranda}. Y si tampoco, " if plan else "") + "recupéralo (PASOS.md, «Si se pierde un servidor»)"]
         return [f"{i}: no dice cuánto disco y memoria le quedan. Si contesta, le falta la clave con la que se le pregunta, o lleva un programa anterior al 31-12-2026: da otra orden, ensayo.py orden"]
+    guardar("mirado.json", leer("mirado.json", {}) | {i: usa | {"s": int(time.time())}})
     print(f"{i} usa el {usa['disco']} % de su disco ({m['disco'] / 1024:.0f} GB) y el {usa['memoria']} % de su memoria ({m['memoria'] / 1024:.1f} GB)")
     if not (mal := [q for q in usa if usa[q] >= LLENO]):
         return []
-    plan = nube.siguiente(i) if i in conf()["servidores"] else ""
-    haz = f"Agrándalo hoy, tarda un minuto y no se pierde nada: python3 despliegue/nube.py agrandar {i} {plan}" if plan else \
-        "En su empresa no se agranda con una orden: hay que pasar sus puestos a un servidor mayor (PASOS.md, «De tres servidores a cinco»)"
-    return [f"{i}: SE QUEDA SIN {' NI '.join(q.upper() for q in mal)}: " + " y ".join(f"usa el {usa[q]} % de su {q} y le quedan {m[q + '_libre'] / 1024:.1f} GB" for q in mal) + f". Si se acaba, ese servidor deja de funcionar. {haz}"]
+    return [f"{i}: SE QUEDA SIN {' NI '.join(q.upper() for q in mal)}: " + " y ".join(f"usa el {usa[q]} % de su {q} y le quedan {m[q + '_libre'] / 1024:.1f} GB" for q in mal) + f". Si se acaba, ese servidor deja de funcionar. Agrándalo hoy, {agranda}"]
 
 
 def sin_ensenar(perfil, hay):

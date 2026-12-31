@@ -146,7 +146,8 @@ class Maquina:
     def mira(s, orden, plazo=60):
         """Ejecuta algo dentro. En una máquina de verdad esto no se puede hacer: no hay entrada."""
         for n in range(8):  # el mirador tarda un segundo en volver a escuchar después de cada pregunta
-            if (r := s.una_mirada(orden, plazo)) and not r.startswith("(el mirador no contesta"):
+            r = s.una_mirada(orden, plazo)
+            if not r.startswith("(el mirador no contesta"):  # si no dice nada, es que la orden no escribe nada: repetirla no es lo mismo que hacerla una vez
                 break
             time.sleep(1.5)
         return r
@@ -161,7 +162,7 @@ class Maquina:
             while not b.endswith(b"\n"):
                 x = c.recv(1 << 16)
                 if not x:
-                    return ""
+                    return "(el mirador no contesta: ha cerrado)"
                 b += x
             return base64.b64decode(b).decode(errors="replace")
         except OSError as e:
@@ -803,7 +804,7 @@ class Prueba:
         m.mira("mkdir -p /run/systemd/system/red-paquetes.service.d; printf '[Service]\\nRestartSec=5\\n' > /run/systemd/system/red-paquetes.service.d/x.conf; cp -p /opt/red/paquetes.sh /root/bueno.sh; printf '#!/bin/bash\\nexit 1\\n' > /opt/red/paquetes.sh; systemctl daemon-reload; systemctl start --no-block red-paquetes")
         time.sleep(8)
         antes = m.mira("systemctl show red-paquetes -p ActiveState -p NRestarts --value | tr '\\n' ' '; cp -p /root/bueno.sh /opt/red/paquetes.sh")
-        paso(f"{m.nombre}: si no puede bajar los paquetes, insiste solo hasta que puede", "activating" in antes and espera(lambda: set(m.mira("systemctl show red-paquetes -p Result -p ActiveState --value | tr '\\n' ' '").split()) == {"success", "inactive"}, 60, 3), antes)
+        paso(f"{m.nombre}: si no puede bajar los paquetes, insiste solo hasta que puede", "activating" in antes and espera(lambda: set(m.mira("systemctl show red-paquetes -p Result -p ActiveState --value | tr '\\n' ' '").split()) == {"success", "inactive"}, 60, 3), antes + m.mira("systemctl status red-paquetes --no-pager; tail -4 /opt/red/paquetes.sh"))
         if not s.a.solo:
             s.en_la_red(c)
         return s.fin()
@@ -1035,7 +1036,7 @@ echo "--- fallan:"; systemctl --failed --no-legend; echo "--- sin memoria:"; jou
             paso(f"{i}: el primer arranque dejó todo puesto, también después de reiniciarla", "puestas: enabled enabled enabled enabled" in dice, dice[:300])
             paso(f"{i}: tiene los paquetes que le hacen falta", espera(lambda: m.mira("dpkg -s nftables ca-certificates libgomp1 unattended-upgrades | grep -c 'ok installed'").strip() == "4", 400, 5), m.mira("journalctl -u red-paquetes --no-pager | tail -30; ps -C apt-get,dpkg -o args="))
             paso(f"{i}: nada se ha cerrado por falta de memoria", "--- sin memoria:\n--- escuchan" in dice)
-            paso(f"{i}: la entrada remota está cerrada, y no solo tapada por el cortafuegos", re.search(r"--- entrada remota:\n(inactive\n){2}(masked\n){2}", dice) and ":22 " not in dice, dice[-900:])
+            paso(f"{i}: la entrada remota está cerrada, y no solo tapada por el cortafuegos", re.search(r"--- entrada remota:\n(inactive\n){2}(masked\n){2}", dice) and ":22 " not in dice.partition("--- escuchan:")[2].partition("--- entrada")[0], dice[-900:])
 
     def cortafuegos(s, ids):
         for i in ids:
