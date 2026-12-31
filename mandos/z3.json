@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z3",
-   "numero": 1798696402,
-   "modo": "ya",
-   "orden": "export PIDE=98696401452; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98696401452\")'",
-   "paquete": "mandos/z3-1798696402.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "940fd4e4a2b7e625a79bb0cd1fa9e09873022b45e2375a48e29e3ee9c8813008"
-  },
-  {
-   "nombre": "z3",
    "numero": 1798696434,
    "modo": "ya",
    "orden": "export PIDE=98696430630; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://1-208-108-242.sslip.io:61203 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://1-208-108-242.sslip.io:61267; python3 -c 'print(\"hecho 98696430630\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "d6e6127d3b7d7a8601bb94167a9ec03d288cd4466eed011e0c5b204e1c59ce02"
+  },
+  {
+   "nombre": "z3",
+   "numero": 1798698666,
+   "modo": "ya",
+   "orden": "export PIDE=98698663420; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata serv-b; python3 maquina.py sh 'for p in $(ps axww -o pid,args | grep -E '\"'\"'red servidor|red mesa|colmena mesa|enjambre[.]mesa|llama-server'\"'\"' | grep -v grep | awk '\"'\"'{print $1}'\"'\"'); do kill -9 $p; done; sleep 1; ps axww -o args | grep -E '\"'\"'red servidor|red mesa|enjambre[.]mesa|llama-server'\"'\"' | grep -v grep | wc -l; rm -rf /w/serv /w/mesa; ls /w; date -u +%H:%M:%S' 60; python3 -c 'print(\"hecho 98698663420\")'",
+   "paquete": "mandos/z3-1798698666.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "11ae9eb0ab225595e56fdcaaed8ffe0327f47846055ace8c78fbd647989cccae"
   }
  ]
 }
