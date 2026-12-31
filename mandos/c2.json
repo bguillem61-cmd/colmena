@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c2",
-   "numero": 1798677623,
-   "modo": "ya",
-   "orden": "export PIDE=98677623175; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash /w/verdad/prepara.sh 2>&1 | tail -4' 280; python3 -c 'print(\"hecho 98677623175\")'",
-   "paquete": "mandos/c2-1798677623.tgz",
-   "sha": "9334bbbbdd439a8e6da2e7ab8d7f7fa65adf1bae951dc534a7ee6ceb246128fc",
-   "firma": "1366a3bbf5395132361169ab879ab3f57a60bfae1e20bb00cbeabb69dc55cfb0"
-  },
-  {
-   "nombre": "c2",
    "numero": 1798677687,
    "modo": "ya",
    "orden": "export PIDE=98677686544; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash /w/verdad/prepara.sh 2>&1 | tail -4' 280; python3 -c 'print(\"hecho 98677686544\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c2-1798679201.tgz",
    "sha": "f3077b8a1f6cb033401b11b4155e56647ba1e4d81b79ecf3cd3802f31142aff2",
    "firma": "a4c81d5dc75035bab1ae6d5e4443bf7464f2797342e1c01ff8fcca61c90cddf1"
+  },
+  {
+   "nombre": "c2",
+   "numero": 1798679266,
+   "modo": "ya",
+   "orden": "export PIDE=98679265602; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /w/pantalla/ensena-antes.png /w/pantalla/ensena-aviso.png /w/pantalla/ensena-despues.png; python3 -c 'print(\"hecho 98679265602\")'",
+   "paquete": "mandos/c2-1798679266.tgz",
+   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
+   "firma": "be33b12568a61c48b1b1e5d6ebe0f73b9c7335c32494e31d69d54d4e7088f492"
   }
  ]
 }
