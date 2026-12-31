@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798683860,
-   "modo": "ya",
-   "orden": "export PIDE=98683859750; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://171-226-4-87.sslip.io:12940 --sin-carreras; python3 -c 'print(\"hecho 98683859750\")'",
-   "paquete": "mandos/c4-1798683860.tgz",
-   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
-   "firma": "b93571f1875709961042d0644b0ee7996151f89d601055fad12fcf2e3ba8047f"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798686080,
    "modo": "ya",
    "orden": "export PIDE=98686078142; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/decisiones.json /w/serv/c/decisiones.json; ls -la /w/serv/c/decisiones.json'; python3 -c 'print(\"hecho 98686078142\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9fda53552002a64c44b8497196968bf39f1c8fffa52d58d59b85d6ac900a4012"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798686343,
+   "modo": "ya",
+   "orden": "export PIDE=98686338085; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"asunto=acciones\\|decisiones de los puestos\" /w/r/verdad/serv-?.log | tail -3 | cut -c1-700; ps -o args= -C red | cut -c1-600 | head -2; grep -ac . /w/r/verdad/serv-?.log' 25; python3 -c 'print(\"hecho 98686338085\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "87956c6eaadaaa04f1d4692910de9224f7f1043b69efb5687b2e1b2f9154c428"
   }
  ]
 }
