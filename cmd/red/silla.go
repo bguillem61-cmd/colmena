@@ -98,11 +98,13 @@ type gestorSillas struct {
 	reunidas map[[32]byte]time.Time // cuándo se vieron firmas bastantes para una mejora
 	avisado  map[string]string
 	pedirEn  time.Time // cuándo toca volver a mirar si hay puestos libres, o si ya se puede ocupar el pedido
+	llenarEn time.Time // y si la cartera que paga las comisiones necesita más
 	vueltas  int
 }
 
 func nuevoGestor(s *servidor) (*gestorSillas, error) {
 	g := &gestorSillas{s: s, llaves: map[common.Address]llaveSilla{}, arbitro: -1, cedidas: map[common.Address]bool{}, avisado: map[string]string{}}
+	s.cadena.alQuedarseSin = g.alQuedarseSin
 	for _, n := range s.claves.NumerosDePuesto() {
 		d, _ := s.claves.DireccionPuesto(n)
 		g.llaves[d] = llaveSilla{clave: s.claves.Puestos[n], numero: n}
@@ -541,6 +543,11 @@ func (g *gestorSillas) correr(ctx context.Context) error {
 		} else {
 			g.decir("estrenar", "")
 		}
+		if err := g.llenar(ctx); err != nil && ctx.Err() == nil {
+			g.decir("llenar", "la cartera que paga las comisiones de este servidor se queda sin ETH: "+err.Error())
+		} else {
+			g.decir("llenar", "")
+		}
 		if g.s.o.pedirSillas {
 			if err := g.pedir(ctx); err != nil && ctx.Err() == nil {
 				g.decir("pedir", "no puedo pedir un puesto libre: "+err.Error())
@@ -596,6 +603,88 @@ func (g *gestorSillas) estrenar(ctx context.Context) error {
 		g.vistas[i] = quien
 	}
 	return nil
+}
+
+// dePersona es la cuenta de alguien que lleva aquí un puesto con su propia cartera, y cuántos puestos hay abiertos. Vacía si todos van con las llaves del servidor: esos los llena quien lo lleva (repartir-comision).
+func (g *gestorSillas) dePersona() (c common.Address, puestos int) {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	for _, a := range g.abiertas {
+		if a != nil {
+			if puestos++; g.llaves[a.quien].numero < 0 {
+				c = a.quien
+			}
+		}
+	}
+	return c, puestos
+}
+
+// llenar mira de vez en cuando que la cartera que paga las comisiones de este servidor tenga para publicar lo de un año.
+func (g *gestorSillas) llenar(ctx context.Context) error {
+	c, puestos := g.dePersona()
+	if c == (common.Address{}) || time.Now().Before(g.llenarEn) {
+		return nil
+	}
+	ctx, fin := context.WithTimeout(ctx, 3*time.Minute)
+	defer fin()
+	f, err := g.s.cadena.Fondos(ctx)
+	if err != nil {
+		return err
+	}
+	red := g.s.o.red
+	if err := g.pasar(ctx, f.Cuenta, f.Saldo, cadena.Prever(red.Perfil, red.Contratos.Fin, time.Now().Unix(), puestos, f.Precio).Reserva); err != nil {
+		return err
+	}
+	cada := 10 * time.Minute
+	if red.Perfil.Nombre == "local" {
+		cada = 4 * time.Second
+	}
+	g.llenarEn = time.Now().Add(cada)
+	return nil
+}
+
+// alQuedarseSin llena esa cartera cuando un envío no se puede pagar: si es para parar un pago falso, no hay otro momento.
+func (g *gestorSillas) alQuedarseSin(ctx context.Context, x *cadena.ErrSinComision) error {
+	return g.pasar(ctx, x.Cuenta, x.Tiene, new(big.Int).Mul(x.Falta, big.NewInt(3)))
+}
+
+// pasar manda, de la cartera de quien lleva aquí un puesto a la que paga las comisiones, lo que le falte para llegar a «hasta». Una persona pone su ETH en una sola, la de sus 12 palabras; la otra nace al encender el servidor.
+// Sin esto, los nueve de una red nueva darían su primera señal, pero no podrían publicar ningún pago ni, lo que es peor, parar uno falso.
+func (g *gestorSillas) pasar(ctx context.Context, cuenta common.Address, saldo, hasta *big.Int) error {
+	parte := func(n *big.Int, a, b int64) *big.Int {
+		return new(big.Int).Div(new(big.Int).Mul(n, big.NewInt(a)), big.NewInt(b))
+	}
+	if hasta.Cmp(maxRelleno) > 0 {
+		hasta = maxRelleno
+	}
+	mia, _ := g.dePersona()
+	if saldo.Cmp(parte(hasta, 4, 5)) >= 0 || mia == (common.Address{}) {
+		return nil
+	}
+	c, err := cadena.Abrir(ctx, g.s.o.red, g.llaves[mia].clave)
+	if err != nil {
+		return err
+	}
+	x, ok := c.(*cadena.Cliente)
+	if !ok {
+		return errors.New("conexión a la cadena desconocida")
+	}
+	tiene, err := x.SaldoComision(ctx, mia)
+	if err != nil {
+		return err
+	}
+	da := new(big.Int).Add(saldo, parte(tiene, 1, 2)) // la otra mitad se le deja: sus señales las paga ella
+	if da.Cmp(hasta) > 0 {
+		da = hasta
+	}
+	if new(big.Int).Sub(da, saldo).Cmp(parte(hasta, 1, 10)) < 0 {
+		return fmt.Errorf("pon unos %s en la cartera de tu puesto, %s, que tiene %s. De ahí la llena este servidor", cadena.Ether(parte(hasta, 3, 1)), sobre.Dir(mia), cadena.Ether(tiene))
+	}
+	tx, err := x.RellenarComision(ctx, cuenta, da)
+	if err == nil {
+		g.s.reg.Info("la cartera de tu puesto llena la que paga las comisiones de este servidor", "de", sobre.Dir(mia), "a", sobre.Dir(cuenta), "hasta", cadena.Ether(da), "tx", tx)
+	}
+	return err
 }
 
 // --- Pedir puestos libres ---

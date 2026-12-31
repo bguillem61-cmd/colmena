@@ -28,7 +28,8 @@ export interface Ia {
   /** Quién la presentó. Vacío si viene con el programa. */
   cuenta: string;
   ms: number;
-  ensenan: { cuentas: number; paso: number } | null;
+  /** dice: solo lo dice su mesa. Esa puerta no guarda los registros con los que se comprueba. */
+  ensenan: { cuentas: number; paso: number; dice?: true } | null;
   nota: Nota | null;
 }
 
@@ -47,7 +48,7 @@ function una(x: any): Ia | null {
     modelo: { nombre: texto(x.modelo?.nombre, 80), creador: texto(x.modelo?.creador, 80), licencia: texto(x.modelo?.licencia, 40) },
     practica: Object.keys(x.practica && typeof x.practica === "object" ? x.practica : {}).filter((k) => /^[a-z0-9_]{1,40}$/.test(k)).slice(0, 60),
     cuenta: /^0x[0-9a-f]{40}$/i.test(x.cuenta) ? x.cuenta : "", ms: num(x.ms, 8.64e15) ?? 0,
-    ensenan: cuentas !== null && paso !== null ? { cuentas, paso } : null,
+    ensenan: cuentas !== null && paso !== null ? { cuentas, paso, ...(x.ensenan.dice_su_mesa === true ? { dice: true as const } : {}) } : null,
     nota: semana !== null && supera !== null && mejora !== null ? { semana, supera, mejora } : null,
   };
 }
@@ -68,7 +69,7 @@ export function juntar(l: Ia[][]): Ia[] {
     const notas = new Map<string, { n: Nota; veces: number }>();
     for (const { nota } of v) if (nota) notas.set(JSON.stringify(nota), { n: nota, veces: (notas.get(JSON.stringify(nota))?.veces ?? 0) + 1 });
     const nota = [...notas.values()].sort((a, b) => b.n.semana - a.n.semana || b.veces - a.veces || a.n.supera - b.n.supera)[0]?.n ?? null;
-    const ensenan = v.map((x) => x.ensenan).filter((x) => x !== null).sort((a, b) => b.paso - a.paso)[0] ?? null;
+    const ensenan = v.map((x) => x.ensenan).filter((x) => x !== null).sort((a, b) => Number(a.dice ?? false) - Number(b.dice ?? false) || b.paso - a.paso)[0] ?? null; // antes la que lo ha comprobado
     const es = !dicha && contesta > 0 && votos(v) === contesta;
     dicha ||= es;
     return { ...v[0]!, contesta: es, nota, ensenan };

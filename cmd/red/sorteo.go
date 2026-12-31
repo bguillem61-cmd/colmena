@@ -219,9 +219,9 @@ func aceptarNacimiento(ruta, datos string, si bool) error {
 	}
 	fmt.Printf(`Quien acepta un puesto:
   - tiene su servidor %s siempre encendido: con cuatro de los nueve apagados no se paga a nadie, y si pasa antes del primer pago esa moneda se queda parada para siempre;
-  - paga las comisiones de la cadena de lo que firma, muy pequeñas;
+  - paga las comisiones de la cadena de lo que firma, muy pequeñas: antes de encender el servidor con la red nueva pone unos 0,001 ETH de Arbitrum One en %s. Sin ellos no puede dar señal ni parar un pago falso;
   - es el único que tiene la llave de su puesto. Si la pierde, el puesto se queda callado.
-`, u)
+`, u, yo)
 	if !si {
 		if err := preguntarSi("¿Lo aceptas?"); err != nil {
 			return err

@@ -71,7 +71,7 @@ def test_se_elige_a_una_en_la_que_se_pueda_entrar(sitio, tmp_path, monkeypatch):
     sitio.cosas += es
     for e in es:
         e.start()
-    hasta(lambda: a.mesa.paso >= 6 and len(a.mesa.cad.veteranas()) == 3 and b.mesa.paso >= 5 and all(e.linea.guia.mesas.url(b.cuenta.dir) for e in es), "que todos tengan trabajo comprobado", 60)
+    hasta(lambda: a.mesa.paso >= 6 and len(a.mesa.cad.veteranas()) == 3 and b.mesa.paso >= 5 and all(e.linea.guia.mesas.entro(b.cuenta.dir) for e in es), "que todos tengan trabajo comprobado y hayan entrado en la que está abierta", 60)
     a.apagar()
     hasta(lambda: b.mesa.cad.mandato, "que se elija a otra", 40)
     assert b.mesa.cad.manda == b.cuenta.dir and votadas == {b.cuenta.dir}

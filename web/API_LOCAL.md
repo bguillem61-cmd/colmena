@@ -324,7 +324,9 @@ si se gastan monedas (sección 6).
 lo mira y lo comprueba (`interno/contestadores`), y encuentra otras puertas si no queda ninguna de `red.json`:
 
 - `GET /local/responsables` → `{"responsables":[…],"elegido":{"id","nombre","contacto","pais","ms"}|null,"puertas":["https://…"]}`. Cada uno:
-  `{"id","nombre","contacto","pais","de_red","desde_ms","en_linea","espera_s","parecido","elegido","n_equipos","codigo","equipos":[{"nodo","clave_x","puertas"}]}`.
+  `{"id","nombre","contacto","pais","de_red","desde_ms","en_linea","espera_s","parecido","elegido","n_equipos","codigo","equipos":[{"nodo","clave_x","puertas","entradas","suyas","sobre"?}]}`.
+  `puertas`: donde espera preguntas. `entradas`: por dónde se le pregunta, por orden; ninguna es suya. `suyas`: las que lleva él; por ellas, solo si no queda otra y la persona dice que sí. `sobre`: su
+  anuncio firmado, para enseñárselo a la puerta que conteste `equipo_desconocido`.
   `de_red`: viene escrito en `red.json`. `desde_ms`: desde cuándo lo conocen más de la mitad de las puertas que han contestado; no está firmado, y 0 es que no se sabe.
   `parecido`: hay otro con un nombre que se confunde con el suyo, y la página lo avisa; nunca en los de `red.json` ni en el elegido. `codigo`: el principio y el
   final de su dirección, veinte cifras: lo único que no puede copiar otro. `puertas`:

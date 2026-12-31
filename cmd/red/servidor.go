@@ -755,6 +755,9 @@ type cadenaPerezosa struct {
 	fallo error
 
 	nombre string // de la moneda, ya leído
+
+	// alQuedarseSin intenta conseguir ETH cuando un envío no se puede pagar; después se repite una vez. nil = no hay de dónde.
+	alQuedarseSin func(context.Context, *cadena.ErrSinComision) error
 }
 
 func (p *cadenaPerezosa) abrir(ctx context.Context) (cadena.Cadena, error) {
@@ -808,7 +811,14 @@ func pedirCadena[T any](p *cadenaPerezosa, ctx context.Context, f func(cadena.Ca
 		var cero T
 		return cero, err
 	}
-	return f(c)
+	x, err := f(c)
+	if sin := (*cadena.ErrSinComision)(nil); p.alQuedarseSin != nil && errors.As(err, &sin) {
+		if e := p.alQuedarseSin(ctx, sin); e != nil {
+			return x, fmt.Errorf("%w. %w", err, e)
+		}
+		return f(c)
+	}
+	return x, err
 }
 
 func (p *cadenaPerezosa) Ahora(ctx context.Context) (int64, error) {

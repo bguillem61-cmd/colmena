@@ -413,6 +413,7 @@ export const es = {
     dentro: "Viene con el programa.",
     presentada: (quien: string, cuando: string) => `La presentó la cartera ${quien} el ${cuando}.`,
     ensenan: (n: number, dicho: string, paso: string) => `${plural(n, "Le enseña 1 ordenador", `Le enseñan ${dicho} ordenadores`)}. ${plural(n, "Va", "Van")} por el paso ${paso}.`,
+    diceSuMesa: (n: number, dicho: string, paso: string) => `Quien reparte el trabajo dice que ${plural(n, "le enseña 1 ordenador", `le enseñan ${dicho} ordenadores`)}, y que ${plural(n, "va", "van")} por el paso ${paso}. Sin comprobar.`,
     nadie: "Ahora no le enseña nadie.",
     supera: (semana: string, puntos: string) => `En el examen de la semana ${semana} superó a la que contestaba. De cada 100 preguntas acertó al menos ${puntos} más.`,
     noSupera: (semana: string) => `En el examen de la semana ${semana} no superó a la que contestaba.`,

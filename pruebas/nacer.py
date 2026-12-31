@@ -5,13 +5,16 @@
  2. Se cierra la lista, sale el azar y se sortean. El mismo sorteo, con otro programa escrito aparte, da lo mismo.
  3. Tres de los elegidos no aparecen: entran los suplentes. Nacen los contratos con esos nueve, sin árbitro, sin nadie puesto a dedo para contestar y sin ninguna llave de la empresa.
  4. Los nueve abren su puesto, cada uno con su cartera, y dan la primera señal. Antes de eso, el programa dice que la red no se puede usar.
+ 5. Cinco de los que entraron en el sorteo ayudan con su ordenador. No hay ningún árbitro, y es la primera semana: se repasan unos a otros porque la red nace sabiendo lo que ya habían hecho.
+ 6. Cuando se puede pagar, seis de los nueve se ponen de acuerdo y publican un pago falso, con sus seis firmas buenas. Los otros tres lo paran solos.
+ 7. Se paga la primera semana, la de verdad. Dos programas distintos rehacen las cuentas y dan lo mismo.
 
 Un DIA dura 3 segundos. Todo ocurre de verdad menos esto, que se avisa: la cadena es una copia local (anvil), el azar es de prueba, la IA es de mentira, el trabajo de antes del sorteo está escrito a mano
 y las «personas de fuera» son procesos nuestros en la misma máquina.
 
   nacer.py [--red PROGRAMA] [--puertos 8701] [--conservar] [--dir CARPETA]
 """
-import argparse, json, pathlib, random, signal, sys, time
+import argparse, hashlib, json, pathlib, random, shutil, signal, sys, time
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "pruebas"))
@@ -21,6 +24,7 @@ import recorrido as r  # noqa: E402
 import sin_empresa as se  # noqa: E402
 
 CANDIDATOS, FALTAN = 12, (1, 4, 6)  # y a qué lugares del sorteo no se presenta nadie después
+AYUDAN = 5
 
 
 class Persona:
@@ -148,12 +152,81 @@ def main():
     r.paso("la página Estado dice que ninguno de los nueve es de la empresa", e["control"]["puestos_ajenos"] == 9 and not any(x["empresa"] for x in e["puestos"]), 9, e["control"])
     x = json.loads(r.corre([red, "silla", "ver", "--red", fred, "--datos", puestos[0].cartera, "--json"]).stdout)
     r.paso("«red silla ver» dice lo mismo", x["ajenas"] == 9, 9, x["ajenas"])
+
+    # --- 5. Ayudan cinco de los del sorteo ---
+    hecho = {c["cuenta"]: c["unidades"] for c in n["datos"]["candidatos"]}
+    b = (s / "ficheros/historia.json").read_bytes()
+    r.paso("la red nace con lo que hizo cada uno de los doce, escrito de una sola forma", b == json.dumps({"v": 1, "puntos": dict(sorted(hecho.items()))}, separators=(",", ":")).encode() and
+           R["historia"] == hashlib.sha256(b).hexdigest(), "justo lo del sorteo", b)
+    ayudan = [de[c] for c in n["orden"][-AYUDAN:]]  # a unos les ha tocado puesto y a otros no
+    for p in ayudan:
+        shutil.copytree(p.cartera, p.dir / "ayuda", ignore=lambda *_: ["nacer.json"])
+        r.lanza(f"{p.nombre}-ayuda", [red, "nodo", "--red", fred, "--datos", p.dir / "ayuda", "--huecos", 1, "--estado", "0"], d)
+    gen, dia = R["contratos"]["genesis"], R["perfil"]["dia"]
+    print(f"  cinco ordenadores voluntarios encendidos a los {time.time() - t0:.0f} s; la red empieza dentro de {gen - time.time():.0f}", flush=True)
+
+    # --- 6. Seis de los nueve quieren pagarse a sí mismos ---
+    malos, buenos = puestos[:6], puestos[6:]
+    time.sleep(max(0, gen + 36 * dia - time.time()))
+    for p in malos:  # sus servidores ya no son los nuestros
+        p.para(signal.SIGKILL)
+    time.sleep(max(0, gen + 37 * dia + 1 - time.time()))
+    monedas, id_ = pago_falso(d, k, red, fred, malos)
+    r.paso("con seis firmas de verdad, la cadena admite que se publique un pago falso", k.leer("liquidador", "vetos(uint32)", 0) == 0 and id_, "publicado", id_)
+    r.espera("lo paran", lambda: k.leer("liquidador", "vetos(uint32)", 0) == 1, 4 * dia + 20, .3)
+    r.paso("los otros tres lo paran sin que nadie se lo pida, y no se crea ni una moneda", k.leer("moneda", "acunado()") == 0 and not k.raiz(0), "0 monedas", (k.leer("moneda", "acunado()"), k.raiz(0)))
+
+    # --- 7. Se paga la primera semana ---
+    for p in malos:
+        p.lanza("servidor", "servidor", "--red", fred, "--datos", p.dir, "--ficheros", s / "ficheros", "--responsable", p.nombre)
+    r.espera("se paga la primera semana", lambda: k.raiz(0), 60 * dia, 1)
+    t = r.get(R["puestos"][7]["url"] + "/v1/epocas/0/resumen").decode()
+    lin = [x.split() for x in t.splitlines()]
+    cobran = {x[1]: int(x[2]) for x in lin if x[0] == "p"}
+    r.paso("cobran quienes ayudaron, y nadie más: ni quien publicó el pago falso", set(cobran) == {p.cuenta for p in ayudan} and all(cobran.values()) and c2.raiz_de(t) == k.raiz(0), {p.cuenta for p in ayudan}, cobran)
+    repasos = sum(x[0] == "d" and x[5] != "0" for x in lin)
+    r.paso("sin ningún árbitro: en la primera semana los trabajos los han repasado otros voluntarios, y también cobran por eso", " ref=h" in t.splitlines()[0] and repasos and
+           not R["arbitros"], "ref=h y algún repaso", (t.splitlines()[0], repasos))
+    for que, orden in (("el programa", [red, "comprobar", "--red", fred, "--epoca", 0]), ("otro programa, escrito aparte,", [sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puesto", R["puestos"][8]["url"], "--epoca", 0])):
+        x = r.corre(orden, 180, mal=True)
+        r.paso(f"{que} rehace esas cuentas y le sale lo mismo que se ha pagado", x.returncode == 0, "lo mismo", x.stdout[-900:] + x.stderr[-500:])
     r.fin(d, a.conservar, t0, simulado)
+
+
+def pago_falso(d, k, red, fred, malos):
+    """Seis de los nueve puestos firman y publican unas cuentas en las que todo es para ellos. Devuelve lo que se llevarían y el identificador de esas cuentas, si la cadena las ha admitido."""
+    prem = d / "premios"  # con él se sacan las llaves de sus carteras, como las sacaría cada dueño de la suya
+    r.corre(["go", "build", "-C", RAIZ, "-trimpath", "-o", prem, "./cmd/premios"], 900)
+    (d / "malos").mkdir()
+    r.corre([prem, "unirse", fred, d / "malos", ",".join(str(p.cartera) for p in malos)])
+    llaves = json.loads(next((d / "malos").glob("*.json")).read_text())["llaves_puestos"]
+    palabra = lambda x: x.to_bytes(32, "big") if isinstance(x, int) else x
+    u = k.leer("moneda", "presupuesto(uint256)", 0)
+    pagos = [c2.hoja(0, p.cuenta, 17 * u // 6, 0) for p in malos]
+    informe = b"".join(map(palabra, (0, u, 0, bytes.fromhex(c2.raiz(pagos)[2:]), hashlib.sha256(b"cuentas inventadas").digest(), 0)))
+    tipo = b"(uint32,uint256,uint256,bytes32,bytes32,bool)"
+    que = bytes.fromhex(k.pedir("eth_call", {"to": k.c["liquidador"], "data": "0x" + (c2.keccak(b"resumenInforme(" + tipo + b")")[:4] + informe).hex()}, "latest")[2:])
+    firmas = [firma(int(x, 16), que) if x else b"" for x in llaves]
+    trozos = [palabra(len(f)) + f.ljust(-(-len(f) // 32) * 32, b"\0") for f in firmas]
+    sitios = [32 * 9 + sum(map(len, trozos[:i])) for i in range(9)]
+    datos = c2.keccak(b"publicar(" + tipo + b",bytes[])")[:4] + informe + palabra(7 * 32) + palabra(9) + b"".join(map(palabra, sitios)) + b"".join(trozos)
+    tx = r.rpc("eth_sendTransaction", {"from": r.rpc("eth_accounts")[-1], "to": k.c["liquidador"], "data": "0x" + datos.hex(), "gas": hex(3_000_000)})
+    x = r.espera("el pago falso entra en un bloque", lambda: r.rpc("eth_getTransactionReceipt", tx), 20, .3)
+    return 17 * u, x["status"] == "0x1" and que.hex()
+
+
+def firma(clave, que):
+    """La firma de una llave de prueba sobre 32 bytes, como la quiere el contrato."""
+    n = int.from_bytes(hashlib.sha256(clave.to_bytes(32, "big") + que).digest(), "big") % c2.N
+    x, y = c2.dos_por(n, c2.G, 0, c2.G)
+    s, v = pow(n, -1, c2.N) * (int.from_bytes(que, "big") + x % c2.N * clave) % c2.N, y & 1
+    if s > c2.N // 2:
+        s, v = c2.N - s, v ^ 1
+    return (x % c2.N).to_bytes(32, "big") + s.to_bytes(32, "big") + bytes([27 + v])
 
 
 def ficheros(d):
     """La campaña de prueba, como en sin_empresa.py."""
-    import hashlib
     f = d / "trabajo"
     f.mkdir()
     h = lambda b: hashlib.sha256(b).hexdigest()

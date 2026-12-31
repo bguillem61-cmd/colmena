@@ -33,7 +33,7 @@ function pintarUna(x: Ia, ensenarle: (x: Ia) => Node | null): Node {
   return h("article", { clase: "ia" },
     h("h3", null, x.nombre), h("p", { clase: "tenue" }, de),
     h("ul", { clase: "puntos" },
-      linea("libro", x.ensenan ? m.ensenan(x.ensenan.cuentas, numero(x.ensenan.cuentas), numero(x.ensenan.paso)) : m.nadie),
+      linea("libro", x.ensenan ? (x.ensenan.dice ? m.diceSuMesa : m.ensenan)(x.ensenan.cuentas, numero(x.ensenan.cuentas), numero(x.ensenan.paso)) : m.nadie),
       linea("bandera", deExamen(x)),
       linea("ordenador", loQuePide(x.pide))),
     x.practica.length > 0 && h("details", null, h("summary", null, m.practica), h("ul", { clase: "lista" }, loQuePractica(x).map((y) => h("li", null, y)))),

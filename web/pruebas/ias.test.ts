@@ -33,6 +33,9 @@ test("si las puertas no dicen lo mismo, contesta la que diga la mayoría y no se
   assert.equal(r[1]!.nota!.supera, 1200);
   assert.equal(juntar([mala, buena]).find((x) => x.id === b)!.nota!.supera, 1200, "a uno contra uno, la más baja");
   assert.equal(juntar([mala, buena]).filter((x) => x.contesta).length, 1);
+  const dice = (paso: number, dice_su_mesa?: boolean) => lee(de({ ensenan: { cuentas: 900, paso, dice_su_mesa } }));
+  assert.deepEqual(juntar([dice(99, true), dice(7), dice(80, true)])[0]!.ensenan, { cuentas: 900, paso: 7 }, "antes la puerta que lo ha comprobado que la que repite lo que dice una mesa");
+  assert.deepEqual(juntar([dice(99, true)])[0]!.ensenan, { cuentas: 900, paso: 99, dice: true });
   assert.equal(juntar([lee(de({ id: b, nota: { semana: 5, supera: 0, mejora: 0 } })), buena])[1]!.nota!.semana, 5, "la última");
 });
 

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"colmena/interno/aspirantes"
+	"colmena/interno/ensenar"
 	"colmena/interno/notas"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/tipos"
@@ -43,7 +44,8 @@ type modeloDeIA struct {
 type quienEnsena struct {
 	Cuentas int   `json:"cuentas"`
 	Paso    int   `json:"paso"`
-	Ms      int64 `json:"ms"` // cuándo se cerró ese paso
+	Ms      int64 `json:"ms"`                     // cuándo se cerró ese paso
+	Dice    bool  `json:"dice_su_mesa,omitempty"` // aquí no hay registros con los que comprobarlo
 }
 
 type notaDeIA struct {
@@ -70,6 +72,13 @@ func (s *servidor) contarIAs(ctx context.Context) {
 }
 
 func (s *servidor) lasIA(ctx context.Context) (l []unaIA) {
+	// De una aspirante, este servidor solo guarda registros si le sobra disco. De las que no, lo que digan sus mesas.
+	dicen := map[string]ensenar.Mesa{}
+	for _, m := range (&ensenar.Buscador{Local: s.o.red.Perfil.Nombre == "local", Todas: true, DeRed: s.mesas(ctx)}).EnMarcha(ctx) {
+		if x, hay := dicen[m.Aspirante]; !hay || m.Paso > x.Paso {
+			dicen[m.Aspirante] = m
+		}
+	}
 	pon := func(id string, a aspirantes.Aspirante, contesta bool, x aspirantes.Presentada) {
 		m, err := a.Modelo()
 		if err != nil {
@@ -84,6 +93,9 @@ func (s *servidor) lasIA(ctx context.Context) (l []unaIA) {
 			if t := map[string][]int{}; c.Tareas != "" && json.Unmarshal([]byte(c.Tareas), &t) == nil { // los niveles suben solos: esta semana puede practicar otra cosa que la que dice su fichero
 				y.Practica = t
 			}
+		}
+		if m, hay := dicen[id]; hay && y.Ensenan == nil {
+			y.Ensenan = &quienEnsena{Cuentas: m.Equipos, Paso: m.Paso, Ms: time.Now().UnixMilli(), Dice: true}
 		}
 		l = append(l, y)
 	}

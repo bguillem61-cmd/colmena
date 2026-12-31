@@ -93,7 +93,8 @@ quien falte entra el siguiente. Con `--ia NOMBRE`, la red nace con otra IA de la
 
 ## 6. Los nueve dan señal
 
-Cada uno para lo del paso 2, pone en su cartera ETH para las comisiones de un año (`red repartir-comision --perfil definitivo --cuentas 10 --a 0x…` dice cuánto) y arranca su servidor, en el mismo sitio:
+Cada uno para lo del paso 2, pone 0,001 ETH en la cartera de su puesto, en Arbitrum One, y arranca su servidor en el mismo sitio. De ahí pasa solo a la cartera que paga las comisiones lo de un año, unos 0,0001 ETH
+con los precios de hoy: publicar pagos, y parar uno falso, cuesta comisión.
 
 ```bash
 red servidor --red red.json --ficheros ficheros --cartera CARPETA --responsable "…" --pais ES
@@ -105,6 +106,7 @@ Quien lanza, hasta que salga bien y siempre antes de que empiece la red:
 red desplegar --comprobar-presencia red.json
 ```
 
+- [ ] En el registro de cada uno pone «la cartera de tu puesto llena la que paga las comisiones», y no «se queda sin ETH».
 - [ ] «Los nueve han dado señal». **Si falta alguno, esa red no se usa**: hasta el primer pago nadie podría ocupar su sitio. Se repite el paso 5 con el siguiente del sorteo y otro `--salida`; solo se pierde la comisión.
 
 ## 7. El programa y la página, para todo el mundo

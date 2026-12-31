@@ -392,6 +392,7 @@ export const en: Textos = {
     dentro: "It comes with the program.",
     presentada: (quien, cuando) => `Put forward by the purse ${quien} on ${cuando}.`,
     ensenan: (n, dicho, paso) => `${plural(n, "1 computer is teaching it", `${dicho} computers are teaching it`)}. ${plural(n, "It is", "They are")} on step ${paso}.`,
+    diceSuMesa: (n, dicho, paso) => `Whoever hands out the work says that ${plural(n, "1 computer is teaching it", `${dicho} computers are teaching it`)}, and that ${plural(n, "it is", "they are")} on step ${paso}. Not checked.`,
     nadie: "Nobody is teaching it right now.",
     supera: (semana, puntos) => `In the exam of week ${semana} it beat the one that was answering. Out of every 100 questions it got at least ${puntos} more right.`,
     noSupera: (semana) => `In the exam of week ${semana} it did not beat the one that was answering.`,
