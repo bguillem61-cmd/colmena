@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798682804,
-   "modo": "ya",
-   "orden": "export PIDE=98682785478; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/* <<P\nimport json,sys,os,glob\nfor d in sys.argv[1:]:\n    c=json.load(open(d+\"/mesa.json\")); print(c[\"id\"][:12],\"sigue\",str(c.get(\"sigue_a\"))[:12],\"minutos\",c[\"ajustes\"][\"minutos\"],\"segundos\",c[\"ajustes\"].get(\"segundos\"))\n    f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP\ntail -2 /w/r/verdad/mesa.log | cut -c1-200' 25; python3 -c 'print(\"hecho 98682785478\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "68c4bc7d0a765f183360dbfafc8a9a318d12029c96f3b0c1192617b94f3686f1"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798682903,
    "modo": "ya",
    "orden": "export PIDE=98682897869; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); c=json.load(open(m)); print(c[\"id\"][:12],\"sigue\",str(c.get(\"sigue_a\"))[:12],\"minutos\",c[\"ajustes\"][\"minutos\"],\"segundos\",c[\"ajustes\"].get(\"segundos\"))\n    f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\n    f=d+\"/repasos.jsonl\"\n    if os.path.exists(f):\n        for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"])\nP' 25; python3 -c 'print(\"hecho 98682897869\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "bc18ea787a07dfc1fab713f4c3eaf746edfdf00d6d80d379a7ef49c0b65b4677"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798683099,
+   "modo": "ya",
+   "orden": "export PIDE=98683098867; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -12 /w/mesa/mesas/*/sucesos.jsonl | cut -c1-190; tail -4 /w/r/verdad/mesa.log | cut -c1-250; cat /w/mesa/mesas/*/en_pie.json; tail -3 /w/mesa/mesas/*/repartos.jsonl | cut -c1-200; date -u' 25; python3 -c 'print(\"hecho 98683098867\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "928308dc9de8393dd14fd5b4aa1902979db903d357921ff1a14ab1c839ea2b75"
   }
  ]
 }
