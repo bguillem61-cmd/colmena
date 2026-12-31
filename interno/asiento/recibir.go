@@ -696,11 +696,10 @@ func (a *Asiento) altasQueCaben() int {
 
 // cargarAltas las lee del disco, sin las que ya no hacen falta para ninguna época que siga aquí.
 func (a *Asiento) cargarAltas() error {
-	altas, fuera, err := a.alm.leerAltas(a.altasQueCaben())
+	altas, fuera, err := a.alm.leerAltas(a.altasQueCaben(), a.altasDesde())
 	if err != nil {
 		return err
 	}
-	altas.Olvidar(a.altasDesde())
 	a.altasMu.Lock()
 	a.altas, a.altasFuera = altas, fuera
 	a.altasMu.Unlock()

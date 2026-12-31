@@ -795,4 +795,9 @@ func TestLasAltasViejasNoOcupanMemoria(t *testing.T) {
 	if ahora, _ := a.misFinales(1); a.altas.Cuantas() != 2 || fmt.Sprint(antes) != fmt.Sprint(ahora) {
 		t.Fatalf("quedan %d altas en la memoria; para la semana siguiente hacen falta %v y hay %v", a.altas.Cuantas(), antes, ahora)
 	}
+	// Y las del disco, que son todas, no cuentan como que no caben: en una red con años serían muchas más.
+	b.conf = func(_ int, c *Config) { c.Memoria = 2 * 3 * memoriaPorAlta * 3 }
+	if a = otra(); a.altasQueCaben() != 3 || a.altas.Cuantas() != 2 || a.faltanAltas() {
+		t.Fatalf("caben %d, hacen falta 2 y carga %d; dice que faltan: %v", a.altasQueCaben(), a.altas.Cuantas(), a.faltanAltas())
+	}
 }

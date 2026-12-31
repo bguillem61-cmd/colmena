@@ -272,7 +272,8 @@ marcha, primero uno y, cuando vuelva a contestar, el otro:
 python3 despliegue/nube.py agrandar c vc2-1c-2gb       # y después: agrandar b g6-standard-1
 ```
 
-Está parado un rato y vuelve solo, con todo lo suyo, la misma dirección y el sitio nuevo ya en uso. Probado con dos servidores de Vultr (de 25 a 55 GB): 30 y 67 segundos sin contestar. En Akamai está sin probar: su
+Está parado un rato y vuelve solo, con todo lo suyo, la misma dirección y el sitio nuevo ya en uso. Probado con dos servidores de Vultr (de 25 a 55 GB): 30 y 67 segundos sin contestar. También sirve si ya se ha llenado
+del todo, visto en una máquina virtual: sigue contestando, y al agrandarlo ocupa el sitio nuevo. En Akamai está sin probar: su
 documentación dice que copia la máquina mientras sigue funcionando y la reinicia al acabar. No se puede volver a un disco menor. Si pasa de `tope_mes`, dice qué número hay que poner y no toca nada. El `a` no lo necesita: el KS-5 de OVH trae dos
 discos de 2 TB, uno copia del otro.
 

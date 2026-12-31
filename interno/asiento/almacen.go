@@ -618,14 +618,21 @@ func (m *almacen) delTurno(t uint64, tipo string, copiados bool) (ids []string) 
 	return ids
 }
 
-// leerAltas carga las altas finales, pero no más de las que caben (0 = todas), y dice cuántas se quedan fuera.
-func (m *almacen) leerAltas(caben int) (a *libro.Altas, fuera int, err error) {
+// leerAltas carga las altas finales, sin las que ya no valían al empezar el turno desde. No más de las que caben (0 = todas), y dice cuántas se quedan fuera. En el disco están todas, también las de hace años: las viejas se
+// quitan sobre la marcha, o una red con unos años no cabría aunque le sobrara sitio.
+func (m *almacen) leerAltas(caben int, desde uint64) (a *libro.Altas, fuera int, err error) {
 	a = libro.NuevasAltas()
+	lleno := false
 	err = m.db.View(func(tx *bolt.Tx) error {
 		return tx.Bucket(bAltas).ForEach(func(k, _ []byte) error {
 			if caben > 0 && a.Cuantas() >= caben {
-				fuera++
-				return nil
+				if !lleno {
+					lleno = a.Olvidar(desde) <= caben/20 // casi todas valen todavía: no se gana nada volviendo a mirar
+				}
+				if a.Cuantas() >= caben {
+					fuera++
+					return nil
+				}
 			}
 			var g registro
 			hay, err := m.leerFicha(tx, k, &g)
@@ -638,6 +645,7 @@ func (m *almacen) leerAltas(caben int) (a *libro.Altas, fuera int, err error) {
 			return nil
 		})
 	})
+	a.Olvidar(desde)
 	return a, fuera, err
 }
 
