@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798688261,
-   "modo": "ya",
-   "orden": "export PIDE=98688260806; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls -d /w/serv/c/*/carreras/9b2839* 2>&1 | tail -1; ls -la /w/serv/c/*/carreras/9b2839*/ 2>/dev/null | head -12 | cut -c1-110; grep -a 9b2839 /w/r/verdad/serv-?.log | tail -4 | cut -c1-260; df -h /w | tail -1; for i in 1 2 3 4 5 6 7 8 9; do curl -s -o /dev/null -m 5 -w \"a$i %{http_code}\\n\" http://127.0.0.1:8101/a$i/v1/carrera/9b2839f3b46fd9d1f6abb45e0b0786ad8393c7c8e586bac87e0325f7692ddf35/cabeza; done | grep -v 404' 25; python3 -c 'print(\"hecho 98688260806\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ee6703d56602316594de1d4d89f98f7ae13e38c0cd015f73ca97edbf22ecc816"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798688305,
    "modo": "ya",
    "orden": "export PIDE=98688302521; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza compr -- bash compr.sh; python3 -c 'print(\"hecho 98688302521\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "4e7ed7e30041f24c827e68fc97dd574967b674b8b71565f0240e66d734abb212"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798688544,
+   "modo": "ya",
+   "orden": "export PIDE=98688539343; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=9\" /w/r/verdad/serv-?.log | grep -av \"enseña unas\\|coincide con\" | tail -3 | cut -c1-300; grep -a \"carreras\" /w/r/verdad/serv-?.log | tail -2 | cut -c1-200' 25; python3 -c 'print(\"hecho 98688539343\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "63112523f446c9db8e33121a7a472f9eabc88439451ae04497ed4802b44881d6"
   }
  ]
 }
