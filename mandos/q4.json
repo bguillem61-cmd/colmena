@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798662397,
-   "modo": "ya",
-   "orden": "true; nvidia-smi; ps aux --sort=-%cpu | head -8 | cut -c1-150",
-   "paquete": "",
-   "sha": "",
-   "firma": "aa49ffac4d3845ec474ef171cc226e0d8553d28825da7f324fed9a6296a4b0ac"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798662687,
    "modo": "luego",
    "orden": "true; export LLAMA_DIR=/app; python3 -m abierto.estudiar_qwen4 --cuaderno datos/grande/estudio/cuaderno.jsonl --preguntas datos/grande/estudio/preguntas.jsonl --salida $SALIDA/ensayo --trabajo /w/q4 --minutos 3",
@@ -44,6 +35,15 @@
    "paquete": "mandos/q4-1798667831.tgz",
    "sha": "fa7d113044971612214a5ac318116795397b9a7e81d7fac28a8cba26bab9863b",
    "firma": "b1ac6b5c60a53b0f81034a49910378339c8361356a82d64c0338c16bb817c7e8"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798693591,
+   "modo": "ya",
+   "orden": "export PIDE=98693580551; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo \"$(nproc) hilos; $(free -g | sed -n 2p | cut -c1-60); $(df -h /w | tail -1); $(nvidia-smi -L | cut -c1-40)\"' 40; python3 -c 'print(\"hecho 98693580551\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "9cafb06a90cd32a2fb960dff0c7375c3eb0ec322b95b08fc198f93271dce363b"
   }
  ]
 }
