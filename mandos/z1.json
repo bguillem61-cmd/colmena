@@ -26,6 +26,15 @@
    "paquete": "mandos/z1-1798691747.tgz",
    "sha": "e957da1c926641fe78f7566a678a38bf9ddc46f5d478311a1597f668e04b09fa",
    "firma": "ae6039b09cfdaba280c5746f70d82906577748a46e96d080710881f29d7332b8"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798691805,
+   "modo": "ya",
+   "orden": "export PIDE=98691805208; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'chmod 600 paga; mkdir -p /w/red; python3 crear_red.py arbol --red red --rpc http://127.0.0.1:8103 --publico http://123-21-167-89.sslip.io:40813 --paga paga --altas altas.json --manifiesto ficheros/manifiesto.json --campana ficheros/campana.json --banco ficheros/banco.jsonl --dia 48 --salida /w/red --mesa http://123-21-167-89.sslip.io:40559 --ajuste '\"'\"'ensenar={\"parte\":700,\"meta\":200000,\"vocabulario\":\"5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42\"}'\"'\"' && red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a 0x7e4c3efcecf8064e7444dc56d14dd5fc181db38d --red /w/red/red.json --cuentas 20 --si' 200; python3 maquina.py lee /w/red/red.json; python3 -c 'print(\"hecho 98691805208\")'",
+   "paquete": "mandos/z1-1798691805.tgz",
+   "sha": "e15068eda7f050b459bd9dc160aff3b15b19a46b8eb2a411f5e6071d9210fa27",
+   "firma": "bd01fda0ac5d8090e845924140ed3dc29af6a89e01b41c80e8a855f75e1d1172"
   }
  ]
 }
