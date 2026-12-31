@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798676284,
-   "modo": "ya",
-   "orden": "export PIDE=98676279510; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira ensena --lineas 3; python3 -c 'print(\"hecho 98676279510\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "45a7affe01816e470f439406786f6128dbacaa9bff02d04f1e7d4cf43819baf1"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798676342,
    "modo": "ya",
    "orden": "export PIDE=98676341266; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'nvidia-smi --query-gpu=name,memory.used,memory.total,utilization.gpu,driver_version,pcie.link.gen.max,pcie.link.width.current --format=csv,noheader; free -g | sed -n 2p; nproc; ls /w /w/ensena 2>/dev/null | head -20; tail -5 /w/ensena/ensenar/registro.txt' 30; python3 -c 'print(\"hecho 98676341266\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "63b5a4dd9c0fd0b938171f324ab8605c143d56606b25d3a4a7b22c9d60d68dc7"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798676472,
+   "modo": "ya",
+   "orden": "while pgrep -f \"[e]njambre.equipo\" > /dev/null; do sleep 1; done; cp enjambre/{aprender_pc,abrir_pc,motor_llama,primera_pc}.py $(ls -d /w/ensena/ensenar/codigo/*/mejora/enjambre)/; date -u\nexport LLAMA_DIR=$(ls -d /w/ensena/motor/llama-*) OMP_NUM_THREADS=8 PYTHONUNBUFFERED=1 PYTHONWARNINGS=ignore HF_HOME=/w/pc/hf UNSLOTH_COMPILE_LOCATION=/w/pc/compilado TRITON_CACHE_DIR=/w/pc/triton TORCHINDUCTOR_CACHE_DIR=/w/pc/inductor\nPY=$(ls -d /w/ensena/ensenar/python-pleno-*/bin/python | head -1); [ -x \"$PY\" ] || PY=$(find /w/ensena/ensenar/python-pleno-* -name python3.12 -path '*bin*' | head -1); mkdir -p /w/pc/buzon; rm -f /w/pc/buzon/*\n[ -s /w/pc/red-grande-1.safetensors ] || python3 -c \"import urllib.request as u; open('/w/pc/red-grande-1.safetensors','wb').write(u.urlopen('https://raw.githubusercontent.com/bguillem61-cmd/colmena/aa1b4908050f469791693321611c79618db439cc/grande/red-grande-1/adapter_model.safetensors',timeout=120).read())\"\ntimeout 285 true; echo \"$PY $LLAMA_DIR\"; timeout -s KILL 280 $PY -m enjambre._taller_abierto --gguf $(ls /w/ensena/ensenar/modelo/*.gguf) --base /w/pc/base --salida /w/resultados/pc --nombre c3 --anadido /w/pc/red-grande-1.safetensors --aportes n --ejercicios 2 --desde 60 > /w/resultados/c3.txt 2>&1; tail -c 1500 /w/resultados/c3.txt",
+   "paquete": "mandos/c3-1798676472.tgz",
+   "sha": "70738c0a944f6d26a9b871582f7cbbaaca5d531b031984058550b31ce84dfc57",
+   "firma": "91280aad11d0472150244e2eab341f6d2cc0818f9c644159aa21f5af20189701"
   }
  ]
 }
