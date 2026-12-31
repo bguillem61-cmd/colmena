@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798688341,
-   "modo": "ya",
-   "orden": "export PIDE=98688341208; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=9\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\" | tail -5 | cut -c1-300' 25; python3 -c 'print(\"hecho 98688341208\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "aedbb7407f677b89ae0d4fb14e526b177eada18db7b7ff98c4f02871e9cccb88"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798688540,
    "modo": "ya",
    "orden": "export PIDE=98688539302; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=9\" /w/r/verdad/serv-?.log | grep -av \"enseña unas\\|coincide con\" | tail -3 | cut -c1-300; grep -a \"carreras\" /w/r/verdad/serv-?.log | tail -2 | cut -c1-200' 25; python3 -c 'print(\"hecho 98688539302\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ecd938b9b7eb229649fd5196035f576d4903afe83b244fc6ccefe5ab757bae98"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798688829,
+   "modo": "ya",
+   "orden": "export PIDE=98688829103; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ln /w/serv/a/04d618c579/ficheros/03fa71761bfca314234ef0db9326640dbde0da381ce7a67b8dd28dfabfc06be7 /w/serv/a/modelos/red-1.gguf; rm -f /w/serv/a/modelos/*.parcial; ls -la /w/serv/a/modelos | tail -3 | cut -c1-120' 25; python3 -c 'print(\"hecho 98688829103\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "81109ce179e464b54e148eab1844f2cd99ca22808b20d033f00bea41d2357bf5"
   }
  ]
 }
