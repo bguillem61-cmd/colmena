@@ -179,7 +179,7 @@ func (g *Guarda) Paso(ctx context.Context) {
 	var fijos, nuevos []sitio
 	if g.c.Mesas != nil {
 		for _, u := range limpias(g.c.Mesas(ctx)) {
-			if s := (sitio{u, func(ctx context.Context) error { return g.copiar(ctx, fuente{g: g, http: g.mesa, base: u}, "") }}); g.esBuena(u) {
+			if s := (sitio{u, func(ctx context.Context) error { return g.copiar(ctx, fuente{g: g, http: g.mesa, base: u}, "") }, true}); g.esBuena(u) {
 				fijos = append(fijos, s)
 			} else {
 				nuevos = append(nuevos, s)
@@ -188,20 +188,26 @@ func (g *Guarda) Paso(ctx context.Context) {
 	}
 	if g.c.Puestos != nil {
 		for _, u := range limpias(g.c.Puestos()) {
-			fijos = append(fijos, sitio{u, func(ctx context.Context) error { return g.dePuesto(ctx, u, "") }})
+			fijos = append(fijos, sitio{url: u, pedir: func(ctx context.Context) error { return g.dePuesto(ctx, u, "") }})
 		}
 	}
+	mesas := slices.Concat(fijos, nuevos)
 	g.preguntar(ctx, fijos, aLaVez, g.l.Vuelta)
+	plazo := g.l.Tanteo
+	if plazo <= 0 {
+		plazo = g.l.Vuelta
+	}
 	if len(nuevos) > 0 {
 		rand.Shuffle(len(nuevos), func(i, j int) { nuevos[i], nuevos[j] = nuevos[j], nuevos[i] })
-		plazo := g.l.Tanteo
-		if plazo <= 0 {
-			plazo = g.l.Vuelta
-		}
 		c, fin := context.WithTimeout(ctx, g.l.Vuelta) // a los que no dé tiempo, en la próxima
 		g.preguntar(c, nuevos, 2*aLaVez, plazo)
 		fin()
 		g.preguntar(ctx, slices.DeleteFunc(nuevos, func(s sitio) bool { return !g.esBuena(s.url) }), aLaVez, g.l.Vuelta) // con tiempo, lo que les falte
+	}
+	if l := g.sinFinal(mesas); len(l) > 0 { // también con prisa: lo que baje cada vez se queda
+		c, fin := context.WithTimeout(ctx, g.l.Vuelta)
+		g.preguntar(c, l, 2*aLaVez, plazo)
+		fin()
 	}
 	if ctx.Err() == nil {
 		g.mu.Lock()
@@ -217,6 +223,37 @@ func (g *Guarda) Paso(ctx context.Context) {
 type sitio struct {
 	url   string
 	pedir func(context.Context) error
+	mesa  bool // y no un puesto
+}
+
+// diasSinFinal son los DIA que se busca el final de una carrera desde el último paso que se conoce: después ya no se examina.
+const diasSinFinal = 22
+
+// sinFinal son las peticiones de lo que falta de las carreras que ya no lleva ninguna mesa y de las que aquí no se tiene el final: acabaron, y sus mesas van por la siguiente. Si los servidores se reinician justo al
+// acabar la semana, el último paso solo está allí, y de los de antes ya no hay copia de lo aprendido: sin él, esa semana no tendría examen.
+func (g *Guarda) sinFinal(mesas []sitio) (l []sitio) {
+	g.mu.Lock()
+	var ks []*carrera
+	for _, k := range g.por {
+		if g.c.Ahora().Sub(k.lleva) >= g.c.Cada {
+			ks = append(ks, k)
+		}
+	}
+	g.mu.Unlock()
+	for _, k := range ks {
+		r := k.registros()
+		if u := r.Cadena[len(r.Cadena)-1]; u.Fin || g.c.Ahora().Sub(time.UnixMilli(u.Ms)) > diasSinFinal*cmp.Or(g.c.Dia, 24*time.Hour) || !g.reservada(r) {
+			continue
+		}
+		for _, s := range mesas {
+			if s.mesa {
+				l = append(l, sitio{url: s.url, pedir: func(ctx context.Context) error {
+					return g.copiar(ctx, fuente{g: g, http: g.mesa, base: s.url}, r.Conf.ID)
+				}})
+			}
+		}
+	}
+	return l
 }
 
 func (g *Guarda) preguntar(ctx context.Context, l []sitio, aLaVez int, plazo time.Duration) {
@@ -351,7 +388,11 @@ func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 		return err
 	}
 	defer func() { g.cargar(f.base, f.va, reservada) }()
-	b, err := f.pedir(ctx, "/config", maxAjustes)
+	ruta := "/config"
+	if id != "" { // una mesa puede ir ya por otra y guardar todavía esta
+		ruta += "?c=" + id
+	}
+	b, err := f.pedir(ctx, ruta, maxAjustes)
 	if err != nil {
 		return err
 	}
@@ -382,6 +423,11 @@ func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 	_, f.ajena = g.deAspirante(k.registros())
 	if reservada && !f.ajena && id == "" {
 		g.apuntarBuena(f.base)
+	}
+	if id == "" {
+		g.mu.Lock()
+		k.lleva = g.c.Ahora()
+		g.mu.Unlock()
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -761,7 +807,7 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 			return false, err
 		}
 		b, err := f.deBalde(func() ([]byte, error) {
-			b, err := f.pedir(ctx, "/fichero?ruta="+premios.DRespuestas+"/"+x.Fichero, tope)
+			b, err := f.pedir(ctx, "/fichero?ruta="+premios.DRespuestas+"/"+x.Fichero+"&c="+k.conf.ID, tope)
 			if err == nil && sobre.ID(b) != x.Sha256 {
 				err = errors.New("no es lo que dice la cadena")
 			}

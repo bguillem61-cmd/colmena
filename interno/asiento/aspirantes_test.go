@@ -264,6 +264,20 @@ func conAspiranteQueCobra(t *testing.T, ciegos, rotos []int) (x *aula, p *public
 	return x, p, mejor, otra, red, nota
 }
 
+// igualDesdeFuera rehace las cuentas de una semana con lo que publican los puestos, como cualquiera.
+func (x *aula) igualDesdeFuera(p *publicos, e uint32) {
+	x.t.Helper()
+	c := x.fuera(nil)
+	c.Reglas.Red.Contratos.Registro, c.Traer = "0x"+strings.Repeat("5", 40), p.traer
+	c.Aspirantes = x.as[0].c.Aspirantes
+	c.Carreras = func(d string) (*carreras.Guarda, error) {
+		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Interesa: Interesa(c.Reglas, Conocidas(c.Reglas, c.Aspirantes)), Cobra: Cobra(c.Reglas), Limites: &x.limites, Comprobar: x.comprobar})
+	}
+	if z, err := c.Epoca(x.t.Context(), e); err != nil || !z.Coincide || z.SinMirar != "" || len(z.Avisos) != 0 {
+		x.t.Errorf("desde fuera no sale igual: %v %+v", err, z)
+	}
+}
+
 // Cobra la aspirante que más saca, y solo por lo que supera a las que tienen al menos su respaldo. Lo que se paga por la IA de la red no cambia. Desde fuera sale lo mismo.
 func TestCobraLaAspiranteQueMasSaca(t *testing.T) {
 	x, p, mejor, _, red, nota := conAspiranteQueCobra(t, nil, nil)
@@ -296,15 +310,7 @@ func TestCobraLaAspiranteQueMasSaca(t *testing.T) {
 	if u := x.as[4].UltimoPagado(t.Context(), mejor.ID); u != mejor.Ultimo() {
 		t.Errorf("el puesto no sabe hasta dónde se le pagó: %q", u)
 	}
-	c := x.fuera(nil)
-	c.Reglas.Red.Contratos.Registro, c.Traer = "0x"+strings.Repeat("5", 40), p.traer
-	c.Aspirantes = x.as[0].c.Aspirantes
-	c.Carreras = func(d string) (*carreras.Guarda, error) {
-		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Interesa: Interesa(c.Reglas, Conocidas(c.Reglas, c.Aspirantes)), Cobra: Cobra(c.Reglas), Limites: &x.limites, Comprobar: x.comprobar})
-	}
-	if z, err := c.Epoca(t.Context(), 7); err != nil || !z.Coincide || z.SinMirar != "" || len(z.Avisos) != 0 {
-		t.Errorf("desde fuera no sale igual: %v %+v", err, z)
-	}
+	x.igualDesdeFuera(p, 7)
 }
 
 // Si cuatro puestos no pueden comprobar lo de una aspirante, ni con ella ni sin ella se juntarían seis firmas y no cobraría nadie. Pasados unos días se cierra sin ella, y lo que cobran los demás es, byte a

@@ -143,12 +143,22 @@ def probar(x, dia: int, cobro: bool) -> int:
     pagadas = {}
     for q in range(ultima + 1):
         t = r.get(f"{s.serv['b']['url']}/a2/v1/epocas/{q}/resumen").decode().splitlines()
-        z = next((y for y in t if y.startswith("n ")), "n - - - 0 0 0").split()
-        pagadas[q] = (z[1][:8], z[4], sum(y.startswith("e ") for y in t), next((y[:14] for y in t if y.startswith("a ")), ""))
-    x.nota("en la última semana con la IA de antes cobraron los que le enseñaron", pagadas[ultima][2] >= 2, "; ".join(f"semana {q}: carrera {c}…, {m} milésimas, {k} cuentas{', y ' + y if y else ''}" for q, (c, m, k, y) in pagadas.items()))
+        pagadas[q] = lo_pagado(t)
+    x.nota("en la última semana con la IA de antes cobraron los que le enseñaron", pagadas[ultima][2] >= 2 and pagadas[ultima][2] == pagadas[ultima][1],
+           "; ".join(f"semana {q}: en la carrera {c}… enseñaron {n} y cobraron {k} (mejora medida, {m} milésimas){', y por ' + y if y else ''}" for q, (c, n, k, m, y) in pagadas.items()))
+    if not any(v[-1] for v in pagadas.values()):
+        x.dice("por la aspirante no ha cobrado nadie: sus dos equipos no habían enseñado antes a la de la red, y sin eso no se cobra hasta que ocupa su sitio")
     y = subprocess.run([sys.executable, "-B", str(RAIZ / "pruebas/contable2.py"), "--red", str(s.fred), "--puesto", f"{s.serv['b']['url']}/a2", "--epoca", str(ultima)], capture_output=True, text=True)
     x.nota("el otro programa de cuentas rehace esa semana y le sale lo mismo", y.returncode == 0, ((y.stdout + y.stderr).strip().splitlines() or [""])[-1][:200])
     return cs.acaba_bien(x)
+
+
+def lo_pagado(t: list[str]) -> tuple:
+    """De las cuentas de una semana: en qué carrera se enseñó, cuántos enseñaron, cuántos de ellos cobraron, la mejora medida y la aspirante que cobra. Enseñar no es cobrar: de una semana sin nota aprobada quedan
+    apuntados los que enseñaron, y no se les paga."""
+    z = next((y for y in t if y.startswith("n ")), "n - - - 0 0 0").split()
+    ensenan, cobran = {y.split()[1] for y in t if y.startswith("e ")}, {y.split()[1] for y in t if y.startswith("p ") and int(y.split()[3]) > 0}
+    return z[1][:8], len(ensenan), len(ensenan & cobran), z[4], next((y[:14] for y in t if y.startswith("a ")), "")
 
 
 def main() -> int:

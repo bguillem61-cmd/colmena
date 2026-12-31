@@ -32,7 +32,7 @@ def test_las_tareas_son_las_que_tienen_que_ser():
     assert len(g.CANDIDATAS) == 24 and len(g.RESERVADAS) == 12 and not set(g.CANDIDATAS) & set(g.RESERVADAS)
     assert not set(g.FUERA) & set(g.AJUSTES) and set(g.SUSTITUTAS) <= set(g.AJUSTES)
     assert len(g.NIVELES) == 5 and all({1, 2, 3} <= set(g.AJUSTES[t]) for t in (*g.CANDIDATAS, *g.RESERVADAS))
-    assert not set(g.CALIBRAR2) & (set(g.RESERVADAS) | set(g.VETADAS)) and all(min(ns) == 4 and set(ns) <= set(g.AJUSTES[t]) for t, ns in g.CALIBRAR2.items())
+    assert set(g.CALIBRAR2) & (set(g.RESERVADAS) | set(g.VETADAS)) == {"figlet_font"} and all(min(ns) == 4 and set(ns) <= set(g.AJUSTES[t]) for t, ns in g.CALIBRAR2.items())
     assert not set(g.CALIBRAR3) & (set(g.RESERVADAS) | set(g.VETADAS)) and all(set(ns) <= set(g.AJUSTES[t]) for t, ns in g.CALIBRAR3.items())
     # La tercera ronda empieza donde acaban las otras: ningún nivel cambia de significado.
     viejos = {t: set(range(1, 4)) if t in g.CANDIDATAS else set() for t in g.CALIBRAR3} | {t: set(ns) | (set(range(1, 4)) if t in g.CANDIDATAS else set()) for t, ns in g.CALIBRAR2.items()}

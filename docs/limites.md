@@ -209,7 +209,7 @@ cualquiera:
     y 3,1 al seguir instrucciones escritas. Una así puede pasar sin que se vea hasta que se junte con otras. Lo hemos probado en simulación, no con la IA grande.
   - **Que no decida uno solo.** Quien haga la mayor parte del trabajo de enseñar decide qué se aprende, y es quien más sale en el sorteo para examinar. Podría
     cambiar a su gusto la IA de todos en unas tres semanas (calculado), si tres puestos no lo paran.
-- Cualquiera puede presentar otra IA para que ocupe el sitio de la de ahora, y la examinan los mismos que enseñan a la de ahora. Si a menos de dos les cabe en su ordenador, no tiene nota y no puede ganar,
+- Cualquiera puede presentar otra IA para que ocupe el sitio de la de ahora, y la examinan los mismos que enseñan a la de ahora. Si a menos de tres les cabe en su ordenador, no tiene nota y no puede ganar,
   aunque sea mejor. Examinarla son hasta cuatro veces más respuestas que examinar a la de ahora (calculado), y solo se examinan tres por semana.
 - Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: si cambia entero, durante unos días hacen falta otros 20 GB o más
   de disco. Si no caben los dos, o el nuevo pide más memoria de la que tienes, el programa te lo dice y deja de trabajar.

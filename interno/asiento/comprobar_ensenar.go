@@ -180,7 +180,7 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 		n, _, err := notas.DeLaSemana(ctx, c.Reglas.Red, c.Cadena, c.Traer, w, c.Reglas.Madura(w), ia)
 		return n, err
 	}
-	*m = &miraAspirantes{dir: d, r: c.Reglas, g: g, semana: g.Semana, c: inicios, presupuesto: c.Cadena.Presupuesto, historia: c.historiaDeEnsenar, conNota: func(ctx context.Context, e uint32) ([]string, error) {
+	*m = &miraAspirantes{dir: d, r: c.Reglas, g: g, semana: g.Semana, c: inicios, presupuesto: c.Cadena.Presupuesto, historia: c.historiaDeEnsenar, pagadas: c.pagadas, conNota: func(ctx context.Context, e uint32) ([]string, error) {
 		if c.Reglas.Red.Contratos.Registro == "" {
 			return nil, nil
 		}
@@ -246,14 +246,17 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 
 // historiaDeEnsenar es la misma que la de un puesto, con las cuentas que enseñan ellos: solo valen las que dan la raíz de la cadena.
 func (c *Comprobador) historiaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensenaban, error) {
-	return historiaDeEnsenar(e, func(w uint32) (*libro.Resumen, error) {
-		raiz, err := c.Cadena.Raiz(ctx, w)
-		if err != nil || raiz == ([32]byte{}) {
-			return nil, err
-		}
-		if r := c.publicado(ctx, w, raiz); r != nil {
-			return r, nil
-		}
-		return nil, errors.New("no las enseña nadie")
-	})
+	return historiaDeEnsenar(e, func(w uint32) (*libro.Resumen, error) { return c.pagadas(ctx, w) })
+}
+
+// pagadas son las cuentas con las que se pagó una época, o nil si no se pagó nada.
+func (c *Comprobador) pagadas(ctx context.Context, w uint32) (*libro.Resumen, error) {
+	raiz, err := c.Cadena.Raiz(ctx, w)
+	if err != nil || raiz == ([32]byte{}) {
+		return nil, err
+	}
+	if r := c.publicado(ctx, w, raiz); r != nil {
+		return r, nil
+	}
+	return nil, errors.New("no las enseña nadie")
 }

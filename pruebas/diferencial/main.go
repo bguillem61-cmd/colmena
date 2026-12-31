@@ -64,6 +64,7 @@ type ensenanza struct {
 	// Aspirantes son las que superan a la IA de la red. Si no hubo carrera de la red, la carrera y el último apunte de arriba son null.
 	Aspirantes []aspirante `json:"aspirantes,omitempty"`
 	Historia   *[2]any     `json:"historia_e,omitempty"` // la semana de la que sale quién enseñaba ya a la IA de la red, y lo que enseñó cada cuenta entonces
+	Ya         int64       `json:"ya_pagado,omitempty"`  // los puntos por encima de la IA de la red que ya se habían pagado, antes de restar lo que mejora ella esta semana
 }
 
 type aspirante struct {
@@ -128,6 +129,7 @@ func aOtras(z *rand.Rand, e uint32, nodos []*redfalsa.Nodo, semilla string) (xs 
 		x.Mejora, x.Supera = k.Mejora, k.Supera
 		xs, ks = append(xs, x), append(ks, k)
 	}
+	antes.Ya = una(0, 0, 0, 1, 700, 3333, 6500, 10_000, 1<<40, z.Int64N(12_000), ks[0].Supera, ks[0].Supera-1)
 	return xs, &[2]any{antes.Semana, lo}, ks, antes
 }
 
@@ -856,7 +858,7 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 		if ensena == nil {
 			c.Ensenanza, ensena = &ensenanza{Unidades: map[string]int64{}}, &libro.Ensenanza{}
 		}
-		c.Ensenanza.Aspirantes, c.Ensenanza.Historia, ensena.Aspirantes, ensena.Antes = xs, h, ks, antes
+		c.Ensenanza.Aspirantes, c.Ensenanza.Historia, c.Ensenanza.Ya, ensena.Aspirantes, ensena.Antes = xs, h, antes.Ya, ks, antes
 	}
 	k, err := rg.Cerrar(libro.Entrada{Ensenanza: ensena, Epoca: e, Finales: finales, Azar: r.Azar, Referencia: ref, UAnterior: c.UAnterior, Presupuesto: pres, Abierta: abierta,
 		Cargado: func(d common.Address) *big.Int { return cargado[d] },

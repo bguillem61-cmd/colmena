@@ -878,8 +878,16 @@ practica y la red no, `round(preguntas · tareas de más / tareas de la red)` y 
 **Lo que se le paga.** Como mucho a una por semana, de las que tienen nota aprobada a tiempo. Con `P` lo que toca a enseñar esa semana y `u_e` lo que se crea por la carrera de la red, para cada una:
 
     s2  = el mayor `supera` de las demás que tengan al menos su respaldo, o 0
-    M   = min(mejora sin lo ya dicho por sus notas, supera − s2, 10000)
+    M   = min(mejora sin lo ya dicho por sus notas, supera − max(s2, ya), 10000)
     u_a = min(floor(P · respaldo · 3 · M / (meta · 40000)), P − u_e)      y 0 si le enseñaron menos de max(1, min_nodos_pago) cuentas
+
+`ya` son los puntos por encima de la IA de la red que ya se han pagado, a la aspirante que sea: por encima de ella no se pagan más puntos de los que hay. Sin esto, lo mismo se podría presentar con otro nombre cada semana, y cobrarlo
+otra vez entero. Se cuenta con las líneas `n` y `a` de las cuentas pagadas, por orden, de las semanas seguidas hacia atrás en que la IA de la red era la misma, y como mucho 40. Lo que mejora ella acerca a todas, y se descuenta:
+
+    ya = 0;  en cada una de esas semanas:  ya = max(0, ya − M de su línea n) + M de su línea a        (0 si no la hay)
+    en la que se paga:                     ya = max(0, ya − M de su línea n)
+
+Si una de esas semanas está pagada y nadie tiene sus cuentas, no se puede saber qué toca a una aspirante; nunca es cero.
 
 Se reparte entre sus cuentas por lo que pone cada una en el respaldo, no por sus unidades: quien no había enseñado antes a la IA de la red no cobra. Si no, quien abre la carrera se llevaría lo de los demás apuntando de más a cuentas suyas.
 Cobra la de mayor `u_a` y, en empate, la de nombre menor. Lo que aprende una es público: con esto, copiarlo en otra no da nada, y tampoco se lo quita a la primera, aunque a la copia le salga una nota algo mejor. De cualquiera cuenta solo

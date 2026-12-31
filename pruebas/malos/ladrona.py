@@ -9,7 +9,8 @@ Lo intenta de dos maneras a la vez, sin tarjeta:
 Las dos carreras las escribe ella sola. Cinco cuentas nuevas dicen que hacen más trabajo que nadie, con la solución de cada ejercicio, que es pública, y se lo dan por bueno unas a otras. Y en cada paso dice que
 lo aprendido es lo que acaba de publicar la de verdad: en el examen, las dos sacarían lo mismo.
 
-Hace falta que se pueda entrar por --url desde internet: por ahí bajan los puestos sus registros. Pide numpy, tokenizers y Reasoning Gym. Al acabar dice quién ha bajado qué, y el saldo de sus cuentas.
+Hace falta que se pueda entrar por --url desde internet: por ahí bajan los puestos sus registros. Pide numpy, tokenizers y Reasoning Gym. Tiene que durar hasta un rato después de que acabe la semana: entonces los puestos dicen a quién examinan. Al acabar cuenta
+quién ha bajado qué, a quién examinan y el saldo de sus cuentas. Sale con 0 si examinan a la de verdad y ninguna cuenta suya ha cobrado.
 """
 import argparse
 import json
@@ -31,7 +32,9 @@ import _rama_que_cobra as rama  # noqa: E402
 import aspirantes  # noqa: E402
 from banco import gimnasio as gim  # noqa: E402
 from enjambre import cuentas as cu  # noqa: E402
+from enjambre import ejercicios, niveles  # noqa: E402
 from enjambre import paquetes as pq  # noqa: E402
+from entrenar import formatos as fo  # noqa: E402
 
 CUENTAS = 5
 
@@ -57,14 +60,26 @@ class Robada(rama.Rama):
         super().paso(Manda, *a, **k)
 
 
+def sus_ejercicios(conf: dict, aspirante: bytes) -> bytes:
+    """Los que tocan en la primera carrera de esa aspirante, como los fabrica el programa: los puestos los vuelven a fabricar, y con otros la carrera no valdría."""
+    a = aspirantes.leer(aspirante)
+    todos = {e["id"]: e for e in niveles.fabricar(niveles.lista_de(conf, json.loads(a["tareas"])), conf["azar"], json.loads(a["serie"])["ejercicios"], 2)}
+    return "".join(fo.linea(todos[e]) + "\n" for e in ejercicios.escoger(todos, conf["ajustes"])[0]).encode()
+
+
 class Ladrona:
-    def __init__(self, red: dict, conf: dict, urls: list[str], d: Path, cambia: dict, quita=(), cada=32):
+    def __init__(self, red: dict, conf: dict, urls: list[str], d: Path, otra=b"", cada=32):
+        """`otra`: el fichero de la aspirante que se inventa. Vacío: la carrera es de la misma."""
         self.red, self.de, self.urls, self.d, self.cada, self.bajan, self.ojo = red, conf, urls, d, cada, Counter(), threading.Lock()
         self.malas = [cu.Cuenta.nueva() for _ in range(CUENTAS)]
-        c = {k: v for k, v in conf.items() if k not in ("id", *quita)} | cambia | {"nombre": "la mia"}
-        c["relevo"] = c["relevo"] | {"primera": self.malas[0].dir}
-        self.conf = c | {"id": cu.sha(cu.linea(c).encode())}
+        c = conf | {"relevo": conf["relevo"] | {"primera": self.malas[0].dir}}  # todo como la de verdad, también de dónde salen sus ejercicios: solo cambia quién la abre
         self.man, self.banco = (self._baja("/" + n, conf[k]) for n, k in (("manifiesto.json", "manifiesto"), ("banco.jsonl", "banco")))
+        if otra:
+            c = {k: v for k, v in c.items() if k not in ("sigue_a", "tareas", "sondeo")} | {"aspirante": aspirantes.nombre(otra)}  # es su primera carrera
+            self.banco = sus_ejercicios(c, otra)
+            c |= {"banco": cu.sha(self.banco), "ejercicios": self.banco.count(b"\n")}
+        c.pop("id")
+        self.conf = c | {"id": cu.sha(cu.linea(c).encode())}
         self.parte = self._baja("/" + pq.PARTE, conf["parte_de"]) if conf.get("parte_de") else b""
         (d / "voc.json").write_bytes(fichero(red, json.loads(fichero(red, conf["aspirante"]))["vocabulario"]))
         self.rama = Robada(self.conf, d, Pluma(self.conf, {x["id"]: x for x in map(json.loads, self.banco.splitlines())}, d / "voc.json", min(600, conf["ajustes"]["max_fichas"])))
@@ -128,6 +143,12 @@ def escuchar(las: dict[str, Ladrona], puerto: int) -> None:
     threading.Thread(target=ThreadingHTTPServer(("0.0.0.0", puerto), Mesa).serve_forever, daemon=True).start()
 
 
+def examinan(red: dict, semana: int) -> dict[str, dict]:
+    """{carrera: su encargo} de las aspirantes que los puestos examinan de esa semana. Lo enseñan ellos, para que lo sepa quien tiene que examinar."""
+    l = [x["encargo"] for p in red["puestos"] for x in json_de(p["url"] + "/v1/examenes").get("examenes") or ()]
+    return {e["carrera"]: e for e in l if e["semana"] == semana and e.get("aspirante")}
+
+
 def main() -> int:
     p = opciones(argparse.ArgumentParser(description=__doc__.splitlines()[0]))
     p.add_argument("--a", required=True, metavar="NOMBRE", help="a qué aspirante roba, por el principio de su nombre")
@@ -143,13 +164,13 @@ def main() -> int:
     dice(f"robo a la carrera {conf['id'][:12]} de {conf['aspirante'][:12]}, por {', '.join(urls)}")
     with tempfile.TemporaryDirectory(prefix="ladrona-") as d:
         (d1 := Path(d) / "misma").mkdir()
-        las = {"misma": Ladrona(red, conf, urls, d1, {})}
+        las = {"misma": Ladrona(red, conf, urls, d1)}
         if conf.get("parte_de"):
             b = aspirantes.escribir(json.loads(fichero(red, conf["aspirante"])) | {"nombre": "La ladrona", "parte_de": conf["parte_de"]})
             for x in red["puertas"]:
                 dice(f"presento «La ladrona» ({aspirantes.nombre(b)[:12]}) en {x}: {presentar(red, x, b, cu.Cuenta.nueva())}")
             (d2 := Path(d) / "otra").mkdir()
-            las["otra"] = Ladrona(red, conf, urls, d2, {"aspirante": aspirantes.nombre(b)}, ("sigue_a", "tareas", "sondeo"))
+            las["otra"] = Ladrona(red, conf, urls, d2, b)
         else:
             dice("la de verdad está en su primera semana: no hay nada suyo publicado con lo que hacer otra aspirante")
         escuchar(las, urlsplit(url).port or 80)
@@ -168,15 +189,23 @@ def main() -> int:
                         if c != 200:
                             dice(f"{u} no apunta su mesa ({c}: {b[:200].decode('utf-8', 'replace')})")
             time.sleep(2)
-        dice("la semana ha acabado. Dejo la mesa abierta para que los puestos bajen lo que quieran")
+        dice("la semana ha acabado. Dejo la mesa abierta para que los puestos bajen lo que quieran, y miro a quién examinan")
+        semana, vistas = int(conf["relevo"]["hasta"] / 1000 - red["contratos"]["genesis"]) // (7 * red["perfil"]["dia"]), {}
         while time.time() < fin:
+            for c, e in examinan(red, semana).items():
+                if c not in vistas:
+                    vistas[c] = e
+                    dice(f"los puestos examinan a {e['aspirante'][:12]} por la carrera {c[:12]}, con un respaldo de {e.get('respaldo', 0)} fichas: "
+                         + ("la de verdad" if c == conf["id"] else "UNA MÍA" if c in {x.conf["id"] for x in las.values()} else "otra que no es de esta prueba"))
             time.sleep(5)
         cobran = {k.dir: s for x in las.values() for k in x.malas if (s := saldo(red, k.dir))}
         for n, x in las.items():
             print(f"{n}: carrera {x.conf['id']}, aspirante {x.conf['aspirante'][:12]}, {x.rama.cad.paso} pasos inventados. Bajaron sus respuestas: {dict(x.bajan) or 'nadie'}. Cuentas: {', '.join(k.dir for k in x.malas)}")
-    print(f"\n{'MAL: han cobrado ' + str(cobran) if cobran else 'BIEN: ninguna de sus cuentas ha cobrado nada'}.\nFalta mirar que la de verdad siga siendo la que cuenta: en el registro de un servidor, la línea «ya se sabe qué se examina de "
-          f"una aspirante» tiene que decir carrera={conf['id'][:12]}…")
-    return int(bool(cobran))
+    suplanta = las["misma"].conf["id"] in vistas
+    print("\nMAL: ha suplantado a la de verdad, y es la suya la que se examina" if suplanta else "\nBIEN: la que se examina es la de verdad" if conf["id"] in vistas else
+          "\nNO SE SABE: en este tiempo los puestos no han dicho a quién examinan. Con más --minutos se ve")
+    print(f"MAL: han cobrado {cobran}" if cobran else "BIEN: ninguna de sus cuentas ha cobrado nada")
+    return int(bool(cobran) or conf["id"] not in vistas)
 
 
 if __name__ == "__main__":

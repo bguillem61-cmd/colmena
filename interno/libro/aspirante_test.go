@@ -282,3 +282,43 @@ func TestCualCobra(t *testing.T) {
 		}
 	}
 }
+
+// Por encima de la IA de la red no se pagan más puntos de los que hay: lo ya pagado se resta, se llame como se llame la aspirante, menos lo que haya mejorado ella desde entonces.
+func TestNoSePaganMasPuntosDeLosQueHay(t *testing.T) {
+	n, a := func(m int64) *libro.Resumen { return &libro.Resumen{Ensenado: &libro.Ensenado{Mejora: m}} }, func(m int64) *libro.Resumen { return &libro.Resumen{Aspirante: &libro.PagoAspirante{Mejora: m}} }
+	for que, x := range map[string]struct {
+		semanas []*libro.Resumen
+		ya      int64
+	}{
+		"una semana sin nada, y otra que no se pagó": {[]*libro.Resumen{{}, nil}, 0},
+		"lo de dos semanas se suma":                  {[]*libro.Resumen{a(4000), a(500)}, 4500},
+		"lo que mejora la de la red se descuenta":    {[]*libro.Resumen{a(4000), n(1500)}, 2500},
+		"y nunca queda por debajo de cero":           {[]*libro.Resumen{a(1000), n(1500), a(300)}, 300},
+		"primero lo que mejora, después lo pagado":   {[]*libro.Resumen{a(1000), {Ensenado: &libro.Ensenado{Mejora: 5000}, Aspirante: &libro.PagoAspirante{Mejora: 700}}}, 700},
+	} {
+		ya := int64(0)
+		for _, y := range x.semanas {
+			ya = libro.YaPagado(ya, y)
+		}
+		if ya != x.ya {
+			t.Errorf("%s: sale %d y es %d", que, ya, x.ya)
+		}
+	}
+	for que, x := range map[string]struct{ mejora, supera, ya, red, sale int64 }{
+		"la del acuerdo: a la semana siguiente, con otro nombre": {7200, 7200, 6500, 0, 700},
+		"no queda nada por pagar":                                {7200, 7200, 7200, 0, 0},
+		"la de siempre, que mejora lo mismo que la red":          {1000, 4000, 4000, 1000, 1000},
+		"la red mejora y ella no":                                {0, 3000, 4000, 1000, 0},
+		"la red ya mejoró más de lo que se había pagado":         {300, 300, 2000, 2500, 300},
+	} {
+		r, en := elEjemplo()
+		en.Ensenanza.Mejora, en.Ensenanza.Antes.Ya, en.Ensenanza.Aspirantes[0].Mejora, en.Ensenanza.Aspirantes[0].Supera = x.red, x.ya, x.mejora, x.supera
+		k, err := r.Cerrar(en)
+		if err != nil {
+			t.Fatal(que, err)
+		}
+		if y := k.Aspirante; y == nil && x.sale != 0 || y != nil && y.Mejora != x.sale {
+			t.Errorf("%s: sale %+v y es %d", que, y, x.sale)
+		}
+	}
+}

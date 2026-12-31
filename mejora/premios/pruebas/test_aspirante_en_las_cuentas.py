@@ -30,16 +30,19 @@ class Puesto:
         s.ella = aspirantes.leer((MEJORA / "datos" / "aspirantes" / "qwen3.5-4b.json").read_bytes()) | {"receta": receta}
         s.fichero = aspirantes.escribir(s.ella)
         s.ia = sha(s.fichero)
-        a = sitio.crear(pasos_max=6, repasar=0.5, aspirante=s.ia, nombre=f"ronda {RONDA}")
+        a = sitio.crear(pasos_max=8, repasar=0.5, aspirante=s.ia, nombre=f"ronda {RONDA}")
         for e in sitio.equipos(a, 3):
             e.join(60)
         hasta(lambda: a.mesa.fin, "el final")
         s.d, s.conf = a.mesa.dir, json.loads((a.mesa.dir / "mesa.json").read_text())
         s.es = [semana.eslabon(l) for l in (s.d / "apuntes.jsonl").read_bytes().split(b"\n") if l]
-        s.ultimo = s.es[-2]["id"]  # el de su nota; la carrera siguió después
         # La época 1 es la que tiene dentro toda la carrera; un DIA dura un día.
         s.red = {"perfil": {"nombre": "ensayo-publico", "dia": 86400, "ensenar": {"parte": 700, "meta": 10_000, "receta": "9" * 64, "vocabulario": "8" * 64}}, "cuentas_empresa": [],
                  "contratos": {"liquidador": LIQ, "registro": "0x1", "genesis": s.es[0]["ms"] // 1000 - 8 * 86400}}
+        # El apunte de su nota: uno detrás del cual la carrera siguió, y se hizo algo que cuenta. En el último paso, según lo cargada que esté la máquina, puede no haberlo.
+        ini = 1000 * (s.red["contratos"]["genesis"] + 7 * 86400)
+        van = [semana.ensenado(s.d, x["id"], ini, ini + 7 * 86400 * 1000) for x in s.es]
+        s.ultimo = [x["id"] for x, u in zip(s.es, van) if u and u != van[-1]][-1]
         s.ficheros, s.aprobado = {s.ia: s.fichero, s.ella["vocabulario"]: b"{}"}, {}
         s.poner(1, mejora=6500, supera=7200)
 

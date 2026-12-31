@@ -200,7 +200,8 @@ for _desde, _ts in ((1, RESERVADAS), *((1, x) for x in NIVELES.values()), *((4, 
 # Entraron en la primera ronda y no se pueden practicar. Sus niveles siguen aquí para que calibrar.jsonl se pueda repetir.
 VETADAS = {"shortest_path": "la última frase de su instrucción sale de un cambio firmado también por Claude (49b1dbb)",
            "circuit_logic": "la etiqueta «>o: Negate» de su enunciado sale de un cambio firmado «(aider)» (63bd662a)",
-           "knights_knaves": "la frase «Format your answer like» entró en un cambio firmado también por «(aider)» (5f010496), y no se puede saber quién la escribió"}
+           "knights_knaves": "la frase «Format your answer like» entró en un cambio firmado también por «(aider)» (5f010496), y no se puede saber quién la escribió",
+           "figlet_font": "elige el tipo de letra por el orden en que salen del disco: en cada ordenador saca otros ejercicios, y nadie podría comprobar la carrera (visto el 31-12-2026, en máquinas de verdad)"}
 # Estaban en el plan y salen por su origen. «(aider)» es la firma que deja un asistente que escribe con un modelo de IA; no dice con cuál.
 FUERA = {
     "base_conversion": "la frase de las cifras a-z y «convert the … number … to …» vienen de cambios firmados «(aider)» (2226b164, 64de76a4)",

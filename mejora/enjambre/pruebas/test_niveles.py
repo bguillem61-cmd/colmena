@@ -178,3 +178,10 @@ def test_quien_paga_exige_la_misma(suya, tmp_path, capsys, monkeypatch):
     # Si aquí ya no están las respuestas, no se sabe: se dice, no se niega el pago, y se vuelve a mirar la próxima vez.
     monkeypatch.setattr(niveles, "apuntar", lambda *_: None)
     assert not paga("sin nada", None, borradas=True).exists() and "OJO: no sé" in capsys.readouterr().err
+
+
+def test_lo_que_sale_distinto_en_cada_ordenador_no_se_practica():
+    """El 31-12-2026, en máquinas de verdad, el sondeo cogió figlet_font: cada ordenador fabricó otros ejercicios y nadie pudo enseñar en esa carrera."""
+    assert not niveles.vale({"tareas": {"ab": [4]}, "sondeo": {"figlet_font": [5]}}) and not niveles.vale({"tareas": {"figlet_font": [5]}, "sondeo": {}})
+    lista = {"tareas": {"ab": [4]}, "sondeo": {}}
+    assert not any("figlet_font" in niveles.siguiente(lista, con(ab={4: [100, 50, 0]}), f"{i:064x}")["sondeo"] for i in range(200))

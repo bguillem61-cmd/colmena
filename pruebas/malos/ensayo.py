@@ -86,7 +86,7 @@ def probar(x: Prueba, dia: int, equipos: int) -> int:
     x.nota("de la aspirante cuenta la carrera de verdad, y no la de la ladrona", {c for i, c in de if i == suya} == {buena["id"]}, "; ".join(f"{i[:8]}: {c[:12]}" for i, c in sorted(de)) + f". La de verdad, {buena['id'][:12]}")
     x.hasta("acaba la ladrona", lambda: x.ps["ladrona"].poll() is not None, 14 * dia, s.vivos)
     print(lee("ladrona"), flush=True)
-    x.nota("la ladrona no cobra", x.ps["ladrona"].returncode == 0, lee("ladrona").strip().splitlines()[-2][-160:])
+    x.nota("y la ladrona, desde fuera, ve lo mismo: no la suplanta ni cobra", x.ps["ladrona"].returncode == 0, " ".join(lee("ladrona").strip().splitlines()[-2:]))
     return cs.acaba_bien(x)
 
 

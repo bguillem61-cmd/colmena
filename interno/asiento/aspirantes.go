@@ -250,6 +250,7 @@ type miraAspirantes struct {
 	ademas      string                                                // una de la que se habla en unas cuentas o en una propuesta: que se mire su nota, la conozca quien mira o no
 	conNota     func(ctx context.Context, e uint32) ([]string, error) // las que pueden tener una nota aprobada de esa semana
 	historia    func(ctx context.Context, e uint32) (*libro.Ensenaban, error)
+	pagadas     func(ctx context.Context, e uint32) (*libro.Resumen, error) // las cuentas con las que se pagó una semana; nil si no se pagó nada, y errSinCerrar si todavía no se ha cerrado
 	presupuesto func(ctx context.Context, e uint32) (*big.Int, error)
 }
 
@@ -290,9 +291,15 @@ func (m miraAspirantes) cobra(ctx context.Context, e uint32, red *libro.Ensenanz
 	if red != nil {
 		con = *red
 	}
-	if con.Antes, err = m.historia(ctx, e); err != nil || con.Antes == nil {
+	h, err := m.historia(ctx, e)
+	if err != nil || h == nil {
 		return laQueCobra{falta: err}
 	}
+	ya, sinCerrar := yaPagado(m.r, e, func(w uint32) (*libro.Resumen, error) { return m.pagadas(ctx, w) })
+	if sinCerrar != nil && !errors.Is(sinCerrar, errSinCerrar) {
+		return laQueCobra{falta: sinCerrar}
+	}
+	con.Antes = &libro.Ensenaban{Semana: h.Semana, De: h.De, Ya: ya}
 	for _, n := range l {
 		mejora, err := notas.SinLoYaDicho(ctx, n, func(ctx context.Context, w uint32) (*notas.Aprobada, error) { return m.c.NotaDe(ctx, n.Aspirante, w) })
 		if err != nil {
@@ -307,7 +314,10 @@ func (m miraAspirantes) cobra(ctx context.Context, e uint32, red *libro.Ensenanz
 	for {
 		k, i := m.r.Cobra(p, &con)
 		if k == nil {
-			return laQueCobra{}
+			return laQueCobra{falta: sinCerrar}
+		}
+		if i < 0 && sinCerrar != nil { // los registros de la que parece que cobrará ya están vistos, que es lo que tarda
+			return laQueCobra{falta: sinCerrar}
 		}
 		if i < 0 {
 			q.x, q.d, q.antes = &tipos.EnsenadoAspirante{ID: k.Aspirante, Carrera: k.Carrera, Ultimo: k.Ultimo, Nota: k.Nota}, con.Aspirantes, con.Antes
@@ -371,7 +381,7 @@ func laQueFalta(err error) string {
 
 // miraAspirantes es con qué lo mira este puesto.
 func (a *Asiento) miraAspirantes() miraAspirantes {
-	return miraAspirantes{r: a.r, g: a.c.Carreras, semana: siHecha(a.c.Carreras), c: a.comienzos(), historia: a.historiaDeEnsenar, conNota: func(ctx context.Context, e uint32) ([]string, error) {
+	return miraAspirantes{r: a.r, g: a.c.Carreras, semana: siHecha(a.c.Carreras), c: a.comienzos(), historia: a.historiaDeEnsenar, pagadas: a.pagadasYa, conNota: func(ctx context.Context, e uint32) ([]string, error) {
 		if a.c.Red.Contratos.Registro == "" || a.c.Cadena == nil || a.c.Traer == nil {
 			return nil, nil // en esta red no hay notas
 		}
@@ -585,10 +595,80 @@ func (a *Asiento) pasoAspirantes(ctx context.Context) {
 	})
 }
 
-// ensenabanEn recuerda quién enseñaba a la IA de la red antes de cada semana. nil = nadie.
+// ensenabanEn recuerda quién enseñaba a la IA de la red antes de cada semana (nil = nadie), y lo que se pagó cada una por enseñar: sale de semanas ya cerradas, y no cambia.
 type ensenabanEn struct {
-	mu sync.Mutex
-	m  map[uint32]*libro.Ensenaban
+	mu     sync.Mutex
+	m      map[uint32]*libro.Ensenaban
+	puntos map[uint32]*libro.Resumen // de cada una, solo lo que mira libro.YaPagado
+}
+
+// errSinCerrar: esa semana todavía no se ha cerrado, y no se sabe qué se pagará.
+var errSinCerrar = errors.New("todavía no se ha cerrado una semana de antes, y no se sabe qué se ha pagado ya")
+
+// yaPagado son los puntos por encima de la IA de la red que ya se habían pagado al llegar a una semana (libro.YaPagado), con lo que da pagadas de cada una de antes mientras la IA de la red era la misma. Se paga
+// siempre por orden: cuando toca pagar una, las de antes están cerradas, y a todos les sale lo mismo. Con errSinCerrar, lo que se sabe hasta ahora.
+func yaPagado(r *libro.Reglas, e uint32, pagadas func(w uint32) (*libro.Resumen, error)) (ya int64, err error) {
+	ia, err := r.Aspirante(e)
+	if err != nil {
+		return 0, err
+	}
+	desde := e
+	for ; desde > 0 && e-desde < notas.SemanasDeAntes; desde-- {
+		if x, err := r.Aspirante(desde - 1); err != nil {
+			return 0, err
+		} else if x != ia {
+			break
+		}
+	}
+	for w := desde; w < e; w++ {
+		x, err := pagadas(w)
+		if errors.Is(err, errSinCerrar) {
+			return ya, err
+		} else if err != nil {
+			return 0, fmt.Errorf("no consigo las cuentas de la época %d, para saber qué se ha pagado ya por una aspirante: %w", w, err)
+		}
+		ya = libro.YaPagado(ya, x)
+	}
+	return ya, nil
+}
+
+// pagadasYa son las cuentas de una semana ya cerrada, con lo que mira libro.YaPagado. Se pregunta una vez por cada una.
+func (a *Asiento) pagadasYa(ctx context.Context, e uint32) (*libro.Resumen, error) {
+	v := &a.ensenaban
+	v.mu.Lock()
+	x, sabida := v.puntos[e]
+	v.mu.Unlock()
+	if sabida {
+		return x, nil
+	}
+	c, fin := context.WithTimeout(ctx, a.t.Peticion)
+	proxima, err := a.c.Cadena.ProximaEpoca(c)
+	if fin(); err != nil {
+		return nil, err
+	}
+	if proxima <= e {
+		return nil, errSinCerrar
+	}
+	r, err := a.cuentasPagadas(ctx, e)
+	if err != nil && !errors.Is(err, errSinPagar) {
+		return nil, err
+	}
+	if r != nil {
+		x = &libro.Resumen{}
+		if r.Ensenado != nil {
+			x.Ensenado = &libro.Ensenado{Mejora: r.Ensenado.Mejora}
+		}
+		if r.Aspirante != nil {
+			x.Aspirante = &libro.PagoAspirante{Mejora: r.Aspirante.Mejora}
+		}
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.puntos == nil || len(v.puntos) > 100 {
+		v.puntos = map[uint32]*libro.Resumen{}
+	}
+	v.puntos[e] = x
+	return x, nil
 }
 
 // HistoriaDeEnsenar de una semana: quién enseñaba ya a la IA de la red. A todos los puestos les sale lo mismo. nil = nadie.

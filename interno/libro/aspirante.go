@@ -25,6 +25,20 @@ type DeAspirante struct {
 type Ensenaban struct {
 	Semana uint32
 	De     map[common.Address]int64
+	// Ya son los puntos por encima de la IA de la red que ya se han pagado, en milésimas (YaPagado), antes de contar lo que ha mejorado ella esta semana.
+	Ya int64
+}
+
+// YaPagado dice cuántos puntos por encima de la IA de la red se han pagado ya después de cerrar otra semana, si antes eran ya. Empiezan en cero con cada IA de la red. Lo que mejora ella acerca a todas, y se
+// descuenta. Con esto no se pagan más puntos de los que hay, se llame como se llame la aspirante: lo que aprende una se puede presentar con otro nombre, y sus notas empiezan de cero. r es nil si no se pagó nada.
+func YaPagado(ya int64, r *Resumen) int64 {
+	if r != nil && r.Ensenado != nil {
+		ya = max(ya-r.Ensenado.Mejora, 0)
+	}
+	if r != nil && r.Aspirante != nil {
+		ya += r.Aspirante.Mejora
+	}
+	return ya
 }
 
 // Respaldo es lo que ha hecho cada cuenta en la carrera de una aspirante, y como mucho lo que le enseñó entonces a la IA de la red. Es lo único que se paga: quien abre la carrera puede inflar lo de cuentas
@@ -74,7 +88,7 @@ func PorAspirante(presupuesto, ue *big.Int, respaldo, meta, mejora int64) *big.I
 
 // cobra dice qué aspirante cobra, que es la que más saca, y qué. nil: ninguna. mirar es el sitio de una de la que hacen falta las unidades para saberlo, o -1.
 //
-// De cada una se paga lo que ha mejorado con lo que se le ha enseñado aquí, y solo por lo que supera a las que tienen al menos su respaldo. Lo que aprende una es público: así, quien lo copia en otra no
+// De cada una se paga lo que ha mejorado con lo que se le ha enseñado aquí, y solo por lo que supera a las que tienen al menos su respaldo y a lo que ya se ha pagado (YaPagado). Lo que aprende una es público: así, quien lo copia en otra no
 // cobra por ello, y tampoco se lo quita a la primera, aunque a la copia le salga una nota algo mejor.
 func (r *Reglas) cobra(presupuesto *big.Int, red *Ensenado, en *Ensenanza) (k *PagoAspirante, mirar int) {
 	if en == nil || en.Antes == nil || red == nil {
@@ -94,7 +108,7 @@ func (r *Reglas) cobra(presupuesto *big.Int, red *Ensenado, en *Ensenanza) (k *P
 			continue
 		}
 		y.Cuentas, _ = porCuentas(en.Antes.Respaldo(x.Unidades))
-		var otra int64
+		otra := max(en.Antes.Ya-red.Mejora, 0)
 		for _, z := range en.Aspirantes {
 			if z.Aspirante != x.Aspirante && respaldo(z) >= y.R {
 				otra = max(otra, z.Supera)

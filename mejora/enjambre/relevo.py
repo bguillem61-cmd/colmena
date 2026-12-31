@@ -1691,7 +1691,7 @@ class MesaRelevo(ms.Mesa):
         return x
 
     def _de_otra(self, ruta: str, q: dict, n: str):
-        if ruta not in ("/config", "/apuntes", "/fichero", "/manifiesto.json", "/banco.jsonl"):
+        if ruta not in ("/config", "/apuntes", "/fichero", "/manifiesto.json", "/banco.jsonl") or "solo" in q:
             return None
         d = self.dir.parent / n[:16]
         with suppress(OSError, ValueError, KeyError, TypeError):

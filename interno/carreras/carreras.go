@@ -121,6 +121,7 @@ type carrera struct {
 	juzgadas map[string]bool // ramas peores que la de aquí, ya miradas; con mu
 	tiene    tenido          // con Guarda.mu
 	fallo    error           // lo que pasó la última vez que se pidió lo que faltaba; con Guarda.mu
+	lleva    time.Time       // la última vez que una mesa la daba como la suya; con Guarda.mu
 }
 
 // tenido recuerda hasta dónde se miró que no falte nada de lo que escribieron los equipos. Son decenas de miles de ficheros: en un servidor pequeño no se pueden repasar todos a cada vuelta y con cada sitio.

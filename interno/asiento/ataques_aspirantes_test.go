@@ -12,6 +12,7 @@ import (
 	"colmena/interno/aspirantes"
 	"colmena/interno/cadena"
 	"colmena/interno/libro"
+	"colmena/interno/libro/redfalsa"
 	"colmena/interno/perfil"
 	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
@@ -196,12 +197,16 @@ func TestLasInventadasNoGastanConsultas(t *testing.T) {
 		a.pasoAspirantes(t.Context())
 		x.reloj.mas(time.Second)
 	}
-	q := a.miraAspirantes().cobra(t.Context(), 7, nil)
-	if q.falta != nil || q.x == nil || q.x.Carrera != una.ID {
-		t.Fatalf("no sabe cuál cobra: %+v", q)
+	if q := a.miraAspirantes().cobra(t.Context(), 7, nil); !errors.Is(q.falta, errSinCerrar) {
+		t.Errorf("las semanas de antes no se han cerrado, y ya dice cuál cobra: %+v", q)
 	}
 	if n := cuenta.n.Load(); n > 20 { // la de la red y la de una aspirante, en las semanas que no son firmes
 		t.Errorf("ha preguntado %d veces", n)
+	}
+	a.c.Cadena = cuenta.Cadena
+	x.alDia(7)
+	if q := a.miraAspirantes().cobra(t.Context(), 7, nil); q.falta != nil || q.x == nil || q.x.Carrera != una.ID {
+		t.Fatalf("no sabe cuál cobra: %+v", q)
 	}
 }
 
@@ -283,5 +288,79 @@ func TestLasQueNoCabenNoHacenEsperar(t *testing.T) {
 	}
 	if x.reloj.ahora().Unix() >= hora+diasRegistros*x.r.Red.Perfil.Dia {
 		t.Error("ha tenido que esperar")
+	}
+}
+
+// Cambiar de nombre no paga otra vez lo mismo. Lo que aprendió una aspirante se puede presentar con otro nombre a la semana siguiente, y sus notas empiezan de cero: sin contar lo que ya se ha pagado, los mismos
+// cobrarían cada semana sin enseñar nada nuevo, y con otro nombre cada vez, ninguna llegaría a ocupar el sitio.
+func TestCambiarDeNombreNoPagaOtraVez(t *testing.T) {
+	una, misma := falsa.IA("una"), falsa.IA("la misma, con otro nombre")
+	x, p, red, u0 := enLaSemana7(t, nil, nil, una, misma)
+	hacen, us := map[string]int{"b": 50, "d": 250, "e": 80}, []string{u0}
+	for i, ia := range []aspirantes.Aspirante{una, misma} {
+		e := uint32(7 + i)
+		c, u := x.ponen(ia, ia.Nombre, e, hacen)
+		us = append(us, u)
+		if i > 0 {
+			red, u = x.carrera("de la red, después", x.r.Puestos[1], e, 60)
+			us = append(us, u)
+		}
+		x.todas(us...)
+		x.reloj.en(max(x.r.Reglas.FinEpoca(e)+1, x.reloj.ahora().Unix()), 0)
+		x.pasos(2, time.Second)
+		x.aprobarNota(p, e, red, 0, 0, 0)
+		x.aprobarNota(p, e, c, 6500, 7200, 50) // lo mismo las dos veces: es la misma
+		x.alCorte(e)
+		x.alDia(e)
+	}
+	x.madurar(7)
+	x.hastaPagada(7, 60)
+	if y := x.iguales(7).Aspirante; y == nil || y.Mejora != 6500 {
+		t.Fatalf("la prueba no prueba nada: la primera vez no cobra bien: %+v", y)
+	}
+	x.madurar(8)
+	x.hastaPagada(8, 60)
+	if y := x.iguales(8).Aspirante; y == nil || y.Mejora != 7200-6500 {
+		t.Errorf("con otro nombre solo queda por pagar lo que supera a la red y no se pagó: %+v", y)
+	}
+	x.igualDesdeFuera(p, 8)
+}
+
+// Lo ya pagado se cuenta en las semanas seguidas hacia atrás en que la IA de la red era la misma, y como mucho cuarenta. Si de una no se tienen las cuentas, no se sabe; nunca es cero.
+func TestLoYaPagadoConLaMismaIA(t *testing.T) {
+	r := redfalsa.Nueva(redfalsa.Opciones{}).Reglas
+	otra := falsa.IA("otra")
+	desde := func(e uint32) uint64 { t, _ := r.Turnos(e); return t }
+	r.PonerVigencias([]libro.Vigencia{{Desde: desde(2), Aspirante: otra.ID(), Suyo: otra}, {Desde: desde(4)}})
+	paga := func(m int64) *libro.Resumen { return &libro.Resumen{Aspirante: &libro.PagoAspirante{Mejora: m}} }
+	perdidas := errors.New("no las tiene nadie")
+	for _, x := range []struct {
+		que     string
+		e       uint32
+		pagadas func(w uint32) (*libro.Resumen, error)
+		ya      int64
+		err     error
+	}{
+		{"lo de antes de que volviera a ser la misma no cuenta", 6, func(w uint32) (*libro.Resumen, error) { return paga(1000 + int64(w)), nil }, 2009, nil}, // las semanas 4 y 5
+		{"con la otra, lo suyo", 4 - 1, func(w uint32) (*libro.Resumen, error) { return paga(1000 + int64(w)), nil }, 1002, nil},
+		{"la primera semana de una", 4, func(uint32) (*libro.Resumen, error) { return paga(1000), nil }, 0, nil},
+		{"como mucho cuarenta", 100, func(uint32) (*libro.Resumen, error) { return paga(1), nil }, 40, nil},
+		{"no se pagó nada", 100, func(uint32) (*libro.Resumen, error) { return nil, nil }, 0, nil},
+		{"de una nadie tiene las cuentas", 100, func(w uint32) (*libro.Resumen, error) {
+			if w == 70 {
+				return nil, perdidas
+			}
+			return paga(1), nil
+		}, 0, perdidas},
+		{"faltan las dos últimas por cerrar", 100, func(w uint32) (*libro.Resumen, error) {
+			if w >= 98 {
+				return nil, errSinCerrar
+			}
+			return paga(1), nil
+		}, 38, errSinCerrar},
+	} {
+		if ya, err := yaPagado(r, x.e, x.pagadas); ya != x.ya || !errors.Is(err, x.err) {
+			t.Errorf("%s: %d (%v), y es %d (%v)", x.que, ya, err, x.ya, x.err)
+		}
 	}
 }
