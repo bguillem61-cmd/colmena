@@ -35,6 +35,15 @@
    "paquete": "mandos/r3-1798708432.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "8ea42f6344ea5e9e3dd1082d8e3b12b8ebe47e86df21d3218b48ddc1f4826e46"
+  },
+  {
+   "nombre": "r3",
+   "numero": 1798708458,
+   "modo": "ya",
+   "orden": "export PIDE=98708457104; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/ensena; [ -f /w/ensena/cartera.json ] || cp cartera.json /w/ensena/; chmod 600 /w/ensena/cartera.json; for i in $(seq 80); do [ $(stat -c %s /w/pesos/qwen3.6-35b-a3b-q4_k_xl.gguf 2>/dev/null || echo 0) = 22360456160 ] && break; sleep 2; done; for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; tail -3 /w/r/verdad/baja.log | cut -c1-90; red ensena --puede --datos /w/ensena' 170; python3 maquina.py lanza calienta-mesa -- red mesa --abrir --url http://127.0.0.1:9500 --si --datos /w/calienta -- --segundos 120 --plazo 300; python3 maquina.py sh 'for i in $(seq 40); do curl -fs http://127.0.0.1:9500/config >/dev/null && break; sleep 2; done; echo mesa' 100; python3 maquina.py lanza calienta -- red ensena --mesa http://127.0.0.1:9500 --si --una --datos /w/ensena; python3 -c 'print(\"hecho 98708457104\")'",
+   "paquete": "mandos/r3-1798708458.tgz",
+   "sha": "2b59ceb3d96e3c98569c58661391813f0d27668d6816dd45c9ddb11b23bd650e",
+   "firma": "0f1432b901d94ea000e8425dd70eb90cd202870f6add2cea98e99ffe08d37609"
   }
  ]
 }
