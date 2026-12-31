@@ -3,6 +3,8 @@ package carreras
 import (
 	"fmt"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -200,6 +202,13 @@ func TestLoEscritoPorLasInventadasDejaSitio(t *testing.T) {
 		}
 		if x.g.medir(); x.g.ajeno > x.g.l.Ajeno {
 			t.Errorf("ocupan %d y el tope es %d", x.g.ajeno, x.g.l.Ajeno)
+			filepath.WalkDir(x.g.c.Dir, func(r string, d os.DirEntry, err error) error {
+				if err == nil && d.Type().IsRegular() {
+					i, _ := d.Info()
+					t.Log(i.Size(), r)
+				}
+				return nil
+			})
 		}
 	}
 	otra := pon("aspirante 102", 10) // y una sin nadie conocido no quita nada a nadie
