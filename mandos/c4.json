@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798681170,
-   "modo": "ya",
-   "orden": "export PIDE=98681166430; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://171-226-4-87.sslip.io:12940; python3 -c 'print(\"hecho 98681166430\")'",
-   "paquete": "mandos/c4-1798681170.tgz",
-   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
-   "firma": "1691cacfacadf903e96d0af8137a49bb02cd626b10866237a329fe222a57eb43"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798681245,
    "modo": "ya",
    "orden": "export PIDE=98681245353; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-?.log | tail -3 | cut -c1-240' 25; python3 -c 'print(\"hecho 98681245353\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "9ae2a25d2a88d606fd073d8b199d1f6bca2f12b74a480a6894973076d59858b1"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798682195,
+   "modo": "ya",
+   "orden": "export PIDE=98682188796; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-c; python3 -c 'print(\"hecho 98682188796\")'",
+   "paquete": "mandos/c4-1798682195.tgz",
+   "sha": "1b34a56c4737ab7b29172a2f1e94cbab17dc77fce452eabe5e417c4ad652828b",
+   "firma": "9787e21f49209a6f1351568c00163d900137b190dcdbe2e644f49c852e207e83"
   }
  ]
 }
