@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798709352,
-   "modo": "ya",
-   "orden": "export PIDE=98709350945; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls /w/puerta 2>/dev/null; tail -2 /w/r/verdad/anvil.log; ps aux | grep -c \"[a]nvil --host\"; tail -1 /w/r/verdad/calienta.log | cut -c1-140; grep -a \"listo:\" /w/ensena/ensenar/registro.txt' 50; python3 -c 'print(\"hecho 98709350945\")'",
-   "paquete": "mandos/rf-1798709352.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "db44123e4fcb1bdece483cbe41e16d89a6cfa207ff939230795758a62e7b9d0e"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798709606,
    "modo": "ya",
    "orden": "export PIDE=98709605296; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ps aux | grep \"[a]nvil --host\" | cut -c1-160; tail -2 /w/r/verdad/anvil.log; tail -1 /w/r/verdad/calienta.log | cut -c1-140; grep -a \"listo:\" /w/ensena/ensenar/registro.txt' 50; python3 -c 'print(\"hecho 98709605296\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798709643.tgz",
    "sha": "f7709821c43268b6b076e6001406561f401b9b93299daf1073054f077b788d8b",
    "firma": "57dacec1e8952da3216507b340b1e6b2e4481b2818fdbb3804d4476b1ea51c8a"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798709671,
+   "modo": "ya",
+   "orden": "export PIDE=98709668217; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d carteras ] && cp -r carteras /w/; ls /w/red /w/pesos'; python3 -c 'print(\"hecho 98709668217\")'",
+   "paquete": "mandos/rf-1798709671.tgz",
+   "sha": "08fa1824f976db437f1e7819f00a7b4e0e01f85b9a01ad0de04678ed7724e8dc",
+   "firma": "e936c6b1712fc58d0c7821a6fde772efbfd349a57c93ff5fefe3f1bbc75cbb52"
   }
  ]
 }
