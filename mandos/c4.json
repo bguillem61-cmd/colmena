@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798689629,
-   "modo": "ya",
-   "orden": "export PIDE=98689628527; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w; pgrep -af \"red servidor|enjambre.mesa\" | grep -v pgrep | cut -c1-120 | head -3; curl -s -o /dev/null -m 5 -w \"puerta %{http_code}\\n\" http://127.0.0.1:8101/v1/salud' 25; python3 -c 'print(\"hecho 98689628527\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "331f71818e7b028c3be6558560f410e5caa5a0132d78338d0c79b61a2a7ca739"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798689658,
    "modo": "ya",
    "orden": "export PIDE=98689657706; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv /w/mesa /w/mejora-8; ls /w | tr \"\\n\" \" \"; pgrep -af \"servidor --red\" | grep -v pgrep | wc -l' 45; python3 -c 'print(\"hecho 98689657706\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798689882.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "9c795172ccd3a39b9c56bb44a25e4c87764c58ca6d7d1ad63eb719c5cbfe9c0c"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798690187,
+   "modo": "ya",
+   "orden": "export PIDE=98690187113; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /tmp/persona /w/nuevo; mkdir -p /w/nuevo; dpkg-deb -x /w/verdad/red-nuevo.deb /w/nuevo; P=$(dirname $(find /w/nuevo -name red -type f | head -1)); export PATH=$P:$PATH; red --version; date -u +%T\nred responsables --red /w/red/red.json --datos /tmp/persona 2>&1 | grep -v '\"'\"'^$'\"'\"' | tail -14 | cut -c1-240; N=$(red responsables --red /w/red/red.json --datos /tmp/persona 2>&1 | grep -oE '\"'\"'^ *[0-9]+\\. Vecino'\"'\"' | grep -oE '\"'\"'[0-9]+'\"'\"' | head -1); echo \"elijo $N\"\nred responsables elegir ${N:-2} --red /w/red/red.json --datos /tmp/persona --si 2>&1 | tail -3 | cut -c1-300; date -u +%T; timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'¿Cuánto es 1.638 × 4.471? Contesta solo con el número.'\"'\"' 300 2>&1 | head -4 | cut -c1-500; date -u +%T' 160; python3 -c 'print(\"hecho 98690187113\")'",
+   "paquete": "mandos/c4-1798690187.tgz",
+   "sha": "32dce4afe95e82a12c2fc140b3981bedb74c58b3b23f4d388f6c725dcbee0219",
+   "firma": "b5a66859951da12f1781896bb08ec3547ae1235e2eb7416d667fdbe30d47565e"
   }
  ]
 }
