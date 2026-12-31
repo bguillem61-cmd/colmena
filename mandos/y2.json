@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "y2",
-   "numero": 1798700593,
-   "modo": "ya",
-   "orden": "export PIDE=98700592576; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash /w/verdad/prepara.sh 2>&1 | tail -3' 280; python3 -c 'print(\"hecho 98700592576\")'",
-   "paquete": "mandos/y2-1798700593.tgz",
-   "sha": "4df81ce423f160547ee43c5a654da2c9e8c6a4f83f3b911594ae42d9d1e7832d",
-   "firma": "7b709f14935c39a901fdc84b6e3c3fd0f2af5661209640adb9e5ebf852ffee20"
-  },
-  {
-   "nombre": "y2",
    "numero": 1798700668,
    "modo": "ya",
    "orden": "export PIDE=98700667916; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/pulsa.mjs /w/pantalla/; rm -f /tmp/abre.txt; mkdir -p /w/persona'; python3 maquina.py lanza app DISPLAY=:9 -- red app --red /w/red/red.json --datos /w/persona; python3 maquina.py sh 'cd /w/pantalla && timeout 100 node pulsa.mjs ensena 2>&1 | tail -12' 120; python3 -c 'print(\"hecho 98700667916\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "889f610acb6882ab1ecb8ab6bd4efcf606f78b5560f2d4a20dce38c8a4a6711d"
+  },
+  {
+   "nombre": "y2",
+   "numero": 1798700978,
+   "modo": "ya",
+   "orden": "export PIDE=98700978299; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/persona/registro.txt | cut -c1-220; du -sh /w/persona | cut -f1; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98700978299\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "3c226376147ea79f3b2dc946cddedcbfbb44cac2f92ccc09f669fbb26a0367fd"
   }
  ]
 }
