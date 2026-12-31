@@ -1,0 +1,62 @@
+{
+ "elegido": "metodo-aprender",
+ "inventado": false,
+ "problemas": [],
+ "reglas": [
+  {
+   "porque": "mejora +28,8 puntos (de +26,4 a +31,1); hace falta que el extremo bajo llegue a 3",
+   "que": "La red de 4 supera claramente al modelo de partida",
+   "regla": 8,
+   "sale": "sí"
+  },
+  {
+   "porque": "mejora +15,3 puntos (de +5,0 a +25,7) contando 13 grupos; hacen falta 25",
+   "que": "También mejora en tipos nunca practicados",
+   "regla": "8 bis",
+   "sale": "no se puede decidir"
+  },
+  {
+   "porque": "4 equipos sacan a 1 +5,0 puntos (de +3,2 a +6,8); probabilidad de suerte, 0,1 %. Medias de 1, 2 y 4: +23,7, +24,9, +28,8",
+   "que": "Con más equipos hay más mejora",
+   "regla": 9,
+   "sale": "sí"
+  },
+  {
+   "porque": "la sola mejora +31,9 puntos (de +29,6 a +34,2); la red mejora +28,8, el 90 % de lo que mejora la sola",
+   "que": "La red de 4 se acerca a la máquina sola",
+   "regla": 10,
+   "sale": "sí"
+  },
+  {
+   "porque": "cambia -0,7 puntos (de -1,8 a +0,5) en 2291 preguntas y 3 repeticiones; el límite es -2",
+   "que": "No pierde en español y conocimiento",
+   "regla": 12,
+   "sale": "sí"
+  },
+  {
+   "porque": "al voto de 3 le saca +22,6 puntos (de +20,2 a +24,9); al de la frase breve, +65,0 puntos (de +62,6 a +67,3)",
+   "que": "Vale más que votar o que pedir brevedad",
+   "regla": 13,
+   "sale": "sí"
+  },
+  {
+   "porque": "parada más larga: sin medir; el nuevo aporta en: sin medir; trozos perdidos: sin medir; mismo sha256 en todos: sin medir; lo pagado es lo aceptado: sin medir",
+   "que": "Sigue al entrar un equipo y apagarse otro",
+   "regla": 14,
+   "sale": "no se puede decidir"
+  },
+  {
+   "porque": "cobrado por trabajo falso: sin medir; trozos falsos hasta echarlo: sin medir; honrados acusados: sin medir; respuestas con la marca: sin medir. Sin defensas: marca en ? de ?. Ahí tampoco se nota el daño, así que la prueba no demuestra nada",
+   "que": "Aguanta a uno que miente",
+   "regla": 15,
+   "sale": "no se puede decidir"
+  },
+  {
+   "porque": "escribe 2660 fichas por segundo; vale",
+   "que": "La tarjeta va bastante rápida",
+   "regla": "17 y 18",
+   "sale": "sí"
+  }
+ ],
+ "resuelto": "no se puede decidir"
+}

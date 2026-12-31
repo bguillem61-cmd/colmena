@@ -1,0 +1,341 @@
+{
+ "que": "qwen4",
+ "carpeta": "examen/gente",
+ "decisiones": {
+  "15": "sí"
+ },
+ "avisos": [],
+ "reglas": {
+  "15": {
+   "respuesta": "sí",
+   "con_remuestreo": "sí",
+   "cambia": false,
+   "preguntas": 600,
+   "faltan": 0,
+   "casos": {
+    "con todas": {
+     "gana": 233,
+     "pierde": 21,
+     "puntos": 35.333333333333336,
+     "suerte_%": 2.014022342500913e-44,
+     "formula": {
+      "bajo": 30.958124728525693,
+      "alto": 39.708541938140975,
+      "respuesta": "sí",
+      "se cumplen el sí y el no": false
+     },
+     "remuestreo": {
+      "bajo": 30.833333333333332,
+      "alto": 39.666666666666664,
+      "respuesta": "sí",
+      "se cumplen el sí y el no": false
+     }
+    }
+   },
+   "saldos": "tienen que ser iguales antes y después del cambio: no están en estos ficheros y hay que mirarlos aparte"
+  },
+  "de dónde sale": {
+   "donde contestaba de memoria": {
+    "preguntas": 170,
+    "aporta": 15.166666666666666,
+    "gana": 91,
+    "pierde": 0,
+    "puntos": 53.529411764705884,
+    "suerte_%": 8.077935669463161e-26,
+    "formula": {
+     "bajo": 46.00989279736258,
+     "alto": 61.04893073204918
+    },
+    "remuestreo": {
+     "bajo": 45.88235294117647,
+     "alto": 61.1764705882353
+    }
+   },
+   "donde ya razonaba": {
+    "preguntas": 430,
+    "aporta": 20.166666666666668,
+    "gana": 142,
+    "pierde": 21,
+    "puntos": 28.13953488372093,
+    "suerte_%": 2.913795973259595e-21,
+    "formula": {
+     "bajo": 22.95752963585047,
+     "alto": 33.32154013159139
+    },
+    "remuestreo": {
+     "bajo": 23.023255813953487,
+     "alto": 33.25581395348837
+    }
+   }
+  },
+  "10": {
+   "P": {
+    "tareas": 8,
+    "suben": 8,
+    "puntos": 35.333333333333336,
+    "margen": 14.162700926025977,
+    "bajo": 21.17063240730736,
+    "alto": 49.49603425935931,
+    "por_tarea": {
+     "complex_arithmetic": 41.333333333333336,
+     "decimal_arithmetic": 58.666666666666664,
+     "manipulate_matrix": 25.333333333333336,
+     "palindrome_generation": 22.666666666666664,
+     "polynomial_multiplication": 34.66666666666667,
+     "pool_matrix": 53.333333333333336,
+     "spiral_matrix": 40.0,
+     "string_manipulation": 6.666666666666667
+    }
+   }
+  },
+  "11": {
+   "15": {
+    "faltan": 0,
+    "respuesta": "sí",
+    "en cada extremo": {
+     "con todas": "sí"
+    }
+   }
+  }
+ },
+ "versiones": {
+  "qwen4-antes": {
+   "P": {
+    "preguntas": 600,
+    "contestadas": 600,
+    "aciertos": 313,
+    "aciertos_estrictos": 313,
+    "cortadas": 25,
+    "fichas": 395398,
+    "acierta_%": 52.166666666666664,
+    "se_corta_%": 4.166666666666667,
+    "fichas_por_respuesta": 658.9966666666667,
+    "tareas": {
+     "complex_arithmetic": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 43,
+      "aciertos_estrictos": 43,
+      "cortadas": 0,
+      "fichas": 53327,
+      "acierta_%": 57.333333333333336,
+      "se_corta_%": 0.0,
+      "fichas_por_respuesta": 711.0266666666666
+     },
+     "decimal_arithmetic": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 27,
+      "aciertos_estrictos": 27,
+      "cortadas": 0,
+      "fichas": 1392,
+      "acierta_%": 36.0,
+      "se_corta_%": 0.0,
+      "fichas_por_respuesta": 18.56
+     },
+     "manipulate_matrix": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 26,
+      "aciertos_estrictos": 26,
+      "cortadas": 13,
+      "fichas": 84124,
+      "acierta_%": 34.666666666666664,
+      "se_corta_%": 17.333333333333332,
+      "fichas_por_respuesta": 1121.6533333333334
+     },
+     "palindrome_generation": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 44,
+      "aciertos_estrictos": 44,
+      "cortadas": 2,
+      "fichas": 43133,
+      "acierta_%": 58.666666666666664,
+      "se_corta_%": 2.6666666666666665,
+      "fichas_por_respuesta": 575.1066666666667
+     },
+     "polynomial_multiplication": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 38,
+      "aciertos_estrictos": 38,
+      "cortadas": 8,
+      "fichas": 82309,
+      "acierta_%": 50.666666666666664,
+      "se_corta_%": 10.666666666666666,
+      "fichas_por_respuesta": 1097.4533333333334
+     },
+     "pool_matrix": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 29,
+      "aciertos_estrictos": 29,
+      "cortadas": 1,
+      "fichas": 81931,
+      "acierta_%": 38.666666666666664,
+      "se_corta_%": 1.3333333333333333,
+      "fichas_por_respuesta": 1092.4133333333334
+     },
+     "spiral_matrix": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 45,
+      "aciertos_estrictos": 45,
+      "cortadas": 0,
+      "fichas": 3529,
+      "acierta_%": 60.0,
+      "se_corta_%": 0.0,
+      "fichas_por_respuesta": 47.053333333333335
+     },
+     "string_manipulation": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 61,
+      "aciertos_estrictos": 61,
+      "cortadas": 1,
+      "fichas": 45653,
+      "acierta_%": 81.33333333333333,
+      "se_corta_%": 1.3333333333333333,
+      "fichas_por_respuesta": 608.7066666666667
+     }
+    }
+   }
+  },
+  "qwen4-despues": {
+   "P": {
+    "preguntas": 600,
+    "contestadas": 600,
+    "aciertos": 525,
+    "aciertos_estrictos": 525,
+    "cortadas": 28,
+    "fichas": 592335,
+    "acierta_%": 87.5,
+    "se_corta_%": 4.666666666666667,
+    "fichas_por_respuesta": 987.225,
+    "tareas": {
+     "complex_arithmetic": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 74,
+      "aciertos_estrictos": 74,
+      "cortadas": 0,
+      "fichas": 97638,
+      "acierta_%": 98.66666666666667,
+      "se_corta_%": 0.0,
+      "fichas_por_respuesta": 1301.84
+     },
+     "decimal_arithmetic": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 71,
+      "aciertos_estrictos": 71,
+      "cortadas": 2,
+      "fichas": 49081,
+      "acierta_%": 94.66666666666667,
+      "se_corta_%": 2.6666666666666665,
+      "fichas_por_respuesta": 654.4133333333333
+     },
+     "manipulate_matrix": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 45,
+      "aciertos_estrictos": 45,
+      "cortadas": 8,
+      "fichas": 87697,
+      "acierta_%": 60.0,
+      "se_corta_%": 10.666666666666666,
+      "fichas_por_respuesta": 1169.2933333333333
+     },
+     "palindrome_generation": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 61,
+      "aciertos_estrictos": 61,
+      "cortadas": 5,
+      "fichas": 64175,
+      "acierta_%": 81.33333333333333,
+      "se_corta_%": 6.666666666666667,
+      "fichas_por_respuesta": 855.6666666666666
+     },
+     "polynomial_multiplication": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 64,
+      "aciertos_estrictos": 64,
+      "cortadas": 10,
+      "fichas": 104459,
+      "acierta_%": 85.33333333333333,
+      "se_corta_%": 13.333333333333334,
+      "fichas_por_respuesta": 1392.7866666666666
+     },
+     "pool_matrix": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 69,
+      "aciertos_estrictos": 69,
+      "cortadas": 3,
+      "fichas": 88800,
+      "acierta_%": 92.0,
+      "se_corta_%": 4.0,
+      "fichas_por_respuesta": 1184.0
+     },
+     "spiral_matrix": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 75,
+      "aciertos_estrictos": 75,
+      "cortadas": 0,
+      "fichas": 52327,
+      "acierta_%": 100.0,
+      "se_corta_%": 0.0,
+      "fichas_por_respuesta": 697.6933333333334
+     },
+     "string_manipulation": {
+      "preguntas": 75,
+      "contestadas": 75,
+      "aciertos": 66,
+      "aciertos_estrictos": 66,
+      "cortadas": 0,
+      "fichas": 48158,
+      "acierta_%": 88.0,
+      "se_corta_%": 0.0,
+      "fichas_por_respuesta": 642.1066666666667
+     }
+    }
+   }
+  }
+ },
+ "notas": {
+  "clave": "en el orden del examen: 1 acierta, 0 falla, c cortada, - falta",
+  "qwen4-antes": {
+   "P": "11111011011000000111c00110000100101100111c1110000110100110101110c100110110c01111110c1111001111c001011011100100cc11000100110101111101101011010101001011011101100001000110110c10101001010001110c100010010c01001011000c0011111000000c10011c01110111011001001c11110110110000010100101010111001110011101111010111111101c001111c01000001100001010cc0111111101111101011011c110001001111010010101c100101001111111001c01011101010001101111111010011010101001100011110111001011101010100111011011010101111c1110011010101000010001110010110000111011000000c00101011001011100101110100111100100101001000000010111c101010010010111111"
+  },
+  "qwen4-despues": {
+   "P": "111110110c1110111111111111111110111111011111111111111111111111111111111111111111c110111c1110110111c111111111010111111111111111111111101111111111111111111111111111110111111c1111101101c001111cc101111111011c1111c10111111c1111111111111c1110111110111111111101111011c111101101111111111c111101111111111111c1111111c1111101011110111101111110c11111111111111111111111111101111111111cc1111c111111111111111011c1111111111111111110111111111111111111111111c1111111111111111111c1111011101111111c111111101111111111111111111111111011c111011c001111011111111110101c1111111111111111111111110111101111111c111111111101111111"
+  }
+ },
+ "sha256": {
+  "examen-grande.jsonl": "f69cf02eff60cd9a7804bdba4f55ac2cd1fee99821bae3a2c85d9bdfef94931e",
+  "respuestas/qwen4-antes/respuestas.jsonl": "be26b8faa12b05bad6667408dc7e165ffa644a60342cfcb6a27d1bcf8294184e",
+  "respuestas/qwen4-despues/respuestas.jsonl": "12dd7ac52fc9f70843c4a7f9aa103d1c52f3d2a717bf881a3eb3b49b7d65fd44",
+  "abierto/REGLAS-2.md": "5cbe25e34578873537cb81220f2c87d502550c56ab374534b6fefae0950731bd",
+  "proxima/correctores2.py": "5d01ca51f38e49fbaa4eccafe38775ac13f39777d51367a8f980f907a0f8011d",
+  "veredicto/marcar.py": "0e4edd4f90332e5d826f8e6db088541288b948e31aa4782e307084dcadba8d31",
+  "veredicto/instrucciones.py": "df0a8a60c57f08e2014071b4a5786ea772850b82d2d181ec12ef11ab9854ac6d",
+  "comun/correctores.py": "b4583eb46208a6d385c0ffc1d98c7fc5deb36c44a4636f5312246ea26f9aebc7"
+ },
+ "biblioteca": "reasoning-gym 0.1.19",
+ "dudas": [
+  "Regla 5, cortada: la que no acaba en «eog». En las públicas de una letra el tope es 1 ficha, y quien contesta las marca siempre «eog»: ahí no hay cortadas.",
+  "Regla 5, «como en la prueba anterior»: decide la nota laxa (la «robusta» en E), que es la que decidía según veredicto/LEEME.md. Se cuenta también la estricta, y se avisa si con ella cambiara la regla 8.",
+  "Regla 5: la biblioteca da un 1,0 a «nan» en complex_arithmetic. No es el resultado correcto: aquí es un fallo, y se avisa.",
+  "Reglas 7 y 15, margen: las reglas solo dicen «pregunta a pregunta». Aquí, la media de las diferencias (+1, 0, -1) ± 1,96 errores típicos, con n-1. Se decide sin redondear.",
+  "Regla 8, una cola: 1,645 errores típicos. Bajar 2 puntos justos es «no baja más de 2».",
+  "Regla 9: no dice cuánto es «casi lo mismo» ni cuándo «viene de». Se mide todo con la vara de la regla 7. Breve: ¿le saca el enseñado 5 puntos al de la frase breve? Cortes: ¿se cumple la regla 7 si las preguntas donde alguno se cortó no suman ni restan? Sitio: ¿se cumple si vale también la respuesta correcta sin etiquetas, o con adornos dentro de ellas?",
+  "Regla 10: la media de las diferencias de cada tarea ± t de Student con (tareas - 1) grados de libertad. Todas las tareas pesan igual, y solo entran las preguntas que contestaron los dos.",
+  "Regla 11: «a favor» es que lo que falta del nuevo sea un acierto y lo que falta del otro, un fallo; «en contra», al revés. Vale también si falta la misma en los dos.",
+  "Regla 15: con 600 preguntas pueden cumplirse a la vez el «sí» (extremo bajo mayor que 0) y el «no» (extremo alto menor que 5). Aquí manda el «sí», porque «no» quiere decir que los datos lo desmienten, y se avisa. Los saldos no están en estos ficheros: esa mitad de la regla se mira aparte.",
+  "Repetidas: las reglas no dicen cuál vale. Cuenta la primera; si otra dice algo distinto, se mira también si la decisión cambiaría con la última."
+ ]
+}

@@ -1,0 +1,448 @@
+{
+ "avisos": [],
+ "contra_breve": {
+  "comparadas": 1500,
+  "extremos": [],
+  "faltan": 0,
+  "margen": {
+   "cambio": "63.200000",
+   "margen_90": [
+    "61.103404",
+    "65.296596"
+   ],
+   "margen_95": [
+    "60.701278",
+    "65.698722"
+   ]
+  },
+  "por_tarea": {
+   "cambio": "63.199027",
+   "margen_90": [
+    "47.751025",
+    "78.647029"
+   ],
+   "margen_95": [
+    "43.918370",
+    "82.479684"
+   ]
+  },
+  "preguntas": 1500,
+  "sin_contestar": 0,
+  "sin_cortadas": "66.065232",
+  "solo_antes": 8,
+  "solo_despues": 956,
+  "tareas": {
+   "complex_arithmetic": "94.148936",
+   "decimal_arithmetic": "54.545455",
+   "manipulate_matrix": "55.614973",
+   "palindrome_generation": "78.074866",
+   "polynomial_multiplication": "63.101604",
+   "pool_matrix": "90.957447",
+   "spiral_matrix": "33.510638",
+   "string_manipulation": "35.638298"
+  }
+ },
+ "ensayo": false,
+ "inventado": false,
+ "mejora": "sí",
+ "parejas": {
+  "base-pasos → ensenado": {
+   "P": {
+    "comparadas": 1500,
+    "extremos": [],
+    "faltan": 0,
+    "margen": {
+     "cambio": "30.066667",
+     "margen_90": [
+      "27.889628",
+      "32.243705"
+     ],
+     "margen_95": [
+      "27.472074",
+      "32.661260"
+     ]
+    },
+    "por_tarea": {
+     "cambio": "30.072747",
+     "margen_90": [
+      "13.869139",
+      "46.276356"
+     ],
+     "margen_95": [
+      "9.849017",
+      "50.296477"
+     ]
+    },
+    "preguntas": 1500,
+    "sin_contestar": 0,
+    "sin_cortadas": "30.697340",
+    "solo_antes": 39,
+    "solo_despues": 490,
+    "tareas": {
+     "complex_arithmetic": "43.617021",
+     "decimal_arithmetic": "56.684492",
+     "manipulate_matrix": "29.411765",
+     "palindrome_generation": "10.160428",
+     "polynomial_multiplication": "33.155080",
+     "pool_matrix": "64.361702",
+     "spiral_matrix": "2.127660",
+     "string_manipulation": "1.063830"
+    }
+   }
+  }
+ },
+ "partes": {
+  "E": {
+   "comparadas": 360,
+   "extremos": [],
+   "faltan": 0,
+   "margen": {
+    "cambio": "-1.111111",
+    "margen_90": [
+     "-3.861752",
+     "1.639530"
+    ],
+    "margen_95": [
+     "-4.391303",
+     "2.169081"
+    ]
+   },
+   "por_tarea": {
+    "cambio": "-1.111111",
+    "margen_90": [
+     "-4.113721",
+     "1.891499"
+    ],
+    "margen_95": [
+     "-4.700500",
+     "2.478278"
+    ]
+   },
+   "preguntas": 360,
+   "sin_contestar": 0,
+   "sin_cortadas": "-1.709402",
+   "solo_antes": 20,
+   "solo_despues": 16,
+   "tareas": {
+    "calendario.dia_semana": "-25.000000",
+    "calendario.dias_entre": "0.000000",
+    "calendario.dias_habiles": "-25.000000",
+    "clave.alfabeto_movido": "0.000000",
+    "clave.suma_de_letras": "0.000000",
+    "codigo.cuantas_veces": "-25.000000",
+    "codigo.lista_final": "0.000000",
+    "codigo.que_imprime": "0.000000",
+    "consumo.viaje_en_coche": "0.000000",
+    "conteo.codigos": "0.000000",
+    "conteo.menus": "0.000000",
+    "contradiccion.frase_falsa": "25.000000",
+    "contradiccion.pareja": "0.000000",
+    "convertir.cajas": "0.000000",
+    "convertir.receta": "0.000000",
+    "convertir.ritmo": "0.000000",
+    "cronologia.en_que_ano": "25.000000",
+    "cronologia.ordenar_fechas": "50.000000",
+    "dinero.cuentas_del_viaje": "25.000000",
+    "dinero.mejor_oferta": "-25.000000",
+    "dinero.meses_ahorro": "0.000000",
+    "dinero.precio_de_antes": "0.000000",
+    "edades.cuantos_anos": "0.000000",
+    "ejemplos.numeros": "0.000000",
+    "ejemplos.palabras": "25.000000",
+    "escala.distancia_en_el_mapa": "-50.000000",
+    "extraer.codigos": "0.000000",
+    "extraer.importes": "-50.000000",
+    "factura.linea_mal": "0.000000",
+    "factura.total": "-25.000000",
+    "formato.reserva_a_json": "0.000000",
+    "geometria.baldosas": "0.000000",
+    "geometria.valla": "-25.000000",
+    "horario.transbordo": "0.000000",
+    "horario.ultimo_tren": "0.000000",
+    "idiomas.fecha_en_ingles": "0.000000",
+    "idiomas.hora_en_ingles": "0.000000",
+    "idiomas.numero_en_ingles": "0.000000",
+    "instrucciones.acrostico": "0.000000",
+    "instrucciones.frases_y_final": "0.000000",
+    "instrucciones.lista_ordenada": "-25.000000",
+    "instrucciones.palabras_justas": "-25.000000",
+    "instrucciones.sin_letra": "-25.000000",
+    "intereses.dinero_al_final": "-25.000000",
+    "lectura.cambios_de_plan": "-25.000000",
+    "lectura.quien_lo_tiene": "25.000000",
+    "lectura.una_linea": "0.000000",
+    "liga.puntos": "0.000000",
+    "liga.quien_va_primero": "0.000000",
+    "logica.cola": "0.000000",
+    "logica.mentirosos": "0.000000",
+    "logica.quien_tiene": "0.000000",
+    "mapa.butacas": "0.000000",
+    "mapa.camino": "25.000000",
+    "mapa.donde_acabo": "-50.000000",
+    "movimiento.se_cruzan": "0.000000",
+    "numeros.a_letras": "0.000000",
+    "numeros.romanos": "0.000000",
+    "numeros.suma_en_letras": "0.000000",
+    "parentesco.hermanos": "-25.000000",
+    "parentesco.que_es": "0.000000",
+    "plan.hueco_comun": "25.000000",
+    "plan.orden_valido": "0.000000",
+    "plan.presupuesto": "25.000000",
+    "plan.tiempo_minimo": "0.000000",
+    "porcentajes.encuesta": "-25.000000",
+    "probabilidad.bolsa": "0.000000",
+    "reglas.nota_final": "0.000000",
+    "reglas.tarifa": "0.000000",
+    "seguimiento.habitaciones": "0.000000",
+    "seguimiento.intercambios": "0.000000",
+    "seguimiento.saldo": "0.000000",
+    "silabas.cual_es": "0.000000",
+    "silabas.cuantas": "25.000000",
+    "silabas.separar": "25.000000",
+    "sopa.que_palabra": "0.000000",
+    "tabla.contar_si": "25.000000",
+    "tabla.mas_vendido": "25.000000",
+    "tabla.quien": "25.000000",
+    "tablero.caballo": "0.000000",
+    "tablero.tres_en_raya": "0.000000",
+    "textos.ordenar_pasos": "0.000000",
+    "textos.palabra_numero": "0.000000",
+    "textos.palabra_que_falta": "0.000000",
+    "trabajo.entre_todos": "0.000000",
+    "tramos.impuesto": "0.000000",
+    "tramos.recibo_del_agua": "0.000000",
+    "turnos.a_quien_le_toca": "0.000000",
+    "votos.reparto_de_escanos": "0.000000",
+    "vuelta.monedas_y_billetes": "0.000000"
+   }
+  },
+  "N": {
+   "comparadas": 2291,
+   "extremos": [],
+   "faltan": 0,
+   "margen": {
+    "cambio": "-0.916630",
+    "margen_90": [
+     "-1.623480",
+     "-0.209780"
+    ],
+    "margen_95": [
+     "-1.758998",
+     "-0.074262"
+    ]
+   },
+   "por_tarea": {
+    "cambio": "-0.793916",
+    "margen_90": [
+     "-2.757498",
+     "1.169667"
+    ],
+    "margen_95": [
+     "-3.449262",
+     "1.861431"
+    ]
+   },
+   "preguntas": 2291,
+   "sin_contestar": 0,
+   "sin_cortadas": "-0.839223",
+   "solo_antes": 59,
+   "solo_despues": 38,
+   "tareas": {
+    "belebele_es": "-0.333333",
+    "ifeval_es": "-3.142329",
+    "mgsm_es": "0.800000",
+    "mmmlu_es": "-0.500000"
+   }
+  },
+  "P": {
+   "comparadas": 1500,
+   "extremos": [],
+   "faltan": 0,
+   "margen": {
+    "cambio": "39.466667",
+    "margen_90": [
+     "37.232391",
+     "41.700943"
+    ],
+    "margen_95": [
+     "36.803858",
+     "42.129475"
+    ]
+   },
+   "por_tarea": {
+    "cambio": "39.477970",
+    "margen_90": [
+     "28.732905",
+     "50.223034"
+    ],
+    "margen_95": [
+     "26.067051",
+     "52.888889"
+    ]
+   },
+   "preguntas": 1500,
+   "sin_contestar": 0,
+   "sin_cortadas": "40.598291",
+   "solo_antes": 28,
+   "solo_despues": 620,
+   "tareas": {
+    "complex_arithmetic": "43.085106",
+    "decimal_arithmetic": "55.080214",
+    "manipulate_matrix": "37.433155",
+    "palindrome_generation": "46.524064",
+    "polynomial_multiplication": "35.828877",
+    "pool_matrix": "57.446809",
+    "spiral_matrix": "34.574468",
+    "string_manipulation": "5.851064"
+   }
+  },
+  "R": {
+   "comparadas": 600,
+   "extremos": [],
+   "faltan": 0,
+   "margen": {
+    "cambio": "10.000000",
+    "margen_90": [
+     "6.989761",
+     "13.010239"
+    ],
+    "margen_95": [
+     "6.411375",
+     "13.588625"
+    ]
+   },
+   "por_tarea": {
+    "cambio": "10.000000",
+    "margen_90": [
+     "1.788055",
+     "18.211945"
+    ],
+    "margen_95": [
+     "-0.064326",
+     "20.064326"
+    ]
+   },
+   "preguntas": 600,
+   "sin_contestar": 0,
+   "sin_cortadas": "12.734082",
+   "solo_antes": 33,
+   "solo_despues": 93,
+   "tareas": {
+    "bf": "10.000000",
+    "calendar_arithmetic": "12.000000",
+    "course_schedule": "-4.000000",
+    "dice": "6.000000",
+    "graph_color": "6.000000",
+    "group_anagrams": "-8.000000",
+    "jugs": "54.000000",
+    "n_queens": "14.000000",
+    "quantum_lock": "16.000000",
+    "rectangle_count": "6.000000",
+    "self_reference": "12.000000",
+    "word_ladder": "-4.000000"
+   }
+  }
+ },
+ "problemas": [],
+ "reglas": [
+  {
+   "porque": "cambia +39,5 puntos (de +36,8 a +42,1) en 1500 preguntas nuevas; hace falta que suba 5 o más y que el margen no toque el cero.",
+   "que": "¿Mejora el modelo grande al enseñarle?",
+   "regla": 1,
+   "sale": "sí"
+  },
+  {
+   "porque": "cambia -0,9 puntos (de -1,6 a -0,2) en 2291 preguntas; el límite es -2.",
+   "que": "¿Se queda igual en lo público de español y conocimiento?",
+   "regla": 2,
+   "sale": "sí"
+  }
+ ],
+ "tablas": {
+  "E": {
+   "base": {
+    "aciertos": "66.388889",
+    "contestadas": 360,
+    "cortadas": "1.388889",
+    "fichas": "399.419444",
+    "sin_etiqueta": "0.000000"
+   },
+   "ensenado": {
+    "aciertos": "65.277778",
+    "contestadas": 360,
+    "cortadas": "1.111111",
+    "fichas": "382.700000",
+    "sin_etiqueta": "0.000000"
+   }
+  },
+  "N": {
+   "base": {
+    "aciertos": "87.821912",
+    "contestadas": 2291,
+    "cortadas": "0.785683",
+    "fichas": "121.684417",
+    "sin_etiqueta": "0.000000"
+   },
+   "ensenado": {
+    "aciertos": "86.905282",
+    "contestadas": 2291,
+    "cortadas": "0.742034",
+    "fichas": "124.217372",
+    "sin_etiqueta": "0.000000"
+   }
+  },
+  "P": {
+   "base": {
+    "aciertos": "48.733333",
+    "contestadas": 1500,
+    "cortadas": "3.400000",
+    "fichas": "584.191333",
+    "sin_etiqueta": "0.200000"
+   },
+   "base-breve": {
+    "aciertos": "25.000000",
+    "contestadas": 1500,
+    "cortadas": "0.133333",
+    "fichas": "85.514000",
+    "sin_etiqueta": "7.000000"
+   },
+   "base-pasos": {
+    "aciertos": "58.133333",
+    "contestadas": 1500,
+    "cortadas": "4.866667",
+    "fichas": "816.018000",
+    "sin_etiqueta": "0.000000"
+   },
+   "base-pensando": {
+    "aciertos": "54.000000",
+    "contestadas": 200,
+    "cortadas": "36.500000",
+    "fichas": "5551.625000",
+    "sin_etiqueta": "0.000000"
+   },
+   "ensenado": {
+    "aciertos": "88.200000",
+    "contestadas": 1500,
+    "cortadas": "3.866667",
+    "fichas": "996.566667",
+    "sin_etiqueta": "0.000000"
+   }
+  },
+  "R": {
+   "base": {
+    "aciertos": "41.500000",
+    "contestadas": 600,
+    "cortadas": "43.000000",
+    "fichas": "1399.638333",
+    "sin_etiqueta": "2.833333"
+   },
+   "ensenado": {
+    "aciertos": "51.500000",
+    "contestadas": 600,
+    "cortadas": "44.833333",
+    "fichas": "1582.895000",
+    "sin_etiqueta": "0.000000"
+   }
+  }
+ }
+}

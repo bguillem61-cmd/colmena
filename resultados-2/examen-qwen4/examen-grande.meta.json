@@ -1,0 +1,59 @@
+{
+ "azar": "cf4420fb830db60141ddfbd35331ebd415ab99f42b7a37a43c176e266b0a9825",
+ "codigo": "3a086564dc78cc16b48aba9e8732de29f25e402ed5d589b74773af0114a051b8",
+ "congelado_sha256": "273c7e0a6066cdc7e55a32d55477a31d3810b109416dc6b5f4850b62a28dfe21",
+ "cuantas": {
+  "E": 0,
+  "N": 0,
+  "P": 600,
+  "R": 0
+ },
+ "ensayo": false,
+ "ficheros": {
+  "examen-grande.breve.jsonl": {
+   "preguntas": 600,
+   "sha256": "c7c3a96f1b0e6a411352392597d635e540a18fecc00ab2d6c43a10481396c139"
+  },
+  "examen-grande.jsonl": {
+   "preguntas": 600,
+   "sha256": "f62fba09e421c5e6f81870cd34725e082e48a1a9d9549c9f28c40fb1f94f8922"
+  },
+  "examen-grande.pensando.jsonl": {
+   "preguntas": 200,
+   "sha256": "de129b142523f72b830d9cfdee0877e1cbbcdbc8395900c4fd2d6bb5b585e7af"
+  },
+  "examen-grande.preguntas.jsonl": {
+   "preguntas": 600,
+   "sha256": "c24d8bf1d4988531ee07a0606831f905c1feb1934166caefebafecbd2a9fbbf9"
+  }
+ },
+ "firma": "82f546df957a572200be84b8feadb1bfed65f4c699e6a85178603654549ab7ff452bdce9e292a369e5395bf7f5eef999",
+ "para": "qwen4",
+ "partes": {
+  "P": 600
+ },
+ "ronda": 35287942,
+ "sha256": "f62fba09e421c5e6f81870cd34725e082e48a1a9d9549c9f28c40fb1f94f8922",
+ "tareas": {
+  "complex_arithmetic/4": 38,
+  "complex_arithmetic/5": 37,
+  "decimal_arithmetic/1": 25,
+  "decimal_arithmetic/5": 25,
+  "decimal_arithmetic/6": 25,
+  "manipulate_matrix/1": 38,
+  "manipulate_matrix/5": 37,
+  "palindrome_generation/4": 25,
+  "palindrome_generation/5": 25,
+  "palindrome_generation/6": 25,
+  "polynomial_multiplication/4": 25,
+  "polynomial_multiplication/5": 25,
+  "polynomial_multiplication/6": 25,
+  "pool_matrix/1": 38,
+  "pool_matrix/2": 37,
+  "spiral_matrix/4": 38,
+  "spiral_matrix/6": 37,
+  "string_manipulation/4": 75
+ },
+ "tareas_sha256": "6af52073818232105b5931e1d83d9c21aad9c4404e804ea7b0c7c4165dbe9b2a",
+ "v": 1
+}

@@ -1,0 +1,89 @@
+{
+ "avisos": [],
+ "contra_breve": null,
+ "ensayo": false,
+ "inventado": false,
+ "mejora": "sí",
+ "parejas": {
+  "qwen4-antes → qwen4-despues": {
+   "P": {
+    "comparadas": 600,
+    "extremos": [],
+    "faltan": 0,
+    "margen": {
+     "cambio": "35.333333",
+     "margen_90": [
+      "31.655855",
+      "39.010812"
+     ],
+     "margen_95": [
+      "30.949266",
+      "39.717400"
+     ]
+    },
+    "por_tarea": {
+     "cambio": "35.333333",
+     "margen_90": [
+      "23.985928",
+      "46.680739"
+     ],
+     "margen_95": [
+      "21.170632",
+      "49.496034"
+     ]
+    },
+    "preguntas": 600,
+    "sin_contestar": 0,
+    "sin_cortadas": "37.477477",
+    "solo_antes": 21,
+    "solo_despues": 233,
+    "tareas": {
+     "complex_arithmetic": "41.333333",
+     "decimal_arithmetic": "58.666667",
+     "manipulate_matrix": "25.333333",
+     "palindrome_generation": "22.666667",
+     "polynomial_multiplication": "34.666667",
+     "pool_matrix": "53.333333",
+     "spiral_matrix": "40.000000",
+     "string_manipulation": "6.666667"
+    }
+   }
+  }
+ },
+ "partes": {
+  "E": null,
+  "N": null,
+  "P": null,
+  "R": null
+ },
+ "problemas": [],
+ "reglas": [
+  {
+   "porque": "cambia +35,3 puntos (de +30,9 a +39,7) en 600 preguntas nuevas; hace falta que suba y que el margen no toque el cero.",
+   "que": "¿Mejora Qwen4 al estudiar el cuaderno común?",
+   "regla": 15,
+   "sale": "sí"
+  }
+ ],
+ "tablas": {
+  "E": {},
+  "N": {},
+  "P": {
+   "qwen4-antes": {
+    "aciertos": "52.166667",
+    "contestadas": 600,
+    "cortadas": "4.166667",
+    "fichas": "658.996667",
+    "sin_etiqueta": "0.166667"
+   },
+   "qwen4-despues": {
+    "aciertos": "87.500000",
+    "contestadas": 600,
+    "cortadas": "4.666667",
+    "fichas": "987.225000",
+    "sin_etiqueta": "0.000000"
+   }
+  },
+  "R": {}
+ }
+}

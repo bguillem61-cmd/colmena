@@ -1,0 +1,96 @@
+{
+ "avisos": [],
+ "contra_breve": null,
+ "ensayo": false,
+ "inventado": false,
+ "mejora": "sí",
+ "parejas": {
+  "qwen4-antes → qwen4-despues": {
+   "P": {
+    "comparadas": 600,
+    "extremos": [],
+    "faltan": 0,
+    "margen": {
+     "cambio": "30.333333",
+     "margen_90": [
+      "26.848802",
+      "33.817865"
+     ],
+     "margen_95": [
+      "26.179286",
+      "34.487381"
+     ]
+    },
+    "por_tarea": {
+     "cambio": "30.333333",
+     "margen_90": [
+      "15.253963",
+      "45.412704"
+     ],
+     "margen_95": [
+      "11.512765",
+      "49.153901"
+     ]
+    },
+    "preguntas": 600,
+    "sin_contestar": 0,
+    "sin_cortadas": "30.427046",
+    "solo_antes": 17,
+    "solo_despues": 199,
+    "tareas": {
+     "complex_arithmetic": "1.333333",
+     "decimal_arithmetic": "29.333333",
+     "manipulate_matrix": "41.333333",
+     "palindrome_generation": "30.666667",
+     "polynomial_multiplication": "6.666667",
+     "pool_matrix": "74.666667",
+     "spiral_matrix": "24.000000",
+     "string_manipulation": "34.666667"
+    }
+   }
+  }
+ },
+ "partes": {
+  "E": null,
+  "N": null,
+  "P": null,
+  "R": null
+ },
+ "problemas": [],
+ "reglas": [
+  {
+   "porque": "cambia +30,3 puntos (de +26,2 a +34,5) en 600 preguntas nuevas; hace falta que suba y que el margen no toque el cero.",
+   "que": "¿Mejora Qwen4 al estudiar el cuaderno común?",
+   "regla": 15,
+   "sale": "sí"
+  }
+ ],
+ "tablas": {
+  "E": {},
+  "N": {},
+  "P": {
+   "qwen4-antes": {
+    "aciertos": "59.166667",
+    "contestadas": 600,
+    "cortadas": "3.166667",
+    "fichas": "573.236667",
+    "sin_etiqueta": "2.500000"
+   },
+   "qwen4-antes-pasos": {
+    "aciertos": "66.666667",
+    "contestadas": 600,
+    "cortadas": "1.333333",
+    "fichas": "576.073333",
+    "sin_etiqueta": "1.666667"
+   },
+   "qwen4-despues": {
+    "aciertos": "89.500000",
+    "contestadas": 600,
+    "cortadas": "3.500000",
+    "fichas": "889.988333",
+    "sin_etiqueta": "0.000000"
+   }
+  },
+  "R": {}
+ }
+}
