@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798689419,
-   "modo": "ya",
-   "orden": "export PIDE=98689416386; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; red claves --id fuera-c5 --datos /w/puerta > /tmp/pub.json 2>/tmp/e || tail -2 /tmp/e; N=$(python3 -c '\"'\"'import json; d=json.load(open(\"/tmp/pub.json\")); print(d[\"servicio\"])'\"'\"'); echo \"nuevo $N\"\npython3 -c '\"'\"'import json; k=json.load(open(\"/w/serv/b/claves.json\")); open(\"/tmp/k\",\"w\").write((k.get(\"servicio\") or k[\"privadas\"][\"servicio\"])+chr(10))'\"'\"'; red repartir-comision --clave-fichero /tmp/k --a $N --hasta 0,00064 --si 2>&1 | tail -2; rm -f /tmp/k' 60; python3 -c 'print(\"hecho 98689416386\")'",
-   "paquete": "mandos/c5-1798689419.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "771e1092b8efa0631d0e15d53c4588dc5f8cdeda3b9c75566a4e86a7847d1bb0"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798689492,
    "modo": "ya",
    "orden": "export PIDE=98689489501; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata serv-b mesa carreras; python3 maquina.py sh 'pkill -9 -f '\"'\"'[e]njambre.mesa'\"'\"'; pkill -9 -f '\"'\"'[r]ed servidor'\"'\"'; sleep 1; rm -rf /w/serv /w/mesa; ls /w; pgrep -af '\"'\"'red |enjambre.mesa'\"'\"' | grep -v pgrep | head -3'; python3 -c 'print(\"hecho 98689489501\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c5-1798690395.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "301cf6581f55d3954f6fbd04945db9384a5bde2872c4026909e90af5c5ee5ee9"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798690419,
+   "modo": "ya",
+   "orden": "export PIDE=98690417496; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /tmp/fuera.crt; python3 -c 'print(\"hecho 98690417496\")'",
+   "paquete": "mandos/c5-1798690419.tgz",
+   "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
+   "firma": "34465d6d07b5f5ea13b1ca28a38d7b795a50f5bfd4bb1c11e27aa5fe4a8519d7"
   }
  ]
 }
