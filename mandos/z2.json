@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798694166,
-   "modo": "ya",
-   "orden": "export PIDE=98694160244; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98694160244\")'",
-   "paquete": "mandos/z2-1798694166.tgz",
-   "sha": "73705782c7fb1a0437dc5f0c76b6aa88b72723f53c673280028e141cd1f3aedd",
-   "firma": "23dbb4e7ddbf23a48aef9d7a8eded849f7cb6bfde1c63cc0d9f01662108cdc94"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798694207,
    "modo": "ya",
    "orden": "export PIDE=98694206952; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://142-126-82-146.sslip.io:35153 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://142-126-82-146.sslip.io:35167 --arbitro --contesta; python3 -c 'print(\"hecho 98694206952\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z2-1798694295.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "84d51a113659c42eaafba679349ca06a158c4cd487f6a6a783858d09cb17ee0c"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798694362,
+   "modo": "ya",
+   "orden": "export PIDE=98694361941; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -5 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; tail -3 /w/r/verdad/serv-a.log | cut -c1-200' 25; python3 -c 'print(\"hecho 98694361941\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "7866d3c2333568adb98cc61278c16d422810faf35921334106ed76af85a06304"
   }
  ]
 }
