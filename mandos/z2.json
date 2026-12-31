@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697782,
-   "modo": "ya",
-   "orden": "export PIDE=98697771677; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'a=$(cat /proc/net/dev | awk \"/eth0|enp|ens/{print \\$2,\\$10}\" | head -1); sleep 5; b=$(cat /proc/net/dev | awk \"/eth0|enp|ens/{print \\$2,\\$10}\" | head -1); echo \"antes $a despues $b (5 s)\"; cat /proc/net/tcp | awk \"\\$4==\\\"01\\\"\" | wc -l; cat /proc/net/tcp | awk \"{print \\$4}\" | sort | uniq -c | tr \"\\n\" \";\"' 40; python3 -c 'print(\"hecho 98697771677\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "ece3f3902444f56ca1599b0ef4cac3893a918393703555b07c354917b5645c02"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697833,
    "modo": "ya",
    "orden": "export PIDE=98697832818; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -5 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-200' 30; python3 -c 'print(\"hecho 98697832818\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "191e0b6b1f81ea2a9ccfecb766b08a7cb0d9bfc17def66f55693618ba6bd2b50"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798698135,
+   "modo": "ya",
+   "orden": "export PIDE=98698125035; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-200' 30; python3 -c 'print(\"hecho 98698125035\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "091ce611dad95aa7f94decb8f72ae69d119d568e040132d748a327e3a122a5e6"
   }
  ]
 }
