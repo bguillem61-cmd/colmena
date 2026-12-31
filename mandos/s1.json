@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798680566,
-   "modo": "ya",
-   "orden": "export PIDE=98680535400; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -4 | cut -c1-220' 25; python3 -c 'print(\"hecho 98680535400\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "8a80d4f698e7ea2a5cd1b0ea68c600ad8898c1eaeca37f0e0f91c7c92382ec23"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798680613,
    "modo": "ya",
    "orden": "export PIDE=98680608675; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/a/*/mesas/propia); python3 - $D <<P\nimport json,sys,os\nd=sys.argv[1]; f=d+\"/diario.jsonl\"; c=json.load(open(d+\"/mesa.json\")); print(\"segundos\",c[\"ajustes\"][\"segundos\"],\"minutos\",c[\"ajustes\"][\"minutos\"],\"sigue\",str(c.get(\"sigue_a\"))[:12])\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP\ntail -4 $D/sucesos.jsonl | cut -c1-160' 25; python3 -c 'print(\"hecho 98680608675\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "0628652f75beace2165ff3314401f8870de78665a48bf43843b150a5445fe0b5"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798680949,
+   "modo": "ya",
+   "orden": "export PIDE=98680949175; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cut -c1-170 $(ls -d /w/serv/a/*/mesas/propia)/diario.jsonl 2>/dev/null | tail -4' 25; python3 -c 'print(\"hecho 98680949175\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "cc5a33e058facaa9a2451515240ea7ebc00dac9a3f7d379d169528d9e5280cd1"
   }
  ]
 }
