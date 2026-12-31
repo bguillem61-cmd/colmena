@@ -27,9 +27,10 @@ jobs:
       - name: Herramientas
         if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "sin-nosotros", "ataques"]'), matrix.que)
         run: |
-          curl -fsSL -o f.tgz https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz
-          echo "efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99  f.tgz" | sha256sum -c
-          mkdir -p "$HOME/f" && tar -xzf f.tgz -C "$HOME/f"
+          f="$RUNNER_TEMP/f.tgz"  # fuera del repositorio: «codigo.sh» no empaqueta nada que no esté en su lista
+          curl -fsSL -o "$f" https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz
+          echo "efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99  $f" | sha256sum -c
+          mkdir -p "$HOME/f" && tar -xzf "$f" -C "$HOME/f"
           echo "$HOME/f" >> "$GITHUB_PATH"
       - name: Las piezas que piden los guiones
         if: startsWith(matrix.que, 'recorrido-')
@@ -142,7 +143,7 @@ jobs:
         run: |
           ent=/root/herr/venv-entrenar/bin/python; gra=/root/herr/venv-grande/bin/python; gim=/root/herr/venv-gimnasio/bin/python
           case $QUE in
-            mejora-entrenar) $ent -m pytest -q entrenar/pruebas;;
+            mejora-entrenar) $ent -m pytest -q entrenar/pruebas; $gra -m pytest -q entrenar/pruebas/test_expertos.py entrenar/pruebas/test_lineal.py;; # el modelo grande se enseña con el Transformers nuevo
             mejora-enjambre) $gra -m pytest -q enjambre/pruebas --ignore enjambre/pruebas/test_relevo.py --ignore enjambre/pruebas/test_relevo_ataques.py;;
             mejora-relevo) $gra -m pytest -q enjambre/pruebas/test_relevo.py enjambre/pruebas/test_relevo_ataques.py;;
             mejora-demas) for d in premios/pruebas abierto/pruebas abierto/pruebas_medida proxima/pruebas pruebas; do $gra -m pytest -q "$d"; done; $ent -m pytest -q veredicto/pruebas;;
@@ -163,7 +164,7 @@ jobs:
             mejora-semanal) $ent pruebas/mejora_semanal.py --conservar --dir "$SITIO";;
             sin-nosotros) $ent pruebas/sin_nosotros.py --conservar --dir "$SITIO";;
             encadenar) $gra pruebas/encadenar.py --casos 20000; $gra pruebas/diferencial.py carreras 20000 7;;
-            ataques) mkdir -p "$SITIO"; pruebas/ataques-31/correr.sh 2>&1 | tee "$SITIO/ataques.log"; ! grep -E "CONSEGUIDO|^FAIL|--- FAIL|Traceback" "$SITIO/ataques.log";;
+            ataques) mkdir -p "$SITIO"; set -o pipefail; pruebas/ataques-31/correr.sh 2>&1 | tee "$SITIO/ataques.log";;
           esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

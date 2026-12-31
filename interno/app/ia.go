@@ -201,6 +201,16 @@ func (i *IALocal) Faltan() (n int64) {
 	return n
 }
 
+// EnDisco son los bytes del modelo si ya está entero, aunque falte algo más para contestar con él: puede haberlo bajado quien enseña.
+func (i *IALocal) EnDisco() int64 {
+	if m := i.conocido(); m != nil {
+		if f, err := os.Stat(filepath.Join(descarga.CarpetaModelos(i.Datos), m.Modelo.Archivo)); err == nil && f.Size() == m.Modelo.Bytes {
+			return m.Modelo.Bytes
+		}
+	}
+	return 0
+}
+
 func (i *IALocal) Bajar(ctx context.Context, avance func(string, int64, int64)) error {
 	m, _, err := i.Manifiesto(ctx)
 	if err != nil {

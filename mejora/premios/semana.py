@@ -16,7 +16,7 @@ import re
 import sys
 from pathlib import Path
 
-from .reparto import NADIE, c2, contar, ejercicios, leer, unidades
+from .reparto import NADIE, VECES, c2, contar, ejercicios, leer, unidades
 
 SHA, CUENTA = re.compile("[0-9a-f]{64}"), re.compile("0x[0-9a-f]{40}")
 APORTE = re.compile(r"[0-9]{6,9}-(0x[0-9a-f]{40})-([0-9]{18})\.sobre")
@@ -59,8 +59,11 @@ def ajustes(b: bytes) -> dict:
     pide(not c.get("sigue_a") or c.get("parte_de") and c.get("huella"), "una carrera que sigue a otra dice de qué fichero parte y con qué huella")
     r = [a.get("repasar", 0), a.get("repasar_cada", 0), a.get("atraso", 0), c["relevo"].get("repaso_plazo", 8)]
     pide(all(type(x) in (int, float) and x >= 0 for x in r), "no se entiende cuánto se repasa")
-    igual = sin(c, APARTE) | {"ajustes": sin(a, APARTE_AJUSTES), "relevo": sin(c["relevo"], APARTE_RELEVO)}
-    return c | {"receta": huella(igual), "repasa": 1 / r[1] if r[1] else r[0], "vence": int(r[2] + r[3])}
+    veces = c["relevo"].get("sin_repasar", 0)
+    pide("sin_repasar" not in c["relevo"] or type(veces) is int and 0 < veces < 1000, "no se entiende cuánto puede quedar sin repasar")
+    # Con el tope de las cuentas no cambia la receta: ni el de las carreras de antes de que hubiera esa regla, que se pagan con el mismo tope.
+    igual = sin(c, APARTE) | {"ajustes": sin(a, APARTE_AJUSTES), "relevo": sin(c["relevo"], APARTE_RELEVO | ({"sin_repasar"} if veces == VECES else set()))}
+    return c | {"receta": huella(igual), "repasa": 1 / r[1] if r[1] else r[0], "vence": int(r[2] + r[3]), "sin_repasar": veces}
 
 
 def eslabon(linea: bytes) -> dict:
@@ -80,11 +83,11 @@ def eslabon(linea: bytes) -> dict:
             pide(type(c[de]) is list, "un apunte no se entiende")
             for x in c[de]:
                 m = APORTE.fullmatch(x["nombre"])
-                pide(m and m[1] == x["cuenta"] and es_sha(x["id"]) and es_sha(x["resp"]) and natural(x["paso"]) and natural(x["utiles"]), "lo que dice de un aporte no se entiende")
+                pide(m and m[1] == x["cuenta"] and es_sha(x["id"]) and es_sha(x["resp"]) and natural(x["paso"]) and natural(x["utiles"]) and natural(x.get("fichas", 0)), "lo que dice de un aporte no se entiende")
                 w = [x["peso"], x["factor"]] if de == "aportes" else [0, 0]
                 pide(all(type(y) in (int, float) and abs(y) <= sys.float_info.max for y in w), "un peso no se entiende")
                 r[a].append({"id": x["id"], "nombre": x["nombre"], "cuenta": m[1], "llega": int(m[2]), "resp": x["resp"], "pesa": min(w) > 0,
-                             "paso": x["paso"], "utiles": x["utiles"], "raro": de == "aportes" and (w[1] < w[0] or not w[0])})
+                             "paso": x["paso"], "utiles": x["utiles"], "fichas": x.get("fichas", 0), "raro": de == "aportes" and (w[1] < w[0] or not w[0])})
         pide(type(c["repasos"]) is type(c["fuera"]) is list, "un apunte no se entiende")
         for x in c["repasos"]:
             pide(es_sha(x["de"]) and cuenta_buena(x["por"]), "un repaso no se entiende")
@@ -126,21 +129,24 @@ def sin_tocar(conf: dict, es: list[dict]) -> set[str]:
     """Los aportes que cuentan sin que los haya repasado nadie: los que ya entraron en un sorteo de la cadena, no les tocó, y después hubo al menos dos pasos más. Lo del final, que no llega a
     sortearse, y lo que tocaba repasar y no repasó nadie, no: se pagaría lo que nadie ha podido mirar. Y sin esos dos pasos, a quien le tocara no le habría pasado nada: no habría dado tiempo a
     echarle, y sería una lotería gratis. Es el sorteo de enjambre/cadena.py, con lo justo para esto."""
-    urna, abiertos, limpias, seguidos, fuera, esperan, salvados, paso = [], {}, set(), {}, set(), set(), {}, 0
+    urna, abiertos, limpias, sin_ver, vistas, fuera, esperan, salvados, paso, veces = [], {}, set(), {}, {}, set(), set(), {}, 0, conf["sin_repasar"]
     for e in (e for e in es if e["paso"]):
         for ronda, azar in e["azar"]:
             while urna and urna[0][0] == ronda:
-                _, x, siempre = urna.pop(0)
+                _, x, siempre, fichas = urna.pop(0)
                 i, q = x["id"], x["cuenta"]
                 if q in fuera or i in abiertos:
                     continue
                 primero = q not in limpias and q not in {j["cuenta"] for j in abiertos.values()}
                 numero = int(hashlib.sha256(f"rv1/enjambre/suerte\n{azar}\nrepaso\n{i}".encode()).hexdigest()[:13], 16)
-                if siempre or primero or seguidos.get(q, 0) >= 9 or numero < conf["repasa"] * 2**52:
-                    abiertos[i], seguidos[q] = {"cuenta": q, "paso": x["paso"], "dicen": {}}, 0
+                # Con «sin_repasar», lo que se ha librado no pasa de tantas veces lo repasado y bueno. Antes de esa regla eran, como mucho, nueve aportes seguidos.
+                lleno = sin_ver.get(q, 0) + fichas > veces * vistas.get(q, 0) if veces else sin_ver.get(q, 0) >= 9
+                if siempre or primero or lleno or numero < conf["repasa"] * 2**52:
+                    abiertos[i] = {"cuenta": q, "paso": x["paso"], "fichas": fichas, "dicen": {}}
+                    sin_ver[q] = sin_ver.get(q, 0) if veces else 0
                     salvados.pop(i, None)
                 else:
-                    seguidos[q] = seguidos.get(q, 0) + 1
+                    sin_ver[q] = sin_ver.get(q, 0) + (fichas if veces else 1)
                     salvados[i] = paso
         for de, por, bien, _ in e["repasos"]:
             if j := abiertos.get(de):
@@ -151,18 +157,19 @@ def sin_tocar(conf: dict, es: list[dict]) -> set[str]:
                 del abiertos[de]
                 if en_contra < 2:
                     limpias.add(j["cuenta"])
+                    vistas[j["cuenta"]] = vistas.get(j["cuenta"], 0) + j["fichas"]
         fuera |= set(e["fuera"])
         abiertos = {i: j for i, j in abiertos.items() if j["cuenta"] not in fuera}
         for x in e["aportes"]:
             esperaba = x["id"] in esperan  # si esperaba, ya entró en el sorteo cuando llegó
             esperan.discard(x["id"])
             if conf["repasa"] and x["utiles"] and (not esperaba or x["raro"]):
-                urna.append((e["ronda"], x, x["raro"]))
+                urna.append((e["ronda"], x, x["raro"], x["fichas"] if x["pesa"] and not esperaba else 0))
         for x in e["esperan"]:
             if x["utiles"]:
                 esperan.add(x["id"])
                 if conf["repasa"]:
-                    urna.append((e["ronda"], x, False))
+                    urna.append((e["ronda"], x, False, x["fichas"]))
         paso += 1
         for i, j in list(abiertos.items()):
             if j["paso"] < paso - conf["vence"]:
@@ -196,6 +203,8 @@ def ensenado(carpeta, ultimo: str, desde: int, hasta: int, malas=(), no_cobra=la
             hechos = ejercicios(leer(b), x["cuenta"], conf["ajustes"]["respuestas"], conf["ajustes"]["max_fichas"])
         except ValueError:
             continue
+        if conf["sin_repasar"] and x["fichas"] != sum(len(y) // 4 for _, ys, ensena in hechos if ensena for y in ys):
+            continue  # la mesa apuntó otra cantidad: con menos, lo suyo se libraría del repaso seguro
         aportes.append({"cuenta": x["cuenta"], "estado": "bueno" if any(i for _, i in dicen) else "sin repasar"} | contar(hechos, huecos, vistas))
     return {c: n for c, n in sorted(unidades(aportes).items()) if n}
 

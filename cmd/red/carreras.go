@@ -109,8 +109,13 @@ func vocabulario(ctx context.Context, sha, carpeta string, traer vigencias.Traer
 // repetirNota es lo que mira un puesto de este servidor antes de firmar la nota de una semana.
 func (s *servidor) repetirNota(ctx context.Context, n notas.Nota) error {
 	var sabe []byte // lo que se examina
-	traer := func(ctx context.Context, sha, donde string) ([]byte, error) {
-		b, err := s.traer(ctx, sha, donde)
+	traer := func(ctx context.Context, sha, donde string) (b []byte, err error) {
+		if s.aprendido != nil { // puede que su puerta ya lo tenga
+			b, err = s.aprendido.Leer(sha)
+		}
+		if b == nil {
+			b, err = s.bajadas.DeCualquiera(ctx, sha, donde)
+		}
 		if err == nil && sha == n.Despues {
 			sabe = b
 		}

@@ -335,13 +335,16 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
     const deberia = e.motivo === "sin_red" || e.fase === "trabajando"; // parado o preparándose aún no se conecta: eso no es un fallo
     const hoy = e.hoy;
     const empezo = red && cartera && Boolean(ajustes?.aviso_aceptado); // antes de empezar no hay nada que contar
-    zEquipo.pinta([hoy, Boolean(empezo), eq, mod, red?.conectado, deberia], () => [
+    const ensena = Boolean(e.ensenar?.encendido && !e.ensenar.pausado); // entonces no contesta: ni velocidad ni tareas a la vez
+    const unido = Boolean(red?.conectado || (ensena && e.ensenar?.carrera));
+    zEquipo.pinta([hoy, Boolean(empezo), eq, mod, unido, deberia, ensena], () => [
       empezo && panel(m.hoy, { justo: true }, h("dl", { clase: "marcador" },
         dato(m.tareas, hoy ? numero(hoy.tareas) : null), dato(m.repasos, hoy ? numero(hoy.repasos) : null), dato(m.tiempo, hoy ? duracion(hoy.segundos) : null))),
       panel(m.modelo, {}, ficha([
-        [t.preguntar.lado.modelo, mod?.nombre], [t.preguntar.lado.creado, mod?.origen], [m.enDisco, mod && (mod.listo ? tamano(mod.bytes) : m.modeloNo)],
-        [m.velocidad, eq?.fichas_s_mil ? m.velocidadUnidad(numero(eq.fichas_s_mil / 1000, 1)) : m.velocidadNo], [m.aLaVez, eq && (eq.huecos_max > 1 ? m.aLaVezN(eq.huecos, eq.huecos_max) : eq.huecos)],
-        red && [m.red, h("span", { clase: `vivo ${red.conectado ? "bien" : deberia ? "mal" : ""}` }, red.conectado ? m.conectado : deberia ? m.desconectado : m.alTrabajar)],
+        [t.preguntar.lado.modelo, mod?.nombre], [t.preguntar.lado.creado, mod?.origen], [m.enDisco, mod && (mod.en_disco || mod.listo ? tamano(mod.en_disco || mod.bytes) : m.modeloNo)],
+        !ensena && [m.velocidad, eq?.fichas_s_mil ? m.velocidadUnidad(numero(eq.fichas_s_mil / 1000, 1)) : m.velocidadNo],
+        !ensena && [m.aLaVez, eq && (eq.huecos_max > 1 ? m.aLaVezN(eq.huecos, eq.huecos_max) : eq.huecos)],
+        red && (unido || !ensena) && [m.red, h("span", { clase: `vivo ${unido ? "bien" : deberia ? "mal" : ""}` }, unido ? m.conectado : deberia ? m.desconectado : m.alTrabajar)],
       ]), esquiva(mod) && aparte(esquiva(mod))),
     ]);
   }

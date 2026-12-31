@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -104,27 +105,27 @@ func deCarpeta(t *testing.T, d string) string {
 	return s.URL
 }
 
+// conQue dice con qué Python se corren los guiones y con qué vocabulario se leen las respuestas. Los pone correr.sh.
+func conQue(t testing.TB) (python, vocabulario string) {
+	python, vocabulario = os.Getenv("ATAQUE_PYTHON"), os.Getenv("ATAQUE_VOCABULARIO")
+	for _, f := range []string{python, vocabulario} {
+		if _, err := os.Stat(f); err != nil {
+			t.Fatalf("falta «%s»: esta prueba se lanza con pruebas/ataques-31/correr.sh", f)
+		}
+	}
+	return
+}
+
 // aulaDeVerdad es un aula cuyos nueve puestos comprueban con el programa de la carrera, el corrector y el vocabulario de verdad. Un DIA son 12 segundos, así
 // que los tiempos de la carrera van a la misma escala.
 func aulaDeVerdad(t *testing.T, ajustes func(*carreras.Config)) *aula {
-	python, voc := "/root/herr/venv-grande/bin/python", "/root/herr/etapa3/verdad/red1/ficheros/tokenizer.json"
-	if v := os.Getenv("ATAQUE_PYTHON"); v != "" {
-		python = v
-	}
-	if v := os.Getenv("ATAQUE_VOCABULARIO"); v != "" {
-		voc = v
-	}
-	for _, f := range []string{python, voc} {
-		if _, err := os.Stat(f); err != nil {
-			t.Skip("falta ", f)
-		}
-	}
+	python, voc := conQue(t)
 	mejora, err := filepath.Abs("../../mejora")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var x *aula
-	var gs [9]*carreras.Guarda // hasta que nuevaAula vuelve no hay x
+	var gs [9]*carreras.Guarda                       // hasta que nuevaAula vuelve no hay x
 	azares := &carreras.Azares{Fuente: azar.Nuevo()} // el azar de drand de verdad, con su firma comprobada, como en el programa
 	de := func(context.Context) (carreras.Entorno, error) {
 		return carreras.Entorno{Python: python, Codigo: mejora, Vocabulario: voc, Azares: azares}, nil
@@ -168,21 +169,15 @@ func aulaDeVerdad(t *testing.T, ajustes func(*carreras.Config)) *aula {
 type dosRamas struct {
 	Carrera         string
 	Malas, Honrados []string
+	Oficial         int
 	Echadas         int    `json:"echadas_en_la_oficial"`
 	NoPuede         string `json:"no_puede"` // por qué el programa de la carrera no le deja ni escribir su rama
 }
 
-// escribirRamas lanza rama_que_cobra.py para la primera semana de esa red.
+// escribirRamas lanza _rama_que_cobra.py para la primera semana de esa red.
 func (x *aula) escribirRamas(d string, mas ...string) (r dosRamas) {
-	guion, _ := filepath.Abs("../../pruebas/ataques-31/rama_que_cobra.py")
-	voc := os.Getenv("ATAQUE_VOCABULARIO")
-	if voc == "" {
-		voc = "/root/herr/etapa3/verdad/red1/ficheros/tokenizer.json"
-	}
-	python := os.Getenv("ATAQUE_PYTHON")
-	if python == "" {
-		python = "/root/herr/venv-grande/bin/python"
-	}
+	guion, _ := filepath.Abs("../../pruebas/ataques-31/_rama_que_cobra.py")
+	python, voc := conQue(x.t)
 	c := exec.Command(python, append([]string{guion, "--puesto", hex.EncodeToString(crypto.FromECDSA(x.r.Puestos[2])), "--desde", strconv.FormatInt(x.ms(0, 0), 10), "--vocabulario", voc, "--salida", d, "--escala", "0.002"}, mas...)...)
 	b, err := c.CombinedOutput()
 	if err != nil {
@@ -251,4 +246,139 @@ func unaRamaCobraTodo(t *testing.T, mas ...string) {
 	if malas, honrados, dice := x.quienCobra(r); malas > 0 || honrados == 0 {
 		t.Fatalf("CONSEGUIDO: %s (en la oficial, los repasos habían echado a %d)", dice, r.Echadas)
 	}
+}
+
+// --- Con la carrera ya acabada (_fin_robado.py) ---
+
+type finales struct {
+	dosRamas
+	Parte                     float64 // lo que tiene el atacante del trabajo comprobado, en %
+	Huella, Siguiente, Ultimo string
+}
+
+func (x *aula) escribirFinales(d string, mas ...string) (r finales) {
+	guion, _ := filepath.Abs("../../pruebas/ataques-31/_fin_robado.py")
+	python, voc := conQue(x.t)
+	c := exec.Command(python, append([]string{guion, "--puesto", hex.EncodeToString(crypto.FromECDSA(x.r.Puestos[2])), "--desde", strconv.FormatInt(x.ms(0, 0), 10), "--vocabulario", voc, "--salida", d}, mas...)...)
+	b, err := c.CombinedOutput()
+	if err != nil {
+		x.t.Fatalf("%v: %s", err, b)
+	}
+	ls := bytes.Split(bytes.TrimSpace(b), []byte("\n"))
+	if err := json.Unmarshal(ls[len(ls)-1], &r); err != nil {
+		x.t.Fatal(err)
+	}
+	return r
+}
+
+// La carrera ha acabado bien y la tienen los nueve. Una cuenta que hizo una parte pequeña firma un voto y, con él, nueve finales que solo se diferencian en una milésima. Cada uno le gana a la
+// oficial, porque el apoyo de una rama crece con el tiempo y quien trabajó en la oficial ya no firma nada; y entre ellos empatan, así que cada puesto se queda con el primero que vio. Con uno distinto
+// para cada puesto no se juntan seis firmas, y no se paga la semana a nadie, tampoco a los que contestan preguntas. Las siguientes van detrás, y tampoco.
+func TestAtaqueNueveFinalesParanLosPagos(t *testing.T)    { nueveFinales(t, true) }
+func TestAtaqueControlSinNueveFinalesSePaga(t *testing.T) { nueveFinales(t, false) }
+
+// Lo mismo, separándose antes para que el relevo lleve una hora anterior a la de acabar.
+func TestAtaqueNueveFinalesFirmadosAntesDeLaHora(t *testing.T) {
+	nueveFinales(t, true, "--atras", "5", "--tras", "-1.5")
+}
+
+func nueveFinales(t *testing.T, ataca bool, mas ...string) {
+	x := aulaDeVerdad(t, nil)
+	d := t.TempDir()
+	r := x.escribirFinales(d, mas...)
+	t.Log(r.NoPuede)
+	x.todas(deCarpeta(t, filepath.Join(d, "oficial")))
+	x.epoca(0, x.nodos(3))
+	for i := range x.g {
+		x.g[i].Paso(t.Context())
+		if u, ok := x.g[i].La(r.Carrera); !ok || len(u.Registros.Cadena) != r.Oficial || !u.Registros.Cadena[r.Oficial-1].Fin {
+			t.Fatal("un puesto no tiene la oficial entera")
+		}
+	}
+	t.Logf("los nueve puestos tienen la oficial entera, %d pasos con su final. El atacante hizo el %.1f %% de lo comprobado", r.Oficial, r.Parte)
+	if ataca {
+		// Su mesa sabe qué puesto le pregunta, por su dirección, y le enseña a cada uno un final. Los puestos van cada uno por su cuenta, no por turnos como en este banco: aquí preguntan todos a la vez.
+		for i := range x.mesas {
+			x.mesas[i] = []string{deCarpeta(t, filepath.Join(d, fmt.Sprintf("robada%d", i+1)))}
+		}
+		x.reloj.mas(2 * time.Second)
+		var w sync.WaitGroup
+		for i := range x.g {
+			w.Go(func() { x.g[i].Paso(t.Context()) })
+		}
+		w.Wait()
+	}
+	x.alCorte(0)
+	x.madurar(0)
+	de := map[string]int{}
+	for i := range x.g {
+		if u, ok := x.g[i].La(r.Carrera); ok {
+			de[fmt.Sprintf("%.12s", u.Registros.Ultimo())]++
+		}
+	}
+	t.Logf("en qué apunte acaba la carrera para cada puesto: %v", de)
+	if u, _ := x.g[0].La(r.Carrera); u.Registros.Ultimo() != r.Ultimo || len(de) > 1 {
+		t.Errorf("CONSEGUIDO: algún puesto ya no tiene el final de la oficial, el %.12s", r.Ultimo)
+	}
+	const vueltas = 150 // de dos segundos: 25 DIA después de que se pueda cerrar
+	for n := range vueltas {
+		x.pasos(1, 2*time.Second)
+		if p, _ := x.mem.ProximaEpoca(t.Context()); p > 0 {
+			x.pasos(6, 4*time.Second)
+			_, h, dice := x.quienCobra(r.dosRamas)
+			t.Logf("pagada en la vuelta %d: %s", n+1, dice)
+			if ataca && h == 0 {
+				t.Fatal("CONSEGUIDO: a quien enseñó no se le paga")
+			}
+			return
+		}
+	}
+	for i, a := range x.as {
+		j, _ := json.Marshal(a.Estado().Problemas)
+		t.Logf("puesto %d: %.400s", i+1, j)
+	}
+	t.Fatalf("CONSEGUIDO: %d DIA después de que se pudiera cerrar, la primera semana no la ha pagado nadie: ni a quien enseñó, ni a quien contestó", vueltas*2/12)
+}
+
+// La carrera de cada semana sigue a la anterior y lo dice: a cuál, y la huella con la que acabó. Al pagar se mira que la otra pasara por ahí, en la cadena que haya en ese momento. Aquí la primera semana
+// se cierra y se paga con normalidad, y la segunda también se ha enseñado ya. Entonces una cuenta que hizo una parte pequeña de la primera le cambia el final con un voto (tira el último paso en el que
+// se aprendió algo). La huella de la que partió la segunda deja de estar en ningún sitio, y la segunda semana no paga a nadie por enseñar.
+func TestAtaqueElFinalRobadoDejaSinPagarLaSiguiente(t *testing.T)       { laSiguiente(t, true) }
+func TestAtaqueControlLaSiguienteSePagaSiNadieRobaElFinal(t *testing.T) { laSiguiente(t, false) }
+
+func laSiguiente(t *testing.T, ataca bool) {
+	x := aulaDeVerdad(t, nil)
+	d := t.TempDir()
+	r := x.escribirFinales(d, "--finales", "1", "--atras", "4", "--tras", "24", "--siguiente", strconv.FormatInt(x.ms(1, 0), 10))
+	of, sig := deCarpeta(t, filepath.Join(d, "oficial")), deCarpeta(t, filepath.Join(d, "siguiente"))
+	x.todas(of)
+	nodos := x.nodos(3)
+	x.epoca(0, nodos)
+	x.alCorte(0)
+	x.todas(of, sig)
+	x.epoca(1, nodos)
+	x.madurar(0)
+	x.hastaPagada(0, 60)
+	_, h, dice := x.quienCobra(r.dosRamas)
+	t.Logf("la primera semana está pagada: %s", dice)
+	if h == 0 {
+		t.Fatal("el andamio no paga la primera")
+	}
+	for i := range x.g {
+		x.g[i].Paso(t.Context())
+		if u, ok := x.g[i].La(r.Siguiente); !ok || len(u.Registros.Cadena) != r.Oficial || u.Conf.SigueA != r.Carrera || u.Conf.Huella != r.Huella {
+			t.Fatal("un puesto no tiene la segunda entera")
+		}
+	}
+	if ataca {
+		x.todas(of, sig, deCarpeta(t, filepath.Join(d, "robada1")))
+	}
+	x.alCorte(1)
+	x.madurar(1)
+	x.hastaPagada(1, 200)
+	y := x.iguales(1).Ensenado
+	if y == nil || y.T == 0 || len(y.Cuentas) < len(r.Honrados) {
+		t.Fatalf("CONSEGUIDO: la segunda semana se ha cerrado sin pagar nada a quien enseñó. Un voto, de quien hizo el %.1f %% de la primera, que ya estaba pagada", r.Parte)
+	}
+	t.Logf("la segunda paga la carrera %.12s, %d fichas, a %d cuentas", y.Carrera, y.T, len(y.Cuentas))
 }

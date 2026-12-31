@@ -20,6 +20,7 @@ type EstadoModelo struct {
 	Parche   *EstadoParche `json:"parche"`
 	Bytes    int64         `json:"bytes"`
 	Listo    bool          `json:"listo"`
+	EnDisco  int64         `json:"en_disco"`
 }
 
 type EstadoParche struct {

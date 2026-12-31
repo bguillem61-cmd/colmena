@@ -556,7 +556,7 @@ func (a *App) Estado() Estado {
 		Despierto: a.despierto != nil && !slices.Contains(a.g.Ajustes.NoDisponibles, "despierto"),
 		Avisos:    []Aviso{}, Actualizacion: a.ofrecida(0), OtraVersion: a.ofrecida(1)}
 	if m := a.manif; m != nil {
-		e.Modelo = &EstadoModelo{Nombre: m.Modelo.Nombre, Origen: cmp.Or(m.Modelo.Creador, m.Modelo.Origen), Licencia: m.Modelo.Licencia, Bytes: cmp.Or(a.faltan, m.Modelo.Bytes), Listo: a.listo}
+		e.Modelo = &EstadoModelo{Nombre: m.Modelo.Nombre, Origen: cmp.Or(m.Modelo.Creador, m.Modelo.Origen), Licencia: m.Modelo.Licencia, Bytes: cmp.Or(a.faltan, m.Modelo.Bytes), Listo: a.listo, EnDisco: a.enDisco}
 		if p := m.Parche; p != nil {
 			e.Modelo.Parche = &EstadoParche{Nombre: p.Archivo, Etiqueta: p.Etiqueta}
 		}

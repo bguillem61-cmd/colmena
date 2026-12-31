@@ -107,10 +107,8 @@ func deSiempreYMejorada(i *app.IALocal) (oficial, mejora string) {
 		oficial = sobre.ID(i.Dentro[0])
 	}
 	var suyo string
-	for _, b := range i.Dentro {
-		if m, err := app.LeerManifiesto(b); err == nil && sobre.ID(b) == oficial && m.Parche == nil {
-			suyo = m.Modelo.Sha256
-		}
+	if m, err := app.LeerManifiesto(i.Dentro[0]); err == nil && sobre.ID(i.Dentro[0]) == oficial && m.Parche == nil { // con el grande no se ofrece: lo que aprende lo pone la red para todos
+		suyo = m.Modelo.Sha256
 	}
 	for _, b := range i.Dentro {
 		if m, err := app.LeerManifiesto(b); err == nil && m.Parche != nil && suyo != "" && m.Modelo.Sha256 == suyo {

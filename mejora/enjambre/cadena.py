@@ -54,11 +54,15 @@ AJUSTES = {
     # En los últimos pasos de una carrera con hora de acabar no entra ningún aporte nuevo: solo se repasa (`Cadena.solo_repasos`). Las carreras de antes de esta regla no traen este ajuste, y
     # a sus apuntes no se les exige.
     "final": 3,
+    # Lo que nadie ha repasado de una cuenta no puede pasar de tantas veces lo que otros le han rehecho y estaba bien, contado en las fichas que enseñan, que son las que se pagan. Al aporte que lo
+    # haría pasar le toca repaso seguro; a los demás, a suertes. Es también lo que admite el reparto de premios (premios/LEEME.md): así un honrado cobra todo lo que hace, y quien inventa algo se juega
+    # siempre tanto como puede ganar. Las carreras de antes de esta regla no lo traen, y siguen con la suya (`SEGUIDOS`).
+    "sin_repasar": 1,
     # Direcciones de esta misma máquina o red (127.x, 10.x…): solo en las pruebas. Fuera de ellas nadie puede mandar a una mesa a mirar ahí.
     "local": "no",
 }
 VOTO_VALE = 3  # apuntes que pueden añadirse entre lo que conocía quien vota y el relevo: la que manda puede seguir cerrando pasos mientras se la releva
-SEGUIDOS = 9  # como mucho, aportes seguidos de una cuenta sin repasar: es lo que admite el reparto de premios (nueve veces lo repasado)
+SEGUIDOS = 9  # en las carreras que no traen `sin_repasar`: como mucho, aportes seguidos de una cuenta sin repasar
 RELOJ = 5.0  # segundos que puede ir por delante la hora de un relevo votado por menos de la mitad: el silencio que alega tiene que haber pasado de verdad
 JOVEN = 10  # pasos que lleva una carrera cuando la mayoría empieza a valer (`basta`). En las pruebas, que duran un minuto, se pone otro en los ajustes: `joven`
 RESPIRO = 2  # pasos que tiene que haber después de un sorteo para que se pague un aporte al que no le tocó (premios/LEEME.md): lo que se tarda en echar a quien inventa
@@ -214,7 +218,7 @@ def leer_entrada(x: dict) -> None:
     pide(m and m[2] == x["cuenta"] and SHA.fullmatch(x["id"]) and SHA.fullmatch(x["resp"]), "el nombre de un aporte no puede ser")
     js = x["js"]
     pide(type(js) is list and js and all(entero(j, 0, 65535) for j in js) and len(set(js)) == len(js) and type(x["f"]) is str and entero(x["mv"], -1)
-         and all(entero(x[k]) for k in ("paso", "posiciones", "utiles", "ms")) and x["utiles"] <= len(js), "lo que dice de un aporte no puede ser")
+         and all(entero(x[k]) for k in ("paso", "posiciones", "utiles", "ms")) and x["utiles"] <= len(js) and entero(x.get("fichas", 0), 0, FICHA), "lo que dice de un aporte no puede ser")
 
 
 def leer_repaso(r: dict) -> None:
@@ -250,6 +254,13 @@ def leer_respuestas(cab: dict, a: dict) -> None:
         pide(all(type(y) is dict and {"f", "x"} <= y.keys() <= {"f", "x", "z"} and y["x"] in FINALES and son_fichas(y["f"], tope) and son_fichas([y.get("z", 0)], 1) for y in ys),
              "una respuesta no se entiende, o es demasiado larga")
         pide(all(k in map(str, range(por)) and son_fichas(v, tope + 1) for k, v in o.items()), "las fichas que habría elegido no se entienden")
+
+
+def fichas_que_ensenan(cab: dict) -> int:
+    """Lo que se pagará por un aporte si vale, contado de sus respuestas justo como lo cuentan los premios (premios/reparto.py, `ejercicios`): quien va a pagar lo cuenta otra vez, y si no sale lo mismo no
+    lo paga. De esto depende que le toque un repaso seguro, así que tampoco vale lo que declare quien lo hizo."""
+    bien = lambda g: sum(n == 1 and y["x"] == "eog" and len(y["f"]) > 0 for n, y in zip(g["n"], g["r"]))
+    return sum(len(y["f"]) for g in cab["respuestas"] if 0 < bien(g) < len(g["r"]) for y in g["r"])
 
 
 def leer_voto(s: dict) -> tuple[str, dict]:
@@ -306,6 +317,12 @@ class Cadena:
         self.relevos = 0  # hasta el último relevo
         self.sorteado = -RESPIRO - 1  # el último paso que trajo el azar de algún sorteo
         self.huellas: dict[int, str] = {}  # la del añadido con el que empieza cada paso; la del primero sale del sorteo de la carrera
+        pide(not self.tasada or entero(self.r["sin_repasar"], 1, 999), "no se entiende cuánto puede quedar sin repasar")
+
+    @property
+    def tasada(self) -> bool:
+        """¿Dice cada apunte cuántas fichas enseñan de cada aporte, y se repasa seguro lo que pasaría de lo que se paga sin repasar?"""
+        return "sin_repasar" in self.conf["relevo"]
 
     @property
     def ultimo(self) -> str:
@@ -360,8 +377,9 @@ class Cadena:
     # --- Quién es quién ---
 
     def _cuenta(self, q: str) -> dict:
-        """`buenos`: aportes suyos que otro ha rehecho y estaban bien; `bien`: los ejercicios que enseñaban algo en ellos. `debe`: un repaso suyo que nadie llegó a hacer."""
-        return self.cuentas.setdefault(q, {"buenos": 0, "bien": 0, "debe": False, "fuera": "", "hizo": [], "ultimo": self.paso, "sin": 0, "repasos": 0, "aportes": 0, "huecos": 0, "mayor": 0})
+        """`buenos`: aportes suyos que otro ha rehecho y estaban bien; `bien`: los ejercicios que enseñaban algo en ellos, y `visto`, sus fichas. `sin`: las de los que se han librado de repaso, o cuántos
+        van seguidos en las carreras sin `sin_repasar`. `debe`: un repaso suyo que nadie llegó a hacer."""
+        return self.cuentas.setdefault(q, {"buenos": 0, "bien": 0, "visto": 0, "debe": False, "fuera": "", "hizo": [], "ultimo": self.paso, "sin": 0, "repasos": 0, "aportes": 0, "huecos": 0, "mayor": 0})
 
     def fuera(self, q: str) -> str:
         return self.cuentas.get(q, {}).get("fuera", "")
@@ -385,9 +403,10 @@ class Cadena:
         return 1 / self.a["repasar_cada"] if self.a.get("repasar_cada") else self.a["repasar"]
 
     def comprobados(self) -> dict[str, int]:
-        """Los ejercicios de cada cuenta en los últimos pasos que enseñan algo, y como mucho diez veces lo que otros le han rehecho y estaba bien. Es la regla de los premios: ni los huecos que
-        uno dice, ni lo que nadie ha comprobado, dan el mando."""
-        v = {c: min(sum(n for _, n in q["hizo"]), (1 + SEGUIDOS) * q["bien"]) for c, q in self.cuentas.items() if not q["fuera"]}
+        """Los ejercicios de cada cuenta en los últimos pasos que enseñan algo, y como mucho lo que otros le han rehecho y estaba bien, más tantas veces eso como se pagan sin repasar. Es la regla de
+        los premios: ni los huecos que uno dice, ni lo que nadie ha comprobado, dan el mando."""
+        veces = 1 + (self.r["sin_repasar"] if self.tasada else SEGUIDOS)
+        v = {c: min(sum(n for _, n in q["hizo"]), veces * q["bien"]) for c, q in self.cuentas.items() if not q["fuera"]}
         return {c: n for c, n in v.items() if n}
 
     def pesos(self) -> dict[str, int]:
@@ -411,10 +430,15 @@ class Cadena:
                 if q["fuera"] or x["id"] in self.juicios:
                     continue
                 primero = (not q["buenos"] or q["debe"]) and not any(j["cuenta"] == x["cuenta"] for j in self.juicios.values())
-                toca = raro or primero or q["sin"] >= SEGUIDOS or int(suerte(azar, "repaso", x["id"])[:13], 16) < self.repasa * 16**13
-                q["sin"] = 0 if toca else q["sin"] + 1
+                n = x.get("fichas", 0) if x.get("peso", 1) and x.get("factor", 1) else 0  # lo que no pesa nada no se paga
+                lleno = q["sin"] + n > self.r["sin_repasar"] * q["visto"] if self.tasada else q["sin"] >= SEGUIDOS
+                toca = raro or primero or lleno or int(suerte(azar, "repaso", x["id"])[:13], 16) < self.repasa * 16**13
+                if self.tasada:
+                    q["sin"] += 0 if toca else n
+                else:
+                    q["sin"] = 0 if toca else q["sin"] + 1
                 if toca:
-                    self.juicios[x["id"]] = {"cuenta": x["cuenta"], "nombre": x["nombre"], "paso": x["paso"], "utiles": x["utiles"], "n": self.paso, "votos": {},
+                    self.juicios[x["id"]] = {"cuenta": x["cuenta"], "nombre": x["nombre"], "paso": x["paso"], "utiles": x["utiles"], "fichas": n, "n": self.paso, "votos": {},
                                              "orden": self._quienes(azar, x["id"], {x["cuenta"]})}
 
     def _quienes(self, azar: str, que: str, menos: set) -> list[str]:
@@ -446,7 +470,7 @@ class Cadena:
         """Apunta lo que dice un repaso. Si no cuadra hace falta otro, y quién lo hace sale de otro sorteo, el de `ronda`, que aún no se conoce: no lo escoge nadie, ni vale que se ofrezca un amigo.
         Queda fuera quien tenga a dos en contra, nunca a uno solo. Devuelve quién."""
         pide(self.puede_repasar(r["de"], r["por"]), "ese repaso no le tocaba a quien lo firma")
-        pide(not self.atada or 0 <= self.paso - r["paso"] <= self.a["atraso"] + self.r["repaso_plazo"], "ese repaso no dice en qué paso se hizo, o es de hace mucho")
+        pide(not self.atada or entero(r.get("paso"), max(0, self.paso - self.a["atraso"] - self.r["repaso_plazo"]), self.paso), "ese repaso no dice en qué paso se hizo, o es de hace mucho")
         j = self.juicios[r["de"]]
         j["votos"][r["por"]] = bool(r["bien"])
         self._cuenta(r["por"])["repasos"] += 1
@@ -459,7 +483,7 @@ class Cadena:
         del self.juicios[r["de"]]
         if len(no) < 2:
             q = self.cuentas[j["cuenta"]]
-            q["buenos"], q["bien"], q["debe"] = q["buenos"] + 1, q["bien"] + j["utiles"], False
+            q["buenos"], q["bien"], q["visto"], q["debe"] = q["buenos"] + 1, q["bien"] + j["utiles"], q["visto"] + j["fichas"], False
         echados = [j["cuenta"], *si] if len(no) == 2 else no
         for q in echados:
             self.cuentas[q]["fuera"] = f"un repaso no cuadra ({j['nombre']})"
@@ -503,6 +527,7 @@ class Cadena:
             q = x["cuenta"]
             pide(x["id"] not in vistos and not d.fuera(q), "hay un aporte repetido o de alguien que está fuera")
             vistos.add(x["id"])
+            pide(("fichas" in x) == self.tasada, "no dice cuántas fichas enseñan de un aporte, o lo dice y no toca")
             if ya := self.esperan.get(x["id"]):
                 pide(dentro and not d.a_prueba(q) and ya == {k: v for k, v in x.items() if k not in ("peso", "factor")}, "deja entrar a quien sigue a prueba")
                 continue
@@ -651,8 +676,8 @@ class Cadena:
             raro = x["factor"] < x["peso"] or not x["peso"]
             if not self.esperan.pop(x["id"], None):
                 self._apuntar(x, c["ronda"], raro)
-            elif raro:
-                self.sin_sortear.append([c["ronda"], x, True])
+            elif raro:  # sus fichas ya contaron, para un lado o para el otro, cuando llegó
+                self.sin_sortear.append([c["ronda"], x | {"fichas": 0}, True])
             if x["peso"] and x["utiles"]:
                 self.cuentas[x["cuenta"]]["hizo"].append([self.paso, x["utiles"]])
         for x in c["espera"]:
@@ -757,12 +782,13 @@ def apoyos(a: Cadena, b: Cadena, ahora: float | None = None) -> tuple[int, tuple
 def se_cae(rama: Cadena, otra: Cadena) -> bool:
     """¿Le quita esa rama el mando, con un relevo de pocos, a una mesa que según la otra seguía ahí? Ese relevo alega que calló desde que se separan. No es verdad si en la otra cerró un paso pasada
     la mitad de la espera larga: uno justo antes de apagarse, que no llegó a ver nadie, no lo desmiente. Ni si acabó la carrera, que entonces ya no tenía nada que decir. Sin esto, quien pasó por
-    aquí el primer día podría volver cuando quisiera a aquel momento y quedarse con todo; y al acabar, cambiar el final."""
+    aquí el primer día podría volver cuando quisiera a aquel momento y quedarse con todo; y al acabar, cambiar el final. En los últimos pasos, que son solo para repasar, tampoco se lo quita la
+    mayoría a quien acabó la carrera: casi nadie firma ya nada, y no se vería que quienes votaron en un silencio corto siguieron después con ella."""
     k = comun(rama, otra)
     r = next((e for e in rama.es[k:] if e.tipo == "relevo"), None)
     desde = rama.es[k - 1].c["ms"] if k else rama.r["desde"]
     suyos = itertools.takewhile(lambda e: e.tipo == "paso", otra.es[k:])  # los que cerró, en la otra, la que mandaba al separarse
-    return bool(r) and r.pocos and any(e.c["fin"] or e.c["ms"] > desde + 500 * rama.larga for e in suyos)
+    return bool(r) and any(e.c["fin"] and (r.pocos or rama.hasta(k).solo_repasos) or r.pocos and e.c["ms"] > desde + 500 * rama.larga for e in suyos)
 
 
 def mejor(a: Cadena, b: Cadena) -> bool:

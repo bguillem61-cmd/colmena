@@ -19,7 +19,7 @@ func TestLoDelUltimoPasoNoSePaga(t *testing.T) {
 	a, b, mesa := redfalsa.Clave("una"), redfalsa.Clave("otra"), redfalsa.Clave("mesa")
 	dir := func(k *ecdsa.PrivateKey) common.Address { return crypto.PubkeyToAddress(k.PublicKey) }
 	c := falsa.Nueva(t.TempDir(), "x", mesa, "")
-	c.Paso(1000, false, []falsa.Aporte{{Quien: a, Fichas: 10, Por: b}, {Quien: b, Fichas: 10, Por: a}})
+	c.Paso(1000, false, []falsa.Aporte{{Quien: a, Fichas: 25, Por: b}, {Quien: b, Fichas: 30, Por: a}})
 	c.Paso(2000, false, []falsa.Aporte{{Quien: a, Fichas: 20}, {Quien: b, Fichas: 30}})
 	mira := func(que string, quiero map[common.Address]int64) {
 		t.Helper()
@@ -32,11 +32,28 @@ func TestLoDelUltimoPasoNoSePaga(t *testing.T) {
 			t.Errorf("%s: cobran %v, y es %v (%v)", que, u, quiero, err)
 		}
 	}
-	mira("sin el sorteo del último paso", map[common.Address]int64{dir(a): 10, dir(b): 10})
+	mira("sin el sorteo del último paso", map[common.Address]int64{dir(a): 25, dir(b): 30})
 	c.Paso(3000, false, nil)
-	mira("con él, y no les toca", map[common.Address]int64{dir(a): 10, dir(b): 10})
+	mira("con él, y no les toca", map[common.Address]int64{dir(a): 25, dir(b): 30})
 	c.Paso(4000, false, nil)
-	mira("un paso después", map[common.Address]int64{dir(a): 10, dir(b): 10})
+	mira("un paso después", map[common.Address]int64{dir(a): 25, dir(b): 30})
 	c.Paso(5000, true, nil)
-	mira("dos pasos después", map[common.Address]int64{dir(a): 30, dir(b): 40})
+	mira("dos pasos después", map[common.Address]int64{dir(a): 45, dir(b): 60})
+}
+
+// La mesa apunta cuántas fichas enseña cada aporte, y de eso depende que le toque un repaso seguro. Quien paga las cuenta en lo que escribió el equipo: si no son esas, ese aporte no se paga.
+func TestSiLaMesaApuntaOtrasFichasNoSePagan(t *testing.T) {
+	a, b, mesa := redfalsa.Clave("una"), redfalsa.Clave("otra"), redfalsa.Clave("mesa")
+	dir := func(k *ecdsa.PrivateKey) common.Address { return crypto.PubkeyToAddress(k.PublicKey) }
+	c := falsa.Tasada(t.TempDir(), "x", mesa)
+	c.Paso(1000, false, []falsa.Aporte{{Quien: a, Fichas: 25, Por: b}, {Quien: b, Fichas: 30, Por: a}})
+	c.Paso(2000, true, []falsa.Aporte{{Quien: a, Fichas: 700, Por: b, Dice: 7}, {Quien: b, Fichas: 50, Por: a, Dice: 51}, {Quien: b, Fichas: 4, Por: a}})
+	r, err := premios.Abrir(c.Dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := r.Unidades(0, 1<<60, func(string) bool { return false }, func(common.Address) bool { return true })
+	if quiero := (map[common.Address]int64{dir(a): 25, dir(b): 34}); err != nil || !maps.Equal(u, quiero) {
+		t.Errorf("cobran %v, y es %v (%v)", u, quiero, err)
+	}
 }

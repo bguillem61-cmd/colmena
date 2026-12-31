@@ -40,22 +40,39 @@ func ConPython(preparar func(context.Context) (Entorno, error)) func(context.Con
 		if e.Corrector != "" {
 			a = append(a, "--corrector", e.Corrector)
 		}
-		err = e.correrConAzar(ctx, &r, "NO CUADRA: ", ErrNoCuadra, a...)
+		err = e.correrConAzar(ctx, largos, &r, "NO CUADRA: ", ErrNoCuadra, a...)
 		return r, err
 	}
 }
 
+// Los programas de Python que repiten cuentas van de uno en uno en todo el servidor, sea cual sea el puesto que lo pida: cada uno ocupa hasta 200 MB, y un servidor pequeño tiene 1 GB
+// para todo. Hay dos filas: una para comprobar semanas, que puede tardar horas, y otra para lo que son segundos, que es una nota o cuál de dos ramas vale. Si no, una nota
+// esperaría detrás de una semana hasta que ya no diera tiempo a firmarla.
+var largos, cortos = make(chan struct{}, 1), make(chan struct{}, 1)
+
 // correr lanza el programa y lee el JSON de su última línea. Si sale con 1 y lo último que dice empieza por no, no es un fallo suyo: es lo que contesta, y va con el error que.
-func (e Entorno) correr(ctx context.Context, destino any, no string, que error, a ...string) error {
-	c := exec.CommandContext(ctx, e.Python, a...)
+func (e Entorno) correr(ctx context.Context, fila chan struct{}, destino any, no string, que error, a ...string) error {
+	select {
+	case fila <- struct{}{}:
+		defer func() { <-fila }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	// Python ejecuta lo que encuentre en la carpeta personal. La suya es una vacía de este puesto, y además se le dice que no mire: la temporal es de todas las cuentas del ordenador.
+	casa, err := os.MkdirTemp("", "casa-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(casa)
+	c := exec.CommandContext(ctx, e.Python, append([]string{"-s"}, a...)...)
 	c.Dir, c.WaitDelay = e.Codigo, 5*time.Second
 	// Lee ficheros que ha escrito cualquiera: no ve nada de lo que tiene este programa en su entorno, y va por detrás de lo demás.
-	c.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.TempDir(), "PYTHONDONTWRITEBYTECODE=1", "PYTHONUNBUFFERED=1", "PYTHONIOENCODING=utf-8", "OMP_NUM_THREADS=1", "OPENBLAS_NUM_THREADS=1",
+	c.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + casa, "PYTHONNOUSERSITE=1", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUNBUFFERED=1", "PYTHONIOENCODING=utf-8", "OMP_NUM_THREADS=1", "OPENBLAS_NUM_THREADS=1",
 		"PYTHONPATH=" + strings.Join(e.Rutas, string(os.PathListSeparator))}
 	sale, falla := &tope{max: maxSalida}, &tope{max: 64 << 10}
 	c.Stdout, c.Stderr = sale, falla
 	bajarPrioridad(c)
-	err := c.Run()
+	err = c.Run()
 	var x *exec.ExitError
 	switch dice := ultimaLinea(falla.b.Bytes()); {
 	case ctx.Err() != nil:

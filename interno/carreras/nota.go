@@ -104,7 +104,7 @@ func (r Repetidor) Repetir(ctx context.Context, n notas.Nota) error {
 	var dice struct {
 		Mejora *int64 `json:"mejora"`
 	}
-	if err := e.correr(ctx, &dice, "NO SALE: ", ErrNota, orden...); err != nil {
+	if err := e.correr(ctx, cortos, &dice, "NO SALE: ", ErrNota, orden...); err != nil {
 		return err
 	}
 	if dice.Mejora == nil {

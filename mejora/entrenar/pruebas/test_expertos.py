@@ -5,7 +5,7 @@ import copy
 import pytest
 import torch
 
-pytest.importorskip("transformers")
+transformers = pytest.importorskip("transformers")
 from entrenar import expertos, grande  # noqa: E402
 from entrenar import modelo as mo  # noqa: E402
 
@@ -76,25 +76,35 @@ def _de_referencia_en_16(ref):
     return r
 
 
-def test_en_16_bits_se_parece_al_de_referencia_y_ahorrar_memoria_no_cambia_nada(carpeta, monkeypatch):
+def _derivada(m, ahorra=0):
+    m = mo.poner_anadido(m, "todo", AZAR)
+    with torch.no_grad():
+        for n, p in mo.parametros(m).items():
+            if ".lora_B." in n:
+                p.normal_(0, 0.01, generator=torch.Generator().manual_seed(len(n)))
+    con = [x.mlp.experts for x in mo.sin_envoltorio(m).model.layers if hasattr(getattr(x.mlp, "experts", None), "recuerdo")]
+    with mo.ahorrando_memoria(m, ahorra == 2) if ahorra else torch.enable_grad():
+        h = mo.oculto(m, IDS, use_cache=False).last_hidden_state
+    assert all((x.recuerdo is not None) == (ahorra == 2) for x in con)
+    (h.float() * torch.randn(h.shape, generator=torch.Generator().manual_seed(9))).sum().backward()
+    assert all(x.recuerdo is None for x in con)
+    return torch.cat([p.grad.flatten() for p in mo.parametros(m).values()])
+
+
+def test_en_16_bits_se_parece_al_de_referencia(carpeta, monkeypatch):
+    v = transformers.__version__
+    if tuple(map(int, v.split(".")[:2])) < (5, 25):
+        # Con los mismos pesos, el nuestro da lo mismo con la 5.16.1 y con la 5.25.1; el que cambia es el de referencia: 0,963 y 0,991. No depende del procesador.
+        pytest.skip(f"en 16 bits el modelo de referencia de Transformers {v} hace otras cuentas; se compara con la 5.25 o más nueva, que es con lo que se enseña al grande (interno/ensenar/paquetes.json)")
     c, ref = carpeta
     monkeypatch.setattr(expertos, "EXACTO", True)  # este modelo es al azar, y con un 0,2 % ya elige a otros especialistas
-    gs = []
-    nuevo = lambda: grande.cargar(c, "bf16", "cpu", imitar=False)
-    for m, ahorra in ((_de_referencia_en_16(ref), 0), (nuevo(), 0), (nuevo(), 1), (nuevo(), 2)):  # 2: ahorrando, pero sin repetir lo de los especialistas
-        m = mo.poner_anadido(m, "todo", AZAR)
-        with torch.no_grad():
-            for n, p in mo.parametros(m).items():
-                if ".lora_B." in n:
-                    p.normal_(0, 0.01, generator=torch.Generator().manual_seed(len(n)))
-        with mo.ahorrando_memoria(m, ahorra == 2) if ahorra else torch.enable_grad():
-            h = mo.oculto(m, IDS, use_cache=False).last_hidden_state
-        assert all((x.mlp.experts.recuerdo is not None) == (ahorra == 2) for x in mo.sin_envoltorio(m).model.layers if hasattr(getattr(x.mlp, "experts", None), "recuerdo"))
-        (h.float() * torch.randn(h.shape, generator=torch.Generator().manual_seed(9))).sum().backward()
-        assert all(x.mlp.experts.recuerdo is None for x in mo.sin_envoltorio(m).model.layers if hasattr(getattr(x.mlp, "experts", None), "recuerdo"))
-        gs.append(torch.cat([p.grad.flatten() for p in mo.parametros(m).values()]))
-    assert float(torch.cosine_similarity(gs[0], gs[1], 0)) > 0.98
-    assert torch.equal(gs[1], gs[2]) and torch.equal(gs[1], gs[3])
+    assert float(torch.cosine_similarity(_derivada(_de_referencia_en_16(ref)), _derivada(grande.cargar(c, "bf16", "cpu", imitar=False)), 0)) > 0.98
+
+
+def test_ahorrar_memoria_no_cambia_nada(carpeta, monkeypatch):
+    monkeypatch.setattr(expertos, "EXACTO", True)
+    a, b, c = (_derivada(grande.cargar(carpeta[0], "bf16", "cpu", imitar=False), n) for n in (0, 1, 2))  # 2: ahorrando, pero sin repetir lo de los especialistas
+    assert torch.equal(a, b) and torch.equal(a, c)
 
 
 def test_imitar_redondea_solo_lo_que_viene_en_8_bits(carpeta):

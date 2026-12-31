@@ -13,6 +13,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -144,6 +145,17 @@ func TestCopiaLosFicherosDeOtra(t *testing.T) {
 	var x []byte
 	if err := b.pedir("GET", "/v1/ficheros/"+red.Campana.Banco, nil, &x); err != nil || !bytes.Equal(x, red.Ficheros[2]) {
 		t.Fatal(err)
+	}
+	// A quien se le cortó puede pedir solo lo que le falta.
+	q, _ := http.NewRequest(http.MethodGet, b.s.URL+"/v1/ficheros/"+red.Campana.Banco, nil)
+	q.Header.Set("Range", "bytes=10-")
+	r, err := http.DefaultClient.Do(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Body.Close()
+	if resto, _ := io.ReadAll(r.Body); r.StatusCode != http.StatusPartialContent || !bytes.Equal(resto, red.Ficheros[2][10:]) {
+		t.Errorf("contesta %d con %d bytes de %d", r.StatusCode, len(resto), len(red.Ficheros[2])-10)
 	}
 }
 

@@ -55,7 +55,10 @@ func conMesa(h http.Handler, m *acciones.Mesa) http.Handler {
 
 // nuevaMesa prepara la de un puesto. Si lo que firmó no se puede leer, el puesto sigue con los pagos pero no firma nada más.
 func (g *gestorSillas) nuevaMesa(i int, k llaveSilla, datos string) *acciones.Mesa {
-	c := acciones.Config{Red: g.s.o.red, Clave: k.clave, Dir: g.carpetaDecisiones(k, datos), Cadena: g.s.cadena, Traer: g.traer(), Nota: g.s.repetirNota}
+	c := acciones.Config{Red: g.s.o.red, Clave: k.clave, Dir: g.carpetaDecisiones(k, datos), Cadena: g.s.cadena, Traer: g.traer(), Nota: g.s.repetirNota,
+		NoFirma: func(id, que string, porque error) {
+			g.s.reg.Warn(fmt.Sprintf("el puesto %d todavía no firma una decisión; lo vuelve a intentar solo", i+1), "decision", que, "porque", porque, "id", id)
+		}}
 	if q := g.s.aprendido; q != nil { // y de lo aprendido, lo mismo
 		c.Mejora, c.Paso, c.DeLaSemana, c.Suma, c.HuellaDe = q.Comprobar, g.s.pasoComprobado, g.s.notaDe, g.s.queSuma, g.s.huellaDe
 		c.Atras = func(_ context.Context, carrera, apunte string, f func(string) bool) error {
@@ -77,7 +80,7 @@ func (g *gestorSillas) nuevaMesa(i int, k llaveSilla, datos string) *acciones.Me
 }
 
 func (g *gestorSillas) traer() vigencias.Traer {
-	return vigencias.DePuertas(enlace.NuevoHTTP(g.s.o.red.Perfil.Nombre == "local"), g.s.sil.Puertas)
+	return g.s.bajadas.Traer
 }
 
 // decidir repasa las decisiones mientras viva el servidor.

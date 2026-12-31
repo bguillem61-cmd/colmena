@@ -124,7 +124,9 @@ func (o opCartera) decisor(ctx context.Context, manda bool) (*decisor, error) {
 	return d, err
 }
 
-func (d *decisor) traer() vigencias.Traer { return vigencias.DePuertas(d.h, d.sil.Puertas) }
+func (d *decisor) traer() vigencias.Traer {
+	return (&vigencias.Bajadas{HTTP: d.h, Puertas: d.sil.Puertas, Dir: filepath.Join(d.datos, "bajadas")}).Traer // si se corta, la orden siguiente sigue por ahí
+}
 
 // mesa abre la del puesto de esta persona.
 func (d *decisor) mesa(k *ecdsa.PrivateKey, sinAnterior bool) (*acciones.Mesa, error) {

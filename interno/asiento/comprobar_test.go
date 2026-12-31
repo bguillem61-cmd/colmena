@@ -145,6 +145,12 @@ func TestComprobarDescubreUnPagoFalso(t *testing.T) {
 	if hex.EncodeToString(r.EnCadena[:1]) != "09" {
 		t.Fatal("raíz")
 	}
+	// Tener otra lista de árbitros no lo disculpa.
+	c := b.comprobador()
+	c.Reglas = b.conArbitros()
+	if r, err = c.Epoca(ctx, 0); err != nil || r.Coincide || len(r.OtraLista) != 0 || !strings.Contains(r.Detalle, "NO sale") {
+		t.Fatalf("%v %+v", err, r)
+	}
 }
 
 var _ = redfalsa.Dir

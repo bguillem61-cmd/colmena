@@ -489,6 +489,14 @@ def canonica(ejercicio: dict) -> str:
     return f"<answer>{ejercicio['entrada']['answer']}</answer>"
 
 
+def funciona(ejercicios) -> None:
+    """Que en este ordenador se pueda corregir: de cada tarea, la solución de la biblioteca tiene que salir buena. `puntuar` da por fallo cualquier error, y si lo que falla es el ordenador (un fichero
+    que falta, sin memoria) todo lo bien hecho parecería falso."""
+    for e in {e["tipo"]: e for e in ejercicios}.values():
+        if not corregir(e, canonica(e)).robusta:
+            raise RuntimeError(f"aquí no funciona el corrector de {e['tipo']}: no saca buena ni su propia solución")
+
+
 # --- Elegir qué se practica ---
 
 REGLA = {"minimo": 15, "maximo": 75, "cortes": 10, "tareas": 8, "tareas_min": 6, "tareas_parar": 3, "grupos_min": 4, "respuestas_min": 12, "centro": 45}

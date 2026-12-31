@@ -135,6 +135,33 @@ def test_hay_sitio_para_otros(puesta, monkeypatch):
         a.close(), b.close()
 
 
+def test_quien_espera_no_deja_sin_sitio_a_otros(puesta, monkeypatch):
+    """Preguntar por un paso que no llega deja esperando 25 segundos, sin firmar nada, y con trece direcciones se tenían todas las conexiones. El sitio de quien espera puede ser de otro, empezando por el de la
+    dirección que tiene más."""
+    monkeypatch.setattr(ventana, "de_aqui", lambda ip: False)
+    monkeypatch.setattr(ventana, "CONEXIONES", 60)
+    monkeypatch.setattr(ventana, "POR_IP", 16)
+    ident, w, antes = puesta.mesa.conf["id"], puesta.web, threading.active_count()
+
+    def abre(ip):
+        s = socket.create_connection(("127.0.0.1", puesta.puerto), source_address=(ip, 0))
+        s.sendall(f"GET /paso?desde=999&espera=25&c={ident} HTTP/1.1\r\nHost: m\r\n\r\n".encode())
+        return s
+    buena = abre("127.0.2.1")
+    time.sleep(0.1)
+    malas = [abre(f"127.0.1.{1 + i % 5}") for i in range(80)]
+    time.sleep(1.0)
+    cuantas = lambda ip: sum(c.ip == ip for c in list(w.abiertas.values()))
+    assert len(w.abiertas) == 60 and cuantas("127.0.2.1") == 1, "llena, y quien ya tiene lo que le toca no echa a nadie"
+    t = time.monotonic()
+    for _ in range(20):
+        assert me.hablar_json(f"http://127.0.0.1:{puesta.puerto}", "GET", f"/config?c={ident}", espera=3.0, desde="127.0.2.2")["id"] == ident
+    assert time.monotonic() - t < 3 and cuantas("127.0.2.1") == 1 and len(w.abiertas) <= 54, "entra a la primera, y no a costa de quien solo tiene una"
+    rv.hasta(lambda: threading.active_count() <= antes + len(w.abiertas) + 1, "que acaben los hilos de los que se han cerrado", 6)
+    for s in [buena, *malas]:
+        s.close()
+
+
 def test_lo_grande_se_monta_una_vez(puesta):
     """El añadido entero se lo puede llevar cualquiera: 77 MB con el modelo grande. Una copia para cada conexión llenaría la memoria."""
     m = puesta.mesa

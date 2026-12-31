@@ -77,6 +77,14 @@ func carrera(num int, raiz string) casoCarrera {
 		aj["repasar"] = []any{"0.1", nil, true, -1}[z.IntN(4)]
 		pasa["no se entiende cuánto se repasa"] = true
 	}
+	tasada := !uno(3) // dice cuánto puede quedar sin repasar; las de antes de esa regla, no
+	if tasada {
+		conf["relevo"].(mapa)["sin_repasar"] = []int{1, 1, 1, 2, 30}[z.IntN(5)]
+	}
+	if uno(80) {
+		conf["relevo"].(mapa)["sin_repasar"] = []any{0, -1, 1000, "1", nil, true, json.RawMessage("1.0"), json.RawMessage("1e0")}[z.IntN(8)]
+		pasa["no se entiende cuánto puede quedar sin repasar"] = true
+	}
 	if uno(3) {
 		conf["parte_de"] = sobre.ID([]byte("aprendido"))
 	}
@@ -122,7 +130,9 @@ func carrera(num int, raiz string) casoCarrera {
 		numero++
 		n := fmt.Sprintf("%06d-%s-%013d%05d.sobre", paso, q, ms+int64(z.IntN(900)), z.IntN(100000))
 		var huecos, grupos []any
+		ensenan := 0
 		for range 1 + z.IntN(3) {
+			suman, bien := 0, 0
 			huecos = append(huecos, mapa{"i": z.IntN(50), "j": z.IntN(12)}) // con pocos números, los huecos se repiten a menudo
 			var ys, ns []any
 			for range respuestas {
@@ -134,8 +144,15 @@ func carrera(num int, raiz string) casoCarrera {
 				if uno(6) {
 					f = []int{7, 7, 7}[:1+z.IntN(3)] // la misma que otras
 				}
-				ys = append(ys, mapa{"f": f, "x": []string{"eog", "eog", "eog", "largo", "bucle"}[z.IntN(5)]})
-				ns = append(ns, z.IntN(2))
+				x, n := []string{"eog", "eog", "eog", "largo", "bucle"}[z.IntN(5)], z.IntN(2)
+				ys = append(ys, mapa{"f": f, "x": x})
+				ns = append(ns, n)
+				if suman += len(f); n == 1 && x == "eog" && len(f) > 0 {
+					bien++
+				}
+			}
+			if 0 < bien && bien < respuestas {
+				ensenan += suman
 			}
 			grupos = append(grupos, mapa{"e": "ej", "r": ys, "n": ns})
 		}
@@ -184,6 +201,21 @@ func carrera(num int, raiz string) casoCarrera {
 		escribir(filepath.Join(d, strings.TrimSuffix(n, ".sobre")+".json"), b)
 		nombres = append(nombres, n)
 		h := hecho{mapa{"id": sobre.ID(fmt.Appendf(nil, "%s/%d", semilla, numero)), "cuenta": q, "nombre": n, "f": "0x", "paso": max(0, paso-z.IntN(4)), "js": []int{1}, "mv": 0, "posiciones": 5, "utiles": min(1, z.IntN(9)), "ms": ms, "resp": sobre.ID(b)}, q}
+		if tasada {
+			h.x["fichas"] = ensenan
+		}
+		switch z.IntN(40) {
+		case 0, 1:
+			h.x["fichas"] = z.IntN(40)
+			pasa["la mesa apunta otras fichas"] = true
+		case 2:
+			delete(h.x, "fichas")
+			pasa["la mesa no dice cuántas fichas"] = tasada
+		}
+		if uno(3000) {
+			h.x["fichas"] = []any{-1, "3", nil, int64(1) << 31, json.RawMessage("2.0")}[z.IntN(5)]
+			pasa["unas fichas que no se entienden"] = true
+		}
 		viejos = append(viejos, h)
 		return h
 	}

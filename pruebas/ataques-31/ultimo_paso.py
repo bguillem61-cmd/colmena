@@ -9,6 +9,7 @@ Lo comprueban `enjambre.cadena comprobar` y el corrector de verdad, y las unidad
 """
 
 import json
+import os
 import sys
 import tempfile
 import time
@@ -22,9 +23,9 @@ from enjambre import cadena as ca  # noqa: E402
 from enjambre import cuentas as cu  # noqa: E402
 from enjambre import registros as rg  # noqa: E402
 from premios import semana as ps  # noqa: E402
-from rama_que_cobra import Pluma, Rama  # noqa: E402
+from _rama_que_cobra import Pluma, Rama  # noqa: E402
 
-VOC = Path("/root/herr/etapa3/verdad/red1/ficheros/tokenizer.json")
+VOC = Path(os.environ["ATAQUE_VOCABULARIO"])  # lo pone correr.sh
 
 
 def main():

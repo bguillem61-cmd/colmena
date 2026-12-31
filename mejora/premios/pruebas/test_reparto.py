@@ -34,12 +34,13 @@ def test_una_respuesta_cortada_o_vacia_no_es_un_acierto(carrera, dos):
     assert dos(carrera.guardar())["unidades"] == {A: 40}
 
 
-@pytest.mark.parametrize("sin,cuentan", [(8, 80), (9, 90), (10, 90), (40, 90)])
-def test_lo_que_nadie_ha_repasado_cuenta_hasta_nueve_veces(carrera, dos, sin, cuentan):
-    carrera.repaso(carrera.aporte("a", "1000", largo=1), "b")  # cuatro fichas repasadas
+@pytest.mark.parametrize("sin,cuentan", [(0, 0), (1, 4), (2, 8), (3, 8), (40, 8)])
+def test_lo_que_nadie_ha_repasado_cuenta_hasta_otro_tanto(carrera, dos, sin, cuentan):
+    for _ in range(2):
+        carrera.repaso(carrera.aporte("a", "1000", largo=1), "b")  # ocho fichas repasadas
     for _ in range(sin):
         carrera.aporte("a", "1000", largo=1)
-    assert dos(carrera.guardar())["unidades"] == {A: 4 + 4 * cuentan // 10}
+    assert dos(carrera.guardar())["unidades"] == {A: 8 + cuentan}
 
 
 def test_sin_ningun_repaso_bueno_se_cobra_cero(carrera, dos):
@@ -69,7 +70,7 @@ def test_lo_que_esta_en_duda_no_ayuda_a_cobrar_lo_demas(carrera, dos):
     carrera.repaso(carrera.aporte("a", "1000", largo=1), "b")
     for _ in range(3):
         carrera.aporte("a", "1000")
-    assert dos(carrera.guardar())["unidades"] == {A: 4 + 36}
+    assert dos(carrera.guardar())["unidades"] == {A: 4 + 4}
 
 
 @pytest.mark.parametrize("T,mejora,u", [
@@ -393,7 +394,7 @@ def test_el_ejemplo_fijo(dos):
     d = cadena.RAIZ / "interno" / "premios" / "testdata"
     r = dos(d / "carrera-inventada", json.loads((d / "cuentas.json").read_text()), (d / "parecido.json").read_text(), **json.loads((d / "semana.json").read_text()))
     assert (r["texto"], r["segundo"], r["raiz"] + "\n") == tuple((d / n).read_text() for n in ("resumen.txt", "segundo.txt", "esperado.txt"))
-    assert r["pagos"] == {A: 4_403_000, B: 440_300, "0x" + "ab" * 20: 440_300}
+    assert r["pagos"] == {A: 880_600, B: 440_300, "0x" + "ab" * 20: 440_300}
 
 
 def test_una_carrera_de_verdad_con_su_tramposo(dos):

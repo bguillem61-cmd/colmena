@@ -50,7 +50,7 @@ func MejorConPython(preparar func(context.Context) (Entorno, error)) Mejor {
 		var dice struct {
 			Mejor string `json:"mejor"`
 		}
-		if err := e.correrConAzar(ctx, &dice, "NO CUADRA: ", ErrNoCuadra, "-m", "premios.ramas", ajustes, una, otra); err != nil {
+		if err := e.correrConAzar(ctx, cortos, &dice, "NO CUADRA: ", ErrNoCuadra, "-m", "premios.ramas", ajustes, una, otra); err != nil {
 			return false, err
 		}
 		if dice.Mejor != "una" && dice.Mejor != "otra" {
@@ -148,12 +148,6 @@ func (g *Guarda) rama(ctx context.Context, f fuente, k *carrera) error {
 	}
 	if err := anadirEn(nueva, n, ls); err != nil {
 		return err
-	}
-	select {
-	case g.python <- struct{}{}:
-		defer func() { <-g.python }()
-	case <-ctx.Done():
-		return ctx.Err()
 	}
 	mejor, err := g.c.Mejor(ctx, filepath.Join(k.dir, premios.FAjustes), una, nueva)
 	if err != nil {

@@ -219,8 +219,13 @@ def main():
     hora(f"c borrado y b apagado: quedan a y d. Se espera al pago de la época {e}, trabajada entera así")
     r.espera(f"se paga la época {e}", lambda: e in pagadas(), 45 * dia + 120, 1)
     r.paso("la red paga una época en la que solo contestaban los puestos de a y los nuevos de d", True, e, e)
-    x = r.corre([red, "comprobar", "--red", fred, "--puerta", altas()["a"]["url"], "--epoca", e], mal=True, plazo=300)
-    r.paso("red comprobar, desde cero, da lo mismo que la cadena", x.returncode == 0, 0, x.stdout[-300:] + x.stderr[-300:])
+    comprobar = lambda f: r.corre([red, "comprobar", "--red", f, "--puerta", altas()["a"]["url"], "--epoca", e], mal=True, plazo=300)
+    x = comprobar(ensayo.D / "red-local.json")  # la que llevan ahora los servidores
+    r.paso("red comprobar, desde cero, da lo mismo que la cadena", x.returncode == 0, 0, x.stdout[-1500:] + x.stderr[-300:])
+    # La del principio tiene otro árbitro, como el programa de quien no se ha actualizado. Si esa semana dependía de lo que dijera el de ahora, no la puede dar por buena, pero tampoco por falsa.
+    x = comprobar(fred)
+    r.paso("con la lista de árbitros de antes no dice que las cuentas sean falsas", "\nCOINCIDE" in x.stdout, "COINCIDE, con la suya o con otra lista", x.stdout[-1500:] + x.stderr[-300:])
+    hora(f"con la lista de antes dice: {x.stdout.strip().splitlines()[-1][:60]}…")
     empresa.encender(b)
     r.espera("vuelve b", lambda: r.get(altas()["b"]["url"] + "/a2/v1/salud") == b"ok", 60)
     hora(f"época {e} pagada")

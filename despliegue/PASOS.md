@@ -139,7 +139,8 @@ Si después se vuelve a hacer una máquina antes de crear los contratos, esa cop
 
 Un ordenador con tarjeta gráfica de alguien de confianza puede comprobar trabajos sin ser un servidor ([ser-arbitro.md](../docs/ser-arbitro.md)). Esa persona
 ejecuta `red arbitro`, que le enseña su dirección pública, y se pone en `arbitros_de_fuera` de `servidores.json` **antes** de crear la red. Va en `red.json`, y los
-nueve puestos tienen que llevar la misma lista: añadir a alguien más tarde pide cambiar de versión a los nueve a la vez.
+nueve puestos tienen que llevar la misma lista: añadir a alguien más tarde pide cambiar de versión a los nueve a la vez. Si tres llevan otra, paran cuentas buenas
+y no se paga a nadie hasta que ocho lleven la misma. No se pierde nada: en cuanto coinciden, esa semana se paga.
 
 Ya hay una dirección puesta: es una **reserva de la empresa**, no de otra gente. Su clave está en `$RED_SECRETOS/reservas/arbitro-1` y sirve para comprobar más trabajo el día que
 haga falta, con `red arbitro --datos CARPETA` en un ordenador con tarjeta gráfica. Mientras esté apagada, lo que le tocaría lo hace el otro árbitro con un día de retraso.

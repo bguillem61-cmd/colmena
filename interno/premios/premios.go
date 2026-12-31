@@ -46,7 +46,7 @@ type Reparto struct {
 
 const (
 	topeEntero = 1<<31 - 1
-	vecesSin   = 9  // lo que nadie ha repasado cuenta como mucho nueve veces lo repasado y bueno
+	vecesSin   = 1  // lo que nadie ha repasado cuenta como mucho tanto como lo repasado y bueno: con más, un solo aporte inventado por cuenta compensa aunque la mitad de las veces lo pillen
 	partes     = 17 // de cada 20, las de quien trabaja
 	unidad     = 1_000_000
 )
@@ -231,7 +231,7 @@ type carrera struct {
 	cuentas          map[string]common.Address
 	fuera            map[common.Address]bool
 	votos            map[string][]voto
-	huecos           map[[2]int64]bool
+	huecos           gastados
 	vistas           map[[32]byte]bool
 }
 
@@ -345,7 +345,7 @@ func (c *carrera) repaso(a *aporte) (vale, bueno, alguien bool) {
 }
 
 type ejercicio struct {
-	hueco      [2]int64
+	hueco      uint64
 	respuestas [][]int64
 	ensena     bool
 }
@@ -370,7 +370,7 @@ func (c *carrera) leer(b []byte, equipo string) ([]ejercicio, bool) {
 		if !ok || !ok2 || !ok3 {
 			return nil, false
 		}
-		r[i].hueco = [2]int64{paso, j}
+		r[i].hueco = uint64(paso)<<31 | uint64(j)
 		ys, ok := lista(x["r"])
 		ns, ok2 := lista(x["n"])
 		if !ok || !ok2 || int64(len(ys)) != c.respuestas || len(ns) != len(ys) {
@@ -395,14 +395,26 @@ func (c *carrera) leer(b []byte, equipo string) ([]ejercicio, bool) {
 	return r, true
 }
 
+// gastados son los huecos que ya ha usado alguien, de 512 en 512: en una semana de veinte equipos son dos millones, y van casi todos seguidos.
+type gastados map[uint64]*[8]uint64
+
+// gastar un hueco. Dice si ya lo estaba.
+func (g gastados) gastar(h uint64) (ya bool) {
+	b := g[h>>9]
+	if b == nil {
+		b = new([8]uint64)
+		g[h>>9] = b
+	}
+	i, bit := h>>6&7, uint64(1)<<(h&63)
+	ya = b[i]&bit != 0
+	b[i] |= bit
+	return ya
+}
+
 // contar suma las fichas de los ejercicios que enseñan y gasta sus huecos y sus respuestas (regla 2).
 func (c *carrera) contar(es []ejercicio) (n int64) {
 	for _, e := range es {
-		if c.huecos[e.hueco] {
-			continue
-		}
-		c.huecos[e.hueco] = true
-		if !e.ensena {
+		if c.huecos.gastar(e.hueco) || !e.ensena {
 			continue
 		}
 		for _, f := range e.respuestas {
@@ -500,7 +512,7 @@ func repartir(total *big.Int, us map[common.Address]*big.Int) map[common.Address
 
 // Calcular hace las cuentas de una carrera. parecido puede ser nil: entonces no hay segundo reparto.
 func Calcular(carpeta string, cuentas map[string]common.Address, s Semana, parecido map[string]*big.Int) (*Reparto, error) {
-	c := &carrera{carpeta: carpeta, cuentas: cuentas, fuera: map[common.Address]bool{}, votos: map[string][]voto{}, huecos: map[[2]int64]bool{}, vistas: map[[32]byte]bool{}}
+	c := &carrera{carpeta: carpeta, cuentas: cuentas, fuera: map[common.Address]bool{}, votos: map[string][]voto{}, huecos: gastados{}, vistas: map[[32]byte]bool{}}
 	b, err := os.ReadFile(filepath.Join(carpeta, "mesa.json"))
 	if err != nil {
 		return nil, err

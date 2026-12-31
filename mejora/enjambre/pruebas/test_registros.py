@@ -37,7 +37,8 @@ def test_el_vocabulario_se_lee_igual_que_con_la_biblioteca(tmp_path):
     kv = [s("general.architecture") + struct.pack("<I", 8) + s("x"), s("un.numero") + struct.pack("<If", 6, 1.5), s("unos.numeros") + struct.pack("<IIQ3i", 9, 5, 3, 1, 2, 3), s("tokenizer.ggml.model") + struct.pack("<I", 8) + s("gpt2"),
           s("tokenizer.ggml.tokens") + struct.pack("<IIQ", 9, 8, len(fichas)) + b"".join(map(s, fichas))]
     (tmp_path / "m.gguf").write_bytes(struct.pack("<4sIQQ", b"GGUF", 3, 0, len(kv)) + b"".join(kv) + b"\0" * 100)
-    assert rg.Vocabulario(tmp_path / "m.gguf").b == {i: b for i, b in v.b.items() if i < len(fichas)}
+    w = rg.Vocabulario(tmp_path / "m.gguf")
+    assert w.n == len(fichas) and all(w.ficha(i) == v.ficha(i) for i in range(w.n)) and w.ficha(w.n) == w.ficha(-1) == b"" != v.ficha(3)
     (tmp_path / "m.gguf").write_bytes(b"GGUF" + b"\1" * 40)
     with pytest.raises(SystemExit):
         rg.Vocabulario(tmp_path / "m.gguf")
@@ -121,6 +122,52 @@ def test_se_comprueba_sin_gradientes(sitio, tmp_path):  # noqa: F811
         mira(puesto, desde=corte)
     with pytest.raises(cu.Falsa, match="otra carrera"):
         mira(puesto, carrera="0" * 64)
+
+
+def test_si_aqui_no_se_puede_corregir_no_es_que_mientan(sitio, tmp_path):  # noqa: F811
+    """A un puesto sin Reasoning Gym le salían falsas todas las notas buenas, y la orden acababa bien: con los nueve iguales, la semana se cerraba sin pagar a quien enseñó, y nadie lo notaba."""
+    a = sitio.crear(pasos_max=8, repasar=0.5)
+    for e in sitio.equipos(a, 3):
+        e.join(60)
+    hasta(lambda: a.mesa.fin, "el final")
+    a.apagar()
+    rv.vocabulario(tmp_path / "v.json")
+    mira = lambda f: rg.comprobar(a.mesa.dir, vocabulario=tmp_path / "v.json", corrector=f"relevistas:{f}")
+    assert mira("corregir")["malas"] == []
+    with pytest.raises(rg.Roto, match="algo falla en este ordenador"):
+        mira("corregir_roto")
+    corre = lambda *mas: subprocess.run([sys.executable, "-m", "enjambre.cadena", "comprobar", str(a.mesa.dir), "--vocabulario", str(tmp_path / "v.json"), *mas], cwd=MEJORA, env=rv.amb(AQUI),
+                                        capture_output=True, text=True, timeout=60)
+    for mas in (("--corrector", "relevistas:corregir_roto"), ("--corrector", "no_existe:corregir")):
+        p = corre(*mas)
+        assert p.returncode == 3 and not p.stdout and p.stderr.strip().splitlines()[-1].startswith("NO PUEDO COMPROBARLA: "), (p.returncode, p.stderr)
+    # Una respuesta que el corrector no sabe leer es un cero. Que falte el corrector, la memoria o el disco, no.
+    banco = {x["id"]: x for x in rg.lineas(a.mesa.dir / "banco.jsonl")}
+    x = next(x for e in a.mesa.cad.es for x in e.c["aportes"])
+    for falla, pasa in ((ValueError, False), (KeyError, False), (RecursionError, False), (ZeroDivisionError, False), (ImportError, True), (ModuleNotFoundError, True), (MemoryError, True), (OSError, True)):
+        def corrige(*_, falla=falla):
+            raise falla("x")
+        notas = rg.Notas(a.mesa.conf, banco, rg.Vocabulario(tmp_path / "v.json").texto, corrige)
+        if pasa:
+            with pytest.raises(falla):
+                rg._suyas(a.mesa.dir, x, notas)
+        else:
+            assert not rg._suyas(a.mesa.dir, x, notas) and notas.nota(next(iter(banco)), {"f": [1], "x": "eog"}) == 0
+
+
+def test_el_corrector_del_gimnasio_se_prueba_antes(monkeypatch):
+    """De cada tarea, su propia solución tiene que salir buena. Si no, o si falta la biblioteca, se para antes de poner una nota."""
+    try:
+        from banco import gimnasio
+    except ImportError:
+        with pytest.raises(ImportError):
+            rg.funciona([{"corrector": "gimnasio/1", "tipo": "decimal_arithmetic", "entrada": {"answer": "1.5"}}])
+        return
+    e = next(x for i in range(50) if (x := gimnasio.fabricar("decimal_arithmetic", 1, "prueba", i)))
+    rg.funciona([e])
+    monkeypatch.setattr(gimnasio, "PROPIOS", {"decimal_arithmetic": lambda *_: (_ for _ in ()).throw(OSError("falta un fichero"))})
+    with pytest.raises(rg.Roto, match="decimal_arithmetic"):
+        rg.funciona([e])
 
 
 def test_el_azar_que_publica_una_carrera_es_el_de_drand(tmp_path):

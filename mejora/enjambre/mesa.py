@@ -546,9 +546,12 @@ class Mesa(ventana.Carpeta):
             e = self.esperar_paso(-1, 0)
         return e | super().ficheros()
 
-    def esperar_paso(self, desde: int, espera: float) -> dict:
+    def esperar_paso(self, desde: int, espera: float, sigue=lambda: True) -> dict:
+        """`sigue`: si quien pregunta sigue ahí."""
+        fin = time.monotonic() + min(espera, 25)
         with self.ojo:
-            self.ojo.wait_for(lambda: self.paso > desde or self.fin, min(espera, 25))
+            while not self.fin and self.paso <= desde and (queda := fin - time.monotonic()) > 0 and sigue():
+                self.ojo.wait(min(queda, 2.0))
             return {"paso": self.paso, "fin": self.fin} | self._huella()
 
     def estado(self) -> dict:
@@ -580,7 +583,7 @@ class Mesa(ventana.Carpeta):
         if ruta == "/config":
             return self.conf
         if ruta == "/paso":
-            return self.esperar_paso(int(q.get("desde", -1)), float(q.get("espera", 0)))
+            return self.esperar_paso(int(q.get("desde", -1)), float(q.get("espera", 0)), q.get("sigue", lambda: True))
         if ruta == "/anadido":
             with self.ojo:
                 p = int(q.get("paso", self.paso))

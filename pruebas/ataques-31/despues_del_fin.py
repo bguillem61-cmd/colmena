@@ -30,7 +30,7 @@ PASOS, H = 40, 3600
 class Acaba(Escribe):
     """Como Escribe, y además sabe dar un paso en el que ya no se entrega nada: solo repasos."""
 
-    solo = False
+    solo, acaba = False, 0  # solo repasos; y a qué hora acaba, si lo dicen los ajustes de la carrera
 
     def paso(self, manda, quienes, segundos, cada):
         if not self.solo:
@@ -42,7 +42,7 @@ class Acaba(Escribe):
 
             def sellar(_, tipo, c):  # noqa: N805
                 a_tiempo = {x["id"] for x in self.cad.esperan.values()}
-                return firma(tipo, c | {"aportes": [x for x in c["aportes"] if x["id"] in a_tiempo], "espera": [], "repartidos": 0})
+                return firma(tipo, c | {"aportes": [x for x in c["aportes"] if x["id"] in a_tiempo], "espera": [], "repartidos": 0, "fin": 0 < self.acaba <= c["ms"]})
 
         return super().paso(Manda(), quienes, segundos, cada)
 

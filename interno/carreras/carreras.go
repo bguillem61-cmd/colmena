@@ -134,7 +134,7 @@ type Guarda struct {
 	buenas  map[string]time.Time // direcciones que han enseñado alguna con sitio reservado, y cuándo
 	gastos  map[string]*gasto    // de cada red, lo que se ha bajado en balde
 	redes   map[string]string    // desde qué red contestó la última vez cada dirección
-	python  chan struct{}        // comprobar es pesado: una a la vez
+	python  chan struct{}        // comprobar una semana es pesado: una a la vez
 }
 
 var reID = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -176,6 +176,10 @@ func Nueva(c Config) (*Guarda, error) {
 			continue
 		}
 		k := &carrera{dir: filepath.Join(c.Dir, d.Name()), hechas: map[string]*Semana{}, malas: map[string]error{}}
+		cortes, _ := filepath.Glob(filepath.Join(k.dir, "corte-*")) // de una comprobación que se quedó a medias
+		for _, x := range cortes {
+			os.RemoveAll(x)
+		}
 		if k.reg, err = premios.Abrir(k.dir, ""); err != nil || k.reg.Conf.ID != d.Name() {
 			g.log.Warn("los registros de una carrera están estropeados: se bajan otra vez", "carrera", d.Name(), "error", err)
 			os.RemoveAll(k.dir)
@@ -363,6 +367,8 @@ func (g *Guarda) Semana(ctx context.Context, id, ultimo string, desde, hasta int
 	if errors.Is(err, ErrNoCuadra) {
 		k.malas[clave] = err
 		g.log.Error("los registros de una carrera no cuadran", "carrera", id, "hasta", ultimo, "motivo", err)
+	} else if err != nil && ctx.Err() == nil { // no se sabe si cuadran: es cosa de este servidor, y mientras no se arregle no firma esa semana
+		g.log.Error("ESTE SERVIDOR NO PUEDE COMPROBAR UNA CARRERA: no es culpa de ella", "carrera", id, "hasta", ultimo, "motivo", err)
 	}
 	if err != nil {
 		return nil, err

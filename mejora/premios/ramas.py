@@ -16,18 +16,61 @@ import json
 from pathlib import Path
 
 
-def abrir(conf: dict, f: Path):
-    """La cadena de un fichero, comprobada entera, o None si algo no vale."""
+def abrir(conf: dict, una: Path, otra: Path) -> tuple:
+    """(lo que tienen en común, y las dos cadenas), comprobadas enteras; None en vez de la que no valga. Lo común se comprueba una vez y se guarda resumido: suele ser casi todo, y entero, por
+    duplicado, no cabría en un servidor pequeño."""
     from enjambre import cadena as ca
-    cad = ca.Cadena(conf)
-    try:
-        for l in filter(bytes.strip, f.read_bytes().split(b"\n")):
-            e = ca.leer_apunte(json.loads(l))
+    from enjambre import registros
+
+    class Con(ca.Cadena):
+        """Sabe cómo estaba al separarse, que con los apuntes resumidos no lo podría rehacer."""
+        tronco = None
+
+        def hasta(self, n):
+            if self.tronco and n == len(self.tronco.es):
+                return self.tronco.copia()
+            return super().hasta(n)
+
+    def leer(f):
+        """Un apunte tras otro, con su firma mirada; None desde el primero que no se entienda."""
+        with open(f, "rb") as g:
+            for l in filter(bytes.strip, g):
+                try:
+                    yield ca.leer_apunte(json.loads(l))
+                except MALAS:
+                    yield None
+                    return
+
+    def sigue(cad, e, resto):
+        """Esa cadena con lo que queda de su fichero, o None si algo no vale."""
+        while e is not FIN:
+            if not anade(cad, e):
+                return None
+            e = next(resto, FIN)
+        return cad
+
+    def anade(cad, e):
+        try:
+            if e is None:
+                return False
             cad.comprobar(e)
             cad.sumar(e)
-    except (ValueError, KeyError, TypeError, AttributeError, IndexError):
-        return None
-    return cad
+            return True
+        except MALAS:
+            return False
+    FIN, comun, ls = object(), Con(conf), (leer(una), leer(otra))
+    a, b = (next(x, FIN) for x in ls)
+    while a is not FIN and b is not FIN and a and b and a.id == b.id:
+        if not anade(comun, a):
+            return comun, None, None
+        registros.olvidar(a)
+        a, b = (next(x, FIN) for x in ls)
+    comun_a, comun_b = comun.copia(), comun.copia()
+    comun_a.tronco = comun_b.tronco = comun
+    return comun, sigue(comun_a, a, ls[0]), sigue(comun_b, b, ls[1])
+
+
+MALAS = (ValueError, KeyError, TypeError, AttributeError, IndexError)
 
 
 def firmada(cad, desde: int) -> bool:
@@ -37,8 +80,8 @@ def firmada(cad, desde: int) -> bool:
 
 def elegir(conf: dict, una: Path, otra: Path, sabidas=()) -> dict:
     from enjambre import cadena as ca
-    cads, faltan = [abrir(conf, una), abrir(conf, otra)], set()
-    k = ca.comun(*cads) if all(cads) else 0
+    (comun, *cads), faltan = abrir(conf, una, otra), set()
+    k = len(comun.es)
     cads = [cad if cad and firmada(cad, k) else None for cad in cads]  # lo de antes de separarse es lo mismo en las dos
     for i, cad in enumerate(cads):
         try:

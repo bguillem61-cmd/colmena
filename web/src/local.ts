@@ -52,6 +52,7 @@ export interface EstadoLocal {
     parche: { nombre: string; etiqueta: string } | null;
     bytes: number;
     listo: boolean;
+    en_disco?: number;
   } | null;
   equipo?: { fichas_s_mil: number | null; memoria_bytes: number | null; huecos: number; huecos_max: number };
   hoy?: { tareas: number; repasos: number; fichas: number; segundos: number };

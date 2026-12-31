@@ -74,8 +74,8 @@ func TestRepetirUnaNota(t *testing.T) {
 	guion := filepath.Join(d, "python")
 	// Dice lo que haya en el fichero «dice» y sale con lo que ponga «sale», pero solo si le llega lo que tiene que llegarle.
 	os.WriteFile(guion, fmt.Appendf(nil, `#!/bin/sh
-test "$2 $3 $5 $7" = "premios.nota comprobar --ronda --azar" || { echo "mal llamado: $*" >&2; exit 9; }
-test "$6" = "100" && test "$8" = "ab%s" && test "$(cat "$4/respuestas/base/respuestas.jsonl")" = "de respuestas/base/respuestas.jsonl" || { echo "NO SALE: no es ese examen" >&2; exit 1; }
+test "$1 $3 $4 $6 $8" = "-s premios.nota comprobar --ronda --azar" || { echo "mal llamado: $*" >&2; exit 9; }
+test "$7" = "100" && test "$9" = "ab%s" && test "$(cat "$5/respuestas/base/respuestas.jsonl")" = "de respuestas/base/respuestas.jsonl" || { echo "NO SALE: no es ese examen" >&2; exit 1; }
 test -z "$SECRETO" || { echo "ve los secretos" >&2; exit 9; }
 cat %s/dice; cat %s/error >&2; exit $(cat %s/sale)
 `, strings.Repeat("00", 31), d, d, d), 0o755)

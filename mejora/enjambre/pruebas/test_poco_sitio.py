@@ -15,6 +15,7 @@ from enjambre import relevo as rl
 def test_borra_los_aportes_viejos_y_sigue(sitio, monkeypatch):  # noqa: F811
     poco = {"si": False}
     de_verdad = shutil.disk_usage
+    monkeypatch.setattr(rl, "POCO", 1 << 40)
     monkeypatch.setattr(rl.shutil, "disk_usage", lambda d: SimpleNamespace(free=1 if poco["si"] else 1 << 50) if poco else de_verdad(d))
     a = sitio.crear(pasos_max=40, segundos=0.25, copia_cada=2, atraso=1, repasar=1.0, relevo={"repaso_plazo": 2, "copia": 0.1})
     b = sitio.mesa("b", de=[a])
@@ -22,7 +23,8 @@ def test_borra_los_aportes_viejos_y_sigue(sitio, monkeypatch):  # noqa: F811
     hasta(lambda: b.mesa.paso >= 14, "catorce pasos", 60)
     assert min(int(f.name[:6]) for f in (b.mesa.dir / "aportes").glob("*.sobre")) == 0, "con sitio de sobra no se borra nada"
     poco["si"] = True
-    hasta(lambda: b.mesa.paso >= 18, "cuatro más", 60)
+    hasta(lambda: b.mesa.paso >= 18 and any(e.c["repasos"] for e in [e for e in b.mesa.cad.es if e.tipo == "paso"][-3:]), "cuatro más, y que en los últimos haya algún repaso", 60)
+    b.mesa.ojo.acquire()  # que no cierre otro paso mientras se mira
     quedan = sorted(int(f.name[:6]) for f in (b.mesa.dir / "aportes").glob("*.sobre"))
     limite = b.mesa._marcas(b.mesa.paso).start - 1 - 2 - 1
     assert quedan and limite - 2 <= quedan[0] <= limite and quedan[-1] >= b.mesa.paso - 2, (quedan[0], limite)
@@ -32,6 +34,7 @@ def test_borra_los_aportes_viejos_y_sigue(sitio, monkeypatch):  # noqa: F811
     assert not hay({r["id"] for c in pasos[:limite - 2] for r in c["repasos"]}, "repasos") and hay({r["id"] for c in pasos[limite + 1:] for r in c["repasos"]}, "repasos")
     assert len(list((b.mesa.dir / "respuestas").glob("*.json"))) >= 14, "los registros con los que se paga se quedan"
     assert all(isinstance(x, np.memmap) for p, (x, _) in b.mesa.viejos.items() if p < b.mesa.paso) and len(list((b.mesa.dir / ".viejos").iterdir())) <= len(b.mesa.viejos)
+    b.mesa.ojo.release()
     # Se sigue pudiendo pedir lo de hace unos pasos, y vale.
     p = min(b.mesa.viejos)
     h, x = pq.abrir_sobre(me.hablar(b.url, "GET", f"/anadido?paso={p}&c={b.mesa.conf['id']}"))

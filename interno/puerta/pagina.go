@@ -140,7 +140,7 @@ func (p *Puerta) traerFicheros(ctx context.Context) {
 			return true
 		}
 		for _, u := range p.sil.Puertas() {
-			c, fin := context.WithTimeout(ctx, 2*time.Minute)
+			c, fin := enlace.SinPararse(ctx)
 			var b []byte
 			_, err := enlace.Pedir(c, p.http, http.MethodGet, strings.TrimRight(u, "/")+"/v1/ficheros/"+sha, nil, &b, 256<<20)
 			fin()

@@ -16,11 +16,13 @@ Solo biblioteca estándar.
 from __future__ import annotations
 
 import argparse
+import functools
 import gzip
 import hashlib
 import json
 import struct
 import sys
+from array import array
 from importlib import import_module
 from pathlib import Path
 
@@ -31,6 +33,10 @@ from .cadena import Falsa, pide
 CORRECTOR = ""  # el de cada ejercicio; otro, solo en pruebas
 
 
+class Roto(RuntimeError):
+    """Aquí no se puede corregir. Es cosa de este ordenador, no de la carrera."""
+
+
 def corregir(ejercicio: dict, texto: str):
     """La nota de una respuesta con el corrector que pide su ejercicio, como hace cada equipo: los de Reasoning Gym con el suyo y los nuestros con el nuestro."""
     if str(ejercicio.get("corrector", "")).startswith("gimnasio/"):
@@ -38,6 +44,25 @@ def corregir(ejercicio: dict, texto: str):
         return gimnasio.corregir(ejercicio, texto)
     from comun import correctores
     return correctores.corregir(ejercicio, texto)
+
+
+def funciona(ejercicios) -> None:
+    """Que se pueda corregir lo que hay en esos ejercicios: uno de cada tarea, leídos de uno en uno, que son miles. Si no, lanza lo que falle: un puesto sin su corrector no puede decir que todos
+    mienten, y cerrar la semana sin pagar a nadie."""
+    vistas = set()
+    for e in ejercicios:
+        gimnasio = str(e.get("corrector", "")).startswith("gimnasio/")
+        if (que := gimnasio and e.get("tipo")) in vistas:
+            continue
+        vistas.add(que)
+        if not gimnasio:
+            from comun import correctores  # noqa: F401
+            continue
+        from banco import gimnasio as g
+        try:
+            g.funciona([e])
+        except RuntimeError as x:
+            raise Roto(str(x)) from None
 
 
 def _bytes_de_letra() -> dict[str, int]:
@@ -62,15 +87,23 @@ class Vocabulario:
             v = t["model"]["vocab"]
             modo = (t.get("decoder") or {}).get("type")
             fichas = ({i: x for x, i in v.items()} if type(v) is dict else {i: x[0] for i, x in enumerate(v)}) | {x["id"]: x["content"] for x in t.get("added_tokens") or []}
-        if modo == "ByteLevel":
-            self.b = {i: bytes(letras[c] for c in x) if all(c in letras for c in x) else x.encode() for i, x in fichas.items()}
-        elif modo == "Fuse":
-            self.b = {i: x.encode() for i, x in fichas.items()}
-        else:
+        if modo not in ("ByteLevel", "Fuse"):
             raise SystemExit(f"no sé leer el vocabulario de {ruta}: junta las fichas con {modo!r}")
+        # Todas seguidas, y dónde empieza cada una: en un diccionario, las 250.000 del modelo grande ocupan 60 MB, y un puesto puede ir en un servidor de 1 GB.
+        self.n, todas, self.desde = max(fichas, default=-1) + 1, bytearray(), array("I")
+        for i in range(self.n):
+            self.desde.append(len(todas))
+            if x := fichas.get(i):
+                todas += bytes(letras[c] for c in x) if modo == "ByteLevel" and all(c in letras for c in x) else x.encode()
+        self.desde.append(len(todas))
+        self.todas = bytes(todas)
+
+    def ficha(self, i: int) -> bytes:
+        """Vacía si no existe: así un número inventado no tumba a quien lo lee."""
+        return self.todas[self.desde[i]:self.desde[i + 1]] if 0 <= i < self.n else b""
 
     def texto(self, fichas) -> str:
-        return b"".join(self.b.get(i, b"") for i in fichas).decode("utf-8", "replace")
+        return b"".join(map(self.ficha, fichas)).decode("utf-8", "replace")
 
 
 def _fichas_gguf(ruta: Path) -> list[str]:
@@ -127,18 +160,60 @@ class Notas:
             return 0
         try:
             n = self.corregir(self.banco[e], self.texto(y["f"]))
+        except (ImportError, MemoryError, OSError):  # eso no es de la respuesta: es que aquí no se puede corregir
+            raise
         except Exception:  # noqa: BLE001  una respuesta que el corrector no puede ni leer no está bien, y no para lo de los demás
             return 0
         return int(bool(n.robusta) and bool(n.limpia))
 
+    def _otra_vez(self, e: str, y: dict) -> int:
+        """Antes de decir que alguien miente, que el corrector siga funcionando."""
+        if self.corregir is corregir:
+            funciona([self.banco[e]])
+        return self.nota(e, y)
+
     def verdad(self, cab: dict) -> bool:
         """¿Contesta los ejercicios que le tocaban, y dice de cada respuesta la nota que es?"""
-        return all(g["e"] == self.ejercicio(h["i"]) and g["n"] == [self.nota(g["e"], y) for y in g["r"]] for h, g in zip(cab["huecos"], cab["respuestas"]))
+        return all(g["e"] == self.ejercicio(h["i"]) and all(n == self.nota(g["e"], y) or n == self._otra_vez(g["e"], y) for n, y in zip(g["n"], g["r"])) for h, g in zip(cab["huecos"], cab["respuestas"]))
+
+
+def una_a_una(f: Path):
+    """Las líneas enteras de un fichero: si se copió mientras crecía, la última puede estar a medias. Sin tenerlo entero en la memoria."""
+    with open(f, "rb") as g:
+        for l in g:
+            if l.endswith(b"\n") and l != b"\n":
+                yield json.loads(l)
 
 
 def lineas(f: Path) -> list[dict]:
-    """Las líneas enteras de un fichero: si se copió mientras crecía, la última puede estar a medias."""
-    return [json.loads(l) for l in f.read_bytes().split(b"\n")[:-1] if l]
+    return list(una_a_una(f))
+
+
+class Banco:
+    """Los ejercicios de una carrera por su identificador, leídos cuando hacen falta: con los 24.000 de una semana en la memoria serían 80 MB."""
+
+    def __init__(self, f: Path):
+        self.f, self.donde, p = open(f, "rb"), {}, 0
+        for l in self.f:
+            if l.endswith(b"\n") and l != b"\n":
+                self.donde[json.loads(l)["id"]] = p
+            p += len(l)
+        self.uno = functools.lru_cache(maxsize=512)(self._uno)
+
+    def _uno(self, ident: str) -> dict:
+        self.f.seek(self.donde[ident])
+        return json.loads(self.f.readline())
+
+    def __getitem__(self, ident: str) -> dict:
+        return self.uno(ident)
+
+    def __iter__(self):
+        return iter(self.donde)
+
+
+def olvidar(e: ca.Apunte) -> None:
+    """De un apunte ya sumado solo hace falta quién, cuándo y qué azar publicó. Una semana de veinte equipos son 22.000 aportes, y sus apuntes enteros, 150 MB."""
+    e.s, e.votos, e.c = {}, [], {k: e.c[k] for k in ("ms", "azar", "paso") if k in e.c}
 
 
 def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corrector=CORRECTOR, sabidas=None) -> dict:
@@ -153,24 +228,32 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
     voc = vocabulario or (d if (d / "tokenizer.json").exists() else "")
     pide(voc, "falta el vocabulario del modelo, para leer las respuestas: --vocabulario tokenizer.json, o el modelo en GGUF")
     mod, _, f = corrector.partition(":")
-    notas = Notas(conf, {x["id"]: x for x in lineas(d / "banco.jsonl")}, Vocabulario(voc).texto, getattr(import_module(mod), f) if mod else corregir)
-    cad, malas, vistos, historia, repasos, suyas = ca.Cadena(conf), [], set(), [], [], []
-    for n, s in enumerate(lineas(d / "apuntes.jsonl")):
+    if not mod:
+        funciona(una_a_una(d / "banco.jsonl"))
+    notas = Notas(conf, Banco(d / "banco.jsonl"), Vocabulario(voc).texto, getattr(import_module(mod), f) if mod else corregir)
+    cad, malas, vistos, historia, repasos, suyas, buenos = ca.Cadena(conf), [], set(), [], [], [], set()  # `buenos`: los aportes que otro repasó enteros, con todas las notas iguales
+    con = {n: (d / f"{n}.jsonl").exists() for n in ("historia", "repasos")}  # solo los tiene una mesa
+    for n, s in enumerate(una_a_una(d / "apuntes.jsonl")):
         try:
             e = ca.leer_apunte(s)
             cad.comprobar(e)
             if e.tipo == "paso":
                 for r in e.c["repasos"]:
                     pide(cad.firmado(r), "un repaso no lo firmó quien dice")
+                    if r["bien"] and r["notas_iguales"] == 1:
+                        buenos.add(r["de"])
                 for x in e.c["aportes"] + e.c["espera"]:
                     if x["id"] not in cad.ids:
                         pide(cad.firmado(x), f"el aporte {x['nombre']} no lo firmó quien dice")
                     if desde <= e.c["ms"] < hasta and x["id"] not in vistos:
                         vistos.add(x["id"])
-                        suyas.append((n, x))
-                historia.append(ca.linea_historia(e.c))
-                repasos += [l for l, _ in ca.lineas_repasos(cad, e.c)]
+                        suyas.append((n, {k: x[k] for k in ("id", "nombre", "cuenta", "paso", "resp")} | {"js": array("H", x["js"])}))
+                if con["historia"]:
+                    historia.append(ca.linea_historia(e.c))
+                if con["repasos"]:
+                    repasos += [l for l, _ in ca.lineas_repasos(cad, e.c)]
             cad.sumar(e)
+            olvidar(e)
         except Falsa as x:
             raise Falsa(f"apunte {n}: {x}") from None
     if sabidas is not None:
@@ -181,8 +264,13 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
                 malas.append({"nombre": x["nombre"], "cuenta": x["cuenta"]})
         except Falsa as y:
             raise Falsa(f"apunte {n}: {y}") from None
+    # Lo que otro equipo dio por bueno y aquí sale falso: si es más de la mitad, lo más fácil es que falle este ordenador, no que mientan todos. Solo se cuenta lo repasado: de lo demás cualquiera
+    # puede mandar todo lo falso que quiera, y así dejaría sin cobrar al resto.
+    repasados, falsos = {x["nombre"] for _, x in suyas if x["id"] in buenos}, {x["nombre"] for x in malas}
+    if 2 * len(repasados & falsos) > len(repasados):
+        raise Roto(f"de {len(repasados)} aportes que otros equipos repasaron enteros y dieron por buenos, aquí salen con notas falsas {len(repasados & falsos)}: algo falla en este ordenador")
     for n, sale in (("historia", historia), ("repasos", repasos)):
-        pide(not (d / f"{n}.jsonl").exists() or lineas(d / f"{n}.jsonl") == sale, f"{n}.jsonl no dice lo que dice la cadena")
+        pide(not con[n] or lineas(d / f"{n}.jsonl") == sale, f"{n}.jsonl no dice lo que dice la cadena")
     if (d / "estado.json").exists():
         dice = {n: q["fuera"] for n, q in json.loads((d / "estado.json").read_text(encoding="utf-8"))["equipos"].items() if q["fuera"]}
         pide(dice == {n: q["fuera"] for n, q in cad.cuentas.items() if q["fuera"]}, "estado.json no echa a los mismos que la cadena")
@@ -199,7 +287,9 @@ def _suyas(d: Path, x: dict, notas: Notas) -> bool:
     try:
         cab = json.loads(b)
         ca.leer_respuestas(cab, notas.a)
-        return cab["equipo"] == x["cuenta"] and cab["paso"] == x["paso"] and [h["j"] for h in cab["huecos"]] == x["js"] and notas.verdad(cab)
+        return cab["equipo"] == x["cuenta"] and cab["paso"] == x["paso"] and [h["j"] for h in cab["huecos"]] == list(x["js"]) and notas.verdad(cab)
+    except (ImportError, MemoryError, OSError, Roto):  # no se puede corregir aquí: eso no lo ha hecho él
+        raise
     except Exception:  # noqa: BLE001  sea lo que sea lo que haya escrito
         return False
 
@@ -222,6 +312,9 @@ def main() -> int:
     except ca.Faltan as x:
         print(json.dumps({"faltan_rondas": x.args[0]}))
         return 7
-    except (Falsa, OSError, ValueError, KeyError, TypeError) as e:
+    except (Falsa, ValueError, KeyError, TypeError) as e:
         print(f"NO CUADRA: {e if isinstance(e, Falsa) else f'{type(e).__name__} {e}'}", file=sys.stderr)
         return 1
+    except (ImportError, MemoryError, OSError, RuntimeError) as e:  # no se sabe si cuadra: se intentará otra vez
+        print(f"NO PUEDO COMPROBARLA: {type(e).__name__} {e}", file=sys.stderr)
+        return 3

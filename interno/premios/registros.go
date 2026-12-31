@@ -55,6 +55,7 @@ type Conf struct {
 
 	repasa float64 // la suerte que tiene un aporte de que le toque un repaso
 	vence  int64   // pasos que hay para hacérselo, contados desde aquel en que se repartió
+	veces  int64   // lo que se libra de repaso no pasa de tantas veces lo repasado y bueno; cero en las carreras de antes de esa regla
 }
 
 // loDeCadaVez son los ajustes que cambian de una carrera a otra sin que cambie cómo se enseña: no cuentan para la receta.
@@ -119,6 +120,17 @@ func LeerConf(b []byte) (Conf, error) {
 	}
 	if !esSha(c.Manifiesto) || !esSha(c.Banco) || c.ParteDe != "" && !esSha(c.ParteDe) || c.Huella != "" && !esSha(c.Huella) || c.SigueA != "" && !(esSha(c.SigueA) && esSha(c.Huella) && esSha(c.ParteDe)) {
 		return mal("falta un sha256")
+	}
+	if x, hay := relevo["sin_repasar"]; hay {
+		n, _ := x.(json.Number)
+		v, err := strconv.ParseInt(string(n), 10, 64)
+		if err != nil || v < 1 || v > 999 || string(n) != strconv.FormatInt(v, 10) {
+			return mal("no se entiende cuánto puede quedar sin repasar")
+		}
+		// Con el tope de las cuentas no cambia la receta: ni el de las carreras de antes de que hubiera esa regla, que se pagan con el mismo tope.
+		if c.veces = v; v == vecesSin {
+			delete(relevo, "sin_repasar")
+		}
 	}
 	for donde, ks := range loDeCadaVez {
 		x := o
@@ -221,6 +233,7 @@ type entrada struct {
 	raro       bool  // cuenta menos de lo que le tocaría, o nada: se repasa siempre
 	paso       int64 // en el que se repartió
 	utiles     int64 // ejercicios que enseñan algo, según el apunte. Sin ninguno no entra en el sorteo
+	fichas     int64 // las que enseñan, según el apunte: de ellas depende que el repaso sea seguro. Se comprueban con lo que escribió antes de pagarlo
 }
 
 type repasado struct {
@@ -285,6 +298,11 @@ func leerCuerpo(e *Apunte, c objeto) (*Apunte, error) {
 			n.paso, bien = natural(o["paso"])
 			if n.utiles, bien2 = natural(o["utiles"]); !bien || !bien2 {
 				return nil, mal
+			}
+			if x, hay := o["fichas"]; hay {
+				if n.fichas, bien = natural(x); !bien {
+					return nil, mal
+				}
 			}
 			if k.de == "aportes" {
 				w, ok := numero(o["peso"])
@@ -532,18 +550,19 @@ var ErrFaltan = errors.New("faltan registros de la carrera")
 // (sortear, votar_repaso y sumar, en mejora/enjambre/cadena.py), sin lo que aquí no hace falta: quién repasa y el desempate.
 func (r *Registros) SinTocar() map[string]bool {
 	type cuenta struct {
-		probada, fuera bool // si tiene algo repasado y bueno, y no se le ha pasado el plazo a otro después
-		seguidos       int  // los que lleva sin que le toque
+		probada, fuera bool  // si tiene algo repasado y bueno, y no se le ha pasado el plazo a otro después
+		visto, sin     int64 // las fichas de lo repasado y bueno, y las de lo que se ha librado; antes de esa regla, los aportes seguidos que se han librado
 	}
 	type juicio struct {
-		de    common.Address
-		paso  int64
-		votos map[common.Address]bool
+		de           common.Address
+		paso, fichas int64
+		votos        map[common.Address]bool
 	}
 	type papeleta struct {
-		ronda int64
-		x     entrada
-		raro  bool
+		ronda  int64
+		x      entrada
+		raro   bool
+		fichas int64
 	}
 	var cola []papeleta
 	cuentas, juicios := map[common.Address]*cuenta{}, map[string]*juicio{}
@@ -554,19 +573,19 @@ func (r *Registros) SinTocar() map[string]bool {
 		}
 		return cuentas[a]
 	}
-	entra := func(e *Apunte, x entrada, raro bool) {
+	entra := func(e *Apunte, x entrada, raro bool, fichas int64) {
 		if x.utiles > 0 && r.Conf.repasa > 0 {
-			cola = append(cola, papeleta{e.ronda, x, raro})
+			cola = append(cola, papeleta{e.ronda, x, raro, fichas})
 		}
 	}
-	paso := int64(0)
+	paso, veces := int64(0), r.Conf.veces
 	for _, e := range r.Cadena {
 		if !e.Paso {
 			continue
 		}
 		for _, t := range e.azar {
 			for len(cola) > 0 && cola[0].ronda == t.ronda {
-				x, raro, q := cola[0].x, cola[0].raro, la(cola[0].x.cuenta)
+				x, raro, fichas, q := cola[0].x, cola[0].raro, cola[0].fichas, la(cola[0].x.cuenta)
 				cola = cola[1:]
 				if q.fuera || juicios[x.id] != nil {
 					continue
@@ -575,13 +594,24 @@ func (r *Registros) SinTocar() map[string]bool {
 				for _, j := range juicios {
 					otro = otro || j.de == x.cuenta
 				}
-				if raro || !q.probada && !otro || q.seguidos >= vecesSin || float64(suerte(t.azar, x.id)) < r.Conf.repasa*(1<<52) {
-					juicios[x.id] = &juicio{x.cuenta, x.paso, map[common.Address]bool{}}
-					q.seguidos = 0
+				lleno := q.sin+fichas > veces*q.visto
+				if veces == 0 {
+					lleno = q.sin >= seguidosSin
+				}
+				toca := raro || !q.probada && !otro || lleno || float64(suerte(t.azar, x.id)) < r.Conf.repasa*(1<<52)
+				if toca {
+					juicios[x.id] = &juicio{x.cuenta, x.paso, fichas, map[common.Address]bool{}}
 					delete(libres, x.id)
 				} else {
-					q.seguidos++
 					libres[x.id] = paso
+				}
+				switch {
+				case veces == 0 && toca:
+					q.sin = 0
+				case veces == 0:
+					q.sin++
+				case !toca:
+					q.sin += fichas
 				}
 			}
 		}
@@ -604,7 +634,9 @@ func (r *Registros) SinTocar() map[string]bool {
 			}
 			delete(juicios, x.de)
 			if no < 2 {
-				la(j.de).probada = true
+				q := la(j.de)
+				q.probada = true
+				q.visto += j.fichas
 			}
 		}
 		for _, a := range e.fuera {
@@ -613,16 +645,20 @@ func (r *Registros) SinTocar() map[string]bool {
 		}
 		for _, x := range e.aportes {
 			if !esperan[x.id] {
-				entra(e, x, x.raro)
+				n := x.fichas
+				if !x.pesa { // no se paga
+					n = 0
+				}
+				entra(e, x, x.raro, n)
 				continue
 			}
-			delete(esperan, x.id) // entró en el sorteo cuando llegó
+			delete(esperan, x.id) // entró en el sorteo cuando llegó, y entonces ya contaron sus fichas
 			if x.raro {
-				entra(e, x, true)
+				entra(e, x, true, 0)
 			}
 		}
 		for _, x := range e.esperan {
-			if entra(e, x, false); x.utiles > 0 {
+			if entra(e, x, false, x.fichas); x.utiles > 0 {
 				esperan[x.id] = true
 			}
 		}
@@ -643,8 +679,22 @@ func (r *Registros) SinTocar() map[string]bool {
 	return cuentan
 }
 
-// pasosDespues son los que tiene que haber después del sorteo de un aporte para que valga que no le tocara.
-const pasosDespues = 2
+const (
+	pasosDespues = 2 // los que tiene que haber después del sorteo de un aporte para que valga que no le tocara
+	seguidosSin  = 9 // en las carreras que no dicen cuánto puede quedar sin repasar: como mucho, aportes seguidos de una cuenta que se libran
+)
+
+// ensenan cuenta las fichas de los ejercicios que enseñan algo.
+func ensenan(es []ejercicio) (n int64) {
+	for _, e := range es {
+		for _, f := range e.respuestas {
+			if e.ensena {
+				n += int64(len(f))
+			}
+		}
+	}
+	return n
+}
 
 // suerte es el número que le sale a un aporte en el sorteo de los repasos: 52 bits.
 func suerte(azar, id string) uint64 {
@@ -656,7 +706,7 @@ func suerte(azar, id string) uint64 {
 // repasos y las expulsiones valen hasta el final de estos registros, aunque sean posteriores. falsa dice si un aporte lleva alguna nota que no es la
 // del corrector; cobra, si una cuenta puede ganar algo en esta red.
 func (r *Registros) Unidades(desde, hasta int64, falsa func(aporte string) bool, cobra func(common.Address) bool) (map[common.Address]int64, error) {
-	c := &carrera{respuestas: r.Conf.Respuestas, tope: r.Conf.MaxFichas, fuera: map[common.Address]bool{}, votos: map[string][]voto{}, huecos: map[[2]int64]bool{}, vistas: map[[32]byte]bool{}}
+	c := &carrera{respuestas: r.Conf.Respuestas, tope: r.Conf.MaxFichas, fuera: map[common.Address]bool{}, votos: map[string][]voto{}, huecos: gastados{}, vistas: map[[32]byte]bool{}}
 	var entran []entrada
 	for _, e := range r.Cadena {
 		for _, a := range e.fuera {
@@ -688,7 +738,8 @@ func (r *Registros) Unidades(desde, hasta int64, falsa func(aporte string) bool,
 		return strings.Compare(a.nombre, b.nombre)
 	})
 	var as []*aporte
-	visto, libres := map[string]bool{}, r.SinTocar()
+	visto, libres, vistas := map[string]bool{}, r.SinTocar(), &respuestas{dir: r.Carpeta}
+	defer vistas.cerrar()
 	for _, x := range entran {
 		if visto[x.resp] { // el mismo fichero, byte a byte: el segundo no existe
 			continue
@@ -709,9 +760,18 @@ func (r *Registros) Unidades(desde, hasta int64, falsa func(aporte string) bool,
 			return nil, fmt.Errorf("%w: lo que escribió %s no es lo que dice la cadena", ErrFaltan, x.nombre)
 		}
 		if es, ok := c.leer(b, a.equipo); ok {
-			a.fichas, a.bueno = c.contar(es), bueno
+			if r.Conf.veces > 0 && ensenan(es) != x.fichas {
+				continue // la mesa apuntó otra cantidad: con menos, lo suyo se libraría del repaso seguro
+			}
+			if err := vistas.contar(c, es, a); err != nil {
+				return nil, err
+			}
+			a.bueno = bueno
 			as = append(as, a)
 		}
+	}
+	if err := vistas.sumar(); err != nil {
+		return nil, err
 	}
 	salen := map[common.Address]int64{}
 	for a, u := range unidades(as, func(*aporte) *big.Int { return big.NewInt(1) }) {

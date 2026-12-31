@@ -95,10 +95,13 @@ func (a *App) ponerLaElegida(ctx context.Context) {
 	})
 }
 
-// verFaltan apunta cuánto queda por bajar, para decirlo antes de que la persona acepte. Se llama con mu tomado.
+// verFaltan apunta cuánto queda por bajar, para decirlo antes de que la persona acepte, y lo que ya hay. Se llama con mu tomado.
 func (a *App) verFaltan() {
 	if x, sabe := a.cfg.IA.(interface{ Faltan() int64 }); sabe {
 		a.faltan = x.Faltan()
+	}
+	if x, sabe := a.cfg.IA.(interface{ EnDisco() int64 }); sabe {
+		a.enDisco = x.EnDisco()
 	}
 }
 

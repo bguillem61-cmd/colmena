@@ -83,6 +83,8 @@ type Config struct {
 	// Atras recorre las huellas por las que pasó lo que había aprendido una carrera en un apunte, de la última a la primera y también las de las carreras a las que sigue, hasta que f diga que
 	// basta. nil = solo se mira de qué fichero partió esa.
 	Atras func(ctx context.Context, carrera, apunte string, f func(huella string) (sigue bool)) error
+	// NoFirma se llama cuando este puesto no puede firmar algo que tiene permitido, y otra vez si cambia el motivo. que lo describe para una persona. Puede faltar.
+	NoFirma func(id, que string, porque error)
 	// AunqueNoCumpla: la persona que lleva el puesto sabe que esa mejora no cumple lo que se les pide, y la quiere igual. Lo demás se comprueba.
 	AunqueNoCumpla bool
 }
@@ -652,8 +654,18 @@ func (m *Mesa) apuntarIntento(id string, a Accion, err error) {
 		delete(m.reintent, id)
 		return
 	}
+	if antes := m.apuntes[id]; m.c.NoFirma != nil && (antes == nil || antes.PorQue != err.Error()) {
+		que := id
+		if c, _, e := a.ParaElContrato(m.c.Red); e == nil {
+			que = Describir(m.c.Red, c)
+		}
+		m.c.NoFirma(id, que, err)
+	}
 	m.apuntes[id] = &Apunte{ID: id, Accion: &a, PorQue: err.Error()}
 	e := min(max(2*m.reintent[id].espera, 2*time.Second), 10*time.Minute)
+	if errors.Is(err, vigencias.ErrBajando) { // no es un fallo: en cuanto llegue se mira
+		e = 20 * time.Second
+	}
 	m.reintent[id] = intento{time.Now().Add(e), e}
 }
 

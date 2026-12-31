@@ -39,7 +39,7 @@ func (s *servidor) abrirAprendido() {
 		return
 	}
 	s.aprendido = mejoras.NuevaCustodia(mejoras.ConfigCustodia{Red: s.o.red, Dir: filepath.Join(s.carpetaRed(), "aprendido"), Cadena: s.cadena, Puerta: s.puerta, Puertas: s.sil.Puertas,
-		HTTP: enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), Traer: s.traer, Lista: s.vig.Lista, Permitidas: s.vigenciasPermitidas, Nota: s.notaSinUsar, Mesas: s.mesas,
+		HTTP: enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), Traer: s.traer, Bajar: s.bajadas.Fichero, Lista: s.vig.Lista, Permitidas: s.vigenciasPermitidas, Nota: s.notaSinUsar, Mesas: s.mesas,
 		Finales: func(ctx context.Context) map[string]string {
 			m := map[string]string{}
 			for _, f := range ensenar.Finales(ctx, s.carpetaRed()) {

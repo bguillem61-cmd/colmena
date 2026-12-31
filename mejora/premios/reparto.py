@@ -164,13 +164,16 @@ def como_quedo(a: dict, repasos: list[dict], cuentas: dict, fuera: set) -> str:
     return "bueno" if any(iguales for _, iguales in votos) else "sin repasar"
 
 
+VECES = 1  # lo que nadie ha repasado cuenta como mucho tantas veces lo repasado y bueno: con más, un solo aporte inventado por cuenta sale a cuenta aunque la mitad de las veces lo pillen
+
+
 def unidades(aportes: list[dict], peso=lambda a: 1) -> dict[str, int]:
     b, s = {}, {}
     for a in aportes:
         if a["estado"] in ("bueno", "sin repasar"):
             d = b if a["estado"] == "bueno" else s
             d[a["cuenta"]] = d.get(a["cuenta"], 0) + a["fichas"] * peso(a)
-    return {c: u for c, x in b.items() if (u := x + min(s.get(c, 0), 9 * x))}
+    return {c: u for c, x in b.items() if (u := x + min(s.get(c, 0), VECES * x))}
 
 
 # --- Reglas 5 a 8: las monedas, el texto y la raíz ---

@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -205,6 +206,34 @@ type alLlegar struct{}
 // AlLlegar hace que, al leer una respuesta pedida con ese contexto, se llame a f con los bytes que van llegando.
 func AlLlegar(ctx context.Context, f func(n int)) context.Context {
 	return context.WithValue(ctx, alLlegar{}, f)
+}
+
+// Lo que tiene que llegar, como poco, en cada rato. Variables para probarlo sin esperar.
+var (
+	ratoParado   = 30 * time.Second
+	minimoEnRato = int64(600_000) // 20 KB por segundo
+)
+
+// SinPararse da un contexto para pedir algo grande. En vez de un plazo fijo, que en una línea lenta no llega nunca, se corta si deja de llegar.
+func SinPararse(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, corta := context.WithCancel(ctx)
+	var van atomic.Int64
+	go func() {
+		t := time.NewTicker(ratoParado)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if van.Swap(0) < minimoEnRato {
+					corta()
+					return
+				}
+			}
+		}
+	}()
+	return AlLlegar(ctx, func(n int) { van.Add(int64(n)) }), corta
 }
 
 type contado struct {

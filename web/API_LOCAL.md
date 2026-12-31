@@ -67,7 +67,7 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
   "sigue_en_s": null,
   "despierto": true,
   "progreso": null,
-  "modelo": {"nombre": "Qwen3.5 4B", "origen": "Alibaba (equipo Qwen)", "licencia": "Apache-2.0", "parche": null, "bytes": 2740937888, "listo": true},
+  "modelo": {"nombre": "Qwen3.5 4B", "origen": "Alibaba (equipo Qwen)", "licencia": "Apache-2.0", "parche": null, "bytes": 2740937888, "listo": true, "en_disco": 2740937888},
   "equipo": {"clase": "cpu-x64", "motor": "b13368", "fichas_s_mil": 11200, "memoria_bytes": 16000000000, "huecos": 2, "huecos_max": 4},
   "hoy": {"tareas": 12, "repasos": 3, "fichas": 40211, "segundos": 5400},
   "monedas": {"simbolo": "ENSAYO", "pendientes": "3200000000000000000", "recibidas": "0", "proximo_pago_ms": 1767110400000},
@@ -84,16 +84,18 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
 - `funciones`: lo que este programa sabe hacer de verdad ahora mismo. Posibles: `trabajar` (empezar/parar), `cartera`,
   `recuperar` (volver a una cartera con sus 12 palabras; también cuando no hay ninguna que se pueda abrir), `pagar`
   (gastar monedas para pasar antes; solo si hay cartera y la red tiene ordenadores que contesten), `chat`,
-  `ajustes`, `mejora` (hay una IA mejorada para probarla en privado), `detectar`, `comprobar`, `responsables` (ver y elegir quién
+  `ajustes`, `mejora` (hay una IA mejorada para probarla en privado; solo con el modelo de siempre: lo que aprende el grande lo pone la red para todos), `detectar`, `comprobar`, `responsables` (ver y elegir quién
   contesta en la red), `actualizar`, `salir`, `ensenar` (apartado 12: esta red tiene dónde enseñar; que el ordenador pueda es otra cosa).
 - `modelo`: `null` si aún no se sabe. `parche`: `null` o `{"nombre":"…","etiqueta":"L1"}`. `origen` = `modelo.creador` del manifiesto o, si no lo trae, `modelo.origen`.
+  `listo`: no falta nada para contestar con ella; si no, `bytes` es lo que queda por bajar. `en_disco`: lo que ocupa el modelo si ya está entero, y si no `0`. Quien enseña baja el mismo:
+  puede estar entero aunque para contestar falte algo.
 - `equipo.fichas_s_mil`: velocidad medida, en milésimas de ficha por segundo; `null` si no se ha medido.
 - `monedas`: `null` si no hay red, si no se puede leer o si la persona no ha aceptado el aviso ni gasta monedas: hasta entonces el
   programa no pregunta a nadie por su cartera, porque preguntar enseña su dirección. `pendientes` = estimado aún no cobrable; la web lo
   llama «pendientes de comprobar», dice que es normal y que el primer día parte puede quedarse sin pagar. `recibidas` = saldo en la
   cadena. `proximo_pago_ms`: `null` si no se sabe.
 - `red`: `null` si el programa no trae ninguna red (`{"sin_red":true}`). El chat local funciona igual. `conectado` es del trabajo para la
-  red: parado es `false` y no es un fallo (la web dice «Se conecta al trabajar»).
+  red: parado es `false` y no es un fallo (la web dice «Se conecta al trabajar»). Mientras se enseña, la web dice «Conectado» si está en una carrera, y no habla de velocidad ni de tareas a la vez.
 - `actualizacion`: `null` o `{"version":"0.1.1","bytes":31000000,"notas":"…","estado":"disponible","aprueban":["puestos"],"sha256":"64 hex"}`;
   `estado`: `disponible`, `bajando`, `lista`, `error`. `aprueban` dice quién responde de ella, y la web lo enseña siempre: `puestos` (los nueve, en la
   cadena), `claves` (dos de las tres que lleva el programa) o los dos. `de_casa`: cuántos de los nueve eran entonces los de `red.json`, que puso quien hizo el

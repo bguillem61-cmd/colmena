@@ -6,6 +6,9 @@ import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 
 const tipos = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
+// La misma política de contenidos que pone el programa de verdad: lo que ella no deja pedir, aquí tampoco sale.
+const go = readFileSync(new URL("../../interno/app/servidor.go", import.meta.url), "utf8").match(/^const politica = ((?:.*\n){3})/m)[1];
+const politica = [...go.matchAll(/"([^"]*)"/g)].map((x) => x[1]).join("");
 const HUECO = '<script id="local" type="application/json">null</script>';
 
 /** Arranca en un puerto libre. red: lo que contesta /v1/red (o null si el programa no trae red). */
@@ -156,7 +159,7 @@ export function programa(dist, red = null) {
       const n = ruta === "/" ? "/index.html" : normalize(ruta);
       let b = readFileSync(join(dist, n));
       if (n === "/index.html") b = Buffer.from(b.toString("utf8").replace(HUECO, `<script id="local" type="application/json">{"token":"${token}"}</script>`));
-      r.writeHead(200, { "Content-Type": tipos[extname(n)] ?? "application/octet-stream", "Cache-Control": "no-store", "Cross-Origin-Opener-Policy": "same-origin" });
+      r.writeHead(200, { "Content-Type": tipos[extname(n)] ?? "application/octet-stream", "Cache-Control": "no-store", "Cross-Origin-Opener-Policy": "same-origin", "Content-Security-Policy": politica });
       r.end(b);
     } catch {
       da(404, { error: "no_existe", detalle: "No existe." });

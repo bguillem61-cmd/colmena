@@ -439,6 +439,8 @@ def correr(a) -> int:
     base, q4 = Path(a.base) if a.base else trabajo / "base", conf["ajustes"].get("formato") == "q4"
     if a.motor:
         os.environ["LLAMA_DIR"] = a.motor
+    if not a.modelo and (q4 or not (base / "base.json").exists() and not a.base):
+        raise SystemExit("falta --modelo: el fichero del modelo que se enseña en esta carrera")
     if q4:
         from .aprender_pc import comprobado, preparar_base
         dice("comprobando el modelo")

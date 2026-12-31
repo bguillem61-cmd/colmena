@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -191,7 +192,7 @@ func TestUnaPuertaGuardaLoAprendido(t *testing.T) {
 	x.quiere = []Donde{donde}
 	ok(t, x.q.Vuelta(ctx))
 	x.da("lo que quiere aprobar su dueño", p.Aprendido, p.Sha256)
-	if len(x.origen.dado) != 1 || x.origen.dado[0] != p.Aprendido {
+	if l := slices.Compact(slices.Clone(x.origen.dado)); len(l) != 1 || l[0] != p.Aprendido { // primero se pregunta cuánto ocupa
 		t.Error("se ha bajado el fichero del motor, que sale de lo aprendido: ", x.origen.dado)
 	}
 	huella, err := x.q.Comprobar(ctx, h.Modelo, antes)

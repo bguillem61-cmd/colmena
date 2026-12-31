@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"colmena/interno/ensenar"
@@ -73,6 +74,10 @@ func (a *App) mirarSiPuede() {
 	r, n := a.cfg.Ensenar.Puede(), a.cfg.Ensenar.Bajado()
 	a.mu.Lock()
 	a.puedeEns, a.bajadoEns = &r, n
+	if a.ens != nil && !a.arrancaIA { // el modelo es el mismo: lo que ha bajado para enseñar ya no hay que bajarlo para contestar
+		a.listo = a.cfg.IA.Listo()
+		a.verFaltan()
+	}
 	a.mu.Unlock()
 }
 
@@ -145,7 +150,14 @@ func (a *App) encenderEnsenar() error {
 	if err != nil {
 		return err
 	}
+	var fase atomic.Value
 	x.Oir(func(e ensenar.Estado) {
+		if antes := fase.Swap(e.Fase); antes == ensenar.Bajando && e.Fase != ensenar.Bajando {
+			select {
+			case a.puedeYa <- struct{}{}: // que se vuelva a mirar lo que hay en el disco
+			default:
+			}
+		}
 		// La tarjeta queda libre en cuanto no hay carrera en marcha, salvo mientras se busca una con todo ya preparado.
 		if e.Carrera == nil && e.Fase != ensenar.Buscando {
 			a.tarjetaEns.Store(false)

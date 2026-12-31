@@ -29,6 +29,7 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 RAIZ = Path(__file__).resolve().parents[1]
 MEJORA = RAIZ / "mejora"
@@ -37,6 +38,8 @@ sys.path[:0] = [str(MEJORA), str(MEJORA / "entrenar" / "pruebas")]
 from enjambre import cadena as ca  # noqa: E402
 from enjambre import cuentas as cu  # noqa: E402
 from enjambre import ensayo_relevo as er  # noqa: E402
+from enjambre import mesa as ms  # noqa: E402
+from premios import semana  # noqa: E402
 
 AZAR = "ab" * 32
 abre = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
@@ -142,7 +145,8 @@ def probar(x: Prueba, minutos: float) -> int:
 
     p1, p2 = (next(er.puertos_libres()) for _ in range(2))
     u1, u2 = (f"http://127.0.0.1:{p}" for p in (p1, p2))
-    aj = er.AJUSTES | {"minutos": minutos, "equipos_al_empezar": 2}
+    serie = json.loads((MEJORA / "datos/grande/de_serie.json").read_text())["ajustes"]
+    aj = {k: ms.AJUSTES[k] for k in serie} | er.AJUSTES | {"minutos": minutos, "equipos_al_empezar": 2}  # lo de serie, que «mesa --abrir» pone delante, es para el modelo grande
     ops = [y for n, v in aj.items() for y in ("--" + n.replace("_", "-"), str(v))]
     subprocess.run(["rm", "-rf", datos["puesto"] / "mesas"], check=True)  # el Python bajado sí vale de una vez para otra
     (d / "poco-disco.json").write_text('{"Disco": 1}')  # con el Python del programa, pero el modelo es minúsculo: no pide los 20 GB libres de los de verdad
@@ -184,9 +188,14 @@ def probar(x: Prueba, minutos: float) -> int:
     for n, c in cuenta.items():
         hecho = json.loads((datos[n] / "ensenar" / f"hecho-{c}.json").read_text())
         x.nota(f"lo que el programa le dice a {n} es lo que consta en la cadena", x.ps[n].returncode == 0 and dentro[n] > 0 and sum(h["dentro"] for h in hecho.values()) == dentro[n], f"{dentro[n]} aportes dentro")
+    # A lo que haría pasar a una cuenta de lo que se le puede pagar sin repasar le toca repaso seguro: el tope de las cuentas no le quita nada a nadie, aunque solo sean dos para repasarse.
+    u, sin_tope = semana.ensenado(carpeta, apuntes[-1].id, 0, 1 << 60), lambda xs: {c: sum(y["fichas"] for y in xs if y["cuenta"] == c) for c in {y["cuenta"] for y in xs}}
+    with mock.patch.object(semana, "unidades", sin_tope):
+        entero = semana.ensenado(carpeta, apuntes[-1].id, 0, 1 << 60)
+    x.nota("los dos cobran, y el tope de lo que nadie ha repasado no les quita nada", u == entero and all(u.get(c) for c in cuenta.values()), ", ".join(f"{n}, {u.get(c, 0)} fichas" for n, c in cuenta.items()))
     salidas = {n: json.loads(re.findall(r"fin: (\{.*\})", (datos[n] / "ensenar" / "registro.txt").read_text())[-1]) for n in cuenta}
     x.nota("todos acaban con la misma huella", {s["huella"] for s in salidas.values()} == {fin["huella"]}, fin["huella"][:16] + "…")
-    codigo = next((datos["puesto"] / "ensenar" / "codigo").iterdir()) / "mejora"
+    codigo = max((datos["puesto"] / "ensenar" / "codigo").iterdir(), key=lambda c: c.stat().st_mtime) / "mejora"  # si se repite en la misma carpeta, puede quedar el de otra vez
     # El corrector de los equipos (diminuto.corregir_a_suertes) vive en un módulo que pide PyTorch, y el Python ligero no lo lleva: aquí va el mismo, suelto.
     (d / "suertes.py").write_text("import hashlib\n\n\nclass Nota:\n    def __init__(self, si):\n        self.robusta, self.limpia, self.estricta = si, True, si\n\n\n"
                                   "def corregir(_ejercicio, texto):\n    return Nota(hashlib.sha256(texto.encode()).digest()[0] % 2 == 0)\n")

@@ -346,6 +346,8 @@ def test_por_detras_nadie_quita_el_sitio_a_los_demas():
     tarde = d.de(lenta, mesas[:3], 0.3, "a")
     assert tarde == {f"u{i}": f"u{i}u{i}" for i in range(3)} and len(hechas) == d.A_LA_VEZ + 1
     assert d.de(lenta, mesas[3:5], 2.0, "b") == {"u3": "u3u3", "u4": "u4u4"} and len(hechas) == d.A_LA_VEZ + 3  # con otra cadena, lo de antes ya no sirve: se pide otra vez
+    for _ in range(2):  # y un fallo de los que nadie espera no la deja fuera para siempre
+        assert isinstance(d.de(lambda h: h["nada"].x if "nada" in h else [].x, mesas[:1], 2.0, "c")["u0"], OSError)
 
 
 @pytest.mark.parametrize("que", ["votado", "suplanta"])
@@ -557,12 +559,20 @@ def test_dos_aportes_no_pueden_llamarse_igual(tmp_path):
 
 
 class Atrasada(rl.MesaRelevo):
-    """Con el reloj un minuto atrasado, no publica ningún sorteo de repasos: así un amigo puede inventarse lo que quiera."""
+    """Con el reloj un minuto atrasado, deja de publicar los sorteos de repasos: así un amigo puede inventarse lo que quiera. Si no publicara ninguno desde el principio, nadie tendría nada comprobado
+    ni podría votar a otra: esa carrera se deja y se abre otra."""
+
+    @property
+    def honrada(self):
+        return len(self.cad.veteranas()) < 4
 
     def _vista(self):
-        return self.cad.copia(), [], [], []
+        return super()._vista() if self.honrada else (self.cad.copia(), [], [], [])
 
     def _cerrar(self, t):
+        if self.honrada:
+            return super()._cerrar(t)
+
         class Reloj:
             def __getattr__(self, n):
                 return getattr(time, n)
@@ -758,7 +768,7 @@ def test_copiar_todo_lo_de_los_demas_no_los_deja_sin_apoyo(tmp_path, votos):
     mala, p, r = cadena_a_mano(conf, mesa, tronco.hasta(n))
     r(k[8:] if votos == "pocos" else k, k[8], mandato=99, ms=5000 if votos == "pocos" else 500)
     for e in (e for e in buena.es[n:] if e.tipo == "paso"):
-        p(k[8:], quien=k[8], repasan=True, claves=k, copiados=e.c["aportes"])
+        p(k[8:], quien=k[8], repasan=True, copiados=e.c["aportes"])  # los repasos que les toquen a los demás los apunta él, sin poder firmarlos
     comunes = {x["id"] for e in buena.es[n:] if e.tipo == "paso" for x in e.c["aportes"]}
     assert len(comunes) == 25 * 8 and comunes <= set(mala.ids)
     assert not ca.mejor(buena, mala) and ca.mejor(mala, buena)
@@ -948,13 +958,13 @@ def test_un_repaso_tampoco_se_puede_copiar(tmp_path):
     buena, paso, _ = cadena_a_mano(conf, mesa)
     while not buena.fin:
         paso([] if buena.solo_repasos else k, repasan=True, claves=k)
-    n = next(i for i in range(len(buena.es)) if buena.hasta(i).solo_repasos) - 1  # un paso antes de los últimos
-    mala, p, r = cadena_a_mano(conf, mesa, buena.hasta(n))
-    r(k, k[5], mandato=99, ms=100)
-    copiados = [x for e in buena.es[n:] for x in e.c["repasos"]]
-    assert copiados and not any(mala.firmado(x) for e in buena.es[n + 1:] for x in e.c["repasos"])
-    assert not ca.mejor(buena, mala) and ca.mejor(mala, buena)
-    x = copiados[-1]
+    ultimos = next(i for i in range(len(buena.es)) if buena.hasta(i).solo_repasos)
+    for n in range(ultimos - 4, len(buena.es)):  # se separe donde se separe, también en el último
+        mala, p, r = cadena_a_mano(conf, mesa, buena.hasta(n))
+        r(k, k[5], mandato=99, ms=100)
+        assert not any(mala.firmado(x) for e in buena.es[n + 1:] for x in e.c["repasos"])
+        assert not ca.mejor(buena, mala) and ca.mejor(mala, buena), (n, ultimos)
+    x = [x for e in buena.es for x in e.c["repasos"]][-1]
     assert buena.firmado(x) and not buena.firmado(x | {"paso": x["paso"] - 1}) and not buena.firmado({i: y for i, y in x.items() if i != "paso"})
 
 
@@ -1020,8 +1030,10 @@ def test_echar_a_alguien_no_hace_volver_al_principio(sitio):  # noqa: F811
         dados = [s for s in map(json.loads, (x.mesa.dir / "sucesos.jsonl").read_text().splitlines()) if s["que"] == "deshecho"]
         assert [s["equipo"] for s in dados] == [q] and 0 < dados[0]["pasos"] < 3 * 3, dados
     # Una que llega después, y la da entera de nuevo, sale igual.
-    c, paso = sitio.mesa("c", de=[a]), m.paso
-    hasta(lambda: min(x.mesa.paso for x in (b, c)) > paso, "que la que llega tarde la alcance", 60)
+    for e in [*es, tarde]:
+        e.matar()
+    c, paso = sitio.mesa("c", de=[a]), m.paso - 1
+    hasta(lambda: min(x.mesa.paso for x in (b, c)) > paso, "que la que llega tarde la alcance", 90)
     assert not b.mesa.malos and not c.mesa.malos and b.mesa.cad.es[paso].id == c.mesa.cad.es[paso].id == m.cad.es[paso].id
 
 
@@ -1036,7 +1048,7 @@ def test_lo_que_no_ensena_no_da_votos(tmp_path):
         for k, js, utiles in ((vago, range(100), 0), (honrado, range(100, 104), 4)):
             i = cu.sha(f"{cad.paso}{k.dir}".encode())
             xs.append({"id": i, "cuenta": k.dir, "nombre": f"{cad.paso:06d}-{k.dir}-{hora:013d}{int(i[:8], 16) % 100000:05d}.sobre", "f": "0x", "paso": cad.paso, "js": list(js), "mv": 0, "posiciones": utiles,
-                       "utiles": utiles, "resp": "0" * 64, "ms": hora, "peso": 1.0, "factor": 1.0})
+                       "utiles": utiles, "fichas": 10 * utiles, "resp": "0" * 64, "ms": hora, "peso": 1.0, "factor": 1.0})
         cad.sumar(ca.leer_apunte(mesa.sellar("enjambre/paso", {
             "v": 1, "carrera": conf["id"], "mandato": 0, "paso": cad.paso, "anterior": cad.ultimo, "ms": hora, "segundos": 1.0, "usados": cad.usados + 1, "azar": [], "ronda": cad.azar.tras(hora), "repasos": [],
             "fuera": [], "aportes": xs, "espera": [], "base": cad.base, "repartidos": 104, "lr": 1.0, "k": 1.0, "norma": 1.0, "cambio": "0" * 64, "huella": "0" * 64, "fin": False})))
@@ -1059,7 +1071,10 @@ def test_solo_repasa_quien_sale_en_el_sorteo(tmp_path):
     for i, j in cad.juicios.items():
         assert [q.dir for q in k if cad.puede_repasar(i, q.dir)] == j["orden"][:1] and j["cuenta"] not in j["orden"]
     i, j = next(iter(cad.juicios.items()))
-    voto = {"id": "1" * 64, "de": i, "por": j["orden"][0], "bien": False}
+    voto = {"id": "1" * 64, "de": i, "por": j["orden"][0], "bien": False, "paso": cad.paso}
+    for paso in (None, -1, cad.paso + 1, "0"):
+        with pytest.raises(cu.Falsa, match="en qué paso se hizo"):
+            cad.copia().votar_repaso(voto | {"paso": paso}, 99)
     assert not cad.votar_repaso(voto, 99) and not cad.fuera(j["cuenta"]), "uno solo no echa a nadie"
     assert not any(cad.puede_repasar(i, q.dir) for q in k), "quién desempata lo dice otro sorteo, que aún no ha salido"
 

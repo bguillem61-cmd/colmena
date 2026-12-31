@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"colmena/interno/azar"
+	"runtime"
 )
 
 type azarContado struct {
@@ -64,6 +65,9 @@ func TestAzares(t *testing.T) {
 
 // Quien comprueba dice qué rondas le faltan y se le dan; si no se consiguen, no se da nada por bueno ni por malo.
 func TestSeLeDaElAzarQuePide(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("hace de Python un guion de sh; y en Windows no se llevan mesas ni se repasan registros")
+	}
 	d := t.TempDir()
 	guion := filepath.Join(d, "programa")
 	pon := func(s string) {
@@ -76,9 +80,9 @@ func TestSeLeDaElAzarQuePide(t *testing.T) {
 	var dice struct{ Bien bool }
 	correr := func() error {
 		dice.Bien = false
-		return e.correrConAzar(t.Context(), &dice, "NO CUADRA: ", ErrNoCuadra, "comprobar", "algo")
+		return e.correrConAzar(t.Context(), cortos, &dice, "NO CUADRA: ", ErrNoCuadra, "comprobar", "algo")
 	}
-	pon(`[ "$3" = --azar-de ] || exit 9
+	pon(`[ "$1" = -s ] && [ "$4" = --azar-de ] || exit 9
 grep -q '"5":"` + deRonda(5) + `"' "$ultimo" && grep -q '"7"' "$ultimo" && echo '{"bien":true}' && exit 0
 echo algo de antes; echo '{"faltan_rondas":[5,7]}'; exit 7`)
 	if err := correr(); err != nil || !dice.Bien || fuente.van[5] != 1 {

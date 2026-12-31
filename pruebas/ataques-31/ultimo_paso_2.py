@@ -1,6 +1,6 @@
 """Contra la regla nueva del final: lo inventado se entrega tarde, y la mitad se paga sin riesgo.
 
-    RED_PYTHON=/root/herr/venv-grande/bin/python pruebas/ataques-31/correr.sh ultimo_paso_2.py        un minuto
+    pruebas/ataques-31/correr.sh ultimo_paso_2.py        un minuto
 
 Los tres últimos pasos ya no reparten trabajo, y lo que no llega a sortearse, o le toca repaso y nadie lo hace, vale cero. Pero un aporte se puede entregar hasta tres pasos tarde (`atraso`), y a quien
 tiene historia le tocan 32 ejercicios suyos por paso sin que se los dé nadie. Así que lo inventado entra en el penúltimo paso. En el último sale su sorteo: si no le toca, se paga; si le toca, vale
@@ -11,6 +11,7 @@ Desde que la cadena no admite aportes nuevos en esos pasos (`relevo.final`), se 
 """
 
 import json
+import os
 import sys
 import tempfile
 import time
@@ -24,9 +25,9 @@ from enjambre import cadena as ca  # noqa: E402
 from enjambre import cuentas as cu  # noqa: E402
 from enjambre import registros as rg  # noqa: E402
 from premios import semana as ps  # noqa: E402
-from rama_que_cobra import Pluma  # noqa: E402
+from _rama_que_cobra import Pluma  # noqa: E402
 
-VOC = Path("/root/herr/etapa3/verdad/red1/ficheros/tokenizer.json")
+VOC = Path(os.environ["ATAQUE_VOCABULARIO"])  # lo pone correr.sh
 FINAL = getattr(ca, "FINAL", 3)
 
 
@@ -46,7 +47,7 @@ class Oficial:
         self.n += 1
         i = cu.sha(f"{c.ultimo}{k.dir}{self.n}".encode())
         x = {"id": i, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, ms, i), "f": k.firmar(c.lo_firmado(i, de)), "paso": de, "js": list(js), "mv": mv, "posiciones": 9, "utiles": len(js),
-             "resp": cu.sha(b), "ms": ms}
+             "resp": cu.sha(b), "ms": ms} | ({"fichas": ca.fichas_que_ensenan(cab)} if c.tasada else {})
         (self.d / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json")).write_bytes(b)
         return x
 

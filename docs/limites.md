@@ -202,8 +202,11 @@ cualquiera:
 - Se paga por lo que la IA escribe en los ejercicios que enseñan algo. Eso premia alargar las respuestas, mientras el repaso no lo note.
 - Quien repasa podría copiar lo que ya está publicado en vez de rehacerlo, y dos personas de acuerdo podrían avalarse si el sorteo las
   junta. Con pocos equipos es más fácil.
-- Si en una semana nadie repasa nada tuyo, no cobras por enseñar esa semana. A quien entrega diez veces o más siempre le toca algún repaso; con una o dos,
-  puede que no. Y lo que se entrega en los últimos minutos de una carrera ya no lo repasa nadie.
+- Si en una semana nadie repasa nada tuyo, no cobras por enseñar esa semana. Lo primero que entregas siempre le toca a alguien, si hay alguien más enseñando.
+- De lo que nadie te ha repasado se paga como mucho tanto como lo que sí. Mientras haya más gente enseñando no se nota: al que haría pasar de ahí le toca repaso
+  seguro, y se cobra todo. Si te quedas a solas, lo demás no se paga.
+- A quien se inventa una entrega lo pillan una de cada dos veces, y entonces pierde todo lo de la semana. Si cuela, cobra como mucho el doble de lo que hizo de
+  verdad: de media no gana nada, pero tampoco pierde.
 - Los puestos vuelven a poner todas las notas. Si alguna de las tuyas no es la que toca, esa semana no cobras nada por enseñar, aunque fuera un fallo de tu ordenador.
 - Hasta 70 de cada 100 monedas de quienes trabajan son para quien enseña, y los contratos solo miran cuánto ha cobrado cada cuenta. Con el tiempo, quien enseñe
   pesará más para pedir un puesto y para cambiar a los nueve. Hace falta una tarjeta de 24 GB: pesarán más quienes tengan máquinas potentes. Lo que no da

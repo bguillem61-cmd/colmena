@@ -53,7 +53,9 @@ type ConfigCustodia struct {
 	HTTP    *http.Client // el que nunca visita direcciones internas
 	Puertas func() []string
 	Traer   vigencias.Traer // los ficheros pequeños: vigencias, fichas y notas
-	Lista   func() vigencias.Lista
+	// Bajar deja uno grande en el disco y dice dónde: así lo comparte con los puestos de este servidor. nil = lo baja ella.
+	Bajar func(ctx context.Context, sha string, sitios []string) (string, error)
+	Lista func() vigencias.Lista
 	// Permitidas son las que quiere aprobar el dueño de este servidor. Nota es la última aprobada que dice que mejora lo de ahora: aún no lo usa nadie y ya se guarda.
 	Permitidas func() []Donde
 	Nota       func(ctx context.Context) (*notas.Aprobada, error)
@@ -106,7 +108,6 @@ const (
 	maxDisco  = 2 << 30
 	maxAvisos = 3  // vigencias en su aviso que se guardan a la vez
 	diasDeMas = 40 // DIA que se guarda lo que ya no hace falta: lo que tarda de sobra una nota en aprobarse
-	ritmo     = 32 << 10
 	extSabe   = ".safetensors"
 	extMotor  = ".gguf"
 )
@@ -128,8 +129,11 @@ func (q *Custodia) ruta(sha, ext string) string { return filepath.Join(q.c.Dir, 
 func (q *Custodia) Correr(ctx context.Context) error {
 	q.recordar()
 	for ctx.Err() == nil {
-		dice := ""
-		if err := q.Vuelta(ctx); err != nil && ctx.Err() == nil {
+		dice, espera := "", min(max(q.dia()/24, time.Second), 10*time.Minute)
+		if err := q.Vuelta(ctx); errors.Is(err, vigencias.ErrBajando) {
+			q.c.Registro.Info("consiguiendo lo que ha aprendido la red", "como_va", err)
+			dice, espera = err.Error(), min(espera, 30*time.Second)
+		} else if err != nil && ctx.Err() == nil {
 			if dice = err.Error(); dice != q.fallo() {
 				q.c.Registro.Warn("no puedo guardar lo que ha aprendido la red; lo vuelvo a intentar", "error", err)
 			}
@@ -140,7 +144,7 @@ func (q *Custodia) Correr(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 		case <-q.despierta:
-		case <-time.After(min(max(q.dia()/24, time.Second), 10*time.Minute)):
+		case <-time.After(espera):
 		}
 	}
 	return nil
@@ -353,7 +357,7 @@ func (q *Custodia) guardar(ctx context.Context, p pieza) error {
 			q.c.Registro.Info("esta puerta ya da lo aprendido en una carrera", "sha256", p.sabe)
 		}
 	}
-	if p.motor == "" || q.hay(p.motor) {
+	if p.motor == "" || q.hay(p.motor) || errors.Is(errSabe, vigencias.ErrBajando) { // en cuanto llegue, el del motor sale de ahí
 		return errSabe
 	}
 	err := errSabe
@@ -417,19 +421,12 @@ func (q *Custodia) traerSabe(ctx context.Context, p pieza) error {
 	if p.nota != nil {
 		sitios = append(sitios, vigencias.Junto(p.nota.Donde, p.sabe))
 	}
+	sitios = slices.DeleteFunc(sitios, func(u string) bool { return u == "" })
 	var fallos []error
-	for _, u := range sitios {
-		if u == "" {
-			continue
-		}
-		err := q.bajar(ctx, u, p.sabe, destino)
-		if err == nil {
-			return nil
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		fallos = append(fallos, fmt.Errorf("%s: %w", u, err))
+	if err := q.bajar(ctx, sitios, p.sabe, destino); err == nil || ctx.Err() != nil || errors.Is(err, vigencias.ErrBajando) {
+		return err
+	} else {
+		fallos = append(fallos, err)
 	}
 	if n := p.nota; n != nil && q.c.Mesas != nil {
 		c := carreras.ClienteDeMesas(q.c.Red.Perfil.Nombre == "local")
@@ -452,61 +449,30 @@ func (q *Custodia) traerSabe(ctx context.Context, p pieza) error {
 	return fmt.Errorf("nadie da lo aprendido %.12s…: %w", p.sabe, errors.Join(fallos...))
 }
 
-// bajar deja en el disco lo que haya en una dirección, si es justo ese contenido. No se sabe cuánto ocupa: hay un tope, y quien va a gotas no cuenta.
-func (q *Custodia) bajar(ctx context.Context, u, sha, destino string) error {
-	ctx, fin := context.WithCancel(ctx)
-	defer fin()
-	vigia := time.AfterFunc(time.Minute, fin)
-	defer vigia.Stop()
-	r, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return err
-	}
-	x, err := q.c.HTTP.Do(r)
-	if err != nil {
-		return err
-	}
-	defer x.Body.Close()
-	if x.StatusCode != http.StatusOK {
-		return fmt.Errorf("contesta %d", x.StatusCode)
-	}
+// bajar deja en el disco lo que tenga ese sha256, lo dé quien lo dé. Si se corta, la vez siguiente sigue por donde iba.
+func (q *Custodia) bajar(ctx context.Context, sitios []string, sha, destino string) error {
 	if n, err := descarga.Libre(q.c.Dir); err == nil && n < aprendido.MaxBytes+512<<20 {
 		return fmt.Errorf("al disco le quedan %s", descarga.Tamano(int64(min(n, 1<<62))))
 	}
-	f, err := os.Create(destino + ".tmp")
+	if q.c.Bajar == nil {
+		_, err := descarga.PorSha(ctx, q.c.HTTP, q.c.Dir, filepath.Base(destino), sha, aprendido.MaxBytes, sitios, nil)
+		return err
+	}
+	ruta, err := q.c.Bajar(ctx, sha, sitios)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	h, trozo, van, t0 := sha256.New(), make([]byte, 256<<10), int64(0), time.Now()
-	for {
-		n, err := x.Body.Read(trozo)
-		if van += int64(n); van > aprendido.MaxBytes {
-			return errors.New("contesta con demasiado")
-		}
-		h.Write(trozo[:n])
-		if _, e := f.Write(trozo[:n]); e != nil {
-			return e
-		}
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return err
-		}
-		if time.Since(t0) > time.Minute+time.Duration(van/ritmo)*time.Second {
-			return errors.New("va demasiado despacio")
-		}
-		vigia.Reset(time.Minute)
+	if os.Link(ruta, destino) == nil {
+		return nil
 	}
-	if hex.EncodeToString(h.Sum(nil)) != sha {
-		return errors.New("lo que se recibe no es ese fichero: su sha256 es otro")
+	b, err := os.ReadFile(ruta)
+	if err == nil && sobre.ID(b) != sha {
+		err = errors.New("lo que se ha bajado no es ese fichero")
 	}
-	if err := f.Close(); err != nil {
+	if err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), destino)
+	return escribir(destino, b)
 }
 
 // limpiar borra lo que lleva un tiempo sin hacer falta, y antes si no cabe todo. Se espera por si solo es que ahora no se consigue saber.

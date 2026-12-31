@@ -203,8 +203,9 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
   otra se pasa sola. Lo que hizo a solas la mitad pequeña se pierde, y se dice.
   Lo mismo deciden los puestos que pagan (`premios/ramas.py`), y ninguno deja sola la suya si hace más de 30 apuntes que se separaron.
 - **Los repasos los sortea el azar que sale después** de cerrar el paso (15 s después, `margen`), y también quién los hace: la mesa no elige ni los ofrece, cada equipo mira en la cadena los suyos. Vale el
-  del primero del sorteo; a los dos pasos, también el del segundo. Si uno no cuadra, quién desempata sale de otro sorteo, y nadie queda fuera con un solo voto en contra. Uno como mínimo por cuenta, y nunca
-  más de nueve aportes seguidos sin repasar.
+  del primero del sorteo; a los dos pasos, también el del segundo. Si uno no cuadra, quién desempata sale de otro sorteo, y nadie queda fuera con un solo voto en contra. Le toca a uno
+  de cada dos a suertes, y siempre a lo primero de una cuenta y al que haría que lo suyo sin repasar pasara de lo repasado y bueno (`relevo.sin_repasar`), contado en las fichas que enseñan: es lo que se paga.
+  Esas fichas las cuenta la mesa en lo que escribió el equipo, van en el apunte (`fichas`), y las demás mesas y quien paga las cuentan otra vez.
 - **Al final solo se repasa.** En los tres últimos pasos de una carrera con hora de acabar (`relevo.hasta` o `minutos`) no entra ningún aporte nuevo: ni la mesa los reparte ni un apunte que los lleve vale
   (`Cadena.solo_repasos`). Lo que entrara entonces no daría tiempo a repasarlo, y lo que nadie ha podido repasar no se paga ([premios](../premios/LEEME.md), «La semana»). Cada equipo sabe cuánto le queda para que lo
   suyo valga (`Cadena.para_trabajar`), y no empieza lo que no llegaría a tiempo. Y los pasos siguen corriendo, aunque no llegue trabajo, mientras quede algo por sortear o repasar.
@@ -235,6 +236,7 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
   las que no mueven nada; y a quien va a menos de 50 KB por segundo se le corta.
 - Quien tuviera la mayoría del trabajo comprobado en algún momento, pasados los diez primeros pasos, puede escribir después otra rama desde allí. Engaña a quien llega de nuevas y solo le pregunta a él, y a
   todos si la enseña antes de que pasen 30 apuntes. Quien lo ha visto pasar no le sigue después: ninguna mesa, equipo ni puesto deja sola una rama en la que ha visto más de 30.
+- Una mesa que abre su carrera y no publica nunca un sorteo no se puede quitar: nadie tiene nada comprobado. Las demás dejan de seguirla, y lo que no se sortea no se paga: hay que dejarla y abrir otra.
 - Si la mesa que abre se apaga en los primeros pasos, la releva quien ya tenga algo comprobado, aunque sea una sola cuenta y acabe de llegar. Los demás pueden seguir con ella o abrir otra carrera.
 - Lo que admite una mesa, lo que se apunta y lo que pagan los puestos pasa por las mismas funciones (`cadena.leer_respuestas`, `leer_repaso`, `leer_apunte`), con los topes de los puestos, y los mensajes
   solo valen escritos como los escribe `cuentas.sellar`. Lo que esté mal dentro de un aporte le cuesta a quien lo firmó, y a nadie más.
@@ -253,6 +255,8 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
 - **Quien manda puede hacer esperar a cuentas sin historia** sin que quede prueba, porque a ellas se les puede decir «espera tu turno». Y quien tenga cuentas en cientos de redes puede retrasar a los nuevos.
 - Quien tenga mesas en muchas redes distintas, y todas contesten a gotas, puede alargar hasta un tercio de `calla` cada vuelta de los equipos y de las mesas que siguen.
 - Una mesa puede tener abiertas muchas conexiones de quien mande a gotas: hay plazo para lo que se pregunta, pero no un tope de conexiones a la vez.
+- `cadena comprobar` sale con 1 si la carrera no cuadra, y con 3 si es este ordenador el que no puede saberlo: falta el corrector, la memoria o el disco, no saca buena ni la solución de cada tarea, o
+  le salen falsos más de la mitad de los aportes que otros equipos repasaron enteros y dieron por buenos. Entonces no dice que nadie mienta, y el puesto no firma esa semana hasta que se arregle.
 - El azar que publica la que manda lo comprueban las mesas que siguen, contra drand. `cadena comprobar` y `premios.ramas`, que trabajan sin red, contra el que les den con `--azar-de` ({ronda: azar}, con
   su firma ya comprobada). Si falta alguna ronda, no dan nada por bueno: salen con 7 y dicen cuáles.
 - La clave de cobro está en la máquina que trabaja. En una alquilada, mejor una cuenta solo para eso.

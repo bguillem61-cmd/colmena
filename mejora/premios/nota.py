@@ -51,6 +51,7 @@ def cuenta(carpeta: Path, ronda: int | None = None, azar: str = "", ensayo=False
     pide(sha256_fichero(carpeta / "tareas.json") == m["tareas_sha256"], "tareas.json no es el del examen")
     suyas = Path(__file__).resolve().parents[1] / "datos" / "grande" / "elegidas.json"
     pide(ensayo or not m.get("ensayo") and not m.get("inventado") and suyas.exists() and sha256_fichero(suyas) == m["tareas_sha256"], "es un ensayo, o no examina de lo que se practica")
+    gim.funciona(f["ej"] for f in leer_jsonl(carpeta / "examen-grande.jsonl") if f["b"] == "P")  # si aquí no se puede corregir, no es que la nota no salga
     # Las preguntas de la parte P, fabricadas otra vez: cada parte sale por separado del mismo azar.
     otra = eg.examen(bytes.fromhex(m["azar"]), gim.leer_tareas(carpeta / "tareas.json"), {"P": m["cuantas"]["P"], "R": 0, "E": 0, "N": 0}, 1)
     pide(otra == [f for f in leer_jsonl(carpeta / "examen-grande.jsonl") if f["b"] == "P"], "las preguntas no son las que salen de esa ronda")
@@ -127,9 +128,12 @@ def main() -> int:
               f"Publica en {a.donde} los tres ficheros de {a.salida}, con esos mismos nombres, y pide a los puestos que la aprueben: red silla accion redactar nota --nota {a.salida / 'nota.json'} --direccion "
               f"{a.donde.rstrip('/')}/nota.json --motivo …")
         return 0
-    except (NoSale, OSError, KeyError, TypeError, ValueError) as e:
+    except (NoSale, KeyError, TypeError, ValueError) as e:
         print(f"NO SALE: {e if isinstance(e, NoSale) else f'{type(e).__name__} {e}'}", file=sys.stderr)
         return 1
+    except (ImportError, MemoryError, OSError, RuntimeError) as e:  # no se sabe si sale: es cosa de este ordenador
+        print(f"NO PUEDO COMPROBARLA: {type(e).__name__} {e}", file=sys.stderr)
+        return 3
 
 
 if __name__ == "__main__":

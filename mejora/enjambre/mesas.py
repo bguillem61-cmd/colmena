@@ -339,8 +339,8 @@ class PorDetras:
     def _pedir(self, f, h: dict, vale) -> None:
         try:
             r = f(h)
-        except FALLOS as e:
-            r = e
+        except Exception as e:  # noqa: BLE001  si se escapara uno, a esa mesa no se le volvería a pedir nada
+            r = e if isinstance(e, FALLOS) else OSError(f"{type(e).__name__} {e}")
         with self.ojo:
             self.pidiendo.discard(h["url"])
             self.hechas[h["url"]] = (vale, r)

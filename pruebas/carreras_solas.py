@@ -80,12 +80,18 @@ def red_nueva(d: Path, red: Path, serv: dict, man: dict, dia: int, ensenar: dict
     return sal
 
 
+def acaba_bien(x: Prueba) -> int:
+    print("\n" + ("TODO BIEN" if not x.mal else f"HAY {x.mal} COSAS MAL") + f" en {time.monotonic() - x.t0:.0f} s. Registros en {x.d}", flush=True)
+    return int(x.mal > 0)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--programa", type=Path, help="el programa ya hecho con -tags pruebas; si no se dice, se compila")
     p.add_argument("--dir", type=Path)
     p.add_argument("--dia", type=int, default=12, help="segundos de un DIA de los contratos; una semana son siete")
     p.add_argument("--grande", action="store_true", help="con la ficha del modelo grande y sin equipos: que se abra y se siga lo que se abrirá en la red de verdad. Baja 77 MB, y 120 más la primera vez")
+    p.add_argument("--perdida", action="store_true", help="dos minutos: el servidor que abre la carrera se va para siempre en el primer paso, cuando nadie puede relevarlo, y sale otra")
     a = p.parse_args()
     d = (a.dir or Path(f"/tmp/carreras-solas-{int(time.time())}")).resolve()
     d.mkdir(parents=True)
@@ -95,7 +101,7 @@ def main() -> int:
         subprocess.run(["go", "build", "-tags", "pruebas", "-o", red, "./cmd/red"], cwd=RAIZ, check=True)
     x = Prueba(d, red)
     try:
-        return grande(x) if a.grande else probar(x, a.dia)
+        return grande(x) if a.grande else probar(x, 42 if a.perdida else a.dia, a.perdida)
     finally:
         for q in [*x.ps.values(), *r.vivos]:
             if q.poll() is None:
@@ -155,8 +161,7 @@ def grande(x: Prueba) -> int:
     for s in u:
         x.ps[s].terminate()
     x.nota("se cierran en orden", not any(x.ps[s].wait(60) for s in u))
-    print("\n" + ("TODO BIEN" if not x.mal else f"HAY {x.mal} COSAS MAL") + f" en {time.monotonic() - x.t0:.0f} s. Registros en {d}", flush=True)
-    return int(x.mal > 0)
+    return acaba_bien(x)
 
 
 def leer(f: Path) -> bytes:
@@ -166,7 +171,23 @@ def leer(f: Path) -> bytes:
         return b""
 
 
-def probar(x: Prueba, dia: int) -> int:
+def se_pierde(x: Prueba, abre: str, otro: str, c1: dict, u: dict, juntas, con_trabajo) -> int:
+    """La que manda se va para siempre en los primeros pasos, sin trabajo comprobado de nadie: no hay relevo que valga (enjambre/cadena.py). La carrera se deja y sale otra."""
+    x.hasta("se cierra un paso, y el otro servidor lo tiene", lambda: mira(u[otro]).get("paso", 0) >= 1, 60, ["a", "b", "ana", "luis"])
+    x.ps[abre].kill()
+    x.ps[abre].wait()
+    comprobado = [n for n, q in mira(u[otro]).get("equipos", {}).items() if q.get("buenos")]
+    x.dice(f"SIGKILL al servidor {abre}, que la abrió, en el paso {mira(u[otro]).get('paso')}. No va a volver")
+    x.nota("no había trabajo comprobado de nadie", not comprobado, str(comprobado or ""))
+    t, siguen = time.monotonic(), [otro, "ana", "luis"]
+    c2 = x.hasta("el otro servidor la deja y abre otra", lambda: juntas([c1["id"]]), 150, siguen)
+    x.nota("la ha abierto un puesto suyo, y no antes del plazo en el que la otra podía volver", 45 < time.monotonic() - t, f"a los {time.monotonic() - t:.0f} s: {c2['id'][:12]}")
+    x.hasta("los dos equipos pasan a ella", lambda: con_trabajo(otro, 3), 120, siguen)
+    x.dice(f"ana y luis ya aportan en ella, a los {time.monotonic() - t:.0f} s")
+    return acaba_bien(x)
+
+
+def probar(x: Prueba, dia: int, perdida=False) -> int:
     d, red = x.d, x.red
     print(__doc__[__doc__.index("SIMULACIÓN"):].strip().replace("\n", " "), flush=True)
     er.modelo(d)
@@ -176,6 +197,7 @@ def probar(x: Prueba, dia: int) -> int:
     # Lo que la red ya ha aprendido: un añadido cualquiera para este modelo. Se baja del mismo sitio que el fichero del motor, con su sha256 por nombre.
     serie = json.loads((MEJORA / "datos/grande/de_serie.json").read_text())["ajustes"]
     aj = {k: ms.AJUSTES[k] for k in serie} | {k: v for k, v in er.AJUSTES.items() if k != "minutos"} | {"equipos_al_empezar": 1, "repasar_cada": 2, "copia_cada": 5}  # lo de serie es para el modelo grande
+    aj["lr"] = 3e-6  # cien veces menos que en otras pruebas: son dos carreras seguidas, y si el modelo minúsculo aprende de verdad lo acierta todo y ya no hay nada que repasar
     conf = json.loads((d / "base/config.json").read_text())
     from entrenar import modelos
     formas = {n: tuple(f) for n, f in modelos.tensores_peft(conf, "todo", 16).items()}
@@ -244,6 +266,8 @@ def probar(x: Prueba, dia: int) -> int:
     c1 = x.hasta("sale una carrera sola y la llevan los dos servidores", juntas, 90, todos)
     s1, n1 = puesto_de[c1["relevo"]["primera"]]
     x.dice(f"ha salido sola: {c1['id'][:12]}, la abre el puesto {n1 + 1} (servidor {s1}), y dura {c1['ajustes']['minutos'] * 60:.0f} s")
+    if perdida:
+        return se_pierde(x, s1, next(s for s in u if s != s1), c1, u, juntas, con_trabajo)
     x.nota("parte de lo que la red ya ha aprendido", c1.get("parte_de") == sabe and not c1.get("sigue_a"), sabe[:12] + "…")
     x.hasta("los dos equipos la encuentran y aportan", lambda: con_trabajo(s1), 90, todos)
     x.dice("ana y luis la han encontrado preguntando a las puertas, y ya aportan")
@@ -309,8 +333,7 @@ def probar(x: Prueba, dia: int) -> int:
     x.nota("al pedírselo, el servidor y los equipos se cierran en orden", not any(sale.values()), f"{sale}, {time.monotonic() - t:.0f} s")
     quedan = [y for n in todos for y in vivos(f"={d / n}")]
     x.nota("no queda nada vivo", not quedan, str(quedan or ""))
-    print("\n" + ("TODO BIEN" if not x.mal else f"HAY {x.mal} COSAS MAL") + f" en {time.monotonic() - x.t0:.0f} s. Registros en {d}", flush=True)
-    return int(x.mal > 0)
+    return acaba_bien(x)
 
 
 if __name__ == "__main__":

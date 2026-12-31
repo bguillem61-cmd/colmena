@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import http, { createServer } from "node:http";
+import https from "node:https";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1025,7 +1026,7 @@ test("programa: empezar, parar, razón de la pausa, 12 palabras, ajustes y chat 
 
 /** Espera a que algo sea verdad en el programa de mentira: con el ordenador cargado, una petición tarda. */
 const hasta = async (f, que) => {
-  for (let i = 0; !f(); i++) {
+  for (let i = 0; !(await f()); i++) {
     assert.ok(i < 100, que);
     await new Promise((r) => setTimeout(r, 50));
   }
@@ -1067,10 +1068,28 @@ test("programa: enseñar a la IA, con su aviso, su avance, la pausa y el borrado
     Object.assign(en, { fase: "aprendiendo", progreso: null, bajado: 31.4e9, carrera: { id: "a", paso: 41, aportes: 12, dentro: 11, repasos: 3, fichas: 90210 }, total: { carreras: 2, dentro: 54, repasos: 9, fichas: 1290210 } });
     await di(/Aprende de lo que le ha salido bien\.[\s\S]*Aportes que ya cuentan\s+54\s+Entregados, por contar\s+1\s+Repasos a otros\s+9\s+Trozos de palabra aprendidos\s+1\.290\.210$/);
     await p.waitForTimeout(100);
+    // La ficha de la IA: lo bajado para enseñar es lo mismo con lo que se contesta. Y mientras se enseña no habla de contestar.
+    const ficha = p.locator("section", { hasText: "La IA de este ordenador" }).last();
+    const enFicha = (que, no) => hasta(async () => que.test(await ficha.innerText()) && !no?.test(await ficha.innerText()), `la ficha no dice ${que}, o dice ${no}`);
+    Object.assign(prog.estado.modelo, { bytes: 38e6, listo: false, en_disco: 22.4e9 });
+    prog.estado.red.conectado = false;
+    await enFicha(/En el disco\s+22,4 GB[\s\S]*Red\s+Conectado/, /Aún no está|Velocidad|Tareas a la vez|al trabajar/);
+    // Con el modelo grande el programa no anuncia ninguna IA mejorada, y el ajuste no sale.
+    const mejorada = () => p.getByText("Usar en mis preguntas la IA mejorada").count();
+    assert.equal(await mejorada(), 1);
+    prog.estado.funciones = prog.estado.funciones.filter((x) => x !== "mejora");
+    await hasta(async () => !(await mejorada()), "el ajuste de la IA mejorada sigue ahí");
     await p.foto(`ensenar-aprendiendo-${n}`, { fullPage: true });
+    const ingles = await abrir(o, `${prog.url}/`, [prog.url, ...puertas]);
+    await ingles.locator("[lang=en]").first().click();
+    await hasta(async () => /On the disk\s+22\.4 GB[\s\S]*Network\s+Connected/.test(await ingles.locator("main").innerText()), "la ficha en inglés");
+    await ingles.foto(`ensenar-aprendiendo-en-${n}`, { fullPage: true });
+    assert.equal(await ingles.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "en inglés la página se sale por un lado");
+    await ingles.cerrar();
     // Pausa y sigue; el foco no se pierde al cambiar los botones.
     await caja.getByRole("button", { name: "Pausar" }).click();
     await di(/En pausa\.\s+La tarjeta queda libre[\s\S]*Seguir\s+Parar/);
+    await enFicha(/En el disco\s+22,4 GB[\s\S]*Velocidad[\s\S]*Tareas a la vez[\s\S]*Se conecta al trabajar/);
     await p.waitForFunction(() => document.activeElement?.closest("#ensenar") !== null, null, { timeout: 3000 });
     await caja.getByRole("button", { name: "Seguir" }).click();
     await di(/Pongo en marcha la IA en tu tarjeta\.\s+Tarda unos minutos\./);
@@ -1101,6 +1120,26 @@ test("programa: enseñar a la IA, con su aviso, su avance, la pausa y el borrado
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "la página se sale por un lado");
     await p.cerrar();
   }
+});
+
+test("programa: la página pregunta ella misma a las puertas con https, y dice que la red contesta", async () => {
+  await modos("normal", "normal");
+  const [clave, cert] = ["clave.pem", "cert.pem"].map((x) => join(carpeta, x));
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", clave, "-out", cert, "-subj", "/CN=localhost", "-days", "2"], { stdio: "ignore" });
+  // La puerta de mentira, detrás de un https que solo pasa lo que le piden.
+  const seguro = https.createServer({ key: readFileSync(clave), cert: readFileSync(cert) }, (q, r) => {
+    const x = http.request(`${puertas[0]}${q.url}`, { method: q.method, headers: { ...q.headers, host: new URL(puertas[0]).host } }, (y) => (r.writeHead(y.statusCode, y.headers), y.pipe(r)));
+    q.pipe(x);
+  });
+  programas.push({ cerrar: () => (seguro.closeAllConnections(), seguro.close()) });
+  await new Promise((bien) => seguro.listen(0, "localhost", bien));
+  const u = `https://localhost:${seguro.address().port}`;
+  const red = { ...(await (await fetch(`${puertas[0]}/v1/red`)).json()).red, puertas: [u] };
+  const prog = await nuevoPrograma(dist, red);
+  const p = await abrir({ ...MESA, ignoreHTTPSErrors: true }, `${prog.url}/`, [prog.url, u, ...puertas]);
+  await hasta(async () => /Conectado[\s\S]*1 de 1 servidores/.test(await p.locator("#linea").innerText()), "la línea de abajo no ve la puerta con https");
+  assert.ok(p.peticiones.some((r) => r.url() === `${u}/v1/estado`), "no la ha preguntado la página");
+  await p.cerrar();
 });
 
 test("programa: solo dice lo que es verdad cuando no se puede ayudar, y qué hacer", async () => {

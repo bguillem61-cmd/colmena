@@ -58,7 +58,9 @@ func (c *comprobadorFalso) comprobar(_ context.Context, carpeta string, desde, h
 
 func guarda(t *testing.T, c *comprobadorFalso, cambiar func(*Config)) *Guarda {
 	t.Helper()
-	cf := Config{Dir: filepath.Join(t.TempDir(), "carreras"), Local: true, Interesa: func(premios.Conf) bool { return true }, Cobra: func(common.Address) bool { return true }, Comprobar: c.comprobar, Cada: time.Nanosecond}
+	l := LimitesNormales
+	l.Libre = 0 // que no dependa del disco que le quede a esta máquina
+	cf := Config{Dir: filepath.Join(t.TempDir(), "carreras"), Limites: &l, Local: true, Interesa: func(premios.Conf) bool { return true }, Cobra: func(common.Address) bool { return true }, Comprobar: c.comprobar, Cada: time.Nanosecond}
 	if cambiar != nil {
 		cambiar(&cf)
 	}

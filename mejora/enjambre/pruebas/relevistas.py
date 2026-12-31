@@ -19,6 +19,7 @@ from enjambre import registros as rg
 from enjambre import relevo as rl
 from entrenar import formatos as fo
 
+rl.POCO = 0  # que lo que pase en una prueba no dependa del disco que le quede a este ordenador
 RAPIDO = {"azar": "falso:pruebas:0.2", "calla": 1.0, "turno": 1.0, "espera_larga": 6.0, "local": "si", "por_red": 99, "nuevas": 8, "margen": 0.0, "joven": 0}
 
 
@@ -67,6 +68,11 @@ def corregir(_ejercicio, texto):
     """El corrector de estas pruebas: vale la primera respuesta de cada ejercicio, que es la que lleva la ficha 0 en tercer lugar."""
     bien = len(texto) == 4 and texto[2] == chr(0xE000)
     return SimpleNamespace(robusta=bien, limpia=True)
+
+
+def corregir_roto(_ejercicio, _texto):
+    """Como si al corrector le faltara algo y no lo dijera: nada está bien."""
+    return SimpleNamespace(robusta=False, limpia=True)
 
 
 def vocabulario(f):

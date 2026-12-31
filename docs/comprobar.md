@@ -16,6 +16,10 @@ Si esa época se pagó por enseñar a la IA, baja también los registros de esa 
 poner todas las notas. Para eso necesita un ordenador con Linux y procesador Intel o AMD de 64 bits, y la primera vez baja
 120 MB más. Si no puede comprobar esa parte, lo dice y no la da por buena.
 
+Si dice «COINCIDE CON OTRA LISTA DE ÁRBITROS», las cuentas salen de los trabajos firmados, pero tu programa y los puestos no tienen la misma lista de
+quién puede comprobar trabajos. La lista va en cada versión: actualiza el programa y repite. Si con la última sigue saliendo, no lo des por bueno hasta
+saber por qué cambió.
+
 Se puede hacer hasta 30 días después de que se cierre cada época. Luego los puestos borran los trabajos y guardan el resumen.
 
 Hay un segundo calculador escrito aparte, en Python y sin dependencias, en `pruebas/contable2.py`. Sirve para descubrir

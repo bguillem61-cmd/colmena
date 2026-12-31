@@ -215,6 +215,7 @@ type App struct {
 	sinIcono  bool
 	oficial   string        // manifiesto de la IA que usa ahora la red
 	faltan    int64         // bytes de la IA por bajar; 0 = ninguno o no se sabe
+	enDisco   int64         // lo que ocupa el modelo si ya está entero
 	abrirIA   chan struct{} // un solo arranque del motor a la vez
 
 	ens        *ensenando         // enseñando ahora; nil = no

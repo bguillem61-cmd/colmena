@@ -101,7 +101,7 @@ func correrComprobar(ctx context.Context, args []string) error {
 		b, err := json.Marshal(map[string]any{"epoca": r.Epoca, "estado": r.Estado, "coincide": r.Coincide, "recibos": r.Recibos, "repasos": r.Repasos,
 			"cuentas": r.Cuentas.Nodos, "fichas": r.Cuentas.Puntos, "u": r.Cuentas.Unidades.String(), "uso": r.Cuentas.Uso.String(),
 			"raiz": "0x" + hex.EncodeToString(r.Cuentas.Raiz[:]), "datos": hex.EncodeToString(r.Cuentas.Datos[:]), "en_cadena": "0x" + hex.EncodeToString(r.EnCadena[:]),
-			"olvidados": len(r.Olvidados), "avisos": r.Avisos, "detalle": r.Detalle, "ensenado": loEnsenado(r.Cuentas), "sin_mirar": r.SinMirar})
+			"olvidados": len(r.Olvidados), "avisos": r.Avisos, "detalle": r.Detalle, "ensenado": loEnsenado(r.Cuentas), "sin_mirar": r.SinMirar, "otra_lista": r.OtraLista})
 		if err != nil {
 			return err
 		}
@@ -120,6 +120,8 @@ func correrComprobar(ctx context.Context, args []string) error {
 			fmt.Println("COINCIDE. " + r.Detalle)
 		case r.Estado == asiento.CompAbierta:
 			fmt.Println("SIN COMPARAR. " + r.Detalle)
+		case len(r.OtraLista) > 0:
+			fmt.Println("COINCIDE CON OTRA LISTA DE ÁRBITROS. " + r.Detalle)
 		case r.SinMirar != "" && r.Cuentas.Raiz == r.EnCadena:
 			fmt.Println("COINCIDE EN PARTE. " + r.Detalle)
 		default:
@@ -131,6 +133,8 @@ func correrComprobar(ctx context.Context, args []string) error {
 		return nil
 	case r.Estado == asiento.CompAbierta:
 		return fmt.Errorf("la época %d todavía no está publicada", e)
+	case len(r.OtraLista) > 0:
+		return fmt.Errorf("época %d: coincide, pero con otra lista de árbitros que la de este programa", e)
 	case r.SinMirar != "" && r.Cuentas.Raiz == r.EnCadena:
 		return fmt.Errorf("época %d: falta por comprobar lo que se pagó por enseñar", e)
 	}
@@ -387,7 +391,7 @@ func comprobarCuentas(ctx context.Context, red perfil.Red, epoca *uint32) (app.R
 	if err != nil {
 		return app.ResultadoCuentas{}, err
 	}
-	if r.SinMirar != "" && r.Cuentas.Raiz == r.EnCadena { // no es que no coincida: es que aquí no se puede saber
+	if r.SinMirar != "" && r.Cuentas.Raiz == r.EnCadena || len(r.OtraLista) > 0 { // no es que no coincida: es que aquí no se puede saber
 		return app.ResultadoCuentas{}, errors.New(r.Detalle)
 	}
 	return app.ResultadoCuentas{Epoca: e, Coincide: r.Coincide, Recibos: r.Recibos, Cuentas: r.Cuentas.Nodos, Detalle: r.Detalle}, nil

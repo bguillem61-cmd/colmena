@@ -252,8 +252,16 @@ func TestLosPuestosFirmanSolosLaMejoraQueLoCumpleTodo(t *testing.T) {
 	firma := func(p *Mesa, a Accion) bool { return p.apunte(Texto(m.id(a))).Firma != "" }
 
 	p := mesa(0)
+	var avisos []string
+	p.c.NoFirma = func(id, que string, porque error) { avisos = append(avisos, id+" "+que+": "+porque.Error()) }
 	_, err = p.Vuelta(ctx, solas(conOtroFactor, sinNota, muyTarde), true)
 	ok(t, err)
+	clear(p.reintent) // que lo intente otra vez ya
+	_, err = p.Vuelta(ctx, solas(conOtroFactor, sinNota, muyTarde), true)
+	ok(t, err)
+	if len(avisos) != 3 || !strings.Contains(strings.Join(avisos, "\n"), "eso no lo ha examinado nadie") {
+		t.Errorf("de cada una se avisa una vez, con su motivo: %q", avisos)
+	}
 	if firma(p, conOtroFactor) || firma(p, sinNota) || firma(p, muyTarde) {
 		t.Fatal("firma sola algo que no cumple")
 	}

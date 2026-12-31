@@ -140,9 +140,9 @@ func (a *Azares) podar() {
 }
 
 // correrConAzar lanza el programa que comprueba dándole el azar público que pida. La primera vez no se sabe qué rondas quiere: lo dice él.
-func (e Entorno) correrConAzar(ctx context.Context, destino any, no string, que error, a ...string) error {
+func (e Entorno) correrConAzar(ctx context.Context, fila chan struct{}, destino any, no string, que error, a ...string) error {
 	if e.Azares == nil {
-		return e.correr(ctx, destino, no, que, a...)
+		return e.correr(ctx, fila, destino, no, que, a...)
 	}
 	f, err := os.CreateTemp("", "azar-")
 	if err != nil {
@@ -161,7 +161,7 @@ func (e Entorno) correrConAzar(ctx context.Context, destino any, no string, que 
 		if err := os.WriteFile(f.Name(), b, 0o600); err != nil {
 			return err
 		}
-		err = e.correr(ctx, destino, no, que, append(slices.Clone(a), "--azar-de", f.Name())...)
+		err = e.correr(ctx, fila, destino, no, que, append(slices.Clone(a), "--azar-de", f.Name())...)
 		var falta errFaltaAzar
 		if !errors.As(err, &falta) {
 			return err

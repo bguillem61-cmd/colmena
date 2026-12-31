@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -10,6 +12,7 @@ import (
 	"time"
 
 	"colmena/interno/ensenar"
+	"colmena/interno/perfil"
 )
 
 // ensenanteDePrueba hace como que enseña: pide la tarjeta, se pone a trabajar y, al pararlo, tarda un poco en entregar.
@@ -271,4 +274,44 @@ func (a *App) abierta() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.reparto != nil
+}
+
+// Lo que baja quien enseña es el mismo modelo con el que se contesta: la ficha de la IA lo dice en cuanto está, sin volver a abrir el programa.
+func TestSeVeLoQueSeHaBajadoParaEnsenar(t *testing.T) {
+	dir, man := t.TempDir(), manifiestoDePrueba()
+	man.Motor, man.Modelo.Bytes = "", 1000
+	ruta := filepath.Join(dir, "modelos", man.Modelo.Archivo)
+	m := montarEnsenar(t, dir, func(c *Config, _ *conEnsenar) {
+		c.IA = &IALocal{Datos: dir, Dentro: [][]byte{jsonDe(man)}, Carpeta: t.TempDir()}
+		nuevo := c.Ensenar.Nuevo
+		c.Ensenar.Nuevo = func(antes func(context.Context) error) (Ensenante, error) {
+			return nuevo(func(ctx context.Context) error { // baja el modelo, y no el motor de contestar
+				if err := errors.Join(os.MkdirAll(filepath.Dir(ruta), 0o755), os.WriteFile(ruta, make([]byte, 1000), 0o644)); err != nil {
+					return err
+				}
+				return antes(ctx)
+			})
+		}
+	})
+	if e := m.estado(); e.Modelo == nil || e.Modelo.EnDisco != 0 || e.Modelo.Listo {
+		t.Fatalf("aún no hay nada: %s", jsonDe(e.Modelo))
+	}
+	if f := m.manda("/local/ensenar/empezar", `{"acepta":"2026-12-30"}`); f != "" {
+		t.Fatal(f)
+	}
+	if e := m.montaje.hasta("lo bajado", func(e Estado) bool { return e.Modelo.EnDisco == 1000 }); e.Modelo.Listo {
+		t.Error("para contestar le falta el motor")
+	}
+}
+
+// La página solo puede preguntar por https, menos a las puertas de una red de prueba que no lo usen: sin eso, dice que la red no contesta.
+func TestAQuienPuedePreguntarLaPagina(t *testing.T) {
+	con := func(l ...string) string { return politicaPara(&perfil.Red{Puertas: l}) }
+	if con("https://uno.ejemplo", "https://dos.ejemplo") != politica || politicaPara(nil) != politica {
+		t.Error("con https no cambia nada")
+	}
+	p := con("https://uno.ejemplo", "http://1.2.3.4:8080/", "http://x.ejemplo; script-src *", "http://a b", "http://*")
+	if strings.Replace(politica, "'self' https:", "'self' http://1.2.3.4:8080 https:", 1) != p {
+		t.Error(p)
+	}
 }

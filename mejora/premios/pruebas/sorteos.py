@@ -27,7 +27,7 @@ class Testigo(ca.Cadena):
 
     def __init__(self, conf):
         super().__init__(conf)
-        self.tocados, self.sorteados = set(), {}
+        self.tocados, self.sorteados, self.llenos = set(), {}, 0
 
     def _quienes(self, azar, que, menos):
         if " " not in que:  # con un espacio, es quién desempata
@@ -37,6 +37,11 @@ class Testigo(ca.Cadena):
     def sortear(self, valores):
         antes = list(self.sin_sortear)
         super().sortear(valores)
+        if self.tasada:  # ninguna cuenta lleva librado más de lo que se le puede pagar, y a alguien le ha tocado solo por eso
+            assert all(q["sin"] <= self.r["sin_repasar"] * q["visto"] for q in self.cuentas.values())
+            azar = dict(valores)
+            self.llenos += sum(x["id"] in self.juicios and not raro and self.cuentas[x["cuenta"]]["buenos"] > 0 and not self.cuentas[x["cuenta"]]["debe"] and int(ca.suerte(azar[ronda], "repaso", x["id"])[:13], 16) >= self.repasa * 16**13
+                               for ronda, x, raro in antes[:len(antes) - len(self.sin_sortear)] if "desempate" not in x)
         self.sorteados |= {x["id"]: self.paso for _, x, _ in antes[:len(antes) - len(self.sin_sortear)] if "desempate" not in x and not self.fuera(x["cuenta"])}
 
 
@@ -47,7 +52,8 @@ def inventa(semilla):
     conf = {"nombre": "x", "azar": "ab" * 32, "banco": h("b"), "manifiesto": h("m"), "ejercicios": 10**6, "origen": "pruebas", "carreras": [], "extras": {}, "formas": {"a": [1]},
             "ajustes": {"respuestas": 2, "max_fichas": 9, "minutos": 0, "segundos": 1, "pasos_max": 0, "huecos": 64, "repetir": "si", "atraso": r.randint(1, 3), "repasar": r.choice([0.1, 0.3, 0.6]),
                         "repasar_cada": r.choice([0, 0, 0, 2, 10])},
-            "relevo": {"primera": cs[0], "desde": 1_798_000_000_000, "azar": "falso:x:1"} | ({"repaso_plazo": r.randint(0, 4)} if r.random() < 0.6 else {})}
+            "relevo": {"primera": cs[0], "desde": 1_798_000_000_000, "azar": "falso:x:1"} | ({"repaso_plazo": r.randint(0, 4)} if r.random() < 0.6 else {})
+            | ({"sin_repasar": r.choice([1, 1, 1, 3])} if r.random() < 0.7 else {})}  # las de antes de esa regla no lo traen
     conf["id"] = semana.huella(conf)
     cad, n, pasa, vago = Testigo(conf), 0, set(), r.random()
     ms = conf["relevo"]["desde"]
@@ -87,6 +93,7 @@ def inventa(semilla):
                 continue
             i = h(semilla, q, n)
             x = {"id": i, "cuenta": q, "nombre": ca.nombre_de(paso, q, ms, i), "f": "0x", "paso": p, "js": js, "mv": cad.mandato, "posiciones": 5, "utiles": r.randint(0, len(js)), "resp": h("r", i), "ms": ms}
+            x |= {"fichas": x["utiles"] and r.choice([r.randint(1, 60), r.randint(1, 900)])} if cad.tasada else {}
             espera.append(x) if d.a_prueba(q) else aportes.append(con(x))
         c = {"v": 1, "carrera": conf["id"], "mandato": cad.mandato, "paso": paso, "anterior": cad.ultimo, "ms": ms, "segundos": 1.0, "usados": cad.usados + 1.0, "azar": azar, "ronda": ronda, "repasos": repasos,
              "fuera": fuera, "aportes": aportes, "espera": espera, "base": cad.base, "repartidos": 64, "lr": 0.1, "k": 1.0, "norma": 1.0, "cambio": h("c"), "huella": h("h", paso), "fin": False}
@@ -94,7 +101,8 @@ def inventa(semilla):
         debian = {k for k, x in cad.cuentas.items() if x["debe"]}
         cad.comprobar(e)
         cad.sumar(e)
-        pasa |= {"nueve seguidos sin que le toque"} if any(x["sin"] >= ca.SEGUIDOS for x in cad.cuentas.values()) else set()
+        pasa |= {"nueve seguidos sin que le toque"} if not cad.tasada and any(x["sin"] >= ca.SEGUIDOS for x in cad.cuentas.values()) else set()
+        pasa |= {"repaso seguro por lo que lleva librado"} if cad.llenos else set()
         pasa |= {"un repaso que no hace nadie"} if {k for k, x in cad.cuentas.items() if x["debe"]} - debian else set()
     return conf, cad.es, {i for i, en in cad.sorteados.items() if i not in cad.tocados and en + ca.RESPIRO < cad.paso}, pasa
 

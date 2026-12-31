@@ -266,10 +266,13 @@ dice qué aportes entran, qué dijeron los repasos, a quién se echa y, de cada 
 **Qué cuenta en la época `e`.** Los pasos cerrados en ella: los apuntes con `inicio(e) ≤ ms/1000 < inicio(e+1)`. Los repasos y las expulsiones cuentan hasta `ultimo`, que es el último apunte de antes de
 `inicio(e+1) + 10 DIA`, cuando se cierra también la entrega de lo demás: así se paga con lo que se supo después, y en los otros 20 DIA los puestos tienen tiempo de juntarlo y comprobarlo.
 
-**Unidades de una cuenta.** `B + min(S, 9·B)`, con `B` las fichas que enseñan de sus aportes repasados y buenos y `S` las de los que no hacía falta repasar (`mejora/premios/LEEME.md`, reglas 1 a 4). `T` es la suma.
+**Unidades de una cuenta.** `B + min(S, B)`, con `B` las fichas que enseñan de sus aportes repasados y buenos y `S` las de los que no hacía falta repasar (`mejora/premios/LEEME.md`, reglas 1 a 4). `T` es la suma.
 En `S` solo entra un aporte sin repasar si la cadena, hasta `ultimo`, lleva ya el azar de su sorteo, no le tocó y después del apunte con ese azar hay al menos dos pasos más. Si no, vale cero, igual que si le tocó y
 nadie lo repasó: lo inventado en los últimos pasos se pagaría sin riesgo, porque no daría tiempo a que uno dijera que no cuadra y otro lo confirmara. El sorteo es el de la carrera, en el orden de la cadena: le toca si su número (los 52 primeros bits de `SHA-256("rv1/enjambre/suerte\n" ‖ azar ‖ "\nrepaso\n" ‖ id)`) es
-menor que `repasar · 2^52`, si su peso va recortado, si la cuenta no tiene nada repasado y bueno (o se le pasó el plazo a un repaso) y no espera otro, o si lleva nueve seguidos sin que le toque.
+menor que `repasar · 2^52`, si su peso va recortado, si la cuenta no tiene nada repasado y bueno (o se le pasó el plazo a un repaso) y no espera otro, o si `s + f > relevo.sin_repasar · b`: `f` son las fichas que enseña ese aporte, `b` las de los suyos que otro repasó y dio por buenos hasta ese momento, y `s` las de los suyos a los
+que ya les salió el sorteo y no les tocó. Así `S` no pasa de `B` y quien trabaja cobra todo lo que hace; y quien inventa se juega siempre tanto como puede ganar. `f` la cuenta la mesa en lo que escribió el equipo y va en el
+apunte (`fichas`). Un aporte que no pesa nada cuenta cero, y el de un recién llegado se cuenta una vez, cuando llega. Quien paga las vuelve a contar: **si un apunte dice otras fichas, ese aporte vale cero.** Las carreras
+cuyos ajustes no traen `relevo.sin_repasar`, que son las de antes de esta regla, tienen en vez de eso la de como mucho nueve seguidos sin que toque, y se pagan con el mismo `min(S, B)`.
 Vale cero todo lo de quien la carrera haya echado, y todo lo de esa semana de quien pusiera alguna nota que no es la del corrector. No cuentan las cuentas de la empresa ni, en una prueba cerrada, las que no
 están en su lista. `M` son las milésimas de punto que mejoró el modelo según la nota de la semana, entre 0 y 10.000; sin nota, 0.
 

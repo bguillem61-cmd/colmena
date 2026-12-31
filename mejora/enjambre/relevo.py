@@ -133,10 +133,10 @@ def abrir_aporte(cad: ca.Cadena, b: bytes, f: str) -> tuple[str, dict, bytes, in
         raise e if isinstance(e, Falsa) else Falsa(f"aporte mal hecho: {type(e).__name__}") from None
 
 
-def entrada(ident: str, f: str, cab: dict, mv: int, utiles: int, nombre: str) -> dict:
+def entrada(cad: ca.Cadena, ident: str, f: str, cab: dict, mv: int, utiles: int, nombre: str) -> dict:
     """Lo que se dice de un aporte en la cadena. `resp`: el resumen de sus respuestas como quedan en el disco, para poder comprobarlas sin el gradiente (cadena.comprobar_carpeta)."""
     return {"id": ident, "cuenta": cab["equipo"], "nombre": nombre, "f": f, "paso": cab["paso"], "js": [h["j"] for h in cab["huecos"]], "mv": mv, "posiciones": cab["posiciones"], "utiles": utiles,
-            "resp": cu.sha(respuestas(cab).encode()), "ms": cab["ms"]}
+            "resp": cu.sha(respuestas(cab).encode()), "ms": cab["ms"]} | ({"fichas": ca.fichas_que_ensenan(cab)} if cad.tasada else {})
 
 
 def respuestas(cab: dict) -> str:
@@ -156,7 +156,7 @@ def pega(cad: ca.Cadena, ruta: str, f: str, b: bytes) -> str:
         ident, cab, _, mv, utiles = abrir_aporte(cad, b, f)
     except (Falsa, KeyError, TypeError, ValueError, RecursionError) as e:
         return str(e) or type(e).__name__
-    q, p, x = cab["equipo"], cab["paso"], entrada(ident, f, cab, mv, utiles, "")
+    q, p, x = cab["equipo"], cab["paso"], entrada(cad, ident, f, cab, mv, utiles, "")
     if ident in cad.ids or cad.fuera(q):
         return cad.fuera(q) or "ya está en la cadena"
     if cad.solo_repasos:
@@ -312,7 +312,7 @@ class MesaRelevo(ms.Mesa):
                     ident, cab, carga, mv, utiles = abrir_aporte(self.cad, b, y["f"])
                 except Falsa:
                     continue
-                self.aportes.append(self._medir(ligera(cab, utiles), carga, y["nombre"]) | {"suyo": entrada(ident, y["f"], cab, mv, utiles, y["nombre"])})
+                self.aportes.append(self._medir(ligera(cab, utiles), carga, y["nombre"]) | {"suyo": entrada(self.cad, ident, y["f"], cab, mv, utiles, y["nombre"])})
                 self.abiertos[y["id"]] = f
                 self._hechos(cab["paso"], [h["j"] for h in cab["huecos"]])
         apuntados = {x["id"] for e in self.cad.es if e.tipo == "paso" for x in e.c["repasos"]}
@@ -643,7 +643,7 @@ class MesaRelevo(ms.Mesa):
         d.sortear(c["azar"])
         for x in c["aportes"] + c["espera"]:
             ident, cab, carga, mv, utiles = abrir_aporte(self.cad, (self.dir / "aportes" / x["nombre"]).read_bytes(), x["f"])
-            pide(entrada(ident, x["f"], cab, mv, utiles, x["nombre"]) == {k: v for k, v in x.items() if k not in ("peso", "factor")}, f"el aporte {x['nombre']} no es como dice")
+            pide(entrada(self.cad, ident, x["f"], cab, mv, utiles, x["nombre"]) == {k: v for k, v in x.items() if k not in ("peso", "factor")}, f"el aporte {x['nombre']} no es como dice")
             cabs[ident] = cab = ligera(cab, utiles)
             if x in c["aportes"]:
                 entran.append((x, self._medir(cab, carga, x["nombre"])))
@@ -714,7 +714,7 @@ class MesaRelevo(ms.Mesa):
             try:
                 ca.leer_entrada(y)
                 ident, cab, _, mv, utiles = abrir_aporte(self.cad, (self.dir / "aportes" / y["nombre"]).read_bytes(), y["f"])
-                pide(entrada(ident, y["f"], cab, mv, utiles, y["nombre"]) == y, "no es como lo apunté")
+                pide(entrada(self.cad, ident, y["f"], cab, mv, utiles, y["nombre"]) == y, "no es como lo apunté")
             except Exception as e:  # noqa: BLE001  sea lo que sea, ese no
                 malos.append((x, f"{type(e).__name__} {e}"))
         if not malos and self.fallos > 2:
@@ -908,7 +908,7 @@ class MesaRelevo(ms.Mesa):
                 raise No(409, f"tarde: {ACABA} y va por el {self.paso}")
             if cab["ms"] > 1000 * (time.time() + ADELANTO):  # el sorteo de su repaso tiene que salir después de que lo firme
                 raise No(425, f"la hora de tu ordenador va {cab['ms'] / 1000 - time.time():.0f} s por delante de la mía")
-            y = entrada(ident, f, cab, mv, utiles, "")
+            y = entrada(self.cad, ident, f, cab, mv, utiles, "")
             hs = self.cad.huecos_de(y)
             if hs & self.cad.gastados or any(hs & self.cad.huecos_de(z["suyo"]) for z in self.aportes):
                 raise No(409, "esos huecos ya están hechos")

@@ -3,6 +3,7 @@ package falsa
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/ecdsa"
 	"encoding/json"
 	"fmt"
@@ -35,6 +36,7 @@ type Carrera struct {
 	numero int
 	ficha  int
 	lineas [][]byte
+	tasada bool
 }
 
 // Aporte es lo que entrega un equipo en un paso: un ejercicio con dos respuestas, una bien y otra mal, de Fichas entre las dos.
@@ -42,6 +44,7 @@ type Aporte struct {
 	Quien  *ecdsa.PrivateKey
 	Fichas int
 	Por    *ecdsa.PrivateKey // quién lo repasa en el mismo apunte, y le cuadra; nil = nadie
+	Dice   int               // las fichas que apunta la mesa, si no son esas; solo en una carrera Tasada
 }
 
 func debe[T any](x T, err error) T {
@@ -80,6 +83,13 @@ func (c *Carrera) Tras(donde, nombre string, abre *ecdsa.PrivateKey, pasos int) 
 
 func (c *Carrera) huella(pasos int) string {
 	return sobre.ID(fmt.Appendf(nil, "%s hasta %d", c.ID, pasos))
+}
+
+// Tasada crea una de las que dicen en cada apunte cuántas fichas enseña cada aporte.
+func Tasada(donde, nombre string, abre *ecdsa.PrivateKey) *Carrera {
+	c := nueva(donde, nombre, abre, mapa{"relevo": mapa{"primera": dir(abre), "desde": 1, "sin_repasar": 1}})
+	c.tasada = true
+	return c
 }
 
 func nueva(donde, nombre string, abre *ecdsa.PrivateKey, mas mapa) *Carrera {
@@ -168,7 +178,11 @@ func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.Priv
 		if err := os.WriteFile(filepath.Join(c.Dir, premios.DRespuestas, n+".json"), b, 0o644); err != nil {
 			panic(err)
 		}
-		xs = append(xs, mapa{"id": id, "cuenta": q, "nombre": n + ".sobre", "f": "0x", "paso": c.paso, "js": []int{c.numero}, "mv": 0, "posiciones": 1, "utiles": 1, "ms": ms, "resp": sobre.ID(b), "peso": 1, "factor": 1})
+		x := mapa{"id": id, "cuenta": q, "nombre": n + ".sobre", "f": "0x", "paso": c.paso, "js": []int{c.numero}, "mv": 0, "posiciones": 1, "utiles": 1, "ms": ms, "resp": sobre.ID(b), "peso": 1, "factor": 1}
+		if c.tasada {
+			x["fichas"] = cmp.Or(a.Dice, a.Fichas)
+		}
+		xs = append(xs, x)
 		if a.Por != nil {
 			rs = append(rs, mapa{"de": id, "id": sobre.ID([]byte("repaso de " + id)), "por": dir(a.Por), "f": "0x", "bien": true, "coseno": 1, "razon": 1, "cambiadas": 0, "notas_iguales": 1})
 		}

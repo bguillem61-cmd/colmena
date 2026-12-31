@@ -3,10 +3,12 @@ package libro
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"runtime"
 	"sync"
 	"sync/atomic"
 
+	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 )
 
@@ -45,6 +47,25 @@ func (r *Reglas) Comprobar(p Pieza) (Cerrado, error) {
 		return Cerrado{}, fmt.Errorf("no llega a %d acuses a tiempo (valen %d de %d)", tipos.Quorum, n, len(p.Final.Acuses))
 	}
 	return Cerrado{O: o, Ms: ms}, nil
+}
+
+// ComprobarConOtraLista mira una pieza que aquí no vale solo por quién es árbitro. La lista va en red.json, o sea, en cada versión del programa: la de los puestos
+// cuando la acusaron pudo ser otra. Los seis acuses dicen que ellos sí la admitieron. false = no es por eso, o tampoco vale así.
+func (r *Reglas) ComprobarConOtraLista(p Pieza, porque error) (Cerrado, bool) {
+	var e *Error
+	if !errors.As(porque, &e) || e.Codigo != "arbitro" {
+		return Cerrado{}, false
+	}
+	a, err := sobre.Abrir(p.Sobre, p.Sobre.T)
+	if err != nil {
+		return Cerrado{}, false
+	}
+	l := maps.Clone(r.arbitros)
+	if l[a.Quien] = !l[a.Quien]; !l[a.Quien] {
+		delete(l, a.Quien)
+	}
+	c, err := r.conArbitros(l).Comprobar(p)
+	return c, err == nil
 }
 
 // ComprobarTodas mira muchas piezas a la vez. malas explica las que no valen, por id.

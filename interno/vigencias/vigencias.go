@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -128,67 +129,102 @@ type Traer func(ctx context.Context, sha, donde string) ([]byte, error)
 
 const maxFichero = 256 << 20
 
-// DePuertas es la forma normal de traer. Da igual quién dé un fichero: solo vale el contenido exacto.
+// DePuertas trae de las puertas sin guardar nada. Da igual quién dé un fichero: solo vale el contenido exacto. Un programa que dure usa Bajadas, que sigue lo que se corta.
 func DePuertas(h *http.Client, puertas func() []string) Traer {
-	return DePuertasCon(h, puertas, maxFichero, 2*time.Minute, 4)
+	return (&Bajadas{HTTP: h, Puertas: puertas}).Traer
 }
 
 // impaciencia es lo que se espera a una puerta antes de pedírselo también a la siguiente. Es variable para probarlo sin esperar.
 var impaciencia = 3 * time.Second
 
-// DePuertasCon pide a cada puerta un fichero de hasta max bytes durante un plazo. Si una tarda empieza también con la siguiente, y así hasta
-// aLaVez: cualquiera puede apuntar en el Registro cientos de puertas que no contestan, y una detrás de otra no se acabaría nunca.
+// DePuertasCon pide a cada puerta un fichero de hasta max bytes durante un plazo, que tiene que bastar para bajarlo entero.
 func DePuertasCon(h *http.Client, puertas func() []string, max int64, plazo time.Duration, aLaVez int) Traer {
 	return func(ctx context.Context, sha, donde string) ([]byte, error) {
 		l := []string{donde}
 		if donde == "" {
-			l = nil
-			for _, p := range puertas() {
-				l = append(l, strings.TrimRight(p, "/")+"/v1/ficheros/"+sha)
-			}
+			l = EnPuertas(puertas(), sha)
 		}
-		ctx, fin := context.WithCancel(ctx)
-		defer fin()
-		type dado struct {
-			b   []byte
-			err error
+		return deVarios(ctx, h, l, sha, max, plazo, aLaVez, nil)
+	}
+}
+
+// deVarios lo pide en esas direcciones, por orden. Si una tarda empieza también con la siguiente, y así hasta aLaVez: cualquiera puede apuntar en el Registro cientos de
+// puertas que no contestan, y una detrás de otra no se acabaría nunca. grande se llama si alguna dice que ocupa más de max.
+func deVarios(ctx context.Context, h *http.Client, l []string, sha string, max int64, plazo time.Duration, aLaVez int, grande func()) ([]byte, error) {
+	ctx, fin := context.WithCancel(ctx)
+	defer fin()
+	type dado struct {
+		b   []byte
+		err error
+	}
+	llega, van := make(chan dado), 0
+	err := errors.New("no conozco ninguna puerta a la que pedírselo")
+	for len(l) > 0 || van > 0 {
+		var otra <-chan time.Time
+		if van == 0 {
+			otra = time.After(0)
+		} else if len(l) > 0 && van < aLaVez {
+			otra = time.After(impaciencia)
 		}
-		llega, van := make(chan dado), 0
-		err := errors.New("no conozco ninguna puerta a la que pedírselo")
-		for len(l) > 0 || van > 0 {
-			var otra <-chan time.Time
-			if van == 0 {
-				otra = time.After(0)
-			} else if len(l) > 0 && van < aLaVez {
-				otra = time.After(impaciencia)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case x := <-llega:
+			if x.err == nil {
+				return x.b, nil
 			}
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case x := <-llega:
-				if x.err == nil {
-					return x.b, nil
+			var g, antes errGrande
+			if van--; !errors.As(err, &antes) || errors.As(x.err, &g) {
+				err = x.err
+			}
+		case <-otra:
+			u := l[0]
+			l, van = l[1:], van+1
+			go func() {
+				c, fin := context.WithTimeout(ctx, plazo)
+				defer fin()
+				var x dado
+				if x.b, x.err = pedir(c, h, u, max); x.err == nil && sobre.ID(x.b) != sha {
+					x.err = errOtro
 				}
-				van, err = van-1, x.err
-			case <-otra:
-				u := l[0]
-				l, van = l[1:], van+1
-				go func() {
-					c, fin := context.WithTimeout(ctx, plazo)
-					defer fin()
-					var x dado
-					if _, x.err = enlace.Pedir(c, h, http.MethodGet, u, nil, &x.b, max); x.err == nil && sobre.ID(x.b) != sha {
-						x.err = errOtro
-					}
-					select {
-					case llega <- x:
-					case <-ctx.Done():
-					}
-				}()
-			}
+				var g errGrande
+				if errors.As(x.err, &g) && grande != nil {
+					grande()
+				}
+				select {
+				case llega <- x:
+				case <-ctx.Done():
+				}
+			}()
 		}
+	}
+	return nil, err
+}
+
+// pedir es una petición. Si lo que hay es más grande de lo que se admite no se baja.
+func pedir(ctx context.Context, h *http.Client, u string, max int64) ([]byte, error) {
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
 		return nil, err
 	}
+	x, err := h.Do(r)
+	if err != nil {
+		return nil, err
+	}
+	defer x.Body.Close()
+	if x.StatusCode >= 200 && x.StatusCode < 300 && x.ContentLength > max {
+		return nil, errGrande{x.ContentLength}
+	}
+	b, err := io.ReadAll(io.LimitReader(x.Body, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if x.StatusCode >= 200 && x.StatusCode < 300 && int64(len(b)) > max {
+		return nil, errGrande{int64(len(b))}
+	}
+	var o []byte
+	err = enlace.Interpretar(x.StatusCode, x.Header, b, &o)
+	return o, err
 }
 
 var errOtro = errors.New("lo que se recibe no es ese fichero: su sha256 es otro")

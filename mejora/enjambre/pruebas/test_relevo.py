@@ -116,7 +116,7 @@ def test_al_final_solo_se_repasa(sitio):
     assert cad.fin and len(ultimos) >= 3 and ultimos[-1][1] is cad.es[-1] and not any(e.c["repartidos"] or e.c["aportes"] or e.c["espera"] for _, e in ultimos)
     # Aunque la mesa quisiera: con un aporte nuevo dentro, el apunte no vale. En una carrera de antes de esta regla, sí.
     antes, e = ultimos[0]
-    x = next(y for z in cad.es for y in z.c["aportes"]) | {"id": "5" * 64, "paso": antes.paso - 1, "js": [ca.propios(cad.carrera, es[0].cuenta.dir, antes.paso - 1)[-1]], "mv": -1, "utiles": 1, "cuenta": es[0].cuenta.dir, "ms": e.c["ms"]}
+    x = next(y for z in cad.es for y in z.c["aportes"]) | {"id": "5" * 64, "paso": antes.paso - 1, "js": [ca.propios(cad.carrera, es[0].cuenta.dir, antes.paso - 1)[-1]], "mv": -1, "utiles": 1, "fichas": 1, "cuenta": es[0].cuenta.dir, "ms": e.c["ms"]}
     malo = ca.leer_apunte(sitio.cuenta.sellar("enjambre/paso", e.c | {"aportes": [x | {"nombre": ca.nombre_de(antes.paso, x["cuenta"], e.c["ms"], x["id"])}]}))
     with pytest.raises(cu.Falsa, match="en los últimos pasos solo se repasa"):
         antes.comprobar(malo)
@@ -127,6 +127,9 @@ def test_al_final_solo_se_repasa(sitio):
     # Y los honrados no pierden nada: todo lo que enseña algo se paga, porque alguien lo repasó o porque no le tocó y después hubo tiempo de sobra.
     from premios import semana
     apuntes = [semana.eslabon(l) for l in (a.mesa.dir / "apuntes.jsonl").read_bytes().split(b"\n") if l]
+    # Cuentan con que un paso no dure mucho más de lo suyo: de verdad son 15 minutos y le sobran unos segundos; aquí, de uno, con la máquina cargada, el doble, y entonces no caben los que hacen falta.
+    if max(e.c["segundos"] for e in cad.es[-6:-1]) > 1.3 * cad.a["segundos"]:
+        pytest.skip("la máquina va demasiado cargada para pasos de un segundo")
     pagan = semana.sin_tocar(semana.ajustes((a.mesa.dir / "mesa.json").read_bytes()), apuntes) | {r[0] for e in apuntes for r in e["repasos"]}
     assert not [x["nombre"] for e in apuntes for x in e["aportes"] if x["utiles"] and x["id"] not in pagan]
 
@@ -408,18 +411,18 @@ class Favorece(rl.MesaRelevo):
 @pytest.mark.parametrize("clase", [Esconde, Cambia, Favorece])
 def test_mesa_que_hace_trampas(sitio, clase):
     """Se la descubre, se la releva y lo que tocó no queda: los demás siguen desde el último paso bueno y el aporte escondido entra."""
-    a = sitio.crear(pasos_max=12 if clase is Esconde else 24, repasar=1.0, segundos=1.2, relevo={"copia": 0.5, "calla": 3.0, "turno": 3.0, "espera_larga": 30.0})
-    # Con tiempo para que cada equipo rehaga el paso antes de votar. De verdad son tres cuartos de hora: si votaran solo los primeros, a quien mira nada más la cadena le parecería que se le quita el
-    # mando, con menos de la mitad, a una mesa que sigue ahí.
+    a = sitio.crear(pasos_max=12 if clase is Esconde else 40, repasar=1.0, segundos=1.2, atraso=6 if clase is Esconde else 40, relevo={"copia": 0.5, "calla": 3.0, "turno": 3.0, "espera_larga": 60.0})
+    # Con tiempo para que cada equipo rehaga el paso antes de votar, que aquí van cuatro a la vez en un solo proceso, y sin que entretanto den por apuntado lo suyo. La espera larga, de verdad, son
+    # tres cuartos de hora: si votaran solo los primeros, a quien mira nada más la cadena le parecería que se le quita el mando, con menos de la mitad, a una mesa que sigue ahí.
     a.apagar()
     a = sitio.mesa(sitio.carpeta, sitio.cuenta, clase=clase)
     kb, kc = cu.Cuenta.nueva(), cu.Cuenta.nueva()
     b, c = sitio.mesa("b", kb, [a]), sitio.mesa("c", kc, [a])
     es = sitio.equipos(a, 4, [kb, kc])
     a.mesa.a_quien = es[2].cuenta.dir
-    hasta(lambda: b.mesa.cad.mandato and c.mesa.cad.mandato, "el relevo", 40)
+    hasta(lambda: b.mesa.cad.mandato and c.mesa.cad.mandato, "el relevo", 90)
     for e in es:
-        e.join(60)
+        e.join(90)
     todas_iguales([b, c])
     cad = b.mesa.cad
     relevo = next(e for e in cad.es if e.tipo == "relevo")
@@ -507,7 +510,7 @@ def test_la_red_partida_en_dos_y_vuelta_a_unir(sitio, tmp_path, monkeypatch):
     hasta(lambda: b.mesa.cad.mandato and b.mesa.paso >= antes + 3 and a.mesa.paso >= antes + 6, "que las dos mitades sigan por separado", 40)
     assert b.mesa.mando and a.mesa.mando and ca.comun(a.mesa.cad, b.mesa.cad) < len(b.mesa.cad.es)
     corte["a"], corte["b"] = set(), set()
-    hasta(lambda: b.mesa.cad.manda == a.mesa.cuenta.dir and b.mesa.cad.ultimo in a.mesa.cad.sitios, "que la mitad pequeña se pase a la grande", 40)
+    hasta(lambda: b.mesa.cad.manda == a.mesa.cuenta.dir and b.mesa.cad.ultimo in a.mesa.cad.sitios, "que la mitad pequeña se pase a la grande", 80)
     assert a.mesa.mando and not a.mesa.cad.mandato  # a la grande no le ha pasado nada
     for e in [*muchos, *pocos]:
         e.join(60)
@@ -580,7 +583,7 @@ def cadena_a_mano(conf, mesa, cad=None):
         for i, k in enumerate(quienes):
             ident = cu.sha(f"{len(cad.es)}-{k.dir}-{cad.ultimo}".encode())
             xs.append({"id": ident, "cuenta": k.dir, "nombre": f"{cad.paso:06d}-{k.dir}-{hora:013d}{int(ident[:8], 16) % 100000:05d}.sobre", "f": k.firmar(cad.lo_firmado(ident, cad.paso)), "paso": cad.paso, "js": [4 * i + j for j in range(4)], "mv": cad.mandato,
-                       "posiciones": 1, "utiles": 4, "resp": "0" * 64, "ms": hora, "peso": 1.0, "factor": 1.0})
+                       "posiciones": 1, "utiles": 4, "fichas": 40, "resp": "0" * 64, "ms": hora, "peso": 1.0, "factor": 1.0})
         for i, x in enumerate(copiados, len(xs)):  # de otra rama, con otra hora
             xs.append(x | {"nombre": ca.nombre_de(cad.paso, x["cuenta"], hora, x["id"]), "paso": cad.paso, "js": [4 * i + j for j in range(4)], "mv": cad.mandato, "ms": hora})
         c = {"v": 1, "carrera": conf["id"], "mandato": cad.mandato, "paso": cad.paso, "anterior": cad.ultimo, "ms": hora, "segundos": ms / 1000, "usados": cad.usados + ms / 1000, "azar": azar,

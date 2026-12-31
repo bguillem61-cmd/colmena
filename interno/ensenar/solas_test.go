@@ -21,6 +21,7 @@ import (
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 	"colmena/mejora"
+	"runtime"
 )
 
 type azarFijo struct{ mal bool }
@@ -402,6 +403,9 @@ func TestPasarseAOtraCarrera(t *testing.T) {
 
 // Lo que se abre con otros ajustes, si la red no lo paga, solo si se pide a sabiendas. Un puesto y el servidor, nunca.
 func TestNoSeAbreSinQuererUnaQueNoSePaga(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("hace de Python un guion de sh; y en Windows no se llevan mesas ni se repasan registros")
+	}
 	d := t.TempDir()
 	conf := mesaDePega{nombre: "a mi gusto", manifiesto: conocido, formato: "q4", abierta: true}.conf()
 	if err := os.WriteFile(filepath.Join(d, "mesa.json"), conf, 0o600); err != nil {

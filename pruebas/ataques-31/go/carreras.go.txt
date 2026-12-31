@@ -58,7 +58,10 @@ func TestAtaqueUnaCarreraLlenaElDisco(t *testing.T) {
 		x.Mesas = mesas()
 		x.Limites = &Limites{Total: 6 << 20, Carreras: 8, Sueltas: LimitesNormales.Sueltas, Suelta: LimitesNormales.Suelta, Peticion: 5 * time.Second, Vuelta: 20 * time.Second}
 		// Como en el programa (cmd/red/carreras.go), se sabe qué cuentas ocupan un puesto: «mesa» sí, y «listo» no.
-		x.Reservada = func(r *premios.Registros) bool { q, _, ok := r.Abrio(); return ok && q == crypto.PubkeyToAddress(quien("mesa").PublicKey) }
+		x.Reservada = func(r *premios.Registros) bool {
+			q, _, ok := r.Abrio()
+			return ok && q == crypto.PubkeyToAddress(quien("mesa").PublicKey)
+		}
 	})
 	g.c.Mesas = mesas(us...)
 	g.Paso(t.Context())

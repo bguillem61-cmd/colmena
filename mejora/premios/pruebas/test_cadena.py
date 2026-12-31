@@ -25,7 +25,7 @@ def test_dos_semanas_y_un_cambio_de_modelo(carrera, programa, tmp_path):
     for e, por in ("ab", "ba"):
         for i in range(12):
             n = carrera.aporte(e, "1000", "0110" if e == "a" else "1111")
-            if i % 4 == 0:
+            if i % 2 == 0:
                 carrera.repaso(n, por)
     carrera.repaso(carrera.aporte("c", "1000", "0011"), "a")
     uno = copias.tramposo(carrera.guardar(), tmp_path / "semana-0-inventada", "c")

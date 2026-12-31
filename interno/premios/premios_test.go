@@ -40,16 +40,16 @@ func TestEjemplo(t *testing.T) {
 			t.Errorf("%s:\n%s\ny debería ser\n%s", n, tiene, b)
 		}
 	}
-	// a: 40 fichas repasadas y 432 que no, de las que cuentan 360. b: 40. Quien se llama como su cuenta: 40. Expulsado, en duda, repetido y tarde: 0.
-	// T = 480; u = 1.000.000 · 480/1000 · (0,25 + 0,75 · 0,53) = 310.800; entre las tres, 17·u = 5.283.600.
+	// a: 40 fichas repasadas y 432 que no, de las que cuentan 40. b: 40. Quien se llama como su cuenta: 40. Expulsado, en duda, repetido y tarde: 0.
+	// T = 160; u = 1.000.000 · 160/1000 · (0,25 + 0,75 · 0,53) = 103.600; entre las tres, 17·u = 1.761.200.
 	texto := string(r.Texto)
 	pagos := texto[strings.Index(texto, "\np ")+1:]
-	if !strings.HasPrefix(texto, "rv1/resumen e=3 red=0x"+strings.Repeat("11", 20)+" u=310800 uso=0 meta=1000 ref=-\n") || pagos !=
-		"p 0x"+strings.Repeat("0", 38)+"a1 400 4403000 0\np 0x"+strings.Repeat("0", 38)+"b2 40 440300 0\np 0x"+strings.Repeat("ab", 20)+" 40 440300 0\n" {
+	if !strings.HasPrefix(texto, "rv1/resumen e=3 red=0x"+strings.Repeat("11", 20)+" u=103600 uso=0 meta=1000 ref=-\n") || pagos !=
+		"p 0x"+strings.Repeat("0", 38)+"a1 80 880600 0\np 0x"+strings.Repeat("0", 38)+"b2 40 440300 0\np 0x"+strings.Repeat("ab", 20)+" 40 440300 0\n" {
 		t.Errorf("no es lo que sale a mano:\n%s", texto)
 	}
-	// Con el parecido: a, 400 · 10.000; b, negativo; la otra, 40 · 20.000 (lo que repitió sigue sin sumar).
-	if string(r.Segundo) != "s 0x"+strings.Repeat("0", 38)+"a1 4000000 4403000\ns 0x"+strings.Repeat("ab", 20)+" 800000 880600\n" {
+	// Con el parecido: a, 80 · 10.000; b, negativo; la otra, 40 · 20.000 (lo que repitió sigue sin sumar).
+	if string(r.Segundo) != "s 0x"+strings.Repeat("0", 38)+"a1 800000 880600\ns 0x"+strings.Repeat("ab", 20)+" 800000 880600\n" {
 		t.Errorf("segundo reparto:\n%s", r.Segundo)
 	}
 }
@@ -59,7 +59,7 @@ func TestLasCuentasLasLeeLaRed(t *testing.T) {
 	c, cuentas, s, _ := ejemplo(t)
 	r := debe[*Reparto](t)(Calcular(c, cuentas, s, nil))
 	x := debe[*libro.Resumen](t)(libro.LeerResumen(r.Texto))
-	if x.Raiz() != r.Raiz || x.Puntos != 480 || len(x.Pagos) != 3 || x.Recibos != 17 || r.Segundo != nil {
+	if x.Raiz() != r.Raiz || x.Puntos != 160 || len(x.Pagos) != 3 || x.Recibos != 17 || r.Segundo != nil {
 		t.Fatalf("%+v", x)
 	}
 	for _, p := range x.Pagos {

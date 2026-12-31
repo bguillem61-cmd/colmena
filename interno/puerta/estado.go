@@ -1,6 +1,7 @@
 package puerta
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -160,14 +161,18 @@ func (p *Puerta) getFichero(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b := f.claro
+	c.Add("Vary", "Accept-Encoding")
+	c.Set("Content-Type", f.tipo)
+	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(time.Minute + time.Duration(len(b)>>15)*time.Second)) // como en darDeDisco
+	if r.Header.Get("Range") != "" {                                                                                    // sigue una bajada cortada
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+		return
+	}
 	if len(f.gz) > 0 && admiteGzip(r) {
 		c.Set("Content-Encoding", "gzip")
 		b = f.gz
 	}
-	c.Add("Vary", "Accept-Encoding")
-	c.Set("Content-Type", f.tipo)
 	c.Set("Content-Length", strconv.Itoa(len(b)))
-	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
 	w.WriteHeader(http.StatusOK)
 	w.Write(b)
 }

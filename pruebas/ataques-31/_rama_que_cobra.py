@@ -26,7 +26,7 @@ class Pluma:
         self.t, self.largo, self.n = Tokenizer.from_file(str(vocabulario)), largo, 0
         self.notas = rg.Notas(conf, banco, rg.Vocabulario(vocabulario).texto, rg.corregir)
         self.banco, self.r = banco, conf["ajustes"]["respuestas"]
-        self.relleno = [self.t.encode(" " + x, add_special_tokens=False).ids[0] for x in "abcdefghijklmnopqrstuvwxyz"]
+        self.relleno = [self.t.encode(" " + x, add_special_tokens=False).ids[-1] for x in "abcdefghijklmnopqrstuvwxyz"]
 
     def paja(self, k):
         self.n += 1
@@ -73,7 +73,7 @@ class Rama:
             b = (json.dumps(cab, separators=(",", ":"), sort_keys=True) + "\n").encode()
             ident = cu.sha(f"{c.ultimo}{k.dir}".encode())
             x = {"id": ident, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, ms, ident), "f": k.firmar(c.lo_firmado(ident, c.paso)), "paso": c.paso, "js": js, "mv": c.mandato, "posiciones": 9,
-                 "utiles": len(js), "resp": cu.sha(b), "ms": ms}
+                 "utiles": len(js), "resp": cu.sha(b), "ms": ms} | ({"fichas": ca.fichas_que_ensenan(cab)} if c.tasada else {})
             (self.d / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json")).write_bytes(b)
             if d.a_prueba(k.dir):
                 espera.append(x)

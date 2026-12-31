@@ -94,9 +94,9 @@ def test_lo_que_nadie_ha_podido_repasar_no_cuenta():
     """A qué aportes no les tocó repaso lo dice la propia cadena, en carreras inventadas que cumplen sus reglas. Miles más: python3 premios/pruebas/sorteos.py 5000."""
     sys.path.append(str(Path(__file__).parent))
     import sorteos
-    dice = [sorteos.igual(s) for s in range(150)]
+    dice = [sorteos.igual(s) for s in [*range(150), 268]]
     assert all(bien for bien, _, _ in dice) and sum(n for _, n, _ in dice) > 1000
-    assert set().union(*(p for _, _, p in dice)) == {"azar que tarda", "un voto en contra", "un expulsado", "uno que esperaba y entra", "un repaso que no hace nadie", "nueve seguidos sin que le toque"}
+    assert set().union(*(p for _, _, p in dice)) == {"azar que tarda", "un voto en contra", "un expulsado", "uno que esperaba y entra", "un repaso que no hace nadie", "nueve seguidos sin que le toque", "repaso seguro por lo que lleva librado"}
 
 
 def test_dos_ramas(carrera, tmp_path):

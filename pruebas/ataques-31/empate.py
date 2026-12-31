@@ -45,7 +45,7 @@ class Escribe:
         for n, k in enumerate(quienes):
             i = cu.sha(f"{c.ultimo}{k.dir}".encode())
             x = {"id": i, "cuenta": k.dir, "nombre": ca.nombre_de(c.paso, k.dir, ms, i), "f": k.firmar(c.lo_firmado(i, c.paso)), "paso": c.paso, "js": list(range(n * cada, (n + 1) * cada)), "mv": c.mandato,
-                 "posiciones": 9, "utiles": cada, "resp": "0" * 64, "ms": ms}
+                 "posiciones": 9, "utiles": cada, "resp": "0" * 64, "ms": ms} | ({"fichas": 9 * cada} if c.tasada else {})
             espera.append(x) if d.a_prueba(k.dir) else aportes.append(x | {"peso": 1.0, "factor": 1.0})
         listos = [x | {"peso": 1.0, "factor": 1.0} for x in c.esperan.values() if not d.a_prueba(x["cuenta"])]
         self._pon(manda.sellar("enjambre/paso", {"v": 1, "carrera": c.carrera, "mandato": c.mandato, "paso": c.paso, "anterior": c.ultimo, "ms": ms, "segundos": float(segundos), "usados": c.usados + segundos,

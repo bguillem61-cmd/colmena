@@ -241,9 +241,10 @@ type servidor struct {
 	vig         *vigencias.Seguidor
 	traer       vigencias.Traer // un fichero de la red por su sha256, de esta puerta o de las demás
 	ia          *iaDeTodos
-	notas       carreras.Memoria // las notas que ya ha mirado algún puesto de este servidor
-	azares      *carreras.Azares // el azar público con el que se comprueban las carreras
-	sinMesa     atomic.Bool      // este servidor no lleva ninguna mesa: no puede, o no quiere su dueño
+	notas       carreras.Memoria   // las notas que ya ha mirado algún puesto de este servidor
+	azares      *carreras.Azares   // el azar público con el que se comprueban las carreras
+	bajadas     *vigencias.Bajadas // lo que se baja por su sha256, una vez para todo el servidor
+	sinMesa     atomic.Bool        // este servidor no lleva ninguna mesa: no puede, o no quiere su dueño
 	mux         *http.ServeMux
 	limites     *puerta.Defensa
 }
@@ -336,8 +337,9 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 				return b, nil
 			}
 		}
-		return vigencias.DePuertas(enlace.NuevoHTTP(local), s.sil.Puertas)(ctx, sha, donde)
+		return s.bajadas.Traer(ctx, sha, donde)
 	}
+	s.bajadas = &vigencias.Bajadas{HTTP: enlace.NuevoHTTP(local), Puertas: s.sil.Puertas, Dir: filepath.Join(s.carpetaRed(), "bajadas"), Vive: ctx, Espera: 90 * time.Second}
 	s.vig = vigencias.NuevoSeguidor(o.red, s.cadena, s.traer, carpetaVigencias(o.datos, o.red), s.reg)
 	if s.gestor, err = nuevoGestor(s); err != nil {
 		return nil, err

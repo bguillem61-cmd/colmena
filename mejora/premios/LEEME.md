@@ -37,8 +37,9 @@ no cuenta. Cada aporte queda **en duda** si alguien dice que no cuadra (`bien` n
 **4. Unidades de cada cuenta.** `cuentas.json` dice la cuenta de cada equipo; una cuenta puede tener varios. Si un equipo se llama como su cuenta (`0x` y 40 cifras hexadecimales),
 no hace falta la lista: cobra en ella.
 
-    U = B + mínimo(S, 9 · B)        B: fichas de sus aportes buenos.  S: de los que nadie ha repasado.
+    U = B + mínimo(S, B)        B: fichas de sus aportes buenos.  S: de los que nadie ha repasado.
 
+Con más de un tanto, un solo aporte inventado por cuenta, y muy grande, salía a cuenta aunque a uno de cada dos le toque repaso: la mitad de las veces lo cobraba, y la otra mitad solo perdía lo poco hecho de verdad.
 Sin ningún repaso bueno se cobra cero. A una cuenta se la expulsa si `estado.json` o `repasos.jsonl` ponen a uno de sus equipos en `fuera`: todo lo suyo vale cero, también lo
 de antes. Un equipo sin cuenta no cobra. Los aportes en duda, de expulsados o sin cuenta no gastan huecos ni respuestas de los demás.
 
@@ -111,7 +112,11 @@ tendría que llevar la firma de esa cuenta: si no, alguien podría apuntar a otr
 ## Lo que esto no arregla
 
 - **La suerte del repaso.** Con menos del 10 % repasado se pierde trabajo bien hecho. Sorteando uno de cada diez con los aportes de las carreras de hoy, un honrado cobra de media dos tercios, y uno
-  de cada cinco, nada. Con el plan de la siguiente (uno seguro y un 15 % al azar), el 89 %. Repasando uno de cada cinco aportes seguidos de cada equipo, el 99,7 %.
+  de cada cinco, nada. Con el plan de la siguiente (uno seguro y un 15 % al azar), el 89 %. Repasando uno de cada cinco aportes seguidos de cada equipo, el 99,7 %. (Con el tope de antes, de nueve veces
+  lo repasado.) En las carreras de cada semana se repasa uno de cada dos y, además, todo el que haría pasar lo no repasado de lo repasado: un honrado cobra el 100 %, a cambio de repasar entre un 3 y un 9 % más
+  (`pruebas/honrados.py`). Sin ese repaso seguro, alguno perdería hasta una cuarta parte.
+- **Inventar no da nada, pero de media tampoco quita.** Un aporte inventado del tamaño de lo que ya te han repasado cuela la mitad de las veces y dobla lo tuyo; la otra mitad te echan y lo pierdes todo.
+- **Quien se queda solo** cobra lo repasado y como mucho otro tanto, por mucho que siga: lo demás no lo ha podido mirar nadie.
 - **Las notas las pone cada equipo.** `python3 -m premios` no las vuelve a corregir: quien las cambia solo cae cuando le repasan. En «La semana» sí se corrigen todas.
 - **Se paga por ficha,** así que compensa alargar las respuestas mientras el repaso no lo note. Y repasar a otros no se paga: es un rato que no se cobra.
 - **Repartirse en varias cuentas** no da más que el redondeo (unos pocos wei), pero si pillan a una las demás siguen. Y dos cuentas de la misma persona pueden tocarse al repasar.

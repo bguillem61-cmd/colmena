@@ -17,7 +17,7 @@ import struct
 import sys
 import threading
 import time
-from collections import deque
+from collections import Counter, deque
 from contextlib import contextmanager, nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,6 +30,7 @@ DE_TEXTO = (".json", ".jsonl", ".md", ".txt")
 # Lo que se le aguanta a quien pregunta, que puede ser cualquiera. En una mesa con el modelo grande, un aporte son 19 MB: caben una docena a la vez.
 A_LA_VEZ, CORTO_ES = 256 << 20, 64 << 10  # bytes de lo que mandan, en memoria a la vez; y hasta cuánto se lee sin preguntar quién es
 CONEXIONES, POR_IP = 500, 40  # abiertas a la vez, en total y de cada dirección
+POCAS = 8  # las que tiene una dirección sin que se la mire como a quien quiere quedárselas todas
 POR_MINUTO = (6000, 60.0)  # lecturas de una misma dirección: contestar a algunas cuesta una firma
 GRACIA, LENTO = 30.0, 50_000  # segundos para mandar o llevarse algo, y además uno por cada tantos bytes: a quien va más despacio se le corta
 
@@ -143,7 +144,7 @@ def movidos(s: socket.socket) -> int:
 
 
 class Conexion:
-    """Una conexión abierta. `hasta`: cuándo se le corta si no ha acabado lo que está haciendo; None, no ha pedido nada todavía; infinito, espera a que se le conteste."""
+    """Una conexión abierta. `hasta`: cuándo se le corta si no ha acabado lo que está haciendo; None, no ha pedido nada, o ha pedido que se le avise cuando pase algo; infinito, espera a que se le conteste."""
 
     def __init__(self, ip: str):
         self.ip, self.desde, self.hasta, self.van = ip, time.monotonic(), None, 0
@@ -275,6 +276,11 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
                 self.responder(200, {})
             elif not de_aqui(self.client_address[0]) and not todo.deja(self.client_address[0]):
                 raise No(429, "demasiadas peticiones seguidas: espera un poco")
+            elif "espera" in q:
+                self.plazo(None)  # esperar es gratis, y no hace falta firmar nada: mientras, su sitio puede ser de otro
+                r = casa.leer(ruta, q | {"sigue": lambda: self.connection in self.server.abiertas})
+                self.plazo()
+                self.responder(200, r)
             else:
                 self.responder(200, casa.leer(ruta, q))
 
@@ -314,22 +320,25 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
             """¿Cabe otra conexión? Si no, se cierran unas cuantas de las que no hacen nada. A lo que viene de este ordenador, que es el programa que lleva la mesa, nunca se le dice que no."""
             ip = de[0]
             if not de_aqui(ip):
-                for tope, suyas in ((POR_IP, lambda c: c.ip == ip), (CONEXIONES, lambda _: True)):
-                    l = [(s, c) for s, c in list(self.abiertas.items()) if suyas(c)]
-                    if len(l) >= tope and not self._hacer_sitio(l, tope // 10 + 1):
-                        return False
+                l = list(self.abiertas.items())
+                de_cada = Counter(c.ip for _, c in l)
+                if de_cada[ip] >= POR_IP and not self._hacer_sitio([(s, c) for s, c in l if c.ip == ip], de_cada, POR_IP // 10 + 1):
+                    return False
+                # Con todo lleno, quien ya tiene lo que le toca no echa a nadie.
+                if len(l) >= CONEXIONES and (de_cada[ip] >= max(POCAS, CONEXIONES // len(de_cada)) or not self._hacer_sitio(l, de_cada, CONEXIONES // 10 + 1)):
+                    return False
             self.abiertas[peticion] = Conexion(ip)
             return True
 
-        def _hacer_sitio(self, l: list, cuantas: int) -> int:
-            """Cierra las que ocupan sin hacer nada: primero las que no han pedido nada, y después las que menos mueven. Estar a medias de pedir algo es gratis, y con unas pocas direcciones se podrían tener
-            ocupadas todas; quien de verdad manda o se lleva algo mueve bytes, y a quien acaba de llegar se le da un segundo."""
+        def _hacer_sitio(self, l: list, de_cada: Counter, cuantas: int) -> int:
+            """Cierra las que ocupan sin hacer nada, y empieza por la dirección que tiene más: primero las que no han pedido nada, y después las que menos mueven. Estar a medias de pedir algo es gratis, y con
+            unas pocas direcciones se podrían tener ocupadas todas; quien de verdad manda o se lleva algo mueve bytes, y a quien acaba de llegar se le da un segundo."""
             ahora, peor = time.monotonic(), []
             for s, c in l:
                 if c.hasta is None:
-                    peor.append((-1.0, c.desde, id(s), s))
+                    peor.append((-de_cada[c.ip], -1.0, c.desde, id(s), s))
                 elif c.hasta < math.inf and ahora - c.desde > 1 and (va := (movidos(s) - c.van) / (ahora - c.desde)) < LENTO:
-                    peor.append((va, c.desde, id(s), s))
+                    peor.append((-de_cada[c.ip], va, c.desde, id(s), s))
             for *_, s in sorted(peor)[:cuantas]:
                 self.cortar(s)
             return len(peor)
