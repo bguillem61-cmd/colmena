@@ -707,6 +707,9 @@ class Nube(unittest.TestCase):
         e = {k: v for k, v in os.environ.items() if k != "RED_ESTADO"} | {"RED_SECRETOS": "/otro/sitio"}
         r = subprocess.run([sys.executable, "-B", "-c", "import ensayo, nube; print(nube.ESTADO, ensayo.S / 'servidores.json')"], cwd=AQUI, env=e, capture_output=True, text=True)
         self.assertEqual(r.stdout.split(), ["/otro/sitio/servidores.json"] * 2, r.stderr)
+        # Y ese sitio no puede ser el de la configuración: al crear la primera máquina se mezclarían.
+        r = subprocess.run([sys.executable, "-B", "nube.py", "estado"], cwd=AQUI, env=e | {"RED_CONF": str(TMP / "conf.json"), "RED_ESTADO": str(TMP / "." / "conf.json")}, capture_output=True, text=True)
+        self.assertEqual((r.returncode, "en otro fichero" in r.stderr), (1, True), r.stderr)
 
     def test_reiniciar_apaga_de_verdad_y_mira_desde_fuera(self):
         pasos, estado = [], ["active"]

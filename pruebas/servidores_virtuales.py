@@ -82,8 +82,16 @@ class Maquina:
         corre("qemu-img", "create", "-q", "-f", "qcow2", "-b", base, "-F", "raw", s.disco, "25G")
         for o in (["tuntap", "add", s.tap, "mode", "tap"], ["addr", "add", s.puerta + "/24", "dev", s.tap], ["link", "set", s.tap, "up"], *([["route", "replace", "169.254.0.0/16", "dev", s.tap]] if empresa == "digitalocean" else [])):
             corre("ip", *o)
+        s.nombrar(nombre in sitio.atascadas)
+
+    def nombrar(s, atascado):
+        """Quien le da su dirección y le dice dónde está cada nombre. Con atascado, el almacén de paquetes de Ubuntu es un sitio que acepta la visita y no acaba nunca de contestar."""
+        if s.dns:
+            s.dns.terminate()
+            s.dns.wait()
         s.dns = subprocess.Popen(["dnsmasq", "--keep-in-foreground", "--conf-file=/dev/null", f"--interface={s.tap}", "--except-interface=lo", "--bind-interfaces", "--no-ping", "--log-dhcp", "--log-facility=-", "--pid-file=",
-                                  f"--dhcp-leasefile={s.d}/dhcp", "--dhcp-authoritative", f"--dhcp-range={s.ip},static,255.255.255.0,12h", f"--dhcp-host={s.mac},id:*,{s.ip}"], stdout=open(sitio.d / f"red-{nombre}-{id}.log", "ab"), stderr=subprocess.STDOUT)
+                                  f"--dhcp-leasefile={s.d}/dhcp", "--dhcp-authoritative", f"--dhcp-range={s.ip},static,255.255.255.0,12h", f"--dhcp-host={s.mac},id:*,{s.ip}", *([f"--address=/ubuntu.com/{SITIO}"] if atascado else [])],
+                                 stdout=open(s.sitio.d / f"red-{s.nombre}-{s.id}.log", "ab"), stderr=subprocess.STDOUT)
 
     def encender(s):
         placa = {"linode": ("Akamai", "Compute Instance"), "digitalocean": ("DigitalOcean", "Droplet"), "vultr": ("Vultr", "VC2")}[s.empresa]
@@ -425,7 +433,23 @@ class Sitio:
     def __init__(s, d, bare, publicadas, anvil, pebble):
         s.d, s.bare, s.publicadas, s.anvil, s.pebble, s.nacidas, s.fichas = d, bare, publicadas, anvil, pebble, [], {}
         s.empresas = {"api.linode.com": Linode(s), "api.digitalocean.com": DigitalOcean(s), "api.vultr.com": Vultr(s)}
-        s.registro = open(d / "sitios.log", "a", buffering=1)
+        s.registro, s.atascadas = open(d / "sitios.log", "a", buffering=1), set()
+        threading.Thread(target=s.atasco, daemon=True).start()
+
+    def atasco(s):
+        """El almacén de paquetes atascado: dice que manda cien megas y va dando un byte de vez en cuando. Visto de verdad el 31-12-2026: una máquina llevaba siete minutos así sin acabar de nacer."""
+        def gotea(c):
+            try:
+                c.recv(1 << 16)
+                c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 100000000\r\n\r\n")
+                while True:
+                    c.sendall(b"x")
+                    time.sleep(5)
+            except OSError:
+                c.close()
+        l = socket.create_server((SITIO, 80), backlog=64)
+        while True:
+            threading.Thread(target=gotea, args=(l.accept()[0],), daemon=True).start()
 
     def quien(s, ip):
         """De qué máquina viene una petición al servicio de datos: por el cable por el que llega."""
@@ -702,12 +726,18 @@ class Prueba:
         for o in (["claves"], ["version", "v0.1.0-rc1"]):
             if not paso(f"ensayo.py {' '.join(o)}", *s.ensayo(*o)):
                 return s.fin()
-        corta = s.corte("red-" + ("c" if "c" in c["servidores"] else s.a.solo))
+        s.cortada, s.atascada = ("c", "b") if not s.a.solo else (s.a.solo, "")
+        s.sitio.atascadas = {"red-" + s.atascada}
+        corta = s.corte("red-" + s.cortada)
         ok, dice = s.ensayo("encender", plazo=600)
         if not paso("ensayo.py encender", ok, dice):
             return s.fin()
         corta.join(120)
         s.cuenta_nacer()
+        if s.atascada:
+            m = s.viva(s.atascada)
+            paso(f"{s.atascada}: nace igual con el almacén de paquetes de Ubuntu atascado", s.vigia.tras(m, m.encendida) < 90 and "red-paquetes" in m.mira("systemctl list-units --state=activating --no-legend"), m.mira("systemctl status red-paquetes --no-pager; tail -5 /var/log/red-alta.log"))
+            m.nombrar(False)
         t = time.time()
         ok, dice = s.ensayo("reiniciar")
         if not paso("ensayo.py reiniciar: se apagan del todo, se encienden y vuelven solos", ok, dice):
@@ -794,7 +824,9 @@ ps -C red -o rss=,etimes=,args= | cut -c1-90; du -sm /var/lib/red /opt/red /var/
 echo "--- fallan:"; systemctl --failed --no-legend; echo "--- sin memoria:"; journalctl -k --no-pager | grep -iE 'out of memory|oom-kill|killed process' ; echo "--- escuchan:"; ss -ltnpH | awk '{print $4, $6}'; echo "--- entrada remota:"; systemctl is-active ssh.socket ssh.service; systemctl is-enabled ssh.socket ssh.service; echo "--- cortafuegos:"; nft list ruleset | head -60""")
             (s.d / f"por-dentro-{i}.txt").write_text(dice)
             print("        " + dice.replace("\n", "\n        "), flush=True)
-            paso(f"{i}: el primer arranque llegó hasta el final", "FIN" in dice.splitlines()[:3], dice[:300])
+            if i != s.cortada:
+                paso(f"{i}: el primer arranque llegó hasta el final", "FIN" in dice.splitlines()[:3], dice[:300])
+            paso(f"{i}: tiene los paquetes que le hacen falta", espera(lambda: m.mira("dpkg -s nftables ca-certificates libgomp1 unattended-upgrades | grep -c 'ok installed'").strip() == "4", 400, 5), m.mira("journalctl -u red-paquetes --no-pager | tail -30; ps -C apt-get,dpkg -o args="))
             paso(f"{i}: nada se ha cerrado por falta de memoria", "--- sin memoria:\n--- escuchan" in dice)
             paso(f"{i}: la entrada remota está cerrada, y no solo tapada por el cortafuegos", re.search(r"--- entrada remota:\n(inactive\n){2}(masked\n){2}", dice) and ":22 " not in dice, dice[-900:])
 

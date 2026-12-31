@@ -18,7 +18,10 @@ import base64, gzip, hashlib, hmac, ipaddress, json, os, pathlib, re, secrets, s
 
 AQUI = pathlib.Path(__file__).resolve().parent
 ESTADO = pathlib.Path(os.environ.get("RED_ESTADO") or pathlib.Path(os.environ.get("RED_SECRETOS", "/root/herr/secretos"), "servidores.json"))  # donde lo busca ensayo.py
-CONF = json.loads(pathlib.Path(os.environ.get("RED_CONF", AQUI / "servidores.json")).read_text())
+RUTA_CONF = pathlib.Path(os.environ.get("RED_CONF", AQUI / "servidores.json"))
+if RUTA_CONF.resolve() == ESTADO.resolve():
+    sys.exit(f"RED_CONF es {ESTADO}, donde apunto las máquinas creadas y sus códigos: pon la configuración en otro fichero")
+CONF = json.loads(RUTA_CONF.read_text())
 
 
 def leer():
@@ -185,7 +188,7 @@ def texto(i, codigo, sin_llaves=False):
             sys.exit("falta «programa» en servidores.json: primero hay que publicar una versión")
     cui = {"id": i, "dir": "/opt/red", "datos": "/var/lib/red", "ordenes": CONF["ordenes"], "llaves": llaves(),
            "servicio": "red.service", "salud": "http://127.0.0.1:8088/v1/salud", "cada": 60}
-    t = (AQUI / "nube.sh.tmpl").read_text()
+    t = re.sub(r"(?m)^ *# .*\n", "", (AQUI / "nube.sh.tmpl").read_text())  # las explicaciones son para quien lee la plantilla: el de OVH tiene que caber en una línea
     for k, v in {"ID": i, "PUESTOS": "" if sin_llaves else ",".join(map(str, c["puestos"])), "COPIA": codigo_copia(), "URL": CONF["programa"]["url"], "SHA": CONF["programa"]["sha256"],
                  "CODIGO": codigo, "CUIDADOR": json.dumps(cui, indent=1)}.items():
         t = t.replace("{{" + k + "}}", v)
