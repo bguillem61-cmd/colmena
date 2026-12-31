@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798680382,
-   "modo": "ya",
-   "orden": "export PIDE=98680378019; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-b --lineas 3; python3 -c 'print(\"hecho 98680378019\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "aaa55461eac3804dbf2d42e31911d2de648423b9223d9fee1f4519cfb1dbcb00"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798680466,
    "modo": "ya",
    "orden": "export PIDE=98680466193; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/b/*/mesas/propia); python3 - $D <<P\nimport json,sys,os\nd=sys.argv[1]; f=d+\"/diario.jsonl\"\nprint(sum(1 for _ in open(f)) if os.path.exists(f) else \"sin pasos\")\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP\ngrep -a carreras /w/r/verdad/serv-b.log | tail -4 | cut -c1-240' 25; python3 -c 'print(\"hecho 98680466193\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c5-1798681160.tgz",
    "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
    "firma": "80a5ed428d6779130e83d477b96b0f223451bd601e214121b5a45d60976e3cea"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798681230,
+   "modo": "ya",
+   "orden": "export PIDE=98681225525; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-?.log | tail -3 | cut -c1-240' 25; python3 -c 'print(\"hecho 98681225525\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "b785505cc9041dad1d1c8e446cf6b1432fdeba588469bd9141a472a6b769b4f4"
   }
  ]
 }
