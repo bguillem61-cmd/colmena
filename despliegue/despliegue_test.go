@@ -176,7 +176,8 @@ func TestCadaServidorNaceConTresClaves(t *testing.T) {
 }
 
 // El primer arranque quita el cortafuegos que traen algunas empresas antes de poner el nuestro: si no, al reiniciar se
-// cargaría después y cerraría el servidor al mundo. Y ninguna conversación puede acabar en el disco.
+// cargaría después y cerraría el servidor al mundo. No espera al almacén de paquetes, que a veces se atasca, y cuando
+// empieza a contestar ya está todo en el disco. Y ninguna conversación puede acabar en él.
 func TestPrimerArranque(t *testing.T) {
 	programa(t, "python3")
 	pub := map[string]string{"K1": strings.Repeat("1", 64), "K2": strings.Repeat("2", 64), "K3": strings.Repeat("3", 64)}
@@ -185,12 +186,17 @@ func TestPrimerArranque(t *testing.T) {
 		t.Fatal(s)
 	}
 	antes := -1
-	for _, x := range []string{"apt-get install", "ufw --force disable", "systemctl disable --now ufw.service", "systemctl mask ufw.service", "systemctl enable --now nftables; nft -f /etc/nftables.conf"} {
+	for _, x := range []string{"command -v nft >/dev/null || /opt/red/paquetes.sh", "ufw --force disable", "systemctl disable --now ufw.service", "systemctl mask ufw.service",
+		"for u in ssh.socket ssh.service sshd.service; do systemctl disable --now $u || true; systemctl mask $u", "systemctl enable --now nftables; nft -f /etc/nftables.conf",
+		"systemctl enable red.service red-cuidador.service red-paquetes.service", "\nsync ", "systemctl start red.service red-cuidador.service; systemctl start --no-block red-paquetes.service"} {
 		i := strings.Index(s, x)
 		if i < 0 || i < antes {
 			t.Fatalf("falta «%s» o no va en su sitio", x)
 		}
 		antes = i
+	}
+	if x := regexp.MustCompile(`(?s)> /opt/red/paquetes\.sh <<'J'\n(.*?)\nJ\n`).FindString(s); strings.Count(s, "apt-get") != 1 || !strings.Contains(x, "apt-get") || !strings.Contains(x, "timeout") {
+		t.Error("los paquetes solo se bajan en su propio guion, por detrás y con un plazo")
 	}
 	servicio := regexp.MustCompile(`(?s)> /etc/systemd/system/red\.service <<'J'\n(.*?)\nJ\n`).FindString(s)
 	for _, x := range []string{"LimitCORE=0", "MemorySwapMax=0"} {

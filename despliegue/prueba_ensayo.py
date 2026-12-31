@@ -680,6 +680,21 @@ class Nube(unittest.TestCase):
         with mock.patch.object(nube, "contesta", lambda u: False):
             self.assertEqual(nube.EMPRESAS["ovh"].ver("red-a"), ("51.38.1.2", "off"))
 
+    def test_la_clave_de_cada_empresa_solo_va_a_su_empresa(self):
+        van = []
+
+        def abrir(r, timeout):
+            van.append(r.get_header("Authorization"))
+            x = mock.MagicMock()
+            x.__enter__.return_value.read.return_value = b"{}"
+            return x
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(nube, "SECRETOS", pathlib.Path(d)), mock.patch.object(nube.urllib.request, "urlopen", abrir):
+            nube.pedir("GET", "https://api.vultr.com/v2/plans")
+            (pathlib.Path(d) / "clave-vultr").write_text("una clave\n")
+            for u in ("https://api.vultr.com/v2/plans", "https://api.linode.com/v4/x", "https://api.ovh.com/1.0/x", "https://api.vultr.com.otro.org/v2/plans"):
+                nube.pedir("GET", u)
+        self.assertEqual(van, [None, "Bearer una clave", None, None, None])
+
     def test_en_digitalocean_se_espera_a_que_acabe_lo_anterior(self):
         """Su documentación: con otra acción a medias, «locked» es cierto y la siguiente se rechaza con un 422."""
         pasos, ocupada = [], [True, True, False]

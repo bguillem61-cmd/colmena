@@ -38,7 +38,7 @@ def paso(que, ok, detalle=""):
     bien += bool(ok)
     if not ok:
         mal.append(que)
-    print(f"  {'BIEN' if ok else 'MAL '}  {que}" + (f"\n        {str(detalle)[-2500:]}" if not ok and detalle else ""), flush=True)
+    print(f"  {'BIEN' if ok else 'MAL '}  {que}" + (f"\n        {str(detalle)[-6500:]}" if not ok and detalle else ""), flush=True)
     return bool(ok)
 
 
@@ -627,6 +627,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", required=True, type=pathlib.Path)
     ap.add_argument("--solo", default="", help="solo este servidor (a, b o c), hasta que se reinicia y vuelve")
+    ap.add_argument("--sin-c", type=int, default=0, help="ya en la red, borra el servidor c y mira durante estos minutos que los otros dos no se caen ni una vez")
     ap.add_argument("--quita", default="", help="quita del primer arranque las líneas que tengan esto: para ver que la prueba falla sin ellas")
     a = ap.parse_args()
     if os.environ.get("DESECHABLE") != "si" or os.geteuid():
@@ -798,6 +799,20 @@ class Prueba:
         for x in json.loads((s.S / "despliegue/altas.json").read_text()).values():  # la cadena de mentira cobra más que la de verdad: que no se queden sin saldo
             rpc("anvil_setBalance", x["publicas"]["servicio"], hex(10**17))
         s.mira_el_conjunto("los tres están en la red y los nueve puestos contestan")
+        if s.a.sin_c:
+            r = subprocess.run([sys.executable, "despliegue/nube.py", "borrar", "c"], cwd=s.A, text=True, capture_output=True, env=os.environ | {"RED_SECRETOS": str(s.S), "RED": str(s.red)})
+            di(f"c, borrado: {r.stdout.strip()}{r.stderr.strip()}")
+            fin = time.time() + 60 * s.a.sin_c
+            while time.time() < fin:
+                time.sleep(60)
+                for i in "ab":
+                    dice = s.viva(i).mira("systemctl show red.service -p NRestarts -p MemoryCurrent -p MemoryPeak --value | tr '\\n' ' '; free -m | awk '/Mem/{print \"libre\", $7}'").strip()
+                    di(f"{i}: {dice}")
+            for i in "ab":
+                dice = s.viva(i).mira("systemctl show red.service -p NRestarts --value; journalctl -u red --no-pager -o short | grep -B40 -A3 -E 'Main process exited|Failed with|panic|Stopping|Consumed' | tail -150")
+                (s.d / f"caidas-{i}.txt").write_text(dice)
+                paso(f"{i}: con un servidor perdido, no se cae ni una vez en {s.a.sin_c} minutos", dice.startswith("0\n"), dice[-6000:])
+            return
         time.sleep(180)  # que trabajen un rato: dos o tres días de los de esta prueba
         for i in c["servidores"]:
             m = s.viva(i)

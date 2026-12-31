@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Crea, apaga, enciende y borra los servidores del proyecto en empresas distintas.
 
-No usa claves: el entorno las añade a cada petición. El estado (con los códigos de un solo uso)
-se guarda fuera del repositorio.
+La clave de cada empresa se lee de RED_SECRETOS/clave-vultr, clave-linode o clave-digitalocean. Si no está, la pone el
+entorno en cada petición. El estado (con los códigos de un solo uso) se guarda ahí también, fuera del repositorio.
 
   nube.py precio                     lo que cuestan todos al mes, leído ahora de cada empresa; si pasa de «tope_mes», no se crean
   nube.py texto   ID                 enseña el primer arranque de un servidor, sin crearlo
@@ -17,7 +17,8 @@ se guarda fuera del repositorio.
 import base64, gzip, hashlib, hmac, ipaddress, json, os, pathlib, re, secrets, ssl, sys, time, urllib.error, urllib.request
 
 AQUI = pathlib.Path(__file__).resolve().parent
-ESTADO = pathlib.Path(os.environ.get("RED_ESTADO") or pathlib.Path(os.environ.get("RED_SECRETOS", "/root/herr/secretos"), "servidores.json"))  # donde lo busca ensayo.py
+SECRETOS = pathlib.Path(os.environ.get("RED_SECRETOS", "/root/herr/secretos"))
+ESTADO = pathlib.Path(os.environ.get("RED_ESTADO") or SECRETOS / "servidores.json")  # donde lo busca ensayo.py
 RUTA_CONF = pathlib.Path(os.environ.get("RED_CONF", AQUI / "servidores.json"))
 if RUTA_CONF.resolve() == ESTADO.resolve():
     sys.exit(f"RED_CONF es {ESTADO}, donde apunto las máquinas creadas y sus códigos: pon la configuración en otro fichero")
@@ -39,6 +40,8 @@ def guardar(e):
 def pedir(metodo, url, cuerpo=None, plazo=60):
     d = None if cuerpo is None else json.dumps(cuerpo).encode()
     r = urllib.request.Request(url, data=d, method=metodo, headers={"Content-Type": "application/json", "User-Agent": "despliegue/1"})
+    if (m := re.match(r"https://api\.(vultr|linode|digitalocean)\.com/", url)) and (f := SECRETOS / f"clave-{m[1]}").exists():
+        r.add_unredirected_header("Authorization", "Bearer " + f.read_text().strip())
     try:
         with urllib.request.urlopen(r, timeout=plazo) as x:
             b = x.read()

@@ -27,6 +27,12 @@ de mentira, sin crear ni publicar nada, en unos 12 minutos. El 31 de diciembre d
   las etiquetas `v*`. Si solo admite la rama principal, la página no se pone al día al publicar una versión.
 - [ ] Una cartera nueva que pague, en `$RED_SECRETOS/desplegador`, con ETH en Arbitrum One. Cuánto: los pasos 6 y 8 lo dicen antes de gastar.
 - [ ] Tres sitios distintos donde guardar claves (por ejemplo dos memorias USB en dos casas y este ordenador).
+- [ ] Una cuenta en cada empresa de `servidores.json`, ya activa: Akamai revisa las nuevas y puede tardar días. Y de las dos que se manejan con órdenes, su clave:
+  - **Vultr:** su nombre, arriba a la derecha → «Manage User» → «API Access» → «Enable API Access». Más abajo, en «Access Control List», se apunta la dirección del ordenador desde el que se dan las órdenes
+    (con `/32`): desde otra no la aceptan. **Esa clave vale para toda la cuenta:** quien la tenga puede crear, borrar y gastar. Al acabar se quita la dirección de esa lista o se pulsa «Disable API Access»; para volver a
+    crear, apagar o borrar un servidor se vuelve a abrir. Los servidores ya creados no la necesitan.
+  - **Akamai:** su nombre → «API Tokens» → «Create a Personal Access Token», solo con «Linodes: Read/Write» y que caduque pronto.
+  - Cada clave se guarda en `$RED_SECRETOS/clave-vultr` y `$RED_SECRETOS/clave-linode`, o la pone el programa desde el que se dan las órdenes. Nunca en el repositorio ni en una conversación.
 - [ ] Su código de copia, en `codigo_copia` de `despliegue/servidores.json`. Con él cierra cada servidor la copia de las llaves de sus puestos, y
   solo la abren sus 12 palabras. No es secreto, pero tiene que estar antes de crear la primera máquina (paso 4): sin él no se crean, y no
   se puede añadir ni cambiar después. Cómo sacarlo, en su ordenador y con el programa de la candidata (paso 3):
@@ -248,7 +254,7 @@ lo que manda es el disco. En qué se van los GB, por servidor con tres puestos:
 
 Una puerta sin puestos guarda lo mismo mientras esté por cobrar, unas siete semanas: 2,5 GB por equipo que no pare, hasta la mitad de lo que tuviera libre al arrancar (`--registros`). Con 25 GB son unos cuatro equipos.
 
-Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. **Antes de pasar de unos diez equipos hay que subir b y c** al tamaño siguiente (`g6-standard-1` y `s-1vcpu-2gb`: 2 GB y 50 GB, unos 13 $ más al mes entre los dos, y subir `tope_mes`): si a dos servidores les falta sitio, no hay seis firmas y esa semana no se paga lo de enseñar. `mirar` avisa antes de que se llene. Para ampliarlo se cambia
+Con 25 GB: 25 − 4 − 5 − 6 (20 ordenadores) = 10 GB, que son unos 10 equipos sin parar. Con 50: 50 − 4 − 6 − 6 = 34 GB, unos 36. Con 80 GB, unos 67. **Antes de pasar de unos diez equipos hay que subir b y c** al tamaño siguiente (`g6-standard-1` y `vc2-1c-2gb`: 2 GB y 50 GB, unos 12 $ más al mes entre los dos, y subir `tope_mes`): si a dos servidores les falta sitio, no hay seis firmas y esa semana no se paga lo de enseñar. `mirar` avisa antes de que se llene. Para ampliarlo se cambia
 el plan en la página de la empresa que lo alquila: no se pierde nada.
 
 ## 9. El programa y la página, para todo el mundo
