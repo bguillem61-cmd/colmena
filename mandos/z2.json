@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798696317,
-   "modo": "ya",
-   "orden": "export PIDE=98696317405; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza mesa -- red mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://142-126-82-146.sslip.io:35167 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 60 --minutos 60 --plazo 300 --relevo '{\"hasta\": 1798699036000}'; python3 -c 'print(\"hecho 98696317405\")'",
-   "paquete": "mandos/z2-1798696317.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "f70f28b8a17941de63029bd04c5d16cd4bdc4e4ac3434b9011b2e03a311931e0"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798696358,
    "modo": "ya",
    "orden": "export PIDE=98696357906; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT' 25; python3 -c 'print(\"hecho 98696357906\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2a4a7e7bfbecbdd499557130481b1365807f24a0f8e69561a0b39372b3e033a9"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798696767,
+   "modo": "ya",
+   "orden": "export PIDE=98696767400; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"pagad\\|cuentas publ\\|pagos\" /w/r/verdad/serv-a.log | tail -2 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-240' 30; python3 -c 'print(\"hecho 98696767400\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "d9f282c9df881b9102cb6b3e9514c1df4c21d87eff9ec0d416850a42ccbbdf03"
   }
  ]
 }
