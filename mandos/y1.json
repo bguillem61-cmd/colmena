@@ -26,6 +26,15 @@
    "paquete": "mandos/y1-1798700516.tgz",
    "sha": "dc807983c355d6fc32aa116f5f2ee468f4da6c580d3bcdb2b8427631bb2ca804",
    "firma": "b3ac48b2846461f201823722883de3ecd9c5f628dd06f96dd9e1ccaee09c582e"
+  },
+  {
+   "nombre": "y1",
+   "numero": 1798700723,
+   "modo": "ya",
+   "orden": "export PIDE=98700718411; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; grep -a \"pieza=carreras\" /w/r/verdad/serv-a.log | tail -4 | sed \"s/time=2026-12-31T//; s/level=INFO msg=//\" | cut -c1-200; grep -a \"la IA est\" /w/r/verdad/serv-a.log | tail -1 | cut -c1-160' 30; python3 -c 'print(\"hecho 98700718411\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "49191e1bf3bbbd837517061024ec9d46e18fd1b0d382d465a5d6b968ad6851dd"
   }
  ]
 }
