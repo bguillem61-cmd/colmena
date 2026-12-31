@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798679028,
-   "modo": "ya",
-   "orden": "export PIDE=98679028220; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98679028220\")'",
-   "paquete": "mandos/s1-1798679028.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "1e40a1ff22ca58a5668531b856714fcb75e27269a6abf9d4f7427e8ea84a63b2"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798679056,
    "modo": "ya",
    "orden": "export PIDE=98679055507; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv/a/*/mesas; ls /w/serv/a/*'; python3 -c 'print(\"hecho 98679055507\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "16f22d4192ab83a01e95183d05505eb09cdf3bdc6e04400f0b3842ef6db2bce0"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798679384,
+   "modo": "ya",
+   "orden": "export PIDE=98679383795; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a --lineas 4; python3 -c 'print(\"hecho 98679383795\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "71130eb878b1577d4b87b6af6c03141672863f8fb0fbe2dcbff28ce184be73fc"
   }
  ]
 }
