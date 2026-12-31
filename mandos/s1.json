@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798686623,
-   "modo": "ya",
-   "orden": "export PIDE=98686622574; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; python3 -c '\"'\"'import json; d=json.load(open(\"/w/serv/a/claves.json\")); k=d.get(\"servicio\") or d.get(\"privadas\",{}).get(\"servicio\"); open(\"/tmp/paga\",\"w\").write(k+\"\\n\")'\"'\"'; red silla accion enviar /w/verdad/accion-nota.json --red /w/red/red.json --datos /tmp/yo --paga /tmp/paga --si 2>&1 | tail -12; rm -f /tmp/paga' 45; python3 -c 'print(\"hecho 98686622574\")'",
-   "paquete": "mandos/s1-1798686623.tgz",
-   "sha": "ec2fde925ac6d07d27cbac875626de0fb11975996dd81cd7cfb46fae1fb5e52a",
-   "firma": "8d2b4f5ea2675b37c25f3e97f5460c409ba4b7187a6cdb6e4e4af193c584a654"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798686671,
    "modo": "ya",
    "orden": "export PIDE=98686670526; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=(5|6|7)\" /w/r/verdad/serv-a.log | grep -av \"enseña unas\\|coincide con\" | tail -12 | cut -c1-330' 25; python3 -c 'print(\"hecho 98686670526\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798686976.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "b286e5171c8139a12f699108182a2de630621f32d94ed40a30f7768e4c1921e6"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798686982,
+   "modo": "ya",
+   "orden": "export PIDE=98686982192; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'RED_DATOS=/w/comprueba timeout 30 red comprobar --red /w/red/red.json --epoca 6 2>&1 | tail -16 | cut -c1-260' 40; python3 -c 'print(\"hecho 98686982192\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "56e6fdfa082069aadaa78b2339974e5d555b21bca76118e59a0d891b95a52448"
   }
  ]
 }
