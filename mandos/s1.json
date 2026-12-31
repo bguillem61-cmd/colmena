@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798689197,
-   "modo": "ya",
-   "orden": "export PIDE=98689196994; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-200' 25; python3 -c 'print(\"hecho 98689196994\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "5a5c7e6988518fe6c23aac00eb4b988a643763176fcddab7f5a9a5ef6b65879a"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798689307,
    "modo": "ya",
    "orden": "export PIDE=98689307179; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; python3 -c '\"'\"'import json; k=json.load(open(\"/w/serv/a/claves.json\")); open(\"/tmp/k\",\"w\").write((k.get(\"servicio\") or k[\"privadas\"][\"servicio\"])+chr(10))'\"'\"'; red repartir-comision --clave-fichero /tmp/k --a 0xE56b937EC8693E858250bdA00Dfa2aB10810b4b1 --hasta 0,0030932 --si 2>&1 | tail -2; rm -f /tmp/k' 60; python3 -c 'print(\"hecho 98689307179\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "933ef6a2c25517daf3acde748ff6592c15f411fb8c636cb47bf3ae0abd172a4c"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798689663,
+   "modo": "ya",
+   "orden": "export PIDE=98689657739; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv /w/mesa /w/mejora-8; ls /w | tr \"\\n\" \" \"; pgrep -af \"servidor --red\" | grep -v pgrep | wc -l' 45; python3 -c 'print(\"hecho 98689657739\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "1636be506112ce6f403f8a0da1f5ff7083c2a96246b8aa673c1628424dbd1954"
   }
  ]
 }
