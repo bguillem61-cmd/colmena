@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q3",
-   "numero": 1798699250,
-   "modo": "ya",
-   "orden": "export PIDE=98699239672; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 25; python3 -c 'print(\"hecho 98699239672\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b29ddbe91d3c08a02719a7d1a3262e954d7d7a0f974e6337b5dd138d1ecc7720"
-  },
-  {
-   "nombre": "q3",
    "numero": 1798699340,
    "modo": "ya",
    "orden": "export PIDE=98699329022; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 25; python3 -c 'print(\"hecho 98699329022\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "34651bc86221e13042eccac6d74e7c3ffa219cfc04e1abb81d6fa13dfc460d0f"
+  },
+  {
+   "nombre": "q3",
+   "numero": 1798699839,
+   "modo": "ya",
+   "orden": "export PIDE=98699839151; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98699839151\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "8a7dbf54c9dcbd0e27661d8aa9e971c0898477cf3e849978bc58ba24b241f4bb"
   }
  ]
 }
