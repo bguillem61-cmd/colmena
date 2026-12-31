@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697260,
-   "modo": "ya",
-   "orden": "export PIDE=98697259492; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-5:])\nprint([json.loads(l) for l in open(d+\"sucesos.jsonl\") if \"echa\" in l or \"fuera\" in l][-2:])\nP' 30; python3 -c 'print(\"hecho 98697259492\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "7b58b6f521cc43e5961b085b095ae6c6c260a52ab30649a62845a268ec99e78e"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697363,
    "modo": "ya",
    "orden": "export PIDE=98697362353; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-6:])\nP\ncurl -s http://127.0.0.1:8090/config | head -c 0; curl -s \"http://127.0.0.1:8090/estado\" | head -c 700' 30; python3 -c 'print(\"hecho 98697362353\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "eb004a26d667d594d36c5b5a4e4ccc09f8c4bfc59b26a17eaa3674a6afcdd09c"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798697703,
+   "modo": "ya",
+   "orden": "export PIDE=98697703432; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'uptime; tail -25 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-260; free -g | sed -n 2p; df -h /w | tail -1; ps axww -o pid,pcpu,rss,etimes,args --sort=-pcpu | head -7 | cut -c1-150' 30; python3 -c 'print(\"hecho 98697703432\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "13f3d7afd25df77e07070669ef9290c1c70b024a8238c5bf45ce6502576bb7eb"
   }
  ]
 }
