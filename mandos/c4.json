@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798687366,
-   "modo": "ya",
-   "orden": "export PIDE=98687361472; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"acci[oó]n|anunci|aprob|vigencia|mejora\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\\|me toca\" | tail -2 | cut -c1-420; for i in 1 4 7; do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones 2>/dev/null | python3 -c \"import json,sys\nfor a in json.load(sys.stdin)[\\\"acciones\\\"]: print($i, list(a[\\\"accion\\\"])[2:4], (a.get(\\\"por_que\\\") or \\\"firma\\\")[:200])\" 2>/dev/null; done' 25; python3 -c 'print(\"hecho 98687361472\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b697e9c83d7513bf1a978d70fcc42c43d63cadb484026241c4e9caec7b881295"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798687402,
    "modo": "ya",
    "orden": "export PIDE=98687397119; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"anunci|vigencia\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\" | tail -2 | cut -c1-420; for i in 1 2 3 4 5 6 7 8 9; do curl -s -m 5 http://127.0.0.1:8101/a$i/v1/acciones 2>/dev/null | python3 -c \"import json,sys\nfor a in json.load(sys.stdin)[\\\"acciones\\\"]: print($i, [k for k in a[\\\"accion\\\"] if k in (\\\"nota\\\",\\\"vigencia\\\")], (a.get(\\\"por_que\\\") or \\\"firma\\\")[:220])\" 2>/dev/null; done' 25; python3 -c 'print(\"hecho 98687397119\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ee6703d56602316594de1d4d89f98f7ae13e38c0cd015f73ca97edbf22ecc816"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798688305,
+   "modo": "ya",
+   "orden": "export PIDE=98688302521; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py lanza compr -- bash compr.sh; python3 -c 'print(\"hecho 98688302521\")'",
+   "paquete": "mandos/c4-1798688305.tgz",
+   "sha": "7e20c5dec119d625542d2a95ef2c6752bf555ae6f7261adbfd5b73cca0534ce2",
+   "firma": "7bf2d0d1095a4855245d0b88aa2e678ee9b13f805cd56749c0fe2001843d30b5"
   }
  ]
 }
