@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697146,
-   "modo": "ya",
-   "orden": "export PIDE=98697145562; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-5:])\nprint(json.load(open(d+\"estado.json\")).get(\"fuera\"))\nP' 30; python3 -c 'print(\"hecho 98697145562\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "68e05efec719b4e942432c42aea789b62dd39a8e022e067b4386696ff1747f7b"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697199,
    "modo": "ya",
    "orden": "export PIDE=98697198795; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE '\"'\"'pagad|pagos|cuentas publ|WARN|ERROR'\"'\"' /w/r/verdad/serv-a.log | tail -3 | sed '\"'\"'s/time=2026-12-31T//; s/level=INFO msg=//'\"'\"' | cut -c1-260' 30; python3 -c 'print(\"hecho 98697198795\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "bd1c4aacff5ff9cc46b6fb14e5c48de3dbde15395d920e973e8f25d6d5eb9de5"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798697597,
+   "modo": "ya",
+   "orden": "export PIDE=98697597390; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json\nd=\"/w/mesa/mesas/propia/\"\nfor l in open(d+\"diario.jsonl\").readlines()[-9:]:\n    x=json.loads(l); print({k:(round(v,2) if isinstance(v,float) else v) for k,v in x.items() if k in (\"paso\",\"aportes\",\"hora\",\"segundos\",\"repasos\",\"deshecho\",\"huecos\",\"equipos\",\"tarde\")})\nfor l in open(d+\"sucesos.jsonl\").readlines()[-14:]:\n    x=json.loads(l); print({k:(v[:10] if isinstance(v,str) else v) for k,v in x.items() if k in (\"que\",\"paso\",\"de\",\"equipo\",\"por\",\"hora\",\"motivo\",\"reloj\")})\nP' 30; python3 -c 'print(\"hecho 98697597390\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "b0028974d8e855e622106e2a414330e85bb4487a680934b0ead5a10eff9e3cb1"
   }
  ]
 }
