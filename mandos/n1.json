@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "n1",
-   "numero": 1798693681,
-   "modo": "ya",
-   "orden": "export PIDE=98693676777; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo \"$(nproc) hilos; $(free -g | sed -n 2p | tr -s \" \"); $(df -h /w | tail -1 | tr -s \" \"); $(nvidia-smi -L | cut -c1-40)\"' 50; python3 -c 'print(\"hecho 98693676777\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "9d4889038898f88f96ba753d00757e39f6b50a391404e027f28530d904dadda9"
-  },
-  {
-   "nombre": "n1",
    "numero": 1798693771,
    "modo": "ya",
    "orden": "export PIDE=98693767112; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'nproc; free -g | sed -n 2p; df -h /w | tail -1; nvidia-smi -L | cut -c1-40'; python3 -c 'print(\"hecho 98693767112\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/n1-1798694168.tgz",
    "sha": "73705782c7fb1a0437dc5f0c76b6aa88b72723f53c673280028e141cd1f3aedd",
    "firma": "6483ed102daf0c8b5e8cd611d284846cbd8756424cbd5e49a817637d1a5990ae"
+  },
+  {
+   "nombre": "n1",
+   "numero": 1798694201,
+   "modo": "ya",
+   "orden": "export PIDE=98694201078; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://142-252-100-103.sslip.io:51588 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://142-252-100-103.sslip.io:51639; python3 -c 'print(\"hecho 98694201078\")'",
+   "paquete": "mandos/n1-1798694201.tgz",
+   "sha": "1c00beef9807502d1dc4b4cc93e9521afd6a9127cc674115b3f832d7499137cc",
+   "firma": "01d04edbe65f30744cde44f0b69ddea41e1c22428d452eca826e101149017ade"
   }
  ]
 }
