@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798677951,
-   "modo": "ya",
-   "orden": "export PIDE=98677951332; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -22 /w/resultados/mesa-pc1.txt | cut -c1-300; ls /w/resultados/pc1/copias | tail; ls -la /w/resultados/pc1/copias/* | tail -12; tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/equipo-pc1.txt | grep '\"'\"'^\\[ .*fin: '\"'\"' | cut -c1-1500; ls /w/pc /w/resultados' 40; python3 -c 'print(\"hecho 98677951332\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "2bc33011f50cbb355fb267757aeca6518c6f29d23322a06b1d011147257cf4df"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798677992,
    "modo": "ya",
    "orden": "export PIDE=98677991448; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/resultados/pc1; head -c 600 repartos.jsonl; echo; ls respuestas | head -5; ls aportes | head; head -c 300 respuestas/$(ls respuestas | head -1); python3 -c \"\nimport json\nm=json.load(open('\"'\"'mesa.json'\"'\"')); print([ (k, (v if len(str(v))<200 else str(type(v))+str(len(v)))) for k,v in m.items()])\"' 40; python3 -c 'print(\"hecho 98677991448\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "da4eebc42c95a46a36ca206f5ca596f50c9f79bd66675c52595382b8ef67444f"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798678110,
+   "modo": "ya",
+   "orden": "export PIDE=98678109998; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/notas.txt | tail -5 | cut -c1-400' 30; python3 -c 'print(\"hecho 98678109998\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2e233e484dbe61313b9fd2d1f521e8f5148a518d55d88dd442aee5e4df801b3d"
   }
  ]
 }
