@@ -17,6 +17,15 @@
    "paquete": "mandos/rn-1798708254.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "85ad375de84a1d150457849a25ffba8bdfd5df5521035f3c6f97569b93759425"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798708334,
+   "modo": "ya",
+   "orden": "export PIDE=98708306378; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 171-226-4-87.sslip.io 13273=8080 13346=8090 13253=8101 13228=8102 13344=8104; python3 -c 'print(\"hecho 98708306378\")'",
+   "paquete": "mandos/rn-1798708334.tgz",
+   "sha": "164d3546f0a3eda9652fa999f04205df46f63d1ab5160d2d1760133511c98ce8",
+   "firma": "0a22f206e5c0d37908e1fdc79ff875001ccc0bb4bbbfd9aba65febd62cc50d8f"
   }
  ]
 }
