@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "e1",
-   "numero": 1798685729,
-   "modo": "ya",
-   "orden": "export PIDE=98685728513; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/examen.log | tr \"\\r\" \"\\n\" | tail -2 | cut -c1-240; ls -la /w/nota-8/sal/resumen.json 2>/dev/null' 25; python3 -c 'print(\"hecho 98685728513\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "989a208094f8b6302648b5d613698552df6895ae7cf7f74d7435b1bc536da333"
-  },
-  {
-   "nombre": "e1",
    "numero": 1798685757,
    "modo": "ya",
    "orden": "export PIDE=98685756601; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/examen.log | tr \"\\r\" \"\\n\" | tail -2 | cut -c1-240; ls -la /w/nota-8/sal/resumen.json 2>/dev/null' 25; python3 -c 'print(\"hecho 98685756601\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/e1-1798685789.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "a0719baf3a6ce789d03ea3f2fba6e131250591a81847a3b28656b7f099a3fed5"
+  },
+  {
+   "nombre": "e1",
+   "numero": 1798685900,
+   "modo": "ya",
+   "orden": "export PIDE=98685899861; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/nota-8/sal && tar czf /tmp/r.tgz base.jsonl ensenado.jsonl resumen.json base.json ensenado.json && ls -la /tmp/r.tgz && head -c 900 resumen.json'; python3 -c 'print(\"hecho 98685899861\")'",
+   "paquete": "mandos/e1-1798685900.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "7ed37a8255cada1d69b5923fa3fa68ba8e6b58c5a6f8c108046316f583580c9e"
   }
  ]
 }
