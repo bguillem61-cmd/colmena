@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "x1",
-   "numero": 1798706931,
-   "modo": "ya",
-   "orden": "export PIDE=98706930504; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/baja.log; ls -la /w/pesos | tail -1'; python3 -c 'print(\"hecho 98706930504\")'",
-   "paquete": "mandos/x1-1798706931.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "be3064f7e41bab25e2d3bd15b732343cad6ffc76364345bf438f003107f3ea78"
-  },
-  {
-   "nombre": "x1",
    "numero": 1798706962,
    "modo": "ya",
    "orden": "export PIDE=98706961084; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/baja.log | cut -c1-100; for d in /w/ensena; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; red ensena --puede --datos /w/ensena'; python3 maquina.py lanza mesa -- red mesa --abrir --url http://127.0.0.1:9500 --si --datos /w/mesa -- --segundos 120 --plazo 300; python3 maquina.py lanza ensena -- red ensena --mesa http://127.0.0.1:9500 --si --una --datos /w/ensena --ensayar-examen 120; python3 -c 'print(\"hecho 98706961084\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/x1-1798707263.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "1375e2f7e8f7e3da9956ba67f0a06d04dead24bee83975b0bd1f7dbbdd7fafd0"
+  },
+  {
+   "nombre": "x1",
+   "numero": 1798707341,
+   "modo": "ya",
+   "orden": "export PIDE=98707341219; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/ensena.log | cut -c1-260; tail -2 /w/r/verdad/mesa.log | cut -c1-240; tail -c 900 /w/ensena/ensenar/registro.txt; echo; tail -4 /w/ensena/registro.txt | cut -c1-240; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader' 50; python3 -c 'print(\"hecho 98707341219\")'",
+   "paquete": "mandos/x1-1798707341.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "4295a55e52de6632a502d45a4b4293e5f96cd2ffb592050c632498d55e1c9ba6"
   }
  ]
 }
