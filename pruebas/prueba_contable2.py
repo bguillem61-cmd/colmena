@@ -571,18 +571,18 @@ class Aspirante(unittest.TestCase):
 
     def test_el_del_acuerdo(s):
         e = s.cuentas()
-        s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (231_000, 85_312, 316_312))
+        s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (231_000, 51_187, 282_187))
         s.assertEqual(e.texto[1:], [
             f"n {'b1' * 32} {'b2' * 32} {'b3' * 32} 4000 6000 231000", f"e {s.A} 3000", f"e {s.B} 2000", f"e {s.C} 1000",
-            f"a {'a1' * 32} {'a2' * 32} {'a3' * 32} {'a4' * 32} 6500 4000 1 2500 85312", f"x {s.B} 500", f"x {s.D} 2500", f"x {s.E} 800", f"x {s.F} 200",
-            f"p {s.A} 0 {17 * 115_500} 0", f"p {s.B} 0 {17 * 77_000 + 181_289} 0", f"p {s.C} 0 {17 * 38_500} 0", f"p {s.D} 0 906440 0", f"p {s.E} 0 290060 0", f"p {s.F} 0 72515 0"])
+            f"a {'a1' * 32} {'a2' * 32} {'a3' * 32} {'a4' * 32} 6500 4000 1 1500 51187", f"x {s.B} 500", f"x {s.D} 2500", f"x {s.E} 800", f"x {s.F} 200",
+            f"p {s.A} 0 {17 * 115_500} 0", f"p {s.B} 0 {17 * 77_000 + 108_773} 0", f"p {s.C} 0 {17 * 38_500} 0", f"p {s.D} 0 543862 0", f"p {s.E} 0 174036 0", f"p {s.F} 0 43508 0"])
 
     def test_cuanto(s):
-        """Manda lo menor: lo que mejora, lo que le saca a la siguiente o diez puntos; lo que enseñan o lo que ya les pagaron por enseñar; y lo que queda en la bolsa."""
+        """Manda lo menor: lo que mejora, lo que le saca a la siguiente o diez puntos; de cada cuenta, lo que enseña o lo que ya le pagaron por enseñar; y lo que queda en la bolsa."""
         de = lambda **k: s.cuentas(k).i["u_a"]
-        s.assertEqual(de(otra=s.otra(6200, {s.B: 500, s.D: 1000})), 700_000 * 2500 * 3 * 1000 // 400_000_000)
-        s.assertEqual(de(mejora=90_000, supera=95_000), 700_000 * 2500 * 3 * 10_000 // 400_000_000)
-        s.assertEqual(de(historia_e=(1, {s.D: 9000})), 700_000 * 4000 * 3 * 6500 // 400_000_000)  # no pasa de lo que han enseñado
+        s.assertEqual(de(otra=s.otra(6200, {s.B: 500, s.D: 1000})), 700_000 * 1500 * 3 * 1000 // 400_000_000)
+        s.assertEqual(de(mejora=90_000, supera=95_000), 700_000 * 1500 * 3 * 10_000 // 400_000_000)
+        s.assertEqual(de(historia_e=(1, {s.D: 9000})), 700_000 * 2500 * 3 * 6500 // 400_000_000)  # quien ya enseñaba mucho y aquí pasa un rato no aporta toda su historia
         s.assertEqual(de(historia_e=(1, {s.B: 10**7, s.D: 10**7}), unidades={s.B: 10**7, s.D: 10**7, s.E: 1}), 469_000)  # lo que sobra de la bolsa: 700.000 − 231.000
 
     def test_no_cobra(s):
@@ -599,11 +599,11 @@ class Aspirante(unittest.TestCase):
         gana = lambda **k: (lambda e: (next((x.split()[1][:2] for x in e.texto if x[0] == "a"), None), e.i["u_a"]))(s.cuentas(k))
         u = lambda M, r: 700_000 * r * 3 * M // 400_000_000
         s.assertEqual(c2.respaldo({s.B: 500, s.D: 2500, s.E: 800, s.F: 200}, {s.A: 5000, s.B: 1500, s.D: 1000}), 1500)
-        s.assertEqual(gana(otra=s.otra(7300, {s.B: 200, s.E: 9000, s.F: 9000})), ("a1", u(6500, 2500)))
+        s.assertEqual(gana(otra=s.otra(7300, {s.B: 200, s.E: 9000, s.F: 9000})), ("a1", u(6500, 1500)))
         # Con el mismo respaldo ya cuenta: le saca una décima, y eso es lo que se paga.
-        s.assertEqual(gana(otra=s.otra(7300, {s.B: 500, s.D: 1000, s.F: 1})), ("c1", u(100, 1501)))
+        s.assertEqual(gana(otra=s.otra(7300, {s.B: 500, s.D: 1000, s.F: 1})), ("c1", u(100, 1500)))
         # Una mala con mucho apoyo no tapa a otra mejor: a la buena se le resta lo que supera la mala, y sigue sacando más.
-        s.assertEqual(gana(otra=s.otra(900, {s.A: 5000, s.B: 1500, s.D: 1000})), ("a1", u(6300, 2500)))
+        s.assertEqual(gana(otra=s.otra(900, {s.A: 5000, s.B: 1500, s.D: 1000})), ("a1", u(6300, 1500)))
         # Si sacan lo mismo (aquí, todo lo que queda en la bolsa), la de nombre menor.
         for i, sale in (("99", "99"), ("d9", "a1")):
             l = [s.otra(9000, {s.B: 499, s.D: 2500, s.E: 800}, "a1"), s.otra(5000, {s.B: 500, s.D: 2500, s.E: 800}, i)]
@@ -613,7 +613,7 @@ class Aspirante(unittest.TestCase):
         """Aunque esa semana nadie enseñara a la IA de la red, o fueran pocos."""
         for u in ({}, {s.A: 5, s.B: 5}):
             e = s.cuentas({"red": u})
-            s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (0, 85_312, 85_312), u)
+            s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (0, 51_187, 51_187), u)
             s.assertEqual(len([x for x in e.texto if x[0] == "p"]), 4)
 
 

@@ -434,6 +434,7 @@ export const es = {
       haciendo: "La presento a los servidores de la red…",
       hecha: (nombre: string) => `Presentada: ${nombre}. En unos minutos sale en esta página.`,
       carrera: "Para que alguien le enseñe hace falta una mesa que reparta el trabajo. La puede poner cualquiera, en un servidor con la dirección abierta:",
+      direccion: "DIRECCIÓN-DEL-SERVIDOR",
     },
     tareas: {
       ab: "Reducir cadenas de símbolos",

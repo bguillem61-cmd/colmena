@@ -14,15 +14,19 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"colmena/interno/aprendido"
 	"colmena/interno/azar"
+	"colmena/interno/examenes"
 	"colmena/interno/notas"
 	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
 	"colmena/interno/sobre"
+
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 type azarFijo struct{}
@@ -175,6 +179,70 @@ cat %s/dice; cat %s/error >&2; exit $(cat %s/sale)
 	mira("basura", "bien comprimido")
 	if _, err := os.Stat(filepath.Join(filepath.Dir(os.TempDir()), "fuera.txt")); err == nil {
 		t.Error("se ha escrito fuera de su carpeta")
+	}
+}
+
+// La de una aspirante: sale de los exámenes que firman los que enseñan, y en ella no se puede decir otra cosa que lo que sale, ni compararla con lo que no toca.
+func TestRepetirLaNotaDeUnaAspirante(t *testing.T) {
+	const donde = "https://red.ejemplo/v1/ficheros/"
+	ella, sabe, otra := falsa.IA("ella"), unAprendido(1, 2), strings.Repeat("7", 64)
+	esta := map[string][]byte{sobre.ID(sabe): sabe, ella.ID(): ella.Fichero()}
+	n := notas.Nota{V: 1, Red: "0x" + strings.Repeat("a1", 20), Semana: 3, Carrera: strings.Repeat("c", 64), Apunte: strings.Repeat("d", 64), Despues: sobre.ID(sabe), Ronda: 100, Mejora: 4000, Aspirante: ella.ID(), Supera: 7000, Respaldo: 900}
+	e := examenes.Encargo{V: 1, Red: n.Red, Semana: n.Semana, Carrera: n.Carrera, Apunte: n.Apunte, Huella: huellaDe(sabe), Despues: n.Despues, Ronda: n.Ronda, Preguntas: 1, Aspirante: ella.ID(), Usa: strings.Repeat("d", 64), Respaldo: 900}
+	junta := func(e examenes.Encargo) string {
+		p := examenes.Paquete{Encargo: e, Examenes: map[string][]byte{}}
+		for range 2 {
+			k, _ := crypto.GenerateKey()
+			c := strings.ToLower(crypto.PubkeyToAddress(k.PublicKey).Hex())
+			r := `{"fichas":1,"final":"eog","texto":"x"}`
+			b := fmt.Appendf(examenes.Cabeza{Encargo: e, Cuenta: c}.Linea(), "\n"+`{"id":"P-0001","partida":%s,"red":%s,"suya":%s}`+"\n", r, r, r)
+			f := examenes.Firmado{Cuenta: c, Sha256: sobre.ID(b)}
+			f.Firma, _ = sobre.FirmarTexto(k, examenes.TextoAFirmar(e, f.Sha256))
+			p.Firmas, p.Examenes[c] = append(p.Firmas, f), b
+		}
+		slices.SortFunc(p.Firmas, func(a, b examenes.Firmado) int { return strings.Compare(a.Cuenta, b.Cuenta) })
+		b, err := p.Fichero()
+		if err != nil {
+			t.Fatal(err)
+		}
+		esta[sobre.ID(b)] = b
+		return sobre.ID(b)
+	}
+	r := Repetidor{Azar: azarFijo{}, Usaba: func(context.Context, uint32) ([]string, error) { return []string{"", e.Usa}, nil },
+		Paso: func(context.Context, string, string) (Visto, error) {
+			return Visto{azar.Instante(100)*1000 - 1, e.Huella, ""}, nil
+		},
+		Traer: func(_ context.Context, sha, _ string) ([]byte, error) {
+			if b, hay := esta[sha]; hay {
+				return b, nil
+			}
+			return nil, errors.New("no está")
+		},
+		Corregir: func(_ context.Context, _ [32]byte, l [][]byte) ([]examenes.Corregido, error) {
+			return []examenes.Corregido{{Mejora: 4000, Supera: 9000}, {Mejora: 5000, Supera: 7000}}, nil
+		}}
+	n.Examen, n.Donde = junta(e), donde+"examen"
+	if err := r.Repetir(t.Context(), n); err != nil {
+		t.Fatal("la buena: ", err)
+	}
+	for que, x := range map[string]struct {
+		f    func(*notas.Nota, *examenes.Encargo)
+		dice string
+	}{
+		"supera más de lo que sale":             {func(n *notas.Nota, _ *examenes.Encargo) { n.Supera++ }, "supera a la IA de la red en 7001 milésimas"},
+		"dice más respaldo que sus exámenes":    {func(n *notas.Nota, _ *examenes.Encargo) { n.Respaldo++ }, "no son de lo que dice la nota"},
+		"empeora y no sale":                     {func(n *notas.Nota, _ *examenes.Encargo) { n.Empeora = true }, "no dice bien si empeora"},
+		"partió de otra cosa":                   {func(n *notas.Nota, e *examenes.Encargo) { n.Antes, e.Antes = otra, otra }, "de lo que partió la aspirante"},
+		"se la compara con lo que no usa nadie": {func(_ *notas.Nota, e *examenes.Encargo) { e.Usa = otra }, "no se la compara con lo que usaba la red"},
+		"su fichero no lo da nadie":             {func(n *notas.Nota, e *examenes.Encargo) { n.Aspirante, e.Aspirante = otra, otra }, "no consigo el fichero de la aspirante"},
+	} {
+		m, d := n, e
+		if x.f(&m, &d); d != e {
+			m.Examen = junta(d)
+		}
+		if err := r.Repetir(t.Context(), m); err == nil || !strings.Contains(err.Error(), x.dice) {
+			t.Errorf("%s: %v", que, err)
+		}
 	}
 }
 

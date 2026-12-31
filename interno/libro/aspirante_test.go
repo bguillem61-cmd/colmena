@@ -2,7 +2,6 @@ package libro_test
 
 import (
 	"fmt"
-	"maps"
 	"math/big"
 	"slices"
 	"strings"
@@ -25,9 +24,9 @@ func elEjemplo() (*libro.Reglas, libro.Entrada) {
 	r := redfalsa.Nueva(redfalsa.Opciones{Semilla: "aspirante", Perfil: p})
 	return r.Reglas, libro.Entrada{Epoca: 8, Azar: r.Azar, Presupuesto: big.NewInt(1_000_000), // 700.000 para enseñar
 		Ensenanza: &libro.Ensenanza{Carrera: sha("1"), Ultimo: sha("2"), Nota: sha("3"), Mejora: 4000, Unidades: map[common.Address]int64{d(0xa): 3000, d(0xb): 2000, d(0xc): 1000},
-			Aspirante: &libro.DeAspirante{Aspirante: sha("4"), Carrera: sha("5"), Ultimo: sha("6"), Nota: sha("7"), Mejora: 6500, Semana: 1,
-				Unidades: map[common.Address]int64{d(0xb): 500, d(0xd): 2500, d(0xe): 800, d(0xf): 200},
-				Antes:    map[common.Address]int64{d(0xa): 5000, d(0xb): 1500, d(0xd): 1000}}}}
+			Aspirantes: []libro.DeAspirante{{Aspirante: sha("4"), Carrera: sha("5"), Ultimo: sha("6"), Nota: sha("7"), Mejora: 6500, Supera: 7200,
+				Unidades: map[common.Address]int64{d(0xb): 500, d(0xd): 2500, d(0xe): 800, d(0xf): 200}}},
+			Antes: &libro.Ensenaban{Semana: 1, De: map[common.Address]int64{d(0xa): 5000, d(0xb): 1500, d(0xd): 1000}}}}
 }
 
 // Las líneas de una semana en la que cobra una aspirante, y lo que toca a cada cual, contados a mano.
@@ -39,15 +38,15 @@ func TestElEjemploHechoAMano(t *testing.T) {
 	}
 	l := func(n int) string { return fmt.Sprintf("0x%040x", n) }
 	quiero := strings.Join([]string{
-		fmt.Sprintf("rv1/resumen e=8 red=%s u=316312 uso=0 meta=1000 ref=-", r.TextoRed()), // 231.000 + 85.312
+		fmt.Sprintf("rv1/resumen e=8 red=%s u=282187 uso=0 meta=1000 ref=-", r.TextoRed()), // 231.000 + 51.187
 		"n " + sha("1") + " " + sha("2") + " " + sha("3") + " 4000 6000 231000",
 		"e " + l(0xa) + " 3000", "e " + l(0xb) + " 2000", "e " + l(0xc) + " 1000",
-		"a " + sha("4") + " " + sha("5") + " " + sha("6") + " " + sha("7") + " 6500 4000 1 2500 85312",
+		"a " + sha("4") + " " + sha("5") + " " + sha("6") + " " + sha("7") + " 6500 4000 1 1500 51187", // su respaldo: 500 de b y, de d, los 1.000 que hizo entonces
 		"x " + l(0xb) + " 500", "x " + l(0xd) + " 2500", "x " + l(0xe) + " 800", "x " + l(0xf) + " 200",
 		"p " + l(0xa) + " 0 1963500 0", // 17 · 231.000 · 3 / 6
-		"p " + l(0xb) + " 0 1490289 0", // 1.309.000 por la de la red y 181.289 por ella: lo que sobra al repartir es para la primera
+		"p " + l(0xb) + " 0 1417773 0", // 1.309.000 por la de la red y 108.773 por ella: lo que sobra al repartir es para las primeras
 		"p " + l(0xc) + " 0 654500 0",
-		"p " + l(0xd) + " 0 906440 0", "p " + l(0xe) + " 0 290060 0", "p " + l(0xf) + " 0 72515 0", ""}, "\n")
+		"p " + l(0xd) + " 0 543862 0", "p " + l(0xe) + " 0 174036 0", "p " + l(0xf) + " 0 43508 0", ""}, "\n")
 	if string(k.Resumen) != quiero {
 		t.Fatalf("sale\n%s\ny toca\n%s", k.Resumen, quiero)
 	}
@@ -55,7 +54,7 @@ func TestElEjemploHechoAMano(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if x := s.Aspirante; x == nil || x.Aspirante != sha("4") || x.T != 4000 || x.R != 2500 || x.Semana != 1 || x.U.Int64() != 85_312 || len(x.Cuentas) != 4 || s.Raiz() != k.Raiz {
+	if x := s.Aspirante; x == nil || x.Aspirante != sha("4") || x.T != 4000 || x.R != 1500 || x.Semana != 1 || x.U.Int64() != 51_187 || len(x.Cuentas) != 4 || s.Raiz() != k.Raiz {
 		t.Errorf("no se lee bien: %+v", s.Aspirante)
 	}
 	// Lo de enseñar no da el poder de repasar, tampoco a una aspirante, y su historia es solo la de la IA de la red.
@@ -69,7 +68,7 @@ func TestElEjemploHechoAMano(t *testing.T) {
 		}
 		suma.Add(suma, p.Nuevas)
 	}
-	if suma.Int64() != 17*316_312 {
+	if suma.Int64() != 17*282_187 {
 		t.Error("los pagos no suman lo que se crea:", suma)
 	}
 	// En la cola también está.
@@ -78,7 +77,7 @@ func TestElEjemploHechoAMano(t *testing.T) {
 		fmt.Fprintf(&trabajos, "r %064x %s %s 7 0\n", i+1, l(1), l(1))
 	}
 	c, err := libro.LeerResumen(libro.Cola([]byte(strings.Replace(string(k.Resumen), "\nn ", "\n"+trabajos.String()+"n ", 1))))
-	if err != nil || !c.Cola || c.Aspirante == nil || c.Aspirante.U.Int64() != 85_312 || len(c.Aspirante.Cuentas) != 4 {
+	if err != nil || !c.Cola || c.Aspirante == nil || c.Aspirante.U.Int64() != 51_187 || len(c.Aspirante.Cuentas) != 4 {
 		t.Errorf("la cola no la guarda: %v %+v", err, c)
 	}
 }
@@ -91,38 +90,41 @@ func deLaRed(resumen []byte) string {
 // Cuándo no cobra una aspirante, y entonces las cuentas salen byte a byte como si no la hubiera. Y nunca cambia lo que cobran los demás.
 func TestCuantoCobraUnaAspirante(t *testing.T) {
 	r, _ := elEjemplo()
-	for que, x := range map[string]struct {
+	for que, x := range map[string]struct { // 700.000 · respaldo · 3 · mejora / 400.000.000
 		u      int64
-		cambia func(en *libro.Entrada, x *libro.DeAspirante)
+		cambia func(en *libro.Ensenanza, x *libro.DeAspirante)
 	}{
-		"el ejemplo":                {85_312, func(*libro.Entrada, *libro.DeAspirante) {}},
-		"no mejora":                 {0, func(_ *libro.Entrada, x *libro.DeAspirante) { x.Mejora = 0 }},
-		"empeora":                   {0, func(_ *libro.Entrada, x *libro.DeAspirante) { x.Mejora = -5 }},
-		"mejora más de diez puntos": {131_250, func(_ *libro.Entrada, x *libro.DeAspirante) { x.Mejora = 90_000 }}, // 700.000 · 2.500 · 30.000 / 400.000.000
-		"nadie enseñaba antes a la IA de la red": {0, func(_ *libro.Entrada, x *libro.DeAspirante) { x.Antes = map[common.Address]int64{d(1): 9000} }},
-		"no hay historia":                        {0, func(_ *libro.Entrada, x *libro.DeAspirante) { x.Antes = nil }},
-		"con mucha historia manda lo de ahora":   {136_500, func(_ *libro.Entrada, x *libro.DeAspirante) { x.Antes[d(0xd)] = 1 << 50 }}, // 700.000 · 4.000 · 19.500 / 400.000.000
-		"solo dos cuentas":                       {0, func(_ *libro.Entrada, x *libro.DeAspirante) { delete(x.Unidades, d(0xe)); x.Unidades[d(0xf)] = 0 }},
-		"declara muchísimo sin haber hecho nada": {85_312, func(_ *libro.Entrada, x *libro.DeAspirante) { x.Unidades[d(0xf)] = 1 << 50 }},
-		"no cabe: la de la red se lo lleva casi todo": {17_535, func(en *libro.Entrada, x *libro.DeAspirante) { // la red, 700.000 · 38.998 / 40.000 = 682.465
-			en.Ensenanza.Unidades[d(0xa)], en.Ensenanza.Mejora = 1<<40, 9_666
-			x.Mejora, x.Antes[d(0xd)], x.Unidades[d(0xd)] = 10_000, 1<<40, 1<<40
+		"el ejemplo":                             {51_187, func(*libro.Ensenanza, *libro.DeAspirante) {}},
+		"no mejora":                              {0, func(_ *libro.Ensenanza, x *libro.DeAspirante) { x.Mejora = 0 }},
+		"empeora":                                {0, func(_ *libro.Ensenanza, x *libro.DeAspirante) { x.Mejora = -5 }},
+		"no supera a la de la red":               {0, func(_ *libro.Ensenanza, x *libro.DeAspirante) { x.Supera = 0 }},
+		"mejora más de lo que supera":            {15_750, func(_ *libro.Ensenanza, x *libro.DeAspirante) { x.Supera = 2000 }},
+		"mejora más de diez puntos":              {78_750, func(_ *libro.Ensenanza, x *libro.DeAspirante) { x.Mejora, x.Supera = 90_000, 95_000 }},
+		"nadie enseñaba antes a la IA de la red": {0, func(en *libro.Ensenanza, _ *libro.DeAspirante) { en.Antes.De = map[common.Address]int64{d(1): 9000} }},
+		"no hay historia":                        {0, func(en *libro.Ensenanza, _ *libro.DeAspirante) { en.Antes = nil }},
+		"con mucha historia manda lo de ahora":   {102_375, func(en *libro.Ensenanza, _ *libro.DeAspirante) { en.Antes.De[d(0xd)] = 1 << 50 }}, // respaldo, 3.000
+		"un veterano que solo pasó por allí":     {17_096, func(_ *libro.Ensenanza, x *libro.DeAspirante) { x.Unidades[d(0xd)] = 1 }},          // 501: su historia entera no cuenta
+		"solo dos cuentas":                       {0, func(_ *libro.Ensenanza, x *libro.DeAspirante) { delete(x.Unidades, d(0xe)); x.Unidades[d(0xf)] = 0 }},
+		"declara muchísimo sin haber hecho nada": {51_187, func(_ *libro.Ensenanza, x *libro.DeAspirante) { x.Unidades[d(0xf)] = 1 << 50 }},
+		"no cabe: la de la red se lo lleva casi todo": {17_535, func(en *libro.Ensenanza, x *libro.DeAspirante) { // la red, 700.000 · 38.998 / 40.000 = 682.465
+			en.Unidades[d(0xa)], en.Mejora = 1<<40, 9_666
+			x.Mejora, x.Supera, en.Antes.De[d(0xd)], x.Unidades[d(0xd)] = 10_000, 10_000, 1<<40, 1<<40
 		}},
-		"sin carrera de la IA de la red": {85_312, func(en *libro.Entrada, x *libro.DeAspirante) { *en.Ensenanza = libro.Ensenanza{Aspirante: x} }},
-		"la de la red se lo lleva todo": {0, func(en *libro.Entrada, x *libro.DeAspirante) {
-			en.Ensenanza.Unidades[d(0xa)], en.Ensenanza.Mejora = 1<<40, 10_000
+		"sin carrera de la IA de la red": {51_187, func(en *libro.Ensenanza, _ *libro.DeAspirante) {
+			*en = libro.Ensenanza{Aspirantes: en.Aspirantes, Antes: en.Antes}
 		}},
+		"la de la red se lo lleva todo": {0, func(en *libro.Ensenanza, _ *libro.DeAspirante) { en.Unidades[d(0xa)], en.Mejora = 1<<40, 10_000 }},
 	} {
 		_, en := elEjemplo()
-		x.cambia(&en, en.Ensenanza.Aspirante)
+		x.cambia(en.Ensenanza, &en.Ensenanza.Aspirantes[0])
 		k, err := r.Cerrar(en)
 		if err != nil {
 			t.Fatal(que, err)
 		}
-		if r.Cobra(en.Presupuesto, en.Ensenanza) != (x.u > 0) {
+		if (r.Cobra(en.Presupuesto, en.Ensenanza) != nil) != (x.u > 0) {
 			t.Errorf("%s: no se sabe de antemano si cobraría", que)
 		}
-		en.Ensenanza.Aspirante = nil
+		en.Ensenanza.Aspirantes = nil
 		sin, err := r.Cerrar(en)
 		if err != nil {
 			t.Fatal(que, err)
@@ -177,13 +179,14 @@ func TestLeerLoDeUnaAspirante(t *testing.T) {
 		"la suma no es el total":              strings.Replace(bueno, " 6500 4000 ", " 6500 4001 ", 1),
 		"una cuenta de menos":                 strings.Replace(bueno, x, "", 1),
 		"una cuenta con cero":                 strings.Replace(bueno, " 200\np", " 0\np", 1),
-		"no se crea nada":                     strings.Replace(bueno, " 2500 85312", " 2500 0", 1),
-		"nadie enseñaba antes":                strings.Replace(bueno, " 2500 85312", " 0 85312", 1),
+		"no se crea nada":                     strings.Replace(bueno, " 1500 51187", " 1500 0", 1),
+		"más respaldo que trabajo":            strings.Replace(bueno, " 1500 51187", " 4001 51187", 1),
+		"nadie enseñaba antes":                strings.Replace(bueno, " 1500 51187", " 0 51187", 1),
 		"sin mejora":                          strings.Replace(bueno, " 6500 4000 ", " 0 4000 ", 1),
 		"una mejora de más de diez puntos":    strings.Replace(bueno, " 6500 4000 ", " 10001 4000 ", 1),
-		"una semana de hace muy poco":         strings.Replace(bueno, " 4000 1 2500", " 4000 2 2500", 1),
+		"una semana de hace muy poco":         strings.Replace(bueno, " 4000 1 1500", " 4000 2 1500", 1),
 		"sin nota":                            strings.Replace(bueno, sha("7"), "-", 1),
-		"un campo de más":                     strings.Replace(bueno, "85312\n", "85312 1\n", 1),
+		"un campo de más":                     strings.Replace(bueno, "51187\n", "51187 1\n", 1),
 		"un cero delante":                     strings.Replace(bueno, " 4000 1 ", " 4000 01 ", 1),
 		"las cuentas desordenadas":            strings.Replace(bueno, x, "", 1)[:strings.Index(strings.Replace(bueno, x, "", 1), "\np ")+1] + x + strings.Replace(bueno, x, "", 1)[strings.Index(strings.Replace(bueno, x, "", 1), "\np ")+1:],
 		"en una red que no paga por enseñar":  strings.Replace(bueno, bueno[strings.Index(bueno, "\nn ")+1:strings.Index(bueno, "\na ")+1], "", 1),
@@ -196,15 +199,58 @@ func TestLeerLoDeUnaAspirante(t *testing.T) {
 			t.Errorf("se admite: %s", que)
 		}
 	}
-	for que, cambia := range map[string]func(x *libro.DeAspirante){
-		"sin nota": func(x *libro.DeAspirante) { x.Nota = "" }, "sin nombre": func(x *libro.DeAspirante) { x.Aspirante = "ella" }, "una semana de hace muy poco": func(x *libro.DeAspirante) { x.Semana = 2 },
+	for que, cambia := range map[string]func(en *libro.Ensenanza){
+		"sin nota": func(en *libro.Ensenanza) { en.Aspirantes[0].Nota = "" }, "sin nombre": func(en *libro.Ensenanza) { en.Aspirantes[0].Aspirante = "ella" },
+		"con historia de hace muy poco": func(en *libro.Ensenanza) { en.Antes.Semana = 2 }, "con la misma dos veces": func(en *libro.Ensenanza) { en.Aspirantes = append(en.Aspirantes, en.Aspirantes[0]) },
 	} {
 		_, en := elEjemplo()
-		x := *en.Ensenanza.Aspirante
-		x.Unidades, x.Antes = maps.Clone(x.Unidades), maps.Clone(x.Antes)
-		cambia(&x)
-		if en.Ensenanza.Aspirante = &x; func() bool { _, err := r.Cerrar(en); return err == nil }() {
+		if cambia(en.Ensenanza); func() bool { _, err := r.Cerrar(en); return err == nil }() {
 			t.Errorf("se hacen cuentas %s", que)
+		}
+	}
+}
+
+// Cobra la que más saca, y a cada una se le quita lo que superan solo las que tienen al menos su respaldo. Lo que aprende una es público: copiarlo en otra no da nada, ni se lo quita a la primera.
+func TestCualCobra(t *testing.T) {
+	r, base := elEjemplo()
+	ella := base.Ensenanza.Aspirantes[0] // respaldo 1.500, supera 7.200
+	// otra es una con ese nombre a la que han enseñado c, que no enseñaba antes, y d, que hace lo que se diga: hasta 1.000 es respaldo.
+	otra := func(nombre string, mejora, supera, respaldo int64) libro.DeAspirante {
+		return libro.DeAspirante{Aspirante: sha(nombre), Carrera: sha("8"), Ultimo: sha("9"), Nota: sha("a"), Mejora: mejora, Supera: supera, Unidades: map[common.Address]int64{d(0xc): 1 << 40, d(0xd): respaldo, d(0xe): 1}}
+	}
+	// apoyada es como otra, con b además: hasta 2.500 es respaldo.
+	apoyada := func(nombre string, mejora, supera, respaldo int64) libro.DeAspirante {
+		x := otra(nombre, mejora, supera, 1000)
+		x.Unidades[d(0xb)] = respaldo - 1000
+		return x
+	}
+	mejorada := ella
+	mejorada.Mejora = 9000
+	for que, x := range map[string]struct {
+		hay    []libro.DeAspirante
+		cobra  string // la cifra de su nombre
+		mejora int64
+	}{
+		"una copia que sale mejor por azar no tapa a la buena": {[]libro.DeAspirante{ella, otra("0", 7300, 7300, 200)}, "4", 6500},
+		"ni si la buena mejora todo lo que supera":             {[]libro.DeAspirante{mejorada, otra("0", 7300, 7300, 200)}, "4", 7200},
+		"una copia con tanto apoyo como la buena":              {[]libro.DeAspirante{ella, apoyada("0", 7200, 7200, 1500)}, "", 0},
+		"una con más apoyo que supera menos":                   {[]libro.DeAspirante{ella, apoyada("0", 0, 3000, 2000)}, "4", 4200},
+		"una con más apoyo que supera más":                     {[]libro.DeAspirante{ella, apoyada("0", 9000, 9000, 2000)}, "0", 9000},
+		"saca más la que supera menos, con mucho más apoyo":    {[]libro.DeAspirante{otra("0", 8000, 8000, 10), ella}, "4", 6500},
+		"empatan: la de nombre menor":                          {[]libro.DeAspirante{otra("b", 2000, 2000, 1000), otra("0", 4000, 6000, 500)}, "0", 4000}, // las dos sacan 10.500
+		"empatan, al revés":                                    {[]libro.DeAspirante{otra("0", 2000, 2000, 1000), otra("b", 4000, 6000, 500)}, "0", 2000},
+	} {
+		_, en := elEjemplo()
+		en.Ensenanza.Aspirantes = x.hay
+		for range 2 { // da igual en qué orden se digan
+			k, err := r.Cerrar(en)
+			if err != nil {
+				t.Fatal(que, err)
+			}
+			if y := k.Aspirante; x.cobra == "" && y != nil || x.cobra != "" && (y == nil || y.Aspirante != sha(x.cobra) || y.Mejora != x.mejora) {
+				t.Errorf("%s: %+v", que, y)
+			}
+			slices.Reverse(en.Ensenanza.Aspirantes)
 		}
 	}
 }

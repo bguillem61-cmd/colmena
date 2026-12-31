@@ -36,7 +36,7 @@ class Puesto:
         hasta(lambda: a.mesa.fin, "el final")
         s.d, s.conf = a.mesa.dir, json.loads((a.mesa.dir / "mesa.json").read_text())
         s.es = [semana.eslabon(l) for l in (s.d / "apuntes.jsonl").read_bytes().split(b"\n") if l]
-        s.ultimo = s.es[-1]["id"]
+        s.ultimo = s.es[-2]["id"]  # el de su nota; la carrera siguió después
         # La época 1 es la que tiene dentro toda la carrera; un DIA dura un día.
         s.red = {"perfil": {"nombre": "ensayo-publico", "dia": 86400, "ensenar": {"parte": 700, "meta": 10_000, "receta": "9" * 64, "vocabulario": "8" * 64}}, "cuentas_empresa": [],
                  "contratos": {"liquidador": LIQ, "registro": "0x1", "genesis": s.es[0]["ms"] // 1000 - 8 * 86400}}
@@ -51,7 +51,7 @@ class Puesto:
         s.aprobado[f"rv1/nota/{ia}/{e}"] = (sha(b), cuando or s.red["contratos"]["genesis"] + 14 * 86400, "")
         s.nota = sha(b)
 
-    def cuenta(s, m, ia=None, azar=lambda r: bytes.fromhex("ab" * 32), manda="", nota=None):
+    def cuenta(s, m, ia=None, azar=lambda r: bytes.fromhex("ab" * 32), manda="", nota=None, ultimo=""):
         s.mirado = []
         def comprobar(d, carrera, desde, hasta, vocabulario, corrector, ejercicios_de):
             s.mirado.append(Path(ejercicios_de).read_bytes())
@@ -65,7 +65,7 @@ class Puesto:
         m.setattr(semana.c2, "bajar", bajar)
         cad = type("Cad", (), {"aprobado": lambda _, n: s.aprobado.get(n)})()
         nadie = lambda *_: pytest.fail("eso es de la carrera de la red")
-        return semana.de_un_puesto(s.red, cad, "http://puesto", lambda h, donde="": s.ficheros[h], 1, s.conf["id"], s.ultimo, s.nota if nota is None else nota, nadie, nadie, nadie,
+        return semana.de_un_puesto(s.red, cad, "http://puesto", lambda h, donde="": s.ficheros[h], 1, s.conf["id"], s.ultimo if ultimo == "" else ultimo, s.nota if nota is None else nota, nadie, nadie, nadie,
                                    s.ia if ia is None else ia, lambda w: manda, azar)
 
 
@@ -75,6 +75,11 @@ def test_una_aspirante_desde_un_puesto(sitio, tmp_path, monkeypatch):  # noqa: F
     ini = p.red["contratos"]["genesis"] + 7 * 86400
     assert x["unidades"] and x["unidades"] == semana.ensenado(p.d, p.ultimo, 1000 * ini, 1000 * (ini + 7 * 86400)) and x["mejora"] == 6500
     assert p.mirado == [p.fichero]  # los ejercicios se comparan con lo que practica ella
+    # Solo cuenta lo que hay hasta el apunte de su nota: lo de después, aunque sea de esa semana, no. Con unas cuentas que lleguen a otro sitio, nada.
+    assert semana.ensenado(p.d, p.es[-1]["id"], 1000 * ini, 1000 * (ini + 7 * 86400)) != x["unidades"] and x["ultimo"] == p.ultimo
+    assert p.cuenta(monkeypatch, ultimo=None) == x  # de las que no cobran no lo dice nadie: es el mismo
+    with pytest.raises(semana.NoVale, match="hasta el apunte de su nota"):
+        p.cuenta(monkeypatch, ultimo=p.es[-1]["id"])
     # Lo que ya dijo otra nota suya, midiendo desde lo mismo, no se paga otra vez; la de otra aspirante no quita nada.
     p.poner(0, mejora=1000, supera=1000, cuando=p.red["contratos"]["genesis"] + 86400)
     p.poner(0, ia="77" * 32, mejora=5000, supera=5000, cuando=p.red["contratos"]["genesis"] + 86400)
@@ -107,6 +112,11 @@ def test_de_donde_parte_una_aspirante(sitio, tmp_path, monkeypatch):  # noqa: F8
         p.cuenta(monkeypatch)
     monkeypatch.setattr(aspirantes, "leer", lambda b: de(b) | {"receta": "6" * 64})
     with pytest.raises(semana.NoVale, match="receta"):
+        p.cuenta(monkeypatch)
+    monkeypatch.setattr(aspirantes, "leer", de)
+    bajar = semana.bajar
+    monkeypatch.setattr(semana, "bajar", lambda *a: (lambda c, es: (c | {"relevo": {k: v for k, v in c["relevo"].items() if k != "final"}}, es))(*bajar(*a)))
+    with pytest.raises(semana.NoVale, match="solo de repasos"):
         p.cuenta(monkeypatch)
 
 

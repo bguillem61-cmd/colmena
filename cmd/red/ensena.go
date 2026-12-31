@@ -227,6 +227,7 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 		return nil
 	}
 	h := enlace.NuevoHTTP(c.Red != nil && c.Red.Perfil.Nombre == "local")
+	bajadas := map[string]aspirantes.Aspirante{} // para no pedir cada vez los mismos ficheros. Solo lo usa Cuales, que se llama desde un solo sitio
 	return &app.Ensenanza{
 		Cuales: func() (l []app.Ensenable) {
 			equipo := ensenar.EsteEquipo(c.Dir)
@@ -257,11 +258,18 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 				if vistas[x.ID] || len(l) >= masEnsenables {
 					continue
 				}
-				if b, err := aspirantes.Bajar(ctx, h, x.puerta, x.ID); err == nil {
-					if a, err := aspirantes.Leer(b); err == nil {
-						otra(a)
+				a, ya := bajadas[x.ID]
+				if !ya {
+					b, err := aspirantes.Bajar(ctx, h, x.puerta, x.ID)
+					if err != nil {
+						continue
 					}
+					if a, err = aspirantes.Leer(b); err != nil {
+						continue
+					}
+					bajadas[x.ID] = a
 				}
+				otra(a)
 			}
 			return l
 		},

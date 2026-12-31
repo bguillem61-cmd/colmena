@@ -242,10 +242,19 @@ func aspiranteVer(ctx context.Context, args []string) error {
 			}
 		}
 	}
+	cuentan := map[string]unaIA{}
+	for _, x := range lasQueCuenta(ctx, h, puertas) {
+		cuentan[x.ID] = x
+	}
 	linea := func(id, nombre, de string) {
 		x, t := quien[id], "nadie le enseña ahora"
 		if x[0] > 0 {
 			t = fmt.Sprintf("le enseñan %d", x[1])
+		}
+		if y, hay := cuentan[id]; hay {
+			if de += "; " + y.frase(); y.Contesta {
+				de = "CONTESTA AHORA; " + de
+			}
 		}
 		fmt.Printf("%.12s  %-34.34s %-24s %s\n", id, nombre, t, de)
 	}

@@ -33,7 +33,8 @@ type Carrera struct {
 
 	mu     sync.Mutex
 	manda  *ecdsa.PrivateKey
-	suya   mapa // lo que llevan sus ajustes por enseñar a una IA de las que tienen nombre
+	suya   mapa   // lo que llevan sus ajustes por enseñar a una IA de las que tienen nombre
+	abrio  string // el apunte con el que se abrió el paso de ahora
 	ids    []string
 	paso   int
 	numero int
@@ -138,6 +139,7 @@ func ajustes(nombre string, abre *ecdsa.PrivateKey, mas, suya mapa) (conf mapa, 
 	maps.Copy(conf, mas)
 	if suya != nil {
 		conf["aspirante"], man = suya["aspirante"], []byte(suya["manifiesto"].(string))
+		conf["relevo"].(mapa)["final"] = 3 // cada equipo firma para esta carrera, como en las de verdad
 	}
 	conf["manifiesto"] = sobre.ID(man)
 	conf["id"] = sobre.ID(Linea(conf))
@@ -163,7 +165,7 @@ func nueva(donde, nombre string, abre *ecdsa.PrivateKey, mas, suya mapa) *Carrer
 func (c *Carrera) Rama(donde string) *Carrera {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	r := &Carrera{ID: c.ID, Dir: filepath.Join(donde, c.ID), Conf: c.Conf, manda: c.manda, suya: c.suya, ids: slices.Clone(c.ids), paso: c.paso, numero: c.numero + 1000, ficha: c.ficha + 1_000_000, lineas: slices.Clone(c.lineas)}
+	r := &Carrera{ID: c.ID, Dir: filepath.Join(donde, c.ID), Conf: c.Conf, manda: c.manda, suya: c.suya, abrio: c.abrio, ids: slices.Clone(c.ids), paso: c.paso, numero: c.numero + 1000, ficha: c.ficha + 1_000_000, lineas: slices.Clone(c.lineas)}
 	if err := os.CopyFS(r.Dir, os.DirFS(c.Dir)); err != nil {
 		panic(err)
 	}
@@ -228,6 +230,9 @@ func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.Priv
 		if c.tasada {
 			x["fichas"] = cmp.Or(a.Dice, a.Fichas)
 		}
+		if c.suya != nil {
+			x["f"] = debe(sobre.FirmarTexto(a.Quien, "rv1/enjambre/aporte\n"+id+"\n"+cmp.Or(c.abrio, c.ID)))
+		}
 		xs = append(xs, x)
 		if a.Por != nil {
 			rs = append(rs, mapa{"de": id, "id": sobre.ID([]byte("repaso de " + id)), "por": dir(a.Por), "f": "0x", "bien": true, "coseno": 1, "razon": 1, "cambiadas": 0, "notas_iguales": 1})
@@ -242,9 +247,10 @@ func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.Priv
 		azar = append(azar, []any{c.paso - 1, sobre.ID(fmt.Appendf(nil, "azar %d", c.paso))})
 	}
 	c.paso++
-	return c.apuntar("enjambre/paso", c.manda, mapa{"v": 1, "carrera": c.ID, "mandato": 0, "paso": c.paso - 1, "anterior": c.ultimo(), "ms": ms, "repasos": rs, "fuera": fs, "aportes": xs, "espera": []any{}, "fin": fin,
+	c.abrio = c.apuntar("enjambre/paso", c.manda, mapa{"v": 1, "carrera": c.ID, "mandato": 0, "paso": c.paso - 1, "anterior": c.ultimo(), "ms": ms, "repasos": rs, "fuera": fs, "aportes": xs, "espera": []any{}, "fin": fin,
 		"ronda": c.paso - 1, "azar": azar,
-		"huella": c.huella(c.paso)}), nombres
+		"huella": c.huella(c.paso)})
+	return c.abrio, nombres
 }
 
 // ServeHTTP contesta como una mesa a quien solo lee.

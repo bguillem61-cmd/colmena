@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/big"
 	"math/rand/v2"
 	"os"
@@ -60,39 +61,31 @@ type ensenanza struct {
 	Nota     *string          `json:"nota"`
 	Mejora   int64            `json:"mejora"`
 	Unidades map[string]int64 `json:"unidades"`
-	// Aspirante es la que más supera a la IA de la red. Si no hubo carrera de la red, la carrera y el último apunte de arriba son null.
-	Aspirante *aspirante `json:"aspirante,omitempty"`
+	// Aspirantes son las que superan a la IA de la red. Si no hubo carrera de la red, la carrera y el último apunte de arriba son null.
+	Aspirantes []aspirante `json:"aspirantes,omitempty"`
+	Historia   *[2]any     `json:"historia_e,omitempty"` // la semana de la que sale quién enseñaba ya a la IA de la red, y lo que enseñó cada cuenta entonces
 }
 
 type aspirante struct {
-	ID        string           `json:"id"`
-	Carrera   string           `json:"carrera"`
-	Ultimo    string           `json:"ultimo"`
-	Nota      string           `json:"nota"`
-	Mejora    int64            `json:"mejora"` // ya sin lo que dijeron sus notas anteriores
-	Supera    int64            `json:"supera"`
-	Siguiente int64            `json:"siguiente"` // lo que supera la segunda
-	Unidades  map[string]int64 `json:"unidades"`
-	Historia  [2]any           `json:"historia"` // la semana de la que sale quién enseñaba ya a la IA de la red, y lo que enseñó cada cuenta entonces
+	ID       string           `json:"id"`
+	Carrera  string           `json:"carrera"`
+	Ultimo   string           `json:"ultimo"`
+	Nota     string           `json:"nota"`
+	Mejora   int64            `json:"mejora"` // ya sin lo que dijeron sus notas anteriores
+	Supera   int64            `json:"supera"`
+	Unidades map[string]int64 `json:"unidades"`
 }
 
 // comoSinAspirantes las quita: lo demás de cada época no puede cambiar.
 var comoSinAspirantes bool
 
-// aElla inventa lo que se enseñó a una aspirante: gente que ya enseñaba a la IA de la red, gente nueva o de las dos, y a veces no llegan.
-func aElla(z *rand.Rand, e uint32, nodos []*redfalsa.Nodo, semilla string) (*aspirante, *libro.DeAspirante) {
+// aOtras inventa lo que se enseñó a las aspirantes: gente que ya enseñaba a la IA de la red, gente nueva o de las dos, y a veces no llegan. Unas veces hay una sola, y otras alguna es copia de la anterior, con
+// más apoyo que ella o con menos.
+func aOtras(z *rand.Rand, e uint32, nodos []*redfalsa.Nodo, semilla string) (xs []aspirante, h *[2]any, ks []libro.DeAspirante, antes *libro.Ensenaban) {
 	if e < libro.EpocasHistoria || z.IntN(5) == 0 {
-		return nil, nil
+		return nil, nil, nil, nil
 	}
 	una := func(l ...int64) int64 { return l[z.IntN(len(l))] }
-	de := func(que string) string { return sobre.ID([]byte(semilla + "/aspirante/" + que)) }
-	x := &aspirante{ID: de("nombre"), Carrera: de("carrera"), Ultimo: de("último"), Nota: de("nota"), Unidades: map[string]int64{}}
-	x.Supera = una(1, 300, 5000, 7200, 9999, 10_000, 10_001, 60_000, 1+z.Int64N(12_000))
-	x.Mejora = min(una(0, 1, 3000, 6500, 10_000, 60_000, z.Int64N(12_000)), x.Supera)
-	x.Siguiente = una(0, 0, 0, 1, x.Supera-1, x.Supera, z.Int64N(x.Supera+1)) // a veces empatan
-	semana, antes := uint32(z.IntN(int(e)-libro.EpocasHistoria+1)), map[string]int64{}
-	k := &libro.DeAspirante{Aspirante: x.ID, Carrera: x.Carrera, Ultimo: x.Ultimo, Nota: x.Nota, Mejora: libro.MejoraQueCobra(x.Mejora, x.Supera, x.Siguiente), Semana: semana, Unidades: map[common.Address]int64{}, Antes: map[common.Address]int64{}}
-	tope, topeAntes := una(1, 3, 50, 5000, 5000, 1<<40), una(1, 50, 5000, 5000, 1<<40)
 	var quienes []common.Address
 	for _, n := range nodos {
 		if n.Cuenta != nil {
@@ -102,18 +95,40 @@ func aElla(z *rand.Rand, e uint32, nodos []*redfalsa.Nodo, semilla string) (*asp
 	for i := range 5 { // los de «ensenar», y otros
 		quienes = append(quienes, redfalsa.Dir(redfalsa.Clave(fmt.Sprintf("%s/enseña/%d", semilla, i))), redfalsa.Dir(redfalsa.Clave(fmt.Sprintf("%s/enseña a otra/%d", semilla, i))))
 	}
-	nadie := z.IntN(8) == 0 // ninguno enseñaba antes
+	antes = &libro.Ensenaban{Semana: uint32(z.IntN(int(e) - libro.EpocasHistoria + 1)), De: map[common.Address]int64{}}
+	lo, tope := map[string]int64{}, una(1, 50, 5000, 5000, 1<<40)
 	for _, d := range quienes {
-		if z.IntN(3) == 0 {
-			n := z.Int64N(tope + 1)
-			x.Unidades[sobre.Dir(d)], k.Unidades[d] = n, n
-		}
-		if n := 1 + z.Int64N(topeAntes); z.IntN(3) == 0 && (!nadie || k.Unidades[d] == 0) {
-			antes[sobre.Dir(d)], k.Antes[d] = n, n
+		if z.IntN(3) == 0 && z.IntN(8) > 0 {
+			antes.De[d] = 1 + z.Int64N(tope)
+			lo[sobre.Dir(d)] = antes.De[d]
 		}
 	}
-	x.Historia = [2]any{semana, antes}
-	return x, k
+	for i := range una(1, 1, 2, 3) {
+		de := func(que string) string { return sobre.ID(fmt.Appendf(nil, "%s/aspirante %d/%s", semilla, i, que)) }
+		x := aspirante{ID: de("nombre"), Carrera: de("carrera"), Ultimo: de("último"), Nota: de("nota"), Unidades: map[string]int64{}}
+		k := libro.DeAspirante{Aspirante: x.ID, Carrera: x.Carrera, Ultimo: x.Ultimo, Nota: x.Nota, Unidades: map[common.Address]int64{}}
+		k.Supera = una(1, 300, 5000, 7200, 9999, 10_000, 10_001, 60_000, 1+z.Int64N(12_000))
+		k.Mejora = min(una(0, 1, 3000, 6500, 10_000, 60_000, z.Int64N(12_000)), k.Supera)
+		tope := una(1, 3, 50, 5000, 5000, 1<<40)
+		for _, d := range quienes {
+			if z.IntN(3) == 0 {
+				k.Unidades[d] = z.Int64N(tope + 1)
+			}
+		}
+		if i > 0 && z.IntN(2) == 0 { // una copia: sale igual, o por una décima, y a veces con la misma gente
+			k.Supera, k.Mejora = ks[i-1].Supera+una(0, 0, 100, -100), ks[i-1].Mejora
+			if z.IntN(3) == 0 {
+				k.Unidades = maps.Clone(ks[i-1].Unidades)
+			}
+			k.Supera = max(k.Supera, 1)
+		}
+		for d, n := range k.Unidades {
+			x.Unidades[sobre.Dir(d)] = n
+		}
+		x.Mejora, x.Supera = k.Mejora, k.Supera
+		xs, ks = append(xs, x), append(ks, k)
+	}
+	return xs, &[2]any{antes.Semana, lo}, ks, antes
 }
 
 // ensenar inventa lo que se enseñó al modelo: unas veces nada, otras lo hacen los mismos que trabajan, otras gente distinta, y a veces no llegan.
@@ -837,11 +852,11 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 	if c.Ensenanza, ensena = ensenar(z3, nodos, op.Semilla); pf.Ensenar.Parte == 0 && z3.IntN(2) == 0 {
 		c.Ensenanza, ensena = nil, nil // y si esa parte no existe, da igual que haya carrera
 	}
-	if x, k := aElla(rand.New(rand.NewPCG(uint64(num), 10)), e, nodos, op.Semilla); x != nil && !comoSinAspirantes {
+	if xs, h, ks, antes := aOtras(rand.New(rand.NewPCG(uint64(num), 11)), e, nodos, op.Semilla); len(xs) > 0 && !comoSinAspirantes {
 		if ensena == nil {
 			c.Ensenanza, ensena = &ensenanza{Unidades: map[string]int64{}}, &libro.Ensenanza{}
 		}
-		c.Ensenanza.Aspirante, ensena.Aspirante = x, k
+		c.Ensenanza.Aspirantes, c.Ensenanza.Historia, ensena.Aspirantes, ensena.Antes = xs, h, ks, antes
 	}
 	k, err := rg.Cerrar(libro.Entrada{Ensenanza: ensena, Epoca: e, Finales: finales, Azar: r.Azar, Referencia: ref, UAnterior: c.UAnterior, Presupuesto: pres, Abierta: abierta,
 		Cargado: func(d common.Address) *big.Int { return cargado[d] },

@@ -317,14 +317,17 @@ def de_un_puesto(red: dict, cad, base: str, fichero, e: int, carrera: str, ultim
     epoca = lambda t: (t - red["contratos"]["genesis"]) // (7 * dia)
     aprobada = nota_en(e)
     pide((aprobada or {}).get("sha256") == nota, "la nota de esa semana no es la que está aprobada en el Registro")
-    pide(aprobada or not suya(e), "a una aspirante no se le paga sin su nota")
+    if suya(e):
+        # De una aspirante cuenta solo lo que hay hasta el apunte de su nota. La abre cualquiera: si contara hasta donde acabe, enseñaría un final distinto a cada puesto y nadie juntaría seis firmas.
+        pide(aprobada, "a una aspirante no se le paga sin su nota")
+        pide(ultimo in (None, aprobada["apunte"]), "las cuentas de una aspirante llegan hasta el apunte de su nota, y esas dicen otro")
+        ultimo = aprobada["apunte"]
     with tempfile.TemporaryDirectory(prefix="carrera-") as t:
         d = Path(t)
-        if ultimo is None:  # de una que no cobra no lo dicen las cuentas: lo último que se podía contar
-            ultimo = next((x["id"] for x in reversed(solo_cadena(base, carrera)[1]) if x["ms"] < corte), carrera)
         conf, es = bajar(base, carrera, ultimo, desde, hasta, d)
         pide(es and es[-1]["ms"] < corte, "el último apunte es de después del cierre de esa semana")
         pide((conf.get("aspirante") or "") == ia, "en esa carrera se enseña a otra IA")
+        pide(not suya(e) or "final" in conf["relevo"], "la carrera de una aspirante tiene que decir cuántos pasos del final son solo de repasos: sin eso, lo firmado en una se podría copiar en otra")
         pide(not p["receta"] or conf["receta"] == p["receta"], "esa carrera no sigue la receta de esa IA")
         # Una aspirante parte de lo aprendido que dice su fichero o, si no dice nada, del modelo tal como es; y su cadena acaba en una carrera suya con nota: es lo que se pagó, o se pudo pagar.
         mal = mal_comienzo(conf, es, e, red, lambda w: {p["parte_de"]} if suya(w) else parches(w), lambda w: (nota_en(w) or {}).get("carrera") if suya(w) else pagada(w), nota_en,

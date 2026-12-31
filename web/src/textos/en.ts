@@ -413,6 +413,7 @@ export const en: Textos = {
       haciendo: "Telling the servers of the network…",
       hecha: (nombre) => `Put forward: ${nombre}. It will be on this page in a few minutes.`,
       carrera: "For someone to teach it, there has to be a table that hands out the work. Anyone can set one up, on a server with an open address:",
+      direccion: "SERVER-ADDRESS",
     },
     tareas: {
       ab: "Reducing strings of symbols",

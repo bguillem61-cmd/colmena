@@ -22,8 +22,6 @@ import (
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 	"colmena/interno/vigencias"
-
-	"github.com/ethereum/go-ethereum/common"
 )
 
 // abrirCarreras prepara quien guarda los registros de las carreras en las que se enseña al modelo: uno para este servidor, con puestos o sin ellos (registros.go). nil si en esta red no se paga por
@@ -34,7 +32,7 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 	}
 	local := r.Red.Perfil.Nombre == "local"
 	dia := time.Duration(r.Red.Perfil.Dia) * time.Second
-	ensenaban := func(e uint32) map[common.Address]int64 {
+	ensenaban := func(e uint32) *libro.Ensenaban {
 		if p := s.gestor.uno(); p != nil {
 			return p.Ensenaban(e)
 		}

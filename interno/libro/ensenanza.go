@@ -9,13 +9,14 @@ import (
 // Ensenanza es lo que se enseñó al modelo en una semana, ya comprobado (interno/premios): qué carrera se paga, hasta qué apunte de su cadena, con
 // qué nota y cuántas fichas que enseñan tiene cada cuenta. nil: no hubo ninguna que pagar, o faltan sus registros.
 type Ensenanza struct {
-	Carrera  string                   // sha256 de sus ajustes; vacío si solo cobra una aspirante
+	Carrera  string                   // sha256 de sus ajustes; vacío si no hay ninguna que pagar de la IA de la red
 	Ultimo   string                   // sha256 del último apunte que entra
 	Nota     string                   // sha256 de la nota aprobada; vacío si no la hay
 	Mejora   int64                    // lo que mejoró según esa nota, en milésimas de punto; sin nota, 0
 	Unidades map[common.Address]int64 // por cuenta
 
-	Aspirante *DeAspirante // la aspirante que cobra esa semana; nil = ninguna
+	Aspirantes []DeAspirante // las que superan a la IA de la red, según su nota de esa semana: cobra una como mucho
+	Antes      *Ensenaban    // quién enseñaba ya a la IA de la red; nil = nadie, y entonces no cobra ninguna aspirante
 }
 
 // Ensenado es lo que sale: va en el resumen, en la línea «n».

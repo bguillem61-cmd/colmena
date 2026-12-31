@@ -355,16 +355,16 @@ def respaldo(unidades, historia):
 
 
 def cual_cobra(ellas, historia, bolsa, queda, meta, pocas):
-    """De unas aspirantes, la que cobra y cuánto se crea por ella: (la aspirante con su M, su t y su r, u) o (None, 0). A cada una se le resta lo que supera la mejor de las que tienen al menos su mismo respaldo, y
+    """De unas aspirantes, la que cobra y cuánto se crea por ella: (la aspirante con su M, su t y su respaldo, u) o (None, 0). A cada una se le resta lo que supera la mejor de las que tienen al menos su mismo respaldo, y
     cobra la que más saca. Así una copia, aunque salga una décima mejor, no tapa a la buena; ni una mala con mucho apoyo, a otra mejor."""
     ellas = [y | {"unidades": {c: n for c, n in y["unidades"].items() if n}} for y in ellas]
     con, sacan = {y["id"]: respaldo(y["unidades"], historia) for y in ellas}, []
     for y in ellas:
         otras = [z["supera"] for z in ellas if z["id"] != y["id"] and con[z["id"]] >= con[y["id"]]]
-        M, t, r = max(0, min(y["mejora"], y["supera"] - max(otras, default=0), 10_000)), sum(y["unidades"].values()), sum(historia.get(c, 0) for c in y["unidades"])
-        u = min(bolsa * min(t, r) * 3 * M // (40_000 * meta), queda) if len(y["unidades"]) >= pocas else 0
+        M = max(0, min(y["mejora"], y["supera"] - max(otras, default=0), 10_000))
+        u = min(bolsa * con[y["id"]] * 3 * M // (40_000 * meta), queda) if len(y["unidades"]) >= pocas else 0
         if u:
-            sacan.append((-u, y["id"], y | {"M": M, "t": t, "r": r}))
+            sacan.append((-u, y["id"], y | {"M": M, "t": sum(y["unidades"].values()), "respaldo": con[y["id"]]}))
     u, _, ella = min(sacan, key=lambda x: x[:2], default=(0, "", None))
     return ella, -u
 
@@ -798,7 +798,7 @@ class Cuentas:
         if aula["parte"]:
             lin += [f"n {x['carrera'] or '-'} {x['ultimo'] or '-'} {x['nota'] or '-'} {M} {T} {u_e}"] + [f"e {c} {n}" for c, n in sorted(fichas.items())]
         if ella:
-            lin += [f"a {ella['id']} {ella['carrera']} {ella['ultimo']} {ella['nota']} {ella['M']} {ella['t']} {epoca_h} {ella['r']} {u_a}"] + [f"x {c} {n}" for c, n in sorted(ella["unidades"].items())]
+            lin += [f"a {ella['id']} {ella['carrera']} {ella['ultimo']} {ella['nota']} {ella['M']} {ella['t']} {epoca_h} {ella['respaldo']} {u_a}"] + [f"x {c} {n}" for c, n in sorted(ella["unidades"].items())]
         lin += [f"p {c} {cobrados.get(c, 0)} {nuevas.get(c, 0)} {pagado.get(c, 0)}" for c in cobran]
         txt = "\n".join(lin) + "\n"
         return {"u": u, "uso": uso, "quema": quema, "raiz": raiz_de(txt) if cobran else "0x" + "0" * 64, "texto": txt, "U": U, "gasta": gasta, "u_e": u_e, "T": T, "u_a": u_a, "ella": ella}
@@ -901,7 +901,7 @@ def conocidas(puertas):
 
 def las_aspirantes(red, cad, base, puerta_da, hay, texto, e, manda, de_un_puesto):
     """Las aspirantes entre las que sale quién cobra esa época, con lo que enseñó cada cuenta a cada una, o [] si no cobra ninguna. Cuál es no se cree: lo decide `cual_cobra` con las notas aprobadas a tiempo de
-    todas las que se conocen (`hay()`). `manda`: la IA de la red en una época. `de_un_puesto`: vuelve a contar una carrera; si no se le dice hasta qué apunte, hasta el último que se podía contar."""
+    todas las que se conocen (`hay()`). `manda`: la IA de la red en una época. `de_un_puesto`: vuelve a contar una carrera, hasta el apunte de su nota."""
     from premios import semana
     linea, notas = next((x.split() for x in texto.splitlines() if x[:2] == "a "), None), {}
     no_se = lambda i: print(f"OJO: de la aspirante {i[:12]}… nadie enseña su nota o sus registros: no puedo saber si le tocaba a ella")

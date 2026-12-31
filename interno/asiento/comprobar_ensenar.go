@@ -32,63 +32,67 @@ func (c *Comprobador) ensenado(ctx context.Context, e uint32, dicen *libro.Resum
 	if m != nil {
 		defer os.RemoveAll(m.dir)
 	}
-	y, porque := c.laAspirante(ctx, e, dicen, res, m, x)
+	y, antes, porque := c.lasAspirantes(ctx, e, dicen, res, m, x)
 	if ctx.Err() != nil {
 		return nil, "", ctx.Err()
 	}
-	if y != nil {
+	if len(y) > 0 {
 		if x == nil {
 			x = &libro.Ensenanza{}
 		}
-		x.Aspirante = y
+		x.Aspirantes, x.Antes = y, antes
 	}
 	return x, cmp.Or(sinMirar, porque), nil
 }
 
-// laAspirante rehace lo de la aspirante que cobró. Que no cobrara una que podía no hace malas las cuentas: a una aspirante no se la espera. Pero se dice. porque: por qué no se ha podido comprobar, y entonces
-// da lo que dicen las cuentas.
-func (c *Comprobador) laAspirante(ctx context.Context, e uint32, dicen *libro.Resumen, res *Comprobacion, m *miraAspirantes, red *libro.Ensenanza) (x *libro.DeAspirante, porque string) {
+// lasAspirantes rehace lo de la aspirante que cobró. Que no cobrara una que podía no hace malas las cuentas: a una aspirante no se la espera. Pero se dice. porque: por qué no se ha podido comprobar, y
+// entonces da lo que dicen las cuentas.
+func (c *Comprobador) lasAspirantes(ctx context.Context, e uint32, dicen *libro.Resumen, res *Comprobacion, m *miraAspirantes, red *libro.Ensenanza) (l []libro.DeAspirante, antes *libro.Ensenaban, porque string) {
 	aviso := func(f string, v ...any) { res.Avisos = append(res.Avisos, fmt.Sprintf(f, v...)) }
-	var suyo *libro.DeAspirante
-	var hasta *tipos.EnsenadoAspirante
+	var suyo *libro.PagoAspirante
 	if dicen != nil && dicen.Aspirante != nil {
-		y := dicen.Aspirante
-		suyo = &libro.DeAspirante{Aspirante: y.Aspirante, Carrera: y.Carrera, Ultimo: y.Ultimo, Nota: y.Nota, Mejora: y.Mejora, Semana: y.Semana, Unidades: map[common.Address]int64{}, Antes: map[common.Address]int64{}}
-		for i, z := range y.Cuentas { // de quién es cada parte de lo de antes no lo dicen: con la suma basta para que salgan las mismas cuentas
-			if suyo.Unidades[z.Cuenta] = z.Unidades; i == 0 {
-				suyo.Antes[z.Cuenta] = y.R
-			}
-		}
-		hasta = &tipos.EnsenadoAspirante{ID: y.Aspirante, Carrera: y.Carrera, Ultimo: y.Ultimo, Nota: y.Nota}
-		c.di("La época %d paga también por enseñar a la aspirante %.12s…: compruebo sus registros y su nota", e, y.Aspirante)
+		suyo = dicen.Aspirante
+		c.di("La época %d paga también por enseñar a la aspirante %.12s…: compruebo sus registros y su nota", e, suyo.Aspirante)
 	}
 	if m == nil {
 		if suyo != nil {
-			return suyo, "este programa no sabe comprobar los registros de una carrera"
+			l, antes = loQueDicen(suyo)
+			return l, antes, "este programa no sabe comprobar los registros de una carrera"
 		}
-		return nil, ""
+		return nil, nil, ""
 	}
 	if suyo != nil {
 		m.ademas = suyo.Aspirante
 	}
-	q := m.cobra(ctx, e, red, hasta)
+	q := m.cobra(ctx, e, red)
 	switch {
 	case suyo == nil && q.x != nil && dicen != nil:
 		aviso("esta época se cerró sin pagar a la aspirante %.12s…, que podía cobrar: o sus registros llegaron tarde o la dejaron fuera", q.x.ID)
-		return nil, ""
+		return nil, nil, ""
 	case suyo == nil && q.falta != nil:
 		aviso("no puedo saber si tocaba pagar a alguna aspirante: %v", q.falta)
-		return nil, ""
-	case suyo == nil:
-		return q.d, "" // las cuentas todavía no se conocen
+		return nil, nil, ""
+	case suyo == nil: // si las cuentas todavía no se conocen, lo que tocaría
 	case q.falta != nil:
-		return suyo, q.falta.Error()
+		l, antes = loQueDicen(suyo)
+		return l, antes, q.falta.Error()
 	case q.x == nil:
 		aviso("las cuentas pagan a la aspirante %.12s…, y no tocaba pagar a ninguna", suyo.Aspirante)
 	case q.x.ID != suyo.Aspirante || q.x.Carrera != suyo.Carrera || q.x.Nota != suyo.Nota:
 		aviso("las cuentas pagan a la aspirante %.12s…, y la que cobra esa semana es la %.12s…", suyo.Aspirante, q.x.ID)
 	}
-	return q.d, ""
+	return q.d, q.antes, ""
+}
+
+// loQueDicen inventa una sola aspirante, y una historia, con las que sale lo que dicen unas cuentas. De quién es cada parte de su respaldo no lo dicen, y da igual: con que sume lo mismo basta.
+func loQueDicen(y *libro.PagoAspirante) ([]libro.DeAspirante, *libro.Ensenaban) {
+	x := libro.DeAspirante{Aspirante: y.Aspirante, Carrera: y.Carrera, Ultimo: y.Ultimo, Nota: y.Nota, Mejora: y.Mejora, Supera: y.Mejora, Unidades: map[common.Address]int64{}}
+	h, queda := &libro.Ensenaban{Semana: y.Semana, De: map[common.Address]int64{}}, y.R
+	for _, z := range y.Cuentas {
+		n := min(queda, z.Unidades)
+		x.Unidades[z.Cuenta], h.De[z.Cuenta], queda = z.Unidades, n, queda-n
+	}
+	return []libro.DeAspirante{x}, h
 }
 
 // laDeLaRed es la parte de la IA de la red. En m deja con qué mirar lo de las aspirantes; nil si no se puede.
@@ -230,7 +234,7 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 }
 
 // historiaDeEnsenar es la misma que la de un puesto, con las cuentas que enseñan ellos: solo valen las que dan la raíz de la cadena.
-func (c *Comprobador) historiaDeEnsenar(ctx context.Context, e uint32) (quienEnsenaba, error) {
+func (c *Comprobador) historiaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensenaban, error) {
 	return historiaDeEnsenar(e, func(w uint32) (*libro.Resumen, error) {
 		raiz, err := c.Cadena.Raiz(ctx, w)
 		if err != nil || raiz == ([32]byte{}) {

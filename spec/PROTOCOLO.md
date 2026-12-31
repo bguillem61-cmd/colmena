@@ -690,7 +690,7 @@ Quien lleva el servidor puede permitir una que no lo cumpla, pero tiene que deci
 **Sin que la pida nadie.** Con `--mejoras-solas si`, los puestos de un servidor firman también una que nadie les ha permitido. Tiene que cumplir más cosas: que tengan los registros de la carrera comprobados, que la carrera
 se pudiera pagar, que de la vigencia anterior a esta no cambie nada más que `parche`, que le sume algo nuevo al modelo, que tres puestos no hayan vetado antes sumarle eso mismo ni algo por lo que pasó mientras se
 aprendía (se compara la huella de los números, no el fichero, y se mira también en las carreras a las que sigue, hasta llegar a lo que usa ahora la red), y no ser de las que confirman algo vetado (`tras_veto`). Si esa
-semana u otra después ha ganado una aspirante, va ella (más abajo, «El relevo»). Y en una red pública los puestos no proponen ni firman solos una con menos de 5.000 milésimas en su nota: cada cambio borra lo que aún no
+semana u otra después ha ganado una aspirante, va ella (más abajo, «El relevo de la IA»). Y en una red pública los puestos no proponen ni firman solos una con menos de 5.000 milésimas en su nota: cada cambio borra lo que aún no
 se había pagado. Lo
 demás solo lo permite una persona, y también si no se puede saber: cada servidor apunta qué sumaba cada cambio en cuanto se anuncia, por si después quitan los ficheros. Y tiene que ser, letra por letra, la que escribiría el propio programa. La propone un puesto cada vez, en su puerta: cada 4 DIA desde que se aprobó la nota hay una `ronda`, empieza el puesto
 `(−ronda) mod 9`, y cada DIA/4 le toca al siguiente. Sus firmas caducan cuando acaba la ronda y empieza a valer en cuanto se puede. Quien la recibe la escribe por su cuenta y compara. Así nadie elige ni el motivo ni
@@ -752,19 +752,19 @@ repetirlas: hay 7 DIA para pararla.
 **El examen y la nota de una aspirante.** Otra IA que alguien ha presentado (`interno/aspirantes`; su nombre es el sha256 de su fichero) hace el mismo examen. Es otro encargo de la misma semana, y su nota se aprueba aparte,
 con el nombre `rv1/nota/<aspirante>/<semana>`: ninguna para a la de la red ni a las otras. Se examinan tres por semana como mucho (`asiento.ParaExaminarAspirantes`). Lo que cambia:
 - *El encargo* lleva además, si no están vacíos, `aspirante`, `sus_tareas` (lo que practicaba su carrera, si no es lo que dice su fichero), `suyas`, `usa` (lo aprendido que usa la red), `de_la_red` (lo que ha aprendido su
-  carrera esa semana, si es otra cosa) y `partida_es`. `carrera`, `apunte`, `huella` y `despues` son de la aspirante, y `antes`, aquello de lo que partió.
+  carrera esa semana, si es otra cosa), `partida_es`, `fabrica_es` y `respaldo` (de cada cuenta que enseñó en la carrera de la aspirante, sus unidades en ella, y como mucho las que tiene en la historia de enseñar). `carrera`, `apunte`, `huella` y `despues` son de la aspirante, y `antes`, aquello de lo que partió.
 - *Las preguntas* son las mismas de la IA de la red, y `suyas` más de las tareas y niveles que practica ella y la red no: tantas por tarea como de las de la red, redondeando al más cercano, y en total no más que las de la red.
 - *Quién contesta:* los que enseñaron esa semana a la IA de la red, por el mismo sorteo, con la carrera de la aspirante en la cuenta de `x`. Se llama a seis cada vez, porque habrá quien no tenga sitio para otro modelo. Valen
   igual los tres primeros. En las rutas de los exámenes se añade `aspirante=<nombre>`.
 - *Cada línea* lleva `suya`, `red` (la IA de la red), `carrera` (lo que ha aprendido su carrera; falta si no hay `de_la_red`) y `partida` (aquello de lo que partió ella; falta si `partida_es` dice que es lo mismo que contesta
-  `red` o `carrera`). En las de fuera, solo `suya` y `red`.
-- *La nota* lleva detrás de `mejora` su `aspirante` y `supera`. `supera` es el menor de los extremos bajos de `suya − red` y `suya − carrera`; `mejora`, el menor de `supera` y el de `suya − partida`: un modelo que ya venía mejor de
-  fábrica puede ganar, y no se paga por ello. Las dos son 0 si el extremo alto de `suya − red` queda por debajo de cero en las de fuera, o en las que practica la IA de la
-  red, sin contar las `suyas`, que las elige ella. Cada una es la del medio de tres, o la menor de dos.
+  `red` o `carrera`). Si partió de algo ya aprendido, también `fabrica`: su modelo tal como es (falta si `fabrica_es` dice que es lo mismo que contesta `red`). En las de fuera, solo `suya` y `red`.
+- *La nota* lleva detrás de `mejora` su `aspirante`, `supera` y `respaldo`, el del encargo. `supera` es el menor de los extremos bajos de `suya − red` y `suya − carrera`; `mejora`, el menor de `supera`, el de `suya − partida` y, si
+  la hay, el de `suya − fabrica`: ni a un modelo que ya venía mejor, ni a uno que partió de algo estropeado a propósito se les paga lo que no han aprendido aquí. Las dos son 0 si el extremo alto de `suya − red` queda por
+  debajo de cero en las de fuera, o en las que practica la IA de la red, sin contar las `suyas`, que las elige ella. Cada una es la del medio de tres, o la menor de dos.
 - *La dirección* en la que se aprueba acaba en `?aspirante=<nombre>`: con lo que hay en la cadena se sabe de cuál es, sin conocerlas todas.
 
-**El relevo.** Con `--mejoras-solas si`, los puestos hacen que una aspirante pase a ser la IA de la red. No lo decide nadie: sale de las notas aprobadas de las últimas 8 semanas, empezando por la más nueva. Gana la que tenga mayor
-`supera`, y si empatan, la de menor nombre, entre las que cumplen esto: `supera` ≥ 5.000; si es otro modelo (otro sha256 de los pesos), también en la semana anterior; pide como mucho 24 GB de tarjeta; se la comparó con lo que usa
+**El relevo de la IA.** Con `--mejoras-solas si`, los puestos hacen que una aspirante pase a ser la IA de la red. No lo decide nadie: sale de las notas aprobadas de las últimas 8 semanas, empezando por la más nueva. Gana la que tenga más
+`respaldo`; después, mayor `supera`, y después, menor nombre, entre las que cumplen esto: `supera` ≥ 5.000; si es otro modelo (otro sha256 de los pesos), también en la semana anterior; pide como mucho 24 GB de tarjeta; se la comparó con lo que usa
 ahora la red, o con lo que aprendió esa misma semana su carrera si es eso lo que usa ahora; y tres puestos no la han parado antes. La vigencia lleva `"aspirante"` en su primer trabajo de `intentos`, la ficha de ella con lo aprendido
 en `parche`, en un fichero que se llama `red-<8 letras de su nombre>-1.gguf`, y los mismos trabajos de antes. Empieza en el primer turno de una semana, la primera que dé tiempo. Lo demás, como las mejoras: por turnos, letra por
 letra, 7 DIA de aviso y 3 vetos. Por una aspirante no se espera más de 2 DIA a usar lo que ha aprendido la propia red.

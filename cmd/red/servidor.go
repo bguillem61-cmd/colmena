@@ -280,7 +280,7 @@ type piezaPuesto interface {
 	UltimoPagado(ctx context.Context, carrera string) string
 	ParaExaminar(ctx context.Context, e uint32, hora int64) (*asiento.Examinable, error)
 	ParaExaminarAspirantes(ctx context.Context, e uint32, hora int64) ([]asiento.DeAspirante, error)
-	Ensenaban(e uint32) map[common.Address]int64
+	Ensenaban(e uint32) *libro.Ensenaban
 	UltimoPaso(r *premios.Registros, e uint32, hora int64) *premios.Apunte
 	Atras(id, apunte, huella string, f func(huella string) (sigue bool)) error
 	Vecino(i int, h http.Handler)

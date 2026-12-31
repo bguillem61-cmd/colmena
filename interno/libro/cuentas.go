@@ -228,8 +228,8 @@ func (r *Reglas) Cerrar(en Entrada) (*Cuentas, error) {
 	if h := en.Referencia; h != nil && !h.Inicial && uint64(h.Epoca)+EpocasHistoria > uint64(en.Epoca) {
 		return nil, fmt.Errorf("la época %d no puede decidir quién repasa en la %d", h.Epoca, en.Epoca)
 	}
-	if x := en.Ensenanza; x != nil && x.Aspirante != nil {
-		if err := x.Aspirante.vale(en.Epoca); err != nil {
+	if en.Ensenanza != nil {
+		if err := en.Ensenanza.valen(en.Epoca); err != nil {
 			return nil, err
 		}
 	}

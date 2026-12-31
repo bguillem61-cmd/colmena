@@ -73,7 +73,7 @@ async function abrir(opciones, url = `${puertas[0]}/`, permitidos = puertas) {
   p.peticiones = [];
   p.on("console", (m) => {
     // Un servidor apagado a propósito sale en la consola: eso no es un fallo de la página.
-    if (m.type() === "error" && !/ERR_CONNECTION|ERR_EMPTY|ERR_FAILED|ERR_INTERNET|status of (402|404|409|429|503)/.test(m.text()) && !(/status of 400/.test(m.text()) && m.location().url.includes("/local/copia"))) problemas.push(`consola: ${m.text()} ${m.location().url}`); // un fichero que no es una copia es un 400 a propósito
+    if (m.type() === "error" && !/ERR_CONNECTION|ERR_EMPTY|ERR_FAILED|ERR_INTERNET|status of (402|404|409|429|503)/.test(m.text()) && !(/status of 400/.test(m.text()) && /\/local\/(copia|aspirantes\/presentar)/.test(m.location().url))) problemas.push(`consola: ${m.text()} ${m.location().url}`); // un fichero que no es una copia es un 400 a propósito
   });
   p.on("pageerror", (e) => problemas.push(`fallo: ${e.stack}`));
   c.on("request", (r) => {

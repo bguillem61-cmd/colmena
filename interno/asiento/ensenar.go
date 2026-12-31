@@ -62,7 +62,7 @@ func (l eleccion) ensenanza() *libro.Ensenanza {
 	if l.x == nil && l.ella.x == nil {
 		return nil
 	}
-	x := &libro.Ensenanza{Aspirante: l.ella.d}
+	x := &libro.Ensenanza{Aspirantes: l.ella.d, Antes: l.ella.antes}
 	if l.x != nil {
 		x.Carrera, x.Ultimo, x.Nota, x.Mejora, x.Unidades = l.x.Carrera, l.x.Ultimo, l.x.Nota, l.m, l.s.Unidades
 	}

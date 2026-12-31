@@ -9,16 +9,29 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// DeAspirante es lo que se enseñó a la aspirante que cobra una semana, ya comprobado (interno/asiento). Se paga solo lo que ha mejorado con lo que se le enseñó, y solo si supera a la IA de la red. nil: esa
-// semana no cobra ninguna.
+// DeAspirante es lo que se enseñó esa semana a una aspirante que supera a la IA de la red, ya comprobado (interno/asiento). Cuenta lo que hay hasta el apunte que se examinó: hasta ahí lo tienen todos
+// los puestos, y a todos les sale lo mismo.
 type DeAspirante struct {
 	Aspirante, Carrera, Ultimo, Nota string
-	Mejora                           int64                    // lo que se paga de su nota, en milésimas de punto
+	Mejora, Supera                   int64                    // las de su nota, en milésimas de punto. La mejora, sin lo que ya dijeron sus notas anteriores
 	Unidades                         map[common.Address]int64 // por cuenta
-	// Semana es la última, siete o más antes, en la que alguien cobró por enseñar a la IA de la red, y Antes, lo que enseñó en ella cada cuenta. Cuentas nuevas se hacen las que se quieran, y trabajo se
-	// puede inventar: quien no ha enseñado antes a la IA de la red no añade nada a lo que se crea, aunque cobre su parte.
+}
+
+// Ensenaban es lo que enseñó cada cuenta a la IA de la red en la última semana, siete o más antes, en la que alguien cobró por eso. Cuentas nuevas se hacen las que se quieran, y trabajo se puede inventar:
+// quien no ha enseñado antes a la IA de la red no añade nada a lo que se crea por una aspirante, aunque cobre su parte.
+type Ensenaban struct {
 	Semana uint32
-	Antes  map[common.Address]int64
+	De     map[common.Address]int64
+}
+
+// Respaldo es lo que han hecho en la carrera de una aspirante cuentas que ya enseñaban a la IA de la red, y de cada una, como mucho, lo que le enseñó entonces.
+func (h *Ensenaban) Respaldo(unidades map[common.Address]int64) (n int64) {
+	if h != nil {
+		for d, u := range unidades {
+			n += max(min(u, h.De[d]), 0)
+		}
+	}
+	return n
 }
 
 // PagoAspirante es lo que sale: va en el resumen, en la línea «a», y solo si se crea algo.
@@ -27,21 +40,15 @@ type PagoAspirante struct {
 	Mejora                           int64
 	T                                int64 // unidades de todos
 	Semana                           uint32
-	R                                int64    // lo que enseñaron en esa semana las cuentas de su carrera
+	R                                int64    // su respaldo
 	U                                *big.Int // monedas que se crean, en unidades de 20 wei
 	Cuentas                          []Ensena // por orden de dirección: las líneas «x»
 }
 
-// MejoraQueCobra es lo que se paga de la nota de una aspirante, en milésimas de punto: lo que ha mejorado con lo que se le ha enseñado aquí, sin lo que ya dijeron sus notas anteriores, y solo por lo que
-// supera a la siguiente. Así copiar lo de otra no da nada a ninguna.
-func MejoraQueCobra(mejora, supera, siguiente int64) int64 {
-	return min(max(min(mejora, supera-siguiente), 0), MaxMejora)
-}
-
-// PorAspirante es cuánto se crea por enseñar a una aspirante: sin mejora, nada, y con diez puntos, tres cuartas partes de lo que toca, porque la otra es por enseñar a la IA de la red. Cuentan las unidades que
-// caben en r, y entre las dos no se pasa del presupuesto: ue es lo que ya se crea por la de la red.
-func PorAspirante(presupuesto, ue *big.Int, t, r, meta, mejora int64) *big.Int {
-	u := new(big.Int).Mul(presupuesto, big.NewInt(min(t, r)))
+// PorAspirante es cuánto se crea por enseñar a una aspirante: sin mejora, nada, y con diez puntos, tres cuartas partes de lo que toca, porque la otra es por enseñar a la IA de la red. De lo que se le ha
+// enseñado cuenta su respaldo, y entre las dos no se pasa del presupuesto: ue es lo que ya se crea por la de la red.
+func PorAspirante(presupuesto, ue *big.Int, respaldo, meta, mejora int64) *big.Int {
+	u := new(big.Int).Mul(presupuesto, big.NewInt(respaldo))
 	u.Mul(u, big.NewInt(3*min(max(mejora, 0), MaxMejora)))
 	u.Quo(u, new(big.Int).Mul(big.NewInt(40_000), big.NewInt(meta)))
 	if queda := new(big.Int).Sub(presupuesto, ue); u.Cmp(queda) > 0 {
@@ -50,30 +57,38 @@ func PorAspirante(presupuesto, ue *big.Int, t, r, meta, mejora int64) *big.Int {
 	return u
 }
 
-// aspirante hace las cuentas de la que cobra. nil si no se crea nada.
-func (r *Reglas) aspirante(presupuesto *big.Int, red *Ensenado, en *Ensenanza) *PagoAspirante {
-	if en == nil || en.Aspirante == nil || red == nil {
+// aspirante hace las cuentas de la que cobra, que es la que más saca. nil si ninguna saca nada.
+//
+// De cada una se paga lo que ha mejorado con lo que se le ha enseñado aquí, y solo por lo que supera a las que tienen al menos su respaldo. Lo que aprende una es público: así, quien lo copia en otra no
+// cobra por ello, y tampoco se lo quita a la primera, aunque a la copia le salga una nota algo mejor.
+func (r *Reglas) aspirante(presupuesto *big.Int, red *Ensenado, en *Ensenanza) (k *PagoAspirante) {
+	if en == nil || en.Antes == nil || red == nil {
 		return nil
 	}
-	x := en.Aspirante
-	k := &PagoAspirante{Aspirante: x.Aspirante, Carrera: x.Carrera, Ultimo: x.Ultimo, Nota: x.Nota, Mejora: min(max(x.Mejora, 0), MaxMejora), Semana: x.Semana}
-	k.Cuentas, k.T = porCuentas(x.Unidades)
-	for _, y := range k.Cuentas {
-		k.R += max(x.Antes[y.Cuenta], 0)
-	}
-	if len(k.Cuentas) < r.MinCuentas() {
-		return nil
-	}
-	if k.U = PorAspirante(presupuesto, red.U, k.T, k.R, r.Red.Perfil.Ensenar.Meta, k.Mejora); k.U.Sign() <= 0 {
-		return nil
+	for _, x := range en.Aspirantes {
+		y := &PagoAspirante{Aspirante: x.Aspirante, Carrera: x.Carrera, Ultimo: x.Ultimo, Nota: x.Nota, Semana: en.Antes.Semana, R: en.Antes.Respaldo(x.Unidades)}
+		if y.Cuentas, y.T = porCuentas(x.Unidades); len(y.Cuentas) < r.MinCuentas() {
+			continue
+		}
+		var otra int64
+		for _, z := range en.Aspirantes {
+			if z.Aspirante != x.Aspirante && en.Antes.Respaldo(z.Unidades) >= y.R {
+				otra = max(otra, z.Supera)
+			}
+		}
+		y.Mejora = min(max(min(x.Mejora, x.Supera-otra), 0), MaxMejora)
+		y.U = PorAspirante(presupuesto, red.U, y.R, r.Red.Perfil.Ensenar.Meta, y.Mejora)
+		if y.U.Sign() > 0 && (k == nil || y.U.Cmp(k.U) > 0 || y.U.Cmp(k.U) == 0 && y.Aspirante < k.Aspirante) {
+			k = y
+		}
 	}
 	return k
 }
 
-// Cobra dice si, con lo que se puede crear esa semana, se crearía algo por la aspirante.
-func (r *Reglas) Cobra(presupuesto *big.Int, en *Ensenanza) bool {
+// Cobra dice qué aspirante cobraría con lo que se puede crear esa semana. nil si ninguna.
+func (r *Reglas) Cobra(presupuesto *big.Int, en *Ensenanza) *PagoAspirante {
 	ensenar, _ := r.partir(presupuesto)
-	return r.aspirante(ensenar, r.ensenado(ensenar, en), en) != nil
+	return r.aspirante(ensenar, r.ensenado(ensenar, en), en)
 }
 
 // porCuentas ordena por dirección las cuentas que han enseñado algo, y suma lo de todas.
@@ -91,15 +106,22 @@ func porCuentas(unidades map[common.Address]int64) (l []Ensena, t int64) {
 	return l, t
 }
 
-// vale mira que lo que se dice de una aspirante se pueda escribir en unas cuentas.
-func (x *DeAspirante) vale(e uint32) error {
-	for _, s := range []string{x.Aspirante, x.Carrera, x.Ultimo, x.Nota} {
-		if !EsID(s) {
-			return errors.New("lo que se enseñó a una aspirante no dice bien a cuál, en qué carrera o con qué nota")
+// valen mira que lo que se dice de las aspirantes se pueda escribir en unas cuentas.
+func (en *Ensenanza) valen(e uint32) error {
+	vistas := map[string]bool{}
+	for _, x := range en.Aspirantes {
+		for _, s := range []string{x.Aspirante, x.Carrera, x.Ultimo, x.Nota} {
+			if !EsID(s) {
+				return errors.New("lo que se enseñó a una aspirante no dice bien a cuál, en qué carrera o con qué nota")
+			}
 		}
+		if vistas[x.Aspirante] {
+			return fmt.Errorf("la aspirante %.12s… está dos veces", x.Aspirante)
+		}
+		vistas[x.Aspirante] = true
 	}
-	if uint64(x.Semana)+EpocasHistoria > uint64(e) {
-		return fmt.Errorf("la época %d no puede decidir quién enseñaba antes de la %d", x.Semana, e)
+	if h := en.Antes; h != nil && uint64(h.Semana)+EpocasHistoria > uint64(e) {
+		return fmt.Errorf("la época %d no puede decidir quién enseñaba antes de la %d", h.Semana, e)
 	}
 	return nil
 }
@@ -126,7 +148,7 @@ func leerAspirante(c []string, e uint32) *PagoAspirante {
 		}
 	}
 	w, err := strconv.ParseUint(c[7], 10, 32)
-	if x.U, ok = entero(c[9]); !ok || x.U.Sign() == 0 || x.Mejora > MaxMejora || err != nil || w+EpocasHistoria > uint64(e) {
+	if x.U, ok = entero(c[9]); !ok || x.U.Sign() == 0 || x.Mejora > MaxMejora || x.R > x.T || err != nil || w+EpocasHistoria > uint64(e) {
 		return nil
 	}
 	x.Semana = uint32(w)

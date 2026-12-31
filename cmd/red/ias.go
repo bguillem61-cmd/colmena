@@ -3,11 +3,16 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"colmena/interno/aspirantes"
 	"colmena/interno/notas"
+	"colmena/interno/puerta/enlace"
 	"colmena/interno/tipos"
 	"colmena/interno/vigencias"
 )
@@ -86,7 +91,12 @@ func (s *servidor) lasIA(ctx context.Context) (l []unaIA) {
 	laDeLaRed := ahora.Aspirante()
 	if a, err := s.practicaLaRed(ctx, laDeLaRed); err == nil {
 		if laDeLaRed == "" {
-			a.Nombre, a.Pide = nombreDe(ctx, s.traer, ahora, a), aspirantes.Dentro()[0].Pide // el modelo es el de la primera de las que trae el programa
+			a.Nombre = nombreDe(ctx, s.traer, ahora, a)
+			for _, x := range aspirantes.Dentro() { // pide lo mismo que la que tiene su mismo modelo
+				if a.Pide == (aspirantes.Pide{}) && mismoModelo(a, x) {
+					a.Pide = x.Pide
+				}
+			}
 		}
 		pon(laDeLaRed, a, true, aspirantes.Presentada{})
 	}
@@ -102,6 +112,43 @@ func (s *servidor) lasIA(ctx context.Context) (l []unaIA) {
 	}
 	s.ponerNotas(ctx, l)
 	return l
+}
+
+func mismoModelo(a, b aspirantes.Aspirante) bool {
+	x, err := a.Modelo()
+	y, err2 := b.Modelo()
+	return errors.Join(err, err2) == nil && strings.EqualFold(x.Modelo.Sha256, y.Modelo.Sha256)
+}
+
+// lasQueCuenta una puerta, de las primeras que contesten.
+func lasQueCuenta(ctx context.Context, h *http.Client, puertas []string) []unaIA {
+	for _, u := range puertas[:min(len(puertas), 5)] {
+		c, fin := context.WithTimeout(ctx, 8*time.Second)
+		var x struct{ Ias []unaIA }
+		_, err := enlace.Pedir(c, h, http.MethodGet, strings.TrimRight(u, "/")+"/v1/ias", nil, &x, 1<<20)
+		if fin(); err == nil && len(x.Ias) > 0 {
+			return x.Ias
+		}
+	}
+	return nil
+}
+
+// frase de su última nota, para la terminal.
+func (x unaIA) frase() string {
+	switch n := x.Nota; {
+	case n == nil:
+		return "sin nota"
+	case x.Contesta:
+		return fmt.Sprintf("en la semana %d mejoró %s puntos", n.Semana, puntos(n.Mejora))
+	case n.Supera == 0:
+		return fmt.Sprintf("en la semana %d no superó a la que contestaba", n.Semana)
+	default:
+		return fmt.Sprintf("en la semana %d superó a la que contestaba por %s puntos", n.Semana, puntos(n.Supera))
+	}
+}
+
+func puntos(milesimas int64) string {
+	return strings.Replace(strconv.FormatFloat(float64(milesimas)/1000, 'f', 1, 64), ".", ",", 1)
 }
 
 // nombreDe la IA de siempre, que no tiene fichero de aspirante: el de su modelo.

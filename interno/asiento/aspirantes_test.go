@@ -248,8 +248,8 @@ func conAspiranteQueCobra(t *testing.T, ciegos, rotos []int) (x *aula, p *public
 	return x, p, mejor, otra, red, nota
 }
 
-// Cobra la aspirante que más supera a la IA de la red, y solo por lo que supera a la siguiente. Lo que se paga por la IA de la red no cambia. Desde fuera sale lo mismo.
-func TestCobraLaAspiranteQueMasSupera(t *testing.T) {
+// Cobra la aspirante que más saca, y solo por lo que supera a las que tienen al menos su respaldo. Lo que se paga por la IA de la red no cambia. Desde fuera sale lo mismo.
+func TestCobraLaAspiranteQueMasSaca(t *testing.T) {
 	x, p, mejor, _, red, nota := conAspiranteQueCobra(t, nil, nil)
 	pres, err := x.mem.Presupuesto(t.Context(), 7)
 	if err != nil {
@@ -260,13 +260,13 @@ func TestCobraLaAspiranteQueMasSupera(t *testing.T) {
 	r := x.iguales(7)
 	conf, _ := premios.LeerConf(mejor.Conf)
 	y := r.Aspirante
-	if y == nil || y.Aspirante != conf.Aspirante || y.Carrera != mejor.ID || y.Ultimo != mejor.Ultimo() || y.Nota != nota || y.Mejora != 6500 || y.T != 380 || y.Semana != 0 || y.R != 100 || len(y.Cuentas) != 3 {
+	if y == nil || y.Aspirante != conf.Aspirante || y.Carrera != mejor.ID || y.Ultimo != mejor.Ultimo() || y.Nota != nota || y.Mejora != 6500 || y.T != 380 || y.Semana != 0 || y.R != 50 || len(y.Cuentas) != 3 {
 		t.Fatalf("%+v", y)
 	}
 	if z := r.Ensenado; z == nil || z.Carrera != red.ID || z.Mejora != 4000 || z.T != 240 {
 		t.Fatalf("lo de la IA de la red: %+v", z)
 	}
-	if u := libro.PorAspirante(pres, r.Ensenado.U, 380, 100, 1000, 6500); y.U.Cmp(u) != 0 || u.Sign() == 0 {
+	if u := libro.PorAspirante(pres, r.Ensenado.U, 50, 1000, 6500); y.U.Cmp(u) != 0 || u.Sign() == 0 {
 		t.Errorf("se crean %s por ella y tocan %s", y.U, u)
 	}
 	if x.reloj.ahora().Unix() >= x.as[0].esperoHasta(7) {
@@ -386,7 +386,7 @@ func TestQueAspiranteCobra(t *testing.T) {
 			l, _ := x.as[4].c.Carreras.La(mejor.ID)
 			y.Ultimo = l.Registros.Cadena[0].ID
 		}), 409, codAspirante},
-		{"hasta un apunte que no existe", con(func(y *tipos.EnsenadoAspirante) { y.Ultimo = sobre.ID([]byte("nada")) }), 503, codAspirante},
+		{"hasta un apunte que no existe", con(func(y *tipos.EnsenadoAspirante) { y.Ultimo = sobre.ID([]byte("nada")) }), 409, codAspirante},
 		{"mal escrita", con(func(y *tipos.EnsenadoAspirante) { y.ID = "ella" }), 400, "ensenado"},
 	}
 	for _, y := range casos {

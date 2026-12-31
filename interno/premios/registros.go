@@ -55,6 +55,9 @@ type Conf struct {
 	Respuestas int64 // por ejercicio
 	MaxFichas  int64 // por respuesta
 
+	// Atada: cada equipo firma lo suyo para esta carrera y no para otra (cadena.py, lo_firmado). Sin eso, lo que firmó en una se puede copiar en otra.
+	Atada bool
+
 	repasa float64 // la suerte que tiene un aporte de que le toque un repaso
 	vence  int64   // pasos que hay para hacérselo, contados desde aquel en que se repartió
 	veces  int64   // lo que se libra de repaso no pasa de tantas veces lo repasado y bueno; cero en las carreras de antes de esa regla
@@ -126,6 +129,7 @@ func LeerConf(b []byte) (Conf, error) {
 	if !esSha(c.Manifiesto) || !esSha(c.Banco) || c.Aspirante != "" && !esSha(c.Aspirante) || c.ParteDe != "" && !esSha(c.ParteDe) || c.Huella != "" && !esSha(c.Huella) || c.SigueA != "" && !(esSha(c.SigueA) && esSha(c.Huella) && esSha(c.ParteDe)) {
 		return mal("falta un sha256")
 	}
+	_, c.Atada = relevo["final"]
 	if x, hay := relevo["sin_repasar"]; hay {
 		n, _ := x.(json.Number)
 		v, err := strconv.ParseInt(string(n), 10, 64)
@@ -234,6 +238,7 @@ type entrada struct {
 	cuenta     common.Address
 	llega      int64
 	resp       string // sha256 de lo que escribió
+	firma      string // de la cuenta, tal como viene
 	pesa       bool
 	raro       bool  // cuenta menos de lo que le tocaría, o nada: se repasa siempre
 	paso       int64 // en el que se repartió
@@ -292,7 +297,7 @@ func leerCuerpo(e *Apunte, c objeto) (*Apunte, error) {
 		}
 		for _, x := range xs {
 			o, _ := abrir(x)
-			n := entrada{id: palabra(o["id"]), nombre: palabra(o["nombre"]), resp: palabra(o["resp"])}
+			n := entrada{id: palabra(o["id"]), nombre: palabra(o["nombre"]), resp: palabra(o["resp"]), firma: palabra(o["f"])}
 			m := reAporte.FindStringSubmatch(n.nombre)
 			if m == nil || m[2] != palabra(o["cuenta"]) || !esSha(n.id) || !esSha(n.resp) {
 				return nil, mal
@@ -477,6 +482,24 @@ func (r *Registros) Dichas() map[common.Address]int64 {
 		}
 	}
 	return l
+}
+
+// Firmo dice si una cuenta firmó de verdad algo de lo que dice esta cadena que hizo. Lo demás que dice la mesa de ella puede ser inventado.
+func (r *Registros) Firmo(d common.Address) bool {
+	abren := []string{r.Conf.ID} // con qué apunte se abrió cada paso
+	for _, e := range r.Cadena {
+		for _, x := range e.aportes {
+			if x.cuenta != d || x.paso >= int64(len(abren)) || !r.Conf.Atada {
+				continue
+			}
+			q, err := sobre.QuienFirmoTexto("rv1/enjambre/aporte\n"+x.id+"\n"+abren[x.paso], x.firma)
+			return err == nil && q == d // con uno basta: si la mesa se inventa el primero, se inventa los demás
+		}
+		if e.Paso {
+			abren = append(abren, e.ID)
+		}
+	}
+	return false
 }
 
 func (r *Registros) Ultimo() string {

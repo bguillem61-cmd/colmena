@@ -104,7 +104,7 @@ function presentar(): Node {
     vaciar(dice, h("p", { clase: "tenue" }, m.haciendo));
     try {
       const r = await pedirLocal<{ id: string; nombre: string }>("aspirantes/presentar", { fichero: await f.text() }, 60_000);
-      vaciar(dice, h("p", { clase: "nota bien" }, m.hecha(r.nombre)), h("p", null, m.carrera), orden(`red mesa --abrir --aspirante ${r.id.slice(0, 12)} --url http://IP:PUERTO`));
+      vaciar(dice, h("p", { clase: "nota bien" }, m.hecha(r.nombre)), h("p", null, m.carrera), orden(`red mesa --abrir --aspirante ${r.id.slice(0, 12)} --url ${m.direccion}`));
     } catch (x) {
       vaciar(dice, h("p", { clase: "nota mal", role: "alert" }, x instanceof Fallo && x.message !== x.codigo ? x.message : t.mio.sinRespuesta));
     }
