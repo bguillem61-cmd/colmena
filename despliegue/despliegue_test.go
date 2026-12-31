@@ -19,8 +19,35 @@ import (
 	"time"
 
 	"colmena/interno/cuidador"
+	"colmena/interno/libro"
 	"colmena/interno/perfil"
+	"colmena/interno/sobre"
 )
+
+// Los nueve puestos tienen que poder abrirse con los ejercicios de cada red. Los de la definitiva pedían respuestas más largas de lo que admite el programa: solo se habría visto con la moneda ya creada.
+func TestLosPuestosSeAbrenConLosEjerciciosDeCadaRed(t *testing.T) {
+	var c struct {
+		Manifiesto       string
+		Campanas, Bancos map[string]string
+	}
+	lee := func(ruta string) []byte {
+		b, err := os.ReadFile(filepath.Join("..", ruta))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	if err := json.Unmarshal(lee("despliegue/servidores.json"), &c); err != nil {
+		t.Fatal(err)
+	}
+	man := lee(c.Manifiesto)
+	for _, red := range []string{"ensayo-cerrado", "definitivo"} { // la del ensayo público no está hecha
+		camp := lee(c.Campanas[red])
+		if _, err := libro.CargarTrabajo(sobre.ID(camp), sobre.ID(man), 1000, camp, man, lee(c.Bancos[red])); err != nil {
+			t.Errorf("%s: %v", red, err)
+		}
+	}
+}
 
 func programa(t *testing.T, nombre string) {
 	t.Helper()
@@ -149,7 +176,8 @@ func TestCadaServidorNaceConTresClaves(t *testing.T) {
 }
 
 // El primer arranque quita el cortafuegos que traen algunas empresas antes de poner el nuestro: si no, al reiniciar se
-// cargaría después y cerraría el servidor al mundo. Y ninguna conversación puede acabar en el disco.
+// cargaría después y cerraría el servidor al mundo. No espera al almacén de paquetes, que a veces se atasca, y cuando
+// empieza a contestar ya está todo en el disco. Y ninguna conversación puede acabar en él.
 func TestPrimerArranque(t *testing.T) {
 	programa(t, "python3")
 	pub := map[string]string{"K1": strings.Repeat("1", 64), "K2": strings.Repeat("2", 64), "K3": strings.Repeat("3", 64)}
@@ -158,12 +186,20 @@ func TestPrimerArranque(t *testing.T) {
 		t.Fatal(s)
 	}
 	antes := -1
-	for _, x := range []string{"apt-get install", "ufw --force disable", "systemctl disable --now ufw.service", "systemctl mask ufw.service", "systemctl enable --now nftables; nft -f /etc/nftables.conf"} {
+	for _, x := range []string{"command -v nft >/dev/null || /opt/red/paquetes.sh", "ufw --force disable", "systemctl disable --now ufw.service", "systemctl mask ufw.service",
+		"for u in ssh.socket ssh.service sshd.service; do systemctl disable --now $u || true; systemctl mask $u", "systemctl enable --now nftables; nft -f /etc/nftables.conf",
+		"systemctl enable red.service red-cuidador.service red-paquetes.service", "\nsync ", "systemctl start red.service red-cuidador.service; systemctl start --no-block red-paquetes.service"} {
 		i := strings.Index(s, x)
 		if i < 0 || i < antes {
 			t.Fatalf("falta «%s» o no va en su sitio", x)
 		}
 		antes = i
+	}
+	if x := regexp.MustCompile(`(?s)> /opt/red/paquetes\.sh <<'J'\n(.*?)\nJ\n`).FindString(s); strings.Count(s, "apt-get") != 1 || !strings.Contains(x, "apt-get") || !strings.Contains(x, "timeout") {
+		t.Error("los paquetes solo se bajan en su propio guion, por detrás y con un plazo")
+	}
+	if x := regexp.MustCompile(`(?s)> /etc/systemd/system/red-paquetes\.service <<'J'\n(.*?)\nJ\n`).FindString(s); !strings.Contains(x, "\nRestart=on-failure\n") || !strings.Contains(x, "\nStartLimitIntervalSec=0\n") {
+		t.Error("si no puede bajarlos, tiene que insistir: sin libgomp1 la IA no arranca")
 	}
 	servicio := regexp.MustCompile(`(?s)> /etc/systemd/system/red\.service <<'J'\n(.*?)\nJ\n`).FindString(s)
 	for _, x := range []string{"LimitCORE=0", "MemorySwapMax=0"} {
@@ -293,6 +329,33 @@ func TestComponerSeNiega(t *testing.T) {
 
 // Un servidor nuevo releva los tres puestos de otro con llaves nuevas: red.json sigue llevando los titulares del contrato, porque los de
 // ahora los da la cadena, y la dirección del viejo desaparece con él.
+// En la prueba cerrada también se enseña al modelo, y se paga con las mismas carreras que en la definitiva. Sin esto, ningún puesto abría ninguna.
+func TestLaPruebaCerradaTambienPagaPorEnsenar(t *testing.T) {
+	cuenta := "0x" + strings.Repeat("ab", 20)
+	red, s, err := componer(t, "ensayo-cerrado", "--admitidas", cuenta, "--meta-ensenar", "200000")
+	if err != nil {
+		t.Fatal(s)
+	}
+	como := perfil.Perfiles["definitivo"].Ensenar
+	if como.Meta = 200000; red.Perfil.Ensenar != como {
+		t.Errorf("no se pagan las mismas carreras que en la definitiva: %+v y %+v", red.Perfil.Ensenar, como)
+	}
+	if red, _, err = componer(t, "ensayo-cerrado", "--admitidas", cuenta); err != nil || red.Perfil.Ensenar != (perfil.Ensenar{}) {
+		t.Error("sin pedirlo no se paga por enseñar:", err, red.Perfil.Ensenar)
+	}
+	if _, s, err = componer(t, "ensayo-publico", "--responsable", "x", "--contacto", "x", "--meta-ensenar", "200000"); err == nil || !strings.Contains(s, "solo para una prueba cerrada") {
+		t.Error("en una red pública no se puede cambiar:", s)
+	}
+	// Y ensayo.py se lo pide con lo que dice servidores.json.
+	c, guion := leerJSON(t, "servidores.json"), ""
+	if b, err := os.ReadFile("ensayo.py"); err == nil {
+		guion = string(b)
+	}
+	if c["meta_ensenar_prueba_cerrada"].(float64) < 1 || !strings.Contains(guion, `"--meta-ensenar", c.get("meta_ensenar_prueba_cerrada", 0)`) {
+		t.Error("ensayo.py no hace la prueba cerrada pagando por enseñar")
+	}
+}
+
 func TestComponerConRelevos(t *testing.T) {
 	programa(t, "python3")
 	var contrato []perfil.Puesto

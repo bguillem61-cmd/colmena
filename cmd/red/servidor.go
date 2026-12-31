@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -29,11 +30,13 @@ import (
 	"colmena/interno/claves"
 	"colmena/interno/cuidador"
 	"colmena/interno/descarga"
+	"colmena/interno/examenes"
 	"colmena/interno/libro"
 	"colmena/interno/mejoras"
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
 	"colmena/interno/perfil"
+	"colmena/interno/premios"
 	"colmena/interno/puerta"
 	"colmena/interno/puerta/enlace"
 	vivas "colmena/interno/sillas"
@@ -119,8 +122,10 @@ type opcionesServidor struct {
 	vetar           bool     // vetar las acciones del Fondo que no conozca
 	cerrarVacias    bool     // ver asiento.Config
 	mesas           []string // dónde preguntar por carreras, además de las mesas de red.json
+	registros       int64    // disco que se presta para los registros de lo que se enseña, en bytes; negativo = lo decide el programa, 0 = nada
 	sinCarreras     bool     // no abrir carreras ni seguir las de otros
 	mejorasSolas    bool     // firmar sin preguntar las mejoras del modelo que lo cumplen todo
+	notasSolas      bool     // poner sin preguntar la nota de cada semana, con los exámenes de quienes enseñan
 	puertoMesa      int      // en qué puerto escucha la mesa de la carrera
 	urlMesa         string   // cómo se llega a ella desde fuera; vacío = la dirección de este servidor y ese puerto
 	url             string   // con qué dirección se llega a este servidor desde fuera
@@ -155,7 +160,9 @@ func correrServidor(ctx context.Context, args []string) error {
 	op.BoolVar(&o.cerrarVacias, "cerrar-vacias", false, "cerrar las semanas sin trabajo aunque otros puestos no dejen pagar una anterior que sí lo tiene. Esas ya no se pagarían nunca y, mientras se haga, solo la mayoría del trabajo podrá cambiar a quien lo impide, y puede que ni ella si es gente que lleva pocas semanas. Lo decide una persona")
 	mesas := op.String("mesas", "", "direcciones de mesas en las que se enseña al modelo, separadas por comas, además de las de red.json: los puestos de este servidor copian y comprueban sus registros")
 	solas := op.String("mejoras-solas", "", "si o no: los puestos de este servidor firman, sin que se las permitas una a una, las mejoras del modelo que lo cumplen todo: lo aprendido en una carrera que han comprobado, con una nota aprobada que diga que mejora lo de ahora y sin cambiar nada más. Vacío = sí, menos en la moneda definitiva")
+	deNotas := op.String("notas-solas", "", "si o no: los puestos de este servidor ponen la nota de cada semana sin que se la permitas: reparten el examen por sorteo entre los ordenadores que enseñan, corrigen lo que contestan y firman solo la que sale de ahí. De ella depende cuánto se crea por enseñar. Con «no», las paran, como cualquier decisión que no les permitas. Vacío = sí, en todas las redes")
 	op.BoolVar(&o.sinCarreras, "sin-carreras", false, "no llevar ninguna carrera de las que enseñan al modelo. Sin esto, si este servidor tiene algún puesto y en la red se paga por enseñar, abre una cuando le toque y copia las de los demás; hacen falta 4 GB de memoria y 20 GB libres")
+	registros := op.String("registros", "", "cuánto disco se presta para guardar los registros de lo que se enseña, aunque este servidor no lleve ningún puesto: 10GB, 500MB o no. Con ellos se les paga a quienes enseñaron, también si desaparecen todos los que los guardaban. Vacío = la mitad de lo libre, o la cuarta parte si además contesta")
 	op.IntVar(&o.puertoMesa, "puerto-mesa", puertoMesaNormal, "en qué puerto escucha la mesa de la carrera; tiene que poder entrarse desde internet")
 	op.StringVar(&o.urlMesa, "url-mesa", "", "cómo se llega desde internet a la mesa de la carrera, si no es por la dirección de este servidor y --puerto-mesa: http://IP:PUERTO")
 	op.StringVar(&o.url, "url", "", "dirección con la que otros llegan a este servidor, si no es la de su certificado; p. ej. https://red.ejemplo")
@@ -174,6 +181,9 @@ func correrServidor(ctx context.Context, args []string) error {
 		return malUso("sobra «%s»", op.Arg(0))
 	}
 	var err error
+	if o.registros, err = leerRegistros(*registros); err != nil {
+		return malUso("%v", err)
+	}
 	if o.red, err = abrirRed(*rutaRed); err != nil {
 		return err
 	}
@@ -182,6 +192,9 @@ func correrServidor(ctx context.Context, args []string) error {
 	}
 	if o.mejorasSolas = *solas == "si" || *solas == "" && o.red.Perfil.Nombre != "definitivo"; !slices.Contains([]string{"", "si", "no"}, *solas) {
 		return malUso("--mejoras-solas es si o no")
+	}
+	if o.notasSolas = *deNotas != "no"; !slices.Contains([]string{"", "si", "no"}, *deNotas) {
+		return malUso("--notas-solas es si o no")
 	}
 	o.nombres, o.administradores, o.mesas = porComas(*nombres), porComas(*admin), porComas(*mesas)
 	if o.ficheros = porComas(*ficheros); len(o.ficheros) == 0 {
@@ -233,6 +246,7 @@ type servidor struct {
 	custodia *versiones.Custodia
 	// lo que ha aprendido la red, que también da la puerta; nil si la red no tiene Registro
 	aprendido  *mejoras.Custodia
+	examenes   *examenes.Guarda // los de cada semana, que contestan los ordenadores que enseñan; nil si este servidor no pone notas
 	vistas     notasVistas      // las notas aprobadas de cada semana
 	enRegistro notasRegistradas // y las que constan en el Registro, se tengan o no
 	memoria    memoria          // lo que se le ha querido sumar al modelo
@@ -259,6 +273,8 @@ type piezaPuesto interface {
 	CarreraVale(ctx context.Context, id, apunte string) error
 	ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool)
 	UltimoPagado(ctx context.Context, carrera string) string
+	ParaExaminar(ctx context.Context, e uint32, hora int64) (*asiento.Examinable, error)
+	UltimoPaso(r *premios.Registros, e uint32, hora int64) *premios.Apunte
 	Atras(id, apunte, huella string, f func(huella string) (sigue bool)) error
 	Vecino(i int, h http.Handler)
 	Avisar(asunto, texto string)
@@ -359,8 +375,16 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 			s.reg.Warn("no puedo guardar en el disco un fichero de la red; si se reinicia este servidor habrá que volver a pedirlo", "error", err)
 		}
 	}
+	// La primera puerta de una red nueva no tiene a quién pedirle el vocabulario del modelo: lo pone el programa.
+	if v := strings.ToLower(o.red.Perfil.Ensenar.Vocabulario); v != "" {
+		if _, err := os.Stat(filepath.Join(base, v)); err != nil {
+			if b, err := vocabularioPropio(v); err == nil {
+				guardar(v, b)
+			}
+		}
+	}
 	cp := puerta.Config{Modelo: func() string { return modeloDeAhora(s.vig) }, Red: o.red, Clave: s.claves.Puerta, Version: version, Ficheros: append(slices.Clone(o.ficheros), base), Guardar: guardar, Web: http.FS(dist), WebDisco: disco,
-		Semanas: s.cadena.Semanas, Sillas: s.sil, Registro: s.reg, Diario: s.diario.lineas, Administradores: o.administradores, Responsable: o.responsable, Pais: o.pais}
+		Semanas: s.cadena.Semanas, Sillas: s.sil, Registro: s.reg, Diario: s.diario.lineas, Maquina: maquinaDe(o.datos), Administradores: o.administradores, Responsable: o.responsable, Pais: o.pais}
 	if !o.sinRecargas {
 		cp.Recargas = &puerta.ConfigRecargas{Cadena: s.cadena, Moneda: s.cadena.paraRecargar, Comision: s.comisionLibre}
 	}
@@ -377,12 +401,19 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 		}
 		return nil, puerta.ErrSinPuesto
 	}
+	cp.Ensenan = func() ([]common.Address, int, int64) {
+		if g := s.gestor.registros(); g != nil {
+			return g.Ensenando(time.Now())
+		}
+		return nil, 0, 0
+	}
 	s.puerta, err = puerta.Nuevo(cp)
 	if err != nil {
 		return nil, err
 	}
 	s.abrirCustodia()
 	s.abrirAprendido()
+	s.abrirExamenes()
 	if f := s.puerta.FaltanFicheros(); len(f) > 0 {
 		s.reg.Info("aquí faltan ficheros de la red: los copio de otra puerta", "faltan", strings.Join(f, ", "))
 	}
@@ -415,8 +446,36 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if copia != nil {
 		s.mux.Handle("GET /"+cuidador.FicheroCopia, s.limites.Poner(cuidador.RutaCopia(s.o.codigo, copia)))
 	}
+	for _, r := range []string{"GET /v1/carreras", "GET /v1/carrera/"} {
+		s.mux.Handle(r, s.limites.Poner(http.HandlerFunc(s.darRegistros)))
+	}
 	s.mux.Handle("/", s.puerta.Rutas())
 	return s, nil
+}
+
+// maquinaDe dice, en megas, qué disco y qué memoria tiene y le queda a este ordenador. A un servidor no se puede entrar: es la forma de verlo.
+func maquinaDe(datos string) func() any {
+	return func() any {
+		m := map[string]uint64{}
+		if n, err := descarga.Total(datos); err == nil {
+			m["disco"] = n >> 20
+		}
+		if n, err := descarga.Libre(datos); err == nil {
+			m["disco_libre"] = n >> 20
+		}
+		b, _ := os.ReadFile("/proc/meminfo") // solo en Linux, que es lo que llevan los servidores
+		for l := range strings.Lines(string(b)) {
+			c := strings.Fields(l)
+			if len(c) < 2 {
+				continue
+			}
+			nombre, es := map[string]string{"MemTotal:": "memoria", "MemAvailable:": "memoria_libre", "SwapTotal:": "aparte", "SwapFree:": "aparte_libre"}[c[0]]
+			if n, err := strconv.ParseUint(c[1], 10, 64); es && err == nil {
+				m[nombre] = n >> 10
+			}
+		}
+		return m
+	}
 }
 
 func contieneDir(l []string, k *ecdsa.PrivateKey) bool {
@@ -426,6 +485,7 @@ func contieneDir(l []string, k *ecdsa.PrivateKey) bool {
 
 func (s *servidor) cerrar() {
 	s.gestor.cerrar()
+	s.registradas.cerrar()
 	if s.ia != nil {
 		s.ia.Cerrar()
 	}
@@ -480,6 +540,7 @@ func (s *servidor) correr(ctx context.Context) error {
 	lanzar("sillas", s.sil.Correr)
 	lanzar("puestos", s.gestor.correr)
 	lanzar("decisiones", s.gestor.decidir)
+	lanzar("examenes", s.gestor.examinar)
 	if s.o.anunciarse != "" {
 		lanzar("anuncio", s.mantenerAnuncio)
 	}
@@ -487,6 +548,7 @@ func (s *servidor) correr(ctx context.Context) error {
 	lanzar("versiones", s.guardarVersiones)
 	lanzar("aprendido", s.guardarAprendido)
 	g.Go(func() { s.llevarCarreras(ctx) }) // si no puede, lo demás sigue
+	g.Go(func() { s.guardarRegistros(ctx) })
 	g.Go(func() {
 		conservar(ctx, s.o.datos, s.o.red, s.sil.Cadena(), enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), s.sil.Puertas, func(n int) {
 			s.reg.Info("los puestos no tenían las cuentas de unas épocas pagadas: se las he dado", "epocas", n)

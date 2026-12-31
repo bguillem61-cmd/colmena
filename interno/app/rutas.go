@@ -242,15 +242,21 @@ func (s *servidor) red(w http.ResponseWriter, _ *http.Request) {
 		modelo = sobre.ID(s.a.manifB)
 	}
 	s.a.mu.Unlock()
+	if f := s.a.cfg.DeLaRed; f != nil { // la de la red, aunque aquí se use otra que quepa
+		modelo, _ = f()
+	}
 	responder(w, 200, map[string]any{"red": s.a.cfg.RedCruda, "modelo": modelo, "ahora_ms": ahora.UnixMilli(),
 		"turno": sorteo.TurnoDe(azar.Ronda(ahora.Unix()), s.a.cfg.Red.Perfil.RondasTurno), "version": s.a.cfg.Version})
 }
 
 func (s *servidor) fichero(w http.ResponseWriter, r *http.Request) {
 	s.a.mu.Lock()
-	b := s.a.manifB
+	b, sha := s.a.manifB, r.PathValue("sha")
 	s.a.mu.Unlock()
-	if b == nil || sobre.ID(b) != r.PathValue("sha") {
+	if f := s.a.cfg.Ficha; f != nil && (b == nil || sobre.ID(b) != sha) {
+		b = f(sha)
+	}
+	if b == nil || sobre.ID(b) != sha {
 		fallo(w, http.StatusNotFound, "no_existe", "Este programa no tiene ese fichero.")
 		return
 	}
@@ -588,6 +594,9 @@ func (a *App) Estado() Estado {
 		x := &EstadoRed{Perfil: r.Perfil.Nombre, Aviso: r.Perfil.Aviso, Conectado: en.Conectado, Turno: en.Turno}
 		if en.Puerta != "" {
 			x.Puerta = &en.Puerta
+		}
+		if f := a.cfg.DeLaRed; f != nil {
+			_, x.NoCabe = f()
 		}
 		e.Red = x
 		if d := a.dinero; d != nil {

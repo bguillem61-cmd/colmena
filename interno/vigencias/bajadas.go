@@ -208,6 +208,16 @@ func (b *Bajadas) Fichero(ctx context.Context, sha string, sitios []string) (str
 	}
 }
 
+// Va dice por dónde va lo que se está bajando. Si no se está bajando, ceros.
+func (b *Bajadas) Va(sha string) (hechos, total int64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if v := b.van[strings.ToLower(sha)]; v != nil {
+		return v.van.Load(), v.total.Load()
+	}
+	return 0, 0
+}
+
 func (b *Bajadas) bajar(ctx context.Context, sha string, sitios []string, v *bajando) {
 	defer func() {
 		b.mu.Lock()

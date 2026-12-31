@@ -153,7 +153,8 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 		s.nadie = time.Time{}
 		return s.poco, nil
 	}
-	por := m.disco(discoParaEmpezar)
+	propia := filepath.Join(CarpetaMesas(m.Datos), carpetaPropia)
+	por := m.disco(s.discoQueHaceFalta(propia))
 	ocupado := m.puertoLibre()
 	if s.Puedo(por == "" && ocupado == nil); por != "" {
 		return s.Turno, errors.New(por)
@@ -166,7 +167,6 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 			return s.Turno, err
 		}
 	}
-	propia := filepath.Join(CarpetaMesas(m.Datos), carpetaPropia)
 	var aqui []Mesa
 	x, mal := leerCarpeta(propia)
 	if mal == nil && s.sirve(x, propia) {
@@ -182,7 +182,8 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 			if strings.EqualFold(k.Cuenta(), x.Primera) {
 				m.Firmante, s.nadie = k, time.Time{}
 				m.Dice(fmt.Sprintf("Sigo con la carrera que abrí: %.12s, paso %d.", x.Carrera, x.Paso))
-				return s.poco, s.apuntar(propia, m.llevar(ctx, s.python, s.codigo, propia, []string{"servir"}, s.bastaDe(ctx)))
+				empezo := time.Now()
+				return s.poco, s.apuntar(propia, empezo, m.llevar(ctx, s.python, s.codigo, propia, []string{"servir"}, s.bastaDe(ctx)))
 			}
 		}
 	}
@@ -199,7 +200,8 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 	for _, d := range Carreras(m.Datos) {
 		if x, err := leerCarpeta(d); err == nil && d != propia && s.sirve(x, d) {
 			s.nadie = time.Time{}
-			return s.poco, s.apuntar(d, m.seguir(ctx, s.python, s.codigo, []Mesa{x}, s.bastaDe(ctx)))
+			empezo := time.Now()
+			return s.poco, s.apuntar(d, empezo, m.seguir(ctx, s.python, s.codigo, []Mesa{x}, s.bastaDe(ctx)))
 		}
 	}
 	// Ninguna. Antes de abrir otra se espera un turno entero, por si es que ahora no llego a la que hay.
@@ -250,6 +252,15 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 	return s.poco, m.llevar(ctx, s.python, s.codigo, propia, []string{"servir"}, s.bastaDe(ctx))
 }
 
+// discoQueHaceFalta es el que tiene que quedar libre: menos si ya hay aquí una carrera empezada. Si no, un servidor que se reinicia a mitad de semana con el disco algo justo la dejaría parada hasta la semana
+// siguiente, cuando sin reiniciarse la habría acabado.
+func (s *solas) discoQueHaceFalta(propia string) int64 {
+	if x, err := leerCarpeta(propia); err == nil && x.Paso > 0 && s.sirve(x, propia) {
+		return discoParaSeguir
+	}
+	return discoParaEmpezar
+}
+
 // sirve dice si se puede seguir con lo que hay guardado de una carrera.
 func (s *solas) sirve(x Mesa, carpeta string) bool {
 	return !x.Fin && s.vive(x) && s.malas[carpeta] < 3 && !s.perdidas[x.Carrera] && s.Mesa.Buscador.Paga(x) == ""
@@ -257,7 +268,13 @@ func (s *solas) sirve(x Mesa, carpeta string) bool {
 
 func (s *solas) vive(x Mesa) bool { return s.Semana.Vive(x.Desde/1000, time.Now().Unix()) }
 
-func (s *solas) apuntar(carpeta string, err error) error {
+// buenRato es lo que tiene que ir bien una mesa para que sus fallos de antes no cuenten. Una carrera dura una semana: tres fallos sueltos en días distintos no quieren decir que no se pueda seguir con ella.
+const buenRato = 10 * time.Minute
+
+func (s *solas) apuntar(carpeta string, empezo time.Time, err error) error {
+	if time.Since(empezo) >= buenRato {
+		delete(s.malas, carpeta)
+	}
 	if s.malas[carpeta]++; err == nil {
 		delete(s.malas, carpeta)
 	}

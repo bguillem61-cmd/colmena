@@ -16,6 +16,7 @@ de prueba, la IA es de mentira y las «personas de fuera» son procesos nuestros
   sin_empresa.py [--sin-cuentas] [--red PROGRAMA] [--puertos 8501] [--conservar] [--dir CARPETA]
 """
 import argparse, hashlib, json, pathlib, shutil, signal, subprocess, sys, threading, time, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "pruebas"))
@@ -66,12 +67,9 @@ def main():
     hora(f"épocas pagadas por la empresa: {pagadas()}; épocas cobradas por cada cuenta: {semanas()}", t0)
 
     # Alguien ajeno rehace cada época en cuanto se paga: los puestos solo guardan los trabajos 30 DIA más. Las de la empresa, antes de apagarla.
-    rehechas, acabado = {}, threading.Event()
-
-    def rehaz(e, puertas, puesto):
-        rehechas[e] = rehacer_epoca(red, fred, e, puertas, puesto)
+    otro, acabado = Rehace(red, fred), threading.Event()
     for e in pagadas():
-        rehaz(e, R["puertas"], R["puestos"][0]["url"])
+        otro.una(e, R["puertas"], [R["puestos"][0]["url"]])
 
     # --- 2. La empresa desaparece ---
     time.sleep(2 * dia)  # que quede trabajo reciente sin pagar
@@ -100,19 +98,21 @@ def main():
            all(not vive(u) for u in R["puertas"] + [p["url"] for p in R["puestos"]]), "ninguno", "alguno contesta")
 
     # --- 3. Dos ordenadores de fuera ---
-    urls = gente_de_fuera(d, red, fred, base)
+    urls = gente_de_fuera(d, red, fred, base, lambda i, url: ["--anunciar", f"p{url.rsplit(':', 1)[1]}.127-0-0-1.local"])  # también se apuntan en el contrato Registro
     for i in range(VOLUNTARIOS):  # lo único que se hace a mano: decir a cada voluntario una puerta nueva. red.json no se toca
         r.corre([red, "puertas", "añadir", urls[i % 2], "--datos", d / f"voluntario{i + 1}", "--red", fred])
     hora("dos ordenadores de fuera abren una puerta cada uno y se lo dicen a los voluntarios", t0)
 
     def rehacer():
-        vez = 0
-        while not acabado.wait(1):
-            l = [x["url"] for x in json.loads(r.get(urls[0] + "/v1/sillas"))["sillas"] if x["sobre"]]
-            for e in con_cuentas() if len(l) >= 6 else []:
-                if rehechas.get(e) != "bien" and not (a.sin_cuentas and e in antes):
-                    rehaz(e, urls, l[vez % len(l)])  # cada vez otro: a uno recién ocupado pueden faltarle trabajos de una época que se pagó justo entonces
-                    vez += 1
+        """Al volver a pagar se cierran de golpe muchas épocas, y hay que rehacer cada una antes de que se borren sus trabajos: varias a la vez, y las que se borran antes, primero."""
+        with ThreadPoolExecutor(3) as juntas:
+            while not acabado.wait(1):
+                try:
+                    l = [x["url"] for x in json.loads(r.get(urls[0] + "/v1/sillas"))["sillas"] if x["sobre"]]
+                    faltan = [e for e in con_cuentas() if not otro.bien(e) and not (a.sin_cuentas and e in antes)] if len(l) >= 6 else []
+                except (OSError, ValueError):  # con el ordenador muy cargado, una puerta puede tardar: a la siguiente
+                    continue
+                list(juntas.map(lambda e: otro.una(e, urls, l), faltan[:6]))
     threading.Thread(target=rehacer, daemon=True).start()
 
     # --- 4. Los puestos cambian de manos ---
@@ -155,14 +155,24 @@ def main():
     x = json.loads(r.corre([red, "silla", "ver", "--red", fred, "--datos", d / "voluntario1", "--json"]).stdout)
     r.paso("«red silla ver» dice lo mismo", x["ajenas"] == len(vistos), len(vistos), x["ajenas"])
 
+    # Una persona vuelve a su cartera en otro ordenador, que solo sabe lo que dice red.json: tres puertas que ya no existen.
+    (d / "otra-casa").mkdir()
+    shutil.copy(d / "voluntario2/cartera.json", d / "otra-casa/cartera.json")
+    mia = ["--red", fred, "--datos", d / "otra-casa"]
+    antes_de = k.leer("moneda", "cargado(address)", cuentas[1])
+    x, y = (r.corre([red, "cartera", *o, *mia], mal=True, plazo=300) for o in (["cobrar"], ["recargar", "1", "--si"]))
+    r.paso("desde el terminal, con todas las puertas de red.json apagadas, se cobra y se recarga sin comisión por una puerta que se encuentra en el Registro",
+           x.returncode == y.returncode == 0 and k.leer("moneda", "cargado(address)", cuentas[1]) == antes_de + 10**18 and "Busco otras en el contrato Registro" in x.stderr, "las dos cosas",
+           (x.stdout[-300:] + x.stderr[-300:], y.stdout[-300:] + y.stderr[-300:]))
+
     # --- 8. Todo rehecho desde cero, sin ningún servidor de la empresa ---
     todas = [e for e in range(nueva + 1) if not (a.sin_cuentas and e in antes)]
     fin = time.time() + 120
-    while any(rehechas.get(e) != "bien" for e in todas) and time.time() < fin:
+    while not all(map(otro.bien, todas)) and time.time() < fin:
         time.sleep(1)
     acabado.set()
-    r.paso("red comprobar y el segundo calculador, desde cero, dan lo mismo que la cadena en todas las épocas", all(rehechas.get(e) == "bien" for e in todas),
-           todas, {e: rehechas.get(e) for e in todas if rehechas.get(e) != "bien"})
+    r.paso("red comprobar y el segundo calculador, desde cero, dan lo mismo que la cadena en todas las épocas", all(map(otro.bien, todas)), todas, otro.lo_que_falla(todas))
+    print("  las que no salieron a la primera:", {e: [f"a los {t - t0:.0f} s, {q}: {x[-90:]}" for t, q, x in l] for e, l in sorted(otro.mal.items())} or "ninguna", flush=True)
     linea1 = lambda e: r.get(f"{firmadas[0]['url']}/v1/epocas/{e}/resumen").decode().split("\n", 1)[0]
     ciegas = [e for e in todas if "ref=-" in linea1(e) and linea1(e)[-1].isdigit()]
     r.paso("las épocas que dependían de las cuentas perdidas lo dicen, y son solo esas" if a.sin_cuentas else "ninguna época se ha cerrado sin saber quién podía repasar",
@@ -241,11 +251,37 @@ class Vista:
         return [s.k.leer("caja", "semanas(address)", x) for x in s.cuentas]
 
 
+class Rehace:
+    """Rehace épocas desde cero con los dos programas, sin repetir el que ya ha dado lo mismo que la cadena. A un puesto recién ocupado pueden faltarle trabajos de una época que
+    se pagó justo entonces, así que cada vez se pregunta a otro. De cada intento que no sale se guarda lo que dijo: el último puede ser solo que ya se han borrado los trabajos."""
+
+    def __init__(s, red, fred):
+        s.red, s.fred, s.hechas, s.mal = red, fred, {}, {}
+
+    def una(s, e, puertas, puestos):
+        hechas, mal = s.hechas.setdefault(e, set()), s.mal.get(e, [])
+        puesto = puestos[(e + len(mal)) % len(puestos)]
+        for q, orden in (("red comprobar", [s.red, "comprobar", "--red", s.fred, "--puerta", ",".join(puertas), "--epoca", e]),
+                         ("contable2", [sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", s.fred, "--puerta", puertas[0], "--puesto", puesto, "--epoca", e])):
+            if q not in hechas:
+                x = r.corre(orden, mal=True, plazo=900)
+                if x.returncode:
+                    s.mal.setdefault(e, []).append((time.time(), f"{q} ({puesto})", (x.stdout[-300:] + x.stderr[-300:]).strip()))
+                else:
+                    hechas.add(q)
+        return s.bien(e)
+
+    def bien(s, e):
+        return len(s.hechas.get(e, ())) == 2
+
+    def lo_que_falla(s, epocas):
+        return {e: {"bien": sorted(s.hechas.get(e, ())), "intentos": len(s.mal.get(e, [])), "el primero": s.mal.get(e, [("nunca",)])[0][1:]} for e in epocas if not s.bien(e)}
+
+
 def rehacer_epoca(red, fred, e, puertas, puesto):
     """Las cuentas de una época desde cero, con los dos programas. «bien», o lo que diga el que falle."""
-    x = r.corre([red, "comprobar", "--red", fred, "--puerta", ",".join(puertas), "--epoca", e], mal=True, plazo=300)
-    y = r.corre([sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", fred, "--puerta", puertas[0], "--puesto", puesto, "--epoca", e], mal=True, plazo=900)
-    return "bien" if x.returncode == y.returncode == 0 else [(q, z.stdout[-300:] + z.stderr[-300:]) for q, z in (("red comprobar", x), ("contable2", y)) if z.returncode]
+    x = Rehace(red, fred)
+    return "bien" if x.una(e, puertas, [puesto]) else [y[1:] for y in x.mal[e]]
 
 
 def senales(k):
@@ -282,8 +318,8 @@ def titulares(k):
     return [t[i] for i in range(9)]
 
 
-def red_de_empresa(d, red, serv):
-    """Contratos, campaña de prueba y red.json, igual que en recorrido.py."""
+def red_de_empresa(d, red, serv, dia=3):
+    """Contratos, campaña de prueba y red.json, igual que en recorrido.py. dia: los segundos que dura un DIA de los contratos."""
     cuenta = "0x" + r.secrets.token_hex(20)
     (d / "clave-despliegue").write_text(r.CLAVE_ANVIL)
     (d / "clave-despliegue").chmod(0o600)
@@ -294,7 +330,7 @@ def red_de_empresa(d, red, serv):
         for n, x in s["publicas"]["puestos"].items():
             sillas[int(n)] = x
     r.corre([red, "desplegar", "--perfil", "local", "--rpc", r.RPC, "--clave-fichero", d / "clave-despliegue", "--asientos", ",".join(sillas),
-             "--empresa", cuenta, "--salida", d / "contratos.json", "--si"], 120)
+             "--empresa", cuenta, "--salida", d / "contratos.json", "--si", "--dia", dia], 120)
     f = d / "ficheros"
     f.mkdir()
     banco = "".join(json.dumps({"id": f"prueba-{i:04d}", "familia": "prueba", "idioma": "es", "enunciado": f"{i} + {i + 3}", "corrector": "numero",

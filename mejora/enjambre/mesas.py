@@ -1,6 +1,6 @@
 """Las mesas que hay en una carrera abierta, cómo se encuentran y cómo se les habla. Lo usan las propias mesas (relevo.py) y los equipos (equipo_cuenta.py).
 
-Cada mesa se anuncia con su firma y las demás se pasan los anuncios. Nadie puede anunciar a otra, y esconder una no sirve de nada: la dan las demás. Las
+Cada mesa se anuncia con su firma y las demás se pasan los anuncios de aquellas a las que han podido entrar. Nadie puede anunciar a otra, y esconder una no sirve de nada: la dan las demás. Las
 direcciones con las que uno empieza son solo una primera pista. Lo aprendido se guarda en el disco: la próxima vez no hace falta ninguna de las primeras.
 
 De una mesa ajena no se cree nada que no vaya firmado, y se le da un plazo para contestar entero: la que mienta, calle o conteste a gotas no estorba a nadie más que a sí misma.
@@ -15,9 +15,12 @@ import json
 import math
 import os
 import secrets
+import selectors
 import socket
+import struct
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -25,22 +28,15 @@ from . import cadena as ca
 from . import cuentas as cu
 from .cadena import Falsa
 from .equipo import Rechazado
+from .ventana import red_de
 
 CADUCA = 24 * 3600  # segundos que vale un anuncio; cada mesa renueva el suyo
+ENTRO = 1800.0  # segundos que se da por buena una dirección desde la última vez que contestó en ella la mesa que la anuncia
 TOPE, POR_RED = 64, 4  # anuncios que se guardan, y de una misma red
 POR_VEZ, POR_VUELTA = 200, 1000  # apuntes en cada respuesta, y en cada vuelta: si faltan más, en la siguiente
 LENTO = 50_000  # bytes por segundo: la respuesta que, pasado su plazo, llega más despacio se corta
+PARADA, LLAMAR = 20.0, 10.0  # segundos sin que avance ni un byte: por esa conexión ya no va a pasar nada; y los que se espera a que cojan la llamada
 CORTA, LARGA = 1 << 18, 1 << 24  # lo más que puede ocupar lo que contesta una mesa: un mensaje, o una lista
-
-
-def red_de(ip: str) -> str:
-    """La red de una dirección: las de una misma casa u oficina van juntas."""
-    try:
-        x = ipaddress.ip_address(ip.split("%")[0])
-    except ValueError:
-        return ip
-    x = getattr(x, "ipv4_mapped", None) or x
-    return str(ipaddress.ip_network(f"{x}/{24 if x.version == 4 else 48}", strict=False))
 
 
 def ips(url: str) -> list[str]:
@@ -72,11 +68,54 @@ def cortado(url: str) -> bool:
         return False
 
 
+def sin_salir(s) -> int:
+    """Bytes que ya se han mandado y el otro lado aún no ha confirmado. Lo dicen Linux y macOS; donde no se sepa, cero."""
+    try:
+        import fcntl
+        import termios
+        return struct.unpack("i", fcntl.ioctl(s.fileno(), termios.TIOCOUTQ, b"\0" * 4))[0]
+    except (ImportError, OSError, ValueError, AttributeError):
+        return 0
+
+
+def _viva(s) -> None:
+    """Que el sistema pregunte de vez en cuando si el otro lado sigue ahí: si no, una conexión sin internet parece una mesa que tarda en contestar."""
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        for n, v in (("TCP_KEEPIDLE" if hasattr(socket, "TCP_KEEPIDLE") else "TCP_KEEPALIVE", 10), ("TCP_KEEPINTVL", 5), ("TCP_KEEPCNT", 3)):
+            if hasattr(socket, n):
+                s.setsockopt(socket.IPPROTO_TCP, getattr(socket, n), v)
+    except OSError:
+        pass
+
+
+def _por_trozos(cuerpo: bytes, plazo: float):
+    """Para mandarlo: cada trozo tiene su rato, y entre todos, `plazo` segundos."""
+    v, fin = memoryview(cuerpo), time.monotonic() + plazo
+    for i in range(0, len(v), 1 << 16):
+        if time.monotonic() > fin:
+            raise TimeoutError("se lo lleva demasiado despacio")
+        yield v[i:i + (1 << 16)]
+
+
+def _que_salga(s) -> None:
+    """Espera a que llegue al otro lado lo que el sistema tiene por mandar, que pueden ser unos megas, o a que ya haya respuesta. Si deja de avanzar, se corta."""
+    with selectors.DefaultSelector() as x:
+        x.register(s, selectors.EVENT_READ)
+        faltan, desde = sin_salir(s), time.monotonic()
+        while faltan and not x.select(0.5):
+            if (hay := sin_salir(s)) < faltan:
+                faltan, desde = hay, time.monotonic()
+            elif time.monotonic() - desde > PARADA:
+                raise TimeoutError("la conexión no avanza")
+
+
 class _Lector(io.RawIOBase):
-    """Lo que llega por una conexión, con un plazo para la respuesta entera. El de los zócalos es para cada trozo: a quien manda una letra por segundo no se le acaba nunca."""
+    """Lo que llega por una conexión, con un plazo para la respuesta entera. El de los zócalos es para cada trozo: a quien manda una letra por segundo no se le acaba nunca. Y una vez que empieza a
+    llegar, que no se pare."""
 
     def __init__(self, s, espera: float, plazo: float = math.inf):
-        self.s, self.f, self.fin, self.tope = s, s.makefile("rb", buffering=0), time.monotonic() + espera, time.monotonic() + plazo
+        self.s, self.f, self.fin, self.tope, self.ya = s, s.makefile("rb", buffering=0), time.monotonic() + espera, time.monotonic() + plazo, False
 
     def readable(self) -> bool:
         return True
@@ -84,9 +123,9 @@ class _Lector(io.RawIOBase):
     def readinto(self, b) -> int:
         if (queda := min(self.fin, self.tope) - time.monotonic()) <= 0:
             raise TimeoutError("contesta demasiado despacio")
-        self.s.settimeout(queda)
-        n = self.f.readinto(b) or 0
-        self.fin += n / LENTO
+        self.s.settimeout(min(queda, PARADA) if self.ya else queda)
+        n = self.s.recv_into(b)
+        self.fin, self.ya = self.fin + n / LENTO, True
         return n
 
     def close(self) -> None:
@@ -110,7 +149,7 @@ class _ConPlazo:
 
 def hablar(url: str, metodo: str, ruta: str, cuerpo: bytes = b"", *, cuenta: cu.Cuenta | None = None, carrera="", espera=5.0, desde="", tope=1 << 30, abiertas=None, para="",
            plazo=math.inf) -> bytes:
-    """Una petición, sin insistir. `espera`: lo que se le da para contestar entera, además de lo que tarde en llegar a LENTO bytes por segundo. `plazo`: los segundos que tiene en total la
+    """Una petición, sin insistir. Si la conexión deja de avanzar, ni al mandar ni al recibir se espera más de PARADA segundos. `espera`: lo que se le da para contestar entera, además de lo que tarde en llegar a LENTO bytes por segundo. `plazo`: los segundos que tiene en total la
     respuesta, ocupe lo que ocupe; al pasar se corta. Es para quien puede querer entretenernos: un fichero grande a la velocidad justa tarda media hora. `para`: la cuenta de la mesa que hay ahí,
     que va en la firma; si no se sabe, se le pregunta antes. `desde`: la dirección propia con la que se sale, para las pruebas en una sola máquina. `abiertas`: {conexión: dirección} de las
     que están en marcha, para poder cortarlas (`colgar`)."""
@@ -119,14 +158,16 @@ def hablar(url: str, metodo: str, ruta: str, cuerpo: bytes = b"", *, cuenta: cu.
     if cuenta and not para:
         para = cabeza(url, carrera, espera, desde)["cuenta"]
     u = urlsplit(url)
-    c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.hostname, u.port, timeout=espera, source_address=(desde, 0) if desde else None)
+    c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.hostname, u.port, timeout=min(espera, LLAMAR), source_address=(desde, 0) if desde else None)
     if abiertas is not None:
         abiertas[c] = url
     try:
         c.connect()
-        c.sock.settimeout(espera + len(cuerpo) / LENTO)  # para mandarlo todo
+        _viva(c.sock)
+        c.sock.settimeout(PARADA)
         c.sock = _ConPlazo(c.sock, espera, plazo)
-        c.request(metodo, u.path.rstrip("/") + ruta, cuerpo, {"Content-Length": str(len(cuerpo))} | (cuenta.cabeceras(carrera, metodo, ruta, cuerpo, para) if cuenta else {}))
+        c.request(metodo, u.path.rstrip("/") + ruta, _por_trozos(cuerpo, espera + len(cuerpo) / LENTO), {"Content-Length": str(len(cuerpo))} | (cuenta.cabeceras(carrera, metodo, ruta, cuerpo, para) if cuenta else {}))
+        _que_salga(c.sock)
         r = c.getresponse()
         if (r.length or 0) > tope or len(b := r.read(tope + 1)) > tope:
             raise OSError("contesta con demasiado")
@@ -167,6 +208,17 @@ def hablar_json(*a, **k) -> dict:
     return entender(hablar(*a, **{"tope": LARGA} | k))
 
 
+def con_calma(*a, **k) -> bytes:
+    """`hablar`; y si contesta que se le pide demasiado deprisa, se espera y se vuelve a pedir, hasta dos minutos. Para lo que hay que bajarse antes de poder firmar nada."""
+    for n in range(60):
+        try:
+            return hablar(*a, **k)
+        except Rechazado as e:
+            if e.codigo != 429 or n == 59:
+                raise
+            time.sleep(2.0)
+
+
 FALLOS = (OSError, Rechazado, Falsa, KeyError, TypeError, ValueError)  # lo que puede salir mal al preguntar a una mesa ajena
 
 
@@ -202,6 +254,7 @@ class Mesas:
         self.malas: dict[str, tuple] = {}  # {dirección: (fallos seguidos, hasta cuándo no se le pregunta)}
         self.quien: dict[str, str] = {}  # de qué cuenta es la mesa de cada dirección, según lo que ella misma firma
         self.relojes: dict[str, float] = {}  # segundos que mi hora va por delante de la suya
+        self.contesta: dict[str, tuple] = {}  # {dirección: (qué cuenta ha contestado en ella, cuándo la última vez)}
         self.sueltas, self.fichero, self.ojo = [], Path(fichero) if fichero else None, threading.RLock()
         guardado = {}
         try:
@@ -242,7 +295,7 @@ class Mesas:
     def guardar(self) -> None:
         if self.fichero:
             from entrenar import formatos as fo
-            with self.ojo:
+            with self.ojo, suppress(OSError):  # es para la próxima vez: si no cabe, no se para nada
                 fo.guardar_json(self.fichero, {"anuncios": [x["s"] for x in self.por.values()], "sueltas": self.sueltas})
 
     def url(self, cuenta: str) -> str:
@@ -268,8 +321,18 @@ class Mesas:
         for u, h in zip(urls, hs):
             self.resultado(u, bool(h))
             if h:
-                self.quien[u], self.relojes[h["cuenta"]] = h["cuenta"], h["reloj"]
+                self.quien[u], self.relojes[h["cuenta"]], self.contesta[u] = h["cuenta"], h["reloj"], (h["cuenta"], time.monotonic())
         return [h for h in hs if h]
+
+    def entro(self, cuenta: str) -> bool | None:
+        """¿He podido entrar hace poco en la dirección que anuncia esa mesa, y estaba ella? Anunciarse es gratis: puede tener el puerto cerrado, o dar la dirección de su casa. None: aún no lo sé, que fallar
+        dos o tres veces seguidas le pasa a cualquiera."""
+        if not (u := self.url(cuenta)):
+            return None
+        q, t = self.contesta.get(u, ("", -math.inf))
+        if q == cuenta and time.monotonic() - t < ENTRO:
+            return True
+        return False if self.malas.get(u, (0,))[0] > 3 or q and q != cuenta else None
 
     def adelanto(self) -> float:
         """Segundos que mi hora va por delante de la de las demás mesas: la de en medio de todas, para que una sola no pueda engañar."""
@@ -290,9 +353,10 @@ class Mesas:
         b = cu.linea(o).encode()
         return a_la_vez(lambda u: entender(self.pedir(u, "POST", f"{ruta}?c={self.carrera}", b, cuenta=cuenta, espera=espera, desde=desde, tope=LARGA)), urls, 3 * espera)
 
-    def anuncios(self) -> list[dict]:
+    def anuncios(self, yo="") -> list[dict]:
+        """Las que se recomiendan a los demás: aquellas en las que he podido entrar yo, y la mía."""
         with self.ojo:
-            return [x["s"] for x in self.por.values()]
+            return [x["s"] for q, x in self.por.items() if q == yo or self.entro(q)]
 
 
 def cabeza(url: str, carrera: str, espera=3.0, desde="") -> dict:
@@ -320,7 +384,12 @@ def rama(cad: ca.Cadena, h: dict, espera=20.0, desde="", fin=float("inf")) -> tu
                 k += 1
     es: list[ca.Apunte] = []
     while k + len(es) < h["apuntes"] and len(es) < POR_VUELTA and not (es and time.monotonic() > fin):
-        xs = [ca.leer_apunte(s) for s in pedir(f"/apuntes?desde={k + len(es)}&{c}")["apuntes"][:POR_VEZ]]
+        try:
+            xs = [ca.leer_apunte(s) for s in pedir(f"/apuntes?desde={k + len(es)}&{c}")["apuntes"][:POR_VEZ]]
+        except Rechazado as e:  # pido más deprisa de lo que me da: con lo que ya tengo se avanza, y lo demás, en otra vuelta
+            if e.codigo != 429 or not es:
+                raise
+            break
         if not xs:
             break
         es += xs

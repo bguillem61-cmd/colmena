@@ -52,21 +52,35 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 - Si la empresa desapareciera, durante un tiempo no se crearían monedas, y el chat solo seguiría si alguien más se ha puesto
   a contestar: puede hacerlo cualquiera, y hoy nadie más lo hace. Los puestos callados se pueden ocupar a los 67 días. Con
   seis ocupados la red volvería a pagar, también lo que quedó pendiente si alguien conserva esos trabajos. Lo hemos probado en una sola máquina, con programas
-  nuestros haciendo de otras personas. **Los registros de lo que se enseña solo los guardan los puestos y las mesas.** Mientras sean todos nuestros, si desaparecemos
-  a la vez se pierde lo enseñado que aún no se haya cobrado: unas seis semanas. Lo evita que alguien más [ponga una mesa](poner-una-mesa.md). La IA de cada ordenador seguiría funcionando todo ese tiempo.
+  nuestros haciendo de otras personas. La IA de cada ordenador seguiría funcionando todo ese tiempo.
+- **Para pagar a quien enseñó hacen falta los registros de lo que enseñó.** Los guardan los puestos, las mesas y cada [puerta](montar-una-puerta.md), sea de quien sea, hasta que se cobra. Con que quede una, quienes ocupen los puestos los sacan
+  de ella y pagan (`pruebas/apagon.py`, en una sola máquina). Hoy todas las puertas son nuestras: mientras no haya ninguna de otra gente, si desaparecemos a la vez se pierde lo enseñado que aún no se
+  haya cobrado, unas seis semanas. Los ordenadores que solo enseñan no los guardan: no basta con lo de cada uno, haría falta lo de todos, y a un ordenador de casa no se le puede visitar desde fuera.
 - Contestar sin nosotros sí lo hemos visto fuera de una sola máquina, en la red de prueba de Arbitrum One. El 31 de diciembre de 2026 matamos de golpe
   nuestros tres servidores y borramos sus datos y sus llaves. 14 minutos después, alguien nuevo, solo con el programa, encontró en 9 segundos al servidor
   que quedaba, que no está en ninguna lista, y le contestó. Los dos los llevábamos nosotros. Fue al segundo intento: en el primero no lo encontró, porque
   ese servidor de prueba no tenía conexión segura (https) y el programa no miraba otras. La respuesta, una cuenta, llevaba una cifra mal.
-- En esa misma prueba, hora y media después del apagón (60 «días» de aquella red), siete carteras que habían cobrado por enseñar pidieron y ocuparon solas siete de
-  los nueve puestos vacíos. Eran nuestras, haciendo de otra gente. Después cerraron en la cadena la
-  primera semana pendiente, sin repartir ninguna moneda: en ella se había enseñado, pero nadie conservaba los registros, y eso ya no se cobra. **Que paguen a alguien no lo hemos visto todavía fuera de una sola máquina.**
-- Ese apagón descubrió cuatro fallos. La nota de una semana y su examen solo los daba nuestra puerta. El servidor que quedaba perdió, al reiniciarse, los ficheros con
-  los que empieza la red. Las cuentas de las semanas ya pagadas no las tenía nadie, porque los ordenadores que solo enseñan no las guardaban. Y sin ellas, los puestos
-  nuevos esperaban 12 días por cada semana perdida, una detrás de otra. Los cuatro se han arreglado en el programa, pero falta repetir la prueba entera. En aquella,
+- Lo repetimos esa mañana con la versión nueva, en otra red de prueba de Arbitrum One. Al apagar nuestros tres servidores, los ordenadores que enseñaban eligieron en 32
+  segundos la mesa de un vecino, y la carrera siguió. Alguien nuevo lo encontró en 2 segundos y le contestó. El vecino, sin puesto ni permiso, abrió otra carrera, y 24 minutos
+  después del apagón un ordenador ya había entregado trabajo en ella. Para eso hubo que arreglar un fallo sobre la marcha. También eran todos nuestros.
+- La tercera vez fue ese mediodía, en una red cerrada nuestra, con la IA grande y seis tarjetas enseñando. Borramos de golpe nuestros tres servidores, con sus nueve llaves. Se fueron a la
+  vez la mesa que mandaba y tres de los seis que enseñaban. La mesa de un vecino de Madrid tomó el mando a los 5 minutos y medio, y la enseñanza siguió. Alguien nuevo, solo con el programa,
+  lo encontró por la cadena, y le contestó bien en 8 segundos. Otro ordenador nuevo entró a enseñar en 67 segundos.
+- **Si se apagan todas las puertas conocidas, solo se encuentran las que se hayan apuntado en la cadena.** Lo enseñó esa tercera prueba: hasta que las dos puertas de fuera se apuntaron, nadie nuevo podía
+  entrar. Quien pone una puerta tiene que [apuntarla](montar-una-puerta.md). Quien ya enseña o lleva una mesa aprende ahora las puertas nuevas mientras todo va bien, pero eso solo lo hemos
+  comprobado con pruebas, todavía no en máquinas de verdad.
+- En la primera de esas pruebas, hora y media después del apagón (60 «días» de aquella red), siete carteras que habían cobrado por enseñar pidieron y ocuparon solas siete de
+  los nueve puestos vacíos. Eran nuestras, haciendo de otra gente. Después cerraron en la cadena
+  siete semanas, sin repartir ninguna moneda: en la primera se había enseñado, pero nadie conservaba los registros, y eso ya no se cobra.
+- **Que la gente de fuera pague a alguien solo lo hemos visto en una sola máquina:** con una única puerta de otra persona pagan lo que quedó pendiente, también lo enseñado.
+  En máquinas de verdad la hemos visto ocupar los puestos, llevar la mesa y contestar a quien llega, pero no pagar. <!-- HUECO PAGO -->
+- **Mientras los nueve puestos callan, nadie puede rehacer las cuentas de una semana pagada.** Hay que esperar a que otra gente los ocupe: unos 65 días, como poco.
+- Ese apagón descubrió seis fallos. Las puertas no guardaban los registros de lo enseñado. Quien ocupaba un puesto cerraba enseguida las semanas viejas, sin preguntar si
+  alguien los tenía. La nota de una semana y su examen solo los daba nuestra puerta. El servidor que quedaba perdió, al reiniciarse, los ficheros con los que empieza la red. Las cuentas de las semanas ya pagadas no las tenía nadie, porque los ordenadores que solo enseñan no las guardaban. Y sin ellas, los puestos
+  nuevos esperaban 12 días por cada semana perdida, una detrás de otra. Los seis se han arreglado en el programa. En aquella prueba,
   la nota, el examen y esos ficheros los devolvimos a mano.
-- Para volver a pagar hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA de hoy, 32 GB
-  de memoria o una tarjeta gráfica de 24 GB. Al principio nadie más puede comprobarlos, y sin comprobar no cobra nadie.
+- Para volver a pagar a quien ayuda examinando o contestando hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA de hoy, 32 GB
+  de memoria o una tarjeta gráfica de 24 GB. Al principio nadie más puede comprobarlos, y sin comprobar no cobra nadie. Lo enseñado se comprueba sin la IA: para pagarlo basta un servidor pequeño.
 - Cada ordenador que ayuda, también el que solo enseña, y cada puerta guardan las cuentas de todas las semanas pagadas. Basta con que las conserve uno. Si no las
   tuviera nadie, la red seguiría 12 días después, pero durante unas semanas solo comprobarían los puestos, y lo que alguien hubiera gastado en esas
   semanas volvería a contar como no gastado.
@@ -88,8 +102,6 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   que hacerlo personas con su propia cartera y `--sin-anterior`.
 - Si lo publicado cambia después de firmado, los servidores no hacen la aprobación, pero puede hacerla cualquier otra persona. Entonces nadie puede
   instalar esa versión, y la siguiente tarda otros 7 días. Para que no pase, 3 puestos tienen que pararla durante el aviso.
-- En el terminal, `red cartera cobrar` y la entrega de una recarga sin comisión solo preguntan a las puertas de `red.json`. Si no queda ninguna, hay que
-  poner otra en ese fichero (`--red`). Falta que busquen también las del `Registro`, como hace ya `red versiones`.
 - Quien apunte cientos de puertas suyas en el Registro puede retrasar una descarga: cada una que diga que tiene la versión y luego gotee cuesta 10
   segundos. Con 12 malas y 4 buenas son dos minutos como mucho; con 500 malas y 4 buenas, en las cuentas, un cuarto de hora de media y hora y media
   en el peor caso, y el programa lo deja a la media hora: hay que volver a pulsar. Si contestan las que ya conocías, van antes.
@@ -161,9 +173,10 @@ cualquiera:
   español baja un poco, 0,9 puntos de cada 100 (entre 0,1 y 1,8). En 90 tipos de ejercicio en español no hay cambio claro. Está en
   [los resultados](problema-abierto.md#5-resultados).
 - Contesta más largo que antes. En lo que practicó, de 584 a 997 trozos de palabra por respuesta: tarda más.
-- Todo lo que ha aprendido este modelo se lo han enseñado ordenadores alquilados por nosotros, y solo hay dos exámenes de lo aprendido. El de la carrera
-  de cuatro tarjetas de 96 GB subió 39,5 puntos (de 36,8 a 42,1) en lo que practicó. El de la red de prueba, con tarjetas de casa, pasó de 52,3 a 75,8
-  aciertos de cada 100, 19,2 puntos más como poco. No sabemos cuánto cambiaría otra vez. Que varios equipos enseñen más que uno solo lo hemos medido con un
+- Todo lo que ha aprendido este modelo se lo han enseñado ordenadores alquilados por nosotros. Cuatro exámenes han demostrado que mejora en lo que practica. El de la carrera
+  de cuatro tarjetas de 96 GB subió 39,5 puntos (de 36,8 a 42,1). El de la red de prueba, con tarjetas de casa, pasó de 52,3 a 75,8 aciertos de cada 100, 19,2 puntos más como poco. Los otros
+  dos los puso la red sola, con seis RTX 3090 y 120 preguntas: de 50 a 67,5 (9,8 más, como poco) y de 54,2 a 70 (7,1 más, como poco). Los cuatro partían de la IA de
+  fábrica. La red definitiva parte de la que ya hemos enseñado, y ahí queda menos por ganar. Que varios equipos enseñen más que uno solo lo hemos medido con un
   modelo más pequeño.
 - Más ordenadores no la hacen más rápida para quien pregunta. Sirven para enseñarle y examinarla más.
 - Que lo aprendido pase a ser la IA de todos lo deciden seis de los nueve puestos, con siete días de aviso. La nota del examen se publica
@@ -171,9 +184,15 @@ cualquiera:
 - La marca que llevan los textos es una pista, no una prueba. Falla en textos cortos o reescritos.
 - Los nueve puestos podrán cambiar la IA, con siete días de aviso, y los programas saben pasar solos a la nueva sin tocar lo ganado. En la moneda de verdad
   eso viene apagado: encenderlo pide una versión nueva en los nueve puestos. Hasta entonces, la IA que contesta no cambia, pero lo enseñado no se pierde: cada
-  semana sigue donde acabó la anterior. En la red de prueba, lo aprendido pasó a ser la IA de todos, también en un
-  servidor que no está en ninguna lista. Lo propusieron, lo firmaron y lo anunciaron los servidores solos. El último paso, bajar un fichero, lo hicimos a
-  mano: está arreglado, pero no lo hemos visto hacerse solo. Pasar de un modelo a otro distinto solo lo hemos probado con modelos de mentira.
+  semana sigue donde acabó la anterior. El 31 de diciembre de 2026 lo vimos entero en máquinas de verdad, sin que nadie
+  tocara nada: la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada, también el ordenador de un vecino que no está en ninguna lista. Fue en una red
+  cerrada nuestra, con «días» de 48 segundos. Pasar de un modelo a otro distinto solo lo hemos probado con modelos de mentira.
+- **Antes de que la IA cambie sola en la moneda de verdad faltan, entre otras, dos cosas. Hoy no se cumple ninguna:**
+  - **Que alguien mire si empeora en lo demás.** El examen de cada semana solo pregunta lo que se practica. En la medida grande, lo que no se practica
+    bajó un poco: 0,9 puntos en las pruebas públicas, y 3,1 al seguir instrucciones escritas. Si la IA cambiara muchas veces, esas bajadas se irían sumando
+    sin que nadie las viera.
+  - **Que no decida uno solo.** Quien haga la mayor parte del trabajo de enseñar decide qué se aprende, y es quien más sale en el sorteo para examinar. Podría
+    cambiar a su gusto la IA de todos en unas tres semanas (calculado), si tres puestos no lo paran.
 - Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: si cambia entero, durante unos días hacen falta otros 20 GB o más
   de disco. Si no caben los dos, o el nuevo pide más memoria de la que tienes, el programa te lo dice y deja de trabajar.
 - El día del cambio, la web puede estar un rato sin contestar: los equipos cierran un modelo y abren el otro, y lo hacen todos a la vez. Si alguno
@@ -184,10 +203,15 @@ cualquiera:
 ## Enseñar a la IA
 
 - Solo se puede desde Linux y con una tarjeta de NVIDIA de 24 GB ([qué hace falta](ensenar.md)). Con las de 12 GB va diez veces más lento, y está apagado.
-- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, y unos pocos a la vez. Nunca gente que no se conoce, ni muchos ordenadores.
-- El 31 de diciembre de 2026, en una red de prueba en Arbitrum One, con los contratos definitivos y monedas que no valen nada, enseñaron, se repasaron y
-  cobraron ordenadores en Corea, Polonia, Argentina y España. A uno que se inventaba las respuestas lo echó la red sola y no cobró. Dos servidores más
-  rehicieron las cuentas desde cero y les salió lo mismo. En esa red un «día» duraba 90 segundos: con días de verdad no lo hemos visto nunca.
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, nunca gente que no se conoce. Con la IA grande, seis a la vez como mucho.
+- **Cien ordenadores a la vez lo hemos probado por internet, pero con una IA diminuta.** El programa, los servidores y los contratos eran los de verdad; la cadena, nuestra. A los 22 minutos había 98
+  dentro a la vez. De 2.071 entregas no llegó tarde ninguna, y se pagó a 99 cuentas. Cortamos de golpe 33 ordenadores y después la mesa que mandaba: otra tomó el mando a los 33
+  segundos y no se perdió ninguna entrega. Lo que no hemos medido es cuánto pesan cien con la IA grande: ahí cada entrega ocupa 19 MB.
+- **Cuando empieza una carrera, la gente nueva entra poco a poco:** ocho carteras nuevas en cada paso, que dura 15 minutos. Si llegan cien a la vez, los últimos esperan algo más de dos horas (calculado). El
+  programa dice que está esperando su turno.
+- El 31 de diciembre de 2026, en dos redes de prueba en Arbitrum One, con los contratos definitivos y monedas que no valen nada, enseñaron, se repasaron y
+  cobraron ordenadores en varios países. A dos tramposos los echó la red sola y no cobraron: uno se inventaba las respuestas, y otro, lo aprendido. Otros servidores
+  rehicieron las cuentas desde cero y les salió lo mismo. En esas redes un «día» duraba 90 segundos o menos: con días de verdad no lo hemos visto nunca. Siete semanas con los plazos de verdad solo las hemos probado en simulación, con un reloj acelerado.
 - Entre dos tarjetas iguales (RTX 3090) o distintas (RTX 3090 y 5090) salió siempre lo mismo. Con otras, casi nada: dos entregas rehechas en una de 12 GB, y también salieron.
 - Hoy no hay ninguna mesa de otra gente. Si solo están las nuestras y se apagan, la carrera se para.
 - **En cada carrera caben decenas de equipos, no miles.** Lo que manda es el disco de las mesas. Esto necesita cada una con el modelo grande, si cada equipo
@@ -202,7 +226,7 @@ cualquiera:
   La memoria está medida con veinte entregas de mentira por paso, del tamaño de las de verdad: 0,7 GB, y 1,3 en algún momento. Lo que crece durante la semana,
   el disco y la red están calculados: 21 MB cada entrega, 19 cada repaso, que es uno de cada dos, y 2 lo que se queda para pagar.
 - Cuando no cabe, una mesa no se cae: va diciendo que no. A quien manda algo cuando ya hay 256 MB llegando le pide que lo repita al momento. En cada paso reparte
-  8.192 ejercicios: dan para unos 180 equipos con una RTX 3090, o para 60 con una 5090. Con más, cada uno tiene menos y espera ratos sin hacer nada. Si le quedan menos de 30 GB libres en el
+  8.192 ejercicios: con los de antes daban para unos 180 equipos con una RTX 3090, o para 60 con una 5090. Los de ahora son más largos, así que darán para más: no lo hemos medido. Si llegan más equipos, cada uno tiene menos y espera ratos sin hacer nada. Si le quedan menos de 30 GB libres en el
   disco, borra lo que ocupa de hace más de unas 14 horas; desde entonces, una mesa nueva ya no puede entrar en esa carrera y espera a la siguiente. Y si aun así
   quedan menos de 10 GB, se cierra, y si mandaba, otra toma el mando. Si les pasa a todas, la carrera se para hasta la semana siguiente.
 - **Al empezar, las carreras las llevará un solo servidor nuestro,** el mismo que contesta a las personas y comprueba el trabajo. Para llevarlas hacen falta 4 GB de memoria, 20 GB libres para empezar y 100 o más para aguantar la semana
@@ -211,17 +235,37 @@ cualquiera:
   no dependa de nosotros, lo que más ayuda es que [ponga una mesa](poner-una-mesa.md) o [conteste](contestar.md).
 - Las carreras las abren solos los servidores que llevan puestos y pueden con una mesa. Si ninguno puede, o si se apagan todos, no sale
   ninguna hasta que la abra alguien a mano. Lo hemos visto en la red de prueba de Arbitrum One, con semanas de diez minutos y medio.
-- Cuánto se crea por enseñar depende de la nota de un examen. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad
-  de esa IA solo lo sabe quien tenga una tarjeta grande y las repita. Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo
-  podrían aprobar una falsa.
-- Hoy ese examen lo sabemos hacer nosotros, a mano. Si una semana no lo hace nadie, no hay nota, y se crea la cuarta parte.
+- **La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y las carreras parten de ahí.** La nota mide lo que se gana sobre eso. De lo que le enseñamos
+  acierta unas 87 de cada 100, y ahí casi no podía mejorar. Por eso la red practica y examina ejercicios más difíciles, elegidos el 31 de diciembre de 2026 mirando dónde falla: en 200 preguntas
+  nuevas de esos acierta 66 de cada 100 (entre 59 y 73). Que aprenda con ellos no lo hemos medido, así que las primeras semanas la mejora puede ser pequeña o cero. Con mejora cero, de lo de
+  enseñar solo se crea la cuarta parte.
+- **Esos ejercicios van dentro del programa y no cambian solos.** Son siete tareas de Reasoning Gym. Cuando la IA se las sepa, la mejora se irá acercando a cero hasta que una versión nueva
+  del programa traiga otras.
+- Cuánto se crea por enseñar depende de la nota de un examen. Lo pone la propia red: un sorteo elige a tres de los ordenadores que han enseñado esa semana, contestan
+  las mismas preguntas nuevas, y la nota es la del medio. Con dos exámenes, la menor. Con uno no hay nota, y se crea la cuarta parte.
+- **Para que se pague por enseñar, esa semana tienen que haber enseñado al menos tres carteras,** con trabajo comprobado. Con una sola tampoco hay nota, porque nadie puede repasar
+  lo suyo. Con dos hay nota si las dos contestan el examen, pero no se paga. Con tres o más puede fallar una. Para contestarlo tienen unas tres semanas. Contestarlo quita alrededor de hora y media de las 168 de una semana (calculado, con una RTX 3090), así que por examinar no se debería perder
+  ninguna. En nuestras redes de prueba, con semanas de cinco minutos y medio, sí se pierden: los que enseñaban estaban contestando el examen de la anterior.
+- **Dos de esos tres, de acuerdo, pueden poner la nota que quieran.** Tienen más suerte en el sorteo cuanto más trabajo suyo se ha comprobado, así que al principio, con
+  pocos equipos, es más fácil. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad de esa IA solo lo sabe quien tenga una
+  tarjeta grande y las repita. Se puede: el 31 de diciembre de 2026, dos RTX 3090 de Ucrania y de Bulgaria contestaron lo mismo, letra por letra, las 240 veces. Con
+  tarjetas distintas no lo hemos medido. Si dos exámenes no se parecen, los servidores lo apuntan en su registro para que alguien lo mire; solos no paran nada por eso.
+  Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo podrían aprobar una falsa.
+- Que la nota salga sola lo hemos visto tres veces con máquinas de verdad y la IA grande, el 31 de diciembre de 2026. Fue en una cadena nuestra, no en la pública, con «días» de 48
+  segundos y 120 preguntas en vez de 1.500. La primera contó como mejora cero, que era lo correcto: la carrera solo llevaba tres pasos. Las otras dos demostraron mejora. Los exámenes de una misma
+  semana salieron idénticos, hechos en países distintos. Que salga otra cuando ya no quedan nuestros servidores, solo en una sola máquina, con las respuestas inventadas.
+- **Cada mejora se paga una sola vez.** A la nota de una semana se le resta la más alta de las 40 anteriores que se comparen con la misma IA. Si la IA que contesta no cambia, para que se cree
+  más de la cuarta parte cada semana tiene que superar a todas las de antes.
+- En las primeras pruebas con seis tarjetas de verdad (RTX 3090), el programa que escribe las respuestas se quedó sin memoria en uno de cada cinco lotes, más o menos. Volvía a
+  abrirse y acababa: salían bien, pero se perdía tiempo. Ahora deja más margen y, si aun así falta, escribe menos a la vez. Lo hemos comprobado con pruebas; en tarjetas, todavía no.
 - En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos, y hoy son de la empresa. Quien tenga un
   puesto y haga trampas podría inventarse una y llevarse esa cuarta parte. Tendría que hacerlo a la vista: sus registros y su firma son públicos.
   También podría abrir otra con fecha de antes y llevarse a ella a los demás: se perdería lo enseñado hasta entonces en la de verdad.
 - Se paga por lo que la IA escribe en los ejercicios que enseñan algo. Eso premia alargar las respuestas, mientras el repaso no lo note.
 - Quien repasa podría copiar lo que ya está publicado en vez de rehacerlo, y dos personas de acuerdo podrían avalarse si el sorteo las
   junta. Con pocos equipos es más fácil.
-- Si en una semana nadie repasa nada tuyo, no cobras por enseñar esa semana. Lo primero que entregas siempre le toca a alguien, si hay alguien más enseñando.
+- Si en una semana nadie repasa nada tuyo, no cobras por enseñar esa semana. Lo primero que entregas siempre le toca a alguien, si hay alguien más enseñando. Pero
+  tiene que hacerlo antes de unas tres horas (calculado): al principio, con pocos equipos, puede no haber nadie.
 - De lo que nadie te ha repasado se paga como mucho tanto como lo que sí. Mientras haya más gente enseñando no se nota: al que haría pasar de ahí le toca repaso
   seguro, y se cobra todo. Si te quedas a solas, lo demás no se paga.
 - A quien se inventa una entrega lo pillan una de cada dos veces, y entonces pierde todo lo de la semana. Si cuela, cobra como mucho el doble de lo que hizo de
@@ -236,7 +280,11 @@ cualquiera:
   veinte ordenadores trabajando y diez equipos enseñando sin parar, que son unos treinta a ocho horas al día; uno de 50 GB, unos treinta y seis sin parar (calculado; la
   cuenta, en [PASOS.md](../despliegue/PASOS.md)). Si aun así no cabe, lo dice en su registro y sus puestos no pueden hacer esas cuentas. Y si eso les pasa a cuatro de los
   nueve, por enseñar no cobra nadie hasta que se arregle.
-- Comprobar una semana de veinte equipos le cuesta a un servidor unas cuatro horas de procesador y 180 MB de memoria, una vez (medido con seis pasos y calculado para la semana).
+- Una puerta sin puestos guarda esos registros mientras estén por cobrar, unas siete semanas: 2,5 GB por equipo que no pare. Usa como mucho la mitad del disco que tenía libre al arrancar, o la cuarta parte si contesta.
+  Si no cabe todo, guarda lo más viejo, que es lo primero que se paga: con 25 GB de disco, lo de unos cuatro equipos sin parar; con 100, lo de unos dieciocho. También tiene un
+  tope de memoria: con 1 GB, lo de unos nueve (calculado con lo que ocuparon las carreras de verdad).
+- Comprobar una semana de veinte equipos le cuesta a un servidor unas cuatro horas de procesador y 180 MB de memoria, una vez (medido con seis pasos y calculado para la semana). En la prueba de cien
+  ordenadores, a los dos servidores de 1 GB les costó 63 y 97 segundos. Eran carreras cortas: crece con lo larga que es.
 - Si a cuatro puestos les faltan los registros de la carrera al cerrar una semana, esa semana no cobra nadie por enseñar. Lo demás se paga igual.
 - `red comprobar` rehace también esta parte, pero solo en Linux de 64 bits. En los demás ordenadores dice que no la ha comprobado.
 - Lo aprendido solo pasa a ser la IA de todos si lo aprueban seis puestos, y tarda más de una semana. El programa comprueba que tenga nota, que mejore y que sea justo
@@ -276,7 +324,10 @@ cualquiera:
     1,6 veces. Con 10 de cada 100, inventar ya no compensa.
 - Quien lleva una puerta de entrada ve pasar los repasos y podría copiar uno en vez de hacer el suyo.
 - Una avalancha de ordenadores nuevos puede dejar sin sitio, durante un rato, a otros nuevos. A quien ya tiene trabajo
-  pagado se le guarda el suyo.
+  pagado se le guarda el suyo. **Hasta que se paga la primera semana, hacia el día 40, todos son nuevos:** una avalancha puede dejar entonces
+  a los demás sin sitio en muchos turnos.
+- Los servidores pequeños tienen poco disco. Con 25 GB caben hasta ese primer pago unos 30 ordenadores encendidos sin parar (calculado); con más, rechazan
+  parte del trabajo hasta que se les ponga un disco mayor. La página «Estado» lo avisa.
 - Una persona con paciencia y varias identidades puede llegar a ocupar varios puestos. No necesita trabajar más que todos los demás
   juntos: basta con que cada una de sus cuentas gane un poco más que la mayor de las otras. Con 60 personas iguales, siete cuentas algo
   mayores son el 10 % del trabajo. Con 600, el 1,2 % (calculado). Con siete puestos decidiría quién cobra, y solo la podría sacar una
@@ -287,8 +338,16 @@ cualquiera:
 - Nadie de fuera ha revisado el programa ni los contratos.
 - Una IA de las que hacen el programa lo estuvo atacando una noche entera. Encontró 25 ataques que funcionaban o podían funcionar. Los 25 están cerrados y
   repetidos contra el arreglo: `pruebas/ataques-31/correr.sh`. Que no encontrara más no quiere decir que no haya más.
-- Queda abierto: trece direcciones de internet que no firman nada frenan las mesas. En una prueba, de 45 pasos a unos 33 en el mismo rato.
-- Queda abierto: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados. En una prueba lo consiguieron cinco cuentas contra dos.
+- Otra atacó después la nota que pone la red sola, y encontró diez fallos. Con uno, cualquiera tumbaba en tres segundos un servidor de 1 GB. Están cerrados, o ya no hacen daño. Quedan tres
+  cosas abiertas:
+  - Un puesto malo no puede poner la nota, pero sí impedir que salga sola: le basta con abrir otra carrera esa semana. Entonces la decide una persona, con seis firmas.
+  - Si la carrera de la semana acaba antes de tiempo, un puesto malo puede abrir la siguiente con cuentas suyas. Parece un relevo normal.
+  - Lo aprendido justo antes de que cambie la IA de todos se puede pagar dos veces. Pasa como mucho una vez en cada cambio.
+- Con pocas direcciones de internet y sin firmar nada ya casi no se frenan las mesas. En una prueba dentro de un solo ordenador, con trece direcciones se
+  cerraba al menos el 87 % de los pasos de siempre, y con cien, al menos el 78 %. Antes, con trece, en el peor caso se quedaba en el 19 %. Quien llene del
+  todo la línea de internet de una mesa sí la deja parada, como a cualquier servidor. Entonces los equipos eligen a otra.
+- Queda abierto: quien hace la mayoría del trabajo de una carrera pequeña puede echar a los honrados. En una prueba lo consiguieron cinco cuentas contra dos.
+  Pedir más votos para echar no lo arregla, porque casi todos los votos son suyos. Quien queda fuera pierde lo de esa semana, y puede entrar en la carrera siguiente.
 
 ## La moneda
 
@@ -322,7 +381,10 @@ cualquiera:
 - Millones de ordenadores solo se han simulado. Con los discos y repasos de hoy el límite real está entre cientos y
   unos pocos miles.
 - Los nueve puestos usan el mismo programa: un fallo suyo afectaría a todos a la vez.
-- Los servidores con los que se quiere abrir, en DigitalOcean, en Akamai y en OVH, no se han encendido nunca. La red de prueba iba en máquinas alquiladas por horas.
+- **Los servidores con los que se quiere abrir irán en OVH, Akamai y Vultr.** El 31 de diciembre de 2026 los encendimos de verdad en Vultr, los tres: nacieron solos y contestaron en 89 a 131 segundos. Uno
+  perdido del todo se recuperó desde la copia de las llaves. En OVH y en Akamai no se ha encendido ninguno: el reparto definitivo solo se ha probado en máquinas virtuales.
+- El día de la apertura solo se ha ensayado. Todos los pasos, con los ajustes definitivos, en una sola máquina (`pruebas/dia_de_la_apertura.py`). Y los de los servidores, también en Vultr. Siempre con una
+  cadena nuestra, no con la pública. El ensayo encontró dos fallos que habrían dejado inservible una moneda ya creada. Están arreglados.
 
 ## Instalación
 

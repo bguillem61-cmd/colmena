@@ -39,6 +39,21 @@ func guiaDe(red perfil.Red, dir string, reg *slog.Logger) *contestadores.Guia {
 	return contestadores.NuevaGuia(c)
 }
 
+// aprenderPuertas mira de vez en cuando qué puertas hay, aunque todo vaya bien. Quien enseña o lleva una mesa pasa días sin preguntar nada a nadie y, si un día se apagaran a la vez
+// las que traía el programa, no sabría a cuál ir: visto en máquinas de verdad el 31-12-2026.
+func aprenderPuertas(ctx context.Context, g *contestadores.Guia) {
+	for espera := time.Minute; ; {
+		if g.Mirar(ctx) == nil {
+			espera = time.Hour
+		} else {
+			espera = min(2*espera, time.Hour)
+		}
+		if !dormir(ctx, espera) {
+			return
+		}
+	}
+}
+
 // ficheroMudas recuerda qué puertas del Registro no contestan, para no volver a esperarlas.
 func ficheroMudas(dir string) string { return filepath.Join(dir, "puertas-mudas.json") }
 

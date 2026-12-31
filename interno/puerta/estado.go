@@ -113,6 +113,14 @@ type ordenadores struct {
 	Otros    int `json:"otros"`
 }
 
+// ensenan son los que enseñan al modelo: no se dan de alta, se ven en los registros de la carrera.
+type ensenan struct {
+	Nuestros int   `json:"nuestros"`
+	Otros    int   `json:"otros"`
+	Paso     int   `json:"paso"`
+	Ms       int64 `json:"ms"`
+}
+
 func (p *Puerta) getSalud(w http.ResponseWriter, r *http.Request) {
 	escribirBytes(w, r, http.StatusOK, "text/plain; charset=utf-8", []byte("ok"))
 }
@@ -263,6 +271,19 @@ func (p *Puerta) hacerEstado(ctx context.Context, ahora time.Time) map[string]an
 		e["ordenadores"] = *p.estado.altas
 	}
 	p.estado.altasMu.Unlock()
+	if p.c.Ensenan != nil {
+		if cuentas, paso, ms := p.c.Ensenan(); ms > 0 {
+			x := ensenan{Paso: paso, Ms: ms}
+			for _, c := range cuentas {
+				if slices.ContainsFunc(p.c.Red.CuentasEmpresa, func(y string) bool { return strings.EqualFold(y, c.Hex()) }) {
+					x.Nuestros++
+				} else {
+					x.Otros++
+				}
+			}
+			e["ensenan"] = x
+		}
+	}
 
 	ps, ajenos := p.estadoPuestos()
 	e["puestos"], e["control"] = ps, controlDe(ajenos, p.sil.Aviso())
@@ -452,8 +473,13 @@ func (p *Puerta) Diagnostico() map[string]any {
 	if p.c.Diario != nil {
 		diario = p.c.Diario()
 	}
+	var maquina any
+	if p.c.Maquina != nil {
+		maquina = p.c.Maquina()
+	}
 	return map[string]any{
-		"dir": p.dir, "version": p.c.Version, "go": runtime.Version(), "ahora_ms": ahora.UnixMilli(),
+		"maquina": maquina,
+		"dir":     p.dir, "version": p.c.Version, "go": runtime.Version(), "ahora_ms": ahora.UnixMilli(),
 		"en_marcha_s": int(ahora.Sub(p.desde).Seconds()), "gorrutinas": runtime.NumGoroutine(),
 		"memoria": map[string]uint64{"en_uso": m.HeapInuse, "pedida": m.Sys},
 		"sondeos": p.sondeos.Load(), "sin_probar": p.sinProbar.Load(), "flujos": p.flujos.Load(),

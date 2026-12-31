@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"colmena/interno/merkle"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
+	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -246,7 +248,7 @@ func carteraVer(ctx context.Context, o opCartera, args []string) error {
 	case err != nil:
 		return err
 	default:
-		fallo = v.leerCadena(ctx, red, f.Cuenta)
+		fallo = v.leerCadena(ctx, red, filepath.Dir(ruta), f.Cuenta)
 	}
 	if *enJSON {
 		b, err := json.MarshalIndent(v, "", " ")
@@ -277,7 +279,7 @@ func carteraVer(ctx context.Context, o opCartera, args []string) error {
 	return fallo
 }
 
-func (v *vistaCartera) leerCadena(ctx context.Context, red perfil.Red, cuenta common.Address) error {
+func (v *vistaCartera) leerCadena(ctx context.Context, red perfil.Red, datos string, cuenta common.Address) error {
 	c, err := cadena.Abrir(ctx, red, nil)
 	if err != nil {
 		return fmt.Errorf("no puedo leer tu saldo: %w", err)
@@ -293,9 +295,13 @@ func (v *vistaCartera) leerCadena(ctx context.Context, red perfil.Red, cuenta co
 	if r.Sign() > 0 { // si las puertas no contestan, simplemente no se dice
 		corto, fin := context.WithTimeout(ctx, 15*time.Second)
 		defer fin()
-		if n, err := cliente.CreditoDe(corto, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), red.Puertas, sobre.Dir(cuenta)); err == nil {
-			v.Credito = n.String()
-		}
+		_ = conPuertas(corto, red, datos, func(string) {}, func(us []string, _ bool) error {
+			n, err := cliente.CreditoDe(corto, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), us, sobre.Dir(cuenta))
+			if err == nil {
+				v.Credito = n.String()
+			}
+			return err
+		})
 	}
 	return nil
 }
@@ -370,7 +376,20 @@ func carteraCobrar(ctx context.Context, o opCartera, args []string) error {
 	if err != nil {
 		return err
 	}
-	l, err := cobrosDe(ctx, red.Puertas, w.Cuenta())
+	datos, err := carpetaDatos(*o.datos)
+	if err != nil {
+		return err
+	}
+	var l []cadena.Cobro
+	deCualquiera := false
+	if err := conPuertas(ctx, red, datos, avisa, func(us []string, anunciadas bool) (err error) {
+		deCualquiera = anunciadas
+		l, err = cobrosDe(ctx, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), us, w.Cuenta())
+		return err
+	}); err != nil {
+		return err
+	}
+	proxima, err := c.ProximaEpoca(ctx)
 	if err != nil {
 		return err
 	}
@@ -380,6 +399,9 @@ func carteraCobrar(ctx context.Context, o opCartera, args []string) error {
 	malos := map[uint32]bool{}
 	for _, x := range l {
 		e := x.Pago.Epoca
+		if e >= proxima {
+			continue // todavía no se ha pagado. Sin mirarlo, una puerta podría hacer leer de la cadena miles de épocas que no existen
+		}
 		if _, ya := raices[e]; !ya {
 			if raices[e], err = c.Raiz(ctx, e); err != nil {
 				return err
@@ -396,7 +418,7 @@ func carteraCobrar(ctx context.Context, o opCartera, args []string) error {
 		}
 	}
 	var raro error
-	if len(malos) > 0 {
+	if len(malos) > 0 && !(deCualquiera && len(buenos) > 0) { // en el Registro se apunta cualquiera: si otra ha dado las buenas, da igual lo que diga
 		raro = fmt.Errorf("los servidores han dado datos de %d épocas que no coinciden con lo publicado en la cadena; esas no se cobran", len(malos))
 	}
 	var faltan []cadena.Cobro
@@ -430,12 +452,36 @@ func carteraCobrar(ctx context.Context, o opCartera, args []string) error {
 	return errors.Join(err, raro)
 }
 
-// cobrosDe pide a todas las puertas los pagos de una cuenta. Después se comprueban con la cadena.
-func cobrosDe(ctx context.Context, puertas []string, cuenta common.Address) ([]cadena.Cobro, error) {
-	if len(puertas) == 0 {
-		return nil, errors.New("red.json no trae ningún servidor al que preguntar")
+func avisa(s string) { fmt.Fprintln(os.Stderr, s) }
+
+// conPuertas hace algo con las puertas que ya se conocen y, si ninguna sirve, lo repite con las del contrato Registro: puede que ya no quede ninguna de las que trae el programa.
+// Con estas, anunciadas es true: las apunta cualquiera. Si lo que se pide no vale, con otra puerta pasaría lo mismo, y no se busca. di cuenta que se están buscando.
+func conPuertas(ctx context.Context, red perfil.Red, datos string, di func(string), hacer func(us []string, anunciadas bool) error) error {
+	ya, err := conocidas(red, datos, nil), errors.New("no conozco ninguna puerta de la red")
+	if len(ya) > 0 {
+		err = hacer(ya, false)
 	}
-	h := &http.Client{Timeout: 25 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, TLSHandshakeTimeout: 10 * time.Second}}
+	var f *enlace.Fallo
+	if err == nil || ctx.Err() != nil || errors.As(err, &f) && f.Estado < 500 && f.Estado != http.StatusTooManyRequests && f.Estado != http.StatusNotFound {
+		return err
+	}
+	di("No me sirve ninguna de las puertas que conozco. Busco otras en el contrato Registro.")
+	sil, mal := vivas.Nuevo(vivas.Config{Red: red, Cadena: vivas.AbrirPerezosa(red), HTTP: enlace.NuevoHTTP(red.Perfil.Nombre == "local"), SoloHistoria: true, Mudas: ficheroMudas(datos)})
+	if mal != nil {
+		return errors.Join(err, mal)
+	}
+	c, fin := context.WithTimeout(ctx, 30*time.Second)
+	defer fin()
+	mas, mal := sil.PuertasAnunciadas(c)
+	mas = slices.DeleteFunc(mas, func(u string) bool { return slices.Contains(ya, u) })
+	if mal != nil || len(mas) == 0 {
+		return errors.Join(err, mal, errors.New("en el contrato Registro tampoco hay ahora ninguna que conteste"))
+	}
+	return hacer(mas, true)
+}
+
+// cobrosDe pide a todas las puertas los pagos de una cuenta. Después se comprueban con la cadena.
+func cobrosDe(ctx context.Context, h *http.Client, puertas []string, cuenta common.Address) ([]cadena.Cobro, error) {
 	var r []cadena.Cobro
 	var fallos []error
 	for _, p := range puertas {
@@ -453,6 +499,8 @@ func cobrosDe(ctx context.Context, puertas []string, cuenta common.Address) ([]c
 }
 
 func cobrosDeUna(ctx context.Context, h *http.Client, u string, cuenta common.Address) ([]cadena.Cobro, error) {
+	ctx, fin := context.WithTimeout(ctx, 25*time.Second)
+	defer fin()
 	q, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err
@@ -602,13 +650,40 @@ func (o opCartera) enviar(ctx context.Context, destino, cantidad string) error {
 	var sin *cadena.ErrSinComision
 	if destino == "" && *o.paga == "" && errors.As(err, &sin) {
 		fmt.Fprintln(os.Stderr, "Tu cuenta no tiene con qué pagar la comisión: la entrega una puerta de la red, que la paga por ti.")
-		tx, err = cliente.EntregarRecarga(ctx, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), red.Puertas, e)
+		datos, mal := carpetaDatos(*o.datos)
+		if mal != nil {
+			return mal
+		}
+		err = conPuertas(ctx, red, datos, avisa, func(us []string, _ bool) (err error) {
+			tx, err = cliente.EntregarRecarga(ctx, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), us, e, recargaHecha(c, e))
+			return err
+		})
 	}
 	if err != nil {
 		return err
 	}
 	contarTx(tx, "Hecho.")
 	return nil
+}
+
+// recargaHecha mira en la cadena si una recarga está hecha. Insiste unos segundos: el punto de acceso de aquí puede ir por detrás del que ha usado la puerta.
+func recargaHecha(c any, e cartera.Envio) func(context.Context) bool {
+	x, sabe := c.(interface {
+		Usada(context.Context, common.Address, [32]byte) (bool, error)
+	})
+	if !sabe {
+		return nil
+	}
+	return func(ctx context.Context) bool {
+		for i := 0; ; i++ {
+			if si, err := x.Usada(ctx, e.De, e.Numero); err == nil && si {
+				return true
+			}
+			if i == 15 || !dormir(ctx, time.Second) {
+				return false
+			}
+		}
+	}
 }
 
 var reCantidad = regexp.MustCompile(`^(\d{1,30})(?:([.,])(\d{1,18}))?$`)

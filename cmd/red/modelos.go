@@ -535,6 +535,11 @@ type enUso struct {
 
 func (x *iaDeTodos) contestar(ctx context.Context, c nodo.Config, s enUso, correr func(context.Context, nodo.Config) error, reg *slog.Logger) {
 	antes, fallos, otraVez := "", 0, time.Duration(0) // con cuál se ha contestado hasta ahora; y lo que se espera para intentar otra vez abrir una que está aquí y no arranca
+	type abierta struct {
+		sha string
+		err error
+	}
+	var ya abierta // la que se ha abierto en el relevo, y cómo ha ido
 	un := max(time.Duration(x.red.Perfil.Dia)*time.Second/144, time.Second)
 	for f := (freno{}); ctx.Err() == nil; {
 		toca := modeloDe(s.ahora())
@@ -544,7 +549,10 @@ func (x *iaDeTodos) contestar(ctx context.Context, c nodo.Config, s enUso, corre
 		c.Motor, c.Con, c.Basta = x.personas(toca), "", nil
 		este, soltar := context.WithCancel(ctx)
 		if antes != "" && antes != toca {
-			if err := x.abrirSiEsta(ctx, toca); err != nil && ctx.Err() == nil && x.abrirSiEsta(ctx, antes) == nil {
+			if ya.sha != toca {
+				ya.err = x.abrirSiEsta(ctx, toca)
+			}
+			if err := ya.err; err != nil && ctx.Err() == nil && x.abrirSiEsta(ctx, antes) == nil {
 				reg.Warn("la red usa ya otra IA y aquí no se puede abrir todavía: mientras, contesto con la de antes", "error", err)
 				if otraVez = 0; x.esta(toca) { // está aquí y no arranca: cada intento deja un rato sin contestar
 					fallos++
@@ -562,11 +570,22 @@ func (x *iaDeTodos) contestar(ctx context.Context, c nodo.Config, s enUso, corre
 			x.suplir("")
 			antes, fallos = toca, 0
 		}
+		var otra abierta
+		c.Relevo = func(ctx context.Context) { // mientras se abre la otra, el equipo de ahora sigue en línea
+			if otra.sha = modeloDe(s.ahora()); otra.sha == antes {
+				return
+			}
+			if otra.err = x.abrirSiEsta(ctx, otra.sha); otra.err != nil && ctx.Err() == nil {
+				_ = x.abrirSiEsta(ctx, antes)
+			}
+		}
 		err := correr(ctx, c)
 		soltar()
+		ya = abierta{}
 		switch {
 		case ctx.Err() != nil:
 		case errors.Is(err, nodo.ErrOtroModelo):
+			ya = otra // si ha acabado por otra cosa, el relevo puede seguir a medias
 			reg.Info("la red usa ya otra IA: desde ahora contesto con ella")
 			f.esperar(ctx)
 		default:

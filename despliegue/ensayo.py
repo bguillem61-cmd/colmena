@@ -92,7 +92,17 @@ def claves():
     ll["solo_hasta"] = ll["solo_hasta"] or int(time.time()) + 3 * 86400
     guardar_conf(c)
     print("claves públicas en servidores.json:", ", ".join(f"{n} {ll['publicas'][n][:12]}…" for n in CLAVES))
-    print("las privadas están en", S, "- antes de tres días, guarda K2 y K3 en dos sitios distintos (PASOS.md)")
+    aqui, fuera = sin_privada()
+    if aqui:
+        print("aquí están las privadas de", ", ".join(aqui), "en", S, "- antes de tres días, guarda K2 y K3 en dos sitios distintos (PASOS.md)")
+    if fuera:
+        print("AVISO: aquí NO está la parte privada de", ", ".join(fuera) + ". Si no la tiene nadie, ningún servidor nuevo podrá recibir órdenes: hay que apartar esas claves de servidores.json y hacer otras")
+
+
+def sin_privada():
+    """Qué claves de las órdenes tienen aquí su parte privada, y cuáles no."""
+    l = list(conf()["llaves"]["publicas"])
+    return [n for n in l if fichero_clave(n).exists()], [n for n in l if not fichero_clave(n).exists()]
 
 
 def firmar(o, quienes):
@@ -202,6 +212,9 @@ def recuperadas(i, a):
 
 
 def encender(recuperar=False):
+    faltan = sin_privada()[1]
+    if faltan and not recuperar and set(conf()["servidores"]) - set(maquinas()):
+        sys.exit(f"no enciendo nada: aquí ({S}) no está la parte privada de {', '.join(faltan)}. Un servidor nace obedeciendo a esas tres claves y ya no se le pueden cambiar. Tráelas, o haz otras con «ensayo.py claves»")
     for i in conf()["servidores"]:
         if i not in maquinas():
             print(corre(sys.executable, AQUI / "nube.py", "crear", i, *(["--sin-llaves"] if recuperar else [])).strip())
@@ -233,7 +246,9 @@ def reiniciar():
         if hechos.get(i) == m["id"]:
             print(i, "ya se había probado")
             continue
-        print(corre(sys.executable, AQUI / "nube.py", "reiniciar", i).strip())
+        # Lo que diga se tiene que ver mientras espera: con OVH pide que alguien pulse «Reiniciar» en su página.
+        if subprocess.run([sys.executable, str(AQUI / "nube.py"), "reiniciar", i]).returncode:
+            sys.exit(f"{i} no ha vuelto bien. Se puede repetir: sigue por donde iba")
         hechos[i] = m["id"]
         guardar("reiniciados.json", hechos)
 
@@ -341,6 +356,8 @@ def falta_para_la_definitiva(c, hay, suya):
         f.append(f"la prueba cerrada en la cadena de verdad, entera y bien ({p.relative_to(RAIZ)})")
     elif r.get("contratos") != {x.stem: sha(x.read_bytes()) for x in sorted((RAIZ / "contratos/abi").glob("*.bin"))}:
         f.append("repetir la prueba cerrada: se hizo con otros contratos")
+    if not (RAIZ / "contratos/node_modules/@openzeppelin").is_dir():
+        f.append("las piezas con las que se publica el código de los contratos: (cd contratos && npm ci)")
     return f
 
 
@@ -391,7 +408,7 @@ def contratos(perfil, si, suya="", frase=""):
         print(corre(RED, "silla", "copia", "ver", copia))
         if perfil == "definitivo":
             de_verdad = ["--nombre", c["moneda"]["nombre"], "--simbolo", c["moneda"]["simbolo"], "--confirmo-definitivo", frase]
-        print(corre(RED, "desplegar", "--perfil", perfil, "--rpc", ",".join(RPC), "--clave-fichero", S / "desplegador", "--asientos", ",".join(sillas), "--copia", copia,
+        print(corre(RED, "desplegar", "--perfil", perfil, "--rpc", ",".join(RPC), "--clave-fichero", S / "desplegador", "--asientos", ",".join(sillas), "--copia", copia, "--trabajo", f"{man},{camp},{banco}",
                     "--empresa", c["cuenta_empresa"], *(de_verdad if perfil == "definitivo" else ["--dia", str(c["dia_prueba_cerrada"])] if perfil == "ensayo-cerrado" else []), "--salida", f, "--si" if si else "--solo-estimar"))
     if not f.exists():
         return
@@ -399,7 +416,7 @@ def contratos(perfil, si, suya="", frase=""):
     lista = lambda k: ",".join(i for i, s in c["servidores"].items() if s.get(k))
     corre(sys.executable, "-B", AQUI / "componer.py", "--contratos", f, "--servidores", D / "altas.json", "--manifiesto", man, "--campana", camp,
           "--empresa", c["cuenta_empresa"], "--responsable", c["responsable"], "--contacto", c["contacto"], "--contestan", lista("contesta"), "--reserva-contestan", json.dumps(c.get("contestadores_de_reserva", [])), "--arbitros", ",".join(filter(None, [lista("arbitro"), *c.get("arbitros_de_fuera", [])])),
-          "--dominio", c["dominio"], "--admitidas", ",".join(c["cuentas_admitidas"]) if perfil == "ensayo-cerrado" else "",
+          "--dominio", c["dominio"], *(["--admitidas", ",".join(c["cuentas_admitidas"]), "--meta-ensenar", c.get("meta_ensenar_prueba_cerrada", 0)] if perfil == "ensayo-cerrado" else []),
           *[x for r in RPC for x in ("--rpc", r)], "--salida", D / f"red-{perfil}.json")
     if not any(suyos(i, perfil) for i in hay):
         sys.exit("ninguno de los nueve puestos de esa red lo ocupa una llave de estos servidores: o son los de otra red, o se han hecho de nuevo y les faltan las suyas")
@@ -518,6 +535,15 @@ def suyos(i, perfil):
     return [n for n, x in enumerate(json.loads(r.stdout)["sillas"]) if llaves.get(str(n)) == x["titular"]]
 
 
+def tiene(u, s):
+    """Si esa puerta da ese fichero, sin bajarlo."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"{u}/v1/ficheros/{s}", method="HEAD", headers={"User-Agent": "despliegue/1"}), timeout=15):
+            return True
+    except OSError:
+        return False
+
+
 def fallos_fuera(i, perfil):
     """Lo que no está bien en un servidor visto desde fuera. Vacío = todo bien."""
     u = direcciones(i)[0]
@@ -530,6 +556,9 @@ def fallos_fuera(i, perfil):
             return [f"{u} no enseña en qué red está: {str(e)[:100]}"]
         if suya.lower() != red["contratos"]["liquidador"].lower():
             malos.append(f"{i} está en otra red")
+        # Sin el último nadie puede comprobar lo que se enseña, y no se cobra: no se notaría hasta el primer pago.
+        malos += [f"{i} no tiene {que}" for que, s in (("la ficha del modelo", red.get("manifiesto")), ("la campaña", red.get("campana")), ("el vocabulario del modelo", red.get("perfil", {}).get("ensenar", {}).get("vocabulario")))
+                  if s and not tiene(u, s)]
         for n in suyos(i, perfil):
             try:
                 bajar(f"{u}/a{n + 1}/v1/salud", 15)
@@ -576,6 +605,22 @@ def orden(simulacros, firman, primero, permitir=(), vetar=(), sin_cumplir=False)
     print("Falta mirar el conjunto: ensayo.py mirar")
 
 
+def sin_ensenar(perfil, hay):
+    """Si quien venga a enseñar a la IA no tendría nada que hacer en esa red, por qué. Vacío = hay una carrera, o todavía no toca."""
+    red = json.loads((D / f"red-{perfil}.json").read_text())
+    if not red.get("perfil", {}).get("ensenar", {}).get("parte"):
+        return "en esta red NO SE PAGA POR ENSEÑAR a la IA y ningún puesto abrirá una carrera. En una prueba cerrada: «meta_ensenar_prueba_cerrada» en servidores.json, y otra vez contratos y orden"
+    if time.time() < red["contratos"]["genesis"] + 600:
+        return ""  # la primera se abre sola unos minutos después de empezar la red
+    for i in hay:
+        try:
+            if json.loads(bajar(direcciones(i)[0] + "/v1/mesas", 15)).get("mesas"):
+                return ""
+        except (OSError, ValueError):
+            pass  # si no contesta, ya se dice en su sitio
+    return "ninguna puerta conoce una carrera en marcha. Entre una y otra pasan unos minutos; si sigue así, ningún servidor puede llevarla: hacen falta 4 GB de memoria y 20 GB libres"
+
+
 def mirar():
     avisos, perfil = [], leer("vigente.json", {}).get("perfil")
     hay, o = altas(), leer("orden.json", {})
@@ -604,6 +649,8 @@ def mirar():
                 avisos += [f"puesto {n + 1}: {p['texto']}" for p in json.loads(bajar(f"{u}/a{n + 1}/v1/estado", 15)).get("problemas", [])]
             except (OSError, ValueError):
                 pass  # ya está dicho arriba que no contesta
+    if perfil and hay and (x := sin_ensenar(perfil, hay)):
+        avisos.append(x)
     if perfil and hay:
         # Lo mismo que calculan los puestos, para cada cartera y hasta el final del ensayo, o para un año. En la prueba cerrada solo cobramos nosotros.
         r = subprocess.run([RED, "repartir-comision", "--mirar", "--rpc", ",".join(RPC), "--red", str(D / f"red-{perfil}.json"),

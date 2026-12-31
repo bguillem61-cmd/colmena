@@ -1,7 +1,7 @@
 // La página Estado no repite nada que no cuadre: ni un servidor dos veces, ni más puestos ajenos de los que hay.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ajenos, averias, porEnsenar, puestosDe } from "../src/paginas/estado.ts";
+import { ajenos, averias, ordenadores, porEnsenar, puestosDe } from "../src/paginas/estado.ts";
 import { unicos } from "../src/red/puertas.ts";
 import { leerRed } from "../src/red/tipos.ts";
 
@@ -70,4 +70,12 @@ test("la avería que ven varias puertas sale una vez, y sigue abierta si alguna 
   assert.deepEqual(averias([ve(p3(100 * min, 130 * min)), ve(p3(101 * min, 131 * min))]).map((x) => x.fin_ms! / min), [131]);
   assert.equal(averias([ve(p3(100 * min, 110 * min), p3(200 * min, null), { ms: 100 * min, texto: "Otra cosa" })]).length, 3);
   assert.deepEqual(averias([ve(null, { texto: "sin hora" }, { ms: -1 }), { url: "y", ms: null, v: null }]), []);
+});
+
+test("quien enseña a la IA también cuenta: antes la página decía cero con seis enseñando", () => {
+  const x = (v: unknown) => ({ url: "x", ms: 5, v }) as Parameters<typeof ordenadores>[0][number];
+  const l = [x({ ordenadores: { nuestros: 0, otros: 0 }, ensenan: { nuestros: 0, otros: 5, paso: 9 } }), x({ ordenadores: { nuestros: 1, otros: 2 }, ensenan: { nuestros: 0, otros: 6, paso: 10 } }), x(null)];
+  assert.deepEqual(ordenadores(l, "ensenan"), { nuestros: 0, otros: 6 });
+  assert.deepEqual(ordenadores(l), { nuestros: 1, otros: 2 });
+  assert.equal(ordenadores([x({ ordenadores: { nuestros: 0, otros: 0 } }), x({ ensenan: { nuestros: "6", otros: 1 } })], "ensenan"), null, "una puerta anterior, o una que miente, no dice nada");
 });

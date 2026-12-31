@@ -37,6 +37,8 @@ Después busca solo un entrenamiento en marcha, se pone al día con lo que han a
 entrenamiento lo llamamos **carrera**, y lo lleva una **mesa**: el ordenador que reparte los ejercicios y junta lo que llega. Cualquiera puede
 [poner una](poner-una-mesa.md).
 
+Si sois muchos los que llegáis a la vez, puede que esperes tu turno: al empezar una carrera entran ocho carteras nuevas cada 15 minutos. El programa te lo dice, y no hace falta que hagas nada.
+
 Apunta en papel las 12 palabras de tu cartera. En el programa están en «Mi ordenador»; en un terminal, `red cartera exportar`.
 
 ## Cuánto tarda y cuánto hace
@@ -46,6 +48,7 @@ Lo hemos medido el 31 de diciembre de 2026 en ordenadores que alquilamos y lleva
 - Un ordenador recién instalado en Polonia, con Ubuntu y una RTX 3090, puso el paquete en 24 segundos y bajó 26,6 GB en 5 minutos y 20 segundos. Con una línea
   de 100 megas, la bajada serían unos 35 minutos (calculado).
 - En una hora, una RTX 3090 hace entre 160 y 200 ejercicios, y una RTX 5090, unos 550. Las máquinas de 96 GB de nuestra prueba grande hacían unos 630.
+  Eso era con los ejercicios de antes. [Los de ahora](#qué-practica) piden respuestas más largas, así que serán menos: todavía no lo hemos medido.
 
 Esa misma noche, en una red de prueba en Arbitrum One, con los contratos definitivos y una moneda sin valor:
 
@@ -54,7 +57,25 @@ Esa misma noche, en una red de prueba en Arbitrum One, con los contratos definit
 - A uno que se inventaba las respuestas lo pillaron dos ordenadores distintos. La red lo echó sola y no cobró nada.
 - En 600 preguntas nuevas de lo que se practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2 puntos más, como poco.
 - Los demás cobraron. Dos servidores rehicieron las cuentas desde cero y les salió lo mismo, y también a otro programa escrito aparte.
-- Lo aprendido pasó a ser la IA de toda la red. El último paso, bajar un fichero, lo hicimos a mano: está arreglado, pero falta verlo funcionar solo.
+- Lo aprendido pasó a ser la IA de toda la red. El último paso, bajar un fichero, lo hicimos a mano.
+
+Esa mañana lo repetimos con el paquete que instala la gente. En un ordenador de Portugal se abrió el programa y se pulsó «Enseñar»: 5 minutos después ya estaba en la carrera. Los tres
+que enseñaron cobraron monedas de prueba. A otro que se inventaba lo aprendido lo echó la red sola.
+
+Después, en una red cerrada nuestra, enseñaron a la vez seis RTX 3090 en cinco países, partiendo de la IA de fábrica. La red hizo el resto sola: puso la nota (de 50 a 67,5 aciertos de cada
+100, 9,8 más como poco), aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada. Los seis cobraron monedas de prueba.
+
+## Qué practica
+
+Ejercicios en inglés que fabrica y corrige un programa público, [Reasoning Gym](https://github.com/open-thought/reasoning-gym). Los de nuestra prueba grande la IA ya se los sabe
+casi todos: acierta unas 87 de cada 100. Por eso, antes de abrir, le buscamos otros más difíciles, preguntándole a ella: nos quedamos con los que falla sin quedarse sin
+sitio para contestar. Son siete tareas, de cuentas, tablas y textos.
+
+- En 200 preguntas nuevas de esas acierta 66 de cada 100 (entre 59 y 73). De ahí parte la primera semana.
+- De cada 100 ejercicios, 64 son de niveles que no había practicado nunca. Los demás son repaso, para que no los olvide.
+- La lista va dentro del programa y no cambia sola. Cuando la IA se la sepa, hará falta una versión nueva con otra.
+
+Cuáles son, y cuánto acierta en cada una, está en [los resultados](problema-abierto.md#con-qué-practica-la-red-desde-el-primer-día).
 
 ## Mientras enseñas
 
@@ -72,6 +93,17 @@ parte del trabajo. Lo primero que entrega una cartera nueva no pesa hasta que al
 Si algo no cuadra, decide un tercero. Si te da la contra, tu ordenador queda fuera de esa carrera y se deshace lo que puso. Puede pasar sin mala
 intención, por ejemplo con una tarjeta que falla: el programa te lo dice y para.
 
+## A veces te toca ponerle nota
+
+Cada semana la red mide cuánto ha mejorado la IA. De los ordenadores que han enseñado, un sorteo elige a tres; cuanto más trabajo tuyo se haya comprobado, más
+fácil es que salgas. Si te toca, el programa deja un rato de enseñar, contesta unas preguntas nuevas dos veces, con la IA de antes y con lo aprendido, y lo entrega.
+Antes se baja lo que hay que examinar, unos 150 MB como mucho, y mientras tanto sigue enseñando. En una RTX 3090, con los ejercicios de ahora, contestar 200 preguntas
+una vez costó 6 minutos. Con la red de verdad son 1.500, y dos veces: alrededor de hora y media (calculado). Después sigue enseñando solo.
+
+- No se cobra aparte. De esa nota depende cuánto se crea por enseñar esa semana, también para ti.
+- Lo que contesta tu ordenador se publica, con la dirección de tu cartera y su firma, para que cualquiera pueda repetir la cuenta.
+- Si no puedes o no quieres, `red ensena --sin-examen`: pasado un plazo, le toca a otro.
+
 ## Qué se gana
 
 Mientras la moneda no exista, nada. Cuando exista:
@@ -81,9 +113,13 @@ Mientras la moneda no exista, nada. Cuando exista:
 - Cuenta lo que otro equipo ha rehecho y dado por bueno. De lo que nadie ha mirado porque no le tocó en el sorteo cuenta, como mucho, otro tanto.
   Lo que no llega a sortearse, o le toca y nadie lo rehace, no cuenta: por eso al final de cada carrera ya no se reparte trabajo y solo se comprueba.
   Sin nada comprobado no se cobra. Repasar a otros no se paga aparte.
+- Una mejora se paga una sola vez. La nota de una semana cuenta por lo que añade a las anteriores: si no se aprende nada nuevo, se crea la cuarta parte.
 - Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte, y solo para una carrera que
   haya abierto uno de los nueve puestos.
-- Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar.
+- **Cada mejora se paga una sola vez.** Para que se cree más de la cuarta parte, la IA tiene que superar lo que ya se pagó en semanas anteriores.
+- **Las primeras semanas la mejora puede ser pequeña o cero.** La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y se parte de ahí. Le hemos puesto
+  ejercicios más difíciles para que tenga qué aprender, pero no hemos medido cuánto sube con ellos. Con mejora cero también se crea solo la cuarta parte.
+- Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar. Con una sola tampoco hay examen.
 - Cualquiera puede repetir esas cuentas en un Linux de 64 bits, con `red comprobar --epoca N`: baja los registros y vuelve a poner todas las notas.
 - No prometemos cambiar las monedas por nada. Puede que nunca valgan nada.
 
@@ -109,10 +145,11 @@ que lleva partes con licencia AGPL, y las piezas de NVIDIA tienen la suya. No va
 
 ## Lo que todavía no hay
 
-- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, unos pocos a la vez. Nunca gente que no se conoce.
-- Los pagos por enseñar solo se han visto con una moneda de prueba, en una red en la que un «día» duraba 90 segundos.
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, seis a la vez como mucho. Nunca gente que no se conoce. Con cien a la vez lo hemos probado, pero con una IA diminuta.
+- Los pagos por enseñar solo se han visto con monedas de prueba, en redes en las que un «día» duraba 90 segundos o menos.
+- Que la red ponga la nota sola lo hemos visto tres veces en máquinas de verdad: en una cadena nuestra, no en la pública, y con 120 preguntas en vez de 1.500.
 - Queda algo abierto de seguridad: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados ([más](limites.md#seguridad)).
 - En la moneda de verdad, lo que enseñes todavía no cambiará la IA que contesta: eso está apagado hasta una versión nueva del programa. No se pierde: cada
   semana sigue donde acabó la anterior.
 - Con tarjetas de menos de 24 GB no funciona.
-- Si eres la única persona que enseña, nadie puede repasar lo tuyo. Entonces solo cobras lo que ya te habían repasado y, como mucho, otro tanto.
+- Si te quedas a solas a mitad de semana, nadie puede repasar lo que hagas desde entonces. Solo cuenta lo que ya te habían repasado y, como mucho, otro tanto.

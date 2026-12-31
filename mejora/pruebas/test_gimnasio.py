@@ -1,6 +1,7 @@
 """El gimnasio: que las soluciones valgan, que una respuesta a mala idea no haga nada, que salga siempre lo mismo y que lo del examen no se practique."""
 
 import builtins
+import hashlib
 import json
 import os
 import random
@@ -32,6 +33,12 @@ def test_las_tareas_son_las_que_tienen_que_ser():
     assert not set(g.FUERA) & set(g.AJUSTES) and set(g.SUSTITUTAS) <= set(g.AJUSTES)
     assert len(g.NIVELES) == 5 and all({1, 2, 3} <= set(g.AJUSTES[t]) for t in (*g.CANDIDATAS, *g.RESERVADAS))
     assert not set(g.CALIBRAR2) & (set(g.RESERVADAS) | set(g.VETADAS)) and all(min(ns) == 4 and set(ns) <= set(g.AJUSTES[t]) for t, ns in g.CALIBRAR2.items())
+    assert not set(g.CALIBRAR3) & (set(g.RESERVADAS) | set(g.VETADAS)) and all(set(ns) <= set(g.AJUSTES[t]) for t, ns in g.CALIBRAR3.items())
+    # La tercera ronda empieza donde acaban las otras: ningún nivel cambia de significado.
+    viejos = {t: set(range(1, 4)) if t in g.CANDIDATAS else set() for t in g.CALIBRAR3} | {t: set(ns) | (set(range(1, 4)) if t in g.CANDIDATAS else set()) for t, ns in g.CALIBRAR2.items()}
+    for ts in g.TERCERA.values():
+        for t, ns in ts.items():
+            assert min(set(g.AJUSTES[t]) - viejos[t]) == 7 and len(g.AJUSTES[t]) == len(viejos[t]) + len(ns), t
     assert g.SISTEMA == rg.utils.SYSTEM_PROMPTS["default"]
 
 
@@ -195,6 +202,16 @@ def test_la_primera_ronda_no_cambia_nunca(tmp_path):
     assert r.returncode == 0 and "sha256 4d4f84b732eb4d7471efa5baa4eda46c579ba95fea6d06ccd5972a86d4f5147f" in r.stdout
 
 
+def test_la_segunda_ronda_tampoco_cambia(tmp_path):
+    """Los niveles del 4 al 6 (y el 7 de path_star) son los que se eligieron para la prueba grande y para lo que ya sabe la IA de la red."""
+    r = _orden("fabricar", "calibrar2", "--semilla", 11, "--salida", tmp_path / "c.jsonl", semilla="3")
+    por = {}
+    for l in (tmp_path / "c.jsonl").read_text(encoding="utf-8").splitlines():
+        e = json.loads(l)
+        por.setdefault(f"{e['tipo']}/{e['nivel']}", hashlib.sha256()).update(l.encode())
+    assert r.returncode == 0 and "sha256 c88c1e8abc87122ab8f9452b15cce85eff3b80064e672cc7c3c23f69c5909fff" in r.stdout, str({k: h.hexdigest()[:8] for k, h in por.items()})
+
+
 @pytest.fixture(scope="module")
 def segunda():
     return g.segunda_ronda("calibrar2/prueba", 16)
@@ -205,6 +222,17 @@ def test_la_segunda_ronda(segunda, tmp_path):
     assert len(parejas) == 41 and len(segunda) == 41 * 16 == len({e["id"] for e in segunda}) and {len(g.CALIBRAR2[t]) for t, _ in parejas} <= {1, 2, 3, 4}
     assert all(e["nivel"] >= 4 and not g.apartado(e["enunciado"]) and filtro.origen_malo(e) == "" for e in segunda)
     assert {g.GRUPO[t] for t, _ in parejas} == set(g.NIVELES)
+
+
+def test_en_la_tercera_pedir_mas_no_cambia_lo_ya_contestado():
+    """Se criba con pocas y se afina con más: las primeras tienen que ser las mismas, pida lo que pida cada pareja."""
+    pocas = g.tercera_ronda("calibrar3/prueba", {"spiral_matrix": {1: 4, 7: 4}, "power_function": {10: 3}})
+    mas = g.tercera_ronda("calibrar3/prueba", {"spiral_matrix": {7: 9}, "power_function": {10: 3, 11: 2}, "futoshiki": {7: 2}})
+    de = lambda es, *p: {e["id"] for e in es if (e["tipo"], e["nivel"]) == p}
+    assert len(pocas) == 11 and len(mas) == 16 and de(pocas, "spiral_matrix", 7) < de(mas, "spiral_matrix", 7) and de(pocas, "power_function", 10) == de(mas, "power_function", 10)
+    assert all(not g.apartado(e["enunciado"]) and filtro.origen_malo(e) == "" for e in pocas + mas)
+    todas = g.tercera_ronda("calibrar3/prueba")
+    assert {(e["tipo"], e["nivel"]) for e in todas} == {(t, n) for t, ns in g.CALIBRAR3.items() for n in ns} and min(e["nivel"] for e in todas) == 7
 
 
 # --- Elegir ---
@@ -251,6 +279,49 @@ def test_elegir_junta_las_dos_rondas_y_no_coge_las_vetadas(calibrar, segunda, tm
     assert _orden("elegir", tmp_path / "r1.jsonl", "--salida", tmp_path / "t.json").returncode == 2  # van de dos en dos
     (tmp_path / "v.json").write_text(json.dumps({"tareas": {"shortest_path": {"grupo": "mapas", "niveles": [1]}}}))
     assert "no se pueden practicar" in _orden("fabricar", "practica", "--semilla", 1, "--tareas", tmp_path / "v.json", "--salida", tmp_path / "x.jsonl").stderr
+
+
+def test_elegir_para_la_red_guarda_lo_que_aun_no_sabe(tmp_path):
+    """Con --repaso: todas las tareas que valgan y, de lo que ya se practicaba, los niveles en los que acierta menos de 85, aunque se corte. Lo que ya sabe sale, y sin medirlo todo no se elige."""
+    antes = {"palindrome_generation": [4, 5], "polynomial_multiplication": [5], "spiral_matrix": [4, 6]}
+    nuevos = {"power_function": [10, 11], "spiral_matrix": [7], "futoshiki": [7], "string_manipulation": [7], "decimal_arithmetic": [15], "count_bits": [1], "manipulate_matrix": [7], "rotate_matrix": [5], "complex_arithmetic": [7], "ab": [8]}
+    todo = {t: {n: 24 for n in (*antes.get(t, ()), *nuevos.get(t, ()))} for t in antes | nuevos}
+    es = g.tercera_ronda("calibrar3/prueba", todo)
+    dentro = {("palindrome_generation", 5): (20, 4), ("polynomial_multiplication", 5): (18, 6), ("power_function", 10): (18, 2), ("power_function", 11): (4, 0), ("spiral_matrix", 7): (12, 0), ("futoshiki", 7): (8, 1),
+              ("string_manipulation", 7): (15, 0), ("count_bits", 1): (11, 0), ("manipulate_matrix", 7): (9, 0), ("rotate_matrix", 5): (17, 0), ("decimal_arithmetic", 15): (14, 0)}
+    fuera = {("palindrome_generation", 4): (21, 0), ("spiral_matrix", 4): (24, 0), ("spiral_matrix", 6): (23, 0), ("complex_arithmetic", 7): (20, 0), ("ab", 8): (12, 3)}
+    for n, x in (("c", es), ("r", _inventar(es, dentro | fuera))):
+        guardar_jsonl(tmp_path / f"{n}.jsonl", x)
+    (tmp_path / "antes.json").write_text(json.dumps({"tareas": {t: {"niveles": ns} for t, ns in antes.items()}}))
+    s = _orden("elegir", tmp_path / "r.jsonl", tmp_path / "c.jsonl", "--repaso", tmp_path / "antes.json", "--salida", tmp_path / "t.json")
+    d = leer_json(tmp_path / "t.json")
+    assert s.returncode == 0, s.stderr
+    assert {(t, n) for t, x in d["tareas"].items() for n in x["niveles"]} == set(dentro) and len(d["tareas"]) == 10 > g.REGLA["tareas"] and not d["avisos"]
+    assert {t: x["repaso"] for t, x in d["tareas"].items() if x["repaso"]} == {"palindrome_generation": [5], "polynomial_multiplication": [5]} and d["regla"] == g.REGLA_RED
+    assert g.parte_nueva(d["tareas"]) == 80 and "80 de cada 100 ejercicios son nuevos" in s.stdout
+    assert "demasiado fácil" in d["parejas"]["palindrome_generation"]["4"]["por_que"] and "demasiado fácil" in d["descartes"]["complex_arithmetic"] and "se corta" in d["descartes"]["ab"]
+    # Las preguntas con las que se ha elegido salen otra vez de la propia lista.
+    r = _orden("fabricar", "calibrar3", "--semilla", "prueba", "--como", tmp_path / "t.json", "--salida", tmp_path / "c2.jsonl", semilla="5")
+    assert r.returncode == 0 and (tmp_path / "c2.jsonl").read_bytes() == (tmp_path / "c.jsonl").read_bytes()
+    with pytest.raises(SystemExit, match="polynomial_multiplication 5"):
+        g.elegir(g.medir([e for e in es if e["tipo"] != "polynomial_multiplication"], []), g.REGLA_RED, antes)
+
+
+def test_lo_que_practica_la_red(tmp_path):
+    """La lista que usa el programa (de_serie.json) sale de sus propias cuentas, y las preguntas con las que se midió se pueden fabricar otra vez, byte a byte."""
+    grande = MEJORA / "datos" / "grande"
+    lista = MEJORA / leer_json(grande / "de_serie.json")["tareas"]
+    d, tareas, antes = leer_json(lista), g.leer_tareas(lista), g.leer_tareas(grande / "elegidas.json")
+    assert lista.name != "elegidas.json" and d["regla"] == g.REGLA_RED and not set(tareas) & (set(g.VETADAS) | set(g.RESERVADAS) | set(g.FUERA))
+    for t, ns in d["parejas"].items():
+        for n, x in ns.items():
+            bastan, repaso = x["contestadas"] >= 24, int(n) in antes.get(t, ())
+            vale = bastan and (15 <= x["acierta"] <= 75 and x["corta"] < 10 or repaso and x["acierta"] < 85)
+            assert vale == x["entra"] == (int(n) in tareas.get(t, ())), (t, n, x)
+            assert abs(100 * x["aciertos"] - x["acierta"] * x["contestadas"]) <= x["contestadas"] / 10 and x["contestadas"] <= x["preguntas"]
+    assert all(str(n) in d["parejas"][t] for t, ns in antes.items() for n in ns)  # nada de lo de antes se ha quitado sin medirlo
+    r = _orden("fabricar", "calibrar3", "--semilla", 1, "--como", lista, "--salida", tmp_path / "c.jsonl", semilla="4")
+    assert r.returncode == 0 and f"sha256 {d['calibrar_sha256'][0]}" in r.stdout, r.stdout[-300:] + r.stderr[-300:]
 
 
 def test_elegir_lee_niveles_que_ya_no_estan(segunda):

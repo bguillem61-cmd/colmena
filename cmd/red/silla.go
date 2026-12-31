@@ -81,8 +81,10 @@ type gestorSillas struct {
 	cedidas  map[common.Address]bool // las lleva ahora otro servidor con la misma clave
 	bases    []string                // cómo se llega a este servidor desde fuera
 
+	prepara   sync.Mutex // las reglas y los registros se abren una sola vez
 	reglas    *libro.Reglas
-	carreras  *carreras.Guarda // la comparten los puestos de este servidor
+	carreras  *carreras.Guarda // los registros de lo que se enseña: los comparten los puestos de este servidor, y los guarda cualquier puerta (registros.go)
+	dan       http.Handler     // quien los enseña
 	ofrecidos map[string]bool  // vigencias cuyos ficheros ya da esta puerta
 	deCarpeta map[string]bool  // y los que se han encontrado en su carpeta «ficheros»
 	mejora    struct {         // la que se puede sumar al modelo en esta ronda, sin que la pida nadie
@@ -90,6 +92,7 @@ type gestorSillas struct {
 		escritas map[string]*acciones.Accion // la que propone cada servidor, por su dirección
 		vistas   map[string]time.Time        // cuándo se vio aquí por primera vez cada una ya firmada por alguien
 	}
+	deNotas  deNotas                // y para la nota de cada semana
 	reunidas map[[32]byte]time.Time // cuándo se vieron firmas bastantes para una mejora
 	avisado  map[string]string
 	pedirEn  time.Time // cuándo toca volver a mirar si hay puestos libres, o si ya se puede ocupar el pedido
@@ -224,7 +227,9 @@ func (g *gestorSillas) revisar(ctx context.Context) error {
 
 // preparar reúne las reglas de la red a partir de los ficheros fijados por su resumen.
 func (g *gestorSillas) preparar() error {
-	if g.reglas != nil {
+	g.prepara.Lock()
+	defer g.prepara.Unlock()
+	if g.libroDeReglas() != nil {
 		return nil
 	}
 	s := g.s
@@ -250,16 +255,48 @@ func (g *gestorSillas) preparar() error {
 	}
 	s.sil.AlCambiar(reglas.PonerSillas)
 	s.vig.Seguir(reglas)
-	if g.carreras, err = s.abrirCarreras(reglas); err != nil {
+	c2, err := s.abrirCarreras(reglas)
+	if err != nil {
 		return err
 	}
 	g.mu.Lock()
-	g.reglas = reglas
-	g.mu.Unlock()
+	defer g.mu.Unlock()
+	if g.reglas, g.carreras = reglas, c2; c2 != nil {
+		m := http.NewServeMux()
+		c2.Rutas(m)
+		g.dan = m
+	}
 	return nil
 }
 
-// libroDeReglas son las de la red, o nil si este servidor todavía no ha abierto ningún puesto.
+// rutasRegistros los enseña a cualquiera. nil si aquí no se guardan.
+func (g *gestorSillas) rutasRegistros() http.Handler {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.dan
+}
+
+// registros de las carreras que se guardan en este servidor. nil si no se guardan, o si todavía no se han abierto.
+func (g *gestorSillas) registros() *carreras.Guarda {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.carreras
+}
+
+// faltanPorAbrir dice si alguna de las llaves de este servidor ocupa un puesto que aquí todavía no está abierto.
+func (g *gestorSillas) faltanPorAbrir() bool {
+	h := g.s.sil.Historia()
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	for d := range g.llaves {
+		if i, si := h.Silla(d); si && g.abiertas[i] == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// libroDeReglas son las de la red, o nil si a este servidor todavía le falta algún fichero para prepararlas.
 func (g *gestorSillas) libroDeReglas() *libro.Reglas {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
@@ -280,8 +317,8 @@ func (g *gestorSillas) abrir(ctx context.Context, i int, quien common.Address, k
 	if err != nil {
 		return err
 	}
-	cf := confPuesto{numero: i, clave: k.clave, red: s.o.red, datos: datos, reglas: g.reglas, vigencias: s.vig,
-		azar: s.azar, cadena: s.cadena, sillas: s.sil, vecinos: map[int]http.Handler{}, vacias: s.o.cerrarVacias, carreras: g.carreras, traer: s.traer, registro: s.reg}
+	cf := confPuesto{numero: i, clave: k.clave, red: s.o.red, datos: datos, reglas: g.libroDeReglas(), vigencias: s.vig,
+		azar: s.azar, cadena: s.cadena, sillas: s.sil, vecinos: map[int]http.Handler{}, vacias: s.o.cerrarVacias, carreras: g.registros(), traer: s.traer, registro: s.reg}
 	// La señal de vida de una silla la firma la propia silla.
 	cf.presente = func(ctx context.Context) (string, error) {
 		return s.conCuenta(ctx, k.clave, func(c cadena.Cadena) (string, error) { return c.Presente(ctx) })
@@ -313,7 +350,7 @@ func (g *gestorSillas) abrir(ctx context.Context, i int, quien common.Address, k
 	}
 	vida, parar := context.WithCancel(ctx)
 	mesa := g.nuevaMesa(i, k, datos)
-	a := &sillaAbierta{quien: quien, p: p, mesa: mesa, rutas: conMesa(p.Rutas(), mesa), parar: parar, hecho: make(chan struct{})}
+	a := &sillaAbierta{quien: quien, p: p, mesa: mesa, rutas: conExamenes(conMesa(p.Rutas(), mesa), s.examenes), parar: parar, hecho: make(chan struct{})}
 	_, a.anuncio = s.sil.Anunciado(i)
 	g.mu.Lock()
 	for _, otra := range g.abiertas {
@@ -1193,10 +1230,12 @@ func (s *servidor) otrasPuertas() []string {
 	if local {
 		cada = 30 * time.Second
 	}
-	if s.sil != nil && !r.leyendo && time.Since(r.cuando) > cada { // sin esperar: la lista nueva vale para la próxima vez
-		r.leyendo = true
-		go func() {
-			c, fin := context.WithTimeout(context.Background(), 2*time.Minute)
+	if s.sil != nil && !r.leyendo && !r.cerrada && time.Since(r.cuando) > cada { // sin esperar: la lista nueva vale para la próxima vez
+		if r.leyendo = true; r.vive == nil {
+			r.vive, r.parar = context.WithCancel(context.Background())
+		}
+		r.g.Go(func() {
+			c, fin := context.WithTimeout(r.vive, 2*time.Minute)
 			defer fin()
 			n, err := s.sil.PuertasAnunciadas(c)
 			r.mu.Lock()
@@ -1207,12 +1246,12 @@ func (s *servidor) otrasPuertas() []string {
 				return
 			}
 			r.l = n
-		}()
-		go func() { // y se recuerdan las que contestan ahora: si un día no se encuentran otras, quedan esas
+		})
+		r.g.Go(func() { // y se recuerdan las que contestan ahora: si un día no se encuentran otras, quedan esas
 			if err := enlace.ApuntarVistas(s.o.datos, time.Now().Unix(), s.sil.Contestan()...); err != nil {
 				s.reg.Debug("no puedo recordar las puertas que contestan", "error", err)
 			}
-		}()
+		})
 	}
 	return append(l, r.l...)
 }
@@ -1222,6 +1261,21 @@ type puertasRegistradas struct {
 	l       []string
 	cuando  time.Time
 	leyendo bool
+
+	vive    context.Context // lo que dura el servidor
+	parar   context.CancelFunc
+	cerrada bool
+	g       sync.WaitGroup
+}
+
+// cerrar deja de buscar y espera a que se suelten los ficheros: en Windows no se puede borrar una carpeta con alguno abierto.
+func (r *puertasRegistradas) cerrar() {
+	r.mu.Lock()
+	if r.cerrada = true; r.parar != nil {
+		r.parar()
+	}
+	r.mu.Unlock()
+	r.g.Wait()
 }
 
 // bases son las direcciones con las que se llega a este servidor desde fuera. Ninguna si no se sabe.

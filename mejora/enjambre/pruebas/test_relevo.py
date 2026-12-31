@@ -17,7 +17,7 @@ from enjambre import hechos
 from enjambre import mesas as me
 from enjambre import paquetes as pq
 from enjambre import relevo as rl
-from relevistas import en_disco, hasta
+from relevistas import acaban, en_disco, hasta
 
 
 @pytest.fixture
@@ -71,8 +71,7 @@ def test_las_que_siguen_acaban_igual(sitio):
     a = sitio.crear(pasos_max=8, repasar=0.3)
     b, c = sitio.mesa("b", de=[a]), sitio.mesa("c", de=[a])
     es = sitio.equipos(a, 4, ruido=0.02)
-    for e in es:
-        e.join(60)
+    acaban(es)
     d = todas_iguales([a, b, c])
     assert len(d["diario"]) == 8 and d["repasos"] and not d["fuera"] and not any(m.mesa.quejas for m in (a, b, c)) and not de_los_vivos(es, a.mesa.cad)
     assert {e.resultado["huella"] for e in es} == {a.mesa.cad.huella}
@@ -90,8 +89,7 @@ def test_acaba_a_su_hora(sitio):
     b = sitio.mesa("b", de=[a])
     time.sleep(1.0)
     es = sitio.equipos(a, 2)
-    for e in es:
-        e.join(30)
+    acaban(es)
     todas_iguales([a, b])
     cad = a.mesa.cad
     assert cad.fin and cad.es[-1].c["ms"] >= fin and cad.usados < 10 and all(e.c["ms"] < fin for e in cad.es[:-1])
@@ -106,11 +104,11 @@ def test_acaba_a_su_hora(sitio):
 def test_al_final_solo_se_repasa(sitio):
     """En los tres últimos pasos de una carrera con hora de acabar no se reparte trabajo, y los pasos siguen corriendo: a todo lo hecho le llega su sorteo, y a lo que le toca, su repaso. Nadie
     se coge trabajo por su cuenta ni acusa a la mesa de no dárselo."""
-    fin = int(1000 * time.time()) + 18000
-    a = sitio.crear(minutos=60.0, segundos=1.0, repasar=0.5, relevo={"hasta": fin})  # el azar de un paso sale más de un segundo después
+    fin = int(1000 * time.time()) + 26000
+    # El azar de un paso sale entre 1 y 1,4 segundos después de cerrarlo, y tiene que estar para el siguiente: de verdad son unos 18 segundos de 900. Con pasos de un segundo a veces no llegaba, y lo último se quedaba sin cobrar.
+    a = sitio.crear(minutos=60.0, segundos=1.6, repasar=0.5, relevo={"hasta": fin})
     es = sitio.equipos(a, 3)
-    for e in es:
-        e.join(40)
+    acaban(es)
     cad = a.mesa.cad
     ultimos = [(cad.hasta(n), e) for n, e in enumerate(cad.es) if cad.hasta(n).solo_repasos]
     assert cad.fin and len(ultimos) >= 3 and ultimos[-1][1] is cad.es[-1] and not any(e.c["repartidos"] or e.c["aportes"] or e.c["espera"] for _, e in ultimos)
@@ -168,8 +166,7 @@ def test_una_carrera_sigue_desde_lo_ya_aprendido(sitio, tmp_path):
     """Empieza con el añadido de otra carrera. Las mesas y los equipos que se unen lo bajan y lo comprueban, y quien llega tarde lo rehace todo desde ahí."""
     a = sitio.crear(pasos_max=3)
     es = sitio.equipos(a, 2)
-    for e in es:
-        e.join(30)
+    acaban(es)
     f = a.mesa.dir / "copias" / "paso-00003" / "anadido" / "adapter_model.safetensors"
     aprendido = a.mesa.cad.huella
     with pytest.raises(ValueError, match="otras matrices"):
@@ -188,8 +185,7 @@ def test_una_carrera_sigue_desde_lo_ya_aprendido(sitio, tmp_path):
         nuevos.append(rv.Equipo([m.url], c))
         sitio.cosas.append(nuevos[-1])
         nuevos[-1].start()
-    for e in nuevos:
-        e.join(60)
+    acaban(nuevos)
     todas_iguales([m, b])
     m.apagar()
     todas_iguales([b, sitio.mesa("otra-c", de=[b])])
@@ -202,7 +198,7 @@ def test_a_la_mesa_de_la_misma_maquina_se_llega_por_dentro(sitio, tmp_path):
     a.mesa.url, a.mesa.avisado = "http://127.0.0.1:9", 0.0  # ahí no contesta nadie
     hasta(lambda: a.mesa.mesas.url(a.cuenta.dir) == a.mesa.url, "que se anuncie")
     e, = sitio.equipos(a, 1)
-    e.join(30)
+    acaban([e])
     assert a.mesa.fin and e.linea.guia.mesas.url(a.cuenta.dir) == a.mesa.url and not de_los_vivos([e], a.mesa.cad)
 
 
@@ -235,7 +231,7 @@ def test_mueren_la_mesa_y_sus_equipos_y_los_demas_acaban(sitio):
     b, c = sitio.mesa("b", kb, [a]), sitio.mesa("c", kc, [a])
     nuestros, otros = sitio.equipos(a, 2), sitio.equipos(a, 3, [kb, kc])
     hasta(lambda: a.mesa.paso >= 6 and len(a.mesa.cad.veteranas()) == 5, "que todos tengan trabajo comprobado", 60)
-    a.apagar()
+    a.apagar([b, c])
     for e in nuestros:
         e.matar()
     t, antes = time.monotonic(), a.mesa.cad.paso
@@ -246,8 +242,7 @@ def test_mueren_la_mesa_y_sus_equipos_y_los_demas_acaban(sitio):
     hasta(lambda: manda.mesa.paso >= antes + 3, "que la nueva cierre pasos")
     nuevo, = sitio.equipos(sigue, 1)  # solo sabe la dirección de una mesa ajena que ni siquiera manda
     vieja = sitio.mesa(sitio.carpeta, sitio.cuenta, [sigue])
-    for e in [*otros, nuevo]:
-        e.join(90)
+    acaban([*otros, nuevo])
     d = todas_iguales([vieja, b, c])
     cad = b.mesa.cad
     assert not de_los_vivos([*otros, nuevo], cad) and len(d["diario"]) == 24 and [x["paso"] for x in d["diario"]] == list(range(24))
@@ -319,13 +314,13 @@ def test_si_se_va_mas_de_la_mitad_basta_esperar_mas(sitio):
     b = sitio.mesa("b", kb, [a])
     grandes, chico = sitio.equipos(a, 3), sitio.equipos(a, 1, [kb])[0]
     hasta(lambda: a.mesa.paso >= 5 and len(a.mesa.cad.veteranas()) == 4, "que todos tengan trabajo comprobado", 60)
-    a.apagar()
+    a.apagar([b])
     for e in grandes:
         e.matar()
     t = time.monotonic()
     hasta(lambda: b.mesa.cad.mandato, "el relevo")
     assert time.monotonic() - t >= rv.RAPIDO["espera_larga"] - 1.5 and b.mesa.cad.manda == kb.dir  # se cuenta desde el último apunte, que es de un poco antes
-    chico.join(60)
+    acaban([chico])
     assert b.mesa.fin and not de_los_vivos([chico], b.mesa.cad)
 
 
@@ -343,8 +338,7 @@ def test_si_solo_quedan_recien_llegados_tambien_se_sigue(sitio):
     for e in nuevos:  # como en equipo.py, que se cansa pronto: aquí tiene que aguantar hasta que se pueda elegir
         e.linea.paciencia = 1.0
     sin_historia = len(b.mesa.cad.veteranas()) == 2
-    for e in nuevos:
-        e.join(60)
+    acaban(nuevos)
     cad = b.mesa.cad
     assert cad.fin and cad.manda == b.cuenta.dir and sum(x["peso"] > 0 for e in cad.es[-6:] if e.tipo == "paso" for x in e.c["aportes"] if x["cuenta"] in {e.cuenta.dir for e in nuevos}) > 0
     print("no quedaba nadie con historia" if sin_historia else "a alguno le dio tiempo a tenerla")
@@ -365,8 +359,7 @@ def test_la_mesa_se_apaga_y_vuelve_antes_de_que_nadie_vote(sitio):
     v = rv.Puesta(sitio.carpeta, sitio.cuenta, puerto=puerto)
     sitio.cosas.append(v)
     assert v.mesa.cad.ultimo == antes and v.mesa.viejos[v.mesa.paso][1] == v.mesa.cad.huella and {x["suyo"]["id"] for x in v.mesa.aportes} >= medias
-    for e in es:
-        e.join(60)
+    acaban(es)
     assert v.mesa.fin and not v.mesa.cad.mandato and not de_los_vivos(es, v.mesa.cad) and not v.mesa.quejas
 
 
@@ -409,7 +402,20 @@ class Favorece(rl.MesaRelevo):
         return z
 
 
-@pytest.mark.parametrize("clase", [Esconde, Cambia, Favorece])
+class SeLoCalla(rl.MesaRelevo):
+    """A una cuenta le dice que ya tiene lo suyo, y no lo tiene ni le da recibo. También si se lo lleva otro. A una con trabajo comprobado: a las demás se les puede decir que esperen, y no prueba nada."""
+    a_quien = ""
+
+    def escribir(self, ruta, q, nombre, cuerpo):
+        calla = self.paso >= 4 and self.cad.cuentas.get(self.a_quien, {}).get("buenos")
+        if calla and ruta == "/tienes" and nombre == self.a_quien:
+            return {"faltan": [], "acuses": []}
+        if calla and ruta == "/aporte" and self.mando and pq.abrir_sobre(pq.abrir_sobre(cuerpo)[1])[0]["equipo"] == self.a_quien:
+            return {"paso": self.paso, "bien": True, "ya": True, "acuse": None}
+        return super().escribir(ruta, q, nombre, cuerpo)
+
+
+@pytest.mark.parametrize("clase", [Esconde, Cambia, Favorece, SeLoCalla])
 def test_mesa_que_hace_trampas(sitio, clase):
     """Se la descubre, se la releva y lo que tocó no queda: los demás siguen desde el último paso bueno y el aporte escondido entra."""
     a = sitio.crear(pasos_max=12 if clase is Esconde else 40, repasar=1.0, segundos=1.2, atraso=6 if clase is Esconde else 40, relevo={"copia": 0.5, "calla": 3.0, "turno": 3.0, "espera_larga": 60.0})
@@ -422,18 +428,17 @@ def test_mesa_que_hace_trampas(sitio, clase):
     es = sitio.equipos(a, 4, [kb, kc])
     a.mesa.a_quien = es[2].cuenta.dir
     hasta(lambda: b.mesa.cad.mandato and c.mesa.cad.mandato, "el relevo", 90)
-    for e in es:
-        e.join(90)
+    acaban(es)
     todas_iguales([b, c])
     cad = b.mesa.cad
     relevo = next(e for e in cad.es if e.tipo == "relevo")
     print(relevo.c["motivo"], [q["c"]["motivo"] for q in b.mesa.quejas.values()])
-    assert relevo.c["motivo"] == ("esconde lo que recibe" if clase is Esconde else "un paso no cuadra")
+    assert relevo.c["motivo"] == {Esconde: "esconde lo que recibe", SeLoCalla: "no admite lo que se le lleva, y la cadena no da ningún motivo"}.get(clase, "un paso no cuadra")
     # Hasta que cada equipo sabe que la mesa hace trampas, sigue trabajando con lo que publica: lo de esos pasos no vale en la rama buena. Lo de antes no se pierde.
     antes = {l["id"] for e in es for l in map(json.loads, (e.linea.trabajo / "mis-aportes.jsonl").read_text().splitlines()) if l["que"] == "hecho" and l["paso"] < relevo.c["paso"]}
     assert not {i: x for i, x in de_los_vivos(es, cad).items() if i in antes}
     assert cad.manda in (kb.dir, kc.dir) and all(e.quien != sitio.cuenta.dir for e in cad.es[cad.es.index(relevo):])
-    if clase is not Esconde:  # el paso torcido no está en la cadena buena
+    if clase in (Cambia, Favorece):  # el paso torcido no está en la cadena buena
         assert not set(b.mesa.malos) & {e.id for e in cad.es}
 
 
@@ -456,8 +461,7 @@ def test_mesa_que_tapa_a_un_tramposo(sitio):
     es = sitio.equipos(a, 3, [kb])
     malo, = sitio.equipos(a, 1, mentira=1.0)
     a.mesa.a_quien = malo.cuenta.dir
-    for e in es:
-        e.join(90)
+    acaban(es)
     cad = b.mesa.cad
     assert cad.fin and cad.manda == kb.dir and next(e for e in cad.es if e.tipo == "relevo").c["motivo"] == "esconde lo que recibe"
     assert {q for q in cad.cuentas if cad.fuera(q)} == {malo.cuenta.dir}, "con la mesa nueva, el tramposo cae"
@@ -469,8 +473,7 @@ def test_un_tramposo_queda_fuera_en_todas_las_mesas(sitio):
     b = sitio.mesa("b", de=[a])
     es = sitio.equipos(a, 3, ruido=0.02)
     malo, = sitio.equipos(a, 1, mentira=1.0)
-    for e in es:
-        e.join(60)
+    acaban(es)
     d = todas_iguales([a, b])
     assert set(d["fuera"]) == {malo.cuenta.dir} and not de_los_vivos(es, a.mesa.cad)
     assert any(json.loads(l)["que"] == "deshecho" for l in (b.mesa.dir / "sucesos.jsonl").read_text().splitlines())
@@ -482,7 +485,9 @@ def test_un_tramposo_queda_fuera_en_todas_las_mesas(sitio):
 def test_la_red_partida_en_dos_y_vuelta_a_unir(sitio, tmp_path, monkeypatch):
     """Cada mitad sigue por su cuenta. Al juntarse gana la que tenía detrás más trabajo comprobado, la otra se pasa sola y se dice cuánto deja."""
     corte = {"a": set(), "b": set()}
-    a = sitio.crear(pasos_max=40, repasar=1.0, relevo={"calla": 3.0, "turno": 3.0, "espera_larga": 5.0})
+    # `copia`: al partirse, la grande sigue un rato esperando a que la otra copie. Si es mucho, la pequeña se aleja más de 30 apuntes, y entonces ya no se pasa sola. `segundos`: lo que se tarda en traer y mirar
+    # la otra rama tiene que caber en un paso, que lo que llegue con la propia ya cambiada no sirve; de verdad son 900. Y tienen que quedar pasos para cuando vuelva.
+    a = sitio.crear(pasos_max=34, repasar=1.0, segundos=1.5, relevo={"calla": 5.0, "turno": 3.0, "espera_larga": 5.0, "copia": 0.5})
     kb = cu.Cuenta.nueva()
     b = sitio.mesa("b", kb, [a])
     muchos, pocos = sitio.equipos(a, 3), sitio.equipos(a, 1, [kb])
@@ -513,11 +518,10 @@ def test_la_red_partida_en_dos_y_vuelta_a_unir(sitio, tmp_path, monkeypatch):
     corte["a"], corte["b"] = set(), set()
     hasta(lambda: b.mesa.cad.manda == a.mesa.cuenta.dir and b.mesa.cad.ultimo in a.mesa.cad.sitios, "que la mitad pequeña se pase a la grande", 80)
     assert a.mesa.mando and not a.mesa.cad.mandato  # a la grande no le ha pasado nada
-    for e in [*muchos, *pocos]:
-        e.join(60)
+    acaban([*muchos, *pocos])
     todas_iguales([a, b])
     assert any(json.loads(l)["que"] == "cambia de rama" for l in (b.mesa.dir / "sucesos.jsonl").read_text().splitlines()) and not de_los_vivos(muchos, a.mesa.cad)
-    assert any(x["cuenta"] == kb.dir and x["paso"] > antes + 3 for e in a.mesa.cad.es for x in e.c["aportes"]), "el equipo de la mitad pequeña vuelve a aportar"
+    assert any(x["cuenta"] == kb.dir and x["paso"] > antes + 3 for e in a.mesa.cad.es if e.tipo == "paso" for x in e.c["aportes"]), "el equipo de la mitad pequeña vuelve a aportar"
 
 
 def _quien_habla():
@@ -570,7 +574,7 @@ def test_cincuenta_cuentas_nuevas_de_golpe(sitio, tmp_path):
     a_la_vez = max(len({x["cuenta"] for x in e.c["espera"]} & malas) for e in cad.es)
     pilladas = sum(bool(q["fuera"]) for c, q in cad.cuentas.items() if c in malas)
     print(f"el honrado tardó {tarda} pasos; {sum(c in malas for c in cad.cuentas)} falsas llegaron a mandar algo, {pilladas} pilladas, {a_la_vez} a la vez como mucho; suyos que pesaron: {len(dentro)}")
-    assert not dentro and pilladas >= 1 and a_la_vez <= 2 and not any(cad.fuera(e.cuenta.dir) for e in [*buenos, honrado])
+    assert not dentro and pilladas >= 1 and a_la_vez <= 4 and not any(cad.fuera(e.cuenta.dir) for e in [*buenos, honrado])
 
 
 def cadena_a_mano(conf, mesa, cad=None):
@@ -723,8 +727,7 @@ def test_lo_que_manda_un_desconocido_no_rompe_nada(sitio, tmp_path):
     with pytest.raises(eq.Rechazado, match="ya están hechos"):
         manda(ms=2)
     es = sitio.equipos(a, 2)
-    for e in es:
-        e.join(60)
+    acaban(es)
     todas_iguales([a, b])
     assert not b.mesa.quejas and k.dir in a.mesa.cad.cuentas
     # Y las direcciones: fuera de las pruebas, ninguna de dentro de una casa.

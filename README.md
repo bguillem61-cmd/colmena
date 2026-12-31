@@ -12,11 +12,19 @@ Cuatro equipos, en cuatro países, enseñaron juntos a la IA durante 45 minutos.
 En conocimiento general y español bajó un poco, y contesta más largo. Eran ordenadores alquilados por nosotros.
 [Todos los números, con su margen](docs/problema-abierto.md#5-resultados).
 
-El 31 de diciembre de 2026 pusimos en marcha una red de prueba en Arbitrum One, una cadena pública, con los contratos definitivos y una moneda que no vale nada. Todas las
-máquinas las alquilamos y las llevamos nosotros. Enseñaron cuatro ordenadores con tarjetas de casa, en cuatro países, y la red echó sola a uno que hacía trampas. En preguntas
-nuevas de lo que practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2 puntos más, como poco. Se pagó, y dos servidores rehicieron las cuentas y les salió lo mismo. Al
-final apagamos de golpe nuestros servidores: 14 minutos después, y al segundo intento, otro que no está en ninguna lista contestó a alguien nuevo. Lo que no hemos probado: con
-gente que no se conoce, con muchos ordenadores y con días de verdad (los de esa red duraban 90 segundos). [Lo que todavía no es verdad](docs/limites.md).
+El 31 de diciembre de 2026 hicimos dos pruebas en Arbitrum One, una cadena pública, con los contratos definitivos y monedas que no valen nada. Y otras más grandes en redes cerradas
+nuestras. Todas las máquinas las alquilamos y las llevamos nosotros.
+
+- **Enseñar y cobrar.** Enseñaron ordenadores con tarjetas de casa, en varios países. En preguntas nuevas de lo que practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2
+  puntos más, como poco. Cobraron, y al rehacer las cuentas desde cero salió lo mismo. A dos tramposos los echó la red sola.
+- **Mejorar sola.** Con seis tarjetas en cinco países, la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada. Nadie tocó nada. En la moneda de
+  verdad, ese cambio está apagado.
+- **Cien ordenadores a la vez,** por internet: 98 dentro a los 22 minutos, y ninguna entrega tarde. La IA era diminuta: con la grande no lo hemos probado.
+- **Seguir sin nosotros.** Apagamos de golpe nuestros servidores tres veces. Las tres, alguien nuevo acabó encontrando otro servidor, que le contestó; en dos hubo que arreglar antes algo. Las dos
+  últimas, la mesa de un vecino tomó el mando y se siguió enseñando. Siete carteras ocuparon los puestos vacíos y cerraron semanas. Que además paguen a alguien, en máquinas de verdad, todavía no lo hemos visto. <!-- HUECO PAGO -->
+
+Lo que no hemos probado: con gente que no se conoce, con cien ordenadores y la IA grande a la vez, y con días de verdad (los de esas redes duraban 90 segundos o menos).
+[Lo que todavía no es verdad](docs/limites.md).
 
 ## Qué puede hacer cada ordenador
 

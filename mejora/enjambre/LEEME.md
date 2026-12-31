@@ -195,7 +195,8 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
   carreras de antes, sin `final` en sus ajustes, firman solo el aporte.
 - **Un repaso cuenta desde que se abrió el paso en que se hizo**, no desde que alguien lo apunta: no lleva hora, y su firma solo prueba que quien lo hizo había visto abrirse ese paso (`cadena._actos`). Si
   no, una mesa a la que acaban de quitar el mando iría metiendo los que le dieron antes del voto, y parecería que quienes votaron siguen con ella.
-- **Nada se pierde.** Cada equipo guarda sus aportes hasta verlos en la cadena, y los manda otra vez a la mesa nueva; cada uno cuenta una vez, por su sha256. Los huecos los firma la mesa que los
+- **Casi nada se pierde.** Cada equipo guarda sus aportes hasta verlos en la cadena, y los manda otra vez a la mesa nueva; cada uno cuenta una vez, por su sha256. Lo que sí se pierde es lo que un equipo haga por su
+  cuenta con un paso que no llegó a copiar nadie: si la mesa se apaga justo después de cerrarlo, ese paso se va con ella. Los huecos los firma la mesa que los
   reparte, así que valen también para la siguiente. Y la que manda no reparte trabajo de un paso nuevo hasta que otra mesa tiene el anterior. Cada aporte dice con qué añadido se hizo (`con`): si la
   mesa nueva rehízo ese paso, no se admite. Se pierde ese lote, y no se echa a nadie porque al repasarlo no cuadre.
 - **Dos ramas** (la red se partió, o vuelve una mesa vieja). Pierde la que le quita el mando a la mesa que había, con menos de la mitad del trabajo, si en la otra se ve que esa mesa seguía cerrando
@@ -211,11 +212,20 @@ python3 -m enjambre.equipo --mesa http://IP:PUERTO --cuenta /w/mia.clave --base 
 - **Al final solo se repasa.** En los tres últimos pasos de una carrera con hora de acabar (`relevo.hasta` o `minutos`) no entra ningún aporte nuevo: ni la mesa los reparte ni un apunte que los lleve vale
   (`Cadena.solo_repasos`). Lo que entrara entonces no daría tiempo a repasarlo, y lo que nadie ha podido repasar no se paga ([premios](../premios/LEEME.md), «La semana»). Cada equipo sabe cuánto le queda para que lo
   suyo valga (`Cadena.para_trabajar`), y no empieza lo que no llegaría a tiempo. Y los pasos siguen corriendo, aunque no llegue trabajo, mientras quede algo por sortear o repasar.
-- **Recién llegados.** Lo primero que hace una cuenta sin historia lo rehace otro equipo antes de que pese. Hay topes de cuentas nuevas por paso y por red: es una cola, no una puerta cerrada. Quien en tres
+- **Recién llegados.** Lo primero que hace una cuenta sin historia lo rehace otro equipo antes de que pese. Hay un tope de cuentas nuevas por paso: ocho al empezar y, desde
+  16 cuentas con historia, la mitad de las que haya. Es una cola por orden de llegada, no una puerta cerrada: cada red tiene dos sitios asegurados y, de lo que las demás no pidan, puede coger hasta la mitad,
+  que detrás de una dirección puede haber una universidad. El sitio dura mientras el equipo avise de que sigue ahí. Quien en tres
   pasos no entrega nada pierde el sitio y vuelve detrás de los demás, y de ejercicios a medias solo puede tener unos pocos: pedir no cuesta, pero tampoco da nada.
 - **La mesa que hace trampas.** Lo que ha firmado es prueba por sí solo: dos apuntes para el mismo paso, o el recibo de un aporte que no apunta. Si lo que pasa es que un paso no cuadra, las que siguen se
   paran ahí y lo dicen, y cada equipo rehace la carrera hasta ese paso con una mesa propia antes de votar: no se cuentan quejas, que inventarse cuentas es gratis. Y si no admite algo de alguien, ese se
-  lo deja a tres mesas, que se lo llevan ellas; si la cadena no da un motivo para el «no», lo han visto ellas mismas. A quien tiene historia le tocan además 32 ejercicios suyos por paso, sin que se los dé nadie.
+  lo deja a tres mesas, que se lo llevan ellas; si la cadena no da un motivo para el «no», lo han visto ellas mismas. Decir que ya lo tenía, sin recibo y sin que salga en la cadena, es decir que no. A quien tiene historia le tocan además 32 ejercicios suyos por paso, sin que se los dé nadie.
+- **Nunca dos firmas para el mismo paso.** Antes de firmar se guarda todo lo que podría no caber en el disco; después, el apunte; y solo entonces lo ve alguien. Si no cabe, no se firma: a la quinta vez la mesa lo
+  dice y se cierra. Si algo falla con el apunte ya guardado, se cierra, y al volver sigue desde él. Y si el disco se estropea y pierde un paso suyo, se acuerda de que lo firmó (`firmados.jsonl`): espera a que se lo
+  dé otra, o a que elijan a otra.
+- **Una mesa en la que no se puede entrar** (el puerto cerrado, la dirección de una casa) copia la carrera, pero nadie cuenta con ella: las demás prueban la dirección que anuncia, solo recomiendan aquellas en las que les
+  ha contestado ella, y los equipos votan antes a esas. A quien la puso se lo dice el programa: cada mesa contesta si ha podido entrar (`entro`, en la respuesta a `/mesa`).
+- **Con internet a ratos** se pierde poco. Una conexión por la que no pasa nada en 20 segundos se corta. Antes de mandar otra vez un aporte o un repaso se le pregunta a la mesa si lo tiene (`/tienes`), que puede
+  haberse perdido solo su respuesta; y si no se llega a ella, se le deja a otra.
 - **De nadie se cree lo que no firma.** Cada mesa firma por dónde va, con un número que pone quien pregunta. Cada petición lleva la cuenta de la mesa a la que va, y vale una vez. Lo que contesta la que
   manda se compara con la cadena; lo que no cuadra es como si no contestara. Y toda respuesta tiene un plazo para llegar entera.
 - **Contestar a gotas no entretiene a quien vota.** De las mesas que no mandan se mira un rato en cada vuelta, primero las que no fallaron la última vez, y cada lista de quejas o trozo de cadena suyo tiene un plazo
@@ -235,8 +245,12 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
   dice y no acusa a nadie. La que ya está sigue sin ellos: de los tres últimos pasos y de los que tienen marca guarda en `.vueltas` cómo quedó todo (con enlaces: no ocupa dos veces), y desde ahí vuelve
   atrás al cambiar de rama o tras un apagón a mitad de un paso. Con el modelo grande, todo eso son unos 3 GB. En la memoria solo queda el añadido de ahora: los de los últimos pasos están en `.viejos`, y los números de cada aporte se leen al cerrar el paso.
 - Lo que manda cualquiera se atiende con medida (`ventana.py`): lo que pasa de 64 KB no se lee sin una firma que valga, y para eso el sha256 del cuerpo va también en la cabecera `X-Resumen`; 256 MB a la vez,
-  una cuarta parte como mucho para cada cuenta, y otra para todas las que aún no han hecho nada; 500 conexiones, 40 por dirección, y cuando se llenan se cierran
-  las que no mueven nada; y a quien va a menos de 50 KB por segundo se le corta.
+  una cuarta parte como mucho para cada cuenta, y otra para todas las que aún no han hecho nada; 1.200 conexiones, y cuando se llenan se cierran las que no mueven nada; y a quien va a menos de 50 KB por segundo
+  se le corta.
+- **Quien no ha firmado nada no le quita sitio ni tiempo a quien sí.** Tiene su rincón: 120 de las conexiones, ocho por red de internet; lo que cuesta procesador, de uno en uno; y entre todos, el 6 % de un
+  procesador mientras la mesa tenga trabajo. Quien ha firmado hace poco desde esa dirección tiene más, y quien tiene trabajo comprobado, casi todo; dentro de cada grupo, a partes iguales entre las
+  direcciones que piden, y a la que tiene muchos equipos con trabajo comprobado le toca una parte por cada uno. Al que se pasa se le contesta 429
+  sin gastar en él ni un hilo. Con trece direcciones, cinco maneras de estorbar y cuánto frenan: `pruebas/ataques-31/sin_sitio.py`. Con cientos de redes, o llenando la línea de internet, todavía se frena a una mesa.
 - Quien tuviera la mayoría del trabajo comprobado en algún momento, pasados los diez primeros pasos, puede escribir después otra rama desde allí. Engaña a quien llega de nuevas y solo le pregunta a él, y a
   todos si la enseña antes de que pasen 30 apuntes. Quien lo ha visto pasar no le sigue después: ninguna mesa, equipo ni puesto deja sola una rama en la que ha visto más de 30.
 - Una mesa que abre su carrera y no publica nunca un sorteo no se puede quitar: nadie tiene nada comprobado. Las demás dejan de seguirla, y lo que no se sortea no se paga: hay que dejarla y abrir otra.
@@ -257,7 +271,6 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
   paradas en el último paso bueno, con su queja firmada: por eso hay que comparar los registros de dos mesas o más antes de dar una carrera por buena.
 - **Quien manda puede hacer esperar a cuentas sin historia** sin que quede prueba, porque a ellas se les puede decir «espera tu turno». Y quien tenga cuentas en cientos de redes puede retrasar a los nuevos.
 - Quien tenga mesas en muchas redes distintas, y todas contesten a gotas, puede alargar hasta un tercio de `calla` cada vuelta de los equipos y de las mesas que siguen.
-- Una mesa puede tener abiertas muchas conexiones de quien mande a gotas: hay plazo para lo que se pregunta, pero no un tope de conexiones a la vez.
 - `cadena comprobar` sale con 1 si la carrera no cuadra, y con 3 si es este ordenador el que no puede saberlo: falta el corrector, la memoria o el disco, o no saca buena ni la solución de cada tarea. Entonces
   no dice que nadie mienta, y el puesto no firma esa semana hasta que se arregle. Si salen falsos más de la mitad de los aportes que otros equipos dieron por buenos, avisa y sigue: pararse ahí dejaría que
   unas cuentas que se avalan entre ellas dejaran a todos sin cobrar.
@@ -275,7 +288,8 @@ equipos se llaman como su cuenta, así que no hace falta lista. Los ajustes, con
 - Con invitación, quien monta la mesa podría apuntar cosas que no han pasado. Para descubrirlo están las respuestas y los cambios, que son públicos: cualquiera puede volver a sumar. En una
   carrera abierta lo hacen las demás mesas en cada paso.
 - El relevo se ha probado en una sola máquina, con el modelo minúsculo. Entre países y con tarjetas no tenemos ninguna prueba apuntada.
-- En una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados: en una prueba lo consiguieron cinco cuentas contra dos.
+- Quien hace la mayoría del trabajo de una carrera pequeña puede echar a los honrados: en una prueba lo consiguieron cinco cuentas contra dos. No tiene arreglo barato. Pedir tres repasos en contra en vez de dos lo
+  retrasa y poco más, que esos votos también son suyos. Y pagar a quien se echa lo que ya le habían dado por bueno premiaría a dos amigos que se dan por bueno lo inventado: hoy, al caer uno, pierde todo.
 
 ## Pruebas
 

@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -224,10 +225,14 @@ def comprobado(gguf, trabajo) -> str:
 # --- Escribir ---
 
 
+SIN_MEMORIA = re.compile(r"out of memory|alloc|no se puede abrir lo aprendido|no cabe", re.I)
+
+
 class EscritorLlama:
     """Se usa como `escribir.Escritor`. Cada `escribir` abre el motor, contesta todo y lo cierra: con sus bibliotecas (motor_llama.py) o, si eso falla, con su servidor."""
 
-    FIJO, FIJO_SERVIDOR = 22.0e9, 22.4e9  # lo que ocupa en la tarjeta el fichero sin la tabla de entrada, más sus cuentas: medido en una RTX 3090 y una 5090, con 0,3 GB de margen
+    FIJO, FIJO_SERVIDOR = 22.5e9, 22.9e9  # lo que ocupa en la tarjeta el fichero sin la tabla de entrada, más sus cuentas (21,7 en una RTX 3090 y una 5090) y 0,8 GB de margen.
+    # Con 0,3 no bastaba: el 31-12-2026, en seis RTX 3090, el escritor se quedó sin memoria en uno de cada cinco lotes, y volver a abrirlo cuesta más que escribir cuatro menos a la vez.
     POR_FICHA, POR_RANURA = 21000, 80e6  # la memoria de cada respuesta: la de atención normal, por ficha, y la de atención lineal, fija
     FIJO_FUERA, FILAS_FUERA = 3.3e9, 8  # lo mismo, sin los especialistas; y las respuestas a la vez, que con ellos fuera cunden menos
 
@@ -319,17 +324,21 @@ class EscritorLlama:
                         self.tiempos = {"abrir": x["abierto"]} if "abierto" in x else self.tiempos | {"escribir": x["fin"].pop("segundos")} | x["fin"] if "fin" in x else self.tiempos
                 except (OSError, ValueError):
                     p.kill()
+                except BaseException:  # se para a mitad: quien aprende va a volver a la tarjeta, y tiene que estar libre
+                    p.kill()
+                    p.wait()
+                    raise
                 finally:
                     guardia.cancel()
                 if (c := p.wait()) == 0:
                     return
-                err.seek(max(0, err.seek(0, 2) - 1500))
-                porque = (err.read().decode("utf-8", "replace").strip().splitlines() or [""])[-1][:200]
+                err.seek(max(0, err.seek(0, 2) - 20_000))
+                porque = por_que_ha_caido(err.read().decode("utf-8", "replace"))
             caidas += 1
             print(f"el escritor rápido ha acabado con {c} ({porque}); faltan {r.count(None)} respuestas", flush=True)
             if c == OTRA_VERSION:
                 break
-            if not hechas:
+            if not hechas or SIN_MEMORIA.search(porque):  # con las mismas a la vez volvería a pasar
                 self._menos()
         self.rapido, self.filas = False, max(1, self.filas * 5 // 6)  # el servidor ocupa algo más
         print("se sigue con el servidor del motor", flush=True)
@@ -371,6 +380,13 @@ class EscritorLlama:
 
     def cerrar(self) -> None:
         shutil.rmtree(self.carpeta, ignore_errors=True)
+
+
+def por_que_ha_caido(dice: str) -> str:
+    """De lo último que dijo el motor, lo que explica la caída. Cuando aborta, escribe la causa y detrás por dónde iba el programa, que no dice nada."""
+    ls = [l.strip() for l in dice.splitlines() if l.strip()]
+    causas = [l for l in ls if any(x in l for x in ("GGML_ASSERT", "ggml_abort", "CUDA error", "out of memory", "failed", "terminate called", "what():", "Error"))]
+    return " / ".join(dict.fromkeys(causas[-3:] or ls[-1:]))[:400]
 
 
 def donde_se_repite(f: list) -> int | None:

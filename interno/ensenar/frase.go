@@ -19,9 +19,13 @@ var frases = map[string]string{
 	Repasando:   "Repaso el trabajo de otro ordenador.",
 	Entregando:  "Entrego lo aprendido.",
 	Esperando:   "Espero.",
+	Examinando:  "Esta semana te ha tocado, por sorteo, ayudar a ponerle nota a la IA. Contesto unas preguntas y después sigo enseñando.",
 	Parando:     "Paro.",
 	Pausado:     "En pausa.",
 }
+
+// turno es el detalle con el que el proceso dice que la mesa aún no le da trabajo, por ser nuevo.
+const turno = "turno"
 
 // Frase cuenta un estado en una línea, para la terminal y los registros. La página tiene las suyas, en dos idiomas.
 func Frase(e Estado) string {
@@ -30,10 +34,14 @@ func Frase(e Estado) string {
 	}
 	t := frases[e.Fase]
 	switch {
+	case e.Fase == Esperando && e.Detalle == turno:
+		t = "Espero mi turno: a los ordenadores nuevos se les da trabajo poco a poco, según se comprueba lo primero que hacen. No tienes que hacer nada."
 	case e.Fase == Esperando && e.Carrera != nil:
 		t = "Espero a que se cierre el paso."
 	case e.Detalle != "" && (e.Fase == Parando || e.Fase == Esperando || e.Fase == Preparando && e.Carrera == nil):
 		t = e.Detalle
+	case e.Detalle != "" && e.Fase == Examinando:
+		t += " Ahora: " + e.Detalle + "."
 	case e.Detalle != "" && e.Fase == Preparando:
 		t += " Ahora: " + e.Detalle + "."
 	}

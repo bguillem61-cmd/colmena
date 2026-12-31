@@ -21,15 +21,28 @@ type notaVista struct {
 	hasta time.Time
 }
 
-// notaParaCerrar es la nota con la que se cierran las cuentas de una semana. Si está aprobada y nadie da ya su fichero, se espera tanto como a los registros, y después se cierra como si no la hubiera. Todas las
-// puertas lo guardan desde que se anuncia: solo pasa si se pierden todas a la vez, y sin esto no volvería a cobrar nadie, ni esa semana ni las siguientes.
+// notaParaCerrar es la nota con la que se cierran las cuentas de una semana, y su mejora es la que se paga: la que dice, menos la que ya dijeron las anteriores. Si está aprobada y nadie da ya su fichero, se espera
+// tanto como a los registros, y después se cierra como si no la hubiera; con las anteriores, igual. Todas las puertas lo guardan desde que se anuncia: solo pasa si se pierden todas a la vez, y sin esto no volvería a
+// cobrar nadie, ni esa semana ni las siguientes.
 func (a *Asiento) notaParaCerrar(ctx context.Context, e uint32) (*notas.Aprobada, error) {
-	n, err := a.notaDe(ctx, e)
-	if errors.Is(err, notas.ErrSinFichero) && a.ahora().Unix() >= a.r.CuentasDesde(e)+diasRegistros*a.c.Red.Perfil.Dia {
-		a.reg.Warn("cierro una semana sin su nota: está aprobada y nadie da su fichero", "epoca", e, "error", err)
-		return nil, nil
+	de := func(ctx context.Context, w uint32) (*notas.Aprobada, error) {
+		n, err := a.notaDe(ctx, w)
+		if errors.Is(err, notas.ErrSinFichero) && a.ahora().Unix() >= a.esperoHasta(e) {
+			a.reg.Warn("cierro una semana sin contar una nota: está aprobada y nadie da su fichero", "epoca", e, "de_la", w, "error", err)
+			return nil, nil
+		}
+		return n, err
 	}
-	return n, err
+	n, err := de(ctx, e)
+	if err != nil || n == nil {
+		return nil, err
+	}
+	x := *n // la guardada dice lo que dice su fichero
+	x.Mejora, err = notas.SinLoYaDicho(ctx, n, de)
+	if err != nil {
+		return nil, err
+	}
+	return &x, nil
 }
 
 // notaDe busca la nota de una semana en el Registro. nil = no la hay. Para cerrar unas cuentas da siempre lo mismo: solo valen las aprobadas antes de que

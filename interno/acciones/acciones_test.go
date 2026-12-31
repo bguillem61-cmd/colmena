@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"colmena/interno/cadena"
+	"colmena/interno/carreras"
 	"colmena/interno/descarga"
 	"colmena/interno/notas"
 	"colmena/interno/perfil"
@@ -485,9 +486,9 @@ func TestUnPuestoCompruebaLaNota(t *testing.T) {
 	_, err := mesa(0).Firmar(ctx, accion(1, n))
 	falla(t, err, "la semana 1 no ha acabado")
 	ok(t, m.PonerHora(fin+dia))
-	sale = errors.New("salen 0 milésimas")
+	sale = fmt.Errorf("%w: salen 0 milésimas", carreras.ErrNota)
 	_, err = mesa(0).Firmar(ctx, accion(1, n))
-	falla(t, err, "la nota no sale al repetir la cuenta: salen 0 milésimas")
+	falla(t, err, "la nota no sale al repetir la cuenta: la nota no vale: salen 0 milésimas")
 	sale = nil
 	sin := mesa(1)
 	sin.c.Nota = nil

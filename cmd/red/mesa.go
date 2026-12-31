@@ -135,6 +135,7 @@ func correrMesa(ctx context.Context, args []string) error {
 	} else {
 		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
 		guia := guiaDe(*red, carpeta, reg)
+		go aprenderPuertas(ctx, guia)
 		if c.Buscador, _, err = buscadorDe(red, cruda, fijas, guia); err != nil {
 			return err
 		}

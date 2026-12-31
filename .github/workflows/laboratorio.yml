@@ -16,16 +16,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "servidor", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "sin-nosotros", "encadenar", "ataques"]') }}
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "servidor", "servidores-virtuales", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "sin-nosotros", "encadenar", "ataques", "apagon", "apagon-solo-puerta"]') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.que == 'apagon-despacio' && 200 || 60 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Herramientas
-        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "sin-nosotros", "ataques"]'), matrix.que)
+        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido') || startsWith(matrix.que, 'servidores-virtuales') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "ataques"]'), matrix.que)
         run: |
           f="$RUNNER_TEMP/f.tgz"  # fuera del repositorio: «codigo.sh» no empaqueta nada que no esté en su lista
           curl -fsSL -o "$f" https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz
@@ -76,8 +76,8 @@ jobs:
           ANVIL: anvil
         run: >
           ./pruebas/humo.sh --conservar --dir "$RUNNER_TEMP/recorrido" --reloj ensayo-cerrado
-          --modelo spec/manifiestos/prueba-qwen3-0.6b.json --nodos 2 --huecos 1
-          --dia 24 --campana despliegue/campanas/definitiva.json --recorta --intentos 1 --fichas 160
+          --modelo spec/manifiestos/prueba-qwen3-0.6b.json --nodos 2 --huecos 4
+          --dia 24 --campana despliegue/campanas/definitiva.json --recorta --intentos 2 --fichas 160
       - name: Perder dos servidores antes del primer pago y recuperar sus llaves
         if: matrix.que == 'recorrido-copia'
         env:
@@ -125,13 +125,38 @@ jobs:
         run: |
           (cd contratos && npm ci --ignore-scripts)
           python3 pruebas/ensayo_real.py --simulacion --averias --rescate --si --dir "$RUNNER_TEMP/recorrido"
+      - name: El día de la apertura, con los ajustes definitivos y una cadena de mentira
+        if: matrix.que == 'recorrido-apertura'
+        env:
+          ANVIL: anvil
+        run: python3 pruebas/dia_de_la_apertura.py --conservar --dir "$RUNNER_TEMP/recorrido"
       - name: Un servidor de verdad, encendido y actualizado con órdenes firmadas
         if: matrix.que == 'servidor'
         run: |
           go build -trimpath -o "$RUNNER_TEMP/red" ./cmd/red
           sudo DESECHABLE=si pruebas/servidor_real.sh "$RUNNER_TEMP/red"
+      - name: Los servidores en máquinas virtuales, con el primer arranque de verdad
+        if: startsWith(matrix.que, 'servidores-virtuales')
+        env:
+          SOLO: ${{ matrix.que == 'servidores-virtuales-uno' && '--solo b' || matrix.que == 'servidores-virtuales-sin-sync' && '--solo c --quita sync' || matrix.que == 'servidores-virtuales-sin-c' && '--sin-c 25' || '' }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils dnsmasq-base
+          go build -trimpath -ldflags "-s -w -X main.version=0.1.0-rc1" -o "$RUNNER_TEMP/red" ./cmd/red
+          GOBIN="$RUNNER_TEMP" go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3
+          sudo mkdir -p /mnt/virtuales && df -h / /mnt && free -m
+          sudo env "PATH=$PATH" DESECHABLE=si RED="$RUNNER_TEMP/red" PEBBLE="$RUNNER_TEMP/pebble" python3 pruebas/servidores_virtuales.py --dir /mnt/virtuales/prueba $SOLO
+      - name: Mirar desde aquí una red en marcha
+        if: matrix.que == 'mira-red'
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/red" ./cmd/red
+          python3 pruebas/mira_red.py "$(python3 -c 'import json; print(json.load(open("herramientas/versiones.json"))["fuentes"][0].rsplit("/", 2)[0])')/ordenes-prueba/orden.json" "$RUNNER_TEMP/red"
+      - name: Lo que ha quedado escrito
+        if: always() && startsWith(matrix.que, 'servidores-virtuales')
+        run: |
+          mkdir -p "$RUNNER_TEMP/recorrido"
+          sudo find /mnt/virtuales/prueba -maxdepth 1 \( -name '*.log' -o -name '*.txt' \) -exec cp {} "$RUNNER_TEMP/recorrido/" \; && sudo chown -R "$USER" "$RUNNER_TEMP/recorrido"
       - name: Los Python con los que se enseña
-        if: startsWith(matrix.que, 'mejora') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "sin-nosotros", "encadenar", "ataques"]'), matrix.que)
+        if: startsWith(matrix.que, 'mejora') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "nota-sola", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
         run: |
           pruebas/largas/prepara.sh entrenar grande gimnasio
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -149,7 +174,7 @@ jobs:
             mejora-demas) for d in premios/pruebas abierto/pruebas abierto/pruebas_medida proxima/pruebas pruebas; do $gra -m pytest -q "$d"; done; $ent -m pytest -q veredicto/pruebas;;
           esac
       - name: Carreras, premios y mejoras, de principio a fin
-        if: contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "sin-nosotros", "encadenar", "ataques"]'), matrix.que)
+        if: contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
         env:
           ANVIL: anvil
           QUE: ${{ matrix.que }}
@@ -162,7 +187,11 @@ jobs:
             ensenar) $ent pruebas/ensenar.py --dir "$SITIO";;
             semana-ensenada) $ent pruebas/semana_ensenada.py --oficial --conservar --dir "$SITIO";;
             mejora-semanal) $ent pruebas/mejora_semanal.py --conservar --dir "$SITIO";;
+            nota-sola) $ent pruebas/nota_sola.py --conservar --dir "$SITIO";;
             sin-nosotros) $ent pruebas/sin_nosotros.py --conservar --dir "$SITIO";;
+            apagon) $ent pruebas/apagon.py --conservar --dir "$SITIO";;
+            apagon-solo-puerta) $ent pruebas/apagon.py --solo-puerta --conservar --dir "$SITIO";;
+            apagon-despacio) $ent pruebas/apagon.py --solo-puerta --dia 48 --conservar --dir "$SITIO";; # con los plazos de la prueba en máquinas de verdad: más de dos horas
             encadenar) $gra pruebas/encadenar.py --casos 20000; $gra pruebas/diferencial.py carreras 20000 7;;
             ataques) mkdir -p "$SITIO"; set -o pipefail; pruebas/ataques-31/correr.sh 2>&1 | tee "$SITIO/ataques.log";;
           esac
@@ -171,6 +200,7 @@ jobs:
         with:
           name: ${{ matrix.que }}
           path: |
-            ${{ runner.temp }}/recorrido/*.log
+            ${{ runner.temp }}/recorrido/**/*.log
+            ${{ runner.temp }}/recorrido/*.txt
             ${{ runner.temp }}/recorrido/*.png
           if-no-files-found: ignore
