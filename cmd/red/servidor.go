@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -383,7 +384,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 		}
 	}
 	cp := puerta.Config{Modelo: func() string { return modeloDeAhora(s.vig) }, Red: o.red, Clave: s.claves.Puerta, Version: version, Ficheros: append(slices.Clone(o.ficheros), base), Guardar: guardar, Web: http.FS(dist), WebDisco: disco,
-		Semanas: s.cadena.Semanas, Sillas: s.sil, Registro: s.reg, Diario: s.diario.lineas, Administradores: o.administradores, Responsable: o.responsable, Pais: o.pais}
+		Semanas: s.cadena.Semanas, Sillas: s.sil, Registro: s.reg, Diario: s.diario.lineas, Maquina: maquinaDe(o.datos), Administradores: o.administradores, Responsable: o.responsable, Pais: o.pais}
 	if !o.sinRecargas {
 		cp.Recargas = &puerta.ConfigRecargas{Cadena: s.cadena, Moneda: s.cadena.paraRecargar, Comision: s.comisionLibre}
 	}
@@ -450,6 +451,31 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	}
 	s.mux.Handle("/", s.puerta.Rutas())
 	return s, nil
+}
+
+// maquinaDe dice, en megas, qué disco y qué memoria tiene y le queda a este ordenador. A un servidor no se puede entrar: es la forma de verlo.
+func maquinaDe(datos string) func() any {
+	return func() any {
+		m := map[string]uint64{}
+		if n, err := descarga.Total(datos); err == nil {
+			m["disco"] = n >> 20
+		}
+		if n, err := descarga.Libre(datos); err == nil {
+			m["disco_libre"] = n >> 20
+		}
+		b, _ := os.ReadFile("/proc/meminfo") // solo en Linux, que es lo que llevan los servidores
+		for l := range strings.Lines(string(b)) {
+			c := strings.Fields(l)
+			if len(c) < 2 {
+				continue
+			}
+			nombre, es := map[string]string{"MemTotal:": "memoria", "MemAvailable:": "memoria_libre", "SwapTotal:": "aparte", "SwapFree:": "aparte_libre"}[c[0]]
+			if n, err := strconv.ParseUint(c[1], 10, 64); es && err == nil {
+				m[nombre] = n >> 10
+			}
+		}
+		return m
+	}
 }
 
 func contieneDir(l []string, k *ecdsa.PrivateKey) bool {

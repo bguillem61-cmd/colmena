@@ -680,6 +680,35 @@ class Nube(unittest.TestCase):
                 nube.precio()
             self.assertIn("ya no ofrece q", str(x.exception))
 
+    def test_agrandar_un_servidor_con_la_red_en_marcha(self):
+        """El tope de gasto no lo impide sin decir qué hay que cambiar; y el plan nuevo queda apuntado, o la próxima vez que se cree uno saldría mal la cuenta."""
+        self.addCleanup(mock.patch.stopall)
+        f = TMP / "conf-agranda.json"
+        c = {"servidores": {"a": {"empresa": "ovh", "plan": "o"}, "b": {"empresa": "linode", "plan": "chico"}}, "tope_mes": 40}
+        f.write_text(json.dumps(c))
+        pedido, reloj = [], [0]
+        mock.patch.object(nube, "RUTA_CONF", f).start()
+        mock.patch.object(nube.Ovh, "precios", lambda s: {"o": 30}).start()
+        mock.patch.object(nube.Linode, "precios", lambda s: {"chico": 5, "medio": 10, "grande": 24.5}).start()
+        mock.patch.object(nube, "pedir", lambda *a: pedido.append(a)).start()
+        mock.patch.object(nube.time, "time", lambda: reloj[0]).start()
+        mock.patch.object(nube.time, "sleep", lambda s: reloj.__setitem__(0, reloj[0] + s)).start()
+        mock.patch.object(nube, "contesta", lambda u: not 20 <= reloj[0] < 90).start()  # se para a los 20 segundos y vuelve a los 90
+        mock.patch.object(nube, "leer", lambda: {i: {"empresa": s["empresa"], "id": i, "ip": "192.0.2.1"} for i, s in c["servidores"].items()}).start()
+
+        def manda(*a):
+            with mock.patch.object(nube, "CONF", json.loads(f.read_text())), mock.patch.object(sys, "argv", ["nube.py", "agrandar", *a]), contextlib.redirect_stdout(io.StringIO()) as s:
+                nube.main()
+            return s.getvalue()
+        for a, dice in ((("b", "grande"), "pon «tope_mes»: 55"), (("b", "ninguno"), "ya no ofrece ninguno"), (("a", "medio"), "en ovh no se hace con una orden"), (("b",), "uso:")):
+            with self.assertRaises(SystemExit) as x:
+                manda(*a)
+            self.assertIn(dice, str(x.exception))
+        self.assertEqual((pedido, json.loads(f.read_text())), ([], c))
+        self.assertIn("ha estado 70 s sin contestar", manda("b", "medio"))
+        self.assertEqual(pedido, [("POST", nube.Linode.base + "/b/resize", {"type": "medio", "migration_type": "warm", "allow_auto_disk_resize": True})])
+        self.assertEqual(json.loads(f.read_text())["servidores"]["b"]["plan"], "medio")
+
     def test_un_servidor_comprado_a_mano(self):
         """En OVH no hay orden que lo cree: se da una línea para pegar, y lleva dentro el mismo primer arranque que los demás."""
         self.addCleanup(mock.patch.stopall)

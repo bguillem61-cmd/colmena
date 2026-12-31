@@ -208,4 +208,4 @@ def test_en_cualquier_ordenador_salen_las_mismas_preguntas():
     por = {}
     for i, x in enumerate(q):
         por.setdefault(i // 100, hashlib.sha256()).update(json.dumps(x, sort_keys=True, ensure_ascii=False).encode())
-    assert len(q) == 1500 and hashlib.sha256(json.dumps(q, sort_keys=True, ensure_ascii=False).encode()).hexdigest() == "036eb7cb743dad5d8697fc79748ad033de285fbede1d99f4b97866946cbd6bca", {k: h.hexdigest()[:8] for k, h in por.items()}
+    assert len(q) == 1500 and hashlib.sha256(json.dumps(q, sort_keys=True, ensure_ascii=False).encode()).hexdigest() == "036eb7cb743dad5d8697fc79748ad033de285fbede1d99f4b97866946cbd6bca", str({k: h.hexdigest()[:8] for k, h in por.items()})

@@ -473,8 +473,13 @@ func (p *Puerta) Diagnostico() map[string]any {
 	if p.c.Diario != nil {
 		diario = p.c.Diario()
 	}
+	var maquina any
+	if p.c.Maquina != nil {
+		maquina = p.c.Maquina()
+	}
 	return map[string]any{
-		"dir": p.dir, "version": p.c.Version, "go": runtime.Version(), "ahora_ms": ahora.UnixMilli(),
+		"maquina": maquina,
+		"dir":     p.dir, "version": p.c.Version, "go": runtime.Version(), "ahora_ms": ahora.UnixMilli(),
 		"en_marcha_s": int(ahora.Sub(p.desde).Seconds()), "gorrutinas": runtime.NumGoroutine(),
 		"memoria": map[string]uint64{"en_uso": m.HeapInuse, "pedida": m.Sys},
 		"sondeos": p.sondeos.Load(), "sin_probar": p.sinProbar.Load(), "flujos": p.flujos.Load(),

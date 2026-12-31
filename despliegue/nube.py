@@ -13,6 +13,7 @@ entorno en cada petición. El estado (con los códigos de un solo uso) se guarda
   nube.py copia   ID                 lee la copia cerrada de las llaves de sus puestos
   nube.py apagar | encender | borrar ID
   nube.py reiniciar ID               lo apaga del todo, lo enciende y mira desde fuera que vuelve a contestar
+  nube.py agrandar ID PLAN           lo pasa a un plan con más disco, sin perder nada: está parado uno o dos minutos. No se puede volver atrás
 """
 import base64, gzip, hashlib, hmac, ipaddress, json, os, pathlib, re, secrets, ssl, sys, time, urllib.error, urllib.request
 
@@ -64,6 +65,7 @@ class Vultr:
         return (x["main_ip"] if x["main_ip"] != "0.0.0.0" else ""), x["power_status"]
 
     def precios(s): return {x["id"]: x["monthly_cost"] for x in pedir("GET", "https://api.vultr.com/v2/plans?per_page=500")["plans"]}
+    def agrandar(s, i, plan): pedir("PATCH", f"{s.base}/{i}", {"plan": plan})
     def apagar(s, i): pedir("POST", f"{s.base}/halt", {"instance_ids": [i]})
     def encender(s, i): pedir("POST", f"{s.base}/{i}/start")
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
@@ -85,6 +87,7 @@ class Linode:
         return (x["ipv4"] or [""])[0], x["status"]
 
     def precios(s): return {x["id"]: x["price"]["monthly"] for x in pedir("GET", "https://api.linode.com/v4/linode/types?page_size=200")["data"]}
+    def agrandar(s, i, plan): pedir("POST", f"{s.base}/{i}/resize", {"type": plan, "migration_type": "warm", "allow_auto_disk_resize": True})
     def apagar(s, i): pedir("POST", f"{s.base}/{i}/shutdown", {})
     def encender(s, i): pedir("POST", f"{s.base}/{i}/boot", {})
     def borrar(s, i): pedir("DELETE", f"{s.base}/{i}")
@@ -264,9 +267,28 @@ def reiniciar(i, s):
     esperar(f"{i} no contesta desde fuera tras reiniciarse", 600, lambda: any(contesta("https://" + n) for n in nombres(s["ip"])))
 
 
+def agrandar(i, s, plan):
+    """Un disco mayor cuando se queda corto, con la red en marcha. Al volver a encenderse, el sistema ocupa el sitio nuevo él solo."""
+    emp = EMPRESAS[s["empresa"]]
+    if not hasattr(emp, "agrandar"):
+        sys.exit(f"en {s['empresa']} no se hace con una orden: o en su página, o se pasan sus puestos a otro servidor (PASOS.md, «De tres servidores a cinco»)")
+    CONF["servidores"][i]["plan"] = plan
+    precio()  # con el plan nuevo: si no existe o pasa del tope, no se toca nada
+    emp.agrandar(s["id"], plan)
+    t, dentro = time.time(), lambda: any(contesta("https://" + n) for n in nombres(s["ip"]))
+    print("pedido: seguirá contestando hasta que la empresa lo pare para cambiarlo", flush=True)
+    esperar(f"{i} no se para: mira en la página de la empresa si está cambiándolo", 3600, lambda: not dentro())
+    parado = time.time()
+    esperar(f"{i} no contesta desde fuera después de agrandarlo", 1800, dentro)
+    c = json.loads(RUTA_CONF.read_text())
+    c["servidores"][i]["plan"] = plan
+    RUTA_CONF.write_text(json.dumps(c, indent=1, ensure_ascii=False) + "\n")
+    print(f"{i} es ahora {plan}: ha tardado {time.time() - t:.0f} s y ha estado {time.time() - parado:.0f} s sin contestar. Apuntado en {RUTA_CONF.name}")
+
+
 def precio():
     """Lo que cuestan al mes todos los servidores, leído ahora de cada empresa. Sin impuestos. Si pasa del tope que aceptó la dueña,
-    no se crea ninguno."""
+    no se crea ni se agranda ninguno."""
     total, tablas = 0, {}
     for i, c in CONF["servidores"].items():
         tablas[c["empresa"]] = tablas.get(c["empresa"]) or EMPRESAS[c["empresa"]].precios()
@@ -276,11 +298,11 @@ def precio():
         print(f"{i}: {c['empresa']} {c['plan']}, {tablas[c['empresa']][c['plan']]:.2f} $ al mes")
     print(f"total: {total:.2f} $ al mes, sin impuestos. Tope: {CONF['tope_mes']} $")
     if total > CONF["tope_mes"]:
-        sys.exit("pasa del tope que aceptó la dueña («tope_mes» en servidores.json): no se crea nada")
+        sys.exit(f"pasa del tope que aceptó la dueña, y por eso no se crea ni se cambia nada. Si está de acuerdo con pagar {total:.2f} $ al mes, pon «tope_mes»: {int(total) + 1} en servidores.json y repite la orden")
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("precio", "texto", "crear", "ip", "estado", "alta", "copia", "apagar", "encender", "reiniciar", "borrar"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("precio", "texto", "crear", "ip", "estado", "alta", "copia", "apagar", "encender", "reiniciar", "agrandar", "borrar"):
         sys.exit(__doc__)
     orden, ids = sys.argv[1], [x for x in sys.argv[2:] if x != "--sin-llaves"]
     e = leer()
@@ -300,6 +322,10 @@ def main():
         e[ids[0]]["ip"] = ids[1]
         guardar(e)
         return print(ids[0], "está en", ids[1])
+    if orden == "agrandar":
+        if len(ids) != 2 or ids[0] not in e or ids[0] not in CONF["servidores"]:
+            sys.exit("uso: nube.py agrandar ID PLAN, con un servidor ya creado y un plan de su empresa (PASOS.md, «Cuando se queda corto el disco»)")
+        return agrandar(ids[0], e[ids[0]], ids[1])
     if len(ids) != 1 or ids[0] not in CONF["servidores"]:
         sys.exit("di qué servidor: " + ", ".join(CONF["servidores"]))
     i = ids[0]

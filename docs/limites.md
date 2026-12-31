@@ -205,10 +205,11 @@ cualquiera:
 - Solo se puede desde Linux y con una tarjeta de NVIDIA de 24 GB ([qué hace falta](ensenar.md)). Con las de 12 GB va diez veces más lento, y está apagado.
 - Hasta hoy solo han enseñado ordenadores alquilados por nosotros, nunca gente que no se conoce. Con la IA grande, seis a la vez como mucho.
 - **Cien ordenadores a la vez lo hemos probado por internet, pero con una IA diminuta.** El programa, los servidores y los contratos eran los de verdad; la cadena, nuestra. A los 22 minutos había 98
-  dentro a la vez. De 2.071 entregas no llegó tarde ninguna, y se pagó a 99 cuentas. Cortamos de golpe 33 ordenadores y después la mesa que mandaba: otra tomó el mando a los 33
-  segundos y no se perdió ninguna entrega. Lo que no hemos medido es cuánto pesan cien con la IA grande: ahí cada entrega ocupa 19 MB.
-- **Cuando empieza una carrera, la gente nueva entra poco a poco:** ocho carteras nuevas en cada paso, que dura 15 minutos. Si llegan cien a la vez, los últimos esperan algo más de dos horas (calculado). El
-  programa dice que está esperando su turno.
+  dentro a la vez unos 28 minutos, y luego doscientos, solo tres. De 2.071 entregas no llegó tarde ninguna, y una semana se pagó a 99 cuentas. Apagamos de golpe 33 y después la mesa que mandaba: otra tomó el mando a los 33
+  segundos y los demás no perdieron ninguna entrega. Con entregas de 19 MB, que es lo que pesan con la IA grande, lo hemos medido con 17 equipos.
+- **El primer día puede tocarte esperar.** En cada paso de 15 minutos entran ocho ordenadores nuevos como mucho y, desde que hay 16 con trabajo comprobado, la mitad de los que
+  haya. Si llegan cien a la vez a una carrera recién abierta, los últimos esperan unas dos horas (calculado). Mientras, el programa dice que espera su turno. Pasa en cada carrera nueva.
+- En las dos primeras horas y media de una carrera, si se apaga la mesa que manda, elegir a otra tarda unos 45 minutos (calculado).
 - El 31 de diciembre de 2026, en dos redes de prueba en Arbitrum One, con los contratos definitivos y monedas que no valen nada, enseñaron, se repasaron y
   cobraron ordenadores en varios países. A dos tramposos los echó la red sola y no cobraron: uno se inventaba las respuestas, y otro, lo aprendido. Otros servidores
   rehicieron las cuentas desde cero y les salió lo mismo. En esas redes un «día» duraba 90 segundos o menos: con días de verdad no lo hemos visto nunca. Siete semanas con los plazos de verdad solo las hemos probado en simulación, con un reloj acelerado.
@@ -264,7 +265,8 @@ cualquiera:
 - Se paga por lo que la IA escribe en los ejercicios que enseñan algo. Eso premia alargar las respuestas, mientras el repaso no lo note.
 - Quien repasa podría copiar lo que ya está publicado en vez de rehacerlo, y dos personas de acuerdo podrían avalarse si el sorteo las
   junta. Con pocos equipos es más fácil.
-- Si en una semana nadie repasa nada tuyo, no cobras por enseñar esa semana. Lo primero que entregas siempre le toca a alguien, si hay alguien más enseñando.
+- Si en una semana nadie repasa nada tuyo, no cobras por enseñar esa semana. Lo primero que entregas siempre le toca a alguien, si hay alguien más enseñando. Pero
+  tiene que hacerlo antes de unas tres horas (calculado): al principio, con pocos equipos, puede no haber nadie.
 - De lo que nadie te ha repasado se paga como mucho tanto como lo que sí. Mientras haya más gente enseñando no se nota: al que haría pasar de ahí le toca repaso
   seguro, y se cobra todo. Si te quedas a solas, lo demás no se paga.
 - A quien se inventa una entrega lo pillan una de cada dos veces, y entonces pierde todo lo de la semana. Si cuela, cobra como mucho el doble de lo que hizo de
@@ -323,7 +325,10 @@ cualquiera:
     1,6 veces. Con 10 de cada 100, inventar ya no compensa.
 - Quien lleva una puerta de entrada ve pasar los repasos y podría copiar uno en vez de hacer el suyo.
 - Una avalancha de ordenadores nuevos puede dejar sin sitio, durante un rato, a otros nuevos. A quien ya tiene trabajo
-  pagado se le guarda el suyo.
+  pagado se le guarda el suyo. **Hasta que se paga la primera semana, hacia el día 40, todos son nuevos:** una avalancha puede dejar entonces
+  a los demás sin sitio en muchos turnos.
+- Los servidores pequeños tienen poco disco. Con 25 GB caben hasta ese primer pago unos 30 ordenadores encendidos sin parar (calculado); con más, rechazan
+  parte del trabajo hasta que se les ponga un disco mayor. La página «Estado» lo avisa.
 - Una persona con paciencia y varias identidades puede llegar a ocupar varios puestos. No necesita trabajar más que todos los demás
   juntos: basta con que cada una de sus cuentas gane un poco más que la mayor de las otras. Con 60 personas iguales, siete cuentas algo
   mayores son el 10 % del trabajo. Con 600, el 1,2 % (calculado). Con siete puestos decidiría quién cobra, y solo la podría sacar una
@@ -340,7 +345,7 @@ cualquiera:
   - Si la carrera de la semana acaba antes de tiempo, un puesto malo puede abrir la siguiente con cuentas suyas. Parece un relevo normal.
   - Lo aprendido justo antes de que cambie la IA de todos se puede pagar dos veces. Pasa como mucho una vez en cada cambio.
 - Con pocas direcciones de internet y sin firmar nada ya casi no se frenan las mesas. En una prueba dentro de un solo ordenador, con trece direcciones se
-  cerraba al menos el 87 % de los pasos de siempre, y con cien, al menos el 78 %. Antes, con trece, en el peor caso se quedaba en el 19 %. Quien llene del
+  cerraba, en el peor caso, entre el 74 y el 87 % de los pasos de siempre, según el ordenador; y con cien, entre el 70 y el 78 %. Antes, con trece, en el peor caso se quedaba en el 19 %. Quien llene del
   todo la línea de internet de una mesa sí la deja parada, como a cualquier servidor. Entonces los equipos eligen a otra.
 - Queda abierto: quien hace la mayoría del trabajo de una carrera pequeña puede echar a los honrados. En una prueba lo consiguieron cinco cuentas contra dos.
   Pedir más votos para echar no lo arregla, porque casi todos los votos son suyos. Quien queda fuera pierde lo de esa semana, y puede entrar en la carrera siguiente.

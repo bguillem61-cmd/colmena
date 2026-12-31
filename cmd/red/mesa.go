@@ -160,9 +160,11 @@ func correrMesa(ctx context.Context, args []string) error {
 		if red == nil {
 			c.Serie, err = serieSinRed()
 		} else {
-			vig := nuevoSeguidorDe(*red, carpeta, reg)
+			// Con las puertas que están vivas, y no solo las de red.json: si no contesta ninguna de esas, se abriría con la IA de antes.
+			amplia := conMasPuertas(ctx, *red, guiaDe(*red, carpeta, reg))
+			vig := nuevoSeguidorDe(amplia, carpeta, reg)
 			mirarModelos(ctx, vig, reg)
-			c.Serie, err = serieDe(ctx, *red, vig, traerDe(*red, carpeta, reg), puertasSabidas(*red, carpeta, reg))
+			c.Serie, err = serieDe(ctx, amplia, vig, traerDe(amplia, carpeta, reg), puertasSabidas(amplia, carpeta, reg))
 		}
 		if err != nil {
 			return err
