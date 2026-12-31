@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c2",
-   "numero": 1798677687,
-   "modo": "ya",
-   "orden": "export PIDE=98677686544; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash /w/verdad/prepara.sh 2>&1 | tail -4' 280; python3 -c 'print(\"hecho 98677686544\")'",
-   "paquete": "mandos/c2-1798677687.tgz",
-   "sha": "4df81ce423f160547ee43c5a654da2c9e8c6a4f83f3b911594ae42d9d1e7832d",
-   "firma": "6d904e01caab536ea0a30f155b95a1383713e8a7fbcabd6941437baa43522a50"
-  },
-  {
-   "nombre": "c2",
    "numero": 1798678942,
    "modo": "ya",
    "orden": "export PIDE=98678939200; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para; python3 maquina.py sh 'mkdir -p /w/pesos; for f in $(find /w/pc /w/ensena/modelos /w/datos -name '\"'\"'*.gguf'\"'\"' -size +30M 2>/dev/null); do n=$(basename $f | tr A-Z a-z); n=${n/qwen3.6-35b-a3b-ud-/qwen3.6-35b-a3b-}; [ -f /w/pesos/$n ] || ln $f /w/pesos/$n; done; ls -la /w/pesos | tail -3; df -h /w | tail -1'; python3 -c 'print(\"hecho 98678939200\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c2-1798679266.tgz",
    "sha": "64db8af7f286cbe573bb41050dc48bf2c3363b522ea3532931c3d3981c348aa7",
    "firma": "be33b12568a61c48b1b1e5d6ebe0f73b9c7335c32494e31d69d54d4e7088f492"
+  },
+  {
+   "nombre": "c2",
+   "numero": 1798679344,
+   "modo": "ya",
+   "orden": "export PIDE=98679343968; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/pantalla; ls -la *.png; python3 -c \"print(1)\"' 20; python3 -c 'print(\"hecho 98679343968\")'",
+   "paquete": "mandos/c2-1798679344.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "139bb058b1c3dc7af0da4606becbad66dfe0fd86fa34bbefa24b771680d57d94"
   }
  ]
 }
