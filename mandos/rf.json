@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798709671,
-   "modo": "ya",
-   "orden": "export PIDE=98709668217; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d carteras ] && cp -r carteras /w/; ls /w/red /w/pesos'; python3 -c 'print(\"hecho 98709668217\")'",
-   "paquete": "mandos/rf-1798709671.tgz",
-   "sha": "08fa1824f976db437f1e7819f00a7b4e0e01f85b9a01ad0de04678ed7724e8dc",
-   "firma": "e936c6b1712fc58d0c7821a6fde772efbfd349a57c93ff5fefe3f1bbc75cbb52"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798709737,
    "modo": "ya",
    "orden": "export PIDE=98709736740; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh '[ -d /w/pesos ] && for d in /w/puerta; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done'; python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://1-34-114-64.sslip.io:62120 --anunciar p62120.1-34-114-64.sslip.io --cartera /w/carteras/g1,/w/carteras/g2,/w/carteras/g3,/w/carteras/g4,/w/carteras/g5,/w/carteras/g6 --pedir-sillas --sin-carreras --mejoras-solas si --responsable Vecino --contacto vecino@local --pais PL ; python3 -c 'print(\"hecho 98709736740\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798709847.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "49957a8f5e3facdfb32db860632415fe25aee46b40cb0df3738da0609466912f"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798709915,
+   "modo": "ya",
+   "orden": "export PIDE=98709912507; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/puerta.log | cut -c1-300; echo == ensena; tail -2 /w/r/verdad/ensena.log | cut -c1-200'; python3 -c 'print(\"hecho 98709912507\")'",
+   "paquete": "mandos/rf-1798709915.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "7f3c1dce8049f785bf4139494b143977f3138b946681f83392558ae17fbb2d7a"
   }
  ]
 }
