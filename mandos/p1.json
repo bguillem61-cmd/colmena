@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "p1",
-   "numero": 1798683103,
-   "modo": "ya",
-   "orden": "export PIDE=98683098900; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/ensena/registro.txt | cut -c1-250; tail -c 1200 /w/ensena/ensenar/registro.txt | tr \"\\r\" \"\\n\" | tail -7 | cut -c1-250; nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader; date -u' 25; python3 -c 'print(\"hecho 98683098900\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "4182f540cd24a674a43c827c1ace04e617bd327b8a029aedaa073810d579c118"
-  },
-  {
-   "nombre": "p1",
    "numero": 1798683197,
    "modo": "ya",
    "orden": "export PIDE=98683192511; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata tramposo ensena; python3 -c 'print(\"hecho 98683192511\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "0888aae19959d2716424b312656817e9bace4eff0635f6d22c5148c25f120180"
+  },
+  {
+   "nombre": "p1",
+   "numero": 1798683498,
+   "modo": "ya",
+   "orden": "export PIDE=98683493863; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -c 900 /w/ensena/ensenar/registro.txt | tr \"\\r\" \"\\n\" | tail -3 | cut -c1-250; date -u' 25; python3 -c 'print(\"hecho 98683493863\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "cc58c086deb85eff2d8ab635d45c5ad68cb853a22db71b01525e69039cac9875"
   }
  ]
 }
