@@ -281,7 +281,7 @@ func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
 	}
 	var fallos []error
 	for _, x := range l.Carreras[:min(len(l.Carreras), 4*max(g.l.Carreras, 1))] {
-		if !reID.MatchString(x.ID) || solo != "" && x.ID != solo {
+		if !reID.MatchString(x.ID) || solo != "" && x.ID != solo || solo == "" && g.sobraPedir(x) {
 			continue
 		}
 		if err := g.copiar(ctx, fuente{g: g, http: h, base: base + "/v1/carrera/" + x.ID}, x.ID); err != nil && !errors.Is(err, errNoInteresa) {
@@ -289,6 +289,29 @@ func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
 		}
 	}
 	return errors.Join(fallos...)
+}
+
+// sobraPedir dice si de una carrera ya está aquí todo lo que otro dice que tiene: su cadena, hasta ese apunte, y lo que escribieron los equipos. En cada vuelta se pregunta a muchos, y casi siempre es así.
+func (g *Guarda) sobraPedir(x EnLista) bool {
+	k := g.carrera(x.ID)
+	if k == nil || !k.mu.TryLock() { // la está copiando otro ahora mismo
+		return k != nil
+	}
+	defer k.mu.Unlock()
+	r := k.registros()
+	_, esta := r.Hasta(x.Ultimo)
+	return esta && k.completa() && g.revisado(k, r) == len(r.Cadena)
+}
+
+// revisado dice de cuántos apuntes de esa cadena ya se sabe que no falta nada.
+func (g *Guarda) revisado(k *carrera, r *premios.Registros) int {
+	g.mu.Lock()
+	v, igual := k.tiene.reg, k.tiene.cuando == g.pide
+	g.mu.Unlock()
+	if v == nil || !igual || len(v.Cadena) > len(r.Cadena) || r.Cadena[len(v.Cadena)-1] != v.Cadena[len(v.Cadena)-1] {
+		return 0
+	}
+	return len(v.Cadena)
 }
 
 // copiar trae de un sitio lo que falta de una carrera: la que tenga, o la que se diga. De una que no se conoce se mira antes su primer apunte: de quién sea
@@ -618,7 +641,14 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 	var quiero []premios.Escrito
 	cuando := map[string]int64{}
 	r := k.registros()
+	g.mu.Lock()
+	pide := g.pide
+	g.mu.Unlock()
+	desde := g.revisado(k, r)
 	for i, e := range r.Cadena {
+		if i < desde {
+			continue
+		}
 		if g.guarda(k, e.Ms) {
 			for _, x := range (&premios.Registros{Conf: r.Conf, Cadena: r.Cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1) {
 				quiero, cuando[x.Fichero] = append(quiero, x), e.Ms
@@ -657,6 +687,11 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 		}
 		g.mu.Lock()
 		g.ocupa += int64(len(b))
+		g.mu.Unlock()
+	}
+	if fallos == 0 {
+		g.mu.Lock()
+		k.tiene = tenido{r, pide}
 		g.mu.Unlock()
 	}
 	return nil

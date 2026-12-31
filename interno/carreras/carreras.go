@@ -112,6 +112,13 @@ type carrera struct {
 	malas  map[string]error   // semanas que no cuadran: no se comprueban otra vez
 
 	juzgadas map[string]bool // ramas peores que la de aquí, ya miradas; con mu
+	tiene    tenido          // con Guarda.mu
+}
+
+// tenido recuerda hasta dónde se miró que no falte nada de lo que escribieron los equipos. Son decenas de miles de ficheros: en un servidor pequeño no se pueden repasar todos a cada vuelta y con cada sitio.
+type tenido struct {
+	reg    *premios.Registros // la cadena que había: si crece se mira solo lo nuevo, y si cambia de rama, todo
+	cuando int                // Guarda.pide de entonces: si cambia lo que hay que guardar, se mira todo
 }
 
 type hito struct {
@@ -131,6 +138,7 @@ type Guarda struct {
 	por    map[string]*carrera
 	hacen  map[int]Necesidad // quiénes las necesitan, y para qué
 	turno  int
+	pide   int // sube cada vez que puede hacer falta algo que antes no: alguien más usa los registros, o vuelve a haber sitio
 	ocupa  int64
 	ultima time.Time
 	vuelta sync.Mutex
@@ -263,6 +271,7 @@ func (g *Guarda) Necesita(x Necesidad) (quitar func()) {
 	g.turno++
 	n := g.turno
 	g.hacen[n] = x
+	g.pide++
 	return func() {
 		g.mu.Lock()
 		defer g.mu.Unlock()
@@ -333,15 +342,19 @@ func (g *Guarda) verSitio() {
 	if g.prestado() { // aquí no hay prisa: hacerHueco va quitando lo más nuevo, y cuando se paga lo más viejo vuelve a haber sitio
 		g.mu.Lock()
 		defer g.mu.Unlock()
-		if g.ocupa < g.l.Prestado/10*7 {
+		if g.techo != 0 && g.ocupa < g.l.Prestado/10*7 {
 			g.techo = 0
+			g.pide++
 		}
 		return
 	}
 	libre, err := descarga.Libre(g.c.Dir)
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.techo = 0
+	if g.techo != 0 {
+		g.techo = 0
+		g.pide++
+	}
 	poco := g.l.Total > 0 && g.ocupa > g.l.Total/10*9 || err == nil && g.l.Libre > 0 && int64(min(libre, 1<<62)) < g.l.Libre/2*3
 	if poco && !g.apurada {
 		g.apurada = true
@@ -465,6 +478,9 @@ func (g *Guarda) Semana(ctx context.Context, id, ultimo string, desde, hasta int
 		return nil, fmt.Errorf("%w: no están la ficha del modelo o los ejercicios", premios.ErrFaltan)
 	}
 	if f := k.faltan(r.Escritos(desde, hasta)); len(f) > 0 {
+		g.mu.Lock()
+		k.tiene = tenido{} // aunque se creyera que estaba todo: que se vuelva a buscar
+		g.mu.Unlock()
 		return nil, fmt.Errorf("%w: de lo que escribieron los equipos faltan %d ficheros", premios.ErrFaltan, len(f))
 	}
 	select {

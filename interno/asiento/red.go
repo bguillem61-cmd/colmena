@@ -163,16 +163,31 @@ type marcha struct {
 	mu    sync.Mutex
 	bien  [tipos.NumPuestos]time.Time
 	fallo [tipos.NumPuestos]string
+	mudo  [tipos.NumPuestos]time.Time // cuándo no contestó por última vez; cero si después contestó
+}
+
+// errCallado: no se le ha llegado a preguntar, porque acaba de no contestar.
+var errCallado = errors.New("ese puesto acaba de no contestar")
+
+// callado dice si un puesto no ha contestado hace menos de d. Una máquina que ya no existe no rechaza a nadie: no contesta, y cada cosa que se le pida espera el plazo entero. Cuando se le van a pedir muchas
+// seguidas, con una basta.
+func (m *marcha) callado(i int, ahora time.Time, d time.Duration) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return !m.mudo[i].IsZero() && ahora.Sub(m.mudo[i]) < d
 }
 
 func (m *marcha) visto(i int, err error, ahora time.Time) {
+	if errors.Is(err, errCallado) {
+		return
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var r *Rechazo
 	if err == nil || errors.As(err, &r) && r.Estado < 500 {
-		m.bien[i], m.fallo[i] = ahora, ""
+		m.bien[i], m.fallo[i], m.mudo[i] = ahora, "", time.Time{}
 	} else {
-		m.fallo[i] = err.Error()
+		m.fallo[i], m.mudo[i] = err.Error(), ahora
 	}
 }
 

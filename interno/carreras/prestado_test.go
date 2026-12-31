@@ -262,3 +262,53 @@ func TestLasCadenasCabenEnLaMemoria(t *testing.T) {
 		t.Errorf("quien firma las necesita todas: %v", l)
 	}
 }
+
+// En cada vuelta se pregunta a muchos y casi nunca hay nada nuevo: con la lista basta. Pero si desaparece un fichero del disco, se echa en falta y se vuelve a bajar.
+func TestLoQueYaEstaNoSePideOtraVez(t *testing.T) {
+	a, b := quien("a"), quien("b")
+	c := falsa.Nueva(t.TempDir(), "una", quien("mesa"), "")
+	for p := range 5 {
+		c.Paso(int64(p+1), false, []falsa.Aporte{{Quien: a, Fichas: 4, Por: b}, {Quien: b, Fichas: 4, Por: a}})
+	}
+	mesa := httptest.NewServer(c)
+	defer mesa.Close()
+	uno := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas = mesas(mesa.URL) })
+	uno.Paso(t.Context())
+	var piden []string
+	otro := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		piden = append(piden, r.URL.Path)
+		m := http.NewServeMux()
+		uno.Rutas(m)
+		m.ServeHTTP(w, r)
+	}))
+	defer otro.Close()
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Puestos = func() []string { return []string{otro.URL} } })
+	g.Paso(t.Context())
+	if len(piden) < 10 {
+		t.Fatalf("la primera vez se baja todo: %v", piden)
+	}
+	piden = nil
+	g.Paso(t.Context())
+	if len(piden) != 1 {
+		t.Errorf("no hay nada nuevo y pide %v", piden)
+	}
+	c.Paso(6, false, []falsa.Aporte{{Quien: a, Fichas: 4, Por: b}})
+	uno.Paso(t.Context())
+	piden = nil
+	g.Paso(t.Context())
+	u, _ := g.La(c.ID)
+	if n := len(u.Registros.Cadena); n != 6 || len(piden) > 5 {
+		t.Errorf("hay un apunte nuevo: tiene %d y pide %v", n, piden)
+	}
+	f := u.Registros.Escritos(1, 2)[0].Fichero
+	if err := os.Remove(filepath.Join(g.carrera(c.ID).dir, premios.DRespuestas, f+premios.Comprimido)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Semana(t.Context(), c.ID, u.Registros.Ultimo(), 0, 100); err == nil {
+		t.Fatal("falta un fichero")
+	}
+	g.Paso(t.Context())
+	if _, err := g.Semana(t.Context(), c.ID, u.Registros.Ultimo(), 0, 100); err != nil {
+		t.Error("no lo ha vuelto a bajar:", err)
+	}
+}

@@ -4,8 +4,8 @@
  1. Lo nuestro: tres servidores con los nueve puestos, el árbitro y la mesa de un entrenamiento, que abre uno de los puestos. De fuera: siete personas con su cartera, que trabajan todas y tres de ellas
     además enseñan a la IA; y dos puertas suyas encendidas desde el principio: una guarda los registros de lo que se enseña y la otra no quiere («--registros no»). Al lado, una mesa que copia la nuestra y que
     pasa a la carrera siguiente. Con --solo-puerta, una sola puerta, y ninguna mesa.
- 2. Cuando ya hay semanas pagadas y varias enseñadas sin pagar, SIGKILL a la vez a TODO lo nuestro, y se borran sus datos y sus llaves. No vuelve, y sus direcciones se quedan mudas, como las de una máquina
-    que ya no existe. Desde ahí nadie toca nada: ni red.json, ni una dirección. Solo se le va la luz un momento a la puerta de fuera que tiene los registros.
+ 2. Cuando ya hay semanas pagadas y varias enseñadas sin pagar, SIGKILL a la vez a TODO lo nuestro, y se borran sus datos y sus llaves. No vuelve, y con --dia 12 o más sus direcciones se quedan mudas, como las
+    de una máquina que ya no existe. Desde ahí nadie toca nada: ni red.json, ni una dirección. Solo se le va la luz un momento a la puerta de fuera que tiene los registros.
  3. A los 60 DIA de silencio la gente de fuera pide los puestos y 7 DIA después los ocupa. Pagan lo que quedó pendiente, también lo enseñado.
  4. Se lee en los contratos quién ha cobrado y cuánto, y dos programas escritos aparte («red comprobar» y contable2.py) rehacen esas semanas desde cero.
 
@@ -110,7 +110,7 @@ def main():
     hora(f"TODO lo nuestro muerto de golpe, y sus datos y sus llaves borrados. Pagadas: {antes}. Sin pagar: {pendientes}; enseñadas de ellas, enteras: {deben}")
     muerto = lambda: not nuestros(d) and not (d / "empresa").exists() and not any(se.vive(u) for u in R["puertas"] + [p["url"] for p in R["puestos"]])
     nota("de lo nuestro no queda ningún proceso, ninguna dirección que conteste ni ningún fichero", muerto(), nuestros(d) or "")
-    ya_no_estan = mudas([b, b + 1, b + 2, b + 21, b + 22])  # noqa: F841  hasta el final
+    ya_no_estan = mudas([b, b + 1, b + 2, b + 21, b + 22]) if dia >= 12 else []  # noqa: F841  hasta el final. Se tarda 6 s en ver que nadie contesta, y con un DIA de 3 s eso serían dos días
     nota("quedan varias semanas enseñadas sin pagar", len(deben) >= 3, str(deben))
     ocupan = {n: sum(f.stat().st_size for f in (d / n).rglob("*") if f.is_file() and "/carreras/" in str(f)) for n in ("fuera1", "fuera2") if (d / n).exists()}
     print(f"        lo que ocupan los registros en cada puerta de fuera: {ocupan} bytes", flush=True)
