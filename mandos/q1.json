@@ -35,6 +35,15 @@
    "paquete": "mandos/q1-1798691908.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "974ab57c6a92e7c604ae0efb829e0f096cff2d8d1271213842ec70b562bf7a81"
+  },
+  {
+   "nombre": "q1",
+   "numero": 1798691932,
+   "modo": "ya",
+   "orden": "export PIDE=98691931493; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira equipo --lineas 6; python3 -c 'print(\"hecho 98691931493\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ac84c54875975e3c59c99c660b87a4d26f8620a76c9f1e4f8b73ab0905bc6096"
   }
  ]
 }
