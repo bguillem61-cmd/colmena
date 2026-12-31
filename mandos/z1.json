@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798691610,
-   "modo": "ya",
-   "orden": "export PIDE=98691610311; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 123-21-167-89.sslip.io 40647=8101 40813=8103 40559=8090; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4,5,6,7,8; python3 -c 'print(\"hecho 98691610311\")'",
-   "paquete": "mandos/z1-1798691610.tgz",
-   "sha": "e957da1c926641fe78f7566a678a38bf9ddc46f5d478311a1597f668e04b09fa",
-   "firma": "8f936f71c818232844aed89d3f612a3d4458d46617271a7448dac44fccafac05"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798691747,
    "modo": "ya",
    "orden": "export PIDE=98691735674; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 123-21-167-89.sslip.io 40647=8101 40813=8103 40559=8090; python3 maquina.py cadena 8103; python3 maquina.py claves a=0,1,2,3,4,5,6,7,8; python3 -c 'print(\"hecho 98691735674\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "a3eb6fc7f3aacbb6a2bb678e5e52e12923250e2f1699f748312c4596a9b5171f"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798692046,
+   "modo": "ya",
+   "orden": "export PIDE=98692045853; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -8 /w/r/verdad/serv-a.log | cut -c1-300; ls -la /w/serv/a/*/aprendido /w/serv/a/*/mesas 2>/dev/null | head -20' 25; python3 -c 'print(\"hecho 98692045853\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "7cfb5c98a1c8b0e16b36f40845c2173a7debceaf3c215384af441313d68c8317"
   }
  ]
 }
