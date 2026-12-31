@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c3",
-   "numero": 1798678951,
-   "modo": "ya",
-   "orden": "export PIDE=98678939894; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -2 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu,pcie.link.gen.current --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98678939894\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "9331fa20d28733a778fcf7711b360d7530abfa21d925d99751a42cee2096f6b4"
-  },
-  {
-   "nombre": "c3",
    "numero": 1798679023,
    "modo": "ya",
    "orden": "export PIDE=98679022741; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'echo eyJyZWhhY2VyIjpbImh0dHA6Ly82MS4zMi45MS4xOTQ6MTc1NTIvZmljaGVybz9ydXRhPXBjL2NydWNlL3AxLTEwLnNvYnJlIiwiaHR0cDovLzg4LjUuODAuMjQzOjU4MTMzL2ZpY2hlcm8/cnV0YT1wYy9jcnVjZS9wMi05MC5zb2JyZSIsImh0dHA6Ly84OC41LjgwLjI0Mzo1ODEzMy9maWNoZXJvP3J1dGE9cGMvY3J1Y2UvcDItOTIuc29icmUiXX0= | base64 -d > /w/pc/buzon/r1.tmp; mv /w/pc/buzon/r1.tmp /w/pc/buzon/r1.json; ls /w/pc/buzon' 30; python3 -c 'print(\"hecho 98679022741\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "df72c1b9452ceafbeb0320c3c13f44bcdcb78cb228740e48e50ad51a8df3a1e2"
+  },
+  {
+   "nombre": "c3",
+   "numero": 1798679188,
+   "modo": "ya",
+   "orden": "export PIDE=98679187913; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tr '\"'\"'\\r'\"'\"' '\"'\"'\\n'\"'\"' < /w/resultados/c3.txt | grep '\"'\"'^GRANDE\\|^PC\\|Error\\|motor\\|escritor'\"'\"' | tail -3 | cut -c1-900; nvidia-smi --query-gpu=memory.used,utilization.gpu,pcie.link.gen.current --format=csv,noheader; date -u' 30; python3 -c 'print(\"hecho 98679187913\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "07f0e999fc85f634bcc8f0dc127b7ef1e83ddd35c92c32c453ad62bc058466c9"
   }
  ]
 }
