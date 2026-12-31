@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	MaxFichero   = 4 << 20 // 1.500 soluciones de las de ahora son menos de 1 MB
+	MaxFichero   = 8 << 20 // el de la carrera del 30 de diciembre, con 1.500 soluciones, son 4,9 MB, y 0,9 comprimido
 	maxTodos     = 300 << 20
 	maxGuardados = 1000
 	porSemana    = 4  // de otras puertas: la de la IA de la red y las de las tres aspirantes que se examinan
@@ -64,7 +64,8 @@ func (c Cuaderno) mal(hoy uint32) error {
 
 type guardado struct {
 	Cuaderno
-	Propio bool `json:"propio,omitempty"` // hecho aquí, con los registros de la carrera
+	Ocupa  int64 `json:"ocupa"`            // en el disco van comprimidos: así caben cinco veces más
+	Propio bool  `json:"propio,omitempty"` // hecho aquí, con los registros de la carrera
 }
 
 // Guarda son los que tiene una puerta.
@@ -87,7 +88,7 @@ func (g *Guarda) hoy() uint32 {
 	return g.Hoy()
 }
 
-func (g *Guarda) ruta(sha string) string { return filepath.Join(g.Dir, sha+".jsonl") }
+func (g *Guarda) ruta(sha string) string { return filepath.Join(g.Dir, sha+".jsonl.gz") }
 
 // Abrir lee los que quedaron de otra vez.
 func (g *Guarda) Abrir() error {
@@ -105,7 +106,7 @@ func (g *Guarda) Abrir() error {
 		if err == nil {
 			err = json.Unmarshal(b, &c)
 		}
-		if i, e := os.Stat(g.ruta(c.Sha256)); err != nil || filepath.Base(f) != c.Sha256+".json" || e != nil || i.Size() != c.Bytes {
+		if i, e := os.Stat(g.ruta(c.Sha256)); err != nil || filepath.Base(f) != c.Sha256+".json" || e != nil || i.Size() != c.Ocupa {
 			os.Remove(f) // se cortó mientras se guardaba
 			continue
 		}
@@ -128,13 +129,14 @@ func (g *Guarda) Poner(c Cuaderno, b []byte, propio bool) error {
 	if g.Dir == "" || !propio && !g.cabe(c) {
 		return nil
 	}
-	x := guardado{c, propio}
+	z := enlace.Comprimir(b)
+	x := guardado{c, int64(len(z)), propio}
 	dice, err := json.Marshal(x)
 	if err != nil {
 		return err
 	}
 	// Lo que dice de él va detrás: si se corta en medio, al abrir no cuenta.
-	if err := errors.Join(escribir(g.ruta(c.Sha256), b), escribir(filepath.Join(g.Dir, c.Sha256+".json"), dice)); err != nil {
+	if err := errors.Join(escribir(g.ruta(c.Sha256), z), escribir(filepath.Join(g.Dir, c.Sha256+".json"), dice)); err != nil {
 		return err
 	}
 	g.m[c.Sha256] = x
@@ -157,7 +159,7 @@ func (g *Guarda) cabe(c Cuaderno) bool {
 	de, van := 0, c.Bytes
 	for _, x := range g.m {
 		if x.Propio || x.Semana >= c.Semana {
-			van += x.Bytes
+			van += x.Ocupa
 		}
 		if x.Semana == c.Semana {
 			if x.Carrera == c.Carrera && x.Propio {
@@ -179,7 +181,7 @@ func (g *Guarda) hacerSitio() {
 	slices.SortStableFunc(l, func(a, b guardado) int { return cmp.Compare(uno(b.Propio), uno(a.Propio)) })
 	var van int64
 	for i, x := range l {
-		if van += x.Bytes; van > g.max() || i >= maxGuardados {
+		if van += x.Ocupa; van > g.max() || i >= maxGuardados {
 			g.quitar(x.Sha256)
 		}
 	}
@@ -229,7 +231,12 @@ func (g *Guarda) Fichero(sha string) ([]byte, bool) {
 	if !hay {
 		return nil, false
 	}
-	b, err := os.ReadFile(g.ruta(sha))
+	f, err := os.Open(g.ruta(sha))
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+	b, err := enlace.Descomprimir(f, MaxFichero)
 	return b, err == nil
 }
 

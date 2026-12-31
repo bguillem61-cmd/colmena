@@ -115,7 +115,7 @@ func (e Entorno) Cuaderno(ctx context.Context, carpeta, aspirante, salida string
 			}
 		}
 	}()
-	a := []string{"-m", "enjambre.cuaderno_comun", carpeta, "--fichero", e.Vocabulario, "--salida", salida, "--respuestas", strconv.Itoa(respuestasDeCuaderno), "--cabe", strconv.Itoa(cabe)}
+	a := []string{"-m", "enjambre.cuaderno_comun", carpeta, "--fichero", e.Vocabulario, "--salida", salida, "--respuestas", strconv.Itoa(respuestasDeCuaderno), "--cabe", strconv.Itoa(cabe), "--semillas"}
 	if e.Corrector != "" {
 		a = append(a, "--corrector", e.Corrector)
 	}

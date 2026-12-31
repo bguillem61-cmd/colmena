@@ -98,6 +98,7 @@ type Mesa struct {
 	Manifiesto string // sha256
 	Formato    string // q4 o fp8
 	Receta     string // sha256 de sus ajustes, sin lo que cambia de una semana a otra
+	Reglas     string // y de los que tienen que ser iguales para cualquier IA (premios.Conf)
 	ParteDe    string // sha256 de lo ya aprendido de lo que partió; vacío, de cero
 	SigueA     string // la carrera a la que sigue, si no parte de lo que usa la red
 	Huella     string // la de los números con los que empezó
@@ -497,7 +498,7 @@ func (m *Mesa) leer(x []byte) error {
 		return err
 	}
 	m.Carrera, m.Nombre, m.Manifiesto, m.Formato, m.Receta, m.ParteDe = conf.ID, frase(conf.Nombre), conf.Manifiesto, c.Ajustes.Formato, conf.Receta, conf.ParteDe
-	m.SigueA, m.Huella, m.Aspirante = conf.SigueA, conf.Huella, conf.Aspirante
+	m.SigueA, m.Huella, m.Aspirante, m.Reglas = conf.SigueA, conf.Huella, conf.Aspirante, conf.Reglas
 	m.Primera, m.Desde, m.Hasta = strings.ToLower(c.Relevo.Primera), c.Relevo.Desde, c.Relevo.Hasta
 	return nil
 }

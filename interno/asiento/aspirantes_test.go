@@ -41,8 +41,14 @@ func conAspirantesMenos(x **aula, ciegos, rotos []int, l ...aspirantes.Aspirante
 			if !slices.Contains(ciegos, i) {
 				c.Aspirantes = aspirantes.Fijas(l)
 			}
+			ensenaban := func(e uint32) *libro.Ensenaban {
+				if a := b.as[i]; a != nil {
+					return a.Ensenaban(e)
+				}
+				return nil
+			}
 			g, err := carreras.Nueva(carreras.Config{Dir: filepath.Join(b.dir, fmt.Sprintf("con-aspirantes%d", i)), Local: true, Interesa: Interesa(c.Reglas, Conocidas(c.Reglas, c.Aspirantes)),
-				Reservada: Reservada(c.Reglas), Aspirante: PesoDe(c.Reglas, nil), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora, Limites: &limites, Registro: b.reg,
+				Reservada: Reservada(c.Reglas), Aspirante: PesoDe(c.Reglas, ensenaban), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora, Limites: &limites, Registro: b.reg,
 				Mesas: func(context.Context) []string { return (*x).mesas[i] },
 				Comprobar: func(ctx context.Context, d string, desde, hasta int64) (carreras.Comprobada, error) {
 					if r, err := premios.Abrir(d, ""); slices.Contains(rotos, i) && err == nil && r.Conf.Aspirante != "" {

@@ -116,17 +116,19 @@ def test_con_los_registros_de_un_puesto(tmp_path):
         e["procedencia"]["semilla"] = 70 + i
     aportes = [("a1", [(b[i]["id"], [1, 0], [y(LARGA), y("mal")])]) for i in range(6)]
     d = carrera(tmp_path / "c", aportes, b)
-    filas, r = cc.cuaderno([d], texto, corregir)
+    assert all("semilla" not in f for f in cc.cuaderno([d], texto, corregir)[0]), "los de antes salen como antes"
+    hace = lambda **mas: cc.cuaderno([d], texto, corregir, semillas=True, **mas)
+    filas, r = hace()
     assert len(filas) == 6 and {f["semilla"] for f in filas} == set(range(70, 76))
     for f in (d / "respuestas").glob("*.json"):
         f.with_name(f.name + ".gz").write_bytes(gzip.compress(f.read_bytes()))
         f.unlink()
-    assert cc.cuaderno([d], texto, corregir) == (filas, r)
+    assert hace() == (filas, r)
     justo = sum(len(fo.linea(f).encode()) + 1 for f in filas[:4])
-    assert cc.cuaderno([d], texto, corregir, cabe=justo)[0] == filas[:4] and len(cc.cuaderno([d], texto, corregir, cabe=justo - 1)[0]) == 3, "no pasa de lo que cabe, y se van las últimas"
+    assert hace(cabe=justo)[0] == filas[:4] and len(hace(cabe=justo - 1)[0]) == 3, "no pasa de lo que cabe, y se van las últimas"
     fo.guardar_jsonl(tmp_path / "f", filas[:4])
     assert (tmp_path / "f").stat().st_size <= justo
-    ultimas, _ = cc.cuaderno([d], texto, corregir, respuestas=5)
+    ultimas, _ = hace(respuestas=5)
     assert {f["paso"] for f in ultimas} == {3, 4, 5}, "tres aportes de dos respuestas: los últimos"
 
 

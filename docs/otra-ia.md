@@ -48,10 +48,13 @@ Cada semana, cuando los puestos comprueban una carrera, guardan en texto las sol
 El programa no se fía de la puerta que se lo da: fabrica otra vez cada ejercicio y corrige cada solución. Las que no pasan no las guarda, y lo dice. Una puerta guarda 300 MB y, si se llena, tira los más viejos. De una aspirante solo hay
 cuaderno si a los puestos les sobra disco para sus registros.
 
-Un modelo nuevo lo estudia antes de ponerse a practicar. Lo hace a mano quien lo propone, en un ordenador con Linux y una tarjeta grande: el programa de la red todavía no lo hace solo.
+Un modelo nuevo lo estudia antes de ponerse a practicar. Lo hace a mano quien lo propone, en un ordenador con Linux y una tarjeta de 32 GB: el programa de la red todavía no lo hace solo. El que usamos nosotros es para Qwen4; para otro
+modelo hay que cambiarlo.
 
     cat CARPETA/*.jsonl > cuaderno.jsonl
     cd mejora && python3 -m abierto.estudiar_qwen4 --cuaderno ../cuaderno.jsonl --preguntas preguntas.jsonl --salida resultado
+
+En `preguntas.jsonl` van las que quieras hacerle antes y después, para ver si mejora: `id`, `sistema` y `enunciado` en cada línea.
 
 Así se probó el 30 de diciembre de 2026: Qwen4 estudió 20 minutos en una RTX 5090 las soluciones de cuatro equipos, y pasó de 59,2 a 89,5 aciertos de cada 100 en 600 preguntas nuevas, 30,3 más (de 26,2 a 34,5). Es **una sola prueba**, con un
 solo modelo y con preguntas de los mismos tipos que había en el cuaderno. No dice nada de lo que no estaba en él.

@@ -155,10 +155,15 @@ func TestNadiePesaConLaHistoriaDeOtro(t *testing.T) {
 	}
 }
 
-// cuentaNotas cuenta las veces que se pregunta a la cadena por una nota.
+// cuentaNotas cuenta las veces que se pregunta a la cadena por una nota, y por la raíz de unas cuentas pagadas.
 type cuentaNotas struct {
 	cadena.Cadena
-	n atomic.Int64
+	n, raices atomic.Int64
+}
+
+func (c *cuentaNotas) Raiz(ctx context.Context, e uint32) ([32]byte, error) {
+	c.raices.Add(1)
+	return c.Cadena.Raiz(ctx, e)
 }
 
 func (c *cuentaNotas) Aprobado(ctx context.Context, que [32]byte) (cadena.Aprobacion, error) {
@@ -215,5 +220,68 @@ func TestLaHistoriaEsperaASuSemana(t *testing.T) {
 	}
 	if _, err := x.as[0].historiaDeEnsenar(t.Context(), 7); err == nil {
 		t.Error("da por buena la historia que haya")
+	}
+}
+
+// Quién enseñaba antes se sabe desde que empieza la semana. Si no se mirara hasta el examen, mientras tanto pesarían más las carreras inventadas, que dicen tener más trabajo, y de la buena no se guardarían los
+// registros.
+func TestLaHistoriaSeSabeDesdeQueEmpiezaLaSemana(t *testing.T) {
+	x, _, _, _ := enLaSemana7(t, nil, nil, falsa.IA("una"))
+	x.reloj.en(max(x.r.Reglas.InicioEpoca(7)+1, x.reloj.ahora().Unix()), 0)
+	a := x.as[2]
+	cuenta := &cuentaNotas{Cadena: a.c.Cadena}
+	a.c.Cadena = cuenta
+	a.pasoAspirantes(t.Context())
+	h := a.Ensenaban(7)
+	if h == nil || h.Semana != 0 || h.De[x.dir("a")] != 300 || h.De[x.dir("b")] != 100 {
+		t.Fatalf("no lo sabe: %+v", h)
+	}
+	antes := cuenta.raices.Load()
+	for range 5 {
+		a.pasoAspirantes(t.Context())
+	}
+	if n := cuenta.raices.Load(); n != antes {
+		t.Errorf("lo vuelve a preguntar a la cadena: %d veces más", n-antes)
+	}
+}
+
+// Ataque: abrir más carreras de aspirantes de las que guarda entera un puesto, con más trabajo inventado que nadie. La buena se guarda y se examina, y no se espera a las que no caben.
+func TestLasQueNoCabenNoHacenEsperar(t *testing.T) {
+	ctx := t.Context()
+	var ias []aspirantes.Aspirante
+	for i := range 13 {
+		ias = append(ias, falsa.IA(fmt.Sprint("la ", i)))
+	}
+	x, _, _, u := enLaSemana7(t, nil, nil, ias...)
+	us := []string{u}
+	var buena *falsa.Carrera
+	for i, ia := range ias {
+		hacen := map[string]int{fmt.Sprint("nueva ", i): 100_000, fmt.Sprint("nueva también ", i): 100_000}
+		if i == 0 {
+			hacen = map[string]int{"b": 50, "d": 250}
+		}
+		c, u := x.ponen(ia, fmt.Sprint("la de ", i), 7, hacen)
+		if us = append(us, u); i == 0 {
+			buena = c
+		}
+	}
+	x.todas(us...)
+	hora := x.r.Reglas.FinEpoca(7) + x.r.Red.Perfil.Dia
+	x.reloj.en(max(hora+1, x.reloj.ahora().Unix()), 0)
+	a := x.as[3]
+	var l []DeAspirante
+	var err error
+	for range 3 {
+		a.pasoAspirantes(ctx)
+		a.pasoEnsenar(ctx)
+		if l, err = a.ParaExaminarAspirantes(ctx, 7, hora); err == nil {
+			break
+		}
+	}
+	if err != nil || len(l) != 3 || l[0].Carrera != buena.ID || l[0].Respaldo != 50 {
+		t.Fatalf("%v: %+v", err, l)
+	}
+	if x.reloj.ahora().Unix() >= hora+diasRegistros*x.r.Red.Perfil.Dia {
+		t.Error("ha tenido que esperar")
 	}
 }

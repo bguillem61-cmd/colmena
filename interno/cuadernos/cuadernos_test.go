@@ -6,21 +6,20 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"colmena/interno/sobre"
 )
 
 func deLa(semana uint32, n int) (Cuaderno, []byte) {
-	b := []byte(fmt.Sprintf("cuaderno %d de la semana %d%s", n, semana, strings.Repeat(".", 100)))[:100]
+	b := []byte(sobre.ID(fmt.Appendf(nil, "%d %d", n, semana))) // comprimidos ocupan unos 80
 	return Cuaderno{Semana: semana, Carrera: fmt.Sprintf("%064x", 1000*int(semana)+n), Sha256: sobre.ID(b), Soluciones: 1, Ejercicios: 1}, b
 }
 
 // Cuando no caben todos se tiran los más viejos. Y otras puertas no pueden llenarlo: de cada semana se admiten unos pocos, además de los hechos aquí.
 func TestTopes(t *testing.T) {
 	d := t.TempDir()
-	g := &Guarda{Dir: d, Hoy: func() uint32 { return 50 }, Registro: slog.New(slog.DiscardHandler), tope: 1000}
+	g := &Guarda{Dir: d, Hoy: func() uint32 { return 50 }, Registro: slog.New(slog.DiscardHandler), tope: 900}
 	if err := g.Abrir(); err != nil {
 		t.Fatal(err)
 	}
@@ -48,14 +47,14 @@ func TestTopes(t *testing.T) {
 			t.Errorf("se queda con el %d de otro y tira uno hecho aquí", i)
 		}
 	}
-	if c, b := deLa(6, 0); g.cabe(Cuaderno{Semana: 6, Sha256: c.Sha256, Bytes: int64(len(b))}) {
+	if c, b := deLa(6, 0); g.cabe(Cuaderno{Semana: 6, Sha256: c.Sha256, Bytes: int64(len(b) + 100)}) {
 		t.Error("bajaría uno que habría que tirar enseguida")
 	}
 	if f, _ := filepath.Glob(filepath.Join(d, "*")); len(f) != 20 {
 		t.Errorf("en el disco quedan %d ficheros", len(f))
 	}
 	// Uno que se cortó a medias mientras se guardaba no cuenta al volver.
-	if err := os.WriteFile(filepath.Join(d, l[0].Sha256+".jsonl"), []byte("a medias"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(d, l[0].Sha256+".jsonl.gz"), []byte("a medias"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := g.Abrir(); err != nil || len(g.Todos()) != 9 {

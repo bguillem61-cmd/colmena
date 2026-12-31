@@ -119,7 +119,7 @@ def probar(x: Prueba, dia: int, equipos: int) -> int:
         """Cómo va la carrera de una de las dos, según sus mesas."""
         return max((mira(v) for v in u[n]), key=lambda e: e.get("paso", -1))
     trabajan = lambda n, k: (e := va(n)).get("paso", 0) >= k and sum(bool(q.get("aportes")) for q in e.get("equipos", {}).values()) >= equipos and e
-    x.hasta("las dos carreras avanzan, cada una con sus equipos", lambda: trabajan("red", 5) and trabajan("aspirante", 5), 240, s.vivos)
+    x.hasta("las dos carreras avanzan, cada una con sus equipos", lambda: trabajan("red", 5) and trabajan("aspirante", 5), max(0, s.gen - time.time()) + 240, s.vivos)  # la de la aspirante se abre cuando empieza la red
     conf = {n: json.loads(r.get(u[n][0] + "/config") if n == "aspirante" else next(b for v in u[n] if (b := pide(v + "/config")))) for n in u}
     x.nota("cada carrera dice a cuál enseña", [conf[n].get("aspirante") for n in ("red", "aspirante")] == [h(s.ia["red"]), suya])
     x.dice(f"a la vez: la de la red va por el paso {va('red')['paso']}, y la aspirante, por el {va('aspirante')['paso']}")

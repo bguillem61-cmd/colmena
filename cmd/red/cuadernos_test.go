@@ -61,7 +61,7 @@ for i, e in enumerate(g.pedir({"binary_matrix": [4]}, 7, "practica/prueba", "pra
 	t.Setenv("RED_MEJORA", mejora)
 	t.Chdir(d)
 	n, sal, mal := ordenar(t, "cuaderno", "--red", "red.json", "--datos", "datos", "--salida", "aqui")
-	for _, x := range []string{"OJO, 2 soluciones no pasan", "5 soluciones buenas de 5 ejercicios", "su contenido ha cambiado"} {
+	for _, x := range []string{"OJO, soluciones que no pasan y que no guardo: 2", "5 soluciones buenas de 5 ejercicios", "su contenido ha cambiado"} {
 		if !strings.Contains(sal, x) {
 			t.Errorf("no dice «%s»", x)
 		}

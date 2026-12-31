@@ -54,7 +54,7 @@ func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c 
 	}
 	desde, hasta, _ := tramoDe(reglas, e)
 	por, falta = map[string]candidata{}, map[string]error{}
-	for _, u := range g.Todas() {
+	for _, u := range g.DeLaSemana(desde, hasta) { // de las demás no se guarda lo que escribieron los equipos: esperarlas sería no acabar nunca
 		suya, x := u.Conf.Aspirante, ultimoPaso(reglas, u.Registros, e, hora)
 		if suya == ia || suya == "" || x == nil {
 			continue
@@ -110,6 +110,26 @@ func semanaDe(ctx context.Context, c Comienzos, r *premios.Registros, e uint32, 
 // PesoDe dice si una carrera no es de la IA de la red, sino de una aspirante, y cuánto trabajo dice su cadena que lleva: con eso se decide cuáles se guardan (carreras.Config, Aspirante). ensenaban dice quién
 // enseñaba ya a la IA de la red antes de una semana; nil = no se sabe de nadie.
 func PesoDe(r *libro.Reglas, ensenaban func(e uint32) *libro.Ensenaban) func(*premios.Registros) (carreras.Peso, bool) {
+	var mu sync.Mutex
+	vistas := map[string]map[common.Address]bool{} // por carrera: la firma de cada cuenta se mira una vez. Se pregunta por el peso cada vez que crece, y quien la abre puede nombrar en ella a miles
+	firmo := func(x *premios.Registros, d common.Address) bool {
+		mu.Lock()
+		defer mu.Unlock()
+		if len(vistas) > 500 {
+			clear(vistas)
+		}
+		m := vistas[x.Conf.ID]
+		if m == nil {
+			m = map[common.Address]bool{}
+			vistas[x.Conf.ID] = m
+		}
+		si, ya := m[d]
+		if !ya {
+			si = x.Firmo(d)
+			m[d] = si
+		}
+		return si
+	}
 	return func(x *premios.Registros) (p carreras.Peso, si bool) {
 		e, ok := r.EpocaEn(x.Cadena[0].Ms / 1000)
 		if ia, err := r.Aspirante(e); !ok || err != nil || x.Conf.Aspirante == ia {
@@ -122,7 +142,7 @@ func PesoDe(r *libro.Reglas, ensenaban func(e uint32) *libro.Ensenaban) func(*pr
 		p.Semana = e
 		p.Ya = map[common.Address]int64{}
 		for d, n := range x.Dichas() {
-			if p.Todas += n; antes != nil && min(n, antes.De[d]) > 0 && x.Firmo(d) { // quien abre una carrera puede escribir en ella que han enseñado otros
+			if p.Todas += n; antes != nil && min(n, antes.De[d]) > 0 && firmo(x, d) { // quien abre una carrera puede escribir en ella que han enseñado otros
 				p.Ya[d] = min(n, antes.De[d])
 			}
 		}
@@ -527,6 +547,11 @@ func (a *Asiento) pasoAspirantes(ctx context.Context) {
 		return
 	}
 	a.seguro("aspirantes", func() error {
+		if e, ok := a.r.EpocaEn(a.ahora().Unix()); ok && a.c.Cadena != nil { // desde que empieza la semana: de ella depende de qué carreras se guardan los registros (PesoDe)
+			if _, err := a.historiaDeEnsenar(ctx, e); err != nil {
+				a.reg.Debug("todavía no se sabe quién enseñaba antes de esta semana", "epoca", e, "falta", err)
+			}
+		}
 		for e, hora := range a.encargos.toma() {
 			h, err := a.historiaDeEnsenar(ctx, e)
 			if err != nil {
@@ -572,14 +597,21 @@ func (a *Asiento) HistoriaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensen
 }
 
 func (a *Asiento) historiaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensenaban, error) {
+	v := &a.ensenaban
+	v.mu.Lock()
+	h, sabida := v.m[e]
+	v.mu.Unlock()
+	if sabida { // sale de semanas ya cerradas: no cambia
+		return h, nil
+	}
 	h, err := a.buscarHistoriaDeEnsenar(ctx, e)
 	if err == nil {
-		a.ensenaban.mu.Lock()
-		defer a.ensenaban.mu.Unlock()
-		if a.ensenaban.m == nil || len(a.ensenaban.m) > 100 {
-			a.ensenaban.m = map[uint32]*libro.Ensenaban{}
+		v.mu.Lock()
+		defer v.mu.Unlock()
+		if v.m == nil || len(v.m) > 100 {
+			v.m = map[uint32]*libro.Ensenaban{}
 		}
-		a.ensenaban.m[e] = h
+		v.m[e] = h
 	}
 	return h, err
 }

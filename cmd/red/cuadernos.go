@@ -41,8 +41,8 @@ func (s *servidor) paraCuaderno(carpeta string, conf premios.Conf, desde int64) 
 	if !si {
 		return
 	}
-	d := filepath.Join(s.porHacer(), fmt.Sprintf("%06d-%s", e, conf.ID))
-	_ = os.RemoveAll(d) // de un corte anterior de la misma semana
+	// Con la hora: si la semana se comprueba otra vez porque la carrera ha cambiado, el cuaderno se hace otra vez y se queda el último, sin tocar el que se esté haciendo.
+	d := filepath.Join(s.porHacer(), fmt.Sprintf("%06d-%s-%d", e, conf.ID, time.Now().UnixMilli()))
 	l, _ := filepath.Glob(filepath.Join(s.porHacer(), "*-*"))
 	for len(l) >= maxPorHacer { // no da abasto: se dejan los más viejos, que mientras estén aquí ocupan disco aunque ya se hayan pagado
 		_ = os.RemoveAll(l[0])
@@ -160,7 +160,7 @@ func correrCuaderno(ctx context.Context, args []string) error {
 	if err := os.MkdirAll(*salida, 0o755); err != nil {
 		return err
 	}
-	fmt.Printf("Hay %d cuadernos. De cada solución fabrico otra vez su ejercicio y la vuelvo a corregir: lo que diga una puerta no basta.\n", len(l))
+	fmt.Printf("Cuadernos que hay: %d. De cada solución fabrico otra vez su ejercicio y la vuelvo a corregir: lo que diga una puerta no basta.\n", len(l))
 	buenos, mal := 0, 0
 	for _, c := range l {
 		quien := fmt.Sprintf("Semana %d, carrera %.12s, de %s", c.Semana, c.Carrera, limpio(c.Modelo))
@@ -188,7 +188,7 @@ func correrCuaderno(ctx context.Context, args []string) error {
 		buenos += r.Bien
 		if r.Mal > 0 {
 			mal++
-			fmt.Printf("%s: OJO, %d soluciones no pasan y no las guardo. Por ejemplo, %s\n", quien, r.Mal, limpio(strings.Join(r.PorQue, "; ")))
+			fmt.Printf("%s: OJO, soluciones que no pasan y que no guardo: %d. Por ejemplo, %s\n", quien, r.Mal, limpio(strings.Join(r.PorQue, "; ")))
 		}
 		if r.Bien > 0 {
 			fmt.Printf("%s: %d soluciones buenas de %d ejercicios, %s, en %s\n", quien, r.Bien, r.Ejercicios, descarga.Tamano(int64(len(b))), f)

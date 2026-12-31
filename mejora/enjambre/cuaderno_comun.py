@@ -1,6 +1,6 @@
 """El cuaderno común: lo que ha aprendido el enjambre, en texto, para que lo estudie cualquier otro modelo.
 
-    python -m enjambre.cuaderno_comun CARRERA [CARRERA…] --fichero BASE/tokenizer.json --salida cuaderno.jsonl [--corrector banco.gimnasio:corregir] [--tope 1500] [--respuestas 40000]
+    python -m enjambre.cuaderno_comun CARRERA [CARRERA…] --fichero BASE/tokenizer.json --salida cuaderno.jsonl [--corrector banco.gimnasio:corregir] [--tope 1500] [--semillas]
     python -m enjambre.cuaderno_comun revisar cuaderno.jsonl --salida bueno.jsonl        vuelve a fabricar cada ejercicio de uno bajado de cualquier sitio y corrige otra vez su solución
 
 Un añadido solo sirve para el modelo con el que se hizo. Un ejercicio con su solución comprobada sirve para todos: si sale un modelo mejor, lo estudia
@@ -34,7 +34,8 @@ from statistics import mean, median
 from entrenar import filtro
 from entrenar import formatos as fo
 from entrenar import ruido as ru
-from entrenar.plantilla import Fichero
+
+from .registros import Vocabulario
 
 TOPE, POR_EJERCICIO = 1500, 2
 # Menos de la mitad que la media de las buenas es degenerada: soltar solo el resultado cuando lo normal es explicarlo enseña a contestar a suertes. La media y no la
@@ -152,8 +153,9 @@ def elegir(casos: dict, banco: dict, tope=TOPE, por_ejercicio=POR_EJERCICIO, cue
     return [x for ronda in zip_longest(*(colas[t] for t in orden)) for x in ronda if x][:tope]
 
 
-def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, bancos=(), respuestas=0, cabe=0) -> tuple[list[dict], dict]:
-    """(filas, resumen). Con `cabe`, el fichero no pasa de esos bytes: las últimas, que son las que menos interesan, se quedan fuera."""
+def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, bancos=(), respuestas=0, cabe=0, semillas=False) -> tuple[list[dict], dict]:
+    """(filas, resumen). Con `cabe`, el fichero no pasa de esos bytes: las últimas, que son las que menos interesan, se quedan fuera. Con `semillas`, cada una lleva la de su ejercicio: con ella cualquiera lo fabrica
+    otra vez (`revisar`). Los cuadernos de antes no la llevan, y tienen que seguir saliendo iguales."""
     cuenta, casos, banco, carreras = Counter(), {}, {}, []
     for c in map(Path, carpetas):
         b, m = [c / "banco.jsonl"] if (c / "banco.jsonl").exists() else list(bancos), c / "mesa.json"
@@ -174,7 +176,7 @@ def cuaderno(carpetas, texto, corregir, tope=TOPE, por_ejercicio=POR_EJERCICIO, 
         x, p = banco[e], banco[e].get("procedencia") or {}
         fila = ({"id": e, "tarea": tarea_de(x), "nivel": x.get("nivel"), "sistema": x.get("sistema") or "", "enunciado": x["enunciado"], "respuesta": s["texto"], "nota": 1,
                       "modelo": s["modelo"], "hueco": s["hueco"], "autor": s["autor"], "paso": s["paso"], "corrector": x["corrector"], "fichas": s["largo"],
-                      "mezclado": s["mezclado"], "fuente": p.get("fuente") or p.get("generador") or ""} | ({"semilla": p["semilla"]} if "semilla" in p else {}))  # con ella cualquiera lo fabrica otra vez
+                      "mezclado": s["mezclado"], "fuente": p.get("fuente") or p.get("generador") or ""} | ({"semilla": p["semilla"]} if semillas and "semilla" in p else {}))
         van += len(fo.linea(fila).encode()) + 1
         if cabe and van > cabe:
             break
@@ -244,11 +246,12 @@ def main() -> None:
     p.add_argument("--por-ejercicio", type=int, default=POR_EJERCICIO)
     p.add_argument("--respuestas", type=int, default=0, help="se leen como mucho tantas, las últimas de cada carrera; 0, todas")
     p.add_argument("--cabe", type=int, default=0, help="lo que puede ocupar, en bytes; 0, lo que salga")
+    p.add_argument("--semillas", action="store_true", help="con cada solución, la semilla de su ejercicio: hace falta para «revisar»")
     p.add_argument("--salida", type=Path, required=True)
     a = p.parse_args()
     modulo, _, funcion = a.corrector.partition(":")  # como grpo.cargar_corrector, que necesita PyTorch
     m = importlib.import_module(modulo)
-    filas, r = cuaderno(a.carreras, Fichero(a.fichero).texto, getattr(m, funcion), a.tope, a.por_ejercicio, a.banco, a.respuestas, a.cabe)
+    filas, r = cuaderno(a.carreras, Vocabulario(a.fichero).texto, getattr(m, funcion), a.tope, a.por_ejercicio, a.banco, a.respuestas, a.cabe, a.semillas)
     sha = fo.guardar_jsonl(a.salida, filas)
     r |= {"corrector": {"nombre": a.corrector, "sha256": fo.sha_fichero(m.__file__)}, "tokenizer_sha256": fo.sha_fichero(a.fichero / "tokenizer.json" if a.fichero.is_dir() else a.fichero),
           "tope": a.tope, "por_ejercicio": a.por_ejercicio, "sha256": sha}

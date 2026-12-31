@@ -9,6 +9,7 @@ import (
 	"colmena/interno/ensenar"
 	"colmena/interno/examenes"
 	"colmena/interno/perfil"
+	"colmena/interno/sobre"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -101,5 +102,18 @@ func TestSeDiceQueFaltanExaminadores(t *testing.T) {
 		if faltanExaminadores(red, g, l, c.ahora); l[0].Examen != nil || l[2].Examen != nil || (l[1].Examen == nil) != (c.quiero == nil) || c.quiero != nil && *l[1].Examen != *c.quiero {
 			t.Errorf("%s: %+v", c.que, l[1].Examen)
 		}
+	}
+}
+
+// Quien presenta una puede escribir en su fichero la receta de unas carreras que no cumplen las reglas de todas. En ellas no cobraría nadie: a quien va a enseñar se le dice antes.
+func TestSeAvisaDeUnaCarreraSinLasReglasDeTodas(t *testing.T) {
+	a := aspirantes.Dentro()[0]
+	m := ensenar.Mesa{Abre: "0xana", Aspirante: a.ID(), Receta: a.Receta, Manifiesto: sobre.ID([]byte(a.Manifiesto)), Reglas: "e5a2e6bd39fb1867a4bb961358d7ef37305e1a57c3dc6ce81afc2cada14e9f48"}
+	cobraria := seCobraria(&iaDe{red: &perfil.Red{}, fija: &a}, &puestosDeLaRed{m: map[string]bool{}})
+	if por := cobraria(m); por != "" {
+		t.Errorf("una como las que abre el programa: %s", por)
+	}
+	if m.Reglas = strings.Repeat("0", 64); !strings.Contains(cobraria(m), "reglas") {
+		t.Errorf("dice %q", cobraria(m))
 	}
 }

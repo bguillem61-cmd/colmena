@@ -24,6 +24,7 @@ import (
 	"colmena/interno/descarga"
 	"colmena/interno/ensenar"
 	"colmena/interno/perfil"
+	"colmena/interno/premios"
 	"colmena/interno/puerta/enlace"
 	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
@@ -178,6 +179,8 @@ func seCobraria(ia *iaDe, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
 			return "enseña a otra IA"
 		case x != "" && m.Receta != x:
 			return "no tiene los ajustes que paga la red"
+		case ia.fija != nil && m.Reglas != "" && !(premios.Conf{Aspirante: m.Aspirante, Receta: m.Receta, Reglas: m.Reglas, Manifiesto: m.Manifiesto}).EsDe(*ia.fija): // la receta la escribió quien la presentó
+			return "no cumple las reglas de lo que se paga, que son las mismas para todas"
 		case ia.aspira() && m.SigueA == "" && m.ParteDe != ia.fija.ParteDe:
 			return "no parte de donde dice esa IA"
 		case ia.aspira(): // la abre cualquiera

@@ -40,7 +40,7 @@ func TestUnCuadernoCambiadoNoCuela(t *testing.T) {
 		}
 		puertas, carpetas = append(puertas, x.s.URL), append(carpetas, d)
 	}
-	if err := os.WriteFile(filepath.Join(carpetas[0], c.Sha256+".jsonl"), []byte(`{"id":"x","respuesta":"mala!"}`+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(carpetas[0], c.Sha256+".jsonl.gz"), enlace.Comprimir([]byte(`{"id":"x","respuesta":"mala!"}`+"\n")), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := cuadernos.Bajar(ctx, h, puertas[:1], c.Sha256); err == nil || !strings.Contains(err.Error(), "ha cambiado") {
