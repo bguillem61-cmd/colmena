@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r4",
-   "numero": 1798712142,
-   "modo": "ya",
-   "orden": "export PIDE=98712142305; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; L=$(grep -an \"ha acabado con -6\" /w/ensena/ensenar/registro.txt | tail -1 | cut -d: -f1); sed -n \"$((L-40)),$((L+3))p\" /w/ensena/ensenar/registro.txt | grep -a -i \"assert\\|terminate\\|what()\\|error\\|memory\\|ggml-cuda\\|failed\\|ha acabado\" | cut -c1-240 | tail -9; tail -1 /w/r/verdad/ensena.log | cut -c60-240; nvidia-smi --query-gpu=memory.used,temperature.gpu,clocks_throttle_reasons.active --format=csv,noheader; dmesg 2>/dev/null | grep -i \"xid\\|nvrm\" | tail -3' 60; python3 -c 'print(\"hecho 98712142305\")'",
-   "paquete": "mandos/r4-1798712142.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "5f4d137c76f6e8dfbc696f550305fc2ffaa893edb96c34d5c8be5cb63bf57fe8"
-  },
-  {
-   "nombre": "r4",
    "numero": 1798712250,
    "modo": "ya",
    "orden": "export PIDE=98712249965; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/r/verdad/ensena.log | cut -c1-200; grep -a '\"'\"'antes:\\|acabado\\|=== '\"'\"' /w/ensena/ensenar/registro.txt | tail -3 | cut -c1-160'; python3 -c 'print(\"hecho 98712249965\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r4-1798712729.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "f3c7b12d76a817305fd7d540a50905ac840c03793d9f8f4c47c3b9861bba6672"
+  },
+  {
+   "nombre": "r4",
+   "numero": 1798712841,
+   "modo": "ya",
+   "orden": "export PIDE=98712838037; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-180'; python3 -c 'print(\"hecho 98712838037\")'",
+   "paquete": "mandos/r4-1798712841.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "53f05f00f8d0067c3a8f800b3e0710bc41b5c8f645da6f7d2905c7794f1951a6"
   }
  ]
 }
