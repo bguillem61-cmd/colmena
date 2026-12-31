@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798686572,
-   "modo": "ya",
-   "orden": "export PIDE=98686571508; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in 7 8 9; do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones | python3 -c '\"'\"'import json,sys; [print(a.get(\"por_que\") or \"firma\") for a in json.load(sys.stdin)[\"acciones\"]]'\"'\"'; done; ps -eo pid,etimes,args | grep -E '\"'\"'premios|enjambre.cadena'\"'\"' | grep -v grep | cut -c1-160' 25; python3 -c 'print(\"hecho 98686571508\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "a7a538f700961b69bab7f045edf28a3423c0ff6b5326b9cb786834aab7f4c916"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798686955,
    "modo": "ya",
    "orden": "export PIDE=98686943773; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"pagos entregados|época pagada|cobro|entreg|bastante ETH\" /w/r/verdad/serv-?.log | tail -4 | cut -c1-420' 25; python3 -c 'print(\"hecho 98686943773\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "aa340aa3f1442eb1d4e1040d4d7aa932b9ae270687189994ba323667e28ecd4d"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798687209,
+   "modo": "ya",
+   "orden": "export PIDE=98687198508; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -400 /w/r/verdad/serv-?.log | grep -aiE \"acci|nota|mejora|vigencia\" | grep -av \"registros de una\" | tail -4 | cut -c1-380' 25; python3 -c 'print(\"hecho 98687198508\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "60dd343b59736290822363977f8289056abbb2a91a4783607df81bd10540e032"
   }
  ]
 }
