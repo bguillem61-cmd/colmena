@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q1",
-   "numero": 1798697566,
-   "modo": "ya",
-   "orden": "export PIDE=98697566275; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200; tail -8 $(ls -t /w/ensena/ensenar/registro.txt | head -1) | iconv -c -t ascii//TRANSLIT | cut -c1-300' 25; python3 -c 'print(\"hecho 98697566275\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "e23b590cf8684f0faf9cb205cbd6e61ceec6b14303cbee036677b31e59a78eb2"
-  },
-  {
-   "nombre": "q1",
    "numero": 1798697638,
    "modo": "ya",
    "orden": "export PIDE=98697633461; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/ensena/ensenar/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-260; tail -2 /w/r/verdad/ensena.log | iconv -c -t ascii//TRANSLIT | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,memory.used,power.draw --format=csv,noheader; ps axww -o pid,etimes,args | grep -E \"llama|equipo\" | grep -v grep | cut -c1-130' 25; python3 -c 'print(\"hecho 98697633461\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1051578cfdb5ba51cde4ce0b377819fb5165118fedec5e47897595164aa67cd1"
+  },
+  {
+   "nombre": "q1",
+   "numero": 1798698040,
+   "modo": "ya",
+   "orden": "export PIDE=98698039864; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; P=$(pgrep -f \"enjambre.equipo --mesa\" | head -1); for t in $(ls /proc/$P/task); do cat /proc/$P/task/$t/wchan 2>/dev/null; echo; done | sort | uniq -c; cat /proc/net/tcp | awk \"\\$4==\\\"01\\\"{split(\\$3,b,\\\":\\\"); print b[1],strtonum(\\\"0x\\\" b[2])}\" | sort | uniq -c | sort -rn | head -8; ls -la /w/ensena/ensenar/trabajo 2>/dev/null | tail -12; ls -t /w/ensena/ensenar/trabajo/* -d | head; tail -5 /w/ensena/ensenar/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-200' 40; python3 -c 'print(\"hecho 98698039864\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "0358235359e79935948fdfc0a1493b988f31041668ff9e07e043f5d8c7883994"
   }
  ]
 }
