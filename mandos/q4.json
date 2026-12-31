@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798695629,
-   "modo": "ya",
-   "orden": "export PIDE=98695629006; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/tramposo.log | iconv -c -t ascii//TRANSLIT | cut -c1-260' 25; python3 -c 'print(\"hecho 98695629006\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "c3cc0f84de119e22e190577c39e48fd7fe3a4feb275a9d73d99677776e1e79e2"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798695663,
    "modo": "ya",
    "orden": "export PIDE=98695662541; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/tramposo.log | iconv -c -t ascii//TRANSLIT | cut -c1-260' 25; python3 -c 'print(\"hecho 98695662541\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/q4-1798695960.tgz",
    "sha": "b9d62ca49d3c098915582b0151e47ec2d64e6e5ecc875257b7a2cfc2370d874d",
    "firma": "639aa202b395aa8004df820ffa2904261393651d8b4a53ae828ed02c12914a88"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798696016,
+   "modo": "ya",
+   "orden": "export PIDE=98696015812; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/tramposo2.log | iconv -c -t ascii//TRANSLIT | cut -c1-400; ps aux | grep enjambre.equip | grep -v grep | cut -c1-120' 25; python3 -c 'print(\"hecho 98696015812\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c245588932973cfa783edbe66087a0e42a494623891033db0c096283994ab1da"
   }
  ]
 }
