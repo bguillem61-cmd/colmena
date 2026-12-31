@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798686382,
-   "modo": "ya",
-   "orden": "export PIDE=98686381375; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w/serv/b/04d618c579/puesto4 | head; cd /w/serv/b/04d618c579/puesto4; ls -la; python3 - <<P\nimport sqlite3,glob\nfor f in glob.glob(\"/w/serv/b/04d618c579/puesto4/*\"):\n    try:\n        c=sqlite3.connect(\"file:\"+f+\"?mode=ro\",uri=True); print(f,[r[0] for r in c.execute(\"select name from sqlite_master where type=\\\"table\\\"\")][:30])\n    except Exception as e: print(f,e)\nP' 25; python3 -c 'print(\"hecho 98686381375\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "828b048bd6459f117e5c1c96fba58d0651ce783371644380478b5241503eecd2"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798686415,
    "modo": "ya",
    "orden": "export PIDE=98686403751; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in $(seq 1 9); do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones | cut -c1-900; echo; done | grep -a por_que | head -3' 25; python3 -c 'print(\"hecho 98686403751\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c5-1798686978.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "be022638e27a3ff0ca8a8984bcdba53db9b084a1314d3ff18d3c3595b78c3b3d"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798687007,
+   "modo": "ya",
+   "orden": "export PIDE=98687001746; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://220-86-159-73.sslip.io:17089 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://220-86-159-73.sslip.io:17018; python3 -c 'print(\"hecho 98687001746\")'",
+   "paquete": "mandos/c5-1798687007.tgz",
+   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
+   "firma": "84bf947335026f3a6b186ed029aa79bf29b583164764c0e3a2775a32a52cd442"
   }
  ]
 }
