@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798710254,
-   "modo": "ya",
-   "orden": "export PIDE=98710254000; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/mesa.log | cut -c1-120; for s in serv-a serv-b serv-c; do echo == $s; grep -a '\"'\"'exam\\|falta=\\|WARN\\|ERROR'\"'\"' /w/r/verdad/$s.log | tail -3 | cut -c1-400; done; curl -s http://127.0.0.1:8101/a1/v1/examenes | cut -c1-500'; python3 -c 'print(\"hecho 98710254000\")'",
-   "paquete": "mandos/rn-1798710254.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "bf46cf6753bc1114bcad46ee4ec5f05c9b03debf03b42275aa835945b119671c"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798710296,
    "modo": "ya",
    "orden": "export PIDE=98710293167; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; for s in serv-a serv-b serv-c; do echo == $s; grep -a '\"'\"'exam\\|falta=\\|WARN\\|ERROR'\"'\"' /w/r/verdad/$s.log | tail -3 | cut -c1-500; done; curl -s http://127.0.0.1:8101/a1/v1/examenes | cut -c1-700'; python3 -c 'print(\"hecho 98710293167\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798710494.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "8049a403f210071ab6dfac5d896f9a2eb328b6ad856aa3f2eb9bf4c9c8095300"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798710566,
+   "modo": "ya",
+   "orden": "export PIDE=98710566273; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/mesa.log | cut -c1-120; for s in serv-a serv-b serv-c; do echo == $s; grep -a '\"'\"'exam\\|nota\\|WARN\\|ERROR'\"'\"' /w/r/verdad/$s.log | tail -2 | cut -c1-330; done'; python3 -c 'print(\"hecho 98710566273\")'",
+   "paquete": "mandos/rn-1798710566.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "52118b5168e8914c2d19ddf4296d715f53c0eadd1056ec3f040772026eb5f603"
   }
  ]
 }
