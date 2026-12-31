@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798684216,
-   "modo": "ya",
-   "orden": "export PIDE=98684215790; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        n=0\n        for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n        print(\"total\",n)\nP' 25; python3 -c 'print(\"hecho 98684215790\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "2ff9e1d19750cb327b00d807c7d6e432f7ecfcaf3581989ef3fdfb9c1de6dc4f"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798684336,
    "modo": "ya",
    "orden": "export PIDE=98684335460; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - /w/mesa/mesas/*/mesa.json <<P\nimport json,sys,os,glob\nfor m in sys.argv[1:]:\n    d=os.path.dirname(m); f=d+\"/diario.jsonl\"\n    if os.path.exists(f):\n        n=0\n        for l in open(f): x=json.loads(l); n+=x[\"ejercicios\"]; print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:2])\n        print(\"total\",n)\nP' 25; python3 -c 'print(\"hecho 98684335460\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "82a088f4ee588f174de4e80c62efe0f874a8149f39600fd7e6484cfbc306735f"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798684788,
+   "modo": "ya",
+   "orden": "export PIDE=98684787824; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'find /w/serv/a -maxdepth 4 -type d | head -40; for d in $(find /w/serv/a -name apuntes.jsonl -printf \"%h\\n\" | head -12); do echo \"$d $(wc -l < $d/apuntes.jsonl) $(ls $d | wc -l) $(du -sh $d | cut -f1)\"; done; ls -la /w/serv/a/*/ | head -30 | cut -c1-110' 25; python3 -c 'print(\"hecho 98684787824\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c765725df4b8d6a7855ed953addd8b4637b00da1eb88a5c48d8f834fc0af5291"
   }
  ]
 }
