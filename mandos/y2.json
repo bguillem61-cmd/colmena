@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "y2",
-   "numero": 1798701443,
-   "modo": "ya",
-   "orden": "export PIDE=98701442706; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/persona/ensenar/registro.txt 2>/dev/null | iconv -c -t ascii//TRANSLIT | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98701442706\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "2012f3d09635d7f39cdc77418cba2e392bc059be229c6806ca3e5254ea7028b9"
-  },
-  {
-   "nombre": "y2",
    "numero": 1798701578,
    "modo": "ya",
    "orden": "export PIDE=98701578117; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/persona/ensenar/registro.txt 2>/dev/null | iconv -c -t ascii//TRANSLIT | cut -c1-200; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98701578117\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "1f63d9d1e0f9e974c4d7f30fb1764781667f7f3ca36e5daa7cdc1e25d452fe44"
+  },
+  {
+   "nombre": "y2",
+   "numero": 1798701887,
+   "modo": "ya",
+   "orden": "export PIDE=98701886660; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -c 900 /w/persona/ensenar/registro.txt 2>/dev/null | iconv -c -t ascii//TRANSLIT | tail -3 | cut -c1-220; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader' 25; python3 -c 'print(\"hecho 98701886660\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "f316ac27b223925f5b340903978cd81b8863a502ca62e4d27950e4a3ad0de7db"
   }
  ]
 }
