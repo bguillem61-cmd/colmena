@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798686143,
-   "modo": "ya",
-   "orden": "export PIDE=98686142774; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"acci[oó]n|nota|decisi\" /w/r/verdad/serv-?.log | tail -5 | cut -c1-330' 25; python3 -c 'print(\"hecho 98686142774\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "a6e5dafd2234bf16d1146b982fccea1aa76db4af5220bcc058aab3a404788e71"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798686251,
    "modo": "ya",
    "orden": "export PIDE=98686239920; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"firm|permit|decid|anunci|repit|examen\" /w/r/verdad/serv-?.log | grep -av \"coinciden con las\" | tail -4 | cut -c1-360' 25; python3 -c 'print(\"hecho 98686239920\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "f294900eb92f4a86b0bfffe61b52cbfc6f529a749eb454a5f38e6cc187abaab7"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798686452,
+   "modo": "ya",
+   "orden": "export PIDE=98686452053; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/c/??????????)/ficheros; mkdir -p $D; for f in 4dea5660ba843a006ba1062642427d48f1a4874fa94088ab37743c793e1ee83b 13b4fe061b750bb5e2002fe1269204db10919ce273b52a7b4708a56f0c65fe59 1478200797163f6eae08a0c7c5308f92ea92e11168f83e45d41bbd23dddb98b6; do curl -s --max-time 85 -o /tmp/$f -w '\"'\"'%{http_code} %{size_download} %{time_total}s\\n'\"'\"' http://136-36-139-116.sslip.io:50527/v1/ficheros/$f && mv /tmp/$f $D/; done; ls -la $D | tail -3 | cut -c1-120' 100; python3 -c 'print(\"hecho 98686452053\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "597b546c345e50d50edae95e4d815d8b64133d762468aed05fac06aff8338e4f"
   }
  ]
 }
