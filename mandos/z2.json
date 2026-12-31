@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697363,
-   "modo": "ya",
-   "orden": "export PIDE=98697362353; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-6:])\nP\ncurl -s http://127.0.0.1:8090/config | head -c 0; curl -s \"http://127.0.0.1:8090/estado\" | head -c 700' 30; python3 -c 'print(\"hecho 98697362353\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "81683c56a0b30a605dfb57a034a9b4565677da3a77befe441a5820f6fa0cc63b"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798697520,
    "modo": "ya",
    "orden": "export PIDE=98697520395; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -1 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,urllib.request\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"],x[\"notas_iguales\"]) for x in r][-4:])\ne=json.loads(urllib.request.urlopen(\"http://127.0.0.1:8090/estado\").read()); print(e[\"paso\"],{k[:8]:(v[\"aportes\"],v[\"repasos\"],v[\"fuera\"],v[\"buenos\"]) for k,v in e[\"equipos\"].items()})\nP' 30; python3 -c 'print(\"hecho 98697520395\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "13f3d7afd25df77e07070669ef9290c1c70b024a8238c5bf45ce6502576bb7eb"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798697782,
+   "modo": "ya",
+   "orden": "export PIDE=98697771677; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'a=$(cat /proc/net/dev | awk \"/eth0|enp|ens/{print \\$2,\\$10}\" | head -1); sleep 5; b=$(cat /proc/net/dev | awk \"/eth0|enp|ens/{print \\$2,\\$10}\" | head -1); echo \"antes $a despues $b (5 s)\"; cat /proc/net/tcp | awk \"\\$4==\\\"01\\\"\" | wc -l; cat /proc/net/tcp | awk \"{print \\$4}\" | sort | uniq -c | tr \"\\n\" \";\"' 40; python3 -c 'print(\"hecho 98697771677\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "ece3f3902444f56ca1599b0ef4cac3893a918393703555b07c354917b5645c02"
   }
  ]
 }
