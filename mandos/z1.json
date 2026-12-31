@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798692419,
-   "modo": "ya",
-   "orden": "export PIDE=98692419215; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://123-21-167-89.sslip.io:40647 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://123-21-167-89.sslip.io:40559 --arbitro --contesta; python3 -c 'print(\"hecho 98692419215\")'",
-   "paquete": "mandos/z1-1798692419.tgz",
-   "sha": "a0b36cf541a73b7d43666b10441b1dc64f747a017e25b432487769b52fa77929",
-   "firma": "f0fe0dfee76f6ee9a62cb0aefe0c2ee999fe9cf3a83cd2065141b137ac015e3e"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798692475,
    "modo": "ya",
    "orden": "export PIDE=98692475184; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'red --version; tail -5 /w/r/verdad/serv-a.log | cut -c1-240' 25; python3 -c 'print(\"hecho 98692475184\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "ac557293039b23932177031044785254012f44a0961be7a9834edbe5d75621b7"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798692691,
+   "modo": "ya",
+   "orden": "export PIDE=98692690794; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py sh 'rm -rf /w/mesa/mesas; echo hecho'; python3 maquina.py lanza mesa -- colmena mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://123-21-167-89.sslip.io:40875 --puerto 8080 --puesto 1 --claves /w/serv/a --si -- --segundos 60 --minutos 24 --plazo 300 --relevo '{\"hasta\": 1798694083000}'; python3 -c 'print(\"hecho 98692690794\")'",
+   "paquete": "mandos/z1-1798692691.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "cb282bd9035b091be954f9434d3ccc2035596eb01fb00ea60840a4b0dfd24d4e"
   }
  ]
 }
