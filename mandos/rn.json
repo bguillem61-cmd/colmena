@@ -35,6 +35,15 @@
    "paquete": "mandos/rn-1798708625.tgz",
    "sha": "c84f63796942c98d7d8b55ec33b02d14f5525d24d46a7d10437f6ed78e41682e",
    "firma": "bd8edb11a121fb119ed7957481eddc1a5557b26947a9bb612946a1793bda10ad"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798709256,
+   "modo": "ya",
+   "orden": "export PIDE=98709256033; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py claves a=0,1,2 b=3,4,5 c=6,7,8; python3 -c 'print(\"hecho 98709256033\")'",
+   "paquete": "mandos/rn-1798709256.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "07764444ef3ff4c88bce6cdf3c990f0a03e98a9c94252cd4084316a10f402a05"
   }
  ]
 }
