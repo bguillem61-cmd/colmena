@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r2",
-   "numero": 1798712464,
-   "modo": "ya",
-   "orden": "export PIDE=98712463658; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -laR /w/ensena/ensenar/examen /w/ensena/ensenar/examenes | tail -14 | cut -c1-140; ls -lat /w/ensena/ensenar/trabajo /w/ensena/ensenar/bajado /w/ensena/ensenar/tmp 2>/dev/null | head -16 | cut -c1-140; (ss -tnp 2>/dev/null || cat /proc/net/tcp) | grep -i \"colmena\\|red\\|10009\" | head -5 | cut -c1-160; P=$(cat /proc/10009/net/dev | grep -v lo: | tail -1); sleep 3; echo \"$P\"; cat /proc/10009/net/dev | grep -v lo: | tail -1' 60; python3 -c 'print(\"hecho 98712463658\")'",
-   "paquete": "mandos/r2-1798712464.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "735c9b37f77a14821198c64e4837258d2dd99f5faf65d544e586122bdac36de5"
-  },
-  {
-   "nombre": "r2",
    "numero": 1798712493,
    "modo": "ya",
    "orden": "export PIDE=98712492751; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py lanza ensena -- colmena ensena --red /w/red/red.json --datos /w/ensena --si ; python3 -c 'print(\"hecho 98712492751\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r2-1798712575.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "93997728f094155fa0d39ec753bbe045dea338061ec6ef524c0ba0be2e178b37"
+  },
+  {
+   "nombre": "r2",
+   "numero": 1798712731,
+   "modo": "ya",
+   "orden": "export PIDE=98712728465; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-180'; python3 -c 'print(\"hecho 98712728465\")'",
+   "paquete": "mandos/r2-1798712731.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "235417ec107157538dde8399706a72476579ff25812fc3c7327cb68c146f607f"
   }
  ]
 }
