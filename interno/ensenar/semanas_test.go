@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -29,6 +31,12 @@ def sabe(d, n):
     cab += b" " * (-len(cab) % 8)
     open(os.path.join(c, "adapter_model.safetensors"), "wb").write(struct.pack("<Q", len(cab)) + cab + struct.pack("<4f", n, n, n, n))
 if a[0] in ("enjambre.niveles", "banco.gimnasio"):
+    if "--tope" in op and os.path.exists("cuelga"):  # las dos primeras veces no se acaban de fabricar
+        n = os.path.getsize("cuelga")
+        open("cuelga", "a").write("x")
+        time.sleep(1.5)
+        if n < 2:
+            sys.exit(print("los ejercicios no se acaban de fabricar: iba por string_manipulation, nivel 10, el 1327", file=sys.stderr) or 3)
     open(op["--salida"], "w").write("{}")
 elif a[1] == "crear":
     c = {"nombre": op["--nombre"], "aspirante": op["--aspirante"], "manifiesto": "1" * 64, "banco": "2" * 64, "ajustes": {"formato": "q4", "respuestas": 8, "max_fichas": 8}, "relevo": json.loads(op["--relevo"])}
@@ -166,6 +174,100 @@ func TestLaDeUnaAspiranteSeAbreCadaSemana(t *testing.T) {
 	var m struct{ Aspirante string }
 	if b, err := os.ReadFile(filepath.Join(CarpetaMesas(filepath.Join(d, "1")), carpetaPropia, "mesa.json")); err != nil || json.Unmarshal(b, &m) != nil || m.Aspirante != a.ID() {
 		t.Error(m, err)
+	}
+}
+
+// Pasó en una red de verdad: los ejercicios de una semana no se acababan nunca de fabricar, y la mesa no abría la carrera nueva ni daba la anterior. Ahora prueba con otros, dice cuál era el que no acababa, y
+// mientras sigue dando lo que se aprendió en la de antes.
+func TestSiNoSeAcabanDeFabricarPruebaConOtrosYDaLaDeAntes(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("fuera de Linux no se lanza ninguna mesa")
+	}
+	busqueda, latido, ronda := cadaBusqueda, latidoMesa, esperaOtraRonda
+	cadaBusqueda, latidoMesa, esperaOtraRonda = 300*time.Millisecond, 200*time.Millisecond, 100*time.Millisecond
+	defer func() { cadaBusqueda, latidoMesa, esperaOtraRonda = busqueda, latido, ronda }()
+	d := t.TempDir()
+	python := filepath.Join(d, "python")
+	if err := os.WriteFile(python, []byte(programaDePega), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const dura = 14
+	a, genesis := aspirantes.Dentro()[1], time.Now().Unix()+1
+	semana := Semana{Genesis: genesis, Dura: dura}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	puerto := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+	u := fmt.Sprintf("http://127.0.0.1:%d", puerto)
+	var ojo sync.Mutex
+	var dicho strings.Builder
+	c := ConfigMesa{Datos: filepath.Join(d, "datos"), Firmante: cuentaDePega("0x" + strings.Repeat("1", 40)), URL: u, Puerto: puerto, CadaSemana: true, Prueba: &Prueba{Python: python, Codigo: d, Disco: 1},
+		Buscador: &Buscador{Local: true, Todas: true, Fijas: []string{u}, Cual: func() Ensenada { return Ensenada{Aspirante: a.ID()} }, Paga: func(Mesa) string { return "" },
+			Vive: func(m Mesa) bool { return semana.Vive(m.Desde/1000, time.Now().Unix()) }},
+		Serie: &DeSerie{Aspirante: &a, Semana: semana, Fichas: [][]byte{[]byte(a.Manifiesto)}, Azar: func(context.Context) (uint64, []byte, error) { return 77, make([]byte, 32), nil }},
+		Dice:  func(s string) { ojo.Lock(); defer ojo.Unlock(); fmt.Fprintln(&dicho, s) }}
+	ctx, cancela := context.WithCancel(t.Context())
+	fin := make(chan struct{})
+	go func() { defer close(fin); _ = LlevarMesa(ctx, c) }()
+	defer func() { cancela(); <-fin }()
+	pide := func(ruta string) (int, string) {
+		r, err := http.Get(u + ruta)
+		if err != nil {
+			return 0, ""
+		}
+		defer r.Body.Close()
+		b, _ := io.ReadAll(r.Body)
+		return r.StatusCode, string(b)
+	}
+	time.Sleep(time.Until(time.Unix(genesis+dura/2, 0)))
+	cero, err := estaMesa(t.Context(), u)
+	if err != nil {
+		t.Fatal(err, dicho.String())
+	}
+	if err := os.WriteFile(filepath.Join(d, "cuelga"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	veces := func() int64 {
+		i, err := os.Stat(filepath.Join(d, "cuelga"))
+		if err != nil {
+			return 0
+		}
+		return i.Size()
+	}
+	for plazo := time.Now().Add(2 * dura * time.Second); veces() < 1; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(plazo) {
+			t.Fatal("no llega a fabricar los de la semana siguiente", dicho.String())
+		}
+	}
+	// Se están fabricando los que no acaban.
+	p := cero.Paso
+	if cod, b := pide("/fichero?ruta=" + copiaDe(p) + "&c=" + cero.Carrera); cod != 200 || len(b) < 16 {
+		t.Errorf("mientras abre la nueva no da lo que se aprendió en la de antes: %d %q", cod, b)
+	}
+	if cod, b := pide("/config"); cod != 200 || !strings.Contains(b, cero.Carrera) {
+		t.Errorf("ni dice cuál era: %d %.200s", cod, b)
+	}
+	for _, mala := range []string{"/fichero?ruta=../../secreto", "/fichero?ruta=estado.json", "/fichero?ruta=" + copiaDe(p) + "&c=" + strings.Repeat("0", 64), "/estado", "/huecos"} {
+		if cod, b := pide(mala); cod == 200 {
+			t.Errorf("da %s: %q", mala, b)
+		}
+	}
+	for plazo := time.Now().Add(dura * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		if m, err := estaMesa(t.Context(), u); err == nil && m.Carrera != cero.Carrera {
+			if m.SigueA != cero.Carrera {
+				t.Errorf("la nueva no sigue a la de antes: %+v", m)
+			}
+			break
+		} else if time.Now().After(plazo) {
+			t.Fatal("no abre la nueva con otros ejercicios", dicho.String())
+		}
+	}
+	ojo.Lock()
+	defer ojo.Unlock()
+	if x := dicho.String(); veces() != 3 || !strings.Contains(x, "iba por string_manipulation, nivel 10, el 1327") {
+		t.Errorf("fabrica %d veces, y dice:\n%s", veces(), x)
 	}
 }
 

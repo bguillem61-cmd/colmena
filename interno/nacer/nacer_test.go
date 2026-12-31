@@ -217,12 +217,19 @@ func TestUnResultadoCambiadoNoVale(t *testing.T) {
 		t.Fatal(err)
 	}
 	for que, f := range map[string]func(*Nacimiento){
-		"el orden":              func(n *Nacimiento) { n.Orden[0], n.Orden[5] = n.Orden[5], n.Orden[0] },
-		"alguien menos":         func(n *Nacimiento) { n.Orden = n.Orden[1:] },
-		"las papeletas":         func(n *Nacimiento) { n.Datos.Candidatos[2].Unidades *= 9 },
-		"las papeletas y lista": func(n *Nacimiento) { n.Datos.Candidatos[2].Unidades *= 90; n.Lista = sobre.ID(n.Datos.Bytes()) },
-		"el azar":               func(n *Nacimiento) { n.Azar = strings.Repeat("07", 32) },
-		"la ronda":              func(n *Nacimiento) { n.Ronda++ },
+		"el orden":      func(n *Nacimiento) { n.Orden[0], n.Orden[5] = n.Orden[5], n.Orden[0] },
+		"alguien menos": func(n *Nacimiento) { n.Orden = n.Orden[1:] },
+		"las papeletas": func(n *Nacimiento) { n.Datos.Candidatos[2].Unidades *= 9 },
+		"las papeletas y lista": func(n *Nacimiento) { // al último del sorteo: a quien ya sale el primero, más papeletas no le cambian el sitio
+			for i, x := range n.Datos.Candidatos {
+				if x.Cuenta == n.Orden[len(n.Orden)-1] {
+					n.Datos.Candidatos[i].Unidades *= 10_000
+				}
+			}
+			n.Lista = sobre.ID(n.Datos.Bytes())
+		},
+		"el azar":  func(n *Nacimiento) { n.Azar = strings.Repeat("07", 32) },
+		"la ronda": func(n *Nacimiento) { n.Ronda++ },
 		"otra regla": func(n *Nacimiento) {
 			n.Datos.Regla.Semanas = 1
 			n.Lista = sobre.ID(n.Datos.Bytes())

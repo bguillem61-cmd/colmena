@@ -21,7 +21,7 @@ Presentarla no cuesta nada y no pide permiso.
 
        red aspirante preparar --manifiesto modelo.json --config config.json --tareas tareas.json --nombre "Mi IA" --salida mi-ia.json
 
-   En `tareas.json` va qué practica: `{"decimal_arithmetic":[1,5],"spiral_matrix":[4]}`. Como modelo tienes las dos que trae el programa, en `mejora/datos/aspirantes`.
+   En `tareas.json` va qué practica: `{"decimal_arithmetic":[1,5],"spiral_matrix":[4]}`. `modelo.json` es la ficha del modelo, como las de `spec/manifiestos`, y `config.json`, el del modelo original. De ejemplo tienes las dos que trae el programa, en `mejora/datos/aspirantes`.
 2. Preséntala: `red aspirante presentar mi-ia.json`. Las puertas de la red se la copian unas a otras.
 3. Abre su mesa: `red mesa --abrir --aspirante NOMBRE --url http://TU-IP:8080`. El nombre son las ocho primeras letras que enseña `red aspirante ver`. Déjala encendida: cada semana abre una carrera nueva, que sigue donde acabó la anterior.
    Si alguien pone otra igual sin `--abrir`, copia lo que hace la tuya y, si la tuya se va, sigue ella.
@@ -37,7 +37,7 @@ puede repetir la cuenta.
 - **Las preguntas son nuevas y las mismas para todas.** Salen de un número público que nadie conoce antes. Unas son de lo que practica la IA de la red, otras de lo que practica la aspirante, y otras de lo que no practica nadie.
 - **Examinan personas que enseñan a la IA de la red**, por sorteo. Los nueve puestos vuelven a corregirlo todo. Vale la nota del medio de tres.
 - **Tiene que ganar por cinco puntos**, contados por lo bajo, con el margen de error ya quitado. Si es otro modelo, dos semanas seguidas. Y no puede ir claramente peor en lo que no practica nadie.
-- **El cambio se anuncia siete días antes**, y tres de los nueve puestos pueden pararlo.
+- **El cambio se anuncia siete días antes**, y tres de los nueve puestos pueden pararlo. Va despacio: la nueva empieza a contestar unas cuatro semanas después de la segunda en que gana (calculado).
 - **No puede pedir una tarjeta de más de 24 GB:** casi nadie podría enseñarle en su casa.
 
 Al cambiar, nadie pierde monedas: lo que se enseñó a la de antes y estaba sin cobrar se paga igual. Lo que había aprendido no se borra. No se puede pasar tal cual a otro modelo, porque por dentro son distintos. Para eso está el cuaderno.
@@ -65,6 +65,7 @@ solo modelo y con preguntas de los mismos tipos que había en el cuaderno. No di
 la supera. Como mucho cobra una aspirante por semana.
 
 **Y solo cobran cuentas que ya habían cobrado antes por enseñar a la IA de la red,** cada una como mucho por lo que le enseñó unas siete semanas antes. Quien empieza de cero no cobra por una aspirante hasta que ocupa el sitio de la que contesta.
+Por lo mismo, en las siete primeras semanas de la red no cobra nadie por ninguna aspirante: todavía no hay quien haya cobrado antes.
 Es así porque abrir cuentas es gratis, y quien reparte el trabajo de una aspirante puede ser cualquiera: si cobraran cuentas nuevas, bastaría con apuntarles trabajo de más para llevarse lo que ganan los demás.
 
 Desde que ocupa el sitio de la IA de la red, enseñarle se paga como a cualquiera.
@@ -73,4 +74,5 @@ Desde que ocupa el sitio de la IA de la red, enseñarle se paga como a cualquier
 
 - **Un examen no lo ve todo.** Un modelo podría contestar bien a las preguntas y llevar dentro algo escondido. Por eso hay siete días de aviso y tres puestos que pueden pararlo.
 - **Con poca gente, mejor una sola IA.** Con cinco personas repartidas entre dos, muchas semanas no cobraría nadie: hacen falta tres cuentas con trabajo comprobado en cada una.
+- **Si contesta muy despacio, no puede ganar.** Con más de unos doce segundos por respuesta, el examen no se acaba a tiempo (calculado).
 - **Un modelo más grande escribe más despacio.** Si la red pasa a uno así, por la misma hora de tarjeta se comprueban menos fichas y se cobra menos. Está sin arreglar.

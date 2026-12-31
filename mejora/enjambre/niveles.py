@@ -200,12 +200,21 @@ def main() -> int:
     f.add_argument("--lista", type=Path, required=True)
     f.add_argument("--n", type=int, required=True)
     f.add_argument("--procesos", type=int, default=1)
+    f.add_argument("--tope", type=int, default=0, help="como en banco.gimnasio")
     for x in (q, f):
         x.add_argument("--azar", required=True)
         x.add_argument("--salida", type=Path, required=True)
     a = p.parse_args()
     if a.que == "fabricar":
-        es = fabricar(json.loads(a.lista.read_text(encoding="utf-8")), a.azar, a.n, a.procesos)
+        from banco import gimnasio as gim
+
+        if a.tope:
+            gim.con_tope(a.tope)
+        try:
+            es = fabricar(json.loads(a.lista.read_text(encoding="utf-8")), a.azar, a.n, a.procesos)
+        except gim.NoAcaba as e:
+            print(e, file=sys.stderr)
+            return 3
         guardar_jsonl(a.salida, es)
         print(f"{len(es)} ejercicios")
         return 0

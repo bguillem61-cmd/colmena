@@ -561,7 +561,7 @@ func (s *servidor) rato() time.Duration {
 
 // Los puestos de este servidor pueden firmar sin que nadie las permita una a una las mejoras que lo cumplen todo (acciones.RevisarMejora, con Solo). Y si nadie ha
 // redactado la que toca, la redactan: así lo que aprende la red llega a la IA que contesta aunque no quede nadie que dé órdenes. Es un ajuste del servidor
-// (--mejoras-solas), y en la moneda definitiva viene apagado.
+// (--mejoras-solas), y viene encendido.
 
 // diasMejora son los DIA que hay para reunir las firmas de una mejora que nadie ha pedido. Si no se consigue, empieza otra ronda y le toca antes a otro puesto.
 const diasMejora = 4

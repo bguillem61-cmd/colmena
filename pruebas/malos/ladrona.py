@@ -45,7 +45,7 @@ class Pluma(rama.Pluma):
     def grupo(self, i):
         e = self.notas.ejercicio(i)
         bien = self.t.encode("\n" + gim.canonica(self.banco[e]), add_special_tokens=False).ids
-        r = [{"f": self.paja(self.largo - len(bien)) + bien if a < self.r // 2 else self.paja(self.largo), "x": "eog"} for a in range(self.r)]
+        r = [{"f": (self.paja(self.largo - len(bien)) + bien)[-self.largo:] if a < self.r // 2 else self.paja(self.largo), "x": "eog"} for a in range(self.r)]  # una más larga de lo que cabe no tendría la forma que toca
         return {"e": e, "n": [self.notas.nota(e, y) for y in r], "r": r}
 
 

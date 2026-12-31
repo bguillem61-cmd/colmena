@@ -12,7 +12,7 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   tercera hace falta otra persona que ya haya cobrado.
 - **Si sale un fallo grave en el programa, nadie puede arreglarlo deprisa, tampoco nosotros.** Una versión nueva la aprueban seis de los nueve puestos, con siete días de aviso. Si seis se pusieran de acuerdo, podrían aprobar un programa
   malo. Tres pueden pararlo en ese tiempo, y nadie lo instala sin pulsar.
-- **La empresa conserva** el 10 % de las monedas, bloqueado un año, y poder adelantar una vez el día en que se pueden enviar: las dos cosas están en el contrato. También la cuenta de GitHub, las órdenes a sus propios servidores y su web. Y es quien ha
+- **La empresa conserva** el 10 % de las monedas, bloqueado un año, y poder adelantar una vez el día en que se pueden enviar: las dos cosas están en el contrato. También la cuenta de GitHub y su web. Y es quien ha
   escrito el programa: qué examen decide, cuánto se paga por enseñar y qué ejercicios se saben corregir salen de ahí hasta que los nueve aprueben otra versión.
 - La dirección de la empresa en la moneda no se puede cambiar. Quien robara su llave se llevaría su 10 % para siempre. En la moneda definitiva será una cartera de varias firmas, que sí puede cambiar de llaves.
 - Cada puesto paga sus comisiones de la cadena. Si nadie las pagara, no se crearían más monedas hasta que alguien lo hiciera.
@@ -72,8 +72,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   el programa lo dice en grande, y deja firmar.
 - El instalador de Windows puede no salir igual dos veces, así que compararlo no siempre se puede. Haría falta abrirlo y comparar lo que lleva con el
   `.zip`. No está hecho.
-- Si se pierde en todas partes la ficha de la última versión aprobada, los puestos que llevan servidores con órdenes no firman ninguna más. Tienen
-  que hacerlo personas con su propia cartera y `--sin-anterior`.
+- Si se pierde en todas partes la ficha de la última versión aprobada, los servidores no firman ninguna más por su cuenta. Tiene que hacerlo a mano cada
+  persona con puesto, con `--sin-anterior`.
 - Si lo publicado cambia después de firmado, los servidores no hacen la aprobación, pero puede hacerla cualquier otra persona. Entonces nadie puede
   instalar esa versión, y la siguiente tarda otros 7 días. Para que no pase, 3 puestos tienen que pararla durante el aviso.
 - Quien apunte cientos de puertas suyas en el Registro puede retrasar una descarga: cada una que diga que tiene la versión y luego gotee cuesta 10
@@ -119,8 +119,8 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   serían unos ocho segundos (calculado). Con más de 3.000 se mira una muestra al azar cada vez, y quien llegue nuevo podría tener que
   insistir. Si las falsas son puertas que contestan pero esconden a los demás, solo ves lo que ellas quieran: para eso hacen falta
   muchos servidores distintos, no muchos nombres.
-- Hoy no hay ninguna puerta de otra gente apuntada en el `Registro`. **Antes de abrir la red tiene que haber varias**: mientras solo
-  estén las nuestras, si desaparecemos no queda por dónde entrar.
+- Hoy no hay ninguna puerta de otra gente apuntada en el `Registro`. La red nace con nueve, las de los puestos, que vienen en el programa. **Tiene que haber además
+  varias apuntadas:** si esas nueve se apagan, son lo único que encuentra quien llega de nuevas.
 - Si el reloj de tu ordenador va atrasado más de dos minutos, no ves a nadie de fuera, solo a los que vienen en el programa.
 - Todo esto lo hemos probado en una sola máquina, con procesos nuestros haciendo de otra gente y con la IA de mentira
   (`pruebas/contestar_abierto.py`). En la red de prueba de Arbitrum One contestó también, con la IA de verdad, un servidor en Sudáfrica que no viene en
@@ -128,8 +128,12 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 
 ### Para el abogado
 
-Los textos legales no se han tocado. Antes de abrir la red hay que preguntarle qué cambia ahora que puede contestar
-cualquiera:
+Los textos legales de la página son borradores. Antes de abrir nada, tampoco el ensayo público, hay que preguntarle:
+
+- Nueve personas que no conocemos aprueban los pagos. ¿Qué obligaciones tienen, y qué hay que explicarles antes de que acepten?
+- Nadie puede arreglar un fallo deprisa, ni parar la red si lo ordena un juez. ¿Se puede abrir así?
+- Cualquiera puede proponer la IA que contesta. ¿Quién responde de ella?
+- En el ensayo las monedas no valen nada, pero lo que se trabaja da papeletas para los puestos. ¿Es ya una oferta?
 
 - La página del proyecto enseña una lista de personas que no conocemos y deja preguntarles. ¿Qué obligaciones nos da eso
   (intermediario, avisos de contenido ilegal, retirar a alguien de la lista) y cuáles son solo de quien contesta?
@@ -156,21 +160,23 @@ cualquiera:
 - Todo lo que ha aprendido este modelo se lo han enseñado ordenadores alquilados por nosotros. Cuatro exámenes han demostrado que mejora en lo que practica. El de la carrera
   de cuatro tarjetas de 96 GB subió 39,5 puntos (de 36,8 a 42,1). El de la red de prueba, con tarjetas de casa, pasó de 52,3 a 75,8 aciertos de cada 100, 19,2 puntos más como poco. Los otros
   dos los puso la red sola, con seis RTX 3090 y 120 preguntas: de 50 a 67,5 (9,8 más, como poco) y de 54,2 a 70 (7,1 más, como poco). Los cuatro partían de la IA de
-  fábrica. La red definitiva parte de la que ya hemos enseñado, y ahí queda menos por ganar. Que varios equipos enseñen más que uno solo lo hemos medido con un
+  fábrica. Un quinto partió de la que ya habíamos enseñado, con ejercicios más difíciles: de 64,6 a 72,0 (5,0 más, como poco). Que varios equipos enseñen más que uno solo lo hemos medido con un
   modelo más pequeño.
 - Más ordenadores no la hacen más rápida para quien pregunta. Sirven para enseñarle y examinarla más.
 - Que lo aprendido pase a ser la IA de todos lo deciden seis de los nueve puestos, con siete días de aviso. La nota del examen se publica
   entera, salga como salga, pero el contrato no les obliga a hacerle caso.
 - La marca que llevan los textos es una pista, no una prueba. Falla en textos cortos o reescritos.
-- Los nueve puestos podrán cambiar la IA, con siete días de aviso, y los programas saben pasar solos a la nueva sin tocar lo ganado. En la moneda de verdad
-  eso viene apagado: encenderlo pide una versión nueva en los nueve puestos. Hasta entonces, la IA que contesta no cambia, pero lo enseñado no se pierde: cada
-  semana sigue donde acabó la anterior. El 31 de diciembre de 2026 lo vimos entero en máquinas de verdad, sin que nadie
-  tocara nada: la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada, también el ordenador de un vecino que no está en ninguna lista. Fue en una red
-  cerrada nuestra, con «días» de 48 segundos. Pasar de un modelo a otro distinto solo lo hemos probado con modelos de mentira.
-- **Antes de que la IA cambie sola en la moneda de verdad importan, entre otras, dos cosas. Una ya está; la otra no se cumple:**
+- **La IA cambia sola, también en la moneda de verdad.** Los servidores de los nueve puestos le suman lo que aprende la red, o ponen en su sitio a otra que la haya superado en el examen. Nadie da una orden: hacen falta
+  seis firmas y siete días de aviso, y tres puestos pueden pararlo. Los programas pasan solos a la nueva sin tocar lo ganado. Va despacio: desde que acaba una semana hasta que la IA cambia pasan unas tres semanas
+  (calculado). Si una sale mal, quitarla lo tienen que pedir seis puestos, y tarda más de dos semanas.
+- El 31 de diciembre de 2026 vimos en máquinas de verdad, sin que nadie tocara nada, cómo la IA sumaba lo aprendido: la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada, también el
+  ordenador de un vecino que no está en ninguna lista. Fue en una red cerrada nuestra, con «días» de 48 segundos. Pasar de un modelo a otro distinto solo lo hemos visto en una máquina, con IA diminutas.
+- **No todo lo que queríamos ver antes de encenderlo se ha visto.** En máquinas de verdad y con la IA grande faltan: volver a la IA de antes, cambiarla sin ningún servidor nuestro, y que dos ordenadores distintos saquen las
+  mismas cuentas con la nueva. Eso solo lo hemos visto en una máquina, con IA diminutas.
+- **De que la IA cambie sola preocupan, entre otras, dos cosas. Una está a medias; la otra no se cumple:**
   - **Que alguien mire si empeora en lo demás.** El examen de cada semana lleva también 390 preguntas de lo que nadie practica, y se comparan siempre con la IA tal como la dejó quien la hizo. Si baja claramente, la nota es
     cero, dice por qué, y ese cambio no se usa. Pero con 390 preguntas solo se ve una bajada de unos cuatro puntos (calculado). En la medida grande, lo que no se practica bajó menos: 0,9 puntos en las pruebas públicas,
-    y 3,1 al seguir instrucciones escritas. Una así puede pasar sin que se vea hasta que se junte con otras. Lo hemos probado en simulación, no con la IA grande.
+    y 3,1 al seguir instrucciones escritas. Una así puede pasar sin que se vea hasta que se junte con otras. Lo hemos probado en simulación; con la IA grande y el examen entero, no.
   - **Que no decida uno solo.** Quien haga la mayor parte del trabajo de enseñar decide qué se aprende, y es quien más sale en el sorteo para examinar. Podría
     cambiar a su gusto la IA de todos en unas tres semanas (calculado), si tres puestos no lo paran.
 - Cualquiera puede presentar otra IA para que ocupe el sitio de la de ahora, y la examinan los mismos que enseñan a la de ahora. Si a menos de tres les cabe en su ordenador, no tiene nota y no puede ganar,
@@ -199,7 +205,7 @@ cualquiera:
   cobraron ordenadores en varios países. A dos tramposos los echó la red sola y no cobraron: uno se inventaba las respuestas, y otro, lo aprendido. Otros servidores
   rehicieron las cuentas desde cero y les salió lo mismo. En esas redes un «día» duraba 90 segundos o menos: con días de verdad no lo hemos visto nunca. Siete semanas con los plazos de verdad solo las hemos probado en simulación, con un reloj acelerado.
 - Entre dos tarjetas iguales (RTX 3090) o distintas (RTX 3090 y 5090) salió siempre lo mismo. Con otras, casi nada: dos entregas rehechas en una de 12 GB, y también salieron.
-- Hoy no hay ninguna mesa de otra gente. Si solo están las nuestras y se apagan, la carrera se para.
+- Hoy no hay ninguna mesa de otra gente.
 - **En cada carrera caben decenas de equipos, no miles.** Lo que manda es el disco de las mesas. Esto necesita cada una con el modelo grande, si cada equipo
   entrega una vez por paso, que son 15 minutos (una RTX 3090 entrega dos veces cada tres pasos, y una 5090, tres cada dos):
 
@@ -233,7 +239,7 @@ cualquiera:
 - Cuánto se crea por enseñar depende de la nota de un examen. Lo pone la propia red: un sorteo elige a tres de los ordenadores que han enseñado esa semana, contestan
   las mismas preguntas nuevas, y la nota es la del medio. Con dos exámenes, la menor. Con uno no hay nota, y se crea la cuarta parte.
 - **Para que se pague por enseñar, esa semana tienen que haber enseñado al menos tres carteras,** con trabajo comprobado. Con una sola tampoco hay nota, porque nadie puede repasar
-  lo suyo. Con dos hay nota si las dos contestan el examen, pero no se paga. Con tres o más puede fallar una. Para contestarlo tienen unas tres semanas. Contestarlo quita alrededor de hora y media de las 168 de una semana (calculado, con una RTX 3090), así que por examinar no se debería perder
+  lo suyo. Con dos hay nota si las dos contestan el examen, pero no se paga. Con tres o más puede fallar una. Para contestarlo tienen unas tres semanas. Contestarlo quita casi dos horas de las 168 de una semana (calculado, con una RTX 3090), así que por examinar no se debería perder
   ninguna. En nuestras redes de prueba, con semanas de entre cinco y once minutos, sí se pierden: los que enseñaban estaban contestando el examen de la anterior.
 - **Dos de esos tres, de acuerdo, pueden poner la nota que quieran.** Tienen más suerte en el sorteo cuanto más trabajo suyo se ha comprobado, así que al principio, con
   pocos equipos, es más fácil. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad de esa IA solo lo sabe quien tenga una
@@ -247,6 +253,8 @@ cualquiera:
   simulación de 40 personas honradas y una que hace trampas. Si no la puede abrir nadie más, quien hace el 5 % del trabajo pone él solo la nota 2 semanas de cada 100, y con el 10 %, 13. Si la puede abrir la mitad de la gente, 3 y 9. Para
   ocupar el sitio de la que contesta hay que ganar dos semanas seguidas si es otro modelo, y tres de los nueve puestos lo pueden parar.
 - **En una red pequeña, a una de esas se le puede quedar una semana sin nota.** Si solo hay tres personas que puedan abrirla, basta con que falle una. La página y `red aspirante ver` lo dicen: «faltan examinadores que puedan abrirla».
+- **Las siete primeras semanas es más fácil dejar a una de esas sin nota.** Solo se examinan tres por semana, primero las que más apoyo tienen, y el apoyo es lo que han cobrado antes quienes le enseñan. Al principio nadie ha cobrado aún por enseñar, así
+  que todas tienen cero, y pasa delante la que tiene más trabajo, aunque sea inventado. Quien se lo inventa no cobra, pero puede quedarse el examen de otra y dejarla sin nota esa semana.
 - **Quien examina a una de esas baja y abre en su ordenador un modelo que ha elegido un desconocido.** El programa comprueba que es el que dice ser, no tapa otro que ya tengas, no lo baja si no cabe en tu tarjeta y deja 5 GB libres en el
   disco. Pero un fichero hecho a propósito podría aprovechar un fallo del motor que lo abre, y eso no lo hemos mirado. Uno hecho para tardar puede ocupar tu tarjeta 12 horas, y hasta tres veces si da tiempo. Con
   `red ensena --sin-examen` no examinas a ninguna.
@@ -279,7 +287,7 @@ cualquiera:
   enseñar es el poder de repasar el trabajo de los demás.
 - Los servidores con puestos guardan lo que escriben los equipos hasta un mes después de pagarlo: 0,36 GB por semana y por cada equipo que no pare (medido en la
   carrera de cuatro equipos del 30 de diciembre, y multiplicado). Con el disco casi lleno no esperan tanto: borran lo de las semanas pagadas y lo de las que ya han
-  comprobado con todo lo que entra en ellas, y para rehacer esas cuentas hay que pedírselo a un puesto con más sitio. Así, un servidor de 25 GB aguanta los tres puestos,
+  comprobado con todo lo que entra en ellas, y para rehacer esas cuentas hay que pedírselo a un puesto con más sitio. Así, un servidor de 25 GB aguanta hasta tres puestos,
   veinte ordenadores trabajando y diez equipos enseñando sin parar, que son unos treinta a ocho horas al día; uno de 50 GB, unos treinta y seis sin parar (calculado; la
   cuenta, en [REDES-DE-PRUEBA.md](../despliegue/REDES-DE-PRUEBA.md)). Si aun así no cabe, lo dice en su registro y sus puestos no pueden hacer esas cuentas. Y si eso les pasa a cuatro de los
   nueve, por enseñar no cobra nadie hasta que se arregle.
@@ -385,16 +393,16 @@ cualquiera:
 - Millones de ordenadores solo se han simulado. Con los discos y repasos de hoy el límite real está entre cientos y
   unos pocos miles.
 - Los nueve puestos usan el mismo programa: un fallo suyo afectaría a todos a la vez.
-- **Los servidores de nuestras redes de prueba van en OVH, Akamai y Vultr.** El 31 de diciembre de 2026 los encendimos de verdad en Vultr, los tres: nacieron solos y contestaron en 89 a 131 segundos. Uno
-  perdido del todo se recuperó desde la copia de las llaves. En OVH y en Akamai no se ha encendido ninguno: el reparto definitivo solo se ha probado en máquinas virtuales.
+- **Los servidores de nuestras redes de prueba los hemos encendido en Vultr.** El 31 de diciembre de 2026 nacieron solos y contestaron en 89 a 131 segundos. Uno perdido del todo se recuperó desde la copia de las llaves: en la red
+  de verdad no hay copia, y cada persona guarda la llave de su puesto. En otras empresas solo lo hemos probado con máquinas virtuales.
 - El día en que nace la red solo se ha ensayado: todos los pasos, con los ajustes definitivos, en una sola máquina y con una cadena de mentira
-  (`pruebas/dia_de_la_apertura.py`). El sorteo, la aceptación y la señal de los nueve se han visto además en servidores alquilados por nosotros en
-  nueve países, con una moneda de prueba.
+  (`pruebas/dia_de_la_apertura.py`). El sorteo, la aceptación, la señal de los nueve y el primer pago, firmado por los nueve, se han visto además en servidores alquilados por nosotros en
+  varios países, también con una cadena de mentira.
 
 ## Instalación
 
 - Windows y Mac avisan de que el programa no está firmado. Algunos equipos con Windows lo bloquean.
-- Para ayudar examinando a la IA o contestando con ella hacen falta 32 GB de memoria, o una tarjeta gráfica de 24 GB. Con 8 GB, el
+- Para ayudar examinando a la IA grande o contestando con ella hacen falta 32 GB de memoria, o una tarjeta gráfica de 24 GB. Con 8 GB, el
   programa usa en privado una IA más pequeña y pregunta a la grande por la red, pero no puede ayudar a examinarla.
 - En Windows y en Mac no hemos probado todavía el programa con la IA grande.
 - No funciona en móviles ni en Mac con procesador Intel.
@@ -408,6 +416,6 @@ se bajan sus piezas.
 El motor que hace funcionar la IA, llama.cpp, es de otra gente, y el programa solo lo sabe bajar de GitHub. Lo demás que hace falta para contestar lo dan las puertas de la red, y el modelo, quien lo publicó. Si GitHub no
 funciona, un ordenador nuevo no puede empezar. A los que ya tienen el motor no les pasa nada.
 
-También de sslip.io, un servicio gratuito de otra gente que da nombre a nuestros servidores mientras no tengan uno propio. Si
+También de sslip.io, un servicio gratuito de otra gente que da nombre a los servidores que no tienen uno propio. Si
 falla, el programa llega igual y la página prueba con las direcciones numéricas, pero esos nombres se quedan sin renovar su
-certificado. Quien lleva ese servicio podría hacerse pasar por una de nuestras entradas ante quien abra la página con ese nombre.
+certificado. Quien lleva ese servicio podría hacerse pasar por una de esas puertas ante quien abra la página con ese nombre.

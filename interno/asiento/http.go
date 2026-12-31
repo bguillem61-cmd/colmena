@@ -526,8 +526,8 @@ func (a *Asiento) getCola(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, _, err := a.alm.epoca(e)
-	if err == nil && (s.Estado != ePagada || s.Datos == "") {
-		err = no(http.StatusNotFound, "sin_cuentas", "Este puesto no tiene las cuentas de esa época, o todavía no está pagada.")
+	if err == nil && (s.Estado != ePagada && s.Estado != ePublicada || s.Datos == "") { // desde que se publican, para que las guarde quien quiera: si los puestos se pierden antes de que se paguen, no las tendría nadie
+		err = no(http.StatusNotFound, "sin_cuentas", "Este puesto no tiene las cuentas de esa época, o todavía no están publicadas.")
 	}
 	if err != nil {
 		a.negar(w, r, err)

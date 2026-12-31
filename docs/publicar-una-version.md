@@ -23,6 +23,8 @@ cuál es. Si es un fichero nuevo del programa, añádelo con `git add` o apúnta
    go run ./herramientas/paquete publicar -url https://red.ejemplo/0.3.0 -notas "Qué cambia, en una frase" dist
    ```
 
+   Si has cambiado algo de la página, constrúyela antes con la red dentro: `(cd web && npm ci && npm run publicar)`.
+
    En Linux salen los paquetes de Linux y de Mac. **Los de Windows necesitan además un ordenador con Windows**, con Go, Visual Studio (de ahí salen
    tres bibliotecas de Microsoft) e Inno Setup 6. Copia allí el código y la carpeta `dist` y ejecuta
    `instaladores\windows\construir.ps1 -Dist dist`: deja el `.zip` y el instalador en la misma carpeta. Después, `publicar` otra vez. Si falta algún

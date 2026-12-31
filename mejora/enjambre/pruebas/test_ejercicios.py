@@ -1,6 +1,7 @@
 """Los ejercicios de una carrera son los que salen de una ronda pública y de lo que practica su IA, o no se entra en ella ni se paga."""
 
 import json
+import sys
 import time
 
 import pytest
@@ -91,3 +92,26 @@ def test_en_otro_proceso_mientras_se_abre_la_ia(suya, tmp_path):
         mal()
     with pytest.raises(RuntimeError, match="no he podido mirar"):
         ej.aparte(c, str(tmp_path / "no está.json"), tmp_path)()
+
+
+@pytest.mark.parametrize("como", ["procesador", "reloj"])
+def test_una_lista_que_no_acaba_no_para_a_quien_la_comprueba(suya, tmp_path, monkeypatch, como):
+    """Alguien abre una carrera con unos ejercicios que no se acaban nunca de fabricar. Ni un equipo ni un puesto se quedan esperando: no es la que toca, y pasan a otra cosa."""
+    c = abrir(suya, tmp_path)
+    cuelga = f"""
+import sys
+from banco import gimnasio as g
+from enjambre import ejercicios
+def cuelga(*_):
+    while True: pass
+g.TOPE, g.hacer = {3 if como == "procesador" else 15}, cuelga
+sys.exit(ejercicios.main())
+"""
+    lanza = ej.subprocess.Popen
+    monkeypatch.setattr(ej.subprocess, "Popen", lambda a, **k: lanza([sys.executable, "-c", cuelga, *a[4:]], **k))
+    if como == "reloj":
+        monkeypatch.setattr(ej, "ESPERA", 6)
+    with pytest.raises(ej.NoSon, match="no se acaban de fabricar: iba por" if como == "procesador" else "no se han acabado de fabricar"):
+        ej.aparte(c, str(suya / "asp.json"), tmp_path)()
+    with pytest.raises(registros.Falsa, match="fabricar"):
+        registros._los_que_tocan(tmp_path / "m", c, str(suya / "asp.json"), None)

@@ -708,7 +708,7 @@ export const es = {
       ["Aprende de lo que sale bien", "Cada ordenador calcula qué hay que cambiar en la IA para que acierte más, y lo entrega."],
       ["Se junta lo de todos", "Una mesa suma lo que llega. Cualquiera puede poner una. Si la que manda se apaga, los equipos siguen en otra."],
       ["Otros lo rehacen", "Por sorteo, otros equipos repiten una parte del trabajo. Quien inventa queda fuera y se deshace lo suyo."],
-      ["Un examen lo mide", "Con preguntas nuevas. Lo contestan tres de los ordenadores que enseñan, por sorteo, y vale la nota del medio. Seis de los nueve puestos pueden aprobar que lo aprendido sea la IA de todos, con 7 días de aviso. En la moneda de verdad, eso todavía está apagado. Hasta entonces, cada semana sigue donde acabó la anterior."],
+      ["Un examen lo mide", "Con preguntas nuevas. Lo contestan tres de los ordenadores que enseñan, por sorteo, y vale la nota del medio. Si mejora bastante, los nueve puestos hacen solos que lo aprendido sea la IA de todos: con seis firmas y 7 días de aviso. Tres pueden pararlo. Mientras, cada semana sigue donde acabó la anterior."],
     ],
     quienTitulo: "Quién puede enseñarle",
     quien: "Cualquiera que tenga la tarjeta gráfica que hace falta. No hay que pedir permiso a nadie.",

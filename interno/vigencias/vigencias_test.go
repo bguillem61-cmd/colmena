@@ -293,11 +293,41 @@ func TestLoSeguroNoCambia(t *testing.T) {
 	}
 }
 
+// En la moneda definitiva la IA puede cambiar: sumarle lo que aprende la red, quitárselo y pasar a otra. Y apagándolo, nada.
+func TestEnLaDefinitivaPuedeCambiarLaIA(t *testing.T) {
+	m := nuevoMundo(t)
+	if m.red.Perfil.Nombre != "definitivo" {
+		t.Fatal(m.red.Perfil.Nombre)
+	}
+	revisa := func(que string, man tipos.Manifiesto, dice string) {
+		t.Helper()
+		v := m.vigencia(1, m.en(30))
+		v.Trabajos[0].Campana, v.Trabajos[0].Manifiesto = m.campana(man, que, nil)
+		if _, err := m.cargar().Revisar(t.Context(), v, m.ahora, m.traer); dice == "" && err != nil || dice != "" && (err == nil || !strings.Contains(err.Error(), dice)) {
+			t.Errorf("%s: %v", que, err)
+		}
+	}
+	aprende, otro := m.man, m.man
+	aprende.Parche = &tipos.Parche{Tipo: "lora", Archivo: "red-1.gguf", Bytes: 1, Sha256: strings.Repeat("3", 64), Escala: "1.0", Fuentes: []string{"https://ejemplo.invalid/p"}}
+	otro.Modelo.Archivo, otro.Modelo.Sha256 = "otro.gguf", strings.Repeat("1", 64)
+	revisa("con lo aprendido", aprende, "")
+	revisa("otro modelo", otro, "")
+	EnUso = false
+	defer func() { EnUso = true }()
+	revisa("apagado", aprende, "todavía no aprueban ningún cambio")
+	revisa("otro modelo, apagado", otro, "todavía no aprueban ningún cambio")
+	EnUso = true
+	v := m.vigencia(1, m.en(9)) // y volver atrás: de tener algo aprendido, a no tener nada
+	v.Trabajos[0].Campana, v.Trabajos[0].Manifiesto = m.campana(aprende, "la 1", nil)
+	m.aprobar(1, v.Fichero())
+	l := m.cargar()
+	if _, err := l.Revisar(t.Context(), m.vigencia(2, l.TurnoDesde(m.ahora+30*m.red.Perfil.Dia)), m.ahora, m.traer); err != nil {
+		t.Error("no deja quitar lo aprendido: ", err)
+	}
+}
+
 func TestRevisarAntesDeFirmar(t *testing.T) {
 	m := nuevoMundo(t)
-	if _, err := m.cargar().Revisar(t.Context(), m.vigencia(1, m.en(30)), m.ahora, m.traer); err == nil || !strings.Contains(err.Error(), "todavía no aprueban") {
-		t.Fatal("la definitiva ya deja cambiar de modelo:", err)
-	}
 	m.red.Perfil.Nombre = "ensayo-cerrado" // con su mismo reloj
 	dia := m.red.Perfil.Dia
 	m.aprobar(1, m.vigencia(1, m.en(3)).Fichero())

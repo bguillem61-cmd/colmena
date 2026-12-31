@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -220,8 +221,8 @@ func (c ConfigMesa) dichas() map[string]string {
 	return r
 }
 
-// abrir crea la carrera de esta mesa, si no está ya creada en su carpeta. La cuenta que la abre es la que firma su primer paso.
-func (c ConfigMesa) abrir(ctx context.Context, python, codigo, carpeta string) error {
+// abrirUna crea la carrera de esta mesa, si no está ya creada en su carpeta. La cuenta que la abre es la que firma su primer paso.
+func (c ConfigMesa) abrirUna(ctx context.Context, python, codigo, carpeta string) error {
 	if _, err := os.Stat(filepath.Join(carpeta, "mesa.json")); err == nil {
 		return nil
 	}
@@ -398,14 +399,20 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 		}
 		c.Dice(fmt.Sprintf("Fabrico %d ejercicios nuevos. Tarda alrededor de un minuto.", s.Ejercicios))
 		f := filepath.Join(taller, "banco.jsonl")
-		o := []string{"-s", "-m", "banco.gimnasio", "fabricar", "practica", "--semilla", azar, "--n", strconv.Itoa(s.Ejercicios), "--tareas", enCodigo(s.Tareas), "--procesos", "1", "--salida", f}
+		o := []string{"-s", "-m", "banco.gimnasio", "fabricar", "practica", "--semilla", azar, "--n", strconv.Itoa(s.Ejercicios), "--tareas", enCodigo(s.Tareas), "--procesos", "1", "--salida", f, "--tope", topeDeProcesador}
 		if lista != "" {
-			o = []string{"-s", "-m", "enjambre.niveles", "fabricar", "--lista", lista, "--azar", azar, "--n", strconv.Itoa(s.Ejercicios), "--salida", f}
+			o = []string{"-s", "-m", "enjambre.niveles", "fabricar", "--lista", lista, "--azar", azar, "--n", strconv.Itoa(s.Ejercicios), "--salida", f, "--tope", topeDeProcesador}
 		}
-		dice, err := correrUna(ctx, python, codigo, o, c.entorno())
+		con, fin := context.WithTimeout(ctx, topeDeFabricar)
+		dice, err := correrUna(con, python, codigo, o, c.entorno())
+		fin()
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, nil, ctx.Err()
+			}
+			var x *exec.ExitError
+			if con.Err() != nil || errors.As(err, &x) && x.ExitCode() == noAcaba { // los de la próxima vez salen de otro azar
+				return nil, nil, &Averia{Texto: "No abro la carrera todavía. Pruebo con otros ejercicios: " + ultima(dice), Causa: errNoAcaba}
 			}
 			return nil, nil, &Averia{Texto: "No se han podido fabricar los ejercicios: " + ultima(dice), Causa: err, Fija: true}
 		}
@@ -427,6 +434,13 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 	}
 	return args, fichas, nil
 }
+
+// Hay ejercicios que, con algunas semillas, no se acaban de fabricar nunca. Se le da este tiempo de procesador, y algo más de reloj por si ni siquiera puede decirlo: con una ronda de más de quince minutos, la
+// carrera ya no valdría. Variables para poder probarlo.
+var topeDeProcesador, topeDeFabricar = "600", 13 * time.Minute
+
+// noAcaba es con lo que sale entonces quien los fabrica (mejora/banco/gimnasio.py).
+const noAcaba = 3
 
 func existeFichero(f string) bool { _, err := os.Stat(f); return err == nil }
 

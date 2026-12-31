@@ -32,6 +32,7 @@ import (
 const (
 	maxAjustes   = 1 << 20
 	maxPrimero   = 4 << 20   // el primer apunte de una carrera, con todo lo que haya delante
+	maxMirar     = 1 << 20   // de la cadena de una que no cabe, para saber si es de las primeras
 	maxFicha     = 4 << 20   // el manifiesto
 	maxBanco     = 256 << 20 // los ejercicios
 	maxRespuesta = 32 << 20  // una lista de apuntes
@@ -74,6 +75,7 @@ type fuente struct {
 	base  string
 	va    *bajado // lo que se ha bajado de aquí; nil = no se cuenta
 	ajena bool    // lo que se baja es de una aspirante
+	dicho bool    // y quien la da dice que es de las primeras de su semana
 }
 
 // hueco busca sitio para n bytes de lo que se baja, que es de ese momento (hacerHueco).
@@ -324,6 +326,7 @@ type EnLista struct {
 	Apuntes int    `json:"apuntes"`
 	Ultimo  string `json:"ultimo"`
 	Fin     bool   `json:"fin"`
+	Primera bool   `json:"primera,omitempty"` // es de una aspirante, y de las primeras de su semana
 }
 
 // dePuesto baja de otro puesto lo que él tiene y aquí falta: todas sus carreras, o solo una.
@@ -348,7 +351,7 @@ func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
 		if !reID.MatchString(x.ID) || solo != "" && x.ID != solo || solo == "" && g.sobraPedir(x) {
 			continue
 		}
-		if err := g.copiar(ctx, fuente{g: g, http: h, base: base + "/v1/carrera/" + x.ID}, x.ID); err != nil && !errors.Is(err, errNoInteresa) {
+		if err := g.copiar(ctx, fuente{g: g, http: h, base: base + "/v1/carrera/" + x.ID, dicho: x.Primera}, x.ID); err != nil && !errors.Is(err, errNoInteresa) {
 			fallos = append(fallos, err)
 		}
 	}
@@ -415,7 +418,13 @@ func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 		if err != nil {
 			return err
 		}
-		if k, err = g.estrenar(f, conf, b, e); err != nil {
+		k, err = g.estrenar(f, b, &premios.Registros{Conf: conf, Cadena: []*premios.Apunte{e}})
+		if errors.Is(err, errMuchas) && (id == "" || f.dicho) { // quizá lo que la hace de las primeras vino después
+			if r := f.mirar(ctx, conf); len(r.Cadena) > 1 {
+				k, err = g.estrenar(f, b, r)
+			}
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -454,17 +463,53 @@ func (f fuente) primero(ctx context.Context, conf premios.Conf) (e *premios.Apun
 	return e, (&premios.Registros{Conf: conf}).Seguir(e)
 }
 
-// estrenar prepara la carpeta de una carrera nueva, si hay sitio para ella.
-func (g *Guarda) estrenar(f fuente, conf premios.Conf, ajustes []byte, primero *premios.Apunte) (*carrera, error) {
+// mirar lee el principio de la cadena de una carrera, lo que quepa en maxMirar: con eso se sabe quién enseña en ella.
+func (f fuente) mirar(ctx context.Context, conf premios.Conf) *premios.Registros {
+	r := &premios.Registros{Conf: conf}
+	_ = f.abrir(ctx, "/apuntes?desde=0&c="+conf.ID, maxMirar, func(_ context.Context, b io.Reader) error {
+		d := json.NewDecoder(io.LimitReader(b, maxMirar))
+		for range 3 { // {"apuntes":[
+			if _, err := d.Token(); err != nil {
+				return err
+			}
+		}
+		for d.More() {
+			if e, err := premios.LeerSuelto(d); err != nil || r.Seguir(e) != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return r
+}
+
+// yaEsHora: de una aspirante no se guarda lo que dice que se hará. Cada semana tiene sus sitios, y con las que no han llegado se llenarían todos para siempre. El reloj es el mismo con el que se sabe en qué
+// semana se está, y el margen, lo que puede ir adelantado el de una mesa.
+func (f fuente) yaEsHora(e *premios.Apunte) error {
+	if f.ajena && time.UnixMilli(e.Ms).Sub(f.g.c.Ahora()) > max(f.g.c.Dia/24, time.Minute) {
+		return errors.New("dice que es de dentro de un rato")
+	}
+	return nil
+}
+
+// estrenar prepara la carpeta de una carrera nueva, si hay sitio para ella, con lo que se ha leído de su cadena.
+func (g *Guarda) estrenar(f fuente, ajustes []byte, r *premios.Registros) (*carrera, error) {
+	conf := r.Conf
 	g.estrena.Lock() // de una en una: si no, dos a la vez cogerían el mismo sitio
 	defer g.estrena.Unlock()
 	if k := g.carrera(conf.ID); k != nil { // mientras tanto la ha traído otro
 		return k, nil
 	}
-	linea := primero.Linea
-	r := &premios.Registros{Conf: conf, Cadena: []*premios.Apunte{primero}}
 	_, f.ajena = g.deAspirante(r)
-	if err := f.hueco(int64(len(ajustes)+len(linea)), 0); err != nil {
+	var lineas [][]byte
+	ocupan := int64(len(ajustes))
+	for _, e := range r.Cadena {
+		if err := f.yaEsHora(e); err != nil {
+			return nil, err
+		}
+		lineas, ocupan = append(lineas, e.Linea), ocupan+int64(len(e.Linea))+1
+	}
+	if err := f.hueco(ocupan, 0); err != nil {
 		return nil, err
 	}
 	fuera, err := g.haySitio(r)
@@ -473,27 +518,25 @@ func (g *Guarda) estrenar(f fuente, conf premios.Conf, ajustes []byte, primero *
 	}
 	k := &carrera{conf: conf, dir: filepath.Join(g.c.Dir, conf.ID), visto: g.c.Ahora(), hechas: map[string]*Semana{}, malas: map[string]error{}}
 	r.Carpeta, k.reg = k.dir, r
-	k.hitos = []hito{{1, g.c.Ahora().UnixMilli()}}
+	k.hitos = []hito{{len(r.Cadena), g.c.Ahora().UnixMilli()}}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, x := range fuera {
 		g.echar(x, "hacía falta su sitio")
 	}
-	if g.l.Carreras > 0 && len(g.por) >= g.l.Carreras+9*g.l.Ajenas {
+	if g.l.Carreras > 0 && len(g.por) >= g.l.Carreras+semanasAjenas*g.l.Ajenas {
 		return nil, errMuchas
 	}
 	if err := os.MkdirAll(filepath.Join(k.dir, premios.DRespuestas), 0o755); err != nil {
 		return nil, err
 	}
-	if err := errors.Join(k.anadir(0, [][]byte{linea}), escribir(filepath.Join(k.dir, premios.FAjustes), ajustes)); err != nil { // los ajustes, lo último: sin ellos no hay carrera
+	if err := errors.Join(k.anadir(0, lineas), escribir(filepath.Join(k.dir, premios.FAjustes), ajustes)); err != nil { // los ajustes, lo último: sin ellos no hay carrera
 		return nil, err
 	}
-	primero.Linea = nil // está en el disco
+	k.soltarLineas()
 	g.por[conf.ID] = k
-	if n := int64(len(ajustes) + len(linea) + 1); f.ajena {
-		g.ocupa, g.ajeno = g.ocupa+n, g.ajeno+n
-	} else {
-		g.ocupa += n
+	if g.ocupa += ocupan; f.ajena {
+		g.ajeno += ocupan
 	}
 	g.log.Info("carrera nueva", "carrera", conf.ID, "nombre", conf.Nombre, "de", f.base)
 	return k, nil
@@ -749,7 +792,7 @@ func (g *Guarda) crecer(f fuente, k *carrera, l []*premios.Apunte) error {
 	var ls [][]byte
 	var ocupan int64
 	for _, e := range l {
-		if err := r.Seguir(e); err != nil {
+		if err := errors.Join(r.Seguir(e), f.yaEsHora(e)); err != nil {
 			return fmt.Errorf("la cadena de una carrera no encaja: %w", err)
 		}
 		ls = append(ls, e.Linea)

@@ -683,7 +683,7 @@ export const en: Textos = {
       ["It learns from what comes out right", "Each computer works out what to change in the AI so that it gets more right, and hands it in."],
       ["Everyone's work is put together", "A hub adds up what arrives. Anyone can run one. If the one in charge goes off, the teams carry on at another."],
       ["Others redo it", "By draw, other teams repeat part of the work. Whoever makes things up is out, and their part is undone."],
-      ["An exam measures it", "With new questions. Three of the computers that teach, drawn by lot, answer them, and the middle mark counts. Six of the nine seats can approve that what was learned becomes everyone's AI, with 7 days of notice. With the real coin, that is still switched off. Until then, each week carries on where the last one ended."],
+      ["An exam measures it", "With new questions. Three of the computers that teach, drawn by lot, answer them, and the middle mark counts. If it improves enough, the nine seats make what was learned everyone's AI on their own: with six signatures and 7 days of notice. Three can stop it. Meanwhile, each week carries on where the last one ended."],
     ],
     quienTitulo: "Who can teach it",
     quien: "Anyone with the graphics card it takes. Nobody has to give permission.",

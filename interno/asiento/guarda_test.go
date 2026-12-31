@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"colmena/interno/cadena"
 	"colmena/interno/guarda"
 	"colmena/interno/libro"
 	"colmena/interno/puerta"
@@ -81,6 +82,79 @@ func TestUnaPersonaGuardaLasCuentas(t *testing.T) {
 		if h, err := a.historia(ctx, e); err != nil || h.Perdida || len(h.Puntos) != 4 {
 			t.Fatalf("el puesto %d sigue sin saber quién repasa: %+v %v", i+1, h, err)
 		}
+	}
+}
+
+type atrasada struct{ cadena.Cadena }
+
+func (atrasada) ProximaEpoca(context.Context) (uint32, error) { return 0, nil }
+
+// Los nueve puestos se pierden con una época publicada y sin pagar: son tres DIA de cada siete. Después la finaliza quien quiera, y una persona cualquiera devuelve sus cuentas, que tenía desde que se publicaron.
+func TestUnaPersonaGuardaLasPublicadas(t *testing.T) {
+	b := nuevoBanco(t, reglasPropias)
+	ctx := context.Background()
+	p, err := puerta.Nuevo(puerta.Config{Red: b.r.Red, Clave: b.r.Arbitro, Registro: b.reg, Ahora: b.reloj.ahora})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := httptest.NewServer(p.Rutas())
+	defer s.Close()
+	g := &guarda.Guarda{Dir: t.TempDir(), Red: b.r.Reglas.TextoRed(), Cadena: b.mem, HTTP: enlace.NuevoHTTP(true), Puertas: func() []string { return []string{s.URL} }}
+	nodos := b.nodos(3)
+	b.epoca(0, nodos)
+	b.madurar(0)
+	publicada := func() bool { x, err := b.mem.Pendiente(ctx); return err == nil && x.Hay }
+	for i := 0; !publicada(); i++ {
+		if i > 60 {
+			t.Fatal("no se publica")
+		}
+		b.pasos(1, 2*time.Second)
+	}
+	b.pasos(1, time.Second) // que todos la hayan mirado
+	if q, err := b.mem.ProximaEpoca(ctx); q != 0 || err != nil {
+		t.Fatal("la prueba no sirve: ya está pagada", q, err)
+	}
+	if v, err := g.Dar(ctx); err != nil || v.Guardadas != 0 {
+		t.Fatalf("%+v %v", v, err)
+	}
+	f := filepath.Join(g.Dir, "0.gz.publicada")
+	bien, err := os.ReadFile(f)
+	if err != nil {
+		t.Fatal("no guarda las que están publicadas y sin pagar: ", err)
+	}
+	// Unas que no son las de la cadena no se quedan, aunque estén en el disco.
+	os.WriteFile(f, enlace.Comprimir([]byte("otra cosa")), 0o600)
+	if _, err := g.Dar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if x, err := os.ReadFile(f); err != nil || string(x) != string(bien) {
+		t.Fatal("no vuelve a pedir la buena", err)
+	}
+	b.hastaPagada(0, 60)
+	b.vaciar(0, todos()...)
+	b.reloj.mas(5 * time.Second)
+	// Se paga justo mientras mira: ya no la ve esperando y todavía no sabe que está pagada. No la tira, que no la tiene nadie más.
+	x := *g
+	x.Cadena = atrasada{b.mem}
+	if _, err := x.Dar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(f); err != nil {
+		t.Fatal("la tira antes de saber que está pagada")
+	}
+	if c, _ := b.get(5, "/v1/epocas/0/cola"); c == 200 {
+		t.Fatal("la prueba no sirve: los puestos conservan las cuentas")
+	}
+	v, err := g.Dar(ctx)
+	if err != nil || v.Guardadas != 1 || v.Faltan != 0 || v.Devueltas != 1 {
+		t.Fatalf("nadie más las tiene, y ella no las devuelve: %+v %v", v, err)
+	}
+	b.pasos(3, 2*time.Second)
+	if c, _ := b.get(5, "/v1/epocas/0/cola"); c != 200 {
+		t.Error("los puestos siguen sin ellas", c)
+	}
+	if _, err := os.Stat(f); err == nil {
+		t.Error("sigue aparte después de pagada")
 	}
 }
 

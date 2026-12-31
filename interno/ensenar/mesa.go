@@ -99,10 +99,15 @@ func LlevarMesa(ctx context.Context, c ConfigMesa) error {
 			c.Registro.Printf("fallo de la mesa: %v; se vuelve a intentar en %s", err, espera)
 			c.Dice(fmt.Sprintf("%s Lo vuelvo a intentar en %s.", mayuscula(err.Error()), enLetra(espera)))
 		}
+		deja := func() {}
+		if c.CadaSemana { // tampoco mientras espera para volver a intentarlo
+			deja = c.guardia()
+		}
 		select {
 		case <-time.After(espera):
 		case <-ctx.Done():
 		}
+		deja()
 	}
 	return ctx.Err()
 }

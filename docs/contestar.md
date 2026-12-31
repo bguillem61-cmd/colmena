@@ -5,7 +5,7 @@ desapareciera, seguirías contestando igual.
 
 ## Ponerlo en marcha
 
-Hace falta un ordenador que esté encendido casi siempre y que pueda con la IA de la red:
+Hace falta un ordenador que esté encendido casi siempre y que pueda con la IA de la red. Con la grande:
 
 - 32 GB de memoria, o una tarjeta gráfica de 24 GB;
 - 24 GB libres en el disco. La IA ocupa 22,4 GB y se baja una vez.
@@ -32,7 +32,9 @@ Para dejarlo, ciérralo.
 ## Lo que se ve
 
 - **Tú puedes leer las preguntas** que te hagan, y lo hablado antes en esa conversación. Llegan sin nombre y sin dirección de
-  internet. El programa no las guarda ni las apunta en ningún sitio.
+  internet. El programa no las guarda ni las apunta en ningún sitio. Si alguien paga por pasar antes, sí ves qué cartera la hace.
+- **Quien pregunta entra por la puerta de otra persona,** que te la pasa cerrada. Si este mismo servidor lleva una puerta, tu anuncio lo dice y la gente
+  entra por otra. Si solo queda la tuya, se le avisa antes.
 - **La gente ve** tu nombre, tu contacto, tu país, desde cuándo te conocen las puertas y un código que nadie puede copiarte.
   Dalo tú por otro lado (tu web, un cartel): si alguien se pone un nombre como el tuyo salís marcados los dos, y el código es lo
   único que os distingue. Sale en `red responsables ver`.

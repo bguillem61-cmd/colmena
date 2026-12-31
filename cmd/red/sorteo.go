@@ -32,6 +32,7 @@ import (
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -289,7 +290,11 @@ func sillaSorteo(ctx context.Context, args []string) error {
 			if err != nil {
 				return nacer.Trabajo{}, err
 			}
-			return trabajoDe(ctx, r, porComas(*deCarreras), carpeta)
+			traer, err := deEsaRed(*ensayo)
+			if err != nil {
+				return nacer.Trabajo{}, err
+			}
+			return trabajoDe(ctx, r, porComas(*deCarreras), carpeta, traer)
 		}
 		if l, err = fijarLista(ctx, *rutaRegla, porComas(*candidaturas), trabajo, *ensayo, *salida); err != nil {
 			return err
@@ -450,16 +455,14 @@ func contarLista(l nacer.Lista) {
 }
 
 // trabajoDe cuenta lo que enseñó cada cuenta en cada semana de las que valen, con los registros de las carreras. Antes el programa de la carrera comprueba firmas, sorteos y repasos, y vuelve a poner todas las notas.
-func trabajoDe(ctx context.Context, r nacer.Regla, carpetas []string, donde string) (nacer.Trabajo, error) {
+// traer da el fichero de una IA que no venga en el programa.
+func trabajoDe(ctx context.Context, r nacer.Regla, carpetas []string, donde string, traer vigencias.Traer) (nacer.Trabajo, error) {
 	t := nacer.Trabajo{V: 1, Repasos: map[string]int64{}}
 	for range r.Tramos() {
 		t.Semanas = append(t.Semanas, map[string]int64{})
 	}
-	red := perfil.Red{Perfil: perfil.Perfiles[r.Perfil], Azar: r.Azar}
 	comprobar := carreras.ConPython(func(ctx context.Context) (carreras.Entorno, error) {
-		return entornoPython(ctx, red, donde, func(context.Context, string, string) ([]byte, error) {
-			return nil, errors.New("este programa no trae el vocabulario de ese modelo")
-		})
+		return entornoPython(ctx, conSuReloj(r), donde, traer)
 	})
 	vistas := map[string]bool{}
 	for _, d := range carpetas {
@@ -511,6 +514,28 @@ func trabajoDe(ctx context.Context, r nacer.Regla, carpetas []string, donde stri
 		}
 	}
 	return t, nil
+}
+
+// conSuReloj es una red con las semanas de esas reglas. Lo que practica una carrera sale de lo que se acertó en la anterior hasta un día antes de acabar su semana: con otro reloj sale otra lista, y todas menos la
+// primera parecerían malas. Pasó el 31-12-2026, al probar el sorteo con carreras de verdad.
+func conSuReloj(r nacer.Regla) perfil.Red {
+	x := perfil.Red{Perfil: perfil.Perfiles[r.Perfil], Azar: r.Azar, Contratos: perfil.Contratos{Genesis: r.Desde}}
+	x.Perfil.Dia = r.Dia
+	return x
+}
+
+// deEsaRed pide lo que no traiga este programa a las puertas de la red de prueba. Sin ella, no hay a quién.
+func deEsaRed(ruta string) (vigencias.Traer, error) {
+	if ruta == "" {
+		return func(context.Context, string, string) ([]byte, error) {
+			return nil, errors.New("este programa no lo trae; con --ensayo se lo pide a las puertas de esa red")
+		}, nil
+	}
+	red, err := perfil.Leer(ruta)
+	if err != nil {
+		return nil, err
+	}
+	return vigencias.DePuertas(enlace.NuevoHTTP(red.Perfil.Nombre == "local"), func() []string { return red.Puertas }), nil
 }
 
 // repasosDe cuenta cuántos trabajos ajenos repasó bien el ordenador voluntario de cada cuenta en una red de prueba: los que cobraron en sus semanas pagadas. Las cuentas que enseña un puesto solo valen si

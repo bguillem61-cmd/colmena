@@ -321,14 +321,49 @@ def por_igual(claves, total: int) -> dict:
     return {c: total // len(claves) + (i < total % len(claves)) for i, c in enumerate(claves)}
 
 
+TOPE = 600  # segundos de procesador para fabricar una lista entera. Lo normal son uno o dos minutos
+_va = ""  # lo que está fabricando este proceso
+
+
+class NoAcaba(Exception):
+    """Una lista que no se acaba de fabricar: con esas semillas, alguna tarea no termina nunca."""
+
+
+class _Basta(BaseException):
+    """Se acabó el tiempo. No es una Exception para que no se la quede la biblioteca, que a veces lo intenta otra vez pase lo que pase."""
+
+
+def con_tope(segundos: int) -> None:
+    """Desde aquí, este proceso y cada uno de los que lance tienen esos segundos. Son de procesador y no de reloj, para que un ordenador cargado no dé por mala una lista buena. En Windows no lo hay: lo corta quien lo lanza."""
+    try:
+        import resource
+        import signal
+    except ImportError:
+        return
+
+    def basta(*_):
+        raise _Basta
+    signal.signal(signal.SIGXCPU, basta)
+    resource.setrlimit(resource.RLIMIT_CPU, (segundos, segundos + 60))
+
+
 def _de_una(a) -> list[dict]:
+    try:
+        return _las_de(a)
+    except _Basta:
+        raise NoAcaba(f"los ejercicios no se acaban de fabricar: iba por {_va}") from None
+
+
+def _las_de(a) -> list[dict]:
     """Los ejercicios distintos de una tarea, por igual entre sus niveles. Si un nivel se agota, siguen los demás; si se agotan todos, salen menos."""
+    global _va
     tipo, niveles, cuantos, etiqueta, huecos = a
     r, vistos, van, vivos = [], set(), Counter(), list(niveles)
     while vivos and len(r) < cuantos:
         for n, k in por_igual(vivos, cuantos - len(r)).items():
             seguidos = 0
             while k and seguidos < AGOTADO:
+                _va = f"{tipo}, nivel {n}, el {van[n]}"
                 e = fabricar(tipo, n, etiqueta, van[n], huecos)
                 van[n] += 1
                 seguidos += 1
@@ -685,6 +720,7 @@ def main(argv=None) -> int:
     f.add_argument("--como", type=Path, help="solo con calibrar3: las mismas preguntas con las que se hizo esa elección (las del primer fichero que se le dio)")
     f.add_argument("--salida", type=Path, required=True)
     f.add_argument("--procesos", type=int, default=2)
+    f.add_argument("--tope", type=int, default=0, help="segundos de procesador; si no acaba, sale con 3 y dice por dónde iba. 0, sin tope")
     g = s.add_parser("elegir", help="sale con 1 si quedan menos de 3 tareas; escribe tareas.json en todo caso")
     g.add_argument("ficheros", type=Path, nargs="+", metavar="RESPUESTAS CALIBRAR", help="de dos en dos: las respuestas de una ronda y sus preguntas; se juntan todas las rondas")
     g.add_argument("--repaso", type=Path, help="para la red: lo que se practica hoy. Se quedan todas las tareas que valgan y, de lo de hoy, lo que todavía no se sabe")
@@ -714,7 +750,13 @@ def main(argv=None) -> int:
         es = segunda_ronda(f"{a.parte}/{a.semilla}", (a.n or 24 * sum(map(len, CALIBRAR2.values()))) // sum(map(len, CALIBRAR2.values())), a.procesos)
     else:
         total = a.n or {"practica": 5000, "calibrar": 16 * sum(map(len, tareas.values())), "control": 800}[a.parte]
-        es = pedir(tareas, total, f"{a.parte}/{a.semilla}", a.parte, a.procesos)
+        if a.tope:
+            con_tope(a.tope)
+        try:
+            es = pedir(tareas, total, f"{a.parte}/{a.semilla}", a.parte, a.procesos)
+        except NoAcaba as e:
+            print(e, file=sys.stderr)
+            return 3
     guardar_jsonl(a.salida, es)
     print(contar(es))
     print(f"{len(es)} ejercicios, {a.salida.stat().st_size / 1e6:.1f} MB, sha256 {sha256_fichero(a.salida)}")

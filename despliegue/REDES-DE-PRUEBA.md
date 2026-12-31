@@ -399,8 +399,7 @@ servidores no podría cambiar nada mientras el tercero funcione.
 5. Con seis firmas, `red silla accion enviar puesto-9.json --red RED --paga "$RED_SECRETOS/desplegador"`. Desde ahí cuentan los siete días.
 6. Pasado el aviso, los servidores la hacen solos. Si no, `red silla accion ejecutar`.
 
-**Cambiar de modelo.** En la moneda definitiva los puestos todavía no lo aprueban (`EnUso`, en `interno/vigencias/vigencias.go`): antes hay que haber hecho un cambio entre dos modelos de verdad,
-con voluntarios en ordenadores distintos, en la prueba cerrada. Encenderlo pide solo una versión nueva para los nueve puestos. Nadie tiene que hacer nada el día del cambio: servidores, árbitros y voluntarios bajan el modelo nuevo en cuanto se aprueba y cambian solos. Antes de permitirla:
+**Cambiar de modelo.** Los puestos lo aprueban en todas las redes, también en la definitiva. Lo que se vio antes de encenderlo, y lo que no, está en `interno/vigencias/vigencias.go` (`EnUso`). Nadie tiene que hacer nada el día del cambio: servidores, árbitros y voluntarios bajan el modelo nuevo en cuanto se aprueba y cambian solos. Antes de permitirla:
 
 - Que el modelo quepa en los servidores que contestan y arbitran, y que en su disco haya sitio para los dos. El árbitro guarda el viejo 40 días.
 - Que todos los servidores lleven ya una versión que sabe cambiar de modelo. Un voluntario con un programa anterior seguiría con el de antes y desde ese día no cobraría: hay que publicar la versión nueva con tiempo.
@@ -425,8 +424,8 @@ sale «no funciona en este servidor» o «un trabajo que este programa no conoce
 4. Desde ahí, los pasos 2 a 6 de arriba: `ensayo.py orden --permitir mejora-2/accion.json`, `ver`, `enviar`. Cada puesto vuelve a hacer el fichero del motor y no firma si cambia un solo byte, si no hay nota o si
    no mejora.
 
-**Sin dar ninguna orden.** Los servidores hacen ellos solos los pasos 2 a 4 en cuanto se aprueba una nota buena, si se arrancan con `--mejoras-solas si`. En las pruebas viene encendido. **En la moneda definitiva viene
-apagado, y encenderlo lo decide la dueña** (además de `EnUso`). Para apagarlo en una prueba, `--mejoras-solas no`.
+**Sin dar ninguna orden.** Los servidores hacen ellos solos los pasos 2 a 4 en cuanto se aprueba una nota buena, y también el cambio a una aspirante que gana, sin ninguna opción: viene encendido en todas las redes. Se apaga en un servidor
+con `--mejoras-solas no`; entonces sus puestos paran los que no se les permitan, y con tres puestos así no sale ninguno solo.
 Si tres puestos vetan una mejora, sola no vuelve, ni tampoco lo que se aprenda partiendo de ella: hay que permitirlo a mano. La carrera siguiente parte otra vez de lo que usa la red.
 
 **Si se quiere una que no cumple** (por ejemplo, para probar sin haber hecho el examen): `ensayo.py orden --permitir mejora-2/accion.json --aunque-no-cumpla`. Quien firma con su cartera, `red silla accion firmar

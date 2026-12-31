@@ -33,8 +33,10 @@ import (
 const (
 	echada     = ".echada-" // en el nombre de una carpeta que se está borrando
 	maxPedidas = 8
-	maxBuenas  = 200
-	maxGastos  = 5000
+	// semanasAjenas son las semanas que pueden estar por pagar o pagadas hace poco, unas diez, y tres más para las que están de paso: por el tope de cada una, es lo que se guarda como mucho de las aspirantes.
+	semanasAjenas = 14
+	maxBuenas     = 200
+	maxGastos     = 5000
 )
 
 // Pide reserva el sitio de una carrera aunque no la abriera un puesto: porque una nota aprobada habla de ella, o porque la nombra una propuesta de cuentas.
@@ -48,14 +50,18 @@ func (g *Guarda) Pide(id string) {
 	g.pedidas = g.pedidas[max(0, len(g.pedidas)-maxPedidas):]
 }
 
+func (g *Guarda) pedida(id string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Contains(g.pedidas, id)
+}
+
 // reservada dice si una carrera tiene su sitio, con la cadena que se conoce.
 func (g *Guarda) reservada(r *premios.Registros) bool {
 	if len(r.Cadena) == 0 {
 		return false
 	}
-	g.mu.Lock()
-	pedida := slices.Contains(g.pedidas, r.Conf.ID)
-	g.mu.Unlock()
+	pedida := g.pedida(r.Conf.ID)
 	if p, si := g.deAspirante(r); si {
 		return pedida || g.entra(r.Conf.ID, p)
 	}
@@ -170,39 +176,59 @@ func (g *Guarda) DeLaSemana(desde, hasta int64) (l []Una) {
 	return l
 }
 
-// sitioAjeno es haySitio para la carrera de una aspirante.
-func (g *Guarda) sitioAjeno(l []*carrera) (fuera []*carrera, err error) {
-	var sobran []*carrera
-	n := 0
-	for _, k := range l {
-		r := k.registros()
-		if p, si := g.deAspirante(r); si && !g.entra(r.Conf.ID, p) {
-			sobran = append(sobran, k)
-		} else if si {
-			n++
+// sitioAjeno es haySitio para la carrera de una aspirante. Las primeras de cada semana tienen el suyo, y la que sea de ellas entra siempre, aunque esté todo lleno: así, le lleguen por el orden que le lleguen, cada
+// puesto acaba con las mismas. Las demás están de paso: al cabo de un rato dejan el sitio a otra. Las que traen trabajo de quien ya enseñaba a la IA de la red no lo dejan por ninguna que no lo traiga.
+func (g *Guarda) sitioAjeno(r *premios.Registros, p Peso) (fuera []*carrera, err error) {
+	type suelta struct {
+		k   *carrera
+		con bool
+	}
+	var l []suelta
+	van, entra, con, todas := map[uint32]int{}, false, false, g.ajenas(r.Conf.ID, p)
+	for _, x := range todas {
+		van[x.p.Semana]++
+		dentro := van[x.p.Semana] <= g.l.Ajenas || g.pedida(x.id)
+		if x.id == r.Conf.ID {
+			entra, con = dentro, x.con > 0
+		} else if k := g.carrera(x.id); k != nil && !dentro {
+			l = append(l, suelta{k, x.con > 0})
 		}
 	}
-	if len(sobran) < 3*g.l.Ajenas && n+len(sobran) < 9*g.l.Ajenas { // hasta que se cierran las cuentas pasan unas cinco semanas, y los registros se guardan otras cuatro
+	if len(todas) > semanasAjenas*g.l.Ajenas { // con la red parada mucho tiempo hay más semanas por pagar: entonces se va la que menos pesa de todas
+		for _, x := range slices.Backward(todas) {
+			if k := g.carrera(x.id); k != nil && !g.pedida(x.id) {
+				return []*carrera{k}, nil
+			} else if x.id == r.Conf.ID {
+				return nil, errMuchas
+			}
+		}
+	}
+	if len(l) < 3*g.l.Ajenas {
 		return nil, nil
 	}
-	slices.SortFunc(sobran, func(a, b *carrera) int { return a.visto.Compare(b.visto) })
-	if len(sobran) == 0 || g.c.Ahora().Sub(sobran[0].visto) < g.c.Dia/24 {
-		return nil, errMuchas
+	slices.SortFunc(l, func(a, b suelta) int {
+		if a.con != b.con {
+			return cmp.Compare(btoi(a.con), btoi(b.con))
+		}
+		return a.k.visto.Compare(b.k.visto)
+	})
+	if len(l) > 0 && (entra || con && !l[0].con || con == l[0].con && g.c.Ahora().Sub(l[0].k.visto) >= g.c.Dia/24) {
+		return []*carrera{l[0].k}, nil
 	}
-	return sobran[:1], nil
+	return nil, errMuchas
 }
 
 // haySitio dice si cabe una carrera nueva y a cuáles hay que echar para que quepa.
 func (g *Guarda) haySitio(r *premios.Registros) (fuera []*carrera, err error) {
+	if p, si := g.deAspirante(r); si {
+		return g.sitioAjeno(r, p)
+	}
 	g.mu.Lock()
 	l := make([]*carrera, 0, len(g.por))
 	for _, k := range g.por {
 		l = append(l, k)
 	}
 	g.mu.Unlock()
-	if _, si := g.deAspirante(r); si {
-		return g.sitioAjeno(l)
-	}
 	l = slices.DeleteFunc(l, func(k *carrera) bool { _, si := g.deAspirante(k.registros()); return si })
 	var sueltas []*carrera
 	suyas := 0

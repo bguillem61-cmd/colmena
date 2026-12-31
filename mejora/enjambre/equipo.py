@@ -442,7 +442,7 @@ def correr(a) -> int:
     mira = None
     if a.ejercicios_de is not None:
         from .ejercicios import aparte
-        mira = aparte(conf, a.ejercicios_de, trabajo)
+        mira = aparte(conf, a.ejercicios_de, trabajo, espera=600)
     man = json.loads((trabajo / "manifiesto.json").read_text(encoding="utf-8"))
     base, q4 = Path(a.base) if a.base else trabajo / "base", conf["ajustes"].get("formato") == "q4"
     if a.motor:

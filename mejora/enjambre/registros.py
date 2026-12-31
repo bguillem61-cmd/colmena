@@ -319,7 +319,7 @@ def _los_que_tocan(d: Path, conf: dict, de: str, sabidas, reloj="") -> None:
             pide(sabidas[str(n)] == conf["azar"], f"el azar de sus ejercicios no es el de la ronda {n}")
         if not hecho.exists() or json.loads(hecho.read_text(encoding="utf-8")) != conf["banco"]:
             se_sabe = not reloj or not conf.get("sigue_a") or _la_lista(d, conf, de, reloj)
-            ejercicios.comprobar(conf, de)
+            ejercicios.aparte(conf, de, d, 1)()  # en otro proceso, con su tiempo: una lista hecha para que no se acabe de fabricar no para a quien paga
             if se_sabe:
                 try:
                     hecho.write_text(json.dumps(conf["banco"]), encoding="utf-8")

@@ -1,0 +1,156 @@
+package carreras
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"colmena/interno/premios"
+	"colmena/interno/premios/falsa"
+)
+
+// llenas prepara un sitio en el que cada semana caben enteras dos carreras de aspirantes y seis de paso. Es la semana 10 desde cero.
+type llenas struct {
+	t     *testing.T
+	cero  time.Time
+	ahora time.Time
+	us    []string
+	g     *Guarda
+}
+
+const sieteDias = 7 * 24 * time.Hour
+
+func deLlenas(t *testing.T) *llenas {
+	x := &llenas{t: t, cero: time.Unix(1_800_000_000, 0)}
+	x.ahora = x.cero.Add(10*sieteDias + time.Hour)
+	x.g = x.guarda()
+	return x
+}
+
+func (x *llenas) guarda() *Guarda {
+	l := LimitesNormales
+	l.Libre, l.Ajenas = 0, 2
+	return guarda(x.t, &comprobadorFalso{}, func(c *Config) {
+		c.Limites, c.Reservada, c.Ahora = &l, delPuesto("puesto 1"), func() time.Time { return x.ahora }
+		c.Aspirante = func(r *premios.Registros) (Peso, bool) {
+			p, si := deAspirantes(r)
+			p.Semana = uint32(time.UnixMilli(r.Cadena[0].Ms).Sub(x.cero) / sieteDias)
+			if len(r.Cadena) < 3 { // en estas, quien tiene historia no enseña hasta el tercer paso
+				p.Ya = nil
+			}
+			return p, si
+		}
+	})
+}
+
+// pon abre una carrera de tres pasos en esa semana.
+func (x *llenas) pon(nombre string, e int) string {
+	c := falsa.Nueva(x.t.TempDir(), nombre, quien(nombre), "")
+	for i := range 3 {
+		c.Paso(x.cero.Add(time.Duration(e)*sieteDias+time.Duration(i+1)*time.Minute).UnixMilli(), false, []falsa.Aporte{{Quien: quien("a"), Fichas: 100, Por: quien("b")}})
+	}
+	x.us = append(x.us, vigilar(x.t, c).URL)
+	return c.ID
+}
+
+func (x *llenas) vueltas(n int, cada time.Duration) {
+	for range n {
+		x.g.c.Mesas = mesas(x.us...)
+		x.g.Paso(x.t.Context())
+		x.ahora = x.ahora.Add(cada)
+	}
+}
+
+// Quien quiera puede abrir todas las carreras que se le ocurran de una aspirante, y fecharlas cuando quiera. La que trae trabajo de quien ya enseñaba a la IA de la red tiene sitio igual, y lo de semanas que
+// aún no han llegado ni se guarda.
+func TestLlenarDeCarrerasNoDejaFueraALaBuena(t *testing.T) {
+	for nombre, desde := range map[string]int{"de semanas que no han llegado": 1000, "de las semanas que se guardan": 2, "de más semanas de las que caben": -20} {
+		t.Run(nombre, func(t *testing.T) {
+			x := deLlenas(t)
+			for e := range max(9, 11-desde) {
+				for i := range 2 {
+					x.pon(fmt.Sprint("aspirante ", 100+10*e+i), desde+e)
+				}
+			}
+			x.vueltas(3, 2*time.Hour)
+			if n := len(x.g.Todas()); desde > 10 && n != 0 {
+				t.Errorf("se guardan %d que no han llegado", n)
+			}
+			buena := x.pon("aspirante conocida 5", 10)
+			x.vueltas(2, time.Minute)
+			if x.g.escritosDe(buena) == 0 {
+				t.Errorf("la buena no está; se guardan %d", len(x.g.Todas()))
+			}
+		})
+	}
+}
+
+// Los sitios de paso los puede tener siempre llenos cualquiera, con carreras nuevas cada minuto. La buena entra a la primera, aunque en su primer paso no se vea que lo es, y ya no la echa nadie.
+func TestLosSitiosDePasoLlenosNoParanALaBuena(t *testing.T) {
+	x := deLlenas(t)
+	n := 0
+	mas := func() {
+		for range 8 {
+			n++
+			x.pon(fmt.Sprint("aspirante ", 1000+n), 10)
+		}
+		x.us = x.us[max(0, len(x.us)-24):]
+	}
+	for range 3 {
+		mas()
+		x.vueltas(1, time.Minute)
+	}
+	buena := x.pon("aspirante conocida 5", 10)
+	url := x.us[len(x.us)-1]
+	x.vueltas(1, time.Minute)
+	if u, ok := x.g.La(buena); !ok || len(u.Registros.Cadena) != 3 {
+		t.Fatal("la buena no ha entrado a la primera")
+	}
+	mas()
+	x.vueltas(1, time.Minute)
+	for vuelta := range 5 {
+		if x.g.escritosDe(buena) == 0 {
+			t.Fatalf("vuelta %d: la buena no está; se guardan %d", vuelta, len(x.g.Todas()))
+		}
+		if mas(); !slices.Contains(x.us, url) {
+			x.us = append(x.us, url)
+		}
+		x.vueltas(1, 61*time.Minute)
+	}
+	if n := len(x.g.Todas()); n > 2+3*2+1 {
+		t.Errorf("se guardan %d", n)
+	}
+}
+
+// Lleguen por el orden que lleguen, en todos los sitios se guardan enteras las mismas: de esas salen las que se examinan.
+func TestElOrdenNoCambiaLasQueSeGuardan(t *testing.T) {
+	x := deLlenas(t)
+	for i := range 12 {
+		x.pon(fmt.Sprint("aspirante ", 100+i), 10)
+	}
+	for i := range 4 {
+		x.pon(fmt.Sprint("aspirante conocida ", 5+i), 10)
+	}
+	todas := slices.Clone(x.us)
+	for vez := range 4 {
+		x.g = x.guarda()
+		rand.Shuffle(len(todas), func(i, j int) { todas[i], todas[j] = todas[j], todas[i] })
+		x.us = nil
+		for _, u := range todas { // de una en una, sin que dé tiempo a que se vaya ninguna
+			x.us = append(x.us, u)
+			x.vueltas(1, time.Second)
+		}
+		var l []string
+		for _, u := range x.g.Todas() {
+			if x.g.escritosDe(u.Conf.ID) > 0 && x.g.reservada(u.Registros) {
+				l = append(l, strings.TrimPrefix(u.Conf.Nombre, "aspirante "))
+			}
+		}
+		if slices.Sort(l); !slices.Equal(l, []string{"conocida 7", "conocida 8"}) {
+			t.Errorf("vez %d: se guardan enteras %q", vez, l)
+		}
+	}
+}

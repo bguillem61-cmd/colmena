@@ -579,7 +579,7 @@ sus trabajos. Sea `t6` cuándo se sentó el sexto:
   primera cuarta parte del plazo. Prueba solo con los acuses y, si a los puestos les falta el objeto (`sin_objeto`), lo manda
   entero: `POST /v1/finales?con=objeto`, un `Final` con `"sobre"`. De una época ya pagada cuyas cuentas tienen, contestan 409
   `tarde`: no hace falta más;
-- cada nodo guarda también la cola de las cuentas de **todas** las épocas pagadas. Mira cada 6 horas si las tienen al menos seis puestos y, si no, se las da. Lo mismo hace `red cuentas`,
+- cada nodo guarda también la cola de las cuentas de **todas** las épocas pagadas, y la de las que están publicadas y esperan el plazo para vetarlas: los puestos la enseñan desde entonces. Mira cada 6 horas si las tienen al menos seis puestos y, si no, se las da. Lo mismo hace `red cuentas`,
   que cualquiera puede dejar en marcha sin ayudar con la IA y sin cartera;
 - las que aun así no enseñe nadie se rehacen con los trabajos vueltos a entregar, si dan la raíz que está en la cadena. Si a los 12 DIA tampoco, se dan por perdidas (sección 4) y para la
   época siguiente `U_epoca_anterior = 0`;
@@ -687,7 +687,7 @@ llama.cpp b13368 con números de 16 bits) y deja hechos la ficha, las campañas,
 
 Quien lleva el servidor puede permitir una que no lo cumpla, pero tiene que decirlo aparte (`aunque_no_cumpla`).
 
-**Sin que la pida nadie.** Con `--mejoras-solas si`, los puestos de un servidor firman también una que nadie les ha permitido. Tiene que cumplir más cosas: que tengan los registros de la carrera comprobados, que la carrera
+**Sin que la pida nadie.** Salvo con `--mejoras-solas no`, los puestos de un servidor firman también una que nadie les ha permitido. Tiene que cumplir más cosas: que tengan los registros de la carrera comprobados, que la carrera
 se pudiera pagar, que de la vigencia anterior a esta no cambie nada más que `parche`, que le sume algo nuevo al modelo, que tres puestos no hayan vetado antes sumarle eso mismo ni algo por lo que pasó mientras se
 aprendía (se compara la huella de los números, no el fichero, y se mira también en las carreras a las que sigue, hasta llegar a lo que usa ahora la red), y no ser de las que confirman algo vetado (`tras_veto`). Si esa
 semana u otra después ha ganado una aspirante, va ella (más abajo, «El relevo de la IA»). Y en una red pública los puestos no proponen ni firman solos una con menos de 5.000 milésimas en su nota (`ensenar.minimo` del perfil lo cambia): cada cambio borra lo que aún no
@@ -695,7 +695,7 @@ se había pagado. Lo
 demás solo lo permite una persona, y también si no se puede saber: cada servidor apunta qué sumaba cada cambio en cuanto se anuncia, por si después quitan los ficheros. Y tiene que ser, letra por letra, la que escribiría el propio programa. La propone un puesto cada vez, en su puerta: cada 4 DIA desde que se aprobó la nota hay una `ronda`, empieza el puesto
 `(−ronda) mod 9`, y cada DIA/4 le toca al siguiente. Sus firmas caducan cuando acaba la ronda y empieza a valer en cuanto se puede. Quien la recibe la escribe por su cuenta y compara. Así nadie elige ni el motivo ni
 la fecha, y un puesto malo no puede enseñar una distinta a cada uno para que no se junten seis firmas. Con seis, la anuncian ellos. Y no vetan una que cumpla todo lo anterior, aunque la haya redactado otra persona.
-Desde ahí todo es como siempre: 7 DIA de aviso, y 3 puestos la paran. En la moneda definitiva viene apagado, y en las demás, encendido.
+Desde ahí todo es como siempre: 7 DIA de aviso, y 3 puestos la paran. Viene encendido en todas las redes, también en la definitiva.
 
 **Quién guarda lo aprendido.** Cada puerta guarda y da por su sha256 (`GET /v1/ficheros/<sha256>`) los dos ficheros de cada mejora, `parche.sha256` y `parche.aprendido`: primero los de la vigencia de ahora y las que
 vienen; después los de las permitidas y las anunciadas, lo examinado por una nota buena que aún no se usa, y los de antes, hasta 2 GB. Con lo que se examina, 4 GB como mucho: si no caben, se va lo más viejo, y nunca lo que nombra un examen abierto. Los busca en las otras puertas, junto a las `fuentes` de la ficha, junto al examen
@@ -747,7 +747,7 @@ repetirlas: hay 7 DIA para pararla.
    aviso y el mismo veto que las demás. Los otros tres vetan la que no cumpla lo mismo a la hora en que se anunció; ahí solo cuenta como callado un examen que conocieran un DIA antes. A quien le
    falte algo para comprobarla la vuelve a mirar, y no la veta hasta el último DIA de aviso. La que prepara una persona sigue valiendo si la permite el dueño de seis puestos.
 
-`--notas-solas no` lo apaga en un servidor. Entonces sus puestos no las firman, y vetan las que no les permita su dueño, como cualquier otra decisión: con tres puestos así no sale ninguna sola. Viene encendido en todas las redes: la nota solo decide cuánto se crea. Que lo aprendido pase a ser la IA de todos es otra decisión, la de `--mejoras-solas`.
+`--notas-solas no` lo apaga en un servidor. Entonces sus puestos no las firman, y vetan las que no les permita su dueño, como cualquier otra decisión: con tres puestos así no sale ninguna sola. Viene encendido en todas las redes: la nota solo decide cuánto se crea. Que lo aprendido pase a ser la IA de todos es otra decisión, la de `--mejoras-solas`, que también viene encendida.
 
 **El examen y la nota de una aspirante.** Otra IA que alguien ha presentado (`interno/aspirantes`; su nombre es el sha256 de su fichero) hace el mismo examen. Es otro encargo de la misma semana, y su nota se aprueba aparte,
 con el nombre `rv1/nota/<aspirante>/<semana>`: ninguna para a la de la red ni a las otras. Se examinan tres por semana como mucho (`asiento.ParaExaminarAspirantes`). Lo que cambia:
@@ -766,7 +766,7 @@ con el nombre `rv1/nota/<aspirante>/<semana>`: ninguna para a la de la red ni a 
   debajo de cero en las de fuera, o en las que practica la IA de la red, sin contar las `suyas`, que las elige ella. Cada una es la del medio de tres.
 - *La dirección* en la que se aprueba acaba en `?aspirante=<nombre>`: con lo que hay en la cadena se sabe de cuál es, sin conocerlas todas.
 
-**El relevo de la IA.** Con `--mejoras-solas si`, los puestos hacen que una aspirante pase a ser la IA de la red. No lo decide nadie: sale de las notas aprobadas de las últimas 8 semanas, empezando por la más nueva. Gana la que tenga más
+**El relevo de la IA.** Salvo con `--mejoras-solas no`, los puestos hacen que una aspirante pase a ser la IA de la red. No lo decide nadie: sale de las notas aprobadas de las últimas 8 semanas, empezando por la más nueva. Gana la que tenga más
 `respaldo`; después, mayor `supera`, y después, menor nombre, entre las que cumplen esto: `supera` ≥ 5.000; si es otro modelo (otro sha256 de los pesos), también en la semana anterior; pide como mucho 24 GB de tarjeta; se la comparó con lo que usa
 ahora la red, o con lo que aprendió esa misma semana su carrera si es eso lo que usa ahora, y si no, así fue en el examen de la semana anterior, en el que también superó por 5.000 o más: una red que mejora cada poco no tapa a otra IA que es
 mejor; en ninguna nota más nueva baja de 5.000; y tres puestos no la han parado antes. Un puesto que mira un relevo o una mejora cuando ya están anunciados cuenta solo las notas aprobadas hasta el anuncio: el aviso dura una semana, y mientras corre siempre se aprueba alguna más. La vigencia lleva `"aspirante"` en su primer trabajo de `intentos`, la ficha de ella con lo aprendido
@@ -779,7 +779,7 @@ que acaba la espera.
     {"v":1,"version":"0.2.0","caduca":T,"notas":"en una línea, hasta 1000 letras","minima":"0.1.5",
      "ficheros":[{"sistema":"linux-amd64","clase":"tgz","nombre":"red-0.2.0-linux-x64.tar.gz","bytes":n,"sha256":"…","fuentes":["https://…"]}]}
 
-El programa ofrece una si firman su ficha dos de las tres claves ed25519 que lleva dentro, **o** si los puestos han aprobado el sha256 de la ficha en
+El programa ofrece una si lleva dentro tres claves ed25519 y dos de ellas firman su ficha (el de la red de verdad no lleva ninguna), **o** si los puestos han aprobado el sha256 de la ficha en
 el Registro con el nombre `rv1/version/<n>`. `n` cuenta las aprobadas, sin huecos, y vale la última; el número que ve la gente está en la ficha.
 Uno de los ficheros es el código con el que se ha hecho (`"sistema":"codigo","clase":"codigo"`): sin él, los puestos no la firman.
 El nombre de cada paquete sale de lo demás y no puede ser otro: `red-<version>-<sistema>.<extensión>`, con `mac` por `darwin` y `x64` por `amd64`, y la

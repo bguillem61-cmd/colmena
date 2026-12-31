@@ -195,7 +195,8 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 	if len(falta) > 0 && a.ahora().Unix() < hora+diasRegistros*a.c.Red.Perfil.Dia {
 		return nil, errors.Join(append(slices.Collect(maps.Values(falta)), ErrTodavia)...)
 	}
-	maps.DeleteFunc(por, func(ia string, k candidata) bool { return falta[ia] != nil || len(k.s.Unidades) < minCuentas })
+	// Pasado el plazo, de cada una cuenta la mejor de las carreras que sí se han comprobado. Si se quitara a la que le falta algo, cualquiera la dejaría sin examen abriendo otra suya y escondiendo sus registros.
+	maps.DeleteFunc(por, func(_ string, k candidata) bool { return len(k.s.Unidades) < minCuentas })
 	l, apoyan := slices.Collect(maps.Values(por)), apoyos(h, por)
 	slices.SortFunc(l, func(a, b candidata) int {
 		x, y := a.r.Conf.Aspirante, b.r.Conf.Aspirante

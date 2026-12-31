@@ -17,8 +17,8 @@ nuestras. Todas las máquinas las alquilamos y las llevamos nosotros.
 
 - **Enseñar y cobrar.** Enseñaron ordenadores con tarjetas de casa, en varios países. En preguntas nuevas de lo que practicó, la IA pasó de 52,3 a 75,8 aciertos de cada 100: 19,2
   puntos más, como poco. Cobraron, y al rehacer las cuentas desde cero salió lo mismo. A dos tramposos los echó la red sola.
-- **Mejorar sola.** Con seis tarjetas en cinco países, la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada. Nadie tocó nada. En la moneda de
-  verdad, ese cambio está apagado.
+- **Mejorar sola.** Con seis tarjetas en cinco países, la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada. Nadie tocó nada. Pasar a otra
+  IA que la supera solo lo hemos visto en una máquina, con IA diminutas.
 - **Cien programas a la vez,** por internet, cada uno con su cuenta, en cuatro ordenadores alquilados. Con cien no llegó tarde ninguna entrega; al pasar de 180, alguna sí. La IA era diminuta.
 - **Seguir sin nosotros.** Apagamos de golpe nuestros servidores tres veces. Las tres, alguien nuevo acabó encontrando otro servidor, que le contestó; en dos hubo que arreglar antes algo. Las dos
   últimas, la mesa de un vecino tomó el mando y se siguió enseñando. En la última, seis carteras nuestras que hacían de otra gente ocuparon los puestos vacíos y pagaron cinco
@@ -27,7 +27,7 @@ nuestras. Todas las máquinas las alquilamos y las llevamos nosotros.
 - **Aprender ejercicios más difíciles,** los que practicará la red desde el primer día. Cinco tarjetas de casa en cinco países, hora y media: de 64,6 a 72,0 aciertos de cada 100 en 1.500 preguntas nuevas, 5,0 puntos más como poco. Dos de cada tres puntos ganados
   son de un solo tipo de ejercicio. En lo que no practica nadie no se ve cambio.
 
-Lo que no hemos probado: con gente que no se conoce, con cien ordenadores de verdad, y con días de verdad (los de esas redes duraban 96 segundos o menos).
+Lo que no hemos probado: con gente que no se conoce, con cien ordenadores de verdad, y con días de verdad (los de esas redes duraban menos de dos minutos).
 [Lo que todavía no es verdad](docs/limites.md).
 
 ## Qué puede hacer cada ordenador
@@ -36,9 +36,10 @@ Lo que no hemos probado: con gente que no se conoce, con cien ordenadores de ver
 |---|---|
 | preguntar a la IA de la red | un navegador, también en el móvil |
 | usar una IA pequeña sin que nada salga de tu ordenador | 8 GB de memoria |
-| examinar a la IA de la red, o contestar a otras personas | 32 GB de memoria, o una tarjeta gráfica de 24 GB |
-| [enseñarle](docs/ensenar.md) | Linux, 32 GB de memoria y una tarjeta de NVIDIA de 24 GB |
+| examinar a la IA de la red, o contestar a otras personas | con la IA grande, 32 GB de memoria o una tarjeta gráfica de 24 GB |
+| [enseñarle](docs/ensenar.md) | Linux y una tarjeta de NVIDIA: de 24 GB para la IA grande, de 16 para la pequeña |
 | [llevar una mesa](docs/poner-una-mesa.md), donde se enseña | Linux, 4 GB de memoria, siempre encendido y con entrada desde internet. No hace falta tarjeta |
+| [proponer otra IA](docs/otra-ia.md) para la red | un modelo abierto y un sitio donde llevar su mesa |
 
 ## Lo que hay aquí
 
@@ -54,12 +55,11 @@ Lo que no hemos probado: con gente que no se conoce, con cien ordenadores de ver
 ## Para entenderlo
 
 - [Lo que todavía no es verdad](docs/limites.md). Léelo antes que nada.
-- [Quién controla cada parte](docs/quien-controla.md) y qué tiene que pasar para que deje de controlarla. También
-  [cómo publicar una versión del programa sin nosotros](docs/publicar-una-version.md).
+- [Quién controla cada parte](docs/quien-controla.md) y [cómo nace la red sin que mande nadie](docs/nacer-sin-dueno.md): los pagos los aprueban nueve personas que salen de un sorteo público, y ninguna es de la empresa. También
+  [cómo se publica una versión del programa sin nosotros](docs/publicar-una-version.md).
 - [Cómo comprobar tú las cuentas](docs/comprobar.md), con dos programas distintos.
 - Cómo ayudar: [enseñar a la IA](docs/ensenar.md), [poner una mesa](docs/poner-una-mesa.md), [contestar preguntas](docs/contestar.md),
-  [montar tu propia entrada a la red](docs/montar-una-puerta.md) y [comprobar el trabajo de otros](docs/ser-arbitro.md). Para enseñar, contestar o montar una mesa o una
-  entrada no hace falta nuestro permiso.
+  [montar tu propia entrada a la red](docs/montar-una-puerta.md), [comprobar el trabajo de otros](docs/ser-arbitro.md) y [proponer otra IA](docs/otra-ia.md). Para nada de eso hace falta nuestro permiso.
 - [El problema de fondo](docs/problema-abierto.md): cómo sacar la mejor IA posible de muchos ordenadores distintos, y lo que hemos medido.
 
 Por dentro: [protocolo](spec/PROTOCOLO.md), [contratos](spec/CONTRATOS.md) y [cómo se comprueba que una respuesta salió de la IA acordada](spec/MOTOR.md).
@@ -68,9 +68,9 @@ Por dentro: [protocolo](spec/PROTOCOLO.md), [contratos](spec/CONTRATOS.md) y [c�
 
 De [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B), de Alibaba, con licencia Apache 2.0. No la hemos creado nosotros. Se usa la
 [versión reducida a 4 bits](https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF) de Unsloth, que ocupa 22,4 GB, con lo que ha aprendido en la red. Aprende de ejercicios que fabrica y corrige
-un programa, y de sus propias respuestas. No se usan datos personales ni respuestas de otras IA cerradas.
+un programa, y de sus propias respuestas. No se usan datos personales ni respuestas de otras IA cerradas. Puede cambiar: cualquiera puede [proponer otra](docs/otra-ia.md), y decide un examen.
 
-La pequeña, para usarla en privado en ordenadores con menos memoria, es [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), también de Alibaba y con la misma licencia (2,7 GB).
+La pequeña, para usarla en privado en ordenadores con menos memoria, es [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), también de Alibaba y con la misma licencia (2,7 GB). También se le puede enseñar.
 
 ## Construirlo
 

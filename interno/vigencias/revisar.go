@@ -115,7 +115,7 @@ func (l Lista) Revisar(ctx context.Context, v Vigencia, caduca int64, traer Trae
 	fecha := func(t uint64) string { return time.Unix(l.Inicio(t), 0).UTC().Format("02-01-2006 15:04") + " UTC" }
 	switch {
 	case !EnUso && l.red.Perfil.Nombre == "definitivo":
-		return nil, errors.New("en la moneda definitiva los puestos todavía no aprueban cambios de modelo: antes hay que haber hecho uno con dos modelos de verdad en la prueba cerrada")
+		return nil, errors.New("en la moneda definitiva los puestos todavía no aprueban ningún cambio de la IA")
 	case v.Red != u.Red:
 		return nil, errors.New("esa vigencia es de otra red")
 	case v.N <= len(l.aprobadas):

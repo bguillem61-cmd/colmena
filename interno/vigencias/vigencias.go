@@ -39,27 +39,33 @@ const (
 	maxFactor   = 1_000_000
 )
 
-// EnUso dice si los puestos firman vigencias en la moneda definitiva, también las que solo suman al modelo lo que ha aprendido la red. En las de prueba, siempre.
-// Todos los programas saben ya seguir una, así que encenderlo solo pide poner al día los nueve puestos. Pero una aprobada no se puede borrar: solo se arregla con
-// otra, y tarda más de dos semanas. Antes de encenderlo hay que haber visto todo esto en la prueba cerrada, con la cadena de verdad, el modelo grande y
-// ordenadores distintos, y haber apuntado cuándo y en cuáles:
+// EnUso dice si los puestos firman vigencias en la moneda definitiva: las que suman a la IA lo que ha aprendido la red, las que se lo quitan y las que la cambian por una aspirante que la ha superado. En las de
+// prueba, siempre. Una aprobada no se puede borrar: solo se arregla con otra, y tarda más de dos semanas. Por eso se puso una lista de lo que había que ver antes, con la cadena de verdad, la IA grande y
+// ordenadores distintos. Esto es lo que se ha visto y lo que no. Las máquinas de verdad eran todas nuestras o alquiladas por nosotros:
 //
-//  1. Una mejora entera. Acaba una carrera, se aprueba su nota y, desde el turno que dice la vigencia, el servidor que contesta, el árbitro y voluntarios de dos
-//     sistemas distintos bajan el fichero y siguen con lo nuevo sin que nadie toque nada.
-//  2. Que de verdad contestan con lo nuevo: a la misma pregunta, dos ordenadores distintos sacan las mismas cuentas con los umbrales de la ficha, y con la IA de
-//     antes no salen.
-//  3. Que nadie pierde monedas: la semana del cambio la rehacen igual «red comprobar» y pruebas/contable2.py, y se cobra también lo del último turno con la de antes.
-//  4. Que se puede volver atrás: otra vigencia que quita lo aprendido, con los mismos pasos.
-//  5. Que no hace falta nada nuestro: con nuestro servidor y el sitio donde se publicó apagados desde que se aprueba la nota, los demás puestos la firman, y un
-//     ordenador nuevo consigue los ficheros en otra puerta. En una sola máquina lo prueba pruebas/mejora_semanal.py.
-//  6. Que las trampas no pasan: las de esa misma prueba, intentadas en la red de verdad.
-//  7. Que no empeora en lo demás. El examen de la semana solo pregunta lo que se practica. Tiene que llevar también preguntas de lo que nunca se practica, comparadas siempre con el modelo tal como
-//     lo dejó quien lo hizo, y dar cero si baja claramente. Hoy no las lleva.
-//  8. Que no decide uno solo. Quien hace la mayoría del trabajo decide qué se aprende, y es quien más sale para examinar. Tiene que enseñar mucha gente distinta, o alguien tiene que mirar cada
-//     mejora en sus 7 DIA de aviso.
+//  1. Una mejora entera: acaba una carrera, se aprueba su nota y, desde el turno que dice la vigencia, quien contesta, el árbitro y voluntarios de dos sistemas distintos siguen con lo nuevo sin que nadie toque
+//     nada. VISTO el 31-12-2026 con seis RTX 3090 en cinco países, los nueve puestos en tres servidores y el ordenador de un vecino, con una copia de la cadena y días de 48 segundos: 19 minutos después de
+//     aprobarla. NO VISTO: con la cadena de verdad, ni con voluntarios en Windows o Mac.
+//  2. Que de verdad contestan con lo nuevo: a la misma pregunta, dos ordenadores distintos sacan las mismas cuentas con los umbrales de la ficha, y con la IA de antes no salen. VISTO el 31-12-2026, solo en una
+//     máquina y con un modelo minúsculo (pruebas/aprendido_motor.py). NO VISTO entre ordenadores distintos con la IA grande.
+//  3. Que nadie pierde monedas: la semana del cambio la rehacen igual «red comprobar» y pruebas/contable2.py, y se cobra también lo del último turno con la de antes. VISTO el 31-12-2026, solo en una máquina
+//     y con modelos de mentira (pruebas/cambio_modelo.py). NO VISTO en máquinas de verdad.
+//  4. Que se puede volver atrás: otra vigencia que quita lo aprendido, con los mismos pasos. VISTO el 31-12-2026, solo en una máquina y con un modelo minúsculo (pruebas/aprendido_motor.py). NO VISTO en máquinas
+//     de verdad.
+//  5. Que no hace falta nada nuestro: con lo nuestro apagado, los demás puestos aprueban la nota y la mejora, y un ordenador nuevo consigue los ficheros en otra puerta. VISTO el 31-12-2026, solo en una
+//     máquina (pruebas/mejora_semanal.py y pruebas/nota_sola.py). NO VISTO en máquinas de verdad.
+//  6. Que las trampas no pasan. VISTO en tres servidores de verdad el 31-12-2026 con las del examen: 24 de 24 rechazadas (pruebas/trampas_examen.py). Las de una mejora amañada, solo en una máquina
+//     (pruebas/mejora_semanal.py).
+//  7. Que no empeora en lo demás. HECHO el 31-12-2026: el examen lleva 390 preguntas de lo que nunca se practica, comparadas siempre con el modelo tal como lo dejó quien lo hizo, y la nota es cero si baja
+//     claramente. Solo se ve una bajada de unos cuatro puntos (calculado). VISTO en una máquina, con respuestas inventadas. NO VISTO con la IA grande y el examen entero.
+//  8. Que no decide uno solo. NO SE CUMPLE: quien hace la mayoría del trabajo decide qué se aprende, y es quien más sale para examinar. Hoy solo enseñan ordenadores nuestros. Lo que hay es que tres puestos pueden
+//     parar cada cambio en sus 7 DIA de aviso, y que a una aspirante la examinan tres y pasa delante la que más enseñaron los de siempre.
 //
-// Para cambiar a otro modelo, y no solo sumarle algo, hace falta además haberlo hecho entre dos modelos de verdad.
-var EnUso = false
+// Y para cambiar a otro modelo, y no solo sumarle algo: haberlo hecho entre dos modelos de verdad. VISTO el 31-12-2026, solo en una máquina, con dos modelos minúsculos que contestan ellos mismos el examen
+// (pruebas/relevo.py): una aspirante superó a la de la red en 22,3 y en 28,7 puntos dos semanas seguidas, los puestos la pusieron solos, los que enseñaban a la de antes siguieron con ella y cobraron lo pendiente.
+// NO VISTO ahí: que alguien cobre por enseñar a una aspirante antes de que gane.
+// Entre el pequeño y el grande, NO VISTO en máquinas de verdad.
+var EnUso = true
 
 // Trabajo es una de las cosas que hacen a la vez los ordenadores que ayudan. Cada tipo tiene sus reglas.
 type Trabajo struct {

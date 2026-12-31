@@ -360,3 +360,26 @@ def test_un_texto_cuyas_reglas_no_acaban_nunca_no_deja_colgado_a_nadie():
         reglas = [r for r in juego.rules if r[0] in x["metadata"]["selected_rules"]]
         reglas.sort(key=lambda r: x["metadata"]["selected_rules"].index(r[0]))
         assert x["metadata"]["states"] == de_antes(juego, x["metadata"]["states"][0], reglas)
+
+
+def test_una_lista_que_no_acaba_se_corta(tmp_path):
+    """Se dice por dónde iba, y no se espera más. Con lo que haga la biblioteca dentro: aquí, probar otra vez pase lo que pase."""
+    dice = """
+import sys
+from banco import gimnasio as g
+hacer = g.hacer
+def cuelga(tipo, nivel, n):
+    while tipo == "count_bits":
+        try:
+            while True: pass
+        except Exception: continue
+    return hacer(tipo, nivel, n)
+g.hacer = cuelga
+sys.exit(g.main(["fabricar", "practica", "--semilla", "1", "--n", "6", "--tareas", sys.argv[1], "--salida", sys.argv[2], "--procesos", sys.argv[3], "--tope", "4"]))
+"""
+    (tmp_path / "t.json").write_text(json.dumps({"tareas": {"binary_matrix": {"niveles": [4]}, "count_bits": {"niveles": [7]}}}))
+    for procesos in ("1", "2"):
+        t = time.monotonic()
+        p = subprocess.run([sys.executable, "-W", "ignore", "-c", dice, tmp_path / "t.json", tmp_path / "s.jsonl", procesos], cwd=Path(g.__file__).parents[1], capture_output=True, text=True, timeout=90)
+        assert p.returncode == 3 and p.stderr.strip().splitlines()[-1] == "los ejercicios no se acaban de fabricar: iba por count_bits, nivel 7, el 0", (p.returncode, p.stderr[-500:])
+        assert not (tmp_path / "s.jsonl").exists() and time.monotonic() - t < 60

@@ -6,7 +6,7 @@ acabar no conserva ninguna llave: ni de los puestos, ni para publicar versiones,
 Cada paso dice cómo saber que ha salido bien; si no sale, no se pasa al siguiente. Nuestras redes de prueba, con servidores nuestros, se hacen de otra manera: [REDES-DE-PRUEBA.md](REDES-DE-PRUEBA.md).
 
 **Antes, y otra vez ese mismo día con el código que se vaya a usar:** `python3 pruebas/dia_de_la_apertura.py`. Hace todos estos pasos en un ordenador, con los ajustes definitivos y una cadena de mentira, sin crear
-ni publicar nada, en un cuarto de hora.
+ni publicar nada, en un cuarto de hora. Pide 20 GB libres en el disco.
 
 | Cuándo | Qué | Quién |
 |---|---|---|
@@ -14,7 +14,8 @@ ni publicar nada, en un cuarto de hora.
 | El día del cierre | 3. Se fija la lista y se publica su huella | quien lanza |
 | Un día después | 3. Sale el azar y se sortea | quien lanza; lo repite quien quiera |
 | Ese día | 4. Aceptan los elegidos y los suplentes | cada persona |
-| Al siguiente | 5. Se crean los contratos. La red empieza tres días después | quien lanza |
+| Los dos días siguientes | 4. Se apagan los servidores de quien lanza. El ensayo tiene que seguir solo | quien lanza |
+| Si ha seguido | 5. Se crean los contratos. La red empieza tres días después | quien lanza |
 | En esos tres días | 6. Los nueve abren su puesto y dan señal | los nueve |
 | Con las nueve señales | 7. El programa y la página, para todo el mundo | quien lanza |
 
@@ -38,7 +39,7 @@ ni publicar nada, en un cuarto de hora.
  "receta": "la de las carreras que cuentan", "abren": ["0x… quién las abrió"], "excluidas": ["0x… las cuentas de la empresa"], "azar": "drand"}
 ```
 
-La `receta` de una carrera la dice, desde la carpeta `mejora`, `python3 -m premios.semana receta mesa.json`. Entra quien haya enseñado a la IA en tres semanas distintas, o las que digan las reglas, entre `desde` y `corte`; tenga un servidor que conteste y un ordenador voluntario que haya repasado bien algún trabajo; y no esté
+La `receta` de una carrera la dice, desde la carpeta `mejora`, `python3 -m premios.semana receta mesa.json`. Entra quien haya enseñado a la IA en tres semanas distintas, o las que digan las reglas, entre `desde` y `corte`; tenga un servidor que conteste y un ordenador voluntario que haya repasado bien algún trabajo (uno muy lento no llega a repasar: hacen falta unos 6 trozos de palabra por segundo); y no esté
 en `excluidas`, donde van **todas** las cuentas de quien lanza la red. La suerte es según lo trabajado. Entre `corte` y el azar pasa un día. Las reglas se publican enteras y ya no se tocan: cada candidatura lleva su huella.
 
 Cada persona, en el servidor donde llevaría el puesto (para empezar vale uno de 1 GB de memoria y 25 GB de disco, con los puertos 80 y 443 abiertos) y con la cartera con la que ha cobrado:
@@ -74,6 +75,13 @@ Cada uno, **también los suplentes**, con el servidor del paso 2 encendido:
 ```bash
 red silla aceptar --nacimiento nacimiento.json --datos CARPETA
 ```
+
+- [ ] Al menos tres de los nueve servidores tienen 4 GB de memoria, 100 GB libres y el puerto 8080 abierto. Son los que abren las carreras en las que se enseña a la IA: si no puede ninguno, no sale ninguna.
+
+Después, quien lanza **apaga todos sus servidores del ensayo** y no toca nada en dos días. En el ensayo un «día» dura media hora: a las 34 horas de silencio, otras personas que ya hayan cobrado pueden ocupar los
+puestos que llevaba (calculado).
+
+- [ ] El ensayo sigue solo: se enseña a la IA, alguien que llega de nuevas entra y pregunta, y sale otro pago. **Si no sigue, la moneda no nace.** Se arregla lo que falte y se vuelve al paso 2.
 
 ## 5. Los contratos
 

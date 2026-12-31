@@ -63,7 +63,8 @@ func (g *Guarda) getLista(w http.ResponseWriter, r *http.Request) {
 	l := Lista{Carreras: []EnLista{}, SinMesa: g.c.SinMesa != nil && g.c.SinMesa()}
 	for _, u := range g.Todas() {
 		n := len(u.Registros.Cadena)
-		l.Carreras = append(l.Carreras, EnLista{ID: u.Conf.ID, Nombre: u.Conf.Nombre, Apuntes: n, Ultimo: u.Registros.Ultimo(), Fin: n > 0 && u.Registros.Cadena[n-1].Fin})
+		p, ajena := g.deAspirante(u.Registros)
+		l.Carreras = append(l.Carreras, EnLista{ID: u.Conf.ID, Nombre: u.Conf.Nombre, Apuntes: n, Ultimo: u.Registros.Ultimo(), Fin: n > 0 && u.Registros.Cadena[n-1].Fin, Primera: ajena && g.entra(u.Conf.ID, p)})
 	}
 	responder(w, r, http.StatusOK, l)
 }

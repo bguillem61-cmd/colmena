@@ -2,7 +2,8 @@
 """¿Qué pasa si la empresa desaparece? Se demuestra en una sola máquina, con procesos de verdad.
 
  1. La empresa arranca la red: 3 servidores con los 9 puestos. 7 voluntarios con 7 cuentas trabajan y cobran 2 épocas.
- 2. Se matan de golpe TODOS los procesos de la empresa, también el único árbitro de red.json, y se borran sus datos. No
+ 2. Se matan de golpe TODOS los procesos de la empresa, también el único árbitro de red.json, y se borran sus datos. Se
+    hace a propósito cuando hay unas cuentas publicadas y sin pagar. No
     vuelven. Las cuentas de las épocas ya pagadas solo las conserva UNO de los voluntarios. Con --sin-cuentas, nadie: ni
     las cuentas ni los trabajos de los que salen.
  3. Dos ordenadores de fuera, que no existían, arrancan una puerta cada uno con las carteras de los voluntarios.
@@ -73,7 +74,10 @@ def main():
 
     # --- 2. La empresa desaparece ---
     time.sleep(2 * dia)  # que quede trabajo reciente sin pagar
-    antes = pagadas()
+    # En el peor momento: con unas cuentas publicadas y sin pagar, que son tres DIA de cada siete. Se pueden vetar, y pasado ese plazo las finaliza quien quiera, aunque quien las hizo ya no esté.
+    guardada = lambda e: any((d / "voluntario3/cuentas").rglob(f"{e}.gz.publicada"))
+    r.espera("unas cuentas publicadas y sin pagar, que los voluntarios ya guardan", lambda: (e := v.publicada()) is not None and guardada(e), 120, 0.1)
+    antes, a_medias = pagadas(), v.publicada()
     for p in empresa:
         p.adrede = True
         r.para(p, signal.SIGKILL)
@@ -87,11 +91,17 @@ def main():
         if a.sin_cuentas:
             for e in antes:
                 shutil.rmtree(d / f"voluntario{i + 1}/nodo/pruebas/{e}")
+    if a.sin_cuentas and a_medias is not None:  # la hizo la empresa con las cuentas de las demás: si no las tiene nadie, tampoco puede rehacerla nadie
+        antes.append(a_medias)
+        for i in range(VOLUNTARIOS):
+            shutil.rmtree(d / f"voluntario{i + 1}/nodo/pruebas/{a_medias}", ignore_errors=True)
     muerte = time.time()
     fin_empresa, sillas0 = epoca(muerte), titulares(k)
     senal = senales(k)
     pendientes = [e for e in range(proxima(), fin_empresa) if e not in antes]
     hora(f"TODA la empresa apagada y sus datos borrados. Quedan sin pagar las épocas {pendientes} y la mitad de la {fin_empresa}", t0)
+    hora(f"la época {a_medias} se queda publicada y sin pagar" + (". La finalizará quien quiera, y sin sus cuentas nadie la podrá comprobar: no se cuenta como mal pagada" if a.sin_cuentas else
+         ": sus cuentas las tiene el voluntario 3 desde que se publicaron"), t0)
     hora("las cuentas de las épocas pagadas ya no las tiene nadie" if a.sin_cuentas else
          f"las cuentas de las épocas {antes} solo las conserva el voluntario 3: {ocupan} bytes", t0)
     r.paso("con la empresa apagada no contesta ninguna puerta ni ningún puesto de red.json",
@@ -243,6 +253,11 @@ class Vista:
 
     def pagadas(s):
         return r.pagadas(s.k)
+
+    def publicada(s):
+        """La época de unas cuentas publicadas que esperan a que pase el plazo para vetarlas; None si no hay."""
+        b = bytes.fromhex(s.k.crudo("liquidador", "pendiente()")[2:])
+        return int.from_bytes(b[:32], "big") if int.from_bytes(b[-32:], "big") else None
 
     def con_cuentas(s):
         return [e for e in range(s.proxima()) if s.k.leer("caja", "epocas(uint32)", e)]  # también las cerradas en las que no cobró nadie

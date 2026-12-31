@@ -24,6 +24,7 @@ from entrenar import formatos as fo
 RATO = 900  # segundos que puede tener ya la ronda al abrir: fabricar 24.000 ejercicios en un servidor pequeño tarda minutos
 SERIE = Path(__file__).resolve().parents[1] / "datos" / "grande"
 NO = "NO SON: "
+ESPERA = 3600  # segundos de reloj a que los fabrique otro proceso. Lo normal es que lo corte antes su tiempo de procesador (gimnasio.TOPE)
 
 
 class NoSon(Exception):
@@ -80,15 +81,24 @@ def comprobar(conf: dict, aspirante=None, procesos=1) -> int:
     return n
 
 
-def aparte(conf: dict, aspirante: str, trabajo: Path):
-    """Lo mismo en otro proceso, que tarda alrededor de medio minuto y mientras se puede ir abriendo la IA. Devuelve con qué se espera a lo que diga: lanza NoSon si no son los que tocan."""
+def aparte(conf: dict, aspirante: str, trabajo: Path, procesos=0, espera=0):
+    """Lo mismo en otro proceso, que tarda alrededor de medio minuto y mientras se puede ir abriendo la IA. Devuelve con qué se espera a lo que diga: lanza NoSon si no son los que tocan. Una lista que no se acaba de
+    fabricar en su tiempo no son los que tocan: quien abrió la carrera tampoco pudo, y la puede haber hecho alguien para parar a quien la compruebe. `espera`: además, segundos de reloj."""
     f = trabajo / "mirar.json"
     f.write_text(json.dumps(conf), encoding="utf-8")
-    p = subprocess.Popen([sys.executable, "-s", "-m", "enjambre.ejercicios", str(f), "--de", aspirante, "--procesos", str(min(4, os.cpu_count() or 1))],
+    p = subprocess.Popen([sys.executable, "-s", "-m", "enjambre.ejercicios", str(f), "--de", aspirante or "", "--procesos", str(procesos or (1 if os.name == "nt" else min(4, os.cpu_count() or 1)))],  # en Windows no hay tope de procesador: uno solo, que se para con él
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", cwd=SERIE.parents[1])
 
     def dice() -> str:
-        t = p.communicate()[0].strip().rpartition("\n")[2]
+        try:
+            t = p.communicate(timeout=espera or ESPERA)[0].strip().rpartition("\n")[2]
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.stdout.close()  # sin esperar a los que haya lanzado él: los para su propio tiempo de procesador
+            p.wait()
+            raise NoSon(f"los ejercicios no se han acabado de fabricar en {(espera or ESPERA) // 60} minutos") from None
+        if p.returncode < 0:  # se le acabó el tiempo donde ni siquiera podía decirlo
+            raise NoSon("los ejercicios no se acaban de fabricar")
         if p.returncode == 1 and t.startswith(NO):
             raise NoSon(t.removeprefix(NO))
         if p.returncode:
@@ -98,15 +108,19 @@ def aparte(conf: dict, aspirante: str, trabajo: Path):
 
 
 def main() -> int:
+    from banco import gimnasio as gim
+
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("carpeta", type=Path, help="la de una carrera, o su mesa.json")
     p.add_argument("--de", default="", metavar="ASP.json")
     p.add_argument("--procesos", type=int, default=1)
+    p.add_argument("--tope", type=int, default=gim.TOPE, help="segundos de procesador")
     a = p.parse_args()
+    gim.con_tope(a.tope)
     f = a.carpeta / "mesa.json" if a.carpeta.is_dir() else a.carpeta
     try:
         n = comprobar(json.loads(f.read_text(encoding="utf-8")), a.de, a.procesos)
-    except NoSon as e:
+    except (NoSon, gim.NoAcaba) as e:
         print(f"{NO}{e}", file=sys.stderr)
         return 1
     print(f"son los que salen de la ronda {n}")
