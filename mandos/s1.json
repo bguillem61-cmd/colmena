@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798681419,
-   "modo": "ya",
-   "orden": "export PIDE=98681418383; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -2 | cut -c1-200; python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys,os\nc=json.load(open(sys.argv[1]+\"/mesa.json\")); print(c[\"id\"][:12],\"sigue\",str(c.get(\"sigue_a\"))[:12],\"minutos\",c[\"ajustes\"][\"minutos\"]); f=sys.argv[1]+\"/diario.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()})\nP' 25; python3 -c 'print(\"hecho 98681418383\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "2e6de7f6b5563bf91764cf554272e16bf925355bf82a1dae501bd549e1230da2"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798681466,
    "modo": "ya",
    "orden": "export PIDE=98681461475; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys,os\nf=sys.argv[1]+\"/diario.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, x[\"apartados\"][:1])\nf=sys.argv[1]+\"/repasos.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP' 25; python3 -c 'print(\"hecho 98681461475\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "7296aa4a3919204ae0d74b6ec116c0f3f79fe4aa36e4b35e5d63753c4b825357"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798681895,
+   "modo": "ya",
+   "orden": "export PIDE=98681882171; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-230; python3 - $(ls -d /w/serv/a/*/mesas/propia) <<P\nimport json,sys,os\nc=json.load(open(sys.argv[1]+\"/mesa.json\")); print(c[\"id\"][:12],\"sigue\",str(c.get(\"sigue_a\"))[:12],\"minutos\",c[\"ajustes\"][\"minutos\"])\nf=sys.argv[1]+\"/diario.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"paso\"], x[\"ejercicios\"], x[\"aciertos\"], {k[2:6]:v[\"ejercicios\"] for k,v in x[\"equipos\"].items()}, [y[:20] for y in x[\"apartados\"]])\nf=sys.argv[1]+\"/repasos.jsonl\"\nif os.path.exists(f):\n    for l in open(f): x=json.loads(l); print(x[\"de\"][2:6],\"por\",x[\"por\"][2:6],x[\"bien\"],x[\"coseno\"],x[\"notas_iguales\"],x[\"fuera\"][:6])\nP' 25; python3 -c 'print(\"hecho 98681882171\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "cc1177ac2f06eff5c8a8e207725b2434121109e717e116b3ed71f42c092a21a8"
   }
  ]
 }
