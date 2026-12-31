@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r4",
-   "numero": 1798709145,
-   "modo": "ya",
-   "orden": "export PIDE=98709138109; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 -c 'print(\"hecho 98709138109\")'",
-   "paquete": "mandos/r4-1798709145.tgz",
-   "sha": "c84f63796942c98d7d8b55ec33b02d14f5525d24d46a7d10437f6ed78e41682e",
-   "firma": "9a4daa4a3abd251ede5760309641eb7f17ec6d8a6acd365914c3735329ccc009"
-  },
-  {
-   "nombre": "r4",
    "numero": 1798709676,
    "modo": "ya",
    "orden": "export PIDE=98709668220; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d carteras ] && cp -r carteras /w/; ls /w/red /w/pesos'; python3 -c 'print(\"hecho 98709668220\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r4-1798709994.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "1043b47b765f22c7e2d807f7009ee232b10056c077893ccf9617e69bf8c7d831"
+  },
+  {
+   "nombre": "r4",
+   "numero": 1798710018,
+   "modo": "ya",
+   "orden": "export PIDE=98710017985; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para calienta calienta-mesa; python3 maquina.py sh 'rm -rf /w/calienta; ls /w/ensena/ensenar; du -sh /w/ensena | cut -f1; df -h /w | tail -1'; python3 -c 'print(\"hecho 98710017985\")'",
+   "paquete": "mandos/r4-1798710018.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "cb9a9f5071b55518152e24788daf97d1da4d270102882a5444485a0abe67f51b"
   }
  ]
 }
