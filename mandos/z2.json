@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798697972,
-   "modo": "ya",
-   "orden": "export PIDE=98697971950; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<\"P\"\nimport json,urllib.request\ne=json.loads(urllib.request.urlopen(\"http://127.0.0.1:8090/estado\").read()); print({k:v for k,v in e.items() if k not in (\"equipos\",)}); print(json.dumps(e[\"equipos\"])[:1500])\nd=\"/w/mesa/mesas/propia/\"\nn=0\nfor l in open(d+\"historia.jsonl\").readlines()[-10:]:\n    print(l[:330])\nP' 30; python3 -c 'print(\"hecho 98697971950\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "191e0b6b1f81ea2a9ccfecb766b08a7cb0d9bfc17def66f55693618ba6bd2b50"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798698135,
    "modo": "ya",
    "orden": "export PIDE=98698125035; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-200' 30; python3 -c 'print(\"hecho 98698125035\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z2-1798698291.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "a0893bb6e31a62c22bb5e15760ad09bf6fbb95890a4e35abe02841a472f0f114"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798698422,
+   "modo": "ya",
+   "orden": "export PIDE=98698421902; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -5 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-200' 35; python3 -c 'print(\"hecho 98698421902\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "c7e0d2341c8a63064e46284b860e355072f13ea08a8c05a1bc2855428a8d4d5c"
   }
  ]
 }
