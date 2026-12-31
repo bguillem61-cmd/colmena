@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "r5",
-   "numero": 1798708791,
-   "modo": "ya",
-   "orden": "export PIDE=98708783862; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708783862\")'",
-   "paquete": "mandos/r5-1798708791.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "a6d7ece4ab39f264f0c11fda52f8df6b66789786e8381144829c20e04ea70e94"
-  },
-  {
-   "nombre": "r5",
    "numero": 1798708905,
    "modo": "ya",
    "orden": "export PIDE=98708899825; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos 2>/dev/null | tail -1 | cut -c20-60; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-160'; python3 -c 'print(\"hecho 98708899825\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/r5-1798709105.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "f5bc10dc6f5c3faac04849fd3f6c03999fed9d3d09078273e226cd3827787978"
+  },
+  {
+   "nombre": "r5",
+   "numero": 1798709180,
+   "modo": "ya",
+   "orden": "export PIDE=98709177349; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/r/verdad/calienta.log 2>/dev/null | cut -c1-160; grep -a \"listo:\\|PC: abierto\\|aprender con\" /w/ensena/ensenar/registro.txt 2>/dev/null | cut -c1-120 | tail -3'; python3 -c 'print(\"hecho 98709177349\")'",
+   "paquete": "mandos/r5-1798709180.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "bfdec053d97190365548fcdcf37a283858ef9f024499733c52bca4eec4cc0b3a"
   }
  ]
 }
