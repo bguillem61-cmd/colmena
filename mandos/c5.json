@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798682395,
-   "modo": "ya",
-   "orden": "export PIDE=98682391650; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://220-86-159-73.sslip.io:17089 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://220-86-159-73.sslip.io:17018 --sin-carreras; python3 -c 'print(\"hecho 98682391650\")'",
-   "paquete": "mandos/c5-1798682395.tgz",
-   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
-   "firma": "41a6854fca6506389de7a96b28e9da9726dac336dcd1ae256034aed33bde1217"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798683543,
    "modo": "ya",
    "orden": "export PIDE=98683538645; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=[0-9]\" /w/r/verdad/serv-?.log | tail -5 | cut -c1-260; grep -ac WARN /w/r/verdad/serv-?.log; grep -a \"WARN\\|ERROR\" /w/r/verdad/serv-?.log | tail -3 | cut -c1-260' 25; python3 -c 'print(\"hecho 98683538645\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "b2ef59805c9ef7c5652f1163409950b939f479aa7f041c0848ee613484672f0b"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798686082,
+   "modo": "ya",
+   "orden": "export PIDE=98686078145; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cp /w/verdad/decisiones.json /w/serv/b/decisiones.json; ls -la /w/serv/b/decisiones.json'; python3 -c 'print(\"hecho 98686078145\")'",
+   "paquete": "mandos/c5-1798686082.tgz",
+   "sha": "6ff8f5f2d7198baac2754216166cc1f877812e5847d01e24ff265c7ffc958595",
+   "firma": "e79cc08e485a1bf4ac71cb0c3b41d7f5f944eeec010e65ecb497098eded5fab5"
   }
  ]
 }
