@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798683866,
-   "modo": "ya",
-   "orden": "export PIDE=98683866215; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://220-86-159-73.sslip.io:17089 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://220-86-159-73.sslip.io:17018 --sin-carreras; python3 -c 'print(\"hecho 98683866215\")'",
-   "paquete": "mandos/c5-1798683866.tgz",
-   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
-   "firma": "644b4f89913769560181484182bb63dca84d914690e032a79c4746be0b3b7647"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798685218,
    "modo": "ya",
    "orden": "export PIDE=98685217774; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'free -m | head -2; for p in $(pgrep -f \"red servidor|enjambre|premios\"); do echo \"$p $(tr \"\\0\" \" \" < /proc/$p/cmdline | cut -c1-90) $(grep -E \"VmHWM|VmRSS\" /proc/$p/status | tr -s \"\\t \" \" \" | tr \"\\n\" \";\")\"; done; ls -d /w/serv/b/*/ensenar/python-ligero-*/bin; ls -d /w/serv/b/*/ensenar/codigo/*; du -sh /w/serv/b/*/* | cut -c1-120 | head -20; python3 -c \"import resource\" && which time' 30; python3 -c 'print(\"hecho 98685217774\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "f01bb2fc6be19d27419883ea95bb69448f946c1416bf9094c68fd5ecf62f293d"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798686240,
+   "modo": "ya",
+   "orden": "export PIDE=98686239943; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"firm|permit|decid|anunci|repit|examen\" /w/r/verdad/serv-?.log | grep -av \"coinciden con las\" | tail -4 | cut -c1-360' 25; python3 -c 'print(\"hecho 98686239943\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "cab833d241e7c8a13b5458a7ae67444631deb12676507c49954a0a125d5dffc7"
   }
  ]
 }
