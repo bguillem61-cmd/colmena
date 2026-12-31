@@ -17,6 +17,15 @@
    "paquete": "mandos/r3-1798708306.tgz",
    "sha": "164d3546f0a3eda9652fa999f04205df46f63d1ab5160d2d1760133511c98ce8",
    "firma": "0eb75291679d230cc4e9dbae0a394b78c4c8fadf6faa833c9977d83e23255d9f"
+  },
+  {
+   "nombre": "r3",
+   "numero": 1798708362,
+   "modo": "ya",
+   "orden": "export PIDE=98708356303; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; ls -la /w/pesos | tail -1; red --version'; python3 -c 'print(\"hecho 98708356303\")'",
+   "paquete": "mandos/r3-1798708362.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "e48525ea7702138669dcf29ac5164744ce24435552fe371384f02f6900f7f147"
   }
  ]
 }
