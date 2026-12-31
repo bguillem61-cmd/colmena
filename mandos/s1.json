@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798678443,
-   "modo": "ya",
-   "orden": "export PIDE=98678438611; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'RED_DATOS=/w/comprueba timeout 40 red comprobar --red /w/red/red.json --epoca 6 2>&1 | tail -22' 60; python3 -c 'print(\"hecho 98678438611\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "3f4c6b241252e5913559b6bd6dc479c7563a87e7a9aa094bf30f90c1ba4a654f"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798678491,
    "modo": "ya",
    "orden": "export PIDE=98678490538; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -ahE \"epoca=6|pagad|entreg\" /w/r/verdad/serv-?.log | tail -8 | cut -c1-300; for c in 0xf49802c588e34217a820f6ed5fbe182343da3843 0x0051976970eb1a219faeca615e7d2fe780cb6788; do python3 - $c <<P\nimport json,sys,urllib.request as u\nR=json.load(open(\"/w/red/red.json\")); t=R[\"contratos\"].get(\"moneda\") or R[\"contratos\"].get(\"token\"); c=sys.argv[1]\nq=json.dumps({\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_call\",\"params\":[{\"to\":t,\"data\":\"0x70a08231\"+c[2:].rjust(64,\"0\")},\"latest\"]}).encode()\nr=json.load(u.urlopen(u.Request(\"http://127.0.0.1:8103\",q,{\"content-type\":\"application/json\"}),timeout=10)); print(c, int(r[\"result\"],16)/1e18, \"monedas de prueba\", list(R[\"contratos\"]))\nP\ndone' 45; python3 -c 'print(\"hecho 98678490538\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798678840.tgz",
    "sha": "28d4733d7dfadf647736671e4caa977353f3018d1ae203f9f5f541e77e391826",
    "firma": "cf8f4c623c93063314d8d8e08f1de51ad5a56618544b913b291bf913b4db25b8"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798678945,
+   "modo": "ya",
+   "orden": "export PIDE=98678939172; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mira serv-a --lineas 6; python3 -c 'print(\"hecho 98678939172\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "711497fe1a19d7c0b6fbbbf998fde2f482d6b390a73d7c303b5205bbc8f3e369"
   }
  ]
 }
