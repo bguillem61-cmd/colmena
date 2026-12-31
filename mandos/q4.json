@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q4",
-   "numero": 1798696412,
-   "modo": "ya",
-   "orden": "export PIDE=98696401417; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ps axww -o pid,args | grep \"enjambre.equip\" | grep -v grep | cut -c1-900; tail -3 /w/r/verdad/tramposo2.log | iconv -c -t ascii//TRANSLIT | cut -c1-300' 30; python3 -c 'print(\"hecho 98696401417\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "539fe9c2ca6c18dd147df8736d15efea273556f7a51015e410d85e6edb2065d3"
-  },
-  {
-   "nombre": "q4",
    "numero": 1798696460,
    "modo": "ya",
    "orden": "export PIDE=98696459601; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para ensena; python3 maquina.py para tramposo; python3 maquina.py para tramposo2; python3 maquina.py sh 'P=$(dpkg -S /usr/lib/colmena/red | cut -d: -f1); dpkg -r $P 2>&1 | tail -1' 60; python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696459601\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "751e20a4ef51189a1c5dd4b9c09850548fef61e99bcb7cc617e1c9afcec749f9"
+  },
+  {
+   "nombre": "q4",
+   "numero": 1798696898,
+   "modo": "ya",
+   "orden": "export PIDE=98696897936; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/tramposo2.log | iconv -c -t ascii//TRANSLIT | cut -c1-250' 25; python3 -c 'print(\"hecho 98696897936\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "023201f26e7fd122fc427effe4a3e69f4c8fdf81757d76d84559b30494d5b41d"
   }
  ]
 }
