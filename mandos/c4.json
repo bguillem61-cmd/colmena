@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798686409,
-   "modo": "ya",
-   "orden": "export PIDE=98686403874; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in $(seq 1 9); do curl -s -m 8 http://127.0.0.1:8101/a$i/v1/acciones | cut -c1-900; echo; done | grep -a por_que | head -3' 25; python3 -c 'print(\"hecho 98686403874\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "f294900eb92f4a86b0bfffe61b52cbfc6f529a749eb454a5f38e6cc187abaab7"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798686452,
    "modo": "ya",
    "orden": "export PIDE=98686452053; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'D=$(ls -d /w/serv/c/??????????)/ficheros; mkdir -p $D; for f in 4dea5660ba843a006ba1062642427d48f1a4874fa94088ab37743c793e1ee83b 13b4fe061b750bb5e2002fe1269204db10919ce273b52a7b4708a56f0c65fe59 1478200797163f6eae08a0c7c5308f92ea92e11168f83e45d41bbd23dddb98b6; do curl -s --max-time 85 -o /tmp/$f -w '\"'\"'%{http_code} %{size_download} %{time_total}s\\n'\"'\"' http://136-36-139-116.sslip.io:50527/v1/ficheros/$f && mv /tmp/$f $D/; done; ls -la $D | tail -3 | cut -c1-120' 100; python3 -c 'print(\"hecho 98686452053\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798686981.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "4ffe2b3f90138bd56756f4df74e502cb301936fe48a9e843bb63fb5690cc1338"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798687012,
+   "modo": "ya",
+   "orden": "export PIDE=98687008200; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://171-226-4-87.sslip.io:12940; python3 -c 'print(\"hecho 98687008200\")'",
+   "paquete": "mandos/c4-1798687012.tgz",
+   "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
+   "firma": "cc24bb62f6d950257e24016f68c88a3a7f331be5a6d8a750464125683d94aa60"
   }
  ]
 }
