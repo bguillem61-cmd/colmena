@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rn",
-   "numero": 1798711492,
-   "modo": "ya",
-   "orden": "export PIDE=98711491653; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/mesa.log | cut -c1-200; grep -a '\"'\"'toca=\\|WARN\\|ERROR'\"'\"' /w/r/verdad/serv-a.log | tail -2 | cut -c1-420'; python3 -c 'print(\"hecho 98711491653\")'",
-   "paquete": "mandos/rn-1798711492.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "1e00d8b5025d4b49ee8d8e098be8bef776701f4a67089d7960c7ee66fa7e6161"
-  },
-  {
-   "nombre": "rn",
    "numero": 1798711545,
    "modo": "ya",
    "orden": "export PIDE=98711544575; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; cd /w/mesa/mesas/*/ 2>/dev/null; ls | head -20; f=$(ls */sucesos.jsonl sucesos.jsonl 2>/dev/null | head -1); tail -14 $f | cut -c1-210; curl -s http://127.0.0.1:8090/estado | python3 -c '\"'\"'import sys,json; d=json.load(sys.stdin); print(json.dumps(d)[:900])'\"'\"''; python3 -c 'print(\"hecho 98711544575\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rn-1798711956.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "ab5cac8f313054b0af3f20e3b7626b57543774cac8589e5a85997c066d200e64"
+  },
+  {
+   "nombre": "rn",
+   "numero": 1798711972,
+   "modo": "ya",
+   "orden": "export PIDE=98711971687; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; for s in serv-a serv-b serv-c; do echo == $s; grep -a \"2026-12-31T10:1[0-9]\" /w/r/verdad/$s.log | grep -av \"conozco\\|registros de una carrera\" | tail -9 | cut -c1-330; done' 60; python3 -c 'print(\"hecho 98711971687\")'",
+   "paquete": "mandos/rn-1798711972.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "e37b853b5486a3a730ba873f291f89b438248dc8b34231b86af9c79a4f2b6372"
   }
  ]
 }
