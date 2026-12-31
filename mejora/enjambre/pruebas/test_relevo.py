@@ -103,6 +103,21 @@ def test_acaba_a_su_hora(sitio):
         cad.hasta(n - 2).comprobar(ca.leer_apunte(sitio.cuenta.sellar("enjambre/paso", p.c | {"fin": True})))
 
 
+def test_al_final_solo_se_repasa(sitio):
+    """En los tres últimos pasos de una carrera con hora de acabar no se reparte trabajo, y los pasos siguen corriendo: a todo lo hecho le llega su sorteo, y a lo que le toca, su repaso. Nadie
+    se coge trabajo por su cuenta ni acusa a la mesa de no dárselo."""
+    fin = int(1000 * time.time()) + 18000
+    a = sitio.crear(minutos=60.0, segundos=1.0, repasar=0.5, relevo={"hasta": fin})  # el azar de un paso sale más de un segundo después
+    es = sitio.equipos(a, 3)
+    for e in es:
+        e.join(40)
+    cad = a.mesa.cad
+    ultimos = [e.c for antes, e in zip(cad.es, cad.es[1:]) if antes.c["ms"] >= fin - 1000 * ca.FINAL * cad.a["segundos"]]
+    assert cad.fin and len(ultimos) >= 2 and not any(c["repartidos"] or any(x["paso"] >= c["paso"] for x in c["aportes"] + c["espera"]) for c in ultimos)
+    assert all(x["mv"] >= 0 for e in cad.es for x in e.c["aportes"] + e.c["espera"]) and not a.mesa.quejas
+    assert not cad.sin_sortear and not cad.juicios and not cad.esperan and len(cad.ids) > 20
+
+
 def test_una_carrera_sigue_desde_lo_ya_aprendido(sitio, tmp_path):
     """Empieza con el añadido de otra carrera. Las mesas y los equipos que se unen lo bajan y lo comprueban, y quien llega tarde lo rehace todo desde ahí."""
     a = sitio.crear(pasos_max=3)
@@ -513,15 +528,19 @@ def cadena_a_mano(conf, mesa, cad=None):
     """Para escribir apuntes sin mesa ni números: solo lo que mira la cadena."""
     cad = cad or ca.Cadena(conf)
 
-    def paso(quienes, ms=1000, espera=(), quien=mesa):
+    def paso(quienes, ms=1000, quien=mesa, repasan=False, copiados=()):
         hora = cad.ms + ms if cad.es else int(time.time() * 1000) - 600_000
+        d, azar, rs = rv.repasar_todo(cad, {k.dir: k for k in quienes}) if repasan else (cad, [], [])
         xs = []
         for i, k in enumerate(quienes):
             ident = cu.sha(f"{len(cad.es)}-{k.dir}-{cad.ultimo}".encode())
-            xs.append({"id": ident, "cuenta": k.dir, "nombre": f"{cad.paso:06d}-{k.dir}-{hora:013d}{int(ident[:8], 16) % 100000:05d}.sobre", "f": "0x", "paso": cad.paso, "js": [4 * i + j for j in range(4)], "mv": cad.mandato,
+            xs.append({"id": ident, "cuenta": k.dir, "nombre": f"{cad.paso:06d}-{k.dir}-{hora:013d}{int(ident[:8], 16) % 100000:05d}.sobre", "f": k.firmar(f"rv1/enjambre/aporte\n{ident}"), "paso": cad.paso, "js": [4 * i + j for j in range(4)], "mv": cad.mandato,
                        "posiciones": 1, "utiles": 4, "resp": "0" * 64, "ms": hora, "peso": 1.0, "factor": 1.0})
-        c = {"v": 1, "carrera": conf["id"], "mandato": cad.mandato, "paso": cad.paso, "anterior": cad.ultimo, "ms": hora, "segundos": ms / 1000, "usados": cad.usados + ms / 1000, "azar": [],
-             "ronda": cad.azar.tras(hora), "repasos": [], "fuera": [], "aportes": xs, "espera": [], "base": cad.base, "repartidos": 4 * len(xs), "lr": 1.0, "k": 1.0, "norma": 1.0,
+        for i, x in enumerate(copiados, len(xs)):  # de otra rama, con otra hora
+            xs.append(x | {"nombre": ca.nombre_de(cad.paso, x["cuenta"], hora, x["id"]), "paso": cad.paso, "js": [4 * i + j for j in range(4)], "mv": cad.mandato, "ms": hora})
+        c = {"v": 1, "carrera": conf["id"], "mandato": cad.mandato, "paso": cad.paso, "anterior": cad.ultimo, "ms": hora, "segundos": ms / 1000, "usados": cad.usados + ms / 1000, "azar": azar,
+             "ronda": cad.azar.tras(hora), "repasos": rs, "fuera": [], "aportes": [x for x in xs if not d.a_prueba(x["cuenta"])],
+             "espera": [{k: v for k, v in x.items() if k not in ("peso", "factor")} for x in xs if d.a_prueba(x["cuenta"])], "base": cad.base, "repartidos": 4 * len(xs), "lr": 1.0, "k": 1.0, "norma": 1.0,
              "cambio": "0" * 64, "huella": "0" * 64, "fin": False}
         e = ca.leer_apunte(quien.sellar("enjambre/paso", c))
         cad.comprobar(e)
@@ -544,7 +563,7 @@ def test_que_rama_gana(tmp_path):
     k = [cu.Cuenta.nueva() for _ in range(10)]
     tronco, paso, _ = cadena_a_mano(conf, mesa)
     for _ in range(4):
-        paso(k[:10])
+        paso(k[:10], repasan=True)
     n = len(tronco.es)
     rama = lambda: cadena_a_mano(conf, mesa, tronco.hasta(n))
     # 1. Más de la mitad vota un relevo: gana aunque la vieja tenga un paso de más que nadie vio.

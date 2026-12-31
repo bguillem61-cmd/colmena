@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "servidor"]') }}
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "servidor", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "sin-nosotros", "encadenar", "ataques"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -25,7 +25,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Herramientas
-        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido')
+        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "sin-nosotros", "ataques"]'), matrix.que)
         run: |
           curl -fsSL -o f.tgz https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz
           echo "efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99  f.tgz" | sha256sum -c
@@ -129,6 +129,42 @@ jobs:
         run: |
           go build -trimpath -o "$RUNNER_TEMP/red" ./cmd/red
           sudo DESECHABLE=si pruebas/servidor_real.sh "$RUNNER_TEMP/red"
+      - name: Los Python con los que se enseña
+        if: startsWith(matrix.que, 'mejora') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "sin-nosotros", "encadenar", "ataques"]'), matrix.que)
+        run: |
+          pruebas/largas/prepara.sh entrenar grande gimnasio
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Pruebas de lo que enseña, corrige y paga
+        if: startsWith(matrix.que, 'mejora-') && matrix.que != 'mejora-semanal'
+        working-directory: mejora
+        env:
+          QUE: ${{ matrix.que }}
+        run: |
+          ent=/root/herr/venv-entrenar/bin/python; gra=/root/herr/venv-grande/bin/python; gim=/root/herr/venv-gimnasio/bin/python
+          case $QUE in
+            mejora-entrenar) $ent -m pytest -q entrenar/pruebas;;
+            mejora-enjambre) $gra -m pytest -q enjambre/pruebas --ignore enjambre/pruebas/test_relevo.py --ignore enjambre/pruebas/test_relevo_ataques.py;;
+            mejora-relevo) $gra -m pytest -q enjambre/pruebas/test_relevo.py enjambre/pruebas/test_relevo_ataques.py;;
+            mejora-demas) $gra -m pytest -q premios/pruebas abierto/pruebas pruebas; $ent -m pytest -q veredicto/pruebas;;
+          esac
+      - name: Carreras, premios y mejoras, de principio a fin
+        if: contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "sin-nosotros", "encadenar", "ataques"]'), matrix.que)
+        env:
+          ANVIL: anvil
+          QUE: ${{ matrix.que }}
+          SITIO: ${{ runner.temp }}/recorrido
+        run: |
+          ent=/root/herr/venv-entrenar/bin/python; gra=/root/herr/venv-grande/bin/python
+          case $QUE in
+            carreras-solas) $ent pruebas/carreras_solas.py --dir "$SITIO";;
+            carreras-seguidas) $ent pruebas/carreras_seguidas.py --conservar --dir "$SITIO";;
+            ensenar) $ent pruebas/ensenar.py --dir "$SITIO";;
+            semana-ensenada) $ent pruebas/semana_ensenada.py --oficial --conservar --dir "$SITIO";;
+            mejora-semanal) $ent pruebas/mejora_semanal.py --conservar --dir "$SITIO";;
+            sin-nosotros) $ent pruebas/sin_nosotros.py --conservar --dir "$SITIO";;
+            encadenar) $gra pruebas/encadenar.py --casos 20000; $gra pruebas/diferencial.py carreras 20000 7;;
+            ataques) mkdir -p "$SITIO"; pruebas/ataques-31/correr.sh 2>&1 | tee "$SITIO/ataques.log"; ! grep -E "CONSEGUIDO|^FAIL|--- FAIL|Traceback" "$SITIO/ataques.log";;
+          esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

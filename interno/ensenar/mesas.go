@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/netip"
@@ -39,9 +40,13 @@ type Buscador struct {
 	Todas    bool                                                  // vale una carrera de cualquier modelo: quien lleva una mesa no lo usa
 	Paga     func(Mesa) string                                     // por qué no se cobraría por enseñar en esa carrera; vacío = se paga. nil = no se sabe
 	SoloPaga bool                                                  // las que no se pagan, como si no estuvieran
+	EsPuesto func(cuenta string) bool                              // si una cuenta ocupa uno de los nueve puestos: a sus mesas se les pregunta antes. nil = no se sabe
+	Vive     func(Mesa) bool                                       // si a la semana de una carrera le queda tiempo; nil = no se sabe
 
 	http     *http.Client
 	unaVez   sync.Once
+	ojo      sync.Mutex
+	primeros map[string]primero // quién abrió cada carrera, ya comprobado
 	registro struct {
 		mu     sync.Mutex
 		cuando time.Time
@@ -60,13 +65,24 @@ type Mesa struct {
 	ParteDe    string // sha256 de lo ya aprendido de lo que partió; vacío, de cero
 	SigueA     string // la carrera a la que sigue, si no parte de lo que usa la red
 	Huella     string // la de los números con los que empezó
-	Primera    string // la cuenta que la abrió
-	Desde      int64  // cuándo la abrió, en milésimas, según ella
+	Primera    string // la cuenta que la abrió, según sus ajustes, que los escribe cualquiera
+	Desde      int64  // y cuándo, en milésimas
+	Abre       string // la cuenta que la abrió, si lo prueba su firma; vacío si no
+	Abrio      int64  // cuándo cerró su primer paso; 0 si aún no ha dado ninguno
+	Cuenta     string // la de esta mesa: ha firmado lo que contesta, para esta pregunta y con esta dirección
+	Hasta      int64  // cuándo tiene que haber acabado, en milésimas; 0 = no lo dice
 	Paso       int
+	Dados      int // los pasos que lleva la carrera según las mesas de los puestos, que son las que no ganan nada mintiendo, o según la copia comprobada de aquí
 	Fin        bool
 	Equipos    int
 	NoPaga     string // por qué no se cobraría en ella; vacío = se paga, o no se sabe
 	orden      int    // de dónde se conoce: 0 lo dice la persona, 1 red.json, 2 una puerta, 3 el Registro
+	copia      bool   // es la que guarda este ordenador, que ha comprobado cada paso
+}
+
+type primero struct {
+	abre  string
+	abrio int64
 }
 
 // ErrNinguna: nadie contesta, o no hay ninguna carrera en marcha.
@@ -81,6 +97,20 @@ const (
 
 // Buscar devuelve las mesas que contestan de la carrera que conviene, y el modelo que se enseña en ella.
 func (b *Buscador) Buscar(ctx context.Context) ([]Mesa, tipos.Manifiesto, error) {
+	return b.buscar(ctx)
+}
+
+// Mejor busca otra carrera por la que haya que dejar la que ya se lleva. aqui es lo que se sabe de esta: la copia de este ordenador o lo que acaban de contestar sus
+// mesas. Vacío si hay que quedarse.
+func (b *Buscador) Mejor(ctx context.Context, aqui ...Mesa) []Mesa {
+	l, _, err := b.buscar(ctx, aqui...)
+	if err != nil || l[0].Carrera == aqui[0].Carrera {
+		return nil
+	}
+	return l
+}
+
+func (b *Buscador) buscar(ctx context.Context, aqui ...Mesa) ([]Mesa, tipos.Manifiesto, error) {
 	var hay []Mesa
 	var fallos []error
 	if len(b.Fijas) > 0 {
@@ -102,7 +132,7 @@ func (b *Buscador) Buscar(ctx context.Context) ([]Mesa, tipos.Manifiesto, error)
 	if ctx.Err() != nil {
 		return nil, tipos.Manifiesto{}, ctx.Err()
 	}
-	l, man, err := b.elegir(ctx, hay)
+	l, man, err := b.elegir(ctx, slices.Concat(hay, aqui))
 	if errors.Is(err, ErrNinguna) && len(hay) == 0 && len(fallos) > 0 { // no es que no haya: no contestan
 		if len(b.Fijas) > 0 {
 			return nil, man, &Averia{Texto: "La mesa que has dicho no contesta. Lo vuelvo a intentar.", Causa: fallos[0]}
@@ -114,47 +144,71 @@ func (b *Buscador) Buscar(ctx context.Context) ([]Mesa, tipos.Manifiesto, error)
 
 // Conocidas son todas las direcciones de mesas de las que se sabe algo, estén o no en marcha.
 func (b *Buscador) Conocidas(ctx context.Context) []string {
-	l := slices.Concat(b.Fijas, b.DeRed, b.dePuertas(ctx), b.delRegistro(ctx))
-	slices.Sort(l)
-	l = slices.Compact(l)
+	l := unicas(b.Fijas, b.DeRed, b.dePuertas(ctx), b.delRegistro(ctx))
 	return l[:min(len(l), maxMesas)]
 }
 
 // elegir se queda con una carrera abierta, en marcha y del modelo que conoce este programa. Si hay varias, una que se pague, la de más confianza y,
 // después, la que tiene más equipos: lo que se hace en una carrera sin nadie más no lo comprueba nadie.
 func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifiesto, error) {
+	todas := map[string][]Mesa{}
+	for _, m := range hay {
+		todas[m.Carrera] = append(todas[m.Carrera], m)
+	}
 	por := map[string][]Mesa{}
 	otroModelo, otroFormato := false, false
 	mans := map[string]tipos.Manifiesto{}
-	for _, m := range hay {
-		if m.Fin {
-			continue
+	puesto := func(cuenta string) bool { return cuenta != "" && b.EsPuesto != nil && b.EsPuesto(cuenta) }
+	tope := 0 // los pasos que lleva, de las que se pagan, la que más
+	for id, l := range todas {
+		abre, abrio, dados := "", int64(0), 0 // que la abrió quien dice lo prueba una firma suya, la dé la mesa que la dé
+		for _, m := range l {
+			if m.Abre != "" {
+				abre, abrio = m.Abre, max(m.Abrio, abrio)
+			}
+			if m.copia || puesto(m.Cuenta) {
+				dados = max(dados, m.Paso)
+			}
 		}
-		if b.Paga != nil {
-			if m.NoPaga = b.Paga(m); m.NoPaga != "" && b.SoloPaga {
+		for _, m := range l {
+			m.Abre, m.Abrio, m.Dados = abre, abrio, dados
+			if m.Fin || !m.copia && m.Hasta > 0 && time.Now().UnixMilli() > m.Hasta { // acabó a su hora, lo diga o no
 				continue
 			}
-		}
-		man, ok := mans[m.Manifiesto]
-		if !ok && !b.Todas {
-			if man, ok = b.modeloDe(ctx, m); ok {
-				mans[m.Manifiesto] = man
+			if b.Paga != nil {
+				if m.NoPaga = b.Paga(m); m.NoPaga == "" && b.Vive != nil && !b.Vive(m) {
+					m.NoPaga = "su semana ya ha acabado"
+				}
+				if m.NoPaga != "" && b.SoloPaga {
+					continue
+				}
 			}
-		}
-		switch {
-		case !ok && !b.Todas:
-			otroModelo = true
-		case m.Formato != "q4" && !b.Local && !b.Todas:
-			otroFormato = true
-		default:
-			por[m.Carrera] = append(por[m.Carrera], m)
+			man, ok := mans[m.Manifiesto]
+			if !ok && !b.Todas {
+				if man, ok = b.modeloDe(ctx, m); ok {
+					mans[m.Manifiesto] = man
+				}
+			}
+			switch {
+			case !ok && !b.Todas:
+				otroModelo = true
+			case m.Formato != "q4" && !b.Local && !b.Todas:
+				otroFormato = true
+			default:
+				if por[id] = append(por[id], m); b.Paga != nil && m.NoPaga == "" {
+					tope = max(tope, dados)
+				}
+			}
 		}
 	}
 	var mejor []Mesa
 	for _, c := range slices.Sorted(maps.Keys(por)) {
 		l := por[c]
+		if b.Paga != nil && l[0].NoPaga == "" && tope > 2*l[0].Dados+4 {
+			continue // de cada semana se paga una, en la que más se enseñó: una que se ha quedado atrás ya no lo será
+		}
 		slices.SortFunc(l, func(a, b Mesa) int {
-			return cmp.Or(cmp.Compare(a.orden, b.orden), cmp.Compare(b.Paso, a.Paso), cmp.Compare(a.URL, b.URL))
+			return cmp.Or(antesSi(puesto(a.Cuenta), puesto(b.Cuenta)), antesSi(a.Cuenta != "", b.Cuenta != ""), cmp.Compare(a.orden, b.orden), cmp.Compare(b.Paso, a.Paso), cmp.Compare(a.URL, b.URL))
 		})
 		if mejor == nil || b.antes(l, mejor) {
 			mejor = l
@@ -180,9 +234,27 @@ func (b *Buscador) antes(l, m []Mesa) bool {
 		cmp.Compare(len(m), len(l)), cmp.Compare(m[0].Paso, l[0].Paso)) < 0
 }
 
-// abiertaAntes ordena las carreras por cuándo se abrieron. Eso no cambia mientras duran.
+// abiertaAntes ordena las carreras: primero las que ya avanzan, por cuándo cerró su primer paso quien las abrió, que va firmado; después las que no han dado
+// ninguno.
 func (m Mesa) abiertaAntes(otra Mesa) bool {
-	return cmp.Or(cmp.Compare(m.Desde, otra.Desde), cmp.Compare(m.Carrera, otra.Carrera)) < 0
+	cuando := func(x Mesa) int64 {
+		if x.Abrio > 0 {
+			return x.Abrio
+		}
+		return x.Desde
+	}
+	return cmp.Or(antesSi(m.Abrio > 0, otra.Abrio > 0), cmp.Compare(cuando(m), cuando(otra)), cmp.Compare(m.Carrera, otra.Carrera)) < 0
+}
+
+// antesSi ordena delante lo que cumple algo.
+func antesSi(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return -1
+	}
+	return 1
 }
 
 // modeloDe dice qué modelo se enseña en una carrera, si lo conoce este programa. El fichero que se baja sale siempre de la ficha que trae el
@@ -206,11 +278,7 @@ func (b *Buscador) modeloDe(ctx context.Context, m Mesa) (tipos.Manifiesto, bool
 
 // preguntar a la vez a varias mesas.
 func (b *Buscador) preguntar(ctx context.Context, orden int, urls []string) (l []Mesa, fallos []error) {
-	urls = slices.Clone(urls)
-	for i := range urls {
-		urls[i] = strings.TrimRight(strings.TrimSpace(urls[i]), "/")
-	}
-	urls = slices.Compact(urls)
+	urls = unicas(urls)
 	var mu sync.Mutex
 	var g sync.WaitGroup
 	turno := make(chan struct{}, 24)
@@ -263,7 +331,85 @@ func (b *Buscador) mirar(ctx context.Context, u string) (Mesa, error) {
 		return m, errors.New("no se entiende cómo va")
 	}
 	m.Paso, m.Fin, m.Equipos = e.Paso, e.Fin, len(e.Equipos)
+	b.probar(ctx, &m)
 	return m, nil
+}
+
+// probar mira quién es esa mesa y quién abrió de verdad la carrera. Los ajustes los escribe cualquiera, y puede poner ahí el nombre de un puesto: solo lo prueba
+// una firma suya. Si la carrera ya avanza, la de su primer paso. Si no, la de su propia mesa, que contesta firmando el número que se le acaba de mandar.
+func (b *Buscador) probar(ctx context.Context, m *Mesa) {
+	reto := fmt.Sprintf("%016x%016x", rand.Uint64(), rand.Uint64())
+	var x struct {
+		Firmada tipos.Sobre `json:"firmada"`
+	}
+	var c struct {
+		Carrera string       `json:"carrera"`
+		Reto    string       `json:"reto"`
+		Apuntes int          `json:"apuntes"`
+		Paso    int          `json:"paso"`
+		Fin     bool         `json:"fin"`
+		Anuncio *tipos.Sobre `json:"anuncio"`
+	}
+	y, err := b.traer(ctx, m.URL+"/cabeza?reto="+reto+"&c="+m.Carrera, 1<<20)
+	if err != nil || json.Unmarshal(y, &x) != nil {
+		return
+	}
+	s, err := sobre.Abrir(x.Firmada, "enjambre/cabeza")
+	if err != nil || json.Unmarshal(s.Cuerpo, &c) != nil || c.Carrera != m.Carrera || c.Reto != reto {
+		return
+	}
+	cuenta := strings.ToLower(sobre.Dir(s.Quien))
+	m.Paso, m.Fin = max(0, c.Paso), c.Fin
+	// Que sea suya esa dirección también lo dice ella: si no, otro podría ponerse en medio y pasar por la mesa de un puesto.
+	if c.Anuncio != nil {
+		var suya struct {
+			Carrera string `json:"carrera"`
+			URL     string `json:"url"`
+		}
+		if a, err := sobre.Abrir(*c.Anuncio, "enjambre/mesa"); err == nil && a.Quien == s.Quien && json.Unmarshal(a.Cuerpo, &suya) == nil && suya.Carrera == m.Carrera && strings.TrimRight(suya.URL, "/") == m.URL {
+			m.Cuenta = cuenta
+		}
+	}
+	if c.Apuntes == 0 {
+		if cuenta == m.Primera {
+			m.Abre = cuenta
+		}
+		return
+	}
+	b.ojo.Lock()
+	p, ya := b.primeros[m.Carrera]
+	b.ojo.Unlock()
+	if !ya {
+		e, err := b.primerApunte(ctx, *m)
+		if err != nil || !e.Paso || e.Anterior != m.Carrera || !strings.EqualFold(sobre.Dir(e.Quien), m.Primera) {
+			return
+		}
+		p = primero{m.Primera, e.Ms}
+		b.ojo.Lock()
+		if b.primeros == nil || len(b.primeros) > 1000 {
+			b.primeros = map[string]primero{}
+		}
+		b.primeros[m.Carrera] = p
+		b.ojo.Unlock()
+	}
+	m.Abre, m.Abrio = p.abre, p.abrio
+}
+
+// primerApunte de la cadena de una carrera, con su firma comprobada. Los demás ni se leen.
+func (b *Buscador) primerApunte(ctx context.Context, m Mesa) (*premios.Apunte, error) {
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, m.URL+"/apuntes?desde=0&c="+m.Carrera, nil)
+	if err != nil {
+		return nil, err
+	}
+	q, err := b.cliente().Do(r)
+	if err != nil {
+		return nil, err
+	}
+	defer q.Body.Close()
+	if q.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("contesta %d", q.StatusCode)
+	}
+	return premios.LeerPrimero(io.LimitReader(q.Body, 4<<20))
 }
 
 // leer los ajustes de una carrera. Su identificador sale de ellos: una mesa no puede enseñar otros con el mismo.
@@ -273,6 +419,7 @@ func (m *Mesa) leer(x []byte) error {
 		Relevo struct {
 			Primera string `json:"primera"`
 			Desde   int64  `json:"desde"`
+			Hasta   int64  `json:"hasta"`
 		} `json:"relevo"`
 		Ajustes struct {
 			Formato string `json:"formato"`
@@ -287,7 +434,7 @@ func (m *Mesa) leer(x []byte) error {
 	}
 	m.Carrera, m.Nombre, m.Manifiesto, m.Formato, m.Receta, m.ParteDe = conf.ID, frase(conf.Nombre), conf.Manifiesto, c.Ajustes.Formato, conf.Receta, conf.ParteDe
 	m.SigueA, m.Huella = conf.SigueA, conf.Huella
-	m.Primera, m.Desde = strings.ToLower(c.Relevo.Primera), c.Relevo.Desde
+	m.Primera, m.Desde, m.Hasta = strings.ToLower(c.Relevo.Primera), c.Relevo.Desde, c.Relevo.Hasta
 	return nil
 }
 
@@ -344,24 +491,57 @@ func (b *Buscador) dePuertas(ctx context.Context) (l []string) {
 	defer h.CloseIdleConnections()
 	ctx, fin := context.WithTimeout(ctx, 10*time.Second)
 	defer fin()
+	var primero []string
 	var mu sync.Mutex
 	var g sync.WaitGroup
 	for _, p := range ps[:min(len(ps), 6)] {
 		g.Go(func() {
 			var r struct {
-				Mesas []string `json:"mesas"`
+				Mesas  []string      `json:"mesas"`
+				Sobres []tipos.Sobre `json:"sobres"`
 			}
 			if _, err := enlace.Pedir(ctx, h, http.MethodGet, strings.TrimRight(p, "/")+"/v1/mesas", nil, &r, 1<<20); err != nil {
 				return
 			}
+			suyas := b.dePuestos(r.Sobres)
+			rand.Shuffle(len(r.Mesas), func(i, j int) { r.Mesas[i], r.Mesas[j] = r.Mesas[j], r.Mesas[i] })
 			mu.Lock()
 			defer mu.Unlock()
+			primero = append(primero, suyas...)
 			l = append(l, r.Mesas[:min(len(r.Mesas), 50)]...) // ninguna puerta puede llenar la lista ella sola
 		})
 	}
 	g.Wait()
-	slices.Sort(l)
-	return slices.Compact(l)
+	return unicas(primero, l)
+}
+
+// dePuestos son las direcciones que anuncian, con su firma, las cuentas de los nueve puestos. Van delante: así nadie las tapa con cientos de mesas inventadas.
+func (b *Buscador) dePuestos(l []tipos.Sobre) (r []string) {
+	if b.EsPuesto == nil {
+		return nil
+	}
+	for _, s := range l[:min(len(l), 500)] {
+		var c struct {
+			URL string `json:"url"`
+		}
+		if a, err := sobre.Abrir(s, "mesa"); err == nil && json.Unmarshal(a.Cuerpo, &c) == nil && c.URL != "" && b.EsPuesto(strings.ToLower(sobre.Dir(a.Quien))) {
+			r = append(r, c.URL)
+		}
+	}
+	return r
+}
+
+// unicas junta unas listas sin repetir nada y sin cambiar el orden.
+func unicas(ls ...[]string) (r []string) {
+	ya := map[string]bool{}
+	for _, l := range ls {
+		for _, x := range l {
+			if x = strings.TrimRight(strings.TrimSpace(x), "/"); x != "" && !ya[x] {
+				ya[x], r = true, append(r, x)
+			}
+		}
+	}
+	return r
 }
 
 // delRegistro lee las mesas apuntadas en el contrato. Es lo que queda cuando no contesta nadie conocido: no depende de ningún servidor nuestro.

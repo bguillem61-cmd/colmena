@@ -40,6 +40,23 @@ type DeSerie struct {
 	Fuentes []string                                                     // direcciones donde quizá esté eso de lo que hay que partir
 	Puertas func() []string                                              // dan ficheros de la red por su sha256
 	HTTP    *http.Client                                                 // para las puertas
+
+	Ejercicios int // cuántos se fabrican; 0 = los de serie
+}
+
+// RecetaDeSerie es la de las carreras que abre este programa si nadie dice otra cosa: la que tiene que llevar red.json.
+func RecetaDeSerie() (string, error) {
+	var x struct {
+		Receta string `json:"receta"`
+	}
+	b, err := mejora.Codigo.ReadFile("datos/grande/receta.json")
+	if err == nil {
+		err = json.Unmarshal(b, &x)
+	}
+	if err == nil && !reCarrera.MatchString(x.Receta) {
+		err = errors.New("el programa no trae la receta de las carreras")
+	}
+	return x.Receta, err
 }
 
 // Paso de una carrera: por dónde se quedó. La huella es la que consta en su cadena.
@@ -68,8 +85,11 @@ func (s Semana) Acaba(ahora int64) int64 {
 	if s.Dura <= 0 {
 		return ahora + 7*24*3600
 	}
-	return s.fin(ahora) - min(s.Dura/50, 3600)
+	return s.fin(ahora) - int64(s.margen()/time.Second)
 }
+
+// margen es lo que hay entre que acaba una carrera y que acaba su semana.
+func (s Semana) margen() time.Duration { return time.Duration(min(s.Dura/50, 3600)) * time.Second }
 
 // paso es lo que dura uno: el normal, o menos si la semana es corta. Con el modelo grande, en menos de un minuto no da tiempo a nada.
 func (s Semana) paso(normal float64) float64 {
@@ -255,7 +275,7 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 			args = append(args, "--nombre", fmt.Sprintf("ronda %d", ronda))
 		}
 	}
-	if falta("--anadido") {
+	if falta("--anadido") && falta("--manifiesto") { // si la persona dice otro modelo, lo que ha aprendido este no le sirve
 		if f, p := c.loDe(ctx, c.Serie.Sigue); f != "" {
 			c.Dice(fmt.Sprintf("Sigue a la carrera %.12s, desde su paso %d.", p.Carrera, p.Paso))
 			args = append(args, "--anadido", f, "--sigue-a", p.Carrera, "--huella", p.Huella)
@@ -267,6 +287,9 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 		}
 	}
 	if falta("--banco") {
+		if c.Serie.Ejercicios > 0 {
+			s.Ejercicios = c.Serie.Ejercicios
+		}
 		c.Dice(fmt.Sprintf("Fabrico %d ejercicios nuevos. Tarda alrededor de un minuto.", s.Ejercicios))
 		f := filepath.Join(taller, "banco.jsonl")
 		dice, err := correrUna(ctx, python, codigo, []string{"-s", "-m", "banco.gimnasio", "fabricar", "practica", "--semilla", azar, "--n", strconv.Itoa(s.Ejercicios),

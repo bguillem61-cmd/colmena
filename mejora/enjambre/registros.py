@@ -1,6 +1,7 @@
 """Comprobar una carrera abierta con solo sus registros, sin los gradientes: que nadie haya tocado nada y que las notas sean las que tocan.
 
     python -m enjambre.cadena comprobar CARPETA [--carrera ID] [--desde MS] [--hasta MS] [--vocabulario tokenizer.json|MODELO.gguf] [--corrector modulo:funcion]
+                                                          [--azar-de RONDAS.json]
 
 Hacen falta mesa.json, manifiesto.json, banco.jsonl, apuntes.jsonl y respuestas/. Si están historia.jsonl, repasos.jsonl o estado.json, tienen que decir lo mismo que la cadena.
 
@@ -137,8 +138,8 @@ def lineas(f: Path) -> list[dict]:
     return [json.loads(l) for l in f.read_bytes().split(b"\n")[:-1] if l]
 
 
-def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corrector=CORRECTOR) -> dict:
-    """Lanza Falsa si algo no cuadra."""
+def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corrector=CORRECTOR, sabidas=None) -> dict:
+    """Lanza Falsa si algo no cuadra. `sabidas`: {ronda: azar} de drand, para comparar el que publica la carrera; si falta alguna, lanza cadena.Faltan. None: eso no se mira."""
     d = Path(carpeta)
     conf = json.loads((d / "mesa.json").read_text(encoding="utf-8"))
     ident = cu.sha(cu.linea({k: v for k, v in conf.items() if k != "id"}).encode())
@@ -150,13 +151,12 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
     pide(voc, "falta el vocabulario del modelo, para leer las respuestas: --vocabulario tokenizer.json, o el modelo en GGUF")
     mod, _, f = corrector.partition(":")
     notas = Notas(conf, {x["id"]: x for x in lineas(d / "banco.jsonl")}, Vocabulario(voc).texto, getattr(import_module(mod), f) if mod else corregir)
-    cad, malas, vistos, historia, repasos, azares = ca.Cadena(conf), [], set(), [], [], 0
+    cad, malas, vistos, historia, repasos, suyas = ca.Cadena(conf), [], set(), [], [], []
     for n, s in enumerate(lineas(d / "apuntes.jsonl")):
         try:
             e = ca.leer_apunte(s)
             cad.comprobar(e)
             if e.tipo == "paso":
-                azares += len(e.c["azar"])
                 for r in e.c["repasos"]:
                     pide(cu.quien(f"rv1/enjambre/repaso\n{r['id']}", r["f"]) == r["por"], "un repaso no lo firmó quien dice")
                 for x in e.c["aportes"] + e.c["espera"]:
@@ -164,19 +164,26 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
                         pide(cu.quien(f"rv1/enjambre/aporte\n{x['id']}", x["f"]) == x["cuenta"], f"el aporte {x['nombre']} no lo firmó quien dice")
                     if desde <= e.c["ms"] < hasta and x["id"] not in vistos:
                         vistos.add(x["id"])
-                        if not _suyas(d, x, notas):
-                            malas.append({"nombre": x["nombre"], "cuenta": x["cuenta"]})
+                        suyas.append((n, x))
                 historia.append(ca.linea_historia(e.c))
                 repasos += [l for l, _ in ca.lineas_repasos(cad, e.c)]
             cad.sumar(e)
         except Falsa as x:
             raise Falsa(f"apunte {n}: {x}") from None
+    if sabidas is not None:
+        cad.azar.comparar(cad.es, sabidas)
+    for n, x in suyas:  # lo que más tarda, al final: antes se sabe si la cadena vale
+        try:
+            if not _suyas(d, x, notas):
+                malas.append({"nombre": x["nombre"], "cuenta": x["cuenta"]})
+        except Falsa as y:
+            raise Falsa(f"apunte {n}: {y}") from None
     for n, sale in (("historia", historia), ("repasos", repasos)):
         pide(not (d / f"{n}.jsonl").exists() or lineas(d / f"{n}.jsonl") == sale, f"{n}.jsonl no dice lo que dice la cadena")
     if (d / "estado.json").exists():
         dice = {n: q["fuera"] for n, q in json.loads((d / "estado.json").read_text(encoding="utf-8"))["equipos"].items() if q["fuera"]}
         pide(dice == {n: q["fuera"] for n, q in cad.cuentas.items() if q["fuera"]}, "estado.json no echa a los mismos que la cadena")
-    return {"carrera": ident, "apuntes": len(cad.es), "ultimo": cad.ultimo, "malas": malas, "pasos": cad.paso, "fin": cad.fin, "aportes": len(vistos), "notas": notas.puestas, "azares": azares}
+    return {"carrera": ident, "apuntes": len(cad.es), "ultimo": cad.ultimo, "malas": malas, "pasos": cad.paso, "fin": cad.fin, "aportes": len(vistos), "notas": notas.puestas, "azares": sum(len(e.c["azar"]) for e in cad.es if e.tipo == "paso")}
 
 
 def _suyas(d: Path, x: dict, notas: Notas) -> bool:
@@ -202,10 +209,15 @@ def main() -> int:
     q.add_argument("--hasta", type=int, default=1 << 62, metavar="MS", help="y de antes de esta")
     q.add_argument("--vocabulario", default="", help="tokenizer.json, su carpeta, o el modelo en GGUF; si no se dice, el de la carpeta")
     q.add_argument("--corrector", default=CORRECTOR, help="modulo:funcion, en vez del de cada ejercicio")
+    q.add_argument("--azar-de", type=Path, metavar="FICHERO", help="{ronda: azar} de drand, con su firma ya comprobada. Si falta alguna, sale con 7 y dice cuáles: {\"faltan_rondas\": […]}")
     a = p.parse_args()
     try:
-        print(json.dumps(comprobar(a.carpeta, a.carrera, a.desde, a.hasta, a.vocabulario, a.corrector), ensure_ascii=False))
+        sabidas = json.loads(a.azar_de.read_text(encoding="utf-8")) if a.azar_de else {}
+        print(json.dumps(comprobar(a.carpeta, a.carrera, a.desde, a.hasta, a.vocabulario, a.corrector, sabidas), ensure_ascii=False))
         return 0
+    except ca.Faltan as x:
+        print(json.dumps({"faltan_rondas": x.args[0]}))
+        return 7
     except (Falsa, OSError, ValueError, KeyError, TypeError) as e:
         print(f"NO CUADRA: {e if isinstance(e, Falsa) else f'{type(e).__name__} {e}'}", file=sys.stderr)
         return 1

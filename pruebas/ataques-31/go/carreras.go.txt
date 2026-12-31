@@ -1,0 +1,143 @@
+package carreras
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"colmena/interno/premios"
+	"colmena/interno/premios/falsa"
+	"colmena/interno/sobre"
+
+	"github.com/ethereum/go-ethereum/crypto"
+)
+
+// Ataques contra lo que guarda cada puesto de las carreras (31-12-2026). Cada prueba falla mientras el ataque funcione.
+
+// Una sola carrera inventada, de alguien que se firma a sí mismo los pasos, llena el sitio de todas. Lo que escribió cada equipo solo tiene que ser lo que dice su sha256: puede ser ruido, que no
+// se comprime. La de verdad entra, pero no le cabe ni un apunte. Aquí el tope es de 6 MB; en un puesto son 100 GB, o el disco menos 8 GB, y una carrera puede nombrar cuantos ficheros quiera de 33 MB.
+func TestAtaqueUnaCarreraLlenaElDisco(t *testing.T) {
+	listo, buena := falsa.Nueva(t.TempDir(), "ruido", quien("listo"), ""), deTresPasos(t, "la de verdad")
+	r := rand.NewChaCha8([32]byte{1})
+	grande := map[string][]byte{}
+	n, cadena := 0, (*cadenaRehecha)(nil)
+	poner := func(bytes int) { // otro paso suyo con un fichero de ese tamaño. La cadena se firma con el sha256 que haga falta: es suya, y puede decir lo que quiera
+		_, nombres := listo.Paso(int64(1000+n), false, []falsa.Aporte{{Quien: quien("listo"), Fichas: 2}})
+		b := make([]byte, bytes)
+		r.Read(b)
+		n, grande[strings.TrimSuffix(nombres[0], ".sobre")+".json"] = n+1, b
+		cadena = rehacer(t, listo, grande)
+	}
+	for range 5 {
+		poner(1 << 20)
+	}
+	mala := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		if q.URL.Path == "/apuntes" {
+			cadena.ServeHTTP(w, q)
+			return
+		}
+		if b, ok := grande[strings.TrimPrefix(q.URL.Query().Get("ruta"), premios.DRespuestas+"/")]; ok {
+			w.Write(b)
+			return
+		}
+		listo.ServeHTTP(w, q)
+	}))
+	defer mala.Close()
+	m := httptest.NewServer(buena)
+	defer m.Close()
+	us := []string{mala.URL}
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas = mesas()
+		x.Limites = &Limites{Total: 6 << 20, Carreras: 8, Sueltas: LimitesNormales.Sueltas, Suelta: LimitesNormales.Suelta, Peticion: 5 * time.Second, Vuelta: 20 * time.Second}
+		// Como en el programa (cmd/red/carreras.go), se sabe qué cuentas ocupan un puesto: «mesa» sí, y «listo» no.
+		x.Reservada = func(r *premios.Registros) bool { q, _, ok := r.Abrio(); return ok && q == crypto.PubkeyToAddress(quien("mesa").PublicKey) }
+	})
+	g.c.Mesas = mesas(us...)
+	g.Paso(t.Context())
+	for range 12 { // lo que queda, con la medida justa: en la red de verdad se ve en la puerta del puesto lo que ya tiene
+		if queda := int(g.l.Total - g.ocupa); queda > 1700 {
+			poner(queda - 1650) // el apunte que lo nombra ocupa otro tanto
+			g.Paso(t.Context())
+		}
+	}
+	ocupa := g.ocupa
+	g.c.Mesas = mesas(m.URL)
+	g.Paso(t.Context())
+	u, ok := g.La(buena.ID)
+	lm, _ := g.La(listo.ID)
+	t.Logf("la inventada: %d apuntes guardados, ocupa %d de %d bytes; la de verdad: está=%v", len(lm.Registros.Cadena), ocupa, g.l.Total, ok)
+	if faltan := !ok || len(u.Registros.Cadena) < 3 || len((&carrera{dir: filepath.Join(g.c.Dir, buena.ID)}).faltan(u.Registros.Escritos(0, 1<<60))) > 0; faltan {
+		t.Fatalf("CONSEGUIDO: la inventada ocupa %d KB de los %d que hay, y de la de verdad faltan registros (está=%v): esa semana no se paga", ocupa>>10, g.l.Total>>10, ok)
+	}
+}
+
+type cadenaRehecha struct{ lineas, ids []string }
+
+func (c *cadenaRehecha) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	desde := 0
+	fmt.Sscan(r.URL.Query().Get("desde"), &desde)
+	desde = min(desde, len(c.lineas))
+	if r.URL.Query().Get("solo") == "ids" {
+		fmt.Fprintf(w, `{"ids":["%s"]}`, strings.Join(c.ids[desde:], `","`))
+		return
+	}
+	fmt.Fprintf(w, `{"apuntes":[%s]}`, strings.Join(c.lineas[desde:], ","))
+}
+
+// rehacer firma otra vez los apuntes de una carrera falsa con el sha256 de otros ficheros.
+func rehacer(t *testing.T, c *falsa.Carrera, ficheros map[string][]byte) *cadenaRehecha {
+	r := &cadenaRehecha{}
+	b, err := os.ReadFile(filepath.Join(c.Dir, premios.FApuntes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	antes := c.ID
+	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		e, err := premios.LeerApunte([]byte(l))
+		if err != nil {
+			t.Fatal(err)
+		}
+		x := cuerpoDe(t, l)
+		x["anterior"] = antes
+		for _, a := range x["aportes"].([]any) {
+			y := a.(map[string]any)
+			y["resp"] = sobre.ID(ficheros[strings.TrimSuffix(y["nombre"].(string), ".sobre")+".json"])
+		}
+		cuerpo := falsa.Linea(x)
+		s, err := sobre.CerrarBytes(quien("listo"), "enjambre/paso", cuerpo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = e
+		antes = sobre.ID(cuerpo)
+		r.ids, r.lineas = append(r.ids, antes), append(r.lineas, string(falsa.Linea(s)))
+	}
+	return r
+}
+
+// cuerpoDe abre lo que firma un apunte.
+func cuerpoDe(t *testing.T, linea string) map[string]any {
+	var s struct{ C string }
+	if err := json.Unmarshal([]byte(linea), &s); err != nil {
+		t.Fatal(err)
+	}
+	b, err := sobre.B64.DecodeString(s.C)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	x := map[string]any{}
+	if err := d.Decode(&x); err != nil {
+		t.Fatal(err)
+	}
+	return x
+}

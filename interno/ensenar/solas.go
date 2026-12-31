@@ -87,6 +87,7 @@ func LlevarSolas(ctx context.Context, c ConfigSolas) error {
 	}
 	defer soltar()
 	c.Mesa.Buscador.SoloPaga, c.Mesa.Buscador.Todas = true, true
+	c.Mesa.Buscador.Vive = func(m Mesa) bool { return c.Semana.Vive(m.Desde/1000, time.Now().Unix()) }
 	s := &solas{ConfigSolas: c, malas: map[string]int{}, poco: max(time.Second, min(cadaBusqueda, c.Turno/4))}
 	for ctx.Err() == nil {
 		espera, err := s.vuelta(ctx)
@@ -128,15 +129,17 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 		}
 	}
 	propia := filepath.Join(CarpetaMesas(m.Datos), carpetaPropia)
-	l, _, err := m.Buscador.Buscar(ctx)
-	if err == nil && !s.vive(l[0]) {
-		err = ErrNinguna
+	var aqui []Mesa
+	x, mal := leerCarpeta(propia)
+	if mal == nil && s.sirve(x, propia) {
+		aqui = append(aqui, x)
 	}
+	l, _, err := m.Buscador.buscar(ctx, aqui...)
 	if ctx.Err() != nil {
 		return 0, ctx.Err()
 	}
-	// La mía, si el servidor se ha apagado a mitad, y mientras no haya otra abierta antes: de cada semana se paga una sola.
-	if x, mal := leerCarpeta(propia); mal == nil && s.sirve(x, propia) && (err != nil || !l[0].abiertaAntes(x)) {
+	// La mía, si el servidor se ha apagado a mitad, y mientras no haya otra mejor: de cada semana se paga una sola.
+	if len(aqui) > 0 && err == nil && l[0].Carrera == x.Carrera {
 		for _, k := range suyos {
 			if strings.EqualFold(k.Cuenta(), x.Primera) {
 				m.Firmante, s.nadie = k, time.Time{}
@@ -223,7 +226,7 @@ func (s *solas) apuntar(carpeta string, err error) error {
 	return err
 }
 
-// bastaDe dice cuándo hay que dejar una carrera: cuando acaba, cuando acaba su semana o si hay otra que se abrió antes. Esto último pasa si dos puestos
+// bastaDe dice cuándo hay que dejar una carrera: cuando acaba, cuando acaba su semana o si hay otra mejor (Buscador.Mejor). Esto último pasa si dos puestos
 // abren una cada uno porque todavía no se veían: así acaban todos en la misma, sin hablar entre ellos.
 func (s *solas) bastaDe(ctx context.Context) func(Mesa, time.Duration) string {
 	mirado, copiada := time.Now(), s.Copiar == nil
@@ -238,15 +241,14 @@ func (s *solas) bastaDe(ctx context.Context) func(Mesa, time.Duration) string {
 				}
 			}
 			// Se espera a que lo tengan los puestos, que con eso pagan, y a que a las demás mesas y a los equipos les dé tiempo a copiar el final.
-			if (copiada || acabada > 20*time.Minute) && (acabada >= 2*s.poco || !s.vive(m)) {
+			if (copiada || acabada > 20*time.Minute) && (acabada >= max(2*s.poco, min(time.Minute, s.Semana.margen())) || !s.vive(m)) {
 				return "Dejo la carrera que ha acabado y busco la siguiente."
 			}
 		case !s.vive(m):
 			return "Se ha acabado la semana de esta carrera: la dejo y paso a la siguiente."
 		case acabada < 0 && time.Since(mirado) >= s.poco:
-			mirado = time.Now()
-			if l, _, err := s.Mesa.Buscador.Buscar(ctx); err == nil && l[0].Carrera != m.Carrera && s.vive(l[0]) && l[0].abiertaAntes(m) {
-				return "Hay otra carrera que se abrió antes que esta: paso a ella."
+			if mirado = time.Now(); s.Mesa.Buscador.Mejor(ctx, m) != nil {
+				return "Hay otra carrera en la que conviene estar: paso a ella."
 			}
 		}
 		return ""

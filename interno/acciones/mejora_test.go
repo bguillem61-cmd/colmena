@@ -267,6 +267,28 @@ func TestLosPuestosFirmanSolosLaMejoraQueLoCumpleTodo(t *testing.T) {
 	if !firma(p, buena) {
 		t.Fatal("no firma sola la que lo cumple todo: ", p.apunte(Texto(m.id(buena))).PorQue)
 	}
+	// Lo que ya vetaron tres puestos no vuelve sin que lo permita una persona: ni para confirmarlo con ocho firmas, ni redactado otra vez con otra fecha y otro motivo.
+	w := mesa(4)
+	trasVeto := buena
+	trasVeto.TrasVeto = true
+	_, err = w.Vuelta(ctx, solas(trasVeto), true)
+	ok(t, err)
+	if x := w.apunte(Texto(m.id(trasVeto))); x.Firma != "" || !strings.Contains(x.PorQue, "lo tiene que permitir una persona") {
+		t.Errorf("tras un veto: firma %q, y dice %q", x.Firma, x.PorQue)
+	}
+	parada := redactar("lo aprendido, la primera vez", sabe, func(v *vigencias.Vigencia) { v.Desde++ })
+	m.fin[m.anunciar(parada)] = 0
+	_, err = w.Vuelta(ctx, solas(buena), true)
+	ok(t, err)
+	if x := w.apunte(Texto(m.id(buena))); x.Firma != "" || !strings.Contains(x.PorQue, "tres puestos ya pararon esta mejora") {
+		t.Errorf("una que ya se vetó: firma %q, y dice %q", x.Firma, x.PorQue)
+	}
+	w.reintent = map[string]intento{}
+	_, err = w.Vuelta(ctx, Decisiones{MejorasSolas: true, Permitidas: crudas(buena)}, true)
+	ok(t, err)
+	if !firma(w, buena) {
+		t.Error("no la firma aunque la permita su dueño: ", w.apunte(Texto(m.id(buena))).PorQue)
+	}
 	// Quien lleva el servidor puede permitir a mano una que no cumple, pero lo tiene que decir. Con solo permitirla no basta.
 	q := mesa(1)
 	_, err = q.Vuelta(ctx, Decisiones{Permitidas: crudas(sinNota)}, true)
@@ -281,6 +303,7 @@ func TestLosPuestosFirmanSolosLaMejoraQueLoCumpleTodo(t *testing.T) {
 		t.Fatal("no firma la que su dueño quiere aunque no cumpla: ", q.apunte(Texto(m.id(sinNota))).PorQue)
 	}
 	// Anunciadas por otros puestos: quien tiene el ajuste deja pasar la que cumple, y todos vetan lo demás un DIA después de verlo.
+	delete(m.fin, m.id(parada)) // como si no se hubiera vetado: sigue en pie, y también cumple
 	m.anunciar(buena)
 	m.anunciar(sinNota)
 	con, sin := mesa(2), mesa(3)

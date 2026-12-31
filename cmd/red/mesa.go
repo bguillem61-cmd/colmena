@@ -96,7 +96,7 @@ func correrMesa(ctx context.Context, args []string) error {
 	}
 	c := ensenar.ConfigMesa{Datos: carpeta, URL: u.String(), Puerto: *puerto, Crear: crear}
 	if *prueba != "" {
-		if c.Prueba, err = leerPrueba(*prueba); err != nil {
+		if c.Prueba, err = leerPrueba(*prueba, false); err != nil {
 			return err
 		}
 	}

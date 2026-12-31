@@ -17,6 +17,7 @@ import (
 	"colmena/interno/aprendido"
 	"colmena/interno/azar"
 	"colmena/interno/sobre"
+	"colmena/interno/tipos"
 	"colmena/mejora"
 )
 
@@ -202,16 +203,10 @@ func anadidoDePega(v byte) []byte {
 
 // Si hay varias que se pagan, todos van a la que se abrió antes, la vean por donde la vean: de cada semana se paga una. Y las que no se pagan, solo si no hay otra.
 func TestTodosALaMisma(t *testing.T) {
-	m := func(n string, desde int64, equipos int, primera string) string {
-		return mesaDePega{nombre: n, manifiesto: conocido, formato: "q4", abierta: true, paso: 5, equipos: equipos, desde: desde, primera: primera}.abrir(t)
+	m := func(n string, desde int64, equipos int, abre string) string {
+		return mesaDePega{nombre: n, manifiesto: conocido, formato: "q4", abierta: true, paso: 5, equipos: equipos, desde: desde}.abiertaPor(abre).abrir(t)
 	}
-	tarde, antes, intrusa := m("tarde", 2000, 9, "0xpuesto"), m("antes", 1000, 1, "0xpuesto"), m("intrusa", 10, 50, "0xotro")
-	paga := func(x Mesa) string {
-		if x.Primera != "0xpuesto" {
-			return "no la abrió ningún puesto"
-		}
-		return ""
-	}
+	tarde, antes, intrusa, paga := m("tarde", 2000, 9, "puesto"), m("antes", 1000, 1, "puesto"), m("intrusa", 10, 50, "otro"), deUnPuesto
 	for _, c := range []struct {
 		urls  []string
 		solo  bool
@@ -229,6 +224,77 @@ func TestTodosALaMisma(t *testing.T) {
 		if err != nil || l[0].Nombre != c.sale || l[0].NoPaga != c.marca {
 			t.Errorf("esperaba %s: %+v %v", c.sale, l, err)
 		}
+	}
+}
+
+func deUnPuesto(x Mesa) string {
+	if x.Abre != cuentaDe("puesto") {
+		return "no la abrió ningún puesto"
+	}
+	return ""
+}
+
+// Es el ataque del 31-12-2026: un servidor web con los ajustes de la carrera de verdad, que dice que la abrió un puesto un segundo antes. Con eso apagaba la buena en
+// todos los servidores. Que la abrió un puesto lo tiene que probar una firma suya.
+func TestElSenueloNoEngana(t *testing.T) {
+	normal := mesaDePega{manifiesto: conocido, formato: "q4", abierta: true, equipos: 3}
+	con := func(n string, desde int64, paso int, f func(*mesaDePega)) mesaDePega {
+		m := normal
+		m.nombre, m.desde, m.paso = n, desde, paso
+		m = m.abiertaPor("puesto")
+		if f != nil {
+			f(&m)
+		}
+		return m
+	}
+	buena := con("buena", 2000, 3, nil)
+	for que, m := range map[string]mesaDePega{
+		"solo un servidor web":                          con("pega", 1000, 0, func(m *mesaDePega) { m.firma, m.abrio = nil, nil }),
+		"con su propia firma, sin pasos":                con("pega", 1000, 0, func(m *mesaDePega) { m.firma = claveDe("otro") }),
+		"con un primer paso firmado por él":             con("pega", 1000, 4, func(m *mesaDePega) { m.firma, m.abrio = claveDe("otro"), claveDe("otro") }),
+		"dice que lleva pasos y no los enseña":          con("pega", 1000, 4, func(m *mesaDePega) { m.abrio = nil }),
+		"de verdad la abrió un puesto, pero va después": con("tardía", 3000, 4, nil),
+		"de un puesto y dice que antes, pero sin pasos": con("vacía", 1000, 0, nil),
+		"de un puesto y abierta antes, pero ya acabó":   con("vieja", 1000, 4, func(m *mesaDePega) { m.hasta = 5000 }),
+	} {
+		b := &Buscador{Todas: true, Paga: deUnPuesto, Fijas: []string{m.abrir(t), buena.abrir(t)}}
+		for _, solo := range []bool{false, true} {
+			b.SoloPaga = solo
+			if l, _, err := b.Buscar(context.Background()); err != nil || l[0].Nombre != "buena" {
+				t.Errorf("%s: %+v %v", que, l, err)
+			}
+		}
+	}
+	// Recién abierta, la prueba su mesa; la de otro que la sigue, no, pero basta con que una lo haga.
+	nueva := con("nueva", 1000, 0, nil)
+	otra := nueva
+	otra.firma = claveDe("vecino")
+	u := otra.abrir(t)
+	b := &Buscador{Todas: true, Paga: deUnPuesto, SoloPaga: true, Fijas: []string{u}}
+	if _, _, err := b.Buscar(context.Background()); !errors.Is(err, ErrNinguna) {
+		t.Errorf("solo con la de un vecino no se sabe: %v", err)
+	}
+	b.Fijas = []string{u, nueva.abrir(t)}
+	if l, _, err := b.Buscar(context.Background()); err != nil || len(l) != 2 {
+		t.Errorf("%+v %v", l, err)
+	}
+}
+
+// Las mesas de los puestos van delante, y nadie pasa por una de ellas poniéndose en medio: la dirección también va firmada.
+func TestLasMesasDeLosPuestosPrimero(t *testing.T) {
+	m := mesaDePega{nombre: "una", manifiesto: conocido, formato: "q4", abierta: true, equipos: 3, desde: 1000, paso: 3}.abiertaPor("puesto")
+	enMedio, vecina, adelantada := m, m, m
+	enMedio.otraURL = "http://127.0.0.1:1"
+	vecina.firma, adelantada.firma, adelantada.paso = claveDe("vecino"), claveDe("listo"), 900
+	suya := m.abrir(t)
+	b := &Buscador{Todas: true, Paga: deUnPuesto, EsPuesto: func(c string) bool { return c == cuentaDe("puesto") }, Fijas: []string{enMedio.abrir(t), adelantada.abrir(t), vecina.abrir(t), suya}}
+	l, _, err := b.Buscar(context.Background())
+	if err != nil || len(l) != 4 || l[0].URL != suya || l[0].Cuenta != cuentaDe("puesto") || l[3].Cuenta != "" {
+		t.Fatalf("%+v %v", l, err)
+	}
+	anuncio := func(quien, u string) tipos.Sobre { return firmado(claveDe(quien), "mesa", map[string]any{"url": u}) }
+	if x := b.dePuestos([]tipos.Sobre{anuncio("listo", "http://1.1.1.1:1"), anuncio("puesto", suya), {T: "mesa", C: "e30", F: "0x"}}); !slices.Equal(x, []string{suya}) {
+		t.Errorf("%q", x)
 	}
 }
 
@@ -251,5 +317,60 @@ func TestDeSerie(t *testing.T) {
 	c := ConfigMesa{Crear: []string{"--minutos", "60", "--azar=ab", "--banco", "a", "b", "--relevo", `{"calla": 60.0}`}}
 	if d := c.dichas(); d["--minutos"] != "60" || d["--azar"] != "ab" || d["--banco"] != "a" || len(d) != 4 {
 		t.Errorf("%v", d)
+	}
+}
+
+// Quien enseña pasa a otra carrera cuando conviene, y no antes.
+func TestPasarseAOtraCarrera(t *testing.T) {
+	m := func(n string, desde int64, paso int, abre string) mesaDePega {
+		return mesaDePega{nombre: n, manifiesto: conocido, formato: "q4", abierta: true, paso: paso, equipos: 2, desde: desde}.abiertaPor(abre)
+	}
+	paga := deUnPuesto
+	antes, esta, recien, despues, intrusa := m("antes", 1000, 5, "puesto"), m("esta", 2000, 5, "puesto"), m("recién", 2000, 0, "puesto"), m("después", 3000, 5, "puesto"), m("intrusa", 10, 5, "otro")
+	for _, c := range []struct {
+		que     string
+		aqui    mesaDePega
+		viva    bool
+		otra    mesaDePega
+		veces   int
+		se      bool
+		sinPaga bool
+	}{
+		{"las dos se pagan, la otra se abrió antes y esta no ha dado ningún paso", recien, true, antes, 1, true, false},
+		{"las dos se pagan y avanzan, y la otra se abrió antes", esta, true, antes, 1, true, false},
+		{"las dos se pagan, y esta, que se abrió antes, se ha quedado muy atrás", m("parada", 1500, 5, "puesto"), true, m("lejos", 1600, 15, "puesto"), 1, true, false},
+		{"las dos se pagan, y esta, que se abrió antes, va algo por detrás", m("lenta", 1500, 5, "puesto"), true, m("rápida", 1600, 14, "puesto"), 5, false, false},
+		{"la otra se abrió antes, pero se ha quedado muy atrás", m("larga", 1700, 15, "puesto"), true, antes, 5, false, false},
+		{"la otra se abrió después", esta, true, despues, 5, false, false},
+		{"esta no se paga y la otra sí", intrusa, true, despues, 1, true, false},
+		{"la otra no se paga", esta, true, intrusa, 5, false, false},
+		{"de esta ya no contesta nadie, pero solo ha pasado dos veces", esta, false, despues, 2, false, false},
+		{"de esta ya no contesta nadie", esta, false, despues, 3, true, false},
+		{"en una red que no paga por enseñar no se cambia por gusto", esta, true, antes, 5, false, true},
+	} {
+		b := &Buscador{Todas: true, Paga: paga, EsPuesto: func(c string) bool { return c == cuentaDe("puesto") }}
+		if c.sinPaga {
+			b.Paga = nil
+		}
+		u := "http://127.0.0.1:1"
+		if c.viva {
+			u = c.aqui.abrir(t)
+		}
+		b.Fijas = []string{u, c.otra.abrir(t)}
+		var suya Mesa
+		if err := suya.leer(c.aqui.conf()); err != nil {
+			t.Fatal(err)
+		}
+		suya.URL = u
+		if suya.Abre = c.aqui.primera; b.Paga != nil {
+			suya.NoPaga = b.Paga(suya)
+		}
+		x, se, sinVer := &Ensenador{cfg: Config{Buscador: b}}, false, 0
+		for range c.veces {
+			se = se || x.hayOtraMejor(context.Background(), []Mesa{suya}, &sinVer)
+		}
+		if se != c.se {
+			t.Errorf("%s: se pasa %v", c.que, se)
+		}
 	}
 }

@@ -49,7 +49,14 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 	}
 	b.DeRed = slices.Concat(red.Mesas, s.o.mesas)
 	b.Puertas = func() []string { return slices.Concat(s.sil.Puertas(), s.o.otras) }
-	b.Paga = s.sePaga(semana)
+	b.Paga, b.EsPuesto = s.sePaga(semana), func(cuenta string) bool {
+		r := s.gestor.libroDeReglas()
+		if r == nil {
+			return false
+		}
+		_, ok := r.Sillas().Silla(common.HexToAddress(cuenta))
+		return ok
+	}
 	c.Mesa = ensenar.ConfigMesa{Datos: s.carpetaRed(), URL: dir, Puerto: s.o.puertoMesa, Buscador: b, Dice: func(t string) { reg.Info(t) }}
 	if local {
 		if c.Mesa.Prueba, err = pruebaDeCarreras(); err != nil {
@@ -106,7 +113,7 @@ func (s *servidor) copiarLoMio(ctx context.Context, carrera string) error {
 // pruebaDeCarreras: en una red de una sola máquina, con qué Python y con qué modelo minúsculo se abren.
 func pruebaDeCarreras() (*ensenar.Prueba, error) {
 	if f := os.Getenv("RED_CARRERAS"); f != "" {
-		return leerPrueba(f)
+		return leerPrueba(f, false)
 	}
 	if p, m := os.Getenv("RED_PYTHON"), os.Getenv("RED_MEJORA"); p != "" && m != "" {
 		return &ensenar.Prueba{Python: p, Codigo: m}, nil
@@ -199,7 +206,10 @@ func sePaga(r *libro.Reglas, semana ensenar.Semana, m ensenar.Mesa, sigueBien fu
 	if !slices.Contains(r.Parches(uint32(semana.De(m.Desde/1000))), m.ParteDe) && (m.SigueA == "" || !sigueBien(m)) {
 		return "no parte de lo aprendido que usa la red esa semana, ni de donde acabó otra que se pague"
 	}
-	if _, ok := r.Sillas().De(common.HexToAddress(m.Primera), m.Desde/1000); !ok {
+	if m.Abre == "" {
+		return "no hay ninguna firma de quien dice que la abrió"
+	}
+	if _, ok := r.Sillas().De(common.HexToAddress(m.Abre), max(m.Abrio, m.Desde)/1000); !ok {
 		return "no la abrió ninguno de los nueve puestos"
 	}
 	return ""

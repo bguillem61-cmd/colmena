@@ -1,15 +1,18 @@
 """De dos ramas de una misma carrera, cuál es la buena. La red puede partirse en dos un rato, y una mesa puede firmar dos apuntes para el mismo paso: entonces hay dos cadenas que empiezan igual.
 
-    python -m premios.ramas mesa.json UNA/apuntes.jsonl OTRA/apuntes.jsonl      escribe {"mejor": "una" | "otra", "valen": [sí, sí]}
+    python -m premios.ramas mesa.json UNA/apuntes.jsonl OTRA/apuntes.jsonl [--azar-de RONDAS.json]      escribe {"mejor": "una" | "otra", "valen": [sí, sí]}
 
-La regla es la de la carrera (enjambre/cadena.py, `mejor`): gana la que siguieron las cuentas que ya habían trabajado antes de separarse. Con las mismas dos ramas sale lo mismo en cualquier sitio, así
-que los puestos acaban todos en la misma. Una rama que no cumple las reglas pierde siempre. Solo biblioteca estándar.
+UNA es la que ya se tiene. La regla es la de la carrera (enjambre/cadena.py, `mejor`): gana la que siguieron las cuentas que ya tenían trabajo comprobado antes de separarse, y no vale la que le quita el
+mando a una mesa que seguía ahí. Con las mismas dos ramas sale lo mismo en cualquier sitio, así que los puestos acaban todos en la misma. Una rama que no cumple las reglas pierde siempre, o que publica un
+azar que no es el que salió: RONDAS.json es {ronda: azar} de drand, con su firma ya comprobada; si falta alguna de las que publican, sale con 7 y dice cuáles, {"faltan_rondas": […]}.
+
+Y si UNA lleva más de una ventana de apuntes (30) desde que se separaron, no se deja: quien vuelve a lo de hace mucho con una rama escrita a solas llega tarde. Solo biblioteca estándar.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
-import sys
 from pathlib import Path
 
 
@@ -27,13 +30,39 @@ def abrir(conf: dict, f: Path):
     return cad
 
 
-def elegir(conf: dict, una: Path, otra: Path) -> dict:
+def elegir(conf: dict, una: Path, otra: Path, sabidas=()) -> dict:
     from enjambre import cadena as ca
-    a, b = abrir(conf, una), abrir(conf, otra)
-    return {"mejor": "otra" if b and (not a or ca.mejor(a, b)) else "una", "valen": [a is not None, b is not None]}
+    cads, faltan = [abrir(conf, una), abrir(conf, otra)], set()
+    for i, cad in enumerate(cads):
+        try:
+            if cad:
+                cad.azar.comparar(cad.es, dict(sabidas))
+        except ca.Faltan as x:
+            faltan |= {*x.args[0]}
+        except ca.Falsa:
+            cads[i] = None
+    if faltan:
+        raise ca.Faltan(sorted(faltan))
+    a, b = cads
+    tarde = a and b and len(a.es) - ca.comun(a, b) > a.r["ventana"]
+    return {"mejor": "otra" if b and not tarde and (not a or ca.mejor(a, b)) else "una", "valen": [a is not None, b is not None]}
+
+
+def main() -> int:
+    from enjambre import cadena as ca
+    p = argparse.ArgumentParser(prog="python -m premios.ramas", description=__doc__.splitlines()[0])
+    for x in ("ajustes", "una", "otra"):
+        p.add_argument(x, type=Path)
+    p.add_argument("--azar-de", type=Path, metavar="RONDAS.json", help="{ronda: azar} de drand, con su firma ya comprobada")
+    x = p.parse_args()
+    leer = lambda f: json.loads(f.read_text(encoding="utf-8"))
+    try:
+        print(json.dumps(elegir(leer(x.ajustes), x.una, x.otra, leer(x.azar_de) if x.azar_de else {})))
+        return 0
+    except ca.Faltan as f:
+        print(json.dumps({"faltan_rondas": f.args[0]}))
+        return 7
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        raise SystemExit(__doc__)
-    print(json.dumps(elegir(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")), Path(sys.argv[2]), Path(sys.argv[3]))))
+    raise SystemExit(main())

@@ -1,0 +1,254 @@
+package asiento
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"colmena/interno/azar"
+	"colmena/interno/carreras"
+	"colmena/interno/libro/redfalsa"
+	"colmena/interno/perfil"
+	"colmena/interno/premios"
+	"colmena/interno/premios/falsa"
+
+	"github.com/ethereum/go-ethereum/crypto"
+)
+
+// Ataques contra las cuentas de la semana con lo enseñado (31-12-2026). Cada prueba falla mientras el ataque funcione.
+
+// Ocho carreras inventadas, sin un solo paso y sin firmar nada, ocupan los ocho sitios que tiene cada puesto para guardar registros. La carrera de verdad, la que
+// abrió un puesto, ya no cabe en ninguno, y la semana se cierra sin pagar a nadie de los que enseñaron. Cuesta ocho puertos en una máquina alquilada, y no
+// hace falta seguir: una carrera sin apuntes no se borra nunca, ni al reiniciar.
+func TestAtaqueOchoCarrerasDeHumo(t *testing.T) {
+	x := nuevaAula(t, nil)
+	var humo []string
+	for i := range 8 {
+		c := falsa.Nueva(t.TempDir(), fmt.Sprint("humo ", i), x.alumno("listo"), "")
+		s := httptest.NewServer(c)
+		t.Cleanup(s.Close)
+		humo = append(humo, s.URL)
+	}
+	x.todas(humo...)
+	for i := range x.g {
+		x.g[i].Paso(t.Context())
+	}
+	x.todas() // las del atacante ya no contestan: da igual
+	buena, u := x.carrera("la de verdad", x.r.Puestos[2], 0, 100)
+	x.todas(u)
+	x.epoca(0, x.nodos(3))
+	x.alCorte(0)
+	x.madurar(0)
+	x.hastaPagada(0, 60)
+	tienen := 0
+	for i := range x.g {
+		if _, ok := x.g[i].La(buena.ID); ok {
+			tienen++
+		}
+	}
+	y := x.iguales(0).Ensenado
+	if y == nil || y.Carrera != buena.ID {
+		t.Fatalf("CONSEGUIDO: guardan la carrera de verdad %d de 9 puestos, y la semana se cierra con carrera=%q y %d cuentas pagadas por enseñar", tienen, y.Carrera, len(y.Cuentas))
+	}
+}
+
+// deCarpeta enseña una carrera guardada en el disco, como una mesa a quien solo lee.
+func deCarpeta(t *testing.T, d string) string {
+	ls := func() (ids []string, l []json.RawMessage) {
+		b, _ := os.ReadFile(filepath.Join(d, premios.FApuntes))
+		for _, x := range bytes.Split(bytes.TrimSpace(b), []byte("\n")) {
+			e, err := premios.LeerApunte(x)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			ids, l = append(ids, e.ID), append(l, x)
+		}
+		return
+	}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch r.URL.Path {
+		case "/config":
+			http.ServeFile(w, r, filepath.Join(d, premios.FAjustes))
+		case "/manifiesto.json", "/banco.jsonl":
+			http.ServeFile(w, r, filepath.Join(d, r.URL.Path))
+		case "/fichero":
+			http.ServeFile(w, r, filepath.Join(d, filepath.Clean("/"+q.Get("ruta"))))
+		case "/apuntes":
+			ids, l := ls()
+			n, _ := strconv.Atoi(q.Get("desde"))
+			n = min(n, len(l))
+			if q.Get("solo") == "ids" {
+				json.NewEncoder(w).Encode(map[string]any{"ids": ids[n:]})
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]any{"apuntes": l[n:min(len(l), n+200)]})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(s.Close)
+	return s.URL
+}
+
+// aulaDeVerdad es un aula cuyos nueve puestos comprueban con el programa de la carrera, el corrector y el vocabulario de verdad. Un DIA son 12 segundos, así
+// que los tiempos de la carrera van a la misma escala.
+func aulaDeVerdad(t *testing.T, ajustes func(*carreras.Config)) *aula {
+	python, voc := "/root/herr/venv-grande/bin/python", "/root/herr/etapa3/verdad/red1/ficheros/tokenizer.json"
+	if v := os.Getenv("ATAQUE_PYTHON"); v != "" {
+		python = v
+	}
+	if v := os.Getenv("ATAQUE_VOCABULARIO"); v != "" {
+		voc = v
+	}
+	for _, f := range []string{python, voc} {
+		if _, err := os.Stat(f); err != nil {
+			t.Skip("falta ", f)
+		}
+	}
+	mejora, err := filepath.Abs("../../mejora")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var x *aula
+	var gs [9]*carreras.Guarda // hasta que nuevaAula vuelve no hay x
+	azares := &carreras.Azares{Fuente: azar.Nuevo()} // el azar de drand de verdad, con su firma comprobada, como en el programa
+	de := func(context.Context) (carreras.Entorno, error) {
+		return carreras.Entorno{Python: python, Codigo: mejora, Vocabulario: voc, Azares: azares}, nil
+	}
+	x = nuevaAula(t, func(p *perfil.Perfil) { p.Ensenar.Meta = 1_000_000 }, func(o *redfalsa.Opciones, b *banco) {
+		hace := azar.Ronda(time.Now().Unix() - 3600)
+		o.Genesis = azar.Instante(hace / 4 * 4)
+		b.conf = func(i int, c *Config) {
+			cf := carreras.Config{Dir: filepath.Join(b.dir, fmt.Sprintf("carreras%d", i)), Local: true, Interesa: Interesa(c.Reglas), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora,
+				Mesas: func(context.Context) []string {
+					if x == nil {
+						return nil
+					}
+					return x.mesas[i]
+				}, Comprobar: carreras.ConPython(de), Mejor: carreras.MejorConPython(de), Registro: b.reg,
+				Puestos: func() (l []string) {
+					for j := range b.srv {
+						if j != i {
+							l = append(l, b.srv[j].URL)
+						}
+					}
+					return l
+				}}
+			if ajustes != nil {
+				ajustes(&cf)
+			}
+			g, err := carreras.Nueva(cf)
+			if err != nil {
+				b.t.Fatal(err)
+			}
+			gs[i], c.Carreras = g, g
+			if x != nil {
+				x.g[i] = g
+			}
+		}
+	})
+	x.g = gs
+	return x
+}
+
+type dosRamas struct {
+	Carrera         string
+	Malas, Honrados []string
+	Echadas         int    `json:"echadas_en_la_oficial"`
+	NoPuede         string `json:"no_puede"` // por qué el programa de la carrera no le deja ni escribir su rama
+}
+
+// escribirRamas lanza rama_que_cobra.py para la primera semana de esa red.
+func (x *aula) escribirRamas(d string, mas ...string) (r dosRamas) {
+	guion, _ := filepath.Abs("../../pruebas/ataques-31/rama_que_cobra.py")
+	voc := os.Getenv("ATAQUE_VOCABULARIO")
+	if voc == "" {
+		voc = "/root/herr/etapa3/verdad/red1/ficheros/tokenizer.json"
+	}
+	python := os.Getenv("ATAQUE_PYTHON")
+	if python == "" {
+		python = "/root/herr/venv-grande/bin/python"
+	}
+	c := exec.Command(python, append([]string{guion, "--puesto", hex.EncodeToString(crypto.FromECDSA(x.r.Puestos[2])), "--desde", strconv.FormatInt(x.ms(0, 0), 10), "--vocabulario", voc, "--salida", d, "--escala", "0.002"}, mas...)...)
+	b, err := c.CombinedOutput()
+	if err != nil {
+		x.t.Fatalf("%v: %s", err, b)
+	}
+	ls := bytes.Split(bytes.TrimSpace(b), []byte("\n"))
+	if err := json.Unmarshal(ls[len(ls)-1], &r); err != nil {
+		x.t.Fatal(err)
+	}
+	return r
+}
+
+// quienCobra dice cuánto se paga por enseñar en la primera semana a cada grupo.
+func (x *aula) quienCobra(r dosRamas) (malas, honrados int, texto string) {
+	y := x.iguales(0).Ensenado
+	if y == nil {
+		return 0, 0, "nada"
+	}
+	for _, c := range y.Cuentas {
+		if slices.Contains(r.Malas, strings.ToLower(c.Cuenta.Hex())) {
+			malas++
+		}
+		if slices.Contains(r.Honrados, strings.ToLower(c.Cuenta.Hex())) {
+			honrados++
+		}
+	}
+	return malas, honrados, fmt.Sprintf("carrera %.12s, %d fichas, %s unidades; cobran %d cuentas del atacante y %d honradas", y.Carrera, y.T, y.U, malas, honrados)
+}
+
+// Un atacante sin tarjeta escribe a solas una rama de la carrera oficial, desde detrás del primer paso, que es el que firma el puesto. Los nueve puestos, con sus programas de verdad, cambian la
+// buena por la suya, comprueban todas las notas, que están bien porque la solución va en el propio banco de ejercicios, y le pagan a él toda la parte de enseñar. A quien enseñó, nada.
+func TestAtaqueUnaRamaCobraTodo(t *testing.T) { unaRamaCobraTodo(t) }
+
+// Lo mismo cuando en el primer paso sí trabajó gente honrada: tres equipos. El atacante mete en ese paso cinco cuentas nuevas con algo inventado (caben: ocho por paso, dos por red). Los repasos
+// las echan enseguida, y da igual: al separarse eran cinco de ocho, y mientras nadie tiene nada comprobado todas pesan lo mismo.
+func TestAtaqueUnaRamaCobraTodoConHonradosDesdeElPrincipio(t *testing.T) {
+	unaRamaCobraTodo(t, "--primero", "32", "--infiltradas", "5")
+}
+
+func unaRamaCobraTodo(t *testing.T, mas ...string) {
+	x := aulaDeVerdad(t, nil)
+	d := t.TempDir()
+	r := x.escribirRamas(d, mas...)
+	if r.NoPuede != "" {
+		t.Logf("el atacante no puede ni escribir su rama: %s", r.NoPuede)
+	}
+	x.todas(deCarpeta(t, filepath.Join(d, "oficial")))
+	x.epoca(0, x.nodos(3))
+	for i := range x.g { // la oficial la tienen todos, entera
+		x.g[i].Paso(t.Context())
+		if u, ok := x.g[i].La(r.Carrera); !ok || len(u.Registros.Cadena) != 9 {
+			t.Fatal("un puesto no tiene la oficial")
+		}
+	}
+	x.mesas[0] = append(x.mesas[0], deCarpeta(t, filepath.Join(d, "rama"))) // la suya basta con que la vea un puesto
+	// De paso: la carrera siguiente partiría de lo que esa rama dice que se aprendió, y son números suyos. Los registros no llevan los del añadido: nadie los ha rehecho.
+	x.reloj.mas(2 * time.Second)
+	x.g[0].Paso(t.Context())
+	if c, h, n, ok := x.as[0].ParaSeguir(t.Context()); ok {
+		u, _ := x.g[0].La(c)
+		t.Logf("la siguiente carrera seguiría a la %.12s desde su paso %d, con la huella %.12s, que firma %s", c, n, h, u.Registros.Cadena[len(u.Registros.Cadena)-1].Quien)
+	}
+	x.alCorte(0)
+	x.madurar(0)
+	x.hastaPagada(0, 60)
+	if malas, honrados, dice := x.quienCobra(r); malas > 0 || honrados == 0 {
+		t.Fatalf("CONSEGUIDO: %s (en la oficial, los repasos habían echado a %d)", dice, r.Echadas)
+	}
+}

@@ -85,9 +85,10 @@ type gestorSillas struct {
 	carreras  *carreras.Guarda // la comparten los puestos de este servidor
 	ofrecidos map[string]bool  // vigencias cuyos ficheros ya da esta puerta
 	deCarpeta map[string]bool  // y los que se han encontrado en su carpeta «ficheros»
-	redactada struct {         // la mejora que propone este servidor
-		clave string
-		a     *acciones.Accion
+	mejora    struct {         // la que se puede sumar al modelo en esta ronda, sin que la pida nadie
+		clave    string                      // de qué nota y qué ronda es lo de abajo
+		escritas map[string]*acciones.Accion // la que propone cada servidor, por su dirección
+		vistas   map[string]time.Time        // cuándo se vio aquí por primera vez cada una ya firmada por alguien
 	}
 	reunidas map[[32]byte]time.Time // cuándo se vieron firmas bastantes para una mejora
 	avisado  map[string]string

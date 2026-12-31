@@ -329,19 +329,19 @@ func (c *carrera) repasos() error {
 	return nil
 }
 
-// repaso dice cómo ha quedado un aporte: si vale y si alguien lo ha dado por bueno (regla 3).
-func (c *carrera) repaso(a *aporte) (vale, bueno bool) {
+// repaso dice cómo ha quedado un aporte: si vale, si alguien lo ha dado por bueno y si lo ha repasado alguien que cuente (regla 3).
+func (c *carrera) repaso(a *aporte) (vale, bueno, alguien bool) {
 	for _, v := range c.votos[a.nombre] {
 		quien, hay := c.cuentaDe(v.por)
 		if !hay || quien == a.cuenta || c.fuera[quien] {
 			continue
 		}
 		if !v.cuadra {
-			return false, false
+			return false, false, true
 		}
-		bueno = bueno || v.iguales
+		bueno, alguien = bueno || v.iguales, true
 	}
-	return true, bueno
+	return true, bueno, alguien
 }
 
 type ejercicio struct {
@@ -532,7 +532,7 @@ func Calcular(carpeta string, cuentas map[string]common.Address, s Semana, parec
 		}
 		visto[a.sha] = true
 		as = append(as, a)
-		vale, bueno := c.repaso(a)
+		vale, bueno, _ := c.repaso(a)
 		if !a.conCuenta || c.fuera[a.cuenta] || !vale {
 			continue
 		}

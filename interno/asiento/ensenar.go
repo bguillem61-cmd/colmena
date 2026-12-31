@@ -122,6 +122,9 @@ func (a *Asiento) elegir(ctx context.Context, e uint32) (l eleccion, err error) 
 	if err != nil {
 		return l, err
 	}
+	if nota != nil {
+		a.c.Carreras.Pide(nota.Carrera)
+	}
 	l = elegir(ctx, a.c.Carreras, a.r, a.comienzos(), e, nota)
 	if _, _, corte := tramoDe(a.r, e); l.x == nil && l.falta == nil && a.c.Carreras.Mirado() < corte {
 		l.falta = errors.New("acabo de arrancar y todavía no he preguntado a todos si hay alguna carrera")
@@ -302,6 +305,18 @@ func (a *Asiento) viva(ms int64) bool {
 // Cobra dice si una cuenta puede ganar algo por enseñar.
 func Cobra(r *libro.Reglas) func(common.Address) bool {
 	return func(d common.Address) bool { return !r.EsEmpresa(d) && r.Red.Admite(texto(d)) }
+}
+
+// Reservada dice si a una carrera hay que guardarle sitio aunque lleguen otras: su primer paso lo cerró quien la abrió, y era uno de los nueve puestos. Es lo
+// único que no se puede inventar cualquiera. Las demás solo se pagan con una nota aprobada, y entonces se piden por su nombre (carreras.Guarda.Pide).
+func Reservada(r *libro.Reglas) func(*premios.Registros) bool {
+	return func(x *premios.Registros) bool {
+		quien, ms, ok := x.Abrio()
+		if ok {
+			_, ok = r.Sillas().De(quien, ms/1000)
+		}
+		return ok
+	}
 }
 
 // Interesa dice si una carrera se podría pagar en esta red: las que no siguen su receta ni se bajan.

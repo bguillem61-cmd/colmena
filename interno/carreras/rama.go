@@ -8,9 +8,31 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"colmena/interno/premios"
 )
+
+// maxAtras es cuántos apuntes de la de aquí puede dejar atrás otra rama. Las de verdad se separan cuando la red se parte un rato; una que se separa mucho antes la ha
+// escrito alguien después, a solas, y no sustituye nunca a la que ya se tenía. El mismo tope lo aplica el programa de la carrera (premios.ramas); aquí ahorra
+// bajarla y mirarla. Solo cuentan los apuntes que se conocieron a su hora: a un puesto que acaba de empezar no lo ata la primera cadena que le enseñen.
+const maxAtras = 30
+
+// vistos cuenta los apuntes de la de aquí, desde uno, que se conocieron a su hora. Con k.mu tomado.
+func (k *carrera) vistos(desde int, holgura time.Duration) (n int) {
+	k.ojo.RLock()
+	defer k.ojo.RUnlock()
+	j := 0
+	for i := desde; i < len(k.reg.Cadena); i++ {
+		for j < len(k.hitos) && k.hitos[j].n <= i {
+			j++
+		}
+		if j < len(k.hitos) && k.hitos[j].ms-k.reg.Cadena[i].Ms <= holgura.Milliseconds() {
+			n++
+		}
+	}
+	return n
+}
 
 // errOtraRama: quien la enseña sigue otra rama de la misma carrera, y la buena es la de aquí.
 var errOtraRama = errors.New("esa cadena se separa de la de aquí, que es la buena")
@@ -28,7 +50,7 @@ func MejorConPython(preparar func(context.Context) (Entorno, error)) Mejor {
 		var dice struct {
 			Mejor string `json:"mejor"`
 		}
-		if err := e.correr(ctx, &dice, "NO CUADRA: ", ErrNoCuadra, "-m", "premios.ramas", ajustes, una, otra); err != nil {
+		if err := e.correrConAzar(ctx, &dice, "NO CUADRA: ", ErrNoCuadra, "-m", "premios.ramas", ajustes, una, otra); err != nil {
 			return false, err
 		}
 		if dice.Mejor != "una" && dice.Mejor != "otra" {
@@ -68,7 +90,7 @@ func (g *Guarda) rama(ctx context.Context, f fuente, k *carrera) error {
 		return nil // es la misma, y va por detrás
 	}
 	cabeza := ids[len(ids)-1] + mia.Ultimo()
-	if g.c.Mejor == nil || k.juzgadas[cabeza] {
+	if g.c.Mejor == nil || k.juzgadas[cabeza] || k.vistos(n, g.c.Dia/8) > maxAtras {
 		return errOtraRama
 	}
 	otra := &premios.Registros{Conf: mia.Conf, Carpeta: mia.Carpeta, Cadena: slices.Clip(mia.Cadena[:n])}
@@ -119,6 +141,9 @@ func (g *Guarda) rama(ctx context.Context, f fuente, k *carrera) error {
 	}
 	if !mejor {
 		k.juzgadas[cabeza] = true
+		if f.va != nil { // cualquiera puede firmar ramas sin fin, y decidir cuál es la buena cuesta: a la cuarta mala, por hoy no se le mira más
+			f.va.enVano += g.l.EnBalde/4 + 1
+		}
 		return errOtraRama
 	}
 	g.log.Warn("dejo una rama de una carrera por otra mejor", "carrera", k.conf.ID, "se_separan_en", n, "tenia", len(mia.Cadena), "ahora", len(otra.Cadena), "de", f.base)

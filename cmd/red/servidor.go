@@ -240,6 +240,7 @@ type servidor struct {
 	traer       vigencias.Traer // un fichero de la red por su sha256, de esta puerta o de las demás
 	ia          *iaDeTodos
 	notas       carreras.Memoria // las notas que ya ha mirado algún puesto de este servidor
+	azares      *carreras.Azares // el azar público con el que se comprueban las carreras
 	mux         *http.ServeMux
 	limites     *puerta.Defensa
 }
@@ -298,6 +299,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if s.azar, err = enlace.AbrirAzar(o.red); err != nil {
 		return nil, err
 	}
+	s.azares = &carreras.Azares{Fuente: s.azar, Fichero: filepath.Join(s.carpetaRed(), ficheroAzares)}
 	if d, es := s.azar.(*azar.Drand); es {
 		d.HTTP.Transport = av.Azar(d.HTTP.Transport)
 	}

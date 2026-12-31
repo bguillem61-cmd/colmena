@@ -266,7 +266,10 @@ dice qué aportes entran, qué dijeron los repasos, a quién se echa y, de cada 
 **Qué cuenta en la época `e`.** Los pasos cerrados en ella: los apuntes con `inicio(e) ≤ ms/1000 < inicio(e+1)`. Los repasos y las expulsiones cuentan hasta `ultimo`, que es el último apunte de antes de
 `inicio(e+1) + 10 DIA`, cuando se cierra también la entrega de lo demás: así se paga con lo que se supo después, y en los otros 20 DIA los puestos tienen tiempo de juntarlo y comprobarlo.
 
-**Unidades de una cuenta.** `B + min(S, 9·B)`, con `B` las fichas que enseñan de sus aportes repasados y buenos y `S` las de los que nadie repasó (`mejora/premios/LEEME.md`, reglas 1 a 4). `T` es la suma.
+**Unidades de una cuenta.** `B + min(S, 9·B)`, con `B` las fichas que enseñan de sus aportes repasados y buenos y `S` las de los que no hacía falta repasar (`mejora/premios/LEEME.md`, reglas 1 a 4). `T` es la suma.
+En `S` solo entra un aporte sin repasar si la cadena, hasta `ultimo`, lleva ya el azar de su sorteo y no le tocó. Si no llegó a sortearse, o le tocó y nadie lo repasó, vale cero: si no, lo inventado en los últimos
+pasos se pagaría sin que nadie pudiera mirarlo. El sorteo es el de la carrera, en el orden de la cadena: le toca si su número (los 52 primeros bits de `SHA-256("rv1/enjambre/suerte\n" ‖ azar ‖ "\nrepaso\n" ‖ id)`) es
+menor que `repasar · 2^52`, si su peso va recortado, si la cuenta no tiene nada repasado y bueno (o se le pasó el plazo a un repaso) y no espera otro, o si lleva nueve seguidos sin que le toque.
 Vale cero todo lo de quien la carrera haya echado, y todo lo de esa semana de quien pusiera alguna nota que no es la del corrector. No cuentan las cuentas de la empresa ni, en una prueba cerrada, las que no
 están en su lista. `M` son las milésimas de punto que mejoró el modelo según la nota de la semana, entre 0 y 10.000; sin nota, 0.
 
@@ -645,10 +648,12 @@ llama.cpp b13368 con números de 16 bits) y deja hechos la ficha, las campañas,
 
 Quien lleva el servidor puede permitir una que no lo cumpla, pero tiene que decirlo aparte (`aunque_no_cumpla`).
 
-**Sin que la pida nadie.** Con `--mejoras-solas si`, los puestos de un servidor firman también las que nadie les ha permitido, si además tienen los registros de la carrera comprobados, la carrera se podía pagar y de
-la vigencia anterior a esta no cambia nada más que `parche`. Si hay una nota buena sin usar y nadie ha redactado su mejora, la redactan: empieza el puesto `(−ronda) mod 9`, y cada DIA/4 le toca al siguiente; una
-`ronda` son 4 DIA desde que se aprobó la nota. Con seis firmas, la anuncian ellos. Y no vetan una así que haya anunciado otro. Desde ahí todo es como siempre: 7 DIA de aviso, y 3 puestos la paran. En la moneda
-definitiva viene apagado, y en las demás, encendido.
+**Sin que la pida nadie.** Con `--mejoras-solas si`, los puestos de un servidor firman también una que nadie les ha permitido. Tiene que cumplir más cosas: que tengan los registros de la carrera comprobados, que la carrera
+se pudiera pagar, que de la vigencia anterior a esta no cambie nada más que `parche`, que tres puestos no hayan vetado antes sumar eso mismo, y no ser de las que confirman algo vetado (`tras_veto`): eso solo lo
+permite una persona. Y tiene que ser, letra por letra, la que escribiría el propio programa. La propone un puesto cada vez, en su puerta: cada 4 DIA desde que se aprobó la nota hay una `ronda`, empieza el puesto
+`(−ronda) mod 9`, y cada DIA/4 le toca al siguiente. Sus firmas caducan cuando acaba la ronda y empieza a valer en cuanto se puede. Quien la recibe la escribe por su cuenta y compara. Así nadie elige ni el motivo ni
+la fecha, y un puesto malo no puede enseñar una distinta a cada uno para que no se junten seis firmas. Con seis, la anuncian ellos. Y no vetan una que cumpla todo lo anterior, aunque la haya redactado otra persona.
+Desde ahí todo es como siempre: 7 DIA de aviso, y 3 puestos la paran. En la moneda definitiva viene apagado, y en las demás, encendido.
 
 **Quién guarda lo aprendido.** Cada puerta guarda y da por su sha256 (`GET /v1/ficheros/<sha256>`) los dos ficheros de cada mejora, `parche.sha256` y `parche.aprendido`: primero los de la vigencia de ahora y las que
 vienen; después los de las permitidas y las anunciadas, lo examinado por una nota buena que aún no se usa, y los de antes; 2 GB como mucho. Los busca en las otras puertas, junto a las `fuentes` de la ficha, junto al examen

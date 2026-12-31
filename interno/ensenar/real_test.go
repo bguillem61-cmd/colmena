@@ -57,7 +57,11 @@ func TestLigeroReal(t *testing.T) {
 	if !strings.Contains(s, filepath.Join(d, "ensenar")) || !strings.Contains(s, "False") {
 		t.Fatalf("no usa su propio Python: %s", s)
 	}
-	if err := Probar(context.Background(), d, nil); err != nil {
+	ficha, err := os.ReadFile("../../spec/manifiestos/qwen3.6-35b-a3b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Probar(context.Background(), d, ficha, nil); err != nil {
 		t.Fatal(err)
 	}
 	// La segunda vez no baja nada.

@@ -121,7 +121,7 @@ func DeCarpeta(dir, apunte string) (h Hasta, sabe []byte, err error) {
 // siga al anterior, hasta el que se diga o hasta el final. id puede ir vacío: la que tenga esa mesa.
 func En(ctx context.Context, h *http.Client, base, id, apunte string) (Hasta, error) {
 	g := &Guarda{l: LimitesNormales}
-	f := fuente{g, h, base}
+	f := fuente{g: g, http: h, base: base}
 	b, err := f.pedir(ctx, "/config", maxAjustes)
 	if err != nil {
 		return Hasta{}, err
@@ -152,7 +152,7 @@ func En(ctx context.Context, h *http.Client, base, id, apunte string) (Hasta, er
 
 // DeMesa pide a una mesa lo que había aprendido la carrera en ese paso.
 func (h Hasta) DeMesa(ctx context.Context, c *http.Client, base string) ([]byte, error) {
-	f := fuente{&Guarda{l: LimitesNormales}, c, base}
+	f := fuente{g: &Guarda{l: LimitesNormales}, http: c, base: base}
 	max := int64(h.ocupa()) + 1<<20
 	b, err := f.pedir(ctx, fmt.Sprintf("/anadido?c=%s&paso=%d", h.Conf.ID, h.Paso), max)
 	if err == nil {

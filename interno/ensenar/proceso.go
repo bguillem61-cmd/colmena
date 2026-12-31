@@ -66,10 +66,12 @@ type proceso struct {
 }
 
 // parar le pide que acabe y, si no lo hace a tiempo, lo mata con todos sus hijos.
-func (p *proceso) parar() {
+func (p *proceso) parar() { p.pararEn(plazoParar) }
+
+func (p *proceso) pararEn(plazo time.Duration) {
 	if p.vivo() {
 		pedirFin(p.cmd)
-		t := time.NewTimer(plazoParar)
+		t := time.NewTimer(plazo)
 		defer t.Stop()
 		select {
 		case <-p.fin:

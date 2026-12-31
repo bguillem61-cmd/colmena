@@ -145,15 +145,34 @@ func (s *servidor) paraSeguir(ctx context.Context) (carrera, huella string, paso
 // redactado la que toca, la redactan: así lo que aprende la red llega a la IA que contesta aunque no quede nadie que dé órdenes. Es un ajuste del servidor
 // (--mejoras-solas), y en la moneda definitiva viene apagado.
 
-const (
-	// diasMejora son los DIA que hay para reunir las firmas de una mejora que nadie ha pedido. Si no se consigue, empieza otra ronda y le toca antes a otro puesto.
-	diasMejora = 4
-	// maxCandidatas que se miran de cada puesto: lo que enseña lo escribe él.
-	maxCandidatas = 2
-)
+// diasMejora son los DIA que hay para reunir las firmas de una mejora que nadie ha pedido. Si no se consigue, empieza otra ronda y le toca antes a otro puesto.
+const diasMejora = 4
 
-// solas junta las mejoras que enseñan firmadas los demás puestos y, si no hay ninguna y toca, la que redacta este servidor.
-func (g *gestorSillas) solas(ctx context.Context, vistos [tipos.NumPuestos]acciones.Visto) (l []acciones.Accion, err error) {
+// ronda es una ocasión de reunir las firmas. Los nueve puestos van por turnos, y en cada ronda empieza uno distinto: así no salen nueve mejoras a la vez, y uno que falte solo
+// hace esperar un rato.
+type ronda struct {
+	n                      int64 // cuál es, desde que se aprobó la nota
+	empieza, turno, caduca int64
+}
+
+func rondaDe(aprobada, ahora, dia int64) ronda {
+	n := (ahora - aprobada) / (diasMejora * dia)
+	empieza := aprobada + n*diasMejora*dia
+	return ronda{n, empieza, max(dia/4, 3), empieza + diasMejora*dia}
+}
+
+// lesToca son los puestos, contados desde 0, a los que ya les ha llegado el turno, por orden.
+func (r ronda) lesToca(ahora int64) (l []int) {
+	for i := int64(0); i < tipos.NumPuestos && ahora >= r.empieza+i*r.turno; i++ {
+		l = append(l, int(((i-r.n)%tipos.NumPuestos+tipos.NumPuestos)%tipos.NumPuestos))
+	}
+	return l
+}
+
+// solas son las mejoras que los puestos de este servidor pueden firmar sin que nadie se las permita, por el orden en que tienen que intentarlo. Solo la que escribiría este mismo
+// programa, letra por letra, en el servidor de un puesto al que ya le ha llegado el turno. Así quien la propone no elige ni el motivo, ni la fecha, ni qué más lleva; y un puesto
+// malo no puede enseñar una distinta a cada uno para que nunca se junten seis firmas de la misma.
+func (g *gestorSillas) solas(ctx context.Context, vistos [tipos.NumPuestos]acciones.Visto) ([]acciones.Accion, error) {
 	if !g.s.o.mejorasSolas || g.s.aprendido == nil || g.s.o.red.Perfil.Ensenar.Parte == 0 {
 		return nil, nil
 	}
@@ -161,68 +180,86 @@ func (g *gestorSillas) solas(ctx context.Context, vistos [tipos.NumPuestos]accio
 	if err != nil || n == nil {
 		return nil, err
 	}
-	numero, ahora := g.s.vig.Lista().Siguiente(), int64(0)
-	if ahora, err = g.s.cadena.Ahora(ctx); err != nil {
+	ahora, err := g.s.cadena.Ahora(ctx)
+	if err != nil {
 		return nil, err
 	}
-	for _, v := range vistos {
-		suyas := 0
-		for _, a := range v.Acciones {
-			if x := a.Accion; x != nil && a.Firma != "" && x.Vigencia != nil && x.Vigencia.Numero == numero && x.Caduca.Unix() > ahora && suyas < maxCandidatas {
-				suyas++
-				if !slices.ContainsFunc(l, func(y acciones.Accion) bool { return string(y.Fichero()) == string(x.Fichero()) }) {
-					l = append(l, *x)
-				}
-			}
-		}
+	x, err := g.s.cadena.Aprobado(ctx, notas.Clave(n.Semana))
+	if err != nil || x.Cuando == 0 {
+		return nil, err
 	}
-	if len(l) == 0 {
-		a, err := g.redactarSola(ctx, n, numero, ahora)
-		if err != nil || a == nil {
+	dia, numero := g.s.o.red.Perfil.Dia, g.s.vig.Lista().Siguiente()
+	r := rondaDe(x.Cuando, ahora, dia)
+	if ahora > r.caduca-dia/2 {
+		return nil, nil // ya no da tiempo: en la siguiente
+	}
+	if q, clave := &g.mejora, fmt.Sprint(n.Sha256, " ", numero, " ", r.n); q.clave != clave {
+		q.clave, q.escritas, q.vistas = clave, map[string]*acciones.Accion{}, map[string]time.Time{}
+	}
+	return g.elegir(vistos, r.lesToca(ahora), time.Duration(r.turno)*time.Second, func(i int) (*acciones.Accion, error) {
+		base, si := strings.CutSuffix(g.s.sil.URL(i), fmt.Sprintf("/a%d", i+1))
+		if !si || !g.esMio(i) && !ensenan(vistos, numero, base) {
+			return nil, nil
+		}
+		return g.laDe(ctx, n, numero, r, base)
+	})
+}
+
+func (g *gestorSillas) esMio(i int) bool {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.abiertas[i] != nil
+}
+
+// ensenan dice si algún puesto enseña firmada una vigencia con ese número publicada en esa puerta.
+func ensenan(vistos [tipos.NumPuestos]acciones.Visto, numero int, base string) bool {
+	return slices.ContainsFunc(vistos[:], func(v acciones.Visto) bool {
+		return slices.ContainsFunc(v.Acciones, func(a acciones.Apunte) bool {
+			return a.Firma != "" && a.Accion != nil && a.Accion.Vigencia != nil && a.Accion.Vigencia.Numero == numero && strings.HasPrefix(a.Accion.Vigencia.Direccion, base+"/")
+		})
+	})
+}
+
+// elegir pone primero las que ya enseña firmadas algún puesto. La de este servidor, si le ha llegado el turno, solo si no hay otra, o si las que hay llevan ya un turno entero a la
+// vista: si aquí se pudiera firmar alguna, ya estaría firmada.
+func (g *gestorSillas) elegir(vistos [tipos.NumPuestos]acciones.Visto, turnos []int, turno time.Duration, la func(i int) (*acciones.Accion, error)) (l []acciones.Accion, err error) {
+	var mia *acciones.Accion
+	esperar := false
+	for _, i := range turnos {
+		a, err := la(i)
+		if err != nil {
 			return nil, err
 		}
-		l = append(l, *a)
+		if a == nil {
+			continue
+		}
+		es := string(a.Fichero())
+		if slices.ContainsFunc(vistos[:], func(v acciones.Visto) bool {
+			return slices.ContainsFunc(v.Acciones, func(x acciones.Apunte) bool {
+				return x.Firma != "" && x.Accion != nil && string(x.Accion.Fichero()) == es
+			})
+		}) {
+			if _, ya := g.mejora.vistas[es]; !ya {
+				g.mejora.vistas[es] = time.Now()
+			}
+			esperar = esperar || time.Since(g.mejora.vistas[es]) < turno
+			l = append(l, *a)
+		} else if mia == nil && g.esMio(i) {
+			mia = a
+		}
+	}
+	if mia != nil && !esperar {
+		l = append(l, *mia)
 	}
 	return l, nil
 }
 
-// redactarSola escribe la mejora de una nota si le toca a este servidor. Los nueve puestos van por orden, y en cada ronda empieza otro: así no salen nueve a la vez, y uno
-// que falte solo hace esperar un rato.
-func (g *gestorSillas) redactarSola(ctx context.Context, n *notas.Aprobada, numero int, ahora int64) (*acciones.Accion, error) {
-	s, dia := g.s, g.s.o.red.Perfil.Dia
-	base := ""
-	g.mu.RLock()
-	if len(g.bases) > 0 {
-		base = strings.TrimRight(g.bases[0], "/")
+// laDe es la mejora de una nota que propone en esa ronda el servidor que está en esa dirección. Con lo mismo, sale igual en todos. nil si aquí no se tiene todavía lo aprendido.
+func (g *gestorSillas) laDe(ctx context.Context, n *notas.Aprobada, numero int, r ronda, base string) (*acciones.Accion, error) {
+	if a := g.mejora.escritas[base]; a != nil {
+		return a, nil
 	}
-	mios := []int{}
-	for i, a := range g.abiertas {
-		if a != nil {
-			mios = append(mios, i)
-		}
-	}
-	g.mu.RUnlock()
-	if len(mios) == 0 || base == "" {
-		return nil, nil
-	}
-	x, err := s.cadena.Aprobado(ctx, notas.Clave(n.Semana))
-	if err != nil || x.Cuando == 0 {
-		return nil, err
-	}
-	ronda := (ahora - x.Cuando) / (diasMejora * dia)
-	empieza, turno := x.Cuando+ronda*diasMejora*dia, max(dia/4, 3)
-	orden := tipos.NumPuestos
-	for _, i := range mios {
-		orden = min(orden, (i+int(ronda))%tipos.NumPuestos)
-	}
-	caduca := empieza + diasMejora*dia
-	if ahora < empieza+int64(orden)*turno || ahora > caduca-dia/2 {
-		return nil, nil
-	}
-	clave := fmt.Sprint(n.Sha256, numero, ronda)
-	if g.redactada.clave == clave {
-		return g.redactada.a, nil
-	}
+	s := g.s
 	sabe, err := s.aprendido.Leer(n.Despues)
 	if err != nil {
 		return nil, nil // en cuanto lo tenga la puerta
@@ -232,7 +269,7 @@ func (g *gestorSillas) redactarSola(ctx context.Context, n *notas.Aprobada, nume
 	if err != nil {
 		return nil, fmt.Errorf("no puedo preparar la mejora de la semana %d: %w", n.Semana, err)
 	}
-	v := vigencias.Vigencia{V: 1, Red: strings.ToLower(s.o.red.Contratos.Liquidador), N: numero, Desde: l.PrimerTurno(caduca), Trabajos: m.Trabajos}
+	v := vigencias.Vigencia{V: 1, Red: strings.ToLower(s.o.red.Contratos.Liquidador), N: numero, Desde: l.PrimerTurno(r.caduca), Trabajos: m.Trabajos}
 	sha := sobre.ID(v.Fichero())
 	m.Ficheros[sha] = v.Fichero()
 	p := m.Modelo.Parche
@@ -244,9 +281,9 @@ func (g *gestorSillas) redactarSola(ctx context.Context, n *notas.Aprobada, nume
 		}
 	}
 	a := &acciones.Accion{V: 1, Red: v.Red, Vigencia: &acciones.Vigencia{Numero: numero, Sha256: sha, Direccion: donde + "/" + sha},
-		Motivo: fmt.Sprintf("Lo que aprendió la red hasta la semana %d, según su nota", n.Semana), Caduca: time.Unix(caduca, 0).UTC()}
-	g.redactada.clave, g.redactada.a = clave, a
-	s.reg.Info("lo que ha aprendido la red puede pasar a ser el modelo de todos: propongo el cambio a los demás puestos", "semana", n.Semana, "vigencia", numero, "mejora_milesimas", n.Mejora, "aprendido", n.Despues)
+		Motivo: fmt.Sprintf("Lo que aprendió la red hasta la semana %d, según su nota", n.Semana), Caduca: time.Unix(r.caduca, 0).UTC()}
+	g.mejora.escritas[base] = a
+	s.reg.Info("lo que ha aprendido la red puede pasar a ser el modelo de todos", "semana", n.Semana, "vigencia", numero, "mejora_milesimas", n.Mejora, "aprendido", n.Despues, "lo_propone", base)
 	return a, nil
 }
 

@@ -548,6 +548,92 @@ def test_una_rama_con_fechas_inventadas_no_gana(tmp_path):
         assert not ca.mejor(buena, rama) and ca.mejor(rama, buena)
 
 
+def test_las_ramas_escritas_a_solas_no_las_quieren_los_puestos():
+    """Una cuenta sin trabajo, cinco que inventan, o las que trabajaron el primer día: con una rama escrita después se quedaban la carrera, y lo que se paga por ella."""
+    p = subprocess.run([sys.executable, str(MEJORA.parent / "pruebas/ataques-31/ramas.py")], capture_output=True, text=True, timeout=90)
+    assert p.returncode == 0 and p.stdout.count("se queda con la oficial") == 5, p.stdout + p.stderr
+
+
+def test_copiar_los_aportes_de_otros_no_da_su_apoyo(tmp_path):
+    """Muerta la mesa y elegida otra por casi todos, el que faltaba escribía su rama y metía en ella los aportes de los demás, copiados de la buena: parecía que seguían con él."""
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"espera_larga": 5.0, "nuevas": 99, "desde": 0})
+    conf, k = json.loads((carpeta / "mesa.json").read_text()), [cu.Cuenta.nueva() for _ in range(6)]
+    tronco, paso, _ = cadena_a_mano(conf, mesa)
+    for _ in range(4):
+        paso(k, repasan=True)
+    n = len(tronco.es)
+    buena, p, r = cadena_a_mano(conf, mesa, tronco.hasta(n))
+    r(k[:5], k[0])
+    for _ in range(8):
+        p(k[:5], quien=k[0])
+    mala, p, r = cadena_a_mano(conf, mesa, tronco.hasta(n))
+    r(k[5:], k[5], mandato=99, ms=5000)
+    for e in buena.es[n + 1:]:
+        p(k[5:], quien=k[5], copiados=e.c["aportes"])
+    assert not ca.mejor(buena, mala) and ca.mejor(mala, buena)
+
+
+def test_en_una_carrera_recien_abierta_no_manda_la_mayoria(tmp_path):
+    """Con cinco cuentas en el primer paso, y tres honrados, se la quedaban en el acto."""
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"joven": 6, "espera_larga": 5.0, "nuevas": 99, "desde": 0})
+    conf, k = json.loads((carpeta / "mesa.json").read_text()), [cu.Cuenta.nueva() for _ in range(8)]
+    cad, paso, _ = cadena_a_mano(conf, mesa)
+    for cerrados in range(1, 7):
+        paso(k, repasan=True)
+        otra, _, relevo = cadena_a_mano(conf, mesa, cad.hasta(cerrados))
+        if cerrados < 6:
+            with pytest.raises(cu.Falsa, match="faltan votos"):
+                relevo(k[:5], k[0])
+            relevo(k[:5], k[0], ms=5000)
+        else:
+            relevo(k[:5], k[0])
+        assert otra.es[-1].pocos == (cerrados < 6)
+
+
+def test_una_mesa_encendida_no_deja_el_mando_a_una_minoria(sitio):  # noqa: F811
+    """Sin nadie trabajando la cadena también calla. Una sola cuenta de tres, que lo sabe, se votaba a sí misma, y la mesa que mandaba se lo daba."""
+    malo = cu.Cuenta.nueva()
+    a = sitio.crear(repasar=1.0, relevo={"espera_larga": 3.0})
+    b, x = sitio.mesa("b", de=[a]), sitio.mesa("x", malo, [a])
+    es = sitio.equipos(a, 3, [malo])
+    hasta(lambda: a.mesa.paso >= 5 and len(a.mesa.cad.veteranas()) == 3, "que todos tengan trabajo comprobado", 60)
+    for e in es:
+        e.matar()
+    hasta(lambda: a.mesa.cad.callada(1000 * time.time()) > 3.5 and b.mesa.cad.ultimo == x.mesa.cad.ultimo == a.mesa.cad.ultimo, "que la cadena calle", 30)
+    x.mesa._callada = lambda: 1e9  # la suya hace como que no oye a la que manda
+    x.mesa.recibir_voto(malo.sellar("enjambre/voto", {"v": 1, "carrera": a.mesa.conf["id"], "mandato": 1, "mesa": malo.dir, "anterior": x.mesa.cad.ultimo, "motivo": "calla", "vales": [],
+                                                      "ms": int(time.time() * 1000)}))
+    hasta(lambda: x.mesa.cad.manda == malo.dir, "que se quede el mando en su rama")
+    assert x.mesa.cad.es[-1].pocos
+    x.mesa._anunciarse()
+    time.sleep(4.0)
+    assert a.mesa.mando and b.mesa.cad.manda == a.cuenta.dir
+
+
+def test_a_quien_acaba_de_llegar_no_lo_ata_la_primera_rama_que_ve(tmp_path, monkeypatch):
+    """No dejar una rama de la que uno se separó hace más de treinta apuntes es para lo que ha visto pasar. A un equipo nuevo le enseñaban antes la inventada, y ya no salía de ella."""
+    from enjambre import equipo_cuenta as ec
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"espera_larga": 5.0, "nuevas": 99, "desde": 0})
+    conf, k = json.loads((carpeta / "mesa.json").read_text()), [cu.Cuenta.nueva() for _ in range(4)]
+    tronco, paso, _ = cadena_a_mano(conf, mesa)
+    for _ in range(3):
+        paso(k, repasan=True)
+    buena, p, _ = cadena_a_mano(conf, mesa, tronco.hasta(3))
+    for _ in range(45):
+        p(k)
+    mala, p, r = cadena_a_mano(conf, mesa, tronco.hasta(3))
+    r(k[:1], k[0], ms=5000)
+    for _ in range(39):
+        p(k[:1], quien=k[0])
+    g = ec.Guia(conf, cu.Cuenta.nueva(), [])
+    g.oigo = True
+    for cad in (mala, buena, mala):
+        monkeypatch.setattr(ec.me, "rama", lambda mia, h, *_, cad=cad: (n := ca.comun(mia, cad), cad.es[n:]))
+        g._al_dia({"cuenta": cad.manda})
+        assert g.cad.ultimo == (mala if g.cad.mandato else buena).ultimo
+    assert g.cad.ultimo == buena.ultimo
+
+
 def test_lo_que_no_ensena_no_da_votos(tmp_path):
     """Fallo 13b. Contestar cada ejercicio con una letra: sin gradiente que comparar, los honrados decían que estaba bien, y se quedaba con casi todos los votos."""
     carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"desde": 0, "nuevas": 99}, repasar=0.0)

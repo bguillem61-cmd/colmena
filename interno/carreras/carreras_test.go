@@ -387,6 +387,42 @@ func TestDosRamas(t *testing.T) {
 	}
 }
 
+// Una rama que se separa mucho antes no sustituye nunca a la que ya se tenía, diga lo que diga quien las compara: se puede escribir a solas después. Pero a quien
+// se enteró de todo de golpe, mucho más tarde, la primera que le enseñaron no lo ata: lo decide quien las compara.
+func TestUnaRamaDeHaceMuchoNoVale(t *testing.T) {
+	ctx, a, b := t.Context(), quien("a"), quien("b")
+	for _, caso := range []struct {
+		atras  int
+		cuando time.Duration
+		si     bool
+	}{{maxAtras, 0, true}, {maxAtras + 1, 0, false}, {maxAtras + 1, 2 * time.Hour, false}, {maxAtras + 1, 4 * time.Hour, true}} {
+		atras := caso.atras
+		una := falsa.Nueva(t.TempDir(), fmt.Sprint("una ", atras), quien("mesa"), "")
+		una.Paso(1000, false, []falsa.Aporte{{Quien: a, Fichas: 100, Por: b}})
+		otra := una.Rama(t.TempDir())
+		otra.Paso(1500, false, []falsa.Aporte{{Quien: b, Fichas: 500, Por: a}})
+		for i := range atras {
+			una.Paso(int64(2000+i), false, []falsa.Aporte{{Quien: a, Fichas: 10, Por: b}})
+		}
+		m1, m2 := httptest.NewServer(una), httptest.NewServer(otra)
+		defer m1.Close()
+		defer m2.Close()
+		veces := 0
+		g := guarda(t, &comprobadorFalso{}, func(x *Config) {
+			x.Mesas, x.Mejor = mesas(m1.URL), func(context.Context, string, string, string) (bool, error) { veces++; return true, nil }
+			var pasa atomic.Int64
+			x.Ahora = func() time.Time { return time.UnixMilli(3000 + pasa.Add(1)).Add(caso.cuando) }
+		})
+		g.Paso(ctx)
+		g.c.Mesas = mesas(m2.URL)
+		g.Paso(ctx)
+		u, _ := g.La(una.ID)
+		if cambia := u.Registros.Ultimo() == otra.Ultimo(); cambia != caso.si || veces != map[bool]int{true: 1}[cambia] {
+			t.Errorf("con %d apuntes de más y sabido %v después: cambia %v, y se han comparado %d veces", atras, caso.cuando, cambia, veces)
+		}
+	}
+}
+
 // Lo que ya no necesita nadie se borra, y lo que está por pagar no.
 func TestSeQuitaLoPagado(t *testing.T) {
 	ctx, c := t.Context(), deTresPasos(t, "una")

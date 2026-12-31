@@ -24,14 +24,21 @@ def carrera(sitio):  # noqa: F811
     return a.mesa.dir
 
 
-def test_la_carrera_entera_da_lo_mismo_por_los_dos_caminos(carrera):
+def test_la_carrera_entera_da_lo_mismo_por_los_dos_caminos(carrera, monkeypatch):
     """Con los registros de siempre (historia, repasos y estado) y con la cadena sola salen las mismas unidades, y partiendo el tiempo en dos no se pierde ni se inventa ningún aporte."""
     ls = [l for l in (carrera / "apuntes.jsonl").read_bytes().split(b"\n") if l]
     es = [semana.eslabon(l) for l in ls]
     ultimo, fin = es[-1]["id"], es[-1]["ms"] + 1
     u = semana.ensenado(carrera, ultimo, 0, fin)
     antes = reparto.calcular(carrera, {}, {"epoca": 1, "liquidador": "0x" + "1" * 40, "fondo": "0x" + "2" * 40, "presupuesto": 10**20, "meta": 10**6, "mejora_milesimas": 0})
-    assert u and u == antes["unidades"]
+    # Con la cadena se sabe además qué no se ha podido repasar, y eso no cuenta: lo del último paso, que no llega a sortearse.
+    vistos = {r[0] for e in es for r in e["repasos"]}
+    final = {x["id"] for x in es[-1]["aportes"]}
+    assert final and not final & semana.sin_tocar(semana.ajustes((carrera / "mesa.json").read_bytes()), es)
+    assert u and set(u) == set(antes["unidades"]) and all(n <= antes["unidades"][c] for c, n in u.items()) and (u != antes["unidades"] or final <= vistos)
+    with monkeypatch.context() as m:
+        m.setattr(semana, "sin_tocar", lambda conf, es: {x["id"] for e in es for x in e["aportes"]})
+        assert semana.ensenado(carrera, ultimo, 0, fin) == antes["unidades"]
     medio = es[4]["ms"]
     dentro = lambda a, b: {x["nombre"] for e in es if a <= e["ms"] < b for x in e["aportes"]}
     assert dentro(0, medio) | dentro(medio, fin) == dentro(0, fin) and not dentro(0, medio) & dentro(medio, fin)
@@ -80,6 +87,15 @@ def test_de_donde_puede_seguir_una_carrera():
     import comienzos
     l = comienzos.hechos()
     assert len(l) >= 30 and [x["nombre"] for x in l if comienzos.decide(x) != x["sale"]] == []
+
+
+def test_lo_que_nadie_ha_podido_repasar_no_cuenta():
+    """A qué aportes no les tocó repaso lo dice la propia cadena, en carreras inventadas que cumplen sus reglas. Miles más: python3 premios/pruebas/sorteos.py 5000."""
+    sys.path.append(str(Path(__file__).parent))
+    import sorteos
+    dice = [sorteos.igual(s) for s in range(150)]
+    assert all(bien for bien, _, _ in dice) and sum(n for _, n, _ in dice) > 1000
+    assert set().union(*(p for _, _, p in dice)) == {"azar que tarda", "un voto en contra", "un expulsado", "uno que esperaba y entra", "un repaso que no hace nadie", "nueve seguidos sin que le toque"}
 
 
 def test_dos_ramas(carrera, tmp_path):

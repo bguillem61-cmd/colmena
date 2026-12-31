@@ -230,7 +230,13 @@ class MesaRelevo(ms.Mesa):
         self.por_mirar: list[tuple] = []  # azares publicados que aún no he podido comprobar
         self.sueltos: list[tuple] = []  # aportes que tenía y la cadena buena no trae: se le pasan a la que manda
         self.vista_de, self.vista, self.oido, self.faltan, self.avisado, self.fallos = None, None, (0, 0), {}, 0.0, 0
+        try:
+            self.en_pie = [float(x) for x in json.loads((d / "en_pie.json").read_text(encoding="utf-8"))[:2]]  # desde cuándo estoy en marcha, y la última vez que lo miré
+        except (OSError, ValueError, TypeError):
+            self.en_pie = [time.time()] * 2
+        self.en_pie_guardado = 0.0
         self.viva, self.al_tanto = 0.0, -1e9  # cuándo oí por última vez a la que manda, en hora de reloj de pared; y cuándo iba yo por donde ella
+        self.heredados = 0  # cuántos apuntes tengo solo de oídas
         self.al_cambiar = lambda: None
         self.oigo = False  # en esta vuelta. Para dejar una rama por otra, la mía tiene que estar al día: si no, comparo la otra con lo de hace un rato
         self.copias: dict[str, tuple] = {}  # cuántos apuntes míos tiene cada una de las que me siguen, y cuándo lo dijo
@@ -584,9 +590,16 @@ class MesaRelevo(ms.Mesa):
         hechos, acaba = self._entran(lambda x: x["paso"] == self.paso and x["mv"] >= 0), bool(a["minutos"]) and self.usados + t >= 60 * a["minutos"] or 0 < self.r["hasta"] <= 1000 * time.time()
         if not acaba and self._agotados():
             acaba = self.agotados = True
-        # También se cierra sin nada que juntar si hay algo a la espera: los pasos tienen que correr para que se resuelva, o para ver que ya no queda quien lo compruebe.
-        if acaba or (self.aportes or self.cad.esperan) and ((a["segundos"] and t >= a["segundos"]) or hechos >= a["huecos"]) and not self._falta_copia():
+        # También se cierra sin nada que juntar si hay algo a la espera: los pasos tienen que correr para que se resuelva, o para ver que ya no queda quien lo compruebe. Al final, cuando ya no
+        # entra trabajo, lo que espera son los repasos.
+        if acaba or (self.aportes or self.cad.esperan or self._solo_repasos() and (self.dichos or self.cad.juicios or self.cad.sin_sortear)) and ((a["segundos"] and t >= a["segundos"]) or hechos >= a["huecos"]) and not self._falta_copia():
             self._cerrar(t)
+
+    def _solo_repasos(self) -> bool:
+        """Al final de la carrera ya no se reparte trabajo (`Cadena.solo_repasos`)."""
+        quedan = [60 * self.a["minutos"] - self.usados - (time.monotonic() - self.abierto)] if self.a["minutos"] and self.abierto is not None else []
+        quedan += [self.r["hasta"] / 1000 - time.time()] if self.r["hasta"] else []
+        return self.cad.solo_repasos(min(quedan, default=None))
 
     def _entran(self, cuales=lambda x: True) -> int:
         """Ejercicios de los aportes que llevaría el apunte de este paso si se cerrara ahora."""
@@ -770,7 +783,7 @@ class MesaRelevo(ms.Mesa):
             self.ojo.wait_for(lambda: self.parar.is_set() or not self._falta_copia(), self.r["copia"])
             self._solo_si_mando()
             cuantos = min(cuantos, self._tope(nombre) - self._pendientes(nombre))
-            r = super().pedir_huecos(nombre, max(0, min(cuantos, self.r["de_prueba"]) if self._vista()[0].a_prueba(nombre) else cuantos))
+            r = super().pedir_huecos(nombre, 0 if self._solo_repasos() else max(0, min(cuantos, self.r["de_prueba"]) if self._vista()[0].a_prueba(nombre) else cuantos))
             if self.r["hasta"] and not r["fin"]:
                 r["quedan"] = max(0.0, min(math.inf if r.get("quedan") is None else r["quedan"], self.r["hasta"] / 1000 - time.time()))
             if r["huecos"]:
@@ -887,7 +900,7 @@ class MesaRelevo(ms.Mesa):
             ms = max([int(time.time() * 1000), self.cad.ms, *(v["ms"] for _, v, _ in mios if v["ms"] < 1000 * (time.time() + ADELANTO))])
             mios = [(q, v, s) for q, v, s in mios if v["ms"] <= ms]
             vale = self.cad.basta([(q, v) for q, v, _ in mios], self.cuenta.dir, mandato, ms)
-            if vale == "muchos" or vale and self._callada() >= self.r["espera_larga"]:
+            if vale == "muchos" or vale and self._callada() >= self.cad.larga:
                 self._tomar([s for *_, s in mios], mandato, str(mios[-1][1].get("motivo", ""))[:80])
 
     def _apuntar_queja(self, s: dict, guardar=True) -> bool:
@@ -966,6 +979,7 @@ class MesaRelevo(ms.Mesa):
 
     def mirar(self) -> None:
         """Una vuelta: por dónde va cada una de las demás, anunciarse, copiar lo que falte y ver si hay una rama mejor. Cada cosa, por separado: lo que falle con una no estorba a lo demás."""
+        self._seguir_en_pie()
         urls = dict.fromkeys([*filter(None, [self.mesas.url(self.cad.manda)]), *self.mesas.urls()])  # a la que manda, siempre; a las que fallan, de vez en cuando
         hs = [h for h in self.mesas.cabezas([u for u in urls if u != self.url], min(3.0, max(0.5, self.r["calla"] / 5))) if h["cuenta"] != self.cuenta.dir]
         self.oigo = any(h["cuenta"] == self.cad.manda for h in hs)
@@ -1050,13 +1064,29 @@ class MesaRelevo(ms.Mesa):
             otra = self.cad.hasta(k)
         for e in es:
             otra.comprobar(e)
+            self._creible(e, otra.manda)
             otra.sumar(e)
-        if len(self.cad.es) - k > self.r["ventana"]:
+        if len(self.cad.es) - max(k, self.heredados) > self.r["ventana"]:
             if ("otra rama", h["cuenta"]) not in self.vistos:
                 self.vistos.add(("otra rama", h["cuenta"]))
                 print(f"{h['url']} sigue otra rama desde el paso {otra.hasta(k).paso}, hace demasiado para pasarse sola a ella: decide quien lleva esta mesa", flush=True)
         elif ca.mejor(self.cad, otra) and len(self.cad.es) == n and (self.mando or self.oigo or time.monotonic() - self.al_tanto > self.r["calla"]):  # si no, a la siguiente vuelta
             self._cambiar(k, es, h)
+
+    def _creible(self, e: ca.Apunte, mandaba: str) -> None:
+        """Un relevo que votan pocos alega que la que mandaba ha callado un buen rato. Si sé que no, no lo sigo: porque la he oído, o porque era yo y seguía en pie. Una mesa no deja el mando porque
+        no haya nadie trabajando."""
+        t, ahora = e.c["ms"] / 1000 - self.cad.larga / 2, time.time()
+        if e.pocos and (self.en_pie[0] < t if mandaba == self.cuenta.dir else self.viva > t and ahora - self.viva < 2 * self.cad.larga):
+            raise Paciencia("un relevo que votan pocos, y sé que la que mandaba seguía ahí")
+
+    def _seguir_en_pie(self) -> None:
+        """Apunta que sigo en marcha. Apagarme un momento no es haber callado; un rato largo, o que se duerma el ordenador, sí."""
+        ahora, (desde, hasta) = time.time(), self.en_pie
+        self.en_pie = [desde if 0 <= ahora - hasta < self.cad.larga / 2 else ahora, ahora]
+        if ahora - self.en_pie_guardado > min(60.0, self.cad.larga / 10):
+            self.en_pie_guardado = ahora
+            fo.guardar_json(self.dir / "en_pie.json", self.en_pie)
 
     def _copiada(self, quien: str, n: int) -> None:
         with self.ojo:
@@ -1101,8 +1131,7 @@ class MesaRelevo(ms.Mesa):
                 raise Paciencia(f"no sigo a una mesa que {self.probadas[self.cad.mandato]}")
             with self.ojo:
                 self.cad.comprobar(e)  # antes de bajar nada
-                if e.pocos and self.viva > e.c["ms"] / 1000 - self.r["espera_larga"] / 2 and time.time() - self.viva < 2 * self.r["espera_larga"]:
-                    raise Paciencia("un relevo que votan pocos, y yo sí he oído a la que manda")
+                self._creible(e, self.cad.manda)
             self._traer(e, h)
             try:
                 self._seguir(e)
@@ -1110,6 +1139,7 @@ class MesaRelevo(ms.Mesa):
                 if not self._bajar(str(x), self.dir / "aportes" / "cambios" / str(x), [h["url"], *self.mesas.urls({self.url})]):
                     raise
                 self._seguir(e)
+            self.heredados = self.cad.de_oidas(len(self.cad.es) - 1, self.heredados)
             self.faltan.pop(e.id, None)
             print(f"RELEVO: manda {e.quien}, mandato {e.c['mandato']}, desde el paso {self.paso}" if e.tipo == "relevo" else
                   f"paso {e.c['paso']} rehecho, y cuadra: {len(e.c['aportes'])} aportes, huella {e.c['huella'][:12]}", flush=True)

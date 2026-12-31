@@ -45,7 +45,7 @@ def carreras(n, base):
         try:
             conf, es = s.cadena(c, k["ultimo"])
             suyos = {x["nombre"].removesuffix(".sobre") + ".json" for e in es if k["desde"] <= e["ms"] < k["hasta"] for x in e["aportes"] + e["esperan"]}
-            r = {"receta": conf["receta"], "abrio": es[0]["quien"] if es and es[0]["paso"] else "", "escritos": sorted(suyos),
+            r = {"receta": conf["receta"], "abrio": es[0]["quien"] if es and es[0]["paso"] else "", "escritos": sorted(suyos), "sin_tocar": sorted(s.sin_tocar(conf, es)),
                  "unidades": s.ensenado(c, k["ultimo"], k["desde"], k["hasta"], k["malas"], lambda x: x in k["no_cobran"])}
         except (ValueError, OSError) as e:
             r = {"error": str(e)}

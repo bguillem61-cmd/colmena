@@ -495,8 +495,9 @@ func ligeroCon(ctx context.Context, datos string, avisa func(hechos, total int64
 // usosLigeros son las cosas que se lanzan con el Python ligero. Con --help no hacen nada, pero abren todo su código.
 var usosLigeros = [][]string{{"enjambre.mesa", "seguir"}, {"enjambre.cadena", "comprobar"}, {"abierto.decidir_grande"}, {"enjambre.encontrar"}}
 
-// Probar baja el Python ligero y mira que todo lo que se lanza con él arranque en este ordenador, sin tarjeta y sin red.
-func Probar(ctx context.Context, datos string, avisa func(hechos, total int64)) error {
+// Probar baja el Python ligero y mira que todo lo que se lanza con él arranque en este ordenador, sin tarjeta y sin red. ficha es la del modelo grande: con ella
+// se prepara una carrera de verdad, con pocos ejercicios, y tiene que ser de las que paga la red.
+func Probar(ctx context.Context, datos string, ficha []byte, avisa func(hechos, total int64)) error {
 	python, codigo, err := ligeroCon(ctx, datos, avisa, nil)
 	if err != nil {
 		return err
@@ -512,8 +513,28 @@ func Probar(ctx context.Context, datos string, avisa func(hechos, total int64)) 
 	if err != nil || !strings.HasPrefix(s, "BIEN "+Carpeta(datos)) {
 		return fmt.Errorf("el Python del programa no funciona aquí: %w. %s", err, cola([]byte(s), 600))
 	}
+	d, err := os.MkdirTemp("", "carrera-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(d)
+	receta, err := RecetaDeSerie()
+	if err != nil {
+		return err
+	}
+	c := ConfigMesa{Datos: d, Firmante: nadie{}, Dice: func(string) {}, Serie: &DeSerie{Fichas: [][]byte{ficha}, Receta: receta, Exige: true, Ejercicios: 900,
+		Azar: func(context.Context) (uint64, []byte, error) { return 1, make([]byte, 32), nil }}}
+	if err := c.abrir(ctx, python, codigo, filepath.Join(CarpetaMesas(d), carpetaPropia)); err != nil {
+		return fmt.Errorf("aquí no se puede abrir una carrera: %w", err)
+	}
 	return nil
 }
+
+// nadie es quien abre una carrera de prueba: no firma.
+type nadie struct{}
+
+func (nadie) Cuenta() string                     { return "0x" + strings.Repeat("0", 40) }
+func (nadie) FirmarTexto(string) (string, error) { return "", errors.New("de prueba") }
 
 // Borrar quita todo lo que se ha bajado para enseñar. El modelo grande también se usa para contestar: solo se quita si conModelo.
 func Borrar(datos string, conModelo bool) (int64, error) {

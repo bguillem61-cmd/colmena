@@ -57,8 +57,10 @@ def ajustes(b: bytes) -> dict:
     pide(all(type(a.get(k)) is int and 0 < a[k] < 2**31 for k in ("respuestas", "max_fichas")), "los ajustes no dicen el tamaño de un ejercicio")
     pide(es_sha(c.get("manifiesto")) and es_sha(c.get("banco")) and all(not c.get(k) or es_sha(c[k]) for k in ("parte_de", "sigue_a", "huella")), "falta un sha256 en los ajustes")
     pide(not c.get("sigue_a") or c.get("parte_de") and c.get("huella"), "una carrera que sigue a otra dice de qué fichero parte y con qué huella")
+    r = [a.get("repasar", 0), a.get("repasar_cada", 0), a.get("atraso", 0), c["relevo"].get("repaso_plazo", 8)]
+    pide(all(type(x) in (int, float) and x >= 0 for x in r), "no se entiende cuánto se repasa")
     igual = sin(c, APARTE) | {"ajustes": sin(a, APARTE_AJUSTES), "relevo": sin(c["relevo"], APARTE_RELEVO)}
-    return c | {"receta": huella(igual)}
+    return c | {"receta": huella(igual), "repasa": 1 / r[1] if r[1] else r[0], "vence": int(r[2] + r[3])}
 
 
 def eslabon(linea: bytes) -> dict:
@@ -72,15 +74,17 @@ def eslabon(linea: bytes) -> dict:
         pide(type(c["ms"]) is int and 0 <= c["ms"] < 2**63 and es_sha(c["anterior"]), "un apunte no se entiende")
         if not r["paso"]:
             return r
-        r["fin"], r["huella"] = c.get("fin") is True, c.get("huella")
+        r["fin"], r["huella"], r["ronda"], r["azar"] = c.get("fin") is True, c.get("huella"), c["ronda"], c["azar"]
+        pide(natural(c["ronda"], 63) and type(c["azar"]) is list and all(type(x) is list and len(x) == 2 and natural(x[0], 63) and es_sha(x[1]) for x in c["azar"]), "un sorteo no se entiende")
         for de, a in (("aportes", "aportes"), ("espera", "esperan")):
             pide(type(c[de]) is list, "un apunte no se entiende")
             for x in c[de]:
                 m = APORTE.fullmatch(x["nombre"])
-                pide(m and m[1] == x["cuenta"] and es_sha(x["id"]) and es_sha(x["resp"]), "lo que dice de un aporte no se entiende")
+                pide(m and m[1] == x["cuenta"] and es_sha(x["id"]) and es_sha(x["resp"]) and natural(x["paso"]) and natural(x["utiles"]), "lo que dice de un aporte no se entiende")
                 w = [x["peso"], x["factor"]] if de == "aportes" else [0, 0]
                 pide(all(type(y) in (int, float) and abs(y) <= sys.float_info.max for y in w), "un peso no se entiende")
-                r[a].append({"id": x["id"], "nombre": x["nombre"], "cuenta": m[1], "llega": int(m[2]), "resp": x["resp"], "pesa": min(w) > 0})
+                r[a].append({"id": x["id"], "nombre": x["nombre"], "cuenta": m[1], "llega": int(m[2]), "resp": x["resp"], "pesa": min(w) > 0,
+                             "paso": x["paso"], "utiles": x["utiles"], "raro": de == "aportes" and (w[1] < w[0] or not w[0])})
         pide(type(c["repasos"]) is type(c["fuera"]) is list, "un apunte no se entiende")
         for x in c["repasos"]:
             pide(es_sha(x["de"]) and cuenta_buena(x["por"]), "un repaso no se entiende")
@@ -91,6 +95,10 @@ def eslabon(linea: bytes) -> dict:
         return r
     except (KeyError, TypeError, AttributeError) as e:
         raise NoVale(f"un apunte no se entiende: {type(e).__name__}") from None
+
+
+def natural(x, bits=31) -> bool:
+    return type(x) is int and 0 <= x < 1 << bits
 
 
 def cuenta_buena(x) -> bool:
@@ -114,6 +122,54 @@ def cadena(carpeta, ultimo: str) -> tuple[dict, list[dict]]:
     raise NoVale("en esa cadena no está el último apunte de las cuentas")
 
 
+def sin_tocar(conf: dict, es: list[dict]) -> set[str]:
+    """Los aportes que cuentan sin que los haya repasado nadie: los que ya entraron en un sorteo de la cadena y no les tocó. Lo del final, que no llega a sortearse, y lo que tocaba repasar y
+    no repasó nadie, no: se pagaría lo que nadie ha podido mirar. Es el sorteo de enjambre/cadena.py, con lo justo para esto."""
+    urna, abiertos, limpias, seguidos, fuera, esperan, salvados, paso = [], {}, set(), {}, set(), set(), set(), 0
+    for e in (e for e in es if e["paso"]):
+        for ronda, azar in e["azar"]:
+            while urna and urna[0][0] == ronda:
+                _, x, siempre = urna.pop(0)
+                i, q = x["id"], x["cuenta"]
+                if q in fuera or i in abiertos:
+                    continue
+                primero = q not in limpias and q not in {j["cuenta"] for j in abiertos.values()}
+                numero = int(hashlib.sha256(f"rv1/enjambre/suerte\n{azar}\nrepaso\n{i}".encode()).hexdigest()[:13], 16)
+                if siempre or primero or seguidos.get(q, 0) >= 9 or numero < conf["repasa"] * 2**52:
+                    abiertos[i], seguidos[q] = {"cuenta": q, "paso": x["paso"], "dicen": {}}, 0
+                    salvados.discard(i)
+                else:
+                    seguidos[q] = seguidos.get(q, 0) + 1
+                    salvados.add(i)
+        for de, por, bien, _ in e["repasos"]:
+            if j := abiertos.get(de):
+                j["dicen"][por] = bien
+                en_contra = list(j["dicen"].values()).count(False)
+                if en_contra == 1 and len(j["dicen"]) < 3:
+                    continue  # falta quien desempate
+                del abiertos[de]
+                if en_contra < 2:
+                    limpias.add(j["cuenta"])
+        fuera |= set(e["fuera"])
+        abiertos = {i: j for i, j in abiertos.items() if j["cuenta"] not in fuera}
+        for x in e["aportes"]:
+            esperaba = x["id"] in esperan  # si esperaba, ya entró en el sorteo cuando llegó
+            esperan.discard(x["id"])
+            if conf["repasa"] and x["utiles"] and (not esperaba or x["raro"]):
+                urna.append((e["ronda"], x, x["raro"]))
+        for x in e["esperan"]:
+            if x["utiles"]:
+                esperan.add(x["id"])
+                if conf["repasa"]:
+                    urna.append((e["ronda"], x, False))
+        paso += 1
+        for i, j in list(abiertos.items()):
+            if j["paso"] < paso - conf["vence"]:
+                limpias.discard(j["cuenta"])
+                del abiertos[i]
+    return salvados
+
+
 def ensenado(carpeta, ultimo: str, desde: int, hasta: int, malas=(), no_cobra=lambda c: False) -> dict[str, int]:
     """{cuenta: unidades} de los pasos con desde <= ms < hasta. `malas`: nombres de los aportes con una nota que no es la del corrector."""
     conf, es = cadena(carpeta, ultimo)
@@ -122,13 +178,13 @@ def ensenado(carpeta, ultimo: str, desde: int, hasta: int, malas=(), no_cobra=la
     votos: dict[str, list] = {}
     for de, por, bien, iguales in (r for e in es for r in e["repasos"]):
         votos.setdefault(de, []).append((por, bien, iguales))
-    aportes, ya, huecos, vistas = [], set(), set(), set()
+    aportes, ya, huecos, vistas, libres = [], set(), set(), set(), sin_tocar(conf, es)
     for x in sorted((x for e in semana for x in e["aportes"] if x["pesa"]), key=lambda x: (x["llega"], x["nombre"])):
         if x["resp"] in ya:
             continue
         ya.add(x["resp"])
         dicen = [(bien, iguales) for por, bien, iguales in votos.get(x["id"], []) if por != x["cuenta"] and por not in fuera]
-        if x["cuenta"] in fuera or no_cobra(x["cuenta"]) or not all(b for b, _ in dicen):
+        if x["cuenta"] in fuera or no_cobra(x["cuenta"]) or not all(b for b, _ in dicen) or not dicen and x["id"] not in libres:
             continue
         f = Path(carpeta) / "respuestas" / (x["nombre"].removesuffix(".sobre") + ".json")
         z = f.with_name(f.name + ".gz")  # un puesto lo guarda comprimido

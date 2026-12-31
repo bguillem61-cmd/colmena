@@ -31,7 +31,7 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 	}
 	local := r.Red.Perfil.Nombre == "local"
 	dia := time.Duration(r.Red.Perfil.Dia) * time.Second
-	return carreras.Nueva(carreras.Config{Dir: filepath.Join(s.carpetaRed(), "carreras"), Local: local, Interesa: asiento.Interesa(r), Cobra: asiento.Cobra(r), HTTP: enlace.NuevoHTTP(local),
+	return carreras.Nueva(carreras.Config{Dir: filepath.Join(s.carpetaRed(), "carreras"), Local: local, Interesa: asiento.Interesa(r), Reservada: asiento.Reservada(r), Dia: dia, Cobra: asiento.Cobra(r), HTTP: enlace.NuevoHTTP(local),
 		Mesas: s.mesas, Puestos: func() (l []string) {
 			for i := range tipos.NumPuestos {
 				if !s.gestor.lleva(i) { // los de este servidor ya la comparten
@@ -53,8 +53,13 @@ func (s *servidor) mesas(context.Context) []string {
 }
 
 func (s *servidor) entornoPython(ctx context.Context) (carreras.Entorno, error) {
-	return entornoPython(ctx, s.o.red, s.carpetaRed(), s.traer)
+	e, err := entornoPython(ctx, s.o.red, s.carpetaRed(), s.traer)
+	e.Azares = s.azares // uno para todos los puestos de este servidor
+	return e, err
 }
+
+// ficheroAzares guarda las rondas de azar público que ya se han pedido para comprobar carreras.
+const ficheroAzares = "azar-de-carreras.json"
 
 // entornoPython da con qué se comprueban los registros de una carrera y la nota de una semana. En carpeta se queda lo que haya que bajar.
 func entornoPython(ctx context.Context, red perfil.Red, carpeta string, traer vigencias.Traer) (e carreras.Entorno, err error) {
@@ -68,6 +73,11 @@ func entornoPython(ctx context.Context, red perfil.Red, carpeta string, traer vi
 		e.Corrector, e.Vocabulario = os.Getenv("RED_CORRECTOR"), os.Getenv("RED_VOCABULARIO")
 		e.Rutas = filepath.SplitList(os.Getenv("RED_PYTHONPATH"))
 	}
+	fuente, err := enlace.AbrirAzar(red)
+	if err != nil {
+		return e, err
+	}
+	e.Azares = &carreras.Azares{Fuente: fuente, Fichero: filepath.Join(carpeta, ficheroAzares)}
 	if sha := red.Perfil.Ensenar.Vocabulario; sha != "" {
 		e.Vocabulario, err = vocabulario(ctx, sha, carpeta, traer)
 	}

@@ -145,7 +145,8 @@ def probar(x: Prueba, minutos: float) -> int:
     aj = er.AJUSTES | {"minutos": minutos, "equipos_al_empezar": 2}
     ops = [y for n, v in aj.items() for y in ("--" + n.replace("_", "-"), str(v))]
     subprocess.run(["rm", "-rf", datos["puesto"] / "mesas"], check=True)  # el Python bajado sí vale de una vez para otra
-    x.lanza("puesto", "mesa", "--abrir", "--datos", datos["puesto"], "--puesto", 4, "--claves", llaves, "--url", u1, "--si", "--", "--config", d / "base" / "config.json", "--manifiesto", d / "man.json",
+    (d / "poco-disco.json").write_text('{"Disco": 1}')  # con el Python del programa, pero el modelo es minúsculo: no pide los 20 GB libres de los de verdad
+    x.lanza("puesto", "mesa", "--abrir", "--prueba", d / "poco-disco.json", "--datos", datos["puesto"], "--puesto", 4, "--claves", llaves, "--url", u1, "--si", "--", "--config", d / "base" / "config.json", "--manifiesto", d / "man.json",
             "--banco", d / "banco.jsonl", "--lista", d / "lista.jsonl", "--azar", AZAR, "--nombre", "enana", "--relevo", json.dumps(er.RELEVO), *ops)
     x.hasta("la mesa del puesto está abierta", lambda: mira(u1), 300, ["puesto"])
     x.dice(f"abierta la carrera por el puesto 4, {puesto}")

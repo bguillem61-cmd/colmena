@@ -70,7 +70,38 @@ func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigenci
 	if !con.Solo {
 		return nil
 	}
-	return mejoras.SoloEso(ctx, con.Traer, l.Ultima(), v)
+	if err := mejoras.SoloEso(ctx, con.Traer, l.Ultima(), v); err != nil {
+		return err
+	}
+	return pararon(ctx, con, v.N, nuevo.Parche.Sigue())
+}
+
+// ErrParada: tres puestos ya vetaron sumar eso mismo al modelo.
+var ErrParada = errors.New("tres puestos ya pararon esta mejora: solo vuelve si la permite una persona")
+
+// pararon mira si alguna de las vigencias vetadas sumaba al modelo eso mismo, aunque fuera con otra fecha o publicada en otro sitio.
+func pararon(ctx context.Context, con Config, numero int, sabe string) error {
+	for _, p := range con.Paradas {
+		b, err := vigencias.Pedir(ctx, con.Traer, p.Sha256, "")
+		if err != nil {
+			b, err = vigencias.Pedir(ctx, con.Traer, p.Sha256, p.Direccion)
+		}
+		var v vigencias.Vigencia
+		if err == nil {
+			v, err = vigencias.Leer(b)
+		}
+		var m tipos.Manifiesto
+		if err == nil {
+			m, _, err = mejoras.Ficha(ctx, con.Traer, v)
+		}
+		if err != nil && p.Numero >= numero { // en la duda, que decida una persona
+			return fmt.Errorf("tres puestos vetaron hace poco un cambio de modelo, y no consigo ver si era este: %w", err)
+		}
+		if err == nil && m.Parche.Sigue() == sabe {
+			return ErrParada
+		}
+	}
+	return nil
 }
 
 // NotaDe busca la última nota aprobada que cumpla algo.

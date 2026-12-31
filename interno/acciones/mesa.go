@@ -72,6 +72,8 @@ type Config struct {
 	// Solo: no lo ha permitido ninguna persona. Entonces de una mejora se exige todo: también que este puesto tenga comprobados los registros de su carrera y que no
 	// cambie nada más.
 	Solo bool
+	// Paradas son las vigencias que ya vetaron tres puestos. Lo que sumaban al modelo no se vuelve a firmar con Solo: si alguien lo paró, que lo permita alguien.
+	Paradas []Vigencia
 	// AunqueNoCumpla: la persona que lleva el puesto sabe que esa mejora no cumple lo que se les pide, y la quiere igual. Lo demás se comprueba.
 	AunqueNoCumpla bool
 }
@@ -357,6 +359,9 @@ func revisar(ctx context.Context, con Config, a Accion) error {
 	if err != nil {
 		return err
 	}
+	if con.Solo && a.TrasVeto {
+		return errors.New("confirmar algo que ya se vetó lo tiene que permitir una persona")
+	}
 	if c.Caduca > ahora+DiasParaFirmar*red.Perfil.Dia {
 		return fmt.Errorf("caduca demasiado tarde: una firma no debe valer más de %s", Dias(red.Perfil, DiasParaFirmar))
 	}
@@ -540,6 +545,13 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 	}
 	solo := m.c
 	solo.Solo, solo.AunqueNoCumpla = true, false
+	for _, a := range anunciadas {
+		if a.Estado(ahora, m.c.Red.Perfil.Dia) == cadena.AccionVetada {
+			if n, donde, es := mejoras.DeAccion(m.c.Red, a.Accion); es {
+				solo.Paradas = append(solo.Paradas, Vigencia{n, donde.Sha256, donde.Direccion})
+			}
+		}
+	}
 	for _, a := range d.Solas {
 		c, id, err := a.ParaElContrato(m.c.Red)
 		if k := Texto(id); err != nil || a.Vigencia == nil || conocidas[k] || ahora > c.Caduca || d.veta(k) || slices.ContainsFunc(anunciadas, func(x cadena.Anuncio) bool { return x.ID == id }) || !m.toca(k) {

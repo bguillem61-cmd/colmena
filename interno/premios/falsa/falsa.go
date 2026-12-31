@@ -68,7 +68,7 @@ func dir(k *ecdsa.PrivateKey) string { return sobre.Dir(crypto.PubkeyToAddress(k
 func Nueva(donde, nombre string, abre *ecdsa.PrivateKey, parteDe string) *Carrera {
 	man, banco := []byte(`{"modelo":{}}`), []byte(`{"id":"ej-1"}`+"\n")
 	conf := mapa{"nombre": nombre, "azar": strings.Repeat("ab", 32), "banco": sobre.ID(banco), "manifiesto": sobre.ID(man), "ejercicios": 1, "origen": "pruebas", "carreras": []string{}, "extras": mapa{}, "formas": mapa{"a": []int{1}},
-		"ajustes": mapa{"respuestas": 2, "max_fichas": 1 << 20, "minutos": 5}, "relevo": mapa{"primera": dir(abre), "desde": 1}}
+		"ajustes": mapa{"respuestas": 2, "max_fichas": 1 << 20, "minutos": 5, "repasar_cada": 1 << 40, "atraso": 3}, "relevo": mapa{"primera": dir(abre), "desde": 1}}
 	if parteDe != "" {
 		conf["parte_de"] = parteDe
 	}
@@ -160,8 +160,13 @@ func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.Priv
 	for _, k := range echa {
 		fs = append(fs, dir(k))
 	}
+	azar := []any{} // el de lo que entró en el paso anterior
+	if c.paso > 0 {
+		azar = append(azar, []any{c.paso - 1, sobre.ID(fmt.Appendf(nil, "azar %d", c.paso))})
+	}
 	c.paso++
 	return c.apuntar("enjambre/paso", c.manda, mapa{"v": 1, "carrera": c.ID, "mandato": 0, "paso": c.paso - 1, "anterior": c.ultimo(), "ms": ms, "repasos": rs, "fuera": fs, "aportes": xs, "espera": []any{}, "fin": fin,
+		"ronda": c.paso - 1, "azar": azar,
 		"huella": sobre.ID(fmt.Appendf(nil, "%s hasta %d", c.ID, c.paso))}), nombres
 }
 

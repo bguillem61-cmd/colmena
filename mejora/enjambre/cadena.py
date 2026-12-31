@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import itertools
+import math
 import re
 import threading
 import time
@@ -33,6 +35,7 @@ AJUSTES = {
     "azar": "drand",
     # Segundos sin noticias de la que manda para votar a otra, lo que se espera a la votada antes de votar otra vez, y lo que hay que esperar para que, si con
     # el apagón se ha ido más de la mitad del trabajo, valga la mayoría de los que siguen.
+    # Nunca menos de lo que duran tres pasos (`Cadena.larga`): entre uno y otro la cadena también calla.
     "calla": 30.0, "turno": 10.0, "espera_larga": 300.0,
     # Al cerrar un paso, lo que espera la que manda a que otra mesa lo tenga antes de repartir trabajo del siguiente y de cerrarlo. Así, si se apaga justo
     # entonces, lo que están haciendo los equipos le sirve a la que venga. Si nadie la sigue, no espera.
@@ -54,6 +57,8 @@ AJUSTES = {
 VOTO_VALE = 3  # apuntes que pueden añadirse entre lo que conocía quien vota y el relevo: la que manda puede seguir cerrando pasos mientras se la releva
 SEGUIDOS = 9  # como mucho, aportes seguidos de una cuenta sin repasar: es lo que admite el reparto de premios (nueve veces lo repasado)
 RELOJ = 5.0  # segundos que puede ir por delante la hora de un relevo votado por menos de la mitad: el silencio que alega tiene que haber pasado de verdad
+JOVEN = 10  # pasos que lleva una carrera cuando la mayoría empieza a valer (`basta`). En las pruebas, que duran un minuto, se pone otro en los ajustes: `joven`
+FINAL = 3  # pasos del final de una carrera con hora de acabar en los que ya no se reparte trabajo, solo repasos
 PROPIOS, SUYOS = 1 << 15, 32  # desde qué número de hueco van los que se coge cada cual, y cuántos le tocan en cada paso
 GENESIS = 1692803367  # de drand; el azar de mentira cuenta igual
 
@@ -94,6 +99,10 @@ def propios(carrera: str, cuenta: str, paso: int) -> range:
 # --- El azar público ---
 
 
+class Faltan(Exception):
+    """Para dar por buena una cadena hace falta el azar de estas rondas."""
+
+
 class Azar:
     """Rondas numeradas que nadie conoce antes de su hora. `valor` contesta None mientras no se sepa: entonces no hay sorteo, nunca uno más débil."""
 
@@ -120,6 +129,16 @@ class Azar:
             self.pidiendo[ronda] = float("inf")
             threading.Thread(target=self._drand, args=(ronda,), daemon=True).start()
         return self.memo.get(ronda)
+
+    def comparar(self, es: list[Apunte], sabidas: dict[str, str]) -> None:
+        """El azar que publican esos apuntes, ¿es el que salió? `sabidas`: {ronda: azar} de drand, comprobadas por quien llama. Lanza Faltan con las que no estén, todas de una vez, o Falsa si una no
+        es: con un azar a su gusto, quien escribe una rama a solas elige qué se repasa y quién."""
+        dicen = [(ronda, v) for e in es if e.tipo == "paso" for ronda, v in e.c["azar"]]
+        son = {ronda: sabidas.get(str(ronda)) if self.que == "drand" else self.valor(ronda) for ronda, _ in dicen}
+        if self.que == "drand" and (faltan := sorted(r for r, v in son.items() if not v)):
+            raise Faltan(faltan)
+        for ronda, v in dicen:
+            pide(son[ronda] == v, f"el azar de la ronda {ronda} no es el que salió")
 
     def _drand(self, ronda: int) -> None:
         import json
@@ -301,15 +320,16 @@ class Cadena:
     def repasa(self) -> float:
         return 1 / self.a["repasar_cada"] if self.a.get("repasar_cada") else self.a["repasar"]
 
-    def pesos(self) -> dict[str, int]:
-        """Lo que vale el voto de cada cuenta: los ejercicios suyos de los últimos pasos que enseñan algo, y como mucho diez veces lo que otros le han rehecho y estaba bien. Es la regla de
-        los premios: ni los huecos que uno dice, ni lo que nadie ha comprobado, dan el mando."""
-        vivas = {c: q for c, q in self.cuentas.items() if not q["fuera"]}
-        hizo = {c: sum(n for _, n in q["hizo"]) for c, q in vivas.items()}
-        v = {c: min(n, (1 + SEGUIDOS) * vivas[c]["bien"]) for c, n in hizo.items()}
-        if not any(v.values()):  # muy al principio no tiene nadie nada comprobado: cuenta lo hecho, pero poco
-            v = {c: min(n, self.r["de_prueba"]) for c, n in hizo.items()}
+    def comprobados(self) -> dict[str, int]:
+        """Los ejercicios de cada cuenta en los últimos pasos que enseñan algo, y como mucho diez veces lo que otros le han rehecho y estaba bien. Es la regla de los premios: ni los huecos que
+        uno dice, ni lo que nadie ha comprobado, dan el mando."""
+        v = {c: min(sum(n for _, n in q["hizo"]), (1 + SEGUIDOS) * q["bien"]) for c, q in self.cuentas.items() if not q["fuera"]}
         return {c: n for c, n in v.items() if n}
+
+    def pesos(self) -> dict[str, int]:
+        """Lo que vale el voto de cada cuenta. Muy al principio no tiene nadie nada comprobado: cuenta lo hecho, pero poco, y con eso no se le quita el mando a quien sigue ahí (`basta`)."""
+        hizo = {c: sum(n for _, n in q["hizo"]) for c, q in self.cuentas.items() if not q["fuera"]}
+        return self.comprobados() or {c: min(n, self.r["de_prueba"]) for c, n in hizo.items() if n}
 
     # --- Los repasos: los decide el azar que sale después de cerrar el paso, no la mesa ---
 
@@ -451,6 +471,13 @@ class Cadena:
         """¿Se han hecho de verdad al menos la mitad de los ejercicios? Si no, aunque se hayan repartido todos, se da otra vuelta."""
         return 2 * (self.hechos + mas) >= self.conf["ejercicios"]
 
+    def solo_repasos(self, quedan: float | None) -> bool:
+        """¿Es ya tan tarde que no se reparte más trabajo? `quedan`: los segundos que le quedan a la carrera, si tiene hora de acabar. A lo que entrara ahora no le daría tiempo a salir en un
+        sorteo y a que alguien lo repasara, y lo que no se ha podido repasar no se paga. En una carrera tan corta que esto se llevaría buena parte, se reparte hasta el final."""
+        s, desde, hasta = self.a["segundos"], self.r["desde"], self.r["hasta"]
+        dura = min(60 * self.a["minutos"] or math.inf, (hasta - desde) / 1000 if hasta else math.inf)
+        return quedan is not None and 0 < s and quedan < FINAL * s and dura >= 5 * FINAL * s
+
     def tope_nuevas(self) -> int:
         return max(self.r["nuevas"], len(self.veteranas()) // 2)
 
@@ -473,17 +500,30 @@ class Cadena:
         """Segundos que lleva la cadena sin un solo apunte en ese momento. Una mesa que cierra pasos no ha callado, diga lo que diga quien vota."""
         return max(0.0, (ms - self.ms) / 1000)
 
+    def de_oidas(self, k: int, antes: int) -> int:
+        """Hasta qué apunte lo sé solo de oídas, porque me llegó mucho después de su hora. Quien ha visto pasar una rama no la deja por otra de la que se separó hace mucho; pero a quien acaba de
+        llegar, la primera que le enseñen no lo ata."""
+        ahora = time.time()
+        return max([min(antes, k), *(n for n, e in enumerate(self.es[k:], k + 1) if ahora - e.c["ms"] / 1000 > self.larga)])
+
     def puede_votar(self, q: str, callada: float) -> bool:
-        """Quien tiene trabajo comprobado. Si no queda nadie así, pasado el doble de la espera larga, quien haya hecho algo; y si nadie había hecho nada, cualquiera."""
-        return q in self.pesos() or callada >= 2 * self.r["espera_larga"] and (q in self.cuentas and not self.fuera(q) or not self.cuentas)
+        """Quien tiene trabajo comprobado. Si no queda nadie así, pasado el doble de la espera larga, quien haya hecho algo. Antes de que haya trabajo de alguien no vota nadie: una carrera vacía
+        no tiene nada que salvar, se abre otra; y si cualquiera pudiera, se quedaría con todas."""
+        return q in self.pesos() or callada >= 2 * self.larga and q in self.cuentas and not self.fuera(q)
+
+    @property
+    def larga(self) -> float:
+        """Segundos sin un apunte que hacen falta para que valga un relevo con menos de la mitad del trabajo."""
+        return max(self.r["espera_larga"], 3 * self.a["segundos"])
 
     def basta(self, votos: list, mesa: str, mandato: int, ms: int) -> str:
-        """¿Vale ese relevo? «muchos», con más de la mitad del trabajo. «pocos», con menos, si la cadena llevaba toda la espera larga sin un apunte cuando votaron: con el apagón se ha ido
-        el resto. El silencio sale de las horas firmadas, no de lo que diga nadie; y quien siga oyendo a la que manda no tiene por qué creérselo (relevo.py y equipo_cuenta.py)."""
+        """¿Vale ese relevo? «muchos», con más de la mitad del trabajo comprobado. «pocos», con menos, si la cadena llevaba toda la espera larga sin un apunte cuando votaron: con el apagón se ha
+        ido el resto. El silencio sale de las horas firmadas, no de lo que diga nadie; y quien siga oyendo a la que manda no tiene por qué creérselo (relevo.py y equipo_cuenta.py). En los primeros
+        pasos de una carrera todos son «pocos»: ahí la mitad del trabajo la junta cualquiera con unas cuentas."""
         peso, todo = self.recuento(votos, mesa, mandato)
-        if 2 * peso > todo:
+        if 2 * peso > todo and self.comprobados() and self.paso >= self.r.get("joven", JOVEN):
             return "muchos"
-        callada, larga = min([self.callada(ms), *(self.callada(v["ms"]) for _, v in votos)]) if votos else 0.0, self.r["espera_larga"]
+        callada, larga = min([self.callada(ms), *(self.callada(v["ms"]) for _, v in votos)]) if votos else 0.0, self.larga
         return "pocos" if callada >= larga and (peso or callada >= 2 * larga and any(self.puede_votar(q, callada) for q, _ in votos)) else ""
 
     def _relevo(self, e: Apunte, ahora: float) -> None:
@@ -583,35 +623,59 @@ def comun(a: Cadena, b: Cadena) -> int:
     return n
 
 
-def _actos(es: list[Apunte], ahora: int) -> dict[str, int]:
-    """El último momento en el que cada cuenta firmó algo en una rama: un aporte o un voto. La hora la pone cada cual, pero no puede ser posterior a la del apunte que lo lleva (comprobar)
-    ni a esta de ahora: un año inventado no cuenta más que el rato que ha pasado."""
+def _entradas(es: list[Apunte]) -> dict[str, dict]:
+    return {x["id"]: x for e in es if e.tipo == "paso" for x in e.c["aportes"] + e.c["espera"]}
+
+
+def _actos(es: list[Apunte], de: dict, ajenos: dict, ahora: int) -> dict[str, int]:
+    """El último momento en el que cada una de esas cuentas firmó algo en una rama: un aporte o un voto. La hora la pone cada cual, pero no puede ser posterior a la del apunte que lo lleva
+    (comprobar) ni a esta de ahora: un año inventado no cuenta más que el rato que ha pasado. Un aporte que también está en la otra rama no dice nada, que copiarlo es gratis; y su firma se mira."""
     r: dict[str, int] = {}
-    for e in es:
-        for q, ms in [(q, v["ms"]) for q, v in e.votos] if e.tipo == "relevo" else [(x["cuenta"], x["ms"]) for x in e.c["aportes"] + e.c["espera"]]:
-            r[q] = max(min(ms, e.c["ms"], ahora), r.get(q, 0))
+    for e in reversed(es):
+        for q, v in e.votos if e.tipo == "relevo" else [(x["cuenta"], x) for x in e.c["aportes"] + e.c["espera"]]:
+            if q in de and (ms := min(v["ms"], e.c["ms"], ahora)) > r.get(q, 0):
+                try:
+                    if e.tipo == "relevo" or v["id"] not in ajenos and cu.quien(f"rv1/enjambre/aporte\n{v['id']}", v["f"]) == q:
+                        r[q] = ms
+                except Falsa:
+                    continue
     return r
 
 
 def apoyos(a: Cadena, b: Cadena, ahora: float | None = None) -> tuple[int, tuple, tuple]:
     """(apuntes en común, apoyo de cada rama). Primero, si más de la mitad del trabajo que había al separarse votó un relevo en ella, sin contar a quien después haya seguido en la otra.
     Después, lo que pesaba entonces cada cuenta por el tiempo que ha seguido firmando; cada una cuenta solo en la rama donde firmó lo último. Así no se puede inventar: quien se haga una
-    rama a solas con cien cuentas nuevas no suma nada, porque antes de separarse no habían hecho nada, y el tiempo no se fabrica."""
+    rama a solas con cien cuentas nuevas no suma nada, porque antes de separarse nadie les había comprobado nada, y el tiempo no se fabrica."""
     k, ms = comun(a, b), int(1000 * (ahora or time.time()))
-    tronco = a.hasta(k)
-    p, xs, ys, r = tronco.pesos(), _actos(a.es[k:], ms), _actos(b.es[k:], ms), []
-    for es, suyos, otros in ((a.es[k:], xs, ys), (b.es[k:], ys, xs)):
-        fuerte = any(2 * sum(p.get(q, 0) for q, _ in e.votos if suyos[q] >= otros.get(q, 0)) > sum(p.values()) for e in es if e.tipo == "relevo")
+    tronco, ea, eb = a.hasta(k), a.es[k:], b.es[k:]
+    p, r = tronco.comprobados(), []
+    xs, ys = _actos(ea, p, _entradas(eb), ms), _actos(eb, p, _entradas(ea), ms)
+    for es, suyos, otros in ((ea, xs, ys), (eb, ys, xs)):
+        fuerte = any(2 * sum(p.get(q, 0) for q, _ in e.votos if suyos.get(q, 0) >= otros.get(q, 0)) > sum(p.values()) for e in es if e.tipo == "relevo")
         r.append((fuerte, sum(n * max(0, suyos[q] - tronco.ms) for q, n in p.items() if suyos.get(q, 0) > otros.get(q, 0))))
     return k, *r
 
 
+def se_cae(rama: Cadena, otra: Cadena) -> bool:
+    """¿Le quita esa rama el mando, con un relevo de pocos, a una mesa que según la otra seguía ahí? Ese relevo alega que la que mandaba calló un buen rato: si en la otra cerró un paso en la
+    segunda mitad de ese rato, o después, no es verdad. (Uno justo antes de apagarse, que no llegó a ver nadie, no lo desmiente.) Sin esto, quien pasó por aquí el primer día podría volver
+    cuando quisiera a aquel momento y quedarse con todo."""
+    k = comun(rama, otra)
+    r = next((e for e in rama.es[k:] if e.tipo == "relevo"), None)
+    suyos = itertools.takewhile(lambda e: e.tipo == "paso", otra.es[k:])  # los que cerró, en la otra, la que mandaba al separarse
+    return bool(r) and r.pocos and any(e.c["ms"] > r.c["ms"] - 500 * rama.larga for e in suyos)
+
+
 def mejor(a: Cadena, b: Cadena) -> bool:
-    """¿Hay que dejar la rama a por la b? Las dos, comprobadas. Con el mismo par sale lo mismo en cualquier sitio, y nunca las dos a la vez."""
-    k, x, y = apoyos(a, b)
+    """¿Hay que dejar la rama a por la b? Las dos, comprobadas. Con el mismo par sale lo mismo en cualquier sitio, y nunca las dos a la vez. El número de mandato no cuenta: lo pone quien quiere."""
+    k = comun(a, b)
     if k in (len(a.es), len(b.es)):  # una es la otra con más apuntes
         return len(b.es) > len(a.es)
-    return (y, b.mandato, b.paso, b.ultimo) > (x, a.mandato, a.paso, a.ultimo)
+    if (cae := se_cae(a, b)) != se_cae(b, a):
+        return cae
+    _, x, y = apoyos(a, b)
+    vale = lambda apoyo, c: (*apoyo, not any(e.pocos for e in c.es[k:]), sum(q["bien"] for q in c.cuentas.values()), c.paso, c.ultimo)
+    return vale(y, b) > vale(x, a)
 
 
 # --- Pruebas de que una mesa hace trampas, que valen aunque no se fíe uno de quien las trae ---

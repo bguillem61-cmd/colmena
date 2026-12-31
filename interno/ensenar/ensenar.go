@@ -246,7 +246,7 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 			return &Averia{Texto: r.Motivo + " " + r.Otra, Fija: true}
 		}
 	}
-	fallos := 0
+	fallos, ultima := 0, time.Time{}
 	for ctx.Err() == nil {
 		if si, cambio := x.mirarPausa(); si {
 			x.fase(Pausado, "")
@@ -265,7 +265,7 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 		var a *Averia
 		switch {
 		case err == nil: // la carrera ha acabado, o se ha pausado
-			fallos = 0
+			fallos, ultima = 0, time.Now()
 			if si, _ := x.mirarPausa(); x.cfg.Una && !si {
 				return nil
 			}
@@ -273,7 +273,9 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 			x.cambiar(func(e *Estado) {
 				e.Fase, e.Detalle, e.Error = Esperando, "Ahora no hay ninguna carrera en marcha. Empiezo en cuanto salga una.", ""
 			})
-			espera = cadaBusqueda
+			if espera = cadaBusqueda; time.Since(ultima) < 15*time.Minute { // acaba de acabar una: la siguiente sale enseguida
+				espera /= 6
+			}
 			if p := x.cfg.Prueba; p != nil && p.Busca > 0 {
 				espera = time.Duration(p.Busca * float64(time.Second))
 			}
@@ -392,11 +394,7 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 	}
 	defer reg.Close()
 	fmt.Fprintf(reg, "\n=== %s: carrera %s, %d mesas\n", time.Now().UTC().Format(time.RFC3339), mesas[0].Carrera, len(mesas))
-	var urls []string
-	for _, m := range mesas {
-		urls = append(urls, m.URL)
-	}
-	a := []string{"-m", "enjambre.equipo", "--mesa", strings.Join(urls, ","), "--firma-por", descriptorFirma, "--estado-por", descriptorEstado, "--trabajo", trabajo}
+	a := []string{"-m", "enjambre.equipo", "--mesa", strings.Join(urlsDe(mesas), ","), "--firma-por", descriptorFirma, "--estado-por", descriptorEstado, "--trabajo", trabajo}
 	if pre.Modelo != "" {
 		a = append(a, "--modelo", pre.Modelo)
 	}
@@ -432,16 +430,51 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 	}
 	defer p.matar()
 	_, cambio := x.mirarPausa()
+	cada, sinVer := cadaVigia, 0
+	if t := x.cfg.Prueba; t != nil && t.Busca > 0 {
+		cada = time.Duration(3 * t.Busca * float64(time.Second))
+	}
+	vigila := time.NewTicker(cada)
+	defer vigila.Stop()
+	// Una carrera con hora de acabar ha acabado a esa hora, lo diga alguien o no: lo que se esté haciendo ya no entra. Las mesas pueden estar ya en la siguiente, y quien
+	// está a mitad de un lote largo, que dura hasta media hora, no se enteraría.
+	var acaba <-chan time.Time
+	if h := mesas[0].Hasta; h > 0 {
+		gracia := 20 * time.Second
+		if t := x.cfg.Prueba; t != nil && t.Busca > 0 {
+			gracia = time.Duration(2 * t.Busca * float64(time.Second))
+		}
+		t := time.NewTimer(time.Until(time.UnixMilli(h)) + gracia)
+		defer t.Stop()
+		acaba = t.C
+	}
 	parado := false
-	select {
-	case <-p.fin:
-	case <-ctx.Done():
-		parado = true
-	case <-cambio:
-		parado = true
+	for sigue := true; sigue; {
+		select {
+		case <-acaba:
+			sigue = false
+			x.fase(Buscando, "La carrera ha acabado. Busco la siguiente.")
+			p.pararEn(10 * time.Second) // para que cuente lo último, si puede
+			x.guardarHechas()
+			x.cambiar(func(e *Estado) { e.Carrera = nil })
+			x.cfg.Registro.Printf("la carrera %s ha acabado a su hora", mesas[0].Carrera[:12])
+			return nil
+		case <-p.fin:
+			sigue = false
+		case <-ctx.Done():
+			parado, sigue = true, false
+			x.fase(Parando, "Entrego lo que tengo hecho y paro.")
+		case <-cambio:
+			parado, sigue = true, false
+			x.fase(Parando, "Entrego lo que tengo hecho y paro.")
+		case <-vigila.C:
+			if x.hayOtraMejor(ctx, mesas, &sinVer) {
+				parado, sigue = true, false
+				x.cfg.Registro.Printf("dejo la carrera %s: hay otra en la que conviene estar", mesas[0].Carrera[:12])
+			}
+		}
 	}
 	if parado {
-		x.fase(Parando, "Entrego lo que tengo hecho y paro.")
 		p.parar()
 	}
 	x.guardarHechas()
@@ -470,6 +503,42 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 		return &Averia{Texto: grave, Causa: p.err}
 	}
 	return fmt.Errorf("el proceso que enseña se ha cerrado (%v)", p.err)
+}
+
+// cadaVigia es cada cuánto se mira si conviene pasar a otra carrera.
+const cadaVigia = 5 * time.Minute
+
+// hayOtraMejor dice si hay que dejar la carrera en la que se está: porque se paga otra y conviene más, que es a la que van los puestos (Buscador.Mejor), o porque de
+// esta ya no contesta nadie, tres veces seguidas, y hay otra en marcha. Quien enseña insistiría un cuarto de hora él solo.
+func (x *Ensenador) hayOtraMejor(ctx context.Context, mesas []Mesa, sinVer *int) bool {
+	b, esta := x.cfg.Buscador, mesas[0].Carrera
+	hay, _ := b.preguntar(ctx, 0, urlsDe(mesas))
+	hay = slices.DeleteFunc(hay, func(m Mesa) bool { return m.Carrera != esta })
+	if len(hay) > 0 {
+		*sinVer = 0
+		if b.Paga == nil {
+			return false // donde no se paga por enseñar no se cambia por gusto
+		}
+		l := b.Mejor(ctx, hay...)
+		return len(l) > 0 && l[0].NoPaga == ""
+	}
+	l, _, err := b.Buscar(ctx)
+	if err != nil {
+		return false
+	}
+	if l[0].Carrera == esta { // las conocen otras mesas
+		*sinVer = 0
+		return false
+	}
+	*sinVer++
+	return *sinVer >= 3
+}
+
+func urlsDe(mesas []Mesa) (l []string) {
+	for _, m := range mesas {
+		l = append(l, m.URL)
+	}
+	return l
 }
 
 // entorno del proceso: lo justo del ordenador, sus temporales en nuestra carpeta y nada que llame a otros sitios. Las variables del taller salen de

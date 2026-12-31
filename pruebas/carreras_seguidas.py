@@ -4,7 +4,7 @@
  1. Tres servidores con los nueve puestos y tres voluntarios. Un puesto abre una carrera, que parte de cero como la red, y acaba. Se apaga su mesa y se borra su carpeta.
  2. Otro puesto abre la siguiente, desde lo que aprendió la primera: dice a cuál sigue y con qué huella empieza. A la vez, otro abre una trampa, con más gente: dice que sigue a la primera y parte de
     otra cosa, hecha en casa.
- 3. Se cierran sus semanas. Se paga la que sigue de verdad y no la trampa, aunque en ella se enseñe más. Lo rehacen «red comprobar» y el otro programa de cuentas, escrito aparte.
+ 3. Se cierran sus semanas. Se paga la que sigue de verdad y no la trampa, aunque en la trampa se enseñe más. Lo rehacen «red comprobar» y el otro programa de cuentas, escrito aparte.
 
 Es una SIMULACIÓN en una sola máquina: la cadena es una copia local (anvil), el azar es de prueba, un DIA dura 3 segundos, el modelo al que se enseña es minúsculo y con pesos al azar, y la IA de los
 voluntarios es de mentira. Las carreras, las cuentas, los contratos y los programas son los de verdad.
@@ -93,7 +93,19 @@ def main():
     de = lambda es: sorted({s.epoca(e["ms"] / 1000) for e in es if e["paso"]})
     e1, e2, e3 = de(es1), de(es2), de(es3)
     solas = [e for e in e2 if e not in e1]
-    hora(f"la primera es de las épocas {e1}, la segunda de las {e2} y la trampa de las {e3}")
+
+    def cuanto(i, es):
+        """Las fichas de cada semana, contadas con lo que ha guardado un puesto."""
+        t = {}
+        for e in de(es):
+            ini, fin = (1000 * (s.gen + k * 7 * dia) for k in (e, e + 1))
+            t[e] = sum(ps.ensenado(next(d.glob(f"a/*/carreras/{i}")), [y["id"] for y in es if y["ms"] < fin + 10000 * dia][-1], ini, fin).values())
+        return t
+
+    u2, u3 = cuanto(dos["id"], es2), cuanto(falsa["id"], es3)
+    hora(f"la primera es de las épocas {e1}. Fichas de cada una: la segunda, {u2}; la trampa, {u3}")
+    mas = [e for e in solas if u3.get(e, 0) > u2[e] > 0]
+    r.paso("alguna semana la trampa enseña más: sin mirar de dónde parte, se pagaría ella", mas, "alguna", (u2, u3))
     for p in x.ps.values():
         p.kill()
         p.wait()
@@ -112,11 +124,11 @@ def main():
         if y.returncode or not v.get("coincide") or v["sin_mirar"]:
             mal[e] = (y.stdout[-500:] + y.stderr[-500:], z.stdout[-500:] + z.stderr[-500:])
         hora(f"época {e} pagada: por enseñar, {n[e][5]} fichas de la carrera {n[e][1][:12]}" + ("" if e not in mal else ". ALGUNO DE LOS OTROS PROGRAMAS NO COINCIDE"))
-    r.paso("la que sigue a otra se paga en sus semanas, y la red no ha cambiado de IA", solas and all(n[e][1] == dos["id"] and int(n[e][6]) > 0 for e in solas) and not k.aprobado("rv1/vigencia/1"), dos["id"], {e: n[e][1:] for e in solas})
-    r.paso("la trampa no se paga ninguna semana, tampoco las que tenía para ella sola", falsa["id"] not in {y[1] for y in n.values()}, "nunca", {e: y[1][:12] for e, y in n.items()})
+    # Se le cuenta lo que enseña cada semana. Se crean monedas si enseñan al menos dos cuentas, y en la última puede que solo llegara a tiempo una.
+    r.paso("la que sigue a otra se paga en sus semanas, y la red no ha cambiado de IA", solas and all((n[e][1], int(n[e][5])) == (dos["id"], u2[e]) for e in solas if u2[e] or n[e][1] != "-")
+           and any(int(n[e][6]) for e in solas) and not k.aprobado("rv1/vigencia/1"), (dos["id"], u2), {e: n[e][1:] for e in solas})
+    r.paso("la trampa no se paga ninguna semana", falsa["id"] not in {y[1] for y in n.values()}, "nunca", {e: y[1][:12] for e, y in n.items()})
     r.paso("«red comprobar» y el otro programa rehacen todas esas semanas y les sale lo mismo", not mal, "todas", mal)
-    con_mas = [e for e in solas if e in e3]
-    hora(f"épocas en las que estaban las dos: {con_mas}")
     r.fin(d, a.conservar, sem.t0, ["cadena local", "azar de prueba", "IA de los voluntarios, de mentira", "modelo que se enseña, minúsculo y al azar", "un DIA de 3 segundos"])
 
 

@@ -97,7 +97,11 @@ func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *conte
 		return red.Puertas
 	}
 	if red.Perfil.Ensenar.Parte > 0 {
-		b.Paga = seCobraria(*red)
+		p := nuevosPuestos(*red)
+		b.Paga, b.EsPuesto = seCobraria(*red, p), p.es
+		if s := (ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}); s.Genesis > 0 {
+			b.Vive = func(m ensenar.Mesa) bool { return s.Vive(m.Desde/1000, time.Now().Unix()) }
+		}
 	}
 	if c, ok := vivas.AbrirPerezosa(*red).(interface {
 		Puertas(context.Context, int) ([]cadena.AnuncioPuerta, error)
@@ -107,32 +111,46 @@ func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *conte
 	return b, grande, nil
 }
 
-// seCobraria dice por qué en una carrera quizá no se cobre, con lo que puede mirar quien solo va a enseñar: sus ajustes y quién la abrió. Los puestos miran
-// más (solas.go, sePaga). Vacío si no se ve ningún motivo.
-func seCobraria(red perfil.Red) func(ensenar.Mesa) string {
-	var mu sync.Mutex
-	var leido time.Time
-	lee, puestos := vivas.AbrirPerezosa(red), map[string]bool{}
-	for _, p := range red.Puestos {
-		puestos[strings.ToLower(p.Dir)] = true
+// puestosDeLaRed sabe qué cuentas han ocupado alguno de los nueve puestos, según red.json y la cadena.
+type puestosDeLaRed struct {
+	mu    sync.Mutex
+	lee   vivas.Lector
+	leido time.Time
+	m     map[string]bool
+}
+
+func nuevosPuestos(red perfil.Red) *puestosDeLaRed {
+	p := &puestosDeLaRed{lee: vivas.AbrirPerezosa(red), m: map[string]bool{}}
+	for _, x := range red.Puestos {
+		p.m[strings.ToLower(x.Dir)] = true
 	}
-	return func(m ensenar.Mesa) string {
-		if x := red.Perfil.Ensenar.Receta; x != "" && m.Receta != x {
-			return "no tiene los ajustes que paga la red"
-		}
-		mu.Lock()
-		defer mu.Unlock()
-		if !puestos[m.Primera] && lee != nil && time.Since(leido) > 10*time.Minute { // los puestos pueden haber cambiado de manos
-			leido = time.Now()
-			ctx, fin := context.WithTimeout(context.Background(), 10*time.Second)
-			defer fin()
-			if l, err := lee.Cambios(ctx); err == nil {
-				for _, c := range l {
-					puestos[strings.ToLower(sobre.Dir(c.Quien))] = true
-				}
+	return p
+}
+
+func (p *puestosDeLaRed) es(cuenta string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.m[cuenta] && p.lee != nil && time.Since(p.leido) > 10*time.Minute { // pueden haber cambiado de manos
+		p.leido = time.Now()
+		ctx, fin := context.WithTimeout(context.Background(), 10*time.Second)
+		defer fin()
+		if l, err := p.lee.Cambios(ctx); err == nil {
+			for _, c := range l {
+				p.m[strings.ToLower(sobre.Dir(c.Quien))] = true
 			}
 		}
-		if !puestos[m.Primera] {
+	}
+	return p.m[cuenta]
+}
+
+// seCobraria dice por qué en una carrera quizá no se cobre, con lo que puede mirar quien solo va a enseñar: sus ajustes y quién la abrió. Los puestos miran
+// más (solas.go, sePaga). Vacío si no se ve ningún motivo.
+func seCobraria(red perfil.Red, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
+	return func(m ensenar.Mesa) string {
+		switch x := red.Perfil.Ensenar.Receta; {
+		case x != "" && m.Receta != x:
+			return "no tiene los ajustes que paga la red"
+		case m.Abre == "" || !puestos.es(m.Abre): // lo que digan sus ajustes no prueba nada: hace falta una firma
 			return "no la ha abierto ninguno de los nueve puestos"
 		}
 		return ""
@@ -217,7 +235,11 @@ func correrEnsena(ctx context.Context, args []string) error {
 	}
 	if *probar {
 		var ultimo time.Time
-		if err := ensenar.Probar(ctx, dir, func(h, t int64) {
+		ficha, err := manifiestosDentro.ReadFile("manifiestos/" + manifiestoGrande)
+		if err != nil {
+			return err
+		}
+		if err := ensenar.Probar(ctx, dir, ficha, func(h, t int64) {
 			if time.Since(ultimo) > 5*time.Second || h == t {
 				ultimo = time.Now()
 				fmt.Printf("Bajo el Python del programa: %s de %s.\n", descarga.Tamano(h), descarga.Tamano(t))
@@ -246,7 +268,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 	}
 	cfg := ensenar.Config{Datos: dir, Una: *una, Descanso: *descanso}
 	if *prueba != "" {
-		if cfg.Prueba, err = leerPrueba(*prueba); err != nil {
+		if cfg.Prueba, err = leerPrueba(*prueba, true); err != nil {
 			return err
 		}
 	} else if r := ensenar.Puede(dir); !r.Puede {
@@ -293,13 +315,13 @@ func correrEnsena(ctx context.Context, args []string) error {
 	return err
 }
 
-func leerPrueba(ruta string) (*ensenar.Prueba, error) {
+func leerPrueba(ruta string, conPython bool) (*ensenar.Prueba, error) {
 	b, err := os.ReadFile(ruta)
 	if err != nil {
 		return nil, err
 	}
 	var p ensenar.Prueba
-	if err := json.Unmarshal(b, &p); err != nil || p.Python == "" {
+	if err := json.Unmarshal(b, &p); err != nil || conPython && p.Python == "" {
 		return nil, malUso("%s no dice qué Python usar en la prueba", ruta)
 	}
 	fmt.Println("PRUEBA SIN TARJETA: el modelo es de mentira.")

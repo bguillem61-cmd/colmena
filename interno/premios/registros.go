@@ -5,10 +5,13 @@ import (
 	"bytes"
 	"cmp"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -49,6 +52,9 @@ type Conf struct {
 	Banco      string
 	Respuestas int64 // por ejercicio
 	MaxFichas  int64 // por respuesta
+
+	repasa float64 // la suerte que tiene un aporte de que le toque un repaso
+	vence  int64   // pasos que hay para hacérselo, contados desde aquel en que se repartió
 }
 
 // loDeCadaVez son los ajustes que cambian de una carrera a otra sin que cambie cómo se enseña: no cuentan para la receta.
@@ -79,7 +85,7 @@ func LeerConf(b []byte) (Conf, error) {
 		return mal("su identificador no es el que sale de ellos")
 	}
 	ajustes, ok := o["ajustes"].(map[string]any)
-	_, abierta := o["relevo"].(map[string]any)
+	relevo, abierta := o["relevo"].(map[string]any)
 	if !ok || !abierta {
 		return mal("no es una carrera de las abiertas")
 	}
@@ -90,6 +96,26 @@ func LeerConf(b []byte) (Conf, error) {
 	}
 	if c.Respuestas, c.MaxFichas = entero("respuestas"), entero("max_fichas"); c.Respuestas < 1 || c.MaxFichas < 1 {
 		return mal("no dicen cuántas respuestas lleva un ejercicio o cuántas fichas caben en una")
+	}
+	cuanto := func(de map[string]any, k string, siNo float64) float64 {
+		x, hay := de[k]
+		if !hay {
+			return siNo
+		}
+		n, _ := x.(json.Number)
+		if v, err := n.Float64(); err == nil && v >= 0 {
+			return v
+		}
+		ok = false
+		return 0
+	}
+	c.repasa = cuanto(ajustes, "repasar", 0)
+	if n := cuanto(ajustes, "repasar_cada", 0); n > 0 {
+		c.repasa = 1 / n
+	}
+	c.vence = int64(cuanto(ajustes, "atraso", 0) + cuanto(relevo, "repaso_plazo", 8))
+	if !ok {
+		return mal("no se entiende cuánto se repasa")
 	}
 	if !esSha(c.Manifiesto) || !esSha(c.Banco) || c.ParteDe != "" && !esSha(c.ParteDe) || c.Huella != "" && !esSha(c.Huella) || c.SigueA != "" && !(esSha(c.SigueA) && esSha(c.Huella) && esSha(c.ParteDe)) {
 		return mal("falta un sha256")
@@ -177,6 +203,13 @@ type Apunte struct {
 	esperan []entrada // los de recién llegados, hasta que alguien los repase
 	repasos []repasado
 	fuera   []common.Address
+	ronda   int64    // la de azar público con la que se sortea qué se repasa de lo que lleva
+	azar    []tirada // el de los sorteos que ya han salido
+}
+
+type tirada struct {
+	ronda int64
+	azar  string
 }
 
 type entrada struct {
@@ -185,6 +218,9 @@ type entrada struct {
 	llega      int64
 	resp       string // sha256 de lo que escribió
 	pesa       bool
+	raro       bool  // cuenta menos de lo que le tocaría, o nada: se repasa siempre
+	paso       int64 // en el que se repartió
+	utiles     int64 // ejercicios que enseñan algo, según el apunte. Sin ninguno no entra en el sorteo
 }
 
 type repasado struct {
@@ -210,8 +246,18 @@ func LeerApunte(l []byte) (*Apunte, error) {
 	}
 	c, ok := abrir(y.Cuerpo)
 	e := &Apunte{ID: y.ID, Quien: y.Quien, Anterior: palabra(c["anterior"]), Linea: l, Paso: s.T == "enjambre/paso"}
+	if !ok {
+		return nil, mal
+	}
+	return leerCuerpo(e, c)
+}
+
+// leerCuerpo saca de lo que dice un apunte lo que hace falta para pagar.
+func leerCuerpo(e *Apunte, c objeto) (*Apunte, error) {
+	mal := errors.New("un apunte de la cadena no se entiende")
 	var ok2 bool
-	if e.Ms, ok2 = entero(c["ms"]); !ok || !ok2 || e.Ms < 0 || !esSha(e.Anterior) {
+	var err error
+	if e.Ms, ok2 = entero(c["ms"]); !ok2 || e.Ms < 0 || !esSha(e.Anterior) {
 		return nil, mal
 	}
 	if !e.Paso {
@@ -235,21 +281,41 @@ func LeerApunte(l []byte) (*Apunte, error) {
 			}
 			n.cuenta = common.HexToAddress(m[2])
 			n.llega, _ = strconv.ParseInt(m[3], 10, 64)
+			var bien, bien2 bool
+			n.paso, bien = natural(o["paso"])
+			if n.utiles, bien2 = natural(o["utiles"]); !bien || !bien2 {
+				return nil, mal
+			}
 			if k.de == "aportes" {
 				w, ok := numero(o["peso"])
 				v, ok2 := numero(o["factor"])
 				if !ok || !ok2 {
 					return nil, mal
 				}
-				n.pesa = w > 0 && v > 0
+				n.pesa, n.raro = w > 0 && v > 0, v < w || w == 0
 			}
 			*k.a = append(*k.a, n)
 		}
 	}
 	rs, ok := lista(c["repasos"])
 	fs, ok2 := lista(c["fuera"])
-	if !ok || !ok2 {
+	zs, ok3 := lista(c["azar"])
+	if !ok || !ok2 || !ok3 {
 		return nil, mal
+	}
+	if e.ronda, ok = entero(c["ronda"]); !ok || e.ronda < 0 {
+		return nil, mal
+	}
+	for _, x := range zs {
+		y, _ := lista(x)
+		if len(y) != 2 {
+			return nil, mal
+		}
+		t := tirada{azar: palabra(y[1])}
+		if t.ronda, ok = entero(y[0]); !ok || t.ronda < 0 || !esSha(t.azar) {
+			return nil, mal
+		}
+		e.azar = append(e.azar, t)
 	}
 	for _, x := range rs {
 		o, _ := abrir(x)
@@ -313,6 +379,37 @@ func Abrir(carpeta, hasta string) (*Registros, error) {
 		return nil, ErrOtraCadena
 	}
 	return r, s.Err()
+}
+
+// ErrSinPasos: esa carrera no tiene todavía ningún apunte.
+var ErrSinPasos = errors.New("esa carrera no ha dado todavía ningún paso")
+
+// LeerPrimero lee el primer apunte de lo que contesta una mesa a «GET /apuntes?desde=0», con su firma comprobada. Lo que venga detrás ni se lee.
+func LeerPrimero(r io.Reader) (*Apunte, error) {
+	d := json.NewDecoder(r)
+	for _, quiero := range []json.Token{json.Delim('{'), "apuntes", json.Delim('[')} {
+		if x, err := d.Token(); err != nil || x != quiero {
+			return nil, errors.New("la cadena no se entiende")
+		}
+	}
+	if !d.More() {
+		return nil, ErrSinPasos
+	}
+	return LeerSuelto(d)
+}
+
+// LeerSuelto lee un apunte tal como lo manda una mesa. Se guardan siempre escritos igual, vengan como vengan.
+func LeerSuelto(d *json.Decoder) (*Apunte, error) {
+	var y struct {
+		C string `json:"c"`
+		F string `json:"f"`
+		T string `json:"t"`
+	}
+	if err := d.Decode(&y); err != nil {
+		return nil, errors.New("la cadena no se entiende")
+	}
+	n, _ := json.Marshal(y) // por orden de nombre, como los escribe la mesa
+	return LeerApunte(n)
 }
 
 // ErrOtraCadena: el apunte que se busca no está en esta cadena. O le faltan los últimos, o es otra rama.
@@ -429,6 +526,122 @@ func (x entrada) fichero() string { return strings.TrimSuffix(x.nombre, ".sobre"
 // ErrFaltan: sin todo lo que se escribió no se pueden hacer las cuentas.
 var ErrFaltan = errors.New("faltan registros de la carrera")
 
+// SinTocar son los aportes que cuentan sin que los haya repasado nadie: su sorteo ya está en la cadena y no les tocó. No están los que no llegaron a sortearse, porque la carrera acabó
+// antes o porque el apunte dice que no enseñan nada, ni los que les tocó y nadie los repasó: si contaran, lo inventado al final se pagaría sin riesgo. Es lo que hace la carrera
+// (sortear, votar_repaso y sumar, en mejora/enjambre/cadena.py), sin lo que aquí no hace falta: quién repasa y el desempate.
+func (r *Registros) SinTocar() map[string]bool {
+	type cuenta struct {
+		probada, fuera bool // si tiene algo repasado y bueno, y no se le ha pasado el plazo a otro después
+		seguidos       int  // los que lleva sin que le toque
+	}
+	type juicio struct {
+		de    common.Address
+		paso  int64
+		votos map[common.Address]bool
+	}
+	type papeleta struct {
+		ronda int64
+		x     entrada
+		raro  bool
+	}
+	var cola []papeleta
+	cuentas, juicios := map[common.Address]*cuenta{}, map[string]*juicio{}
+	esperan, libres := map[string]bool{}, map[string]bool{}
+	la := func(a common.Address) *cuenta {
+		if cuentas[a] == nil {
+			cuentas[a] = &cuenta{}
+		}
+		return cuentas[a]
+	}
+	entra := func(e *Apunte, x entrada, raro bool) {
+		if x.utiles > 0 && r.Conf.repasa > 0 {
+			cola = append(cola, papeleta{e.ronda, x, raro})
+		}
+	}
+	paso := int64(0)
+	for _, e := range r.Cadena {
+		if !e.Paso {
+			continue
+		}
+		for _, t := range e.azar {
+			for len(cola) > 0 && cola[0].ronda == t.ronda {
+				x, raro, q := cola[0].x, cola[0].raro, la(cola[0].x.cuenta)
+				cola = cola[1:]
+				if q.fuera || juicios[x.id] != nil {
+					continue
+				}
+				otro := false
+				for _, j := range juicios {
+					otro = otro || j.de == x.cuenta
+				}
+				if raro || !q.probada && !otro || q.seguidos >= vecesSin || float64(suerte(t.azar, x.id)) < r.Conf.repasa*(1<<52) {
+					juicios[x.id] = &juicio{x.cuenta, x.paso, map[common.Address]bool{}}
+					q.seguidos = 0
+					delete(libres, x.id)
+				} else {
+					q.seguidos++
+					libres[x.id] = true
+				}
+			}
+		}
+		for _, x := range e.repasos {
+			j := juicios[x.de]
+			if j == nil {
+				continue
+			}
+			j.votos[x.por] = x.cuadra
+			si, no := 0, 0
+			for _, bien := range j.votos {
+				if bien {
+					si++
+				} else {
+					no++
+				}
+			}
+			if no > 0 && si < 2 && no < 2 {
+				continue // hace falta otro que desempate
+			}
+			delete(juicios, x.de)
+			if no < 2 {
+				la(j.de).probada = true
+			}
+		}
+		for _, a := range e.fuera {
+			la(a).fuera = true
+			maps.DeleteFunc(juicios, func(_ string, j *juicio) bool { return j.de == a })
+		}
+		for _, x := range e.aportes {
+			if !esperan[x.id] {
+				entra(e, x, x.raro)
+				continue
+			}
+			delete(esperan, x.id) // entró en el sorteo cuando llegó
+			if x.raro {
+				entra(e, x, true)
+			}
+		}
+		for _, x := range e.esperan {
+			if entra(e, x, false); x.utiles > 0 {
+				esperan[x.id] = true
+			}
+		}
+		paso++
+		for id, j := range juicios {
+			if j.paso < paso-r.Conf.vence { // le tocaba y no lo ha repasado nadie a tiempo
+				la(j.de).probada = false
+				delete(juicios, id)
+			}
+		}
+	}
+	return libres
+}
+
+// suerte es el número que le sale a un aporte en el sorteo de los repasos: 52 bits.
+func suerte(azar, id string) uint64 {
+	h := sha256.Sum256([]byte("rv1/enjambre/suerte\n" + azar + "\nrepaso\n" + id))
+	return binary.BigEndian.Uint64(h[:8]) >> 12
+}
+
 // Unidades cuenta lo que enseñó cada cuenta en los pasos cerrados entre dos momentos, en milésimas (reglas de mejora/premios/LEEME.md). Los
 // repasos y las expulsiones valen hasta el final de estos registros, aunque sean posteriores. falsa dice si un aporte lleva alguna nota que no es la
 // del corrector; cobra, si una cuenta puede ganar algo en esta red.
@@ -465,15 +678,15 @@ func (r *Registros) Unidades(desde, hasta int64, falsa func(aporte string) bool,
 		return strings.Compare(a.nombre, b.nombre)
 	})
 	var as []*aporte
-	visto := map[string]bool{}
+	visto, libres := map[string]bool{}, r.SinTocar()
 	for _, x := range entran {
 		if visto[x.resp] { // el mismo fichero, byte a byte: el segundo no existe
 			continue
 		}
 		visto[x.resp] = true
 		a := &aporte{nombre: x.id, equipo: dir(x.cuenta), cuenta: x.cuenta, conCuenta: true}
-		vale, bueno := c.repaso(a)
-		if c.fuera[x.cuenta] || !cobra(x.cuenta) || !vale {
+		vale, bueno, alguien := c.repaso(a)
+		if c.fuera[x.cuenta] || !cobra(x.cuenta) || !vale || !alguien && !libres[x.id] {
 			continue
 		}
 		b, err := LeerEscrito(r.Carpeta, x.fichero())

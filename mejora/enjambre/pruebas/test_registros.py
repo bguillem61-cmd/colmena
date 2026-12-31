@@ -121,3 +121,45 @@ def test_se_comprueba_sin_gradientes(sitio, tmp_path):  # noqa: F811
         mira(puesto, desde=corte)
     with pytest.raises(cu.Falsa, match="otra carrera"):
         mira(puesto, carrera="0" * 64)
+
+
+def test_el_azar_que_publica_una_carrera_es_el_de_drand(tmp_path):
+    """Con un azar a su gusto, quien escribe una cadena a solas elegía qué se repasaba y quién. Las rondas las baja y las comprueba quien llama; si falta alguna, se le dicen todas."""
+    from test_relevo import cadena_a_mano
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"azar": "drand", "desde": 0})
+    conf, k = json.loads((carpeta / "mesa.json").read_text()), [cu.Cuenta.nueva() for _ in range(3)]
+    salio = lambda ronda: cu.sha(f"drand {ronda}".encode())
+
+    class Todas(dict):
+        __contains__ = lambda _, r: True
+        get = lambda _, r, otro=None: salio(r) if not otro else otro
+    cad, paso, _ = cadena_a_mano(conf, mesa)
+    for _ in range(5):
+        cad.azar.memo = Todas()
+        paso(k, ms=4000, repasan=True)
+    publica = {ronda: v for e in cad.es for ronda, v in e.c["azar"]}
+    assert len(publica) >= 3 and all(salio(r) == v for r, v in publica.items())
+    (carpeta / "apuntes.jsonl").write_text("".join(cu.linea(e.s) + "\n" for e in cad.es))
+    rv.vocabulario(tmp_path / "v.json")
+    orden = [sys.executable, "-m", "enjambre.cadena", "comprobar", str(carpeta), "--vocabulario", str(tmp_path / "v.json"), "--corrector", "relevistas:corregir", "--desde", str(1 << 60)]
+    f = tmp_path / "rondas.json"
+
+    def corre(que, sabidas=None):
+        f.write_text(json.dumps(sabidas))
+        return subprocess.run([*que, *(["--azar-de", str(f)] if sabidas is not None else [])], cwd=MEJORA, env=rv.amb(AQUI), capture_output=True, text=True, timeout=60)
+    ramas = [sys.executable, "-m", "premios.ramas", str(carpeta / "mesa.json"), str(carpeta / "apuntes.jsonl"), str(tmp_path / "otra.jsonl")]
+    (tmp_path / "otra.jsonl").write_text("".join(cu.linea(e.s) + "\n" for e in cad.es[:4]))
+    todas, bien = sorted(publica), {str(r): v for r, v in publica.items()}
+    for que in (orden, ramas):
+        for sabidas, faltan in ((None, todas), ({}, todas), ({str(todas[0]): bien[str(todas[0])]}, todas[1:])):
+            p = corre(que, sabidas)
+            assert p.returncode == 7 and p.stdout.count("\n") == 1 and json.loads(p.stdout) == {"faltan_rondas": faltan}, p.stderr
+    p = corre(orden, bien)
+    assert p.returncode == 0 and json.loads(p.stdout)["azares"] == len(todas), p.stderr
+    p = corre(ramas, bien)
+    assert p.returncode == 0 and json.loads(p.stdout) == {"mejor": "una", "valen": [True, True]}, p.stderr
+    # Uno que no es el que salió.
+    p = corre(orden, bien | {str(todas[0]): "0" * 64})
+    assert p.returncode == 1 and p.stderr.startswith("NO CUADRA: ") and "no es el que salió" in p.stderr
+    p = corre(ramas, bien | {str(todas[-1]): "0" * 64})
+    assert p.returncode == 0 and json.loads(p.stdout) == {"mejor": "otra", "valen": [False, True]}, p.stderr

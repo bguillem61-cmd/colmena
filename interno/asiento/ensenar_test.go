@@ -46,7 +46,7 @@ func nuevaAula(t *testing.T, cambiar func(*perfil.Perfil), ops ...opcion) *aula 
 	x.banco = nuevoBanco(t, append([]opcion{func(o *redfalsa.Opciones, b *banco) {
 		o.Perfil = p
 		b.conf = func(i int, c *Config) {
-			g, err := carreras.Nueva(carreras.Config{Dir: filepath.Join(b.dir, fmt.Sprintf("carreras%d", i)), Local: true, Interesa: Interesa(c.Reglas), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora,
+			g, err := carreras.Nueva(carreras.Config{Dir: filepath.Join(b.dir, fmt.Sprintf("carreras%d", i)), Local: true, Interesa: Interesa(c.Reglas), Reservada: Reservada(c.Reglas), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora,
 				Mesas: func(context.Context) []string { return x.mesas[i] }, Comprobar: x.comprobar, Registro: b.reg,
 				Puestos: func() (l []string) {
 					for j := range b.srv {

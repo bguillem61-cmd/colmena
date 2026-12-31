@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"colmena/interno/cerrojo"
+	"colmena/interno/premios"
+	"colmena/interno/sobre"
 )
 
 // CarpetaMesas es donde guarda sus carreras quien lleva una mesa. No está dentro de Carpeta: borrar lo de enseñar no borra los registros.
@@ -159,6 +161,17 @@ func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error
 		}
 		return ""
 	}
+	if !c.abre() && c.Buscador.Paga != nil { // y si hay dos a la vez, se sigue la que siguen los puestos
+		alAcabar, visto := basta, time.Now()
+		basta = func(m Mesa, acabada time.Duration) string {
+			if acabada < 0 && time.Since(visto) > cadaVigia {
+				if visto = time.Now(); c.Buscador.Mejor(ctx, m) != nil {
+					return "Hay otra carrera en la que conviene estar: paso a ella."
+				}
+			}
+			return alAcabar(m, acabada)
+		}
+	}
 	if c.abre() {
 		carpeta := filepath.Join(CarpetaMesas(c.Datos), carpetaPropia)
 		if x, err := leerCarpeta(carpeta); err == nil && x.Fin { // la de la otra vez ya acabó: se guarda y se abre otra
@@ -262,6 +275,8 @@ func (c ConfigMesa) llevar(ctx context.Context, python, codigo, carpeta string, 
 		if err != nil {
 			continue // aún está copiando la carrera
 		}
+		m.copia = true
+		m.quienAbre(carpeta)
 		if id == "" {
 			id = m.Carrera
 			mira.Reset(latidoMesa)
@@ -309,7 +324,26 @@ func leerCarpeta(carpeta string) (m Mesa, err error) {
 	} else if errors.Is(err, os.ErrNotExist) {
 		err = nil // recién abierta
 	}
+	if err == nil {
+		m.copia = true
+		m.quienAbre(carpeta)
+	}
 	return m, err
+}
+
+// quienAbre mira en lo guardado quién abrió de verdad la carrera: quien firmó su primer paso o, si aún no ha dado ninguno y es la que abrió este ordenador, él.
+func (m *Mesa) quienAbre(carpeta string) {
+	f, err := os.Open(filepath.Join(carpeta, premios.FApuntes))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) && filepath.Base(carpeta) == carpetaPropia {
+			m.Abre = m.Primera
+		}
+		return
+	}
+	defer f.Close()
+	if e, err := premios.LeerSuelto(json.NewDecoder(io.LimitReader(f, 4<<20))); err == nil && e.Paso && e.Anterior == m.Carrera && strings.EqualFold(sobre.Dir(e.Quien), m.Primera) {
+		m.Abre, m.Abrio = m.Primera, e.Ms
+	}
 }
 
 // latidoMesa es cada cuánto se mira la mesa propia. Variable para poder probarlo.

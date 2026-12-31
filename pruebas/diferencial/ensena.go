@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -31,7 +32,8 @@ type casoCarrera struct {
 	NoCobran []string         `json:"no_cobran"` // las de la empresa
 	Unidades map[string]int64 `json:"unidades"`
 	Abrio    string           `json:"abrio"`
-	Escritos []string         `json:"escritos"` // ficheros que hacen falta
+	Escritos []string         `json:"escritos"`  // ficheros que hacen falta
+	SinTocar []string         `json:"sin_tocar"` // aportes que cuentan sin que los repase nadie
 	Error    string           `json:"error"`
 	Pasa     []string         `json:"pasa"` // por qué reglas ha pasado
 }
@@ -54,7 +56,7 @@ func carrera(num int, raiz string) casoCarrera {
 	uno := func(n int) bool { return z.IntN(n) == 0 }
 	semilla := fmt.Sprintf("carrera-%d", num)
 	clave := func(q string, i int) *ecdsa.PrivateKey { return redfalsa.Clave(fmt.Sprintf("%s/%s/%d", semilla, q, i)) }
-	c := casoCarrera{Carpeta: filepath.Join(raiz, semilla), Malas: []string{}, NoCobran: []string{}, Unidades: map[string]int64{}, Escritos: []string{}, Pasa: []string{}}
+	c := casoCarrera{Carpeta: filepath.Join(raiz, semilla), Malas: []string{}, NoCobran: []string{}, Unidades: map[string]int64{}, Escritos: []string{}, SinTocar: []string{}, Pasa: []string{}}
 	pasa := map[string]bool{}
 	respuestas, tope := 2+z.IntN(3), 3+z.IntN(12)
 	const cero = int64(1_798_000_000_000)
@@ -63,6 +65,18 @@ func carrera(num int, raiz string) casoCarrera {
 		"origen": "pruebas", "carreras": []string{}, "extras": mapa{}, "formas": mapa{"b": []int{2, 3}, "a": []int{1}},
 		"ajustes": mapa{"respuestas": respuestas, "max_fichas": tope, "lr": json.RawMessage("1e-05"), "kl": json.RawMessage("0.04"), "minutos": json.RawMessage(fmt.Sprintf("%d.0", 1+z.IntN(90))), "huecos": 1024},
 		"relevo":  mapa{"primera": sobre.Dir(redfalsa.Dir(clave("mesa", 0))), "desde": cero, "azar": "falso:x:1"}}
+	aj := conf["ajustes"].(mapa)
+	aj["repasar"], aj["atraso"] = json.RawMessage([]string{"0.1", "0.3", "0.55", "1", "0", "0.0", "0.15"}[z.IntN(7)]), z.IntN(4)
+	if uno(3) {
+		aj["repasar_cada"] = []int{0, 1, 2, 3, 7, 10}[z.IntN(6)]
+	}
+	if !uno(3) {
+		conf["relevo"].(mapa)["repaso_plazo"] = z.IntN(5)
+	}
+	if uno(80) {
+		aj["repasar"] = []any{"0.1", nil, true, -1}[z.IntN(4)]
+		pasa["no se entiende cuánto se repasa"] = true
+	}
 	if uno(3) {
 		conf["parte_de"] = sobre.ID([]byte("aprendido"))
 	}
@@ -169,7 +183,7 @@ func carrera(num int, raiz string) casoCarrera {
 		}
 		escribir(filepath.Join(d, strings.TrimSuffix(n, ".sobre")+".json"), b)
 		nombres = append(nombres, n)
-		h := hecho{mapa{"id": sobre.ID(fmt.Appendf(nil, "%s/%d", semilla, numero)), "cuenta": q, "nombre": n, "f": "0x", "paso": paso, "js": []int{1}, "mv": 0, "posiciones": 5, "utiles": 1, "ms": ms, "resp": sobre.ID(b)}, q}
+		h := hecho{mapa{"id": sobre.ID(fmt.Appendf(nil, "%s/%d", semilla, numero)), "cuenta": q, "nombre": n, "f": "0x", "paso": max(0, paso-z.IntN(4)), "js": []int{1}, "mv": 0, "posiciones": 5, "utiles": min(1, z.IntN(9)), "ms": ms, "resp": sobre.ID(b)}, q}
 		viejos = append(viejos, h)
 		return h
 	}
@@ -205,7 +219,11 @@ func carrera(num int, raiz string) casoCarrera {
 		ids = append(ids, antes)
 	}
 	var fuera []string
+	var rondas []int // las que todavía no tienen su azar en la cadena
 	pasos := 2 + z.IntN(14)
+	if uno(4) {
+		pasos += 20 // para que a alguno le toque por llevar nueve seguidos
+	}
 	for paso := range pasos {
 		ms += int64(z.IntN(12_000))
 		if uno(6) { // justo en el borde de la semana
@@ -247,7 +265,17 @@ func carrera(num int, raiz string) casoCarrera {
 			q := equipos[z.IntN(len(equipos))]
 			fuera, echan = append(fuera, q), append(echan, q)
 		}
-		apuntar("enjambre/paso", mapa{"v": 1, "carrera": id, "mandato": 0, "paso": paso, "anterior": antes, "ms": ms, "segundos": 2, "usados": 5, "azar": []any{}, "ronda": 1, "repasos": repasos, "fuera": echan,
+		azar := []any{}
+		for len(rondas) > 0 && !uno(4) { // casi siempre ha salido ya el de los pasos de antes
+			azar = append(azar, []any{rondas[0], sobre.ID(fmt.Appendf(nil, "%s azar %d", semilla, rondas[0]))})
+			rondas = rondas[1:]
+		}
+		if uno(60) {
+			azar = append(azar, []any{7, sobre.ID([]byte("el que no toca"))})
+		}
+		rondas = append(rondas, 1000+paso-z.IntN(2)*z.IntN(2)) // dos pasos seguidos pueden ir con la misma
+		rondas = slices.Compact(rondas)
+		apuntar("enjambre/paso", mapa{"v": 1, "carrera": id, "mandato": 0, "paso": paso, "anterior": antes, "ms": ms, "segundos": 2, "usados": 5, "azar": azar, "ronda": rondas[len(rondas)-1], "repasos": repasos, "fuera": echan,
 			"aportes": aportes, "espera": espera, "base": 0, "repartidos": 3, "lr": 0, "k": 1, "norma": 1, "cambio": id, "huella": id, "fin": paso == pasos-1 && uno(2)})
 		if uno(120) {
 			antes = id // el siguiente no enlaza
@@ -307,6 +335,8 @@ func carrera(num int, raiz string) casoCarrera {
 		c.Escritos = append(c.Escritos, x.Fichero)
 	}
 	slices.Sort(c.Escritos)
+	c.SinTocar = append(c.SinTocar, slices.Sorted(maps.Keys(r.SinTocar()))...)
+	pasa["a alguno no le toca repaso"] = len(c.SinTocar) > 0
 	u, err := r.Unidades(c.Desde, c.Hasta, func(n string) bool { return slices.Contains(c.Malas, n) }, func(a common.Address) bool { return !slices.Contains(c.NoCobran, sobre.Dir(a)) })
 	for a, n := range u {
 		c.Unidades[sobre.Dir(a)] = n

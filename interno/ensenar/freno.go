@@ -32,7 +32,7 @@ func pocaMemoria(hay uint64) string {
 
 // disco dice por qué no hay sitio, o vacío si lo hay.
 func (c ConfigMesa) disco(hace int64) string {
-	if c.minuscula() {
+	if c.minuscula() || c.Prueba != nil && c.Prueba.Disco > 0 {
 		hace = c.Prueba.Disco
 	}
 	return pocoDisco(int64(descarga.EspacioLibre(c.Datos)), hace)

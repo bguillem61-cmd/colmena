@@ -1,11 +1,13 @@
 package carreras
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/netip"
@@ -25,7 +27,8 @@ import (
 )
 
 const (
-	maxAjustes   = 8 << 20
+	maxAjustes   = 1 << 20
+	maxPrimero   = 4 << 20   // el primer apunte de una carrera, con todo lo que haya delante
 	maxFicha     = 4 << 20   // el manifiesto
 	maxBanco     = 256 << 20 // los ejercicios
 	maxRespuesta = 32 << 20  // una lista de apuntes
@@ -60,27 +63,40 @@ type fuente struct {
 	g    *Guarda
 	http *http.Client
 	base string
+	va   *bajado // lo que se ha bajado de aquí; nil = no se cuenta
 }
 
-func (f fuente) pedir(ctx context.Context, ruta string, max int64) ([]byte, error) {
+func (f fuente) pedir(ctx context.Context, ruta string, max int64) (b []byte, err error) {
+	err = f.abrir(ctx, ruta, max, func(ctx context.Context, r io.Reader) error {
+		b, err = leerARitmo(ctx, r, max, f.g.l.Peticion)
+		return err
+	})
+	return b, err
+}
+
+// abrir hace una petición y da lo que contesten, contando lo que se lee.
+func (f fuente) abrir(ctx context.Context, ruta string, max int64, leer func(context.Context, io.Reader) error) error {
 	if u, err := url.Parse(f.base); err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Scheme != "http" && u.Scheme != "https" {
-		return nil, errors.New("esa dirección no vale")
+		return errors.New("esa dirección no vale")
 	}
 	ctx, fin := context.WithTimeout(ctx, f.g.l.Peticion+time.Duration(max/lento)*time.Second)
 	defer fin()
-	r, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(f.base, "/")+ruta, nil)
+	r, err := http.NewRequestWithContext(f.va.oir(ctx), http.MethodGet, strings.TrimRight(f.base, "/")+ruta, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	x, err := f.http.Do(r)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer x.Body.Close()
 	if x.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("contesta %d", x.StatusCode)
+		return fmt.Errorf("contesta %d", x.StatusCode)
 	}
-	return leerARitmo(ctx, x.Body, max, f.g.l.Peticion)
+	if err := f.g.aguanta(f.va); err != nil {
+		return err
+	}
+	return leer(ctx, f.va.contar(x.Body))
 }
 
 // leerARitmo no espera a quien manda a gotas: además del plazo, tiene que llegar a un ritmo.
@@ -128,31 +144,35 @@ func (g *Guarda) Paso(ctx context.Context) {
 		return // los puestos de un mismo servidor la comparten: con una vuelta basta
 	}
 	g.ultima = g.c.Ahora()
-	var sitios []func(context.Context) error
+	// Primero, quien ya ha enseñado alguna de las que se pagan, y los demás puestos. Después, los que no se conocen, a los que solo se les pregunta qué
+	// tienen y con prisa: así, por muchos que haya y por despacio que contesten, la carrera de verdad no se queda sin copiar.
+	var fijos, nuevos []sitio
 	if g.c.Mesas != nil {
 		for _, u := range limpias(g.c.Mesas(ctx)) {
-			sitios = append(sitios, func(ctx context.Context) error { return g.copiar(ctx, fuente{g, g.mesa, u}, "") })
+			if s := (sitio{u, func(ctx context.Context) error { return g.copiar(ctx, fuente{g: g, http: g.mesa, base: u}, "") }}); g.esBuena(u) {
+				fijos = append(fijos, s)
+			} else {
+				nuevos = append(nuevos, s)
+			}
 		}
 	}
 	if g.c.Puestos != nil {
 		for _, u := range limpias(g.c.Puestos()) {
-			sitios = append(sitios, func(ctx context.Context) error { return g.dePuesto(ctx, u, "") })
+			fijos = append(fijos, sitio{u, func(ctx context.Context) error { return g.dePuesto(ctx, u, "") }})
 		}
 	}
-	turno := make(chan struct{}, aLaVez)
-	var w sync.WaitGroup
-	for _, f := range sitios {
-		w.Go(func() {
-			turno <- struct{}{}
-			defer func() { <-turno }()
-			c, fin := context.WithTimeout(ctx, g.l.Vuelta)
-			defer fin()
-			if err := f(c); err != nil && !errors.Is(err, errNoInteresa) {
-				g.log.Debug("un sitio no da una carrera", "error", err)
-			}
-		})
+	g.preguntar(ctx, fijos, aLaVez, g.l.Vuelta)
+	if len(nuevos) > 0 {
+		rand.Shuffle(len(nuevos), func(i, j int) { nuevos[i], nuevos[j] = nuevos[j], nuevos[i] })
+		plazo := g.l.Tanteo
+		if plazo <= 0 {
+			plazo = g.l.Vuelta
+		}
+		c, fin := context.WithTimeout(ctx, g.l.Vuelta) // a los que no dé tiempo, en la próxima
+		g.preguntar(c, nuevos, 2*aLaVez, plazo)
+		fin()
+		g.preguntar(ctx, slices.DeleteFunc(nuevos, func(s sitio) bool { return !g.esBuena(s.url) }), aLaVez, g.l.Vuelta) // con tiempo, lo que les falte
 	}
-	w.Wait()
 	if ctx.Err() == nil {
 		g.mu.Lock()
 		g.mirado = g.ultima.UnixMilli()
@@ -160,6 +180,32 @@ func (g *Guarda) Paso(ctx context.Context) {
 	}
 	g.limpiar()
 	g.medir()
+}
+
+// sitio es alguien a quien se le puede pedir una carrera.
+type sitio struct {
+	url   string
+	pedir func(context.Context) error
+}
+
+func (g *Guarda) preguntar(ctx context.Context, l []sitio, aLaVez int, plazo time.Duration) {
+	turno := make(chan struct{}, aLaVez)
+	var w sync.WaitGroup
+	for _, s := range l {
+		w.Go(func() {
+			turno <- struct{}{}
+			defer func() { <-turno }()
+			if ctx.Err() != nil {
+				return
+			}
+			c, fin := context.WithTimeout(ctx, plazo)
+			defer fin()
+			if err := s.pedir(c); err != nil && !errors.Is(err, errNoInteresa) {
+				g.log.Debug("un sitio no da una carrera", "error", err)
+			}
+		})
+	}
+	w.Wait()
 }
 
 func limpias(us []string) (l []string) {
@@ -174,13 +220,14 @@ func limpias(us []string) (l []string) {
 // DeAqui baja ahora mismo lo que falte de una carrera de la mesa que lleva este mismo servidor, en ese puerto. Así, cuando acaba, sus registros no
 // dependen de que nadie más los dé.
 func (g *Guarda) DeAqui(ctx context.Context, puerto int, id string) error {
-	return g.copiar(ctx, fuente{g, clienteDeMesas(true), fmt.Sprintf("http://127.0.0.1:%d", puerto)}, id)
+	return g.copiar(ctx, fuente{g: g, http: clienteDeMesas(true), base: fmt.Sprintf("http://127.0.0.1:%d", puerto)}, id)
 }
 
 // DePuesto baja ahora mismo una carrera de otro puesto: cuando dice que a unas cuentas les falta algo que él tiene.
 func (g *Guarda) DePuesto(ctx context.Context, base, id string) error {
 	c, fin := context.WithTimeout(ctx, g.l.Vuelta)
 	defer fin()
+	g.Pide(id)
 	return g.dePuesto(c, base, id)
 }
 
@@ -203,7 +250,7 @@ func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
 	if h == nil {
 		h = g.mesa
 	}
-	b, err := fuente{g, h, base}.pedir(ctx, "/v1/carreras", 1<<20)
+	b, err := fuente{g: g, http: h, base: base}.pedir(ctx, "/v1/carreras", 1<<20)
 	if err != nil {
 		return err
 	}
@@ -216,15 +263,22 @@ func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
 		if !reID.MatchString(x.ID) || solo != "" && x.ID != solo {
 			continue
 		}
-		if err := g.copiar(ctx, fuente{g, h, base + "/v1/carrera/" + x.ID}, x.ID); err != nil && !errors.Is(err, errNoInteresa) {
+		if err := g.copiar(ctx, fuente{g: g, http: h, base: base + "/v1/carrera/" + x.ID}, x.ID); err != nil && !errors.Is(err, errNoInteresa) {
 			fallos = append(fallos, err)
 		}
 	}
 	return errors.Join(fallos...)
 }
 
-// copiar trae de un sitio lo que falta de una carrera: la que tenga, o la que se diga.
-func (g *Guarda) copiar(ctx context.Context, f fuente, id string) error {
+// copiar trae de un sitio lo que falta de una carrera: la que tenga, o la que se diga. De una que no se conoce se mira antes su primer apunte: de quién sea
+// depende si se le hace sitio y cuánto se baja de ella (sitio.go).
+func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
+	reservada := false
+	f.va = &bajado{red: g.redDe(f.base)}
+	if err := g.aguanta(f.va); err != nil { // se sabe desde dónde contesta: ni se le llama
+		return err
+	}
+	defer func() { g.cargar(f.base, f.va, reservada) }()
 	b, err := f.pedir(ctx, "/config", maxAjustes)
 	if err != nil {
 		return err
@@ -236,59 +290,119 @@ func (g *Guarda) copiar(ctx context.Context, f fuente, id string) error {
 	if !g.c.Interesa(conf) {
 		return errNoInteresa
 	}
-	k, err := g.estrenar(ctx, f, conf, b)
-	if err != nil {
-		return err
+	k := g.carrera(conf.ID)
+	if k == nil {
+		e, err := f.primero(ctx, conf)
+		if err != nil {
+			return err
+		}
+		if k, err = g.estrenar(f, conf, b, e); err != nil {
+			return err
+		}
+	}
+	reservada = g.reservada(k.registros())
+	if reservada && id == "" {
+		g.apuntarBuena(f.base)
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return errors.Join(g.alargar(ctx, f, k), g.escritos(ctx, f, k)) // aunque su cadena no valga, puede tener lo que aquí falta
+	err = g.alargar(ctx, f, k)
+	if !reservada {
+		return err
+	}
+	return errors.Join(err, g.completar(ctx, f, k), g.escritos(ctx, f, k)) // aunque su cadena no valga, puede tener lo que aquí falta
 }
 
-// estrenar prepara la carpeta de una carrera nueva, con sus ejercicios, si cabe.
-func (g *Guarda) estrenar(ctx context.Context, f fuente, conf premios.Conf, ajustes []byte) (*carrera, error) {
-	if k := g.carrera(conf.ID); k != nil {
+// primero da el primer apunte de una carrera, ya comprobado: su firma, y que va detrás de esos ajustes. Los demás ni se leen.
+func (f fuente) primero(ctx context.Context, conf premios.Conf) (e *premios.Apunte, err error) {
+	err = f.abrir(ctx, "/apuntes?desde=0&c="+conf.ID, maxPrimero, func(_ context.Context, r io.Reader) error {
+		e, err = premios.LeerPrimero(io.LimitReader(r, maxPrimero))
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return e, (&premios.Registros{Conf: conf}).Seguir(e)
+}
+
+// estrenar prepara la carpeta de una carrera nueva, si hay sitio para ella.
+func (g *Guarda) estrenar(f fuente, conf premios.Conf, ajustes []byte, primero *premios.Apunte) (*carrera, error) {
+	g.estrena.Lock() // de una en una: si no, dos a la vez cogerían el mismo sitio
+	defer g.estrena.Unlock()
+	if k := g.carrera(conf.ID); k != nil { // mientras tanto la ha traído otro
 		return k, nil
 	}
-	if err := g.cabe(int64(len(ajustes)), true); err != nil {
+	linea := primero.Linea
+	r := &premios.Registros{Conf: conf, Cadena: []*premios.Apunte{primero}}
+	if err := g.cabe(int64(len(ajustes)+len(linea)), false); err != nil {
 		return nil, err
 	}
-	man, err := f.pedir(ctx, "/"+premios.FManifiesto+"?c="+conf.ID, maxFicha)
+	fuera, err := g.haySitio(r)
 	if err != nil {
 		return nil, err
 	}
-	banco, err := f.pedir(ctx, "/"+premios.FBanco+"?c="+conf.ID, maxBanco)
-	if err != nil {
-		return nil, err
-	}
-	if sobre.ID(man) != conf.Manifiesto || sobre.ID(banco) != conf.Banco {
-		return nil, errors.New("el manifiesto o los ejercicios no son los de la carrera")
-	}
+	k := &carrera{conf: conf, dir: filepath.Join(g.c.Dir, conf.ID), visto: g.c.Ahora(), hechas: map[string]*Semana{}, malas: map[string]error{}}
+	r.Carpeta, k.reg = k.dir, r
+	k.hitos = []hito{{1, g.c.Ahora().UnixMilli()}}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if k := g.por[conf.ID]; k != nil { // mientras tanto la ha traído otro
-		return k, nil
+	for _, x := range fuera {
+		g.echar(x, "hacía falta su sitio")
 	}
 	if g.l.Carreras > 0 && len(g.por) >= g.l.Carreras {
 		return nil, errMuchas
 	}
-	k := &carrera{conf: conf, dir: filepath.Join(g.c.Dir, conf.ID), hechas: map[string]*Semana{}, malas: map[string]error{}}
-	k.reg = &premios.Registros{Conf: conf, Carpeta: k.dir}
 	if err := os.MkdirAll(filepath.Join(k.dir, premios.DRespuestas), 0o755); err != nil {
 		return nil, err
 	}
-	for n, b := range map[string][]byte{premios.FManifiesto: man, premios.FBanco: banco} {
-		if err := escribir(filepath.Join(k.dir, n), b); err != nil {
-			return nil, err
-		}
-	}
-	if err := escribir(filepath.Join(k.dir, premios.FAjustes), ajustes); err != nil { // el último: sin él no hay carrera
+	if err := errors.Join(k.anadir(0, [][]byte{linea}), escribir(filepath.Join(k.dir, premios.FAjustes), ajustes)); err != nil { // los ajustes, lo último: sin ellos no hay carrera
 		return nil, err
 	}
+	primero.Linea = nil // está en el disco
 	g.por[conf.ID] = k
-	g.ocupa += int64(len(man) + len(banco) + len(ajustes))
+	g.ocupa += int64(len(ajustes) + len(linea) + 1)
 	g.log.Info("carrera nueva", "carrera", conf.ID, "nombre", conf.Nombre, "de", f.base)
 	return k, nil
+}
+
+// completar baja la ficha del modelo y los ejercicios, si aún no están.
+func (g *Guarda) completar(ctx context.Context, f fuente, k *carrera) error {
+	for _, x := range []struct {
+		fichero, sha string
+		max          int64
+	}{{premios.FManifiesto, k.conf.Manifiesto, maxFicha}, {premios.FBanco, k.conf.Banco, maxBanco}} {
+		ruta := filepath.Join(k.dir, x.fichero)
+		if _, err := os.Stat(ruta); err == nil {
+			continue
+		}
+		b, err := f.deBalde(func() ([]byte, error) {
+			b, err := f.pedir(ctx, "/"+x.fichero+"?c="+k.conf.ID, x.max)
+			if err == nil && sobre.ID(b) != x.sha {
+				err = errors.New("el manifiesto o los ejercicios no son los de la carrera")
+			}
+			return b, err
+		})
+		if err != nil {
+			return err
+		}
+		if err := g.cabe(int64(len(b)), false); err != nil {
+			return err
+		}
+		if err := escribir(ruta, b); err != nil {
+			return err
+		}
+		g.mu.Lock()
+		g.ocupa += int64(len(b))
+		g.mu.Unlock()
+	}
+	return nil
+}
+
+// completa dice si están la ficha del modelo y los ejercicios. De las que no tienen sitio reservado no se bajan.
+func (k *carrera) completa() bool {
+	_, a := os.Stat(filepath.Join(k.dir, premios.FManifiesto))
+	_, b := os.Stat(filepath.Join(k.dir, premios.FBanco))
+	return a == nil && b == nil
 }
 
 // cabe dice si hay sitio para n bytes más, o para otra carrera.
@@ -314,19 +428,14 @@ func (f fuente) apuntes(ctx context.Context, id string, desde int) ([]*premios.A
 		return nil, err
 	}
 	var x struct {
-		Apuntes []struct {
-			C string `json:"c"`
-			F string `json:"f"`
-			T string `json:"t"`
-		} `json:"apuntes"`
+		Apuntes []json.RawMessage `json:"apuntes"`
 	}
 	if err := json.Unmarshal(b, &x); err != nil {
 		return nil, errors.New("la cadena no se entiende")
 	}
 	var l []*premios.Apunte
 	for _, y := range x.Apuntes[:min(len(x.Apuntes), porVez)] {
-		n, _ := json.Marshal(y) // por orden de nombre, como los escribe la mesa
-		e, err := premios.LeerApunte(n)
+		e, err := premios.LeerSuelto(json.NewDecoder(bytes.NewReader(y)))
 		if err != nil {
 			return nil, err
 		}
@@ -346,6 +455,9 @@ func (g *Guarda) alargar(ctx context.Context, f fuente, k *carrera) error {
 		}
 		if n > 0 {
 			if len(l) == 0 || l[0].ID != r.Ultimo() { // va por detrás, o es otra rama
+				if !g.reservada(r) { // decidir cuál es la buena cuesta: solo entre las que tienen su sitio
+					return errOtraRama
+				}
 				return g.rama(ctx, f, k)
 			}
 			l = l[1:]
@@ -372,7 +484,7 @@ func (g *Guarda) crecer(k *carrera, l []*premios.Apunte) error {
 		ls = append(ls, e.Linea)
 		ocupan += int64(len(e.Linea)) + 1
 	}
-	if err := g.cabe(ocupan, false); err != nil {
+	if err := errors.Join(g.cabe(ocupan, false), g.cabeSuelta(k, r, ocupan)); err != nil {
 		return err
 	}
 	k.ojo.Lock()
@@ -408,10 +520,13 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		b, err := f.pedir(ctx, "/fichero?ruta="+premios.DRespuestas+"/"+x.Fichero, tope)
-		if err == nil && sobre.ID(b) != x.Sha256 {
-			err = errors.New("no es lo que dice la cadena")
-		}
+		b, err := f.deBalde(func() ([]byte, error) {
+			b, err := f.pedir(ctx, "/fichero?ruta="+premios.DRespuestas+"/"+x.Fichero, tope)
+			if err == nil && sobre.ID(b) != x.Sha256 {
+				err = errors.New("no es lo que dice la cadena")
+			}
+			return b, err
+		})
 		if err != nil { // quizá otro sitio sí lo tenga
 			if fallos++; fallos >= 5 {
 				return fmt.Errorf("lo que escribió %s: %w", x.Aporte, err)
@@ -439,15 +554,14 @@ func (g *Guarda) limpiar() {
 	for _, u := range g.Todas() {
 		k := g.carrera(u.Conf.ID)
 		cadena := u.Registros.Cadena
-		viva := len(cadena) == 0 || slices.ContainsFunc(cadena, func(e *premios.Apunte) bool { return g.viva(e.Ms) }) || g.viva(cadena[len(cadena)-1].Ms+1)
+		if len(cadena) == 0 {
+			continue // no puede ser: ninguna se guarda sin su primer apunte
+		}
+		viva := slices.ContainsFunc(cadena, func(e *premios.Apunte) bool { return g.viva(e.Ms) }) || g.viva(cadena[len(cadena)-1].Ms+1)
 		if !viva {
 			g.mu.Lock()
-			delete(g.por, u.Conf.ID)
+			g.echar(k, "ya está pagada")
 			g.mu.Unlock()
-			k.mu.Lock()
-			os.RemoveAll(k.dir)
-			k.mu.Unlock()
-			g.log.Info("carrera ya pagada: quito sus registros", "carrera", u.Conf.ID)
 			continue
 		}
 		for i, e := range cadena {

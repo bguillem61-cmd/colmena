@@ -383,13 +383,14 @@ sale «no funciona en este servidor» o «un trabajo que este programa no conoce
 
    `ID` es el identificador de la carrera, la carpeta de una de sus mesas o la dirección de una mesa. Saca lo aprendido de las puertas o de una mesa, lo pasa al fichero del motor y escribe la ficha, la campaña, la
    vigencia y la acción. Si algo no cumple, lo dice en la línea «OJO».
-3. Se publican los cinco ficheros de `mejora-2/publicar`, con esos mismos nombres, en esa `--direccion`. Sin `--direccion` vale la primera puerta que conteste. Si es de un servidor nuestro, basta con copiarlos en
-   `DATOS/<diez primeras cifras del Liquidador>/ficheros` de ese servidor: en un minuto los da su puerta.
+3. Se publican los ficheros de `mejora-2/publicar`, con esos mismos nombres, en esa `--direccion`. Son 116 MB. Si es la de las órdenes (`…/ordenes/vigencias/2`), los publica la propia orden, como arriba. Sin
+   `--direccion` se pone la primera puerta que conteste; si es de un servidor nuestro, basta con copiarlos en `DATOS/<diez primeras cifras del Liquidador>/ficheros` de ese servidor: en un minuto los da su puerta.
 4. Desde ahí, los pasos 2 a 6 de arriba: `ensayo.py orden --permitir mejora-2/accion.json`, `ver`, `enviar`. Cada puesto vuelve a hacer el fichero del motor y no firma si cambia un solo byte, si no hay nota o si
    no mejora.
 
 **Sin dar ninguna orden.** Los servidores hacen ellos solos los pasos 2 a 4 en cuanto se aprueba una nota buena, si se arrancan con `--mejoras-solas si`. En las pruebas viene encendido. **En la moneda definitiva viene
 apagado, y encenderlo lo decide la dueña** (además de `EnUso`). Para apagarlo en una prueba, `--mejoras-solas no`.
+Si tres puestos vetan una mejora, sola no vuelve: hay que permitirla a mano.
 
 **Si se quiere una que no cumple** (por ejemplo, para probar sin haber hecho el examen): `ensayo.py orden --permitir mejora-2/accion.json --aunque-no-cumpla`. Quien firma con su cartera, `red silla accion firmar
 --aunque-no-cumpla`. Todo el mundo contestará con eso: solo en pruebas.

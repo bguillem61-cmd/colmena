@@ -77,6 +77,7 @@ class Guia:
         self.tardios, self.no_valen, self.sin_trabajo = 0, 0, set()  # apuntes seguidos que llegan con su azar ya conocido; respuestas seguidas que no valen; pasos en los que no me ha dado trabajo
         self.recados, self.perito, self.peritando, self.oigo = rl.Recados(), None, False, False
         self.repasados: dict[str, int] = {}  # los repasos que ya he hecho o intentado
+        self.heredados = 0  # cuántos apuntes tengo solo de oídas
         self.partida = None  # la huella del añadido de partida, que sale del sorteo de la carrera y no está en la cadena
         self.pendientes, self.relevos, self.abiertas, self.dichos, self.al_cambiar = lambda: [], [], {}, {}, lambda cad: None
 
@@ -152,15 +153,15 @@ class Guia:
         otra = cad.copia() if sigue else cad.hasta(k)
         for e in es:
             otra.comprobar(e)
-            if e.pocos and self.viva > e.c["ms"] / 1000 - self.r["espera_larga"] / 2 and time.time() - self.viva < 2 * self.r["espera_larga"]:
+            if e.pocos and self.viva > e.c["ms"] / 1000 - cad.larga / 2 and time.time() - self.viva < 2 * cad.larga:
                 raise rl.Paciencia("un relevo que votan pocos, y yo sí he oído a la que manda")
             otra.sumar(e)
-        if not sigue and (len(cad.es) - k > self.r["ventana"] or not ca.mejor(cad, otra) or not self.oigo and time.monotonic() - self.oida < self.r["calla"]):
+        if not sigue and (len(cad.es) - max(k, self.heredados) > self.r["ventana"] or not ca.mejor(cad, otra) or not self.oigo and time.monotonic() - self.oida < self.r["calla"]):
             return  # si acabo de oír a la que manda y ahora no, la rama mía que estoy comparando puede ser la de hace un rato
         with self.una:
             if self.cad is not cad:  # otro hilo se ha adelantado: a la siguiente vuelta
                 return
-            self.cad = otra
+            self.cad, self.heredados = otra, otra.de_oidas(k, self.heredados)
         self.al_cambiar(otra)
         if otra.manda != antes:
             self.oida, self.votado, self.leidas, self.oidas, self.tardios, self.no_valen, self.sin_trabajo = time.monotonic(), None, {}, set(), 0, 0, set()
@@ -426,7 +427,7 @@ class LineaCuenta(eq.Linea):
         ruta += f"{'&' if '?' in ruta else '?'}c={self.carrera}" if self.carrera else ""
         aguanta, pausa, cambiados, fallo = self.paciencia, 0.1, 0, "no sé qué mesa manda"
         if g:  # con una mesa que calla no se espera de más: hay otras. Pero no se deja la carrera antes de que dé tiempo a elegir una
-            espera, aguanta = min(espera, max(2.0, 2 * g.r["calla"])), aguanta and max(aguanta, 3 * g.r["espera_larga"])
+            espera, aguanta = min(espera, max(2.0, 2 * g.r["calla"])), aguanta and max(aguanta, g.cad.larga + 2 * g.r["espera_larga"])
         aguanta = aguanta if insiste is None else min(aguanta, insiste)
         fin = time.monotonic() + aguanta
         como = {"espera": espera, "desde": self.desde, "abiertas": g.abiertas if g and metodo == "POST" else None}
@@ -513,7 +514,7 @@ class LineaCuenta(eq.Linea):
             if isinstance(e, eq.Rechazado) or not g.con_historia() or time.monotonic() - g.alguna > max(self.paciencia, 3 * g.r["espera_larga"]):
                 raise
             raise eq.Rechazado(503, f"no llego a la que manda: {e}") from None
-        if cuantos and not (r["huecos"] or r["fin"] or r.get("esperando")) and g.me_deja_sin(r["paso"]):
+        if cuantos and not (r["huecos"] or r["fin"] or r.get("esperando") or g.cad.solo_repasos(r["quedan"])) and g.me_deja_sin(r["paso"]):
             return self._propios(cuantos) or r
         return r
 
@@ -543,7 +544,7 @@ class LineaCuenta(eq.Linea):
     def _propios(self, cuantos: int) -> dict | None:
         """Los huecos que me tocan sin que me los dé nadie, una vez en cada paso: la que manda no puede dejar parado a quien tiene historia."""
         cad = self.guia.cad
-        if cuantos < 1 or cad.fin or cad.paso in self.solos or not self.guia.con_historia():
+        if cuantos < 1 or cad.fin or cad.paso in self.solos or not self.guia.con_historia() or cad.solo_repasos(self._nada()["quedan"]):
             return None
         self.solos.add(cad.paso)
         js = list(ca.propios(self.carrera, self.nombre, cad.paso))[:cuantos]

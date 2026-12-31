@@ -19,7 +19,7 @@ from enjambre import registros as rg
 from enjambre import relevo as rl
 from entrenar import formatos as fo
 
-RAPIDO = {"azar": "falso:pruebas:0.2", "calla": 1.0, "turno": 1.0, "espera_larga": 6.0, "local": "si", "por_red": 99, "nuevas": 8, "margen": 0.0}
+RAPIDO = {"azar": "falso:pruebas:0.2", "calla": 1.0, "turno": 1.0, "espera_larga": 6.0, "local": "si", "por_red": 99, "nuevas": 8, "margen": 0.0, "joven": 0}
 
 
 def crear(d, relevo=None, anadido="", **aj):
@@ -31,6 +31,17 @@ def crear(d, relevo=None, anadido="", **aj):
     ms.crear(d / "m0", tm.CONF, d / "man.json", [d / "banco.jsonl"], d / "lista.jsonl", "ab" * 32, relevo=ca.AJUSTES | RAPIDO | {"primera": cuenta.dir, "desde": int(time.time() * 1000)} | (relevo or {}),
              anadido=anadido, **{"segundos": 0.5, "huecos": 200, "ejercicios_base": 4, "lr": 1e-3, "subida": 3, "repetir": "si", "respuestas": 2, "max_fichas": 8, "guardar": "si", "silencio": 3.0, "atraso": 6} | aj)
     return d / "m0", cuenta
+
+
+def repasar_todo(cad, claves=None):
+    """Para escribir apuntes a mano: (la cadena con los sorteos que ya han salido y todos los repasos hechos y buenos, los azares, los repasos)."""
+    d, azar = cad.al_dia()
+    rs = []
+    while x := next(((i, q) for i, j in d.juicios.items() for q in j["orden"] or () if d.puede_repasar(i, q)), None):
+        i, k = cu.sha(" ".join(x).encode()), (claves or {}).get(x[1])
+        rs.append({"id": i, "de": x[0], "por": x[1], "f": k.firmar(f"rv1/enjambre/repaso\n{i}") if k else "0x", "bien": True, "coseno": 1.0, "cambiadas": 0.0, "notas_iguales": 1.0, "razon": 1.0})
+        d.votar_repaso(rs[-1])
+    return d, azar, rs
 
 
 class Puesta:

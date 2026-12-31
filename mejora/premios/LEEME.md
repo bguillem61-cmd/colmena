@@ -73,6 +73,10 @@ Lo que hace la red de verdad. El protocolo ([sección 5](../../spec/PROTOCOLO.md
 - Los equipos firman con su cuenta y se llaman como ella: no hay lista. Los aportes, los repasos y a quién se echa salen de `apuntes.jsonl` (`enjambre/cadena.py`), no de los otros ficheros. Cada apunte lleva
   el sha256 del anterior y el de lo que escribió cada equipo, así que dicho cuál es el último, no queda nada que elegir.
 - De una semana son los pasos cerrados en ella. Los repasos y las expulsiones cuentan hasta ese último apunte, que es de como mucho diez días después: así se paga con lo que se supo después.
+- **Lo que nadie ha podido repasar no cuenta.** El sorteo de los repasos de un paso sale después de cerrarlo, así que lo que entra en el último no se sortea nunca, y era gratis inventarlo. Un aporte sin ningún
+  repaso que valga solo suma en S si su sorteo ya está en la cadena y no le tocó. Vale cero si no llegó a sortearse (tampoco se sortea si su apunte dice que no enseña nada, `utiles` = 0) o si le tocó y
+  nadie lo repasó. A quién le toca lo dicen las reglas de la carrera (`sortear` en `enjambre/cadena.py`), y los dos contadores las siguen, cada uno por su lado. Para que los honrados no pierdan el final, en los tres
+  últimos pasos de una carrera con hora de acabar ya no se reparte trabajo: solo se repasa.
 - Antes de contar se vuelven a poner **todas** las notas (`python3 -m enjambre.cadena comprobar`). Quien puso alguna que no es no cobra nada esa semana.
 - T, M y lo que cobra cada cual van en las líneas `n` y `e` del resumen de siempre, y se suma a lo que cada cuenta gane por lo demás.
 
@@ -84,7 +88,8 @@ python3 -m premios.ramas mesa.json UNA/apuntes.jsonl OTRA/apuntes.jsonl   # si l
 python3 -m premios.nota preparar | comprobar                           # la nota de una semana: del examen a «mejora» (con --help se explica)
 ```
 
-El otro contador está en Go (`interno/premios/registros.go`), escrito aparte. `python3 pruebas/diferencial.py carreras 5000 1` los compara con carreras inventadas y estropeadas al azar, y
+El otro contador está en Go (`interno/premios/registros.go`), escrito aparte. `python3 pruebas/diferencial.py carreras 5000 1` los compara con carreras inventadas y estropeadas al azar,
+`python3 premios/pruebas/sorteos.py 5000` compara a quién no le tocó repaso con lo que dice la propia cadena, y
 `python3 pruebas/diferencial.py 3000 1`, con semanas enteras. `pruebas/semana_ensenada.py` lo hace todo en una cadena local con los contratos definitivos: nueve puestos, tres equipos honrados, uno que hace trampas
 y uno que pone notas falsas; con `--oficial`, además, lo aprendido pasa a ser el modelo de todos y se enseña otra vez desde ahí.
 

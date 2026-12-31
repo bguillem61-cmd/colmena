@@ -2,7 +2,9 @@ package ensenar
 
 import (
 	"bufio"
+	"cmp"
 	"context"
+	"crypto/ecdsa"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -281,8 +283,10 @@ type mesaDePega struct {
 	nombre, manifiesto, formato, primera, parteDe string
 	abierta, fin                                  bool
 	paso, equipos                                 int
-	desde                                         int64
+	desde, hasta                                  int64
 	man                                           []byte
+	firma, abrio                                  *ecdsa.PrivateKey // de quién es la mesa, y quién firmó el primer paso; nil = no contesta a eso
+	otraURL                                       string            // la dirección que dice que es suya, si no es esta
 }
 
 // conf son los ajustes de la carrera, con el identificador que sale de ellos.
@@ -292,7 +296,11 @@ func (m mesaDePega) conf() []byte {
 		c["parte_de"] = m.parteDe
 	}
 	if m.abierta {
-		c["relevo"] = map[string]any{"calla": 30, "primera": m.primera, "desde": m.desde}
+		r := map[string]any{"calla": 30, "primera": m.primera, "desde": m.desde}
+		if m.hasta > 0 {
+			r["hasta"] = m.hasta
+		}
+		c["relevo"] = r
 	}
 	b, _ := json.Marshal(c)
 	c["id"] = sobre.ID(b)
@@ -302,9 +310,59 @@ func (m mesaDePega) conf() []byte {
 
 var conocido = strings.Repeat("c", 64)
 
+// claveDe da siempre la misma clave para un nombre, y cuentaDe, su cuenta.
+func claveDe(nombre string) *ecdsa.PrivateKey {
+	k, err := crypto.ToECDSA(crypto.Keccak256([]byte("enseñar/" + nombre)))
+	if err != nil {
+		panic(err)
+	}
+	return k
+}
+
+func cuentaDe(nombre string) string {
+	return strings.ToLower(sobre.Dir(crypto.PubkeyToAddress(claveDe(nombre).PublicKey)))
+}
+
+func firmado(k *ecdsa.PrivateKey, tipo string, x any) tipos.Sobre {
+	b, _ := json.Marshal(x)
+	s, err := sobre.CerrarBytes(k, tipo, b)
+	if err != nil {
+		panic(err)
+	}
+	return s
+}
+
+func (m mesaDePega) id() string {
+	var x Mesa
+	_ = x.leer(m.conf())
+	return x.Carrera
+}
+
+// abiertaPor hace que la abra de verdad esa cuenta: suya es la mesa, y suya la firma del primer paso.
+func (m mesaDePega) abiertaPor(nombre string) mesaDePega {
+	m.primera, m.firma, m.abrio = cuentaDe(nombre), claveDe(nombre), claveDe(nombre)
+	return m
+}
+
 func (m mesaDePega) abrir(t *testing.T) string {
+	var yo string
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case "/cabeza":
+			if m.firma == nil {
+				http.NotFound(w, r)
+				return
+			}
+			suya := cmp.Or(m.otraURL, yo)
+			c := map[string]any{"carrera": m.id(), "reto": r.URL.Query().Get("reto"), "apuntes": m.paso, "paso": m.paso, "fin": m.fin,
+				"anuncio": firmado(m.firma, "enjambre/mesa", map[string]any{"carrera": m.id(), "url": suya})}
+			_ = json.NewEncoder(w).Encode(map[string]any{"firmada": firmado(m.firma, "enjambre/cabeza", c)})
+		case "/apuntes":
+			l := []tipos.Sobre{}
+			if m.paso > 0 && m.abrio != nil {
+				l = append(l, firmado(m.abrio, "enjambre/paso", map[string]any{"anterior": m.id(), "ms": m.desde + 500, "aportes": []any{}, "espera": []any{}, "repasos": []any{}, "fuera": []any{}, "huella": conocido, "fin": false}))
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"apuntes": l})
 		case "/config":
 			_, _ = w.Write(m.conf())
 		case "/estado":
@@ -317,6 +375,7 @@ func (m mesaDePega) abrir(t *testing.T) string {
 			_, _ = w.Write(m.man)
 		}
 	}))
+	yo = s.URL
 	t.Cleanup(s.Close)
 	return s.URL
 }

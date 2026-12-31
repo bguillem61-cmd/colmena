@@ -211,10 +211,14 @@ def probar(x: Prueba, dia: int) -> int:
     for s, v in serv.items():
         x.lanza(s, "servidor", "--red", fred, "--datos", d / s, "--escucha", v["url"].split("//")[1], "--ficheros", d / "ficheros", "--puerto-mesa", P["mesa-" + s])
     x.dice(f"dos servidores, con los puestos {PUESTOS}; una semana dura {semana} s y va por el segundo {time.time() - gen:.0f}. Nadie ha abierto ninguna carrera")
+    # Quien pone las notas de ana se puede atascar un minuto y medio: es como un lote largo, de los que con el modelo grande duran media hora.
+    (d / "atasco.py").write_text("import os, time\nfrom diminuto import corregir_a_suertes\n\n\ndef corregir(e, t):\n    if os.path.exists(os.environ['ATASCO']):\n        time.sleep(90)\n"
+                                 "    return corregir_a_suertes(e, t)\n")
     for i, n in enumerate(("ana", "luis")):
         f = d / f"equipo-{n}.json"
-        f.write_text(json.dumps({"Python": sys.executable, "Env": [*amb, f"ENJAMBRE_DESDE=127.0.{20 + i}.1"], "Busca": 1.5,
-                                 "Args": ["--base", str(d / "base"), "--filas", "16", "--lote", "8", "--maximo", "24", "--tipo", "f32", "--cpu", "--corrector", "diminuto:corregir_a_suertes"]}))
+        suyo = [amb[0], f"{amb[1]}:{d}", f"ATASCO={d / 'atasca-a-ana'}"] if n == "ana" else amb
+        f.write_text(json.dumps({"Python": sys.executable, "Env": [*suyo, f"ENJAMBRE_DESDE=127.0.{20 + i}.1"], "Busca": 1.5,
+                                 "Args": ["--base", str(d / "base"), "--filas", "16", "--lote", "8", "--maximo", "24", "--tipo", "f32", "--cpu", "--corrector", "atasco:corregir" if n == "ana" else "diminuto:corregir_a_suertes"]}))
         x.lanza(n, "ensena", "--red", fred, "--datos", d / n, "--si", "--prueba", f)
     todos = ["a", "b", "ana", "luis"]
     cuenta = {n: x.hasta(f"{n} dice su cuenta", lambda n=n: re.search(r"cuenta (0x[0-9a-f]{40})", x.texto(n)), 60, todos)[1] for n in ("ana", "luis")}
@@ -243,12 +247,19 @@ def probar(x: Prueba, dia: int) -> int:
     x.nota("parte de lo que la red ya ha aprendido", c1.get("parte_de") == sabe and not c1.get("sigue_a"), sabe[:12] + "…")
     x.hasta("los dos equipos la encuentran y aportan", lambda: con_trabajo(s1), 90, todos)
     x.dice("ana y luis la han encontrado preguntando a las puertas, y ya aportan")
+    acaba = c1["relevo"]["hasta"] / 1000
+    x.hasta("falta poco para que acabe", lambda: time.time() > acaba - 8, semana + 90, todos)
+    (d / "atasca-a-ana").touch()
+    x.hasta("la hora de acabar", lambda: time.time() > acaba, 20, todos)
+    (d / "atasca-a-ana").unlink()  # el lote en el que está ya no lo suelta en un minuto y medio
     # --- La segunda ---
     c2 = x.hasta("al acabar la semana sale otra", lambda: juntas([c1["id"]]), semana + 60, todos)
     s2, n2 = puesto_de[c2["relevo"]["primera"]]
     x.dice(f"acabó la primera y ha salido otra sola: {c2['id'][:12]}, del puesto {n2 + 1} (servidor {s2})")
     x.nota("sigue a la primera, con otro azar", c2.get("sigue_a") == c1["id"] and c2["azar"] != c1["azar"], c2.get("sigue_a", "")[:12])
     otro = next(s for s in u if s != s2)
+    x.hasta("los dos equipos entran en ella", lambda: all(c2["id"][:12] in (d / n / "registro.txt").read_text() for n in cuenta), 60, todos)
+    x.nota("quien estaba a mitad de un lote largo cuando acabó la primera no se queda colgado", time.time() - acaba < 60, f"está en la siguiente a los {time.time() - acaba:.0f} s de acabar")
     e = x.hasta("los dos equipos pasan a ella", lambda: con_trabajo(s2, 4), 60, todos)
     x.dice(f"va por el paso {e['paso']}; SIGKILL al servidor que la abrió")
     x.ps[s2].kill()

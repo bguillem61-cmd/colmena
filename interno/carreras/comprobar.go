@@ -20,6 +20,7 @@ type Entorno struct {
 	Vocabulario string   // el tokenizer.json del modelo, para volver a leer las respuestas y ponerles nota
 	Corrector   string   // «modulo:funcion»; vacío, el de siempre. Otro, solo en pruebas
 	Rutas       []string // más sitios donde buscar módulos; solo en pruebas
+	Azares      *Azares  // el azar público, para compararlo con el que lleva escrito la carrera; nil solo en pruebas
 }
 
 // maxSalida de lo que dice el programa: con miles de notas falsas la lista es larga.
@@ -39,7 +40,7 @@ func ConPython(preparar func(context.Context) (Entorno, error)) func(context.Con
 		if e.Corrector != "" {
 			a = append(a, "--corrector", e.Corrector)
 		}
-		err = e.correr(ctx, &r, "NO CUADRA: ", ErrNoCuadra, a...)
+		err = e.correrConAzar(ctx, &r, "NO CUADRA: ", ErrNoCuadra, a...)
 		return r, err
 	}
 }
@@ -61,6 +62,8 @@ func (e Entorno) correr(ctx context.Context, destino any, no string, que error, 
 		return ctx.Err()
 	case errors.As(err, &x) && x.ExitCode() == 1 && strings.HasPrefix(dice, no):
 		return fmt.Errorf("%w: %s", que, strings.TrimPrefix(dice, no))
+	case errors.As(err, &x) && x.ExitCode() == faltaAzar:
+		return leerFaltan(sale.b.Bytes())
 	case err != nil:
 		return fmt.Errorf("el programa que lo comprueba ha fallado: %w: %s", err, dice)
 	}

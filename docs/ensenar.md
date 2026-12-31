@@ -71,8 +71,9 @@ Mientras la moneda no exista, nada. Cuando exista:
 
 - De las monedas que se crean cada semana, 70 de cada 100 son para la parte de enseñar y 30 para lo demás. En las dos, 85 de cada 100 van a quien
   trabaja, 10 a la empresa y 5 al fondo común.
-- Cuenta lo que otro equipo ha rehecho y dado por bueno. De lo que nadie ha mirado cuenta, como mucho, nueve veces eso. Sin nada comprobado no se
-  cobra. Repasar a otros no se paga aparte.
+- Cuenta lo que otro equipo ha rehecho y dado por bueno. De lo que nadie ha mirado porque no le tocó en el sorteo cuenta, como mucho, nueve veces eso.
+  Lo que no llega a sortearse, o le toca y nadie lo rehace, no cuenta: por eso al final de cada carrera ya no se reparte trabajo y solo se comprueba.
+  Sin nada comprobado no se cobra. Repasar a otros no se paga aparte.
 - Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte, y solo para una carrera que
   haya abierto uno de los nueve puestos.
 - Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar.

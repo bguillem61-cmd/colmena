@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -31,6 +32,8 @@ type Config struct {
 	Mesas     func(context.Context) []string // direcciones de mesas a las que preguntar
 	Puestos   func() []string                // direcciones de los demás puestos, que también los guardan
 	Interesa  func(premios.Conf) bool        // si una carrera se podría pagar en esta red. Las demás ni se bajan
+	Reservada func(*premios.Registros) bool  // si hay que guardarle sitio pase lo que pase, según quién cerró su primer paso (sitio.go); nil = a todas
+	Dia       time.Duration                  // lo que dura un DIA de la red; 0 = 24 horas
 	Cobra     func(common.Address) bool      // si una cuenta puede ganar algo
 	HTTP      *http.Client                   // para los demás puestos; por defecto, uno propio
 	Limites   *Limites                       // por defecto, los normales
@@ -45,16 +48,21 @@ type Config struct {
 type Limites struct {
 	Total    int64         // bytes de todos los registros juntos, tal como se guardan
 	Libre    int64         // bytes que se dejan siempre libres en el disco, para lo demás que hace un puesto
-	Carreras int           // las que se guardan a la vez
-	Seguidas int           // de una misma mesa que abre, las que se guardan a la vez
+	Carreras int           // las que se guardan a la vez, con todo
+	Seguidas int           // de las que abre una misma cuenta; 0 = sin tope
+	Sueltas  int           // las que no tienen sitio reservado: de esas solo se guarda la cadena
+	Suelta   int64         // bytes de la cadena de una suelta
+	EnBalde  int64         // bytes que se le aguantan en un DIA a una misma red sin que sirvan para nada; 0 = sin tope
 	Peticion time.Duration // lo que se espera a que alguien conteste entero
 	Vuelta   time.Duration // lo que se le dedica a cada uno en una vuelta
+	Tanteo   time.Duration // y a quien todavía no ha enseñado ninguna que valga; 0 = lo mismo que a los demás
 	Python   time.Duration // lo que se espera a que acabe la comprobación, además de un segundo por cada 50 KB guardados
 }
 
 // LimitesNormales. Con las respuestas de los cuatro equipos del 30 de diciembre, comprimidas, cada mil millones de fichas son 0,44 GB; cada equipo que no pare
 // en toda la semana escribe unos 800 millones. Manda el disco libre, y el tope es por si a alguien le da por llenarlo.
-var LimitesNormales = Limites{Total: 100 << 30, Libre: 8 << 30, Carreras: 8, Peticion: time.Minute, Vuelta: 5 * time.Minute, Python: 2 * time.Hour}
+var LimitesNormales = Limites{Total: 100 << 30, Libre: 8 << 30, Carreras: 32, Seguidas: 6, Sueltas: 4, Suelta: 32 << 20, EnBalde: 64 << 20,
+	Peticion: time.Minute, Vuelta: 5 * time.Minute, Tanteo: 20 * time.Second, Python: 2 * time.Hour}
 
 // Comprobada es lo que dice «enjambre.cadena comprobar» de unos registros: que cuadran, hasta qué apunte, y qué notas no son las del corrector.
 type Comprobada struct {
@@ -88,6 +96,7 @@ type carrera struct {
 	mu     sync.Mutex // un cambio a la vez, en la memoria y en el disco
 	conf   premios.Conf
 	dir    string
+	visto  time.Time    // desde cuándo se guarda
 	ojo    sync.RWMutex // protege lo que sigue
 	reg    *premios.Registros
 	hitos  []hito             // cuándo se supo de cada trozo
@@ -117,7 +126,13 @@ type Guarda struct {
 	ocupa  int64
 	ultima time.Time
 	vuelta sync.Mutex
-	python chan struct{} // comprobar es pesado: una a la vez
+
+	estrena sync.Mutex           // para guardar una carrera nueva
+	pedidas []string             // las que hacen falta aunque no las abriera un puesto: la de una nota, la de una propuesta
+	buenas  map[string]time.Time // direcciones que han enseñado alguna con sitio reservado, y cuándo
+	gastos  map[string]*gasto    // de cada red, lo que se ha bajado en balde
+	redes   map[string]string    // desde qué red contestó la última vez cada dirección
+	python  chan struct{}        // comprobar es pesado: una a la vez
 }
 
 var reID = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -136,7 +151,11 @@ func Nueva(c Config) (*Guarda, error) {
 	if c.Cada <= 0 {
 		c.Cada = 10 * time.Minute
 	}
-	g := &Guarda{c: c, l: LimitesNormales, log: c.Registro, por: map[string]*carrera{}, hacen: map[int]func(int64) bool{}, python: make(chan struct{}, 1), mesa: clienteDeMesas(c.Local)}
+	g := &Guarda{c: c, l: LimitesNormales, log: c.Registro, por: map[string]*carrera{}, hacen: map[int]func(int64) bool{}, python: make(chan struct{}, 1), mesa: clienteDeMesas(c.Local),
+		buenas: map[string]time.Time{}, gastos: map[string]*gasto{}, redes: map[string]string{}}
+	if g.c.Dia <= 0 {
+		g.c.Dia = 24 * time.Hour
+	}
 	if c.Limites != nil {
 		g.l = *c.Limites
 	}
@@ -149,6 +168,9 @@ func Nueva(c Config) (*Guarda, error) {
 	}
 	for _, d := range ds {
 		if !d.IsDir() || !reID.MatchString(d.Name()) {
+			if strings.Contains(d.Name(), echada) { // se cortó mientras se borraba
+				os.RemoveAll(filepath.Join(c.Dir, d.Name()))
+			}
 			continue
 		}
 		k := &carrera{dir: filepath.Join(c.Dir, d.Name()), hechas: map[string]*Semana{}, malas: map[string]error{}}
@@ -157,7 +179,11 @@ func Nueva(c Config) (*Guarda, error) {
 			os.RemoveAll(k.dir)
 			continue
 		}
-		k.conf = k.reg.Conf
+		if len(k.reg.Cadena) == 0 { // sin un paso firmado no es nada: cualquiera la fabrica
+			os.RemoveAll(k.dir)
+			continue
+		}
+		k.conf, k.visto = k.reg.Conf, c.Ahora()
 		k.soltarLineas()
 		k.leerHechas()
 		k.hitos = []hito{{len(k.reg.Cadena), c.Ahora().UnixMilli()}} // no se sabe desde cuándo: se da por reciente
@@ -313,6 +339,9 @@ func (g *Guarda) Semana(ctx context.Context, id, ultimo string, desde, hasta int
 	r, ok := k.registros().Hasta(ultimo)
 	if !ok {
 		return nil, fmt.Errorf("%w: %w", premios.ErrFaltan, premios.ErrOtraCadena)
+	}
+	if !k.completa() {
+		return nil, fmt.Errorf("%w: no están la ficha del modelo o los ejercicios", premios.ErrFaltan)
 	}
 	if f := k.faltan(r.Escritos(desde, hasta)); len(f) > 0 {
 		return nil, fmt.Errorf("%w: de lo que escribieron los equipos faltan %d ficheros", premios.ErrFaltan, len(f))
