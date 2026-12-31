@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798686147,
-   "modo": "ya",
-   "orden": "export PIDE=98686142827; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"acci[oó]n|nota|decisi\" /w/r/verdad/serv-?.log | tail -5 | cut -c1-330' 25; python3 -c 'print(\"hecho 98686142827\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "db17aa733c48bbc57da806552403a61e5a34f02e55fcdc113b2fb8b5f2e21e4e"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798686218,
    "modo": "ya",
    "orden": "export PIDE=98686217342; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/serv-b.log | cut -c1-330; date -u' 25; python3 -c 'print(\"hecho 98686217342\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "6078a46fd512b3053749fb383b0efa783b603c02ca4ba1b7cfa9db10ea62cce0"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798686382,
+   "modo": "ya",
+   "orden": "export PIDE=98686381375; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ls /w/serv/b/04d618c579/puesto4 | head; cd /w/serv/b/04d618c579/puesto4; ls -la; python3 - <<P\nimport sqlite3,glob\nfor f in glob.glob(\"/w/serv/b/04d618c579/puesto4/*\"):\n    try:\n        c=sqlite3.connect(\"file:\"+f+\"?mode=ro\",uri=True); print(f,[r[0] for r in c.execute(\"select name from sqlite_master where type=\\\"table\\\"\")][:30])\n    except Exception as e: print(f,e)\nP' 25; python3 -c 'print(\"hecho 98686381375\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "828b048bd6459f117e5c1c96fba58d0651ce783371644380478b5241503eecd2"
   }
  ]
 }
