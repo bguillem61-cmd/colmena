@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798697790,
-   "modo": "ya",
-   "orden": "export PIDE=98697771704; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'for i in 1 2; do curl -s -o /dev/null -m 20 -w '\"'\"'%{http_code} conecta %{time_connect} s, total %{time_total} s, %{speed_download} B/s\\n'\"'\"' http://142-126-82-146.sslip.io:35167/config; done; curl -s -o /dev/null -m 25 -w '\"'\"'baja parte: %{http_code} %{time_total} s %{speed_download} B/s\\n'\"'\"' '\"'\"'http://142-126-82-146.sslip.io:35167/parte.safetensors'\"'\"'' 50; python3 -c 'print(\"hecho 98697771704\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "26c7ee91328cd52d098946bcb6ca3d3f684106a708c5b78620b2c1a915aa654c"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798698024,
    "modo": "ya",
    "orden": "export PIDE=98698024314; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -4 /w/r/verdad/sigue.log | iconv -c -t ascii//TRANSLIT | cut -c1-200; tail -5 /w/mesa/mesas/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-240' 30; python3 -c 'print(\"hecho 98698024314\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z1-1798698289.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "19eae78a19ea1186d4017a82fc3d91d5732b9f35d96e90db10635f4f88e2992d"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798698390,
+   "modo": "ya",
+   "orden": "export PIDE=98698390119; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -46 /w/r/verdad/cont3.log | iconv -c -t ascii//TRANSLIT | cut -c1-190 | grep -v \"^  Campa\\|Mensajes\\|Sorteos\"' 30; python3 -c 'print(\"hecho 98698390119\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "a79be2f2f9c7a10aaf97398e12f827795e1aaaf1af8ffb9f52fc51acbc9ebd2b"
   }
  ]
 }
