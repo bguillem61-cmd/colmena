@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z3",
-   "numero": 1798694237,
-   "modo": "ya",
-   "orden": "export PIDE=98694234474; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-b; python3 -c 'print(\"hecho 98694234474\")'",
-   "paquete": "mandos/z3-1798694237.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "d3dfe1ab8dee89a6e24b58cada468d6b0ed3f0380639886fbceb9a5a64f40e0a"
-  },
-  {
-   "nombre": "z3",
    "numero": 1798694268,
    "modo": "ya",
    "orden": "export PIDE=98694267495; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/b; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-b VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/b --escucha 0.0.0.0:8101 --url http://1-208-108-242.sslip.io:61203 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://1-208-108-242.sslip.io:61267 --sin-carreras; python3 -c 'print(\"hecho 98694267495\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "53cd52d1fb6cad30673d94a802e54de799faeb0bf13b21c76ff643d75dabf84c"
+  },
+  {
+   "nombre": "z3",
+   "numero": 1798696182,
+   "modo": "ya",
+   "orden": "export PIDE=98696176620; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para serv-b; python3 maquina.py sh 'red --version; sha256sum /w/verdad/red.deb | cut -c1-16'; python3 -c 'print(\"hecho 98696176620\")'",
+   "paquete": "mandos/z3-1798696182.tgz",
+   "sha": "a6ffd239810d589e020fca5219444b0b7039e9fb408c6d3df4f966eb88f377b5",
+   "firma": "b866d11196f3a1bb2d642271fefa1aec3a2c3891263d333fef60b1f524c0767b"
   }
  ]
 }
