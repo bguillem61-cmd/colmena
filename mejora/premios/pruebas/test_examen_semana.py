@@ -1,0 +1,147 @@
+"""El examen de una semana que contestan los que enseñan, y la nota que sale de él.
+
+    PYTHON_CON_REASONING_GYM -m pytest -q premios/pruebas/test_examen_semana.py            sin modelo: las trampas y la cuenta
+    y con LLAMA_DIR, TOKENIZER_QWEN y un Python que tenga además torch, transformers y gguf, también con llama.cpp de verdad y un modelo minúsculo (la misma forma que test_pc.py)
+"""
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("reasoning_gym")
+from abierto import examen_semana as es  # noqa: E402
+from banco import gimnasio as gim  # noqa: E402
+from premios import nota as pn  # noqa: E402
+
+AZAR, N = "ab" * 32, 60
+ENC = {"v": 1, "red": "0x" + "a1" * 20, "semana": 3, "carrera": "c" * 64, "apunte": "d" * 64, "huella": "e" * 64, "despues": "2" * 64, "ronda": 77, "preguntas": N}
+
+
+def examen(d: Path, quien: str, inventa="0.3,0.8", **cambia) -> Path:
+    c = d / f"cabeza-{quien}.json"
+    c.write_text(json.dumps(ENC | cambia | {"cuenta": quien}, separators=(",", ":")))
+    assert es.main(["--cabeza", str(c), "--azar", AZAR, "--salida", str(d / f"{quien}.jsonl"), "--inventar", inventa]) == 0
+    return d / f"{quien}.jsonl"
+
+
+def cambiado(ruta: Path, f) -> Path:
+    ls = ruta.read_text(encoding="utf-8").splitlines()
+    ls[1:] = f([json.loads(l) for l in ls[1:]])
+    sal = ruta.with_name("mal.jsonl")
+    sal.write_text("\n".join(l if isinstance(l, str) else es.linea_json(l) for l in ls) + "\n", encoding="utf-8")
+    return sal
+
+
+def test_la_cuenta_es_la_de_siempre(tmp_path):
+    """Lo mismo que sale con la nota de siempre, la que prepara una persona, para las mismas respuestas."""
+    from abierto import examen_grande as eg
+    from comun.ficheros import guardar_jsonl, leer_jsonl, sha256_fichero
+    e = examen(tmp_path, "0xana")
+    suya = pn.corregir([e], AZAR)[0]
+    assert suya["preguntas"] == N and suya["despues"] - suya["antes"] > 30 and suya["mejora"] > 0
+    d = tmp_path / "a-mano"
+    d.mkdir()
+    (d / "tareas.json").write_bytes(es.TAREAS.read_bytes())
+    cuantas = {"P": N, "R": 0, "E": 0, "N": 0}
+    eg.escribir(d / "examen-grande.jsonl", eg.examen(bytes.fromhex(AZAR), gim.leer_tareas(es.TAREAS), cuantas, 1), {"v": 1, "ronda": 77, "firma": "", "azar": AZAR, "ensayo": True, "tareas_sha256": sha256_fichero(d / "tareas.json"), "codigo": "", "cuantas": cuantas})
+    for v, x in (("base", "antes"), ("ensenado", "despues")):
+        guardar_jsonl(d / "respuestas" / v / "respuestas.jsonl", [{"id": l["id"], **l[x]} for l in list(leer_jsonl(e))[1:]])
+    assert pn.cuenta(d, ensayo=True)["mejora"] == suya["mejora"]
+
+
+@pytest.mark.parametrize("que,f", {
+    "faltan respuestas": lambda xs: xs[:-1],
+    "sobran": lambda xs: [*xs, xs[0]],
+    "una repetida": lambda xs: [xs[1], *xs[1:]],
+    "otro orden": lambda xs: [xs[1], xs[0], *xs[2:]],
+    "dice él la nota": lambda xs: [xs[0] | {"bien": True}, *xs[1:]],
+    "sin lo de antes": lambda xs: [{k: v for k, v in xs[0].items() if k != "antes"}, *xs[1:]],
+    "un final que no existe": lambda xs: [xs[0] | {"antes": xs[0]["antes"] | {"final": "vale"}}, *xs[1:]],
+    "más larga de lo que cabe": lambda xs: [xs[0] | {"despues": xs[0]["despues"] | {"fichas": 9999}}, *xs[1:]],
+    "basura": lambda xs: ["{", *xs[1:]],
+    "muy anidado": lambda xs: ["[" * 100_000, *xs[1:]],
+}.items())
+def test_un_examen_mal_hecho_no_vale(tmp_path, que, f):
+    e = examen(tmp_path, "0xana")
+    bueno, malo = pn.corregir([e, cambiado(e, f)], AZAR)
+    assert "no_vale" not in bueno and malo.get("no_vale"), que
+
+
+def test_con_otras_preguntas_no_vale(tmp_path):
+    e = examen(tmp_path, "0xana")
+    a = pn.corregir([e], AZAR)[0]
+    b = pn.corregir([e], "cd" * 32)[0]  # las respuestas eran de las preguntas de otra ronda: no aciertan ninguna, o no son las mismas
+    assert a["mejora"] > 0 and (b.get("no_vale") or b["mejora"] == 0)
+    e = examen(tmp_path, "0xeva", preguntas=30)
+    assert pn.corregir([e], AZAR)[0]["preguntas"] == 30  # que sean menos lo ve cada puesto en la cabeza (interno/examenes)
+    e = examen(tmp_path, "0xluis", preguntas=5)
+    assert "imposible" in pn.corregir([e], AZAR)[0]["no_vale"]
+
+
+def test_el_paquete_entero_lo_repite_cualquiera(tmp_path):
+    import hashlib
+
+    from enjambre import cuentas as cu
+    cs = [cu.Cuenta.nueva() for _ in range(3)]
+    d, firmas = tmp_path / "paquete", []
+    (d / "examenes").mkdir(parents=True)
+    for c, inventa in zip(cs, ("0.3,0.8", "0.3,0.8", "0.0,1.0")):
+        b = examen(tmp_path, c.dir, inventa).read_bytes()
+        (d / "examenes" / f"{c.dir}.jsonl").write_bytes(b)
+        firmas.append({"cuenta": c.dir, "sha256": hashlib.sha256(b).hexdigest(), "firma": c.firmar(f"rv1/examen\nred: {ENC['red']}\nsemana: 3\ncarrera: {ENC['carrera']}\nsha256: {hashlib.sha256(b).hexdigest()}")})
+    (d / "encargo.json").write_text(json.dumps(ENC, separators=(",", ":")))
+    (d / "firmas.json").write_text(json.dumps(firmas))
+    r = pn.varios(d, 77, AZAR)
+    m = sorted(x["mejora"] for x in r["examenes"])
+    assert r["mejora"] == m[1] < m[2] == 100_000
+    (d / "firmas.json").write_text(json.dumps([firmas[0], firmas[1] | {"firma": firmas[0]["firma"]}, firmas[2]]))
+    with pytest.raises(pn.NoSale, match="no lo ha firmado"):
+        pn.varios(d, 77, AZAR)
+    with pytest.raises(pn.NoSale, match="ronda"):
+        pn.varios(d, 78, AZAR)
+
+
+# --- Con el motor de verdad ---
+
+LLAMA, TOKENIZER = Path(os.environ.get("LLAMA_DIR", "/root/herr/llama/ubuntu-x64/llama-b13368")), Path(os.environ.get("TOKENIZER_QWEN", "/root/herr/etapa2/qwen36/tokenizer.json"))
+SRC = Path(os.environ.get("LLAMA_SRC", "/root/herr/llama-src"))
+con_motor = pytest.mark.skipif(not (LLAMA.is_dir() and TOKENIZER.exists() and SRC.is_dir() and all(importlib.util.find_spec(m) for m in ("torch", "transformers", "gguf"))), reason="faltan llama.cpp, el vocabulario o el Python")
+
+
+@con_motor
+def test_contesta_las_dos_veces_con_llama(tmp_path):
+    import numpy as np
+
+    from enjambre import aprender_pc as pc
+    from enjambre import paquetes as pq
+    from entrenar import modelos
+    pruebas = es.RAIZ / "enjambre" / "pruebas"
+    subprocess.run([sys.executable, pruebas / "enano_qwen36.py", tmp_path / "hf", TOKENIZER.parent], check=True, capture_output=True)
+    amb = os.environ | {"LD_LIBRARY_PATH": str(LLAMA), "PYTHONPATH": str(SRC / "gguf-py")}
+    subprocess.run([sys.executable, SRC / "convert_hf_to_gguf.py", tmp_path / "hf", "--no-mtp", "--outtype", "bf16", "--outfile", tmp_path / "bf16.gguf"], check=True, capture_output=True, env=amb)
+    subprocess.run([LLAMA / "llama-quantize", tmp_path / "bf16.gguf", tmp_path / "enano.gguf", "Q4_K_M", "2"], check=True, capture_output=True, env=amb)
+    base = pc.preparar_base(tmp_path / "enano.gguf", tmp_path / "trabajo/base")
+    conf = json.loads((base / "config.json").read_text())
+    formas = {n: tuple(f) for n, f in modelos.tensores_peft(conf, "todo", 16).items()}
+    plano = np.random.default_rng(1).normal(0, 0.02, pq.tamano(formas)).astype(np.float32)
+    lora = pc.anadido_gguf(plano, formas, conf, 16, tmp_path / "despues.gguf")
+    c = tmp_path / "cabeza.json"
+    c.write_text(json.dumps(ENC | {"preguntas": 4, "cuenta": "0xana"}, separators=(",", ":")))
+    es.TOPE = 48  # el modelo es al azar y no acaba nunca
+    from abierto import examen_grande as eg
+    eg.TOPE = 48
+    salidas = []
+    for i in range(2):
+        s = tmp_path / f"sale{i}.jsonl"
+        assert es.main(["--cabeza", str(c), "--azar", AZAR, "--modelo", str(tmp_path / "enano.gguf"), "--motor", str(LLAMA), "--despues", str(lora), "--trabajo", str(tmp_path / "trabajo"), "--salida", str(s), "--cpu", "--filas", "2"]) == 0
+        salidas.append(s.read_bytes())
+    xs = [json.loads(l) for l in salidas[0].splitlines()[1:]]
+    assert salidas[0] == salidas[1]  # sin azar: sale igual
+    assert len(xs) == 4 and all(x[v]["texto"] and 0 < x[v]["fichas"] <= 48 for x in xs for v in ("antes", "despues"))
+    assert any(x["antes"]["texto"] != x["despues"]["texto"] for x in xs)  # lo aprendido se está usando
+    assert "no_vale" not in pn.corregir([tmp_path / "sale0.jsonl"], AZAR, ensayo=True)[0]

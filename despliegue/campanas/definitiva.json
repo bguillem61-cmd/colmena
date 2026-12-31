@@ -5,7 +5,7 @@
  "banco": "a71ed4286e277c9ff1e7ed8aae62944a0f5b86ffa5574ac070ccc0e848b7e83f",
  "n": 6000,
  "intentos": 2,
- "max_fichas": 2048,
+ "max_fichas": 1024,
  "manifiesto": "f3cd671b0d8291abe57006d89071fba2e2c6a61f3444e46c332df35b7e285d67",
  "desde": 0
 }

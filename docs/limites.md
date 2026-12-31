@@ -211,10 +211,12 @@ cualquiera:
   no dependa de nosotros, lo que más ayuda es que [ponga una mesa](poner-una-mesa.md) o [conteste](contestar.md).
 - Las carreras las abren solos los servidores que llevan puestos y pueden con una mesa. Si ninguno puede, o si se apagan todos, no sale
   ninguna hasta que la abra alguien a mano. Lo hemos visto en la red de prueba de Arbitrum One, con semanas de diez minutos y medio.
-- Cuánto se crea por enseñar depende de la nota de un examen. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad
-  de esa IA solo lo sabe quien tenga una tarjeta grande y las repita. Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo
-  podrían aprobar una falsa.
-- Hoy ese examen lo sabemos hacer nosotros, a mano. Si una semana no lo hace nadie, no hay nota, y se crea la cuarta parte.
+- Cuánto se crea por enseñar depende de la nota de un examen. Lo pone la propia red: un sorteo elige a tres de los ordenadores que han enseñado esa semana, contestan
+  las mismas preguntas nuevas, y la nota es la del medio. Con dos exámenes, la menor. Con uno no hay nota, y se crea la cuarta parte.
+- **Dos de esos tres, de acuerdo, pueden poner la nota que quieran.** Tienen más suerte en el sorteo cuanto más trabajo suyo se ha comprobado, así que al principio, con
+  pocos equipos, es más fácil. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad de esa IA solo lo sabe quien tenga una
+  tarjeta grande y las repita. Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo podrían aprobar una falsa.
+- Que la nota salga sola, y después otra sin nuestros servidores, solo lo hemos visto en una sola máquina, con las respuestas inventadas.
 - En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos, y hoy son de la empresa. Quien tenga un
   puesto y haga trampas podría inventarse una y llevarse esa cuarta parte. Tendría que hacerlo a la vista: sus registros y su firma son públicos.
   También podría abrir otra con fecha de antes y llevarse a ella a los demás: se perdería lo enseñado hasta entonces en la de verdad.

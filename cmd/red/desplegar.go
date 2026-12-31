@@ -19,6 +19,7 @@ import (
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
 	"colmena/interno/copia"
+	"colmena/interno/libro"
 	"colmena/interno/perfil"
 	"colmena/interno/sobre"
 
@@ -74,8 +75,9 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	simbolo := fs.String("simbolo", "", "símbolo de la moneda, solo para --perfil definitivo")
 	dura := fs.Int64("dura-dias", 0, "solo con --perfil local: simula una moneda de ensayo que termina a los tantos días")
 	cerrada := fs.Int64("cerrada-dias", 0, "solo con --perfil local: la moneda nace cerrada y se abre sola a los tantos días del contrato, como mucho 365")
-	dia := fs.Int64("dia", 0, "solo con --perfil ensayo-cerrado: cuántos segundos dura un día del contrato, de 12 (normal) a 600 y múltiplo de 6")
+	dia := fs.Int64("dia", 0, "cuántos segundos dura un día del contrato. Con --perfil ensayo-cerrado, de 12 (normal) a 600 y múltiplo de 6; con --perfil local, de 3 (normal) a 60 y múltiplo de 3")
 	rutaCopia := fs.String("copia", "", "copia de las llaves de los nueve puestos (ensayo.py copia-llaves); obligatoria para el definitivo")
+	trabajo := fs.String("trabajo", "", "el manifiesto, la campaña y el banco de ejercicios de la red, separados por comas: si con ellos no se abriera un puesto, no se crea nada; obligatorio para el definitivo")
 	si := fs.Bool("si", false, "no preguntar antes de gastar")
 	estimar := fs.Bool("solo-estimar", false, "dice lo que costaría y no envía nada")
 	seguir := fs.String("liquidador", "", "sigue un despliegue que se quedó a medias, desde este Liquidador")
@@ -111,10 +113,14 @@ func correrDesplegar(ctx context.Context, args []string) error {
 		p.CerradaDia = *cerrada
 	}
 	if *dia != 0 {
-		if p.Nombre != "ensayo-cerrado" || *dia < 12 || *dia > 600 || *dia%6 != 0 {
-			return malUso("--dia solo se usa con --perfil ensayo-cerrado, va de 12 a 600 y es múltiplo de 6")
+		switch {
+		case p.Nombre == "ensayo-cerrado" && *dia >= 12 && *dia <= 600 && *dia%6 == 0:
+			p.Dia, p.RondasTurno = *dia, uint64(7**dia/6) // dos turnos por semana, como siempre: con la IA de verdad, 42 segundos no dan para nada
+		case p.Nombre == "local" && *dia >= 3 && *dia <= 60 && *dia%3 == 0:
+			p.Dia, p.RondasTurno = *dia, uint64(2**dia/3)
+		default:
+			return malUso("--dia va de 12 a 600 y es múltiplo de 6 con --perfil ensayo-cerrado, y de 3 a 60 y múltiplo de 3 con --perfil local")
 		}
-		p.Dia, p.RondasTurno = *dia, uint64(7**dia/6) // dos turnos por semana, como siempre: con la IA de verdad, 42 segundos no dan para nada
 	}
 	switch {
 	case definitivo && *confirmo != fraseDefinitivo:
@@ -174,6 +180,11 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	}
 	if *rutaCopia != "" || definitivo && !*estimar {
 		if err := copiaDe(*rutaCopia, puestos); err != nil {
+			return err
+		}
+	}
+	if *trabajo != "" || definitivo && !*estimar {
+		if err := seAbrenCon(*trabajo); err != nil {
 			return err
 		}
 	}
@@ -304,6 +315,28 @@ func publicarFuente(ctx context.Context, dir, fichero string) error {
 }
 
 // --- Piezas pequeñas que usan también las órdenes de la cartera ---
+
+// seAbrenCon mira que un puesto pueda abrirse con el modelo y los ejercicios que va a llevar la red. Los contratos no se pueden corregir, y esto solo se notaba después.
+func seAbrenCon(rutas string) error {
+	if rutas == "" {
+		return errors.New("falta --trabajo: el manifiesto, la campaña y el banco de ejercicios de la red. Hay que ver que los puestos se abren con ellos antes de crear algo que no se puede corregir")
+	}
+	l := strings.Split(rutas, ",")
+	if len(l) != 3 {
+		return malUso("--trabajo necesita tres ficheros separados por comas: el manifiesto, la campaña y el banco de ejercicios")
+	}
+	var b [3][]byte
+	for i, r := range l {
+		var err error
+		if b[i], err = os.ReadFile(strings.TrimSpace(r)); err != nil {
+			return fmt.Errorf("--trabajo: %w", err)
+		}
+	}
+	if _, err := libro.CargarTrabajo(sobre.ID(b[1]), sobre.ID(b[0]), 1000, b[1], b[0], b[2]); err != nil {
+		return fmt.Errorf("con esos ejercicios no se abriría ninguno de los nueve puestos: %w. No se ha creado nada", err)
+	}
+	return nil
+}
 
 func servidoresDistintos(l []string) int {
 	m := map[string]bool{}

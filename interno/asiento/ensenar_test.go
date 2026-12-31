@@ -357,7 +357,7 @@ func TestQuienProponeSePoneAlDia(t *testing.T) {
 		t.Fatal("dice que no hubo carrera sin haber preguntado:", err)
 	}
 	x.as[0].lista.Store(true)
-	x.reloj.mas(time.Duration(diasRegistros*x.r.Red.Perfil.Dia) * time.Second) // ni aunque se canse de esperar
+	x.reloj.mas(time.Duration(esperaRegistros(x.r.Red.Perfil.Dia)) * time.Second) // ni aunque se canse de esperar
 	intento := x.as[0].intento(0, x.reloj.ahora().Unix())
 	for proponente(0, intento) != 0 {
 		x.reloj.mas(x.as[0].t.Intento)
@@ -392,12 +392,58 @@ func TestSiFaltanRegistrosSeCierraIgual(t *testing.T) {
 	if _, err := x.as[3].calcularMias(context.Background(), 0); !errors.Is(err, premios.ErrFaltan) {
 		t.Fatal("no espera a los registros que faltan:", err)
 	}
-	x.hastaPagada(0, 120)
+	x.hastaPagada(0, 200)
 	if r := x.iguales(0); r.Ensenado == nil || r.Ensenado.Carrera != "" || r.Ensenado.U.Sign() != 0 || r.Minimo() {
 		t.Fatalf("%+v", r.Ensenado)
 	}
-	if n := x.reloj.ahora().Unix(); n < x.r.Reglas.Madura(0)+diasRegistros*x.r.Red.Perfil.Dia {
+	if n := x.reloj.ahora().Unix(); n < x.r.Reglas.Madura(0)+esperaRegistros(x.r.Red.Perfil.Dia) {
 		t.Error("se ha cerrado sin esperar")
+	}
+}
+
+// Después de un apagón los puestos son de otra gente. Les esperan semanas que maduraron hace mucho, y de lo que se enseñó en ellas no saben nada. No las cierran a toda prisa sin pagarlo: buscan los registros un
+// tiempo, y al que los tiene no le hace falta llegar el primero. Si vuelven a arrancar, el plazo no empieza otra vez.
+func TestLosPuestosNuevosBuscanLosRegistros(t *testing.T) {
+	for _, aparece := range []bool{true, false} {
+		x := nuevaAula(t, nil)
+		c, u := x.carrera("una", x.r.Puestos[0], 0, 100)
+		x.mesas[7] = []string{u}
+		x.quieto[7].Store(true)
+		x.epoca(0, x.nodos(3))
+		x.madurar(0)
+		x.g[7].Paso(t.Context())
+		x.mesas[7] = nil
+		x.apagado[7].Store(true) // el único que los tiene tarda en aparecer
+		x.reloj.mas(time.Duration(20*x.r.Red.Perfil.Dia) * time.Second)
+		abre := x.reloj.ahora().Unix()
+		for i := range x.as {
+			if i != 7 {
+				x.cerrar(i)
+				if err := errors.Join(os.RemoveAll(filepath.Join(x.banco.dir, fmt.Sprintf("puesto%d", i+1))), os.RemoveAll(filepath.Join(x.banco.dir, fmt.Sprintf("carreras%d", i)))); err != nil {
+					t.Fatal(err)
+				}
+				x.abrir(i)
+			}
+		}
+		x.pasos(4, time.Second)
+		if p, err := x.mem.ProximaEpoca(t.Context()); p != 0 || err != nil {
+			t.Fatal("han cerrado la semana sin buscar lo que se enseñó")
+		}
+		x.cerrar(3)
+		x.abrir(3)
+		if x.as[3].abierto != abre {
+			t.Errorf("al volver a arrancar, el plazo empieza otra vez: %d y era %d", x.as[3].abierto, abre)
+		}
+		if aparece {
+			x.apagado[7].Store(false)
+			x.quieto[7].Store(false)
+		}
+		x.hastaPagada(0, 200)
+		n := x.reloj.ahora().Unix() - abre
+		_, b := x.get(0, "/v1/epocas/0/resumen")
+		if si := strings.Contains(string(b), "\nn "+c.ID); si != aparece || !aparece && n < esperaRegistros(x.r.Red.Perfil.Dia) {
+			t.Errorf("aparece %v: se paga por enseñar %v, a los %d s", aparece, si, n)
+		}
 	}
 }
 
@@ -422,11 +468,11 @@ func TestSiSePierdeLaNotaSeCierraIgual(t *testing.T) {
 	if _, err := x.as[3].calcularMias(ctx, 0); !errors.Is(err, notas.ErrSinFichero) {
 		t.Fatal("no espera a la nota que falta:", err)
 	}
-	x.hastaPagada(0, 120)
+	x.hastaPagada(0, 200)
 	if r := x.iguales(0); r.Ensenado == nil || r.Ensenado.Carrera != c.ID || r.Ensenado.Nota != "" {
 		t.Fatalf("%+v", r.Ensenado)
 	}
-	if n := x.reloj.ahora().Unix(); n < x.r.Reglas.Madura(0)+diasRegistros*x.r.Red.Perfil.Dia {
+	if n := x.reloj.ahora().Unix(); n < x.r.Reglas.Madura(0)+esperaRegistros(x.r.Red.Perfil.Dia) {
 		t.Error("se ha cerrado sin esperar")
 	}
 	// Ya cerrada, se sabe que esa carrera valía aunque nadie dé su nota: de lo que enseñó se puede seguir.

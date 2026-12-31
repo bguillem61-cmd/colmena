@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "servidor", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "sin-nosotros", "encadenar", "ataques"]') }}
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "servidor", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "sin-nosotros", "encadenar", "ataques"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -125,6 +125,11 @@ jobs:
         run: |
           (cd contratos && npm ci --ignore-scripts)
           python3 pruebas/ensayo_real.py --simulacion --averias --rescate --si --dir "$RUNNER_TEMP/recorrido"
+      - name: El día de la apertura, con los ajustes definitivos y una cadena de mentira
+        if: matrix.que == 'recorrido-apertura'
+        env:
+          ANVIL: anvil
+        run: python3 pruebas/dia_de_la_apertura.py --conservar --dir "$RUNNER_TEMP/recorrido"
       - name: Un servidor de verdad, encendido y actualizado con órdenes firmadas
         if: matrix.que == 'servidor'
         run: |

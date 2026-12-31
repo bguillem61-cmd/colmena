@@ -7,7 +7,7 @@ prueba y la IA es de mentira. Los contratos, los puestos, las puertas, las firma
 
   gastar.py [--moneda ensayo|cerrada|normal|todas] [--conservar] [--puertos 9101] [--red PROGRAMA]
 """
-import argparse, hashlib, json, pathlib, secrets, shutil, subprocess, sys, threading, time, urllib.error, urllib.request
+import argparse, hashlib, json, os, pathlib, secrets, shutil, subprocess, sys, threading, time, urllib.error, urllib.request
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -103,7 +103,7 @@ def montar(a, d, m):
            "--manifiesto", ficheros / "manifiesto.json", "--campana", ficheros / "campana.json", "--rpc", rc.RPC, "--azar", "falso:gastar", "--empresa", empresa,
            "--responsable", "Prueba local", "--contacto", "prueba@localhost", "--contestan", "a", "--arbitros", "a", "--salida", d / "red.json"])
     R = json.loads((d / "red.json").read_text())
-    # Quien pregunta usa una sola puerta: así todas las preguntas hacen la misma cola.
+    # Quien pregunta parte de una sola puerta. Ella le nombra las demás, y cada pregunta entra por una cualquiera: hay una cola en cada puerta.
     (d / "red-cliente.json").write_text(json.dumps({**R, "puertas": [serv["b"]["url"]]}))
     for s, v in serv.items():
         rc.servidor(red, d, s, v, True)
@@ -206,29 +206,32 @@ def una(a, d, m):
     paga = Puente(red, d, "puente-paga", mia, rc.BASE + 510, pagar=True)
     paso(f"[{que}] el puente dice quién paga y cuánto crédito hay", "Crédito: 5" in paga.log.read_text(), "Crédito: 5", paga.log.read_text()[-400:])
     espera("primera respuesta", lambda: gratis[0].pregunta("1 2 3", 8)["trozos"] > 0, 90, 2)
-    res, largo = {}, 100
-    hilos = []
+    largo = 100
 
-    def lanzar(nombre, p, n):
-        res[nombre] = {}
-        hilos.append(threading.Thread(target=p.pregunta, args=("1 2 3 4 5 6 7 8 9 10", n, res[nombre])))
-        hilos[-1].start()
-    # Una respuesta larga tiene ocupado al equipo. Detrás se ponen tres sin pagar y, la última, la pagada.
-    lanzar("larga", gratis[0], 1000)
-    espera("empieza la larga", lambda: res["larga"].get("empieza"), 60, 0.05)
-    for i in range(3):
-        lanzar(f"gratis{i}", gratis[i % 2], largo)
-        time.sleep(0.15)
-    time.sleep(0.5)
-    lanzar("paga", paga, largo)
-    for h in hilos:
-        h.join(180)
-    orden_real = sorted(res, key=lambda x: res[x].get("empieza") or 1e18)
-    margen = res["larga"].get("acaba", 0) - res["paga"]["pedida"]
-    # Preguntó la última, con tres esperando y el equipo ocupado. Si no adelantara, tras la larga empezaría una de las otras.
-    paso(f"[{que}] la pregunta pagada adelanta a las que esperaban", margen > 0 and orden_real[:2] == ["larga", "paga"] and all(x.get("trozos") for x in res.values()),
-         "la primera tras la larga, preguntada mientras seguía la larga", (orden_real, f"{margen:.1f} s"))
-    print(f"  la pagada llegó la última y empezó la primera; el equipo siguió ocupado {margen:.1f} s después de preguntar", flush=True)
+    def adelanta():
+        """Una respuesta larga tiene ocupado al equipo unos seis segundos. Detrás se ponen tres sin pagar, cada una por la puerta que le toque, y la última, la pagada."""
+        res, hilos = {}, []
+
+        def lanzar(nombre, p, n):
+            res[nombre] = {}
+            hilos.append(threading.Thread(target=p.pregunta, args=("1 2 3 4 5 6 7 8 9 10", n, res[nombre])))
+            hilos[-1].start()
+        lanzar("larga", gratis[0], 400)
+        espera("empieza la larga", lambda: res["larga"].get("empieza"), 60, 0.05)
+        for i in range(3):
+            lanzar(f"gratis{i}", gratis[i % 2], largo)
+            time.sleep(0.15)
+        time.sleep(0.5)
+        lanzar("paga", paga, largo)
+        for h in hilos:
+            h.join(180)
+        orden_real = sorted(res, key=lambda x: res[x].get("empieza") or 1e18)
+        margen = res["larga"].get("acaba", 0) - res["paga"]["pedida"]
+        # Si no adelantara, tras la larga empezaría una de las otras.
+        return res, margen > 0 and orden_real[:2] == ["larga", "paga"] and all(x.get("trozos") for x in res.values()), (orden_real, f"{margen:.1f} s")
+    res, bien, visto = adelanta()
+    paso(f"[{que}] la pregunta pagada adelanta a las que esperaban", bien, "la primera tras la larga, preguntada mientras seguía la larga", visto)
+    print(f"  la pagada llegó la última; el equipo siguió ocupado {visto[1]} después de preguntar", flush=True)
     fichas = res["paga"]["uso"].get("completion_tokens") or 0
     paso(f"[{que}] se pagan las fichas que tuvo la respuesta, ni una más", 0 < res["paga"]["extra"].get("fichas_pagadas", 0) == fichas <= largo, fichas, res["paga"]["extra"])
 
@@ -300,6 +303,9 @@ def una(a, d, m):
     cobrar_sello(que, R, k, texto, epoca)
     v = espera("crédito tras el cierre", lambda: credito() if credito() == cargado() - gasto else None, 60)
     paso(f"[{que}] tras cerrar, el crédito es lo recargado menos lo gastado", v == cargado() - gasto, cargado() - gasto, v)
+    if ensayo:  # con las cuentas ya hechas, otras cinco: cada pregunta entra por una puerta cualquiera, y una sola vez podría salir bien por suerte
+        veces = [adelanta()[1:] for _ in range(5)]
+        paso(f"[{que}] y otras cinco veces", all(x for x, _ in veces), "las cinco", veces)
     print(f"  terminado a los {time.time() - t0:.0f} s", flush=True)
 
 
@@ -316,6 +322,7 @@ def main():
     ap.add_argument("--puertos", type=int, default=9101, help="primer puerto")
     a = ap.parse_args()
     t0 = time.time()
+    os.environ["RED_FALSO_LARGAS"] = "1"  # que la respuesta que ocupa al equipo no acabe por sorteo antes de tiempo
     d = pathlib.Path(a.dir or f"/tmp/gastar-{int(t0)}")
     d.mkdir(parents=True, exist_ok=True)
     for i, m in enumerate(["ensayo", "cerrada", "normal"] if a.moneda == "todas" else [a.moneda]):

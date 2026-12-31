@@ -1063,3 +1063,32 @@ func (n *nodoQueCambia) Correr(ctx context.Context) error {
 	}
 	return ctx.Err()
 }
+
+// En un ordenador pequeño se abre otra IA para hablar en privado. La página tiene que decir cuál es la de la red, y que esa aquí no cabe: si no, promete lo que no se puede cumplir.
+func TestLaIADeLaRedNoSeConfundeConLaDeAqui(t *testing.T) {
+	grande := []byte(`{"modelo":{"nombre":"la grande"}}`)
+	sha := sobre.ID(grande)
+	m := montar(t, t.TempDir(), func(c *Config, _ *montaje) {
+		c.DeLaRed = func() (string, string) { return sha, "hacen falta 32 GB" }
+		c.Ficha = func(s string) []byte {
+			if s == sha {
+				return grande
+			}
+			return nil
+		}
+	})
+	var r struct{ Modelo string }
+	if err := m.pag.json(context.Background(), "GET", m.pag.camino+"v1/red", "", &r); err != nil || r.Modelo != sha {
+		t.Errorf("dice que la de la red es %q: %v", r.Modelo, err)
+	}
+	var f struct{ Modelo struct{ Nombre string } }
+	if err := m.pag.json(context.Background(), "GET", m.pag.camino+"v1/ficheros/"+sha, "", &f); err != nil || f.Modelo.Nombre != "la grande" {
+		t.Errorf("no da su ficha: %+v %v", f, err)
+	}
+	if err := m.pag.json(context.Background(), "GET", m.pag.camino+"v1/ficheros/"+sobre.ID([]byte("otra")), "", nil); err == nil {
+		t.Error("da una ficha que no tiene")
+	}
+	if e := m.a.Estado(); e.Red == nil || e.Red.NoCabe != "hacen falta 32 GB" {
+		t.Errorf("no dice que no cabe: %+v", e.Red)
+	}
+}

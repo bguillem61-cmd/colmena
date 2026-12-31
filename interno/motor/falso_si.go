@@ -56,6 +56,10 @@ var pausaFalso = func() time.Duration {
 // evidencia que cabe.
 var inventaFalso = os.Getenv("RED_FALSO_INVENTA") != ""
 
+// largasFalso (RED_FALSO_LARGAS=1) hace que a las personas les escriba siempre todas las fichas que piden. Si no, acaba cuando le toca por sorteo, y
+// una prueba no sabe cuánto tiempo tendrá ocupado al equipo.
+var largasFalso = os.Getenv("RED_FALSO_LARGAS") != ""
+
 func (f *Falso) Siguientes(ctx context.Context, x []int32) ([]Paso, error) {
 	if pausaFalso > 0 {
 		select {
@@ -117,7 +121,11 @@ func (f *Falso) Generar(ctx context.Context, p Peticion, cada func(int32, string
 		}
 		return r, nil
 	}
-	return f.Base.Generar(ctx, p, func(i int32) {
+	b := f.Base
+	if largasFalso && p.Muestreo.Marca {
+		b.Prohibidas = conjunto([]int32{0, 1}) // la 1 es la de acabar
+	}
+	return b.Generar(ctx, p, func(i int32) {
 		if cada != nil {
 			s, _ := f.Texto(ctx, []int32{i})
 			cada(i, s)

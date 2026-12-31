@@ -68,6 +68,9 @@ func (g *gestorSillas) nuevaMesa(i int, k llaveSilla, datos string) *acciones.Me
 			return errors.New("no hay ningún puesto abierto")
 		}
 	}
+	if g.s.examenes != nil {
+		c.NotaSola = g.esLaNotaQueToca
+	}
 	if q := g.s.custodia; q != nil { // de una versión, lo que ha conseguido su propia puerta: así no se baja todo otra vez por cada puesto
 		c.Traer, c.Hay = q.Traer(c.Traer), q.Hay
 	}
@@ -88,6 +91,8 @@ func (g *gestorSillas) decidir(ctx context.Context) error {
 	cada := time.Minute
 	if g.s.o.red.Perfil.Nombre == "local" {
 		cada = 2 * time.Second
+	} else { // en una red de prueba con días cortos no hay tanto tiempo
+		cada = min(cada, max(time.Duration(g.s.o.red.Perfil.Dia)*time.Second/8, 5*time.Second))
 	}
 	ultimo := ""
 	for ctx.Err() == nil {
@@ -129,11 +134,13 @@ func (g *gestorSillas) vueltaDecisiones(ctx context.Context) error {
 	var fallos []error
 	var vistos [tipos.NumPuestos]acciones.Visto
 	if err == nil {
-		if d.MejorasSolas = g.s.o.mejorasSolas; d.MejorasSolas {
+		d.MejorasSolas, d.NotasSolas = g.s.o.mejorasSolas, g.s.examenes != nil
+		if d.MejorasSolas || d.NotasSolas {
 			vistos = acciones.Preguntar(ctx, enlace.NuevoHTTP(g.s.o.red.Perfil.Nombre == "local"), g.s.sil.URL)
-			var e error
-			d.Solas, e = g.solas(ctx, vistos)
-			fallos = append(fallos, e)
+			notas, e := g.notasSolas(ctx, vistos, abiertas)
+			mejoras, e2 := g.solas(ctx, vistos)
+			d.Solas = append(notas, mejoras...)
+			fallos = append(fallos, e, e2)
 		}
 		fallos = append(fallos, g.ofrecerFicheros(ctx, d), g.aceptarPuestos(ctx, d))
 	}

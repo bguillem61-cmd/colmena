@@ -41,6 +41,9 @@ type Config struct {
 	Descanso int              // segundos entre lote y lote; 0 = sin parar
 	Una      bool             // al acabar una carrera, no esperar a la siguiente
 
+	// Examen: si a este ordenador le toca examinar a la IA alguna semana, y a quién se lo entrega. nil = no se examina.
+	Examen Examinador
+
 	// Antes de poner la tarjeta a trabajar: cerrar la IA de contestar. nil = no hay nada que cerrar.
 	Antes func(context.Context) error
 
@@ -50,20 +53,25 @@ type Config struct {
 
 // Prueba cambia lo que no se puede tener sin tarjeta: el Python y el modelo, que es uno minúsculo.
 type Prueba struct {
-	Python string   // el ejecutable
-	Codigo string   // vacío = el que viaja en el programa
-	Args   []string // más opciones para el equipo
-	Env    []string
-	Crear  []string // y para la carrera, cuando la abre un servidor solo
-	Turno  float64  // segundos que tiene cada puesto para abrirla
-	Busca  float64  // segundos entre dos búsquedas, para quien enseña; 0 = lo normal
-	Disco  int64    // bytes que tienen que quedar libres para llevar una mesa; 0 = no se mira
+	Python  string   // el ejecutable
+	Codigo  string   // vacío = el que viaja en el programa
+	Args    []string // más opciones para el equipo
+	Env     []string
+	Crear   []string // y para la carrera, cuando la abre un servidor solo
+	Examen  []string // y para examinar a la IA, cuando toca
+	Corrige string   // otro ejecutable para examinar, si el de enseñar no trae Reasoning Gym
+	Turno   float64  // segundos que tiene cada puesto para abrirla
+	Busca   float64  // segundos entre dos búsquedas, para quien enseña; 0 = lo normal
+	Disco   int64    // bytes que tienen que quedar libres para llevar una mesa; 0 = no se mira
 }
 
 // Ensenador es quien enseña con este ordenador. Uno por carpeta de datos.
 type Ensenador struct {
 	cfg    Config
 	equipo Equipo // lo mira Correr al empezar
+	// Los exámenes que se han intentado, por semana, y hasta cuándo no se intenta otro. Solo los toca Correr.
+	examenes  map[uint32]int
+	noExamino time.Time
 
 	mu      sync.Mutex
 	e       Estado
@@ -259,6 +267,9 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 			}
 			continue
 		}
+		if x.examinar(ctx) {
+			continue
+		}
 		empezo := time.Now()
 		err := x.unaVuelta(ctx)
 		if ctx.Err() != nil {
@@ -451,6 +462,12 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 		defer t.Stop()
 		acaba = t.C
 	}
+	var examen <-chan time.Time
+	if x.cfg.Examen != nil {
+		t := time.NewTicker(x.cfg.Examen.Cada())
+		defer t.Stop()
+		examen = t.C
+	}
 	parado := false
 	for sigue := true; sigue; {
 		select {
@@ -470,6 +487,12 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 		case <-cambio:
 			parado, sigue = true, false
 			x.fase(Parando, "Entrego lo que tengo hecho y paro.")
+		case <-examen:
+			if x.tocaExamen(ctx) != nil {
+				parado, sigue = true, false
+				x.fase(Parando, "Entrego lo que tengo hecho: toca ponerle nota a la IA.")
+				x.cfg.Registro.Printf("dejo un rato la carrera %s: me toca examinar a la IA", mesas[0].Carrera[:12])
+			}
 		case <-vigila.C:
 			if x.hayOtraMejor(ctx, mesas, &sinVer) {
 				parado, sigue = true, false

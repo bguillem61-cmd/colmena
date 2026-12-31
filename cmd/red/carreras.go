@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"colmena/interno/app"
 	"colmena/interno/asiento"
 	"colmena/interno/carreras"
 	"colmena/interno/ensenar"
@@ -23,8 +24,8 @@ import (
 	"colmena/interno/vigencias"
 )
 
-// abrirCarreras prepara quien guarda los registros de las carreras en las que se enseña al modelo: uno para todos los puestos de este servidor. nil si
-// en esta red no se paga por enseñar.
+// abrirCarreras prepara quien guarda los registros de las carreras en las que se enseña al modelo: uno para este servidor, con puestos o sin ellos (registros.go). nil si en esta red no se paga por
+// enseñar.
 func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 	if r.Red.Perfil.Ensenar.Parte == 0 {
 		return nil, nil
@@ -38,8 +39,8 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 					l = append(l, s.sil.URL(i))
 				}
 			}
-			return l
-		}, Cada: min(max(dia/6, 2*time.Second), 10*time.Minute), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg,
+			return append(l, s.puertasConRegistros(l)...)
+		}, Cada: s.cadaRegistros(), Prestado: s.o.registros, Memoria: app.MemoriaTotal(), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg,
 		Pagado: func(ctx context.Context, id string) string {
 			if p := s.gestor.uno(); p != nil {
 				return p.UltimoPagado(ctx, id)
@@ -90,13 +91,16 @@ func entornoPython(ctx context.Context, red perfil.Red, carpeta string, traer vi
 	return e, err
 }
 
-// vocabulario es el fichero con el que se vuelven a leer las respuestas. Se baja una vez, de cualquier puerta, y tiene que ser justo ese.
+// vocabulario es el fichero con el que se vuelven a leer las respuestas. El de siempre va en el programa; otro se baja una vez, de cualquier puerta, y tiene que ser justo ese.
 func vocabulario(ctx context.Context, sha, carpeta string, traer vigencias.Traer) (string, error) {
 	ruta := filepath.Join(carpeta, "vocabulario-"+sha[:12]+".json")
 	if b, err := os.ReadFile(ruta); err == nil && sobre.ID(b) == sha {
 		return ruta, nil
 	}
-	b, err := traer(ctx, sha, "")
+	b, err := vocabularioPropio(sha)
+	if err != nil {
+		b, err = traer(ctx, sha, "")
+	}
 	if err == nil && sobre.ID(b) != sha {
 		err = errors.New("no es ese fichero")
 	}
@@ -126,8 +130,8 @@ func (s *servidor) repetirNota(ctx context.Context, n notas.Nota) error {
 	usaba := func(ctx context.Context, semana uint32) ([]string, error) {
 		return mejoras.Usaba(ctx, s.o.red, s.vig.Lista(), s.traer, semana)
 	}
-	err := s.notas.Repetir(ctx, carreras.Repetidor{Preparar: s.entornoPython, Azar: s.azar, Traer: traer, Ensayo: s.o.red.Perfil.Nombre == "local", Usaba: usaba, Paso: func(ctx context.Context, id, apunte string) (carreras.Visto, error) {
-		if g := s.gestor.carreras; g != nil {
+	err := s.notas.Repetir(ctx, carreras.Repetidor{Preparar: s.entornoPython, Azar: s.azar, Traer: traer, Ensayo: s.o.red.Perfil.Nombre == "local", Corregir: s.corregir, Usaba: usaba, Paso: func(ctx context.Context, id, apunte string) (carreras.Visto, error) {
+		if g := s.gestor.registros(); g != nil {
 			if v, ok := g.PasoDe(id, apunte); ok {
 				return v, nil
 			}

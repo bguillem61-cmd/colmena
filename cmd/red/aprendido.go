@@ -163,7 +163,7 @@ func (s *servidor) notaDe(ctx context.Context, e uint32) (*notas.Aprobada, error
 
 // pasoComprobado dice lo que había aprendido una carrera en un paso, según los registros que tiene y ha comprobado este servidor.
 func (s *servidor) pasoComprobado(ctx context.Context, carrera, apunte string) (carreras.Visto, error) {
-	g := s.gestor.carreras
+	g := s.gestor.registros()
 	if g == nil {
 		return carreras.Visto{}, errors.New("aquí no se guardan")
 	}

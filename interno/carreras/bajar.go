@@ -2,7 +2,10 @@ package carreras
 
 import (
 	"bytes"
+	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -310,6 +313,12 @@ func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 	}
 	k := g.carrera(conf.ID)
 	if k == nil {
+		g.mu.Lock()
+		sobra := g.sobran[conf.ID] && !slices.Contains(g.pedidas, conf.ID)
+		g.mu.Unlock()
+		if sobra {
+			return errNoInteresa
+		}
 		e, err := f.primero(ctx, conf)
 		if err != nil {
 			return err
@@ -352,7 +361,7 @@ func (g *Guarda) estrenar(f fuente, conf premios.Conf, ajustes []byte, primero *
 	}
 	linea := primero.Linea
 	r := &premios.Registros{Conf: conf, Cadena: []*premios.Apunte{primero}}
-	if err := g.cabe(int64(len(ajustes)+len(linea)), false); err != nil {
+	if err := g.hacerHueco(int64(len(ajustes)+len(linea)), 0); err != nil {
 		return nil, err
 	}
 	fuera, err := g.haySitio(r)
@@ -389,32 +398,111 @@ func (g *Guarda) completar(ctx context.Context, f fuente, k *carrera) error {
 		fichero, sha string
 		max          int64
 	}{{premios.FManifiesto, k.conf.Manifiesto, maxFicha}, {premios.FBanco, k.conf.Banco, maxBanco}} {
-		ruta := filepath.Join(k.dir, x.fichero)
-		if _, err := os.Stat(ruta); err == nil {
+		if _, err := os.Stat(filepath.Join(k.dir, x.fichero)); err == nil {
 			continue
 		}
-		b, err := f.deBalde(func() ([]byte, error) {
-			b, err := f.pedir(ctx, "/"+x.fichero+"?c="+k.conf.ID, x.max)
-			if err == nil && sobre.ID(b) != x.sha {
-				err = errors.New("el manifiesto o los ejercicios no son los de la carrera")
-			}
-			return b, err
-		})
-		if err != nil {
+		if err := f.traer(ctx, "/"+x.fichero+"?c="+k.conf.ID, filepath.Join(k.dir, x.fichero), x.sha, x.max); err != nil {
 			return err
 		}
-		if err := g.cabe(int64(len(b)), false); err != nil {
-			return err
-		}
-		if err := escribir(ruta, b); err != nil {
-			return err
-		}
-		g.mu.Lock()
-		g.ocupa += int64(len(b))
-		g.mu.Unlock()
 	}
 	return nil
 }
+
+// parado es lo que se espera a que sigan llegando bytes de un fichero grande. No hay otro plazo: en una línea lenta puede tardar lo que haga falta. Variable para probarlo.
+var parado = 30 * time.Second
+
+// traer baja un fichero entero al disco. Lo que se lleva se guarda, y si se corta se sigue por ahí la vez siguiente, también con otro que lo tenga: los ejercicios son unos megas, y por una línea mala no
+// llegan de una vez.
+func (f fuente) traer(ctx context.Context, ruta, destino, sha string, max int64) error {
+	mitad := filepath.Join(filepath.Dir(destino), ".mitad-"+filepath.Base(destino))
+	w, err := os.OpenFile(mitad, os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return err
+	}
+	defer w.Close()
+	van, err := w.Seek(0, io.SeekEnd)
+	if err != nil {
+		return err
+	}
+	ctx, corta := context.WithCancel(ctx)
+	defer corta()
+	calla := time.AfterFunc(parado, corta)
+	defer calla.Stop()
+	r, err := http.NewRequestWithContext(f.va.oir(ctx), http.MethodGet, strings.TrimRight(f.base, "/")+ruta, nil)
+	if err != nil {
+		return err
+	}
+	r.Header.Set("Accept-Encoding", "identity") // comprimido, no se sabría por dónde seguir
+	if van > 0 {
+		r.Header.Set("Range", fmt.Sprintf("bytes=%d-", van))
+	}
+	x, err := f.http.Do(r)
+	if err != nil {
+		return err
+	}
+	defer x.Body.Close()
+	if err := f.g.aguanta(f.va); err != nil {
+		return err
+	}
+	switch {
+	case x.StatusCode == http.StatusPartialContent && van > 0:
+	case x.StatusCode == http.StatusOK: // lo da desde el principio
+		if van, err = 0, errors.Join(w.Truncate(0), rebobinar(w)); err != nil {
+			return err
+		}
+	case x.StatusCode == http.StatusRequestedRangeNotSatisfiable: // ya estaba todo, o lo que había no era
+	default:
+		return fmt.Errorf("contesta %d", x.StatusCode)
+	}
+	if x.StatusCode != http.StatusRequestedRangeNotSatisfiable {
+		trozo := make([]byte, 64<<10)
+		for cuerpo := f.va.contar(x.Body); ; {
+			n, err := cuerpo.Read(trozo)
+			if n > 0 {
+				calla.Reset(parado)
+				if van += int64(n); van > max {
+					_ = os.Remove(mitad)
+					return errors.New("contesta con demasiado")
+				}
+				if err := f.g.hacerHueco(int64(n), 0); err != nil {
+					return err
+				}
+				if _, err := w.Write(trozo[:n]); err != nil {
+					return err
+				}
+			}
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return err // lo que ha llegado se queda para la próxima vez
+			}
+		}
+	}
+	h := sha256.New()
+	if err := errors.Join(w.Sync(), rebobinar(w)); err != nil {
+		return err
+	}
+	if _, err := io.Copy(h, w); err != nil {
+		return err
+	}
+	if hex.EncodeToString(h.Sum(nil)) != sha {
+		if f.va != nil {
+			f.va.enVano += van
+		}
+		_ = os.Remove(mitad)
+		return errors.New("el manifiesto o los ejercicios no son los de la carrera")
+	}
+	if err := os.Rename(mitad, destino); err != nil {
+		return err
+	}
+	f.g.mu.Lock()
+	f.g.ocupa += van
+	f.g.mu.Unlock()
+	return nil
+}
+
+func rebobinar(f *os.File) error { _, err := f.Seek(0, io.SeekStart); return err }
 
 // completa dice si están la ficha del modelo y los ejercicios. De las que no tienen sitio reservado no se bajan.
 func (k *carrera) completa() bool {
@@ -428,10 +516,11 @@ func (g *Guarda) SinSitio() error { return g.cabe(0, false) }
 
 // cabe dice si hay sitio para n bytes más, o para otra carrera.
 func (g *Guarda) cabe(n int64, otra bool) error {
+	tope := g.tope()
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.l.Total > 0 && g.ocupa+n > g.l.Total {
-		return fmt.Errorf("%w: los registros de las carreras ya ocupan %d MB, que es el tope de este puesto", errLleno, g.ocupa>>20)
+	if tope > 0 && g.ocupa+n > tope {
+		return fmt.Errorf("%w: los registros de las carreras ya ocupan %d MB, que es el tope de este servidor", errLleno, g.ocupa>>20)
 	}
 	if n, err := descarga.Libre(g.c.Dir); err == nil && g.l.Libre > 0 && int64(min(n, 1<<62)) < g.l.Libre {
 		return fmt.Errorf("%w: al disco de este puesto le quedan %d GB libres y hacen falta %d: no guarda más registros de carreras", errLleno, n>>30, g.l.Libre>>30)
@@ -505,7 +594,7 @@ func (g *Guarda) crecer(k *carrera, l []*premios.Apunte) error {
 		ls = append(ls, e.Linea)
 		ocupan += int64(len(e.Linea)) + 1
 	}
-	if err := errors.Join(g.cabe(ocupan, false), g.cabeSuelta(k, r, ocupan)); err != nil {
+	if err := errors.Join(g.hacerHueco(ocupan, 0), g.cabeSuelta(k, r, ocupan), g.cabeCadena(k, r, ocupan)); err != nil {
 		return err
 	}
 	k.ojo.Lock()
@@ -527,10 +616,13 @@ func (g *Guarda) crecer(k *carrera, l []*premios.Apunte) error {
 // escritos baja lo que escribieron los equipos en los pasos que están por pagar.
 func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 	var quiero []premios.Escrito
+	cuando := map[string]int64{}
 	r := k.registros()
 	for i, e := range r.Cadena {
 		if g.guarda(k, e.Ms) {
-			quiero = append(quiero, (&premios.Registros{Conf: r.Conf, Cadena: r.Cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1)...)
+			for _, x := range (&premios.Registros{Conf: r.Conf, Cadena: r.Cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1) {
+				quiero, cuando[x.Fichero] = append(quiero, x), e.Ms
+			}
 		}
 	}
 	quiero = k.faltan(quiero)
@@ -557,7 +649,7 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 		if b, err = comprimir(b); err != nil {
 			return err
 		}
-		if err := g.cabe(int64(len(b)), false); err != nil {
+		if err := g.hacerHueco(int64(len(b)), cuando[x.Fichero]); err != nil {
 			return err
 		}
 		if err := escribir(filepath.Join(k.dir, premios.DRespuestas, x.Fichero+premios.Comprimido), b); err != nil {
@@ -568,6 +660,117 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 		g.mu.Unlock()
 	}
 	return nil
+}
+
+// hacerHueco busca sitio para n bytes. En un servidor que solo los guarda por si hacen falta, lo que no cabe es lo más nuevo que escribieron los equipos: lo más viejo es lo primero que se va a pagar.
+// ms: de cuándo es lo que se quiere guardar; 0, si es de lo que va antes que nada, como una cadena.
+func (g *Guarda) hacerHueco(n, ms int64) error {
+	err := g.cabe(n, false)
+	if !errors.Is(err, errLleno) || !g.prestado() {
+		return err
+	}
+	g.hueco.Lock()
+	defer g.hueco.Unlock()
+	if err = g.cabe(n, false); err == nil { // lo ha hecho otro mientras tanto
+		return nil
+	}
+	type trozo struct {
+		ms    int64
+		rutas []string
+	}
+	var l []trozo
+	for _, u := range g.Todas() {
+		k := g.carrera(u.Conf.ID)
+		if k == nil {
+			continue
+		}
+		for i, e := range u.Registros.Cadena {
+			t := trozo{ms: e.Ms}
+			for _, x := range (&premios.Registros{Cadena: u.Registros.Cadena[i : i+1]}).Escritos(e.Ms, e.Ms+1) {
+				t.rutas = append(t.rutas, filepath.Join(k.dir, premios.DRespuestas, x.Fichero+premios.Comprimido))
+			}
+			if e.Ms > ms && len(t.rutas) > 0 {
+				l = append(l, t)
+			}
+		}
+	}
+	slices.SortFunc(l, func(a, b trozo) int { return cmp.Compare(b.ms, a.ms) })
+	quita := max(n, g.tope()/20) // de una vez, para no estar borrando a cada fichero
+	for _, t := range l {
+		for _, f := range t.rutas {
+			if i, e := os.Stat(f); e == nil && os.Remove(f) == nil {
+				quita -= i.Size()
+				g.mu.Lock()
+				g.ocupa -= i.Size()
+				g.techo = t.ms
+				g.mu.Unlock()
+			}
+		}
+		if quita <= 0 {
+			break
+		}
+	}
+	if err = g.cabe(n, false); err == nil {
+		return nil
+	}
+	if ms > 0 { // es de lo más nuevo que hay: de ahí en adelante no cabe
+		g.mu.Lock()
+		if g.techo == 0 || ms < g.techo {
+			g.techo = ms
+		}
+		g.mu.Unlock()
+	}
+	return err
+}
+
+// cabeCadena mira que las cadenas quepan en la memoria, para que un servidor pequeño no se caiga por hacer un favor. Si no caben se van las carreras más viejas de las que ya están pagadas enteras; y si no
+// queda ninguna de esas, lo que no se guarda es lo nuevo: lo más viejo es lo primero que se va a pagar.
+func (g *Guarda) cabeCadena(k *carrera, r *premios.Registros, n int64) error {
+	if g.l.Cadenas <= 0 || !g.prestado() {
+		return nil
+	}
+	g.hueco.Lock()
+	defer g.hueco.Unlock()
+	pagada := func(r *premios.Registros) bool {
+		l, _ := g.necesidades()
+		return !slices.ContainsFunc(l, func(x Necesidad) bool { return x.Pagada == nil || !x.Pagada(r.Cadena[len(r.Cadena)-1].Ms) })
+	}
+	type vieja struct {
+		k         *carrera
+		ms, ocupa int64
+	}
+	var l []vieja
+	for _, u := range g.Todas() {
+		x := g.carrera(u.Conf.ID)
+		if x == nil {
+			continue
+		}
+		i, err := os.Stat(filepath.Join(x.dir, premios.FApuntes))
+		if err != nil {
+			continue
+		}
+		n += i.Size()
+		if x != k && pagada(u.Registros) {
+			l = append(l, vieja{x, u.Registros.Cadena[len(u.Registros.Cadena)-1].Ms, i.Size()})
+		}
+	}
+	if n <= g.l.Cadenas {
+		return nil
+	}
+	if pagada(r) { // no se quita una vieja para poner otra
+		return errLleno
+	}
+	slices.SortFunc(l, func(a, b vieja) int { return cmp.Compare(a.ms, b.ms) })
+	for _, x := range l {
+		g.mu.Lock()
+		g.echar(x.k, "ya está pagada y hace falta su memoria")
+		g.sobran[x.k.conf.ID] = true
+		g.mu.Unlock()
+		if n -= x.ocupa; n <= g.l.Cadenas {
+			return nil
+		}
+	}
+	return errLleno
 }
 
 // limpiar quita lo que ya no hace falta: lo escrito en semanas ya pagadas y las carreras enteras en las que no queda nada por pagar.

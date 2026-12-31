@@ -24,6 +24,7 @@ const (
 	Repasando   = "repasando"
 	Entregando  = "entregando"
 	Esperando   = "esperando"
+	Examinando  = "examinando" // le ha tocado contestar el examen de la semana
 	Parando     = "parando"
 	Pausado     = "pausado"
 	ConFallo    = "error"
@@ -31,7 +32,7 @@ const (
 
 // delProceso traduce lo que dice el proceso que enseña. Su «bajando» no es la bajada de los programas: es ponerse al día con lo de los demás.
 var delProceso = map[string]string{"buscando": Buscando, "bajando": AlDia, "preparando": Preparando, "escribiendo": Escribiendo, "aprendiendo": Aprendiendo,
-	"repasando": Repasando, "entregando": Entregando, "esperando": Esperando}
+	"repasando": Repasando, "entregando": Entregando, "esperando": Esperando, "examinando": Examinando}
 
 // Trabaja dice si está dentro de una carrera, dando vueltas: escribir, aprender, entregar y esperar a que se cierre un paso.
 func (e Estado) Trabaja() bool {

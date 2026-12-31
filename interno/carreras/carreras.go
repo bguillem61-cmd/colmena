@@ -40,6 +40,8 @@ type Config struct {
 	Cobra     func(common.Address) bool            // si una cuenta puede ganar algo
 	HTTP      *http.Client                         // para los demás puestos; por defecto, uno propio
 	Limites   *Limites                             // por defecto, los normales
+	Prestado  int64                                // Limites.Prestado; -1 = la cuarta parte de lo que haya libre al empezar
+	Memoria   int64                                // la que tiene este ordenador; de ahí sale Limites.Cadenas. 0 = no se sabe
 	Ahora     func() time.Time                     // solo para pruebas
 	Registro  *slog.Logger                         //
 	Cada      time.Duration                        // entre dos vueltas
@@ -51,6 +53,8 @@ type Config struct {
 // Limites que protegen al puesto.
 type Limites struct {
 	Total    int64         // bytes de todos los registros juntos, tal como se guardan
+	Prestado int64         // lo mismo mientras nadie de este servidor firme cuentas con ellos y solo se guarden por si hacen falta; 0 = Total
+	Cadenas  int64         // y entonces, bytes de las cadenas de todas: se tienen también en la memoria, donde ocupan algo más de la mitad; 0 = sin tope
 	Libre    int64         // bytes que se dejan siempre libres en el disco, para lo demás que hace un puesto
 	Carreras int           // las que se guardan a la vez, con todo
 	Seguidas int           // de las que abre una misma cuenta; 0 = sin tope
@@ -65,7 +69,7 @@ type Limites struct {
 
 // LimitesNormales. Con las respuestas de los cuatro equipos del 30 de diciembre, comprimidas, cada mil millones de fichas son 0,44 GB; cada equipo que no pare
 // en toda la semana escribe unos 800 millones. Manda el disco libre, y el tope es por si a alguien le da por llenarlo.
-var LimitesNormales = Limites{Total: 100 << 30, Libre: 8 << 30, Carreras: 32, Seguidas: 6, Sueltas: 4, Suelta: 32 << 20, EnBalde: 64 << 20,
+var LimitesNormales = Limites{Total: 100 << 30, Libre: 8 << 30, Carreras: 48, Seguidas: 12, Sueltas: 4, Suelta: 32 << 20, EnBalde: 64 << 20,
 	Peticion: time.Minute, Vuelta: 5 * time.Minute, Tanteo: 20 * time.Second, Python: 2 * time.Hour}
 
 // Comprobada es lo que dice «enjambre.cadena comprobar» de unos registros: que cuadran, hasta qué apunte, y qué notas no son las del corrector.
@@ -132,12 +136,15 @@ type Guarda struct {
 	vuelta sync.Mutex
 
 	estrena sync.Mutex           // para guardar una carrera nueva
+	hueco   sync.Mutex           // para quitar algo y que quepa otra cosa
 	pedidas []string             // las que hacen falta aunque no las abriera un puesto: la de una nota, la de una propuesta
 	buenas  map[string]time.Time // direcciones que han enseñado alguna con sitio reservado, y cuándo
 	gastos  map[string]*gasto    // de cada red, lo que se ha bajado en balde
 	redes   map[string]string    // desde qué red contestó la última vez cada dirección
 	python  chan struct{}        // comprobar una semana es pesado: una a la vez
 	apurada bool                 // queda poco sitio
+	sobran  map[string]bool      // carreras ya pagadas que se quitaron por falta de memoria: no se vuelven a bajar
+	techo   int64                // sin sitio para todo, lo que escribieron los equipos desde este momento, en milésimas, no se guarda; 0 = sin techo
 	lleno   time.Time            // cuándo se dijo que ya no cabe más
 }
 
@@ -158,7 +165,7 @@ func Nueva(c Config) (*Guarda, error) {
 		c.Cada = 10 * time.Minute
 	}
 	g := &Guarda{c: c, l: LimitesNormales, log: c.Registro, por: map[string]*carrera{}, hacen: map[int]Necesidad{}, python: make(chan struct{}, 1), mesa: clienteDeMesas(c.Local),
-		buenas: map[string]time.Time{}, gastos: map[string]*gasto{}, redes: map[string]string{}}
+		buenas: map[string]time.Time{}, gastos: map[string]*gasto{}, redes: map[string]string{}, sobran: map[string]bool{}}
 	if g.c.Dia <= 0 {
 		g.c.Dia = 24 * time.Hour
 	}
@@ -203,6 +210,17 @@ func Nueva(c Config) (*Guarda, error) {
 		g.por[k.conf.ID] = k
 	}
 	g.medir()
+	if c.Prestado != 0 {
+		g.l.Prestado = c.Prestado
+	}
+	if c.Memoria > 0 {
+		g.l.Cadenas = c.Memoria / 8
+	}
+	if libre, err := descarga.Libre(c.Dir); g.l.Prestado < 0 {
+		if g.l.Prestado = (int64(min(libre, 1<<60)) + g.ocupa) / 4; err != nil || g.l.Total > 0 && g.l.Prestado > g.l.Total {
+			g.l.Prestado = g.l.Total
+		}
+	}
 	return g, nil
 }
 
@@ -233,6 +251,9 @@ type Necesidad struct {
 	Viva   func(ms int64) bool  // está todavía por pagar o se pagó hace poco: lo que no necesite nadie se borra
 	Pagada func(ms int64) bool  // ya se pagó: solo se guarda por si alguien quiere repetir las cuentas. nil, nunca
 	Corte  func(ms int64) int64 // desde cuándo no entra nada más en las cuentas de su semana. nil, no se sabe
+	// Prestado: quien lo dice no firma cuentas. Los guarda por si a quien las firme le faltan, y mientras no haya otro, sin pasar de Limites.Prestado: primero las cadenas, y de lo que escribieron los
+	// equipos, lo más viejo. De lo ya pagado, solo la cadena.
+	Prestado bool
 }
 
 // Necesita apunta que alguien usa estos registros. Hay que llamar a quitar al dejar de usarlos.
@@ -259,9 +280,30 @@ func (g *Guarda) viva(ms int64) bool {
 // comprobado con todo lo que entra en sus cuentas: lo que sale de ahí se queda apuntado, y para firmar no hace falta volver a mirarlo. Quien quiera repetirlo lo tiene en los puestos con más sitio.
 func (g *Guarda) guarda(k *carrera, ms int64) bool {
 	l, apurada := g.necesidades()
+	g.mu.Lock()
+	techo := g.techo
+	g.mu.Unlock()
 	return len(l) == 0 || slices.ContainsFunc(l, func(n Necesidad) bool {
-		return n.Viva(ms) && !(apurada && (n.Pagada != nil && n.Pagada(ms) || n.Corte != nil && k.cerrada(ms, n.Corte(ms), g.c.Ahora())))
+		pagada := n.Pagada != nil && n.Pagada(ms)
+		if n.Prestado {
+			return n.Viva(ms) && !pagada && (techo == 0 || ms < techo)
+		}
+		return n.Viva(ms) && !(apurada && (pagada || n.Corte != nil && k.cerrada(ms, n.Corte(ms), g.c.Ahora())))
 	})
+}
+
+// prestado dice si aquí nadie firma cuentas con estos registros.
+func (g *Guarda) prestado() bool {
+	l, _ := g.necesidades()
+	return len(l) > 0 && !slices.ContainsFunc(l, func(n Necesidad) bool { return !n.Prestado })
+}
+
+// tope de lo que se guarda aquí ahora mismo. 0 = sin tope.
+func (g *Guarda) tope() int64 {
+	if g.l.Prestado > 0 && g.prestado() {
+		return g.l.Prestado
+	}
+	return g.l.Total
 }
 
 // cerrada dice si lo de ese momento está ya comprobado aquí, contando todo lo que llegó hasta el corte.
@@ -288,9 +330,18 @@ func (g *Guarda) necesidades() ([]Necesidad, bool) {
 
 // verSitio mira si queda poco. Una vez que falta, así se queda hasta que se vuelva a encender: si no, se bajaría otra vez lo que se acaba de borrar.
 func (g *Guarda) verSitio() {
+	if g.prestado() { // aquí no hay prisa: hacerHueco va quitando lo más nuevo, y cuando se paga lo más viejo vuelve a haber sitio
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		if g.ocupa < g.l.Prestado/10*7 {
+			g.techo = 0
+		}
+		return
+	}
 	libre, err := descarga.Libre(g.c.Dir)
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.techo = 0
 	poco := g.l.Total > 0 && g.ocupa > g.l.Total/10*9 || err == nil && g.l.Libre > 0 && int64(min(libre, 1<<62)) < g.l.Libre/2*3
 	if poco && !g.apurada {
 		g.apurada = true

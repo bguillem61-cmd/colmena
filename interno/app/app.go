@@ -128,6 +128,11 @@ type Config struct {
 	NuevoNodo func(ctx context.Context, m motor.Motor, huecos int) (Nodo, error)
 	// Vigente dice qué manifiesto usa ahora la red y, si este ordenador no puede con esa IA, por qué. nil = siempre la misma.
 	Vigente func(ctx context.Context) (manifiesto string, no *Averia, err error)
+	// DeLaRed dice, sin preguntar a nadie, con qué manifiesto trabaja la red y, si esa IA no cabe en este ordenador, por qué. Aquí puede haber abierta otra más pequeña, para
+	// hablar en privado: las dos no se confunden. nil = la de este ordenador.
+	DeLaRed func() (manifiesto, noCabe string)
+	// Ficha da un manifiesto de los que trae el programa, o nil.
+	Ficha func(sha string) []byte
 	// Seguir está atento, mientras se ayuda, a si la red va a cambiar de IA, y baja la nueva antes de que haga falta.
 	Seguir func(ctx context.Context)
 	// Huecos dice cuántas tareas por turno puede prometer un equipo de esa velocidad (milésimas de ficha

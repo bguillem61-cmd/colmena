@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -32,12 +33,14 @@ const (
 	maxPorEnvio     = 200                   // trozos en una petición
 	maxRespuesta    = 15 * time.Minute      // tope de una respuesta
 	preguntasEnCasa = 8                     // recogidas a la vez como mucho
+	sueltaSondeo    = 5 * time.Second       // lo que se escucha todavía a una puerta después de volver a pedirle
 )
 
 // respuesta en curso o recién terminada. El texto claro solo existe mientras se genera; lo que se
 // guarda unos minutos, para reenviarlo si cae una puerta, está cifrado.
 type respuesta struct {
 	id, origen string
+	pagada     bool // va antes que las que no pagan
 	conv       enlace.Conversacion
 	fallo      string // código, si la pregunta no se puede contestar
 	sal        string
@@ -59,49 +62,94 @@ type destino struct {
 }
 
 type respuestas struct {
-	n      *Nodo
-	mu     sync.Mutex
-	m      map[string]*respuesta
-	cola   chan *respuesta
-	en     int           // en marcha o en cola
-	de     string        // la puerta de la que salió la última pregunta
-	ultima bool          // va a cerrar: no coge más
-	muda   chan struct{} // se cierra cuando cambia el número de sitios libres
-	ctx    context.Context
+	n        *Nodo
+	mu       sync.Mutex
+	m        map[string]*respuesta
+	cola     []*respuesta  // recogidas y sin empezar, por orden de llegada; cuál va ahora lo dice siguiente
+	hay      chan struct{} // capacidad 1: ha llegado otra a la cola
+	en       int           // en marcha o en cola
+	vienen   int           // sondeos sin contestar que pueden traer una
+	seguidas int           // pagadas que se han empezado seguidas
+	de       string        // la puerta de la que salió la última pregunta
+	ultima   bool          // va a cerrar: no coge más
+	muda     chan struct{} // se cierra cuando cambia lo que cabe
+	ctx      context.Context
 }
 
 func nuevasRespuestas(n *Nodo) *respuestas {
-	return &respuestas{n: n, m: map[string]*respuesta{}, cola: make(chan *respuesta, preguntasEnCasa), muda: make(chan struct{})}
+	return &respuestas{n: n, m: map[string]*respuesta{}, hay: make(chan struct{}, 1), muda: make(chan struct{})}
+}
+
+// avisar de que ha cambiado lo que cabe. Con mu tomado.
+func (r *respuestas) avisar() {
+	close(r.muda)
+	r.muda = make(chan struct{})
 }
 
 func (r *respuestas) sumar(d int) {
 	r.mu.Lock()
 	r.en += d
-	close(r.muda)
-	r.muda = make(chan struct{})
+	r.avisar()
 	r.mu.Unlock()
 }
 
-func (r *respuestas) libres() (int, <-chan struct{}) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.ultima {
-		return 0, r.muda
-	}
-	return max(0, 1-r.en), r.muda
+// sitio es lo que cabe ahora: una pregunta cualquiera si no hay ninguna y, si no, una pagada, para contestarla en cuanto acabe la que está en marcha.
+type sitio struct {
+	libres, pagadas int
+	muda            <-chan struct{}
 }
 
-// terminar no coge más preguntas y espera a acabar las que ya tiene, también a que las puertas tengan enteras las respuestas.
+// sitio para lo que venga de una puerta. Que una pregunta está pagada lo dice ella: a las que no son fijas no se les cree dos veces seguidas, o una sola se quedaría
+// con todo el tiempo de este equipo.
+func (r *respuestas) sitio(u string) sitio {
+	tope := 1
+	if r.n.puertas.fija(u) {
+		tope = enlace.PagadasSeguidas
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s := sitio{muda: r.muda}
+	switch {
+	case r.ultima:
+	case r.en == 0:
+		s.libres = 1
+	case r.seguidas < tope && !slices.ContainsFunc(r.cola, func(x *respuesta) bool { return x.pagada }):
+		s.pagadas = 1
+	}
+	return s
+}
+
+// siguiente quita de la cola la que toca: antes las pagadas y, tras tres seguidas, una sin pagar, como en las puertas (puerta/pagos.go). nil si no hay ninguna.
+func (r *respuestas) siguiente() *respuesta {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.cola) == 0 {
+		return nil
+	}
+	i := max(0, slices.IndexFunc(r.cola, func(x *respuesta) bool { return x.pagada == (r.seguidas < enlace.PagadasSeguidas) }))
+	x := r.cola[i]
+	r.cola = slices.Delete(r.cola, i, i+1)
+	if x.pagada || r.seguidas > 0 { // cambia lo que cabe
+		r.avisar()
+	}
+	if r.seguidas++; !x.pagada {
+		r.seguidas = 0
+	}
+	return x
+}
+
+// terminar no coge más preguntas y espera a acabar las que ya tiene, las que una puerta estuviera dando en ese momento, y a que las puertas tengan enteras las
+// respuestas.
 func (r *respuestas) terminar(ctx context.Context) {
 	r.mu.Lock()
 	r.ultima = true
+	r.avisar()
 	r.mu.Unlock()
-	r.sumar(0)
 	c, fin := context.WithTimeout(ctx, maxRespuesta)
 	defer fin()
 	for {
 		r.mu.Lock()
-		quedan, muda := r.en, r.muda
+		quedan, muda := r.en+r.vienen, r.muda
 		r.mu.Unlock()
 		if quedan == 0 {
 			break
@@ -259,61 +307,108 @@ func (r *respuestas) sondear(ctx context.Context, u string) {
 	n, nombre := r.n, enlace.NombreDe(u)
 	var dado tipos.Sobre
 	var cuando time.Time
+	var ms int64
+	var cortada atomic.Bool
 	for ctx.Err() == nil {
 		if p, _ := n.taller.enPausa(); p {
 			n.dormir(ctx, time.Second)
 			continue
 		}
+		if cortada.Swap(false) {
+			cuando = time.Time{} // si ha vuelto a arrancar, ya no tiene el anuncio
+		}
 		if !r.presentarse(ctx, u, &dado, &cuando) {
 			continue
 		}
-		libres, muda := r.libres()
-		if libres > 0 && r.repite(u) { // que una sola puerta no se quede con todo el tiempo de este equipo
+		cabe := r.sitio(u)
+		if cabe.libres > 0 && r.repite(u) { // que una sola puerta no se quede con todo el tiempo de este equipo
 			n.dormir(ctx, turnoDeOtras)
-			libres, muda = r.libres()
+			cabe = r.sitio(u)
 		}
-		s, err := sobre.Cerrar(n.c.Clave, tipos.TSondeo, enlace.CuerpoSondeo{V: 1, Red: n.red, Puerta: nombre, Ms: n.ahora().UnixMilli(), Libres: libres})
+		ms = max(ms+1, n.ahora().UnixMilli()) // dos iguales serían el mismo mensaje, y la puerta no lo admite dos veces
+		s, err := sobre.Cerrar(n.c.Clave, tipos.TSondeo, enlace.CuerpoSondeo{V: 1, Red: n.red, Puerta: nombre, Ms: ms, Libres: cabe.libres, Pagadas: cabe.pagadas})
 		if err != nil {
 			n.anotarError("no puedo firmar", err)
 			return
 		}
+		ini, sale := time.Now(), make(chan error, 1)
 		c, fin := context.WithTimeout(ctx, enlace.EsperaSondeo+10*time.Second)
-		go func() { // si cambia el número de sitios, se vuelve a preguntar
-			select {
-			case <-muda:
-				fin()
-			case <-c.Done():
+		go func() {
+			defer fin()
+			err := r.pedir(c, u, s, cabe)
+			if errors.Is(err, errCortada) && !errors.Is(c.Err(), context.Canceled) {
+				cortada.Store(true)
 			}
+			sale <- err
 		}()
-		ini := time.Now()
-		var q enlace.RespuestaSondeo
-		_, err = enlace.Pedir(c, n.http, http.MethodPost, u+"/v1/sondeo", enlace.ConSobre{Sobre: s}, &q, 4*enlace.MaxCuerpo)
-		cambiado := c.Err() != nil && ctx.Err() == nil && time.Since(ini) < enlace.EsperaSondeo+10*time.Second
-		fin()
+		select {
+		case err = <-sale:
+		case <-cabe.muda:
+			// Ha cambiado lo que cabe: se vuelve a pedir. No se corta la petición de antes, que perdería la pregunta que ya viniera: la puerta la cierra en cuanto le
+			// llega la nueva, y lo que traiga se coge igual.
+			time.AfterFunc(sueltaSondeo, fin)
+			continue
+		}
 		var f *enlace.Fallo
 		switch {
 		case ctx.Err() != nil:
 			return
-		case err == nil && q.Pregunta != nil && libres < 1: // se le ha dicho que aquí no hay sitio
+		case errors.Is(err, errSinSitio):
 			n.puertas.mal(u)
-		case err == nil && q.Pregunta != nil:
-			n.puertas.sirve(u)
-			r.recibir(u, *q.Pregunta)
+		case errors.Is(err, errOtraVez):
 		case err == nil:
 			n.puertas.bien(u)
 			if time.Since(ini) < time.Second {
 				n.dormir(ctx, 500*time.Millisecond)
 			}
-		case cambiado:
 		case errors.As(err, &f):
 			n.anotarError("una puerta no me deja esperar preguntas", err)
 			n.dormir(ctx, max(f.Espera, 2*time.Second))
 		default:
-			cuando = time.Time{} // si ha vuelto a arrancar, ya no tiene el anuncio
 			n.puertas.mal(u)
 			n.dormir(ctx, 500*time.Millisecond)
 		}
 	}
+}
+
+var (
+	errOtraVez  = errors.New("hay que volver a pedir ya")
+	errCortada  = errors.New("se ha cortado la conexión con una puerta")
+	errSinSitio = errors.New("ha dado una pregunta cuando se le ha dicho que aquí no hay sitio")
+)
+
+// pedir hace un sondeo y recibe la pregunta que traiga.
+func (r *respuestas) pedir(ctx context.Context, u string, s tipos.Sobre, cabe sitio) error {
+	if cabe.libres+cabe.pagadas > 0 {
+		r.mu.Lock()
+		if r.ultima { // desde que se miró
+			r.mu.Unlock()
+			return errOtraVez
+		}
+		r.vienen++
+		r.mu.Unlock()
+		defer func() {
+			r.mu.Lock()
+			if r.vienen--; r.ultima {
+				r.avisar() // terminar lo está esperando
+			}
+			r.mu.Unlock()
+		}()
+	}
+	var q enlace.RespuestaSondeo
+	_, err := enlace.Pedir(ctx, r.n.http, http.MethodPost, u+"/v1/sondeo", enlace.ConSobre{Sobre: s}, &q, 4*enlace.MaxCuerpo)
+	var f *enlace.Fallo
+	switch {
+	case err != nil && !errors.As(err, &f):
+		return errors.Join(errCortada, err)
+	case err != nil || q.Pregunta == nil:
+		return err
+	case cabe.libres < 1 && (cabe.pagadas < 1 || !q.Pagada):
+		return errSinSitio
+	}
+	r.n.puertas.sirve(u)
+	r.recibir(u, *q.Pregunta, q.Pagada)
+	return errOtraVez
 }
 
 // repite dice si la última pregunta salió de esa puerta y hay otras que podrían tener alguna esperando. A las de red.json y a las que ha
@@ -326,7 +421,7 @@ func (r *respuestas) repite(u string) bool {
 }
 
 // recibir abre una pregunta y la pone en marcha. La misma pregunta puede llegar por varias puertas.
-func (r *respuestas) recibir(u string, q enlace.Pregunta) {
+func (r *respuestas) recibir(u string, q enlace.Pregunta, pagada bool) {
 	r.mu.Lock()
 	if x := r.m[q.ID]; x != nil {
 		r.mu.Unlock()
@@ -335,11 +430,11 @@ func (r *respuestas) recibir(u string, q enlace.Pregunta) {
 	}
 	enc, e1 := sobre.B64.DecodeString(q.Enc)
 	ct, e2 := sobre.B64.DecodeString(q.Ct)
-	if !enlace.EsID(q.ID) || e1 != nil || e2 != nil || len(r.cola) == cap(r.cola) {
+	if !enlace.EsID(q.ID) || e1 != nil || e2 != nil || len(r.cola) >= preguntasEnCasa {
 		r.mu.Unlock()
 		return
 	}
-	x := &respuesta{id: q.ID, origen: u, cambio: make(chan struct{}), destinos: map[string]*destino{}, oida: time.Now()}
+	x := &respuesta{id: q.ID, origen: u, pagada: pagada, cambio: make(chan struct{}), destinos: map[string]*destino{}, oida: time.Now()}
 	claro, exp, err := cifrado.Abrir(r.n.c.ClaveX, q.ID, enc, ct)
 	if err == nil {
 		if x.sal, err = cifrado.NuevaSal(); err == nil {
@@ -355,16 +450,20 @@ func (r *respuestas) recibir(u string, q enlace.Pregunta) {
 	}
 	x.conv, x.fallo = leerConversacion(claro)
 	clear(claro)
-	r.m[q.ID], r.de = x, u
+	r.m[q.ID], r.de, r.cola = x, u, append(r.cola, x)
+	r.en++
+	r.avisar()
 	r.mu.Unlock()
-	r.sumar(1)
 	r.reenviar(x, u)
 	for _, v := range r.n.puertas.lista() {
 		if v != u {
 			r.reenviar(x, v)
 		}
 	}
-	r.cola <- x
+	select {
+	case r.hay <- struct{}{}:
+	default:
+	}
 }
 
 func leerConversacion(b []byte) (enlace.Conversacion, string) {
@@ -393,16 +492,19 @@ func leerConversacion(b []byte) (enlace.Conversacion, string) {
 // --- Contestar ---
 
 func (r *respuestas) contestarSiempre(ctx context.Context) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case x := <-r.cola:
-			r.contestar(ctx, x)
-			x.conv = enlace.Conversacion{} // el texto de la persona deja de existir aquí
-			r.sumar(-1)
-			r.n.despertar()
+	for ctx.Err() == nil {
+		x := r.siguiente()
+		if x == nil {
+			select {
+			case <-ctx.Done():
+			case <-r.hay:
+			}
+			continue
 		}
+		r.contestar(ctx, x)
+		x.conv = enlace.Conversacion{} // el texto de la persona deja de existir aquí
+		r.sumar(-1)
+		r.n.despertar()
 	}
 }
 

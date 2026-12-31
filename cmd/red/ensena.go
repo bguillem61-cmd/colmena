@@ -41,6 +41,7 @@ const avisoEnsena = `Vas a enseñar a la IA con este ordenador:
   - La primera vez baja unos 27 GB y ocupa unos 32 GB del disco. Se borra todo con «red ensena --borrar».
   - Lo que haga tu ordenador es público y se queda publicado para siempre, con la dirección de tu cartera. Las mesas ven tu dirección de internet.
   - El programa que aprende (Unsloth) y las piezas de NVIDIA se bajan de sus sitios oficiales y tienen sus propias licencias.
+  - Alguna semana te puede tocar, por sorteo, ayudar a ponerle nota a la IA: tu tarjeta contesta unas preguntas y después sigue enseñando.
   - Tienes que ser mayor de edad. Puedes parar cuando quieras.`
 
 // firmanteCartera firma los textos de enseñar con la cuenta de cobro. La clave no sale de aquí.
@@ -180,7 +181,8 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 			if err != nil {
 				return nil, err
 			}
-			e, err := ensenar.Nuevo(ensenar.Config{Datos: c.Dir, Firmante: firmanteCartera{k}, Buscador: b, Modelo: grande, Registro: c.Registro, Antes: antes})
+			e, err := ensenar.Nuevo(ensenar.Config{Datos: c.Dir, Firmante: firmanteCartera{k}, Buscador: b, Modelo: grande, Registro: c.Registro, Antes: antes,
+				Examen: nuevoExaminador(context.Background(), c.Red, c.Dir, firmanteCartera{k})})
 			if err != nil {
 				return nil, err
 			}
@@ -228,6 +230,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 	conModelo := op.Bool("con-modelo", false, "con --borrar: quita también el modelo grande, que sirve además para contestar")
 	una := op.Bool("una", false, "termina cuando acabe la carrera, en vez de esperar a la siguiente")
 	descanso := op.Int("descanso", 0, "segundos de descanso entre lote y lote, para que haga menos ruido y calor")
+	sinExamen := op.Bool("sin-examen", false, "no examina a la IA aunque le toque por sorteo. Entonces le toca a otro")
 	prueba := op.String("prueba", "", "solo para pruebas sin tarjeta: fichero JSON con el Python y las opciones del equipo")
 	if err := leer(op, args); err != nil {
 		return err
@@ -319,6 +322,9 @@ func correrEnsena(ctx context.Context, args []string) error {
 	if cfg.Prueba != nil {
 		cfg.Buscador.Local = true
 		cfg.Buscador.Conocido = func(string) (tipos.Manifiesto, bool) { return tipos.Manifiesto{}, true }
+	}
+	if !*sinExamen {
+		cfg.Examen = nuevoExaminador(ctx, red, dir, cfg.Firmante)
 	}
 	e, err := ensenar.Nuevo(cfg)
 	if err != nil {

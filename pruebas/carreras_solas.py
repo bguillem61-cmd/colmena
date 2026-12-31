@@ -52,7 +52,7 @@ class Callado(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def red_nueva(d: Path, red: Path, serv: dict, man: dict, dia: int, ensenar: dict) -> Path:
+def red_nueva(d: Path, red: Path, serv: dict, man: dict, dia: int, ensenar: dict, perfil="ensayo-cerrado") -> Path:
     """Contratos definitivos con la moneda de ensayo y semanas cortas, y su red.json."""
     f, empresa = d / "ficheros", "0x" + os.urandom(20).hex()
     f.mkdir()
@@ -63,7 +63,7 @@ def red_nueva(d: Path, red: Path, serv: dict, man: dict, dia: int, ensenar: dict
     for s in serv.values():
         for n, x in s["publicas"]["puestos"].items():
             sillas[int(n)] = x
-    r.corre([red, "desplegar", "--perfil", "ensayo-cerrado", "--dia", dia, "--rpc", r.RPC, "--clave-fichero", d / "paga", "--asientos", ",".join(sillas), "--empresa", empresa, "--salida", d / "contratos.json", "--si"], 120)
+    r.corre([red, "desplegar", "--perfil", perfil, "--dia", dia, "--rpc", r.RPC, "--clave-fichero", d / "paga", "--asientos", ",".join(sillas), "--empresa", empresa, "--salida", d / "contratos.json", "--si"], 120)
     banco = "".join(json.dumps({"id": f"prueba-{i:04d}", "familia": "prueba", "idioma": "es", "enunciado": f"{i} + {i + 3}", "corrector": "numero", "parametros": {"valor": 2 * i + 3},
                                 "procedencia": {"fuente": "solo para probar la red"}, "nunca_entrenar": True}, ensure_ascii=False) + "\n" for i in range(40)).encode()
     m = json.dumps(man, ensure_ascii=False).encode()

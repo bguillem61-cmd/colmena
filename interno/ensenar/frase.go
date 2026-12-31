@@ -19,6 +19,7 @@ var frases = map[string]string{
 	Repasando:   "Repaso el trabajo de otro ordenador.",
 	Entregando:  "Entrego lo aprendido.",
 	Esperando:   "Espero.",
+	Examinando:  "Esta semana te ha tocado, por sorteo, ayudar a ponerle nota a la IA. Contesto unas preguntas y después sigo enseñando.",
 	Parando:     "Paro.",
 	Pausado:     "En pausa.",
 }
@@ -34,6 +35,8 @@ func Frase(e Estado) string {
 		t = "Espero a que se cierre el paso."
 	case e.Detalle != "" && (e.Fase == Parando || e.Fase == Esperando || e.Fase == Preparando && e.Carrera == nil):
 		t = e.Detalle
+	case e.Detalle != "" && e.Fase == Examinando:
+		t += " Ahora: " + e.Detalle + "."
 	case e.Detalle != "" && e.Fase == Preparando:
 		t += " Ahora: " + e.Detalle + "."
 	}

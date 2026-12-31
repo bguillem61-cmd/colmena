@@ -152,6 +152,7 @@ type Asiento struct {
 	sil     *sillas.Seguidor
 	silMio  bool        // lo lleva este puesto y no el servidor
 	lista   atomic.Bool // ya puede firmar: ver preparar
+	abierto int64       // cuándo se abrió este puesto por primera vez en esta carpeta, en segundos
 	cambios int         // cambios de silla ya revisados en lo guardado
 	vecMu   sync.Mutex
 	vecinos map[int]http.Handler
@@ -236,7 +237,7 @@ func Nuevo(c Config) (*Asiento, error) {
 	if c.PocoDisco == nil {
 		c.PocoDisco = func() bool { return descarga.QuedaPoco(c.Datos) }
 	}
-	a := &Asiento{c: c, r: c.Reglas, dir: direccion(c.Clave), t: TiemposNormales(c.Red.Perfil), l: LimitesNormales(c.Red.Perfil),
+	a := &Asiento{c: c, r: c.Reglas, abierto: c.Ahora().Unix(), dir: direccion(c.Clave), t: TiemposNormales(c.Red.Perfil), l: LimitesNormales(c.Red.Perfil),
 		vecinos: map[int]http.Handler{}, azares: map[uint64][32]byte{}, azarEn: map[uint64]*pedido{}}
 	if c.Tiempos != nil {
 		a.t = *c.Tiempos
@@ -275,6 +276,12 @@ func Nuevo(c Config) (*Asiento, error) {
 		return nil, err
 	}
 	a.cuar.alm = a.alm
+	if n, err := a.alm.contador("abierto"); err == nil && n > 0 {
+		a.abierto = int64(n)
+	} else if err = errors.Join(err, a.alm.ponerContador("abierto", uint64(a.abierto))); err != nil {
+		a.alm.cerrar()
+		return nil, err
+	}
 	if err := a.cuar.recuperar(); err != nil {
 		a.alm.cerrar()
 		return nil, err

@@ -1,0 +1,264 @@
+package carreras
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"colmena/interno/premios"
+	"colmena/interno/premios/falsa"
+	"colmena/interno/sobre"
+)
+
+// tiene los pasos de una carrera de los que hay aquí lo que escribieron los equipos, por orden.
+func (g *Guarda) tiene(id string) (pasos []int) {
+	k := g.carrera(id)
+	if k == nil {
+		return nil
+	}
+	for i := range k.registros().Cadena {
+		r := k.registros()
+		l := (&premios.Registros{Conf: r.Conf, Cadena: r.Cadena[i : i+1]}).Escritos(0, 1<<60)
+		if len(l) > 0 && len(k.faltan(l)) == 0 {
+			pasos = append(pasos, i)
+		}
+	}
+	return pasos
+}
+
+// Una puerta sin puestos guarda los registros por si a quien haga las cuentas le faltan. Presta el disco que dice, y ni un byte más: si no cabe todo, las cadenas enteras y lo más viejo, que es lo primero que se
+// paga. Cuando se paga, lo de esa semana deja el sitio a lo siguiente. Y con lo que guarda, otro que llega cuando ya no queda nadie más puede hacer las cuentas.
+func TestUnaPuertaPrestaSuDisco(t *testing.T) {
+	ctx, a, b := t.Context(), quien("a"), quien("b")
+	vieja, nueva := falsa.Nueva(t.TempDir(), "la vieja", quien("mesa"), ""), falsa.Nueva(t.TempDir(), "la nueva", quien("mesa"), "")
+	for i := range 6 {
+		vieja.Paso(int64(1000+100*i), false, []falsa.Aporte{{Quien: a, Fichas: 3000, Por: b}})
+		nueva.Paso(int64(2000+100*i), false, []falsa.Aporte{{Quien: b, Fichas: 3000, Por: a}})
+	}
+	m1, m2 := httptest.NewServer(vieja), httptest.NewServer(nueva)
+	var pagado atomic.Int64
+	presta := Necesidad{Prestado: true, Viva: func(int64) bool { return true }, Pagada: func(ms int64) bool { return ms < pagado.Load() }}
+	entera := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas = mesas(m2.URL, m1.URL) })
+	defer entera.Necesita(presta)()
+	entera.Paso(ctx)
+	if n := len(entera.tiene(vieja.ID)) + len(entera.tiene(nueva.ID)); n != 12 {
+		t.Fatalf("con sitio de sobra guarda %d pasos de 12", n)
+	}
+	// La mitad de los ejercicios no cabe.
+	var escritos int64
+	for _, c := range []*falsa.Carrera{vieja, nueva} {
+		fs, _ := filepath.Glob(filepath.Join(entera.c.Dir, c.ID, premios.DRespuestas, "*"))
+		for _, f := range fs {
+			i, _ := os.Stat(f)
+			escritos += i.Size()
+		}
+	}
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Prestado = mesas(m2.URL, m1.URL), entera.ocupa-escritos/2
+	})
+	defer g.Necesita(presta)()
+	for range 4 {
+		g.Paso(ctx)
+		if g.ocupa > g.l.Prestado {
+			t.Fatalf("presta %d y ocupa %d", g.l.Prestado, g.ocupa)
+		}
+	}
+	for _, c := range []*falsa.Carrera{vieja, nueva} {
+		if u, ok := g.La(c.ID); !ok || u.Registros.Ultimo() != c.Ultimo() {
+			t.Error("las cadenas van antes que nada")
+		}
+	}
+	v, n := g.tiene(vieja.ID), g.tiene(nueva.ID)
+	if len(v) < 4 || !slices.Equal(v, []int{0, 1, 2, 3, 4, 5}[:len(v)]) || len(n) > 0 && len(v) < 6 || len(v)+len(n) > 6 {
+		t.Errorf("de la vieja guarda los pasos %v, y de la nueva, %v: lo más viejo va primero", v, n)
+	}
+	// Se paga lo viejo: deja su sitio.
+	pagado.Store(1600)
+	for range 3 {
+		g.Paso(ctx)
+	}
+	if v, n = g.tiene(vieja.ID), g.tiene(nueva.ID); len(v) != 0 || len(n) < 5 || n[0] != 0 {
+		t.Errorf("pagada la vieja, guarda de ella %v y de la nueva %v", v, n)
+	}
+	// Ya no queda ninguna mesa ni ningún puesto: quien ocupa ahora uno lo encuentra en las puertas, y puede hacer las cuentas.
+	m1.Close()
+	m2.Close()
+	m := http.NewServeMux()
+	entera.Rutas(m)
+	puerta := httptest.NewServer(m)
+	defer puerta.Close()
+	llega := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Puestos = func() []string { return []string{"http://127.0.0.1:1", puerta.URL} } })
+	defer llega.Necesita(Necesidad{Viva: func(int64) bool { return true }})()
+	llega.Paso(ctx)
+	if s, err := llega.Semana(ctx, vieja.ID, vieja.Ultimo(), 0, 1<<60); err != nil || s.T == 0 {
+		t.Errorf("el que llega no puede hacer las cuentas: %+v %v", s, err)
+	}
+}
+
+// En un servidor que además firma cuentas el préstamo no pinta nada: guarda todo lo que necesita.
+func TestQuienFirmaNoGuardaDePrestado(t *testing.T) {
+	c := deTresPasos(t, "una")
+	mesa := httptest.NewServer(c)
+	defer mesa.Close()
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) { x.Mesas, x.Prestado = mesas(mesa.URL), 10 })
+	defer g.Necesita(Necesidad{Prestado: true, Viva: func(int64) bool { return true }})()
+	g.Paso(t.Context())
+	if _, ok := g.La(c.ID); ok {
+		t.Fatal("con diez bytes no cabe nada")
+	}
+	deja := g.Necesita(Necesidad{Viva: func(int64) bool { return true }})
+	g.Paso(t.Context())
+	if p := g.tiene(c.ID); len(p) != 3 {
+		t.Errorf("le hacen falta los tres pasos y tiene %v", p)
+	}
+	deja()
+	if err := g.hacerHueco(1, 0); err == nil {
+		t.Error(fmt.Sprint("al dejar el puesto vuelve a contar lo que presta; ocupa ", g.ocupa))
+	}
+}
+
+// Los ejercicios de una carrera son unos megas. Si se corta la bajada se sigue por donde iba, también con otro; quien se queda callado no la para; y lo que no es no se guarda.
+func TestUnFicheroGrandeSigueDondeIba(t *testing.T) {
+	antes := parado
+	parado = 300 * time.Millisecond
+	defer func() { parado = antes }()
+	bueno := bytes.Repeat([]byte("una línea de ejercicios\n"), 1<<16) // 1,6 MB
+	sha := sobre.ID(bueno)
+	var dados atomic.Int64
+	modo := "corta"
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		x := *r
+		switch {
+		case modo == "miente":
+			w.Write(bytes.Repeat([]byte("x"), len(bueno)))
+			return
+		case modo != "bien": // medio mega, y se acabó
+			w.Header().Set("Content-Length", fmt.Sprint(len(bueno)))
+			w.Write(bueno[:512<<10])
+			w.(http.Flusher).Flush()
+			if modo == "calla" {
+				<-r.Context().Done()
+			}
+			panic(http.ErrAbortHandler)
+		}
+		http.ServeContent(contador{w, &dados}, &x, "", time.Time{}, bytes.NewReader(bueno))
+	}))
+	defer s.Close()
+	g := guarda(t, &comprobadorFalso{}, nil)
+	d := t.TempDir()
+	destino := filepath.Join(d, "banco.jsonl")
+	baja := func() error {
+		return fuente{g: g, http: http.DefaultClient, base: s.URL}.traer(t.Context(), "/banco.jsonl", destino, sha, 4<<20)
+	}
+	for _, m := range []string{"miente", "calla", "corta"} {
+		modo = m
+		t0 := time.Now()
+		if err := baja(); err == nil || time.Since(t0) > 5*time.Second {
+			t.Errorf("%s: %v, a los %v", m, err, time.Since(t0))
+		}
+	}
+	modo = "bien"
+	if err := baja(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(destino); !bytes.Equal(b, bueno) {
+		t.Error("no es lo que era")
+	}
+	if n := dados.Load(); n > int64(len(bueno))-(500<<10) {
+		t.Errorf("ya tenía medio mega y ha vuelto a bajar %d de %d bytes", n, len(bueno))
+	}
+	if l, _ := filepath.Glob(filepath.Join(d, "*")); len(l) != 1 {
+		t.Errorf("sobra algo: %v", l)
+	}
+}
+
+type contador struct {
+	http.ResponseWriter
+	n *atomic.Int64
+}
+
+func (c contador) Write(b []byte) (int, error) {
+	c.n.Add(int64(len(b)))
+	return c.ResponseWriter.Write(b)
+}
+
+// Las cadenas van también en la memoria. En un ordenador pequeño que solo las presta, si no caben se van las carreras más viejas ya pagadas, y no vuelven; y si solo queda lo que está por pagar, lo que no
+// se guarda es lo nuevo.
+func TestLasCadenasCabenEnLaMemoria(t *testing.T) {
+	a, b := quien("a"), quien("b")
+	var cs []*falsa.Carrera
+	for i := range 3 { // una por semana: la semana i va de 1000·i a 1000·i+999
+		c := falsa.Nueva(t.TempDir(), fmt.Sprint("semana ", i), quien("mesa"), "")
+		for p := range 10 {
+			c.Paso(int64(1000*i+p+1), false, []falsa.Aporte{{Quien: a, Fichas: 4, Por: b}, {Quien: b, Fichas: 4, Por: a}})
+		}
+		cs = append(cs, c)
+	}
+	una, err := os.Stat(filepath.Join(cs[0].Dir, premios.FApuntes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var us []string
+	for _, c := range cs {
+		s := httptest.NewServer(c)
+		defer s.Close()
+		us = append(us, s.URL)
+	}
+	proxima := int64(1)
+	g := guarda(t, &comprobadorFalso{}, func(c *Config) {
+		c.Memoria = 8 * (2*una.Size() + una.Size()/2) // caben dos y media
+		c.Limites.Prestado = 1 << 30
+		c.Mesas = func(context.Context) []string { return us[:2] }
+	})
+	n := Necesidad{Prestado: true, Viva: func(int64) bool { return true }, Pagada: func(ms int64) bool { return ms/1000 < proxima }}
+	quitar := g.Necesita(n)
+	estan := func() (l [3]int) {
+		for i, c := range cs {
+			if u, ok := g.La(c.ID); ok {
+				l[i] = len(u.Registros.Cadena)
+			}
+		}
+		return l
+	}
+	g.Paso(t.Context())
+	if l := estan(); l != [3]int{10, 10, 0} {
+		t.Fatalf("caben las dos: %v", l)
+	}
+	g.c.Mesas = func(context.Context) []string { return us }
+	for range 3 { // la primera ya está pagada: deja su sitio a la tercera, y no vuelve
+		g.Paso(t.Context())
+		if l := estan(); l != [3]int{0, 10, 10} {
+			t.Fatalf("la más vieja ya está pagada: %v", l)
+		}
+	}
+	quitar()
+
+	// Y sin ninguna pagada se queda lo más viejo.
+	proxima = 0
+	g = guarda(t, &comprobadorFalso{}, func(c *Config) {
+		c.Memoria = 8 * (2*una.Size() + una.Size()/2)
+		c.Limites.Prestado = 1 << 30
+		c.Mesas = func(context.Context) []string { return us[:2] }
+	})
+	defer g.Necesita(n)()
+	g.Paso(t.Context())
+	g.c.Mesas = func(context.Context) []string { return us }
+	g.Paso(t.Context())
+	if l := estan(); l[0] != 10 || l[1] != 10 || l[2] > 1 {
+		t.Errorf("todo está por pagar: %v", l)
+	}
+	// A quien firma cuentas no se le quita nada.
+	defer g.Necesita(Necesidad{Viva: func(int64) bool { return true }})()
+	g.Paso(t.Context())
+	if l := estan(); l != [3]int{10, 10, 10} {
+		t.Errorf("quien firma las necesita todas: %v", l)
+	}
+}
