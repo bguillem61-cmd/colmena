@@ -9,14 +9,17 @@ import (
 	"io"
 	"log"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"colmena/interno/app"
+	"colmena/interno/asiento"
 	"colmena/interno/aspirantes"
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
@@ -190,6 +193,19 @@ func seCobraria(ia *iaDe, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
 		}
 		return ""
 	}
+}
+
+// haCobradoPorEnsenar pregunta a las puertas si a esa cartera se le ha pagado alguna vez por enseñar. sabe es falso si ninguna lo dice.
+func haCobradoPorEnsenar(ctx context.Context, h *http.Client, puertas []string, cuenta string) (si, sabe bool) {
+	for _, u := range puertas {
+		c, fin := context.WithTimeout(ctx, 5*time.Second)
+		var v asiento.CuentaVista
+		_, err := enlace.Pedir(c, h, http.MethodGet, strings.TrimRight(u, "/")+"/v1/cuentas/"+cuenta, nil, &v, 4<<20)
+		if fin(); err == nil {
+			return slices.ContainsFunc(v.Pagos, func(p asiento.PagoCuenta) bool { return p.Ensenar != "" && p.Ensenar != "0" }), true
+		}
+	}
+	return false, false
 }
 
 // ensenanzaDe es lo que necesita la página para el botón de enseñar. cual da la cartera de ahora: se puede cambiar con el programa abierto.
@@ -464,7 +480,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 		fmt.Println(r.Motivo)
 	}
 	if ia.aspira() {
-		fmt.Printf("Vas a enseñar a «%s» (%.12s), que todavía no es la IA que contesta en la red. Solo se cobra si supera a la que contesta.\n", limpio(ia.fija.Nombre), ia.fija.ID())
+		fmt.Printf("Vas a enseñar a «%s» (%.12s), que todavía no es la IA que contesta en la red. Solo se cobra las semanas en que supera a la que contesta, y solo quien ya había cobrado por enseñar a la de la red: como mucho, por lo que le enseñó unas siete semanas antes.\n", limpio(ia.fija.Nombre), ia.fija.ID())
 	}
 	if !*si {
 		fmt.Println(avisoEnsena)
@@ -487,6 +503,11 @@ func correrEnsena(ctx context.Context, args []string) error {
 		ia.vig = nuevoSeguidorCon(*red, dir, reg, ia.traer) // la de la red puede cambiar de una semana a otra
 		mirarModelos(ctx, ia.vig, reg)
 		go ia.vig.Correr(ctx)
+	}
+	if red != nil && ia.aspira() {
+		if si, sabe := haCobradoPorEnsenar(ctx, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), algunas(guia), sobre.Dir(k.Cuenta())); sabe && !si {
+			fmt.Println("OJO: con esta cartera no se ha cobrado nunca por enseñar a la IA de la red. Por esta no cobrarás nada hasta que ocupe su sitio. Para poder cobrar antes, enseña primero a la de la red: red ensena, sin --a.")
+		}
 	}
 	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia, ia); err != nil {
 		return err

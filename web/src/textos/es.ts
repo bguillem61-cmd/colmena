@@ -408,7 +408,7 @@ export const es = {
     sinDatos: "Ahora no contesta ningún servidor que lo sepa.",
     leido: (h: string) => `Leído a las ${h} de los servidores de la red.`,
     como: "Cada semana, las que tienen quien les enseñe hacen el mismo examen que la que contesta. Si una la supera con claridad, pasa a contestar ella.",
-    cobra: "Enseñar a una que aspira solo da monedas las semanas en que supera a la que contesta.",
+    cobra: "Enseñar a una que aspira solo da monedas las semanas en que supera a la que contesta. Y solo a quien ya había cobrado por enseñar a la de la red. Si empiezas ahora, enseña primero a la que contesta.",
     creada: (quien: string, licencia: string) => `La creó ${quien}, con licencia ${licencia}.`,
     dentro: "Viene con el programa.",
     presentada: (quien: string, cuando: string) => `La presentó la cartera ${quien} el ${cuando}.`,

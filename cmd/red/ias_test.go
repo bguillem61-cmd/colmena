@@ -1,7 +1,10 @@
 package main
 
 import (
+	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -115,5 +118,25 @@ func TestSeAvisaDeUnaCarreraSinLasReglasDeTodas(t *testing.T) {
 	}
 	if m.Reglas = strings.Repeat("0", 64); !strings.Contains(cobraria(m), "reglas") {
 		t.Errorf("dice %q", cobraria(m))
+	}
+}
+
+// A quien elige enseñar a una aspirante sin haber cobrado nunca por enseñar a la IA de la red se le dice que no cobrará. Si ninguna puerta lo sabe, no se dice ni una cosa ni la otra.
+func TestSiYaHaCobradoPorEnsenar(t *testing.T) {
+	cuentan := map[string]string{"0xnunca": `{"pagos":[]}`, "0xsolo-contesta": `{"pagos":[{"epoca":3,"nuevas":"9"}]}`, "0xensena": `{"pagos":[{"epoca":4,"nuevas":"9"},{"epoca":3,"nuevas":"9","ensenar":"5"}]}`}
+	buena := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if x, hay := cuentan[strings.TrimPrefix(r.URL.Path, "/v1/cuentas/")]; hay {
+			io.WriteString(w, x)
+			return
+		}
+		http.Error(w, `{"error":"no"}`, http.StatusServiceUnavailable)
+	}))
+	defer buena.Close()
+	rota := httptest.NewServer(http.NotFoundHandler())
+	defer rota.Close()
+	for cuenta, quiero := range map[string][2]bool{"0xnunca": {false, true}, "0xsolo-contesta": {false, true}, "0xensena": {true, true}, "0xno-se-sabe": {false, false}} {
+		if si, sabe := haCobradoPorEnsenar(t.Context(), http.DefaultClient, []string{rota.URL, buena.URL}, cuenta); si != quiero[0] || sabe != quiero[1] {
+			t.Errorf("%s: %v %v", cuenta, si, sabe)
+		}
 	}
 }

@@ -387,7 +387,7 @@ export const en: Textos = {
     sinDatos: "No server that knows is answering right now.",
     leido: (h) => `Read at ${h} from the servers of the network.`,
     como: "Every week, those that have someone teaching them take the same exam as the one that answers. If one clearly beats it, that one starts to answer.",
-    cobra: "Teaching one that wants the place only gives coins in the weeks when it beats the one that answers.",
+    cobra: "Teaching one that wants the place only gives coins in the weeks when it beats the one that answers. And only to those who had already been paid for teaching the network's own. If you are starting now, teach the one that answers first.",
     creada: (quien, licencia) => `Made by ${quien}, under the ${licencia} licence.`,
     dentro: "It comes with the program.",
     presentada: (quien, cuando) => `Put forward by the purse ${quien} on ${cuando}.`,

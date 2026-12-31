@@ -191,7 +191,7 @@ func TestRepetirLaNotaDeUnaAspirante(t *testing.T) {
 	e := examenes.Encargo{V: 1, Red: n.Red, Semana: n.Semana, Carrera: n.Carrera, Apunte: n.Apunte, Huella: huellaDe(sabe), Despues: n.Despues, Ronda: n.Ronda, Preguntas: 1, Aspirante: ella.ID(), Usa: strings.Repeat("d", 64), Respaldo: 900}
 	junta := func(e examenes.Encargo) string {
 		p := examenes.Paquete{Encargo: e, Examenes: map[string][]byte{}}
-		for range 2 {
+		for range 3 {
 			k, _ := crypto.GenerateKey()
 			c := strings.ToLower(crypto.PubkeyToAddress(k.PublicKey).Hex())
 			r := `{"fichas":1,"final":"eog","texto":"x"}`

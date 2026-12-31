@@ -62,7 +62,10 @@ solo modelo y con preguntas de los mismos tipos que había en el cuaderno. No di
 ## Qué se cobra
 
 **Quien enseña a una aspirante no cobra hasta que supera a la IA de la red.** Pagarle antes sería un regalo para las falsas: bastaría con inventarse una. La semana en que la supera cobran quienes le enseñaron, en proporción a su trabajo y a cuánto
-la supera. Como mucho cobra una aspirante por semana, la mejor, y solo cuenta el trabajo de cuentas que ya habían cobrado antes por enseñar a la IA de la red.
+la supera. Como mucho cobra una aspirante por semana.
+
+**Y solo cobran cuentas que ya habían cobrado antes por enseñar a la IA de la red,** cada una como mucho por lo que le enseñó unas siete semanas antes. Quien empieza de cero no cobra por una aspirante hasta que ocupa el sitio de la que contesta.
+Es así porque abrir cuentas es gratis, y quien reparte el trabajo de una aspirante puede ser cualquiera: si cobraran cuentas nuevas, bastaría con apuntarles trabajo de más para llevarse lo que ganan los demás.
 
 Desde que ocupa el sitio de la IA de la red, enseñarle se paga como a cualquiera.
 

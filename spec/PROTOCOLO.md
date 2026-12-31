@@ -880,12 +880,13 @@ practica y la red no, `round(preguntas · tareas de más / tareas de la red)` y 
     M   = min(mejora sin lo ya dicho por sus notas, supera − s2, 10000)
     u_a = min(floor(P · respaldo · 3 · M / (meta · 40000)), P − u_e)      y 0 si le enseñaron menos de max(1, min_nodos_pago) cuentas
 
+Se reparte entre sus cuentas por lo que pone cada una en el respaldo, no por sus unidades: quien no había enseñado antes a la IA de la red no cobra. Si no, quien abre la carrera se llevaría lo de los demás apuntando de más a cuentas suyas.
 Cobra la de mayor `u_a` y, en empate, la de nombre menor. Lo que aprende una es público: con esto, copiarlo en otra no da nada, y tampoco se lo quita a la primera, aunque a la copia le salga una nota algo mejor. De cualquiera cuenta solo
 lo que hay hasta el apunte de su nota, que es `ultimo`: lo de después lo escribe quien lleva la carrera, y podría enseñar a cada puesto un final distinto. Para saber cuál cobra bastan las notas; los registros, solo los de esa.
 No hay parte fija: enseñar a una que no gana no se paga, porque sin esa regla bastaría con inventarse una. Va en el resumen detrás de las líneas `e`, solo si `u_a` > 0, y en la propuesta, dentro de `ensenado`:
 
     a <aspirante> <carrera> <ultimo> <nota> <M> <T> <semana de la historia> <respaldo> <u_a>
-    x <cuenta> <unidades>                                     por orden de dirección
+    x <cuenta> <lo que pone en el respaldo>                    por orden de dirección, sin las que ponen cero; suman el respaldo
     "aspirante":{"id":"<sha256>","carrera":"<sha256>","ultimo":"<sha256>","nota":"<sha256>"}
 
 Lo de la carrera de la red no espera nunca por una aspirante: si pasados 3 DIA desde la madurez faltan sus registros o los puestos no se ponen de acuerdo sobre ella, la semana se cierra sin sus líneas.
