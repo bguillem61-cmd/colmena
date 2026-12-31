@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "rf",
-   "numero": 1798712403,
-   "modo": "ya",
-   "orden": "export PIDE=98712394205; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -1 /w/r/verdad/ensena.log | cut -c1-200; tail -2 /w/r/verdad/vigia.log'; python3 -c 'print(\"hecho 98712394205\")'",
-   "paquete": "mandos/rf-1798712403.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "0a8042abc6c0919620abb7bc00494966f58b78589189684bca04dd8af05dc866"
-  },
-  {
-   "nombre": "rf",
    "numero": 1798712583,
    "modo": "ya",
    "orden": "export PIDE=98712574901; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -2 /w/r/verdad/ensena.log | cut -c1-200; tail -1 /w/ensena/ensenar/registro.txt | cut -c1-160; ls -la /w/ensena/bajadas 2>/dev/null | grep -a parcial | cut -c20-60; tail -2 /w/r/verdad/vigia.log'; python3 -c 'print(\"hecho 98712574901\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/rf-1798712906.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "f9a2307e737d3da32603a31c3fe26d24febd7da3d3845b5081cf27fae434d243"
+  },
+  {
+   "nombre": "rf",
+   "numero": 1798712991,
+   "modo": "ya",
+   "orden": "export PIDE=98712984586; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w; mkdir -p g; cp -r /w/ensena/ensenar/examenes g/ 2>/dev/null; tail -c 400000 /w/ensena/ensenar/registro.txt > g/registro.txt; cp /w/r/verdad/*.log g/ 2>/dev/null; tar czf /w/r/guarda-rf.tgz -C /w g; ls -la /w/r/guarda-rf.tgz /w/g/examenes | tail -8; date -u +%H:%M:%S; tail -1 /w/r/verdad/ensena.log | cut -c1-180'; python3 -c 'print(\"hecho 98712984586\")'",
+   "paquete": "mandos/rf-1798712991.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "7dff2d9ae5b5163464a79a10ac7eb08158f6031edfc36cfbc875350d25975ec7"
   }
  ]
 }
