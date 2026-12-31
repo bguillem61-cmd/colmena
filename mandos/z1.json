@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798692956,
-   "modo": "ya",
-   "orden": "export PIDE=98692956379; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/a; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-a VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/a --escucha 0.0.0.0:8101 --url http://123-21-167-89.sslip.io:40647 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US --puerto-mesa 8090 --url-mesa http://123-21-167-89.sslip.io:40559 --arbitro --contesta --sin-carreras; python3 -c 'print(\"hecho 98692956379\")'",
-   "paquete": "mandos/z1-1798692956.tgz",
-   "sha": "a0b36cf541a73b7d43666b10441b1dc64f747a017e25b432487769b52fa77929",
-   "firma": "9b3768e8282baec16c6cc15cc726ac2bd9ba0bfab289b7fd77cfb8963a8d2da3"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798692983,
    "modo": "ya",
    "orden": "export PIDE=98692982450; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/mesa/mesas; echo hecho'; python3 maquina.py lanza mesa -- colmena mesa --abrir --red /w/red/red.json --datos /w/mesa --url http://123-21-167-89.sslip.io:40559 --puerto 8090 --puesto 1 --claves /w/serv/a --si -- --segundos 60 --minutos 24 --plazo 300 --relevo '{\"hasta\": 1798694083000}'; python3 -c 'print(\"hecho 98692982450\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "2adbc994846a278e7df6878a54c24b26eba3fba56c8e8e3cf88938268489f60f"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798693484,
+   "modo": "ya",
+   "orden": "export PIDE=98693483872; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -4 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; ls /w/mesa/mesas/propia/aportes/* | head -12' 25; python3 -c 'print(\"hecho 98693483872\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2b2b94129b78b50f52005442b97e78cadb666b3158a4282b981c8230bfbf592d"
   }
  ]
 }
