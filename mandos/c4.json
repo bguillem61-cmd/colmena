@@ -26,6 +26,15 @@
    "paquete": "mandos/c4-1798678621.tgz",
    "sha": "d71f502019ac1ceebd954bb8ac4a5c157e271390c625619c014811f9cfa354b1",
    "firma": "826084dd5462cfb5d344d626c5ee70b0be8b56bed583da5fe3cda8d1fdac7f7e"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798678830,
+   "modo": "ya",
+   "orden": "export PIDE=98678829509; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/red; cp red.json /w/red/; cp -r ficheros /w/red/; [ -d /w/pesos ] && for d in /w/serv/c; do mkdir -p $d/modelos; for f in /w/pesos/*.gguf; do [ -f $d/modelos/$(basename $f) ] || ln $f $d/modelos/; done; done; ls /w/red'; python3 maquina.py lanza serv-c VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/serv/c --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --ficheros /w/red/ficheros --responsable Prueba --contacto prueba@local --pais US; python3 -c 'print(\"hecho 98678829509\")'",
+   "paquete": "mandos/c4-1798678830.tgz",
+   "sha": "28d4733d7dfadf647736671e4caa977353f3018d1ae203f9f5f541e77e391826",
+   "firma": "fdb3638f83e318b8c8d9c76dcce610afdce77f841b330b40fd994cea290433b4"
   }
  ]
 }
