@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798680065,
-   "modo": "ya",
-   "orden": "export PIDE=98680060066; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-a; python3 -c 'print(\"hecho 98680060066\")'",
-   "paquete": "mandos/s1-1798680065.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "92cabd1ab4627d9f73826dde13a6af95896b194ae833e8f333b86e830daa528e"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798680090,
    "modo": "ya",
    "orden": "export PIDE=98680082478; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv/a/*/mesas /w/serv/a/*/carreras; ls /w/serv/a/*/ | tr '\"'\"'\\n'\"'\"' '\"'\"' '\"'\"''; python3 -c 'print(\"hecho 98680082478\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "f5dc930f935827a9802221bfe8d52acb0cd94a5d533ca655171a0823d1e24481"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798680204,
+   "modo": "ya",
+   "orden": "export PIDE=98680204056; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -4 | cut -c1-260' 25; python3 -c 'print(\"hecho 98680204056\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "db52c0853b5e5ca8073ed348ec37fe64288bd98b31d686e355a5a83ac91b4bc1"
   }
  ]
 }
