@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798687549,
-   "modo": "ya",
-   "orden": "export PIDE=98687549167; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/corea.log | cut -c1-160; ls -la /tmp/c.* 2>/dev/null | cut -c1-120' 25; python3 -c 'print(\"hecho 98687549167\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "a98eb18522f9b0228df44189c8fc34eaac034434411c15dc1b63aa0845f69fcf"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798687585,
    "modo": "ya",
    "orden": "export PIDE=98687585143; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"vetad\\|he vetado\\|este puesto ha\" /w/r/verdad/serv-b.log | tail -3 | cut -c1-260; tail -3 /w/r/verdad/serv-b.log | cut -c1-260' 25; python3 -c 'print(\"hecho 98687585143\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c5-1798689419.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "771e1092b8efa0631d0e15d53c4588dc5f8cdeda3b9c75566a4e86a7847d1bb0"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798689492,
+   "modo": "ya",
+   "orden": "export PIDE=98689489501; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py mata serv-b mesa carreras; python3 maquina.py sh 'pkill -9 -f '\"'\"'[e]njambre.mesa'\"'\"'; pkill -9 -f '\"'\"'[r]ed servidor'\"'\"'; sleep 1; rm -rf /w/serv /w/mesa; ls /w; pgrep -af '\"'\"'red |enjambre.mesa'\"'\"' | grep -v pgrep | head -3'; python3 -c 'print(\"hecho 98689489501\")'",
+   "paquete": "mandos/c5-1798689492.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "1201cfd440c0401f4412ea93538d0889be3d682b1221a7b23ca0b2ebb9ea501f"
   }
  ]
 }
