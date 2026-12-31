@@ -75,7 +75,9 @@ def suya(tmp_path_factory):
     d = tmp_path_factory.mktemp("suya")
     a = asp.leer((MEJORA / "datos" / "aspirantes" / "qwen3.5-4b.json").read_bytes())
     serie = json.loads(a["serie"])
-    a |= {"tareas": asp.practica({"binary_matrix": [4, 7], "count_bits": [7], "count_primes": [7], "spiral_matrix": [4]}), "serie": asp.compacto(serie | {"ejercicios": 80, "ajustes": serie["ajustes"] | {"apartar": 0}})}
+    man = json.loads(a["manifiesto"])  # un modelo de solo pruebas: a los demás no se les deja practicar tan poco (aspirantes.SERIE)
+    man["modelo"] |= {"origen": "solo-pruebas", "bytes": 1000}
+    a |= {"manifiesto": asp.compacto(man), "tareas": asp.practica({"binary_matrix": [4, 7], "count_bits": [7], "count_primes": [7], "spiral_matrix": [4]}), "serie": asp.compacto(serie | {"ejercicios": 80, "ajustes": serie["ajustes"] | {"apartar": 0}})}
     (d / "asp.json").write_bytes(asp.escribir(a))
     for f in ("manifiesto", "config"):
         (d / f).write_text(a[f], encoding="utf-8")

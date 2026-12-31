@@ -698,7 +698,7 @@ la fecha, y un puesto malo no puede enseñar una distinta a cada uno para que no
 Desde ahí todo es como siempre: 7 DIA de aviso, y 3 puestos la paran. En la moneda definitiva viene apagado, y en las demás, encendido.
 
 **Quién guarda lo aprendido.** Cada puerta guarda y da por su sha256 (`GET /v1/ficheros/<sha256>`) los dos ficheros de cada mejora, `parche.sha256` y `parche.aprendido`: primero los de la vigencia de ahora y las que
-vienen; después los de las permitidas y las anunciadas, lo examinado por una nota buena que aún no se usa, y los de antes; 2 GB como mucho. Los busca en las otras puertas, junto a las `fuentes` de la ficha, junto al examen
+vienen; después los de las permitidas y las anunciadas, lo examinado por una nota buena que aún no se usa, y los de antes, hasta 2 GB. Con lo que se examina, 4 GB como mucho: si no caben, se va lo más viejo, y nunca lo que nombra un examen abierto. Los busca en las otras puertas, junto a las `fuentes` de la ficha, junto al examen
 de la nota y en las mesas. Un servidor que firma una nota guarda desde ese momento la nota y lo que examina. Y cada puerta, lleve puestos o no, guarda y da igual **la nota de cada semana y su examen** desde que se
 anuncia: las de las últimas 60 semanas y la de la mejora que se usa; de exámenes, 512 MB como mucho, y faltan antes los más viejos. Así se puede cerrar esa semana, y repetir la nota, aunque desaparezca quien la publicó. Quien baja un modelo prueba primero las `fuentes` y después las puertas que conoce.
 
@@ -769,7 +769,7 @@ con el nombre `rv1/nota/<aspirante>/<semana>`: ninguna para a la de la red ni a 
 **El relevo de la IA.** Con `--mejoras-solas si`, los puestos hacen que una aspirante pase a ser la IA de la red. No lo decide nadie: sale de las notas aprobadas de las últimas 8 semanas, empezando por la más nueva. Gana la que tenga más
 `respaldo`; después, mayor `supera`, y después, menor nombre, entre las que cumplen esto: `supera` ≥ 5.000; si es otro modelo (otro sha256 de los pesos), también en la semana anterior; pide como mucho 24 GB de tarjeta; se la comparó con lo que usa
 ahora la red, o con lo que aprendió esa misma semana su carrera si es eso lo que usa ahora, y si no, así fue en el examen de la semana anterior, en el que también superó por 5.000 o más: una red que mejora cada poco no tapa a otra IA que es
-mejor; en ninguna nota más nueva baja de 5.000; y tres puestos no la han parado antes. La vigencia lleva `"aspirante"` en su primer trabajo de `intentos`, la ficha de ella con lo aprendido
+mejor; en ninguna nota más nueva baja de 5.000; y tres puestos no la han parado antes. Un puesto que mira un relevo o una mejora cuando ya están anunciados cuenta solo las notas aprobadas hasta el anuncio: el aviso dura una semana, y mientras corre siempre se aprueba alguna más. La vigencia lleva `"aspirante"` en su primer trabajo de `intentos`, la ficha de ella con lo aprendido
 en `parche`, en un fichero que se llama `red-<8 letras de su nombre>-1.gguf`, y los mismos trabajos de antes. Empieza en el primer turno de una semana, la primera que dé tiempo. Lo demás, como las mejoras: por turnos, letra por
 letra, 7 DIA de aviso y 3 vetos. Antes de proponer nada se espera a la nota de las aspirantes de esa semana, y como mucho 2 DIA desde la que ya hay; los turnos cuentan desde
 que acaba la espera.

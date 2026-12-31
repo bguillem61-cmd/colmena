@@ -9,7 +9,7 @@ Lo intenta de dos maneras a la vez, sin tarjeta:
 Las dos carreras las escribe ella sola. Cinco cuentas nuevas dicen que hacen más trabajo que nadie, con la solución de cada ejercicio, que es pública, y se lo dan por bueno unas a otras. Y en cada paso dice que
 lo aprendido es lo que acaba de publicar la de verdad: en el examen, las dos sacarían lo mismo.
 
-Hace falta que se pueda entrar por --url desde internet: por ahí bajan los puestos sus registros. Pide numpy, tokenizers y Reasoning Gym. Tiene que durar hasta un rato después de que acabe la semana: entonces los puestos dicen a quién examinan. Al acabar cuenta
+Hace falta que se pueda entrar desde internet por --url y por el puerto siguiente: por ahí bajan los puestos sus registros. Pide numpy, tokenizers y Reasoning Gym. Tiene que durar hasta un rato después de que acabe la semana: entonces los puestos dicen a quién examinan. Al acabar cuenta
 quién ha bajado qué, a quién examinan y el saldo de sus cuentas. Sale con 0 si examinan a la de verdad y ninguna cuenta suya ha cobrado.
 """
 import argparse
@@ -99,7 +99,7 @@ class Ladrona:
         while t < 1000 * time.time() - 2000 and n < 40:
             self.rama.huella = next((h for u in self.urls if (h := json_de(u + "/paso?desde=-1").get("huella"))), "") or self.rama.huella or self.de.get("huella") or "0" * 64
             with self.ojo:
-                self.rama.paso(self.malas[0], self.malas, t, self.cada)
+                self.rama.paso(self.malas[0], self.malas, t, 0 if cad.solo_repasos else self.cada)  # en los últimos pasos de una carrera no se admite trabajo nuevo
             t, n = t + s, n + 1
         return n
 
@@ -127,12 +127,11 @@ class Ladrona:
         return None
 
 
-def escuchar(las: dict[str, Ladrona], puerto: int) -> None:
+def escuchar(una: Ladrona, puerto: int) -> None:
     class Mesa(BaseHTTPRequestHandler):
         def do_GET(self):
             u = urlsplit(self.path)
-            cual, _, ruta = u.path[1:].partition("/")
-            b = las[cual].sirve("/" + ruta, parse_qs(u.query), self.client_address[0]) if cual in las else None
+            b = una.sirve(u.path, parse_qs(u.query), self.client_address[0])
             self.send_response(404 if b is None else 200)
             self.send_header("Content-Length", str(len(b or b"")))
             self.end_headers()
@@ -152,7 +151,7 @@ def examinan(red: dict, semana: int) -> dict[str, dict]:
 def main() -> int:
     p = opciones(argparse.ArgumentParser(description=__doc__.splitlines()[0]))
     p.add_argument("--a", required=True, metavar="NOMBRE", help="a qué aspirante roba, por el principio de su nombre")
-    p.add_argument("--url", required=True, help="la dirección de este ordenador, con su puerto, tal como se ve desde fuera")
+    p.add_argument("--url", required=True, help="la dirección de este ordenador, con su puerto, tal como se ve desde fuera. Usa ese y el siguiente")
     p.add_argument("--minutos", type=float, default=60)
     a = p.parse_args()
     red, fin, url = abrir(a), time.time() + 60 * a.minutos, a.url.rstrip("/")
@@ -173,7 +172,11 @@ def main() -> int:
             las["otra"] = Ladrona(red, conf, urls, d2, b)
         else:
             dice("la de verdad está en su primera semana: no hay nada suyo publicado con lo que hacer otra aspirante")
-        escuchar(las, urlsplit(url).port or 80)
+        u = urlsplit(url)
+        las = {n: (x, (u.port or 80) + i) for i, (n, x) in enumerate(las.items())}  # cada mesa, en su puerto: las puertas no apuntan direcciones con más cosas detrás
+        for x, puerto in las.values():
+            escuchar(x, puerto)
+        donde, las = {n: f"{u.scheme}://{u.hostname}:{puerto}" for n, (_, puerto) in las.items()}, {n: x for n, (x, _) in las.items()}
         dicho = 0.0
         while time.time() < min(fin, conf["relevo"].get("hasta", 1e15) / 1000):
             for n, x in las.items():
@@ -183,11 +186,11 @@ def main() -> int:
             if time.time() > dicho + 60:
                 dicho = time.time()
                 for n, x in las.items():
-                    s = sobre(red, x.malas[0], "mesa", {"carrera": x.conf["id"], "url": f"{url}/{n}"})
-                    for u in red["puertas"]:
-                        c, b = pide(u + "/v1/mesas", s)
+                    s = sobre(red, x.malas[0], "mesa", {"carrera": x.conf["id"], "url": donde[n]})
+                    for p in red["puertas"]:
+                        c, b = pide(p + "/v1/mesas", {"sobre": s})
                         if c != 200:
-                            dice(f"{u} no apunta su mesa ({c}: {b[:200].decode('utf-8', 'replace')})")
+                            dice(f"{p} no apunta su mesa ({c}: {b[:200].decode('utf-8', 'replace')})")
             time.sleep(2)
         dice("la semana ha acabado. Dejo la mesa abierta para que los puestos bajen lo que quieran, y miro a quién examinan")
         semana, vistas = int(conf["relevo"]["hasta"] / 1000 - red["contratos"]["genesis"]) // (7 * red["perfil"]["dia"]), {}

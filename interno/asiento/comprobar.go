@@ -42,6 +42,8 @@ type Comprobador struct {
 	Carreras   func(carpeta string) (*carreras.Guarda, error)
 	Traer      vigencias.Traer
 	Aspirantes aspirantes.Fuente // las que se conocen; nil = las que trae el programa y las que ha nombrado una vigencia
+
+	leidas map[uint32]*libro.Resumen // lo que se pagó por enseñar en cada época ya cerrada (pagadas): para una aspirante hacen falta hasta cuarenta, y son las mismas de una época a la siguiente
 }
 
 // Estados de lo comprobado en la cadena.

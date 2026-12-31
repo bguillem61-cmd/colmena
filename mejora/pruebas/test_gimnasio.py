@@ -347,3 +347,16 @@ def test_elegir_avisa_si_quedan_pocas(calibrar, tmp_path):
 
 
 HUECOS_FIJOS = (11, 2, 15)  # calculados una vez, el 30-12-2026
+
+
+def test_un_texto_cuyas_reglas_no_acaban_nunca_no_deja_colgado_a_nadie():
+    """Pasó de verdad: con este azar, el ejercicio 1327 de este nivel alargaba el texto para siempre, y la mesa que lo fabricaba no abría su carrera."""
+    etiqueta = "practica/9e1b13665efbd0b34aa7a9121d5f238913db9cbada4af5fcc8d034a65ef565c9"
+    assert g.fabricar("string_manipulation", 10, etiqueta, 1327) is None
+    juego = g._juego("string_manipulation", 10)
+    de_antes = type(juego)._get_all_transforms
+    for i in list(range(1300, 1327)) + list(range(1328, 1360)):  # los demás salen como siempre
+        x = juego[i]
+        reglas = [r for r in juego.rules if r[0] in x["metadata"]["selected_rules"]]
+        reglas.sort(key=lambda r: x["metadata"]["selected_rules"].index(r[0]))
+        assert x["metadata"]["states"] == de_antes(juego, x["metadata"]["states"][0], reglas)

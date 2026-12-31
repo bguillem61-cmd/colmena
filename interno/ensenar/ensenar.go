@@ -227,8 +227,9 @@ func (x *Ensenador) mirarPausa() (bool, <-chan struct{}) {
 	return x.pausado, x.cambio
 }
 
-// esperas entre un fallo y el siguiente intento. Variable para poder probarlo.
-var esperas = []time.Duration{10 * time.Second, 30 * time.Second, time.Minute, 5 * time.Minute}
+// esperas entre un fallo y el siguiente intento; la última se repite. No pasa de un minuto: lo normal es que las mesas no contesten porque se está cambiando de semana, y la carrera nueva se abre enseguida.
+// Variable para poder probarlo.
+var esperas = []time.Duration{10 * time.Second, 30 * time.Second, time.Minute}
 
 // cadaBusqueda es cada cuánto se mira si ya hay una carrera. Variable para poder probarlo.
 var cadaBusqueda = time.Minute

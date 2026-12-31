@@ -537,6 +537,17 @@ class MesaRelevo(ms.Mesa):
     def cuantos(self) -> int:
         return self.hay  # cuentas que han aportado hace poco, según la cadena: quién está vivo lo vería distinto cada mesa
 
+    def _lo_normal(self, con: list[dict], por) -> tuple:
+        """Lo normal lo dicen las cuentas con algo rehecho por otra y bueno. Si no, lo diría quien llega el primero: con trabajo inventado, y números muy pequeños, lo de todos los demás se saldría y no contaría.
+        Mientras no haya dos, se mide solo lo de ese paso, a cada cuenta igual por mucho que entregue, y lo que se sale se recorta pero no se tira."""
+        de, suyas = lambda x: x["cab"]["equipo"], {}
+        sirve = lambda x: de(x) in self.fian
+        if len(self.fian) >= 2 and (l := [*self.normas, *map(por, filter(sirve, con))]):
+            return float(np.median(l)), self.hay >= 3, sirve
+        for x in con:
+            suyas.setdefault(de(x), []).append(por(x))
+        return float(np.median([np.median(v) for v in suyas.values()])), False, sirve
+
     def _cuentan(self, cab: dict) -> int:
         """Para el tamaño del paso, de cada ejercicio que enseña algo se cuentan como mucho otros tres que no: si no, cien respuestas de una letra moverían el modelo como cien ejercicios."""
         return min(len(cab["huecos"]), 4 * (cab["utiles"] if "utiles" in cab else recontar(cab)[0]))
@@ -576,6 +587,7 @@ class MesaRelevo(ms.Mesa):
                     self._ficha(q)["fuera"] = d.fuera(q)
                 self._quitar_lo_de(fuera, marcas)
             self.aportes = [x for _, x in entran]
+            self.fian = d.veteranas()
             self.hay = len({q for q, x in d.cuentas.items() if x["aportes"] and not x["fuera"] and x["ultimo"] >= self.paso - self.a["atraso"]} | {y["cuenta"] for y, _ in entran})
             g, posiciones, ejercicios, usados = self._juntar()
             pesos, lr, norma = {n: (w, v) for n, w, v in usados}, pq.ritmo(self.paso, self.usados, self.a), None

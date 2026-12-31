@@ -38,14 +38,16 @@ type examinador struct {
 	traer *vigencias.Bajadas
 
 	mu        sync.Mutex
-	copia     time.Time                   // cuándo se preguntó por última vez dónde está cada puesto
-	hace      map[uint32]examenes.Encargo // lo que se está examinando, por semana
-	deOtras   map[string]examenes.Encargo // y de las aspirantes, por semana y nombre
-	empezo    time.Time                   // cuándo se empezó el último
-	tarda     time.Duration               // y lo que tardó el último de la IA de la red; 0 = no se sabe
-	tardaOtra time.Duration               // y el de una aspirante, que es más largo
-	modelos   map[string]*bajandoModelo   // los modelos que se están bajando para examinar, por su sha256
-	llevaba   struct {                    // por dónde iba hace un rato lo que se está bajando, para decir a qué paso va
+	copia     time.Time                      // cuándo se preguntó por última vez dónde está cada puesto
+	hace      map[uint32]examenes.Encargo    // lo que se está examinando, por semana
+	deOtras   map[string]examenes.Encargo    // y de las aspirantes, por semana y nombre
+	empezo    time.Time                      // cuándo se empezó el último
+	tarda     time.Duration                  // y lo que tardó el último de la IA de la red; 0 = no se sabe
+	tardaOtra time.Duration                  // y el de una aspirante, que es más largo
+	modelos   map[string]*bajandoModelo      // los modelos que se están bajando para examinar, por su sha256
+	atras     map[examenes.Encargo]time.Time // los de aspirantes que no se han podido empezar o han fallado, y cuándo: van detrás de los demás
+	dejados   map[examenes.Encargo]bool      // y los que ya no se intentan más
+	llevaba   struct {                       // por dónde iba hace un rato lo que se está bajando, para decir a qué paso va
 		sha    string
 		hechos int64
 		cuando time.Time
@@ -142,10 +144,12 @@ func (x *examinador) Toca(ctx context.Context) (*ensenar.Examen, error) {
 			}
 		}
 	}
-	for _, e := range slices.SortedFunc(maps.Keys(toca), func(a, b examenes.Encargo) int { // primero el que vence antes, y el de la IA de la red antes que los de las aspirantes
-		return cmp.Or(cmp.Compare(a.Semana, b.Semana), cmp.Compare(a.Aspirante, b.Aspirante))
+	// Primero el que vence antes, y el de la IA de la red antes que los de las aspirantes. Los que no se han podido empezar, por turno detrás: a una aspirante la presenta cualquiera, y una con un modelo que no se
+	// acaba de bajar nunca dejaría sin examen a las que vienen después.
+	for _, e := range slices.SortedFunc(maps.Keys(toca), func(a, b examenes.Encargo) int {
+		return cmp.Or(x.atras[a].Compare(x.atras[b]), cmp.Compare(a.Semana, b.Semana), cmp.Compare(a.Aspirante, b.Aspirante))
 	}) {
-		if toca[e] < mayoria || falta[e] == 0 {
+		if toca[e] < mayoria || falta[e] == 0 || x.dejados[e] {
 			continue
 		}
 		if _, _, err := x.hecho(e); err != nil && !x.daTiempoA(e, ahora) {
@@ -169,6 +173,28 @@ func (x *examinador) Toca(ctx context.Context) (*ensenar.Examen, error) {
 }
 
 func deOtra(semana uint32, aspirante string) string { return fmt.Sprint(semana, " ", aspirante) }
+
+// Relegar pone un examen de una aspirante detrás de los demás, porque ha fallado; si ya no se va a intentar más, no se vuelve a dar. El de la IA de la red va siempre primero.
+func (x *examinador) Relegar(q *ensenar.Examen, paraSiempre bool) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if e, ok := x.elDe(q); ok && q.Aspirante != "" {
+		x.relegar(e)
+		if paraSiempre {
+			if x.dejados == nil {
+				x.dejados = map[examenes.Encargo]bool{}
+			}
+			x.dejados[e] = true
+		}
+	}
+}
+
+func (x *examinador) relegar(e examenes.Encargo) {
+	if x.atras == nil {
+		x.atras = map[examenes.Encargo]time.Time{}
+	}
+	x.atras[e] = time.Now()
+}
 
 // elDe da el encargo de un examen que ya se ha dicho que toca.
 func (x *examinador) elDe(q *ensenar.Examen) (e examenes.Encargo, ok bool) {
@@ -243,13 +269,18 @@ func (x *examinador) dar(ctx context.Context, e examenes.Encargo, f examenes.Fir
 }
 
 // Listo va bajando lo que hay que examinar, sin que nadie lo espere, y dice si ya está todo aquí.
-func (x *examinador) Listo(ctx context.Context, q *ensenar.Examen) (bool, string) {
+func (x *examinador) Listo(ctx context.Context, q *ensenar.Examen) (ya bool, va string) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	e, ok := x.elDe(q)
 	if !ok {
 		return true, "" // lo dirá Preparar
 	}
+	defer func() {
+		if !ya && e.Aspirante != "" {
+			x.relegar(e)
+		}
+	}()
 	for _, y := range x.hacenFalta(e) {
 		if y[1] == "" {
 			continue
@@ -351,18 +382,27 @@ func (x *examinador) losModelos(ctx context.Context, e examenes.Encargo, q *ense
 		q.Suyo = nil
 		return true, ""
 	}
-	return x.bajarModelo(*q.Suyo)
+	if q.Hay > 0 && q.Hay < q.Tarjeta-1 { // aquí no se puede examinar: que no se baje para nada
+		return true, ""
+	}
+	return x.bajarModelo(q.Suyo, q.Tarjeta)
 }
 
 // bajandoModelo es uno que se está bajando.
 type bajandoModelo struct {
 	mu            sync.Mutex
+	nombre        string // cómo se llama aquí
 	hechos, total int64
 	acabado       bool
 	err           error
 }
 
-func (x *examinador) bajarModelo(m tipos.Manifiesto) (bool, string) {
+// bajarModelo trae el modelo de una aspirante y le pone el nombre que tiene en este ordenador. Lo elige quien la presenta, que puede ser cualquiera, y a quien examina no se le pregunta: no puede ocupar más que la
+// tarjeta que ella dice que pide.
+func (x *examinador) bajarModelo(m *tipos.Manifiesto, tarjeta int) (bool, string) {
+	if m.Modelo.Bytes > int64(tarjeta)<<30 {
+		return false, fmt.Sprintf("el modelo de la aspirante ocupa %s, y dice que le basta una tarjeta de %d GB: no lo bajo", descarga.Tamano(m.Modelo.Bytes), tarjeta)
+	}
 	sha := strings.ToLower(m.Modelo.Sha256)
 	v := x.modelos[sha]
 	if v == nil {
@@ -371,27 +411,86 @@ func (x *examinador) bajarModelo(m tipos.Manifiesto) (bool, string) {
 		}
 		v = &bajandoModelo{total: m.Modelo.Bytes}
 		x.modelos[sha] = v
+		y, quitados := *m, x.sobranModelos(sha)
 		go func() {
-			_, err := descarga.Modelo(cmp.Or(x.traer.Vive, context.Background()), x.datos, m, func(hechos, total int64) {
+			nombre, err := x.traerAjeno(cmp.Or(x.traer.Vive, context.Background()), y, quitados, func(hechos, total int64) {
 				v.mu.Lock()
 				defer v.mu.Unlock()
 				v.hechos, v.total = hechos, total
 			})
 			v.mu.Lock()
 			defer v.mu.Unlock()
-			v.acabado, v.err = true, err
+			v.nombre, v.acabado, v.err = nombre, true, err
 		}()
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	switch {
 	case v.acabado && v.err == nil:
+		m.Modelo.Archivo = v.nombre
 		return true, ""
 	case v.acabado:
 		delete(x.modelos, sha) // otra vez, y sigue por donde iba
 		return false, "el modelo de la aspirante: " + v.err.Error()
 	}
 	return false, fmt.Sprintf("el modelo de la aspirante: van %s de %s", descarga.Tamano(v.hechos), descarga.Tamano(v.total))
+}
+
+// Los modelos que solo están aquí para examinar a alguna aspirante se llaman por su contenido. El nombre que les pone quien las presenta puede ser el del modelo de la red, o el de la IA a la que se enseña aquí, y
+// lo taparía. Se guardan como mucho los de tres, que son las que se examinan cada semana.
+const (
+	paraExaminar   = "examinar-"
+	maxParaExamen  = 3
+	letrasDeAjenos = 16
+	libreParaTi    = 5 << 30 // lo que queda siempre libre en el disco de quien examina
+)
+
+func nombreAjeno(sha string) string { return paraExaminar + strings.ToLower(sha)[:letrasDeAjenos] }
+
+// sobranModelos son los ficheros de esos modelos que hay que borrar para que quepa uno más, enteros o a medias: los más viejos.
+func (x *examinador) sobranModelos(nuevo string) (l []string) {
+	dir := descarga.CarpetaModelos(x.datos)
+	hay, _ := os.ReadDir(dir)
+	cuando, son := map[string]time.Time{}, map[string][]string{}
+	for _, f := range hay {
+		n := f.Name()
+		if len(n) < len(paraExaminar)+letrasDeAjenos || !strings.HasPrefix(n, paraExaminar) {
+			continue
+		}
+		i, err := f.Info()
+		if k := n[:len(paraExaminar)+letrasDeAjenos]; err == nil && k != nombreAjeno(nuevo) {
+			son[k] = append(son[k], filepath.Join(dir, n))
+			if i.ModTime().After(cuando[k]) {
+				cuando[k] = i.ModTime()
+			}
+		}
+	}
+	ks := slices.SortedFunc(maps.Keys(son), func(a, b string) int { return cmp.Or(cuando[a].Compare(cuando[b]), cmp.Compare(a, b)) })
+	for _, k := range ks[:max(len(ks)-maxParaExamen+1, 0)] {
+		l = append(l, son[k]...)
+		maps.DeleteFunc(x.modelos, func(sha string, _ *bajandoModelo) bool { return nombreAjeno(sha) == k })
+	}
+	return l
+}
+
+// traerAjeno deja aquí el modelo de una aspirante, y dice cómo se llama. Si ya está con su nombre, porque también se le enseña, vale ese. Se baja sin visitar direcciones internas: las fuentes las pone cualquiera.
+func (x *examinador) traerAjeno(ctx context.Context, m tipos.Manifiesto, sobran []string, avance func(hechos, total int64)) (string, error) {
+	dir, y := descarga.CarpetaModelos(x.datos), m.Modelo
+	if descarga.NombreValido(y.Archivo) && descarga.Comprobar(ctx, filepath.Join(dir, y.Archivo), y.Sha256, y.Bytes) == nil {
+		return y.Archivo, nil
+	}
+	for _, f := range sobran {
+		_ = os.Remove(f)
+	}
+	y.Archivo = nombreAjeno(y.Sha256) + ".gguf"
+	if m.Modelo = y; descarga.Comprobar(ctx, filepath.Join(dir, y.Archivo), y.Sha256, y.Bytes) != nil {
+		falta := y.Bytes - descarga.AMedias(x.datos, m)
+		if libre := descarga.EspacioLibre(dir); libre > 0 && int64(libre) < falta+libreParaTi {
+			return "", fmt.Errorf("faltan por bajar %s y solo quedan %s libres: no lleno el disco para un examen", descarga.Tamano(falta), descarga.Tamano(int64(libre)))
+		}
+	}
+	_, err := descarga.FicheroDe(ctx, x.h, dir, y.Archivo, y.Sha256, y.Bytes, y.Fuentes, avance)
+	return y.Archivo, err
 }
 
 func (x *examinador) Preparar(ctx context.Context, q *ensenar.Examen, m tipos.Manifiesto, carpeta string) error {

@@ -746,6 +746,9 @@ func TestLosRegistrosParaElCuaderno(t *testing.T) {
 	if _, err := g.Semana(t.Context(), l[0].Conf.ID, hasta(3), 4000, 8000); err != nil || len(visto) != 1 || visto[0] != 4000 {
 		t.Fatalf("%v %v", visto, err)
 	}
+	if _, err := g.Semana(t.Context(), l[0].Conf.ID, hasta(3), 6000, 8000); err != nil || len(visto) != 1 {
+		t.Fatalf("se lleva los de un rato en el que no enseñó nadie: %v %v", visto, err)
+	}
 	for _, x := range []string{premios.FAjustes, premios.FBanco, premios.FManifiesto, premios.FApuntes} {
 		if !existe(filepath.Join(d, l[0].Conf.ID, x)) {
 			t.Errorf("no se lleva %s", x)

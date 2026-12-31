@@ -22,6 +22,7 @@ type Examen struct {
 	Preguntas int
 	Cabeza    []byte // la primera línea de lo que se entrega: qué se examina y quién
 	Azar      string // de donde salen las preguntas, en hexadecimal
+	Hay       int    // GB de la tarjeta de este ordenador, para no bajar un modelo que no cabe; 0 = no se sabe
 	// Lo sabe Listo cuando dice que sí:
 	Modelo  *tipos.Manifiesto // el modelo de la IA de la red, si no es el de este programa
 	Suyo    *tipos.Manifiesto // y el de la aspirante, si es otro
@@ -66,6 +67,11 @@ type Examinador interface {
 	Cada() time.Duration
 }
 
+// relegable lo cumple quien sabe dejar un examen para después de los demás, o para nunca. A una aspirante la presenta cualquiera: una que falla siempre no puede dejar sin examen a las otras.
+type relegable interface {
+	Relegar(e *Examen, paraSiempre bool)
+}
+
 // intentosExamen de hacer uno: si falla más veces, ya le tocará a otro.
 const intentosExamen = 3
 
@@ -80,10 +86,21 @@ func (x *Ensenador) tocaExamen(ctx context.Context) *Examen {
 	c, fin := context.WithTimeout(ctx, time.Minute)
 	defer fin()
 	e, err := x.cfg.Examen.Toca(c)
-	if err != nil || e == nil || x.examenes[e.cual()] >= intentosExamen {
+	if err != nil || e == nil {
 		return nil
 	}
+	if x.examenes[e.cual()] >= intentosExamen {
+		x.relegar(e, true)
+		return nil
+	}
+	e.Hay = int(x.equipo.Tarjeta.Total >> 30)
 	return e
+}
+
+func (x *Ensenador) relegar(e *Examen, paraSiempre bool) {
+	if y, ok := x.cfg.Examen.(relegable); ok {
+		y.Relegar(e, paraSiempre)
+	}
 }
 
 // Bajar lo que hay que examinar puede tardar, y mientras tanto la tarjeta puede enseñar. Variables para poder probarlo.
@@ -164,6 +181,7 @@ func (x *Ensenador) examinar(ctx context.Context) bool {
 	ini := time.Now()
 	if err := x.unExamen(ctx, e); err != nil && ctx.Err() == nil {
 		x.cfg.Registro.Printf("no he podido hacer el examen: %v", err)
+		x.relegar(e, false)
 		x.cambiar(func(s *Estado) {
 			s.Fase, s.Detalle, s.Error = Buscando, "", "No he podido hacer el examen de esta semana. Sigo enseñando; si hace falta, le tocará a otro."
 		})

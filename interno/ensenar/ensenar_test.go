@@ -1006,3 +1006,10 @@ func TestNoDiceQueBajaLoQueYaEsta(t *testing.T) {
 		t.Errorf("ya está todo, y dice «%s»", Frase(e))
 	}
 }
+
+// Al cambiar de semana las mesas callan un momento, y la carrera nueva sale enseguida: quien enseña no puede quedarse mucho rato sin mirar.
+func TestTrasUnFalloMiraCadaMinutoPorLoMenos(t *testing.T) {
+	if m := max(slices.Max(esperas), cadaBusqueda); m > time.Minute {
+		t.Errorf("espera %s", m)
+	}
+}

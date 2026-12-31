@@ -380,18 +380,21 @@ class Mesa(ventana.Carpeta):
             self.equipos[n]["visto"] = time.monotonic()
         self._suceso("deshecho", quien, pasos=len(self.historia) - desde, segundos=round(time.monotonic() - t0, 1))
 
+    def _lo_normal(self, con: list[dict], por) -> tuple:
+        """(lo que mide un aporte normal, si el que se sale mucho no cuenta, cuáles sirven para medir los de después). Entre dos no se sabe quién es el raro: solo se recorta."""
+        return float(np.median([*self.normas, *map(por, con)])), self.cuantos() >= 3, lambda _: True
+
     def _juntar(self) -> tuple[np.ndarray | None, int, int, list]:
         """Suma de lo que vale, posiciones y ejercicios. Aparta lo que se sale y limita lo que pesa cada equipo."""
         con = [x for x in self.aportes if x["g"]]
         por = lambda x: x["norma"] / math.sqrt(max(1, x["cab"]["grupos"]))
-        mediana = float(np.median([*self.normas, *map(por, con)])) if con else 0.0
-        cuantos = self.cuantos()  # uno solo no tiene de quién protegerse, y entre dos no se sabe quién es el raro: solo se recorta
-        tope = self.a["se_sale"] * mediana if cuantos > 1 else 0.0
+        normal, tira, sirve = self._lo_normal(con, por) if con else (0.0, False, None)
+        tope = self.a["se_sale"] * normal if self.cuantos() > 1 else 0.0  # uno solo no tiene de quién protegerse
         for x in con:
             if por(x) > tope > 0:
-                x["raro"], x["vale"] = True, por(x) <= 2 * tope or cuantos < 3
+                x["raro"], x["vale"] = True, por(x) <= 2 * tope or not tira
         buenos = [x for x in con if x["vale"]]
-        self.normas.extend(map(por, buenos))
+        self.normas.extend(por(x) for x in buenos if sirve(x))
         pesos, total = {}, sum(x["cab"]["posiciones"] for x in buenos)
         for x in buenos:
             pesos[x["cab"]["equipo"]] = pesos.get(x["cab"]["equipo"], 0) + x["cab"]["posiciones"]

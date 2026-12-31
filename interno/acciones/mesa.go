@@ -74,6 +74,8 @@ type Config struct {
 	// Solo: no lo ha permitido ninguna persona. Entonces de una mejora se exige todo: también que este puesto tenga comprobados los registros de su carrera y que no
 	// cambie nada más.
 	Solo bool
+	// Anunciada es cuándo se anunció lo que se mira, si ya lo está. Entonces se juzga con las notas que había a esa hora: mientras corre el aviso siempre se aprueba alguna más. 0 = todavía no se ha anunciado.
+	Anunciada int64
 	// Paradas son las vigencias que ya vetaron tres puestos. Lo que sumaban al modelo no se vuelve a firmar con Solo, ni lo que se aprendió partiendo de ello: si alguien lo paró, que lo
 	// permita alguien.
 	Paradas []Vigencia
@@ -635,7 +637,9 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 		if d.MejorasSolas && !conocidas[k] && x.Firma == "" && !m.cumplen[k] {
 			// La han anunciado otros puestos y nadie de aquí la ha visto antes. Si es una mejora que lo cumple todo, no hay nada que vetar.
 			if n, donde, es := mejoras.DeAccion(m.c.Red, a.Accion); es {
-				m.cumplen[k] = revisarVigencia(ctx, solo, Vigencia{n, donde.Sha256, donde.Direccion}, a.Caduca) == nil
+				con := solo
+				con.Anunciada = a.Cuando - cadena.DiasAviso*m.c.Red.Perfil.Dia
+				m.cumplen[k] = revisarVigencia(ctx, con, Vigencia{n, donde.Sha256, donde.Direccion}, a.Caduca) == nil
 			}
 		}
 		aun := false

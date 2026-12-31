@@ -249,14 +249,22 @@ func (c *Comprobador) historiaDeEnsenar(ctx context.Context, e uint32) (*libro.E
 	return historiaDeEnsenar(e, func(w uint32) (*libro.Resumen, error) { return c.pagadas(ctx, w) })
 }
 
-// pagadas son las cuentas con las que se pagó una época, o nil si no se pagó nada.
+// pagadas es lo que se pagó por enseñar en una época, o nil si no se pagó nada.
 func (c *Comprobador) pagadas(ctx context.Context, w uint32) (*libro.Resumen, error) {
+	if r := c.leidas[w]; r != nil {
+		return r, nil
+	}
 	raiz, err := c.Cadena.Raiz(ctx, w)
 	if err != nil || raiz == ([32]byte{}) {
 		return nil, err
 	}
-	if r := c.publicado(ctx, w, raiz); r != nil {
-		return r, nil
+	r := c.publicado(ctx, w, raiz)
+	if r == nil {
+		return nil, errors.New("no las enseña nadie")
 	}
-	return nil, errors.New("no las enseña nadie")
+	if c.leidas == nil {
+		c.leidas = map[uint32]*libro.Resumen{}
+	}
+	c.leidas[w] = &libro.Resumen{Ensenado: r.Ensenado, Aspirante: r.Aspirante}
+	return c.leidas[w], nil
 }

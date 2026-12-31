@@ -197,7 +197,9 @@ func Nueva(c Config) (*Guarda, error) {
 		return nil, err
 	}
 	if c.Limites == nil {
-		g.l.Libre = descarga.Reserva(c.Dir)
+		if g.l.Libre = descarga.Reserva(c.Dir); c.Local {
+			g.l.Libre = 1 << 30 // una prueba en una sola máquina no tiene que fallar porque a esa máquina le quede poco disco
+		}
 	}
 	ds, err := os.ReadDir(c.Dir)
 	if err != nil {
@@ -717,7 +719,7 @@ func (g *Guarda) comprobar(ctx context.Context, k *carrera, r *premios.Registros
 		s.T += n
 	}
 	s.Visto = g.c.Ahora().UnixMilli()
-	if g.c.Llevarse != nil && (r.Cadena[len(r.Cadena)-1].Fin || s.Visto >= hasta) { // antes de que acabe todavía puede crecer
+	if g.c.Llevarse != nil && ocupan > 0 && (r.Cadena[len(r.Cadena)-1].Fin || s.Visto >= hasta) { // si no enseñó nadie no hay nada que llevarse, y antes de que acabe todavía puede crecer
 		g.c.Llevarse(d, k.conf, desde)
 	}
 	return s, nil

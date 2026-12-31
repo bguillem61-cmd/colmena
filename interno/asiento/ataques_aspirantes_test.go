@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -323,8 +325,23 @@ func TestCambiarDeNombreNoPagaOtraVez(t *testing.T) {
 	if y := x.iguales(8).Aspirante; y == nil || y.Mejora != 7200-6500 {
 		t.Errorf("con otro nombre solo queda por pagar lo que supera a la red y no se pagó: %+v", y)
 	}
-	x.igualDesdeFuera(p, 8)
+	c := x.igualDesdeFuera(p, 8)
+	// Lo que se pagó en las semanas de antes se baja una vez, aunque se comprueben muchas seguidas: cada una mira hasta cuarenta.
+	de7 := 0
+	c.HTTP = &http.Client{Transport: porAqui(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "/v1/epocas/7/resumen") {
+			de7++
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	if _, err := c.Epoca(t.Context(), 8); err != nil || de7 != 1 { // una, para saber cuánto se creó la semana anterior
+		t.Errorf("baja %d veces las cuentas de la semana 7: %v", de7, err)
+	}
 }
+
+type porAqui func(*http.Request) (*http.Response, error)
+
+func (f porAqui) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // Lo ya pagado se cuenta en las semanas seguidas hacia atrás en que la IA de la red era la misma, y como mucho cuarenta. Si de una no se tienen las cuentas, no se sabe; nunca es cero.
 func TestLoYaPagadoConLaMismaIA(t *testing.T) {

@@ -443,3 +443,74 @@ func TestConPocaGenteLaRedNoCambiaSola(t *testing.T) {
 		}
 	}
 }
+
+// Los siete días de aviso duran lo que una semana, así que mientras corren siempre se aprueba la nota de la siguiente. Un puesto que no firmó el relevo y lo mira entonces, porque se ha reiniciado o estaba apagado, lo juzga
+// con lo que se sabía al anunciarlo. Con lo de ahora vería que ha aprendido algo más, o que gana otra, y lo vetaría: con tres así, esa aspirante ya no volvería nunca sola.
+func TestLaNotaSiguienteNoTumbaLoYaAnunciado(t *testing.T) {
+	ctx := t.Context()
+	sabe, _ := mentira.Uno(1)
+	otro, _ := mentira.Uno(2)
+	nuevo, _ := mentira.Uno(3)
+	huella, err := aprendido.Huella(sabe)
+	ok(t, err)
+	for _, x := range []struct {
+		que     string
+		deLaRed bool                                    // no es un relevo: la red pasa a usar lo que ha aprendido ella
+		antes   func(m *conAspirantes, una, dos string) // lo que ya se sabía al anunciarlo
+		despues func(m *conAspirantes, una, dos string) // y lo que se aprueba con el aviso corriendo
+		buena   bool
+	}{
+		{"no se aprueba nada", false, nil, nil, true},
+		{"ella ha aprendido más", false, nil, func(m *conAspirantes, una, _ string) { m.nota(una, 2, 0, 9500, nuevo) }, true},
+		{"gana otra", false, nil, func(m *conAspirantes, _, dos string) { m.nota(dos, 2, 0, 20_000, nuevo) }, true},
+		{"ya ganaba otra", false, func(m *conAspirantes, _, dos string) { m.nota(dos, 1, 0, 20_000, nuevo) }, nil, false},
+		{"la red ha mejorado, y la nota de una aspirante de esa semana llega después", true, nil, func(m *conAspirantes, _, dos string) { m.nota(dos, 1, 0, 20_000, nuevo) }, true},
+		{"la red ha mejorado, y ya la superaba una aspirante", true, func(m *conAspirantes, _, dos string) { m.nota(dos, 1, 0, 20_000, nuevo) }, nil, false},
+	} {
+		m := nuevoConAspirantes(t)
+		una, dos := m.ella("una", "", 24), m.ella("dos", strings.Repeat("0", 64), 24)
+		if x.deLaRed {
+			m.nota("", 1, 9000, 0, sabe)
+		} else {
+			m.nota(una.ID(), 0, 0, 6000, otro)
+			m.nota(una.ID(), 1, 0, 9000, sabe)
+		}
+		if x.antes != nil {
+			x.antes(m, una.ID(), dos.ID())
+		}
+		caduca := m.ahora() + 4*m.red.Perfil.Dia
+		l := m.lista()
+		h, err := mejoras.DeOtra(ctx, m.traer, l.Ultima(), una, sabe, deFicheros)
+		desde := l.PrimeroDeSemana(l.PrimerTurno(caduca))
+		if x.deLaRed {
+			h, err = mejoras.De(ctx, m.traer, l.Ultima(), sabe, deFicheros)
+			desde = l.PrimerTurno(caduca)
+		}
+		ok(t, err)
+		for _, b := range h.Ficheros {
+			m.poner(b)
+		}
+		v := vigencias.Vigencia{V: 1, Red: m.red.Contratos.Liquidador, N: 1, Desde: desde, Trabajos: h.Trabajos}
+		sha := m.poner(v.Fichero())
+		m.anunciar(Accion{V: 1, Red: v.Red, Vigencia: &Vigencia{1, sha, deFicheros + "/" + sha}, Motivo: "el cambio", Caduca: time.Unix(caduca, 0).UTC()})
+		ok(t, m.PonerHora(m.ahora()+5*m.red.Perfil.Dia))
+		if x.despues != nil {
+			x.despues(m, una.ID(), dos.ID())
+		}
+		p := m.mesa(7, t.TempDir()) // recién encendido: no recuerda nada
+		p.c.Red, p.c.Traer = m.red, m.traer
+		p.c.Paso = func(context.Context, string, string) (carreras.Visto, error) {
+			return carreras.Visto{Huella: huella}, nil
+		}
+		vetadas := 0
+		for range 2 {
+			r, err := p.Vuelta(ctx, Decisiones{MejorasSolas: true}, true)
+			ok(t, err)
+			vetadas = len(r.Vetadas)
+			ok(t, m.PonerHora(m.ahora()+m.red.Perfil.Dia+1))
+		}
+		if (vetadas == 0) != x.buena {
+			t.Errorf("%s: la veta: %v", x.que, vetadas > 0)
+		}
+	}
+}

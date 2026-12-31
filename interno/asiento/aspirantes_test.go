@@ -265,7 +265,7 @@ func conAspiranteQueCobra(t *testing.T, ciegos, rotos []int) (x *aula, p *public
 }
 
 // igualDesdeFuera rehace las cuentas de una semana con lo que publican los puestos, como cualquiera.
-func (x *aula) igualDesdeFuera(p *publicos, e uint32) {
+func (x *aula) igualDesdeFuera(p *publicos, e uint32) *Comprobador {
 	x.t.Helper()
 	c := x.fuera(nil)
 	c.Reglas.Red.Contratos.Registro, c.Traer = "0x"+strings.Repeat("5", 40), p.traer
@@ -276,6 +276,7 @@ func (x *aula) igualDesdeFuera(p *publicos, e uint32) {
 	if z, err := c.Epoca(x.t.Context(), e); err != nil || !z.Coincide || z.SinMirar != "" || len(z.Avisos) != 0 {
 		x.t.Errorf("desde fuera no sale igual: %v %+v", err, z)
 	}
+	return c
 }
 
 // Cobra la aspirante que más saca, y solo por lo que supera a las que tienen al menos su respaldo. Lo que se paga por la IA de la red no cambia. Desde fuera sale lo mismo.

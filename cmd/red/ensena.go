@@ -50,7 +50,8 @@ const avisoEnsena = `Vas a enseñar a la IA con este ordenador:
   - La primera vez baja unos 27 GB y ocupa unos 32 GB del disco. Se borra todo con «red ensena --borrar».
   - Lo que haga tu ordenador es público y se queda publicado para siempre, con la dirección de tu cartera. Las mesas ven tu dirección de internet.
   - El programa que aprende (Unsloth) y las piezas de NVIDIA se bajan de sus sitios oficiales y tienen sus propias licencias.
-  - Alguna semana te puede tocar, por sorteo, ayudar a ponerle nota a la IA: tu tarjeta contesta unas preguntas y después sigue enseñando.
+  - Alguna semana te puede tocar, por sorteo, ponerle nota a la IA de la red o a otra que quiera su sitio: tu tarjeta contesta unas preguntas y después sigue enseñando.
+    Para eso baja y abre el modelo que haya elegido quien la presenta, que puede ser cualquiera. Con --sin-examen no lo hace.
   - Tienes que ser mayor de edad. Puedes parar cuando quieras.`
 
 // firmanteCartera firma los textos de enseñar con la cuenta de cobro. La clave no sale de aquí.

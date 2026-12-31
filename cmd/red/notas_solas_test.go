@@ -520,3 +520,36 @@ func TestAlAcabarElPlazoSeEsperaALosQueFaltan(t *testing.T) {
 		}
 	}
 }
+
+// Lo que nombra un examen abierto no se borra aunque la carpeta esté llena, ni el de la IA de la red ni el de una aspirante. Lo demás, sí.
+func TestNoSeBorraLoQueSeExamina(t *testing.T) {
+	x := nuevaRedDePrueba(t, "examinan", nil, func(p *perfil.Perfil) { p.Ensenar = perfil.Ensenar{Parte: 700, Meta: 1000} })
+	x.red.Contratos.Registro = "0x" + strings.Repeat("a6", 20)
+	s, _ := x.servidor(t.TempDir(), nil)
+	s.o.notasSolas = true
+	s.abrirExamenes()
+	n := func(c string) string { return strings.Repeat(c, 64) }
+	e := examenes.Encargo{V: 1, Red: x.red.Contratos.Liquidador, Semana: 7, Carrera: n("c"), Apunte: n("d"), Huella: n("e"), Despues: n("1"), Antes: n("2"), Ronda: 77, Preguntas: 40}
+	ok(t, s.examenes.Poner(e, [32]byte{}, nil))
+	e.Aspirante, e.Despues, e.Antes, e.Usa, e.DeLaRed = n("5"), n("3"), n("4"), n("2"), n("6")
+	ok(t, s.examenes.Para(e.Aspirante).Poner(e, [32]byte{}, nil))
+	d := filepath.Join(s.carpetaRed(), "aprendido")
+	ok(t, os.MkdirAll(d, 0o700))
+	const cada = 1 << 30 // huecos: no ocupan de verdad
+	for i, c := range []string{"1", "2", "3", "4", "6", "7", "8"} {
+		f := filepath.Join(d, n(c)+".safetensors")
+		ok(t, os.WriteFile(f, nil, 0o600))
+		ok(t, os.Truncate(f, cada))
+		hace := time.Now().Add(-time.Duration(9-i) * time.Second) // las que se examinan, las más viejas; ninguna ha caducado
+		ok(t, os.Chtimes(f, hace, hace))
+	}
+	ok(t, s.aprendido.Vuelta(t.Context()))
+	quedan := ""
+	l, _ := os.ReadDir(d)
+	for _, f := range l {
+		quedan += f.Name()[:1]
+	}
+	if quedan != "12346" {
+		t.Errorf("quedan %s: se examina con las cinco primeras, y las otras dos no hacen falta", quedan)
+	}
+}

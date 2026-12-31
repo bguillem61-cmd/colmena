@@ -15,12 +15,15 @@ import (
 	"testing"
 	"time"
 
+	"colmena/interno/aspirantes"
+	"colmena/interno/descarga"
 	"colmena/interno/ensenar"
 	"colmena/interno/examenes"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
+	"colmena/interno/tipos"
 	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -254,5 +257,160 @@ func TestBajaLoQueHayQueExaminarSinEsperar(t *testing.T) {
 	ana.hace[4] = x.e // algo que no tiene nadie
 	if ya, va = ana.Listo(t.Context(), q); ya || !strings.Contains(va, "lo que ha aprendido la carrera: ") {
 		t.Errorf("sin nadie que lo tenga dice %v «%s»", ya, va)
+	}
+}
+
+// A una aspirante la presenta cualquiera. Una con un modelo que no se acaba de bajar, o que falla siempre, no deja sin examen a las que vienen detrás: con un fichero que cambie una letra, quien quiera puede ir la primera
+// de la lista. El de la IA de la red va siempre delante.
+func TestUnaAspiranteNoLeQuitaElTurnoAOtra(t *testing.T) {
+	x, ctx := nuevaEscuela(t), context.Background()
+	primera, segunda := x.e, x.e
+	primera.Aspirante, segunda.Aspirante = strings.Repeat("0", 64), strings.Repeat("f", 64)
+	dicen := func(e examenes.Encargo) {
+		for _, g := range x.g {
+			ok(t, g.Para(e.Aspirante).Poner(e, sha256.Sum256([]byte("azar")), x.unid))
+		}
+	}
+	dicen(primera)
+	dicen(segunda)
+	ana := x.alumno(t, "ana")
+	ana.traer = &vigencias.Bajadas{HTTP: http.DefaultClient, Puertas: func() []string { return nil }, Dir: t.TempDir(), Vive: t.Context()} // lo de examinar no lo tiene nadie
+	toca := func() *ensenar.Examen {
+		t.Helper()
+		q, err := ana.Toca(ctx)
+		if err != nil || q == nil {
+			t.Fatal("no le toca ninguno", err)
+		}
+		return q
+	}
+	for vez, quiero := range []string{primera.Aspirante, segunda.Aspirante, primera.Aspirante, segunda.Aspirante} { // si ninguna se puede empezar, por turno
+		q := toca()
+		if q.Aspirante != quiero {
+			t.Fatalf("a la vez %d le toca la %.4s y es la %.4s", vez, q.Aspirante, quiero)
+		}
+		if ya, _ := ana.Listo(ctx, q); ya {
+			t.Fatal("dice que está lo que no tiene nadie")
+		}
+	}
+	ana.Relegar(toca(), true) // ha fallado tres veces
+	for range 3 {
+		q := toca()
+		if q.Aspirante != segunda.Aspirante {
+			t.Fatal("vuelve a dar una que ya no se intenta más")
+		}
+		ana.Listo(ctx, q) // y tampoco se puede empezar
+	}
+	dicen(x.e)
+	for range 3 {
+		q := toca()
+		if q.Aspirante != "" {
+			t.Fatal("el de la IA de la red va detrás del de una aspirante")
+		}
+		ana.Listo(ctx, q)
+		ana.Relegar(q, true)
+	}
+}
+
+// El modelo de una aspirante lo elige quien la presenta, y lo bajan los que la examinan sin que nadie se lo pregunte. No tapa a otro que se llame igual, no llena el disco ni se baja si aquí no cabe.
+func TestElModeloDeUnaAspiranteNoEstropeaNada(t *testing.T) {
+	suyo, veces := bytes.Repeat([]byte("modelo "), 1000), atomic.Int32{}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		veces.Add(1)
+		http.ServeContent(w, r, "x", time.Time{}, bytes.NewReader(suyo))
+	}))
+	defer s.Close()
+	x := &examinador{datos: t.TempDir(), h: enlace.NuevoHTTP(true), traer: &vigencias.Bajadas{Vive: t.Context()}}
+	dir := descarga.CarpetaModelos(x.datos)
+	ok(t, os.MkdirAll(dir, 0o755))
+	pon := func(nombre string, b []byte, hace time.Duration) string {
+		f := filepath.Join(dir, nombre)
+		ok(t, os.WriteFile(f, b, 0o644))
+		ok(t, os.Chtimes(f, time.Now().Add(-hace), time.Now().Add(-hace)))
+		return f
+	}
+	esta := func(f string) bool { _, err := os.Stat(f); return err == nil }
+	var m tipos.Manifiesto
+	m.Modelo.Archivo, m.Modelo.Sha256, m.Modelo.Bytes, m.Modelo.Fuentes = "el-de-la-red.gguf", sobre.ID(suyo), int64(len(suyo)), []string{s.URL + "/x"}
+	trae := func(m tipos.Manifiesto, tarjeta int) (string, string) {
+		t.Helper()
+		for fin := time.Now().Add(20 * time.Second); time.Now().Before(fin); time.Sleep(10 * time.Millisecond) {
+			y := m
+			ya, va := x.bajarModelo(&y, tarjeta)
+			if ya {
+				return y.Modelo.Archivo, ""
+			}
+			if !strings.Contains(va, "van ") {
+				return "", va
+			}
+		}
+		t.Fatal("no acaba")
+		return "", ""
+	}
+	red := pon("el-de-la-red.gguf", []byte("el de la red"), time.Hour)
+	viejos := []string{pon("examinar-"+strings.Repeat("a", 16)+".gguf", []byte("a"), 4*time.Hour), pon("examinar-"+strings.Repeat("b", 16)+".gguf.bbbbbbbbbbbb.parcial", []byte("b"), 3*time.Hour), pon("examinar-"+strings.Repeat("c", 16)+".gguf", []byte("c"), 2*time.Hour)}
+	nombre, falla := trae(m, 24)
+	if falla != "" || nombre != "examinar-"+sobre.ID(suyo)[:16]+".gguf" {
+		t.Fatalf("se llama %q (%s)", nombre, falla)
+	}
+	if b, _ := os.ReadFile(red); string(b) != "el de la red" {
+		t.Error("ha tapado el modelo de la red")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, nombre)); !bytes.Equal(b, suyo) {
+		t.Error("no es el suyo")
+	}
+	if esta(viejos[0]) || !esta(viejos[1]) || !esta(viejos[2]) {
+		t.Error("caben tres, contando el nuevo: se va el más viejo y solo ese")
+	}
+	// Si ya está con su nombre, porque aquí también se le enseña, vale ese, y no se baja nada.
+	pon("la-suya.gguf", suyo, 0)
+	n := veces.Load()
+	x.modelos, m.Modelo.Archivo = nil, "la-suya.gguf"
+	if nombre, falla := trae(m, 24); nombre != "la-suya.gguf" || falla != "" || veces.Load() != n {
+		t.Errorf("lo vuelve a bajar: %q (%s)", nombre, falla)
+	}
+	// Uno que no cabe en la tarjeta que dice que pide no se baja, ni uno que no cabe en el disco.
+	x.modelos, m.Modelo.Archivo, m.Modelo.Sha256, m.Modelo.Bytes = nil, "otro.gguf", strings.Repeat("e", 64), 25<<30
+	if _, falla := trae(m, 24); !strings.Contains(falla, "no lo bajo") || veces.Load() != n {
+		t.Errorf("baja uno mayor que la tarjeta: %q", falla)
+	}
+	m.Modelo.Bytes = 1 << 60
+	if _, falla := trae(m, 1<<31); !strings.Contains(falla, "no lleno el disco") || veces.Load() != n {
+		t.Errorf("llena el disco: %q", falla)
+	}
+}
+
+// Lo que pasa cuando la red usa la pequeña y se examina a la grande, que es otro modelo: las dos vienen en el programa. Si la grande no cabe en la tarjeta de aquí, no se baja, y se dice qué tarjeta pide.
+func TestQueModelosHacenFaltaParaExaminarALaGrande(t *testing.T) {
+	de := func(nombre string) (a aspirantes.Aspirante, m tipos.Manifiesto) {
+		for _, a := range aspirantes.Dentro() {
+			if m, err := a.Modelo(); err == nil && strings.HasPrefix(m.Modelo.Archivo, nombre) {
+				return a, m
+			}
+		}
+		t.Fatal("no está ", nombre)
+		return
+	}
+	pequena, mp := de("qwen3.5-4b")
+	grande, mg := de("qwen3.6-35b")
+	x := &examinador{datos: t.TempDir(), h: http.DefaultClient, traer: &vigencias.Bajadas{Vive: t.Context()}}
+	x.red.Perfil.Nombre = "publica"
+	e := examenes.Encargo{Semana: 3, Ia: pequena.ID(), Aspirante: grande.ID()}
+	q := &ensenar.Examen{Semana: 3, Aspirante: grande.ID(), Hay: 15}
+	if ya, va := x.losModelos(t.Context(), e, q); !ya || len(x.modelos) > 0 || q.Tarjeta != grande.Pide.Tarjeta || q.Tarjeta <= q.Hay+1 {
+		t.Errorf("con una tarjeta de 16 GB: %v %q, pide %d y baja %d", ya, va, q.Tarjeta, len(x.modelos))
+	}
+	q.Hay = 23 // así dice las suyas una de 24 GB
+	x.modelos = map[string]*bajandoModelo{mg.Modelo.Sha256: {total: mg.Modelo.Bytes, hechos: 5e9}}
+	if ya, va := x.losModelos(t.Context(), e, q); ya || va != "el modelo de la aspirante: van 5,0 GB de 22,4 GB" {
+		t.Errorf("a medias: %v %q", ya, va)
+	}
+	x.modelos[mg.Modelo.Sha256] = &bajandoModelo{acabado: true, nombre: "el-de-aqui.gguf"}
+	ya, va := x.losModelos(t.Context(), e, q)
+	if !ya || q.Modelo == nil || q.Modelo.Modelo.Archivo != mp.Modelo.Archivo || q.Suyo == nil || q.Suyo.Modelo.Archivo != "el-de-aqui.gguf" || q.Suyo.Modelo.Sha256 != mg.Modelo.Sha256 {
+		t.Errorf("ya está: %v %q %+v %+v", ya, va, q.Modelo, q.Suyo)
+	}
+	// Al revés, si la red ya usa ese modelo, no hace falta ninguno más.
+	if ya, _ := x.losModelos(t.Context(), examenes.Encargo{Semana: 3, Ia: grande.ID(), Aspirante: grande.ID()}, q); !ya || q.Suyo != nil {
+		t.Error("baja otra vez el de la red")
 	}
 }

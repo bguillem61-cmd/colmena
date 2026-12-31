@@ -1,7 +1,7 @@
 {
   "v": 1,
   "revisado": "2026-12-31",
-  "nota": "Escrito a mano. Solo hechos comprobados y con fecha. simulacros e incidencias: {fecha, texto:{es,en}, resultado:{es,en}}. Si algo no se ha hecho, no se pone. «si» dice qué dato hace falta para afirmar algo: «red» (hay una red abierta), «definitiva» (y no es una prueba), «puestos» (los servidores dicen que los 9 son nuestros), «copia» (es la definitiva y alguno es nuestro), «servidores» (alguno es nuestro), «arbitro» y «equipos» (los trae la red puestos a dedo), «cerrada» (el contrato dice que la moneda aún no se puede enviar y nadie ha anunciado cuándo), «sin_pagos» (dice que aún no se ha pagado ninguna semana, y alguno de los 9 es nuestro) o «claves» (hay 3 claves de firma; lo pone construir.mjs en «datos»). Si ese dato dice que no, se enseña «no»; si no se sabe, «sin datos» o «todavía no hay ninguna red abierta». sin_empresa: qué seguiría y qué se pararía si faltáramos, y cómo lo sabemos.",
+  "nota": "Escrito a mano. Solo hechos comprobados y con fecha. simulacros e incidencias: {fecha, texto:{es,en}, resultado:{es,en}}. Si algo no se ha hecho, no se pone. «si» dice qué dato hace falta para afirmar algo: «red» (hay una red abierta), «definitiva» (y no es una prueba), «puestos» (los servidores dicen que los 9 son nuestros), «copia» (es la definitiva y alguno es nuestro), «servidores» (alguno es nuestro), «arbitro» y «equipos» (los trae la red puestos a dedo), «cerrada» (el contrato dice que la moneda aún no se puede enviar y nadie ha anunciado cuándo), «sin_pagos» (dice que aún no se ha pagado ninguna semana, y alguno de los 9 es nuestro) o «claves» (hay 3 claves de firma; lo pone construir.mjs en «datos»). Con «!» delante, cuando ese dato dice que no. «fuera»: con cuántos puestos de otra gente se ha terminado. Si ese dato dice que no, se enseña «no»; si no se sabe, «sin datos» o «todavía no hay ninguna red abierta». sin_empresa: qué seguiría y qué se pararía si faltáramos, y cómo lo sabemos.",
   "clases": [
     {
       "clase": "real",
@@ -91,8 +91,8 @@
           "en": "People who do not know each other using it, for real weeks. The ones in the tests lasted minutes."
         },
         {
-          "es": "Que la red funcione entera sin nosotros. Comprobar el trabajo y pagarlo podría seguir. Contestar y enseñar, solo si otra gente pone sus ordenadores, y hoy nadie más lo hace.",
-          "en": "The whole network running without us. Checking and paying for work could go on. Answering and teaching, only if other people put in their computers, and today nobody else does."
+          "es": "Que la red funcione entera sin nosotros, con gente que no se conoce. Lo hemos visto en pruebas, con ordenadores que llevábamos nosotros.",
+          "en": "The whole network running without us, with people who do not know each other. We have seen it in tests, on computers that we were running."
         }
       ]
     }
@@ -183,7 +183,8 @@
       "fin": {
         "es": "la mayoría de los puestos sea de fuera.",
         "en": "most of the seats belong to outsiders."
-      }
+      },
+      "fuera": 5
     },
     {
       "parte": {
@@ -233,7 +234,11 @@
         "es": "Puede hacerlo cualquiera que tenga la tarjeta gráfica que hace falta. Lo que sabe hoy se lo enseñaron cuatro ordenadores que alquilamos. La mesa que junta lo aprendido es nuestra. Cualquiera puede poner otra.",
         "en": "Anyone with the graphics card it takes can do it. What it knows today was taught by four computers that we rented. The hub that puts together what is learned is ours. Anyone can run another."
       },
-      "si": "red",
+      "si": "servidores",
+      "no": {
+        "es": "Puede hacerlo cualquiera que tenga la tarjeta gráfica que hace falta. Lo aprendido se junta en mesas: las ponen los 9 puestos y quien quiera.",
+        "en": "Anyone with the graphics card it takes can do it. What is learned is put together at hubs: the 9 seats run them, and so can anyone."
+      },
       "fin": {
         "es": "casi todo se lo enseñe gente de fuera y haya mesas de otras personas.",
         "en": "outsiders do most of the teaching and other people run hubs."
@@ -252,7 +257,8 @@
       "fin": {
         "es": "la mayoría de los puestos sea de fuera.",
         "en": "most of the seats belong to outsiders."
-      }
+      },
+      "fuera": 5
     },
     {
       "parte": {
@@ -301,7 +307,8 @@
       "fin": {
         "es": "la mayoría de los puestos sea de fuera.",
         "en": "most of the seats belong to outsiders."
-      }
+      },
+      "fuera": 5
     },
     {
       "parte": {
@@ -322,6 +329,10 @@
       "es": "La red puede seguir pagando, pero no puede hacer todo lo de hoy.",
       "en": "The network can go on paying, but it cannot do everything it does today."
     },
+    "frase_ajena": {
+      "es": "La red puede seguir: ninguno de los 9 puestos es nuestro.",
+      "en": "The network can go on: none of the 9 seats is ours."
+    },
     "nota": {
       "es": "Contestar, seguir enseñando y pagar sin nosotros lo hemos visto con máquinas de verdad. Eran ordenadores y carteras nuestros, haciendo de otra gente, y los «días» duraban 48 segundos.",
       "en": "Answering, carrying on teaching and paying without us we have seen on real machines. The computers and the purses were ours, playing other people, and the “days” lasted 48 seconds."
@@ -329,11 +340,33 @@
     "sigue": [
       {
         "es": "Los pagos. Pasado un tiempo sin señales nuestras, seis personas que ya hayan cobrado pueden ocupar los puestos. Para pagar a quien examina, sus ordenadores tienen que poder con la IA grande. Para pagar a quien enseña basta un servidor pequeño.",
-        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. To pay those who examine, their computers must be able to run the big AI. To pay those who teach, a small server is enough."
+        "en": "Payments. After a time with no sign of us, six people who have already been paid can take the seats. To pay those who examine, their computers must be able to run the big AI. To pay those who teach, a small server is enough.",
+        "si": "servidores"
+      },
+      {
+        "es": "Los pagos. Los aprueban los 9 puestos, con seis firmas iguales, y ninguno es nuestro.",
+        "en": "Payments. The 9 seats approve them, with six matching signatures, and none is ours.",
+        "si": "!servidores"
       },
       {
         "es": "Lo que quedó sin pagar, si alguien ha guardado esos trabajos. Los de enseñar los guardan los puestos, las mesas y los servidores de entrada. Hoy todos son nuestros.",
-        "en": "What was left unpaid, if someone has kept that work. Teaching work is kept by the seats, the hubs and the entry servers. Today they are all ours."
+        "en": "What was left unpaid, if someone has kept that work. Teaching work is kept by the seats, the hubs and the entry servers. Today they are all ours.",
+        "si": "servidores"
+      },
+      {
+        "es": "Lo que quede sin pagar. Los trabajos los guardan los 9 puestos, las mesas y los servidores de entrada.",
+        "en": "What is still unpaid. The work is kept by the 9 seats, the hubs and the entry servers.",
+        "si": "!servidores"
+      },
+      {
+        "es": "Enseñar a la IA. Las mesas las ponen los 9 puestos y quien quiera.",
+        "en": "Teaching the AI. The 9 seats run the hubs, and so can anyone.",
+        "si": "!servidores"
+      },
+      {
+        "es": "Que entre gente nueva. Cada puesto lleva un servidor de entrada, y cualquiera puede poner otro.",
+        "en": "New people coming in. Each seat runs an entry server, and anyone can set up another.",
+        "si": "!servidores"
       },
       {
         "es": "Las cuentas de todas las semanas. Las guarda cada ordenador que ayuda, y basta con que las conserve uno.",
@@ -365,15 +398,23 @@
       },
       {
         "es": "Contestar preguntas de otras personas, si nadie más se ha ofrecido. Cualquiera puede hacerlo sin nosotros, pero hoy nadie más lo hace.",
-        "en": "Answering other people's questions, if nobody else has offered to. Anyone can do it without us, but today nobody else does."
+        "en": "Answering other people's questions, if nobody else has offered to. Anyone can do it without us, but today nobody else does.",
+        "si": "servidores"
       },
       {
         "es": "Enseñar a la IA, si nadie más ha puesto una mesa. Si la hay, los equipos siguen en ella. Hoy nadie más la ha puesto.",
-        "en": "Teaching the AI, if nobody else runs a hub. If there is one, the teams carry on there. Today nobody else runs one."
+        "en": "Teaching the AI, if nobody else runs a hub. If there is one, the teams carry on there. Today nobody else runs one.",
+        "si": "servidores"
       },
       {
         "es": "Que entre gente nueva, si nadie más ha puesto un servidor de entrada y lo ha apuntado en la cadena. Hoy nadie más lo ha hecho.",
-        "en": "New people coming in, if nobody else has set up an entry server and listed it on the chain. Today nobody else has."
+        "en": "New people coming in, if nobody else has set up an entry server and listed it on the chain. Today nobody else has.",
+        "si": "servidores"
+      },
+      {
+        "es": "Contestar preguntas de otras personas, si nadie pone un ordenador que las conteste.",
+        "en": "Answering other people's questions, if nobody puts in a computer that answers them.",
+        "si": "!servidores"
       }
     ]
   },

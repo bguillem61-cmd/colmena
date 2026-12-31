@@ -75,7 +75,7 @@ func (s *servidor) hacerCuadernos(ctx context.Context) {
 					continue
 				}
 				s.reg.Warn("no he podido hacer el cuaderno de una carrera. No cambia los pagos", "carpeta", filepath.Base(d), "error", err)
-			} else {
+			} else if c.Soluciones > 0 { // si nadie acertó nada, no hay cuaderno
 				s.reg.Info("cuaderno de una carrera hecho", "semana", c.Semana, "carrera", c.Carrera, "soluciones", c.Soluciones, "ejercicios", c.Ejercicios, "sha256", c.Sha256)
 			}
 			delete(fallos, d)

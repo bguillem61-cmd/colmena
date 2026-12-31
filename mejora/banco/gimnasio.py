@@ -250,7 +250,20 @@ def _juego(tipo: str, nivel: int):
         d._get_monomials = lambda azar, f=d._get_monomials: sorted(f(azar), key=str)
     if tipo == "word_ladder":
         d._get_neighbors = lambda palabra, todas, f=d._get_neighbors: sorted(f(palabra, todas))
+    if tipo == "string_manipulation":
+        d._get_all_transforms = lambda texto, reglas: _pasos_del_texto(d, texto, reglas)
     return d
+
+
+def _pasos_del_texto(d, texto: str, reglas) -> list[str]:
+    """Lo mismo que hace la biblioteca, pero con final: algunas reglas alargan el texto para siempre, y quien fabricara ese ejercicio no acabaría nunca. Se cuenta en pasos y no en segundos, para que en todos los ordenadores salgan los mismos ejercicios."""
+    pasos = [texto]
+    while len(pasos) <= 1000:
+        nuevo, regla = d._apply_rule(pasos[-1], reglas)
+        if regla == 0 or nuevo in pasos:
+            return pasos
+        pasos.append(nuevo)
+    raise RuntimeError("las reglas no acaban nunca")
 
 
 def _previa_24(n: int, a: int, b: int) -> str:

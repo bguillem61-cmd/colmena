@@ -58,8 +58,8 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
           [
             "Las empresas que nos alquilan los servidores: OVH (servidor en Alemania), Akamai (Suecia) y Vultr (Países Bajos). Trabajan para nosotros con el contrato de datos que traen sus condiciones.",
             "La página y el programa leen la moneda en la red pública Arbitrum One. El programa habla además con el sorteo público y con el sitio de donde baja la IA.",
-            "El programa mira cada 6 horas si hay una versión nueva, en el sitio público donde se avisa de ellas.",
-            "Esos servicios no son nuestros. Ven tu dirección de internet, nunca tus preguntas.",
+            "El programa mira cada 6 horas, en esa misma red pública, si los nueve puestos han aprobado una versión nueva. Si la hay, la pide a los servidores de entrada. Si ninguno la tiene, al sitio donde se publicó.",
+            "Nada de eso es nuestro, y cada servidor de entrada es de quien lo lleva. Ven tu dirección de internet, nunca tus preguntas.",
           ],
         ],
         [
@@ -104,7 +104,7 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
             "La empresa puede adelantar esa fecha avisando 7 días antes. Si no hace nada, se abre sola un año después de empezar. La página «Moneda» dice cómo está hoy.",
             "Puede que nunca valga nada. No prometemos cambiarla por dinero ni por otra cosa.",
             "Nadie de fuera ha revisado sus contratos. Si tienen un fallo, no se puede deshacer.",
-            "Hoy la empresa controla los nueve puestos que aprueban los pagos. La página «Estado» dice qué más controla y cuándo dejará de hacerlo.",
+            "Los pagos los aprueban nueve puestos. La página «Estado» dice quién lleva cada uno, si alguno es de la empresa y qué controla todavía ella.",
             "Solo se crea como pago automático por trabajo comprobado.",
             "No tiene ningún documento informativo aprobado y ninguna autoridad la ha revisado. Un abogado todavía tiene que confirmar qué pide la ley europea para una moneda así (Reglamento 2023/1114).",
           ],
@@ -142,7 +142,7 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
             "Gasta luz e internet por tu cuenta. Puedes parar y quitarlo cuando quieras.",
             "Recibes monedas por el trabajo que se puede demostrar, después de comprobar una parte. Las de una semana llegan, como pronto, 33 días después de que acabe.",
             "El trabajo que nadie llegue a comprobar puede quedarse sin pagar. Las primeras semanas será normal.",
-            "Un trabajo falso no se paga. El resto de tu trabajo de esa semana solo se paga si lo comprueban nuestros servidores.",
+            "Un trabajo falso no se paga. El resto de tu trabajo de esa semana puede quedarse sin pagar.",
           ],
         ],
         [
@@ -214,8 +214,8 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
           [
             "The companies that rent us the servers: OVH (server in Germany), Akamai (Sweden) and Vultr (the Netherlands). They work for us under the data contract that comes with their terms.",
             "This page and the program read the coin from the public network Arbitrum One. The program also talks to the public draw and to the site it downloads the AI from.",
-            "The program checks every 6 hours whether there is a new version, on the public site where they are announced.",
-            "Those services are not ours. They see your internet address, never your questions.",
+            "Every 6 hours the program checks, on that same public network, whether the nine seats have approved a new version. If they have, it asks the entry servers for it. If none has it, the site where it was published.",
+            "None of that is ours, and each entry server belongs to whoever runs it. They see your internet address, never your questions.",
           ],
         ],
         [
@@ -257,7 +257,7 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
             "The company can bring that date forward with 7 days of notice. If it does nothing, the coin opens on its own one year after the start. The “Coin” page says how it is today.",
             "It may never be worth anything. We do not promise to exchange it for anything, money included.",
             "Nobody from outside has reviewed its contracts. If they have a fault, it cannot be undone.",
-            "Today the company controls the nine seats that approve the payments. The “Status” page says what else it controls and when it will stop.",
+            "Nine seats approve the payments. The “Status” page says who holds each one, whether any belongs to the company, and what the company still controls.",
             "It is only created as automatic payment for checked work.",
             "It has no approved information document and no authority has reviewed it. A lawyer still has to confirm what European law asks of a coin like this (Regulation 2023/1114).",
           ],
@@ -292,7 +292,7 @@ export const legal: Record<"es" | "en", Record<"privacidad" | "aviso" | "condici
             "It uses your electricity and your internet. You can stop it and remove it whenever you want.",
             "You receive coins for the work that can be proved, after part of it has been checked. Those of one week arrive, at the earliest, 33 days after it ends.",
             "Work that nobody gets to check may stay unpaid. In the first weeks this will be normal.",
-            "False work is not paid. The rest of your work in that week is only paid if our own servers check it.",
+            "False work is not paid. The rest of your work in that week may stay unpaid.",
           ],
         ],
         [

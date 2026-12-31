@@ -649,9 +649,12 @@ test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () =
   assert.doesNotMatch(t, hayClaves ? /Todavía no hay claves/ : /2 de 3 firmas/);
   await p.cerrar();
   // Lo que depende de un dato se afirma cuando el dato está. Sin red, casi nada.
-  for (const [conRed, claves, si, no] of [
+  for (const [conRed, claves, si, no, ajenos = 3] of [
     [true, 3, [/Hay dos caminos: 2 de 3 firmas nuestras/, /3 de los 9 ya no son nuestros/, /Apagamos un servidor de prueba/, /De otra persona\s+En línea\s+0xffffff…ffffff\s+Lo pidió con su trabajo\. Hasta el \d+ de [a-z]+ de \d{4}/], /Todavía no hay claves|Los 9 son nuestros/],
     [false, undefined, [/Todavía no hay claves para firmarlas/, /Los 9 puestos que aprueban las cuentas\s+Todavía no hay ninguna red abierta/], /son nuestr[ao]s\.|Solo nuestros|viajan cifradas/],
+    // Una red que nace con los nueve puestos de otra gente, sin árbitros ni quien conteste puestos a dedo: nada dice que mandemos, ni que nadie más haya hecho algo.
+    [true, undefined, [/Ninguno de los 9 es nuestro\.\s+Ya no depende de nadie\./, /Lo aprendido se junta en mesas: las ponen los 9 puestos/, /La red puede seguir: ninguno de los 9 puestos es nuestro\.[\s\S]*Seguiría[\s\S]*Que entre gente nueva[\s\S]*Se pararía\s+Contestar preguntas/, /El fondo común\s+Lo deciden los mismos 9 puestos\.[^\n]*\s+Ya no depende de nadie/],
+      /[Ss]on nuestr[ao]s|es nuestra|ordenador nuestro|nadie más l[ao]|mandamos nosotros|señales nuestras|la mayoría de los puestos sea de fuera/, 9],
   ]) {
     const c = await nav.newContext({ ...MESA, serviceWorkers: "block" });
     const w = await c.newPage();
@@ -662,12 +665,13 @@ test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () =
     await w.route("**/v1/red", async (r) => {
       if (!conRed) return r.fulfill({ status: 404, json: { error: "sin_red" } });
       const j = await (await r.fetch()).json(); // el primero sale también con otro nombre: siguen siendo 2 servidores
-      return r.fulfill({ json: { ...j, red: { ...j.red, puertas: [...j.red.puertas, puertas[0].replace("127.0.0.1", "localhost")] } } });
+      const aDedo = ajenos === 9 ? { arbitros: [], contestadores: [] } : {};
+      return r.fulfill({ json: { ...j, red: { ...j.red, ...aDedo, puertas: [...j.red.puertas, puertas[0].replace("127.0.0.1", "localhost")] } } });
     });
     await w.route("**/v1/estado", async (r) => {
       const j = await (await r.fetch()).json();
       const deFuera = { dir: `0x${"f".repeat(40)}`, empresa: false, merito: true, caduca_ms: Date.now() + 300 * 86400e3 };
-      return r.fulfill({ json: { ...j, puestos: j.puestos.map((x, i) => (i > 5 ? { ...x, ...deFuera } : x)), control: { ...j.control, puestos_ajenos: 3 } } });
+      return r.fulfill({ json: { ...j, puestos: j.puestos.map((x, i) => (i >= 9 - ajenos ? { ...x, ...deFuera } : x)), control: { ...j.control, puestos_ajenos: ajenos } } });
     });
     await w.goto(`${puertas[0]}/#/estado`);
     await w.getByText(conRed ? "Contestan 2 de 2 servidores." : "Todavía no hay ninguna red abierta.").first().waitFor();

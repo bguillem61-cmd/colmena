@@ -41,7 +41,7 @@ func (s *servidor) abrirAprendido() {
 		return
 	}
 	s.aprendido = mejoras.NuevaCustodia(mejoras.ConfigCustodia{Red: s.o.red, Dir: filepath.Join(s.carpetaRed(), "aprendido"), Cadena: s.cadena, Puerta: s.puerta, Puertas: s.sil.Puertas,
-		HTTP: enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), Traer: s.traer, Bajar: s.bajadas.Fichero, Lista: s.vig.Lista, Permitidas: s.vigenciasPermitidas, Nota: s.notaSinUsar, Notas: s.notasAprobadas, Mesas: s.mesas,
+		HTTP: enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), Traer: s.traer, Bajar: s.bajadas.Fichero, Lista: s.vig.Lista, Permitidas: s.vigenciasPermitidas, Nota: s.notaSinUsar, Notas: s.notasAprobadas, Examinan: s.loQueSeExamina, Mesas: s.mesas,
 		Finales: func(ctx context.Context) map[string]string {
 			m := map[string]string{}
 			for _, f := range ensenar.Finales(ctx, s.carpetaRed()) {
@@ -49,6 +49,19 @@ func (s *servidor) abrirAprendido() {
 			}
 			return m
 		}, Sabe: func(sha string) ([]string, []string) { return ensenar.Aprendido(s.carpetaRed(), sha) }, Registro: s.reg})
+}
+
+// loQueSeExamina son los ficheros que nombran los exámenes abiertos aquí: los tiene que poder bajar quien contesta, y hacen falta después para la mejora o el relevo que salga de ellos.
+func (s *servidor) loQueSeExamina() (l []string) {
+	if s.examenes == nil {
+		return nil
+	}
+	for _, g := range s.examenes.Guardas() {
+		for _, x := range g.Todas() {
+			l = append(l, x.Encargo.Despues, x.Encargo.Antes, x.Encargo.Usa, x.Encargo.DeLaRed)
+		}
+	}
+	return l
 }
 
 func (s *servidor) guardarAprendido(ctx context.Context) error {

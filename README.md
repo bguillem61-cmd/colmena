@@ -24,7 +24,8 @@ nuestras. Todas las máquinas las alquilamos y las llevamos nosotros.
   últimas, la mesa de un vecino tomó el mando y se siguió enseñando. En la última, seis carteras nuestras que hacían de otra gente ocuparon los puestos vacíos y pagaron cinco
   semanas pendientes, sin que nadie les diera la orden. La carrera siguiente hubo que abrirla a mano.
 
-**Lo que no ha salido:** con los ejercicios más difíciles con los que se abrirá la red, todavía no se ve que la IA aprenda. Pasó de 65,2 a 66,7 aciertos de cada 100 en 600 preguntas nuevas, y eso puede ser casualidad: la prueba era demasiado corta para verlo.
+- **Aprender ejercicios más difíciles,** los que practicará la red desde el primer día. Cinco tarjetas de casa en cinco países, hora y media: de 64,6 a 72,0 aciertos de cada 100 en 1.500 preguntas nuevas, 5,0 puntos más como poco. Dos de cada tres puntos ganados
+  son de un solo tipo de ejercicio. En lo que no practica nadie no se ve cambio.
 
 Lo que no hemos probado: con gente que no se conoce, con cien ordenadores de verdad, y con días de verdad (los de esas redes duraban 96 segundos o menos).
 [Lo que todavía no es verdad](docs/limites.md).

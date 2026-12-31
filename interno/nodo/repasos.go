@@ -55,10 +55,21 @@ type gastoRepasos struct {
 
 // quedaRepaso da el tiempo que aún se puede repasar en este turno. Con mu tomado.
 func (n *Nodo) quedaRepaso() time.Duration {
-	if t := n.turno(); t != n.repasado.turno {
+	t := n.turno()
+	if t != n.repasado.turno {
 		n.repasado = gastoRepasos{turno: t}
 	}
+	if n.ocioso() {
+		return n.inicioTurno(t + 1).Sub(n.ahora())
+	}
 	return n.duracionTurno()/parteRepasos - n.repasado.tiempo
+}
+
+// ocioso dice si ya ha entregado lo suyo de este turno y no ha repasado nada en él. Entonces, lo que falte de turno es para un repaso. Un ordenador lento tarda más de un cuarto de turno en repasar un intento largo: sin
+// esto no repasaría nunca, y si todos fueran así no cobraría nadie, porque de quien nadie comprueba nada no se paga nada. Pasó el 31-12-2026 con diez servidores pequeños: seis semanas sin un repaso. Con mu tomado.
+func (n *Nodo) ocioso() bool {
+	t := n.turno()
+	return n.repasado == gastoRepasos{turno: t} && n.tanda != nil && n.tanda.turno == t && n.tanda.cerrada
 }
 
 // acusesRepaso: acuses de puestos distintos que demuestran que un recibo existe y llegó a tiempo. Sin ellos,
@@ -232,7 +243,10 @@ func (n *Nodo) siguienteRepaso() *repaso {
 	defer n.mu.Unlock()
 	ahora, queda := n.ahora(), n.quedaRepaso()
 	tarda := func(r *repaso) time.Duration { return n.medida.repaso(len(r.intento.F)) }
-	n.repasos = slices.DeleteFunc(n.repasos, func(r *repaso) bool { return ahora.Add(tarda(r)).After(r.limite) })
+	if n.ocioso() {
+		tarda = func(r *repaso) time.Duration { return n.medida.repasoJusto(len(r.intento.F)) }
+	}
+	n.repasos = slices.DeleteFunc(n.repasos, func(r *repaso) bool { return ahora.Add(n.medida.repasoJusto(len(r.intento.F))).After(r.limite) })
 	m := -1
 	for i, r := range n.repasos {
 		if tarda(r) <= queda && (m < 0 || r.antes(n.repasos[m])) {

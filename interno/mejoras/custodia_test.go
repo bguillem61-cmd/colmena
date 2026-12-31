@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -84,6 +85,7 @@ type taller struct {
 	nota    *notas.Aprobada
 	notas   []Donde
 	quiere  []Donde
+	examina []string
 }
 
 func (x *taller) OfrecerDeDisco(sha, ruta, _ string) { x.ofrece[sha] = ruta }
@@ -142,7 +144,7 @@ func (x *taller) abrir(d string) {
 			ok(x.t, err)
 			return l
 		}, Permitidas: func() []Donde { return x.quiere }, Nota: func(context.Context) (*notas.Aprobada, error) { return x.nota, nil },
-		Notas: func(context.Context) ([]Donde, error) { return x.notas, nil }})
+		Notas: func(context.Context) ([]Donde, error) { return x.notas, nil }, Examinan: func() []string { return x.examina }})
 }
 
 // mejora de lo que haya, con todo publicado en x.origen. Los ficheros grandes solo están allí.
@@ -394,5 +396,33 @@ func TestLaMismaMejoraSaleIgualEnTodasPartes(t *testing.T) {
 	}
 	if _, err := De(ctx, x.traer, v, sabe, x.origen.URL); err == nil || !strings.Contains(err.Error(), "ya usa la red") {
 		t.Error("prepara como mejora lo mismo que ya hay: ", err)
+	}
+}
+
+// Cuando no cabe todo se va lo más viejo, menos lo que se está examinando. Todas las puertas guardan lo mismo: si borrasen por el nombre, lo de esta semana lo borrarían todas a la vez, y nadie podría examinarlo.
+func TestSiNoCabeSeVaLoMasViejo(t *testing.T) {
+	x := nuevoTaller(t)
+	sabe, _ := mentira.Uno(1)
+	ok(t, x.q.Conservar(sabe))
+	var viejos []string
+	for i := range 8 { // de otras semanas: por su nombre van detrás. Son huecos, no ocupan de verdad
+		r := x.q.ruta(strings.Repeat("f", 63)+strconv.Itoa(i), extSabe)
+		ok(t, os.WriteFile(r, nil, 0o600))
+		ok(t, os.Truncate(r, maxDisco/7))
+		hace := time.Now().Add(-time.Duration(8-i) * x.q.dia())
+		ok(t, os.Chtimes(r, hace, hace))
+		viejos = append(viejos, r)
+	}
+	x.examina = []string{strings.Repeat("f", 63) + "0"} // la más vieja de todas
+	ok(t, x.q.Vuelta(t.Context()))
+	x.da("lo de esta semana", sobre.ID(sabe))
+	quedan := ""
+	for i, r := range viejos {
+		if _, err := os.Stat(r); err == nil {
+			quedan += strconv.Itoa(i)
+		}
+	}
+	if quedan != "034567" {
+		t.Errorf("de los ocho de antes, del más viejo al más nuevo, quedan %s", quedan)
 	}
 }

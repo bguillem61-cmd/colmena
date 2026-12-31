@@ -66,6 +66,11 @@ func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, erro
 		var gana *Relevo
 		var faltan []error
 		for _, n := range notas {
+			if tarde, err := con.seAproboDespues(ctx, n); err != nil {
+				return nil, err
+			} else if tarde {
+				continue
+			}
 			if n.Supera < MinimoRelevo {
 				yaNo[n.Aspirante] = true
 			}
@@ -84,6 +89,15 @@ func ElRelevo(ctx context.Context, con Config, l vigencias.Lista) (*Relevo, erro
 		}
 	}
 	return nil, nil
+}
+
+// seAproboDespues dice si una nota se aprobó cuando lo que se mira ya estaba anunciado: quien lo firmó no la conocía.
+func (con Config) seAproboDespues(ctx context.Context, n notas.Aprobada) (bool, error) {
+	if con.Anunciada == 0 {
+		return false, nil
+	}
+	x, err := con.Cadena.Aprobado(ctx, notas.ClaveDe(n.Aspirante, n.Semana))
+	return x.Cuando > con.Anunciada, err
 }
 
 // puedeRelevar mira lo demás de una que supera a la IA de la red lo suficiente.

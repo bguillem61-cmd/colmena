@@ -479,6 +479,30 @@ def test_un_tramposo_queda_fuera_en_todas_las_mesas(sitio):
     assert any(json.loads(l)["que"] == "deshecho" for l in (b.mesa.dir / "sucesos.jsonl").read_text().splitlines())
 
 
+def test_quien_llega_el_primero_no_dice_lo_que_es_normal(sitio):
+    """Uno que se lo inventa todo entra antes que nadie, con números mil veces más pequeños que los de verdad. Lo de los honrados que llegan después cuenta desde su primer aporte, y a él se le echa. Pasó en una
+    red de verdad: lo suyo entraba, y lo de los demás, no."""
+    a = sitio.crear(pasos_max=24, repasar=0.5)
+    b = sitio.mesa("b", de=[a])
+    malo, = sitio.equipos(a, 1, mentira=0.001)
+    hasta(lambda: a.mesa.paso >= 4, "unos pasos con lo suyo nada más")
+    es = sitio.equipos(a, 2, ruido=0.02)
+    acaban(es)
+    d = todas_iguales([a, b])
+    suyos = {e.cuenta.dir: [x["factor"] for y in a.mesa.cad.es for x in y.c.get("aportes", ()) if x["cuenta"] == e.cuenta.dir] for e in es}
+    assert all(len(l) >= 3 and min(l) > 0.9 for l in suyos.values()), suyos
+    assert set(d["fuera"]) == {malo.cuenta.dir}
+
+
+def test_uno_enorme_se_recorta_aunque_nadie_este_comprobado(sitio):
+    """Mientras no se sabe de quién fiarse no se tira nada, pero uno con números enormes no se lleva el paso."""
+    a = sitio.crear(pasos_max=6, repasar=0.0)  # nadie repasa a nadie
+    es = [*sitio.equipos(a, 3), *sitio.equipos(a, 1, mentira=1000.0)]
+    acaban(es)
+    xs = [(x["cuenta"] == es[3].cuenta.dir, x["factor"]) for y in a.mesa.cad.es for x in y.c.get("aportes", ()) if len({z["cuenta"] for z in y.c["aportes"]}) >= 3]
+    assert any(s for s, _ in xs) and all((0 < f < 0.1) if s else f == 1 for s, f in xs), xs
+
+
 # --- La red partida, avalanchas y ramas inventadas ---
 
 
