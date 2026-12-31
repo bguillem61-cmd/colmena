@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798677032,
-   "modo": "ya",
-   "orden": "export PIDE=98676995805; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u; RED_DATOS=/w/comprueba timeout 150 red comprobar --red /w/red/red.json --epoca 2 2>&1 | tail -14; for s in a b; do grep -h \"epoca=2\\|epoca=1 \" /w/r/verdad/serv-$s.log | tail -4 | cut -c1-260; done; date -u' 170; python3 -c 'print(\"hecho 98676995805\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "3b251f935fd862508311784a0096eb6081286841301c49095eccc24b30dd7a2e"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798677119,
    "modo": "ya",
    "orden": "export PIDE=98677085017; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u; for s in a b; do grep -v \"firmo unas\\|registros de una carrera\" /w/r/verdad/serv-$s.log | tail -9 | cut -c1-330; done; RED_DATOS=/w/comprueba timeout 100 red comprobar --red /w/red/red.json --epoca 2 2>&1 | tail -9; date -u' 140; python3 -c 'print(\"hecho 98677085017\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "70b894e4eb4757c9aa4766ed95b09b1e6577d2b94a94b1cc7d0b279ebbce9de8"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798677244,
+   "modo": "ya",
+   "orden": "export PIDE=98677243452; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/verdad; ls -la paga 2>/dev/null; [ -f paga ] || { umask 077; echo 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 > paga; }; chmod 600 paga; S=$(python3 -c \"\nimport json; print(\\\"0xd2FE6f16bc83d6621da7A4bfC03f670267157fD4\\\")\"); B=$(curl -s http://127.0.0.1:8102/v1/estado | python3 -c \"import json,sys; print(json.load(sys.stdin).get(\\\"servicio\\\",\\\"\\\"))\" 2>/dev/null); echo \"b: $B\"; red repartir-comision --rpc http://127.0.0.1:8103 --clave-fichero paga --a $S --hasta 0,2 --si 2>&1 | tail -4; tail -2 /w/r/verdad/mesa.log' 60; python3 -c 'print(\"hecho 98677243452\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "8c4045d21705606752f6b19bc73d7a7d98b5ee4da70f340a20041b3b48a2ce8b"
   }
  ]
 }
