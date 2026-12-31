@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798699299,
-   "modo": "ya",
-   "orden": "export PIDE=98699298916; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-260; tail -3 /w/mesa2/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-260; grep -a \"mesa\" /w/r/verdad/puerta.log | tail -3 | cut -c1-220; curl -s http://127.0.0.1:8101/v1/mesas | head -c 600' 30; python3 -c 'print(\"hecho 98699298916\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0fcc1338eb7c5f7cd3b75f8823c5a1bfef0e77a4063410553b17753dfd2a9d8f"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798699408,
    "modo": "ya",
    "orden": "export PIDE=98699408460; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para mesa; python3 maquina.py sh 'cp /w/verdad/red-mesa /w/red-mesa; chmod 755 /w/red-mesa'; python3 maquina.py lanza mesa -- /w/red-mesa mesa --red /w/red/red.json --datos /w/mesa2 --url http://123-21-167-89.sslip.io:40559 --puerto 8090 --si; python3 -c 'print(\"hecho 98699408460\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "269944a26baf5180967c600cef8ce325d316fd50a14edb3795019e549a7a0daf"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798699782,
+   "modo": "ya",
+   "orden": "export PIDE=98699781854; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'curl -s http://127.0.0.1:8101/v1/mesas | python3 -c \"\nimport json,sys,base64\nfor s in json.load(sys.stdin)[\\\"sobres\\\"]:\n    c=json.loads(base64.urlsafe_b64decode(s[\\\"c\\\"]+\\\"==\\\")); print(c[\\\"carrera\\\"][:12],c[\\\"url\\\"],c[\\\"ms\\\"])\n\"; date +%s; curl -s -m 5 http://127.0.0.1:8090/config | head -c 300; tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-200' 30; python3 -c 'print(\"hecho 98699781854\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "2e122656a237ac940b8d93816a54fdb1db961354f256c5955c62ba66e4c46901"
   }
  ]
 }
