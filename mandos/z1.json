@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798699231,
-   "modo": "ya",
-   "orden": "export PIDE=98699230672; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -5 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-220' 30; python3 -c 'print(\"hecho 98699230672\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "10c8238245e5f08c8c35cb00491ec22bda6844d91cf9a1ba62cf58df5510da30"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798699299,
    "modo": "ya",
    "orden": "export PIDE=98699298916; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -3 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-260; tail -3 /w/mesa2/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-260; grep -a \"mesa\" /w/r/verdad/puerta.log | tail -3 | cut -c1-220; curl -s http://127.0.0.1:8101/v1/mesas | head -c 600' 30; python3 -c 'print(\"hecho 98699298916\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z1-1798699467.tgz",
    "sha": "b76e0d02e27a20900acb0bc59b43b7a7c0f082f74e3f199bc0c93e7a8beccf07",
    "firma": "59914b30b05e38749904e21264c4b7d141ab7c680914168fc46a23e818f4455c"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798699525,
+   "modo": "ya",
+   "orden": "export PIDE=98699524859; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -5 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-260; tail -2 /w/mesa2/registro.txt | iconv -c -t ascii//TRANSLIT | cut -c1-260' 30; python3 -c 'print(\"hecho 98699524859\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "269944a26baf5180967c600cef8ce325d316fd50a14edb3795019e549a7a0daf"
   }
  ]
 }
