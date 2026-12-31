@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z2",
-   "numero": 1798694668,
-   "modo": "ya",
-   "orden": "export PIDE=98694668440; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -6 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; tail -3 /w/r/verdad/serv-a.log | cut -c1-220' 25; python3 -c 'print(\"hecho 98694668440\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "929ef9faf0d40b3e804239223d5a151d97d87c9bb170b83895e3ea13b6a47673"
-  },
-  {
-   "nombre": "z2",
    "numero": 1798694802,
    "modo": "ya",
    "orden": "export PIDE=98694801927; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -3 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os\nd=\"/w/mesa/mesas/propia/\"\nfor l in open(d+\"repasos.jsonl\") if os.path.exists(d+\"repasos.jsonl\") else []:\n    x=json.loads(l); print({k:(round(v,3) if isinstance(v,float) else v[:10] if isinstance(v,str) else v) for k,v in x.items() if k in (\"paso\",\"coseno\",\"notas_iguales\",\"bien\",\"de\",\"por\")})\nP' 30; python3 -c 'print(\"hecho 98694801927\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "e4e4f515b7a7aed5781e089dc168d6ed5014a617b141bec1adf79f7d5ad5dbb0"
+  },
+  {
+   "nombre": "z2",
+   "numero": 1798695278,
+   "modo": "ya",
+   "orden": "export PIDE=98695278013; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'tail -2 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT; python3 - <<\"P\"\nimport json,os,collections\nd=\"/w/mesa/mesas/propia/\"\nr=[json.loads(l) for l in open(d+\"repasos.jsonl\")]; print(len(r),\"repasos\",[(x[\"de\"][:6],x[\"por\"][:6],round(x[\"coseno\"],3),x[\"bien\"]) for x in r][-5:])\nl=[json.loads(l) for l in open(d+\"recibidos.jsonl\")]; print(l[-1] if l else \"\")\nP' 30; python3 -c 'print(\"hecho 98695278013\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "5d8bfdfcede600a2fb6185bf5090af6491e8d45421ed42909d77ef07a7e08902"
   }
  ]
 }
