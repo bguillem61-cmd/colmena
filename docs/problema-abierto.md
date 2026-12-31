@@ -163,7 +163,10 @@ día anterior. Quedan siete tareas:
 - **Lo que no salió bien:** solo cinco tareas tienen niveles nuevos que cumplan la regla, y queríamos ocho. En las demás, cuando la respuesta le cabe en 2.048 trozos, esta IA casi
   siempre acierta, y cuando no le cabe, se corta. Las que quedan son de tres grupos, y la regla pedía cuatro.
 - Los niveles se fueron buscando según salía la medida, así que los números de la tabla pueden estar algo tocados por la suerte. Los del examen, no: son preguntas nuevas.
-- Que mejore practicando estas no lo hemos medido todavía. Y en pocas preguntas cuesta verlo: con 1.500 hace falta subir 2 o 3 puntos para que cuente como mejora; con 120, de 7 a 9 (calculado).
+- **Que mejore practicando estas todavía no lo hemos visto.** El 31 de diciembre de 2026, en una red cerrada nuestra, le enseñaron cuatro RTX 3090 en Ucrania, Chequia, EE. UU. y Canadá. Fueron siete semanas de once
+  minutos, y gran parte del tiempo se fue en exámenes: 0,9 millones de trozos de palabra comprobados. Los cinco exámenes, de 120 preguntas nuevas cada uno: de 65 a 70, de 65,8 a 62,5, de 61,7 a 64,2, de 66,7 a 70 y
+  de 66,7 a 66,7. Juntos, de 65,2 a 66,7, con un margen de unos 5 puntos. En los cinco la mejora demostrada es cero, y eso es lo que apunta la red.
+- En pocas preguntas cuesta verlo: con 1.500 hace falta subir 2 o 3 puntos para que cuente como mejora; con 120, de 7 a 9 (calculado).
 
 ### Lo que no sabemos
 

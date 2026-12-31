@@ -3,6 +3,9 @@
 Lista ordenada para quien despliega. Cada paso dice cómo saber que ha salido bien; si no sale, no se pasa al siguiente. Nada de esto usa
 contraseñas de servidores: se encienden por la API de cada empresa y obedecen órdenes públicas firmadas.
 
+**Desde dónde.** Todo se lanza desde una copia del repositorio **público** (`colmena`), en la rama `main`, con el código definitivo ya puesto en ella. No desde el privado: los guiones sacan de `git remote origin` la
+dirección de la que los servidores leen las órdenes, y la leen sin contraseña.
+
 Todos los guiones se pueden repetir sin daño. Lo privado vive fuera del repositorio, en la carpeta que diga `RED_SECRETOS`, que hay que
 guardar: sin ella no se puede volver a dar órdenes ni pagar comisiones. `RED` es la ruta del programa `red`, hecho con esta misma carpeta.
 
@@ -76,10 +79,12 @@ Los ficheros `.hex` son las partes privadas: nunca entran en el repositorio.
 ### Una caja con las claves, para que no se pierdan
 
 Las claves viven en un solo ordenador, y puede perderse. Con el código de la dueña se cierran en una caja que solo abren sus 12 palabras. Se le manda y se guarda además
-en otro sitio. Se repite cada vez que cambie algo de `RED_SECRETOS`, y siempre justo después de crear la red:
+en otro sitio. Se repite cada vez que cambie algo de `RED_SECRETOS`, y siempre justo después de crear la red. Las claves de reserva se llaman todas igual (`claves.json`), y en la caja no caben dos con el mismo nombre:
+se copian antes con otro.
 
 ```bash
-go run ./herramientas/caja cerrar "$(python3 -c 'import json;print(json.load(open("despliegue/servidores.json"))["codigo_copia"])')" caja-FECHA.json "$RED_SECRETOS"/*.hex "$RED_SECRETOS"/version/*.hex "$RED_SECRETOS"/desplegador
+for n in 1 2 3; do cp "$RED_SECRETOS/reservas/contesta-$n/claves.json" "$RED_SECRETOS/reservas/contesta-$n.json"; done
+go run ./herramientas/caja cerrar "$(python3 -c 'import json;print(json.load(open("despliegue/servidores.json"))["codigo_copia"])')" caja-FECHA.json "$RED_SECRETOS"/*.hex "$RED_SECRETOS"/version/*.hex "$RED_SECRETOS"/desplegador "$RED_SECRETOS"/reservas/contesta-*.json
 go run ./herramientas/caja abrir caja-FECHA.json ~/claves      # pide las 12 palabras y deja los ficheros en esa carpeta nueva; nunca dentro del repositorio
 ```
 
@@ -88,7 +93,7 @@ go run ./herramientas/caja abrir caja-FECHA.json ~/claves      # pide las 12 pal
 La página que enseñan los servidores va dentro de su programa. Por eso los textos legales tienen que estar ya completos y guardados: si no, el
 paso 8 se niega y hay que hacer otra candidata.
 
-En la página del repositorio: «Releases», «Draft a new release», en «Choose a tag» escribir `v0.1.0-rc1` y pulsar «Create new tag», marcar «Set as a pre-release» y
+En la página del repositorio público, con `main` ya al día: «Releases», «Draft a new release», en «Choose a tag» escribir `v0.1.0-rc1` y pulsar «Create new tag», mirar que «Target» diga `main`, marcar «Set as a pre-release» y
 «Publish release». También vale `git tag v0.1.0-rc1 && git push origin v0.1.0-rc1`. GitHub la construye en unos 40 minutos, añade los ficheros y publica `SHA256SUMS`. Al llevar guion, la página no la ofrece a nadie. Cuando termine:
 
 ```bash
@@ -160,8 +165,7 @@ ejecuta `red arbitro`, que le enseña su dirección pública, y se pone en `arbi
 nueve puestos tienen que llevar la misma lista: añadir a alguien más tarde pide cambiar de versión a los nueve a la vez. Si tres llevan otra, paran cuentas buenas
 y no se paga a nadie hasta que ocho lleven la misma. No se pierde nada: en cuanto coinciden, esa semana se paga.
 
-Ya hay una dirección puesta: es una **reserva de la empresa**, no de otra gente. Su clave está en `$RED_SECRETOS/reservas/arbitro-1` y sirve para comprobar más trabajo el día que
-haga falta, con `red arbitro --datos CARPETA` en un ordenador con tarjeta gráfica. Mientras esté apagada, lo que le tocaría lo hace el otro árbitro con un día de retraso.
+Hoy no hay ninguna puesta: `arbitros_de_fuera` está vacío y el único árbitro es el del servidor `a`. Si se quiere una reserva de la empresa, hay que hacer su clave y apuntar su dirección **antes** de crear la red.
 
 ### Más ordenadores que contesten, para cuando haga falta
 
