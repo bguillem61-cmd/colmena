@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798688544,
-   "modo": "ya",
-   "orden": "export PIDE=98688539343; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"epoca=9\" /w/r/verdad/serv-?.log | grep -av \"enseña unas\\|coincide con\" | tail -3 | cut -c1-300; grep -a \"carreras\" /w/r/verdad/serv-?.log | tail -2 | cut -c1-200' 25; python3 -c 'print(\"hecho 98688539343\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "63112523f446c9db8e33121a7a472f9eabc88439451ae04497ed4802b44881d6"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798688588,
    "modo": "ya",
    "orden": "export PIDE=98688587369; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /tmp/persona; timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'Escribe el palíndromo más largo que puedas con todas estas letras: a, a, c, c, e, e, r. Contesta solo con el palíndromo.'\"'\"' 500 2>&1 | tail -4 | cut -c1-700; grep -a '\"'\"'contest\\|modelo\\|elig'\"'\"' /tmp/puente.log | tail -4 | cut -c1-250' 110; python3 -c 'print(\"hecho 98688587369\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798689339.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "65f20ec0ed9c56107fb9fa4d9a2bba698b4f0e936111f3f7495bd8b42143af64"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798689417,
+   "modo": "ya",
+   "orden": "export PIDE=98689416386; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'umask 077; red claves --id fuera-c4 --datos /w/puerta > /tmp/pub.json 2>/tmp/e || tail -2 /tmp/e; N=$(python3 -c '\"'\"'import json; d=json.load(open(\"/tmp/pub.json\")); print(d[\"servicio\"])'\"'\"'); echo \"nuevo $N\"\npython3 -c '\"'\"'import json; k=json.load(open(\"/w/serv/c/claves.json\")); open(\"/tmp/k\",\"w\").write((k.get(\"servicio\") or k[\"privadas\"][\"servicio\"])+chr(10))'\"'\"'; red repartir-comision --clave-fichero /tmp/k --a $N --hasta 0,00064 --si 2>&1 | tail -2; rm -f /tmp/k' 60; python3 -c 'print(\"hecho 98689416386\")'",
+   "paquete": "mandos/c4-1798689417.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "b70a69a3b67c84c46978d670b1607c295c3e22451c13008ab943550033a0ad6d"
   }
  ]
 }
