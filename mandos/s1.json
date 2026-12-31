@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798680001,
-   "modo": "ya",
-   "orden": "export PIDE=98680000761; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -7 | cut -c1-260' 25; python3 -c 'print(\"hecho 98680000761\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "fe56a37db9e7ce2026ba16d082dbcf8343070c4b1d712a72e8ec5f4b8a9e0ef1"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798680023,
    "modo": "ya",
    "orden": "export PIDE=98680023118; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'python3 - <<P\nimport json,glob,time\nfor f in glob.glob(\"/w/serv/a/*/mesas/*/mesa.json\"):\n    c=json.load(open(f)); a=c[\"ajustes\"]; print(f.split(\"/\")[-2], c[\"id\"][:12], c.get(\"nombre\"), \"segundos\",a[\"segundos\"],\"minutos\",a[\"minutos\"],\"repasar\",a[\"repasar_cada\"],\"sigue\",str(c.get(\"sigue_a\"))[:12],\"hasta\",c[\"relevo\"].get(\"hasta\"), \"parte\", str(c.get(\"parte_de\"))[:12])\nprint(time.time())\nP\nls /w/serv/a/*/mesas/*/ | head -40 | tr \"\\n\" \" \"' 25; python3 -c 'print(\"hecho 98680023118\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/s1-1798680121.tgz",
    "sha": "8873b2de93c07cbf883d37d951cf1673430bb2583c9091ef12f218d16bfb4482",
    "firma": "f42a46ce2e66a50c3ccd10c8c06e889456b7b6944da481d48d95d7f1c772cbb8"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798680143,
+   "modo": "ya",
+   "orden": "export PIDE=98680138710; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -5 | cut -c1-260' 25; python3 -c 'print(\"hecho 98680138710\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "b8892a7f999fc77cad8410db94815756432a9955e83630170276a577013c6e9c"
   }
  ]
 }
