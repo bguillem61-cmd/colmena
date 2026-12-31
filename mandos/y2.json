@@ -1,0 +1,13 @@
+{
+ "mandos": [
+  {
+   "nombre": "y2",
+   "numero": 1798700535,
+   "modo": "ya",
+   "orden": "export PIDE=98700534486; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 92-97-193-95.sslip.io 21475=8101 21504=8090; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -3' 60; python3 -c 'print(\"hecho 98700534486\")'",
+   "paquete": "mandos/y2-1798700535.tgz",
+   "sha": "ab40eb05e7003aec807720a8dc14b7f538a40f30ea0303b25e31a0f4cdaff6dd",
+   "firma": "96df00b3d2d3aaa5fe64afe30137736998c2086c71f79a1d1a4c11f96e2acb71"
+  }
+ ]
+}
