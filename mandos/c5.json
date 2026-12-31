@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c5",
-   "numero": 1798690395,
-   "modo": "ya",
-   "orden": "export PIDE=98690392855; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p /w/llave && cd /w/llave && [ -f rsa.pem ] || openssl req -x509 -newkey rsa:3072 -nodes -keyout /w/llave/rsa.pem -out /w/llave/rsa.crt -days 30 -subj /CN=fuera 2>/dev/null; cp /w/llave/rsa.crt /tmp/fuera.crt; ls /w/llave'; python3 -c 'print(\"hecho 98690392855\")'",
-   "paquete": "mandos/c5-1798690395.tgz",
-   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
-   "firma": "301cf6581f55d3954f6fbd04945db9384a5bde2872c4026909e90af5c5ee5ee9"
-  },
-  {
-   "nombre": "c5",
    "numero": 1798690419,
    "modo": "ya",
    "orden": "export PIDE=98690417496; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py trae /tmp/fuera.crt; python3 -c 'print(\"hecho 98690417496\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "cfc8afd51477a782ef6db9cf2604f2272c38ce7a7126c08be12ee626d1190c91"
+  },
+  {
+   "nombre": "c5",
+   "numero": 1798690564,
+   "modo": "ya",
+   "orden": "export PIDE=98690562009; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cat /w/puerta/claves.json 2>/dev/null | python3 -c '\"'\"'import json,sys; print(json.load(sys.stdin).get(\"publicas\",{}))'\"'\"' 2>/dev/null; grep -aoE '\"'\"'0x[0-9a-fA-F]{40}[^ ]* no tiene bastante|cartera 0x[0-9a-fA-F]{40}'\"'\"' /w/r/verdad/puerta.log | sort | uniq -c | head -4; tail -3 /w/r/verdad/puerta.log | cut -c1-250'; python3 -c 'print(\"hecho 98690562009\")'",
+   "paquete": "mandos/c5-1798690564.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "9748de9f8b65b719447be8889f2cce5315d6fd9e2440a4c5834d9916b64264e6"
   }
  ]
 }
