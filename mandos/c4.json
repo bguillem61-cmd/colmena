@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798689658,
-   "modo": "ya",
-   "orden": "export PIDE=98689657706; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /w/serv /w/mesa /w/mejora-8; ls /w | tr \"\\n\" \" \"; pgrep -af \"servidor --red\" | grep -v pgrep | wc -l' 45; python3 -c 'print(\"hecho 98689657706\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "0ca7acc828ea4f54702da6a9a0353c5a570282f34ace4360c32da472a7e25727"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798689685,
    "modo": "ya",
    "orden": "export PIDE=98689685167; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'¿Cuánto es 1.638 × 4.471? Contesta solo con el número.'\"'\"' 300 2>&1 | cut -c1-900; grep -a '\"'\"'elig\\|leen\\|contesta'\"'\"' /tmp/puente.log | tail -2 | cut -c1-250' 110; python3 -c 'print(\"hecho 98689685167\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/c4-1798690187.tgz",
    "sha": "32dce4afe95e82a12c2fc140b3981bedb74c58b3b23f4d388f6c725dcbee0219",
    "firma": "b5a66859951da12f1781896bb08ec3547ae1235e2eb7416d667fdbe30d47565e"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798690344,
+   "modo": "ya",
+   "orden": "export PIDE=98690343840; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'rm -rf /tmp/persona /w/nuevo; mkdir -p /w/nuevo; dpkg-deb -x /w/verdad/red-nuevo.deb /w/nuevo; P=$(dirname $(find /w/nuevo -name red -type f | head -1)); export PATH=$P:$PATH; red --version; date -u +%T\nred responsables --red /w/red/red.json --datos /tmp/persona 2>&1 | grep -v '\"'\"'^$'\"'\"' | tail -14 | cut -c1-240; N=$(red responsables --red /w/red/red.json --datos /tmp/persona 2>&1 | grep -oE '\"'\"'^ *[0-9]+\\. Vecino'\"'\"' | grep -oE '\"'\"'[0-9]+'\"'\"' | head -1); echo \"elijo $N\"\nred responsables elegir 0x72dd12d9809557d45a7a8b387141cc88abb01998 --red /w/red/red.json --datos /tmp/persona --si 2>&1 | tail -3 | cut -c1-300; date -u +%T; timeout 100 python3 /w/verdad/pregunta.py /w/red/red.json '\"'\"'¿Cuánto es 1.638 × 4.471? Contesta solo con el número.'\"'\"' 300 2>&1 | head -4 | cut -c1-500; date -u +%T' 160; python3 -c 'print(\"hecho 98690343840\")'",
+   "paquete": "mandos/c4-1798690344.tgz",
+   "sha": "32dce4afe95e82a12c2fc140b3981bedb74c58b3b23f4d388f6c725dcbee0219",
+   "firma": "6326473c707bdcc6424dffe815c042d8a403c0766c5635052f6af580b5a95283"
   }
  ]
 }
