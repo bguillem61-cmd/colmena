@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798686955,
-   "modo": "ya",
-   "orden": "export PIDE=98686943773; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"pagos entregados|época pagada|cobro|entreg|bastante ETH\" /w/r/verdad/serv-?.log | tail -4 | cut -c1-420' 25; python3 -c 'print(\"hecho 98686943773\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "10330163ab6205369bda7542edfa28b5550d0f547e35e6f0a295899e3486a9ce"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798686981,
    "modo": "ya",
    "orden": "export PIDE=98686976055; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py para serv-c; python3 -c 'print(\"hecho 98686976055\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "60dd343b59736290822363977f8289056abbb2a91a4783607df81bd10540e032"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798687281,
+   "modo": "ya",
+   "orden": "export PIDE=98687280759; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aiE \"acci[oó]n|nota de|aprob|vigencia|mejora\" /w/r/verdad/serv-?.log | grep -av \"registros de una\\|no puedo repasar\" | tail -4 | cut -c1-380' 25; python3 -c 'print(\"hecho 98687280759\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "927fa427c558a541254280e41024a452629bc803c66d4fa0bf3c3642983df0e8"
   }
  ]
 }
