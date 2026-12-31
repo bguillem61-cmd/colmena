@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "z1",
-   "numero": 1798698861,
-   "modo": "ya",
-   "orden": "export PIDE=98698861168; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"contesto preguntas\" /w/r/verdad/puerta.log | tail -1 | grep -o \"equipo=.*\"' 25; python3 -c 'print(\"hecho 98698861168\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "b87ff2f922e3d1726ff11deda5db951af776634e908fdc1a5f017cf5b613582f"
-  },
-  {
-   "nombre": "z1",
    "numero": 1798698877,
    "modo": "ya",
    "orden": "export PIDE=98698876853; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a \"contesto preguntas\" /w/r/verdad/puerta.log | tail -1 | grep -oE \"0x[0-9a-f]{40}\"' 25; python3 -c 'print(\"hecho 98698876853\")'",
@@ -44,6 +35,15 @@
    "paquete": "mandos/z1-1798699162.tgz",
    "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
    "firma": "a2776defcb40db4795accf7cf1e46eb2ffbe934543dcc216ec325289a6146d75"
+  },
+  {
+   "nombre": "z1",
+   "numero": 1798699231,
+   "modo": "ya",
+   "orden": "export PIDE=98699230672; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'date -u +%H:%M:%S; tail -5 /w/r/verdad/mesa.log | iconv -c -t ascii//TRANSLIT | cut -c1-220' 30; python3 -c 'print(\"hecho 98699230672\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "10c8238245e5f08c8c35cb00491ec22bda6844d91cf9a1ba62cf58df5510da30"
   }
  ]
 }
