@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "c4",
-   "numero": 1798690463,
-   "modo": "ya",
-   "orden": "export PIDE=98690463215; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'mkdir -p -m 700 /w/carteras/g5 && openssl smime -decrypt -inform DER -in /w/verdad/g5.der -inkey /w/llave/rsa.pem -out /w/carteras/g5/cartera.json && chmod 600 /w/carteras/g5/cartera.json; mkdir -p -m 700 /w/carteras/g6 && openssl smime -decrypt -inform DER -in /w/verdad/g6.der -inkey /w/llave/rsa.pem -out /w/carteras/g6/cartera.json && chmod 600 /w/carteras/g6/cartera.json; ls /w/carteras'; python3 -c 'print(\"hecho 98690463215\")'",
-   "paquete": "mandos/c4-1798690463.tgz",
-   "sha": "a3c47c26bcc46607c67f149854e8f15faa38395593031e756cdf50192535a1d8",
-   "firma": "ec889af64d71afe2c69b822a5e065c57daf4fd65a02a63b83f17b229de29d1eb"
-  },
-  {
-   "nombre": "c4",
    "numero": 1798690497,
    "modo": "ya",
    "orden": "export PIDE=98690497225; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py para puerta; python3 maquina.py lanza puerta VK_ICD_FILENAMES=/w/egl.json XDG_RUNTIME_DIR=/tmp -- red servidor --red /w/red/red.json --datos /w/puerta --escucha 0.0.0.0:8101 --url http://171-226-4-87.sslip.io:12882 --anunciar p12882.171-226-4-87.sslip.io --cartera /w/carteras/g5,/w/carteras/g6 --pedir-sillas --arbitro --responsable Vecino-c4 --contacto vecino@local --pais PL --puerto-mesa 8090 --url-mesa http://171-226-4-87.sslip.io:12940; python3 -c 'print(\"hecho 98690497225\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "177cddfeaa3f28bea52fa27df9f4ed79387298030f85e81dd7d3bee9b73e81f2"
+  },
+  {
+   "nombre": "c4",
+   "numero": 1798690812,
+   "modo": "ya",
+   "orden": "export PIDE=98690807186; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -aE \"WARN|ERROR|puesto|silla|contesto|en marcha\" /w/r/verdad/puerta.log | tail -4 | cut -c1-280' 25; python3 -c 'print(\"hecho 98690807186\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "99afc38d8612e53c8fcfab98e16f9a7002849fb76d8ddf4df873e1a84f7b2360"
   }
  ]
 }
