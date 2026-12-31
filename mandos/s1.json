@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "s1",
-   "numero": 1798688829,
-   "modo": "ya",
-   "orden": "export PIDE=98688829103; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'ln /w/serv/a/04d618c579/ficheros/03fa71761bfca314234ef0db9326640dbde0da381ce7a67b8dd28dfabfc06be7 /w/serv/a/modelos/red-1.gguf; rm -f /w/serv/a/modelos/*.parcial; ls -la /w/serv/a/modelos | tail -3 | cut -c1-120' 25; python3 -c 'print(\"hecho 98688829103\")'",
-   "paquete": "",
-   "sha": "",
-   "firma": "81109ce179e464b54e148eab1844f2cd99ca22808b20d033f00bea41d2357bf5"
-  },
-  {
-   "nombre": "s1",
    "numero": 1798688888,
    "modo": "ya",
    "orden": "export PIDE=98688887505; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'f=/w/r/verdad/puerta.log; [ -f /w/r/verdad/serv-a.log ] && f=/w/r/verdad/serv-a.log; grep -a \"IA\\|motor\\|contesta\" $f | tail -4 | cut -c1-260; ps -eo etimes,args | grep -a \"llama-server\" | grep -v grep | head -2 | grep -oE \"^ *[0-9]+|--lora[^ ]* [^ ]+|-m [^ ]+\"' 25; python3 -c 'print(\"hecho 98688887505\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "70588380d8ba4f9d92746bbe64c43cfb7d66e8fd7dcf0cd3a1562ad74a71ba98"
+  },
+  {
+   "nombre": "s1",
+   "numero": 1798689197,
+   "modo": "ya",
+   "orden": "export PIDE=98689196994; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'grep -a carreras /w/r/verdad/serv-a.log | tail -3 | cut -c1-200' 25; python3 -c 'print(\"hecho 98689196994\")'",
+   "paquete": "",
+   "sha": "",
+   "firma": "5a5c7e6988518fe6c23aac00eb4b988a643763176fcddab7f5a9a5ef6b65879a"
   }
  ]
 }
