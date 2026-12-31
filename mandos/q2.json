@@ -2,15 +2,6 @@
  "mandos": [
   {
    "nombre": "q2",
-   "numero": 1798694221,
-   "modo": "ya",
-   "orden": "export PIDE=98694220951; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py instalar /w/verdad/red.deb; python3 maquina.py eco 85-241-248-198.sslip.io 41033=8101 41174=8090; python3 maquina.py sh 'mkdir -p /w/red; cp /w/verdad/red.json /w/red/; red --version; red ensena --puede 2>&1 | head -3' 60; python3 -c 'print(\"hecho 98694220951\")'",
-   "paquete": "mandos/q2-1798694221.tgz",
-   "sha": "ac8d92135a5ed71a4967ebd0f71dc4531d96390cf011b9cbbf801c93e5b52854",
-   "firma": "7485956bb425075c12571a2c3085c92e55ad98a59df5ab66ea56c7fb967fd78a"
-  },
-  {
-   "nombre": "q2",
    "numero": 1798694302,
    "modo": "ya",
    "orden": "export PIDE=98694302026; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'bash /w/verdad/prepara.sh 2>&1 | tail -3' 280; python3 -c 'print(\"hecho 98694302026\")'",
@@ -44,6 +35,15 @@
    "paquete": "",
    "sha": "",
    "firma": "7e0d1a9b229bd692e15140fd07b4a6eded2e64498f850c7e24ec557f0c56e99c"
+  },
+  {
+   "nombre": "q2",
+   "numero": 1798694697,
+   "modo": "ya",
+   "orden": "export PIDE=98694696966; mkdir -p /w/verdad; [ -f maquina.py ] && cp -r . /w/verdad/; cd /w/verdad && python3 maquina.py sh 'cd /w/pantalla && red abrir >/dev/null 2>&1; cat /tmp/abre.txt 2>/dev/null | head -c 60; ls /w/pantalla | tr '\"'\"'\\n'\"'\"' '\"'\"' '\"'\"'; du -sh /w/persona | cut -f1; tail -3 /w/r/verdad/app.log | cut -c1-200' 40; python3 -c 'print(\"hecho 98694696966\")'",
+   "paquete": "mandos/q2-1798694697.tgz",
+   "sha": "b29f14bbedbf28276233ab87aa8ea656c6f34b47f275184f1f3aeec6e9ba8588",
+   "firma": "ab8944a2645fbe667d7f378e305959f6da943d1f404b1820654a9c636e7d0295"
   }
  ]
 }
