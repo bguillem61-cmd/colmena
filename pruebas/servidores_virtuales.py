@@ -805,6 +805,10 @@ class Prueba:
         time.sleep(8)
         antes = m.mira("systemctl show red-paquetes -p ActiveState -p NRestarts --value | tr '\\n' ' '; cp -p /root/bueno.sh /opt/red/paquetes.sh")
         paso(f"{m.nombre}: si no puede bajar los paquetes, insiste solo hasta que puede", "activating" in antes and espera(lambda: set(m.mira("systemctl show red-paquetes -p Result -p ActiveState --value | tr '\\n' ' '").split()) == {"success", "inactive"}, 60, 3), antes + m.mira("systemctl status red-paquetes --no-pager; tail -4 /opt/red/paquetes.sh"))
+        # Y si la lista de Ubuntu llegó dañada, se tira y se baja otra vez. Pedirla de nuevo no basta: cree que ya la tiene. Pasó de verdad, en GitHub, el 1-1-2027.
+        m.mira("dpkg -r --force-depends libgomp1; F=$(ls /var/lib/apt/lists/*updates_universe_binary-amd64_Packages | head -1); L=$(grep -n -m1 '^Depends: .*(>=' $F | cut -d: -f1); sed -i \"${L}s/(>=.*/(>= /\" $F; rm -f /var/cache/apt/*.bin")
+        rota = m.mira("apt-cache policy >/dev/null 2>&1 && echo entera || echo rota; systemctl start --no-block red-paquetes").strip()
+        paso(f"{m.nombre}: con la lista de paquetes dañada, la tira, la baja otra vez y los pone", rota == "rota" and espera(lambda: m.mira("dpkg -s libgomp1 | grep -c 'ok installed'").strip() == "1", 300, 5), rota + "\n" + m.mira("journalctl -u red-paquetes --no-pager | tail -12"))
         if not s.a.solo:
             s.en_la_red(c)
         return s.fin()

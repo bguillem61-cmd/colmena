@@ -198,6 +198,9 @@ func TestPrimerArranque(t *testing.T) {
 	if x := regexp.MustCompile(`(?s)> /opt/red/paquetes\.sh <<'J'\n(.*?)\nJ\n`).FindString(s); strings.Count(s, "apt-get") != 1 || !strings.Contains(x, "apt-get") || !strings.Contains(x, "timeout") {
 		t.Error("los paquetes solo se bajan en su propio guion, por detrás y con un plazo")
 	}
+	if !strings.Contains(s, "apt-cache policy >/dev/null 2>&1 || rm -rf /var/lib/apt/lists/*\n  a 300 update") {
+		t.Error("una lista de paquetes que llegó dañada se tira antes de volver a pedirla: si no, el servidor se queda sin ellos para siempre")
+	}
 	if x := regexp.MustCompile(`(?s)> /etc/systemd/system/red-paquetes\.service <<'J'\n(.*?)\nJ\n`).FindString(s); !strings.Contains(x, "\nRestart=on-failure\n") || !strings.Contains(x, "\nStartLimitIntervalSec=0\n") {
 		t.Error("si no puede bajarlos, tiene que insistir: sin libgomp1 la IA no arranca")
 	}

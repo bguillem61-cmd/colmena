@@ -89,6 +89,8 @@ export DEBIAN_FRONTEND=noninteractive
 a() { timeout $1 apt-get -y -q -o DPkg::Lock::Timeout=300 "${@:2}"; }; P=(nftables ca-certificates libgomp1 unattended-upgrades)
 for i in 1 2 3 4 5 6 7 8; do
   dpkg --configure -a; dpkg -s "${P[@]}" >/dev/null 2>&1 && exit 0
+  # Una lista que llegó dañada no se arregla pidiéndola otra vez, porque Ubuntu cree que ya la tiene: se tira entera.
+  apt-cache policy >/dev/null 2>&1 || rm -rf /var/lib/apt/lists/*
   a 300 update; a 300 install -d "${P[@]}" && a 1800 install "${P[@]}" && exit 0; sleep $((i*15))
 done; exit 1
 J
