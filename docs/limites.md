@@ -88,7 +88,7 @@ Debajo está todo lo demás, con detalle.
     hora después de borrarlo, a diez cuentas; rehecho desde fuera con dos programas, salió lo mismo. La cadena era de mentira, las llaves de los nueve puestos las teníamos también nosotros, y los «días» duraban 102 segundos.
 - **Si se apagan todas las puertas conocidas, solo se encuentran las que se hayan apuntado en la cadena.** Quien pone una puerta tiene que [apuntarla](montar-una-puerta.md).
 - **Un servidor recién encendido podía quedarse sin conexión segura.** El programa del 31 de diciembre de 2026 solo pedía su certificado al encenderse: si esa vez fallaba, la página y los demás no podían entrar en él hasta que alguien lo
-  reiniciara. Nos pasó una vez, en una prueba en GitHub. Este lo vuelve a pedir solo, pero todavía no lo hemos visto en un servidor de verdad.
+  reiniciara. Nos pasó una vez, en una prueba en GitHub. Este lo vuelve a pedir solo, pero todavía no lo hemos visto en un servidor de verdad. También puede llegarle dañada la lista de paquetes de Ubuntu: con aquel programa se quedaba para siempre sin lo que necesita la IA para arrancar. Este la tira y la baja otra vez.
 - Bajar una versión nueva sin nosotros también lo hemos visto en máquinas de verdad: un ordenador de Madrid, sin poder llegar a GitHub, la bajó en dos segundos de una puerta de Los Ángeles que no era de las del proyecto. Aprobarla con puestos de otra
   gente solo lo hemos visto en una sola máquina (`pruebas/version_sin_nosotros.py`).
 - Para volver a pagar a quien ayuda examinando o contestando hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA grande, 32 GB
