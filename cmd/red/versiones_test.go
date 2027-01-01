@@ -538,6 +538,7 @@ func TestCuantosEranDeCasa(t *testing.T) {
 	for i := range 9 {
 		d := common.BigToAddress(big.NewInt(int64(i + 1)))
 		red.Puestos = append(red.Puestos, perfil.Puesto{Dir: d.Hex()})
+		red.CuentasEmpresa = append(red.CuentasEmpresa, d.Hex())
 		sentar(i, 0, d)
 	}
 	sentar(8, 50*dia, common.HexToAddress("0x98")) // este ya no era nuestro mucho antes
@@ -552,5 +553,13 @@ func TestCuantosEranDeCasa(t *testing.T) {
 		if fin(); v.DeCasa != quiero {
 			t.Errorf("hecha %d días después: dice %d y eran %d", retraso, v.DeCasa, quiero)
 		}
+	}
+}
+
+// Un programa sin red dentro y sin claves de nadie, como los de prueba, no dice que no hay otra versión: no puede saberlo.
+func TestVersionesSinRedNiClaves(t *testing.T) {
+	n, sal, mal := ordenar(t, "versiones", "--datos", t.TempDir())
+	if n != 0 || !strings.Contains(sal, "No puedo saber si hay otra") || strings.Contains(sal, "nueve puestos") {
+		t.Fatalf("%d\n%s\n%s", n, sal, mal)
 	}
 }

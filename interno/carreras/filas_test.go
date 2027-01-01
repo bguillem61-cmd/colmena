@@ -3,8 +3,10 @@ package carreras
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -54,4 +56,47 @@ func TestLasCuentasVanDeUnaEnUna(t *testing.T) {
 	}
 	fin()
 	semana.Wait()
+}
+
+// Hacer un cuaderno no estorba a los pagos: en cuanto hay que comprobar una semana se corta, y no queda nada suyo en marcha.
+func TestElCuadernoDejaPasar(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("usa sh")
+	}
+	d := t.TempDir()
+	python := filepath.Join(d, "python")
+	if err := os.WriteFile(python, []byte("#!/bin/sh\necho $$ >pid\n[ -f deprisa ] || exec sleep 60\necho '{\"sha256\":\"x\",\"soluciones\":7}'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e := Entorno{Python: python, Codigo: d}
+	hecho := make(chan error, 1)
+	go func() { _, err := e.Cuaderno(t.Context(), d, "", "sale", 1000); hecho <- err }()
+	pid := func() []byte { b, _ := os.ReadFile(filepath.Join(d, "pid")); return b }
+	for len(pid()) == 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	select {
+	case err := <-hecho:
+		t.Fatal("se corta sin que haya nada que comprobar", err)
+	case <-time.After(500 * time.Millisecond):
+	}
+	largos <- struct{}{} // empieza a comprobarse una semana
+	select {
+	case err := <-hecho:
+		if err != ErrDespues {
+			t.Error(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("sigue en marcha mientras se comprueba una semana")
+	}
+	if n, err := strconv.Atoi(strings.TrimSpace(string(pid()))); err != nil || exec.Command("kill", "-0", strconv.Itoa(n)).Run() == nil {
+		t.Error("queda en marcha", n, err)
+	}
+	<-largos
+	if err := os.WriteFile(filepath.Join(d, "deprisa"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := e.Cuaderno(t.Context(), d, "", "sale", 1000); err != nil || h.Soluciones != 7 {
+		t.Error("después no lo hace", h, err)
+	}
 }

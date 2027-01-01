@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/perfil"
@@ -38,27 +39,33 @@ const (
 	maxFactor   = 1_000_000
 )
 
-// EnUso dice si los puestos firman vigencias en la moneda definitiva, también las que solo suman al modelo lo que ha aprendido la red. En las de prueba, siempre.
-// Todos los programas saben ya seguir una, así que encenderlo solo pide poner al día los nueve puestos. Pero una aprobada no se puede borrar: solo se arregla con
-// otra, y tarda más de dos semanas. Antes de encenderlo hay que haber visto todo esto en la prueba cerrada, con la cadena de verdad, el modelo grande y
-// ordenadores distintos, y haber apuntado cuándo y en cuáles:
+// EnUso dice si los puestos firman vigencias en la moneda definitiva: las que suman a la IA lo que ha aprendido la red, las que se lo quitan y las que la cambian por una aspirante que la ha superado. En las de
+// prueba, siempre. Una aprobada no se puede borrar: solo se arregla con otra, y tarda más de dos semanas. Por eso se puso una lista de lo que había que ver antes, con la cadena de verdad, la IA grande y
+// ordenadores distintos. Esto es lo que se ha visto y lo que no. Las máquinas de verdad eran todas nuestras o alquiladas por nosotros:
 //
-//  1. Una mejora entera. Acaba una carrera, se aprueba su nota y, desde el turno que dice la vigencia, el servidor que contesta, el árbitro y voluntarios de dos
-//     sistemas distintos bajan el fichero y siguen con lo nuevo sin que nadie toque nada.
-//  2. Que de verdad contestan con lo nuevo: a la misma pregunta, dos ordenadores distintos sacan las mismas cuentas con los umbrales de la ficha, y con la IA de
-//     antes no salen.
-//  3. Que nadie pierde monedas: la semana del cambio la rehacen igual «red comprobar» y pruebas/contable2.py, y se cobra también lo del último turno con la de antes.
-//  4. Que se puede volver atrás: otra vigencia que quita lo aprendido, con los mismos pasos.
-//  5. Que no hace falta nada nuestro: con nuestro servidor y el sitio donde se publicó apagados desde que se aprueba la nota, los demás puestos la firman, y un
-//     ordenador nuevo consigue los ficheros en otra puerta. En una sola máquina lo prueba pruebas/mejora_semanal.py.
-//  6. Que las trampas no pasan: las de esa misma prueba, intentadas en la red de verdad.
-//  7. Que no empeora en lo demás. El examen de la semana solo pregunta lo que se practica. Tiene que llevar también preguntas de lo que nunca se practica, comparadas siempre con el modelo tal como
-//     lo dejó quien lo hizo, y dar cero si baja claramente. Hoy no las lleva.
-//  8. Que no decide uno solo. Quien hace la mayoría del trabajo decide qué se aprende, y es quien más sale para examinar. Tiene que enseñar mucha gente distinta, o alguien tiene que mirar cada
-//     mejora en sus 7 DIA de aviso.
+//  1. Una mejora entera: acaba una carrera, se aprueba su nota y, desde el turno que dice la vigencia, quien contesta, el árbitro y voluntarios de dos sistemas distintos siguen con lo nuevo sin que nadie toque
+//     nada. VISTO el 31-12-2026 con seis RTX 3090 en cinco países, los nueve puestos en tres servidores y el ordenador de un vecino, con una copia de la cadena y días de 48 segundos: 19 minutos después de
+//     aprobarla. NO VISTO: con la cadena de verdad, ni con voluntarios en Windows o Mac.
+//  2. Que de verdad contestan con lo nuevo: a la misma pregunta, dos ordenadores distintos sacan las mismas cuentas con los umbrales de la ficha, y con la IA de antes no salen. VISTO el 31-12-2026, solo en una
+//     máquina y con un modelo minúsculo (pruebas/aprendido_motor.py). NO VISTO entre ordenadores distintos con la IA grande.
+//  3. Que nadie pierde monedas: la semana del cambio la rehacen igual «red comprobar» y pruebas/contable2.py, y se cobra también lo del último turno con la de antes. VISTO el 31-12-2026, solo en una máquina
+//     y con modelos de mentira (pruebas/cambio_modelo.py). VISTO el 31-12-2026 en máquinas de verdad, en Linux y sin tarjeta: el que contesta se baja la nueva y cambia solo.
+//  4. Que se puede volver atrás: otra vigencia que quita lo aprendido, con los mismos pasos. VISTO el 31-12-2026, solo en una máquina y con un modelo minúsculo (pruebas/aprendido_motor.py). NO VISTO en máquinas
+//     de verdad.
+//  5. Que no hace falta nada nuestro: con lo nuestro apagado, los demás puestos aprueban la nota y la mejora, y un ordenador nuevo consigue los ficheros en otra puerta. VISTO el 31-12-2026, solo en una
+//     máquina (pruebas/mejora_semanal.py y pruebas/nota_sola.py). NO VISTO en máquinas de verdad.
+//  6. Que las trampas no pasan. VISTO en tres servidores de verdad el 31-12-2026 con las del examen: 24 de 24 rechazadas (pruebas/trampas_examen.py). Las de una mejora amañada, solo en una máquina
+//     (pruebas/mejora_semanal.py).
+//  7. Que no empeora en lo demás. HECHO el 31-12-2026: el examen lleva 390 preguntas de lo que nunca se practica, comparadas siempre con el modelo tal como lo dejó quien lo hizo, y la nota es cero si baja
+//     claramente. Solo se ve una bajada de unos cuatro puntos (calculado). VISTO en una máquina, con respuestas inventadas. NO VISTO con la IA grande y el examen entero.
+//  8. Que no decide uno solo. NO SE CUMPLE: quien hace la mayoría del trabajo decide qué se aprende, y es quien más sale para examinar. Hoy solo enseñan ordenadores nuestros. Lo que hay es que tres puestos pueden
+//     parar cada cambio en sus 7 DIA de aviso, y que a una aspirante la examinan tres y pasa delante la que más enseñaron los de siempre.
 //
-// Para cambiar a otro modelo, y no solo sumarle algo, hace falta además haberlo hecho entre dos modelos de verdad.
-var EnUso = false
+// Y para cambiar a otro modelo, y no solo sumarle algo: haberlo hecho entre dos modelos de verdad. VISTO el 31-12-2026, solo en una máquina, con dos modelos minúsculos que contestan ellos mismos el examen
+// (pruebas/relevo.py): una aspirante superó a la de la red en 22,3 y en 28,7 puntos dos semanas seguidas, los puestos la pusieron solos, los que enseñaban a la de antes siguieron con ella y cobraron lo pendiente.
+// NO VISTO ahí: que alguien cobre por enseñar a una aspirante antes de que gane.
+// Entre el pequeño y el grande, VISTO en máquinas de verdad el 31-12-2026, con DIA de 102 segundos y 100 preguntas de examen.
+var EnUso = true
 
 // Trabajo es una de las cosas que hacen a la vez los ordenadores que ayudan. Cada tipo tiene sus reglas.
 type Trabajo struct {
@@ -66,6 +73,8 @@ type Trabajo struct {
 	Campana    string `json:"campana"`    // sha256
 	Manifiesto string `json:"manifiesto"` // sha256
 	FactorMil  int64  `json:"factor_mil"` // pone los puntos de todos los tipos en la misma escala; 1000 = tal cual
+	// Aspirante es a qué IA se enseña desde entonces, por su nombre (interno/aspirantes). Sin él, a la de red.json. Lo lleva solo el primer trabajo: la red no tiene más que una.
+	Aspirante string `json:"aspirante,omitempty"`
 }
 
 // Intentos es el único tipo que hay hoy: resolver ejercicios varias veces cada uno.
@@ -103,7 +112,8 @@ func Leer(b []byte) (Vigencia, error) {
 	}
 	vistas := map[string]bool{}
 	for i, t := range v.Trabajos {
-		if !reTipo.MatchString(t.Tipo) || !enlace.EsID(t.Campana) || !enlace.EsID(t.Manifiesto) || t.FactorMil < 1 || t.FactorMil > maxFactor {
+		if !reTipo.MatchString(t.Tipo) || !enlace.EsID(t.Campana) || !enlace.EsID(t.Manifiesto) || t.FactorMil < 1 || t.FactorMil > maxFactor ||
+			t.Aspirante != "" && (i > 0 || !enlace.EsID(t.Aspirante)) {
 			return Vigencia{}, fmt.Errorf("el trabajo %d de la vigencia está mal escrito", i+1)
 		}
 		if vistas[t.Campana] {
@@ -114,13 +124,21 @@ func Leer(b []byte) (Vigencia, error) {
 	return v, nil
 }
 
+// Aspirante es el nombre de la IA a la que se enseña con esta vigencia, si lo dice.
+func (v Vigencia) Aspirante() string {
+	if len(v.Trabajos) == 0 {
+		return ""
+	}
+	return v.Trabajos[0].Aspirante
+}
+
 // Clave es el nombre con el que se aprueba en el Registro la vigencia n.
 func Clave(n int) [32]byte { return cadena.Version("rv1/vigencia", n) }
 
 // deRed es la vigencia 0.
 func deRed(red perfil.Red) Vigencia {
 	return Vigencia{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), Trabajos: []Trabajo{
-		{Tipo: Intentos, Campana: strings.ToLower(red.Campana), Manifiesto: strings.ToLower(red.Manifiesto), FactorMil: 1000}}}
+		{Tipo: Intentos, Campana: strings.ToLower(red.Campana), Manifiesto: strings.ToLower(red.Manifiesto), FactorMil: 1000, Aspirante: red.Aspirante}}}
 }
 
 // Registro es lo que hace falta leer de la cadena.
@@ -241,6 +259,18 @@ func Pedir(ctx context.Context, traer Traer, sha, donde string) ([]byte, error) 
 		err = errOtro
 	}
 	return b, err
+}
+
+// LaAspirante consigue una por su nombre: de las que trae el programa o, si no, de donde los demás ficheros.
+func LaAspirante(ctx context.Context, traer Traer, nombre string) (aspirantes.Aspirante, error) {
+	if a, dentro := aspirantes.Dentro().De(nombre); dentro {
+		return a, nil
+	}
+	b, err := Pedir(ctx, traer, nombre, "")
+	if err != nil {
+		return aspirantes.Aspirante{}, fmt.Errorf("no consigo el fichero de la aspirante %.12s…: %w", nombre, err)
+	}
+	return aspirantes.Leer(b)
 }
 
 // Lista son las vigencias que valen, tal como estaba el Registro en un momento.

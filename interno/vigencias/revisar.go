@@ -1,6 +1,7 @@
 package vigencias
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/descarga"
@@ -45,7 +47,7 @@ type Contenido struct {
 var errCampana = errors.New("la campaña no se entiende")
 
 // Ficheros nombra todo lo que hace falta para hacer los trabajos de una vigencia: sus campañas, sus manifiestos y sus bancos de
-// ejercicios. Los de los bancos solo se saben leyendo las campañas.
+// ejercicios. Los de los bancos solo se saben leyendo las campañas. Y si dice a qué IA se enseña, su fichero.
 func (v Vigencia) Ficheros(ctx context.Context, traer Traer) (map[string][]byte, error) {
 	r := map[string][]byte{}
 	bajar := func(sha string) error {
@@ -71,6 +73,13 @@ func (v Vigencia) Ficheros(ctx context.Context, traer Traer) (map[string][]byte,
 			return nil, err
 		}
 	}
+	if ia := v.Aspirante(); ia != "" {
+		if a, dentro := aspirantes.Dentro().De(ia); dentro {
+			r[ia] = a.Fichero()
+		} else if err := bajar(ia); err != nil {
+			return nil, err
+		}
+	}
 	return r, nil
 }
 
@@ -88,6 +97,16 @@ func (l Lista) TurnoDesde(unix int64) uint64 {
 	return t
 }
 
+// ia es el nombre de la IA a la que se enseña con una vigencia.
+func (l Lista) ia(v Vigencia) string { return cmp.Or(v.Aspirante(), l.red.Aspirante) }
+
+// abreSemana dice si un turno es el primero de una semana de la red.
+func (l Lista) abreSemana(turno uint64) bool {
+	genesis, dura := l.red.Contratos.Genesis, l.red.Perfil.Epoca()
+	van := l.Inicio(turno) - genesis
+	return van >= 0 && l.TurnoDesde(genesis+van/dura*dura) == turno
+}
+
 // Revisar es lo que mira cada puesto, por su cuenta, antes de firmar la aprobación de v. caduca es el último momento en que se
 // podrá anunciar. traer debe pedir los ficheros a las puertas: si allí no están, los ordenadores que ayudan tampoco los tendrían.
 func (l Lista) Revisar(ctx context.Context, v Vigencia, caduca int64, traer Traer) ([]Contenido, error) {
@@ -96,7 +115,7 @@ func (l Lista) Revisar(ctx context.Context, v Vigencia, caduca int64, traer Trae
 	fecha := func(t uint64) string { return time.Unix(l.Inicio(t), 0).UTC().Format("02-01-2006 15:04") + " UTC" }
 	switch {
 	case !EnUso && l.red.Perfil.Nombre == "definitivo":
-		return nil, errors.New("en la moneda definitiva los puestos todavía no aprueban cambios de modelo: antes hay que haber hecho uno con dos modelos de verdad en la prueba cerrada")
+		return nil, errors.New("en la moneda definitiva los puestos todavía no aprueban ningún cambio de la IA")
 	case v.Red != u.Red:
 		return nil, errors.New("esa vigencia es de otra red")
 	case v.N <= len(l.aprobadas):
@@ -109,6 +128,8 @@ func (l Lista) Revisar(ctx context.Context, v Vigencia, caduca int64, traer Trae
 		return nil, fmt.Errorf("empieza demasiado pronto para el aviso de 7 días: como pronto, en el turno %d (%s)", primero, fecha(primero))
 	case v.Desde > ultimo:
 		return nil, fmt.Errorf("empieza demasiado tarde y no dejaría aprobar otra antes: como muy tarde, en el turno %d (%s)", ultimo, fecha(ultimo))
+	case l.ia(v) != l.ia(u) && !l.abreSemana(v.Desde): // lo que se enseña se paga por semanas, y cada una tiene una sola IA
+		return nil, errors.New("cambia la IA a la que se enseña: tiene que empezar en el primer turno de una semana")
 	}
 	for _, t := range v.Trabajos {
 		if t.Tipo != Intentos {
@@ -139,6 +160,13 @@ func (l Lista) Revisar(ctx context.Context, v Vigencia, caduca int64, traer Trae
 			return nil, err
 		}
 		r = append(r, Contenido{c, w.Manifiesto})
+	}
+	if ia := v.Aspirante(); ia != "" {
+		if a, err := aspirantes.Leer(f[ia]); err != nil {
+			return nil, err
+		} else if m, err := a.Modelo(); err != nil || !strings.EqualFold(m.Modelo.Sha256, r[0].Manifiesto.Modelo.Sha256) {
+			return nil, errors.New("la IA a la que se enseñaría no es la que contestaría: el modelo es otro")
+		}
 	}
 	// Durante el cambio hacen falta los dos: con el mismo nombre, uno taparía al otro.
 	var antes tipos.Manifiesto

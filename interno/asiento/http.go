@@ -109,16 +109,14 @@ func (a *Asiento) Rutas() http.Handler {
 			return
 		}
 		if enlace.EsDeCasa(r) || a.casa.Es(r) || a.pares.Es(r) {
-			r = r.WithContext(context.WithValue(r.Context(), deLaRed{}, true))
+			r = r.WithContext(enlace.ComoDeLaRed(r.Context()))
 		}
 		m.ServeHTTP(w, r)
 	})
 }
 
-// deLaRed marca lo que pide un servidor de esta red: este mismo, otro puesto o una de las puertas de red.json.
-type deLaRed struct{}
-
-func esDeLaRed(r *http.Request) bool { return r.Context().Value(deLaRed{}) != nil }
+// esDeLaRed dice si lo pide un servidor de esta red: este mismo, otro puesto o una de las puertas de red.json.
+func esDeLaRed(r *http.Request) bool { return enlace.EsDeLaRed(r) }
 
 // deQuien guarda en el contexto desde qué red de internet se entrega algo. Solo sirve para repartir el sitio de los nuevos: no se escribe en ningún lado.
 type deQuien struct{}
@@ -442,7 +440,11 @@ func (a *Asiento) getRepasos(w http.ResponseWriter, r *http.Request) {
 		a.negar(w, r, err)
 		return
 	}
-	escribir(w, r, http.StatusOK, map[string]any{"repasos": l})
+	x := map[string]any{"repasos": l}
+	if a.sinAlta(common.HexToAddress(r.PathValue("nodo")), turno+1) {
+		x["sin_alta"] = true
+	}
+	escribir(w, r, http.StatusOK, x)
 }
 
 func (a *Asiento) getAltas(w http.ResponseWriter, r *http.Request) {
@@ -526,24 +528,19 @@ func (a *Asiento) getCola(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, _, err := a.alm.epoca(e)
-	if err == nil && (s.Estado != ePagada || s.Datos == "") {
-		err = no(http.StatusNotFound, "sin_cuentas", "Este puesto no tiene las cuentas de esa época, o todavía no está pagada.")
+	if err == nil && (s.Estado != ePagada && s.Estado != ePublicada || s.Datos == "") { // desde que se publican, para que las guarde quien quiera: si los puestos se pierden antes de que se paguen, no las tendría nadie
+		err = no(http.StatusNotFound, "sin_cuentas", "Este puesto no tiene las cuentas de esa época, o todavía no están publicadas.")
 	}
 	if err != nil {
 		a.negar(w, r, err)
 		return
 	}
-	t, hay := a.colas.Load(s.Datos)
-	if !hay {
-		b, err := a.Resumen(e, s.Datos)
-		if err != nil {
-			a.negar(w, r, err)
-			return
-		}
-		t = libro.Cola(b)
-		a.colas.Store(s.Datos, t) // ocupan muy poco y recortar unas grandes cuesta
+	t, err := a.colaDe(e, s.Datos)
+	if err != nil {
+		a.negar(w, r, err)
+		return
 	}
-	escribir(w, r, http.StatusOK, enlace.ConCola{Cola: string(t.([]byte))})
+	escribir(w, r, http.StatusOK, enlace.ConCola{Cola: string(t)})
 }
 
 func (a *Asiento) postCola(w http.ResponseWriter, r *http.Request) {

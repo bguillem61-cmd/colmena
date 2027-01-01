@@ -277,7 +277,7 @@ export const paginaLegal = (cual: "privacidad" | "aviso" | "condiciones") => (ra
   const soltar = conIndice(raiz, partes.map(([a, c], i) => h("section", null, h("h2", null, `${i + 1}. ${a}`), c)), "documento");
   void directorio().then((d) => {
     const vistos = new Map((d?.red.contestadores ?? []).map((c) => [`${c.responsable}|${c.contacto}`, c]));
-    if (!vistos.size) return vaciar(quien, h("p", null, l.sinResponsables));
+    if (!vistos.size) return vaciar(quien, h("p", null, d ? l.contestaGente : l.sinResponsables)); // en la red de verdad la página no trae a nadie
     const paises = (r: string) => [...new Set(d!.red.contestadores.filter((c) => c.responsable === r).map((c) => pais(c.pais)))].filter(Boolean).join(", ");
     vaciar(quien, h("ul", { clase: "filas" }, [...vistos.values()].map((c) => h("li", null, h("span", { clase: "crece" },
       h("strong", null, `${l.responsable}: ${c.responsable || t.sinDatos}`),
@@ -305,7 +305,7 @@ export function paginaMas(raiz: HTMLElement): () => void {
   raiz.append(
     cabecera(m.titulo),
     h("div", { clase: "dos" },
-      indice(t.pie.saber, [["como", "info"], ["empresas", "codigo"], ["comprobar", "lupa"]]),
+      indice(t.pie.saber, [["ias", "libro"], ["como", "info"], ["empresas", "codigo"], ["comprobar", "lupa"]]),
       indice(t.pie.legal, [["privacidad", "candado"], ["aviso", "empresa"], ["condiciones", "documento"]])),
     panel(m.ajustes, { justo: true }, h("ul", { clase: "indice" },
       h("li", null, h("button", { type: "button", lang: idioma === "es" ? "en" : "es", onclick: cambiarIdioma }, fila("globo", t.otroIdioma, t.otroIdiomaAyuda))),

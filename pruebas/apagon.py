@@ -166,7 +166,10 @@ def main():
     lineas = {e: linea_n(urls, e) for e in pendientes}
     nota("y en las que se había enseñado, se paga también por enseñar", bool(deben) and all(lineas[e] and lineas[e][1] == carreras[toca[e]]["id"] and int(lineas[e][5]) for e in deben), {e: lineas[e][5:6] for e in deben}, {e: carreras[toca[e]]["id"] for e in deben})
     pagan = {e: c2.columna(resumen(urls, e), "e", 2) for e in deben}
-    nota("a cada cual, las fichas que dice la cadena de la carrera", bool(deben) and all({q: n for q, n in pagan[e].items() if n} == semanas[e] for e in deben), "" if not deben else str({e: sum(semanas[e].values()) for e in deben}), {e: (semanas[e], pagan[e]) for e in deben if {q: n for q, n in pagan[e].items() if n} != semanas[e]})
+    # Lo de arriba se copió un momento antes del apagón. Si después entró un repaso más, o a la gente de fuera no le llegó el último, un ejercicio que hicieron dos cuenta para otro: se cuenta hasta el apunte que
+    # dicen las cuentas, en nuestra copia o, si no llega, en lo que guardan ellos.
+    segun = {e: next((x for c in [d / f"para-mirar/{toca[e]}", *d.glob(f"fuera*/**/{carreras[toca[e]]['id']}")] if (x := ensenado_en(c, v, {e: lineas[e][2]}).get(e))), {}) for e in deben if lineas[e]}
+    nota("a cada cual, las fichas que dice la cadena de la carrera", bool(deben) and all({q: n for q, n in pagan[e].items() if n} == segun.get(e) for e in deben), str({e: sum(x.values()) for e, x in segun.items()}), {e: (segun.get(e), pagan[e]) for e in deben if {q: n for q, n in pagan[e].items() if n} != segun.get(e)})
 
     # --- 5. En la cadena, quién ha cobrado y cuánto ---
     debe = lambda: {q: sum(c2.columna(resumen(urls, e), "p", i).get(q, 0) for e in pendientes for i in (3, 4) if k.leer("caja", "cobrada(uint32,address)", e, q)) for q in cuentas}
@@ -284,16 +287,17 @@ def apuntes_de(datos):
     return [ps.eslabon(l) for l in f.read_bytes().split(b"\n")[:-1]] if f.exists() else []
 
 
-def ensenado_en(carpeta, v):
-    """{semana: {cuenta: fichas}}: lo que dice la cadena de una carrera que enseñó cada cual, contado por el programa de Python, hasta donde llega."""
+def ensenado_en(carpeta, v, ultimos=None):
+    """{semana: {cuenta: fichas}}: lo que dice la cadena de una carrera que enseñó cada cual, contado por el programa de Python, hasta donde llega. `ultimos`: {semana: hasta qué apunte}, y entonces solo esas; las
+    que no lleguen hasta ahí no salen."""
     es = [ps.eslabon(l) for l in (carpeta / "apuntes.jsonl").read_bytes().split(b"\n")[:-1]]
     sale = {}
-    for e in sorted({v.epoca(x["ms"] / 1000) for x in es if x["paso"]}):
+    for e in sorted({v.epoca(x["ms"] / 1000) for x in es if x["paso"]} if ultimos is None else (e for e, u in ultimos.items() if u in {x["id"] for x in es})):
         ini, fin = 1000 * (v.gen + 7 * v.dia * e), 1000 * (v.gen + 7 * v.dia * (e + 1))
         corte = 1000 * (v.gen + 7 * v.dia * (e + 1) + 10 * v.dia)  # los repasos cuentan hasta que se cierra la entrega
         hasta = [x for x in es if x["ms"] < corte]
         try:
-            sale[e] = {q: n for q, n in ps.ensenado(carpeta, hasta[-1]["id"], ini, fin).items() if n}
+            sale[e] = {q: n for q, n in ps.ensenado(carpeta, ultimos[e] if ultimos else hasta[-1]["id"], ini, fin).items() if n}
         except Exception as x:  # noqa: BLE001  de una semana a medias, o sin respuestas aquí, no se sabe
             sale[e] = {"?": str(x)}
     return sale

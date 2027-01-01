@@ -379,7 +379,7 @@ func TestUnPuestoCompruebaLaVigencia(t *testing.T) {
 		cambia func(v *vigencias.Vigencia)
 		quita  func(sha string)
 	}{
-		{"todavía no aprueban cambios de modelo", nil, nil},
+		{"", nil, nil}, // en la definitiva
 		{"", nil, nil},
 		{"es de la vigencia 2 y la acción aprueba la 1", func(v *vigencias.Vigencia) { v.N = 2 }, nil},
 		{"empieza demasiado pronto", func(v *vigencias.Vigencia) { v.Desde-- }, nil},
@@ -387,7 +387,7 @@ func TestUnPuestoCompruebaLaVigencia(t *testing.T) {
 		{"no se puede bajar de las puertas", nil, func(sha string) { delete(puertas, sha) }},
 		{"no consigo el fichero", nil, func(string) { delete(puertas, camp) }}, // la última: ya no vuelve
 	} {
-		m.red.Perfil.Nombre = "ensayo-cerrado" // en las de prueba se puede; en la definitiva, todavía no
+		m.red.Perfil.Nombre = "ensayo-cerrado"
 		if i == 0 {
 			m.red.Perfil.Nombre = "definitivo"
 		}

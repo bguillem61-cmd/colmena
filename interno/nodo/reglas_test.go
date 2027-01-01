@@ -192,6 +192,24 @@ func TestLosRepasosTienenSuParte(t *testing.T) {
 	}
 }
 
+// Un ordenador lento, al que un repaso no le cabe en la cuarta parte del turno, hace uno cuando ya ha entregado lo suyo. Solo uno, y también en el turno siguiente.
+func TestUnOrdenadorLentoTambienRepasa(t *testing.T) {
+	e := nuevoEnsayo(t, 1, 4*time.Second, 4*time.Second) // la tarea, 328 s de los 585; cada repaso, 164, y la cuarta parte son 150
+	for vez := 1; vez <= 2; vez++ {
+		e.mandan(5, 40)
+		if hechas := e.corre(t, 1); hechas != 1 || e.m.repasos != vez {
+			t.Fatalf("en el turno %d lleva %d tareas propias y %d repasos en %v", vez, hechas, e.m.repasos, e.m.repasando)
+		}
+		e.siguiente()
+	}
+	// Si ni así cabe, no se empieza.
+	e = nuevoEnsayo(t, 1, 5500*time.Millisecond, 5500*time.Millisecond)
+	e.mandan(5, 40)
+	if hechas := e.corre(t, 1); hechas != 1 || e.m.repasando > 0 {
+		t.Fatalf("%d tareas propias, y ha gastado %v en uno que no cabía", hechas, e.m.repasando)
+	}
+}
+
 // En un ordenador que va justo, la primera tarea propia no espera a los repasos.
 func TestLaPrimeraTareaNoEspera(t *testing.T) {
 	e := nuevoEnsayo(t, 2, 6500*time.Millisecond, 6500*time.Millisecond) // la tarea necesita 520 s de los 585, y cada repaso, 72

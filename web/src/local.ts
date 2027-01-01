@@ -86,6 +86,19 @@ export interface EnsenarLocal {
   /** De todas las carreras de esta cartera. */
   total: { carreras: number; dentro: number; repasos: number; fichas: number };
   error: string;
+  /** A qué IA se ha elegido enseñar. Vacío: a la de la red. */
+  a?: string;
+  /** Entre las que se puede elegir: la primera, la de la red. */
+  cuales?: Ensenable[] | null;
+}
+
+export interface Ensenable {
+  id: string;
+  nombre: string;
+  bytes: number;
+  pide: { tarjeta_gb: number; memoria_gb: number };
+  puede: boolean;
+  motivo: string;
 }
 
 export interface VersionLocal {

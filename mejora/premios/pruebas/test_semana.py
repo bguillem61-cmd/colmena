@@ -31,14 +31,19 @@ def test_la_carrera_entera_da_lo_mismo_por_los_dos_caminos(carrera, monkeypatch)
     ultimo, fin = es[-1]["id"], es[-1]["ms"] + 1
     u = semana.ensenado(carrera, ultimo, 0, fin)
     antes = reparto.calcular(carrera, {}, {"epoca": 1, "liquidador": "0x" + "1" * 40, "fondo": "0x" + "2" * 40, "presupuesto": 10**20, "meta": 10**6, "mejora_milesimas": 0})
-    # Con la cadena se sabe además qué no se ha podido repasar, y eso no cuenta: lo del último paso, que no llega a sortearse.
-    vistos = {r[0] for e in es for r in e["repasos"]}
-    final = {x["id"] for x in es[-1]["aportes"]}
-    assert final and not final & semana.sin_tocar(semana.ajustes((carrera / "mesa.json").read_bytes()), es)
-    assert u and set(u) == set(antes["unidades"]) and all(n <= antes["unidades"][c] for c, n in u.items()) and (u != antes["unidades"] or final <= vistos)
+    # Con la cadena se sabe además qué no se ha podido repasar, y eso no cuenta: lo del último paso, que no llega a sortearse. Se mira en la cadena hasta el último en el que entró algo: con el ordenador cargado, los de
+    # después se pueden quedar vacíos.
+    vistos, conf = {r[0] for e in es for r in e["repasos"]}, semana.ajustes((carrera / "mesa.json").read_bytes())
+    corta = es[:max(i for i, e in enumerate(es) if e["aportes"]) + 1]
+    final, hasta_ahi = {x["id"] for x in corta[-1]["aportes"]}, lambda: semana.ensenado(carrera, corta[-1]["id"], 0, corta[-1]["ms"] + 1)
+    sin_final = hasta_ahi()
+    assert final and not final & semana.sin_tocar(conf, corta)
+    assert u and set(u) == set(antes["unidades"]) and all(n <= antes["unidades"][c] for c, n in u.items()) and (u != antes["unidades"] or final <= vistos | semana.sin_tocar(conf, es))
     with monkeypatch.context() as m:
         m.setattr(semana, "sin_tocar", lambda conf, es: {x["id"] for e in es for x in e["aportes"]})
         assert semana.ensenado(carrera, ultimo, 0, fin) == antes["unidades"]
+        con_final = hasta_ahi()
+        assert sin_final != con_final and all(n <= con_final[c] for c, n in sin_final.items())
     medio = es[4]["ms"]
     dentro = lambda a, b: {x["nombre"] for e in es if a <= e["ms"] < b for x in e["aportes"]}
     assert dentro(0, medio) | dentro(medio, fin) == dentro(0, fin) and not dentro(0, medio) & dentro(medio, fin)

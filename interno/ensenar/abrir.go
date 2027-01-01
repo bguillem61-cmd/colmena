@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"colmena/interno/aprendido"
+	"colmena/interno/aspirantes"
 	"colmena/interno/descarga"
 	"colmena/interno/premios"
 	"colmena/mejora"
@@ -36,12 +38,17 @@ type DeSerie struct {
 	Azar    func(context.Context) (ronda uint64, azar []byte, err error) // la última ronda pública
 	Relevo  string                                                       // de dónde sale el azar de los sorteos de la carrera; vacío = drand
 	Semana  Semana                                                       // las semanas en las que paga la red; si no se sabe, dura siete días
+	Red     string                                                       // su contrato liquidador: va escrito en la carrera, para que nadie de otra red entre en ella sin saberlo. Vacío = no se escribe
 	Exige   bool                                                         // si la red no la pagaría, no se abre
 	Fuentes []string                                                     // direcciones donde quizá esté eso de lo que hay que partir
 	Puertas func() []string                                              // dan ficheros de la red por su sha256
 	HTTP    *http.Client                                                 // para las puertas
 
-	Ejercicios int // cuántos se fabrican; 0 = los de serie
+	Ejercicios int    // cuántos se fabrican; 0 = los de serie
+	Registros  string // donde guardan los puestos de aquí los registros de las carreras; vacío si no hay
+	// Aspirante es a cuál se enseña, si no es la IA de siempre: el modelo, los ajustes y lo que se practica salen de su fichero, y su nombre va escrito en la carrera.
+	Aspirante *aspirantes.Aspirante
+	Equipos   int // con cuántos empieza; 0 = lo que diga la serie
 }
 
 // RecetaDeSerie es la de las carreras que abre este programa si nadie dice otra cosa: la que tiene que llevar red.json.
@@ -68,6 +75,9 @@ type Paso struct {
 // Semana es el reloj de los pagos: cada semana se paga una sola carrera, y por eso cada carrera acaba con su semana.
 type Semana struct{ Genesis, Dura int64 } // segundos
 
+// Reloj es como se lo dice a los programas de Python: cuándo empezó la red, lo que dura una semana y lo que dura un DIA.
+func (s Semana) Reloj() string { return fmt.Sprintf("%d:%d:%d", s.Genesis, s.Dura, s.Dura/7) }
+
 // cortesia: lo que se abre en el último rato de una semana, tres horas como mucho, ya es de la siguiente. Lo que se enseñe hasta que acabe esta no se
 // cobra, porque la anterior hizo más: por eso es corto.
 func (s Semana) cortesia() int64 { return min(s.Dura/20, 3*3600) }
@@ -78,6 +88,17 @@ func (s Semana) De(unix int64) int64 {
 		return 0
 	}
 	return max(0, unix+s.cortesia()-s.Genesis) / s.Dura
+}
+
+// Empieza dice a qué hora empieza la semana de una carrera que se abra en ese momento.
+func (s Semana) Empieza(unix int64) int64 { return s.Genesis + s.De(unix)*s.Dura }
+
+// Toca dice a qué hora empieza la semana a la que hay que enseñar en ese momento: en cuanto acaba su carrera, que es un poco antes que ella, ya es la siguiente.
+func (s Semana) Toca(unix int64) int64 {
+	if s.Dura <= 0 {
+		return s.Genesis
+	}
+	return s.Genesis + max(0, unix+int64(s.margen()/time.Second)-s.Genesis)/s.Dura*s.Dura
 }
 
 // Acaba dice cuándo tiene que acabar una carrera que se abra ahora: un poco antes que su semana, para que dé tiempo a cerrarla y a abrir la siguiente.
@@ -127,6 +148,25 @@ func leerSerie() (s serie, err error) {
 	return s, err
 }
 
+// suSerie deja en la carpeta la configuración y la lista de lo que practica una aspirante, como las lee Python, y dice con qué ajustes se abren sus carreras.
+func suSerie(a aspirantes.Aspirante, carpeta string) (s serie, err error) {
+	n := json.NewDecoder(strings.NewReader(a.Serie))
+	n.UseNumber() // un 4.0 se queda como está: escrito 4 sería otra receta
+	if err := n.Decode(&s); err != nil {
+		return s, fmt.Errorf("no se entienden los ajustes de la aspirante: %w", err)
+	}
+	type niveles struct {
+		Niveles []int `json:"niveles"`
+	}
+	l := map[string]niveles{}
+	for t, n := range a.Practica() {
+		l[t] = niveles{n}
+	}
+	b, err := json.Marshal(map[string]any{"tareas": l})
+	s.Config, s.Tareas = filepath.Join(carpeta, "config.json"), filepath.Join(carpeta, "tareas.json")
+	return s, errors.Join(err, os.WriteFile(s.Config, []byte(a.Config), 0o600), os.WriteFile(s.Tareas, b, 0o600))
+}
+
 // Aprendido dice dónde puede estar un fichero con lo aprendido: los que dejan en este disco las carreras que se han abierto aquí, y de dónde lo bajaría el programa.
 func Aprendido(datos, sha string) (ficheros, sitios []string) {
 	if len(sha) != 64 {
@@ -136,6 +176,42 @@ func Aprendido(datos, sha string) (ficheros, sitios []string) {
 		sitios = s.Aprendido[sha].Fuentes
 	}
 	return []string{filepath.Join(CarpetaMesas(datos), "aprendido-"+sha[:16]+".safetensors")}, sitios
+}
+
+// errSinLista: aquí no se puede calcular qué toca practicar en la carrera que sigue a otra, y una que practique otra cosa no la paga nadie.
+var errSinLista = errors.New("no sé qué toca practicar después de la carrera anterior")
+
+// queToca escribe la lista de lo que se practica en la carrera que sigue a otra: sale de lo que se acertó en aquella (mejora/enjambre/niveles.py), con los registros que haya aquí.
+func (c ConfigMesa) queToca(ctx context.Context, p *Paso, azar, python, codigo, taller string) (string, error) {
+	lista, asp, sitios := filepath.Join(taller, "lista.json"), "", []string{}
+	if a := c.Serie.Aspirante; a != nil {
+		asp = filepath.Join(taller, "asp.json")
+		if err := os.WriteFile(asp, a.Fichero(), 0o600); err != nil {
+			return "", err
+		}
+	}
+	if c.Serie.Registros != "" {
+		sitios = append(sitios, filepath.Join(c.Serie.Registros, p.Carrera))
+	}
+	for _, d := range Carreras(c.Datos) {
+		if x, err := leerCarpeta(d); err == nil && x.Carrera == p.Carrera {
+			sitios = append(sitios, d)
+		}
+	}
+	causa := "aquí no están sus registros"
+	for _, d := range sitios {
+		w := c.Serie.Semana
+		dice, err := correrUna(ctx, python, codigo, []string{"-s", "-m", "enjambre.niveles", "siguiente", d, "--huella", p.Huella, "--reloj", w.Reloj(), "--azar", azar, "--de", asp, "--salida", lista}, c.entorno())
+		if err == nil {
+			c.Dice(frase(dice))
+			return lista, nil
+		}
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		causa = ultima(dice)
+	}
+	return "", fmt.Errorf("%w: %s", errSinLista, causa)
 }
 
 const (
@@ -157,13 +233,24 @@ func (c ConfigMesa) dichas() map[string]string {
 	return r
 }
 
-// abrir crea la carrera de esta mesa, si no está ya creada en su carpeta. La cuenta que la abre es la que firma su primer paso.
-func (c ConfigMesa) abrir(ctx context.Context, python, codigo, carpeta string) error {
+// abrirUna crea la carrera de esta mesa, si no está ya creada en su carpeta. La cuenta que la abre es la que firma su primer paso.
+func (c ConfigMesa) abrirUna(ctx context.Context, python, codigo, carpeta string) error {
 	if _, err := os.Stat(filepath.Join(carpeta, "mesa.json")); err == nil {
 		return nil
 	}
 	fijo := func(texto string, err error) error { return &Averia{Texto: texto, Causa: err, Fija: true} }
+	// Se hace todo en una carpeta aparte y al final se le pone su nombre: si se corta, no queda una carrera a medias.
+	taller := filepath.Join(CarpetaMesas(c.Datos), "abriendo")
+	if err := errors.Join(os.RemoveAll(taller), os.MkdirAll(taller, 0o700)); err != nil {
+		return err
+	}
+	defer os.RemoveAll(taller)
 	s, err := leerSerie()
+	if err == nil && c.Serie != nil && c.Serie.Aspirante != nil {
+		conocidos := s.Aprendido
+		s, err = suSerie(*c.Serie.Aspirante, taller)
+		s.Aprendido = conocidos
+	}
 	if err != nil {
 		return err
 	}
@@ -202,15 +289,6 @@ func (c ConfigMesa) abrir(ctx context.Context, python, codigo, carpeta string) e
 	if err != nil {
 		return err
 	}
-	// Se hace todo en una carpeta aparte y al final se le pone su nombre: si se corta, no queda una carrera a medias.
-	taller := filepath.Join(CarpetaMesas(c.Datos), "abriendo")
-	if err := os.RemoveAll(taller); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(taller, 0o700); err != nil {
-		return err
-	}
-	defer os.RemoveAll(taller)
 	fichas := []string{""}
 	if c.Serie != nil {
 		if args, fichas, err = c.deSerie(ctx, s, dichas, python, codigo, taller); err != nil {
@@ -252,6 +330,15 @@ func (c ConfigMesa) abrir(ctx context.Context, python, codigo, carpeta string) e
 	return fijo(fmt.Sprintf("No abro la carrera: los ajustes que trae este programa ya no son los que paga la red. Actualiza el programa. Detalle: %.12s… en vez de %.12s….", receta, c.Serie.Receta), nil)
 }
 
+// PrepararAspirante escribe el fichero de una aspirante nueva (mejora/aspirantes.py), con la receta que sale de abrir una carrera suya.
+func PrepararAspirante(ctx context.Context, python, codigo string, opciones []string) error {
+	dice, err := correrUna(ctx, python, codigo, append([]string{"-s", "-m", "aspirantes", "preparar"}, opciones...), entornoLimpio([]string{"PYTHONDONTWRITEBYTECODE=1", "PYTHONNOUSERSITE=1", "PYTHONUTF8=1"}))
+	if err != nil {
+		return fmt.Errorf("no se ha podido preparar: %s", ultima(dice))
+	}
+	return nil
+}
+
 func recetaDe(carpeta string) (string, error) {
 	b, err := os.ReadFile(filepath.Join(carpeta, "mesa.json"))
 	if err != nil {
@@ -274,9 +361,23 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 			args = append(args, "--segundos", numero(paso), "--plazo", numero(2.5*paso))
 		}
 	}
-	ahora := time.Now()
+	ahora, enCodigo := time.Now(), func(f string) string {
+		if filepath.IsAbs(f) { // es de una aspirante
+			return f
+		}
+		return filepath.Join(codigo, filepath.FromSlash(f))
+	}
 	minutos := float64(c.Serie.Semana.Acaba(ahora.Unix())-ahora.Unix()) / 60
-	args = append(args, "--minutos", numero(minutos), "--config", filepath.Join(codigo, filepath.FromSlash(s.Config)))
+	args = append(args, "--minutos", numero(minutos), "--config", enCodigo(s.Config))
+	if c.Serie.Aspirante != nil {
+		args = append(args, "--aspirante", c.Serie.Aspirante.ID())
+	}
+	if c.Serie.Red != "" && falta("--extras") { // en los extras: no cuentan para la receta, y los puestos que no los miran la admiten igual
+		args = append(args, "--extras", fmt.Sprintf(`{"red":%q}`, strings.ToLower(c.Serie.Red)))
+	}
+	if c.Serie.Equipos > 0 {
+		args = append(args, "--equipos-al-empezar", strconv.Itoa(c.Serie.Equipos))
+	}
 	azar := dichas["--azar"]
 	if falta("--azar") {
 		ronda, b, err := c.Serie.Azar(ctx)
@@ -289,10 +390,17 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 			args = append(args, "--nombre", fmt.Sprintf("ronda %d", ronda))
 		}
 	}
+	lista := ""
 	if falta("--anadido") && falta("--manifiesto") { // si la persona dice otro modelo, lo que ha aprendido este no le sirve
 		if f, p := c.loDe(ctx, c.Serie.Sigue); f != "" {
 			c.Dice(fmt.Sprintf("Sigue a la carrera %.12s, desde su paso %d.", p.Carrera, p.Paso))
 			args = append(args, "--anadido", f, "--sigue-a", p.Carrera, "--huella", p.Huella)
+			if falta("--banco") && c.Serie.Semana.Dura > 0 {
+				if lista, err = c.queToca(ctx, p, azar, python, codigo, taller); err != nil {
+					return nil, nil, err
+				}
+				args = append(args, "--tareas", lista)
+			}
 		} else if c.Serie.Parte != "" {
 			if f, err = c.aprendido(ctx, s, c.Serie.Parte); err != nil {
 				return nil, nil, err
@@ -306,11 +414,20 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 		}
 		c.Dice(fmt.Sprintf("Fabrico %d ejercicios nuevos. Tarda alrededor de un minuto.", s.Ejercicios))
 		f := filepath.Join(taller, "banco.jsonl")
-		dice, err := correrUna(ctx, python, codigo, []string{"-s", "-m", "banco.gimnasio", "fabricar", "practica", "--semilla", azar, "--n", strconv.Itoa(s.Ejercicios),
-			"--tareas", filepath.Join(codigo, filepath.FromSlash(s.Tareas)), "--procesos", "1", "--salida", f}, c.entorno())
+		o := []string{"-s", "-m", "banco.gimnasio", "fabricar", "practica", "--semilla", azar, "--n", strconv.Itoa(s.Ejercicios), "--tareas", enCodigo(s.Tareas), "--procesos", "1", "--salida", f, "--tope", topeDeProcesador}
+		if lista != "" {
+			o = []string{"-s", "-m", "enjambre.niveles", "fabricar", "--lista", lista, "--azar", azar, "--n", strconv.Itoa(s.Ejercicios), "--salida", f, "--tope", topeDeProcesador}
+		}
+		con, fin := context.WithTimeout(ctx, topeDeFabricar)
+		dice, err := correrUna(con, python, codigo, o, c.entorno())
+		fin()
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, nil, ctx.Err()
+			}
+			var x *exec.ExitError
+			if con.Err() != nil || errors.As(err, &x) && x.ExitCode() == noAcaba { // los de la próxima vez salen de otro azar
+				return nil, nil, &Averia{Texto: "No abro la carrera todavía. Pruebo con otros ejercicios: " + ultima(dice), Causa: errNoAcaba}
 			}
 			return nil, nil, &Averia{Texto: "No se han podido fabricar los ejercicios: " + ultima(dice), Causa: err, Fija: true}
 		}
@@ -332,6 +449,13 @@ func (c ConfigMesa) deSerie(ctx context.Context, s serie, dichas map[string]stri
 	}
 	return args, fichas, nil
 }
+
+// Hay ejercicios que, con algunas semillas, no se acaban de fabricar nunca. Se le da este tiempo de procesador, y algo más de reloj por si ni siquiera puede decirlo: con una ronda de más de quince minutos, la
+// carrera ya no valdría. Variables para poder probarlo.
+var topeDeProcesador, topeDeFabricar = "600", 13 * time.Minute
+
+// noAcaba es con lo que sale entonces quien los fabrica (mejora/banco/gimnasio.py).
+const noAcaba = 3
 
 func existeFichero(f string) bool { _, err := os.Stat(f); return err == nil }
 

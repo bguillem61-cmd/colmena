@@ -59,16 +59,17 @@ func TestUnaPuertaSinPuestosGuardaRegistros(t *testing.T) {
 	c.Paso(ms+1, false, []falsa.Aporte{{Quien: a, Fichas: 40, Por: b}})
 	mesa := httptest.NewServer(c)
 	ctx, parar := context.WithCancel(t.Context())
-	hechos := make(chan struct{}, 3)
+	hechos, encendidas := make(chan struct{}, 3), 0
 	pon := func(registros int64, mesas, otras []string) string {
 		s, u := x.servidor(t.TempDir(), otras)
 		s.o.registros, s.o.mesas = registros, mesas
+		encendidas++
 		go func() { s.guardarRegistros(ctx); hechos <- struct{}{} }()
 		return u
 	}
 	defer func() { // antes de que se borren sus carpetas
 		parar()
-		for range 3 {
+		for range encendidas {
 			<-hechos
 		}
 	}()

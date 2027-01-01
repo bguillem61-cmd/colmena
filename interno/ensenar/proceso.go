@@ -16,6 +16,7 @@ const (
 	saleSinFirma = 3
 	saleNoPuede  = 4 // este ordenador no puede; por qué, en un «error» grave
 	saleFuera    = 5 // la carrera lo ha echado
+	saleNoVale   = 8 // la carrera no es lo que dice ser; por qué, en un «error» grave
 )
 
 // plazoParar es lo que se le da para acabar el lote y entregarlo. Después se le mata, con todo lo que haya abierto. Variable para poder probarlo.

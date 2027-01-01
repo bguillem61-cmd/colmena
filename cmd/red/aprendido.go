@@ -23,6 +23,7 @@ import (
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
 	"colmena/interno/ensenar"
+	"colmena/interno/examenes"
 	"colmena/interno/libro"
 	"colmena/interno/mejoras"
 	"colmena/interno/notas"
@@ -40,7 +41,7 @@ func (s *servidor) abrirAprendido() {
 		return
 	}
 	s.aprendido = mejoras.NuevaCustodia(mejoras.ConfigCustodia{Red: s.o.red, Dir: filepath.Join(s.carpetaRed(), "aprendido"), Cadena: s.cadena, Puerta: s.puerta, Puertas: s.sil.Puertas,
-		HTTP: enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), Traer: s.traer, Bajar: s.bajadas.Fichero, Lista: s.vig.Lista, Permitidas: s.vigenciasPermitidas, Nota: s.notaSinUsar, Notas: s.notasAprobadas, Mesas: s.mesas,
+		HTTP: enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), Traer: s.traer, Bajar: s.bajadas.Fichero, Lista: s.vig.Lista, Permitidas: s.vigenciasPermitidas, Nota: s.notaSinUsar, Notas: s.notasAprobadas, Examinan: s.loQueSeExamina, Mesas: s.mesas,
 		Finales: func(ctx context.Context) map[string]string {
 			m := map[string]string{}
 			for _, f := range ensenar.Finales(ctx, s.carpetaRed()) {
@@ -48,6 +49,19 @@ func (s *servidor) abrirAprendido() {
 			}
 			return m
 		}, Sabe: func(sha string) ([]string, []string) { return ensenar.Aprendido(s.carpetaRed(), sha) }, Registro: s.reg})
+}
+
+// loQueSeExamina son los ficheros que nombran los exámenes abiertos aquí: los tiene que poder bajar quien contesta, y hacen falta después para la mejora o el relevo que salga de ellos.
+func (s *servidor) loQueSeExamina() (l []string) {
+	if s.examenes == nil {
+		return nil
+	}
+	for _, g := range s.examenes.Guardas() {
+		for _, x := range g.Todas() {
+			l = append(l, x.Encargo.Despues, x.Encargo.Antes, x.Encargo.Usa, x.Encargo.DeLaRed)
+		}
+	}
+	return l
 }
 
 func (s *servidor) guardarAprendido(ctx context.Context) error {
@@ -68,20 +82,201 @@ func (s *servidor) vigenciasPermitidas() (l []mejoras.Donde) {
 	return l
 }
 
-// notaSinUsar es la última nota aprobada que dice que mejora lo que usa ahora la red, si todavía no se ha aprobado sumárselo. nil si no hay.
+// notaSinUsar es la nota que dice qué tiene que pasar a usar la red y todavía no usa: la de la aspirante que la ha superado (acciones.ElRelevo) o, si no hay ninguna, la última que dice que mejora ella lo
+// suficiente. nil si no hay.
 func (s *servidor) notaSinUsar(ctx context.Context) (*notas.Aprobada, error) {
+	n, _, err := s.notaDecidida(ctx)
+	return n, err
+}
+
+// notaDecidida dice además desde cuándo se sabe que es esa.
+func (s *servidor) notaDecidida(ctx context.Context) (n *notas.Aprobada, desde int64, err error) {
 	if s.o.red.Perfil.Ensenar.Parte == 0 {
-		return nil, nil
+		return nil, 0, nil
 	}
-	m, _, err := mejoras.Ficha(ctx, s.traer, s.vig.Lista().Ultima())
+	con := acciones.Config{Red: s.o.red, Cadena: s.cadena, Traer: s.traer}
+	s.conLoAprendido(&con)
+	paradas, err := s.vetadas(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	con.Paradas = slices.Collect(maps.Values(paradas))
+	r, noSeSabe := acciones.ElRelevo(ctx, con, s.vig.Lista())
+	if r != nil {
+		n = &r.Nota
+	} else {
+		m, _, err := mejoras.Ficha(ctx, s.traer, s.vig.Lista().Ultima())
+		if err != nil {
+			return nil, 0, err
+		}
+		var noSe error
+		n, err = acciones.NotaDe(ctx, con, func(n notas.Nota) bool {
+			if noSe != nil || n.Mejora < acciones.MinimoMejora(s.o.red.Perfil) || n.Antes != m.Parche.Sigue() {
+				return false
+			}
+			err := s.basta(ctx, n.Semana)
+			if err != nil && !errors.Is(err, acciones.ErrPocaGente) {
+				noSe = err
+			}
+			return err == nil
+		})
+		if noSe != nil {
+			return nil, 0, noSe
+		}
+		if errors.Is(err, acciones.ErrSinNota) {
+			return nil, 0, nil
+		}
+		if err != nil {
+			return nil, 0, err
+		}
+	}
+	otras := map[string]bool{}
+	if s.examenes != nil {
+		for _, g := range s.examenes.Guardas()[1:] {
+			if q, hay := g.De(n.Semana); hay {
+				otras[q.Encargo.Aspirante] = true
+			}
+		}
+	}
+	l, err := s.notasDeAspirantes(ctx, n.Semana)
+	if err != nil {
+		noSeSabe = err
+	}
+	for _, x := range l {
+		otras[x.Aspirante] = true
+	}
+	if desde, err = desdeCuandoSeSabe(n, otras, noSeSabe == nil, s.o.red.Perfil.Dia, func(clave [32]byte) (int64, error) {
+		x, err := s.cadena.Aprobado(ctx, clave)
+		return x.Cuando, err
+	}); err != nil {
+		return nil, 0, err
+	}
+	if ahora, err := s.cadena.Ahora(ctx); err != nil || ahora < desde {
+		return nil, 0, err
+	}
+	return n, desde, nil
+}
+
+// desdeCuandoSeSabe dice cuándo se puede decidir ya con una nota: cuando tienen la suya las aspirantes que se examinaron esa semana, porque puede ganar otra. Se espera 2 DIA, y no más: por una aspirante no se
+// para a la red. cuando es la hora a la que se aprobó cada una; 0 = todavía no.
+func desdeCuandoSeSabe(n *notas.Aprobada, otras map[string]bool, seSabe bool, dia int64, cuando func(clave [32]byte) (int64, error)) (int64, error) {
+	desde, err := cuando(notas.ClaveDe(n.Aspirante, n.Semana))
+	if err != nil {
+		return 0, err
+	}
+	tope := desde + 2*dia
+	for a := range otras {
+		x, err := cuando(notas.ClaveDe(a, n.Semana))
+		if err != nil {
+			return 0, err
+		}
+		if x == 0 {
+			x = tope
+		}
+		desde = max(desde, min(x, tope))
+	}
+	if !seSabe {
+		desde = tope
+	}
+	return desde, nil
+}
+
+// basta dice por qué la nota que sacó esa semana la IA de la red no basta para que cambie sola lo que usa, o nil. Sin ningún puesto aquí no se sabe, y tampoco se firma nada.
+func (s *servidor) basta(ctx context.Context, e uint32) error {
+	if s.gestor == nil {
+		return nil
+	}
+	p := s.gestor.uno()
+	if p == nil {
+		return nil
+	}
+	h, err := p.HistoriaDeEnsenar(ctx, e)
+	if err != nil || h == nil {
+		return err
+	}
+	x, err := p.ParaExaminar(ctx, e, examenes.PlazosDe(s.o.red, e).Abre)
+	if err != nil {
+		return err
+	}
+	if x == nil || examenes.Poca(x.Unidades, h.De) {
+		return acciones.ErrPocaGente
+	}
+	return nil
+}
+
+// conLoAprendido añade a lo que necesita quien decide lo que ya sabe este servidor de lo aprendido.
+func (s *servidor) conLoAprendido(c *acciones.Config) {
+	if s.aprendido == nil {
+		return
+	}
+	c.Mejora, c.Paso, c.DeLaSemana, c.DeAspirantes, c.Suma, c.HuellaDe = s.aprendido.Comprobar, s.pasoComprobado, s.notaDe, s.notasDeAspirantes, s.queSuma, s.huellaDe
+	c.Basta = s.basta
+	c.Atras = func(_ context.Context, carrera, apunte string, f func(string) bool) error {
+		if s.gestor != nil {
+			if p := s.gestor.uno(); p != nil {
+				return p.Atras(carrera, apunte, "", f)
+			}
+		}
+		return errors.New("no hay ningún puesto abierto")
+	}
+}
+
+// notasDeAspirantes son las aprobadas de una semana, por orden de su nombre. Se vuelve a preguntar de vez en cuando.
+func (s *servidor) notasDeAspirantes(ctx context.Context, e uint32) ([]notas.Aprobada, error) {
+	v := &s.vistas
+	v.mu.Lock()
+	x, hay := v.otras[e]
+	v.mu.Unlock()
+	if hay && time.Now().Before(x.hasta) {
+		return x.l, nil
+	}
+	todas, ahora, err := s.anunciadas(ctx)
 	if err != nil {
 		return nil, err
 	}
-	n, err := acciones.NotaDe(ctx, acciones.Config{Red: s.o.red, Cadena: s.cadena, Traer: s.traer, DeLaSemana: s.notaDe}, func(n notas.Nota) bool { return n.Mejora > 0 && n.Antes == m.Parche.Sigue() })
-	if errors.Is(err, acciones.ErrSinNota) {
-		return nil, nil
+	l, err := acciones.NotasDeAspirantes(ctx, acciones.Config{Red: s.o.red, Cadena: s.cadena, Traer: s.traer}, todas, ahora, e)
+	if err != nil {
+		return nil, err
 	}
-	return n, err
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.otras == nil {
+		v.otras = map[uint32]notasDeOtras{}
+	}
+	v.otras[e] = notasDeOtras{l, time.Now().Add(s.cadaNota())}
+	return l, nil
+}
+
+type notasDeOtras struct {
+	l     []notas.Aprobada
+	hasta time.Time
+}
+
+// delFondo son las primeras acciones de la cadena, hasta la que sigue en pie: ya no cambian, y leerlas cuesta una consulta por cada una.
+type delFondo struct {
+	mu         sync.Mutex
+	terminadas []cadena.Anuncio
+}
+
+// anunciadas son todas las acciones del Fondo, y la hora de la cadena.
+func (s *servidor) anunciadas(ctx context.Context) (l []cadena.Anuncio, ahora int64, err error) {
+	if ahora, err = s.cadena.Ahora(ctx); err != nil {
+		return nil, 0, err
+	}
+	f := &s.fondo
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := len(f.terminadas)
+	nuevas, err := s.cadena.Acciones(ctx, n)
+	if err != nil {
+		return nil, 0, err
+	}
+	l = append(slices.Clip(f.terminadas), nuevas...)
+	for n < len(l) && !l[n].EnPie(ahora, s.o.red.Perfil.Dia) {
+		n++
+	}
+	f.terminadas = l[:n]
+	return l, ahora, nil
 }
 
 // notasRegistradas recuerda lo que ya no puede cambiar de las notas que hay en el Registro.
@@ -125,13 +320,20 @@ func (s *servidor) notasAprobadas(ctx context.Context) (l []mejoras.Donde, err e
 			l = append(l, d)
 		}
 	}
-	return l, nil
+	todas, _, err := s.anunciadas(ctx) // y las de las aspirantes, que las dice la propia cadena
+	for _, a := range todas {
+		if d, _, es := mejoras.NotaDeAccion(s.o.red, a.Accion, ahora); es && notas.AspiranteDe(d.Direccion) != "" && a.Estado(ahora, p.Dia) == cadena.AccionHecha {
+			l = append(l, d)
+		}
+	}
+	return l, err
 }
 
 // notasVistas de cada semana. Lo que ya no puede cambiar no se vuelve a preguntar a la cadena, y lo demás, solo de vez en cuando.
 type notasVistas struct {
-	mu sync.Mutex
-	m  map[uint32]notaVista
+	mu    sync.Mutex
+	m     map[uint32]notaVista
+	otras map[uint32]notasDeOtras // las de las aspirantes
 }
 
 type notaVista struct {
@@ -157,8 +359,12 @@ func (s *servidor) notaDe(ctx context.Context, e uint32) (*notas.Aprobada, error
 	if v.m == nil {
 		v.m = map[uint32]notaVista{}
 	}
-	v.m[e] = notaVista{n, firme, time.Now().Add(min(max(time.Duration(p.Dia)*time.Second/96, time.Second), 15*time.Minute))}
+	v.m[e] = notaVista{n, firme, time.Now().Add(s.cadaNota())}
 	return n, nil
+}
+
+func (s *servidor) cadaNota() time.Duration {
+	return min(max(time.Duration(s.o.red.Perfil.Dia)*time.Second/96, time.Second), 15*time.Minute)
 }
 
 // pasoComprobado dice lo que había aprendido una carrera en un paso, según los registros que tiene y ha comprobado este servidor.
@@ -187,7 +393,8 @@ func (s *servidor) paraSeguir(ctx context.Context) (carrera, huella string, paso
 	if p == nil {
 		return "", "", 0, false
 	}
-	if carrera, huella, paso, ok = p.ParaSeguir(ctx); !ok {
+	semana := ensenar.Semana{Genesis: s.o.red.Contratos.Genesis, Dura: s.o.red.Perfil.Epoca()}.De(time.Now().Unix())
+	if carrera, huella, paso, ok = p.ParaSeguir(ctx, uint32(semana)); !ok {
 		return "", "", 0, false
 	}
 	paradas, oficial, err := s.paradas(ctx)
@@ -203,11 +410,7 @@ func (s *servidor) paraSeguir(ctx context.Context) (carrera, huella string, paso
 
 // vetadas son las vigencias que vetaron tres puestos. Si ahora no contesta la cadena, las que se sabían: por un fallo de un momento no se tira lo que aprendió una semana.
 func (s *servidor) vetadas(ctx context.Context) (l map[string]acciones.Vigencia, err error) {
-	ahora, err := s.cadena.Ahora(ctx)
-	var todas []cadena.Anuncio
-	if err == nil {
-		todas, err = s.cadena.Acciones(ctx, 0)
-	}
+	todas, ahora, err := s.anunciadas(ctx)
 	contesta := err == nil
 	l = map[string]acciones.Vigencia{}
 	for _, a := range todas {
@@ -359,7 +562,7 @@ func (s *servidor) rato() time.Duration {
 
 // Los puestos de este servidor pueden firmar sin que nadie las permita una a una las mejoras que lo cumplen todo (acciones.RevisarMejora, con Solo). Y si nadie ha
 // redactado la que toca, la redactan: así lo que aprende la red llega a la IA que contesta aunque no quede nadie que dé órdenes. Es un ajuste del servidor
-// (--mejoras-solas), y en la moneda definitiva viene apagado.
+// (--mejoras-solas), y viene encendido.
 
 // diasMejora son los DIA que hay para reunir las firmas de una mejora que nadie ha pedido. Si no se consigue, empieza otra ronda y le toca antes a otro puesto.
 const diasMejora = 4
@@ -377,6 +580,13 @@ func rondaDe(aprobada, ahora, dia int64) ronda {
 	return ronda{n, empieza, max(dia/4, 3), empieza + diasMejora*dia}
 }
 
+// desde da la misma ronda si no se ha podido proponer nada hasta esa hora: a nadie le ha llegado el turno mientras tanto. Si no, al acabar la espera les llegaría a todos a la vez, y con tres propuestas distintas
+// ninguna junta seis firmas.
+func (r ronda) desde(hora int64) ronda {
+	r.empieza = max(r.empieza, hora)
+	return r
+}
+
 // lesToca son los puestos, contados desde 0, a los que ya les ha llegado el turno, por orden.
 func (r ronda) lesToca(ahora int64) (l []int) {
 	for i := int64(0); i < tipos.NumPuestos && ahora >= r.empieza+i*r.turno; i++ {
@@ -392,7 +602,7 @@ func (g *gestorSillas) solas(ctx context.Context, vistos [tipos.NumPuestos]accio
 	if !g.s.o.mejorasSolas || g.s.aprendido == nil || g.s.o.red.Perfil.Ensenar.Parte == 0 {
 		return nil, nil
 	}
-	n, err := g.s.notaSinUsar(ctx)
+	n, desde, err := g.s.notaDecidida(ctx)
 	if err != nil || n == nil {
 		return nil, err
 	}
@@ -400,12 +610,12 @@ func (g *gestorSillas) solas(ctx context.Context, vistos [tipos.NumPuestos]accio
 	if err != nil {
 		return nil, err
 	}
-	x, err := g.s.cadena.Aprobado(ctx, notas.Clave(n.Semana))
+	x, err := g.s.cadena.Aprobado(ctx, notas.ClaveDe(n.Aspirante, n.Semana))
 	if err != nil || x.Cuando == 0 {
 		return nil, err
 	}
 	dia, numero := g.s.o.red.Perfil.Dia, g.s.vig.Lista().Siguiente()
-	r := rondaDe(x.Cuando, ahora, dia)
+	r := rondaDe(x.Cuando, ahora, dia).desde(desde)
 	if ahora > r.caduca-dia/2 {
 		return nil, nil // ya no da tiempo: en la siguiente
 	}
@@ -481,11 +691,20 @@ func (g *gestorSillas) laDe(ctx context.Context, n *notas.Aprobada, numero int, 
 		return nil, nil // en cuanto lo tenga la puerta
 	}
 	l, donde := s.vig.Lista(), base+"/v1/ficheros"
-	m, err := mejoras.De(ctx, s.traer, l.Ultima(), sabe, donde)
+	var m mejoras.Hecha
+	desde, motivo := l.PrimerTurno(r.caduca), fmt.Sprintf("Lo que aprendió la red hasta la semana %d, según su nota", n.Semana)
+	if n.Aspirante == "" {
+		m, err = mejoras.De(ctx, s.traer, l.Ultima(), sabe, donde)
+	} else if a, e := s.aspirante(ctx, n.Aspirante); e != nil {
+		err = e
+	} else {
+		m, err = mejoras.DeOtra(ctx, s.traer, l.Ultima(), a, sabe, donde)
+		desde, motivo = l.PrimeroDeSemana(desde), fmt.Sprintf("La aspirante %.12s… superó a la IA de la red en la semana %d, según su nota, y pasa a ser la de todos", n.Aspirante, n.Semana)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("no puedo preparar la mejora de la semana %d: %w", n.Semana, err)
 	}
-	v := vigencias.Vigencia{V: 1, Red: strings.ToLower(s.o.red.Contratos.Liquidador), N: numero, Desde: l.PrimerTurno(r.caduca), Trabajos: m.Trabajos}
+	v := vigencias.Vigencia{V: 1, Red: strings.ToLower(s.o.red.Contratos.Liquidador), N: numero, Desde: desde, Trabajos: m.Trabajos}
 	sha := sobre.ID(v.Fichero())
 	m.Ficheros[sha] = v.Fichero()
 	p := m.Modelo.Parche
@@ -497,9 +716,13 @@ func (g *gestorSillas) laDe(ctx context.Context, n *notas.Aprobada, numero int, 
 		}
 	}
 	a := &acciones.Accion{V: 1, Red: v.Red, Vigencia: &acciones.Vigencia{Numero: numero, Sha256: sha, Direccion: donde + "/" + sha},
-		Motivo: fmt.Sprintf("Lo que aprendió la red hasta la semana %d, según su nota", n.Semana), Caduca: time.Unix(r.caduca, 0).UTC()}
+		Motivo: motivo, Caduca: time.Unix(r.caduca, 0).UTC()}
 	g.mejora.escritas[base] = a
-	s.reg.Info("lo que ha aprendido la red puede pasar a ser el modelo de todos", "semana", n.Semana, "vigencia", numero, "mejora_milesimas", n.Mejora, "aprendido", n.Despues, "lo_propone", base)
+	if n.Aspirante != "" {
+		s.reg.Info("una aspirante ha superado a la IA de la red y puede pasar a ser la de todos", "aspirante", n.Aspirante, "semana", n.Semana, "vigencia", numero, "supera_milesimas", n.Supera, "desde_el_turno", desde, "lo_propone", base)
+	} else {
+		s.reg.Info("lo que ha aprendido la red puede pasar a ser el modelo de todos", "semana", n.Semana, "vigencia", numero, "mejora_milesimas", n.Mejora, "aprendido", n.Despues, "lo_propone", base)
+	}
 	return a, nil
 }
 

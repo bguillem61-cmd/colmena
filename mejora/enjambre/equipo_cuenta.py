@@ -38,7 +38,8 @@ from . import mesas as me
 from . import paquetes as pq
 from . import relevo as rl
 from .cadena import Falsa, entero, pide
-from .estado import FUERA, NO_PUEDE, Estado
+from .ejercicios import NoSon
+from .estado import FUERA, NO_PUEDE, NO_VALE, Estado
 from .ventana import SEGUIDAS
 
 PRISA, LIMITE = 60, 85  # segundos que se dan, cuando piden parar, para acabar lo que hay entre manos y para salir del todo
@@ -1008,6 +1009,10 @@ def vigilado(a, correr) -> int:
         print(e.code, file=sys.stderr, flush=True)
         estado.decir("error", texto=str(e.code), grave=True)
         return e.code if type(e.code) is int else 1
+    except NoSon as e:
+        estado.decir("error", texto=str(e), grave=True)
+        print(f"dejo esta carrera: {e}", file=sys.stderr, flush=True)
+        return NO_VALE
     except Exception as e:
         no_puede = isinstance(e, (ImportError, MemoryError)) or "CUDA" in str(e) or "OutOfMemory" in type(e).__name__
         estado.decir("error", texto=f"este ordenador no puede: {e}" if no_puede else f"{type(e).__name__}: {e}", grave=True)

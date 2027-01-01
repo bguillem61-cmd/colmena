@@ -301,7 +301,7 @@ func TestComponerSeNiega(t *testing.T) {
 	if red, s, err = componer(t, "ensayo-cerrado", "--admitidas", cuenta+", "+cuenta); err != nil {
 		t.Fatal(s)
 	}
-	if len(red.CuentasAdmitidas) != 1 || !red.Admite(strings.ToLower(cuenta)) || red.Admite("0x0000000000000000000000000000000000000009") {
+	if len(red.CuentasAdmitidas) != 1 || !red.Admite(strings.ToLower(cuenta)) || red.Admite("0x0000000000000000000000000000000000000f09") {
 		t.Errorf("admitidas: %v", red.CuentasAdmitidas)
 	}
 	// Los que podrán contestar más adelante van ya en la lista, con quién responde de ellos, y son de la empresa.
@@ -618,5 +618,32 @@ func TestLaPaginaSoloOfreceVersionesTerminadas(t *testing.T) {
 	}
 	if i := strings.Index(string(b), "\n  pagina:\n"); i < 0 || !strings.Contains(string(b[i:]), "if: ${{ !contains(github.ref_name, '-') }}") {
 		t.Error("una candidata no debe cambiar la página")
+	}
+}
+
+// La página que va dentro del paquete lleva la misma red que el programa: sin ella se fiaría de la que le diera quien la enseñara, y con una vieja no dejaría entrar a nadie.
+func TestConstruirMiraLaRedDeLaPagina(t *testing.T) {
+	programa(t, "python3")
+	programa(t, "bash")
+	d := t.TempDir()
+	guion, err := os.ReadFile("../herramientas/construir.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	escribir(t, filepath.Join(d, "herramientas/construir.sh"), guion)
+	escribir(t, filepath.Join(d, "herramientas/versiones.json"), map[string]any{"claves": []string{}, "fuentes": []string{}, "contacto": "hola@ejemplo.invalid"})
+	escribir(t, filepath.Join(d, "web/src/textos/legal.ts"), []byte("Titular: Gente de Prueba SL."))
+	escribir(t, filepath.Join(d, "web/dist/assets/app-1.js"), []byte("app"))
+	red := `{"perfil":{"nombre":"definitivo"},"contratos":{"registro":"0x1"},"contestadores":[],"puertas":["https://a.ejemplo"]}`
+	escribir(t, filepath.Join(d, "cmd/red/red.json"), []byte(red))
+	for dentro, bien := range map[string]bool{
+		"null": false, strings.Replace(red, "a.ejemplo", "b.ejemplo", 1): false,
+		red: true, ` {"puertas":["https:\u002f/a.ejemplo"],"contestadores":[],"contratos":{"registro":"0x1"},"perfil":{"nombre":"definitivo"}} `: true, // la misma, escrita de otra forma
+	} {
+		escribir(t, filepath.Join(d, "web/dist/index.html"), []byte(`<html><script id="red" type="application/json">`+dentro+`</script></html>`))
+		s, err := lanzar(d, nil, "bash", "herramientas/construir.sh", "--version", "0.1.0", "--comprobar")
+		if (err == nil) != bien || !bien && !strings.Contains(s, "no lleva dentro esta red") {
+			t.Errorf("con %s: %v %s", dentro, err, s)
+		}
 	}
 }

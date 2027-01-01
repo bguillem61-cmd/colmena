@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"net/http"
 	"os"
@@ -472,14 +473,20 @@ func (a *Asiento) conCredito(ctx context.Context, o *libro.Objeto) error {
 	if a.c.Cadena == nil {
 		return no(http.StatusServiceUnavailable, "sin_cadena", "Este puesto no puede comprobar tu saldo ahora.")
 	}
+	debe := new(big.Int).Add(a.alm.usadoAntes(o.Quien, 1<<32-1), a.alm.valesPendientes(o.Quien))
+	debe.Add(debe, new(big.Int).Mul(big.NewInt(o.Vale.Fichas), libro.WeiPorFicha))
+	if de, _ := ctx.Value(deQuien{}).(string); !a.deVales.deja(de) {
+		if debe.Cmp(a.alm.cargadoVisto(o.Quien, math.MaxInt64)) <= 0 { // lo recargado solo crece: con lo que ya se vio aquí, basta
+			return nil
+		}
+		return no(http.StatusTooManyRequests, "espera", "Este puesto está comprobando demasiados saldos a la vez.").en(5 * time.Second)
+	}
 	c, fin := context.WithTimeout(ctx, a.t.Peticion)
 	defer fin()
 	cargado, err := a.c.Cadena.Cargado(c, o.Quien)
 	if err != nil {
 		return no(http.StatusServiceUnavailable, "sin_cadena", "Este puesto no puede comprobar tu saldo ahora.").en(10 * time.Second)
 	}
-	debe := new(big.Int).Add(a.alm.usadoAntes(o.Quien, 1<<32-1), a.alm.valesPendientes(o.Quien))
-	debe.Add(debe, new(big.Int).Mul(big.NewInt(o.Vale.Fichas), libro.WeiPorFicha))
 	if debe.Cmp(cargado) > 0 {
 		return no(http.StatusPaymentRequired, "sin_saldo", "Esa cuenta no tiene recargado bastante para pagar esa respuesta.")
 	}
@@ -882,7 +889,7 @@ func (a *Asiento) faltanTrabajos(epoca uint32, actual uint64) (n int64, sabe boo
 // pagó. Nunca con más de lo que tienen reservado entre todos: ahí entra también lo que se inventara cualquiera.
 func (a *Asiento) esperados(epoca uint32, actual uint64, caben int64) int64 {
 	h, _ := a.historiaSabida(epoca)
-	if h == nil {
+	if h == nil || epoca == 0 {
 		return 0
 	}
 	x := &a.esperan
@@ -890,7 +897,7 @@ func (a *Asiento) esperados(epoca uint32, actual uint64, caben int64) int64 {
 	defer x.mu.Unlock()
 	if x.epoca != epoca || actual > x.turno { // de un turno al siguiente llegan mezclados los de los dos
 		x.turno, x.epoca = actual, epoca
-		if x.n = a.alm.gastadoPorTodos(epoca - 1); epoca == libro.EpocasHistoria {
+		if x.n = a.alm.gastadoPorTodos(epoca - 1); epoca == libro.EpocasHistoria && !h.Inicial {
 			x.n = a.alm.cuantosFinales(h.Epoca)
 		}
 		x.n = min(x.n, caben/deTodas)
@@ -977,8 +984,15 @@ const reciboCorriente = 40 << 10
 // puntosPagados son los de una cuenta, y los de todas, en la época de la que sale la historia de ese turno. Si todavía no se sabe cuál es, en cualquier otra que conozca este puesto. 0 = no ha cobrado.
 func (a *Asiento) puntosPagados(cuenta common.Address, turno uint64) (suyos, todos int64) {
 	e, _ := a.r.EpocaDeTurno(turno)
-	if e < libro.EpocasHistoria {
-		return 0, 0
+	if e < libro.EpocasHistoria { // la historia con la que nació la red, si la tiene
+		h := a.r.Inicial()
+		if !h.Tiene(cuenta) {
+			return 0, 0
+		}
+		for _, n := range h.Puntos {
+			todos += n
+		}
+		return h.Puntos[cuenta], todos
 	}
 	a.historias.mu.Lock()
 	defer a.historias.mu.Unlock()

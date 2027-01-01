@@ -3,7 +3,7 @@
 
   prueba_contable2.py            (solo la biblioteca de Python, unos segundos)
 """
-import base64, contextlib, hashlib, http.server, io, json, os, pathlib, sys, tempfile, threading, unittest
+import base64, contextlib, hashlib, http.server, io, json, os, pathlib, sys, tempfile, threading, unittest, unittest.mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -549,6 +549,252 @@ class Dinero(unittest.TestCase):
         s.assertEqual((e.i["u"], e.i["raiz"], [x for x in e.texto if x[0] in "cp"]), (0, "0x" + "0" * 64, []))
 
 
+class Aspirante(unittest.TestCase):
+    """Lo que se paga por enseñar a otra IA que supera a la de la red. El primer caso está hecho a mano en el acuerdo, y el programa principal tiene el mismo."""
+    A, B, C, D, E, F = (dirn(0x0A + i) for i in range(6))
+
+    def cuentas(s, cambia=(), presupuesto=10**6, minimo=3):
+        e = Epoca(minimo=minimo)
+        e.c.red["perfil"]["ensenar"] = {"parte": 700, "meta": 10_000}
+        ella = {"id": "a1" * 32, "carrera": "a2" * 32, "ultimo": "a3" * 32, "nota": "a4" * 32, "mejora": 6500, "supera": 7200, "unidades": {s.B: 500, s.D: 2500, s.E: 800, s.F: 200}}
+        otra = s.otra(300, {s.B: 500, s.D: 1000})
+        x = {"carrera": "b1" * 32, "ultimo": "b2" * 32, "nota": "b3" * 32, "mejora": 4000, "unidades": {s.A: 3000, s.B: 2000, s.C: 1000}, "aspirantes": [ella, otra], "historia_e": (1, 2, {s.A: 5000, s.B: 1500, s.D: 1000})}
+        for k, v in dict(cambia).items():
+            if k == "otra":
+                x["aspirantes"][1] = v
+            else:
+                (x if k in ("red", "red_mejora", "historia_e", "ya_pagado") else ella)[{"red": "unidades", "red_mejora": "mejora"}.get(k, k)] = v
+        return e.cuentas(presupuesto=presupuesto, ensenanza=x)
+
+    def otra(s, supera, unidades, id="c1"):
+        return {"id": id * 32, "carrera": "c2" * 32, "ultimo": "c3" * 32, "nota": "c4" * 32, "mejora": supera, "supera": supera, "unidades": unidades}
+
+    def test_el_del_acuerdo(s):
+        e = s.cuentas()
+        s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (231_000, 51_187, 282_187))
+        s.assertEqual(e.texto[1:], [
+            f"n {'b1' * 32} {'b2' * 32} {'b3' * 32} 4000 6000 231000", f"e {s.A} 3000", f"e {s.B} 2000", f"e {s.C} 1000",
+            f"a {'a1' * 32} {'a2' * 32} {'a3' * 32} {'a4' * 32} 6500 4000 1 2 1500 51187", f"x {s.B} 500", f"x {s.D} 1000",
+            f"p {s.A} 0 {17 * 115_500} 0", f"p {s.B} 0 {17 * 77_000 + 290_060} 0", f"p {s.C} 0 {17 * 38_500} 0", f"p {s.D} 0 580119 0"])
+
+    def test_solo_cobra_lo_respaldado(s):
+        """Quien abre la carrera y mete cuentas suyas infladas no se lleva nada de lo de los demás: ni las que nunca cobraron por enseñar, ni la que cobró una vez y ahora dice que ha hecho muchísimo."""
+        paga = lambda e: [x for x in e.texto if x[0] == "p"]
+        de_siempre, infladas = s.cuentas(), s.cuentas({"unidades": {s.B: 500, s.D: 10**9, s.E: 10**9, s.F: 10**9}})
+        s.assertEqual(paga(infladas), paga(de_siempre))
+        s.assertEqual([x for x in infladas.texto if x[0] in "ax"], [f"a {'a1' * 32} {'a2' * 32} {'a3' * 32} {'a4' * 32} 6500 {3 * 10**9 + 500} 1 2 1500 51187", f"x {s.B} 500", f"x {s.D} 1000"])
+        # Las que no cobran sí cuentan para que haya al menos tres enseñándole, igual que antes.
+        s.assertEqual(paga(s.cuentas({"unidades": {s.B: 500, s.D: 2500, s.F: 1}})), paga(de_siempre))
+        s.assertEqual(s.cuentas({"unidades": {s.B: 500, s.D: 2500}, "otra": s.otra(300, {})}).i["u_a"], 0)
+
+    def test_cuanto(s):
+        """Manda lo menor: lo que mejora, lo que le saca a la siguiente o diez puntos; de cada cuenta, lo que enseña o lo que ya le pagaron por enseñar; y lo que queda en la bolsa."""
+        de = lambda **k: s.cuentas(k).i["u_a"]
+        s.assertEqual(de(otra=s.otra(6200, {s.B: 500, s.D: 1000})), 700_000 * 1500 * 3 * 1000 // 400_000_000)
+        s.assertEqual(de(mejora=90_000, supera=95_000), 700_000 * 1500 * 3 * 10_000 // 400_000_000)
+        s.assertEqual(de(historia_e=(1, 2, {s.D: 9000})), 700_000 * 2500 * 3 * 6500 // 400_000_000)  # quien ya enseñaba mucho y aquí pasa un rato no aporta toda su historia
+        s.assertEqual(de(historia_e=(1, 2, {s.B: 10**7, s.D: 10**7}), unidades={s.B: 10**7, s.D: 10**7, s.E: 1}), 469_000)  # lo que sobra de la bolsa: 700.000 − 231.000
+
+    def test_no_cobra(s):
+        """Sin una línea de más: las cuentas son las mismas que si no hubiera aspirante."""
+        nada = {"otra": s.otra(300, {})}
+        sin = s.cuentas({"unidades": {}} | nada).texto
+        s.assertEqual(sin[-1], f"p {s.C} 0 {17 * 38_500} 0")
+        for k in ({"mejora": 0}, {"historia_e": (None, 0, {})}, {"historia_e": (1, 2, {s.A: 5000, s.C: 5000})}, {"unidades": {s.B: 500, s.D: 2500, s.E: 0}}):
+            s.assertEqual(s.cuentas(nada | k).texto, sin, k)
+        s.assertEqual(s.cuentas({"otra": s.otra(7200, {s.B: 500, s.D: 1000})}).texto, sin)  # dos iguales con el mismo respaldo: ninguna
+
+    def test_cual(s):
+        """El caso del acuerdo: una copia sale una décima mejor, pero la respaldan menos. Cobra la original, y entero."""
+        gana = lambda **k: (lambda e: (next((x.split()[1][:2] for x in e.texto if x[0] == "a"), None), e.i["u_a"]))(s.cuentas(k))
+        u = lambda M, r: 700_000 * r * 3 * M // 400_000_000
+        s.assertEqual(c2.respaldadas({s.B: 500, s.D: 2500, s.E: 800, s.F: 200}, {s.A: 5000, s.B: 1500, s.D: 1000}), {s.B: 500, s.D: 1000})
+        s.assertEqual(gana(otra=s.otra(7300, {s.B: 200, s.E: 9000, s.F: 9000})), ("a1", u(6500, 1500)))
+        # Con el mismo respaldo ya cuenta: le saca una décima, y eso es lo que se paga.
+        s.assertEqual(gana(otra=s.otra(7300, {s.B: 500, s.D: 1000, s.F: 1})), ("c1", u(100, 1500)))
+        # Una mala con mucho apoyo no tapa a otra mejor: a la buena se le resta lo que supera la mala, y sigue sacando más.
+        s.assertEqual(gana(otra=s.otra(900, {s.A: 5000, s.B: 1500, s.D: 1000})), ("a1", u(6300, 1500)))
+        # Si sacan lo mismo (aquí, todo lo que queda en la bolsa), la de nombre menor.
+        for i, sale in (("99", "99"), ("d9", "a1")):
+            l = [s.otra(9000, {s.B: 499, s.D: 2500, s.E: 800}, "a1"), s.otra(5000, {s.B: 500, s.D: 2500, s.E: 800}, i)]
+            s.assertEqual([c2.cual_cobra(x, {s.B: 1500, s.D: 1000}, 700_000, 1000, 10_000, 3)[0]["id"][:2] for x in (l, l[::-1])], [sale, sale])
+
+    def test_lo_que_ya_se_pago(s):
+        """Por encima de la IA de la red no se paga dos veces lo mismo, aunque se presente con otro nombre. El primer caso es el del acuerdo: la semana 7 pagó 6.500 por una, y en la 8 otra supera 7.200."""
+        nueva = {"mejora": 7200, "supera": 7200, "otra": s.otra(300, {}), "red": {}, "red_mejora": 0, "ya_pagado": 6500}
+        M = lambda **k: next((int(x.split()[5]) for x in s.cuentas(nueva | k).texto if x[0] == "a"), 0)
+        s.assertEqual((M(), s.cuentas(nueva).i["u_a"]), (700, 700_000 * 1500 * 3 * 700 // 400_000_000))
+        s.assertEqual(M(ya_pagado=0), 7200)
+        # Lo que mejora esa semana la IA de la red la acerca a lo que ya se pagó, y vuelve a haber sitio.
+        s.assertEqual([M(red_mejora=m, mejora=9500) for m in (4000, 6500, 9000)], [4700, 7200, 7200])
+        # Manda lo mayor de las dos cosas, lo ya pagado o lo que supera otra; no se suman.
+        s.assertEqual([M(ya_pagado=ya, otra=s.otra(6200, {s.B: 500, s.D: 1000})) for ya in (3000, 6500)], [1000, 700])
+        # Si no llega a lo ya pagado, las cuentas son las mismas que sin ella.
+        s.assertEqual(s.cuentas(nueva | {"ya_pagado": 7200}).texto, s.cuentas(nueva | {"unidades": {}}).texto)
+
+    def test_sin_carrera_de_la_red(s):
+        """Aunque esa semana nadie enseñara a la IA de la red, o fueran pocos."""
+        for u in ({}, {s.A: 5, s.B: 5}):
+            e = s.cuentas({"red": u})
+            s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (0, 51_187, 51_187), u)
+            s.assertEqual([x for x in e.texto if x[0] == "p"], [f"p {s.B} 0 290060 0", f"p {s.D} 0 580119 0"])
+
+
+class CualCobra(unittest.TestCase):
+    """A qué aspirante se paga sale de las notas aprobadas a tiempo, no de lo que digan las cuentas; y quién ya enseñaba, de las épocas pagadas."""
+    ELLA, OTRA, DE_LA_RED = "a1" * 32, "c3" * 32, "e5" * 32
+
+    def setUp(s):
+        sys.path.append(str(pathlib.Path(__file__).resolve().parents[1] / "mejora"))
+        from premios import nota
+        s.escribir, s.aprobado, s.ficheros = nota.escribir, {}, {}
+        s.red = {"contratos": {"liquidador": LIQ, "registro": "0x1", "genesis": 1000}, "perfil": {"dia": 10}}
+        s.poner(s.ELLA, 6500, 7200)
+        s.poner(s.OTRA, 200, 300)
+
+    def poner(s, ia, mejora, supera, cuando=0, dice=None, e=8):
+        b = s.escribir({"v": 1, "red": LIQ, "semana": e, "carrera": "a2" * 32, "apunte": "a3" * 32, "antes": "", "despues": "d" * 64, "ronda": 9, "examen": "e" * 64, "donde": "https://x", "mejora": mejora,
+                        "aspirante": dice or ia, "supera": supera})
+        i = hashlib.sha256(b).hexdigest()
+        s.ficheros[i], s.aprobado[f"rv1/nota/{ia}/{e}"] = b, (i, cuando or 1000 + (7 * 9 + 30) * 10 - 1, "")
+
+    def hay(s, a=None, faltan=()):
+        """Entre cuáles se elige en unas cuentas que pagan a `a`, {aspirante: lo que supera}, y lo que se avisa. `faltan`: {aspirante: lo que pasa al contar su carrera}."""
+        def fichero(h, donde=""):
+            if h not in s.ficheros:
+                raise OSError("no lo tiene nadie")
+            return s.ficheros[h]
+
+        def cuenta(carrera, ultimo, nota, ia):
+            if ia in faltan:
+                raise faltan[ia]
+            s.assertEqual((carrera, ultimo, nota), ("carrera", "ultimo", "nota") if ia == a else ("a2" * 32, None, s.aprobado[f"rv1/nota/{ia}/8"][0]))
+            return {"unidades": {dirn(7): 5}}
+        cad = type("Cad", (), {"aprobado": lambda _, n: s.aprobado.get(n)})()
+        texto = "rv1/resumen e=8\nn - - - 0 0 0\n" + (f"a {a} carrera ultimo nota 1 2 3 1 4 5\n" if a else "")
+        with contextlib.redirect_stdout(io.StringIO()) as sal:
+            l = c2.las_aspirantes(s.red, cad, "http://puesto", fichero, lambda: {s.ELLA, s.OTRA, s.DE_LA_RED}, texto, 8, lambda e: s.DE_LA_RED, cuenta)
+        return {y["id"]: y["supera"] for y in l}, sal.getvalue()
+
+    def test_las_que_cuentan(s):
+        """Todas las que tienen su nota aprobada a tiempo y superan algo, diga lo que diga quien publica las cuentas."""
+        s.assertEqual(s.hay(s.ELLA), ({s.ELLA: 7200, s.OTRA: 300}, ""))
+        s.assertEqual(s.hay(s.OTRA), ({s.ELLA: 7200, s.OTRA: 300}, ""))
+        s.assertEqual(s.hay("99" * 32)[0], {s.ELLA: 7200, s.OTRA: 300})  # una que no tiene nota: no saldrán las mismas cuentas
+        # No cuentan una nota que llega tarde, una que no supera nada, la de otra escrita en su sitio, ni la de la IA que ya es la de la red.
+        for k in ({"cuando": 1000 + (7 * 9 + 30) * 10}, {"supera": 0, "mejora": 0}, {"dice": s.ELLA}):
+            s.poner(s.OTRA, **{"mejora": 1, "supera": 9000} | k)
+            s.assertEqual(s.hay(s.ELLA)[0], {s.ELLA: 7200}, k)
+        s.poner(s.DE_LA_RED, 9000, 9000)
+        s.assertEqual(s.hay(s.ELLA)[0], {s.ELLA: 7200})
+
+    def test_lo_que_no_se_sabe_se_dice(s):
+        """Sin la nota o sin los registros de otra, no se sabe. Si su carrera no se podía pagar, no cuenta. Y sin los de la que cobra, no se comprueba nada."""
+        from premios import semana
+        for x, dice in ((OSError("no los da nadie"), "no puedo saber"), (semana.NoVale("no sigue la receta"), "no sigue la receta")):
+            l, t = s.hay(s.ELLA, {s.OTRA: x})
+            s.assertEqual(l, {s.ELLA: 7200})
+            s.assertIn(dice, t)
+            with s.assertRaises(type(x)):
+                s.hay(s.ELLA, {s.ELLA: x})
+        del s.ficheros[s.aprobado[f"rv1/nota/{s.OTRA}/8"][0]]
+        l, t = s.hay(s.ELLA)
+        s.assertEqual(l, {s.ELLA: 7200})
+        s.assertIn("no puedo saber", t)
+        # Los puestos pueden cerrar sin pagar por ninguna, para no parar a la red; pero eso se ve.
+        l, t = s.hay()
+        s.assertEqual(l, {})
+        s.assertIn(f"la aspirante {s.ELLA[:12]}… tenía una nota aprobada", t)
+
+    def test_quien_ya_ensenaba(s):
+        """La media de las ocho últimas en las que alguien cobró por enseñar. El ejemplo es el mismo, contado a mano, que en interno/libro/historia_ensenar_test.go."""
+        A, B, C = dirn(0xA), dirn(0xB), dirn(0xC)
+
+        def cuentas(k, por_la_red, u, por_ella=None):
+            l = lambda letra, x: "".join(f"{letra} {c} {n}\n" for c, n in sorted(x.items()))
+            a = f"a {s.ELLA} {'c' * 64} {'c' * 64} {'c' * 64} 1 {sum(por_ella.values())} 0 1 {sum(por_ella.values())} 5\n" + l("x", por_ella) if por_ella else ""
+            return f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} - 0 {sum(por_la_red.values())} {u}\n" + l("e", por_la_red) + a + f"p {A} 0 85 0\n"
+        pag = {k: cuentas(k, *x) for k, x in {0: ({A: 80, B: 7}, 1), 2: ({A: 9000}, 0), 4: ({A: 40}, 1, {B: 100}), 5: ({B: 9000}, 0, {A: 30, B: 50}), 6: ({A: 60, C: 8}, 1, {A: 50}), 7: ({A: 80}, 1, {A: 81}),
+                                              8: ({C: 800}, 1), 9: ({C: 800}, 1), 10: ({C: 800}, 1), 11: ({C: 800}, 1)}.items()}  # la 1 no se pagó
+        pag[3] = f"rv1/resumen e=3 red={LIQ} u=5 uso=0 meta=9 ref=-\np {A} 0 85 0\n"  # en esa red no había parte de enseñar
+        raices = {k: c2.raiz_de(t) for k, t in pag.items()}
+
+        def bajar(u):
+            if (k := int(u.split("/")[-2])) not in pag:
+                raise c2.urllib.error.HTTPError(u, 404, "", {}, None)
+            return pag[k].encode()
+        cad = type("Cad", (), {"raiz": lambda _, e: raices.get(e)})()
+        with unittest.mock.patch.object(c2, "bajar", bajar), contextlib.redirect_stdout(io.StringIO()):
+            de = lambda e: c2.historia_de_ensenar(cad, "http://puesto", e)
+            for e, sale in ((6, (None, 0, {})), (7, (0, 1, {A: 80, B: 7})), (10, (0, 1, {A: 80, B: 7})), (11, (4, 2, {A: 60, B: 53})), (12, (5, 3, {A: 50, B: 52})), (13, (6, 4, {A: 52, B: 39, C: 2})),
+                            (14, (7, 5, {A: 58, B: 31, C: 1})), (15, (8, 6, {A: 48, B: 26, C: 134})), (17, (10, 8, {A: 36, B: 19, C: 301})), (18, (11, 8, {A: 26, B: 18, C: 401})), (30, (11, 8, {A: 26, B: 18, C: 401}))):
+                s.assertEqual(de(e), sale, e)
+            del pag[0]  # se pagó y nadie tiene sus cuentas: mientras haga falta, no se sabe
+            with s.assertRaises(SystemExit) as x:
+                de(17)
+            s.assertIn("no puedo comprobar", str(x.exception))
+            s.assertEqual(de(18)[2][A], 26)
+
+    @contextlib.contextmanager
+    def pagadas(s, semanas, perdidas=()):
+        """Una cadena con esas semanas pagadas, {semana: (milésimas de la IA de la red, las de una aspirante)}, y un puesto que enseña sus cuentas menos las `perdidas`."""
+        pag = {k: f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} - {n} 7 5\ne {dirn(7)} 7\n" + (f"a {s.ELLA} {'c' * 64} {'c' * 64} {'c' * 64} {a} 9 0 1 8 5\n" if a else "") + f"p {dirn(7)} 0 85 0\n"
+               for k, (n, a) in semanas.items()}
+        raices = {k: c2.raiz_de(t) for k, t in pag.items()} | {k: "0x" + "9" * 64 for k in perdidas}
+
+        def bajar(u):
+            if (k := int(u.split("/")[-2])) not in pag:
+                raise c2.urllib.error.HTTPError(u, 404, "", {}, None)
+            return pag[k].encode()
+        with unittest.mock.patch.object(c2, "bajar", bajar), contextlib.redirect_stdout(io.StringIO()):
+            yield type("Cad", (), {"raiz": lambda _, e: raices.get(e), "aprobado": lambda *_: None})()
+
+    def test_lo_ya_pagado_por_encima(s):
+        """Semana a semana y por orden: suma lo que se pagó por una aspirante y resta lo que mejoró la IA de la red, sin bajar de cero. Solo desde que es la misma, y como mucho las 40 de antes."""
+        def ya(e, semanas, manda=lambda w: "", **k):
+            with s.pagadas(semanas, **k) as cad:
+                return c2.ya_pagado(cad, "http://puesto", e, manda)
+        s.assertEqual(ya(8, {7: (0, 6500)}), 6500)  # el del acuerdo
+        pagan = {2: (1000, 0), 3: (0, 6500), 5: (2000, 500), 6: (100, 0), 8: (9000, 300)}  # la 4 y la 7 no se pagaron
+        s.assertEqual([ya(e, pagan) for e in range(2, 10)], [0, 0, 6500, 6500, 5000, 4900, 4900, 300])
+        # Con otra IA en la red se empieza de cero, también si es una que ya estuvo antes.
+        s.assertEqual(ya(8, pagan, lambda w: s.ELLA if w >= 5 else ""), 400)
+        s.assertEqual(ya(8, pagan, lambda w: s.ELLA if w == 4 else ""), 400)
+        s.assertEqual([ya(e, {9: (0, 700), 10: (0, 40)}) for e in (49, 50, 51)], [740, 40, 0])
+        with s.assertRaises(SystemExit) as x:  # de la 4 nadie tiene las cuentas: no se sabe, que no es lo mismo que nada
+            ya(8, pagan, perdidas=(4,))
+        s.assertIn("no puedo comprobar", str(x.exception))
+        s.assertEqual(ya(8, pagan, lambda w: s.ELLA if w >= 5 else "", perdidas=(4,)), 400)  # si no hace falta, no estorba
+
+    def test_llega_a_las_cuentas(s):
+        """De las cuentas publicadas de las semanas de antes salen quién ya enseñaba y lo que ya se pagó por superar a la IA de la red."""
+        s.red["perfil"]["ensenar"] = {"parte": 700, "meta": 10_000}
+        ella = {"id": s.OTRA, "supera": 7200, "mejora": 7200, "unidades": {}}
+        with s.pagadas({1: (0, 0), 7: (0, 6500)}) as cad, unittest.mock.patch.object(c2, "las_aspirantes", lambda *_: [ella]):
+            x = c2.lo_ensenado(s.red, cad, None, "http://puesto", None, "n - - - 0 0 0\n", 8, None, lambda w: "", None, None)
+        s.assertEqual({k: x[k] for k in ("carrera", "aspirantes", "historia_e", "ya_pagado")}, {"carrera": None, "aspirantes": [ella], "historia_e": (1, 1, {dirn(7): 7}), "ya_pagado": 6500})
+
+    def test_en_una_vigencia(s):
+        """El nombre va en el primer trabajo, detrás de todo lo demás. Sin él, la IA es la de red.json, que también puede tener nombre."""
+        t = {"tipo": "intentos", "campana": "1" * 64, "manifiesto": "2" * 64, "factor_mil": 1000}
+        lee = lambda *ts: c2.leer_vigencia(json.dumps({"v": 1, "red": LIQ, "n": 1, "desde": 9, "trabajos": ts}, separators=(",", ":")).encode(), LIQ)
+        s.assertTrue(lee(t) and lee(t | {"aspirante": s.ELLA}) and lee(t | {"aspirante": s.ELLA}, t | {"campana": "3" * 64}))
+        for mal in ((t | {"aspirante": "x"},), (t | {"aspirante": ""},), ({"aspirante": s.ELLA} | t,), (t, t | {"campana": "3" * 64, "aspirante": s.ELLA})):
+            s.assertIsNone(lee(*mal))
+        banco = b'{"id":"ej"}\n'
+        man = b'{"muestreo":{"t_mil":1000}}'
+        h = lambda b: hashlib.sha256(b).hexdigest()
+        camp = json.dumps({"n": 1, "banco": h(banco), "manifiesto": h(man)}).encode()
+        for nace in ("", s.DE_LA_RED):
+            red = {"contratos": {"liquidador": LIQ, "registro": "0x1"}, "perfil": {"dia": 0, "rondas_turno": 1}, "campana": h(camp), "manifiesto": h(man)} | ({"aspirante": nace} if nace else {})
+            f, ap = {h(x): x for x in (banco, man, camp)}, {}
+            for n, ia in ((1, ""), (2, s.ELLA)):
+                v = json.dumps({"v": 1, "red": LIQ, "n": n, "desde": 10 * n, "trabajos": [t | {"campana": h(camp), "manifiesto": h(man)} | ({"aspirante": ia} if ia else {})]}, separators=(",", ":")).encode()
+                f[h(v)], ap[f"rv1/vigencia/{n}"] = v, (h(v), 1, "")
+            cad = type("Cad", (), {"aprobado": lambda _, n: ap.get(n)})()
+            s.assertEqual([(d, l[0].aspirante) for d, l in c2.vigencias(cad, red, lambda x, u="": f[x])], [(0, nace), (10, nace), (20, s.ELLA)])
+
+
 def firmar(clave, texto):
     """personal_sign con una clave de prueba. Lento y sin protección: solo para estas pruebas."""
     m = texto.encode()
@@ -639,6 +885,19 @@ class EnLinea(unittest.TestCase):
             h = c2.historia_para(s.cad, "http://puesto", e)
             s.assertEqual(h["ref"], ref, e)
             s.assertEqual(h["puntos"], {} if ref is None else {dirn(8): 40 + ref, dirn(9): 0})
+
+    def test_la_del_principio(s):
+        """La historia con la que nació la red, en la única forma en que vale. En las cuentas pone «ref=h»."""
+        b = f'{{"v":1,"puntos":{{"{dirn(8)}":40,"{dirn(9)}":7}}}}'.encode()
+        h = c2.historia_inicial(b)
+        s.assertEqual(h, {"ref": "h", "puntos": {dirn(8): 40, dirn(9): 7}})
+        e = Epoca({22: 5}).alta(101, 1).cuentas()
+        s.assertIn(" ref=- ", e.texto[0] + " ")
+        s.assertTrue(e.c.informe(0, 1000, 0, historia=h)["texto"].split("\n")[0].endswith(" ref=h"))
+        for mal in (b + b" ", b.replace(b'"v":1', b'"v":2'), b.replace(b":40", b":0"), b.replace(b":40", b":4.0"), b.replace(b"0x", b"0X"), b'{"v":1,"puntos":{}}', b"[]", b"x",
+                    f'{{"v":1,"puntos":{{"{dirn(9)}":7,"{dirn(8)}":40}}}}'.encode()):
+            with s.assertRaises(SystemExit, msg=mal):
+                c2.historia_inicial(mal)
 
     def test_gastado(s):
         for e, v in ((0, {}), (1, {dirn(6): 1, dirn(7): 0}), (3, {dirn(6): 4, dirn(7): 0}), (9, {dirn(6): 10, dirn(7): 0})):

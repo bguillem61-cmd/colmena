@@ -718,3 +718,48 @@ func TestLaPuertaSoloEnsenaRegistros(t *testing.T) {
 		}
 	}
 }
+
+// Quien hace el cuaderno se lleva los registros con los que se ha comprobado una semana que ya ha acabado: siguen ahí aunque después se borren de su sitio. De una que todavía puede crecer, no; y si nadie se los
+// lleva no queda nada de paso.
+func TestLosRegistrosParaElCuaderno(t *testing.T) {
+	mesa, d := httptest.NewServer(deTresPasos(t, "la buena")), t.TempDir()
+	defer mesa.Close()
+	var visto []int64
+	g := guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Ahora = mesas(mesa.URL), func() time.Time { return time.UnixMilli(3500) }
+		x.Llevarse = func(carpeta string, conf premios.Conf, desde int64) {
+			visto = append(visto, desde)
+			if err := os.Rename(carpeta, filepath.Join(d, conf.ID)); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	g.Paso(t.Context())
+	l := g.Todas()
+	if len(l) != 1 {
+		t.Fatal(l)
+	}
+	hasta := func(n int) string { return l[0].Registros.Cadena[n-1].ID }
+	if _, err := g.Semana(t.Context(), l[0].Conf.ID, hasta(2), 0, 4000); err != nil || len(visto) != 0 {
+		t.Fatalf("la semana no ha acabado, ni la carrera: %v %v", visto, err)
+	}
+	if _, err := g.Semana(t.Context(), l[0].Conf.ID, hasta(3), 4000, 8000); err != nil || len(visto) != 1 || visto[0] != 4000 {
+		t.Fatalf("%v %v", visto, err)
+	}
+	if _, err := g.Semana(t.Context(), l[0].Conf.ID, hasta(3), 6000, 8000); err != nil || len(visto) != 1 {
+		t.Fatalf("se lleva los de un rato en el que no enseñó nadie: %v %v", visto, err)
+	}
+	for _, x := range []string{premios.FAjustes, premios.FBanco, premios.FManifiesto, premios.FApuntes} {
+		if !existe(filepath.Join(d, l[0].Conf.ID, x)) {
+			t.Errorf("no se lleva %s", x)
+		}
+	}
+	if f, _ := filepath.Glob(filepath.Join(d, l[0].Conf.ID, premios.DRespuestas, "*"+premios.Comprimido)); len(f) != 1 {
+		t.Errorf("se lleva %d respuestas de esa semana", len(f))
+	}
+	if q, _ := filepath.Glob(filepath.Join(g.c.Dir, "*", "corte-*")); len(q) != 0 {
+		t.Errorf("quedan carpetas de paso: %q", q)
+	}
+}
+
+func existe(f string) bool { _, err := os.Stat(f); return err == nil }

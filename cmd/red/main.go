@@ -206,8 +206,8 @@ Uso: red ORDEN [opciones]
 		fmt.Fprintf(w, "  %-17s %s\n", k, ordenes[k].ayuda)
 	}
 	fmt.Fprint(w, `
-Opciones comunes: --red FICHERO (otra red.json) y --datos CARPETA.
-Ayuda de una orden: red ORDEN --help
+La mayoría admite --red FICHERO (otra red.json) y --datos CARPETA, pero no todas.
+Ayuda de una orden, con lo que admite: red ORDEN --help
 Salida: 0 si va bien, 1 si algo falla, 2 si la orden está mal escrita.
 `)
 }

@@ -5,6 +5,8 @@
 //   - Un trozo que no se puede descifrar nunca se enseña.
 //   - La pregunta solo se cierra para equipos del mismo responsable que la persona ha aceptado. Si no contestan, se dice: pasar a otro lo
 //     decide ella.
+//   - Entra por una puerta que no es de quien contesta, y la elige este ordenador: si no, él sabría qué se pregunta y también desde dónde. Si
+//     solo queda alguna suya, se avisa antes de mandarla.
 package cliente
 
 import (
@@ -69,8 +71,8 @@ func (f *Fallo) Unwrap() error { return f.Motivo }
 
 // Estado de una pregunta, para enseñarlo mientras se espera.
 type Estado struct {
-	Paso     string // buscando, cola, escribiendo, otro_camino, otro_equipo, sin_pagar
-	Detalle  string // con «sin_pagar»: por qué va sin pagar, lista para enseñar
+	Paso     string // buscando, cola, escribiendo, otro_camino, otro_equipo, sin_pagar, puerta_suya
+	Detalle  string // con «sin_pagar», por qué va sin pagar, y con «puerta_suya», qué va a saber quien contesta: listas para enseñar
 	Segundos int    // con «cola»: lo que falta, aproximado
 	Puesto   int    // con «cola»: 1 = el siguiente
 }
@@ -80,6 +82,7 @@ type Opciones struct {
 	TMil        int    // temperatura en milésimas; 0 = la normal del modelo
 	Responsable string // contestadores.Responsable.ID; vacío = el que eligió la persona o, si no ha elegido, el primero de red.json
 	Avisar      func(Estado)
+	SoloAjenas  bool // no mandarla nunca por una puerta de quien contesta: antes se queda sin respuesta
 	// Pagar, si no es nil, paga la pregunta para ir antes en la cola. Si la puerta no lo admite, la misma
 	// pregunta sigue sin pagar.
 	Pagar *Pagador
@@ -227,13 +230,26 @@ func (c *Cliente) Preguntar(ctx context.Context, mensajes []motor.Mensaje, o Opc
 		if i > 0 {
 			avisar(Estado{Paso: "otro_equipo"})
 		}
-		p := &pregunta{c: c, e: e, o: o, avisar: avisar, cada: cada, por: c.g.PuertasDe(e.Nodo), puertas: map[string]bool{}, atras: c.sospechosas()}
+		ajenas, suyas := c.g.ParaEntrar(e.Nodo)
+		p := &pregunta{c: c, e: e, o: o, avisar: avisar, cada: cada, por: ajenas, puertas: map[string]bool{}, presentado: map[string]bool{}, atras: c.sospechosas()}
 		var err error
 		for p.numeros = 1; ; p.numeros++ {
+			if len(p.por) == 0 { // solo quedan las suyas
+				if o.SoloAjenas || len(suyas) == 0 {
+					err = &Fallo{Motivo: ErrSinConexion, Detalle: fmt.Sprintf("No encuentro ninguna puerta que no sea de «%s», que es quien contesta, y no le mando la pregunta por una suya.", e.Responsable)}
+					break
+				}
+				avisar(Estado{Paso: "puerta_suya", Detalle: fmt.Sprintf("Solo se llega a «%s» por una puerta suya: además de leer tu pregunta, puede saber desde qué conexión a internet la haces.", e.Responsable)})
+				p.por, suyas = suyas, nil
+			}
 			if err = p.cerrar(claro); err != nil {
 				err = &Fallo{Motivo: ErrSinEquipos, Detalle: "La clave de ese ordenador no es válida."}
 			} else if err = p.preparar(ctx); err == nil {
 				err = p.correr(ctx)
+			}
+			if p.sig == 0 && p.texto.Len() == 0 && len(suyas) > 0 && !o.SoloAjenas && ctx.Err() == nil && (errors.Is(err, ErrSinEquipos) || errors.Is(err, ErrSinConexion)) {
+				p.por = nil // por las de otra gente no se llega
+				continue
 			}
 			if !errors.Is(err, errOtroNumero) {
 				break
@@ -308,7 +324,9 @@ type pregunta struct {
 	fichas    int             // las que el equipo dice llevar escritas
 	numeros   int             // cuántos números lleva
 	primera   string          // la primera puerta que ha visto este
-	atras     []string        // las que vieron antes los que salieron mal: van las últimas
+	// a qué puertas se les ha dicho ya quién es el equipo
+	presentado map[string]bool
+	atras      []string // las que vieron antes los que salieron mal: van las últimas
 }
 
 func (p *pregunta) cerrar(claro []byte) error {
@@ -404,9 +422,9 @@ func (c *Cliente) sospechosas() []string {
 	return slices.SortedFunc(maps.Keys(c.malas), func(a, b string) int { return c.malas[a].Compare(c.malas[b]) })
 }
 
-// correr prueba puertas, en el orden que toca a esta pregunta, hasta tener la respuesta entera.
+// correr prueba puertas, por orden, hasta tener la respuesta entera.
 func (p *pregunta) correr(ctx context.Context) error {
-	orden := enlace.Orden(p.id, p.por)
+	orden := slices.Clone(p.por)
 	slices.SortStableFunc(orden, func(a, b string) int { return slices.Index(p.atras, a) - slices.Index(p.atras, b) }) // -1 si no está
 	n := len(orden)
 	avance, llenasDesde := time.Now(), time.Time{}
@@ -530,6 +548,14 @@ func (p *pregunta) entregar(ctx context.Context, u string) error {
 	}
 	_, err := enlace.Pedir(c, p.c.http, http.MethodPost, u+"/v1/preguntas", p.cuerpo, &r, enlace.MaxCuerpo)
 	var f *enlace.Fallo
+	if errors.As(err, &f) && f.Codigo == "equipo_desconocido" && !p.presentado[u] { // se ha anunciado hace un momento y esta aún no lo sabe: se lo dice quien pregunta
+		p.presentado[u] = true
+		if s, hay := p.c.g.Anuncio(p.cuerpo.Nodo); hay {
+			if _, e := enlace.Pedir(c, p.c.http, http.MethodPost, u+"/v1/contestadores", enlace.ConSobre{Sobre: s}, nil, enlace.MaxCuerpo); e == nil {
+				return p.entregar(ctx, u)
+			}
+		}
+	}
 	if errors.As(err, &f) && f.Estado == http.StatusPaymentRequired && p.cuerpo.Paga != nil { // la misma, sin pagar
 		p.cuerpo.Paga = nil
 		p.avisar(Estado{Paso: "sin_pagar", Detalle: f.Detalle})

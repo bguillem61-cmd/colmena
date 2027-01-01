@@ -5,13 +5,15 @@
 //   - La pregunta solo se cifra para equipos del responsable que la persona ha aceptado.
 //   - Un trozo que no se puede descifrar nunca se enseña.
 //   - Si el equipo empezó de nuevo (otra sal), se tira lo leído y se empieza de cero.
+//   - Entra por una puerta que no es de quien contesta, y la elige quien pregunta: si no, él sabría qué se pregunta y también desde dónde.
+//     Por una suya, solo si la persona dice que sí.
 //   - Lo que diga una puerta es solo una pista. Un silencio, un error o un código raro significan «prueba
 //     otra», y sus frases nunca se enseñan: de aquí solo salen motivos, y la página pone las palabras.
 import { aB64, aHex, alAzar, aTexto, deB64, deTexto, sha256Hex } from "./bytes.ts";
 import { cerrar, type Exportador, Flujo } from "./cifrado.ts";
 import { comoFallo, dormir, Fallo, limite } from "./pedir.ts";
 import { eventos } from "./sse.ts";
-import type { Contestador, Mensaje } from "./tipos.ts";
+import type { Contestador, Entrada, Mensaje } from "./tipos.ts";
 
 export interface Peticion {
   mensajes: Mensaje[];
@@ -25,6 +27,7 @@ export interface Resultado {
   fichas: number;
   id: string;
   equipo: Contestador;
+  puerta: string; // por la que ha acabado de llegar
 }
 
 /** Quien firma los pagos. Solo existe dentro del programa: aquí no hay ninguna clave. */
@@ -43,6 +46,8 @@ export interface Avisos {
   pagado?(fichas: number): void;
   /** Se quería pagar, pero la pregunta va sin pagar: el código de la puerta o la frase del propio programa. */
   sinPagar?(codigo: string, delPrograma?: string): void;
+  /** Solo se llega a ese equipo por una puerta suya: además de leer la pregunta, podría saber desde dónde se hace. ¿Se manda? */
+  porLaSuya?(e: Contestador): Promise<boolean>;
 }
 
 export type Estado =
@@ -71,6 +76,7 @@ export type Motivo =
   | "cola_larga"
   | "respuesta_rota" // no se puede descifrar
   | "demasiado_larga" // la conversación no cabe en la IA
+  | "solo_suyas" // solo quedaban puertas de quien contesta, y la persona no ha querido
   | "rechazada"; // el equipo no puede con ella
 
 export class NoContesta extends Error {
@@ -114,6 +120,7 @@ interface Curso {
   colas: Map<string, number>; // tiempo ya dado a cada puerta que dice que hay cola: la que engaña no gasta el de las demás
   tope: number; // la hora a la que se deja de esperar, pase lo que pase
   primera: string; // la primera puerta que ha visto su número
+  presentado: Set<string>; // puertas a las que ya se les ha dicho quién es el equipo
   fin: { fin: string; modelo: string; fichas: number } | null;
 }
 
@@ -171,6 +178,7 @@ async function preparar(p: Peticion, equipo: Contestador, tope: number, avisos: 
     colas: new Map(),
     tope,
     primera: "",
+    presentado: new Set(),
     fin: null,
   };
 }
@@ -197,6 +205,11 @@ async function entregar(puerta: string, c: Curso, avisos: Avisos, para: AbortSig
       return { s: "dentro", espera: 0 };
     }
     const f = await comoFallo(r);
+    if (f.codigo === "equipo_desconocido" && c.equipo.sobre && !c.presentado.has(puerta)) { // se ha anunciado hace un momento y esta aún no lo sabe: se lo dice quien pregunta
+      c.presentado.add(puerta);
+      const y = await fetch(`${puerta}/v1/contestadores`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sobre: c.equipo.sobre }), credentials: "omit", cache: "no-store", signal: l.signal });
+      if (y.ok) return await entregar(puerta, c, avisos, para);
+    }
     if (r.status === 402 && c.gratis !== null) { // no la deja pagar: la misma pregunta, sin pagar
       c.cuerpo = c.gratis;
       c.gratis = null;
@@ -322,32 +335,43 @@ function liquidar(c: Curso, avisos: Avisos, pagador?: Pagador): void {
 
 /**
  * Pregunta y va dando el texto según llega. equipos: los del responsable aceptado, por orden de
- * preferencia. puertas: por orden. Con pagador, la pregunta pasa antes en la cola. Falla con NoContesta
+ * preferencia. puertas: por dónde entrar para cada uno, por orden (porDonde); o unas cuantas para todos, y entonces
+ * el orden sale del número de la pregunta. Con pagador, la pregunta pasa antes en la cola. Falla con NoContesta
  * (con motivo) o AbortError si se para.
  */
 export async function preguntar(
   p: Peticion,
   equipos: Contestador[],
-  puertas: string[],
+  puertas: string[] | ((e: Contestador) => Entrada),
   avisos: Avisos,
   para: AbortSignal,
   pagador?: Pagador,
 ): Promise<Resultado> {
   if (!equipos.length) throw new NoContesta("sin_equipos");
-  if (!puertas.length) throw new NoContesta("sin_conexion");
+  const deTodos = Array.isArray(puertas) ? puertas : null;
+  if (deTodos && !deTodos.length) throw new NoContesta("sin_conexion");
   if (new Set(equipos.map((e) => e.responsable)).size > 1) throw new Error("equipos de varios responsables");
   avisos.estado({ tipo: "buscando" });
   const tope = Date.now() + tiempos.total;
   let huboPuerta = false;
-  for (const [k, equipo] of equipos.entries()) {
-    if (Date.now() > tope) break;
-    if (k > 0) avisos.estado({ tipo: "otro_equipo" });
+  let noQuiso = false;
+  // Primero, a todos los equipos por puertas ajenas; solo después, si la persona quiere, por las de quien contesta.
+  const caminos = deTodos ? equipos.map((equipo) => ({ equipo, por: deTodos, suyas: false })) : (["ajenas", "suyas"] as const).flatMap((cuales) =>
+    equipos.map((equipo) => ({ equipo, por: (puertas as (e: Contestador) => Entrada)(equipo)[cuales], suyas: cuales === "suyas" })).filter((x) => x.por.length));
+  if (!caminos.length) throw new NoContesta("sin_conexion");
+  for (const [k, { equipo, por, suyas }] of caminos.entries()) {
+    if (Date.now() > tope || noQuiso) break;
+    if (suyas && avisos.porLaSuya && !(await avisos.porLaSuya(equipo))) {
+      noQuiso = true;
+      break;
+    }
+    if (k > 0 && !suyas) avisos.estado({ tipo: "otro_equipo" });
     // Si alguien ocupa el número de la pregunta con otra cosa, se cierra con otro. La primera puerta que vio el que ha salido mal es la única que
     // ha podido estropearlo para las demás: la próxima vez va la última.
     for (let numeros = 1; ; numeros++) {
       const c = await preparar(p, equipo, tope, avisos, pagador);
       try {
-        const r = await intentar(c, numeros < MAX_NUMEROS);
+        const r = await intentar(c, por, numeros < MAX_NUMEROS);
         if (r === "otro_numero") {
           sospechosas.delete(c.primera); // y se apunta otra vez al final
           sospechosas.set(c.primera, Date.now());
@@ -360,12 +384,12 @@ export async function preguntar(
       }
     }
   }
-  throw new NoContesta(huboPuerta ? "sin_equipos" : "sin_conexion");
+  throw new NoContesta(noQuiso ? "solo_suyas" : huboPuerta ? "sin_equipos" : "sin_conexion");
 
   /** Una pregunta a un equipo, por todas las puertas. null = ese equipo no contesta. otro: si hace falta, se puede cambiar de número. */
-  async function intentar(c: Curso, otro: boolean): Promise<Resultado | "otro_numero" | null> {
+  async function intentar(c: Curso, por: string[], otro: boolean): Promise<Resultado | "otro_numero" | null> {
     const atras = [...sospechosas].filter(([, ms]) => Date.now() - ms < SOSPECHA).map(([u]) => u);
-    const orden = (await ordenar(c.id, puertas)).sort((a, b) => atras.indexOf(a) - atras.indexOf(b)); // -1 si no está
+    const orden = (deTodos ? await ordenar(c.id, por) : [...por]).sort((a, b) => atras.indexOf(a) - atras.indexOf(b)); // -1 si no está
     const cambia = () => otro && !c.texto && !c.flujo; // no se ha leído nada
     const n = orden.length;
     const ult = new Map<string, { s: Salida; espera: number }>(); // lo último de cada puerta desde el último avance
@@ -388,7 +412,7 @@ export async function preguntar(
       // Ocupada y con parte ya leída: si el equipo le ha dado la respuesta, se lee igual.
       let s: Salida = e.s === "dentro" || e.s === "ocupada" ? await escuchar(puerta, c, n > 1, avisos, para) : e.s;
       huboPuerta ||= s !== "caida";
-      if (s === "terminada") return { ...c.fin!, id: c.id, equipo: c.equipo };
+      if (s === "terminada") return { ...c.fin!, id: c.id, equipo: c.equipo, puerta };
       const nuevo = `${c.sal} ${c.flujo?.siguiente ?? 0}` !== antes;
       if (nuevo || c.enCola > avance) { // esperar turno no es estar parado
         avance = nuevo ? Date.now() : c.enCola;

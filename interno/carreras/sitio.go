@@ -1,10 +1,13 @@
 package carreras
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/rand/v2"
 	"net/http/httptrace"
 	"net/netip"
@@ -14,6 +17,8 @@ import (
 	"time"
 
 	"colmena/interno/premios"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Quién tiene sitio. Cualquiera puede inventarse carreras y enseñarlas: sus ajustes no cuestan nada, y un paso firmado por él mismo, tampoco. Si todas
@@ -23,12 +28,17 @@ import (
 //
 // De las demás solo se guarda la cadena, por si después se examina lo que enseñaron, y pocas; pasada una hora dejan el sitio a otra que lo quiera. Los
 // ejercicios y lo que escribieron los equipos, que es lo que ocupa, solo se bajan de las que tienen su sitio.
+//
+// Las de las aspirantes las puede abrir cualquiera, así que van aparte y nunca quitan sitio a las de la IA de la red. De cada semana se guarda todo de las diez con más trabajo, contando primero el de quienes ya
+// enseñaban a la IA de la red, y de unas cuantas más, la cadena: así una que empieza puede subir. Las cadenas están también en la memoria, y entre las de todas las aspirantes no pasan de un tope.
 
 const (
 	echada     = ".echada-" // en el nombre de una carpeta que se está borrando
 	maxPedidas = 8
-	maxBuenas  = 200
-	maxGastos  = 5000
+	// semanasAjenas son las semanas que pueden estar por pagar o pagadas hace poco, unas diez, y tres más para las que están de paso: por el tope de cada una, es lo que se guarda como mucho de las aspirantes.
+	semanasAjenas = 14
+	maxBuenas     = 200
+	maxGastos     = 5000
 )
 
 // Pide reserva el sitio de una carrera aunque no la abriera un puesto: porque una nota aprobada habla de ella, o porque la nombra una propuesta de cuentas.
@@ -42,25 +52,201 @@ func (g *Guarda) Pide(id string) {
 	g.pedidas = g.pedidas[max(0, len(g.pedidas)-maxPedidas):]
 }
 
+func (g *Guarda) pedida(id string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Contains(g.pedidas, id)
+}
+
 // reservada dice si una carrera tiene su sitio, con la cadena que se conoce.
 func (g *Guarda) reservada(r *premios.Registros) bool {
 	if len(r.Cadena) == 0 {
 		return false
 	}
-	g.mu.Lock()
-	pedida := slices.Contains(g.pedidas, r.Conf.ID)
-	g.mu.Unlock()
+	pedida := g.pedida(r.Conf.ID)
+	if p, si := g.deAspirante(r); si {
+		return pedida || g.entra(r.Conf.ID, p)
+	}
 	return pedida || g.c.Reservada == nil || g.c.Reservada(r)
+}
+
+func (g *Guarda) tieneSitio(id string) bool {
+	k := g.carrera(id)
+	return g.pedida(id) || k != nil && g.reservada(k.registros())
+}
+
+// Peso es cuánto trabajo dice que lleva una carrera de una aspirante, y de qué semana es. Ya es el de cada cuenta que enseñaba antes a la IA de la red.
+type Peso struct {
+	Semana   uint32
+	Ya       map[common.Address]int64
+	Todas    int64
+	SinSaber bool // todavía no se sabe quién enseñaba antes: puede ser de las primeras, y no se tira nada suyo
+}
+
+// pesada es lo último que se supo de una carrera: sumarlo cada vez que se pregunta sería lento.
+type pesada struct {
+	ultimo string
+	cuando time.Time
+	p      Peso
+	si     bool
+}
+
+// deAspirante dice si una carrera no es de la IA de la red, sino de una aspirante, y lo que pesa.
+func (g *Guarda) deAspirante(r *premios.Registros) (Peso, bool) {
+	if g.c.Aspirante == nil || len(r.Cadena) == 0 {
+		return Peso{}, false
+	}
+	g.pesa.Lock()
+	defer g.pesa.Unlock()
+	x, hay := g.pesadas[r.Conf.ID]
+	if hay && !x.p.SinSaber && x.ultimo == r.Ultimo() && g.c.Ahora().Sub(x.cuando) < g.c.Cada { // en cuanto se sepa, que cuente
+		return x.p, x.si
+	}
+	if len(g.pesadas) > 500 {
+		clear(g.pesadas)
+	}
+	x = pesada{ultimo: r.Ultimo(), cuando: g.c.Ahora()}
+	x.p, x.si = g.c.Aspirante(r)
+	g.pesadas[r.Conf.ID] = x
+	return x.p, x.si
+}
+
+// ajena es una carrera de una aspirante al lado de las demás. con es el trabajo de las cuentas que ya enseñaban a la IA de la red y que en ninguna otra de esa semana han hecho más: si el de cada una contara en
+// todas, una sola cuenta con historia llenaría con las suyas todos los sitios.
+type ajena struct {
+	id  string
+	p   Peso
+	con int64
+}
+
+// ajenas son las que se conocen, y esa aunque todavía no esté dentro: primero las que más pesan.
+func (g *Guarda) ajenas(id string, p Peso) []ajena {
+	l := []ajena{}
+	if id != "" {
+		l = append(l, ajena{id, p, 0})
+	}
+	for _, u := range g.Todas() {
+		if q, si := g.deAspirante(u.Registros); si && u.Conf.ID != id {
+			l = append(l, ajena{u.Conf.ID, q, 0})
+		}
+	}
+	type cuenta struct {
+		semana uint32
+		quien  common.Address
+	}
+	donde := map[cuenta]int{} // en cuál ha hecho más cada una
+	for i, x := range l {
+		for d, n := range x.p.Ya {
+			c := cuenta{x.p.Semana, d}
+			if j, hay := donde[c]; !hay || n > l[j].p.Ya[d] || n == l[j].p.Ya[d] && x.id < l[j].id {
+				donde[c] = i
+			}
+		}
+	}
+	for c, i := range donde {
+		l[i].con += l[i].p.Ya[c.quien]
+	}
+	slices.SortFunc(l, func(a, b ajena) int {
+		return cmp.Or(cmp.Compare(b.con, a.con), cmp.Compare(b.p.Todas, a.p.Todas), cmp.Compare(a.id, b.id))
+	})
+	return l
+}
+
+// entra dice si una carrera de una aspirante es de las primeras de su semana.
+func (g *Guarda) entra(id string, p Peso) bool {
+	delante := 0
+	for _, x := range g.ajenas(id, p) {
+		if x.id == id {
+			break
+		}
+		if x.p.Semana == p.Semana {
+			delante++
+		}
+	}
+	return delante < g.l.Ajenas
+}
+
+// DeLaSemana son las carreras que cerraron algún paso entre dos momentos y de las que conviene coger enseguida lo aprendido, y comprobarlas: de la IA de la red, tres; de las aspirantes, las que se guardan enteras,
+// y no más de las que caben en una semana. Las abre cualquiera: si unas pudieran quitar el turno a otras, con tres vacías nadie examinaría a las demás. Primero, las que más pesan: comprobar una puede tardar horas.
+func (g *Guarda) DeLaSemana(desde, hasta int64) (l []Una) {
+	suyas := map[string]Una{}
+	for _, u := range g.Todas() {
+		if !u.Registros.Tiene(desde, hasta) {
+			continue
+		}
+		if p, suya := g.deAspirante(u.Registros); suya && g.entra(u.Conf.ID, p) {
+			suyas[u.Conf.ID] = u
+		} else if !suya && len(l) < 3 {
+			l = append(l, u)
+		}
+	}
+	n := 0
+	for _, x := range g.ajenas("", Peso{}) {
+		if u, es := suyas[x.id]; es && n < g.l.Ajenas {
+			n++
+			l = append(l, u)
+		}
+	}
+	return l
+}
+
+// sitioAjeno es haySitio para la carrera de una aspirante. Las primeras de cada semana tienen el suyo, y la que sea de ellas entra siempre, aunque esté todo lleno: así, le lleguen por el orden que le lleguen, cada
+// puesto acaba con las mismas. Las demás están de paso: al cabo de un rato dejan el sitio a otra. Las que traen trabajo de quien ya enseñaba a la IA de la red no lo dejan por ninguna que no lo traiga.
+func (g *Guarda) sitioAjeno(r *premios.Registros, p Peso) (fuera []*carrera, err error) {
+	if g.pedida(r.Conf.ID) {
+		return nil, nil
+	}
+	type suelta struct {
+		k   *carrera
+		con bool
+	}
+	var l []suelta
+	van, entra, con, todas := map[uint32]int{}, false, false, g.ajenas(r.Conf.ID, p)
+	for _, x := range todas {
+		van[x.p.Semana]++
+		dentro := van[x.p.Semana] <= g.l.Ajenas || g.pedida(x.id)
+		if x.id == r.Conf.ID {
+			entra, con = dentro, x.con > 0 || x.p.SinSaber
+		} else if k := g.carrera(x.id); k != nil && !dentro {
+			l = append(l, suelta{k, x.con > 0 || x.p.SinSaber})
+		}
+	}
+	if len(todas) > semanasAjenas*g.l.Ajenas { // con la red parada mucho tiempo hay más semanas por pagar: entonces se va la que menos pesa de todas
+		for _, x := range slices.Backward(todas) {
+			if k := g.carrera(x.id); k != nil && !g.pedida(x.id) && !x.p.SinSaber {
+				return []*carrera{k}, nil
+			} else if x.id == r.Conf.ID {
+				return nil, errMuchas
+			}
+		}
+	}
+	if len(l) < 3*g.l.Ajenas {
+		return nil, nil
+	}
+	slices.SortFunc(l, func(a, b suelta) int {
+		if a.con != b.con {
+			return cmp.Compare(btoi(a.con), btoi(b.con))
+		}
+		return a.k.visto.Compare(b.k.visto)
+	})
+	if len(l) > 0 && (entra || con && !l[0].con || con == l[0].con && g.c.Ahora().Sub(l[0].k.visto) >= g.c.Dia/24) {
+		return []*carrera{l[0].k}, nil
+	}
+	return nil, errMuchas
 }
 
 // haySitio dice si cabe una carrera nueva y a cuáles hay que echar para que quepa.
 func (g *Guarda) haySitio(r *premios.Registros) (fuera []*carrera, err error) {
+	if p, si := g.deAspirante(r); si {
+		return g.sitioAjeno(r, p)
+	}
 	g.mu.Lock()
 	l := make([]*carrera, 0, len(g.por))
 	for _, k := range g.por {
 		l = append(l, k)
 	}
 	g.mu.Unlock()
+	l = slices.DeleteFunc(l, func(k *carrera) bool { _, si := g.deAspirante(k.registros()); return si })
 	var sueltas []*carrera
 	suyas := 0
 	quien, _, _ := r.Abrio()
@@ -108,13 +294,160 @@ func (g *Guarda) echar(k *carrera, por string) {
 	os.RemoveAll(fuera)
 }
 
-// cabeSuelta: de una carrera sin sitio reservado se guarda la cadena, y hasta un tope.
-func (g *Guarda) cabeSuelta(k *carrera, r *premios.Registros, n int64) error {
-	if g.l.Suelta <= 0 || g.reservada(r) {
+// cabeAjeno es hacerHueco para una carrera de una aspirante: tienen su propio tope, y no quitan nada a nadie.
+func (g *Guarda) cabeAjeno(n int64) error {
+	g.mu.Lock()
+	ocupan, apurada := g.ajeno, g.apurada
+	g.mu.Unlock()
+	if g.l.Ajeno > 0 && ocupan+n > g.l.Ajeno || apurada {
+		return fmt.Errorf("%w: las carreras de aspirantes ya ocupan %d MB, y este servidor no les deja más", errLleno, ocupan>>20)
+	}
+	return g.cabe(n+g.tope()/10, false) // si llenaran hasta el borde, cada poco habría que quitar lo suyo
+}
+
+// conHistoria dice si en una carrera de una aspirante enseña alguien que ya enseñaba a la IA de la red, y que no está enseñando más en otra.
+func (g *Guarda) conHistoria(r *premios.Registros) bool {
+	p, si := g.deAspirante(r)
+	return si && len(p.Ya) > 0 && slices.ContainsFunc(g.ajenas(r.Conf.ID, p), func(x ajena) bool { return x.id == r.Conf.ID && x.con > 0 })
+}
+
+// quitarAjenas hace sitio para n bytes con lo que escribieron los equipos de las aspirantes: primero, los de las que tienen menos trabajo. cuales: de cuáles se puede; nil, de todas, porque es para la IA de la red.
+func (g *Guarda) quitarAjenas(n int64, cuales func(ajena) bool) (algo bool) {
+	for _, x := range slices.Backward(g.ajenas("", Peso{})) {
+		if n <= 0 {
+			break
+		}
+		k := g.carrera(x.id)
+		if k == nil || cuales != nil && !cuales(x) {
+			continue
+		}
+		quitado := g.vaciar(k)
+		if n -= quitado; quitado > 0 {
+			algo = true
+			g.log.Warn("quito lo que escribieron los equipos de una aspirante: hace falta el sitio para otra carrera", "carrera", x.id, "mb", quitado>>20)
+		}
+	}
+	return algo
+}
+
+// vaciar quita de una carrera de una aspirante lo que escribieron los equipos, y los ejercicios, que pueden ocupar tanto como ellos, y dice cuánto era. La cadena se queda.
+func (g *Guarda) vaciar(k *carrera) (quitado int64) {
+	d := filepath.Join(k.dir, premios.DRespuestas)
+	l, _ := os.ReadDir(d)
+	rutas := []string{filepath.Join(k.dir, premios.FBanco)}
+	for _, x := range l {
+		rutas = append(rutas, filepath.Join(d, x.Name()))
+	}
+	for _, r := range rutas {
+		if i, err := os.Stat(r); err == nil && os.Remove(r) == nil {
+			quitado += i.Size()
+		}
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if quitado > 0 {
+		k.tiene = tenido{}
+	}
+	g.ocupa, g.ajeno = g.ocupa-quitado, g.ajeno-quitado
+	return quitado
+}
+
+// topeSuelta son los bytes de cadena que se guardan de una carrera sin sitio reservado. El mismo tienen las de las aspirantes, todas. Las demás, sin tope.
+func (g *Guarda) topeSuelta(r *premios.Registros) int64 {
+	if _, ajena := g.deAspirante(r); g.l.Suelta <= 0 || !ajena && g.reservada(r) {
+		return math.MaxInt64
+	}
+	return g.l.Suelta
+}
+
+// errLarga: de esa carrera ya no se guarda más cadena.
+var errLarga = errors.New("la cadena de esa carrera es demasiado larga para guardarla entera sin que la haya abierto un puesto")
+
+// conCopia dice con cuántos apuntes se queda una cadena que no cabe entera: hasta el último paso del que su mesa guarda copia de lo aprendido. De los demás no lo puede dar nadie cuando ya va por otro, y sin
+// eso no hay examen. Con la misma cadena sale lo mismo en todos los puestos, pregunten cuando pregunten: si cada uno cortara donde le pillase, no habría cinco que pidieran examinar lo mismo.
+func (k *carrera) conCopia(r *premios.Registros) int {
+	var x struct {
+		Ajustes struct {
+			Cada int `json:"copia_cada"`
+		} `json:"ajustes"`
+	}
+	if b, err := os.ReadFile(filepath.Join(k.dir, premios.FAjustes)); err != nil || json.Unmarshal(b, &x) != nil || x.Ajustes.Cada < 1 {
+		x.Ajustes.Cada = 15 // lo de siempre (mejora/enjambre/mesa.py)
+	}
+	n, paso := len(r.Cadena), 0
+	for i, e := range r.Cadena {
+		if e.Paso {
+			if paso++; paso%x.Ajustes.Cada == 0 {
+				n = i + 1
+			}
+		}
+	}
+	return n
+}
+
+func ultimoMs(r *premios.Registros) int64 { return r.Cadena[len(r.Cadena)-1].Ms }
+
+// semanaCerrada dice si ya se han cerrado las cuentas de la semana de una carrera.
+func (g *Guarda) semanaCerrada(r *premios.Registros) bool {
+	l, _ := g.necesidades()
+	return len(l) > 0 && !slices.ContainsFunc(l, func(n Necesidad) bool { return n.Pagada == nil || !n.Pagada(ultimoMs(r)) })
+}
+
+// cabeCadenaAjena es cabeCadena para una de una aspirante. Entre todas tienen su propio tope, firme cuentas este servidor o no: si no caben, se van las que menos pesan, y la que no pesa más que ellas no crece.
+func (g *Guarda) cabeCadenaAjena(k *carrera, r *premios.Registros, n int64) error {
+	if g.l.CadenasAjenas <= 0 {
 		return nil
 	}
-	if i, err := os.Stat(filepath.Join(k.dir, premios.FApuntes)); err == nil && i.Size()+n > g.l.Suelta {
-		return errors.New("la cadena de esa carrera es demasiado larga para guardarla sin que la haya abierto un puesto")
+	g.hueco.Lock()
+	defer g.hueco.Unlock()
+	ocupa := func(k *carrera) int64 {
+		if i, err := os.Stat(filepath.Join(k.dir, premios.FApuntes)); err == nil {
+			return i.Size()
+		}
+		return 0
+	}
+	p, _ := g.deAspirante(r)
+	n += ocupa(k)
+	var detras, cerradas []*carrera
+	pasada, vieja, todas := false, g.semanaCerrada(r), g.ajenas(r.Conf.ID, p)
+	conocida := slices.ContainsFunc(todas, func(x ajena) bool { return x.id == r.Conf.ID && x.con > 0 })
+	for _, x := range todas {
+		y := g.carrera(x.id)
+		if x.id == r.Conf.ID {
+			pasada = true
+			continue
+		} else if y == nil {
+			continue
+		}
+		switch cerrada := g.semanaCerrada(y.registros()); {
+		case cerrada && !vieja && (conocida || x.con == 0 && !x.p.SinSaber): // una inventada no quita las de quien ya enseñaba: con unas cuantas se borraría en todas partes con qué repetir las cuentas de una aspirante
+			cerradas = append(cerradas, y)
+		case cerrada == vieja && pasada && !x.p.SinSaber:
+			detras = append(detras, y)
+		default:
+			n += ocupa(y)
+		}
+	}
+	if n > g.l.CadenasAjenas {
+		return errLleno
+	}
+	// Las de semanas ya cerradas solo se guardan por si alguien quiere repetir las cuentas: son las primeras que se van, y antes las más viejas. Si contaran como las demás, con mucha gente enseñando la de la semana
+	// que empieza, que todavía pesa poco, no podría crecer.
+	slices.SortStableFunc(cerradas, func(a, b *carrera) int { return cmp.Compare(ultimoMs(b.registros()), ultimoMs(a.registros())) })
+	detras = append(detras, cerradas...)
+	for i, y := range detras { // caben las primeras de las que pesan menos; de ahí en adelante, ninguna
+		if n += ocupa(y); n <= g.l.CadenasAjenas {
+			continue
+		}
+		g.mu.Lock()
+		for _, z := range detras[i:] {
+			g.echar(z, "hace falta su memoria para la de otra aspirante")
+			if slices.Contains(cerradas, z) {
+				g.sobran[z.conf.ID] = true // que no se vuelva a bajar en la vuelta siguiente
+			}
+		}
+		g.mu.Unlock()
+		break
 	}
 	return nil
 }
@@ -145,7 +478,17 @@ func (g *Guarda) apuntarBuena(u string) {
 // bajado es lo que se lleva leído de un sitio en una visita, y cuánto de eso no era lo que tenía que ser.
 type bajado struct {
 	red           string // desde qué red contesta: se sabe al conectar, y no se le puede mentir con otro nombre
+	fija          bool   // no es la red, sino la dirección de un puesto
+	aparte        bool   // fuente.aparte
 	total, enVano int64
+}
+
+// cuenta en la que se apunta lo que se baja en balde.
+func (b *bajado) cuenta() string {
+	if b.aparte {
+		return b.red + " aparte"
+	}
+	return b.red
 }
 
 func (b *bajado) oir(ctx context.Context) context.Context {
@@ -163,7 +506,9 @@ func (b *bajado) oir(ctx context.Context) context.Context {
 			p, _ := a.Prefix(n)
 			s = p.String()
 		}
-		b.red = s
+		if !b.fija {
+			b.red = s
+		}
 	}})
 }
 
@@ -218,7 +563,7 @@ func (g *Guarda) aguanta(b *bajado) error {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if x := g.gastos[b.red]; x != nil && g.c.Ahora().Sub(x.desde) < g.c.Dia && x.bytes >= g.l.EnBalde {
+	if x := g.gastos[b.cuenta()]; x != nil && g.c.Ahora().Sub(x.desde) < g.c.Dia && x.bytes >= g.l.EnBalde {
 		return errBasta
 	}
 	return nil
@@ -243,13 +588,13 @@ func (g *Guarda) cargar(base string, b *bajado, reservada bool) {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	x := g.gastos[b.red]
+	x := g.gastos[b.cuenta()]
 	if x == nil || g.c.Ahora().Sub(x.desde) >= g.c.Dia {
 		if len(g.gastos) >= maxGastos {
 			clear(g.gastos)
 		}
 		x = &gasto{desde: g.c.Ahora()}
-		g.gastos[b.red] = x
+		g.gastos[b.cuenta()] = x
 	}
 	x.bytes += n
 }

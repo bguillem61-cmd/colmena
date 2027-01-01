@@ -138,7 +138,7 @@ export function paginaAyudar(raiz: HTMLElement): () => void {
       h("div", { clase: "asuntos" },
         asunto("reloj", a.paraTitulo, h("p", null, a.para)),
         asunto("ordenador", a.necesitasTitulo,
-          h("ul", { clase: "lista" }, h("li", null, a.necesitas[0]), equipo, h("li", null, a.ensenar), menos, h("li", null, a.necesitas[1])), h("p", { clase: "tenue" }, a.necesitasNo)),
+          h("ul", { clase: "lista" }, h("li", null, a.necesitas[0]), equipo, h("li", null, a.ensenar, " ", h("a", { href: "#/ias" }, a.ensenarCual)), menos, h("li", null, a.necesitas[1])), h("p", { clase: "tenue" }, a.necesitasNo)),
         asunto("ojo", a.publicoTitulo, h("p", null, a.publico)),
         asunto("mal", a.quitarTitulo, h("p", null, a.quitar)))),
     descargar,

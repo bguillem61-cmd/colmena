@@ -36,6 +36,9 @@ type ConfigMesa struct {
 	Opcion   string    // con qué opción se elige ese puerto; vacío = --puerto
 	Crear    []string  // opciones de «mesa crear»: si las hay, la carrera la abre esta mesa y no sigue a ninguna
 	Serie    *DeSerie  // lo que hace falta para abrirla sin esas opciones; si está, también la abre esta mesa
+	// CadaSemana: es la mesa de una aspirante, y abre la carrera de cada semana (semanas.go). Con SoloSigue, únicamente si quien la abría se ha ido.
+	CadaSemana, SoloSigue bool
+	YaEsLaDeLaRed         func() bool // la aspirante ha pasado a contestar: sus carreras las abren los puestos, y esta mesa solo las copia. Puede faltar
 
 	Anunciar func(ctx context.Context, carrera string) error // da a conocer la mesa; nil = no se anuncia
 	Cada     time.Duration                                   // cada cuánto se anuncia; 0 = diez minutos
@@ -96,10 +99,15 @@ func LlevarMesa(ctx context.Context, c ConfigMesa) error {
 			c.Registro.Printf("fallo de la mesa: %v; se vuelve a intentar en %s", err, espera)
 			c.Dice(fmt.Sprintf("%s Lo vuelvo a intentar en %s.", mayuscula(err.Error()), enLetra(espera)))
 		}
+		deja := func() {}
+		if c.CadaSemana { // tampoco mientras espera para volver a intentarlo
+			deja = c.guardia()
+		}
 		select {
 		case <-time.After(espera):
 		case <-ctx.Done():
 		}
+		deja()
 	}
 	return ctx.Err()
 }
@@ -152,6 +160,9 @@ func (c ConfigMesa) entorno() []string {
 
 // unaCarrera lleva la que toque: la suya o la de otro.
 func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error {
+	if c.CadaSemana {
+		return c.unaSemana(ctx, python, codigo)
+	}
 	if por := c.disco(discoParaEmpezar); por != "" {
 		return errors.New(por)
 	}
@@ -186,7 +197,13 @@ func (c ConfigMesa) unaCarrera(ctx context.Context, python, codigo string) error
 		if x, err := leerCarpeta(carpeta); err == nil && x.Fin { // la de la otra vez ya acabó: se guarda y se abre otra
 			c.archivar()
 		}
-		if err := c.abrir(ctx, python, codigo, carpeta); err != nil {
+		err := c.abrir(ctx, python, codigo, carpeta)
+		if errors.Is(err, errSinLista) { // desde lo que usa la red, sí se puede
+			c.Dice(mayuscula(err.Error()) + ". Abro una que no la sigue.")
+			c.Serie.Sigue = nil
+			err = c.abrir(ctx, python, codigo, carpeta)
+		}
+		if err != nil {
 			return err
 		}
 		if x, err := leerCarpeta(carpeta); err == nil {

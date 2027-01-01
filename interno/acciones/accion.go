@@ -81,6 +81,9 @@ type Nota struct {
 	Direccion string `json:"direccion"` // dónde está publicada
 }
 
+// Aspirante es de cuál es la nota (interno/aspirantes): lo dice el final de su dirección. Vacío si es de la IA de la red.
+func (n Nota) Aspirante() string { return notas.AspiranteDe(n.Direccion) }
+
 // Aprobada es lo mismo como lo entiende interno/versiones.
 func (v Version) Aprobada() versiones.Aprobada {
 	return versiones.Aprobada{N: v.Numero, Sha256: v.Sha256, Direccion: v.Direccion}
@@ -199,7 +202,7 @@ func (a Accion) llamada(red perfil.Red) (destino common.Address, datos []byte, e
 	case a.Version != nil:
 		err = aprobar(versiones.Clave(a.Version.Numero), a.Version.Sha256, a.Version.Direccion)
 	case a.Nota != nil:
-		err = aprobar(notas.Clave(a.Nota.Semana), a.Nota.Sha256, a.Nota.Direccion)
+		err = aprobar(notas.ClaveDe(a.Nota.Aspirante(), a.Nota.Semana), a.Nota.Sha256, a.Nota.Direccion)
 	case a.Puesto != nil:
 		destino, datos = common.HexToAddress(k.Liquidador), cadena.DatosDeNombrar(a.Puesto.Numero-1, common.HexToAddress(a.Puesto.Sale), common.HexToAddress(a.Puesto.Entra))
 	default:
@@ -253,6 +256,7 @@ func Describir(red perfil.Red, a cadena.Accion) string {
 	}
 	if x := es(k.Registro, "Registro", "aprobar"); x != nil {
 		sha, donde := hex.EncodeToString(bytes32(x[1])), unaLinea(x[2].(string))
+		aspirante := notas.AspiranteDe(donde)
 		for n := 1; n <= 5000; n++ {
 			switch x[0].([32]byte) {
 			case vigencias.Clave(n):
@@ -261,6 +265,9 @@ func Describir(red perfil.Red, a cadena.Accion) string {
 				return fmt.Sprintf("Aprueba la versión nº %d del programa: se ofrecerá a todos los ordenadores, y nadie la instala sin pulsar. Su ficha está en %s y su sha256 es %s.", n, donde, sha)
 			case notas.Clave(uint32(n - 1)):
 				return fmt.Sprintf("Aprueba la nota de la semana %d: cuánto ha mejorado el modelo y en qué carrera se le enseñó. De ella sale cuánto se crea esa semana por enseñar. Está en %s y su sha256 es %s.", n-1, donde, sha)
+			}
+			if aspirante != "" && x[0].([32]byte) == notas.ClaveDe(aspirante, uint32(n-1)) {
+				return fmt.Sprintf("Aprueba la nota de la semana %d de la aspirante %.12s…: cuánto ha mejorado y cuánto supera a la IA de la red. Está en %s y su sha256 es %s.", n-1, aspirante, donde, sha)
 			}
 		}
 		return fmt.Sprintf("Aprueba en el Registro algo que este programa no conoce (%x). Su fichero está en %s y su sha256 es %s.", x[0], donde, sha)

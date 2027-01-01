@@ -82,16 +82,13 @@ func (p *Puerta) postSillas(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// estadoPuestos es la parte de la página Estado que dice quién aprueba los pagos. empresa: lo ocupa una
-// cuenta de la empresa o uno de los nueve titulares iniciales, que también son suyos. ajenos es el número
-// que decide quién manda: con 4 la empresa no puede pagar sola, con 7 no puede ni frenar.
+// estadoPuestos es la parte de la página Estado que dice quién aprueba los pagos. empresa: lo ocupa una de las
+// cuentas de la empresa que declara red.json. Los nueve primeros no lo son por ser los primeros: pueden haber salido
+// de un sorteo. ajenos es el número que decide quién manda: con 4 la empresa no puede pagar sola, con 7 no puede ni frenar.
 func (p *Puerta) estadoPuestos() (l []map[string]any, ajenos int) {
 	empresa := map[string]bool{}
 	for _, x := range p.c.Red.CuentasEmpresa {
 		empresa[strings.ToLower(x)] = true
-	}
-	for _, x := range p.c.Red.Puestos {
-		empresa[strings.ToLower(x.Dir)] = true
 	}
 	plazos, hay := p.sil.Plazos()
 	h := p.sil.Historia()

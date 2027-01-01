@@ -9,6 +9,7 @@ import { local } from "./local.ts";
 import { esPrueba } from "./moneda.ts";
 import { paginaAyudar } from "./paginas/ayudar.ts";
 import { paginaEstado } from "./paginas/estado.ts";
+import { paginaIas } from "./paginas/ias.ts";
 import { paginaMoneda } from "./paginas/moneda.ts";
 import { paginaOrdenador } from "./paginas/ordenador.ts";
 import { paginaPreguntar } from "./paginas/preguntar.ts";
@@ -27,6 +28,7 @@ const paginas: Partial<Record<Pagina, (raiz: HTMLElement) => () => void>> = {
   ayudar: paginaAyudar,
   estado: paginaEstado,
   moneda: paginaMoneda,
+  ias: paginaIas,
   como: paginaComo,
   empresas: paginaEmpresas,
   comprobar: paginaComprobar,
@@ -39,7 +41,7 @@ const paginas: Partial<Record<Pagina, (raiz: HTMLElement) => () => void>> = {
 const inicial: Pagina = local ? "ordenador" : "preguntar";
 type Nombre = keyof typeof t.paginas;
 const principales: Nombre[] = local ? ["ordenador", "preguntar", "estado", "moneda"] : ["preguntar", "ayudar", "estado", "moneda"];
-const segundas: Nombre[] = ["como", "empresas", "comprobar"];
+const segundas: Nombre[] = ["ias", "como", "empresas", "comprobar"];
 const legales: Nombre[] = ["privacidad", "aviso", "condiciones"];
 
 const cabeza = document.getElementById("cabeza")!;

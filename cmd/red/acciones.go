@@ -18,6 +18,7 @@ import (
 	"colmena/interno/acciones"
 	"colmena/interno/cadena"
 	"colmena/interno/cuidador"
+	"colmena/interno/notas"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/tipos"
 	"colmena/interno/versiones"
@@ -59,17 +60,15 @@ func (g *gestorSillas) nuevaMesa(i int, k llaveSilla, datos string) *acciones.Me
 		NoFirma: func(id, que string, porque error) {
 			g.s.reg.Warn(fmt.Sprintf("el puesto %d todavía no firma una decisión; lo vuelve a intentar solo", i+1), "decision", que, "porque", porque, "id", id)
 		}}
-	if q := g.s.aprendido; q != nil { // y de lo aprendido, lo mismo
-		c.Mejora, c.Paso, c.DeLaSemana, c.Suma, c.HuellaDe = q.Comprobar, g.s.pasoComprobado, g.s.notaDe, g.s.queSuma, g.s.huellaDe
-		c.Atras = func(_ context.Context, carrera, apunte string, f func(string) bool) error {
-			if p := g.uno(); p != nil {
-				return p.Atras(carrera, apunte, "", f)
-			}
-			return errors.New("no hay ningún puesto abierto")
-		}
-	}
+	g.s.conLoAprendido(&c)
 	if g.s.examenes != nil {
 		c.NotaSola = g.esLaNotaQueToca
+		c.NoPuede = func(n notas.Nota) error {
+			if n.Aspirante == "" || g.registros() == nil { // lo de la IA de la red tiene que caber en todos
+				return nil
+			}
+			return g.registros().NoCabe(n.Carrera)
+		}
 	}
 	if q := g.s.custodia; q != nil { // de una versión, lo que ha conseguido su propia puerta: así no se baja todo otra vez por cada puesto
 		c.Traer, c.Hay = q.Traer(c.Traer), q.Hay

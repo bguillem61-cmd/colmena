@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -47,8 +48,16 @@ func Abrir(ctx context.Context, red perfil.Red, clave *ecdsa.PrivateKey) (Cadena
 	return c, nil
 }
 
+// variableAccesos cambia los puntos de acceso a la cadena de este programa, separados por comas. Los de red.json son de empresas, que un día los cierran o los cobran: cuando fallan más de la mitad, ningún puesto puede
+// pagar ni parar nada, y una versión nueva del programa también se aprueba por la cadena. Así cada uno pone otros sin esperar a nadie. No salen de este ordenador, porque pueden llevar una clave.
+const variableAccesos = "RED_ACCESOS"
+
 func abrir(ctx context.Context, red perfil.Red, clave *ecdsa.PrivateKey) (*Cliente, error) {
-	g, err := nuevoGrupo(red.RPC, red.CadenaID)
+	accesos := red.RPC
+	if mios := os.Getenv(variableAccesos); mios != "" {
+		accesos = strings.Split(mios, ",")
+	}
+	g, err := nuevoGrupo(accesos, red.CadenaID)
 	if err != nil {
 		return nil, err
 	}
@@ -285,6 +294,48 @@ func (c *Cliente) Presupuesto(ctx context.Context, e uint32) (*big.Int, error) {
 		return new(big.Int), nil // se saltó: el contrato solo admite épocas posteriores a la última pagada
 	}
 	return PresupuestoDe(antes, e), nil
+}
+
+// Creado sale de restar: lo que había creado antes de pagar la siguiente, menos lo que había antes de pagar esta.
+func (c *Cliente) Creado(ctx context.Context, e uint32) (*big.Int, error) {
+	b, err := c.g.ultimo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	prox, err := leer[uint32](ctx, c, b, cMoneda, "proximaEpoca")
+	if err != nil {
+		return nil, err
+	}
+	pagada := func(e uint32) (bool, error) {
+		raiz, err := leer[[32]byte](ctx, c, b, cCaja, "epocas", e)
+		return raiz != [32]byte{}, err
+	}
+	if si, err := pagada(e); err != nil || !si {
+		return new(big.Int), err
+	}
+	antes, err := leer[*big.Int](ctx, c, b, cMoneda, "acunadoAntes", e)
+	if err != nil {
+		return nil, err
+	}
+	for x := e + 1; x < prox; x++ {
+		if si, err := pagada(x); err != nil {
+			return nil, err
+		} else if si {
+			luego, err := leer[*big.Int](ctx, c, b, cMoneda, "acunadoAntes", x)
+			return unidades(antes, luego), err
+		}
+	}
+	ahora, err := leer[*big.Int](ctx, c, b, cMoneda, "acunado")
+	return unidades(antes, ahora), err
+}
+
+// unidades de 20 wei creadas entre un momento y otro.
+func unidades(antes, luego *big.Int) *big.Int {
+	if luego == nil {
+		return nil
+	}
+	r := new(big.Int).Sub(luego, antes)
+	return r.Quo(r, big.NewInt(20))
 }
 
 func (c *Cliente) ProximaEpoca(ctx context.Context) (uint32, error) {

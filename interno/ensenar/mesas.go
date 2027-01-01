@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/cadena"
 	"colmena/interno/premios"
 	"colmena/interno/puerta/enlace"
@@ -43,11 +44,14 @@ type Buscador struct {
 	SoloPaga bool                                                  // las que no se pagan, como si no estuvieran
 	EsPuesto func(cuenta string) bool                              // si una cuenta ocupa uno de los nueve puestos: a sus mesas se les pregunta antes. nil = no se sabe
 	Vive     func(Mesa) bool                                       // si a la semana de una carrera le queda tiempo; nil = no se sabe
+	Cual     func() Ensenada                                       // a qué IA se enseña ahora; nil = a la de siempre. Las carreras de las demás, como si no estuvieran
+	Red      string                                                // la de este ordenador, por su contrato liquidador: en una carrera abierta para otra no se entra. Vacío = no se mira
 
 	http     *http.Client
 	unaVez   sync.Once
 	ojo      sync.Mutex
 	primeros map[string]primero // quién abrió cada carrera, ya comprobado
+	malas    map[string]bool    // carreras que no eran lo que decían: no se vuelve a ellas
 	registro struct {
 		mu     sync.Mutex
 		cuando time.Time
@@ -55,14 +59,48 @@ type Buscador struct {
 	}
 }
 
+// Ensenada es la IA a la que se enseña: la de la red, que puede cambiar de una semana a otra, o una aspirante que ha elegido la persona.
+type Ensenada struct {
+	Aspirante string           // su nombre (interno/aspirantes); vacío = la de siempre, que no lo lleva en sus carreras
+	Fichero   []byte           // el de la aspirante: con él mira quien entra en una carrera que sus ejercicios sean los que tocan
+	Modelo    tipos.Manifiesto // el modelo que hay que bajar
+	Pide      aspirantes.Pide
+}
+
+func (b *Buscador) cual() (e Ensenada) {
+	if b.Cual != nil {
+		e = b.Cual()
+	}
+	return e
+}
+
+// Descartar una carrera que no es lo que dice ser.
+func (b *Buscador) Descartar(carrera string) {
+	b.ojo.Lock()
+	defer b.ojo.Unlock()
+	if b.malas == nil {
+		b.malas = map[string]bool{}
+	}
+	b.malas[carrera] = true
+}
+
+func (b *Buscador) mala(carrera string) bool {
+	b.ojo.Lock()
+	defer b.ojo.Unlock()
+	return b.malas[carrera]
+}
+
 // Mesa que ha contestado.
 type Mesa struct {
 	URL        string
 	Carrera    string
+	Aspirante  string // a cuál se enseña en ella; vacío = la IA de siempre
+	Red        string // para cuál se abrió; vacío = no lo dice
 	Nombre     string
 	Manifiesto string // sha256
 	Formato    string // q4 o fp8
 	Receta     string // sha256 de sus ajustes, sin lo que cambia de una semana a otra
+	Reglas     string // y de los que tienen que ser iguales para cualquier IA (premios.Conf)
 	ParteDe    string // sha256 de lo ya aprendido de lo que partió; vacío, de cero
 	SigueA     string // la carrera a la que sigue, si no parte de lo que usa la red
 	Huella     string // la de los números con los que empezó
@@ -86,6 +124,9 @@ type primero struct {
 	abre  string
 	abrio int64
 }
+
+// errOtraRed: la carrera de esa mesa se abrió para otra red. Quien la conoce de antes no tiene por qué saberlo.
+var errOtraRed = errors.New("esa carrera es de otra red: lo que hagas en ella no se cobra en la tuya")
 
 // ErrNinguna: nadie contesta, o no hay ninguna carrera en marcha.
 var ErrNinguna = errors.New("ahora no encuentro ninguna carrera en marcha")
@@ -137,12 +178,21 @@ func (b *Buscador) buscar(ctx context.Context, aqui ...Mesa) ([]Mesa, tipos.Mani
 	}
 	l, man, err := b.elegir(ctx, slices.Concat(hay, aqui))
 	if errors.Is(err, ErrNinguna) && len(hay) == 0 && len(fallos) > 0 { // no es que no haya: no contestan
+		if len(b.Fijas) > 0 && errors.Is(fallos[0], errOtraRed) {
+			return nil, man, &Averia{Texto: "La mesa que has dicho lleva una carrera de otra red: lo que hagas en ella no se cobra en la tuya.", Causa: fallos[0]}
+		}
 		if len(b.Fijas) > 0 {
 			return nil, man, &Averia{Texto: "La mesa que has dicho no contesta. Lo vuelvo a intentar.", Causa: fallos[0]}
 		}
 		return nil, man, &Averia{Texto: "Las mesas que conozco no contestan ahora mismo. Lo vuelvo a intentar.", Causa: fallos[0]}
 	}
 	return l, man, err
+}
+
+// EnMarcha son las mesas que contestan ahora con una carrera sin acabar, enseñen a la IA que enseñen.
+func (b *Buscador) EnMarcha(ctx context.Context) []Mesa {
+	l, _ := b.preguntar(ctx, 0, b.Conocidas(ctx))
+	return slices.DeleteFunc(l, func(m Mesa) bool { return m.Fin || m.Perdida || m.Hasta > 0 && time.Now().UnixMilli() > m.Hasta })
 }
 
 // Conocidas son todas las direcciones de mesas de las que se sabe algo, estén o no en marcha.
@@ -158,8 +208,8 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 	for _, m := range hay {
 		todas[m.Carrera] = append(todas[m.Carrera], m)
 	}
-	por := map[string][]Mesa{}
-	otroModelo, otroFormato := false, false
+	por, cual := map[string][]Mesa{}, b.cual().Aspirante
+	otroModelo, otroFormato, otraIA := false, false, ""
 	mans := map[string]tipos.Manifiesto{}
 	puesto := func(cuenta string) bool { return cuenta != "" && b.EsPuesto != nil && b.EsPuesto(cuenta) }
 	tope := 0 // los pasos que lleva, de las que se pagan, la que más
@@ -176,6 +226,13 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 		for _, m := range l {
 			m.Abre, m.Abrio, m.Dados = abre, abrio, dados
 			if m.Fin || m.Perdida || !m.copia && m.Hasta > 0 && time.Now().UnixMilli() > m.Hasta { // acabó a su hora, lo diga o no
+				continue
+			}
+			if b.mala(m.Carrera) {
+				continue
+			}
+			if m.Aspirante != cual {
+				otraIA = cmp.Or(m.Aspirante, "la de siempre")
 				continue
 			}
 			if b.Paga != nil {
@@ -224,6 +281,8 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 		return nil, tipos.Manifiesto{}, &Averia{Texto: "La carrera que hay enseña a un modelo que esta versión del programa no conoce. Actualiza el programa."}
 	case otroFormato:
 		return nil, tipos.Manifiesto{}, &Averia{Texto: "La carrera que hay ahora es solo para máquinas grandes. Espero a la siguiente."}
+	case otraIA != "" && len(b.Fijas) > 0:
+		return nil, tipos.Manifiesto{}, &Averia{Texto: fmt.Sprintf("En la mesa que has dicho se enseña a otra IA (%.12s). Para enseñar a esa, dila con --a.", otraIA)}
 	}
 	return nil, tipos.Manifiesto{}, ErrNinguna
 }
@@ -332,6 +391,9 @@ func (b *Buscador) comoVa(ctx context.Context, u string) (Mesa, error) {
 	}
 	if err := m.leer(x); err != nil {
 		return m, err
+	}
+	if b.Red != "" && (premios.Conf{Red: m.Red}).DeOtra(b.Red) {
+		return m, errOtraRed
 	}
 	if x, err = b.traer(ctx, u+"/estado?c="+m.Carrera, 16<<20); err != nil {
 		return m, err
@@ -447,7 +509,7 @@ func (m *Mesa) leer(x []byte) error {
 		return err
 	}
 	m.Carrera, m.Nombre, m.Manifiesto, m.Formato, m.Receta, m.ParteDe = conf.ID, frase(conf.Nombre), conf.Manifiesto, c.Ajustes.Formato, conf.Receta, conf.ParteDe
-	m.SigueA, m.Huella = conf.SigueA, conf.Huella
+	m.SigueA, m.Huella, m.Aspirante, m.Reglas, m.Red = conf.SigueA, conf.Huella, conf.Aspirante, conf.Reglas, conf.Red
 	m.Primera, m.Desde, m.Hasta = strings.ToLower(c.Relevo.Primera), c.Relevo.Desde, c.Relevo.Hasta
 	return nil
 }

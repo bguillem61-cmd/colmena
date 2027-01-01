@@ -53,11 +53,19 @@ func (m *medida) intentos(n int) time.Duration {
 }
 
 func (m *medida) repaso(fichas int) time.Duration {
-	f := max(m.Repaso, m.Ficha) // repetir la cuenta de una ficha cuesta al menos lo que escribirla
-	if m.Repaso == 0 {
-		f = m.Ficha * 3 / 2
+	if m.Repaso == 0 { // sin haber hecho ninguno se cuenta de más, para no quitar sitio a lo propio
+		return m.repasoCon(m.Ficha*3/2, fichas)
 	}
-	return m.Entrada + time.Duration(float64(f)*float64(fichas+1)*1.15)
+	return m.repasoJusto(fichas)
+}
+
+// repasoJusto es lo mismo sin contar de más, para cuando el tiempo sobra: la medida solo se corrige repasando.
+func (m *medida) repasoJusto(fichas int) time.Duration {
+	return m.repasoCon(max(m.Repaso, m.Ficha), fichas) // repetir la cuenta de una ficha cuesta al menos lo que escribirla
+}
+
+func (m *medida) repasoCon(ficha time.Duration, fichas int) time.Duration {
+	return m.Entrada + time.Duration(float64(ficha)*float64(fichas+1)*1.15)
 }
 
 // hueco es una tarea del turno: un ejercicio con todos sus intentos.

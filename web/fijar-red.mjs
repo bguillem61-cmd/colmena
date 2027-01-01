@@ -21,7 +21,6 @@ export function comprobarRed(red) {
   if (!["ensayo-publico", "definitivo"].includes(r.perfil.nombre)) throw new Error("esa red es una simulación o una prueba cerrada: no se publica");
   if (red.cuentas_admitidas?.length) throw new Error("esa red solo admite a unas cuentas: no se publica");
   if (!r.puertas.length || r.puertas.length !== red.puertas.length || r.puertas.some((u) => !u.startsWith("https://"))) throw new Error("todas las puertas deben empezar por https:// y no repetirse");
-  if (!r.contestadores.length) throw new Error("no hay ningún equipo que conteste preguntas");
   if (r.contestadores.length !== red.contestadores.length || r.contestadores.some((c) => deB64(c.clave_x).length !== 32)) throw new Error("a algún equipo que contesta le falta la clave");
   if (r.contestadores.some((c) => !c.responsable.trim() || !c.contacto.trim() || !c.pais.trim())) throw new Error("falta decir quién responde de algún equipo que contesta, su contacto o su país");
   return r;
@@ -48,7 +47,9 @@ export function fijar(dist, red) {
   // Otra versión: si no, los navegadores guardarían para abrir sin conexión la página de antes.
   const sw = readFileSync(join(dist, "sw.js"), "utf8");
   writeFileSync(join(dist, "sw.js"), sw.replace(/(?<=VERSION = ")[0-9a-f]{16}/, (v) => createHash("sha256").update(v + texto).digest("hex").slice(0, 16)));
-  return `red puesta dentro de la página: ${r.puertas.length} puertas y ${r.contestadores.length} equipos que contestan, de ${[...new Set(r.contestadores.map((c) => c.responsable))].join(", ")}`;
+  // Sin ninguno puesto a dedo, quien pregunta elige entre los que se ofrezcan.
+  const quienes = r.contestadores.length ? `, de ${[...new Set(r.contestadores.map((c) => c.responsable))].join(", ")}` : ": elige quien pregunta";
+  return `red puesta dentro de la página: ${r.puertas.length} puertas y ${r.contestadores.length} equipos que contestan${quienes}`;
 }
 
 if (process.argv[1]?.endsWith("fijar-red.mjs")) {

@@ -1,5 +1,5 @@
-// Paquete guarda: conserva en un ordenador cualquiera las cuentas de todas las épocas pagadas. De ellas sale quién repasa y
-// lo que ha gastado cada cuenta: si los nueve puestos las pierden, basta con que una persona las tenga para que la red siga.
+// Paquete guarda: conserva en un ordenador cualquiera las cuentas de todas las épocas pagadas, y las que ya están publicadas. De ellas sale quién
+// repasa y lo que ha gastado cada cuenta: si los nueve puestos las pierden, basta con que una persona las tenga para que la red siga.
 // De cada época se guarda solo el final del resumen (libro.Cola), que se comprueba contra la raíz de la cadena.
 package guarda
 
@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/cadena"
 	"colmena/interno/libro"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/tipos"
@@ -25,6 +26,12 @@ import (
 type Cadena interface {
 	ProximaEpoca(ctx context.Context) (uint32, error)
 	Raiz(ctx context.Context, e uint32) ([32]byte, error)
+}
+
+// ConPendiente es una que dice además qué cuentas están publicadas y esperan a que pase el plazo para vetarlas. Con una que no lo diga, solo se guardan las pagadas.
+type ConPendiente interface {
+	Cadena
+	Pendiente(ctx context.Context) (cadena.Pendiente, error)
 }
 
 type Guarda struct {
@@ -77,8 +84,10 @@ func (g *Guarda) ruta(e uint32) string {
 }
 
 // Leer da las cuentas guardadas de una época; nil si aquí no están.
-func (g *Guarda) Leer(e uint32) ([]byte, error) {
-	b, err := os.ReadFile(g.ruta(e))
+func (g *Guarda) Leer(e uint32) ([]byte, error) { return leer(g.ruta(e), e) }
+
+func leer(ruta string, e uint32) ([]byte, error) {
+	b, err := os.ReadFile(ruta)
 	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
 		return nil, nil
 	}
@@ -145,10 +154,66 @@ func (g *Guarda) Dar(ctx context.Context) (v Vuelta, err error) {
 		}
 	}
 	g.sanas = true
-	return v, errors.Join(append(fallos, g.devolver(ctx, proxima, &v))...)
+	return v, errors.Join(append(fallos, g.publicada(ctx, proxima), g.devolver(ctx, proxima, &v))...)
 }
 
-// traer pide unas cuentas a las puertas. Da igual quién las enseñe: o dan la raíz de la cadena o no son esas.
+// publicada guarda las cuentas que esperan los tres DIA en los que se pueden vetar. Si los nueve puestos se perdieran entonces, después las puede finalizar cualquiera, y sin tenerlas nadie podría comprobarlas ni
+// cobrar lo suyo. Van aparte: hasta que se pagan pueden cambiar.
+func (g *Guarda) publicada(ctx context.Context, proxima uint32) error {
+	k, si := g.Cadena.(ConPendiente)
+	if !si {
+		return nil
+	}
+	c, fin := context.WithTimeout(ctx, 20*time.Second)
+	p, err := k.Pendiente(c)
+	fin()
+	if err != nil {
+		return fmt.Errorf("no puedo leer la cadena: %w", err)
+	}
+	viejas, _ := filepath.Glob(filepath.Join(g.Dir, "*"+aparte))
+	for _, x := range viejas { // solo cuando ya está con las pagadas: puede que la acaben de pagar, y que no la tenga nadie más
+		if _, err := os.Stat(strings.TrimSuffix(x, aparte)); err == nil {
+			os.Remove(x)
+		}
+	}
+	e, f := p.Informe.Epoca, g.ruta(p.Informe.Epoca)+aparte
+	if !p.Hay || e < proxima {
+		return nil
+	}
+	if t, err := leer(f, e); err == nil && g.vale(t, e, p.Informe.Raiz) {
+		return nil
+	}
+	if t := g.pedir(ctx, e, p.Informe.Raiz); t != nil { // si no la enseña nadie, en la vuelta siguiente
+		return poner(f, t)
+	}
+	return nil
+}
+
+// aparte va detrás del nombre de las que todavía no se han pagado.
+const aparte = ".publicada"
+
+func poner(ruta string, t []byte) error {
+	if err := os.WriteFile(ruta+".nuevo", enlace.Comprimir(t), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(ruta+".nuevo", ruta)
+}
+
+// pedir unas cuentas a las puertas. Da igual quién las enseñe: o dan esa raíz o no son esas. nil si no las tiene ninguna.
+func (g *Guarda) pedir(ctx context.Context, e uint32, raiz [32]byte) []byte {
+	for _, u := range g.Puertas() {
+		var x enlace.ConCola
+		c, fin := context.WithTimeout(ctx, time.Minute)
+		_, err := enlace.Pedir(c, g.HTTP, http.MethodGet, fmt.Sprintf("%s/v1/epocas/%d/cola", strings.TrimRight(u, "/"), e), nil, &x, enlace.MaxCola)
+		fin()
+		if err == nil && g.vale([]byte(x.Cola), e, raiz) {
+			return []byte(x.Cola)
+		}
+	}
+	return nil
+}
+
+// traer consigue las de una época pagada: las que ya estaban aquí desde que se publicaron, si son esas, o las que enseñe una puerta.
 func (g *Guarda) traer(ctx context.Context, e uint32, v *Vuelta) error {
 	c, fin := context.WithTimeout(ctx, 20*time.Second)
 	raiz, err := g.raiz(c, e)
@@ -159,23 +224,16 @@ func (g *Guarda) traer(ctx context.Context, e uint32, v *Vuelta) error {
 	if raiz == ([32]byte{}) { // pasó sin informe
 		return os.WriteFile(g.ruta(e), nil, 0o600)
 	}
-	for _, u := range g.Puertas() {
-		var x enlace.ConCola
-		c, fin := context.WithTimeout(ctx, time.Minute)
-		_, err := enlace.Pedir(c, g.HTTP, http.MethodGet, fmt.Sprintf("%s/v1/epocas/%d/cola", strings.TrimRight(u, "/"), e), nil, &x, enlace.MaxCola)
-		fin()
-		if err != nil || !g.vale([]byte(x.Cola), e, raiz) {
-			continue
-		}
-		t := g.ruta(e) + ".nuevo"
-		if err := os.WriteFile(t, enlace.Comprimir([]byte(x.Cola)), 0o600); err != nil {
-			return err
-		}
-		v.Nuevas++
-		return os.Rename(t, g.ruta(e))
+	t, err := leer(g.ruta(e)+aparte, e)
+	if err != nil || !g.vale(t, e, raiz) {
+		t = g.pedir(ctx, e, raiz)
 	}
-	v.Faltan++
-	return nil
+	if t == nil {
+		v.Faltan++
+		return nil
+	}
+	v.Nuevas++
+	return poner(g.ruta(e), t)
 }
 
 // devolver entrega a los puestos las cuentas que tengan menos de seis.

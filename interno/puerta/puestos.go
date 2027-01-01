@@ -73,6 +73,9 @@ func (r *respuestaInterna) Write(b []byte) (int, error) {
 
 var errDescansa = errors.New("ese puesto no contesta")
 
+// soloEsa son los fallos de un puesto con una petición, que no le impiden atender las demás. Esas peticiones las hace cualquiera: si contaran como caída, tres de uno dejarían sin puestos a todos los que entran por esta puerta.
+var soloEsa = map[string]bool{"ocupado": true, "sin_azar": true, "sin_cadena": true, "fallo": true}
+
 // pedir hace una petición a un puesto, por la red o dentro del proceso.
 func (p *Puerta) pedir(ctx context.Context, i int, metodo, ruta string, cuerpo []byte, destino any, max int64) error {
 	propia, base := p.donde(i)
@@ -128,7 +131,7 @@ func (p *Puerta) pedir(ctx context.Context, i int, metodo, ruta string, cuerpo [
 	// Un error solo cuenta como «está en línea» si tiene la forma de los errores de la red: un servidor
 	// cualquiera que conteste 404 en esa dirección no es un puesto.
 	var f *enlace.Fallo
-	contesta := err == nil || errors.As(err, &f) && f.Estado < 500 && !strings.HasPrefix(f.Codigo, "http_")
+	contesta := err == nil || errors.As(err, &f) && (f.Estado < 500 || soloEsa[f.Codigo]) && !strings.HasPrefix(f.Codigo, "http_")
 	if f != nil && f.Codigo == "http_404" && deGuarda(ruta) {
 		return err // un puesto con un programa anterior no la tiene: no está caído
 	}
@@ -393,7 +396,7 @@ func (p *Puerta) unirRepasos(ctx context.Context, turno uint64, nodo string) (en
 		j, a int
 	}
 	juntos := map[clave]*enlace.Repaso{}
-	contestan := 0
+	contestan, sinAlta := 0, 0
 	p.repartir(context.WithoutCancel(ctx), p.l.Puestos, func(ctx context.Context, i int) (any, error) {
 		var x enlace.RespuestaRepasos
 		err := p.pedir(ctx, i, http.MethodGet, ruta, nil, &x, 32<<20)
@@ -402,7 +405,9 @@ func (p *Puerta) unirRepasos(ctx context.Context, turno uint64, nodo string) (en
 		if err != nil {
 			return false
 		}
-		contestan++
+		if contestan++; v.(enlace.RespuestaRepasos).SinAlta {
+			sinAlta++
+		}
 		suyos := map[clave]bool{}
 		for k, x := range v.(enlace.RespuestaRepasos).Repasos {
 			if k >= 256 {
@@ -441,7 +446,7 @@ func (p *Puerta) unirRepasos(ctx context.Context, turno uint64, nodo string) (en
 		}
 		return false
 	})
-	r := enlace.RespuestaRepasos{Repasos: []enlace.Repaso{}}
+	r := enlace.RespuestaRepasos{Repasos: []enlace.Repaso{}, SinAlta: sinAlta >= tipos.Quorum}
 	ks := make([]clave, 0, len(juntos))
 	for k, x := range juntos {
 		if x.Puestos >= tipos.Veto { // uno o dos puestos que mientan no mandan trabajo a nadie

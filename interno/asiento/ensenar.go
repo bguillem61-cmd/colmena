@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
+	"sync"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/carreras"
 	"colmena/interno/libro"
 	"colmena/interno/notas"
@@ -46,6 +49,7 @@ type eleccion struct {
 	visto int64       // desde cuándo se sabe, en milésimas
 	falta error       // hay una que habría que pagar, y sus registros no están enteros
 	todas []candidata // las que se podrían pagar, también la elegida
+	ella  laQueCobra  // la aspirante que cobra (aspirantes.go)
 }
 
 // candidata es una carrera que se podría pagar esa semana: sus registros hasta el corte, y lo que se enseñó.
@@ -55,10 +59,26 @@ type candidata struct {
 }
 
 func (l eleccion) ensenanza() *libro.Ensenanza {
-	if l.x == nil {
+	if l.x == nil && l.ella.x == nil {
 		return nil
 	}
-	return &libro.Ensenanza{Carrera: l.x.Carrera, Ultimo: l.x.Ultimo, Nota: l.x.Nota, Mejora: l.m, Unidades: l.s.Unidades}
+	x := &libro.Ensenanza{Aspirantes: l.ella.d, Antes: l.ella.antes}
+	if l.x != nil {
+		x.Carrera, x.Ultimo, x.Nota, x.Mejora, x.Unidades = l.x.Carrera, l.x.Ultimo, l.x.Nota, l.m, l.s.Unidades
+	}
+	return x
+}
+
+// propone es lo que se escribe de todo eso en una propuesta. nil = nada que pagar.
+func (l eleccion) propone() *tipos.Ensenado {
+	if l.ella.x == nil {
+		return l.x
+	}
+	x := &tipos.Ensenado{Aspirante: l.ella.x}
+	if l.x != nil {
+		x.Carrera, x.Ultimo, x.Nota = l.x.Carrera, l.x.Ultimo, l.x.Nota
+	}
+	return x
 }
 
 // mejorQue: más unidades; si son las mismas, la de identificador menor.
@@ -69,10 +89,10 @@ func pagable(ctx context.Context, c Comienzos, r *premios.Registros, e uint32, n
 	if nota != nil && r.Conf.ID != nota.Carrera {
 		return "la nota de esa semana es de otra carrera", nil
 	}
-	if por := c.abierta(r, nota); por != "" {
-		return por, nil
+	if por, err := c.abierta(r, e, nota); err != nil || por != "" {
+		return por, err
 	}
-	if err := c.Vale(ctx, r, e); errors.Is(err, ErrFaltaLaAnterior) {
+	if err := c.Vale(ctx, r, e); errors.Is(err, ErrFaltaLaAnterior) || errors.Is(err, errNoSeSabe) {
 		return "", err
 	} else if err != nil {
 		return err.Error(), nil
@@ -125,6 +145,29 @@ func elegirA(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Co
 	return l
 }
 
+// sabeIA falla si este puesto no sabe seguro a qué IA se enseñó en una semana, con qué receta y desde dónde. Que le falte ese fichero no quiere decir que lo enseñado no valga: no se mira hasta que lo tenga.
+func (a *Asiento) sabeIA(ctx context.Context, e uint32) error {
+	return a.c.Vigencias.AlMenos(ctx, a.r.UltimoTurno(e, a.ahora().Unix()))
+}
+
+// iaSabida es una marca de cuándo supo este puesto que la red pasaba a enseñar a otra IA.
+type iaSabida struct {
+	mu        sync.Mutex
+	vigencias int   // las que conocía entonces
+	ms        int64 // 0 = ya lo sabía al arrancar
+}
+
+// preguntarDesde es cuándo hay que haber preguntado a todos para poder decir que de una semana no hay ninguna carrera: después de corte y de saber a qué IA se enseñaba. Las de una IA que no era la de la red
+// ni se bajan, así que lo que se preguntó antes no cuenta.
+func (a *Asiento) preguntarDesde(corte int64) int64 {
+	a.ia.mu.Lock()
+	defer a.ia.mu.Unlock()
+	if n := len(a.r.Vigencias()); n != a.ia.vigencias {
+		a.ia.vigencias, a.ia.ms = n, a.ahora().UnixMilli()+1
+	}
+	return max(corte, a.ia.ms)
+}
+
 // elegir es lo que pagaría este puesto por enseñar en una semana.
 func (a *Asiento) elegir(ctx context.Context, e uint32) (l eleccion, err error) {
 	if !a.ensena() {
@@ -132,6 +175,9 @@ func (a *Asiento) elegir(ctx context.Context, e uint32) (l eleccion, err error) 
 	}
 	if a.c.Carreras == nil {
 		return l, errors.New("este puesto no puede comprobar lo que se ha enseñado")
+	}
+	if err := a.sabeIA(ctx, e); err != nil {
+		return l, err
 	}
 	nota, err := a.notaParaCerrar(ctx, e)
 	if err != nil {
@@ -141,7 +187,7 @@ func (a *Asiento) elegir(ctx context.Context, e uint32) (l eleccion, err error) 
 		a.c.Carreras.Pide(nota.Carrera)
 	}
 	l = elegir(ctx, a.c.Carreras, a.r, a.comienzos(), e, nota)
-	if _, _, corte := tramoDe(a.r, e); l.x == nil && l.falta == nil && a.c.Carreras.Mirado() < corte {
+	if _, _, corte := tramoDe(a.r, e); l.x == nil && l.falta == nil && a.c.Carreras.Mirado() < a.preguntarDesde(corte) {
 		l.falta = errors.New("acabo de arrancar y todavía no he preguntado a todos si hay alguna carrera")
 	} else if l.x == nil && l.falta == nil && corte < 1000*a.abierto { // quien lo ocupaba antes la habría visto
 		l.falta = errors.New("este puesto es nuevo y no conoce ninguna carrera de esa semana: puede que otro puesto o alguna puerta la tenga")
@@ -159,11 +205,14 @@ func (a *Asiento) esperoHasta(e uint32) int64 {
 // de verdad.
 func esperaRegistros(dia int64) int64 { return max(diasRegistros*dia, min(15*60, 20*dia)) }
 
-// miEnsenado es lo que este puesto pondría en una propuesta. Si hay una carrera que pagar y aún faltan registros, espera unos días antes de cerrar sin ella.
-func (a *Asiento) miEnsenado(ctx context.Context, e uint32) (eleccion, error) {
+// miEnsenado es lo que este puesto pondría en una propuesta. Si hay una carrera que pagar y aún faltan registros, espera unos días antes de cerrar sin ella. sinElla: sin mirar qué aspirante cobra.
+func (a *Asiento) miEnsenado(ctx context.Context, e uint32, sinElla ...bool) (eleccion, error) {
 	l, err := a.elegir(ctx, e)
 	if err == nil && l.x == nil && l.falta != nil && a.ahora().Unix() < a.esperoHasta(e) {
 		err = fmt.Errorf("espero a tener enteros los registros de lo que se enseñó en la época %d: %w", e, l.falta)
+	}
+	if err == nil && a.ensena() && !slices.Contains(sinElla, true) {
+		l.ella, err = a.miAspirante(ctx, e, l)
 	}
 	return l, err
 }
@@ -177,12 +226,30 @@ func (a *Asiento) revisarEnsenado(ctx context.Context, e uint32, x *tipos.Ensena
 		}
 		return nil, nil
 	}
+	var ella *tipos.EnsenadoAspirante
+	if x != nil {
+		ella = x.Aspirante
+	}
+	if ella != nil && x.Carrera == "" && x.Ultimo == "" && x.Nota == "" { // solo cobra ella
+		x = nil
+	}
+	l, err := a.revisarLaDeLaRed(ctx, e, x, quien, cuando)
+	if err == nil {
+		l.ella, err = a.revisarAspirante(ctx, e, ella, l, quien, cuando)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return l.ensenanza(), nil
+}
+
+func (a *Asiento) revisarLaDeLaRed(ctx context.Context, e uint32, x *tipos.Ensenado, quien int, cuando time.Time) (l eleccion, err error) {
 	noPuedo := func(err error) error {
 		return no(http.StatusServiceUnavailable, "registros", "Este puesto no consigue comprobar lo que se enseñó: %v.", err)
 	}
 	mia, err := a.elegir(ctx, e)
 	if err != nil {
-		return nil, noPuedo(err)
+		return l, noPuedo(err)
 	}
 	exigible := cuando.Add(-a.t.Gracia).UnixMilli()
 	falta := func(carrera, que string, v ...any) error {
@@ -193,31 +260,31 @@ func (a *Asiento) revisarEnsenado(ctx context.Context, e uint32, x *tipos.Ensena
 	if x == nil {
 		switch {
 		case mia.x != nil && mia.visto <= exigible:
-			return nil, falta(mia.x.Carrera, "La propuesta no paga a quien enseñó, y aquí están enteros los registros de la carrera %.12s….", mia.x.Carrera)
+			return l, falta(mia.x.Carrera, "La propuesta no paga a quien enseñó, y aquí están enteros los registros de la carrera %.12s….", mia.x.Carrera)
 		case mia.x == nil && mia.falta != nil && cuando.Unix() < a.esperoHasta(e):
-			return nil, noPuedo(mia.falta)
+			return l, noPuedo(mia.falta)
 		}
-		return nil, nil
+		return l, nil
 	}
 	if !libro.EsID(x.Carrera) || !libro.EsID(x.Ultimo) || x.Nota != "" && !libro.EsID(x.Nota) {
-		return nil, no(http.StatusBadRequest, "ensenado", "La propuesta no dice bien qué carrera se paga.")
+		return l, no(http.StatusBadRequest, "ensenado", "La propuesta no dice bien qué carrera se paga.")
 	}
 	nota, err := a.notaParaCerrar(ctx, e)
 	if err != nil {
-		return nil, noPuedo(err)
+		return l, noPuedo(err)
 	}
 	if x.Nota != nota.Huella() {
-		return nil, no(http.StatusConflict, "nota", "La nota aprobada de esa semana no es la que dice la propuesta.")
+		return l, no(http.StatusConflict, "nota", "La nota aprobada de esa semana no es la que dice la propuesta.")
 	}
 	desde, hasta, corte := tramoDe(a.r, e)
 	r, err := a.hasta(ctx, x, quien)
 	if u, ok := a.c.Carreras.La(x.Carrera); err != nil && ok && len(u.Registros.Antes(corte).Cadena) > 0 && u.VistoHasta(1) <= exigible {
-		return nil, falta(x.Carrera, "La cadena de la carrera %.12s… que hay aquí, y que es la buena, no pasa por el último apunte de la propuesta.", x.Carrera)
+		return l, falta(x.Carrera, "La cadena de la carrera %.12s… que hay aquí, y que es la buena, no pasa por el último apunte de la propuesta.", x.Carrera)
 	} else if err != nil {
-		return nil, noPuedo(err)
+		return l, noPuedo(err)
 	}
 	if n := len(r.Cadena); n == 0 || r.Cadena[n-1].Ms >= corte {
-		return nil, no(http.StatusConflict, "ensenado", "El último apunte de la propuesta es de después del cierre de esa semana.")
+		return l, no(http.StatusConflict, "ensenado", "El último apunte de la propuesta es de después del cierre de esa semana.")
 	}
 	por, err := pagable(ctx, a.comienzos(), r, e, nota)
 	for _, i := range ordenDesde(quien) { // si sigue a otra que aquí no está, la tendrá quien propone, o los demás
@@ -230,32 +297,31 @@ func (a *Asiento) revisarEnsenado(ctx context.Context, e uint32, x *tipos.Ensena
 		}
 	}
 	if err != nil {
-		return nil, noPuedo(err)
+		return l, noPuedo(err)
 	}
 	if por != "" {
-		return nil, no(http.StatusConflict, "ensenado", "Esa carrera no se paga: %s.", por)
+		return l, no(http.StatusConflict, "ensenado", "Esa carrera no se paga: %s.", por)
 	}
 	// ¿Es ese el último? Lo que he sabido hace un momento no es motivo para negarse, como con los trabajos.
 	u, _ := a.c.Carreras.La(x.Carrera)
 	if n := len(r.Cadena); len(u.Registros.Antes(corte).Cadena) > n {
 		if v := u.VistoHasta(n + 1); v > 0 && v <= exigible {
-			return nil, falta(x.Carrera, "A la propuesta le faltan los últimos %d apuntes de la carrera %.12s….", len(u.Registros.Antes(corte).Cadena)-n, x.Carrera)
+			return l, falta(x.Carrera, "A la propuesta le faltan los últimos %d apuntes de la carrera %.12s….", len(u.Registros.Antes(corte).Cadena)-n, x.Carrera)
 		}
 	}
 	s, err := a.c.Carreras.Semana(ctx, x.Carrera, x.Ultimo, desde, hasta)
 	if errors.Is(err, carreras.ErrNoCuadra) {
-		return nil, no(http.StatusConflict, "ensenado", "Esa carrera no se paga: %v.", err)
+		return l, no(http.StatusConflict, "ensenado", "Esa carrera no se paga: %v.", err)
 	} else if err != nil {
-		return nil, noPuedo(err)
+		return l, noPuedo(err)
 	}
 	if mia.x != nil && mia.x.Carrera != x.Carrera && mejorQue(mia.s, s) && mia.visto <= exigible {
-		return nil, falta(mia.x.Carrera, "Esa semana se paga la carrera %.12s…, en la que se enseñó más.", mia.x.Carrera)
+		return l, falta(mia.x.Carrera, "Esa semana se paga la carrera %.12s…, en la que se enseñó más.", mia.x.Carrera)
 	}
-	l := eleccion{x: x, s: s}
-	if nota != nil {
+	if l.x, l.s = x, s; nota != nil {
 		l.m = nota.Mejora
 	}
-	return l.ensenanza(), nil
+	return l, nil
 }
 
 // hasta da la cadena de una carrera hasta el apunte que dice una propuesta. Si aquí no está, se le pide a quien propone y después a los demás.
@@ -297,6 +363,7 @@ func (a *Asiento) pasoEnsenar(ctx context.Context) {
 	if !a.ensena() || a.c.Carreras == nil || a.yo == SinPuesto {
 		return
 	}
+	a.preguntarDesde(0) // si ha cambiado, que cuente esta vuelta
 	a.seguro("carreras", func() error { a.c.Carreras.Paso(ctx); return nil })
 	if err := a.c.Carreras.SinSitio(); err != nil { // sin los registros, estos puestos no firman lo que se paga por enseñar: que se vea
 		a.problema("disco_carreras", "este puesto no puede guardar lo que hace falta para pagar por enseñar", err)
@@ -371,10 +438,19 @@ func Reservada(r *libro.Reglas) func(*premios.Registros) bool {
 	}
 }
 
-// Interesa dice si una carrera se podría pagar en esta red: las que no siguen su receta ni se bajan.
-func Interesa(r *libro.Reglas) func(premios.Conf) bool {
+// Interesa dice si una carrera se podría pagar en esta red: las que no enseñan con su receta a su IA, a una que lo fue o a una aspirante de las que se conocen, ni se bajan.
+func Interesa(r *libro.Reglas, conoce ...func(string) (aspirantes.Aspirante, bool)) func(premios.Conf) bool {
+	conoce = append(conoce, Conocidas(r, nil))
 	return func(c premios.Conf) bool {
-		x := r.Red.Perfil.Ensenar
-		return x.Parte > 0 && (x.Receta == "" || x.Receta == c.Receta)
+		if c.DeOtra(r.Red.Contratos.Liquidador) {
+			return false
+		}
+		if r.Red.Perfil.Ensenar.Parte == 0 || c.Aspirante == "" {
+			return r.Red.Perfil.Ensenar.Parte > 0 && r.Ensenada("", c.Receta)
+		}
+		return slices.ContainsFunc(conoce, func(f func(string) (aspirantes.Aspirante, bool)) bool {
+			x, ok := f(c.Aspirante)
+			return ok && c.EsDe(x)
+		})
 	}
 }

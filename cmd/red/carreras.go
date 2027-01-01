@@ -32,15 +32,31 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 	}
 	local := r.Red.Perfil.Nombre == "local"
 	dia := time.Duration(r.Red.Perfil.Dia) * time.Second
-	return carreras.Nueva(carreras.Config{Dir: filepath.Join(s.carpetaRed(), "carreras"), Local: local, SinMesa: s.sinMesa.Load, Interesa: asiento.Interesa(r), Reservada: asiento.Reservada(r), Dia: dia, Cobra: asiento.Cobra(r), HTTP: enlace.NuevoHTTP(local),
+	ensenaban := func(e uint32) *libro.Ensenaban {
+		if p := s.gestor.uno(); p != nil {
+			return p.Ensenaban(e)
+		}
+		if s.gestor.faltanPorAbrir() { // lo sabrá en cuanto se abra
+			return asiento.NoSeSabe
+		}
+		return nil
+	}
+	return carreras.Nueva(carreras.Config{Dir: s.carpetaCarreras(), Local: local, SinMesa: s.sinMesa.Load, Interesa: asiento.Interesa(r, asiento.Conocidas(r, s.puerta.Aspirantes())), Reservada: asiento.Reservada(r),
+		Aspirante: asiento.PesoDe(r, ensenaban), Dia: dia, Cobra: asiento.Cobra(r), HTTP: enlace.NuevoHTTP(local),
 		Mesas: s.mesas, Puestos: func() (l []string) {
 			for i := range tipos.NumPuestos {
 				if !s.gestor.lleva(i) { // los de este servidor ya la comparten
 					l = append(l, s.sil.URL(i))
 				}
 			}
-			return append(l, s.puertasConRegistros(l)...)
-		}, Cada: s.cadaRegistros(), Prestado: s.o.prestaDisco(), Memoria: app.MemoriaTotal(), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg,
+			return l
+		}, Puertas: func() []string {
+			var l []string
+			for i := range tipos.NumPuestos {
+				l = append(l, s.sil.URL(i))
+			}
+			return s.puertasConRegistros(l)
+		}, Llevarse: s.paraCuaderno, Cada: s.cadaRegistros(), Prestado: s.o.prestaDisco(), Memoria: app.MemoriaTotal(), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg,
 		Pagado: func(ctx context.Context, id string) string {
 			if p := s.gestor.uno(); p != nil {
 				return p.UltimoPagado(ctx, id)
@@ -48,6 +64,9 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 			return ""
 		}})
 }
+
+// carpetaCarreras es donde se guardan sus registros, cada una en la suya.
+func (s *servidor) carpetaCarreras() string { return filepath.Join(s.carpetaRed(), "carreras") }
 
 // mesas son los sitios en los que se busca una carrera: las que dice la red, las que diga quien lleva este servidor y las que se han apuntado solas en
 // su puerta. Nadie tiene que admitir a nadie.
@@ -68,13 +87,18 @@ func (s *servidor) entornoPython(ctx context.Context) (carreras.Entorno, error) 
 // ficheroAzares guarda las rondas de azar público que ya se han pedido para comprobar carreras.
 const ficheroAzares = "azar-de-carreras.json"
 
+// pythonLigero: el programa trae el código y baja, una vez, un Python con lo justo para lo que no pide tarjeta.
+func pythonLigero(ctx context.Context, datos string) (python, codigo string, err error) {
+	if p, m := os.Getenv("RED_PYTHON"), os.Getenv("RED_MEJORA"); p != "" && m != "" {
+		return p, m, nil
+	}
+	return ensenar.Ligero(ctx, datos)
+}
+
 // entornoPython da con qué se comprueban los registros de una carrera y la nota de una semana. En carpeta se queda lo que haya que bajar.
 func entornoPython(ctx context.Context, red perfil.Red, carpeta string, traer vigencias.Traer) (e carreras.Entorno, err error) {
-	e.Python, e.Codigo = os.Getenv("RED_PYTHON"), os.Getenv("RED_MEJORA")
-	if e.Python == "" || e.Codigo == "" { // lo normal: el programa trae el código y baja, una vez, un Python con lo justo
-		if e.Python, e.Codigo, err = ensenar.Ligero(ctx, carpeta); err != nil {
-			return e, fmt.Errorf("no consigo lo que hace falta para comprobar las carreras: %w", err)
-		}
+	if e.Python, e.Codigo, err = pythonLigero(ctx, carpeta); err != nil {
+		return e, fmt.Errorf("no consigo lo que hace falta para comprobar las carreras: %w", err)
 	}
 	if red.Perfil.Nombre == "local" { // solo en las pruebas de una máquina: el modelo diminuto tiene su corrector y su vocabulario
 		e.Corrector, e.Vocabulario = os.Getenv("RED_CORRECTOR"), os.Getenv("RED_VOCABULARIO")
@@ -87,6 +111,36 @@ func entornoPython(ctx context.Context, red perfil.Red, carpeta string, traer vi
 	e.Azares = &carreras.Azares{Fuente: fuente, Fichero: filepath.Join(carpeta, ficheroAzares)}
 	if sha := red.Perfil.Ensenar.Vocabulario; sha != "" {
 		e.Vocabulario, err = vocabulario(ctx, sha, carpeta, traer)
+	}
+	propio := e.Vocabulario
+	e.VocabularioDe = func(ctx context.Context, ia string) (string, error) {
+		if ia == red.Aspirante {
+			return propio, nil
+		}
+		a, err := vigencias.LaAspirante(ctx, traer, ia)
+		if err != nil {
+			return "", err
+		}
+		if b, err := os.ReadFile(propio); err == nil && sobre.ID(b) == a.Vocabulario {
+			return propio, nil
+		}
+		return vocabulario(ctx, a.Vocabulario, carpeta, traer)
+	}
+	e.Reloj = ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}.Reloj()
+	// Los ejercicios los fabrica otra vez cada puesto. En las pruebas de una máquina, las carreras de la IA sin nombre llevan los que ponga la prueba.
+	e.EjerciciosDe = func(ctx context.Context, ia string) (string, bool, error) {
+		if ia == "" {
+			return "", red.Perfil.Nombre != "local", nil
+		}
+		ruta := filepath.Join(carpeta, "aspirante-"+ia[:12]+".json")
+		if b, err := os.ReadFile(ruta); err == nil && sobre.ID(b) == ia {
+			return ruta, true, nil
+		}
+		a, err := vigencias.LaAspirante(ctx, traer, ia)
+		if err != nil {
+			return "", false, err
+		}
+		return ruta, true, os.WriteFile(ruta, a.Fichero(), 0o644)
 	}
 	return e, err
 }

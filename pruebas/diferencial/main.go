@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/big"
 	"math/rand/v2"
 	"os"
@@ -55,11 +56,82 @@ type caso struct {
 }
 
 type ensenanza struct {
-	Carrera  string           `json:"carrera"`
-	Ultimo   string           `json:"ultimo"`
+	Carrera  *string          `json:"carrera"`
+	Ultimo   *string          `json:"ultimo"`
 	Nota     *string          `json:"nota"`
 	Mejora   int64            `json:"mejora"`
 	Unidades map[string]int64 `json:"unidades"`
+	// Aspirantes son las que superan a la IA de la red. Si no hubo carrera de la red, la carrera y el último apunte de arriba son null.
+	Aspirantes []aspirante `json:"aspirantes,omitempty"`
+	Historia   *[3]any     `json:"historia_e,omitempty"` // de qué semanas sale quién enseñaba ya, la más nueva y cuántas, y lo de cada cuenta
+	Ya         int64       `json:"ya_pagado,omitempty"`  // los puntos por encima de la IA de la red que ya se habían pagado, antes de restar lo que mejora ella esta semana
+}
+
+type aspirante struct {
+	ID       string           `json:"id"`
+	Carrera  string           `json:"carrera"`
+	Ultimo   string           `json:"ultimo"`
+	Nota     string           `json:"nota"`
+	Mejora   int64            `json:"mejora"` // ya sin lo que dijeron sus notas anteriores
+	Supera   int64            `json:"supera"`
+	Unidades map[string]int64 `json:"unidades"`
+}
+
+// comoSinAspirantes las quita: lo demás de cada época no puede cambiar.
+var comoSinAspirantes bool
+
+// aOtras inventa lo que se enseñó a las aspirantes: gente que ya enseñaba a la IA de la red, gente nueva o de las dos, y a veces no llegan. Unas veces hay una sola, y otras alguna es copia de la anterior, con
+// más apoyo que ella o con menos.
+func aOtras(z *rand.Rand, e uint32, nodos []*redfalsa.Nodo, semilla string) (xs []aspirante, h *[3]any, ks []libro.DeAspirante, antes *libro.Ensenaban) {
+	if e < libro.EpocasHistoria || z.IntN(5) == 0 {
+		return nil, nil, nil, nil
+	}
+	una := func(l ...int64) int64 { return l[z.IntN(len(l))] }
+	var quienes []common.Address
+	for _, n := range nodos {
+		if n.Cuenta != nil {
+			quienes = append(quienes, n.DirCuenta())
+		}
+	}
+	for i := range 5 { // los de «ensenar», y otros
+		quienes = append(quienes, redfalsa.Dir(redfalsa.Clave(fmt.Sprintf("%s/enseña/%d", semilla, i))), redfalsa.Dir(redfalsa.Clave(fmt.Sprintf("%s/enseña a otra/%d", semilla, i))))
+	}
+	antes = &libro.Ensenaban{Semana: uint32(z.IntN(int(e) - libro.EpocasHistoria + 1)), De: map[common.Address]int64{}}
+	antes.Semanas = 1 + z.IntN(min(libro.SemanasDeHistoria, int(antes.Semana)+1))
+	lo, tope := map[string]int64{}, una(1, 50, 5000, 5000, 1<<40)
+	for _, d := range quienes {
+		if z.IntN(3) == 0 && z.IntN(8) > 0 {
+			antes.De[d] = 1 + z.Int64N(tope)
+			lo[sobre.Dir(d)] = antes.De[d]
+		}
+	}
+	for i := range una(1, 1, 2, 3) {
+		de := func(que string) string { return sobre.ID(fmt.Appendf(nil, "%s/aspirante %d/%s", semilla, i, que)) }
+		x := aspirante{ID: de("nombre"), Carrera: de("carrera"), Ultimo: de("último"), Nota: de("nota"), Unidades: map[string]int64{}}
+		k := libro.DeAspirante{Aspirante: x.ID, Carrera: x.Carrera, Ultimo: x.Ultimo, Nota: x.Nota, Unidades: map[common.Address]int64{}}
+		k.Supera = una(1, 300, 5000, 7200, 9999, 10_000, 10_001, 60_000, 1+z.Int64N(12_000))
+		k.Mejora = min(una(0, 1, 3000, 6500, 10_000, 60_000, z.Int64N(12_000)), k.Supera)
+		tope := una(1, 3, 50, 5000, 5000, 1<<40)
+		for _, d := range quienes {
+			if z.IntN(3) == 0 {
+				k.Unidades[d] = z.Int64N(tope + 1)
+			}
+		}
+		if i > 0 && z.IntN(2) == 0 { // una copia: sale igual, o por una décima, y a veces con la misma gente
+			k.Supera, k.Mejora = ks[i-1].Supera+una(0, 0, 100, -100), ks[i-1].Mejora
+			if z.IntN(3) == 0 {
+				k.Unidades = maps.Clone(ks[i-1].Unidades)
+			}
+			k.Supera = max(k.Supera, 1)
+		}
+		for d, n := range k.Unidades {
+			x.Unidades[sobre.Dir(d)] = n
+		}
+		x.Mejora, x.Supera = k.Mejora, k.Supera
+		xs, ks = append(xs, x), append(ks, k)
+	}
+	antes.Ya = una(0, 0, 0, 1, 700, 3333, 6500, 10_000, 1<<40, z.Int64N(12_000), ks[0].Supera, ks[0].Supera-1)
+	return xs, &[3]any{antes.Semana, antes.Semanas, lo}, ks, antes
 }
 
 // ensenar inventa lo que se enseñó al modelo: unas veces nada, otras lo hacen los mismos que trabajan, otras gente distinta, y a veces no llegan.
@@ -68,8 +140,8 @@ func ensenar(z *rand.Rand, nodos []*redfalsa.Nodo, semilla string) (*ensenanza, 
 		return nil, nil
 	}
 	una := func(l ...int64) int64 { return l[z.IntN(len(l))] }
-	x := &ensenanza{Carrera: sobre.ID([]byte(semilla)), Ultimo: sobre.ID([]byte(semilla + "/último")), Unidades: map[string]int64{}}
-	k := &libro.Ensenanza{Carrera: x.Carrera, Ultimo: x.Ultimo, Unidades: map[common.Address]int64{}}
+	k := &libro.Ensenanza{Carrera: sobre.ID([]byte(semilla)), Ultimo: sobre.ID([]byte(semilla + "/último")), Unidades: map[common.Address]int64{}}
+	x := &ensenanza{Carrera: &k.Carrera, Ultimo: &k.Ultimo, Unidades: map[string]int64{}}
 	if z.IntN(3) > 0 {
 		nota := sobre.ID([]byte(semilla + "/nota"))
 		x.Nota, k.Nota = &nota, nota
@@ -138,6 +210,7 @@ type trabajado struct {
 	Ref     *uint32          `json:"ref"`
 	Puntos  map[string]int64 `json:"puntos"`
 	Perdida bool             `json:"perdida"` // nadie enseña las cuentas de esa época
+	Inicial bool             `json:"inicial"` // no sale de ninguna época: es la historia con la que nació la red
 }
 
 type cambio struct {
@@ -192,6 +265,17 @@ func main() {
 	n, _ := strconv.Atoi(os.Args[1])
 	base, _ := strconv.Atoi(os.Args[2])
 	w := json.NewEncoder(os.Stdout)
+	if len(os.Args) > 4 { // n redes, con esas semanas seguidas cada una: … n base semanas seguidas
+		cuantas, _ := strconv.Atoi(os.Args[3])
+		for i := range n {
+			for _, x := range seguidas(base+i, cuantas) {
+				if err := w.Encode(x); err != nil {
+					panic(err)
+				}
+			}
+		}
+		return
+	}
 	if len(os.Args) > 3 { // carreras en vez de épocas, en esa carpeta
 		for i := range n {
 			if err := w.Encode(carrera(base+i, os.Args[3])); err != nil {
@@ -436,6 +520,17 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 		if z.IntN(8) == 0 {
 			ref.Perdida, ref.Puntos = true, nil
 			c.Historia.Perdida, c.Historia.Puntos = true, map[string]int64{}
+		}
+	}
+	// Donde no hay ninguna época de la que sacarla, casi todas las redes nacieron con una.
+	if z4 := rand.New(rand.NewPCG(uint64(num), 10)); ref == nil && !comoAntes && z4.IntN(6) > 0 {
+		ref = &libro.Referencia{Inicial: true, Puntos: map[common.Address]int64{}}
+		c.Historia.Inicial = true
+		for _, x := range nodos {
+			if z4.IntN(6) > 0 {
+				ref.Puntos[x.DirCuenta()] = 1 + z4.Int64N([]int64{1, 1000, 1 << 40}[z4.IntN(3)])
+				c.Historia.Puntos[sobre.Dir(x.DirCuenta())] = ref.Puntos[x.DirCuenta()]
+			}
 		}
 	}
 	pesos := ref.Historia()
@@ -770,6 +865,12 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 	var ensena *libro.Ensenanza
 	if c.Ensenanza, ensena = ensenar(z3, nodos, op.Semilla); pf.Ensenar.Parte == 0 && z3.IntN(2) == 0 {
 		c.Ensenanza, ensena = nil, nil // y si esa parte no existe, da igual que haya carrera
+	}
+	if xs, h, ks, antes := aOtras(rand.New(rand.NewPCG(uint64(num), 11)), e, nodos, op.Semilla); len(xs) > 0 && !comoSinAspirantes {
+		if ensena == nil {
+			c.Ensenanza, ensena = &ensenanza{Unidades: map[string]int64{}}, &libro.Ensenanza{}
+		}
+		c.Ensenanza.Aspirantes, c.Ensenanza.Historia, c.Ensenanza.Ya, ensena.Aspirantes, ensena.Antes = xs, h, antes.Ya, ks, antes
 	}
 	k, err := rg.Cerrar(libro.Entrada{Ensenanza: ensena, Epoca: e, Finales: finales, Azar: r.Azar, Referencia: ref, UAnterior: c.UAnterior, Presupuesto: pres, Abierta: abierta,
 		Cargado: func(d common.Address) *big.Int { return cargado[d] },

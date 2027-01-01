@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/rand/v2"
 	"net"
 	"net/http"
@@ -32,6 +33,7 @@ import (
 const (
 	maxAjustes   = 1 << 20
 	maxPrimero   = 4 << 20   // el primer apunte de una carrera, con todo lo que haya delante
+	maxMirar     = 1 << 20   // de la cadena de una que no cabe, para saber si es de las primeras
 	maxFicha     = 4 << 20   // el manifiesto
 	maxBanco     = 256 << 20 // los ejercicios
 	maxRespuesta = 32 << 20  // una lista de apuntes
@@ -44,6 +46,9 @@ var errMuchas = errors.New("este puesto ya guarda todas las carreras que puede")
 
 // errLleno: no queda sitio para más registros.
 var errLleno = errors.New("no hay sitio")
+
+// NoCabe dice si no se ha guardado algo porque aquí falta sitio, y no porque no lo den.
+func NoCabe(err error) bool { return errors.Is(err, errLleno) }
 
 // errNoLoTiene: contesta, pero eso no lo guarda.
 var errNoLoTiene = errors.New("contesta 404")
@@ -69,10 +74,37 @@ func clienteDeMesas(local bool) *http.Client {
 
 // fuente es quien enseña una carrera: una mesa, o la puerta de otro puesto, que contesta a lo mismo.
 type fuente struct {
-	g    *Guarda
-	http *http.Client
-	base string
-	va   *bajado // lo que se ha bajado de aquí; nil = no se cuenta
+	g     *Guarda
+	http  *http.Client
+	base  string
+	va    *bajado // lo que se ha bajado de aquí; nil = no se cuenta
+	ajena bool    // lo que se baja es de una aspirante
+	con   bool    // y en ella enseña quien ya enseñaba a la IA de la red: si no cabe, se van los ficheros de las que no tienen a nadie así
+	dicho bool    // y quien la da dice que es de las primeras de su semana
+	// aparte: la da un puesto, y avisa de que la abrió cualquiera. Lo que se baja de ella se cuenta aparte: si contara como lo demás, con unas cuantas largas los puestos dejarían de copiarse también la de la red.
+	aparte bool
+	puesto string // dirección del puesto que la da, si es uno: lo suyo se cuenta por ella, y no por su red, en la que puede haber una mesa de cualquiera
+}
+
+// hueco busca sitio para n bytes de lo que se baja, que es de ese momento (hacerHueco).
+func (f fuente) hueco(n, ms int64) error {
+	if !f.ajena {
+		return f.g.hacerHueco(n, ms)
+	}
+	err := f.g.cabeAjeno(n)
+	if errors.Is(err, errLleno) && f.con && f.g.quitarAjenas(max(n, f.g.l.Ajeno/20), func(x ajena) bool { return x.con == 0 && !x.p.SinSaber && !f.g.pedida(x.id) }) {
+		err = f.g.cabeAjeno(n)
+	}
+	return err
+}
+
+// guardado apunta que ocupa n bytes más.
+func (f fuente) guardado(n int64) {
+	f.g.mu.Lock()
+	defer f.g.mu.Unlock()
+	if f.g.ocupa += n; f.ajena {
+		f.g.ajeno += n
+	}
 }
 
 func (f fuente) pedir(ctx context.Context, ruta string, max int64) (b []byte, err error) {
@@ -161,7 +193,7 @@ func (g *Guarda) Paso(ctx context.Context) {
 	var fijos, nuevos []sitio
 	if g.c.Mesas != nil {
 		for _, u := range limpias(g.c.Mesas(ctx)) {
-			if s := (sitio{u, func(ctx context.Context) error { return g.copiar(ctx, fuente{g: g, http: g.mesa, base: u}, "") }}); g.esBuena(u) {
+			if s := (sitio{u, func(ctx context.Context) error { return g.copiar(ctx, fuente{g: g, http: g.mesa, base: u}, "") }, true}); g.esBuena(u) {
 				fijos = append(fijos, s)
 			} else {
 				nuevos = append(nuevos, s)
@@ -170,20 +202,31 @@ func (g *Guarda) Paso(ctx context.Context) {
 	}
 	if g.c.Puestos != nil {
 		for _, u := range limpias(g.c.Puestos()) {
-			fijos = append(fijos, sitio{u, func(ctx context.Context) error { return g.dePuesto(ctx, u, "") }})
+			fijos = append(fijos, sitio{url: u, pedir: func(ctx context.Context) error { return g.dePuesto(ctx, u, "", true) }})
 		}
 	}
+	if g.c.Puertas != nil {
+		for _, u := range limpias(g.c.Puertas()) {
+			fijos = append(fijos, sitio{url: u, pedir: func(ctx context.Context) error { return g.dePuesto(ctx, u, "", false) }})
+		}
+	}
+	mesas := slices.Concat(fijos, nuevos)
 	g.preguntar(ctx, fijos, aLaVez, g.l.Vuelta)
+	plazo := g.l.Tanteo
+	if plazo <= 0 {
+		plazo = g.l.Vuelta
+	}
 	if len(nuevos) > 0 {
 		rand.Shuffle(len(nuevos), func(i, j int) { nuevos[i], nuevos[j] = nuevos[j], nuevos[i] })
-		plazo := g.l.Tanteo
-		if plazo <= 0 {
-			plazo = g.l.Vuelta
-		}
 		c, fin := context.WithTimeout(ctx, g.l.Vuelta) // a los que no dé tiempo, en la próxima
 		g.preguntar(c, nuevos, 2*aLaVez, plazo)
 		fin()
 		g.preguntar(ctx, slices.DeleteFunc(nuevos, func(s sitio) bool { return !g.esBuena(s.url) }), aLaVez, g.l.Vuelta) // con tiempo, lo que les falte
+	}
+	if l := g.sinFinal(mesas); len(l) > 0 { // también con prisa: lo que baje cada vez se queda
+		c, fin := context.WithTimeout(ctx, g.l.Vuelta)
+		g.preguntar(c, l, 2*aLaVez, plazo)
+		fin()
 	}
 	if ctx.Err() == nil {
 		g.mu.Lock()
@@ -199,6 +242,37 @@ func (g *Guarda) Paso(ctx context.Context) {
 type sitio struct {
 	url   string
 	pedir func(context.Context) error
+	mesa  bool // y no un puesto
+}
+
+// diasSinFinal son los DIA que se busca el final de una carrera desde el último paso que se conoce: después ya no se examina.
+const diasSinFinal = 22
+
+// sinFinal son las peticiones de lo que falta de las carreras que ya no lleva ninguna mesa y de las que aquí no se tiene el final: acabaron, y sus mesas van por la siguiente. Si los servidores se reinician justo al
+// acabar la semana, el último paso solo está allí, y de los de antes ya no hay copia de lo aprendido: sin él, esa semana no tendría examen.
+func (g *Guarda) sinFinal(mesas []sitio) (l []sitio) {
+	g.mu.Lock()
+	var ks []*carrera
+	for _, k := range g.por {
+		if g.c.Ahora().Sub(k.lleva) >= g.c.Cada {
+			ks = append(ks, k)
+		}
+	}
+	g.mu.Unlock()
+	for _, k := range ks {
+		r := k.registros()
+		if u := r.Cadena[len(r.Cadena)-1]; u.Fin || g.c.Ahora().Sub(time.UnixMilli(u.Ms)) > diasSinFinal*cmp.Or(g.c.Dia, 24*time.Hour) || !g.reservada(r) {
+			continue
+		}
+		for _, s := range mesas {
+			if s.mesa {
+				l = append(l, sitio{url: s.url, pedir: func(ctx context.Context) error {
+					return g.copiar(ctx, fuente{g: g, http: g.mesa, base: s.url}, r.Conf.ID)
+				}})
+			}
+		}
+	}
+	return l
 }
 
 func (g *Guarda) preguntar(ctx context.Context, l []sitio, aLaVez int, plazo time.Duration) {
@@ -243,7 +317,39 @@ func (g *Guarda) DePuesto(ctx context.Context, base, id string) error {
 	c, fin := context.WithTimeout(ctx, g.l.Vuelta)
 	defer fin()
 	g.Pide(id)
-	return g.dePuesto(c, base, id)
+	return g.dePuesto(c, base, id, true)
+}
+
+// EnteroDePuestos es DePuesto a varios las veces que hagan falta, para quien solo pregunta una vez: cada visita dura unos minutos como mucho, y lo de una semana con mucha gente son decenas de miles de ficheros. Se
+// deja cuando ya han dado lo que tienen, o en cuanto una ronda entera no trae nada nuevo, y se dice por qué no lo dio entero cada uno. Va por turnos: si se esperase a que acabara uno para preguntar al siguiente,
+// bastaría con un puesto que los diera a gotas para que nadie de fuera pudiera comprobar unas cuentas. sigue se llama antes de cada ronda más, con los bytes que van; puede faltar.
+func (g *Guarda) EnteroDePuestos(ctx context.Context, us []string, id string, sigue func(van int64)) map[string]error {
+	ocupan := func() int64 {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		return g.ocupa
+	}
+	fallan := map[string]error{}
+	for {
+		var quedan []string
+		antes := ocupan()
+		for _, u := range us {
+			habia, err := ocupan(), g.DePuesto(ctx, u, id)
+			if fallan[u] = err; err == nil {
+				delete(fallan, u)
+			}
+			if err != nil || ocupan() > habia { // aunque no se queje puede quedarle algo: se acabó el tiempo con el último fichero, o falló uno suelto
+				quedan = append(quedan, u)
+			}
+		}
+		van := ocupan()
+		if len(quedan) == 0 || van <= antes || ctx.Err() != nil {
+			return fallan
+		}
+		if us = quedan; sigue != nil {
+			sigue(van)
+		}
+	}
 }
 
 // Lista es lo que contesta un puesto a «GET /v1/carreras».
@@ -269,10 +375,16 @@ type EnLista struct {
 	Apuntes int    `json:"apuntes"`
 	Ultimo  string `json:"ultimo"`
 	Fin     bool   `json:"fin"`
+	Primera bool   `json:"primera,omitempty"` // es de una aspirante, y de las primeras de su semana
+	// DeCualquiera: es de una aspirante, o no la abrió un puesto. Quien la enseña no responde de lo que lleva.
+	DeCualquiera bool `json:"de_cualquiera,omitempty"`
 }
 
-// dePuesto baja de otro puesto lo que él tiene y aquí falta: todas sus carreras, o solo una.
-func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
+// turno por el que se pide: primero las de la IA de la red, y las que están de paso, al final.
+func (x EnLista) turno() int { return btoi(x.DeCualquiera) + btoi(x.DeCualquiera && !x.Primera) }
+
+// dePuesto baja de otro puesto, o de otra puerta, lo que tiene y aquí falta: todas sus carreras, o solo una.
+func (g *Guarda) dePuesto(ctx context.Context, base, solo string, esPuesto bool) error {
 	h := g.c.HTTP
 	if h == nil {
 		h = g.mesa
@@ -289,11 +401,19 @@ func (g *Guarda) dePuesto(ctx context.Context, base, solo string) error {
 		return err
 	}
 	var fallos []error
+	slices.SortStableFunc(l.Carreras, func(a, b EnLista) int { return cmp.Compare(a.turno(), b.turno()) })
 	for _, x := range l.Carreras[:min(len(l.Carreras), 4*max(g.l.Carreras, 1))] {
 		if !reID.MatchString(x.ID) || solo != "" && x.ID != solo || solo == "" && g.sobraPedir(x) {
 			continue
 		}
-		if err := g.copiar(ctx, fuente{g: g, http: h, base: base + "/v1/carrera/" + x.ID}, x.ID); err != nil && !errors.Is(err, errNoInteresa) {
+		if x.DeCualquiera && g.c.Aspirante != nil && g.l.Ajenas == 0 && !g.pedida(x.ID) { // aquí solo se comprueban unas cuentas: de esas, la que se pida
+			continue
+		}
+		f := fuente{g: g, http: h, base: base + "/v1/carrera/" + x.ID, dicho: x.Primera, aparte: x.DeCualquiera}
+		if esPuesto {
+			f.puesto = base
+		}
+		if err := g.copiar(ctx, f, x.ID); err != nil && !errors.Is(err, errNoInteresa) {
 			fallos = append(fallos, err)
 		}
 	}
@@ -328,12 +448,16 @@ func (g *Guarda) revisado(k *carrera, r *premios.Registros) int {
 // depende si se le hace sitio y cuánto se baja de ella (sitio.go).
 func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 	reservada := false
-	f.va = &bajado{red: g.redDe(f.base)}
+	f.va = &bajado{red: cmp.Or(f.puesto, g.redDe(f.base)), fija: f.puesto != "", aparte: f.aparte && !g.tieneSitio(id)}
 	if err := g.aguanta(f.va); err != nil { // se sabe desde dónde contesta: ni se le llama
 		return err
 	}
 	defer func() { g.cargar(f.base, f.va, reservada) }()
-	b, err := f.pedir(ctx, "/config", maxAjustes)
+	ruta := "/config"
+	if id != "" { // una mesa puede ir ya por otra y guardar todavía esta
+		ruta += "?c=" + id
+	}
+	b, err := f.pedir(ctx, ruta, maxAjustes)
 	if err != nil {
 		return err
 	}
@@ -344,6 +468,7 @@ func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 	if !g.c.Interesa(conf) {
 		return errNoInteresa
 	}
+	defer func() { g.apuntarSitio(conf.ID, err) }()
 	k := g.carrera(conf.ID)
 	if k == nil {
 		g.mu.Lock()
@@ -356,25 +481,64 @@ func (g *Guarda) copiar(ctx context.Context, f fuente, id string) (err error) {
 		if err != nil {
 			return err
 		}
-		if k, err = g.estrenar(f, conf, b, e); err != nil {
+		k, err = g.estrenar(f, b, &premios.Registros{Conf: conf, Cadena: []*premios.Apunte{e}})
+		if (errors.Is(err, errMuchas) || errors.Is(err, errLleno)) && (id == "" || f.dicho) { // quizá lo que la hace de las primeras vino después
+			if r := f.mirar(ctx, conf); len(r.Cadena) > 1 {
+				k, err = g.estrenar(f, b, r)
+			}
+		}
+		if err != nil {
 			return err
 		}
 	}
 	reservada = g.reservada(k.registros())
-	if reservada && id == "" {
+	_, f.ajena = g.deAspirante(k.registros())
+	f.con = g.conHistoria(k.registros())
+	if reservada && !f.ajena && id == "" {
 		g.apuntarBuena(f.base)
+	}
+	if id == "" {
+		g.mu.Lock()
+		k.lleva = g.c.Ahora()
+		g.mu.Unlock()
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	err = g.alargar(ctx, f, k)
-	if !reservada {
+	if !reservada || f.ajena && g.yaNoSePaga(k.registros()) {
 		return err
 	}
-	err = errors.Join(err, g.completar(ctx, f, k), g.escritos(ctx, f, k)) // aunque su cadena no valga, puede tener lo que aquí falta
+	falta := errors.Join(g.completar(ctx, f, k), g.escritos(ctx, f, k)) // aunque su cadena no valga, puede tener lo que aquí falta
+	if falta == nil && errors.Is(err, errLarga) {
+		g.apuntarSitio(conf.ID, nil) // de su cadena no se guarda más en ningún puesto, y lo demás ya está: aquí sí cabe
+	}
+	err = errors.Join(err, falta)
 	g.mu.Lock()
 	k.fallo = err
 	g.mu.Unlock()
 	return err
+}
+
+// apuntarSitio recuerda si en una visita ha faltado sitio para una carrera.
+func (g *Guarda) apuntarSitio(id string, err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	switch {
+	case errors.Is(err, errLleno):
+		if g.noCaben == nil || len(g.noCaben) > 500 {
+			g.noCaben = map[string]error{}
+		}
+		g.noCaben[id] = err
+	case err == nil:
+		delete(g.noCaben, id)
+	}
+}
+
+// NoCabe dice por qué aquí no se guarda entera una carrera, si es porque no hay sitio. nil: no es por eso.
+func (g *Guarda) NoCabe(id string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.noCaben[id]
 }
 
 // primero da el primer apunte de una carrera, ya comprobado: su firma, y que va detrás de esos ajustes. Los demás ni se leen.
@@ -389,16 +553,54 @@ func (f fuente) primero(ctx context.Context, conf premios.Conf) (e *premios.Apun
 	return e, (&premios.Registros{Conf: conf}).Seguir(e)
 }
 
-// estrenar prepara la carpeta de una carrera nueva, si hay sitio para ella.
-func (g *Guarda) estrenar(f fuente, conf premios.Conf, ajustes []byte, primero *premios.Apunte) (*carrera, error) {
+// mirar lee el principio de la cadena de una carrera, lo que quepa en maxMirar: con eso se sabe quién enseña en ella.
+func (f fuente) mirar(ctx context.Context, conf premios.Conf) *premios.Registros {
+	r := &premios.Registros{Conf: conf}
+	_ = f.abrir(ctx, "/apuntes?desde=0&c="+conf.ID, maxMirar, func(_ context.Context, b io.Reader) error {
+		d := json.NewDecoder(io.LimitReader(b, maxMirar))
+		for range 3 { // {"apuntes":[
+			if _, err := d.Token(); err != nil {
+				return err
+			}
+		}
+		for d.More() {
+			if e, err := premios.LeerSuelto(d); err != nil || r.Seguir(e) != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return r
+}
+
+// yaEsHora: de una aspirante no se guarda lo que dice que se hará. Cada semana tiene sus sitios, y con las que no han llegado se llenarían todos para siempre. El reloj es el mismo con el que se sabe en qué
+// semana se está, y el margen, lo que puede ir adelantado el de una mesa.
+func (f fuente) yaEsHora(e *premios.Apunte) error {
+	if f.ajena && f.g.l.Ajenas > 0 && time.UnixMilli(e.Ms).Sub(f.g.c.Ahora()) > max(f.g.c.Dia/24, time.Minute) {
+		return errors.New("dice que es de dentro de un rato")
+	}
+	return nil
+}
+
+// estrenar prepara la carpeta de una carrera nueva, si hay sitio para ella, con lo que se ha leído de su cadena.
+func (g *Guarda) estrenar(f fuente, ajustes []byte, r *premios.Registros) (*carrera, error) {
+	conf := r.Conf
 	g.estrena.Lock() // de una en una: si no, dos a la vez cogerían el mismo sitio
 	defer g.estrena.Unlock()
 	if k := g.carrera(conf.ID); k != nil { // mientras tanto la ha traído otro
 		return k, nil
 	}
-	linea := primero.Linea
-	r := &premios.Registros{Conf: conf, Cadena: []*premios.Apunte{primero}}
-	if err := g.hacerHueco(int64(len(ajustes)+len(linea)), 0); err != nil {
+	_, f.ajena = g.deAspirante(r)
+	f.con = g.conHistoria(r)
+	var lineas [][]byte
+	ocupan := int64(len(ajustes))
+	for _, e := range r.Cadena {
+		if err := f.yaEsHora(e); err != nil {
+			return nil, err
+		}
+		lineas, ocupan = append(lineas, e.Linea), ocupan+int64(len(e.Linea))+1
+	}
+	if err := f.hueco(ocupan, 0); err != nil {
 		return nil, err
 	}
 	fuera, err := g.haySitio(r)
@@ -407,24 +609,26 @@ func (g *Guarda) estrenar(f fuente, conf premios.Conf, ajustes []byte, primero *
 	}
 	k := &carrera{conf: conf, dir: filepath.Join(g.c.Dir, conf.ID), visto: g.c.Ahora(), hechas: map[string]*Semana{}, malas: map[string]error{}}
 	r.Carpeta, k.reg = k.dir, r
-	k.hitos = []hito{{1, g.c.Ahora().UnixMilli()}}
+	k.hitos = []hito{{len(r.Cadena), g.c.Ahora().UnixMilli()}}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, x := range fuera {
 		g.echar(x, "hacía falta su sitio")
 	}
-	if g.l.Carreras > 0 && len(g.por) >= g.l.Carreras {
+	if g.l.Carreras > 0 && len(g.por) >= g.l.Carreras+semanasAjenas*g.l.Ajenas {
 		return nil, errMuchas
 	}
 	if err := os.MkdirAll(filepath.Join(k.dir, premios.DRespuestas), 0o755); err != nil {
 		return nil, err
 	}
-	if err := errors.Join(k.anadir(0, [][]byte{linea}), escribir(filepath.Join(k.dir, premios.FAjustes), ajustes)); err != nil { // los ajustes, lo último: sin ellos no hay carrera
+	if err := errors.Join(k.anadir(0, lineas), escribir(filepath.Join(k.dir, premios.FAjustes), ajustes)); err != nil { // los ajustes, lo último: sin ellos no hay carrera
 		return nil, err
 	}
-	primero.Linea = nil // está en el disco
+	k.soltarLineas()
 	g.por[conf.ID] = k
-	g.ocupa += int64(len(ajustes) + len(linea) + 1)
+	if g.ocupa += ocupan; f.ajena {
+		g.ajeno += ocupan
+	}
 	g.log.Info("carrera nueva", "carrera", conf.ID, "nombre", conf.Nombre, "de", f.base)
 	return k, nil
 }
@@ -474,9 +678,7 @@ func (f fuente) traer(ctx context.Context, ruta, destino, sha string, max int64)
 	for _, x := range otras {
 		_ = os.Remove(x)
 	}
-	f.g.mu.Lock()
-	f.g.ocupa += van
-	f.g.mu.Unlock()
+	f.guardado(van)
 	return nil
 }
 
@@ -537,7 +739,7 @@ func (f fuente) aMedias(ctx context.Context, ruta, mitad string, max int64) (van
 				if van += int64(n); van > max {
 					return 0, "", errDemasiado
 				}
-				if err := f.g.hacerHueco(int64(n), 0); err != nil {
+				if err := f.hueco(int64(n), 0); err != nil {
 					return 0, "", err
 				}
 				if _, err := w.Write(trozo[:n]); err != nil {
@@ -652,6 +854,9 @@ func (g *Guarda) alargar(ctx context.Context, f fuente, k *carrera) error {
 	for {
 		r := k.registros()
 		n := len(r.Cadena)
+		if k.cortada == r.Ultimo() && g.topeSuelta(r) < math.MaxInt64 { // lo que venga detrás no se guarda: que no se baje en cada vuelta
+			return errLarga
+		}
 		l, err := f.apuntes(ctx, k.conf.ID, max(n-1, 0))
 		if err != nil {
 			return err
@@ -668,41 +873,72 @@ func (g *Guarda) alargar(ctx context.Context, f fuente, k *carrera) error {
 		if len(l) == 0 {
 			return nil
 		}
-		if err := g.crecer(k, l); err != nil {
+		if err := g.crecer(f, k, l); err != nil {
 			return err
 		}
 	}
 }
 
-// crecer añade unos apuntes a la cadena, primero al disco. Quien tenía la de antes la sigue teniendo entera.
-func (g *Guarda) crecer(k *carrera, l []*premios.Apunte) error {
+// crecer añade unos apuntes a la cadena, primero al disco. Quien tenía la de antes la sigue teniendo entera. De las que tienen tope entran los que quepan, y ahí se acaba (conCopia).
+func (g *Guarda) crecer(f fuente, k *carrera, l []*premios.Apunte) error {
 	antes := k.registros()
 	r := &premios.Registros{Conf: antes.Conf, Carpeta: antes.Carpeta, Cadena: slices.Clip(antes.Cadena)}
+	queda, larga := g.topeSuelta(antes), false
+	if queda < math.MaxInt64 {
+		if i, err := os.Stat(filepath.Join(k.dir, premios.FApuntes)); err == nil {
+			queda -= i.Size()
+		}
+	}
 	var ls [][]byte
-	var ocupan int64
+	ocupan := func() (n int64) {
+		for _, x := range ls {
+			n += int64(len(x)) + 1
+		}
+		return n
+	}
 	for _, e := range l {
-		if err := r.Seguir(e); err != nil {
+		if queda -= int64(len(e.Linea)) + 1; queda < 0 {
+			larga = true
+			break
+		}
+		if err := errors.Join(r.Seguir(e), f.yaEsHora(e)); err != nil {
 			return fmt.Errorf("la cadena de una carrera no encaja: %w", err)
 		}
 		ls = append(ls, e.Linea)
-		ocupan += int64(len(e.Linea)) + 1
 	}
-	if err := errors.Join(g.hacerHueco(ocupan, 0), g.cabeSuelta(k, r, ocupan), g.cabeCadena(k, r, ocupan)); err != nil {
-		return err
+	quedan := len(antes.Cadena) // de los que había
+	if larga {
+		r.Cadena = r.Cadena[:k.conCopia(r)]
+		quedan = min(quedan, len(r.Cadena))
+		ls = ls[:len(r.Cadena)-quedan]
+	}
+	f.con = f.con || g.conHistoria(r)
+	g.crece.Lock()
+	defer g.crece.Unlock()
+	if len(ls) > 0 {
+		if err := errors.Join(f.hueco(ocupan(), 0), g.cabeCadena(k, r, ocupan())); err != nil {
+			return err
+		}
 	}
 	k.ojo.Lock()
 	defer k.ojo.Unlock()
-	if err := k.anadir(len(antes.Cadena), ls); err != nil {
+	if err := k.anadir(quedan, ls); err != nil {
 		return err
 	}
 	for _, e := range l {
 		e.Linea = nil
 	}
 	k.reg = r
-	k.hitos = append(k.hitos, hito{len(r.Cadena), g.c.Ahora().UnixMilli()})
-	g.mu.Lock()
-	g.ocupa += ocupan
-	g.mu.Unlock()
+	f.guardado(ocupan())
+	if len(ls) > 0 {
+		k.hitos = append(k.hitos, hito{len(r.Cadena), g.c.Ahora().UnixMilli()})
+	} else if i := slices.IndexFunc(k.hitos, func(h hito) bool { return h.n >= quedan }); i >= 0 {
+		k.hitos = append(slices.Clone(k.hitos[:i]), hito{quedan, k.hitos[i].ms})
+	}
+	if larga {
+		k.cortada = r.Ultimo()
+		return errLarga
+	}
 	return nil
 }
 
@@ -741,7 +977,7 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 			return false, err
 		}
 		b, err := f.deBalde(func() ([]byte, error) {
-			b, err := f.pedir(ctx, "/fichero?ruta="+premios.DRespuestas+"/"+x.Fichero, tope)
+			b, err := f.pedir(ctx, "/fichero?ruta="+premios.DRespuestas+"/"+x.Fichero+"&c="+k.conf.ID, tope)
 			if err == nil && sobre.ID(b) != x.Sha256 {
 				err = errors.New("no es lo que dice la cadena")
 			}
@@ -759,15 +995,13 @@ func (g *Guarda) escritos(ctx context.Context, f fuente, k *carrera) error {
 		if b, err = comprimir(b); err != nil {
 			return false, err
 		}
-		if err := g.hacerHueco(int64(len(b)), cuando[x.Fichero]); err != nil {
+		if err := f.hueco(int64(len(b)), cuando[x.Fichero]); err != nil {
 			return false, err
 		}
 		if err := escribir(filepath.Join(k.dir, premios.DRespuestas, x.Fichero+premios.Comprimido), b); err != nil {
 			return false, err
 		}
-		g.mu.Lock()
-		g.ocupa += int64(len(b))
-		g.mu.Unlock()
+		f.guardado(int64(len(b)))
 		return true, nil
 	}
 	if err := cadaUno(quiero, uno); err != nil {
@@ -827,6 +1061,9 @@ func cadaUno[T any](l []T, uno func(T) (bool, error)) error {
 // ms: de cuándo es lo que se quiere guardar; 0, si es de lo que va antes que nada, como una cadena.
 func (g *Guarda) hacerHueco(n, ms int64) error {
 	err := g.cabe(n, false)
+	if errors.Is(err, errLleno) && g.quitarAjenas(max(n, g.tope()/20), nil) {
+		err = g.cabe(n, false)
+	}
 	if !errors.Is(err, errLleno) || !g.prestado() {
 		return err
 	}
@@ -887,6 +1124,9 @@ func (g *Guarda) hacerHueco(n, ms int64) error {
 // cabeCadena mira que las cadenas quepan en la memoria, para que un servidor pequeño no se caiga por hacer un favor. Si no caben se van primero las que puede abrir cualquiera y después las más viejas de las que
 // ya están pagadas enteras; y si no queda ninguna de esas, lo que no se guarda es lo nuevo: lo más viejo es lo primero que se va a pagar. Las que puede abrir cualquiera no pasan entre todas de la cuarta parte.
 func (g *Guarda) cabeCadena(k *carrera, r *premios.Registros, n int64) error {
+	if _, ajena := g.deAspirante(r); ajena {
+		return g.cabeCadenaAjena(k, r, n)
+	}
 	if g.l.Cadenas <= 0 || !g.prestado() {
 		return nil
 	}
@@ -905,7 +1145,7 @@ func (g *Guarda) cabeCadena(k *carrera, r *premios.Registros, n int64) error {
 	suelta, sueltas := !g.reservada(r), n
 	for _, u := range g.Todas() {
 		x := g.carrera(u.Conf.ID)
-		if x == nil {
+		if _, ajena := g.deAspirante(u.Registros); x == nil || ajena {
 			continue
 		}
 		i, err := os.Stat(filepath.Join(x.dir, premios.FApuntes))
@@ -955,6 +1195,18 @@ func btoi(b bool) int {
 	return 0
 }
 
+// yaNoSePaga dice si las cuentas de la semana de una carrera ya se cerraron sin pagarla. De las de la IA de la red se guarda un tiempo todo, por si alguien quiere repetirlas; de las aspirantes, solo las que cobraron.
+func (g *Guarda) yaNoSePaga(r *premios.Registros) bool {
+	l, _ := g.necesidades()
+	ms := r.Cadena[len(r.Cadena)-1].Ms
+	if len(l) == 0 || slices.ContainsFunc(l, func(n Necesidad) bool { return n.Pagada == nil || !n.Pagada(ms) }) {
+		return false
+	}
+	c, fin := context.WithTimeout(context.Background(), time.Minute)
+	defer fin()
+	return g.c.Pagado != nil && g.c.Pagado(c, r.Conf.ID) == ""
+}
+
 // limpiar quita lo que ya no hace falta: lo escrito en semanas ya pagadas y las carreras enteras en las que no queda nada por pagar.
 func (g *Guarda) limpiar() {
 	for _, u := range g.Todas() {
@@ -968,6 +1220,10 @@ func (g *Guarda) limpiar() {
 			g.mu.Lock()
 			g.echar(k, "ya está pagada")
 			g.mu.Unlock()
+			continue
+		}
+		if p, ajena := g.deAspirante(u.Registros); ajena && (!p.SinSaber && !g.reservada(u.Registros) || g.yaNoSePaga(u.Registros)) {
+			g.vaciar(k)
 			continue
 		}
 		for i, e := range cadena {

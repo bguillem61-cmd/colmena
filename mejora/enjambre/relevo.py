@@ -31,6 +31,7 @@ import itertools
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import threading
@@ -536,6 +537,17 @@ class MesaRelevo(ms.Mesa):
     def cuantos(self) -> int:
         return self.hay  # cuentas que han aportado hace poco, según la cadena: quién está vivo lo vería distinto cada mesa
 
+    def _lo_normal(self, con: list[dict], por) -> tuple:
+        """Lo normal lo dicen las cuentas con algo rehecho por otra y bueno. Si no, lo diría quien llega el primero: con trabajo inventado, y números muy pequeños, lo de todos los demás se saldría y no contaría.
+        Mientras no haya dos, se mide solo lo de ese paso, a cada cuenta igual por mucho que entregue, y lo que se sale se recorta pero no se tira."""
+        de, suyas = lambda x: x["cab"]["equipo"], {}
+        sirve = lambda x: de(x) in self.fian
+        if len(self.fian) >= 2 and (l := [*self.normas, *map(por, filter(sirve, con))]):
+            return float(np.median(l)), self.hay >= 3, sirve
+        for x in con:
+            suyas.setdefault(de(x), []).append(por(x))
+        return float(np.median([np.median(v) for v in suyas.values()])), False, sirve
+
     def _cuentan(self, cab: dict) -> int:
         """Para el tamaño del paso, de cada ejercicio que enseña algo se cuentan como mucho otros tres que no: si no, cien respuestas de una letra moverían el modelo como cien ejercicios."""
         return min(len(cab["huecos"]), 4 * (cab["utiles"] if "utiles" in cab else recontar(cab)[0]))
@@ -575,6 +587,7 @@ class MesaRelevo(ms.Mesa):
                     self._ficha(q)["fuera"] = d.fuera(q)
                 self._quitar_lo_de(fuera, marcas)
             self.aportes = [x for _, x in entran]
+            self.fian = d.veteranas()
             self.hay = len({q for q, x in d.cuentas.items() if x["aportes"] and not x["fuera"] and x["ultimo"] >= self.paso - self.a["atraso"]} | {y["cuenta"] for y, _ in entran})
             g, posiciones, ejercicios, usados = self._juntar()
             pesos, lr, norma = {n: (w, v) for n, w, v in usados}, pq.ritmo(self.paso, self.usados, self.a), None
@@ -1677,6 +1690,41 @@ class MesaRelevo(ms.Mesa):
 
     def estado(self) -> dict:
         return super().estado() | {"manda": self.cad.manda, "mandato": self.cad.mandato, "yo": self.cuenta.dir, "mesas": len(self.mesas.por), "perdida": self.perdida(), "quejas": [q["c"]["motivo"] for q in list(self.quejas.values())]}
+
+    def de_antes(self, ruta: str, q: dict):
+        """Lo que piden de otra carrera que ya acabó y se llevó en este mismo ordenador: sus ajustes, su ficha, sus ejercicios, su cadena, lo que escribieron los equipos y lo que había aprendido al final. Hace falta
+        para comprobarla y examinar a esa IA, y puede que no lo tenga nadie más: nada más acabar la semana, la mesa pasa a la carrera siguiente. None si no la hay."""
+        n = q.get("c", "")
+        if n == self.conf["id"]:
+            return None
+        x = self._de_otra(ruta, q, n) if re.fullmatch("[0-9a-f]{64}", n) else None
+        if x is None and ruta == "/fichero":  # que no se lleve el de esta creyendo que es de aquella
+            raise No(404, "no existe")
+        return x
+
+    def _de_otra(self, ruta: str, q: dict, n: str):
+        if ruta not in ("/config", "/apuntes", "/fichero", "/manifiesto.json", "/banco.jsonl") or "solo" in q:
+            return None
+        d = self.dir.parent / n[:16]
+        with suppress(OSError, ValueError, KeyError, TypeError):
+            if firmas.leer_json((d / "mesa.json").read_bytes())["id"] != n:
+                return None
+            if ruta == "/config":
+                return d / "mesa.json"
+            if ruta in ("/manifiesto.json", "/banco.jsonl"):
+                return d / ruta[1:] if (d / ruta[1:]).is_file() else None
+            if ruta == "/fichero":
+                r = q.get("ruta", "")
+                return d / r if re.fullmatch(r"copias/paso-\d{5,9}/anadido/adapter_model\.safetensors|respuestas/\d{6,9}-0x[0-9a-f]{40}-\d{1,20}\.json", r) and (d / r).is_file() else None
+            es, ocupan = [], 0
+            with (d / "apuntes.jsonl").open("rb") as f:
+                for l in itertools.islice(f, max(0, int(q.get("desde", 0))), None):
+                    ocupan += len(l)
+                    if len(es) >= me.POR_VEZ or es and ocupan > ca.MAYOR:
+                        break
+                    es.append(firmas.leer_json(l))
+            return {"apuntes": es}
+        return None
 
     def leer(self, ruta: str, q: dict):
         if ruta not in ("/cabeza", "/apuntes", "/sobre", "/recibidos", "/mesas", "/quejas", "/votos", "/recado"):

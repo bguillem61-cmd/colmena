@@ -3,8 +3,9 @@
 
  1. La empresa arranca la red: 3 servidores con los 9 puestos. 7 voluntarios con 7 cuentas trabajan y cobran 2 épocas.
  2. Se matan de golpe TODOS los procesos de la empresa, también el único árbitro de red.json, y se borran sus datos. No
-    vuelven. Las cuentas de las épocas ya pagadas solo las conserva UNO de los voluntarios. Con --sin-cuentas, nadie: ni
-    las cuentas ni los trabajos de los que salen.
+    vuelven. Se hace en el peor momento: con unas cuentas publicadas y sin pagar en las que lo que cobra cada uno depende
+    de los puntos de la época anterior. Las cuentas solo las conserva UNO de los voluntarios. Con --sin-cuentas, nadie;
+    y de las épocas ya pagadas, tampoco los trabajos de los que salen.
  3. Dos ordenadores de fuera, que no existían, arrancan una puerta cada uno con las carteras de los voluntarios.
  4. A los 60 DIA de silencio piden los puestos, 7 DIA después los ocupan, y la red vuelve a pagar: primero lo que quedó
     pendiente, con las pruebas que guarda cada voluntario, y después trabajo nuevo, que arbitran los puestos.
@@ -73,7 +74,14 @@ def main():
 
     # --- 2. La empresa desaparece ---
     time.sleep(2 * dia)  # que quede trabajo reciente sin pagar
-    antes = pagadas()
+    # En el peor momento: con unas cuentas publicadas y sin pagar, que son tres DIA de cada siete. Pasado ese plazo las finaliza quien quiera, aunque quien las hizo ya no esté. Y que en ellas manden los puntos de la
+    # anterior, que tuvo más: son los que se pierden con sus cuentas. Pasa una época sí y otra no, porque unas tienen más turnos.
+    def mala(e):
+        t = r.get(f"{R['puestos'][0]['url']}/v1/epocas/{e}/resumen").decode()
+        return int(t.split(" meta=")[1].split()[0]) > max(sum(c2.columna(t, "p", 2).values()), R["perfil"]["meta_fichas"])
+    guardada = lambda e: any((d / "voluntario3/cuentas").rglob(f"{e}.gz.publicada"))
+    a_medias = r.espera("unas cuentas publicadas y sin pagar, que los voluntarios ya guardan y que dependen de las anteriores", lambda: (e := v.publicada()) and guardada(e) and mala(e) and e, 180, 0.1)
+    antes = [e for e in pagadas() if e < a_medias]
     for p in empresa:
         p.adrede = True
         r.para(p, signal.SIGKILL)
@@ -92,6 +100,8 @@ def main():
     senal = senales(k)
     pendientes = [e for e in range(proxima(), fin_empresa) if e not in antes]
     hora(f"TODA la empresa apagada y sus datos borrados. Quedan sin pagar las épocas {pendientes} y la mitad de la {fin_empresa}", t0)
+    hora(f"la época {a_medias} se queda publicada y sin pagar, y depende de los puntos de la anterior. " + ("Sus cuentas no las tiene nadie: hay que rehacerlas con los trabajos" if a.sin_cuentas else
+         "Sus cuentas las tiene el voluntario 3 desde que se publicaron"), t0)
     hora("las cuentas de las épocas pagadas ya no las tiene nadie" if a.sin_cuentas else
          f"las cuentas de las épocas {antes} solo las conserva el voluntario 3: {ocupan} bytes", t0)
     r.paso("con la empresa apagada no contesta ninguna puerta ni ningún puesto de red.json",
@@ -133,15 +143,20 @@ def main():
     pag = pagadas()
     hora(f"épocas pendientes cerradas; pagadas ahora: {pag}", t0)
     r.paso("se pagan las épocas que la empresa dejó sin pagar", all(e in pag for e in pendientes), pendientes, pag)
+    # Que esté pagada no basta: para cobrar cada uno necesita las cuentas, y si nadie puede rehacerlas ese dinero se queda en la Caja para siempre.
+    cobradas = lambda e: sum(k.leer("caja", "cobrada(uint32,address)", e, x) for x in cuentas)
+    fin = time.time() + 60
+    while cobradas(a_medias) < VOLUNTARIOS and time.time() < fin:
+        time.sleep(1)
+    r.paso(f"todos los que trabajaron en la época {a_medias}, la que se quedó a medias, la cobran", cobradas(a_medias) == VOLUNTARIOS, VOLUNTARIOS, cobradas(a_medias))
 
     # --- 6. Y trabajo nuevo, hecho cuando la empresa ya no existía ---
     primera = epoca(seis) + 1
     r.espera("una época entera sin la empresa, pagada", lambda: any(e >= primera for e in pagadas()), 900, 1)
     nueva = next(e for e in pagadas() if e >= primera)
     hora(f"época {nueva} pagada: trabajo hecho y aprobado sin la empresa", t0)
-    cobradas = lambda: sum(k.leer("caja", "cobrada(uint32,address)", nueva, x) for x in cuentas)
-    r.espera("cobran lo nuevo", lambda: cobradas() >= 6, 90)  # a quien hizo muy poco no se lo entrega nadie: lo cobra cada cual
-    cobran = cobradas()
+    r.espera("cobran lo nuevo", lambda: cobradas(nueva) >= 6, 90)  # a quien hizo muy poco no se lo entrega nadie: lo cobra cada cual
+    cobran = cobradas(nueva)
     r.paso("los voluntarios cobran el trabajo nuevo", cobran >= 6, "al menos 6 de 7", cobran)
     r.paso("red.json es el mismo del primer día", hashlib.sha256(fred.read_bytes()).hexdigest() == huella, huella, "cambiado")
 
@@ -243,6 +258,11 @@ class Vista:
 
     def pagadas(s):
         return r.pagadas(s.k)
+
+    def publicada(s):
+        """La época de unas cuentas publicadas que esperan a que pase el plazo para vetarlas; None si no hay."""
+        b = bytes.fromhex(s.k.crudo("liquidador", "pendiente()")[2:])
+        return int.from_bytes(b[:32], "big") if int.from_bytes(b[-32:], "big") else None
 
     def con_cuentas(s):
         return [e for e in range(s.proxima()) if s.k.leer("caja", "epocas(uint32)", e)]  # también las cerradas en las que no cobró nadie

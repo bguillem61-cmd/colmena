@@ -1,0 +1,84 @@
+{
+ "P": {
+  "preguntas": 1500,
+  "antes": 64.6,
+  "despues": 72.0,
+  "mejora": 7.4,
+  "bajo": 5.01,
+  "alto": 9.79
+ },
+ "R": {
+  "preguntas": 600,
+  "antes": 50.83,
+  "despues": 51.0,
+  "mejora": 0.17,
+  "bajo": -3.16,
+  "alto": 3.49
+ },
+ "E": {
+  "preguntas": 360,
+  "antes": 63.61,
+  "despues": 63.06,
+  "mejora": -0.56,
+  "bajo": -3.45,
+  "alto": 2.34
+ },
+ "tareas": {
+  "decimal_arithmetic": {
+   "preguntas": 214,
+   "antes": 63.08,
+   "despues": 67.29,
+   "mejora": 4.21,
+   "bajo": -1.53,
+   "alto": 9.94
+  },
+  "manipulate_matrix": {
+   "preguntas": 214,
+   "antes": 64.95,
+   "despues": 69.16,
+   "mejora": 4.21,
+   "bajo": -2.23,
+   "alto": 10.64
+  },
+  "palindrome_generation": {
+   "preguntas": 214,
+   "antes": 82.24,
+   "despues": 81.78,
+   "mejora": -0.47,
+   "bajo": -6.38,
+   "alto": 5.44
+  },
+  "polynomial_multiplication": {
+   "preguntas": 214,
+   "antes": 78.04,
+   "despues": 82.24,
+   "mejora": 4.21,
+   "bajo": -2.1,
+   "alto": 10.51
+  },
+  "power_function": {
+   "preguntas": 215,
+   "antes": 38.14,
+   "despues": 44.19,
+   "mejora": 6.05,
+   "bajo": -0.72,
+   "alto": 12.81
+  },
+  "spiral_matrix": {
+   "preguntas": 215,
+   "antes": 59.07,
+   "despues": 93.95,
+   "mejora": 34.88,
+   "bajo": 27.83,
+   "alto": 41.93
+  },
+  "string_manipulation": {
+   "preguntas": 214,
+   "antes": 66.82,
+   "despues": 65.42,
+   "mejora": -1.4,
+   "bajo": -6.01,
+   "alto": 3.21
+  }
+ }
+}

@@ -266,7 +266,7 @@ def en_los_suyos(x):
     x.carteras(a.voluntarios)
     faltan = lambda R: {y.lower() for y in [*x.cuentas, x.destino]} - {y.lower() for y in R.get("cuentas_admitidas") or []}
     if not a.servidores.exists():
-        sys.exit("Pon estas cuentas en «cuentas_admitidas» de despliegue/servidores.json y crea la prueba cerrada (PASOS.md, paso 6):\n" + json.dumps([*x.cuentas, x.destino]))
+        sys.exit("Pon estas cuentas en «cuentas_admitidas» de despliegue/servidores.json y crea la prueba cerrada (REDES-DE-PRUEBA.md, paso 6):\n" + json.dumps([*x.cuentas, x.destino]))
     x.R = json.loads(a.servidores.read_text())
     if f := faltan(x.R):
         sys.exit("esa red no admite estas cuentas: " + ", ".join(sorted(f)))

@@ -52,6 +52,7 @@ type Reglas struct {
 	vigencias atomic.Pointer[[]Vigencia]       // con qué modelo y qué ejercicios se trabaja desde cada turno
 	primeros  [tipos.NumPuestos]common.Address // titulares de red.json
 	sillas    atomic.Pointer[Sillas]           // quién ha ocupado cada puesto y cuándo
+	inicial   *Referencia                      // la historia con la que nace la red; nil = ninguna
 	empresa   map[common.Address]bool
 	arbitros  map[common.Address]bool
 }

@@ -58,7 +58,6 @@ test("cada cosa que le falta a la red impide publicar", () => {
     [{ cuentas_admitidas: [`0x${"11".repeat(20)}`] }, /solo admite/],
     [{ puertas: [] }, /https/],
     [{ puertas: ["https://a.ejemplo", "http://b.ejemplo"] }, /https/],
-    [{ contestadores: [] }, /ningún equipo/],
     [{ contestadores: [{ ...red.contestadores[0], responsable: "" }] }, /quién responde/],
     [{ contestadores: [{ ...red.contestadores[0], contacto: " " }] }, /quién responde/],
     [{ contestadores: [{ ...red.contestadores[0], clave_x: "AAAA" }] }, /clave/],
@@ -70,6 +69,15 @@ test("cada cosa que le falta a la red impide publicar", () => {
   }
   rmSync(join(copia, "cmd/red/red.json"));
   assert.equal(construir("--publicar").bien, false, "sin red.json");
+});
+
+test("una red en la que nadie contesta puesto a dedo también se publica: elige quien pregunta", () => {
+  rellenar();
+  pon("cmd/red/red.json", { ...red, contestadores: [] });
+  const r = construir("--publicar");
+  assert.ok(r.bien, r.dice);
+  assert.match(r.dice, /2 puertas y 0 equipos que contestan: elige quien pregunta/);
+  assert.ok(lee("index.html").includes('"contestadores":[]'));
 });
 
 test("con todo en su sitio, la red va dentro de la página y las firmas siguen a versiones.json", () => {

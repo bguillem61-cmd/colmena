@@ -499,7 +499,7 @@ func ligeroCon(ctx context.Context, datos string, avisa func(hechos, total int64
 }
 
 // usosLigeros son las cosas que se lanzan con el Python ligero. Con --help no hacen nada, pero abren todo su código.
-var usosLigeros = [][]string{{"enjambre.mesa", "seguir"}, {"enjambre.cadena", "comprobar"}, {"abierto.decidir_grande"}, {"enjambre.encontrar"}}
+var usosLigeros = [][]string{{"enjambre.mesa", "seguir"}, {"enjambre.cadena", "comprobar"}, {"abierto.decidir_grande"}, {"enjambre.encontrar"}, {"enjambre.ejercicios"}, {"enjambre.cuaderno_comun"}, {"aspirantes", "preparar"}}
 
 // Probar baja el Python ligero y mira que todo lo que se lanza con él arranque en este ordenador, sin tarjeta y sin red. ficha es la del modelo grande: con ella
 // se prepara una carrera de verdad, con pocos ejercicios, y tiene que ser de las que paga la red.

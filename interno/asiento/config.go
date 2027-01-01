@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
@@ -68,6 +69,8 @@ type Config struct {
 	// Carreras guarda y comprueba los registros de las carreras en las que se enseña al modelo; los puestos de un mismo servidor comparten la misma.
 	// nil = este puesto no puede comprobarlos: en una red que paga por enseñar no firma ninguna semana.
 	Carreras *carreras.Guarda
+	// Aspirantes son las que conoce este servidor. nil = solo las que trae el programa y las que ha nombrado una vigencia.
+	Aspirantes aspirantes.Fuente
 	// Traer consigue un fichero de la red por su sha256: las notas de cada semana. nil = como si no hubiera ninguna.
 	Traer vigencias.Traer
 
@@ -190,7 +193,8 @@ type Asiento struct {
 	marcha    marcha
 
 	recientes cargadoReciente // lo recargado por las cuentas que preguntan las puertas
-	pagando   porCuenta       // los vales de una misma cuenta se aceptan de uno en uno
+	deVales   lecturasDeVales
+	pagando   porCuenta // los vales de una misma cuenta se aceptan de uno en uno
 
 	firmaMu sync.Mutex // una sola propuesta ajena a la vez
 
@@ -222,6 +226,10 @@ type Asiento struct {
 	arb         *arbitro
 	cerrado     atomic.Bool
 
+	ia             iaSabida
+	ensenaban      ensenabanEn
+	anunciadas     anunciadas
+	encargos       encargos
 	notas          notasVistas
 	sueltaCarreras func() // deja de necesitar los registros de las carreras; nil si no los usa
 }
@@ -232,6 +240,9 @@ func direccion(k *ecdsa.PrivateKey) common.Address { return crypto.PubkeyToAddre
 func Nuevo(c Config) (*Asiento, error) {
 	if c.Clave == nil || c.Datos == "" || c.Azar == nil || c.Reglas == nil {
 		return nil, errors.New("al puesto le falta su clave, su carpeta, las reglas de la red o la fuente de azar público")
+	}
+	if err := c.Reglas.FaltaInicial(); err != nil {
+		return nil, err
 	}
 	c.Red = c.Reglas.Red
 	if c.Red.Contratos.Genesis <= 0 {
@@ -246,7 +257,7 @@ func Nuevo(c Config) (*Asiento, error) {
 	if c.PocoDisco == nil {
 		c.PocoDisco = func() bool { return descarga.QuedaPoco(c.Datos) }
 	}
-	a := &Asiento{c: c, r: c.Reglas, abierto: c.Ahora().Unix(), dir: direccion(c.Clave), t: TiemposNormales(c.Red.Perfil), l: LimitesNormales(c.Red.Perfil),
+	a := &Asiento{c: c, r: c.Reglas, ia: iaSabida{vigencias: len(c.Reglas.Vigencias())}, abierto: c.Ahora().Unix(), dir: direccion(c.Clave), t: TiemposNormales(c.Red.Perfil), l: LimitesNormales(c.Red.Perfil),
 		vecinos: map[int]http.Handler{}, azares: map[uint64][32]byte{}, azarEn: map[uint64]*pedido{}}
 	if c.Tiempos != nil {
 		a.t = *c.Tiempos

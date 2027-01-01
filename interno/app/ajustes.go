@@ -41,6 +41,7 @@ type guardado struct {
 
 	Ensenando      bool    `json:"ensenando,omitempty"` // pulsó «Enseñar» y no «Parar»: al volver a abrir, sigue
 	EnsenarPausado bool    `json:"ensenar_pausado,omitempty"`
+	EnsenarA       string  `json:"ensenar_a,omitempty"`     // a qué aspirante; vacío, a la IA de la red
 	EnsenarAviso   *string `json:"ensenar_aviso,omitempty"` // versión del aviso de enseñar que aceptó
 }
 

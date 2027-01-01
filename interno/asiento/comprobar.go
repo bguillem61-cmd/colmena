@@ -12,10 +12,12 @@ import (
 	"math/big"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
@@ -38,8 +40,11 @@ type Comprobador struct {
 	HTTP      *http.Client
 	Aviso     func(string) // cómo va; puede ser nil
 	// Para la parte de enseñar: con qué se guardan, en esa carpeta, y se comprueban los registros de una carrera, y de dónde sale la nota de una semana.
-	Carreras func(carpeta string) (*carreras.Guarda, error)
-	Traer    vigencias.Traer
+	Carreras   func(carpeta string) (*carreras.Guarda, error)
+	Traer      vigencias.Traer
+	Aspirantes aspirantes.Fuente // las que se conocen; nil = las que trae el programa y las que ha nombrado una vigencia
+
+	leidas map[uint32]*libro.Resumen // lo que se pagó por enseñar en cada época ya cerrada (pagadas): para una aspirante hacen falta hasta cuarenta, y son las mismas de una época a la siguiente
 }
 
 // Estados de lo comprobado en la cadena.
@@ -65,6 +70,7 @@ type Comprobacion struct {
 	Recibos   int
 	Repasos   int
 	Olvidados []string // finales válidos que no entraron en las cuentas publicadas
+	Perdidas  []uint32 // épocas anteriores de las que hace falta algo y cuyas cuentas no enseña nadie: si no coincide, puede ser por eso
 	SinMirar  string   // por qué no se ha podido comprobar aquí lo que se pagó por enseñar; vacío si se ha comprobado o no lo hubo
 	// OtraLista: sale lo mismo que en la cadena, pero solo con otra lista de árbitros que la de este programa. Son las cuentas en las que no coinciden las dos listas. No se da por bueno.
 	OtraLista []string
@@ -396,12 +402,12 @@ func (c *Comprobador) historia(ctx context.Context, e uint32, res *Comprobacion)
 			continue // se cerró sin pagar a nadie
 		}
 		if len(l) == 0 {
-			res.Avisos = append(res.Avisos, fmt.Sprintf("nadie enseña las cuentas de la época %d, de las que sale quién repasa en la %d: solo cuenta lo que dijeran los árbitros", k, e))
+			res.perdida(k, fmt.Sprintf("de ellas sale quién repasa en la %d, y sin ellas solo cuenta lo que dijeran los árbitros", e))
 		}
 		// Puede que aparecieran después de cerrar esta época: entonces se pagó sin ellas, y sus cuentas lo dicen.
 		return append(l, &libro.Referencia{Epoca: k, Perdida: true}), nil
 	}
-	return []*libro.Referencia{nil}, nil // todavía no repasa ningún voluntario, solo el árbitro
+	return []*libro.Referencia{c.Reglas.Inicial()}, nil // la historia con la que nació la red; si no tiene, todavía no repasa ningún voluntario
 }
 
 // recargas da lo que cada cuenta que firmó vales tenía recargado y lo que ya había gastado al empezar la época.
@@ -446,7 +452,7 @@ func (c *Comprobador) recargas(ctx context.Context, e uint32, raiz [32]byte, l [
 		}
 		r := c.publicado(ctx, k, x)
 		if r == nil {
-			res.Avisos = append(res.Avisos, fmt.Sprintf("nadie enseña las cuentas de la época %d: lo que se gastara en ella no se puede restar", k))
+			res.perdida(k, "lo que se gastara en ella no se puede restar")
 			continue
 		}
 		for _, u := range r.Usados {
@@ -464,23 +470,37 @@ func (c *Comprobador) recargas(ctx context.Context, e uint32, raiz [32]byte, l [
 	}, nil
 }
 
-// puntosAntes da los puntos con los que se pagó la época anterior: deciden el divisor de esta. 0 si no se pagó.
-func (c *Comprobador) puntosAntes(ctx context.Context, e uint32, res *Comprobacion) (int64, error) {
+// puntosAntes da los puntos con los que se pagó la época anterior: deciden el divisor de esta. 0 si no se pagó. Si nadie enseña sus cuentas, da además lo que se creó en esta, de donde se pueden sacar.
+func (c *Comprobador) puntosAntes(ctx context.Context, e uint32, res *Comprobacion, pend cadena.Informe) (puntos int64, creado *big.Int, err error) {
 	if e == 0 {
-		return 0, nil
+		return 0, nil, nil
 	}
 	raiz, err := c.Cadena.Raiz(ctx, e-1)
 	if err != nil {
-		return 0, fmt.Errorf("no puedo leer la cadena: %w", err)
+		return 0, nil, fmt.Errorf("no puedo leer la cadena: %w", err)
 	}
 	if raiz == ([32]byte{}) {
-		return 0, nil
+		return 0, nil, nil
 	}
 	if r := c.publicado(ctx, e-1, raiz); r != nil {
-		return r.Puntos, nil
+		return r.Puntos, nil, nil
 	}
-	res.Avisos = append(res.Avisos, fmt.Sprintf("nadie enseña las cuentas de la época %d: sus puntos cuentan como 0", e-1))
-	return 0, nil
+	res.perdida(e-1, fmt.Sprintf("de sus puntos depende el reparto de la %d", e))
+	if res.Estado == CompPendiente {
+		return 0, pend.U, nil
+	}
+	if creado, err = c.Cadena.Creado(ctx, e); err != nil {
+		return 0, nil, fmt.Errorf("no puedo leer la cadena: %w", err)
+	}
+	return 0, creado, nil
+}
+
+// perdida apunta que nadie enseña las cuentas de una época anterior, y para qué harían falta.
+func (r *Comprobacion) perdida(e uint32, para string) {
+	r.Avisos = append(r.Avisos, fmt.Sprintf("nadie enseña las cuentas de la época %d: %s", e, para))
+	if !slices.Contains(r.Perdidas, e) {
+		r.Perdidas = append(r.Perdidas, e)
+	}
 }
 
 // sillas lee en la cadena quién ha ocupado cada puesto: de eso depende qué acuses valen. Hace falta una
@@ -554,7 +574,7 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 	r.Avisos = append(r.Avisos, b.avisos...)
 	c.di("Mensajes firmados: %d. Firmas comprobadas una a una: %d", len(b.por), b.firmas)
 	az := &rondas{m: map[uint64][32]byte{}}
-	antes, err := c.puntosAntes(ctx, e, r)
+	antes, creado, err := c.puntosAntes(ctx, e, r, pend.Informe)
 	if err != nil {
 		return nil, err
 	}
@@ -596,6 +616,17 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 				if err != nil {
 					return nil, nil, err
 				}
+				if u := c.Reglas.PuntosAntes(x, creado); u > 0 {
+					en.UAnterior = u
+					y, err := c.cerrar(ctx, en, az)
+					if err != nil {
+						return nil, nil, err
+					}
+					if igual(y) {
+						x = y
+						r.Avisos = append(r.Avisos, fmt.Sprintf("por lo que se creó en la época %d, se contó con que en la %d hubo %d puntos. Con ese número sale todo, pero si era el que tocaba ya no lo puede comprobar nadie", e, e-1, u))
+					}
+				}
 				if igual(x) {
 					if h != nil && h.Perdida && len(hs) > 1 || u != antes {
 						r.Avisos = append(r.Avisos, "esta época se cerró cuando nadie enseñaba las cuentas de otra anterior; han aparecido después")
@@ -614,7 +645,9 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 		return nil, err
 	}
 	r.poner(k)
-	if ref != nil && !ref.Perdida {
+	if ref != nil && ref.Inicial {
+		c.di("Quién repasaba sale de la historia con la que nació la red: aún no había una época pagada siete antes")
+	} else if ref != nil && !ref.Perdida {
 		c.di("Quién repasaba sale de lo que cobró cada cuenta en la época %d", ref.Epoca)
 	}
 	c.di("Sorteos repetidos con el azar público y cuentas rehechas: %d recibos, %d repasos pagados, %d cuentas, %d puntos", r.Recibos, r.Repasos, k.Nodos, k.Puntos)
@@ -682,6 +715,8 @@ func (c *Comprobador) Epoca(ctx context.Context, e uint32) (*Comprobacion, error
 		r.Detalle = fmt.Sprintf("Las cuentas pagadas en la época %d son exactamente las que salen de los trabajos firmados.", e)
 	case r.Coincide:
 		r.Detalle = fmt.Sprintf("Las cuentas publicadas de la época %d son exactamente las que salen de los trabajos firmados. Todavía se pueden frenar hasta el %s (hora UTC).", e, time.Unix(pend.FinVentana, 0).UTC().Format("02-01-2006 15:04"))
+	case len(r.Perdidas) > 0:
+		r.Detalle = fmt.Sprintf("Lo que hay en la cadena para la época %d no sale de los trabajos firmados que hay, pero no se puede decir que esté mal: nadie enseña las cuentas de %s, y hacen falta. Prueba con más puertas (--puerta).", e, lasEpocas(r.Perdidas))
 	default:
 		r.Detalle = fmt.Sprintf("Lo que hay en la cadena para la época %d NO sale de los trabajos firmados. En la cadena: raíz %s. Rehecho aquí: raíz %s.", e, corta(r.EnCadena), corta(k.Raiz))
 	}
@@ -737,6 +772,19 @@ func (r *Comprobacion) conLaFirmada(g *libro.Reglas, listas [][]string, por map[
 		return true, nil
 	}
 	return false, nil
+}
+
+// lasEpocas: «la época 3» o «las épocas 1, 2 y 3».
+func lasEpocas(l []uint32) string {
+	slices.Sort(l)
+	t := make([]string, len(l))
+	for i, e := range l {
+		t[i] = strconv.Itoa(int(e))
+	}
+	if len(t) == 1 {
+		return "la época " + t[0]
+	}
+	return "las épocas " + strings.Join(t[:len(t)-1], ", ") + " y " + t[len(t)-1]
 }
 
 func corta(b [32]byte) string { return "0x" + hex.EncodeToString(b[:8]) + "…" }

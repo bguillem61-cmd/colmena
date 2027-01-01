@@ -99,7 +99,7 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
   red: parado es `false` y no es un fallo (la web dice «Se conecta al trabajar»). Mientras se enseña, la web dice «Conectado» si está en una carrera, y no habla de velocidad ni de tareas a la vez.
 - `actualizacion`: `null` o `{"version":"0.1.1","bytes":31000000,"notas":"…","estado":"disponible","aprueban":["puestos"],"sha256":"64 hex"}`;
   `estado`: `disponible`, `bajando`, `lista`, `error`. `aprueban` dice quién responde de ella, y la web lo enseña siempre: `puestos` (los nueve, en la
-  cadena), `claves` (dos de las tres que lleva el programa) o los dos. `de_casa`: cuántos de los nueve eran entonces los de `red.json`, que puso quien hizo el
+  cadena), `claves` (dos de las tres que lleva el programa) o los dos. `de_casa`: cuántos de los nueve eran entonces de las cuentas que `red.json` declara de quien hizo el
   programa (con nueve, los dos caminos son el mismo); no está si no se sabe. `sha256` es el del paquete para este ordenador.
 - `otra_version`: lo mismo, cuando los puestos y las claves responden de dos distintas. La de los puestos va siempre en `actualizacion`. Se enseñan
   las dos, cada una con su botón: ninguna tapa a la otra.
@@ -324,7 +324,9 @@ si se gastan monedas (sección 6).
 lo mira y lo comprueba (`interno/contestadores`), y encuentra otras puertas si no queda ninguna de `red.json`:
 
 - `GET /local/responsables` → `{"responsables":[…],"elegido":{"id","nombre","contacto","pais","ms"}|null,"puertas":["https://…"]}`. Cada uno:
-  `{"id","nombre","contacto","pais","de_red","desde_ms","en_linea","espera_s","parecido","elegido","n_equipos","codigo","equipos":[{"nodo","clave_x","puertas"}]}`.
+  `{"id","nombre","contacto","pais","de_red","desde_ms","en_linea","espera_s","parecido","elegido","n_equipos","codigo","equipos":[{"nodo","clave_x","puertas","entradas","suyas","sobre"?}]}`.
+  `puertas`: donde espera preguntas. `entradas`: por dónde se le pregunta, por orden; ninguna es suya. `suyas`: las que lleva él; por ellas, solo si no queda otra y la persona dice que sí. `sobre`: su
+  anuncio firmado, para enseñárselo a la puerta que conteste `equipo_desconocido`.
   `de_red`: viene escrito en `red.json`. `desde_ms`: desde cuándo lo conocen más de la mitad de las puertas que han contestado; no está firmado, y 0 es que no se sabe.
   `parecido`: hay otro con un nombre que se confunde con el suyo, y la página lo avisa; nunca en los de `red.json` ni en el elegido. `codigo`: el principio y el
   final de su dirección, veinte cifras: lo único que no puede copiar otro. `puertas`:
@@ -395,7 +397,8 @@ ayudar de la otra forma y cierra su IA de contestar. Mientras tanto `empezar` y 
   "fase": "aprendiendo", "detalle": "", "desde_ms": 1767024000000, "progreso": null,
   "carrera": {"id": "64 hex", "paso": 41, "aportes": 12, "dentro": 11, "repasos": 3, "fichas": 90210, "huella": "64 hex"},
   "total": {"carreras": 2, "dentro": 54, "repasos": 9, "fichas": 1290210},
-  "error": ""
+  "error": "",
+  "a": "", "cuales": [{"id": "", "nombre": "…", "bytes": 2740937888, "pide": {"tarjeta_gb": 16, "memoria_gb": 15}, "puede": true, "motivo": "…", "otra": "", "con_memoria": false}]
 }
 ```
 
@@ -409,6 +412,8 @@ ayudar de la otra forma y cierra su IA de contestar. Mientras tanto `empezar` y 
 - `carrera` es en la que está ahora y `total`, todas las de esta cartera. Los números salen del registro público de cada carrera, no de lo que uno cree
   haber hecho: `aportes` entregados, `dentro` los que ya cuentan, `repasos` hechos a otros, `fichas` de los aportes que cuentan.
 - `bajado`: bytes que ocupa lo bajado para enseñar, contando el modelo grande.
+- `a`: a qué IA se ha elegido enseñar; vacío, a la que contesta en la red, sea la que sea. `cuales`: entre las que se puede elegir, primero la de la red y después las que aspiran a su sitio, con lo que pide cada una y
+  si este ordenador puede. `null` mientras no se sabe. `puede` y `motivo`, arriba, son de la elegida.
 
 | Orden | Cuerpo | Respuesta |
 |---|---|---|
@@ -416,3 +421,5 @@ ayudar de la otra forma y cierra su IA de contestar. Mientras tanto `empezar` y 
 | `POST /local/ensenar/pausar`, `/seguir` | `{}` | `202`. En pausa la tarjeta queda libre y lo bajado se queda |
 | `POST /local/ensenar/parar` | `{}` | `202` enseguida. Entrega lo hecho: puede tardar minuto y medio, con `fase` `parando` y `encendido` `false` |
 | `POST /local/ensenar/borrar` | `{}` | `{"libres": 9000000000}`. 409 `ensenando` si no se ha parado. El modelo grande se queda si es también el de contestar |
+| `POST /local/ensenar/elegir` | `{"a":"64 hex"}`; `""` para la de la red | `202`. 409 `ensenando` si no se ha parado. Puede tardar un minuto: busca su fichero |
+| `POST /local/aspirantes/presentar` | `{"fichero":"…"}`, tal como lo escribe `red aspirante preparar` | `{"id","nombre"}`. Lo firma la cartera de este ordenador. 400 `aspirante`, con la razón |

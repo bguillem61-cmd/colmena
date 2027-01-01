@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/descarga"
 	"colmena/interno/motor"
 )
@@ -46,8 +47,13 @@ type Respuesta struct {
 	ConMemoria bool   `json:"con_memoria"` // parte del modelo se queda en la memoria del ordenador: va más despacio
 }
 
-// Puede mira si este ordenador puede enseñar a la IA de la red.
-func Puede(datos string) Respuesta { return esteEquipo(datos).Puede() }
+// Puede mira si este ordenador puede enseñar a una IA, según lo que pide.
+func Puede(datos string, p aspirantes.Pide) Respuesta { return esteEquipo(datos).Puede(p) }
+
+// comoLaGrande dice si a una IA se le aplican las reglas de la de siempre: las suyas no se saben, o pide una tarjeta como la suya.
+func comoLaGrande(p aspirantes.Pide) bool {
+	return p.Tarjeta == 0 || p.Tarjeta >= aspirantes.MaxTarjeta
+}
 
 func esteEquipo(datos string) Equipo {
 	x := motor.EsteEquipo()
@@ -67,34 +73,38 @@ func esteEquipo(datos string) Equipo {
 const otraCosa = "Con 32 GB de memoria sí puede contestar y examinar a la IA. Poner una mesa no pide tarjeta."
 
 // Puede aplica las reglas. El motivo es siempre una sola frase que entiende cualquiera.
-func (e Equipo) Puede() Respuesta {
+func (e Equipo) Puede(p aspirantes.Pide) Respuesta {
 	// El sitio en el disco, con todo por bajar, y el controlador, porque PyTorch no arranca con uno más viejo, los dice la ficha del taller.
 	hace := ficha().Hace
 	no := func(f string, a ...any) Respuesta { return Respuesta{Motivo: fmt.Sprintf(f, a...), Otra: otraCosa} }
 	gb := func(n float64) string { return strconv.Itoa(int(n/1e9+0.5)) + " GB" }
+	grande, memoria := int64(tarjetaGrande), memoriaPoca
+	if !comoLaGrande(p) { // un modelo que cabe en esa tarjeta ocupa en el disco menos que ella
+		grande, memoria, hace.Disco = int64(p.Tarjeta-1)<<30, 0.94e9*float64(p.Memoria), hace.Disco-aspirantes.MaxTarjeta+float64(p.Tarjeta)
+	}
 	switch t := e.Tarjeta; {
 	case e.SO != "linux":
 		return no("Enseñar todavía es solo para ordenadores con Linux y una tarjeta gráfica de NVIDIA.")
 	case e.Arq != "amd64":
 		return no("Enseñar todavía es solo para ordenadores con procesador Intel o AMD de 64 bits y una tarjeta gráfica de NVIDIA.")
 	case t.Total == 0:
-		return no("No encuentro ninguna tarjeta gráfica de NVIDIA con su controlador en marcha: hace falta una de 24 GB.")
-	case t.Total < tarjetaGrande && !conChicas:
-		return no("Tu tarjeta (%s) tiene %d GB y para enseñar hace falta una de 24.", t.Texto, redondo(t.Total))
+		return no("No encuentro ninguna tarjeta gráfica de NVIDIA con su controlador en marcha: hace falta una de %d GB.", redondo(grande)+1)
+	case t.Total < grande && !(conChicas && comoLaGrande(p)):
+		return no("Tu tarjeta (%s) tiene %d GB y para enseñar hace falta una de %d.", t.Texto, redondo(t.Total), redondo(grande)+1)
 	case t.Total < tarjetaChica:
 		return no("Tu tarjeta (%s) tiene %d GB y hacen falta 12 o más.", t.Texto, redondo(t.Total))
 	case e.Controlador > 0 && e.Controlador < hace.Controlador:
 		return no("El controlador de tu tarjeta es el %d y hace falta el %d o uno más nuevo: actualízalo y vuelve a probar.", e.Controlador, hace.Controlador)
-	case e.Memoria > 0 && e.Memoria < memoriaPoca:
-		return no("Este ordenador tiene %s de memoria y hacen falta 32 GB.", gb(float64(e.Memoria)))
-	case t.Total < tarjetaGrande && e.Memoria > 0 && e.Memoria < memoriaMucha:
+	case e.Memoria > 0 && float64(e.Memoria) < memoria:
+		return no("Este ordenador tiene %s de memoria y hacen falta %d GB.", gb(float64(e.Memoria)), int(memoria/0.94e9+0.5))
+	case t.Total < grande && e.Memoria > 0 && e.Memoria < memoriaMucha:
 		return no("Con una tarjeta de %d GB hacen falta 60 GB de memoria, y este ordenador tiene %s. Con una tarjeta de 24 GB bastan 32.", redondo(t.Total), gb(float64(e.Memoria)))
 	}
 	if falta := hace.Disco*1e9 - float64(e.Bajado); e.Disco > 0 && float64(e.Disco) < max(falta, 5e9) {
 		return no("Hacen falta %s libres en el disco y quedan %s.", gb(max(falta, 5e9)), gb(float64(e.Disco)))
 	}
 	r := Respuesta{Puede: true, Motivo: fmt.Sprintf("Este ordenador puede enseñar con su tarjeta %s.", e.Tarjeta.Texto)}
-	if e.Tarjeta.Total < tarjetaGrande {
+	if e.Tarjeta.Total < grande {
 		r.ConMemoria = true
 		r.Motivo = fmt.Sprintf("Este ordenador puede enseñar con su tarjeta %s y parte de su memoria. Irá más despacio que con una de 24 GB.", e.Tarjeta.Texto)
 	}
@@ -108,9 +118,11 @@ const (
 )
 
 // sitioEnLaTarjeta mira, justo antes de usarla, que no la tenga otro programa. Es un fallo que se arregla solo: se vuelve a intentar.
-func sitioEnLaTarjeta(e Equipo, libre int64) error {
+func sitioEnLaTarjeta(e Equipo, libre int64, p aspirantes.Pide) error {
 	hace := int64(libreGrande)
-	if e.Tarjeta.Total < tarjetaGrande {
+	if !comoLaGrande(p) {
+		hace = int64(p.Tarjeta) * 7e8
+	} else if e.Tarjeta.Total < tarjetaGrande {
 		hace = libreChica
 	}
 	if e.Tarjeta.Total == 0 || libre <= 0 || libre >= hace {

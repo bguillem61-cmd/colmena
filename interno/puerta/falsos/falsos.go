@@ -397,7 +397,8 @@ func (p *Puesto) repasos(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sort.Slice(l, func(i, j int) bool { return l[i].Recibo.C < l[j].Recibo.C })
-	json.NewEncoder(w).Encode(enlace.RespuestaRepasos{Repasos: l})
+	suya := altas.En(nodo, t+1)
+	json.NewEncoder(w).Encode(enlace.RespuestaRepasos{Repasos: l, SinAlta: suya == nil || suya.Alta.Huecos == 0})
 }
 
 // Ejercicio que le toca a un ordenador en un hueco, si en ese turno hay un solo trabajo.

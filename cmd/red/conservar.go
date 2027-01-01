@@ -13,6 +13,9 @@ import (
 	vivas "colmena/interno/sillas"
 )
 
+// Si a una de las dos cadenas de verdad le falta algo de lo que hay que leer, no se guardaría, y nadie lo diría: que no compile.
+var _, _ guarda.ConPendiente = (*vivas.Perezosa)(nil), (*cadenaPerezosa)(nil)
+
 // conservar guarda aquí las cuentas de todas las semanas pagadas y se las devuelve a los puestos que no las tengan. Lo hacen todas las puertas y quienes
 // enseñan, y no solo quienes ayudan con la IA (interno/nodo): si desaparecen los nueve puestos con todo lo suyo, basta con que quede uno cualquiera.
 func conservar(ctx context.Context, datos string, red perfil.Red, cadena any, h *http.Client, puertas func() []string, dadas func(int)) {

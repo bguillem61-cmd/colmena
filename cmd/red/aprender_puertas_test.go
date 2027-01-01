@@ -54,7 +54,7 @@ func TestSeAprendenPuertasMientrasTodoVaBien(t *testing.T) {
 		t.Fatal("no se para")
 	}
 	nuestra.Close()
-	b, _, err := buscadorDe(&red, nil, nil, g)
+	b, _, err := buscadorDe(&red, nil, nil, g, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

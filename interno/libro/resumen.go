@@ -22,22 +22,24 @@ import (
 // Resumen es un texto canónico ya leído. No demuestra nada por sí solo: es el auténtico si y solo si su Raiz,
 // que lleva el sello del texto entero, es la que está en la cadena.
 type Resumen struct {
-	Epoca    uint32
-	Red      string
-	Unidades *big.Int
-	Uso      *big.Int
-	Divisor  int64
-	Ref      int64 // época de la que salió quién repasaba; -1 = ninguna
-	Perdida  bool  // las cuentas de esa época no aparecían en ningún sitio
-	Recibos  int
-	Repasos  int
-	Puntos   int64 // suma de los puntos con los que se cobró: de ahí sale el divisor de la época siguiente
-	Cola     bool  // solo se ha leído el final (ver Cola): no se saben Divisor, Ref, Recibos ni Repasos
-	Datos    [32]byte
-	Usados   []Usado   // cuentas con vales: lo recargado y lo gastado según estas cuentas
-	Ensenado *Ensenado // la parte de enseñar; nil si no la había
-	Pagos    []Pago
-	Arbol    *merkle.Arbol // nil si no hay pagos
+	Epoca     uint32
+	Red       string
+	Unidades  *big.Int
+	Uso       *big.Int
+	Divisor   int64
+	Ref       int64 // época de la que salió quién repasaba; -1 = ninguna
+	Inicial   bool  // salió de la historia con la que nació la red
+	Perdida   bool  // las cuentas de esa época no aparecían en ningún sitio
+	Recibos   int
+	Repasos   int
+	Puntos    int64 // suma de los puntos con los que se cobró: de ahí sale el divisor de la época siguiente
+	Cola      bool  // solo se ha leído el final (ver Cola): no se saben Divisor, Ref, Recibos ni Repasos
+	Datos     [32]byte
+	Usados    []Usado        // cuentas con vales: lo recargado y lo gastado según estas cuentas
+	Ensenado  *Ensenado      // la parte de enseñar; nil si no la había
+	Aspirante *PagoAspirante // y la de enseñar a una aspirante; nil si no cobró ninguna
+	Pagos     []Pago
+	Arbol     *merkle.Arbol // nil si no hay pagos
 }
 
 func entero(s string) (*big.Int, bool) {
@@ -54,8 +56,8 @@ func entero(s string) (*big.Int, bool) {
 
 const cabezaCola = tipos.VersionProtocolo + "cola"
 
-// fases es el orden de las líneas de unas cuentas: recibos, repasos, lo gastado, lo enseñado, quién enseñó y los pagos.
-const fases = "rdcnep"
+// fases es el orden de las líneas de unas cuentas: recibos, repasos, lo gastado, lo enseñado, quién enseñó, la aspirante que cobra, quién la enseñó y los pagos.
+const fases = "rdcneaxp"
 
 // EsCola dice si de unas cuentas solo está el final.
 func EsCola(texto []byte) bool { return bytes.HasPrefix(texto, []byte(cabezaCola+" ")) }
@@ -68,7 +70,7 @@ func Cola(texto []byte) []byte {
 	i := len(texto)
 	for i > 0 {
 		j := bytes.LastIndexByte(texto[:i-1], '\n') + 1
-		if i = j; !bytes.ContainsRune([]byte("cnep"), rune(texto[j])) {
+		if i = j; !bytes.ContainsRune([]byte("cneaxp"), rune(texto[j])) {
 			break
 		}
 	}
@@ -138,7 +140,7 @@ func LeerResumen(b []byte) (*Resumen, error) {
 	s.Buffer(make([]byte, 0, 4096), 4096)
 	var hojas []merkle.Pago
 	gastado, nuevas := new(big.Int), new(big.Int)
-	ultimo, fase, ensenan := "", 0, int64(0)
+	ultimo, fase, ensenan, aElla := "", 0, int64(0), int64(0)
 	for ; s.Scan(); n++ {
 		c := strings.Split(s.Text(), " ")
 		if n == 1 {
@@ -161,7 +163,7 @@ func LeerResumen(b []byte) (*Resumen, error) {
 				return nil, malo(n)
 			}
 			r.Epoca, r.Red, r.Unidades, r.Uso, r.Divisor = uint32(e), v[1], u, x, m
-			if v[5] != "-" {
+			if r.Inicial = v[5] == "h"; !r.Inicial && v[5] != "-" {
 				ref, perdida := strings.CutPrefix(v[5], "-")
 				k, err := strconv.ParseUint(ref, 10, 32)
 				if err != nil || k+EpocasHistoria > e {
@@ -236,6 +238,28 @@ func LeerResumen(b []byte) (*Resumen, error) {
 			r.Ensenado.Cuentas = append(r.Ensenado.Cuentas, Ensena{d, x.Int64()})
 			continue
 		}
+		if f == 5 {
+			if r.Ensenado == nil || r.Aspirante != nil {
+				return nil, malo(n)
+			}
+			if r.Aspirante = leerAspirante(c, r.Epoca); r.Aspirante == nil {
+				return nil, malo(n)
+			}
+			continue
+		}
+		if f == 6 {
+			if r.Aspirante == nil || len(c) != 3 {
+				return nil, malo(n)
+			}
+			d, a := esDir(c[1])
+			x, ok := entero(c[2])
+			if !a || !ok || !x.IsInt64() || x.Sign() == 0 {
+				return nil, malo(n)
+			}
+			aElla += x.Int64()
+			r.Aspirante.Cuentas = append(r.Aspirante.Cuentas, Ensena{d, x.Int64()})
+			continue
+		}
 		if len(c) != 5 {
 			return nil, malo(n)
 		}
@@ -263,6 +287,9 @@ func LeerResumen(b []byte) (*Resumen, error) {
 	}
 	if r.Ensenado != nil && r.Ensenado.T != ensenan {
 		return nil, errors.New("resumen de cuentas: lo enseñado por cada cuenta no suma el total")
+	}
+	if r.Aspirante != nil && r.Aspirante.R != aElla {
+		return nil, errors.New("resumen de cuentas: lo que se paga a cada cuenta por la aspirante no suma su respaldo")
 	}
 	if len(hojas) > 0 {
 		var err error
@@ -301,7 +328,7 @@ func (r *Resumen) Prueba(c common.Address) (merkle.Pago, [][32]byte, bool) {
 
 // Minimo dice si la época se cerró sin pagar a nadie: todo pago por trabajo lleva puntos o sale de lo enseñado, y el del Fondo no.
 func (r *Resumen) Minimo() bool {
-	return r.SinPuntos() && (r.Ensenado == nil || r.Ensenado.U.Sign() == 0)
+	return r.SinPuntos() && (r.Ensenado == nil || r.Ensenado.U.Sign() == 0) && r.Aspirante == nil
 }
 
 // SinPuntos dice si en esa época no cobró nadie por contestar, resolver o repasar. De ella no puede salir quién repasa después, aunque pagara
@@ -336,17 +363,21 @@ func leerEnsenado(c []string) *Ensenado {
 	return x
 }
 
-// PorEnsenar dice cuántas de las monedas nuevas de una cuenta son por enseñar al modelo. Sale del propio texto, con el mismo reparto.
+// PorEnsenar dice cuántas de las monedas nuevas de una cuenta son por enseñar, a la IA de la red o a una aspirante. Sale del propio texto, con el mismo reparto.
 func (r *Resumen) PorEnsenar(d common.Address) *big.Int {
-	x := r.Ensenado
-	if x == nil || x.U.Sign() == 0 {
-		return new(big.Int)
+	n := new(big.Int)
+	suma := func(u *big.Int, l []Ensena) {
+		if i := slices.IndexFunc(l, func(e Ensena) bool { return e.Cuenta == d }); i >= 0 && u.Sign() > 0 {
+			n.Add(n, repartir(new(big.Int).Mul(big.NewInt(17), u), len(l), func(i int) *big.Int { return big.NewInt(l[i].Unidades) })[i])
+		}
 	}
-	i := slices.IndexFunc(x.Cuentas, func(e Ensena) bool { return e.Cuenta == d })
-	if i < 0 {
-		return new(big.Int)
+	if x := r.Ensenado; x != nil {
+		suma(x.U, x.Cuentas)
 	}
-	return repartir(new(big.Int).Mul(big.NewInt(17), x.U), len(x.Cuentas), func(i int) *big.Int { return big.NewInt(x.Cuentas[i].Unidades) })[i]
+	if x := r.Aspirante; x != nil {
+		suma(x.U, x.Cuentas)
+	}
+	return n
 }
 
 // Referencia convierte unas cuentas pagadas en la historia que usan las épocas siguientes: los puntos de sus

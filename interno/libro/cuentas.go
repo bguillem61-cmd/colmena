@@ -72,16 +72,17 @@ type Pago struct {
 // Cuentas de una época. Resumen son los bytes exactos cuyo sha256 firma el informe.
 type Cuentas struct {
 	Epoca       uint32
-	Puntos      int64     // U: puntos de todos
-	Divisor     int64     // D
-	Presupuesto *big.Int  // L
-	Unidades    *big.Int  // u, en unidades de 20 wei; 0 solo si ya no queda nada por crear
-	Uso         *big.Int  // gastado en preguntas
-	Quema       *big.Int  // parte del uso que se destruye
-	Ensenado    *Ensenado // la parte de enseñar, que ya va dentro de Unidades y de los pagos; nil si en esta red no la hay
-	Nodos       int       // cuentas distintas con puntos
-	Comprobado  *int      // de cada 100 puntos que se podían cobrar, cuántos son de trabajos que alguien repitió; nil si no había ninguno
-	Motivo      string    // por qué no se paga a nadie; vacío si alguien cobra
+	Puntos      int64          // U: puntos de todos
+	Divisor     int64          // D
+	Presupuesto *big.Int       // L
+	Unidades    *big.Int       // u, en unidades de 20 wei; 0 solo si ya no queda nada por crear
+	Uso         *big.Int       // gastado en preguntas
+	Quema       *big.Int       // parte del uso que se destruye
+	Ensenado    *Ensenado      // la parte de enseñar, que ya va dentro de Unidades y de los pagos; nil si en esta red no la hay
+	Aspirante   *PagoAspirante // y la de enseñar a una aspirante; nil si no cobra ninguna
+	Nodos       int            // cuentas distintas con puntos
+	Comprobado  *int           // de cada 100 puntos que se podían cobrar, cuántos son de trabajos que alguien repitió; nil si no había ninguno
+	Motivo      string         // por qué no se paga a nadie; vacío si alguien cobra
 	Resumen     []byte
 	Datos       [32]byte
 	Raiz        [32]byte
@@ -221,8 +222,19 @@ func (r *Reglas) Cerrar(en Entrada) (*Cuentas, error) {
 	if en.Azar == nil || en.Presupuesto == nil || en.Presupuesto.Sign() < 0 || en.UAnterior < 0 {
 		return nil, errors.New("faltan datos para hacer las cuentas")
 	}
-	if h := en.Referencia; h != nil && uint64(h.Epoca)+EpocasHistoria > uint64(en.Epoca) {
+	if err := r.FaltaInicial(); err != nil {
+		return nil, err
+	}
+	if h := en.Referencia; h != nil && !h.Inicial && uint64(h.Epoca)+EpocasHistoria > uint64(en.Epoca) {
 		return nil, fmt.Errorf("la época %d no puede decidir quién repasa en la %d", h.Epoca, en.Epoca)
+	}
+	if en.Ensenanza != nil {
+		if err := en.Ensenanza.valen(en.Epoca); err != nil {
+			return nil, err
+		}
+		if _, mirar := r.Cobra(en.Presupuesto, en.Ensenanza); mirar >= 0 {
+			return nil, errors.New("no se sabe qué se enseñó a la aspirante que cobra")
+		}
 	}
 	if err := r.sabeJuzgar(en.Epoca); err != nil {
 		return nil, err
@@ -339,8 +351,9 @@ func (c *cierre) repartir() (*Cuentas, error) {
 		u.SetInt64(0)
 	}
 	hayEnsenado := k.Ensenado != nil && k.Ensenado.U.Sign() > 0
+	k.Aspirante, _ = r.cobra(ensenar, k.Ensenado, c.en.Ensenanza)
 	switch {
-	case u.Sign() > 0 || hayEnsenado:
+	case u.Sign() > 0 || hayEnsenado || k.Aspirante != nil:
 	case k.Nodos < r.MinCuentas():
 		k.Motivo = fmt.Sprintf("solo %d cuentas hicieron trabajo comprobado y hacen falta %d", k.Nodos, r.MinCuentas())
 	default:
@@ -370,6 +383,10 @@ func (c *cierre) repartir() (*Cuentas, error) {
 			l := k.Ensenado.Cuentas
 			k.Unidades.Add(k.Unidades, k.Ensenado.U)
 			pagar(k.Ensenado.U, len(l), func(i int) common.Address { return l[i].Cuenta }, func(i int) *big.Int { return big.NewInt(l[i].Unidades) })
+		}
+		if x := k.Aspirante; x != nil {
+			k.Unidades.Add(k.Unidades, x.U)
+			pagar(x.U, len(x.Cuentas), func(i int) common.Address { return x.Cuentas[i].Cuenta }, func(i int) *big.Int { return big.NewInt(x.Cuentas[i].Unidades) })
 		}
 		c.usos(k, por)
 	case k.Presupuesto.Sign() > 0: // el informe mínimo: cierra la época sin pagar a nadie
@@ -562,6 +579,12 @@ func (k *Cuentas) escribir(red, ref string) {
 		fmt.Fprintf(&b, "n %s %s %s %d %d %s\n", oGuion(x.Carrera), oGuion(x.Ultimo), oGuion(x.Nota), x.Mejora, x.T, x.U)
 		for _, y := range x.Cuentas {
 			fmt.Fprintf(&b, "e %s %d\n", textoDir(y.Cuenta), y.Unidades)
+		}
+	}
+	if x := k.Aspirante; x != nil {
+		fmt.Fprintf(&b, "a %s %s %s %s %d %d %d %d %d %s\n", x.Aspirante, x.Carrera, x.Ultimo, x.Nota, x.Mejora, x.T, x.Semana, x.Semanas, x.R, x.U)
+		for _, y := range x.Cuentas {
+			fmt.Fprintf(&b, "x %s %d\n", textoDir(y.Cuenta), y.Unidades)
 		}
 	}
 	for _, p := range k.Pagos {

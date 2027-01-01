@@ -17,7 +17,7 @@ Solo en redes de prueba donde todas las carteras son del proyecto: con la moneda
 
 --carteras   una carpeta con las carteras de quienes enseñan, una en cada subcarpeta. Las claves no salen de este programa: ni a la pantalla ni a la orden de nadie
 """
-import argparse, collections, gzip, hashlib, json, pathlib, secrets, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, collections, gzip, hashlib, json, pathlib, secrets, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(RAIZ / "pruebas"), str(RAIZ / "mejora")]
@@ -54,7 +54,7 @@ class Trampas:
         s.puestos = {}  # uno por servidor: todos los puestos de un servidor comparten los exámenes
         for p in R["puestos"]:
             s.puestos.setdefault(urllib.parse.urlsplit(p["url"]).netloc, p["url"])
-        s.ve = {u: next((e for e in json.loads(manda(u + "/v1/examenes")[1])["examenes"] if e["encargo"]["semana"] == semana), None) for u in s.puestos.values()}
+        s.ve = {u: next((e for e in json.loads(manda(u + "/v1/examenes")[1])["examenes"] if e["encargo"]["semana"] == semana and not e["encargo"].get("aspirante")), None) for u in s.puestos.values()}
 
     def cabeza(s, enc, cuenta):
         return json.dumps(enc | {"cuenta": cuenta}, ensure_ascii=False, separators=(",", ":"))
@@ -120,7 +120,7 @@ def main():
         raise SystemExit(f"{hora()}  la semana {a.semana} no se está examinando en todos: {', '.join(d for d, v in ven.items() if not v)} no la tiene")
     e, *otros = ven.values()
     enc, orden = e["encargo"], e["orden"]
-    print(f"{hora()}  semana {a.semana}, carrera {enc['carrera'][:12]}…, {enc['preguntas']} preguntas. En el sorteo, {len(orden)}: {' '.join(orden)}")
+    print(f"{hora()}  semana {a.semana}, carrera {enc['carrera'][:12]}…, {enc['preguntas']} preguntas y {enc.get('fuera', 0)} de fuera. En el sorteo, {len(orden)}: {' '.join(orden)}")
     print(f"          los {len(ven)} servidores dicen {'lo mismo' if all(o['encargo'] == enc and o['orden'] == orden for o in otros) else 'COSAS DISTINTAS'}. Ya tienen: "
           f"{'; '.join(f'{d}: ' + (' '.join(f['cuenta'][:10] for f in v['tengo']) or 'ninguno') for d, v in ven.items())}", flush=True)
 
@@ -134,7 +134,11 @@ def main():
     cuenta = tocan[-1]
     nombre, yo = suyas[cuenta]
     print(f"          el tramposo es {nombre} ({cuenta}), que salió el {orden.index(cuenta) + 1}.º", flush=True)
-    filas = es.preguntas(e["azar"], enc["preguntas"])
+    ia = None
+    if enc.get("ia"):  # la IA de la red fue una aspirante: su fichero dice qué practica
+        ia = pathlib.Path(tempfile.mkdtemp()) / "ia.json"
+        ia.write_bytes(next(b for u in s.puestos.values() for e2, b in [manda("/".join(u.split("/")[:3]) + f"/v1/ficheros/{enc['ia']}")] if e2 == 200 and h(b) == enc["ia"]))
+    filas = es.las_de(enc, e["azar"], ia, None)
 
     nadie = cu.Cuenta.nueva()
     b = s.entero(enc, nadie.dir, filas)

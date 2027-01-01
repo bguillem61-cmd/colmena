@@ -55,6 +55,7 @@ func correrMesa(ctx context.Context, args []string) error {
 	puesto := op.Int("puesto", 0, "firma con la llave de este puesto, del 1 al 9, en vez de con tu cartera")
 	carpetaClaves := op.String("claves", "", "con --puesto: la carpeta del servidor donde está claves.json")
 	abrir := op.Bool("abrir", false, "abre una carrera nueva en vez de seguir otra. Todo lo demás lo pone el programa: el modelo de la red, lo que ya ha aprendido, ejercicios nuevos y los ajustes con los que se paga. Para cambiar algo, escríbelo detrás de «--»: red mesa --abrir --url … -- --minutos 60")
+	cual := op.String("aspirante", "", "la mesa es de una aspirante: su nombre, sus ocho primeras letras o su fichero. Con --abrir abre su carrera de cada semana, hasta que la cierres: la puede abrir cualquiera, y empieza con tres equipos. Sin --abrir copia la que haya y, si quien la abría se va, abre ella la siguiente. Sin esto, es de la IA de la red")
 	sinPremio := op.Bool("sin-premio", false, "con --abrir: ábrela aunque, con los ajustes que has cambiado, la red no pague por enseñar en ella")
 	si := op.Bool("si", false, "acepta el aviso sin preguntar")
 	prueba := op.String("prueba", "", "solo para pruebas: fichero JSON con otro Python")
@@ -131,15 +132,35 @@ func correrMesa(ctx context.Context, args []string) error {
 		}
 	}
 	var guia *contestadores.Guia
+	ia := &iaDe{red: red}
 	if red == nil {
-		if c.Buscador, _, err = buscadorDe(nil, nil, fijas, nil); err != nil {
+		if *cual != "" {
+			if ia.fija, err = laQueDice(ctx, nil, nil, *cual); err != nil {
+				return err
+			}
+		}
+		if c.Buscador, _, err = buscadorDe(nil, nil, fijas, nil, ia); err != nil {
 			return err
 		}
 	} else {
 		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
 		guia = guiaDe(*red, carpeta, reg)
 		go aprenderPuertas(ctx, guia)
-		if c.Buscador, _, err = buscadorDe(red, cruda, fijas, guia); err != nil {
+		ia.traer = vigencias.DePuertas(enlace.NuevoHTTP(red.Perfil.Nombre == "local"), func() []string { return algunas(guia) })
+		if *cual != "" {
+			if ia.fija, err = laQueDice(ctx, red, guia, *cual); err != nil {
+				return err
+			}
+		}
+		ia.vig = nuevoSeguidorCon(conMasPuertas(ctx, *red, guia), carpeta, reg, ia.traer)
+		if err := saberQueIA(ctx, ia.vig); err != nil && *abrir {
+			return err
+		}
+		go ia.vig.Correr(ctx)
+		if ia.fija != nil {
+			c.Dice(fmt.Sprintf("Mesa de «%s» (%.12s).", limpio(ia.fija.Nombre), ia.fija.ID()))
+		}
+		if c.Buscador, _, err = buscadorDe(red, cruda, fijas, guia, ia); err != nil {
 			return err
 		}
 		h := enlace.NuevoHTTP(red.Perfil.Nombre == "local")
@@ -158,26 +179,22 @@ func correrMesa(ctx context.Context, args []string) error {
 			return err
 		}
 	}
-	if *abrir {
-		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
-		if red == nil {
+	if c.CadaSemana = red != nil && ia.fija != nil; c.CadaSemana || *abrir {
+		sabe := func() []string { return algunas(guia) }
+		c.SoloSigue, c.YaEsLaDeLaRed = !*abrir, func() bool { return !ia.aspira() }
+		switch {
+		case ia.fija != nil:
+			c.Serie, err = serieDeAspirante(red, *ia.fija, sabe)
+		case red == nil:
 			c.Serie, err = serieSinRed()
-		} else {
-			// Con las puertas que están vivas por delante, y no solo las de red.json, que pueden haberse apagado todas.
-			amplia := conMasPuertas(ctx, *red, guia)
-			sabe := func() []string { return algunas(guia) }
-			traer := vigencias.DePuertas(enlace.NuevoHTTP(red.Perfil.Nombre == "local"), sabe)
-			vig := nuevoSeguidorCon(amplia, carpeta, reg, traer)
-			if err := saberQueIA(ctx, vig); err != nil {
-				return err
-			}
-			c.Serie, err = serieDe(ctx, amplia, vig, traer, sabe)
+		default: // con las puertas que están vivas por delante, y no solo las de red.json, que pueden haberse apagado todas
+			c.Serie, err = serieDe(ctx, conMasPuertas(ctx, *red, guia), ia.vig, ia.traer, sabe)
 		}
 		if err != nil {
 			return err
 		}
 		c.Serie.Exige = !*sinPremio
-		if c.Buscador.Paga != nil {
+		if c.Buscador.Paga != nil && !c.CadaSemana {
 			c.Serie.Sigue = ensenar.UltimaAcabada(carpeta, c.Buscador.Paga)
 		}
 	}

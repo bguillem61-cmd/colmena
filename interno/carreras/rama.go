@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -152,6 +153,26 @@ func (g *Guarda) rama(ctx context.Context, f fuente, k *carrera) error {
 	una, nueva := filepath.Join(d, "una.jsonl"), filepath.Join(d, "otra.jsonl")
 	if err := errors.Join(k.cortar(una, len(mia.Cadena)), k.cortar(nueva, n)); err != nil {
 		return err
+	}
+	if tope := g.topeSuelta(mia); tope < math.MaxInt64 { // lo mismo que en crecer: a todos los puestos les tiene que quedar la misma
+		i, err := os.Stat(nueva)
+		if err != nil {
+			return err
+		}
+		caben, van := n, i.Size()
+		for _, x := range ls {
+			if van += int64(len(x)) + 1; van > tope {
+				break
+			}
+			caben++
+		}
+		if caben < len(otra.Cadena) {
+			otra.Cadena = otra.Cadena[:caben]
+			if otra.Cadena = otra.Cadena[:k.conCopia(otra)]; len(otra.Cadena) <= n {
+				return errOtraRama // hasta donde se guarda, son la misma
+			}
+			ls = ls[:len(otra.Cadena)-n]
+		}
 	}
 	if err := anadirEn(nueva, n, ls); err != nil {
 		return err

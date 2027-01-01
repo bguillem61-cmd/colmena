@@ -31,7 +31,8 @@ grande vale, salvo ruido, por *k* pasos pequeños (Malladi y otros, 2022, arXiv 
 - Todo lo que aportó quien queda fuera **se deshace**: la mesa vuelve a dar los pasos sin ello y los demás reciben el añadido limpio como un
   cambio más. Con treinta pasos tarda menos de un minuto.
 - Un aporte más grande de lo normal se recorta a tres veces la mediana; si pasa de seis y hay tres equipos o más, no cuenta. En
-  los dos casos se repasa.
+  los dos casos se repasa. En una carrera abierta, lo normal lo dicen solo los equipos a los que otro ya ha comprobado algo. Mientras no haya dos, se mide
+  con lo de ese paso, a todos por igual, y lo que se sale se recorta pero cuenta: si no, quien llega el primero dejaría fuera a los demás.
 - Con tres equipos o más, ninguno pesa más de la mitad de un paso.
 
 Lo que hace cada uno (ejercicios, fichas escritas y aprendidas, repasos) queda en `diario.jsonl`; las respuestas, en `respuestas/`.

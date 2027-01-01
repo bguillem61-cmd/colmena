@@ -1,12 +1,10 @@
 # Publicar una versión del programa sin nosotros
 
-Hay dos caminos para que el programa de todo el mundo ofrezca una versión nueva:
+Una versión nueva la aprueban 6 de los nueve puestos, con 7 días de aviso. En ese tiempo 3 puestos pueden pararla. No hace falta nada de quien
+lanzó la red: ni claves, ni cuenta, ni servidor. El programa nunca instala nada sin que lo pulses, y tampoco vuelve a una más vieja.
 
-- La firman 2 de las 3 claves que lleva dentro el programa. Hoy las tres son de la empresa.
-- La aprueban 6 de los nueve puestos, con 7 días de aviso. En ese tiempo 3 puestos pueden pararla.
-
-El segundo no necesita nada nuestro: ni claves, ni cuenta, ni servidor. El programa dice siempre quién responde de cada versión y nunca
-instala nada sin que lo pulses. Tampoco vuelve a una más vieja.
+El programa de la red de verdad no lleva ninguna clave que valga sola. Quien construya el suyo puede poner tres propias en
+`herramientas/versiones.json`: entonces ofrece también las versiones que firmen 2 de las 3, y dice siempre quién responde de cada una.
 
 ## Proponer una
 
@@ -17,14 +15,15 @@ Guarda tus llaves y tus datos fuera de la carpeta del código. Todo lo que se pu
 viajan los ficheros de una lista: los que conoce git o, si no usas git, los de `FICHEROS.txt`. Si hay alguno más, la construcción para y dice
 cuál es. Si es un fichero nuevo del programa, añádelo con `git add` o apúntalo en `FICHEROS.txt`.
 
-1. Pon tus datos en `herramientas/versiones.json`: tu contacto y, si quieres, tus claves públicas. Si dejas `claves` y `fuentes` vacías, quien
-   instale tu versión solo hará caso a los puestos: las claves de la empresa dejan de valer para él.
+1. Pon en `herramientas/versiones.json` un correo tuyo. Deja `claves` y `fuentes` vacías: quien instale tu versión solo hará caso a los puestos.
 2. Constrúyela y escribe su ficha, que lleva la huella (sha256) de cada paquete y la del código con el que se ha hecho:
 
    ```bash
    herramientas/construir.sh --version 0.3.0
    go run ./herramientas/paquete publicar -url https://red.ejemplo/0.3.0 -notas "Qué cambia, en una frase" dist
    ```
+
+   Si has cambiado algo de la página, constrúyela antes con la red dentro: `(cd web && npm ci && npm run publicar)`.
 
    En Linux salen los paquetes de Linux y de Mac. **Los de Windows necesitan además un ordenador con Windows**, con Go, Visual Studio (de ahí salen
    tres bibliotecas de Microsoft) e Inno Setup 6. Copia allí el código y la carpeta `dist` y ejecuta

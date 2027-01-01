@@ -79,8 +79,9 @@ type gestorSillas struct {
 
 	mu       sync.RWMutex
 	abiertas [tipos.NumPuestos]*sillaAbierta
-	cedidas  map[common.Address]bool // las lleva ahora otro servidor con la misma clave
-	bases    []string                // cómo se llega a este servidor desde fuera
+	vistas   [tipos.NumPuestos]common.Address // de quién se sabe ya que ha dado su primera señal (estrenar)
+	cedidas  map[common.Address]bool          // las lleva ahora otro servidor con la misma clave
+	bases    []string                         // cómo se llega a este servidor desde fuera
 
 	prepara   sync.Mutex // las reglas y los registros se abren una sola vez
 	reglas    *libro.Reglas
@@ -97,11 +98,13 @@ type gestorSillas struct {
 	reunidas map[[32]byte]time.Time // cuándo se vieron firmas bastantes para una mejora
 	avisado  map[string]string
 	pedirEn  time.Time // cuándo toca volver a mirar si hay puestos libres, o si ya se puede ocupar el pedido
+	llenarEn time.Time // y si la cartera que paga las comisiones necesita más
 	vueltas  int
 }
 
 func nuevoGestor(s *servidor) (*gestorSillas, error) {
 	g := &gestorSillas{s: s, llaves: map[common.Address]llaveSilla{}, arbitro: -1, cedidas: map[common.Address]bool{}, avisado: map[string]string{}}
+	s.cadena.alQuedarseSin = g.alQuedarseSin
 	for _, n := range s.claves.NumerosDePuesto() {
 		d, _ := s.claves.DireccionPuesto(n)
 		g.llaves[d] = llaveSilla{clave: s.claves.Puestos[n], numero: n}
@@ -254,6 +257,13 @@ func (g *gestorSillas) preparar() error {
 	if err != nil {
 		return err
 	}
+	if h := strings.ToLower(s.o.red.Historia); h != "" {
+		if b, hay := s.puerta.Fichero(h); !hay {
+			return errors.New("para llevar puestos hacen falta las cuentas y los puntos con los que nació la red (--ficheros)")
+		} else if err := reglas.Empezar(b); err != nil {
+			return err
+		}
+	}
 	s.sil.AlCambiar(reglas.PonerSillas)
 	s.vig.Seguir(reglas)
 	c2, err := s.abrirCarreras(reglas)
@@ -319,7 +329,7 @@ func (g *gestorSillas) abrir(ctx context.Context, i int, quien common.Address, k
 		return err
 	}
 	cf := confPuesto{numero: i, clave: k.clave, red: s.o.red, datos: datos, reglas: g.libroDeReglas(), vigencias: s.vig,
-		azar: s.azar, cadena: s.cadena, sillas: s.sil, vecinos: map[int]http.Handler{}, vacias: s.o.cerrarVacias, carreras: g.registros(), traer: s.traer, registro: s.reg}
+		azar: s.azar, cadena: s.cadena, sillas: s.sil, vecinos: map[int]http.Handler{}, vacias: s.o.cerrarVacias, carreras: g.registros(), aspirantes: s.puerta.Aspirantes(), traer: s.traer, registro: s.reg}
 	// La señal de vida de una silla la firma la propia silla.
 	cf.presente = func(ctx context.Context) (string, error) {
 		return s.conCuenta(ctx, k.clave, func(c cadena.Cadena) (string, error) { return c.Presente(ctx) })
@@ -528,6 +538,16 @@ func (g *gestorSillas) correr(ctx context.Context) error {
 		}
 		g.vueltas++
 		g.anunciar(ctx, g.vueltas%10 == 0)
+		if err := g.estrenar(ctx); err != nil && ctx.Err() == nil {
+			g.decir("estrenar", "no puedo dar la primera señal de un puesto de este servidor: "+err.Error())
+		} else {
+			g.decir("estrenar", "")
+		}
+		if err := g.llenar(ctx); err != nil && ctx.Err() == nil {
+			g.decir("llenar", "la cartera que paga las comisiones de este servidor se queda sin ETH: "+err.Error())
+		} else {
+			g.decir("llenar", "")
+		}
 		if g.s.o.pedirSillas {
 			if err := g.pedir(ctx); err != nil && ctx.Err() == nil {
 				g.decir("pedir", "no puedo pedir un puesto libre: "+err.Error())
@@ -548,6 +568,123 @@ func (g *gestorSillas) correr(ctx context.Context) error {
 		t.Stop()
 	}
 	return nil
+}
+
+// estrenar da la primera señal de los puestos con los que nació la red y que lleva aquí la cartera de una persona. Antes de usar una red nueva se mira que la hayan dado los nueve («red desplegar
+// --comprobar-presencia»): si faltaran cuatro antes del primer pago, su moneda se quedaría parada para siempre. A los puestos que nacen con las llaves de un servidor nadie los ha sorteado: no hace falta.
+func (g *gestorSillas) estrenar(ctx context.Context) error {
+	var mias []int
+	g.mu.RLock()
+	for i, a := range g.abiertas {
+		if a != nil && g.llaves[a.quien].numero < 0 && g.vistas[i] != a.quien {
+			mias = append(mias, i)
+		}
+	}
+	g.mu.RUnlock()
+	if len(mias) == 0 {
+		return nil
+	}
+	ctx, fin := context.WithTimeout(ctx, 3*time.Minute)
+	defer fin()
+	faltan, err := sinSenal(ctx, g.s.cadena)
+	if err != nil {
+		return err
+	}
+	h := g.s.sil.Historia()
+	for _, i := range mias {
+		quien := h.Titular(i).Quien
+		if slices.Contains(faltan, i) {
+			tx, err := g.s.conCuenta(ctx, g.llaves[quien].clave, func(c cadena.Cadena) (string, error) { return c.Presente(ctx) })
+			if err != nil {
+				return fmt.Errorf("puesto %d: %w", i+1, err)
+			}
+			g.s.reg.Info("primera señal de un puesto", "puesto", i+1, "titular", sobre.Dir(quien), "tx", tx)
+		}
+		g.vistas[i] = quien
+	}
+	return nil
+}
+
+// dePersona es la cuenta de alguien que lleva aquí un puesto con su propia cartera, y cuántos puestos hay abiertos. Vacía si todos van con las llaves del servidor: esos los llena quien lo lleva (repartir-comision).
+func (g *gestorSillas) dePersona() (c common.Address, puestos int) {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	for _, a := range g.abiertas {
+		if a != nil {
+			if puestos++; g.llaves[a.quien].numero < 0 {
+				c = a.quien
+			}
+		}
+	}
+	return c, puestos
+}
+
+// llenar mira de vez en cuando que la cartera que paga las comisiones de este servidor tenga para publicar lo de un año.
+func (g *gestorSillas) llenar(ctx context.Context) error {
+	c, puestos := g.dePersona()
+	if c == (common.Address{}) || time.Now().Before(g.llenarEn) {
+		return nil
+	}
+	ctx, fin := context.WithTimeout(ctx, 3*time.Minute)
+	defer fin()
+	f, err := g.s.cadena.Fondos(ctx)
+	if err != nil {
+		return err
+	}
+	red := g.s.o.red
+	if err := g.pasar(ctx, f.Cuenta, f.Saldo, cadena.Prever(red.Perfil, red.Contratos.Fin, time.Now().Unix(), puestos, f.Precio).Reserva); err != nil {
+		return err
+	}
+	cada := 10 * time.Minute
+	if red.Perfil.Nombre == "local" {
+		cada = 4 * time.Second
+	}
+	g.llenarEn = time.Now().Add(cada)
+	return nil
+}
+
+// alQuedarseSin llena esa cartera cuando un envío no se puede pagar: si es para parar un pago falso, no hay otro momento.
+func (g *gestorSillas) alQuedarseSin(ctx context.Context, x *cadena.ErrSinComision) error {
+	return g.pasar(ctx, x.Cuenta, x.Tiene, new(big.Int).Mul(x.Falta, big.NewInt(3)))
+}
+
+// pasar manda, de la cartera de quien lleva aquí un puesto a la que paga las comisiones, lo que le falte para llegar a «hasta». Una persona pone su ETH en una sola, la de sus 12 palabras; la otra nace al encender el servidor.
+// Sin esto, los nueve de una red nueva darían su primera señal, pero no podrían publicar ningún pago ni, lo que es peor, parar uno falso.
+func (g *gestorSillas) pasar(ctx context.Context, cuenta common.Address, saldo, hasta *big.Int) error {
+	parte := func(n *big.Int, a, b int64) *big.Int {
+		return new(big.Int).Div(new(big.Int).Mul(n, big.NewInt(a)), big.NewInt(b))
+	}
+	if hasta.Cmp(maxRelleno) > 0 {
+		hasta = maxRelleno
+	}
+	mia, _ := g.dePersona()
+	if saldo.Cmp(parte(hasta, 4, 5)) >= 0 || mia == (common.Address{}) {
+		return nil
+	}
+	c, err := cadena.Abrir(ctx, g.s.o.red, g.llaves[mia].clave)
+	if err != nil {
+		return err
+	}
+	x, ok := c.(*cadena.Cliente)
+	if !ok {
+		return errors.New("conexión a la cadena desconocida")
+	}
+	tiene, err := x.SaldoComision(ctx, mia)
+	if err != nil {
+		return err
+	}
+	da := new(big.Int).Add(saldo, parte(tiene, 1, 2)) // la otra mitad se le deja: sus señales las paga ella
+	if da.Cmp(hasta) > 0 {
+		da = hasta
+	}
+	if new(big.Int).Sub(da, saldo).Cmp(parte(hasta, 1, 10)) < 0 {
+		return fmt.Errorf("pon unos %s en la cartera de tu puesto, %s, que tiene %s. De ahí la llena este servidor", cadena.Ether(parte(hasta, 3, 1)), sobre.Dir(mia), cadena.Ether(tiene))
+	}
+	tx, err := x.RellenarComision(ctx, cuenta, da)
+	if err == nil {
+		g.s.reg.Info("la cartera de tu puesto llena la que paga las comisiones de este servidor", "de", sobre.Dir(mia), "a", sobre.Dir(cuenta), "hasta", cadena.Ether(da), "tx", tx)
+	}
+	return err
 }
 
 // --- Pedir puestos libres ---
@@ -717,7 +854,10 @@ cadena. Los días son los de la red: en un ensayo duran menos.
   pedir --numero N       pide un puesto libre para tu cuenta (N de 1 a 9)
   ocupar --numero N      sienta a quien lo pidió hace entre 7 y 14 días; lo puede enviar cualquiera. Después hay que
                          volver a pedirlo
-  aceptar                dice que tu cuenta acepta que la nombren para un puesto en los próximos 60 días
+  aceptar                dice que tu cuenta acepta que la nombren para un puesto en los próximos 60 días. Con --nacimiento,
+                         que acepta el que le ha tocado en el sorteo de una red que todavía no existe
+  presentarse            antes de que nazca una red: se presenta al sorteo de sus nueve primeros puestos
+  sorteo                 los sortea entre quienes ya han enseñado a la IA. A cualquiera que lo repita le sale lo mismo
   copia ver|probar       mira o prueba la copia cerrada de las llaves de los puestos (de quien lleva los servidores)
   recuperar              saca de esa copia las llaves de un servidor perdido, para otro nuevo
   accion …               lo demás que deciden los nueve: el modelo, quién ocupa un puesto y en qué se gasta el fondo común
@@ -735,10 +875,10 @@ func correrSilla(ctx context.Context, args []string) error {
 		}
 		return nil
 	}
-	f, ok := map[string]func(context.Context, []string) error{"ver": sillaVer, "pedir": sillaPedir, "ocupar": sillaOcupar, "aceptar": sillaAceptar,
+	f, ok := map[string]func(context.Context, []string) error{"ver": sillaVer, "pedir": sillaPedir, "ocupar": sillaOcupar, "aceptar": sillaAceptar, "presentarse": sillaPresentarse, "sorteo": sillaSorteo,
 		"copia": sillaCopia, "recuperar": sillaRecuperar, "accion": sillaAccion, "acción": sillaAccion, "rescate": sillaRescate}[args[0]]
 	if !ok {
-		return malUso("no conozco «silla %s»: puede ser ver, pedir, ocupar, aceptar, copia, recuperar, accion o rescate", args[0])
+		return malUso("no conozco «silla %s»: puede ser ver, pedir, ocupar, aceptar, presentarse, sorteo, copia, recuperar, accion o rescate", args[0])
 	}
 	return f(ctx, args[1:])
 }
@@ -750,7 +890,7 @@ type lineaSilla struct {
 	Desde     int64  `json:"desde"`
 	Caduca    int64  `json:"caduca"`
 	Senal     int64  `json:"ultima_senal"`
-	Empresa   bool   `json:"empresa"` // titular inicial o cuenta de la empresa
+	Empresa   bool   `json:"empresa"` // es una de las cuentas de la empresa que declara red.json
 	Callada   bool   `json:"callada"`
 	Caducada  bool   `json:"caducada"`
 	Candidato string `json:"candidato,omitempty"`
@@ -787,12 +927,9 @@ func leerSillas(ctx context.Context, red perfil.Red, c cadena.Lector, cuenta *co
 	if err != nil {
 		return v, err
 	}
-	empresa := map[string]bool{}
+	empresa := map[string]bool{} // solo lo que declara red.json: los nueve primeros pueden haber salido de un sorteo
 	for _, x := range red.CuentasEmpresa {
 		empresa[strings.ToLower(x)] = true
-	}
-	for i := range min(len(cam), tipos.NumPuestos) {
-		empresa[sobre.Dir(cam[i].Quien)] = true
 	}
 	desde := map[int]int64{}
 	for _, x := range cam {
@@ -1074,9 +1211,13 @@ func sillaOcupar(ctx context.Context, args []string) error {
 func sillaAceptar(ctx context.Context, args []string) error {
 	op := opciones("silla aceptar")
 	rutaRed, datos := op.String("red", "", "otra red.json"), op.String("datos", "", "carpeta de datos con tu cartera")
+	nacimiento := op.String("nacimiento", "", "nacimiento.json, el resultado de «red silla sorteo»: acepta con tu firma el puesto que te haya tocado. No envía nada a la cadena")
 	si := op.Bool("si", false, "no preguntar antes de enviar")
 	if err := leer(op, args); err != nil {
 		return err
+	}
+	if *nacimiento != "" {
+		return aceptarNacimiento(*nacimiento, *datos, *si)
 	}
 	_, c, cuenta, err := conCartera(ctx, *rutaRed, *datos)
 	if err != nil {
@@ -1305,12 +1446,21 @@ func (s *servidor) bases(dir string) []string {
 	return strings.Split(dir, ", ")
 }
 
+// tocaApuntarse dice si hay que apuntar esta puerta otra vez. l es lo que se ha podido leer de la lista, y aMedias, si ha faltado algo. Cada anuncio inventado cuesta céntimos: con muchos puede que no se lea entera nunca, y
+// si hiciera falta, a los 90 DIA habrían desaparecido de ella todas las puertas de verdad. ultima es cuándo se apuntó desde que está encendida; 0 = ninguna vez.
+func tocaApuntarse(l []cadena.AnuncioPuerta, aMedias bool, yo cadena.AnuncioPuerta, ahora, dia, ultima int64) bool {
+	if i := slices.IndexFunc(l, func(a cadena.AnuncioPuerta) bool { return a.Quien == yo.Quien }); i >= 0 {
+		return l[i].Dominio != yo.Dominio || l[i].Clave != yo.Clave || l[i].Caduca <= ahora+30*dia
+	}
+	return !aMedias || ultima == 0 || ahora > ultima+45*dia
+}
+
 // mantenerAnuncio tiene al día el nombre de esta puerta en el contrato Registro: caduca a los 90 DIA.
 func (s *servidor) mantenerAnuncio(ctx context.Context) error {
 	dia := s.o.red.Perfil.Dia
 	var clave [32]byte
 	copy(clave[12:], crypto.PubkeyToAddress(s.claves.Puerta.PublicKey).Bytes())
-	yo := crypto.PubkeyToAddress(s.claves.Servicio.PublicKey)
+	yo, ultima := crypto.PubkeyToAddress(s.claves.Servicio.PublicKey), int64(0)
 	uno := func() error {
 		c, fin := context.WithTimeout(ctx, 3*time.Minute)
 		defer fin()
@@ -1326,15 +1476,15 @@ func (s *servidor) mantenerAnuncio(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		l, err := k.Puertas(c, 100000)
-		if err != nil {
-			return err
-		}
-		if i := slices.IndexFunc(l, func(a cadena.AnuncioPuerta) bool { return a.Quien == yo }); i >= 0 && l[i].Dominio == s.o.anunciarse && l[i].Clave == clave && l[i].Caduca > ahora+30*dia {
+		lee, basta := context.WithTimeout(c, 100*time.Second) // que quede tiempo para apuntarse
+		l, mal := k.Puertas(lee, 100000)
+		basta()
+		if !tocaApuntarse(l, mal != nil, cadena.AnuncioPuerta{Quien: yo, Clave: clave, Dominio: s.o.anunciarse}, ahora, dia, ultima) {
 			return nil
 		}
 		tx, err := k.AnunciarPuerta(c, clave, s.o.anunciarse)
 		if err == nil {
+			ultima = ahora
 			s.reg.Info("puerta apuntada en el contrato Registro", "nombre", s.o.anunciarse, "tx", tx)
 		}
 		return err

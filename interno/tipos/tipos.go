@@ -188,6 +188,7 @@ type Contestador struct {
 	Contacto    string   `json:"contacto"`
 	Pais        string   `json:"pais"`              // dos letras
 	Puertas     []string `json:"puertas,omitempty"` // en cuáles espera preguntas ahora
+	Suyas       []string `json:"suyas,omitempty"`   // de todas las de la red, las que lleva él: quien le pregunta no entra por ellas, para que no sepa quién es
 	Ms          int64    `json:"ms"`
 }
 
@@ -219,6 +220,16 @@ type Ensenado struct {
 	Carrera string `json:"carrera"`        // sha256 de sus ajustes
 	Ultimo  string `json:"ultimo"`         // sha256 del último apunte que entra
 	Nota    string `json:"nota,omitempty"` // sha256 de la nota aprobada de esa semana
+	// Aspirante es la que cobra esa semana; sin él, ninguna. Si solo cobra ella, la carrera y el último apunte de arriba van vacíos.
+	Aspirante *EnsenadoAspirante `json:"aspirante,omitempty"`
+}
+
+// EnsenadoAspirante es lo mismo de una aspirante, con su nombre. La nota nunca falta: sin ella no cobra.
+type EnsenadoAspirante struct {
+	ID      string `json:"id"`
+	Carrera string `json:"carrera"`
+	Ultimo  string `json:"ultimo"`
+	Nota    string `json:"nota"`
 }
 
 // Cargado es lo que una cuenta había recargado cuando lo leyó quien propone. Va escrito en la propuesta

@@ -269,6 +269,7 @@ def probar(x: Prueba, dia: int, perdida=False) -> int:
     if perdida:
         return se_pierde(x, s1, next(s for s in u if s != s1), c1, u, juntas, con_trabajo)
     x.nota("parte de lo que la red ya ha aprendido", c1.get("parte_de") == sabe and not c1.get("sigue_a"), sabe[:12] + "…")
+    x.nota("lleva escrito de qué red es", c1["extras"].get("red") == R["contratos"]["liquidador"].lower(), c1["extras"].get("red"))
     x.hasta("los dos equipos la encuentran y aportan", lambda: con_trabajo(s1), 90, todos)
     x.dice("ana y luis la han encontrado preguntando a las puertas, y ya aportan")
     acaba = c1["relevo"]["hasta"] / 1000
