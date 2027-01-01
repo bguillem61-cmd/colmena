@@ -781,6 +781,12 @@ func (m *almacen) ponerTexto(e uint32, datos [32]byte, texto []byte) error {
 	})
 }
 
+// tieneTexto dice si están, sin abrirlas.
+func (m *almacen) tieneTexto(e uint32, datos []byte) (hay bool) {
+	m.db.View(func(tx *bolt.Tx) error { hay = tx.Bucket(bTextos).Get(junta(n32(e), datos)) != nil; return nil })
+	return hay
+}
+
 func (m *almacen) texto(e uint32, datos []byte) ([]byte, bool) {
 	var b []byte
 	m.db.View(func(tx *bolt.Tx) error {

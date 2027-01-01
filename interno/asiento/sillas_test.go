@@ -427,6 +427,60 @@ func TestRelevoConCuentasPerdidas(t *testing.T) {
 	}
 }
 
+// Una época se pagó con el divisor de la anterior, que tuvo más puntos, y las cuentas de la anterior se pierden para siempre. Con los trabajos que vuelven a entregar sus autores sale lo mismo que en la cadena, en los puestos y
+// para cualquiera: los puntos que faltan se sacan de lo que se creó.
+func TestRelevoSinLosPuntosDeLaAnterior(t *testing.T) {
+	b := nuevoBanco(t, reglasPropias)
+	ctx := context.Background()
+	nodos := b.nodos(3)
+	altas, trabajo := map[string]enlace.FinalCompleto{}, map[string]enlace.FinalCompleto{}
+	b.guardar(0, altas)
+	b.epoca(0, nodos)
+	desde, _ := b.r.Reglas.Turnos(1)
+	for x := desde; x < desde+3; x++ {
+		b.turno(x, nodos, 1)
+	}
+	b.pasos(2, time.Second)
+	b.guardar(1, trabajo)
+	b.madurar(0)
+	b.hastaPagada(0, 60)
+	b.madurar(1)
+	b.hastaPagada(1, 60)
+	if r := b.iguales(1); r.Divisor <= max(r.Puntos, b.r.Red.Perfil.MetaFichas) {
+		t.Fatalf("la prueba no sirve: no mandan los puntos de la anterior: %d de %d", r.Puntos, r.Divisor)
+	}
+	b.relevo(b.reloj.ahora().Unix() + 70*b.r.Red.Perfil.Dia)
+	n := 0
+	for _, m := range []map[string]enlace.FinalCompleto{altas, trabajo} {
+		for _, f := range m {
+			if c, x := b.post(n%7, "/v1/finales?con=objeto", f, nil); c != 200 {
+				t.Fatalf("%d %s", c, x.Error)
+			}
+			n++
+		}
+	}
+	b.reloj.mas(13 * time.Duration(b.r.Red.Perfil.Dia) * time.Second)
+	b.pasos(12, 2*time.Second)
+	for i := range 7 {
+		if s, _, err := b.as[i].alm.epoca(0); err != nil || s.Estado != ePagada || s.Datos != "" {
+			t.Fatalf("la prueba no sirve: el puesto %d tiene las cuentas de la época 0: %v %+v", i+1, err, s)
+		}
+		if s, _, err := b.as[i].alm.epoca(1); err != nil || s.Estado != ePagada || s.Datos == "" {
+			t.Fatalf("el puesto %d no ha rehecho las de la época 1: %v %+v", i+1, err, s)
+		}
+	}
+	var urls []string // a cada uno le dieron una parte de los trabajos, y en cuanto uno rehízo las cuentas los demás dejaron de copiarlos
+	for i := range 7 {
+		urls = append(urls, b.srv[i].URL)
+	}
+	c := b.comprobador(urls...)
+	c.Reglas = b.reglasNuevas()
+	x, err := c.Epoca(ctx, 1)
+	if err != nil || !x.Coincide || !strings.Contains(strings.Join(x.Avisos, " "), "se contó con que en la 0 hubo") {
+		t.Fatalf("%v %+v", err, x)
+	}
+}
+
 // Toda la red cambia de manos a la vez y los datos de antes ya no están en ningún puesto. Con las pruebas
 // que guarda quien trabajó se paga lo pendiente, y hasta las cuentas de lo ya pagado se rehacen.
 func TestRelevoEntero(t *testing.T) {

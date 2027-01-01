@@ -13,6 +13,7 @@ import relevistas as rv
 from conftest import AQUI, MEJORA
 from enjambre import cuentas as cu
 from enjambre import registros as rg
+from enjambre.cuaderno_comun import expulsados
 from entrenar import formatos as fo
 from relevistas import hasta
 from test_relevo import sitio  # noqa: F401
@@ -89,6 +90,10 @@ def test_se_comprueba_sin_gradientes(sitio, tmp_path):  # noqa: F811
     assert suyos and {x["nombre"] for x in r["malas"]} == suyos and {x["cuenta"] for x in r["malas"]} == {malo}
     assert (r["carrera"], r["apuntes"], r["ultimo"], r["fin"]) == (a.mesa.conf["id"], 8, cad.ultimo, True) and r["aportes"] == len(cad.ids) and r["notas"]
     assert mira(a.mesa.dir) == r, "con la carpeta entera, lo mismo"
+    # Un puesto lo hace en una carpeta de paso, y con ella saca después el cuaderno: queda escrito a quién se echó, que sale de la cadena.
+    shutil.copytree(puesto, tmp_path / "corte-1")
+    assert mira(tmp_path / "corte-1") == r and not (puesto / "estado.json").exists()
+    assert expulsados(tmp_path / "corte-1") == expulsados(a.mesa.dir)
     # La orden, tal como la usa el programa de cada semana.
     orden = [sys.executable, "-m", "enjambre.cadena", "comprobar", str(puesto), "--vocabulario", str(tmp_path / "v.json"), "--corrector", "relevistas:corregir"]
     corre = lambda *mas: subprocess.run([*orden, *mas], cwd=MEJORA, env=rv.amb(AQUI), capture_output=True, text=True, timeout=60)

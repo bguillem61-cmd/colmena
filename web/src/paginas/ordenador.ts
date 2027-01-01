@@ -250,10 +250,24 @@ export function paginaOrdenador(raiz: HTMLElement): () => void {
 
   // --- Enseñar ---
 
-  const ensenar = montarEnsenar((o) => void ordenEnsenar(o));
+  const ensenar = montarEnsenar((o) => void ordenEnsenar(o), (id) => void elegirEnsenar(id));
   let ensenando = false; // haciendo lo que se ha pulsado
   let falloEnsenar = "";
   const pintarEnsenar = (e: EstadoLocal) => ensenar.pinta(e, ensenando, falloEnsenar);
+
+  /** Cambia a qué IA se enseña. Buscar el fichero de una que no viene con el programa puede tardar. */
+  async function elegirEnsenar(a: string) {
+    if (ensenando || !ultimo) return;
+    ensenando = true;
+    falloEnsenar = "";
+    (document.activeElement as HTMLElement | null)?.blur(); // con el foco en la lista no se vuelve a pintar
+    pintarEnsenar(ultimo);
+    await pedirLocal("ensenar/elegir", { a }, 70_000).catch((x) => (falloEnsenar = frase(x, m.sinRespuesta)));
+    await vuelta();
+    ensenando = false;
+    if (vivo && ultimo) pintarEnsenar(ultimo);
+    document.getElementById("ensenar-a")?.focus({ preventScroll: true });
+  }
 
   async function ordenEnsenar(o: OrdenEnsenar) {
     if (ensenando || !ultimo) return;

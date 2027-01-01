@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/ensenar"
 )
 
@@ -28,6 +29,20 @@ type Ensenanza struct {
 	Bajado func() int64             // bytes que ocupa lo que se ha bajado
 	Nuevo  func(antes func(context.Context) error) (Ensenante, error)
 	Borrar func() (int64, error)
+
+	// Se puede enseñar a la IA de la red o a una aspirante (interno/aspirantes). Lo de arriba es de la elegida: si no se elige, la de la red. Pueden faltar los tres.
+	Cuales   func() []Ensenable                                                       // la primera, la de la red. Puede tardar unos segundos
+	Elige    func(id string) error                                                    // vacío: la de la red
+	Presenta func(ctx context.Context, fichero []byte) (id, nombre string, err error) // da a conocer una aspirante, con la cartera de aquí
+}
+
+// Ensenable es una IA a la que se puede enseñar.
+type Ensenable struct {
+	ID     string          `json:"id"` // vacío: la de la red, sea la que sea en cada momento
+	Nombre string          `json:"nombre"`
+	Bytes  int64           `json:"bytes"` // lo que ocupa
+	Pide   aspirantes.Pide `json:"pide"`
+	ensenar.Respuesta
 }
 
 type ensenando struct {
@@ -44,6 +59,8 @@ type EstadoEnsenar struct {
 	AvisoAceptado *string `json:"aviso_aceptado"`
 	Bajado        int64   `json:"bajado"`
 	ensenar.Estado
+	A      string      `json:"a"`      // a cuál se ha elegido enseñar; vacío: a la de la red
+	Cuales []Ensenable `json:"cuales"` // entre las que se puede elegir
 }
 
 var (
@@ -61,6 +78,12 @@ func (a *App) mirarEnsenar(ctx context.Context) {
 	}
 	for {
 		a.mirarSiPuede()
+		if f := a.cfg.Ensenar.Cuales; f != nil {
+			l := f()
+			a.mu.Lock()
+			a.cualesEns = l
+			a.mu.Unlock()
+		}
 		select {
 		case <-time.After(cadaPuede):
 		case <-a.puedeYa:
@@ -86,7 +109,7 @@ func (a *App) estadoEnsenar() *EstadoEnsenar {
 	if a.cfg.Ensenar == nil || a.puedeEns == nil || a.cartera == nil {
 		return nil
 	}
-	e := &EstadoEnsenar{Respuesta: *a.puedeEns, Encendido: a.g.Ensenando, Pausado: a.g.EnsenarPausado, AvisoAceptado: a.g.EnsenarAviso, Bajado: a.bajadoEns}
+	e := &EstadoEnsenar{Respuesta: *a.puedeEns, Encendido: a.g.Ensenando, Pausado: a.g.EnsenarPausado, AvisoAceptado: a.g.EnsenarAviso, Bajado: a.bajadoEns, A: a.g.EnsenarA, Cuales: a.cualesEns}
 	if a.ens != nil {
 		e.Estado = a.ens.x.Estado()
 	} else {
@@ -138,6 +161,28 @@ func (a *App) Ensena(acepta string) error {
 		}
 	}
 	return a.encenderEnsenar()
+}
+
+// EligeEnsenar cambia a qué IA se enseña. Mientras se enseña no: primero hay que entregar lo hecho.
+func (a *App) EligeEnsenar(id string) error {
+	if a.cfg.Ensenar == nil || a.cfg.Ensenar.Elige == nil {
+		return errNoEnsena
+	}
+	a.mu.Lock()
+	ocupado := a.ens != nil
+	a.mu.Unlock()
+	if ocupado {
+		return errEnsenando
+	}
+	if err := a.cfg.Ensenar.Elige(id); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.falloEns = ""
+	err := a.guardar(func(g *guardado) { g.EnsenarA = id })
+	a.mu.Unlock()
+	a.mirarSiPuede()
+	return err
 }
 
 func (a *App) encenderEnsenar() error {
@@ -296,6 +341,45 @@ func (s *servidor) rutasEnsenar(m *http.ServeMux) {
 	})
 	m.HandleFunc("POST /local/ensenar/pausar", func(w http.ResponseWriter, _ *http.Request) { hecho(w, s.a.PausaEnsenar(true)) })
 	m.HandleFunc("POST /local/ensenar/seguir", func(w http.ResponseWriter, _ *http.Request) { hecho(w, s.a.PausaEnsenar(false)) })
+	m.HandleFunc("POST /local/ensenar/elegir", func(w http.ResponseWriter, r *http.Request) {
+		var c struct {
+			A string `json:"a"`
+		}
+		if !leerCuerpo(w, r, &c) {
+			return
+		}
+		switch err := s.a.EligeEnsenar(c.A); {
+		case errors.Is(err, errEnsenando):
+			fallo(w, http.StatusConflict, "ensenando", mayuscula(err.Error()))
+		case errors.Is(err, errNoEnsena):
+			fallo(w, http.StatusNotImplemented, "no_disponible", mayuscula(err.Error()))
+		default:
+			hecho(w, err)
+		}
+	})
+	m.HandleFunc("POST /local/aspirantes/presentar", func(w http.ResponseWriter, r *http.Request) {
+		var c struct {
+			Fichero string `json:"fichero"`
+		}
+		if !leerCuerpo(w, r, &c) {
+			return
+		}
+		e := s.a.cfg.Ensenar
+		if e == nil || e.Presenta == nil || s.a.miCartera() == nil {
+			fallo(w, http.StatusNotImplemented, "no_disponible", mayuscula(errNoEnsena.Error()))
+			return
+		}
+		id, nombre, err := e.Presenta(r.Context(), []byte(c.Fichero))
+		if err != nil {
+			fallo(w, http.StatusBadRequest, "aspirante", mayuscula(err.Error()))
+			return
+		}
+		select {
+		case s.a.puedeYa <- struct{}{}: // que salga ya entre las que se pueden elegir
+		default:
+		}
+		responder(w, http.StatusOK, map[string]string{"id": id, "nombre": nombre})
+	})
 	m.HandleFunc("POST /local/ensenar/borrar", func(w http.ResponseWriter, _ *http.Request) {
 		n, err := s.a.borrarEnsenar()
 		if errors.Is(err, errEnsenando) {

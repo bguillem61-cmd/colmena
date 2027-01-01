@@ -56,6 +56,7 @@ func TestLaPuertaSigueALosPuestos(t *testing.T) {
 	cad := &cambiosFalsos{hora: red.Reloj.Ahora}
 	for i, p := range red.Puestos {
 		red.Red.Puestos[i].URL = servir(p.Rutas())
+		red.Red.CuentasEmpresa = append(red.Red.CuentasEmpresa, red.Red.Puestos[i].Dir) // esta red dice que los nueve son suyos
 		cad.l = append(cad.l, cadena.CambioSilla{Silla: i, Desde: red.Red.Contratos.Genesis, Quien: common.HexToAddress(red.Red.Puestos[i].Dir)})
 	}
 	sil, err := sillas.Nuevo(sillas.Config{Red: red.Red, Cadena: cad, Cada: time.Nanosecond, Ahora: red.Reloj.Ahora, HTTP: enlace.NuevoHTTP(true)})

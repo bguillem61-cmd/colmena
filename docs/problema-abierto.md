@@ -72,7 +72,7 @@ Se ha elegido lo que cabe en un gasto de 20 $. Eso limita lo que se puede demost
 
 ## 5. Resultados
 
-Son del 30 de diciembre de 2026, menos los de la red de prueba, que son del 31. En los del 30, las reglas se publicaron antes de entrenar, y las preguntas se
+Son del 30 de diciembre de 2026, menos los de las redes de prueba y los de los ejercicios de ahora, que son del 31. En los del 30, las reglas se publicaron antes de entrenar, y las preguntas se
 sortearon cuando lo aprendido ya estaba cerrado. Las notas son aciertos de cada 100. Entre paréntesis va el margen, del 95 % (del 90 % donde lo pone): si toca el
 cero, no se puede decir que haya cambio.
 
@@ -135,6 +135,31 @@ España. Las alquilamos y las llevamos nosotros.
 - Después enseñaron a la vez seis RTX 3090, en EE. UU., Serbia, Ucrania, Nueva Zelanda y Chequia, también en una cadena nuestra y partiendo de la IA de fábrica. Con 120 preguntas nuevas cada
   vez, la red puso dos notas sola: de 50 a 67,5 (9,8 puntos más, como poco) y de 54,2 a 70 (7,1 más, como poco). Los exámenes de una misma semana salieron idénticos en países distintos.
 
+### Dos IA a la vez, y la que gana pasa a contestar
+
+La noche del 31 de diciembre de 2026 hicimos nacer una red cerrada con nueve puestos salidos de un sorteo, ninguno de quien la creó. Contestaba la IA pequeña, Qwen3.5-4B. Otra cuenta nuestra, sin puesto, presentó la grande con lo que ya
+había aprendido; no venía en el programa. Las tarjetas las repartimos nosotros entre las dos: seis RTX 3090 y cuatro de 16 GB. Las semanas en que las dos tenían bastante trabajo comprobado, hacían el mismo examen, con preguntas nuevas. Estas dos decidieron el cambio:
+
+| Semana | Preguntas | La que contestaba | La que aspiraba | Diferencia, como poco | Quién examinó |
+|---|---|---|---|---|---|
+| 9 | 80 | 31,25 | 77,5 | 21,5 | cuatro ordenadores, con la misma nota |
+| 10 | 80 | 36,25 | 82,5 | 26,7 | tres ordenadores, con la misma nota |
+
+- **La red hizo el cambio sola.** Los puestos aprobaron las dos notas, propusieron el cambio, lo firmaron y esperaron su aviso. El ordenador que contestaba, que no está en ninguna lista, se bajó la nueva y a los 27 segundos del cambio
+  ya la usaba. Lo que faltaba por pagar de la de antes se pagó después.
+- **Cuadraron las cuentas.** Dos programas distintos rehicieron desde fuera las de todas las semanas cerradas, y coincidieron con el contrato hasta la última cifra. En las trece primeras semanas cobró alguien en nueve. En las otras cuatro, nadie: no hubo bastante gente con trabajo comprobado. Después nos llevamos casi todas las máquinas a otra red. Solo cobró alguien en una semana más, en la que volvimos a poner a tres equipos a enseñar.
+- **Qué tocamos nosotros.** A mitad de la cuarta semana, con la red en marcha, cambiamos a mano dos ajustes: el examen, de 180 preguntas a 60, porque no cabía en semanas de doce minutos; y la mejora mínima para que la red usara sola lo
+  aprendido, de 5 puntos a 100, que es no hacerlo nunca. Así que la pequeña contestó siempre como salió de fábrica. La diferencia de la tabla no sale de ahí: es la menor entre la que había con ella y la que había con lo que ella había aprendido esa semana.
+- **Qué no dice.** Son 80 preguntas de ejercicios, no las 1.890 de verdad, y las notas iguales salieron de tarjetas iguales. Una IA de 35.000 millones de parámetros le ganó a una de 4.000: era lo esperable. Lo que se probaba es que la red
+  sabe verlo y cambiar, no que sepa crear una IA mejor. Y fue con un programa anterior al que se cerró esa noche.
+- **Con el que se cerró esa noche, medio camino.** En otra red nuestra, la misma IA ganó el examen de una semana: 46,25 frente a 83,75, con 80 preguntas y tres ordenadores; como poco, 16,4 puntos más. Los nueve puestos firmaron la nota y quedó aprobada
+  sola. Pero el fichero del que partía esa IA lo tuvimos que poner a mano en los ordenadores que examinaban, porque el programa no lo buscaba donde está publicado. Ahora sí lo busca. Y no dio tiempo a una segunda semana: el cambio, con ese programa, solo
+  lo hemos visto en simulación.
+- **Lo que no salió.** En los servidores pequeños nadie repasó nada en seis semanas, hasta que pasamos esa parte a ordenadores de casa, y luego en otras dos, por un fallo que ya está arreglado. En los servidores cambiamos el programa cinco veces en marcha. Y no llegamos a saber si alguien puede
+  quitarle el examen a otra IA copiando lo que ha aprendido: esa semana la de verdad no tuvo trabajo comprobado.
+
+Todas las máquinas, las carteras y las diez «personas» éramos nosotros. La cadena era de mentira, y los «días» duraban 102 segundos.
+
 ### Con qué practica la red desde el primer día
 
 Las ocho tareas de la prueba grande se eligieron mirando dónde fallaba la IA de fábrica. La red empieza con la IA que ya las aprendió, así que el 31 de diciembre de 2026 las elegimos
@@ -163,12 +188,20 @@ día anterior. Quedan siete tareas:
 - **Lo que no salió bien:** solo cinco tareas tienen niveles nuevos que cumplan la regla, y queríamos ocho. En las demás, cuando la respuesta le cabe en 2.048 trozos, esta IA casi
   siempre acierta, y cuando no le cabe, se corta. Las que quedan son de tres grupos, y la regla pedía cuatro.
 - Los niveles se fueron buscando según salía la medida, así que los números de la tabla pueden estar algo tocados por la suerte. Los del examen, no: son preguntas nuevas.
-- **Que mejore practicando estas todavía no lo hemos visto.** El 31 de diciembre de 2026, en una red cerrada nuestra, le enseñaron cuatro RTX 3090 en Ucrania, Chequia, EE. UU. y Canadá. Fueron siete semanas de once
-  minutos, y gran parte del tiempo se fue en exámenes: 0,9 millones de trozos de palabra comprobados. Los cinco exámenes, de 120 preguntas nuevas cada uno: de 65 a 70, de 65,8 a 62,5, de 61,7 a 64,2, de 66,7 a 70 y
-  de 66,7 a 66,7. Juntos, de 65,2 a 66,7, con un margen de unos 5 puntos. En los cinco la mejora demostrada es cero, y eso es lo que apunta la red.
-- **No parece falta de trabajo.** Esa misma madrugada, con 0,5 millones de trozos comprobados, 294 ejercicios y 27 minutos seguidos, la IA de fábrica subió de 52,3 a 75,8 con las ocho tareas de antes. Hay tres explicaciones, y no
-  sabemos cuál es: que estos ejercicios sean demasiado difíciles, y casi todos los intentos salgan mal o se corten; que lo que más se nota se aprenda al principio; o que siete tandas cortas, con parones para examinar, enseñen
-  menos que una seguida. Es lo primero que hay que medir: una sola carrera larga con esta lista, y otra con una más fácil.
+- **La IA aprende practicando estas.** La noche del 31 de diciembre de 2026 le enseñaron de un tirón cinco RTX 3090 en Ucrania, Corea del Sur, Croacia, Argentina y Emiratos Árabes Unidos, durante 95 minutos: 876 ejercicios y 7,8
+  millones de trozos de palabra. Después, con lo aprendido ya congelado, un número público decidió las preguntas, y las contestaron la IA de antes y la de después:
+
+  | Qué se preguntó | Preguntas nuevas | Antes | Después | Diferencia y margen |
+  |---|---|---|---|---|
+  | Lo que practica | 1.500 | 64,6 | 72,0 | **+7,4** (de 5,0 a 9,8) |
+  | 12 tareas que no practica nadie | 600 | 50,8 | 51,0 | +0,2 (de −3,2 a 3,5) |
+  | En español, que tampoco practica nadie | 360 | 63,6 | 63,1 | −0,6 (de −3,4 a 2,3) |
+
+  La regla estaba escrita antes: se dice que aprende si el extremo bajo de la primera fila pasa de cero. Dos de cada tres puntos ganados son de una sola tarea, leer una tabla en espiral, que pasa de 59 a 94. Las otras seis juntas suben
+  2,8 (de 0,4 a 5,2); de una en una no se puede decir de ninguna. Es una sola carrera, con ordenadores que alquilamos y llevamos nosotros: repetida, el número cambiaría. Las respuestas y las cuentas están en `pruebas/resultados/aprende/`.
+- **Con pruebas cortas no se ve.** Esa misma tarde, cuatro RTX 3090 le enseñaron durante siete semanas de once minutos, con exámenes de por medio: cinco exámenes de 120 preguntas, de 65,2 a 66,7 en total, con un margen de unos 5 puntos. Con ese
+  trabajo tocaba mejorar de 3 a 5 (calculado). Aquí dijimos que no fue por falta de trabajo, y estaba mal: sí lo fue.
+- **Una IA ya enseñada sí siguió aprendiendo,** con los ejercicios de antes, en una carrera de un tirón de esa mañana: de 65,0 a 77,5 en 240 preguntas nuevas.
 - En pocas preguntas cuesta verlo: con 1.500 hace falta subir 2 o 3 puntos para que cuente como mejora; con 120, de 7 a 9 (calculado).
 
 ### Lo que no sabemos

@@ -275,6 +275,31 @@ func (x *aula) desdeFuera(carrera string) {
 	}
 }
 
+// Si a quien comprueba no le cabe la carrera en su disco, se dice eso, y no que ningún puesto la enseña: las cuentas están bien y los puestos también.
+func TestSiNoCabeAQuienCompruebaSeDice(t *testing.T) {
+	x := nuevaAula(t, nil)
+	_, u := x.carrera("una", x.r.Puestos[2], 0, 100)
+	x.mesas[4], x.mesas[7] = []string{u}, []string{u}
+	nodos := x.nodos(3)
+	x.epoca(0, nodos)
+	x.alCorte(0)
+	x.madurar(0)
+	x.hastaPagada(0, 60)
+	c := x.fuera(nil)
+	c.Carreras = func(d string) (*carreras.Guarda, error) {
+		l := carreras.LimitesNormales
+		l.Libre = 1 << 62 // ningún disco tiene tanto
+		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Limites: &l, Interesa: Interesa(c.Reglas), Cobra: Cobra(c.Reglas), Comprobar: x.comprobar})
+	}
+	r, err := c.Epoca(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Coincide || r.Cuentas.Raiz != r.EnCadena || !strings.Contains(r.SinMirar, "en este ordenador queda poco disco") {
+		t.Errorf("dice: %+v", r)
+	}
+}
+
 // alCorte da unas vueltas en cuanto se cierra la entrega de una semana: los puestos tienen después 20 DIA para ponerse de acuerdo.
 func (x *aula) alCorte(e uint32) {
 	x.reloj.en(max(x.r.Reglas.CierreEntrega(e)+1, x.reloj.ahora().Unix()), 0)

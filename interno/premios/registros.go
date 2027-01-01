@@ -19,9 +19,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/mejora"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -44,7 +47,11 @@ const (
 type Conf struct {
 	ID         string
 	Nombre     string
+	Aspirante  string // a cuál se enseña (interno/aspirantes); vacío: la IA con la que nació la red
+	Red        string // para cuál se abrió, por la dirección de su contrato liquidador; vacío, no lo dice: las que se abrían antes
 	Receta     string // sha256 de lo que no cambia de una semana a otra
+	Reglas     string // sha256 de lo que, además, tiene que ser igual para todas las IA: con qué se paga y qué se repasa
+	Tareas     string // lo que practica, si no es lo de siempre de esa IA: {"tarea":[niveles],…}, por orden y sin espacios
 	ParteDe    string // sha256 de lo ya aprendido de lo que parte; vacío si parte de cero
 	SigueA     string // la carrera a la que sigue, si no parte de lo que usa la red
 	Huella     string // de los números con los que empieza
@@ -53,14 +60,20 @@ type Conf struct {
 	Respuestas int64 // por ejercicio
 	MaxFichas  int64 // por respuesta
 
+	// Atada: cada equipo firma lo suyo para esta carrera y no para otra (cadena.py, lo_firmado). Sin eso, lo que firmó en una se puede copiar en otra.
+	Atada bool
+
 	repasa float64 // la suerte que tiene un aporte de que le toque un repaso
 	vence  int64   // pasos que hay para hacérselo, contados desde aquel en que se repartió
 	veces  int64   // lo que se libra de repaso no pasa de tantas veces lo repasado y bueno; cero en las carreras de antes de esa regla
 }
 
+// DeOtra dice si se abrió para otra red. La misma aspirante puede estar en dos a la vez, y sus mesas se conocen: sin esto, un equipo entraría sin saberlo en la de la otra, y en la suya no cobraría.
+func (c Conf) DeOtra(red string) bool { return c.Red != "" && !strings.EqualFold(c.Red, red) }
+
 // loDeCadaVez son los ajustes que cambian de una carrera a otra sin que cambie cómo se enseña: no cuentan para la receta.
 var loDeCadaVez = map[string][]string{
-	"": {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras"},
+	"": {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras", "aspirante", "tareas", "sondeo"},
 	"ajustes": {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", // cuánto dura
 		"segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}, // y a qué ritmo
 	"relevo": {"primera", "desde", "hasta", "final"},
@@ -80,7 +93,15 @@ func LeerConf(b []byte) (Conf, error) {
 	c := Conf{}
 	texto := func(k string) string { s, _ := o[k].(string); return s }
 	c.ID, c.Nombre, c.ParteDe, c.Manifiesto, c.Banco = texto("id"), texto("nombre"), texto("parte_de"), texto("manifiesto"), texto("banco")
-	c.SigueA, c.Huella = texto("sigue_a"), texto("huella")
+	c.SigueA, c.Huella, c.Aspirante = texto("sigue_a"), texto("huella"), texto("aspirante")
+	if t, hay := o["tareas"].(map[string]any); hay {
+		c.Tareas = string(justo(nil, t))
+	}
+	if x, hay := o["extras"].(map[string]any); hay {
+		if s, _ := x["red"].(string); common.IsHexAddress(s) && len(s) == 42 {
+			c.Red = strings.ToLower(s)
+		}
+	}
 	delete(o, "id")
 	if c.ID != sobre.ID(justo(nil, o)) {
 		return mal("su identificador no es el que sale de ellos")
@@ -118,9 +139,10 @@ func LeerConf(b []byte) (Conf, error) {
 	if !ok {
 		return mal("no se entiende cuánto se repasa")
 	}
-	if !esSha(c.Manifiesto) || !esSha(c.Banco) || c.ParteDe != "" && !esSha(c.ParteDe) || c.Huella != "" && !esSha(c.Huella) || c.SigueA != "" && !(esSha(c.SigueA) && esSha(c.Huella) && esSha(c.ParteDe)) {
+	if !esSha(c.Manifiesto) || !esSha(c.Banco) || c.Aspirante != "" && !esSha(c.Aspirante) || c.ParteDe != "" && !esSha(c.ParteDe) || c.Huella != "" && !esSha(c.Huella) || c.SigueA != "" && !(esSha(c.SigueA) && esSha(c.Huella) && esSha(c.ParteDe)) {
 		return mal("falta un sha256")
 	}
+	_, c.Atada = relevo["final"]
 	if x, hay := relevo["sin_repasar"]; hay {
 		n, _ := x.(json.Number)
 		v, err := strconv.ParseInt(string(n), 10, 64)
@@ -142,7 +164,30 @@ func LeerConf(b []byte) (Conf, error) {
 		}
 	}
 	c.Receta = sobre.ID(justo(nil, o))
+	for _, k := range []string{"r", "objetivos", "formato", "max_fichas"} { // lo que cada IA puede tener distinto
+		delete(ajustes, k)
+	}
+	c.Reglas = sobre.ID(justo(nil, map[string]any{"ajustes": ajustes, "relevo": relevo}))
 	return c, nil
+}
+
+// reglas son las que tienen que cumplir las carreras de cualquier IA (Conf.Reglas).
+var reglas = sync.OnceValue(func() string {
+	var x struct{ Reglas string }
+	b, err := mejora.Codigo.ReadFile("datos/grande/receta.json")
+	if err == nil {
+		err = json.Unmarshal(b, &x)
+	}
+	if err != nil || !esSha(x.Reglas) {
+		panic("receta.json, que va dentro del programa, no dice las reglas de todas")
+	}
+	return x.Reglas
+})
+
+// EsDe dice si una carrera con esos ajustes puede ser de esa aspirante: con su nombre, su modelo, su receta y las reglas de todas. La receta la escribe quien la presenta, y podría ser la de unas carreras en
+// las que no se repasa nada, o en las que se da por bueno cualquier trabajo.
+func (c Conf) EsDe(a aspirantes.Aspirante) bool {
+	return c.Aspirante == a.ID() && c.Receta == a.Receta && c.Manifiesto == sobre.ID([]byte(a.Manifiesto)) && (a.DePrueba() || c.Reglas == reglas())
 }
 
 // justo escribe un JSON como lo escribe el programa de la carrera: sin espacios, con los nombres por orden y las letras tal cual.
@@ -229,6 +274,7 @@ type entrada struct {
 	cuenta     common.Address
 	llega      int64
 	resp       string // sha256 de lo que escribió
+	firma      string // de la cuenta, tal como viene
 	pesa       bool
 	raro       bool  // cuenta menos de lo que le tocaría, o nada: se repasa siempre
 	paso       int64 // en el que se repartió
@@ -287,7 +333,7 @@ func leerCuerpo(e *Apunte, c objeto) (*Apunte, error) {
 		}
 		for _, x := range xs {
 			o, _ := abrir(x)
-			n := entrada{id: palabra(o["id"]), nombre: palabra(o["nombre"]), resp: palabra(o["resp"])}
+			n := entrada{id: palabra(o["id"]), nombre: palabra(o["nombre"]), resp: palabra(o["resp"]), firma: palabra(o["f"])}
 			m := reAporte.FindStringSubmatch(n.nombre)
 			if m == nil || m[2] != palabra(o["cuenta"]) || !esSha(n.id) || !esSha(n.resp) {
 				return nil, mal
@@ -459,6 +505,37 @@ func (r *Registros) Trabajan(desde int64) map[common.Address]bool {
 		}
 	}
 	return l
+}
+
+// Dichas son las fichas que enseñan, por cuenta, según lo que apuntó la mesa: sin comprobar nada. Sirven para decidir qué merece la pena bajar, no para pagar. En las carreras que no lo dicen, sus ejercicios.
+func (r *Registros) Dichas() map[common.Address]int64 {
+	l := map[common.Address]int64{}
+	for _, e := range r.Cadena {
+		for _, x := range e.aportes {
+			if l[x.cuenta] += x.fichas; r.Conf.veces == 0 {
+				l[x.cuenta] += x.utiles
+			}
+		}
+	}
+	return l
+}
+
+// Firmo dice si una cuenta firmó de verdad algo de lo que dice esta cadena que hizo. Lo demás que dice la mesa de ella puede ser inventado.
+func (r *Registros) Firmo(d common.Address) bool {
+	abren := []string{r.Conf.ID} // con qué apunte se abrió cada paso
+	for _, e := range r.Cadena {
+		for _, x := range e.aportes {
+			if x.cuenta != d || x.paso >= int64(len(abren)) || !r.Conf.Atada {
+				continue
+			}
+			q, err := sobre.QuienFirmoTexto("rv1/enjambre/aporte\n"+x.id+"\n"+abren[x.paso], x.firma)
+			return err == nil && q == d // con uno basta: si la mesa se inventa el primero, se inventa los demás
+		}
+		if e.Paso {
+			abren = append(abren, e.ID)
+		}
+	}
+	return false
 }
 
 func (r *Registros) Ultimo() string {

@@ -180,3 +180,29 @@ func TestCopiarDeOtraPuerta(t *testing.T) {
 		t.Fatalf("%v", hay)
 	}
 }
+
+// Una misma cuenta lleva la mesa de la red y las de algunas aspirantes: ninguna tapa a otra, y no puede llenar la lista con carreras inventadas.
+func TestVariasMesasDeUnaCuenta(t *testing.T) {
+	l, k := lista(), clave(t)
+	pon := func(i int, cuando time.Time) {
+		t.Helper()
+		s, err := Firmar(red, fmt.Sprintf("%064x", i), fmt.Sprintf("http://8.8.8.8:%d", 9000+i), cuando, con(k))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.Poner(s, "1.2.3.0/24"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pon(0, ahora.Add(-2*time.Minute))
+	pon(1, ahora.Add(-time.Minute))
+	if v := l.Ver(); len(v.Direcciones) != 2 {
+		t.Fatalf("la segunda tapa a la primera: %v", v.Direcciones)
+	}
+	for i := range porCuenta + 3 {
+		pon(i, ahora.Add(time.Duration(i)*time.Second))
+	}
+	if v := l.Ver(); len(v.Direcciones) != porCuenta || strings.Contains(strings.Join(v.Direcciones, " "), ":9000") {
+		t.Errorf("de una cuenta quedan las %d más nuevas: %v", porCuenta, v.Direcciones)
+	}
+}

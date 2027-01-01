@@ -151,7 +151,7 @@ EMPRESAS = {"vultr": Vultr(), "linode": Linode(), "digitalocean": DigitalOcean()
 ENCENDIDO, APAGADO = ("running", "active"), ("stopped", "offline", "off")  # así lo dice cada empresa
 
 
-# De menos a más memoria y disco. Los precios de cada uno, en PASOS.md, «Cuando un servidor se queda corto».
+# De menos a más memoria y disco. Los precios de cada uno, en REDES-DE-PRUEBA.md, «Cuando un servidor se queda corto».
 ESCALONES = {"vultr": ("vc2-1c-1gb", "vc2-1c-2gb", "vc2-2c-4gb", "vc2-4c-8gb", "vc2-6c-16gb"), "linode": ("g6-nanode-1", "g6-standard-1", "g6-standard-2", "g6-standard-4", "g6-standard-6"),
              "digitalocean": ("s-1vcpu-1gb", "s-1vcpu-2gb", "s-2vcpu-4gb", "s-4vcpu-8gb")}
 
@@ -293,7 +293,7 @@ def agrandar(i, s, plan):
     """Un disco mayor cuando se queda corto, con la red en marcha. Al volver a encenderse, el sistema ocupa el sitio nuevo él solo."""
     emp = EMPRESAS[s["empresa"]]
     if not hasattr(emp, "agrandar"):
-        sys.exit(f"en {s['empresa']} no se hace con una orden: o en su página, o se pasan sus puestos a otro servidor (PASOS.md, «De tres servidores a cinco»)")
+        sys.exit(f"en {s['empresa']} no se hace con una orden: o en su página, o se pasan sus puestos a otro servidor (REDES-DE-PRUEBA.md, «De tres servidores a cinco»)")
     CONF["servidores"][i]["plan"] = plan
     precio()  # con el plan nuevo: si no existe o pasa del tope, no se toca nada
     emp.agrandar(s["id"], plan)
@@ -346,7 +346,7 @@ def main():
         return print(ids[0], "está en", ids[1])
     if orden == "agrandar":
         if len(ids) != 2 or ids[0] not in e or ids[0] not in CONF["servidores"]:
-            sys.exit("uso: nube.py agrandar ID PLAN, con un servidor ya creado y un plan de su empresa (PASOS.md, «Cuando un servidor se queda corto»)")
+            sys.exit("uso: nube.py agrandar ID PLAN, con un servidor ya creado y un plan de su empresa (REDES-DE-PRUEBA.md, «Cuando un servidor se queda corto»)")
         return agrandar(ids[0], con_direccion(e, ids[0]), ids[1])
     if len(ids) != 1 or ids[0] not in CONF["servidores"]:
         sys.exit("di qué servidor: " + ", ".join(CONF["servidores"]))

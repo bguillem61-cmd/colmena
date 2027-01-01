@@ -4,8 +4,8 @@
 // Únicas frases en las que se admite una palabra de la lista: dicen justo lo contrario, la ley pide decir quién recibe datos, o hay que saber qué
 // tarjeta hace falta para enseñar, que solo funciona con las de esa marca, y de quién son las piezas que se bajan.
 const permitidas = {
-  es: [/no se venden?\b/gi, /no se pueden enviar ni vender/gi, /alquilan los servidores: OVH [^.]*\./gi, /\b(?:tarjeta(?: gráfica)?|piezas) de NVIDIA\b/gi],
-  en: [/(?:it is|they are) not sold\b/gi, /cannot be sent or sold/gi, /rent us the servers: OVH [^.]*\./gi, /\bNVIDIA (?:graphics card|card|pieces)\b/gi],
+  es: [/no se venden?\b/gi, /no se pueden enviar ni vender/gi, /Vultr: nos alquila el servidor/gi, /GitHub: ahí están esta página/gi, /la cuenta de GitHub donde está el código/gi, /\b(?:tarjeta(?: gráfica)?|piezas) de NVIDIA\b/gi],
+  en: [/(?:it is|they are) not sold\b/gi, /cannot be sent or sold/gi, /Vultr: it rents us the server/gi, /GitHub: this page, the code/gi, /the GitHub account where the code is/gi, /\bNVIDIA (?:graphics card|card|pieces)\b/gi],
 };
 
 const comunes = [

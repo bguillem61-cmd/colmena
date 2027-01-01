@@ -5,7 +5,7 @@ no hay que pedirnos permiso.
 
 En cada entrenamiento, o **carrera**, manda una mesa y las demás la siguen: copian cada paso, lo rehacen y miran que salga lo mismo. Si la que
 manda se apaga o hace trampas, los equipos votan a otra, que puede ser la tuya, y siguen. Por eso hacen falta varias y de gente distinta. Si solo
-estuviera la nuestra y se apagara, la carrera se pararía.
+hubiera una y se apagara, la carrera se pararía.
 
 ## Qué hace falta
 
@@ -67,7 +67,9 @@ lo que cambias la red no pagaría por enseñar en ella, no la abre y te lo dice;
 están en [mejora/enjambre/LEEME.md](../mejora/enjambre/LEEME.md).
 
 Hay un límite, puesto a propósito: si la semana no tiene una nota aprobada, por enseñar solo se paga en una carrera que haya abierto uno de los nueve
-puestos. Si no, alguien podría inventarse una y cobrarla con cuentas suyas. Quien ocupa un puesto la firma con su llave: `--puesto 4 --claves CARPETA`.
+puestos. Si no, alguien podría inventarse una y cobrarla con cuentas suyas. Si tienes un puesto, ábrela con la cartera de ese puesto: `--datos CARPETA`.
+
+Para llevar la de una IA que alguien ha [propuesto](otra-ia.md), añade `--aspirante NOMBRE`. Esa la abre quien quiera.
 
 ## En un servidor con puestos
 

@@ -9,21 +9,30 @@ import (
 	"io"
 	"log"
 	"log/slog"
+	"net/http"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"colmena/interno/app"
+	"colmena/interno/asiento"
+	"colmena/interno/aspirantes"
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
 	"colmena/interno/contestadores"
 	"colmena/interno/descarga"
 	"colmena/interno/ensenar"
 	"colmena/interno/perfil"
+	"colmena/interno/premios"
+	"colmena/interno/puerta/enlace"
 	vivas "colmena/interno/sillas"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/vigencias"
 )
 
 func init() {
@@ -41,7 +50,8 @@ const avisoEnsena = `Vas a enseñar a la IA con este ordenador:
   - La primera vez baja unos 27 GB y ocupa unos 32 GB del disco. Se borra todo con «red ensena --borrar».
   - Lo que haga tu ordenador es público y se queda publicado para siempre, con la dirección de tu cartera. Las mesas ven tu dirección de internet.
   - El programa que aprende (Unsloth) y las piezas de NVIDIA se bajan de sus sitios oficiales y tienen sus propias licencias.
-  - Alguna semana te puede tocar, por sorteo, ayudar a ponerle nota a la IA: tu tarjeta contesta unas preguntas y después sigue enseñando.
+  - Alguna semana te puede tocar, por sorteo, ponerle nota a la IA de la red o a otra que quiera su sitio: tu tarjeta contesta unas preguntas y después sigue enseñando.
+    Para eso baja y abre el modelo que haya elegido quien la presenta, que puede ser cualquiera. Con --sin-examen no lo hace.
   - Tienes que ser mayor de edad. Puedes parar cuando quieras.`
 
 // firmanteCartera firma los textos de enseñar con la cuenta de cobro. La clave no sale de aquí.
@@ -74,13 +84,24 @@ func fichasDentro() (por map[string]tipos.Manifiesto, grande tipos.Manifiesto, e
 	return por, grande, err
 }
 
-// buscadorDe dice dónde buscar una carrera: donde diga la persona, en red.json, en las puertas o en el contrato Registro. red puede faltar.
-func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *contestadores.Guia) (*ensenar.Buscador, tipos.Manifiesto, error) {
+// buscadorDe dice dónde buscar una carrera: donde diga la persona, en red.json, en las puertas o en el contrato Registro. red puede faltar. ia es a cuál se enseña; nil = a la de siempre.
+func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *contestadores.Guia, ia *iaDe) (*ensenar.Buscador, tipos.Manifiesto, error) {
 	fichas, grande, err := fichasDentro()
 	if err != nil {
 		return nil, grande, err
 	}
-	b := &ensenar.Buscador{Fijas: fijas, Conocido: func(sha string) (tipos.Manifiesto, bool) { m, ok := fichas[sha]; return m, ok }}
+	if ia == nil {
+		ia = &iaDe{red: red}
+	}
+	ia.grande = grande
+	b := &ensenar.Buscador{Fijas: fijas, Cual: ia.ensenada, Conocido: func(sha string) (tipos.Manifiesto, bool) {
+		if a, hay := ia.ella(); hay && sobre.ID([]byte(a.Manifiesto)) == sha {
+			m, err := a.Modelo()
+			return m, err == nil
+		}
+		m, ok := fichas[sha]
+		return m, ok
+	}}
 	for _, m := range fichas {
 		b.Modelos = append(b.Modelos, m)
 	}
@@ -91,7 +112,7 @@ func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *conte
 		Mesas []string `json:"mesas"`
 	}
 	_ = json.Unmarshal(cruda, &r)
-	b.DeRed, b.Local = r.Mesas, red.Perfil.Nombre == "local"
+	b.DeRed, b.Local, b.Red = r.Mesas, red.Perfil.Nombre == "local", red.Contratos.Liquidador
 	b.Puertas = func() []string {
 		if g != nil {
 			return algunas(g)
@@ -108,7 +129,23 @@ func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *conte
 	}
 	if red.Perfil.Ensenar.Parte > 0 {
 		p := nuevosPuestos(*red)
-		b.Paga, b.EsPuesto = seCobraria(*red, p), p.es
+		b.Paga, b.EsPuesto = seCobraria(ia, p), p.es
+		var mu sync.Mutex
+		var quien string
+		var leido time.Time
+		b.Presento = func(ctx context.Context) (string, bool) {
+			if !ia.aspira() {
+				return "", false
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if time.Since(leido) > 10*time.Minute || quien == "" {
+				if q := quienPresento(ctx, *red, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), b.Puertas(), ia.nombre()); q != "" {
+					quien, leido = q, time.Now()
+				}
+			}
+			return quien, true
+		}
 		if s := (ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}); s.Genesis > 0 {
 			b.Vive = func(m ensenar.Mesa) bool { return s.Vive(m.Desde/1000, time.Now().Unix()) }
 		}
@@ -155,11 +192,19 @@ func (p *puestosDeLaRed) es(cuenta string) bool {
 
 // seCobraria dice por qué en una carrera quizá no se cobre, con lo que puede mirar quien solo va a enseñar: sus ajustes y quién la abrió. Los puestos miran
 // más (solas.go, sePaga). Vacío si no se ve ningún motivo.
-func seCobraria(red perfil.Red, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
+func seCobraria(ia *iaDe, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
 	return func(m ensenar.Mesa) string {
-		switch x := red.Perfil.Ensenar.Receta; {
+		switch x := ia.receta(); {
+		case m.Aspirante != ia.nombre(): // con el mismo modelo y otros ejercicios, la receta es la misma
+			return "enseña a otra IA"
 		case x != "" && m.Receta != x:
 			return "no tiene los ajustes que paga la red"
+		case ia.fija != nil && m.Reglas != "" && !(premios.Conf{Aspirante: m.Aspirante, Receta: m.Receta, Reglas: m.Reglas, Manifiesto: m.Manifiesto}).EsDe(*ia.fija): // la receta la escribió quien la presentó
+			return "no cumple las reglas de lo que se paga, que son las mismas para todas"
+		case ia.aspira() && m.SigueA == "" && m.ParteDe != ia.fija.ParteDe:
+			return "no parte de donde dice esa IA"
+		case ia.aspira(): // la abre cualquiera
+			return ""
 		case m.Abre == "" || !puestos.es(m.Abre): // lo que digan sus ajustes no prueba nada: hace falta una firma
 			return "no la ha abierto ninguno de los nueve puestos"
 		}
@@ -167,20 +212,150 @@ func seCobraria(red perfil.Red, puestos *puestosDeLaRed) func(ensenar.Mesa) stri
 	}
 }
 
+// haCobradoPorEnsenar pregunta a las puertas si a esa cartera se le ha pagado alguna vez por enseñar. sabe es falso si ninguna lo dice.
+func haCobradoPorEnsenar(ctx context.Context, h *http.Client, puertas []string, cuenta string) (si, sabe bool) {
+	for _, u := range puertas {
+		c, fin := context.WithTimeout(ctx, 5*time.Second)
+		var v asiento.CuentaVista
+		_, err := enlace.Pedir(c, h, http.MethodGet, strings.TrimRight(u, "/")+"/v1/cuentas/"+cuenta, nil, &v, 4<<20)
+		if fin(); err == nil {
+			return slices.ContainsFunc(v.Pagos, func(p asiento.PagoCuenta) bool { return p.Ensenar != "" && p.Ensenar != "0" }), true
+		}
+	}
+	return false, false
+}
+
 // ensenanzaDe es lo que necesita la página para el botón de enseñar. cual da la cartera de ahora: se puede cambiar con el programa abierto.
 func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 	var puertas sync.Once
+	deLaRed := sync.OnceValue(func() *iaDe { // puede cambiar con el programa abierto
+		x := &iaDe{red: c.Red}
+		if c.Red != nil {
+			x.traer = vigencias.DePuertas(enlace.NuevoHTTP(c.Red.Perfil.Nombre == "local"), func() []string {
+				if c.Guia != nil {
+					return algunas(c.Guia)
+				}
+				return c.Red.Puertas
+			})
+			reg := slog.New(slog.DiscardHandler)
+			if c.Registro != nil {
+				reg = slog.New(slog.NewTextHandler(c.Registro.Writer(), nil))
+			}
+			x.vig = nuevoSeguidorCon(*c.Red, c.Dir, reg, x.traer)
+			go x.vig.Correr(context.Background())
+		}
+		return x
+	})
+	var elegida atomic.Pointer[aspirantes.Aspirante] // nil: la de la red
+	ia := func() *iaDe {
+		if a := elegida.Load(); a != nil {
+			return &iaDe{red: c.Red, fija: a, vig: deLaRed().vig}
+		}
+		return deLaRed()
+	}
+	sabe := func() []string {
+		if c.Guia != nil {
+			return algunas(c.Guia)
+		}
+		if c.Red != nil {
+			return c.Red.Puertas
+		}
+		return nil
+	}
+	h := enlace.NuevoHTTP(c.Red != nil && c.Red.Perfil.Nombre == "local")
+	bajadas := map[string]aspirantes.Aspirante{} // para no pedir cada vez los mismos ficheros. Solo lo usa Cuales, que se llama desde un solo sitio
 	return &app.Ensenanza{
-		Puede:  func() ensenar.Respuesta { return ensenar.Puede(c.Dir) },
+		Cuales: func() (l []app.Ensenable) {
+			equipo := ensenar.EsteEquipo(c.Dir)
+			pon := func(id, nombre string, x ensenar.Ensenada) {
+				l = append(l, app.Ensenable{ID: id, Nombre: limpio(nombre), Bytes: x.Modelo.Modelo.Bytes, Pide: x.Pide, Respuesta: equipo.Puede(x.Pide)})
+			}
+			suya, vistas := deLaRed().ensenada(), map[string]bool{}
+			vistas[suya.Aspirante] = true
+			if a, hay := deLaRed().ella(); hay {
+				pon("", a.Nombre, suya)
+			} else {
+				_, grande, _ := fichasDentro()
+				suya.Modelo = grande
+				pon("", grande.Modelo.Nombre, suya)
+			}
+			otra := func(a aspirantes.Aspirante) {
+				if m, err := a.Modelo(); err == nil && !vistas[a.ID()] {
+					vistas[a.ID()] = true
+					pon(a.ID(), a.Nombre, ensenar.Ensenada{Modelo: m, Pide: a.Pide})
+				}
+			}
+			for _, a := range aspirantes.Dentro() {
+				otra(a)
+			}
+			ctx, fin := context.WithTimeout(context.Background(), time.Minute)
+			defer fin()
+			for _, x := range aspirantesDe(ctx, h, sabe()) {
+				if vistas[x.ID] || len(l) >= masEnsenables {
+					continue
+				}
+				a, ya := bajadas[x.ID]
+				if !ya {
+					b, err := aspirantes.Bajar(ctx, h, x.puerta, x.ID)
+					if err != nil {
+						continue
+					}
+					if a, err = aspirantes.Leer(b); err != nil {
+						continue
+					}
+					bajadas[x.ID] = a
+				}
+				otra(a)
+			}
+			return l
+		},
+		Elige: func(id string) error {
+			if id == "" {
+				elegida.Store(nil)
+				return nil
+			}
+			guardada := filepath.Join(c.Dir, "ensenar-a.json") // para seguir con ella aunque al abrir el programa no conteste ninguna puerta
+			a, err := buscarAspirante(context.Background(), h, nil, guardada)
+			if err != nil || a.ID() != id {
+				ctx, fin := context.WithTimeout(context.Background(), time.Minute)
+				defer fin()
+				if a, err = buscarAspirante(ctx, h, sabe(), id); err != nil {
+					return err
+				}
+				if err := os.WriteFile(guardada, a.Fichero(), 0o600); err != nil {
+					return err
+				}
+			}
+			elegida.Store(&a)
+			return nil
+		},
+		Presenta: func(ctx context.Context, fichero []byte) (id, nombre string, err error) {
+			k := cual()
+			if k == nil || c.Red == nil {
+				return "", "", errSinRed
+			}
+			a, err := aspirantes.Leer(fichero)
+			if err != nil {
+				return "", "", err
+			}
+			if _, dentro := aspirantes.Dentro().De(a.ID()); !dentro { // las que viajan con el programa ya las conocen todos
+				_, err = presentar(ctx, h, *c.Red, sabe(), firmanteCartera{k}, a)
+			}
+			return a.ID(), limpio(a.Nombre), err
+		},
+		Puede:  func() ensenar.Respuesta { return ensenar.Puede(c.Dir, ia().ensenada().Pide) },
 		Bajado: func() int64 { return ensenar.Ocupa(c.Dir) },
 		Nuevo: func(antes func(context.Context) error) (app.Ensenante, error) {
 			k := cual()
 			if k == nil {
 				return nil, errors.New("la cartera no está abierta")
 			}
-			b, grande, err := buscadorDe(c.Red, c.RedCruda, nil, c.Guia)
+			b, grande, err := buscadorDe(c.Red, c.RedCruda, nil, c.Guia, ia())
 			if err != nil {
 				return nil, err
+			}
+			if c.Red != nil {
+				b.Cobraron = conHistoria(c.Dir, *c.Red)
 			}
 			if c.Guia != nil {
 				puertas.Do(func() { go aprenderPuertas(context.Background(), c.Guia) })
@@ -208,6 +383,9 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 	}
 }
 
+// masEnsenables son las que salen para elegir en la página, como mucho.
+const masEnsenables = 40
+
 func separadas(s string) (l []string) {
 	for _, x := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
 		l = append(l, x)
@@ -232,6 +410,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 	probar := op.Bool("probar", false, "baja 120 MB y mira que lo que sirve para llevar una mesa y repasar registros arranca en este ordenador. No hace falta tarjeta")
 	borrar := op.Bool("borrar", false, "borra lo que se ha bajado para enseñar. Tu cartera no se toca")
 	conModelo := op.Bool("con-modelo", false, "con --borrar: quita también el modelo grande, que sirve además para contestar")
+	cual := op.String("a", "", "a qué IA enseñas: el nombre de una aspirante, o sus ocho primeras letras (red aspirante ver). Sin esto, a la de la red")
 	una := op.Bool("una", false, "termina cuando acabe la carrera, en vez de esperar a la siguiente")
 	descanso := op.Int("descanso", 0, "segundos de descanso entre lote y lote, para que haga menos ruido y calor")
 	sinExamen := op.Bool("sin-examen", false, "no examina a la IA aunque le toque por sorteo. Entonces le toca a otro")
@@ -253,7 +432,16 @@ func correrEnsena(ctx context.Context, args []string) error {
 		return err
 	}
 	if *puede {
-		r := ensenar.Puede(dir)
+		ia := &iaDe{}
+		if ia.red, _, err = abrirRedOpcional(*rutaRed); err != nil {
+			return err
+		}
+		if *cual != "" {
+			if ia.fija, err = laQueDice(ctx, ia.red, guiaSiHay(ia.red, dir), *cual); err != nil {
+				return err
+			}
+		}
+		r := ensenar.Puede(dir, ia.ensenada().Pide)
 		fmt.Println(r.Motivo)
 		if !r.Puede {
 			fmt.Println(r.Otra + " " + conQueOrden)
@@ -294,15 +482,25 @@ func correrEnsena(ctx context.Context, args []string) error {
 	if red == nil && len(fijas) == 0 {
 		return fmt.Errorf("%w, o di en qué mesa con --mesa http://IP:PUERTO", errSinRed)
 	}
+	guia := guiaSiHay(red, dir)
+	ia := &iaDe{red: red}
+	if *cual != "" {
+		if ia.fija, err = laQueDice(ctx, red, guia, *cual); err != nil {
+			return err
+		}
+	}
 	cfg := ensenar.Config{Datos: dir, Una: *una, Descanso: *descanso}
 	if *prueba != "" {
 		if cfg.Prueba, err = leerPrueba(*prueba, true); err != nil {
 			return err
 		}
-	} else if r := ensenar.Puede(dir); !r.Puede {
+	} else if r := ensenar.Puede(dir, ia.ensenada().Pide); !r.Puede {
 		return errors.New(r.Motivo + " " + r.Otra + " " + conQueOrden)
 	} else {
 		fmt.Println(r.Motivo)
+	}
+	if ia.aspira() {
+		fmt.Printf("Vas a enseñar a «%s» (%.12s), que todavía no es la IA que contesta en la red. Solo se cobra las semanas en que supera a la que contesta, y solo quien ya había cobrado antes por enseñar: como mucho, por lo que solía enseñar, que es la media de ocho semanas contadas desde siete antes.\n", limpio(ia.fija.Nombre), ia.fija.ID())
 	}
 	if !*si {
 		fmt.Println(avisoEnsena)
@@ -317,17 +515,29 @@ func correrEnsena(ctx context.Context, args []string) error {
 	registro, cerrar := abrirSoloRegistro(dir)
 	defer cerrar()
 	cfg.Firmante, cfg.Registro = firmanteCartera{k}, registro
-	var guia *contestadores.Guia
 	if red != nil {
-		guia = guiaDe(*red, dir, slog.New(slog.NewTextHandler(registro.Writer(), nil)))
+		reg := slog.New(slog.NewTextHandler(registro.Writer(), nil))
+		guia = guiaDe(*red, dir, reg)
 		go aprenderPuertas(ctx, guia)
+		ia.traer = vigencias.DePuertas(enlace.NuevoHTTP(red.Perfil.Nombre == "local"), func() []string { return algunas(guia) })
+		ia.vig = nuevoSeguidorCon(*red, dir, reg, ia.traer) // la de la red puede cambiar de una semana a otra
+		mirarModelos(ctx, ia.vig, reg)
+		go ia.vig.Correr(ctx)
 	}
-	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia); err != nil {
+	if red != nil && ia.aspira() {
+		if si, sabe := haCobradoPorEnsenar(ctx, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), algunas(guia), sobre.Dir(k.Cuenta())); sabe && !si {
+			fmt.Println("OJO: con esta cartera no se ha cobrado nunca por enseñar a la IA de la red. Por esta no cobrarás nada hasta que ocupe su sitio. Para poder cobrar antes, enseña primero a la de la red: red ensena, sin --a.")
+		}
+	}
+	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia, ia); err != nil {
 		return err
+	}
+	if red != nil {
+		cfg.Buscador.Cobraron = conHistoria(dir, *red)
 	}
 	if cfg.Prueba != nil {
 		cfg.Buscador.Local = true
-		cfg.Buscador.Conocido = func(string) (tipos.Manifiesto, bool) { return tipos.Manifiesto{}, true }
+		cfg.Buscador.Conocido = func(string) (tipos.Manifiesto, bool) { return ia.ensenada().Modelo, true }
 	}
 	if !*sinExamen {
 		cfg.Examen = nuevoExaminador(ctx, red, dir, cfg.Firmante)
@@ -354,6 +564,23 @@ func correrEnsena(ctx context.Context, args []string) error {
 		return errors.New(a.Texto)
 	}
 	return err
+}
+
+func guiaSiHay(red *perfil.Red, dir string) *contestadores.Guia {
+	if red == nil {
+		return nil
+	}
+	return guiaDe(*red, dir, slog.New(slog.DiscardHandler))
+}
+
+// laQueDice es la aspirante que ha elegido la persona.
+func laQueDice(ctx context.Context, red *perfil.Red, g *contestadores.Guia, cual string) (*aspirantes.Aspirante, error) {
+	var puertas []string
+	if red != nil {
+		puertas = conMasPuertas(ctx, *red, g).Puertas
+	}
+	a, err := buscarAspirante(ctx, enlace.NuevoHTTP(red != nil && red.Perfil.Nombre == "local"), puertas, cual)
+	return &a, err
 }
 
 func leerPrueba(ruta string, conPython bool) (*ensenar.Prueba, error) {

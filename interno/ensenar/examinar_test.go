@@ -201,3 +201,31 @@ func TestAntesDeEnsenarEsperaUnRatoLoDelExamen(t *testing.T) {
 		}
 	}
 }
+
+// conOtras apunta qué exámenes se dejan para después de los demás, o para nunca.
+type conOtras struct {
+	*deTurno
+	relegados []bool
+}
+
+func (x *conOtras) Relegar(_ *Examen, paraSiempre bool) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.relegados = append(x.relegados, paraSiempre)
+}
+
+// Uno que falla pasa detrás de los demás cada vez, y el que ya ha fallado tres se deja para siempre: el de una aspirante que falla no puede dejar sin examen a las otras.
+func TestElExamenQueFallaDejaPasarALosDemas(t *testing.T) {
+	antes := esperas
+	esperas = []time.Duration{10 * time.Millisecond}
+	defer func() { esperas = antes }()
+	x, e, _ := conExamen(t)
+	y := &conOtras{deTurno: e}
+	x.cfg.Examen, e.falla = y, errors.New("nadie lo coge")
+	if err := x.Correr(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(y.relegados) <= intentosExamen || slices.Contains(y.relegados[:intentosExamen], true) || slices.Contains(y.relegados[intentosExamen:], false) {
+		t.Errorf("%v", y.relegados)
+	}
+}

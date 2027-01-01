@@ -55,10 +55,21 @@ type gastoRepasos struct {
 
 // quedaRepaso da el tiempo que aún se puede repasar en este turno. Con mu tomado.
 func (n *Nodo) quedaRepaso() time.Duration {
-	if t := n.turno(); t != n.repasado.turno {
+	t := n.turno()
+	if t != n.repasado.turno {
 		n.repasado = gastoRepasos{turno: t}
 	}
+	if n.ocioso() {
+		return n.inicioTurno(t + 1).Sub(n.ahora())
+	}
 	return n.duracionTurno()/parteRepasos - n.repasado.tiempo
+}
+
+// ocioso dice si ya ha entregado lo suyo de este turno y no ha repasado nada en él. Entonces, lo que falte de turno es para un repaso. Un ordenador lento tarda más de un cuarto de turno en repasar un intento largo: sin
+// esto no repasaría nunca, y si todos fueran así no cobraría nadie, porque de quien nadie comprueba nada no se paga nada. Pasó el 31-12-2026 con diez servidores pequeños: seis semanas sin un repaso. Con mu tomado.
+func (n *Nodo) ocioso() bool {
+	t := n.turno()
+	return n.repasado == gastoRepasos{turno: t} && n.tanda != nil && n.tanda.turno == t && n.tanda.cerrada
 }
 
 // acusesRepaso: acuses de puestos distintos que demuestran que un recibo existe y llegó a tiempo. Sin ellos,
@@ -112,7 +123,7 @@ func (n *Nodo) repasosDe(ctx context.Context, t uint64) {
 	n.medida.Repaso = n.medida.Repaso * 19 / 20
 	n.mu.Unlock()
 	// Los recibos van llegando a los puestos: se pregunta varias veces, cada vez más espaciado.
-	espera := 200 * time.Millisecond
+	espera, sinAlta := 200*time.Millisecond, 0
 	for vuelta := 0; n.ahora().Before(limite); vuelta++ {
 		l := n.puertas.lista()
 		if len(l) > 0 {
@@ -120,6 +131,7 @@ func (n *Nodo) repasosDe(ctx context.Context, t uint64) {
 			c, fin := context.WithTimeout(ctx, 20*time.Second)
 			var r struct {
 				Repasos []ofrecido `json:"repasos"`
+				SinAlta bool       `json:"sin_alta"`
 			}
 			_, err := enlace.Pedir(c, n.http, http.MethodGet, fmt.Sprintf("%s/v1/repasos/%d/%s", u, t, n.yo), nil, &r, 48<<20)
 			fin()
@@ -127,6 +139,11 @@ func (n *Nodo) repasosDe(ctx context.Context, t uint64) {
 			switch {
 			case err == nil:
 				n.puertas.bien(u)
+				if r.SinAlta {
+					if sinAlta++; sinAlta == 2 { // dos veces, y si hay más puertas, dos distintas
+						n.otraVezDeAlta(t + 1)
+					}
+				}
 				for _, x := range r.Repasos {
 					if p, err := n.prepararRepaso(t, azT, azR, x); err != nil {
 						n.reg.Info("dejo un repaso que no cuadra", "motivo", err)
@@ -232,7 +249,10 @@ func (n *Nodo) siguienteRepaso() *repaso {
 	defer n.mu.Unlock()
 	ahora, queda := n.ahora(), n.quedaRepaso()
 	tarda := func(r *repaso) time.Duration { return n.medida.repaso(len(r.intento.F)) }
-	n.repasos = slices.DeleteFunc(n.repasos, func(r *repaso) bool { return ahora.Add(tarda(r)).After(r.limite) })
+	if n.ocioso() {
+		tarda = func(r *repaso) time.Duration { return n.medida.repasoJusto(len(r.intento.F)) }
+	}
+	n.repasos = slices.DeleteFunc(n.repasos, func(r *repaso) bool { return ahora.Add(n.medida.repasoJusto(len(r.intento.F))).After(r.limite) })
 	m := -1
 	for i, r := range n.repasos {
 		if tarda(r) <= queda && (m < 0 || r.antes(n.repasos[m])) {

@@ -78,7 +78,7 @@ export interface Puesto {
  * lo mismo, se enseña la nuestra: no se presume de más. Las puertas antiguas solo dicen la dirección.
  */
 export function puestosDe(red: Red, l: Leido[]): Puesto[] {
-  const propias = new Set([...red.cuentas_empresa, ...red.puestos.map((p) => p.dir)]);
+  const propias = new Set(red.cuentas_empresa); // los nueve primeros no son nuestros por ser los primeros: pueden haber salido de un sorteo
   const alDia = l.filter((x) => x.v && !x.v.control?.aviso);
   const dichos = (alDia.length ? alDia : l)
     .flatMap((x) => pocos(x.v?.puestos, 9))
@@ -119,7 +119,7 @@ function pintarCifras(d: Directorio, l: Leido[]): Node {
       dato(e.examinan, examinan && numero(uno(examinan))),
       dato(e.tareas, n0(maximo(l, (v) => v.hoy?.tareas))),
       dato(e.repasos, n0(maximo(l, (v) => v.hoy?.repasos))),
-      dato(e.contestan, contestan === null ? null : t.deTantos(numero(contestan), numero(d.red.contestadores.length)), e.contestanDetalle),
+      d.red.contestadores.length > 0 && dato(e.contestan, contestan === null ? null : t.deTantos(numero(contestan), numero(d.red.contestadores.length)), e.contestanDetalle), // si la página no trae ninguno, «0 de 0» parecería que no contesta nadie
       dato(e.preguntas, n0(maximo(l, (v) => v.hoy?.preguntas)), e.preguntasDetalle)),
     aparte(e.hoyNota));
 }
@@ -202,12 +202,12 @@ function sucesos(l: any[], vacio: string): Node {
 }
 
 /** Lo que pasaría si faltáramos: se escribe a mano en hechos.json. */
-function pintarSinEmpresa(x: any, ciertos: (l: any) => string[]): Node {
+function pintarSinEmpresa(x: any, ciertos: (l: any) => string[], ninguno: boolean): Node {
   const e = t.estado;
   const lista = (titulo: string, l: unknown, ic: string) => [h("h3", null, titulo),
     h("ul", { clase: `puntos ${ic}` }, ciertos(l).map((p) => h("li", null, icono(ic), h("span", null, p))))];
   return h("section", { clase: "panel destaca esq aun-no" }, h("div", { clase: "partido" },
-    h("div", null, h("h2", null, e.sinEmpresa), h("p", { clase: "gran-frase" }, deIdioma(x.frase)), h("p", null, deIdioma(x.nota))),
+    h("div", null, h("h2", null, e.sinEmpresa), h("p", { clase: "gran-frase" }, deIdioma((ninguno && x.frase_ajena) || x.frase)), h("p", null, deIdioma(x.nota))),
     h("div", null, lista(e.seguiria, x.sigue, "bien"), lista(e.pararia, x.para, "mal"))));
 }
 
@@ -247,17 +247,21 @@ export function paginaEstado(raiz: HTMLElement): () => void {
   function pintarMano() {
     // Solo se afirma lo que dice un dato. Sin él, «todavía no»; y si no se sabe (undefined), «sin datos».
     const fuera = ajenos(vivos);
+    const algunoNuestro = fuera === null ? undefined : fuera < 9; // una red puede nacer con los nueve de otra gente
     const hay: Record<string, boolean | undefined> = {
       red: red !== null, definitiva: red !== null && !esPrueba(red), puestos: fuera === 0, claves: hechos?.datos?.claves_version === 3,
       cerrada: moneda?.estado === "cerrada" || (moneda && ["anunciada", "abierta"].includes(moneda.estado) ? false : undefined),
-      sin_pagos: moneda?.ultima === undefined ? undefined : moneda.ultima === null,
+      sin_pagos: moneda?.ultima === undefined ? undefined : moneda.ultima === null && algunoNuestro !== false,
+      copia: algunoNuestro && !(red && !esPrueba(red)) ? undefined : algunoNuestro, servidores: algunoNuestro,
+      arbitro: red ? red.arbitros.length > 0 : undefined, equipos: red ? red.contestadores.length > 0 : undefined,
     };
+    const vale = (si?: string) => !si || (si[0] === "!" ? hay[si.slice(1)] === false : hay[si]);
     const deHoy = (c: any): string => {
       if (!c.si || hay[c.si]) return deIdioma(c.hoy);
       if (c.si === "puestos" && fuera) return e.puestosAjenos(fuera);
       return c.no && hay[c.si] === false ? deIdioma(c.no) : red ? t.sinDatos : e.sinRed;
     };
-    const ciertos = (l: any): string[] => pocos(l, 9).filter((p) => !p?.si || hay[p.si]).map(deIdioma);
+    const ciertos = (l: any): string[] => pocos(l, 12).filter((p) => vale(p?.si)).map(deIdioma);
     const puntosDe = (c: any): string[] => {
       const l = ciertos(c.puntos);
       return l.length ? l : [e.sinRed];
@@ -273,8 +277,9 @@ export function paginaEstado(raiz: HTMLElement): () => void {
     };
     const clases = Array.isArray(hechos?.clases) ? hechos.clases : [];
     const control = Array.isArray(hechos?.control) ? hechos.control : [];
-    // Con la fecha de la moneda ya decidida, ese control se ha terminado.
-    const finDe = (c: any) => (c.si === "cerrada" && hay.cerrada === false ? null : c.fin);
+    // Lo que ya no controla nadie en especial, o ya no es nuestro, se ha terminado: no se dice cuándo terminará.
+    const acabado = (c: any): boolean => (c.fuera ? (fuera ?? 0) >= c.fuera : c.si === "puestos" ? fuera === 9 : hay[c.si] === false && Boolean(c.no) && (c.si !== "claves" || (fuera ?? 0) >= 7));
+    const finDe = (c: any) => (acabado(c) ? null : c.fin);
     const termina = (c: any): Contenido => (finDe(c) ? deIdioma(c.fin) : c.sin_fin ? [h("strong", null, `${e.noTermina}. `), deIdioma(c.sin_fin)] : e.deNadie);
     vaciar(mano,
       clases.length > 0 && panel(e.realTitulo, { justo: true, extra: hechos.revisado && h("span", { clase: "tenue" }, e.revisado(fechaIso(hechos.revisado))) },
@@ -288,7 +293,7 @@ export function paginaEstado(raiz: HTMLElement): () => void {
             h("th", { scope: "row" }, deIdioma(c.parte)),
             h("td", { "data-nombre": `${e.hoy}: ` }, deHoy(c)),
             h("td", { "data-nombre": finDe(c) ? `${e.termina} ` : null }, termina(c))))))),
-      hechos?.sin_empresa && red && pintarSinEmpresa(hechos.sin_empresa, ciertos),
+      hechos?.sin_empresa && red && pintarSinEmpresa(hechos.sin_empresa, ciertos, fuera === 9),
       h("div", { clase: "dos" },
         seccion(e.simulacros, h("p", { clase: "tenue" }, e.simulacrosNota), sucesos(junta("simulacros"), e.sinSimulacros)),
         seccion(e.incidencias, sucesos(junta("incidencias", averias(vivos)), e.sinIncidencias))));

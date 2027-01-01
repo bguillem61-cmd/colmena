@@ -78,6 +78,17 @@ func (m *memoria[T]) poner(k string, v T, ahora time.Time) bool {
 	return !ya
 }
 
+// cada recorre lo que no ha caducado.
+func (m *memoria[T]) cada(ahora time.Time, f func(T)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, d := range m.m {
+		if !ahora.After(d.hasta) {
+			f(d.v)
+		}
+	}
+}
+
 func (m *memoria[T]) quitar(k string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -99,6 +110,7 @@ func (m *memoria[T]) limpiar(ahora time.Time) {
 
 type visita struct {
 	todo, preguntas *rate.Limiter
+	traidas         *rate.Limiter // las preguntas que trae otra puerta (relevo.go)
 	flujos, sondeos int
 	visto           time.Time
 }
@@ -125,6 +137,7 @@ func (x *redes) de(o netip.Prefix, ahora time.Time) *visita {
 		v = &visita{
 			todo:      rate.NewLimiter(rate.Limit(x.l.Peticiones), x.l.Rafaga),
 			preguntas: rate.NewLimiter(rate.Limit(x.l.Preguntas/60), x.l.RafagaPreguntas),
+			traidas:   rate.NewLimiter(rate.Limit(x.l.Preguntas/60)*rate.Limit(x.l.Relevo), x.l.RafagaPreguntas*x.l.Relevo),
 		}
 		x.m[o] = v
 	}
@@ -144,14 +157,26 @@ func (x *redes) pasaPregunta(o netip.Prefix, ahora time.Time) bool {
 	return x.de(o, ahora).preguntas.AllowN(ahora, 1)
 }
 
+// pasaTraida es lo mismo para una puerta que trae las de otros.
+func (x *redes) pasaTraida(o netip.Prefix, ahora time.Time) bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.de(o, ahora).traidas.AllowN(ahora, 1)
+}
+
 // ocupar reserva un sitio de espera (flujo o sondeo) para esa red. Devuelve cómo soltarlo.
 func (x *redes) ocupar(o netip.Prefix, ahora time.Time, flujo bool) (func(), bool) {
+	return x.ocuparHasta(o, ahora, flujo, 1)
+}
+
+// ocuparHasta admite tantas veces lo de una red.
+func (x *redes) ocuparHasta(o netip.Prefix, ahora time.Time, flujo bool, veces int) (func(), bool) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	v := x.de(o, ahora)
 	n, max := &v.sondeos, x.l.SondeosPorRed
 	if flujo {
-		n, max = &v.flujos, x.l.FlujosPorRed
+		n, max = &v.flujos, x.l.FlujosPorRed*veces
 	}
 	if *n >= max {
 		return nil, false

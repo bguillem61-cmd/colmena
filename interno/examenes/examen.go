@@ -20,13 +20,24 @@ import (
 )
 
 const (
-	// MaxExamen es lo que ocupa como mucho un examen abierto, y MaxComprimido, por el camino. Con 1.500 preguntas contestadas dos veces y todas las respuestas largas son unos 25 MB.
+	// MaxExamen es lo que ocupa como mucho un examen abierto, y MaxComprimido, por el camino. Con 1.890 preguntas contestadas dos veces y todas las respuestas largas son unos 31 MB.
 	MaxExamen     = 32 << 20
 	MaxComprimido = 16 << 20
-	maxCabeza     = 4 << 10
+	maxCabeza     = 16 << 10
+	// maxDeAspirante: en el suyo contestan cuatro o cinco en vez de dos.
+	maxDeAspirante = 2 * MaxExamen
 )
 
-// Cabeza es la primera línea de un examen: el encargo que se contesta y quién lo contesta. Detrás va una línea por pregunta, por orden, con lo que contesta el modelo antes y después.
+// max es lo que puede ocupar abierto un examen de este encargo.
+func (e Encargo) max() int {
+	if e.Aspirante != "" {
+		return maxDeAspirante
+	}
+	return MaxExamen
+}
+
+// Cabeza es la primera línea de un examen: el encargo que se contesta y quién lo contesta. Detrás va una línea por pregunta, por orden, con lo que contesta el modelo antes y después. En las de fuera, en vez de
+// antes, tal como lo dejó quien lo hizo. En el de una aspirante, lo que contestan ella, la IA de la red, su carrera, aquello de lo que partió ella y su modelo tal como es (mejora/abierto/examen_semana.py).
 type Cabeza struct {
 	Encargo
 	Cuenta string `json:"cuenta"` // de cobro, en minúsculas
@@ -41,6 +52,15 @@ func (c Cabeza) Linea() []byte {
 		panic(err)
 	}
 	return bytes.TrimSuffix(b.Bytes(), []byte("\n"))
+}
+
+// LeerCabeza entiende la primera línea de un examen.
+func LeerCabeza(b []byte) (c Cabeza, err error) {
+	l, _, _ := bytes.Cut(b[:min(len(b), maxCabeza)], []byte("\n"))
+	if json.Unmarshal(l, &c) != nil || !bytes.Equal(c.Linea(), l) {
+		return Cabeza{}, errors.New("la cabeza del examen no está escrita en la forma acordada")
+	}
+	return c, c.vale()
 }
 
 // TextoAFirmar es lo que firma con su cartera quien contesta: con eso responde de lo que dice.
@@ -69,7 +89,7 @@ func (f Firmado) Es(e Encargo) error {
 
 // Revisar mira que un examen sea de ese encargo y de quien lo firma. Si las respuestas valen lo dice el corrector.
 func Revisar(e Encargo, f Firmado, b []byte) error {
-	if len(b) > MaxExamen {
+	if len(b) > e.max() {
 		return errors.New("ese examen ocupa demasiado")
 	}
 	if sobre.ID(b) != f.Sha256 {
@@ -85,7 +105,7 @@ func Revisar(e Encargo, f Firmado, b []byte) error {
 	return f.Es(e)
 }
 
-// maxLinea es de sobra para las dos respuestas a una pregunta: 2.048 fichas cada una.
+// maxLinea es de sobra para las respuestas a una pregunta: 2.048 fichas cada una.
 const maxLinea = 256 << 10
 
 // lineas mira la forma de lo que contesta, antes de dárselo a nadie: una línea por pregunta y en cada una lo que toca, sin nada dentro de nada. Es lo mismo para todos los puestos.
@@ -96,26 +116,46 @@ func lineas(e Encargo, b []byte) error {
 		Final  *string `json:"final"`
 		Texto  *string `json:"texto"`
 	}
-	n := 0
+	n, fuera := 0, 0
 	for l := range bytes.Lines(b) {
 		var x struct {
 			Antes   *respuesta `json:"antes"`
+			Carrera *respuesta `json:"carrera"`
 			Despues *respuesta `json:"despues"`
+			Fabrica *respuesta `json:"fabrica"`
 			ID      *string    `json:"id"`
+			Partida *respuesta `json:"partida"`
+			Red     *respuesta `json:"red"`
+			Suya    *respuesta `json:"suya"`
 		}
-		if n++; n > e.Preguntas || len(l) > maxLinea {
+		if n++; n > e.Total() || len(l) > maxLinea {
 			return mal
 		}
 		d := json.NewDecoder(bytes.NewReader(l))
 		d.DisallowUnknownFields()
-		if d.Decode(&x) != nil || x.Antes == nil || x.Despues == nil || x.ID == nil {
+		if d.Decode(&x) != nil || x.ID == nil {
 			return mal
 		}
 		if _, err := d.Token(); err != io.EOF {
 			return mal
 		}
+		type quienes struct{ antes, despues, fabrica, suya, red, carrera, partida bool }
+		dentro, deFuera := quienes{antes: true, despues: true}, quienes{fabrica: true, despues: true}
+		if e.Aspirante != "" {
+			dentro, deFuera = quienes{suya: true, red: true, carrera: e.DeLaRed != "", partida: e.PartidaEs == "", fabrica: e.ConFabrica()}, quienes{suya: true, red: true}
+		}
+		switch (quienes{x.Antes != nil, x.Despues != nil, x.Fabrica != nil, x.Suya != nil, x.Red != nil, x.Carrera != nil, x.Partida != nil}) {
+		case dentro: // si a lo de dentro y a lo de fuera contestan los mismos, cuántas hay de cada lo mira el corrector
+		case deFuera:
+			fuera++
+		default:
+			return mal
+		}
+		if dentro == deFuera {
+			fuera = e.Fuera
+		}
 	}
-	if n != e.Preguntas {
+	if n != e.Total() || fuera != e.Fuera {
 		return mal
 	}
 	return nil
@@ -135,8 +175,8 @@ func Abrir(b []byte) ([]byte, error) {
 	if err != nil {
 		return nil, errors.New("el examen no viene bien comprimido")
 	}
-	r, err := io.ReadAll(io.LimitReader(z, MaxExamen+1))
-	if err != nil || len(r) > MaxExamen {
+	r, err := io.ReadAll(io.LimitReader(z, maxDeAspirante+1))
+	if err != nil || len(r) > maxDeAspirante {
 		return nil, errors.New("el examen no viene entero, u ocupa demasiado")
 	}
 	return r, nil
@@ -250,13 +290,13 @@ func LeerPaquete(b []byte) (p Paquete, err error) {
 	}
 	p.Examenes = map[string][]byte{}
 	entero := sha256.New()
-	todo := io.TeeReader(io.LimitReader(z, (maxEnPaquete+1)*MaxExamen), entero)
+	todo := io.TeeReader(io.LimitReader(z, (maxEnPaquete+1)*maxDeAspirante), entero)
 	for t, n := tar.NewReader(todo), 0; ; n++ {
 		h, err := t.Next()
 		if err == io.EOF {
 			break
 		}
-		if err != nil || h.Typeflag != tar.TypeReg || h.Size > MaxExamen || n >= maxEnPaquete+2 {
+		if err != nil || h.Typeflag != tar.TypeReg || h.Size > maxCabeza && h.Size > int64(p.Encargo.max()) || n >= maxEnPaquete+2 {
 			return Paquete{}, mal
 		}
 		x := make([]byte, h.Size)
@@ -271,7 +311,7 @@ func LeerPaquete(b []byte) (p Paquete, err error) {
 				return Paquete{}, err
 			}
 		case n == 1 && h.Name == fFirmas:
-			if json.Unmarshal(x, &p.Firmas) != nil || len(p.Firmas) < Minimo || len(p.Firmas) > maxEnPaquete {
+			if json.Unmarshal(x, &p.Firmas) != nil || len(p.Firmas) < p.Encargo.Minimo() || len(p.Firmas) > maxEnPaquete {
 				return Paquete{}, mal
 			}
 		case n > 1 && es && jsonl && p.Examenes[cuenta] == nil:
@@ -280,7 +320,7 @@ func LeerPaquete(b []byte) (p Paquete, err error) {
 			return Paquete{}, fmt.Errorf("%w: trae algo que no toca (%.80q)", mal, h.Name)
 		}
 	}
-	if len(p.Examenes) != len(p.Firmas) || len(p.Firmas) < Minimo {
+	if len(p.Examenes) != len(p.Firmas) || len(p.Firmas) < p.Encargo.Minimo() {
 		return Paquete{}, mal
 	}
 	for i, f := range p.Firmas {
@@ -306,6 +346,28 @@ func (p Paquete) Cuentas() (l []common.Address) {
 		l = append(l, common.HexToAddress(f.Cuenta))
 	}
 	return l
+}
+
+// Resultado es lo que dice una nota.
+type Resultado struct {
+	Mejora, Supera int64
+	Empeora        bool // en lo que nadie practica o, si es una aspirante, en lo que practica la IA de la red: por eso lo demás es cero
+}
+
+// Sale de lo que sale de cada examen. Con menos de dos, nada.
+func Sale(l []Corregido) (r Resultado, hay bool) {
+	var mejora, supera []int64
+	empeora := 0
+	for _, c := range l {
+		mejora, supera = append(mejora, c.Mejora), append(supera, c.Supera)
+		if c.Empeora {
+			empeora++
+		}
+	}
+	r.Mejora, hay = Nota(mejora)
+	r.Supera, _ = Nota(supera)
+	r.Empeora = hay && empeora >= len(l)-1 && r.Mejora+r.Supera == 0
+	return r, hay
 }
 
 // Nota sale de lo que mejora según cada examen, en milésimas de punto: de tres, el del medio; de dos, el menor. Con menos no hay.

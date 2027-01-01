@@ -169,7 +169,7 @@ con_motor = pytest.mark.skipif(not (LLAMA.is_dir() and TOKENIZER.exists() and SR
 
 
 @con_motor
-def test_contesta_las_dos_veces_con_llama(tmp_path):
+def test_contesta_las_dos_veces_con_llama(tmp_path, monkeypatch):
     import numpy as np
 
     from enjambre import aprender_pc as pc
@@ -187,9 +187,9 @@ def test_contesta_las_dos_veces_con_llama(tmp_path):
     lora = pc.anadido_gguf(plano, formas, conf, 16, tmp_path / "despues.gguf")
     c = tmp_path / "cabeza.json"
     c.write_text(json.dumps(ENC | {"preguntas": 4, "cuenta": "0xana"}, separators=(",", ":")))
-    es.TOPE = 48  # el modelo es al azar y no acaba nunca
+    monkeypatch.setattr(es, "TOPE", 48)  # el modelo es al azar y no acaba nunca
     from abierto import examen_grande as eg
-    eg.TOPE = 48
+    monkeypatch.setattr(eg, "TOPE", 48)
     salidas = []
     for i in range(2):
         s = tmp_path / f"sale{i}.jsonl"

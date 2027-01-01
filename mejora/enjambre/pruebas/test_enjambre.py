@@ -66,6 +66,16 @@ def equipos(base, p, nombres, lote, clases=None, tipo="f32"):
     return rs
 
 
+def acaba_cuando(p, pasa) -> None:
+    """La carrera acaba un paso después de que pase eso, y no a un número fijo de pasos: cuántos repasos da tiempo a hacer en cada uno depende de la máquina, y de si los equipos van a la par."""
+    def mira():
+        while not p.mesa.fin and not pasa(p.mesa.equipos):
+            time.sleep(0.02)
+        with p.mesa.ojo:
+            p.mesa.a["pasos_max"] = p.mesa.paso + 1
+    threading.Thread(target=mira, daemon=True).start()
+
+
 def test_partida_y_copia(base, tmp_path):
     """La mesa, sin PyTorch, saca el mismo añadido de partida y guarda los mismos bytes que el entrenador."""
     p = mesa(base, tmp_path, pasos_max=1)
@@ -147,7 +157,9 @@ def test_mentiroso_y_repaso_de_verdad(base, tmp_path):
                 y["f"], y["x"] = [10 + (7 * k + t) % 90 for t in range(12)], "eog"
             return super().notas(e, ys)
 
-    p = mesa(base, tmp_path, huecos=6, ejercicios_base=6, pasos_max=6, repasar=1.0, equipos_al_empezar=3)
+    p = mesa(base, tmp_path, huecos=6, ejercicios_base=6, pasos_max=40, repasar=1.0, equipos_al_empezar=3)
+    # Para echarlo hace falta que un tercero desempate; y para ver que los honrados cuadran, que se hayan repasado los dos.
+    acaba_cuando(p, lambda q: q.get("m", {}).get("fuera") and all(q.get(n, {}).get("buenos") for n in "ab"))
     rs = equipos(base, p, "abm", 2, {"m": Inventa})
     p.apagar()
     r = list(fo.leer_jsonl(p.mesa.dir / "repasos.jsonl"))

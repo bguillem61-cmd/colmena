@@ -155,7 +155,7 @@ func TestTrabajoDesconocido(t *testing.T) {
 	s.Seguir(r)
 	desde, hasta := r.Turnos(2)
 	v := m.vigencia(1, desde+10)
-	v.Trabajos = append(v.Trabajos, Trabajo{"cantar", strings.Repeat("5", 64), strings.Repeat("6", 64), 1000}) // y a este programa le da igual qué ficheros lleve
+	v.Trabajos = append(v.Trabajos, Trabajo{"cantar", strings.Repeat("5", 64), strings.Repeat("6", 64), 1000, ""}) // y a este programa le da igual qué ficheros lleve
 	m.aprobar(1, v.Fichero())
 	m.aprobar(2, m.vigencia(2, hasta+10).Fichero())
 	if err := s.Refrescar(t.Context()); err != nil {

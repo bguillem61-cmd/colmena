@@ -309,11 +309,27 @@ type leidos struct {
 	l  []*libro.Resumen
 }
 
-func (a *Asiento) resumenPagado(e uint32, datos string) (*libro.Resumen, error) {
+// colaDe da el final de unas cuentas pagadas, que es lo único que hace falta después: quién cobró y cuánto. Las de una semana con cien ordenadores son 63 MB y tardan un cuarto de segundo en leerse; su final, 5 KB. Se recuerda,
+// porque recortarlas también cuesta y ocupa muy poco.
+func (a *Asiento) colaDe(e uint32, datos string) ([]byte, error) {
 	d, err := hex.DecodeString(datos)
 	if err != nil {
 		return nil, err
 	}
+	if t, hay := a.colas.Load(datos); hay && a.alm.tieneTexto(e, d) {
+		return t.([]byte), nil
+	}
+	b, err := a.Resumen(e, datos)
+	if err != nil {
+		return nil, err
+	}
+	t := libro.Cola(b)
+	a.colas.Store(datos, t)
+	return t, nil
+}
+
+// resumenPagado lee unas cuentas pagadas, solo su final. Quien lleva un año ayudando tiene cincuenta semanas cobradas, y al mirar su cuenta se leen todas: enteras, cada mirada eran doce segundos, y los demás esperaban.
+func (a *Asiento) resumenPagado(e uint32, datos string) (*libro.Resumen, error) {
 	a.leidos.mu.Lock()
 	defer a.leidos.mu.Unlock()
 	for _, r := range a.leidos.l {
@@ -321,8 +337,8 @@ func (a *Asiento) resumenPagado(e uint32, datos string) (*libro.Resumen, error) 
 			return r, nil
 		}
 	}
-	t, hay := a.alm.texto(e, d)
-	if !hay {
+	t, err := a.colaDe(e, datos)
+	if err != nil {
 		return nil, errNoEsta
 	}
 	r, err := libro.LeerResumen(t)
@@ -357,15 +373,29 @@ type EnsenarVista struct {
 	Cuentas int    `json:"cuentas"`
 	Fichas  int64  `json:"fichas"`
 	Mejora  *int64 `json:"mejora,omitempty"` // la mejora que se paga con su nota, sin lo que ya dijeron las anteriores, en milésimas de punto. Falta si no la hubo
+	// Aspirante es la que cobró esa semana por superar a la IA de la red. Falta si ninguna.
+	Aspirante *AspiranteVista `json:"aspirante,omitempty"`
 }
 
-func deEnsenar(x *libro.Ensenado) *EnsenarVista {
-	if x == nil || x.Carrera == "" {
+// AspiranteVista es lo mismo de una aspirante, con su nombre.
+type AspiranteVista struct {
+	ID      string `json:"id"`
+	U       string `json:"u"`
+	Cuentas int    `json:"cuentas"`
+	Fichas  int64  `json:"fichas"`
+	Mejora  int64  `json:"mejora"`
+}
+
+func deEnsenar(x *libro.Ensenado, y *libro.PagoAspirante) *EnsenarVista {
+	if x == nil || x.Carrera == "" && y == nil {
 		return nil
 	}
 	v := &EnsenarVista{U: x.U.String(), Cuentas: len(x.Cuentas), Fichas: x.T}
 	if x.Nota != "" {
 		v.Mejora = &x.Mejora
+	}
+	if y != nil {
+		v.Aspirante = &AspiranteVista{y.Aspirante, y.U.String(), len(y.Cuentas), y.T, y.Mejora}
 	}
 	return v
 }

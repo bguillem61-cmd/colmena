@@ -10,12 +10,15 @@ pasó de acertar 48,7 de cada 100 a 88,2. En conocimiento general y español baj
 
 ## Qué hace falta
 
-- Una tarjeta gráfica de NVIDIA de **24 GB**, con el controlador 580 o uno más nuevo.
-- 32 GB de memoria.
 - Linux y un procesador Intel o AMD de 64 bits.
-- 45 GB libres en el disco.
+- Una tarjeta gráfica de NVIDIA, con el controlador 580 o uno más nuevo. De cuánta memoria, lo dice cada IA:
 
-En Windows y en Mac todavía no se puede. Con una tarjeta de 12 GB, tampoco: lo probamos y va diez veces más lento que con una de 24, así que está apagado.
+| A cuál enseñas | Tarjeta | Memoria del ordenador | Disco libre |
+|---|---|---|---|
+| La grande, Qwen3.6 de 35.000 millones | 24 GB | 32 GB | 45 GB |
+| La pequeña, Qwen3.5 de 4.000 millones | 16 GB | 15 GB | 25 GB |
+
+En Windows y en Mac todavía no se puede. Con una tarjeta de 12 GB, tampoco: con la IA grande va diez veces más lento que con una de 24, y con la pequeña no lo hemos probado.
 
 No hace falta saber programar ni tener instalado Python.
 
@@ -30,7 +33,7 @@ red ensena             # enseña hasta que pulses Ctrl+C
 
 Si lo instalaste con el paquete `.deb`, la orden se llama `colmena` y no `red`.
 
-La primera vez baja unos 27 GB: la IA, el motor, Python y el programa que aprende. Cada cosa sale de su sitio oficial y se comprueba antes de
+La primera vez baja unos 27 GB si enseñas a la grande: la IA, el motor, Python y el programa que aprende. Con la pequeña es mucho menos, porque ocupa 2,7 GB y no 22,4. Cada cosa sale de su sitio oficial y se comprueba antes de
 usarla. Todo va a la carpeta de datos del programa y, si se corta, sigue por donde iba.
 
 Después busca solo un entrenamiento en marcha, se pone al día con lo que han aprendido los demás y empieza. Si no hay ninguno, espera. A cada
@@ -41,6 +44,17 @@ Si sois muchos los que llegáis a la vez, puede que esperes tu turno: al empezar
 
 Apunta en papel las 12 palabras de tu cartera. En el programa están en «Mi ordenador»; en un terminal, `red cartera exportar`.
 
+## A cuál enseñas
+
+Si no dices nada, a la IA de la red, la que contesta a todos. Puede haber otras que alguien ha [propuesto](otra-ia.md) para ocupar su sitio. En el programa están en «Las IA»; con órdenes:
+
+```bash
+red aspirante ver              # las que hay, quién les enseña y sus notas
+red ensena --a NOMBRE          # enseña a esa. El nombre son sus ocho primeras letras
+```
+
+**Enseñar a una que no es la de la red solo se cobra si la supera.** Desde que ocupa su sitio, se cobra como a cualquiera.
+
 ## Cuánto tarda y cuánto hace
 
 Lo hemos medido el 31 de diciembre de 2026 en ordenadores que alquilamos y llevamos nosotros, con monedas que no valen nada:
@@ -48,7 +62,8 @@ Lo hemos medido el 31 de diciembre de 2026 en ordenadores que alquilamos y lleva
 - Un ordenador recién instalado en Polonia, con Ubuntu y una RTX 3090, puso el paquete en 24 segundos y bajó 26,6 GB en 5 minutos y 20 segundos. Con una línea
   de 100 megas, la bajada serían unos 35 minutos (calculado).
 - En una hora, una RTX 3090 hace entre 160 y 200 ejercicios, y una RTX 5090, unos 550. Las máquinas de 96 GB de nuestra prueba grande hacían unos 630.
-  Eso era con los ejercicios de antes. [Los de ahora](#qué-practica) piden respuestas más largas, así que serán menos: todavía no lo hemos medido.
+  Eso era con los ejercicios de antes. Con [los de ahora](#qué-practica), que piden respuestas más largas, cinco RTX 3090 hicieron 876 en 95 minutos: unos 110 cada una por hora.
+- A la IA pequeña, una tarjeta de 16 GB (RTX 5060 Ti) le hace unos 3 ejercicios por minuto, y una RTX 3090, unos 6.
 
 Esa misma noche, en una red de prueba en Arbitrum One, con los contratos definitivos y una moneda sin valor:
 
@@ -65,17 +80,20 @@ que enseñaron cobraron monedas de prueba. A otro que se inventaba lo aprendido 
 Después, en una red cerrada nuestra, enseñaron a la vez seis RTX 3090 en cinco países, partiendo de la IA de fábrica. La red hizo el resto sola: puso la nota (de 50 a 67,5 aciertos de cada
 100, 9,8 más como poco), aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada. Los seis cobraron monedas de prueba.
 
+Esa noche, en otra red cerrada, se enseñó a dos IA a la vez: seis RTX 3090 y cuatro tarjetas de 16 GB, que repartimos nosotros entre las dos. La red había empezado con la pequeña. La grande, que presentó otra cuenta, le ganó el examen dos semanas
+seguidas, y pasó a contestar sin que nadie tocara nada ([los números](problema-abierto.md#dos-ia-a-la-vez-y-la-que-gana-pasa-a-contestar)). A quienes enseñaban a la grande se les pagó por ella la semana en que se demostró que había mejorado, y porque
+antes ya habían cobrado por la otra. Eran dos, y en esa red bastaba con dos; en la de verdad hacen falta tres, y no habrían cobrado. La semana anterior ganaba, pero no cobró nadie por ella. Todas las máquinas y las carteras las llevábamos nosotros, y los «días» duraban menos de dos minutos.
+
 ## Qué practica
 
-Ejercicios en inglés que fabrica y corrige un programa público, [Reasoning Gym](https://github.com/open-thought/reasoning-gym). Los de nuestra prueba grande la IA ya se los sabe
-casi todos: acierta unas 87 de cada 100. Por eso, antes de abrir, le buscamos otros más difíciles, preguntándole a ella: nos quedamos con los que falla sin quedarse sin
-sitio para contestar. Son siete tareas, de cuentas, tablas y textos.
+Ejercicios en inglés que fabrica y corrige un programa público, [Reasoning Gym](https://github.com/open-thought/reasoning-gym): cuentas, tablas y textos. Se eligen preguntándole a la propia IA: los que falla sin quedarse sin sitio para contestar.
 
-- En 200 preguntas nuevas de esas acierta 66 de cada 100 (entre 59 y 73). De ahí parte la primera semana.
-- De cada 100 ejercicios, 64 son de niveles que no había practicado nunca. Los demás son repaso, para que no los olvide.
-- La lista va dentro del programa y no cambia sola. Cuando la IA se la sepa, hará falta una versión nueva con otra.
+- **Con ellos aprende.** En 95 minutos, con cinco RTX 3090, la IA grande pasó de 64,6 a 72,0 aciertos de cada 100 en 1.500 preguntas nuevas: 5,0 puntos más, como poco. Dos de cada tres puntos ganados son de un solo tipo de ejercicio.
+- **Suben de nivel solos.** Cada semana la red mira lo que se ha acertado. Lo que ya acierta más de 85 veces de cada 100, o se queda sin sitio, sale de la lista. Uno de cada diez ejercicios es de un nivel sin medir, para saber si ya toca. La cuenta la rehacen los
+  nueve puestos antes de pagar: nadie elige la lista a mano.
+- Los tipos de ejercicio sí van dentro del programa. Quien quiera que se practique otra cosa puede [proponer otra IA](otra-ia.md) con su propia lista.
 
-Cuáles son, y cuánto acierta en cada una, está en [los resultados](problema-abierto.md#con-qué-practica-la-red-desde-el-primer-día).
+Con cuáles empieza, y cuánto acierta en cada uno, está en [los resultados](problema-abierto.md#con-qué-practica-la-red-desde-el-primer-día).
 
 ## Mientras enseñas
 
@@ -98,7 +116,9 @@ intención, por ejemplo con una tarjeta que falla: el programa te lo dice y para
 Cada semana la red mide cuánto ha mejorado la IA. De los ordenadores que han enseñado, un sorteo elige a tres; cuanto más trabajo tuyo se haya comprobado, más
 fácil es que salgas. Si te toca, el programa deja un rato de enseñar, contesta unas preguntas nuevas dos veces, con la IA de antes y con lo aprendido, y lo entrega.
 Antes se baja lo que hay que examinar, unos 150 MB como mucho, y mientras tanto sigue enseñando. En una RTX 3090, con los ejercicios de ahora, contestar 200 preguntas
-una vez costó 6 minutos. Con la red de verdad son 1.500, y dos veces: alrededor de hora y media (calculado). Después sigue enseñando solo.
+una vez costó 6 minutos. Con la red de verdad son 1.500 de lo que practica y 390 de lo que no, y cada una la contestan dos IA: casi dos horas (calculado). Después sigue enseñando solo.
+
+También te puede tocar examinar a una IA que alguien ha [propuesto](otra-ia.md). Tu ordenador baja ese modelo, si le cabe, y contesta hasta cuatro veces más: con la IA grande y una RTX 3090, de siete a nueve horas (calculado).
 
 - No se cobra aparte. De esa nota depende cuánto se crea por enseñar esa semana, también para ti.
 - Lo que contesta tu ordenador se publica, con la dirección de tu cartera y su firma, para que cualquiera pueda repetir la cuenta.
@@ -113,13 +133,10 @@ Mientras la moneda no exista, nada. Cuando exista:
 - Cuenta lo que otro equipo ha rehecho y dado por bueno. De lo que nadie ha mirado porque no le tocó en el sorteo cuenta, como mucho, otro tanto.
   Lo que no llega a sortearse, o le toca y nadie lo rehace, no cuenta: por eso al final de cada carrera ya no se reparte trabajo y solo se comprueba.
   Sin nada comprobado no se cobra. Repasar a otros no se paga aparte.
-- Una mejora se paga una sola vez. La nota de una semana cuenta por lo que añade a las anteriores: si no se aprende nada nuevo, se crea la cuarta parte.
 - Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte, y solo para una carrera que
   haya abierto uno de los nueve puestos.
 - **Cada mejora se paga una sola vez.** Para que se cree más de la cuarta parte, la IA tiene que superar lo que ya se pagó en semanas anteriores.
-- **Las primeras semanas la mejora puede ser pequeña o cero.** La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y se parte de ahí. Le hemos puesto
-  ejercicios más difíciles para que tenga qué aprender, pero todavía no hemos visto que suba con ellos: en nuestra última prueba pasó de 65,2 a 66,7 en 600 preguntas nuevas, y eso puede ser
-  casualidad. Con los de antes, partiendo de la IA de fábrica, y con menos trabajo, había subido 23 puntos. Con mejora cero también se crea solo la cuarta parte.
+- **Con poca gente, la mejora de una semana puede contar como cero.** El examen solo apunta lo que se puede demostrar con el margen de error. En una prueba corta nuestra pasó de 65,2 a 66,7, y contó cero. Con mejora cero se crea solo la cuarta parte.
 - Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar. Con una sola tampoco hay examen.
 - Cualquiera puede repetir esas cuentas en un Linux de 64 bits, con `red comprobar --epoca N`: baja los registros y vuelve a poner todas las notas.
 - No prometemos cambiar las monedas por nada. Puede que nunca valgan nada.
@@ -127,7 +144,8 @@ Mientras la moneda no exista, nada. Cuando exista:
 ## Qué se publica
 
 - **Todo lo que hace tu ordenador en la carrera,** con la dirección de tu cartera: los ejercicios, lo que escribió la IA, las notas, lo aprendido y
-  cuándo. Queda público para siempre: así puede comprobarlo cualquiera.
+  cuándo. Así puede comprobarlo cualquiera. La red borra lo que escribió la IA un mes después de pagarlo, pero alguien puede haberse quedado una copia: dalo por público
+  para siempre.
 - No lleva tu nombre, pero la dirección es siempre la misma. Quien sepa que es tuya verá cuándo trabajas y cuánto.
 - Las mesas y las puertas ven tu dirección de internet.
 - No pasa por aquí ninguna pregunta de ninguna persona.
@@ -141,17 +159,18 @@ Mientras la moneda no exista, nada. Cuando exista:
 
 ## De quién son las piezas
 
-La IA es [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B), de Alibaba, con licencia Apache 2.0. El programa que aprende es Unsloth,
+Las dos IA, [la grande](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) y [la pequeña](https://huggingface.co/Qwen/Qwen3.5-4B), son de Alibaba, con licencia Apache 2.0. El programa que aprende es Unsloth,
 que lleva partes con licencia AGPL, y las piezas de NVIDIA tienen la suya. No van dentro de nuestro programa: las baja tu ordenador.
 
 ## Lo que todavía no hay
 
-- Hasta hoy solo han enseñado ordenadores alquilados por nosotros, seis a la vez como mucho. Nunca gente que no se conoce. Cien programas a la vez los hemos probado, pero en cuatro ordenadores y con una IA diminuta.
-- Los pagos por enseñar solo se han visto con monedas de prueba, en redes en las que un «día» duraba 96 segundos o menos.
+- Hasta hoy solo han enseñado ordenadores alquilados por nosotros: ocho a la vez como mucho, y con la IA grande, seis. Nunca gente que no se conoce. Cien programas a la vez los hemos probado, pero en cuatro ordenadores y con una IA diminuta.
+- Los pagos por enseñar solo se han visto con monedas de prueba, en redes en las que un «día» duraba menos de dos minutos.
 - Que la red ponga la nota sola lo hemos visto siete veces en máquinas de verdad: en cadenas nuestras, no en la pública, y con 120 preguntas en vez de 1.500. Solo dos demostraron mejora, partiendo de la IA de fábrica.
-  Las otras cinco contaron como cero, y cuatro de ellas eran con los ejercicios con los que se abrirá la red.
+  Las otras cinco contaron como cero, y cuatro de ellas eran con los ejercicios con los que se abrirá la red. Esa noche la puso también, semana tras semana, otra red sin ningún puesto nuestro, con menos preguntas todavía.
 - Queda algo abierto de seguridad: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados ([más](limites.md#seguridad)).
-- En la moneda de verdad, lo que enseñes todavía no cambiará la IA que contesta: eso está apagado hasta una versión nueva del programa. No se pierde: cada
-  semana sigue donde acabó la anterior.
-- Con tarjetas de menos de 24 GB no funciona.
+- Lo que enseñes no cambia enseguida la IA que contesta. Hace falta una nota que diga que mejora cinco puntos o más, contados por lo bajo, y dos avisos de siete días: unas tres semanas desde que acaba la semana
+  (calculado). Mientras, no se pierde: cada semana sigue donde acabó la anterior.
+- A la IA grande no se le puede enseñar con tarjetas de menos de 24 GB, y a la pequeña, con menos de 16.
+- Cada semana, al empezar la carrera nueva, la tarjeta vuelve a abrir la IA: entre uno y dos minutos parada.
 - Si te quedas a solas a mitad de semana, nadie puede repasar lo que hagas desde entonces. Solo cuenta lo que ya te habían repasado y, como mucho, otro tanto.

@@ -127,6 +127,11 @@ func En(ctx context.Context, h *http.Client, base, id, apunte string) (Hasta, er
 		return Hasta{}, err
 	}
 	conf, err := premios.LeerConf(b)
+	if err == nil && id != "" && conf.ID != id { // esa mesa va ya por otra carrera, pero puede que guarde la que se busca
+		if b, err = f.pedir(ctx, "/config?c="+id, maxAjustes); err == nil {
+			conf, err = premios.LeerConf(b)
+		}
+	}
 	if err != nil || id != "" && conf.ID != id {
 		return Hasta{}, errors.Join(errors.New("eso no es la carrera que dice"), err)
 	}
@@ -161,11 +166,33 @@ func (h Hasta) DeMesa(ctx context.Context, c *http.Client, base string) ([]byte,
 		}
 		return h.vale(b[4+binary.LittleEndian.Uint32(b):])
 	}
-	b, err2 := f.pedir(ctx, "/fichero?ruta="+h.copia(), max) // de los pasos de hace rato solo quedan las copias
+	b, err2 := f.pedir(ctx, "/fichero?ruta="+h.copia()+"&c="+h.Conf.ID, max) // de los pasos de hace rato, y de las carreras de antes, solo quedan las copias
 	if err2 != nil {
 		return nil, errors.Join(err, err2)
 	}
-	return b, h.Es(b)
+	return h.Limpio(b)
+}
+
+// Limpio da un fichero con lo que había aprendido la carrera en ese paso, escrito como lo escribe su mesa: así a todos les sale el mismo, se lo dé quien se lo dé.
+func (h Hasta) Limpio(sabe []byte) ([]byte, error) {
+	plano, err := aprendido.Numeros(sabe)
+	if err != nil {
+		return nil, err
+	}
+	return h.vale(plano)
+}
+
+// HastaDe mira una carrera de las que se guardan aquí, hasta uno de sus apuntes.
+func (g *Guarda) HastaDe(id, apunte string) (Hasta, error) {
+	k := g.carrera(id)
+	if k == nil {
+		return Hasta{}, fmt.Errorf("%w: no conozco esa carrera", premios.ErrFaltan)
+	}
+	b, err := os.ReadFile(filepath.Join(k.dir, premios.FAjustes))
+	if err != nil {
+		return Hasta{}, err
+	}
+	return hastaDe(b, k.registros(), apunte)
 }
 
 // Es dice si un fichero es justo lo que había aprendido la carrera en ese paso.

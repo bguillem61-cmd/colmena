@@ -181,8 +181,12 @@ def plano_de(fichero, formas: dict, config: dict) -> np.ndarray:
 
 
 def config_gguf(campos: dict, vocab: int) -> dict:
-    """config.json de Qwen3.6-35B-A3B y su familia, de la cabecera del GGUF."""
-    if (a := campos["general.architecture"].contents()) != "qwen35moe":
+    """config.json de Qwen3.6-35B-A3B y su familia, de la cabecera del GGUF. También los de la misma familia que no tienen especialistas, como Qwen3.5-4B."""
+    a = campos["general.architecture"].contents()
+    if a == "qwen35":
+        from entrenar.desempaquetar import config_qwen35
+        return config_qwen35(lambda k: campos["qwen35." + k].contents())["text_config"] | {"architectures": ["Qwen3_5ForCausalLM"], "vocab_size": vocab}
+    if a != "qwen35moe":
         raise ValueError(f"no sé aprender sobre un GGUF {a!r}")
     v = lambda k: campos["qwen35moe." + k].contents()
     n, cada = v("block_count"), v("full_attention_interval")
@@ -204,7 +208,7 @@ def preparar_base(gguf, carpeta, sha="") -> Path:
     b = carpeta / "base.json"
     if not b.exists() or (ya := json.loads(b.read_text())).get("gguf") != str(gguf) or sha and ya.get("modelo_sha256") != sha or "rope_parameters" not in (carpeta / "config.json").read_text():
         lector, campos = _leer(gguf)
-        vocab = next(int(t.shape[1]) for t in lector.tensors if t.name == "output.weight")
+        vocab = next(int(t.shape[1]) for t in lector.tensors if t.name == "token_embd.weight")
         fo.guardar_json(carpeta / "config.json", config_gguf(campos, vocab))
         vocabulario(campos).save(str(carpeta / "tokenizer.json"))
         fo.guardar_json(b, {"gguf": str(gguf), "modelo_sha256": sha})
@@ -244,6 +248,8 @@ class EscritorLlama:
         self.fin, self.mu, self.leidas, self.escritas = set(man["fin"]), ru.Muestreo.de_manifiesto(man), 0, 0
         self.carpeta = Path(tempfile.mkdtemp(prefix="anadido-", dir="/dev/shm" if Path("/dev/shm").is_dir() else None))
         self.lora, self.tiempos, self.rapido, self.cache, self.cache_cpu = None, {}, rapido, 0, 0.0
+        if config.get("model_type") == "qwen3_5_text":
+            self.FIJO, self.FIJO_SERVIDOR, self.POR_FICHA, self.POR_RANURA = lo_que_ocupa(config, self.gguf.stat().st_size)
         self.fijas = {"samplers": ["temperature", "min_p"], "min_p": self.mu.min_p_mil / 1000, "min_keep": 0, "cache_prompt": False, "return_tokens": True, "stream": False,
                       "logit_bias": [[t, False] for t in sorted(set(man.get("prohibidas") or []) - self.fin)], "response_fields": ["tokens", "stop_type", "tokens_predicted", "tokens_evaluated"]}
 
@@ -380,6 +386,15 @@ class EscritorLlama:
 
     def cerrar(self) -> None:
         shutil.rmtree(self.carpeta, ignore_errors=True)
+
+
+def lo_que_ocupa(c: dict, bytes_del_fichero: int) -> tuple[float, float, float, float]:
+    """FIJO, FIJO_SERVIDOR, POR_FICHA y POR_RANURA de un modelo sin especialistas, que cabe entero: el fichero, medio GB de cuentas y 0,8 de margen; y la memoria de cada respuesta, sacada de sus medidas
+    (con las del modelo grande salen 20.480 bytes y 66 MB, y lo medido son 21.000 y 80)."""
+    lineales = c["layer_types"].count("linear_attention")
+    v, k = c["linear_num_value_heads"], c["linear_num_key_heads"]
+    estado = v * c["linear_key_head_dim"] * c["linear_value_head_dim"] + (c["linear_conv_kernel_dim"] - 1) * (2 * k * c["linear_key_head_dim"] + v * c["linear_value_head_dim"])
+    return bytes_del_fichero + 1.3e9, bytes_del_fichero + 1.7e9, 4.1 * (len(c["layer_types"]) - lineales) * c["num_key_value_heads"] * c["head_dim"], 1.2 * 4 * lineales * estado
 
 
 def por_que_ha_caido(dice: str) -> str:
@@ -564,7 +579,7 @@ LARGO, MAXIMAS = 700, 16384  # al medir: fichas de una respuesta normal, y como 
 
 class TallerPC(Taller):
     motor: dict = {}  # opciones para EscritorLlama; las pone quien arranca o una prueba
-    ENTERO = 23.5e9  # con esta tarjeta cabe el modelo entero. Con menos se abre de otra forma (abrir_pc.py), que hoy el programa no ofrece: interno/ensenar/puede.go
+    ENTERO = 23.5e9  # con esta tarjeta cabe entero el modelo grande. Con menos se abre de otra forma (abrir_pc.py), que hoy el programa no ofrece: interno/ensenar/puede.go. Así se abren también los que no tienen especialistas
 
     def _cargar(self, base, _tipo: str, filas: int, _acelerar: bool) -> None:
         a = self.a
@@ -573,7 +588,7 @@ class TallerPC(Taller):
         t, self.config = time.time(), mo.leer_config(base)
         gguf = Path(json.loads((Path(base) / "base.json").read_text())["gguf"])
         largo = max(map(len, self.entradas.values())) + a["max_fichas"] + 1
-        if self.d == "cpu" or torch.cuda.mem_get_info()[1] >= self.ENTERO:
+        if self.config["model_type"] == "qwen3_5_moe_text" and (self.d == "cpu" or torch.cuda.mem_get_info()[1] >= self.ENTERO):
             self.m = cargar(gguf, a["objetivos"], a["r"], self.azar, largo)
             en_32_bits(self.m, gguf, self.config)
             self.pesos = Mudanza(self.m, gguf)

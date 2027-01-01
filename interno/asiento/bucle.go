@@ -40,7 +40,7 @@ func (a *Asiento) Correr(ctx context.Context) error {
 		}()
 	}
 	// Los mensajes, la cadena y las carreras van por separado: un puesto que no contesta, o una mesa que tarda, no retrasa la vigilancia.
-	for _, f := range []func(context.Context){a.pasoMensajes, a.pasoCadena, a.pasoEnsenar} {
+	for _, f := range []func(context.Context){a.pasoMensajes, a.pasoCadena, a.pasoEnsenar, a.pasoAspirantes} {
 		g.Add(1)
 		go func() {
 			defer g.Done()
@@ -92,6 +92,7 @@ func (a *Asiento) seguro(tarea string, f func() error) {
 func (a *Asiento) Paso(ctx context.Context) {
 	a.pasoMensajes(ctx)
 	a.pasoEnsenar(ctx)
+	a.pasoAspirantes(ctx)
 	a.pasoCadena(ctx)
 }
 
@@ -133,6 +134,9 @@ func (a *Asiento) pasoCadena(ctx context.Context) {
 	if a.perdida() {
 		return
 	}
+	if a.yo != SinPuesto { // antes que nada: quien aún no puede firmar porque faltan los demás también tiene que conservar su puesto
+		a.seguro("silla_viva", func() error { return a.presente(ctx, f) })
+	}
 	a.seguro("preparar", func() error { return a.preparar(ctx, f) })
 	if !a.lista.Load() {
 		return // hasta tener los datos de los demás no se opina de nada
@@ -153,5 +157,4 @@ func (a *Asiento) pasoCadena(ctx context.Context) {
 	a.seguro("completar", func() error { return a.completarTextos(ctx, f) })
 	a.seguro("propuesta", func() error { return a.cerrar(ctx, f) })
 	a.seguro("cobros", func() error { return a.cobrar(ctx, f) })
-	a.seguro("silla_viva", func() error { return a.presente(ctx, f) })
 }

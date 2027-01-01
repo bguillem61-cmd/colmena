@@ -205,3 +205,68 @@ func TestUnaMejoraSePagaUnaVez(t *testing.T) {
 		}
 	}
 }
+
+// La de una aspirante lleva su nombre y cuánto supera a la IA de la red, y se aprueba con otra clave: ninguna tapa a otra. Los dos programas admiten las mismas.
+func TestLaDeUnaAspirante(t *testing.T) {
+	de := func(f func(*Nota)) Nota {
+		n := buena()
+		n.Aspirante, n.Supera = strings.Repeat("6", 64), 40_000
+		f(&n)
+		return n
+	}
+	py, _ := exec.LookPath("python3")
+	for _, x := range []struct {
+		que string
+		n   Nota
+		ok  bool
+	}{
+		{"la buena", de(func(*Nota) {}), true}, {"no supera a nadie", de(func(n *Nota) { n.Mejora, n.Supera = 0, 0 }), true}, {"empeora", de(func(n *Nota) { n.Mejora, n.Supera, n.Empeora = 0, 0, true }), true},
+		{"supera sin haber mejorado", de(func(n *Nota) { n.Mejora = 0 }), true}, {"mejora más de lo que supera", de(func(n *Nota) { n.Supera = n.Mejora - 1 }), false},
+		{"la de la red no supera a nadie", de(func(n *Nota) { n.Aspirante = "" }), false}, {"empeora y mejora a la vez", de(func(n *Nota) { n.Empeora = true }), false},
+		{"con respaldo", de(func(n *Nota) { n.Respaldo = 1 << 40 }), true}, {"un respaldo imposible", de(func(n *Nota) { n.Respaldo = -1 }), false},
+		{"la de la red no lleva respaldo", de(func(n *Nota) { n.Aspirante, n.Supera, n.Respaldo = "", 0, 5 }), false},
+		{"supera lo imposible", de(func(n *Nota) { n.Supera = MaxMejora + 1 }), false}, {"un nombre que no lo es", de(func(n *Nota) { n.Aspirante = "ella" }), false},
+	} {
+		_, err := Leer(x.n.Fichero())
+		if (err == nil) != x.ok {
+			t.Errorf("%s: %v", x.que, err)
+		}
+		if py == "" {
+			continue
+		}
+		c := exec.Command(py, "-B", "-c", "import sys\nfrom premios.nota import leer\nprint(leer(sys.stdin.buffer.read()) is not None)")
+		c.Dir, c.Stdin = "../../mejora", strings.NewReader(string(x.n.Fichero()))
+		if b, err := c.CombinedOutput(); err != nil || strings.TrimSpace(string(b)) != map[bool]string{true: "True", false: "False"}[x.ok] {
+			t.Errorf("para el otro programa, %s: %s %v", x.que, b, err)
+		}
+	}
+	n := de(func(*Nota) {})
+	if ClaveDe("", 7) != Clave(7) || ClaveDe(n.Aspirante, 7) == Clave(7) || ClaveDe(n.Aspirante, 7) != cadena.Version("rv1/nota/"+n.Aspirante, 7) {
+		t.Error("la clave no es la que toca")
+	}
+	h, _ := hex.DecodeString(sobre.ID(n.Fichero()))
+	r := deCadaUna{ahora: 950, a: map[[32]byte]cadena.Aprobacion{ClaveDe(n.Aspirante, 7): {SHA256: [32]byte(h), Cuando: 940}}}
+	traer := func(context.Context, string, string) ([]byte, error) { return n.Fichero(), nil }
+	red := perfil.Red{Contratos: perfil.Contratos{Liquidador: n.Red}}
+	if a, _, err := DeLaSemana(t.Context(), red, r, traer, 7, 1000, n.Aspirante); err != nil || a == nil || a.Supera != 40_000 {
+		t.Error("no encuentra la de una aspirante: ", a, err)
+	}
+	if a, _, err := DeLaSemana(t.Context(), red, r, traer, 7, 1000); err != nil || a != nil {
+		t.Error("da la de una aspirante como si fuera la de la red: ", a, err)
+	}
+	r.a[Clave(7)] = r.a[ClaveDe(n.Aspirante, 7)] // aprobada con la clave de la red
+	if a, _, err := DeLaSemana(t.Context(), red, r, traer, 7, 1000); err != nil || a != nil {
+		t.Error("la nota de una aspirante vale como la de la red: ", a, err)
+	}
+}
+
+// deCadaUna es un Registro con varias cosas aprobadas.
+type deCadaUna struct {
+	ahora int64
+	a     map[[32]byte]cadena.Aprobacion
+}
+
+func (r deCadaUna) Ahora(context.Context) (int64, error) { return r.ahora, nil }
+func (r deCadaUna) Aprobado(_ context.Context, que [32]byte) (cadena.Aprobacion, error) {
+	return r.a[que], nil
+}

@@ -1,6 +1,8 @@
 package enlace
 
 import (
+	"context"
+	"net/http"
 	"net/netip"
 	"sync"
 )
@@ -11,6 +13,10 @@ const (
 	respuestaChica = 64 << 10 // hasta aquí no cuentan
 	sinLeerTotal   = 96 << 20
 	sinLeerPorRed  = 32 << 20 // de una misma red de origen
+	// De ese total, lo que solo coge quien no tiene ninguna esperando, y para una corriente. Sin esto bastaban tres redes, que son las de una casa y un teléfono: con cincuenta conexiones por minuto que no leyeran lo que piden,
+	// nadie más recibía nada de más de 64 KB, y los trabajos que tiene que repasar un ordenador con una buena tarjeta ocupan más.
+	sinLeerPrimera = 32 << 20
+	primeraMax     = 2 << 20
 )
 
 // Salida lleva la cuenta de lo que ocupan.
@@ -30,7 +36,11 @@ func (s *Salida) Coger(o netip.Prefix, n int64) (soltar func(), cabe bool) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.total > 0 && s.total+n > sinLeerTotal || s.de[o] > 0 && s.de[o]+n > sinLeerPorRed {
+	tope := int64(sinLeerTotal)
+	if s.de[o] > 0 || n > primeraMax {
+		tope -= sinLeerPrimera
+	}
+	if s.total > 0 && s.total+n > tope || s.de[o] > 0 && s.de[o]+n > sinLeerPorRed {
 		return nil, false
 	}
 	if s.de == nil {
@@ -47,3 +57,11 @@ func (s *Salida) Coger(o netip.Prefix, n int64) (soltar func(), cabe bool) {
 		}
 	}, true
 }
+
+type deLaRed struct{}
+
+// ComoDeLaRed marca lo que pide otro servidor de la red. Los puestos se copian unos a otros los registros de las carreras y las cuentas, que son megas: no esperan sitio detrás de desconocidos que no leen lo suyo.
+func ComoDeLaRed(ctx context.Context) context.Context { return context.WithValue(ctx, deLaRed{}, true) }
+
+// EsDeLaRed dice si una petición lleva esa marca, o si viene de esta misma máquina.
+func EsDeLaRed(r *http.Request) bool { return r.Context().Value(deLaRed{}) != nil || EsDeCasa(r) }

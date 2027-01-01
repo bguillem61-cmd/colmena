@@ -34,7 +34,7 @@ type historias struct {
 
 // historiaDe es lo que se sabe de quién repasa en una época.
 type historiaDe struct {
-	h       *libro.Referencia // nil = no hay ninguna época pagada a la que mirar
+	h       *libro.Referencia // nil = no hay ninguna época pagada a la que mirar, y la red no nació con ninguna historia
 	todos   int64             // la suma de sus puntos
 	firme   bool              // ya no puede cambiar
 	perdida time.Time         // nadie conserva esas cuentas: cuándo se preguntó por última vez
@@ -43,7 +43,7 @@ type historiaDe struct {
 // historiaSabida da la historia de una época sin salir de este ordenador. false = todavía no se sabe.
 func (a *Asiento) historiaSabida(e uint32) (*libro.Referencia, bool) {
 	if e < libro.EpocasHistoria {
-		return nil, true
+		return a.r.Inicial(), true
 	}
 	a.historias.mu.Lock()
 	defer a.historias.mu.Unlock()
@@ -56,7 +56,7 @@ func (a *Asiento) historiaSabida(e uint32) (*libro.Referencia, bool) {
 // historia da la historia de una época: de la memoria, de su disco o de los demás puestos.
 func (a *Asiento) historia(ctx context.Context, e uint32) (*libro.Referencia, error) {
 	if e < libro.EpocasHistoria {
-		return nil, nil
+		return a.r.Inicial(), nil
 	}
 	a.historias.mu.Lock()
 	antes := a.historias.m[e]
@@ -71,7 +71,8 @@ func (a *Asiento) historia(ctx context.Context, e uint32) (*libro.Referencia, er
 	x := &historiaDe{firme: firme}
 	switch {
 	case !hay:
-	case antes != nil && antes.h != nil && antes.h.Epoca == k && antes.perdida.IsZero():
+		x.h = a.r.Inicial()
+	case antes != nil && antes.h != nil && !antes.h.Inicial && antes.h.Epoca == k && antes.perdida.IsZero():
 		x.h = antes.h
 	default:
 		r, err := a.cuentasPagadas(ctx, k)

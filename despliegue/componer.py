@@ -82,8 +82,8 @@ red.update({
     # Los de reserva van en la lista desde el principio: así se añaden manos a la web sin publicar otra versión. Apagados, nadie les pregunta.
     + [{"nodo": x["nodo"].lower(), "clave_x": x["clave_x"], "responsable": a.responsable, "contacto": a.contacto, "pais": x.get("pais", "")} for x in reserva],
     "arbitros": [(i if i.startswith("0x") else serv[i]["publicas"]["arbitro"]).lower() for i in lista(a.arbitros)],
-    # Con las llaves nuevas de sus puestos: si faltaran, la página diría que los ocupa otra gente.
-    "cuentas_empresa": sorted({x.lower() for x in a.empresa} | {s["publicas"][k].lower() for s in serv.values() for k in ("servicio", "nodo", "puerta", "arbitro")} | {d for _, d in nuevas} | {x["nodo"].lower() for x in reserva}),
+    # Con las llaves de sus puestos, las de ahora y las nuevas: si faltaran, la página diría que los ocupa otra gente.
+    "cuentas_empresa": sorted({x.lower() for x in a.empresa} | {s["publicas"][k].lower() for s in serv.values() for k in ("servicio", "nodo", "puerta", "arbitro")} | {p["dir"] for p in puestos} | {d for _, d in nuevas} | {x["nodo"].lower() for x in reserva}),
     "manifiesto": sha(a.manifiesto),
     "campana": sha(a.campana),
     "azar": a.azar,

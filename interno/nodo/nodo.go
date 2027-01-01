@@ -75,6 +75,7 @@ type Config struct {
 	ClaveX       *ecdh.PrivateKey // con la que se cifran las preguntas; si es nil se crea y se guarda
 
 	OtrasPuertas []string // apuntadas por la persona, además de las de red.json y las de puertas.json de Datos
+	Suyas        []string // de un equipo que contesta: las direcciones de la puerta que lleva la misma persona. Lo dice su anuncio, para que quien pregunta entre por otra
 
 	Azar     azar.Fuente  // nil = el que diga red.json
 	HTTP     *http.Client // nil = uno que nunca visita direcciones internas

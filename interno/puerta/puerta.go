@@ -12,13 +12,16 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/contestadores"
+	"colmena/interno/cuadernos"
 	"colmena/interno/mesas"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
@@ -40,6 +43,9 @@ type Config struct {
 	// Guardar, si se da, recibe cada fichero de la red que se copia de otra puerta. Sin él solo están en la memoria: si ya no queda ninguna de las
 	// primeras puertas, reiniciar esta los perdería para todos.
 	Guardar func(sha string, b []byte)
+	// Aspirantes es la carpeta donde se guardan las que se presenten; vacía = solo en la memoria. AspirantesEnUso dice de cuáles hay ahora una carrera, o las nombra una vigencia: esas no se olvidan.
+	Aspirantes      string
+	AspirantesEnUso func() []string
 	// Modelo da el sha256 del manifiesto con el que se trabaja y se contesta ahora. nil = siempre el de red.json.
 	Modelo func() string
 
@@ -66,7 +72,11 @@ type Config struct {
 	// Epocas da la lista de épocas de la página Estado. Si es nil, el campo no se envía.
 	Epocas func(ctx context.Context) (any, error)
 	// Ensenan dice qué cuentas enseñan ahora al modelo, por qué paso va la carrera y cuándo se cerró. Si es nil o no hay ninguna, el campo no se envía.
-	Ensenan func() (cuentas []common.Address, paso int, ms int64)
+	Ensenan   func() (cuentas []common.Address, paso int, ms int64)
+	Cuadernos string        // carpeta donde se dejan los cuadernos de soluciones (interno/cuadernos); vacía: esta puerta no los guarda
+	Semana    func() uint32 // la de hoy, para no guardar cuadernos de las que no han llegado
+	// Ias son las IA de la red: la que contesta y las que aspiran, con quién les enseña y su última nota (cmd/red/ias.go). nil = no se cuenta nada.
+	Ias func() any
 	// Semanas dice cuántas ha cobrado una cuenta por trabajar. Guarda los últimos sitios de la lista de equipos que contestan para quien
 	// tiene alguna. nil = no se sabe de nadie.
 	Semanas func(ctx context.Context, cuenta common.Address) (uint32, error)
@@ -88,6 +98,7 @@ type Limites struct {
 	SondeosPorRed  int // por red de origen, solo para equipos sin probar
 	MaxFlujos      int // respuestas en directo a la vez
 	FlujosPorRed   int
+	Relevo         int   // cuántas veces más que a una red de origen se le admite a otra puerta, que trae lo de mucha gente (relevo.go)
 	ColaPorEquipo  int   // preguntas esperando a un mismo equipo
 	ColaPorRed     int   // de esas, las de una misma red de origen
 	MaxMemoria     int64 // bytes de preguntas y respuestas cifradas
@@ -117,7 +128,7 @@ type Limites struct {
 func LimitesNormales(p perfil.Perfil) Limites {
 	l := Limites{
 		Peticiones: 40, Rafaga: 150, Preguntas: 10, RafagaPreguntas: 5, Datos: enlace.MaxSobre / 5, RafagaDatos: 10 * enlace.MaxSobre,
-		MaxSondeos: 12000, MaxSinProbar: 2000, SondeosPorRed: 64, MaxFlujos: 2000, FlujosPorRed: 20,
+		MaxSondeos: 12000, MaxSinProbar: 2000, SondeosPorRed: 64, MaxFlujos: 2000, FlujosPorRed: 20, Relevo: 8,
 		ColaPorEquipo: 16, ColaPorRed: 2, MaxMemoria: 256 << 20, Cuerpos: 64 << 20,
 		EsperaSondeo: enlace.EsperaSondeo, Calma: time.Second, EnLinea: 45 * time.Second, CaducaEnCola: 3 * time.Minute,
 		PlazoAcepta: 10 * time.Second, SinNoticias: 17 * time.Second, Callado: 7 * time.Second, EsperaExtrana: 4 * time.Second, Arranque: 5 * time.Second,
@@ -147,30 +158,36 @@ type Puerta struct {
 	desde   time.Time
 	nacida  time.Time // con el reloj de esta máquina
 
-	http     *http.Client
-	reg      *slog.Logger
-	fich     *ficheros
-	pagina   *pagina
-	redes    *redes
-	entrada  *enlace.Entrada
-	casa     *enlace.Servidores // los servidores de red.json; nil en la red de pruebas de una sola máquina
-	correo   *correo
-	quienes  *contestadores.Lista // quién contesta a personas: los de red.json y todo el que se anuncie
-	mesas    *mesas.Lista         // dónde hay mesas de carreras abiertas
-	sillas   [tipos.NumPuestos]silla
-	objetos  *memoria[*enlace.Acuses]
-	probados *memoria[time.Time]
-	vistos   *memoria[struct{}] // sondeos ya usados
-	repasos  *memoria[*repasosVistos]
-	colas    colasVistas
-	sinPagar *memoria[struct{}] // preguntas a las que se acaba de negar el pago
-	pagos    *pagos
-	recargas *recargas // nil = esta puerta no entrega recargas
-	hoy      hoy
-	sucesos  sucesos
-	estado   estadoGuardado
-	contesta guardadoUnPoco // GET /v1/contestadores
-	verMesas guardadoUnPoco // GET /v1/mesas
+	http          *http.Client
+	reg           *slog.Logger
+	fich          *ficheros
+	pagina        *pagina
+	redes         *redes
+	entrada       *enlace.Entrada
+	casa          *enlace.Servidores // los servidores de red.json; nil en la red de pruebas de una sola máquina
+	pares         *enlace.Servidores // y los de las demás puertas conocidas, que también traen preguntas de otros; nil en esa misma red
+	correo        *correo
+	quienes       *contestadores.Lista // quién contesta a personas: los de red.json y todo el que se anuncie
+	mesas         *mesas.Lista         // dónde hay mesas de carreras abiertas
+	aspirantes    *aspirantes.Guarda   // otras IA que alguien ha presentado
+	cuadernos     *cuadernos.Guarda    // las soluciones buenas de cada carrera
+	sillas        [tipos.NumPuestos]silla
+	objetos       *memoria[*enlace.Acuses]
+	probados      *memoria[time.Time]
+	vistos        *memoria[struct{}] // sondeos ya usados
+	repasos       *memoria[*repasosVistos]
+	colas         colasVistas
+	sinPagar      *memoria[struct{}]  // preguntas a las que se acaba de negar el pago
+	relevadas     *memoria[*relevada] // y las que se han llevado a otra puerta (relevo.go)
+	pagos         *pagos
+	recargas      *recargas // nil = esta puerta no entrega recargas
+	hoy           hoy
+	sucesos       sucesos
+	estado        estadoGuardado
+	contesta      guardadoUnPoco // GET /v1/contestadores
+	verMesas      guardadoUnPoco // GET /v1/mesas
+	verAspirantes guardadoUnPoco // GET /v1/aspirantes
+	verIas        guardadoUnPoco // GET /v1/ias
 
 	flujos, sinProbar, sondeos atomic.Int64
 	bajadas                    atomic.Int64 // de ficheros grandes: ofrecer.go
@@ -215,7 +232,7 @@ func Nuevo(c Config) (*Puerta, error) {
 		p.http = enlace.NuevoHTTP(c.Red.Perfil.Nombre == "local")
 	}
 	var err error
-	if p.fich, err = abrirFicheros(c.Red.Manifiesto, c.Red.Campana, c.Red.Perfil.Ensenar.Vocabulario, c.Ficheros); err != nil {
+	if p.fich, err = abrirFicheros(c.Red.Manifiesto, c.Red.Campana, c.Red.Perfil.Ensenar.Vocabulario, c.Red.Aspirante, c.Red.Historia, c.Ficheros); err != nil {
 		return nil, err
 	}
 	p.pagina = &pagina{incluida: c.Web, disco: c.WebDisco, max: 64 << 20}
@@ -227,11 +244,26 @@ func Nuevo(c Config) (*Puerta, error) {
 	p.correo = nuevoCorreo(p)
 	p.quienes = contestadores.NuevaLista(contestadores.Config{Red: c.Red, HTTP: p.http, Puertas: p.sil.Puertas, EnLinea: p.correo.estaEnLinea, Semanas: c.Semanas,
 		Registro: p.reg, Ahora: p.ahora})
+	if c.Red.Perfil.Nombre != "local" {
+		p.pares = enlace.NuevosServidores(func() []string {
+			l := append(slices.Clone(c.Red.Puertas), p.quienes.Puertas()...)
+			return l[:min(len(l), len(c.Red.Puertas)+puertasConocida)]
+		})
+	}
 	p.mesas = &mesas.Lista{Red: c.Red, HTTP: p.http, Puertas: p.sil.Puertas, Ahora: p.ahora}
+	p.aspirantes = &aspirantes.Guarda{Red: c.Red, HTTP: p.http, Puertas: p.sil.Puertas, Ahora: p.ahora, Dir: c.Aspirantes, EnUso: c.AspirantesEnUso, Registro: p.reg}
+	p.cuadernos = &cuadernos.Guarda{HTTP: p.http, Puertas: p.sil.Puertas, Dir: c.Cuadernos, Hoy: c.Semana, Registro: p.reg}
+	if err := p.cuadernos.Abrir(); err != nil {
+		return nil, err
+	}
+	if err := p.aspirantes.Abrir(); err != nil {
+		return nil, err
+	}
 	p.objetos = nuevaMemoria[*enlace.Acuses](5000, 10*time.Minute)
 	p.probados = nuevaMemoria[time.Time](50000, 7*24*time.Hour)
 	p.vistos = nuevaMemoria[struct{}](200000, 4*time.Minute)
 	p.sinPagar = nuevaMemoria[struct{}](20000, time.Minute)
+	p.relevadas = nuevaMemoria[*relevada](5000, p.l.CaducaEnCola+enlace.GuardaTrozos)
 	p.pagos = nuevosPagos(p)
 	if c.Recargas != nil {
 		p.recargas = nuevasRecargas(p, *c.Recargas)
@@ -288,6 +320,11 @@ func (p *Puerta) Rutas() http.Handler {
 	m.HandleFunc("POST /v1/contestadores", p.postContestadores)
 	m.HandleFunc("GET /v1/mesas", p.getMesas)
 	m.HandleFunc("POST /v1/mesas", p.postMesas)
+	m.HandleFunc("GET /v1/aspirantes", p.getAspirantes)
+	m.HandleFunc("GET /v1/ias", p.getIas)
+	m.HandleFunc("GET /v1/cuadernos", p.getCuadernos)
+	m.HandleFunc("GET /v1/cuadernos/{sha}", p.getCuaderno)
+	m.HandleFunc("POST /v1/aspirantes", p.postAspirantes)
 	m.HandleFunc("GET /v1/sillas", p.getSillas)
 	m.HandleFunc("POST /v1/sillas", p.postSillas)
 	m.HandleFunc("GET /v1/estado", p.getEstado)
@@ -311,6 +348,8 @@ func (p *Puerta) Correr(ctx context.Context) error {
 	go p.traerFicheros(ctx)
 	go p.quienes.Correr(ctx)
 	go p.mesas.Correr(ctx)
+	go p.aspirantes.Correr(ctx)
+	go p.cuadernos.Correr(ctx, max(min(time.Duration(p.c.Red.Perfil.Dia)*time.Second/24, time.Hour), 2*time.Second))
 	for {
 		select {
 		case <-ctx.Done():
@@ -326,6 +365,7 @@ func (p *Puerta) Correr(ctx context.Context) error {
 				p.vistos.limpiar(p.ahora())
 				p.probados.limpiar(p.ahora())
 				p.sinPagar.limpiar(p.ahora())
+				p.relevadas.limpiar(p.ahora())
 				p.pagos.creditos.limpiar(p.ahora())
 				if p.recargas != nil {
 					p.recargas.limpiar(p.ahora())

@@ -19,13 +19,17 @@ import (
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/cliente"
+	"colmena/interno/libro/redfalsa"
 	"colmena/interno/motor"
 	"colmena/interno/nodo"
+	"colmena/interno/perfil"
+	"colmena/interno/premios/falsa"
 	"colmena/interno/puerta"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/puerta/falsos"
 	"colmena/interno/sobre"
 	"colmena/interno/sorteo"
+	"colmena/interno/tipos"
 	"colmena/interno/vigencias"
 )
 
@@ -184,5 +188,41 @@ func preguntarMientrasCambia(t *testing.T, que string) {
 	}
 	if len(d.veces) != 20 {
 		t.Errorf("se han dado %d de 20", len(d.veces))
+	}
+}
+
+// Cuando otra IA ocupa el sitio de la de la red, manda desde el primer turno de una semana, que puede empezar algo después que ella. En ese rato todavía contesta la de antes, pero lo que se paga es enseñar a la nueva:
+// la carrera se abre ya con ella, y quien enseña ya la busca a ella. Con la que contesta en ese instante se abriría una carrera que no paga nadie.
+func TestEnLaSemanaDelRelevoSeEnsenaALaNueva(t *testing.T) {
+	ahora, p := time.Now().Unix(), perfil.Perfiles["local"]
+	for p.RondasTurno = 400; azar.Ronda(ahora)%p.RondasTurno < 40 || azar.Ronda(ahora)%p.RondasTurno > p.RondasTurno-40; p.RondasTurno++ { // que ahora sea la mitad de un turno
+	}
+	p.Dia, p.Ensenar = 600, perfil.Ensenar{Parte: 700, Meta: 1000}
+	red := redfalsa.Nueva(redfalsa.Opciones{Semilla: "relevo", Perfil: &p, Genesis: ahora - 60 - 3*7*p.Dia}).Red // la semana 3 ha empezado hace un minuto, a mitad de ese turno
+	red.Contratos.Registro = "0x" + strings.Repeat("ee", 20)
+	ella, f := falsa.IA("la que gana"), map[string][]byte{}
+	pon := func(b []byte) string { f[sobre.ID(b)] = b; return sobre.ID(b) }
+	pon(ella.Fichero())
+	man := pon([]byte(ella.Manifiesto))
+	c, _ := json.Marshal(tipos.Campana{V: 1, Nombre: "la de ella", Tipo: "intentos", N: 1, Intentos: 4, MaxFichas: 512, Manifiesto: man, Banco: pon([]byte(`{"id":"a","enunciado":"1+1"}` + "\n"))})
+	v := vigencias.Vigencia{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), N: 1, Desde: sorteo.TurnoDe(azar.Ronda(ahora), p.RondasTurno) + 1,
+		Trabajos: []vigencias.Trabajo{{Tipo: vigencias.Intentos, Campana: pon(c), Manifiesto: man, FactorMil: 1000, Aspirante: ella.ID()}}}
+	sha, _ := hex.DecodeString(pon(v.Fichero()))
+	r := unaAprobada{cadena.Aprobacion{SHA256: [32]byte(sha), Cuando: ahora - 5*p.Dia, URI: "https://ejemplo.invalid/v"}, f}
+	s := vigencias.NuevoSeguidor(red, r, r.traer, "", nil)
+	ok(t, s.Refrescar(t.Context()))
+	if len(s.Lista().Valen()) != 2 || s.DeAhora().Aspirante() == ella.ID() {
+		t.Fatal("la prueba no empieza como tiene que empezar: el relevo está aprobado, y todavía contesta la de antes")
+	}
+	if n := (&iaDe{red: &red, vig: s, traer: r.traer}).nombre(); n != ella.ID() {
+		t.Errorf("quien enseña busca carreras de %.12s…", n)
+	}
+	if (&iaDe{red: &red, vig: s, traer: r.traer, fija: &ella}).aspira() {
+		t.Error("quien la presentó sigue abriendo sus carreras, y ya las abren los puestos")
+	}
+	d, err := serieDe(t.Context(), red, s, r.traer, nil)
+	ok(t, err)
+	if d.Aspirante == nil || d.Aspirante.ID() != ella.ID() {
+		t.Error("la carrera de esa semana se abriría para la de antes")
 	}
 }

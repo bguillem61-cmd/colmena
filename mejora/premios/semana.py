@@ -22,7 +22,7 @@ SHA, CUENTA = re.compile("[0-9a-f]{64}"), re.compile("0x[0-9a-f]{40}")
 APORTE = re.compile(r"[0-9]{6,9}-(0x[0-9a-f]{40})-([0-9]{18})\.sobre")
 # Lo que puede cambiar de una carrera a otra sin tocar red.json: qué ejercicios, cuánto dura y a qué ritmo. Lo demás decide qué se paga: cuántas respuestas y de qué tamaño, cuánto se repasa y con
 # qué se da por bueno, y con qué modelo.
-APARTE = {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras"}
+APARTE = {"id", "azar", "nombre", "banco", "ejercicios", "parte_de", "sigue_a", "huella", "carreras", "extras", "aspirante", "tareas", "sondeo"}
 APARTE_AJUSTES = {"minutos", "pasos_max", "equipos_al_empezar", "espera_equipos", "segundos", "vuelta", "huecos", "atraso", "silencio", "plazo", "lr", "subida", "pasos", "apartar", "copia_cada", "guardar"}
 APARTE_RELEVO = {"primera", "desde", "hasta", "final"}
 SEMANAS_DE_ANTES = 40  # las que se miran hacia atrás para no pagar dos veces la misma mejora (interno/notas)
@@ -56,7 +56,7 @@ def ajustes(b: bytes) -> dict:
     pide(type(c.get("ajustes")) is dict and type(c.get("relevo")) is dict, "no es una carrera de las abiertas")
     a = c["ajustes"]
     pide(all(type(a.get(k)) is int and 0 < a[k] < 2**31 for k in ("respuestas", "max_fichas")), "los ajustes no dicen el tamaño de un ejercicio")
-    pide(es_sha(c.get("manifiesto")) and es_sha(c.get("banco")) and all(not c.get(k) or es_sha(c[k]) for k in ("parte_de", "sigue_a", "huella")), "falta un sha256 en los ajustes")
+    pide(es_sha(c.get("manifiesto")) and es_sha(c.get("banco")) and all(not c.get(k) or es_sha(c[k]) for k in ("parte_de", "sigue_a", "huella", "aspirante")), "falta un sha256 en los ajustes")
     pide(not c.get("sigue_a") or c.get("parte_de") and c.get("huella"), "una carrera que sigue a otra dice de qué fichero parte y con qué huella")
     r = [a.get("repasar", 0), a.get("repasar_cada", 0), a.get("atraso", 0), c["relevo"].get("repaso_plazo", 8)]
     pide(all(type(x) in (int, float) and x >= 0 for x in r), "no se entiende cuánto se repasa")
@@ -237,11 +237,21 @@ def bajar(base: str, conf_id: str, ultimo: str, desde: int, hasta: int, d: Path)
 ESLABONES = 8  # carreras seguidas que se miran sin encontrar una que se pagara
 
 
-def mal_comienzo(conf: dict, es: list[dict], e: int, red: dict, parches, pagada, nota, sentado, registros, van=0) -> str:
+def es_de_otra(conf: dict, liquidador: str) -> bool:
+    """Una carrera lleva escrito en sus extras para qué red se abrió, por su contrato liquidador. Las que no lo dicen son las de antes, y valen."""
+    x = conf.get("extras")
+    suya = x.get("red") if type(x) is dict else None
+    return type(suya) is str and re.fullmatch(r"0[xX][0-9a-fA-F]{40}", suya) is not None and suya.lower() != liquidador.lower()
+
+
+def mal_comienzo(conf: dict, es: list[dict], e: int, red: dict, parches, pagada, nota, sentado, registros, van=0, receta=None) -> str:
     """Por qué una carrera no parte de donde puede para pagarse en la semana `e`; «» si parte bien. Las reglas, en LEEME.md, «De dónde parte una carrera».
 
     De una semana dicen: `parches`, lo aprendido que usaba la red; `pagada`, la carrera que se pagó por enseñar, si sus cuentas están cerradas; y `nota`, la aprobada.
-    `registros`: (ajustes, apuntes) de otra carrera."""
+    `registros`: (ajustes, apuntes) de otra carrera. `receta`: la de la IA a la que se enseña; si no se dice, la de red.json."""
+    if es_de_otra(conf, red["contratos"].get("liquidador", "")):
+        return "se abrió para otra red"
+    receta = receta or red["perfil"]["ensenar"].get("receta") or ""
     if (conf.get("parte_de") or "") in parches(e):
         return ""
     if not conf.get("sigue_a"):
@@ -250,6 +260,8 @@ def mal_comienzo(conf: dict, es: list[dict], e: int, red: dict, parches, pagada,
         return "sigue a demasiadas carreras sin que se pagara ninguna"
     suya, suyos = registros(conf["sigue_a"])
     pide(suya["id"] == conf["sigue_a"], "el puesto enseña otra carrera en vez de la que se sigue")
+    if (suya.get("aspirante") or "") != (conf.get("aspirante") or ""):
+        return "sigue a una carrera en la que se enseña a otra IA"
     if not es or not es[0]["paso"]:
         return "su primer paso no lo cerró quien la abrió"
     por = next((x for x in suyos if x["paso"] and x["huella"] == conf["huella"]), None)
@@ -262,7 +274,7 @@ def mal_comienzo(conf: dict, es: list[dict], e: int, red: dict, parches, pagada,
         return "la carrera a la que dice que sigue no es de ninguna semana de esta red"
     if w < e and pagada(w) == suya["id"]:
         return ""
-    if p["ensenar"].get("receta") not in (None, "", suya["receta"]):
+    if receta not in ("", suya["receta"]):
         return "la carrera a la que sigue no es como las que paga la red"
     n = nota(w)
     if n and n["carrera"] == suya["id"]:
@@ -270,7 +282,7 @@ def mal_comienzo(conf: dict, es: list[dict], e: int, red: dict, parches, pagada,
             return "la carrera a la que sigue no pasa por lo que se examinó"
     elif not suyos[0]["paso"] or sentado(suyos[0]["quien"], suyos[0]["ms"] // 1000) is None:
         return "la carrera a la que sigue no tiene nota y no la abrió ninguno de los nueve puestos"
-    mal = mal_comienzo(suya, suyos, w, red, parches, pagada, nota, sentado, registros, van + 1)
+    mal = mal_comienzo(suya, suyos, w, red, parches, pagada, nota, sentado, registros, van + 1, receta)
     return mal and "la carrera a la que sigue: " + mal
 
 
@@ -290,51 +302,83 @@ def parten(manifiestos: list[dict]) -> set[str]:
     return {(p.get("aprendido") or p.get("sha256") or "").lower() for p in (m.get("parche") or {} for m in manifiestos)}
 
 
-def de_un_puesto(red: dict, cad, base: str, fichero, e: int, carrera: str, ultimo: str, nota: str | None, parches, pagada, sentado) -> dict:
+def ia_de(red: dict, fichero, nombre: str) -> dict:
+    """Qué carreras son las de una IA (su receta), con qué vocabulario se leen sus respuestas y de qué parte. La de red.json va escrita en su perfil; las demás, en su fichero de aspirante."""
+    if nombre == (red.get("aspirante") or ""):
+        return {"receta": "", "vocabulario": "", "parte_de": ""} | red["perfil"]["ensenar"]
+    from aspirantes import leer as leer_aspirante
+    return {"parte_de": ""} | leer_aspirante(fichero(nombre))
+
+
+def de_un_puesto(red: dict, cad, base: str, fichero, e: int, carrera: str, ultimo: str | None, nota: str | None, parches, pagada, sentado, ia="", manda=lambda w: "", azar=None) -> dict:
     """Lo que hay que pagar por enseñar en una época, para contable2: comprueba que esa carrera se podía pagar y vuelve a poner todas las notas.
-    `fichero`: da un fichero de la red por su sha256. `parches` y `pagada`: ver mal_comienzo. `sentado`: qué puesto ocupaba una cuenta en un segundo, o None."""
+    `fichero`: da un fichero de la red por su sha256. `parches` y `pagada`: ver mal_comienzo. `sentado`: qué puesto ocupaba una cuenta en un segundo, o None.
+    `ia`: a cuál se enseñaba, por su nombre. `manda`: cuál era la de la red en una época. Si es otra, `ia` es una aspirante: sus carreras las abre quien quiera, siguen solo a las suyas y tienen su propia nota.
+    `azar`: el valor de una ronda pública. Con él se mira que los ejercicios salgan de una de poco antes de abrir la carrera; si no se da, no se mira."""
     import tempfile
     from os import environ
 
-    from enjambre import registros
-    p, dia, ini = red["perfil"]["ensenar"], red["perfil"]["dia"], red["contratos"]["genesis"] + e * 7 * red["perfil"]["dia"]
+    from enjambre import ejercicios, registros
+    p, dia, ini = ia_de(red, fichero, ia), red["perfil"]["dia"], red["contratos"]["genesis"] + e * 7 * red["perfil"]["dia"]
     desde, hasta, corte = 1000 * ini, 1000 * (ini + 7 * dia), 1000 * (ini + 17 * dia)
-    aprobada = nota_de(red, cad, fichero, e)
+    suya = lambda w: manda(w) != ia  # en esa época era una aspirante
+    nota_en = lambda w: nota_de(red, cad, fichero, w, ia if suya(w) else "")
+    epoca = lambda t: (t - red["contratos"]["genesis"]) // (7 * dia)
+    aprobada = nota_en(e)
     pide((aprobada or {}).get("sha256") == nota, "la nota de esa semana no es la que está aprobada en el Registro")
+    if suya(e):
+        # De una aspirante cuenta solo lo que hay hasta el apunte de su nota. La abre cualquiera: si contara hasta donde acabe, enseñaría un final distinto a cada puesto y nadie juntaría seis firmas.
+        pide(aprobada, "a una aspirante no se le paga sin su nota")
+        pide(ultimo in (None, aprobada["apunte"]), "las cuentas de una aspirante llegan hasta el apunte de su nota, y esas dicen otro")
+        ultimo = aprobada["apunte"]
     with tempfile.TemporaryDirectory(prefix="carrera-") as t:
         d = Path(t)
         conf, es = bajar(base, carrera, ultimo, desde, hasta, d)
         pide(es and es[-1]["ms"] < corte, "el último apunte es de después del cierre de esa semana")
-        pide(not p.get("receta") or conf["receta"] == p["receta"], "esa carrera no sigue la receta de la red")
-        mal = mal_comienzo(conf, es, e, red, parches, pagada, lambda w: nota_de(red, cad, fichero, w), sentado, lambda i: solo_cadena(base, i))
+        pide((conf.get("aspirante") or "") == ia, "en esa carrera se enseña a otra IA")
+        pide(not suya(e) or "final" in conf["relevo"], "la carrera de una aspirante tiene que decir cuántos pasos del final son solo de repasos: sin eso, lo firmado en una se podría copiar en otra")
+        pide(not p["receta"] or conf["receta"] == p["receta"], "esa carrera no sigue la receta de esa IA")
+        # Una aspirante parte de lo aprendido que dice su fichero o, si no dice nada, del modelo tal como es; y su cadena acaba en una carrera suya con nota: es lo que se pagó, o se pudo pagar.
+        mal = mal_comienzo(conf, es, e, red, lambda w: {p["parte_de"]} if suya(w) else parches(w), lambda w: (nota_en(w) or {}).get("carrera") if suya(w) else pagada(w), nota_en,
+                           lambda q, t: 0 if suya(epoca(t)) else sentado(q, t), lambda i: solo_cadena(base, i), receta=p["receta"])
         pide(not mal, "esa carrera no se podía pagar: " + mal)
         if aprobada:
             pide(aprobada["carrera"] == carrera and aprobada["apunte"] in {x["id"] for x in es}, "la nota es de otra carrera")
         else:
             pide(es[0]["paso"] and sentado(es[0]["quien"], es[0]["ms"] // 1000) is not None, "sin nota, solo se paga una carrera que abriera uno de los nueve puestos")
         voc = ""
-        if p.get("vocabulario"):
+        if p["vocabulario"]:
             (d / "tokenizer.json").write_bytes(fichero(p["vocabulario"]))
             voc = d
         local = red["perfil"]["nombre"] == "local"
         if local:
             sys.path.extend(x for x in environ.get("RED_PYTHONPATH", "").split(":") if x)
-        dice = registros.comprobar(d, carrera, desde, hasta, vocabulario=voc, corrector=local and environ.get("RED_CORRECTOR") or registros.CORRECTOR)
+        de = None
+        if azar and (ia or not local):  # los de la IA de siempre no se miran en una red de pruebas: allí no salen de lo que practica
+            try:
+                n = ejercicios.ronda(conf)
+            except ejercicios.NoSon as x:
+                raise NoVale(str(x)) from None
+            pide(azar(n).hex() == conf["azar"], f"el azar de sus ejercicios no es el de la ronda {n}")
+            de = d / "aspirante.json" if ia else ""
+            if ia:
+                de.write_bytes(fichero(ia))
+        dice = registros.comprobar(d, carrera, desde, hasta, vocabulario=voc, corrector=local and environ.get("RED_CORRECTOR") or registros.CORRECTOR, ejercicios_de=de)
         pide(dice["ultimo"] == ultimo, "la cadena no acaba donde dicen las cuentas")
         empresa, admitidas = {x.lower() for x in red["cuentas_empresa"]}, {x.lower() for x in red.get("cuentas_admitidas") or ()}
         u = ensenado(d, ultimo, desde, hasta, [x["nombre"] for x in dice["malas"]], lambda c: c in empresa or bool(admitidas) and c not in admitidas)
-    return {"carrera": carrera, "ultimo": ultimo, "nota": nota, "mejora": sin_lo_ya_dicho(aprobada, lambda w: nota_de(red, cad, fichero, w)), "unidades": u, "malas": dice["malas"]}
+    return {"carrera": carrera, "ultimo": ultimo, "nota": nota, "mejora": sin_lo_ya_dicho(aprobada, lambda w: nota_de(red, cad, fichero, w, ia if suya(e) else "")), "unidades": u, "malas": dice["malas"]}
 
 
-def nota_de(red: dict, cad, fichero, e: int) -> dict | None:
-    """La nota aprobada de una semana, o None. Una aprobada cuando ya se podían cerrar las cuentas no cuenta, ni un fichero que no sea la nota de esa semana."""
+def nota_de(red: dict, cad, fichero, e: int, aspirante="") -> dict | None:
+    """La nota aprobada de una semana, o None. Una aprobada cuando ya se podían cerrar las cuentas no cuenta, ni un fichero que no sea la nota de esa semana. La de una aspirante se aprueba aparte, con su nombre."""
     from .nota import leer as leer_nota
     c, p = red["contratos"], red["perfil"]
-    a = c.get("registro") and cad.aprobado(f"rv1/nota/{e}")
+    a = c.get("registro") and cad.aprobado(f"rv1/nota/{aspirante}/{e}" if aspirante else f"rv1/nota/{e}")
     if not a or a[1] >= c["genesis"] + (7 * (e + 1) + 30) * p["dia"]:
         return None
     n = leer_nota(fichero(a[0], a[2]))
-    return n | {"sha256": a[0]} if n and n["red"] == c["liquidador"].lower() and n["semana"] == e else None
+    return n | {"sha256": a[0]} if n and n["red"] == c["liquidador"].lower() and n["semana"] == e and n.get("aspirante", "") == aspirante else None
 
 
 def sin_lo_ya_dicho(n: dict | None, de) -> int:

@@ -182,6 +182,18 @@ func (n *Nodo) darseDeAlta(ctx context.Context, huecos int, hasta time.Time) err
 	}
 }
 
+// otraVezDeAlta olvida el alta si seis puestos dicen que no la hay en ese turno y aquí se creía que sí. Pasa al cambiar de ordenador con la misma cartera, si el viejo se apaga después de encender el nuevo: se
+// despide, y para la red eran uno solo. Sin esto, el nuevo trabajaría para nada hasta que alguien se diera cuenta. mantenerAlta firma otra enseguida.
+func (n *Nodo) otraVezDeAlta(t uint64) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if c := n.alta.en(t); c == nil || c.Huecos == 0 || n.alta.Guardado < tipos.Quorum {
+		return // aquí ya se sabe, o todavía se está entregando
+	}
+	n.alta = nil
+	n.reg.Warn("los puestos no tienen de alta a este ordenador: lo habrá dado de baja otro con la misma cartera al apagarse. Me doy de alta otra vez", "turno", t)
+}
+
 // mismaAlta compara dos altas sin mirar desde cuándo valen.
 func mismaAlta(a, b tipos.Nodo) bool { a.Desde, b.Desde = 0, 0; return a == b }
 

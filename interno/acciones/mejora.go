@@ -23,6 +23,9 @@ var ErrSinNota = errors.New("eso no lo ha examinado nadie: hace falta que los pu
 // ErrSinRegistros: quien lo mira no tiene los registros de la carrera, o aún no los ha comprobado.
 var ErrSinRegistros = errors.New("este puesto no tiene los registros de esa carrera, o todavía no los ha comprobado")
 
+// ErrPocaGente: esa semana casi nadie enseñó a la IA de la red, y los que examinaron salieron de esos pocos (examenes.Poca).
+var ErrPocaGente = errors.New("esa semana se le enseñó menos de la cuarta parte que antes: su nota paga, pero que la red use lo que aprendió lo tiene que permitir una persona")
+
 // RevisarMejora mira lo que un cambio de modelo le suma al de todos. En una red que paga por enseñar solo puede ser algo que haya aprendido ella: con una nota
 // aprobada que diga que mejora lo que se usa ahora, que sea lo que había en ese paso de su carrera, y con el fichero que abre el motor igual, byte a byte, que el que
 // sale de ahí. v es la vigencia nueva y nuevo, la ficha de su modelo.
@@ -33,6 +36,9 @@ func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigenci
 	antes, _, err := mejoras.Ficha(ctx, con.Traer, l.Ultima())
 	if err != nil {
 		return err
+	}
+	if l.IA(v) != l.IA(l.Ultima()) {
+		return revisarRelevo(ctx, con, l, v, nuevo, antes)
 	}
 	switch p := nuevo.Parche; {
 	case !mejoras.Suma(nuevo, antes) && con.Solo:
@@ -53,31 +59,23 @@ func RevisarMejora(ctx context.Context, con Config, l vigencias.Lista, v vigenci
 	case n.Antes != antes.Parche.Sigue():
 		return fmt.Errorf("la nota de la semana %d dice que mejora otra cosa, no lo que usa ahora la red: esa carrera partió de antes", n.Semana)
 	}
-	comprobar := con.Mejora
-	if comprobar == nil {
-		comprobar = func(ctx context.Context, nuevo, antes tipos.Manifiesto) (string, error) {
-			return mejoras.Comprobar(ctx, con.Traer, nuevo, antes)
-		}
-	}
-	huella, err := comprobar(ctx, nuevo, antes)
+	huella, parteDe, err := con.esLoQueAprendio(ctx, *n, nuevo, antes)
 	if err != nil {
 		return err
-	}
-	// La nota ya comprobó que salió de esa carrera, y los registros de una carrera pagada se borran al mes: que falten no es motivo para negarse. Que digan otra cosa, sí.
-	parteDe := ""
-	if con.Paso != nil {
-		p, err := con.Paso(ctx, n.Carrera, n.Apunte)
-		if parteDe = p.ParteDe; err == nil && p.Huella != huella {
-			return errors.New("eso no es lo que había aprendido esa carrera en el paso que dice su nota")
-		} else if err != nil && con.Solo {
-			return fmt.Errorf("%w (%w)", ErrSinRegistros, err)
-		}
 	}
 	if !con.Solo {
 		return nil
 	}
+	if con.Basta != nil {
+		if err := con.Basta(ctx, n.Semana); err != nil {
+			return err
+		}
+	}
 	if err := mejoras.SoloEso(ctx, con.Traer, l.Ultima(), v); err != nil {
 		return err
+	}
+	if r, err := ElRelevo(ctx, con, l); err == nil && r != nil && r.Nota.Semana >= n.Semana { // si no se puede saber, por una aspirante no se para a la red
+		return fmt.Errorf("a la IA de la red la ha superado la aspirante %.12s…: es ella la que tiene que ocupar su sitio", r.Ella.ID())
 	}
 	return pararon(ctx, con, *n, huella, parteDe, antes)
 }

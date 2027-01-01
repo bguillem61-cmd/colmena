@@ -99,6 +99,18 @@ func (a *Asiento) juzgar(ctx context.Context, p cadena.Pendiente) (bien bool, mo
 	if mismo(inf, k.Cuentas) {
 		return true, "", a.alm.ponerTexto(k.Epoca, k.Datos, k.Resumen)
 	}
+	if k.sinElla != nil {
+		return false, "", fmt.Errorf("el informe no coincide con mis cuentas, y puede que sea por la aspirante que cobra, que no puedo comprobar: %w", k.sinElla)
+	}
+	if k.Aspirante != nil { // que falte una aspirante no es motivo para dejar a todos los demás sin cobrar
+		x, err := a.calcularMias(ctx, inf.Epoca, true)
+		if err != nil {
+			return false, "", err
+		}
+		if mismo(inf, x.Cuentas) {
+			return true, "", a.alm.ponerTexto(x.Epoca, x.Datos, x.Resumen)
+		}
+	}
 	// Una recarga posterior no hace falso un informe: con lo que ya sabía entonces, ¿sale justo lo publicado?
 	if len(k.Usados) > 0 {
 		x, err := a.conLoSabido(ctx, inf.Epoca)
@@ -337,7 +349,7 @@ func (a *Asiento) apuntarTexto(e uint32, datos []byte, estado string) error {
 			s.Ms = a.ahora().UnixMilli()
 		}
 		s.Estado, s.Puntos, s.Datos, s.U, s.Cuentas, s.Motivo = estado, r.Puntos, hex.EncodeToString(datos), r.Unidades.String(), len(r.Pagos), ""
-		s.SinPuntos, s.Ensenar = r.SinPuntos(), deEnsenar(r.Ensenado)
+		s.SinPuntos, s.Ensenar = r.SinPuntos(), deEnsenar(r.Ensenado, r.Aspirante)
 		if s.Minimo = r.Minimo(); s.Minimo {
 			s.Cuentas, s.Motivo = 0, "no llegó a haber bastantes cuentas con trabajo comprobado"
 		}

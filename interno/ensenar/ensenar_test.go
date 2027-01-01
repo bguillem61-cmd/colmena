@@ -3,6 +3,7 @@ package ensenar
 import (
 	"bufio"
 	"cmp"
+	"colmena/interno/aspirantes"
 	"context"
 	"crypto/ecdsa"
 	"encoding/json"
@@ -76,7 +77,7 @@ func TestPuede(t *testing.T) {
 		{"Mac", con(func(e *Equipo) { e.SO, e.Arq = "darwin", "arm64" }), false, "solo para ordenadores con Linux"},
 		{"Linux con ARM", con(func(e *Equipo) { e.Arq = "arm64" }), false, "Intel o AMD"},
 	} {
-		r := c.e.Puede()
+		r := c.e.Puede(aspirantes.Pide{})
 		if r.Puede != c.puede || !strings.Contains(r.Motivo, c.dice) {
 			t.Errorf("%s: %+v", c.nombre, r)
 		}
@@ -84,13 +85,28 @@ func TestPuede(t *testing.T) {
 			t.Errorf("%s: tiene que decir por qué y qué otra cosa puede hacer: %+v", c.nombre, r)
 		}
 	}
+	// Otra IA pide otra cosa: lo que diga quien la presentó. Con la pequeña que trae el programa basta una tarjeta de 16 GB.
+	tarjeta := func(gb, memoria, disco uint64) Respuesta {
+		return con(func(e *Equipo) { e.Tarjeta.Total, e.Memoria, e.Disco = int64(gb*gib)-8<<20, memoria*1e9, disco*1e9 }).Puede(aspirantes.Pide{Tarjeta: 16, Memoria: 15})
+	}
+	if r := tarjeta(16, 16, 40); !r.Puede || r.ConMemoria {
+		t.Errorf("con 16 GB tiene que poder: %+v", r)
+	}
+	for _, c := range []struct {
+		r    Respuesta
+		dice string
+	}{{tarjeta(12, 32, 60), "tiene 12 GB y para enseñar hace falta una de 16"}, {tarjeta(16, 12, 60), "12 GB de memoria"}, {tarjeta(16, 32, 10), "Hacen falta 37 GB libres"}} {
+		if c.r.Puede || !strings.Contains(c.r.Motivo, c.dice) {
+			t.Errorf("tenía que decir %q: %+v", c.dice, c.r)
+		}
+	}
 	// El camino de las de 12 GB, que está apagado.
 	conChicas = true
 	defer func() { conChicas = false }()
 	chica := func(memoria uint64) Respuesta {
-		return con(func(e *Equipo) { e.Tarjeta.Total, e.Memoria = 12*gib, memoria }).Puede()
+		return con(func(e *Equipo) { e.Tarjeta.Total, e.Memoria = 12*gib, memoria }).Puede(aspirantes.Pide{})
 	}
-	if r := chica(64e9); !r.Puede || !r.ConMemoria || bueno.Puede().ConMemoria {
+	if r := chica(64e9); !r.Puede || !r.ConMemoria || bueno.Puede(aspirantes.Pide{Tarjeta: 24, Memoria: 31}).ConMemoria {
 		t.Errorf("con_memoria solo con las tarjetas en las que no cabe entero: %+v", r)
 	}
 	if r := chica(33e9); r.Puede || !strings.Contains(r.Motivo, "60 GB de memoria") {
@@ -105,7 +121,7 @@ func TestSitioEnLaTarjeta(t *testing.T) {
 		libre int64
 		cabe  bool
 	}{{grande, 24e9, true}, {grande, 12e9, false}, {chica, 11.8e9, true}, {chica, 6e9, false}, {grande, 0, true}} {
-		err := sitioEnLaTarjeta(c.e, c.libre)
+		err := sitioEnLaTarjeta(c.e, c.libre, aspirantes.Pide{})
 		var a *Averia
 		if (err == nil) != c.cabe || err != nil && (!errors.As(err, &a) || a.Fija) {
 			t.Errorf("%d libres de %d: %v", c.libre, c.e.Tarjeta.Total, err)
@@ -286,6 +302,7 @@ func TestEntornoSinSecretos(t *testing.T) {
 
 type mesaDePega struct {
 	nombre, manifiesto, formato, primera, parteDe string
+	aspirante, red                                string
 	abierta, fin                                  bool
 	paso, equipos                                 int
 	desde, hasta                                  int64
@@ -300,6 +317,12 @@ func (m mesaDePega) conf() []byte {
 	c := map[string]any{"nombre": m.nombre, "manifiesto": m.manifiesto, "banco": strings.Repeat("b", 64), "ajustes": map[string]any{"formato": m.formato, "respuestas": 8, "max_fichas": 64}}
 	if m.parteDe != "" {
 		c["parte_de"] = m.parteDe
+	}
+	if m.aspirante != "" {
+		c["aspirante"] = m.aspirante
+	}
+	if m.red != "" {
+		c["extras"] = map[string]any{"red": m.red}
 	}
 	if m.abierta {
 		r := map[string]any{"calla": 30, "primera": m.primera, "desde": m.desde}
@@ -432,6 +455,47 @@ func TestBuscarCarrera(t *testing.T) {
 	}
 	if _, _, err := buscar(con(func(m *mesaDePega) { m.manifiesto, m.man = strings.Repeat("0", 64), b })); err == nil {
 		t.Error("una ficha que no es la que dice")
+	}
+}
+
+// La misma aspirante puede estar en dos redes a la vez, y la mesa de una, que se conoce de antes, llevar ahora la carrera de la otra. Quien enseña pasa de largo: ahí no cobraría. Las que no dicen de qué red son valen como siempre.
+func TestNoSeEntraEnLaDeOtraRed(t *testing.T) {
+	bueno := tipos.Manifiesto{}
+	bueno.Modelo.Sha256, bueno.Modelo.Archivo = strings.Repeat("7", 64), modeloGrande
+	mia, suya := "0x"+strings.Repeat("aB", 20), "0x"+strings.Repeat("c1", 20)
+	mesa := func(nombre, red string, equipos int) mesaDePega {
+		return mesaDePega{nombre: nombre, red: red, manifiesto: conocido, formato: "q4", abierta: true, paso: 5, equipos: equipos}
+	}
+	buscar := func(red string, fija bool, ms ...mesaDePega) (string, error) {
+		b := &Buscador{Local: true, Red: red, Conocido: func(sha string) (tipos.Manifiesto, bool) { return bueno, sha == conocido }, Modelos: []tipos.Manifiesto{bueno}}
+		for _, m := range ms {
+			if u := m.abrir(t); fija {
+				b.Fijas = append(b.Fijas, u)
+			} else {
+				b.DeRed = append(b.DeRed, u)
+			}
+		}
+		l, _, err := b.Buscar(t.Context())
+		if err != nil {
+			return "", err
+		}
+		return l[0].Nombre, nil
+	}
+	if c, err := buscar(mia, false, mesa("la de la otra", suya, 9), mesa("la mía", strings.ToLower(mia), 1)); c != "la mía" || err != nil {
+		t.Errorf("entra en «%s»: %v", c, err)
+	}
+	if c, err := buscar(mia, false, mesa("una de antes", "", 1)); c != "una de antes" || err != nil {
+		t.Errorf("una que no dice de qué red es: «%s», %v", c, err)
+	}
+	if c, err := buscar(mia, false, mesa("la de la otra", suya, 9)); err == nil {
+		t.Errorf("sin ninguna de la suya entra en «%s»", c)
+	}
+	var a *Averia
+	if _, err := buscar(mia, true, mesa("la de la otra", suya, 9)); !errors.As(err, &a) || !strings.Contains(a.Texto, "de otra red") {
+		t.Errorf("si la mesa la ha dicho la persona, hay que decirle por qué no: %v", err)
+	}
+	if c, err := buscar("", false, mesa("la de la otra", suya, 9)); c == "" || err != nil {
+		t.Errorf("sin saber su red no se puede mirar: %v", err)
 	}
 }
 
@@ -588,6 +652,9 @@ func TestNoVaNadaQueSobre(t *testing.T) {
 	total := 0
 	for n, b := range codigoDentro() {
 		total += len(b)
+		if n == "mejora/banco/instantaneas/frases.jsonl" { // de ahí salen las preguntas en español que lleva el examen de cada semana
+			continue
+		}
 		if strings.Contains(n, "/pruebas/") || strings.HasSuffix(n, ".jsonl") || len(b) > 200<<10 {
 			t.Errorf("%s (%d KB) no hace falta para enseñar", n, len(b)>>10)
 		}
@@ -981,5 +1048,12 @@ func TestNoDiceQueBajaLoQueYaEsta(t *testing.T) {
 	x.avance(10, 10)
 	if e := x.Estado(); e.Fase != Comprobando {
 		t.Errorf("ya está todo, y dice «%s»", Frase(e))
+	}
+}
+
+// Al cambiar de semana las mesas callan un momento, y la carrera nueva sale enseguida: quien enseña no puede quedarse mucho rato sin mirar.
+func TestTrasUnFalloMiraCadaMinutoPorLoMenos(t *testing.T) {
+	if m := max(slices.Max(esperas), cadaBusqueda); m > time.Minute {
+		t.Errorf("espera %s", m)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -30,8 +31,9 @@ const (
 	PorTanda = 3
 	// Minimo de exámenes para que haya nota: con uno solo mandaría una persona.
 	Minimo = 2
-	// maxOrden es hasta dónde llega el sorteo.
-	maxOrden = 30
+	// maxOrden es hasta dónde llega el sorteo. El de una aspirante acaba antes, y hacen falta los tres exámenes siempre: puede que casi nadie tenga sitio para su modelo y, bajando y bajando, acabaría
+	// examinándola solo la gente de quien la propuso. Con el 5 % del trabajo de la semana decidiría 72 notas de cada 100; así, 2 (spec/PROTOCOLO.md, 5.3).
+	maxOrden, ordenDeElla = 30, 12
 	// diasAbrir son los DIA que se esperan, acabada la semana, antes de fijar qué se examina: lo que tarda de sobra en llegar a todos el final de la carrera.
 	diasAbrir = 1
 	// diasTanda son los DIA que tienen los que tocan antes de llamar a otros tres, y segundosTanda lo que se les da como poco si en esta red hay sitio.
@@ -51,8 +53,28 @@ type Encargo struct {
 	Antes     string `json:"antes,omitempty"` // sha256 de lo aprendido que usaba la red; vacío = el modelo tal como lo dejó quien lo hizo
 	Despues   string `json:"despues"`         // y de lo que había aprendido la carrera
 	Ronda     uint64 `json:"ronda"`           // la de drand de la que salen las preguntas y el sorteo
-	Preguntas int    `json:"preguntas"`
+	Preguntas int    `json:"preguntas"`       // de lo que se practica: dicen cuánto mejora
+	Fuera     int    `json:"fuera,omitempty"` // y de lo que no se practica nunca, detrás: dicen si empeora en lo demás
+	Ia        string `json:"ia,omitempty"`    // la IA de la red esa semana, si fue una aspirante (interno/aspirantes): su sha256; vacío, la de siempre
+	// Tareas es lo que ha practicado esa semana la carrera de la red, si no es lo de siempre de esa IA: {"tarea":[niveles],…}. De ahí salen las preguntas.
+	Tareas string `json:"tareas,omitempty"`
+	// El examen de una aspirante es otro encargo, con las mismas preguntas. Entonces la carrera, lo de antes, que es de lo que partió, y lo de después son de ella.
+	Aspirante string `json:"aspirante,omitempty"`
+	SusTareas string `json:"sus_tareas,omitempty"` // lo que ha practicado su carrera, si no es lo que dice su fichero
+	Suyas     int    `json:"suyas,omitempty"`      // preguntas de lo que practica ella y la IA de la red no
+	Usa       string `json:"usa,omitempty"`        // lo aprendido que usa la IA de la red; vacío = el modelo tal como lo dejó quien lo hizo
+	DeLaRed   string `json:"de_la_red,omitempty"`  // y lo que ha aprendido su carrera esa semana, si es otra cosa
+	PartidaEs string `json:"partida_es,omitempty"` // si aquello de lo que partió la aspirante es lo mismo que contesta otra, cuál: «red» o «carrera». No se contesta dos veces
+	// Si partió de algo ya aprendido, contesta también su modelo tal como es: si no, bastaría con partir de algo estropeado para mejorar mucho. Es «red» si ya lo contesta la IA de la red.
+	FabricaEs string `json:"fabrica_es,omitempty"`
+	Respaldo  int64  `json:"respaldo,omitempty"` // el de su carrera (interno/asiento): no se examina, pasa a la nota
 }
+
+// ConFabrica dice si contesta aparte el modelo de la aspirante tal como es.
+func (e Encargo) ConFabrica() bool { return e.Aspirante != "" && e.Antes != "" && e.FabricaEs == "" }
+
+// Total de preguntas que hay que contestar.
+func (e Encargo) Total() int { return e.Preguntas + e.Suyas + e.Fuera }
 
 // Fichero son los bytes exactos de un encargo: solo hay una forma de escribir cada uno.
 func (e Encargo) Fichero() []byte {
@@ -75,10 +97,92 @@ func LeerEncargo(b []byte) (e Encargo, err error) {
 
 func (e Encargo) vale() error {
 	if e.V != 1 || !enlace.EsDir(e.Red) || !enlace.EsID(e.Carrera) || !enlace.EsID(e.Apunte) || !enlace.EsID(e.Huella) || e.Antes != "" && !enlace.EsID(e.Antes) || !enlace.EsID(e.Despues) || e.Ronda < 1 ||
-		e.Preguntas < 1 || e.Preguntas > perfil.MaxPreguntas {
+		e.Preguntas < 1 || e.Preguntas > perfil.MaxPreguntas || e.Fuera < 0 || e.Fuera > perfil.MaxPreguntas || e.Suyas < 0 || e.Suyas > e.Preguntas || e.Ia != "" && !enlace.EsID(e.Ia) {
 		return errors.New("al encargo del examen le falta algo o lleva un número imposible")
 	}
+	if !esLista(e.Tareas) || !esLista(e.SusTareas) {
+		return errors.New("el encargo del examen no dice bien qué se practicaba")
+	}
+	si := func(x string) bool { return x == "" || enlace.EsID(x) }
+	if e.Aspirante == "" && (e.Suyas > 0 || e.Respaldo != 0 || e.SusTareas+e.Usa+e.DeLaRed+e.PartidaEs+e.FabricaEs != "") || e.Respaldo < 0 || !si(e.Aspirante) || !si(e.Usa) || !si(e.DeLaRed) || e.PartidaEs != "" && e.PartidaEs != "red" && (e.PartidaEs != "carrera" || e.DeLaRed == "") ||
+		e.FabricaEs != "" && (e.FabricaEs != "red" || e.Antes == "" || e.Usa != "") {
+		return errors.New("el encargo del examen no dice bien de qué aspirante es, o con qué se compara")
+	}
 	return nil
+}
+
+// esLista dice si es una lista de tareas escrita en la única forma en que vale, o vacía.
+func esLista(s string) bool {
+	var t map[string][]int
+	if s == "" {
+		return true
+	}
+	if len(s) > maxLista || json.Unmarshal([]byte(s), &t) != nil || len(t) == 0 {
+		return false
+	}
+	b, _ := json.Marshal(t)
+	return string(b) == s
+}
+
+// maxLista es de sobra para todas las tareas que hay, con sus niveles.
+const maxLista = 6 << 10
+
+// Practica son los niveles de cada tarea, de como van escritos en un encargo.
+func Practica(s string) (t map[string][]int) {
+	json.Unmarshal([]byte(s), &t)
+	return t
+}
+
+// Suyas dice cuántas preguntas se le hacen a una aspirante de lo que practica ella y la IA de la red no: las mismas por tarea que de lo que practica la red, y en total no más. Son los niveles de cada tarea.
+func Suyas(preguntas int, ella, red map[string][]int) int {
+	n := 0
+	for t, niveles := range ella {
+		if slices.ContainsFunc(niveles, func(k int) bool { return !slices.Contains(red[t], k) }) {
+			n++
+		}
+	}
+	return min((2*preguntas*n+len(red))/(2*max(len(red), 1)), preguntas) // al más cercano
+}
+
+// Llamados son cuántos del sorteo tienen que contestar este a una hora. Los de una aspirante, el doble cada vez: hará falta quien tenga sitio para otro modelo. Valen igual los tres primeros.
+func (e Encargo) Llamados(p Plazos, ahora int64) int {
+	if e.Aspirante != "" {
+		return min(2*p.Llamados(ahora), ordenDeElla)
+	}
+	return p.Llamados(ahora)
+}
+
+// Minimo de exámenes para que este tenga nota.
+func (e Encargo) Minimo() int {
+	if e.Aspirante != "" {
+		return PorTanda
+	}
+	return Minimo
+}
+
+// Papeletas con las que se sortea quién examina a una aspirante: lo que ha enseñado cada cuenta esa semana a la IA de la red más lo que dice la historia de enseñar. Solo con lo primero, si la gente se va a
+// enseñar a una aspirante que gusta, los pocos que queden examinarían a todas.
+func Papeletas(esaSemana, historia map[common.Address]int64) map[common.Address]int64 {
+	l := maps.Clone(historia)
+	if l == nil {
+		l = map[common.Address]int64{}
+	}
+	for c, n := range esaSemana {
+		l[c] += n
+	}
+	return l
+}
+
+// Poca dice si a la IA de la red se le enseñó esa semana menos de la cuarta parte que en la historia. Con la gente enseñando a una aspirante, los pocos que queden podrían examinarse a sí mismos: esa nota paga,
+// pero no basta para que la red cambie sola lo que usa. En la historia está también lo que se enseñó a la aspirante que cobra: sin eso, a las quince semanas los que quedan ya no parecerían pocos.
+func Poca(esaSemana, historia map[common.Address]int64) bool {
+	suma := func(m map[common.Address]int64) (n float64) {
+		for _, x := range m {
+			n += float64(x)
+		}
+		return n
+	}
+	return 4*suma(esaSemana) < suma(historia)
 }
 
 // Plazos del examen de una semana, en segundos Unix.
@@ -124,8 +228,12 @@ func Orden(az [32]byte, e Encargo, unidades map[common.Address]int64) []common.A
 		}
 	}
 	slices.SortFunc(l, func(a, b puesto) int { return cmp.Or(cmp.Compare(a.k, b.k), bytes.Compare(a.c[:], b.c[:])) })
-	r := make([]common.Address, 0, min(len(l), maxOrden))
-	for _, x := range l[:min(len(l), maxOrden)] {
+	n := maxOrden
+	if e.Aspirante != "" {
+		n = ordenDeElla
+	}
+	r := make([]common.Address, 0, min(len(l), n))
+	for _, x := range l[:min(len(l), n)] {
 		r = append(r, x.c)
 	}
 	return r

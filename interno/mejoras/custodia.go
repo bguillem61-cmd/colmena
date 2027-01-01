@@ -61,6 +61,10 @@ type ConfigCustodia struct {
 	Nota       func(ctx context.Context) (*notas.Aprobada, error)
 	// Notas son las aprobadas de las semanas que todavía se miran, de la más nueva a la más vieja, se tenga o no su fichero. Las anunciadas las ve ella.
 	Notas func(ctx context.Context) ([]Donde, error)
+	// Examinan son los ficheros de los exámenes abiertos, por su sha256. Esos no se borran aunque no quepa todo: lo que aprende una aspirante lo pone cualquiera, y con mucha basura se iría lo de las demás.
+	Examinan func() []string
+	// Partidas es lo que ya sabían al empezar las aspirantes que se examinan, por su sha256, y dónde dice cada una que está lo suyo. Quien contesta lo necesita, y quien lo publicó puede quitarlo antes de que acabe el plazo.
+	Partidas func() map[string][]string
 	// De dónde se saca además lo aprendido: las mesas que se conocen y los ficheros, por su sha256, que han dejado las mesas de este mismo servidor.
 	Mesas   func(ctx context.Context) []string
 	Finales func(ctx context.Context) map[string]string
@@ -111,8 +115,8 @@ type pieza struct {
 func (p pieza) es() string { return p.sabe + p.motor }
 
 const (
-	// maxDisco es lo que ocupan como mucho todas juntas. Con el modelo grande, cada una son 116 MB: caben las de cuatro meses.
-	maxDisco  = 2 << 30
+	// maxDisco es lo que ocupan como mucho todas juntas. Con el modelo grande, cada una son 116 MB, y con tres aspirantes son cuatro por semana: caben las de cuarenta DIA, con sus exámenes.
+	maxDisco  = 4 << 30
 	maxAvisos = 3  // vigencias en su aviso que se guardan a la vez
 	diasDeMas = 40 // DIA que se guarda lo que ya no hace falta: lo que tarda de sobra una nota en aprobarse
 	extSabe   = ".safetensors"
@@ -213,7 +217,7 @@ func (q *Custodia) Vuelta(ctx context.Context) error {
 		delete(siguen, p.sabe) // ahora, las que caben
 	}
 	for _, p := range quiero {
-		if ocupan += 3 * max(p.bytes, 1<<20); ocupan > maxDisco && piezas >= 2 { // siempre caben dos
+		if ocupan += 3 * max(p.bytes, 1<<20); ocupan > maxDisco/2 && piezas >= 2 { // siempre caben dos; y la otra mitad, para lo que se examina
 			break
 		}
 		piezas++
@@ -222,7 +226,27 @@ func (q *Custodia) Vuelta(ctx context.Context) error {
 			fallos = append(fallos, err)
 		}
 	}
+	if q.c.Partidas != nil {
+		for sha, sitios := range q.c.Partidas() {
+			if siguen[sha] = true; q.hay(sha) || ctx.Err() != nil {
+				continue
+			}
+			x := os.MkdirAll(q.c.Dir, 0o700)
+			if x == nil {
+				x = q.bajar(ctx, append(q.enPuertas(sha), sitios...), sha, q.ruta(sha, extSabe))
+			}
+			if x == nil {
+				q.ofrecer(sha, extSabe)
+			}
+			q.decir(sha, "no consigo lo que ya sabía al empezar una aspirante que se examina", x)
+		}
+	}
 	if err == nil {
+		if q.c.Examinan != nil {
+			for _, sha := range q.c.Examinan() {
+				siguen[sha] = true
+			}
+		}
 		fallos = append(fallos, q.limpiar(siguen))
 	}
 	return errors.Join(fallos...)
@@ -430,12 +454,13 @@ func notaDeAccion(red perfil.Red, a cadena.Accion, ahora int64) (d Donde, es boo
 	return d, es
 }
 
-// NotaDeAccion dice además de cuál.
+// NotaDeAccion dice además de qué semana. De cuál es, si no es de la IA de la red, lo dice su dirección (notas.AspiranteDe).
 func NotaDeAccion(red perfil.Red, a cadena.Accion, ahora int64) (d Donde, semana uint32, es bool) {
 	clave, d, ok := aprueba(red, a)
+	aspirante := notas.AspiranteDe(d.Direccion)
 	hoy := max(ahora-red.Contratos.Genesis, 0) / red.Perfil.Epoca()
 	for e := hoy; ok && e >= 0 && e > hoy-SemanasDeNota; e-- {
-		if clave == notas.Clave(uint32(e)) {
+		if clave == notas.ClaveDe(aspirante, uint32(e)) {
 			return d, uint32(e), true
 		}
 	}
@@ -623,18 +648,20 @@ func (q *Custodia) bajar(ctx context.Context, sitios []string, sha, destino stri
 	return escribir(destino, b)
 }
 
-// limpiar borra lo que lleva un tiempo sin hacer falta, y antes si no cabe todo. Se espera por si solo es que ahora no se consigue saber.
+// limpiar borra lo que lleva un tiempo sin hacer falta, y antes si no cabe todo: primero lo más viejo. Lo que se examina ahora es lo último que llega y todas las puertas tienen lo mismo: borrando por el nombre
+// desaparecería de todas a la vez. Se espera por si solo es que ahora no se consigue saber.
 func (q *Custodia) limpiar(siguen map[string]bool) error {
 	l, err := os.ReadDir(q.c.Dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	fallos, ocupan := []error{err}, int64(0)
+	fallos, ocupan, cuando := []error{err}, int64(0), map[string]time.Time{}
 	for _, x := range l {
 		if i, err := x.Info(); err == nil {
-			ocupan += i.Size()
+			ocupan, cuando[x.Name()] = ocupan+i.Size(), i.ModTime()
 		}
 	}
+	slices.SortStableFunc(l, func(a, b os.DirEntry) int { return cuando[a.Name()].Compare(cuando[b.Name()]) })
 	for _, x := range l {
 		sha, _, _ := strings.Cut(x.Name(), ".")
 		i, err := x.Info()

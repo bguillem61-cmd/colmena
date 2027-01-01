@@ -10,8 +10,11 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
+
+	"colmena/interno/certificado"
 
 	"github.com/caddyserver/certmagic"
 	"go.uber.org/zap"
@@ -26,6 +29,8 @@ type ConfigTLS struct {
 	HTTPS    string   // ":443"
 	HTTP     string   // ":80"
 	Registro *slog.Logger
+	// Avisa recibe lo que le pasa al certificado de un nombre mientras falte, y vacío cuando ya lo hay; nil = solo al registro.
+	Avisa func(nombre, texto string)
 }
 
 // EscucharTLS abre los puertos y se ocupa de los certificados. Son dos independientes: si falla el de la
@@ -119,10 +124,30 @@ func certificados(ctx context.Context, c ConfigTLS) (*tls.Config, func(http.Hand
 			c.Registro.Warn("no se puede pedir el certificado de la dirección; siguen los nombres", "error", err)
 		}
 	}
+	vigila := func(k *certmagic.Config, n string) {
+		certificado.Vigilar(ctx, cache, k, n, func(texto string) {
+			if c.Avisa != nil {
+				c.Avisa(n, texto)
+			} else if c.Registro != nil && texto != "" {
+				c.Registro.Warn(texto)
+			}
+		})
+	}
+	todos := slices.Clone(nombres)
+	for _, n := range nombres {
+		go vigila(normal, n)
+	}
+	if c.IP != "" {
+		todos = append(todos, c.IP)
+		go vigila(corto, c.IP)
+	}
 	tc := normal.TLSConfig()
 	tc.NextProtos = append([]string{"h2", "http/1.1"}, tc.NextProtos...)
 	tc.MinVersion = tls.VersionTLS12
 	reto := func(h http.Handler) http.Handler {
+		h = certificado.AlPrincipio(func() bool {
+			return slices.ContainsFunc(todos, func(n string) bool { return certificado.Vale(cache, n) })
+		}, h)
 		for _, a := range acmes {
 			h = a.HTTPChallengeHandler(h)
 		}

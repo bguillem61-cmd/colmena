@@ -13,6 +13,7 @@ import relevistas as rv
 from enjambre import cadena as ca
 from enjambre import cuentas as cu
 from enjambre import equipo as eq
+from enjambre import equipo_cuenta as ec
 from enjambre import hechos
 from enjambre import mesas as me
 from enjambre import paquetes as pq
@@ -415,6 +416,24 @@ class SeLoCalla(rl.MesaRelevo):
         return super().escribir(ruta, q, nombre, cuerpo)
 
 
+class Recuerda(rl.MesaRelevo):
+    """Una mesa normal, que además recuerda si ha tomado el mando: al cederlo, eso se borra de sus registros."""
+    tomo = False
+
+    def _tomar(self, *a):
+        super()._tomar(*a)
+        self.tomo = True
+
+
+class ConVales(ec.EquipoCuenta):
+    """Un equipo normal, que además recuerda qué mesa le firmó los huecos de cada aporte."""
+
+    def firmar(self, x):
+        y = super().firmar(x)
+        self.dio = getattr(self, "dio", {}) | {y["id"]: "" if y["vale"] == "propio" else cu.abrir(y["vale"], "enjambre/reparto")[1]}
+        return y
+
+
 @pytest.mark.parametrize("clase", [Esconde, Cambia, Favorece, SeLoCalla])
 def test_mesa_que_hace_trampas(sitio, clase):
     """Se la descubre, se la releva y lo que tocó no queda: los demás siguen desde el último paso bueno y el aporte escondido entra."""
@@ -424,8 +443,8 @@ def test_mesa_que_hace_trampas(sitio, clase):
     a.apagar()
     a = sitio.mesa(sitio.carpeta, sitio.cuenta, clase=clase)
     kb, kc = cu.Cuenta.nueva(), cu.Cuenta.nueva()
-    b, c = sitio.mesa("b", kb, [a]), sitio.mesa("c", kc, [a])
-    es = sitio.equipos(a, 4, [kb, kc])
+    b, c = sitio.mesa("b", kb, [a], clase=Recuerda), sitio.mesa("c", kc, [a], clase=Recuerda)
+    es = sitio.equipos(a, 4, [kb, kc], clase=ConVales)
     a.mesa.a_quien = es[2].cuenta.dir
     hasta(lambda: b.mesa.cad.mandato and c.mesa.cad.mandato, "el relevo", 90)
     acaban(es)
@@ -436,7 +455,10 @@ def test_mesa_que_hace_trampas(sitio, clase):
     assert relevo.c["motivo"] == {Esconde: "esconde lo que recibe", SeLoCalla: "no admite lo que se le lleva, y la cadena no da ningún motivo"}.get(clase, "un paso no cuadra")
     # Hasta que cada equipo sabe que la mesa hace trampas, sigue trabajando con lo que publica: lo de esos pasos no vale en la rama buena. Lo de antes no se pierde.
     antes = {l["id"] for e in es for l in map(json.loads, (e.linea.trabajo / "mis-aportes.jsonl").read_text().splitlines()) if l["que"] == "hecho" and l["paso"] < relevo.c["paso"]}
-    assert not {i: x for i, x in de_los_vivos(es, cad).items() if i in antes}
+    # Si la tramposa cierra un paso en mitad de la votación, los equipos votan otra vez, y pueden tomar el mando las dos casi a la vez. Se queda una. Lo hecho con huecos que firmó la otra en ese rato se pierde: eso puede
+    # faltar, y nada más.
+    dio, cedio = {i: q for e in es for i, q in getattr(e.e, "dio", {}).items()}, {m.mesa.cuenta.dir for m in (b, c) if m.mesa.tomo} - {e.quien for e in cad.es if e.tipo == "relevo"}
+    assert not {i: x for i, x in de_los_vivos(es, cad).items() if i in antes and not (x == "esos huecos no se los dio la mesa" and dio[i] in cedio)}
     assert cad.manda in (kb.dir, kc.dir) and all(e.quien != sitio.cuenta.dir for e in cad.es[cad.es.index(relevo):])
     if clase in (Cambia, Favorece):  # el paso torcido no está en la cadena buena
         assert not set(b.mesa.malos) & {e.id for e in cad.es}
@@ -477,6 +499,30 @@ def test_un_tramposo_queda_fuera_en_todas_las_mesas(sitio):
     d = todas_iguales([a, b])
     assert set(d["fuera"]) == {malo.cuenta.dir} and not de_los_vivos(es, a.mesa.cad)
     assert any(json.loads(l)["que"] == "deshecho" for l in (b.mesa.dir / "sucesos.jsonl").read_text().splitlines())
+
+
+def test_quien_llega_el_primero_no_dice_lo_que_es_normal(sitio):
+    """Uno que se lo inventa todo entra antes que nadie, con números mil veces más pequeños que los de verdad. Lo de los honrados que llegan después cuenta desde su primer aporte, y a él se le echa. Pasó en una
+    red de verdad: lo suyo entraba, y lo de los demás, no."""
+    a = sitio.crear(pasos_max=24, repasar=0.5)
+    b = sitio.mesa("b", de=[a])
+    malo, = sitio.equipos(a, 1, mentira=0.001)
+    hasta(lambda: a.mesa.paso >= 4, "unos pasos con lo suyo nada más")
+    es = sitio.equipos(a, 2, ruido=0.02)
+    acaban(es)
+    d = todas_iguales([a, b])
+    suyos = {e.cuenta.dir: [x["factor"] for y in a.mesa.cad.es for x in y.c.get("aportes", ()) if x["cuenta"] == e.cuenta.dir] for e in es}
+    assert all(len(l) >= 3 and min(l) > 0.9 for l in suyos.values()), suyos
+    assert set(d["fuera"]) == {malo.cuenta.dir}
+
+
+def test_uno_enorme_se_recorta_aunque_nadie_este_comprobado(sitio):
+    """Mientras no se sabe de quién fiarse no se tira nada, pero uno con números enormes no se lleva el paso."""
+    a = sitio.crear(pasos_max=6, repasar=0.0)  # nadie repasa a nadie
+    es = [*sitio.equipos(a, 3), *sitio.equipos(a, 1, mentira=1000.0)]
+    acaban(es)
+    xs = [(x["cuenta"] == es[3].cuenta.dir, x["factor"]) for y in a.mesa.cad.es for x in y.c.get("aportes", ()) if len({z["cuenta"] for z in y.c["aportes"]}) >= 3]
+    assert any(s for s, _ in xs) and all((0 < f < 0.1) if s else f == 1 for s, f in xs), xs
 
 
 # --- La red partida, avalanchas y ramas inventadas ---

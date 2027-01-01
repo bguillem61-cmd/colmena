@@ -65,6 +65,8 @@ type Config struct {
 	SinAnterior bool
 	// DeLaSemana da la nota aprobada de una semana, o nil. nil = se pregunta cada vez a la cadena.
 	DeLaSemana func(ctx context.Context, semana uint32) (*notas.Aprobada, error)
+	// DeAspirantes da las aprobadas de las aspirantes en una semana, por orden de su nombre. nil = se buscan cada vez en la cadena.
+	DeAspirantes func(ctx context.Context, semana uint32) ([]notas.Aprobada, error)
 	// Mejora consigue lo aprendido que nombra una ficha y mira que el fichero del motor sea, byte a byte, el que sale de ahí. Da su huella. nil = se baja cada vez.
 	Mejora func(ctx context.Context, nuevo, antes tipos.Manifiesto) (huella string, err error)
 	// Paso dice qué había aprendido una carrera al cerrar un paso. nil = no se mira.
@@ -72,6 +74,8 @@ type Config struct {
 	// Solo: no lo ha permitido ninguna persona. Entonces de una mejora se exige todo: también que este puesto tenga comprobados los registros de su carrera y que no
 	// cambie nada más.
 	Solo bool
+	// Anunciada es cuándo se anunció lo que se mira, si ya lo está. Entonces se juzga con las notas que había a esa hora: mientras corre el aviso siempre se aprueba alguna más. 0 = todavía no se ha anunciado.
+	Anunciada int64
 	// Paradas son las vigencias que ya vetaron tres puestos. Lo que sumaban al modelo no se vuelve a firmar con Solo, ni lo que se aprendió partiendo de ello: si alguien lo paró, que lo
 	// permita alguien.
 	Paradas []Vigencia
@@ -86,6 +90,10 @@ type Config struct {
 	// NotaSola mira, además, si la nota que nadie ha permitido es la que le toca a esa semana según la regla: qué se examina, quién podía hacerlo y que no falte ningún examen que se conociera aquí.
 	// ahora es cuando se propone; con ya, está anunciada desde entonces. nil = este programa no lo sabe, y no firma ninguna.
 	NotaSola func(ctx context.Context, n notas.Nota, a Accion, ahora int64, ya bool) error
+	// NoPuede dice por qué este puesto no va a poder comprobar una nota: no le caben los registros de su carrera. Entonces ni la firma ni la para: lo deciden los que sí pueden. nil = siempre puede.
+	NoPuede func(n notas.Nota) error
+	// Basta dice por qué la nota que sacó una semana la IA de la red no basta para que cambie sola lo que usa (ErrPocaGente), o nil. Se mira solo con Solo. nil = basta siempre.
+	Basta func(ctx context.Context, semana uint32) error
 	// NoFirma se llama cuando este puesto no puede firmar algo que tiene permitido, y otra vez si cambia el motivo. que lo describe para una persona. Puede faltar.
 	NoFirma func(id, que string, porque error)
 	// AunqueNoCumpla: la persona que lleva el puesto sabe que esa mejora no cumple lo que se les pide, y la quiere igual. Lo demás se comprueba.
@@ -436,7 +444,11 @@ func revisarVigencia(ctx context.Context, con Config, a Vigencia, caduca int64) 
 		return nil
 	}
 	// Con la fecha lejos no se podría cambiar nada hasta entonces.
-	if tope := l.TurnoDesde(l.Inicio(l.PrimerTurno(caduca)) + diasDeSobra*con.Red.Perfil.Dia); con.Solo && v.Desde > tope {
+	tope := l.TurnoDesde(l.Inicio(l.PrimerTurno(caduca)) + diasDeSobra*con.Red.Perfil.Dia)
+	if l.IA(v) != l.IA(l.Ultima()) { // a otra IA solo se pasa al empezar una semana
+		tope = l.PrimeroDeSemana(l.PrimerTurno(caduca))
+	}
+	if con.Solo && v.Desde > tope {
 		return fmt.Errorf("sin que lo pida nadie, tiene que empezar en cuanto se pueda: como muy tarde, en el turno %d", tope)
 	}
 	return RevisarMejora(ctx, con, l, v, x[0].Manifiesto) // todos los trabajos de una vigencia usan el mismo modelo
@@ -455,7 +467,7 @@ func revisarNota(ctx context.Context, con Config, entera Accion, caduca, ahora i
 	case caduca+(cadena.DiasAviso+1)*red.Perfil.Dia > madura:
 		return fmt.Errorf("llega tarde: para contar tiene que estar aprobada antes del %s, y desde que se anuncia pasan %s", Fecha(madura), Dias(red.Perfil, cadena.DiasAviso))
 	}
-	if x, err := con.Cadena.Aprobado(ctx, notas.Clave(a.Semana)); err != nil {
+	if x, err := con.Cadena.Aprobado(ctx, notas.ClaveDe(a.Aspirante(), a.Semana)); err != nil {
 		return err
 	} else if x.Cuando != 0 {
 		return fmt.Errorf("la semana %d ya tiene nota, y solo puede haber una", a.Semana)
@@ -483,6 +495,8 @@ func repetirla(ctx context.Context, con Config, a Nota) (n notas.Nota, err error
 		return n, err
 	case n.Red != strings.ToLower(con.Red.Contratos.Liquidador) || n.Semana != a.Semana:
 		return n, errors.New("esa nota es de otra red o de otra semana")
+	case n.Aspirante != a.Aspirante():
+		return n, errors.New("esa nota es de otra IA: su dirección tiene que decir de qué aspirante es")
 	case con.Nota == nil:
 		return n, errors.New("este programa no puede repetir la cuenta de una nota: para eso hace falta el de un servidor con puestos")
 	}
@@ -505,7 +519,7 @@ func (a aunNo) Unwrap() error { return a.error }
 // AunNo marca un error de esos.
 func AunNo(err error) error { return aunNo{err} }
 
-// NotaDeAccion dice de qué semana es la nota que aprobaría una acción del Fondo, entre las que se pueden aprobar ahora.
+// NotaDeAccion dice de qué semana y de cuál es la nota que aprobaría una acción del Fondo, entre las que se pueden aprobar ahora.
 func NotaDeAccion(red perfil.Red, a cadena.Accion, ahora int64) (n Nota, es bool) {
 	d, semana, es := mejoras.NotaDeAccion(red, a, ahora)
 	return Nota{semana, d.Sha256, d.Direccion}, es
@@ -610,7 +624,10 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 	}
 	for _, a := range d.Solas {
 		c, id, err := a.ParaElContrato(m.c.Red)
-		if k := Texto(id); err != nil || a.Vigencia == nil && a.Nota == nil || conocidas[k] || ahora > c.Caduca || d.veta(k) || slices.ContainsFunc(anunciadas, func(x cadena.Anuncio) bool { return x.ID == id }) || !m.toca(k) {
+		// Con otra anunciada sobre lo mismo no la podría firmar: que no se apunte, o sale en la lista de decisiones como si le faltaran firmas.
+		if k := Texto(id); err != nil || a.Vigencia == nil && a.Nota == nil || conocidas[k] || ahora > c.Caduca || d.veta(k) || slices.ContainsFunc(anunciadas, func(x cadena.Anuncio) bool {
+			return x.ID == id || x.EnPie(ahora, m.c.Red.Perfil.Dia) && mismoTema(x.Accion, c)
+		}) || !m.toca(k) {
 			continue
 		}
 		_, err = m.firmar(ctx, solo, a)
@@ -625,15 +642,19 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 		if d.MejorasSolas && !conocidas[k] && x.Firma == "" && !m.cumplen[k] {
 			// La han anunciado otros puestos y nadie de aquí la ha visto antes. Si es una mejora que lo cumple todo, no hay nada que vetar.
 			if n, donde, es := mejoras.DeAccion(m.c.Red, a.Accion); es {
-				m.cumplen[k] = revisarVigencia(ctx, solo, Vigencia{n, donde.Sha256, donde.Direccion}, a.Caduca) == nil
+				con := solo
+				con.Anunciada = a.Cuando - cadena.DiasAviso*m.c.Red.Perfil.Dia
+				m.cumplen[k] = revisarVigencia(ctx, con, Vigencia{n, donde.Sha256, donde.Direccion}, a.Caduca) == nil
 			}
 		}
-		aun := false
+		aun, nunca := false, error(nil)
 		if d.NotasSolas && solo.NotaSola != nil && !conocidas[k] && x.Firma == "" && !m.cumplen[k] {
 			if q, es := NotaDeAccion(m.c.Red, a.Accion, ahora); es { // lo mismo con la nota de una semana
 				n, err := repetirla(ctx, solo, q)
-				if err == nil {
-					err = solo.NotaSola(ctx, n, Accion{Nota: &q}, a.Cuando-cadena.DiasAviso*m.c.Red.Perfil.Dia, true)
+				if err == nil { // si la cuenta no sale es falsa, y para saberlo no hacen falta los registros de su carrera
+					if err = solo.NotaSola(ctx, n, Accion{Nota: &q}, a.Cuando-cadena.DiasAviso*m.c.Red.Perfil.Dia, true); err != nil && solo.NoPuede != nil {
+						nunca = solo.NoPuede(n)
+					}
 				}
 				m.cumplen[k], aun = err == nil, errors.Is(err, ErrAunNo)
 			}
@@ -643,6 +664,10 @@ func (m *Mesa) Vuelta(ctx context.Context, d Decisiones, vetar bool) (r Repaso, 
 			if a.Estado(ahora, m.c.Red.Perfil.Dia) == cadena.AccionLista {
 				r.Listas = append(r.Listas, a.Accion)
 			}
+			continue
+		}
+		if nunca != nil && x.Veto == "" && !d.veta(k) {
+			r.Avisos = append(r.Avisos, fmt.Sprintf("hay anunciada una nota que este puesto no puede comprobar, así que ni la firma ni la para: %v. %s", nunca, Describir(m.c.Red, a.Accion)))
 			continue
 		}
 		espera := m.esperaVeto(a, ahora)

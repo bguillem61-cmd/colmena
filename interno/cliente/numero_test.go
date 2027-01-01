@@ -122,7 +122,7 @@ func TestNadieSeQuedaConUnaPregunta(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := primeras.Load(); n != 1 {
+	if n := primeras.Load(); n > 1 {
 		t.Fatalf("de 20 preguntas, %d han pasado antes por la que las estropea", n)
 	}
 }

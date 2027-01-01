@@ -99,6 +99,11 @@ func (a *Asiento) Repasos(ctx context.Context, turno uint64, nodo common.Address
 	if !sabida { // no es una avería: con un 503 las puertas darían el puesto por caído y dejarían de llevarle recibos
 		return nil, no(http.StatusTooEarly, "sin_historia", "Todavía no se sabe a quién le toca repasar: falta cerrar unas cuentas anteriores.").en(30 * time.Second)
 	}
+	// De los turnos de los que ya no se admite ningún repaso, nada. Para saber a quién le tocaba uno hay que mirar todos los trabajos de ese turno, y solo se recuerdan los últimos: con preguntar por turnos viejos, distintos
+	// cada vez, un solo ordenador tenía ocupados a los nueve puestos.
+	if a.ahora().Unix() > a.r.LimiteDictamen(turno) {
+		return []Repaso{}, nil
+	}
 	l, err := a.tocaA(ctx, turno, az, nodo, h)
 	if err != nil {
 		return nil, a.averiado(err)
@@ -122,6 +127,14 @@ func (a *Asiento) Repasos(ctx context.Context, turno uint64, nodo common.Address
 		r = append(r, Repaso{Recibo: s, J: x.j, A: x.a, Acuses: []tipos.Sobre{a.alm.acuse(g.O, *mio)}})
 	}
 	return r, nil
+}
+
+// sinAlta dice si un ordenador que pregunta no está de alta en un turno. Puede no saberlo: dos copias de una misma cartera son para la red el mismo ordenador, y al apagar una se despide por las dos.
+func (a *Asiento) sinAlta(nodo common.Address, turno uint64) bool {
+	a.altasMu.RLock()
+	defer a.altasMu.RUnlock()
+	o := a.altas.En(nodo, turno)
+	return o == nil || o.Alta.Huecos == 0
 }
 
 func (a *Asiento) tocaA(ctx context.Context, turno uint64, az [32]byte, nodo common.Address, ref *libro.Referencia) ([]toca, error) {

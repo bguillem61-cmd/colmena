@@ -7,6 +7,7 @@ import (
 	"crypto/ecdsa"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"sync"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/premios"
 	"colmena/interno/sobre"
 
@@ -31,6 +33,8 @@ type Carrera struct {
 
 	mu     sync.Mutex
 	manda  *ecdsa.PrivateKey
+	suya   mapa   // lo que llevan sus ajustes por enseñar a una IA de las que tienen nombre
+	abrio  string // el apunte con el que se abrió el paso de ahora
 	ids    []string
 	paso   int
 	numero int
@@ -43,8 +47,9 @@ type Carrera struct {
 type Aporte struct {
 	Quien  *ecdsa.PrivateKey
 	Fichas int
-	Por    *ecdsa.PrivateKey // quién lo repasa en el mismo apunte, y le cuadra; nil = nadie
-	Dice   int               // las fichas que apunta la mesa, si no son esas; solo en una carrera Tasada
+	Por    *ecdsa.PrivateKey      // quién lo repasa en el mismo apunte, y le cuadra; nil = nadie
+	Dice   int                    // las fichas que apunta la mesa, si no son esas; solo en una carrera Tasada
+	Firma  func(id string) string // la firma que lleva, si no es la suya para esta carrera
 }
 
 func debe[T any](x T, err error) T {
@@ -73,12 +78,56 @@ func Nueva(donde, nombre string, abre *ecdsa.PrivateKey, parteDe string) *Carrer
 	if parteDe != "" {
 		mas["parte_de"] = parteDe
 	}
-	return nueva(donde, nombre, abre, mas)
+	return nueva(donde, nombre, abre, mas, nil)
 }
 
 // Tras crea una que sigue a otra desde lo que esta tenía al acabar tantos pasos.
 func (c *Carrera) Tras(donde, nombre string, abre *ecdsa.PrivateKey, pasos int) *Carrera {
-	return nueva(donde, nombre, abre, mapa{"parte_de": sobre.ID([]byte("lo de " + c.ID)), "sigue_a": c.ID, "huella": c.huella(pasos)})
+	return c.tras(donde, nombre, abre, pasos, c.suya)
+}
+
+// TrasOtra es como Tras, pero dice que enseña a esa otra IA; nil, a la de siempre. No puede ser.
+func (c *Carrera) TrasOtra(ia *aspirantes.Aspirante, donde, nombre string, abre *ecdsa.PrivateKey, pasos int) *Carrera {
+	if ia == nil {
+		return c.tras(donde, nombre, abre, pasos, nil)
+	}
+	return c.tras(donde, nombre, abre, pasos, deIA(*ia))
+}
+
+func (c *Carrera) tras(donde, nombre string, abre *ecdsa.PrivateKey, pasos int, suya mapa) *Carrera {
+	return nueva(donde, nombre, abre, mapa{"parte_de": sobre.ID([]byte("lo de " + c.ID)), "sigue_a": c.ID, "huella": c.huella(pasos)}, suya)
+}
+
+// IA es una aspirante de mentira que vale, con un modelo inventado y la receta que sale de sus carreras.
+func IA(nombre string) aspirantes.Aspirante {
+	a, m := aspirantes.Dentro()[0], mapa{}
+	debe(0, json.Unmarshal([]byte(a.Manifiesto), &m))
+	modelo := m["modelo"].(mapa)
+	modelo["nombre"], modelo["sha256"], modelo["origen"], modelo["bytes"] = nombre, sobre.ID([]byte("los pesos de "+nombre)), "solo-pruebas", 1<<20
+	a.Nombre, a.Manifiesto = nombre, string(Linea(m))
+	conf, _, _ := ajustes("", debe(crypto.GenerateKey()), nil, deIA(a))
+	a.Receta = debe(premios.LeerConf(Linea(conf))).Receta
+	return a
+}
+
+func deIA(a aspirantes.Aspirante) mapa {
+	return mapa{"aspirante": a.ID(), "manifiesto": a.Manifiesto, "final": 3}
+}
+
+// SinAtar es como De, desde cero, pero en ella nadie firma lo suyo solo para esa carrera: como en las de antes de esa regla.
+func SinAtar(ia aspirantes.Aspirante, donde, nombre string, abre *ecdsa.PrivateKey) *Carrera {
+	suya := deIA(ia)
+	delete(suya, "final")
+	return nueva(donde, nombre, abre, mapa{}, suya)
+}
+
+// De crea una carrera que enseña a esa IA. parteDe, como en Nueva.
+func De(ia aspirantes.Aspirante, donde, nombre string, abre *ecdsa.PrivateKey, parteDe string) *Carrera {
+	mas := mapa{}
+	if parteDe != "" {
+		mas["parte_de"] = parteDe
+	}
+	return nueva(donde, nombre, abre, mas, deIA(ia))
 }
 
 func (c *Carrera) huella(pasos int) string {
@@ -87,21 +136,32 @@ func (c *Carrera) huella(pasos int) string {
 
 // Tasada crea una de las que dicen en cada apunte cuántas fichas enseña cada aporte.
 func Tasada(donde, nombre string, abre *ecdsa.PrivateKey) *Carrera {
-	c := nueva(donde, nombre, abre, mapa{"relevo": mapa{"primera": dir(abre), "desde": 1, "sin_repasar": 1}})
+	c := nueva(donde, nombre, abre, mapa{"relevo": mapa{"primera": dir(abre), "desde": 1, "sin_repasar": 1}}, nil)
 	c.tasada = true
 	return c
 }
 
-func nueva(donde, nombre string, abre *ecdsa.PrivateKey, mas mapa) *Carrera {
-	man, banco := []byte(`{"modelo":{}}`), []byte(`{"id":"ej-1"}`+"\n")
-	conf := mapa{"nombre": nombre, "azar": strings.Repeat("ab", 32), "banco": sobre.ID(banco), "manifiesto": sobre.ID(man), "ejercicios": 1, "origen": "pruebas", "carreras": []string{}, "extras": mapa{}, "formas": mapa{"a": []int{1}},
+// ajustes de una carrera, con su manifiesto y sus ejercicios. suya es lo que llevan por enseñar a una IA de las que tienen nombre; nil, a la de siempre.
+func ajustes(nombre string, abre *ecdsa.PrivateKey, mas, suya mapa) (conf mapa, man, banco []byte) {
+	man, banco = []byte(`{"modelo":{}}`), []byte(`{"id":"ej-1"}`+"\n")
+	conf = mapa{"nombre": nombre, "azar": strings.Repeat("ab", 32), "banco": sobre.ID(banco), "ejercicios": 1, "origen": "pruebas", "carreras": []string{}, "extras": mapa{}, "formas": mapa{"a": []int{1}},
 		"ajustes": mapa{"respuestas": 2, "max_fichas": 1 << 20, "minutos": 5, "repasar_cada": 1 << 40, "atraso": 3}, "relevo": mapa{"primera": dir(abre), "desde": 1}}
-	for k, v := range mas {
-		conf[k] = v
+	maps.Copy(conf, mas)
+	if suya != nil {
+		conf["aspirante"], man = suya["aspirante"], []byte(suya["manifiesto"].(string))
+		if n, hay := suya["final"]; hay { // cada equipo firma para esta carrera, como en las de verdad
+			conf["relevo"].(mapa)["final"] = n
+		}
 	}
-	id := sobre.ID(Linea(conf))
-	conf["id"] = id
-	c := &Carrera{ID: id, Dir: filepath.Join(donde, id), Conf: Linea(conf), manda: abre}
+	conf["manifiesto"] = sobre.ID(man)
+	conf["id"] = sobre.ID(Linea(conf))
+	return conf, man, banco
+}
+
+func nueva(donde, nombre string, abre *ecdsa.PrivateKey, mas, suya mapa) *Carrera {
+	conf, man, banco := ajustes(nombre, abre, mas, suya)
+	id := conf["id"].(string)
+	c := &Carrera{ID: id, Dir: filepath.Join(donde, id), Conf: Linea(conf), manda: abre, suya: suya}
 	if err := os.MkdirAll(filepath.Join(c.Dir, premios.DRespuestas), 0o755); err != nil {
 		panic(err)
 	}
@@ -117,7 +177,7 @@ func nueva(donde, nombre string, abre *ecdsa.PrivateKey, mas mapa) *Carrera {
 func (c *Carrera) Rama(donde string) *Carrera {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	r := &Carrera{ID: c.ID, Dir: filepath.Join(donde, c.ID), Conf: c.Conf, manda: c.manda, ids: slices.Clone(c.ids), paso: c.paso, numero: c.numero + 1000, ficha: c.ficha + 1_000_000, lineas: slices.Clone(c.lineas)}
+	r := &Carrera{ID: c.ID, Dir: filepath.Join(donde, c.ID), Conf: c.Conf, manda: c.manda, suya: c.suya, abrio: c.abrio, ids: slices.Clone(c.ids), paso: c.paso, numero: c.numero + 1000, ficha: c.ficha + 1_000_000, lineas: slices.Clone(c.lineas)}
 	if err := os.CopyFS(r.Dir, os.DirFS(c.Dir)); err != nil {
 		panic(err)
 	}
@@ -182,6 +242,11 @@ func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.Priv
 		if c.tasada {
 			x["fichas"] = cmp.Or(a.Dice, a.Fichas)
 		}
+		if c.suya != nil {
+			if x["f"] = debe(sobre.FirmarTexto(a.Quien, "rv1/enjambre/aporte\n"+id+"\n"+cmp.Or(c.abrio, c.ID))); a.Firma != nil {
+				x["f"] = a.Firma(id)
+			}
+		}
 		xs = append(xs, x)
 		if a.Por != nil {
 			rs = append(rs, mapa{"de": id, "id": sobre.ID([]byte("repaso de " + id)), "por": dir(a.Por), "f": "0x", "bien": true, "coseno": 1, "razon": 1, "cambiadas": 0, "notas_iguales": 1})
@@ -196,9 +261,10 @@ func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.Priv
 		azar = append(azar, []any{c.paso - 1, sobre.ID(fmt.Appendf(nil, "azar %d", c.paso))})
 	}
 	c.paso++
-	return c.apuntar("enjambre/paso", c.manda, mapa{"v": 1, "carrera": c.ID, "mandato": 0, "paso": c.paso - 1, "anterior": c.ultimo(), "ms": ms, "repasos": rs, "fuera": fs, "aportes": xs, "espera": []any{}, "fin": fin,
+	c.abrio = c.apuntar("enjambre/paso", c.manda, mapa{"v": 1, "carrera": c.ID, "mandato": 0, "paso": c.paso - 1, "anterior": c.ultimo(), "ms": ms, "repasos": rs, "fuera": fs, "aportes": xs, "espera": []any{}, "fin": fin,
 		"ronda": c.paso - 1, "azar": azar,
-		"huella": c.huella(c.paso)}), nombres
+		"huella": c.huella(c.paso)})
+	return c.abrio, nombres
 }
 
 // ServeHTTP contesta como una mesa a quien solo lee.

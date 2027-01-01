@@ -26,7 +26,7 @@ export interface Directorio {
   contradice: boolean;
 }
 
-const base = () => new URL(".", document.baseURI).href.replace(/\/$/, "");
+export const base = () => new URL(".", document.baseURI).href.replace(/\/$/, "");
 
 function barajar<T>(l: T[]): T[] {
   const r = [...l];

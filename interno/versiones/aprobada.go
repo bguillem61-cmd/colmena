@@ -239,6 +239,9 @@ func BajandoEn(dir string, puertas func() []string, local bool) Hay {
 
 var errPase = errors.New("pide un pase")
 
+// ErrSeActualiza es la causa con la que se cierra el programa cuando enseguida se abre la versión nueva. Para quien no la distinga es un cierre como otro.
+var ErrSeActualiza = fmt.Errorf("el programa se cierra para abrir la versión nueva: %w", context.Canceled)
+
 // tamano de lo que da una fuente. Si está en varias partes, separadas por «|», el de todas juntas.
 func tamano(ctx context.Context, h *http.Client, fuente string) (total int64, err error) {
 	ctx, fin := context.WithTimeout(ctx, 8*time.Second)

@@ -24,6 +24,7 @@ import (
 
 	"colmena/interno/aprendido"
 	"colmena/interno/azar"
+	"colmena/interno/premios"
 	"colmena/interno/premios/falsa"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
@@ -355,6 +356,58 @@ func TestDeSerie(t *testing.T) {
 	}
 }
 
+// La mesa escribe en la carrera de qué red es, y la receta no cambia: los puestos que no lo miran la admiten igual.
+func TestLaCarreraDiceDeQueRedEs(t *testing.T) {
+	s, err := leerSerie()
+	if err != nil {
+		t.Fatal(err)
+	}
+	red := "0x" + strings.Repeat("aB", 20)
+	opciones := func(red string, dichas map[string]string) string {
+		c := ConfigMesa{Dice: func(string) {}, Serie: &DeSerie{Red: red, Azar: func(context.Context) (uint64, []byte, error) { return 9, make([]byte, 32), nil }}}
+		dichas["--banco"], dichas["--manifiesto"] = "banco", "ficha"
+		args, _, err := c.deSerie(t.Context(), s, dichas, "", t.TempDir(), t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i := slices.Index(args, "--extras"); i >= 0 {
+			return args[i+1]
+		}
+		return ""
+	}
+	dice := opciones(red, map[string]string{})
+	if opciones("", map[string]string{}) != "" || opciones(red, map[string]string{"--extras": "{}"}) != "" {
+		t.Error("sin red, o si la persona dice otros extras, no hay que escribirla")
+	}
+	conf := func(extras string) premios.Conf {
+		var x any
+		if err := json.Unmarshal([]byte(extras), &x); err != nil {
+			t.Fatal(err)
+		}
+		c := map[string]any{"nombre": "ronda 9", "manifiesto": conocido, "banco": strings.Repeat("b", 64), "extras": x, "ajustes": map[string]any{"respuestas": 8, "max_fichas": 64}, "relevo": map[string]any{"calla": 30}}
+		b, _ := json.Marshal(c)
+		c["id"] = sobre.ID(b)
+		b, _ = json.Marshal(c)
+		r, err := premios.LeerConf(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	con, sin := conf(dice), conf("{}")
+	if con.Red != strings.ToLower(red) || con.DeOtra(red) || !con.DeOtra("0x"+strings.Repeat("c1", 20)) || sin.DeOtra(red) {
+		t.Errorf("dice %q: %+v", dice, con)
+	}
+	if con.Receta != sin.Receta || con.Reglas != sin.Reglas || con.ID == sin.ID {
+		t.Error("la red tiene que cambiar el nombre de la carrera, que es lo que se firma, y no su receta")
+	}
+	for _, x := range []string{`{"red":"cualquier cosa"}`, `{"red":7}`, `[]`, `{"a2":"--mentir"}`} {
+		if c := conf(x); c.Red != "" {
+			t.Errorf("%s: %q", x, c.Red)
+		}
+	}
+}
+
 // Quien enseña pasa a otra carrera cuando conviene, y no antes.
 func TestPasarseAOtraCarrera(t *testing.T) {
 	m := func(n string, desde int64, paso int, abre string) mesaDePega {
@@ -630,5 +683,21 @@ func TestLaCarreraEmpezadaPideMenosDisco(t *testing.T) {
 	}
 	if n := s.discoQueHaceFalta(t.TempDir()); n != discoParaEmpezar {
 		t.Errorf("sin carrera pide %d", n)
+	}
+}
+
+// Al acabar la carrera de una semana, una hora antes que ella, ya hay que enseñar a la IA de la siguiente. Hasta entonces, a la de esta, aunque una carrera que se abriera ya contase para la otra.
+func TestLaSemanaQueToca(t *testing.T) {
+	s := Semana{Genesis: 1_800_000_000, Dura: 7 * 86400}
+	lunes := s.Genesis + 3*s.Dura
+	for _, x := range []struct{ ahora, toca, seAbre int64 }{
+		{s.Genesis - 9999, 0, 0}, {lunes - 3*3600 - 1, 2, 2}, {lunes - 3*3600, 2, 3}, {lunes - 3601, 2, 3}, {lunes - 3600, 3, 3}, {lunes, 3, 3}, {lunes + 600, 3, 3},
+	} {
+		if n := (s.Toca(x.ahora) - s.Genesis) / s.Dura; n != x.toca {
+			t.Errorf("a %d s del lunes toca la semana %d, y es la %d", x.ahora-lunes, n, x.toca)
+		}
+		if n := (s.Empieza(x.ahora) - s.Genesis) / s.Dura; n != x.seAbre {
+			t.Errorf("a %d s del lunes se abre una de la semana %d, y es la %d", x.ahora-lunes, n, x.seAbre)
+		}
 	}
 }

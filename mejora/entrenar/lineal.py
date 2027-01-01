@@ -29,7 +29,7 @@ def _parejas(query, key, value):
 
 def regla_frase(query, key, value, g, beta, chunk_size=64, initial_state=None, output_final_state=False, use_qk_l2norm_in_kernel=False, **_):
     """Una frase entera, por trozos de 64 fichas. query, key, value: [filas, fichas, cabezas, dim]; g, beta: [filas, fichas, cabezas]."""
-    tipo, n, c = query.dtype, query.shape[1], chunk_size
+    tipo, n, c = query.dtype, query.shape[1], min(chunk_size, query.shape[1])  # una frase más corta que un trozo no se rellena: en las pruebas, con la IA diminuta, es la mitad del tiempo
     query, key = _parejas(query, key, value)
     if use_qk_l2norm_in_kernel:
         query, key = _unidad(query.to(torch.float32)), _unidad(key.to(torch.float32))

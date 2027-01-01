@@ -33,9 +33,10 @@ from pathlib import Path
 
 import numpy as np
 
-from entrenar import filtro, modelos
+from entrenar import modelos
 from entrenar import formatos as fo
 
+from . import ejercicios
 from . import firmas
 from . import paquetes as pq
 from . import ventana
@@ -80,11 +81,13 @@ AJUSTES = {
 }
 
 
-def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", carreras=(), extras=None, relevo=None, anadido="", sigue_a="", huella="", **ajustes) -> dict:
+def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", carreras=(), extras=None, relevo=None, anadido="", sigue_a="", huella="", aspirante="", tareas=None, **ajustes) -> dict:
     """Escribe la carpeta de la mesa: ajustes, ejercicios y el añadido de partida. Después nada de esto cambia.
 
     `carreras`: los nombres de todas las que se van a hacer en esta dirección, por orden (turnos.py). `extras`: {equipo: opciones} solo para esta.
     `anadido`: el fichero de lo ya aprendido, para seguir desde ahí y no de cero. `sigue_a`: si es de otra carrera, el identificador de esa. `huella`: la que tiene que tener, si se sabe.
+    `aspirante`: el nombre de la IA a la que se enseña (interno/aspirantes); sin él, es la que trae la red desde que nació.
+    `tareas`: lo que practica y lo que sondea, si no es lo de siempre de esa IA (niveles.py).
     `relevo`: los ajustes de una carrera abierta, donde cada cual firma con su cuenta y cualquier mesa puede seguirla y relevar a esta (relevo.py).
     """
     c = Path(carpeta)
@@ -98,10 +101,8 @@ def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", c
     todos = fo.leer_banco(banco)
     if lista:
         ids = sorted({x["e"] for x in fo.leer_jsonl(lista)})
-    else:  # toda la bolsa menos los apartados y lo que parezca llevar datos de alguien
-        comunes = filtro.palabras_comunes(x["enunciado"] for x in todos.values())
-        valen = [e for e, x in todos.items() if not (filtro.motivo(x, comunes) if a["filtrar"] == "si" else filtro.origen_malo(x))]
-        ids, aparte = sorted(valen[:len(valen) - a["apartar"]]), valen[len(valen) - a["apartar"]:]
+    else:  # toda la bolsa menos los apartados
+        ids, aparte = ejercicios.escoger(todos, a)
         if not ids:
             raise SystemExit("la bolsa no llega ni para los apartados")
         fo.guardar_jsonl(c / "apartados.jsonl", [todos[e] for e in aparte])
@@ -119,6 +120,10 @@ def crear(carpeta, config: dict, man_ruta, banco, lista, azar: str, nombre="", c
         conf |= {"parte_de": fo.sha_fichero(c / pq.PARTE), "huella": suya} | ({"sigue_a": sigue_a} if sigue_a else {})
     elif sigue_a:
         raise SystemExit("para seguir a otra carrera hace falta el fichero de lo que aprendió: --anadido")
+    if aspirante:
+        conf["aspirante"] = aspirante
+    if tareas:
+        conf |= {k: tareas[k] for k in ("tareas", "sondeo")}
     if relevo:
         conf["relevo"] = relevo
     conf["id"] = hashlib.sha256(fo.linea(conf).encode()).hexdigest()[:64 if relevo else 12]  # con doce cifras se podría fabricar otra que diera lo mismo
@@ -375,18 +380,21 @@ class Mesa(ventana.Carpeta):
             self.equipos[n]["visto"] = time.monotonic()
         self._suceso("deshecho", quien, pasos=len(self.historia) - desde, segundos=round(time.monotonic() - t0, 1))
 
+    def _lo_normal(self, con: list[dict], por) -> tuple:
+        """(lo que mide un aporte normal, si el que se sale mucho no cuenta, cuáles sirven para medir los de después). Entre dos no se sabe quién es el raro: solo se recorta."""
+        return float(np.median([*self.normas, *map(por, con)])), self.cuantos() >= 3, lambda _: True
+
     def _juntar(self) -> tuple[np.ndarray | None, int, int, list]:
         """Suma de lo que vale, posiciones y ejercicios. Aparta lo que se sale y limita lo que pesa cada equipo."""
         con = [x for x in self.aportes if x["g"]]
         por = lambda x: x["norma"] / math.sqrt(max(1, x["cab"]["grupos"]))
-        mediana = float(np.median([*self.normas, *map(por, con)])) if con else 0.0
-        cuantos = self.cuantos()  # uno solo no tiene de quién protegerse, y entre dos no se sabe quién es el raro: solo se recorta
-        tope = self.a["se_sale"] * mediana if cuantos > 1 else 0.0
+        normal, tira, sirve = self._lo_normal(con, por) if con else (0.0, False, None)
+        tope = self.a["se_sale"] * normal if self.cuantos() > 1 else 0.0  # uno solo no tiene de quién protegerse
         for x in con:
             if por(x) > tope > 0:
-                x["raro"], x["vale"] = True, por(x) <= 2 * tope or cuantos < 3
+                x["raro"], x["vale"] = True, por(x) <= 2 * tope or not tira
         buenos = [x for x in con if x["vale"]]
-        self.normas.extend(map(por, buenos))
+        self.normas.extend(por(x) for x in buenos if sirve(x))
         pesos, total = {}, sum(x["cab"]["posiciones"] for x in buenos)
         for x in buenos:
             pesos[x["cab"]["equipo"]] = pesos.get(x["cab"]["equipo"], 0) + x["cab"]["posiciones"]
@@ -661,6 +669,8 @@ def main() -> None:
     q.add_argument("--anadido", default="", metavar="FICHERO.safetensors", help="lo ya aprendido, para que la carrera siga desde ahí; su sha256 queda en mesa.json, en parte_de")
     q.add_argument("--sigue-a", default="", metavar="ID", help="con --anadido: la carrera en la que se aprendió eso, para poder demostrar que esta la continúa")
     q.add_argument("--huella", default="", help="con --anadido: la huella que tiene que tener, que es la del paso de la cadena en que se quedó")
+    q.add_argument("--aspirante", default="", metavar="SHA256", help="a cuál se enseña, si no es la IA con la que nació la red")
+    q.add_argument("--tareas", type=Path, metavar="F.json", help="lo que practica, si no es lo de siempre de esa IA: lo que escribe «enjambre.niveles siguiente»")
     q.add_argument("--carreras", type=lambda t: [x for x in t.split(",") if x], default=[], help="los nombres de todas las que se harán en esta dirección, por orden")
     q.add_argument("--extras", type=json.loads, default={}, help='JSON {equipo: opciones} solo para esta carrera, por ejemplo {"a3": "--salir-a 12"}')
     for n, v in AJUSTES.items():
@@ -679,7 +689,8 @@ def main() -> None:
         aj = {n: getattr(a, n) for n in AJUSTES if getattr(a, n) is not None}
         if a.cuenta or a.relevo.get("primera"):  # basta con saber la cuenta de la mesa que empieza: su clave puede tenerla otro
             aj = {"guardar": "si"} | aj | {"relevo": relevo.ajustes(a)}
-        c = crear(a.carpeta, json.loads(Path(a.config).read_text()), a.manifiesto, a.banco, a.lista, a.azar, a.nombre, a.carreras, a.extras, anadido=a.anadido, sigue_a=a.sigue_a, huella=a.huella, **aj)
+        c = crear(a.carpeta, json.loads(Path(a.config).read_text()), a.manifiesto, a.banco, a.lista, a.azar, a.nombre, a.carreras, a.extras, anadido=a.anadido, sigue_a=a.sigue_a, huella=a.huella, aspirante=a.aspirante,
+                  tareas=json.loads(a.tareas.read_text(encoding="utf-8")) if a.tareas else None, **aj)
         print(f"{c['ejercicios']} ejercicios; añadido de {sum(x * y for x, y in c['formas'].values()) / 1e6:.1f} millones de números")
         return
     m = Mesa(a.carpeta, ventana.invitacion(), a.publica)

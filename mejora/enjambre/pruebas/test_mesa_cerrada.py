@@ -1,12 +1,14 @@
 """Una mesa que se anuncia y a la que nadie puede entrar: puerto cerrado, o la dirección de una casa. Las demás lo miran antes de recomendarla y de contar con ella, y quien la pone se entera."""
 
 import socket
+import threading
 import time
 
 import relevistas as rv
 from test_relevo import hasta, sitio  # noqa: F401
 
 from enjambre import cuentas as cu
+from enjambre import equipo_cuenta as ec
 from enjambre import mesas as me
 
 
@@ -55,15 +57,20 @@ def test_no_se_recomienda_ni_se_cuenta_con_ella(sitio, tmp_path):  # noqa: F811
     assert not c.mesa.mesas.url(x.cuenta.dir) and all(not e.linea.guia.mesas.url(x.cuenta.dir) for e in es)
     # Y si se arregla, se nota sola.
     x.mesa.url = x.url
-    hasta(lambda: x.mesa.entran, "que ahora se pueda", 40)
+    hasta(lambda: x.mesa.entran and len(dichos) > 1, "que ahora se pueda, y que se diga", 40)  # lo apunta y después lo dice
     assert len(dichos) == 2 and dichos[1].startswith("Se puede entrar en esta mesa desde fuera")
     hasta(lambda: a.mesa.mesas.entro(x.cuenta.dir), "que la recomienden", 20)
 
 
 def test_se_elige_a_una_en_la_que_se_pueda_entrar(sitio, tmp_path, monkeypatch):  # noqa: F811
     """La que tiene un equipo en su casa le contesta a él y a nadie más: si votara a la suya, los votos se repartirían."""
-    votadas, sellar = set(), cu.Cuenta.sellar
-    monkeypatch.setattr(cu.Cuenta, "sellar", lambda k, t, c: (t == "enjambre/voto" and votadas.add(c["mesa"]), sellar(k, t, c))[1])
+    votadas, votar, sellar, oye = [], ec.Guia._votar, cu.Cuenta.sellar, threading.local()
+
+    def al_votar(g, motivo, hs):  # en ese momento, ¿le contestaba la que está abierta? Con el ordenador muy cargado puede no llegar a tiempo, y entonces no hay a quién preferir
+        oye.abierta = g.mesas.entro(b.cuenta.dir) and any(h["cuenta"] == b.cuenta.dir and h["lista"] and h["ultimo"] in g.cad.sitios for h in hs)
+        votar(g, motivo, hs)
+    monkeypatch.setattr(ec.Guia, "_votar", al_votar)
+    monkeypatch.setattr(cu.Cuenta, "sellar", lambda k, t, c: (t == "enjambre/voto" and votadas.append((c["mesa"], oye.abierta)), sellar(k, t, c))[1])
     a = sitio.crear(pasos_max=60, repasar=0.5, segundos=0.6)
     casa = [con_url(sitio, tmp_path, f"x{i}", [a], cerrado()) for i in range(3)]
     b = sitio.mesa("b", None, [a])
@@ -71,10 +78,10 @@ def test_se_elige_a_una_en_la_que_se_pueda_entrar(sitio, tmp_path, monkeypatch):
     sitio.cosas += es
     for e in es:
         e.start()
-    hasta(lambda: a.mesa.paso >= 6 and len(a.mesa.cad.veteranas()) == 3 and b.mesa.paso >= 5 and all(e.linea.guia.mesas.url(b.cuenta.dir) for e in es), "que todos tengan trabajo comprobado", 60)
+    hasta(lambda: a.mesa.paso >= 6 and len(a.mesa.cad.veteranas()) == 3 and b.mesa.paso >= 5 and all(e.linea.guia.mesas.entro(b.cuenta.dir) for e in es), "que todos tengan trabajo comprobado y hayan entrado en la que está abierta", 60)
     a.apagar()
     hasta(lambda: b.mesa.cad.mandato, "que se elija a otra", 40)
-    assert b.mesa.cad.manda == b.cuenta.dir and votadas == {b.cuenta.dir}
+    assert b.mesa.cad.manda == b.cuenta.dir and {q for q, abierta in votadas if abierta} == {b.cuenta.dir}, votadas
 
 
 def test_que_otra_conteste_en_su_direccion_no_vale(tmp_path):

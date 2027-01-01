@@ -14,6 +14,7 @@ import (
 	"colmena/interno/aprendido"
 	"colmena/interno/aprendido/mentira"
 	"colmena/interno/cadena"
+	"colmena/interno/notas"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 )
@@ -84,6 +85,43 @@ func TestLosTurnosDeUnaMejora(t *testing.T) {
 	}
 	if len(primeros) != 9 {
 		t.Errorf("solo empiezan %d de los nueve", len(primeros))
+	}
+}
+
+// Antes de decidir se espera a la nota de las aspirantes de esa semana, y 2 DIA como mucho. Cuando se sabe, el turno le llega a un puesto, y no a todos los que les habría llegado mientras tanto.
+func TestDesdeCuandoSeSabeQuienGana(t *testing.T) {
+	const dia, aprobada = 86400, int64(1_800_000_000)
+	n := &notas.Aprobada{Nota: notas.Nota{Semana: 4}}
+	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	for _, x := range []struct {
+		que    string
+		otras  map[string]int64 // cuándo se aprobó la de cada una; 0 = todavía no
+		seSabe bool
+		desde  int64
+	}{
+		{"no hay ninguna", nil, true, aprobada},
+		{"ya la tenía", map[string]int64{a: aprobada - 50}, true, aprobada},
+		{"llega después", map[string]int64{a: aprobada - 50, b: aprobada + dia}, true, aprobada + dia},
+		{"falta una", map[string]int64{a: aprobada + dia, b: 0}, true, aprobada + 2*dia},
+		{"llegó cuando ya no se la esperaba", map[string]int64{b: aprobada + 3*dia}, true, aprobada + 2*dia},
+		{"no se consigue un fichero", nil, false, aprobada + 2*dia},
+	} {
+		cuando, otras := map[[32]byte]int64{notas.Clave(4): aprobada}, map[string]bool{}
+		for k, c := range x.otras {
+			cuando[notas.ClaveDe(k, 4)], otras[k] = c, true
+		}
+		desde, err := desdeCuandoSeSabe(n, otras, x.seSabe, dia, func(k [32]byte) (int64, error) { return cuando[k], nil })
+		if err != nil || desde != x.desde {
+			t.Errorf("%s: %d DIA después, y tenían que ser %d; %v", x.que, (desde-aprobada)/dia, (x.desde-aprobada)/dia, err)
+		}
+		r := rondaDe(aprobada, desde+5, dia)
+		caduca := r.caduca
+		if r = r.desde(desde); len(r.lesToca(desde+5)) != 1 || len(r.lesToca(desde+5+8*r.turno)) != 9 || r.caduca != caduca {
+			t.Errorf("%s: les toca a %v", x.que, r.lesToca(desde+5))
+		}
+	}
+	if _, err := desdeCuandoSeSabe(n, map[string]bool{a: true}, true, dia, func([32]byte) (int64, error) { return 0, errors.New("sin red") }); err == nil {
+		t.Error("se calla que no contesta la cadena")
 	}
 }
 

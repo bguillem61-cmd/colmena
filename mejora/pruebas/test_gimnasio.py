@@ -32,7 +32,7 @@ def test_las_tareas_son_las_que_tienen_que_ser():
     assert len(g.CANDIDATAS) == 24 and len(g.RESERVADAS) == 12 and not set(g.CANDIDATAS) & set(g.RESERVADAS)
     assert not set(g.FUERA) & set(g.AJUSTES) and set(g.SUSTITUTAS) <= set(g.AJUSTES)
     assert len(g.NIVELES) == 5 and all({1, 2, 3} <= set(g.AJUSTES[t]) for t in (*g.CANDIDATAS, *g.RESERVADAS))
-    assert not set(g.CALIBRAR2) & (set(g.RESERVADAS) | set(g.VETADAS)) and all(min(ns) == 4 and set(ns) <= set(g.AJUSTES[t]) for t, ns in g.CALIBRAR2.items())
+    assert set(g.CALIBRAR2) & (set(g.RESERVADAS) | set(g.VETADAS)) == {"figlet_font"} and all(min(ns) == 4 and set(ns) <= set(g.AJUSTES[t]) for t, ns in g.CALIBRAR2.items())
     assert not set(g.CALIBRAR3) & (set(g.RESERVADAS) | set(g.VETADAS)) and all(set(ns) <= set(g.AJUSTES[t]) for t, ns in g.CALIBRAR3.items())
     # La tercera ronda empieza donde acaban las otras: ningún nivel cambia de significado.
     viejos = {t: set(range(1, 4)) if t in g.CANDIDATAS else set() for t in g.CALIBRAR3} | {t: set(ns) | (set(range(1, 4)) if t in g.CANDIDATAS else set()) for t, ns in g.CALIBRAR2.items()}
@@ -347,3 +347,39 @@ def test_elegir_avisa_si_quedan_pocas(calibrar, tmp_path):
 
 
 HUECOS_FIJOS = (11, 2, 15)  # calculados una vez, el 30-12-2026
+
+
+def test_un_texto_cuyas_reglas_no_acaban_nunca_no_deja_colgado_a_nadie():
+    """Pasó de verdad: con este azar, el ejercicio 1327 de este nivel alargaba el texto para siempre, y la mesa que lo fabricaba no abría su carrera."""
+    etiqueta = "practica/9e1b13665efbd0b34aa7a9121d5f238913db9cbada4af5fcc8d034a65ef565c9"
+    assert g.fabricar("string_manipulation", 10, etiqueta, 1327) is None
+    juego = g._juego("string_manipulation", 10)
+    de_antes = type(juego)._get_all_transforms
+    for i in list(range(1300, 1327)) + list(range(1328, 1360)):  # los demás salen como siempre
+        x = juego[i]
+        reglas = [r for r in juego.rules if r[0] in x["metadata"]["selected_rules"]]
+        reglas.sort(key=lambda r: x["metadata"]["selected_rules"].index(r[0]))
+        assert x["metadata"]["states"] == de_antes(juego, x["metadata"]["states"][0], reglas)
+
+
+def test_una_lista_que_no_acaba_se_corta(tmp_path):
+    """Se dice por dónde iba, y no se espera más. Con lo que haga la biblioteca dentro: aquí, probar otra vez pase lo que pase."""
+    dice = """
+import sys
+from banco import gimnasio as g
+hacer = g.hacer
+def cuelga(tipo, nivel, n):
+    while tipo == "count_bits":
+        try:
+            while True: pass
+        except Exception: continue
+    return hacer(tipo, nivel, n)
+g.hacer = cuelga
+sys.exit(g.main(["fabricar", "practica", "--semilla", "1", "--n", "6", "--tareas", sys.argv[1], "--salida", sys.argv[2], "--procesos", sys.argv[3], "--tope", "4"]))
+"""
+    (tmp_path / "t.json").write_text(json.dumps({"tareas": {"binary_matrix": {"niveles": [4]}, "count_bits": {"niveles": [7]}}}))
+    for procesos in ("1", "2"):
+        t = time.monotonic()
+        p = subprocess.run([sys.executable, "-W", "ignore", "-c", dice, tmp_path / "t.json", tmp_path / "s.jsonl", procesos], cwd=Path(g.__file__).parents[1], capture_output=True, text=True, timeout=90)
+        assert p.returncode == 3 and p.stderr.strip().splitlines()[-1] == "los ejercicios no se acaban de fabricar: iba por count_bits, nivel 7, el 0", (p.returncode, p.stderr[-500:])
+        assert not (tmp_path / "s.jsonl").exists() and time.monotonic() - t < 60

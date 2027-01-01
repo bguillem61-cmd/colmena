@@ -2,15 +2,52 @@
 
 Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
 
+## Lo que más importa, en quince líneas
+
+**Si preguntas**
+- Quien contesta lee tu pregunta. Nadie comprueba quién es, qué IA usa ni qué hace con lo que lee: [no escribas datos personales](#quién-contesta). Para que no salga nada, usa la IA de tu ordenador.
+- El servidor que te enseña la página podría cambiarla y leerte. Entra por direcciones de las que te fíes, o usa el programa.
+- La IA se equivoca. Y puede que no haya nadie contestando: depende de que alguien se ofrezca.
+
+**Si ayudas o enseñas**
+- Las monedas puede que nunca valgan nada, y nadie promete cambiarlas por nada. Las primeras tardan [unos 40 días](#la-moneda).
+- Puedes trabajar bien y no cobrar: si nadie llega a comprobar lo tuyo, si esa semana sois menos de tres, o si algo tuyo no cuadra, [aunque sea un fallo de tu ordenador](#enseñar-a-la-ia).
+- Gastas luz. Y tu dirección, tus horas, tus monedas y lo que la IA escriba en tu ordenador al enseñarle quedan a la vista para siempre.
+- Si pierdes tus 12 palabras, nadie te las puede devolver.
+- Hay trampas que, en simulación, salen [mejor que trabajar bien](#comprobaciones). Con poca gente, unas pocas cuentas de acuerdo pueden llevarse lo de los demás o echarlos.
+- Caben decenas de equipos enseñando a la vez, o un centenar si los servidores son grandes. No miles.
+
+**Si llevas un puesto, una puerta, o contestas**
+- Respondes tú de lo que haces. De la llave de tu puesto no hay copia. Pregunta antes qué te pide la ley de tu país.
+
+**Le pasa a todos**
+- Nadie puede saber si los nueve puestos son nueve personas. Quien junte seis puede [aprobar cuentas falsas](#control); quien junte tres, parar los pagos.
+- Pesan más quienes tengan máquinas potentes: deciden qué aprende la IA y, con el tiempo, quién ocupa los puestos.
+- Si sale un fallo grave, no se arregla deprisa: una versión nueva pide seis puestos y siete días. Los contratos no se pueden corregir nunca.
+- Nadie de fuera ha revisado el programa ni los contratos, y ningún abogado los textos.
+- Nunca ha funcionado con gente que no se conoce ni con días de verdad. En todas las pruebas, las máquinas y las carteras las llevábamos nosotros.
+
+Debajo está todo lo demás, con detalle.
+
 ## Control
 
-- El primer día la empresa del proyecto lleva los 9 puestos que aprueban los pagos, las puertas de entrada, la mesa en la que
-  se enseña a la IA, los equipos que contestan a personas, la web, las claves con las que se publica el programa y las que dan
-  órdenes a sus servidores. Los 9 puestos protegen de averías, no de la propia empresa.
-- Están en 3 servidores, con 3 puestos cada uno. Quien robara un servidor entero podría frenar los pagos durante un año o más, y
-  los otros 6 puestos no podrían echarlo. Mientras no caduquen otros puestos no podría crear pagos falsos. Cuando caducan, son
-  para quien más ha trabajado de quienes los pidan: si solo los pide él, acabaría mandando. Por eso, antes del
-  primer pago se reparten en 5 servidores, 2 como mucho en cada uno.
+- **Los nueve puestos que aprueban los pagos no son de la empresa.** Salen de un [sorteo público](nacer-sin-dueno.md) entre quienes ya han enseñado a la IA y tienen un servidor encendido. Cada llave la tiene solo su dueño, y no hay copia.
+- **Nadie puede saber si nueve cuentas son nueve personas.** Quien haga tres de cada diez partes del trabajo tiene una posibilidad entre dos de llevarse tres puestos, que bastan para frenar los pagos. Con la mitad del trabajo, una
+  entre cuatro de llevarse seis, que bastan para mandar. Con poca gente, unas pocas tarjetas alquiladas son mucho: al nacer es cuando más barato sale.
+- **Quien tenga seis puestos puede firmar cuentas falsas**, siempre dentro del límite semanal y con el reparto 85/10/5. Cualquiera lo descubre con `red comprobar`, pero nadie de fuera puede impedirlo.
+- **Contra seis de acuerdo, el freno de los otros tres puede quedarse corto.** Un puesto solo frena unas cuentas si puede comprobar que están mal. Si los seis no enseñan lo que hace falta para mirarlas, los otros tres
+  podrían no frenarlas a tiempo (leído en el programa, sin probar).
+- **Hace falta gente.** Sin nueve personas con servidor, la moneda no nace. Si se pierden 4 de las 9 llaves antes del primer cobro, esa moneda se queda parada y hay que crear otra. Después, por cada llave perdida a partir de la
+  tercera hace falta otra persona que ya haya cobrado.
+- **Si sale un fallo grave en el programa, nadie puede arreglarlo deprisa, tampoco nosotros.** Una versión nueva la aprueban seis de los nueve puestos, con siete días de aviso. Si seis se pusieran de acuerdo, podrían aprobar un programa
+  malo. Tres pueden pararlo en ese tiempo, y nadie lo instala sin pulsar.
+- **La empresa conserva** el 10 % de las monedas, bloqueado un año, y poder adelantar una vez el día en que se pueden enviar: las dos cosas están en el contrato. También la cuenta de GitHub y su web. Y es quien ha
+  escrito el programa: qué examen decide, cuánto se paga por enseñar y qué ejercicios se saben corregir salen de ahí hasta que los nueve aprueben otra versión.
+- La dirección de la empresa en la moneda no se puede cambiar. Quien robara su llave se llevaría su 10 % para siempre. En la moneda definitiva será una cartera de varias firmas, que sí puede cambiar de llaves.
+- Cada puesto paga sus comisiones de la cadena. Si nadie las pagara, no se crearían más monedas hasta que alguien lo hiciera.
+- Quien lanza la red pone las reglas de ese sorteo: desde cuándo cuenta el trabajo, qué carreras y qué cuentas quedan fuera. Se publican antes y después no se tocan. También hace la primera versión del programa, y responde de la página.
+- Si alguno de los nueve deja su servidor apagado los primeros 40 días, nadie puede ocupar su sitio hasta el primer pago. La red aguanta que falten tres. Con cuatro, los pagos esperan.
+- **Todavía no ha nacido ninguna red así con gente de fuera.** En las de prueba, las personas del sorteo éramos nosotros.
 - Desde el día 372, tres personas que hayan trabajado cada una un poco más que las demás pueden frenar los pagos, y desde el 555, siete
   pueden quedarse con la red. La salida es la mayoría, y solo desde el día 548: si firman cuentas que suman más de la mitad de todo lo
   ganado trabajando, cambian los nueve puestos en el momento (`red silla rescate`).
@@ -27,88 +64,50 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   difícil: basta con poner el doble de potencia que todos los demás juntos durante medio año, o más de doce veces durante un mes si antes
   se ha trabajado un poco cada semana. Con unas siete veces también, si reparte ese mes en tres cuentas y frena los pagos en cuanto puede,
   el día 372. Y en una red joven que lleve 240 días parada, quien más haya ganado, aunque sea en una sola semana. También se puede pagar
-  a la gente para que firme. Las cuentas de la empresa no suman ahí, porque por trabajar no ganan monedas.
+  a la gente para que firme.
 - Quien robara tres llaves de los puestos y, además, hubiera puesto durante un mes mucha más potencia que todos los demás juntos se
   quedaría con la red el día 548. Con las llaves la para 240 días, y con lo ganado ese mes tiene la mayoría. Con una sola de las dos
   cosas, no.
-- Si nadie publicara las cuentas durante unos 240 días, bastaría con haber cobrado una semana para pedir los puestos caducados,
-  aunque la empresa siguiera dando señales. Por eso los puestos publican solos las de todas las semanas, también las que no tienen
-  trabajo. Para llegar a eso tendrían que estar parados cuatro puestos, o frenarlo todo tres, durante todo ese tiempo.
+- Si nadie publicara las cuentas durante unos 240 días, bastaría con haber cobrado una semana para pedir los puestos caducados.
+  Por eso los puestos publican solos las de todas las semanas, también las que no tienen trabajo. Para llegar a eso tendrían que estar
+  parados cuatro puestos, o frenarlo todo tres, durante todo ese tiempo.
 - Si algunos puestos no dejan pagar una semana con trabajo, los demás tampoco cierran las semanas vacías que vienen detrás, aunque
   así se acerquen esos 240 días. Es a propósito: cerrarlas impediría ocupar su puesto cuando caduque, y quizá también que la mayoría
   lo cambiara. Los trabajos se guardan y, si se va, se paga todo desde la semana más antigua. Solo una persona puede decidir otra cosa,
   y entonces esas semanas se pierden.
-- Si se perdieran 4 de las 9 llaves de los puestos antes del primer cobro, esa moneda no podría seguir y habría que crear otra.
-  Después, por cada llave perdida a partir de la tercera hace falta otra persona que ya haya cobrado.
-- La dirección de la empresa en la moneda no se puede cambiar. Quien robara su llave se llevaría su 10 % para siempre. En la
-  moneda definitiva será una cartera de varias firmas, que sí puede cambiar de llaves.
-- De las llaves de los 9 puestos hay una copia, por si se pierden servidores antes de que otras personas puedan ocuparlos.
-  Está cerrada y solo la abren 12 palabras que guarda una persona de la empresa. Quien consiguiera las dos cosas sí podría
-  crear pagos falsos, dentro del mismo límite que la empresa.
-- La empresa podría firmar unas cuentas falsas, siempre dentro del límite semanal y con el reparto 85/10/5. Cualquiera
-  puede descubrirlo con `red comprobar`, pero hoy nadie de fuera puede impedirlo.
-- La empresa paga las comisiones de la cadena. Se aparta lo necesario para publicar los pagos de un año. Si
-  ese dinero se acabara, no se crearían más monedas hasta que alguien lo repusiera.
-- Si la empresa desapareciera, durante un tiempo no se crearían monedas, y el chat solo seguiría si alguien más se ha puesto
-  a contestar: puede hacerlo cualquiera, y hoy nadie más lo hace. Los puestos callados se pueden ocupar a los 67 días. Con
-  seis ocupados la red volvería a pagar, también lo que quedó pendiente si alguien conserva esos trabajos. Lo hemos visto con máquinas de verdad, con carteras
-  nuestras haciendo de otras personas. La IA de cada ordenador seguiría funcionando todo ese tiempo.
+- Un puesto que calla 60 días lo puede pedir quien haya trabajado. **Mientras callen cuatro o más, no se crean monedas**, y nadie puede rehacer las cuentas de una semana pagada: unos 65 días, como poco.
 - **Para pagar a quien enseñó hacen falta los registros de lo que enseñó.** Los guardan los puestos, las mesas y cada [puerta](montar-una-puerta.md), sea de quien sea, hasta que se cobra. Con que quede una, quienes ocupen los puestos los sacan
-  de ella y pagan (`pruebas/apagon.py`, en una sola máquina). Hoy todas las puertas son nuestras: mientras no haya ninguna de otra gente, si desaparecemos a la vez se pierde lo enseñado que aún no se
-  haya cobrado, unas seis semanas. Los ordenadores que solo enseñan no los guardan: no basta con lo de cada uno, haría falta lo de todos, y a un ordenador de casa no se le puede visitar desde fuera.
-- **Bajar una versión nueva del programa sin nosotros ya lo hemos visto en máquinas de verdad. Aprobarla sin nosotros, no.** El 31 de diciembre de 2026, en una red cerrada nuestra, los nueve puestos bajaron una
-  versión nueva, la comprobaron y la firmaron, porque se lo permitimos con una orden nuestra, y la anunciamos nosotros. A los siete «días» quedó aprobada sola. Un ordenador de Madrid con el programa de antes, y sin poder llegar a GitHub, la encontró y la bajó en dos segundos de una puerta de Los Ángeles que no era
-  de las del proyecto. Era idéntica a la de GitHub. Las puertas, los puestos y ese ordenador los llevábamos nosotros, y cada «día» duraba 96 segundos.
-  Con puestos de otra gente solo lo hemos visto en una sola máquina (`pruebas/version_sin_nosotros.py`).
-- Contestar sin nosotros sí lo hemos visto fuera de una sola máquina, en la red de prueba de Arbitrum One. El 31 de diciembre de 2026 matamos de golpe
-  nuestros tres servidores y borramos sus datos y sus llaves. 14 minutos después, alguien nuevo, solo con el programa, encontró en 9 segundos al servidor
-  que quedaba, que no viene en el programa, y le contestó. Lo encontró porque ese servidor se había apuntado antes en la cadena. Los dos los llevábamos nosotros. Fue al segundo intento: en el primero no lo encontró, porque
-  ese servidor de prueba no tenía conexión segura (https) y el programa no miraba otras. La respuesta, una cuenta, llevaba una cifra mal.
-- Lo repetimos esa mañana con la versión nueva, en otra red de prueba de Arbitrum One. Al apagar nuestros tres servidores, los ordenadores que enseñaban eligieron en 32
-  segundos la mesa de un vecino, y la carrera siguió. Alguien nuevo lo encontró en 2 segundos y le contestó. El vecino, sin puesto ni permiso, abrió otra carrera, y 24 minutos
-  después del apagón un ordenador ya había entregado trabajo en ella. Para eso hubo que arreglar un fallo sobre la marcha. También eran todos nuestros.
-- La tercera vez fue ese mediodía, en una red cerrada nuestra, con la IA grande y seis tarjetas enseñando. Borramos de golpe nuestros tres servidores, con sus nueve llaves. Se fueron a la
-  vez la mesa que mandaba y tres de los seis que enseñaban. La mesa de un vecino de Madrid tomó el mando a los 5 minutos y medio, y la enseñanza siguió. Alguien nuevo, solo con el programa,
-  lo encontró por la cadena, y le contestó bien en 8 segundos. Otro ordenador nuevo entró a enseñar en 67 segundos.
-- **Si se apagan todas las puertas conocidas, solo se encuentran las que se hayan apuntado en la cadena.** Lo enseñó esa tercera prueba: hasta que las dos puertas de fuera se apuntaron, nadie nuevo podía
-  entrar. Quien pone una puerta tiene que [apuntarla](montar-una-puerta.md). Quien ya enseña o lleva una mesa aprende ahora las puertas nuevas mientras todo va bien, pero eso solo lo hemos
-  comprobado con pruebas, todavía no en máquinas de verdad.
-- En la primera de esas pruebas, hora y media después del apagón (60 «días» de aquella red), siete carteras que habían cobrado por enseñar pidieron y ocuparon solas siete de
-  los nueve puestos vacíos. Eran nuestras, haciendo de otra gente. Después cerraron en la cadena
-  siete semanas, sin repartir ninguna moneda: en la primera se había enseñado, pero nadie conservaba los registros, y eso ya no se cobra.
-- **Sin nosotros también se ha pagado, en máquinas de verdad.** Fue en esa tercera prueba. A los 60 «días» de silencio, seis carteras pidieron solas seis puestos, desde dos servidores de Nueva York y de
-  Tokio, y los ocuparon. Una hora y once minutos después del apagón pagaron una semana que había quedado pendiente, también a quien había enseñado, y en los 17 minutos siguientes, otras cuatro. La sexta la cerraron sin pagar a
-  nadie: al cambiar la IA, la carrera que seguía abierta dejó de valer, y lo que se enseñó después del apagón no llegó a cobrarse. En la red definitiva no debería pasar, porque cada carrera dura una semana. Las seis hicieron las mismas
-  cuentas, y nadie les dio la orden. Eran los contratos definitivos, pero en una red cerrada: la cadena era una copia, cada «día» duraba 48 segundos, y todos los ordenadores los llevábamos nosotros, haciendo de otra gente. **En la red
-  definitiva esos 60 días son de verdad.**
-- Tres cosas de esa prueba no salieron solas. Cuando acabó la carrera, la siguiente la abrimos a mano, dos veces, desde la cuenta de quien ya tenía un puesto. Los dos servidores de fuera no se habían apuntado en la cadena, y hubo que reiniciarlos con esa opción. Y ya con puesto, tardaron 18 minutos en verse entre ellos,
-  porque miraban la lista una vez por hora. Ahora miran cada dos minutos si están solos.
-- **Mientras los nueve puestos callan, nadie puede rehacer las cuentas de una semana pagada.** Hay que esperar a que otra gente los ocupe: unos 65 días, como poco.
-- El primer apagón descubrió seis fallos. Las puertas no guardaban los registros de lo enseñado. Quien ocupaba un puesto cerraba enseguida las semanas viejas, sin preguntar si
-  alguien los tenía. La nota de una semana y su examen solo los daba nuestra puerta. El servidor que quedaba perdió, al reiniciarse, los ficheros con los que empieza la red. Las cuentas de las semanas ya pagadas no las tenía nadie, porque los ordenadores que solo enseñan no las guardaban. Y sin ellas, los puestos
-  nuevos esperaban 12 días por cada semana perdida, una detrás de otra. Los seis se han arreglado en el programa. En aquella prueba,
-  la nota, el examen y esos ficheros los devolvimos a mano.
-- Para volver a pagar a quien ayuda examinando o contestando hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA de hoy, 32 GB
-  de memoria o una tarjeta gráfica de 24 GB. Al principio nadie más puede comprobarlos, y sin comprobar no cobra nadie. Lo enseñado se comprueba sin la IA: para pagarlo basta un servidor pequeño.
-- Cada ordenador que ayuda, también el que solo enseña, y cada puerta guardan las cuentas de todas las semanas pagadas. Basta con que las conserve uno. Si no las
+  de ella y pagan (`pruebas/apagon.py`, en una sola máquina). Si desaparecieran todas a la vez, se perdería lo enseñado que aún no se haya cobrado, unas seis semanas.
+  Los ordenadores que solo enseñan no los guardan: no basta con lo de cada uno, haría falta lo de todos, y a un ordenador de casa no se le puede visitar desde fuera.
+- **Que la red sigue sin nosotros lo hemos visto con máquinas de verdad, siempre nuestras, haciendo de otra gente.** El 31 de diciembre de 2026 borramos de golpe tres veces los servidores de una red de prueba, con sus llaves:
+  - Alguien nuevo, solo con el programa, encontró en segundos al servidor que quedaba, y le contestó. A la primera no lo encontró, porque ese servidor no tenía conexión segura. Quien enseñaba se pasó solo a la mesa de un vecino, y la enseñanza siguió.
+  - Seis carteras pidieron solas seis puestos a los 60 «días» de silencio. Una hora y once minutos después del apagón pagaron una semana que había quedado pendiente, también a quien había enseñado, y en los 17 minutos siguientes, otras cuatro. Eran los
+    contratos definitivos, pero la cadena era de mentira, en un servidor nuestro, y cada «día» duraba 48 segundos. **En la red definitiva esos 60 días son de verdad.**
+  - El primer apagón descubrió seis fallos, y el tercero, otros tres. Están arreglados en el programa.
+  - Esa noche, en otras dos redes que nacieron de un sorteo y sin ningún puesto de quien las creó, apagamos el único servidor que llevábamos como empresa. Las dos siguieron enseñando, examinando y pagando. En la segunda el primer pago llegó casi una
+    hora después de borrarlo, a diez cuentas; rehecho desde fuera con dos programas, salió lo mismo. La cadena era de mentira, las llaves de los nueve puestos las teníamos también nosotros, y los «días» duraban 102 segundos.
+- **Si se apagan todas las puertas conocidas, solo se encuentran las que se hayan apuntado en la cadena.** Quien pone una puerta tiene que [apuntarla](montar-una-puerta.md).
+- **Un servidor recién encendido podía quedarse sin conexión segura.** El programa del 31 de diciembre de 2026 solo pedía su certificado al encenderse: si esa vez fallaba, la página y los demás no podían entrar en él hasta que alguien lo
+  reiniciara. Nos pasó una vez, en una prueba en GitHub. Este lo vuelve a pedir solo, pero todavía no lo hemos visto en un servidor de verdad.
+- Bajar una versión nueva sin nosotros también lo hemos visto en máquinas de verdad: un ordenador de Madrid, sin poder llegar a GitHub, la bajó en dos segundos de una puerta de Los Ángeles que no era de las del proyecto. Aprobarla con puestos de otra
+  gente solo lo hemos visto en una sola máquina (`pruebas/version_sin_nosotros.py`).
+- Para volver a pagar a quien ayuda examinando o contestando hace falta que quienes ocupen los puestos tengan también ordenadores capaces de repetir trabajos: con la IA grande, 32 GB
+  de memoria o una tarjeta gráfica de 24 GB. Lo enseñado se comprueba sin la IA: para pagarlo basta un servidor pequeño.
+- Cada ordenador que ayuda, también el que solo enseña, y cada puerta guardan las cuentas de todas las semanas, también las que se van a pagar en los tres días siguientes. Basta con que las conserve uno. Si no las
   tuviera nadie, la red seguiría 12 días después, pero durante unas semanas solo comprobarían los puestos, y lo que alguien hubiera gastado en esas
-  semanas volvería a contar como no gastado.
-- El servidor que te enseña la página podría cambiarla y leer tus preguntas. La página publicada lleva dentro la lista de
-  quién contesta por parte del proyecto y comprueba la firma de los demás, así que no basta con cambiar un dato, pero sí con
-  cambiar la página entera. Entra solo por las direcciones del proyecto, o usa el programa.
-- Si desaparecieran todas las direcciones del proyecto, el programa encuentra las de otra gente. La página web, no: hay que
+  semanas volvería a contar como no gastado. Lo que faltara por cobrar solo se cobraría rehaciendo
+  esas cuentas con los trabajos, y en una red con meses de vida no se puede: quién comprobó los de una semana sale de las cuentas de siete antes, que tampoco tendría nadie.
+- El servidor que te enseña la página podría cambiarla y leer tus preguntas. La página publicada comprueba la firma de quien contesta, así que no basta con
+  cambiar un dato, pero sí con cambiar la página entera. Entra solo por direcciones de las que te fíes, o usa el programa.
+- Si desaparecieran todas las direcciones con las que nació la red, el programa encuentra las de otra gente. La página web, no: hay que
   saber la dirección de otra puerta, o haberla abierto antes en ese navegador.
-- Las tres claves que firman las versiones nuevas del programa son de la empresa, y bastan dos. Quien las robara podría
-  ofrecer un programa falso. Nunca se instala sin que tú pulses, y el programa te dice quién responde de cada versión.
-- También pueden aprobar una versión seis de los nueve puestos, sin la empresa. Tarda al menos 7 días: para un fallo urgente es lento. Si seis
-  puestos se pusieran de acuerdo podrían aprobar un programa malo. Tres pueden pararlo en ese tiempo, y nadie lo instala sin pulsar.
 - Que lo aprobado salga del código público solo lo sabe quien lo construye y compara. El programa lo pone fácil, pero no puede obligar a nadie.
   Los paquetes de Windows solo los puede comparar quien tenga un Windows. Si los seis que firman solo tienen Linux, nadie habrá mirado lo que llevan:
   el programa lo dice en grande, y deja firmar.
 - El instalador de Windows puede no salir igual dos veces, así que compararlo no siempre se puede. Haría falta abrirlo y comparar lo que lleva con el
   `.zip`. No está hecho.
-- Si se pierde en todas partes la ficha de la última versión aprobada, los puestos que llevan servidores con órdenes no firman ninguna más. Tienen
-  que hacerlo personas con su propia cartera y `--sin-anterior`.
+- Si se pierde en todas partes la ficha de la última versión aprobada, los servidores no firman ninguna más por su cuenta. Tiene que hacerlo a mano cada
+  persona con puesto, con `--sin-anterior`.
 - Si lo publicado cambia después de firmado, los servidores no hacen la aprobación, pero puede hacerla cualquier otra persona. Entonces nadie puede
   instalar esa versión, y la siguiente tarda otros 7 días. Para que no pase, 3 puestos tienen que pararla durante el aviso.
 - Quien apunte cientos de puertas suyas en el Registro puede retrasar una descarga: cada una que diga que tiene la versión y luego gotee cuesta 10
@@ -132,6 +131,10 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   que se ha preguntado; quien tenga tantos, engaña. Una puerta que se reinicia empieza a contar de nuevo. A veces no se sabe.
 - Una pregunta pagada a alguien que contesta de más cuesta más: nunca más de lo que has recibido ni de 1.024 fichas (media
   moneda).
+- Quien contesta lee tu pregunta. Si además entraras por una puerta suya, sabría desde qué conexión la haces. Por eso tu programa y la
+  página entran por una de otra gente, que se la pasa cerrada. Si solo queda alguna suya, te lo dicen antes de mandar nada. Pero
+  quien contesta puede llevar otra puerta y no decirlo: eso no lo puede comprobar nadie.
+- Pagar para pasar antes le enseña tu cartera a quien contesta y a las puertas por las que pasa la pregunta.
 - Tu programa y tu navegador hablan con puertas de gente que no conocemos, para que nadie pueda esconderte a otros. Esas
   puertas ven tu dirección de internet y a qué hora preguntas y a quién. No ven qué preguntas.
 - Quien lleve puertas tramposas puede ocupar cuatro de los doce sitios en los que un equipo espera preguntas, y hacerle
@@ -150,24 +153,29 @@ Esta lista se actualiza cada vez que algo cambia. Si falta algo, avísanos.
   serían unos ocho segundos (calculado). Con más de 3.000 se mira una muestra al azar cada vez, y quien llegue nuevo podría tener que
   insistir. Si las falsas son puertas que contestan pero esconden a los demás, solo ves lo que ellas quieran: para eso hacen falta
   muchos servidores distintos, no muchos nombres.
-- Hoy no hay ninguna puerta de otra gente apuntada en el `Registro`. **Antes de abrir la red tiene que haber varias**: mientras solo
-  estén las nuestras, si desaparecemos no queda por dónde entrar.
+- Hoy no hay ninguna puerta de otra gente apuntada en el `Registro`. La red nace con nueve, las de los puestos, que vienen en el programa. **Tiene que haber además
+  varias apuntadas:** si esas nueve se apagan, son lo único que encuentra quien llega de nuevas.
 - Si el reloj de tu ordenador va atrasado más de dos minutos, no ves a nadie de fuera, solo a los que vienen en el programa.
 - Todo esto lo hemos probado en una sola máquina, con procesos nuestros haciendo de otra gente y con la IA de mentira
   (`pruebas/contestar_abierto.py`). En la red de prueba de Arbitrum One contestó también, con la IA de verdad, un servidor en Sudáfrica que no viene en
   el programa: se había apuntado en la cadena. Era alquilado y lo llevábamos nosotros.
+- **Que la puerta no lea lo que pasa por ella lo hemos mirado una vez con máquinas de verdad,** el 31 de diciembre de 2026, en una red cerrada nuestra de diez puertas. Mientras pasaba una pregunta buscamos una palabra suya en toda la memoria de
+  los diez programas: no estaba en ninguno. En el ordenador que contesta, sí. No prueba nada de una puerta con el programa cambiado que además enseñe la página.
 
 ### Para el abogado
 
-Los textos legales no se han tocado. Antes de abrir la red hay que preguntarle qué cambia ahora que puede contestar
-cualquiera:
+Los textos legales de la página son borradores. Antes de abrir nada, tampoco el ensayo público, hay que preguntarle:
+
+- Nueve personas que no conocemos aprueban los pagos. ¿Qué obligaciones tienen, y qué hay que explicarles antes de que acepten?
+- Nadie puede arreglar un fallo deprisa, ni parar la red si lo ordena un juez. ¿Se puede abrir así?
+- Cualquiera puede proponer la IA que contesta. ¿Quién responde de ella?
+- En el ensayo las monedas no valen nada, pero lo que se trabaja da papeletas para los puestos. ¿Es ya una oferta?
 
 - La página del proyecto enseña una lista de personas que no conocemos y deja preguntarles. ¿Qué obligaciones nos da eso
   (intermediario, avisos de contenido ilegal, retirar a alguien de la lista) y cuáles son solo de quien contesta?
 - Quien contesta trata lo que escribe la gente, que puede llevar datos personales. ¿Es él el responsable? ¿Basta con decir su
   nombre, contacto y país antes de la primera pregunta, y si está fuera de la Unión Europea?
-- La privacidad, el aviso y las condiciones de la página hablan de «nuestros» ordenadores y dicen que no se guarda ni se
-  entrena con las preguntas. De los demás no podemos prometerlo: la página ya lo dice, pero esos textos no.
+- Los borradores de privacidad, aviso y condiciones dicen ya que contesta gente que no conocemos, y que de ella no podemos prometer nada. ¿Está bien dicho? ¿Basta, o respondemos también nosotros de algo de lo que hagan?
 - El anuncio de quien contesta lleva su nombre y su contacto y queda copiado en ordenadores de otros. ¿Qué hay que decirle, y
   qué pasa si pide que se borre?
 - Quien lleva una puerta que no es nuestra enseña la misma lista. ¿Tiene las mismas obligaciones?
@@ -187,23 +195,32 @@ cualquiera:
 - Todo lo que ha aprendido este modelo se lo han enseñado ordenadores alquilados por nosotros. Cuatro exámenes han demostrado que mejora en lo que practica. El de la carrera
   de cuatro tarjetas de 96 GB subió 39,5 puntos (de 36,8 a 42,1). El de la red de prueba, con tarjetas de casa, pasó de 52,3 a 75,8 aciertos de cada 100, 19,2 puntos más como poco. Los otros
   dos los puso la red sola, con seis RTX 3090 y 120 preguntas: de 50 a 67,5 (9,8 más, como poco) y de 54,2 a 70 (7,1 más, como poco). Los cuatro partían de la IA de
-  fábrica. La red definitiva parte de la que ya hemos enseñado, y ahí queda menos por ganar. Que varios equipos enseñen más que uno solo lo hemos medido con un
+  fábrica. Un quinto partió de la que ya habíamos enseñado, con ejercicios más difíciles: de 64,6 a 72,0 (5,0 más, como poco). Que varios equipos enseñen más que uno solo lo hemos medido con un
   modelo más pequeño.
 - Más ordenadores no la hacen más rápida para quien pregunta. Sirven para enseñarle y examinarla más.
 - Que lo aprendido pase a ser la IA de todos lo deciden seis de los nueve puestos, con siete días de aviso. La nota del examen se publica
   entera, salga como salga, pero el contrato no les obliga a hacerle caso.
+- **No se ve que practicar le estropee el español a la IA pequeña, pero lo hemos mirado poco.** Una vez, tras una semana de ejercicios en inglés, contestó «Febbraio», que es italiano. Después hicimos 20 preguntas corrientes, dos veces cada una, a la de fábrica y a la mejorada, y ninguna mezcló idiomas. Leímos siete de las veinte: las dos se equivocan parecido, también inventándose refranes.
 - La marca que llevan los textos es una pista, no una prueba. Falla en textos cortos o reescritos.
-- Los nueve puestos podrán cambiar la IA, con siete días de aviso, y los programas saben pasar solos a la nueva sin tocar lo ganado. En la moneda de verdad
-  eso viene apagado: encenderlo pide una versión nueva en los nueve puestos. Hasta entonces, la IA que contesta no cambia, pero lo enseñado no se pierde: cada
-  semana sigue donde acabó la anterior. El 31 de diciembre de 2026 lo vimos entero en máquinas de verdad, sin que nadie
-  tocara nada: la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada, también el ordenador de un vecino que no está en ninguna lista. Fue en una red
-  cerrada nuestra, con «días» de 48 segundos. Pasar de un modelo a otro distinto solo lo hemos probado con modelos de mentira.
-- **Antes de que la IA cambie sola en la moneda de verdad faltan, entre otras, dos cosas. Hoy no se cumple ninguna:**
-  - **Que alguien mire si empeora en lo demás.** El examen de cada semana solo pregunta lo que se practica. En la medida grande, lo que no se practica
-    bajó un poco: 0,9 puntos en las pruebas públicas, y 3,1 al seguir instrucciones escritas. Si la IA cambiara muchas veces, esas bajadas se irían sumando
-    sin que nadie las viera.
+- **La IA cambia sola, también en la moneda de verdad.** Los servidores de los nueve puestos le suman lo que aprende la red, o ponen en su sitio a otra que la haya superado en el examen. Nadie da una orden: hacen falta
+  seis firmas y siete días de aviso, y tres puestos pueden pararlo. Los programas pasan solos a la nueva sin tocar lo ganado. Va despacio: desde que acaba una semana hasta que la IA cambia pasan unas tres semanas
+  (calculado). Si una sale mal, quitarla lo tienen que pedir seis puestos, y tarda más de dos semanas.
+- El 31 de diciembre de 2026 vimos en máquinas de verdad, sin que nadie tocara nada, cómo la IA sumaba lo aprendido: la red puso la nota, aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada, también el
+  ordenador de un vecino que no está en ninguna lista. Fue en una red cerrada nuestra, con «días» de 48 segundos. También la vimos pasar de un modelo a otro: el pequeño, con el que nació una red cerrada nuestra, perdió el examen dos semanas seguidas contra el grande, que había presentado otra cuenta (31 y 36 aciertos de cada 100 frente a 77 y 82). Los nueve puestos lo pusieron en su sitio y el ordenador que contestaba se lo bajó y pasó a usarlo, sin que nadie tocara nada. Los «días» duraban 102 segundos y todas las máquinas, alquiladas en varios países, las llevábamos nosotros.
+  Lo hemos visto una sola vez y con un programa anterior al que se cerró esa noche. Con ese, en máquinas de verdad, la misma IA ganó un examen y los puestos firmaron la nota, pero no dio tiempo al cambio: el cambio, con ese y con los de después, solo en simulación. Y era lo esperable: la grande tiene 35.000 millones de parámetros y la pequeña 4.000, y a la grande ya le habíamos enseñado nosotros aparte.
+- **No todo lo que queríamos ver antes de encenderlo se ha visto.** En máquinas de verdad y con la IA grande falta volver a la IA de antes: eso solo lo hemos visto en una máquina, con IA diminutas. Cambiarla sin el servidor de quien
+  creó la red sí se vio, aunque los demás también los llevábamos nosotros. Los examinadores, en ordenadores distintos, le pusieron la misma nota. Y después del cambio se le siguió enseñando y cobraron dos personas: los nueve servidores y un
+  segundo programa, desde fuera, sacaron las mismas cuentas.
+- **De que la IA cambie sola preocupan, entre otras, dos cosas. Una está a medias; la otra no se cumple:**
+  - **Que alguien mire si empeora en lo demás.** El examen de cada semana lleva también 390 preguntas de lo que nadie practica, y se comparan siempre con la IA tal como la dejó quien la hizo. Si baja claramente, la nota es
+    cero, dice por qué, y ese cambio no se usa. Pero con 390 preguntas solo se ve una bajada de unos cuatro puntos (calculado). En la medida grande, lo que no se practica bajó menos: 0,9 puntos en las pruebas públicas,
+    y 3,1 al seguir instrucciones escritas. Una así puede pasar sin que se vea hasta que se junte con otras. Lo hemos probado en simulación. Con la IA grande se ha hecho ese examen en máquinas de verdad, pero con 20 preguntas de esas y no con las 390.
   - **Que no decida uno solo.** Quien haga la mayor parte del trabajo de enseñar decide qué se aprende, y es quien más sale en el sorteo para examinar. Podría
     cambiar a su gusto la IA de todos en unas tres semanas (calculado), si tres puestos no lo paran.
+- Cualquiera puede presentar otra IA para que ocupe el sitio de la de ahora, y la examinan los mismos que enseñan a la de ahora. Si a menos de tres les cabe en su ordenador, no tiene nota y no puede ganar,
+  aunque sea mejor. Examinarla son hasta cuatro veces más respuestas que examinar a la de ahora (calculado), y solo se examinan tres por semana. Con la IA grande y una RTX 3090 son de siete a nueve horas cada una: a quien
+  examine a tres se le va una de cada seis horas de su semana (calculado, sin haberlo visto con el examen entero). Una IA que tarde más de unos doce segundos en cada respuesta no se acaba de examinar, y no puede ganar.
+- Cambiar de una IA a otra va despacio: la nueva empieza a contestar cuatro semanas después de la segunda en que gana (calculado).
 - Tu ordenador baja el modelo nuevo mientras trabaja con el de antes: si cambia entero, durante unos días hacen falta otros 20 GB o más
   de disco. Si no caben los dos, o el nuevo pide más memoria de la que tienes, el programa te lo dice y deja de trabajar.
 - El día del cambio, la web puede estar un rato sin contestar: los equipos cierran un modelo y abren el otro, y lo hacen todos a la vez. Si alguno
@@ -213,7 +230,7 @@ cualquiera:
 
 ## Enseñar a la IA
 
-- Solo se puede desde Linux y con una tarjeta de NVIDIA de 24 GB ([qué hace falta](ensenar.md)). Con las de 12 GB va diez veces más lento, y está apagado.
+- Solo se puede desde Linux y con una tarjeta de NVIDIA: de 24 GB para la IA grande y de 16 para la pequeña ([qué hace falta](ensenar.md)). Con las de 12 GB, a la grande va diez veces más lento, y está apagado.
 - Hasta hoy solo han enseñado ordenadores alquilados por nosotros, nunca gente que no se conoce. Con la IA grande, seis a la vez como mucho.
 - **Cien programas a la vez los hemos probado por internet, pero en cuatro ordenadores alquilados y con una IA diminuta.** Cada uno tenía su cuenta. El programa, los servidores y los contratos eran los de verdad; la
   cadena, nuestra. Los cien estuvieron dentro unos 28 minutos, y doscientos, en ocho ordenadores, solo tres. Mientras hubo unos cien no llegó tarde ninguna entrega. Al pasar de 180, sí: 109 de las 9.603 de toda
@@ -222,11 +239,13 @@ cualquiera:
 - **El primer día puede tocarte esperar.** En cada paso de 15 minutos entran ocho ordenadores nuevos como mucho y, desde que hay 16 con trabajo comprobado, la mitad de los que
   haya. Si llegan cien a la vez a una carrera recién abierta, los últimos esperan unas dos horas (calculado). Mientras, el programa dice que espera su turno. Pasa en cada carrera nueva.
 - En las dos primeras horas y media de una carrera, si se apaga la mesa que manda, elegir a otra tarda unos 45 minutos (calculado).
+- **Cuando se cambia de mesa puedes perder alguna entrega.** Si la que manda falla o hace trampas, los ordenadores eligen a otra votando, y alguna vez toman el mando dos casi a la vez. En cuanto se ven se queda una, y lo que hayas
+  hecho con ejercicios que te dio la otra en esos segundos no cuenta ni se paga. Lo hemos visto en pruebas, con una carrera en miniatura. Con gente de verdad no sabemos cada cuánto pasa.
 - El 31 de diciembre de 2026, en dos redes de prueba en Arbitrum One, con los contratos definitivos y monedas que no valen nada, enseñaron, se repasaron y
   cobraron ordenadores en varios países. A dos tramposos los echó la red sola y no cobraron: uno se inventaba las respuestas, y otro, lo aprendido. Otros servidores
   rehicieron las cuentas desde cero y les salió lo mismo. En esas redes un «día» duraba 90 segundos o menos: con días de verdad no lo hemos visto nunca. Siete semanas con los plazos de verdad solo las hemos probado en simulación, con un reloj acelerado.
 - Entre dos tarjetas iguales (RTX 3090) o distintas (RTX 3090 y 5090) salió siempre lo mismo. Con otras, casi nada: dos entregas rehechas en una de 12 GB, y también salieron.
-- Hoy no hay ninguna mesa de otra gente. Si solo están las nuestras y se apagan, la carrera se para.
+- Hoy no hay ninguna mesa de otra gente.
 - **En cada carrera caben decenas de equipos, no miles.** Lo que manda es el disco de las mesas. Esto necesita cada una con el modelo grande, si cada equipo
   entrega una vez por paso, que son 15 minutos (una RTX 3090 entrega dos veces cada tres pasos, y una 5090, tres cada dos):
 
@@ -242,39 +261,94 @@ cualquiera:
   8.192 ejercicios: con los de antes daban para unos 180 equipos con una RTX 3090, o para 60 con una 5090. Los de ahora son más largos, así que darán para más: no lo hemos medido. Si llegan más equipos, cada uno tiene menos y espera ratos sin hacer nada. Si le quedan menos de 30 GB libres en el
   disco, borra lo que ocupa de hace más de unas 14 horas; desde entonces, una mesa nueva ya no puede entrar en esa carrera y espera a la siguiente. Y si aun así
   quedan menos de 10 GB, se cierra, y si mandaba, otra toma el mando. Si les pasa a todas, la carrera se para hasta la semana siguiente.
-- **Al empezar, las carreras las llevará un solo servidor nuestro,** el mismo que contesta a las personas y comprueba el trabajo. Para llevarlas hacen falta 4 GB de memoria, 20 GB libres para empezar y 100 o más para aguantar la semana
-  ([qué máquina hace falta](montar-una-puerta.md)). Los demás servidores con puestos solo guardan los registros con los que se paga. Si ese se apaga y nadie más pone
-  una mesa ni se ofrece a contestar, se deja de enseñar y de contestar hasta que vuelva. Lo que ya estaba comprobado se sigue pagando. Quien quiera que la red
-  no dependa de nosotros, lo que más ayuda es que [ponga una mesa](poner-una-mesa.md) o [conteste](contestar.md).
+- **Las carreras de la IA de la red las llevan los servidores con puesto que tengan 4 GB de memoria,** 20 GB libres para empezar y 100 o más para aguantar la semana ([qué máquina hace falta](montar-una-puerta.md)). Los demás solo guardan los
+  registros con los que se paga. Si solo uno de los nueve puede y se apaga, y nadie más pone una mesa, se deja de enseñar hasta que vuelva. Lo que más ayuda es que [alguien ponga otra](poner-una-mesa.md).
+- Entre una semana y la siguiente se pierde un rato: la red busca carrera, espera a que le toque abrirla a un puesto y cada tarjeta vuelve a abrir la IA. En nuestra última prueba fueron unos cinco minutos. En una semana de verdad no se nota.
 - Las carreras las abren solos los servidores que llevan puestos y pueden con una mesa. Si ninguno puede, o si se apagan todos, no sale
   ninguna hasta que la abra alguien a mano. Lo hemos visto en la red de prueba de Arbitrum One, con semanas de diez minutos y medio.
 - **La IA con la que se empieza ya lleva lo que le enseñamos nosotros, y las carreras parten de ahí.** La nota mide lo que se gana sobre eso. De lo que le enseñamos
   acierta unas 87 de cada 100, y ahí casi no podía mejorar. Por eso la red practica y examina ejercicios más difíciles, elegidos el 31 de diciembre de 2026 mirando dónde falla: en 200 preguntas
-  nuevas de esos acierta 66 de cada 100 (entre 59 y 73). **Que aprenda con ellos todavía no lo hemos visto.** En nuestra última prueba le enseñaron
-  cuatro RTX 3090 durante siete semanas de once minutos. En cinco exámenes, 600 preguntas nuevas, pasó de 65,2 a 66,7, y el margen es de unos 5 puntos: puede ser casualidad. **No fue por falta de trabajo:** se
-  comprobaron 0,9 millones de trozos de palabra, y esa misma madrugada bastaron 0,5 para subir 23 puntos con los ejercicios de antes, partiendo de la IA de fábrica. No sabemos si es que estos ejercicios son demasiado
-  difíciles, si lo fácil ya lo había aprendido, o si hace falta mucha más enseñanza. Así que las primeras semanas la mejora puede ser pequeña o cero. Con mejora cero, de lo de
+  nuevas de esos acierta 66 de cada 100 (entre 59 y 73). Con ellos aprende, pero despacio: cinco RTX 3090 durante 95 minutos la llevaron
+  de 64,6 a 72,0 en 1.500 preguntas nuevas, entre 5,0 y 9,8 puntos más, y dos de cada tres puntos eran de una sola tarea ([los números](problema-abierto.md#con-qué-practica-la-red-desde-el-primer-día)). En una carrera corta no se ve: esa tarde,
+  en siete semanas de once minutos, pasó de 65,2 a 66,7, y puede ser casualidad. Así que una semana con poca gente enseñando puede contar como mejora cero. Con mejora cero, de lo de
   enseñar solo se crea la cuarta parte.
-- **Esos ejercicios van dentro del programa y no cambian solos.** Son siete tareas de Reasoning Gym. Cuando la IA se las sepa, la mejora se irá acercando a cero hasta que una versión nueva
-  del programa traiga otras.
+- **Los niveles suben solos, pero los tipos de ejercicio no.** Cada semana sale de la lista lo que ya se acierta y entra lo que toca, y lo hemos visto en máquinas de verdad. Los tipos van en el programa: unos treinta, de Reasoning Gym. Cuando la IA se
+  los sepa todos, hará falta una versión nueva con otros. Cambiar esa lista pide que los nueve puestos pasen a la versión nueva entre una semana y otra: si no, la carrera de esa semana no les cuadra y no se paga.
+- **Un ejercicio que no salga igual en todos los ordenadores para la carrera.** Nos pasó el 31 de diciembre de 2026: uno de letras dibujadas dependía del disco de cada máquina, y esa semana nadie pudo enseñar a una de las dos IA. Está quitado, y los demás
+  los hemos fabricado en condiciones distintas y salen iguales. No lo hemos mirado con procesadores ARM.
 - Cuánto se crea por enseñar depende de la nota de un examen. Lo pone la propia red: un sorteo elige a tres de los ordenadores que han enseñado esa semana, contestan
   las mismas preguntas nuevas, y la nota es la del medio. Con dos exámenes, la menor. Con uno no hay nota, y se crea la cuarta parte.
 - **Para que se pague por enseñar, esa semana tienen que haber enseñado al menos tres carteras,** con trabajo comprobado. Con una sola tampoco hay nota, porque nadie puede repasar
-  lo suyo. Con dos hay nota si las dos contestan el examen, pero no se paga. Con tres o más puede fallar una. Para contestarlo tienen unas tres semanas. Contestarlo quita alrededor de hora y media de las 168 de una semana (calculado, con una RTX 3090), así que por examinar no se debería perder
+  lo suyo. Con dos hay nota si las dos contestan el examen, pero no se paga. Con tres o más puede fallar una. Para contestarlo tienen unas tres semanas. Contestarlo quita casi dos horas de las 168 de una semana (calculado, con una RTX 3090), así que por examinar no se debería perder
   ninguna. En nuestras redes de prueba, con semanas de entre cinco y once minutos, sí se pierden: los que enseñaban estaban contestando el examen de la anterior.
 - **Dos de esos tres, de acuerdo, pueden poner la nota que quieran.** Tienen más suerte en el sorteo cuanto más trabajo suyo se ha comprobado, así que al principio, con
   pocos equipos, es más fácil. Cada puesto fabrica otra vez las preguntas y las corrige, pero que las respuestas sean de verdad de esa IA solo lo sabe quien tenga una
   tarjeta grande y las repita. Se puede: el 31 de diciembre de 2026, dos RTX 3090 de Ucrania y de Bulgaria contestaron lo mismo, letra por letra, las 240 veces. Con
-  tarjetas distintas no lo hemos medido. Si dos exámenes no se parecen, los servidores lo apuntan en su registro para que alguien lo mire; solos no paran nada por eso.
+  tarjetas distintas, no: una RTX 3090 y una RTX 5060 Ti contestaron igual solo a una de cada diez, aunque sacaron la misma nota. Si dos exámenes no se parecen, los servidores lo apuntan en su registro para que alguien lo mire; solos no paran nada por eso.
   Están publicadas, y tres puestos tienen 7 días para parar la nota. Seis puestos de acuerdo podrían aprobar una falsa.
+- **Si el puesto que abre la carrera hace trampas, se puede quedar con casi todo lo que se paga por enseñar.** Mete primero cuentas suyas, que se dan por bueno unas a otras trabajo inventado, y cuando llega la gente de verdad
+  casi todos los repasos les tocan a ellas. En una simulación con tres personas honradas y cuatro cuentas suyas en cada carrera, se llevaba entre el 86 y el 92 %, aunque a dos de cada tres de esas cuentas las acababan echando. Por eso la
+  carrera de la IA de la red solo la abre uno de los nueve puestos, y sus registros los puede mirar cualquiera. La de una IA que aspira la abre quien quiera, y ahí no sirve: solo cobra quien ya había enseñado antes a la de la red.
+- **A una IA que aspira a contestar también la pueden examinar dos de acuerdo, y es más fácil si casi nadie puede abrirla.** Por eso solo cuentan los doce primeros del sorteo y hacen falta tres exámenes. Lo hemos calculado con una
+  simulación de 40 personas honradas y una que hace trampas. Si no la puede abrir nadie más, quien hace el 5 % del trabajo pone él solo la nota 2 semanas de cada 100, y con el 10 %, 13. Si la puede abrir la mitad de la gente, 3 y 9. Para
+  ocupar el sitio de la que contesta hay que ganar dos semanas seguidas si es otro modelo, y tres de los nueve puestos lo pueden parar.
+- **Una IA que parte de algo ya aprendido necesita que ese fichero siga en internet.** Quien la examina lo necesita. Visto el 1 de enero de 2027: en una red nueva no lo tenía ninguna puerta, los programas no miraban en la dirección que dice la IA,
+  y los cuatro que tenían que examinarla se quedaron esperando; lo pusimos a mano, tres la examinaron y salió nota. En otra red de prueba sí lo habían encontrado, y no sabemos por qué. Ahora se busca también en esa dirección, y los puestos lo guardan mientras dura el examen.
+  Lo hemos probado en pruebas automáticas, no con máquinas de verdad. Si la dirección falla antes de que lo traiga nadie, esa semana no hay nota.
+- **En una red pequeña, a una de esas se le puede quedar una semana sin nota.** Si solo hay tres personas que puedan abrirla, basta con que falle una. La página y `red aspirante ver` lo dicen: «faltan examinadores que puedan abrirla».
+- **Una cuenta cualquiera dejó sin clase a una IA que aspiraba, y lo vimos.** Fue la noche del 31 de diciembre de 2026, en una red nuestra y con el programa de entonces. Con cinco cuentas nuevas y sin tarjeta abrió otra carrera de la misma IA y
+  cerró antes su primer paso; la mesa buena se pasó a la suya, y los tres ordenadores que enseñaban se quedaron sin mesa. No cobró nada, y por las reglas tampoco podía: solo se paga a quien ya había cobrado por enseñar a la de la red.
+  No lo hemos visto con el ataque completo, porque esa vez su guion se rompió en el primer paso.
+  - Este programa se queda en la carrera con más gente que ya haya cobrado por enseñar y, si empatan, en la que abrió quien presentó esa IA. Esa misma noche, en las mismas máquinas y con la misma tramposa, los tres que
+    enseñaban se quedaron en la buena. En simulación, antes no hubo ni una entrega en toda la semana, y ahora hubo 69.
+  - Queda un hueco: si quien la presentó no abre su carrera y nadie que haya cobrado ha entregado nada todavía, puede ganar la de la desconocida. Al principio pasa más, porque nadie ha cobrado aún. El equipo al que no dejan entrar prueba en otra a
+    los cinco minutos; si no la hay, espera. Y nadie le puede quitar el mando a una mesa que se calla si todo el trabajo comprobado de su carrera es de cuentas suyas (leído en el programa, sin probar).
+- **Esa desconocida sí se puede llevar el examen.** Visto en simulación y, el 1 de enero de 2027, con máquinas de verdad: si esa semana nadie de los que enseñan a esa IA tiene apoyo, los puestos examinan la carrera con más trabajo «comprobado», aunque sea entre cuentas de la misma persona. Quien
+  enseñó de verdad no pierde monedas que fuera a cobrar, porque sin apoyo no cobraba. Pero la nota que cuenta para ocupar el sitio sale de la carrera de ella: si dice haber aprendido lo mismo, no cambia nada; si pone otra cosa, esa semana no suma; y si es algo que no da nadie, esa semana no hay nota (las tres cosas salen de las reglas; la primera y la última, vistas en simulación).
+  Con la media de ocho semanas pasa mucho menos: casi siempre hay alguien con apoyo, salvo en las primeras. Con máquinas de verdad, esa semana a la IA solo le
+  enseñaba una persona, que no llegó a cerrar ningún paso, y los nueve puestos pidieron examinar la carrera de la desconocida. También pidieron examinar otra IA que presentó ella con lo mismo: son horas de tarjeta de quienes examinan.
+- **A la IA de la red no la puede dejar sin clase un desconocido, pero sí uno de los nueve puestos.** Solo se paga la carrera que abre un puesto, y a las demás no va nadie mientras haya una de esas (visto en simulación con la misma tramposa). Pero no se
+  mira si a ese puesto le tocaba abrirla. Y si no hay ninguna de un puesto en marcha, tu ordenador entra en la que haya, y avisa de que no se cobra.
+- **Las siete primeras semanas es más fácil dejar a una de esas sin nota.** Solo se examinan tres por semana, primero las que más apoyo tienen, y el apoyo es lo que han cobrado antes quienes le enseñan. Al principio nadie ha cobrado aún por enseñar, así
+  que todas tienen cero, y pasa delante la que tiene más trabajo, aunque sea inventado. Quien se lo inventa no cobra, pero puede quedarse el examen de otra y dejarla sin nota esa semana.
+  O puede colar en su lugar una carrera inventada de la misma IA. Y si unos puestos tienen los registros de esa y otros no, quizá no se pongan de acuerdo en cuál se examina: hacen falta cinco que pidan lo mismo.
+- **Después también, si quienes te ayudan solo enseñan a la tuya y la tuya no llega a cobrar.** El apoyo es lo que solía enseñar cada cuenta: la media de las ocho últimas semanas pagadas, contadas desde siete antes. Las que alguien pasa enseñando a una que
+  no cobra valen cero para él: la octava empieza a bajar y la decimoquinta ya no suma. Si nadie suma, cualquiera puede quitarle el examen con cuentas y trabajo inventados. Contra eso basta con que una de las personas que le enseñan
+  enseñe también, cada semana, algo a la de la red.
+- **Quien lleva la mesa de la que cobra puede mantener el apoyo de cuentas suyas sin enseñar de verdad.** Les apunta trabajo inventado y conservan lo que tenían. No pueden subirlo, y solo sirve en las semanas en que esa IA cobra.
+- **Si se pierden las cuentas de una semana pagada, las que aspiran esperan.** Mientras hagan falta para saber quién enseñaba, que son al menos ocho semanas, no se examina ni cobra ninguna, y para que la IA de la red pase a lo que ha aprendido
+  tiene que permitirlo una persona. Tendrían que perderlas los nueve puestos y todos los que guardan una copia.
+- **Una red que ya haya pagado a otra IA con el programa del 31 de diciembre de 2026 no puede pasar a este.** Las cuentas llevan un dato más de la que cobra, y este programa no entiende las de antes. Vale para redes nuevas, y para las que todavía
+  no hayan pagado a ninguna que aspirase.
+- **Las fichas de dos IA distintas se comparan como si costaran lo mismo.** Si la que ocupa el sitio es mucho más lenta que la de antes, durante dos o tres meses puede parecer que le enseña poca gente, y lo que aprenda tendrá que permitirlo una
+  persona (calculado, sin probar).
+- **Cualquiera puede retrasar hasta tres días el examen de las que aspiran.** Es lo que esperan los puestos a tener los registros de todas. El de la IA de la red no espera por ellas.
+- **A las que aspiran les pueden enseñar unos treinta equipos sin parar entre todas, o noventa a ocho horas al día.** Hay tres topes, y manda el primero que se llena. Con más gente, lo que se enseñe puede quedarse sin nota y sin cobrar.
+  - De lo que escriben, cada puesto guarda 25 GB, o la cuarta parte del disco que tenga libre al arrancar si es más. Un equipo que no para escribe 0,36 GB por semana (medido en la carrera de cuatro equipos del 30 de diciembre). Cuando se llena,
+    lo ya comprobado deja sitio a lo nuevo: en 25 GB caben unos 39 equipos (calculado).
+  - De la lista de pasos de todas las carreras, 256 MB, y menos si el servidor tiene menos de 4 GB de memoria. Cada entrega ocupa ahí entre 1,8 y 2,1 KB (medido en dos carreras de verdad). Las semanas ya cerradas dejan sitio a la nueva: caben unos
+    63 equipos con una RTX 3090, o 28 con una RTX 5090 (calculado). Cuando se borra una, nadie de fuera puede repetir ya lo que cobró esa semana quien enseñaba a la que aspiraba.
+  - De la lista de una sola carrera, 32 MB: unos 39 equipos con una RTX 3090, o 17 con una RTX 5090 (calculado). Todos los puestos la cortan en el mismo paso, así que se examina hasta ahí. Lo que se enseñe después, esa semana no cuenta.
+  - Un puesto al que no le cabe la que tocaría examinar lo dice y se calla. Si les pasa a cuatro de los nueve, esa semana se queda sin nota: hacen falta seis que la firmen. Nada de esto se ha visto en servidores de verdad: solo en pruebas.
+- **A quien lleva la mesa de una que aspira le puede perjudicar un vecino de su red de internet.** Un puesto deja de bajar durante un día de la red que le ha hecho perder tiempo, y en ella puede haber más gente. Su semana podría quedarse sin examen
+  (leído en el programa, sin probar). Con la IA de la red no pasa, porque su mesa la lleva uno de los nueve puestos y los demás se la copian a él.
+- **Si los servidores se reinician justo al acabar una semana, puede faltar el último paso de la IA de la red.** Lo buscan en las mesas, y puede tardar más cuantas más IA aspiren. Si no apareciera, esa semana se quedaría sin examen (leído en el
+  programa, sin probar).
+- **Quien examina a una de esas baja y abre en su ordenador un modelo que ha elegido un desconocido.** El programa comprueba que es el que dice ser, no tapa otro que ya tengas, no lo baja si no cabe en tu tarjeta y deja 5 GB libres en el
+  disco. Pero un fichero hecho a propósito podría aprovechar un fallo del motor que lo abre, y eso no lo hemos mirado. Uno hecho para tardar puede ocupar tu tarjeta 12 horas, y hasta tres veces si da tiempo. Con
+  `red ensena --sin-examen` no examinas a ninguna.
+- **Lo que aprende una IA que aspira es público, y lo puede copiar quien tenga más apoyo.** Si un grupo que enseñó a la de la red más que quienes te ayudan a ti presenta lo tuyo con otro nombre esa misma semana, cobra él y tú no. Si lo hace en
+  otra semana, no cobra: lo ya pagado no se paga otra vez.
+- **Una IA que ya era mejor de fábrica puede cobrar de más unas semanas.** Por encima de la de la red no se pagan más puntos de los que hay. Pero si supera por 20 y aquí solo ha aprendido 4, quien la presente cada semana con otro nombre cobraría
+  esos 4 hasta cinco veces. Se acaba en cuanto alguien la presente dos semanas seguidas con el mismo, porque entonces ocupa el sitio.
 - Que la nota salga sola lo hemos visto siete veces con máquinas de verdad y la IA grande, el 31 de diciembre de 2026. Fue en cadenas nuestras, no en la pública, con «días» de 48 y de 96
   segundos y 120 preguntas en vez de 1.500. Dos demostraron mejora, partiendo de la IA de fábrica. Las otras cinco contaron como cero, y cuatro de ellas eran con los ejercicios con los que se abrirá la red. Los
-  exámenes de una misma semana salieron idénticos, hechos en países distintos. Que salga otra cuando ya no quedan nuestros servidores, solo en una sola máquina, con las respuestas inventadas.
+  exámenes de una misma semana salieron idénticos, hechos en países distintos. Que siga saliendo cuando ya no quedan servidores nuestros lo vimos esa noche, con menos preguntas todavía, en las dos redes que nacieron de un sorteo.
 - **Cada mejora se paga una sola vez.** A la nota de una semana se le resta la más alta de las 40 anteriores que se comparen con la misma IA. Si la IA que contesta no cambia, para que se cree
   más de la cuarta parte cada semana tiene que superar a todas las de antes.
 - En las primeras pruebas con seis tarjetas de verdad (RTX 3090), el programa que escribe las respuestas se quedó sin memoria en uno de cada cinco lotes, más o menos. Volvía a
   abrirse y acababa: salían bien, pero se perdía tiempo. Ahora deja más margen y, si aun así falta, escribe menos a la vez. En nuestra última prueba, con cuatro RTX 3090, no se quedó sin memoria ninguna vez.
-- En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos, y hoy son de la empresa. Quien tenga un
+- En una semana sin nota aprobada, por enseñar solo se paga una carrera que haya abierto uno de los nueve puestos. Quien tenga un
   puesto y haga trampas podría inventarse una y llevarse esa cuarta parte. Tendría que hacerlo a la vista: sus registros y su firma son públicos.
   También podría abrir otra con fecha de antes y llevarse a ella a los demás: se perdería lo enseñado hasta entonces en la de verdad.
 - Se paga por lo que la IA escribe en los ejercicios que enseñan algo. Eso premia alargar las respuestas, mientras el repaso no lo note.
@@ -288,14 +362,22 @@ cualquiera:
   verdad: de media no gana nada, pero tampoco pierde.
 - Los puestos vuelven a poner todas las notas. Si alguna de las tuyas no es la que toca, esa semana no cobras nada por enseñar, aunque fuera un fallo de tu ordenador.
 - Hasta 70 de cada 100 monedas de quienes trabajan son para quien enseña, y los contratos solo miran cuánto ha cobrado cada cuenta. Con el tiempo, quien enseñe
-  pesará más para pedir un puesto y para cambiar a los nueve. Hace falta una tarjeta de 24 GB: pesarán más quienes tengan máquinas potentes. Lo que no da
+  pesará más para pedir un puesto y para cambiar a los nueve. Hace falta una buena tarjeta: pesarán más quienes tengan máquinas potentes. Lo que no da
   enseñar es el poder de repasar el trabajo de los demás.
 - Los servidores con puestos guardan lo que escriben los equipos hasta un mes después de pagarlo: 0,36 GB por semana y por cada equipo que no pare (medido en la
   carrera de cuatro equipos del 30 de diciembre, y multiplicado). Con el disco casi lleno no esperan tanto: borran lo de las semanas pagadas y lo de las que ya han
-  comprobado con todo lo que entra en ellas, y para rehacer esas cuentas hay que pedírselo a un puesto con más sitio. Así, un servidor de 25 GB aguanta los tres puestos,
+  comprobado con todo lo que entra en ellas, y para rehacer esas cuentas hay que pedírselo a un puesto con más sitio. Así, un servidor de 25 GB aguanta hasta tres puestos,
   veinte ordenadores trabajando y diez equipos enseñando sin parar, que son unos treinta a ocho horas al día; uno de 50 GB, unos treinta y seis sin parar (calculado; la
-  cuenta, en [PASOS.md](../despliegue/PASOS.md)). Si aun así no cabe, lo dice en su registro y sus puestos no pueden hacer esas cuentas. Y si eso les pasa a cuatro de los
+  cuenta, en [REDES-DE-PRUEBA.md](../despliegue/REDES-DE-PRUEBA.md)). Si aun así no cabe, lo dice en su registro y sus puestos no pueden hacer esas cuentas. Y si eso les pasa a cuatro de los
   nueve, por enseñar no cobra nadie hasta que se arregle.
+- **Con el programa del 31 de diciembre de 2026, los servidores con puestos gastan internet para nada.** Una carrera ya pagada se borra, pero el servidor la encuentra en otro y la vuelve a bajar, una y otra vez. Lo vimos en una red nuestra con «días» de
+  102 segundos: en una hora, cada uno de los diez servidores volvió a bajar de 6 a 15 GB que ya no hacían falta, y seguía cuando los apagamos. Con semanas de verdad empezaría a las diez semanas de nacer la red, y preguntan cada diez minutos en vez de cada veinte segundos: puede que se apague solo, o que sean hasta 4 GB al día en cada servidor por cada carrera ya pagada (calculado).
+  Este programa ya no la vuelve a bajar. Está probado en una sola máquina; en servidores de verdad, todavía no.
+- **A la IA de la red le pueden enseñar unos 110 equipos sin parar, si los servidores son grandes.** La lista de pasos de su carrera no tiene tope. Lo que escriben los equipos, 100 GB en cada servidor. Para llegar ahí hacen falta unos 130 GB de disco y
+  4 GB de memoria en al menos seis de los nueve puestos; con 80 GB de disco son unos 67 equipos. Comprobar una semana de cien serían unas veinte horas de procesador, una vez por servidor (todo calculado). Que la mesa aguanta a cien a la vez sí lo hemos
+  visto, pero fueron 28 minutos.
+- **Comprobar esas cuentas desde fuera lleva horas si enseña mucha gente.** `red comprobar` baja los ficheros de uno en uno: los de una semana de cien equipos serían 36 GB. A una décima de segundo cada fichero, algo más de una hora si los equipos son
+  RTX 3090 y casi tres si son RTX 5090, y después unas veinte horas de procesador (calculado).
 - Una puerta sin puestos guarda esos registros mientras estén por cobrar, unas siete semanas: 2,5 GB por equipo que no pare. Usa como mucho la mitad del disco que tenía libre al arrancar, o la cuarta parte si contesta.
   Si no cabe todo, guarda lo más viejo, que es lo primero que se paga: con 25 GB de disco, lo de unos cuatro equipos sin parar; con 100, lo de unos dieciocho. También tiene un
   tope de memoria: con 1 GB, lo de unos nueve (calculado con lo que ocuparon las carreras de verdad).
@@ -309,21 +391,23 @@ cualquiera:
 ## Comprobaciones
 
 - Repasar una respuesta cuesta hoy casi tanto como escribirla.
-- Al principio solo comprueba el trabajo un ordenador de la empresa, al que llamamos árbitro. Los voluntarios empiezan a
-  repasarse entre ellos cuando ya tienen trabajo pagado de siete semanas antes.
+- **Un ordenador lento ayuda, pero casi no puede repasar a los demás.** En la red de verdad un turno dura 10 minutos, y una tarea son dos respuestas de hasta 1.024 trozos de palabra. Para acabarla siempre hacen falta unos 4 trozos
+  por segundo. Para repasar además la respuesta más larga de otro, unos 6; por debajo solo le caben las cortas. Con 13 o más, repasa sin esperar a acabar lo suyo. Está calculado, no medido. Lo que no comprueba nadie no se paga: si casi
+  todos van despacio, se cobra menos. Pasó el 31 de diciembre de 2026 en una red de prueba con diez servidores pequeños, a unos 2 trozos por segundo y con turnos de 6 minutos: en seis semanas nadie repasó nada, y por esa ayuda no cobró nadie.
+- El trabajo de los voluntarios lo comprueban otros voluntarios, por sorteo. Al principio, los de quienes entraron en el sorteo de los puestos; después, los que ya tienen trabajo pagado de siete semanas antes. No hay ningún ordenador de la empresa que
+  decida. Si callan todos, pueden comprobar los puestos, pero solo los que tengan la IA abierta en su servidor (`red servidor --arbitro`, 32 GB de memoria con la grande): cuenta lo que digan igual seis. Si no hay seis así, ese trabajo no se paga.
+- **Si casi todos los ordenadores se cierran a la vez, lo hecho justo antes casi no lo comprueba nadie, y parte no se paga.** Al cerrarse, el programa se da de baja del turno siguiente, y ya no puede volver a él aunque lo abras enseguida. El 31 de
+  diciembre de 2026 reiniciamos a la vez siete de los diez de una red de prueba para cambiar de versión: de lo que se acababa de hacer se comprobó 1 trabajo de 10, y 3 se quedaron sin cobrar. Desde entonces, si lo actualizas con su
+  botón, el programa ya no se da de baja. Si lo cierras y lo abres tú, o si usas la orden suelta, sí.
 - Solo se paga lo que se puede demostrar. Si en una semana nadie llega a comprobar ningún trabajo de tu ordenador, no
-  cobras nada de esa semana, aunque hayas trabajado bien. Al principio le pasará a más de uno. Si trabajas menos de dos horas a la
-  semana y el árbitro mira 10 de cada 100 trabajos, de media cobrarás un tercio menos de lo que te toca (calculado).
+  cobras nada de esa semana, aunque hayas trabajado bien. Al principio, con pocos que puedan repasar, le pasará a más de uno. Si trabajas menos de dos horas a la
+  semana y se repasan 10 de cada 100 trabajos, de media cobrarás un tercio menos de lo que te toca (calculado).
 - Las respuestas muy cortas no dan monedas aunque estén bien, porque cualquiera podría tenerlas preparadas.
 - Si a quien repasa no le sale lo mismo y nadie confirma tu trabajo, ese trabajo no se paga. Con el modelo pequeño de antes, entre dos
-  ordenadores honrados de tipos distintos pasó en 1 de 98 respuestas. Con el de hoy lo hemos mirado muy poco: 16 respuestas escritas
-  con un procesador y repasadas con una tarjeta gráfica, y no pasó en ninguna.
-- Si el árbitro se equivoca, puede dejar sin pagar un trabajo bueno y castigar durante esa semana a quien lo repasó bien.
-  Antes de decir que algo está mal repite la cuenta entera, y hoy los árbitros son de la empresa.
-- Puede haber más árbitros, con sus propios ordenadores. Se reparten los trabajos, así que casi siempre mira cada uno solo uno:
-  un árbitro que mintiera podría dar por bueno trabajo inventado. Por eso solo lo será gente de confianza, y la lista va escrita
-  en el programa: cambiarla pide que los nueve puestos cambien de versión a la vez.
-- Seis puestos de acuerdo mandan más que los árbitros. No es un poder nuevo: seis puestos ya pueden pagar a quien quieran.
+  ordenadores honrados de tipos distintos pasó en 1 de 98 respuestas. Con el de hoy pasa más: el 31 de diciembre de 2026, en una red
+  de prueba con diez ordenadores honrados de procesadores distintos, 5 de 47 repasos salieron «duda» (ninguno «mal»), y dos trabajos buenos se quedaron sin cobrar. Con tarjeta gráfica lo hemos mirado muy poco: 16 respuestas
+  escritas con un procesador y repasadas con una, y no pasó en ninguna.
+- Una red de prueba puede llevar árbitros escritos en el programa: ordenadores de confianza que repiten trabajos. En la moneda definitiva la lista nace vacía, y cambiarla pide que los nueve puestos cambien de versión a la vez.
 - Hay trampas que todavía salen mejor que trabajar bien. Las cifras son de simulaciones hechas con 96 respuestas de verdad del modelo
   pequeño de antes; en la red no lo hemos visto, y con el de hoy no lo hemos vuelto a medir. Dicen cuántas veces se cobra lo que cobraría un ordenador honrado
   por el mismo cálculo:
@@ -335,7 +419,7 @@ cualquiera:
   - Cambiar una palabra para que la IA deje el ejercicio y escriba otra cosa hasta el final: 1,4 veces.
   - Apuntarse con 50 identidades y hacer solo los ejercicios que más dan: 1,1 veces, o 1,2 si además se sabe de antemano cuánto da cada uno.
   - Alargar las respuestas con texto fácil o exagerar un poco lo trabajado: entre un 3 y un 10 % más.
-  - Si el árbitro solo puede mirar 2 de cada 100 trabajos, un ordenador honrado cobra menos de la cuarta parte de lo suyo, y la peor
+  - Si solo se repasan 2 de cada 100 trabajos, un ordenador honrado cobra menos de la cuarta parte de lo suyo, y la peor
     trampa, más de 7 veces lo que él. Entonces también compensa inventarse la mitad del trabajo y repartirlo entre muchas identidades:
     1,6 veces. Con 10 de cada 100, inventar ya no compensa.
 - Quien lleva una puerta de entrada ve pasar los repasos y podría copiar uno en vez de hacer el suyo.
@@ -362,6 +446,17 @@ cualquiera:
   - Un puesto malo no puede poner la nota, pero sí impedir que salga sola: le basta con abrir otra carrera esa semana. Entonces la decide una persona, con seis firmas.
   - Si la carrera de la semana acaba antes de tiempo, un puesto malo puede abrir la siguiente con cuentas suyas. Parece un relevo normal.
   - Lo aprendido justo antes de que cambie la IA de todos se puede pagar dos veces. Pasa como mucho una vez en cada cambio.
+- Una tercera buscó esa noche cómo quitar un puesto a quien lo ganó, colar una versión falsa del programa, leer o cambiar una pregunta sin que se note y dejar parada la red. No encontró cómo leer ni cambiar una pregunta, ni
+  cómo colar una versión; eso no quiere decir que no se pueda. Encontró once fallos, y están cerrados. Con ocho, una persona sola podía dejar un rato a los demás sin entregar su trabajo, sin recargar o sin poder pagar una
+  pregunta. Los otros tres salían con el tiempo: quien ganara un puesto en una red casi vacía podía perderlo a los dos meses con su servidor encendido, si cerraban dos accesos a la cadena se paraba todo, y mirar tu cuenta
+  habría ido cada mes más lento. Sigue abierto:
+  - Las preguntas gratis van por turnos entre redes de internet. Quien tenga muchas puede hacer esperar mucho a los que no pagan. Quien paga pasa antes, así que a ese le afecta poco.
+  - Quien tenga unas pocas redes puede ocupar todos los sitios de una puerta para bajar ficheros grandes, como una versión nueva; con muchas más, también los de leer respuestas. Mientras dure, los demás tienen que usar otra
+    puerta. Si lo hiciera con todas a la vez, nadie podría preguntar.
+  - Si alguien está mandando pagos inventados, quien no ha pagado nunca puede encontrarse con que no le dejan pagar para ir antes. Su pregunta sale igual, sin pagar.
+  - Quien comprueba las cuentas desde su casa puede tener que insistir: cada puesto prepara muy pocas listas grandes a la vez para la gente de fuera, y alguien puede tenerlas ocupadas. A los puestos entre ellos no les pasa.
+  - En el sorteo de los nueve puestos, quien hace la lista apunta quién queda fuera y por qué. Si dice que tu servidor no contestaba, lo verás escrito, pero no podrás demostrar que sí contestaba.
+  - Quien tenga dos cuentas con trabajo puede llevar dos de los nueve puestos en una sola máquina, si le da dos nombres. Si se para, faltan dos puestos a la vez.
 - Con pocas direcciones de internet y sin firmar nada ya casi no se frenan las mesas. En una prueba dentro de un solo ordenador, con trece direcciones se
   cerraba, en el peor caso, entre el 74 y el 87 % de los pasos de siempre, según el ordenador; y con cien, entre el 70 y el 78 %. Antes, con trece, en el peor caso se quedaba en el 19 %. Quien llene del
   todo la línea de internet de una mesa sí la deja parada, como a cualquier servidor. Entonces los equipos eligen a otra.
@@ -400,15 +495,16 @@ cualquiera:
 - Millones de ordenadores solo se han simulado. Con los discos y repasos de hoy el límite real está entre cientos y
   unos pocos miles.
 - Los nueve puestos usan el mismo programa: un fallo suyo afectaría a todos a la vez.
-- **Los servidores con los que se quiere abrir irán en OVH, Akamai y Vultr.** El 31 de diciembre de 2026 los encendimos de verdad en Vultr, los tres: nacieron solos y contestaron en 89 a 131 segundos. Uno
-  perdido del todo se recuperó desde la copia de las llaves. En OVH y en Akamai no se ha encendido ninguno: el reparto definitivo solo se ha probado en máquinas virtuales.
-- El día de la apertura solo se ha ensayado. Todos los pasos, con los ajustes definitivos, en una sola máquina (`pruebas/dia_de_la_apertura.py`). Y los de los servidores, también en Vultr. Siempre con una
-  cadena nuestra, no con la pública. El ensayo encontró dos fallos que habrían dejado inservible una moneda ya creada. Están arreglados.
+- **Los servidores de nuestras redes de prueba los hemos encendido en Vultr.** El 31 de diciembre de 2026 nacieron solos y contestaron en 89 a 131 segundos. Uno perdido del todo se recuperó desde la copia de las llaves: en la red
+  de verdad no hay copia, y cada persona guarda la llave de su puesto. En otras empresas solo lo hemos probado con máquinas virtuales.
+- El día en que nace la red solo se ha ensayado: todos los pasos, con los ajustes definitivos, en una sola máquina y con una cadena de mentira
+  (`pruebas/dia_de_la_apertura.py`). El sorteo, la aceptación, la señal de los nueve y el primer pago, firmado por los nueve, se han visto además en servidores alquilados por nosotros en
+  varios países, también con una cadena de mentira.
 
 ## Instalación
 
 - Windows y Mac avisan de que el programa no está firmado. Algunos equipos con Windows lo bloquean.
-- Para ayudar examinando a la IA o contestando con ella hacen falta 32 GB de memoria, o una tarjeta gráfica de 24 GB. Con 8 GB, el
+- Para ayudar examinando a la IA grande o contestando con ella hacen falta 32 GB de memoria, o una tarjeta gráfica de 24 GB. Con 8 GB, el
   programa usa en privado una IA más pequeña y pregunta a la grande por la red, pero no puede ayudar a examinarla.
 - En Windows y en Mac no hemos probado todavía el programa con la IA grande.
 - No funciona en móviles ni en Mac con procesador Intel.
@@ -419,6 +515,13 @@ Arbitrum (un consejo elegido puede intervenir en emergencias), drand, Let's Encr
 servidores y Alibaba, que publicó el modelo base. Quien enseña depende además de Unsloth, de NVIDIA y de los sitios de los que
 se bajan sus piezas.
 
-También de sslip.io, un servicio gratuito de otra gente que da nombre a nuestros servidores mientras no tengan uno propio. Si
+La cadena se lee por tres accesos públicos de tres empresas, y hace falta que dos digan lo mismo. Van escritos en `red.json`, y esas empresas los pueden cerrar o cobrar cuando quieran. Si cierran dos, nadie puede leer la
+cadena: los puestos no pagan ni paran nada, y tampoco se ve una versión nueva aprobada por ellos. Quien lleva un puesto, una puerta o un ordenador puede poner otros sin esperar a nadie, con la variable
+`RED_ACCESOS`: `RED_ACCESOS=https://uno.ejemplo,https://dos.ejemplo,https://tres.ejemplo red servidor …`. Con las órdenes y con el programa de ventana vale igual, pero hay que saber hacerlo.
+
+El motor que hace funcionar la IA, llama.cpp, es de otra gente, y el programa solo lo sabe bajar de GitHub. Lo demás que hace falta para contestar lo dan las puertas de la red, y el modelo, quien lo publicó. Si GitHub no
+funciona, un ordenador nuevo no puede empezar. A los que ya tienen el motor no les pasa nada.
+
+También de sslip.io, un servicio gratuito de otra gente que da nombre a los servidores que no tienen uno propio. Si
 falla, el programa llega igual y la página prueba con las direcciones numéricas, pero esos nombres se quedan sin renovar su
-certificado. Quien lleva ese servicio podría hacerse pasar por una de nuestras entradas ante quien abra la página con ese nombre.
+certificado. Quien lleva ese servicio podría hacerse pasar por una de esas puertas ante quien abra la página con ese nombre.

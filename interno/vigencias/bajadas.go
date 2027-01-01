@@ -144,6 +144,9 @@ func (b *Bajadas) traer(ctx context.Context, sha string, sitios []string) ([]byt
 				if err == nil && sobre.ID(x) != sha {
 					x, err = nil, errOtro
 				}
+				if b.Dir == "" && ruta != "" {
+					os.RemoveAll(filepath.Dir(ruta)) // antes de darlo: una orden suelta acaba en cuanto lo tiene
+				}
 				mucho <- dado{x, err}
 			}()
 		case x := <-mucho:
@@ -183,7 +186,7 @@ func (b *Bajadas) Fichero(ctx context.Context, sha string, sitios []string) (str
 	for {
 		b.mu.Lock()
 		v, ya := b.van[sha]
-		if !ya {
+		if ya = ya && b.Dir != ""; !ya { // sin carpeta, cada uno baja el suyo: lo borra en cuanto lo lee
 			v = &bajando{hecho: make(chan struct{}), deEstosSitios: sitios}
 			if b.van == nil {
 				b.van = map[string]*bajando{}
@@ -225,6 +228,7 @@ func (b *Bajadas) bajar(ctx context.Context, sha string, sitios []string, v *baj
 		b.mu.Unlock()
 		close(v.hecho)
 	}()
+	quien := ctx // el de quien lo pidió: el de abajo se acaba al volver de aquí, y todavía no lo ha leído nadie
 	ctx, fin := context.WithTimeout(ctx, topeLargo)
 	defer fin()
 	dir := b.Dir
@@ -232,7 +236,7 @@ func (b *Bajadas) bajar(ctx context.Context, sha string, sitios []string, v *baj
 		if dir, v.err = os.MkdirTemp("", "bajada-"); v.err != nil {
 			return
 		}
-		context.AfterFunc(ctx, func() { os.RemoveAll(dir) })
+		context.AfterFunc(quien, func() { os.RemoveAll(dir) }) // si lo deja sin leerlo
 	}
 	v.ruta, v.err = descarga.PorSha(ctx, b.HTTP, dir, sha, sha, maxFichero, sitios, func(hechos, total int64) {
 		v.van.Store(hechos)

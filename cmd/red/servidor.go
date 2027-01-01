@@ -24,6 +24,7 @@ import (
 
 	"colmena/interno/app"
 	"colmena/interno/asiento"
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
@@ -35,6 +36,7 @@ import (
 	"colmena/interno/libro"
 	"colmena/interno/mejoras"
 	"colmena/interno/motor"
+	"colmena/interno/nacer"
 	"colmena/interno/nodo"
 	"colmena/interno/perfil"
 	"colmena/interno/premios"
@@ -160,7 +162,7 @@ func correrServidor(ctx context.Context, args []string) error {
 	op.BoolVar(&o.vetar, "vetar-lo-que-no-conozca", false, "los puestos de este servidor vetan, un día después de verla, cualquier acción del Fondo que su dueño no haya permitido")
 	op.BoolVar(&o.cerrarVacias, "cerrar-vacias", false, "cerrar las semanas sin trabajo aunque otros puestos no dejen pagar una anterior que sí lo tiene. Esas ya no se pagarían nunca y, mientras se haga, solo la mayoría del trabajo podrá cambiar a quien lo impide, y puede que ni ella si es gente que lleva pocas semanas. Lo decide una persona")
 	mesas := op.String("mesas", "", "direcciones de mesas en las que se enseña al modelo, separadas por comas, además de las de red.json: los puestos de este servidor copian y comprueban sus registros")
-	solas := op.String("mejoras-solas", "", "si o no: los puestos de este servidor firman, sin que se las permitas una a una, las mejoras del modelo que lo cumplen todo: lo aprendido en una carrera que han comprobado, con una nota aprobada que diga que mejora lo de ahora y sin cambiar nada más. Vacío = sí, menos en la moneda definitiva")
+	solas := op.String("mejoras-solas", "", "si o no: los puestos de este servidor firman, sin que se los permitas uno a uno, los cambios de la IA que lo cumplen todo: lo aprendido en una carrera que han comprobado, con una nota aprobada que diga que mejora lo de ahora, o una aspirante que ha superado a la IA de la red. Con «no», los paran, como cualquier decisión que no les permitas. Vacío = sí, en todas las redes")
 	deNotas := op.String("notas-solas", "", "si o no: los puestos de este servidor ponen la nota de cada semana sin que se la permitas: reparten el examen por sorteo entre los ordenadores que enseñan, corrigen lo que contestan y firman solo la que sale de ahí. De ella depende cuánto se crea por enseñar. Con «no», las paran, como cualquier decisión que no les permitas. Vacío = sí, en todas las redes")
 	op.BoolVar(&o.sinCarreras, "sin-carreras", false, "no llevar ninguna carrera de las que enseñan al modelo. Sin esto, si este servidor tiene algún puesto y en la red se paga por enseñar, abre una cuando le toque y copia las de los demás; hacen falta 4 GB de memoria y 20 GB libres")
 	registros := op.String("registros", "", "cuánto disco se presta para guardar los registros de lo que se enseña, aunque este servidor no lleve ningún puesto: 10GB, 500MB o no. Con ellos se les paga a quienes enseñaron, también si desaparecen todos los que los guardaban. Vacío = la mitad de lo libre, o la cuarta parte si además contesta")
@@ -191,7 +193,7 @@ func correrServidor(ctx context.Context, args []string) error {
 	if o.datos, err = carpetaDatos(*datos); err != nil {
 		return err
 	}
-	if o.mejorasSolas = *solas == "si" || *solas == "" && o.red.Perfil.Nombre != "definitivo"; !slices.Contains([]string{"", "si", "no"}, *solas) {
+	if o.mejorasSolas = *solas != "no"; !slices.Contains([]string{"", "si", "no"}, *solas) {
 		return malUso("--mejoras-solas es si o no")
 	}
 	if o.notasSolas = *deNotas != "no"; !slices.Contains([]string{"", "si", "no"}, *deNotas) {
@@ -251,6 +253,7 @@ type servidor struct {
 	vistas     notasVistas      // las notas aprobadas de cada semana
 	enRegistro notasRegistradas // y las que constan en el Registro, se tengan o no
 	memoria    memoria          // lo que se le ha querido sumar al modelo
+	fondo      delFondo         // lo que han decidido los puestos
 	// puertas apuntadas en el contrato Registro
 	registradas puertasRegistradas
 	enMarcha    chan struct{} // cerrado cuando los puertos están abiertos
@@ -261,6 +264,7 @@ type servidor struct {
 	azares      *carreras.Azares   // el azar público con el que se comprueban las carreras
 	bajadas     *vigencias.Bajadas // lo que se baja por su sha256, una vez para todo el servidor
 	sinMesa     atomic.Bool        // este servidor no lleva ninguna mesa: no puede, o no quiere su dueño
+	ias         atomic.Pointer[[]unaIA]
 	mux         *http.ServeMux
 	limites     *puerta.Defensa
 }
@@ -272,9 +276,12 @@ type piezaPuesto interface {
 	Cuentas(ctx context.Context, dir string) (any, error)
 	Epocas(ctx context.Context) (any, error)
 	CarreraVale(ctx context.Context, id, apunte string) error
-	ParaSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool)
+	ParaSeguir(ctx context.Context, semana ...uint32) (carrera, huella string, paso int, ok bool)
 	UltimoPagado(ctx context.Context, carrera string) string
 	ParaExaminar(ctx context.Context, e uint32, hora int64) (*asiento.Examinable, error)
+	ParaExaminarAspirantes(ctx context.Context, e uint32, hora int64) ([]asiento.DeAspirante, error)
+	Ensenaban(e uint32) *libro.Ensenaban
+	HistoriaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensenaban, error)
 	UltimoPaso(r *premios.Registros, e uint32, hora int64) *premios.Apunte
 	Atras(id, apunte, huella string, f func(huella string) (sigue bool)) error
 	Vecino(i int, h http.Handler)
@@ -284,24 +291,25 @@ type piezaPuesto interface {
 
 // confPuesto es lo que un puesto recibe del servidor.
 type confPuesto struct {
-	numero    int
-	clave     *ecdsa.PrivateKey
-	red       perfil.Red
-	datos     string
-	reglas    *libro.Reglas
-	vigencias *vigencias.Seguidor
-	azar      azar.Fuente
-	cadena    cadena.Cadena
-	presente  func(ctx context.Context) (string, error)
-	motor     func(*libro.Trabajo) motor.Motor // solo en un puesto del servidor: hace de árbitro
-	arbitro   *ecdsa.PrivateKey                // su clave, si está en red.json
-	puestos   func() []*ecdsa.PrivateKey       // las de los puestos de este servidor
-	sillas    *vivas.Seguidor
-	vecinos   map[int]http.Handler
-	vacias    bool             // cerrar las semanas sin trabajo pase lo que pase
-	carreras  *carreras.Guarda // los registros de las que enseñan al modelo; nil si en esta red no se paga por eso
-	traer     vigencias.Traer
-	registro  *slog.Logger
+	numero     int
+	clave      *ecdsa.PrivateKey
+	red        perfil.Red
+	datos      string
+	reglas     *libro.Reglas
+	vigencias  *vigencias.Seguidor
+	azar       azar.Fuente
+	cadena     cadena.Cadena
+	presente   func(ctx context.Context) (string, error)
+	motor      func(*libro.Trabajo) motor.Motor // solo en un puesto del servidor: hace de árbitro
+	arbitro    *ecdsa.PrivateKey                // su clave, si está en red.json
+	puestos    func() []*ecdsa.PrivateKey       // las de los puestos de este servidor
+	sillas     *vivas.Seguidor
+	vecinos    map[int]http.Handler
+	vacias     bool             // cerrar las semanas sin trabajo pase lo que pase
+	carreras   *carreras.Guarda // los registros de las que enseñan al modelo; nil si en esta red no se paga por eso
+	aspirantes aspirantes.Fuente
+	traer      vigencias.Traer
+	registro   *slog.Logger
 }
 
 func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
@@ -402,11 +410,25 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 		}
 		return nil, puerta.ErrSinPuesto
 	}
+	cp.Aspirantes, cp.AspirantesEnUso = filepath.Join(s.carpetaRed(), "aspirantes"), func() (l []string) {
+		if g := s.gestor.registros(); g != nil {
+			for _, u := range g.Todas() {
+				l = append(l, u.Conf.Aspirante)
+			}
+		}
+		return l
+	}
 	cp.Ensenan = func() ([]common.Address, int, int64) {
 		if g := s.gestor.registros(); g != nil {
 			return g.Ensenando(time.Now())
 		}
 		return nil, 0, 0
+	}
+	if s.o.red.Perfil.Ensenar.Parte > 0 {
+		cp.Ias = func() any { return s.ias.Load() }
+		cp.Cuadernos, cp.Semana = s.carpetaCuadernos(), func() uint32 {
+			return uint32(max(0, time.Now().Unix()-s.o.red.Contratos.Genesis) / s.o.red.Perfil.Epoca())
+		}
 	}
 	s.puerta, err = puerta.Nuevo(cp)
 	if err != nil {
@@ -448,6 +470,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if copia != nil {
 		s.mux.Handle("GET /"+cuidador.FicheroCopia, s.limites.Poner(cuidador.RutaCopia(s.o.codigo, copia)))
 	}
+	s.mux.Handle("GET "+nacer.Ruta, s.limites.Poner(darPapeles(o.carteras)))
 	for _, r := range []string{"GET /v1/carreras", "GET /v1/carrera/"} {
 		s.mux.Handle(r, s.limites.Poner(http.HandlerFunc(s.darRegistros)))
 	}
@@ -549,6 +572,10 @@ func (s *servidor) correr(ctx context.Context) error {
 	lanzar("vigencias", s.vig.Correr)
 	lanzar("versiones", s.guardarVersiones)
 	lanzar("aprendido", s.guardarAprendido)
+	if s.o.red.Perfil.Ensenar.Parte > 0 {
+		g.Go(func() { s.contarIAs(ctx) })
+		g.Go(func() { s.hacerCuadernos(ctx) })
+	}
 	g.Go(func() { s.llevarCarreras(ctx) }) // si no puede, lo demás sigue
 	g.Go(func() { s.guardarRegistros(ctx) })
 	g.Go(func() {
@@ -596,6 +623,15 @@ func (s *servidor) correr(ctx context.Context) error {
 	return nil
 }
 
+// avisarCertificado cuenta lo que le pasa al certificado de un nombre, y lo quita cuando ya lo hay (texto vacío). Si este servidor lleva algún puesto, sale en la página Estado, y él lo escribe además en el registro.
+func (s *servidor) avisarCertificado(nombre, texto string) {
+	if p := s.gestor.uno(); p != nil {
+		p.Avisar("certificado de "+nombre, texto)
+	} else if texto != "" {
+		s.reg.Warn(texto)
+	}
+}
+
 func (s *servidor) abrirPuertos(ctx context.Context) (net.Listener, string, error) {
 	if s.o.escucha != "" {
 		l, err := net.Listen("tcp", s.o.escucha)
@@ -604,7 +640,7 @@ func (s *servidor) abrirPuertos(ctx context.Context) (net.Listener, string, erro
 		}
 		return l, "http://" + l.Addr().String(), nil
 	}
-	c := puerta.ConfigTLS{Dir: filepath.Join(s.o.datos, "certificados"), Nombres: s.o.nombres, HTTPS: ":443", HTTP: ":80", Registro: s.reg}
+	c := puerta.ConfigTLS{Dir: filepath.Join(s.o.datos, "certificados"), Nombres: s.o.nombres, HTTPS: ":443", HTTP: ":80", Registro: s.reg, Avisa: s.avisarCertificado}
 	switch s.o.ip {
 	case "no", "":
 	case "auto":
@@ -643,7 +679,7 @@ func (s *servidor) contestar(ctx context.Context, dir string, g *sync.WaitGroup)
 		return err
 	}
 	c := nodo.Config{Red: s.o.red, Datos: filepath.Join(s.o.datos, "contesta"), Clave: s.claves.Nodo, ClaveX: s.claves.X, SoloContesta: true, Responde: r,
-		OtrasPuertas: slices.Concat(s.bases(dir), s.o.otras, mano), Vigencias: s.vig, Azar: s.azar, Registro: s.reg.With("pieza", "contesta")}
+		Suyas: s.bases(dir), OtrasPuertas: slices.Concat(s.bases(dir), s.o.otras, mano), Vigencias: s.vig, Azar: s.azar, Registro: s.reg.With("pieza", "contesta")}
 	if s.o.red.Contratos.Fin == 0 {
 		// En una moneda normal, el 70 % de lo que se gasta en sus respuestas va a la cuenta de este equipo. Se
 		// apunta con un alta sin huecos. En un ensayo no hace falta: lo gastado se destruye entero.
@@ -733,6 +769,9 @@ type cadenaPerezosa struct {
 	fallo error
 
 	nombre string // de la moneda, ya leído
+
+	// alQuedarseSin intenta conseguir ETH cuando un envío no se puede pagar; después se repite una vez. nil = no hay de dónde.
+	alQuedarseSin func(context.Context, *cadena.ErrSinComision) error
 }
 
 func (p *cadenaPerezosa) abrir(ctx context.Context) (cadena.Cadena, error) {
@@ -786,7 +825,14 @@ func pedirCadena[T any](p *cadenaPerezosa, ctx context.Context, f func(cadena.Ca
 		var cero T
 		return cero, err
 	}
-	return f(c)
+	x, err := f(c)
+	if sin := (*cadena.ErrSinComision)(nil); p.alQuedarseSin != nil && errors.As(err, &sin) {
+		if e := p.alQuedarseSin(ctx, sin); e != nil {
+			return x, fmt.Errorf("%w. %w", err, e)
+		}
+		return f(c)
+	}
+	return x, err
 }
 
 func (p *cadenaPerezosa) Ahora(ctx context.Context) (int64, error) {
@@ -800,6 +846,9 @@ func (p *cadenaPerezosa) Dia(ctx context.Context) (int64, error) {
 }
 func (p *cadenaPerezosa) Presupuesto(ctx context.Context, e uint32) (*big.Int, error) {
 	return pedirCadena(p, ctx, func(c cadena.Cadena) (*big.Int, error) { return c.Presupuesto(ctx, e) })
+}
+func (p *cadenaPerezosa) Creado(ctx context.Context, e uint32) (*big.Int, error) {
+	return pedirCadena(p, ctx, func(c cadena.Cadena) (*big.Int, error) { return c.Creado(ctx, e) })
 }
 func (p *cadenaPerezosa) ProximaEpoca(ctx context.Context) (uint32, error) {
 	return pedirCadena(p, ctx, func(c cadena.Cadena) (uint32, error) { return c.ProximaEpoca(ctx) })
@@ -941,7 +990,7 @@ func leerCampanaDe(b []byte) (c tipos.Campana, err error) {
 // abrirPuesto une la pieza de los puestos (interno/asiento) con el servidor.
 func abrirPuesto(c confPuesto) (piezaPuesto, error) {
 	a, err := asiento.Nuevo(asiento.Config{Clave: c.clave, Red: c.red, Datos: c.datos, Reglas: c.reglas, Vigencias: c.vigencias, Memoria: app.MemoriaTotal(),
-		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, CerrarVacias: c.vacias, Carreras: c.carreras, Traer: c.traer, Registro: c.registro})
+		Azar: c.azar, Cadena: c.cadena, Sillas: c.sillas, Presente: c.presente, Motor: c.motor, ClaveArbitro: c.arbitro, Puestos: c.puestos, Vecinos: c.vecinos, CerrarVacias: c.vacias, Carreras: c.carreras, Aspirantes: c.aspirantes, Traer: c.traer, Registro: c.registro})
 	if err != nil {
 		return nil, err // un *Asiento nulo dentro de la interfaz parecería un puesto que funciona
 	}

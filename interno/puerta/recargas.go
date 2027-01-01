@@ -252,6 +252,8 @@ func (g *recargas) entregar(ctx context.Context, e cartera.Envio, x *recargaHech
 			g.cuenta[e.De] = l[:len(l)-1]
 		}
 		g.redes[de] = max(0, g.redes[de]-1)
+	}
+	if r.Tx == "" && x.antes == "" { // no se ha gastado ninguna comisión: si no, trescientas firmas de cuentas vacías dejaban sin recargar a todos hasta el día siguiente
 		g.total = max(0, g.total-1)
 	}
 	x.r, x.mal, x.hasta = r, mal, ahora.Add(recuerdoRecargas)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pone en marcha una red de verdad, paso a paso. Cada paso se puede repetir sin daño y dice qué ha hecho.
-El orden y cómo saber que cada uno ha salido bien están en PASOS.md.
+El orden y cómo saber que cada uno ha salido bien están en REDES-DE-PRUEBA.md.
 
   ensayo.py claves                      crea las tres claves con las que se dan órdenes a los servidores
   ensayo.py version ETIQUETA            apunta la versión publicada y su resumen
@@ -94,7 +94,7 @@ def claves():
     print("claves públicas en servidores.json:", ", ".join(f"{n} {ll['publicas'][n][:12]}…" for n in CLAVES))
     aqui, fuera = sin_privada()
     if aqui:
-        print("aquí están las privadas de", ", ".join(aqui), "en", S, "- antes de tres días, guarda K2 y K3 en dos sitios distintos (PASOS.md)")
+        print("aquí están las privadas de", ", ".join(aqui), "en", S, "- antes de tres días, guarda K2 y K3 en dos sitios distintos (REDES-DE-PRUEBA.md)")
     if fuera:
         print("AVISO: aquí NO está la parte privada de", ", ".join(fuera) + ". Si no la tiene nadie, ningún servidor nuevo podrá recibir órdenes: hay que apartar esas claves de servidores.json y hacer otras")
 
@@ -262,7 +262,7 @@ LEE_ESTO = [
     "No la publiques: a quien tuviera las palabras solo le faltaría este fichero.",
     "Para ver qué puestos guarda: red silla copia ver FICHERO",
     "Para comprobar que tus palabras la abren, sin que se vea ni se guarde nada: red silla copia probar FICHERO",
-    "Si se pierde un servidor, los pasos están en despliegue/PASOS.md, en «Si se pierde un servidor».",
+    "Si se pierde un servidor, los pasos están en despliegue/REDES-DE-PRUEBA.md, en «Si se pierde un servidor».",
     "Las palabras se escriben solo en tu ordenador y solo cuando las pide el programa. Nadie del proyecto te las pedirá nunca, tampoco para recuperar un servidor.",
 ]
 
@@ -305,7 +305,7 @@ def copia_llaves():
         f.touch(mode=0o600)
         f.write_text(json.dumps(x, indent=1, ensure_ascii=False) + "\n")
     print(corre(RED, "silla", "copia", "ver", f))
-    print("La copia está en", f, "\nDásela a la dueña: que la pruebe con sus palabras en su ordenador y la guarde en dos sitios (PASOS.md, paso 5)")
+    print("La copia está en", f, "\nDásela a la dueña: que la pruebe con sus palabras en su ordenador y la guarde en dos sitios (REDES-DE-PRUEBA.md, paso 5)")
 
 
 # --- El dinero y los contratos ---
@@ -375,7 +375,7 @@ def contratos(perfil, si, suya="", frase=""):
             sys.exit("faltan «responsable» y «contacto» en servidores.json: una red pública no se abre sin decir quién responde")
         if h := textos_sin_rellenar():
             sys.exit("la página que enseñan los servidores va dentro de su programa y a sus textos legales les falta: " + ", ".join(h)
-                     + ".\nRellena web/src/textos/legal.ts y publica otra candidata (paso 3 de PASOS.md)")
+                     + ".\nRellena web/src/textos/legal.ts y publica otra candidata (paso 3 de REDES-DE-PRUEBA.md)")
         sin = [i for i in c["servidores"] if leer("reiniciados.json", {}).get(i) != maquinas()[i]["id"]]
         if sin:
             sys.exit("faltan por reiniciar y mirar desde fuera: " + ", ".join(sin) + " (ensayo.py reiniciar)")
@@ -404,7 +404,7 @@ def contratos(perfil, si, suya="", frase=""):
         # Hasta el primer pago nadie puede relevar a un puesto: sin copia, perder dos servidores dejaría la red sin pagos para siempre.
         copia = copia_buena(hay)
         if not copia:
-            sys.exit("no hay copia de las llaves de esos nueve puestos: ensayo.py copia-llaves, y que la dueña la pruebe antes de seguir (PASOS.md, paso 5)")
+            sys.exit("no hay copia de las llaves de esos nueve puestos: ensayo.py copia-llaves, y que la dueña la pruebe antes de seguir (REDES-DE-PRUEBA.md, paso 5)")
         print(corre(RED, "silla", "copia", "ver", copia))
         if perfil == "definitivo":
             de_verdad = ["--nombre", c["moneda"]["nombre"], "--simbolo", c["moneda"]["simbolo"], "--confirmo-definitivo", frase]
@@ -626,7 +626,7 @@ def lo_que_queda(i, perfil):
     """Avisa de que a un servidor se le acaba el disco o la memoria, y de qué orden lo arregla, mientras todavía funciona. Si ya no contesta, dice qué hacer por lo último que contó."""
     plan = nube.siguiente(i) if i in conf()["servidores"] else ""
     agranda = f"tarda un minuto y no se pierde nada: python3 despliegue/nube.py agrandar {i} {plan}" if plan else \
-        "en su empresa no se agranda con una orden: hay que pasar sus puestos a un servidor mayor (PASOS.md, «De tres servidores a cinco»)"
+        "en su empresa no se agranda con una orden: hay que pasar sus puestos a un servidor mayor (REDES-DE-PRUEBA.md, «De tres servidores a cinco»)"
     r = subprocess.run([RED, "diagnostico", "--red", str(D / f"red-{perfil}.json"), "--puerta", direcciones(i)[0], "--clave-fichero", str(clave_de_mirar()[1])], capture_output=True, text=True)
     try:
         m = json.JSONDecoder().raw_decode(r.stdout)[0]["maquina"]
@@ -637,7 +637,7 @@ def lo_que_queda(i, perfil):
             antes = f"La última vez que contestó, el {time.strftime('%d-%m a las %H:%M', time.localtime(v['s']))}, usaba el {v['disco']} % de su disco y el {v['memoria']} % de su memoria" if v else "No se sabe cuánto disco y memoria le quedaban"
             if v and max(v["disco"], v["memoria"]) >= LLENO:
                 return [f"{i}: NO CONTESTA. {antes}: se habrá quedado sin sitio. Agrándalo ya, {agranda}"]
-            return [f"{i}: NO CONTESTA. {antes}. Prueba a reiniciarlo: python3 despliegue/nube.py reiniciar {i}. Si no vuelve, " + (f"agrándalo, por si se ha llenado; {agranda}. Y si tampoco, " if plan else "") + "recupéralo (PASOS.md, «Si se pierde un servidor»)"]
+            return [f"{i}: NO CONTESTA. {antes}. Prueba a reiniciarlo: python3 despliegue/nube.py reiniciar {i}. Si no vuelve, " + (f"agrándalo, por si se ha llenado; {agranda}. Y si tampoco, " if plan else "") + "recupéralo (REDES-DE-PRUEBA.md, «Si se pierde un servidor»)"]
         return [f"{i}: no dice cuánto disco y memoria le quedan. Si contesta, le falta la clave con la que se le pregunta, o lleva un programa anterior al 31-12-2026: da otra orden, ensayo.py orden"]
     guardar("mirado.json", leer("mirado.json", {}) | {i: usa | {"s": int(time.time())}})
     print(f"{i} usa el {usa['disco']} % de su disco ({m['disco'] / 1024:.0f} GB) y el {usa['memoria']} % de su memoria ({m['memoria'] / 1024:.1f} GB)")

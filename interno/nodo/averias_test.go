@@ -232,6 +232,41 @@ func TestPausaYSeguir(t *testing.T) {
 	})
 }
 
+// Quien cambia de ordenador lleva su cartera al nuevo y después apaga el viejo, que se despide. Para la red son el mismo: el nuevo se entera de que lo han dado de baja, y vuelve.
+func TestAlApagarElViejoElNuevoSigueDeAlta(t *testing.T) {
+	c := nuevoCampo(t, 1, 4, 1, 60, 1) // turnos de 12 s
+	c.reparto.deLaPuerta.Store(true)
+	k, cuenta := falsos.Clave(), falsos.Clave()
+	altas := func(huecos int) (ultima uint64) {
+		for _, s := range c.red.Finales(tipos.TNodo) {
+			var n tipos.Nodo
+			sobre.AbrirEn(s, tipos.TNodo, &n)
+			if n.Huecos == huecos {
+				ultima = max(ultima, n.Desde)
+			}
+		}
+		return ultima
+	}
+	viejo := c.poner(c.config(k, cuenta, t.TempDir(), 1, 0))
+	hastaQue(t, "el viejo, de alta", 40*time.Second, func() bool { return altas(1) > 0 })
+	uno := altas(1)
+	hastaQue(t, "empieza su turno", 20*time.Second, func() bool { return viejo.n.turno() >= uno }) // antes firmarían los dos la misma
+	c.poner(c.config(k, cuenta, t.TempDir(), 1, 0))
+	hastaQue(t, "el nuevo, de alta", 40*time.Second, func() bool { return altas(1) > uno })
+	dos := altas(1)
+	hastaQue(t, "empieza el turno del nuevo", 20*time.Second, func() bool { return viejo.n.turno() >= dos }) // cada turno admite una sola alta: antes, la despedida no entraría
+	if err := viejo.parar(); err != nil {
+		t.Fatal(err)
+	}
+	hastaQue(t, "el viejo se despide", 20*time.Second, func() bool { return altas(0) > 0 })
+	hastaQue(t, "el nuevo se da de alta otra vez", 60*time.Second, func() bool { return altas(1) > altas(0) })
+	otra := altas(1)
+	time.Sleep(30 * time.Second)
+	if x := altas(1); x != otra {
+		t.Errorf("firma altas sin parar: la del turno %d y la del %d", otra, x)
+	}
+}
+
 // Sin azar público no hay tareas, y se dice por qué. Cuando vuelve, se sigue.
 func TestSinAzar(t *testing.T) {
 	c := nuevoCampo(t, 2, 4, 1, 20, 1)

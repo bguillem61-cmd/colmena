@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/cerrojo"
 	"colmena/interno/motor"
 	"colmena/interno/tipos"
@@ -37,6 +38,7 @@ type Config struct {
 	Firmante Firmante // la cartera de la persona
 	Buscador *Buscador
 	Modelo   tipos.Manifiesto // el que se baja mientras no se sabe de ninguna carrera
+	Pide     aspirantes.Pide  // lo que hace falta para enseñarle; vacío = lo de la IA de siempre
 	Registro *log.Logger      // lo que pasa, en pocas líneas. Lo que dice el proceso va aparte, a registro.txt
 	Descanso int              // segundos entre lote y lote; 0 = sin parar
 	Una      bool             // al acabar una carrera, no esperar a la siguiente
@@ -57,20 +59,22 @@ type Prueba struct {
 	Codigo  string   // vacío = el que viaja en el programa
 	Args    []string // más opciones para el equipo
 	Env     []string
-	Crear   []string // y para la carrera, cuando la abre un servidor solo
-	Examen  []string // y para examinar a la IA, cuando toca
-	Corrige string   // otro ejecutable para examinar, si el de enseñar no trae Reasoning Gym
-	Turno   float64  // segundos que tiene cada puesto para abrirla
-	Busca   float64  // segundos entre dos búsquedas, para quien enseña; 0 = lo normal
-	Disco   int64    // bytes que tienen que quedar libres para llevar una mesa; 0 = no se mira
+	Crear   []string          // y para la carrera, cuando la abre un servidor solo
+	Examen  []string          // y para examinar a la IA, cuando toca
+	Corrige string            // otro ejecutable para examinar, si el de enseñar no trae Reasoning Gym
+	Turno   float64           // segundos que tiene cada puesto para abrirla
+	Busca   float64           // segundos entre dos búsquedas, para quien enseña; 0 = lo normal
+	Disco   int64             // bytes que tienen que quedar libres para llevar una mesa; 0 = no se mira
+	Modelos map[string]string // los minúsculos, por el sha256 de su fichero: se le da al equipo el de la IA a la que se enseña. Sin esto, lo dicen sus Args
 }
 
 // Ensenador es quien enseña con este ordenador. Uno por carpeta de datos.
 type Ensenador struct {
 	cfg    Config
 	equipo Equipo // lo mira Correr al empezar
-	// Los exámenes que se han intentado, por semana, y hasta cuándo no se intenta otro. Solo los toca Correr.
-	examenes  map[uint32]int
+	para   string // a qué IA se enseñaba en la vuelta anterior. Solo de Correr
+	// Los exámenes que se han intentado y hasta cuándo no se intenta otro. Solo los toca Correr.
+	examenes  map[cualExamen]int
 	noExamino time.Time
 	bajo      *bajandoExamen // lo que se está bajando para examinar. También solo de Correr
 	noPudo    int            // cuántas veces seguidas ha dicho que no puede, sin entregar nada entre medias. También solo de Correr
@@ -223,8 +227,9 @@ func (x *Ensenador) mirarPausa() (bool, <-chan struct{}) {
 	return x.pausado, x.cambio
 }
 
-// esperas entre un fallo y el siguiente intento. Variable para poder probarlo.
-var esperas = []time.Duration{10 * time.Second, 30 * time.Second, time.Minute, 5 * time.Minute}
+// esperas entre un fallo y el siguiente intento; la última se repite. No pasa de un minuto: lo normal es que las mesas no contesten porque se está cambiando de semana, y la carrera nueva se abre enseguida.
+// Variable para poder probarlo.
+var esperas = []time.Duration{10 * time.Second, 30 * time.Second, time.Minute}
 
 // cadaBusqueda es cada cuánto se mira si ya hay una carrera. Variable para poder probarlo.
 var cadaBusqueda = time.Minute
@@ -255,10 +260,11 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 	x.cambiar(func(e *Estado) { e.Fase, e.Detalle, e.Error = Mirando, "", "" })
 	if x.cfg.Prueba == nil {
 		x.equipo = esteEquipo(x.cfg.Datos)
-		if r := x.equipo.Puede(); !r.Puede {
+		if r := x.equipo.Puede(x.pide()); !r.Puede {
 			return &Averia{Texto: r.Motivo + " " + r.Otra, Fija: true}
 		}
 	}
+	x.para = x.cualEs()
 	fallos, ultima := 0, time.Time{}
 	for ctx.Err() == nil {
 		if si, cambio := x.mirarPausa(); si {
@@ -335,10 +341,22 @@ func (x *Ensenador) unaVuelta(ctx context.Context) error {
 			e.Fase, e.Detalle = Buscando, "Busco una carrera."
 		}
 	})
+	if ahora := x.cualEs(); ahora != x.para { // la red ha pasado a otra IA, y puede que con este ordenador no se le pueda enseñar
+		x.para = ahora
+		x.cfg.Registro.Printf("la red enseña ahora a otra IA: %.12s", ahora)
+		if x.cfg.Prueba == nil {
+			x.equipo = esteEquipo(x.cfg.Datos)
+			if r := x.equipo.Puede(x.pide()); !r.Puede {
+				return &Averia{Texto: "La red ha pasado a otra IA, y con este ordenador no se le puede enseñar. " + r.Motivo + " Sí puedes seguir con la de antes, o con otra: «red aspirante ver».", Fija: true}
+			}
+		}
+	}
 	mesas, man, err := x.cfg.Buscador.Buscar(ctx)
 	hay := err == nil
 	if errors.Is(err, ErrNinguna) {
-		man, err = x.cfg.Modelo, nil // mientras sale una, se va bajando lo que hará falta
+		if man, err = x.cfg.Modelo, nil; x.cfg.Buscador.Cual != nil { // mientras sale una, se va bajando lo que hará falta
+			man = x.cfg.Buscador.cual().Modelo
+		}
 	}
 	if err != nil {
 		return err
@@ -356,7 +374,7 @@ func (x *Ensenador) unaVuelta(ctx context.Context) error {
 		}
 	}
 	if x.cfg.Prueba == nil {
-		if err := sitioEnLaTarjeta(x.equipo, libreEn(ctx, x.equipo.Cual)); err != nil {
+		if err := sitioEnLaTarjeta(x.equipo, libreEn(ctx, x.equipo.Cual), x.pide()); err != nil {
 			return err
 		}
 	}
@@ -368,12 +386,26 @@ func (x *Ensenador) unaVuelta(ctx context.Context) error {
 	return x.ensenar(ctx, pre, mesas)
 }
 
+// EsteEquipo es lo que tiene este ordenador: con él se mira a la vez para varias IA si se les puede enseñar.
+func EsteEquipo(datos string) Equipo { return esteEquipo(datos) }
+
+func (x *Ensenador) cualEs() string { return x.cfg.Buscador.cual().Aspirante }
+
+// pide es lo que hace falta para enseñar a la IA de ahora.
+func (x *Ensenador) pide() aspirantes.Pide {
+	if x.cfg.Buscador.Cual != nil {
+		return x.cfg.Buscador.cual().Pide
+	}
+	return x.cfg.Pide
+}
+
 func (x *Ensenador) preparar(ctx context.Context, man tipos.Manifiesto) (r Preparado, err error) {
 	if t := x.cfg.Prueba; t != nil {
 		r = Preparado{Python: t.Python, Codigo: t.Codigo}
 		if r.Codigo == "" {
 			r.Codigo, err = ponerCodigo(x.cfg.Datos)
 		}
+		r.Modelo = t.Modelos[man.Modelo.Sha256]
 		return r, err
 	}
 	return nuevoPreparador(x.cfg.Datos, x.avance, func(fase, detalle string) { x.fase(fase, detalle) }).todo(ctx, man)
@@ -425,6 +457,16 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 	if x.cfg.Descanso > 0 {
 		a = append(a, "--descanso", strconv.Itoa(x.cfg.Descanso))
 	}
+	switch ia := x.cfg.Buscador.cual(); {
+	case ia.Fichero != nil:
+		f := filepath.Join(trabajo, "aspirante.json")
+		if err := os.WriteFile(f, ia.Fichero, 0o600); err != nil {
+			return err
+		}
+		a = append(a, "--ejercicios-de", f)
+	case x.cfg.Prueba == nil && mesas[0].NoPaga == "": // la de siempre. Una que no paga la red puede llevar los ejercicios que quiera quien la abre
+		a = append(a, "--ejercicios-de", "")
+	}
 	env := x.entorno(pre)
 	if t := x.cfg.Prueba; t != nil {
 		a, env = append(a, t.Args...), append(env, t.Env...)
@@ -451,7 +493,7 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 	}
 	defer p.matar()
 	_, cambio := x.mirarPausa()
-	cada, sinVer := cadaVigia, 0
+	cada, sinVer, sinEntrar, vueltas := cadaMesa, 0, 0, 0
 	if t := x.cfg.Prueba; t != nil && t.Busca > 0 {
 		cada = time.Duration(3 * t.Busca * float64(time.Second))
 	}
@@ -501,7 +543,21 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 				x.cfg.Registro.Printf("dejo un rato la carrera %s: me toca examinar a la IA", mesas[0].Carrera[:12])
 			}
 		case <-vigila.C:
-			if x.hayOtraMejor(ctx, mesas, &sinVer) {
+			vueltas++
+			var deja bool
+			if cada != cadaMesa || vueltas%int(cadaVigia/cadaMesa) == 0 {
+				deja = x.hayOtraMejor(ctx, mesas, &sinVer)
+			} else {
+				_, deja = x.sinMesa(ctx, mesas, &sinVer)
+			}
+			if sinEntrar++; x.Estado().Fase != Buscando {
+				sinEntrar = 0
+			} else if !deja && sinEntrar >= 5 {
+				x.cfg.Buscador.NoDeja(mesas[0].Carrera)
+				l, _, err := x.cfg.Buscador.Buscar(ctx)
+				deja = err == nil && l[0].Carrera != mesas[0].Carrera && l[0].NoPaga == ""
+			}
+			if deja {
 				parado, medias, sigue = true, true, false
 				x.cfg.Registro.Printf("dejo la carrera %s: hay otra en la que conviene estar", mesas[0].Carrera[:12])
 			}
@@ -540,6 +596,9 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 			return &Averia{Texto: "La tarjeta ha fallado, o le falta memoria porque la usa otro programa. Lo vuelvo a intentar solo.", Causa: errors.New(grave)}
 		}
 		return &Averia{Texto: grave + " " + otraCosa, Fija: true}
+	case saleNoVale:
+		x.cfg.Buscador.Descartar(mesas[0].Carrera)
+		return &Averia{Texto: "Dejo esta carrera, que no la pagaría la red: " + grave + ". Busco otra.", Causa: errors.New(grave)}
 	case saleFuera:
 		if fuera == "" {
 			fuera = "un repaso no cuadra"
@@ -555,33 +614,39 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 // maxNoPudo son las veces seguidas que puede fallar una tarjeta que ya ha enseñado antes de darla por perdida.
 const maxNoPudo = 5
 
-// cadaVigia es cada cuánto se mira si conviene pasar a otra carrera.
-const cadaVigia = 5 * time.Minute
+// cadaVigia es cada cuánto se mira si conviene pasar a otra carrera, y cadaMesa, si a la de ahora le queda alguna mesa.
+const cadaVigia, cadaMesa = 5 * time.Minute, time.Minute
 
-// hayOtraMejor dice si hay que dejar la carrera en la que se está: porque se paga otra y conviene más, que es a la que van los puestos (Buscador.Mejor), o porque de
-// esta ya no contesta nadie, tres veces seguidas, y hay otra en marcha. Quien enseña insistiría un cuarto de hora él solo.
-func (x *Ensenador) hayOtraMejor(ctx context.Context, mesas []Mesa, sinVer *int) bool {
+// sinMesa dice si a la carrera en la que se está ya no le queda ninguna mesa y hay otra en marcha: enseguida si las suyas contestan que van por otra, y si no contestan, a la tercera vez seguida. Quien enseña
+// insistiría un cuarto de hora él solo. aqui son las que siguen con ella.
+func (x *Ensenador) sinMesa(ctx context.Context, mesas []Mesa, sinVer *int) (aqui []Mesa, deja bool) {
 	b, esta := x.cfg.Buscador, mesas[0].Carrera
 	hay, _ := b.preguntar(ctx, 0, urlsDe(mesas))
-	hay = slices.DeleteFunc(hay, func(m Mesa) bool { return m.Carrera != esta })
-	if len(hay) > 0 {
+	seFueron := len(hay) > 0
+	if aqui = slices.DeleteFunc(hay, func(m Mesa) bool { return m.Carrera != esta }); len(aqui) > 0 {
 		*sinVer = 0
-		if b.Paga == nil {
-			return false // donde no se paga por enseñar no se cambia por gusto
-		}
-		l := b.Mejor(ctx, hay...)
-		return len(l) > 0 && l[0].NoPaga == ""
+		return aqui, false
 	}
 	l, _, err := b.Buscar(ctx)
 	if err != nil {
-		return false
+		return nil, false
 	}
 	if l[0].Carrera == esta { // las conocen otras mesas
 		*sinVer = 0
-		return false
+		return nil, false
 	}
 	*sinVer++
-	return *sinVer >= 3
+	return nil, seFueron || *sinVer >= 3
+}
+
+// hayOtraMejor dice si hay que dejar la carrera en la que se está: porque se paga otra y conviene más, que es a la que van los puestos (Buscador.Mejor), o porque de esta ya no queda nadie (sinMesa).
+func (x *Ensenador) hayOtraMejor(ctx context.Context, mesas []Mesa, sinVer *int) bool {
+	aqui, deja := x.sinMesa(ctx, mesas, sinVer)
+	if len(aqui) == 0 || x.cfg.Buscador.Paga == nil {
+		return deja // donde no se paga por enseñar no se cambia por gusto
+	}
+	l := x.cfg.Buscador.Mejor(ctx, aqui...)
+	return len(l) > 0 && l[0].NoPaga == ""
 }
 
 func urlsDe(mesas []Mesa) (l []string) {

@@ -158,6 +158,10 @@ func (p *Puerta) getFichero(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok {
+		f.claro, ok = p.aspirantes.Fichero(sha)
+		f.tipo = "application/json; charset=utf-8"
+	}
+	if !ok {
 		p.falla(w, r, http.StatusNotFound, "fichero", "Esta puerta no tiene ese fichero.")
 		return
 	}

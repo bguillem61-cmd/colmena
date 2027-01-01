@@ -11,9 +11,11 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
+	"colmena/interno/certificado"
 	"colmena/interno/claves"
 
 	"github.com/caddyserver/certmagic"
@@ -28,21 +30,33 @@ func Certificados(ctx context.Context, dir string, nombres []string) (net.Listen
 	certmagic.DefaultACME.Agreed = true
 	certmagic.DefaultACME.Email = ""
 	certmagic.Default.Storage = &certmagic.FileStorage{Path: dir}
-	cm := certmagic.NewDefault()
+	var cm *certmagic.Config
+	tiene := certmagic.NewCache(certmagic.CacheOptions{GetConfigForCert: func(certmagic.Certificate) (*certmagic.Config, error) { return cm, nil }})
+	cm = certmagic.New(tiene, certmagic.Default)
 	acme := certmagic.NewACMEIssuer(cm, certmagic.DefaultACME)
 	cm.Issuers = []certmagic.Issuer{acme}
 	red := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "https://"+r.Host+r.URL.RequestURI(), http.StatusMovedPermanently)
 	})
-	s80 := &http.Server{Addr: ":80", Handler: acme.HTTPChallengeHandler(red), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
+	hay := func() bool {
+		return slices.ContainsFunc(nombres, func(n string) bool { return certificado.Vale(tiene, n) })
+	}
+	s80 := &http.Server{Addr: ":80", Handler: acme.HTTPChallengeHandler(certificado.AlPrincipio(hay, red)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
 	go func() {
 		if err := s80.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("puerto 80: %v", err)
 		}
 	}()
-	go func() { <-ctx.Done(); s80.Close() }()
+	go func() { <-ctx.Done(); s80.Close(); tiene.Stop() }()
 	if err := cm.ManageAsync(ctx, nombres); err != nil {
 		return nil, err
+	}
+	for _, n := range nombres {
+		go certificado.Vigilar(ctx, tiene, cm, n, func(texto string) {
+			if texto != "" {
+				log.Print(texto)
+			}
+		})
 	}
 	tc := cm.TLSConfig()
 	tc.NextProtos = append([]string{"h2", "http/1.1"}, tc.NextProtos...)

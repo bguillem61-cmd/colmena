@@ -8,8 +8,10 @@ import "embed"
 
 // Codigo tiene la misma forma que esta carpeta.
 //
-//go:embed enjambre/*.py entrenar/*.py comun/*.py abierto/*.py premios/*.py
+//go:embed aspirantes.py enjambre/*.py entrenar/*.py comun/*.py abierto/*.py premios/*.py
 //go:embed datos/grande/config.json datos/grande/de_serie.json datos/grande/elegidas-red.json datos/grande/receta.json
+//go:embed datos/aspirantes/*.json
 //go:embed banco/*.py veredicto/*.py examen_base/*.py proxima/*.py
 //go:embed enjambre/entorno_pc.json enjambre/requisitos-pc.txt abierto/*.json abierto/REGLAS-2.md proxima/seleccion.json proxima/gastadas.txt veredicto/publicos.json veredicto/hermanos.json
+//go:embed banco/fuentes.json banco/instantaneas/frases.jsonl
 var Codigo embed.FS

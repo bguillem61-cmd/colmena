@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"colmena/interno/libro"
 	"colmena/interno/premios"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -97,7 +98,10 @@ func (a *Asiento) ParaExaminar(ctx context.Context, e uint32, hora int64) (*Exam
 	if !a.ensena() || a.c.Carreras == nil {
 		return nil, nil
 	}
-	if a.c.Carreras.Mirado() < hora*1000 { // hay que haber preguntado a todos después de esa hora
+	if err := a.sabeIA(ctx, e); err != nil {
+		return nil, errors.Join(ErrTodavia, err)
+	}
+	if a.c.Carreras.Mirado() < a.preguntarDesde(hora*1000) { // hay que haber preguntado a todos después de esa hora
 		return nil, ErrTodavia
 	}
 	l := elegirA(ctx, a.c.Carreras, a.r, a.comienzos(), e, nil, hora*1000)
@@ -128,9 +132,13 @@ func (a *Asiento) ParaExaminar(ctx context.Context, e uint32, hora int64) (*Exam
 
 // UltimoPaso de una carrera que se examina por una semana, con lo que hubiera cerrado a esa hora (Unix).
 func (a *Asiento) UltimoPaso(r *premios.Registros, e uint32, hora int64) *premios.Apunte {
+	return ultimoPaso(a.r, r, e, hora)
+}
+
+func ultimoPaso(reglas *libro.Reglas, r *premios.Registros, e uint32, hora int64) *premios.Apunte {
 	r = r.Antes(hora * 1000)
 	if n := len(r.Cadena); n == 0 || !r.Cadena[n-1].Fin {
-		_, hasta, _ := tramoDe(a.r, e)
+		_, hasta, _ := tramoDe(reglas, e)
 		r = r.Antes(hasta)
 	}
 	for _, x := range slices.Backward(r.Cadena) {

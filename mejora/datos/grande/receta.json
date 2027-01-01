@@ -1,6 +1,8 @@
 {
  "que": "El sha256 de cómo tiene que ser una carrera para que la red la pague: va en red.json, en perfil.ensenar.receta. Es la de las carreras que abre «red mesa --abrir» sin más opciones. Cambia si cambia algo que decide qué se paga (las respuestas y su tamaño, cuánto se repasa y con qué se da por bueno, el modelo), en de_serie.json, en la ficha o de fábrica, y dos pruebas avisan. El ritmo y la duración se pueden tocar sin que cambie (mejora/premios/semana.py, APARTE_AJUSTES).",
  "receta": "58dc8dca560e3b890a07ddb2de543fed1fc0b69d1014df76492b6830233fd42b",
+ "que_reglas": "Lo mismo, solo de lo que tiene que ser igual en las carreras de cualquier IA (mejora/aspirantes.py, reglas): quien propone otra escribe su receta, y podría traer una en la que no se repasa nada.",
+ "reglas": "e5a2e6bd39fb1867a4bb961358d7ef37305e1a57c3dc6ce81afc2cada14e9f48",
  "vocabulario": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
  "manifiesto": "27e01796415b7e101abe16d64dfa75bd983a1cd6eb6add2d0652512eda2326cc"
 }

@@ -83,6 +83,8 @@ type Lector interface {
 	// devuelve el que valía justo antes de pagarla, para poder rehacer sus cuentas; el del contrato cambia
 	// con cada pago. Es cero si la época se saltó, porque ya no se puede pagar.
 	Presupuesto(ctx context.Context, e uint32) (*big.Int, error)
+	// Creado es cuánto se creó al pagar la época e, en unidades de 20 wei. Cero si no se ha pagado.
+	Creado(ctx context.Context, e uint32) (*big.Int, error)
 	ProximaEpoca(ctx context.Context) (uint32, error)
 	Pendiente(ctx context.Context) (Pendiente, error)
 	UltimaFinalizada(ctx context.Context) (hay bool, e uint32, err error)

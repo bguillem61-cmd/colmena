@@ -3,7 +3,8 @@
 
  1. Tres servidores con los nueve puestos: uno es «nuestro» y los otros dos, de otra gente. Dos llevan mesa. Tres personas ponen «red ensena» y dos, «red nodo». Otra pregunta. Desde ahí, nadie toca nada.
  2. Sale una carrera sola. Al acabar la semana, a los tres equipos les toca examinar a la IA: paran, contestan, lo firman y siguen enseñando.
- 3. Los puestos corrigen los tres exámenes, sacan la nota del medio, la firman seis y la anuncian. Con ella aprobada, lo aprendido pasa a ser la IA de todos, y quien pregunta contesta ya con la nueva.
+ 3. Los puestos corrigen los tres exámenes, sacan la nota del medio, la firman seis y la anuncian. Las dos primeras semanas la IA mejora en lo que practica y empeora en lo que no: su nota es cero, dice por qué,
+    y no se usa. En la siguiente mejora sin empeorar. Con esa nota aprobada, lo aprendido pasa a ser la IA de todos, y quien pregunta contesta ya con la nueva.
  4. Se apaga de golpe y se borra todo lo nuestro. Los puestos que quedan y los equipos vuelven a poner nota otra semana, y la IA de todos vuelve a cambiar.
 
 Es una SIMULACIÓN en una sola máquina: la cadena es una copia local (anvil), el azar es de prueba, un DIA dura unos segundos, las respuestas de los exámenes son inventadas, el modelo al que se enseña es
@@ -79,7 +80,7 @@ class Red:
         s.R["arbitros"] = [s.serv["b"]["publicas"]["arbitro"]]  # arbitra y contesta un servidor que no es nuestro
         s.R["contestadores"][0] |= {"nodo": s.serv["b"]["publicas"]["nodo"].lower(), "clave_x": s.serv["b"]["publicas"]["clave_x"]}
         s.fred.write_text(json.dumps(s.R, indent=1, ensure_ascii=False))
-        s.k, s.dia, s.gen = c2.Cadena(s.R), dia, s.R["contratos"]["genesis"]
+        s.k, s.dia, s.gen, s.azar = c2.Cadena(s.R), dia, s.R["contratos"]["genesis"], {}
         amb = ["OMP_NUM_THREADS=1", f"PYTHONPATH={MEJORA / 'entrenar' / 'pruebas'}"]
         (d / "carreras.json").write_text(json.dumps({"Python": sys.executable, "Env": amb, "Crear": ops, "Turno": 3}))
         os.environ |= {"RED_CARRERAS": str(d / "carreras.json"), "RED_PYTHON": CORRIGE, "RED_MEJORA": str(MEJORA), "RED_CORRECTOR": "diminuto:corregir_a_suertes", "RED_PYTHONPATH": str(MEJORA / "entrenar/pruebas"),
@@ -126,9 +127,22 @@ class Red:
         a = s.k.aprobado(f"rv1/nota/{e}")
         return a and json.loads(s.fichero(a if isinstance(a, str) else a[0]))
 
+    def repite(s, n):
+        """La cuenta entera de una nota, desde su paquete, con el programa que tiene cualquiera."""
+        import io
+        import tarfile
+        d = s.x.d / f"paquete-{n['semana']}"
+        tarfile.open(fileobj=io.BytesIO(s.fichero(n["examen"]))).extractall(d, filter="data")
+        y = subprocess.run([CORRIGE, "-B", "-m", "premios.nota", "comprobar", d, "--ronda", str(n["ronda"]), "--azar", s.azar[n["semana"]], "--ensayo"], cwd=MEJORA, capture_output=True, text=True)
+        if y.returncode:
+            raise SystemExit(y.stderr)
+        return json.loads(y.stdout)
+
     def examenes(s, n):
         """Lo que dice un servidor de los exámenes de estas semanas."""
-        return json.loads(r.get(f"{s.serv[n]['url']}/a{int(PUESTOS[n][0]) + 1}/v1/examenes"))["examenes"]
+        l = json.loads(r.get(f"{s.serv[n]['url']}/a{int(PUESTOS[n][0]) + 1}/v1/examenes"))["examenes"]
+        s.azar |= {y["encargo"]["semana"]: y["azar"] for y in l}  # cuando se acaba su plazo ya no lo dicen
+        return l
 
     def intruso(s):
         """Alguien que no ha enseñado nada manda a todos los puestos un examen perfecto, con su nombre y con el de otra persona. Dice qué le contestan."""
@@ -156,8 +170,9 @@ class Red:
 
 def probar(x: Prueba, dia: int) -> int:
     print(re.sub(r"\s+", " ", __doc__[__doc__.index("Es una SIMULACIÓN"):__doc__.index("  /root")]), flush=True)
-    # Los tres ven casi lo mismo. Uno exagera lo que ha mejorado: la nota es la del medio.
-    s = Red(x, dia, {"ana": "0.3,0.8", "luis": "0.3,0.8", "eva": "0.0,1.0"})
+    # Los tres ven casi lo mismo. Uno exagera lo que ha mejorado: la nota es la del medio. Las semanas 0 y 1 mejora igual en lo suyo, y en lo que nadie practica acierta mucho menos que de fábrica.
+    peor = lambda dentro: "/".join([dentro + ",0.8,0.3"] * 2 + [dentro])
+    s = Red(x, dia, {"ana": peor("0.3,0.8"), "luis": peor("0.3,0.8"), "eva": peor("0.0,1.0")})
     antes = x.hasta("contesta la IA de ahora", s.pregunta, 60, s.vivos)
     x.dice(f"tres servidores, tres equipos, dos voluntarios y alguien que pregunta. Una semana dura {7 * dia} s y va por la {s.semana()}. Desde aquí nadie da ninguna orden")
 
@@ -177,7 +192,13 @@ def probar(x: Prueba, dia: int) -> int:
     x.hasta("los puestos dicen qué se examina y a quién le toca", lambda: all(s.examenes(n) for n in s.serv), 60 + 20 * dia, s.vivos)
     dicen = s.intruso()
     x.nota("a quien no ha enseñado no le cogen un examen, ni con el nombre de otra persona", len(dicen) == 6 and dicen[::2] == ["sorteo"] * 3 and set(dicen[1::2]) <= {"firma", "repetido"}, " ".join(map(str, dicen)))
-    e1 = comprobar(s.otra_nota(0, 60 + 30 * dia))
+    mala = x.hasta("sale la nota de una semana en la que mejora en lo suyo y empeora en lo demás", lambda: s.examenes("b") and next((n for q in (0, 1) if (n := s.nota(q))), None), 60 + 30 * dia, s.vivos)
+    x.nota("es cero, y dice por qué", mala["mejora"] == 0 and mala.get("empeora") is True, f"semana {mala['semana']}: mejora {mala['mejora']}, empeora {mala.get('empeora')}")
+    v = s.repite(mala)
+    a = v["examenes"][0]
+    x.nota("quien repite la cuenta desde el paquete ve las dos cosas", v["mejora"] == 0 and v["empeora"] and a["despues"] - a["antes"] > 30 and a["fuera_antes"] - a["fuera_despues"] > 20,
+           f"en lo suyo, de {a['antes']} a {a['despues']}; en lo que nadie practica, de {a['fuera_antes']} a {a['fuera_despues']}")
+    e1 = comprobar(s.otra_nota(0, 60 + 40 * dia))
     uno = x.hasta("la IA de todos pasa a ser la nueva", lambda: (y := s.pregunta()) != antes and y, 60 + 25 * dia, s.vivos)
     x.dice("quien contesta a personas ya lo hace con lo aprendido")
     v = json.loads(s.fichero(uno))["parche"]
@@ -204,14 +225,15 @@ def probar(x: Prueba, dia: int) -> int:
     x.nota("y esa semana se creó según su nota", l[3] != "-" and int(l[4]) > 0, " ".join(l[3:]))
     # Dos notas que se comparan con lo mismo: la segunda vuelve a medir lo de la primera, y solo paga lo que añade. Los dos programas de cuentas rehacen lo que se pagó.
     def pareja():
-        con = {}
-        for q in range(s.semana() + 1):
+        """La última semana ya cerrada que cumple eso y de la que quedan los trabajos: los puestos los borran 63 DIA después de que acabe, y rehacerla tarda. En un ordenador lento, de la primera ya no hay nada."""
+        con, sale = {}, None
+        for q in range(e1, s.k.leer("moneda", "proximaEpoca()")):  # las de antes no mejoran nada
             if y := s.nota(q):
-                if (a := y.get("antes")) in con:
-                    return q, y["mejora"], max(con[a])
+                if (a := y.get("antes")) in con and time.time() < s.fin(q) + 53 * dia:
+                    sale = q, y["mejora"], max(con[a])
                 con.setdefault(a, []).append(y["mejora"])
-    e3, dice, alta = x.hasta("hay dos notas que se comparan con lo mismo", pareja, 60 + 60 * dia, s.vivos)
-    x.hasta(f"se cierran las cuentas de la semana {e3}", lambda: s.k.leer("moneda", "proximaEpoca()") > e3, 60 + 45 * dia, s.vivos)
+        return sale
+    e3, dice, alta = x.hasta("se cierra una semana con una nota que se compara con lo mismo que otra de antes", pareja, 60 + 60 * dia, s.vivos)
     t = r.get(f"{s.serv['b']['url']}/a2/v1/epocas/{e3}/resumen").decode()
     l = next(y for y in t.splitlines() if y.startswith("n ")).split()
     x.nota("de la segunda solo se paga lo que añade", l[3] != "-" and int(l[4]) == min(10_000, max(0, dice - alta)), f"semana {e3}: su nota dice {dice}, la de antes {alta}, y se pagan {l[4]} milésimas")

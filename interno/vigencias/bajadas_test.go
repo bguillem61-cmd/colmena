@@ -145,3 +145,26 @@ func TestDeCualquieraQueLoTenga(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// Una orden suelta no tiene carpeta: baja lo grande a una de paso. Esa carpeta tiene que seguir ahí cuando se lee, y no quedar ninguna después, tampoco si lo piden varios a la vez.
+func TestLoGrandeSinCarpetaSeLeeSiempre(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("TMPDIR", dir)
+	x := &lenta{b: grande(2)}
+	u, sha := x.abrir(t), sobre.ID(x.b)
+	trae := DePuertas(enlace.NuevoHTTP(true), func() []string { return []string{u} })
+	for vez := range 40 {
+		var w sync.WaitGroup
+		for range 4 {
+			w.Go(func() {
+				if c, err := trae(t.Context(), sha, ""); err != nil || len(c) != len(x.b) {
+					t.Errorf("vez %d: %v", vez, err)
+				}
+			})
+		}
+		w.Wait()
+		if l, _ := filepath.Glob(filepath.Join(os.TempDir(), "bajada-*")); len(l) > 0 && os.TempDir() == dir {
+			t.Fatalf("vez %d: han quedado %d carpetas de paso", vez, len(l))
+		}
+	}
+}

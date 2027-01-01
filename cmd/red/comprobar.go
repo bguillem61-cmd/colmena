@@ -14,6 +14,7 @@ import (
 
 	"colmena/interno/app"
 	"colmena/interno/asiento"
+	"colmena/interno/aspirantes"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
 	"colmena/interno/ensenar"
@@ -101,7 +102,7 @@ func correrComprobar(ctx context.Context, args []string) error {
 		b, err := json.Marshal(map[string]any{"epoca": r.Epoca, "estado": r.Estado, "coincide": r.Coincide, "recibos": r.Recibos, "repasos": r.Repasos,
 			"cuentas": r.Cuentas.Nodos, "fichas": r.Cuentas.Puntos, "u": r.Cuentas.Unidades.String(), "uso": r.Cuentas.Uso.String(),
 			"raiz": "0x" + hex.EncodeToString(r.Cuentas.Raiz[:]), "datos": hex.EncodeToString(r.Cuentas.Datos[:]), "en_cadena": "0x" + hex.EncodeToString(r.EnCadena[:]),
-			"olvidados": len(r.Olvidados), "avisos": r.Avisos, "detalle": r.Detalle, "ensenado": loEnsenado(r.Cuentas), "sin_mirar": r.SinMirar, "otra_lista": r.OtraLista})
+			"olvidados": len(r.Olvidados), "avisos": r.Avisos, "detalle": r.Detalle, "ensenado": loEnsenado(r.Cuentas), "sin_mirar": r.SinMirar, "otra_lista": r.OtraLista, "perdidas": r.Perdidas})
 		if err != nil {
 			return err
 		}
@@ -124,6 +125,8 @@ func correrComprobar(ctx context.Context, args []string) error {
 			fmt.Println("COINCIDE CON OTRA LISTA DE ÁRBITROS. " + r.Detalle)
 		case r.SinMirar != "" && r.Cuentas.Raiz == r.EnCadena:
 			fmt.Println("COINCIDE EN PARTE. " + r.Detalle)
+		case len(r.Perdidas) > 0:
+			fmt.Println("NO SE PUEDE COMPROBAR. " + r.Detalle)
 		default:
 			fmt.Println("NO COINCIDE. " + r.Detalle)
 		}
@@ -137,6 +140,8 @@ func correrComprobar(ctx context.Context, args []string) error {
 		return fmt.Errorf("época %d: coincide, pero con otra lista de árbitros que la de este programa", e)
 	case r.SinMirar != "" && r.Cuentas.Raiz == r.EnCadena:
 		return fmt.Errorf("época %d: falta por comprobar lo que se pagó por enseñar", e)
+	case len(r.Perdidas) > 0:
+		return fmt.Errorf("época %d: no se puede comprobar: nadie enseña todas las cuentas que hacen falta", e)
 	}
 	return fmt.Errorf("época %d: %w", e, errNoCoincide)
 }
@@ -212,6 +217,15 @@ func nuevoComprobador(ctx context.Context, red perfil.Red, carpeta string, otras
 	if err != nil {
 		return nil, nil, err
 	}
+	if red.Historia != "" {
+		b, err := traer("las cuentas y los puntos con los que nació la red", red.Historia)
+		if err == nil {
+			err = reglas.Empezar(b)
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+	}
 	vig := vigencias.NuevoSeguidor(red, k, func(ctx context.Context, sha, donde string) ([]byte, error) {
 		if donde != "" {
 			return vigencias.DePuertas(h, nil)(ctx, sha, donde)
@@ -256,10 +270,22 @@ func nuevoComprobador(ctx context.Context, red perfil.Red, carpeta string, otras
 		}
 		return entornoPython(ctx, red, datos, pedir)
 	}
-	return &asiento.Comprobador{Reglas: reglas, Vigencias: vig, Cadena: k, Azar: az, Puestos: puestos, HTTP: h, Aviso: di, Traer: pedir, Carreras: func(d string) (*carreras.Guarda, error) {
-		return carreras.Nueva(carreras.Config{Dir: d, Local: red.Perfil.Nombre == "local", HTTP: h, Interesa: asiento.Interesa(reglas), Cobra: asiento.Cobra(reglas),
-			Comprobar: carreras.ConPython(entorno), Mejor: carreras.MejorConPython(entorno)})
+	conocidas := dePuertas(func(nombre string) (aspirantes.Aspirante, error) { return vigencias.LaAspirante(ctx, pedir, nombre) })
+	return &asiento.Comprobador{Reglas: reglas, Vigencias: vig, Cadena: k, Azar: az, Puestos: puestos, HTTP: h, Aviso: di, Traer: pedir, Aspirantes: conocidas, Carreras: func(d string) (*carreras.Guarda, error) {
+		l := carreras.LimitesNormales
+		l.Libre = 1 << 30 // es una copia de paso, que se borra al acabar: no hace falta dejar tanto sitio como en un servidor
+		return carreras.Nueva(asiento.GuardaDeComprobar(reglas, carreras.Config{Dir: d, Limites: &l, Local: red.Perfil.Nombre == "local", HTTP: h, Interesa: asiento.Interesa(reglas, asiento.Conocidas(reglas, conocidas)), Cobra: asiento.Cobra(reglas),
+			Comprobar: carreras.ConPython(entorno), Mejor: carreras.MejorConPython(entorno)}))
 	}}, k, nil
+}
+
+// dePuertas consigue una aspirante por su nombre cuando hace falta: quien comprueba unas cuentas no tiene ninguna guardada.
+type dePuertas func(nombre string) (aspirantes.Aspirante, error)
+
+func (f dePuertas) Todas() []aspirantes.Presentada { return nil }
+func (f dePuertas) De(nombre string) (aspirantes.Aspirante, bool) {
+	a, err := f(nombre)
+	return a, err == nil
 }
 
 // ficheroLocal busca en una carpeta el fichero con ese resumen, se llame como se llame.

@@ -41,7 +41,8 @@ func correrPuente(ctx context.Context, args []string) error {
 	puerto := op.Int("puerto", puertoPuente, "puerto en 127.0.0.1")
 	cola := op.Int("cola", 8, "peticiones que pueden esperar turno; las demás reciben «prueba más tarde»")
 	otra := op.Bool("clave-nueva", false, "cambia la clave; la anterior deja de valer (para otro puente que esté abierto, cuando se cierre)")
-	pagar := op.Bool("pagar", false, "gasta tus monedas recargadas para que tus preguntas pasen antes en la cola")
+	pagar := op.Bool("pagar", false, "gasta tus monedas recargadas para que tus preguntas pasen antes en la cola. Quien contesta sabrá qué cartera las hace")
+	ajenas := op.Bool("solo-puertas-ajenas", false, "si solo se llega a quien contesta por una puerta suya, no preguntar: sabría también desde qué conexión a internet lo haces")
 	responsable := op.String("responsable", "", "quién contesta siempre en este puente: su código, como sale en «red responsables», o el nombre que viene en el programa. Vacío = el que tengas elegido en cada momento o, si no has elegido, el del programa")
 	otraPuerta := op.String("puerta", "", "otra puerta de la red (o varias separadas por comas)")
 	if err := leer(op, args); err != nil {
@@ -109,6 +110,7 @@ func correrPuente(ctx context.Context, args []string) error {
 		if quien, aLaVez, err = contestadorRed(ctx, dir, *red, *responsable, porComas(*otraPuerta), pagador); err != nil {
 			return err
 		}
+		quien.(*enRed).soloAjenas = *ajenas
 	}
 	p, err := puente.Nuevo(puente.Config{Clave: clave, Quien: quien, ALaVez: aLaVez, Cola: *cola, Apuntar: func(s string) { log.Print(s) }})
 	if err != nil {
@@ -238,7 +240,7 @@ func contarPago(ctx context.Context, p *cliente.Pagador) {
 	if n, err := p.Credito(c); err == nil {
 		cuanto = cadena.Unidades(n, 4)
 	}
-	fmt.Printf("Tus preguntas pasan antes que las que no pagan. Se gasta una moneda por cada 2.000 fichas de respuesta.\nPaga la cuenta %s. Crédito: %s. Para recargar: red cartera recargar CANTIDAD\n", p.Cuenta(), cuanto)
+	fmt.Printf("Tus preguntas pasan antes que las que no pagan. Se gasta una moneda por cada 2.000 fichas de respuesta.\nOJO: quien contesta sabrá qué cartera hace cada pregunta que pagues.\nPaga la cuenta %s. Crédito: %s. Para recargar: red cartera recargar CANTIDAD\n", p.Cuenta(), cuanto)
 }
 
 // enRed pregunta a los equipos identificados de la red a través de interno/cliente.
@@ -250,6 +252,8 @@ type enRed struct {
 	ec    string           // el que se pidió con --responsable; vacío = el que tenga elegido la persona al hacer cada pregunta
 	lee   string           // quién es, para decirlo
 	pagar *cliente.Pagador // nil = sin pagar
+
+	soloAjenas bool // antes sin respuesta que entrar por una puerta de quien contesta
 
 	mu    sync.Mutex
 	ahora string // a quién se pregunta desde la última vez que se dijo
@@ -316,10 +320,13 @@ func (e *enRed) acordado(manifiesto string) bool {
 func (e *enRed) Responder(ctx context.Context, p puente.Peticion, cada func(string)) (puente.Resultado, error) {
 	porque := ""
 	e.dice()
-	r, err := e.c.Preguntar(ctx, p.Mensajes, cliente.Opciones{MaxFichas: p.MaxFichas, TMil: p.TMil, Responsable: e.ec, Pagar: e.pagar, Avisar: func(s cliente.Estado) {
-		if s.Paso == "sin_pagar" {
+	r, err := e.c.Preguntar(ctx, p.Mensajes, cliente.Opciones{MaxFichas: p.MaxFichas, TMil: p.TMil, Responsable: e.ec, Pagar: e.pagar, SoloAjenas: e.soloAjenas, Avisar: func(s cliente.Estado) {
+		switch s.Paso {
+		case "sin_pagar":
 			porque = s.Detalle
 			log.Print("esta pregunta va sin pagar: " + s.Detalle)
+		case "puerta_suya":
+			log.Print("OJO: " + s.Detalle + " Para que no pase nunca: --solo-puertas-ajenas")
 		}
 	}}, cada)
 	x := puente.Resultado{Fin: r.Fin, FichasEntrada: -1, Fichas: r.Fichas, Nodo: r.Nodo, Responsable: r.Responsable, Paga: e.pagar != nil, Pagadas: r.Pagadas, SinPagar: porque}

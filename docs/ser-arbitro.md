@@ -1,9 +1,30 @@
 # Comprobar el trabajo de otros con tu ordenador
 
-Un árbitro repite trabajos ya hechos para ver si sale lo mismo. Hace falta un ordenador que pueda con la IA de la red: 32 GB de memoria, o una
+Se trata de repetir trabajos ya hechos, para ver si sale lo mismo. Hace falta un ordenador que pueda con la IA de la red: con la grande, 32 GB de memoria o una
 tarjeta gráfica de 24 GB. Con tarjeta va mucho más deprisa. No hace falta abrir puertos ni tener una dirección fija.
 
-## Si el proyecto te ha pedido que lo seas
+## Lo normal: ayuda con tu ordenador
+
+En la red de verdad nadie está puesto a dedo para esto. Los ordenadores que ayudan se repasan unos a otros, por sorteo. El programa lo hace solo, con la ventana
+abierta o con `red nodo`, y repasar bien también da monedas. Entran en el sorteo los que ya tienen trabajo pagado; al nacer la red, los de quienes entraron en el
+[sorteo de los nueve puestos](nacer-sin-dueno.md).
+
+## Si ocupas uno de los nueve puestos
+
+Los puestos también pueden comprobar trabajos: los que alguien pone en duda y, si nadie más repasa, los demás. Solo cuenta lo que digan igual seis puestos, así que
+hacen falta seis con un ordenador que pueda con la IA.
+
+- Si tu servidor puede con ella, arráncalo con `--arbitro`: `red servidor --cartera CARPETA --arbitro`.
+- Si es pequeño, hazlo desde otro ordenador con la misma cartera: `red arbitro --cartera CARPETA`.
+
+Lo que se enseña a la IA lo comprueba otro programa, que no necesita tarjeta: vuelve a poner todas las notas de las respuestas. Cada servidor con
+puestos lo hace solo. Además abre carreras cuando le toca y copia las de los demás ([qué es una carrera](poner-una-mesa.md)). Para eso hacen falta 4 GB de
+memoria, 20 GB libres y que se pueda entrar en él por el puerto de la mesa (`--puerto-mesa`). Si no quieres, arráncalo con `--sin-carreras`.
+
+## En una red de prueba, si te han pedido que seas árbitro
+
+Una red de prueba puede llevar una lista de árbitros. En la de verdad esa lista nace vacía. Mientras hable alguno de ellos, los puestos esperan; si llevan un día
+callados, empiezan los puestos.
 
 1. Descarga el programa y ejecuta esta orden:
 
@@ -18,24 +39,13 @@ tarjeta gráfica de 24 GB. Con tarjeta va mucho más deprisa. No hace falta abri
 Si lo apagas a mitad de un trabajo, al volver sigue por donde iba. Los árbitros se reparten los trabajos. Si uno lleva un día sin
 mirar los suyos, los hacen los demás.
 
-## Si ocupas uno de los nueve puestos
-
-Los puestos también pueden comprobar trabajos. Esperan mientras hable algún árbitro de la lista, y empiezan solos cuando llevan un
-día callados. Solo cuenta lo que digan igual seis puestos.
-
-- Si tu servidor puede con la IA (32 GB de memoria), arráncalo con `--arbitro`: `red servidor --cartera CARPETA --arbitro`.
-- Si es pequeño, hazlo desde tu ordenador con la misma cartera: `red arbitro --cartera CARPETA`.
-
-Lo que se enseña a la IA lo comprueba otro programa, que no necesita tarjeta: vuelve a poner todas las notas de las respuestas. Cada servidor con
-puestos lo hace solo. Además abre carreras cuando le toca y copia las de los demás ([qué es una carrera](poner-una-mesa.md)). Para eso hacen falta 4 GB de
-memoria, 20 GB libres y que se pueda entrar en él por el puerto de la mesa (`--puerto-mesa`). Si no quieres, arráncalo con `--sin-carreras`.
-
 ## Qué ves y qué no
 
 - Ves lo que ya puede ver cualquiera: los trabajos firmados, los ejercicios y la dirección de la cartera de quien los hizo.
 - No ves preguntas de personas ni sus respuestas, ni desde dónde se conecta nadie.
-- Lo que firmas es público para siempre y lleva la dirección de tu árbitro.
-- No da monedas.
+- Lo que firmas es público y lleva la dirección de tu cartera o la de tu árbitro. Los puestos lo borran 30 días después de cerrar la semana, pero cualquiera puede
+  haberse quedado una copia.
+- Como puesto o como árbitro, comprobar no da monedas.
 
 ## Guardar las cuentas
 
@@ -45,5 +55,5 @@ Esto lo puede hacer cualquiera, sin permiso, sin cartera y sin la IA:
 red cuentas
 ```
 
-Guarda en tu ordenador las cuentas de todas las semanas pagadas y comprueba cada una con la cadena. Si los nueve puestos las
+Guarda en tu ordenador las cuentas de todas las semanas, desde que se publican, y comprueba cada una con la cadena. Si los nueve puestos las
 perdieran, se las devuelve. Basta con que las conserve una persona. Los ordenadores que ayudan a la red ya lo hacen solos.

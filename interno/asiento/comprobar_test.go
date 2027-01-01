@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -154,3 +155,47 @@ func TestComprobarDescubreUnPagoFalso(t *testing.T) {
 }
 
 var _ = redfalsa.Dir
+
+// Quien comprueba una época cuando nadie enseña las cuentas de la anterior, de las que depende el reparto: si sus puntos salen de lo que se creó, le da lo mismo que a los puestos, y lo dice. Si no hay de dónde sacarlos, porque
+// no cobró nadie, no acusa: dice que no se puede comprobar, y por qué.
+func TestComprobarSinLasCuentasDeLaAnterior(t *testing.T) {
+	for _, cuantos := range []int{3, 2} {
+		b := nuevoBanco(t)
+		ctx := context.Background()
+		nodos := b.nodos(3)
+		b.epoca(0, nodos)
+		desde, _ := b.r.Reglas.Turnos(1)
+		for x := desde; x < desde+3; x++ {
+			b.turno(x, nodos[:cuantos], 1)
+		}
+		b.madurar(0)
+		b.hastaPagada(0, 60)
+		b.madurar(1)
+		mirar := func(estado string) {
+			t.Helper()
+			b.vaciar(0, todos()...)
+			v, err := b.comprobador().Epoca(ctx, 1)
+			if err != nil || v.Estado != estado || !slices.Equal(v.Perdidas, []uint32{0}) {
+				t.Fatalf("%d cuentas: %v %+v", cuantos, err, v)
+			}
+			dicho := strings.Join(v.Avisos, " ") + " " + v.Detalle
+			if cuantos == 3 && (!v.Coincide || !strings.Contains(dicho, "se contó con que en la 0 hubo")) || cuantos == 2 && (v.Coincide || !strings.Contains(dicho, "no se puede decir que esté mal")) {
+				t.Fatalf("%d cuentas, %s: coincide %v: %s", cuantos, estado, v.Coincide, dicho)
+			}
+		}
+		for i := 0; ; i++ {
+			if p, err := b.mem.Pendiente(ctx); err != nil || i > 60 {
+				t.Fatal("no se publica", err)
+			} else if p.Hay && p.Informe.Epoca == 1 {
+				break
+			}
+			b.pasos(1, 2*time.Second)
+		}
+		mirar(CompPendiente)
+		b.reloj.mas(4 * time.Duration(b.r.Red.Perfil.Dia) * time.Second)
+		if _, err := b.mem.Finalizar(ctx); err != nil {
+			t.Fatal(err)
+		}
+		mirar(CompPagada)
+	}
+}

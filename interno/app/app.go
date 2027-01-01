@@ -215,8 +215,9 @@ type App struct {
 	vuelta    sync.WaitGroup // trabajo en marcha
 	ctx       context.Context
 	salir     context.CancelFunc
-	vista     time.Time // última vez que la página preguntó algo
-	avisoFin  bool      // ya se ha dicho «Sigo trabajando»
+	salirPara context.CancelCauseFunc // como salir, y dice para qué
+	vista     time.Time               // última vez que la página preguntó algo
+	avisoFin  bool                    // ya se ha dicho «Sigo trabajando»
 	sinIcono  bool
 	oficial   string        // manifiesto de la IA que usa ahora la red
 	faltan    int64         // bytes de la IA por bajar; 0 = ninguno o no se sabe
@@ -225,6 +226,7 @@ type App struct {
 
 	ens        *ensenando         // enseñando ahora; nil = no
 	puedeEns   *ensenar.Respuesta // si este ordenador puede; nil = aún no se ha mirado
+	cualesEns  []Ensenable        // a cuáles se puede enseñar
 	puedeYa    chan struct{}      // pide mirarlo sin esperar
 	bajadoEns  int64
 	falloEns   string      // por qué se ha dejado de enseñar; vacío si lo paró la persona
@@ -287,7 +289,8 @@ func (a *App) Correr(ctx context.Context) error {
 	_ = os.Remove(filepath.Join(a.cfg.Dir, ficheroInstancia))
 	a.limpiarVersiones()
 
-	a.ctx, a.salir = context.WithCancel(ctx)
+	a.ctx, a.salirPara = context.WithCancelCause(ctx)
+	a.salir = func() { a.salirPara(nil) }
 	defer a.salir()
 
 	l, err := escuchar(a.cfg.Puerto)
@@ -310,6 +313,13 @@ func (a *App) Correr(ctx context.Context) error {
 	if a.cartera != nil && a.g.Cartera == "" {
 		if err := a.guardar(func(g *guardado) { g.Cartera = a.cartera.Cuenta() }); err != nil {
 			a.cfg.Registro.Printf("aviso: %v", err)
+		}
+	}
+	if x := a.cfg.Ensenar; x != nil && x.Elige != nil && a.g.EnsenarA != "" {
+		if err := x.Elige(a.g.EnsenarA); err != nil { // no se enseña a otra sin que la persona lo diga
+			a.cfg.Registro.Printf("aviso: no encuentro la IA a la que se enseñaba: %v", err)
+			a.falloEns = "No encuentro la IA a la que enseñabas. Elige otra vez."
+			_ = a.guardar(func(g *guardado) { g.EnsenarA, g.Ensenando = "", false })
 		}
 	}
 	a.mu.Lock()

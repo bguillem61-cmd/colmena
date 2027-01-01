@@ -29,10 +29,11 @@ import (
 // reparto da los repasos como manda el protocolo (sección 4): qué se repasa sale de los puntos y quién, del
 // trabajo ya pagado. Aquí todas las cuentas tienen el mismo.
 type reparto struct {
-	mu        sync.Mutex
-	finales   map[string]tipos.Final // con los acuses que han pasado por las puertas
-	sinAcuses atomic.Bool            // como una puerta antigua, que no los manda
-	comparten atomic.Bool            // los puestos se cuentan entre ellos los acuses, como los de verdad
+	mu         sync.Mutex
+	finales    map[string]tipos.Final // con los acuses que han pasado por las puertas
+	sinAcuses  atomic.Bool            // como una puerta antigua, que no los manda
+	comparten  atomic.Bool            // los puestos se cuentan entre ellos los acuses, como los de verdad
+	deLaPuerta atomic.Bool            // lo que toca repasar lo dice la puerta de verdad, y no esta pieza
 }
 
 // conRepasos pone el reparto delante de una puerta.
@@ -70,7 +71,7 @@ func (c *campo) conRepasos(puerta http.Handler) http.Handler {
 		}
 		var t uint64
 		var nodo string
-		if n, _ := fmt.Sscanf(strings.ReplaceAll(r.URL.Path, "/", " "), " v1 repasos %d %s", &t, &nodo); n != 2 {
+		if n, _ := fmt.Sscanf(strings.ReplaceAll(r.URL.Path, "/", " "), " v1 repasos %d %s", &t, &nodo); n != 2 || c.reparto.deLaPuerta.Load() {
 			puerta.ServeHTTP(w, r)
 			return
 		}

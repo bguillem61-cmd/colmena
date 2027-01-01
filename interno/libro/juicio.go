@@ -27,6 +27,8 @@ type Referencia struct {
 	Puntos map[common.Address]int64
 	// Perdida: nadie enseña las cuentas de esa época. Entonces no lleva puntos y solo cuenta lo que digan los árbitros.
 	Perdida bool
+	// Inicial: no sale de ninguna época, es la historia con la que nació la red (inicial.go).
+	Inicial bool
 }
 
 // texto es como sale en la primera línea del resumen.
@@ -34,6 +36,8 @@ func (h *Referencia) texto() string {
 	switch {
 	case h == nil:
 		return "-"
+	case h.Inicial:
+		return "h"
 	case h.Perdida:
 		return fmt.Sprintf("-%d", h.Epoca)
 	}

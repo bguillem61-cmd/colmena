@@ -24,6 +24,7 @@ import (
 	"testing"
 	"time"
 
+	"colmena/interno/certificado"
 	"colmena/interno/puerta/falsos"
 
 	"github.com/caddyserver/certmagic"
@@ -200,5 +201,67 @@ func TestNoSirveClaves(t *testing.T) {
 	b, _ := json.Marshal(x.p.Diagnostico())
 	if strings.Contains(string(b), "secreto") {
 		t.Fatal(string(b))
+	}
+}
+
+func init() { certificado.Primera = 400 * time.Millisecond } // para todas: cambiarlo con otra prueba en marcha sería una carrera
+
+// Si al encender no se puede leer la carpeta de los certificados, la biblioteca lo apunta y no vuelve a mirar. El servidor sí: en cuanto se puede, sirve el que hay, sin reiniciarlo. Mientras, avisa, y por http lo explica.
+func TestElCertificadoLlegaSinReiniciar(t *testing.T) {
+	const nombre = "1-2-3-4.sslip.io"
+	dir := filepath.Join(t.TempDir(), "certificados")
+	if err := os.WriteFile(dir, []byte("esto no es una carpeta"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	libre, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	libre.Close()
+	avisos := make(chan string, 20)
+	l, err := EscucharTLS(t.Context(), ConfigTLS{Dir: dir, Nombres: []string{nombre}, HTTPS: "127.0.0.1:0", HTTP: libre.Addr().String(), Avisa: func(n, texto string) { avisos <- n + ": " + texto }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Servidor(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("hola")) }), nil)
+	go s.Serve(l)
+	defer s.Close()
+	entra := func() bool {
+		c, err := tls.Dial("tcp", l.Addr().String(), &tls.Config{ServerName: nombre, InsecureSkipVerify: true})
+		if err == nil {
+			c.Close()
+		}
+		return err == nil
+	}
+	porHTTP := func() (int, string) {
+		c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		r, err := c.Get("http://" + libre.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		b, _ := io.ReadAll(r.Body)
+		return r.StatusCode, string(b)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if n, dice := porHTTP(); entra() || n != http.StatusServiceUnavailable || !strings.Contains(dice, "todavía no tiene su certificado") {
+		t.Fatal("sin certificado: ", n, dice)
+	}
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	guardarCertificado(t, dir, nombre, 80*24*time.Hour)
+	for _, x := range []string{"todavía no tengo certificado para " + nombre, nombre + ": "} {
+		select {
+		case a := <-avisos:
+			if !strings.Contains(a, x) || strings.HasPrefix(x, nombre) && a != x {
+				t.Errorf("avisa de «%s» y se esperaba «%s»", a, x)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("no avisa de «%s»", x)
+		}
+	}
+	if n, _ := porHTTP(); !entra() || n != http.StatusMovedPermanently {
+		t.Error("ya hay certificado y no se puede entrar: ", n)
 	}
 }

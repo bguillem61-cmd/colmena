@@ -328,6 +328,10 @@ class Carpeta:
         """Lo que dice de quien llama desde una dirección que haya firmado bien ese equipo. Con invitación no hace falta más."""
         return TRABAJA
 
+    def de_antes(self, ruta: str, q: dict):
+        """Lo mismo, si lo que piden es de otra carrera que ya acabó y se guarda aquí. None si no."""
+        return None
+
     def leer(self, ruta: str, q: dict):
         """Lo que se contesta a una lectura: un diccionario, unos bytes o la ruta de un fichero."""
         raise No(404, "no existe")
@@ -481,6 +485,10 @@ def servidor(casa: Carpeta, puerto: int, ritmo=(300, 60.0)) -> ThreadingHTTPServ
                 (casa.publica / "recogido").write_text("si\n")
                 return self.responder(200, {})
             self.cobrar(CUESTA.get(ruta, 1.0))
+            if "c" in q and (x := casa.de_antes(ruta, q)) is not None:
+                if not lectura.deja(self.client_address[0]):
+                    raise No(429, SEGUIDAS)
+                return self.responder(200, x)
             if ruta in ("/ficheros", "/fichero"):
                 if not lectura.deja(self.client_address[0]):
                     raise No(429, SEGUIDAS)

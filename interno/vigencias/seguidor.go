@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/aspirantes"
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/libro"
@@ -34,7 +35,8 @@ type Seguidor struct {
 
 	mu       sync.Mutex
 	lista    Lista
-	hechas   []libro.Vigencia // de la 1 en adelante, solo las que valen
+	hechas   []libro.Vigencia     // de la 1 en adelante, solo las que valen
+	nacio    aspirantes.Aspirante // la IA con la que nació la red, si tiene nombre y ya se ha conseguido su fichero
 	reglas   []*libro.Reglas
 	avisar   []func()
 	adelanta time.Duration // lo que va la hora de la red por delante de la de este ordenador
@@ -127,12 +129,59 @@ func (s *Seguidor) Turno() uint64 {
 // DeAhora es la vigencia de este momento.
 func (s *Seguidor) DeAhora() Vigencia { v, _ := s.Lista().LaDe(s.Turno()); return v }
 
+// deSemana es la que valía en el primer turno de una semana, sin sus trabajos si es la de red.json.
+func (s *Seguidor) deSemana(e uint32) (v libro.Vigencia) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	turno := s.lista.TurnoDesde(s.red.Contratos.Genesis + int64(e)*s.red.Perfil.Epoca())
+	for _, x := range s.hechas {
+		if x.Desde <= turno {
+			v = x
+		}
+	}
+	return v
+}
+
+// Ensenar y Aspirante son como los de libro.Reglas, para quien no tiene unas: con qué ajustes se enseña una semana, y a qué IA.
+func (s *Seguidor) Ensenar(e uint32) (perfil.Ensenar, error) {
+	_, x, err := s.deSemana(e).Ensena(s.red)
+	return x, err
+}
+func (s *Seguidor) Aspirante(e uint32) (string, error) {
+	ia, _, err := s.deSemana(e).Ensena(s.red)
+	return ia, err
+}
+
 // Seguir da a unas reglas las vigencias que se saben y las que se vayan sabiendo.
 func (s *Seguidor) Seguir(r *libro.Reglas) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.reglas = append(s.reglas, r)
 	r.PonerVigencias(s.hechas)
+	if s.nacio.Receta != "" {
+		r.PonerIA(s.nacio)
+	}
+}
+
+// ponerIA consigue el fichero de la IA con la que nació la red. La trae casi siempre el programa; si no, lo dan las puertas. Si ahora no se puede, se vuelve a intentar.
+func (s *Seguidor) ponerIA(ctx context.Context) {
+	s.mu.Lock()
+	falta := s.red.Aspirante != "" && s.nacio.Receta == ""
+	s.mu.Unlock()
+	if !falta {
+		return
+	}
+	a, err := LaAspirante(ctx, s.traer, s.red.Aspirante)
+	if err != nil {
+		s.log.Warn("sin el fichero de la IA con la que nació la red no se sabe qué carreras son de ella; lo vuelvo a intentar", "error", err)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.nacio = a
+	for _, r := range s.reglas {
+		r.PonerIA(a)
+	}
 }
 
 // AlCambiar llama a f cada vez que se sepa de una vigencia nueva.
@@ -179,6 +228,7 @@ func (s *Seguidor) AlMenos(ctx context.Context, turno uint64) error {
 
 // Refrescar lee el Registro y prepara lo que haya de nuevo. Si algo falla sigue valiendo lo de antes.
 func (s *Seguidor) Refrescar(ctx context.Context) error {
+	s.ponerIA(ctx)
 	if s.reg == nil {
 		return nil
 	}
@@ -280,6 +330,11 @@ func preparar(ctx context.Context, v Vigencia, traer Traer) (libro.Vigencia, err
 	}
 	if err != nil {
 		return r, err
+	}
+	if r.Aspirante = v.Aspirante(); r.Aspirante != "" && r.NoSe == "" {
+		if r.Suyo, err = aspirantes.Leer(f[r.Aspirante]); err != nil { // lo mismo: de esas semanas no se hacen cuentas
+			r.NoSe = err.Error()
+		}
 	}
 	for _, t := range conocidos.Trabajos {
 		var c tipos.Campana

@@ -239,6 +239,10 @@ func (s *solas) vuelta(ctx context.Context) (espera time.Duration, err error) {
 	m.archivar()
 	delete(s.malas, propia)
 	err = m.abrir(ctx, s.python, s.codigo, propia)
+	if errors.Is(err, errSinLista) && s.ultima != "" && time.Since(s.acabo) < tipos.NumPuestos*s.Turno { // lo mismo: otro puesto lo sabrá
+		m.Dice(mayuscula(err.Error()) + ". Espero a que la abra otro puesto.")
+		return s.poco, nil
+	}
 	if err != nil && ctx.Err() == nil && m.Serie.Sigue != nil { // mejor desde lo que usa la red que ninguna
 		m.Registro.Printf("no se puede seguir desde la carrera anterior: %v", err)
 		m.Serie.Sigue = nil
