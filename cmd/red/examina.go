@@ -286,7 +286,7 @@ func (x *examinador) Listo(ctx context.Context, q *ensenar.Examen) (ya bool, va 
 			continue
 		}
 		c, fin := context.WithTimeout(ctx, 2*time.Second)
-		_, err := x.traer.Fichero(c, y[1], vigencias.EnPuertas(x.traer.Puertas(), y[1])) // si se acaba el rato, se sigue bajando
+		_, err := x.traer.Fichero(c, y[1], x.sitios(c, e, y[1])) // si se acaba el rato, se sigue bajando
 		fin()
 		if err == nil {
 			continue
@@ -322,6 +322,18 @@ func (x *examinador) hacenFalta(e examenes.Encargo) [][2]string {
 		l = append(l, [2]string{"el fichero de la aspirante", loSuyo(e.Aspirante)}, [2]string{"lo que ha aprendido la IA de la red", e.DeLaRed})
 		if e.PartidaEs == "" {
 			l = append(l, [2]string{"de lo que partió la aspirante", e.Antes})
+		}
+	}
+	return l
+}
+
+// sitios son las direcciones de las que se baja un fichero de un examen: las puertas y, para lo que ya sabía la aspirante al empezar, también las que dice ella. Eso lo publica quien la presenta donde quiere, y puede que no
+// haya llegado nunca a ninguna puerta de esta red. Como con los demás, lo que llegue tiene que dar ese sha256, y no puede pasar del tope.
+func (x *examinador) sitios(ctx context.Context, e examenes.Encargo, sha string) []string {
+	l := vigencias.EnPuertas(x.traer.Puertas(), sha)
+	if e.Aspirante != "" && sha == e.Antes {
+		if a, err := x.aspirante(ctx, e.Aspirante); err == nil && a.ParteDe == sha {
+			l = append(l, a.Fuentes...)
 		}
 	}
 	return l

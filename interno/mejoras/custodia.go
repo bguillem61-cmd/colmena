@@ -63,6 +63,8 @@ type ConfigCustodia struct {
 	Notas func(ctx context.Context) ([]Donde, error)
 	// Examinan son los ficheros de los exámenes abiertos, por su sha256. Esos no se borran aunque no quepa todo: lo que aprende una aspirante lo pone cualquiera, y con mucha basura se iría lo de las demás.
 	Examinan func() []string
+	// Partidas es lo que ya sabían al empezar las aspirantes que se examinan, por su sha256, y dónde dice cada una que está lo suyo. Quien contesta lo necesita, y quien lo publicó puede quitarlo antes de que acabe el plazo.
+	Partidas func() map[string][]string
 	// De dónde se saca además lo aprendido: las mesas que se conocen y los ficheros, por su sha256, que han dejado las mesas de este mismo servidor.
 	Mesas   func(ctx context.Context) []string
 	Finales func(ctx context.Context) map[string]string
@@ -222,6 +224,21 @@ func (q *Custodia) Vuelta(ctx context.Context) error {
 		siguen[p.sabe], siguen[p.motor] = true, true
 		if err := q.guardar(ctx, p); err != nil {
 			fallos = append(fallos, err)
+		}
+	}
+	if q.c.Partidas != nil {
+		for sha, sitios := range q.c.Partidas() {
+			if siguen[sha] = true; q.hay(sha) || ctx.Err() != nil {
+				continue
+			}
+			x := os.MkdirAll(q.c.Dir, 0o700)
+			if x == nil {
+				x = q.bajar(ctx, append(q.enPuertas(sha), sitios...), sha, q.ruta(sha, extSabe))
+			}
+			if x == nil {
+				q.ofrecer(sha, extSabe)
+			}
+			q.decir(sha, "no consigo lo que ya sabía al empezar una aspirante que se examina", x)
 		}
 	}
 	if err == nil {

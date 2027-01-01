@@ -1,6 +1,6 @@
 // La página se abre aunque no haya conexión. Solo guarda ficheros de la propia página: nunca
 // preguntas, respuestas ni nada que venga de /v1/ o /local/.
-const VERSION = "52671bd9f77ed295";
+const VERSION = "17dc1ec1d44e0928";
 const LISTA = ["./","./assets/antes-daa1828ae237.js","./assets/app-281823724ef3.js","./assets/app-42d8c01ddd2f.css","./dibujos/candado.webp","./dibujos/celda.webp","./dibujos/moneda.webp","./dibujos/ordenador.webp","./dibujos/panal.webp","./hechos.json","./icono-180.png","./icono-192.png","./icono-512-lleno.png","./icono-512.png","./icono.svg","./letras/eudoxus-500.woff2","./letras/geist.woff2","./manifest.webmanifest"];
 const NOMBRE = `pagina-${VERSION}`;
 

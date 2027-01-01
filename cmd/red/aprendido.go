@@ -41,7 +41,7 @@ func (s *servidor) abrirAprendido() {
 		return
 	}
 	s.aprendido = mejoras.NuevaCustodia(mejoras.ConfigCustodia{Red: s.o.red, Dir: filepath.Join(s.carpetaRed(), "aprendido"), Cadena: s.cadena, Puerta: s.puerta, Puertas: s.sil.Puertas,
-		HTTP: enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), Traer: s.traer, Bajar: s.bajadas.Fichero, Lista: s.vig.Lista, Permitidas: s.vigenciasPermitidas, Nota: s.notaSinUsar, Notas: s.notasAprobadas, Examinan: s.loQueSeExamina, Mesas: s.mesas,
+		HTTP: enlace.NuevoHTTP(s.o.red.Perfil.Nombre == "local"), Traer: s.traer, Bajar: s.bajadas.Fichero, Lista: s.vig.Lista, Permitidas: s.vigenciasPermitidas, Nota: s.notaSinUsar, Notas: s.notasAprobadas, Examinan: s.loQueSeExamina, Partidas: s.partidas, Mesas: s.mesas,
 		Finales: func(ctx context.Context) map[string]string {
 			m := map[string]string{}
 			for _, f := range ensenar.Finales(ctx, s.carpetaRed()) {
@@ -59,6 +59,26 @@ func (s *servidor) loQueSeExamina() (l []string) {
 	for _, g := range s.examenes.Guardas() {
 		for _, x := range g.Todas() {
 			l = append(l, x.Encargo.Despues, x.Encargo.Antes, x.Encargo.Usa, x.Encargo.DeLaRed)
+		}
+	}
+	return l
+}
+
+// partidas es lo que ya sabían al empezar las aspirantes que se examinan aquí, y dónde dicen que está.
+func (s *servidor) partidas() map[string][]string {
+	l := map[string][]string{}
+	if s.examenes == nil {
+		return l
+	}
+	c, fin := context.WithTimeout(context.Background(), 20*time.Second)
+	defer fin()
+	for _, g := range s.examenes.Guardas() {
+		for _, x := range g.Todas() {
+			if e := x.Encargo; e.Aspirante != "" && e.Antes != "" && e.PartidaEs == "" {
+				if a, err := s.aspirante(c, e.Aspirante); err == nil && a.ParteDe == e.Antes {
+					l[e.Antes] = a.Fuentes
+				}
+			}
 		}
 	}
 	return l
