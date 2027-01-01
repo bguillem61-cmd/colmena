@@ -151,7 +151,10 @@ había aprendido; no venía en el programa. Las tarjetas las repartimos nosotros
 - **Qué tocamos nosotros.** A mitad de la cuarta semana, con la red en marcha, cambiamos a mano dos ajustes: el examen, de 180 preguntas a 60, porque no cabía en semanas de doce minutos; y la mejora mínima para que la red usara sola lo
   aprendido, de 5 puntos a 100, que es no hacerlo nunca. Así que la pequeña contestó siempre como salió de fábrica. La diferencia de la tabla no sale de ahí: es la menor entre la que había con ella y la que había con lo que ella había aprendido esa semana.
 - **Qué no dice.** Son 80 preguntas de ejercicios, no las 1.890 de verdad, y las notas iguales salieron de tarjetas iguales. Una IA de 35.000 millones de parámetros le ganó a una de 4.000: era lo esperable. Lo que se probaba es que la red
-  sabe verlo y cambiar, no que sepa crear una IA mejor. Y fue con un programa anterior al que se cerró esa noche: con ese solo lo hemos visto en simulación.
+  sabe verlo y cambiar, no que sepa crear una IA mejor. Y fue con un programa anterior al que se cerró esa noche.
+- **Con el que se cerró esa noche, medio camino.** En otra red nuestra, la misma IA ganó el examen de una semana: 46,25 frente a 83,75, con 80 preguntas y tres ordenadores; como poco, 16,4 puntos más. Los nueve puestos firmaron la nota y quedó aprobada
+  sola. Pero el fichero del que partía esa IA lo tuvimos que poner a mano en los ordenadores que examinaban, porque el programa no lo buscaba donde está publicado. Ahora sí lo busca. Y no dio tiempo a una segunda semana: el cambio, con ese programa, solo
+  lo hemos visto en simulación.
 - **Lo que no salió.** En los servidores pequeños nadie repasó nada en seis semanas, hasta que pasamos esa parte a ordenadores de casa, y luego en otras dos, por un fallo que ya está arreglado. En los servidores cambiamos el programa cinco veces en marcha. Y no llegamos a saber si alguien puede
   quitarle el examen a otra IA copiando lo que ha aprendido: esa semana la de verdad no tuvo trabajo comprobado.
 
