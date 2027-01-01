@@ -354,7 +354,7 @@ func (c ConfigMesa) llevar(ctx context.Context, python, codigo, carpeta string, 
 		if err != nil {
 			continue // aún está copiando la carrera
 		}
-		m.copia = true
+		m.copia, m.carpeta, m.mia = true, carpeta, strings.EqualFold(m.Primera, c.Firmante.Cuenta())
 		m.quienAbre(carpeta)
 		if id == "" {
 			id = m.Carrera
@@ -412,7 +412,7 @@ func leerCarpeta(carpeta string) (m Mesa, err error) {
 		err = nil // recién abierta
 	}
 	if err == nil {
-		m.copia = true
+		m.copia, m.carpeta = true, carpeta
 		m.quienAbre(carpeta)
 	}
 	return m, err

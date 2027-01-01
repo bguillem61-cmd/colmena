@@ -163,6 +163,8 @@ func correrMesa(ctx context.Context, args []string) error {
 		if c.Buscador, _, err = buscadorDe(red, cruda, fijas, guia, ia); err != nil {
 			return err
 		}
+		defer conservarMientras(ctx, carpeta, red, func(int) {})() // de ahí sale quién ha cobrado ya por enseñar
+		c.Buscador.Cobraron = conHistoria(carpeta, *red)
 		h := enlace.NuevoHTTP(red.Perfil.Nombre == "local")
 		c.Anunciar = func(ctx context.Context, carrera string) error {
 			s, err := mesas.Firmar(*red, carrera, c.URL, time.Now(), c.Firmante.FirmarTexto)

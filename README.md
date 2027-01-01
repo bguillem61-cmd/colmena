@@ -23,10 +23,10 @@ nuestras. Todas las máquinas las alquilamos y las llevamos nosotros.
 - **Seguir sin nosotros.** Apagamos de golpe nuestros servidores tres veces. Las tres, alguien nuevo acabó encontrando otro servidor, que le contestó; en dos hubo que arreglar antes algo. Las dos
   últimas, la mesa de un vecino tomó el mando y se siguió enseñando. En la última, seis carteras nuestras que hacían de otra gente ocuparon los puestos vacíos y pagaron cinco
   semanas pendientes, sin que nadie les diera la orden. La carrera siguiente hubo que abrirla a mano.
-- **Nacer sin que mande nadie.** Dos redes con nueve puestos salidos de un sorteo, ninguno de quien las creó. Apagamos el único servidor que llevábamos como empresa, y las dos siguieron enseñando, examinando y pagando.
-  Dos programas rehicieron las cuentas desde fuera y salió lo mismo.
+- **Nacer sin que mande nadie.** Tres redes con nueve puestos salidos de un sorteo, ninguno de la cuenta que las creó; los nueve éramos nosotros, haciendo de otra gente. La primera la paramos antes de que pagara. En las otras dos
+  apagamos el único servidor que llevábamos como empresa, y siguieron enseñando, examinando y pagando. Dos programas rehicieron las cuentas desde fuera y salió lo mismo.
 - **Dos IA a la vez, y la que gana pasa a contestar.** Una que no venía en el programa le ganó el examen dos semanas seguidas a la que contestaba, y la red la puso en su sitio sin que nadie tocara nada.
-  [Los números, y qué no demuestran](docs/problema-abierto.md#dos-ia-a-la-vez-y-la-que-gana-pasa-a-contestar).
+  Lo hemos visto una vez, con un programa anterior al último de esa noche, y la que ganó era mucho más grande. [Los números, y qué no demuestran](docs/problema-abierto.md#dos-ia-a-la-vez-y-la-que-gana-pasa-a-contestar).
 - **Aprender ejercicios más difíciles,** los que practicará la red desde el primer día. Cinco tarjetas de casa en cinco países, hora y media: de 64,6 a 72,0 aciertos de cada 100 en 1.500 preguntas nuevas, 5,0 puntos más como poco. Dos de cada tres puntos ganados
   son de un solo tipo de ejercicio. En lo que no practica nadie no se ve cambio.
 

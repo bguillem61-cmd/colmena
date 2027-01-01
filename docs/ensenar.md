@@ -80,9 +80,9 @@ que enseñaron cobraron monedas de prueba. A otro que se inventaba lo aprendido 
 Después, en una red cerrada nuestra, enseñaron a la vez seis RTX 3090 en cinco países, partiendo de la IA de fábrica. La red hizo el resto sola: puso la nota (de 50 a 67,5 aciertos de cada
 100, 9,8 más como poco), aprobó la mejora y, 19 minutos después, todos contestaban con la IA mejorada. Los seis cobraron monedas de prueba.
 
-Esa noche, en otra red cerrada, se enseñó a dos IA a la vez, cada una por quien quiso: seis RTX 3090 y cuatro tarjetas de 16 GB. La red había empezado con la pequeña. La grande, que presentó otra cuenta, le ganó el examen dos semanas
+Esa noche, en otra red cerrada, se enseñó a dos IA a la vez: seis RTX 3090 y cuatro tarjetas de 16 GB, que repartimos nosotros entre las dos. La red había empezado con la pequeña. La grande, que presentó otra cuenta, le ganó el examen dos semanas
 seguidas, y pasó a contestar sin que nadie tocara nada ([los números](problema-abierto.md#dos-ia-a-la-vez-y-la-que-gana-pasa-a-contestar)). A quienes enseñaban a la grande se les pagó por ella la semana en que se demostró que había mejorado, y porque
-antes ya habían cobrado por la otra. La semana anterior ganaba, pero no cobró nadie por ella. Todas las máquinas y las carteras las llevábamos nosotros, y los «días» duraban menos de dos minutos.
+antes ya habían cobrado por la otra. Eran dos, y en esa red bastaba con dos; en la de verdad hacen falta tres, y no habrían cobrado. La semana anterior ganaba, pero no cobró nadie por ella. Todas las máquinas y las carteras las llevábamos nosotros, y los «días» duraban menos de dos minutos.
 
 ## Qué practica
 

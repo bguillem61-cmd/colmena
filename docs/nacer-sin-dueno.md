@@ -2,7 +2,8 @@
 
 Nueve puestos aprueban los pagos, las notas de la IA y las versiones del programa. Hacen falta seis para aprobar y bastan tres para parar. Si fueran de quien hizo la red, mandaría esa persona. Por eso no los elige nadie: **salen de un sorteo público.**
 
-*La red todavía no está abierta. Esto dice cómo nacerá.* Lo ensayamos tres veces el 31 de diciembre de 2026, con servidores de verdad en unos diez países y una copia de la cadena. Los que se presentaban éramos nosotros.
+*La red todavía no está abierta. Esto dice cómo nacerá.* Lo ensayamos tres veces el 31 de diciembre de 2026, con servidores de verdad en unos diez países y una cadena de mentira. Los que se presentaban éramos nosotros, y las llaves de los nueve puestos también eran nuestras.
+La primera vez faltó uno de los nueve y entró el suplente; esa red la paramos antes de que llegara a pagar. Las otras dos siguieron, y pagaron, sin el servidor de la cuenta que las creó.
 
 ## Los cuatro pasos
 

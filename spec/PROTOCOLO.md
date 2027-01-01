@@ -326,6 +326,10 @@ pagada si, además de decirlo la cadena, ya ha podido madurar. Los puestos le pr
 contesta a `GET /cabeza?reto=…`. Lo que digan sus ajustes (`relevo.primera`, `relevo.desde`) no prueba nada. Entre las que se pagarían no cuentan las que llevan menos de la mitad de pasos que otra, según las
 mesas de los puestos; de las demás, primero las que ya avanzan, la que cerró antes su primer paso; después, la que se abrió antes. A la hora que dice `relevo.hasta`, la carrera ha acabado, conteste su mesa o no.
 
+Las de una IA que aspira las abre cualquiera, así que antes de eso se mira de quién son. Van primero las que tienen más cuentas que ya han cobrado por enseñar a la IA de la red (según las cuentas pagadas que guarda cada ordenador)
+y que han entregado algo en ella con su firma. Si empatan, las que abrió quien la presentó (según la primera presentación que guardan más puertas). La mesa que lleva la suya cuenta también a quien ha entrado y todavía no ha entregado nada.
+Un equipo cuyas mesas contestan que van por otra carrera busca al momento; si no contestan, a los tres minutos. Y si en cinco minutos no consigue entrar, en media hora no vuelve a esa mientras haya otra que se pague.
+
 **Antes de firmar**, un puesto mira que la nota sea la aprobada, que esa carrera se pueda pagar, que `ultimo` sea de antes del cierre y que no le falte ningún apunte que él conociera (se perdona lo que supo
 hace un momento, como con los trabajos), y que no tenga otra que tocara pagar antes. Si a la propuesta le falta algo que él tiene, contesta 409 `faltan_registros` con el identificador de la carrera, y quien
 propone se la pide. Los números de la línea `n` salen de sus propias cuentas.

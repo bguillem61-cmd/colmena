@@ -25,6 +25,12 @@ export function deExamen(x: Ia): string {
 /** Si le faltan examinadores: a los demás que les ha tocado puede que no les quepa. */
 export const quienFalta = (x: Ia): string => (x.examen ? (x.examen.cerrado ? t.ias.faltaron(numero(x.examen.semana)) : t.ias.faltan(numero(x.examen.semana), numero(x.examen.hay))) : "");
 
+/** Quién le enseña. De una que aspira no se da por seguro nunca, guarde o no esa puerta sus registros: su mesa la pone cualquiera, y puede apuntar en ella cuentas inventadas. Lo que hicieron se comprueba al acabar la semana. */
+export function quienLeEnsena(x: Ia): string {
+  const e = x.ensenan;
+  return e ? (e.dice || !x.contesta ? t.ias.diceSuMesa : t.ias.ensenan)(e.cuentas, numero(e.cuentas), numero(e.paso)) : t.ias.nadie;
+}
+
 /** Los nombres de lo que practica, para una persona. Uno que esta página no conozca sale como lo llama el programa. */
 export const loQuePractica = (x: Ia): string[] => x.practica.map((k) => (t.ias.tareas as Record<string, string>)[k] ?? k.replace(/_/g, " "));
 
@@ -36,7 +42,7 @@ function pintarUna(x: Ia, ensenarle: (x: Ia) => Node | null): Node {
   return h("article", { clase: "ia" },
     h("h3", null, x.nombre), h("p", { clase: "tenue" }, de),
     h("ul", { clase: "puntos" },
-      linea("libro", x.ensenan ? (x.ensenan.dice ? m.diceSuMesa : m.ensenan)(x.ensenan.cuentas, numero(x.ensenan.cuentas), numero(x.ensenan.paso)) : m.nadie),
+      linea("libro", quienLeEnsena(x)),
       linea("bandera", deExamen(x)),
       !!quienFalta(x) && linea("bandera", quienFalta(x)),
       linea("ordenador", loQuePide(x.pide))),

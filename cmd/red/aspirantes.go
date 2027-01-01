@@ -93,6 +93,22 @@ type vistaEn struct {
 	puerta string
 }
 
+// quienPresento dice qué cuenta presentó una aspirante, según las puertas: cada una se queda con la primera presentación que le llega. Si no dicen todas lo mismo, lo que digan más.
+func quienPresento(ctx context.Context, red perfil.Red, h *http.Client, puertas []string, id string) (sale string) {
+	van := map[string]int{}
+	for _, x := range aspirantesDe(ctx, h, puertas) {
+		if x.ID != id {
+			continue
+		}
+		if q := x.Quien(red); q != "" {
+			if van[q]++; van[q] > van[sale] {
+				sale = q
+			}
+		}
+	}
+	return sale
+}
+
 // aspirantesDe junta las que conocen unas cuantas puertas.
 func aspirantesDe(ctx context.Context, h *http.Client, puertas []string) (r []vistaEn) {
 	ctx, fin := context.WithTimeout(ctx, 15*time.Second)
@@ -288,7 +304,7 @@ func aspiranteVer(ctx context.Context, args []string) error {
 			linea(x.ID, limpio(x.Nombre), fmt.Sprintf("la presentó %.10s… el %s", x.Cuenta, time.UnixMilli(x.Ms).UTC().Format("02-01-2006")))
 		}
 	}
-	fmt.Println("\nTodo lo que dice una: red aspirante ver NOMBRE. Para enseñarle: red ensena --a NOMBRE. El nombre se puede acortar a sus ocho primeras letras.")
+	fmt.Println("\nCuántos ordenadores enseñan a cada una lo dice quien lleva su mesa, sin comprobar. Todo lo que dice una: red aspirante ver NOMBRE. Para enseñarle: red ensena --a NOMBRE. El nombre se puede acortar a sus ocho primeras letras.")
 	return nil
 }
 

@@ -97,6 +97,8 @@ class Ladrona:
         s, n, cad = int(1000 * self.de["ajustes"]["segundos"]), 0, self.rama.cad
         t, hasta, minutos = max(self.conf["relevo"]["desde"], cad.ms) + s, self.conf["relevo"].get("hasta"), self.conf["ajustes"].get("minutos")
         while t < 1000 * time.time() - 2000 and n < 40 and not cad.fin:
+            if not all([cad.azar.valor(r) for r in {x[0] for x in cad.sin_sortear}]):
+                break  # se acaba de pedir a drand y aún no ha llegado: en la vuelta siguiente
             self.rama.huella = next((h for u in self.urls if (h := json_de(u + "/paso?desde=-1").get("huella"))), "") or self.rama.huella or self.de.get("huella") or "0" * 64
             with self.ojo:
                 acaba = bool(hasta and t >= hasta or minutos and cad.usados + (t - cad.ms) / 1000 >= 60 * minutos)

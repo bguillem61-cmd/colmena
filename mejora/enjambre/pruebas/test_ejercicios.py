@@ -1,8 +1,10 @@
 """Los ejercicios de una carrera son los que salen de una ronda pública y de lo que practica su IA, o no se entra en ella ni se paga."""
 
 import json
+import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -115,3 +117,35 @@ sys.exit(ejercicios.main())
         ej.aparte(c, str(suya / "asp.json"), tmp_path)()
     with pytest.raises(registros.Falsa, match="fabricar"):
         registros._los_que_tocan(tmp_path / "m", c, str(suya / "asp.json"), None)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="en los demás sistemas no se puede pedir")
+def test_si_se_para_a_quien_los_fabrica_no_queda_ninguno(suya, tmp_path):
+    """Se reparten entre varios procesos. Al que los lanza lo puede parar de golpe el reloj (aparte) o el programa que lo llamó, y los demás se quedaban esperando para siempre: hasta cuatro por cada lista hecha para no acabarse."""
+    (tmp_path / "mirar.json").write_text(json.dumps(abrir(suya, tmp_path)), encoding="utf-8")
+    cuelga = "import sys, time\nfrom banco import gimnasio as g\nfrom enjambre import ejercicios\ng.hacer = lambda *_: time.sleep(600)\nsys.exit(ejercicios.main())"
+    p = subprocess.Popen([sys.executable, "-c", cuelga, str(tmp_path / "mirar.json"), "--de", str(suya / "asp.json"), "--procesos", "3"], cwd=MEJORA)
+
+    def suyos() -> list[int]:
+        l = []
+        for f in Path("/proc").glob("[0-9]*/cmdline"):
+            try:
+                if str(tmp_path / "mirar.json").encode() in f.read_bytes():  # la de uno que ya ha muerto está vacía
+                    l.append(int(f.parent.name))
+            except OSError:
+                pass
+        return [x for x in l if x != p.pid]
+
+    def hasta(pasa, segundos):
+        t = time.monotonic()
+        while not pasa() and time.monotonic() - t < segundos:
+            time.sleep(0.1)
+        return pasa()
+    try:
+        assert hasta(lambda: len(suyos()) == 3, 120), "no ha llegado a repartirlos"
+        p.kill()
+        p.wait()
+        assert hasta(lambda: not suyos(), 15), f"quedan {suyos()}"
+    finally:
+        for x in [p.pid, *suyos()] if p.poll() is None else suyos():
+            subprocess.run(["kill", "-9", str(x)], check=False)

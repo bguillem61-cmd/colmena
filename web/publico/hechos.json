@@ -53,12 +53,12 @@
           "en": "Teaching the AI together. On two test networks on Arbitrum One, computers that we rented and ran ourselves did it, checked each other and were paid. The “days” of those networks lasted 90 seconds or less."
         },
         {
-          "es": "El día en que nace la red. Lo hemos hecho tres veces en servidores de unos diez países, con los 9 puestos salidos de un sorteo. Los servidores eran nuestros, y la cadena, una copia.",
-          "en": "The day the network is born. We have done it three times on servers in about ten countries, with the 9 seats drawn by lot. The servers were ours, and the chain was a copy."
+          "es": "El día en que nace la red. Lo hemos hecho tres veces en servidores de unos diez países, con los 9 puestos salidos de un sorteo. Los servidores y las llaves eran nuestros, y la cadena, de mentira.",
+          "en": "The day the network is born. We have done it three times on servers in about ten countries, with the 9 seats drawn by lot. The servers and the keys were ours, and the chain was a fake one."
         },
         {
-          "es": "La nota de cada semana y el cambio de la IA de todos. La red lo ha hecho sola con máquinas de verdad, también para pasar de una IA a otra distinta. Eran redes cerradas nuestras.",
-          "en": "Each week's mark and the change of everyone's AI. The network has done it by itself on real machines, also to move from one AI to a different one. They were closed networks of ours."
+          "es": "La nota de cada semana y el cambio de la IA de todos. La red lo ha hecho sola con máquinas de verdad, y una vez para pasar de una IA a otra distinta. Eran redes cerradas nuestras, con programas anteriores a este.",
+          "en": "Each week's mark and the change of everyone's AI. The network has done it by itself on real machines, and once to move from one AI to a different one. They were closed networks of ours, with programs older than this one."
         },
         {
           "es": "Cien programas enseñando a la vez, por internet, en cuatro ordenadores alquilados. La IA era diminuta: con la grande no lo hemos probado.",
@@ -536,12 +536,12 @@
     {
       "fecha": "2026-12-31",
       "texto": {
-        "es": "Una red cerrada en la que ningún puesto era nuestro: los nueve salieron de un sorteo. Apagamos el único servidor que llevábamos en ella.",
-        "en": "A closed network in which no seat was ours: all nine were drawn by lot. We switched off the only server we ran in it."
+        "es": "Una red cerrada, con los nueve puestos salidos de un sorteo y ninguno de la cuenta que la creó. Apagamos el único servidor de esa cuenta.",
+        "en": "A closed network, with the nine seats drawn by lot and none held by the account that created it. We switched off the only server of that account."
       },
       "resultado": {
-        "es": "Siguió sola: enseñando, examinando y pagando. Otra IA ganó el examen dos semanas seguidas y pasó a contestar, sin que nadie diera la orden. Lo que faltaba por pagar se pagó después. Dos programas rehicieron las cuentas desde fuera y salió lo mismo. Quienes hacían de otra gente éramos nosotros, y las máquinas las habíamos alquilado.",
-        "en": "It carried on by itself: teaching, examining and paying. Another AI won the exam two weeks running and started to answer, without anyone giving the order. What was still unpaid was paid afterwards. Two programs redid the accounts from outside and got the same. We were the ones playing other people, and we had rented the machines."
+        "es": "Siguió sola: enseñando, examinando y pagando. Otra IA, mucho más grande, ganó el examen dos semanas seguidas y pasó a contestar, sin que nadie diera la orden. Lo que faltaba por pagar se pagó después. Dos programas rehicieron las cuentas desde fuera y salió lo mismo. En nueve de las dieciocho primeras semanas no cobró nadie: faltaba gente con trabajo comprobado. Quienes hacían de otra gente éramos nosotros, con máquinas alquiladas y con las llaves de los nueve puestos. Fue con un programa anterior a este.",
+        "en": "It carried on by itself: teaching, examining and paying. Another AI, much bigger, won the exam two weeks running and started to answer, without anyone giving the order. What was still unpaid was paid afterwards. Two programs redid the accounts from outside and got the same. In nine of the first eighteen weeks nobody was paid: there were not enough people with checked work. We were the ones playing other people, with rented machines and the keys of the nine seats. It was with a program older than this one."
       }
     }
   ],

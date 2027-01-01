@@ -1219,6 +1219,8 @@ func (g *Guarda) limpiar() {
 		if !viva {
 			g.mu.Lock()
 			g.echar(k, "ya está pagada")
+			g.sobran[u.Conf.ID] = true // que no se vuelva a bajar de otro que aún la tenga: se la pasarían unos a otros
+			g.pedidas = slices.DeleteFunc(g.pedidas, func(x string) bool { return x == u.Conf.ID })
 			g.mu.Unlock()
 			continue
 		}

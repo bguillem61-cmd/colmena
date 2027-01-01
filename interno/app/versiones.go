@@ -274,6 +274,9 @@ func (a *App) Actualizar(sha string) error {
 	return nil
 }
 
+// instalarla es instalar. Las pruebas ponen otra: la de verdad cambiaría el programa que las está pasando.
+var instalarla = instalar
+
 func (a *App) instalarVersion(o *oferta) error {
 	dir := filepath.Join(a.cfg.Dir, carpetaVersiones)
 	a.mu.Lock()
@@ -300,10 +303,10 @@ func (a *App) instalarVersion(o *oferta) error {
 		// El instalador de Windows abre la versión nueva sin opciones: con la carpeta de siempre se vería otra cartera.
 		os.Setenv("RED_DATOS", a.cfg.Dir)
 	}
-	if err := instalar(a.ctx, ruta, a.cfg.Clase, paraReabrir(a.cfg.Argumentos)); err != nil {
+	if err := instalarla(a.ctx, ruta, a.cfg.Clase, paraReabrir(a.cfg.Argumentos)); err != nil {
 		return err
 	}
-	a.salir() // el instalador o la copia nueva esperan a que este programa se cierre
+	a.salirPara(versiones.ErrSeActualiza) // el instalador o la copia nueva esperan a que este programa se cierre
 	return nil
 }
 

@@ -1134,7 +1134,7 @@ test("las IA: cuál contesta, cuáles aspiran, quién les enseña, qué nota sac
     await p.locator(".ia").first().waitFor();
     const texto = await p.locator("main").innerText();
     for (const x of [/La que contesta ahora\s+Pequeña de prueba\s+La creó Creador de prueba, con licencia Apache-2\.0\./, /Le enseñan 4 ordenadores\. Van por el paso 41\./, /En el examen de la semana 3 contestó mejor que antes\. De cada 100 preguntas acertó al menos 2,4 más\./,
-      /una tarjeta de NVIDIA de 16\sGB y 16\sGB de memoria/, /Grande de prueba[\s\S]*Le enseña 1 ordenador\. Va por el paso 12\.\s+En el examen de la semana 3 superó a la que contestaba\. De cada 100 preguntas acertó al menos 5,3 más\./,
+      /una tarjeta de NVIDIA de 16\sGB y 16\sGB de memoria/, /Grande de prueba[\s\S]*Quien reparte el trabajo dice que le enseña 1 ordenador, y que va por el paso 12\. Sin comprobar\.\s+En el examen de la semana 3 superó a la que contestaba\. De cada 100 preguntas acertó al menos 5,3 más\./,
       /Ahora no le enseña nadie\.\s+Todavía no tiene la nota de ningún examen\./, /solo da monedas las semanas en que supera a la que contesta\./, /La presentó la cartera 0x[0-9a-f]{6}…[0-9a-f]{6} el/]) assert.match(texto, x);
     // Lo que escribe quien presenta una es texto, y solo texto.
     assert.equal(await p.locator(".ia h3 b").count(), 0);

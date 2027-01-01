@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { ponIdioma } from "../src/idioma.ts";
 import type { EnsenarLocal } from "../src/local.ts";
 import { elegida } from "../src/paginas/ensenar.ts";
-import { deExamen, loQuePide, loQuePractica, quienFalta } from "../src/paginas/ias.ts";
+import { deExamen, loQuePide, loQuePractica, quienFalta, quienLeEnsena } from "../src/paginas/ias.ts";
 import { type Ia, juntar, leerIas } from "../src/red/ias.ts";
 import { en } from "../src/textos/en.ts";
 import { es } from "../src/textos/es.ts";
@@ -50,6 +50,19 @@ test("cada una dice cómo le fue en su último examen, en los dos idiomas", () =
   ponIdioma("en");
   assert.equal(con(false, { semana: 3, supera: 40, mejora: 0 }), "In the exam of week 3 it did not beat the one that was answering.");
   ponIdioma("es");
+});
+
+test("de una que aspira, quién le enseña se dice sin darlo por seguro: su mesa la pone cualquiera y puede inventarse las cuentas", () => {
+  const con = (contesta: boolean, dice_su_mesa: boolean, cuentas = 5) => quienLeEnsena(lee(de({ contesta, ensenan: { cuentas, paso: 1, dice_su_mesa } }))[0]!);
+  const duda = { es: "Quien reparte el trabajo dice que le enseñan 5 ordenadores, y que van por el paso 1. Sin comprobar.", en: "Whoever hands out the work says that 5 computers are teaching it, and that they are on step 1. Not checked." };
+  const seguro = { es: "Le enseñan 5 ordenadores. Van por el paso 1.", en: "5 computers are teaching it. They are on step 1." };
+  for (const i of ["es", "en"] as const) {
+    ponIdioma(i);
+    assert.deepEqual([con(false, false), con(false, true), con(true, true), con(true, false)], [duda[i], duda[i], duda[i], seguro[i]]);
+  }
+  ponIdioma("es");
+  assert.equal(con(false, false, 1), "Quien reparte el trabajo dice que le enseña 1 ordenador, y que va por el paso 1. Sin comprobar.");
+  assert.equal(quienLeEnsena(lee(de({}))[0]!), "Ahora no le enseña nadie.");
 });
 
 test("se dice cuándo le faltan examinadores que puedan abrirla, y no si alguna puerta sabe ya su nota", () => {

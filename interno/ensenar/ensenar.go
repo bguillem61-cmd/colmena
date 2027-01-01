@@ -493,7 +493,7 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 	}
 	defer p.matar()
 	_, cambio := x.mirarPausa()
-	cada, sinVer := cadaVigia, 0
+	cada, sinVer, sinEntrar, vueltas := cadaMesa, 0, 0, 0
 	if t := x.cfg.Prueba; t != nil && t.Busca > 0 {
 		cada = time.Duration(3 * t.Busca * float64(time.Second))
 	}
@@ -543,7 +543,21 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 				x.cfg.Registro.Printf("dejo un rato la carrera %s: me toca examinar a la IA", mesas[0].Carrera[:12])
 			}
 		case <-vigila.C:
-			if x.hayOtraMejor(ctx, mesas, &sinVer) {
+			vueltas++
+			var deja bool
+			if cada != cadaMesa || vueltas%int(cadaVigia/cadaMesa) == 0 {
+				deja = x.hayOtraMejor(ctx, mesas, &sinVer)
+			} else {
+				_, deja = x.sinMesa(ctx, mesas, &sinVer)
+			}
+			if sinEntrar++; x.Estado().Fase != Buscando {
+				sinEntrar = 0
+			} else if !deja && sinEntrar >= 5 {
+				x.cfg.Buscador.NoDeja(mesas[0].Carrera)
+				l, _, err := x.cfg.Buscador.Buscar(ctx)
+				deja = err == nil && l[0].Carrera != mesas[0].Carrera && l[0].NoPaga == ""
+			}
+			if deja {
 				parado, medias, sigue = true, true, false
 				x.cfg.Registro.Printf("dejo la carrera %s: hay otra en la que conviene estar", mesas[0].Carrera[:12])
 			}
@@ -600,33 +614,39 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 // maxNoPudo son las veces seguidas que puede fallar una tarjeta que ya ha enseñado antes de darla por perdida.
 const maxNoPudo = 5
 
-// cadaVigia es cada cuánto se mira si conviene pasar a otra carrera.
-const cadaVigia = 5 * time.Minute
+// cadaVigia es cada cuánto se mira si conviene pasar a otra carrera, y cadaMesa, si a la de ahora le queda alguna mesa.
+const cadaVigia, cadaMesa = 5 * time.Minute, time.Minute
 
-// hayOtraMejor dice si hay que dejar la carrera en la que se está: porque se paga otra y conviene más, que es a la que van los puestos (Buscador.Mejor), o porque de
-// esta ya no contesta nadie, tres veces seguidas, y hay otra en marcha. Quien enseña insistiría un cuarto de hora él solo.
-func (x *Ensenador) hayOtraMejor(ctx context.Context, mesas []Mesa, sinVer *int) bool {
+// sinMesa dice si a la carrera en la que se está ya no le queda ninguna mesa y hay otra en marcha: enseguida si las suyas contestan que van por otra, y si no contestan, a la tercera vez seguida. Quien enseña
+// insistiría un cuarto de hora él solo. aqui son las que siguen con ella.
+func (x *Ensenador) sinMesa(ctx context.Context, mesas []Mesa, sinVer *int) (aqui []Mesa, deja bool) {
 	b, esta := x.cfg.Buscador, mesas[0].Carrera
 	hay, _ := b.preguntar(ctx, 0, urlsDe(mesas))
-	hay = slices.DeleteFunc(hay, func(m Mesa) bool { return m.Carrera != esta })
-	if len(hay) > 0 {
+	seFueron := len(hay) > 0
+	if aqui = slices.DeleteFunc(hay, func(m Mesa) bool { return m.Carrera != esta }); len(aqui) > 0 {
 		*sinVer = 0
-		if b.Paga == nil {
-			return false // donde no se paga por enseñar no se cambia por gusto
-		}
-		l := b.Mejor(ctx, hay...)
-		return len(l) > 0 && l[0].NoPaga == ""
+		return aqui, false
 	}
 	l, _, err := b.Buscar(ctx)
 	if err != nil {
-		return false
+		return nil, false
 	}
 	if l[0].Carrera == esta { // las conocen otras mesas
 		*sinVer = 0
-		return false
+		return nil, false
 	}
 	*sinVer++
-	return *sinVer >= 3
+	return nil, seFueron || *sinVer >= 3
+}
+
+// hayOtraMejor dice si hay que dejar la carrera en la que se está: porque se paga otra y conviene más, que es a la que van los puestos (Buscador.Mejor), o porque de esta ya no queda nadie (sinMesa).
+func (x *Ensenador) hayOtraMejor(ctx context.Context, mesas []Mesa, sinVer *int) bool {
+	aqui, deja := x.sinMesa(ctx, mesas, sinVer)
+	if len(aqui) == 0 || x.cfg.Buscador.Paga == nil {
+		return deja // donde no se paga por enseñar no se cambia por gusto
+	}
+	l := x.cfg.Buscador.Mejor(ctx, aqui...)
+	return len(l) > 0 && l[0].NoPaga == ""
 }
 
 func urlsDe(mesas []Mesa) (l []string) {

@@ -16,6 +16,7 @@ import (
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+	"colmena/interno/versiones"
 )
 
 // plazoDespedida: al parar, lo ya terminado tiene este tiempo para llegar a los puestos.
@@ -87,7 +88,7 @@ func (n *Nodo) Correr(ctx context.Context) error {
 		}
 		<-ctx.Done()
 	}
-	n.despedirse(errors.Is(n.causa(ctx), ErrOtroModelo))
+	n.despedirse(errors.Is(n.causa(ctx), ErrOtroModelo) || errors.Is(context.Cause(ctx), versiones.ErrSeActualiza))
 	return n.causa(ctx)
 }
 
@@ -119,7 +120,7 @@ func (n *Nodo) contextoEnvio(ctx context.Context) context.Context {
 }
 
 // despedirse entrega lo terminado y se da de baja, sin tardar más de unos segundos.
-func (n *Nodo) despedirse(otro bool) {
+func (n *Nodo) despedirse(vuelve bool) {
 	n.mu.Lock()
 	x, a, ctx := n.tanda, n.alta, n.ctxEnvios
 	n.mu.Unlock()
@@ -128,8 +129,9 @@ func (n *Nodo) despedirse(otro bool) {
 	if x != nil && n.ahora().Before(n.limiteRecibo(x.turno)) {
 		n.cerrarTanda(c, x)
 	}
-	// Si solo cambia el modelo, no hay baja: enseguida sigue otro nodo con la misma alta.
-	if !n.c.SoloContesta && a != nil && n.puertas.sabeHora() && !otro {
+	// Si solo cambia el modelo o la versión del programa, no hay baja: enseguida sigue otro nodo con la misma alta. Con ella se perdería entero el turno siguiente, para el que ya no se puede firmar otra; y si se actualizan muchos a la vez,
+	// lo que se acaba de hacer no lo comprobaría casi nadie.
+	if !n.c.SoloContesta && a != nil && n.puertas.sabeHora() && !vuelve {
 		n.envios.Add(1)
 		go func() {
 			defer n.envios.Done()

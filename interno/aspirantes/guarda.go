@@ -60,6 +60,16 @@ type EnLista struct {
 	Sobre  tipos.Sobre `json:"sobre"`
 }
 
+// Quien dice qué cuenta la presentó en esa red, si su firma lo prueba; si no, vacío. La lista la escribe quien lleva la puerta.
+func (x EnLista) Quien(red perfil.Red) string {
+	var c cuerpo
+	s, err := sobre.AbrirEn(x.Sobre, Tipo, &c)
+	if err != nil || c.Aspirante != x.ID || c.Red != strings.ToLower(red.Contratos.Liquidador) {
+		return ""
+	}
+	return strings.ToLower(sobre.Dir(s.Quien))
+}
+
 // Respuesta de GET /v1/aspirantes.
 type Respuesta struct {
 	Aspirantes []EnLista `json:"aspirantes"`

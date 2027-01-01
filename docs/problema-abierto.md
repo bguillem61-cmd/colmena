@@ -137,8 +137,8 @@ España. Las alquilamos y las llevamos nosotros.
 
 ### Dos IA a la vez, y la que gana pasa a contestar
 
-La noche del 31 de diciembre de 2026 hicimos nacer una red cerrada con nueve puestos salidos de un sorteo, ninguno de quien la creó. Contestaba la IA pequeña, Qwen3.5-4B. Otra cuenta, sin puesto, presentó la grande con lo que ya
-había aprendido; no venía en el programa. Cada tarjeta enseñaba a la que quería: seis RTX 3090 y cuatro de 16 GB. Las semanas en que las dos tenían bastante trabajo comprobado, hacían el mismo examen, con preguntas nuevas. Estas dos decidieron el cambio:
+La noche del 31 de diciembre de 2026 hicimos nacer una red cerrada con nueve puestos salidos de un sorteo, ninguno de quien la creó. Contestaba la IA pequeña, Qwen3.5-4B. Otra cuenta nuestra, sin puesto, presentó la grande con lo que ya
+había aprendido; no venía en el programa. Las tarjetas las repartimos nosotros entre las dos: seis RTX 3090 y cuatro de 16 GB. Las semanas en que las dos tenían bastante trabajo comprobado, hacían el mismo examen, con preguntas nuevas. Estas dos decidieron el cambio:
 
 | Semana | Preguntas | La que contestaba | La que aspiraba | Diferencia, como poco | Quién examinó |
 |---|---|---|---|---|---|
@@ -146,14 +146,16 @@ había aprendido; no venía en el programa. Cada tarjeta enseñaba a la que quer
 | 10 | 80 | 36,25 | 82,5 | 26,7 | tres ordenadores, con la misma nota |
 
 - **La red hizo el cambio sola.** Los puestos aprobaron las dos notas, propusieron el cambio, lo firmaron y esperaron su aviso. El ordenador que contestaba, que no está en ninguna lista, se bajó la nueva y a los 27 segundos del cambio
-  contestó con ella. Lo que faltaba por pagar de la de antes se pagó después.
-- **Cuadraron las cuentas.** Dos programas distintos rehicieron desde fuera las de todas las semanas pagadas, y coincidieron con el contrato hasta la última cifra.
+  ya la usaba. Lo que faltaba por pagar de la de antes se pagó después.
+- **Cuadraron las cuentas.** Dos programas distintos rehicieron desde fuera las de todas las semanas cerradas, y coincidieron con el contrato hasta la última cifra. En nueve de las dieciocho primeras no cobró nadie: faltaba gente con trabajo comprobado.
+- **Qué tocamos nosotros.** A mitad de la cuarta semana, con la red en marcha, cambiamos a mano dos ajustes: el examen, de 180 preguntas a 60, porque no cabía en semanas de doce minutos; y la mejora mínima para que la red usara sola lo
+  aprendido, de 5 puntos a 100, que es no hacerlo nunca. Así que la pequeña contestó siempre como salió de fábrica. La diferencia de la tabla no sale de ahí: es la menor entre la que había con ella y la que había con lo que ella había aprendido esa semana.
 - **Qué no dice.** Son 80 preguntas de ejercicios, no las 1.890 de verdad, y las notas iguales salieron de tarjetas iguales. Una IA de 35.000 millones de parámetros le ganó a una de 4.000: era lo esperable. Lo que se probaba es que la red
-  sabe verlo y cambiar, no que sepa crear una IA mejor.
-- **Lo que no salió.** En los servidores pequeños nadie repasó nada en seis semanas, hasta que pasamos esa parte a ordenadores de casa. Cambiamos el programa ocho veces en marcha para arreglar fallos. Y no llegamos a saber si alguien puede
+  sabe verlo y cambiar, no que sepa crear una IA mejor. Y fue con un programa anterior al que se cerró esa noche: con ese solo lo hemos visto en simulación.
+- **Lo que no salió.** En los servidores pequeños nadie repasó nada en seis semanas, hasta que pasamos esa parte a ordenadores de casa, y luego en otras dos, por un fallo que ya está arreglado. En los servidores cambiamos el programa cinco veces en marcha. Y no llegamos a saber si alguien puede
   quitarle el examen a otra IA copiando lo que ha aprendido: esa semana la de verdad no tuvo trabajo comprobado.
 
-Todas las máquinas, las carteras y las diez «personas» éramos nosotros. La cadena era una copia, y los «días» duraban 102 segundos.
+Todas las máquinas, las carteras y las diez «personas» éramos nosotros. La cadena era de mentira, y los «días» duraban 102 segundos.
 
 ### Con qué practica la red desde el primer día
 

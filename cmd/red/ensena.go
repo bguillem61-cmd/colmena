@@ -130,6 +130,22 @@ func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *conte
 	if red.Perfil.Ensenar.Parte > 0 {
 		p := nuevosPuestos(*red)
 		b.Paga, b.EsPuesto = seCobraria(ia, p), p.es
+		var mu sync.Mutex
+		var quien string
+		var leido time.Time
+		b.Presento = func(ctx context.Context) (string, bool) {
+			if !ia.aspira() {
+				return "", false
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if time.Since(leido) > 10*time.Minute || quien == "" {
+				if q := quienPresento(ctx, *red, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), b.Puertas(), ia.nombre()); q != "" {
+					quien, leido = q, time.Now()
+				}
+			}
+			return quien, true
+		}
 		if s := (ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}); s.Genesis > 0 {
 			b.Vive = func(m ensenar.Mesa) bool { return s.Vive(m.Desde/1000, time.Now().Unix()) }
 		}
@@ -338,6 +354,9 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 			if err != nil {
 				return nil, err
 			}
+			if c.Red != nil {
+				b.Cobraron = conHistoria(c.Dir, *c.Red)
+			}
 			if c.Guia != nil {
 				puertas.Do(func() { go aprenderPuertas(context.Background(), c.Guia) })
 			}
@@ -512,6 +531,9 @@ func correrEnsena(ctx context.Context, args []string) error {
 	}
 	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia, ia); err != nil {
 		return err
+	}
+	if red != nil {
+		cfg.Buscador.Cobraron = conHistoria(dir, *red)
 	}
 	if cfg.Prueba != nil {
 		cfg.Buscador.Local = true

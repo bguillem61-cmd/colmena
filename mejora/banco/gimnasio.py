@@ -347,6 +347,12 @@ def con_tope(segundos: int) -> None:
     resource.setrlimit(resource.RLIMIT_CPU, (segundos, segundos + 60))
 
 
+def _grupo(procesos: int) -> ProcessPoolExecutor:
+    """Los procesos entre los que se reparte. En Linux se van con quien los lanza, lo pare quien lo pare: los que estuvieran esperando a que les tocara algo se quedarían así para siempre, y cada uno ocupa unos 95 MB."""
+    from comun.servidor import _morir_con_el_padre
+    return ProcessPoolExecutor(procesos, initializer=_morir_con_el_padre)
+
+
 def _de_una(a) -> list[dict]:
     try:
         return _las_de(a)
@@ -386,7 +392,7 @@ def pedir(tareas: dict[str, list[int]], total: int, etiqueta: str, parte: str, p
         toca = {t: n for t, n in por_igual(libres, total - sum(topes.values())).items() if len(hechos.get(t, ())) != n}
         pedidos = [(t, sorted(tareas[t]), n, etiqueta, huecos) for t, n in toca.items()]
         if procesos > 1 and len(pedidos) > 1:
-            with ProcessPoolExecutor(procesos) as g:
+            with _grupo(procesos) as g:
                 salen = list(g.map(_de_una, pedidos))
         else:
             salen = list(map(_de_una, pedidos))
@@ -398,7 +404,7 @@ def pedir(tareas: dict[str, list[int]], total: int, etiqueta: str, parte: str, p
 
 def segunda_ronda(etiqueta: str, cada=24, procesos=2) -> list[dict]:
     """Las preguntas de la segunda ronda: las mismas de cada pareja tarea-nivel."""
-    with ProcessPoolExecutor(procesos) as g:
+    with _grupo(procesos) as g:
         salen = g.map(_de_una, [(t, ns, cada * len(ns), etiqueta, PARTES["calibrar2"]) for t, ns in CALIBRAR2.items()])
         return sorted((e for x in salen for e in x), key=lambda e: semilla("gimnasio/mezcla/1", etiqueta, e["enunciado"]))
 
@@ -406,7 +412,7 @@ def segunda_ronda(etiqueta: str, cada=24, procesos=2) -> list[dict]:
 def tercera_ronda(etiqueta: str, cuantas=None, procesos=2) -> list[dict]:
     """Las de la tercera. `cuantas`: {tarea: {nivel: número}}; si no se dice, 24 de cada nivel nuevo. Son las primeras de cada pareja y no dependen de las demás: pedir más no cambia las ya contestadas."""
     pedidos = [(t, [n], k, etiqueta, PARTES["calibrar3"]) for t, ns in (cuantas or {t: dict.fromkeys(ns, 24) for t, ns in CALIBRAR3.items()}).items() for n, k in ns.items()]
-    with ProcessPoolExecutor(procesos) as g:
+    with _grupo(procesos) as g:
         return sorted((e for x in g.map(_de_una, pedidos) for e in x), key=lambda e: semilla("gimnasio/mezcla/1", etiqueta, e["enunciado"]))
 
 

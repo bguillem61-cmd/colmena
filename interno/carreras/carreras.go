@@ -173,7 +173,7 @@ type Guarda struct {
 	ajenasLlenas bool
 	crece        sync.Mutex       // desde que se mira si una cadena cabe hasta que se apunta que está: si dos crecen a la vez, cada una vería el sitio sin la otra
 	noCaben      map[string]error // de qué carreras no se ha podido guardar algo por falta de sitio, y por qué (NoCabe)
-	sobran       map[string]bool  // carreras ya pagadas que se quitaron por falta de memoria: no se vuelven a bajar
+	sobran       map[string]bool  // carreras ya pagadas que se quitaron: no se vuelven a bajar
 	techo        int64            // sin sitio para todo, lo que escribieron los equipos desde este momento, en milésimas, no se guarda; 0 = sin techo
 	lleno        time.Time        // cuándo se dijo que ya no cabe más
 }

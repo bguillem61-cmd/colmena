@@ -225,14 +225,15 @@ def probar(x: Prueba, dia: int) -> int:
     x.nota("y esa semana se creó según su nota", l[3] != "-" and int(l[4]) > 0, " ".join(l[3:]))
     # Dos notas que se comparan con lo mismo: la segunda vuelve a medir lo de la primera, y solo paga lo que añade. Los dos programas de cuentas rehacen lo que se pagó.
     def pareja():
-        con = {}
-        for q in range(e1, s.semana() + 1):  # las de antes no mejoran nada, y de esas semanas los puestos ya han borrado los trabajos
+        """La última semana ya cerrada que cumple eso y de la que quedan los trabajos: los puestos los borran 63 DIA después de que acabe, y rehacerla tarda. En un ordenador lento, de la primera ya no hay nada."""
+        con, sale = {}, None
+        for q in range(e1, s.k.leer("moneda", "proximaEpoca()")):  # las de antes no mejoran nada
             if y := s.nota(q):
-                if (a := y.get("antes")) in con:
-                    return q, y["mejora"], max(con[a])
+                if (a := y.get("antes")) in con and time.time() < s.fin(q) + 53 * dia:
+                    sale = q, y["mejora"], max(con[a])
                 con.setdefault(a, []).append(y["mejora"])
-    e3, dice, alta = x.hasta("hay dos notas que se comparan con lo mismo", pareja, 60 + 60 * dia, s.vivos)
-    x.hasta(f"se cierran las cuentas de la semana {e3}", lambda: s.k.leer("moneda", "proximaEpoca()") > e3, 60 + 45 * dia, s.vivos)
+        return sale
+    e3, dice, alta = x.hasta("se cierra una semana con una nota que se compara con lo mismo que otra de antes", pareja, 60 + 60 * dia, s.vivos)
     t = r.get(f"{s.serv['b']['url']}/a2/v1/epocas/{e3}/resumen").decode()
     l = next(y for y in t.splitlines() if y.startswith("n ")).split()
     x.nota("de la segunda solo se paga lo que añade", l[3] != "-" and int(l[4]) == min(10_000, max(0, dice - alta)), f"semana {e3}: su nota dice {dice}, la de antes {alta}, y se pagan {l[4]} milésimas")
