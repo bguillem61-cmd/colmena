@@ -81,12 +81,10 @@
  "manifiesto": "spec/manifiestos/qwen3.6-35b-a3b-red-1.json",
  "campanas": {
   "ensayo-cerrado": "despliegue/campanas/ensayo-cerrado.json",
-  "ensayo-publico": "despliegue/campanas/ensayo-publico.json",
   "definitivo": "despliegue/campanas/definitiva.json"
  },
  "bancos": {
   "ensayo-cerrado": "despliegue/campanas/banco-ensayo-cerrado.jsonl",
-  "ensayo-publico": "mejora/datos/es-1/banco.jsonl",
   "definitivo": "despliegue/campanas/banco-definitivo.jsonl"
  },
  "cuenta_empresa": "0x42b6908cb30a7e88e70738ee2eb46fc4c134bc48",

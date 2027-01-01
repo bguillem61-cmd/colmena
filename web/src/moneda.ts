@@ -1,6 +1,7 @@
 // En qué estado está la moneda y cuándo llegan las que se ganan. Las reglas están en spec/CONTRATOS.md: aquí solo se hacen
 // las cuentas de fechas, con lo que dicen red.json y el contrato. Aquí no se dibuja nada.
 import { type Cuentas, leerApertura } from "./red/cadena.ts";
+import { noHayRed } from "./red/directorio.ts";
 import type { Red } from "./red/tipos.ts";
 
 const SEMANA = 7;
@@ -25,7 +26,7 @@ export const esPrueba = (red: Red): boolean => red.perfil.nombre !== "definitivo
 /** apertura: la fecha que dice el contrato. Sin ella solo se dice lo seguro, que es lo que hay en red.json. */
 export function situacion(red: Red | null | undefined, apertura: number | null | undefined, ahora = ya()): Situacion {
   const c = red?.contratos;
-  if (!c?.moneda) return { estado: "sin_crear", fecha: 0 };
+  if (!c?.moneda) return { estado: red || noHayRed() ? "sin_crear" : "sin_leer", fecha: 0 }; // si no se ha llegado a nadie, no se dice que no exista
   if (c.fin) return { estado: "caduca", fecha: c.fin };
   const tope = c.apertura_maxima;
   // En el contrato la fecha solo puede bajar: quien conteste otra mayor no está leyendo esta moneda.

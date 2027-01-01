@@ -10,12 +10,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
-	"sort"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -69,9 +70,11 @@ func leer(fs *flag.FlagSet, args []string) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, flag.ErrHelp):
-		fmt.Fprintf(os.Stdout, "Uso: %s [opciones]\n\nOpciones:\n", fs.Name())
-		fs.SetOutput(os.Stdout)
+		var b strings.Builder
+		fmt.Fprintf(&b, "Uso: %s [opciones]\n\nOpciones:\n", fs.Name())
+		fs.SetOutput(&b)
 		fs.PrintDefaults()
+		fmt.Print(conMiOrden(b.String()))
 		return flag.ErrHelp
 	default:
 		return malUso("%s (mira «%s --help»)", traducirOpcion(err.Error()), fs.Name())
@@ -99,8 +102,8 @@ func traducirOpcion(s string) string {
 //go:embed red.json
 var redIncluida []byte
 
-// errSinRed: este programa todavía no trae una red a la que unirse.
-var errSinRed = errors.New("este programa todavía no trae ninguna red a la que unirse; indica una con --red FICHERO")
+// errSinRed: este programa todavía no trae una red a la que unirse. No está roto: es que aún no la hay.
+var errSinRed = errors.New("la red todavía no está abierta. Cuando se abra, habrá una versión nueva del programa. Para probar con otra: --red FICHERO")
 
 // abrirRed lee el red.json indicado o, si la ruta está vacía, el que viaja dentro del programa.
 func abrirRed(ruta string) (perfil.Red, error) {
@@ -142,8 +145,13 @@ func carpetaDatos(dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("no puedo crear la carpeta de datos %s: %w", dir, err)
 	}
+	estrenar(dir)
+	carpetaUsada = dir
 	return dir, nil
 }
+
+// carpetaUsada es la última carpeta de datos que ha pedido la orden en marcha.
+var carpetaUsada string
 
 // carpetaDatosNormal: Windows %LocalAppData%\Red, macOS ~/Library/Application Support/Red,
 // Linux ~/.local/share/red (o XDG_DATA_HOME).
@@ -190,26 +198,73 @@ func init() {
 	}}
 }
 
+// grupos ordena la ayuda por lo que quiere hacer cada persona. Las que no están en ninguno son para quien hace el programa, y salen al final: una prueba mira que se haya elegido a propósito.
+var grupos = []struct {
+	titulo  string
+	ordenes []string
+}{
+	{"Para usar la IA y ayudar con este ordenador", []string{"app", "preguntar", "ensena", "nodo", "contesta", "cartera", "responsables", "puente", "cerrar", "version"}},
+	{"Para llevar un servidor o un puesto, y para comprobar lo que hacen los demás", []string{"servidor", "mesa", "servicio", "silla", "versiones", "comprobar", "aspirante", "cuaderno", "arbitro", "cuentas", "puertas", "moneda", "detectar"}},
+}
+
 func ayuda(w io.Writer) {
-	fmt.Fprint(w, `red: una IA abierta que funciona con los ordenadores de quienes quieren ayudar.
+	linea := func(k string) { fmt.Fprintf(w, "  %-17s %s\n", k, conMiOrden(ordenes[k].ayuda)) }
+	fmt.Fprint(w, conMiOrden(`red: una IA abierta que funciona con los ordenadores de quienes quieren ayudar.
 
 Uso: red ORDEN [opciones]
-
-Órdenes:
-`)
-	var n []string
-	for k := range ordenes {
-		n = append(n, k)
+`))
+	resto := maps.Clone(ordenes)
+	for _, g := range grupos {
+		fmt.Fprintf(w, "\n%s:\n", g.titulo)
+		for _, k := range g.ordenes {
+			linea(k)
+			delete(resto, k)
+		}
 	}
-	sort.Strings(n)
-	for _, k := range n {
-		fmt.Fprintf(w, "  %-17s %s\n", k, ordenes[k].ayuda)
+	fmt.Fprint(w, "\nPara quien hace el programa y lleva sus servidores:\n")
+	for _, k := range slices.Sorted(maps.Keys(resto)) {
+		linea(k)
 	}
-	fmt.Fprint(w, `
+	fmt.Fprint(w, conMiOrden(`
 La mayoría admite --red FICHERO (otra red.json) y --datos CARPETA, pero no todas.
 Ayuda de una orden, con lo que admite: red ORDEN --help
 Salida: 0 si va bien, 1 si algo falla, 2 si la orden está mal escrita.
-`)
+`))
+}
+
+// comoOrden encuentra una orden aunque se escriba con eñe, con acentos o en mayúsculas. Si no es ninguna, da la que más se le parece, o nada.
+func comoOrden(s string) (nombre string, es bool) {
+	s = strings.NewReplacer("ñ", "n", "á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u").Replace(strings.ToLower(s))
+	if _, hay := ordenes[s]; hay {
+		return s, true
+	}
+	cerca := 3
+	for _, k := range slices.Sorted(maps.Keys(ordenes)) {
+		if n := distancia(s, k); n < cerca && n < len(k)/2 {
+			nombre, cerca = k, n
+		}
+	}
+	return nombre, false
+}
+
+// distancia son las letras que hay que poner, quitar o cambiar para pasar de una palabra a otra.
+func distancia(a, b string) int {
+	fila := make([]int, len(b)+1)
+	for j := range fila {
+		fila[j] = j
+	}
+	for i := range len(a) {
+		antes := fila[0]
+		fila[0] = i + 1
+		for j := range len(b) {
+			n := antes
+			if a[i] != b[j] {
+				n = min(antes, fila[j], fila[j+1]) + 1
+			}
+			antes, fila[j+1] = fila[j+1], n
+		}
+	}
+	return fila[len(b)]
 }
 
 func main() {
@@ -236,12 +291,16 @@ func ejecutar(args []string) int {
 	case "-v", "--version", "-version":
 		args[0] = "version"
 	}
-	o, hay := ordenes[args[0]]
-	if !hay {
-		fmt.Fprintf(os.Stderr, "red: no conozco la orden «%s». Escribe «red ayuda» para ver las que hay.\n", args[0])
+	nombre, es := comoOrden(args[0])
+	if !es {
+		dice := fmt.Sprintf("red: no conozco la orden «%s».", args[0])
+		if nombre != "" {
+			dice += fmt.Sprintf(" ¿Será «red %s»?", nombre)
+		}
+		fmt.Fprintln(os.Stderr, conMiOrden(dice+" Las que hay: «red ayuda»."))
 		return salidaUso
 	}
-	return correr(args[0], o, args[1:])
+	return correr(nombre, ordenes[nombre], args[1:])
 }
 
 func correr(nombre string, o orden, args []string) int {
@@ -250,9 +309,15 @@ func correr(nombre string, o orden, args []string) int {
 	defer parar()
 	sen := make(chan os.Signal, 2)
 	signal.Notify(sen, os.Interrupt, syscall.SIGTERM)
+	if !signal.Ignored(syscall.SIGHUP) { // cerrar la terminal es pedir que pare: entrega lo que tenga hecho. Con «nohup» la persona ha dicho que siga
+		signal.Notify(sen, syscall.SIGHUP)
+	}
 	defer signal.Stop(sen)
+	defer func(desde time.Time) { devolverAlDueno(carpetaUsada, desde) }(time.Now())
 	go func() {
-		<-sen
+		if <-sen == syscall.SIGHUP {
+			signal.Ignore(syscall.SIGPIPE) // ya no hay dónde escribir, y eso no puede cortar la entrega
+		}
 		parar()
 		// Quien lo lanza a veces manda la misma señal dos veces seguidas (la orden timeout, o una terminal a todo el grupo): esa no cuenta.
 		for t := time.Now(); time.Since(t) < time.Second; {
@@ -270,10 +335,10 @@ func correr(nombre string, o orden, args []string) int {
 	case errors.Is(err, context.Canceled) && ctx.Err() != nil:
 		return salidaBien // la persona ha pedido parar
 	case errors.As(err, &u):
-		fmt.Fprintf(os.Stderr, "red %s: %s\n", nombre, u.texto)
+		fmt.Fprintf(os.Stderr, "red %s: %s\n", nombre, conMiOrden(u.texto))
 		return salidaUso
 	default:
-		fmt.Fprintf(os.Stderr, "red %s: %v\n", nombre, err)
+		fmt.Fprintf(os.Stderr, "red %s: %s\n", nombre, conMiOrden(err.Error()))
 		return salidaFallo
 	}
 }

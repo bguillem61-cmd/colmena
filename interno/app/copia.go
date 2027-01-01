@@ -6,7 +6,7 @@ import (
 	"colmena/interno/tipos"
 )
 
-// La persona dueña guarda una copia cerrada de las llaves de los puestos y solo la abren sus 12 palabras. Aquí comprueba que es así, sin
+// Quien lleva los servidores de una red de prueba guarda una copia cerrada de las llaves de sus puestos, que solo abren sus 12 palabras. Aquí comprueba que es así, sin
 // ventana de órdenes. Las palabras pasan a la cartera y no salen de ahí: ni al registro, ni a un aviso, ni a la respuesta.
 
 // CopiaLlaves es lo que se sabe de una copia sin enseñar nada de lo que guarda.

@@ -78,7 +78,19 @@ const celdas = (l: string) =>
     .split("|")
     .map((x) => x.replace(/\u0000/g, "|").trim());
 
+/** Una respuesta que no se pueda pintar sale como texto corriente: con cualquier navegador y venga lo que venga, se lee entera. */
 export function pintar(texto: string, copiarCodigo?: (t: string) => Node): Nodo[] {
+  try {
+    return pintarBien(texto, copiarCodigo);
+  } catch (e) {
+    console.error(e);
+    return texto.split("\n").filter((l) => l.trim()).map((l) => h("p", null, l));
+  }
+}
+
+const CITAS = 5; // una dentro de otra. Más no dicen nada, y con miles de «>» seguidos se cierra la pestaña: lo puede mandar cualquiera que conteste
+
+function pintarBien(texto: string, copiarCodigo?: (t: string) => Node, dentro = 0): Nodo[] {
   const l = sinFormulas(texto.replace(/\r\n?/g, "\n")).split("\n");
   const r: Nodo[] = [];
   let i = 0;
@@ -140,8 +152,9 @@ export function pintar(texto: string, copiarCodigo?: (t: string) => Node): Nodo[
     }
     if (/^\s*>/.test(x)) {
       const c: string[] = [];
-      while (i < l.length && /^\s*>/.test(l[i]!)) c.push(l[i++]!.replace(/^\s*>\s?/, ""));
-      r.push(h("blockquote", null, pintar(c.join("\n"))));
+      const fondo = dentro >= CITAS;
+      while (i < l.length && /^\s*>/.test(l[i]!)) c.push(l[i++]!.replace(fondo ? /^[\s>]+/ : /^\s*>\s?/, ""));
+      r.push(fondo ? h("p", null, conSaltos(c)) : h("blockquote", null, pintarBien(c.join("\n"), undefined, dentro + 1)));
       continue;
     }
     if (FILA.test(x) && /^\s*\|?\s*:?-{2,}/.test(l[i + 1] ?? "")) {

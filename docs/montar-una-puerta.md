@@ -1,5 +1,7 @@
 # Montar tu propia puerta
 
+*La red todavía no está abierta. Esto dice cómo funcionará.*
+
 Una puerta es un servidor de entrada. Reparte trabajos y preguntas cerradas. Si quien contesta espera en otra, le pasa la pregunta cerrada a esa: así quien
 contesta no sabe desde dónde se la hacen. No puede cambiar los pagos. No hay que pedir permiso.
 
@@ -20,26 +22,57 @@ podría leer lo que la gente escribe en ella. Por eso la página dice quién lle
    ([poner-una-mesa.md](poner-una-mesa.md)). Si no puede, lo dice, guarda solo los registros con los que se paga, y sus turnos para abrir carreras pasan a los demás.
    Con 1 GB, esos registros los puede comprobar mientras no pasen de unos 60 equipos entregando en cada paso (calculado). Las mesas son lo que más falta hace para que la
    red siga sin nosotros: [de dónde salen estos números](limites.md).
-2. Descarga el programa y arráncalo:
+2. Descarga la carpeta comprimida para Linux (`.tar.gz`), ábrela con `tar xzf` y, dentro de ella, deja puesto el servidor:
 
    ```bash
-   sudo ./red servidor --puerta --datos /var/lib/red
+   sudo ./red servicio poner servidor --responsable "Tu nombre"
    ```
 
-   Añade `--responsable "Tu nombre o el de tu entidad"`. Si no, la página dirá que no se sabe quién la lleva.
-3. El programa pide solo un certificado para tu dirección y empieza a funcionar. Si no se lo dan, lo dice en su registro y en `http://` tu dirección, y lo vuelve a pedir él solo,
-   como mucho cada hora. Casi siempre es que el puerto 80 no está abierto para todo el mundo.
+   Sigue encendido al cerrar la ventana y vuelve solo si se reinicia el ordenador. Si con el nombre no basta, pon el de tu entidad: la página dice siempre quién lleva la puerta.
+
+   ```bash
+   sudo ./red servicio ver                    # si sigue, por dónde se entra y qué le pasa
+   sudo ./red servicio quitar servidor        # lo apaga y lo quita. Lo que ha guardado se queda en /var/lib/red
+   ```
+
+   Para pasarlo a otra versión del programa o cambiarle algo, repite la primera orden desde la carpeta nueva. Si prefieres el paquete `.deb`, en un servidor instálalo así:
+   `sudo apt install --no-install-recommends ./FICHERO.deb`. Sin esa opción trae además medio escritorio: 250 paquetes y 689 MB, en un Ubuntu 24.04 limpio. Con él, la orden es `colmena` y no `./red`.
+   Lo lleva un usuario aparte, sin permisos de administrador, que solo escribe en `/var/lib/red`. Para verlo funcionar antes de dejarlo puesto: `sudo ./red servidor --datos /var/lib/red`.
+   ¿Otro disco? Añade `--datos /mnt/disco/red`, una carpeta que no exista o esté vacía, y ponla también en las demás órdenes en lugar de `/var/lib/red`. Si ya tiene cosas de otros, no la toca y te lo dice.
+3. El programa pide solo un certificado para tu dirección y empieza a funcionar. Se entra por `https://1-2-3-4.sslip.io`, con los números de tu dirección, aunque no tengas un dominio.
+   Si no se lo dan, lo dice en `servicio ver` y en `http://` tu dirección, y lo vuelve a pedir él solo, como mucho cada hora. Casi siempre es que el puerto 80 no está abierto para todo el mundo.
 4. Se presenta sola a las puertas que conoce, y ellas se lo dicen a quien pregunta y a quien contesta. Si no contesta ninguna
    de las que trae el programa, dile una: `--otras-puertas https://puerta.ejemplo`.
    La dirección tiene que acabar en el nombre: `https://puerta.ejemplo`, sin carpetas detrás. De un mismo servidor, o de las 256
    direcciones que comparten su red, cada puerta recuerda tres como mucho: a las demás se las encuentra por el paso 5.
    No le pongas otro servidor delante (nginx, Cloudflare…): tu puerta vería a todo el mundo como una sola conexión, y los topes que
    frenan a quien molesta dejarían fuera a casi todos.
-5. **No te saltes este paso:** apúntala en el contrato `Registro`. Añade a la orden del paso 2 `--anunciar puerta.tu-dominio.example`. Es lo único que
-   encuentra quien acaba de instalar el programa si un día se apagan a la vez todas las puertas que trae. Lo vimos al apagar las
-   nuestras: hasta que las de fuera se apuntaron, nadie nuevo podía entrar. Cuesta una comisión pequeña de la cadena, y otra cada
-   dos meses al renovarlo. La paga la cartera de servicio de tu puerta, que necesita un poco de ETH en Arbitrum One. Su dirección la enseña
-   `sudo ./red claves --datos /var/lib/red`, donde pone «servicio».
+5. **No te saltes este paso: apúntala en la lista pública de la red.** Es lo único que encuentra quien acaba de instalar el programa si un día se apagan a la vez todas las puertas que trae. Lo vimos al apagar las nuestras: hasta
+   que las de fuera se apuntaron, nadie nuevo podía entrar.
+
+   ```bash
+   sudo ./red claves --datos /var/lib/red                 # la cuenta que lo paga: la que pone «servicio»
+   sudo ./red servicio poner servidor --responsable "Tu nombre" --anunciar 1-2-3-4.sslip.io
+   ```
+
+   Pon antes en esa cuenta un poco de ETH en Arbitrum One: 0,0005 sobran. Cuesta una comisión pequeña de la cadena, y otra cada dos meses al renovarlo.
+   - **Sin dominio**, vale `1-2-3-4.sslip.io`, con los números de tu dirección.
+   - **Con un dominio tuyo**, primero dile a ese nombre que lleve a la dirección de tu servidor. Se hace en la página donde lo compraste, y se llama «registro A». Después, `--anunciar puerta.tu-dominio.example`.
+
+   El programa pide también el certificado de ese nombre y no paga nada hasta entrar por él en tu servidor. Si no lleva ahí, `servicio ver` dice adónde lleva, y lo vuelve a mirar él solo.
+
+## Si no arranca
+
+| Lo que dice | Qué hacer |
+|---|---|
+| que no sabe con qué dirección se llega a este ordenador | Pasa en casa y en algunos proveedores, como Amazon o Google: la dirección la lleva otro aparato. Mírala en su página y añádela con guiones: `--nombres 1-2-3-4.sslip.io` |
+| que el puerto 80 o el 443 ya lo usa otro programa | Casi siempre es otro servidor web. La orden que sale en el mensaje dice cuál. Ciérralo y repite |
+| que el sistema no deja abrir el puerto | Falta `sudo` delante |
+| que todavía no tiene certificado | Abre el puerto 80 para todo el mundo en el cortafuegos de tu proveedor. En casa, además, el router tiene que mandar los puertos 80 y 443 a ese ordenador |
+
+Lo que ha ido escribiendo: `sudo journalctl -u red-servidor -n 50`.
+
+## Qué hace una puerta
 
 Por tu puerta puede contestar cualquiera que se anuncie con su firma. Tu puerta
 enseña esos anuncios y los copia de otras. Puede callarse uno, pero no inventarlo ni cambiarlo: quien pregunta comprueba la

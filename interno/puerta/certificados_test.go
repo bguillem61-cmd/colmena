@@ -13,6 +13,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"io"
 	"math/big"
 	"net"
@@ -21,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -263,5 +265,27 @@ func TestElCertificadoLlegaSinReiniciar(t *testing.T) {
 	}
 	if n, _ := porHTTP(); !entra() || n != http.StatusMovedPermanently {
 		t.Error("ya hay certificado y no se puede entrar: ", n)
+	}
+}
+
+// «listen tcp :443: bind: address already in use» no le dice nada a quien pone su primer servidor.
+func TestUnPuertoQueNoSeAbreDiceQueHacer(t *testing.T) {
+	otro, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer otro.Close()
+	_, puerto, _ := net.SplitHostPort(otro.Addr().String())
+	const libre = "127.0.0.1:0"
+	for _, c := range []ConfigTLS{{HTTPS: libre, HTTP: otro.Addr().String()}, {HTTPS: otro.Addr().String(), HTTP: libre}} {
+		c.Dir, c.Nombres = t.TempDir(), []string{"1-2-3-4.sslip.io"}
+		guardarCertificado(t, c.Dir, c.Nombres[0], 80*24*time.Hour)
+		if _, err := EscucharTLS(t.Context(), c); !errors.As(err, new(PuertoOcupado)) || !strings.Contains(err.Error(), "el puerto "+puerto+" ya lo usa otro programa") || strings.Contains(err.Error(), "bind") {
+			t.Errorf("%v", err)
+		}
+	}
+	err = NoSeAbre(":443", &net.OpError{Op: "listen", Net: "tcp", Err: os.NewSyscallError("bind", syscall.EACCES)})
+	if s := err.Error(); !strings.Contains(s, "el puerto 443") || !strings.Contains(s, "sudo") || strings.Contains(s, "bind") {
+		t.Error(s)
 	}
 }

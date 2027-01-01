@@ -23,6 +23,7 @@ import (
 	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
+	"colmena/interno/cartera"
 	"colmena/interno/cuidador"
 	"colmena/interno/libro"
 	"colmena/interno/nacer"
@@ -44,6 +45,7 @@ const (
 	ficheroNacimiento = "nacimiento.json"
 	ficheroAsientos   = "asientos.txt"
 	ficheroAceptan    = "aceptaciones.json"
+	carpetaSemanas    = "semanas" // las cuentas de la red de prueba de las que sale el trabajo
 )
 
 // --- Presentarse ---
@@ -52,15 +54,22 @@ const (
 var horaDeQuienSePresenta = time.Now
 
 func sillaPresentarse(ctx context.Context, args []string) error {
+	return presentarse(ctx, args, false)
+}
+
+// presentarse firma la candidatura y, con --servir, la enseña. soloFirmar es para quien la va a dejar puesta como servicio (servicio.go): enseñarla es cosa suya.
+func presentarse(ctx context.Context, args []string, soloFirmar bool) error {
 	op := opciones("silla presentarse")
-	datos := op.String("datos", "", "carpeta de datos con tu cartera")
+	datos := op.String("datos", "", "carpeta de datos con tu cartera: la misma con la que has enseñado a la IA")
 	rutaRegla := op.String("regla", "", "fichero con las reglas del sorteo, tal como se ha publicado")
 	dir := op.String("url", "", "dirección del servidor en el que llevarías el puesto, p. ej. https://1-2-3-4.sslip.io. Con --servir puede faltar: es la de este ordenador")
 	servir := op.Bool("servir", false, "además, enseña tu candidatura desde este ordenador hasta que lo pares: es lo que prueba que el servidor es tuyo y que contesta. Necesita los puertos 80 y 443")
 	escucha := op.String("escucha", "", "con --servir: dirección:puerto de esta máquina sin cifrar, si el certificado lo pone otro programa")
+	rutaRed := op.String("red", "", "red.json de la red de prueba en la que has trabajado, si no es la que trae el programa: para mirar si esa cuenta ha cobrado en ella")
 	if err := leer(op, args); err != nil {
 		return err
 	}
+	*servir = *servir || soloFirmar
 	switch {
 	case op.NArg() > 0:
 		return malUso("sobra «%s»", op.Arg(0))
@@ -69,18 +78,14 @@ func sillaPresentarse(ctx context.Context, args []string) error {
 	case *escucha != "" && !*servir:
 		return malUso("--escucha va con --servir")
 	}
-	b, err := os.ReadFile(*rutaRegla)
-	if err != nil {
-		return err
-	}
-	r, err := nacer.LeerRegla(b)
+	r, err := leerRegla(*rutaRegla)
 	if err != nil {
 		return err
 	}
 	if *dir == "" && *servir {
 		ip, err := cuidador.IPPublica()
 		if err != nil {
-			return fmt.Errorf("no sé con qué dirección se llega a este ordenador (%w): dila con --url", err)
+			return sinDireccion(err, "--url https://1-2-3-4.sslip.io")
 		}
 		*dir = "https://" + cuidador.NombreIP(ip)
 	}
@@ -92,7 +97,7 @@ func sillaPresentarse(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	w, err := opCartera{datos: &carpeta}.abrir()
+	w, err := carteraDelSorteo(carpeta)
 	if err != nil {
 		return err
 	}
@@ -111,15 +116,62 @@ func sillaPresentarse(ctx context.Context, args []string) error {
 			return err
 		}
 	}
-	fmt.Printf(`Candidatura de la cuenta %s, firmada en %s.
+	yo := sobre.Dir(w.Cuenta())
+	decir(`Candidatura de la cuenta %s, firmada en %s.
+Tiene que ser la misma cuenta con la que has enseñado a la IA y con la que repasa tu ordenador voluntario: el sorteo lo suma todo por cuenta. En ellos la dice «red cartera ver».
 Llevarías el puesto en %s. Ese servidor tiene que estar encendido y enseñarla en %s%s cuando se cierre la lista, y otra vez cuando se cree la red.
 Se cierra el %s. El sorteo es con el azar público de %s.
-`, sobre.Dir(w.Cuenta()), filepath.Join(carpeta, nacer.Fichero), u, u, nacer.Ruta, fechaCorta(r.Corte), fechaCorta(azar.Instante(r.Ronda())))
-	if !*servir {
-		fmt.Println("Para enseñarla: repite la orden con --servir, o ten encendido un «red servidor» con esta cartera.")
+`, yo, filepath.Join(carpeta, nacer.Fichero), u, u, nacer.Ruta, fechaCorta(r.Corte), fechaCorta(azar.Instante(r.Ronda())))
+	if x, err := abrirRed(*rutaRed); err == nil { // la red de prueba viaja en el programa con el que se ha enseñado
+		if si, sabe := haCobradoPorEnsenar(ctx, enlace.NuevoHTTP(r.Local()), conMasPuertas(ctx, x, guiaDe(x, carpeta, slog.New(slog.DiscardHandler))).Puertas, yo); sabe && !si {
+			fmt.Println("OJO: a esa cuenta no se le ha pagado nunca por enseñar en la red de prueba. Si has enseñado con otra, no entrarás en el sorteo: trae aquí la otra, con sus 12 palabras.")
+		}
+	} else if !errors.Is(err, errSinRed) {
+		return err
+	}
+	donde := r.Lista
+	if donde == "" {
+		donde = "la que dijo quien publicó las reglas"
+	}
+	fmt.Printf("\nFALTA UN PASO, y es tuyo: apunta %s en la lista pública: %s\nEl sorteo mira los servidores que hay en ella. Como la ve cualquiera, si se deja a alguien fuera se nota.\n\n", u, donde)
+	switch {
+	case soloFirmar:
+		return nil
+	case *servir:
+		return servirPapeles(ctx, carpeta, u, *escucha)
+	}
+	if p, err := verPapeles(ctx, enlace.NuevoHTTP(r.Local()), u); err == nil && es(p, r, u, yo) {
+		fmt.Println("Tu servidor ya la enseña: bien.")
 		return nil
 	}
-	return servirPapeles(ctx, carpeta, u, *escucha)
+	decir("Tu servidor todavía no la enseña. Para que se vea, y siga viéndose al cerrar la ventana: %s\nSi en él ya tienes puesto «red servidor», preséntate con su misma carpeta de datos y la enseñará él.\n",
+		ordenPara(datosDeServicio, "servicio", "poner", "silla", "presentarse", "--regla", *rutaRegla, "--url", u))
+	return nil
+}
+
+// carteraDelSorteo abre la cartera con la que alguien se presenta. En un servidor nuevo no hay ninguna, y crear otra lo dejaría fuera sin que nadie se lo dijera.
+func carteraDelSorteo(carpeta string) (*cartera.Cartera, error) {
+	w, err := opCartera{datos: &carpeta}.abrir()
+	if errors.Is(err, cartera.ErrNoHay) {
+		o := []string{"cartera", "crear", "--recuperar"}
+		if carpeta == datosDeServicio { // un servicio no puede escribir ninguna contraseña
+			o = append(o, "--sin-contrasena")
+		}
+		return nil, fmt.Errorf("en %s no hay ninguna cartera. Hace falta la misma con la que has enseñado a la IA: tráela con sus 12 palabras: %s\nSi haces una nueva, no tendrá ningún trabajo y te quedarás fuera del sorteo",
+			carpeta, ordenPara(carpeta, o...))
+	}
+	return w, err
+}
+
+func leerRegla(ruta string) (r nacer.Regla, err error) {
+	if ruta == "" {
+		return r, malUso("falta --regla: el fichero con las reglas del sorteo")
+	}
+	b, err := os.ReadFile(ruta)
+	if err != nil {
+		return r, err
+	}
+	return nacer.LeerRegla(b)
 }
 
 // es dice si unos papeles son los de esa cuenta, para ese sorteo y con ese servidor.
@@ -174,6 +226,7 @@ func servirPapeles(ctx context.Context, carpeta, base, escucha string) error {
 	s := puerta.Servidor(m, reg)
 	go func() { <-ctx.Done(); s.Close() }()
 	fmt.Println("Tu candidatura se ve en " + base + nacer.Ruta + ". Para dejar de enseñarla, Ctrl+C.")
+	avisaListo("Tu candidatura se ve en " + base + nacer.Ruta)
 	if err := s.Serve(l); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
@@ -183,7 +236,7 @@ func servirPapeles(ctx context.Context, carpeta, base, escucha string) error {
 // --- Aceptar lo que ha tocado ---
 
 // aceptarNacimiento firma que se acepta el puesto de un sorteo, cuando todavía no hay ninguna red.
-func aceptarNacimiento(ruta, datos string, si bool) error {
+func aceptarNacimiento(ctx context.Context, ruta, datos string, si bool) error {
 	b, err := os.ReadFile(ruta)
 	if err != nil {
 		return err
@@ -196,7 +249,7 @@ func aceptarNacimiento(ruta, datos string, si bool) error {
 	if err != nil {
 		return err
 	}
-	w, err := opCartera{datos: &carpeta}.abrir()
+	w, err := carteraDelSorteo(carpeta)
 	if err != nil {
 		return err
 	}
@@ -236,7 +289,11 @@ func aceptarNacimiento(ruta, datos string, si bool) error {
 	if err := escribirJSON(filepath.Join(carpeta, nacer.Fichero), p); err != nil {
 		return err
 	}
-	fmt.Printf("Aceptado y firmado. Tu servidor lo enseña en %s%s: no hace falta mandar nada a nadie.\n", u, nacer.Ruta)
+	if v, err := verPapeles(ctx, enlace.NuevoHTTP(n.Datos.Regla.Local()), u); err == nil && v.Aceptacion != nil && v.Aceptacion.F == s.F {
+		fmt.Printf("Aceptado y firmado. Tu servidor ya lo enseña en %s%s: no hace falta mandar nada a nadie. No lo apagues.\n", u, nacer.Ruta)
+		return nil
+	}
+	fmt.Printf("Aceptado y firmado en %s, pero en %s%s todavía no se ve, y tiene que verse cuando se cree la red: si no, entra otro en tu sitio.\nMira que ese servidor esté encendido y que use esta misma carpeta de datos. Después, repite esta orden.\n", filepath.Join(carpeta, nacer.Fichero), u, nacer.Ruta)
 	return nil
 }
 
@@ -245,10 +302,10 @@ func aceptarNacimiento(ruta, datos string, si bool) error {
 func sillaSorteo(ctx context.Context, args []string) error {
 	op := opciones("silla sorteo")
 	rutaRegla := op.String("regla", "", "fichero con las reglas, tal como se publicó antes de empezar")
-	candidaturas := op.String("candidaturas", "", "quién se presenta, separados por comas: direcciones de sus servidores, ficheros o carpetas con sus candidaturas")
+	candidaturas := op.String("candidaturas", "", "quién se presenta: un fichero con la lista pública, una dirección por línea, o varias cosas separadas por comas: direcciones de servidores, ficheros y carpetas con candidaturas")
 	deCarreras := op.String("carreras", "", "carpetas con los registros de las carreras en las que se ha enseñado, separadas por comas: de ahí sale el trabajo de cada uno, con todas sus notas puestas otra vez")
 	unidades := op.String("unidades", "", "en vez de --carreras: el fichero unidades.json con ese trabajo ya calculado")
-	ensayo := op.String("ensayo", "", "red.json de la red de prueba en la que los ordenadores voluntarios de los candidatos han repasado trabajos")
+	ensayo := op.String("ensayo", "", "red.json de la red de prueba en la que se ha trabajado. Si las reglas la nombran, de sus semanas pagadas sale todo el trabajo, y sobra --carreras; si no, solo los repasos de los ordenadores voluntarios")
 	salida := op.String("salida", "", "carpeta donde se deja todo: unidades.json, lista.json, nacimiento.json y asientos.txt. Si ya hay una lista.json, no se cambia")
 	datos := op.String("datos", "", "con --carreras: carpeta de datos, donde se queda el programa que las comprueba")
 	if err := leer(op, args); err != nil {
@@ -275,8 +332,19 @@ func sillaSorteo(ctx context.Context, args []string) error {
 	case !errors.Is(err, os.ErrNotExist):
 		return err
 	default:
-		if *rutaRegla == "" || *candidaturas == "" || (*deCarreras == "") == (*unidades == "") {
-			return malUso("hacen falta --regla, --candidaturas y una de las dos, --carreras o --unidades")
+		r, err := leerRegla(*rutaRegla)
+		if err != nil {
+			return err
+		}
+		switch {
+		case *candidaturas == "":
+			return malUso("falta --candidaturas: el fichero con la lista pública de los que se han apuntado, una dirección por línea")
+		case r.Ensayo != "" && *unidades == "" && *ensayo == "":
+			return malUso("falta --ensayo: el red.json de la red de prueba que dicen las reglas")
+		case r.Ensayo != "" && *deCarreras != "":
+			return malUso("sobra --carreras: con estas reglas, el trabajo sale de las semanas pagadas de la red de prueba")
+		case r.Ensayo == "" && (*deCarreras == "") == (*unidades == ""):
+			return malUso("hace falta una de las dos, --carreras o --unidades")
 		}
 		trabajo := func(r nacer.Regla) (nacer.Trabajo, error) {
 			if *unidades != "" {
@@ -285,6 +353,9 @@ func sillaSorteo(ctx context.Context, args []string) error {
 					return nacer.Trabajo{}, err
 				}
 				return nacer.LeerTrabajo(b)
+			}
+			if r.Ensayo != "" {
+				return trabajoPagado(ctx, r, *ensayo, en(carpetaSemanas))
 			}
 			carpeta, err := carpetaDatos(*datos)
 			if err != nil {
@@ -305,7 +376,7 @@ func sillaSorteo(ctx context.Context, args []string) error {
 	sale := azar.Instante(r.Ronda())
 	fmt.Printf("Huella de la lista: %s\n", sobre.ID(l.Bytes()))
 	if falta := time.Until(time.Unix(sale, 0)); falta > 2*time.Minute {
-		fmt.Printf("El azar sale el %s (ronda %d de drand). Publica antes esa huella: así se ve que nadie ha tocado la lista después.\nLuego, repite la orden con --salida %s.\n", fechaCorta(sale), r.Ronda(), *salida)
+		fmt.Printf("El azar sale el %s (ronda %d de drand). Publica antes esa huella y %s: así se ve que nadie la ha tocado después, y que en ella están, dentro o fuera y con su motivo, todos los que se apuntaron.\nLuego, repite la orden con --salida %s.\n", fechaCorta(sale), r.Ronda(), en(ficheroLista), *salida)
 		return nil
 	}
 	fuente, err := enlace.AbrirAzar(perfil.Red{Perfil: perfil.Perfil{Nombre: r.Perfil}, Azar: r.Azar})
@@ -335,7 +406,7 @@ func sillaSorteo(ctx context.Context, args []string) error {
 	if len(ps) < tipos.NumPuestos {
 		return fmt.Errorf("hay %d candidatos y hacen falta nueve: con esto no puede nacer ninguna red", len(ps))
 	}
-	fmt.Printf(`
+	decir(`
 Está en %s. Su huella es %s.
 Ahora cada uno, también los suplentes, lo acepta en su servidor: red silla aceptar --nacimiento nacimiento.json
 Después se crean los contratos con los nueve primeros que hayan aceptado: red desplegar --aceptan %s …
@@ -345,11 +416,7 @@ Después se crean los contratos con los nueve primeros que hayan aceptado: red d
 
 // fijarLista mira a cada candidato y deja escrita la lista. Después ya no se toca.
 func fijarLista(ctx context.Context, rutaRegla string, quienes []string, trabajo func(nacer.Regla) (nacer.Trabajo, error), ensayo, salida string) (l nacer.Lista, err error) {
-	b, err := os.ReadFile(rutaRegla)
-	if err != nil {
-		return l, err
-	}
-	r, err := nacer.LeerRegla(b)
+	r, err := leerRegla(rutaRegla)
 	if err != nil {
 		return l, err
 	}
@@ -362,17 +429,17 @@ func fijarLista(ctx context.Context, rutaRegla string, quienes []string, trabajo
 	}
 	h := enlace.NuevoHTTP(r.Local())
 	t, err := trabajo(r)
-	if err == nil && ensayo != "" {
+	if err == nil && ensayo != "" && r.Ensayo == "" {
 		t.Repasos, err = repasosDe(ctx, ensayo)
 	}
 	if err != nil {
 		return l, err
 	}
-	b = t.Bytes()
+	b := t.Bytes()
 	if err := escribirBytes(filepath.Join(salida, ficheroUnidades), b); err != nil {
 		return l, err
 	}
-	ss, err := reunirCandidaturas(ctx, h, quienes)
+	ss, mudos, err := reunirCandidaturas(ctx, h, quienes)
 	if err != nil {
 		return l, err
 	}
@@ -385,7 +452,16 @@ func fijarLista(ctx context.Context, rutaRegla string, quienes []string, trabajo
 	}); err != nil {
 		return l, err
 	}
+	l.DejarFuera(mudos...)
 	return l, escribirBytes(filepath.Join(salida, ficheroLista), l.Bytes())
+}
+
+// verPapeles lo mira una vez: es para contarle a quien firma si ya se ve.
+func verPapeles(ctx context.Context, h *http.Client, base string) (p nacer.Papeles, err error) {
+	c, fin := context.WithTimeout(ctx, 15*time.Second)
+	defer fin()
+	_, err = enlace.Pedir(c, h, http.MethodGet, base+nacer.Ruta, nil, &p, 16<<10)
+	return p, err
 }
 
 // pedirPapeles lee lo que enseña el servidor de un candidato. Prueba tres veces: un corte de un momento no deja a nadie fuera.
@@ -398,25 +474,31 @@ func pedirPapeles(ctx context.Context, h *http.Client, base string) (p nacer.Pap
 			case <-time.After(2 * time.Second):
 			}
 		}
-		c, fin := context.WithTimeout(ctx, 15*time.Second)
-		_, err = enlace.Pedir(c, h, http.MethodGet, base+nacer.Ruta, nil, &p, 16<<10)
-		if fin(); err == nil {
+		if p, err = verPapeles(ctx, h, base); err == nil {
 			return p, nil
 		}
 	}
 	return p, err
 }
 
-// reunirCandidaturas las lee de donde estén: el servidor de cada uno, un fichero o una carpeta.
-func reunirCandidaturas(ctx context.Context, h *http.Client, de []string) (l []tipos.Sobre, err error) {
+// reunirCandidaturas las lee de donde estén: el servidor de cada uno, la lista pública copiada en un fichero, o ficheros y carpetas con ellas. mudos son los servidores que no enseñan ninguna.
+func reunirCandidaturas(ctx context.Context, h *http.Client, de []string) (l []tipos.Sobre, mudos []nacer.Descartado, err error) {
+	vistos := map[string]bool{}
+	mira := func(u string) {
+		if u = strings.TrimRight(u, "/"); vistos[u] {
+			return
+		}
+		vistos[u] = true
+		p, err := pedirPapeles(ctx, h, u)
+		if err != nil {
+			mudos = append(mudos, nacer.Descartado{URL: u, Por: "su servidor no enseña ninguna candidatura: " + err.Error()})
+			return
+		}
+		l = append(l, p.Candidatura)
+	}
 	for _, x := range de {
-		if strings.HasPrefix(x, "http://") || strings.HasPrefix(x, "https://") {
-			p, err := pedirPapeles(ctx, h, strings.TrimRight(x, "/"))
-			if err != nil {
-				fmt.Printf("  %s no enseña ninguna candidatura: %v\n", x, err)
-				continue
-			}
-			l = append(l, p.Candidatura)
+		if esWeb(x) {
+			mira(x)
 			continue
 		}
 		fs := []string{x}
@@ -426,18 +508,29 @@ func reunirCandidaturas(ctx context.Context, h *http.Client, de []string) (l []t
 		for _, f := range fs {
 			b, err := os.ReadFile(f)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			var p nacer.Papeles
-			if json.Unmarshal(b, &p) != nil || p.Candidatura.F == "" {
-				fmt.Printf("  %s no es una candidatura\n", f)
+			if json.Unmarshal(b, &p) == nil && p.Candidatura.F != "" {
+				l = append(l, p.Candidatura)
 				continue
 			}
-			l = append(l, p.Candidatura)
+			hay := false
+			for _, u := range strings.Fields(string(b)) {
+				if esWeb(u) {
+					hay = true
+					mira(u)
+				}
+			}
+			if !hay {
+				fmt.Printf("  en %s no hay ni una candidatura ni direcciones de servidores\n", f)
+			}
 		}
 	}
-	return l, nil
+	return l, mudos, nil
 }
+
+func esWeb(x string) bool { return strings.HasPrefix(x, "http://") || strings.HasPrefix(x, "https://") }
 
 func contarLista(l nacer.Lista) {
 	var total, mayor int64
@@ -553,36 +646,103 @@ func repasosDe(ctx context.Context, ruta string) (map[string]int64, error) {
 	if err != nil {
 		return nil, err
 	}
-	h, buenos := enlace.NuevoHTTP(red.Perfil.Nombre == "local"), map[string]int64{}
+	buenos, puestos := map[string]int64{}, puestosDe(red)
 	for e := range proxima {
-		raiz, err := c.Raiz(ctx, e)
+		t, _, err := cuentasPagadas(ctx, red, c, e, puestos, "")
 		if err != nil {
 			return nil, err
 		}
-		if raiz == ([32]byte{}) {
-			continue
-		}
-		var t []byte
-		for _, p := range red.Puestos {
-			var b []byte
-			if _, err := enlace.Pedir(ctx, h, http.MethodGet, strings.TrimRight(p.URL, "/")+"/v1/epocas/"+strconv.FormatUint(uint64(e), 10)+"/resumen", nil, &b, 64<<20); err != nil {
-				continue
-			}
-			if x, err := libro.LeerResumen(b); err == nil && x.Epoca == e && x.Raiz() == raiz {
-				t = b
-				break
-			}
-		}
-		if t == nil {
-			return nil, fmt.Errorf("ningún puesto de la red de prueba enseña las cuentas de su semana %d", e)
-		}
-		for l := range strings.Lines(string(t)) {
-			if x := strings.Fields(l); len(x) == 6 && x[0] == "d" && x[5] != "0" {
-				buenos[x[3]]++
-			}
-		}
+		contarRepasos(t, buenos)
 	}
 	return buenos, nil
+}
+
+// contarRepasos suma a cada cuenta los trabajos ajenos que repasó bien su ordenador en las cuentas de una semana.
+func contarRepasos(cuentas []byte, buenos map[string]int64) {
+	for l := range strings.Lines(string(cuentas)) {
+		if x := strings.Fields(l); len(x) == 6 && x[0] == "d" && x[5] != "0" {
+			buenos[x[3]]++
+		}
+	}
+}
+
+func puestosDe(red perfil.Red) (l []string) {
+	for _, p := range red.Puestos {
+		l = append(l, p.URL)
+	}
+	return l
+}
+
+// cuentasPagadas da las cuentas enteras de una semana, tal como se pagaron: las que dan la raíz que está en la cadena. nil si esa semana no cobró nadie. Con dir las busca antes ahí, y las deja.
+func cuentasPagadas(ctx context.Context, red perfil.Red, c cadena.Lector, e uint32, puestos []string, dir string) (texto []byte, r *libro.Resumen, err error) {
+	raiz, err := c.Raiz(ctx, e)
+	if err != nil || raiz == ([32]byte{}) {
+		return nil, nil, err
+	}
+	n := strconv.FormatUint(uint64(e), 10)
+	vale := func(b []byte) bool {
+		r, err = libro.LeerResumen(b)
+		return err == nil && !r.Cola && r.Epoca == e && r.Raiz() == raiz
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, n+".txt")); dir != "" && err == nil && vale(b) {
+		return b, r, nil
+	}
+	h := enlace.NuevoHTTP(red.Perfil.Nombre == "local")
+	for _, u := range puestos {
+		var b []byte
+		if _, err := enlace.Pedir(ctx, h, http.MethodGet, strings.TrimRight(u, "/")+"/v1/epocas/"+n+"/resumen", nil, &b, 64<<20); err != nil || !vale(b) {
+			continue
+		}
+		if dir != "" {
+			if err := errors.Join(os.MkdirAll(dir, 0o755), escribirBytes(filepath.Join(dir, n+".txt"), b)); err != nil {
+				return nil, nil, err
+			}
+		}
+		return b, r, nil
+	}
+	return nil, nil, fmt.Errorf("ningún puesto de la red de prueba enseña las cuentas de su semana %s", n)
+}
+
+// trabajoPagado saca lo que enseñó y lo que repasó cada cuenta de las semanas ya pagadas de la red de prueba que dicen las reglas. No hay que creer a nadie: están en la cadena, y cada una la ha podido repetir cualquiera con «red comprobar»
+// mientras se pagaba. Sus textos se quedan con el sorteo, para repetirlo cuando ya no haya quien los enseñe.
+func trabajoPagado(ctx context.Context, r nacer.Regla, ruta, dir string) (t nacer.Trabajo, err error) {
+	t = nacer.Trabajo{V: 1, Repasos: map[string]int64{}}
+	red, err := perfil.Leer(ruta)
+	if err != nil {
+		return t, err
+	}
+	desde := r.Desde - red.Contratos.Genesis
+	switch {
+	case !strings.EqualFold(red.Contratos.Liquidador, r.Ensayo):
+		return t, fmt.Errorf("la red de %s no es la de prueba que dicen las reglas: su contrato es %s, y tiene que ser %s", ruta, strings.ToLower(red.Contratos.Liquidador), r.Ensayo)
+	case red.Perfil.Dia != r.Dia || desde < 0 || desde%red.Perfil.Epoca() != 0:
+		return t, fmt.Errorf("las semanas de las reglas no son las de la red de prueba: «dia» tiene que ser %d, y «desde», cuando empieza una de las suyas, como %d", red.Perfil.Dia, red.Contratos.Genesis)
+	}
+	c, err := cadena.Abrir(ctx, red, nil)
+	if err != nil {
+		return t, fmt.Errorf("no puedo leer los contratos de la red de prueba: %w", err)
+	}
+	proxima, err := c.ProximaEpoca(ctx)
+	if err != nil {
+		return t, err
+	}
+	for i, s := range r.Tramos() {
+		e := uint32(desde/red.Perfil.Epoca()) + uint32(i)
+		if e >= proxima {
+			return t, fmt.Errorf("la semana %d de la red de prueba cuenta para el sorteo y todavía no se ha pagado. Lo normal es que esté desde el %s: prueba después", e, fechaCorta(s[1]+33*r.Dia))
+		}
+		texto, x, err := cuentasPagadas(ctx, red, c, e, puestosDe(red), dir)
+		if err != nil {
+			return t, err
+		}
+		de := map[string]int64{}
+		for d, n := range x.LoQueEnseno() {
+			de[sobre.Dir(d)] = n
+		}
+		t.Semanas = append(t.Semanas, de)
+		contarRepasos(texto, t.Repasos)
+	}
+	return t, nil
 }
 
 // --- Los nueve que han aceptado ---

@@ -6,7 +6,7 @@
     {"t": "error", "texto": "…", "grave": true}
     {"t": "aviso", "texto": "…"}      algo que tiene que saber la persona, y que no para nada
 
-Con la fase «esperando», el detalle «turno» es que la mesa aún no le da trabajo por ser nuevo.
+Con la fase «esperando», el detalle «turno» es que la mesa aún no le da trabajo por ser nuevo; «equipos», que la carrera no empieza hasta que haya más; y «mesa», que le pide trabajo y no contesta, o no le da el que tiene.
 `fichas`: las de los aportes que ya cuentan. Si nadie escucha, o escucha despacio, se tira lo que no quepa: contar cómo va no puede frenar el trabajo.
 """
 

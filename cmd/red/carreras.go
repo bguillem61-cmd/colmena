@@ -39,7 +39,7 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 		if s.gestor.faltanPorAbrir() { // lo sabrá en cuanto se abra
 			return asiento.NoSeSabe
 		}
-		return nil
+		return &libro.Ensenaban{} // sin puestos no se comprueban las cuentas pagadas: aquí no es conocido nadie
 	}
 	return carreras.Nueva(carreras.Config{Dir: s.carpetaCarreras(), Local: local, SinMesa: s.sinMesa.Load, Interesa: asiento.Interesa(r, asiento.Conocidas(r, s.puerta.Aspirantes())), Reservada: asiento.Reservada(r),
 		Aspirante: asiento.PesoDe(r, ensenaban), Dia: dia, Cobra: asiento.Cobra(r), HTTP: enlace.NuevoHTTP(local),

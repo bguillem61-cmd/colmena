@@ -86,6 +86,12 @@ func (g *Guarda) ruta(e uint32) string {
 // Leer da las cuentas guardadas de una época; nil si aquí no están.
 func (g *Guarda) Leer(e uint32) ([]byte, error) { return leer(g.ruta(e), e) }
 
+// Sabida dice si aquí se sabe qué pasó con una época: si se pagó, están sus cuentas; y si pasó sin informe, también consta.
+func (g *Guarda) Sabida(e uint32) bool {
+	_, err := os.Stat(g.ruta(e))
+	return err == nil
+}
+
 func leer(ruta string, e uint32) ([]byte, error) {
 	b, err := os.ReadFile(ruta)
 	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {

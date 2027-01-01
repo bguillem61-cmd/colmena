@@ -84,6 +84,12 @@ func (d *dadas) apunta(h http.Handler) http.Handler {
 	})
 }
 
+func (d *dadas) cuantas() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return len(d.veces)
+}
+
 // La red pasa a otra IA y la gente pregunta justo entonces: antes, en ese mismo instante y mientras se abre la nueva, que tarda más de lo que una puerta espera a un equipo
 // que calla. Todas las preguntas se contestan: esperan en las puertas. Antes, el equipo desaparecía mientras la abría, y las que esperaban fallaban.
 func TestPreguntarMientrasCambiaLaIA(t *testing.T) { preguntarMientrasCambia(t, "la abre") }
@@ -179,6 +185,10 @@ func preguntarMientrasCambia(t *testing.T, que string) {
 		})
 	}
 	g.Wait()
+	// Se apuntan después de darlas: con el ordenador muy cargado, la respuesta a la última llega antes que su apunte.
+	for ini := time.Now(); time.Since(ini) < 5*time.Second && d.cuantas() < 20; {
+		time.Sleep(10 * time.Millisecond)
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for id, n := range d.veces {

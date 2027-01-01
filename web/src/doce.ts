@@ -17,6 +17,8 @@ export interface Dicho {
 
 export interface Doce {
   casillas: HTMLElement;
+  /** Una celda por palabra: se enciende al escribirla y se pone en rojo si no existe. Solo dice cuántas van, nunca cuáles. */
+  celdas: HTMLElement;
   mal: HTMLElement;
   palabras(): string[];
   /** Cuántas faltan por escribir. */
@@ -44,6 +46,7 @@ export function doce(alMirar: () => void): Doce {
       const c = campos[i]!;
       marcar(i, false);
       if (/\s/.test(c.value)) repartir(i, trozos(c.value)); // el espacio pasa a la siguiente
+      encender();
     },
     onkeydown: (e: KeyboardEvent) => {
       const escrita = campos[i]!.value !== "";
@@ -54,6 +57,8 @@ export function doce(alMirar: () => void): Doce {
     },
     onchange: alMirar,
   }));
+  const celdas = h("div", { clase: "doce-celdas", "aria-hidden": "true" }, campos.map(() => h("i")));
+  const encender = () => campos.forEach((c, i) => (celdas.children[i]!.className = c.hasAttribute("aria-invalid") ? "mal" : c.value.trim() ? "si" : ""));
   const mal = h("p", { id: "mal-palabras", clase: "nota mal", role: "alert", hidden: true });
   const palabras = () => campos.map((c) => trozos(c.value).join(" "));
   const faltan = () => palabras().filter((w) => !w).length;
@@ -71,14 +76,16 @@ export function doce(alMirar: () => void): Doce {
     campos[desde]!.value = "";
     l.slice(0, CUANTAS - desde).forEach((w, i) => (campos[desde + i]!.value = w));
     (campos.find((c, i) => i >= desde && !c.value) ?? campos[CUANTAS - 1]!).focus();
+    encender();
     alMirar();
   }
 
   return {
     casillas: h("ol", { clase: "casillas" }, campos.map((c, i) => h("li", null, h("span", { "aria-hidden": "true" }, i + 1), c))),
-    mal, palabras, faltan, di,
+    celdas, mal, palabras, faltan, di,
     explica(v, completa = false) {
       campos.forEach((_, i) => marcar(i, v.malas.includes(i + 1)));
+      encender();
       const n = faltan();
       di(v.malas.length === 1 ? r.mala(String(v.malas[0]))
         : v.malas.length ? r.malas(new Intl.ListFormat(t.local, { type: "conjunction" }).format(v.malas.map(String)))
@@ -86,6 +93,9 @@ export function doce(alMirar: () => void): Doce {
         : v.ninguna ? r.ninguna : "");
     },
     foco: () => (campos.find((c) => !c.value || c.hasAttribute("aria-invalid")) ?? campos[0]!).focus(),
-    olvidar: () => campos.forEach((c) => (c.value = "")),
+    olvidar: () => {
+      campos.forEach((c, i) => ((c.value = ""), marcar(i, false)));
+      encender();
+    },
   };
 }

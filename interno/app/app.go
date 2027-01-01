@@ -16,7 +16,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"colmena/interno/cerrojo"
 	"colmena/interno/contestadores"
 	"colmena/interno/ensenar"
 	"colmena/interno/motor"
@@ -60,7 +59,8 @@ type EstadoNodo struct {
 	Puerta    string
 	Turno     *uint64
 	Hoy       EstadoHoy
-	Aviso     string // p. ej. el reloj va mal
+	Siempre   EstadoHoy // lo mismo, desde el primer día en este ordenador
+	Aviso     string    // p. ej. el reloj va mal
 }
 
 // Nodo es el trabajador de la red.
@@ -364,6 +364,8 @@ func (a *App) Correr(ctx context.Context) error {
 	case <-a.ctx.Done():
 	case final = <-fallo:
 	}
+	i.Cierra = true
+	_ = i.escribir(a.cfg.Dir) // quien lo abra desde ahora espera a que acabe
 	quitar()
 	a.salir()
 	a.apagar()
@@ -378,36 +380,6 @@ func (a *App) Correr(ctx context.Context) error {
 		final = nil
 	}
 	return final
-}
-
-// unico impide dos programas con la misma carpeta de datos.
-func (a *App) unico(ctx context.Context) (func(), error) {
-	ruta := filepath.Join(a.cfg.Dir, ficheroCerrojo)
-	for limite := time.Now().Add(30 * time.Second); ; {
-		soltar, ocupado, err := cerrojo.Tomar(ruta)
-		switch {
-		case err == nil:
-			return soltar, nil
-		case !ocupado:
-			return nil, fmt.Errorf("no puedo usar la carpeta de datos %s: %w", a.cfg.Dir, err)
-		case !a.cfg.Esperar || time.Now().After(limite):
-			url, err := avisarAlAbierto(ctx, a.cfg.Dir)
-			if err != nil {
-				return nil, err
-			}
-			if !a.cfg.Oculto && !a.cfg.Mudo {
-				if err := abrirNavegador(url); err != nil {
-					a.cfg.Registro.Printf("Abre esta dirección en tu navegador: %s", url)
-				}
-			}
-			return nil, ErrYaAbierto
-		}
-		select {
-		case <-time.After(300 * time.Millisecond):
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
 }
 
 // escuchar solo en este ordenador: en el puerto normal o en el siguiente libre.

@@ -183,7 +183,7 @@ func (p Paquete) Abrir(k *ecdh.PrivateKey) (map[int]*ecdsa.PrivateKey, error) {
 	return r, nil
 }
 
-// Fichero es lo que guarda la dueña: los paquetes de todos los servidores, juntos.
+// Fichero es lo que se guarda: los paquetes de todos los servidores, juntos.
 type Fichero struct {
 	LeeEsto  []string  `json:"lee_esto"`
 	V        int       `json:"v"`

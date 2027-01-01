@@ -170,6 +170,9 @@ func TestPeticionesQueNoSeDejanContestar(t *testing.T) {
 	if y, err := s.Client().Do(r); err != nil || y.StatusCode != http.StatusOK {
 		t.Error("a otra red no se le contesta: ", err)
 	}
+	for i := 0; i < 100 && quedan() != tope; i++ { // se suelta un instante después de contestar
+		time.Sleep(20 * time.Millisecond)
+	}
 	if n := quedan(); n != tope {
 		t.Error("no se suelta el sitio al acabar: ", n)
 	}

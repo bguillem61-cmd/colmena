@@ -15,6 +15,7 @@ type moneda struct {
 	tope, apertura int64 // cuándo se abre como muy tarde, y lo que dice hoy el contrato
 	pagadas        int64 // semanas
 	sinRed, muda   bool
+	nacida         bool // como nacerá la de verdad, sin nadie puesto de antemano
 }
 
 // poner cambia de caso: una red definitiva en cada estado de su moneda, y las tres clases de red de prueba. Los días son los
@@ -24,6 +25,7 @@ func (l *laboratorio) poner(nombre string) bool {
 		perfil              string
 		lleva, abre, pagada int64
 		sinRed, muda        bool
+		nacida              bool
 	}{
 		"sin_crear":  {perfil: "definitivo", sinRed: true},
 		"sin_pagos":  {perfil: "definitivo", lleva: 12, abre: 353},
@@ -34,13 +36,16 @@ func (l *laboratorio) poner(nombre string) bool {
 		"simulacion": {perfil: "local", lleva: 50, abre: -50, pagada: 2},
 		"prueba":     {perfil: "ensayo-cerrado", lleva: 50, abre: 315, pagada: 2},
 		"caduca":     {perfil: "ensayo-publico", lleva: 50, abre: -50, pagada: 2},
+		// Como nacerá de verdad: los nueve puestos, de un sorteo; nadie puesto de antemano para contestar y nada en manos de la empresa.
+		"nacida":   {perfil: "ensayo-publico", lleva: 90, abre: -50, pagada: 7, nacida: true},
+		"atrasada": {perfil: "ensayo-publico", lleva: 90, abre: -50, pagada: 3, nacida: true},
 	}[nombre]
 	if !ok {
 		return false
 	}
 	p := perfil.Perfiles[c.perfil]
 	ahora := time.Now().Unix()
-	m := moneda{perfil: p, genesis: ahora - c.lleva*p.Dia, pagadas: c.pagada, sinRed: c.sinRed, muda: c.muda}
+	m := moneda{perfil: p, genesis: ahora - c.lleva*p.Dia, pagadas: c.pagada, sinRed: c.sinRed, muda: c.muda, nacida: c.nacida}
 	if m.tope = p.AperturaMaxima(m.genesis); m.tope > 0 {
 		m.apertura = ahora + c.abre*p.Dia
 	}

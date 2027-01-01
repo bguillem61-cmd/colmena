@@ -113,8 +113,13 @@ func contestado(e examenes.Encargo, dice string) string {
 // llega el examen del que ocupa ese lugar en el sorteo a unos servidores, y lo corrigen. hace: cuánto hace.
 func (b *tribunal) llega(lugar int, mejora int64, hace time.Duration, a ...int) {
 	b.t.Helper()
+	b.contesta(lugar, "lo de "+b.orden[lugar], mejora, hace, a...)
+}
+
+func (b *tribunal) contesta(lugar int, dice string, mejora int64, hace time.Duration, a ...int) {
+	b.t.Helper()
 	n := b.orden[lugar]
-	x := append(examenes.Cabeza{Encargo: b.e, Cuenta: cuentaDe(n)}.Linea(), "\n"+contestado(b.e, "lo de "+n)...)
+	x := append(examenes.Cabeza{Encargo: b.e, Cuenta: cuentaDe(n)}.Linea(), "\n"+contestado(b.e, dice)...)
 	f := examenes.Firmado{Cuenta: cuentaDe(n), Sha256: sobre.ID(x)}
 	var err error
 	if f.Firma, err = sobre.FirmarTexto(llaveDe(n), examenes.TextoAFirmar(b.e, f.Sha256)); err != nil {
@@ -399,6 +404,28 @@ func TestUnPuestoMaloNoRetrasaLaNota(t *testing.T) {
 		if r.propone(lugar, false, toca-1) || !r.propone(lugar, false, toca) || r.propone(lugar, true, toca) || !r.propone(lugar, true, toca+3*r.turno) {
 			t.Errorf("en el lugar %d no propone cuando le toca", lugar)
 		}
+	}
+}
+
+// Quien enseña con la misma cartera en dos ordenadores contesta dos veces, y con tarjetas distintas no sale lo mismo. A cada servidor le llega uno, y firma también la nota hecha con el otro, que va dentro de ella. Si exigiera el suyo, una
+// sola cuenta podría dejar la semana sin nota.
+func TestLaMismaCuentaContestaDosVeces(t *testing.T) {
+	b := nuevoTribunal(t, 600)
+	b.contesta(0, "lo que sale en casa", 700, time.Hour, 0)
+	b.contesta(0, "lo que sale en el trabajo", 300, time.Hour, 1)
+	for i := range 2 {
+		b.llega(i+1, 500, time.Hour, 0, 1)
+	}
+	var examen []string
+	for i := range 2 {
+		n, a := b.propone(i, 1-i, b.p.Abre+60, 0, 1, 2)
+		if d := b.dice(1-i, n, a, b.p.Abre+60, false); d != "" {
+			t.Errorf("el servidor %d no firma la nota del %d: %s", 2-i, i+1, d)
+		}
+		examen = append(examen, n.Examen)
+	}
+	if examen[0] == examen[1] {
+		t.Error("la prueba no prueba nada: los dos tenían lo mismo")
 	}
 }
 

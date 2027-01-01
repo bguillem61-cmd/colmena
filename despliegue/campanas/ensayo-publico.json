@@ -1,0 +1,11 @@
+{
+ "v": 1,
+ "nombre": "ensayo público",
+ "tipo": "intentos",
+ "banco": "e968452588709bca3cb060a5b86eb08d184c3406326db2ca917630abe4c7d8c3",
+ "n": 5794,
+ "intentos": 2,
+ "max_fichas": 512,
+ "manifiesto": "d255e88c6405c023043dcf276177f3db09a51e9aab85f1fdbecd8b9f608d1d6c",
+ "desde": 0
+}

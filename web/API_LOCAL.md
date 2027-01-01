@@ -70,6 +70,7 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
   "modelo": {"nombre": "Qwen3.5 4B", "origen": "Alibaba (equipo Qwen)", "licencia": "Apache-2.0", "parche": null, "bytes": 2740937888, "listo": true, "en_disco": 2740937888},
   "equipo": {"clase": "cpu-x64", "motor": "b13368", "fichas_s_mil": 11200, "memoria_bytes": 16000000000, "huecos": 2, "huecos_max": 4},
   "hoy": {"tareas": 12, "repasos": 3, "fichas": 40211, "segundos": 5400},
+  "siempre": {"tareas": 140, "repasos": 22, "fichas": 512000, "segundos": 61200},
   "monedas": {"simbolo": "ENSAYO", "pendientes": "3200000000000000000", "recibidas": "0", "proximo_pago_ms": 1767110400000},
   "red": {"perfil": "ensayo-publico", "aviso": "ENSAYO SIN VALOR: no se puede enviar y deja de funcionar en una fecha fija", "conectado": true, "puerta": "https://…", "turno": 123456},
   "actualizacion": null,
@@ -80,6 +81,8 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
 ```
 
 - `sistema`: `windows`, `mac`, `linux`.
+- `hoy`: lo entregado desde las 00:00 UTC. `siempre`: lo mismo desde el primer día en este ordenador; un programa de antes no lo manda. Lo que se ha
+  enseñado va aparte, en `ensenar.total`.
 - `red.no_cabe`: solo si la IA de la red no puede abrirse en este ordenador; dice por qué, en español. Entonces no se puede ayudar a examinarla, y sí preguntarle por la red.
 - `encendido`: la persona ha pulsado «Empezar» (sigue siendo `true` en pausa). El botón grande depende solo de este campo.
 - `funciones`: lo que este programa sabe hacer de verdad ahora mismo. Posibles: `trabajar` (empezar/parar), `cartera`,
@@ -103,7 +106,7 @@ La web lo pide cada 2 s mientras la ventana se ve. Debe contestar al instante, s
   programa (con nueve, los dos caminos son el mismo); no está si no se sabe. `sha256` es el del paquete para este ordenador.
 - `otra_version`: lo mismo, cuando los puestos y las claves responden de dos distintas. La de los puestos va siempre en `actualizacion`. Se enseñan
   las dos, cada una con su botón: ninguna tapa a la otra.
-- `avisos`: `[{"codigo":"poca_memoria","texto":"frase en español"}]`. Se enseñan tal cual. Dos son de la cartera, y llevan al lado el
+- `avisos`: `[{"codigo":"poca_memoria","texto":"frase en español"}]`. En español se enseñan tal cual; en inglés, la frase de su código (`src/avisos.ts`). Dos son de la cartera, y llevan al lado el
   enlace para recuperarla: `cartera` (no se puede abrir: entonces faltan `trabajar` y `cartera` en `funciones` aunque haya red) y
   `cartera_cambiada` (no es la de antes; no sale si la ha cambiado la persona con `recuperar`). Con `sin_icono` la web no dice que el
   programa sigue junto al reloj. `version_antigua`: las claves del programa piden una versión más alta; se avisa y se sigue trabajando.

@@ -11,7 +11,8 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((l) => Promise.all(l.filter((n) => n.startsWith("pagina-") && n !== NOMBRE).map((n) => caches.delete(n))))
+      // Solo las de antes, que salen por orden. Las que van detrás de esta son de otra más nueva, que se ha guardado mientras esta esperaba su turno.
+      .then((l) => Promise.all(l.slice(0, l.indexOf(NOMBRE)).filter((n) => n.startsWith("pagina-")).map((n) => caches.delete(n))))
       .then(() => self.clients.claim()),
   );
 });
@@ -26,13 +27,16 @@ self.addEventListener("fetch", (e) => {
   if (/^(v1|local|a[1-9])\//.test(ruta)) return;
   const inicio = r.mode === "navigate" || ruta === "" || ruta === "index.html";
   if (inicio && ruta !== "" && ruta !== "index.html") return; // un instalador u otro fichero suelto
-  if (ruta.startsWith("assets/")) {
+  // Si cambia uno de estos ficheros cambia la versión, y se guardan todos otra vez: salen de la copia sin pasar por la red. Si no, con un servidor que
+  // acepta y no contesta, las letras y los dibujos esperaban lo suyo teniéndolos ya aquí.
+  const guardado = LISTA.includes(`./${ruta}`);
+  if (ruta.startsWith("assets/") || (guardado && !inicio && !ruta.endsWith(".json"))) {
     e.respondWith(caches.match(r).then((c) => c || fetch(r)));
     return;
   }
-  // Primero la red, para tener siempre lo último; si no contesta, la copia.
+  // Lo demás, primero de la red, para tener siempre lo último; si no contesta, la copia.
   const clave = inicio ? "./" : r;
-  if (!inicio && !LISTA.includes(`./${ruta}`)) return;
+  if (!inicio && !guardado) return;
   e.respondWith(
     (async () => {
       const copia = await caches.match(clave, { cacheName: NOMBRE });

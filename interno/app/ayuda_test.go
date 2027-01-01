@@ -210,8 +210,8 @@ type montaje struct {
 
 func quieto() Senales { return Senales{Uso: UsoConocido, Inactivo: time.Hour, Energia: Enchufado} }
 
-// montar arranca el programa entero con piezas de mentira y entra en su página como un navegador.
-func montar(t *testing.T, dir string, cambiar func(*Config, *montaje)) *montaje {
+// preparar deja el programa entero, con piezas de mentira, a falta de abrirlo.
+func preparar(t *testing.T, dir string, cambiar func(*Config, *montaje)) *montaje {
 	t.Helper()
 	m := &montaje{t: t, dir: dir, sen: &atomic.Pointer[Senales]{}, fin: make(chan error, 1)}
 	s := quieto()
@@ -238,9 +238,16 @@ func montar(t *testing.T, dir string, cambiar func(*Config, *montaje)) *montaje 
 		t.Fatal(err)
 	}
 	m.a = a
+	return m
+}
+
+// montar abre ese programa y entra en su página como un navegador.
+func montar(t *testing.T, dir string, cambiar func(*Config, *montaje)) *montaje {
+	t.Helper()
+	m := preparar(t, dir, cambiar)
 	ctx, stop := context.WithCancel(context.Background())
 	m.stop = stop
-	go func() { m.fin <- a.Correr(ctx) }()
+	go func() { m.fin <- m.a.Correr(ctx) }()
 	t.Cleanup(m.cerrar)
 	cx, soltar := context.WithTimeout(context.Background(), 10*time.Second)
 	defer soltar()

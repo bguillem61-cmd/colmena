@@ -1,9 +1,10 @@
 // Quien sirve la página no puede leer las preguntas cambiando solo /v1/red: la página lleva la red dentro, lo
 // ve y no pregunta. Y si el servidor no es del proyecto, se sabe quién lo lleva antes de la primera pregunta.
 import assert from "node:assert/strict";
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import { after, before, test } from "node:test";
 import { aB64 } from "../src/red/bytes.ts";
+import { sha256Hex, deTexto } from "../src/red/bytes.ts";
 import { nuevaClaveDePrueba } from "../src/red/cifrado.ts";
 
 const buena = aB64((await nuevaClaveDePrueba()).publica);
@@ -14,6 +15,7 @@ let dentro: unknown = null; // lo que la página publicada lleva escrito
 let dice: unknown = null; // lo que contesta /v1/red; null = no es una puerta
 let modelo: unknown; // el que dice /v1/red que se usa hoy
 let responsable: unknown = "";
+let cuelga = false; // acepta y no contesta
 const pedidas: string[] = [];
 
 const red = (cambia: (r: any) => void = () => {}) => {
@@ -30,6 +32,7 @@ const red = (cambia: (r: any) => void = () => {}) => {
 before(async () => {
   srv = createServer((q, r) => {
     pedidas.push(q.url!);
+    if (cuelga) return;
     const da = (v: unknown) => void r.writeHead(v ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(v ?? { error: "no_esta" }));
     if (q.url === "/v1/red") return da(dice && { red: dice, modelo, ahora_ms: Date.now() });
     if (/^\/(otra\/)?v1\/estado$/.test(q.url!)) return da(dice && { puerta: { dir: "0xproyecto", responsable } });
@@ -123,4 +126,76 @@ test("si la red de dentro está mal escrita, no se usa otra sin avisar", async (
   dentro = { roto: true };
   dice = red();
   assert.equal(await mirar(), null);
+});
+
+test("una puerta colgada no deja esperando: ni para saber qué IA contesta, ni al refrescar cada cinco minutos", async () => {
+  const { directorio, modeloDe } = await import("../src/red/directorio.ts");
+  const ficha = JSON.stringify({ modelo: { nombre: "La de hoy", creador: "X", licencia: "MIT" } });
+  const sha = await sha256Hex(deTexto(ficha));
+  const abre = (f: (u: string) => string | null) => new Promise<[Server, string]>((bien) => {
+    const s = createServer((q, r) => void ((x) => x !== null && r.end(x))(f(q.url!))).listen(0, "127.0.0.1", () => bien([s, `http://127.0.0.1:${(s.address() as any).port}`]));
+  });
+  const [mala, colgada] = await abre(() => null);
+  const [otra, sana] = await abre((u) => (u === "/v1/red" ? JSON.stringify({ red: dentro, modelo: sha }) : u.endsWith(sha) ? ficha : "{}"));
+  dice = null; // la página está en un alojamiento corriente
+  dentro = red((r) => (r.puertas = [colgada, sana]));
+  const ahora = Date.now;
+  const mide = async <T>(p: Promise<T>) => ((t0) => p.then((x) => [x, performance.now() - t0] as const))(performance.now());
+  try {
+    for (let i = 0; i < 5; i++) { // van al azar: alguna vez la colgada es la primera
+      const [d, ms] = await mide(directorio(true));
+      assert.equal(d!.modelo, sha);
+      assert.ok(ms < 1500, `tarda ${ms} ms`);
+    }
+    const [m, ms] = await mide(modeloDe(sha, [colgada, sana]));
+    assert.equal(m?.nombre, "La de hoy");
+    assert.ok(ms < 1500, `tarda ${ms} ms`);
+    // Seis minutos después hay que volver a mirar, y ahora el servidor de la página calla: mientras, vale lo de antes.
+    cuelga = true;
+    Date.now = () => ahora() + 6 * 60_000;
+    const [d, otroMs] = await mide(directorio());
+    assert.equal(d!.modelo, sha);
+    assert.ok(otroMs < 100, `tarda ${otroMs} ms`);
+  } finally {
+    cuelga = false;
+    Date.now = ahora;
+    for (const s of [mala, otra]) s.closeAllConnections(), s.close();
+  }
+});
+
+test("no llegar a nadie no es que no haya red: solo se dice que no la hay si lo dicen todos", async () => {
+  const { noHayRed } = await import("../src/red/directorio.ts");
+  const baseURI = (globalThis as any).document.baseURI;
+  let contesta: (r: ServerResponse) => unknown = () => {};
+  let fijas: string[] = [];
+  const s = createServer((q, r) => (q.url === "/config.json" ? r.end(JSON.stringify({ puertas: fijas })) : contesta(r)));
+  await new Promise<void>((bien) => s.listen(0, "127.0.0.1", bien));
+  const suya = `http://127.0.0.1:${(s.address() as any).port}`;
+  (globalThis as any).document.baseURI = `${suya}/`;
+  const pide = globalThis.fetch;
+  globalThis.fetch = (u, o) => pide(new URL(String(u), suya), o); // como en un navegador: «config.json» es de esta página
+  dentro = null;
+  const con = (estado: number, cuerpo: string) => (r: ServerResponse) => r.writeHead(estado).end(cuerpo);
+  try {
+    for (const [que, f, hay, otras = []] of [
+      ["el servidor dice que ahí no hay red", con(404, '{"error":"sin_red"}'), true],
+      ["un alojamiento corriente", con(404, "<h1>No está</h1>"), true],
+      ["uno que enseña la portada en cualquier dirección", con(200, "<!doctype html><p>hola"), true],
+      ["uno que no deja mirar", con(403, "<Error>AccessDenied</Error>"), true],
+      ["se corta la conexión", (r: ServerResponse) => r.destroy(), false],
+      ["le pasa algo", con(503, "no"), false],
+      ["está hasta arriba", con(429, "{}"), false],
+      ["ahí no, pero la página trae un servidor al que no se llega", con(404, "{}"), false, ["http://127.0.0.1:9"]],
+      ["y otra vez nada", con(404, "{}"), true],
+    ] as [string, typeof contesta, boolean, string[]?][]) {
+      [contesta, fijas] = [f, otras];
+      assert.equal(await mirar(), null, que);
+      assert.equal(noHayRed(), hay, que);
+    }
+  } finally {
+    (globalThis as any).document.baseURI = baseURI;
+    globalThis.fetch = pide;
+    s.closeAllConnections();
+    s.close();
+  }
 });

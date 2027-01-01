@@ -51,18 +51,23 @@ func (s *Seguidor) anunciadas(ctx context.Context) ([]string, error) {
 		if [12]byte(x.Clave[:12]) != [12]byte{} {
 			continue
 		}
-		u := "https://" + x.Dominio
-		if p, es := strings.CutSuffix(x.Dominio, ".127-0-0-1.local"); es && s.local {
-			u = "http://127.0.0.1:" + strings.TrimPrefix(p, "p")
-		} else if m := dePrueba.FindStringSubmatch(x.Dominio); m != nil && s.local {
-			u = "http://" + m[2] + ":" + m[1]
-		}
-		if u, err := enlace.LimpiarPuerta(u, s.local); err == nil && x.Dominio != "" {
+		if u, err := PorDonde(x.Dominio, s.local); err == nil && x.Dominio != "" {
 			r = append(r, u)
 		}
 	}
 	slices.Sort(r)
 	return slices.Compact(r), nil
+}
+
+// PorDonde es la dirección por la que se entra en una puerta apuntada con ese nombre.
+func PorDonde(dominio string, local bool) (string, error) {
+	u := "https://" + dominio
+	if p, es := strings.CutSuffix(dominio, ".127-0-0-1.local"); es && local {
+		u = "http://127.0.0.1:" + strings.TrimPrefix(p, "p")
+	} else if m := dePrueba.FindStringSubmatch(dominio); m != nil && local {
+		u = "http://" + m[2] + ":" + m[1]
+	}
+	return enlace.LimpiarPuerta(u, local)
 }
 
 // PuertasAnunciadas busca, entre las del Registro, unas cuantas que saluden con su firma y su nombre, a ser posible de servidores distintos

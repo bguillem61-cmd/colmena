@@ -10,9 +10,9 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import tempfile
 import time
-from pathlib import Path
+
+from comun import de_paso
 
 from .escribir import Peticion, en_bucle
 
@@ -29,7 +29,7 @@ class Escritor:
     def __init__(self, base, man: dict, *, filas=192, max_fichas=2048, largo=4096, memoria_gb=15.0, objetivos="todo", r=16, motor=None, **opciones):
         self.man, self.max_fichas, self.filas, self.fin, self.r = man, max_fichas, filas, set(man["fin"]), r
         self.leidas = self.escritas = 0
-        self.carpeta = Path(tempfile.mkdtemp(prefix="anadido-", dir="/dev/shm" if Path("/dev/shm").is_dir() else None))
+        self.carpeta = de_paso.carpeta("anadido-", de_paso.memoria(300 << 20))  # guarda el de antes: con la IA grande, unos 160 MB
         self.peticion_lora, self.numero, self.dormido = None, 0, False
         os.environ["ENJAMBRE_AZAR"] = json.dumps({"muestreo": man["muestreo"], "prohibidas": man.get("prohibidas") or []})
         if motor is None:
@@ -102,7 +102,7 @@ class Escritor:
         return {"f": f, "x": "bucle" if motivo == "repetition" or en_bucle(f) else "largo"}
 
     def cerrar(self) -> None:
-        shutil.rmtree(self.carpeta, ignore_errors=True)
+        de_paso.quitar(self.carpeta)
 
 
 def medir(e: Escritor, peticiones: list[Peticion]) -> dict:

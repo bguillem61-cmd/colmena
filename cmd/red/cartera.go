@@ -58,7 +58,7 @@ type opCartera struct {
 
 func correrCartera(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "ayuda" {
-		fmt.Print(ayudaCartera)
+		fmt.Print(conMiOrden(ayudaCartera))
 		if len(args) == 0 {
 			return malUso("falta decir qué quieres hacer")
 		}
@@ -188,7 +188,7 @@ func carteraCrear(_ context.Context, o opCartera, args []string) error {
 	if *rec {
 		fmt.Println("Si el programa está abierto, ciérralo del todo y ábrelo otra vez para que use esta cartera.\nTus monedas se ven ahí cuando pulses «Empezar» y aceptes el aviso.")
 	} else {
-		fmt.Printf("Apunta en papel tus 12 palabras: son la única forma de recuperarla si este ordenador se rompe.\nPara verlas: %s cartera exportar\n", miOrden())
+		fmt.Printf("Apunta en papel tus 12 palabras: son la única forma de recuperarla si este ordenador se rompe.\nPara verlas: %s\n", ordenPara(filepath.Dir(ruta), "cartera", "exportar"))
 	}
 	return nil
 }

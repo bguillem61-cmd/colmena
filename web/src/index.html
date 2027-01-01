@@ -6,6 +6,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>{{NOMBRE}} · {{LEMA}}</title>
 <meta name="description" content="{{LEMA}}. Pregunta en español desde el móvil o ayuda con tu ordenador. Proyecto de código abierto, en su primera versión.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{TITULO}}">
+<meta property="og:description" content="{{LEMA}}. Código abierto, en su primera versión.">
+<meta property="og:image" content="tarjeta.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#eff3fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#010513" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
@@ -26,6 +33,11 @@
 <header id="cabeza" class="cabeza"><div><a class="logo" href="#/">{{NOMBRE}}</a></div></header>
 <div id="franja" class="franja" role="status" hidden></div>
 <main id="contenido" tabindex="-1">
+<div class="cargando-pagina">
+<p>Cargando… Si no sale nada en unos segundos, recarga la página. Hace falta un navegador de 2021 o posterior.</p>
+<p lang="en">Loading… If nothing appears in a few seconds, reload the page. You need a browser from 2021 or later.</p>
+<p id="recargar" hidden><button type="button" class="boton principal">Recargar · Reload</button></p>
+</div>
 <noscript>
 <h1>{{NOMBRE}}</h1>
 <p>{{LEMA}}.</p>

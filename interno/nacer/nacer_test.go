@@ -325,6 +325,43 @@ func TestLasReglasDeUnaRedPublica(t *testing.T) {
 	}
 }
 
+// El trabajo puede salir de una red de prueba en la que cada día de verdad es una semana. Ni con semanas más cortas, ni con un azar que salga antes de que se pague la última y la lista esté un día a la vista.
+func TestLasReglasQueSalenDeUnEnsayo(t *testing.T) {
+	const dia = 12342
+	leer := func(f func(*Regla)) (Regla, error) {
+		r := Regla{V: 1, Perfil: "definitivo", Desde: hora, Corte: hora + 14*7*dia, Dia: dia, Semanas: 7, Azar: "drand", Ensayo: "0x" + strings.Repeat("1A", 20), Espera: 6 * 86400}
+		f(&r)
+		b, _ := json.Marshal(r)
+		return LeerRegla(b)
+	}
+	r, err := leer(func(*Regla) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Tramos()) != 14 || r.Tramos()[13] != [2]int64{hora + 13*7*dia, r.Corte} {
+		t.Errorf("no son catorce semanas de un día: %v", r.Tramos())
+	}
+	if sale := azar.Instante(r.Ronda()); sale < r.Corte+6*86400 || sale > r.Corte+6*86400+6 {
+		t.Errorf("el azar sale %d segundos después del cierre", sale-r.Corte)
+	}
+	if r.Ensayo != "0x"+strings.Repeat("1a", 20) {
+		t.Error("el contrato no está escrito como los demás:", r.Ensayo)
+	}
+	for que, f := range map[string]func(*Regla){
+		"semanas de tres horas":                 func(r *Regla) { r.Dia = 1800 },
+		"dos semanas":                           func(r *Regla) { r.Semanas = 2 },
+		"el azar antes de que se pague":         func(r *Regla) { r.Espera = 33 * dia },
+		"la lista a la vista menos de un día":   func(r *Regla) { r.Espera = 34*dia + 80000 },
+		"sin decir cuánto se espera":            func(r *Regla) { r.Espera = 0 },
+		"una red que no es un contrato":         func(r *Regla) { r.Ensayo = "la de prueba" },
+		"ni red de prueba ni carreras de nadie": func(r *Regla) { r.Ensayo = "" },
+	} {
+		if _, err := leer(f); err == nil {
+			t.Errorf("valen unas reglas con: %s", que)
+		}
+	}
+}
+
 // La suerte es proporcional al trabajo, y repartirse en muchas cuentas no da más.
 func TestLaSuerteEsProporcional(t *testing.T) {
 	cuenta := func(i int) string { return fmt.Sprintf("0x%040x", i+1) }

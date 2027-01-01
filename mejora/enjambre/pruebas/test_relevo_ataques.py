@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import urllib.request
+from collections import Counter
 from types import SimpleNamespace
 
 import numpy as np
@@ -577,7 +578,9 @@ class Niega(rl.MesaRelevo):
 @pytest.mark.parametrize("que", ["tarde", "sin trabajo"])
 def test_la_que_manda_no_puede_dejar_fuera_a_nadie(sitio, que):  # noqa: F811
     """Fallo 8."""
-    a, b, c, es = tramposa(sitio, Niega, relevo={"calla": 3.0, "turno": 2.0})
+    # Lo que la mesa dice que llega tarde sirve de prueba hasta que caduca de verdad. Con seis pasos de medio segundo eran 3 segundos, y las quejas se leen cada segundo y medio: el 31 de diciembre de 2026, en GitHub, a dos de
+    # los cuatro no les dio tiempo, y con dos votos, que son la mitad justa, no se cambia de mesa. En una carrera son tres pasos de un cuarto de hora, 45 minutos, y las quejas se leen cada 15 segundos.
+    a, b, c, es = tramposa(sitio, Niega, atraso=40 if que == "tarde" else 6, relevo={"calla": 3.0, "turno": 2.0})
     v = es[2]
     a.mesa.a_quien, a.mesa.que = v.cuenta.dir, que
     hasta(lambda: a.mesa.paso >= 5, "unos pasos")
@@ -587,6 +590,39 @@ def test_la_que_manda_no_puede_dejar_fuera_a_nadie(sitio, que):  # noqa: F811
     desde = b.mesa.cad.paso
     pasos = lambda: {e.c["paso"] for e in b.mesa.cad.es if e.tipo == "paso" for x in e.c["aportes"] if x["cuenta"] == v.cuenta.dir and e.c["paso"] >= desde}
     hasta(lambda: len(pasos()) >= 6, "que lo suyo vuelva a entrar", 40)
+
+
+@pytest.mark.parametrize("llega", [0, 2])
+def test_una_queja_se_da_por_mirada_cuando_llega_su_prueba(monkeypatch, llega):
+    """Si se corta, se pide otra vez. Y una mesa que dice guardar algo y no lo da nunca no ocupa la cola: cada intento cuenta en los tres de su clase, y no se le pide más hasta otro rato de la carrera. Lo de quien trabaja
+    va aparte, y pasa delante."""
+    pedidas, algo = [], pq.sobre({"ruta": "/aporte", "f": "0x"}, b"lo que no le admiten")
+
+    def hablar(url, *_, **_k):
+        if url not in ("http://suya", "http://mala"):  # un hilo que queda de otra prueba
+            raise ConnectionError("aquí no hay nadie")
+        pedidas.append(url)
+        if url == "http://suya" and pedidas.count(url) == llega:
+            return algo
+        raise ConnectionError("se ha cortado")
+    monkeypatch.setattr(me, "hablar", hablar)
+    monkeypatch.setattr(ec.threading, "Thread", lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args)))
+    k, nadie = cu.Cuenta.nueva(), cu.Cuenta.nueva()
+    g = object.__new__(ec.Guia)
+    g.__dict__.update(cad=SimpleNamespace(mandato=0, paso=3, pesos=lambda: {k.dir: 5}), a={"segundos": 0.0}, r={"ventana": 30}, conf={"id": "c", "ajustes": {"respuestas": 1, "max_fichas": 8, "huecos": 4}, "formas": {}}, desde="", fio=set(),
+                      trayendo=False, traidos=[], probados=((-1, -1), []), veces=Counter(), miradas=set(), fallidos={}, recados=None,
+                      quejas={"q1": (nadie.dir, {"niega": "aa"}, "http://mala", "http://mala"), "q2": (k.dir, {"niega": cu.sha(b"lo que no le admiten")}, "http://suya", k.dir)})
+    monkeypatch.setattr(rl, "cabe", lambda _c: 1000)
+    g.recados = SimpleNamespace(dejar=lambda *x: dejados.append(x[1:]))
+    dejados = []
+    for _ in range(20):
+        g._probar_recados()
+    assert pedidas[0] == "http://suya" and Counter(pedidas) == {"http://suya": llega or 3, "http://mala": 3}
+    assert g.miradas == ({"q2"} if llega else set()) and dejados == ([("/aporte", "0x", b"lo que no le admiten")] if llega else [])
+    g.cad.paso = 31  # ha pasado un rato
+    for _ in range(20):
+        g._probar_recados()
+    assert Counter(pedidas) == {"http://suya": llega or 6, "http://mala": 6}
 
 
 def test_dos_aportes_no_pueden_llamarse_igual(tmp_path):
@@ -863,7 +899,8 @@ def test_una_mesa_encendida_no_deja_el_mando_a_una_minoria(sitio):  # noqa: F811
 
 def test_una_mesa_relevada_no_se_queda_metiendo_lo_que_le_dieron_antes(tmp_path):
     """Le dan sus repasos, después votan todos a otra, y ella los mete en los pasos siguientes. Un repaso no lleva hora: si contara la del apunte que lo trae, parecería que siguen con ella."""
-    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"espera_larga": 60.0, "nuevas": 99, "desde": 0})
+    # Se repasa todo: con el sorteo de siempre, 4 de cada 150 veces solo tocaba repasar a uno, y la prueba caía por la suerte de sus cuentas.
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, repasar=1.0, relevo={"espera_larga": 60.0, "nuevas": 99, "desde": 0})
     conf = json.loads((carpeta / "mesa.json").read_text())
     k = [cu.Cuenta.nueva() for _ in range(3)]  # con tres, lo repasan siempre al menos dos distintos: más de la mitad del trabajo
     tronco, p, _ = cadena_a_mano(conf, mesa)
@@ -1206,6 +1243,9 @@ def test_lo_hecho_con_el_anadido_de_otra_rama_no_se_admite(sitio, tmp_path):  # 
     hasta(lambda: l.guia.con_historia() and a.mesa.paso >= 4, "que tenga historia", 40)
     e.e.parar.set()
     e.join(20)
+    # De un paso en el que ya no esté: si la mesa se retrasó en el último, se cogió él los huecos que le tocan, y a esto le contesta que ya están hechos. Pasó en GitHub el 1 de enero de 2027.
+    ultimo = a.mesa.cad.paso
+    hasta(lambda: a.mesa.cad.paso > ultimo, "otro paso")
     p, cad = a.mesa.cad.paso, a.mesa.cad
     js = list(ca.propios(cad.carrera, k.dir, p))[:2]
 
@@ -1315,14 +1355,16 @@ def test_un_barrio_entero_detras_de_una_misma_direccion(sitio):  # noqa: F811
 
 
 def test_a_quien_espera_turno_se_le_dice_y_no_pregunta_cada_segundo():
-    """Ponía «me pongo al día con los demás» durante toda la cola, y cada uno preguntaba cada segundo y medio: con cien esperando, la mesa gastaba en decir que no medio procesador."""
+    """Ponía «me pongo al día con los demás» durante toda la cola, y cada uno preguntaba cada segundo y medio: con cien esperando, la mesa gastaba en decir que no medio procesador. Y que espere es contestar: no es
+    una mesa que no da trabajo, aunque lleve así mucho rato."""
     fases, esperas = [], []
     cad = SimpleNamespace(solo_repasos=False, fin=False, manda="m", es=[1])
 
     def pedir(*_, **__):
         raise eq.Rechazado(429, "espera tu turno")
     x = SimpleNamespace(guia=SimpleNamespace(repaso=lambda: None, cad=cad, tramposas=set(), con_historia=lambda: False), pedir=pedir, _reparto=dict, _propios=lambda n: None, conf={"ajustes": {"segundos": 900.0}},
-                        estado=SimpleNamespace(fase=lambda *a: fases.append(a)), parar=SimpleNamespace(wait=esperas.append))
+                        estado=SimpleNamespace(fase=lambda *a: fases.append(a)), parar=SimpleNamespace(wait=esperas.append), sin_trabajo=-1000.0)
+    x._me_da = lambda si: ec.LineaCuenta._me_da(x, si)
     with pytest.raises(eq.Rechazado):
         ec.LineaCuenta._huecos(x, 3)
     assert fases == [("esperando", "turno")] and esperas == [15.0] and x.guia.en_cola

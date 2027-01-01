@@ -39,8 +39,9 @@ function deTexto(t: string): string {
   let s = t.replace(/\$\$([\s\S]{1,3000}?)\$\$/g, (_, f: string) => legible(f)).replace(/\\\[([\s\S]{1,3000}?)\\\]/g, (_, f: string) => legible(f)).replace(/\\\(([\s\S]{1,1000}?)\\\)/g, (_, f: string) => legible(f));
   // Mientras escribe, la última puede estar a medias.
   s = s.replace(/(?:\$\$|\\\[)((?:(?!\n\s*\n)[\s\S]){0,3000})$/, (_, f: string) => legible(f));
-  s = s.replace(/(?<![$\\])\$(?![\s$])([^$\n]{1,400}?)(?<![\s\\])\$(?!\$)/g, (todo, f: string) => (/\\[a-zA-Z]/.test(f) ? legible(f) : todo)); // con una orden de LaTeX dentro no puede ser dinero
-  return s.replace(/(?<![\p{L}\p{N}$\\])\$(?![\s$])([^$\n]{1,400}?)(?<![\s\\])\$(?![\p{L}\p{N}$])/gu, (todo, f: string) => (pareceCuenta(f) ? legible(f) : todo));
+  // Entre dos «$» sueltos. Lo que va delante se recoge y se devuelve: buscar hacia atrás no lo entiende Safari hasta la 16.4, y la respuesta se quedaría a medias.
+  s = s.replace(/(^|[^$\\])\$(?![\s$])([^$\n]{0,399}?[^\s\\$])\$(?!\$)/g, (todo, antes: string, f: string) => (/\\[a-zA-Z]/.test(f) ? antes + legible(f) : todo)); // con una orden de LaTeX dentro no puede ser dinero
+  return s.replace(/(^|[^\p{L}\p{N}$\\])\$(?![\s$])([^$\n]{0,399}?[^\s\\$])\$(?![\p{L}\p{N}$])/gu, (todo, antes: string, f: string) => (pareceCuenta(f) ? antes + legible(f) : todo));
 }
 
 /** Pasa a texto corriente las cuentas de una respuesta. Lo que va como código no se toca. */

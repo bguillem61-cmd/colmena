@@ -49,8 +49,9 @@ type Aspirante struct {
 
 // Pide es lo que hace falta para enseñarle, en GB.
 type Pide struct {
-	Tarjeta int `json:"tarjeta_gb"`
-	Memoria int `json:"memoria_gb"`
+	Tarjeta int   `json:"tarjeta_gb"`
+	Memoria int   `json:"memoria_gb"`
+	Modelo  int64 `json:"-"` // bytes de su modelo, para saber cuánto disco hace falta. No va en el fichero: lo dice su manifiesto. 0 = no se sabe
 }
 
 // Fichero son los bytes exactos: solo hay una forma de escribir cada una.
@@ -181,6 +182,7 @@ func Leer(b []byte) (Aspirante, error) {
 			return mal("lo que practica: la tarea %.40q", k)
 		}
 	}
+	a.Pide.Modelo = m.Modelo.Bytes
 	return a, nil
 }
 

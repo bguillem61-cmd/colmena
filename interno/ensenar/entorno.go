@@ -551,7 +551,7 @@ func Borrar(datos string, conModelo bool) (int64, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return 0, err
 	}
-	antes := Ocupa(datos)
+	antes := SeBorra(datos, true)
 	var fallos []error
 	l, _ := os.ReadDir(Carpeta(datos))
 	for _, x := range l {
@@ -573,5 +573,5 @@ func Borrar(datos string, conModelo bool) (int64, error) {
 			fallos = append(fallos, os.Remove(f))
 		}
 	}
-	return antes - Ocupa(datos), errors.Join(fallos...)
+	return antes - SeBorra(datos, true), errors.Join(fallos...)
 }

@@ -81,6 +81,10 @@
     },
     {
       "clase": "falta",
+      "resumen": {
+        "es": "Falta la principal: que la use gente que no se conoce.",
+        "en": "The main one is missing: people who do not know each other using it."
+      },
       "puntos": [
         {
           "es": "Que alguien de fuera revise los contratos y el programa.",
@@ -107,6 +111,10 @@
         "es": "Los 9 puestos que aprueban las cuentas",
         "en": "The 9 seats that approve the accounts"
       },
+      "nace": {
+        "es": "Serán de nueve personas que no son la empresa. Salen de un sorteo público entre quienes ya hayan enseñado a la IA y tengan un servidor encendido.",
+        "en": "They will belong to nine people who are not the company. They come from a public draw among those who have already taught the AI and have a server running."
+      },
       "hoy": {
         "es": "Los 9 son nuestros.",
         "en": "All 9 are ours."
@@ -121,6 +129,10 @@
       "parte": {
         "es": "La copia de las llaves de esos puestos",
         "en": "The copy of the keys to those seats"
+      },
+      "nace": {
+        "es": "No habrá ninguna. Cada llave la tendrá solo su dueño. Si la pierde, ese puesto se queda callado.",
+        "en": "There will be none. Only its owner will have each key. If they lose it, that seat falls silent."
       },
       "hoy": {
         "es": "Existe una, cifrada, por si se pierden servidores. La guarda una persona de la empresa y solo la abren sus 12 palabras.",
@@ -141,6 +153,10 @@
         "es": "El árbitro, que decide los trabajos dudosos",
         "en": "The referee, who decides on doubtful work"
       },
+      "nace": {
+        "es": "No habrá ninguno. Unos ordenadores repasan el trabajo de otros, por sorteo.",
+        "en": "There will be none. Some computers check the work of others, by draw."
+      },
       "hoy": {
         "es": "Es un ordenador nuestro. Repite una parte del trabajo y lo que alguien pone en duda. Lo que da por falso no se paga.",
         "en": "It is a computer of ours. It repeats part of the work and anything someone questions. Work it finds false is not paid."
@@ -159,6 +175,10 @@
       "parte": {
         "es": "Desde cuándo se puede enviar la moneda",
         "en": "From when the coin can be sent"
+      },
+      "nace": {
+        "es": "La empresa podrá adelantar la fecha una sola vez, avisando 7 días antes. Si no hace nada, se abre sola un año después de empezar.",
+        "en": "The company will be able to bring the date forward only once, with 7 days of notice. If it does nothing, the coin opens by itself one year after the start."
       },
       "hoy": {
         "es": "La empresa puede adelantar la fecha una sola vez, avisando 7 días antes. No puede retrasarla ni volver a cerrar la moneda.",
@@ -179,6 +199,10 @@
         "es": "El fondo común",
         "en": "The common fund"
       },
+      "nace": {
+        "es": "Lo decidirán los mismos 9 puestos. Cada uso se anuncia 7 días antes, y 3 pueden pararlo.",
+        "en": "The same 9 seats will decide. Each use is announced 7 days before, and 3 of them can stop it."
+      },
       "hoy": {
         "es": "Lo deciden los mismos 9 puestos. Cada uso se anuncia 7 días antes. Mientras la moneda esté cerrada, no puede pagar a nadie.",
         "en": "The same 9 seats decide. Each use is announced 7 days before. While the coin is closed, it cannot pay anyone."
@@ -194,6 +218,10 @@
       "parte": {
         "es": "Los servidores de entrada",
         "en": "The entry servers"
+      },
+      "nace": {
+        "es": "Serán de quien los lleve: los 9 puestos y quien quiera montar otro. El que te enseña esta página podría cambiarla y leer tus preguntas.",
+        "en": "They will belong to whoever runs them: the 9 seats and anyone who sets up another. The one that shows you this page could change it and read your questions."
       },
       "hoy": {
         "es": "Los que ves arriba son nuestros. Cualquiera puede montar otro. El que te enseña esta página podría cambiarla y leer tus preguntas.",
@@ -213,6 +241,10 @@
       "parte": {
         "es": "Los ordenadores que contestan en esta página",
         "en": "The computers that answer on this page"
+      },
+      "nace": {
+        "es": "Ninguno estará puesto a dedo. Cualquiera podrá ofrecer el suyo sin pedir permiso, y eliges tú.",
+        "en": "None will be handpicked. Anyone will be able to offer theirs without asking permission, and you choose."
       },
       "hoy": {
         "es": "Los que trae la página son nuestros. Cualquiera puede ofrecer el suyo sin pedirnos permiso, y eliges tú. Antes de tu primera pregunta a cada uno te decimos quién responde de él y en qué país está.",
@@ -234,6 +266,10 @@
         "es": "Enseñar a la IA",
         "en": "Teaching the AI"
       },
+      "nace": {
+        "es": "Podrá hacerlo cualquiera que tenga la tarjeta gráfica que hace falta. Lo aprendido se junta en mesas: las ponen los 9 puestos y quien quiera.",
+        "en": "Anyone with the graphics card it takes will be able to do it. What is learned is put together in hubs: the 9 seats run them, and so can anyone."
+      },
       "hoy": {
         "es": "Puede hacerlo cualquiera que tenga la tarjeta gráfica que hace falta. Lo que sabe hoy se lo enseñaron cuatro ordenadores que alquilamos. La mesa que junta lo aprendido es nuestra. Cualquiera puede poner otra.",
         "en": "Anyone with the graphics card it takes can do it. What it knows today was taught by four computers that we rented. The hub that puts together what is learned is ours. Anyone can run another."
@@ -253,6 +289,10 @@
         "es": "La nota que dice si la IA ha mejorado",
         "en": "The mark that says whether the AI has improved"
       },
+      "nace": {
+        "es": "La pondrá la propia red. Un sorteo elige a tres de los ordenadores que enseñan, y vale la nota del medio. La aprueban 6 de los 9 puestos, con 7 días de aviso.",
+        "en": "The network will set it by itself. Three of the computers that teach are drawn by lot, and the middle mark counts. 6 of the 9 seats approve it, with 7 days of notice."
+      },
       "hoy": {
         "es": "La pone la propia red. Un sorteo elige a tres de los ordenadores que enseñan, y vale la nota del medio. La aprueban 6 de los 9 puestos, con 7 días de aviso. Antes de firmar, cada uno vuelve a corregir las respuestas publicadas.",
         "en": "The network sets it by itself. Three of the computers that teach are drawn by lot, and the middle mark counts. 6 of the 9 seats approve it, with 7 days of notice. Before signing, each one marks the published answers again."
@@ -266,8 +306,32 @@
     },
     {
       "parte": {
+        "es": "Qué IA contesta a todos",
+        "en": "Which AI answers everyone"
+      },
+      "nace": {
+        "es": "La elegirá un examen. Cualquiera podrá presentar otra. Si supera con claridad a la que contesta, los puestos la ponen en su sitio, con 7 días de aviso.",
+        "en": "An exam will choose it. Anyone will be able to put another one forward. If it clearly beats the one that answers, the seats put it in its place, with 7 days of notice."
+      },
+      "hoy": {
+        "es": "La que mejor hace el examen de cada semana. Cualquiera puede presentar otra. Si supera con claridad a la que contesta, los puestos la ponen en su sitio, con 7 días de aviso.",
+        "en": "The one that does best in the weekly exam. Anyone can put another one forward. If it clearly beats the one that answers, the seats put it in its place, with 7 days of notice."
+      },
+      "si": "red",
+      "fin": {
+        "es": "la mayoría de los puestos sea de fuera.",
+        "en": "most of the seats belong to outsiders."
+      },
+      "fuera": 5
+    },
+    {
+      "parte": {
         "es": "Las versiones nuevas del programa",
         "en": "New versions of the program"
+      },
+      "nace": {
+        "es": "La primera la publica quien lanza la red. Las demás las aprueban 6 de los 9 puestos, con 7 días de aviso. Nada se instala sin tu clic.",
+        "en": "Whoever launches the network publishes the first one. The rest are approved by 6 of the 9 seats, with 7 days of notice. Nothing is installed without your click."
       },
       "hoy": {
         "es": "Hay dos caminos: 2 de 3 firmas nuestras, o 6 de los 9 puestos con 7 días de aviso. El programa te dice cuál. Nada se instala sin tu clic.",
@@ -288,6 +352,10 @@
         "es": "Esta página, el código y las descargas",
         "en": "This page, the code and the downloads"
       },
+      "nace": {
+        "es": "Están en cuentas nuestras. El código es libre, y cualquier servidor de entrada puede enseñar la página entera.",
+        "en": "They are in our accounts. The code is free software, and any entry server can show the whole page."
+      },
       "hoy": {
         "es": "Están en cuentas nuestras. El código es libre y se puede copiar.",
         "en": "They are in our accounts. The code is free software and can be copied."
@@ -302,6 +370,10 @@
       "parte": {
         "es": "Cuánto es para enseñar a la IA",
         "en": "How much is for teaching the AI"
+      },
+      "nace": {
+        "es": "70 de cada 100 monedas de cada semana. Va escrito en el programa. Cambiarlo pide que los 9 puestos usen otra versión a la vez.",
+        "en": "70 of every 100 coins each week. It is written into the program. Changing it takes all 9 seats using another version at once."
       },
       "hoy": {
         "es": "70 de cada 100 monedas de cada semana. Lo dice el programa, y cambiarlo pide que los 9 puestos usen otra versión a la vez. Lo que cobra quien enseña cuenta para pedir un puesto. Con el tiempo pesarán más quienes tengan máquinas potentes.",
@@ -318,6 +390,10 @@
       "parte": {
         "es": "El máximo de monedas y su reparto: 85, 10 y 5",
         "en": "The maximum of coins and how they are shared: 85, 10 and 5"
+      },
+      "nace": {
+        "es": "Nadie los podrá cambiar. Están escritos en el contrato.",
+        "en": "Nobody will be able to change them. They are written into the contract."
       },
       "hoy": {
         "es": "Nadie los puede cambiar. Están escritos en el contrato.",

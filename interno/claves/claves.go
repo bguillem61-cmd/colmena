@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -56,9 +57,12 @@ func nueva() (string, error) {
 	return hex.EncodeToString(crypto.FromECDSA(k)), nil
 }
 
-// AbrirOCrear lee las claves o las crea la primera vez. Nunca sobrescribe un fichero existente.
+// AbrirOCrear lee las claves o las crea la primera vez. Nunca sobrescribe un fichero existente, salvo uno vacío de verdad.
 func AbrirOCrear(dir string, puestos []int) (*Claves, error) {
 	ruta := filepath.Join(dir, "claves.json")
+	if err := quitarVacio(ruta); err != nil {
+		return nil, err
+	}
 	if _, err := os.Stat(ruta); errors.Is(err, os.ErrNotExist) {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
@@ -84,24 +88,57 @@ func AbrirOCrear(dir string, puestos []int) (*Claves, error) {
 		}
 		f.ClaveX = base64.RawURLEncoding.EncodeToString(x.Bytes())
 		b, _ := json.Marshal(f)
-		// O_EXCL: si otro proceso la acaba de crear, se usa la suya.
-		h, err := os.OpenFile(ruta, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err == nil {
-			_, err = h.Write(b)
-			if e := h.Sync(); err == nil {
-				err = e
-			}
-			if e := h.Close(); err == nil {
-				err = e
-			}
-			if err != nil {
-				return nil, err
-			}
-		} else if !errors.Is(err, os.ErrExist) {
+		if err := estrenar(ruta, b); err != nil {
 			return nil, err
 		}
 	}
 	return Leer(dir)
+}
+
+// quitarVacio aparta un claves.json sin nada dentro: lo dejaba la versión anterior si el disco se llenaba justo al crearlo, y el servidor ya no arrancaba. No hay ninguna llave que perder, pero se dice, por si las hubo. Primero se mueve y luego
+// se mira otra vez: si entretanto otro proceso ha puesto el suyo, se le devuelve.
+func quitarVacio(ruta string) error {
+	vacio := func(r string) bool { i, err := os.Stat(r); return err == nil && i.Size() == 0 }
+	if !vacio(ruta) {
+		return nil
+	}
+	apartado := ruta + ".vacio"
+	if err := os.Rename(ruta, apartado); err != nil {
+		return err
+	}
+	if !vacio(apartado) {
+		return os.Link(apartado, ruta) // y lo apartado se queda, que son llaves
+	}
+	slog.Warn("el fichero de las llaves estaba vacío: hago otras nuevas. Si este servidor ya llevaba algún puesto, recupera las suyas de la copia con «red silla recuperar»", "fichero", ruta)
+	return os.Remove(apartado)
+}
+
+// estrenar deja el fichero entero o no lo deja. A medias, por falta de sitio o porque se vaya la luz, no lo entendería nadie, y el servidor no volvería a arrancar hasta que alguien lo borrara. Si otro proceso lo acaba de crear, vale el suyo.
+func estrenar(ruta string, b []byte) error {
+	t, err := os.CreateTemp(filepath.Dir(ruta), ".claves-*") // CreateTemp ya lo crea solo para su dueño
+	if err != nil {
+		return err
+	}
+	defer os.Remove(t.Name())
+	_, err = t.Write(b)
+	if err = errors.Join(err, t.Sync(), t.Close()); err != nil {
+		return fmt.Errorf("no puedo guardar las llaves: %w", err)
+	}
+	if err = os.Link(t.Name(), ruta); err == nil || errors.Is(err, os.ErrExist) { // a diferencia de mover, no pisa nada
+		return nil
+	}
+	h, err := os.OpenFile(ruta, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) // hay discos que no saben enlazar
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	_, err = h.Write(b)
+	if err = errors.Join(err, h.Sync(), h.Close()); err != nil {
+		os.Remove(ruta)
+		return fmt.Errorf("no puedo guardar las llaves: %w", err)
+	}
+	return nil
 }
 
 // Anadir guarda las llaves recuperadas de unos puestos con las demás claves de esa carpeta, que crea si no las hay. Nunca pisa

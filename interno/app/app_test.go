@@ -140,9 +140,16 @@ func TestSoloUno(t *testing.T) {
 	if err := errors.Join(os.Mkdir(filepath.Dir(resto), 0o755), os.WriteFile(resto, nil, 0o600)); err != nil {
 		t.Fatal(err)
 	}
+	suyo := filepath.Join(dir, "versiones", "tesis.txt") // la carpeta de datos la puede elegir la persona, y ya tener cosas
+	if err := errors.Join(os.MkdirAll(filepath.Dir(suyo), 0o755), os.WriteFile(suyo, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
 	m := montar(t, dir, nil)
 	if _, err := os.Stat(resto); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("al abrir no se borran los restos de otra actualización:", err)
+	}
+	if _, err := os.Stat(suyo); err != nil {
+		t.Fatal("al abrir se ha borrado una carpeta de la persona:", err)
 	}
 	// Ahora la primera está bajando una versión nueva: abrir otra copia no se la puede quitar.
 	if err := errors.Join(os.Mkdir(filepath.Dir(resto), 0o755), os.WriteFile(resto, nil, 0o600)); err != nil {

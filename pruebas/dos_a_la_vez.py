@@ -41,9 +41,9 @@ PUESTOS = {"a": "0,3,6", "b": "1,4,7", "c": "2,5,8"}
 
 
 class Red:
-    """Una red local que nace con la IA diminuta «red». `x.d` es la carpeta de todo; en `x.d / "red"` y `x.d / "aspirante"`, lo de cada IA."""
+    """Una red local que nace con la IA diminuta «red». `x.d` es la carpeta de todo; en `x.d / "red"` y `x.d / "aspirante"`, lo de cada IA. `lista`: {cuenta: puntos} de quienes ya enseñaban al nacer la red (red.json, «historia»)."""
 
-    def __init__(s, x: Prueba, dia: int, meta=6000, **ensenar):
+    def __init__(s, x: Prueba, dia: int, meta=6000, lista=None, **ensenar):
         s.x, s.dia, d, red = x, dia, x.d, x.red
         s.ia = {n: aprendiz.aspirante(d / n, n, "falso:solas:1") for n in ("red", "aspirante")}
         s.man = {n: json.loads((d / n / "man.json").read_text()) for n in s.ia}
@@ -60,6 +60,10 @@ class Red:
         s.fred = cs.red_nueva(d, red, s.serv, s.man["red"], dia, {"parte": 700, "meta": meta, "receta": json.loads(s.ia["red"])["receta"]} | ensenar, "local")
         (d / "ficheros" / "ia.json").write_bytes(s.ia["red"])
         s.R = json.loads(s.fred.read_text()) | {"aspirante": h(s.ia["red"])}
+        if lista:
+            b = json.dumps({"v": 1, "puntos": dict(sorted(lista.items()))}, separators=(",", ":")).encode()
+            (d / "ficheros" / "historia.json").write_bytes(b)
+            s.R["historia"] = h(b)
         s.fred.write_text(json.dumps(s.R, indent=1, ensure_ascii=False))
         amb = s.amb = ["OMP_NUM_THREADS=1", "HF_HUB_OFFLINE=1", f"PYTHONPATH={MEJORA / 'entrenar' / 'pruebas'}"]
         (d / "carreras.json").write_text(json.dumps({"Python": sys.executable, "Codigo": str(MEJORA), "Env": amb, "Turno": 3}))

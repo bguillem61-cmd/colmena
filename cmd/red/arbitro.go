@@ -77,6 +77,7 @@ func correrArbitro(ctx context.Context, args []string) error {
 	c.Registro = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: nivel}))
 	aviso := func(s string) { c.Registro.Info(s) }
 	fmt.Printf("Árbitro: %s\n%s\n", dirDe(c.Clave), red.Perfil.Aviso)
+	avisaListo("Empieza.")
 	otras := porComas(*puerta)
 	if err := prepararArbitro(ctx, &c, red, *ficheros, otras, aviso); err != nil {
 		return err
@@ -106,7 +107,9 @@ func correrArbitro(ctx context.Context, args []string) error {
 				case <-ctx.Done():
 					return
 				case <-t.C:
-					fmt.Println(lineaDeArbitro(a.Estado().Arbitro))
+					l := lineaDeArbitro(a.Estado().Arbitro)
+					fmt.Println(l)
+					avisaListo(l)
 				}
 			}
 		}()

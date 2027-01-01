@@ -35,7 +35,7 @@ const fraseAbrir = "abrir la moneda para siempre"
 
 func correrMoneda(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "ayuda" {
-		fmt.Print(ayudaMoneda)
+		fmt.Print(conMiOrden(ayudaMoneda))
 		if len(args) == 0 {
 			return malUso("falta decir qué quieres hacer")
 		}
@@ -167,7 +167,7 @@ antes con un abogado.
 
 `, m.Nombre, m.Simbolo, fechaCorta(m.Apertura), sieteDias(red.Perfil), fechaCorta(desde))
 	if k == nil {
-		fmt.Printf(`No se ha enviado nada. Para hacerlo desde una cartera física o de varias firmas, envía desde la cuenta de la empresa,
+		decir(`No se ha enviado nada. Para hacerlo desde una cartera física o de varias firmas, envía desde la cuenta de la empresa,
 %s, en la red %d:
 
   a:      %s

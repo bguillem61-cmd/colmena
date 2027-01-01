@@ -15,7 +15,7 @@ import (
 
 type fichas = map[common.Address]int64
 
-// pagaron son unas cuentas pagadas: lo que enseñó cada cuenta a la IA de la red, lo que se creó por eso, y lo que puso cada una por la aspirante que cobró, si cobró alguna.
+// pagaron son unas cuentas pagadas de una semana con nota: lo que enseñó cada cuenta a la IA de la red, lo que se creó por eso, y lo que puso cada una por la aspirante que cobró, si cobró alguna.
 func pagaron(aLaRed fichas, u int64, aElla fichas) *libro.Resumen {
 	l := func(m fichas) (l []libro.Ensena) {
 		for d, n := range m {
@@ -23,14 +23,17 @@ func pagaron(aLaRed fichas, u int64, aElla fichas) *libro.Resumen {
 		}
 		return l
 	}
-	r := &libro.Resumen{Ensenado: &libro.Ensenado{U: big.NewInt(u), Cuentas: l(aLaRed)}}
+	r := &libro.Resumen{Ensenado: &libro.Ensenado{Nota: strings.Repeat("d", 64), U: big.NewInt(u), Cuentas: l(aLaRed)}}
 	if aElla != nil {
 		r.Aspirante = &libro.PagoAspirante{Cuentas: l(aElla)}
 	}
 	return r
 }
 
-// La media de las ocho últimas en las que alguien cobró por enseñar, contada a mano: desde que hay una hasta que hay de sobra.
+// sinNota es lo mismo si la de la IA de la red no llegó a tenerla: se paga la cuarta parte.
+func sinNota(r *libro.Resumen) *libro.Resumen { r.Ensenado.Nota = ""; return r }
+
+// La media de las ocho últimas con nota en las que alguien cobró por enseñar, contada a mano: desde que hay una hasta que hay de sobra.
 func TestLaHistoriaDeEnsenarEsLaMediaDeOchoSemanas(t *testing.T) {
 	a, b, c := d(0xa), d(0xb), d(0xc)
 	semanas := map[uint32]*libro.Resumen{
@@ -46,6 +49,8 @@ func TestLaHistoriaDeEnsenarEsLaMediaDeOchoSemanas(t *testing.T) {
 		9:  pagaron(fichas{c: 800}, 1, nil),
 		10: pagaron(fichas{c: 800}, 1, nil),
 		11: pagaron(fichas{c: 800}, 1, nil),
+		12: sinNota(pagaron(fichas{d(0xd): 1 << 50}, 1, nil)),      // se pagó sin nota: nadie ha mirado si es verdad
+		13: sinNota(pagaron(fichas{a: 1 << 50}, 1, fichas{b: 30})), // y lo de la aspirante tampoco, aunque ella sí la tuviera
 	}
 	perdidas := map[uint32]bool{}
 	de := func(w uint32) (*libro.Resumen, error) {
@@ -69,6 +74,8 @@ func TestLaHistoriaDeEnsenarEsLaMediaDeOchoSemanas(t *testing.T) {
 		{15, 8, 6, fichas{a: 48, b: 26, c: 134}},
 		{17, 10, 8, fichas{a: 36, b: 19, c: 301}},
 		{18, 11, 8, fichas{a: 26, b: 18, c: 401}}, // la 0 ya no: (40+30+60+81)/8, (100+50)/8 y (8+4·800)/8
+		{19, 11, 8, fichas{a: 26, b: 18, c: 401}},
+		{20, 11, 8, fichas{a: 26, b: 18, c: 401}},
 		{30, 11, 8, fichas{a: 26, b: 18, c: 401}}, // y si después no enseña nadie, sigue valiendo
 	} {
 		h, err := libro.HistoriaDeEnsenar(x.e, de)
@@ -92,6 +99,85 @@ func TestLaHistoriaDeEnsenarEsLaMediaDeOchoSemanas(t *testing.T) {
 	}
 	if h, err := libro.HistoriaDeEnsenar(18, de); err != nil || h.De[a] != 26 {
 		t.Errorf("le hace falta una que ya no cuenta: %+v %v", h, err)
+	}
+}
+
+// Trampa: un puesto abre otra carrera de la IA de la red con cuentas suyas y trabajo inventado. Esa semana nadie pone nota, y se paga la cuarta parte a la que más trabajo dice, que es la suya. Las cifras son las de una simulación.
+// Si esa semana diera historia, sus cuatro cuentas tendrían siete después casi todas las papeletas para examinar a las aspirantes, el respaldo por el que se cobra, y el peso para llevarse a los demás y para el sorteo de otra red.
+func TestUnaCarreraInventadaQueCobraSinNotaNoDaPeso(t *testing.T) {
+	inventadas := fichas{d(0xf1): 1933312, d(0xf2): 1933312, d(0xf3): 1949696, d(0xf4): 1966080}
+	honradas := fichas{d(1): 11374, d(2): 12004, d(3): 11184}
+	r, _ := elEjemplo()
+	for _, cual := range []int{0, 5, 20} { // en la primera semana, con pocas de historia y con todas
+		var l []*libro.Resumen
+		for e := range 40 {
+			if x := pagaron(honradas, 1, nil); e != cual {
+				l = append(l, x)
+			} else {
+				l = append(l, sinNota(pagaron(inventadas, 1, nil)))
+			}
+		}
+		if n := l[cual].LoQueEnseno(); len(n) != 0 {
+			t.Errorf("la %d, sin nota, da papeletas en el sorteo de los puestos de otra red: %v", cual, n)
+		}
+		for e := cual; e < 40; e++ {
+			h, err := libro.HistoriaDeEnsenar(uint32(e), func(w uint32) (*libro.Resumen, error) { return l[w], nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if h == nil { // todavía no ha pagado ninguna con nota: vale la lista con la que nació la red
+				continue
+			}
+			for c := range inventadas {
+				if h.De[c] != 0 || r.Conocida(h)[c] != 0 || examenes.Papeletas(honradas, h.De)[c] != 0 || h.Respaldo(inventadas)[c] != 0 {
+					t.Fatalf("la trampa fue en la %d, y en la %d %v tiene peso: %v", cual, e, c, h.De)
+				}
+			}
+			for c, n := range honradas {
+				if h.De[c] != n {
+					t.Fatalf("la trampa fue en la %d, y en la %d una honrada ha perdido el suyo: %v", cual, e, h.De)
+				}
+			}
+		}
+	}
+}
+
+// Si la IA de la red se queda sin nota unas semanas y en ellas cobra una aspirante, quien enseña a la de la red no pierde peso: no ha dejado de hacerlo. Contando solo lo de la aspirante, a las ocho no le quedaba nada.
+func TestSinNotaNadieGanaNiPierdePeso(t *testing.T) {
+	ana, blas := d(0xa), d(0xb)
+	semanas := map[uint32]*libro.Resumen{}
+	for w := range uint32(8) {
+		semanas[w] = pagaron(fichas{ana: 800}, 1, fichas{blas: 100})
+		semanas[w+8] = sinNota(pagaron(fichas{ana: 800}, 1, fichas{blas: 100}))
+	}
+	for e := uint32(14); e < 30; e++ {
+		h, err := libro.HistoriaDeEnsenar(e, func(w uint32) (*libro.Resumen, error) { return semanas[w], nil })
+		if err != nil || h == nil || h.Semana != 7 || !maps.Equal(h.De, fichas{ana: 800, blas: 100}) {
+			t.Fatalf("la %d: %+v %v", e, h, err)
+		}
+	}
+}
+
+// Y si no hay nota en muchas semanas, la historia se queda como estaba: ni se pierde ni crece. Vuelve a moverse con la primera que la tenga, siete después.
+func TestSinNotasLaHistoriaSeQuedaComoEstaba(t *testing.T) {
+	viejas, nuevas := fichas{d(1): 100, d(2): 50}, fichas{d(2): 50, d(3): 100}
+	de := func(w uint32) (*libro.Resumen, error) {
+		switch {
+		case w < 8:
+			return pagaron(viejas, 1, nil), nil
+		case w < 30:
+			return sinNota(pagaron(nuevas, 1, nil)), nil
+		}
+		return pagaron(nuevas, 1, nil), nil
+	}
+	for e, quiero := range map[uint32]fichas{15: viejas, 25: viejas, 36: viejas, 37: {d(1): 87, d(2): 50, d(3): 12}, 44: nuevas} {
+		if h, err := libro.HistoriaDeEnsenar(e, de); err != nil || !maps.Equal(h.De, quiero) {
+			t.Errorf("la %d: %+v (%v), y tocaba %v", e, h, err, quiero)
+		}
+	}
+	// Una red que no ha tenido ninguna nota no tiene historia: vale la lista con la que nació.
+	if h, err := libro.HistoriaDeEnsenar(30, func(uint32) (*libro.Resumen, error) { return sinNota(pagaron(nuevas, 1, nil)), nil }); h != nil || err != nil {
+		t.Errorf("sin ninguna nota sale %+v (%v)", h, err)
 	}
 }
 

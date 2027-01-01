@@ -170,7 +170,7 @@ func correrServidor(ctx context.Context, args []string) error {
 	op.StringVar(&o.urlMesa, "url-mesa", "", "cómo se llega desde internet a la mesa de la carrera, si no es por la dirección de este servidor y --puerto-mesa: http://IP:PUERTO")
 	op.StringVar(&o.url, "url", "", "dirección con la que otros llegan a este servidor, si no es la de su certificado; p. ej. https://red.ejemplo")
 	otras := op.String("otras-puertas", "", "otras puertas de la red, separadas por comas, además de las de red.json")
-	op.StringVar(&o.anunciarse, "anunciar", "", "nombre de internet de esta puerta: lo apunta en el contrato Registro para que cualquiera la encuentre, y lo renueva")
+	op.StringVar(&o.anunciarse, "anunciar", "", "nombre de internet de esta puerta, p. ej. puerta.ejemplo.org: pide su certificado y, cuando por él se entra aquí, lo apunta en la lista pública de la red para que cualquiera la encuentre. Cuesta una comisión pequeña, que paga la cuenta de servicio, y se renueva solo")
 	admin := op.String("administradores", "", "direcciones que pueden pedir el diagnóstico firmado, separadas por comas")
 	op.StringVar(&o.responsable, "responsable", "", "quién lleva este servidor, para la página Estado")
 	op.StringVar(&o.contacto, "contacto", "", "con --contesta: cómo escribir a quien responde de lo que contesta, un correo o una página")
@@ -198,6 +198,9 @@ func correrServidor(ctx context.Context, args []string) error {
 	}
 	if o.notasSolas = *deNotas != "no"; !slices.Contains([]string{"", "si", "no"}, *deNotas) {
 		return malUso("--notas-solas es si o no")
+	}
+	if o.anunciarse, err = leerAnunciar(o.anunciarse); err != nil {
+		return err
 	}
 	o.nombres, o.administradores, o.mesas = porComas(*nombres), porComas(*admin), porComas(*mesas)
 	if o.ficheros = porComas(*ficheros); len(o.ficheros) == 0 {
@@ -256,7 +259,10 @@ type servidor struct {
 	fondo      delFondo         // lo que han decidido los puestos
 	// puertas apuntadas en el contrato Registro
 	registradas puertasRegistradas
-	enMarcha    chan struct{} // cerrado cuando los puertos están abiertos
+	enMarcha    chan struct{}            // cerrado cuando los puertos están abiertos
+	dice        pizarra                  // lo que sale en «red servicio ver»
+	ip          string                   // su dirección pública, si se sabe
+	cifrada     func(nombre string) bool // si ya tiene el certificado de ese nombre; nil = el cifrado no lo pone este servidor
 	vig         *vigencias.Seguidor
 	traer       vigencias.Traer // un fichero de la red por su sha256, de esta puerta o de las demás
 	ia          *iaDeTodos
@@ -470,7 +476,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 	if copia != nil {
 		s.mux.Handle("GET /"+cuidador.FicheroCopia, s.limites.Poner(cuidador.RutaCopia(s.o.codigo, copia)))
 	}
-	s.mux.Handle("GET "+nacer.Ruta, s.limites.Poner(darPapeles(o.carteras)))
+	s.mux.Handle("GET "+nacer.Ruta, s.limites.Poner(darPapeles(append(slices.Clone(o.carteras), o.datos)))) // también la de su carpeta: quien se presenta con el servidor ya encendido no tiene que reiniciarlo
 	for _, r := range []string{"GET /v1/carreras", "GET /v1/carrera/"} {
 		s.mux.Handle(r, s.limites.Poner(http.HandlerFunc(s.darRegistros)))
 	}
@@ -566,9 +572,6 @@ func (s *servidor) correr(ctx context.Context) error {
 	lanzar("puestos", s.gestor.correr)
 	lanzar("decisiones", s.gestor.decidir)
 	lanzar("examenes", s.gestor.examinar)
-	if s.o.anunciarse != "" {
-		lanzar("anuncio", s.mantenerAnuncio)
-	}
 	lanzar("vigencias", s.vig.Correr)
 	lanzar("versiones", s.guardarVersiones)
 	lanzar("aprendido", s.guardarAprendido)
@@ -599,6 +602,14 @@ func (s *servidor) correr(ctx context.Context) error {
 		}
 	}
 	s.reg.Info("servidor en marcha", "version", version, "perfil", s.o.red.Perfil.Nombre, "entrada", dir, "puestos", s.gestor.cuantas(), "aviso", s.o.red.Perfil.Aviso)
+	entradas := strings.Join(s.bases(dir), ", ")
+	if entradas == "" {
+		entradas = dir
+	}
+	s.dice.di("Se entra por " + entradas + ".")
+	if s.o.anunciarse != "" {
+		lanzar("anuncio", func(ctx context.Context) error { return s.mantenerAnuncio(ctx, entradas) })
+	}
 
 	<-ctx.Done()
 	s.reg.Info("apagando con orden")
@@ -623,10 +634,13 @@ func (s *servidor) correr(ctx context.Context) error {
 	return nil
 }
 
-// avisarCertificado cuenta lo que le pasa al certificado de un nombre, y lo quita cuando ya lo hay (texto vacío). Si este servidor lleva algún puesto, sale en la página Estado, y él lo escribe además en el registro.
-func (s *servidor) avisarCertificado(nombre, texto string) {
+func (s *servidor) avisarCertificado(nombre, texto string) { s.avisar("certificado de "+nombre, texto) }
+
+// avisar cuenta algo que tiene que mirar quien lleva este servidor, y lo quita cuando ya está (texto vacío). Si lleva algún puesto, sale en la página Estado, y él lo escribe además en el registro.
+func (s *servidor) avisar(asunto, texto string) {
+	s.dice.aviso(asunto, texto)
 	if p := s.gestor.uno(); p != nil {
-		p.Avisar("certificado de "+nombre, texto)
+		p.Avisar(asunto, texto)
 	} else if texto != "" {
 		s.reg.Warn(texto)
 	}
@@ -636,31 +650,62 @@ func (s *servidor) abrirPuertos(ctx context.Context) (net.Listener, string, erro
 	if s.o.escucha != "" {
 		l, err := net.Listen("tcp", s.o.escucha)
 		if err != nil {
-			return nil, "", fmt.Errorf("no puedo abrir %s: %w", s.o.escucha, err)
+			return nil, "", puerta.NoSeAbre(s.o.escucha, err)
 		}
 		return l, "http://" + l.Addr().String(), nil
 	}
-	c := puerta.ConfigTLS{Dir: filepath.Join(s.o.datos, "certificados"), Nombres: s.o.nombres, HTTPS: ":443", HTTP: ":80", Registro: s.reg, Avisa: s.avisarCertificado}
-	switch s.o.ip {
+	c, suyos, err := s.o.paraCertificado(cuidador.IPPublica)
+	if err != nil {
+		return nil, "", err
+	}
+	if c.IP == "" && s.o.ip == "auto" {
+		s.reg.Warn("no sé qué dirección de internet tiene este ordenador: solo pido el certificado de sus nombres")
+	}
+	c.Dir, c.HTTPS, c.HTTP, c.Registro = filepath.Join(s.o.datos, "certificados"), ":443", ":80", s.reg
+	c.Avisa = s.avisarCertificado
+	l, err := puerta.EscucharTLS(ctx, c)
+	if err != nil {
+		if errors.As(err, new(puerta.PuertoOcupado)) && os.Getenv("NOTIFY_SOCKET") == "" && slices.ContainsFunc(servicios, func(v unServicio) bool { return v.publico() && v.puesto() }) {
+			err = fmt.Errorf("%w. Este ordenador ya lleva una puerta puesta como servicio: si es ella, no hace falta abrir otra. Mírala con %s", err, ordenPara("", "servicio", "ver"))
+		}
+		return nil, "", err
+	}
+	s.ip, s.cifrada = c.IP, l.TieneCertificado
+	return l, "https://" + strings.Join(suyos, ", https://"), nil
+}
+
+// sinDireccion dice qué hacer cuando no se sabe con qué dirección se llega a este ordenador.
+func sinDireccion(err error, opcion string) error {
+	if errors.Is(err, cuidador.ErrLaLlevaOtro) {
+		return fmt.Errorf("no sé con qué dirección de internet se llega a este ordenador, porque la lleva el router o el proveedor. Mírala en la página de tu proveedor y añádela a la orden, con guiones: %s", opcion)
+	}
+	return fmt.Errorf("este ordenador no tiene conexión a internet ahora mismo (%w). Cuando la tenga, repite la orden", err)
+}
+
+// paraCertificado dice para qué nombres y dirección se piden los certificados, y con cuáles se presenta este servidor a los demás. El de --anunciar se pide también, pero con él no se presenta: puede que todavía no lleve aquí.
+func (o opcionesServidor) paraCertificado(publica func() (string, error)) (c puerta.ConfigTLS, suyos []string, err error) {
+	c.Nombres = slices.Clone(o.nombres)
+	switch o.ip {
 	case "no", "":
 	case "auto":
-		ip, err := cuidador.IPPublica()
-		if err != nil {
-			if len(c.Nombres) == 0 {
-				return nil, "", fmt.Errorf("no sé qué dirección tiene este servidor (%w); indica un nombre con --nombres", err)
-			}
-			s.reg.Warn("no pido certificado para la dirección", "motivo", err)
-			break
+		ip, err := publica()
+		if err != nil && len(c.Nombres) == 0 && o.anunciarse == "" {
+			return c, nil, sinDireccion(err, "--nombres 1-2-3-4.sslip.io")
 		}
 		c.IP = ip
 	default:
-		c.IP = s.o.ip
+		c.IP = o.ip
 	}
 	if len(c.Nombres) == 0 && c.IP != "" {
 		c.Nombres = cuidador.NombresIP(c.IP)
 	}
-	l, err := puerta.EscucharTLS(ctx, c)
-	return l, "https://" + strings.Join(c.Nombres, ", https://"), err
+	suyos = slices.Clone(c.Nombres)
+	if n := o.anunciarse; n != "" && !slices.ContainsFunc(c.Nombres, func(x string) bool { return strings.EqualFold(x, n) }) {
+		if c.Nombres = append(c.Nombres, n); len(suyos) == 0 {
+			suyos = []string{n}
+		}
+	}
+	return c, suyos, nil
 }
 
 // contestar pone en marcha el equipo identificado que responde a personas. dir es la dirección de esta misma puerta: también espera en ella.
