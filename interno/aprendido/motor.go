@@ -43,6 +43,17 @@ func juntas(l ...map[string]string) map[string]string {
 	return r
 }
 
+// Conocidos son los nombres de los modelos a los que sabe enseñar este programa.
+func Conocidos() (l []string) {
+	for o := range modelos {
+		if i := strings.LastIndexByte(o, '/'); i >= 0 { // el de las pruebas no tiene página
+			l = append(l, o[i+1:])
+		}
+	}
+	slices.Sort(l)
+	return l
+}
+
 // DeOrigen busca un modelo por lo que dice su ficha.
 func DeOrigen(origen string) (Modelo, error) {
 	m, hay := modelos[strings.TrimRight(origen, "/")]

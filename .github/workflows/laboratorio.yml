@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "servidor", "servidores-virtuales", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "encadenar", "ataques", "apagon", "apagon-solo-puerta"]') }}
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "recorrido-ensayo-publico", "recorrido-servicio", "servidor", "servidores-virtuales", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "con-la-ladrona", "con-la-ladrona-de-casa", "con-la-ladrona-ya-cobro", "con-la-ladrona-puesto", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "encadenar", "ataques", "apagon", "apagon-solo-puerta"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.que == 'apagon-despacio' && 200 || matrix.que == 'relevo' && 110 || 60 }}
     steps:
@@ -25,7 +25,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Herramientas
-        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido') || startsWith(matrix.que, 'servidores-virtuales') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "ataques"]'), matrix.que)
+        if: matrix.que == 'contratos' || startsWith(matrix.que, 'recorrido') || startsWith(matrix.que, 'con-la-ladrona') || startsWith(matrix.que, 'servidores-virtuales') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "ataques"]'), matrix.que)
         run: |
           f="$RUNNER_TEMP/f.tgz"  # fuera del repositorio: «codigo.sh» no empaqueta nada que no esté en su lista
           curl -fsSL -o "$f" https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz
@@ -131,6 +131,22 @@ jobs:
         env:
           ANVIL: anvil
         run: python3 pruebas/dia_de_la_apertura.py --conservar --dir "$RUNNER_TEMP/recorrido"
+      - name: Cómo se abre el ensayo público, paso a paso, con una cadena de mentira
+        if: matrix.que == 'recorrido-ensayo-publico'
+        env:
+          ANVIL: anvil
+        run: python3 pruebas/ensayo_publico.py --conservar --dir "$RUNNER_TEMP/recorrido"
+      - name: Una orden que sigue encendida al cerrar la ventana, con systemd de verdad
+        if: matrix.que == 'recorrido-servicio'
+        run: |
+          go build -trimpath -tags pruebas -o "$RUNNER_TEMP/red" ./cmd/red
+          mkdir -p "$RUNNER_TEMP/recorrido" && set -o pipefail
+          sudo env "PATH=$PATH" "PYTHONPATH=$(python3 -m site --user-site)" "ANVIL=$(command -v anvil)" DESECHABLE=si python3 pruebas/servicio.py --red "$RUNNER_TEMP/red" 2>&1 | tee "$RUNNER_TEMP/recorrido/servicio.txt"
+      - name: Lo que ha escrito cada servicio
+        if: always() && matrix.que == 'recorrido-servicio'
+        run: |
+          sudo journalctl --no-pager -u 'red-*' > "$RUNNER_TEMP/recorrido/servicios.log"
+          sudo find /var/lib/prueba-servicio -name '*.log' -exec cp {} "$RUNNER_TEMP/recorrido/" \; && sudo chown -R "$USER" "$RUNNER_TEMP/recorrido"
       - name: Un servidor de verdad, encendido y actualizado con órdenes firmadas
         if: matrix.que == 'servidor'
         run: |
@@ -157,7 +173,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/recorrido"
           sudo find /mnt/virtuales/prueba -maxdepth 1 \( -name '*.log' -o -name '*.txt' \) -exec cp {} "$RUNNER_TEMP/recorrido/" \; && sudo chown -R "$USER" "$RUNNER_TEMP/recorrido"
       - name: Los Python con los que se enseña
-        if: startsWith(matrix.que, 'mejora') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
+        if: startsWith(matrix.que, 'mejora') || startsWith(matrix.que, 'con-la-ladrona') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
         run: |
           pruebas/largas/prepara.sh entrenar grande gimnasio
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -175,7 +191,7 @@ jobs:
             mejora-demas) for d in premios/pruebas abierto/pruebas abierto/pruebas_medida proxima/pruebas pruebas; do $gra -m pytest -q "$d"; done; $ent -m pytest -q veredicto/pruebas;;
           esac
       - name: Carreras, premios y mejoras, de principio a fin
-        if: contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
+        if: startsWith(matrix.que, 'con-la-ladrona') || contains(fromJSON('["carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "apagon", "apagon-solo-puerta", "apagon-despacio", "encadenar", "ataques"]'), matrix.que)
         env:
           ANVIL: anvil
           QUE: ${{ matrix.que }}
@@ -189,11 +205,16 @@ jobs:
             semana-ensenada) $ent pruebas/semana_ensenada.py --oficial --conservar --dir "$SITIO";;
             mejora-semanal) $ent pruebas/mejora_semanal.py --conservar --dir "$SITIO";;
             nota-sola) $ent pruebas/nota_sola.py --conservar --dir "$SITIO";;
-            relevo)  # los exámenes los contestan las propias IA, con el motor de siempre (interno/descarga/motores.go)
+            relevo | con-la-ladrona*)  # los exámenes los contestan las propias IA, con el motor de siempre (interno/descarga/motores.go)
               curl -fsSL --retry 5 -o "$RUNNER_TEMP/motor.tgz" https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-x64.tar.gz
               echo "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83  $RUNNER_TEMP/motor.tgz" | sha256sum -c
               mkdir "$RUNNER_TEMP/motor" && tar -xzf "$RUNNER_TEMP/motor.tgz" -C "$RUNNER_TEMP/motor"
-              LLAMA_DIR=$(dirname "$(find "$RUNNER_TEMP/motor" -name 'libllama.so*' | head -1)") $gra pruebas/relevo.py --dia 36 --dir "$SITIO";;  # con días de 24 s, cuatro procesadores no dan para comprobar y corregir cada semana a tiempo, y a veces no salen dos exámenes seguidos
+              export LLAMA_DIR=$(dirname "$(find "$RUNNER_TEMP/motor" -name 'libllama.so*' | head -1)")
+              como=${QUE#con-la-ladrona}
+              case $QUE in
+                relevo) $gra pruebas/relevo.py --dia 36 --dir "$SITIO";;  # con días de 24 s, cuatro procesadores no dan para comprobar y corregir cada semana a tiempo, y a veces no salen dos exámenes seguidos
+                *) $gra pruebas/malos/con_la_ladrona.py ${como:+-$como} --dir "$SITIO";;
+              esac;;
             dos-a-la-vez) $gra pruebas/dos_a_la_vez.py --dir "$SITIO";;
             cada-semana) $gra pruebas/cada_semana.py --dia 36 --dir "$SITIO";;
             nacer) $gra pruebas/nacer.py --conservar --dir "$SITIO";;

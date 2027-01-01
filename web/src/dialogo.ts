@@ -7,6 +7,10 @@ export interface Boton<T> {
   clase?: string;
   /** Se hace en el mismo toque, antes de cerrar: algunos navegadores solo dejan copiar así. */
   al?: () => void;
+  /** Para cambiar el botón mientras la ventana está abierta. */
+  nodo?: (b: HTMLButtonElement) => void;
+  /** Si dice que no, la ventana sigue abierta: falta algo. */
+  vale?: () => boolean;
 }
 
 let numero = 0;
@@ -33,7 +37,11 @@ export function dialogo<T>(
         h("div", { clase: "ventana-texto" }, contenido(cerrar)),
         botones.length > 0 &&
           h("div", { clase: "botones" },
-            botones.map((b) => h("button", { type: "button", clase: `boton ${b.clase ?? ""}`, onclick: () => (b.al?.(), cerrar(b.valor)) }, b.texto)),
+            botones.map((b) => {
+              const n = h("button", { type: "button", clase: `boton ${b.clase ?? ""}`, onclick: () => void (b.vale?.() !== false && (b.al?.(), cerrar(b.valor))) }, b.texto);
+              b.nodo?.(n);
+              return n;
+            }),
           ),
       ),
     );

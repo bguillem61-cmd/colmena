@@ -46,7 +46,7 @@ func TestCadaUnoALaSuya(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	x, sinVer := &Ensenador{cfg: Config{Buscador: b}}, 0
+	x, sinVer := &Ensenador{cfg: Config{Buscador: b, Firmante: deMentira{}}}, 0
 	if x.hayOtraMejor(context.Background(), l, &sinVer) {
 		t.Error("se va sin que haya cambiado nada")
 	}

@@ -93,7 +93,7 @@ func contarResponsables(l []contestadores.Responsable, todos bool) bool {
 		}
 	}
 	if faltan > 0 {
-		fmt.Printf("     Y otros %d, casi todos sin contestar ahora: red responsables ver --todos\n", faltan)
+		decir("     Y otros %d, casi todos sin contestar ahora: red responsables ver --todos\n", faltan)
 	}
 	return true
 }
@@ -231,7 +231,7 @@ func correrResponsables(ctx context.Context, args []string) error {
 			fmt.Printf("%s: enseño lo último que supe.\n", mayusculaInicial(mal.Error()))
 		}
 		if contarResponsables(l, *todos) {
-			fmt.Println("\nPara elegir: red responsables elegir NÚMERO")
+			fmt.Println(conMiOrden("\nPara elegir: red responsables elegir NÚMERO"))
 		}
 		return nil
 	}

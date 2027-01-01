@@ -453,7 +453,7 @@ func TestPasarseAOtraCarrera(t *testing.T) {
 		if suya.Abre = c.aqui.primera; b.Paga != nil {
 			suya.NoPaga = b.Paga(suya)
 		}
-		x, se, sinVer := &Ensenador{cfg: Config{Buscador: b}}, false, 0
+		x, se, sinVer := &Ensenador{cfg: Config{Buscador: b, Firmante: deMentira{}}}, false, 0
 		for range c.veces {
 			se = se || x.hayOtraMejor(context.Background(), []Mesa{suya}, &sinVer)
 		}

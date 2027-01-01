@@ -3,6 +3,7 @@
 
     sorteo2.py CARPETA                                      repite el de «red silla sorteo»: de unidades.json y lista.json, quién entra, con cuántas papeletas, el orden y los nueve puestos
     sorteo2.py CARPETA --carreras DIR[,DIR…] [--malas F]    además, saca unidades.json de los registros de las carreras con el segundo programa de cuentas (mejora/premios/semana.py)
+    sorteo2.py CARPETA --ensayo red.json                    además, saca unidades.json de las semanas pagadas de la red de prueba: CARPETA/semanas, comprobadas con lo que hay en la cadena (pruebas/contable2.py)
     sorteo2.py --casos                                      lee de la entrada un caso por línea, {"azar": hex, "unidades": {cuenta: n}}, y escribe el orden de cada uno (lo usa la prueba de Go)
 
 No mira la firma BLS de drand, que pide una biblioteca: que el azar sea el de su ronda lo comprueba «red silla aceptar», y cualquiera en https://api.drand.sh.
@@ -50,8 +51,8 @@ def repetir(d: Path) -> dict:
     pide(n["datos"] == lista and n["lista"] == sha((d / "lista.json").read_bytes()) == sha(canonico(lista)), "el resultado es de otra lista")
     semana = 7 * r["dia"]
     pide(len(trabajo["semanas"]) == (r["corte"] - r["desde"]) // semana, "no están todas las semanas que cuentan, o sobran")
-    # La primera ronda que sale cuando ya ha pasado un día desde el cierre.
-    pide(n["ronda"] == (r["corte"] + r["dia"] - GENESIS_DRAND) // PERIODO + 2, "la ronda de azar no es la que dicen las reglas")
+    # La primera ronda que sale cuando ya ha pasado la espera desde el cierre: si no la dicen, un día.
+    pide(n["ronda"] == (r["corte"] + (r.get("espera") or r["dia"]) - GENESIS_DRAND) // PERIODO + 2, "la ronda de azar no es la que dicen las reglas")
     if r["azar"] == "drand":
         pide(sha(bytes.fromhex(n["firma"])) == n["azar"], "el azar no sale de la firma de drand")
     papeletas = {}
@@ -89,6 +90,33 @@ def de_carreras(regla: dict, carpetas: list[str], malas=()) -> list[dict[str, in
     return semanas
 
 
+def de_semanas(regla: dict, carpeta: Path, red: dict) -> dict:
+    """Lo que enseñó y repasó cada cuenta, leído de las cuentas de cada semana pagada, que tienen que dar la raíz que está en la cadena."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import contable2 as c2
+    k, semana, u = c2.Cadena(red), 7 * regla["dia"], {"v": 1, "semanas": [], "repasos": {}}
+    if red["contratos"]["liquidador"].lower() != regla["ensayo"] or red["perfil"]["dia"] != regla["dia"] or (regla["desde"] - red["contratos"]["genesis"]) % semana:
+        raise SystemExit("NO CUADRA: las reglas son de otra red de prueba, o de otras semanas")
+    for i in range((regla["corte"] - regla["desde"]) // semana):
+        e, hizo = (regla["desde"] - red["contratos"]["genesis"]) // semana + i, {}
+        raiz = k.raiz(e)
+        if raiz:
+            t = (carpeta / f"{e}.txt").read_text()
+            if c2.raiz_de(t) != raiz or not t.split("\n", 1)[0].split(" ")[1] == f"e={e}":
+                raise SystemExit(f"NO CUADRA: las cuentas de la semana {e} no son las que se pagaron")
+            paga = cuenta = False
+            for l in t.splitlines()[1:]:
+                x = l.split(" ")
+                if x[0] == "d" and x[5] != "0":
+                    u["repasos"][x[3]] = u["repasos"].get(x[3], 0) + 1
+                elif x[0] == "n":  # lo último es lo que se creó por enseñar a la IA de la red: si fue cero, lo de cada uno no cuenta. Y si se pagó sin nota (la cuarta casilla), no cuenta nada de esa semana: nadie ha mirado si se enseñó algo
+                    paga, cuenta = x[6] != "0", x[6] == "0" or x[3] != "-"
+                elif cuenta and (x[0] == "x" or x[0] == "e" and paga):
+                    hizo[x[1]] = max(hizo.get(x[1], 0), int(x[2]))
+        u["semanas"].append(hizo)
+    return u
+
+
 def main() -> None:
     a = sys.argv[1:]
     if a == ["--casos"]:
@@ -104,6 +132,8 @@ def main() -> None:
         malas = json.loads(Path(a[a.index("--malas") + 1]).read_text()) if "--malas" in a else ()
         if de_carreras(x["regla"], a[a.index("--carreras") + 1].split(","), malas) != x["unidades"]["semanas"]:
             raise SystemExit("NO CUADRA: unidades.json no es lo que sale de los registros de esas carreras")
+    if "--ensayo" in a and de_semanas(x["regla"], d / "semanas", json.loads(Path(a[a.index("--ensayo") + 1]).read_text())) != x["unidades"]:
+        raise SystemExit("NO CUADRA: unidades.json no es lo que sale de las semanas pagadas de la red de prueba")
     print("\n".join(x["asientos"]))
 
 

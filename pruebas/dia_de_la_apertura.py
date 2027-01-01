@@ -14,7 +14,7 @@
 Las demás pruebas usan ajustes de ensayo, y lo que solo falla con los definitivos no se vería hasta tener creada una moneda que nadie puede corregir.
 
 Es una SIMULACIÓN en una sola máquina. La cadena es anvil con el número de Arbitrum One. Las personas de fuera son procesos de aquí; un intermediario hace de internet y da a cada una su nombre y su certificado.
-El trabajo de antes del sorteo está escrito a mano, y quien se presenta lleva el reloj un día atrasado, porque entre el cierre y el azar tiene que pasar un día. La cuenta de la empresa y los datos legales
+El trabajo de antes del sorteo está escrito a mano, y quien se presenta lleva el reloj seis días atrasado, los que pasan entre el cierre y el azar. La cuenta de la empresa y los datos legales
 son inventados. No se enciende ninguna máquina, no se publica nada y no se enseña a ningún modelo. De verdad: el programa, los contratos y sus ajustes, el azar de drand, el red.json, el paquete y la página.
 
   dia_de_la_apertura.py [--dir CARPETA] [--puertos 18500] [--conservar] [--sin-carrera]    unos 15 minutos: la red empieza 10 minutos después de crearla (--sin-carrera no espera)
@@ -24,6 +24,7 @@ import argparse, json, os, pathlib, re, shutil, signal, socket, ssl, subprocess,
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 ANVIL = os.environ.get("ANVIL", shutil.which("anvil") or "/root/herr/foundry/anvil")
 GENTE, FALTA, DIA = 12, 3, 86400  # cuántos se presentan, y a qué lugar del sorteo no aparece nadie después
+ENSAYO_DIA, ESPERA = 12342, 6 * DIA  # el reloj del ensayo público, en el que cada día de verdad es una semana de la red, y lo que pasa del cierre al azar (despliegue/ensayo.py, reglas)
 t0, bien, mal, procesos = time.time(), 0, [], {}
 
 
@@ -196,27 +197,26 @@ def main():
     gente = [Persona(D, RED, i, P) for i in range(1, GENTE + 1)]
     de = {p.cuenta: p for p in gente}
     empresa = "0x" + os.urandom(20).hex()  # en la de verdad, una cartera de varias firmas
-    quien_abre = "0x" + os.urandom(20).hex()  # quien abrió las carreras de antes, que son las que cuentan
-    receta = json.loads((A / "mejora/datos/aspirantes/qwen3.6-35b-a3b.json").read_text())["receta"]
-    corte = int(t0) - DIA - 600
-    regla = {"v": 1, "perfil": "definitivo", "desde": corte - 21 * DIA, "corte": corte, "dia": DIA, "semanas": 3, "receta": receta, "abren": [quien_abre], "excluidas": [empresa], "azar": "drand"}
+    corte = int(t0) - ESPERA - 600
+    regla = {"v": 1, "perfil": "definitivo", "desde": corte - 14 * 7 * ENSAYO_DIA, "corte": corte, "dia": ENSAYO_DIA, "semanas": 7, "abren": [], "excluidas": [empresa], "azar": "drand", "lista": "https://ejemplo.org/apuntados",
+             "ensayo": "0x" + os.urandom(20).hex(), "espera": ESPERA}
     (D / "regla.json").write_text(json.dumps(regla, indent=1))
-    (D / "regla-mala.json").write_text(json.dumps(regla | {"dia": 60}, indent=1))
+    (D / "regla-mala.json").write_text(json.dumps(regla | {"espera": 30 * ENSAYO_DIA}, indent=1))
     dice = red_("silla", "presentarse", "--regla", D / "regla-mala.json", "--url", gente[0].url, "--datos", gente[0].cartera, vale=())
-    paso("con unas reglas en las que el azar saliera antes de un día, el programa se niega", "días duran" in dice, dice)
+    paso("con unas reglas en las que el azar saliera antes de pagarse la última semana y de ver la lista un día, el programa se niega", "pon más «espera»" in dice, dice)
     dice = red_("silla", "presentarse", "--regla", D / "regla.json", "--url", gente[0].url, "--datos", gente[0].cartera, vale=())
     paso("cerradas las candidaturas, ya no se admite a nadie", "llegas tarde" in dice, dice)
     for p in gente:
         net.donde[p.host] = p.puerto
         lanza(f"espera-{p.i}", D, ATRASADO, "silla", "presentarse", "--regla", D / "regla.json", "--url", p.url, "--datos", p.cartera, "--servir", "--escucha", f"127.0.0.1:{p.puerto}",
-              env=net.amb | {"RED_ATRASO": f"{DIA + 1200}s"})
+              env=net.amb | {"RED_ATRASO": f"{ESPERA + 1200}s"})
     ven = lambda: all(json.loads(net.pide(p.url + "/v1/nacer"))["candidatura"] for p in gente)
     if not paso("doce personas de fuera enseñan su candidatura firmada, cada una en su servidor https", espera(ven, 60), "\n".join((D / f"espera-{p.i}.log").read_text()[-300:] for p in gente)):
         return fin(D, a)
 
     di("2. El sorteo, con el azar público de drand")
     sorteo = D / "sorteo"
-    (D / "unidades.json").write_text(json.dumps({"v": 1, "semanas": [{p.cuenta: 10**6 * (p.i + w) for p in gente} for w in range(3)], "repasos": {p.cuenta: p.i for p in gente}}))
+    (D / "unidades.json").write_text(json.dumps({"v": 1, "semanas": [{p.cuenta: 10**6 * (p.i + w) for p in gente} for w in range(14)], "repasos": {p.cuenta: p.i for p in gente}}))
     dice = red_("silla", "sorteo", "--regla", D / "regla.json", "--unidades", D / "unidades.json", "--candidaturas", ",".join(p.url for p in gente), "--salida", sorteo)
     n = json.loads((sorteo / "nacimiento.json").read_text())
     paso("entran los doce, y sale quién ocupa los nueve puestos y los suplentes", {c["cuenta"] for c in n["datos"]["candidatos"]} == set(de) and sorted(n["orden"]) == sorted(de) and n["firma"], dice)

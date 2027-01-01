@@ -70,7 +70,10 @@ func esteEquipo(datos string) Equipo {
 	return e
 }
 
-const otraCosa = "Con 32 GB de memoria sí puede contestar y examinar a la IA. Poner una mesa no pide tarjeta."
+const otraCosa = "Sí puede examinar a la IA y contestar preguntas, si le cabe: la grande pide 32 GB de memoria o una tarjeta de 24, y la pequeña, 8 GB de memoria. Poner una mesa no pide tarjeta."
+
+// bytesGrande es lo que ocupa la IA grande. El sitio que pide la ficha del taller la cuenta.
+const bytesGrande = 22_360_456_160
 
 // Puede aplica las reglas. El motivo es siempre una sola frase que entiende cualquiera.
 func (e Equipo) Puede(p aspirantes.Pide) Respuesta {
@@ -79,8 +82,13 @@ func (e Equipo) Puede(p aspirantes.Pide) Respuesta {
 	no := func(f string, a ...any) Respuesta { return Respuesta{Motivo: fmt.Sprintf(f, a...), Otra: otraCosa} }
 	gb := func(n float64) string { return strconv.Itoa(int(n/1e9+0.5)) + " GB" }
 	grande, memoria := int64(tarjetaGrande), memoriaPoca
-	if !comoLaGrande(p) { // un modelo que cabe en esa tarjeta ocupa en el disco menos que ella
-		grande, memoria, hace.Disco = int64(p.Tarjeta-1)<<30, 0.94e9*float64(p.Memoria), hace.Disco-aspirantes.MaxTarjeta+float64(p.Tarjeta)
+	if !comoLaGrande(p) {
+		grande, memoria = int64(p.Tarjeta-1)<<30, 0.94e9*float64(p.Memoria)
+		if p.Modelo > 0 {
+			hace.Disco += float64(p.Modelo-bytesGrande) / 1e9
+		} else { // si no se sabe lo que ocupa: un modelo que cabe en esa tarjeta ocupa en el disco menos que ella
+			hace.Disco += float64(p.Tarjeta - aspirantes.MaxTarjeta)
+		}
 	}
 	switch t := e.Tarjeta; {
 	case e.SO != "linux":
@@ -159,9 +167,19 @@ func controlador() int {
 }
 
 // Ocupa es lo que ya hay bajado para enseñar, contando el modelo, que se comparte con el de contestar.
-func Ocupa(datos string) int64 {
+func Ocupa(datos string) int64 { return SeBorra(datos, true) }
+
+// SeBorra es lo que quitaría Borrar: lo que se le dice a la persona antes de que lo pulse.
+func SeBorra(datos string, conModelo bool) int64 {
 	var n int64
-	for _, d := range []string{Carpeta(datos), filepath.Join(descarga.CarpetaModelos(datos), modeloGrande)} {
+	l := []string{Carpeta(datos)}
+	for i := range ficha().Motor.Juegos {
+		l = append(l, carpetaCUDA(datos, i))
+	}
+	if conModelo {
+		l = append(l, filepath.Join(descarga.CarpetaModelos(datos), modeloGrande))
+	}
+	for _, d := range l {
 		_ = filepath.WalkDir(d, func(ruta string, x os.DirEntry, err error) error {
 			if ruta == carpetaModelo(datos) {
 				return filepath.SkipDir // es otro nombre del mismo fichero: no ocupa

@@ -19,7 +19,7 @@ const red = {
 
 before(() => {
   copia = mkdtempSync(join(tmpdir(), "web-publicar-"));
-  for (const x of ["spec/nombres.json", "spec/manifiestos", "herramientas/versiones.json", "despliegue/servidores.json"]) cpSync(join(web, "..", x), join(copia, x), { recursive: true });
+  for (const x of ["spec/nombres.json", "spec/requisitos.json", "spec/manifiestos", "herramientas/versiones.json", "despliegue/servidores.json"]) cpSync(join(web, "..", x), join(copia, x), { recursive: true });
   for (const x of ["src", "publico", "construir.mjs", "fijar-red.mjs", "descargas.json", "package.json", "tsconfig.json"]) cpSync(join(web, x), join(copia, "web", x), { recursive: true });
   symlinkSync(join(web, "node_modules"), join(copia, "web/node_modules"));
   mkdirSync(join(copia, "cmd/red"), { recursive: true });

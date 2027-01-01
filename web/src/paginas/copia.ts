@@ -26,6 +26,7 @@ export function paginaCopia(raiz: HTMLElement): () => void {
   function paso(...c: Parameters<typeof vaciar>[1][]) {
     di();
     vaciar(cuerpo, c);
+    casillas.celdas.hidden = !cuerpo.contains(casillas.casillas); // solo mientras se escribe
   }
 
   async function mirar(completa = false): Promise<CopiaLocal | null> {
@@ -97,8 +98,8 @@ export function paginaCopia(raiz: HTMLElement): () => void {
     titulo.focus();
   }
 
-  raiz.append(h("section", { clase: "panel esq recuperar" },
-    h("header", null, dibujo3d("candado"), h("h1", { tabindex: "-1" }, t.paginas.copia)), cuerpo));
+  raiz.append(h("section", { clase: "panel recuperar" },
+    h("header", { clase: "cosmos esq" }, dibujo3d("candado"), h("h1", { tabindex: "-1" }, t.paginas.copia), casillas.celdas), cuerpo));
   elegir();
   addEventListener("pagehide", elegir); // el navegador puede guardar la página entera al ir a otra: las palabras no van dentro
   return () => {

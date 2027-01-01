@@ -56,10 +56,14 @@ func (n nodoApp) Correr(ctx context.Context) error {
 	return err
 }
 
+func cuentaApp(c nodo.CuentaDelDia) app.EstadoHoy {
+	return app.EstadoHoy{Tareas: c.Tareas, Repasos: c.Repasos, Fichas: c.Fichas, Segundos: c.Segundos}
+}
+
 func (n nodoApp) Estado() app.EstadoNodo {
 	e := n.Nodo.Estado()
 	r := app.EstadoNodo{Motivo: e.Motivo, Detalle: e.Detalle, SigueEn: e.SigueEn, Conectado: e.Conectado, Puerta: e.Puerta, Aviso: e.Aviso,
-		Hoy: app.EstadoHoy{Tareas: e.Hoy.Tareas, Repasos: e.Hoy.Repasos, Fichas: e.Hoy.Fichas, Segundos: e.Hoy.Segundos}}
+		Hoy: cuentaApp(e.Hoy), Siempre: cuentaApp(e.Siempre)}
 	if e.Turno > 0 {
 		r.Turno = &e.Turno
 	}
@@ -68,6 +72,16 @@ func (n nodoApp) Estado() app.EstadoNodo {
 		r.Motivo = nodo.MTurno
 	}
 	return r
+}
+
+// carteraDeTerminal es abrirCartera para una orden escrita en una terminal. Si la acaba de crear dice que se apunten las 12 palabras, con la orden exacta para verlas: sin ellas, lo ganado se pierde con el ordenador.
+func carteraDeTerminal(datos string) (*cartera.Cartera, error) {
+	_, antes := os.Lstat(filepath.Join(datos, cartera.Fichero))
+	k, err := abrirCartera(datos)
+	if err == nil && antes != nil {
+		fmt.Printf("Acabo de crear tu cartera, que es donde se cobra. APUNTA EN PAPEL SUS 12 PALABRAS: si este ordenador se rompe o se borra, sin ellas se pierde lo que ganes.\nPara verlas, en otra terminal: %s\n\n", ordenPara(datos, "cartera", "exportar"))
+	}
+	return k, err
 }
 
 // abrirCartera la abre o, la primera vez, la crea. Si no se puede, el error dice por qué: la página lo enseña tal cual, al
@@ -140,18 +154,6 @@ func probarCopia(b []byte, palabras []string) (r app.CopiaLlaves, err error) {
 	}
 	r.Abre = true
 	return r, nil
-}
-
-// miOrden es lo que hay que escribir en una ventana de órdenes para llamar a este programa.
-func miOrden() string {
-	if app.LeerClase() == "deb" {
-		return strings.ToLower(app.Nombre) // «red» es allí otro programa
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		return "red"
-	}
-	return `"` + filepath.Join(filepath.Dir(exe), "red"+filepath.Ext(exe)) + `"` // en Windows hay otro sin ventana al lado
 }
 
 // seguirEnApp hace que el programa de escritorio use la IA que toca en cada momento. A la red solo se le pregunta mientras se ayuda:

@@ -203,6 +203,13 @@ def main():
     x = r.corre([red, "silla", "sorteo", "--regla", d / "regla2.json", "--unidades", d / "unidades2.json", "--ensayo", fred, "--candidaturas", d / "nadie", "--salida", d / "sorteo2"], mal=True)
     f = d / "sorteo2/unidades.json"
     r.paso("para el sorteo de la red siguiente, los repasos de cada uno se leen de las semanas pagadas en esta", f.exists() and json.loads(f.read_text())["repasos"] == hechos, hechos, x.stdout + x.stderr)
+    # Y si las reglas dicen que el trabajo sale de esta red, sale todo de ahí: no hace falta ningún otro fichero.
+    (d / "regla3.json").write_text(json.dumps({"v": 1, "perfil": "local", "desde": gen, "corte": gen + 7 * dia, "dia": dia, "semanas": 1, "abren": [], "excluidas": [], "azar": "falso:tres", "ensayo": R["contratos"]["liquidador"].lower(), "espera": 34 * dia}))
+    time.sleep(2 * dia)
+    x = r.corre([red, "silla", "sorteo", "--regla", d / "regla3.json", "--ensayo", fred, "--candidaturas", d / "nadie", "--salida", d / "sorteo3"], mal=True)
+    f = d / "sorteo3/unidades.json"
+    y = r.corre([sys.executable, "-B", RAIZ / "pruebas/sorteo2.py", d / "sorteo3", "--ensayo", fred], mal=True)
+    r.paso("si las reglas nombran esta red, el trabajo entero sale de sus semanas pagadas, y otro programa saca lo mismo", f.exists() and json.loads(f.read_text()) == {"v": 1, "semanas": [{}], "repasos": hechos} and y.returncode == 0, hechos, x.stderr + y.stderr)
     r.fin(d, a.conservar, t0, simulado)
 
 

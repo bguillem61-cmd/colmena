@@ -1,5 +1,7 @@
 # Enseñar a la IA con tu tarjeta gráfica
 
+*La red todavía no está abierta. Esto dice cómo funcionará. Hoy ya puedes ver si tu ordenador podrá: `./red ensena --puede`.*
+
 La IA de la red aprende haciendo ejercicios que fabrica y corrige un programa público. Tu tarjeta hace unos cuantos, mira cuáles salen bien y
 calcula qué hay que cambiar en la IA para acertar más. Lo entrega junto con lo que ha escrito, para que otros puedan comprobarlo, y se suma a lo
 de los demás. No hay que pedirnos permiso.
@@ -16,7 +18,9 @@ pasó de acertar 48,7 de cada 100 a 88,2. En conocimiento general y español baj
 | A cuál enseñas | Tarjeta | Memoria del ordenador | Disco libre |
 |---|---|---|---|
 | La grande, Qwen3.6 de 35.000 millones | 24 GB | 32 GB | 45 GB |
-| La pequeña, Qwen3.5 de 4.000 millones | 16 GB | 15 GB | 25 GB |
+| La pequeña, Qwen3.5 de 4.000 millones | 16 GB | 16 GB | 25 GB |
+
+Con una tarjeta de 16 GB, a la grande no le puedes enseñar y a la pequeña sí. El programa te dice a cuál.
 
 En Windows y en Mac todavía no se puede. Con una tarjeta de 12 GB, tampoco: con la IA grande va diez veces más lento que con una de 24, y con la pequeña no lo hemos probado.
 
@@ -27,11 +31,18 @@ No hace falta saber programar ni tener instalado Python.
 En el programa, entra en «Mi ordenador» y pulsa **Enseñar**. Lee el aviso y ya está. Sin ventana, con órdenes:
 
 ```bash
-red ensena --puede     # dice si este ordenador puede y, si no, qué le falta
-red ensena             # enseña hasta que pulses Ctrl+C
+./red ensena --puede     # dice si este ordenador puede, a cuál y, si no, qué le falta
+./red ensena             # enseña hasta que pulses Ctrl+C
 ```
 
-Si lo instalaste con el paquete `.deb`, la orden se llama `colmena` y no `red`.
+*Las órdenes son las de la carpeta descargada en Linux. Con el paquete `.deb` se escribe `colmena` en lugar de `./red` ([y en otros sistemas](../README.md#cómo-se-escribe-una-orden)).*
+
+Si cierras la ventana, entrega lo que tenga hecho y se para. Para que siga:
+
+```bash
+nohup ./red ensena --si > ensenar.txt 2>&1 &      # lo que va diciendo queda en ensenar.txt
+pkill -f "ensena --si"                            # lo para con orden: antes entrega lo que tiene hecho
+```
 
 La primera vez baja unos 27 GB si enseñas a la grande: la IA, el motor, Python y el programa que aprende. Con la pequeña es mucho menos, porque ocupa 2,7 GB y no 22,4. Cada cosa sale de su sitio oficial y se comprueba antes de
 usarla. Todo va a la carpeta de datos del programa y, si se corta, sigue por donde iba.
@@ -42,15 +53,15 @@ entrenamiento lo llamamos **carrera**, y lo lleva una **mesa**: el ordenador que
 
 Si sois muchos los que llegáis a la vez, puede que esperes tu turno: al empezar una carrera entran ocho carteras nuevas cada 15 minutos. El programa te lo dice, y no hace falta que hagas nada.
 
-Apunta en papel las 12 palabras de tu cartera. En el programa están en «Mi ordenador»; en un terminal, `red cartera exportar`.
+Apunta en papel las 12 palabras de tu cartera. En el programa están en «Mi ordenador»; en un terminal, `./red cartera exportar`.
 
 ## A cuál enseñas
 
 Si no dices nada, a la IA de la red, la que contesta a todos. Puede haber otras que alguien ha [propuesto](otra-ia.md) para ocupar su sitio. En el programa están en «Las IA»; con órdenes:
 
 ```bash
-red aspirante ver              # las que hay, quién les enseña y sus notas
-red ensena --a NOMBRE          # enseña a esa. El nombre son sus ocho primeras letras
+./red aspirante ver              # las que hay, quién les enseña y sus notas
+./red ensena --a NOMBRE          # enseña a esa. El nombre son sus ocho primeras letras
 ```
 
 **Enseñar a una que no es la de la red solo se cobra si la supera.** Desde que ocupa su sitio, se cobra como a cualquiera.
@@ -98,7 +109,7 @@ Con cuáles empieza, y cuánto acierta en cada uno, está en [los resultados](pr
 ## Mientras enseñas
 
 - **La tarjeta no se comparte.** Este ordenador no sirve para jugar ni para usar aquí la IA. A la red puedes seguir preguntándole.
-- **Gasta bastante luz, hace ruido y da calor.** Con `red ensena --descanso 30` descansa 30 segundos entre vuelta y vuelta.
+- **Gasta bastante luz, hace ruido y da calor.** Con `./red ensena --descanso 30` descansa 30 segundos entre vuelta y vuelta.
 - **Puedes pausar o parar cuando quieras.** Al pausar, la tarjeta queda libre. Al parar entrega lo que tiene hecho: tarda minuto y medio como
   mucho. Si se va la luz, solo se pierde lo que estuviera a medias.
 - **Lo que ves en la pantalla es lo que consta** en el registro público de la carrera, no lo que tu ordenador cree haber hecho.
@@ -122,7 +133,7 @@ También te puede tocar examinar a una IA que alguien ha [propuesto](otra-ia.md)
 
 - No se cobra aparte. De esa nota depende cuánto se crea por enseñar esa semana, también para ti.
 - Lo que contesta tu ordenador se publica, con la dirección de tu cartera y su firma, para que cualquiera pueda repetir la cuenta.
-- Si no puedes o no quieres, `red ensena --sin-examen`: pasado un plazo, le toca a otro.
+- Si no puedes o no quieres, `./red ensena --sin-examen`: pasado un plazo, le toca a otro.
 
 ## Qué se gana
 
@@ -138,7 +149,7 @@ Mientras la moneda no exista, nada. Cuando exista:
 - **Cada mejora se paga una sola vez.** Para que se cree más de la cuarta parte, la IA tiene que superar lo que ya se pagó en semanas anteriores.
 - **Con poca gente, la mejora de una semana puede contar como cero.** El examen solo apunta lo que se puede demostrar con el margen de error. En una prueba corta nuestra pasó de 65,2 a 66,7, y contó cero. Con mejora cero se crea solo la cuarta parte.
 - Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar. Con una sola tampoco hay examen.
-- Cualquiera puede repetir esas cuentas en un Linux de 64 bits, con `red comprobar --epoca N`: baja los registros y vuelve a poner todas las notas.
+- Cualquiera puede repetir esas cuentas en un Linux de 64 bits, con `./red comprobar --epoca N`: baja los registros y vuelve a poner todas las notas.
 - No prometemos cambiar las monedas por nada. Puede que nunca valgan nada.
 
 ## Qué se publica
@@ -153,8 +164,8 @@ Mientras la moneda no exista, nada. Cuando exista:
 
 ## Cómo se quita
 
-- Con «Borrar lo bajado» en el programa, o con `red ensena --borrar`. Tu cartera no se toca.
-- Con la orden, la IA grande se queda, porque también sirve para contestar. Para quitarla también: `red ensena --borrar --con-modelo`.
+- Con «Borrar lo bajado» en el programa, o con `./red ensena --borrar`. Tu cartera no se toca. Son unos 10 GB.
+- La IA se queda si también la usa este ordenador, porque sirve para contestar. El botón dice lo que se borra de verdad. Para quitar también la grande: `./red ensena --borrar --con-modelo`.
 - Lo que ya se ha publicado no lo puede borrar nadie.
 
 ## De quién son las piezas

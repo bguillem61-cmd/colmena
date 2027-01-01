@@ -24,10 +24,13 @@ import (
 
 	"colmena/interno/aspirantes"
 	"colmena/interno/cadena"
+	"colmena/interno/libro"
 	"colmena/interno/premios"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 // Buscador encuentra por dónde se entra en una carrera. Que alguien enseñe una mesa no la hace de fiar: el proceso que enseña comprueba después
@@ -48,9 +51,9 @@ type Buscador struct {
 	Vive     func(Mesa) bool                                       // si a la semana de una carrera le queda tiempo; nil = no se sabe
 	Cual     func() Ensenada                                       // a qué IA se enseña ahora; nil = a la de siempre. Las carreras de las demás, como si no estuvieran
 	// Presento dice si se enseña a una aspirante, y qué cuenta la presentó, si se sabe. Las carreras de la IA de la red las abren los puestos; las de una aspirante, cualquiera. nil = no se mira.
-	Presento func(context.Context) (quien string, aspira bool)
-	Cobraron func() map[string]bool // las cuentas que ya han cobrado por enseñar a la IA de la red; nil = no se sabe
-	Red      string                 // la de este ordenador, por su contrato liquidador: en una carrera abierta para otra no se entra. Vacío = no se mira
+	Presento  func(context.Context) (quien string, aspira bool)
+	Conocidos func() map[common.Address]int64 // la gente conocida de esta semana, con lo que enseñaba (libro.Conocida); nil = no se sabe de nadie
+	Red       string                          // la de este ordenador, por su contrato liquidador: en una carrera abierta para otra no se entra. Vacío = no se mira
 
 	http     *http.Client
 	unaVez   sync.Once
@@ -153,7 +156,7 @@ type Mesa struct {
 	conf       premios.Conf
 	carpeta    string   // donde está esa copia
 	dentro     []string // las cuentas que dice que han entrado
-	mia        bool     // la lleva este ordenador, que es quien la abrió
+	mia        bool     // la lleva este ordenador, que es quien la abrió, o está enseñando en ella: de quién está dentro sabe él
 	orden      int      // de dónde se conoce: 0 lo dice la persona, 1 red.json, 2 una puerta, 3 el Registro
 	copia      bool     // es la que guarda este ordenador, que ha comprobado cada paso
 }
@@ -302,7 +305,7 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 		})
 	}
 	por = b.sinCerradas(por)
-	b.lasDeSuGente(ctx, por)
+	b.lasDeMasApoyo(ctx, por)
 	tope := 0 // los pasos que lleva, de las que se pagan, la que más
 	for _, l := range por {
 		if b.Paga != nil && l[0].NoPaga == "" {
@@ -332,30 +335,47 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 	return nil, tipos.Manifiesto{}, ErrNinguna
 }
 
-// lasDeSuGente deja, de las carreras de una aspirante que se pagarían, las que tienen más gente que ya ha cobrado por enseñar; y si empatan, las que abrió quien la presentó. Entre las que quedan se elige como siempre.
-// Una carrera así la abre cualquiera: con cinco cuentas suyas y sin tarjeta, un desconocido cierra su primer paso antes que nadie, y se llevaba a todos a una en la que no se enseñaba nada.
-func (b *Buscador) lasDeSuGente(ctx context.Context, por map[string][]Mesa) {
-	if b.Paga == nil || b.Presento == nil || len(por) < 2 {
-		return
-	}
-	presento, aspira := b.Presento(ctx)
-	if !aspira {
-		return
-	}
-	gente := map[string]int{}
-	if b.Cobraron != nil {
-		if ya := b.Cobraron(); len(ya) > 0 {
-			gente = b.conHistoria(ctx, por, ya)
-		}
-	}
-	van, mas := map[string][2]int{}, [2]int{}
+// lasDeMasApoyo deja, de las carreras que se pagarían, las que tienen más apoyo de la gente conocida (libro.Conocida): lo que enseñaba la que está en cada una. Si empatan, las que abrió quien presentó a la aspirante. Entre las que
+// quedan se elige como siempre. La de una aspirante la abre cualquiera: con cinco cuentas suyas y sin tarjeta, un desconocido cierra su primer paso antes que nadie, y se llevaba a todos a una en la que no se enseñaba nada. La de la IA de la
+// red la abre un puesto, y uno malo podía hacer lo mismo a mitad de semana, con fecha de antes y pasos inventados.
+// Contra la de quien la presentó, que puede tener solo gente nueva, no basta con alguna cuenta conocida. De la otra no se cuenta a la que más pesa, que con una sola que ya hubiera cobrado se los llevaba; y las demás tienen que pesar más que lo que
+// hay en la de quien la presentó, y la décima parte de toda la gente conocida, que dos cuentas que enseñaran lo mínimo las tiene cualquiera.
+func (b *Buscador) lasDeMasApoyo(ctx context.Context, por map[string][]Mesa) {
+	pagan := map[string][]Mesa{}
 	for id, l := range por {
-		if l[0].NoPaga != "" {
-			continue
+		if l[0].NoPaga == "" {
+			pagan[id] = l
 		}
-		x := [2]int{gente[id]}
-		if presento != "" && l[0].Abre == presento {
+	}
+	if b.Paga == nil || len(pagan) < 2 {
+		return
+	}
+	presento, conocidos, apoyo := "", map[common.Address]int64(nil), map[string]libro.Apoyo{}
+	if b.Presento != nil {
+		if q, aspira := b.Presento(ctx); aspira {
+			presento = q
+		}
+	}
+	if b.Conocidos != nil {
+		conocidos = b.Conocidos()
+	}
+	if len(conocidos) > 0 {
+		apoyo = b.apoyos(ctx, pagan, conocidos)
+	}
+	suya := func(l []Mesa) bool { return presento != "" && l[0].Abre == presento }
+	hay := false
+	for _, l := range pagan {
+		hay = hay || suya(l)
+	}
+	van, mas, todos := map[string][3]int64{}, [3]int64{}, libro.ApoyoDe(conocidos, maps.Keys(conocidos)).Peso
+	for id, l := range pagan {
+		x := [3]int64{apoyo[id].Peso, 0, apoyo[id].Peso}
+		if suya(l) {
 			x[1] = 1
+		} else if hay {
+			if x[0] -= apoyo[id].Mayor; x[0] < todos/10 {
+				x[0] = 0
+			}
 		}
 		if van[id] = x; slices.Compare(x[:], mas[:]) > 0 {
 			mas = x
@@ -377,9 +397,10 @@ type conGente struct {
 	mirado time.Time
 }
 
-// conHistoria cuenta en cada carrera la gente que ya ha cobrado por enseñar a la IA de la red y que ha entregado algo en ella, con su firma. Las demás cuentas se hacen las que se quieran, y sus trabajos se inventan. En la que
-// lleva este ordenador cuentan también los que han entrado y todavía cargan el modelo: la firma con la que entran la ha visto él.
-func (b *Buscador) conHistoria(ctx context.Context, por map[string][]Mesa, ya map[string]bool) map[string]int {
+// apoyos da el de cada carrera: la gente conocida que está en ella. Cada persona está en una sola: en la que más entregas ha firmado y, si son las mismas, en la de la última. Quien se pasó un rato por otra no la apoya toda la semana. No vale lo que
+// diga la mesa que ha hecho, que se lo puede inventar, ni solo la última, que la hora también la pone ella. De quien no ha entregado nada en ninguna cuenta dónde lo ve entrar este ordenador, si es en la que lleva o en la que enseña él; y si no,
+// la que abrió.
+func (b *Buscador) apoyos(ctx context.Context, por map[string][]Mesa, conocidos map[common.Address]int64) map[string]libro.Apoyo {
 	b.leyendo.Lock()
 	defer b.leyendo.Unlock()
 	ctx, fin := context.WithTimeout(ctx, esperaCadenas)
@@ -404,22 +425,41 @@ func (b *Buscador) conHistoria(ctx context.Context, por map[string][]Mesa, ya ma
 		})
 	}
 	g.Wait()
-	sale := map[string]int{}
+	type sitio struct {
+		id          string
+		van, cuando int64 // entregas firmadas, y cuándo la última; sin ninguna, 0 y por qué se sabe que está
+	}
+	donde, ahora := map[common.Address]sitio{}, time.Now().Add(5*time.Minute).UnixMilli()
+	pon := func(d common.Address, x sitio) {
+		if ya, hay := donde[d]; conocidos[d] > 0 && (!hay || cmp.Or(cmp.Compare(x.van, ya.van), cmp.Compare(x.cuando, ya.cuando), cmp.Compare(ya.id, x.id)) > 0) {
+			donde[d] = x
+		}
+	}
 	for id, l := range por {
-		son, r := map[string]bool{}, b.conGente[id].r
-		for d := range r.Dichas() {
-			if a := strings.ToLower(sobre.Dir(d)); ya[a] && r.Firmo(d) {
-				son[a] = true
+		for d, n := range b.conGente[id].r.Firmadas(func(d common.Address) bool { return conocidos[d] > 0 }) {
+			if n[1] > ahora { // esa hora no ha llegado
+				n[1] = 0
 			}
+			pon(d, sitio{id, n[0], n[1]})
 		}
 		for _, m := range l {
+			if m.Abre != "" {
+				pon(common.HexToAddress(m.Abre), sitio{id, 0, 0})
+			}
 			for _, d := range m.dentro {
-				if a := strings.ToLower(d); m.mia && ya[a] {
-					son[a] = true
+				if m.mia && common.IsHexAddress(d) {
+					pon(common.HexToAddress(d), sitio{id, 0, 1})
 				}
 			}
 		}
-		sale[id] = len(son)
+	}
+	estan := map[string][]common.Address{}
+	for d, x := range donde {
+		estan[x.id] = append(estan[x.id], d)
+	}
+	sale := map[string]libro.Apoyo{}
+	for id := range por {
+		sale[id] = libro.ApoyoDe(conocidos, slices.Values(estan[id]))
 	}
 	return sale
 }

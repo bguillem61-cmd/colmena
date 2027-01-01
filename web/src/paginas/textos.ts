@@ -1,14 +1,19 @@
-// Páginas de lectura: Cómo funciona, Empresas, Comprobar un texto, Legales y Más.
+// Páginas de lectura: Empresas, Comprobar un texto, Legales y Más.
 import { h, ponTexto, s, vaciar } from "../dom.ts";
-import { dibujo3d, icono } from "../iconos.ts";
-import { deIdioma, fechaIso, idioma, numero, pais, ponIdioma, t } from "../idioma.ts";
+import { guia } from "../guias.ts";
+import { icono } from "../iconos.ts";
+import { fechaIso, idioma, numero, pais, ponIdioma, t } from "../idioma.ts";
 import { local, pedirLocal, verLocal, type EstadoLocal } from "../local.ts";
-import { esquiva, modeloDeHoy, modeloNormal, pide } from "../modelo.ts";
-import { aparte, cabecera, flecha, fuera, orden, panel, sello } from "../piezas.ts";
-import { directorio } from "../red/directorio.ts";
-import { Fallo, json } from "../red/pedir.ts";
+import { modeloDeHoy, modeloNormal, pide } from "../modelo.ts";
+import { leerSituacion } from "../moneda.ts";
+import { cabecera, flecha, orden, plegado } from "../piezas.ts";
+import { directorio, noHayRed } from "../red/directorio.ts";
+import { lasIas } from "../red/ias.ts";
+import { Fallo } from "../red/pedir.ts";
 import type { Modelo } from "../red/tipos.ts";
+import { elegirTema, temaActual } from "../tema.ts";
 import { legal } from "../textos/legal.ts";
+import { alLlegar } from "../vida.ts";
 
 declare const NOMBRE: string; // de spec/nombres.json, al construir
 
@@ -18,16 +23,16 @@ type Contenido = Parameters<typeof h>[2];
 const enDebian = () => h("p", { clase: "tenue" }, t.ordenDeb(NOMBRE.toLowerCase()));
 
 /** Lista con un icono delante de cada frase. */
-const conIconos = (l: Contenido[], ic: string | string[], clase = "") =>
+export const conIconos = (l: Contenido[], ic: string | string[], clase = "") =>
   h("ul", { clase: `puntos ${clase}`.trim() }, l.map((x, i) => h("li", null, icono(typeof ic === "string" ? ic : ic[i]!), h("span", null, x))));
 
-const conTitulo = (l: string[][]) => l.map(([a, b]) => h("li", null, h("h3", null, a), h("p", null, b)));
+export const conTitulo = (l: string[][]) => l.map(([a, b]) => h("li", null, h("h3", null, a), h("p", null, b)));
 
 /** Nombre a un lado y explicación al otro, una por renglón. */
-const renglones = (l: [string, Contenido][]) => h("dl", { clase: "renglones" }, l.map(([a, b]) => h("div", null, h("dt", null, a), h("dd", null, b))));
+export const renglones = (l: [string, Contenido][]) => h("dl", { clase: "renglones" }, l.map(([a, b]) => h("div", null, h("dt", null, a), h("dd", null, b))));
 
 /** De dónde sale el modelo, en una frase. */
-function fraseModelo(m: Modelo | null): string {
+export function fraseModelo(m: Modelo | null): string {
   const o = t.preguntar.origen;
   return m ? `${o.base(m.nombre, m.origen, m.licencia)}; ${m.parche ? o.conParche([m.parche.nombre, m.parche.etiqueta].filter(Boolean).join(" ")) : o.sinCambios}.` : o.desconocido;
 }
@@ -35,7 +40,7 @@ function fraseModelo(m: Modelo | null): string {
 // --- Cómo funciona ---
 
 /** El camino de un ejercicio. Cada caja lleva el número del paso que la explica. */
-function dibujo(): Node {
+export function dibujo(): Node {
   const d = t.como.d;
   const caja = (n: number, x: number, y: number, w: number, alto: number, clase: string, ...dentro: (Node | Node[])[]) =>
     s("g", { clase: `caja-dibujo ${clase}`, transform: `translate(${x} ${y})` }, s("rect", { width: w, height: alto }), s("text", { x: 9, y: 18, clase: "numero" }, n), dentro);
@@ -60,82 +65,30 @@ function dibujo(): Node {
   ));
 }
 
-/** Donde están publicadas las reglas, las preguntas y las respuestas de los exámenes. */
-const DATOS = "https://github.com/bguillem61-cmd/colmena/tree/experimentos/resultados-2";
-
-/** Lo medido: una fila por examen, con sus dos notas, lo que cambia y su margen; y, debajo, lo que no está tan bien o no se sabe. */
-function medido(): HTMLElement {
-  const m = t.como.medido;
-  const [que, antes, despues, cambio] = m.columnas as [string, string, string, string];
-  const nota = (nombre: string, x: string, clase = "") => {
-    const i = h("i");
-    i.style.width = `${Number(x.replace(",", "."))}%`; // la raya es adorno: el número va escrito
-    return h("td", { "data-nombre": `${nombre}: ` }, h("strong", null, x), h("span", { clase: `medidor ${clase}`.trim(), "aria-hidden": "true" }, i));
-  };
-  return panel(m.titulo, { justo: true },
-    h("p", { clase: "entradilla" }, m.entrada),
-    h("table", { clase: "control medido" },
-      h("thead", null, h("tr", null, [que, antes, despues, cambio].map((x) => h("th", { scope: "col" }, x)))),
-      h("tbody", null, m.filas.map(([a, b, c, d]) => h("tr", null, h("th", { scope: "row" }, a!), nota(antes, b!, "antes"), nota(despues, c!), h("td", null, d!))))),
-    h("div", { clase: "cuerpo pero" }, h("h3", null, m.peroTitulo), conIconos(m.pero, "info")),
-    aparte([m.margen, " ", fuera(DATOS, m.ver)]));
-}
-
-export function paginaComo(raiz: HTMLElement): () => void {
-  const c = t.como;
-  const modelo = h("span", null, t.cargando);
-  const pendiente = h("div");
-  raiz.append(
-    cabecera(c.titulo, c.entrada),
-    panel(c.caminoTitulo, { clase: "esq", justo: true },
-      h("div", { clase: "partido con-dibujo" }, dibujo(), h("ol", { clase: "pasos-grandes" }, conTitulo(c.pasos)))),
-    h("section", { clase: "noche otro-camino" },
-      h("div", null,
-        h("h2", { clase: "gran-frase" }, c.preguntasTitulo),
-        h("ol", { clase: "camino" }, c.paradas.map(([a, b], i) => h("li", null, icono(["ordenador", "nube", "ojo"][i]!), h("div", null, h("h3", null, a), h("p", null, b))))),
-        conIconos(c.preguntas, ["aviso", "casa", "moneda"])),
-      dibujo3d("candado")),
-    panel(c.aprendeTitulo, { clase: "aprende", justo: true }, h("div", { clase: "partido" },
-      h("ol", { clase: "pasos-grandes" }, conTitulo(c.aprende)),
-      h("div", { clase: "quien" }, h("h3", null, c.quienTitulo), [c.quien, c.quienPrueba, c.quienRitmo].map((x) => h("p", null, x)), flecha("#/ayudar", c.quienEnlace)))),
-    medido(),
-    panel(c.iaTitulo, { justo: true }, renglones([...c.ia as [string, string][], [c.modeloHoy, modelo], [c.masTitulo, c.mas]])),
-    h("section", { clase: "panel destaca esq aun-no" }, h("div", { clase: "partido" },
-      h("div", null, h("h2", null, c.faltaTitulo), h("p", { clase: "gran-frase" }, c.faltaFrase), h("p", null, c.falta), flecha("#/estado", c.verEstado)),
-      pendiente)),
-  );
-  void directorio().then(modeloDeHoy).then((m) => ponTexto(modelo, `${fraseModelo(m)} ${esquiva(m)}`.trim()));
-  // Lo que falta por hacer se escribe una sola vez, en hechos.json, y es lo mismo que enseña «Estado».
-  void json("hechos.json").then((v) => {
-    const l = v.clases.find((x: any) => x.clase === "falta").puntos.map(deIdioma);
-    vaciar(pendiente, sello(t.estado.clases.falta), conIconos(l, "mal", "mal"));
-  }).catch(() => pendiente.remove());
-  return () => {};
-}
-
 // --- Piezas de documentación ---
 
 /** Índice de la página, a un lado en pantallas anchas. Marca lo que se está leyendo. Devuelve cómo dejar de mirarlo. */
 function conIndice(raiz: HTMLElement, partes: HTMLElement[], clase = "pila"): () => void {
   const titulos = partes.map((p) => p.querySelector("h2")!);
-  const enlaces = titulos.map((x) => {
-    x.tabIndex = -1;
-    return h("a", {
-      href: location.hash,
-      onclick: (e: Event) => {
-        e.preventDefault(); // la dirección es la página: aquí solo se baja hasta el apartado
-        x.scrollIntoView();
-        x.focus({ preventScroll: true });
-      },
-    }, x.textContent);
-  });
+  const hacia = (x: HTMLElement) => h("a", {
+    href: location.hash,
+    onclick: (e: Event) => {
+      e.preventDefault(); // la dirección es la página: aquí solo se baja hasta el apartado
+      x.scrollIntoView();
+      x.focus({ preventScroll: true });
+    },
+  }, x.textContent);
+  for (const x of titulos) x.tabIndex = -1;
+  const enlaces = titulos.map(hacia);
   const mirar = () => {
     const pasados = titulos.filter((x) => x.getBoundingClientRect().top < innerHeight * 0.35).length;
     const alFinal = innerHeight + scrollY > document.documentElement.scrollHeight - 4;
     const cual = alFinal && scrollY > 0 ? titulos.length - 1 : Math.max(0, pasados - 1);
     enlaces.forEach((a, i) => (i === cual ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
   };
-  raiz.append(h("div", { clase: "con-indice" }, h("div", { clase }, partes),
+  // En el móvil no cabe a un lado: va arriba, plegado.
+  raiz.append(h("details", { clase: "panel indice-plegado" }, h("summary", null, icono("documento"), h("span", { clase: "crece" }, t.enEstaPagina)), h("ol", { clase: "sin-punto" }, titulos.map((x) => h("li", null, hacia(x))))),
+    h("div", { clase: "con-indice" }, h("div", { clase }, partes),
     h("nav", { clase: "en-pagina panel", "aria-label": t.enEstaPagina }, h("p", null, t.enEstaPagina), h("ul", { clase: "apartados" }, enlaces.map((a) => h("li", null, a))))));
   addEventListener("scroll", mirar, { passive: true });
   mirar();
@@ -143,16 +96,27 @@ function conIndice(raiz: HTMLElement, partes: HTMLElement[], clase = "pila"): ()
 }
 
 /** Código y, encima, dónde va. Lo que cada uno tiene que cambiar está escrito EN-MAYÚSCULAS y se resalta. */
-function codigo(donde: string, texto: string): HTMLElement {
+function codigo(donde: string | Node, texto: string): HTMLElement {
   const o = orden(texto);
   vaciar(o.querySelector("code")!, texto.split(/([A-Z]+(?:-[A-Z]+)+)/).map((x, i) => (i % 2 ? h("mark", null, x) : x)));
-  return h("div", { clase: "con-nombre" }, h("p", null, donde), o);
+  return h("div", { clase: "va-en" }, typeof donde === "string" ? h("p", null, donde) : donde, o);
 }
 
 // --- Empresas ---
 
 /** El nombre que pide el puente en «model». Es el mismo que calcula nombreCorto en cmd/red/puente.go. */
 export const nombreCorto = (nombre: string): string => nombre.split("(")[0]!.toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "");
+
+/** Los dos caminos de una pregunta: con «--local» no sale del servidor; sin él, sale y la puede leer otro. Las líneas son adorno: lo dice el texto. */
+function caminos(): HTMLElement {
+  const e = t.empresas;
+  const nodo = h("section", { clase: "panel caminos" }, h("h2", null, e.caminosTitulo),
+    h("div", { clase: "ruta" }, h("span", null, e.miPrograma), h("i", { "aria-hidden": "true" }), h("span", { clase: "puente" }, e.tuPuente),
+      s("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" }, s("path", { d: "M0 50H50V25H100M50 50V75H100" })),
+      h("ul", { clase: "sin-punto" }, e.caminos.map(([como, quien, sale], i) => h("li", { clase: i ? "fuera" : "dentro" }, h("small", null, como), h("strong", null, icono(i ? "ojo" : "candado"), quien), h("p", null, sale))))));
+  alLlegar(nodo, () => nodo.classList.add("visto"));
+  return nodo;
+}
 
 export function paginaEmpresas(raiz: HTMLElement): () => void {
   const e = t.empresas;
@@ -162,8 +126,8 @@ export function paginaEmpresas(raiz: HTMLElement): () => void {
   const medidas = (m: Modelo) => ponTexto(pideLocal, e.pideLocal(pide(m).memoria, pide(m).baja));
   medidas(modeloNormal());
   const poner = (modelo: string) => {
-    vaciar(tres, codigo(e.tuPrograma, `base_url = "http://127.0.0.1:7789/v1"\napi_key  = "${e.claveAqui}"\nmodel    = "${modelo}"`));
-    vaciar(prueba, codigo(e.prueba, `curl http://127.0.0.1:7789/v1/chat/completions \\
+    vaciar(tres, codigo(h("h2", null, e.tresTitulo), `base_url = "http://127.0.0.1:7789/v1"\napi_key  = "${e.claveAqui}"\nmodel    = "${modelo}"`));
+    vaciar(prueba, codigo(e.terminal, `curl http://127.0.0.1:7789/v1/chat/completions \\
   -H "Authorization: Bearer ${e.claveAqui}" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -180,40 +144,59 @@ export function paginaEmpresas(raiz: HTMLElement): () => void {
     poner(nombreCorto(m.nombre));
     if (m.bytes) medidas(m);
   });
-  const paso = (i: number, ...c: Contenido[]) => h("li", null, h("div", null, h("h3", null, e.pasos[i]![0]), h("p", null, e.pasos[i]![1])), h("div", null, c));
-  raiz.append(cabecera(e.titulo, e.entrada));
-  return conIndice(raiz, [
-    panel(e.pasosTitulo, { clase: "esq", justo: true }, h("ol", { clase: "pasos-doc" },
-      paso(0, h("a", { href: "#/ayudar", clase: "boton" }, icono("bajar"), t.descargarPrograma)),
-      paso(1, codigo(e.terminal, "red puente --local"), enDebian(), pideLocal, h("p", { clase: "nota" }, e.sinLocal)),
-      paso(2, tres, prueba))),
-    panel(e.haceTitulo, { justo: true },
-      h("div", { clase: "partido" },
-        h("div", null, h("h3", null, e.funcionaTitulo), conIconos(e.funciona, "bien", "bien")),
-        h("div", null, h("h3", null, e.noTitulo), conIconos(e.no, "mal", "mal"))),
-      h("div", { clase: "errores" }, h("h3", null, e.erroresTitulo), renglones(e.errores as [string, string][]))),
-    h("section", { clase: "panel serio" }, h("h2", null, icono("aviso"), e.avisoTitulo), h("ul", { clase: "avisos" }, e.aviso.map((x) => h("li", null, x)))),
-    panel(e.servidorTitulo, {}, h("p", null, e.servidor), codigo(e.terminal, `sudo red servidor --responsable "${e.tuNombre}"`), h("p", { clase: "tenue" }, e.servidorNombre)),
-    panel(e.cuentasTitulo, {}, h("p", null, e.cuentas), codigo(e.tuOrdenador, "red comprobar --epoca 0"), h("p", { clase: "tenue" }, e.cuentasUltimo)),
-  ]);
+  const paso = (i: number, ...c: Contenido[]) => h("li", null, h("h3", null, e.pasos[i]![0]), e.pasos[i]![1] && h("p", null, e.pasos[i]![1]), c);
+  raiz.append(
+    cabecera(e.titulo, e.entrada),
+    h("div", { clase: "nota con-icono sin-contrato", role: "note" }, icono("aviso"), h("p", null, h("strong", null, e.avisoTitulo), " ", e.aviso)),
+    h("div", { clase: "empresas" },
+      h("section", { clase: "cosmos esq tres-lineas" }, tres),
+      h("section", { clase: "panel" }, h("h2", { clase: "solo-lector" }, e.pasosTitulo), h("ol", { clase: "tres-de-empresa" },
+        paso(0, flecha("#/ayudar", t.descargarPrograma)), paso(1, pideLocal, orden("red puente --local"), h("p", { clase: "letra-menuda" }, e.conDeb(NOMBRE.toLowerCase()))), paso(2))),
+      caminos()),
+    h("div", { clase: "plegados" },
+      plegado("curl", e.prueba, e.pruebaConclusion, { ic: "enviar" }, prueba),
+      plegado("que-sabe", e.haceTitulo, e.haceConclusion, { ic: "bien" },
+        h("div", { clase: "partido" }, h("div", null, h("h3", null, e.funcionaTitulo), conIconos(e.funciona, "bien", "bien")), h("div", null, h("h3", null, e.noTitulo), conIconos(e.no, "mal", "mal")))),
+      plegado("si-va-mal", e.erroresTitulo, e.erroresConclusion, { ic: "aviso", clase: "errores" }, renglones(e.errores as [string, string][])),
+      plegado("tu-servidor", e.servidorTitulo, e.servidorConclusion, { ic: "nube" }, h("p", null, e.servidor),
+        codigo(e.terminal, `sudo ./red servicio poner servidor --responsable "${e.tuNombre}"`), h("p", null, e.servidorSigue), codigo(e.servidorVer, "sudo ./red servicio ver"), guia("montar-una-puerta.md", e.servidorGuia)),
+      plegado("cuentas", e.cuentasTitulo, e.cuentasConclusion, { ic: "lupa" }, h("p", null, e.cuentas), codigo(e.tuOrdenador, "red comprobar --epoca 0"), h("p", { clase: "tenue" }, e.cuentasUltimo))));
+  return () => {};
 }
 
 // --- Comprobar un texto ---
 
+/** Un texto al que se le pasa una luz: la marca está en algunas de las palabras que elige, y a simple vista no se ve. Es adorno. */
+function textoConMarca(): HTMLElement {
+  const palabras = [[9, 5, 13, 7, 4], [4, 11, 6, 9, 8], [12, 5, 7, 10]]; // lo largas que son
+  const marcadas = new Set([1, 4, 6, 9, 10, 13]);
+  let n = 0;
+  const dibujo = h("div", { clase: "con-marca", "aria-hidden": "true" }, palabras.map((l) => h("p", null, l.map((w) => {
+    const e = h("i", { clase: marcadas.has(n) ? "si" : "" });
+    e.style.setProperty("--w", String(w));
+    e.style.setProperty("--n", String(n++));
+    return e;
+  }))), h("span", { clase: "luz" }));
+  alLlegar(dibujo, () => dibujo.classList.add("visto"));
+  return dibujo;
+}
+
 export function paginaComprobar(raiz: HTMLElement): () => void {
   const c = t.comprobar;
-  const caja = h("div", { clase: "pila" });
-  raiz.append(cabecera(c.titulo, c.entrada), h("div", { clase: "rejilla con-lado" }, caja,
-    panel(c.dirasTitulo, {},
-      h("ul", { clase: "puntos" },
+  const caja = h("div");
+  raiz.append(h("div", { clase: "comprobar" },
+    h("section", { clase: "cosmos esq texto-luz" }, cabecera(c.titulo, c.entrada), textoConMarca()),
+    caja,
+    h("section", { clase: "panel diras" }, h("h2", null, c.dirasTitulo),
+      h("ul", { clase: "sin-punto" },
         h("li", { clase: "bien" }, icono("bien"), h("div", null, h("strong", null, c.si), h("p", null, c.siNota))),
         h("li", null, icono("info"), h("div", null, h("strong", null, c.no), h("p", null, c.noNota)))),
-      h("p", { clase: "aparte" }, icono("aviso"), h("span", null, c.siempre, " ", c.corto)))));
+      h("p", { clase: "pie-de-panel" }, c.siempre, " ", c.corto))));
   const web = () => vaciar(caja,
-    panel(c.comoTitulo, { clase: "esq", justo: true },
-      h("div", { clase: "cuerpo" }, h("ol", { clase: "pasos-grandes" }, conTitulo(c.pasos)), h("a", { href: "#/ayudar", clase: "boton principal" }, c.ver)),
-      h("div", { clase: "cuerpo" }, h("p", null, c.conPrograma), codigo(t.empresas.tuOrdenador, "red detectar texto.txt"), enDebian())),
-    h("p", { clase: "aparte suelto" }, icono("info"), h("span", null, h("strong", null, c.porQueTitulo, ". "), c.porQue)));
+    h("section", { clase: "panel" }, h("h2", null, c.comoTitulo), h("ol", { clase: "tres-de-empresa" }, conTitulo(c.pasos)), h("a", { href: "#/ayudar", clase: "boton principal gordo" }, c.ver)),
+    h("div", { clase: "plegados" },
+      plegado("con-orden", c.ordenTitulo, h("code", null, "red detectar texto.txt"), { ic: "codigo" }, h("p", null, c.conPrograma), codigo(t.empresas.tuOrdenador, "red detectar texto.txt"), enDebian()),
+      plegado("por-que-no", c.porQueTitulo, c.porQueConclusion, { ic: "info" }, h("p", null, c.porQue))));
   if (!local) {
     web();
     return () => {};
@@ -250,7 +233,7 @@ function buscador(): Node {
     }
     boton.disabled = false;
   };
-  return h("section", { clase: "panel esq" }, h("div", { clase: "cuerpo" },
+  return h("section", { clase: "panel" }, h("div", null,
     h("form", { clase: "formulario", onsubmit: buscar }, h("label", { for: "texto" }, c.campo), campo, h("div", { clase: "bajo-campo" }, boton, cuantas)), sale));
 }
 
@@ -274,10 +257,10 @@ export const paginaLegal = (cual: "privacidad" | "aviso" | "condiciones") => (ra
   raiz.append(
     cabecera(t.paginas[cual], `${l.actualizado}: ${fechaIso(doc.revisado)}`),
     h("div", { clase: "borrador", role: "note" }, icono("aviso"), h("div", null, h("strong", null, l.borrador), h("p", null, l.borradorNota))));
-  const soltar = conIndice(raiz, partes.map(([a, c], i) => h("section", null, h("h2", null, `${i + 1}. ${a}`), c)), "documento");
+  const soltar = conIndice(raiz, partes.map(([a, c], i) => h("section", null, h("h2", null, h("span", { clase: "num" }, `${i + 1}.`), ` ${a}`), c)), "documento");
   void directorio().then((d) => {
     const vistos = new Map((d?.red.contestadores ?? []).map((c) => [`${c.responsable}|${c.contacto}`, c]));
-    if (!vistos.size) return vaciar(quien, h("p", null, d ? l.contestaGente : l.sinResponsables)); // en la red de verdad la página no trae a nadie
+    if (!vistos.size) return vaciar(quien, h("p", null, d ? l.contestaGente : noHayRed() ? l.sinResponsables : t.estado.noSeSabeAhora)); // en la red de verdad la página no trae a nadie
     const paises = (r: string) => [...new Set(d!.red.contestadores.filter((c) => c.responsable === r).map((c) => pais(c.pais)))].filter(Boolean).join(", ");
     vaciar(quien, h("ul", { clase: "filas" }, [...vistos.values()].map((c) => h("li", null, h("span", { clase: "crece" },
       h("strong", null, `${l.responsable}: ${c.responsable || t.sinDatos}`),
@@ -296,22 +279,46 @@ if (typeof window !== "undefined") {
   });
 }
 
+/** Todo a la vista y sin plegar nada. En las dos primeras, la segunda línea dice lo de hoy en cuanto se sabe. */
 export function paginaMas(raiz: HTMLElement): () => void {
   const m = t.mas;
   const r = t.resumenes;
-  const fila = (ic: string, a: string, b: string) => [icono(ic), h("span", null, h("strong", null, a), h("small", null, b)), icono("punta", "icono punta")];
-  const indice = (titulo: string, l: [keyof typeof r, string][]) =>
-    panel(titulo, { justo: true }, h("ul", { clase: "indice" }, l.map(([k, ic]) => h("li", null, h("a", { href: `#/${k}` }, fila(ic, t.paginas[k], r[k]))))));
-  raiz.append(
+  const notas = new Map<string, HTMLElement>();
+  const fila = (k: keyof typeof r, ic: string) => {
+    const nota = h("small", null, r[k]);
+    notas.set(k, nota);
+    return h("li", null, h("a", { href: `#/${k}` }, icono(ic), h("span", null, h("strong", null, t.paginas[k]), nota), icono("punta", "icono punta")));
+  };
+  const tema = h("button", { type: "button", clase: "boton", onclick: () => (elegirTema(temaActual() === "oscuro" ? "claro" : "oscuro"), ponerTema()) });
+  const ponerTema = () => {
+    const a = temaActual() === "oscuro" ? "claro" : "oscuro";
+    vaciar(tema, icono(a === "claro" ? "sol" : "luna"), h("span", null, m.colores[a]));
+  };
+  ponerTema();
+  addEventListener("tema", ponerTema);
+  const legales = (["privacidad", "aviso", "condiciones"] as const).map((k) => h("li", null, h("a", { href: `#/${k}` }, t.paginas[k])));
+  raiz.append(h("div", { clase: "pantalla-mas" },
     cabecera(m.titulo),
-    h("div", { clase: "dos" },
-      indice(t.pie.saber, [["ias", "libro"], ["como", "info"], ["empresas", "codigo"], ["comprobar", "lupa"]]),
-      indice(t.pie.legal, [["privacidad", "candado"], ["aviso", "empresa"], ["condiciones", "documento"]])),
-    panel(m.ajustes, { justo: true }, h("ul", { clase: "indice" },
-      h("li", null, h("button", { type: "button", lang: idioma === "es" ? "en" : "es", onclick: cambiarIdioma }, fila("globo", t.otroIdioma, t.otroIdiomaAyuda))),
-      instalar && !local && h("li", null, h("button", { type: "button", onclick: () => void instalar?.prompt() }, fila("bajar", m.instalar, m.instalarNota))))),
-  );
-  return () => {};
+    h("ul", { clase: "indice panel" }, fila("ias", "ias"), local ? fila("como", "como") : fila("moneda", "moneda"), fila("empresas", "codigo"), fila("comprobar", "lupa")),
+    h("ul", { clase: "legales", "aria-label": t.pie.legal }, legales),
+    h("div", { clase: "a-medias" },
+      h("button", { type: "button", clase: "boton", lang: idioma === "es" ? "en" : "es", title: t.otroIdiomaAyuda, onclick: cambiarIdioma }, icono("globo"), h("span", null, t.otroIdioma)), tema,
+      instalar && !local && h("button", { type: "button", clase: "boton", title: m.instalarNota, onclick: () => void instalar?.prompt() }, icono("bajar"), h("span", null, m.instalar))),
+    h("p", { clase: "letra-menuda" }, m.primera)));
+  let sigue = true;
+  const pon = (k: string, texto: string) => sigue && notas.has(k) && ponTexto(notas.get(k)!, texto);
+  void directorio().then((d) => {
+    if (!d) return;
+    void lasIas(d).then((l) => {
+      const ella = l?.find((x) => x.contesta);
+      if (ella) pon("ias", m.ias(ella.nombre, l!.length - 1));
+    }, () => {});
+    void leerSituacion(d.red).then((s) => s.estado !== "sin_leer" && pon("moneda", m.moneda(t.moneda.estados[s.estado].nombre.toLowerCase())));
+  });
+  return () => {
+    sigue = false;
+    removeEventListener("tema", ponerTema);
+  };
 }
 
 export function cambiarIdioma(): void {

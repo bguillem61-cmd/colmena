@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -463,5 +464,35 @@ func TestLaMarcaDeQuienEntrega(t *testing.T) {
 	}
 	if m := entrega(montar(t, red, apunta), "203.0.113.5:1"); m == una || !enlace.EsMarca(m) {
 		t.Error("dos puertas le ponen a la misma red la misma marca: se podría saber cuál es probando todas")
+	}
+}
+
+// Al compartir el enlace, la imagen lleva la dirección entera del servidor por el que se ha entrado: la de su certificado, nunca la que diga quien pide.
+func TestTarjetaDelEnlace(t *testing.T) {
+	dentro := t.TempDir()
+	os.WriteFile(filepath.Join(dentro, "index.html"), []byte(`<meta property="og:image" content="tarjeta.jpg">`), 0o600)
+	os.WriteFile(filepath.Join(dentro, "otra.html"), []byte(`<meta property="og:image" content="tarjeta.jpg">`), 0o600)
+	p := &pagina{incluida: http.Dir(dentro), max: 1 << 20}
+	ver := func(ruta, certificado, cabecera string) (string, string) {
+		r := httptest.NewRequest("GET", ruta, nil)
+		r.Host = cabecera
+		r.TLS = nil
+		if certificado != "" {
+			r.TLS = &tls.ConnectionState{ServerName: certificado}
+		}
+		w := httptest.NewRecorder()
+		p.ServeHTTP(w, r)
+		return w.Body.String(), w.Header().Get("Etag")
+	}
+	igual := `<meta property="og:image" content="tarjeta.jpg">`
+	a, ma := ver("/", "uno.ejemplo.org", "malo.invalid")
+	b, mb := ver("/", "dos.ejemplo.org", "malo.invalid")
+	if a != `<meta property="og:image" content="https://uno.ejemplo.org/tarjeta.jpg">` || b != `<meta property="og:image" content="https://dos.ejemplo.org/tarjeta.jpg">` || ma == mb {
+		t.Fatal(a, b, ma, mb)
+	}
+	for _, x := range [][3]string{{"/", "", "uno.ejemplo.org"}, {"/otra.html", "uno.ejemplo.org", ""}, {"/", `a"><script>`, ""}} {
+		if c, _ := ver(x[0], x[1], x[2]); c != igual {
+			t.Fatalf("%q: %s", x, c)
+		}
 	}
 }

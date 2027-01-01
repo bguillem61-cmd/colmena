@@ -13,7 +13,7 @@ import { contexto, type Turno } from "../src/charla.ts";
 import { aB64, aHex, deTexto, sha256Hex } from "../src/red/bytes.ts";
 import { CONFUNDIBLES } from "../src/red/confundibles.ts";
 import { aQuien, CABEN, huellas, juntar, leerAnuncio, quienes, quienFirmo } from "../src/red/contestadores.ts";
-import { jsonLargo } from "../src/red/pedir.ts";
+import { callada, jsonLargo } from "../src/red/pedir.ts";
 import { preguntar } from "../src/red/preguntar.ts";
 import { leerRed, puertaBuena, type Red, servidorDe, variadas } from "../src/red/tipos.ts";
 
@@ -129,10 +129,10 @@ test("si la puerta esconde a uno, basta con que otra lo enseñe; una de antes so
 });
 
 /** Un equipo recién inventado, con su firma buena, como lo enseñaría una puerta. */
-async function inventar(nombre: string, desde: number): Promise<any> {
+async function inventar(nombre: string, desde: number, mas: object = {}): Promise<any> {
   const k = secp256k1.utils.randomSecretKey();
   const nodo = `0x${aHex(keccak_256(secp256k1.getPublicKey(k, false).slice(1)).slice(12))}`;
-  const b = deTexto(JSON.stringify({ v: 1, red: red.contratos.liquidador, nodo, clave_x: red.contestadores[0]!.clave_x, responsable: nombre, contacto: "x@example.org", pais: "FR", ms: Date.now() }));
+  const b = deTexto(JSON.stringify({ v: 1, red: red.contratos.liquidador, nodo, clave_x: red.contestadores[0]!.clave_x, responsable: nombre, contacto: "x@example.org", pais: "FR", ms: Date.now(), ...mas }));
   const m = deTexto(`rv1/contestador\n${await sha256Hex(b)}`);
   const s = secp256k1.sign(keccak_256(new Uint8Array([...deTexto(`\x19Ethereum Signed Message:\n${m.length}`), ...m])), k, { prehash: false, format: "recovered" });
   return { nodo, en_linea: true, desde_ms: desde, sobre: { t: "contestador", c: aB64(b), f: `0x${aHex(s.slice(1))}${(27 + s[0]!).toString(16)}` } };
@@ -192,4 +192,65 @@ test("se pregunta de verdad a quien no está en red.json", async () => {
     { texto: (t) => (texto = t), estado: () => {} }, new AbortController().signal);
   assert.equal(r.equipo.nodo, dice.contestadores[1].nodo);
   assert.ok(texto.length > 20);
+});
+
+test("una puerta que no contesta no hace esperar a nadie, y a quien ya se eligió no se le da por perdido sin oír a las que tardan", async () => {
+  const caja = new Map<string, string>();
+  (globalThis as any).localStorage = { getItem: (k: string) => caja.get(k) ?? null, setItem: (k: string, v: string) => void caja.set(k, v) };
+  const suyo = await inventar("La de siempre", 5);
+  const conocido = { nodo: red.contestadores[0]!.nodo, en_linea: true };
+  const tarda: Record<string, number> = { a: 0, b: 0, lenta: 900, colgada: Infinity }; // milisegundos
+  const sabe: Record<string, unknown[]> = { a: [conocido], b: [conocido], lenta: [conocido, suyo], colgada: [] };
+  const abiertos = await Promise.all(Object.keys(tarda).map(async (n) => {
+    const s = createServer((_, r) => void (tarda[n] !== Infinity && setTimeout(() => r.end(JSON.stringify({ contestadores: sabe[n] })), tarda[n])));
+    await new Promise<void>((bien) => s.listen(0, "127.0.0.1", bien));
+    return [n, s, `http://127.0.0.1:${(s.address() as any).port}`] as const;
+  }));
+  const u = Object.fromEntries(abiertos.map(([n, , url]) => [n, url]));
+  const de = (...n: string[]) => ({ red: { ...red, puertas: n.map((x) => u[x]!) }, modelo: "", puertas: n.map((x) => u[x]!), reciente: true, ajena: null, contradice: false });
+  const mide = async (forzar: boolean, ...n: string[]) => {
+    const t0 = Date.now();
+    const l = await quienes(de(...n), forzar);
+    return { quien: aQuien(l)?.nombre, puertas: l.puertas, ms: Date.now() - t0 };
+  };
+  const ahora = Date.now;
+  try {
+    const x = await mide(true, "colgada", "a", "b");
+    assert.deepEqual([x.quien, x.ms < 700], ["Responsable de prueba", true], `tarda ${x.ms} ms`);
+    assert.deepEqual([callada(u.colgada!), callada(u.a!)], [true, false], "y desde ahora se le pregunta la última");
+    // Al cabo de un rato escribiendo, aunque ahora no conteste ninguna, vale lo último que se supo.
+    Date.now = () => ahora() + 5 * 60_000;
+    tarda.a = tarda.b = Infinity;
+    const y = await mide(false, "colgada", "a", "b");
+    assert.deepEqual([y.quien, y.ms < 1200], ["Responsable de prueba", true], `tarda ${y.ms} ms`);
+    tarda.a = tarda.b = 0;
+    // Solo la conoce la que tarda: se la espera antes de decir que ya no está.
+    Date.now = () => ahora() + 20 * 60_000;
+    caja.set("rv1.responsable", JSON.stringify({ id: `${suyo.nodo}-FR`, nombre: "La de siempre", contacto: "x@example.org", pais: "FR" }));
+    const z = await mide(true, "a", "lenta", "b");
+    assert.equal(z.quien, "La de siempre");
+    assert.ok(z.ms >= 850 && z.ms < 2000, `tarda ${z.ms} ms`);
+    assert.equal(z.puertas, 3);
+    // No llegar a ninguna no es lo mismo que que no conteste nadie.
+    caja.clear();
+    for (const [, s] of abiertos) s.closeAllConnections(), s.close();
+    assert.equal((await mide(true, "a", "b")).puertas, 0);
+  } finally {
+    Date.now = ahora;
+    delete (globalThis as any).localStorage;
+    for (const [, s] of abiertos) s.closeAllConnections(), s.close();
+  }
+});
+
+test("un anuncio con una lista donde va un texto se queda fuera, y los demás siguen saliendo", async () => {
+  const bueno = await inventar("Uno bueno", 1);
+  const raro = { toString: 1, valueOf: 1 };
+  const torcidos = [{ ...bueno, nodo: [bueno.nodo] }, { nodo: raro, sobre: { t: "contestador", c: raro, f: raro } }, { nodo: bueno.nodo, sobre: { ...bueno.sobre, c: [bueno.sobre.c] } }, null, 7, { sobre: [1] }];
+  const l = await juntar(red, [{ puerta: puertas[0]!, v: { contestadores: [...torcidos, bueno] } }, { puerta: puertas[1]!, v: { contestadores: raro } }, { puerta: puertas[1]!, v: raro }]);
+  assert.deepEqual(l.filter((r) => !r.deRed).map((r) => r.nombre), ["Uno bueno"]);
+  // Firmado de verdad por él, pero con el país y la clave en una lista: antes salía, y la página se rompía al escribir su país.
+  for (const mas of [{ pais: ["FR"] }, { clave_x: [...red.contestadores[0]!.clave_x] }, { contacto: ["x@example.org"] }, { responsable: raro }]) {
+    const x = await inventar("Otro", 1, mas);
+    assert.equal(await leerAnuncio(x.sobre, red), null, JSON.stringify(mas));
+  }
 });

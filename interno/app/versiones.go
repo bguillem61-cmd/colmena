@@ -338,7 +338,7 @@ func (a *App) limpiarVersiones() {
 }
 
 const (
-	carpetaVersiones = "versiones" // dentro de la carpeta de datos
+	carpetaVersiones = "bajando-version-nueva" // dentro de la carpeta de datos, y se borra entera: un nombre que no tenga ya ahí la persona
 	ficheroClase     = "paquete.txt"
 	sufijoViejo      = ".anterior"
 )

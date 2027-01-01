@@ -41,6 +41,7 @@ export function paginaRecuperar(raiz: HTMLElement): () => void {
   function paso(foco: HTMLElement | null, ...c: Parameters<typeof vaciar>[1][]) {
     di();
     vaciar(cuerpo, c);
+    casillas.celdas.hidden = !cuerpo.contains(casillas.casillas); // solo mientras se escribe
     foco?.focus();
   }
 
@@ -103,8 +104,8 @@ export function paginaRecuperar(raiz: HTMLElement): () => void {
     }
   }
 
-  raiz.append(h("section", { clase: "panel esq recuperar" },
-    h("header", null, dibujo3d("candado"), h("h1", { tabindex: "-1" }, t.paginas.recuperar)), cuerpo));
+  raiz.append(h("section", { clase: "panel recuperar" },
+    h("header", { clase: "cosmos esq" }, dibujo3d("candado"), h("h1", { tabindex: "-1" }, t.paginas.recuperar), casillas.celdas), cuerpo));
   escribir(false);
   // El navegador puede guardar la página entera al ir a otra: las palabras no van dentro.
   const fuera = () => {

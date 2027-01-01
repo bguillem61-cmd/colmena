@@ -5,6 +5,8 @@ import (
 	"errors"
 	"maps"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -107,9 +109,9 @@ func TestUnApunteSueltoNoFrenaLaNota(t *testing.T) {
 	}
 }
 
-// Dos carreras de puestos distintos que se podrían pagar la misma semana: la de verdad y una con más unidades en la que solo hay cuentas de quien la abrió. La regla no puede saber cuál es cuál, y no elige ninguna.
+// Dos carreras que se podrían pagar la misma semana: la de verdad y una con más unidades en la que solo hay cuentas de quien la abrió. La regla no puede saber cuál es cuál, y no elige ninguna.
 // El relevo de una a otra dentro de la semana es otra cosa: ahí sí se dice qué se examina.
-func TestDosCarrerasDePuestosDistintosNoSeExaminanSolas(t *testing.T) {
+func TestDosCarrerasQueNoSeRelevanNoSeExaminanSolas(t *testing.T) {
 	ctx := context.Background()
 	enseñan := func(x *aula, n int, quien ...string) (l []falsa.Aporte) {
 		for i, q := range quien {
@@ -146,13 +148,28 @@ func TestDosCarrerasDePuestosDistintosNoSeExaminanSolas(t *testing.T) {
 			b.Paso(x.ms(0, 0.3), false, nil)
 			return a, b
 		}},
-		{"dos del mismo puesto", false, func(x *aula) (_, _ *falsa.Carrera) {
-			a, b := nueva(x, "una", 2), nueva(x, "otra", 2)
-			a.Paso(x.ms(0, 0.3), false, enseñan(x, 100, "a", "b"))
-			b.Paso(x.ms(0, 0.5), false, enseñan(x, 50, "a", "b"))
+		{"dos sueltas del mismo puesto: la buena, y una con cuentas suyas", true, func(x *aula) (_, _ *falsa.Carrera) {
+			a, b := nueva(x, "la de verdad", 2), nueva(x, "la inventada", 2)
+			a.Paso(x.ms(0, 0.3), false, enseñan(x, 50, "a", "b"))
+			b.Paso(x.ms(0, 0.3), false, enseñan(x, 300, "m1", "m2", "m3", "m4"))
 			return a, b
 		}},
-		{"carreras seguidas: la primera acaba y otro puesto abre la siguiente", false, func(x *aula) (_, _ *falsa.Carrera) {
+		{"el mismo puesto pierde su mesa y abre otra desde donde se quedó", false, func(x *aula) (_, _ *falsa.Carrera) {
+			a := nueva(x, "la primera", 2)
+			a.Paso(x.ms(0, 0.2), false, enseñan(x, 100, "a", "b"))
+			b := a.Tras(x.t.TempDir(), "la segunda", x.r.Puestos[2], 1)
+			b.Paso(x.ms(0, 0.6), false, enseñan(x, 300, "a", "b"))
+			return a, b
+		}},
+		{"y si vuelve a fallar, otra más", false, func(x *aula) (_, _ *falsa.Carrera) {
+			a := nueva(x, "la primera", 2)
+			a.Paso(x.ms(0, 0.2), false, enseñan(x, 100, "a", "b"))
+			b := a.Tras(x.t.TempDir(), "la segunda", x.r.Puestos[2], 1)
+			b.Paso(x.ms(0, 0.4), false, enseñan(x, 100, "a", "b"))
+			b.Paso(x.ms(0, 0.6), false, enseñan(x, 300, "a", "b"))
+			return a, b
+		}},
+		{"la primera llega a su final a mitad de semana y otro puesto abre la que la sigue, con más trabajo", true, func(x *aula) (_, _ *falsa.Carrera) {
 			a := nueva(x, "la primera", 2)
 			a.Paso(x.ms(0, 0.2), false, enseñan(x, 100, "a", "b"))
 			a.Paso(x.ms(0, 0.4), true, enseñan(x, 100, "a", "b"))
@@ -191,7 +208,7 @@ func TestDosCarrerasDePuestosDistintosNoSeExaminanSolas(t *testing.T) {
 				t.Errorf("%s: el puesto %d dice %+v %v", y.que, i+1, e, err)
 			case y.dos && (!errors.As(err, &dos) || e != nil):
 				t.Errorf("%s: el puesto %d elige una: %+v %v", y.que, i+1, e, err)
-			case y.dos && (dos.Carreras[0] == dos.Carreras[1] || dos.Puestos != [2]int{3, 9} && dos.Puestos != [2]int{9, 3}):
+			case y.dos && (dos.Carreras[0] == dos.Carreras[1] || !slices.Contains([][2]int{{3, 9}, {9, 3}, {6, 3}, {3, 3}}, dos.Puestos) || (dos.Puestos == [2]int{3, 3}) != strings.Contains(y.que, "del mismo puesto")):
 				t.Errorf("%s: no dice bien quién abrió cada una: %v", y.que, err)
 			}
 		}

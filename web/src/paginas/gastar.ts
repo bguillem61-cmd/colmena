@@ -21,7 +21,7 @@ const frase = (x: unknown, defecto: string) => (x instanceof Fallo && x.message 
 export function avisoGasto(x: Turno): Node | null {
   const m = t.preguntar.monedas;
   if (x.gastadas) return h("p", { clase: "gasto" }, icono("moneda"), m.gasto(monedas(BigInt(x.gastadas) * 5n * 10n ** 14n)));
-  return !x.haciendo && typeof x.sinPagar === "string" ? h("p", { clase: "nota" }, `${m.sinGastar} ${x.sinPagar}`.trim()) : null;
+  return !x.haciendo && x.sinPagar ? h("p", { clase: "nota" }, `${m.sinGastar} ${x.sinPagar()}`.trim()) : null;
 }
 
 export interface ZonaMonedas {

@@ -17,6 +17,10 @@ func TestElDineroSeCuentaHastaElFinal(t *testing.T) {
 	p := perfil.Perfiles["ensayo-publico"]
 	genesis := int64(1_800_000_000)
 	fin := genesis + p.DuracionDias*86400
+	if x := Prever(p, fin, genesis, 9, nil); x.Epocas != 181 || x.Parte != 181 || x.Con(10).Cmp(eth(8000)) > 0 {
+		t.Fatalf("en el ensayo público cada día es una semana: %d épocas, %s", x.Epocas, Ether(x.Con(10)))
+	}
+	p.Dia = 1800 // lo demás se mira con muchas semanas más, de tres horas y media
 	x := Prever(p, fin, genesis, 3, nil)
 	if x.Epocas != 1235 || x.Parte != 412 {
 		t.Fatalf("épocas %d, su parte %d", x.Epocas, x.Parte)

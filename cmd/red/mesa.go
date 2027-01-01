@@ -117,7 +117,7 @@ func correrMesa(ctx context.Context, args []string) error {
 		}
 		c.Firmante = firmanteClave{llave}
 	} else {
-		k, err := abrirCartera(carpeta)
+		k, err := carteraDeTerminal(carpeta)
 		if err != nil {
 			return err
 		}
@@ -129,6 +129,7 @@ func correrMesa(ctx context.Context, args []string) error {
 	c.Dice = func(s string) {
 		if s != "" {
 			fmt.Printf("%s  %s\n", time.Now().Format("15:04:05"), s)
+			avisaListo(s)
 		}
 	}
 	var guia *contestadores.Guia
@@ -164,7 +165,7 @@ func correrMesa(ctx context.Context, args []string) error {
 			return err
 		}
 		defer conservarMientras(ctx, carpeta, red, func(int) {})() // de ahí sale quién ha cobrado ya por enseñar
-		c.Buscador.Cobraron = conHistoria(carpeta, *red)
+		c.Buscador.Conocidos = conocidosDe(carpeta, *red, func() []string { return algunas(guia) })
 		h := enlace.NuevoHTTP(red.Perfil.Nombre == "local")
 		c.Anunciar = func(ctx context.Context, carrera string) error {
 			s, err := mesas.Firmar(*red, carrera, c.URL, time.Now(), c.Firmante.FirmarTexto)
@@ -206,6 +207,7 @@ func correrMesa(ctx context.Context, args []string) error {
 	}
 	fmt.Printf("La mesa firma con la cuenta %s. Lo que guarda está en %s.\n", c.Firmante.Cuenta(), ensenar.CarpetaMesas(carpeta))
 	fmt.Println("Para cerrarla, Ctrl+C.")
+	avisaListo("Empieza.")
 	err = ensenar.LlevarMesa(ctx, c)
 	var a *ensenar.Averia
 	if errors.As(err, &a) {

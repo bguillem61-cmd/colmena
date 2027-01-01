@@ -7,8 +7,27 @@ export type Idioma = "es" | "en";
 
 const todos: Record<Idioma, Textos> = { es, en };
 
-export let idioma: Idioma = leer<string>("idioma") === "en" ? "en" : "es";
+/** El primero que la página tenga, por el orden en que los prefiere quien usa el aparato. Quien lee catalán, gallego o euskera, lee español. */
+export function idiomaDe(prefiere: readonly string[]): Idioma {
+  for (const x of prefiere) {
+    if (/^(?:es|ca|gl|eu)\b/i.test(x)) return "es";
+    if (/^en\b/i.test(x)) return "en";
+  }
+  return "en";
+}
+
+/** Manda lo que se haya elegido a mano. Sin navegador (las pruebas), español. */
+function deInicio(): Idioma {
+  const x = leer<string>("idioma");
+  if (x === "es" || x === "en") return x;
+  return typeof document === "undefined" ? "es" : idiomaDe(navigator.languages?.length ? navigator.languages : [navigator.language]);
+}
+
+export let idioma: Idioma = deInicio();
 export let t: Textos = todos[idioma];
+
+/** Entre comillas, las de cada idioma. */
+export const comillas = (x: string): string => (idioma === "es" ? `«${x}»` : `“${x}”`);
 
 export function ponIdioma(i: Idioma): void {
   idioma = i;
@@ -62,4 +81,13 @@ export function monedas(v: bigint | string): string {
   return resto ? entero + (resto / 100).toLocaleString(t.local, { maximumFractionDigits: 2 }).slice(1) : entero;
 }
 
-export const pais = (codigo: string) => t.paises[codigo.toUpperCase()] ?? codigo;
+/** El nombre de un país: el que está escrito en la página o, si no está, el que sabe el navegador. Uno que no existe sale tal cual. */
+export function pais(codigo: string): string {
+  const c = typeof codigo === "string" ? codigo.toUpperCase() : "";
+  if (!/^[A-Z]{2}$/.test(c)) return typeof codigo === "string" ? codigo : "";
+  try {
+    return t.paises[c] ?? new Intl.DisplayNames([t.local], { type: "region", fallback: "none" }).of(c) ?? codigo;
+  } catch {
+    return codigo; // un navegador que no los sabe
+  }
+}

@@ -303,10 +303,10 @@ def main():
         r.paso("en un navegador, todo lo que carga la página sale de esa puerta", not [q for q in sale if q["tipo"] not in ("fetch", "xhr")] and j["letras"] >= 2 and not j["fallos"], "ni un guion, letra o dibujo de fuera", (sale[:5], j["fallos"], j["letras"]))
         hosts = sorted({"/".join(q["url"].split("/")[:3]) for q in sale})
         r.paso("no pide nada a ningún sitio nuestro: solo a puertas de otra gente y a la cadena", set(hosts) <= {*fuera, r.RPC}, "ni una petición", hosts)
-        e = j["textos"]["estado"].split("Qué es real, qué está en pruebas")[0]  # lo que viene de los servidores; detrás va lo escrito a mano
-        nada = [x for x in ("Contesta 1 de 1 servidores", "lo lleva Otra persona 4", "Los 9 son") if x not in e] + re.findall(r".*\n.*(?:sin datos|Ningún servidor contesta).*", e)
+        e = j["textos"]["estado"].split("Quién controla cada parte")[0]  # lo que viene de los servidores; detrás va lo escrito a mano
+        nada = [x for x in (r"Contestan 1 de 1\.", "lo lleva Otra persona 4", r"(Los|Ninguno de los|\d de los) 9 ") if not re.search(x, e)] + re.findall(r".*\n.*(?:sin datos|Ningún servidor contesta).*", e)
         r.paso("«Estado» enseña lo que dice esa puerta", not nada, "datos", nada)
-        r.paso("sin nada nuestro enseña las once pantallas y la descarga", all(len(t) > 100 for t in j["textos"].values()) and "aprobada por los nueve puestos" in j["textos"]["ayudar"]
+        r.paso("sin nada nuestro enseña las doce pantallas y la descarga", all(len(t) > 100 for t in j["textos"].values()) and "aprobada por los nueve puestos" in j["textos"]["ayudar"]
                and j["descarga"] == {"url": f"{fuera[3]}/v1/ficheros/{suyo['sha256']}", "nombre": tgz.name}, "todas", (j["descarga"], {q: len(t) for q, t in j["textos"].items()}))
         print(f"         peticiones: {len(j['peticiones'])}; a otros sitios, solo datos: {hosts}", flush=True)
     hora("la página, entera desde una puerta de otra gente")

@@ -48,7 +48,7 @@ Cada una tiene su ayuda: red silla rescate enviar --help
 
 func sillaRescate(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "ayuda" {
-		fmt.Print(ayudaRescate)
+		fmt.Print(conMiOrden(ayudaRescate))
 		if len(args) == 0 {
 			return malUso("falta decir qué quieres hacer")
 		}
@@ -240,7 +240,7 @@ func rescateRedactar(ctx context.Context, args []string) error {
 		if !sabe {
 			fmt.Printf("AVISO: no puedo saber si %s, que entraría en el puesto %d, ha dicho que sí. Pregúntaselo.\n", sobre.Dir(a), i+1)
 		} else if !si {
-			fmt.Printf("AVISO: %s, que entraría en el puesto %d, no ha dicho que sí. Lo dice con «red silla aceptar». El contrato no lo comprueba.\n", sobre.Dir(a), i+1)
+			decir("AVISO: %s, que entraría en el puesto %d, no ha dicho que sí. Lo dice con «red silla aceptar». El contrato no lo comprueba.\n", sobre.Dir(a), i+1)
 		}
 	}
 	_, piden, err := x.c.Pesos(ctx)
@@ -250,7 +250,7 @@ func rescateRedactar(ctx context.Context, args []string) error {
 	if *solo {
 		fmt.Println("AVISO: deja puestos sin tocar. Si alguien de los propuestos ocupa antes uno de ellos, el relevo fallará entero.")
 	}
-	fmt.Printf(`Tienen que firmar cuentas que sumen más de %s monedas ganadas trabajando. Solo suma quien ha cobrado %d semanas o más.
+	decir(`Tienen que firmar cuentas que sumen más de %s monedas ganadas trabajando. Solo suma quien ha cobrado %d semanas o más.
 
 Reparte este texto entre la gente, tal cual:
 
@@ -458,10 +458,10 @@ func rescateVer(ctx context.Context, args []string) error {
 		return err
 	}
 	if suma.Cmp(x.mitad) <= 0 {
-		fmt.Printf("Falta algo más de %s. Lo que esas cuentas tengan pendiente suma en cuanto lo cobren, con «red cartera cobrar».\n", cadena.Unidades(new(big.Int).Sub(x.mitad, suma), 2))
+		decir("Falta algo más de %s. Lo que esas cuentas tengan pendiente suma en cuanto lo cobren, con «red cartera cobrar».\n", cadena.Unidades(new(big.Int).Sub(x.mitad, suma), 2))
 		return nil
 	}
-	fmt.Println("Bastan. Para entregarlas: red silla rescate enviar TEXTO FICHERO")
+	fmt.Println(conMiOrden("Bastan. Para entregarlas: red silla rescate enviar TEXTO FICHERO"))
 	return nil
 }
 
@@ -513,7 +513,7 @@ func rescateEnviar(ctx context.Context, args []string) error {
 			if x.sillas, err = x.c.Asientos(ctx); err != nil {
 				return err
 			}
-			fmt.Println("Hecho: los puestos ya son de quien decía la propuesta. Quien ocupe uno debe llevarlo: red servidor --cartera CARPETA")
+			fmt.Println(conMiOrden("Hecho: los puestos ya son de quien decía la propuesta. Quien ocupe uno debe llevarlo: red servidor --cartera CARPETA"))
 			for i, a := range x.sillas {
 				fmt.Printf("  puesto %d: %s\n", i+1, sobre.Dir(a.Quien))
 			}

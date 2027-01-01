@@ -126,7 +126,7 @@ func correrPuente(ctx context.Context, args []string) error {
 	} else {
 		fmt.Printf("Tus preguntas salen de este ordenador y las lee quien contesta: %s. No envíes datos personales de tus clientes. Es gratis y sin garantía.\n", quien.(*enRed).lee)
 		if *responsable == "" {
-			fmt.Println("Si eliges a otro con «red responsables elegir» o en el programa, este puente también cambia.")
+			fmt.Println(conMiOrden("Si eliges a otro con «red responsables elegir» o en el programa, este puente también cambia."))
 		}
 	}
 	if pagador != nil {
@@ -240,7 +240,7 @@ func contarPago(ctx context.Context, p *cliente.Pagador) {
 	if n, err := p.Credito(c); err == nil {
 		cuanto = cadena.Unidades(n, 4)
 	}
-	fmt.Printf("Tus preguntas pasan antes que las que no pagan. Se gasta una moneda por cada 2.000 fichas de respuesta.\nOJO: quien contesta sabrá qué cartera hace cada pregunta que pagues.\nPaga la cuenta %s. Crédito: %s. Para recargar: red cartera recargar CANTIDAD\n", p.Cuenta(), cuanto)
+	decir("Tus preguntas pasan antes que las que no pagan. Se gasta una moneda por cada 2.000 fichas de respuesta.\nOJO: quien contesta sabrá qué cartera hace cada pregunta que pagues.\nPaga la cuenta %s. Crédito: %s. Para recargar: red cartera recargar CANTIDAD\n", p.Cuenta(), cuanto)
 }
 
 // enRed pregunta a los equipos identificados de la red a través de interno/cliente.

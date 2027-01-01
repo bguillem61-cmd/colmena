@@ -1,13 +1,18 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
+	"colmena/interno/acciones"
 	"colmena/interno/aspirantes"
 	"colmena/interno/ensenar"
 	"colmena/interno/examenes"
@@ -33,6 +38,34 @@ func TestLoQueSeDiceDeUnaNota(t *testing.T) {
 		if s := c.x.frase(); s != c.dice {
 			t.Errorf("%q en vez de %q", s, c.dice)
 		}
+	}
+}
+
+// La raya de la carrera que dibuja la página es la misma con la que los puestos cambian de IA: la manda la puerta y, si es una de antes, la página pone la suya, que tiene que ser igual.
+func TestLaMetaEsLaDelRelevo(t *testing.T) {
+	for _, contesta := range []bool{false, true} {
+		x, err := deSuFichero("a", aspirantes.Dentro()[0], contesta, aspirantes.Presentada{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(x)
+		var y struct {
+			Minimo *int64 `json:"minimo"`
+		}
+		if err := json.Unmarshal(b, &y); err != nil {
+			t.Fatal(err)
+		}
+		if contesta != (y.Minimo == nil) || !contesta && *y.Minimo != acciones.MinimoRelevo {
+			t.Errorf("contesta %v: manda %s", contesta, b)
+		}
+	}
+	b, err := os.ReadFile("../../web/src/red/ias.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^export const META = ([\d_]+);`).FindSubmatch(b)
+	if m == nil || strings.ReplaceAll(string(m[1]), "_", "") != strconv.Itoa(acciones.MinimoRelevo) {
+		t.Errorf("la página pone %q y el relevo pide %d", m, acciones.MinimoRelevo)
 	}
 }
 

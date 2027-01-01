@@ -14,19 +14,29 @@ QUÉ NECESITA
   Un ordenador de 64 bits con un Linux de 2022 o posterior (Ubuntu 22.04, Debian 12, Fedora 36…). En
   ordenadores ARM, de 2023 o posterior (Ubuntu 24.04).
   - Para usar la IA pequeña en privado: 8 GB de memoria y 4 GB libres en el disco.
-  - Para ayudar a examinar a la de la red: 32 GB de memoria y 24 GB libres en el disco.
+  - Para ayudar a examinar a la grande: 32 GB de memoria o una tarjeta gráfica de 24 GB, y 24 GB libres en
+    el disco.
   Si falta alguna biblioteca:  sudo apt install libgomp1 libssl3
 
 ENSEÑAR A LA IA
-  Hace falta una tarjeta de NVIDIA de 24 GB, 32 GB de memoria y 45 GB libres en el disco. En el programa:
-  «Mi ordenador», botón «Enseñar». Sin ventana:  ./red ensena
-  Para saber si el tuyo puede:  ./red ensena --puede
-  La primera vez baja 27 GB. Para borrarlos:  ./red ensena --borrar --con-modelo
+  Hace falta un procesador Intel o AMD y una tarjeta de NVIDIA, de 24 GB para la grande y de 16 para la
+  pequeña. En el disco, 45 GB libres para la grande y 25 para la pequeña. De memoria, 32 GB y 16.
+  En el programa: «Mi ordenador», botón «Enseñar». Sin ventana:  ./red ensena
+  Para saber si el tuyo puede, y a cuál:  ./red ensena --puede
+  La primera vez baja 27 GB con la grande y 7 con la pequeña. Para borrarlo:  ./red ensena --borrar
+  La IA se queda, porque también sirve para contestar. Para quitar también la grande:
+  ./red ensena --borrar --con-modelo
+
+UN SERVIDOR SIEMPRE ENCENDIDO
+  Una puerta, una mesa o un ordenador que contesta se dejan puestos así, y siguen al cerrar la ventana:
+  sudo ./red servicio poner servidor --responsable "Tu nombre"
+  Para ver si sigue:  sudo ./red servicio ver
 
 CERRAR Y BORRAR
   Cerrar del todo:  ./red cerrar
   Para borrarlo, borra esta carpeta. Tus datos están aparte, en ~/.local/share/red: la IA bajada, los
   ajustes y tu cartera. Antes de borrarlos apunta tus 12 palabras: nadie puede recuperarlas.
+  Lo de un servidor puesto con «servicio» está en /var/lib/red. Antes:  sudo ./red servicio quitar servidor
   Si activaste «Empezar al encender el ordenador», borra también ~/.config/autostart/red.desktop
 
 Licencia Apache 2.0. Las licencias de lo que lleva dentro están en LICENCIAS.txt.

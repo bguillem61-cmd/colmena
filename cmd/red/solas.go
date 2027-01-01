@@ -66,6 +66,13 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 		_, ok := r.Sillas().Silla(common.HexToAddress(cuenta))
 		return ok
 	}
+	b.Conocidos = func() map[common.Address]int64 { // la misma con la que sus puestos deciden cuál se examina
+		r, p := s.gestor.libroDeReglas(), s.gestor.uno()
+		if r == nil || p == nil {
+			return nil
+		}
+		return r.Conocida(p.Ensenaban(uint32(semana.De(time.Now().Unix()))))
+	}
 	c.Mesa = ensenar.ConfigMesa{Datos: s.carpetaRed(), URL: dir, Puerto: s.o.puertoMesa, Opcion: "--puerto-mesa", Buscador: b, Dice: func(t string) { reg.Info(t) }}
 	if local {
 		if c.Mesa.Prueba, err = pruebaDeCarreras(); err != nil {

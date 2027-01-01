@@ -162,7 +162,7 @@ func TestMonedaMalUso(t *testing.T) {
 		dice   string
 	}{
 		{[]string{"moneda"}, salidaUso, "falta decir"},
-		{[]string{"moneda", "--help"}, 0, "red moneda ORDEN"},
+		{[]string{"moneda", "--help"}, 0, miOrden() + " moneda ORDEN"},
 		{[]string{"moneda", "cerrar"}, salidaUso, "ver o abrir"},
 		{[]string{"moneda", "ver", "algo"}, salidaUso, "sobra"},
 		{[]string{"moneda", "abrir", "algo"}, salidaUso, "sobra"},

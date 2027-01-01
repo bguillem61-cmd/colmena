@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { ponIdioma } from "../src/idioma.ts";
 import type { EnsenarLocal } from "../src/local.ts";
 import { elegida } from "../src/paginas/ensenar.ts";
-import { deExamen, loQuePide, loQuePractica, quienFalta, quienLeEnsena } from "../src/paginas/ias.ts";
-import { type Ia, juntar, leerIas } from "../src/red/ias.ts";
+import { deExamen, enLaCarrera, loQuePide, loQuePractica, quienFalta, quienLeEnsena } from "../src/paginas/ias.ts";
+import { type Ia, juntar, leerIas, META } from "../src/red/ias.ts";
 import { en } from "../src/textos/en.ts";
 import { es } from "../src/textos/es.ts";
 
@@ -19,9 +19,28 @@ test("de lo que manda una puerta solo se usa lo que se entiende", () => {
   assert.equal(leerIas("nada"), null);
   assert.deepEqual(lee(null, 3, de({ id: "corto" }), de({ nombre: "" }), de({ pide: null }), de({ pide: { tarjeta_gb: -1, memoria_gb: 15 } })), []);
   const [x] = lee(de({ nombre: `  A\n\u202eB${"c".repeat(200)}`, nota: { semana: 3, supera: 1e9, mejora: 1 }, ensenan: { cuentas: -4, paso: 1 }, practica: { spiral_matrix: [1], "<b>": [1] }, cuenta: "0x12", ms: "ayer" }));
-  assert.ok(x!.nombre.startsWith("A Bccc") && x!.nombre.length === 80, x!.nombre);
+  assert.ok(x!.nombre.startsWith("A Bccc") && x!.nombre.length === 40, x!.nombre); // 40 letras: con más, un nombre es un cartel de anuncios
   assert.deepEqual([x!.nota, x!.ensenan, x!.practica, x!.cuenta, x!.ms, x!.contesta], [null, null, ["spiral_matrix"], "", 0, false]);
+  const nota = { semana: 3, supera: 0, mejora: 0 };
+  assert.deepEqual(lee(de({ nota: { ...nota, empeora: true } }), de({ nota: { ...nota, empeora: "no" } })).map((y) => y.nota), [{ ...nota, empeora: true }, nota]);
   assert.equal(lee(...Array.from({ length: 900 }, (_, i) => de({ id: i.toString(16).padStart(64, "0") }))).length, 300);
+});
+
+test("el nombre que pone cualquiera no lleva direcciones, teléfonos, letras que no se ven ni letras de otro alfabeto: sale su código", () => {
+  const de2 = (nombre: unknown, mas = {}) => lee(de({ nombre, ...mas }))[0]!.nombre;
+  for (const bueno of ["Qwen3.5 de 4.000 millones", "Qwen3.6 enseñada, 31-12-2026", "Qwen3.6 2026-12-31 24GB", "La de Ana (v2.1)", "Клара", "S.L. de prueba"]) assert.equal(de2(bueno), bueno);
+  for (const malo of ["Compra en estafa.com", "https://x", "t.me/gana", "ana@correo.es", "Llama al 806 000 000", "+34 612-345-678", "1.2.3.4", "Qwen de \u0421olmena"]) assert.equal(de2(malo), "a".repeat(12), malo);
+  assert.equal(de2("Pal\u200bsea\u3164 uno\ue000"), "Pal sea uno");
+  assert.ok([...de2(`a${"\u0301".repeat(200)}b`)].length < 6, "acentos apilados que taparían lo de al lado");
+  assert.deepEqual(lee(de({ modelo: { nombre: "x".repeat(90), creador: "Visita premio.com", licencia: ["MIT"] } }))[0]!.modelo, { nombre: "x".repeat(40), creador: "", licencia: "" });
+  // Dos que se leen igual se distinguen por su código, y a la que trae el programa no se le cambia el nombre.
+  const [b, c, d] = ["b", "c", "d"].map((x) => x.repeat(64));
+  const suya = { cuenta: `0x${"1".repeat(40)}` };
+  assert.deepEqual(juntar([lee(de({ nombre: "La de Ana" }), de({ id: b, nombre: "La de Ana", ...suya }), de({ id: c, nombre: "LA DE ANÁ", ...suya }), de({ id: d, nombre: "Otra", ...suya }))]).map((x) => x.nombre).sort(),
+    ["LA DE ANÁ (cccccc)", "La de Ana", "La de Ana (bbbbbb)", "Otra"]);
+  // Una puerta que le cambia el nombre a la que contesta no convence a las demás, aunque hable la primera.
+  const buena = lee(de({ contesta: true }));
+  assert.equal(juntar([lee(de({ nombre: "Otro nombre", contesta: true })), buena, buena])[0]!.nombre, "Una");
 });
 
 test("si las puertas no dicen lo mismo, contesta la que diga la mayoría y no se presume de más", () => {
@@ -46,10 +65,36 @@ test("cada una dice cómo le fue en su último examen, en los dos idiomas", () =
   assert.equal(con(false, { semana: 3, supera: 0, mejora: 4000 }), "En el examen de la semana 3 no superó a la que contestaba.");
   assert.equal(con(true, { semana: 3, supera: 0, mejora: 2400 }), "En el examen de la semana 3 contestó mejor que antes. De cada 100 preguntas acertó al menos 2,4 más.");
   assert.equal(con(true, null), "Todavía no tiene la nota de ningún examen.");
+  assert.equal(con(true, { semana: 3, supera: 0, mejora: 0, empeora: true }), "En el examen de la semana 3 contestó peor que antes.");
+  assert.equal(con(false, { semana: 3, supera: 9000, mejora: 0, empeora: true }), "En el examen de la semana 3 superó a la que contestaba. De cada 100 preguntas acertó al menos 9 más. En el examen de la semana 3 contestó peor que antes.");
   assert.match(loQuePide({ tarjeta_gb: 24, memoria_gb: 31 }), /de 24\sGB y 32\sGB de memoria/);
   ponIdioma("en");
   assert.equal(con(false, { semana: 3, supera: 40, mejora: 0 }), "In the exam of week 3 it did not beat the one that was answering.");
   ponIdioma("es");
+});
+
+test("la carrera: por dónde va cada una, y solo gana la que llega a la meta que manda la puerta", () => {
+  ponIdioma("es");
+  const va = (x: object) => Object.values(enLaCarrera(lee(de(x))[0]!));
+  const nota = (supera: number, mas = {}) => ({ nota: { semana: 3, supera, mejora: 0, ...mas } });
+  assert.deepEqual(va(nota(16_400)), ["gana", 16_400, "al menos 16,4"]);
+  assert.deepEqual([va(nota(5_000))[0], va(nota(4_999))[0]], ["gana", "va"]);
+  assert.deepEqual(va({ ...nota(6_000), minimo: 8_000 }), ["va", 6_000, "al menos 6"], "la meta la manda la puerta");
+  assert.deepEqual(va(nota(20)), ["va", 0, "no la supera"]);
+  assert.deepEqual(va(nota(0, { empeora: true })), ["mal", 0, "peor que antes"]);
+  assert.deepEqual(va({}), ["sin", null, "sin examen"]);
+  assert.deepEqual(va({ examen: { semana: 7, hay: 2 } }), ["sin", null, "2 de 3 exámenes"]);
+  assert.deepEqual(va({ examen: { semana: 7, hay: 1, cerrado: true } }), ["sin", null, "sin nota"]);
+  // Una puerta anterior no lo manda, y una que miente no mueve la raya: vale lo que digan más y, si empatan, lo de siempre.
+  for (const malo of [undefined, null, "5000", -1, 0, 1e9]) assert.equal(lee(de({ minimo: malo }))[0]!.minimo, META, String(malo));
+  const con = (minimo?: number) => lee(de({ minimo }));
+  assert.deepEqual([juntar([con(1), con(), con()]), juntar([con(1), con()]), juntar([con(8_000), con(8_000), con()])].map((l) => l[0]!.minimo), [META, META, 8_000]);
+});
+
+test("lo que ya pasó una vez se cuenta con los números que están apuntados", () => {
+  const doc = readFileSync(fileURLToPath(new URL("../../docs/problema-abierto.md", import.meta.url)), "utf8");
+  for (const [semana, puntos] of es.ias.yaPaso.semanas) assert.match(doc, new RegExp(`\\| ${semana} \\| 80 \\|[^\\n]*\\| ${puntos} \\|`), `la semana ${semana}`);
+  assert.match(es.ias.yaPaso.letra, /red cerrada nuestra[\s\S]*alquilamos[\s\S]*80 preguntas/);
 });
 
 test("de una que aspira, quién le enseña se dice sin darlo por seguro: su mesa la pone cualquiera y puede inventarse las cuentas", () => {
@@ -63,6 +108,7 @@ test("de una que aspira, quién le enseña se dice sin darlo por seguro: su mesa
   ponIdioma("es");
   assert.equal(con(false, false, 1), "Quien reparte el trabajo dice que le enseña 1 ordenador, y que va por el paso 1. Sin comprobar.");
   assert.equal(quienLeEnsena(lee(de({}))[0]!), "Ahora no le enseña nadie.");
+  assert.equal(con(true, true, 0), "Ahora no le enseña nadie."); // antes decía que le enseñaban 0 ordenadores, y que iban por el paso 0
 });
 
 test("se dice cuándo le faltan examinadores que puedan abrirla, y no si alguna puerta sabe ya su nota", () => {

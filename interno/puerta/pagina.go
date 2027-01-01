@@ -319,7 +319,11 @@ func (p *pagina) servir(w http.ResponseWriter, r *http.Request, x http.FileSyste
 		http.ServeContent(w, r, "", i.ModTime(), f)
 		return true
 	}
-	h, err := p.cargar(cache+n, f, i)
+	nombre := ""
+	if n == "/index.html" && r.TLS != nil {
+		nombre = r.TLS.ServerName
+	}
+	h, err := p.cargar(cache+n, nombre, f, i)
 	if err != nil {
 		return false
 	}
@@ -343,7 +347,12 @@ func (p *pagina) servir(w http.ResponseWriter, r *http.Request, x http.FileSyste
 	return true
 }
 
-func (p *pagina) cargar(k string, f http.File, i fs.FileInfo) (*hoja, error) {
+// cargar: nombre es el del certificado con el que se ha entrado, que siempre es de este servidor: nunca el que diga quien pide. La imagen que sale al
+// compartir el enlace tiene que llevar la dirección entera, y cada servidor pone la suya.
+func (p *pagina) cargar(k, nombre string, f http.File, i fs.FileInfo) (*hoja, error) {
+	if nombre != "" {
+		k += " " + nombre
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if h, ya := p.hojas[k]; ya && h.cuando.Equal(i.ModTime()) && h.tam == i.Size() {
@@ -353,8 +362,12 @@ func (p *pagina) cargar(k string, f http.File, i fs.FileInfo) (*hoja, error) {
 	if _, err := io.Copy(&b, io.LimitReader(f, 5<<20)); err != nil {
 		return nil, err
 	}
-	s := sha256.Sum256(b.Bytes())
-	h := &hoja{claro: b.Bytes(), marca: hex.EncodeToString(s[:12]), cuando: i.ModTime(), tam: i.Size()}
+	claro := b.Bytes()
+	if nombre != "" && !strings.ContainsFunc(nombre, func(r rune) bool { return !(r == '-' || r == '.' || '0' <= r && r <= '9' || 'a' <= r && r <= 'z') }) {
+		claro = bytes.Replace(claro, []byte(`content="tarjeta.jpg"`), []byte(`content="https://`+nombre+`/tarjeta.jpg"`), 1)
+	}
+	s := sha256.Sum256(claro)
+	h := &hoja{claro: claro, marca: hex.EncodeToString(s[:12]), cuando: i.ModTime(), tam: i.Size()}
 	if gz := enlace.Comprimir(h.claro); len(h.claro) > 600 && len(gz) < len(h.claro)*9/10 {
 		h.gz = gz
 	}

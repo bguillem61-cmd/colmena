@@ -119,22 +119,26 @@ func (p Perfil) Moneda() (nombre, simbolo string) {
 var Perfiles = map[string]Perfil{
 	"local":          {Nombre: "local", Dia: 3, RondasTurno: 2, DuracionDias: 0, Aviso: "SIMULACIÓN en una sola máquina", MetaFichas: 2000, MinNodosPago: 2},
 	"ensayo-cerrado": {Nombre: "ensayo-cerrado", Dia: 12, RondasTurno: 14, DuracionDias: 0, CerradaDia: 365, Aviso: "PRUEBA CERRADA SIN VALOR, solo con carteras del proyecto", MetaFichas: 2000, MinNodosPago: 2},
-	"ensayo-publico": {Nombre: "ensayo-publico", Dia: 1800, RondasTurno: 200, DuracionDias: 180, Aviso: "ENSAYO SIN VALOR: no se puede enviar y deja de funcionar en una fecha fija", MetaFichas: 2_000_000, MinNodosPago: 3},
+	// En el ensayo público cada día de verdad es una semana de la red, menos seis segundos: el primer pago se ve al sexto día, y todo cambia siempre a la misma hora. Lo demás es como en la definitiva, también pagar por
+	// enseñar: de ahí salen los nueve puestos (interno/nacer). El turno se acorta a 561 s para que quepa entero, 154 veces, en una semana. De comprobar una carrera al día: 45 s fijos y unos 100 por equipo (medido el 1-1-2027).
+	"ensayo-publico": {Nombre: "ensayo-publico", Dia: 12342, RondasTurno: 187, DuracionDias: 180, Aviso: "ENSAYO SIN VALOR: no se puede enviar y deja de funcionar en una fecha fija", MetaFichas: 14_000_000, MinNodosPago: 3, Ensenar: deSerie(metaEnsenar / 7)},
 	// Con esta meta, un portátil que ayuda ocho horas al día gana lo mismo sean tres o cinco mil: unas 26 monedas la primera semana.
 	// Eso era antes de apartar lo de enseñar: con tres de cada diez partes para lo demás, unas 8.
 	// El tope de cada semana solo se reparte entero con unos diez mil. Así los primeros no se quedan con todo por casi ningún trabajo.
-	"definitivo": {Nombre: "definitivo", Dia: 86400, RondasTurno: 200, DuracionDias: 0, CerradaDia: 365, Aviso: "La moneda nace cerrada: se gana y se gasta en la IA, y no se puede enviar hasta que se abra", MetaFichas: 6_500_000_000, MinNodosPago: 3, Ensenar: deSerie()},
+	"definitivo": {Nombre: "definitivo", Dia: 86400, RondasTurno: 200, DuracionDias: 0, CerradaDia: 365, Aviso: "La moneda nace cerrada: se gana y se gasta en la IA, y no se puede enviar hasta que se abra", MetaFichas: 6_500_000_000, MinNodosPago: 3, Ensenar: deSerie(metaEnsenar)},
 }
 
-// deSerie es lo que paga la red por enseñar al modelo: siete de cada diez partes, y todas si se escriben cincuenta mil millones de fichas que enseñen, que es lo que hacen
-// unos sesenta equipos sin parar. La receta y el vocabulario van con el código que abre las carreras: así no se separan.
-func deSerie() Ensenar {
+// metaEnsenar son las fichas que se enseñan en una semana de verdad para repartir toda la parte de enseñar: lo que hacen unos sesenta equipos sin parar.
+const metaEnsenar = 50_000_000_000
+
+// deSerie es lo que paga una red pública por enseñar al modelo: siete de cada diez partes, y todas si se llega a la meta. La receta y el vocabulario van con el código que abre las carreras: así no se separan.
+func deSerie(meta int64) Ensenar {
 	b, err := mejora.Codigo.ReadFile("datos/grande/receta.json")
 	var x struct{ Receta, Vocabulario string }
 	if err = errors.Join(err, json.Unmarshal(b, &x)); err != nil {
 		panic(err) // va dentro del programa
 	}
-	return Ensenar{Parte: 700, Meta: 50_000_000_000, Receta: x.Receta, Vocabulario: x.Vocabulario}
+	return Ensenar{Parte: 700, Meta: meta, Receta: x.Receta, Vocabulario: x.Vocabulario}
 }
 
 // Contestador: equipo identificado que responde a personas. Hoy son de la empresa.
